@@ -35,6 +35,7 @@ mod dev_core;
 mod edit_replay;
 mod elab_prof;
 mod elab_smoke;
+mod elsewhere;
 mod env_check;
 mod errors_alone;
 mod export_diff;
@@ -57,6 +58,7 @@ mod ir_skeleton;
 mod kbench;
 mod kernel_fuzz;
 mod kernel_rules;
+mod kit;
 mod lake_archive_check;
 mod lake_catalog_check;
 mod lake_cdn_check;
@@ -87,6 +89,7 @@ mod lints;
 mod lossy_check;
 mod lowering_diff;
 mod lsp_replay;
+mod macho;
 mod mathlib_edits;
 mod mbe;
 mod merge_lines;
@@ -190,6 +193,7 @@ fn usage() -> String {
         merge_lines::USAGE,
         release::USAGE,
         release_cut::USAGE,
+        elsewhere::USAGE,
         release_gate::USAGE,
         cdn::USAGE,
         pack::USAGE,
@@ -372,6 +376,10 @@ fn main() {
     // this binary), it links the binary and slean's shared library.
     if shared_lib::invoked_as_wrapper() {
         shared_lib::wrapper_main();
+    }
+    // spec 035 FR42: started as the compiler, the linker or the archiver of a build for another platform.
+    if let Some((tool, kit, platform)) = kit::started_as() {
+        kit::tool_main(tool, &kit, platform);
     }
     // The oracle's exec helper (a child applying a stack limit or a private /etc/hosts before
     // running its program): first, while this process has one thread.

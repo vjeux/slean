@@ -43,6 +43,8 @@ windows-sys = { workspace = true, features = [
 # slean-rt's memory checking build (`cargo xtask slean --memcheck`): the interpreter's own reference
 # count operations also abort with a report on a freed object (`slean_rt_core::memcheck::check_live`).
 memcheck = ["slean-rt-core/memcheck"]
+# spec 035 FR42: object files for every platform that has a release, not only for this machine's. No release has it.
+every-platform = ["cranelift-codegen/arm64", "cranelift-codegen/x86"]
 
 [lints.rust]
 # `lean_inline.rs`, which is slean-rt-core's text, asks for that crate's feature `abi`.

@@ -1032,7 +1032,7 @@ pub fn gate(args: &Args) -> Result<(), String> {
             checks.push(match c.as_str() {
                 "stock-leanchecker" => timed(c, || stock_leanchecker(&dest, &stock, &work)),
                 "stock-exports" => timed(c, || {
-                    let lib = |d: &Path| d.join("lib/lean").join(crate::shared_lib::SONAME);
+                    let lib = |d: &Path| d.join("lib/lean").join(crate::shared_lib::soname());
                     crate::stock_exports::check(&lib(&stock), &lib(&dest))
                         .map(|_| "libleanshared exports what stock Lean's does".into())
                 }),

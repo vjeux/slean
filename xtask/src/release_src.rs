@@ -203,6 +203,10 @@ fn copy(from: &Path, to: &Path) -> Result<(), String> {
 }
 
 fn write(to: &Path, text: &str) -> Result<(), String> {
+    write_bytes(to, text.as_bytes())
+}
+
+fn write_bytes(to: &Path, text: &[u8]) -> Result<(), String> {
     if let Some(parent) = to.parent() {
         std::fs::create_dir_all(parent).map_err(|e| format!("{}: {e}", parent.display()))?;
     }
@@ -355,11 +359,16 @@ fn fetch_archive(asset: &Asset, cache: &Path) -> Result<PathBuf, String> {
 
 /// Where the pinned assets of other projects are kept: `~/.cache/slean/release-deps` (`HOME`, or on
 /// Windows `USERPROFILE` when no `HOME` is set).
-fn deps_cache() -> Result<PathBuf, String> {
+pub(crate) fn deps_cache() -> Result<PathBuf, String> {
     let home = std::env::var_os("HOME")
         .or_else(|| std::env::var_os("USERPROFILE"))
         .ok_or("neither HOME nor USERPROFILE is set")?;
     Ok(PathBuf::from(home).join(".cache/slean/release-deps"))
+}
+
+/// `asset`'s archive, fetched and verified, from the cache of what releases need.
+pub(crate) fn fetched(asset: &Asset) -> Result<PathBuf, String> {
+    fetch_archive(asset, &deps_cache()?)
 }
 
 /// spec 035 FR4, FR11, DEC-9: LLVM-MinGW's UCRT release for x86_64 (mstorsjo/llvm-mingw, LLVM
@@ -474,10 +483,6 @@ __declspec(dllimport) __stdcall unsigned int SetErrorMode(unsigned int uMode);
 #define CP_UTF8 65001
 __declspec(dllimport) __stdcall int SetConsoleOutputCP(unsigned int wCodePageID);
 ";
-
-/// The tools of LLVM-MinGW a Windows release build runs and does not ship (the manifest library's
-/// resource compiler).
-const MINGW_BUILD_TOOLS: [&str; 2] = ["bin/llvm-windres.exe", "bin/llvm-rc.exe"];
 
 /// Whether `name` is one of the headers Lean's script copies from clang's.
 fn wanted_header(name: &str) -> bool {
@@ -628,7 +633,6 @@ pub fn llvm_mingw() -> Result<PathBuf, String> {
             .iter()
             .map(|(f, _)| f.to_string())
             .chain(MINGW_RUNTIME.iter().map(|d| format!("bin/{d}")))
-            .chain(MINGW_BUILD_TOOLS.iter().map(|f| f.to_string()))
             .chain(
                 MINGW_LIBS
                     .iter()
@@ -644,6 +648,29 @@ pub fn llvm_mingw() -> Result<PathBuf, String> {
     Ok(root)
 }
 
+/// spec 035 FR42: [`LLVM_MINGW`] whole, its headers and libraries for a program for Windows that is made elsewhere, in `dir`.
+pub(crate) fn unpack_llvm_mingw(dir: &Path) -> Result<(), String> {
+    let b = &LLVM_MINGW;
+    let archive = fetched(&Asset {
+        url: b.url,
+        sha256: b.sha256,
+        member: "",
+    })?;
+    extract_zip(&archive, dir, &[])?;
+    let io = |p: &Path, e: std::io::Error| format!("{}: {e}", p.display());
+    let root = dir.join(b.root);
+    for entry in std::fs::read_dir(&root).map_err(|e| io(&root, e))? {
+        let from = entry.map_err(|e| io(&root, e))?.path();
+        // (its programs are Windows', and a kit has its own in `bin`)
+        if from.file_name().is_some_and(|n| n == "bin") {
+            continue;
+        }
+        let to = dir.join(from.file_name().unwrap_or_default());
+        std::fs::rename(&from, &to).map_err(|e| io(&from, e))?;
+    }
+    std::fs::remove_dir_all(&root).map_err(|e| io(&root, e))
+}
+
 /// spec 035 FR11, DEC-9: a Windows toolchain's (or release's) C toolchain in `dir`, from the pinned
 /// LLVM-MinGW ([`llvm_mingw`], [`layout_llvm_mingw`]: the compiler, linker and archiver, the C
 /// runtime and libraries, the runtime DLLs slean's binaries load), and the executables' manifest
@@ -653,7 +680,7 @@ pub fn llvm_mingw() -> Result<PathBuf, String> {
 pub fn install_windows_c_toolchain(dir: &Path, lean_source: &Path) -> Result<usize, String> {
     let mingw = llvm_mingw()?;
     let n = layout_llvm_mingw(&mingw, dir)?;
-    build_manifest_lib(dir, lean_source, &mingw)?;
+    build_manifest_lib(dir, lean_source)?;
     Ok(n)
 }
 
@@ -682,55 +709,140 @@ pub fn llvm_mingw_bin(out: &Path) -> Result<PathBuf, String> {
 }
 
 /// spec 035 FR11, DEC-9: `lib/lean/libleanmanifest.a`, the manifest resource every Windows
-/// executable leanc links gets (its UTF-8 code page), built as Lean's build does from its sources
-/// (`src/shell/manifest.rc`, `app.manifest`) with LLVM-MinGW's resource compiler and archiver, in
-/// place of a stock copy's.
-pub fn build_manifest_lib(stage: &Path, lean_source: &Path, mingw: &Path) -> Result<(), String> {
+/// executable leanc links gets (its UTF-8 code page), from Lean's `src/shell/app.manifest`, as its `manifest.rc` names that: the
+/// program's own (`CREATEPROCESS_MANIFEST_RESOURCE_ID`, `RT_MANIFEST`). In place of a stock copy's.
+pub fn build_manifest_lib(stage: &Path, lean_source: &Path) -> Result<(), String> {
     let shell = lean_source.join("src/shell");
+    let read = |name: &str| {
+        let path = shell.join(name);
+        std::fs::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))
+    };
+    let names = read("manifest.rc")?;
+    let said: Vec<&str> = names.split(' ').filter(|w| !w.is_empty()).collect();
+    let is_it = |w: &&str| !w.starts_with("/*") && !w.ends_with("*/") && !w.contains('_');
+    let said: Vec<&str> = said.into_iter().filter(is_it).map(str::trim).collect();
+    if said != ["1", "24", "\"app.manifest\""] {
+        return Err(format!("src/shell/manifest.rc isn't what it was: {names}"));
+    }
     let tmp = stage.with_extension("manifest");
     let _ = std::fs::remove_dir_all(&tmp);
-    std::fs::create_dir_all(&tmp).map_err(|e| format!("{}: {e}", tmp.display()))?;
     let obj = tmp.join("manifest.o");
-    let run = |exe: &Path, args: &[&std::ffi::OsStr], cwd: &Path| -> Result<(), String> {
-        let st = std::process::Command::new(exe)
-            .args(args)
-            .current_dir(cwd)
-            .status()
-            .map_err(|e| format!("{}: {e}", exe.display()))?;
-        if st.success() {
-            Ok(())
-        } else {
-            Err(format!("{}: {st}", exe.display()))
-        }
-    };
-    run(
-        &mingw.join("bin/llvm-windres.exe"),
-        &[
-            "--no-preprocess".as_ref(),
-            "--target=x86_64-w64-mingw32".as_ref(),
-            "-O".as_ref(),
-            "coff".as_ref(),
-            "-i".as_ref(),
-            "manifest.rc".as_ref(),
-            "-o".as_ref(),
-            obj.as_os_str(),
-        ],
-        &shell,
-    )?;
+    let object = manifest_object(read("app.manifest")?.as_bytes());
+    write_bytes(&obj, &object)?;
     let lib = stage.join("lib/lean/libleanmanifest.a");
     let _ = std::fs::remove_file(&lib);
-    run(
-        &mingw.join("bin/llvm-ar.exe"),
-        &["rcs".as_ref(), lib.as_os_str(), obj.as_os_str()],
-        &tmp,
-    )?;
+    let mut ar = std::process::Command::new("llvm-ar");
+    let status = ar.arg("rcs").arg(&lib).arg(&obj).status();
+    let status = status.map_err(|e| format!("llvm-ar: {e}"))?;
+    if !status.success() {
+        return Err(format!("llvm-ar rcs {}: {status}", lib.display()));
+    }
     let _ = std::fs::remove_dir_all(&tmp);
     Ok(())
+}
+
+/// The object file that a resource compiler makes of the manifest `text`: a directory of one type, one name and one language
+/// (American English), and the text, which the directory names by its place in the program.
+fn manifest_object(text: &[u8]) -> Vec<u8> {
+    const RT_MANIFEST: u32 = 24;
+    const LANGUAGE: u32 = 0x409;
+    const IS_A_DIRECTORY: u32 = 1 << 31;
+    const HEAD: usize = 20 + 2 * 40;
+    const DIRECTORY: usize = 3 * 24 + 16;
+    const RELOCATION: usize = 10;
+    let padded = text.len().next_multiple_of(8);
+    let mut b: Vec<u8> = Vec::new();
+    let words = |b: &mut Vec<u8>, of: &[u32]| b.extend(of.iter().flat_map(|w| w.to_le_bytes()));
+    let halves = |b: &mut Vec<u8>, of: &[u16]| b.extend(of.iter().flat_map(|w| w.to_le_bytes()));
+    let of = |n: usize| n as u32; // fits: a manifest's size
+    let data = HEAD + DIRECTORY + RELOCATION + 2;
+    // the file's head: x86-64, two sections, two symbols
+    halves(&mut b, &[0x8664, 2]);
+    words(&mut b, &[0, of(data + padded), 2]);
+    halves(&mut b, &[0, 0]);
+    // each section's: initialized data that is read
+    for (name, size, at, relocations) in [
+        (*b".rsrc$01", DIRECTORY, HEAD, 1u16),
+        (*b".rsrc$02", padded, data, 0),
+    ] {
+        b.extend(name);
+        let relocation = if relocations == 0 {
+            0
+        } else {
+            HEAD + DIRECTORY
+        };
+        words(&mut b, &[0, 0, of(size), of(at), of(relocation), 0]);
+        halves(&mut b, &[relocations, 0]);
+        words(&mut b, &[0x4000_0040]);
+    }
+    // a type, its names, that one's languages: each a head and one entry
+    for (id, to) in [
+        (RT_MANIFEST, 24 | IS_A_DIRECTORY),
+        (1, 48 | IS_A_DIRECTORY),
+        (LANGUAGE, 72),
+    ] {
+        words(&mut b, &[0, 0, 0]);
+        halves(&mut b, &[0, 1]);
+        words(&mut b, &[id, to]);
+    }
+    words(&mut b, &[0, of(text.len()), 0, 0]);
+    // the first of those is the text's place in the program: that of the second symbol
+    words(&mut b, &[72, 1]);
+    halves(&mut b, &[3, 0]);
+    b.extend(text);
+    b.resize(data + padded, 0);
+    // the symbols, each at the start of its section, and an empty table of long names
+    for (name, section) in [(*b".rsrc$01", 1u16), (*b"$R000000", 2)] {
+        b.extend(name);
+        words(&mut b, &[0]);
+        halves(&mut b, &[section, 0]);
+        b.extend([3, 0]);
+    }
+    words(&mut b, &[4]);
+    b
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// spec 035 FR11, FR42: the manifest's object file is one that a linker for Windows takes: the resource is a program's own
+    /// manifest, and its place is asked of the linker. (These are the bytes that llvm-windres 23 writes, but for a symbol that
+    /// says nothing, `@feat.00`.)
+    #[test]
+    fn the_manifest_is_a_program_s_resource() {
+        use object::read::{Object as _, ObjectSection as _, ObjectSymbol as _};
+        let text = b"<assembly/>";
+        let bytes = manifest_object(text);
+        let file = object::File::parse(&*bytes).unwrap();
+        assert_eq!(file.architecture(), object::Architecture::X86_64);
+        let section = |name: &str| file.section_by_name(name).unwrap();
+        let directory = section(".rsrc$01");
+        let data = directory.data().unwrap();
+        let word = |at: usize| u32::from_le_bytes(data[at..at + 4].try_into().unwrap());
+        assert_eq!([word(16), word(40), word(64)], [24, 1, 0x409]);
+        assert_eq!(
+            [word(20), word(44), word(68)],
+            [(1 << 31) + 24, (1 << 31) + 48, 72]
+        );
+        assert_eq!((data.len(), word(72), word(76)), (88, 0, 11));
+        let relocations: Vec<_> = directory.relocations().collect();
+        let [(72, place)] = &relocations[..] else {
+            panic!("{relocations:?}")
+        };
+        let object::RelocationTarget::Symbol(of) = place.target() else {
+            panic!("{place:?}")
+        };
+        let symbol = file.symbol_by_index(of).unwrap();
+        assert_eq!(
+            (symbol.address(), symbol.section_index()),
+            (0, Some(section(".rsrc$02").index()))
+        );
+        assert_eq!(
+            section(".rsrc$02").data().unwrap(),
+            b"<assembly/>\0\0\0\0\0"
+        );
+    }
 
     /// spec 035 FR4, FR11, DEC-9: a Windows release's C toolchain is LLVM-MinGW's: its driver (as
     /// `clang.exe`), linker, archiver and their DLLs, the C runtime's objects and the libraries in

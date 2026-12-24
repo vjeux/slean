@@ -1297,7 +1297,28 @@ fn jit_isa(quick: bool) -> Result<cranelift_codegen::isa::OwnedTargetIsa, String
     isa_of(false, quick)
 }
 
+/// spec 035 FR42: the target that this process compiles object files for, where that's another one than this machine's. (Only a
+/// build with the feature `every-platform`, which no release is, knows any.)
+pub(crate) fn objects_for() -> Option<&'static str> {
+    static TARGET: slean_base::sync::OnceLock<Option<String>> = slean_base::sync::OnceLock::new();
+    let target = || {
+        let asked = cfg!(feature = "every-platform");
+        let asked = asked.then(|| slean_base::env::SLEAN_INTERNAL_OBJECTS_FOR.get());
+        asked.flatten()?.into_string().ok()
+    };
+    TARGET.get_or_init(target).as_deref()
+}
+
 fn isa_of(pic: bool, quick: bool) -> Result<cranelift_codegen::isa::OwnedTargetIsa, String> {
+    isa_for(objects_for().filter(|_| pic), pic, quick)
+}
+
+/// [`isa_of`], for the target `target` rather than this machine's.
+fn isa_for(
+    target: Option<&str>,
+    pic: bool,
+    quick: bool,
+) -> Result<cranelift_codegen::isa::OwnedTargetIsa, String> {
     let mut flags = settings::builder();
     let algorithm = quick.then_some(("regalloc_algorithm", "single_pass"));
     for (k, v) in cranelift_settings(pic, verify_ir())
@@ -1308,9 +1329,14 @@ fn isa_of(pic: bool, quick: bool) -> Result<cranelift_codegen::isa::OwnedTargetI
             .set(k, v)
             .map_err(|e| format!("cranelift flag {k}: {e}"))?;
     }
-    // spec 015 FR94: this CPU's own instructions are for code that runs here and nowhere else.
-    cranelift_native::builder_with_options(!pic)
-        .map_err(|e| format!("host not supported by cranelift: {e}"))?
+    let builder = match target {
+        Some(target) => cranelift_codegen::isa::lookup_by_name(target)
+            .map_err(|e| format!("object files for {target}: {e}"))?,
+        // spec 015 FR94: this CPU's own instructions are for code that runs here and nowhere else.
+        None => cranelift_native::builder_with_options(!pic)
+            .map_err(|e| format!("host not supported by cranelift: {e}"))?,
+    };
+    builder
         .finish(settings::Flags::new(flags))
         .map_err(|e| e.to_string())
 }
@@ -2422,13 +2448,16 @@ impl Jit {
             .flatten();
         #[cfg(not(windows))]
         {
-            let _ = code_len;
-            let Some(cranelift_codegen::isa::unwind::UnwindInfo::SystemV(info)) = info else {
-                return Ok(());
-            };
-            match &mut self.backend {
-                Backend::Jit { unwind, .. } => unwind.push((func, info)),
-                Backend::Aot(u) => u.unwind.push((func, info)),
+            use cranelift_codegen::isa::unwind::UnwindInfo;
+            match (&mut self.backend, info) {
+                (Backend::Jit { unwind, .. }, Some(UnwindInfo::SystemV(i))) => {
+                    unwind.push((func, i))
+                }
+                (Backend::Aot(u), Some(UnwindInfo::SystemV(i))) => u.unwind.push((func, i)),
+                (Backend::Aot(u), Some(UnwindInfo::WindowsX64(i))) => {
+                    u.win_unwind.push((func, code_len, i));
+                }
+                _ => {}
             }
         }
         #[cfg(windows)]
@@ -5233,6 +5262,39 @@ mod settings_tests {
         assert!(of_the_verifier(&define(1).unwrap_err()));
         define(2).unwrap();
         assert!(!of_the_verifier(&define(2).unwrap_err()));
+    }
+
+    /// spec 035 FR42: an object is for the platform that's named, in its format, by a build of slean that knows its processor, and
+    /// one that doesn't says so.
+    #[test]
+    fn object_code_is_for_the_target_that_is_named() {
+        use cranelift_object::object::BinaryFormat;
+        let format = |target: &str| {
+            let isa = super::isa_for(Some(target), true, false)?;
+            let object = cranelift_object::ObjectBuilder::new(
+                isa,
+                "m",
+                cranelift_module::default_libcall_names(),
+            );
+            let object = cranelift_object::ObjectModule::new(object.map_err(|e| e.to_string())?);
+            Ok::<_, String>(object.finish().object.format())
+        };
+        let known = |target: &str, is: BinaryFormat| match format(target) {
+            Ok(format) => assert_eq!(format, is, "{target}"),
+            // (this build of slean knows this machine's processor alone, and says so)
+            Err(why) => {
+                assert!(
+                    !cfg!(feature = "every-platform") && why.contains(target),
+                    "{why}"
+                );
+                assert!(!target.starts_with(std::env::consts::ARCH), "{why}");
+            }
+        };
+        for arch in ["x86_64", "aarch64"] {
+            known(&format!("{arch}-unknown-linux-gnu"), BinaryFormat::Elf);
+            known(&format!("{arch}-apple-darwin"), BinaryFormat::MachO);
+        }
+        known("x86_64-pc-windows-gnu", BinaryFormat::Coff);
     }
 
     /// spec 015 FR94: an object asks for no instruction that a CPU of its architecture may lack, whichever this one has;

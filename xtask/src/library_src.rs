@@ -8,6 +8,7 @@
 //! and none of the release's `.olean`, `.olean.server`, `.olean.private`, `.ir` or `.ir.sig` files:
 //! slean finds a module's `.slean` where its `.olean` would be (spec 017 FR46).
 
+use crate::platform::{Platform, is_elsewhere, made_for};
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
@@ -347,6 +348,82 @@ pub(crate) fn configured_src(src: &Path, out: &Path) -> Result<PathBuf, String> 
 /// release's.
 pub(crate) const STATIC_ARCHIVES: [&str; 2] = ["libInit.a", "libStd.a"];
 
+/// spec 035 FR42: where the toolchain `toolchain` has [`STATIC_ARCHIVES`] for `platform`, another one than its own
+/// (`cargo xtask slean --every-platform`).
+fn archives_for(toolchain: &Path, platform: Platform) -> PathBuf {
+    toolchain.join("platforms").join(platform.informal())
+}
+
+/// spec 035 FR42: the toolchain `to`, for another platform than this machine's, given that platform's [`STATIC_ARCHIVES`] out of
+/// the one that its library comes from.
+pub(crate) fn take_archives(from: &Path, to: &Path) -> Result<(), String> {
+    let archives = archives_for(from, made_for());
+    for name in STATIC_ARCHIVES {
+        let (from, to) = (archives.join(name), to.join("lib/lean").join(name));
+        std::fs::copy(&from, &to).map_err(|e| {
+            format!(
+                "{}: {e} (`cargo xtask slean --library-from-source --every-platform` makes it, spec 035 FR42)",
+                from.display()
+            )
+        })?;
+    }
+    Ok(())
+}
+
+/// spec 035 FR42: [`STATIC_ARCHIVES`] for every other platform, made by `toolchain` out of the library that it has just built in
+/// `out`: Lake compiles each module's object from its IR, here for that platform, and the rest of the build stands. Each in a
+/// directory of its own, with links to the library's files and none of its objects.
+fn archives_for_others(toolchain: &Path, out: &Path) -> Result<(), String> {
+    let others = Platform::ALL
+        .into_iter()
+        .filter(|p| Some(*p) != Platform::host());
+    for platform in others {
+        let io = |p: &Path, e: std::io::Error| format!("{}: {e}", p.display());
+        let of = out.file_name().unwrap_or_default().to_string_lossy();
+        let dir = out.with_file_name(format!("{of}-for-{}", platform.informal()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let mut files = vec![out.join("lakefile.toml"), out.join("lake-manifest.json")];
+        crate::util::walk(&out.join("build"), &mut files);
+        crate::util::copy_tree(&out.join("src"), &dir.join("src"))?;
+        for file in &files {
+            let name = file.file_name().unwrap_or_default().to_string_lossy();
+            if name.contains(".c.o") || STATIC_ARCHIVES.iter().any(|a| name.starts_with(a)) {
+                continue;
+            }
+            let to = dir.join(file.strip_prefix(out).map_err(|e| e.to_string())?);
+            if let Some(parent) = to.parent() {
+                std::fs::create_dir_all(parent).map_err(|e| io(parent, e))?;
+            }
+            std::fs::hard_link(file, &to).map_err(|e| io(&to, e))?;
+        }
+        let target = [
+            (
+                slean_base::env::SLEAN_INTERNAL_OBJECTS_FOR.name,
+                objects_target(platform),
+            ),
+            ("LEAN_AR", "llvm-ar"),
+        ];
+        lake(toolchain, &dir, ARCHIVES, "static.log", &target)?;
+        let to = archives_for(toolchain, platform);
+        std::fs::create_dir_all(&to).map_err(|e| io(&to, e))?;
+        for name in STATIC_ARCHIVES {
+            let from = dir.join("build/lib/lean").join(name);
+            std::fs::copy(&from, to.join(name)).map_err(|e| io(&from, e))?;
+        }
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+    Ok(())
+}
+
+/// `platform` as Cranelift calls it.
+fn objects_target(platform: Platform) -> &'static str {
+    match platform {
+        // (it has no other name for Windows without Microsoft's compiler)
+        Platform::Windows => "x86_64-pc-windows-gnu",
+        _ => platform.triple(),
+    }
+}
+
 /// The release's files of a module that its `.slean` replaces.
 const REPLACED: &[&str] = &[
     ".olean",
@@ -474,7 +551,9 @@ pub(crate) fn install_from(from: &Path, to: &Path) -> Result<usize, String> {
             n != slean_pack::install::CORE && !STATIC_ARCHIVES.contains(&n) && n != FROM_SOURCE
         };
         let of_module = module && (name.ends_with(".slean") || name.ends_with(".ilean"));
-        if !(of_module || STATIC_ARCHIVES.contains(&name.as_ref()) || name == FROM_SOURCE) {
+        // (another platform's archives aren't this one's: `take_archives`)
+        let archive = STATIC_ARCHIVES.contains(&name.as_ref()) && !is_elsewhere();
+        if !(of_module || archive || name == FROM_SOURCE) {
             continue;
         }
         let dst = to.join(rel);
@@ -508,13 +587,78 @@ fn start_over_unless(out: &Path, key: &str) {
     }
 }
 
+/// What the static archives of `Init` and `Std`, which users' programs link (leanc's static flags), are built by.
+const ARCHIVES: &[&str] = &["build", "Init:static", "Std:static"];
+
+/// One run of `toolchain`'s `lake` in `out` with the library build's environment and `more`, its output in `out/<log>`.
+fn lake(
+    toolchain: &Path,
+    out: &Path,
+    args: &[&str],
+    log: &str,
+    more: &[(&str, &str)],
+) -> Result<(), String> {
+    let bin = toolchain.join("bin");
+    let system = ["/usr/bin", "/bin"].map(PathBuf::from);
+    let mut path = vec![bin.clone()];
+    if !more.is_empty() {
+        // (`llvm-ar` can be anywhere)
+        path.extend(std::env::split_paths(
+            &std::env::var_os("PATH").unwrap_or_default(),
+        ));
+    }
+    path.extend(system);
+    let path = std::env::join_paths(path).map_err(|e| e.to_string())?;
+    let mut cmd = Command::new(bin.join(format!("lake{}", std::env::consts::EXE_SUFFIX)));
+    cmd.args(args).current_dir(out).env_clear();
+    for (k, v) in build_env(
+        path,
+        std::env::var_os("HOME"),
+        std::env::var_os("SLEAN_LOG"),
+        out.join("cache").into_os_string(),
+    ) {
+        cmd.env(k, v);
+    }
+    // Windows: what its processes need of the system's environment (Winsock and the C runtime read
+    // `SystemRoot`; temporary files go to `TEMP`, `TMP`; `USERPROFILE` is the home directory).
+    if cfg!(windows) {
+        for k in ["SystemRoot", "TEMP", "TMP", "USERPROFILE"] {
+            if let Some(v) = std::env::var_os(k) {
+                cmd.env(k, v);
+            }
+        }
+    }
+    cmd.envs(more.iter().copied());
+    let log = out.join(log);
+    let status = run_logged(
+        &mut cmd,
+        &log,
+        &format!("lake {}", args.join(" ")),
+        PROGRESS_EVERY,
+        STALL,
+    )?;
+    if status.success() {
+        return Ok(());
+    }
+    let text = std::fs::read_to_string(&log).unwrap_or_default();
+    let tail: Vec<&str> = text.lines().rev().take(30).collect();
+    Err(format!(
+        "spec 004 FR31: slean's lake could not build Lean's library (`lake {}` {more:?}: {status}; {}):\n{}",
+        args.join(" "),
+        log.display(),
+        tail.into_iter().rev().collect::<Vec<_>>().join("\n")
+    ))
+}
+
 /// Builds Lean's library from `src` (a release's `src` directory) with `toolchain`'s `lake` in
 /// `out`, then installs each module's `.slean` and `.ilean` in the toolchain's `lib/lean`, removing
-/// any other file of that module there.
+/// any other file of that module there. With `every_platform` the toolchain also gets the static archives of the other
+/// platforms (spec 035 FR42).
 pub(crate) fn build_and_install(
     toolchain: &Path,
     src: &Path,
     out: &Path,
+    every_platform: bool,
 ) -> Result<LibraryBuild, String> {
     let io = |p: &Path, e: std::io::Error| format!("{}: {e}", p.display());
     let start = std::time::Instant::now();
@@ -535,57 +679,8 @@ pub(crate) fn build_and_install(
         ),
     )
     .map_err(|e| io(&out.join("lakefile.toml"), e))?;
-    let bin = toolchain.join("bin");
-    let path = std::env::join_paths(
-        std::iter::once(bin.clone()).chain(["/usr/bin", "/bin"].map(PathBuf::from)),
-    )
-    .map_err(|e| e.to_string())?;
-    // One `lake` run in `out` with the build's environment, its output in `out/<log>`.
-    let lake = |args: &[&str], log: &str| -> Result<(), String> {
-        let mut cmd = Command::new(bin.join(format!("lake{}", std::env::consts::EXE_SUFFIX)));
-        cmd.args(args).current_dir(out).env_clear();
-        for (k, v) in build_env(
-            path.clone(),
-            std::env::var_os("HOME"),
-            std::env::var_os("SLEAN_LOG"),
-            out.join("cache").into_os_string(),
-        ) {
-            cmd.env(k, v);
-        }
-        // Windows: what its processes need of the system's environment (Winsock and the C runtime read
-        // `SystemRoot`; temporary files go to `TEMP`, `TMP`; `USERPROFILE` is the home directory).
-        if cfg!(windows) {
-            for k in ["SystemRoot", "TEMP", "TMP", "USERPROFILE"] {
-                if let Some(v) = std::env::var_os(k) {
-                    cmd.env(k, v);
-                }
-            }
-        }
-        let log = out.join(log);
-        let status = run_logged(
-            &mut cmd,
-            &log,
-            &format!("lake {}", args.join(" ")),
-            PROGRESS_EVERY,
-            STALL,
-        )?;
-        if !status.success() {
-            let text = std::fs::read_to_string(&log).unwrap_or_default();
-            let tail: Vec<&str> = text.lines().rev().take(30).collect();
-            return Err(format!(
-                "spec 004 FR31: slean's lake could not build Lean's library from {} (`lake {}`: {status}; {}):\n{}",
-                src.display(),
-                args.join(" "),
-                log.display(),
-                tail.into_iter().rev().collect::<Vec<_>>().join("\n")
-            ));
-        }
-        Ok(())
-    };
-    lake(&["build"], "build.log")?;
-    // The static archives of `Init` and `Std` users' programs link (leanc's static flags), compiled
-    // from the C slean generates by the toolchain's C compiler, or the host's (spec 035 FR4).
-    lake(&["build", "Init:static", "Std:static"], "static.log")?;
+    lake(toolchain, out, &["build"], "build.log", &[])?;
+    lake(toolchain, out, ARCHIVES, "static.log", &[])?;
     std::fs::write(&key_file, &key).map_err(|e| io(&key_file, e))?;
     let built = build.join("lib/lean");
     let lib = toolchain.join("lib/lean");
@@ -645,6 +740,9 @@ pub(crate) fn build_and_install(
         }
     }
     std::fs::write(lib.join(FROM_SOURCE), &key).map_err(|e| io(&lib, e))?;
+    if every_platform {
+        archives_for_others(toolchain, out)?;
+    }
     Ok(LibraryBuild {
         modules,
         seconds: start.elapsed().as_secs_f64(),

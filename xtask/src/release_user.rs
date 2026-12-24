@@ -8,11 +8,12 @@ use slean_base::lean_release::{CADICAL, VERSION};
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-pub const USAGE: &str = "  release user-check ARCHIVE [--published TAG]
+pub const USAGE: &str = "  release user-check ARCHIVE [--published TAG] [--starter-test EXE]
       Windows, as a user who may make no symbolic link (refused where one can be made): unpacks
       ARCHIVE as elan does, installs it with the bootstrapper beside it, installs TAG's published
       release with that bootstrapper too, and starts every tool of each (spec 035 FR38), whatever was
-      wrong before. Works in the current directory.
+      wrong before. Works in the current directory. --starter-test: the test of slean-start, compiled on another machine
+      (FR42), of the archive's own starter.
 ";
 
 /// Each tool of a toolchain, what it is asked and what its answer holds. `leanir` has only its usage
@@ -47,6 +48,9 @@ pub fn run(args: &Args) -> Result<(), String> {
         .and_then(|z| slean_install::unpack_like_elan(z, &elans, &tag.stem(platform)))?;
     println!("ok: {name} unpacks as elan does: {} files", unpacked.files);
     let mut wrong: Vec<String> = tools_run(&elans, &tag, &work).err().into_iter().collect();
+    if let Some(test) = args.value("starter-test") {
+        wrong.extend(starts_as_lean(&elans, Path::new(test)).err());
+    }
 
     let assets = work.join("assets");
     std::fs::create_dir_all(&assets).map_err(|e| e.to_string())?;
@@ -65,6 +69,29 @@ pub fn run(args: &Args) -> Result<(), String> {
         true => Ok(()),
         false => Err(wrong.join("\n")),
     }
+}
+
+/// The starter of the toolchain at `dir` is to its caller what its `lean.exe` would be: `test`, slean-start's own, says so.
+fn starts_as_lean(dir: &Path, test: &Path) -> Result<(), String> {
+    let starter = dir
+        .join("bin")
+        .join(format!("lake{}", std::env::consts::EXE_SUFFIX));
+    let ran = Command::new(test).env("START_TEST_OF", &starter).output();
+    let ran = ran.map_err(|e| format!("{}: {e}", test.display()))?;
+    let (said, wrong) = (
+        String::from_utf8_lossy(&ran.stdout),
+        String::from_utf8_lossy(&ran.stderr),
+    );
+    if !ran.status.success() || !said.contains("test result: ok") {
+        return Err(format!(
+            "{} of {}: {}: {said}{wrong}",
+            test.display(),
+            starter.display(),
+            ran.status
+        ));
+    }
+    println!("ok: its starter does what slean-start's tests want");
+    Ok(())
 }
 
 /// Refuses a user who may make a symbolic link: whatever holds for them says nothing about one who

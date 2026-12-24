@@ -306,6 +306,7 @@ slean-ir	jit::aot::unique_tag	N	atomic	process	a counter making tags unique
 slean-ir	jit::claimed	C	lock	process	the functions batches compile now, released when each batch is done: coordination only
 slean-ir	jit::entry_slots	S	lock	immutable	compiled code's entry slots by the address of their code, each code held: the same slot whatever ran before
 slean-ir	jit::keep	LIVE	lock	process	compiled code kept for the process's life (its compiler's environment is not kept: spec 044 OQ2)
+slean-ir	jit::objects_for	TARGET	once	immutable	the target that a release's `lean` for every platform compiles for (spec 035 FR42), read once from the process environment
 slean-ir	jit::perf_map::enabled	E	once	immutable	slean's own debug, log or tuning switch (slean_base::debug("perf-map""): read once from the process environment
 slean-ir	jit::perf_map::record	FILE	lock	process	the perf map file, for profilers
 slean-ir	jit::quick_batches	B	lock	process	batches compiled quickly, by function, each compiling again in its own environment (another environment's function only misses its upgrade)
