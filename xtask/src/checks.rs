@@ -486,6 +486,11 @@ const ASKED_FOR: &[(&str, &str)] = &[
         "oracle slean-tests",
         " powers_and_shifts_child.lean: INTERNAL PANIC: Nat.",
     ),
+    // (up to v4.35.0 `Json.parse` works `10 ^ e` out for every `e`, and Lean's runtime ends the process for this one)
+    (
+        "oracle slean-tests",
+        " json_exponent_past_a_word.lean: INTERNAL PANIC: Nat.pow exponent is too big",
+    ),
     ("oracle slean-tests", " process_end_prog.lean "),
     ("oracle slean-tests", "/Down.lean: stack overflow: "),
     (

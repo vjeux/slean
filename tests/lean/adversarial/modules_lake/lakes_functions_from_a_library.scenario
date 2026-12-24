@@ -1,3 +1,4 @@
+-- min-lean: 4.34.1 (stock Lake before it gives this package's library to `lean` without Lake's own: "error loading library, libLake_shared.so")
 What a precompiled library that has C code gets from Lake's functions, and a file that uses it: the build loads Lake's own library
 beside it, whose attributes the file then has. (spec 002 FR36: slean's `lean` runs Lake's functions from their definitions.)
 
