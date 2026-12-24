@@ -16,21 +16,9 @@ pub use lean_types::lean::data::l_bool::LBool;
 // ---------------------------------------------------------------------------------------------
 // `Expr.instantiateBetaRevRange`.
 
-/// `e.instantiateBetaRevRange start stop args`: `instantiateRevRange`, beta-reducing the
-/// applications whose head becomes a lambda.
-pub fn instantiate_beta_rev_range(
-    e: &Expr,
-    start: usize,
-    stop: usize,
-    args: &LArray<Expr>,
-) -> Expr {
-    if !(e.loose_bvar_range() > 0 && stop > start) {
-        return e.clone();
-    }
-    assert!(
-        stop <= args.len(),
-        "instantiateBetaRevRange: stop out of range"
-    );
+/// `e.instantiateBetaRevRange start stop args` for `start < stop ≤ args.size` and an `e` with loose bound variables:
+/// `instantiateRevRange`, beta-reducing the applications whose head becomes a lambda.
+fn instantiate_beta_rev_range(e: &Expr, start: usize, stop: usize, args: &LArray<Expr>) -> Expr {
     if args
         .iter()
         .skip(start)
@@ -763,8 +751,22 @@ pub mod exports {
         stop: &Nat,
         args: &LArray<Expr>,
     ) -> Expr {
-        let n = |x: &Nat| x.to_small().unwrap_or(usize::MAX);
-        super::instantiate_beta_rev_range(&e, n(start), n(stop), args)
+        if e.loose_bvar_range() == 0 || stop <= start {
+            return e;
+        }
+        match (start.to_small(), stop.to_small()) {
+            (Some(start), Some(stop)) if stop <= args.len() => {
+                super::instantiate_beta_rev_range(&e, start, stop, args)
+            }
+            _ => crate::data::panic::panic_with_pos(
+                crate::data::vocab::expr_consts::inst_inhabited_expr(),
+                "Lean.Meta.InferType",
+                "Lean.Expr.instantiateBetaRevRange",
+                39,
+                4,
+                "assertion violation: stop ≤ args.size\n    ",
+            ),
+        }
     }
 
     /// `Expr.instantiateBetaRevRange e start stop args` (the compiled signature's forms).
