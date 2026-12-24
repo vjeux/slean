@@ -219,8 +219,7 @@ impl Translator<'_, '_> {
             let mut rooms = rooms(c.op, holds, [t.room(x), t.room(y)]).to_vec();
             rooms.extend(sum.map(|(_, k)| rooms[0].saturating_add(k)));
             for (&v, room) in numbers.iter().zip(rooms) {
-                // (a constant is read again at each use, and only this value of it was tested)
-                if t.literal(v).is_none() && !t.facts.consts.contains_key(&v) {
+                if t.literal(v).is_none() {
                     let old = known.small.get(&v).copied().unwrap_or(0);
                     known.small.insert(v, room.max(old));
                 }
