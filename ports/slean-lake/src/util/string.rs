@@ -5,6 +5,14 @@
 
 use lean_obj::{LString, Nat};
 
+/// What a loop over `s` by `get'` and `next'` reads from the byte `at` on, which may be inside a character: where the next one
+/// starts, and what is read before it. Each byte that is inside one is the default character, `A`, and the next place is a byte on.
+pub(crate) fn from_a_place(s: &str, at: usize) -> (usize, String) {
+    let start = (at..s.len()).find(|&i| s.is_char_boundary(i));
+    let start = start.unwrap_or(s.len()).max(at);
+    (start, "A".repeat(start - at))
+}
+
 /// `len - s.lengthAssumingAscii`: `lengthAssumingAscii` is the byte size, and the subtraction
 /// truncates. A `len` too big for a `u64` asks for more padding than memory holds, as in Lean.
 fn pad_count(s: &str, len: &Nat) -> usize {
