@@ -210,7 +210,7 @@ slean-rt	containers::id_memo	AT_THREAD_END	thread-local	thread	a count, a statis
 slean-rt	containers::id_memo	FILLED	thread-local	thread	a count, a statistic, or what holds for the whole thread
 slean-os	crate	SignalStack	drop	thread	given back when the thread ends
 slean-rt-core	alloc	WordGuard	drop	refused	the thread holds it (`slean_base::sync::held`, `holds_unseen`, the allocator's own count)
-slean-rt-core	alloc::persistent	Back	drop	apart	around slean's own work: making objects, compiling, checking, starting up
+slean-rt-core	alloc::objects_from	Back	drop	apart	around slean's own work: making objects, compiling, checking, starting up
 slean-rt-core	frame	Owned	drop	memory	a reference of an object, or an object's memory
 slean-rt-core	io::windows_zones	Calendar	drop	apart	around questions to the ICU that Windows brings, which runs nothing of a user's
 slean-rt-core	init_watch::watching_writes	Restore	drop	undone	it says itself what is to be done (`if_left`)
@@ -236,6 +236,7 @@ slean-rt-core	task_reads::by_ports	Scope	drop	noted	the thread-local it puts bac
 slean-rt-core	time_task	TimeTask	drop	noted	the thread-local it puts back is
 slean-rt-core	uv::event_loop	Guard	drop	refused	the thread holds it (`slean_base::sync::held`, `holds_unseen`, the allocator's own count)
 slean-rt-core	alloc	LOCKS_HERE	thread-local	refused	what the thread holds or lends: compared with where the evaluation began
+slean-rt-core	alloc	MADE	thread-local	thread	a count, a statistic, or what holds for the whole thread
 slean-rt-core	alloc	TLS	thread-local	thread	a count, a statistic, or what holds for the whole thread
 slean-rt-core	init	INTERRUPT_HEARTBEAT	thread-local	thread	a count, a statistic, or what holds for the whole thread
 slean-rt-core	init	LEAN_STACK	thread-local	thread	a count, a statistic, or what holds for the whole thread

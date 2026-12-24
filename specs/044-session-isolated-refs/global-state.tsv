@@ -2531,9 +2531,15 @@ slean-rt	containers::phash_map::shared_empty	EMPTY	lazy	immutable	LeanLazy close
 slean-rt	containers::regions	AT_FREE	once	process	what the kernel does when a program frees a region (spec 003 FR17): a hook set once at start-up, the same whatever ran before
 slean-rt	containers::smap::SMap::empty	EMPTY	lazy	immutable	LeanLazy closed term: built once from constants, persistent (lean-obj statics.rs)
 slean-rt-core	alloc	ABANDONED	static	process	the allocator's machinery, below sessions: no session observes it
+slean-rt-core	alloc	BIG	lock	process	the allocator's machinery, below sessions: no session observes it
+slean-rt-core	alloc	BIGS	atomic	process	the allocator's machinery, below sessions: no session observes it
 slean-rt-core	alloc	EMPTY_HEAP	static	process	the allocator's machinery, below sessions: no session observes it
 slean-rt-core	alloc	EMPTY_PAGE	static	process	the allocator's machinery, below sessions: no session observes it
 slean-rt-core	alloc	HEAP_KEY	atomic	process	the allocator's machinery, below sessions: no session observes it
+slean-rt-core	alloc	MADE	thread-local	thread	`SLEAN_DEBUG=recheck`: where the persistent objects lie that this thread made since it last closed them: the allocator's machinery
+slean-rt-core	alloc	PERSISTENT_HEAP	static	process	the allocator's machinery, below sessions: no session observes it
+slean-rt-core	alloc	REGIONS	static	process	the allocator's machinery, below sessions: no session observes it
+slean-rt-core	alloc	REGIONS_MADE	atomic	process	the allocator's machinery, below sessions: no session observes it
 slean-rt-core	alloc	POOL	static	process	the allocator's machinery, below sessions: no session observes it
 slean-rt-core	alloc	SEGMENT_AT	atomic	process	the allocator's machinery, below sessions: no session observes it
 slean-rt-core	alloc	SEGMENTS	static	process	the allocator's machinery, below sessions: no session observes it
@@ -2647,7 +2653,6 @@ slean-rt-core	open_files	OWNERS	lock	process	whose each descriptor is that a ses
 slean-rt-core	stop	*	atomic	process	how a session is stopped without ending the process (spec 044 FR10, FR42): the process's machinery, no value of a session
 slean-rt-core	stop::watch	WATCHES	atomic	process	whether the thread that looks for waits without an end runs (spec 044 FR42), the process's machinery
 slean-rt-core	alloc	LOCKS_HERE	thread-local	thread	how many of the allocator's locks this thread holds (spec 044 FR10): a number
-slean-rt-core	alloc	ABANDONED_PERSISTENT	static	process	the allocator's machinery, below sessions: no session observes it
 slean-rt-core	alloc	SMALL_BINS	static	immutable	a table of block sizes, computed when slean is compiled
 slean-rt-core	ended	ENDED	lock	process	what ended sessions left, waiting to be freed (spec 044 FR47): no session reads it
 slean-rt-core	ended	FORGET	once	immutable	registered once at start-up, before any session (spec 044 OQ2): the same whatever ran before

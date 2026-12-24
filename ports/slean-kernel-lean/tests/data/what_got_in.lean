@@ -163,17 +163,23 @@ theorem five' : four = 5 := rfl
   logInfo m!"it is a proof of {(here.find? `this).map (·.type)}, and there it was one of {(there.find? `once).map (·.type)}"
   says "what it was elsewhere" (here.addDeclCore 200000000 10000 (falseBy `boom6 (mkConst `this)) none)
 
-/-! 7. An imported constant whose object is another one's: `UInt8.size` is 65536. -/
+/-! 7. An imported constant whose object is another one's: `UInt8.size` is 65536, in an environment without constants of its own whose
+map of the imported ones says so. (The objects of a module, and Lean's map of them, can't be written to: spec 003 FR33.) -/
 
 #eval! show MetaM Unit from do
-  let (.defnInfo small, .defnInfo large) := (← info ``UInt8.size, ← info ``UInt16.size) | throwError "no definitions"
-  let at' := ptrAddrUnsafe (← info ``UInt8.size) + 8
-  poke at' (word large)
+  let k := (← getEnv).toKernelEnv
+  let other ← info ``UInt16.size
+  let consts := k.constants.map₁.toArray.map fun (n, c) => (n, if n == ``UInt8.size then other else c)
+  let imported : ImportedConsts ConstantInfo := { tree := .mod 0 (.ofArrays (consts.map (·.1)) (consts.map (·.2))) }
+  let map := { k.constants with map₁ := imported, map₂ := {} }
+  let map ← Runtime.markPersistent map
+  let old := word k.constants
+  poke (ptrAddrUnsafe k + 8) (word map)
   let num (n : Nat) := mkRawNatLit n
   let type := mkApp3 (mkConst ``Eq [1]) (mkConst ``Nat) (mkConst ``UInt8.size) (num 65536)
   let value := mkApp2 (mkConst ``Eq.refl [1]) (mkConst ``Nat) (num 65536)
-  says "another one's object" (← add (.thmDecl { name := `boom7, levelParams := [], type, value }))
-  poke at' (word small)
+  says "another one's object" (k.addDeclCore 200000000 10000 (.thmDecl { name := `boom7, levelParams := [], type, value }) none)
+  poke (ptrAddrUnsafe k + 8) old
 
 /-! 8. `Meta`, which reads Lean's objects, has the changed constant before the kernel looks at it. -/
 
