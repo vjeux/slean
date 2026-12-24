@@ -252,6 +252,9 @@ pub enum Outcome {
     Done {
         /// `eNew`
         e_new: ExprId,
+        /// `eAbst` and the rule's right-hand side, of which `e_new` is `eAbst.instantiate1 rhs`; `None` where the metavariables'
+        /// values are put in after that only (a metavariable that the place applies).
+        made_of: Option<(ExprId, ExprId)>,
         /// `eqProof`
         eq_proof: ExprId,
         /// `rhs.hasBinderNameHint`: the caller resolves the hints in `e_new`
@@ -428,6 +431,10 @@ pub fn rewrite<C: SynthHost>(
     }
     let e_new = slean_kernel::expr::instantiate1(&mut chk.st, e_abst, rhs);
     let e_new = crate::inst(chk, e_new);
+    let made_of = match chk.st.expr_view(chk.st.app_head(rhs)) {
+        ExprView::MVar(_) => None,
+        _ => Some((crate::inst(chk, e_abst), crate::inst(chk, rhs))),
+    };
     let binder_name_hint = has_binder_name_hint(chk, rhs);
     let e_type = crate::infer::infer_type(chk, e)?;
     let a_name = C::static_name(chk, name!("_a"));
@@ -469,6 +476,7 @@ pub fn rewrite<C: SynthHost>(
         binder_infos: bis,
         outcome: Outcome::Done {
             e_new,
+            made_of,
             eq_proof,
             binder_name_hint,
         },
