@@ -56,17 +56,29 @@ pub const USAGE: &str =
 /// Lean's `LeanFileProgressKind.fatalError`: a range no worker processes any more.
 const FATAL: u64 = 2;
 
-/// The address of `path` as an editor gives it: `file:///tmp/A.lean`, `file:///c%3A/A.lean`.
+/// The address of `path` as an editor gives it: `file:///tmp/my%20package/A.lean`, `file:///c%3A/my%20package/A.lean`.
 pub(crate) fn file_uri(path: &Path) -> String {
-    let path = path.display().to_string();
-    if !cfg!(windows) {
-        return format!("file://{path}");
+    uri_of(&path.display().to_string(), cfg!(windows))
+}
+
+/// [`file_uri`] of the path `path`, on Windows or elsewhere.
+fn uri_of(path: &str, windows: bool) -> String {
+    let path = match windows {
+        true => format!("/{}", path.strip_prefix(r"\\?\").unwrap_or(path)).replace('\\', "/"),
+        false => path.to_string(),
+    };
+    let mut uri = String::from("file://");
+    for (at, byte) in path.bytes().enumerate() {
+        match byte {
+            // (the drive's)
+            b'A'..=b'Z' if windows && at == 1 => uri.push(byte.to_ascii_lowercase().into()),
+            b'a'..=b'z' | b'A'..=b'Z' | b'0'..=b'9' | b'/' | b'-' | b'.' | b'_' | b'~' => {
+                uri.push(byte.into())
+            }
+            _ => uri.push_str(&format!("%{byte:02X}")),
+        }
     }
-    let path = path.strip_prefix(r"\\?\").unwrap_or(&path);
-    format!(
-        "file:///{}",
-        path.replace('\\', "/").replacen(':', "%3A", 1)
-    )
+    uri
 }
 
 /// A language server over standard input and output: JSON-RPC messages with `Content-Length`
@@ -1200,6 +1212,17 @@ mod tests {
             Ok((Some(("M", "m\n")), "a\n"))
         );
         assert!(split_module("-- lsp-edits: module M\nm\n").is_err());
+    }
+
+    /// spec 035 FR5: a file's address as an editor writes it, on each system.
+    #[test]
+    fn a_file_has_the_address_that_an_editor_gives_it() {
+        assert_eq!(uri_of("/tmp/w/A.lean", false), "file:///tmp/w/A.lean");
+        let named = "file:///tmp/my%20package%20%C3%A9/A.lean";
+        assert_eq!(uri_of("/tmp/my package é/A.lean", false), named);
+        let named = "file:///c%3A/my%20package%20%C3%A9/A.lean";
+        assert_eq!(uri_of(r"C:\my package é\A.lean", true), named);
+        assert_eq!(uri_of(r"\\?\C:\my package é\A.lean", true), named);
     }
 
     /// spec 031 FR98: a version's diagnostics are the last ones, also where the file was reported as processed before
