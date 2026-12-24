@@ -324,6 +324,11 @@ impl Pack {
         Ok(Pack { of, ..pack })
     }
 
+    /// Whether it was opened as the file `file`, itself or as a compact pack.
+    pub(crate) fn is_at(&self, file: slean_base::file::Place) -> bool {
+        self.of == Of::File(file)
+    }
+
     /// Which pack this is, for what a process keeps of it.
     pub fn key(&self) -> Key {
         Key {

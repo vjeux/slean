@@ -657,6 +657,8 @@ pub fn record_part_hashes(path: &Path, hashes: &[(Part, u64)]) -> Result<(), Str
     let its = sections.iter_mut().find(|s| s.kind == record.kind);
     *its.ok_or_else(|| at(&"no record of its parts' hashes"))? = record;
     let (bytes, _) = crate::write::bytes_as(pack.profile, &pack.toolchain, &sections);
+    drop(pack);
+    install::let_go(path);
     slean_base::observe::mutate("write", path);
     slean_base::replace::replace_with(path, |new| {
         std::fs::write(new, &bytes)?;

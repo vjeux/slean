@@ -119,6 +119,22 @@ impl<K: Eq + Hash + Clone, I: Eq + Clone, T, E: Clone> OpenCache<K, I, T, E> {
     }
 }
 
+impl<K, I, T, E> OpenCache<K, I, T, E> {
+    /// Keeps the values that `are` meant open no longer, though they're among those used last: one that nothing else holds closes, and is
+    /// opened again when it's asked for.
+    pub fn let_go(&self, are: impl Fn(&T) -> bool) {
+        let mut guard = self.inner.lock().unwrap_or_else(PoisonError::into_inner);
+        let Some(inner) = guard.as_mut() else {
+            return;
+        };
+        let (released, kept): (Vec<_>, _) = inner.kept.drain(..).partition(|v| are(v));
+        inner.kept = kept.into();
+        // (released once the lock is not held, as in `get_or_open`)
+        drop(guard);
+        drop(released);
+    }
+}
+
 impl<K, I, T, E> Inner<K, I, T, E> {
     /// Notes `v` used now: among the `keep` values kept open, the most recent; the value no longer
     /// kept goes to `released`.
@@ -243,6 +259,25 @@ mod tests {
         drop(none.get_or_open("a", 1, || open(1)).unwrap());
         drop(none.get_or_open("a", 1, || open(1)).unwrap());
         assert_eq!(opens.load(Ordering::SeqCst), 6, "kept while held only");
+    }
+
+    /// spec 015 FR55: a value that's let go of closes at once where nothing else holds it, and later where something does; the others
+    /// stay open.
+    #[test]
+    fn a_value_let_go_of_is_kept_no_longer() {
+        let cache: OpenCache<&str, u8, Arc<u32>> = OpenCache::new(8);
+        cache.let_go(|_| true);
+        let (a, b) = (Arc::new(1), Arc::new(2));
+        drop(cache.get_or_open("a", 1, || Ok(a.clone())).unwrap());
+        let held = cache.get_or_open("b", 1, || Ok(b.clone())).unwrap();
+        cache.let_go(|v| **v == 1);
+        assert_eq!((Arc::strong_count(&a), Arc::strong_count(&b)), (1, 2));
+        cache.let_go(|v| **v == 2);
+        assert_eq!(Arc::strong_count(&b), 2, "somebody has it");
+        drop(held);
+        assert_eq!(Arc::strong_count(&b), 1);
+        drop(cache.get_or_open("a", 1, || Ok(a.clone())).unwrap());
+        assert_eq!(Arc::strong_count(&a), 2, "opened again, and kept");
     }
 
     /// A value that opens another through the same cache as it closes, as a test of where the

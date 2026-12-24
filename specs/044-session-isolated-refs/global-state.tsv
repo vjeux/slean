@@ -2505,13 +2505,13 @@ slean-oracle	workers	IDLE	lock	subprocess-only	signals an idle oracle worker, in
 slean-oracle	workers	PLAN	once	subprocess-only	the oracle's worker plan, made once, in the oracle's own process (a test tool; no session runs there)
 slean-oracle	workers	POOL	lock	subprocess-only	the oracle's worker pool, in the oracle's own process (a test tool; no session runs there)
 slean-oracle	workers::children_of	SCAN	lock	subprocess-only	the oracle's scan of its children, in the oracle's own process (a test tool; no session runs there)
-slean-pack	install::Raw::pack	PACKS	static	process	the packs that the process has open, by the file's place and version (spec 017 FR74): the same pack whatever ran before
 slean-pack	adapter::package_parts	KNOWN	lock	immutable	a pack's modules' parts, by spec 017 FR74's key: the same parts whatever ran before
 slean-pack	format::schema	CONST	static	immutable	constant data, no interior mutability
 slean-pack	format::schema	VALUE	static	immutable	constant data, no interior mutability
 slean-pack	held::content	MEMO	lock	immutable	a module's content (Lake's hashes of its part files, spec 017 FR48), by spec 017 FR74's key: the same whatever ran before
 slean-pack	ilean	HELD	lock	immutable	the .ilean sections read, by pack path, each with its file's stamp (read again when it changed): the same sections whatever ran before
 slean-pack	ilean::held_of	LOADING	lock	process	one .ilean reader at a time
+slean-pack	install	PACKS	static	process	the packs that the process has open, by the file's place and version (spec 017 FR74): the same pack whatever ran before
 slean-pack	install::found	FOUND	lock	process	which unpacked copies of packs this process has compared whole with their seals, by version (spec 017 FR52): another comparison would say the same
 slean-pack	install::in_memory	KEPT	lock	immutable	raw packs in the process's memory by content id, kept for its life: the same bytes whatever ran before
 slean-pack	lake_traces	PACKS	lock	immutable	packs' records by path, a package pack's by its file's identity: the same records whatever ran before
