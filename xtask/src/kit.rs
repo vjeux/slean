@@ -175,7 +175,12 @@ fn lay_out(root: &Path, platform: Platform) -> Result<(PathBuf, String), String>
     let of: Vec<String> = match platform {
         Platform::LinuxAarch64 => ARM_LINUX.iter().map(|a| a.sha256.into()).collect(),
         Platform::Windows => vec![crate::release_src::LLVM_MINGW.sha256.into()],
-        Platform::Darwin | Platform::DarwinAarch64 => vec![names.clone(), c_libraries.clone()],
+        // (and what compiled them: a trial's libraries have the same key as the ones that a Mac makes)
+        Platform::Darwin | Platform::DarwinAarch64 => {
+            let by = kept_c_libraries(&c_libraries)?.join(platform.triple());
+            let by = std::fs::read_to_string(by.join(COMPILED_BY)).unwrap_or_default();
+            vec![names.clone(), c_libraries.clone(), by]
+        }
         Platform::Linux => return Err("--platform linux: only x86-64's Linux builds for it".into()),
     };
     let laid = kit.join("of");
