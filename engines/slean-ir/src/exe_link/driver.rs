@@ -80,7 +80,17 @@ const WRITE_MORE: &[&str] = &[
 ];
 
 /// How the options begin that are the linker's alone: clang says of each that it didn't use it, where it links nothing.
-const LINK: &[&str] = &["-L", "-Wl,", "-Xlinker", "-fuse-ld", "-l", "-rdynamic"];
+const LINK: &[&str] = &[
+    "--shared",
+    "-L",
+    "-Wl,",
+    "-Xlinker",
+    "-dynamiclib",
+    "-fuse-ld",
+    "-l",
+    "-rdynamic",
+    "-shared",
+];
 
 /// How the options begin that say which linker links, or where the driver finds one, and the linker's own that give it a script.
 const NAME_A_LINKER: &[&str] = &[
@@ -187,6 +197,25 @@ impl<'a> Command<'a> {
     /// Whether it links a program.
     pub fn links_a_program(&self) -> bool {
         !self.has(|o| NO_PROGRAM.contains(&o))
+    }
+
+    /// Whether it links a shared library.
+    pub fn links_a_library(&self) -> bool {
+        const LIBRARY: [&str; 3] = ["--shared", "-dynamiclib", "-shared"];
+        let links_none = |o: &str| NO_PROGRAM.contains(&o) && !LIBRARY.contains(&o);
+        self.has(|o| LIBRARY.contains(&o)) && !self.has(links_none)
+    }
+
+    /// Whether one of its sources is C++.
+    pub fn has_cxx(&self) -> bool {
+        const CXX: [&str; 9] = ["C", "CPP", "c++", "cc", "cp", "cpp", "cxx", "ii", "mm"];
+        self.sources().iter().any(|s| match &s.language {
+            Some(language) => language.contains("c++"),
+            None => {
+                let ending = Path::new(&self.args[s.at]).extension();
+                ending.is_some_and(|e| CXX.iter().any(|c| e == *c))
+            }
+        })
     }
 
     /// Whether an option says which linker links the program, or gives that one a script.
@@ -387,6 +416,9 @@ mod tests {
             assert!(!links(&["a.c", no, "-o", "a"]), "{no}");
         }
         assert!(links(&["a.c"]) && links(&["a.c", "-MMD", "-Xlinker", "-r", "-o", "-c"]));
+        let library = |args: &[&str]| Command::read(&strs(args)).links_a_library();
+        assert!(library(&["a.o", "-shared"]) && library(&["-shared", "a.c", "-o", "-c"]));
+        assert!(!library(&["a.o"]) && !library(&["-shared", "-c", "a.c"]));
         let output = |args: &[&str]| Command::read(&strs(args)).output();
         assert_eq!(output(&["-o", "a", "x.c", "-od/b"]), Path::new("d/b"));
         assert_eq!(output(&["--output", "a", "x.c"]), Path::new("a"));

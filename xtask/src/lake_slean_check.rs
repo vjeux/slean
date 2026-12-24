@@ -19,6 +19,8 @@ mod c_library_names;
 mod cache_of_stock;
 mod circles;
 mod code_exts;
+#[cfg(target_os = "linux")]
+mod cxx;
 mod directories;
 mod each_input;
 mod git_answers;
@@ -7735,6 +7737,21 @@ fn step_146(check: &Check) -> Result<(), String> {
     Ok(())
 }
 
+/// Step 147 of [`run`].
+#[cfg(target_os = "linux")]
+fn step_147(check: &Check) -> Result<(), String> {
+    // 147. C++ code and archives of a package's own (spec 035 FR44): see [`cxx`].
+    let dir = check.scratch.join("cxx");
+    let wrong = cxx::wrong(&dir, &check.lake, check.native_env()[0])?;
+    check.step(
+        147,
+        "C++ code and archives of a package's own link as by stock Lean's (spec 035 FR44)",
+        wrong.is_empty(),
+        wrong.join("\n"),
+    );
+    Ok(())
+}
+
 /// Step 98 of [`run`].
 fn step_98(check: &Check) -> Result<(), String> {
     let scratch = &check.scratch;
@@ -8262,6 +8279,8 @@ const STEPS: &[Step] = &[
     (145, step_145),
     #[cfg(target_os = "linux")]
     (146, step_146),
+    #[cfg(target_os = "linux")]
+    (147, step_147),
     (131, step_131),
     (139, step_139),
     (98, step_98),
