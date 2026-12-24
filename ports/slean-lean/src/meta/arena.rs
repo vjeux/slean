@@ -499,10 +499,15 @@ fn asking<T>(ask: impl FnOnce() -> T) -> (T, Left) {
 fn settle(m: &mut MetaM<'_>, left: Left) -> crate::meta::imports::MetaResult<()> {
     synth_shadow::record_search_deps(m.inner_mut(), left.reads)?;
     flush_kept(m)?;
+    let mut eff = left.eff;
     if let Some(wb) = left.written {
+        // (what the question traced has the metavariables as they were before it)
+        if let Some(eff) = &mut eff {
+            flush_trace(m, eff)?;
+        }
         apply_write_back(m, None, *wb);
     }
-    flush_native_effects(m, left.eff)
+    flush_native_effects(m, eff)
 }
 
 /// What the last question left for Meta's caches and Lean's, filed there.
@@ -5367,6 +5372,16 @@ fn throw_stop(
     }
 }
 
+/// What a question traced, taken out of its effects, written into Meta's state: with the metavariables as that has them.
+fn flush_trace(m: &mut MetaM<'_>, eff: &mut NativeEffects) -> crate::meta::imports::MetaResult<()> {
+    let trace = std::mem::take(&mut eff.trace);
+    let (mvars, lmvars) = (
+        std::mem::take(&mut eff.trace_mvars),
+        std::mem::take(&mut eff.trace_lmvars),
+    );
+    synth_shadow::replay_arena_trace_with_mvars(m, &trace, mvars, lmvars)
+}
+
 /// Writes a question's effects into Meta's state, then throws the exception it met, if one: what
 /// Lean recorded before an exception (traces, diagnostics) stays in its state (spec 023 FR102,
 /// FR105).
@@ -5377,18 +5392,11 @@ fn flush_native_effects(
     let Some(eff) = eff else {
         return Ok(());
     };
-    let eff = *eff;
-    if let Some(n) = eff.exponent_warning {
+    let mut eff = *eff;
+    if let Some(n) = eff.exponent_warning.take() {
         let _ = crate::env::safe_exponentiation::check_exponent(m.inner_mut(), (&n).into(), true)?;
     }
-    if !eff.trace.is_empty() {
-        synth_shadow::replay_arena_trace_with_mvars(
-            m,
-            &eff.trace,
-            eff.trace_mvars,
-            eff.trace_lmvars,
-        )?;
-    }
+    flush_trace(m, &mut eff)?;
     crate::meta::basic_state::record_counts(m, eff.diag_counts);
     for n in eff.diag_instances {
         crate::meta::imports::record_instance(m, n)?;
