@@ -618,6 +618,42 @@ fn meta_exception(
     })
 }
 
+/// What was `known` of metavariables at some place, on Lean's terms by `on_lean`, but for those that have none.
+fn known_of<'a>(
+    chk: &slean_meta_arena::Checker<'a, MetaCtx<'a>>,
+    known: &slean_meta_arena::error::Known,
+    mut on_lean: impl FnMut(&slean_meta_arena::Checker<'a, MetaCtx<'a>>, ExprId) -> Option<Expr>,
+) -> Shown {
+    let mvar_id = |m| {
+        let TExprView::MVar(n) = chk.st.expr_view(m) else {
+            unreachable!("a metavariable")
+        };
+        lean_types::lean::expr::MVarId::mk(chk.ctx.name_obj(&chk.st, n))
+    };
+    let level = |&(l, v): &(LevelId, LevelId)| {
+        let TLevelView::MVar(n) = chk.st.level_view(l) else {
+            unreachable!("a universe metavariable")
+        };
+        let id = lean_types::lean::level::LevelMVarId::mk(chk.ctx.name_obj(&chk.st, n));
+        (id, encode_level(chk, v))
+    };
+    let mut shown = Shown {
+        levels: known.levels.iter().map(level).collect(),
+        ..Shown::default()
+    };
+    for &(m, v) in &known.exprs {
+        if let Some(v) = on_lean(chk, v) {
+            shown.values.push((mvar_id(m), v));
+        }
+    }
+    for (m, d) in &known.delayed {
+        if let Ok((xs, pending)) = encode_delayed(chk, d, |x| on_lean(chk, x)) {
+            shown.delayed.push((mvar_id(*m), xs, pending));
+        }
+    }
+    shown
+}
+
 /// What a message with `terms` needs in its context: the metavariables in these, and in their types, that neither the
 /// question found nor its answer makes, those of a depth that ended; and what was `known` where it was thrown.
 fn shown_of(
@@ -627,31 +663,8 @@ fn shown_of(
     memo: &mut FxHashMap<ExprId, Expr>,
 ) -> Shown {
     use crate::meta::meta_basic::mctx_find_decl;
-    let mut shown = Shown::default();
-    let mvar_id = |chk: &slean_meta_arena::Checker<'_, MetaCtx<'_>>, m| {
-        let TExprView::MVar(n) = chk.st.expr_view(m) else {
-            unreachable!("a metavariable")
-        };
-        lean_types::lean::expr::MVarId::mk(chk.ctx.name_obj(&chk.st, n))
-    };
     // (A message that knows of one value less is better than none.)
-    for &(m, v) in &known.exprs {
-        if let Some(v) = encode(chk, v, memo) {
-            shown.values.push((mvar_id(chk, m), v));
-        }
-    }
-    for (m, d) in &known.delayed {
-        if let Ok((xs, pending)) = encode_delayed(chk, d, memo) {
-            shown.delayed.push((mvar_id(chk, *m), xs, pending));
-        }
-    }
-    for &(l, v) in &known.levels {
-        let TLevelView::MVar(n) = chk.st.level_view(l) else {
-            unreachable!("a universe metavariable")
-        };
-        let id = lean_types::lean::level::LevelMVarId::mk(chk.ctx.name_obj(&chk.st, n));
-        shown.levels.push((id, encode_level(chk, v)));
-    }
+    let mut shown = known_of(chk, known, |chk, x| encode(chk, x, memo));
     let mut seen_levels = FxHashSet::default();
     let mut walk: Walk = Walk::over(terms);
     let mut levels: Vec<LevelId> = known.levels.iter().map(|x| x.1).collect();
@@ -5705,7 +5718,7 @@ fn write_back(
         };
         let new_id = lean_types::lean::expr::MVarId::mk(chk.ctx.name_obj(&chk.st, n));
         if let Some(da) = chk.ctx.arena.delayed(d.term) {
-            let (fvars, pending) = encode_delayed(chk, da, &mut memo)?;
+            let (fvars, pending) = encode_delayed(chk, da, |x| encode(chk, x, &mut memo))?;
             delayed_assigns.push((new_id.clone(), fvars, pending));
         }
         let user_name = chk.ctx.name_obj(&chk.st, d.user_name);
@@ -5825,10 +5838,10 @@ fn encode_mdata(
 fn encode_delayed(
     chk: &slean_meta_arena::Checker<'_, MetaCtx<'_>>,
     da: &slean_meta_arena::DelayedAssign,
-    memo: &mut FxHashMap<ExprId, Expr>,
+    on_lean: impl FnMut(ExprId) -> Option<Expr>,
 ) -> Result<(Vec<Expr>, lean_types::lean::expr::MVarId), &'static str> {
-    let fvars = da.fvars.iter().map(|&x| encode(chk, x, memo));
-    let fvars = fvars
+    let fvars = (da.fvars.iter().copied())
+        .map(on_lean)
         .collect::<Option<Vec<_>>>()
         .ok_or("a delayed assignment fvar the encoding cannot express")?;
     let TExprView::MVar(n) = chk.st.expr_view(da.pending) else {

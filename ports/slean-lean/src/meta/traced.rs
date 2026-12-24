@@ -78,12 +78,19 @@ pub(crate) enum Thrown {
 /// A variable that the engine opened, with its name and its type.
 type Declared = (LeanFVarId, Name, Expr);
 
+/// What a line or a node says, on Lean's terms.
+struct Says {
+    text: Vec<Shown>,
+    /// What metavariables stand for there.
+    known: super::Shown,
+}
+
 /// An event on Lean's terms.
 enum Step {
-    Line(Class, Vec<Shown>),
-    NodeBefore(Class, Vec<Shown>),
+    Line(Class, Says),
+    NodeBefore(Class, Says),
     Node(Class),
-    End(TraceResultKind, Vec<Shown>),
+    End(TraceResultKind, Says),
     Lost,
     Context(Vec<Declared>),
     ContextEnd,
@@ -162,6 +169,10 @@ trait Shows {
     fn thrown(&mut self, _: trace::Exception) -> Thrown {
         unreachable!("{NO_TERM}")
     }
+    /// What metavariables stood for.
+    fn known(&mut self, _: &slean_meta_arena::error::Known) -> super::Shown {
+        super::Shown::default()
+    }
 }
 
 const NO_TERM: &str = "a question about universe levels traces nothing else";
@@ -201,6 +212,11 @@ impl Shows for OnLean<'_, '_, '_> {
             Thrown::Other,
         )
     }
+    fn known(&mut self, known: &slean_meta_arena::error::Known) -> super::Shown {
+        known_of(self.chk, known, |chk, e| {
+            Some(encode_trace_expr(chk, e, &mut self.memo))
+        })
+    }
 }
 
 impl<F: FnMut(LevelId) -> Level> Shows for F {
@@ -212,8 +228,8 @@ impl<F: FnMut(LevelId) -> Level> Shows for F {
 /// `ev` on Lean's terms.
 fn step(on: &mut impl Shows, ev: Event) -> Step {
     match ev {
-        Event::Line(class, says) => Step::Line(class, shown(on, says)),
-        Event::NodeBefore(class, says) => Step::NodeBefore(class, shown(on, says)),
+        Event::Line(class, says) => Step::Line(class, said(on, says)),
+        Event::NodeBefore(class, says) => Step::NodeBefore(class, said(on, says)),
         Event::Node(class) => Step::Node(class),
         Event::End(outcome, says) => {
             let mark = match outcome {
@@ -225,7 +241,7 @@ fn step(on: &mut impl Shows, ev: Event) -> Step {
                 }
                 Outcome::Made(_) => TraceResultKind::Success,
             };
-            Step::End(mark, shown(on, says))
+            Step::End(mark, said(on, says))
         }
         Event::Lost => Step::Lost,
         Event::Context(vars) => Step::Context(on_lean(on, vars)),
@@ -238,6 +254,14 @@ fn on_lean(on: &mut impl Shows, vars: Vec<trace::Var>) -> Vec<Declared> {
     let vars = vars.into_iter();
     vars.map(|(i, n, ty)| (on.fvar_id(i), on.name(n), on.term(ty)))
         .collect()
+}
+
+/// What a line or a node says, on Lean's terms.
+fn said(on: &mut impl Shows, says: trace::Says) -> Says {
+    Says {
+        known: on.known(&says.known),
+        text: shown(on, says.text),
+    }
 }
 
 /// `says` on Lean's terms.
@@ -381,13 +405,15 @@ impl Replay {
     /// One of them; `question`: the question's local context.
     fn step(&mut self, m: &mut MetaM<'_>, question: &LocalContext, step: Step) -> MetaResult<()> {
         match step {
-            Step::Line(class, says) => {
-                let says = self.message(m, question, says)?;
-                add_trace(m, name_of(class), says)?;
-            }
+            Step::Line(class, says) => knowing(m, says.known, |m| {
+                let says = self.message(m, question, says.text)?;
+                add_trace(m, name_of(class), says)
+            })?,
             Step::NodeBefore(class, says) => {
-                let node =
-                    open_node_before(m, name_of(class), |m| self.message(m, question, says))?;
+                let node = knowing(m, says.known, |m| {
+                    let says = |m: &mut MetaM<'_>| self.message(m, question, says.text);
+                    open_node_before(m, name_of(class), says)
+                })?;
                 self.open.push(node);
             }
             Step::Node(class) => {
@@ -396,8 +422,10 @@ impl Replay {
             }
             Step::End(mark, says) => {
                 if let Some(node) = self.open.pop().expect("the end of a node that began") {
-                    let says = |m: &mut MetaM<'_>| self.message(m, question, says);
-                    close_node(m, node, mark, says, true, "")?;
+                    knowing(m, says.known, |m| {
+                        let says = |m: &mut MetaM<'_>| self.message(m, question, says.text);
+                        close_node(m, node, mark, says, true, "")
+                    })?;
                 }
             }
             Step::Lost => reset_traces(m.inner_mut()),
@@ -514,6 +542,12 @@ impl Thrown {
         // Lean catches every exception here
         thrown.map_or_else(says, |()| of_str(""))
     }
+}
+
+/// `k`, where metavariables stand for what was `known` of them: a message keeps the context that it's made in.
+fn knowing<R>(m: &mut MetaM<'_>, known: super::Shown, k: impl FnOnce(&mut MetaM<'_>) -> R) -> R {
+    let mctx = known.known_in(m.mctx());
+    m.with_mctx(mctx, k)
 }
 
 /// `lctx` with the engine's variables `vars`.

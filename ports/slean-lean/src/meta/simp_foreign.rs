@@ -1980,7 +1980,7 @@ fn export(
         None => None,
         Some(da) => {
             let known = chk.ctx.mvar_ids.iter().any(|(t, _)| *t == da.pending);
-            let da = known.then(|| encode_delayed(chk, &da, &mut locals.memo));
+            let da = known.then(|| encode_delayed(chk, &da, |x| encode(chk, x, &mut locals.memo)));
             Some(da?.ok()?)
         }
     };

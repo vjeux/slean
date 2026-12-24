@@ -2,6 +2,7 @@
 //! question comes by, each where Lean's code has it, with its text in pieces over the engine's terms. The host makes Lean's
 //! messages of them. Where the question's options ask for none, each place costs one test ([`ArenaCtx::traces`]).
 
+use crate::error::Known;
 use crate::simp::OriginRef;
 use crate::{ArenaCtx, Checker, R, Stop, Transparency};
 use slean_base::name;
@@ -184,6 +185,30 @@ impl Piece {
     pub fn pair(t: ExprId, s: ExprId) -> [Piece; 3] {
         [Piece::Term(t), Piece::Text(" =?= "), Piece::Term(s)]
     }
+
+    /// The terms that it shows, but for an exception's, which has what was known where it was thrown.
+    fn terms(&self, terms: &mut Vec<ExprId>) {
+        match self {
+            Piece::Term(e) | Piece::Indented(e) | Piece::Found(Some(e)) => terms.push(*e),
+            Piece::Goal(vars, e) => {
+                terms.extend(vars.iter().map(|x| x.2));
+                terms.push(*e);
+            }
+            Piece::List(es) => terms.extend(es.iter().flatten()),
+            Piece::Array(es) => terms.extend(es),
+            Piece::Several(says) => says.iter().for_each(|piece| piece.terms(terms)),
+            _ => {}
+        }
+    }
+}
+
+/// What a line or a node says.
+#[derive(Clone, Debug, Default)]
+pub struct Says {
+    /// Its text.
+    pub text: Vec<Piece>,
+    /// What metavariables in the types of what it shows stand for by then: how a term is printed goes by its parts' types.
+    pub known: Known,
 }
 
 /// How a node ends, which its mark shows (`TraceResult`).
@@ -252,13 +277,13 @@ pub fn thrown<C: ArenaCtx>(chk: &mut Checker<'_, C>, stop: &Stop) -> Piece {
 #[derive(Clone, Debug)]
 pub enum Event {
     /// `trace[class] "…"`
-    Line(Class, Vec<Piece>),
+    Line(Class, Says),
     /// `withTraceNodeBefore class "…"`: what comes until its [`Event::End`] is in it.
-    NodeBefore(Class, Vec<Piece>),
+    NodeBefore(Class, Says),
     /// `withTraceNode class`: a node whose end says what it says.
     Node(Class),
     /// The end of the innermost node, and what a [`Event::Node`] says.
-    End(Outcome, Vec<Piece>),
+    End(Outcome, Says),
     /// A `withTraceNodeBefore` that an exception ended before it had made what the node says. It takes the lines away that the
     /// enclosing node has by then (`getResetTraces`), and only a node that is made gives them back.
     Lost,
@@ -276,7 +301,7 @@ pub fn line<C: ArenaCtx, const N: usize>(
     says: impl FnOnce() -> [Piece; N],
 ) {
     if C::traces(chk, class) {
-        let says = shown(chk, says().into());
+        let says = said(chk, says().into());
         C::trace_push(chk, Event::Line(class, says));
     }
 }
@@ -291,10 +316,10 @@ pub fn node<C: ArenaCtx, T: Answered, const N: usize>(
     if !C::traces(chk, class) {
         return k(chk);
     }
-    let says = shown(chk, says().into());
+    let says = said(chk, says().into());
     C::trace_push(chk, Event::NodeBefore(class, says));
     let r = k(chk);
-    C::trace_push(chk, Event::End(outcome(&r), vec![]));
+    C::trace_push(chk, Event::End(outcome(&r), Says::default()));
     r
 }
 
@@ -319,11 +344,11 @@ pub fn node_after<C: ArenaCtx, T: Answered, const N: usize>(
         }
         // (The engine has no answer.)
         Err(stop) => {
-            C::trace_push(chk, Event::End(Outcome::Error, vec![]));
+            C::trace_push(chk, Event::End(Outcome::Error, Says::default()));
             return Err(stop);
         }
     };
-    let says = shown(chk, says);
+    let says = said(chk, says);
     C::trace_push(chk, Event::End(outcome(&r), says));
     r
 }
@@ -331,6 +356,15 @@ pub fn node_after<C: ArenaCtx, T: Answered, const N: usize>(
 /// How a node ends whose computation answers `r`.
 fn outcome<T: Answered>(r: &R<T>) -> Outcome {
     r.as_ref().map_or(Outcome::Error, Answered::outcome)
+}
+
+/// The text `says`, as a message says it now.
+fn said<C: ArenaCtx>(chk: &mut Checker<'_, C>, says: Vec<Piece>) -> Says {
+    let text = shown(chk, says);
+    let mut terms = Vec::new();
+    text.iter().for_each(|piece| piece.terms(&mut terms));
+    let known = Known::of(chk, &terms);
+    Says { text, known }
 }
 
 /// `says`, its terms as a message shows them now: with the metavariables' values, but where the options want them without.
