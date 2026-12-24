@@ -532,11 +532,12 @@ impl Decoder {
                     let tid = self.name(f(0)?)?.into();
                     let x = self.var(f(1)?)?;
                     let x_ty = self.ir_type(f(2)?)?;
-                    let alts = f(3)?
-                        .array()?
-                        .into_iter()
-                        .map(|a| self.alt(a))
-                        .collect::<Result<Vec<_>>>()?;
+                    let alts = f(3)?.array()?.into_iter().map(|a| self.alt(a));
+                    let mut alts = alts.collect::<Result<Vec<_>>>()?;
+                    // The first alternative that fits is taken, so none after a default one ever is.
+                    if let Some(k) = alts.iter().position(|a| matches!(a, Alt::Default(_))) {
+                        alts.truncate(k + 1);
+                    }
                     return Ok(FnBody {
                         instrs,
                         term: Terminal::Case { tid, x, x_ty, alts },
