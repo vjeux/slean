@@ -7,6 +7,7 @@
 //! `collectInvariantHints` (over `CollectFVars.State`'s hash sets).
 
 use crate::data::vocab::expr::fvar_id_bang as fvar_id_of;
+use crate::data::vocab::expr_odb::get_arg;
 use crate::meta::basic::MetaOps;
 use crate::meta::imports::MetaResult;
 use crate::tactic::calls;
@@ -119,20 +120,7 @@ pub fn get_spred_goal_hyps_and_target(
 
 /// `e.getRevArg! i`.
 fn get_rev_arg(e: &Expr, i: usize) -> Expr {
-    let args = get_app_args(e);
-    if i < args.len() {
-        args[args.len() - 1 - i].clone()
-    } else {
-        calls::default_expr()
-    }
-}
-
-/// `e.getArg! i`.
-fn get_arg(e: &Expr, i: usize) -> Expr {
-    get_app_args(e)
-        .get(i)
-        .cloned()
-        .unwrap_or_else(calls::default_expr)
+    crate::data::vocab::expr::get_rev_arg_bang(e, Nat::small(i))
 }
 
 /// `classifyInvariantUse assertion inv`: whether `assertion` is a use `?inv.2.2…1 payload args`

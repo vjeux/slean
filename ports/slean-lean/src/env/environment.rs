@@ -2398,6 +2398,9 @@ pub fn add_decl_core(
         env = register_const_added(env, n.clone());
         let kenv = env.checked().get();
         let Some(info) = kenv.constants_unrecorded().find_prime(n).cloned() else {
+            // `unreachable!`, whose default is `pure ()`: the loop goes on
+            let (module, decl) = ("Lean.Environment", "Lean.Environment.addDeclCore");
+            crate::data::panic::unreachable_at(Obj::boxed(0), module, decl, 715, 47);
             continue;
         };
         env = add_sync_async_const(env, info);

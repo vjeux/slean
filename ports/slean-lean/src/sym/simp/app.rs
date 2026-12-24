@@ -8,7 +8,7 @@
 //! its C entries are generated (by its `#[lean_export]` attributes).
 
 use crate::core::rt::views::ExprExt;
-use crate::data::vocab::expr::app_fn_bang;
+use crate::data::vocab::expr::{app_fn_bang, binding_body_bang, binding_domain_bang};
 use crate::sym::alpha_share_builder::mk_app_s;
 use crate::sym::expr_match::safe::{app_of, spine};
 use crate::sym::infer_type::{get_level, infer_type, mk_eq_refl};
@@ -59,30 +59,6 @@ fn unreachable_sym<T>(s: &mut SymM<'_>, decl: &str, line: u32, col: u32) -> Res<
 /// `Result.rfl` with its default flags.
 fn rfl() -> SResult {
     SResult::rfl(false, false)
-}
-
-/// `e.bindingBody!`: the body, or Lean's panic and `default` (`.bvar 0`).
-fn binding_body_bang(e: &Expr) -> Expr {
-    match e.view() {
-        ExprView::ForallE { body, .. } | ExprView::Lam { body, .. } => body.clone(),
-        _ => {
-            lean_panic("PANIC at Lean.Expr.bindingBody! Lean.Expr:1037:23: binding expected");
-            Expr::bvar(Nat::small(0))
-        }
-    }
-}
-
-/// `e.bindingDomain!`: the domain, or Lean's panic and `default` (`.bvar 0`).
-fn binding_domain_bang(e: &Expr) -> Expr {
-    match e.view() {
-        ExprView::ForallE { binder_type, .. } | ExprView::Lam { binder_type, .. } => {
-            binder_type.clone()
-        }
-        _ => {
-            lean_panic("PANIC at Lean.Expr.bindingDomain! Lean.Expr:1032:23: binding expected");
-            Expr::bvar(Nat::small(0))
-        }
-    }
 }
 
 /// `mkCongr e f a fr ar` (`e = f a`): the congruence result from those of `f` and `a`

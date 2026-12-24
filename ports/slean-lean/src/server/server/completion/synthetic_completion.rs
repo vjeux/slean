@@ -310,10 +310,7 @@ pub fn find_synthetic_identifier_completion_q(
     };
     let tail_pos = match get_tail_pos(&stx, false) {
         Some(p) => p,
-        None => lean_types::externs::init::prelude::panic_core(
-            &lean_types::init::prelude::Inhabited::mk(pos(0)),
-            LString::new("PANIC at Option.get! Init.Data.Option.BasicAux:22:14: value is none"),
-        ),
+        None => crate::data::panic::option_get_bang_none(pos(0)),
     };
     let hover_info = if hover < idx(&tail_pos) {
         HoverInfo::inside(Nat::from_u64(idx(&tail_pos) - hover))
@@ -578,11 +575,8 @@ pub fn find_expected_type_at(
     };
     let expected = match i.expected_type_q().get() {
         Some(e) => e.clone(),
-        None => lean_types::externs::init::prelude::panic_core(
-            &lean_types::init::prelude::Inhabited::mk(crate::data::vocab::expr::mk_bvar(
-                Nat::small(0),
-            )),
-            LString::new("PANIC at Option.get! Init.Data.Option.BasicAux:22:14: value is none"),
+        None => crate::data::panic::option_get_bang_none(
+            crate::data::vocab::expr_consts::inst_inhabited_expr(),
         ),
     };
     Some((ctx, expected))

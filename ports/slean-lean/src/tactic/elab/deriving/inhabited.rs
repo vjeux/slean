@@ -513,7 +513,7 @@ impl Using {
             .next()
             .cloned()
             .unwrap_or_else(|| {
-                calls::lean_panic("index out of bounds");
+                calls::lean_panic("Error: index out of bounds");
                 crate::tactic::names::anonymous()
             });
         let curr_ns = {

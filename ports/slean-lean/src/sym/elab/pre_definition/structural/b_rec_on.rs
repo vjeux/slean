@@ -833,7 +833,9 @@ pub fn mk_brec_on_f(
             let below = match below.first() {
                 Some(b) => b.clone(),
                 None => lean_types::externs::init::prelude::panic_core(
-                    &lean_types::init::prelude::Inhabited::mk(Expr::bvar(Nat::small(0))),
+                    &lean_types::init::prelude::Inhabited::mk(
+                        crate::data::vocab::expr_consts::inst_inhabited_expr(),
+                    ),
                     lean_obj::LString::new("Error: index out of bounds"),
                 ),
             };

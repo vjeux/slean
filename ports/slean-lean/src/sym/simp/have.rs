@@ -14,6 +14,7 @@ use crate::sym::expr_ptr::is_same_expr;
 use crate::sym::infer_type::{get_level, infer_type};
 use crate::sym::instantiate_s::instantiate_rev_s;
 use crate::sym::replace_s::replace_s;
+use crate::sym::simp::forall::binding_parts;
 use crate::sym::simp::lambda::{mk_forall_fvars, mk_lambda_fvars, simp_lambda};
 use crate::sym::simp::simp_m::{Res, meta, mk_app_n, mk_const, mk_rfl_result_cd, simp, sym};
 use crate::sym::sym_m::{lean_panic, share, with_let_decl_sym, with_local_decl_sym};
@@ -145,7 +146,7 @@ fn to_beta_app_go(
                             Some(e) => e.clone(),
                             None => {
                                 lean_panic("Error: index out of bounds");
-                                Expr::bvar(Nat::small(0))
+                                crate::data::vocab::expr_consts::inst_inhabited_expr()
                             }
                         }
                     })
@@ -207,17 +208,9 @@ fn to_beta_app_go(
 
 /// `consumeForallN type n` (private).
 fn consume_forall_n(ty: &Expr, n: usize) -> Expr {
-    let mut t = ty.clone();
-    for _ in 0..n {
-        t = match t.view() {
-            ExprView::ForallE { body, .. } | ExprView::Lam { body, .. } => body.clone(),
-            _ => {
-                lean_panic("PANIC at Lean.Expr.bindingBody! Lean.Expr:1037:23: binding expected");
-                Expr::bvar(Nat::small(0))
-            }
-        };
-    }
-    t
+    (0..n).fold(ty.clone(), |t, _| {
+        crate::data::vocab::expr::binding_body_bang(&t)
+    })
 }
 
 /// `elimAuxApps e xs varDeps` (private): the applications `xᵢ' deps` of the telescope's
@@ -302,7 +295,7 @@ fn to_have_go(
                 Some(x) => x.clone(),
                 None => {
                     lean_panic("Error: index out of bounds");
-                    Expr::bvar(Nat::small(0))
+                    crate::data::vocab::expr_consts::inst_inhabited_expr()
                 }
             })
             .collect();
@@ -528,22 +521,6 @@ fn univ(us: &[Level], i: usize) -> Level {
 }
 
 /// `t.bindingDomain!` and `t.bindingBody!`.
-fn binding_parts(t: &Expr) -> (Expr, Expr) {
-    match t.view() {
-        ExprView::ForallE {
-            binder_type, body, ..
-        }
-        | ExprView::Lam {
-            binder_type, body, ..
-        } => (binder_type.clone(), body.clone()),
-        _ => {
-            lean_panic("PANIC at Lean.Expr.bindingDomain! Lean.Expr:1032:23: binding expected");
-            lean_panic("PANIC at Lean.Expr.bindingBody! Lean.Expr:1037:23: binding expected");
-            (Expr::bvar(Nat::small(0)), Expr::bvar(Nat::small(0)))
-        }
-    }
-}
-
 /// `SimpHaveResult` (private).
 pub struct SimpHaveResult {
     pub result: SResult,

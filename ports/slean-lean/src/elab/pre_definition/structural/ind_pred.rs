@@ -656,7 +656,7 @@ pub fn mk_ind_pred_b_rec_on_f(
             m.forall_telescope_reducing_aux(f_type, Some(1), false, false, |m, below, _| {
                 let below = below.first().cloned().unwrap_or_else(|| {
                     panic_out_of_bounds();
-                    Expr::sort(lean_types::lean::level::Level::zero())
+                    crate::data::vocab::expr_consts::inst_inhabited_expr()
                 });
                 let below_ty = m.infer_type(below.clone())?;
                 let below_name = crate::data::vocab::expr::const_name_bang(
@@ -664,10 +664,10 @@ pub fn mk_ind_pred_b_rec_on_f(
                         &crate::data::vocab::expr::get_forall_body(&below_ty),
                     ),
                 );
-                let major = indices_major_args
-                    .get(indices_major_args.len().wrapping_sub(1))
-                    .cloned()
-                    .unwrap_or_else(|| Expr::sort(lean_types::lean::level::Level::zero()));
+                let major = crate::data::panic::back(
+                    indices_major_args.as_slice(),
+                    crate::data::vocab::expr_consts::inst_inhabited_expr,
+                );
                 let belows = TreeMap::<FVarId, lean_types::Prod<Name, Expr>>::empty().insert(
                     fvar_cmp,
                     crate::data::vocab::expr::fvar_id_bang(&major),
