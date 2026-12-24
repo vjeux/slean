@@ -1,0 +1,65 @@
+-- min-lean: 4.37.0 (stock Lean before it asks again of every two imported modules, and refuses `Adv.Above`)
+Two modules with a theorem of one name and one type. Who imports them for what they show has two axioms, and is refused where the
+type doesn't say that it's a proposition, unless a module it imports had both already, which was asked when that one was compiled
+(`checkImportConflicts`). `Adv.Both` takes them with all that they hold, two theorems, and may; so may whatever imports `Adv.Both`.
+slean's `lake build` compiles all of it in one process, where an import goes on from an earlier one (spec 011 FR31).
+
+--! file Adv/Base.lean
+module
+public section
+def Adv.base : Nat := 1
+--! file Adv/One.lean
+module
+public import Adv.Base
+public section
+theorem Adv.same : ∀ (motive : Nat → Prop) (_ : ∀ n, motive n) (x : Nat), motive x := fun _ h x => h x
+def Adv.one : Nat := Adv.base + 1
+--! file Adv/Two.lean
+module
+public import Adv.Base
+public section
+theorem Adv.same : ∀ (motive : Nat → Prop) (_ : ∀ n, motive n) (x : Nat), motive x := fun _ h => h
+def Adv.two : Nat := Adv.base + 2
+--! file Adv/Both.lean
+module
+public import Adv.One
+import all Adv.One
+public import Adv.Two
+import all Adv.Two
+public section
+def Adv.both : Nat := Adv.one + Adv.two
+--! file Adv/Above.lean
+module
+public import Adv.Both
+public section
+theorem Adv.above (p : Nat → Prop) (h : ∀ n, p n) : p Adv.both := Adv.same p h _
+--! file Adv/Other.lean
+module
+public section
+def Adv.other : Nat := 7
+--! file Adv/Beside.lean
+module
+public import Adv.Above
+public import Adv.Other
+public section
+theorem Adv.beside (p : Nat → Prop) (h : ∀ n, p n) : p Adv.other := Adv.above (fun _ => p Adv.other) (fun _ => h _)
+--! probe
+#print axioms Adv.beside
+#eval Adv.both
+--! step a module that imports the two, and none that had both
+--! fails
+--! file Adv/Neither.lean
+module
+public import Adv.One
+public import Adv.Two
+public section
+def Adv.neither : Nat := Adv.one + Adv.two
+--! step and one that had both beside them
+--! edit Adv/Neither.lean: public import Adv.Two ==> public import Adv.Two\npublic import Adv.Both
+--! step the module that had both has one of them, so the one above it brings them together
+--! fails
+--! edit Adv/Both.lean: public import Adv.Two\nimport all Adv.Two\n ==> \n
+--! edit Adv/Both.lean: Adv.one + Adv.two ==> Adv.one + 3
+--! edit Adv/Above.lean: public import Adv.Both ==> public import Adv.Both\npublic import Adv.Two
+--! step both again
+--! edit Adv/Both.lean: public section ==> public import Adv.Two\nimport all Adv.Two\npublic section

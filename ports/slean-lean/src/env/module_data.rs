@@ -2107,7 +2107,7 @@ pub struct ExtendPlan {
     from: ExtendBase,
 }
 
-/// spec 011 FR31: what extending `base`, an import's environment, to the import `s` takes, decided before
+/// spec 011 FR31: what extending `base`, an import's environment, to the import `s` of `imports` takes, decided before
 /// anything of the extension runs ([`extend_planned`] then runs the other modules' initializers):
 /// `None` when `base` cannot be extended so: its modules are not
 /// the first of `s`'s, in its order and imported as `s` imports them, it holds local constants, or
@@ -2121,6 +2121,7 @@ pub fn plan_extend(
     base: &LeanEnvironment,
     tables: Tables,
     s: &ImportState,
+    imports: &LArray<Import>,
     is_module: bool,
     load_ir_sig: bool,
     leak_env: bool,
@@ -2130,7 +2131,7 @@ pub fn plan_extend(
     if extendable(base, &parts, is_module).is_none() {
         return Ok(None);
     }
-    let maps = import_const_maps(s, &LArray::new(), &parts, is_module, leak_env)?;
+    let maps = import_const_maps(s, imports, &parts, is_module, leak_env)?;
     use lean_types::lean::environment::{
         EnvironmentHeaderApi as _, KernelEnvironmentApi as _, LeanEnvironmentApi as _,
         VisibilityMapApi as _,

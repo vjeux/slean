@@ -233,6 +233,7 @@ fn import_modules_kept_core(
                     &base_env,
                     began_with,
                     &s,
+                    &imports,
                     level != 2,
                     false,
                     !in_session,
