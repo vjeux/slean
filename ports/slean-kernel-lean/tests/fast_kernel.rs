@@ -44,6 +44,7 @@ const SMALL_STACK: &str = "fast_kernel_small_stack.lean";
 const WHAT_GOT_IN: &str = "what_got_in.lean";
 const WHAT_IS_WRITTEN: &str = "what_is_written.lean";
 const WHAT_THE_LIBRARY_SHOWS: &str = "what_the_library_shows.lean";
+const WHAT_IS_SHOWN: &str = "what_is_shown.lean";
 
 /// spec 014 FR15: a numeral of some 2 M bits in a declaration's terms is decoded for the fast
 /// kernel from its limbs: both kernels accept the two theorems over it, and the fast kernel's
@@ -147,7 +148,14 @@ fn what_a_module_says_is_what_got_in() {
         cases += 1;
     }
     let _ = std::fs::remove_dir_all(&dir);
-    assert_eq!(cases, 7);
+    assert_eq!(cases, 14);
+}
+
+/// spec 014 FR98, FR99: a module with a theorem that the kernel's own terms can't hold, and an axiom in its place for whoever
+/// imports it, is written.
+#[test]
+fn a_module_shows_an_unfit_theorem_as_an_axiom() {
+    is_written(WHAT_IS_SHOWN, None);
 }
 
 /// spec 014 FR99: a module of Lean's own library is written, with the code of a function by recursion and what its importers see
