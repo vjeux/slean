@@ -128,9 +128,8 @@ pub fn register_let_recs_to_lift(
         ));
     }
     m.state().update(|s| {
-        let mut all = to_lift;
-        all.extend(s.let_recs_to_lift().iter().cloned());
-        s.with_let_recs_to_lift(List::from_vec(all))
+        let all = List::from_vec_onto(to_lift, s.let_recs_to_lift().clone());
+        s.with_let_recs_to_lift(all)
     });
     Ok(())
 }

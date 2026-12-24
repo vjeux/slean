@@ -83,9 +83,8 @@ fn with_pending_saved<T>(
     m.state().update(|s| s.with_pending_m_vars(List::nil()));
     let r = k(m).and_then(|a| after(m).map(|()| a));
     m.state().update(|s| {
-        let mut v: Vec<MVarId> = s.pending_m_vars().iter().cloned().collect();
-        v.extend(saved.iter().cloned());
-        s.with_pending_m_vars(List::from_vec(v))
+        let now = s.pending_m_vars().iter().cloned().collect();
+        s.with_pending_m_vars(List::from_vec_onto(now, saved))
     });
     r
 }
@@ -516,10 +515,9 @@ pub fn synthesize_some_using_default_prio(
                 })?;
                 if solved {
                     // `pendingMVars.reverse ++ pendingMVarsNew`, `pendingMVars` the rest.
-                    let mut v: Vec<MVarId> = pending[i + 1..].iter().rev().cloned().collect();
-                    v.extend(new.iter().cloned());
-                    m.state()
-                        .update(|s| s.with_pending_m_vars(List::from_vec(v)));
+                    let rest = pending[i + 1..].iter().rev().cloned().collect();
+                    let all = List::from_vec_onto(rest, new);
+                    m.state().update(|s| s.with_pending_m_vars(all));
                     return Ok(true);
                 }
             }

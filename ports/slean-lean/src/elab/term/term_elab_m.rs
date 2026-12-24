@@ -696,8 +696,7 @@ pub fn level_mvar_to_param(m: &mut TermM<'_>, e: Expr, except: Obj) -> TermResul
     );
     let mut names: Vec<Name> = r.new_param_names().iter().cloned().collect();
     names.reverse();
-    names.extend(level_names.iter().cloned());
-    set_level_names(m, List::from_vec(names))?;
+    set_level_names(m, List::from_vec_onto(names, level_names.clone()))?;
     let new_mctx = r.mctx().clone();
     m.inner_mut().state().update(|s| s.with_mctx(new_mctx));
     Ok(r.expr().clone())

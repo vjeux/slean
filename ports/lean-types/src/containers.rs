@@ -58,7 +58,11 @@ pub trait ListApi<T: Value>: Sized {
     fn is_nil(&self) -> bool;
     fn iter(&self) -> ListIter<'_, T>;
     fn len(&self) -> usize;
-    fn from_vec(v: Vec<T>) -> Self;
+    fn from_vec(v: Vec<T>) -> Self {
+        Self::from_vec_onto(v, Self::nil())
+    }
+    /// `v ++ tail`: `tail` stays the list that it is, as in Lean, so this takes as long as `v` is.
+    fn from_vec_onto(v: Vec<T>, tail: Self) -> Self;
     /// The head and the tail, the list let go of: as in compiled code, what runs next holds the
     /// element alone when nothing else holds the list.
     fn uncons(self) -> std::option::Option<(T, Self)>;
@@ -96,10 +100,8 @@ impl<T: Value> ListApi<T> for List<T> {
     fn len(&self) -> usize {
         self.iter().count()
     }
-    fn from_vec(v: Vec<T>) -> Self {
-        v.into_iter()
-            .rev()
-            .fold(Self::nil(), |l, x| Self::cons(x, l))
+    fn from_vec_onto(v: Vec<T>, tail: Self) -> Self {
+        v.into_iter().rev().fold(tail, |l, x| Self::cons(x, l))
     }
     fn uncons(self) -> std::option::Option<(T, Self)> {
         match self.view() {

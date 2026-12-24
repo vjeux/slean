@@ -2564,9 +2564,8 @@ pub fn indexed(
                         } else {
                             match token_map_get(&map, &ident) {
                                 Some(vs2) => {
-                                    let all: Vec<Obj> =
-                                        vs.iter().chain(vs2.iter()).cloned().collect();
-                                    (s, List::from_vec(all))
+                                    let vs = vs.iter().cloned().collect();
+                                    (s, List::from_vec_onto(vs, vs2.clone()))
                                 }
                                 None => (s, vs.clone()),
                             }
@@ -2910,7 +2909,7 @@ fn append<T: Value + Clone>(a: &List<T>, b: &List<T>) -> List<T> {
     if b.iter().next().is_none() {
         return a.clone();
     }
-    List::from_vec(a.iter().chain(b.iter()).cloned().collect())
+    List::from_vec_onto(a.iter().cloned().collect(), b.clone())
 }
 
 /// Fast-path `Name.toString` for single-segment unescaped ASCII category names (`term`, `doElem`,
