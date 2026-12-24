@@ -359,6 +359,7 @@ mod tests {
             ),
             noop: None,
             probes: None,
+            programs: vec![],
             tree: None,
             work_resolved: None,
             stdout: "o".into(),

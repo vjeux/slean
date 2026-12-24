@@ -182,7 +182,7 @@ pub use slean_olean::equiv::same_up_to_ids as same_messages;
 /// `text` without the native stacks panics print after their messages (`backtrace:`, then a line for
 /// each frame, ending in its address): no two builds have the same. Threads that panic at once write between
 /// each other's lines.
-pub(crate) fn without_backtraces(text: &str) -> String {
+pub fn without_backtraces(text: &str) -> String {
     // (a frame in code of no file, as compiled at run time, is its address alone)
     let address = |l: &str| {
         let last = l.trim_end().rsplit(' ').next().unwrap_or("");
