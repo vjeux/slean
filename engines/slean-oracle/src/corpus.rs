@@ -228,6 +228,8 @@ pub enum OutputMode {
     Exact,
     /// Lake's output: build times removed and lines sorted (jobs finish in any order).
     Lake,
+    /// Only whether it ended well: what it prints says how long it took.
+    Exit,
 }
 
 /// One command run on both sides, its exit code and output compared (lean-bench's
@@ -2507,10 +2509,10 @@ fn run_cmd_side_with(
     .str(&item.id)
     .str(&t.dir.to_string_lossy())
     .u64(t.copy as u64)
-    .u64(if t.output == OutputMode::Lake {
-        LAKE_NORMALIZATION
-    } else {
-        0
+    .u64(match t.output {
+        OutputMode::Lake => LAKE_NORMALIZATION,
+        OutputMode::Exact => 0,
+        OutputMode::Exit => u64::MAX,
     })
     .u64(t.timeout.as_secs());
     for p in &t.lean_path {
@@ -2605,7 +2607,10 @@ fn run_cmd_side_with(
             // An executable builds nothing.
             let builds = t.copy && matches!(t.step.program, Program::Tool(_));
             let before = builds.then(|| written(&dir, ""));
-            let o = process::run(&mk(&t.step)?, &log)?;
+            // spec 040 FR101, FR121: what it costs, whatever else the machine does.
+            let mut step = mk(&t.step)?;
+            step.perf = process::perf_here();
+            let o = process::run(&step, &log)?;
             kept &= o.may_be_kept();
             let raw = read(&log);
             CmdRun {
@@ -2615,6 +2620,7 @@ fn run_cmd_side_with(
                 output: match t.output {
                     OutputMode::Exact => raw,
                     OutputMode::Lake => normalize_lake(&raw),
+                    OutputMode::Exit => String::new(),
                 },
                 exercised: exercised(()),
                 // What the compared step wrote.
@@ -2631,6 +2637,11 @@ fn run_cmd_side_with(
     Ok((run, false))
 }
 
+/// What a run took, `None` of one that a limit ended: it says nothing of how long the whole takes.
+fn whole(run: &CmdRun) -> Option<Usage> {
+    (!run.exit.limit()).then_some(run.usage)
+}
+
 fn check_cmd(ctx: &Ctx, item: &Item, t: &CmdTask) -> Result<ItemResult, String> {
     let r = run_cmd_side(ctx, item, t, false)?;
     let missing: Vec<&str> = t
@@ -2642,7 +2653,7 @@ fn check_cmd(ctx: &Ctx, item: &Item, t: &CmdTask) -> Result<ItemResult, String> 
     let ref_ok = r.setup_error.is_none() && r.exit == Exit::Code(0) && missing.is_empty();
     let mut res = ItemResult {
         reference_ok: Some(ref_ok),
-        reference_usage: Some(r.usage),
+        reference_usage: whole(&r),
         ..ItemResult::new(&item.id, Mode::Elab)
     };
     if !ref_ok {
@@ -2676,7 +2687,7 @@ fn check_cmd(ctx: &Ctx, item: &Item, t: &CmdTask) -> Result<ItemResult, String> 
     if from_cache && !same(&s) {
         s = run_cmd_side_with(ctx, item, t, true, true)?.0;
     }
-    res.slean_usage = Some(s.usage);
+    res.slean_usage = whole(&s);
     let declined = decline_marker(&s.output);
     res.status = if s.exit.limit() {
         Status::Timeout

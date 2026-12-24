@@ -5,6 +5,7 @@ pub mod derived;
 pub mod edits;
 pub mod elab_fuzz;
 pub mod grh;
+pub mod growth;
 pub mod heartbeats;
 pub mod lean_bench;
 pub mod lean_core;
@@ -92,6 +93,7 @@ pub fn all() -> Vec<Box<dyn Corpus>> {
         Box::new(arena::Arena),
         Box::new(edits::Edits),
         Box::new(grh::Grh),
+        Box::new(growth::Growth),
         Box::new(heartbeats::Heartbeats),
         Box::new(lean_bench::LeanBench),
         Box::new(lean_core::LeanCore),

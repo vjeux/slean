@@ -339,6 +339,11 @@ pub(crate) const TABLE: Table = &[
     ("stage5-ratchet", PRE_PUSH),
     // What measures.
     ("startup", Full(Alone, 1, OnMain)),
+    // (by the time that it takes, on few processors at a time)
+    (
+        "oracle growth --strict --no-latest --jobs 12 --slean {lean}",
+        Full(Alone, 6, OnMain),
+    ),
     ("perf --costs --slean {lean}", Full(Alone, 4, OnMain)),
     (
         "op-bench --costs --toolchain {toolchain}",
@@ -995,10 +1000,11 @@ const WITHOUT: [&str; 17] = [
 
 /// The checks that go by what a release's build alone has: its time and instructions ([`counts`]), its own core library, how a
 /// process of it ends (it can't unwind), how deep its stack is and what it counts as heartbeats.
-const AS_RELEASED: [&str; 11] = [
+const AS_RELEASED: [&str; 12] = [
     "oracle lean-tests",
     "oracle library",
     "oracle heartbeats",
+    "oracle growth",
     "ir-heartbeats",
     "compiler-diff",
     "determinism",
@@ -1455,6 +1461,7 @@ mod tests {
             Needs::Any
         );
         assert_eq!(needs("op-bench --toolchain {toolchain}"), Needs::Release);
+        assert_eq!(needs("oracle growth --slean {lean}"), Needs::Release);
     }
 
     /// spec 004 FR86: a process that xtask starts and that crashes is gone at once, whatever the machine does with cores.
