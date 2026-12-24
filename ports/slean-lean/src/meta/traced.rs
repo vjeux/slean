@@ -176,6 +176,25 @@ impl Traced {
         }
     }
 
+    /// Without the failed `Meta.check` that it ends with, which Meta's own `check` traces again as it finds the message.
+    pub(super) fn drop_failed_check(&mut self) {
+        let mut open = Vec::new();
+        let mut last = None;
+        for (i, (_, step)) in self.steps.iter().enumerate() {
+            match step {
+                Step::Node(_) | Step::NodeBefore(..) => open.push(i),
+                Step::End(..) => last = open.pop().map(|start| (start, i)),
+                Step::Line(..) | Step::Lost | Step::Context(_) | Step::ContextEnd => {}
+            }
+        }
+        if let Some((start, end)) = last
+            && end + 1 == self.steps.len()
+            && matches!(self.steps[start].1, Step::Node(Class::Check))
+        {
+            self.steps.truncate(start);
+        }
+    }
+
     /// Whether there's nothing.
     pub(crate) fn is_empty(&self) -> bool {
         self.steps.is_empty()

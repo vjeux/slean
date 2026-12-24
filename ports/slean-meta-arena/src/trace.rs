@@ -62,6 +62,7 @@ classes! {
     OutOfScopeFVar "Meta.isDefEq.assign.outOfScopeFVar",
     ReadOnlyMVar "Meta.isDefEq.assign.readOnlyMVarWithBiggerLCtx",
     Diagnostics "diagnostics",
+    Check "Meta.check",
     IsLevelDefEq "Meta.isLevelDefEq",
     LevelStep "Meta.isLevelDefEq.step",
     LevelStuck "Meta.isLevelDefEq.stuck",
