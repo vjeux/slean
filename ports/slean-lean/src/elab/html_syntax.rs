@@ -474,15 +474,22 @@ pub fn is_text_char(c: char) -> bool {
 /// at the start.
 #[lean_obj::lean_export("_private.Lean.Data.Html.Syntax.0.Lean.Html.Syntax.TextAcc.flushWs")]
 pub fn flush_ws(acc: TextAcc) -> TextAcc {
-    let keep = acc.pending_ws() && !(acc.out().as_str().is_empty() && acc.pending_newline());
-    let out = if keep {
-        LString::new(&format!("{} ", acc.out().as_str()))
+    let (out, white, newline) = apart(acc);
+    TextAcc::mk(flushed(out, white, newline), false, false)
+}
+
+/// `acc`'s text, which then grows in place, and what's pending behind it: white space, a newline in it.
+fn apart(acc: TextAcc) -> (LString, bool, bool) {
+    (acc.out().clone(), acc.pending_ws(), acc.pending_newline())
+}
+
+/// The text `out` with the space for what's pending.
+fn flushed(out: LString, white: bool, newline: bool) -> LString {
+    if white && !(out.as_str().is_empty() && newline) {
+        out.push(' ')
     } else {
-        acc.out().clone()
-    };
-    acc.with_out(out)
-        .with_pending_ws(false)
-        .with_pending_newline(false)
+        out
+    }
 }
 
 /// `TextAcc.finish acc` (private): the text, trailing whitespace dropped if it holds a newline,
@@ -538,18 +545,19 @@ pub fn push_go(
 ) -> CoreResult<TextAcc> {
     let st = s.as_str();
     let mut i = idx(&i);
-    let mut acc = acc;
+    let (mut out, mut white, mut newline) = apart(acc);
     while i < st.len() {
         let c = raw_get(st, i);
         let j = raw_next(st, i);
         if c == '\n' || c == '\r' {
-            acc = acc.with_pending_ws(true).with_pending_newline(true);
+            (white, newline) = (true, true);
             i = j;
         } else if crate::data::data::html::is_ascii_whitespace(c) {
-            acc = acc.with_pending_ws(true);
+            white = true;
             i = j;
         } else {
-            acc = flush_ws(acc);
+            out = flushed(out, white, newline);
+            (white, newline) = (false, false);
             if c == '&' {
                 // The syntax is the closure's capture (spec 003 FR13).
                 let ref_at =
@@ -560,17 +568,15 @@ pub fn push_go(
                         subsyntax_node_atom(t0, &b, &e).into_obj()
                     });
                 let p = decode_character_reference_at(m, s, pos(i), ref_at.into_obj())?;
-                let out = LString::new(&format!("{}{}", acc.out().as_str(), p.fst().as_str()));
-                acc = acc.with_out(out);
+                out = out.append(p.fst().as_str());
                 i = idx(p.snd());
             } else {
-                let out = LString::new(&format!("{}{c}", acc.out().as_str()));
-                acc = acc.with_out(out);
+                out = out.push(c);
                 i = j;
             }
         }
     }
-    Ok(acc)
+    Ok(TextAcc::mk(out, white, newline))
 }
 
 // ## Comments
