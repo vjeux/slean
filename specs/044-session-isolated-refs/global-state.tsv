@@ -11,6 +11,7 @@ slean-base	fsgate	OPENED	lock	process	signals the install's file gate opening
 slean-base	made::number	OURS	once	immutable	the hash of lines compiled in (spec 017 FR73)
 slean-base	made::trace_start	START	once	immutable	words with the hash of lines compiled in (spec 017 FR73)
 slean-base	natives	GENERATION	atomic	process	how many times the process's native libraries changed, which caches follow, right for every session
+slean-base	natives	INITIALIZED	lock	process	whose initializers of slean's library ran in this program, which is linked with it (spec 035 FR33): each runs once for the whole process, whatever session asks
 slean-base	natives	LIBRARIES	lock	process	what the file of each library this process loaded was when it loaded it (spec 043 FR10): the libraries are the process's, whichever run asked for them
 slean-base	observe	HOOK	once	immutable	registered once at start-up, before any session: the same whatever ran before
 slean-base	observe	ON	atomic	process	whether `lake build` records what it sees for its plan (spec 031 FR106): lake's own orchestration of its one build, outside the module sessions it runs (spec 044 DEC-8)
