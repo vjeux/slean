@@ -81,8 +81,13 @@ pub fn begin_import_in(roots: Vec<PathBuf>) {
     if crate::elab::proof_cache::dir().is_some() {
         slean_olean_abi::reader::ask_each_file();
     }
-    // (with the directory of each one's setup files, which are asked about for each module: `slean_pack::held::own_by`)
-    let setups = |r: &PathBuf| slean_base::layout::ir_beside(r).map(|(ir, _)| ir);
+    // (with the directory of each one's setup files, which are asked about for each module but Lean's own:
+    // `slean_pack::held::own_by`)
+    let setups = |r: &PathBuf| {
+        let lake_s = !slean_base::toolchain::is_in_own_library(r);
+        let ir = lake_s.then(|| slean_base::layout::ir_beside(r)).flatten();
+        ir.map(|(ir, _)| ir)
+    };
     let roots = roots
         .into_iter()
         .filter(|r| !r.as_os_str().is_empty())

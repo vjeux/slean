@@ -454,6 +454,9 @@ pub fn own_by(olean: &Path, view: &impl View) -> Own {
 /// failed.)
 fn is_stock_lake_s(olean: &Path, view: &impl View) -> bool {
     use slean_base::made::after_the_number;
+    if slean_base::toolchain::is_in_own_library(olean) {
+        return false;
+    }
     let signed = |file: &Path| Some(after_the_number(&view.start(file)?).is_some());
     let trace = Part::Trace.beside(olean);
     if view.exists(&trace) && signed(&trace) == Some(false) {
