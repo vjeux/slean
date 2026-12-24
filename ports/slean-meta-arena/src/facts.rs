@@ -26,7 +26,7 @@
 use std::rc::Rc;
 
 use crate::checker::Checker;
-use crate::ctx::{Effects, ReduceCtx, UnkeyedReads};
+use crate::ctx::{Effects, ReduceCtx, Spent, UnkeyedReads};
 use crate::funinfo::FunInfo;
 use crate::{Config, FxHashMap, FxHashSet, R};
 use slean_term::{ExprId, Terms as _};
@@ -349,8 +349,7 @@ impl<C: ReduceCtx> Checker<'_, C> {
             self.ctx.repeat(took.effects());
         }
         if heartbeats && took.heartbeats() != 0 {
-            self.ctx.replay_heartbeats(took.heartbeats());
-            C::check_whnf(self)?;
+            C::check_whnf(self, Spent::Again(took.heartbeats()))?;
         }
         Ok(())
     }

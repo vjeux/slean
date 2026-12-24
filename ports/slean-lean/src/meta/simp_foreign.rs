@@ -1031,6 +1031,8 @@ fn call_with<T>(
     let Some(re) = seed(chk).reentry.clone() else {
         return Ok(None);
     };
+    // Only that code counts: Lean has the terms and the contexts that are made for it here.
+    let off = super::super::OffTheCount::from_here();
     let lean_mctx = re.meta_st.get().mctx().clone();
     // The term, `Simp.Context.parent?` and the binders' types go over as they stand, as in Lean's own run: that code can ask
     // whether there's a metavariable in one. Or with the values filled in, where such a metavariable or its value can't be
@@ -1083,7 +1085,7 @@ fn call_with<T>(
         let lean_depths = set_mctx_depths(sm, depths);
         declare(sm, &over.level_exports, &over.exports);
         over.told.tell(sm);
-        let r = run(sm, over.e);
+        let r = off.but_for(|| run(sm, over.e));
         set_mctx_depths(sm, lean_depths);
         r
     });
