@@ -6,6 +6,7 @@
 //! Safe code over lean-types handles; entries from
 //! export!.
 
+use crate::data::panic::persistent_elem;
 use crate::grind::handles::{Res, panic_m, sym, throw_error};
 use lean_obj::closure::Closure;
 use lean_obj::monad::MonadHandle;
@@ -197,38 +198,31 @@ pub fn proofs(s: &Struct) -> &PersistentArray<Obj> {
     PersistentArray::cast_ref(s.proofs())
 }
 
-fn idx(n: &Nat) -> usize {
-    n.to_small().unwrap_or(usize::MAX)
-}
-
 /// `getExpr u`: the term of node `u`.
 #[lean_obj::lean_export("Lean.Meta.Grind.Order.getExpr", boxed, red_arg(x0 borrowed, x1 borrowed, x2 borrowed, x10 borrowed, void), red_arg_boxed)]
 pub fn get_expr(m: &mut OrderM<'_>, u: &Nat) -> Res<Expr> {
     let s = get_struct(m)?;
-    match nodes(&s).get(idx(u)) {
-        Some(e) => Ok(e.clone()),
-        None => panic_m(OUT_OF_BOUNDS),
-    }
+    Ok(persistent_elem(
+        nodes(&s),
+        u,
+        crate::data::vocab::expr_consts::inst_inhabited_expr,
+    ))
 }
 
 /// `getDist? u v`: the weight of the shortest known path from `u` to `v`.
 #[lean_obj::lean_export("Lean.Meta.Grind.Order.getDist?", boxed, red_arg(x0 borrowed, x1 borrowed, x2 borrowed, x3 borrowed, x11 borrowed, void), red_arg_boxed)]
 pub fn get_dist_q(m: &mut OrderM<'_>, u: &Nat, v: &Nat) -> Res<LOption<Weight>> {
     let s = get_struct(m)?;
-    match targets(&s).get(idx(u)) {
-        Some(es) => Ok(LOption::from_option(super::omap::find::<Weight>(es, v))),
-        None => panic_m(OUT_OF_BOUNDS),
-    }
+    let es = persistent_elem(targets(&s), u, super::omap::empty::<Weight>);
+    Ok(LOption::from_option(super::omap::find::<Weight>(&es, v)))
 }
 
 /// `getProof? u v`.
 #[lean_obj::lean_export("Lean.Meta.Grind.Order.getProof?", boxed, red_arg(x0 borrowed, x1 borrowed, x2 borrowed, x3 borrowed, x11 borrowed, void), red_arg_boxed)]
 pub fn get_proof_q(m: &mut OrderM<'_>, u: &Nat, v: &Nat) -> Res<LOption<ProofInfo>> {
     let s = get_struct(m)?;
-    match proofs(&s).get(idx(u)) {
-        Some(es) => Ok(LOption::from_option(super::omap::find::<ProofInfo>(es, v))),
-        None => panic_m(OUT_OF_BOUNDS),
-    }
+    let es = persistent_elem(proofs(&s), u, super::omap::empty::<ProofInfo>);
+    Ok(LOption::from_option(super::omap::find::<ProofInfo>(&es, v)))
 }
 
 /// `getNodeId e`.

@@ -7,6 +7,7 @@
 
 use super::order_m::{get_order, get_struct, is_ring, nodes};
 use crate::data::panic::option_expr;
+use crate::data::panic::persistent_elem;
 use crate::grind::handles::{Res, panic_m};
 use crate::sym::arith::to_expr::int_to_expr;
 use lean_obj::{Int, Nat};
@@ -16,7 +17,6 @@ use lean_types::lean::expr::Expr;
 use lean_types::lean::meta::tactic::grind::order::types::{ProofInfo, Weight};
 use lean_types::monad::OrderM;
 use lean_types::prelude::*;
-use slean_rt::containers::PersistentArrayExt;
 
 names! {
     LE_TRANS = "Lean.Grind.Order.le_trans";
@@ -194,17 +194,6 @@ pub fn mk_trans_core_proof(
     Ok(app_n(h, [u, v, w, h1, h2]))
 }
 
-/// `ns[i]!` of the structure's nodes.
-fn node(
-    ns: &lean_types::lean::data::persistent_array::PersistentArray<Expr>,
-    i: &Nat,
-) -> Res<Expr> {
-    match i.to_small().and_then(|i| ns.get(i)) {
-        Some(e) => Ok(e.clone()),
-        None => panic_m("PANIC at outOfBounds Init.GetElem:18:2: index out of bounds"),
-    }
-}
-
 /// `mkTransCore p₁ p₂ v`.
 #[lean_obj::lean_export(
     "_private.Lean.Meta.Tactic.Grind.Order.Proof.0.Lean.Meta.Grind.Order.mkTransCore",
@@ -214,7 +203,8 @@ pub fn mk_trans_core(m: &mut OrderM<'_>, p1: ProofInfo, p2: ProofInfo, v: &Nat) 
     let (u, s1, h1) = (p1.w().clone(), p1.k().strict(), p1.proof().clone());
     let (w, s2, h2) = (p2.w().clone(), p2.k().strict(), p2.proof().clone());
     let ns = nodes(&get_struct(m)?).clone();
-    let (nu, nw, nv) = (node(&ns, &u)?, node(&ns, &w)?, node(&ns, v)?);
+    let node = |i| persistent_elem(&ns, i, crate::data::vocab::expr_consts::inst_inhabited_expr);
+    let (nu, nw, nv) = (node(&u), node(&w), node(v));
     let h = mk_trans_core_proof(m, nu, nw, nv, s1, s2, h1, h2)?;
     // `{ w := p₁.w, k.strict := s₁ || s₂, proof := h }`: `k.k` is the default 0.
     Ok(ProofInfo::mk(
@@ -275,7 +265,8 @@ pub fn mk_trans_offset(
     let (u, k1, h1) = (p1.w().clone(), p1.k().clone(), p1.proof().clone());
     let (w, k2, h2) = (p2.w().clone(), p2.k().clone(), p2.proof().clone());
     let ns = nodes(&get_struct(m)?).clone();
-    let (nu, nw, nv) = (node(&ns, &u)?, node(&ns, &w)?, node(&ns, v)?);
+    let node = |i| persistent_elem(&ns, i, crate::data::vocab::expr_consts::inst_inhabited_expr);
+    let (nu, nw, nv) = (node(&u), node(&w), node(v));
     let h = mk_trans_offset_proof(m, nu, nw, nv, &k1, &k2, h1, h2)?;
     Ok(ProofInfo::mk(
         p1.w().clone(),

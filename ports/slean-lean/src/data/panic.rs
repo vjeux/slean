@@ -81,6 +81,23 @@ pub fn elem<T: Clone>(xs: &[T], i: usize, default: impl FnOnce() -> T) -> T {
     }
 }
 
+/// `xs[i]!` of a persistent array: the element, or `outOfBounds`' report and `default`.
+pub fn persistent_elem<T: Value>(
+    xs: &lean_types::lean::data::persistent_array::PersistentArray<T>,
+    i: &Nat,
+    default: impl FnOnce() -> T,
+) -> T {
+    use crate::data::data::persistent_array::get_elem_bang;
+    use lean_types::lean::data::persistent_array::PersistentArrayApi;
+    use slean_rt::containers::PersistentArrayExt;
+    // (The default is made only where it's asked for: what's allocated counts as heartbeats, and Lean has its own at hand.)
+    let at = i.to_small().filter(|_| i < PersistentArrayApi::size(xs));
+    match at.and_then(|at| PersistentArrayExt::get(xs, at)) {
+        Some(x) => x.clone(),
+        None => get_elem_bang(&lean_types::init::prelude::Inhabited::mk(default()), xs, i),
+    }
+}
+
 /// `xs.back!`.
 pub fn back<T: Clone>(xs: &[T], default: impl FnOnce() -> T) -> T {
     elem(xs, xs.len().wrapping_sub(1), default)

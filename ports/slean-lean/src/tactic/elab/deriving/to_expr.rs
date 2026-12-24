@@ -596,10 +596,7 @@ pub fn mk_aux_function(m: &mut MetaM<'_>, ctx: &Context, i: usize) -> MetaResult
         .iter()
         .map(|b| Syntax::from_obj(b.clone().into_obj()))
         .collect();
-    let last = header_binders.last().cloned().unwrap_or_else(|| {
-        crate::tactic::calls::lean_panic("back! of an empty array");
-        Syntax::missing()
-    });
+    let last = crate::data::panic::back(&header_binders, Syntax::missing);
     let mut binders: Vec<Syntax> =
         header_binders[..header_binders.len().saturating_sub(1)].to_vec();
     binders.extend(level_binders);

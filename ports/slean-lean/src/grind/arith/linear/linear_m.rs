@@ -9,6 +9,7 @@
 //! export!.
 
 use crate::core::rt::message::indent_expr;
+use crate::data::panic::persistent_elem;
 use crate::grind::handles::{Res, panic_m, report_issue, throw_error};
 use crate::m;
 use lean_obj::closure::Closure;
@@ -375,18 +376,16 @@ pub fn reset_assignment_from(m: &mut LinearM<'_>, x: &Nat) -> Res<()> {
     Ok(())
 }
 
-fn parr_at<T: Value>(a: &PersistentArray<T>, x: &Nat) -> Res<T> {
-    match x.to_small().and_then(|i| a.get(i)) {
-        Some(v) => Ok(v.clone()),
-        None => panic_m(OUT_OF_BOUNDS),
-    }
-}
-
 /// `getVar x`.
 #[lean_obj::lean_export("Lean.Meta.Grind.Arith.Linear.getVar", boxed)]
 pub fn get_var(m: &mut LinearM<'_>, x: &Nat) -> Res<Expr> {
     let s = get_struct(m)?;
-    parr_at(PersistentArray::<Expr>::cast_ref(s.vars()), x)
+    let vars = PersistentArray::<Expr>::cast_ref(s.vars());
+    Ok(persistent_elem(
+        vars,
+        x,
+        crate::data::vocab::expr_consts::inst_inhabited_expr,
+    ))
 }
 
 /// `inconsistent`: the goal or the structure has a conflict.
@@ -402,19 +401,16 @@ pub fn inconsistent(m: &mut LinearM<'_>) -> Res<bool> {
 #[lean_obj::lean_export("Lean.Meta.Grind.Arith.Linear.eliminated", boxed)]
 pub fn eliminated(m: &mut LinearM<'_>, x: &Nat) -> Res<bool> {
     let s = get_struct(m)?;
-    Ok(parr_at(
-        PersistentArray::<LOption<EqCnstr>>::cast_ref(s.elim_eqs()),
-        x,
-    )?
-    .get()
-    .is_some())
+    let eqs = PersistentArray::<LOption<EqCnstr>>::cast_ref(s.elim_eqs());
+    Ok(persistent_elem(eqs, x, LOption::none).get().is_some())
 }
 
 /// `getOccursOf x`.
 #[lean_obj::lean_export("Lean.Meta.Grind.Arith.Linear.getOccursOf", boxed)]
 pub fn get_occurs_of(m: &mut LinearM<'_>, x: &Nat) -> Res<TreeSet<Nat>> {
     let s = get_struct(m)?;
-    parr_at(PersistentArray::<TreeSet<Nat>>::cast_ref(s.occurs()), x)
+    let occurs = PersistentArray::<TreeSet<Nat>>::cast_ref(s.occurs());
+    Ok(persistent_elem(occurs, x, TreeSet::empty))
 }
 
 fn nat_cmp(a: &Nat, b: &Nat) -> std::cmp::Ordering {
@@ -468,7 +464,7 @@ pub fn poly_find_var_to_subst(
     loop {
         match p.view() {
             PolyView::Add { k, v: x, p: q } => {
-                if let Some(c) = parr_at(elim, x)?.get() {
+                if let Some(c) = persistent_elem(elim, x, LOption::none).get() {
                     return Ok(LOption::some(Prod::new(
                         k.clone(),
                         Prod::new(x.clone(), c.clone()),

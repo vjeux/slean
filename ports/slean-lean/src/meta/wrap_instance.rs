@@ -11,7 +11,6 @@ use crate::core::rt::trace::{
     add_trace, default_trace_result, is_tracing_enabled_for, with_trace_node,
 };
 use crate::core::rt::views::*;
-use crate::data::vocab::expr_consts::inst_inhabited_expr;
 use crate::m;
 use crate::meta::basic::{MetaM, MetaOps};
 use crate::meta::imports::MetaResult;
@@ -481,12 +480,7 @@ fn go_core(
                 }
             }
             let i2 = go(m, flags, &arg, &arg_expected_type, false)?;
-            let Some(i2) = i2 else {
-                // `(← go …).get!` on `none`.
-                let i2 = crate::data::panic::option_get_bang_none(inst_inhabited_expr());
-                crate::meta::imports::mvar_id_assign(m, mvar_id, i2)?;
-                continue;
-            };
+            let i2 = crate::data::panic::option_expr(&lean_types::Option::from_option(i2));
             crate::meta::imports::mvar_id_assign(m, mvar_id, i2)?;
             continue;
         }
@@ -614,8 +608,10 @@ pub fn wrap_instance(
         expose_aux,
     };
     m.with_transparency(TransparencyMode::Instances, |m| {
-        let made = go(m, &flags, inst, expected_type, false)?;
-        Ok(made.unwrap_or_else(|| crate::data::panic::option_get_bang_none(inst_inhabited_expr())))
+        let i = go(m, &flags, inst, expected_type, false)?;
+        Ok(crate::data::panic::option_expr(
+            &lean_types::Option::from_option(i),
+        ))
     })
 }
 

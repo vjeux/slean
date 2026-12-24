@@ -56,9 +56,9 @@ fn to_option(
 /// `Seq.denoteExpr` over the structure `s`.
 fn seq_denote(s: &Struct, q: &Seq) -> Res<Expr> {
     match q.view() {
-        SeqView::Var { x } => struct_var(s, x),
+        SeqView::Var { x } => Ok(struct_var(s, x)),
         SeqView::Cons { x, s: rest } => {
-            let v = struct_var(s, x)?;
+            let v = struct_var(s, x);
             let r = seq_denote(s, rest)?;
             Ok(Expr::app(Expr::app(s.op().clone(), v), r))
         }

@@ -1150,24 +1150,9 @@ fn matches_null(stx: &Syntax, n: u64) -> bool {
 
 /// `n.getString!`: the last component's string (`""` after the panic of a non-string one).
 fn get_string_bang(n: &Name) -> String {
-    use lean_types::init::prelude::{InhabitedApi as _, NameView};
-    match n.view() {
-        NameView::Str { str, .. } => str.as_str().to_owned(),
-        _ => {
-            let msg = slean_init::system::init::util::mk_panic_message_with_decl(
-                &LString::new("Init.Meta.Defs"),
-                &LString::new("Lean.Name.getString!"),
-                Nat::small(0),
-                Nat::small(0),
-                &LString::new("unreachable code has been reached"),
-            );
-            let _: Obj = lean_types::externs::init::prelude::panic_core(
-                &lean_types::init::prelude::Inhabited::mk(LString::new("").into_obj()),
-                msg,
-            );
-            String::new()
-        }
-    }
+    slean_lean::data::data::name::get_string_bang(n)
+        .as_str()
+        .to_owned()
 }
 
 /// This module's closed constants (spec 016): compiled Rust, each computed once, on first

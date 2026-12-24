@@ -253,7 +253,9 @@ pub fn mk_body_for_struct(
     ind_val: &InductiveVal,
 ) -> MetaResult<Syntax> {
     let ctor_name = ind_val.ctors().iter().next().cloned().unwrap_or_else(|| {
-        crate::tactic::calls::lean_panic("head of empty list");
+        crate::tactic::calls::lean_panic(
+            "PANIC at List.head! Init.Data.List.BasicAux:80:12: empty list",
+        );
         crate::tactic::names::anonymous()
     });
     let ctor_val = ctor_info(m, &ctor_name)?;
