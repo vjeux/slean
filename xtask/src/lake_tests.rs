@@ -41,9 +41,9 @@ const BESIDE: &[&str] = &[
     "out.ignored",
 ];
 
-/// The tests that sleep for some milliseconds and count on another task having gone on meanwhile, which a busy machine doesn't
-/// promise, whoever's Lean it is: what the file has, how often, and what both sides build in its place.
-const GIVES_TIME: [(&str, &str, usize, &str); 10] = [
+/// The tests that count on something being done by the clock (another task having gone on while one sleeps, a solver having ended),
+/// which a busy machine doesn't promise, whoever's Lean it is: what the file has, how often, and what both sides build in its place.
+const GIVES_TIME: [(&str, &str, usize, &str); 12] = [
     // Its `select` is given up after 5 ms, so that the first task sends its chunk before the test does. Where that one starts later,
     // the test's own `send` takes the stream's one place and waits for ever for somebody to receive. Stock Lean stands still at the
     // same `#eval` when the first task is held up by 200 ms, and slean did, once in some hundred builds, which looked like a lost task
@@ -109,6 +109,21 @@ const GIVES_TIME: [(&str, &str, usize, &str); 10] = [
         "        sleep 2000\n",
         1,
         "        sleep 10000\n",
+    ),
+    // `bv_decide` gives its solver 10 s by the clock. These two need the longest of all the tests here, 1.0 to 1.5 s and 0.7 s of a
+    // processor, and where hundreds of processes share them they don't get that much: `sessions-shuffled`, which compiles the package's
+    // modules, was red by the first in 28 of 83 runs beside other checks (frontend, Dec 24 2026).
+    (
+        "bv_bitblast_stress",
+        "  bv_decide\n",
+        5,
+        "  bv_decide (timeout := 300)\n",
+    ),
+    (
+        "bv_popcount",
+        "  bv_decide\n",
+        1,
+        "  bv_decide (timeout := 300)\n",
     ),
 ];
 
