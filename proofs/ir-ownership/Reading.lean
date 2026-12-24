@@ -19,12 +19,18 @@ than it is written at). Never 0, a boxed number's. -/
 def place (n o : Nat) (t : String) : Nat :=
   ((n * 2 ^ 16 + o) * 8 + ["usize", "u8", "u16", "u32", "u64", "float", "float32"].idxOf t) + 1
 
-/-- What the code around an expression says of it: whether a function is compiled from C; and whether this code is compiled
-just in time, which reads a constant as the interpreter's own object, counted as any other. In an object file a constant is
-persistent. -/
+/-- What the code around an expression says of it: whether a function is compiled from C; whether this code is compiled
+just in time, which reads a constant as the interpreter's own object, counted as any other (in an object file a constant is
+persistent); and which parameters of a function are erased. -/
 structure Around where
   c : String → Bool
   jit : Bool
+  erased : String → Nat → Bool
+
+/-- What a call gives `f`. For an erased parameter that is nothing: the function doesn't look at it (`fn` refuses one that does),
+and the boxed version of a function may give an object there. -/
+def given (r : Around) (f : String) (ys : List IrOwnership.Arg) : List Arg :=
+  ys.mapIdx fun i y => if r.erased f i then .erased else arg y
 
 def expr (r : Around) (t : String) : IrOwnership.Expr → Option Expr
   | .ctor c ys => some (.ctor (kind c) c.isRef (ys.map arg))
@@ -41,7 +47,7 @@ def expr (r : Around) (t : String) : IrOwnership.Expr → Option Expr
   | .fap f ys => match (if r.c f then f else ""), ys with
     | "Array.getInternalBorrowed", [_, .var x, i, _] | "Array.ugetBorrowed", [_, .var x, i, _] => some (.elem .erased x (arg i))
     | "Array.get!InternalBorrowed", [_, d, .var x, i] => some (.elem (arg d) x (arg i))
-    | _, _ => some (.call f (ys.map arg))
+    | _, _ => some (.call f (given r f ys))
   | .pap f ys => some (.pap f (ys.map arg))
   | .ap f ys => some (.ap f (ys.map arg))
   | .box u x => some (if u == "u8" || u == "u16" || u == "u32" then .small x else .boxed x)
@@ -72,15 +78,51 @@ partial def term (r : Around) (st : List Nat) : IrOwnership.Term → Option Term
   | .jmp j ys => some (.jmp j (ys.map arg))
   | .unreachable => some .unreachable
 end
+mutual
+/-- The variables that code reads or changes. -/
+partial def used : Body → List Nat | .mk is t => is.flatMap usedI ++ usedT t
+partial def usedI : Instr → List Nat
+  | .vdecl _ _ e => usedE e | .jdecl _ _ b => used b
+  | .set x _ y => x :: usedA [y] | .setTag x _ => [x] | .sset x _ y => [x, y] | .inc x _ => [x] | .dec x _ => [x] | .del x => [x]
+partial def usedE : Expr → List Nat
+  | .ctor _ _ ys | .frame _ _ ys | .call _ ys | .pap _ ys => usedA ys
+  | .reuse x _ ys | .ap x ys => x :: usedA ys
+  | .proj _ x | .scalar _ x | .boxed x | .small x | .isShared x => [x]
+  | .elem d x i => x :: usedA [d, i]
+  | .const _ | .interp _ | .leaf _ | .num _ => []
+partial def usedT : Term → List Nat
+  | .case x as => x :: as.flatMap fun | .ctor _ _ b | .default b => used b
+  | .ret a => usedA [a] | .jmp _ ys => usedA ys | .unreachable => []
+partial def usedA (ys : List Arg) : List Nat := ys.filterMap fun | .var x => some x | .erased => none
+end
 def fn (f : IrOwnership.Fn) : Option Fn := do
   let c g := match f.callees.lookup g with | some (.extern _ _ sym) => sym != "" | _ => false
+  let erased g i := match f.callees.lookup g with
+    | some (.code ps _ _) | some (.extern ps _ _) => ps[i]?.any (·.ty == "◾")
+    | _ => false
+  let b ← body ⟨c, f.path == "jit", erased⟩ f.stack f.body
+  -- (its callers don't say what they give there)
+  guard <| (f.params.filter (·.ty == "◾")).all fun p => !(used b).contains p.x
   return {
     sig := ⟨f.params.map param, isObj f.ret⟩
     callees := f.callees.filterMap fun (g, c) => match c with
       | .code ps r _ | .extern ps r _ =>
         if (IrOwnership.borrowedResult g).isSome || c matches .extern [] _ _ then none else some (g, ⟨ps.map param, isObj r⟩)
       | .unknown => none
-    body := ← body ⟨c, f.path == "jit"⟩ f.stack f.body }
+    body := b }
+
+/-! What was erased isn't looked at: `f (x_1 : ◾) (x_2 : obj)`, and `g`, which takes the same, may be given anything for its first
+parameter. -/
+def read (body : String) : Option Fn :=
+  let head := "fn exe f 2 1 o ◾ 2 o obj obj notes 0 0 0 0 0 0 0 whole calls 1 g code 2 1 o ◾ 2 o obj obj 0 body "
+  match IrOwnership.pFn.run ((head ++ body).splitOn " ") with | .ok (g, []) => fn g | _ => none
+/-- What the call of `g` in `f` is given. -/
+def readCall (y : String) : Option (List Arg) := (read s!"1 let 3 obj fap g 2 {y} 2 ret 3").bind fun f =>
+  match f.body.is with | [.vdecl _ _ (.call _ ys)] => some ys | _ => none
+#guard readCall "_" == some [.erased, .var 2] && readCall "2" == some [.erased, .var 2]
+#guard readCall "1" == some [.erased, .var 2] && (read "0 ret 2").isSome
+#guard (read "0 ret 1").isNone && (read "1 let 3 obj pap g 1 1 ret 3").isNone && (read "1 let 3 obj fap g 2 _ 1 ret 3").isNone
+#guard (read "1 dec 1 1 1 0 ret 2").isNone && (read "1 block 1 1 4 o obj 0 ret 4 jmp 1 1 1").isNone
 end Dump
 
 namespace Cert

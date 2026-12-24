@@ -7,7 +7,7 @@
 //! it writes past an object, or gives a part of the stack to the allocator.
 //!
 //! [`Checker::fit`] refuses a variable that is bound twice, used where it isn't bound, or used as what its type
-//! isn't. [`Checker::fits`] and [`Checker::fits_case`] refuse what doesn't suit the object that a variable is known
+//! isn't, and any use of a parameter that was erased. [`Checker::fits`] and [`Checker::fits_case`] refuse what doesn't suit the object that a variable is known
 //! to hold on the way there. So the check in Rust refuses more than the proved one, never less. Of an object whose
 //! constructor isn't known there, they say nothing.
 
@@ -82,6 +82,9 @@ fn same(u: &IrType, t: &IrType) -> bool {
 /// A walk over all code of a function, also what no run gets to.
 struct Fit<'c, 'a> {
     c: &'c Checker<'a>,
+    /// The function's own erased parameters. Its callers may give an object for one, which they don't tell of
+    /// ([`Fit::given`]), so nothing here may look at it.
+    erased: FxSet<VarId>,
     /// What is bound where the walk is.
     vars: FxSet<VarId>,
     blocks: FxSet<JoinPointId>,
@@ -91,6 +94,9 @@ impl Fit<'_, '_> {
     /// Whether `x` may be used here, as a `t`.
     fn is(&self, x: VarId, t: &IrType) -> Res<()> {
         match self.c.types.get(x) {
+            _ if self.erased.contains(&x) => {
+                Err(format!("x_{x} is used, and what it holds was erased"))
+            }
             Some(u) if self.vars.contains(&x) => match same(u, t) {
                 true => Ok(()),
                 false => Err(format!("x_{x} is used as {t}, and it is {u}")),
@@ -113,6 +119,19 @@ impl Fit<'_, '_> {
         }
         let mut given = ys.iter().zip(ps);
         given.try_for_each(|(y, p)| self.arg(y, &p.ty))
+    }
+
+    /// What a call gives a function with the parameters `ps`. What was erased here may be handed on for what is erased
+    /// there, which doesn't look at it either.
+    fn given(&self, ys: &[Arg], ps: &[Param]) -> Res<()> {
+        if ys.len() != ps.len() {
+            return Err("called with another number of arguments".into());
+        }
+        let mut given = ys.iter().zip(ps);
+        given.try_for_each(|(y, p)| match y {
+            Arg::Var(x) if p.ty == IrType::Erased && self.erased.contains(x) => Ok(()),
+            y => self.arg(y, &p.ty),
+        })
     }
 
     fn object(&self, x: VarId) -> Res<()> {
@@ -251,7 +270,7 @@ impl Fit<'_, '_> {
                 if !same(&sig.ret, t) || is_obj(&sig.ret) && !is_obj(t) {
                     return Err(format!("{f} gives no {t}"));
                 }
-                self.args(ys, &sig.params)
+                self.given(ys, &sig.params)
             }
         }
     }
@@ -263,8 +282,10 @@ impl Checker<'_> {
         if let Some(x) = self.types.twice {
             return Err(format!("x_{x} is bound twice"));
         }
+        let erased = self.params.iter().filter(|p| p.ty == IrType::Erased);
         let mut fit = Fit {
             c: self,
+            erased: erased.map(|p| p.x).collect(),
             vars: FxSet::default(),
             blocks: FxSet::default(),
         };

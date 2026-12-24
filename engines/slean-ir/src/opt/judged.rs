@@ -661,6 +661,76 @@ mod tests {
         }
     }
 
+    /// spec 048 FR9: a caller may give an object for a parameter that was erased, and tells nobody: neither what the call
+    /// takes nor its proof knows of it. So a function may do anything with such a parameter but look at it.
+    #[test]
+    fn a_parameter_that_was_erased_is_not_looked_at() {
+        let name = |f: &str| Name::from_dotted(f);
+        let erased = |x| Param {
+            ty: IrType::Erased,
+            ..param(x, false)
+        };
+        // `M.f (x_1 : ◾) (x_2 : Object)`; `M.none` and `M.two` take the same
+        let sigs = |_: &Name| {
+            Some(own::Sig {
+                params: vec![erased(1), param(2, false)],
+                untouched: vec![],
+                c: false,
+                ret: IrType::Object,
+                element: None,
+                counted: false,
+            })
+        };
+        let with = |instrs: Vec<Instr>, term: Terminal| {
+            let body = FnBody { instrs, term };
+            let d = Decl::Fdecl {
+                name: name("M.f"),
+                params: vec![erased(1), param(2, false)],
+                ty: IrType::Object,
+                body,
+                info: DeclInfo::default(),
+            };
+            Judged::made(Arc::new(d), &sigs).map(drop)
+        };
+        let ret = |x| Terminal::Ret(Arg::Var(x));
+        let given = |ys: Vec<Arg>| set(9, Expr::Fap(name("M.none"), ys));
+        let (x1, x2) = (Arg::Var(1), Arg::Var(2));
+        assert_eq!(with(vec![], ret(2)), Ok(()));
+        for first in [Arg::Erased, x1, x2] {
+            let said = with(vec![given(vec![first, x2])], ret(9));
+            assert_eq!(said, Ok(()), "{first:?}");
+            // (and what comes after that call is looked at)
+            let after = with(vec![given(vec![first, x2]), count(2, false)], ret(9));
+            assert!(after.unwrap_err().contains("given away"), "{first:?}");
+        }
+        let number = Instr::Vdecl(6, IrType::UInt8, Expr::Unbox(2));
+        let said = with(vec![number, given(vec![Arg::Var(6), x2])], ret(9)).unwrap_err();
+        assert!(said.contains("x_6 is used as ◾"), "{said}");
+        let block = Instr::Jdecl(
+            1,
+            vec![param(5, false)],
+            FnBody {
+                instrs: vec![],
+                term: ret(5),
+            },
+        );
+        for (wrong, end) in [
+            (vec![], ret(1)),
+            (vec![set(9, Expr::Pap(name("M.two"), vec![x1]))], ret(9)),
+            (vec![set(9, Expr::Ctor(pair(), vec![x1, x2]))], ret(9)),
+            (vec![given(vec![Arg::Erased, x1])], ret(9)),
+            (vec![count(1, false)], ret(2)),
+            (vec![Instr::Set(2, 0, x1)], ret(2)),
+            (vec![block], Terminal::Jmp(1, vec![x1])),
+        ] {
+            let said = with(wrong.clone(), end).unwrap_err();
+            assert!(
+                said.contains("x_1 is used, and what it holds was erased"),
+                "{wrong:?}: {said}"
+            );
+        }
+    }
+
     /// spec 048 FR9: a variable is used only where it is bound, on each way there, and a jump is to a block that is
     /// known there: the generator would read what the variable had on another way, or stop with an error.
     #[test]
