@@ -837,7 +837,8 @@ pub fn resolve_parser_name_core(
     }
     use lean_types::lean::environment::EnvExtensionApi;
     let ext = crate::lean_globals::lean::parser::extension::ALIAS_EXTENSION.get();
-    let inhabited = lean_types::init::prelude::Inhabited::from_obj(Obj::boxed(0));
+    let none = slean_rt::containers::tree_map::raw::empty();
+    let inhabited = lean_types::init::prelude::Inhabited::from_obj(none);
     let aliases: Obj = crate::env::environment::get_state_unsafe(
         &inhabited,
         ext,

@@ -114,7 +114,7 @@ pub fn has_tag(attr: &TagAttribute, env: LeanEnvironment, decl: Name) -> bool {
 }
 /// A parametric attribute's state default, `([], ∅)` (its `Inhabited`), built once as Lean's
 /// closed term is: every `getParam?` passes it, and building it per call was an allocation.
-static PARAM_STATE_DEFAULT: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| {
+pub(crate) static PARAM_STATE_DEFAULT: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| {
     Prod::<Obj, Obj>::new(
         lean_types::List::<Obj>::nil().into_obj(),
         TreeMap::<Name, Obj>::empty().into_obj(),

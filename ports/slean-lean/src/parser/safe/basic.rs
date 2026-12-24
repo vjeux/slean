@@ -2570,12 +2570,13 @@ pub fn category_parser_fn(cat_name: &Name, c: &ParserContext, s: ParserState) ->
     use lean_types::lean::environment::EnvExtensionApi;
     let ext = crate::lean_globals::lean::parser::basic::CATEGORY_PARSER_FN_EXTENSION.get();
     let core = c.to_parser_context_core();
-    let f = Closure::from_obj(crate::env::environment::get_state_unsafe(
-        &lean_types::init::prelude::Inhabited::from_obj(Obj::boxed(0)),
+    let f = Closure::from_obj(crate::env::environment::env_state_ref(
+        // (`instInhabitedParserFn`, for each name: `fun _ _ s => s`)
+        || Closure::from_fn(3, |mut args| args.pop().expect("the state")).into_obj(),
         ext,
-        core.to_parser_module_context().env().clone(),
+        core.to_parser_module_context().env(),
         ext.async_mode(),
-        Name::anonymous(),
+        &Name::anonymous(),
     ));
     ParserState::from_obj(f.into_apply3(
         cat_name.clone().into_obj(),
