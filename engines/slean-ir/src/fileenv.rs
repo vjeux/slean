@@ -24,6 +24,7 @@ use crate::decode::{Decoder, View};
 use crate::init_order::{Init, Places, entry_place};
 use crate::interp::{Env, register_env, type_returns_uint32};
 use crate::load::{FileObj, module_file};
+use crate::meant::Named;
 use crate::name::{Comp, Name};
 use crate::packobj::{PackObj, PackSrc};
 use crate::types::{Constructor, Decl};
@@ -59,17 +60,22 @@ fn find(dirs: &[PathBuf], m: &Name) -> Result<Option<Place>, String> {
     let e = |e: slean_pack::held::Unread| e.to_string();
     let parts = parts_of(m);
     let root = parts.first().map_or("", String::as_str);
-    let Some(dir) = directory(&Now, dirs, root).map_err(e)? else {
-        return Ok(None);
-    };
-    let ir = Some(module_file(dir, m, Part::Ir)).filter(|p| p.is_file());
-    let data = module_in(&Now, dir, &parts).map_err(e)?;
-    let dir = dir.to_path_buf();
-    let there = ir.is_some() || data.is_some();
-    Ok(there.then_some(Place { dir, ir, data }))
+    match directory(&Now, dirs, root).map_err(e)? {
+        Some(dir) => Place::in_dir(dir, m),
+        None => Ok(None),
+    }
 }
 
 impl Place {
+    /// Where the module `m` is in the directory `dir`, if it's there.
+    fn in_dir(dir: &Path, m: &Name) -> Result<Option<Place>, String> {
+        let ir = Some(module_file(dir, m, Part::Ir)).filter(|p| p.is_file());
+        let data = module_in(&Now, dir, &parts_of(m)).map_err(|e| e.to_string())?;
+        let dir = dir.to_path_buf();
+        let there = ir.is_some() || data.is_some();
+        Ok(there.then_some(Place { dir, ir, data }))
+    }
+
     /// The module's code and its data, for its attributes, a pack opened by `open`.
     fn read(
         &self,
@@ -85,10 +91,7 @@ impl Place {
         let code = match (&self.ir, &data) {
             (Some(ir), _) => open_ir(ir)?,
             (None, Olean::Pack(src, row)) => Src::Pack(src.clone(), *row),
-            (None, Olean::Path(p)) => {
-                let open = || Image::open_chain(&[p]).map_err(err(p));
-                Src::Image(shared_image(std::slice::from_ref(p), open)?)
-            }
+            (None, Olean::Path(p)) => open_olean(p)?,
             (None, _) => return Err("a module without code".into()),
         };
         Ok((code, data))
@@ -119,6 +122,113 @@ pub(crate) fn code_identity(m: &Name, search_path: &[PathBuf]) -> Result<String,
         }) => Ok(format!("pk{}", slean_pack::held::identity(&held)?)),
         _ => Err(format!("{m}: no IR on {search_path:?}")),
     }
+}
+
+/// spec 015 FR78: a module that an environment imports, or that one of its modules imports, as its files say.
+pub struct OnDisk {
+    name: Name,
+    /// Its files, each with which pack it is, if it's one.
+    files: Vec<(PathBuf, Option<slean_pack::raw::Key>)>,
+    /// Its IR, and its data.
+    img: Src,
+    olean: Olean,
+}
+
+impl OnDisk {
+    /// The module `m` in `dirs`, as every reader finds it.
+    pub fn find(m: &Name, dirs: &[PathBuf]) -> Result<OnDisk, String> {
+        let place = find(dirs, m)?.ok_or_else(|| format!("module {m} not found in {dirs:?}"))?;
+        OnDisk::at(m, &place)
+    }
+
+    /// The module `m`, of which an import read `file`: as every reader finds it in the directory where it has that file. (Lake's
+    /// artifact cache has no such directory: there each file is alone.)
+    pub fn beside(m: &Name, file: &Path) -> Result<OnDisk, String> {
+        let own = slean_base::modname::dir_of(file, &parts_of(m));
+        // (a pack of several modules is in the directory itself)
+        for dir in [own, file.parent()].into_iter().flatten() {
+            let Some(place) = Place::in_dir(dir, m)? else {
+                continue;
+            };
+            let of = OnDisk::at(m, &place)?;
+            if of.files.iter().any(|(its, _)| its == file) {
+                return Ok(of);
+            }
+        }
+        Err(format!("{}: no file of {m} where it is", file.display()))
+    }
+
+    fn at(m: &Name, place: &Place) -> Result<OnDisk, String> {
+        let (img, olean) = place.read(&mut |p| PackSrc::open(p))?;
+        let mut files = Vec::new();
+        match (&place.ir, &img) {
+            (Some(ir), Src::Pack(src, _)) => files.push((ir.clone(), Some(src.pack_key()))),
+            (Some(ir), _) => files.extend([(Part::IrSig.beside(ir), None), (ir.clone(), None)]),
+            (None, _) => {}
+        }
+        let pack = match &olean {
+            Olean::Pack(src, _) => Some(src.pack_key()),
+            _ => None,
+        };
+        match &place.data {
+            Some(Found::Files(olean)) => {
+                let parts = [Part::Olean, Part::Server, Part::Private];
+                files.extend(parts.map(|part| (part.beside(olean), None)));
+            }
+            Some(Found::Held(held)) => files.push((held.path().to_path_buf(), pack)),
+            Some(Found::Other(own)) => files.push((own.clone(), pack)),
+            None => {}
+        }
+        let name = m.clone();
+        Ok(OnDisk {
+            name,
+            files,
+            img,
+            olean,
+        })
+    }
+
+    /// Its files, each with which pack it is, if it's one.
+    pub fn files(&self) -> impl Iterator<Item = (&Path, Option<slean_pack::raw::Key>)> {
+        self.files
+            .iter()
+            .map(|(file, pack)| (file.as_path(), *pack))
+    }
+
+    /// Which pack holds its data, if one does.
+    pub fn pack(&self) -> Option<slean_pack::raw::Key> {
+        match &self.olean {
+            Olean::Pack(src, _) => Some(src.pack_key()),
+            _ => None,
+        }
+    }
+
+    /// Whether it's of the module system, and its imports, each with its flags `importAll`, `isExported` and `isMeta`.
+    pub fn imports(&self) -> Result<(bool, Vec<(Name, [bool; 3])>), String> {
+        let read = |md: Md<'_>| Ok((md.is_module(), md.imports(&mut Decoder::new())?));
+        self.img.with_md(read)
+    }
+
+    /// spec 015 FR78: the functions that it names where Lean's compiler takes names from it into other modules' code.
+    pub fn named(&self) -> Result<Named, String> {
+        named(&self.name, &self.img, &self.olean)
+    }
+}
+
+/// spec 015 FR78: the functions that the module `m`, of the IR `img` and the data `olean`, names where Lean's compiler takes
+/// names from it into other modules' code: in its `.olean`, and in its `.ir.sig`, where its bodies are when `leanir` compiled
+/// it; its `.ir` has those that stay in the module too, then.
+fn named(m: &Name, img: &Src, olean: &Olean) -> Result<Named, String> {
+    let data = olean.with(m, false, named_in)?;
+    let mut data = data.ok_or_else(|| "no data".to_string())?;
+    data.extend(img.with_sig(named_in)?.unwrap_or_default());
+    let ir = img.with_md(|md| match md.is_module() {
+        true if !img.is_ir() => Err("a module of the module system without its `.ir`".into()),
+        true => named_in(&md),
+        false => Ok(FxSet::default()),
+    })?;
+    let any = false;
+    Ok(Named { data, ir, any })
 }
 
 /// The components of the module name `m`, as its files have them.
@@ -406,6 +516,14 @@ impl Src {
 }
 
 impl Src {
+    /// Whether it's what a module's `.ir` has, and not its data's.
+    fn is_ir(&self) -> bool {
+        match self {
+            Src::Image(img) => img.parts().len() > 1,
+            Src::Pack(src, row) => src.sig_part(*row).is_some(),
+        }
+    }
+
     /// `f` of the first of the two parts that a module's IR has, its `.ir.sig`. `None` where it has not two.
     fn with_sig<R>(
         &self,
@@ -597,8 +715,6 @@ struct Attrs {
     exports: BTreeMap<Name, String>,
     /// Declarations marked `meta` (`Lean.metaExt`).
     meta: FxSet<Name>,
-    /// The functions that calls of others run (`implemented_by`).
-    implement: FxSet<Name>,
 }
 
 impl Module {
@@ -720,14 +836,9 @@ impl Module {
         self.olean.with(&self.name, whole, k)
     }
 
-    /// spec 015 FR78: the functions named by the compiled bodies that it holds for others to inline and specialize: in its
-    /// `.olean`, and in its `.ir.sig`, where they are when `leanir` compiled it (`compiler.postponeCompile`). (Its `.ir` has
-    /// the others' too, which stay in the module.)
-    fn inlined(&self) -> Result<FxSet<Name>, String> {
-        let names = self.with_olean(false, inlined_in)?;
-        let mut names = names.ok_or_else(|| "no data".to_string())?;
-        names.extend(self.img.with_sig(inlined_in)?.unwrap_or_default());
-        Ok(names)
+    /// [`named`] of its files.
+    fn named(&self) -> Result<Named, String> {
+        named(&self.name, &self.img, &self.olean)
     }
 
     /// The attributes in the module data `md` (its `.olean`'s).
@@ -745,8 +856,6 @@ impl Module {
             a.exports
                 .insert(d, e.last_str().unwrap_or_default().to_string());
         }
-        let by = md.name_pairs(CodeExt::ImplementedBy, &mut dec)?;
-        a.implement.extend(by.into_iter().map(|(_, by)| by));
         for at in md.entries(CodeExt::Meta)? {
             a.meta
                 .insert(md.obj(at, |o| dec.name(o))?.map_err(|e| e.to_string())?);
@@ -755,23 +864,49 @@ impl Module {
     }
 }
 
-/// spec 015 FR78: the functions named by the compiled bodies in the module data `md`: of a module's exported data, those that
-/// other modules inline and specialize.
-fn inlined_in(md: &Md<'_>) -> Result<FxSet<Name>, String> {
+/// spec 015 FR78: the functions that the module data `md` names where Lean's compiler takes names from it: in the compiled
+/// bodies that others inline and specialize, in `@[implemented_by f]`, and in the theorems of `@[csimp]`.
+fn named_in(md: &Md<'_>) -> Result<FxSet<Name>, String> {
     let (mut names, mut dec) = (FxSet::default(), Decoder::new());
-    for ext in [CodeExt::Base, CodeExt::Mono] {
+    for ext in NAMING {
         for at in md.entries(ext)? {
-            md.obj(at, |d| named_in_body(d, &mut dec, &mut names))?
+            md.obj(at, |entry| named_in_entry(ext, entry, &mut dec, &mut names))?
                 .map_err(|e| format!("{}: {e}", Name::from(ext.name())))?;
         }
     }
     Ok(names)
 }
 
+/// The extensions whose entries name functions that Lean's compiler writes into other modules' code ([`named_in_entry`]).
+const NAMING: [CodeExt; 4] = [
+    CodeExt::Base,
+    CodeExt::Mono,
+    CodeExt::ImplementedBy,
+    CodeExt::CSimp,
+];
+
+/// Adds to `names` the functions that `entry` names, one of a module's entries of the extension `ext` ([`NAMING`]).
+fn named_in_entry<V: View>(
+    ext: CodeExt,
+    entry: V,
+    dec: &mut Decoder,
+    names: &mut FxSet<Name>,
+) -> crate::decode::Result<()> {
+    let of = match ext {
+        // `(declName, implName)`
+        CodeExt::ImplementedBy => entry,
+        // `ScopedEnvExtension.Entry`: `global entry` or `scoped ns entry`; `CSimp.Entry`: `fromDeclName`, `toDeclName`, `thmName`
+        CodeExt::CSimp => entry.field(entry.num_objs()? - 1)?,
+        _ => return named_in_body(entry, dec, names),
+    };
+    names.insert(dec.name(of.field(1)?)?);
+    Ok(())
+}
+
 /// Adds to `names` the functions that the body of `decl` names, an `LCNF.Decl` before its `impure` phase. (Of
 /// src/Lean/Compiler/LCNF/Basic.lean, the same in Lean v4.33.1 to v4.37.0.)
-fn named_in_body(
-    decl: AnyObj<'_>,
+fn named_in_body<V: View>(
+    decl: V,
     dec: &mut Decoder,
     names: &mut FxSet<Name>,
 ) -> crate::decode::Result<()> {
@@ -923,6 +1058,12 @@ fn open_ir(ir: &Path) -> Result<Src, String> {
         return Ok(Src::Pack(PackSrc::open(ir)?, 0));
     }
     open_lean_ir([Part::IrSig.beside(ir), ir.to_path_buf()])
+}
+
+/// The code in the `.olean` at `path`, of a module outside the module system.
+fn open_olean(path: &Path) -> Result<Src, String> {
+    let open = || Image::open_chain(&[path]).map_err(err(path));
+    shared_image(&[path.to_path_buf()], open).map(Src::Image)
 }
 
 /// The code in Lean's files `paths`, a module's `.ir.sig` and `.ir`.

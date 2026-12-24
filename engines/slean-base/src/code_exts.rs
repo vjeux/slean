@@ -37,6 +37,8 @@ code_exts! {
     Export = "Lean.exportAttr",
     /// `[implemented_by]`.
     ImplementedBy = "Lean.Compiler.implementedByAttr",
+    /// The theorems of `[csimp]`.
+    CSimp = "Lean.Compiler.CSimp.ext",
     /// The package, which the symbols begin with.
     Package = "_private.Lean.Compiler.ModPkgExt.0.Lean.modPkgExt",
     /// What's marked `meta`.

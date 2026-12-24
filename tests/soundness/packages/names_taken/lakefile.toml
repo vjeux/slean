@@ -1,8 +1,6 @@
-# Nothing reserves the names the compiler gives a function's helpers. `Takes` declares those of `word`, and
-# stock Lean runs `word` with the constants of `Takes` where it is imported before `Word`. The same
-# function of the same module is then another one there than where `Takes` is imported later or not at
-# all: code compiled in one environment must not run in the other. The two `Runs` modules are built
-# side by side, and the checks run after one another in one process.
+# Nothing reserves the names the compiler gives a function's helpers. `Takes` declares those of `word`. What `word`
+# answers says which of the two it ran, compiled in an environment that has `Takes` or in one that has not. The checks
+# run after one another in one process. (`Takes` imported first: tests/precompile/names_by_module.)
 name = "names_taken"
 defaultTargets = ["Counts", "Takes", "Runs"]
 
@@ -15,8 +13,8 @@ name = "Takes"
 
 [[lean_lib]]
 name = "Runs"
-roots = ["RunsAlone", "RunsTaken"]
+roots = ["RunsAlone"]
 
 [[lean_lib]]
 name = "Checks"
-roots = ["CheckAlone", "CheckTaken", "CheckTakenLater", "CheckTypes"]
+roots = ["CheckAlone", "CheckTakenLater", "CheckTypes"]

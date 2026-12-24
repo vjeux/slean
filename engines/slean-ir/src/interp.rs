@@ -29,7 +29,7 @@ use std::mem::ManuallyDrop;
 use crate::abi::{self, Obj};
 use crate::code::*;
 use crate::decode::{Decoder, View};
-use crate::name::Name;
+use crate::name::{Name, Owner};
 use crate::native::{self, Entry, Kind, Native};
 
 /// The C++ class of an error `ir_interpreter.cpp` throws: `lean::exception`, or the plain
@@ -370,7 +370,7 @@ pub trait Env {
     fn code(&self, f: FnId) -> Option<Arc<Code>>;
     /// The code of `f._boxed`, if any (`findInterpDeclBoxed`).
     fn code_boxed(&self, f: FnId) -> Option<Arc<Code>> {
-        self.code(intern_beside(f, &name_of(f).str("_boxed")))
+        self.code(intern(&name_of(f).str("_boxed")))
     }
 
     /// spec 015 FR75: whether asking for the code of `f` waits: no import has a function of that name, and what the
@@ -386,9 +386,15 @@ pub trait Env {
     }
 
     /// spec 015 FR73: the function that a closure over the name `f` runs: another one than a call of `f`
-    /// where `f` is `g._boxed`, which closures over `g` run, and a declaration of another module too.
-    fn closed_over(&self, f: FnId) -> Result<FnId, String> {
-        Ok(f)
+    /// where `f` is `g._boxed`, which closures over `g` run, and a declaration of another module too. Where nothing
+    /// says which of the two, no function ([`Owner::Unclear`], and [`Env::why_missing`] says why).
+    fn closed_over(&self, f: FnId) -> FnId {
+        f
+    }
+    /// spec 015 FR78: the function `f` by a name that says whose it is, where an import has it: the same one in every
+    /// environment.
+    fn whose(&self, f: FnId) -> FnId {
+        f
     }
     /// spec 015 FR60: the body of `f` in its module's IR, when [`Env::code`] found an `extern`
     /// this process has no native code for: a module file's import loads its imports' `.olean`
@@ -415,12 +421,11 @@ pub trait Env {
     fn library(&self) -> u32 {
         0
     }
-    /// spec 015 FR74: whether the function this environment gives the name `f` is one that
-    /// `scope`'s library or module declares. What it says of a name (its module, its attributes) is
-    /// about `scope`'s function of that name only then: the name can be another module's here, or no
-    /// one's.
-    fn gives(&self, scope: Scope, _f: &Name) -> bool {
-        scope == Scope::Env
+    /// spec 015 FR74: whether the function this environment gives the name `f` is `owner`'s. What it says of a name
+    /// (its module, its attributes) is about `owner`'s function of that name only then: the name can be another
+    /// module's here, or no one's.
+    fn gives(&self, _owner: Owner, _f: &Name) -> bool {
+        false
     }
     /// `getExportNameFor?`.
     fn export_name(&self, f: &Name) -> Option<String>;
@@ -855,7 +860,7 @@ mod reuse_tests {
         let here = here as *const () as usize;
         abi::register_symbol("l_FR84_library", here);
         let mut code = constant("FR84.library");
-        code.scope = Scope::Library;
+        code.names = Some(Owner::Library);
         let code = Arc::new(code);
         for prefers in [false, true] {
             assert_eq!(native_of(42, code.clone(), true, prefers), Some(here));
@@ -1096,17 +1101,21 @@ fn session_value(i: &Interp, f: FnId) -> u64 {
 }
 
 /// Values of `[init]` declarations without native code, set by [`run_init`] (`g_init_globals`), by
-/// the session that ran the initializer (spec 044 FR5: 0 outside any session) and declaration.
+/// the session that ran the initializer (spec 044 FR5: 0 outside any session) and declaration, which says whose it is
+/// ([`Env::whose`]): two modules can each have one of a name.
 fn init_globals() -> &'static RwLock<FxMap<(u64, FnId), usize>> {
     static C: OnceLock<RwLock<FxMap<(u64, FnId), usize>>> = OnceLock::new();
     C.get_or_init(Default::default)
 }
 
-/// The value [`run_init`] stored for `f`: the bound session's, else the one stored outside any
+/// The value [`run_init`] stored for the function `f` of `env`: the bound session's, else the one stored outside any
 /// session.
-fn init_global(f: FnId) -> Option<usize> {
+fn init_global(env: &dyn Env, f: FnId) -> Option<usize> {
     let g = init_globals().read().unwrap();
-    let s = abi::session_id();
+    if g.is_empty() {
+        return None;
+    }
+    let (f, s) = (env.whose(f), abi::session_id());
     g.get(&(s, f))
         .or_else(|| if s != 0 { g.get(&(0, f)) } else { None })
         .copied()
@@ -1468,7 +1477,7 @@ fn code_of<E: Env + ?Sized>(env: &E, f: FnId, waits: bool) -> Option<Arc<Code>> 
     let named = asked(f).then(|| env.code(f)).flatten();
     named.or_else(|| {
         let name = name_of(f);
-        let of = (name.last_str() == Some("_boxed")).then(|| intern_beside(f, &name.prefix()))?;
+        let of = (name.last_str() == Some("_boxed")).then(|| intern(&name.prefix()))?;
         asked(of).then(|| env.code_boxed(of)).flatten()
     })
 }
@@ -1523,7 +1532,7 @@ impl Agreed {
             todo.extend(its.body().into_iter().flat_map(Body::callees));
             // (a closure over it is over its boxed version, a declaration of its own)
             if name_of(f).last_str() != Some("_boxed") {
-                todo.push(intern_beside(f, &name_of(f).str("_boxed")));
+                todo.push(intern(&name_of(f).str("_boxed")));
             }
         }
         self.0.extend(met.into_iter().map(|(f, n)| ((of_b, f), n)));
@@ -2276,7 +2285,7 @@ impl Interp {
     /// spec 015 FR84: whether this interpreter wants `code` compiled. Compiled code calls native code, whatever the
     /// interpreter prefers: so where it prefers a user's function interpreted, it takes no compiled code of one.
     fn prefers_native(&self, code: &Code) -> bool {
-        self.prefer_native || code.scope == Scope::Library
+        self.prefer_native || code.is_leans()
     }
 
     /// Whether it `waits`, until what this gives is dropped.
@@ -2452,7 +2461,7 @@ impl Interp {
     /// The check of `lean -M`'s limit on the process's memory, for code stock Lean interprets: it runs
     /// the native code of its own library, where nothing asks.
     fn memory_check(code: &Code) -> Option<fn()> {
-        slean_base::mem::interpreter_check().filter(|_| code.scope != Scope::Library)
+        slean_base::mem::interpreter_check().filter(|_| !code.is_leans())
     }
 
     /// `check_system("interpreter")` as `code` starts or loops: stack overflow protection (a
@@ -2527,7 +2536,7 @@ impl Interp {
     /// Lean's code for it reads others.
     fn wants_native(&self, code: &Code) -> bool {
         code.is_extern
-            || code.scope == Scope::Library
+            || code.is_leans()
             || self.prefer_native
             // (an `[init]` constant's body is unreachable, whoever sees the attribute)
             || match native::told_of(&*self.env, code, &code.name) {
@@ -2763,13 +2772,13 @@ impl Interp {
     }
 
     /// [`Env::closed_over`], asked once of each function.
-    fn closed_over(&self, f: FnId) -> IResult<FnId> {
+    fn closed_over(&self, f: FnId) -> FnId {
         if let Some(&g) = self.st().closed.get(&f) {
-            return Ok(g);
+            return g;
         }
-        let g = self.env.closed_over(f).map_err(fail)?;
+        let g = self.env.closed_over(f);
         self.st().closed.insert(f, g);
-        Ok(g)
+        g
     }
 
     /// A closure over the interpreter stub for `code` with the given (owned) fixed arguments
@@ -2895,7 +2904,7 @@ impl Interp {
     /// A partial application of `f` to the (owned) `args`: a closure over its native code, or
     /// over an interpreter stub.
     fn try_pap(&self, f: FnId, args: &mut [Obj]) -> IResult<Obj> {
-        let (code, native) = self.slot(self.closed_over(f)?)?;
+        let (code, native) = self.slot(self.closed_over(f))?;
         // (compiled since its slot was made, maybe: as for a call, [`Interp::invoke`])
         let native = native.or_else(|| self.jit_native(code));
         // spec 015 FR10: Lean closes over what takes an object for each parameter. One of another kind is a function that
@@ -3087,7 +3096,9 @@ impl Interp {
             return Ok(v);
         }
         // spec 015 FR74: when the name gives a library's function here too, one value for both.
-        if let Some((_, own)) = scoped(f)
+        let name = name_of(f);
+        if matches!(name.owner(), Some(Owner::Library | Owner::Module(_)))
+            && let own = intern(&name.plain())
             && let used = std::ptr::from_ref(self.slot(f)?.0)
             && let Ok((code, _)) = self.slot(own)
             && std::ptr::eq(code, used)
@@ -3119,7 +3130,7 @@ impl Interp {
                 // SAFETY: a value of the library's constant, which the session holds.
                 return Ok(unsafe { self.cache_const(f, o as Obj, t) });
             }
-        } else if let Some(o) = init_global(f) {
+        } else if let Some(o) = init_global(&*self.env, f) {
             // Persistent, so no `inc` needed.
             // SAFETY: a value stored by `run_init`.
             return Ok(if t.is_scalar() {
@@ -3405,6 +3416,19 @@ unsafe fn give_to_session(o: Obj) {
     }
 }
 
+/// Runs the `IO Unit` declaration `decl` (`evalConst`, and what that gives). Returns its result, an `IO Unit` result.
+pub fn run_action(interp: &Interp, decl: FnId) -> Obj {
+    // (a boxed-ABI call with the state of the world)
+    let run = || run_boxed(interp, decl, &mut [abi::lean_io_mk_world()]);
+    match interp.catch(run) {
+        Ok(r) => r,
+        // SAFETY: building an IO error.
+        Err(msg) => unsafe {
+            abi::lean_io_result_mk_error(abi::lean_mk_io_user_error(abi::mk_string(&msg)))
+        },
+    }
+}
+
 /// Runs the initializer `init_decl` of `decl` and stores its value for global access
 /// (`run_init`). Returns an `IO Unit` result.
 pub fn run_init(interp: &Interp, decl: FnId, init_decl: FnId) -> Obj {
@@ -3427,6 +3451,7 @@ pub fn run_init(interp: &Interp, decl: FnId, init_decl: FnId) -> Obj {
                     None => {
                         abi::lean_inc(o);
                         give_to_session(o);
+                        let decl = interp.env.whose(decl);
                         let mut values = init_globals().write().unwrap();
                         values.entry((session, decl)).or_insert(o as usize);
                     }
@@ -4583,9 +4608,9 @@ mod scoped_names_tests {
     };
 
     /// An environment where a module of the user's declares `L.help` and `L.value`, names that a
-    /// library (`scope`) uses in the body of its own `L.f`; the library's are there too when `both`.
+    /// library (`owner`) uses in the body of its own `L.f`; the library's are there too when `both`.
     struct Taken {
-        scope: Scope,
+        owner: Owner,
         both: bool,
     }
 
@@ -4594,7 +4619,7 @@ mod scoped_names_tests {
     }
 
     /// `n`, with one parameter unless it is a constant, whose body binds `x_2` to `e` and returns it.
-    fn code(n: &str, constant: bool, e: Expr, scope: Scope) -> Option<Arc<Code>> {
+    fn code(n: &str, constant: bool, e: Expr, names: Option<Owner>) -> Option<Arc<Code>> {
         let params = match constant {
             true => Vec::new(),
             false => vec![Param {
@@ -4617,7 +4642,7 @@ mod scoped_names_tests {
                 max_var: 2,
             },
         };
-        Some(Arc::new(compile_in(scope, &d).unwrap()))
+        Some(Arc::new(compile_in(names, &d).unwrap()))
     }
 
     /// `box(k)`, which needs no runtime.
@@ -4636,21 +4661,22 @@ mod scoped_names_tests {
 
     impl Env for Taken {
         fn code(&self, f: FnId) -> Option<Arc<Code>> {
-            let used = match scoped(f) {
-                Some((scope, _)) if scope != self.scope => return None,
+            let used = match name_of(f).owner() {
+                Some(owner) if owner != self.owner => return None,
                 used => used.is_some(),
             };
-            if used && !self.both && name_of(f) != name("L.f") {
+            if used && !self.both && name_of(f).plain() != name("L.f") {
                 return None;
             }
-            let of = |e| code(&name_of(f).to_string(), false, e, self.scope);
+            let its = Some(self.owner);
+            let of = |e| code(&name_of(f).to_string(), false, e, its);
             match (name_of(f).to_string().as_str(), used) {
                 ("L.f", _) => of(Expr::Fap(name("L.help"), vec![Arg::Var(1)])),
                 ("L.g", _) => of(Expr::Fap(name("L.value"), Vec::new())),
-                ("L.help", false) => code("L.help", false, number(7), Scope::Env),
+                ("L.help", false) => code("L.help", false, number(7), None),
                 ("L.help", true) => of(number(8)),
-                ("L.value", true) => code("L.value", true, number(9), self.scope),
-                ("L.value", false) => code("L.value", true, number(6), Scope::Env),
+                ("L.value", true) => code("L.value", true, number(9), its),
+                ("L.value", false) => code("L.value", true, number(6), None),
                 _ => None,
             }
         }
@@ -4675,7 +4701,7 @@ mod scoped_names_tests {
         fn identity(&self) -> (usize, usize) {
             (
                 abi::lean_box(74 + self.both as usize) as usize,
-                abi::lean_box((self.scope == Scope::Library) as usize) as usize,
+                abi::lean_box((self.owner == Owner::Library) as usize) as usize,
             )
         }
         fn closure_ctx(&self) -> (Obj, Obj) {
@@ -4694,12 +4720,12 @@ mod scoped_names_tests {
         let x = abi::lean_box(41) as u64;
         let answer =
             |i: &Interp, f: &str| i.call_with(intern(&name(f)), 1, |_| x).map(|v| v as Obj);
-        for scope in [Scope::Library, Scope::Module(intern(&name("L")))] {
-            let i = Interp::new(Arc::new(Taken { scope, both: true }));
+        for owner in [Owner::Library, Owner::Module(intern(&name("L")))] {
+            let i = Interp::new(Arc::new(Taken { owner, both: true }));
             assert_eq!(answer(&i, "L.f").unwrap(), abi::lean_box(8));
             assert_eq!(answer(&i, "L.help").unwrap(), abi::lean_box(7));
             assert_eq!(answer(&i, "L.g").unwrap(), abi::lean_box(9), "a constant");
-            let i = Interp::new(Arc::new(Taken { scope, both: false }));
+            let i = Interp::new(Arc::new(Taken { owner, both: false }));
             let InterpError(msg, _) = *answer(&i, "L.f").unwrap_err();
             assert_eq!(msg, "(interpreter) unknown declaration 'L.help'");
             assert_eq!(answer(&i, "L.help").unwrap(), abi::lean_box(7));

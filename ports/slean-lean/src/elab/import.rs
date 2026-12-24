@@ -1117,6 +1117,54 @@ pub(crate) fn regions_of(
     read_from(crate::env::environment::header(env).regions())
 }
 
+/// spec 015 FR78: the files that an environment's import read.
+#[derive(Default)]
+pub struct FilesRead {
+    /// Each file, the root of a region that was read from it, and which pack it was, if it was one.
+    files: Vec<(std::sync::Arc<str>, usize, Option<slean_pack::raw::Key>)>,
+    by_path: slean_base::hash::table::FxHashMap<std::sync::Arc<str>, u32>,
+    /// The file of each region, by the address of its root.
+    by_root: slean_base::hash::table::FxHashMap<usize, u32>,
+}
+
+impl FilesRead {
+    pub fn of(env: &LeanEnvironment) -> FilesRead {
+        let mut read = FilesRead::default();
+        for (path, root, pack) in regions_of(env) {
+            let path = std::sync::Arc::from(path);
+            let known = read.by_path.get(&path).copied();
+            let at = known.unwrap_or_else(|| {
+                read.files.push((std::sync::Arc::clone(&path), root, pack));
+                let at = read.files.len() as u32 - 1;
+                read.by_path.insert(path, at);
+                at
+            });
+            read.by_root.insert(root, at);
+        }
+        read
+    }
+
+    /// The file that the module's data at the address `root` was read from.
+    pub fn of_data(&self, root: usize) -> Option<&std::path::Path> {
+        let at = *self.by_root.get(&root)?;
+        Some(std::path::Path::new(&*self.files[at as usize].0))
+    }
+
+    /// Whether `file`, which is the pack `pack` now, if it's one, is what the import read there. (It may have read nothing
+    /// there.)
+    pub fn is_as_read(&self, file: &std::path::Path, pack: Option<slean_pack::raw::Key>) -> bool {
+        let at = file.to_str().and_then(|file| self.by_path.get(file));
+        let Some((path, root, was)) = at.map(|&at| &self.files[at as usize]) else {
+            return true;
+        };
+        if was.is_some() || pack.is_some() {
+            return *was == pack;
+        }
+        let read = slean_olean_abi::reader::identity_of(path, *root).flatten();
+        read.is_some_and(|(id, _)| slean_base::file::FileId::at(file, true) == Some(id))
+    }
+}
+
 /// [`regions_of`] of a list of regions.
 pub(crate) fn read_from(
     regions: &LArray<lean_types::lean::compacted_region::CompactedRegion>,

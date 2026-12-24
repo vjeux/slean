@@ -371,12 +371,12 @@ pub(crate) fn name_is(
     ))
 }
 
-/// spec 015 FR40: the function `d` of a module of `scope` as stock Lean runs it: one of its own library's as C, any
+/// spec 015 FR40: the function `d` as stock Lean runs it: one of its own library's, which `leans` says, as C, any
 /// other in its interpreter.
-pub fn as_run(d: crate::types::Decl, scope: crate::code::Scope) -> crate::types::Decl {
+pub fn as_run(d: crate::types::Decl, leans: bool) -> crate::types::Decl {
     /// The pack of Lean's library, whose types those of its functions are; none where the library is in no pack.
     static LIBRARY: OnceLock<Option<Arc<PackSrc>>> = OnceLock::new();
-    if scope != crate::code::Scope::Library {
+    if !leans {
         return d;
     }
     let library = LIBRARY.get_or_init(|| {
@@ -389,13 +389,13 @@ pub fn as_run(d: crate::types::Decl, scope: crate::code::Scope) -> crate::types:
 /// spec 015 FR64: the code of the pack's IR declaration at value row `d`, named `name`: its
 /// signature decoded now and its body when it first runs, from the pack itself (no Lean object
 /// made; its origin [`crate::code::PACK_ORIGIN`]). `None` when the row is no declaration of that
-/// name: the row an import found need not hold it in a pack written at the path since. `scope`: whose
-/// functions the names in its body are ([`crate::code::Code::scope`]).
+/// name: the row an import found need not hold it in a pack written at the path since. `names`: whose
+/// functions the names in its body are.
 pub fn pack_decl_code(
     src: &Arc<PackSrc>,
     d: u32,
     name: Name,
-    scope: crate::code::Scope,
+    names: crate::code::Meaning<'_>,
 ) -> std::result::Result<Option<crate::code::Code>, String> {
     let (tt, values) = src.views()?;
     let named = matches!(values.get(d).and_then(|v| v.field(0)),
@@ -414,7 +414,7 @@ pub fn pack_decl_code(
         .map_err(|e| e.to_string())?;
     let held = src.clone();
     let decl_name = sig.name.clone();
-    let source: crate::code::BodySource = Box::new(move || {
+    let decl = move || {
         let (tt, values) = held.views()?;
         let o = PackObj {
             src: &held,
@@ -422,12 +422,11 @@ pub fn pack_decl_code(
             values,
             r: Ref::Value(d),
         };
-        let decl = crate::decode::Decoder::new()
+        crate::decode::Decoder::new()
             .decl(o, Some(decl_name.clone()))
-            .map_err(|e| e.to_string())?;
-        crate::code::compile_body(&as_run(decl, scope), scope)
-    });
-    crate::code::Code::lazy(sig, crate::code::PACK_ORIGIN, scope, source).map(Some)
+            .map_err(|e| e.to_string())
+    };
+    crate::code::Code::read(sig, crate::code::PACK_ORIGIN, names, decl).map(Some)
 }
 
 /// An object of a pack: a reference read from its rows ([`Ref`]), viewed as the Lean object it

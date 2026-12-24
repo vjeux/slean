@@ -1804,6 +1804,12 @@ pub fn names_taken(
     slean_olean_abi::import::taken_in(const2mod).unwrap_or_default()
 }
 
+/// Notes `taken` as the names that [`names_taken`] gives for `env`, which no import of this process made.
+pub(crate) fn note_names_taken(env: &LeanEnvironment, taken: Vec<slean_olean_abi::import::Taken>) {
+    let const2mod = env.base().private().const2_mod_idx().as_obj().addr();
+    slean_olean_abi::import::note_taken(const2mod, taken);
+}
+
 /// `Environment.const2ModIdx env`: the kernel's (blocks on `checked`; v4.37 has
 /// `importedExtraConsts` instead).
 pub fn const2_mod_idx(env: LeanEnvironment) -> HashMap<Name, Nat> {

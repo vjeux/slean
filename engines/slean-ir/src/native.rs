@@ -6,10 +6,10 @@
 
 use crate::abi;
 use crate::c_fn::CFn;
-use crate::code::{Code, FnId, Scope, name_of};
+use crate::code::{Code, FnId, name_of};
 use crate::interp::Env;
 use crate::jit::ops;
-use crate::name::Name;
+use crate::name::{Name, Owner};
 use crate::types::{Callable as _, Signature};
 use std::ffi::c_void;
 
@@ -136,15 +136,15 @@ pub enum At {
     Here(*mut c_void),
 }
 
-/// The C function that a call of `d`, whose names are `scope`'s, is, and where; `None` for what is no C function's
+/// The C function that a call of `d`, whose code's names are `names`', is, and where; `None` for what is no C function's
 /// ([`Signature::c_function`]), and for one that this process has none of that name of.
-pub fn c_function(d: &Signature, scope: Scope) -> Option<(&str, At)> {
+pub fn c_function(d: &Signature, names: Option<Owner>) -> Option<(&str, At)> {
     let symbol = d.c_function()?;
     if let Some(f) = d.c_fn().filter(|f| ops::has_machine_code(*f)) {
         return Some((symbol, At::Inline(f)));
     }
-    let p = match scope {
-        Scope::Library => of_library(symbol),
+    let p = match names {
+        Some(Owner::Library) => of_library(symbol),
         _ => abi::lookup_native(symbol),
     };
     (!p.is_null()).then_some((symbol, At::Here(p)))
@@ -179,20 +179,21 @@ pub fn of(env: &dyn Env, code: &Code, caller: Option<FnId>, via: &str) -> Native
 
 /// Whether running `d`, of code `code`, is an error: it is an extern, no C function's that is here, and has no wrapper.
 pub fn runs_nothing(env: &dyn Env, d: &Signature, code: &Code) -> bool {
-    let c = || c_function(d, code.scope);
+    let c = || c_function(d, code.names);
     d.ext().is_some() && c().is_none() && of(env, code, None, "jit").is_none()
 }
 
 /// Whether what the environment says of the name `f`, `code`'s or its unboxed version's, is about that
 /// function ([`Env::gives`]).
 pub(crate) fn told_of(env: &dyn Env, code: &Code, f: &Name) -> bool {
-    code.scope == Scope::Env || env.gives(code.scope, f)
+    !matches!(f.owner(), Some(Owner::Module(_)))
+        && code.names.is_none_or(|owner| env.gives(owner, f))
 }
 
 /// The symbols by which the whole process is asked for `code`, its own and, when `boxed`, its boxed version's: a function
 /// of Lean's library has the library's (spec 015 FR74), of no package.
 pub(crate) fn names(env: &dyn Env, code: &Code, boxed: bool) -> (String, Option<String>) {
-    if code.scope != Scope::Library {
+    if !code.is_leans() {
         return env.native_names(&code.name, boxed);
     }
     let prefix = slean_base::symbol::package_prefix(None);
@@ -206,20 +207,20 @@ fn look_for(env: &dyn Env, code: &Code) -> (Native, String) {
     let told = told_of(env, code, &code.name);
     // spec 015 FR74: `g._boxed` of a library is in `g`'s module, whichever module has the boxed name here.
     let declared = match code.name.last_str() {
-        Some("_boxed") if code.scope != Scope::Env => code.name.prefix(),
+        Some("_boxed") if code.names.is_some() => code.name.prefix(),
         _ => code.name.clone(),
     };
     // spec 015 FR16: any declaration's native code is its module's, compiled with the module's initializer. (A
     // precompiled library's is what slean runs in place of its native code.)
     let may_have = || match told_of(env, code, &declared) {
         true => env.module_has_native_code(&declared),
-        false => code.scope == Scope::Library,
+        false => code.is_leans(),
     };
     // An extern's implementation may live anywhere. (Its wrapper has its name, spec 015 FR79: the one found is
     // `code`'s only where the name is.) spec 015 FR77: a module of a loaded library has native code or none of it has
     // any, its externs too.
-    let owned = code.name.owner().is_some();
-    let wrapped = code.is_extern && !owned && (told || code.scope == Scope::Library);
+    let owned = code.name.is_a_builds();
+    let wrapped = code.is_extern && !owned && (told || code.is_leans());
     if !wrapped && !may_have() {
         return (Native::NONE, String::new());
     }
@@ -232,9 +233,9 @@ fn look_for(env: &dyn Env, code: &Code) -> (Native, String) {
     let exported = (told && declared == code.name)
         .then(|| env.export_name(&code.name))
         .flatten();
-    let own = match code.scope {
-        Scope::Library if !owned => None,
-        _ => env.own_object(&code.name, Some(code.world), kind),
+    let own = match code.is_leans() && !owned {
+        true => None,
+        false => env.own_object(&code.name, Some(code.world), kind),
     };
     let none = std::ptr::null_mut();
     let found = match &own {
@@ -257,16 +258,16 @@ fn look_for(env: &dyn Env, code: &Code) -> (Native, String) {
         }
         // spec 015 FR74: slean's own code for a function of Lean's library.
         None => {
-            let lookup = |sym: &str| match code.scope {
-                Scope::Library => of_library(sym),
-                _ => abi::lookup_declared(sym),
+            let lookup = |sym: &str| match code.is_leans() {
+                true => of_library(sym),
+                false => abi::lookup_declared(sym),
             };
             let boxed = boxed.as_deref().map_or(none, lookup);
             // spec 015 FR83: a constant's variable, which its module's initializer computed. (Of the library's scalar
             // ones, slean's program has those that an `[init]` sets.)
             let is_set = || {
                 let is_scalar = code.ret.is_scalar();
-                !is_scalar || code.scope == Scope::Library && env.has_init_attr(&code.name)
+                !is_scalar || code.is_leans() && env.has_init_attr(&code.name)
             };
             // (an extern's own symbol is its boxed version's: spec 015 FR34)
             let has_own = match kind.is_constant() {

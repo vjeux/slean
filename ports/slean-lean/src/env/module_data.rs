@@ -77,6 +77,11 @@ fn lean_s_own(ext: CodeExt) -> Obj {
             let attr = c::implemented_by_attr::IMPLEMENTED_BY_ATTR.get();
             attr.ext().as_obj().clone()
         }
+        CodeExt::CSimp => {
+            use lean_types::lean::scoped_env_extension::ScopedEnvExtension;
+            let ext = ScopedEnvExtension::<Obj, Obj, Obj>::cast_ref(c::c_simp_attr::EXT.get());
+            ext.ext().as_obj().clone()
+        }
         CodeExt::Package => c::mod_pkg_ext::MOD_PKG_EXT.get().clone(),
         CodeExt::Meta => c::meta_attr::META_EXT.get().clone(),
         CodeExt::Base => c::lcnf::phase_ext::BASE_EXT.get().clone(),
@@ -1107,7 +1112,7 @@ fn summary_of(d: &ModuleData) -> slean_olean::summary::Summary {
 }
 
 /// A name's components from its root.
-fn name_components(n: &Name) -> Vec<slean_olean::summary::Component> {
+pub(crate) fn name_components(n: &Name) -> Vec<slean_olean::summary::Component> {
     use lean_types::init::prelude::NameView;
     let mut out = Vec::new();
     let mut n = n.clone();
@@ -1131,6 +1136,16 @@ fn name_components(n: &Name) -> Vec<slean_olean::summary::Component> {
     }
     out.reverse();
     out
+}
+
+/// The name that has these components ([`name_components`]).
+pub(crate) fn name_with(components: &[slean_olean::summary::Component]) -> Name {
+    use slean_olean::summary::Component;
+    components.iter().fold(Name::anonymous(), |p, c| match c {
+        Component::Str(s) => Name::str(p, lean_obj::LString::new(s)),
+        Component::Num(k) => Name::num(p, Nat::from_u64(*k)),
+        Component::BigNum(limbs) => Name::num(p, Nat::from_limbs(limbs)),
+    })
 }
 
 /// The name of `components` ([`name_components`]'s inverse).
@@ -2485,21 +2500,17 @@ fn extended_const_maps(
     }
     let mut taken = slean_olean_abi::import::taken_in(const2mod.as_obj().addr())
         .map_or_else(Vec::new, |t| t.to_vec());
-    // `n`, module `j`'s at `at` among its constants or its IR's names, is another module's
+    // `n`, a constant of module `j` or a name of its IR, is another module's
     // ([`slean_olean_abi::import::Taken`]): `const2ModIdx` had it before
-    let mut take = |const2mod: &HashMap<Name, Nat>, n: &Name, j: usize, ir: bool, at: usize| {
+    let mut take = |const2mod: &HashMap<Name, Nat>, n: &Name, j: usize, ir: bool| {
         let by = const2mod.get(n).and_then(|i| i.to_u64())? as usize;
         let constant_there = || {
             let there = parts.module_data.get(by).map(|d| d.const_names());
             there.is_some_and(|names| names.iter().any(|m| m == n))
         };
         if by != j && (ir || !constant_there()) {
-            taken.push(slean_olean_abi::import::Taken {
-                module: j as u32,
-                ir,
-                at: at as u32,
-                by: by as u32,
-            });
+            let (module, by, name) = (j as u32, by as u32, name_components(n));
+            taken.push(slean_olean_abi::import::Taken { module, by, name });
         }
         Some(())
     };
@@ -2512,7 +2523,7 @@ fn extended_const_maps(
     {
         let idx = Nat::small(j);
         let mut names = const2mod.size();
-        for (at, (n, c)) in d.const_names().iter().zip(d.constants().iter()).enumerate() {
+        for (n, c) in d.const_names().iter().zip(d.constants().iter()) {
             // a constant an earlier module defines too, settled as the cold import settles it
             // (`finalizeImport`, slean-olean-abi's `resolve`): replaced by this copy when it
             // subsumes the first (`subsumesInfo`, reading the map as it stands), kept when the
@@ -2530,14 +2541,14 @@ fn extended_const_maps(
             }
             const2mod = const2mod.insert_if_new(n.clone(), idx.clone());
             if const2mod.size() == names {
-                take(&const2mod, n, j, false, at);
+                take(&const2mod, n, j, false);
             }
             names = const2mod.size();
         }
-        for (at, n) in ir.extra_const_names().iter().enumerate() {
+        for n in ir.extra_const_names().iter() {
             const2mod = const2mod.insert_if_new(n.clone(), idx.clone());
             if const2mod.size() == names {
-                take(&const2mod, n, j, true, at);
+                take(&const2mod, n, j, true);
             }
             names = const2mod.size();
         }

@@ -31,7 +31,7 @@ use cranelift_module::{
 
 use crate::abi::{self, Obj};
 use crate::c_fn::{ArrayOp, CFn, NatOp, ScalarsOp};
-use crate::code::{FnId, Scope, intern, intern_in, name_of};
+use crate::code::{FnId, intern, name_of};
 use crate::interp::{self, Env, Named, SharedEnv};
 use crate::name::Name;
 use crate::native::{self, Kind};
@@ -397,12 +397,12 @@ fn hot_batch(
         // the running code has yet to produce. A callee it never ran (resolved for a closure,
         // say) is reached through its entry slot.
         let id = intern(&n);
-        let mut scope = code.scope;
+        let mut its_names = code.names;
         if id != code.id {
             let Some((c, native)) = known.get(&used) else {
                 continue;
             };
-            scope = c.scope;
+            its_names = c.names;
             // Native code already (Lean's libraries, a plugin's): called directly.
             if *native || c.calls.load(std::sync::atomic::Ordering::Relaxed) == 0 {
                 continue;
@@ -436,7 +436,7 @@ fn hot_batch(
         }
         // spec 015 FR74, FR78: `d` is another function of the name (every other one of the batch is
         // what its caller's body means: `compiles`).
-        if id == code.id && !env.gives(code.scope, &n) {
+        if id == code.id && n.owner().is_none() && !native::told_of(&**env, code, &n) {
             return Err("its name is another module's here".into());
         }
         // spec 015 FR74, FR78: left to the interpreter, which tells the library's function from
@@ -487,7 +487,7 @@ fn hot_batch(
         let mut callees = Vec::new();
         body.callees(&mut callees);
         work.extend(callees.into_iter().map(|n| {
-            let used = intern_in(scope, &n);
+            let used = intern(&n.used_by(its_names));
             (n, used)
         }));
     }
@@ -575,10 +575,10 @@ pub fn has_c_function(sym: &str) -> bool {
 /// without a boxed version.
 pub fn compile_extern_boxed(env: Arc<dyn JitEnv>, code: &crate::code::Code) -> Option<usize> {
     // spec 015 FR78: what is compiled is the function this environment gives the name, `code` itself.
-    if code.scope != Scope::Env && !env.gives(code.scope, &code.name) {
+    if !native::told_of(&*env, code, &code.name) {
         return None;
     }
-    native::c_function(&env.signature(&code.name)?, code.scope)?;
+    native::c_function(&env.signature(&code.name)?, code.names)?;
     let b = boxed_version(&*env, &code.name)?;
     let compiled = slean_base::panic::catching(|| {
         let interp_env: Arc<SharedEnv> = env.clone();
@@ -1748,7 +1748,7 @@ impl Jit {
         };
         // An `extern` with a C function: inline when `lean.h` defines it inline and we have its lowering, else called
         // directly.
-        if let Some((sym, at)) = native::c_function(&decl, code.scope) {
+        if let Some((sym, at)) = native::c_function(&decl, code.names) {
             let sym = sym.to_string();
             let p = match at {
                 native::At::Here(p) => p,
@@ -6299,6 +6299,7 @@ mod scoped_root_tests {
     use super::test_env::Decls;
     use super::*;
     use crate::code::compile_in;
+    use crate::name::Owner;
     use crate::types::{DeclInfo, FnBody, Param, Terminal};
 
     /// spec 015 FR78: a function of a precompiled module that ran often, whose name the environment
@@ -6332,16 +6333,16 @@ mod scoped_root_tests {
         });
         let decls = [(name.clone(), decl.clone())].into_iter().collect();
         let env: Arc<dyn JitEnv> = Arc::new(Decls::new(decls));
-        let hot = |scope| {
-            let code = compile_in(scope, &decl).unwrap();
+        let hot = |names| {
+            let code = compile_in(names, &decl).unwrap();
             compile_hot(env.clone(), &code, &Default::default());
             code.jit.get().cloned().flatten().is_some()
         };
         let others = || env.code(intern(&name)).unwrap().jit.get().is_some();
-        let module = Scope::Module(intern(&Name::from_dotted("ScopedRoot")));
-        assert!(!hot(module) && !others());
+        let module = Owner::Module(intern(&Name::from_dotted("ScopedRoot")));
+        assert!(!hot(Some(module)) && !others());
         // (the environment's own function of that name is compiled)
-        hot(Scope::Env);
+        hot(None);
         assert!(others());
     }
 }

@@ -307,18 +307,45 @@ struct Dup {
 }
 
 /// spec 015 FR73: a name of a module that `const2ModIdx` gives to an earlier one
-/// (`insertIfNew`), so that the environment finds that module's declaration under it, or none,
-/// wherever this module's code has the name: a name the compiler gave a helper, which nothing
-/// reserves (`P.word._closed_0`), when another module declares it.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+/// (`insertIfNew`), so that the environment finds that module's declaration under it, or none: a name the
+/// compiler gave a helper, which nothing reserves (`P.word._closed_0`), when another module declares it.
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Taken {
     /// The module whose name it is, by its index.
     pub module: u32,
-    /// Its place among the module's constants, or (`ir`) among its IR's `extraConstNames`.
-    pub ir: bool,
-    pub at: u32,
     /// The index of the module it is found in.
     pub by: u32,
+    /// The name's components, the root first. (A copy: the modules' objects go with their regions.)
+    pub name: Vec<Component>,
+}
+
+pub use slean_olean::summary::Component;
+
+/// The components of the name `n`, the root first.
+///
+/// # Safety
+/// `n` is a live `Name`.
+pub unsafe fn components(mut n: Obj) -> Vec<Component> {
+    let mut all = Vec::new();
+    while !lean_is_scalar(n) {
+        // SAFETY: `Name.str` (tag 1) and `Name.num` have the prefix, then the component.
+        unsafe {
+            let last = lean_ctor_get(n, 1);
+            all.push(match lean_ptr_tag(n) {
+                1 => Component::Str(String::from_utf8_lossy(string_bytes(last)).into_owned()),
+                _ => {
+                    let number: &lean_obj::Nat = lean_obj::ffi::borrow(&last);
+                    match (number.to_u64(), number.limbs()) {
+                        (None, Some(limbs)) => Component::BigNum(limbs.to_vec()),
+                        (small, _) => Component::Num(small.unwrap_or_default()),
+                    }
+                }
+            });
+            n = lean_ctor_get(n, 0);
+        }
+    }
+    all.reverse();
+    all
 }
 
 /// The names taken in the maps an import made ([`Taken`]), by the address of `const2ModIdx`: what
@@ -347,8 +374,8 @@ pub fn note_taken(const2mod: usize, taken: Vec<Taken>) {
 }
 
 /// spec 015 FR73: the names other modules took in the environment whose `const2ModIdx` is
-/// `const2mod` ([`Taken`]), in the order of the modules that have them. None for an environment read
-/// from a snapshot (spec 043), which no import made: its process has no other.
+/// `const2mod` ([`Taken`]), in the order of the modules that have them. (A snapshot has its environment's with it, and
+/// notes them as it's read: spec 043 FR25.)
 pub fn taken_in(const2mod: usize) -> Option<Arc<[Taken]>> {
     taken_in_maps().read().unwrap().get(&const2mod).cloned()
 }
@@ -376,9 +403,8 @@ unsafe fn taken(mut dups: Vec<Dup>, names: &[usize], hashes: &[Vec<u64>]) -> Vec
                 let number = |i: usize| u32::try_from(i).expect("below 2^32");
                 (d.ir || !constant_there()).then(|| Taken {
                     module: number(d.pos.0),
-                    ir: d.ir,
-                    at: number(d.pos.1),
                     by: number(by),
+                    name: components(key),
                 })
             }
         })
