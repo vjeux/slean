@@ -2508,18 +2508,264 @@ pub fn thread_id() -> u64 {
 // ---------------------------------------------------------------------------------------------
 // Windows time zone database (not available elsewhere, as in Lean)
 
-/// `Std.Time.Database.Windows.getNextTransition`
+/// `Std.Time.Database.Windows.getNextTransition : @&String → Int64 → Bool → IO (Option (Int64 × TimeZone))`
 #[abi(frame)]
-pub fn lean_windows_get_next_transition(_tz: Borrowed<'_>, _tm: u64, _default_time: u8) -> Owned {
+pub fn lean_windows_get_next_transition(tz: Borrowed<'_>, tm: u64, default_time: u8) -> Owned {
     crate::observe::outside();
-    Owned::io_invalid_argument("failed to get timezone, its windows only.")
+    #[cfg(windows)]
+    let next = windows_zones::next_transition(
+        tz.str_bytes().expect("a String"),
+        tm as i64,
+        default_time != 0,
+    );
+    #[cfg(not(windows))]
+    let next: Result<Owned, &str> = {
+        let _ = (tz, tm, default_time);
+        Err("failed to get timezone, its windows only.")
+    };
+    next.map_or_else(Owned::io_invalid_argument, Owned::io_ok)
 }
 
-/// `Std.Time.Database.Windows.getLocalTimeZoneIdentifierAt`
+/// `Std.Time.Database.Windows.getLocalTimeZoneIdentifierAt : Int64 → IO String`
 #[abi(frame)]
-pub fn lean_get_windows_local_timezone_id_at(_tm: u64) -> Owned {
+pub fn lean_get_windows_local_timezone_id_at(tm: u64) -> Owned {
     crate::observe::outside();
-    Owned::io_invalid_argument("timezone retrieval is Windows-only")
+    #[cfg(windows)]
+    let id = windows_zones::local_id_at(tm as i64);
+    #[cfg(not(windows))]
+    let id: Result<Owned, &str> = {
+        let _ = tm;
+        Err("timezone retrieval is Windows-only")
+    };
+    id.map_or_else(Owned::io_invalid_argument, Owned::io_ok)
+}
+
+/// spec 035 FR11: Windows' time zones, by the ICU that Windows brings, as in Lean's `src/runtime/io.cpp` line by line, its errors'
+/// words and the lengths of its buffers included: a zone whose name is longer than 32 letters is an error there too.
+#[cfg(windows)]
+mod windows_zones {
+    use super::Owned;
+    use core::ffi::{c_char, c_void};
+    use windows_sys::Win32::Globalization::{
+        UCAL_DST, UCAL_DST_OFFSET, UCAL_GREGORIAN, UCAL_SHORT_DST, UCAL_SHORT_STANDARD,
+        UCAL_STANDARD, UCAL_TZ_TRANSITION_NEXT, UCAL_ZONE_OFFSET, UErrorCode,
+    };
+
+    // From `icu.dll`, as Lean's. `windows-sys` takes them from the two libraries before it, which a program may only use
+    // once it has called `CoInitializeEx` (Microsoft's page on ICU).
+    #[link(name = "icu", kind = "raw-dylib")]
+    unsafe extern "C" {
+        fn ucal_open(
+            zone: *const u16,
+            len: i32,
+            locale: *const c_char,
+            kind: i32,
+            status: *mut UErrorCode,
+        ) -> *mut c_void;
+        fn ucal_close(cal: *mut c_void);
+        fn ucal_setMillis(cal: *mut c_void, millis: f64, status: *mut UErrorCode);
+        fn ucal_get(cal: *const c_void, field: i32, status: *mut UErrorCode) -> i32;
+        fn ucal_getTimeZoneTransitionDate(
+            cal: *const c_void,
+            which: i32,
+            millis: *mut f64,
+            status: *mut UErrorCode,
+        ) -> i8;
+        fn ucal_getTimeZoneDisplayName(
+            cal: *const c_void,
+            kind: i32,
+            locale: *const c_char,
+            to: *mut u16,
+            room: i32,
+            status: *mut UErrorCode,
+        ) -> i32;
+        fn ucal_getTimeZoneID(
+            cal: *const c_void,
+            to: *mut u16,
+            room: i32,
+            status: *mut UErrorCode,
+        ) -> i32;
+        fn u_strFromUTF8(
+            to: *mut u16,
+            room: i32,
+            written: *mut i32,
+            from: *const c_char,
+            len: i32,
+            status: *mut UErrorCode,
+        ) -> *mut u16;
+        fn u_strToUTF8(
+            to: *mut c_char,
+            room: i32,
+            written: *mut i32,
+            from: *const u16,
+            len: i32,
+            status: *mut UErrorCode,
+        ) -> *mut c_char;
+    }
+
+    /// A calendar, closed with the last use of it.
+    struct Calendar(*mut c_void);
+
+    impl Drop for Calendar {
+        fn drop(&mut self) {
+            // SAFETY: a calendar that `ucal_open` gave and nothing else has, or null, for which this does nothing.
+            unsafe { ucal_close(self.0) };
+        }
+    }
+
+    /// A number below 0 is a warning.
+    fn right(status: UErrorCode, or: &'static str) -> Result<(), &'static str> {
+        if status > 0 { Err(or) } else { Ok(()) }
+    }
+
+    impl Calendar {
+        /// Of the zone `id`, which a 0 ends, or where there's none of the one that this machine is in.
+        fn open(id: Option<&[u16]>) -> Result<Calendar, &'static str> {
+            let id = id.map_or(core::ptr::null(), |id| {
+                assert!(id.contains(&0));
+                id.as_ptr()
+            });
+            let mut status = 0;
+            // SAFETY: letters that end with a 0 (checked above), or null for the machine's own zone; null for the default locale.
+            let cal = Calendar(unsafe {
+                ucal_open(id, -1, core::ptr::null(), UCAL_GREGORIAN, &mut status)
+            });
+            right(status, "failed to open calendar")?;
+            Ok(cal)
+        }
+
+        fn set(&mut self, seconds: i64) -> Result<(), &'static str> {
+            let mut status = 0;
+            // SAFETY: an open calendar.
+            unsafe { ucal_setMillis(self.0, seconds.wrapping_mul(1000) as f64, &mut status) };
+            right(status, "failed to set calendar time")
+        }
+
+        fn get(&self, field: i32, or: &'static str) -> Result<i32, &'static str> {
+            let mut status = 0;
+            // SAFETY: an open calendar.
+            let value = unsafe { ucal_get(self.0, field, &mut status) };
+            right(status, or)?;
+            Ok(value)
+        }
+
+        /// The name of `kind` that the calendar's zone has in English, in UTF-8.
+        fn name(&self, kind: i32, or: [&'static str; 2]) -> Result<Vec<u8>, &'static str> {
+            let mut status = 0;
+            let mut name = [0; 32];
+            // SAFETY: an open calendar; room for as many letters as it's told.
+            let len = unsafe {
+                let cal = self.0;
+                let en = c"en_US".as_ptr();
+                ucal_getTimeZoneDisplayName(cal, kind, en, name.as_mut_ptr(), 32, &mut status)
+            };
+            right(status, or[0])?;
+            utf8(&name, len, or[1])
+        }
+    }
+
+    /// The first `len` of `letters` in UTF-8.
+    fn utf8(letters: &[u16], len: i32, or: &'static str) -> Result<Vec<u8>, &'static str> {
+        assert!(usize::try_from(len).is_ok_and(|n| n <= letters.len()));
+        let (mut status, mut out, mut n) = (0, [0u8; 256], 0);
+        // SAFETY: `len` letters are there (checked above), and room for as many bytes as it's told.
+        unsafe {
+            let to = out.as_mut_ptr().cast();
+            u_strToUTF8(to, 256, &mut n, letters.as_ptr(), len, &mut status);
+        }
+        right(status, or)?;
+        // fits: no more than the 256 that there is room for, else it's an error
+        Ok(out[..n as usize].to_vec())
+    }
+
+    /// The first change of the zone `id` after `tm`, in seconds since 1970, and what holds at `tm`: `(time, zone)`, or none if
+    /// nothing changes any more. By `default_time` what holds now, with a 0.
+    pub(super) fn next_transition(
+        id: &[u8],
+        tm: i64,
+        default_time: bool,
+    ) -> Result<Owned, &'static str> {
+        let mut status = 0;
+        // (one letter more than it's told of, which stays 0)
+        let mut zone = [0u16; 257];
+        // SAFETY: the string's bytes, and room for as many letters as it's told.
+        unsafe {
+            // fits: a string's length here; a longer one than 2 GiB is an error either way
+            let len = i32::try_from(id.len()).unwrap_or(i32::MAX);
+            let to = zone.as_mut_ptr();
+            u_strFromUTF8(
+                to,
+                256,
+                core::ptr::null_mut(),
+                id.as_ptr().cast(),
+                len,
+                &mut status,
+            );
+        }
+        right(status, "failed to read identifier")?;
+        let mut cal = Calendar::open(Some(&zone))?;
+        let mut time = 0;
+        if !default_time {
+            cal.set(tm)?;
+            let (mut status, mut next) = (0, 0f64);
+            // SAFETY: an open calendar.
+            let there_is = unsafe {
+                let cal = cal.0;
+                ucal_getTimeZoneTransitionDate(cal, UCAL_TZ_TRANSITION_NEXT, &mut next, &mut status)
+            };
+            if there_is == 0 {
+                return Ok(Owned::none());
+            }
+            right(status, "failed to get next transition")?;
+            // Round up to whole seconds: Windows models midnight transitions as 23:59:59.999 on the preceding day, and
+            // truncation would move such transitions a full second early.
+            time = (next / 1000.0).ceil() as i64;
+        }
+        let dst = cal.get(UCAL_DST_OFFSET, "failed to get dst_offset")?;
+        let is_dst = dst != 0;
+        let (long, short) = match is_dst {
+            true => (UCAL_DST, UCAL_SHORT_DST),
+            false => (UCAL_STANDARD, UCAL_SHORT_STANDARD),
+        };
+        let name = cal.name(
+            long,
+            [
+                "failed to timezone identifier",
+                "failed to convert DST name to UTF-8",
+            ],
+        )?;
+        let abbreviation = cal.name(
+            short,
+            [
+                "failed to read abbreaviation",
+                "failed to get abbreviation to cstr",
+            ],
+        )?;
+        let offset = cal.get(UCAL_ZONE_OFFSET, "failed to get zone_offset")? + dst;
+        let zone = vec![
+            Owned::int(i64::from(offset / 1000)),
+            Owned::string(&name),
+            Owned::string(&abbreviation),
+        ];
+        let zone = Owned::ctor(0, zone, &[u8::from(is_dst)]);
+        let pair = Owned::ctor(0, vec![Owned::uint64(time as u64), zone], &[]);
+        Ok(Owned::some(pair))
+    }
+
+    /// The name of the zone that this machine is in.
+    pub(super) fn local_id_at(tm: i64) -> Result<Owned, &'static str> {
+        let mut cal = Calendar::open(None)?;
+        cal.set(tm)?;
+        let (mut status, mut id) = (0, [0u16; 256]);
+        // SAFETY: an open calendar; room for as many letters as it's told.
+        let len = unsafe {
+            let cal = cal.0;
+            ucal_getTimeZoneID(cal, id.as_mut_ptr(), 256, &mut status)
+        };
+        right(status, "failed to get timezone ID")?;
+        let id = utf8(&id, len, "failed to convert timezone ID to UTF-8")?;
+        Ok(Owned::string(&id))
+    }
 }
 
 /// Unit tests link without Lean's `Init`: with the `abi` feature every exported function is kept,
