@@ -2057,12 +2057,12 @@ pub enum Emph {
 }
 
 impl Emph {
-    fn get(self, ctxt: &InlineCtxt) -> Option<usize> {
+    fn get(self, ctxt: &InlineCtxt) -> Option<Nat> {
         let d = match self {
             Emph::Emph => ctxt.emph_depth(),
             Emph::Bold => ctxt.bold_depth(),
         };
-        d.get().map(|n| n.to_small().unwrap_or(usize::MAX))
+        d.get().cloned()
     }
     fn set(self, ctxt: &InlineCtxt, v: usize) -> InlineCtxt {
         let v = lean_types::Option::some(Nat::small(v));
@@ -2097,16 +2097,17 @@ fn emph_like(
     let opener_tok = rs(move |c, s| {
         let sz = state_stack_size(&s);
         let (what_s, plural_s, noun_s) = (what_s.clone(), plural_s.clone(), noun_s.clone());
+        let depth = depth.clone();
         let s = as_token_with(
             move |c, s| {
                 let s = as_token_with(
-                    move |c, s| match depth {
+                    move |c, s| match &depth {
                         None => {
                             let msg = format!("{plural_s} to open {noun_s}");
                             let p = rs(move |c, s| expect_char(chu, &msg, c, s));
                             b::many1_fn(&p, c, s)
                         }
-                        Some(0) | Some(1) => mk_unexpected_error(
+                        Some(d) if *d <= Nat::small(1) => mk_unexpected_error(
                             s,
                             LString::new(&format!("no room left to {what_s} here")),
                             List::nil(),
@@ -2124,10 +2125,11 @@ fn emph_like(
                                         s,
                                     )
                                 });
+                                let (most, next) = (d.sub(&Nat::small(2)), d.sub(&Nat::small(1)));
                                 at_most_fn(
-                                    &Nat::small(d - 2),
+                                    &most,
                                     &one,
-                                    &LString::new(&format!("at most {} {}", d - 1, plural_s)),
+                                    &LString::new(&format!("at most {next} {plural_s}")),
                                     c,
                                     s,
                                 )

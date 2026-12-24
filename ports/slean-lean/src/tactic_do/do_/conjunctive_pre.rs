@@ -81,14 +81,14 @@ pub fn occurs_mvar(mvar_ids: &[MVarId], e: &Expr) -> bool {
 
 /// `conjunctiveArgs? env c`: the arity of a conjunctive head and the positions of its
 /// conjunctive arguments.
-pub fn conjunctive_args_q(env: &LeanEnvironment, c: &Name) -> Option<(usize, Vec<usize>)> {
+pub fn conjunctive_args_q(env: &LeanEnvironment, c: &Name) -> Option<(Nat, Vec<Nat>)> {
     conjunctive_args_opt_env_q(Some(env), c)
 }
 
 pub fn conjunctive_args_opt_env_q(
     env: Option<&LeanEnvironment>,
     c: &Name,
-) -> Option<(usize, Vec<usize>)> {
+) -> Option<(Nat, Vec<Nat>)> {
     let table: [(&Name, usize, &[usize]); 12] = [
         (MEET.get(), 4, &[2, 3]),
         (AND.get(), 2, &[0, 1]),
@@ -106,7 +106,8 @@ pub fn conjunctive_args_opt_env_q(
     ];
     for (n, arity, conj) in table.iter() {
         if *n == c {
-            return Some((*arity, conj.to_vec()));
+            let conj = conj.iter().map(|&i| Nat::small(i));
+            return Some((Nat::small(*arity), conj.collect()));
         }
     }
     let env = env?;
@@ -115,18 +116,10 @@ pub fn conjunctive_args_opt_env_q(
         c.clone(),
     );
     let info = info.get()?;
-    let num_params = nat_usize(info.num_params());
-    let num_discrs = nat_usize(info.num_discrs());
-    let num_alts = info.alt_infos().len();
-    let first_alt = num_params + 1 + num_discrs;
-    Some((
-        num_params + 1 + num_discrs + num_alts,
-        (first_alt..first_alt + num_alts).collect(),
-    ))
-}
-
-fn nat_usize(n: &Nat) -> usize {
-    n.to_small().unwrap_or(usize::MAX)
+    use crate::meta_match::match_::matcher_info::exports::{arity, get_first_alt_pos};
+    let first = get_first_alt_pos(info);
+    let alts = (0..info.alt_infos().len()).map(|i| first.add(&Nat::small(i)));
+    Some((arity(info), alts.collect()))
 }
 
 /// `isConjunctiveIn env qs e`: whether every occurrence of `qs` in `e` lies in a conjunctive
@@ -156,9 +149,9 @@ pub fn is_conjunctive_in_opt_env(env: Option<&LeanEnvironment>, qs: &[MVarId], e
                 ExprView::Const { decl_name, .. } => {
                     match conjunctive_args_opt_env_q(env, decl_name) {
                         Some((arity, conj)) => {
-                            arity <= args.len()
+                            arity <= Nat::small(args.len())
                                 && (0..args.len()).all(|i| {
-                                    if conj.contains(&i) {
+                                    if conj.contains(&Nat::small(i)) {
                                         is_conjunctive_in_opt_env(env, qs, &args[i])
                                     } else {
                                         !occurs_mvar(qs, &args[i])
@@ -252,12 +245,9 @@ pub mod exports {
     ) -> lean_types::Option<lean_types::Prod<Nat, lean_types::List<Nat>>> {
         use lean_types::ProdApi;
         crate::tactic_do::util::init();
-        lean_types::Option::from_option(super::conjunctive_args_q(&env, &c).map(|(arity, conj)| {
-            lean_types::Prod::new(
-                Nat::small(arity),
-                lean_types::List::from_vec(conj.into_iter().map(Nat::small).collect()),
-            )
-        }))
+        let args = super::conjunctive_args_q(&env, &c);
+        let args = args.map(|(n, conj)| lean_types::Prod::new(n, lean_types::List::from_vec(conj)));
+        lean_types::Option::from_option(args)
     }
 
     #[lean_obj::lean_export(

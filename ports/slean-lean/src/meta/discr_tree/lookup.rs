@@ -111,19 +111,7 @@ type Child<V> = Prod<Key, Trie<V>>;
 
 /// `findKey cs k`: the child under `k`; `cs` is in the order of `Key.lt`.
 fn find_key<'c, V: Value>(cs: &'c LArray<Child<V>>, k: &Key) -> Option<&'c Trie<V>> {
-    let (mut lo, mut hi) = (0, cs.len());
-    while lo < hi {
-        let mid = (lo + hi) / 2;
-        let c = cs.get(mid)?;
-        if key_lt(c.fst(), k) {
-            lo = mid + 1;
-        } else if key_lt(k, c.fst()) {
-            hi = mid;
-        } else {
-            return Some(c.snd());
-        }
-    }
-    None
+    crate::compiler_ir::bin_search_by(cs, k, |c| c.fst(), key_lt).map(|c| c.snd())
 }
 
 /// The terms still to be matched, the next one on top (`todo`). The branches of a lookup share it.

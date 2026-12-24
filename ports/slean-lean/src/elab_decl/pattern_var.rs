@@ -145,7 +145,7 @@ fn erase_idx<T: Value + Clone>(a: LArray<T>, i: usize) -> LArray<T> {
 pub fn is_next_arg_accessible(ctx: &Context) -> bool {
     let i = nat_usize(ctx.param_decl_idx());
     match ctx.ctor_val_q().get() {
-        Some(ctor_val) => i >= nat_usize(ctor_val.num_params()),
+        Some(ctor_val) => ctx.param_decl_idx() >= ctor_val.num_params(),
         None => match ctx.param_decls().get(i) {
             Some(d) => d.snd().get() == BinderInfo::Default,
             None => false,

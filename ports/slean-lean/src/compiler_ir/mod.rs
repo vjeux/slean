@@ -114,6 +114,20 @@ pub(crate) fn bin_search_by<'a, T: Value, K>(
     as_.get(at?)
 }
 
+/// `entries.binSearch (name, default) (fun a b => Name.quickLt a.1 b.1)`: the entry for `name` in a module's sorted ones.
+pub(crate) fn bin_search_named<'a, T: Value>(
+    entries: &'a lean_obj::LArray<lean_types::Prod<lean_types::init::prelude::Name, T>>,
+    name: &lean_types::init::prelude::Name,
+) -> Option<&'a lean_types::Prod<lean_types::init::prelude::Name, T>> {
+    use lean_types::ProdApi as _;
+    let at = bin_search_at(entries.len(), |m| {
+        let e = entries.get(m).expect("in bounds");
+        Ok::<_, std::convert::Infallible>(slean_rt::containers::name::quick_cmp(e.fst(), name))
+    });
+    let Ok(at) = at;
+    entries.get(at?)
+}
+
 /// The steps of `Array.binSearchAux` over `n` sorted elements, `order` saying how the element at a place compares with
 /// the one looked for: the place of the one that it finds. Every search of a module's sorted entries takes these steps:
 /// where a module has two entries of one name, as after a function was compiled again with other code, Lean finds the

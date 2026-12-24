@@ -1197,9 +1197,18 @@ pub mod private_entries {
     /// `isIH e`.
     #[lean_obj::lean_export("_private.Lean.Meta.IndPredBelow.0.Lean.Meta.IndPredBelow.isIH", boxed)]
     pub fn is_ih_e(e: &Expr, c: &Context) -> lean_types::Option<Nat> {
-        lean_types::Option::from_option(
-            super::is_ih(e, &Ctx::from_lean(c)).map(|i| Nat::from_u64(i as u64)),
-        )
+        use lean_types::lean::meta::ind_pred_below::ContextApi;
+        use slean_rt::containers::TreeMapExt;
+        type Idx = lean_types::lean_std::data::tree_map::basic::TreeMap<FVarId, Nat>;
+        let ExprView::Fvar { fvar_id } = get_app_fn(get_forall_body(e)).view() else {
+            return lean_types::Option::none();
+        };
+        // (The index as the map has it, of whatever size.)
+        let index = Idx::cast_ref(c.motive_to_idx()).get(
+            |a: &FVarId, b: &FVarId| slean_rt::containers::name::quick_cmp(a.name(), b.name()),
+            fvar_id,
+        );
+        lean_types::Option::from_option(index.cloned())
     }
     /// `mkBelowAppOfIdx i`.
     #[lean_obj::lean_export(
