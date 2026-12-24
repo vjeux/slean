@@ -79,6 +79,7 @@ pub fn open(path: &Path) -> io::Result<Opened> {
     if let Some(held) = held.map(same).transpose()?.flatten() {
         return Ok(Opened { file, held });
     }
+    slean_base::toolchain::note_another_s_module(path);
     // Asked before anything of the file is read, so that it holds for what is.
     let told = told(path, &id);
     let start = (told != Told::All).then(|| start_of(&file)).transpose()?;

@@ -23,6 +23,22 @@ impl Toolchain {
             .as_ref()
     }
 
+    /// The one that slean's own code in this process is of: this program's, or, for a program that slean's `leanc` linked, that whose
+    /// `libleanshared` it has loaded.
+    fn sleans() -> Option<&'static Toolchain> {
+        static SLEANS: crate::sync::OnceLock<Option<Toolchain>> = crate::sync::OnceLock::new();
+        let of_the_library = || {
+            let library = slean_os::objects::own()?.path().canonicalize().ok()?;
+            // (on Windows it lies with the programs)
+            let up = if cfg!(windows) { 2 } else { 3 };
+            Some(Toolchain(library.ancestors().nth(up)?.into()))
+        };
+        let own = || Toolchain::own().filter(Toolchain::is_there);
+        SLEANS
+            .get_or_init(|| own().or_else(of_the_library))
+            .as_ref()
+    }
+
     fn of_program(exe: &Path) -> Option<Toolchain> {
         // (its real path, but as it was started on Windows)
         let real = match cfg!(windows) {
@@ -36,7 +52,7 @@ impl Toolchain {
     /// The one that `LEAN_SYSROOT` names to what runs here. (Beside this file, the ports of Lean's and Lake's own
     /// functions read it, which answer as those do.)
     pub fn named() -> Option<Toolchain> {
-        LEAN_SYSROOT.get().map(|dir| Toolchain(dir.into()))
+        Some(Toolchain(LEAN_SYSROOT.get()?.into()))
     }
 
     /// `Lean.findSysroot`, asked by a program of Lean's own: the one that `LEAN_SYSROOT` names, else its own.
@@ -100,6 +116,18 @@ impl Toolchain {
         self.program("lean").is_file() && self.lib_dir().is_dir()
     }
 
+    /// Whether the library `lib_dir` is one of another toolchain than this: beside a `lean` that is neither this one's nor a
+    /// link to it or a copy, which has its size. (A directory that's no toolchain's, as a package's, is nobody's.)
+    fn is_another_s(&self, lib_dir: &Path) -> bool {
+        let size = |lean: PathBuf| Some(std::fs::metadata(lean).ok()?.len());
+        let its = || {
+            let real = lib_dir.canonicalize().ok()?;
+            size(Toolchain(real.ancestors().nth(2)?.into()).program("lean"))
+        };
+        let own = size(self.program("lean"));
+        own.is_some() && its().is_some_and(|its| Some(its) != own)
+    }
+
     /// Whether its `lean` is the one beside this program: this slean's own, by whatever path.
     pub fn is_own(&self) -> bool {
         is_own_lean(&self.program("lean"))
@@ -131,6 +159,48 @@ pub fn as_lean_names(real: &str) -> String {
 /// Whether `path` is this program's toolchain's library or a file of it: Lean's own modules, which no Lake builds.
 pub fn is_in_own_library(path: &Path) -> bool {
     Toolchain::own_kept().is_some_and(|own| own.holds(path))
+}
+
+/// spec 004 FR88: leaves a line for the full check ([`crate::crash`]) where this process of slean's reads the module's file `file`
+/// from the library of another toolchain than slean's (by where the file is, not by its path: a link to one of stock Lean's is one). A
+/// check that hands its own `LEAN_SYSROOT` on to slean, by which it finds stock Lean, says of stock Lean's library what it says of
+/// slean's: some did.
+pub fn note_another_s_module(file: &Path) {
+    if !crate::crash::is_read() {
+        return;
+    }
+    let real = file.canonicalize();
+    let real = real.as_deref().unwrap_or(file);
+    // (a package's directory of modules has the same form, and nobody asks for a `lean` beside it)
+    if crate::layout::in_build(real).is_some() {
+        return;
+    }
+    let library = |dir: &&Path| dir.ends_with("lib/lean");
+    if let Some(lib_dir) = real.ancestors().skip(1).find(library) {
+        note_another_s(lib_dir);
+    }
+}
+
+/// [`note_another_s_module`] of the library `lib_dir`.
+fn note_another_s(lib_dir: &Path) {
+    static NOTED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+    let noted = || NOTED.swap(true, std::sync::atomic::Ordering::Relaxed);
+    if let Some(sleans) = Toolchain::sleans()
+        && sleans.is_another_s(lib_dir)
+        && !noted()
+    {
+        let lib_dir = lib_dir.to_string_lossy();
+        crate::crash::note("runs on another toolchain", lib_dir.as_bytes());
+    }
+}
+
+/// [`note_another_s_module`] of the toolchain that has `program` in its `bin`, which is about to be started.
+pub fn note_another_s_program(program: &Path) {
+    if crate::crash::is_read()
+        && let Some(root) = program.parent().and_then(Path::parent)
+    {
+        note_another_s(&Toolchain(root.into()).lib_dir());
+    }
 }
 
 /// Whether `lean` is the one beside this program ([`Toolchain::is_own`]).
@@ -203,6 +273,26 @@ mod tests {
         assert!(!real.is_there());
         std::fs::create_dir_all(real.lib_dir()).unwrap();
         assert!(real.is_there());
+        // spec 004 FR88: another toolchain's library is one beside another `lean`, by whatever path; a link's or a copy's
+        // isn't, nor a package's directory of modules.
+        std::fs::write(two.join("bin/lean"), "another lean").unwrap();
+        std::fs::create_dir_all(two.join("lib/lean")).unwrap();
+        std::fs::create_dir_all(d.join("three/lib")).unwrap();
+        std::os::unix::fs::symlink(two.join("lib/lean"), d.join("three/lib/lean")).unwrap();
+        std::fs::create_dir_all(d.join("four/bin")).unwrap();
+        std::fs::copy(one.join("bin/lean"), d.join("four/bin/lean")).unwrap();
+        std::fs::create_dir_all(d.join("four/lib/lean")).unwrap();
+        for (dir, is) in [
+            ("one/lib/lean", false),
+            ("linked/lib/lean", false),
+            ("two/lib/lean", true),
+            ("three/lib/lean", true),
+            ("four/lib/lean", false),
+            ("p/.lake/build/lib/lean", false),
+            ("none/lib/lean", false),
+        ] {
+            assert_eq!(real.is_another_s(&d.join(dir)), is, "{dir}");
+        }
         // A program that Lake made lies in a directory of the same form.
         let built = Toolchain::of_program(&d.join("p/.lake/build/bin/program")).unwrap();
         std::fs::create_dir_all(built.lib_dir()).unwrap();

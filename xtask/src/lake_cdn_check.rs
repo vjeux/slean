@@ -2,6 +2,7 @@
 //! of building it (spec 035 FR16), and is Lean's own when the CDN is absent or broken (FR5).
 
 use crate::util::{Args, repo_root};
+use slean_oracle::toolchain::users_command;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
@@ -52,19 +53,15 @@ struct Outcome {
 
 /// `exe` with `args` in `dir`, whose environment says nothing of slean but `env`.
 fn command_in(dir: &Path, exe: &Path, args: &[&str], env: &[(&str, &str)]) -> Command {
-    let mut c = Command::new(exe);
+    let mut c = users_command(exe);
     c.args(args)
         .current_dir(dir)
-        .env_remove("SLEAN_CDN")
         // No proof-term cache (spec 017 DEC-8), whose hits and misses would make the builds compared
         // here differ (spec 040 FR54's parity defaults).
         .env("SLEAN_PROOF_CACHE", "0")
         // No artifact cache (spec 031 FR60): a module another workspace of the check built would
         // be reused rather than built, and the builds compared here would differ.
         .env("LAKE_ARTIFACT_CACHE", "false")
-        .env_remove("SLEAN_LOG")
-        .env_remove("SLEAN_OFF")
-        .env_remove("SLEAN_PACK")
         .envs(env.iter().copied());
     c
 }

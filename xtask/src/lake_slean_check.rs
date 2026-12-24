@@ -197,14 +197,11 @@ fn run_in(dir: &Path, exe: &Path, args: &[&str], env: &[(&str, &str)]) -> Result
         exe
     };
     let env: Vec<(&str, &str)> = env.iter().copied().filter(|&kv| kv != REFERENCE).collect();
-    let o = Command::new(exe)
+    let o = users_command(exe)
         .args(args)
         .current_dir(dir)
         // No CDN (spec 035 FR16: on by default): these checks build everything themselves.
         .env("SLEAN_CDN", "0")
-        .env_remove("SLEAN_PROOF_CACHE")
-        .env_remove("SLEAN_PACK")
-        .env_remove("SLEAN_OFF")
         .envs(env.iter().copied())
         .output()
         .map_err(|e| format!("{}: {e}", exe.display()))?;
@@ -8561,10 +8558,9 @@ impl OpenRepl {
     /// The `repl` beside `lake`, reading the modules of the workspace `ws`, with `env`.
     pub(crate) fn start(lake: &Path, ws: &Path, env: &[(&str, &str)]) -> Result<OpenRepl, String> {
         let repl = lake.with_file_name("repl");
-        let mut child = Command::new(&repl)
+        let mut child = users_command(&repl)
             .current_dir(ws)
             .env("LEAN_PATH", ws.join(".lake/build/lib/lean"))
-            .env_remove("SLEAN_PACK")
             .envs(env.iter().copied())
             .stdin(std::process::Stdio::piped())
             .stdout(std::process::Stdio::piped())

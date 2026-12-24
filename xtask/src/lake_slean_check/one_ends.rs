@@ -4,9 +4,9 @@
 //! breaks Lake's process: the build goes on in a new one (FR51), or, where a target is half done, it ends, names the
 //! module, and the next one goes on from there (FR40).
 
+use slean_oracle::toolchain::users_command;
 use std::collections::BTreeSet;
 use std::path::Path;
-use std::process::Command;
 
 const MODULES: &[(&str, &str)] = &[
     (
@@ -83,7 +83,7 @@ fn build(dir: &Path, lake: &Path, env: &[(&str, &str)]) -> Result<String, String
         );
         super::write(&dir.join(format!("X/Healthy{i}.lean")), &text)?;
     }
-    let out = Command::new(lake)
+    let out = users_command(lake)
         .arg("build")
         .current_dir(dir)
         .env("SLEAN_CDN", "0")
@@ -153,7 +153,7 @@ fn crash_wrong(dir: &Path, lake: &Path, sysroot: (&str, &str)) -> Result<Vec<Str
         "import Fine\ntheorem slow : 1 + 1 = 2 := fine\n#eval show IO Unit from do\n  let h ← IO.FS.Handle.mk \"slow.log\" .append\n  h.putStrLn \"ran\"\n  h.flush\n  for _ in [0:3000] do\n    if ← System.FilePath.pathExists \"told\" then break\n    IO.sleep 100\n",
     )?;
     let run = || {
-        let out = Command::new(lake)
+        let out = users_command(lake)
             .arg("build")
             .current_dir(dir)
             .env("SLEAN_CDN", "0")
@@ -283,7 +283,7 @@ fn starts_over_wrong(
                 format!("{import}theorem t{k} : (List.range {k}).length = {k} := by decide\n");
             super::write(&dir.join(format!("X/Well{k}.lean")), &text)?;
         }
-        let out = Command::new(lake)
+        let out = users_command(lake)
             .arg("build")
             .current_dir(&dir)
             .env("SLEAN_CDN", "0")

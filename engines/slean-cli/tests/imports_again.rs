@@ -66,10 +66,8 @@ impl Workspace {
     }
 
     fn lean(&self) -> Command {
-        let mut lean = Command::new(self.toolchain.join("bin/lean"));
-        lean.current_dir(&self.dir)
-            .env("LEAN_PATH", &self.dir)
-            .env("LEAN_SYSROOT", &self.toolchain);
+        let mut lean = slean_test_env::slean_tool(&self.toolchain, "lean");
+        lean.current_dir(&self.dir).env("LEAN_PATH", &self.dir);
         lean
     }
 

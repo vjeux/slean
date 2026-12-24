@@ -16,8 +16,8 @@
 
 use crate::lake_plan_check::{Ctx, Run, lake, normalized, settle};
 use slean_base::random::Random;
+use slean_oracle::toolchain::users_command;
 use std::path::{Path, PathBuf};
-use std::process::Command;
 
 /// A module of the workspace: `Fz/M<k>.lean`.
 #[derive(Clone, PartialEq)]
@@ -293,16 +293,8 @@ fn probe(ctx: &Ctx, slean: bool) -> Run {
     } else {
         (&ctx.stock_lake, &ctx.t)
     };
-    let mut c = Command::new(bin);
+    let mut c = users_command(bin);
     c.args(["env", "lean", "Probe.lean"]).current_dir(dir);
-    if let Some(d) = bin.parent() {
-        let path = std::env::var_os("PATH").unwrap_or_default();
-        let mut paths = vec![d.to_path_buf()];
-        paths.extend(std::env::split_paths(&path));
-        if let Ok(p) = std::env::join_paths(paths) {
-            c.env("PATH", p);
-        }
-    }
     c.env("CI", "1");
     match c.output() {
         Ok(o) => Run {

@@ -5,6 +5,7 @@
 //! its executables rebuilt from the objects alone and linked by the toolchain's `leanc`.
 
 use slean_base::toolchain::Toolchain;
+use slean_test_env::tools::users_command;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 
@@ -310,7 +311,7 @@ fn an_executable_linked_from_ir_objects_runs_as_the_c_built_one() {
         sysroot.join("bin").display(),
         std::env::var("PATH").unwrap_or_default()
     );
-    run(Command::new(sysroot.join("bin").join("lake"))
+    run(users_command(sysroot.join("bin").join("lake"))
         .arg("build")
         .current_dir(&dir)
         .env("PATH", &path)
@@ -403,7 +404,7 @@ fn results_returned_in_registers_run_as_the_c_built_ones() {
         sysroot.join("bin").display(),
         std::env::var("PATH").unwrap_or_default()
     );
-    run(Command::new(sysroot.join("bin").join("lake"))
+    run(users_command(sysroot.join("bin").join("lake"))
         .arg("build")
         .current_dir(&dir)
         .env("PATH", &path)
@@ -481,7 +482,7 @@ fn closures_capturing_nothing_are_static_and_run_as_the_c_built_ones() {
         sysroot.join("bin").display(),
         std::env::var("PATH").unwrap_or_default()
     );
-    run(Command::new(sysroot.join("bin").join("lake"))
+    run(users_command(sysroot.join("bin").join("lake"))
         .arg("build")
         .current_dir(&dir)
         .env("PATH", &path)
@@ -559,7 +560,7 @@ fn a_known_closure_specializes_its_callee_and_runs_as_the_c_built_one() {
         sysroot.join("bin").display(),
         std::env::var("PATH").unwrap_or_default()
     );
-    run(Command::new(sysroot.join("bin").join("lake"))
+    run(users_command(sysroot.join("bin").join("lake"))
         .arg("build")
         .current_dir(&dir)
         .env("PATH", &path)
@@ -669,7 +670,7 @@ fn scalar_constants_are_read_as_literals_and_run_as_the_c_built_ones() {
         sysroot.join("bin").display(),
         std::env::var("PATH").unwrap_or_default()
     );
-    run(Command::new(sysroot.join("bin").join("lake"))
+    run(users_command(sysroot.join("bin").join("lake"))
         .arg("build")
         .current_dir(&dir)
         .env("PATH", &path)
@@ -775,7 +776,7 @@ fn matches_with_arms_of_the_same_code_run_as_the_c_built_ones() {
         sysroot.join("bin").display(),
         std::env::var("PATH").unwrap_or_default()
     );
-    run(Command::new(sysroot.join("bin").join("lake"))
+    run(users_command(sysroot.join("bin").join("lake"))
         .arg("build")
         .current_dir(&dir)
         .env("PATH", &path)
@@ -860,7 +861,7 @@ fn cases_test_for_a_scalar_before_a_tag_and_run_as_the_c_built_ones() {
         sysroot.join("bin").display(),
         std::env::var("PATH").unwrap_or_default()
     );
-    run(Command::new(sysroot.join("bin").join("lake"))
+    run(users_command(sysroot.join("bin").join("lake"))
         .arg("build")
         .current_dir(&dir)
         .env("PATH", &path)
@@ -925,7 +926,7 @@ fn loops_inlined_into_their_callers_run_as_the_c_built_ones() {
         sysroot.join("bin").display(),
         std::env::var("PATH").unwrap_or_default()
     );
-    run(Command::new(sysroot.join("bin").join("lake"))
+    run(users_command(sysroot.join("bin").join("lake"))
         .arg("build")
         .current_dir(&dir)
         .env("PATH", &path)
@@ -1018,7 +1019,7 @@ fn constants_shared_without_counting_run_as_the_c_built_ones() {
         sysroot.join("bin").display(),
         std::env::var("PATH").unwrap_or_default()
     );
-    run(Command::new(sysroot.join("bin").join("lake"))
+    run(users_command(sysroot.join("bin").join("lake"))
         .arg("build")
         .current_dir(&dir)
         .env("PATH", &path)
@@ -1083,7 +1084,7 @@ fn a_users_extern_is_left_to_the_c_compiler() {
         sysroot.join("bin").display(),
         std::env::var("PATH").unwrap_or_default()
     );
-    run(Command::new(sysroot.join("bin").join("lake"))
+    run(users_command(sysroot.join("bin").join("lake"))
         .arg("build")
         .current_dir(&dir)
         .env("PATH", &path)
@@ -1209,7 +1210,7 @@ fn an_executables_object_charges_no_heartbeat() {
         sysroot.join("bin").display(),
         std::env::var("PATH").unwrap_or_default()
     );
-    run(Command::new(sysroot.join("bin").join("lake"))
+    run(users_command(sysroot.join("bin").join("lake"))
         .arg("build")
         .current_dir(&dir)
         .env("PATH", &path)
@@ -1352,7 +1353,7 @@ fn module_object_of(tag: &str, src: &str) -> (PathBuf, PathBuf) {
         sysroot.join("bin").display(),
         std::env::var("PATH").unwrap_or_default()
     );
-    run(Command::new(sysroot.join("bin").join("lake"))
+    run(users_command(sysroot.join("bin").join("lake"))
         .arg("build")
         .current_dir(&dir)
         .env("PATH", &path)
@@ -1454,7 +1455,7 @@ fn a_shims_object_raises_through_a_weak_reference() {
         sysroot.join("bin").display(),
         std::env::var("PATH").unwrap_or_default()
     );
-    run(Command::new(sysroot.join("bin").join("lake"))
+    run(users_command(sysroot.join("bin").join("lake"))
         .arg("build")
         .current_dir(&dir)
         .env("PATH", &path)
@@ -1520,7 +1521,7 @@ fn shims_object_of(tag: &str, src: &str) -> (PathBuf, PathBuf) {
         sysroot.join("bin").display(),
         std::env::var("PATH").unwrap_or_default()
     );
-    run(Command::new(sysroot.join("bin").join("lake"))
+    run(users_command(sysroot.join("bin").join("lake"))
         .arg("build")
         .current_dir(&dir)
         .env("PATH", &path)
@@ -1944,7 +1945,7 @@ fn reference_and_ir_outcomes(tag: &str, src: &str) -> [(Option<i32>, String, Str
         sysroot.join("bin").display(),
         std::env::var("PATH").unwrap_or_default()
     );
-    run(Command::new(sysroot.join("bin").join("lake"))
+    run(users_command(sysroot.join("bin").join("lake"))
         .arg("build")
         .current_dir(&dir)
         .env("PATH", &path)
@@ -2624,7 +2625,7 @@ fn calls_a_loop_does_not_reach_never_run() {
         sysroot.join("bin").display(),
         std::env::var("PATH").unwrap_or_default()
     );
-    run(Command::new(sysroot.join("bin").join("lake"))
+    run(users_command(sysroot.join("bin").join("lake"))
         .arg("build")
         .current_dir(&dir)
         .env("PATH", &path)
@@ -2755,7 +2756,7 @@ def main (args : List String) : IO Unit := do
         sysroot.join("bin").display(),
         std::env::var("PATH").unwrap_or_default()
     );
-    run(Command::new(sysroot.join("bin").join("lake"))
+    run(users_command(sysroot.join("bin").join("lake"))
         .arg("build")
         .current_dir(&dir)
         .env("PATH", &path)
@@ -2828,7 +2829,7 @@ fn two_module_outcomes(
         sysroot.join("bin").display(),
         std::env::var("PATH").unwrap_or_default()
     );
-    run(Command::new(sysroot.join("bin").join("lake"))
+    run(users_command(sysroot.join("bin").join("lake"))
         .arg("build")
         .current_dir(&dir)
         .env("PATH", &path)

@@ -831,13 +831,14 @@ unsafe def main (args : List String) : IO Unit := do
 /// A process imports a module, another version replaces its file, and only then the process runs its first
 /// `exact?`: over the version it imported. The next process has the new version's lemma. Both as stock Lean's.
 fn exact_after_a_rebuild(w: &Workspace) -> Result<(), String> {
-    let lib = w.stock.join("lib/lean").display().to_string();
     for process in ["first", "next"] {
         let mut said = Vec::new();
         for (root, slean) in [("stock", false), ("slean", true)] {
             let dir = w.dir.join(root).join("exact");
             std::fs::create_dir_all(&dir).map_err(|e| at(&dir, e))?;
             std::fs::write(dir.join("Exact.lean"), EXACT).map_err(|e| at(&dir, e))?;
+            let toolchain = if slean { &w.toolchain } else { &w.stock };
+            let lib = toolchain.join("lib/lean").display().to_string();
             let o = w
                 .command(slean, "lean")
                 .current_dir(&dir)

@@ -7,6 +7,7 @@
 //! together) and exit code are checked against the expected ones. `--runtime lean` links Lean's own
 //! runtime and headers instead (the control: it must reproduce the expected outputs).
 
+use slean_oracle::toolchain::users_command;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
@@ -311,7 +312,7 @@ fn run_test_core(ctx: &Ctx, file: &str, test: &Path) -> Result<Outcome, String> 
     run_hook(ctx, test, ".before.sh")?;
     let c_file = work.join("test.c");
     let lean = ctx.toolchain.join("bin").join("lean");
-    let mut cmd = Command::new(&lean);
+    let mut cmd = users_command(&lean);
     cmd.arg(format!("--c={}", c_file.display()))
         .arg("-Dcompiler.postponeCompile=false")
         .args(&init.lean_args)
@@ -344,7 +345,7 @@ fn run_test_core(ctx: &Ctx, file: &str, test: &Path) -> Result<Outcome, String> 
             .args(["-lm", "-lpthread", "-ldl", "-lrt"]);
         run_tool(&mut ld, "link")?;
     } else {
-        let mut leanc = Command::new(ctx.toolchain.join("bin").join("leanc"));
+        let mut leanc = users_command(ctx.toolchain.join("bin").join("leanc"));
         leanc
             .args(["-O3", "-DNDEBUG", "-o"])
             .arg(&exe)
@@ -352,7 +353,7 @@ fn run_test_core(ctx: &Ctx, file: &str, test: &Path) -> Result<Outcome, String> 
             .arg(&c_file);
         run_tool(&mut leanc, "leanc")?;
     }
-    let mut run = Command::new(&exe);
+    let mut run = users_command(&exe);
     run.args(&init.args).current_dir(&ctx.pile);
     // Tests may run `lean` (as Lean's suite, with the toolchain first on PATH).
     let path = std::env::var("PATH").unwrap_or_default();
@@ -613,7 +614,7 @@ fn build_variant(ctx: &Ctx, c_file: &Path, work: &Path, slean: bool) -> Result<P
 }
 
 fn time_run(ctx: &Ctx, exe: &Path, init: &Init, out: &Path) -> Result<(Duration, String), String> {
-    let mut run = Command::new(exe);
+    let mut run = users_command(exe);
     run.args(&init.args).current_dir(&ctx.pile);
     for (k, v) in &init.env {
         match v {
@@ -689,7 +690,7 @@ pub fn bench(args: impl Iterator<Item = String>) -> Result<(), String> {
             let work = ctx.tmp.join(file);
             std::fs::create_dir_all(&work).map_err(|e| e.to_string())?;
             let c_file = work.join("test.c");
-            let mut cmd = Command::new(ctx.toolchain.join("bin").join("lean"));
+            let mut cmd = users_command(ctx.toolchain.join("bin").join("lean"));
             cmd.arg(format!("--c={}", c_file.display()))
                 .arg("-Dcompiler.postponeCompile=false")
                 .args(&init.lean_args)

@@ -3,7 +3,6 @@
 
 use std::fmt::Write as _;
 use std::path::Path;
-use std::process::Command;
 
 /// An export being written: how many names, levels and expressions it has so far.
 struct Export {
@@ -406,7 +405,7 @@ fn says(dir: &Path, file: &Path) -> String {
     let bin = dir.join("bin");
     let path = std::env::var_os("PATH").unwrap_or_default();
     let dirs = std::iter::once(bin.clone()).chain(std::env::split_paths(&path));
-    let out = Command::new(bin.join("leanchecker"))
+    let out = slean_test_env::tools::users_command(bin.join("leanchecker"))
         .arg("--from-export")
         .arg(file)
         .env("PATH", std::env::join_paths(dirs).expect("PATH"))

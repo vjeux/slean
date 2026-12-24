@@ -88,5 +88,7 @@ pub fn determine_lake_path() -> Result<FilePath, IoError> {
         Some(sysroot) => join(FilePath::mk(sysroot), file("bin")),
         None => slean_init::system::init::system::io::app_dir()?,
     };
-    Ok(join(dir, file("lake")))
+    let lake = join(dir, file("lake"));
+    slean_base::toolchain::note_another_s_program(lake.to_string().as_str().as_ref());
+    Ok(lake)
 }

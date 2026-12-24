@@ -3,6 +3,7 @@
 //! fails; Dec 10: a startup ten times as long passed every check, all of which ask only whether
 //! something passes).
 
+use slean_oracle::toolchain::users_command;
 use std::path::{Path, PathBuf};
 
 pub const USAGE: &str = "  startup [--slean BIN] [--write | --write-import]
@@ -13,41 +14,15 @@ pub const USAGE: &str = "  startup [--slean BIN] [--write | --write-import]
       failing over +10%; --write-import records that count alone. The baselines are a release
       build's (`cargo xtask slean --lto`): another build's counts are reported, not judged, and not
       written. Then how often `import Lean` names a file to the system (`strace`), at most 1,500
-      times. BIN defaults to target/slean-toolchain/bin/lean.
+      times. BIN, by default target/slean-toolchain/bin/lean, is in a toolchain.
 ";
 
 /// The allowed growth over main's count, in percent.
 pub const ALLOWED_PERCENT: f64 = 5.0;
 
-/// `slean` itself when it sits in a toolchain (`<bin>/../lib/lean`), else a toolchain made for it
-/// next to it: a hard link (or copy) of the binary in `bin/`, with the reference toolchain's
-/// `lib` and `include` (a bare `target/release/slean` finds no library: kernel-perf, Dec 10).
-fn runnable(slean: &Path) -> Result<PathBuf, String> {
-    let dir = slean.parent().unwrap_or(Path::new("."));
-    if dir.join("../lib/lean").exists() {
-        return Ok(slean.to_path_buf());
-    }
-    let tc = dir.join("slean-startup-toolchain");
-    std::fs::create_dir_all(tc.join("bin")).map_err(|e| e.to_string())?;
-    let lean = tc.join("bin/lean");
-    let _ = std::fs::remove_file(&lean);
-    if std::fs::hard_link(slean, &lean).is_err() {
-        std::fs::copy(slean, &lean).map_err(|e| format!("{}: {e}", lean.display()))?;
-    }
-    let sysroot = crate::util::lean_sysroot()?;
-    for d in ["lib", "include"] {
-        if !tc.join(d).exists() {
-            crate::util::symlink_any(&sysroot.join(d), &tc.join(d))
-                .map_err(|e| format!("{}: {e}", tc.join(d).display()))?;
-        }
-    }
-    Ok(lean)
-}
-
 /// The fewest retired user-space instructions of `lean` (`slean`) on an empty file over 3 runs,
 /// after 2 warm-up runs.
 pub fn measure(slean: &Path) -> Result<u64, String> {
-    let slean = &runnable(slean)?;
     let dir = std::env::temp_dir().join(format!("slean-startup-{}", std::process::id()));
     std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
     let file = dir.join("empty.lean");
@@ -55,7 +30,7 @@ pub fn measure(slean: &Path) -> Result<u64, String> {
     let out = dir.join("perf.txt");
     let mut best: Option<u64> = None;
     for run in 0..5 {
-        let mut cmd = std::process::Command::new("perf");
+        let mut cmd = users_command("perf");
         cmd.args(["stat", "-x,", "-e", "instructions:u", "-o"])
             .arg(&out)
             .arg(slean)
@@ -181,7 +156,6 @@ pub const IMPORT_GATE_BASELINE: &str = "perf/import-gate.txt";
 /// Lean` over 2 runs after a warm-up: the import path an empty file barely runs (the coordinator, Dec 12: a dladdr in perf-jit's 6113588a took it from 2.5 G to
 /// 25 G while the empty file's count stayed).
 pub fn measure_import(slean: &Path) -> Result<u64, String> {
-    let slean = &runnable(slean)?;
     let dir = std::env::temp_dir().join(format!("slean-import-{}", std::process::id()));
     std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
     let file = dir.join("import.lean");
@@ -189,7 +163,7 @@ pub fn measure_import(slean: &Path) -> Result<u64, String> {
     let out = dir.join("perf.txt");
     let mut best: Option<u64> = None;
     for run in 0..3 {
-        let o = std::process::Command::new("perf")
+        let o = users_command("perf")
             .args(["stat", "-x,", "-e", "instructions:u", "-o"])
             .arg(&out)
             .arg(slean)
@@ -247,7 +221,6 @@ pub const MAX_FILE_CALLS: usize = 1_500;
 
 /// How many system calls that name a file `lean` makes on a file holding `import Lean`.
 fn count_file_calls(slean: &Path) -> Result<usize, String> {
-    let slean = &runnable(slean)?;
     let dir = std::env::temp_dir().join(format!("slean-file-calls-{}", std::process::id()));
     std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
     std::fs::write(dir.join("import.lean"), "import Lean\n").map_err(|e| e.to_string())?;
@@ -255,7 +228,7 @@ fn count_file_calls(slean: &Path) -> Result<usize, String> {
         dir.join("calls.txt"),
         ["-f", "-qq", "-e", "trace=%file", "-o"],
     );
-    let o = std::process::Command::new("strace")
+    let o = users_command("strace")
         .args(args)
         .args([&calls, slean, Path::new("import.lean")])
         .current_dir(&dir)

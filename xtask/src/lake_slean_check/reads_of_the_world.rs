@@ -8,6 +8,7 @@
 //! From adversarial-tests' program of 43 such ways (Dec 22 2026: 15 gave an old answer), and those that
 //! a reading of the runtime's own functions added.
 
+use slean_oracle::toolchain::users_command;
 use std::path::Path;
 use std::process::{Command, Stdio};
 use std::time::Duration;
@@ -320,11 +321,10 @@ fn build(
 ) -> Result<(i32, Vec<String>), String> {
     use std::io::Write as _;
     let at = |e: std::io::Error| format!("{}: {e}", lake.display());
-    let mut child = Command::new(lake)
+    let mut child = users_command(lake)
         .args(args)
         .current_dir(dir)
         .env("SLEAN_CDN", "0")
-        .env_remove("SLEAN_PACK")
         .envs(env.iter().copied())
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())

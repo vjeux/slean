@@ -1,8 +1,8 @@
 //! spec 004 FR59: `cargo xtask determinism`: a module's files are the same bytes each time the toolchain writes them.
 //! (Dec 19: two files of Lean's library came out differently from one run to the next.)
 
+use slean_oracle::toolchain::users_command;
 use std::path::{Path, PathBuf};
-use std::process::Command;
 use std::sync::atomic::{AtomicUsize, Ordering::Relaxed};
 
 pub const USAGE: &str = "  determinism [--toolchain DIR] [--seed N]
@@ -46,12 +46,11 @@ fn differ(a: &Path, b: &Path) -> Result<Vec<String>, String> {
 fn compile(lean: &Path, src: &Path, file: &str, dir: &Path) -> Result<(), String> {
     let out = dir.join("out");
     std::fs::create_dir_all(&out).map_err(|e| format!("{}: {e}", out.display()))?;
-    let ran = Command::new(lean)
+    let ran = users_command(lean)
         .arg(format!("--root={}", src.display()))
         .args(["-o", "out/m.olean", "-i", "out/m.ilean", "-c", "out/m.c"])
         .arg(src.join(file))
         .env("XDG_CACHE_HOME", dir.join("cache"))
-        .env_remove("LEAN_PATH")
         .current_dir(dir)
         .output()
         .map_err(|e| format!("{}: {e}", lean.display()))?;

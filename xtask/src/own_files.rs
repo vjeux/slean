@@ -6,7 +6,7 @@
 //! run, and then looks at every file there is.
 
 use crate::lsp_replay::Lsp;
-use crate::util::{Args, lean_sysroot, repo_root};
+use crate::util::{Args, repo_root};
 use serde_json::{Value, json};
 use std::io::Write as _;
 use std::path::{Path, PathBuf};
@@ -260,18 +260,12 @@ impl Check<'_> {
         must("lean --run", &ran, "5")?;
         self.lake(&["env", "leanchecker", "Own.X"])?;
         // What `lake env` gives a program that it runs, as `lake serve` gives the server.
-        let mut env: Vec<(String, String)> = self
+        let env: Vec<(String, String)> = self
             .lake(&["env"])?
             .lines()
             .filter_map(|l| l.split_once('='))
             .map(|(k, v)| (k.to_string(), v.to_string()))
             .collect();
-        if !self.packs {
-            let lib = lean_sysroot()?.join("lib/lean");
-            let path = env.iter_mut().find(|(k, _)| k == "LEAN_PATH");
-            let path = path.ok_or("lake env: no LEAN_PATH")?;
-            path.1.push_str(&format!(":{}", lib.display()));
-        }
         self.repl(&env)?;
         self.editor(&env)?;
         let (lake, slean) = (

@@ -4,8 +4,8 @@
 //! (`propext`, `Classical.choice`, `Quot.sound`).
 
 use slean_base::lean_text::{self, Kind};
+use slean_oracle::toolchain::users_command;
 use std::path::{Path, PathBuf};
-use std::process::Command;
 use std::time::Instant;
 
 pub const USAGE: &str = "  proof-check [--lean BIN] [FILE...]
@@ -116,7 +116,7 @@ fn check_one(lean: &Path, file: &Path) -> Result<(usize, f64), String> {
     let text = std::fs::read_to_string(file).map_err(|e| format!("{}: {e}", file.display()))?;
     check_source_clean(&text).map_err(|e| format!("{}: {e}", file.display()))?;
     let t0 = Instant::now();
-    let out = Command::new(lean)
+    let out = users_command(lean)
         .arg(file)
         .output()
         .map_err(|e| format!("running {}: {e}", lean.display()))?;

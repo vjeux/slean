@@ -808,6 +808,7 @@ pub unsafe fn read_file_with(
     let dep_views = deps.clone();
     // The read of the file, and what it read. `None`, but at the `last` try: the file changed under it, or ended before
     // the walk was through. (At the last it's walked where it's mapped, whatever becomes of it.)
+    slean_base::toolchain::note_another_s_module(path.as_ref());
     let fresh = |last: bool| -> Result<Option<(Loaded, Read)>, String> {
         #[cfg(unix)]
         let (file, file_id, told, size, header, buffer, lies, head, began) = {

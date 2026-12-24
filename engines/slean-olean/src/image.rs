@@ -97,6 +97,7 @@ pub struct Part {
 
 impl Part {
     pub fn open(path: &Path) -> Result<Part> {
+        slean_base::toolchain::note_another_s_module(path);
         let file = std::fs::File::open(path).map_err(|e| Error::Io(path.to_path_buf(), e))?;
         // SAFETY: the map is read-only. Modifying an .olean while it is mapped is undefined
         // behavior, the same assumption Lean makes when it maps them.

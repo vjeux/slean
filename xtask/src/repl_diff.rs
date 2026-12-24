@@ -7,6 +7,7 @@
 //! fails. Each run of a test goes through `corpus golden`'s runner (spec 040 FR73).
 
 use crate::corpus::golden::{Side, run_one, tests_in};
+use slean_oracle::toolchain::users_command;
 use std::path::{Path, PathBuf};
 
 /// The environment both sides run in, on top of `HOME` and `PATH`: no backtraces after a
@@ -1322,7 +1323,7 @@ fn served_suite(sides: &Sides, out: &Path, timeout_s: u64) -> Result<Vec<Row>, S
         bin.display(),
         std::env::var("PATH").unwrap_or_default()
     );
-    let mut server = std::process::Command::new(&cc[0])
+    let mut server = users_command(&cc[0])
         .args(["repl", "--serve"])
         .arg(&sock)
         .current_dir(&dir)
@@ -1380,7 +1381,7 @@ fn served_race(side: &Side, cmd: &[String], dir: &Path) -> Result<Row, String> {
         let hs: Vec<_> = (0..8)
             .map(|_| {
                 s.spawn(|| -> Result<String, String> {
-                    let mut child = std::process::Command::new(&cmd[0])
+                    let mut child = users_command(&cmd[0])
                         .args(&cmd[1..])
                         .current_dir(dir)
                         .env("PATH", &path)

@@ -3,9 +3,10 @@
 //! (spec 033 FR12). On slean's toolchain.
 
 use serde_json::{Value, json};
+use slean_test_env::slean_tool;
 use std::io::{BufRead, BufReader, Write};
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
+use std::process::Stdio;
 
 /// A directory of the test's own, gone when it drops.
 struct Dir(PathBuf);
@@ -23,7 +24,7 @@ impl Dir {
 fn build_module(toolchain: &Path, dir: &Path, name: &str, text: &str) {
     let (source, olean) = (format!("{name}.lean"), format!("{name}.olean"));
     std::fs::write(dir.join(&source), text).unwrap();
-    let made = Command::new(toolchain.join("bin/lean"))
+    let made = slean_tool(toolchain, "lean")
         .args(["-o", &olean, &source])
         .current_dir(dir)
         .output()
@@ -49,7 +50,7 @@ impl Drop for Server {
 
 /// The answers of `verify-batch --strict` with `options` to `files` (name and text), in order.
 fn verify(toolchain: &Path, files: &[(String, String)], options: &[&str]) -> Vec<Value> {
-    let mut child = Command::new(toolchain.join("bin/lean"))
+    let mut child = slean_tool(toolchain, "lean")
         .args(["verify-batch", "--strict"])
         .args(options)
         .stdin(Stdio::piped())
@@ -324,7 +325,7 @@ struct Repl {
 
 impl Repl {
     fn start(toolchain: &Path, server: Option<&Path>, dir: &Path) -> Repl {
-        let mut c = Command::new(toolchain.join("bin/repl"));
+        let mut c = slean_tool(toolchain, "repl");
         c.current_dir(dir).env_remove("SLEAN_REPL_SERVER");
         if let Some(s) = server {
             c.env("SLEAN_REPL_SERVER", s);
@@ -334,14 +335,14 @@ impl Repl {
 
     /// One in `dir`, whose modules it can import.
     fn on_path(toolchain: &Path, dir: &Path) -> Repl {
-        let mut c = Command::new(toolchain.join("bin/repl"));
+        let mut c = slean_tool(toolchain, "repl");
         c.current_dir(dir)
             .env_remove("SLEAN_REPL_SERVER")
             .env("LEAN_PATH", dir);
         Repl::of(c)
     }
 
-    fn of(mut c: Command) -> Repl {
+    fn of(mut c: std::process::Command) -> Repl {
         c.stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped());
@@ -705,7 +706,7 @@ fn a_configuration_has_what_an_earlier_one_registered() {
     let modules = dir.0.join("modules");
     std::fs::create_dir_all(&modules).unwrap();
     build_module(&toolchain, &modules, "Later", LATER);
-    let out = Command::new(toolchain.join("bin/lake"))
+    let out = slean_tool(&toolchain, "lake")
         .arg("build")
         .current_dir(&root)
         .env("LEAN_PATH", &modules)
@@ -741,7 +742,7 @@ fn a_candidate_sees_nothing_another_derived() {
             .replace("isUnsafe := false }", "isUnsafe := false })")
     );
     let uses = "exact Lean.Name.isPrefixOf.eq_1.elim";
-    let out = Command::new(toolchain.join("bin/lean"))
+    let out = slean_tool(&toolchain, "lean")
         .args(["snapshot", "search"])
         .arg(&file)
         .args(["--sequential", "--candidate", &leave, "--candidate", uses])
@@ -832,7 +833,7 @@ fn a_client_changes_nothing_another_sees() {
     };
     let dir = Dir::new("clients");
     let sock = dir.0.join("server.sock");
-    let server = Command::new(toolchain.join("bin/repl"))
+    let server = slean_tool(&toolchain, "repl")
         .args(["--serve", sock.to_str().unwrap()])
         .stdin(Stdio::null())
         .stdout(Stdio::null())

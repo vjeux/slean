@@ -3,8 +3,8 @@
 //! `lean` runs, while the same package built from its sources does.
 
 use crate::util;
+use slean_oracle::toolchain::users_command;
 use std::path::{Path, PathBuf};
-use std::process::Command;
 
 pub const USAGE: &str = "  lake-archive-check [--toolchain DIR]
       spec 031 FR18: builds a workspace whose path dependency's library precompiles its modules
@@ -71,11 +71,10 @@ fn build(lake: &Path, root: &Path, k: u32, stock: bool) -> Result<(String, Strin
     } else {
         lake
     };
-    let mut cmd = Command::new(exe);
+    let mut cmd = users_command(exe);
     cmd.args(["build", "-v"])
         .current_dir(root)
-        .env("SLEAN_CDN", "0")
-        .env_remove("SLEAN_OFF");
+        .env("SLEAN_CDN", "0");
     let o = cmd
         .output()
         .map_err(|e| format!("{}: {e}", lake.display()))?;

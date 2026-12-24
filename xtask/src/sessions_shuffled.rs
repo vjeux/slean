@@ -11,10 +11,11 @@
 //! directory of its own (the proof-term cache a run fills changes what a later one writes).
 
 use slean_base::part::Part;
+use slean_oracle::toolchain::users_command;
 use std::collections::{BTreeMap, HashMap, VecDeque};
 use std::io::{BufRead, BufReader, Read, Write};
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
+use std::process::Stdio;
 
 pub const USAGE: &str =
     "  sessions-shuffled <project> [--seed N]... [--at-once N] [--jobs N] [--lean BIN]
@@ -406,19 +407,32 @@ fn fresh_run(a: &Args, lean: &str, cs: &[Compile], out: &Path) -> Result<Vec<Out
             });
         }
     });
-    Ok(results
-        .into_inner()
-        .unwrap_or_else(|e| e.into_inner())
-        .into_iter()
-        .map(|o| o.expect("every compile ran"))
-        .collect())
+    let results = results.into_inner().unwrap_or_else(|e| e.into_inner());
+    let ran = results.into_iter().map(|o| o.expect("every compile ran"));
+    // (One that failed beside the others is run once more by itself. Some of Lean's tests go by the clock, as `bv_decide`'s SAT solver
+    // does, and a machine whose processors are all busy is too slow for them.)
+    let once_more = |(o, c): (Outcome, &Compile)| {
+        if o.exit == 0 {
+            return o;
+        }
+        let again = run_alone(a, lean, c, out, &cache);
+        println!(
+            "  {}: exit {} beside the others, {} by itself; what it said beside them: {}",
+            c.source,
+            o.exit,
+            again.exit,
+            slean_oracle::slean::truncate(&String::from_utf8_lossy(&o.stdout), 400)
+        );
+        again
+    };
+    Ok(ran.zip(cs).map(once_more).collect())
 }
 
 /// The compile `c` in a `lean` of its own, what it writes under `out`.
 fn run_alone(a: &Args, lean: &str, c: &Compile, out: &Path, cache: &Path) -> Outcome {
     let args = redirect(&c.args, &a.project, out);
     make_parents(&args);
-    let o = Command::new(lean)
+    let o = users_command(lean)
         .args(&args)
         .envs(run_env(c, cache))
         .current_dir(&a.project)
@@ -559,7 +573,7 @@ fn sessions_run(
             .map(|(_, v)| v.clone())
             .chain(std::env::var("SLEAN_TUNE").ok().filter(|v| !v.is_empty()))
             .collect();
-        let mut child = Command::new(lean)
+        let mut child = users_command(lean)
             .arg("--lake-worker")
             .arg(a.budget_mib.to_string())
             .arg(a.at_once.to_string())

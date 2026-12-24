@@ -2613,6 +2613,7 @@ pub fn find_worker_path() -> Result<lean_types::init::system::file_path::FilePat
     {
         worker_path = FilePath::mk(path.clone());
     }
+    slean_base::toolchain::note_another_s_program(worker_path.to_string().as_str().as_ref());
     Ok(worker_path)
 }
 

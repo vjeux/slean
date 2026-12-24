@@ -8,6 +8,7 @@
 //! successfully` from then on.
 
 use super::{Outcome, comparable, write};
+use slean_oracle::toolchain::users_command;
 use std::path::Path;
 use std::process::Command;
 
@@ -758,13 +759,12 @@ fn builds(
         }
         // (a build keeps nothing it knows of a file changed just before it)
         std::thread::sleep(std::time::Duration::from_millis(2_100));
-        let o = Command::new(lake)
+        let o = users_command(lake)
             .arg("build")
             .args(of.targets)
             .current_dir(&w)
             .env("SLEAN_CDN", "0")
             .env("XDG_CACHE_HOME", dir.join("cache"))
-            .env_remove("SLEAN_PACK")
             .envs(of.env.iter().map(|(name, values)| (*name, values[i])))
             .envs(sysroot)
             .output()

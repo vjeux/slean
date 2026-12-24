@@ -1152,9 +1152,8 @@ mod tests {
         let slean = |traces| Slean {
             bin: PathBuf::from("/no/such/bin/lean"),
             id: key(),
-            bin_id: key(),
+            toolchain_id: key(),
             env: vec![],
-            lake: None,
             traces,
         };
         let reference = Reference {

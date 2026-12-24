@@ -9,6 +9,7 @@
 use crate::util::{self, Args};
 use slean_oracle::perf::Best;
 use slean_oracle::process::{self as oproc, Usage};
+use slean_oracle::toolchain::users_command;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
@@ -244,7 +245,7 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
     let lean_path = match args.value("lean-path") {
         Some(p) => p.to_string(),
         None => {
-            let o = std::process::Command::new("lake")
+            let o = users_command("lake")
                 .args(["env", "printenv", "LEAN_PATH"])
                 .current_dir(&project)
                 .output()

@@ -7,6 +7,7 @@
 
 use slean_base::name;
 use slean_base::names::NameLit;
+use slean_oracle::toolchain::users_command;
 use slean_pack::cdn::install::PACK_FILE;
 use slean_pack::install::CORE;
 use std::path::{Path, PathBuf};
@@ -116,11 +117,10 @@ fn pack_kernel_check(lean: &Path, dir: &Path) -> Result<(), String> {
     std::fs::write(&pack, pkg).map_err(|e| e.to_string())?;
     let kcheck = slean_kcheck()?;
     let run = |pack: &Path| -> Result<(bool, String), String> {
-        let o = Command::new(&kcheck)
+        let o = users_command(&kcheck)
             .arg("--olean")
             .arg(format!("--pack={}", pack.display()))
             .current_dir(dir)
-            .env_remove("SLEAN_TUNE")
             .output()
             .map_err(|e| format!("{}: {e}", kcheck.display()))?;
         Ok((
@@ -178,7 +178,7 @@ fn a_prelude_file_builds_no_module_ahead(lean: &Path, dir: &Path) -> Result<(), 
     .map_err(|e| e.to_string())?;
     std::fs::write(work.join("Empty.lean"), "").map_err(|e| e.to_string())?;
     let preloaded = |file: &str| -> Result<String, String> {
-        let o = Command::new(lean)
+        let o = users_command(lean)
             .arg(file)
             .current_dir(&work)
             .env("SLEAN_LOG", "env-loader")
@@ -212,11 +212,10 @@ fn an_import_walks_each_import_once(lean: &Path, dir: &Path) -> Result<(), Strin
     const MODULES: usize = 24;
     const MOST: usize = 2 * MODULES;
     let loads = |work: &Path, file: &str| -> Result<(usize, usize), String> {
-        let o = Command::new(lean)
+        let o = users_command(lean)
             .arg(file)
             .current_dir(work)
             .env("LEAN_PATH", work)
-            .env_remove("SLEAN_PACK")
             .env("SLEAN_LOG", "env-loader")
             .output()
             .map_err(|e| format!("{}: {e}", lean.display()))?;
@@ -277,14 +276,12 @@ fn an_import_walks_each_import_once(lean: &Path, dir: &Path) -> Result<(), Strin
 }
 
 fn compile(lean: &Path, dir: &Path, src: &str, out: &str, olean: bool) -> Result<(), String> {
-    let mut cmd = Command::new(lean);
+    let mut cmd = users_command(lean);
     cmd.arg(format!("{src}.lean"))
         .arg("-o")
         .arg(out)
         .current_dir(dir)
-        .env("LEAN_PATH", dir)
-        .env_remove("SLEAN_PACK")
-        .env_remove("SLEAN_TUNE");
+        .env("LEAN_PATH", dir);
     if olean {
         cmd.env("SLEAN_PACK", "0");
     }
@@ -303,12 +300,8 @@ fn compile(lean: &Path, dir: &Path, src: &str, out: &str, olean: bool) -> Result
 
 /// `lean FILE` in `dir`, which is on its search path: its standard output.
 fn run_lean(lean: &Path, dir: &Path, file: &str) -> Result<String, String> {
-    let mut cmd = Command::new(lean);
-    cmd.arg(file)
-        .current_dir(dir)
-        .env("LEAN_PATH", dir)
-        .env_remove("SLEAN_PACK")
-        .env_remove("SLEAN_TUNE");
+    let mut cmd = users_command(lean);
+    cmd.arg(file).current_dir(dir).env("LEAN_PATH", dir);
     let o = cmd
         .output()
         .map_err(|e| format!("{}: {e}", lean.display()))?;
@@ -802,13 +795,11 @@ def main : IO Unit := do
 "##,
     )
     .map_err(|e| e.to_string())?;
-    let o = Command::new(lean)
+    let o = users_command(lean)
         .args(["--run", "Make.lean"])
         .current_dir(&own)
         .env("LEAN_PATH", &own)
         .env("XDG_CACHE_HOME", own.join("cache-home"))
-        .env_remove("SLEAN_PACK")
-        .env_remove("SLEAN_TUNE")
         .output()
         .map_err(|e| format!("{}: {e}", lean.display()))?;
     if !o.status.success() {
@@ -1063,7 +1054,7 @@ fn ran(
     args: &[&str],
 ) -> Result<(i32, String), String> {
     let bin = lean.parent().unwrap_or(Path::new("."));
-    let o = Command::new(bin.join(tool))
+    let o = users_command(bin.join(tool))
         .args(args)
         .current_dir(dir)
         // (`leanchecker` asks the first `lean` there for its toolchain)
@@ -1072,8 +1063,6 @@ fn ran(
         .env("XDG_CACHE_HOME", dir.join("cache-home"))
         // (a panic says where it was, which is another place in each program)
         .env("LEAN_BACKTRACE", "0")
-        .env_remove("SLEAN_PACK")
-        .env_remove("SLEAN_TUNE")
         .output()
         .map_err(|e| format!("{tool}: {e}"))?;
     let (out, err) = (
@@ -1103,21 +1092,17 @@ fn compiled_read(lean: &Path, dir: &Path) -> Result<(), String> {
              IO.println s!\"read {(System.FilePath.mk a).fileName.getD a}\"\n",
     )
     .map_err(|e| e.to_string())?;
-    // The toolchain's own runtime library: `leanc` links against `LEAN_SYSROOT`'s when it is set
-    // (a shell that built with the stock toolchain's left the program on stock Lean's runtime,
-    // which reads no pack: the check failed in such shells only).
+    // The toolchain's own runtime library, for the program that it links.
     let sysroot = lean
         .parent()
         .and_then(Path::parent)
         .ok_or("the toolchain of lean")?
         .to_path_buf();
     let run = |program: &Path, args: &[&Path]| -> Result<String, String> {
-        let o = Command::new(program)
+        let o = users_command(program)
             .args(args)
             .current_dir(&own)
             .env("LEAN_SYSROOT", &sysroot)
-            .env_remove("SLEAN_PACK")
-            .env_remove("SLEAN_TUNE")
             .output()
             .map_err(|e| format!("{}: {e}", program.display()))?;
         // Nothing on standard error either: a package pack where a module is held is no store
@@ -1151,7 +1136,7 @@ fn compiled_read(lean: &Path, dir: &Path) -> Result<(), String> {
     // which pack gave each file or why none did.
     let logged = |e: String| -> String {
         let log = own.join("held-parts.log");
-        let _ = Command::new(own.join("main"))
+        let _ = users_command(own.join("main"))
             .args(&reads)
             .current_dir(&own)
             .env("LEAN_SYSROOT", &sysroot)
@@ -1199,13 +1184,11 @@ fn package_import(lean: &Path, dir: &Path) -> Result<(), String> {
         "import Lean\nimport M\nimport P\n#check answer\ndef two (n : Nat) : Nat := double n + 0\n#eval answer + two 2\nopen Lean in\n#eval show MetaM Unit from do\n  IO.println s!\"doc: {(← findDocString? (← getEnv) ``double)}\"\n  IO.println s!\"range: {(← findDeclarationRanges? ``double).isSome}\"\n",
     )
     .map_err(|e| e.to_string())?;
-    let o = Command::new(lean)
+    let o = users_command(lean)
         .arg("Use.lean")
         .current_dir(&user)
         .env("LEAN_PATH", &lib)
         .env("SLEAN_LOG", format!("deferred-entries={}", log.display()))
-        .env_remove("SLEAN_PACK")
-        .env_remove("SLEAN_TUNE")
         .output()
         .map_err(|e| format!("{}: {e}", lean.display()))?;
     let out = String::from_utf8_lossy(&o.stdout);
@@ -1237,7 +1220,7 @@ fn package_import(lean: &Path, dir: &Path) -> Result<(), String> {
     // (its compiler declarations), which `--incr-load` then compiles a changed command with.
     let incr = |src: &str, flag: &str| -> Result<String, String> {
         std::fs::write(user.join("Incr.lean"), src).map_err(|e| e.to_string())?;
-        let o = Command::new(lean)
+        let o = users_command(lean)
             .args([
                 "-Dlinter.all=false",
                 "-DElab.inServer=true",
@@ -1247,8 +1230,6 @@ fn package_import(lean: &Path, dir: &Path) -> Result<(), String> {
             ])
             .current_dir(&user)
             .env("LEAN_PATH", &lib)
-            .env_remove("SLEAN_PACK")
-            .env_remove("SLEAN_TUNE")
             .output()
             .map_err(|e| format!("{}: {e}", lean.display()))?;
         let err = String::from_utf8_lossy(&o.stderr).into_owned();
@@ -1313,13 +1294,12 @@ fn leanchecker(lean: &Path, dir: &Path, lib: &Path, module: &str) -> Result<(), 
     let checker = lean.with_file_name("leanchecker");
     // leanchecker runs `lean` itself: the toolchain's, first on PATH.
     let bin = lean.parent().unwrap_or(Path::new("."));
-    let o = Command::new(&checker)
+    let o = users_command(&checker)
         .arg(module)
         .current_dir(dir)
         .env("PATH", format!("{}:/usr/bin:/bin", bin.display()))
         .env("LEAN_PATH", lib)
         .env("XDG_CACHE_HOME", dir.join("cache-home"))
-        .env_remove("SLEAN_PACK")
         .output()
         .map_err(|e| format!("{}: {e}", checker.display()))?;
     if !o.status.success() {

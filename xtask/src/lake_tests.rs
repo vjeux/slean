@@ -41,6 +41,22 @@ const BESIDE: &[&str] = &[
     "out.ignored",
 ];
 
+/// The tests that sleep for some milliseconds and count on another task having gone on meanwhile, which a busy machine doesn't
+/// promise, whoever's Lean it is: what the file has, and what both sides build in its place.
+const GIVES_TIME: [(&str, &str, &str); 2] = [
+    // Its `select` is given up after 5 ms, so that the first task sends its chunk before the test does. Where that one starts later,
+    // the test's own `send` takes the stream's one place and waits for ever for somebody to receive. Stock Lean stands still at the
+    // same `#eval` when the first task is held up by 200 ms, and slean did, once in some hundred builds, which looked like a lost task
+    // (Dec 23 2026).
+    (
+        "async_http_body",
+        "    .case (← Selector.sleep 5) pure\n",
+        "    .case (← Selector.sleep 2000) pure\n",
+    ),
+    // It asserts that one of three waiting tasks has ended 100 ms after they are told.
+    ("sync_notify", "  IO.sleep 100\n", "  IO.sleep 2000\n"),
+];
+
 /// The tests whose outcome a heartbeat count decides (deferred, spec 040 FR8), each with what slean says of
 /// it now: that is approved, and nothing else it might say.
 const HEARTBEATS: [(&str, &str); 3] = [
@@ -249,7 +265,11 @@ fn write_package(
     );
     for f in files {
         let name = format!("{f}.lean");
-        let text = std::fs::read(sources.join(&name)).map_err(|e| at(&sources.join(&name), e))?;
+        let mut text =
+            std::fs::read(sources.join(&name)).map_err(|e| at(&sources.join(&name), e))?;
+        for (_, has, given) in GIVES_TIME.iter().filter(|(test, ..)| test == f) {
+            text = given_time(&text, has, given).map_err(|e| format!("{name}: {e}"))?;
+        }
         for part in [name.as_bytes(), &text] {
             key = slean_base::hash::fnv1a(key, &(part.len() as u64).to_le_bytes());
             key = slean_base::hash::fnv1a(key, part);
@@ -257,6 +277,17 @@ fn write_package(
         std::fs::write(modules.join(&name), text).map_err(|e| at(&modules, e))?;
     }
     Ok(format!("{key:016x}"))
+}
+
+/// `text`, a test of [`GIVES_TIME`], with `given` in the place of `has`, which it has once.
+fn given_time(text: &[u8], has: &str, given: &str) -> Result<Vec<u8>, String> {
+    let text = String::from_utf8_lossy(text);
+    match text.matches(has).count() {
+        1 => Ok(text.replacen(has, given, 1).into_bytes()),
+        n => Err(format!(
+            "{has:?} is there {n} times, and not once: look again at what this test waits for (GIVES_TIME)"
+        )),
+    }
 }
 
 /// Removes what an earlier build of the package left.
@@ -470,6 +501,23 @@ mod tests {
             "Some required targets logged failures:\n- T.refused\nerror: build failed\n",
         );
         assert_eq!(differ(&own), Vec::<String>::new());
+    }
+
+    /// spec 004 FR78: a test that counts on milliseconds gets more of them, on both sides, and one that has changed is looked at
+    /// again. (These are the lines of Lean's own files: the check reads them there.)
+    #[test]
+    fn a_test_that_counts_on_milliseconds_gets_more_of_them() {
+        for (test, has, given) in GIVES_TIME {
+            let text = format!("one\n{has}two\n");
+            let gets = given_time(text.as_bytes(), has, given).unwrap();
+            assert_eq!(
+                String::from_utf8(gets).unwrap(),
+                format!("one\n{given}two\n")
+            );
+            assert!(given_time(b"another text", has, given).is_err(), "{test}");
+            let twice = given_time(format!("{has}{has}").as_bytes(), has, given);
+            assert!(twice.unwrap_err().contains("2 times"), "{test}");
+        }
     }
 
     /// spec 004 FR78: a wrong value, another outcome and a module that was not built each fail the check;

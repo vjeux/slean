@@ -13,6 +13,7 @@
 //!   libraries excepted), and every byte it printed is one the plan replays.
 
 use crate::util::Args;
+use slean_oracle::toolchain::users_command;
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -201,7 +202,7 @@ pub(crate) fn lake(ctx: &Ctx, slean: bool, env: &[(&str, &str)]) -> Run {
         (&ctx.stock_lake, &ctx.t)
     };
     let _ = std::fs::remove_file(&ctx.log);
-    let mut c = Command::new(bin);
+    let mut c = users_command(bin);
     c.arg("build").current_dir(dir);
     if slean {
         c.env("SLEAN_LOG", format!("lake-plan={}", ctx.log.display()));

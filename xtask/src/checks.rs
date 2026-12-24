@@ -329,7 +329,6 @@ pub(crate) const TABLE: Table = &[
         Full(Code, 1, OnMain),
     ),
     ("grammar-gen --check", Full(Code, 1, Of(&[Elaborator]))),
-    ("ir-heartbeats --slean {lean}", Full(Code, 1, OnMain)),
     ("proof-check", Full(Code, 1, Of(&[Compiler]))),
     ("stock-names --check --stock {stock}", Full(Code, 1, OnMain)),
     ("c-functions --check --stock {stock}", Full(Code, 1, OnMain)),
@@ -505,6 +504,10 @@ const ASKED_FOR: &[(&str, &str)] = &[
     ("lake-slean-check", "/unsafe-code/"),
     ("lake-slean-check", "cannot evaluate 'Lake.targetAttr'"),
     ("lake-slean-check", ".Lake.importEnvCache'"),
+    // The builds that are told by variables to take stock Lean's toolchain.
+    ("lake-slean-check", "/which-lean/"),
+    // It compares the programs, on one library.
+    ("export-diff", "/leanexport "),
     // The package with the modules that end in the middle, and the files that call a function nobody wrote.
     ("errors-alone", "/errors-alone/build-slean: "),
     (
@@ -857,7 +860,7 @@ impl Places {
     }
 }
 
-/// The variable by which the full check hears of a process that crashed, as this process has it: for one that a check
+/// The variable by which the full check hears of a process that crashed or ran on another toolchain, as this process has it: for one that a check
 /// starts with an environment of its own (FR86).
 pub(crate) fn crashes_noted() -> Option<(&'static str, std::ffi::OsString)> {
     let name = slean_oracle::toolchain::CRASHES;
@@ -871,7 +874,8 @@ fn file_name(row: &str) -> String {
     words.join("-").chars().take(200).collect()
 }
 
-/// The lines left by processes that crashed ([`slean_base::crash`]) but for those that `row` asks for.
+/// The lines left by processes that crashed ([`slean_base::crash`]), or ran on another toolchain
+/// ([`slean_base::toolchain::note_another_s_module`]), but for those that `row` asks for.
 fn crashes(row: &str, left: &str) -> Vec<String> {
     let asked = |line: &str| {
         ASKED_FOR
@@ -955,7 +959,7 @@ fn check(
             Err(why) => why.clone(),
         };
         found = Err(format!(
-            "{} process(es) crashed, the first: {first} ({said})",
+            "{} process(es) crashed, or ran on another toolchain, the first: {first} ({said})",
             left.len()
         ));
     }
@@ -1085,12 +1089,11 @@ const WITHOUT: [&str; 17] = [
 
 /// The checks that go by what a release's build alone has: its time and instructions ([`counts`]), its own core library, how a
 /// process of it ends (it can't unwind), how deep its stack is and what it counts as heartbeats.
-const AS_RELEASED: [&str; 12] = [
+const AS_RELEASED: [&str; 11] = [
     "oracle lean-tests",
     "oracle library",
     "oracle heartbeats",
     "oracle growth",
-    "ir-heartbeats",
     "compiler-diff",
     "determinism",
     "own-files-check",

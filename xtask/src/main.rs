@@ -50,7 +50,6 @@ mod ide_smoke;
 mod import_plans;
 mod incr_check;
 mod incr_lake;
-mod ir;
 mod ir_fuzz;
 mod ir_ownership;
 mod ir_skeleton;
@@ -252,7 +251,6 @@ fn usage() -> String {
         abi_gen::USAGE,
         kbench::USAGE,
         kbench::BUILD_USAGE,
-        ir::USAGE,
         elab_prof::USAGE,
         tactic_prof::USAGE,
         rt::USAGE,
@@ -489,7 +487,6 @@ fn main() {
         Some("tactic-prof") => tactic_prof::run(args),
         Some("kbench") => kbench::run(args),
         Some("kbench-build") => kbench::build(args),
-        Some("ir-heartbeats") => ir::heartbeats(args),
         Some("rt-tests") => rt::run(args),
         Some("rt-bench") => rt::bench(args),
         Some("aot-bench") => aot_bench::run(args),

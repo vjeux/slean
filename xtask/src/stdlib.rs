@@ -635,29 +635,21 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
             runtime = made;
             Some(library)
         }
-        // A checked build's programs that import Lean load the library of the toolchain in `target/`, if it's of these sources.
-        (None, None) if memcheck || asan => crate::tcb::toolchain_is_of(&root, true)
-            .is_ok()
-            .then(|| root.join("target/slean-toolchain/lib/lean"))
-            .map(|lib| lib.join(crate::shared_lib::soname()))
-            .filter(|so| so.is_file()),
+        // A checked build's programs that import Lean load the library of the toolchain in `target/`, of these sources, which is
+        // made where there's none: a toolchain without one is no toolchain (spec 040 FR117), and stock Lean's in its place had
+        // half of a check's programs run stock Lean's code.
+        (None, None) if memcheck || asan => {
+            let usual = crate::tcb::toolchain(&root, true)?;
+            Some(usual.join("lib/lean").join(crate::shared_lib::soname()))
+        }
         (None, None) => None,
     };
-    if shared.is_some() || memcheck || asan {
+    if let Some(so) = &shared {
         let rt = match runtime {
             Some(made) => made,
             None => build_rt_static(&cargo, &root, memcheck || asan)?,
         };
-        match &shared {
-            Some(so) => crate::shared_lib::replace_stock_libs(&toolchain, so, Some(&rt))?,
-            None => {
-                let to = toolchain
-                    .join("lib/lean")
-                    .join(crate::shared_lib::RT_STATIC);
-                std::fs::copy(&rt, &to)
-                    .map_err(|e| format!("{} -> {}: {e}", rt.display(), to.display()))?;
-            }
-        }
+        crate::shared_lib::replace_stock_libs(&toolchain, so, Some(&rt))?;
     }
     if made_for().is_windows() {
         // spec 035 FR11: install `libslean_rt_static.a` plus LLVM-MinGW's `libntdll.a` and
@@ -775,7 +767,7 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
         None
     } else {
         Some(
-            std::process::Command::new(bin.join(&lc_name))
+            slean_oracle::toolchain::users_command(bin.join(&lc_name))
                 .arg("Init.Data.Nat.Basic")
                 .env(
                     "PATH",
@@ -954,9 +946,9 @@ enum SharedFrom {
     /// A build of its own ([`OwnShared`]): the binary's objects, of a non-PIC build (spec 004 FR22) or
     /// compiled for an executable, cannot be linked into a shared library.
     Own,
-    /// None: the toolchain has no libleanshared (another platform, or PGO's instrumented build,
-    /// which only trains).
-    Stock,
+    /// Not of this build: another platform or PGO's instrumented build, which only trains, has none, and a checked build has that
+    /// of the usual toolchain.
+    NotHere,
 }
 
 /// Whether a build's executable objects cannot be re-linked into `libleanshared.so` (`nonpic`:
@@ -995,7 +987,7 @@ fn shared_mode(nonpic: bool, lto_or_pgo: bool, pgo_generate: bool, checked: bool
 /// build's link) on this platform.
 fn shared_from(nonpic: bool, instrumented: bool) -> SharedFrom {
     if Platform::host().is_none() || instrumented {
-        SharedFrom::Stock
+        SharedFrom::NotHere
     } else if nonpic {
         SharedFrom::Own
     } else {
@@ -2303,7 +2295,7 @@ mod tests {
     fn a_checked_build_keeps_the_stock_libraries() {
         use super::{SharedFrom, shared_mode};
         // --memcheck and --asan: no --lto, not non-PIC, not PGO
-        assert_eq!(shared_mode(false, false, false, true), SharedFrom::Stock);
+        assert_eq!(shared_mode(false, false, false, true), SharedFrom::NotHere);
         if cfg!(any(target_os = "linux", target_os = "macos")) {
             // the gate build still links its own
             assert_eq!(shared_mode(false, false, false, false), SharedFrom::Link);
@@ -2385,8 +2377,8 @@ mod tests {
             shared_from(super::needs_own_shared(false, true), false),
             SharedFrom::Own
         );
-        assert_eq!(shared_from(true, true), SharedFrom::Stock);
-        assert_eq!(shared_from(false, true), SharedFrom::Stock);
+        assert_eq!(shared_from(true, true), SharedFrom::NotHere);
+        assert_eq!(shared_from(false, true), SharedFrom::NotHere);
     }
 
     /// spec 035 FR10: the library built apart is compiled as the binary is, with its profile where there is one, but

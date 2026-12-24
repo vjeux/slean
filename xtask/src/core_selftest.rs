@@ -1,8 +1,8 @@
 //! The selftests of what only slean has, or only slean can check of itself: each `.lean` file of
 //! [`DIRS`] is run with the slean toolchain's `lean --run` and must exit 0.
 
+use slean_oracle::toolchain::users_command;
 use std::path::Path;
-use std::process::Command;
 
 pub const USAGE: &str = "  selftests
       What only slean has, or only slean can check of itself (spec 004 FR2): each file of ports/slean-lean/tests/elab/lean
@@ -36,7 +36,6 @@ fn selftests(lean: &Path) -> Result<(), String> {
             "target/slean-toolchain/bin/lean is missing: run `cargo xtask slean` first".into(),
         );
     }
-    let sysroot = crate::util::lean_sysroot()?;
     let lean = lean.canonicalize().map_err(|e| e.to_string())?;
     // Every directory's runs (file and environment), at once: each is its own process (one after another they took 114 s).
     let mut jobs: Vec<(std::path::PathBuf, std::path::PathBuf)> = vec![];
@@ -71,11 +70,10 @@ fn selftests(lean: &Path) -> Result<(), String> {
                         break;
                     };
                     let name = f.display().to_string();
-                    let r = match Command::new(&lean)
+                    let r = match users_command(&lean)
                         .arg("--run")
                         .arg(f.file_name().unwrap_or_default())
                         .current_dir(dir)
-                        .env("LEAN_PATH", Path::new(&sysroot).join("lib").join("lean"))
                         // spec 040 FR54: the oracle's parity defaults (proof cache and CDN off).
                         .envs(slean_oracle::slean::PARITY_DEFAULTS.iter().copied())
                         .output()

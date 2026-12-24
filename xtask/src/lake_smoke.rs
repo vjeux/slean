@@ -166,34 +166,66 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
-    /// spec 004 FR53: no check starts a toolchain's `lake` or `leanchecker`, which read their library
-    /// from `LEAN_SYSROOT`, with the caller's: each goes through `users_command` or `clean_env`, or
-    /// says what `LEAN_SYSROOT` it means.
+    /// spec 004 FR53: no check and no test starts a tool of a toolchain that takes its library from `LEAN_SYSROOT` or `LEAN_PATH`
+    /// (`lake`, `leanchecker`, `leanexport`, `repl`) with the caller's, which is stock Lean's: each goes through `users_command`,
+    /// `slean_tool` or `clean_env`, or says what `LEAN_SYSROOT` it means. (`lean` itself has its own library whatever that says, but
+    /// starts others: `serve`, `repl` and the language server's workers. A process of slean's that has taken another one's says so,
+    /// FR88.)
     #[test]
     fn no_check_gives_a_toolchains_tools_the_callers_library() {
         let starts = |l: &str| {
             let at = l.find("Command::new(").or_else(|| l.find("Spec::new("));
             let tool = at.is_some_and(|at| {
                 let of = l[at..].split_once('(').map_or("", |(_, a)| a);
-                of.starts_with("lake")
-                    || of.contains("join(\"lake\")")
-                    || of.contains("leanchecker")
-                    || of.contains("bin/lake")
-                    || of.starts_with("&lake")
-                    || of.starts_with("reference_lake")
+                let named = |tool: &str| {
+                    let quoted = [format!("\"{tool}\""), format!("bin/{tool}\"")];
+                    of.starts_with(tool)
+                        || of.starts_with(&format!("&{tool}"))
+                        || quoted.iter().any(|q| of.contains(q))
+                };
+                [
+                    "lake",
+                    "leanchecker",
+                    "checker",
+                    "leanexport",
+                    "repl",
+                    "reference_lake",
+                ]
+                .iter()
+                .any(|tool| named(tool))
             });
             tool && !l.contains("clean_env(") && !l.trim_start().starts_with("//")
         };
-        assert!(starts("let mut c = Command::new(bin.join(\"lake\"))"));
-        assert!(!starts(
-            "let s = clean_env(Spec::new(bin.join(\"lake\"), dir));"
-        ));
-        let mut wrong = vec![];
-        for e in std::fs::read_dir(crate::util::repo_root().join("xtask/src")).unwrap() {
-            let f = e.unwrap().path();
-            let Ok(text) = std::fs::read_to_string(&f) else {
+        for (line, is) in [
+            ("let mut c = Command::new(bin.join(\"lake\"))", true),
+            ("let out = Command::new(toolchain.join(\"bin/repl\"))", true),
+            ("let out = Command::new(&checker)", true),
+            (
+                "let s = clean_env(Spec::new(bin.join(\"lake\"), dir));",
+                false,
+            ),
+            ("let mut c = users_command(bin.join(\"lake\"))", false),
+            ("Command::new(&program)", false),
+        ] {
+            assert_eq!(starts(line), is, "{line}");
+        }
+        let root = crate::util::repo_root();
+        let mut files = Vec::new();
+        crate::util::walk(&root.join("xtask/src"), &mut files);
+        for crates in ["engines", "ports", "crates"] {
+            let Ok(all) = std::fs::read_dir(root.join(crates)) else {
                 continue;
             };
+            // (slean-start's tests start a `lake.exe` whose `lean.exe` is one of theirs)
+            for of in all.flatten().filter(|of| of.file_name() != "slean-start") {
+                crate::util::walk(&of.path().join("tests"), &mut files);
+            }
+        }
+        files.retain(|f| f.extension().is_some_and(|x| x == "rs"));
+        assert!(files.len() > 300, "{}", files.len());
+        let mut wrong = vec![];
+        for f in files {
+            let text = std::fs::read_to_string(&f).unwrap();
             let lines: Vec<&str> = text.lines().collect();
             for (i, l) in lines.iter().enumerate() {
                 let said = lines[i..lines.len().min(i + 40)]

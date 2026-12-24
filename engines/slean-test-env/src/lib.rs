@@ -8,6 +8,7 @@
 //! adds its line to `target/skipped-tests.txt`.
 #![forbid(unsafe_code)]
 
+pub mod tools;
 pub mod versions;
 
 use slean_base::sync::OnceLock;
@@ -231,6 +232,13 @@ fn ask(dir: &Path, option: &str) -> Result<(bool, String), String> {
         said.extend(out.stderr);
     }
     Ok((known, String::from_utf8_lossy(&said).trim().to_string()))
+}
+
+/// spec 004 FR53: the tool `name` of slean's toolchain `toolchain` ([`slean_toolchain`]), as a user starts it
+/// ([`tools::users_command`]): on its own library, whatever `LEAN_SYSROOT` says to this test.
+pub fn slean_tool(toolchain: &Path, name: &str) -> Command {
+    let file = format!("{name}{}", std::env::consts::EXE_SUFFIX);
+    tools::users_command(toolchain.join("bin").join(file))
 }
 
 /// Fails the calling test where `got` isn't what stock Lean prints for the program at `program` (from the
