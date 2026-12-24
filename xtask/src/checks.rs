@@ -952,9 +952,7 @@ fn check(
             .stderr(out.try_clone().map_err(failed)?)
             .stdout(out);
         slean_oracle::room::give(&mut c, room.gib);
-        // (The half hour: the first run on a machine makes what the others find, stock Lean's Mathlib for one.)
-        let limit = Duration::from_secs(60 * (4 * minutes + 30));
-        let ended = crate::util::wait_and_weigh(&mut c, limit, &held);
+        let ended = crate::util::wait_and_weigh(&mut c, limit(minutes), &held);
         let text = String::from_utf8_lossy(&std::fs::read(&log).map_err(failed)?).into_owned();
         let last = text.lines().rev().find(|l| !l.trim().is_empty());
         let last = slean_oracle::slean::truncate(last.unwrap_or("").trim(), 200);
@@ -984,6 +982,23 @@ fn check(
         beside: None,
         seed: row.contains("{seed}").then_some(seed),
     }
+}
+
+/// How long a check may take that takes `minutes`. (The half hour: the first run on a machine makes what the others find, stock
+/// Lean's Mathlib for one.)
+fn limit(minutes: u64) -> Duration {
+    Duration::from_secs(60 * (4 * minutes + 30))
+}
+
+/// Those of `ran` that took more than three quarters of their time ([`limit`]), each as a line: right by now, and the next that a
+/// slower machine makes wrong.
+fn near_their_limits(ran: &[(&str, u64)], found: &BTreeMap<String, Found>) -> Vec<String> {
+    let near = |(row, minutes): &(&str, u64)| {
+        let (secs, may) = (found.get(*row)?.secs, limit(*minutes).as_secs());
+        let line = format!("{row} took {} min of {}", secs / 60, may / 60);
+        (4 * secs > 3 * may).then_some(line)
+    };
+    ran.iter().filter_map(near).collect()
 }
 
 /// `what` was found of the check `row`, as a line.
@@ -1421,13 +1436,10 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     all?;
     aside.transpose()?;
     let record = record.into_inner().unwrap();
-    let ran: Vec<&str> = [Lean, Lake, Code, Alone]
-        .into_iter()
-        .flat_map(|l| of(l).into_iter().map(|(row, _)| row))
-        .collect();
+    let ran: Vec<(&str, u64)> = [Lean, Lake, Code, Alone].into_iter().flat_map(of).collect();
     let wrong: Vec<String> = ran
         .iter()
-        .filter_map(|row| Some((row, record.found.get(*row)?)))
+        .filter_map(|(row, _)| Some((row, record.found.get(*row)?)))
         .filter(|(_, f)| !f.right)
         .map(|(row, f)| line(row, f))
         .collect();
@@ -1454,6 +1466,9 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     }
     if others > 0 {
         println!("not run: {others} others, by --only, --part or --without-toolchain");
+    }
+    for near in near_their_limits(&ran, &record.found) {
+        println!("near its limit: {near}");
     }
     println!(
         "full-check of {commit}: {} check(s) in {} min, {} right, {} WRONG",
@@ -1576,6 +1591,28 @@ mod tests {
         assert_eq!(of("spec-check"), LITTLE);
         // (a build that checks memory comes first)
         assert_eq!(of("canary --memcheck"), BUILD);
+    }
+
+    /// spec 004 FR82: a check that took more than three quarters of the time it may take is named, right or wrong; one that didn't
+    /// run isn't.
+    #[test]
+    fn a_check_near_its_limit_is_named() {
+        let took = |secs: u64| Found {
+            right: true,
+            said: "ok".into(),
+            secs,
+            gib: 0.5,
+            beside: None,
+            seed: None,
+        };
+        // (each may take four times its ten minutes, and half an hour)
+        let found = [("a", 70 * 60), ("b", 52 * 60), ("c", 53 * 60)];
+        let found = found.map(|(row, secs)| (row.to_string(), took(secs)));
+        let ran = [("a", 10), ("b", 10), ("c", 10), ("d", 10)];
+        assert_eq!(
+            near_their_limits(&ran, &found.into()),
+            ["a took 70 min of 70", "c took 53 min of 70"]
+        );
     }
 
     /// spec 004 FR82: a check's arguments, with this run's paths and a seed of its own.

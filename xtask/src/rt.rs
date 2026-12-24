@@ -524,10 +524,16 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         if runtime_slean { "slean" } else { "Lean's" }
     );
     if fail > 0 {
-        Err(format!("{fail} tests failed"))
-    } else {
-        Ok(())
+        return Err(format!("{fail} tests failed"));
     }
+    if pass == 0 {
+        return Err(format!(
+            "no test ran, of {} in {}",
+            files.len(),
+            ctx.pile.display()
+        ));
+    }
+    Ok(())
 }
 
 /// `run_before` / `run_after`: Lean's suite runs a test's `.before.sh` / `.after.sh` with bash in
