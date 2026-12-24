@@ -21,19 +21,12 @@ pub trait ConstMapExt: Sized {
     fn imported_obj(&self) -> &lean_obj::Obj;
     /// `map₂`: the constants declared in the current module.
     fn local(&self) -> &PersistentHashMap<Name, ConstantInfo>;
-    /// `find? n`: the current module's constants, then the imported ones (v4.37's
-    /// `ConstMap.find?`; an `SMap` in stage 2, the one environments elaborate in).
-    fn find(&self, n: &Name) -> Option<&ConstantInfo> {
-        self.local().find(n).or_else(|| self.imported_get(n))
-    }
+    /// `find? n`: the current module's constants, then the imported ones (v4.37's `ConstMap.find?`, v4.36's `SMap.find?`).
+    fn find(&self, n: &Name) -> Option<&ConstantInfo>;
     /// `find?' n`: the imported constants first (never overwritten), then the current module's.
-    fn find_prime(&self, n: &Name) -> Option<&ConstantInfo> {
-        self.imported_get(n).or_else(|| self.local().find(n))
-    }
+    fn find_prime(&self, n: &Name) -> Option<&ConstantInfo>;
     /// `contains n`.
-    fn contains(&self, n: &Name) -> bool {
-        self.local().contains(n) || self.imported_get(n).is_some()
-    }
+    fn contains(&self, n: &Name) -> bool;
     /// `insert n c`: into the current module's map.
     fn insert(self, n: Name, c: ConstantInfo) -> Self;
     /// `fold f init`: every constant, the imported ones first (v4.37's `ConstMap.fold`,
@@ -59,6 +52,18 @@ impl ConstMapExt for KernelConstants {
     fn local(&self) -> &PersistentHashMap<Name, ConstantInfo> {
         use lean_types::lean::data::s_map::SMapApi as _;
         PersistentHashMap::cast_ref(self.map2().as_obj())
+    }
+
+    fn find(&self, n: &Name) -> Option<&ConstantInfo> {
+        crate::containers::smap::SMapExt::find(self, n)
+    }
+
+    fn find_prime(&self, n: &Name) -> Option<&ConstantInfo> {
+        crate::containers::smap::SMapExt::find_prime(self, n)
+    }
+
+    fn contains(&self, n: &Name) -> bool {
+        crate::containers::smap::SMapExt::contains(self, n)
     }
 
     fn fold<S>(&self, init: S, mut f: impl FnMut(S, &Name, &ConstantInfo) -> S) -> S {
