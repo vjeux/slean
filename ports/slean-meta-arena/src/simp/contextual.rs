@@ -24,7 +24,7 @@ pub(super) fn add_theorems<C: SimpHost>(
 ) -> R<()> {
     let origin = OriginRef(LOCAL_ORIGIN | s.local_origins.len() as u32);
     let ngen = match chk.st.expr_view(x) {
-        ExprView::FVar(slean_term::FVarId(k)) => chk.ctx.mctx().fvar_ngen.get(&k).copied(),
+        ExprView::FVar(slean_term::FVarId(k)) => chk.ctx.mctx().fvar_ngen.get(&k).cloned(),
         _ => None,
     };
     s.local_origins.push((ngen, x));

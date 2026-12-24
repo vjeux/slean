@@ -307,18 +307,22 @@ pub trait TermsMut: Terms {
         }
     }
 
+    /// `Name.num prefix n`, for a number of any size.
+    fn mk_name_num_of(&mut self, prefix: NameId, n: &Natural) -> NameId {
+        let n = self.mk_name_number_of(n);
+        self.intern_name(NameView::Num(prefix, n))
+    }
+
     /// `Name.num prefix n`, for the number of any size that `digits` writes in decimal.
     fn mk_name_num_of_digits(&mut self, prefix: NameId, digits: &str) -> NameId {
         let n = Natural::from_decimal(digits.as_bytes());
         let n = n.unwrap_or_else(|| panic!("a number in decimal: {digits:?}"));
-        let n = self.mk_name_number_of(&n);
-        self.intern_name(NameView::Num(prefix, n))
+        self.mk_name_num_of(prefix, &n)
     }
 
     /// `Name.num prefix n`, for the number of any size with these 64-bit limbs, the lowest first.
     fn mk_name_num_of_limbs(&mut self, prefix: NameId, limbs: &[u64]) -> NameId {
-        let n = self.mk_name_number_of(&Natural::from_limbs(limbs.to_vec()));
-        self.intern_name(NameView::Num(prefix, n))
+        self.mk_name_num_of(prefix, &Natural::from_limbs(limbs.to_vec()))
     }
 
     /// The name `lit`.

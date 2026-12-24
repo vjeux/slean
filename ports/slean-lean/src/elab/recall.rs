@@ -2,6 +2,7 @@
 //! the `recall` and `recall?` commands.
 
 use crate::elab::port_util::text;
+use crate::meta::basic::MetaOps as _;
 use lean_obj::closure::Closure;
 use lean_obj::{LString, LeanLazy, Obj, Value};
 use lean_types::List;
@@ -204,20 +205,6 @@ fn resolve_global_const_no_overload(m: &mut CommandM<'_>, id: Syntax) -> R<Name>
         .into_call(m, vec![])
         .map(Name::from_obj)
         .map_err(Exception::from_obj)
-}
-
-/// `Lean.mkFreshId` at `TermElabM`: Core's name generator's current name, the generator advanced.
-fn mk_fresh_id(m: &mut lean_types::monad::TermM<'_>) -> R<Name> {
-    use lean_types::init::meta_types::NameGeneratorApi as _;
-    use lean_types::lean::core_m::StateApi as _;
-    let core = m.inner_mut().inner_mut();
-    let ngen = core.with_state(|s| s.ngen().clone());
-    let r = Name::num(ngen.name_prefix().clone(), ngen.idx().clone());
-    let next = ngen.clone().with_idx(lean_obj::Nat::from_u64(
-        ngen.idx().to_u64().unwrap_or(u64::MAX) + 1,
-    ));
-    core.state().update(|s| s.with_ngen(next));
-    Ok(r)
 }
 
 /// The `recall` suggestion at the command's reference (`addSuggestion stxRef suggestion
@@ -469,7 +456,7 @@ fn elab_recall_core(m: &mut CommandM<'_>, id: Syntax, sig: Syntax, val_q: Option
         .collect();
     let decl_const = Expr::r#const(decl_name.clone(), List::from_vec(levels));
     let stx_ref = m.ctx().r#ref().clone();
-    let fresh: Name = lift_term_elab_m(m, mk_fresh_id)?;
+    let fresh: Name = lift_term_elab_m(m, |m| Ok(m.inner_mut().mk_fresh_id()))?;
     match val_q {
         Some(val) => {
             let Some(info_val) = crate::data::vocab::declaration::value_q(info.clone(), true)

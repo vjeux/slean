@@ -26,7 +26,7 @@ use slean_kernel::level::LevelOps as _;
 use slean_kernel::walk;
 use slean_term::TermsMut as _;
 use slean_term::{
-    BinderInfo, ExprId, ExprNode, ExprView, FVarId, LevelId, LevelView, NameId, NatValue,
+    BinderInfo, ExprId, ExprNode, ExprView, FVarId, LevelId, LevelView, NameId, NatValue, Natural,
     Terms as _,
 };
 
@@ -70,7 +70,7 @@ pub struct Instance {
 }
 
 /// A candidate of `getInstances`.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Debug)]
 pub enum InstanceVal {
     /// A local instance's free variable.
     Local(ExprId),
@@ -85,7 +85,7 @@ pub enum InstanceVal {
         /// The generator's prefix the names were taken under.
         prefix: NameId,
         /// The first name's index.
-        base: u64,
+        base: Natural,
         /// The instance's universe parameters, one metavariable (and name) each.
         num_levels: u32,
         /// The metavariable context's depth then.
@@ -102,16 +102,16 @@ impl Instance {
             InstanceVal::Global {
                 name,
                 prefix,
-                base,
+                ref base,
                 num_levels,
                 depth,
             } => {
-                let ls: Vec<LevelId> = (0..u64::from(num_levels))
+                let ls: Vec<LevelId> = (0..num_levels)
                     .map(|j| {
                         chk.ctx.mctx_mut().mk_reserved_level_mvar_in(
                             &mut chk.st,
                             prefix,
-                            base + j,
+                            &(base + Natural::from(j)),
                             depth,
                         )
                     })

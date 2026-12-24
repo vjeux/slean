@@ -34,7 +34,7 @@ use slean_rt::containers::PersistentHashMapExt as _;
 use slean_term::Terms as _;
 use slean_term::{
     BinderInfo as TBinderInfo, DataValue, ExprId, ExprView as TExprView, FVarId, KVMap, LevelId,
-    LevelView as TLevelView, Local, NameId, NatValue, TermsMut,
+    LevelView as TLevelView, Local, NameId, NatValue, Natural, TermsMut,
 };
 use std::cell::{Cell, RefCell};
 
@@ -334,7 +334,7 @@ struct Left {
     reads: u8,
     eff: Option<Box<NativeEffects>>,
     /// The name generator's index past the names it took ([`NATIVE_NGEN`]).
-    ngen: u64,
+    ngen: Natural,
     /// What it wrote besides, however it ended ([`Want::Aux`], [`NATIVE_WRITTEN`]).
     written: Option<Box<WriteBack>>,
 }
@@ -342,13 +342,13 @@ struct Left {
 /// Asks the native question `ask`: its answer, and what it leaves. What a question around it left
 /// so far (`ask` can run code that asks again) is kept aside.
 fn asking<T>(ask: impl FnOnce() -> T) -> (T, Left) {
-    let ngen = NATIVE_NGEN.with(|c| c.replace(0));
+    let ngen = NATIVE_NGEN.take();
     let reads = NATIVE_READS.with(|r| r.replace(0));
     let eff = NATIVE_EFFECTS.with(|e| e.borrow_mut().take());
     let written = NATIVE_WRITTEN.take();
     let r = ask();
     let left = Left {
-        ngen: NATIVE_NGEN.with(|c| c.replace(ngen)),
+        ngen: NATIVE_NGEN.replace(ngen),
         reads: NATIVE_READS.with(|r| r.replace(reads)),
         eff: NATIVE_EFFECTS.with(|e| std::mem::replace(&mut *e.borrow_mut(), eff)),
         written: NATIVE_WRITTEN.replace(written),
@@ -486,15 +486,14 @@ fn own_fvar_id(
     i: u32,
 ) -> lean_types::lean::expr::FVarId {
     use slean_meta_arena::ArenaCtx as _;
-    let known = chk.ctx.mctx().fvar_ngen.get(&i).copied();
+    let known = chk.ctx.mctx().fvar_ngen.get(&i).cloned();
     let idx = known.unwrap_or_else(|| {
-        let idx = chk.ctx.mctx().ngen.idx;
-        chk.ctx.arena.fresh_name(&mut chk.st);
-        chk.ctx.mctx_mut().fvar_ngen.insert(i, idx);
+        let idx = chk.ctx.mctx_mut().reserve_names(1);
+        chk.ctx.mctx_mut().fvar_ngen.insert(i, idx.clone());
         idx
     });
     let prefix = chk.ctx.name_obj(&chk.st, chk.ctx.arena.ngen.prefix);
-    lean_types::lean::expr::FVarId::mk(Name::num(prefix, lean_obj::Nat::from_u64(idx)))
+    lean_types::lean::expr::FVarId::mk(Name::num(prefix, (&idx).into()))
 }
 
 /// Lean's local context at a place of the engine's ([`lean_context`]).
@@ -645,7 +644,7 @@ struct WriteBack {
     )>,
     /// Whether the constraints Meta's state had before are gone ([`slean_meta_arena::MCtx::waiting_lost`]).
     waiting_lost: bool,
-    ngen: u64,
+    ngen: Natural,
 }
 
 thread_local! {
@@ -941,7 +940,7 @@ struct MetaCtx<'a> {
     pub(super) search_error: Option<Box<synth_shadow::SearchError>>,
     /// Exponents that exceeded `exponentiation.threshold` during native `reduce_nat` / `eval_nat`,
     /// flushed through `check_exponent` to emit Lean's warning.
-    exponent_warnings: RefCell<Vec<slean_term::Natural>>,
+    exponent_warnings: RefCell<Vec<Natural>>,
     /// `currRecDepth` where the question is asked, and `maxRecDepth` (`u32::MAX` for 0, no limit:
     /// the thread's stack bounds the engine as it bounds Lean).
     rec_depth: (u32, u32),
@@ -1463,7 +1462,7 @@ impl slean_meta_arena::ArenaCtx for MetaCtx<'_> {
 
     fn check_exponent(
         chk: &mut slean_meta_arena::Checker<'_, Self>,
-        n: &slean_term::Natural,
+        n: &Natural,
         warn: bool,
     ) -> bool {
         chk.ctx
@@ -1486,11 +1485,11 @@ impl slean_meta_arena::ArenaCtx for MetaCtx<'_> {
         within
     }
 
-    fn nat_pow(b: &slean_term::Natural, e: &slean_term::Natural) -> slean_term::Natural {
+    fn nat_pow(b: &Natural, e: &Natural) -> Natural {
         (&slean_rt::nat::pow(&b.into(), &e.into())).into()
     }
 
-    fn nat_shift_left(n: &slean_term::Natural, s: &slean_term::Natural) -> slean_term::Natural {
+    fn nat_shift_left(n: &Natural, s: &Natural) -> Natural {
         (&slean_rt::nat::shiftl(&n.into(), &s.into())).into()
     }
 
@@ -5069,7 +5068,7 @@ struct NativeEffects {
     /// What the question had assigned when `defeq_stop` or `search_error` ended it, after the
     /// rollbacks Lean itself makes for that exception (spec 023 FR102).
     assigned_until_then: Option<Box<WriteBack>>,
-    exponent_warnings: Vec<slean_term::Natural>,
+    exponent_warnings: Vec<Natural>,
     custom_unfold_err: Option<lean_types::lean::exception::Exception>,
     /// What Meta's `inferType` throws where a native `simp` run's inference failed.
     exception: Option<MetaException>,
@@ -5202,7 +5201,7 @@ fn finish_native(chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>, prev: Opt
         .flatten();
     use slean_meta_arena::ArenaCtx as _;
     NATIVE_READS.with(|r| r.set(chk.ctx.recorded_reads()));
-    NATIVE_NGEN.with(|c| c.set(chk.ctx.mctx().ngen.idx));
+    NATIVE_NGEN.set(chk.ctx.mctx().ngen.idx.clone());
     stash_native_effects(chk, counts);
 }
 
@@ -5408,10 +5407,10 @@ fn apply_write_back(m: &mut MetaM<'_>, def_eq_pair: Option<(&Expr, &Expr)>, wb: 
 /// Meta's name generator past the names the engine took (`mkFreshFVarId`, `mkFreshExprMVar`):
 /// Lean keeps them whatever the answer, a failed `checkpointDefEq` restoring no name generator
 /// (`Core.restore`).
-fn advance_ngen(m: &mut MetaM<'_>, idx: u64) {
+fn advance_ngen(m: &mut MetaM<'_>, idx: Natural) {
     if idx > current_ngen(m).1 {
         m.inner_mut().state().update(|s| {
-            let g = s.ngen().clone().with_idx(lean_obj::Nat::from_u64(idx));
+            let g = s.ngen().clone().with_idx((&idx).into());
             s.with_ngen(g)
         });
     }
@@ -5419,7 +5418,7 @@ fn advance_ngen(m: &mut MetaM<'_>, idx: u64) {
 
 thread_local! {
     /// The name generator's index after the last promoted question ([`advance_ngen`]).
-    static NATIVE_NGEN: Cell<u64> = const { Cell::new(0) };
+    static NATIVE_NGEN: RefCell<Natural> = const { RefCell::new(Natural::ZERO) };
     /// What the last question wrote into Meta's state however it ended ([`Want::Aux`]).
     static NATIVE_WRITTEN: Cell<Option<Box<WriteBack>>> = const { Cell::new(None) };
 }
@@ -5583,7 +5582,7 @@ fn write_back(
         instance_typed,
         postponed,
         waiting_lost: a.waiting_lost,
-        ngen: a.ngen.idx,
+        ngen: a.ngen.idx.clone(),
     })
 }
 
@@ -5664,15 +5663,12 @@ fn mentions_any(
 }
 
 /// Meta's name generator (`Core.State.ngen`): its prefix and next index.
-fn current_ngen(m: &MetaM<'_>) -> (Name, u64) {
+fn current_ngen(m: &MetaM<'_>) -> (Name, Natural) {
     use lean_types::init::meta_types::{NameGenerator, NameGeneratorApi as _};
     m.inner().with_state(|s| {
         let g = s.as_obj().ctor().expect("Core.State").field(2).clone();
         let g = NameGenerator::from_obj(g);
-        (
-            g.name_prefix().clone(),
-            g.idx().to_u64().unwrap_or(u64::MAX),
-        )
+        (g.name_prefix().clone(), g.idx().into())
     })
 }
 
@@ -5985,7 +5981,7 @@ fn shadow_at(
     input: &Expr,
     want: Want<'_>,
     mctx: Option<lean_types::lean::metavar_context::MetavarContext>,
-    ngen: Option<(Name, u64)>,
+    ngen: Option<(Name, Natural)>,
 ) -> Promotion {
     use lean_types::lean::meta::basic::ContextApi as _;
     // A custom `canUnfold?` predicate is a Lean closure in `MetaM`: the checker cannot ask it.
@@ -6711,7 +6707,7 @@ thread_local! {
 
 slean_base::noted! {
     /// Noted before an evaluation (`slean_base::scoped`).
-    pub(crate) fn note { depth: cell(DEPTH), rerun: cell(DIAGNOSTICS_RERUN), effects: none(NATIVE_EFFECTS), generator: cell(NATIVE_NGEN), reads: cell(NATIVE_READS), written: empty(NATIVE_WRITTEN) }
+    pub(crate) fn note { depth: cell(DEPTH), rerun: cell(DIAGNOSTICS_RERUN), effects: none(NATIVE_EFFECTS), generator: copied(NATIVE_NGEN), reads: cell(NATIVE_READS), written: empty(NATIVE_WRITTEN) }
 }
 
 /// Runs `f`, `mkUnfoldAxiomsNote`'s `isDefEq` again under `withSetOption diagnostics true` (to
@@ -6827,7 +6823,7 @@ fn shadow_question<'t>(
     want: Want<'_>,
     (lctx, local_insts): (&lean_types::lean::local_context::LocalContext, &[Expr]),
     mctx: &lean_types::lean::metavar_context::MetavarContext,
-    ngen: Option<(Name, u64)>,
+    ngen: Option<(Name, Natural)>,
     timed: bool,
 ) -> Outcome {
     let t0 = timed.then(std::time::Instant::now);

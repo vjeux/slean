@@ -957,7 +957,10 @@ mod tests {
             [],
             [],
         );
-        mctx.ngen = NameGen { prefix, idx: 10 };
+        mctx.ngen = NameGen {
+            prefix,
+            idx: 10u64.into(),
+        };
         chk.ctx.0 = mctx;
         // Under max/imax, assignable mvars must not be assigned.
         assert_eq!(dec_level(&mut chk, max_uv).unwrap(), None);
@@ -1008,7 +1011,10 @@ mod tests {
             [],
             [],
         );
-        mctx.ngen = NameGen { prefix, idx: 10 };
+        mctx.ngen = NameGen {
+            prefix,
+            idx: 10u64.into(),
+        };
         chk.ctx.0 = mctx;
         // Contradictory postponed constraint (`max ?u ?v =?= u` then `?u := u + 1`, `?v := 0`)
         // must fail `checkpointDefEq` and roll back both assignments and `postponed`.
@@ -1073,7 +1079,10 @@ mod tests {
             std::iter::empty(),
             std::iter::empty(),
         );
-        chk.ctx.mctx.ngen = NameGen { prefix, idx: 1 };
+        chk.ctx.mctx.ngen = NameGen {
+            prefix,
+            idx: 1u64.into(),
+        };
         // 1. Postponed constraint records Enter -> Stuck -> Exit(Some(true)).
         let mut tr = Vec::new();
         let ok = is_level_def_eq_traced(&mut chk, lp, max_uv, Some(&mut tr)).unwrap();

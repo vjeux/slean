@@ -213,7 +213,7 @@ fn in_lean<T>(
         }
         lean.as_mut().map_or(Ok(()), |l| l.file(sm.meta_m()))
     });
-    re.advance_ngen(chk.ctx.arena.ngen.idx);
+    re.advance_ngen(&chk.ctx.arena.ngen.idx);
     // Its Meta questions start sessions of their own, `Meta.check` and the elaborator the ported
     // code (`DEPTH`). spec 044 FR3: both counts are lowered when it returns or unwinds; left raised,
     // they made every later call on the thread, another session's included, take that path.
@@ -467,10 +467,10 @@ impl Reentry {
     }
 
     /// The name generator's index.
-    fn ngen(&self) -> u64 {
+    fn ngen(&self) -> slean_term::Natural {
         use lean_types::init::meta_types::NameGeneratorApi as _;
         use lean_types::lean::core_m::StateApi as _;
-        self.core_st.get().ngen().idx().to_u64().unwrap_or(u64::MAX)
+        self.core_st.get().ngen().idx().into()
     }
 
     /// The name generator past `idx` (the names the engine took).
@@ -490,12 +490,12 @@ impl Reentry {
         }
     }
 
-    fn advance_ngen(&self, idx: u64) {
+    fn advance_ngen(&self, idx: &slean_term::Natural) {
         use lean_types::init::meta_types::NameGeneratorApi as _;
         use lean_types::lean::core_m::StateApi as _;
-        if idx > self.ngen() {
+        if *idx > self.ngen() {
             self.core_st.modify(|s| {
-                let g = s.ngen().clone().with_idx(lean_obj::Nat::from_u64(idx));
+                let g = s.ngen().clone().with_idx(idx.into());
                 s.with_ngen(g)
             });
         }

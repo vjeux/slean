@@ -385,9 +385,9 @@ impl slean_meta_arena::simp_arith::ArithHost for MetaCtx<'_> {
         if i & FOREIGN_FVAR == 0 {
             // A variable the engine opened for a binder: the name Meta's `mkFreshFVarId` gives it.
             use slean_meta_arena::ArenaCtx as _;
-            let idx = *chk.ctx.mctx().fvar_ngen.get(&i)?;
+            let idx = chk.ctx.mctx().fvar_ngen.get(&i)?;
             let prefix = chk.ctx.name_obj(&chk.st, chk.ctx.arena.ngen.prefix);
-            let n = Name::num(prefix, lean_obj::Nat::from_u64(idx));
+            let n = Name::num(prefix, idx.into());
             return Some(chk.ctx.name_id(&mut chk.st, &n));
         }
         let o = chk
@@ -1957,7 +1957,7 @@ fn run(sm: &mut crate::simp::runtime::SimpM<'_>, e: &Expr, before: Before, entry
                     let prefix = chk.ctx.name_id(&mut chk.st, before.ngen.name_prefix());
                     chk.ctx.arena.ngen = slean_meta_arena::NameGen {
                         prefix,
-                        idx: before.ngen.idx().to_u64().unwrap_or(0),
+                        idx: before.ngen.idx().into(),
                     };
                 }
                 let mut s =
@@ -2358,7 +2358,7 @@ fn origins_of(
             let Some(idx) = s.local_origin_name(o) else {
                 return Err("promotion: a local hypothesis's theorem of an unnamed variable");
             };
-            let n = Name::num(prefix.clone(), lean_obj::Nat::from_u64(idx));
+            let n = Name::num(prefix.clone(), idx.into());
             out.push(Origin::fvar(lean_types::lean::expr::FVarId::mk(n)));
         } else {
             out.push(seed(chk).origins[o.0 as usize].clone());

@@ -26,7 +26,7 @@ use slean_base::hash::table::{FxHashMap, by_key};
 use slean_base::name;
 use slean_base::names::NameLit;
 use slean_kernel::walk::{self, Walk};
-use slean_term::{ExprId, ExprView, LevelId, NameId, Terms as _, TermsMut as _};
+use slean_term::{ExprId, ExprView, LevelId, NameId, Natural, Terms as _, TermsMut as _};
 
 /// `Simp.Config`'s fields (`src/Init/MetaTypes.lean`).
 #[derive(Clone, Copy, Debug)]
@@ -731,7 +731,7 @@ pub struct Simp {
     overlay: crate::discr::Overlay,
     /// The index of each local origin's variable's name in Meta's generator (none for a variable
     /// that takes none), and the variable.
-    local_origins: Vec<(Option<u64>, ExprId)>,
+    local_origins: Vec<(Option<Natural>, ExprId)>,
 
     /// The methods' discharger is `dischargeDefault?` (another one is Lean's to run,
     /// [`SimpHost::simp_methods_discharge`]).
@@ -804,9 +804,9 @@ impl Simp {
 
     /// The index in Meta's name generator of the name of the variable whose theorem has the local
     /// origin `o` (`.fvar x`), when it has one.
-    pub fn local_origin_name(&self, o: OriginRef) -> Option<u64> {
+    pub fn local_origin_name(&self, o: OriginRef) -> Option<&Natural> {
         let k = (o.0 & !LOCAL_ORIGIN) as usize;
-        self.local_origins.get(k).and_then(|&(n, _)| n)
+        self.local_origins.get(k).and_then(|(n, _)| n.as_ref())
     }
 
     /// The variable whose theorem has the local origin `o` (`.fvar x`).

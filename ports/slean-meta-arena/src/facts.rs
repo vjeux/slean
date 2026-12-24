@@ -307,7 +307,7 @@ impl<C: ReduceCtx> Checker<'_, C> {
             return Some(0);
         };
         let (i1, m1, _) = self.ctx.name_counter()?;
-        let taken = i1.saturating_sub(i0);
+        let taken = i1.wrapping_sub(i0);
         if taken == 0 {
             return Some(0);
         }

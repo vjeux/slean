@@ -1077,7 +1077,7 @@ pub struct MCtx {
     /// The index in Meta's name generator of the name of each variable the engine opened for a
     /// binder through `simp`'s `withLocalDecl`, by its number: Meta's `FVarId` is the generator's
     /// prefix with it.
-    pub fvar_ngen: FxHashMap<u32, u64>,
+    pub fvar_ngen: FxHashMap<u32, Natural>,
     pub(crate) nat_values: NatValues,
 }
 
@@ -1129,13 +1129,13 @@ pub(crate) fn lean_miss<C: ArenaCtx, T>(
     f: impl FnOnce(&mut Checker<'_, C>) -> R<T>,
 ) -> R<T> {
     let depth = chk.ctx.mctx().miss_depth;
-    let idx = chk.ctx.mctx().ngen.idx;
+    let (idx, ..) = chk.ctx.mctx().name_counter();
     chk.ctx.mctx_mut().miss_depth = depth + 1;
     let r = f(chk);
     let m = chk.ctx.mctx_mut();
     m.miss_depth = depth;
     if depth == 0 {
-        m.miss_names += m.ngen.idx - idx;
+        m.miss_names += m.name_counter().0.wrapping_sub(idx);
     }
     r
 }
@@ -1166,12 +1166,12 @@ pub fn unnamed<'a, C: ArenaCtx, T>(
 }
 
 /// Meta's `NameGenerator`: `_uniq.N` names in `mkFreshId` order.
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Debug, Default)]
 pub struct NameGen {
     /// `namePrefix`
     pub prefix: NameId,
-    /// `idx`: the next name's number.
-    pub idx: u64,
+    /// `idx`: the next name's number, of any size, as Lean's.
+    pub idx: Natural,
 }
 
 /// Persistent node in an [`MCtx`] snapshot version tree: each edge stores only the trail delta
@@ -2002,20 +2002,27 @@ impl MCtx {
         self.forget_created(frozen.created);
     }
 
-    /// A fresh name from the generator (`mkFreshId`).
-    pub fn fresh_name(&mut self, st: &mut slean_term::Local<'_>) -> NameId {
-        let n = st.mk_name_num(self.ngen.prefix, self.ngen.idx);
-        name_site(self.ngen.idx);
-        self.ngen.idx += 1;
-        n
+    /// Takes the generator's next `n` names, and answers the number of the first. The number only goes up, so that no name
+    /// is given twice.
+    fn take_names(&mut self, n: u32) -> Natural {
+        let next = &self.ngen.idx + Natural::from(n);
+        let first = std::mem::replace(&mut self.ngen.idx, next);
+        name_site(&first, n);
+        first
     }
 
-    /// The generator's index, the names the outermost misses of Meta's caches took so far
-    /// ([`lean_miss`]), and whether names taken now count for a replay (outside such a miss and
-    /// outside a computation Meta does not make): [`crate::ctx::ReduceCtx::name_counter`].
+    /// A fresh name from the generator (`mkFreshId`).
+    pub fn fresh_name(&mut self, st: &mut slean_term::Local<'_>) -> NameId {
+        let i = self.take_names(1);
+        st.mk_name_num_of(self.ngen.prefix, &i)
+    }
+
+    /// The generator's index modulo `2^64` (how many names were taken since is right by it), the names the outermost
+    /// misses of Meta's caches took so far ([`lean_miss`]), and whether names taken now count for a replay (outside such
+    /// a miss and outside a computation Meta does not make): [`crate::ctx::ReduceCtx::name_counter`].
     pub fn name_counter(&self) -> (u64, u64, bool) {
         (
-            self.ngen.idx,
+            self.ngen.idx.low_u64(),
             self.miss_names,
             self.miss_depth == 0 && self.silent == 0,
         )
@@ -2039,18 +2046,16 @@ impl MCtx {
 
     /// The index of the name [`MCtx::skip_name`] takes next (Meta's name is the generator's
     /// prefix with it), none when names are not taken (`silent`).
-    pub fn next_name_idx(&self) -> Option<u64> {
-        (self.silent == 0).then_some(self.ngen.idx)
+    pub fn next_name_idx(&self) -> Option<Natural> {
+        (self.silent == 0).then(|| self.ngen.idx.clone())
     }
 
     /// The name `mkFreshFVarId` takes from the generator for a free variable the checker numbers
     /// itself: the names after it are Meta's.
     pub fn skip_name(&mut self) {
-        if self.silent > 0 {
-            return;
+        if self.silent == 0 {
+            self.take_names(1);
         }
-        name_site(self.ngen.idx);
-        self.ngen.idx += 1;
     }
 
     /// `mkAuxMVar lctx ty numScopeArgs`: a natural metavariable at the current depth.
@@ -2125,19 +2130,14 @@ impl MCtx {
     pub(crate) fn mk_fresh_level_mvar_in(&mut self, st: &mut slean_term::Local<'_>) -> LevelId {
         let (prefix, depth) = (self.ngen.prefix, self.depth);
         let idx = self.reserve_names(1);
-        self.mk_reserved_level_mvar_in(st, prefix, idx, depth)
+        self.mk_reserved_level_mvar_in(st, prefix, &idx, depth)
     }
 
     /// Takes `n` names from the generator for universe metavariables made later
     /// ([`MCtx::mk_reserved_level_mvar_in`]): the names after them are the ones Meta's take, as if
     /// the metavariables were made now. Answers the first name's index.
-    pub fn reserve_names(&mut self, n: u32) -> u64 {
-        let base = self.ngen.idx;
-        for i in 0..u64::from(n) {
-            name_site(base + i);
-        }
-        self.ngen.idx += u64::from(n);
-        base
+    pub fn reserve_names(&mut self, n: u32) -> Natural {
+        self.take_names(n)
     }
 
     /// `mkFreshLevelMVar` under a name [`MCtx::reserve_names`] took (the generator's `prefix`
@@ -2146,10 +2146,10 @@ impl MCtx {
         &mut self,
         st: &mut slean_term::Local<'_>,
         prefix: NameId,
-        idx: u64,
+        idx: &Natural,
         depth: u32,
     ) -> LevelId {
-        let n = st.mk_name_num(prefix, idx);
+        let n = st.mk_name_num_of(prefix, idx);
         let level = st.mk_level_mvar(n);
         self.created_levels.push(self.lmvars.len() as u32);
         self.by_level.insert(level, self.lmvars.len());
@@ -2936,8 +2936,8 @@ pub(crate) fn inst_if_mvar_app<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId)
     e
 }
 
-/// LOCAL debugging aid: when tracing, the engine frames that took name `idx`.
-fn name_site(idx: u64) {
+/// LOCAL debugging aid: when tracing, the engine frames that took `n` names from `first` on.
+fn name_site(first: &Natural, n: u32) {
     if !tracing() {
         return;
     }
@@ -2954,7 +2954,7 @@ fn name_site(idx: u64) {
         })
         .take(3)
         .collect();
-    trace(|| format!("  NAME {idx} at {}", frames.join(" < ")));
+    trace(|| format!("  NAME {first} (of {n}) at {}", frames.join(" < ")));
 }
 
 /// [`ArenaCtx::synth_pending`]'s default: declined whenever Lean would run a resolution (the
@@ -3002,24 +3002,33 @@ mod tests {
         let base = slean_term::Store::new().freeze();
         let mut st = base.local();
         let prefix = st.mk_name_from_dotted("_uniq");
-        let ctx = || {
-            let mut a = MCtx::new(2, 2, Vec::new(), Vec::new(), [], []);
-            a.ngen = NameGen { prefix, idx: 7 };
-            a
-        };
-        let mut eager = ctx();
-        let made: Vec<LevelId> = (0..3)
-            .map(|_| eager.mk_fresh_level_mvar_in(&mut st))
-            .collect();
-        let mut lazy = ctx();
-        let first = lazy.reserve_names(3);
-        assert_eq!((first, lazy.ngen.idx), (7, eager.ngen.idx));
-        // The second candidate level only, made after the names were taken.
-        let l = lazy.mk_reserved_level_mvar_in(&mut st, prefix, first + 1, 2);
-        assert_eq!(l, made[1]);
-        assert_eq!(lazy.level_depth(l), Some(2));
-        assert!(lazy.level_value(l).is_none());
-        assert_eq!(lazy.created_lmvars().count(), 1);
+        // (the generator's number has no limit: the second name of the last is `2^64`'s)
+        for start in [7, u64::MAX] {
+            let ctx = || {
+                let mut a = MCtx::new(2, 2, Vec::new(), Vec::new(), [], []);
+                let idx = start.into();
+                a.ngen = NameGen { prefix, idx };
+                a
+            };
+            let mut eager = ctx();
+            let made: Vec<LevelId> = (0..3)
+                .map(|_| eager.mk_fresh_level_mvar_in(&mut st))
+                .collect();
+            assert_ne!(made[0], made[1]);
+            let mut lazy = ctx();
+            let first = lazy.reserve_names(3);
+            assert_eq!(
+                (&first, lazy.ngen.idx.clone()),
+                (&start.into(), eager.ngen.idx)
+            );
+            // The second candidate level only, made after the names were taken.
+            let second = first + Natural::ONE;
+            let l = lazy.mk_reserved_level_mvar_in(&mut st, prefix, &second, 2);
+            assert_eq!(l, made[1]);
+            assert_eq!(lazy.level_depth(l), Some(2));
+            assert!(lazy.level_value(l).is_none());
+            assert_eq!(lazy.created_lmvars().count(), 1);
+        }
     }
 
     /// spec 027 FR22: the names `Checker::ensure` is done with are a set of bits by id, the base
@@ -3085,7 +3094,10 @@ mod tests {
         let mut st = base.local();
         let prefix = st.mk_name_from_dotted("_uniq");
         let mut a = MCtx::new(0, 0, Vec::new(), Vec::new(), [], []);
-        a.ngen = NameGen { prefix, idx: 1 };
+        a.ngen = NameGen {
+            prefix,
+            idx: 1u64.into(),
+        };
         let ty = st.mk_sort(LevelId::ZERO);
         let lctx = Lctx::default();
         let m1 = a.mk_fresh_expr_mvar_in(&mut st, ty, MVarKind::Natural, lctx.clone(), 0);
@@ -3113,7 +3125,10 @@ mod tests {
             let mut st = base.local();
             let prefix = st.mk_name_from_dotted("_uniq");
             let mut a = MCtx::new(0, 0, Vec::new(), Vec::new(), [], []);
-            a.ngen = NameGen { prefix, idx: 1 };
+            a.ngen = NameGen {
+                prefix,
+                idx: 1u64.into(),
+            };
             let ty = st.mk_sort(LevelId::ZERO);
             let lctx = Lctx::default();
             let mut mk = |a: &mut MCtx| {
@@ -3139,7 +3154,7 @@ mod tests {
             a.assign(m3, ty);
             a.restore(&snap);
             assert_eq!((a.value(m2), a.value(m3)), (Some(m3), None));
-            let idx = a.ngen.idx;
+            let idx = a.ngen.idx.clone();
             a.thaw(frozen);
             assert_eq!((a.value(outer[0]), a.value(m2)), (Some(ty), None));
             assert_eq!(a.engine_assigned(), &outer[..]);
@@ -3162,7 +3177,10 @@ mod tests {
         let mut st = base.local();
         let prefix = st.mk_name_from_dotted("_uniq");
         let mut a = MCtx::new(0, 0, Vec::new(), Vec::new(), [], []);
-        a.ngen = NameGen { prefix, idx: 1 };
+        a.ngen = NameGen {
+            prefix,
+            idx: 1u64.into(),
+        };
         let ty = st.mk_sort(LevelId::ZERO);
         let lctx = Lctx::default();
         let root_snap = a.snapshot();
@@ -3223,7 +3241,10 @@ mod tests {
         let ty = st.mk_sort(LevelId::ZERO);
         let lctx = Lctx::default();
         let mut a = MCtx::new(0, 0, Vec::new(), Vec::new(), [], []);
-        a.ngen = NameGen { prefix, idx: 1 };
+        a.ngen = NameGen {
+            prefix,
+            idx: 1u64.into(),
+        };
         let mut mk =
             |a: &mut MCtx| a.mk_fresh_expr_mvar_in(&mut st, ty, MVarKind::Natural, lctx.clone(), 0);
         let (m, n, k) = (mk(&mut a), mk(&mut a), mk(&mut a));
@@ -3266,7 +3287,10 @@ mod tests {
             b.reduction_generation(),
             "two contexts"
         );
-        a.ngen = NameGen { prefix, idx: 1 };
+        a.ngen = NameGen {
+            prefix,
+            idx: 1u64.into(),
+        };
         let mut mk =
             |a: &mut MCtx| a.mk_fresh_expr_mvar_in(&mut st, ty, MVarKind::Natural, lctx.clone(), 0);
         let (m, n, k) = (mk(&mut a), mk(&mut a), mk(&mut a));
@@ -3315,7 +3339,10 @@ mod tests {
         let found = st.mk_name_from_dotted("_uniq.99");
         let found = st.mk_mvar(found);
         let mut a = MCtx::new(0, 0, Vec::new(), Vec::new(), [], []);
-        a.ngen = NameGen { prefix, idx: 1 };
+        a.ngen = NameGen {
+            prefix,
+            idx: 1u64.into(),
+        };
         let mut mk =
             |a: &mut MCtx| a.mk_fresh_expr_mvar_in(&mut st, ty, MVarKind::Natural, lctx.clone(), 0);
         let (m, n, k) = (mk(&mut a), mk(&mut a), mk(&mut a));
@@ -3363,7 +3390,10 @@ mod tests {
         let ty = st.mk_sort(LevelId::ZERO);
         let lctx = Lctx::default();
         let mut a = MCtx::new(0, 0, Vec::new(), Vec::new(), [], []);
-        a.ngen = NameGen { prefix, idx: 1 };
+        a.ngen = NameGen {
+            prefix,
+            idx: 1u64.into(),
+        };
         let outer =
             a.mk_fresh_expr_mvar_in(&mut st, ty, MVarKind::SyntheticOpaque, lctx.clone(), 0);
         a.depth = 1;
