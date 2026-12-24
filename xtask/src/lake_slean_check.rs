@@ -9544,13 +9544,14 @@ fn toolchain_at(from: &Path, to: &Path) -> std::io::Result<()> {
 }
 
 /// Step 92 (spec 031 FR126): the program of a package that imports Lean starts after every build of
-/// it, as stock Lake's does: it needs two libraries of slean's to start, its shim beside it and the
-/// toolchain's `libleanshared`, where stock Lean's needs none. Two checkouts share an artifact cache:
+/// it, as stock Lake's does: it needs the toolchain's `libleanshared` to start, and where that's not within it, on macOS and
+/// Windows, its shim beside it (spec 035 FR10), where stock Lean's needs none. Two checkouts share an artifact cache:
 /// with neither setting of it, restored by such a build from one saved with
 /// `LAKE_ARTIFACT_CACHE=true`, and in a package that turns the cache on itself; and what a program
 /// needs goes: its shim from the cache (as from an entry that never had it), its shim from beside
 /// it, the toolchain that linked it. What the program printed, or did not start for, and a build
-/// that linked it again when it had all it needs.
+/// that linked it again when it had all it needs. On Linux a copy of the program alone, elsewhere, prints the same once the
+/// package's `.lake` is gone, as stock Lean's does: a package may copy what it builds (Veil runs its model checkers so).
 ///
 /// Red first: the cache held the program alone, and a program was up to date when it was there:
 /// "error while loading shared libraries: SleanExeShim_….so" (and "libleanshared.so") after a
@@ -9573,6 +9574,8 @@ fn programs_start(
     }
     use Do::*;
     const SET: Option<&str> = Some("true");
+    /// Whether a program has its shim within it.
+    const WITHIN: bool = cfg!(target_os = "linux");
     let cases: [(&str, &str, &[Do]); 6] = [
         (
             "neither setting",
@@ -9633,8 +9636,12 @@ fn programs_start(
             .map(|f| f.path())
             .collect()
     };
+    let loses_shims = |steps: &[Do]| steps.iter().any(|step| matches!(step, LoseShims(_)));
     let mut wrong = Vec::new();
     for (what, setting, steps) in cases {
+        if WITHIN && loses_shims(steps) {
+            continue;
+        }
         for side in ["slean", "stock"] {
             let base = scratch.join(side);
             let _ = std::fs::remove_dir_all(&base);
@@ -9696,14 +9703,35 @@ fn programs_start(
                 let build = run_in(&checkout, &lake, &["build"], &env)?;
                 let bin = checkout.join(".lake/build/bin");
                 let program = bin.join(format!("w{}", std::env::consts::EXE_SUFFIX));
-                let ran = Command::new(&program)
-                    .env_remove("LD_LIBRARY_PATH")
-                    .output()
-                    .map_err(|e| format!("{}: {e}", program.display()));
-                let printed = ran.map_or_else(
-                    |e| e,
-                    |o| String::from_utf8_lossy(&[o.stdout, o.stderr].concat()).into_owned(),
-                );
+                let prints = |program: &Path| {
+                    let ran = Command::new(program)
+                        .env_remove("LD_LIBRARY_PATH")
+                        .output()
+                        .map_err(|e| format!("{}: {e}", program.display()));
+                    ran.map_or_else(
+                        |e| e,
+                        |o| String::from_utf8_lossy(&[o.stdout, o.stderr].concat()).into_owned(),
+                    )
+                };
+                let printed = prints(&program);
+                if WITHIN && program.is_file() {
+                    let alone = base.join("alone");
+                    let (its, away) = (checkout.join(".lake"), checkout.join(".lake-away"));
+                    let io = |e: std::io::Error| format!("{}: {e}", alone.display());
+                    let _ = std::fs::remove_dir_all(&alone);
+                    std::fs::create_dir_all(&alone).map_err(io)?;
+                    let copy = alone.join("copy");
+                    crate::util::copy_program(&program, &copy).map_err(io)?;
+                    std::fs::rename(&its, &away).map_err(io)?;
+                    let copied = prints(&copy);
+                    std::fs::rename(&away, &its).map_err(io)?;
+                    if copied != printed {
+                        wrong.push(format!(
+                            "{what}, step {}: a copy of {side}'s program says {copied:?}, the program {printed:?}",
+                            i + 1
+                        ));
+                    }
+                }
                 if build.code != 0 || printed != "seen 2\n" {
                     wrong.push(format!(
                         "{what}, step {}: {side}'s build exits {}, its program says {printed:?}",
@@ -9712,7 +9740,7 @@ fn programs_start(
                     ));
                 } else if side == "slean" {
                     let linked = build.out.contains("Built w:exe");
-                    if linked != links || shims(&bin).is_empty() {
+                    if linked != links || shims(&bin).is_empty() != WITHIN {
                         wrong.push(format!(
                             "{what}, step {}: slean's build {} the program, {} shim(s) beside it:\n{}",
                             i + 1,

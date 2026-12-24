@@ -29,8 +29,8 @@ const LEFT: &str = ": only after the older slean";
 /// What `SLEAN_PACK=0` was called in sleans up to 1.6: a build of theirs without it leaves `.slean` files.
 const OLDER_SWITCH: [(&str, &str); 1] = [("SLEAN_OLEAN", "1")];
 
-/// The code of its own that a program runs in place of Lean's modules' (spec 035 FR10), beside it, and called after what
-/// it was made of: an older slean's stays there, and the program loads this one's.
+/// The code of its own that a program runs in place of Lean's modules' (spec 035 FR10), where that's a library beside it, called after
+/// what it was made of: an older slean's stays there, and the program loads this one's, or has it within it.
 const OLD_SHIM: &str = "/bin/SleanExeShim_";
 
 /// What builds in one copy of a package made.

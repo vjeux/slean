@@ -8,7 +8,8 @@
 //! symbol, and one with a library that is linked against `libleanshared` itself. Lean's
 //! compiler lets user code call compiled-only functions of Lean's modules (specializations, private
 //! helpers) that slean's Rust ports never define: those come from the program's shim, compiled from
-//! the toolchain's IR for this link ([`crate::jit::shim`]), which the executable needs beside it.
+//! the toolchain's IR for this link ([`crate::jit::shim`]): on Linux it's within the program, and else a library that the
+//! executable needs beside it.
 
 /// What a command of the C compiler's says.
 mod driver;
@@ -109,6 +110,9 @@ fn static_symbols(lib_dir: &Path) -> Result<Arc<FxSet<String>>, String> {
     Ok(all)
 }
 
+/// Whether a program has its shim within it: its link gets the shim's objects. (On other systems it's a library beside the program.)
+const WITHIN: bool = cfg!(target_os = "linux");
+
 /// What a link has to say other than it does to make its program on slean's toolchain.
 struct Change {
     /// The static flags' libraries go.
@@ -124,6 +128,10 @@ impl Change {
         if self.not_static {
             drop_empty_groups(&mut args);
         }
+        // (the shim's are objects)
+        if Command::read(&args).ends_in_a_language() {
+            args.extend(["-x", "none"].map(String::from));
+        }
         args.extend_from_slice(&self.more);
         args
     }
@@ -132,10 +140,16 @@ impl Change {
 /// What the link `args` (the C compiler driver's, its response files read) of a program has to say other than it does: nothing,
 /// unless it carries slean's static flags and the program needs what the libraries they name lack; then it's on
 /// `libleanshared` (found with the `-L` that names the toolchain's `lib/lean`, which the executable
-/// keeps as its run path), with the program's shim beside the output when it calls functions the
-/// library lacks. An executable linked against `libleanshared` by its own flags (`leanc
+/// keeps as its run path), with the program's shim when it calls functions the
+/// library lacks: on Linux within the program, whose link gets the objects (in a directory of this link's, `made`), and else beside
+/// the output. An executable linked against `libleanshared` by its own flags (`leanc
 /// -leanshared`, Lean's compile tests) gets the shim it needs too.
-fn change(args: &[String], lib_dir: &Path, symbols: Symbols) -> Result<Option<Change>, String> {
+fn change(
+    args: &[String],
+    lib_dir: &Path,
+    symbols: Symbols,
+    made: &mut Option<Made>,
+) -> Result<Option<Change>, String> {
     let static_flags = args.iter().any(|a| a == STATIC_MARK);
     let shared = lib_dir.join(SHARED);
     let Symbols {
@@ -199,26 +213,38 @@ fn change(args: &[String], lib_dir: &Path, symbols: Symbols) -> Result<Option<Ch
         });
         return Err(each.collect::<Vec<_>>().join("\n"));
     }
-    let mut more = if static_flags {
-        shared_link_flags(&lib_dir.display().to_string(), cfg!(windows))
+    let has = |s: &str| lib.contains(s) || defined.contains(s);
+    let lacks = |s: &String| (s.starts_with("l_") || s.starts_with("initialize_")) && !has(s);
+    let lacks = needed.iter().any(lacks);
+    let exe = Command::read(args).output();
+    let what = exe.display().to_string();
+    let mut more = Vec::new();
+    // (before the library: some compilers' linkers leave out one that nothing before it needs)
+    if lacks && WITHIN {
+        if made.is_none() {
+            *made = Some(Made::new()?);
+        }
+        let dir = made.as_ref().expect("made for it").0.join("shim");
+        let shim = crate::jit::shim::within_a_program(&needed, &what, search, &has, &dir)?;
+        more.extend(shim.iter().map(|object| object.display().to_string()));
+    }
+    if static_flags {
+        more.extend(shared_link_flags(
+            &lib_dir.display().to_string(),
+            cfg!(windows),
+        ));
     } else if cfg!(windows) {
         // `-lleanshared` alone names one of the five import libraries
         let libs = WINDOWS_DLLS.iter().map(|(_, l)| l.to_string());
-        libs.filter(|l| !args.contains(l)).collect()
-    } else {
-        Vec::new()
-    };
-    let has = |s: &str| lib.contains(s) || defined.contains(s);
-    if needed
-        .iter()
-        .any(|s| (s.starts_with("l_") || s.starts_with("initialize_")) && !has(s))
-    {
-        let exe = Command::read(args).output();
+        more.extend(libs.filter(|l| !args.contains(l)));
+    } else if !more.is_empty() {
+        more.push("-lleanshared".to_string());
+    }
+    if lacks && !WITHIN {
         let exe_dir = match exe.parent() {
             Some(d) if !d.as_os_str().is_empty() => d.to_path_buf(),
             _ => PathBuf::from("."),
         };
-        let what = exe.display().to_string();
         // On Windows the shim links against slean's DLLs through their import libraries.
         let link = if cfg!(windows) {
             shared_link_flags(&lib_dir.display().to_string(), true)
@@ -227,14 +253,7 @@ fn change(args: &[String], lib_dir: &Path, symbols: Symbols) -> Result<Option<Ch
         };
         let shim = crate::jit::shim::build_exe_shim(&needed, &what, search, &exe_dir, &has, &link)?;
         if let Some(shim) = shim {
-            if cfg!(target_vendor = "apple") {
-                // ld64 names a library by its install name (`@rpath/<file>`), found beside the
-                // executable (spec 035 FR7).
-                more.extend([
-                    shim.display().to_string(),
-                    "-Wl,-rpath,@loader_path".to_string(),
-                ]);
-            } else if cfg!(windows) {
+            if cfg!(windows) {
                 // (Windows finds the DLL beside the executable)
                 more.push(
                     crate::jit::shim::import_library(&shim)
@@ -242,13 +261,11 @@ fn change(args: &[String], lib_dir: &Path, symbols: Symbols) -> Result<Option<Ch
                         .to_string(),
                 );
             } else {
-                // (compilers of some systems leave out a library that only another library asks for)
+                // ld64 names a library by its install name (`@rpath/<file>`), found beside the
+                // executable (spec 035 FR7).
                 more.extend([
-                    "-Wl,--no-as-needed".to_string(),
-                    "-L".to_string(),
-                    exe_dir.display().to_string(),
-                    format!("-l:{}", shim.file_name().unwrap_or_default().display()),
-                    "-Wl,-rpath,$ORIGIN".to_string(),
+                    shim.display().to_string(),
+                    "-Wl,-rpath,@loader_path".to_string(),
                 ]);
             }
         }
@@ -390,7 +407,7 @@ pub struct Planned {
     pub args: Vec<String>,
     /// Whether some of them were in a response file.
     from_a_file: bool,
-    /// Files of theirs, which go when this goes.
+    /// Files of theirs, the objects of a program's shim among them, which go when this goes.
     made: Option<Made>,
     /// What the link is owed of stock Lean's (spec 035 FR44).
     owed: owed::Owed,
@@ -572,7 +589,7 @@ pub fn planned<E>(
     let owed = owed::Owed::of(cc, &of_objects, (&link, &loaded, &symbols), output)?;
     let change = match library {
         true => None,
-        false => change(&of_objects, &lib_dir, symbols)?,
+        false => change(&of_objects, &lib_dir, symbols, &mut made)?,
     };
     let mut linked = linked.clone();
     owed.put_into(&mut linked, &lib_dir);

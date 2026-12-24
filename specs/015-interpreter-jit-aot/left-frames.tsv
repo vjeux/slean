@@ -13,6 +13,7 @@ slean-base	concurrency::Budget::yielding	Back	drop	apart	around a whole run, or 
 slean-base	fsgate	Closed	drop	apart	around a whole run, or a wait
 slean-base	fsgate::exempt	Restore	drop	noted	the thread-local it puts back is
 slean-base	json	Tree	drop	memory	what is in the value, one after another
+slean-base	natives	Initializing	drop	apart	around an initializer of slean's own library, which runs nothing of a user's
 slean-base	replace	Part	drop	apart	around slean's own work with files
 slean-base	scoped	IfLeft	drop	undone	it says itself what is to be done (`if_left`)
 slean-base	scoped	Pushed	drop	noted	its thread-local is, by the crate that has it: `raise`, `push` and `set` are for noted ones

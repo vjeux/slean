@@ -379,7 +379,8 @@ pub fn build_exe_shim(
         exe_shim_link_args(&file, &init)
     };
     extra.extend(link.iter().cloned());
-    let objects = compile_objects(undefined, what, search_path, has, &name, work.path())?;
+    let of = Place::BesideAProgram;
+    let objects = compile_objects(undefined, what, search_path, has, &name, work.path(), of)?;
     // Linked there, and put beside the program where it's another one than stands there: a program that runs has its shim open, and
     // Windows lets nobody replace that.
     let made = work.path().join(&file);
@@ -448,6 +449,17 @@ fn lacked(
     (of("l_"), of("initialize_"))
 }
 
+/// Where a shim's code is.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Place {
+    /// In slean's `libleanshared`: the toolchain's bundled programs'.
+    InTheLibrary,
+    /// In a library that the program needs beside it.
+    BesideAProgram,
+    /// In the program, which tells `libleanshared` of it as it starts (`slean_note_shim`).
+    WithinAProgram,
+}
+
 /// The object files, in `dir`, of the shim module `name` of the imports `undefined` that a process
 /// with the symbols `has` accepts lacks: each lacked function and its callees the process lacks
 /// compiled from the IR on `search_path`, and each module whose initializer it lacks compiled
@@ -460,6 +472,7 @@ pub fn compile_objects(
     has: &dyn Fn(&str) -> bool,
     name: &Name,
     dir: &Path,
+    place: Place,
 ) -> Result<Vec<PathBuf>, String> {
     let (wanted, inits) = lacked(undefined, has);
     let roots = searched_modules(undefined, &wanted, search_path);
@@ -485,6 +498,8 @@ pub fn compile_objects(
             "{what}: imports {wanted:?}, none of them the toolchain's"
         ));
     }
+    let within = place == Place::WithinAProgram;
+    let early = within.then(|| early_constants(&env, &decls));
     let mut mods: Vec<Arc<ModuleInfo>> = initialized.into_iter().map(Arc::new).collect();
     mods.push(Arc::new(ModuleInfo {
         name: name.clone(),
@@ -498,7 +513,39 @@ pub fn compile_objects(
     }));
     let env: Arc<dyn JitEnv> = Arc::new(env);
     let jobs = slean_base::concurrency::budget();
-    super::aot::compile_modules(env, &mods, dir, jobs).map(|(objs, _)| objs)
+    let compiled = super::aot::compile_modules(env, &mods, dir, jobs, early.as_deref());
+    compiled.map(|(objs, _)| objs)
+}
+
+/// Those of a shim's declarations `decls` that are constants of a module of `Init` or `Std`. (A program that imports nothing of `Lean`
+/// initializes these two alone. A closed term is computed where it's used first.)
+fn early_constants(env: &FileEnv, decls: &[Name]) -> Vec<Name> {
+    let of_init_or_std = |f: &Name| {
+        let module = env.declared_by(f);
+        let package = module.and_then(|m| m.parts().next()?.as_str().map(str::to_string));
+        package.is_some_and(|p| p == "Init" || p == "Std")
+    };
+    let is_constant = |f: &Name| {
+        let d = JitEnv::signature(env, f);
+        d.is_some_and(|d| d.params().is_empty()) && !JitEnv::is_closed_term(env, f)
+    };
+    let early = decls.iter().filter(|f| is_constant(f) && of_init_or_std(f));
+    early.cloned().collect()
+}
+
+/// spec 035 FR10, on Linux: the object files, in `dir`, of the shim of a program whose objects import the symbols `undefined` (`what`
+/// names it in errors): the program is linked with them. (`has`: what slean's `libleanshared` and the program have.) Its module's name
+/// has a number in it, which none of a file has: so its initializer has a symbol of its own.
+pub fn within_a_program(
+    undefined: &[String],
+    what: &str,
+    search_path: &[PathBuf],
+    has: &dyn Fn(&str) -> bool,
+    dir: &Path,
+) -> Result<Vec<PathBuf>, String> {
+    let name = Name::anonymous().str(EXE_SHIM).num(0);
+    let within = Place::WithinAProgram;
+    compile_objects(undefined, what, search_path, has, &name, dir, within)
 }
 
 /// Where the IR of a shim comes from: the `lib/lean` of the toolchain whose library this process has
