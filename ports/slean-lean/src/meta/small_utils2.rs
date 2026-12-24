@@ -100,7 +100,6 @@ pub fn match_check_goal_type(
 }
 
 /// The compiled entries.
-
 pub mod exports {
     use super::*;
     use lean_types::Prod;

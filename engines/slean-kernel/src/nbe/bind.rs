@@ -11,7 +11,7 @@ use smallvec::SmallVec;
 use super::Stranger;
 use super::Vk;
 use super::value::*;
-use crate::error::R;
+use crate::error::{Detail, Kind, R};
 
 /// What each variable of a chain of binders stands for ([`Vk::replace`]).
 #[derive(Clone)]
@@ -348,8 +348,8 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         );
         if !infer_only {
             let s = self.check_v(d)?;
-            if let Err(err) = self.ensure_sort(s) {
-                return self.type_expected_value(err, d);
+            if self.ensure_sort(s)?.is_none() {
+                return self.type_expected(d);
             }
         }
         let y = self.open_local(d, V::NONE);
@@ -396,8 +396,8 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
             let d = self.eval(t, env, sub)?;
             if !infer_only {
                 let s = self.check_v(d)?;
-                if let Err(err) = self.ensure_sort(s) {
-                    return self.type_expected_value(err, d);
+                if self.ensure_sort(s)?.is_none() {
+                    return self.type_expected(d);
                 }
             }
             let x = self.open_binder_var(e, d);
@@ -491,9 +491,9 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         } else {
             self.check_v(t)?
         };
-        match self.ensure_sort(s) {
-            Ok(u) => Ok(u),
-            Err(err) => self.type_expected_value(err, t),
+        match self.ensure_sort(s)? {
+            Some(u) => Ok(u),
+            None => self.type_expected(t),
         }
     }
 
@@ -525,16 +525,15 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
             let vv = self.eval(val, env, sub)?;
             if !infer_only {
                 let s = self.check_v(tv)?;
-                if let Err(err) = self.ensure_sort(s) {
-                    return self.type_expected_value(err, tv);
+                if self.ensure_sort(s)?.is_none() {
+                    return self.type_expected(tv);
                 }
                 let vt = self.check_v(vv)?;
                 if vt != tv && !self.def_eq(vt, tv)? {
-                    let msg = format!("let-declaration type mismatch '{}'", self.name_str(name));
-                    return self.query_reject(&msg, |k, rb| {
+                    return self.reject_as(Kind::LetTypeMismatch, |k, rb| {
                         let given = k.term_of(vt, rb)?;
                         let expected = k.term_of(tv, rb)?;
-                        Ok(crate::error::Detail::LetTypeMismatch(name, given, expected))
+                        Ok(Detail::LetTypeMismatch(name, given, expected))
                     });
                 }
             }

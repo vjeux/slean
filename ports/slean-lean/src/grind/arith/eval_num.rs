@@ -7,6 +7,7 @@
 //! Safe code over lean-types handles; entries from export!.
 
 use crate::grind::handles::Res;
+use crate::meta::inst_testers;
 use crate::sym::expr_match::safe::{app_of, spine};
 use lean_obj::{Int, Nat};
 use lean_types::Option as LOption;
@@ -79,10 +80,10 @@ pub(crate) fn int_pow(a: &Int, k: &Nat) -> Int {
     r
 }
 
-/// `guard (← test inst)` (a structural instance test).
+/// `guard (← Structural.isInst… inst)`: whether `$inst` is `$of`.
 macro_rules! guard {
-    ($m:expr, $test:expr, $inst:expr) => {
-        if !$test(grind_meta($m), $inst.clone())? {
+    ($m:expr, $of:expr, $inst:expr) => {
+        if !inst_testers::is_inst(grind_meta($m), &$of, $inst) {
             return Ok(None);
         }
     };
@@ -126,51 +127,31 @@ fn eval_nat_core(m: &mut GrindM<'_>, e: &Expr) -> Res<Option<Nat>> {
         return Ok(Some(v.nat_abs()));
     }
     if let Some([_, _, _, inst, a, b]) = app_of(&f, &args, HADD.get(), 6) {
-        guard!(
-            m,
-            crate::meta::inst_testers::exports::nat_s_is_inst_h_add_nat,
-            inst
-        );
+        guard!(m, inst_testers::nat::HADD, inst);
         let x = opt!(eval_nat_core(m, a));
         let y = opt!(eval_nat_core(m, b));
         return Ok(Some(x.add(&y)));
     }
     if let Some([_, _, _, inst, a, b]) = app_of(&f, &args, HMUL.get(), 6) {
-        guard!(
-            m,
-            crate::meta::inst_testers::exports::nat_s_is_inst_h_mul_nat,
-            inst
-        );
+        guard!(m, inst_testers::nat::HMUL, inst);
         let x = opt!(eval_nat_core(m, a));
         let y = opt!(eval_nat_core(m, b));
         return Ok(Some(x.mul(&y)));
     }
     if let Some([_, _, _, inst, a, b]) = app_of(&f, &args, HSUB.get(), 6) {
-        guard!(
-            m,
-            crate::meta::inst_testers::exports::nat_s_is_inst_h_sub_nat,
-            inst
-        );
+        guard!(m, inst_testers::nat::HSUB, inst);
         let x = opt!(eval_nat_core(m, a));
         let y = opt!(eval_nat_core(m, b));
         return Ok(Some(x.sub(&y)));
     }
     if let Some([_, _, _, inst, a, b]) = app_of(&f, &args, HDIV.get(), 6) {
-        guard!(
-            m,
-            crate::meta::inst_testers::exports::nat_s_is_inst_h_div_nat,
-            inst
-        );
+        guard!(m, inst_testers::nat::HDIV, inst);
         let x = opt!(eval_nat_core(m, a));
         let y = opt!(eval_nat_core(m, b));
         return Ok(Some(x.div(&y)));
     }
     if let Some([_, _, _, inst, a, b]) = app_of(&f, &args, HMOD.get(), 6) {
-        guard!(
-            m,
-            crate::meta::inst_testers::exports::nat_s_is_inst_h_mod_nat,
-            inst
-        );
+        guard!(m, inst_testers::nat::HMOD, inst);
         let x = opt!(eval_nat_core(m, a));
         let y = opt!(eval_nat_core(m, b));
         return Ok(Some(x.modulo(&y)));
@@ -180,11 +161,7 @@ fn eval_nat_core(m: &mut GrindM<'_>, e: &Expr) -> Res<Option<Nat>> {
         return crate::meta::lit_values::get_nat_value_q(grind_meta(m), e);
     }
     if let Some([_, _, _, inst, a, k]) = app_of(&f, &args, HPOW.get(), 6) {
-        guard!(
-            m,
-            crate::meta::inst_testers::exports::nat_s_is_inst_h_pow_nat,
-            inst
-        );
+        guard!(m, inst_testers::nat::HPOW, inst);
         let k = opt!(eval_nat_core(m, k));
         opt!(check_exp(m, &k));
         let a = opt!(eval_nat_core(m, a));
@@ -198,70 +175,42 @@ fn eval_int_core(m: &mut GrindM<'_>, e: &Expr) -> Res<Option<Int>> {
     let d = discr(m, e);
     let (f, args) = spine(&d);
     if let Some([_, i, a]) = app_of(&f, &args, NEG.get(), 3) {
-        guard!(
-            m,
-            crate::meta::inst_testers::exports::int_s_is_inst_neg_int,
-            i
-        );
+        guard!(m, inst_testers::int::NEG, i);
         let x = opt!(eval_int_core(m, a));
         return Ok(Some(x.neg()));
     }
     if let Some([_, _, _, i, a, b]) = app_of(&f, &args, HADD.get(), 6) {
-        guard!(
-            m,
-            crate::meta::inst_testers::exports::int_s_is_inst_h_add_int,
-            i
-        );
+        guard!(m, inst_testers::int::HADD, i);
         let x = opt!(eval_int_core(m, a));
         let y = opt!(eval_int_core(m, b));
         return Ok(Some(x.add(&y)));
     }
     if let Some([_, _, _, i, a, b]) = app_of(&f, &args, HSUB.get(), 6) {
-        guard!(
-            m,
-            crate::meta::inst_testers::exports::int_s_is_inst_h_sub_int,
-            i
-        );
+        guard!(m, inst_testers::int::HSUB, i);
         let x = opt!(eval_int_core(m, a));
         let y = opt!(eval_int_core(m, b));
         return Ok(Some(x.sub(&y)));
     }
     if let Some([_, _, _, i, a, b]) = app_of(&f, &args, HMUL.get(), 6) {
-        guard!(
-            m,
-            crate::meta::inst_testers::exports::int_s_is_inst_h_mul_int,
-            i
-        );
+        guard!(m, inst_testers::int::HMUL, i);
         let x = opt!(eval_int_core(m, a));
         let y = opt!(eval_int_core(m, b));
         return Ok(Some(x.mul(&y)));
     }
     if let Some([_, _, _, i, a, b]) = app_of(&f, &args, HDIV.get(), 6) {
-        guard!(
-            m,
-            crate::meta::inst_testers::exports::int_s_is_inst_h_div_int,
-            i
-        );
+        guard!(m, inst_testers::int::HDIV, i);
         let x = opt!(eval_int_core(m, a));
         let y = opt!(eval_int_core(m, b));
         return Ok(Some(x.ediv(&y)));
     }
     if let Some([_, _, _, i, a, b]) = app_of(&f, &args, HMOD.get(), 6) {
-        guard!(
-            m,
-            crate::meta::inst_testers::exports::int_s_is_inst_h_mod_int,
-            i
-        );
+        guard!(m, inst_testers::int::HMOD, i);
         let x = opt!(eval_int_core(m, a));
         let y = opt!(eval_int_core(m, b));
         return Ok(Some(x.emod(&y)));
     }
     if let Some([_, _, _, i, a, k]) = app_of(&f, &args, HPOW.get(), 6) {
-        guard!(
-            m,
-            crate::meta::inst_testers::exports::int_s_is_inst_h_pow_int,
-            i
-        );
+        guard!(m, inst_testers::int::HPOW, i);
         let a = opt!(eval_int_core(m, a));
         let k = opt!(eval_nat_core(m, k));
         opt!(check_exp(m, &k));

@@ -31,10 +31,6 @@ names! {
     N_LIST_NIL = "List.nil";
     N_LIST_CONS = "List.cons";
     N_LIST_TO_ARRAY = "List.toArray";
-    N_INT8 = "Int8";
-    N_INT16 = "Int16";
-    N_INT32 = "Int32";
-    N_INT64 = "Int64";
     N_BOOL_TRUE = "Bool.true";
     N_BOOL_FALSE = "Bool.false";
     N_NAT_ZERO = "Nat.zero";

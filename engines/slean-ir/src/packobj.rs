@@ -21,6 +21,7 @@ use crate::abi;
 use crate::code::Slots;
 use crate::decode::{DecodeError, Keeper, Result, View};
 use crate::name::Name;
+use crate::types::Constructor;
 
 /// A pack as the IR reads it, shared by the modules read from it.
 pub struct PackSrc {
@@ -189,59 +190,84 @@ impl PackSrc {
         (part.consts.0..part.consts.1).map(name).collect()
     }
 
-    /// spec 015 FR40: the inductive types named `t` that a package pack holds, each by the row of its module and
-    /// how many constructors it has (found through its INDEX by the name's hash); none for a pack without an index.
-    pub fn types_named(&self, t: &Name) -> std::result::Result<Option<Vec<(u32, usize)>>, String> {
+    /// spec 015 FR40: the constructors named `c` that a package pack holds, each by the row of its module and what it is
+    /// (found through its INDEX by the names' hashes); none for a pack without an index.
+    pub fn constructors_named(
+        &self,
+        c: &Name,
+    ) -> std::result::Result<Option<Vec<(u32, Constructor)>>, String> {
         let Ok(index) = slean_pack::index::Index::of(&self.pack) else {
             return Ok(None);
         };
         let e = |m: &dyn std::fmt::Display| format!("{}: {m}", self.path.display());
         let consts = self.pack.consts().map_err(|x| e(&x))?;
-        let (tt, _) = self.views()?;
-        let mut types = Vec::new();
-        for row in index.consts(t.lean_hash()) {
-            let c = consts.get(row).map_err(|x| e(&x))?;
-            if name_is(tt, c.name, t)?
-                && let Some(n) = self.constructors(&c)?
-            {
-                types.push((c.module, n));
+        let (tt, values) = self.views()?;
+        let mut found = Vec::new();
+        for row in index.consts(c.lean_hash()) {
+            let k = consts.get(row).map_err(|x| e(&x))?;
+            if k.kind != slean_pack::format::const_kind::CTOR || !name_is(tt, k.name, c)? {
+                continue;
+            }
+            // (its `extra` row: its type, which the same module declares, …)
+            let ty = match values.get(k.extra).and_then(|x| x.field(0)) {
+                Ok(Ref::Name(ty)) => name_at(tt, ty).map_err(|x| e(&x))?,
+                Ok(r) => return Err(e(&format!("a constructor's type {r:?}"))),
+                Err(x) => return Err(e(&x)),
+            };
+            for row in index.consts(ty.lean_hash()) {
+                let t = consts.get(row).map_err(|x| e(&x))?;
+                if t.module == k.module && name_is(tt, t.name, &ty)? {
+                    let all = self.constructors_of(&t)?;
+                    let is = |(name, is)| Some((k.module, is)).filter(|_| name == *c);
+                    found.extend(all.into_iter().filter_map(is));
+                }
             }
         }
-        Ok(Some(types))
+        Ok(Some(found))
     }
 
-    /// The inductive types of the data part `part`, each with how many constructors it has.
-    pub fn types(&self, part: &PartInfo) -> std::result::Result<Vec<(Name, usize)>, String> {
-        let e = |m: &dyn std::fmt::Display| format!("{}: {m}", self.path.display());
-        let consts = self.pack.consts().map_err(|x| e(&x))?;
-        let (tt, _) = self.views()?;
-        let mut types = Vec::new();
+    /// The constructors of the inductive types of the data part `part`.
+    pub fn constructors(
+        &self,
+        part: &PartInfo,
+    ) -> std::result::Result<Vec<(Name, Constructor)>, String> {
+        let consts = self.pack.consts();
+        let consts = consts.map_err(|e| format!("{}: {e}", self.path.display()))?;
+        let mut all = Vec::new();
         for i in part.consts.0..part.consts.1 {
-            let c = consts.get(i).map_err(|x| e(&x))?;
-            if let Some(n) = self.constructors(&c)? {
-                types.push((name_at(tt, c.name).map_err(|x| e(&x))?, n));
-            }
+            let c = consts.get(i);
+            let c = c.map_err(|e| format!("{}: {e}", self.path.display()))?;
+            all.extend(self.constructors_of(&c)?);
         }
-        Ok(types)
+        Ok(all)
     }
 
-    /// How many constructors the constant `c` has, if it's an inductive type.
-    fn constructors(
+    /// The constructors of the constant `c`; none if it isn't an inductive type.
+    fn constructors_of(
         &self,
         c: &slean_pack::format::ConstRow,
-    ) -> std::result::Result<Option<usize>, String> {
+    ) -> std::result::Result<Vec<(Name, Constructor)>, String> {
         if c.kind != slean_pack::format::const_kind::INDUCT {
-            return Ok(None);
+            return Ok(Vec::new());
         }
-        let (_, values) = self.views()?;
+        let wrong = |what: &dyn std::fmt::Display| format!("{}: {what}", self.path.display());
+        let (tt, values) = self.views()?;
         // (its `extra` row: the types declared with it, its constructors, …)
         let ctors = match values.get(c.extra).and_then(|x| x.field(1)) {
             Ok(Ref::Value(ctors)) => values.get(ctors),
-            Ok(r) => return Err(format!("{}: constructors {r:?}", self.path.display())),
+            Ok(r) => return Err(wrong(&format!("constructors {r:?}"))),
             Err(e) => Err(e),
         };
-        let ctors = ctors.map_err(|e| format!("{}: {e}", self.path.display()))?;
-        Ok(Some(ctors.len()))
+        let ctors = ctors.map_err(|e| wrong(&e))?;
+        let name = |i| match ctors.field(i) {
+            Ok(Ref::Name(c)) => name_at(tt, c).map_err(|e| wrong(&e)),
+            Ok(r) => Err(wrong(&format!("a constructor {r:?}"))),
+            Err(e) => Err(wrong(&e)),
+        };
+        let names = (0..ctors.len()).map(name);
+        Ok(Constructor::number(
+            names.collect::<std::result::Result<_, _>>()?,
+        ))
     }
 
     /// Whether module `row`'s `main` (a constant of its first data part) returns `IO UInt32`, as
@@ -345,16 +371,31 @@ pub(crate) fn name_is(
     ))
 }
 
+/// spec 015 FR40: the function `d` as stock Lean runs it: one of its own library's, which `leans` says, as C, any
+/// other in its interpreter.
+pub fn as_run(d: crate::types::Decl, leans: bool) -> crate::types::Decl {
+    /// The pack of Lean's library, whose types those of its functions are; none where the library is in no pack.
+    static LIBRARY: OnceLock<Option<Arc<PackSrc>>> = OnceLock::new();
+    if !leans {
+        return d;
+    }
+    let library = LIBRARY.get_or_init(|| {
+        let core = slean_base::toolchain::Toolchain::loaded().ok()?.lib_dir();
+        PackSrc::open(&core.join(slean_pack::install::CORE)).ok()
+    });
+    d.as_in_c(&|c| Some(library.as_ref()?.constructors_named(c).ok()??.first()?.1))
+}
+
 /// spec 015 FR64: the code of the pack's IR declaration at value row `d`, named `name`: its
 /// signature decoded now and its body when it first runs, from the pack itself (no Lean object
 /// made; its origin [`crate::code::PACK_ORIGIN`]). `None` when the row is no declaration of that
-/// name: the row an import found need not hold it in a pack written at the path since. `scope`: whose
-/// functions the names in its body are ([`crate::code::Code::scope`]).
+/// name: the row an import found need not hold it in a pack written at the path since. `names`: whose
+/// functions the names in its body are.
 pub fn pack_decl_code(
     src: &Arc<PackSrc>,
     d: u32,
     name: Name,
-    scope: crate::code::Scope,
+    names: crate::code::Meaning<'_>,
 ) -> std::result::Result<Option<crate::code::Code>, String> {
     let (tt, values) = src.views()?;
     let named = matches!(values.get(d).and_then(|v| v.field(0)),
@@ -373,7 +414,7 @@ pub fn pack_decl_code(
         .map_err(|e| e.to_string())?;
     let held = src.clone();
     let decl_name = sig.name.clone();
-    let source: crate::code::BodySource = Box::new(move || {
+    let decl = move || {
         let (tt, values) = held.views()?;
         let o = PackObj {
             src: &held,
@@ -381,12 +422,11 @@ pub fn pack_decl_code(
             values,
             r: Ref::Value(d),
         };
-        let decl = crate::decode::Decoder::new()
+        crate::decode::Decoder::new()
             .decl(o, Some(decl_name.clone()))
-            .map_err(|e| e.to_string())?;
-        crate::code::compile_body(&decl, scope)
-    });
-    crate::code::Code::lazy(sig, crate::code::PACK_ORIGIN, scope, source).map(Some)
+            .map_err(|e| e.to_string())
+    };
+    crate::code::Code::read(sig, crate::code::PACK_ORIGIN, names, decl).map(Some)
 }
 
 /// An object of a pack: a reference read from its rows ([`Ref`]), viewed as the Lean object it
@@ -468,10 +508,10 @@ impl View for PackObj<'_> {
                 let v = self.value(i)?;
                 Ok(match v.kind {
                     value_kind::CTOR => v.tag,
-                    value_kind::ARRAY => abi::LEAN_ARRAY,
-                    value_kind::SARRAY => abi::LEAN_SCALAR_ARRAY,
-                    value_kind::THUNK => abi::LEAN_THUNK,
-                    value_kind::NAT => abi::LEAN_MPZ,
+                    value_kind::ARRAY => abi::LeanArray,
+                    value_kind::SARRAY => abi::LeanScalarArray,
+                    value_kind::THUNK => abi::LeanThunk,
+                    value_kind::NAT => abi::LeanMPZ,
                     k => return bad(format!("value row {i} of kind {k}")),
                 })
             }
@@ -480,8 +520,8 @@ impl View for PackObj<'_> {
                 NameView::Num(..) => Ok(2),
                 NameView::Anonymous => bad("expected a heap object, found a scalar"),
             },
-            Ref::Str(_) => Ok(abi::LEAN_STRING),
-            Ref::Nat(_) => Ok(abi::LEAN_MPZ),
+            Ref::Str(_) => Ok(abi::LeanString),
+            Ref::Nat(_) => Ok(abi::LeanMPZ),
             Ref::Scalar(_) => bad("expected a heap object, found a scalar"),
             Ref::Level(_) | Ref::Expr(_) => bad("a level or expression in IR"),
         }

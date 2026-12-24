@@ -125,9 +125,6 @@ pub fn init_fn_vcgen_spec_ext() -> Result<Obj, IoError> {
     )
 }
 
-/// `builtin_initialize registerBuiltinAttribute mkSpecAttr` (Attr.lean:720): the `spec`
-/// attribute.
-
 /// `builtin_initialize specInvariantAttr : TagAttribute ← registerTagAttribute
 /// `spec_invariant_type "marks a type as an invariant type for the `mvcgen` tactic"`
 /// (Attr.lean:727), the defaults spelled out: `validate := fun _ => pure ()` (its `_lam_0`),

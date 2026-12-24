@@ -1,5 +1,5 @@
 import Takes
 import Std.Http.Data.Status
-/-! A program that has both: the library's function, and the names `Takes` declared. -/
+/-! A program that has both: the library's function, and one that calls what `Takes` declares under a name of its strings. -/
 def main : IO Unit :=
-  IO.println s!"{Std.Http.Status.reasonPhrase .ok} {Std.Http.Status.reasonPhrase._closed_4}"
+  IO.println s!"{Std.Http.Status.reasonPhrase .ok} {Takes.fourth}"

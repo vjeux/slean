@@ -618,7 +618,6 @@ pub fn run_interruptible(
             return Ok(TimedOut::timeout());
         }
         // `withInterruptCheck cleanup`
-        use lean_types::lean::core_m::ContextApi as _;
         if crate::core::rt::imports::cancelled(m.ctx().to_cold()) {
             lift_io(m, kill_and_wait(&cfg, &child))?;
             return Err(crate::core::rt::imports::interrupt_exception());

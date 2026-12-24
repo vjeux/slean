@@ -26,8 +26,6 @@ fn ext() -> EnvExtension<Obj> {
     EnvExtension::<Obj>::from_obj(PUBLIC_DECLS_EXT.get().clone())
 }
 
-names! { MK_ORDERED_DECL_SET_EXT = "Lean.Compiler.LCNF.mkOrderedDeclSetExt"; }
-
 /// `mkOrderedDeclSetExt`: `registerEnvExtension (mkInitial := pure ([], {})) (asyncMode := .sync)
 /// (replay? := some …)`, named by `decl_name%` after this definition (as are all five extensions
 /// it makes: publicDeclsExt, declOrderExt and PhaseExt's three transparency sets). Ported so that

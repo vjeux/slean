@@ -292,13 +292,18 @@ pub fn section_id(bytes: &[u8]) -> [u8; 16] {
 
 /// The whole pack's bytes and its content id.
 pub fn to_bytes(profile: Profile, toolchain: &str, sections: &[Section]) -> (Vec<u8>, [u8; 32]) {
-    let hashes = section_hashes(sections.iter().map(|s| s.bytes.as_slice()));
     let mut tc = [0u8; 32];
     let t = toolchain.as_bytes();
     tc[..t.len().min(32)].copy_from_slice(&t[..t.len().min(32)]);
+    bytes_as(profile as u8, &tc, sections)
+}
+
+/// [`to_bytes`], with the profile and the toolchain as a pack's header has them.
+pub(crate) fn bytes_as(profile: u8, tc: &[u8; 32], sections: &[Section]) -> (Vec<u8>, [u8; 32]) {
+    let hashes = section_hashes(sections.iter().map(|s| s.bytes.as_slice()));
     let id = content_id_of(
-        profile as u8,
-        &tc,
+        profile,
+        tc,
         sections
             .iter()
             .zip(&hashes)
@@ -317,5 +322,5 @@ pub fn to_bytes(profile: Profile, toolchain: &str, sections: &[Section]) -> (Vec
             bytes: &s.bytes,
         })
         .collect();
-    (container(profile as u8, Codec::Raw, &tc, &id, &placed), id)
+    (container(profile, Codec::Raw, tc, &id, &placed), id)
 }

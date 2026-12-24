@@ -12,7 +12,7 @@ use lean_types::init::prelude::Name;
 use lean_types::lean::exception::Exception;
 use lean_types::monad::{FormatterFamily, FormatterM, ParenthesizerFamily, ParenthesizerM};
 use lean_types::prelude::*;
-use slean_base::chars::{trim_ascii, trim_ascii_end};
+use slean_base::chars::trim_ascii;
 use slean_base::names::NameLit;
 
 fn sep_by_kind() -> Name {

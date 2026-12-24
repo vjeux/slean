@@ -14,6 +14,7 @@ use crate::win_bridge::ffi;
 use cadical_sys::bridge::ffi;
 use cxx::UniquePtr;
 use slean_base::sync::OnceLock;
+use slean_rt::frame::{Borrowed, FromC as _};
 use slean_rt::lean::{
     lean_alloc_external, lean_box, lean_external_class, lean_get_external_data,
     lean_io_result_mk_ok, lean_mk_string_from_bytes, lean_object, lean_register_external_class,
@@ -53,7 +54,7 @@ pub extern "C" fn initialize_cadical() {
 }
 
 /// `to_solver`: the solver of a solver external, for one call. The external keeps owning it:
-/// the handle is never dropped here.
+/// the handle is never dropped here. (spec 043 FR19: any call may change it.)
 fn with_solver<R>(s: Obj, f: impl FnOnce(&mut UniquePtr<ffi::Solver>) -> R) -> R {
     // SAFETY: Lean's declarations pass only solvers `lean_cadical_solver_new` made (the type is
     // opaque), borrowed and alive for the call; their data is a `CaDiCaL::Solver` pointer.
@@ -61,7 +62,15 @@ fn with_solver<R>(s: Obj, f: impl FnOnce(&mut UniquePtr<ffi::Solver>) -> R) -> R
     // SAFETY: the pointer `UniquePtr::into_raw` gave up to the external; `ManuallyDrop` keeps the
     // handle from deleting it.
     let mut solver = ManuallyDrop::new(unsafe { UniquePtr::from_raw(raw) });
-    f(&mut solver)
+    let r = f(&mut solver);
+    slean_rt::cell_reads::changed(borrowed(s));
+    r
+}
+
+/// A solver as the runtime's frame has it (spec 043 FR19).
+fn borrowed<'a>(s: Obj) -> Borrowed<'a> {
+    // SAFETY: a live external, borrowed for the call ([`with_solver`]).
+    unsafe { Borrowed::from_c(s) }
 }
 
 /// `lean_string_cstr`: a borrowed Lean string's text up to its first NUL, as C++ reads it.
@@ -119,7 +128,9 @@ pub extern "C" fn lean_cadical_signature(_u: Obj) -> Obj {
 pub extern "C" fn lean_cadical_solver_new() -> Obj {
     let solver = ffi::constructor();
     // SAFETY: the class registered for solvers; the external owns the solver from here.
-    unsafe { lean_alloc_external(class(), solver.into_raw() as *mut c_void) }
+    let solver = unsafe { lean_alloc_external(class(), solver.into_raw() as *mut c_void) };
+    slean_rt::cell_reads::made(borrowed(solver));
+    solver
 }
 
 /// `Solver.add (s : @& Solver) (lit : Int32) : BaseIO Unit`.
@@ -130,9 +141,12 @@ pub extern "C" fn lean_cadical_solver_add(s: Obj, lit: u32) -> Obj {
 }
 
 /// `Solver.clause (s : @& Solver) (lits : @& Array Int32) : BaseIO Unit`.
+///
+/// # Safety
+/// `lits` is a borrowed Lean `Array Int32`: its elements are boxed `UInt32`s.
 #[unsafe(no_mangle)]
-pub extern "C" fn lean_cadical_solver_clause(s: Obj, lits: Obj) -> Obj {
-    // SAFETY: a borrowed `Array Int32`: its elements are boxed `UInt32`s.
+pub unsafe extern "C" fn lean_cadical_solver_clause(s: Obj, lits: Obj) -> Obj {
+    // SAFETY: the caller's.
     let buf: Vec<i32> = unsafe { array_lits(lits) };
     with_solver(s, |p| ffi::clause6(p, &buf));
     unit()

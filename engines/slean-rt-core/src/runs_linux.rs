@@ -526,6 +526,7 @@ pub fn set_up(before: fn()) {
 }
 
 extern "C" fn on_signal(signal: c_int) {
+    slean_base::crash::note_signal(signal);
     fatal(signal, true);
     // No run is going on: the signal comes again, and ends the process.
     // SAFETY: async-signal-safe.

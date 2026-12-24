@@ -190,14 +190,14 @@ fn a_declaration_its_loader_holds_is_declared_already() {
                     let d = ExportDecl::Constant(c.clone());
                     vec![d.clone(), d]
                 })
-                .map_err(|e| e.msg)
+                .map_err(|e| e.to_string())
             })
             .expect("spawn")
             .join()
             .expect("the check thread")
     });
     let e = r.expect_err("a duplicate");
-    assert!(e.contains("already been declared"), "{e}");
+    assert_eq!(e, "alreadyDeclared");
 }
 
 /// spec 014 FR20: the anonymous name is a constant's name like any other (Lean's parser recovery makes
@@ -296,7 +296,6 @@ fn an_argument_of_a_reused_overlay_name_is_compared() {
     let eq_ri = b.mk_pi(n_a, b0, eq_rb, BinderInfo::Default);
     let eq_refl_ty = b.mk_pi(n_alpha, sort_u, eq_ri, BinderInfo::Implicit);
     let nat_succ_ty = b.mk_pi(n_x, nat_c, nat_c, BinderInfo::Default);
-    drop(b);
 
     let frozen = store.freeze();
     let mut env = Env::new();
@@ -594,7 +593,6 @@ fn buffers_hold_nothing_by_an_overlay_level_list() {
     let n5000 = b.mk_nat_small(5000);
     let rec_lu2 = b.mk_const(n_nat_rec, ls_lu2);
     let poly_val = b.mk_apps(rec_lu2, &[motive_val, sort_u, step_val, n5000]);
-    drop(b);
 
     let frozen = store.freeze();
     let mut env = Env::new();
@@ -825,7 +823,6 @@ fn a_declaration_without_an_expression_is_rejected_without_panicking() {
     let n_a = b.mk_name_str(NameId::ANONYMOUS, "a_none");
     let prop = b.mk_sort(LevelId::ZERO);
     let false_c = b.mk_const(n_false, LevelsId::EMPTY);
-    drop(b);
     let frozen = store.freeze();
 
     let base_ax = ExportDecl::Constant(ConstantInfo::Axiom(AxiomVal {
@@ -879,9 +876,10 @@ fn a_declaration_without_an_expression_is_rejected_without_panicking() {
             let r = check_export_nbe(&frozen, &decls, &opts).result;
             let err = r.expect_err("ExprId::NONE declaration must be rejected");
             assert!(
-                err.error.msg.contains("missing a required expression"),
-                "expected clean rejection without panic, got: {}",
-                err.error.msg
+                err.error
+                    .to_string()
+                    .contains("missing a required expression"),
+                "expected clean rejection without panic, got: {err}"
             );
         }
     }
@@ -1361,7 +1359,6 @@ fn pi_type_inference_keeps_binder_var_open_while_inferring_body() {
         value: bad_val,
         all: vec![n_bad],
     }));
-    drop(b);
     let frozen = store.freeze();
 
     let mut base_env = Env::new();
@@ -1809,7 +1806,6 @@ fn nested_prop_auxiliary_recursor_is_not_treated_as_large_eliminating() {
         value: bad_val,
         all: vec![n_bad],
     }));
-    drop(b);
     let frozen = store.freeze();
 
     let mut env = Env::new();
@@ -2308,7 +2304,6 @@ fn const_with_fewer_universe_levels_is_rejected_without_panicking() {
             all: vec![n_bad3],
         })),
     ];
-    drop(b);
     let frozen = store.freeze();
 
     for bad in bad_cases {
@@ -2323,10 +2318,9 @@ fn const_with_fewer_universe_levels_is_rejected_without_panicking() {
                 .expect_err("mismatched universe level arity must be rejected without panicking");
             assert!(
                 err.error
-                    .msg
+                    .to_string()
                     .contains("incorrect number of universe levels parameters"),
-                "unexpected error message: {}",
-                err.error.msg
+                "unexpected error message: {err}"
             );
         }
     }
@@ -2523,9 +2517,8 @@ fn inductive_with_loose_bvar_is_rejected() {
             .add_inductive_decoded(|_| decl)
             .expect_err("loose bvar in inductive declaration must be rejected");
         assert!(
-            err.msg.contains("loose bound variable"),
-            "unexpected error: {}",
-            err.msg
+            err.to_string().contains("loose bound variable"),
+            "unexpected error: {err}"
         );
     }
 }
@@ -2563,7 +2556,7 @@ fn a_kernel_question_with_the_wrong_number_of_terms_is_refused() {
         let n = args.len();
         let r = ask(q, args);
         assert!(
-            r.as_ref().is_err_and(|e| e.failure == Failure::Reject),
+            r.as_ref().is_err_and(|e| e.failure() == Failure::Reject),
             "{n} terms: {r:?}"
         );
     }

@@ -17,7 +17,7 @@
 
 use std::cell::Cell;
 use std::ops::{Deref, DerefMut};
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 
 /// The rest of std's `sync`, so that a file has one path to import from.
 pub use std::sync::{
@@ -32,6 +32,8 @@ const SLOTS: usize = 1 << 14;
 static WAITS: [AtomicU64; SLOTS] = [const { AtomicU64::new(0) }; SLOTS];
 /// Which slots of [`WAITS`] a thread has.
 static TAKEN: [AtomicBool; SLOTS] = [const { AtomicBool::new(false) }; SLOTS];
+/// How many slots no thread has, at most: with none left, nobody looks for one (spec 010 FR85).
+static FREE: AtomicUsize = AtomicUsize::new(SLOTS);
 /// The seconds [`seconds_waited`] counted.
 static NOW: AtomicU64 = AtomicU64::new(0);
 
@@ -41,10 +43,14 @@ struct Slot(Cell<Option<usize>>);
 impl Slot {
     /// The thread's slot, taken on its first wait.
     fn get(&self) -> Option<usize> {
-        if self.0.get().is_none() {
-            self.0.set((0..SLOTS).find(|&i| {
+        if self.0.get().is_none() && FREE.load(Ordering::Relaxed) != 0 {
+            let slot = (0..SLOTS).find(|&i| {
                 !TAKEN[i].load(Ordering::Relaxed) && !TAKEN[i].swap(true, Ordering::Relaxed)
-            }));
+            });
+            if slot.is_some() {
+                FREE.fetch_sub(1, Ordering::Relaxed);
+            }
+            self.0.set(slot);
         }
         self.0.get()
     }
@@ -54,6 +60,7 @@ impl Drop for Slot {
     fn drop(&mut self) {
         if let Some(i) = self.0.get() {
             WAITS[i].store(0, Ordering::Relaxed);
+            FREE.fetch_add(1, Ordering::Relaxed);
             TAKEN[i].store(false, Ordering::Relaxed);
         }
     }
@@ -756,7 +763,33 @@ mod tests {
         assert_eq!(LAZY.len(), 2);
 
         // the slots of threads that ended are taken again
-        assert!(TAKEN.iter().filter(|t| t.load(Ordering::Relaxed)).count() <= 1);
+        let taken = || TAKEN.iter().filter(|t| t.load(Ordering::Relaxed)).count();
+        assert!(taken() <= 1);
+        assert_eq!(FREE.load(Ordering::Relaxed), SLOTS - taken());
+
+        // with every slot taken, a wait goes unnoted, until there is one again
+        let others: Vec<Slot> = (0..FREE.load(Ordering::Relaxed))
+            .map(|_| Slot(Cell::new(None)))
+            .collect();
+        assert!(others.iter().all(|s| s.get().is_some()));
+        assert_eq!((taken(), FREE.load(Ordering::Relaxed)), (SLOTS, 0));
+        for (others, noted) in [(others, 0), (Vec::new(), 1)] {
+            let g = m.lock().unwrap();
+            let (asked, waited) = (AtomicBool::new(false), waits());
+            std::thread::scope(|s| {
+                let t = s.spawn(|| {
+                    let _waiting = waiting();
+                    asked.store(true, Ordering::Release);
+                    *m.lock().unwrap() += 1;
+                });
+                until("it waits", || asked.load(Ordering::Acquire));
+                assert_eq!(waits() - waited, noted);
+                drop(g);
+                t.join().unwrap();
+            });
+            drop(others);
+        }
+        assert_eq!(FREE.load(Ordering::Relaxed), SLOTS - taken());
 
         // a spin loop says how long it lasts, and no more once it is over
         let go = Arc::new(AtomicBool::new(false));

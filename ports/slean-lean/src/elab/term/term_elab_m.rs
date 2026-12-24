@@ -6917,7 +6917,6 @@ pub fn local_decl_depends_on(
 /// backwards. Auxiliary declarations of recursive definitions match by their full names first
 /// (`matchAuxRecDecl?`), exactly by user name second; once a prefix resolves to a global
 /// declaration, auxiliary declarations are skipped for longer projection chains.
-
 pub fn resolve_local_name(
     m: &mut TermM<'_>,
     n: Name,

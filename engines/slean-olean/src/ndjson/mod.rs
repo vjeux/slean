@@ -10,7 +10,7 @@
 //! - [`fast`]: the same records for the layouts lean4export writes most (canonical JSON,
 //!   matched byte by byte), falling back to [`parse`] for anything else.
 //! - [`write`]: records written byte for byte as lean4export writes them.
-//! - the reader ([`read_file`], [`read_bytes`]): a file parsed on several threads and interned
+//! - the reader ([`ExportFile`], [`read_bytes`]): a file parsed on several threads and interned
 //!   into a [`slean_term::Store`], frozen, with the declarations in file order.
 //!
 //! The codec (`parse`, `fast`, `write`) knows no term store or Lean objects: ids stay
@@ -26,7 +26,5 @@ mod read;
 pub mod write;
 
 pub use parse::{Arenas, Comp, DRec, ERec, FastRec, LRec, MetaRec, NumSpan, Rec, Span};
-pub use read::{
-    Export, ExportDecl, ExportError, Meta, ReadOptions, read_bytes, read_file, read_file_with,
-};
+pub use read::{Export, ExportDecl, ExportError, ExportFile, Meta, ReadOptions, read_bytes};
 pub use slean_base::json::JsonError;

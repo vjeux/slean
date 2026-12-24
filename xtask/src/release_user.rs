@@ -2,17 +2,17 @@
 //! Windows user is, can install a Windows archive and run its tools. The machines that build and
 //! verify releases may make links, so there an archive full of them passes (issue #29).
 
-use crate::release::{DEFAULT_REPO, bootstrapper_name, parse_archive_name};
+use crate::release::{DEFAULT_REPO, Tag, bootstrapper_name, parse_archive_name};
 use crate::util::Args;
-use slean_base::lean_release::CADICAL;
+use slean_base::lean_release::{CADICAL, VERSION};
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
 pub const USAGE: &str = "  release user-check ARCHIVE [--published TAG]
       Windows, as a user who may make no symbolic link (refused where one can be made): unpacks
       ARCHIVE as elan does, installs it with the bootstrapper beside it, installs TAG's published
-      release with that bootstrapper too, and starts every tool of each (spec 035 FR38). Works in
-      the current directory.
+      release with that bootstrapper too, and starts every tool of each (spec 035 FR38), whatever was
+      wrong before. Works in the current directory.
 ";
 
 /// Each tool of a toolchain, what it is asked and what its answer holds. `leanir` has only its usage
@@ -46,7 +46,7 @@ pub fn run(args: &Args) -> Result<(), String> {
         .map_err(|e| format!("{name}: {e}"))
         .and_then(|z| slean_install::unpack_like_elan(z, &elans, &tag.stem(platform)))?;
     println!("ok: {name} unpacks as elan does: {} files", unpacked.files);
-    tools_run(&elans, &work)?;
+    let mut wrong: Vec<String> = tools_run(&elans, &tag, &work).err().into_iter().collect();
 
     let assets = work.join("assets");
     std::fs::create_dir_all(&assets).map_err(|e| e.to_string())?;
@@ -54,13 +54,17 @@ pub fn run(args: &Args) -> Result<(), String> {
     let sums = format!("{}  {name}\n", slean_install::sha256_file(&archive)?);
     std::fs::write(assets.join("SHA256SUMS"), sums).map_err(|e| e.to_string())?;
     let boot = archive.with_file_name(bootstrapper_name(platform));
-    let ours = tag.name();
     let from = format!("file://{}", assets.display());
-    installs(&boot, &ours, Some(&from), &work)?;
+    // (what is wrong of one says nothing of the next: Lean 4.37.0's archives stopped here twice over a version that the
+    // check had wrong, and nobody saw them installed)
+    wrong.extend(installs(&boot, &tag, Some(&from), &work).err());
     if let Some(published) = args.value("published") {
-        installs(&boot, published, None, &work)?;
+        wrong.extend(installs(&boot, &Tag::parse(published)?, None, &work).err());
     }
-    Ok(())
+    match wrong.is_empty() {
+        true => Ok(()),
+        false => Err(wrong.join("\n")),
+    }
 }
 
 /// Refuses a user who may make a symbolic link: whatever holds for them says nothing about one who
@@ -80,24 +84,30 @@ fn makes_no_link(work: &Path) -> Result<(), String> {
 }
 
 /// The bootstrapper `boot` installs `tag`'s release, from `from` when given, and its tools run.
-fn installs(boot: &Path, tag: &str, from: Option<&str>, work: &Path) -> Result<(), String> {
-    let elan = work.join(format!("elan-{tag}"));
+fn installs(boot: &Path, tag: &Tag, from: Option<&str>, work: &Path) -> Result<(), String> {
+    let name = tag.name();
+    let elan = work.join(format!("elan-{name}"));
     let mut c = Command::new(boot);
-    c.args(["--tag", tag]).arg("--elan-home").arg(&elan);
+    c.args(["--tag", &name]).arg("--elan-home").arg(&elan);
     c.args(from.iter().flat_map(|f| ["--from", *f]));
     let out = c.output().map_err(|e| format!("{}: {e}", boot.display()))?;
     if !out.status.success() {
         let e = String::from_utf8_lossy(&out.stderr);
-        return Err(format!("slean-install --tag {tag}: {}", e.trim()));
+        return Err(format!("slean-install --tag {name}: {}", e.trim()));
     }
-    println!("ok: slean-install installs {tag}");
-    let dir = slean_install::toolchain_dir_name(DEFAULT_REPO, tag);
-    tools_run(&elan.join("toolchains").join(dir), work)
+    println!("ok: slean-install installs {name}");
+    let dir = slean_install::toolchain_dir_name(DEFAULT_REPO, &name);
+    tools_run(&elan.join("toolchains").join(dir), tag, work)
 }
 
-/// Every tool of the toolchain at `dir` starts, as itself. Its caches go to `work`: the user's own
+/// Whether the tool said what it's to say, in a toolchain of `lean`: the CaDiCaL of another Lean is another one.
+fn says_so(tool: &str, says: &str, said: &str, lean: &str) -> bool {
+    said.contains(says) || (tool == "cadical" && lean != VERSION && !said.trim().is_empty())
+}
+
+/// Every tool of the toolchain at `dir`, `tag`'s, starts, as itself. Its caches go to `work`: the user's own
 /// folders may be another user's, whose environment started this one.
-fn tools_run(dir: &Path, work: &Path) -> Result<(), String> {
+fn tools_run(dir: &Path, tag: &Tag, work: &Path) -> Result<(), String> {
     let home = work.join("home");
     std::fs::create_dir_all(&home).map_err(|e| e.to_string())?;
     let mut failed = Vec::new();
@@ -115,7 +125,7 @@ fn tools_run(dir: &Path, work: &Path) -> Result<(), String> {
             String::from_utf8_lossy(&out.stdout),
             String::from_utf8_lossy(&out.stderr),
         );
-        if out.status.code() != Some(code) || !(o.contains(says) || e.contains(says)) {
+        if out.status.code() != Some(code) || !says_so(tool, says, &format!("{o}{e}"), &tag.lean) {
             failed.push(format!("{tool} {args:?}: {}: {o}{e}", out.status));
         }
     }
@@ -138,6 +148,16 @@ mod tests {
         let e = super::makes_no_link(&d).unwrap_err();
         assert!(e.contains("may make symbolic links"), "{e}");
         let _ = std::fs::remove_dir_all(d);
+    }
+
+    /// spec 035 FR38: the published release that the check installs is of one Lean whatever this branch is for: its CaDiCaL
+    /// may be another, and ours may not.
+    #[test]
+    fn another_leans_release_has_its_own_cadical() {
+        let says = |said: &str, lean: &str| super::says_so("cadical", super::CADICAL, said, lean);
+        assert!(says(super::CADICAL, super::VERSION) && says("0.0.7\n", "4.0.0"));
+        assert!(!says("0.0.7\n", super::VERSION) && !says("", "4.0.0"));
+        assert!(!super::says_so("lake", "Lake version ", "0.0.7", "4.0.0"));
         let mut checked = super::TOOLS.map(|t| t.0).to_vec();
         let mut tools = crate::stdlib::MULTICALL_TOOLS.to_vec();
         tools.push("lean");

@@ -1,6 +1,7 @@
-//! Port of Lean v4.35.0's `src/Lean/Meta/Tactic/Simp/BuiltinSimprocs/Int.lean` (Copyright Amazon.com, Inc. or its affiliates,
-//! Apache 2.0): the `Int` simprocs (literal folding).
-use super::util::eval_prop_step;
+//! The simprocs of Lean v4.35.0's `src/Lean/Meta/Tactic/Simp/BuiltinSimprocs/Int.lean` (Copyright Amazon.com, Inc. or its
+//! affiliates, Apache 2.0) by their names: the other two divisions with their remainders, `bdiv` and `bmod`, and the
+//! entries of the rest, which the engine has ([`own`]).
+
 use super::*;
 use lean_obj::Int;
 
@@ -8,40 +9,12 @@ names! {
     N_INT = "Int";
     N_NEG_NEG = "Neg.neg";
     N_INT_INST_NEG = "Int.instNegInt";
-    pub(crate) N_HADD = "HAdd.hAdd";
-    pub(crate) N_HMUL = "HMul.hMul";
-    pub(crate) N_HSUB = "HSub.hSub";
-    pub(crate) N_HDIV = "HDiv.hDiv";
-    pub(crate) N_HMOD = "HMod.hMod";
-    pub(crate) N_HPOW = "HPow.hPow";
     N_TDIV = "Int.tdiv";
     N_TMOD = "Int.tmod";
     N_FDIV = "Int.fdiv";
     N_FMOD = "Int.fmod";
     N_BDIV = "Int.bdiv";
     N_BMOD = "Int.bmod";
-    pub(crate) N_LT = "LT.lt";
-    N_LE = "LE.le";
-    pub(crate) N_GT = "GT.gt";
-    N_GE = "GE.ge";
-    N_EQ = "Eq";
-    N_NE = "Ne";
-    pub(crate) N_BEQ = "BEq.beq";
-    pub(crate) N_BNE = "bne";
-    N_NAT_ABS = "Int.natAbs";
-    N_TO_NAT = "Int.toNat";
-    N_NEG_SUCC = "Int.negSucc";
-    N_OF_NAT_CTOR = "Int.ofNat";
-    pub(crate) N_OF_NAT = "OfNat.ofNat";
-    N_NAT_CAST = "NatCast.natCast";
-    N_NAT_CAST_FN = "Nat.cast";
-    N_INST_NAT_CAST_INT = "instNatCastInt";
-    N_DVD = "Dvd.dvd";
-    N_INT_INST_DVD = "Int.instDvd";
-    N_DVD_TRUE = "Int.dvd_eq_true_of_mod_eq_zero";
-    N_DVD_FALSE = "Int.dvd_eq_false_of_mod_ne_zero";
-    N_TRUE_C = "True";
-    N_FALSE_C = "False";
 }
 
 /// `toExpr (i : Int)`.
@@ -102,85 +75,6 @@ fn reduce_bin_int_nat_op(
     Ok(TransformStep::done(to_expr(&op(&a, b))))
 }
 
-fn bin_args(m: &mut SimpM<'_>, e: &Expr, decl: &Name, arity: usize) -> R<Option<(Int, Int)>> {
-    if !is_app_of_arity(e, decl, arity) {
-        return Ok(None);
-    }
-    let Some(a) = from_expr(m, &app_fn_arg(e))? else {
-        return Ok(None);
-    };
-    let Some(b) = from_expr(m, &crate::data::vocab::expr::app_arg_bang(e))? else {
-        return Ok(None);
-    };
-    Ok(Some((a, b)))
-}
-
-fn reduce_bin_pred(
-    m: &mut SimpM<'_>,
-    e: &Expr,
-    decl: &Name,
-    arity: usize,
-    op: impl Fn(&Int, &Int) -> bool,
-) -> R<Step> {
-    match bin_args(m, e, decl, arity)? {
-        Some((a, b)) => eval_prop_step(m, e, op(&a, &b)),
-        None => Ok(scontinue()),
-    }
-}
-
-fn reduce_bool_pred(
-    m: &mut SimpM<'_>,
-    e: &Expr,
-    decl: &Name,
-    arity: usize,
-    op: impl Fn(&Int, &Int) -> bool,
-) -> R<TransformStep> {
-    Ok(match bin_args(m, e, decl, arity)? {
-        Some((a, b)) => TransformStep::done(to_expr_bool(op(&a, &b))),
-        None => dcontinue(),
-    })
-}
-
-fn reduce_nat_core(
-    m: &mut SimpM<'_>,
-    e: &Expr,
-    decl: &Name,
-    op: impl Fn(&Int) -> Nat,
-) -> R<TransformStep> {
-    if !is_app_of_arity(e, decl, 1) {
-        return Ok(dcontinue());
-    }
-    let Some(v) = from_expr(m, &crate::data::vocab::expr::app_arg_bang(e))? else {
-        return Ok(dcontinue());
-    };
-    Ok(TransformStep::done(crate::data::vocab::expr::mk_nat_lit(
-        op(&v),
-    )))
-}
-
-/// `Int.pow b n`: `Int.ofNat (m ^ n)` on `m ≥ 0`, else the signed power of `natAbs`.
-fn int_pow(b: &Int, n: &Nat) -> Int {
-    let p = b.nat_abs().pow(n);
-    if *b >= Int::from_i64(0) {
-        Int::of_nat(&p)
-    } else if n.modulo(&Nat::small(2)).is_zero() {
-        Int::of_nat(&p)
-    } else {
-        Int::of_nat(&p).neg()
-    }
-}
-
-/// `reduceNatCastCore inst a`.
-fn reduce_nat_cast_core(m: &mut SimpM<'_>, inst: &Expr, a: &Expr) -> R<TransformStep> {
-    let Some(a) = super::nat::from_expr(m, a)? else {
-        return Ok(dcontinue());
-    };
-    if super::let_expr_m(m, inst, N_INST_NAT_CAST_INT.get(), 0).is_none() {
-        return Ok(dcontinue());
-    }
-    Ok(TransformStep::done(to_expr(&Int::of_nat(&a))))
-}
-
 /// The compiled entries (`Int.reduce…`).
 pub mod exports {
     use super::*;
@@ -193,22 +87,7 @@ pub mod exports {
     )]
     #[lean_obj::lean_export("Int.reduceNeg", monad = MetaSimpM, boxed, red_arg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
     pub fn reduce_neg(m: &mut SimpM<'_>, e: Expr) -> R<TransformStep> {
-        let Some(args) = super::super::let_expr_m(m, &e, N_NEG_NEG.get(), 3) else {
-            return Ok(dcontinue());
-        };
-        let arg = args[2].clone();
-        // v4.35 (BuiltinSimprocs/Int.lean:60): `if arg.isAppOfArity ``OfNat.ofNat 3` on `arg`
-        // itself (no `instantiateMVarsIfMVarApp`, no `cleanupAnnotations`, and no `-0` case), so an
-        // annotated literal (`no_index (OfNat.ofNat 2)`) goes on to `fromExpr?` and loses its
-        // annotation, which counts as progress (tests/elab/6467.lean).
-        if super::super::is_app_of_arity(&arg, N_OF_NAT.get(), 3) {
-            // We return .done to ensure `Neg.neg` is not unfolded even when `ground := true`.
-            return Ok(TransformStep::done(e));
-        }
-        let Some(v) = from_expr(m, &arg)? else {
-            return Ok(dcontinue());
-        };
-        Ok(TransformStep::done(to_expr(&v.neg())))
+        super::own::meta_dsimproc(m.meta_m(), "Int.reduceNeg", &e)
     }
     #[lean_obj::builtin_dsimproc(
         decl = "Int.isPosValue",
@@ -218,11 +97,7 @@ pub mod exports {
     )]
     #[lean_obj::lean_export("Int.isPosValue", monad = MetaSimpM, boxed, red_arg(x0, x5 borrowed, void), red_arg_boxed)]
     pub fn is_pos_value(m: &mut SimpM<'_>, e: Expr) -> R<TransformStep> {
-        if super::super::let_expr_m(m, &e, N_OF_NAT.get(), 3).is_some() {
-            Ok(TransformStep::done(e))
-        } else {
-            Ok(dcontinue())
-        }
+        Ok(super::own::value(m.meta_m(), e))
     }
     #[lean_obj::builtin_dsimproc(
         decl = "Int.reduceAdd",
@@ -232,7 +107,7 @@ pub mod exports {
     )]
     #[lean_obj::lean_export("Int.reduceAdd", monad = MetaSimpM, boxed, red_arg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
     pub fn reduce_add(m: &mut SimpM<'_>, e: &Expr) -> R<TransformStep> {
-        reduce_bin(m, &e, N_HADD.get(), 6, |a, b| a.add(b))
+        super::own::meta_dsimproc(m.meta_m(), "Int.reduceAdd", e)
     }
     #[lean_obj::builtin_dsimproc(
         decl = "Int.reduceMul",
@@ -242,7 +117,7 @@ pub mod exports {
     )]
     #[lean_obj::lean_export("Int.reduceMul", monad = MetaSimpM, boxed, red_arg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
     pub fn reduce_mul(m: &mut SimpM<'_>, e: &Expr) -> R<TransformStep> {
-        reduce_bin(m, &e, N_HMUL.get(), 6, |a, b| a.mul(b))
+        super::own::meta_dsimproc(m.meta_m(), "Int.reduceMul", e)
     }
     #[lean_obj::builtin_dsimproc(
         decl = "Int.reduceSub",
@@ -252,7 +127,7 @@ pub mod exports {
     )]
     #[lean_obj::lean_export("Int.reduceSub", monad = MetaSimpM, boxed, red_arg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
     pub fn reduce_sub(m: &mut SimpM<'_>, e: &Expr) -> R<TransformStep> {
-        reduce_bin(m, &e, N_HSUB.get(), 6, |a, b| a.sub(b))
+        super::own::meta_dsimproc(m.meta_m(), "Int.reduceSub", e)
     }
     #[lean_obj::builtin_dsimproc(
         decl = "Int.reduceDiv",
@@ -262,7 +137,7 @@ pub mod exports {
     )]
     #[lean_obj::lean_export("Int.reduceDiv", monad = MetaSimpM, boxed, red_arg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
     pub fn reduce_div(m: &mut SimpM<'_>, e: &Expr) -> R<TransformStep> {
-        reduce_bin(m, &e, N_HDIV.get(), 6, |a, b| a.ediv(b))
+        super::own::meta_dsimproc(m.meta_m(), "Int.reduceDiv", e)
     }
     #[lean_obj::builtin_dsimproc(
         decl = "Int.reduceMod",
@@ -272,7 +147,7 @@ pub mod exports {
     )]
     #[lean_obj::lean_export("Int.reduceMod", monad = MetaSimpM, boxed, red_arg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
     pub fn reduce_mod(m: &mut SimpM<'_>, e: &Expr) -> R<TransformStep> {
-        reduce_bin(m, &e, N_HMOD.get(), 6, |a, b| a.emod(b))
+        super::own::meta_dsimproc(m.meta_m(), "Int.reduceMod", e)
     }
     #[lean_obj::builtin_dsimproc(
         decl = "Int.reduceTDiv",
@@ -350,27 +225,8 @@ pub mod exports {
     )]
     #[lean_obj::lean_export("Int.reducePow", monad = MetaSimpM, boxed, red_arg(x0, x2 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
     pub fn reduce_pow(m: &mut SimpM<'_>, e: Expr) -> R<TransformStep> {
-        let Some(args) = super::super::let_expr_m(m, &e, N_HPOW.get(), 6) else {
-            return Ok(dcontinue());
-        };
-        let Some(a) = from_expr(m, &args[4])? else {
-            return Ok(dcontinue());
-        };
-        let Some(b) = super::super::nat::from_expr(m, &args[5])? else {
-            return Ok(dcontinue());
-        };
-        let warning = {
-            use lean_types::init::meta_types::SimpConfigApi as _;
-            m.simp_ctx().config().warn_exponents()
-        };
-        if !crate::env::safe_exponentiation::check_exponent(
-            m.meta_m().inner_mut(),
-            b.clone(),
-            warning,
-        )? {
-            return Ok(dcontinue());
-        }
-        Ok(TransformStep::done(to_expr(&int_pow(&a, &b))))
+        let ctx = m.simp_ctx();
+        super::own::dsimproc_in(m.meta_m(), ctx, "Int.reducePow", &e)
     }
     #[lean_obj::builtin_simproc(
         decl = "Int.reduceLT",
@@ -380,7 +236,7 @@ pub mod exports {
     )]
     #[lean_obj::lean_export("Int.reduceLT", monad = MetaSimpM, boxed, red_arg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
     pub fn reduce_lt(m: &mut SimpM<'_>, e: Expr) -> R<Step> {
-        reduce_bin_pred(m, &e, N_LT.get(), 4, |a, b| a < b)
+        super::own::meta_simproc(m.meta_m(), "Int.reduceLT", &e)
     }
     #[lean_obj::builtin_simproc(
         decl = "Int.reduceLE",
@@ -390,7 +246,7 @@ pub mod exports {
     )]
     #[lean_obj::lean_export("Int.reduceLE", monad = MetaSimpM, boxed, red_arg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
     pub fn reduce_le(m: &mut SimpM<'_>, e: Expr) -> R<Step> {
-        reduce_bin_pred(m, &e, N_LE.get(), 4, |a, b| a <= b)
+        super::own::meta_simproc(m.meta_m(), "Int.reduceLE", &e)
     }
     #[lean_obj::builtin_simproc(
         decl = "Int.reduceGT",
@@ -400,7 +256,7 @@ pub mod exports {
     )]
     #[lean_obj::lean_export("Int.reduceGT", monad = MetaSimpM, boxed, red_arg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
     pub fn reduce_gt(m: &mut SimpM<'_>, e: Expr) -> R<Step> {
-        reduce_bin_pred(m, &e, N_GT.get(), 4, |a, b| a > b)
+        super::own::meta_simproc(m.meta_m(), "Int.reduceGT", &e)
     }
     #[lean_obj::builtin_simproc(
         decl = "Int.reduceGE",
@@ -410,7 +266,7 @@ pub mod exports {
     )]
     #[lean_obj::lean_export("Int.reduceGE", monad = MetaSimpM, boxed, red_arg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
     pub fn reduce_ge(m: &mut SimpM<'_>, e: Expr) -> R<Step> {
-        reduce_bin_pred(m, &e, N_GE.get(), 4, |a, b| a >= b)
+        super::own::meta_simproc(m.meta_m(), "Int.reduceGE", &e)
     }
     #[lean_obj::builtin_simproc(
         decl = "Int.reduceEq",
@@ -420,7 +276,7 @@ pub mod exports {
     )]
     #[lean_obj::lean_export("Int.reduceEq", monad = MetaSimpM, boxed, red_arg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
     pub fn reduce_eq(m: &mut SimpM<'_>, e: Expr) -> R<Step> {
-        reduce_bin_pred(m, &e, N_EQ.get(), 3, |a, b| a == b)
+        super::own::meta_simproc(m.meta_m(), "Int.reduceEq", &e)
     }
     #[lean_obj::builtin_simproc(
         decl = "Int.reduceNe",
@@ -430,7 +286,7 @@ pub mod exports {
     )]
     #[lean_obj::lean_export("Int.reduceNe", monad = MetaSimpM, boxed, red_arg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
     pub fn reduce_ne(m: &mut SimpM<'_>, e: Expr) -> R<Step> {
-        reduce_bin_pred(m, &e, N_NE.get(), 3, |a, b| a != b)
+        super::own::meta_simproc(m.meta_m(), "Int.reduceNe", &e)
     }
     #[lean_obj::builtin_dsimproc(
         decl = "Int.reduceBEq",
@@ -440,7 +296,7 @@ pub mod exports {
     )]
     #[lean_obj::lean_export("Int.reduceBEq", monad = MetaSimpM, boxed, red_arg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
     pub fn reduce_beq(m: &mut SimpM<'_>, e: &Expr) -> R<TransformStep> {
-        reduce_bool_pred(m, &e, N_BEQ.get(), 4, |a, b| a == b)
+        super::own::meta_dsimproc(m.meta_m(), "Int.reduceBEq", e)
     }
     #[lean_obj::builtin_dsimproc(
         decl = "Int.reduceBNe",
@@ -450,7 +306,7 @@ pub mod exports {
     )]
     #[lean_obj::lean_export("Int.reduceBNe", monad = MetaSimpM, boxed, red_arg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
     pub fn reduce_bne(m: &mut SimpM<'_>, e: &Expr) -> R<TransformStep> {
-        reduce_bool_pred(m, &e, N_BNE.get(), 4, |a, b| a != b)
+        super::own::meta_dsimproc(m.meta_m(), "Int.reduceBNe", e)
     }
     #[lean_obj::builtin_dsimproc(
         decl = "Int.reduceAbs",
@@ -460,7 +316,7 @@ pub mod exports {
     )]
     #[lean_obj::lean_export("Int.reduceAbs", monad = MetaSimpM, boxed, red_arg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
     pub fn reduce_abs(m: &mut SimpM<'_>, e: &Expr) -> R<TransformStep> {
-        reduce_nat_core(m, &e, N_NAT_ABS.get(), |a| a.nat_abs())
+        super::own::meta_dsimproc(m.meta_m(), "Int.reduceAbs", e)
     }
     #[lean_obj::builtin_dsimproc(
         decl = "Int.reduceToNat",
@@ -470,7 +326,7 @@ pub mod exports {
     )]
     #[lean_obj::lean_export("Int.reduceToNat", monad = MetaSimpM, boxed, red_arg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
     pub fn reduce_to_nat(m: &mut SimpM<'_>, e: &Expr) -> R<TransformStep> {
-        reduce_nat_core(m, &e, N_TO_NAT.get(), |a| a.to_nat())
+        super::own::meta_dsimproc(m.meta_m(), "Int.reduceToNat", e)
     }
     #[lean_obj::builtin_dsimproc(
         decl = "Int.reduceNegSucc",
@@ -480,14 +336,7 @@ pub mod exports {
     )]
     #[lean_obj::lean_export("Int.reduceNegSucc", monad = MetaSimpM, boxed, red_arg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
     pub fn reduce_neg_succ(m: &mut SimpM<'_>, e: Expr) -> R<TransformStep> {
-        let Some(args) = super::super::let_expr_m(m, &e, N_NEG_SUCC.get(), 1) else {
-            return Ok(dcontinue());
-        };
-        let Some(a) = super::super::nat::from_expr(m, &args[0])? else {
-            return Ok(dcontinue());
-        };
-        let v = Int::of_nat(&a).add(&Int::from_i64(1)).neg();
-        Ok(TransformStep::done(to_expr(&v)))
+        super::own::meta_dsimproc(m.meta_m(), "Int.reduceNegSucc", &e)
     }
     #[lean_obj::builtin_dsimproc(
         decl = "Int.reduceOfNat",
@@ -497,13 +346,7 @@ pub mod exports {
     )]
     #[lean_obj::lean_export("Int.reduceOfNat", monad = MetaSimpM, boxed, red_arg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
     pub fn reduce_of_nat(m: &mut SimpM<'_>, e: Expr) -> R<TransformStep> {
-        let Some(args) = super::super::let_expr_m(m, &e, N_OF_NAT_CTOR.get(), 1) else {
-            return Ok(dcontinue());
-        };
-        let Some(a) = super::super::nat::from_expr(m, &args[0])? else {
-            return Ok(dcontinue());
-        };
-        Ok(TransformStep::done(to_expr(&Int::of_nat(&a))))
+        super::own::meta_dsimproc(m.meta_m(), "Int.reduceOfNat", &e)
     }
     #[lean_obj::builtin_dsimproc(
         decl = "Int.reduceNatCast",
@@ -513,10 +356,7 @@ pub mod exports {
     )]
     #[lean_obj::lean_export("Int.reduceNatCast", monad = MetaSimpM, boxed, red_arg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
     pub fn reduce_nat_cast(m: &mut SimpM<'_>, e: Expr) -> R<TransformStep> {
-        let Some(args) = super::super::let_expr_m(m, &e, N_NAT_CAST.get(), 3) else {
-            return Ok(dcontinue());
-        };
-        reduce_nat_cast_core(m, &args[1], &args[2])
+        super::own::meta_dsimproc(m.meta_m(), "Int.reduceNatCast", &e)
     }
     #[lean_obj::builtin_dsimproc(
         decl = "Int.reduceNatCast'",
@@ -526,10 +366,7 @@ pub mod exports {
     )]
     #[lean_obj::lean_export("Int.reduceNatCast'", monad = MetaSimpM, boxed, red_arg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
     pub fn reduce_nat_cast_prime(m: &mut SimpM<'_>, e: Expr) -> R<TransformStep> {
-        let Some(args) = super::super::let_expr_m(m, &e, N_NAT_CAST_FN.get(), 3) else {
-            return Ok(dcontinue());
-        };
-        reduce_nat_cast_core(m, &args[1], &args[2])
+        super::own::meta_dsimproc(m.meta_m(), "Int.reduceNatCast'", &e)
     }
 
     /// `Int.reduceDvd`.
@@ -541,44 +378,6 @@ pub mod exports {
     )]
     #[lean_obj::lean_export("Int.reduceDvd", monad = MetaSimpM, boxed, red_arg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
     pub fn reduce_dvd(m: &mut SimpM<'_>, e: Expr) -> R<Step> {
-        let Some(args) = super::super::let_expr_m(m, &e, N_DVD.get(), 4) else {
-            return Ok(scontinue());
-        };
-        if !crate::meta::offset::matches_instance(
-            m.meta_m(),
-            &args[1],
-            &mk_const(N_INT_INST_DVD.get()),
-        )? {
-            return Ok(scontinue());
-        }
-        let (a, b) = (args[2].clone(), args[3].clone());
-        let Some(va) = from_expr(m, &a)? else {
-            return Ok(scontinue());
-        };
-        let Some(vb) = from_expr(m, &b)? else {
-            return Ok(scontinue());
-        };
-        let refl = crate::lean_globals::lean::expr::EAGER_REFL_BOOL_TRUE
-            .get()
-            .clone();
-        let p3 = |c: &Name| {
-            Expr::app(
-                Expr::app(Expr::app(mk_const(c), a.clone()), b.clone()),
-                refl.clone(),
-            )
-        };
-        if vb.emod(&va) == Int::from_i64(0) {
-            Ok(Step::done(mk_result(
-                mk_const(N_TRUE_C.get()),
-                Some(p3(N_DVD_TRUE.get())),
-                true,
-            )))
-        } else {
-            Ok(Step::done(mk_result(
-                mk_const(N_FALSE_C.get()),
-                Some(p3(N_DVD_FALSE.get())),
-                true,
-            )))
-        }
+        super::own::meta_simproc(m.meta_m(), "Int.reduceDvd", &e)
     }
 }

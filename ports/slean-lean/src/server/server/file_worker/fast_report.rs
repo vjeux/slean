@@ -67,8 +67,9 @@ struct Fast {
     /// Why the fast path was turned off for the rest of the worker's life.
     off: Mutex<Option<String>>,
     kept: Mutex<Option<Kept>>,
-    /// The latest version the worker started.
+    /// The latest version the worker started, and its text.
     latest: std::sync::atomic::AtomicU64,
+    text: Mutex<String>,
     /// The latest version's decision: an earlier one still running stops waiting.
     generation: std::sync::atomic::AtomicU64,
 }
@@ -139,11 +140,10 @@ fn collected_unsettled(cmd: &CommandParsedSnapshot) -> bool {
 }
 
 /// Keeps the version whose report just ended (`snap` processing the text of `file_map`), with its
-/// commands' recordings: collected during its run ([`collected_for`]), or kept from the last version
-/// for the commands that end before the first difference (the same text after the same text). A
-/// command whose frame a task still holds (a kernel check, a linter ending after the report) is
-/// waited for, up to 300 ms. Commands without one are left out, and an edit whose decision needs
-/// them declines.
+/// commands' recordings: collected during its run ([`collected_for`]), or the last kept version's
+/// for the commands that are that version's own. A command whose frame a task still holds (a kernel
+/// check, a linter ending after the report) is waited for, up to 300 ms. Commands without one are
+/// left out, and an edit whose decision needs them declines.
 pub(crate) fn keep(
     file_map: &lean_types::lean::data::position::FileMap,
     snap: &HeaderParsedSnapshot,
@@ -167,23 +167,21 @@ pub(crate) fn keep(
             ));
             return;
         }
-        kept.as_ref().map(|k| (k.text.clone(), k.recs.clone()))
+        kept.as_ref().map(|k| (k.snap.clone(), k.recs.clone()))
     };
-    let reused_below = prev
-        .as_ref()
-        .and_then(|(t, _)| fast::edit(t, text))
-        .map_or(0, |e| e.start as u64);
+    let own = prev.as_ref().and_then(|(snap, _)| rl::commands(snap.get()));
+    let own = own.map_or(0, |old| old.begin(cmds.cmds.iter().map(|c| c.stx())));
     let spans = cmds.spans(text.len());
     // Each command's recording, and the commands whose frame is collected but still held by a
     // task of theirs (a kernel check, a linter) that ends soon after the report.
     let collect = || {
         let mut recs = HashMap::new();
         let mut unsettled = 0usize;
-        for (c, &(start, end)) in cmds.cmds.iter().zip(&spans) {
+        for (k, (c, &(start, _))) in cmds.cmds.iter().zip(&spans).enumerate() {
             let pos = start as u64;
             let r = collected_for(c).or_else(|| {
                 prev.as_ref()
-                    .filter(|_| end as u64 <= reused_below)
+                    .filter(|_| k < own)
                     .and_then(|(_, recs)| recs.get(&pos).cloned())
             });
             match r {
@@ -248,24 +246,43 @@ pub(crate) fn keep_refs(snap: &HeaderParsedSnapshot, refs: &IleanInfo) {
 /// spec 043 FR12: arms the cut-off of the new version whose text `new_file_map` holds against the
 /// kept version, before the processor elaborates it, when the fast path is on and a version is
 /// kept: when the later commands read nothing the edited ones changed, the processor takes them
-/// from the kept version, moved onto the new text, instead of elaborating them again.
-pub(crate) fn arm_splice(new_file_map: &lean_types::lean::data::position::FileMap, version: u64) {
+/// from the kept version, moved onto the new text, instead of elaborating them again. The edit
+/// that it goes by, which the fast decision ([`start`]) does too.
+pub(crate) fn arm_splice(
+    new_file_map: &lean_types::lean::data::position::FileMap,
+    version: u64,
+) -> Option<fast::Edit> {
+    use lean_types::lean::data::position::FileMapApi as _;
     if !on() {
-        return;
+        return None;
     }
     let f = FAST.get();
     f.latest.store(version, Ordering::Relaxed);
+    let text = new_file_map.source().as_str();
+    let before = std::mem::replace(&mut *lock(&f.text), text.to_string());
     let kept = lock(&f.kept);
-    let Some(k) = kept.as_ref() else {
-        return;
+    let k = kept.as_ref()?;
+    // The kept version's text again: the version in between, which ended too early to be kept, had another one where it
+    // differs from this one. There the processor elaborates anew, since it goes on from that version.
+    let undone = || {
+        let e = fast::edit(&before, text)?;
+        let (start, end) = (e.start, e.new_end);
+        Some(fast::Edit {
+            start,
+            old_end: end,
+            new_end: end,
+        })
     };
+    let edit = fast::edit(&k.text, text).or_else(undone)?;
     crate::reuse::batch::arm_kept(
         k.snap.get(),
         k.file_map.get(),
         k.recs.clone(),
         new_file_map,
+        edit,
         version,
     );
+    Some(edit)
 }
 
 /// A fast decision's result.
@@ -310,11 +327,12 @@ impl Pending {
 }
 
 /// Starts the fast decision for a new version (`new_snap` processing `new_text`) against the
-/// kept version, if the fast path is on and a version was kept.
+/// kept version, if the fast path is on and a version was kept that `edit` ([`arm_splice`]) turned into this one.
 pub(crate) fn start(
     new_text: &str,
     new_snap: &HeaderParsedSnapshot,
     opts: &Options,
+    edit: Option<fast::Edit>,
 ) -> Option<Pending> {
     if !on() {
         return None;
@@ -359,6 +377,7 @@ pub(crate) fn start(
             new_snap.get(),
             opts.get(),
             generation,
+            edit,
         )
         .unwrap_or_else(Outcome::Declined);
         *decided_out.lock().unwrap_or_else(|e| e.into_inner()) = Some(started.elapsed());
@@ -385,12 +404,12 @@ fn decide(
     new_snap: &HeaderParsedSnapshot,
     opts: &Options,
     generation: u64,
+    edit: Option<fast::Edit>,
 ) -> Result<Outcome, String> {
-    let e = fast::edit(old_text, new_text).ok_or("unchanged text")?;
+    let e = edit.ok_or("unchanged text")?;
     let oc = rl::commands(old_snap).ok_or("no commands")?;
     let spans = oc.spans(old_text.len());
-    let (i, j) = fast::edited_commands(&spans, &e).ok_or("no command after the edit")?;
-    let shift = Shift::of(old_text, new_text, &e, spans[i].0, spans[j].0)?;
+    let (edited, j) = fast::edited_commands(&spans, &e).ok_or("no command after the edit")?;
     let last = oc.cmds.len() - 1;
     if j >= last {
         return Err("no command after the edit".into());
@@ -408,10 +427,9 @@ fn decide(
     };
     // The end of the input among them: its module linters read what they like.
     let later = recorded(&spans[j..=last], "a later command")?;
-    let replaced = recorded(&spans[i..j], "an edited command")?;
     let cut = (spans[j].0 + new_text.len())
         .checked_sub(old_text.len())
-        .filter(|&c| c >= spans[i].0 && new_text.is_char_boundary(c))
+        .filter(|&c| c >= spans[edited].0 && new_text.is_char_boundary(c))
         .ok_or("no cut")?;
     // The new version's commands before the first later one: each is parsed once the one before
     // it elaborated, so this waits for the edited commands only, not for the later commands (nor
@@ -422,9 +440,12 @@ fn decide(
         Some(c) => rl::byte_pos(c.parser_state().pos()) == cut,
         None => nc.header_end == cut,
     };
-    if k < i || !ends_at_cut {
+    if k < edited || !ends_at_cut {
         return Err("the edit moved a command boundary".into());
     }
+    let i = oc.begin(nc.cmds.iter().map(|c| c.stx())).min(edited);
+    let shift = Shift::of(old_text, new_text, &e, spans[i].0, spans[j].0)?;
+    let replaced = recorded(&spans[i..j], "an edited command")?;
     if nc.cmds[i..k].iter().any(rl::parse_logged) {
         return Err("an edited command does not parse".into());
     }

@@ -270,9 +270,9 @@ pub fn run_mod_init(
 }
 
 lean_obj::import! {
-    /// `Lean.runInit` (`@[extern "lean_run_init"]`, the runtime's): runs `initDecl` and records its
-    /// result as `decl`'s value.
-    fn lean_run_init(env: &LeanEnvironment, opts: &lean_types::lean::data::options::Options, decl: &Name, init_decl: &Name) -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "lean_run_init";
+    /// spec 015 FR78: runs the `[init]` declaration `decl` of the imported module `module`: `init_decl`, whose
+    /// result is its value, or `decl` itself where that is anonymous (slean's `Lean.runInit`).
+    fn slean_run_init_of(env: &LeanEnvironment, opts: &lean_types::lean::data::options::Options, module: u32, decl: &Name, init_decl: &Name) -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "slean_run_init_of";
     /// spec 015 FR77: loads the libraries the files `lists` say, for the bound session (slean's).
     fn slean_library_load(lists: &LArray<LString>, dirs: &LArray<LString>, plugin: u32) -> core::result::Result<Obj, lean_types::init::system::io_error::Error> = "slean_library_load";
     /// spec 015 FR77: runs the initializer of `module` for `phase` (0 the runtime's, 1 the `meta` one's, 2
@@ -759,15 +759,19 @@ pub fn run_init_attr_for_mod(
     // spec 011 FR32: a module whose initializers write a reference cell they did not create, outside
     // the registries slean scopes, left process-wide state behind (the covering rule's record)
     exempt_scoped_registries();
+    let extensions = crate::env::module_data::persistent_env_extensions();
     let ((r, wrote), acted) = crate::env::session_base::acting(|| {
         lean_obj::init_watch::watching_writes(|| {
-            crate::env::environment::running_inits_of(&module, || {
-                run_init_attr_for_mod_inits(env, opts, m, mod_idx)
+            crate::env::environment::running_inits_of(&module, &env, || {
+                run_init_attr_for_mod_inits(env.clone(), opts, m, mod_idx)
             })
         })
     });
     // spec 044 FR17: what they saw there may be in the extensions' states
-    if acted {
+    // (spec 011 FR30: and an import that did more to the list of extensions than add to it gives them their entries by
+    // their places in it, which are others in a session that runs the initializers first)
+    let now = crate::env::module_data::persistent_env_extensions();
+    if acted || !crate::env::environment::only_grown(&extensions, &now) {
         crate::env::session_base::note_acted(|| format!("an initializer of {}", dotted(&module)));
     }
     if wrote {
@@ -942,8 +946,6 @@ fn run_init_attr_for_mod_inits(
     m: lean_types::lean::environment::EffectiveImport,
     mod_idx: &Nat,
 ) -> Result<Ran, IoError> {
-    use lean_types::Prod;
-    use lean_types::init::prelude::{Inhabited, InhabitedApi as _};
     let module = m.to_import().module().clone();
     let init_runtime = runs_runtime_inits(opts, &m);
     let importer_is_module = crate::env::environment::header(&env).is_module();
@@ -976,55 +978,12 @@ fn run_init_attr_for_mod_inits(
         // (its initializers ran before: whether it has any was found then)
         return Ok(Ran::Something);
     }
-    fn lock(
-        m: &crate::sync::Mutex<std::collections::BTreeSet<String>>,
-    ) -> slean_base::sync::MutexGuard<'_, std::collections::BTreeSet<String>> {
+    fn lock<T>(m: &crate::sync::Mutex<T>) -> slean_base::sync::MutexGuard<'_, T> {
         m.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
     }
     let inits_run = INITS_RUN.get();
-    // `attr.ext.getModuleEntries env modIdx`, then its `.ir` entries not among them.
-    let module_entries = |attr: &ParametricAttribute<Name>| -> Vec<Prod<Name, Name>> {
-        let ext = PersistentEnvExtension::<Prod<Name, Name>, Prod<Name, Name>, Obj>::cast_ref(
-            attr.ext().as_obj(),
-        );
-        let inst = Inhabited::mk(
-            Prod::<Obj, Obj>::new(lean_types::List::<Obj>::nil().into_obj(), Obj::boxed(1))
-                .into_obj(),
-        );
-        let entries: LArray<Prod<Name, Name>> = LArray::from_obj(
-            crate::env::environment::get_module_entries(
-                inst.clone(),
-                crate::compiler_ir::recast_ref(ext),
-                &env,
-                mod_idx,
-                lean_types::lean::environment::OLeanLevel::Exported,
-            )
-            .into_obj(),
-        );
-        let ir: LArray<Prod<Name, Name>> = LArray::from_obj(
-            crate::env::environment::get_module_ir_entries(
-                inst,
-                crate::compiler_ir::recast_ref(ext),
-                &env,
-                mod_idx,
-            )
-            .into_obj(),
-        );
-        let same = |a: &Prod<Name, Name>, b: &Prod<Name, Name>| {
-            lean_types::externs::init::prelude::name_beq(a.fst(), b.fst())
-                && lean_types::externs::init::prelude::name_beq(a.snd(), b.snd())
-        };
-        let mut all: Vec<Prod<Name, Name>> = entries.iter().cloned().collect();
-        let first = all.len();
-        for e in ir.iter() {
-            if !all[..first].iter().any(|x| same(x, e)) {
-                all.push(e.clone());
-            }
-        }
-        all
-    };
-    let all =
-        module_entries(crate::lean_globals::lean::compiler::init_attr::REGULAR_INIT_ATTR.get());
+    let attr = crate::lean_globals::lean::compiler::init_attr::REGULAR_INIT_ATTR.get();
+    let all = module_entries(&env, mod_idx, attr);
     for e in &all {
         let (decl, init_decl) = (e.fst(), e.snd());
         if !init_runtime
@@ -1033,8 +992,9 @@ fn run_init_attr_for_mod_inits(
         {
             continue;
         }
-        if lock(&inits_run).insert(dotted(decl)) {
-            run_init_entry(&env, opts, decl, init_decl)?;
+        let first = lock(&inits_run).insert((dotted(&module), dotted(decl)));
+        if first && let Some(at) = mod_idx.to_u64() {
+            slean_run_init_of(&env, opts, at as u32, decl, init_decl)?;
         }
     }
     Ok(if all.is_empty() {
@@ -1117,35 +1077,71 @@ static RUNTIME_ONLY: lean_obj::session::SessionLocal<
     crate::sync::Mutex<std::collections::BTreeSet<String>>,
 > = lean_obj::session::SessionLocal::new();
 
-/// The `[init]` declarations [`run_init_attr_for_mod`] ran in this process, by their names: an
-/// import that took a module for its runtime only ran some of them, and a later import of the module
-/// runs the others.
+/// The `[init]` declarations [`run_init_attr_for_mod`] ran in this process, by the names of their modules and
+/// their own (two modules may have one of a name, each its own: spec 015 FR78): an import that took a module for
+/// its runtime only ran some of them, and a later import of the module runs the others.
 static INITS_RUN: lean_obj::session::SessionLocal<
-    crate::sync::Mutex<std::collections::BTreeSet<String>>,
+    crate::sync::Mutex<std::collections::BTreeSet<(String, String)>>,
 > = lean_obj::session::SessionLocal::new();
 
-/// One `[init]` declaration's run, as [`run_init_attr_for_mod`] runs each of its module's: an `IO Unit`
-/// declaration (`init_decl` anonymous) evaluated and run, else `runInit` of its initializer, which
-/// stores the value (the interpreter's `[init]` values, or the declaration's native slot).
-fn run_init_entry(
+/// `attr.ext.getModuleEntries env modIdx`, then its `.ir` entries not among them.
+fn module_entries(
     env: &LeanEnvironment,
-    opts: &lean_types::lean::data::options::Options,
-    decl: &Name,
-    init_decl: &Name,
-) -> Result<(), IoError> {
-    use lean_types::init::prelude::ExceptView;
-    use lean_types::init::system::io_error::ErrorApi as _;
-    if matches!(init_decl.view(), NameView::Anonymous) {
-        let f = match crate::env::environment::eval_const(env, opts, decl, false).view() {
-            ExceptView::Ok { a0 } => lean_obj::closure::Closure::from_obj(a0.clone()),
-            ExceptView::Error { a0 } => return Err(IoError::user_error(a0.clone())),
-        };
-        f.call(&mut lean_obj::monad::Io::new(), Vec::new())
-            .map_err(IoError::from_obj)?;
-    } else {
-        lean_run_init(env, opts, decl, init_decl)?;
+    mod_idx: &Nat,
+    attr: &ParametricAttribute<Name>,
+) -> Vec<lean_types::Prod<Name, Name>> {
+    use lean_types::Prod;
+    use lean_types::init::prelude::{Inhabited, InhabitedApi as _};
+    let ext = PersistentEnvExtension::<Prod<Name, Name>, Prod<Name, Name>, Obj>::cast_ref(
+        attr.ext().as_obj(),
+    );
+    let inst = Inhabited::mk(
+        Prod::<Obj, Obj>::new(lean_types::List::<Obj>::nil().into_obj(), Obj::boxed(1)).into_obj(),
+    );
+    let entries: LArray<Prod<Name, Name>> = LArray::from_obj(
+        crate::env::environment::get_module_entries(
+            inst.clone(),
+            crate::compiler_ir::recast_ref(ext),
+            env,
+            mod_idx,
+            lean_types::lean::environment::OLeanLevel::Exported,
+        )
+        .into_obj(),
+    );
+    let ir: LArray<Prod<Name, Name>> = LArray::from_obj(
+        crate::env::environment::get_module_ir_entries(
+            inst,
+            crate::compiler_ir::recast_ref(ext),
+            env,
+            mod_idx,
+        )
+        .into_obj(),
+    );
+    let same = |a: &Prod<Name, Name>, b: &Prod<Name, Name>| {
+        lean_types::externs::init::prelude::name_beq(a.fst(), b.fst())
+            && lean_types::externs::init::prelude::name_beq(a.snd(), b.snd())
+    };
+    let mut all: Vec<Prod<Name, Name>> = entries.iter().cloned().collect();
+    let first = all.len();
+    for e in ir.iter() {
+        if !all[..first].iter().any(|x| same(x, e)) {
+            all.push(e.clone());
+        }
     }
-    Ok(())
+    all
+}
+
+/// spec 015 FR78: whether the imported module `mod_idx` gives its declaration `decl` an initializer, whatever another
+/// module says of that name.
+pub fn has_init_attr_in(env: &LeanEnvironment, mod_idx: &Nat, decl: &Name) -> bool {
+    use crate::lean_globals::lean::compiler::init_attr::{BUILTIN_INIT_ATTR, REGULAR_INIT_ATTR};
+    [REGULAR_INIT_ATTR.get(), BUILTIN_INIT_ATTR.get()]
+        .into_iter()
+        .flat_map(|attr| module_entries(env, mod_idx, attr))
+        .any(|e| {
+            lean_types::externs::init::prelude::name_beq(e.fst(), decl)
+                && !matches!(e.snd().view(), NameView::Anonymous)
+        })
 }
 
 /// `runInitAttrsForModules env modIdxs opts` (`--incr-load`): [`run_init_attr_for_mod`] for each

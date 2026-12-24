@@ -6,13 +6,16 @@
 use std::sync::{Arc, mpsc};
 use std::time::Duration;
 
+use slean_kernel::error::Detail;
 use slean_kernel::nbe::check_export_nbe;
 use slean_kernel::{CheckOptions, CheckReport, Failure, TheoremSource, TheoremValues};
 use slean_term::decl::{
     AxiomVal, ConstantInfo, ConstantVal, DefinitionSafety, DefinitionVal, ExportDecl,
     ReducibilityHints, TheoremVal,
 };
-use slean_term::{BinderInfo, ExprId, Frozen, LevelId, LevelsId, Local, NameId, Store, TermsMut};
+use slean_term::{
+    BinderInfo, ExprId, Frozen, LevelId, LevelsId, Local, NameId, Store, Terms as _, TermsMut,
+};
 
 /// The threads each file is checked on.
 const THREADS: [usize; 5] = [1, 2, 4, 16, 64];
@@ -160,7 +163,7 @@ fn on(threads: usize) -> CheckOptions {
 /// The places of the declarations a check refused, its verdict's last.
 fn refused(r: &CheckReport) -> Vec<usize> {
     if let Err(e) = &r.result {
-        assert_eq!(e.error.failure, Failure::Reject, "{e:?}");
+        assert_eq!(e.error.failure(), Failure::Reject, "{e:?}");
         assert_eq!(Some(e.decl), r.errors.last().map(|e| e.decl), "{r:?}");
     }
     r.errors.iter().map(|e| e.decl).collect()
@@ -253,7 +256,11 @@ fn a_later_constant_is_unknown_on_any_number_of_threads() {
         for _ in 0..4 {
             let r = check(&file, on(threads));
             assert_eq!(refused(&r), [early], "{threads} threads");
-            assert_eq!(r.errors[0].error.msg, "unknown constant 'late'");
+            let held = r.errors[0].error.held().map(|x| x.detail);
+            let Some(Detail::UnknownConstant(n)) = held else {
+                panic!("{:?}", r.errors[0]);
+            };
+            assert_eq!(file.0.name_to_string(n), "late");
         }
     }
 }
@@ -304,7 +311,7 @@ fn a_check_that_panics_decides_nothing() {
         );
         let e = r.result.expect_err("no verdict");
         assert_eq!((e.decl, e.name.as_str()), (k, "panics"), "{e:?}");
-        assert_eq!(e.error.failure, Failure::Decline, "{e:?}");
+        assert_eq!(e.error.failure(), Failure::Decline, "{e:?}");
     }
 }
 

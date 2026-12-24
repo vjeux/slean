@@ -575,7 +575,6 @@ pub fn run_term_elab_m(m: &mut CommandM<'_>, elab_fn: Obj) -> CommandResult<Obj>
 }
 
 /// The body of `runTermElabM` under the scope's binders `xs`.
-
 fn run_term_elab_m_body(
     m: &mut lean_types::monad::TermM<'_>,
     var_uids: &lean_obj::LArray<Name>,
@@ -2132,12 +2131,12 @@ pub fn mk_state(
     messages: lean_types::lean::message::MessageLog,
     opts: lean_types::lean::data::options::Options,
 ) -> lean_types::lean::elab::command::State {
+    use lean_types::ListApi as _;
     use lean_types::init::prelude::NameApi as _;
     use lean_types::lean::elab::command::scope::{Scope, ScopeApi as _};
     use lean_types::lean::elab::command::{State, StateApi as _};
     use lean_types::lean::elab::info_tree::types::{InfoState, InfoStateApi as _};
     use lean_types::lean::util::trace::{TraceState, TraceStateApi as _};
-    use lean_types::{ListApi as _, OptionApi as _};
     use slean_rt::containers::PersistentHashMapExt as _;
     use slean_rt::containers::persistent_array::PersistentArrayExt as _;
     let scope = Scope::mk(

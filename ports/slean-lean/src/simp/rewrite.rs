@@ -630,7 +630,7 @@ pub mod exports {
         native_step(m, e, op)
     }
     /// The native engine's answer to the step `op` a tactic's code takes at `e` (spec 027 FR27).
-    pub(super) fn native_step<T: Value>(
+    pub(crate) fn native_step<T: Value>(
         m: &mut SimpM<'_>,
         e: &Expr,
         op: crate::meta::arena::simp_native::Op,

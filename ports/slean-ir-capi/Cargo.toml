@@ -13,6 +13,8 @@ slean-olean-abi = { path = "../../engines/slean-olean-abi" }
 slean-pack = { path = "../../engines/slean-pack" }
 # Its locks (spec 044 FR38).
 slean-base = { path = "../../engines/slean-base" }
+# spec 003 FR25: loading a library, and which the process has.
+slean-os = { path = "../../engines/slean-os" }
 # The safe API the entry points are written on.
 lean-obj = { path = "../../engines/lean-obj" }
 lean-types = { path = "../lean-types" }

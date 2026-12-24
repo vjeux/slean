@@ -566,7 +566,7 @@ pub fn split_if_local_decl(
     })
 }
 
-/// Entries for the generated exports (`ports.txt`): Lean's ABI shapes over the functions above.
+// Entries for the generated exports (`ports.txt`): Lean's ABI shapes over the functions above.
 // ---------------------------------------------------------------------------------------------
 // The simp contexts and discharger (tactic-meta track, from tactics).
 

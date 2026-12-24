@@ -221,6 +221,8 @@ pub fn solver_action(
             .map_err(Exception::from_obj)?;
         Ok(check_result_of(lean_types::Boxed::<u8>::cast_ref(&r).get()))
     })?;
+    // v4.37 handles `.progress` as `.propagated`: the progress may be used by later steps even if
+    // no fact was propagated.
     match result {
         CheckResult::None => {
             drop(saved_goal);

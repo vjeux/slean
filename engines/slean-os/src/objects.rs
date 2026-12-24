@@ -1,0 +1,1191 @@
+//! The objects that the loader has in this process: its program, the libraries that one is linked with, and what was
+//! loaded since. What each is, where it lies and what it defines is asked of the loader and read where it is loaded,
+//! never of the file it came from: that may be renamed, replaced or gone, and its path can hold any byte.
+
+#[cfg(not(target_vendor = "apple"))]
+use core::ffi::c_char;
+#[cfg(target_os = "linux")]
+use core::ffi::c_int;
+use core::ffi::{CStr, c_void};
+use core::ops::Range;
+use core::sync::atomic::{
+    AtomicPtr,
+    Ordering::{AcqRel, Acquire},
+};
+use std::ffi::CString;
+use std::path::PathBuf;
+
+/// An object that the loader has.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Object {
+    /// Where it is loaded.
+    pub base: usize,
+    /// The loader's name for it: the path it was loaded from, as that was given. Empty for the program on Linux.
+    pub name: CString,
+    /// Where each of its parts lies.
+    pub parts: Vec<Range<usize>>,
+    /// Those of them that hold code.
+    pub code: Vec<Range<usize>>,
+}
+
+impl Object {
+    /// Whether the address `p` is one of the object's.
+    pub fn has(&self, p: usize) -> bool {
+        self.parts.iter().any(|part| part.contains(&p))
+    }
+
+    /// The path it was loaded from, as that was given.
+    pub fn path(&self) -> PathBuf {
+        #[cfg(unix)]
+        {
+            use std::os::unix::ffi::OsStrExt as _;
+            std::ffi::OsStr::from_bytes(self.name.to_bytes()).into()
+        }
+        #[cfg(windows)]
+        PathBuf::from(&*self.name.to_string_lossy())
+    }
+
+    /// The object, held: it stays loaded until this is dropped. `None` when it is not loaded any more.
+    pub fn hold(&self) -> Option<Held> {
+        open_again(self)
+    }
+}
+
+/// An object that is not unloaded meanwhile.
+pub struct Held(*mut c_void);
+
+impl Held {
+    /// Where the object, or one that it needs, defines `name`. Null when none does.
+    pub fn symbol(&self, name: &CStr) -> *mut c_void {
+        // SAFETY: a handle that is still open, and a NUL-terminated name.
+        unsafe { find_in(self.0, name) }
+    }
+}
+
+impl Held {
+    /// The object stays as long as the process.
+    pub fn for_good(self) {
+        core::mem::forget(self);
+    }
+}
+
+impl Drop for Held {
+    fn drop(&mut self) {
+        // SAFETY: the handle that `hold` opened, closed once.
+        unsafe { close(self.0) }
+    }
+}
+
+/// How often the loader has loaded something and unloaded something, in this process; `None` where the system counts neither
+/// (Windows), and whoever keeps an answer has to ask again.
+pub fn changes() -> Option<(u64, u64)> {
+    changes_so_far()
+}
+
+/// All of them, in the loader's order: the program first.
+pub fn objects() -> Vec<Object> {
+    all()
+}
+
+/// Where the object that the loader has of the file `path` is loaded: of that name, or the same file under another. `None` when
+/// it has none.
+pub fn loaded_from(path: &CStr) -> Option<usize> {
+    base_of(&open_named(path)?)
+}
+
+/// Whether the function at `p` is code of the object that this code is in: not a user's library's, the system's, or what
+/// was compiled at run time.
+#[inline]
+pub fn is_own_code(p: usize) -> bool {
+    static CODE: Kept<Vec<Range<usize>>> = Kept::new();
+    let read = || own().map(|o| o.code).unwrap_or_default();
+    CODE.get(read).iter().any(|part| part.contains(&p))
+}
+
+/// What is found out once and stays. Nobody waits for anybody: of two that ask at once both find it out, and one answer is kept.
+struct Kept<T>(AtomicPtr<T>);
+
+impl<T: Send + Sync> Kept<T> {
+    const fn new() -> Kept<T> {
+        Kept(AtomicPtr::new(core::ptr::null_mut()))
+    }
+
+    fn get(&'static self, find: impl FnOnce() -> T) -> &'static T {
+        let kept = self.0.load(Acquire);
+        // SAFETY: a box's, given away below and never freed.
+        if let Some(kept) = unsafe { kept.as_ref() } {
+            return kept;
+        }
+        let mine = Box::into_raw(Box::new(find()));
+        let nothing = core::ptr::null_mut();
+        let first = match self.0.compare_exchange(nothing, mine, AcqRel, Acquire) {
+            Ok(_) => mine,
+            Err(first) => {
+                // SAFETY: the box made above, which nobody else has.
+                drop(unsafe { Box::from_raw(mine) });
+                first
+            }
+        };
+        // SAFETY: as above.
+        unsafe { &*first }
+    }
+}
+
+/// The object that this code is in.
+pub fn own() -> Option<Object> {
+    let here = own as *const () as usize;
+    objects().into_iter().find(|o| o.has(here))
+}
+
+/// Where the process has `name`, looked for as the loader does: in the program, in what that is linked with, and in what
+/// was loaded for everybody since, the first one's. Null when there is none.
+pub fn symbol(name: &CStr) -> *mut c_void {
+    // SAFETY: a NUL-terminated name.
+    unsafe { first(name, false) }
+}
+
+/// [`symbol`], past the object that this code is in: where the process would have `name` without it. What has it stays loaded
+/// for good: the loader sees to that for [`symbol`] alone.
+pub fn symbol_of_others(name: &CStr) -> *mut c_void {
+    // SAFETY: a NUL-terminated name.
+    let find = || unsafe { first(name, true) };
+    loop {
+        let p = find();
+        let of = || objects().into_iter().find(|o| o.has(p as usize));
+        let Some(object) = (!p.is_null()).then(of).flatten() else {
+            return p;
+        };
+        // (unless it was let go meanwhile: then it's the next one's)
+        if let Some(held) = object.hold()
+            && find() == p
+        {
+            held.for_good();
+            return p;
+        }
+    }
+}
+
+#[cfg(unix)]
+unsafe fn find_in(handle: *mut c_void, name: &CStr) -> *mut c_void {
+    // SAFETY: an open handle (the caller's) and a NUL-terminated name.
+    unsafe { libc::dlsym(handle, name.as_ptr()) }
+}
+
+#[cfg(unix)]
+unsafe fn close(handle: *mut c_void) {
+    // SAFETY: a handle of the caller's, which gives it up.
+    unsafe { libc::dlclose(handle) };
+}
+
+#[cfg(unix)]
+unsafe fn first(name: &CStr, others: bool) -> *mut c_void {
+    // (`RTLD_NEXT` goes by the object that calls: this one's code is linked into slean's own)
+    let from = if others {
+        libc::RTLD_NEXT
+    } else {
+        libc::RTLD_DEFAULT
+    };
+    // SAFETY: one of the loader's own two handles and a NUL-terminated name.
+    unsafe { libc::dlsym(from, name.as_ptr()) }
+}
+
+/// The object, held, if it is loaded: the loader knows it by the name it has given it, whatever is there by now.
+#[cfg(unix)]
+fn open_again(object: &Object) -> Option<Held> {
+    let held = open_named(&object.name)?;
+    (base_of(&held)? == object.base).then_some(held)
+}
+
+/// The loaded object that the loader knows by the name `name`, or that is of that file; the program for the empty one.
+#[cfg(unix)]
+fn open_named(name: &CStr) -> Option<Held> {
+    let name = match name.is_empty() {
+        true => core::ptr::null(),
+        false => name.as_ptr(),
+    };
+    // SAFETY: a NUL-terminated name; nothing is loaded.
+    let handle = unsafe { libc::dlopen(name, libc::RTLD_LAZY | libc::RTLD_NOLOAD) };
+    if handle.is_null() {
+        // (or the next one to ask would be told of this failure)
+        last_error();
+        return None;
+    }
+    Some(Held(handle))
+}
+
+/// Where the object of an open handle is loaded.
+#[cfg(target_os = "linux")]
+fn base_of(held: &Held) -> Option<usize> {
+    #[repr(C)]
+    struct LinkMap {
+        addr: usize,
+        name: *const c_char,
+        dynamic: *const c_void,
+        next: *const c_void,
+        previous: *const c_void,
+    }
+    let mut map: *const LinkMap = core::ptr::null();
+    // SAFETY: an open handle; the loader writes the address of its own description, which lives as long.
+    unsafe {
+        let got = libc::dlinfo(held.0, libc::RTLD_DI_LINKMAP, (&raw mut map).cast());
+        (got == 0 && !map.is_null()).then(|| (*map).addr)
+    }
+}
+
+#[cfg(target_vendor = "apple")]
+fn base_of(held: &Held) -> Option<usize> {
+    // (dyld has one handle for an image, however often it's opened)
+    let same = |o: &Object| open_named(&o.name).is_some_and(|other| other.0 == held.0);
+    all().into_iter().find(same).map(|o| o.base)
+}
+
+#[cfg(target_os = "linux")]
+mod elf {
+    //! What an ELF object says of itself, where it is loaded.
+
+    use super::*;
+
+    /// `f` of each object that the loader has, until one gives something.
+    pub(super) fn each<T>(mut f: impl FnMut(&libc::dl_phdr_info) -> Option<T>) -> Option<T> {
+        type Call<'a, T> = (
+            &'a mut dyn FnMut(&libc::dl_phdr_info) -> Option<T>,
+            Option<T>,
+        );
+        unsafe extern "C" fn call<T>(
+            info: *mut libc::dl_phdr_info,
+            _: usize,
+            data: *mut c_void,
+        ) -> c_int {
+            // SAFETY: the loader's description of an object, valid during the call, and the `Call` below.
+            unsafe {
+                let (f, out) = &mut *(data as *mut Call<'_, T>);
+                *out = f(&*info);
+                c_int::from(out.is_some())
+            }
+        }
+        let mut data: Call<'_, T> = (&mut f, None);
+        // SAFETY: `call` has the callback's signature, and `data` outlives the call.
+        unsafe { libc::dl_iterate_phdr(Some(call::<T>), (&raw mut data).cast()) };
+        data.1
+    }
+
+    pub(super) fn headers(info: &libc::dl_phdr_info) -> &[libc::Elf64_Phdr] {
+        // SAFETY: the loader's own table of the object's program headers.
+        unsafe { core::slice::from_raw_parts(info.dlpi_phdr, info.dlpi_phnum.into()) }
+    }
+
+    /// The parts of the object that hold notes.
+    pub(super) fn notes(info: &libc::dl_phdr_info) -> Vec<&[u8]> {
+        let is = |p: &&libc::Elf64_Phdr| p.p_type == libc::PT_NOTE;
+        let part = |p: &libc::Elf64_Phdr| {
+            let at = info.dlpi_addr as usize + p.p_vaddr as usize;
+            // SAFETY: a part of the loaded object, which its program headers name.
+            unsafe { core::slice::from_raw_parts(at as *const u8, p.p_memsz as usize) }
+        };
+        headers(info).iter().filter(is).map(part).collect()
+    }
+
+    /// A note of whoever `name` says, of the kind `kind`.
+    pub(super) struct Note<'a> {
+        pub name: &'a [u8],
+        pub kind: u32,
+        pub text: &'a [u8],
+    }
+
+    /// The notes in these bytes, up to the first that isn't whole.
+    pub(super) struct Notes<'a>(pub &'a [u8]);
+
+    impl<'a> Iterator for Notes<'a> {
+        type Item = Note<'a>;
+
+        fn next(&mut self) -> Option<Note<'a>> {
+            let word = |i: usize| {
+                let bytes = self.0.get(4 * i..4 * i + 4)?;
+                Some(u32::from_ne_bytes(bytes.try_into().ok()?))
+            };
+            let (name, text, kind) = (word(0)? as usize, word(1)? as usize, word(2)?);
+            let (from, to) = (12, 12 + name.next_multiple_of(4));
+            let note = Note {
+                name: self.0.get(from..from + name)?,
+                kind,
+                text: self.0.get(to..to + text)?,
+            };
+            let end = to + text.next_multiple_of(4);
+            self.0 = self.0.get(end..).unwrap_or_default();
+            Some(note)
+        }
+    }
+
+    /// The object's dynamic section and what it says, as addresses in the process.
+    #[derive(Clone, Copy)]
+    pub(super) struct Dynamic {
+        base: usize,
+        entries: *const [u64; 2],
+        strings: *const c_char,
+        symbols: *const libc::Elf64_Sym,
+        gnu_hash: *const u32,
+        /// Its two tables of what the loader writes into it: where each is, and its size in bytes.
+        relocations: [(*const libc::Elf64_Rela, usize); 2],
+    }
+
+    const NEEDED: u64 = 1;
+    const PLTRELSZ: u64 = 2;
+    const STRTAB: u64 = 5;
+    const SYMTAB: u64 = 6;
+    const RELA: u64 = 7;
+    const RELASZ: u64 = 8;
+    const SONAME: u64 = 14;
+    const JMPREL: u64 = 23;
+    const GNU_HASH: u64 = 0x6fff_fef5;
+
+    impl Dynamic {
+        pub(super) fn of(info: &libc::dl_phdr_info) -> Option<Dynamic> {
+            let base = info.dlpi_addr as usize;
+            let part = headers(info)
+                .iter()
+                .find(|p| p.p_type == libc::PT_DYNAMIC)?;
+            // SAFETY: the dynamic section of a loaded object, which ends with a pair of tag 0.
+            unsafe { Dynamic::at(base, (base + part.p_vaddr as usize) as *const [u64; 2]) }
+        }
+
+        /// # Safety
+        /// `entries` is the dynamic section of the object loaded at `base`.
+        unsafe fn at(base: usize, entries: *const [u64; 2]) -> Option<Dynamic> {
+            let value = |tag| {
+                // SAFETY: as below.
+                let mut entries = unsafe { Dynamic::entries_at(entries) };
+                entries.find(|e| e[0] == tag).map(|e| e[1] as usize)
+            };
+            // (glibc has put addresses there; another loader leaves them as the file has them)
+            let at = |tag| value(tag).map(|v| if v < base { v + base } else { v });
+            let table = |at: Option<usize>, size| {
+                let table = at.zip(value(size));
+                table.map_or((core::ptr::null(), 0), |(at, size)| (at as *const _, size))
+            };
+            Some(Dynamic {
+                base,
+                entries,
+                strings: at(STRTAB)? as *const c_char,
+                symbols: at(SYMTAB)? as *const libc::Elf64_Sym,
+                gnu_hash: at(GNU_HASH).unwrap_or(0) as *const u32,
+                relocations: [table(at(RELA), RELASZ), table(at(JMPREL), PLTRELSZ)],
+            })
+        }
+
+        /// # Safety
+        /// `entries` is the dynamic section of a loaded object.
+        unsafe fn entries_at(entries: *const [u64; 2]) -> impl Iterator<Item = [u64; 2]> {
+            // SAFETY: up to the pair of tag 0 that ends it.
+            (0..)
+                .map(move |i| unsafe { *entries.add(i) })
+                .take_while(|e| e[0] != 0)
+        }
+
+        /// # Safety
+        /// The object is still loaded.
+        unsafe fn string<'a>(self, at: usize) -> &'a CStr {
+            // SAFETY: a place in the object's string table.
+            unsafe { CStr::from_ptr(self.strings.add(at)) }
+        }
+
+        /// The names of the libraries that it needs, and its own.
+        ///
+        /// # Safety
+        /// The object is still loaded.
+        pub(super) unsafe fn needs_and_name(self) -> (Vec<CString>, Option<CString>) {
+            let of = |tag| {
+                // SAFETY: the object is loaded (the caller's contract).
+                unsafe { Dynamic::entries_at(self.entries) }
+                    .filter(move |e| e[0] == tag)
+                    .map(|e| unsafe { self.string(e[1] as usize) }.to_owned())
+            };
+            (of(NEEDED).collect(), of(SONAME).next())
+        }
+
+        /// The head of the GNU hash table: how many buckets there are, the first symbol in them, and how many words
+        /// the filter has and the second shift; then the filter, the buckets and the chains.
+        ///
+        /// # Safety
+        /// The object is still loaded.
+        unsafe fn gnu(self) -> Option<Gnu> {
+            // SAFETY: the table's four numbers, and where each part of it follows the one before.
+            unsafe {
+                let h = (!self.gnu_hash.is_null()).then_some(self.gnu_hash)?;
+                let (buckets, first, words, shift) = (*h, *h.add(1), *h.add(2), *h.add(3));
+                let filter = h.add(4).cast::<u64>();
+                let table = filter.add(words as usize).cast::<u32>();
+                (buckets != 0 && words != 0).then(|| Gnu {
+                    buckets,
+                    first,
+                    words,
+                    shift,
+                    filter,
+                    table,
+                    chains: table.add(buckets as usize),
+                })
+            }
+        }
+
+        /// Where it defines `name`; the outer `None` when it has no GNU hash table to ask.
+        ///
+        /// # Safety
+        /// The object is still loaded.
+        pub(super) unsafe fn find(self, name: &[u8]) -> Option<Option<usize>> {
+            let hash = gnu_hash(name);
+            // SAFETY: the table's parts by the numbers in its head, and the symbols that its chains stand for.
+            unsafe {
+                let t = self.gnu()?;
+                let word = t
+                    .filter
+                    .add(word_of(hash, t.words as usize))
+                    .read_unaligned();
+                if !passes(word, hash, t.shift) {
+                    return Some(None);
+                }
+                let mut i = *t.table.add((hash % t.buckets) as usize);
+                if i < t.first {
+                    return Some(None);
+                }
+                loop {
+                    let h = *t.chains.add((i - t.first) as usize);
+                    if h | 1 == hash | 1 {
+                        let s = &*self.symbols.add(i as usize);
+                        if s.st_shndx != 0 && self.string(s.st_name as usize).to_bytes() == name {
+                            return Some(Some(self.base + s.st_value as usize));
+                        }
+                    }
+                    if h & 1 != 0 {
+                        return Some(None);
+                    }
+                    i += 1;
+                }
+            }
+        }
+
+        /// A copy of the filter before its table.
+        ///
+        /// # Safety
+        /// The object is still loaded.
+        pub(super) unsafe fn filter(self) -> Option<Filter> {
+            // SAFETY: as many words as the table's head says.
+            unsafe {
+                let t = self.gnu()?;
+                let word = |i| t.filter.add(i).read_unaligned();
+                Some(Filter {
+                    words: (0..t.words as usize).map(word).collect(),
+                    shift: t.shift,
+                })
+            }
+        }
+
+        /// The names that the loader has looked up for it: of what its code calls and reads by a name, in whatever object
+        /// that was found, its own or another.
+        ///
+        /// # Safety
+        /// The object is still loaded.
+        pub(super) unsafe fn takes(self) -> Vec<CString> {
+            let mut symbols = Vec::new();
+            for (table, size) in self.relocations {
+                for i in 0..size / size_of::<libc::Elf64_Rela>() {
+                    // SAFETY: an entry of the table.
+                    let entry = unsafe { table.add(i).read_unaligned() };
+                    // fits: the upper half of 64 bits
+                    symbols.push((entry.r_info >> 32) as u32);
+                }
+            }
+            symbols.sort_unstable();
+            symbols.dedup();
+            // (0 is no symbol: a place that only moves with the object)
+            let named = symbols.into_iter().filter(|&s| s != 0);
+            let name = |s: u32| {
+                // SAFETY: a symbol of the object's table, and its name in the string table.
+                unsafe { self.string((*self.symbols.add(s as usize)).st_name as usize) }.to_owned()
+            };
+            named.map(name).filter(|n| !n.is_empty()).collect()
+        }
+    }
+
+    struct Gnu {
+        buckets: u32,
+        first: u32,
+        words: u32,
+        shift: u32,
+        filter: *const u64,
+        table: *const u32,
+        chains: *const u32,
+    }
+
+    /// What the object at `base` says of itself, if it is there.
+    pub(super) fn dynamic_of(base: usize) -> Option<Dynamic> {
+        each(|info| (info.dlpi_addr as usize == base).then(|| Dynamic::of(info))).flatten()
+    }
+}
+
+/// What the linker has written into the process's program to tell that build of it from any other (its GNU build id), if it
+/// has.
+#[cfg(target_os = "linux")]
+pub fn build_id() -> Option<Vec<u8>> {
+    const GNU_BUILD_ID: u32 = 3;
+    // (the first object is the program)
+    elf::each(|info| {
+        let is_it = |note: &elf::Note<'_>| note.kind == GNU_BUILD_ID && note.name == b"GNU\0";
+        let of = |notes| elf::Notes(notes).find(is_it).map(|note| note.text.to_vec());
+        Some(elf::notes(info).into_iter().find_map(of))
+    })
+    .flatten()
+}
+
+#[cfg(target_os = "linux")]
+fn changes_so_far() -> Option<(u64, u64)> {
+    elf::each(|info| Some((info.dlpi_adds, info.dlpi_subs)))
+}
+
+#[cfg(target_os = "linux")]
+fn all() -> Vec<Object> {
+    let mut out = Vec::new();
+    elf::each::<()>(|info| {
+        let base = info.dlpi_addr as usize;
+        let part = |p: &libc::Elf64_Phdr| {
+            let at = base + p.p_vaddr as usize;
+            at..at + p.p_memsz as usize
+        };
+        let loaded = || {
+            elf::headers(info)
+                .iter()
+                .filter(|p| p.p_type == libc::PT_LOAD && p.p_memsz > 0)
+        };
+        let name = match info.dlpi_name.is_null() {
+            true => CString::default(),
+            // SAFETY: the loader's name for the object, NUL-terminated.
+            false => unsafe { CStr::from_ptr(info.dlpi_name) }.to_owned(),
+        };
+        out.push(Object {
+            base,
+            name,
+            parts: loaded().map(part).collect(),
+            code: loaded()
+                .filter(|p| p.p_flags & libc::PF_X != 0)
+                .map(part)
+                .collect(),
+        });
+        None
+    });
+    out
+}
+
+impl Held {
+    /// What the loader passes over `object`, which this holds, by; `None` where the system has no such thing.
+    pub fn filter(&self, object: &Object) -> Option<Filter> {
+        #[cfg(target_os = "linux")]
+        // SAFETY: the object is held.
+        return unsafe { elf::dynamic_of(object.base)?.filter() };
+        #[cfg(not(target_os = "linux"))]
+        {
+            let _ = object;
+            None
+        }
+    }
+
+    /// The names that `object`, which this holds, was bound by when it was loaded: those of what it calls and reads by a name.
+    /// `None` where its image doesn't tell them.
+    pub fn takes(&self, object: &Object) -> Option<Vec<CString>> {
+        #[cfg(target_os = "linux")]
+        // SAFETY: the object is held.
+        return Some(unsafe { elf::dynamic_of(object.base)?.takes() });
+        #[cfg(not(target_os = "linux"))]
+        {
+            let _ = object;
+            None
+        }
+    }
+}
+
+/// What the loader passes over an object by when it looks for a name: a copy of the filter before the object's table.
+#[derive(Clone, Debug)]
+pub struct Filter {
+    words: Vec<u64>,
+    shift: u32,
+}
+
+impl Filter {
+    /// Whether the object may define `name`: where this says no, it does not.
+    pub fn lets(&self, name: &[u8]) -> bool {
+        let hash = gnu_hash(name);
+        passes(
+            self.words[word_of(hash, self.words.len())],
+            hash,
+            self.shift,
+        )
+    }
+}
+
+/// Which of a filter's `words` says something of a name with this hash.
+fn word_of(hash: u32, words: usize) -> usize {
+    hash as usize / 64 % words
+}
+
+/// Whether the filter's word `word` lets a name with this hash pass.
+fn passes(word: u64, hash: u32, shift: u32) -> bool {
+    let bit = |h: u32| 1u64 << (h % 64);
+    let mask = bit(hash) | bit(hash.checked_shr(shift).unwrap_or(0));
+    word & mask == mask
+}
+
+/// The hash by which an ELF object's table has a name.
+fn gnu_hash(name: &[u8]) -> u32 {
+    let next = |h: u32, &c: &u8| h.wrapping_mul(33).wrapping_add(c.into());
+    name.iter().fold(5381, next)
+}
+
+/// The names that the object with this code defines, by its own table, read in place: it is never unloaded.
+pub struct Table {
+    #[cfg(target_os = "linux")]
+    dynamic: elf::Dynamic,
+}
+
+// SAFETY: addresses in an object that is never unloaded, and only read.
+unsafe impl Send for Table {}
+// SAFETY: as above.
+unsafe impl Sync for Table {}
+
+impl Table {
+    /// It, where the system has such a table and it finds `main`, which every program of slean's exports, where the loader
+    /// does.
+    pub fn own() -> Option<&'static Table> {
+        #[cfg(target_os = "linux")]
+        {
+            static OWN: Kept<Option<Table>> = Kept::new();
+            let read = || {
+                let table = Table {
+                    dynamic: elf::dynamic_of(own()?.base)?,
+                };
+                let main = symbol(c"main") as usize;
+                (main != 0 && table.find(b"main") == Some(main)).then_some(table)
+            };
+            OWN.get(read).as_ref()
+        }
+        #[cfg(not(target_os = "linux"))]
+        None
+    }
+
+    /// Where the object defines `name`, if it does. (Of a function that picks its code as the program starts, an `IFUNC`, that's where
+    /// it picks: slean's own has none.)
+    pub fn find(&self, name: &[u8]) -> Option<usize> {
+        #[cfg(target_os = "linux")]
+        // SAFETY: an object that is never unloaded.
+        return unsafe { self.dynamic.find(name) }.flatten();
+        #[cfg(not(target_os = "linux"))]
+        {
+            let _ = name;
+            None
+        }
+    }
+}
+
+/// The name by which others need an object, and what it needs.
+#[cfg(target_os = "linux")]
+struct Says {
+    name: Vec<u8>,
+    needs: Vec<Vec<u8>>,
+}
+
+/// Which objects the one at `from` needs, by itself and through others.
+#[cfg(target_os = "linux")]
+fn needed_by(from: Option<usize>, all: &[Says]) -> Vec<bool> {
+    let mut needed = vec![false; all.len()];
+    let mut todo: Vec<usize> = from.into_iter().collect();
+    while let Some(i) = todo.pop() {
+        for need in &all[i].needs {
+            // (the first of that name: the loader takes no second one)
+            let of = all.iter().position(|other| other.name == *need);
+            if let Some(j) = of.filter(|&j| !needed[j]) {
+                needed[j] = true;
+                todo.push(j);
+            }
+        }
+    }
+    needed
+}
+
+/// Which of `objects`, all that the loader has, came with slean's own, the one with this code: what that is linked with, and
+/// what those are, and what the kernel puts into every process. What a user's program is linked with besides, or
+/// `LD_PRELOAD` has added, did not. (macOS and Windows: all that were there before the first library was loaded, [`load`].)
+pub fn came_with_this(objects: &[Object]) -> Vec<bool> {
+    #[cfg(target_os = "linux")]
+    {
+        let here = came_with_this as *const () as usize;
+        // SAFETY: no precondition.
+        let kernels = unsafe { libc::getauxval(libc::AT_SYSINFO_EHDR) } as usize;
+        let says = |o: &Object| {
+            let file = || {
+                let name = o.name.to_bytes();
+                name.rsplit(|&b| b == b'/').next().unwrap_or(name).to_vec()
+            };
+            let of = || {
+                let _held = o.hold()?;
+                let dynamic = elf::dynamic_of(o.base)?;
+                // SAFETY: the object is held.
+                Some(unsafe { dynamic.needs_and_name() })
+            };
+            let (needs, name) = of().unwrap_or_default();
+            Says {
+                name: name.map_or_else(file, CString::into_bytes),
+                needs: needs.into_iter().map(CString::into_bytes).collect(),
+            }
+        };
+        let says: Vec<Says> = objects.iter().map(says).collect();
+        let own = objects.iter().position(|o| o.has(here));
+        let mut came = needed_by(own, &says);
+        for (came, o) in came.iter_mut().zip(objects) {
+            *came |= o.base == kernels;
+        }
+        came
+    }
+    #[cfg(not(target_os = "linux"))]
+    {
+        let first = at_first();
+        objects.iter().map(|o| first.contains(&o.base)).collect()
+    }
+}
+
+/// Where each object is that the process had when the first library was loaded, or this was first asked.
+#[cfg(not(target_os = "linux"))]
+fn at_first() -> &'static [usize] {
+    static FIRST: Kept<Vec<usize>> = Kept::new();
+    FIRST.get(|| all().iter().map(|o| o.base).collect())
+}
+
+/// Loads the library `path`, whose names everybody finds then. `now`: with all that it calls bound at once, else each at its
+/// first call. The handle keeps it loaded.
+pub fn load(path: &CStr, now: bool) -> Result<*mut c_void, String> {
+    #[cfg(not(target_os = "linux"))]
+    at_first();
+    // SAFETY: a NUL-terminated path. The library's own initializers run, as whoever names one to Lean wants.
+    let handle = unsafe { open(path, now) };
+    match handle.is_null() {
+        true => Err(last_error().unwrap_or_default()),
+        false => Ok(handle),
+    }
+}
+
+/// The handle of the process: what [`symbol`] finds is what a lookup with it does. [`load`]'s other half for slean's own
+/// library, which is in the process already.
+pub fn process() -> Result<*mut c_void, String> {
+    // SAFETY: no library is named, so none is loaded.
+    let handle = unsafe { own_handle() };
+    match handle.is_null() {
+        true => Err(last_error().unwrap_or_default()),
+        false => Ok(handle),
+    }
+}
+
+#[cfg(unix)]
+unsafe fn own_handle() -> *mut c_void {
+    // SAFETY: a null name is the process.
+    unsafe { libc::dlopen(core::ptr::null(), libc::RTLD_LAZY | libc::RTLD_GLOBAL) }
+}
+
+/// Why the last call of this thread to the loader failed, if one did, asked once. (Windows: the number of the thread's last
+/// error.)
+pub fn last_error() -> Option<String> {
+    #[cfg(unix)]
+    // SAFETY: null, or a NUL-terminated message that is there until the thread's next call to the loader.
+    unsafe {
+        let why = libc::dlerror();
+        (!why.is_null()).then(|| CStr::from_ptr(why).to_string_lossy().into_owned())
+    }
+    #[cfg(windows)]
+    {
+        // SAFETY: no precondition.
+        let number = unsafe { windows_sys::Win32::Foundation::GetLastError() };
+        Some(format!("Windows error {number}"))
+    }
+}
+
+#[cfg(unix)]
+unsafe fn open(path: &CStr, now: bool) -> *mut c_void {
+    let bound = if now { libc::RTLD_NOW } else { libc::RTLD_LAZY };
+    // SAFETY: a NUL-terminated path.
+    unsafe { libc::dlopen(path.as_ptr(), bound | libc::RTLD_GLOBAL) }
+}
+
+/// (dyld counts nothing itself, but tells of each image that it loads or unloads, those that are there already at once)
+#[cfg(target_vendor = "apple")]
+fn changes_so_far() -> Option<(u64, u64)> {
+    use core::sync::atomic::{AtomicBool, AtomicU64, Ordering::SeqCst};
+    static LOADED: AtomicU64 = AtomicU64::new(0);
+    static UNLOADED: AtomicU64 = AtomicU64::new(0);
+    static ASKED: AtomicBool = AtomicBool::new(false);
+    type Told = extern "C" fn(*const c_void, isize);
+    unsafe extern "C" {
+        fn _dyld_register_func_for_add_image(told: Told);
+        fn _dyld_register_func_for_remove_image(told: Told);
+    }
+    extern "C" fn loaded(_: *const c_void, _: isize) {
+        LOADED.fetch_add(1, SeqCst);
+    }
+    extern "C" fn unloaded(_: *const c_void, _: isize) {
+        UNLOADED.fetch_add(1, SeqCst);
+    }
+    // (who asks meanwhile gets a number that is too low, and another one the next time)
+    if !ASKED.swap(true, SeqCst) {
+        // SAFETY: two functions of this one's, which stay as long as the process.
+        unsafe {
+            _dyld_register_func_for_add_image(loaded);
+            _dyld_register_func_for_remove_image(unloaded);
+        }
+    }
+    Some((LOADED.load(SeqCst), UNLOADED.load(SeqCst)))
+}
+
+#[cfg(target_vendor = "apple")]
+#[allow(
+    deprecated,
+    reason = "libc's own bindings, which name another crate for more of them"
+)]
+fn all() -> Vec<Object> {
+    let mut out = Vec::new();
+    // SAFETY: dyld's list of images: an index below their number names a loaded one (null when it has gone meanwhile), whose
+    // header, load commands and name are its own.
+    unsafe {
+        for i in 0..libc::_dyld_image_count() {
+            let header = libc::_dyld_get_image_header(i);
+            let name = libc::_dyld_get_image_name(i);
+            if header.is_null() || name.is_null() {
+                continue;
+            }
+            let slide = libc::_dyld_get_image_vmaddr_slide(i) as usize;
+            let head = &*header.cast::<libc::mach_header_64>();
+            let mut at = header.cast::<u8>().add(size_of::<libc::mach_header_64>());
+            let (mut parts, mut code) = (Vec::new(), Vec::new());
+            for _ in 0..head.ncmds {
+                let command = &*at.cast::<libc::load_command>();
+                if command.cmd == libc::LC_SEGMENT_64 {
+                    let s = &*at.cast::<libc::segment_command_64>();
+                    // (`__PAGEZERO` maps nothing and may not be used)
+                    if s.vmsize > 0 && s.initprot != 0 {
+                        let start = (s.vmaddr as usize).wrapping_add(slide);
+                        let part = start..start + s.vmsize as usize;
+                        if s.initprot & libc::VM_PROT_EXECUTE != 0 {
+                            code.push(part.clone());
+                        }
+                        parts.push(part);
+                    }
+                }
+                at = at.add(command.cmdsize as usize);
+            }
+            out.push(Object {
+                base: header.addr(),
+                name: CStr::from_ptr(name).to_owned(),
+                parts,
+                code,
+            });
+        }
+    }
+    out
+}
+
+#[cfg(windows)]
+mod pe {
+    use super::*;
+    use windows_sys::Win32::Foundation::{FreeLibrary, HMODULE};
+    use windows_sys::Win32::System::LibraryLoader::{
+        GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS, GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+        GetModuleFileNameW, GetModuleHandleExW, GetModuleHandleW, GetProcAddress, LoadLibraryW,
+    };
+    use windows_sys::Win32::System::ProcessStatus::{
+        EnumProcessModules, GetModuleInformation, MODULEINFO,
+    };
+    use windows_sys::Win32::System::Threading::GetCurrentProcess;
+
+    /// The handles of all modules, however many there are, the program's first.
+    pub(super) fn modules() -> Vec<HMODULE> {
+        let mut all = vec![core::ptr::null_mut(); 256];
+        loop {
+            let mut needed = 0u32;
+            // fits: some thousand handles
+            let size = size_of_val(&all[..]) as u32;
+            // SAFETY: the process's own handle, and a buffer with its size in bytes.
+            let got = unsafe {
+                EnumProcessModules(GetCurrentProcess(), all.as_mut_ptr(), size, &mut needed)
+            };
+            let number = needed as usize / size_of::<HMODULE>();
+            if got == 0 {
+                return Vec::new();
+            }
+            if number <= all.len() {
+                all.truncate(number);
+                return all;
+            }
+            all.resize(number + 16, core::ptr::null_mut());
+        }
+    }
+
+    pub(super) fn all() -> Vec<Object> {
+        let object = |module: HMODULE| {
+            // SAFETY: a module of this process, plain structs and buffers with their sizes.
+            unsafe {
+                let mut info: MODULEINFO = core::mem::zeroed();
+                let size = size_of::<MODULEINFO>() as u32;
+                if GetModuleInformation(GetCurrentProcess(), module, &mut info, size) == 0 {
+                    return None;
+                }
+                let mut path = vec![0u16; 1 << 15];
+                let n = GetModuleFileNameW(module, path.as_mut_ptr(), path.len() as u32) as usize;
+                let base = info.lpBaseOfDll.addr();
+                let whole = base..base + info.SizeOfImage as usize;
+                Some(Object {
+                    base,
+                    name: CString::new(String::from_utf16_lossy(&path[..n])).unwrap_or_default(),
+                    parts: vec![whole.clone()],
+                    code: vec![whole],
+                })
+            }
+        };
+        modules().into_iter().filter_map(object).collect()
+    }
+
+    pub(super) unsafe fn find_in(handle: *mut c_void, name: &CStr) -> *mut c_void {
+        // SAFETY: a module held by the caller and a NUL-terminated name.
+        let p = unsafe { GetProcAddress(handle, name.as_ptr().cast()) };
+        p.map_or(core::ptr::null_mut(), |p| p as *mut c_void)
+    }
+
+    pub(super) unsafe fn close(handle: *mut c_void) {
+        // SAFETY: the caller's reference to the module, given up.
+        unsafe { FreeLibrary(handle) };
+    }
+
+    pub(super) fn open_again(object: &Object) -> Option<Held> {
+        (module_with(object.base, true)?.addr() == object.base)
+            .then(|| Held(object.base as *mut c_void))
+    }
+
+    pub(super) fn open_named(name: &CStr) -> Option<Held> {
+        let (name, mut module) = (wide(name), core::ptr::null_mut());
+        // SAFETY: a NUL-terminated path; one more reference to the module is counted.
+        let got = unsafe { GetModuleHandleExW(0, name.as_ptr(), &mut module) };
+        (got != 0 && !module.is_null()).then_some(Held(module))
+    }
+
+    /// (Windows binds all at once)
+    pub(super) unsafe fn open(path: &CStr, _now: bool) -> *mut c_void {
+        // SAFETY: a NUL-terminated path.
+        unsafe { LoadLibraryW(wide(path).as_ptr()) }
+    }
+
+    pub(super) unsafe fn own_handle() -> *mut c_void {
+        // SAFETY: a null name is the program.
+        unsafe { GetModuleHandleW(core::ptr::null()) }
+    }
+
+    fn wide(path: &CStr) -> Vec<u16> {
+        use std::os::windows::ffi::OsStrExt as _;
+        let path = path.to_string_lossy();
+        std::ffi::OsStr::new(&*path)
+            .encode_wide()
+            .chain([0])
+            .collect()
+    }
+
+    /// (a module's handle is where it is loaded)
+    pub(super) fn base_of(held: &Held) -> Option<usize> {
+        Some(held.0.addr())
+    }
+
+    /// The module that has the address `p`, with one more reference to it if it is to be held.
+    fn module_with(p: usize, hold: bool) -> Option<HMODULE> {
+        let count = if hold {
+            0
+        } else {
+            GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT
+        };
+        let flags = GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | count;
+        let mut module = core::ptr::null_mut();
+        // SAFETY: an address, which is only looked for among the modules'.
+        let got = unsafe { GetModuleHandleExW(flags, p as *const u16, &mut module) };
+        (got != 0 && !module.is_null()).then_some(module)
+    }
+
+    /// slean's own table of the names that its image has beyond what a DLL can export (spec 035 FR11).
+    fn own_table(own: Option<HMODULE>, name: &CStr) -> *mut c_void {
+        type Lookup = unsafe extern "C" fn(*const c_char) -> *mut c_void;
+        static TABLE: Kept<Option<Lookup>> = Kept::new();
+        let find = TABLE.get(|| {
+            // SAFETY: the function of that name in slean's own image, which is never unloaded.
+            unsafe {
+                GetProcAddress(own?, c"slean_win_symtab_lookup".as_ptr().cast())
+                    .map(|p| core::mem::transmute::<_, Lookup>(p))
+            }
+        });
+        // SAFETY: the table's own function and a NUL-terminated name.
+        find.map_or(core::ptr::null_mut(), |find| unsafe { find(name.as_ptr()) })
+    }
+
+    pub(super) unsafe fn first(name: &CStr, others: bool) -> *mut c_void {
+        let own = module_with(first as *const () as usize, false);
+        if !others {
+            let p = own_table(own, name);
+            if !p.is_null() {
+                return p;
+            }
+        }
+        let of = |module: HMODULE| {
+            // SAFETY: a module of this process and a NUL-terminated name.
+            let p = unsafe { find_in(module, name) };
+            (!p.is_null() && !(others && own == Some(module))).then_some(p)
+        };
+        let found = modules().into_iter().find_map(of);
+        found.unwrap_or(core::ptr::null_mut())
+    }
+}
+
+#[cfg(windows)]
+use pe::{all, base_of, close, find_in, first, open, open_again, open_named, own_handle};
+
+#[cfg(windows)]
+fn changes_so_far() -> Option<(u64, u64)> {
+    None
+}
+
+#[cfg(all(test, target_os = "linux"))]
+mod tests {
+    use super::*;
+
+    fn named(all: &[Object], name: &str) -> usize {
+        let is = |o: &Object| o.name.to_string_lossy().contains(name);
+        all.iter().position(is).expect("a library of that name")
+    }
+
+    /// spec 003 FR25, spec 015 FR65: an object's own table says what the loader finds in it, and its filter lets every name of
+    /// those pass and few others; what a program takes from others is told by its image.
+    #[test]
+    fn an_object_s_own_table_says_what_the_loader_does() {
+        let all = objects();
+        assert!(all[0].has(an_object_s_own_table_says_what_the_loader_does as *const () as usize));
+        assert_eq!(all[0].name.to_bytes(), b"");
+        let c = &all[named(&all, "libc.so")];
+        let held = c.hold().expect("the C library is loaded");
+        let filter = held.filter(c).expect("its table");
+        let dynamic = elf::dynamic_of(c.base).unwrap();
+        let names = [
+            c"malloc",
+            c"puts",
+            c"strlen",
+            c"environ",
+            c"no_such_name",
+            c"",
+        ];
+        for name in names {
+            let there = held.symbol(name);
+            // SAFETY: the C library is never unloaded.
+            let found = unsafe { dynamic.find(name.to_bytes()) }.expect("its table");
+            assert_eq!(found.is_some(), c.has(there as usize), "{name:?}");
+            assert!(found.is_none() || filter.lets(name.to_bytes()), "{name:?}");
+        }
+        // (it lets a few pass that aren't there)
+        let let_through = |i: &u32| filter.lets(format!("no_such_name_{i}").as_bytes());
+        assert!((0..1000).filter(let_through).count() < 200);
+        assert_eq!((gnu_hash(b""), gnu_hash(b"printf")), (5381, 0x156b_2bb8));
+        // (what the loader's slow question says, which goes through the whole table of an object's symbols)
+        for name in [
+            c"malloc",
+            c"environ",
+            c"dl_iterate_phdr",
+            c"_Unwind_Backtrace",
+        ] {
+            let p = symbol(name);
+            // SAFETY: a question about an address, and a plain C struct that it fills in.
+            let base = unsafe {
+                let mut info: libc::Dl_info = core::mem::zeroed();
+                assert_ne!(libc::dladdr(p, &mut info), 0, "{name:?}");
+                info.dli_fbase as usize
+            };
+            let of = all.iter().find(|o| o.has(p as usize)).expect("an object's");
+            assert_eq!(of.base, base, "{name:?}");
+        }
+        assert_eq!(symbol(c"malloc"), held.symbol(c"malloc"));
+        assert!(c.has(symbol(c"malloc") as usize) && !all[0].has(symbol(c"malloc") as usize));
+        assert_eq!(loaded_from(&c.name), Some(c.base));
+        assert_eq!(loaded_from(c""), Some(all[0].base));
+        // (no library at all: the loader has a word to say about it, which nobody asked for)
+        for path in [c"/no/such/library.so", c"/proc/self/maps"] {
+            assert_eq!((loaded_from(path), last_error()), (None, None), "{path:?}");
+        }
+        let elsewhere = Object {
+            base: c.base + 4096,
+            ..c.clone()
+        };
+        assert!(elsewhere.hold().is_none(), "another one of that name");
+        assert!(
+            is_own_code(named as *const () as usize) && !is_own_code(symbol(c"malloc") as usize)
+        );
+        // (its own `malloc` and what the program's loader gives it; no name twice, and each one is somewhere, but for a few that
+        // need not be)
+        let taken = held.takes(c).expect("what it was bound by");
+        assert!(taken.iter().any(|n| n.to_bytes() == b"malloc"), "{taken:?}");
+        let missing = taken.iter().filter(|n| symbol(n).is_null()).count();
+        assert!(missing * 2 < taken.len(), "{taken:?}");
+        let mut names = taken.clone();
+        names.sort();
+        names.dedup();
+        assert_eq!(names.len(), taken.len());
+    }
+
+    /// spec 003 FR25: an object needs what those need that it needs, each by its own name, however they go in a circle.
+    #[test]
+    fn what_an_object_needs_is_followed_through_the_others() {
+        let says = |name: &str, needs: &[&str]| Says {
+            name: name.into(),
+            needs: needs.iter().map(|&need| need.into()).collect(),
+        };
+        let all = [
+            says("", &["a", "gone"]),
+            says("preloaded", &["c"]),
+            says("a", &["b"]),
+            says("b", &["a", "c"]),
+            says("c", &[]),
+            says("c", &["preloaded"]),
+        ];
+        assert_eq!(
+            needed_by(Some(0), &all),
+            [false, false, true, true, true, false]
+        );
+        assert_eq!(needed_by(Some(4), &all), [false; 6]);
+        assert_eq!(needed_by(None, &all), [false; 6]);
+    }
+
+    /// spec 003 FR25: what the program needs came with it, and what that needs, and the kernel's own; one that is loaded later
+    /// didn't, and is gone from the list once it's closed, but not while it's held.
+    #[test]
+    fn what_is_loaded_later_did_not_come_with_the_program() {
+        let before = objects();
+        assert_eq!(
+            came_with_this(&before),
+            (0..before.len()).map(|i| i != 0).collect::<Vec<_>>(),
+            "{before:?}"
+        );
+        // (one that no program here is linked with)
+        let name = c"libz.so.1";
+        let handle = load(name, true).expect("this test needs zlib's library");
+        let was = changes();
+        let with = objects();
+        let z = named(&with, "libz.so");
+        assert!(!came_with_this(&with)[z]);
+        let held = with[z].hold().expect("it is loaded");
+        // SAFETY: the handle that was opened.
+        unsafe { libc::dlclose(handle) };
+        assert!(objects().contains(&with[z]), "held");
+        assert!(!held.symbol(c"inflate").is_null());
+        drop(held);
+        assert!(!objects().contains(&with[z]));
+        assert_ne!(changes(), was);
+        assert!(with[z].hold().is_none());
+        assert_eq!(
+            last_error(),
+            None,
+            "nobody is told of a failure that isn't theirs"
+        );
+        assert!(load(c"/no/such/library.so", true).is_err_and(|why| why.contains("no/such")));
+    }
+}

@@ -3,12 +3,15 @@
 //! it refers to (spec 017 FR54); `F.libraries`, the precompiled libraries that its run loaded, whose functions its
 //! closures can be over (spec 015 FR77); and `F.seal`. The region is read without a walk, on the seal's word (spec 017
 //! FR22), so the seal says all that its pointers lead to: what each of the other files holds, and what the module files
-//! held that it was saved over. [`Snapshot`] is the one way to any of them.
+//! held that it was saved over. [`Snapshot`] is the one way to any of them. The region also holds which names several of
+//! the modules have ([`with_names_taken`]), as an import notes them.
 
 use super::{
     header_env, read_module_artifact_regions, region_imports, regions_to_module_artifacts,
 };
+use crate::reuse::batch::{beside_root, split_root};
 use lean_obj::{LArray, LString, Nat, Obj, Value};
+use lean_types::Prod;
 use lean_types::init::prelude::Name;
 use lean_types::init::system::file_path::{FilePath, FilePathApi as _};
 use lean_types::init::system::io_error::Error as IoError;
@@ -17,6 +20,7 @@ use lean_types::lean::elab::frontend::IncrSnapshot;
 use lean_types::lean::environment::LeanEnvironment;
 use lean_types::prelude::*;
 use slean_olean::seal;
+use slean_olean_abi::import::Taken;
 use slean_olean_abi::reader;
 
 pub(super) struct Snapshot {
@@ -32,6 +36,45 @@ const BESIDE: [&str; 3] = ["deps", "packs", "libraries"];
 /// Why a snapshot is none, for the run to start from nothing (spec 043 FR8).
 fn no_snapshot(why: impl std::fmt::Display) -> IoError {
     IoError::user_error(LString::new(&why.to_string()))
+}
+
+/// The tag of what [`with_names_taken`] puts beside a region's root.
+const NAMES_TAKEN: &str = "slean-names-taken-1";
+
+/// A name of the module at the first place that the environment finds in the module at the second ([`Taken`]).
+type TakenName = Prod<Nat, Prod<Nat, Name>>;
+
+/// spec 015 FR73, FR78: the root `root` of a region with the names beside it that several modules have which `env` imports,
+/// where there are any. An import notes them, and the environment itself doesn't say.
+fn with_names_taken(root: &Obj, env: &LeanEnvironment) -> Obj {
+    let taken = crate::env::environment::names_taken(env);
+    if taken.is_empty() {
+        return root.clone();
+    }
+    let name = |t: &Taken| crate::env::module_data::name_with(&t.name);
+    let place = |i: u32| Nat::small(i as usize);
+    let of = |t: &Taken| TakenName::new(place(t.module), Prod::new(place(t.by), name(t)));
+    let taken: Vec<TakenName> = taken.iter().map(of).collect();
+    beside_root(
+        root.clone(),
+        NAMES_TAKEN,
+        LArray::from_vec(taken).into_obj(),
+    )
+}
+
+/// The root and the names that [`with_names_taken`] made one of.
+fn split_names_taken(root: Obj) -> (Obj, Vec<Taken>) {
+    let Some((root, taken)) = split_root(&root, NAMES_TAKEN) else {
+        return (root, Vec::new());
+    };
+    let place = |i: &Nat| i.to_u64().and_then(|i| u32::try_from(i).ok());
+    let of = |t: &TakenName| {
+        let (module, by) = (place(t.fst())?, place(t.snd().fst())?);
+        let name = crate::env::module_data::name_components(t.snd().snd());
+        Some(Taken { module, by, name })
+    };
+    let taken = LArray::<TakenName>::from_obj(taken);
+    (root, taken.iter().filter_map(of).collect())
 }
 
 fn beside(path: &FilePath, what: &str) -> FilePath {
@@ -70,7 +113,7 @@ impl Snapshot {
             // (the objects built from the packs are referred to by their rows)
             let _packs = crate::env::pack_read::snapshot_packs(&packs);
             let key = Name::str(Name::anonymous(), LString::new("_snap"));
-            region_imports::snapshot_region_save(path, &key, root, regions)?
+            region_imports::snapshot_region_save(path, &key, &with_names_taken(root, env), regions)?
         };
         let deps = crate::data::data::json_from_to::array_to_json(
             ::lean_obj::retype(
@@ -143,10 +186,12 @@ impl Snapshot {
         if region.map(|of| seal::holds(&of)).as_ref() != self.said.first() {
             return Err(no_snapshot("it was saved again as it was read"));
         }
+        let (root, taken) = split_names_taken(r.fst().clone());
         // spec 043 FR4: a slean snapshot's root also holds its commands' recordings.
-        let incr: IncrSnapshot = Value::from_obj(crate::reuse::batch::unwrap_root(r.fst().clone()));
+        let incr: IncrSnapshot = Value::from_obj(crate::reuse::batch::unwrap_root(root));
         // Its environment's modules were read from those packs: a snapshot saved after it names them.
         if let Some(env) = header_env(incr.snap()) {
+            crate::env::environment::note_names_taken(&env, taken);
             let header = crate::env::environment::header(&env);
             crate::env::pack_read::note_packs_read(header.regions(), &packs);
         }

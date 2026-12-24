@@ -474,12 +474,60 @@ struct FrameState {
     lints: Option<u64>,
     /// [`Linted::in_its_cells`].
     in_its_cells: bool,
+    /// The values that it was given while work on them still ran ([`given`]).
+    given: Vec<Arc<Noted>>,
 }
 
-/// A recording frame, with its number ([`reader`]). Cloning shares the frame, also across threads
-/// (for tasks spawned inside the query, which the runtime makes current on their worker thread).
+/// A recording frame, with its number and the works in progress whose reads are noted beside it, the outermost first.
+/// Cloning shares the frame, also across threads (for tasks spawned inside the query, which the runtime makes current on
+/// their worker thread).
 #[derive(Clone)]
-pub struct Frame(Arc<Mutex<FrameState>>, u64);
+pub struct Frame(Arc<Mutex<FrameState>>, u64, Vec<Work>);
+
+/// Work on a value that other commands are given too ([`noting`]), while something of it runs.
+#[derive(Clone)]
+struct Work {
+    noted: Arc<Noted>,
+    /// Who reads now ([`reader`]).
+    number: u64,
+    _running: Arc<()>,
+}
+
+/// What a value that commands share was made of ([`noting`]): all that its work read, with what it saw, what its command
+/// had read or written before as well.
+pub struct Noted {
+    reads: Mutex<std::collections::BTreeMap<Read, Fp>>,
+    /// The values that the work was given while work on them still ran: what that read is a part of this too.
+    given: Mutex<Vec<Arc<Noted>>>,
+    /// [`Work::_running`], gone with the last of the work.
+    running: std::sync::Weak<()>,
+}
+
+impl Noted {
+    /// Whether a task of the work may still read.
+    fn runs(&self) -> bool {
+        self.running.strong_count() > 0
+    }
+
+    fn reads(&self) -> std::collections::BTreeMap<Read, Fp> {
+        self.reads.lock().unwrap().clone()
+    }
+}
+
+/// `given`, with what these were given in turn.
+fn with_theirs(given: &[Arc<Noted>]) -> Vec<Arc<Noted>> {
+    let mut all = given.to_vec();
+    let mut next = 0;
+    while let Some(of) = all.get(next).cloned() {
+        for more in of.given.lock().unwrap().iter() {
+            if !all.iter().any(|known| Arc::ptr_eq(known, more)) {
+                all.push(more.clone());
+            }
+        }
+        next += 1;
+    }
+    all
+}
 
 thread_local! {
     static CURRENT: RefCell<Vec<Frame>> = const { RefCell::new(Vec::new()) };
@@ -499,6 +547,21 @@ impl FrameState {
         }
     }
 
+    /// Reads `read`, which saw `fp`, unless it did before or wrote it itself.
+    fn read(&mut self, read: Read, fp: impl FnOnce() -> Fp) {
+        if let std::collections::hash_map::Entry::Vacant(v) = self.marks.entry(read) {
+            v.insert(SEEN);
+            self.reads.push((read, fp()));
+        }
+    }
+
+    /// Reads what work that still ran when the frame was given its value has read by now.
+    fn read_given(&mut self) {
+        for (read, fp) in with_theirs(&self.given).iter().flat_map(|of| of.reads()) {
+            self.read(read, || current_fp(&read).unwrap_or(fp));
+        }
+    }
+
     /// Marks `read`'s state written by the frame, the first time as one of its writes.
     fn mark_written(&mut self, read: Read) {
         let m = self.marks.entry(read).or_insert(0);
@@ -512,7 +575,12 @@ impl FrameState {
 /// The number of the next frame.
 static NEXT_FRAME: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
 
-/// How many frames the process made: the number of the last one.
+/// A number that no other frame has, nor any other work ([`Work::number`]).
+fn new_number() -> u64 {
+    NEXT_FRAME.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
+}
+
+/// The number of the last frame or work of the process.
 pub(crate) fn frames_made() -> u64 {
     NEXT_FRAME.load(std::sync::atomic::Ordering::Relaxed) - 1
 }
@@ -534,11 +602,9 @@ impl Frame {
             linters: None,
             lints: None,
             in_its_cells: false,
+            given: Vec::new(),
         };
-        Frame(
-            Arc::new(Mutex::new(state)),
-            NEXT_FRAME.fetch_add(1, std::sync::atomic::Ordering::Relaxed),
-        )
+        Frame(Arc::new(Mutex::new(state)), new_number(), Vec::new())
     }
 
     /// The frame of a command recorded before as `rec` (its linters aside), under the number it had.
@@ -556,7 +622,7 @@ impl Frame {
         st.entries.clone_from(&rec.entries);
         st.key_writes.clone_from(&rec.key_writes);
         drop(st);
-        Frame(frame.0, rec.frame)
+        Frame(frame.0, rec.frame, Vec::new())
     }
 
     /// Whether nothing can record into the frame any more: only one holds it, and its linters'.
@@ -564,12 +630,15 @@ impl Frame {
         let alone = |f: &Frame| Arc::strong_count(&f.0) == 1;
         alone(self) && {
             let st = self.0.lock().unwrap();
-            st.linters.as_ref().is_none_or(|(l, _)| alone(l))
+            let linters = st.linters.as_ref();
+            linters.is_none_or(|(l, _)| l.settled())
+                && !with_theirs(&st.given).iter().any(|of| of.runs())
         }
     }
 
     fn into_recording(self) -> Recording {
-        let st = self.0.lock().unwrap();
+        let mut st = self.0.lock().unwrap();
+        st.read_given();
         Recording {
             reads: st.reads.clone(),
             writes: st.writes.clone(),
@@ -607,7 +676,8 @@ pub fn reader() -> u64 {
     if !RECORDING.load(std::sync::atomic::Ordering::Relaxed) || !not_suppressed() {
         return 0;
     }
-    CURRENT.with(|c| c.borrow().last().map_or(0, |f| f.1))
+    let number = |f: &Frame| f.2.last().map_or(f.1, |work| work.number);
+    CURRENT.with(|c| c.borrow().last().map_or(0, number))
 }
 
 /// Whether this thread records at all (not under [`unrecorded`]).
@@ -902,6 +972,13 @@ fn task_enter(token: usize) {
     }
 }
 
+/// The number of the frame that a task carries.
+pub(crate) fn number_of(token: usize) -> Option<u64> {
+    let frames = TASK_FRAMES.lock().unwrap_or_else(|e| e.into_inner());
+    let frame = frames.get(token.checked_sub(1)?)?.as_ref()?;
+    Some(frame.1)
+}
+
 fn task_exit(token: usize) {
     let had = TASK_FRAMES
         .lock()
@@ -1171,7 +1248,8 @@ pub fn frame_dependencies() -> Option<Vec<(Read, Fp)>> {
     CURRENT.with(|c| {
         let c = c.borrow();
         let frame = c.last()?;
-        let st = frame.0.lock().unwrap();
+        let mut st = frame.0.lock().unwrap();
+        st.read_given();
         let mut out = st.reads.clone();
         for &w in &st.writes {
             match w {
@@ -1423,13 +1501,55 @@ pub fn record_consts(part: ConstPart) {
     }
 }
 
+/// spec 043 FR27: runs `f`, which makes a value that other commands are given too, and says what it was made of: all that
+/// `f` reads, on this thread and in the tasks it makes, what its command had read or written before as well. `None` where
+/// nobody records.
+pub fn noting<T>(f: impl FnOnce() -> T) -> (T, Option<Arc<Noted>>) {
+    if !active() {
+        return (f(), None);
+    }
+    let _running = Arc::new(());
+    let noted = Arc::new(Noted {
+        reads: Mutex::default(),
+        given: Mutex::default(),
+        running: Arc::downgrade(&_running),
+    });
+    let mut frame = current_frame().expect("active");
+    frame.2.push(Work {
+        noted: noted.clone(),
+        // (its own: what a memo has for the command before would not tell what it was made of)
+        number: new_number(),
+        _running,
+    });
+    (with_frame(frame, f), Some(noted))
+}
+
+/// The current command is given a value that was worked out before, made of `of` ([`noting`]): it has read that, and what
+/// a task of that work reads from now on.
+pub fn given(of: &Arc<Noted>) {
+    let Some(frame) = current_frame().filter(|_| active()) else {
+        return;
+    };
+    let all = with_theirs(std::slice::from_ref(of));
+    if all.iter().any(|of| of.runs()) {
+        frame.0.lock().unwrap().given.push(of.clone());
+        for work in frame.2.iter().filter(|work| !Arc::ptr_eq(&work.noted, of)) {
+            work.noted.given.lock().unwrap().push(of.clone());
+        }
+    }
+    for (read, fp) in all.iter().flat_map(|of| of.reads()) {
+        record_with(read, || current_fp(&read).unwrap_or(fp));
+    }
+}
+
 /// Whether recording `read` now would do nothing (no frame, or the frame already read or wrote
 /// it), so that a hook can skip computing its fingerprint.
 pub fn is_recorded(read: &Read) -> bool {
     CURRENT.with(|c| {
-        c.borrow()
-            .last()
-            .is_none_or(|f| f.0.lock().unwrap().marks.contains_key(read))
+        c.borrow().last().is_none_or(|f| {
+            let noted = |work: &Work| work.noted.reads.lock().unwrap().contains_key(read);
+            f.2.iter().all(noted) && f.0.lock().unwrap().marks.contains_key(read)
+        })
     })
 }
 
@@ -1447,12 +1567,14 @@ pub fn record_with(read: Read, fp: impl FnOnce() -> Fp) {
     CURRENT.with(|c| {
         let c = c.borrow();
         let Some(frame) = c.last() else { return };
-        let mut st = frame.0.lock().unwrap();
-        let FrameState { marks, reads, .. } = &mut *st;
-        if let std::collections::hash_map::Entry::Vacant(v) = marks.entry(read) {
-            v.insert(SEEN);
-            reads.push((read, fp()));
+        if frame.2.is_empty() {
+            return frame.0.lock().unwrap().read(read, fp);
         }
+        let fp = fp();
+        for work in &frame.2 {
+            work.noted.reads.lock().unwrap().insert(read, fp);
+        }
+        frame.0.lock().unwrap().read(read, || fp);
     });
 }
 
@@ -1463,6 +1585,23 @@ pub fn wrote(read: Read) {
         let c = c.borrow();
         if let Some(frame) = c.last() {
             frame.0.lock().unwrap().mark_written(read);
+        }
+    });
+}
+
+/// What the current frame [`wrote`] there is undone: a later read is one of its dependencies again.
+pub(crate) fn unwrote(read: Read) {
+    CURRENT.with(|c| {
+        let c = c.borrow();
+        if let Some(frame) = c.last() {
+            let mut st = frame.0.lock().unwrap();
+            st.writes.retain(|w| *w != read);
+            if let std::collections::hash_map::Entry::Occupied(mut m) = st.marks.entry(read) {
+                *m.get_mut() &= !WRITTEN;
+                if *m.get() == 0 {
+                    m.remove();
+                }
+            }
         }
     });
 }
@@ -2550,5 +2689,61 @@ mod tests {
         assert_eq!(reads(&one), [option(1), option(3)]);
         assert_eq!(reads(&one), [option(3)]);
         collect_commands(false);
+    }
+
+    /// spec 043 FR27: a value is made of all that its work read, what the command had read or written before too, and in
+    /// the tasks it made. Who is given it has read that, and isn't done before the last of these tasks is; nor is who's
+    /// given what was made with it meanwhile.
+    #[test]
+    fn who_is_given_a_value_has_read_what_it_was_made_of() {
+        let of = |name, part| Read::Const { name, part };
+        let (known, own) = (of(1, ConstPart::Body), of(2, ConstPart::Body));
+        let (inner, late) = (of(3, ConstPart::Kind), of(4, ConstPart::Body));
+        let read = |r: &Recording| r.reads.iter().map(|(r, _)| *r).collect::<Vec<_>>();
+        let ((made, inner_made, task), maker) = recording(|| {
+            record(known, 0);
+            const_added(2);
+            let command = reader();
+            let ((inner_made, task), made) = noting(|| {
+                assert!(!is_recorded(&known) && reader() != command);
+                record(known, 0);
+                let (_, inner_made) = noting(|| {
+                    record(own, 0);
+                    record(inner, 0);
+                });
+                (inner_made, task_capture())
+            });
+            (made.expect("recorded"), inner_made.expect("recorded"), task)
+        });
+        assert_eq!(
+            read(&maker),
+            [known, inner],
+            "its own constant isn't a read"
+        );
+        let ((), of_inner) = recording(|| given(&inner_made));
+        assert_eq!(read(&of_inner), [own, inner]);
+
+        let (user, next) = (Frame::new(), Frame::new());
+        let (_, with_it) = with_frame(user.clone(), || noting(|| given(&made)));
+        let with_it = with_it.expect("recorded");
+        with_frame(next.clone(), || given(&with_it));
+        // (each is made with the other, by a task that ran on: that doesn't keep them waiting)
+        task_enter(task);
+        given(&with_it);
+        task_exit(task);
+        assert!(
+            !user.settled() && !next.settled(),
+            "a task of the work's runs"
+        );
+        task_enter(task);
+        record(late, 0);
+        task_exit(task);
+        task_release(task);
+        for who in [user, next] {
+            assert!(who.settled());
+            assert_eq!(read(&who.into_recording()), [known, own, inner, late]);
+        }
+
+        assert!(noting(|| ()).1.is_none(), "nobody records");
     }
 }

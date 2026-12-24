@@ -8,8 +8,8 @@
 //!   `SLEAN_TUNE=memcheck-quarantine-mib` MiB (default 256) of newer frees push it out. Only then
 //!   is it checked (a write after free changed its bytes) and given back to the allocator.
 //! - Reference count operations on a poisoned object abort with a report. They are checked in
-//!   slean-rt (`lean::lean_inc_ref_n`, `lean::lean_dec_ref`), in compiled C through `lean.h`, and in
-//!   the IR interpreter's own copies (slean-ir's `memcheck` feature) by [`slean_memcheck_bad`].
+//!   `lean::lean_inc_ref_n` and `lean::lean_dec_ref`, which slean-ir compiles too (its `memcheck` feature), and in
+//!   compiled C, through `lean.h`, by [`slean_memcheck_bad`].
 //!   Lean's count 0 means persistent (never freed), so a freed object is told by its poison, not
 //!   its count.
 //! - Freeing a poisoned block that is in the quarantine (a double free) aborts with a report. (A
@@ -61,7 +61,7 @@ pub unsafe fn check_live(o: *mut lean_object, op: &str) {
     }
 }
 
-/// The C entry of the checks (`lean.h` with `SLEAN_MEMCHECK`, slean-ir's `memcheck` feature):
+/// The C entry of the checks (`lean.h` with `SLEAN_MEMCHECK`):
 /// reports the reference count operation `op` (a C string) on the freed object `o`, and aborts.
 ///
 /// # Safety
@@ -100,6 +100,20 @@ struct Quarantine {
     bytes: usize,
 }
 
+impl Quarantine {
+    fn push(&mut self, e: Entry) {
+        self.bytes += e.size;
+        self.fifo.push_back(e);
+    }
+
+    /// The oldest block, taken out, while there are more than `budget` bytes.
+    fn pop_over(&mut self, budget: usize) -> Option<Entry> {
+        let e = (self.bytes > budget).then(|| self.fifo.pop_front())??;
+        self.bytes -= e.size;
+        Some(e)
+    }
+}
+
 /// The quarantine, in shards by address (each with its share of the budget), so that threads
 /// freeing blocks rarely wait for each other.
 const SHARDS: usize = 64;
@@ -110,8 +124,16 @@ static QUARANTINE: [Mutex<Quarantine>; SHARDS] = [const {
     })
 }; SHARDS];
 
+/// (By all of the address: blocks of one size lie at even distances, which its low bits alone would put into a few shards.)
 fn shard(p: usize) -> usize {
-    (p >> 4) % SHARDS
+    let mixed = (p as u64 >> 4).wrapping_mul(0x9e37_79b9_7f4a_7c15);
+    // fits: it's below SHARDS
+    (mixed >> (u64::BITS - SHARDS.ilog2())) as usize
+}
+
+/// `f` of the shard that has the block `p`.
+fn in_shard<R>(p: usize, f: impl FnOnce(&mut Quarantine) -> R) -> R {
+    crate::alloc::locking(|| f(&mut QUARANTINE[shard(p)].lock().unwrap()))
 }
 
 /// Allocation sites of the live blocks, by address (`SLEAN_DEBUG=memcheck-sites`), in shards.
@@ -170,7 +192,7 @@ pub fn on_alloc(p: *mut u8) {
     }
     guarded(|| {
         let site = backtrace();
-        sites(p as usize).lock().unwrap().insert(p as usize, site);
+        crate::alloc::locking(|| sites(p as usize).lock().unwrap().insert(p as usize, site));
     });
 }
 
@@ -194,7 +216,7 @@ pub unsafe fn on_free(
             report_double_free(p, size);
         }
         let allocated_at = if config().sites {
-            sites(p as usize).lock().unwrap().remove(&(p as usize))
+            crate::alloc::locking(|| sites(p as usize).lock().unwrap().remove(&(p as usize)))
         } else {
             None
         };
@@ -202,20 +224,22 @@ pub unsafe fn on_free(
         poison(p, size);
         #[cfg(feature = "asan")]
         __asan_poison_memory_region(p, size);
-        let mut q = QUARANTINE[shard(p as usize)].lock().unwrap();
-        q.fifo.push_back(Entry {
-            p: p as usize,
-            size,
-            kind,
-            freed_at,
-            allocated_at,
+        let p = p as usize;
+        in_shard(p, |q| {
+            q.push(Entry {
+                p,
+                size,
+                kind,
+                freed_at,
+                allocated_at,
+            })
         });
-        q.bytes += size;
-        while q.bytes > config().budget / SHARDS {
-            let Some(e) = q.fifo.pop_front() else {
+        // (Each is looked at and given back without the lock, which every thread that frees a block of the shard's takes.)
+        loop {
+            let oldest = in_shard(p, |q| q.pop_over(config().budget / SHARDS));
+            let Some(e) = oldest else {
                 break;
             };
-            q.bytes -= e.size;
             #[cfg(feature = "asan")]
             __asan_unpoison_memory_region(e.p as *const u8, e.size);
             verify(&e);
@@ -230,8 +254,7 @@ pub unsafe fn on_free(
 
 /// Whether the block at `p` was freed and is still kept from reuse.
 fn is_quarantined(p: usize) -> bool {
-    let q = QUARANTINE[shard(p)].lock().unwrap();
-    q.fifo.iter().any(|e| e.p == p)
+    in_shard(p, |q| q.fifo.iter().any(|e| e.p == p))
 }
 
 /// Fills `p[..size]` with the poison: the pattern, and a header no live object has.
@@ -277,6 +300,15 @@ fn expected_byte(i: usize) -> u8 {
 fn verify(e: &Entry) {
     // SAFETY: the block is quarantined: allocated, poisoned, and not handed out since.
     let bytes = unsafe { std::slice::from_raw_parts(e.p as *const u8, e.size) };
+    // (All bytes behind the header at once, many in one step: nearly every block is as it was.)
+    let (header, rest) = bytes.split_at(8);
+    let same = rest
+        .iter()
+        .fold(0, |changed, b| changed | (b ^ POISON_BYTE))
+        == 0;
+    if same && (0..8).all(|i| header[i] == expected_byte(i)) {
+        return;
+    }
     if let Some(i) = (0..e.size).find(|&i| bytes[i] != expected_byte(i)) {
         let end = (i + 16).min(e.size);
         let mut out = format!(

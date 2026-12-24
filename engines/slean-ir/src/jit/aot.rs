@@ -19,12 +19,17 @@ use cranelift_module::{DataDescription, DataId, FuncId, Linkage, Module, default
 use cranelift_object::{ObjectBuilder, ObjectModule};
 
 use super::convention::{Convention, Target};
-use super::{Backend, Callee, Facts, Jit, JitEnv, NOTRAP, Translator, c_extern_entry, cl_ty, ops};
-use crate::code::{Code, FnId, Scope, intern};
+use super::escape::Promises;
+use super::{
+    Backend, Callee, Facts, Jit, JitEnv, NOTRAP, Translator, c_extern_entry, c_fn, cl_ty, ops,
+};
+use crate::code::{Code, FnId, intern};
 use crate::fileenv::ModuleInfo;
 use crate::init_order::{self, Init, Step};
 use crate::name::{IrPhases, Name, module_init_fn_name};
 use crate::native;
+use crate::opt::judged::Judged;
+use crate::opt::own::{self, Sigs};
 use crate::types::*;
 
 /// The object file of one Lean module being compiled.
@@ -34,8 +39,6 @@ pub struct Unit {
     /// module defining Lean's `main` also defines C's ([`main_fn`]), or a library's with C code. Any
     /// other is a shim's.
     executable: bool,
-    /// spec 048 FR5: `SLEAN_TUNE=reuse-cells=1`, for an executable.
-    reuses_cells: bool,
     /// Constants of this module that compiled code reads.
     consts: FxMap<FnId, LocalConst>,
     /// Data objects declared, by symbol.
@@ -129,8 +132,9 @@ fn ground_body(d: &Decl, known: &FxMap<FnId, Ground>) -> Option<(Vec<GroundNode>
     if !params.is_empty() || ty.is_scalar() {
         return None;
     }
-    let tagged =
-        |n: u64| (n <= crate::facts::MAX_SMALL as u64).then(|| GroundVal::Tagged((n << 1) | 1));
+    let tagged = |n: u64| {
+        (n <= crate::abi::LEAN_MAX_SMALL_NAT as u64).then(|| GroundVal::Tagged((n << 1) | 1))
+    };
     let mut vals: FxMap<VarId, GroundVal> = FxMap::default();
     let mut nodes = Vec::new();
     for i in &body.instrs {
@@ -315,11 +319,6 @@ impl Jit {
         matches!(&self.backend, Backend::Aot(u) if u.executable)
     }
 
-    /// spec 048 FR5: whether a function's new objects are written into the cells it frees.
-    pub(super) fn reuses_cells(&self) -> bool {
-        matches!(&self.backend, Backend::Aot(u) if u.reuses_cells)
-    }
-
     /// How object code calls `f`, which this module does not define: by its C symbol, which
     /// the module defining it, the runtime or Lean's libraries provide when the code is loaded.
     pub(super) fn aot_callee(&mut self, f: &Name, decl: Signature) -> Result<Callee, String> {
@@ -341,10 +340,9 @@ impl Jit {
                             false => Ok(Callee::Missing(missing)),
                         };
                     }
-                    match native::c_function(&decl, Scope::Env) {
-                        Some((sym, native::At::Inline)) => {
-                            let cname = sym.to_string();
-                            return Ok(Callee::Inline { cname, decl });
+                    match native::c_function(&decl, None) {
+                        Some((_, native::At::Inline(f))) => {
+                            return Ok(Callee::Inline { f, decl });
                         }
                         // Exported by the runtime.
                         Some((_, native::At::Here(_))) => {}
@@ -798,15 +796,6 @@ fn closure_specialize(
     }
 }
 
-/// The signature of `f` as the unit has it now (the first of `made` holding it: a pass's rewrite of a
-/// function, or a copy it made), else as `env` gives it.
-fn signature_in(made: &[&FxMap<Name, Arc<Decl>>], f: &Name, env: &dyn JitEnv) -> Option<Signature> {
-    match made.iter().find_map(|m| m.get(f)) {
-        Some(d) => Some(Signature::new(d.clone(), |_| false)),
-        None => env.signature(f),
-    }
-}
-
 /// Whether a package declares `d`, not Lean: the package of the module that declares it, as the
 /// symbol of its name says (`mkPackageSymbolPrefix`: `lp_<pkg>_`), not the symbol `@[export]` gives it.
 fn of_package(env: &dyn JitEnv, d: &impl Callable) -> bool {
@@ -814,14 +803,65 @@ fn of_package(env: &dyn JitEnv, d: &impl Callable) -> bool {
         .starts_with(slean_base::symbol::OF_A_PACKAGE)
 }
 
-/// The object of module `info` at `out`; `batch_summary`: the escape summary of the batch it compiles in
+/// What the check proved in Lean leaves of `rewritten`, the functions that passes changed, and of the `copies` they
+/// made, which are among them (spec 048 FR9): `funcs`, the module's functions as Lean's compiler gave them, get
+/// the first in their place and the second behind them. A function it refuses stays as it was. A copy it
+/// refuses is left out, and with it everything that calls it.
+fn keep_judged(
+    funcs: &mut Vec<Judged>,
+    rewritten: &FxMap<Name, Arc<Decl>>,
+    copies: &[Arc<Decl>],
+    sigs: &Sigs,
+) -> FxMap<Name, Judged> {
+    let mut kept: FxMap<Name, Judged> = FxMap::default();
+    let refused = |f: &Name, why: &str| slean_base::logln!("jit", "as it was: {f}: {why}");
+    let was: FxMap<&Name, &Judged> = funcs.iter().map(|d| (d.decl().name(), d)).collect();
+    for (f, d) in rewritten {
+        let judged = match was.get(f) {
+            Some(was) => was.changed(d.clone(), Default::default(), sigs),
+            None => Judged::made(d.clone(), sigs),
+        };
+        match judged {
+            Ok(new) => drop(kept.insert(f.clone(), new)),
+            Err(why) => refused(f, &why),
+        }
+    }
+    let copied: crate::code::FxSet<&Name> = copies.iter().map(|d| d.name()).collect();
+    loop {
+        let calls_none = |d: &Judged| {
+            let mut called = Vec::new();
+            if let Decl::Fdecl { body, .. } = &**d.decl() {
+                body.callees(&mut called);
+            }
+            (called.iter()).any(|f| copied.contains(f) && !kept.contains_key(f))
+        };
+        let gone = kept.iter().filter(|(_, d)| calls_none(d));
+        let gone: Vec<Name> = gone.map(|(f, _)| f.clone()).collect();
+        if gone.is_empty() {
+            break;
+        }
+        for f in &gone {
+            refused(f, "it calls a copy that was refused");
+            kept.remove(f);
+        }
+    }
+    for f in funcs.iter_mut() {
+        if let Some(new) = kept.get(f.decl().name()) {
+            *f = new.clone();
+        }
+    }
+    funcs.extend(copies.iter().filter_map(|d| kept.get(d.name()).cloned()));
+    kept
+}
+
+/// The object of module `info` at `out`; `batch`: what the functions of the batch it compiles in promise
 /// (spec 015 FR24).
 fn compile_module(
     env: Arc<dyn JitEnv>,
     info: Arc<ModuleInfo>,
     order: Order<'_>,
     out: &Path,
-    batch_summary: Option<Arc<super::escape::Summary>>,
+    batch: Option<Arc<Promises>>,
     executable: bool,
 ) -> Result<Stats, String> {
     let plan = order.plan(&*env, &info)?;
@@ -836,7 +876,6 @@ fn compile_module(
         backend: Backend::Aot(Box::new(Unit {
             module,
             executable,
-            reuses_cells: executable && slean_base::tune("reuse-cells") == Some(1u32),
             consts: FxMap::default(),
             data: FxMap::default(),
             cstrings: FxMap::default(),
@@ -863,7 +902,7 @@ fn compile_module(
         mv: FxMap::default(),
         mv_returns: None,
         stack_ctors: Default::default(),
-        stack_checks: Default::default(),
+        promises: Default::default(),
         alloc_charges: Default::default(),
         meant: Default::default(),
         two_meanings: None,
@@ -909,15 +948,17 @@ fn compile_module(
         }
     }
     for n in &info.decls {
-        let d = env
-            .body(n)
-            .ok_or_else(|| format!("{}: no IR for {n}", info.name))?;
-        if !matches!(&*d, Decl::Fdecl { .. }) {
+        let given =
+            Judged::given(&*env, n).ok_or_else(|| format!("{}: no IR for {n}", info.name))?;
+        let d = given.decl();
+        if !matches!(&**d, Decl::Fdecl { .. }) {
             continue;
         }
+        // spec 015 FR97 (the module is compiled from its C then)
+        d.binds_once().map_err(|e| format!("{n}: {e}"))?;
         if d.params().is_empty() {
             let ty = d.result_type().clone();
-            let sym = jit.c_name(&*d);
+            let sym = jit.c_name(&**d);
             let closed = env.is_closed_term(n);
             let linkage = if closed {
                 Linkage::Local
@@ -970,7 +1011,7 @@ fn compile_module(
                     .m()
                     .declare_function(&format!("_slean_cold_{sym}"), Linkage::Local, &sig)
                     .map_err(|e| e.to_string())?;
-                consts.push((d.clone(), init, sig.clone()));
+                consts.push((given.clone(), init, sig.clone()));
                 colds.push((n.clone(), value, Once { init, cold }, ty.clone(), sig));
                 Some(Once { init, cold })
             } else {
@@ -987,65 +1028,69 @@ fn compile_module(
             );
             stats.constants += 1;
         } else {
-            jit.declare_defined(&d, Linkage::Export)?;
-            funcs.push(d);
+            jit.declare_defined(d, Linkage::Export)?;
+            funcs.push(given);
         }
     }
-    // The functions the passes below rewrote or copied, for whoever asks for a function's body.
-    let mut overlay_decls: FxMap<Name, Arc<Decl>> = FxMap::default();
+    // The functions the passes below rewrote or copied.
+    let mut rewritten: FxMap<Name, Arc<Decl>> = FxMap::default();
+    let mut decls: Vec<Arc<Decl>> = funcs.iter().map(|f| f.decl().clone()).collect();
     // spec 046 FR11: a read of a constant whose value is a small scalar built from literals is
     // that literal.
-    for d in funcs.iter_mut() {
+    for d in decls.iter_mut() {
         if let Some(rw) =
             crate::conv::scalar_const::fold(d, &|c| env.constant(c), &|f| env.signature(f))
         {
             *d = Arc::new(rw);
-            overlay_decls.insert(d.name().clone(), d.clone());
+            rewritten.insert(d.name().clone(), d.clone());
         }
     }
     // spec 046 FR7: in an executable, a call passing a closure capturing nothing calls a copy of
     // its callee specialized on it.
     let mut closure_copies: Vec<Arc<Decl>> = Vec::new();
     if executable {
-        closure_specialize(&mut funcs, &mut overlay_decls, &mut closure_copies, &*env);
+        closure_specialize(&mut decls, &mut rewritten, &mut closure_copies, &*env);
     }
-    if !overlay_decls.is_empty() {
-        jit.env = Arc::new(crate::opt::OverlayEnv::new(
-            jit.env.clone(),
-            overlay_decls.clone(),
-        ));
+    if !rewritten.is_empty() {
+        // (a function that stays keeps its signature)
+        let sigs = |f: &Name| {
+            let made = || Some(Signature::new(rewritten.get(f)?.clone(), |_| false));
+            let mut s = own::sig(&env.signature(f).or_else(made)?);
+            s.untouched = batch.as_ref().map_or(Vec::new(), |b| b.of_function(f));
+            Some(s)
+        };
+        let kept = keep_judged(&mut funcs, &rewritten, &closure_copies, &sigs);
+        closure_copies.retain(|c| kept.contains_key(c.name()));
+        // (for whoever asks for a function's body)
+        jit.env = Arc::new(crate::opt::OverlayEnv::new(jit.env.clone(), kept));
     }
     for c in &closure_copies {
         jit.declare_defined(c, Linkage::Local)?;
     }
     // spec 015 FR23: small callees of this module inlined.
     let module_fns: crate::code::FxSet<&Name> = info.decls.iter().collect();
-    // spec 015 FR24, FR25: which borrowed parameters of this module's own compiled functions never
-    // let an argument escape, and the constructors passed only to those, kept on the stack.
-    let summary = if let Some(s) = batch_summary {
-        s
-    } else {
-        Arc::new(super::escape::analyze(&funcs, &|f: &Name| {
-            signature_in(&[&overlay_decls], f, &*env)
-        }))
-    };
-    // Each function's body as the passes above left it, for `inline_calls_charging` and
-    // `stack_alloc::plan` (`env.body` gives it as Lean compiled it).
-    let all_funcs_map: FxMap<Name, Arc<Decl>> = funcs
-        .iter()
-        .map(|d| (d.name().clone(), d.clone()))
+    // spec 015 FR24, FR25: which parameters of the functions compiled together leave what they are given
+    // untouched, for the constructors given only to those, which are kept on the stack.
+    jit.promises = batch.unwrap_or_else(|| {
+        let decls: Vec<Arc<Decl>> = funcs.iter().map(|f| f.decl().clone()).collect();
+        Arc::new(Promises::of(&decls, &|f| jit.called(f)))
+    });
+    // Each function's body as the passes above left it, for `inline_calls_charging`.
+    let all_funcs_map: FxMap<&Name, &Arc<Decl>> = (funcs.iter())
+        .map(|d| (d.decl().name(), d.decl()))
         .collect();
-    struct PreparedFn {
+    struct PreparedFn<'a> {
+        was: &'a Judged,
         decl: Arc<Decl>,
-        alloc_charges: crate::code::FxSet<crate::types::VarId>,
-        stack_ctors: crate::code::FxSet<crate::types::VarId>,
-        stack_checks: crate::code::FxSet<crate::types::VarId>,
+        alloc_charges: crate::code::FxSet<VarId>,
+        frame: crate::code::FxSet<VarId>,
     }
     let mut prepared: Vec<PreparedFn> = Vec::with_capacity(funcs.len());
-    for d in &funcs {
+    for was in &funcs {
+        let d = was.decl();
         let callee = |f: &Name| -> Option<Arc<Decl>> {
             if let Some(a) = all_funcs_map.get(f) {
-                return Some(a.clone());
+                return Some((*a).clone());
             }
             if !module_fns.contains(f) {
                 return None;
@@ -1058,36 +1103,20 @@ fn compile_module(
             .map(|(_, charges)| charges.clone())
             .unwrap_or_default();
         let d_inlined: &Decl = inlined.as_ref().map_or(&**d, |(d, _)| d);
-        let planned = super::stack_alloc::plan(d_inlined, &summary, &|f: &Name| {
-            signature_in(&[&all_funcs_map, &overlay_decls], f, &*env)
-        });
-        let mut stack_ctors = crate::code::FxSet::default();
-        let mut stack_checks = crate::code::FxSet::default();
-        let d_stacked = match planned {
-            // The escape analysis's check: allocated as usual, asserted exclusive where they die.
-            Some((_, stack)) if slean_base::env::debug("stack-sentinel") => {
-                stack_checks = stack;
-                std::borrow::Cow::Borrowed(d_inlined)
-            }
-            Some((pd, stack)) => {
-                stack_ctors = stack;
-                std::borrow::Cow::Owned(pd)
-            }
-            None => std::borrow::Cow::Borrowed(d_inlined),
-        };
-        let decl = Arc::new(if executable {
-            crate::opt::rc_opt::optimize_rc(&d_stacked, &|f| {
-                let d = signature_in(&[&all_funcs_map, &overlay_decls], f, &*env)?;
-                d.c_function().map(Into::into)
-            })
+        let counted = if executable {
+            crate::opt::rc_opt::optimize_rc(d_inlined, &|f| c_fn(&*jit.env, f))
         } else {
-            d_stacked.into_owned()
-        });
+            d_inlined.clone()
+        };
+        // After it: it copies join points, and an object of a copy has a number of its own.
+        let (decl, frame) = super::stack_alloc::plan(&counted, &jit.promises)
+            .unwrap_or_else(|| (counted, Default::default()));
+        let decl = Arc::new(decl);
         prepared.push(PreparedFn {
+            was,
             decl,
             alloc_charges,
-            stack_ctors,
-            stack_checks,
+            frame,
         });
     }
 
@@ -1103,33 +1132,20 @@ fn compile_module(
     }
     // spec 046 FR15: in an executable, the small loops calling nothing that the unit's functions
     // call, inlined as loops (after the reference-count passes, none of which takes a join point
-    // jumping to itself). A loop with a second copy for its numbers in range (spec 047 FR7) stays a
-    // call: its join point would have none.
+    // jumping to itself).
     if executable {
         let at: FxMap<Name, Arc<Decl>> = prepared
             .iter()
             .map(|pf| (pf.decl.name().clone(), pf.decl.clone()))
             .collect();
-        let inline = |g: &Name| {
-            jit.env.signature(g).is_some_and(|d| {
-                matches!(d.ext().and_then(c_extern_entry), Some(ExternEntry::Standard(_, sym))
-                    if ops::has_inline(sym))
-            })
-        };
-        let versioned = std::cell::RefCell::new(FxMap::<Name, bool>::default());
+        let inline = |g: &Name| c_fn(&*jit.env, g).is_some_and(ops::has_machine_code);
         let callee = |f: &Name| {
             let d = at.get(f)?;
-            let Decl::Fdecl { params, body, .. } = &**d else {
+            let Decl::Fdecl { body, .. } = &**d else {
                 return None;
             };
-            if !super::inline::is_loop(f, body) || !super::inline::calls_nothing(f, body, &inline) {
-                return None;
-            }
-            let two = *versioned
-                .borrow_mut()
-                .entry(f.clone())
-                .or_insert_with(|| super::ranges_of(&*jit.env, f, params, body).1.is_some());
-            (!two).then(|| d.clone())
+            (super::inline::is_loop(f, body) && super::inline::calls_nothing(f, body, &inline))
+                .then(|| d.clone())
         };
         for pf in &mut prepared {
             if let Some(d) = super::inline::inline_loops(&pf.decl, &callee) {
@@ -1137,21 +1153,28 @@ fn compile_module(
             }
         }
     }
+    // spec 048 FR9: what the check refuses is compiled as it was.
+    let judge = |pf: PreparedFn| {
+        if pf.frame.is_empty() && pf.decl == *pf.was.decl() {
+            return (pf.was.clone(), pf.alloc_charges);
+        }
+        match jit.judge(pf.was, pf.decl, pf.frame) {
+            Some(new) => (new, pf.alloc_charges),
+            None => (pf.was.clone(), Default::default()),
+        }
+    };
+    let judged: Vec<_> = prepared.into_iter().map(judge).collect();
     // spec 046 FR3: in an executable, the functions returning a constructor in registers, from
     // the bodies as they are compiled.
     if executable {
-        let decls: Vec<&Decl> = prepared.iter().map(|pf| &*pf.decl).collect();
+        let decls: Vec<&Decl> = judged.iter().map(|(d, _)| &**d.decl()).collect();
         let constant = |c: &Name| crate::conv::mv::constant_ctor(&*env.constant(c)?);
         let plans = crate::conv::mv::plans(&decls, &|d| jit.mv_eligible(d), &constant);
         jit.declare_mv(plans)?;
     }
-    for pf in prepared {
-        jit.alloc_charges = pf.alloc_charges;
-        jit.stack_ctors = pf.stack_ctors;
-        jit.stack_checks = pf.stack_checks;
-        let r = jit.define_planned(&pf.decl);
-        jit.stack_ctors.clear();
-        jit.stack_checks.clear();
+    for (d, charges) in &judged {
+        jit.alloc_charges.clone_from(charges);
+        let r = jit.define_planned(d);
         jit.alloc_charges.clear();
         r?;
         stats.functions += 1;
@@ -1560,8 +1583,6 @@ pub(super) fn define_with(
             callees: FxMap::default(),
             defs: FxMap::default(),
             facts: Facts::default(),
-            ranges: Default::default(),
-            versions: None,
             hb: 0,
             in_cell: false,
             versioned: 0,
@@ -1819,8 +1840,6 @@ fn init_fn(
             callees: FxMap::default(),
             defs: FxMap::default(),
             facts: Facts::default(),
-            ranges: Default::default(),
-            versions: None,
             hb: 0,
             in_cell: false,
             versioned: 0,
@@ -1959,8 +1978,6 @@ fn legacy_init_fn(jit: &mut Jit, info: &ModuleInfo) -> Result<(), String> {
             callees: FxMap::default(),
             defs: FxMap::default(),
             facts: Facts::default(),
-            ranges: Default::default(),
-            versions: None,
             hb: 0,
             in_cell: false,
             versioned: 0,
@@ -2038,8 +2055,6 @@ fn define_literal_init(jit: &mut Jit, info: &ModuleInfo) -> Result<(), String> {
             callees: FxMap::default(),
             defs: FxMap::default(),
             facts: Facts::default(),
-            ranges: Default::default(),
-            versions: None,
             hb: 0,
             in_cell: false,
             versioned: 0,
@@ -2105,19 +2120,19 @@ pub fn compile_modules(
     let next = std::sync::atomic::AtomicUsize::new(0);
     // spec 015 FR24: one summary for every function the modules compile together, so a constructor
     // passed to another module's function of the batch can stay on the stack too.
-    let summary: Option<Arc<super::escape::Summary>> = Some({
-        let mut own = vec![];
+    let promises = Arc::new({
+        let mut fns = vec![];
         for m in mods {
             for n in &m.decls {
                 if let Some(d) = env.body(n)
                     && matches!(&*d, Decl::Fdecl { .. })
                     && !d.params().is_empty()
                 {
-                    own.push(d);
+                    fns.push(d);
                 }
             }
         }
-        Arc::new(super::escape::analyze(&own, &|f: &Name| env.signature(f)))
+        Promises::of(&fns, &|f| env.signature(f).map(|d| own::sig(&d)))
     });
     let results = slean_base::sync::Mutex::new(Vec::new());
     slean_base::sync::scope(|s| {
@@ -2128,8 +2143,8 @@ pub fn compile_modules(
                     let Some(m) = mods.get(i) else { break };
                     let out = dir.join(format!("{}.o", m.name));
                     let r = slean_base::panic::catching(|| {
-                        let (env, summary) = (env.clone(), summary.clone());
-                        compile_module(env, m.clone(), Order::Files, &out, summary, false)
+                        let batch = Some(promises.clone());
+                        compile_module(env.clone(), m.clone(), Order::Files, &out, batch, false)
                     })
                     .unwrap_or_else(|p| {
                         Err(p
@@ -2169,25 +2184,12 @@ pub fn compile_modules(
     Ok((objs, total))
 }
 
-/// [`link_shared_with`] under this user's key.
-pub fn link_shared(objs: &[PathBuf], out: &Path) -> Result<(), String> {
-    link_shared_with(objs, out, &slean_olean::seal::key()?, &[])
-}
-
 /// Links object files into the shared library `out` with the system C compiler driver (`cc`) and
 /// the linker arguments `extra` (an executable's shim's SONAME and initializer alias, spec 035
 /// FR10): the runtime and Lean's libraries provide the undefined symbols when it is loaded, and its
 /// own references are bound to its own definitions. The library is linked next to `out` and renamed
 /// into place: a process may have the old one mapped.
-///
-/// spec 003 FR14: the library is sealed under `key` ([`slean_olean::seal`]) as it is renamed into
-/// place, since slean loads a cached library only with its seal.
-pub fn link_shared_with(
-    objs: &[PathBuf],
-    out: &Path,
-    key: &slean_olean::seal::Key,
-    extra: &[String],
-) -> Result<(), String> {
+pub fn link_shared(objs: &[PathBuf], out: &Path, extra: &[String]) -> Result<(), String> {
     // The link's own files, named for this link alone: processes (Lake's jobs) and threads may link
     // the same library at once, and each removes its files when its link is done.
     let tag = unique_tag();
@@ -2224,10 +2226,10 @@ pub fn link_shared_with(
         let status = link
             .status()
             .map_err(|e| Error::other(format!("cc: {e}")))?;
-        if !status.success() {
-            return Err(Error::other(format!("cc -shared failed: {status}")));
+        match status.success() {
+            true => Ok(()),
+            false => Err(Error::other(format!("cc -shared failed: {status}"))),
         }
-        slean_olean::seal::seal_as_with(key, part, out).map_err(Error::other)
     });
     let _ = std::fs::remove_file(&rsp);
     linked.map_err(|e| format!("{}: {e}", out.display()))
@@ -2267,71 +2269,10 @@ fn exe_build_id() -> Option<String> {
 
 /// The GNU build-id of the running executable (`NT_GNU_BUILD_ID`), as hex: the same for copies
 /// of one build (`target/slean-toolchain/bin/lean` is a copy of slean).
-#[cfg(all(not(target_os = "macos"), not(target_os = "windows")))]
+#[cfg(target_os = "linux")]
 fn exe_build_id() -> Option<String> {
-    #[repr(C)]
-    struct PhdrInfo {
-        addr: usize,
-        name: *const std::ffi::c_char,
-        phdr: *const u8,
-        phnum: u16,
-    }
-    unsafe extern "C" {
-        fn dl_iterate_phdr(
-            cb: unsafe extern "C" fn(*mut PhdrInfo, usize, *mut std::ffi::c_void) -> i32,
-            data: *mut std::ffi::c_void,
-        ) -> i32;
-    }
-    /// Called for each loaded object, the executable first: reads its build-id note.
-    unsafe extern "C" fn first(info: *mut PhdrInfo, _: usize, data: *mut std::ffi::c_void) -> i32 {
-        // SAFETY: the loader passes valid program headers of a loaded object (Elf64_Phdr: 56
-        // bytes, p_type at 0, p_vaddr at 16, p_memsz at 40), whose PT_NOTE segments are mapped.
-        unsafe {
-            let info = &*info;
-            let out = &mut *(data as *mut Option<String>);
-            for i in 0..info.phnum as usize {
-                let ph = info.phdr.add(56 * i);
-                if (ph as *const u32).read_unaligned() != 4 {
-                    continue;
-                }
-                let vaddr = (ph.add(16) as *const u64).read_unaligned() as usize;
-                let size = (ph.add(40) as *const u64).read_unaligned() as usize;
-                let notes = std::slice::from_raw_parts((info.addr + vaddr) as *const u8, size);
-                let mut at = 0;
-                while at + 12 <= notes.len() {
-                    let word = |k: usize| {
-                        u32::from_ne_bytes(notes[at + k..at + k + 4].try_into().unwrap()) as usize
-                    };
-                    let (namesz, descsz, ty) = (word(0), word(4), word(8));
-                    let name = at + 12;
-                    let desc = name + namesz.div_ceil(4) * 4;
-                    if desc + descsz > notes.len() {
-                        break;
-                    }
-                    if ty == 3 && &notes[name..name + namesz] == b"GNU\0" {
-                        let id: String = notes[desc..desc + descsz]
-                            .iter()
-                            .map(|b| format!("{b:02x}"))
-                            .collect();
-                        *out = Some(id);
-                        return 1;
-                    }
-                    at = desc + descsz.div_ceil(4) * 4;
-                }
-            }
-            // Only the executable, the first object.
-            1
-        }
-    }
-    let mut out: Option<String> = None;
-    // SAFETY: the callback writes only through `data`, an `Option<String>` that outlives the call.
-    unsafe {
-        dl_iterate_phdr(
-            first,
-            &mut out as *mut Option<String> as *mut std::ffi::c_void,
-        )
-    };
-    out
+    let id = slean_os::objects::build_id()?;
+    Some(id.iter().map(|b| format!("{b:02x}")).collect())
 }
 
 /// What an object file depends on besides its module's IR and what it read: the compiler (the
@@ -2371,6 +2312,77 @@ pub fn build_id() -> &'static str {
 
 #[cfg(test)]
 mod tests {
+    use super::*;
+
+    /// spec 048 FR9: a copy of a function that the check refuses is left out, with every function that calls it,
+    /// through other copies too: those stay as Lean's compiler gave them.
+    #[test]
+    fn what_calls_a_refused_copy_stays_as_it_was() {
+        let name = Name::from_dotted;
+        let one = || Param {
+            x: 1,
+            borrow: true,
+            ty: IrType::Object,
+        };
+        // (calls `g`, else gives back its parameter, which it only borrows: wrong without the count before)
+        let f = |f: &str, g: Option<&str>, right: bool| {
+            let mut instrs = Vec::new();
+            let mut ret = 1;
+            if let Some(g) = g {
+                let call = Expr::Fap(name(g), vec![Arg::Var(1)]);
+                instrs.push(Instr::Vdecl(2, IrType::Object, call));
+                ret = 2;
+            } else if right {
+                instrs.push(Instr::Inc {
+                    x: 1,
+                    n: 1,
+                    check: true,
+                    persistent: false,
+                });
+            }
+            let term = Terminal::Ret(Arg::Var(ret));
+            Arc::new(Decl::Fdecl {
+                name: name(f),
+                params: vec![one()],
+                ty: IrType::Object,
+                body: FnBody { instrs, term },
+                info: DeclInfo::default(),
+            })
+        };
+        let sigs = |_: &Name| {
+            Some(own::Sig {
+                params: vec![one()],
+                untouched: Vec::new(),
+                c: false,
+                ret: IrType::Object,
+                element: None,
+                counted: false,
+            })
+        };
+        let was: Vec<Arc<Decl>> = ["M.f", "M.g", "M.h"]
+            .iter()
+            .map(|n| f(n, None, true))
+            .collect();
+        let copies = [
+            f("wrong", None, false),
+            f("calls_wrong", Some("wrong"), true),
+            f("right", None, true),
+        ];
+        let new = [
+            f("M.f", Some("wrong"), true),
+            f("M.g", Some("calls_wrong"), true),
+            f("M.h", Some("right"), true),
+        ];
+        let rewritten = (copies.iter().chain(&new)).map(|d| (d.name().clone(), d.clone()));
+        let mut funcs: Vec<Judged> = was.iter().map(|d| Judged::test(d.clone())).collect();
+        let kept = keep_judged(&mut funcs, &rewritten.collect(), &copies, &sigs);
+        let mut names: Vec<String> = kept.keys().map(|f| f.to_string()).collect();
+        names.sort_unstable();
+        assert_eq!(names, ["M.h", "right"]);
+        let left: Vec<&Decl> = funcs.iter().map(|f| &**f.decl()).collect();
+        assert_eq!(left, [&*was[0], &*was[1], &*new[2], &*copies[2]]);
+    }
+
     /// spec 015 FR82: a closed term is one whatever macro scopes its name has: its own, or those of the
     /// function it is of.
     #[test]
@@ -2394,10 +2406,10 @@ mod tests {
         }
     }
 
-    /// spec 015 FR18: links of one library at once (Lake's jobs loading the same plugins all
-    /// build its shim) each use files of their own: 8 threads link the same objects into the
-    /// same library 6 times each, overlapping, and every link succeeds with a library that
-    /// verifies, leaving no file behind. With the response file and dynamic list named for the
+    /// spec 035 FR10: links of one library at once (two programs of a package that need the same shim beside them)
+    /// each use files of their own: 8 threads link the same objects into the
+    /// same library 6 times each, overlapping, and every link succeeds, leaving no file behind. With the response file
+    /// and dynamic list named for the
     /// library alone, one link removed them while another's linker was about to read them
     /// ("cannot open linker script file …dynlist", in a corpus build of verso-slides; this test
     /// on that code: the same error, 3 runs of 3).
@@ -2430,26 +2442,23 @@ mod tests {
         let obj = dir.join("T.o");
         std::fs::write(&obj, module.finish().emit().unwrap()).unwrap();
         let out = dir.join("libT.so");
-        let key = [0x1du8; 32];
         // staggered and repeated, so that links start while others finish (and remove their files)
         let links: Vec<_> = (0..8u64)
             .map(|t| {
                 let (obj, out) = (obj.clone(), out.clone());
                 std::thread::spawn(move || {
                     std::thread::sleep(std::time::Duration::from_millis(3 * t));
-                    (0..6)
-                        .try_for_each(|_| super::link_shared_with(&[obj.clone()], &out, &key, &[]))
+                    (0..6).try_for_each(|_| super::link_shared(&[obj.clone()], &out, &[]))
                 })
             })
             .collect();
         for l in links {
             l.join().unwrap().expect("every link succeeds");
         }
-        slean_olean::seal::verify_with(&key, &out).expect("the library verifies");
         let left: Vec<_> = std::fs::read_dir(&dir)
             .unwrap()
             .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
-            .filter(|n| n != "T.o" && n != "libT.so" && n != "libT.so.seal")
+            .filter(|n| n != "T.o" && n != "libT.so")
             .collect();
         assert!(left.is_empty(), "no link's files left behind: {left:?}");
         let _ = std::fs::remove_dir_all(&dir);
@@ -2553,8 +2562,6 @@ mod tests {
         functions.sort();
         assert_eq!(functions, ["_f", "_g"]);
     }
-
-    use super::*;
 
     #[test]
     fn build_id_is_read() {

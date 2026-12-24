@@ -6,8 +6,11 @@
 //! written); a neutral application as its head applied to its arguments; a stuck projection, a
 //! literal, a constant or a sort as itself; a local of the query's context as that local's term.
 
+use super::Vk;
 use super::value::{EnvId, Sub, Tag, V};
-use super::{R, Vk, reject};
+use crate::error::{
+    Detail, Exception, KernelError, Kind, LocalDecl, R, Rejection, reject, reject_as,
+};
 use crate::walk::{Walk, has_fvar};
 use slean_base::hash::table::FxHashMap;
 use slean_term::*;
@@ -428,19 +431,20 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         r
     }
 
-    /// The rejection `msg`: in a query or a declaration's check, with Lean's exception (spec 014
-    /// FR29, FR31), the detail `make` gives with terms read back, in the local context of the binders
-    /// it names; else (or where a term cannot be read back) the message alone.
+    /// Lean's exception of the kind `kind` (spec 014 FR29, FR31): in a query or a declaration's check with
+    /// what it holds, which `make` gives with terms read back, in the local context of the binders it
+    /// names; else (or where a term cannot be read back) its kind alone.
     #[cold]
     #[inline(never)]
     #[allow(clippy::indexing_slicing)] // a local's index is one this checker opened
-    pub(super) fn query_reject<T>(
+    pub(super) fn reject_as<T>(
         &mut self,
-        msg: &str,
-        make: impl FnOnce(&mut Self, &mut ReadBack) -> R<crate::error::Detail>,
+        kind: Kind,
+        make: impl FnOnce(&mut Self, &mut ReadBack) -> R<Detail>,
     ) -> R<T> {
+        let bare = || Err(Box::new(KernelError::Reject(Exception::Bare(kind))));
         if self.query_rb.is_none() {
-            return reject(msg);
+            return bare();
         }
         let built = self.with_read_back(|k, rb| {
             let detail = make(k, rb)?;
@@ -459,29 +463,24 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
                 }
             }
             let lctx = k.exception_lctx(rb)?;
-            Ok(crate::error::Rejection {
-                detail,
+            Ok(Rejection {
                 lctx,
-                in_value: false,
-                declared: Vec::new(),
+                ..Rejection::closed(detail)
             })
         });
         match built {
-            Ok(rej) => Err(Box::new(crate::error::KernelError {
-                failure: crate::error::Failure::Reject,
-                msg: msg.to_owned(),
-                detail: Some(Box::new(rej)),
-            })),
-            Err(_) => reject(msg),
+            Ok(rej) => reject_as(rej),
+            // Out of its stack, the check is made again on a larger one, and then says what it holds.
+            Err(e) if matches!(*e, KernelError::Stopped(_)) => Err(e),
+            Err(_) => bare(),
         }
     }
 
     /// The local context of an exception: the variables of the binders and `let`s its terms name
     /// (and the ones their types and values name), in the order the check opened them.
     #[allow(clippy::indexing_slicing)] // a local's index is one this checker opened
-    fn exception_lctx(&mut self, rb: &mut ReadBack) -> R<Vec<(u32, crate::error::LocalDecl)>> {
-        let mut decls: std::collections::BTreeMap<u32, crate::error::LocalDecl> =
-            Default::default();
+    fn exception_lctx(&mut self, rb: &mut ReadBack) -> R<Vec<(u32, LocalDecl)>> {
+        let mut decls: std::collections::BTreeMap<u32, LocalDecl> = Default::default();
         loop {
             let next = rb
                 .binders
@@ -501,7 +500,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             };
             decls.insert(
                 i,
-                crate::error::LocalDecl {
+                LocalDecl {
                     name: d.name,
                     ty,
                     value,
@@ -544,7 +543,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         match r {
             Ok(QueryAnswer::Term(e)) => Ok(QueryAnswer::Term(back(e))),
             Err(mut e) => {
-                if let Some(rej) = e.detail.as_mut() {
+                if let Some(rej) = e.held_mut() {
                     rej.map_terms(&mut back);
                 }
                 Err(e)
@@ -640,46 +639,23 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         self.lctx.name(i, name, bi);
     }
 
-    /// Whether `err` is the rejection `msg` of this check itself, with no exception of Lean's
-    /// built yet, where the check builds them (a query, a declaration's check, an inductive block's).
-    pub(super) fn plain(&self, err: &crate::error::KernelError, msg: &str) -> bool {
-        self.query_rb.is_some()
-            && err.failure == crate::error::Failure::Reject
-            && err.detail.is_none()
-            && err.msg == msg
-    }
-
-    /// `err`, or, for the value `t` that is not a type (as Lean's kernel infers or reduces the
-    /// term it stands for), Lean's `typeExpected` on its term.
+    /// Lean's `typeExpected` on the term of the value `t`, which is not a type (as Lean's kernel infers or
+    /// reduces the term it stands for).
     #[cold]
     #[inline(never)]
-    pub(super) fn type_expected_value<T>(
-        &mut self,
-        err: Box<crate::error::KernelError>,
-        t: V,
-    ) -> R<T> {
-        if !self.plain(&err, "type expected") {
-            return Err(err);
-        }
-        self.query_reject("type expected", |k, rb| {
-            Ok(crate::error::Detail::TypeExpected(k.term_of(t, rb)?))
+    pub(super) fn type_expected<T>(&mut self, t: V) -> R<T> {
+        self.reject_as(Kind::TypeExpected, |k, rb| {
+            Ok(Detail::TypeExpected(k.term_of(t, rb)?))
         })
     }
 
-    /// `err`, or, for the application value `app` whose function's type is not a function's,
-    /// Lean's `funExpected` on its term.
+    /// Lean's `funExpected` on the term of the application `app`, whose function's type is not a
+    /// function's.
     #[cold]
     #[inline(never)]
-    pub(super) fn fun_expected_value<T>(
-        &mut self,
-        err: Box<crate::error::KernelError>,
-        app: V,
-    ) -> R<T> {
-        if !self.plain(&err, "function expected") {
-            return Err(err);
-        }
-        self.query_reject("function expected", |k, rb| {
-            Ok(crate::error::Detail::FunExpected(k.term_of(app, rb)?))
+    pub(super) fn fun_expected<T>(&mut self, app: V) -> R<T> {
+        self.reject_as(Kind::FunExpected, |k, rb| {
+            Ok(Detail::FunExpected(k.term_of(app, rb)?))
         })
     }
 }

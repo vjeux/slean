@@ -49,6 +49,7 @@ pub mod compiler {
     pub mod old;
     pub mod options;
     pub mod specialize;
+    pub mod two_of_a_name;
 }
 
 use lean_obj::{Obj, Value};

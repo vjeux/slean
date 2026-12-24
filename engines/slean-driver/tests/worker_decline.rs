@@ -62,33 +62,3 @@ fn a_run_with_a_memory_limit_is_declined() {
     let argv = ["-DmaxHeartbeats=4096", "A.lean"].map(String::from);
     assert_eq!(declined(&argv, &dir), None);
 }
-
-/// spec 031 FR66: a request's imports are its setup file's `importArts` (every module it imports
-/// outside the toolchain's own), what the worker holds against the modules whose initializers ran in
-/// it (slean-lean's `an_import_lacking_an_initialized_module_is_told_which`); a request without a
-/// setup file has unknown imports.
-#[test]
-fn a_requests_imports_are_its_setup_files_import_arts() {
-    use std::collections::BTreeSet;
-    use worker_decline::import_closure;
-    let dir = std::env::temp_dir().join(format!("slean-worker-imports-{}", std::process::id()));
-    std::fs::create_dir_all(&dir).unwrap();
-    let mods = ["Mathlib.Order.Basic", "Mathlib.Tactic.SetLike"];
-    let arts: serde_json::Map<String, serde_json::Value> = mods
-        .iter()
-        .map(|m| (m.to_string(), serde_json::json!([["a.olean"], ["a.ir"]])))
-        .collect();
-    let json = serde_json::json!({"name": "A", "importArts": arts, "plugins": [], "dynlibs": []});
-    std::fs::write(dir.join("A.json"), json.to_string()).unwrap();
-    let a = vec![
-        "A.lean".to_string(),
-        "--setup".to_string(),
-        "A.json".to_string(),
-    ];
-    assert_eq!(
-        import_closure(&a, &dir),
-        Some(mods.iter().map(|m| m.to_string()).collect::<BTreeSet<_>>())
-    );
-    assert_eq!(import_closure(&["A.lean".to_string()], &dir), None);
-    let _ = std::fs::remove_dir_all(&dir);
-}

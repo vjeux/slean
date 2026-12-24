@@ -313,7 +313,7 @@ struct Case {
 /// defined before it, and the declarations `earlier`. What it did, or `None` where there is nothing to break.
 fn break_it(d: &mut Value, exprs: u64, earlier: &[&Value], rng: &mut Random) -> Option<String> {
     let (kind, body) = d.as_object_mut()?.iter_mut().next()?;
-    if kind == "quot" || body["safety"].as_str().is_some_and(|s| s != "safe") {
+    if body["safety"].as_str().is_some_and(|s| s != "safe") {
         return None;
     }
     // Another declaration's type or value (which is likelier to fit), or any expression.
@@ -367,8 +367,26 @@ fn break_it(d: &mut Value, exprs: u64, earlier: &[&Value], rng: &mut Random) -> 
             if params.is_empty() {
                 return None;
             }
-            params.remove(rng.below(params.len()));
-            Some("a universe parameter less".into())
+            let i = rng.below(params.len());
+            // (as an earlier declaration's, or by the name of one)
+            let another = earlier.iter().find_map(|e| {
+                let e = e.as_object()?.values().next()?;
+                e["levelParams"]
+                    .as_array()?
+                    .first()
+                    .or(e.get("name"))
+                    .cloned()
+            });
+            match another.filter(|_| rng.chance(1, 2)) {
+                Some(name) => {
+                    params[i] = name;
+                    Some("another universe parameter".into())
+                }
+                None => {
+                    params.remove(i);
+                    Some("a universe parameter less".into())
+                }
+            }
         }
         _ => {
             part["type"] = json!(other("type", rng));
@@ -465,8 +483,7 @@ fn case(n: u64, bases: &[(Export, Vec<Vec<String>>)], slow: &Slow) -> Case {
 #[derive(Clone, Debug, PartialEq, Eq)]
 enum Answer {
     Accept,
-    /// The declaration refused, by one of its names where the checker says one, and the first line of the
-    /// message.
+    /// The declaration refused, by one of its names where the checker says one, and all that it says.
     Refuse(Option<String>, String),
     /// Neither: what it said instead.
     Other(String),
@@ -474,37 +491,28 @@ enum Answer {
 
 impl Answer {
     fn of(code: Option<i32>, out: &str, err: &str) -> Answer {
-        let refused = out.strip_prefix("Lean default kernel rejects the solution: ");
-        if code == Some(0) && out == "Lean default kernel accepts the solution\n" {
+        let accepts = "Lean default kernel accepts the solution\n";
+        if code == Some(0) && out == accepts {
             return Answer::Accept;
         }
         if code == Some(1)
-            && let Some(why) =
-                refused.or(out.strip_prefix("Quotient post-check rejects the solution: "))
+            && let Some((_, why)) = out.split_once(" rejects the solution: ")
         {
-            let mut lines = why.lines();
-            let first = lines.next().unwrap_or_default();
-            let plain = |name: &str| Some(name.replace(['«', '»'], ""));
-            if let Some(name) = (first.strip_prefix("while replaying declaration '"))
-                .and_then(|l| l.strip_suffix("':"))
-            {
-                return Answer::Refuse(plain(name), lines.next().unwrap_or_default().to_string());
-            }
-            // A constructor or recursor that is not the one the kernel makes, which stock Lean compares after
-            // every declaration.
-            let made = ["Invalid constructor ", "Invalid recursor "];
-            let name = made.iter().find_map(|m| first.strip_prefix(m));
-            return Answer::Refuse(name.and_then(plain), first.to_string());
+            let first = why.lines().next().unwrap_or_default();
+            let replayed = first.strip_prefix("while replaying declaration '");
+            // What stock Lean compares after every declaration: a constructor or recursor that is not the one the
+            // kernel makes, and a constant of the quotient package.
+            let compared = [
+                "Invalid constructor ",
+                "Invalid recursor ",
+                "Quotient constant mismatch on: ",
+            ];
+            let name = (replayed.and_then(|l| l.strip_suffix("':")))
+                .or_else(|| compared.iter().find_map(|c| first.strip_prefix(c)));
+            let plain = name.map(|name| name.replace(['«', '»'], ""));
+            return Answer::Refuse(plain, out.to_string());
         }
         Answer::Other(format!("exit {code:?}: {} {}", out.trim(), err.trim()))
-    }
-
-    /// Whether slean's answer `self` is stock's, whose message goes on with the terms it is about.
-    fn is(&self, stock: &Answer) -> bool {
-        match (self, stock) {
-            (Answer::Refuse(a, x), Answer::Refuse(b, y)) => a == b && y.starts_with(x.as_str()),
-            _ => self == stock,
-        }
     }
 }
 
@@ -571,14 +579,14 @@ fn judge(
                 ));
             }
             let with = ask(stock, &write("-with", &case.lines[..=line])?, 1);
-            if !ours[0].is(&with) {
+            if ours[0] != with {
                 wrong.push(format!(
                     "slean: {:?}, stock Lean of the same declaration: {with:?}",
                     ours[0]
                 ));
             }
         }
-        a if !a.is(&theirs) => wrong.push(format!("slean: {a:?}, stock Lean: {theirs:?}")),
+        a if *a != theirs => wrong.push(format!("slean: {a:?}, stock Lean: {theirs:?}")),
         _ => {}
     }
     if wrong.is_empty() {
@@ -695,17 +703,14 @@ mod tests {
     use super::*;
 
     /// spec 040 FR103: what a checker prints is read as its verdict, the declaration it names (without the
-    /// marks Lean puts around an odd name) and the kernel's message; anything else is no verdict.
+    /// marks Lean puts around an odd name) and all that it says; anything else is no verdict.
     #[test]
     fn a_checkers_answer_is_read() {
         let stock = "Lean default kernel rejects the solution: while replaying declaration 'A.«b c»':\n(kernel) declaration type mismatch, 'A.«b c»' has type\n  Nat\n";
-        let slean = "Lean default kernel rejects the solution: while replaying declaration 'A.«b c»':\n(kernel) declaration type mismatch, 'A.«b c»'\n";
+        let without_terms = "Lean default kernel rejects the solution: while replaying declaration 'A.«b c»':\n(kernel) declaration type mismatch, 'A.«b c»'\n";
         let other = "Lean default kernel rejects the solution: while replaying declaration 'A.d':\n(kernel) function expected\n";
-        let [a, b, c] = [stock, slean, other].map(|t| Answer::of(Some(1), t, ""));
-        assert!(
-            b.is(&a) && !c.is(&a) && !Answer::Accept.is(&a),
-            "{a:?} {b:?} {c:?}"
-        );
+        let [a, b, c] = [stock, without_terms, other].map(|t| Answer::of(Some(1), t, ""));
+        assert!(a != b && a != c && a != Answer::Accept, "{a:?} {b:?} {c:?}");
         assert!(matches!(&a, Answer::Refuse(Some(n), _) if n == "A.b c"));
         let accept = "Lean default kernel accepts the solution\n";
         assert_eq!(Answer::of(Some(0), accept, ""), Answer::Accept);
@@ -718,16 +723,18 @@ mod tests {
         ] {
             let x = Answer::of(code, text, "");
             assert!(
-                matches!(x, Answer::Other(_)) && !x.is(&a) && !x.is(&Answer::Accept),
+                matches!(x, Answer::Other(_)) && x != a && x != Answer::Accept,
                 "{x:?}"
             );
         }
         // A constructor that is not the kernel's names its declaration too.
         let made = "Lean default kernel rejects the solution: Invalid constructor T.mk\n";
-        let x = Answer::of(Some(1), made, "");
-        assert!(
-            matches!(&x, Answer::Refuse(Some(n), m) if n == "T.mk" && m == "Invalid constructor T.mk")
-        );
+        // So does a quotient constant, once the rest is accepted.
+        let quot = "Lean default kernel accepts the solution\nQuotient post-check rejects the solution: Quotient constant mismatch on: Quot.mk\n";
+        for (said, of) in [(made, "T.mk"), (quot, "Quot.mk")] {
+            let x = Answer::of(Some(1), said, "");
+            assert_eq!(x, Answer::Refuse(Some(of.into()), said.into()));
+        }
     }
 
     /// spec 040 FR103: a base's ids move past those of the slow theorems, but not the anonymous name's and

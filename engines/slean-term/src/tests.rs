@@ -16,6 +16,10 @@ fn names_hash_like_lean() {
     assert_eq!(b.name_to_string(add), "Nat.add");
     let n = b.mk_name_from_dotted("_private.0.x");
     assert_eq!(b.name_to_string(n), "_private.0.x");
+    let empty = b.mk_name_str(add, "");
+    let below = b.mk_name_str(empty, "x y");
+    assert_eq!(b.name_to_string(below), "Nat.add.«».x y");
+    assert_eq!(b.name_to_string(NameId::ANONYMOUS), "[anonymous]");
     assert!(matches!(
         b.name_view(b.name_view(n).prefix()),
         NameView::Num(_, NameNumber::Small(0))
@@ -186,7 +190,6 @@ fn cold_fields_are_kept_beside_the_nodes() {
     assert_eq!((b.let_body(let_), b.let_nondep(let_)), (v0, true));
     assert_eq!(b.proj_struct(proj), s);
     b.give_back();
-    drop(b);
     let frozen = store.freeze();
     for (&e, v) in terms.iter().zip(&views) {
         assert_eq!(&frozen.expr_view(e), v, "frozen");
@@ -250,7 +253,6 @@ fn cold_fields_survive_freezes_and_thaws() {
             made.push((e, b.expr_view(e)));
         }
         b.give_back();
-        drop(b);
         let frozen = store.freeze();
         // The bulk load's `let` keeps its body, its binder no name.
         assert_eq!(frozen.let_body(ExprId(2)), ExprId(1));
@@ -459,7 +461,6 @@ fn every_node_rebuilds_from_its_structural_fields() {
     let l2 = b.mk_let(x, s, big, inner, false);
     let _ = b.mk_proj(c, 1, l2);
     b.give_back();
-    drop(b);
     let f = store.freeze();
     let counts = f.counts();
     struct Rebuilt<'a, T: Terms> {
@@ -557,6 +558,30 @@ fn an_overlay_keeps_its_substitutions_until_its_terms_go() {
     assert_eq!(memo(&mut l).get(b0, Subst::Rev, &[r.raw()], &[]), None);
 }
 
+/// spec 014 FR8: what an overlay left behind is freed without a store made for it. (Red first: each took a new store, some
+/// 25 MB of mappings, which a thread made and gave back whenever it went on with another session.)
+#[test]
+#[cfg(target_os = "linux")]
+fn an_overlay_s_parts_are_freed_without_a_store() {
+    // (this thread's: the page faults that needed no disk)
+    let faults = || -> usize {
+        let stat = std::fs::read_to_string("/proc/thread-self/stat").unwrap();
+        let fields = stat.rsplit(')').next().unwrap();
+        fields.split_whitespace().nth(7).unwrap().parse().unwrap()
+    };
+    let base = Store::new().freeze();
+    let parts = || {
+        let mut l = base.local();
+        l.mk_name_str(NameId::ANONYMOUS, "u");
+        l.into_parts()
+    };
+    let all: Vec<_> = (0..1000).map(|_| parts()).collect();
+    let before = faults();
+    drop(all);
+    let more = faults() - before;
+    assert!(more < 1000, "{more} page faults");
+}
+
 /// spec 014 FR15: a store frozen and thawed around each check (as `lean` checks a file, one
 /// declaration at a time) keeps its index through both: what any round interned is found
 /// again by the frozen store's lookups, through an overlay on it, and by the thawed store's
@@ -583,7 +608,6 @@ fn a_store_keeps_its_index_across_freezes_and_thaws() {
         let e = b.mk_sort(l);
         made.push((s, n, e));
         b.give_back();
-        drop(b);
         let frozen = store.freeze();
         {
             let mut local = frozen.local();

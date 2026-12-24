@@ -10,10 +10,12 @@ repository.workspace = true
 # spec 015 FR34: Lean's `Name.hash`, by which a module file's declarations are found.
 slean-base = { path = "../slean-base" }
 hashbrown = { workspace = true }
+# spec 003 FR25: the objects that the loader has in this process.
+slean-os = { path = "../slean-os" }
 slean-olean = { path = "../slean-olean" }
 # spec 017 FR54, FR56: the IR and attributes of the modules a pack holds, read from its rows.
 slean-pack = { path = "../slean-pack" }
-# spec 010 FR60: how a closure's code is called (`curry`), without the runtime.
+# spec 010 FR60: how a closure's code is called (`curry`), and Lean's objects (`layout`), without the runtime.
 slean-rt-core = { path = "../slean-rt-core", default-features = false }
 slean-term = { path = "../slean-term" }
 cranelift-codegen = { workspace = true }
@@ -22,8 +24,6 @@ cranelift-module = { workspace = true }
 cranelift-jit = { workspace = true }
 cranelift-native = { workspace = true }
 cranelift-object = { workspace = true }
-# spec 003 FR14: the seals of the shared libraries slean-ir caches (jit/seal.rs).
-blake3 = { workspace = true }
 # The running executable's Mach-O UUID on macOS (exe_build_id), read from its file: no unsafe;
 # spec 035 FR10/FR11: the symbols of an executable's objects and archives (exe_link.rs).
 object = { workspace = true, features = ["read_core", "macho", "elf", "coff", "pe", "archive", "std"] }
@@ -41,8 +41,13 @@ windows-sys = { workspace = true, features = [
 
 [features]
 # slean-rt's memory checking build (`cargo xtask slean --memcheck`): the interpreter's own reference
-# count operations also abort with a report on a freed object (slean-rt's `slean_memcheck_bad`).
-memcheck = []
+# count operations also abort with a report on a freed object (`slean_rt_core::memcheck::check_live`).
+memcheck = ["slean-rt-core/memcheck"]
+
+[lints.rust]
+# `lean_inline.rs`, which is slean-rt-core's text, asks for that crate's feature `abi`.
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(feature, values("abi"))'] }
+
 [[bin]]
 name = "leanc"
 path = "src/leanc/main.rs"

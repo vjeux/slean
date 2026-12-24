@@ -25,7 +25,6 @@ use std::cell::RefCell;
 #[derive(Default)]
 pub struct ElabSession {
     pub(crate) whnf: crate::meta::whnf::Session,
-    pub(crate) offset: crate::meta::offset::Session,
     pub proof_cache: crate::elab::proof_cache::Session,
     pub(crate) info_summary: crate::elab::linter::info_summary::Session,
     pub(crate) delab_memo: crate::pp::delab_memo::Session,
@@ -120,7 +119,6 @@ impl ElabSession {
 
     fn reset(&self) {
         self.whnf.reset();
-        self.offset.reset();
         self.proof_cache.reset();
         self.info_summary.reset();
         self.delab_memo.reset();

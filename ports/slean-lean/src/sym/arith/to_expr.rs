@@ -11,7 +11,6 @@ use lean_types::init::grind::ring::comm_solver::{
 };
 use lean_types::init::prelude::Name;
 use lean_types::lean::expr::Expr;
-use lean_types::lean::level::Level;
 use lean_types::prelude::*;
 
 names! {
@@ -66,9 +65,6 @@ names! {
     EXPR_SUB = "Lean.Grind.CommRing.Expr.sub";
     EXPR_NEG = "Lean.Grind.CommRing.Expr.neg";
     EXPR_POW = "Lean.Grind.CommRing.Expr.pow";
-    NEG_NEG = "Neg.neg";
-    INT = "Int";
-    INT_INST_NEG = "Int.instNegInt";
 }
 
 /// `mkConst n` (no universe levels).
@@ -85,18 +81,9 @@ pub fn nat_to_expr(n: &Nat) -> Expr {
     crate::data::vocab::expr::mk_nat_lit(n.clone())
 }
 
-/// `toExpr i` for `i : Int` (`Lean/ToExpr.lean`): `OfNat.ofNat` of `i`, negated when `i < 0`.
+/// `toExpr i` for `i : Int`: the instance's own code (`Lean/ToExpr.lean`), which Lean's callers of this run too.
 pub fn int_to_expr(i: &Int) -> Expr {
-    if *i >= Int::from_i64(0) {
-        return crate::data::vocab::to_expr::inst_to_expr_int_mk_nat(i.to_nat());
-    }
-    let n = crate::data::vocab::to_expr::inst_to_expr_int_mk_nat(i.neg().to_nat());
-    let levels: List<Level> = List::cons(
-        crate::data::vocab::level::of_nat(&Nat::small(0)),
-        List::nil(),
-    );
-    let neg_fn = Expr::r#const(NEG_NEG.get().clone(), levels);
-    apps(neg_fn, [konst(INT.get()), konst(INT_INST_NEG.get()), n])
+    crate::data::vocab::to_expr::insts::int_to_expr(i.clone())
 }
 
 /// A coefficient: `toExpr k` before v4.37, `mkIntLitK k` from it.

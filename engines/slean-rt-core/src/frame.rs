@@ -368,7 +368,7 @@ impl<'a> Borrowed<'a> {
             if lean_ptr_tag(self.0) != LeanMPZ {
                 return None;
             }
-            let m = &*(self.0 as *const crate::nat::mpz_object);
+            let m = &*(self.0 as *const crate::layout::mpz_object);
             let limbs = core::slice::from_raw_parts(m.m_digits, m.m_size.unsigned_abs() as usize);
             Some(slean_base::mag::to_decimal(limbs))
         }
@@ -497,7 +497,7 @@ impl Owned {
             "{n} constructor fields"
         );
         assert!(
-            scalars.len() <= LEAN_MAX_CTOR_SCALARS_SIZE as usize,
+            scalars.len() < LEAN_MAX_CTOR_SCALARS_SIZE as usize,
             "{} scalar bytes",
             scalars.len()
         );
@@ -666,7 +666,7 @@ impl Owned {
         // (an entry runs in it).
         unsafe {
             let p = crate::uv::mk_mt_promise();
-            crate::task::lean_io_promise_resolve(v.into_raw(), p);
+            crate::task::resolve_promise(v.into_raw(), p);
             Owned(p)
         }
     }

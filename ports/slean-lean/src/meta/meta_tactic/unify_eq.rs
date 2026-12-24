@@ -76,15 +76,13 @@ fn heq_to_eq_prime(m: &mut MetaM<'_>, mvar_id: &MVarId, eq_decl: &LocalDecl) -> 
 
 /// `toOffset? e`: `(0, k)` for a numeral `k`, else `isOffset? e`.
 fn to_offset_q(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Option<(Expr, Nat)>> {
-    if let Some(k) = crate::meta::offset::exports::eval_nat(m, e.clone())?.get() {
+    if let Some(k) = crate::meta::offset::eval_nat(m, &e)? {
         return Ok(Some((
             crate::data::vocab::expr::mk_nat_lit(Nat::small(0)),
-            k.clone(),
+            k,
         )));
     }
-    Ok(crate::meta::offset::exports::is_offset_q(m, e)?
-        .get()
-        .map(|p| (p.fst().clone(), p.snd().clone())))
+    crate::meta::offset::is_offset_q(m, &e)
 }
 
 fn result(mvar_id: MVarId, subst: FVarSubst, num_new_eqs: usize) -> UnifyEqResult {

@@ -89,7 +89,7 @@ pub(crate) unsafe fn mk_option_some(v: lean_obj_arg) -> lean_obj_res {
 /// `value` is owned and `promise` is a live promise (borrowed).
 pub(crate) unsafe fn promise_resolve(value: lean_obj_arg, promise: b_lean_obj_arg) {
     unsafe {
-        crate::task::lean_io_promise_resolve(value, promise);
+        crate::task::resolve_promise(value, promise);
     }
 }
 

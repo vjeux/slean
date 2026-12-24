@@ -9,7 +9,7 @@
 //! `addImportedFn` is `fun as => pure ([], descr.addImportedFn as)` over the descriptor's pure
 //! `Array (Array α) → σ`) or by `registerSimpleScopedEnvExtension` (`mkInitial` returns the
 //! initial state, `ofOLeanEntry` is `fun _ a => return a`, `addEntry` and `finalizeImport` are
-//! pure functions): their registration ports record the extensions they create, by index, so the
+//! pure functions): their registration ports record the extensions they create ([`Step`]), by index, so the
 //! selection is by construction, never by name. Neither reads the `ImportM` context, so a worker
 //! gets none: it reads only its extension's imported entries (shared, `lean_obj::Shared`) and
 //! owns what it builds, which it hands back shared.
@@ -29,6 +29,8 @@ use lean_types::init::system::io::{BufferApi, Stream, StreamApi};
 use slean_base::sync::{Mutex, OnceLock};
 use std::collections::{HashMap as FxHashMap, HashSet as FxHashSet};
 use std::sync::atomic::{AtomicUsize, Ordering};
+
+type Ext = lean_types::lean::environment::PersistentEnvExtension<Obj, Obj, Obj>;
 
 /// What `SLEAN_DEBUG=parallel-import-check` asks for.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -66,22 +68,45 @@ fn idle_cores() -> Option<usize> {
     Some(cores.saturating_sub(runnable))
 }
 
-pub fn pure_exts() -> &'static Mutex<FxHashSet<usize>> {
-    static P: OnceLock<Mutex<FxHashSet<usize>>> = OnceLock::new();
+/// What the import step (`addImportedFn`) of an extension is, known by construction: by the function that registered
+/// the extension, and never by its name, which an extension of another import may have (spec 011 FR30).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Step {
+    /// A pure function of the entries: a thread of its own may run it.
+    Pure,
+    /// spec 011 FR31: a keyed declarations attribute's, a fold of `insert`s from the builtin table (`finalizeImport` is
+    /// `id`, `ofOLeanEntry` evaluates its entry's declaration): an extended import continues it from the base's state.
+    Keyed,
+}
+
+/// The import steps known, each with its function, by the extension's index (`EnvExtension.idx`).
+type Steps = FxHashMap<usize, (Step, Shared<Obj>)>;
+
+fn steps() -> &'static Mutex<Steps> {
+    static P: OnceLock<Mutex<Steps>> = OnceLock::new();
     P.get_or_init(Default::default)
 }
 
-/// Records that the environment extension with index `idx` was made by one of the pure
-/// constructors (called by their registration ports).
-pub fn note_pure(idx: Option<u64>) {
-    if let Some(i) = idx {
-        with_pure_set(i as usize, |s| s.insert(i as usize));
+fn index_of(ext: &Ext) -> Option<usize> {
+    use lean_types::lean::environment::{EnvExtensionApi as _, PersistentEnvExtensionApi as _};
+    ext.to_env_extension().idx().to_small()
+}
+
+/// Notes what the import step of `ext` is, for the function that registered it.
+pub fn note_step(ext: &Ext, step: Step) {
+    use lean_types::lean::environment::PersistentEnvExtensionApi as _;
+    if let Some(i) = index_of(ext) {
+        let f = Shared::new(ext.add_imported_fn().clone());
+        with_steps(i, |s| s.insert(i, (step, f)));
     }
 }
 
-/// Whether the environment extension with index `idx` was made by one of the pure constructors.
-pub fn is_pure(idx: usize) -> bool {
-    with_pure_set(idx, |s| s.contains(&idx))
+/// Whether the import step of `ext` is known to be `step`: it has to be the function noted, since a program may put an
+/// extension with another one into `persistentEnvExtensionsRef`.
+pub fn is_step(ext: &Ext, step: Step) -> bool {
+    use lean_types::lean::environment::PersistentEnvExtensionApi as _;
+    let noted = |(s, f): &(Step, Shared<Obj>)| *s == step && f.get().ptr_eq(ext.add_imported_fn());
+    index_of(ext).is_some_and(|i| with_steps(i, |s| s.get(&i).is_some_and(noted)))
 }
 
 /// spec 044 FR3: the number of environment extensions when the pristine phase ended
@@ -104,20 +129,20 @@ fn session_index(idx: usize) -> bool {
     idx >= PRISTINE_EXTS.load(Ordering::Relaxed) && lean_obj::session::bound()
 }
 
-/// spec 044 FR3: the pure extensions a session registered (indices past the pristine phase's:
-/// an extension index past them is each session's own).
-static SESSION_PURE: lean_obj::session::SessionLocal<Mutex<FxHashSet<usize>>> =
+/// spec 044 FR3: the import steps of the extensions a session registered (indices past the
+/// pristine phase's: an extension index past them is each session's own).
+static SESSION_STEPS: lean_obj::session::SessionLocal<Mutex<Steps>> =
     lean_obj::session::SessionLocal::new();
 
-/// `f` on the set the index `idx` is noted in: the bound session's for an extension it
-/// registered, else the process's ([`pure_exts`]).
-fn with_pure_set<R>(idx: usize, f: impl FnOnce(&mut FxHashSet<usize>) -> R) -> R {
+/// `f` on the notes that have the index `idx`: the bound session's for an extension it
+/// registered, else the process's ([`steps`]).
+fn with_steps<R>(idx: usize, f: impl FnOnce(&mut Steps) -> R) -> R {
     if session_index(idx) {
-        let set = SESSION_PURE.get();
-        let mut g = set.lock().unwrap_or_else(|e| e.into_inner());
+        let own = SESSION_STEPS.get();
+        let mut g = own.lock().unwrap_or_else(|e| e.into_inner());
         f(&mut g)
     } else {
-        f(&mut pure_exts().lock().unwrap_or_else(|e| e.into_inner()))
+        f(&mut steps().lock().unwrap_or_else(|e| e.into_inner()))
     }
 }
 
@@ -135,10 +160,11 @@ struct Done {
     err: Vec<u8>,
 }
 
-/// The workers of one `finalizePersistentExtensions`, by the extension's index in
-/// `persistentEnvExtensionsRef`.
+/// The workers of one `finalizePersistentExtensions`, by the extension's object, which is held: its place in
+/// `persistentEnvExtensionsRef` can be another one by the time its state is asked for, where an initializer
+/// writes into that reference.
 pub struct Prefetch {
-    jobs: FxHashMap<usize, std::thread::JoinHandle<Done>>,
+    jobs: FxHashMap<usize, (Shared<Ext>, std::thread::JoinHandle<Done>)>,
     /// The workers' places in the process's thread budget (spec 010 FR58), back once it is done.
     _permits: slean_base::concurrency::Permits<'static>,
     /// They are joined before the import ends, however it does.
@@ -214,10 +240,10 @@ fn run(f: &Obj, entries: Obj) -> Done {
 /// Starts a worker for every pure extension with enough imported entries. `entries(i)` is the
 /// `importedEntries` of the `i`-th persistent extension.
 pub fn start(
-    descrs: &LArray<lean_types::lean::environment::PersistentEnvExtension<Obj, Obj, Obj>>,
+    descrs: &LArray<Ext>,
     entries: impl Fn(usize) -> LArray<LArray<Obj>>,
 ) -> Option<Prefetch> {
-    use lean_types::lean::environment::{EnvExtensionApi, PersistentEnvExtensionApi};
+    use lean_types::lean::environment::PersistentEnvExtensionApi as _;
     // The workers use idle cores only (`check` runs every one, to compare them all).
     let cap = match mode() {
         Mode::Check => usize::MAX,
@@ -228,8 +254,7 @@ pub fn start(
     }
     let mut candidates = vec![];
     for (i, d) in descrs.iter().enumerate() {
-        let idx = d.to_env_extension().idx().to_u64();
-        if !idx.is_some_and(|x| is_pure(x as usize)) {
+        if !is_step(d, Step::Pure) {
             continue;
         }
         let es = entries(i);
@@ -266,7 +291,7 @@ pub fn start(
                 import()
             })
             .expect("a worker thread");
-        jobs.insert(i, h);
+        jobs.insert(d.as_obj().addr(), (Shared::new(d.clone()), h));
     }
     Some(Prefetch {
         jobs,
@@ -365,22 +390,22 @@ impl Drop for Prefetch {
     /// Ends the workers left, by an import that failed: they read its modules' files, which the program may
     /// empty once the import returned.
     fn drop(&mut self) {
-        for (_, job) in self.jobs.drain() {
+        for (_, (_, job)) in self.jobs.drain() {
             let _ = job.join();
         }
     }
 }
 
 impl Prefetch {
-    /// The new state of the `i`-th extension: its worker's (joined, with what it printed printed
+    /// The new state of the extension `ext`: its worker's (joined, with what it printed printed
     /// now), or `None` when it has none. `sequential` computes it in the loop, for `check`.
     pub fn take(
         &mut self,
-        i: usize,
+        ext: &Ext,
         name: &str,
         sequential: impl FnOnce() -> Result<Obj, Obj>,
     ) -> Option<Result<Obj, Obj>> {
-        let h = self.jobs.remove(&i)?;
+        let (_held, h) = self.jobs.remove(&ext.as_obj().addr())?;
         let done = match h.join() {
             Ok(d) => d,
             Err(p) => std::panic::resume_unwind(p),

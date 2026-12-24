@@ -175,8 +175,6 @@ pub(crate) enum Val {
     I64(i64),
 }
 
-/// The low `bits` bits of `n` (`UIntN.ofNat`).
-
 fn nat_bits(n: &Nat, bits: u32) -> u64 {
     if let Some(v) = n.to_u64() {
         return if bits == 64 {

@@ -31,7 +31,6 @@ pub fn core_check_system(m: &mut CoreM<'_>, module: &str) -> CoreResult<()> {
 
 /// Whether the context's work is to stop ([`slean_rt::wanted::should_stop`]).
 pub fn cancelled(cold: &lean_types::lean::core_m::Cold) -> bool {
-    use lean_types::lean::core_m::ColdApi as _;
     let token = cold.cancel_tk_q().get().map(Value::as_obj);
     slean_rt::wanted::should_stop(token, 0).is_some()
 }

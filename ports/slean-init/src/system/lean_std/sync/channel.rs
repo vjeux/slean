@@ -146,9 +146,13 @@ fn promise_new() -> Obj {
     lean_types::externs::init::system::promise::new::<Obj>().into_obj()
 }
 
+lean_obj::import! {
+    /// `IO.Promise.resolve` as Lean code calls it, which this module stands for (spec 043 FR19).
+    fn resolve(value: Obj, promise: &Obj) -> Obj = "lean_io_promise_resolve";
+}
+
 pub(super) fn promise_resolve(p: &Obj, v: Obj) {
-    use lean_types::init::system::promise::Promise;
-    let _ = lean_types::externs::init::system::promise::resolve(v, Promise::<Obj>::cast_ref(p));
+    resolve(v, p);
 }
 
 /// `promise.result?`: a task of `some v` once the promise is resolved, `none` if it is dropped.

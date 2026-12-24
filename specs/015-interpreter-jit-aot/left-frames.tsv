@@ -127,7 +127,7 @@ slean-lean	compiler::lcnf::lctx_store	STORES	thread-local	noted	put back
 slean-lean	compiler::lcnf::main_decls	PROFILE_ACTIONS_COMPILER	thread-local	noted	put back
 slean-lean	data::data::fuzzy_matching	TABLES	thread-local	memory	empty tables or a buffer for the next call, which makes others where they are gone
 slean-lean	data::names	AT_THREAD_END	thread-local	thread	a count, a statistic, or what holds for the whole thread
-slean-lean	data::util::path	SOURCE_LOOKUPS	thread-local	undone	replaced for the extent of a call (`slean_base::scoped::replace`)
+slean-lean	server::server::utils	SOURCE_LOOKUPS	thread-local	undone	replaced for the extent of a call (`slean_base::scoped::replace`)
 slean-lean	data::vocab::mk_binding	EXPR_SET_POOL	thread-local	memory	empty tables or a buffer for the next call, which makes others where they are gone
 slean-lean	elab::import	IMPORT_BODY	thread-local	noted	put back
 slean-lean	elab::info_tree::batch	LINTER_EPOCH	thread-local	thread	a count, a statistic, or what holds for the whole thread
@@ -136,7 +136,7 @@ slean-lean	elab::scoped	SLOTS	thread-local	noted	put back
 slean-lean	elab::scoped	THREAD_TAG	thread-local	thread	a count, a statistic, or what holds for the whole thread
 slean-lean	elab::term::term_elab_m	EXPOSED_LEVEL_MVARS_CACHES	thread-local	noted	put back
 slean-lean	env::environment	ENTRY_WRITE	thread-local	noted	put back
-slean-lean	env::environment	INIT_MODULE	thread-local	noted	put back
+slean-lean	env::environment	INITIALIZING	thread-local	undone	replaced for the extent of a call (`slean_base::scoped::replace`)
 slean-lean	env::fs_view	NO_IMPORT	thread-local	noted	put back
 slean-lean	env::module_data::unplaced	UNPLACED	thread-local	undone	replaced for the extent of a call (`slean_base::scoped::replace`)
 slean-lean	env::pack_read	READING	thread-local	noted	put back
@@ -152,7 +152,6 @@ slean-lean	meta::arena	NATIVE_NGEN	thread-local	noted	put back
 slean-lean	meta::arena	NATIVE_READS	thread-local	noted	put back
 slean-lean	meta::arena	NATIVE_WRITTEN	thread-local	noted	put back
 slean-lean	meta::arena::meta_tiers	KEPT	thread-local	noted	put back
-slean-lean	meta::arena::simp_native	SIMP_CALLS	thread-local	thread	a count, a statistic, or what holds for the whole thread
 slean-lean	meta::arena::simp_native::foreign	CONGR_REALIZED	thread-local	noted	put back
 slean-lean	meta::arena::simp_native::foreign	EQNS	thread-local	noted	put back
 slean-lean	meta::arena::simp_native::foreign	IN_CLOSURE	thread-local	noted	put back
@@ -186,11 +185,13 @@ slean-leanobj	for_each	VISITED_OFFSET	thread-local	memory	empty tables or a buff
 slean-leanobj	port	CURRENT_INIT_MODULE	thread-local	apart	set around slean's own work alone
 slean-leanobj	replace	REPLACE_CACHES	thread-local	memory	empty tables or a buffer for the next call, which makes others where they are gone
 slean-meta-arena	crate	TRACE	thread-local	thread	a count, a statistic, or what holds for the whole thread
+slean-olean	archive	PrivateDir	drop	apart	around slean's own work with files
 slean-olean	prevalidate::work	Done	drop	apart	around slean's own work with files
 slean-olean-abi	reader	ReadsFor	drop	noted	the thread-local it puts back is
 slean-olean-abi	externs	CAPTURED	thread-local	undone	replaced for the extent of a call (`slean_base::scoped::replace`)
 slean-olean-abi	reader	IMPORT	thread-local	noted	put back
 slean-olean-abi	reader	LATER	thread-local	undone	replaced for the extent of a call (`slean_base::scoped::replace`)
+slean-os	objects	Held	drop	memory	one of the uses that the loader counts of a library: left behind, it stays loaded
 slean-pack	cdn::install	Staged	drop	apart	around slean's own work with files
 slean-record	unrecorded	Restore	drop	noted	the thread-local it puts back is
 slean-record	with_frame	Pop	drop	noted	the thread-local it puts back is

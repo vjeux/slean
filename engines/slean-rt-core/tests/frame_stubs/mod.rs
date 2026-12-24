@@ -67,7 +67,7 @@ pub extern "C-unwind" fn lean_mk_io_user_error(s: *mut lean_object) -> *mut lean
 pub extern "C-unwind" fn lean_io_error_to_string(e: *mut lean_object) -> *mut lean_object {
     // SAFETY: the owned error, released.
     unsafe { lean_dec(e) };
-    slean_rt_core::string::mk_string("an IO error")
+    slean_rt_core::lean::mk_string("an IO error")
 }
 
 #[unsafe(no_mangle)]

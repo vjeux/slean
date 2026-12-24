@@ -26,7 +26,7 @@ theorem ObjOk.ghost {H F F' rest α p q t o o'} (ok : ObjOk H F rest α p t o)
     (ht : o'.tag = o.tag) (hs : o'.slots = o.slots) (hal : Alive q t → Alive p t)
     (hlen : p.objs.length ≤ q.objs.length) (hout : ∀ a, Prot H F rest a → Prot H F' rest a)
     (lend : ∀ l, l ∈ o'.lenders → l < q.objs.length ∧
-      (Alive q l → ∀ a, α t = .ptr a → ∃ b, α l = .ptr b ∧ Reach F' b a))
+      (Alive q l → ∀ a, α t = .ptr a → Kept H F' rest α l a))
     (opened : o'.opened = true → 0 < o'.own ∧
       ∃ a c, α t = .ptr a ∧ H a = some c ∧ c.count = 1 ∧ F' a = Lent o'.masked c.fields) :
     ObjOk H F' rest α q t o' where
@@ -90,7 +90,7 @@ theorem Sat.at_one' {P : Prog} {H : Heap} {F : Nat → List V} {top : Nat} {W : 
     (hle : ∀ b, (∃ d, H b = some d ∧ d.count = 0) ∨
       cnt b F2 + held q α b + cnt b gv' ≤ cnt b (F a) + held p α b + cnt b gv)
     (hgv : ∀ b, W.priv b → V.ptr b ∉ gv')
-    (hsub : ∀ b, cnt b F2 ≤ cnt b (F a) ∨ ∃ t, t < p.objs.length ∧ α t = .ptr b)
+    (hsub : ∀ b, W.priv b → cnt b F2 ≤ cnt b (F a)) (hun : ∀ t, (q.get t).untouched = (p.get t).untouched)
     (hq : F2 ≠ c.fields → (q.get s).opened = true)
     (hop : ∀ t, t ≠ s → (p.get t).opened = true → (q.get t).opened = true)
     (hoq : ∀ t, (q.get t).opened = true → 0 < (q.get t).own)
@@ -98,14 +98,14 @@ theorem Sat.at_one' {P : Prog} {H : Heap} {F : Nat → List V} {top : Nat} {W : 
     Sat P H (upd F a F2) top W gv' α e q ∧ Adv W H F H (upd F a F2) := by
   have one := h.one hs ha hc h1 ho
   have hf : ∀ b d, H b = some d → upd F a F2 b ≠ d.fields →
-      W.priv b ∨ ∃ t, (q.get t).opened = true ∧ α t = .ptr b := by
+      W.priv b ∧ (∀ s, s < q.objs.length → α s ≠ .ptr b) ∨ ∃ t, (q.get t).opened = true ∧ α t = .ptr b := by
     intro b d hb hne
     by_cases e : b = a
     · subst e; rw [hc] at hb; cases hb
       exact .inr ⟨s, hq (by simpa using hne), ha⟩
     · rw [upd_ne _ _ e] at hne
       rcases h.full b d hb hne with h2 | ⟨t, h2, h3⟩
-      · exact .inl h2
+      · exact .inl (by rw [hlen]; exact h2)
       · refine .inr ⟨t, hop t (fun e' => e ?_) h2, h3⟩
         subst e'; rw [ha] at h3; cases h3; rfl
   have hheld : ∀ b t, (q.get t).opened = true → α t = .ptr b → 0 < held q α b := by
@@ -121,7 +121,7 @@ theorem Sat.at_one' {P : Prog} {H : Heap} {F : Nat → List V} {top : Nat} {W : 
       (fun hne => by have := hheld a s (hq hne) ha; omega)
       (fun b d hb hd hne => by
         rcases hf b d hd (by rw [upd_ne _ _ hb]; exact hne) with h2 | ⟨t, h2, h3⟩
-        · have := (h.priv b h2).2.1; omega
+        · have := (h.priv b h2.1).2.1; omega
         · have := hheld b t h2 h3; omega)
     rwa [Heap.set_self hc] at this
   refine ⟨⟨hinv, hf, ?_, ?_, h.const, ?_⟩, ?_, fun _ _ => rfl⟩
@@ -129,11 +129,9 @@ theorem Sat.at_one' {P : Prog} {H : Heap} {F : Nat → List V} {top : Nat} {W : 
   · rw [hlen]; exact hobj
   · intro b hb
     obtain ⟨h2, h3, h4, h5, h6⟩ := h.priv b hb
-    refine ⟨?_, h3, h4, hgv b hb, by rw [hlen]; exact h6⟩
+    refine ⟨?_, h3, h4, hgv b hb, by rw [hlen]; intro t ht e; rw [hun t]; exact h6 t ht e⟩
     have h7 := refs_upd (F := F) F2 (h.inv.lt hc) b
-    rcases hsub b with h8 | ⟨t, ht, h8⟩
-    · omega
-    · exact absurd h8 (h6 t ht)
+    have := hsub b hb; omega
   · intro b hp d hd
     have e : b ≠ a := fun e => by
       subst e; exact not_prot h.inv h.rest_le hc (by omega) one.2.1 one.2.2.1 hp
@@ -144,14 +142,14 @@ theorem Sat.at_one {P : Prog} {H : Heap} {F : Nat → List V} {top : Nat} {W : O
     (hs : s < p.objs.length) (ha : α s = .ptr a) (hc : H a = some c) (h1 : c.count = 1) (ho : 0 < (p.get s).own)
     (hm : Masked F2 c.fields) (hlen : q.objs.length = p.objs.length) (henv : q.env = p.env)
     (hle : ∀ b, (∃ d, H b = some d ∧ d.count = 0) ∨ cnt b F2 + held q α b ≤ cnt b (F a) + held p α b)
-    (hsub : ∀ b, cnt b F2 ≤ cnt b (F a) ∨ ∃ t, t < p.objs.length ∧ α t = .ptr b)
+    (hsub : ∀ b, W.priv b → cnt b F2 ≤ cnt b (F a)) (hun : ∀ t, (q.get t).untouched = (p.get t).untouched)
     (hq : F2 ≠ c.fields → (q.get s).opened = true)
     (hop : ∀ t, t ≠ s → (p.get t).opened = true → (q.get t).opened = true)
     (hoq : ∀ t, (q.get t).opened = true → 0 < (q.get t).own)
     (hobj : ∀ t, t < p.objs.length → ObjOk H (upd F a F2) W.rest α q t (q.get t)) :
     Sat P H (upd F a F2) top W gv α e q ∧ Adv W H F H (upd F a F2) :=
   h.at_one' hs ha hc h1 ho hm hlen henv (fun b => (hle b).imp_right fun h => by omega)
-    (fun b hb => (h.priv b hb).2.2.2.1) hsub hq hop hoq hobj
+    (fun b hb => (h.priv b hb).2.2.2.1) hsub hun hq hop hoq hobj
 
 theorem Sat.trans' {P W H F H1 F1 H2 F2 top gv α e p} (h : Sat P H F top W gv α e p)
     (a1 : Adv W H F H1 F1) (a2 : Adv W H1 F1 H2 F2) : Adv W H F H2 F2 := Adv.trans h a1 a2
@@ -161,10 +159,12 @@ structure Same (p q : St) : Prop where
   env : q.env = p.env
   len : q.objs.length = p.objs.length
   opened : ∀ t, (q.get t).opened = true → (p.get t).opened = true
+  untouched : ∀ t, (q.get t).untouched = (p.get t).untouched
 
-theorem Same.refl (p) : Same p p := ⟨rfl, rfl, fun _ h => h⟩
+theorem Same.refl (p) : Same p p := ⟨rfl, rfl, fun _ h => h, fun _ => rfl⟩
 theorem Same.trans {p q r} (a : Same p q) (b : Same q r) : Same p r :=
-  ⟨b.env.trans a.env, b.len.trans a.len, fun t h => a.opened t (b.opened t h)⟩
+  ⟨b.env.trans a.env, b.len.trans a.len, fun t h => a.opened t (b.opened t h),
+    fun t => (b.untouched t).trans (a.untouched t)⟩
 
 theorem giveBack_ok {P : Prog} {H : Heap} {F : Nat → List V} {top : Nat} {W : Outside} {gv : List V}
     {α : Nat → V} {e : Env} {p q : St} {s i} (h : Sat P H F top W gv α e p) (hg : giveBack p s i = .ok q) :
@@ -188,12 +188,13 @@ theorem giveBack_ok {P : Prog} {H : Heap} {F : Nat → List V} {top : Nat} {W : 
           (q.get t).tag = (p.get t).tag ∧ (q.get t).slots = (p.get t).slots ∧
           ((p.get t).opened = true → (q.get t).own = (p.get t).own ∧ (q.get t).masked = (p.get t).masked) ∧ (Alive q t → Alive p t) ∧
           ∀ l, l ∈ (q.get t).lenders → l ∈ (p.get t).lenders ∨ (l = s ∧ α t = v)) →
+        (∀ t, (q.get t).untouched = (p.get t).untouched) →
         (∀ b, (∃ d, H b = some d ∧ d.count = 0) ∨
           held q α b + (if v = .ptr b then 1 else 0) ≤ held p α b) →
-        (∀ b, v = .ptr b → ∃ t, t < p.objs.length ∧ α t = .ptr b) →
+        (∀ b, W.priv b → v ≠ .ptr b) →
         ∃ F', Sat P H F' top W gv α e q ∧ Adv W H F H F' ∧ Same p q ∧ (q.get s).opened = true ∧
           ∀ t, t ≠ s → (q.get t).opened = (p.get t).opened := by
-      intro q v hv henv hlen hqs hqt hheld hvt
+      intro q v hv henv hlen hqs hqt hun hheld hvt
       have hsub : ∀ b x, V.ptr x ∈ F b →
           V.ptr x ∈ upd F a (Lent ((p.get s).masked.filter (· != i)) c.fields) b := by
         intro b x hx
@@ -218,11 +219,9 @@ theorem giveBack_ok {P : Prog} {H : Heap} {F : Nat → List V} {top : Nat} {W : 
           · refine .inr ?_
             have := Lent.cnt_filter (m := (p.get s).masked) hv b
             rw [hF]; omega)
-        (fun b => by
+        (fun b hb => by
           have := Lent.cnt_filter (m := (p.get s).masked) hv b
-          by_cases e : v = .ptr b
-          · exact .inr (hvt b e)
-          · left; rw [hF]; simp [e] at this; exact this)
+          rw [hF]; simp [hvt b hb] at this; exact this) hun
         (fun _ => hopq)
         (fun t e ht => by rw [(hqt t e).1]; exact ht)
         (fun t ht => by
@@ -238,8 +237,7 @@ theorem giveBack_ok {P : Prog} {H : Heap} {F : Nat → List V} {top : Nat} {W : 
             · intro l hl
               obtain ⟨h2, h3⟩ := okS.lend l hl
               refine ⟨by omega, fun h4 b hb => ?_⟩
-              obtain ⟨d, hd, hr⟩ := h3 (hal l h4) b hb
-              exact ⟨d, hd, hr.sub hsub⟩
+              exact (h3 (hal l h4) b hb).imp (fun ⟨d, hd, hr⟩ => ⟨d, hd, hr.sub hsub⟩) (hout b)
             · intro _; exact ⟨by show 0 < (p.get t).own; omega, a, c, ha, hc, h1, by simp⟩
           · have hq := hqt t e
             refine (h.objs t ht).ghost hq.2.1 hq.2.2.1 hq.2.2.2.1 hq.2.2.2.2.1 hq.2.2.2.2.2.1 (hal t) (by omega) hout
@@ -248,10 +246,9 @@ theorem giveBack_ok {P : Prog} {H : Heap} {F : Nat → List V} {top : Nat} {W : 
               rcases hq.2.2.2.2.2.2.2.2 l hl with h2 | ⟨h2, h3⟩
               · obtain ⟨h4, h5⟩ := (h.objs t ht).lend l h2
                 refine ⟨by omega, fun h6 b hb => ?_⟩
-                obtain ⟨d, hd, hr⟩ := h5 (hal l h6) b hb
-                exact ⟨d, hd, hr.sub hsub⟩
+                exact (h5 (hal l h6) b hb).imp (fun ⟨d, hd, hr⟩ => ⟨d, hd, hr.sub hsub⟩) (hout b)
               · subst h2
-                refine ⟨by omega, fun _ b hb => ⟨a, ha, .step (.refl a) ?_⟩⟩
+                refine ⟨by omega, fun _ b hb => .inl ⟨a, ha, .step (.refl a) ?_⟩⟩
                 simp only [upd_same]
                 refine Lent.mem_of (by rw [hv, ← h3, hb]) ?_
                 intro hm; have := (List.mem_filter.1 hm).2; simp at this
@@ -266,7 +263,7 @@ theorem giveBack_ok {P : Prog} {H : Heap} {F : Nat → List V} {top : Nat} {W : 
       exact ⟨_, res.1, res.2, ⟨henv, hlen, fun t ht => by
         by_cases e : t = s
         · subst e; exact hop
-        · rwa [(hqt t e).1] at ht⟩, hopq, fun t e => (hqt t e).1⟩
+        · rwa [(hqt t e).1] at ht, hun⟩, hopq, fun t e => (hqt t e).1⟩
     -- the three cases of the field
     split at hg
     · rename_i r hsl
@@ -281,7 +278,7 @@ theorem giveBack_ok {P : Prog} {H : Heap} {F : Nat → List V} {top : Nat} {W : 
         · -- a scalar, or a persistent object
           rename_i hip
           cases hg
-          refine key _ v hv rfl (by simp) (by rw [p.get_setObj_same hs]) ?_ ?_ (fun b hb => ⟨r, hrl, by rw [← hvr, hb]⟩)
+          refine key _ v hv rfl (by simp) (by rw [p.get_setObj_same hs]) ?_ (p.untouched_setObj rfl) ?_ (fun b hb hb' => ?_)
           · intro t e
             rw [hself _ t e]
             refine ⟨rfl, rfl, rfl, rfl, rfl, rfl, fun _ => ⟨rfl, rfl⟩, ?_, fun l hl => .inl hl⟩
@@ -304,12 +301,20 @@ theorem giveBack_ok {P : Prog} {H : Heap} {F : Nat → List V} {top : Nat} {W : 
               · obtain ⟨n, hn, _⟩ := (h.objs r hrl).imm hip; rw [← hvr, e] at hn; cases hn
               · exact (h.objs r hrl).pers hip b (by rw [← hvr, e])
             · right; simp only [e, ite_false]; split at h2 <;> simp_all <;> omega
+          · obtain ⟨_, _, ⟨d, hd, h0⟩, _⟩ := h.priv b hb
+            simp only [Bool.or_eq_true] at hip
+            rcases hip with hip | hip
+            · obtain ⟨n, hn, _⟩ := (h.objs r hrl).imm hip; rw [← hvr, hb'] at hn; cases hn
+            · obtain ⟨d', hd', h1'⟩ := (h.objs r hrl).pers hip b (by rw [← hvr, hb'])
+              rw [hd] at hd'; cases hd'; exact h0 h1'
         · split at hg
           · cases hg
           · -- a counted object: the reference goes back into the field
             rename_i hip hno
             cases hg
             simp only [Bool.or_eq_true, decide_eq_true_eq, not_or, Bool.not_eq_true] at hno hip
+            obtain ⟨⟨hno, hno0⟩, hnu⟩ := hno
+            have hno := And.intro (And.intro hno hno0) hnu
             have hget : ∀ t, t ≠ s → t ≠ r → ∀ o o', ((p.setObj r o).setObj s o').get t = p.get t := by
               intro t e e' o o'; rw [St.get_setObj_ne _ e, St.get_setObj_ne _ e']
             have hgr : ∀ o o', ((p.setObj r o).setObj s o').get r = o := by
@@ -317,7 +322,8 @@ theorem giveBack_ok {P : Prog} {H : Heap} {F : Nat → List V} {top : Nat} {W : 
             have hgs : ∀ o o', ((p.setObj r o).setObj s o').get s = o' := by
               intro o o'; rw [St.get_setObj_same _ (by simpa using hs)]
             have aliveR : Alive p r := .base (by simp [Obj.base]; omega)
-            refine key _ v hv rfl (by simp) (hgs _ _) ?_ ?_ (fun b hb => ⟨r, hrl, by rw [← hvr, hb]⟩)
+            refine key _ v hv rfl (by simp) (hgs _ _) ?_ (fun t => ?_) ?_ (fun b hb hb' => by
+              have := (h.priv b hb).2.2.2.2 r hrl (by rw [← hvr, hb']); rw [hno.2] at this; cases this)
             · intro t e
               have hal : Alive ((p.setObj r { p.get r with own := (p.get r).own - 1, lenders := s :: (p.get r).lenders
                     }).setObj s { p.get s with masked := (p.get s).masked.filter (· != i) }) t → Alive p t := by
@@ -337,7 +343,7 @@ theorem giveBack_ok {P : Prog} {H : Heap} {F : Nat → List V} {top : Nat} {W : 
               by_cases e2 : t = r
               · subst e2
                 refine ⟨by rw [hgr], by rw [hgr], by rw [hgr], by rw [hgr], by rw [hgr], by rw [hgr], ?_, hal, ?_⟩
-                · intro h2; rw [hno.1] at h2; cases h2
+                · intro h2; rw [hno.1.1] at h2; cases h2
                 · intro l hl; rw [hgr] at hl
                   rcases List.mem_cons.1 hl with h2 | h2
                   · exact .inr ⟨h2, hvr.symm⟩
@@ -345,6 +351,7 @@ theorem giveBack_ok {P : Prog} {H : Heap} {F : Nat → List V} {top : Nat} {W : 
               · refine ⟨by rw [hget t e e2], by rw [hget t e e2], by rw [hget t e e2], by rw [hget t e e2],
                   by rw [hget t e e2], by rw [hget t e e2], fun _ => by rw [hget t e e2]; exact ⟨rfl, rfl⟩, hal, ?_⟩
                 intro l hl; rw [hget t e e2] at hl; exact .inl hl
+            · exact (St.untouched_setObj _ (by rw [p.get_setObj_ne (fun e => hrs e.symm)]) t).trans (p.untouched_setObj (by rfl) t)
             · intro b
               right
               have h2 := held_setObj (p := p) (α := α) (s := r) (o := { p.get r with
@@ -366,7 +373,7 @@ theorem giveBack_ok {P : Prog} {H : Heap} {F : Nat → List V} {top : Nat} {W : 
         intro b e; subst e
         cases k <;> simp [VRel, isPtr] at hr
       cases hg
-      refine key _ v hv rfl (by simp) (by rw [p.get_setObj_same hs]) ?_ ?_ (fun b hb => absurd hb (hnp b))
+      refine key _ v hv rfl (by simp) (by rw [p.get_setObj_same hs]) ?_ (p.untouched_setObj rfl) ?_ (fun b _ hb => absurd hb (hnp b))
       · intro t e
         rw [p.get_setObj_ne e]
         refine ⟨rfl, rfl, rfl, rfl, rfl, rfl, fun _ => ⟨rfl, rfl⟩, ?_, fun l hl => .inl hl⟩
@@ -434,10 +441,11 @@ theorem unopen_ok {F gv} {p : St} {s} (h : Sat P H F top W gv α e p) (hm : (p.g
     · intro t' l h2 _ h3; rw [St.get_setObj] at h2; split at h2
       · rename_i h4; rw [h4.1]; exact .lent h2 h3
       · exact .lent h2 h3
-  refine ⟨⟨h.inv.congr fun b => by rw [held_setObj_own (by rfl)], ?_, ?_, ?_, h.const, ?_⟩, rfl, by simp, fun t ht => (hg t ht).1⟩
+  refine ⟨⟨h.inv.congr fun b => by rw [held_setObj_own (by rfl)], ?_, ?_, ?_, h.const, ?_⟩, rfl, by simp,
+    fun t ht => (hg t ht).1, p.untouched_setObj rfl⟩
   · intro b d hb hne
     rcases h.full b d hb hne with h2 | ⟨t, h2, h3⟩
-    · exact .inl h2
+    · exact .inl (by simpa using h2)
     · by_cases e : t = s
       · subst e
         obtain ⟨_, a, c, h5, h6, _, h7⟩ := (h.objs t (h.opened_lt h2)).opened h2
@@ -449,15 +457,16 @@ theorem unopen_ok {F gv} {p : St} {s} (h : Sat P H F top W gv α e p) (hm : (p.g
     simp only [St.len_setObj] at ht
     have ok := h.objs t ht
     have hl : ∀ l, l ∈ (p.get t).lenders → l < (p.setObj s { p.get s with opened := false }).objs.length ∧
-        (Alive (p.setObj s { p.get s with opened := false }) l → ∀ a, α t = .ptr a →
-          ∃ b, α l = .ptr b ∧ Reach F b a) := fun l hl => by
+        (Alive (p.setObj s { p.get s with opened := false }) l → ∀ a, α t = .ptr a → Kept H F W.rest α l a) := fun l hl => by
       obtain ⟨h2, h3⟩ := ok.lend l hl; exact ⟨by simpa using h2, fun h4 => h3 (hal l h4)⟩
     by_cases e : t = s
     · subst e; rw [p.get_setObj_same ht]
       exact ok.ghost rfl rfl rfl rfl rfl (hal t) (by simp) (fun _ h => h) hl (fun h => by simp at h)
     · rw [p.get_setObj_ne e]
       exact ok.ghost rfl rfl rfl rfl rfl (hal t) (by simp) (fun _ h => h) hl ok.opened
-  · intro b hb; have := h.priv b hb; simpa using this
+  · intro b hb
+    obtain ⟨h1, h2, h3, h4, h5⟩ := h.priv b hb
+    exact ⟨h1, h2, h3, h4, fun t ht e => (p.untouched_setObj (by rfl) t).trans (h5 t (by simpa using ht) e)⟩
 
 theorem close_ok (n) :
     (∀ {F gv} {p q : St} {s}, Sat P H F top W gv α e p → close n p s = .ok q →
@@ -544,10 +553,11 @@ theorem tidy_ok {F gv} {p : St} (h : Sat P H F top W gv α e p) :
     intro t; refine Alive.mono (p := p) ?_ ?_
     · intro t' h2; rw [tidy_get] at h2; exact .base h2
     · intro t' l h2 _ h3; rw [tidy_get] at h2; exact .lent (List.mem_filter.1 h2).1 h3
-  refine ⟨⟨h.inv.congr fun b => ?_, ?_, by simpa using h.env, ?_, h.const, ?_⟩, rfl, by simp, ?_⟩
+  refine ⟨⟨h.inv.congr fun b => ?_, ?_, by simpa using h.env, ?_, h.const, ?_⟩, rfl, by simp, ?_, fun t => by rw [tidy_get]⟩
   · rw [held_eq (p := p) (by simp) fun s _ => by rw [tidy_get]]
   · intro b d hb hne
-    exact (h.full b d hb hne).imp_right fun ⟨t, h2, h3⟩ => ⟨t, by rw [tidy_get]; exact h2, h3⟩
+    exact (h.full b d hb hne).imp (fun h1 => by simpa using h1)
+      fun ⟨t, h2, h3⟩ => ⟨t, by rw [tidy_get]; exact h2, h3⟩
   · intro t ht
     simp only [tidy_len] at ht
     have ok := h.objs t ht
@@ -556,7 +566,9 @@ theorem tidy_ok {F gv} {p : St} (h : Sat P H F top W gv α e p) :
     intro l hl
     obtain ⟨h2, h3⟩ := ok.lend l (List.mem_filter.1 hl).1
     exact ⟨by simpa using h2, fun h4 => h3 (hal l h4)⟩
-  · intro b hb; have := h.priv b hb; simpa using this
+  · intro b hb
+    obtain ⟨h1, h2, h3, h4, h5⟩ := h.priv b hb
+    exact ⟨h1, h2, h3, h4, fun t ht e => by rw [tidy_get]; exact h5 t (by simpa using ht) e⟩
   · intro t ht; rw [tidy_get] at ht; exact ht
 
 theorem lookup_map {l : List (Nat × Val)} {f : Val → Val} {x} :
@@ -666,6 +678,8 @@ theorem consume_ok {F gv} {p q : St} {w v} (h : Sat P H F top W gv α e p) (hv :
       · cases hq
       · rename_i hip hn0
         cases hq
+        simp only [Bool.or_eq_true, decide_eq_true_eq, not_or, Bool.not_eq_true] at hn0
+        obtain ⟨hn0, hnu⟩ := hn0
         have hget : ∀ t, t ≠ s → ∀ o, (p1.setObj s o).get t = p1.get t := fun t e o => p1.get_setObj_ne e
         have hgs : ∀ o, (p1.setObj s o).get s = o := fun o => p1.get_setObj_same hs1
         have hal : ∀ t, Alive (p1.setObj s { p1.get s with own := (p1.get s).own - 1 }) t → Alive p1 t := by
@@ -687,10 +701,10 @@ theorem consume_ok {F gv} {p q : St} {w v} (h : Sat P H F top W gv α e p) (hv :
           · simp only [e, ite_true] at this ⊢; omega
           · simp only [e, ite_false] at this ⊢; omega
         refine ⟨F1, ⟨s1.inv.congr fun b => ?_, ?_, by simpa using s1.env,
-          ?_, s1.const, ?_⟩, a1, m1.trans ⟨rfl, by simp, ?_⟩⟩
+          ?_, s1.const, ?_⟩, a1, m1.trans ⟨rfl, by simp, ?_, p1.untouched_setObj rfl⟩⟩
         · rw [← hheld b]; simp only [cnt]; omega
         · intro b d hb hne
-          refine (s1.full b d hb hne).imp_right fun ⟨t, h2, h3⟩ => ⟨t, ?_, h3⟩
+          refine (s1.full b d hb hne).imp (fun h1 => by simpa using h1) fun ⟨t, h2, h3⟩ => ⟨t, ?_, h3⟩
           have e : t ≠ s := fun e => by subst e; rw [ho] at h2; cases h2
           rw [hget t e]; exact h2
         · intro t ht
@@ -699,7 +713,7 @@ theorem consume_ok {F gv} {p q : St} {w v} (h : Sat P H F top W gv α e p) (hv :
           have hl : ∀ l, l ∈ (p1.get t).lenders →
               l < (p1.setObj s { p1.get s with own := (p1.get s).own - 1 }).objs.length ∧
               (Alive (p1.setObj s { p1.get s with own := (p1.get s).own - 1 }) l → ∀ a, α t = .ptr a →
-                ∃ b, α l = .ptr b ∧ Reach F1 b a) := fun l hl => by
+                Kept H F1 W.rest α l a) := fun l hl => by
             obtain ⟨h2, h3⟩ := ok.lend l hl; exact ⟨by simpa using h2, fun h4 => h3 (hal l h4)⟩
           by_cases e : t = s
           · subst e; rw [hgs]
@@ -709,10 +723,10 @@ theorem consume_ok {F gv} {p q : St} {w v} (h : Sat P H F top W gv α e p) (hv :
             exact ok.ghost rfl rfl rfl rfl rfl (hal t) (by simp) (fun _ h => h) hl ok.opened
         · intro b hb
           obtain ⟨h2, h3, h4, h5, h6⟩ := s1.priv b hb
-          refine ⟨h2, h3, h4, ?_, by simpa using h6⟩
+          refine ⟨h2, h3, h4, ?_, fun t ht e => (p1.untouched_setObj (by rfl) t).trans (h6 t (by simpa using ht) e)⟩
           intro hm
           rcases List.mem_cons.1 hm with e | hm
-          · exact h6 s hs1 (by rw [← hv, e])
+          · have := h6 s hs1 (by rw [← hv, e]); rw [hnu] at this; cases this
           · exact h5 hm
         · intro t ht
           by_cases e : t = s

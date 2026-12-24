@@ -112,21 +112,24 @@ pub fn enter_batch(writes_ilean: bool, drop_trees: bool) -> BatchFrontendGuard {
 
 /// Held while Lean's own code reads the info trees of what it elaborates (`#info_trees`, `#eval`,
 /// `try?`, `autoTry`, Verso's highlighting), on every thread of the frontend.
-pub struct FullInfoGuard(std::sync::Arc<Flags>, slean_base::scoped::IfLeft);
+pub struct FullInfoGuard {
+    flags: std::sync::Arc<Flags>,
+    _if_left: slean_base::scoped::IfLeft,
+}
 
 impl Drop for FullInfoGuard {
     fn drop(&mut self) {
-        self.0.full_info_depth.fetch_sub(1, Ordering::Release);
+        self.flags.full_info_depth.fetch_sub(1, Ordering::Release);
     }
 }
 
-#[inline]
 pub fn enter_full_info() -> FullInfoGuard {
     let flags = flags();
     flags.full_info_depth.fetch_add(1, Ordering::AcqRel);
     let its = flags.clone();
     let end = move || _ = its.full_info_depth.fetch_sub(1, Ordering::Release);
-    FullInfoGuard(flags, slean_base::scoped::if_left(end))
+    let _if_left = slean_base::scoped::if_left(end);
+    FullInfoGuard { flags, _if_left }
 }
 
 /// Whether any [`FullInfoGuard`] is currently active.

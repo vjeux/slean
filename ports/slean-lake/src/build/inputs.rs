@@ -82,11 +82,6 @@ mod door {
             self.add(&trace::of_pure_strings(caption, args));
         }
 
-        /// `addPureTrace s caption`, `s` a string.
-        pub(crate) fn string(&mut self, caption: &str, s: &str) {
-            self.add(&trace::of_pure_string(caption, s));
-        }
-
         /// `addLeanTrace`. `_of_it` is of the Lean that the workspace builds with, which its commit stands for: not where
         /// that is, nor which C compiler it runs (`LEAN_CC`, `CC`, `PATH`) or what slean tells that one of the CPU.
         pub(crate) fn lean<T>(&mut self, _of_it: T) {

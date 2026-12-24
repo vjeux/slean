@@ -10,7 +10,8 @@
 //! 3. The files of `after/` are copied over the package's, and `lake build` again.
 //! 4. Each `Check*.lean`, by `lake env lean`, by `lake lean`, by `lake build` of its module, and in the
 //!    language server and the REPL of step 2. Stock Lean comes without a REPL: slean's must agree with
-//!    stock `lean`.
+//!    stock `lean`. `lake env lean` loads no library: a `CheckLoaded*.lean`, whose imports have several functions of
+//!    one name, is held there to what stock Lean says with the library loaded (spec 015 FR78).
 
 use crate::soundness_corpus::{
     Apart, CaseFailure, RUN_TIMEOUT, ToolchainBins, Way, extract_axiom_lines, judged, run_ended,
@@ -179,8 +180,13 @@ fn run_package(
     let mut verdicts = Vec::new();
     for f in &checks {
         let module = f.trim_end_matches(".lean");
-        verdicts.push(verdict(format!("{BY_LEAN}{f}"), lake(&["env", "lean", f])?));
-        verdicts.push(verdict(format!("lake lean {f}"), lake(&["lean", f])?));
+        let by_lake = lake(&["lean", f])?;
+        let by_lean = match ours.is_none() && f.starts_with("CheckLoaded") {
+            true => by_lake.clone(),
+            false => lake(&["env", "lean", f])?,
+        };
+        verdicts.push(verdict(format!("{BY_LEAN}{f}"), by_lean));
+        verdicts.push(verdict(format!("lake lean {f}"), by_lake));
         verdicts.push(verdict(
             format!("lake build {module}"),
             lake(&["build", module])?,

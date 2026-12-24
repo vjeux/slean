@@ -203,7 +203,8 @@ impl Check<'_> {
             .env("PATH", format!("{}:{path}", self.bin.display()))
             .env("HOME", self.dir.join("home"))
             .env("TMPDIR", self.dir.join("tmp"))
-            .env("SLEAN_CDN", "0");
+            .env("SLEAN_CDN", "0")
+            .envs(crate::checks::crashes_noted());
         if !self.packs {
             c.env("SLEAN_PACK", "0");
         }

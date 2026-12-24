@@ -1,7 +1,7 @@
 //! Tests whose difference from the reference is a documented one (spec 040 FR88): an item listed in
 //! `data/differences.txt`, with the DIFFERENCES.md section that describes its difference, is reported
 //! as declined, "difference: <section> (DIFFERENCES.md)", while its output differs, instead of
-//! failing. A listed item failing otherwise (a crash, a timeout, another exit) still fails, and so does one
+//! failing, or while it never runs slean, for want of a tool that slean's toolchains leave out. A listed item failing otherwise (a crash, a timeout, another exit) still fails, and so does one
 //! that passes, whose entry would hide the next difference. Each entry needs its exemption approved (Dec 19:
 //! tests/elab/KyleAlg.lean, whose `Meta.reduce` DAG sizes show the arena's shared equal parts).
 
@@ -14,10 +14,21 @@ pub const LIST: &str = include_str!("../data/differences.txt");
 /// The decline reason of a listed item, before its section: `--strict` lets it pass (spec 040 FR20).
 pub const REASON: &str = "difference";
 
-/// Whether a failure is an output difference alone: the run ended as the reference's did and only
-/// what it printed differs.
-fn output_only(detail: &str) -> bool {
-    detail.starts_with("output differs")
+/// Whether a failure is the listed difference alone: the run ended as the reference's did, and only what it printed differs,
+/// or the files that it wrote do, and exactly as the entry says of them (`what`): whatever else differs in a module is new.
+fn is_listed(detail: &str, what: &str) -> bool {
+    match detail.strip_prefix("outputs differ: ") {
+        Some(files) => files == what,
+        None => detail.starts_with("output differs") && what.is_empty(),
+    }
+}
+
+/// Whether Mathlib's module `id`, whose files are the reference's but for `why` ([`crate::olean_store::equivalent_parts`]), is
+/// on the list with that very difference.
+pub fn is_known_module(list: &BTreeMap<(String, String), String>, id: &str, why: &str) -> bool {
+    let entry = list.get(&("mathlib-modules".to_string(), id.to_string()));
+    let what = entry.and_then(|entry| entry.split_once(" | "));
+    what.is_some_and(|(_, what)| what.ends_with(&crate::modules::not_the_module(why)))
 }
 
 /// Applies the list (parsed as [`crate::deferred::parse`] reads such lists) to a corpus's results: a listed
@@ -26,16 +37,21 @@ fn output_only(detail: &str) -> bool {
 pub fn apply(list: &BTreeMap<(String, String), String>, corpus: &str, results: &mut [ItemResult]) {
     let corpus = crate::deferred::list_corpus(corpus);
     for r in results.iter_mut() {
-        let Some(section) = list.get(&(corpus.to_string(), r.id.clone())) else {
+        let Some(why) = list.get(&(corpus.to_string(), r.id.clone())) else {
             continue;
         };
+        let (section, what) = why.split_once(" | ").unwrap_or((why, ""));
         match r.status {
-            Status::Fail if output_only(&r.detail) => {
+            Status::Fail if is_listed(&r.detail, what) => {
                 r.status = Status::Declined;
                 r.decline_reason = Some(format!("{REASON}: {section} (DIFFERENCES.md)"));
             }
+            // (a test that does nothing where a tool is missing that slean leaves out)
+            Status::Declined if r.decline_reason.as_deref() == Some(crate::corpus::NOT_RUN) => {
+                r.decline_reason = Some(format!("{REASON}: {section} (DIFFERENCES.md)"));
+            }
             Status::Fail => r.detail.push_str(
-                "\n(listed in data/differences.txt, but this failure is not an output difference, so it fails)",
+                "\n(listed in data/differences.txt, but this failure is not an output difference, or not the one there, so it fails)",
             ),
             Status::Pass => {
                 r.status = Status::Fail;
@@ -73,7 +89,7 @@ mod tests {
     #[test]
     fn documented_differences_are_declined_with_their_section() {
         let list = crate::deferred::parse(
-            "# header\nlean-tests tests/elab/a.lean  # Terms share their equal parts\nlean-tests tests/elab/b.lean  # S\nlean-tests tests/elab/c.lean  # S\n",
+            "# header\nlean-tests tests/elab/a.lean  # Terms share their equal parts\nlean-tests tests/elab/b.lean  # S\nlean-tests tests/elab/c.lean  # S\nlean-tests tests/pkg/f  # No tool\n",
         );
         assert!(
             crate::deferred::parse(LIST)
@@ -92,6 +108,11 @@ mod tests {
             result("tests/elab/d.lean", Status::Fail, diff),
             result("tests/elab/e.lean", Status::Pass, ""),
         ];
+        for id in ["tests/pkg/f", "tests/pkg/g"] {
+            let mut r = result(id, Status::Declined, "");
+            r.decline_reason = Some(crate::corpus::NOT_RUN.into());
+            rs.push(r);
+        }
         apply(&list, "lean-tests", &mut rs);
         assert_eq!(rs[0].status, Status::Declined);
         assert_eq!(
@@ -103,5 +124,58 @@ mod tests {
         assert_eq!(rs[2].status, Status::Fail);
         assert!(rs[2].detail.contains("take it out of the list"));
         assert_eq!((rs[3].status, rs[4].status), (Status::Fail, Status::Pass));
+        let why = |r: &ItemResult| r.decline_reason.clone().unwrap();
+        assert_eq!(why(&rs[5]), "difference: No tool (DIFFERENCES.md)");
+        assert_eq!(why(&rs[6]), crate::corpus::NOT_RUN);
+    }
+
+    /// spec 040 FR88: a listed module of Mathlib's is declined while its files differ as its entry says, and fails when they
+    /// differ in another way, or when the entry doesn't say how.
+    #[test]
+    fn a_module_differs_as_its_entry_says() {
+        let list = crate::deferred::parse(
+            "mathlib-modules A.B  # Generated IDs | ir, olean (not the reference's module: two more)\nmathlib-modules A.C  # Generated IDs\n",
+        );
+        let files = "outputs differ: ir, olean (not the reference's module: two more)";
+        let mut rs = vec![
+            result("A.B", Status::Fail, files),
+            result("A.B", Status::Fail, &format!("{files}, ilean")),
+            result("A.B", Status::Fail, &files.replace("two", "three")),
+            result("A.B", Status::Fail, &format!("messages differ\n{files}")),
+            result("A.B", Status::Pass, ""),
+            result("A.C", Status::Fail, files),
+        ];
+        apply(&list, "mathlib-modules", &mut rs);
+        assert_eq!(
+            rs[0].decline_reason.as_deref(),
+            Some("difference: Generated IDs (DIFFERENCES.md)")
+        );
+        assert!(rs[1..].iter().all(|r| r.status == Status::Fail), "{rs:?}");
+        assert!(rs[1].detail.contains("not the one there"));
+        for (id, why, known) in [
+            ("A.B", "two more", true),
+            ("A.B", "more", false),
+            ("A.B", "two more; and another", false),
+            ("A.C", "two more", false),
+            ("A.D", "two more", false),
+        ] {
+            assert_eq!(is_known_module(&list, id, why), known, "{id}: {why}");
+        }
+    }
+
+    /// spec 040 FR88: the section that an entry names is in DIFFERENCES.md, as a heading or as the title of a point.
+    #[test]
+    fn every_listed_difference_has_its_section() {
+        let root = slean_test_env::root();
+        let text = std::fs::read_to_string(root.join("DIFFERENCES.md")).unwrap();
+        for ((_, id), why) in crate::deferred::parse(LIST) {
+            let section = why.split(" | ").next().unwrap();
+            let is = |l: &str| l.trim_start_matches('#').trim() == section && l.starts_with('#');
+            let point = format!("**{section}.**");
+            assert!(
+                text.lines().any(is) || text.contains(&point),
+                "{id}: {section}"
+            );
+        }
     }
 }

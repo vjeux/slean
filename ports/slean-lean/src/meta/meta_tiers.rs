@@ -187,7 +187,7 @@ impl MetaTiers {
     }
 
     /// Meta's caches as code of Lean's that the question ran left them, in `st`.
-    pub(crate) fn take_up(
+    pub(super) fn take_up(
         chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
         st: &lean_types::lean::meta::basic::State,
     ) {

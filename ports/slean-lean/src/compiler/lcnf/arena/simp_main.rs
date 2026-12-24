@@ -1023,6 +1023,7 @@ impl ASimp {
                 )
                 .get()
         {
+            crate::compiler::lcnf::names_here::implements(m, n, new)?;
             return Ok(Some(Val::Const(new.clone(), us.clone(), *args)));
         }
         Ok(None)

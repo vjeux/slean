@@ -26,8 +26,6 @@ lean-obj = { path = "../../engines/lean-obj" }
 lean-types = { path = "../lean-types" }
 # slean-leanchecker
 slean-base = { path = "../../engines/slean-base" }
-# LeanChecker links Lake (its manifest): slean-lake defines the ported Lake modules.
-slean-lake = { path = "../slean-lake" }
 # spec 014 FR16: the checks on the fast kernel: the closure decoded by
 # slean-olean, checked by slean-kcheck's evaluation-based kernel; slean-olean-abi for the header
 # flags slean's reader accepts.

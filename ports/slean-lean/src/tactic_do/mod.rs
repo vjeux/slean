@@ -9,7 +9,6 @@
 
 #![forbid(unsafe_code)]
 #![allow(non_upper_case_globals)]
-#![allow(mixed_script_confusables, confusable_idents, uncommon_codepoints)]
 
 // spec 036: every port is held on <= v4.35 and >= v4.37 (ports-compat.txt), the compiled originals
 // run there; the modules below are built on v4.36 only.

@@ -8,8 +8,8 @@
 //! affiliates, Apache 2.0.
 
 use super::*;
+use crate::inst_testers::int as insts;
 use slean_base::name;
-use slean_base::names::NameLit;
 
 /// `Int.Internal.Linear.Expr`
 #[derive(Clone, PartialEq, Eq, Debug)]
@@ -220,60 +220,25 @@ fn poly_to_iexpr(p: &IPoly) -> IExpr {
 
 /// `ofLinearExpr e`
 fn iexpr_to_expr<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: &IExpr) -> ExprId {
-    match e {
-        IExpr::Num(v) => {
-            let f = mk_const(chk, name!("Int.Internal.Linear.Expr.num"), &[]);
-            let a = int_to_expr(chk, v);
-            chk.st.mk_app(f, a)
-        }
-        IExpr::Var(i) => {
-            let f = mk_const(chk, name!("Int.Internal.Linear.Expr.var"), &[]);
-            let a = mk_nat_lit(chk, &Natural::from(*i));
-            chk.st.mk_app(f, a)
-        }
-        IExpr::Neg(a) => {
-            let f = mk_const(chk, name!("Int.Internal.Linear.Expr.neg"), &[]);
-            let a = iexpr_to_expr(chk, a);
-            chk.st.mk_app(f, a)
-        }
-        IExpr::Add(a, b) | IExpr::Sub(a, b) => {
-            let c = if matches!(e, IExpr::Add(..)) {
-                name!("Int.Internal.Linear.Expr.add")
-            } else {
-                name!("Int.Internal.Linear.Expr.sub")
-            };
-            let f = mk_const(chk, c, &[]);
-            let a = iexpr_to_expr(chk, a);
-            let b = iexpr_to_expr(chk, b);
-            chk.st.mk_apps(f, &[a, b])
-        }
-        IExpr::MulL(k, a) => {
-            let f = mk_const(chk, name!("Int.Internal.Linear.Expr.mulL"), &[]);
-            let k = int_to_expr(chk, k);
-            let a = iexpr_to_expr(chk, a);
-            chk.st.mk_apps(f, &[k, a])
-        }
-        IExpr::MulR(a, k) => {
-            let f = mk_const(chk, name!("Int.Internal.Linear.Expr.mulR"), &[]);
-            let a = iexpr_to_expr(chk, a);
-            let k = int_to_expr(chk, k);
-            chk.st.mk_apps(f, &[a, k])
-        }
-    }
+    linear_expr(chk, &INT_LINEAR, e, &|chk, e: &IExpr| match e {
+        IExpr::Num(v) => Linear::Num(int_to_expr(chk, v)),
+        IExpr::Var(i) => Linear::Var(mk_nat_lit(chk, &Natural::from(*i))),
+        IExpr::Neg(a) => Linear::Neg(a),
+        IExpr::Add(a, b) => Linear::Add(a, b),
+        IExpr::Sub(a, b) => Linear::Sub(a, b),
+        IExpr::MulL(k, a) => Linear::MulL(int_to_expr(chk, k), a),
+        IExpr::MulR(a, k) => Linear::MulR(a, int_to_expr(chk, k)),
+    })
 }
 
 /// `ofPoly p`
 fn ipoly_to_expr<C: ArenaCtx>(chk: &mut Checker<'_, C>, p: &IPoly) -> ExprId {
-    let num = mk_const(chk, name!("Int.Internal.Linear.Poly.num"), &[]);
+    let monomials = p.mons.iter();
+    let monomials: Vec<_> = monomials
+        .map(|(k, v)| (int_to_expr(chk, k), mk_nat_lit(chk, &Natural::from(*v))))
+        .collect();
     let c = int_to_expr(chk, &p.c);
-    let mut acc = chk.st.mk_app(num, c);
-    let add = mk_const(chk, name!("Int.Internal.Linear.Poly.add"), &[]);
-    for (k, v) in p.mons.iter().rev() {
-        let k = int_to_expr(chk, k);
-        let v = mk_nat_lit(chk, &Natural::from(*v));
-        acc = chk.st.mk_apps(add, &[k, v, acc]);
-    }
-    acc
+    int_poly(chk, &monomials, c)
 }
 
 /// `mkIntAdd`, `mkIntSub`, `mkIntMul`: `HAdd.hAdd Int Int Int (instHAdd Int Int.instAdd) a b`, …
@@ -283,16 +248,14 @@ pub(crate) fn mk_int_bin<C: ArenaCtx>(
     a: ExprId,
     b: ExprId,
 ) -> ExprId {
-    let (f, inst, base) = match op {
-        "add" => (name!("HAdd.hAdd"), name!("instHAdd"), name!("Int.instAdd")),
-        "sub" => (name!("HSub.hSub"), name!("instHSub"), name!("Int.instSub")),
-        _ => (name!("HMul.hMul"), name!("instHMul"), name!("Int.instMul")),
+    let (f, inst) = match op {
+        "add" => (name!("HAdd.hAdd"), &insts::HADD),
+        "sub" => (name!("HSub.hSub"), &insts::HSUB),
+        _ => (name!("HMul.hMul"), &insts::HMUL),
     };
     let z = LevelId::ZERO;
     let int = mk_const(chk, name!("Int"), &[]);
-    let ic = mk_const(chk, inst, &[z]);
-    let bc = mk_const(chk, base, &[]);
-    let i = chk.st.mk_apps(ic, &[int, bc]);
+    let i = inst.term(chk);
     let fc = mk_const(chk, f, &[z, z, z]);
     chk.st.mk_apps(fc, &[int, int, int, i, a, b])
 }
@@ -391,43 +354,6 @@ fn ipoly_denote<C: ArenaCtx>(chk: &mut Checker<'_, C>, atoms: &[ExprId], p: &IPo
 // ---------------------------------------------------------------------------------------------
 // IntInstTesters.lean, `ToLinear`
 
-/// `DefEq.isInst*Int i`: `Structural.isInst*Int i` (its `let_expr`), else `isDefEqI` with Lean's
-/// instance (`Int.mkInstAdd`, …).
-fn is_inst_int<C: ArenaCtx>(chk: &mut Checker<'_, C>, which: &'static str, i: ExprId) -> R<bool> {
-    let (head, base) = match which {
-        "Neg" => (None, name!("Int.instNegInt")),
-        "Add" => (None, name!("Int.instAdd")),
-        "Sub" => (None, name!("Int.instSub")),
-        "Mul" => (None, name!("Int.instMul")),
-        "Dvd" => (None, name!("Int.instDvd")),
-        "LE" => (None, name!("Int.instLEInt")),
-        "LT" => (None, name!("Int.instLTInt")),
-        "HAdd" => (Some(name!("instHAdd")), name!("Int.instAdd")),
-        "HSub" => (Some(name!("instHSub")), name!("Int.instSub")),
-        _ => (Some(name!("instHMul")), name!("Int.instMul")),
-    };
-    let structural = match head {
-        None => is_const_of(chk, i, base, true),
-        Some(h) => match match_app(chk, i, h, 2, true) {
-            Some(a) => is_const_of(chk, a[1], base, true),
-            None => false,
-        },
-    };
-    if structural {
-        return Ok(true);
-    }
-    let b = mk_const(chk, base, &[]);
-    let inst = match head {
-        None => b,
-        Some(h) => {
-            let f = mk_const(chk, h, &[LevelId::ZERO]);
-            let int = mk_const(chk, name!("Int"), &[]);
-            chk.st.mk_apps(f, &[int, b])
-        }
-    };
-    crate::rules::is_def_eq_i(chk, i, inst)
-}
-
 /// `ToLinear.toLinearExpr e`
 fn to_linear_expr<C: ArenaCtx>(chk: &mut Checker<'_, C>, st: &mut Atoms, e: ExprId) -> R<IExpr> {
     match chk.st.expr_view(e) {
@@ -450,7 +376,7 @@ fn to_linear_visit<C: ArenaCtx>(chk: &mut Checker<'_, C>, st: &mut Atoms, e: Exp
         return Ok(IExpr::Neg(to_linear_expr(chk, st, a[0])?.bx()));
     }
     if let Some(a) = match_app(chk, e, name!("Neg.neg"), 3, true) {
-        if is_inst_int(chk, "Neg", a[1])? {
+        if is_inst_up_to(chk, &insts::NEG, a[1])? {
             return Ok(IExpr::Neg(to_linear_expr(chk, st, a[2])?.bx()));
         }
         return var(chk, st);
@@ -459,31 +385,31 @@ fn to_linear_visit<C: ArenaCtx>(chk: &mut Checker<'_, C>, st: &mut Atoms, e: Exp
         (
             "add",
             name!("Int.add"),
-            (name!("Add.add"), "Add"),
-            (name!("HAdd.hAdd"), "HAdd"),
+            (name!("Add.add"), &insts::ADD),
+            (name!("HAdd.hAdd"), &insts::HADD),
         ),
         (
             "sub",
             name!("Int.sub"),
-            (name!("Sub.sub"), "Sub"),
-            (name!("HSub.hSub"), "HSub"),
+            (name!("Sub.sub"), &insts::SUB),
+            (name!("HSub.hSub"), &insts::HSUB),
         ),
         (
             "mul",
             name!("Int.mul"),
-            (name!("Mul.mul"), "Mul"),
-            (name!("HMul.hMul"), "HMul"),
+            (name!("Mul.mul"), &insts::MUL),
+            (name!("HMul.hMul"), &insts::HMUL),
         ),
     ] {
         let args = if let Some(a) = match_app(chk, e, prim, 2, true) {
             Some((a[0], a[1]))
         } else if let Some(a) = match_app(chk, e, plain.0, 4, true) {
-            if !is_inst_int(chk, plain.1, a[1])? {
+            if !is_inst_up_to(chk, plain.1, a[1])? {
                 return var(chk, st);
             }
             Some((a[2], a[3]))
         } else if let Some(a) = match_app(chk, e, het.0, 6, true) {
-            if !is_inst_int(chk, het.1, a[3])? {
+            if !is_inst_up_to(chk, het.1, a[3])? {
                 return var(chk, st);
             }
             Some((a[4], a[5]))
@@ -582,28 +508,28 @@ fn le_cnstr<C: ArithHost>(
         let r = to_linear_expr(chk, &mut st, a[1])?;
         (IExpr::Add(l.bx(), one().bx()), r)
     } else if let Some(a) = match_app(chk, e, name!("LE.le"), 4, true) {
-        if !is_inst_int(chk, "LE", a[1])? {
+        if !is_inst_up_to(chk, &insts::LE, a[1])? {
             return Ok(None);
         }
         let l = to_linear_expr(chk, &mut st, a[2])?;
         let r = to_linear_expr(chk, &mut st, a[3])?;
         (l, r)
     } else if let Some(a) = match_app(chk, e, name!("LT.lt"), 4, true) {
-        if !is_inst_int(chk, "LT", a[1])? {
+        if !is_inst_up_to(chk, &insts::LT, a[1])? {
             return Ok(None);
         }
         let l = to_linear_expr(chk, &mut st, a[2])?;
         let r = to_linear_expr(chk, &mut st, a[3])?;
         (IExpr::Add(l.bx(), one().bx()), r)
     } else if let Some(a) = match_app(chk, e, name!("GE.ge"), 4, true) {
-        if !is_inst_int(chk, "LE", a[1])? {
+        if !is_inst_up_to(chk, &insts::LE, a[1])? {
             return Ok(None);
         }
         let r = to_linear_expr(chk, &mut st, a[3])?;
         let l = to_linear_expr(chk, &mut st, a[2])?;
         (r, l)
     } else if let Some(a) = match_app(chk, e, name!("GT.gt"), 4, true) {
-        if !is_inst_int(chk, "LT", a[1])? {
+        if !is_inst_up_to(chk, &insts::LT, a[1])? {
             return Ok(None);
         }
         let r = to_linear_expr(chk, &mut st, a[3])?;
@@ -629,7 +555,7 @@ fn dvd_cnstr<C: ArithHost>(
     let Some(a) = match_app(chk, e, name!("Dvd.dvd"), 4, true) else {
         return Ok(None);
     };
-    if !is_inst_int(chk, "Dvd", a[1])? {
+    if !is_inst_up_to(chk, &insts::DVD, a[1])? {
         return Ok(None);
     }
     let Some(k) = int_from_expr(chk, a[2])? else {

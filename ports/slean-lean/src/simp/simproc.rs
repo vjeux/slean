@@ -539,7 +539,7 @@ pub fn register_builtin_simproc_core(
 ) -> IoRes<()> {
     use lean_types::lean::meta::tactic::simp::simproc::BuiltinSimprocsApi;
     use slean_rt::containers::HashMapExt;
-    if !lean_types::externs::init::system::io::initializing() {
+    if !crate::data::util::importing_flag::initializing() {
         return user_error(
             "Invalid builtin simproc declaration: It can only be registered during initialization"
                 .to_string(),

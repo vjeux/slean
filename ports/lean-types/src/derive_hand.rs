@@ -333,20 +333,22 @@ impl BEq for SubstringRaw {
             && s1.as_bytes()[b1..b1 + n] == s2.as_bytes()[b2..b2 + n]
     }
 }
+lean_obj::import! {
+    /// `String.Pos.Raw.extract s b e`: the runtime's, whose rule for a position past the end or too big for a machine word is
+    /// this version's own.
+    fn raw_extract(s: &LString, b: &Nat, e: &Nat) -> LString = "lean_string_utf8_extract";
+}
 /// `instance : Repr Substring.Raw where reprPrec s _ := Format.text <| String.quote
 /// (Substring.Raw.Internal.toString s) ++ ".toRawSubstring"` (Init/Data/Repr.lean).
 impl Repr for SubstringRaw {
     fn repr_prec<R: ReprRt>(&self, _: u64) -> Format {
-        // `Substring.Raw.Internal.toString`: the runtime's `String.Pos.Raw.extract`, whose rule for a
-        // position past the end or too big for a machine word is the version's own.
-        use lean_obj::Value as _;
-        let s = lean_obj::lean_h::string_utf8_extract(
-            self.str().as_obj(),
-            self.start_pos().byte_idx().as_obj(),
-            self.stop_pos().byte_idx().as_obj(),
-        );
-        let s = LString::cast_ref(&s).as_str();
-        text(&format!("{}.toRawSubstring", slean_base::quote::string(s)))
+        // `Substring.Raw.Internal.toString`
+        let (from, to) = (self.start_pos(), self.stop_pos());
+        let s = raw_extract(self.str(), from.byte_idx(), to.byte_idx());
+        text(&format!(
+            "{}.toRawSubstring",
+            slean_base::quote::string(s.as_str())
+        ))
     }
 }
 /// `Syntax.structEq` (Init/Meta/Defs.lean), `instance : BEq Lean.Syntax := ⟨structEq⟩`: syntax

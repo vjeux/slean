@@ -216,7 +216,7 @@ pub fn canon(m: &mut MetaCanonM<'_>, e: &Expr) -> R<Expr> {
     }
 }
 
-/// The compiled entries.
+// The compiled entries.
 
 /// `CanonM.run' x transparency s`: `x transparency` run over a fresh `IO.Ref` holding `s`
 /// (`StateRefT'.run'`), the state dropped.

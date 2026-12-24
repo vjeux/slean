@@ -1181,10 +1181,6 @@ pub mod m_entries {
         pap fn cache_insert_lam_0_pap(a: Obj, beq: Obj, hash: Obj, b: Obj) -> Closure = "l_Lean_Compiler_LCNF_CacheExtension_insert___redArg___lam__0" / 5;
     }
 
-    names! {
-        CACHE_EXTENSION_REGISTER = "Lean.Compiler.LCNF.CacheExtension.register";
-    }
-
     type PHashMap = lean_types::lean::data::persistent_hash_map::PersistentHashMap<Obj, Obj>;
 
     /// `([], {})`: a cache extension's initial state.

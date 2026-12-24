@@ -9,7 +9,7 @@ use slean_term::{ExprId, LevelsId, NameId};
 use super::Vk;
 use super::block::BlockTc;
 use super::value::{Tag, V};
-use crate::error::{R, decline, reject_other};
+use crate::error::{R, decline, reject};
 use crate::loader::{EnvLoader, NativeError, NativeValue};
 
 impl<const OVERLAY: bool, const FLAT: bool, L: EnvLoader> Vk<'_, OVERLAY, FLAT, L> {
@@ -44,7 +44,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: EnvLoader> Vk<'_, OVERLAY, FLAT, 
             Ok(NativeValue::Bool(true)) => Ok(Some(self.w.bool_true)),
             Ok(NativeValue::Bool(false)) => Ok(Some(self.w.bool_false)),
             Ok(NativeValue::Nat(x)) => Ok(Some(self.mk_nat(x))),
-            Err(NativeError::Refused(m)) => reject_other(m),
+            Err(NativeError::Refused(m)) => reject(m),
             Err(NativeError::Unavailable(m)) => decline(m),
         }
     }

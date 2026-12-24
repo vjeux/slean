@@ -588,6 +588,16 @@ pub(crate) fn forget_session(session: u64) {
 }
 
 impl Library {
+    /// Lean's own library alone, in the bound session: what native code calls by its symbols ([`crate::jit::plugin`]). It's
+    /// one for the process.
+    pub fn leans() -> Result<Arc<Library>, String> {
+        static LEANS: OnceLock<Result<Arc<Library>, String>> = OnceLock::new();
+        let of = || Library::of(Vec::new(), &crate::jit::shim::search_path());
+        let leans = LEANS.get_or_init(of).clone()?;
+        leans.in_session();
+        Ok(leans)
+    }
+
     /// The library that Lake's files `lists` say, in this order: one for all that load it at once, as a
     /// file is named after its contents, which are others when a module was built again. `dirs`: the
     /// directories of the search path, where Lean's own library is.

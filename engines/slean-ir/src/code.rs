@@ -12,7 +12,7 @@ use slean_base::sync::{OnceLock, RwLock};
 
 use crate::abi;
 use crate::decode::DeclSig;
-use crate::name::Name;
+use crate::name::{Name, Owner};
 use crate::types::*;
 
 /// A process-wide interned function name.
@@ -204,13 +204,15 @@ pub const HERE: World = 1;
 pub struct SeenModule {
     pub name: FnId,
     /// What tells this version of the module from every other: where the environment read its data
-    /// and its IR declarations from, by the content of a pack or by the address of a persistent
-    /// object. `None` when either is neither (an address could then be another object's later).
-    pub version: Option<(usize, usize)>,
+    /// and its IR declarations from. `None` when either isn't known (an address could then be another
+    /// object's later).
+    pub version: Option<(ReadFrom, ReadFrom)>,
     /// The modules it imports, as its own data lists them.
     pub imports: std::sync::Arc<[FnId]>,
     /// Its names that are another module's in the environment ([`Taken`]).
     pub taken: Vec<Taken>,
+    /// Its names that are its own in the environment, and that another module, imported after it, has too: `by`.
+    pub also: Vec<Taken>,
     /// spec 015 FR77: the loaded library it is a module of ([`crate::library::Library::number`]), 0 for
     /// none.
     pub library: u32,
@@ -219,13 +221,34 @@ pub struct SeenModule {
     pub shown: bool,
 }
 
+/// Where an environment read a part of a module from: what no other part has, now or later (spec 003 FR28).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum ReadFrom {
+    /// A pack, by the number given to its content.
+    Pack(u64),
+    /// The persistent object at this address, which stays there.
+    Object(usize),
+    /// The module has none of it.
+    Nowhere,
+}
+
+impl ReadFrom {
+    /// Its two words in a world's key: which of these it is, and by what.
+    fn words(self) -> [u64; 2] {
+        match self {
+            ReadFrom::Nowhere => [0, 0],
+            ReadFrom::Pack(number) => [1, number],
+            ReadFrom::Object(addr) => [2, addr as u64],
+        }
+    }
+}
+
 /// spec 015 FR73: a name of an imported module that the environment gives to another one, imported
 /// before it, so that code naming it runs that module's declaration.
 #[derive(Clone, Copy, Debug)]
 pub struct Taken {
-    /// Which of the module's names it is, the same in every environment that has the module in this
-    /// version (below 2^63).
-    pub name: u64,
+    /// The name.
+    pub name: FnId,
     /// The other module, by its place among those the environment imports.
     pub by: usize,
 }
@@ -248,8 +271,18 @@ struct MetWorlds {
 /// See [`MetWorlds::known`].
 const KNOWN_MAX: usize = 1 << 16;
 
+/// How many words a world's key begins with that say of the module what it is: its name, the library it is of, whether
+/// it's shown, and its version. Its imports come next, each a word, a world or one that is [`ABSENT`]; then its names
+/// that are [`TAKEN`], each with a world.
+const HEAD: usize = 7;
+
 /// In a world's key, an import that the environment does not have, with the import's name.
 const ABSENT: u64 = 1 << 32;
+
+/// In a world's key, a name that is another module's there ([`Taken`]).
+const TAKEN: u64 = 1 << 63;
+/// In a world's key, what says which other module has a name of the module's too ([`SeenModule::also`]).
+const ALSO: u64 = 1 << 62;
 
 /// The hash of a world's key.
 fn key_hash(key: &[u64]) -> u64 {
@@ -303,8 +336,8 @@ impl MetWorlds {
             let (now, before) = (self.key(here)[i], self.key(then)[i]);
             let worlds = now < ABSENT && before < ABSENT;
             all = now == before
-                || i > 2 && now < ABSENT && before >> 32 == ABSENT >> 32
-                || i > 2 && worlds && self.has_all_of(now as World, before as World);
+                || i >= HEAD && now < ABSENT && before >> 32 == ABSENT >> 32
+                || i >= HEAD && worlds && self.has_all_of(now as World, before as World);
         }
         self.known.insert((here, then), all);
         all
@@ -353,7 +386,9 @@ pub fn has_all_of(here: World, then: World) -> bool {
 /// whole. An import the environment does not have (a private one of a module it
 /// reads the public part of) counts as such: the code compiled there does not depend on it. A name of
 /// its own that is another module's in the environment counts with that module's world: the code naming
-/// it, its own or that of a module importing it, runs that module's declaration there. A module whose
+/// it, its own or that of a module importing it, runs that module's declaration there. One that a module imported after
+/// it has too counts with that one's name and version: what the code of a module importing it can mean by the name depends
+/// on who has it (spec 015 FR78). A module whose
 /// version is not known has a world no other environment has, and so does each module importing it.
 pub fn worlds(modules: &[SeenModule]) -> Vec<World> {
     let start = std::time::Instant::now();
@@ -380,10 +415,11 @@ pub fn worlds(modules: &[SeenModule]) -> Vec<World> {
             let m = &modules[k];
             key.clear();
             let mut shared = m.version.is_some();
-            if let Some((a, b)) = m.version {
-                let runs = u64::from(m.library) << 32 | u64::from(m.shown) << 63;
-                let name = u64::from(m.name) | runs;
-                key.extend([name, a as u64, b as u64]);
+            if let Some((data, ir)) = m.version {
+                let runs = [m.name, m.library, m.shown.into()].map(u64::from);
+                let head: [[u64; 2]; 2] = [data.words(), ir.words()];
+                key.extend(runs.into_iter().chain(head.into_iter().flatten()));
+                debug_assert_eq!(key.len(), HEAD);
             }
             // An import listed after this module, whose world comes first.
             let mut before = None;
@@ -405,11 +441,20 @@ pub fn worlds(modules: &[SeenModule]) -> Vec<World> {
                 match given[t.by] {
                     Some((w, of_all)) => {
                         shared &= of_all;
-                        key.extend([1 << 63 | t.name, u64::from(w)]);
+                        key.extend([TAKEN | u64::from(t.name), u64::from(w)]);
                     }
                     None if on_path[t.by] => shared = false,
                     None => before = Some(t.by),
                 }
+            }
+            for t in &m.also {
+                let other = &modules[t.by];
+                let Some((data, ir)) = other.version else {
+                    shared = false;
+                    continue;
+                };
+                key.extend([ALSO | u64::from(t.name), u64::from(other.name)]);
+                key.extend([data, ir].into_iter().flat_map(ReadFrom::words));
             }
             if let Some(j) = before {
                 path.push(j);
@@ -456,12 +501,33 @@ mod worlds_tests {
     fn module(name: &str, version: usize, imports: &[&str]) -> SeenModule {
         SeenModule {
             name: id(name),
-            version: Some((version, version + 1)),
+            version: Some([version, version + 1].map(ReadFrom::Object).into()),
             imports: imports.iter().map(|i| id(i)).collect(),
             taken: Vec::new(),
+            also: Vec::new(),
             library: 0,
             shown: false,
         }
+    }
+
+    /// spec 015 FR73, FR78: a module has another world where a module imported after it has one of its names too, and so
+    /// does each module importing it: by which module that is, and which version of it.
+    #[test]
+    fn a_module_whose_name_a_later_one_has_too_has_another_world() {
+        let _regions = regions_test_lock();
+        let at = |version: usize, also: &[FnId]| {
+            let mut first = module("AF", 10, &[]);
+            first.also = also.iter().map(|&name| Taken { name, by: 2 }).collect();
+            worlds(&[first, module("AU", 20, &["AF"]), module("AL", version, &[])])
+        };
+        let (none, one) = (at(30, &[]), at(30, &[id("f")]));
+        assert!(none[0] != one[0] && none[1] != one[1] && none[2] == one[2]);
+        assert_eq!(one, at(30, &[id("f")]));
+        for other in [at(40, &[id("f")]), at(30, &[id("g")])] {
+            assert!(other[0] != one[0] && other[1] != one[1]);
+        }
+        // (neither is right for the other's code)
+        assert!(!has_all_of(none[1], one[1]) && !has_all_of(one[1], none[1]));
     }
 
     /// spec 015 FR73: a module with a name that is another module's in the environment has a world of
@@ -470,7 +536,7 @@ mod worlds_tests {
     #[test]
     fn a_module_whose_name_another_one_took_has_another_world() {
         let _regions = regions_test_lock();
-        let at = |x: usize, taken: &[u64]| {
+        let at = |x: usize, taken: &[FnId]| {
             let mut p = module("TP", 20, &[]);
             p.taken = taken.iter().map(|&name| Taken { name, by: 0 }).collect();
             worlds(&[
@@ -490,6 +556,31 @@ mod worlds_tests {
             assert_ne!(other[1], taken[1], "another version, name, or one more");
             assert_ne!(other[2], taken[2]);
         }
+    }
+
+    /// spec 003 FR28: versions that a word of 64 bits had no room for are different ones: a pack's number and an address of
+    /// the same bits, and two numbers that differ in the highest bit; so are a library's number of 2^31 and more and a module
+    /// that is shown.
+    #[test]
+    fn what_a_world_is_of_has_a_word_of_its_own() {
+        let _regions = regions_test_lock();
+        let of = |from: ReadFrom, library, shown| {
+            let mut m = module("Word.A", 1, &[]);
+            m.version = Some((from, ReadFrom::Nowhere));
+            (m.library, m.shown) = (library, shown);
+            worlds(&[m])[0]
+        };
+        let high = 1 << 63;
+        let all = [
+            of(ReadFrom::Pack(5), 0, false),
+            of(ReadFrom::Pack(5 | high), 0, false),
+            of(ReadFrom::Object(5), 0, false),
+            of(ReadFrom::Object(11), 0, false),
+            of(ReadFrom::Pack(5), 1 << 31, false),
+            of(ReadFrom::Pack(5), 0, true),
+        ];
+        let distinct: std::collections::HashSet<World> = all.into_iter().collect();
+        assert_eq!(distinct.len(), all.len(), "{all:?}");
     }
 
     /// spec 015 FR77, spec 044 FR45: a module of a loaded library, or one run as the process's own native
@@ -646,7 +737,8 @@ mod worlds_tests {
         let [first, second] = [32, 40].map(|p| at(8, 16, Some(p), &as_they_are));
         assert!(!has_all_of(first[1], second[1]), "two versions of HP");
         let loaded = |all: &mut Vec<SeenModule>| all[1].library = 1;
-        let taken = |all: &mut Vec<SeenModule>| all[1].taken = vec![Taken { name: 7, by: 0 }];
+        let name = Taken { name: 7, by: 0 };
+        let taken = |all: &mut Vec<SeenModule>| all[1].taken = vec![name];
         for other in [
             at(10, 16, Some(32), &as_they_are),
             at(8, 18, Some(32), &as_they_are),
@@ -730,26 +822,7 @@ struct Interner {
     /// The ids by [`Name::addr`] of the names in `names`, which keeps them alive: a name passed
     /// again as the same allocation (the decoder shares one per persistent name object) is found
     /// without hashing its components.
-    by_addr: FxMap<usize, FnId>,
-    /// spec 015 FR74: the id of each name as the bodies of a scope use it ([`intern_in`]), by
-    /// the name's own id, and back.
-    scoped: FxMap<(Scope, FnId), FnId>,
-    own: FxMap<FnId, (Scope, FnId)>,
-}
-
-/// Whose functions the names in a body are: stock Lean looks up the names in the bodies it
-/// interprets, and runs the native code of the others, whose calls were bound when it was linked.
-/// Nothing reserves a name the compiler gives a helper (`f._closed_4`, `f._lam_0`): another module
-/// may declare it.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub enum Scope {
-    /// Those the environment running the body gives.
-    Env,
-    /// spec 015 FR74: those Lean's own library declares (`Init`, `Std`, `Lean`).
-    Library,
-    /// spec 015 FR73: the one of that name which the module of this name declares: the boxed version of a
-    /// function, that a closure is over, where the environment gives the name to another module's function.
-    Module(FnId),
+    by_addr: FxMap<(usize, Option<Owner>), FnId>,
 }
 
 fn interner() -> &'static RwLock<Interner> {
@@ -760,8 +833,6 @@ fn interner() -> &'static RwLock<Interner> {
             ids: hashbrown::HashTable::new(),
             names: Vec::new(),
             by_addr: FxMap::default(),
-            scoped: FxMap::default(),
-            own: FxMap::default(),
         })
     })
 }
@@ -779,14 +850,9 @@ fn interner_footprint() -> usize {
     let table = |cap: usize, entry: usize| cap * (entry + 1);
     table(i.ids.capacity(), std::mem::size_of::<(u64, FnId)>())
         + i.names.capacity() * std::mem::size_of::<Name>()
-        + table(i.by_addr.capacity(), std::mem::size_of::<(usize, FnId)>())
         + table(
-            i.scoped.capacity(),
-            std::mem::size_of::<((Scope, FnId), FnId)>(),
-        )
-        + table(
-            i.own.capacity(),
-            std::mem::size_of::<(FnId, (Scope, FnId))>(),
+            i.by_addr.capacity(),
+            std::mem::size_of::<((usize, Option<Owner>), FnId)>(),
         )
         + i.names.iter().map(Name::heap_bytes).sum::<usize>()
 }
@@ -832,7 +898,8 @@ impl<S: Default> Default for FnSlots<S> {
     }
 }
 
-/// The id of a function name.
+/// The id of a function's name: one for each one's whose function it can be ([`Name::of`]), and one for what an
+/// environment gives by the name.
 pub fn intern(n: &Name) -> FnId {
     // One hash for the lookup and the insertion (spec 015 FR34).
     let hash = {
@@ -873,42 +940,6 @@ impl Interner {
             .find(hash, |&(h, id)| h == hash && self.names[id as usize] == *n)
             .map(|&(_, id)| id)
     }
-}
-
-/// spec 015 FR74: the id of `n` as a body of `scope` uses it: the function `scope` gives the
-/// name. `n`'s own id ([`intern`]) is the function an environment gives it, which can be another
-/// module's: nothing keeps one from declaring `Std.Http.Status.reasonPhrase._closed_4`, a name the
-/// compiler gave a constant of the library's. Both ids have the name `n` ([`name_of`]).
-pub fn intern_in(scope: Scope, n: &Name) -> FnId {
-    let own = intern(n);
-    // (spec 015 FR77: a name with an owner is one function, whoever uses it)
-    if scope == Scope::Env || n.owner().is_some() {
-        return own;
-    }
-    if let Some(&id) = interner().read().unwrap().scoped.get(&(scope, own)) {
-        return id;
-    }
-    let mut i = interner().write().unwrap();
-    if let Some(&id) = i.scoped.get(&(scope, own)) {
-        return id;
-    }
-    let id = i.names.len() as FnId;
-    let name = i.names[own as usize].clone();
-    i.names.push(name);
-    i.scoped.insert((scope, own), id);
-    i.own.insert(id, (scope, own));
-    id
-}
-
-/// spec 015 FR74: the scope whose use of a name `f` is, and the name's own id
-/// ([`intern_in`]); `None` for a name's own id.
-pub fn scoped(f: FnId) -> Option<(Scope, FnId)> {
-    interner().read().unwrap().own.get(&f).copied()
-}
-
-/// The id of `n` used where `f` is: in the same scope.
-pub fn intern_beside(f: FnId, n: &Name) -> FnId {
-    intern_in(scoped(f).map_or(Scope::Env, |(scope, _)| scope), n)
 }
 
 /// The id of a function name interned before, without interning it.
@@ -1004,7 +1035,8 @@ pub enum Ex {
     UProj(u32, u32),
     /// Byte offset from the start of the object fields.
     SProj(u32, u32),
-    Fap(FnId, Box<[A]>),
+    /// A call, and whether Lean's interpreter makes it (spec 015 FR2): in a function of its own library, its C does.
+    Fap(FnId, Box<[A]>, bool),
     /// A nullary function ("constant").
     Const(FnId),
     Pap(FnId, Box<[A]>),
@@ -1089,7 +1121,7 @@ impl Body {
         todo.extend(self.jps.iter().map(|j| &j.body));
         while let Some(b) = todo.pop() {
             for op in &b.ops {
-                if let Op::Let(_, _, Ex::Fap(f, _) | Ex::Const(f) | Ex::Pap(f, _)) = op {
+                if let Op::Let(_, _, Ex::Fap(f, ..) | Ex::Const(f) | Ex::Pap(f, _)) = op {
                     found.push(*f);
                 }
             }
@@ -1124,16 +1156,17 @@ pub struct Code {
     pub is_extern: bool,
     /// Lean's compiler makes a boxed version of it ([`crate::types::has_boxed_version`]).
     pub has_boxed: bool,
+    /// The boxes that the interpreter makes to call its native code.
+    pub boxes: crate::types::Boxes,
     /// The body is `⊥` (`mkDummyExternDecl`).
     pub body_is_unreachable: bool,
     /// The address of the Lean `Decl` object this code was compiled from (kept alive by the code),
     /// [`PACK_ORIGIN`] for an imported declaration's code decoded from its pack row (spec 015 FR64),
     /// or 0 for code from IR files.
     pub origin: usize,
-    /// spec 015 FR74: whose functions the names in its body are, whatever the environment
-    /// running it gives those names ([`intern_in`]). It says whose the declaration is too: a module's
-    /// of Lean's own library, or the module's named.
-    pub scope: Scope,
+    /// spec 015 FR74: whose functions the names in its body are, whatever the environment running it gives those names
+    /// ([`Name::used_by`]): Lean's own library's, whose function this is too, or `None`, what the environment gives.
+    pub names: Option<Owner>,
     /// spec 015 FR77: the loaded library it is code of ([`crate::library::Library::number`]), 0 for
     /// none: it runs in that library's environment, whoever calls it.
     pub library: u32,
@@ -1172,6 +1205,12 @@ impl Code {
             (HERE, HERE) => self.origin > PACK_ORIGIN && self.origin == other.origin,
             _ => self.id == other.id && self.has_all_of(other.world),
         }
+    }
+
+    /// spec 015 FR74: whether it's a function of Lean's own library (or one in the environment of a precompiled library,
+    /// where every name without an owner is the library's).
+    pub fn is_leans(&self) -> bool {
+        self.names == Some(Owner::Library)
     }
 
     /// Whether this code, an imported declaration's, is right for what was made where its module's world
@@ -1215,6 +1254,29 @@ impl Code {
                 && unsafe { crate::abi::lean_is_persistent(self.origin as crate::abi::Obj) }
     }
 
+    /// The code of the declaration of signature `sig`, which `decl` reads: when the body first runs, or now, where the
+    /// functions it means are to be said now ([`Meaning::Each`]). `origin`: see [`Code::origin`].
+    pub fn read(
+        sig: DeclSig,
+        origin: usize,
+        names: Meaning<'_>,
+        decl: impl Fn() -> Result<Decl, String> + Send + Sync + 'static,
+    ) -> Result<Code, String> {
+        match names {
+            Meaning::Of(names) => {
+                let leans = names == Some(Owner::Library);
+                let source = move || compile_body(&crate::packobj::as_run(decl()?, leans), names);
+                Code::lazy(sig, origin, names, Box::new(source))
+            }
+            Meaning::Each(meant) => {
+                let mut d = decl()?;
+                d.map_callees(meant);
+                let source = move || compile_body(&d, None);
+                Code::lazy(sig, origin, None, Box::new(source))
+            }
+        }
+    }
+
     /// The native code callers should use: the thoroughly compiled version once there is one, else
     /// the code compiled just in time, if any.
     pub fn jit_code(&self) -> Option<JitCode> {
@@ -1235,6 +1297,15 @@ pub struct JitCode {
 
 /// Compiles a body on demand.
 pub type BodySource = Box<dyn Fn() -> Result<Body, String> + Send + Sync>;
+
+/// Which functions the names in a declaration's body are, for whoever makes its code.
+#[derive(Clone, Copy)]
+pub enum Meaning<'a> {
+    /// Those of one owner, or `None`, what the environment gives that runs it ([`Code::names`]).
+    Of(Option<Owner>),
+    /// spec 015 FR78: what this says of each, and whether it is closed over: asked once, as the code is made.
+    Each(&'a dyn Fn(&Name, bool) -> Name),
+}
 
 /// spec 015 FR64: the [`Code::origin`] of an imported declaration's code decoded from its module's
 /// pack row, which has no `Decl` object (odd: no object's address).
@@ -1271,7 +1342,7 @@ impl Code {
     pub fn lazy(
         d: DeclSig,
         origin: usize,
-        scope: Scope,
+        names: Option<Owner>,
         source: BodySource,
     ) -> Result<Code, String> {
         Ok(Code {
@@ -1282,12 +1353,13 @@ impl Code {
             sorry_dep: d.sorry_dep,
             is_extern: d.is_extern,
             has_boxed: d.has_boxed,
+            boxes: crate::types::Boxes::of(&d.params, &d.ty),
             body_is_unreachable: d.body_is_unreachable,
             origin,
             number: new_number(),
             world: HERE,
             was_in: Default::default(),
-            scope,
+            names,
             library: 0,
             native: Default::default(),
             jit: slean_base::sync::OnceLock::new(),
@@ -1320,8 +1392,8 @@ fn param_infos(ps: &[Param]) -> Result<Box<[ParamInfo]>, String> {
 
 struct Compiler<'a> {
     self_id: FnId,
-    /// Whose functions the body's names are.
-    names: Scope,
+    /// Whose functions the body's names are ([`Code::names`]).
+    names: Option<Owner>,
     frame: u32,
     jps: Vec<Option<JoinPoint>>,
     scope: FxMap<JoinPointId, u32>,
@@ -1348,6 +1420,11 @@ impl Compiler<'_> {
 
     fn args(&self, ys: &[Arg]) -> Result<Box<[A]>, String> {
         ys.iter().map(|a| self.arg(a)).collect()
+    }
+
+    /// The id of the function that the body means by `n`.
+    fn meant(&self, n: &Name) -> FnId {
+        intern(&n.used_by(self.names))
     }
 
     fn lit(&self, v: &LitVal, t: Ty) -> Result<u64, String> {
@@ -1381,7 +1458,10 @@ fn literal_bits_core(v: &LitVal, t: Ty) -> Result<u64, String> {
                         abi::lean_cstr_to_nat(s.as_ptr())
                     }
                 };
-                // The conversions borrow `o`.
+                // (Lean's own conversions to a float take the number; the runtime's borrow it)
+                if matches!(t, Ty::Float | Ty::Float32) {
+                    abi::lean_inc(o);
+                }
                 let r = match t {
                     Ty::Float => abi::lean_float_of_nat(o).to_bits(),
                     Ty::Float32 => abi::lean_float32_of_nat(o).to_bits() as u64,
@@ -1436,12 +1516,13 @@ impl Compiler<'_> {
             }
             Expr::Fap(c, ys) => {
                 if ys.is_empty() {
-                    Ex::Const(intern_in(self.names, c))
+                    Ex::Const(self.meant(c))
                 } else {
-                    Ex::Fap(intern_in(self.names, c), self.args(ys)?)
+                    let by_lean = self.names != Some(Owner::Library);
+                    Ex::Fap(self.meant(c), self.args(ys)?, by_lean)
                 }
             }
-            Expr::Pap(c, ys) => Ex::Pap(intern_in(self.names, c), self.args(ys)?),
+            Expr::Pap(c, ys) => Ex::Pap(self.meant(c), self.args(ys)?),
             Expr::Ap(x, ys) => Ex::Ap(self.slot(*x)?, self.args(ys)?),
             Expr::Box(bt, x) => Ex::Box(ty(bt)?, self.slot(*x)?),
             Expr::Unbox(x) => Ex::Unbox(self.slot(*x)?),
@@ -1468,7 +1549,7 @@ impl Compiler<'_> {
                         && k + 1 == b.instrs.len()
                         && matches!(b.term, Terminal::Ret(Arg::Var(r)) if r == *x)
                         && !ys.is_empty()
-                        && intern_in(self.names, c) == self.self_id
+                        && self.meant(c) == self.self_id
                     {
                         let args = self.args(ys)?;
                         for (n, v) in saved.into_iter().rev() {
@@ -1532,7 +1613,7 @@ impl Compiler<'_> {
                 })?;
                 Term::Jmp(idx, self.args(ys)?)
             }
-            Terminal::Case { x, x_ty, alts, .. } => {
+            Terminal::Case { tid, x, x_ty, alts } => {
                 let scalar = match ty(x_ty) {
                     Ok(t) => t.is_scalar(),
                     Err(msg) => return Ok(self.throwing(ops, saved, msg)),
@@ -1543,6 +1624,11 @@ impl Compiler<'_> {
                         Alt::Ctor(i, b) => out.push((Some(i.cidx), self.block(b)?)),
                         Alt::Default(b) => out.push((None, self.block(b)?)),
                     }
+                }
+                if tid.last
+                    && let Some((constructor, _)) = out.last_mut()
+                {
+                    *constructor = None;
                 }
                 Term::Case(self.slot(*x)?, scalar, out.into_boxed_slice())
             }
@@ -1584,16 +1670,17 @@ impl Compiler<'_> {
 
 /// Compiles a declaration. Needs the runtime (literals become Lean objects).
 pub fn compile(d: &Decl) -> Result<Code, String> {
-    compile_in(Scope::Env, d)
+    compile_in(None, d)
 }
 
-/// [`compile`] of a declaration whose body's names are the functions of `scope`.
-pub fn compile_in(scope: Scope, d: &Decl) -> Result<Code, String> {
+/// [`compile`] of a declaration whose body's names are `names`' functions ([`Code::names`]).
+pub fn compile_in(names: Option<Owner>, d: &Decl) -> Result<Code, String> {
     let name = d.name().clone();
     let id = intern(&name);
     let params = param_infos(d.params())?;
     let ret = ty(d.result_type())?;
     let has_boxed = crate::types::has_boxed_version(d.params(), d.result_type(), d.ext());
+    let boxes = crate::types::Boxes::of(d.params(), d.result_type());
     match d {
         Decl::Extern { .. } => Ok(Code {
             name,
@@ -1603,12 +1690,13 @@ pub fn compile_in(scope: Scope, d: &Decl) -> Result<Code, String> {
             sorry_dep: None,
             is_extern: true,
             has_boxed,
+            boxes,
             body_is_unreachable: false,
             origin: 0,
             number: new_number(),
             world: HERE,
             was_in: Default::default(),
-            scope,
+            names,
             library: 0,
             native: Default::default(),
             jit: slean_base::sync::OnceLock::new(),
@@ -1619,7 +1707,7 @@ pub fn compile_in(scope: Scope, d: &Decl) -> Result<Code, String> {
         }),
         Decl::Fdecl { body, info, .. } => {
             let unreachable = body.instrs.is_empty() && matches!(body.term, Terminal::Unreachable);
-            let compiled = compile_body(d, scope)?;
+            let compiled = compile_body(d, names)?;
             Ok(Code {
                 name,
                 id,
@@ -1628,12 +1716,13 @@ pub fn compile_in(scope: Scope, d: &Decl) -> Result<Code, String> {
                 sorry_dep: info.sorry_dep.clone(),
                 is_extern: false,
                 has_boxed,
+                boxes,
                 body_is_unreachable: unreachable,
                 origin: 0,
                 number: new_number(),
                 world: HERE,
                 was_in: Default::default(),
-                scope,
+                names,
                 library: 0,
                 native: Default::default(),
                 jit: slean_base::sync::OnceLock::new(),
@@ -1646,8 +1735,8 @@ pub fn compile_in(scope: Scope, d: &Decl) -> Result<Code, String> {
     }
 }
 
-/// Compiles the body of a function declaration, whose names are the functions of `scope`.
-pub fn compile_body(d: &Decl, scope: Scope) -> Result<Body, String> {
+/// Compiles the body of a function declaration, whose names are `names`' functions ([`Code::names`]).
+pub fn compile_body(d: &Decl, names: Option<Owner>) -> Result<Body, String> {
     let Decl::Fdecl {
         name,
         params: ps,
@@ -1658,11 +1747,11 @@ pub fn compile_body(d: &Decl, scope: Scope) -> Result<Body, String> {
     else {
         return Err(format!("{} is an extern declaration", d.name()));
     };
-    let id = intern_in(scope, name);
+    let id = intern(&name.used_by(names));
     let frame = info.max_var.max(ps.iter().map(|p| p.x).max().unwrap_or(0));
     let mut c = Compiler {
         self_id: id,
-        names: scope,
+        names,
         frame,
         jps: Vec::new(),
         scope: FxMap::default(),
@@ -1708,33 +1797,36 @@ mod intern_tests {
         assert_eq!(intern(&apart), id);
     }
 
-    /// spec 015 FR74: a name as the bodies of a scope use it has an id of its own, one for the
-    /// name and the scope, with the same name; a name interned beside it is of that scope too, and one
-    /// beside an own id is not.
+    /// spec 015 FR74: a name has an id for each one's whose function it can be, and one of its own for what an
+    /// environment gives; a name made beside one is the same one's, and one used in code of the library is the
+    /// library's.
     #[test]
-    fn a_name_has_an_id_of_its_own_in_each_scope() {
-        use super::{Scope, intern_beside, intern_in, scoped};
-        let n = Name::from_dotted("Slean.Test.scope.f");
+    fn a_name_has_an_id_for_each_owner() {
+        use crate::name::Owner;
+        let n = Name::from_dotted("Slean.Test.owner.f");
         let own = intern(&n);
-        let module = |m: &str| Scope::Module(intern(&Name::from_dotted(m)));
-        let scopes = [
-            Scope::Library,
+        let module = |m: &str| Owner::Module(intern(&Name::from_dotted(m)));
+        let owners = [
+            Owner::Library,
             module("Slean.Test.A"),
             module("Slean.Test.B"),
         ];
-        let used = scopes.map(|s| intern_in(s, &n));
+        let used = owners.map(|o| intern(&n.of(o)));
         let mut ids: Vec<_> = used.into_iter().chain([own]).collect();
         ids.sort_unstable();
         ids.dedup();
         assert_eq!(ids.len(), 4, "one id for each");
-        assert_eq!(intern_in(Scope::Env, &n), own);
-        assert_eq!((intern(&n), scoped(own)), (own, None));
-        let boxed = n.str("_boxed");
-        assert_eq!(intern_beside(own, &boxed), intern(&boxed));
-        for (s, f) in scopes.into_iter().zip(used) {
-            assert_eq!(intern_in(s, &n.clone()), f);
-            assert_eq!((name_of(f), scoped(f)), (n.clone(), Some((s, own))));
-            assert_eq!(intern_beside(f, &boxed), intern_in(s, &boxed));
+        assert_eq!((intern(&n), name_of(own).owner()), (own, None));
+        // (another allocation of the same name)
+        let again = Name::from_dotted("Slean.Test.owner.f");
+        for (o, f) in owners.into_iter().zip(used) {
+            assert_eq!(intern(&again.of(o)), f);
+            assert_eq!((name_of(f), name_of(f).plain()), (n.of(o), n.clone()));
+            assert_eq!(name_of(f).str("_boxed"), n.str("_boxed").of(o));
+            assert_eq!(
+                (n.used_by(Some(o)), n.of(o).used_by(None)),
+                (n.of(o), n.of(o))
+            );
         }
     }
 }

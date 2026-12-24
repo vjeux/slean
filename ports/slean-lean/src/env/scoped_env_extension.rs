@@ -509,28 +509,31 @@ pub fn add_imported_fn(
 }
 
 /// spec 011 FR31: the scoped extensions whose import may continue from a base's, besides the keyed
-/// declarations attributes' (`keyed_decls_attribute::is_keyed`): `finalizeImport` is `id` (so the
+/// declarations attributes' (`parallel_import::Step::Keyed`): `finalizeImport` is `id` (so the
 /// base's state is the fold of its modules' entries), and `ofOLeanEntry` reads only the state and
 /// the constants of its entry's module. The parser extension's import is most of the extensions'
 /// finalization (51 of 73 ms on `import Lean`, every parser entry evaluated). The base's state
 /// starts from the builtin tables of the process that saved its image, as a hit's states do.
 const CONTINUED: [&str; 1] = ["Lean.Parser.parserExtension"];
 
-/// spec 011 FR31: the import of the scoped extension `name` continued from `base`, the state stack
+/// spec 011 FR31: the import of the scoped extension over `ext` continued from `base`, the state stack
 /// its import of a base's modules gave ([`add_imported_fn`]'s), over the later modules' entries
 /// `as_`: their entries folded onto its state and scoped entries, as the cold import folds them
 /// after the base's. `None` for an extension neither in [`CONTINUED`] nor a keyed declarations
 /// attribute's, or a base that is not one import's stack.
 pub fn add_imported_continued(
-    name: &Name,
+    ext: &lean_types::lean::environment::PersistentEnvExtension<Obj, Obj, Obj>,
     base: &Obj,
     as_: &LArray<LArray<Entry<Obj>>>,
     ctx: &lean_types::lean::environment::Context,
 ) -> Option<Result<Obj, lean_types::init::system::io_error::Error>> {
+    use crate::env::parallel_import::{Step, is_step};
     use lean_obj::closure::decode_est_out;
+    use lean_types::lean::environment::{EnvExtensionApi as _, PersistentEnvExtensionApi as _};
     type IoError = lean_types::init::system::io_error::Error;
-    let n = crate::env::module_data::name_string(name);
-    if !CONTINUED.contains(&n.as_str()) && !crate::env::keyed_decls_attribute::is_keyed(&n) {
+    if !is_step(ext, Step::Keyed)
+        && !CONTINUED.contains(&crate::env::module_data::name_string(ext.name()).as_str())
+    {
         return None;
     }
     let exts = LArray::<Obj>::from_obj(
@@ -542,10 +545,14 @@ pub fn add_imported_continued(
         .expect("scopedEnvExtensionsRef: an IO.Ref")
         .get(),
     );
+    // (by its index: an extension of another import may have the same name, spec 011 FR30)
+    let index = ext.to_env_extension().idx().to_small()?;
     let descr = exts
         .iter()
-        .map(|e| Ext::cast_ref(e).descr().clone())
-        .find(|d| lean_types::externs::init::prelude::name_beq(d.name(), name))?;
+        .map(Ext::cast_ref)
+        .find(|e| e.ext().to_env_extension().idx().to_small() == Some(index))?
+        .descr()
+        .clone();
     let base = Stack::cast_ref(base);
     let ListView::Cons { head, tail } = base.state_stack().view() else {
         return None;
@@ -688,30 +695,14 @@ pub fn register_scoped_env_extension_unsafe(descr: Descr) -> Result<Ext, ScopedI
         pd,
     )?;
     let r = Ext::mk(descr, lean_obj::Lean::from_obj(ext.into_obj()));
-    let exts_ref = lean_obj::monad::LeanRef::new(
+    // `scopedEnvExtensionsRef.modify fun exts => exts.push (unsafeCast ext)`
+    lean_obj::monad::LeanRef::<LArray<Obj>>::new(
         crate::lean_globals::lean::scoped_env_extension::SCOPED_ENV_EXTENSIONS_REF
             .get()
             .clone(),
     )
-    .expect("scopedEnvExtensionsRef: an IO.Ref");
-    let exts = LArray::<Obj>::from_obj(exts_ref.get());
-    // spec 011 FR30: registered again under its name, it keeps its place
-    let again = exts.iter().position(|e| {
-        use lean_types::lean::scoped_env_extension::{
-            ScopedEnvExtensionApi as _, ScopedEnvExtensionDescrApi as _,
-        };
-        lean_types::externs::init::prelude::name_beq(
-            Ext::cast_ref(e).descr().name(),
-            r.descr().name(),
-        )
-    });
-    exts_ref.set(
-        match again {
-            Some(i) => exts.set(i, r.clone().into_obj()),
-            None => exts.push(r.clone().into_obj()),
-        }
-        .into_obj(),
-    );
+    .expect("scopedEnvExtensionsRef: an IO.Ref")
+    .modify(|exts| exts.push(r.clone().into_obj()));
     Ok(r)
 }
 
@@ -766,10 +757,8 @@ pub fn register_simple_scoped_env_extension(
     // Pure by construction (`ofOLeanEntry` returns its entry, `mkInitial` the initial state):
     // parallel import may compute its imported state on a worker.
     {
-        use lean_types::lean::environment::{EnvExtensionApi, PersistentEnvExtensionApi};
-        use lean_types::lean::scoped_env_extension::ScopedEnvExtensionApi;
-        let idx = ext.ext().to_env_extension().idx().to_u64();
-        crate::env::parallel_import::note_pure(idx);
+        use crate::env::parallel_import::{Step, note_step};
+        note_step(::lean_obj::retype_ref(ext.ext()), Step::Pure);
     }
     Ok(ext.into_obj())
 }

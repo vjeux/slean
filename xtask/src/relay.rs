@@ -1,5 +1,4 @@
-//! spec 004 FR51: the lander and `cargo xtask push` reach GitHub through a relay from a box that
-//! cannot (the post-merge OD, where github.com is refused). With `SLEAN_GIT_RELAY` naming a
+//! spec 004 FR51: xtask reaches GitHub through a relay from a machine that cannot itself. With `SLEAN_GIT_RELAY` naming a
 //! relay client (`<client> '<command>'` runs one command on the relay machine, its stdin and
 //! stdout forwarded both ways), the repository's `origin` is the relay's bare mirror of GitHub
 //! (`SLEAN_GIT_RELAY_REPO`, by default `~/slean-relay/slean.git`), reached over git's `ext::`
@@ -214,7 +213,7 @@ fn scratch_only(dir: &Path, args: &[&str]) -> Result<Outcome, String> {
     let run = || {
         outcome(
             Command::new("git")
-                .args(crate::push::both_names(args))
+                .args(crate::git::both_names(args))
                 .current_dir(dir)
                 .env("GIT_ALLOW_PROTOCOL", "file"),
             args,
@@ -395,7 +394,7 @@ mod tests {
             "nope",
         ];
         assert_eq!(shown(&args), "rev-parse nope");
-        let failed = crate::push::git_out(&here, &args).unwrap_err();
+        let failed = crate::git::out(&here, &args).unwrap_err();
         let push = [
             "-c",
             secret,
@@ -509,16 +508,16 @@ mod tests {
         );
     }
 
-    /// spec 004 FR69: with SLEAN_GIT_RELAY set, as on the lander's box, the push tests still pass
-    /// against their scratch remote (the relay named here answers nothing: a test that used it
+    /// spec 004 FR69: with SLEAN_GIT_RELAY set, as on a machine that reaches GitHub through another one, the tests of
+    /// `land` still pass against their scratch remotes (the relay named here answers nothing: a test that used it
     /// would fail).
     #[test]
     fn the_relay_variable_does_not_reach_the_tests() {
         let o = Command::new(std::env::current_exe().unwrap())
             .args([
                 "--exact",
-                "push::tests::a_rejected_push_rebases_and_lands",
-                "push::lock_tests::the_push_lock_serializes_pushers",
+                "land::tests::land_never_drops_a_commit",
+                "land::tests::another_leans_commit_does_not_land",
             ])
             .env("SLEAN_GIT_RELAY", "false")
             .output()

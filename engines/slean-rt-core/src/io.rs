@@ -2246,7 +2246,8 @@ pub fn lean_io_hard_link(orig: Borrowed<'_>, link: Borrowed<'_>) -> Owned {
 /// The `tmp.XXXXXXXX` template in the temporary directory.
 #[cfg(unix)]
 fn temp_template() -> Result<Vec<u8>, c_int> {
-    let mut path = crate::uv::sys::tmpdir();
+    // fits: a small constant
+    let mut path = crate::uv::sys::tmpdir_within(libc::PATH_MAX as usize)?;
     if path.is_empty() {
         return Err(-libc::ENOENT);
     }
@@ -2698,10 +2699,7 @@ pub unsafe fn deep_copy(o: b_lean_obj_arg) -> lean_obj_res {
                         );
                         n
                     }
-                    LeanMPZ => crate::nat::alloc_mpz(
-                        crate::nat::mpz_is_neg(src),
-                        crate::nat::mpz_limbs(src),
-                    ),
+                    LeanMPZ => crate::nat::alloc_mpz(crate::nat::mpz_is_neg(src), mpz_limbs(src)),
                     LeanClosure => {
                         let num_fixed = lean_closure_num_fixed(src) as usize;
                         // the code is shared; only the captured values are copied
@@ -2786,6 +2784,19 @@ mod tmpdir_tests {
         t.unset_env("TMPDIR");
         t.set_env([("TMP".to_string(), "/session/tmp2".to_string())]);
         assert_eq!(t.run(crate::uv::sys::tmpdir), Ok(b"/session/tmp2".to_vec()));
+    }
+
+    /// spec 010 FR1: `IO.FS.createTempFile` and `createTempDir` ask libuv for the directory with a buffer of `PATH_MAX`
+    /// bytes, and give its error `UV_ENOBUFS` for a longer name (the system's own `ENAMETOOLONG` before).
+    #[test]
+    fn a_temporary_directory_with_too_long_a_name_is_libuv_s_error() {
+        let asked = |len: usize| {
+            let s = crate::session::Session::new();
+            s.set_env([("TMPDIR".to_string(), format!("/{}", "a".repeat(len - 1)))]);
+            s.run(|| super::temp_template().map(|t| t.len())).unwrap()
+        };
+        assert_eq!(asked(4000), Ok(4000 + "/tmp.XXXXXXXX".len() + 1));
+        assert_eq!(asked(4096), Err(-libc::ENOBUFS));
     }
 }
 

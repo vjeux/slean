@@ -8,6 +8,7 @@
 //! code over lean-types handles; its C entries are
 //! generated (by its `#[lean_export]` attributes).
 
+use crate::meta::inst_testers;
 use crate::sym::eta::eta_reduce;
 use crate::sym::expr_match::safe::{app_of, spine, spine_m};
 use crate::sym::expr_ptr::is_same_expr;
@@ -73,13 +74,13 @@ pub fn norm_of_nat_args_q(m: &mut MetaM<'_>, args: &[Expr]) -> Res<Option<Vec<Ex
         }
     }
     let inst = args[2].clone();
-    if crate::meta::inst_testers::exports::nat_s_is_inst_of_nat_nat(m, inst.clone())?
+    if inst_testers::is_inst(m, &inst_testers::nat::OF_NAT, &inst)
         && !is_const_of(&args[0], NAT.get())
     {
         args[0] = crate::lean_globals::lean::expr::NAT_MK_TYPE.get().clone();
         return Ok(Some(args));
     }
-    if crate::meta::inst_testers::exports::int_s_is_inst_of_nat_int(m, inst)?
+    if inst_testers::is_inst(m, &inst_testers::int::OF_NAT, &inst)
         && !is_const_of(&args[0], INT.get())
     {
         args[0] = crate::lean_globals::lean::expr::INT_MK_TYPE.get().clone();
@@ -648,6 +649,19 @@ fn canon_cond(
     }
 }
 
+/// `mkOffset e offset` (Lean/Meta/Offset.lean).
+fn mk_offset(s: &mut SymM<'_>, e: Expr, offset: Nat) -> Res<Expr> {
+    if offset.is_zero() {
+        return Ok(e);
+    }
+    let offset = crate::data::vocab::expr::mk_nat_lit(offset);
+    // `isNatZero e`
+    if crate::meta::offset::eval_nat(meta(s), &e)?.is_some_and(|n| n.is_zero()) {
+        return Ok(offset);
+    }
+    Ok(crate::data::vocab::expr3::mk_nat_add(e, offset))
+}
+
 /// `canon.postReduce e`: `Nat` arithmetic evaluated (`evalNat`) or put in offset form
 /// (`isOffset?`, `mkOffset`), a structure projection of a constructor reduced.
 fn post_reduce(s: &mut SymM<'_>, e: Expr) -> Res<Expr> {
@@ -655,7 +669,7 @@ fn post_reduce(s: &mut SymM<'_>, e: Expr) -> Res<Expr> {
         if let Some(v) = crate::meta::offset::eval_nat(meta(s), &e)? {
             return Ok(crate::data::vocab::expr::mk_nat_lit(v));
         } else if let Some((t, k)) = crate::meta::offset::is_offset_q(meta(s), &e)? {
-            return crate::meta::offset::mk_offset(meta(s), t, k);
+            return mk_offset(s, t, k);
         } else {
             return Ok(e);
         }

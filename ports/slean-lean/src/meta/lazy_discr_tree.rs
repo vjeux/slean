@@ -8,12 +8,15 @@
 
 use crate::core::rt::views::*;
 use crate::meta::basic::{MetaM, MetaOps};
-use crate::meta::discr_tree::main as dt;
+use crate::meta::discr_tree::basic::mk_noindex_annotation;
+use crate::meta::discr_tree::lookup::{KeyObjects as _, lean_key};
+use crate::meta::form::MetaObjects;
 use crate::meta::imports::MetaResult;
 use lean_obj::{LArray, Nat, Obj};
-use lean_types::lean::meta::basic::ParamInfo;
 use lean_types::lean::meta::lazy_discr_tree::{Key, KeyView};
 use slean_base::hash::mix_hash;
+use slean_leanobj::form::{Kept, Term};
+use slean_meta_arena::discr::{Key as K, Rules, Todo, key_args, lookup_key, pattern_key};
 
 type R<T> = MetaResult<T>;
 
@@ -58,13 +61,8 @@ fn literal_hash(v: &Literal) -> u64 {
     }
 }
 
-/// `MatchClone.isNatOffset fName e` (`shouldAddAsStar`).
-pub fn is_nat_offset(m: &mut MetaM<'_>, f_name: &Name, e: &Expr) -> R<bool> {
-    dt::is_offset(m, f_name, e)
-}
-
 /// `MatchClone.elimLooseBVarsByBeta e`.
-pub fn elim_loose_bvars_by_beta(m: &mut MetaM<'_>, e: &Expr) -> R<Expr> {
+fn elim_loose_bvars_by_beta(m: &mut MetaM<'_>, e: &Expr) -> R<Expr> {
     use crate::meta::transform::Step;
     let mut pre = |_: &mut crate::core::rt::core_m::CoreM<'_>,
                    e: &Expr|
@@ -85,187 +83,60 @@ pub fn elim_loose_bvars_by_beta(m: &mut MetaM<'_>, e: &Expr) -> R<Expr> {
     )
 }
 
-const REDUCIBILITY_REDUCIBLE: u8 = 0;
-
-/// `MatchClone.getKeyArgs e isMatch root`.
-pub fn get_key_args(m: &mut MetaM<'_>, e: Expr, is_match: bool, root: bool) -> R<(Key, Vec<Expr>)> {
-    use lean_types::lean::meta::r#match::matcher_info::MatcherInfoApi as _;
-    let e = dt::reduce_dt(m, e, root)?;
-    if !root {
-        if let Some(v) = dt::to_nat_lit(&e) {
-            return Ok((Key::lit(v), Vec::new()));
-        }
-    }
-    let f = e.get_app_fn().clone();
-    match f.view() {
-        ExprView::Lit { a0 } => Ok((Key::lit(a0.clone()), Vec::new())),
-        ExprView::Const { decl_name: c, .. } => {
-            if m.config().is_def_eq_stuck_ex() && e.has_expr_mvar() {
-                let env = m.env();
-                if (crate::env::reducibility_attrs::get_reducibility_status_core_ex(
-                    env.clone(),
-                    c.clone(),
-                ) as u8)
-                    == REDUCIBILITY_REDUCIBLE
-                {
-                    crate::meta::basic_misc::exports::throw_is_def_eq_stuck_obj(m)?;
-                } else if let Some(info) =
-                    crate::meta_match::match_::matcher_info::exports::is_matcher_app_core_q(
-                        env.clone(),
-                        &e,
-                    )
-                    .get()
-                {
-                    let args = e.get_app_args();
-                    let start =
-                        crate::meta_match::match_::matcher_info::exports::get_first_discr_pos(info)
-                            .to_u64()
-                            .unwrap_or(u64::MAX) as usize;
-                    let num = info.num_discrs().to_u64().unwrap_or(u64::MAX) as usize;
-                    for arg in args.iter().skip(start).take(num) {
-                        if arg.has_expr_mvar() {
-                            crate::meta::basic_misc::exports::throw_is_def_eq_stuck_obj(m)?;
-                        }
-                    }
-                } else if crate::env::monad_env::is_rec_core(env, c.clone()) {
-                    crate::meta::basic_misc::exports::throw_is_def_eq_stuck_obj(m)?;
-                }
-            }
-            let nargs = e.get_app_num_args();
-            Ok((
-                Key::r#const(c.clone(), Nat::small(nargs)),
-                dt::app_rev_args(&e),
-            ))
-        }
-        ExprView::Fvar { fvar_id } => {
-            let nargs = e.get_app_num_args();
-            Ok((
-                Key::fvar(fvar_id.clone(), Nat::small(nargs)),
-                dt::app_rev_args(&e),
-            ))
-        }
-        ExprView::Mvar { mvar_id } => {
-            if is_match {
-                Ok((Key::other(), Vec::new()))
-            } else if m.config().is_def_eq_stuck_ex() {
-                Ok((Key::star(), Vec::new()))
-            } else if crate::meta::meta_basic::exports::mvar_id_is_read_only_or_synthetic_opaque(
-                m,
-                mvar_id.clone(),
-            )? {
-                Ok((Key::other(), Vec::new()))
-            } else {
-                Ok((Key::star(), Vec::new()))
-            }
-        }
-        ExprView::Proj {
-            type_name,
-            idx,
-            r#struct,
-        } => {
-            let nargs = e.get_app_num_args();
-            let mut args = vec![r#struct.clone()];
-            args.extend(dt::app_rev_args(&e));
-            Ok((
-                Key::proj(type_name.clone(), idx.clone(), Nat::small(nargs)),
-                args,
-            ))
-        }
-        ExprView::ForallE {
-            binder_type, body, ..
-        } => {
-            let (d, b) = (binder_type.clone(), body.clone());
-            let b = if crate::data::vocab::expr::has_loose_bvars(&b) {
-                elim_loose_bvars_by_beta(m, &b)?
-            } else {
-                b
-            };
-            if crate::data::vocab::expr::has_loose_bvars(&b) {
-                Ok((Key::other(), Vec::new()))
-            } else {
-                Ok((Key::arrow(), vec![d, b]))
-            }
-        }
-        _ => Ok((Key::other(), Vec::new())),
-    }
+/// The key of the arrow `e` and what is of it: what it is from and what it is to, unless that names its variable even
+/// after `elimLooseBVarsByBeta`.
+fn arrow(m: &mut MetaM<'_>, e: &Expr) -> R<(Key, Vec<Expr>)> {
+    let ExprView::ForallE {
+        binder_type, body, ..
+    } = e.view()
+    else {
+        unreachable!("an arrow")
+    };
+    let body = match body.loose_bvar_range() {
+        0 => body.clone(),
+        _ => elim_loose_bvars_by_beta(m, body)?,
+    };
+    Ok(match body.loose_bvar_range() {
+        0 => (Key::arrow(), vec![binder_type.clone(), body]),
+        _ => (Key::other(), Vec::new()),
+    })
 }
 
-/// `pushArgs root todo e`.
+/// `MatchClone.getMatchKeyArgs e root`
+fn get_match_key_args(m: &mut MetaM<'_>, e: &Expr, root: bool) -> R<(Key, Vec<Expr>)> {
+    let mut kept = Kept::default();
+    let mut terms = MetaObjects::new(&mut kept, m);
+    let (k, e) = lookup_key(&mut terms, Term(e), root, true)?;
+    if let K::Arrow = k {
+        return arrow(m, e.0);
+    }
+    let mut args = Vec::new();
+    key_args(&terms, &k, e, |a| args.push(a.0.clone()));
+    Ok((lean_key!(Key, &mut terms, &k), args))
+}
+
+/// `pushArgs root todo e`
 pub fn push_args(
     m: &mut MetaM<'_>,
     root: bool,
     mut todo: Vec<Expr>,
     e: Expr,
 ) -> R<(Key, Vec<Expr>)> {
-    if crate::meta::discr_tree::basic::has_noindex_annotation(&e) {
-        return Ok((Key::star(), todo));
+    let mut kept = Kept::default();
+    let mut terms = MetaObjects::new(&mut kept, m);
+    let mut more = Vec::new();
+    let (k, e) = pattern_key(&mut terms, root, Term(&e), Rules::Lazy, &mut more)?;
+    if let K::Arrow = k {
+        let (k, args) = arrow(m, e.0)?;
+        todo.extend(args);
+        return Ok((k, todo));
     }
-    let e = dt::reduce_dt(m, e, root)?;
-    let f = e.get_app_fn().clone();
-    let push =
-        |m: &mut MetaM<'_>, k: Key, nargs: usize, mut todo: Vec<Expr>| -> R<(Key, Vec<Expr>)> {
-            let info = crate::meta::fun_info::get_fun_info(m, &f, Some(Nat::small(nargs)))?;
-            let infos: LArray<ParamInfo> = info.param_info().clone();
-            dt::push_args_aux(m, &infos, nargs.saturating_sub(1), &e, &mut todo)?;
-            Ok((k, todo))
-        };
-    match f.view() {
-        ExprView::Lit { a0 } => Ok((Key::lit(a0.clone()), todo)),
-        ExprView::Const { decl_name: c, .. } => {
-            let c = c.clone();
-            if !root {
-                if let Some(v) = dt::to_nat_lit(&e) {
-                    return Ok((Key::lit(v), todo));
-                }
-                if is_nat_offset(m, &c, &e)? {
-                    return Ok((Key::star(), todo));
-                }
-            }
-            let nargs = e.get_app_num_args();
-            push(m, Key::r#const(c, Nat::small(nargs)), nargs, todo)
-        }
-        ExprView::Proj {
-            type_name,
-            idx,
-            r#struct,
-        } => {
-            let (s, i, a) = (type_name.clone(), idx.clone(), r#struct.clone());
-            let a = if crate::env::class::is_class(m.env(), &s) {
-                crate::meta::discr_tree::basic::mk_noindex_annotation(a)
-            } else {
-                a
-            };
-            let nargs = e.get_app_num_args();
-            todo.push(a);
-            push(m, Key::proj(s, i, Nat::small(nargs)), nargs, todo)
-        }
-        ExprView::Fvar { .. } => Ok((Key::star(), todo)),
-        ExprView::Mvar { mvar_id } => {
-            if *mvar_id == dt::tmp_mvar_id() {
-                Ok((Key::star(), todo))
-            } else {
-                crate::meta::imports::throw_error_meta(m, crate::m!("failed"))
-            }
-        }
-        ExprView::ForallE {
-            binder_type, body, ..
-        } => {
-            let (d, b) = (binder_type.clone(), body.clone());
-            let b = if crate::data::vocab::expr::has_loose_bvars(&b) {
-                elim_loose_bvars_by_beta(m, &b)?
-            } else {
-                b
-            };
-            if crate::data::vocab::expr::has_loose_bvars(&b) {
-                Ok((Key::other(), todo))
-            } else {
-                todo.push(d);
-                todo.push(b);
-                Ok((Key::arrow(), todo))
-            }
-        }
-        _ => Ok((Key::other(), todo)),
-    }
+    todo.extend(more.into_iter().map(|t| match t {
+        Todo::Term(e) => e.0.clone(),
+        Todo::NoIndex(e) => mk_noindex_annotation(e.0.clone()),
+        Todo::Star => crate::meta::closed_terms::lazy_discr_tree_tmp_star(),
+    }));
+    Ok((lean_key!(Key, &mut terms, &k), todo))
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -758,7 +629,7 @@ fn get_match_loop(
                 });
             }
         };
-        let (k, args) = get_key_args(m, e, true, false)?;
+        let (k, args) = get_match_key_args(m, &e, false)?;
         match k.view() {
             KeyView::Star => {}
             KeyView::Arrow => {
@@ -787,7 +658,7 @@ fn get_match_core(
             match_result_push(empty, 1, vs)
         }
     };
-    let (k, args) = get_key_args(m, e.clone(), true, true)?;
+    let (k, args) = get_match_key_args(m, e, true)?;
     let mut cases = Vec::new();
     let mut push_root = |k: &Key, args: Vec<Expr>| {
         if let Some(c) = roots_get(root, k) {
@@ -1588,18 +1459,9 @@ pub mod exports {
     pub fn key_hash(k: &Key) -> u64 {
         super::key_hash(k)
     }
-    pub fn is_numeral(e: Expr) -> bool {
-        dt::is_numeral(&e)
-    }
     #[lean_obj::lean_export("Lean.Meta.LazyDiscrTree.MatchClone.toNatLit?")]
     pub fn to_nat_lit_q(e: Expr) -> lean_types::Option<Literal> {
-        lean_types::Option::from_option(dt::to_nat_lit(&e))
-    }
-    pub fn is_nat_offset(m: &mut MetaM<'_>, f_name: &Name, e: &Expr) -> R<bool> {
-        super::is_nat_offset(m, f_name, e)
-    }
-    pub fn should_add_as_star(m: &mut MetaM<'_>, f_name: &Name, e: &Expr) -> R<bool> {
-        super::is_nat_offset(m, f_name, e)
+        lean_types::Option::from_option(crate::meta::discr_tree::lookup::nat_literal(&e))
     }
     pub fn push_args(
         m: &mut MetaM<'_>,

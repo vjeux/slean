@@ -1,4 +1,4 @@
-import Own.Explore
+import Own.Body
 import Own.Same
 import IrOwnership
 open Own
@@ -8,7 +8,7 @@ open Own
 namespace Dump
 def isObj (t : String) : Bool := t == "obj" || t == "tobj"
 def arg : IrOwnership.Arg → Arg | .var x => .var x | .erased => .erased
-def param (p : IrOwnership.Param) : Param := ⟨p.x, p.borrow, isObj p.ty⟩
+def param (p : IrOwnership.Param) : Param := ⟨p.x, p.borrow, isObj p.ty, p.untouched⟩
 /-- The constructor's index, and its cell's layout: how many objects, `USize`s and other bytes, as one
 number (0 for a tagged scalar). Two cells of as many bytes may hold another number of objects, which their
 header says and a release goes by. -/
@@ -19,8 +19,14 @@ than it is written at). Never 0, a boxed number's. -/
 def place (n o : Nat) (t : String) : Nat :=
   ((n * 2 ^ 16 + o) * 8 + ["usize", "u8", "u16", "u32", "u64", "float", "float32"].idxOf t) + 1
 
-/-- `c`: whether a function is compiled from C. -/
-def expr (c : String → Bool) (t : String) : IrOwnership.Expr → Option Expr
+/-- What the code around an expression says of it: whether a function is compiled from C; and whether this code is compiled
+just in time, which reads a constant as the interpreter's own object, counted as any other. In an object file a constant is
+persistent. -/
+structure Around where
+  c : String → Bool
+  jit : Bool
+
+def expr (r : Around) (t : String) : IrOwnership.Expr → Option Expr
   | .ctor c ys => some (.ctor (kind c) c.isRef (ys.map arg))
   | .reset .. => none
   | .reuse x tag c ys => if tag = 0 then none else some (.reuse x (kind c) (ys.map arg))
@@ -29,13 +35,13 @@ def expr (c : String → Bool) (t : String) : IrOwnership.Expr → Option Expr
   | .sproj n o x => some (.scalar (place n o t) x)
   | .unbox x => some (.scalar 0 x)
   -- (what a constant of C's is, only C knows: no signature is given for it)
-  | .fap f [] => some (if c f then .call f [] else .const f)
-  -- a read of an array's element, which it does not count: Lean's, a C function, and none of the user's of
-  -- that name
-  | .fap f [a, .var x, i, h] =>
-    some (if c f && (f == "Array.getInternalBorrowed" || f == "Array.ugetBorrowed") then .elem x
-      else .call f ([a, .var x, i, h].map arg))
-  | .fap f ys => some (.call f (ys.map arg))
+  | .fap f [] => some (if r.c f then .call f [] else if r.jit then .interp f else .const f)
+  -- a read of an array's element, which it does not count, or of what stands for one the array has not: Lean's, a C
+  -- function, and none of the user's of that name
+  | .fap f ys => match (if r.c f then f else ""), ys with
+    | "Array.getInternalBorrowed", [_, .var x, _, _] | "Array.ugetBorrowed", [_, .var x, _, _] => some (.elem .erased x)
+    | "Array.get!InternalBorrowed", [_, d, .var x, _] => some (.elem (arg d) x)
+    | _, _ => some (.call f (ys.map arg))
   | .pap f ys => some (.pap f (ys.map arg))
   | .ap f ys => some (.ap f (ys.map arg))
   | .box u x => some (if u == "u8" || u == "u16" || u == "u32" then .small x else .boxed x)
@@ -43,11 +49,14 @@ def expr (c : String → Bool) (t : String) : IrOwnership.Expr → Option Expr
   | .str s => some (.leaf s)
   | .isShared x => some (.isShared x)
 mutual
-partial def body (c : String → Bool) : IrOwnership.Body → Option Body
-  | .mk is t => return .mk (← is.mapM (instr c)) (← term c t)
-partial def instr (c : String → Bool) : IrOwnership.Instr → Option Instr
-  | .vdecl x t e => return .vdecl x (isObj t) (← expr c t e)
-  | .jdecl j ps b => return .jdecl j (ps.map param) (← body c b)
+/-- `st`: the constructors that are made in the function's frame. -/
+partial def body (r : Around) (st : List Nat) : IrOwnership.Body → Option Body
+  | .mk is t => return .mk (← is.mapM (instr r st)) (← term r st t)
+partial def instr (r : Around) (st : List Nat) : IrOwnership.Instr → Option Instr
+  | .vdecl x t (.ctor k ys) => return .vdecl x (isObj t) (← if st.contains x && k.isRef then some (.frame x (kind k) (ys.map arg))
+      else expr r t (.ctor k ys))
+  | .vdecl x t e => return .vdecl x (isObj t) (← expr r t e)
+  | .jdecl j ps b => return .jdecl j (ps.map param) (← body r st b)
   | .set x i y => some (.set x i (arg y))
   | .setTag x k => some (.setTag x k)
   | .uset x n y => some (.sset x (place n 0 "usize") y)
@@ -55,34 +64,66 @@ partial def instr (c : String → Bool) : IrOwnership.Instr → Option Instr
   | .inc x n _ _ => some (.inc x n)
   | .dec x n _ _ => some (.dec x n)
   | .del x => some (.del x)
-partial def term (c : String → Bool) : IrOwnership.Term → Option Term
+partial def term (r : Around) (st : List Nat) : IrOwnership.Term → Option Term
   | .case x _ as => return .case x (← as.mapM fun
-      | .ctor k b => return .ctor (kind k) k.isRef (← body c b)
-      | .default b => return .default (← body c b))
+      | .ctor k b => return .ctor (kind k) k.isRef (← body r st b)
+      | .default b => return .default (← body r st b))
   | .ret a => some (.ret (arg a))
   | .jmp j ys => some (.jmp j (ys.map arg))
   | .unreachable => some .unreachable
 end
 def fn (f : IrOwnership.Fn) : Option Fn := do
+  let c g := match f.callees.lookup g with | some (.extern _ _ sym) => sym != "" | _ => false
   return {
     sig := ⟨f.params.map param, isObj f.ret⟩
     callees := f.callees.filterMap fun (g, c) => match c with
       | .code ps r _ | .extern ps r _ =>
         if (IrOwnership.borrowedResult g).isSome || c matches .extern [] _ _ then none else some (g, ⟨ps.map param, isObj r⟩)
       | .unknown => none
-    body := ← body (fun g => match f.callees.lookup g with | some (.extern _ _ sym) => sym != "" | _ => false) f.body }
+    body := ← body ⟨c, f.path == "jit"⟩ f.stack f.body }
 end Dump
 
-/-- What the checker says of a function, as slean writes it. -/
-def verdict (g : IrOwnership.Fn) : String :=
-  if !g.stack.isEmpty || g.registers.isSome then "skip" else
-  match Dump.fn g with
-  | none => "skip"
-  | some fn => match explore fn with
-    | .error e => "no " ++ e
-    | .ok S => match certified fn S with
+namespace Cert
+open IrOwnership (P nat tok list)
+
+def val : P Val := do
+  let t ← tok
+  let n := (t.drop 1).toString.toNat?
+  match t.front, n, t.toNat? with
+  | '?', _, _ => return .imm none
+  | 'r', some s, _ => return .ref s
+  | 'f', some s, _ => return .flag s
+  | _, _, some k => return .imm (some k)
+  | _, _, none => throw s!"no value: {t}"
+
+def obj : P Obj := do
+  let own ← nat
+  let is := (← tok).toList
+  let lenders ← list nat
+  let masked ← list nat
+  let tag ← list (do return (← nat, ← nat))
+  let slots ← list (do return (← nat, ← val))
+  let place ← list nat
+  return { own, lenders, masked, slots, outer := is.contains 'o', persistent := is.contains 'p', immediate := is.contains 'i',
+           opened := is.contains 'u', untouched := is.contains 'n', tag := tag.head?, place := place.head? }
+
+/-- The states slean found a function's blocks to be entered in. -/
+def states : P (List (Nat × St)) := list (do return (← nat, { env := ← list (do return (← nat, ← val)), objs := ← list obj }))
+end Cert
+
+/-- What the checker says of a function, given what slean says: `no` stays `no`, and a `yes` has to come with states that
+convince it. -/
+def verdict (g : IrOwnership.Fn) (own : String) : String :=
+  match own.splitOn " ", Dump.fn g with
+  | "yes" :: S, some fn => match Cert.states.run S with
+    | .ok (S, []) => match certified fn S with
       | .error e => "no " ++ e
-      | .ok () => "yes " ++ printCertificate S
+      | .ok () => "yes"
+    | .ok _ => "states and more"
+    | .error e => s!"unreadable states: {e}"
+  | "yes" :: _, none => "skip"
+  | w :: _, _ => w
+  | [], _ => "nothing"
 
 /-- The join points of a function: parameters and body. -/
 abbrev Joins := List (Nat × List IrOwnership.Param × IrOwnership.Body)

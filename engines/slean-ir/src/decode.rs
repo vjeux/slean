@@ -113,7 +113,7 @@ impl LiveObj {
 
     /// `f` over the bytes of a string object.
     fn with_string_bytes<R>(self, f: impl FnOnce(&[u8]) -> R) -> Result<R> {
-        if self.tag()? != abi::LEAN_STRING {
+        if self.tag()? != abi::LeanString {
             return err("expected a string object");
         }
         // SAFETY: a live string object.
@@ -147,25 +147,28 @@ impl View for LiveObj {
     }
     fn num_objs(self) -> Result<usize> {
         let tag = self.tag()?;
-        if tag > abi::LEAN_MAX_CTOR_TAG {
+        if tag > abi::LeanMaxCtorTag {
             return err(format!("expected a constructor object, found tag {tag}"));
         }
         // SAFETY: a live constructor object.
-        Ok(unsafe { abi::lean_ctor_num_objs(self.0) })
+        Ok(unsafe { abi::lean_ctor_num_objs(self.0) } as usize)
     }
     fn field(self, i: usize) -> Result<LiveObj> {
         let n = self.num_objs()?;
         if i >= n {
             return err(format!("field {i} of a constructor with {n} fields"));
         }
-        // SAFETY: in bounds of a live constructor object.
-        Ok(LiveObj(unsafe { abi::lean_ctor_get(self.0, i) }))
+        // SAFETY: in bounds of a live constructor object (whose number of fields is a byte: `i` fits).
+        Ok(LiveObj(unsafe { abi::lean_ctor_get(self.0, i as u32) }))
     }
     fn ctor_u8(self, offset: usize) -> Result<u8> {
         let n = self.num_objs()?;
         if offset < n * 8 {
             return err("scalar offset inside the object fields");
         }
+        let Ok(offset) = u32::try_from(offset) else {
+            return err("scalar offset past any object");
+        };
         // SAFETY: the scalar area of a live constructor object; the IR layout puts it there.
         Ok(unsafe { abi::lean_ctor_get_uint8(self.0, offset) })
     }
@@ -178,14 +181,14 @@ impl View for LiveObj {
             .map_err(|e| DecodeError(e.to_string()))
     }
     fn mpz_limbs(self) -> Result<Vec<u64>> {
-        if self.tag()? != abi::LEAN_MPZ {
+        if self.tag()? != abi::LeanMPZ {
             return err("expected a big number object");
         }
         // SAFETY: a live GMP number object.
         Ok(unsafe { abi::mpz_limbs(self.0) }.to_vec())
     }
     fn array(self) -> Result<Vec<LiveObj>> {
-        if self.tag()? != abi::LEAN_ARRAY {
+        if self.tag()? != abi::LeanArray {
             return err("expected an array object");
         }
         // SAFETY: a live array object.
@@ -367,15 +370,22 @@ impl Decoder {
         o.array()?.into_iter().map(|a| self.arg(a)).collect()
     }
 
-    /// `CtorInfo`: fields `[name, cidx, size, usize, ssize]`.
+    /// `CtorInfo`: fields `[name, cidx, size, usize, ssize]`, of an object that has a header for it ([`CtorInfo::fits`]).
     fn ctor_info<V: View>(&mut self, o: V) -> Result<CtorInfo> {
-        Ok(CtorInfo {
+        let i = CtorInfo {
             name: self.name(o.field(0)?)?,
             cidx: self.small(o.field(1)?, "constructor index")?,
             size: self.small(o.field(2)?, "constructor size")?,
             usize: self.small(o.field(3)?, "constructor usize")?,
             ssize: self.small(o.field(4)?, "constructor ssize")?,
-        })
+        };
+        if !i.fits() {
+            return err(format!(
+                "no object can be the constructor `{}`, with the number {}, {} fields, {} `USize`s and {} other bytes",
+                i.name, i.cidx, i.size, i.usize, i.ssize
+            ));
+        }
+        Ok(i)
     }
 
     fn lit<V: View>(&mut self, o: V) -> Result<(LitVal, LitObj)> {
@@ -468,10 +478,13 @@ impl Decoder {
                     ),
                     f(3)?,
                 ),
-                3 => (
-                    Instr::SetTag(self.var(f(0)?)?, self.small(f(1)?, "tag")?),
-                    f(2)?,
-                ),
+                3 => {
+                    let (x, tag) = (self.var(f(0)?)?, self.small(f(1)?, "tag")?);
+                    if !CtorInfo::is_tag(tag) {
+                        return err(format!("no constructor's object has the tag {tag}"));
+                    }
+                    (Instr::SetTag(x, tag), f(2)?)
+                }
                 4 => (
                     Instr::USet(
                         self.var(f(0)?)?,
@@ -516,7 +529,7 @@ impl Decoder {
                 }
                 8 => (Instr::Del(self.var(f(0)?)?), f(1)?),
                 9 => {
-                    let tid = self.name(f(0)?)?;
+                    let tid = self.name(f(0)?)?.into();
                     let x = self.var(f(1)?)?;
                     let x_ty = self.ir_type(f(2)?)?;
                     let alts = f(3)?
@@ -848,6 +861,51 @@ mod decl_info_tests {
             name.lean_hash(),
             d.name(FakeRef(&small)).unwrap().lean_hash()
         );
+    }
+
+    /// spec 003 FR29: a constructor is read only where an object's header has room for its tag and its number of fields.
+    #[test]
+    fn a_constructor_fits_an_objects_header() {
+        let of = |cidx, size, usize, ssize| {
+            let numbers = [cidx, size, usize, ssize].map(Fake::Scalar);
+            let fields = [fake_name("some")].into_iter().chain(numbers).collect();
+            let i = Decoder::new().ctor_info(FakeRef(&Fake::Ctor { tag: 0, fields }));
+            i.map_err(|e| e.0)
+        };
+        let most = crate::abi::LEAN_MAX_CTOR_SCALARS_SIZE as usize - 1;
+        for (cidx, size, usize, ssize) in [
+            (243, 255, 0, most),
+            (0, 1, most / 8, most % 8),
+            (0, 0, 0, 1),
+            // (a scalar)
+            (100_000, 0, 0, 0),
+        ] {
+            assert!(of(cidx, size, usize, ssize).is_ok());
+        }
+        for (cidx, size, usize, ssize) in [
+            (1, 256, 0, 0),
+            (1, 1 << 16, 0, 0),
+            (244, 1, 0, 0),
+            (256, 0, 0, 8),
+            (0, 0, 0, most + 1),
+            (0, 0, most / 8, most % 8 + 1),
+            (0, 0, u32::MAX as usize, 0),
+        ] {
+            let why = of(cidx, size, usize, ssize).unwrap_err();
+            assert!(
+                why.starts_with("no object can be the constructor `some`"),
+                "{why}"
+            );
+        }
+        // `setTag x_1 := tag; ⊥`
+        let set_tag = |tag| {
+            let fields = [1, tag, 12].map(Fake::Scalar).into();
+            let b = Decoder::new().body(FakeRef(&Fake::Ctor { tag: 3, fields }));
+            b.map(|b| b.instrs).map_err(|e| e.0)
+        };
+        assert_eq!(set_tag(243), Ok(vec![Instr::SetTag(1, 243)]));
+        let why = "no constructor's object has the tag 244";
+        assert_eq!(set_tag(244), Err(why.into()));
     }
 
     /// spec 036 FR3: `DeclInfo` decodes both <= v4.35 unboxed `Option Name` (recomputing

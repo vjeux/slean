@@ -29,6 +29,21 @@ pub const USAGE: &str =
       source path contains S; the runs go under --work (default target/sessions-shuffled).
 ";
 
+/// Where a session's output is another than a fresh process's: the first such line of each, its start.
+fn apart(fresh: &[u8], session: &[u8]) -> String {
+    let [fresh, session] = [fresh, session].map(String::from_utf8_lossy);
+    let (mut fresh, mut session) = (fresh.lines(), session.lines());
+    loop {
+        let (f, s) = (fresh.next(), session.next());
+        if f != s || f.is_none() {
+            let start =
+                |l: Option<&str>| l.map_or("nothing".into(), |l| l.chars().take(800).collect());
+            let [f, s]: [String; 2] = [f, s].map(start);
+            return format!("{s}\n    in a fresh process: {f}");
+        }
+    }
+}
+
 /// A module's compile, as its build trace logged it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 struct Compile {
@@ -625,23 +640,13 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         let mut diffs: Vec<String> = Vec::new();
         for (i, (f, s)) in fresh.iter().zip(&sess).enumerate() {
             if f != s {
-                // the sessions' output, its start, for the report
-                let first = |b: &[u8]| {
-                    let t = String::from_utf8_lossy(b);
-                    t.chars().take(400).collect::<String>().replace('\n', " | ")
-                };
                 let what = if f.exit != s.exit {
-                    format!(
-                        "exit {} vs {}: {}{}",
-                        f.exit,
-                        s.exit,
-                        first(&s.stdout),
-                        first(&s.stderr)
-                    )
+                    let (out, err) = (apart(&f.stdout, &s.stdout), apart(&f.stderr, &s.stderr));
+                    format!("exit {} vs {}: {out}; {err}", f.exit, s.exit)
                 } else if f.stdout != s.stdout {
-                    format!("standard output: {}", first(&s.stdout))
+                    format!("standard output: {}", apart(&f.stdout, &s.stdout))
                 } else {
-                    format!("standard error: {}", first(&s.stderr))
+                    format!("standard error: {}", apart(&f.stderr, &s.stderr))
                 };
                 diffs.push(format!("{}: {what}", cs[i].source));
             }
@@ -682,6 +687,17 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// spec 044 FR15: a difference is shown where it is.
+    #[test]
+    fn outputs_are_apart_at_their_first_other_line() {
+        let says = apart(b"a\nb\nc\n", b"a\nx\nc\n");
+        assert_eq!(says, "x\n    in a fresh process: b");
+        assert_eq!(
+            apart(b"a\nb\n", b"a\n"),
+            "nothing\n    in a fresh process: b"
+        );
+    }
 
     /// spec 044 FR15: a module's compile is read from its trace's log line.
     #[test]

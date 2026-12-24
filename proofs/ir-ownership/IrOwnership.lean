@@ -51,6 +51,8 @@ structure Param where
   x : Nat
   borrow : Bool
   ty : String
+  /-- Borrowed, and promised to be left untouched. -/
+  untouched : Bool := false
   deriving BEq, Repr, Inhabited
 
 mutual
@@ -157,7 +159,7 @@ def pCtor : P Ctor := return ⟨← tok, ← nat, ← nat, ← nat, ← nat⟩
 def pParam : P Param := do
   let x ← nat
   let b ← tok
-  return ⟨x, b == "b", ← tok⟩
+  return ⟨x, b != "o", ← tok, b == "u"⟩
 
 def pExpr : P Expr := do
   match ← tok with
@@ -259,7 +261,7 @@ def wArg : Arg → List String → List String
   | .erased, acc => "_" :: acc
 def wCtor (c : Ctor) (acc : List String) :=
   toString c.ssize :: toString c.usize :: toString c.size :: toString c.cidx :: c.name :: acc
-def wParam (p : Param) (acc : List String) := p.ty :: (if p.borrow then "b" else "o") :: toString p.x :: acc
+def wParam (p : Param) (acc : List String) := p.ty :: (if p.untouched then "u" else if p.borrow then "b" else "o") :: toString p.x :: acc
 def wExpr (e : Expr) (acc : List String) : List String :=
   match e with
   | .ctor c ys => wList wArg ys (wCtor c ("ctor" :: acc))
@@ -560,7 +562,9 @@ def call (fn : Fn) (f : String) (args : List Arg) (t : String) (last : Bool) : M
     | .extern ps _ sym => pure (ps, sym, none)
     | .unknown => unsupported s!"no declaration of {f}"
   if args.isEmpty then
-    if isObjTy t then return .ref (← fresh { persistent := true, ctor := value }) else return .imm none
+    -- (code compiled just in time reads the interpreter's own object, which is counted as any other)
+    let jit := fn.path == "jit"
+    if isObjTy t then return .ref (← fresh { persistent := !jit, outer := jit, ctor := value }) else return .imm none
   unless ps.length == args.length do unsupported s!"{f} takes {ps.length} arguments, given {args.length}"
   let vals ← args.mapM argVal
   let own := (vals.zip ps).filter (fun (_, p) => !p.borrow && isObjTy p.ty)
@@ -821,6 +825,26 @@ def restrict (p : Path) (keep : List (Nat × Val)) : Path × List Nat := Id.run 
     if o.own > 0 && !o.immediate && !o.persistent && !order.contains s then some s else none
   (⟨keep.map fun (x, v) => (x, ren v), objs, order.length⟩, lost)
 
+/-- Whether opened object `s` holds only what it held when it was whole, and none of `named`, down to the last. -/
+def restsIn (p : Path) (named : List Nat) : Nat → Nat → Bool
+  | 0, _ => false
+  | fuel + 1, s =>
+    let o := (lookup s p.objs).getD {}
+    !named.contains s && (!o.opened || o.slots.all fun (_, v) => match v with
+      | .ref t =>
+        let f := (lookup t p.objs).getD {}
+        f.immediate || f.persistent || (f.own > 0 && restsIn p named fuel t)
+      | .imm _ | .flag _ => true
+      | .token _ | .gone => false)
+
+/-- Puts away what no variable of `keep` names, in objects that hold only such: the cells of a list that each round of a
+loop makes longer are one old list, not another state each time. -/
+def putAway (keep : List (Nat × Val)) : M Unit := do
+  let p ← get
+  let named := keep.filterMap fun (_, v) => match v with | .ref s | .flag s => some s | _ => none
+  for (s, _) in p.objs do
+    if (← obj s).opened && restsIn (← get) named (p.objs.length + 1) s then close 0 s
+
 def isRefVal (p : Path) : Val → Bool
   | .ref s => match lookup s p.objs with
     | some o => !(o.immediate || o.persistent)
@@ -910,7 +934,10 @@ def run (fn : Fn) : Nat → List Join → List Instr → Term → M Unit
     match ← getVar x with
     | .token _ => setVar x .gone
     | .imm _ | .flag _ => pure ()   -- `lean_del_object` checks
-    | .ref _ => let _ ← empty x
+    | .ref s =>
+      let o ← obj s
+      -- (an object of the frame is gone from here on; what its fields hold is the function's, as before)
+      if o.frame then setObj s { o with frame := false, slots := [] } else let _ ← empty x
     | _ => no s!"del of x_{x}, not an object"
     run fn fuel joins rest t
 
@@ -957,7 +984,8 @@ def term (fn : Fn) : Nat → List Join → Term → M Unit
       | some v => keep := (x, v) :: keep
       | none => unsupported s!"block_{j} uses x_{x}, not bound at a jump"
     let given := (join.params.zip vals).map fun (q, (_, v)) => (q.x, v)
-    let (q, lost) := restrict p (given ++ keep.reverse)
+    putAway (given ++ keep.reverse)
+    let (q, lost) := restrict (← get) (given ++ keep.reverse)
     unless lost.isEmpty do
       modifyThe Log fun l => { l with leaks := s!"a jump to block_{j}" :: l.leaks }
     let l ← getThe Log

@@ -18,6 +18,11 @@ macro_rules! names {
             pub fn new(st: &mut impl TermsMut) -> Names {
                 Names { $($field: st.mk_name_lit(slean_base::name!($s)),)* }
             }
+
+            /// All of them.
+            pub fn all(&self) -> Vec<NameId> {
+                vec![$(self.$field),*]
+            }
         }
     };
 }

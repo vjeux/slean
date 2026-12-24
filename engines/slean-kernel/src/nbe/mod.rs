@@ -72,7 +72,7 @@ use slean_term::*;
 use smallvec::SmallVec;
 
 use crate::env::Env;
-use crate::error::{R, decline, reject};
+use crate::error::{Limit, R, at_limit, decline, reject};
 use crate::names::Names;
 use memomap::MemoMap;
 use slean_term::IdTable;
@@ -116,8 +116,8 @@ pub fn reversed_checks() -> u64 {
 pub struct Limits<'a> {
     /// The most counted steps it takes: whnf, unfolding, definitional-equality and inference misses.
     pub steps: Option<u64>,
-    /// Asked at each poll whether the check stops, and why ([`CANCELLED`], [`OUT_OF_MEMORY`]).
-    pub stop: Option<&'a (dyn Fn() -> Option<&'static str> + Sync)>,
+    /// Asked at each poll whether the check stops, and why ([`Limit::Cancelled`], [`Limit::Memory`]).
+    pub stop: Option<&'a (dyn Fn() -> Option<Limit> + Sync)>,
     /// The counted steps from one poll to the next ([`Vk::poll`]).
     pub poll_every: u32,
     /// The most nested calls of `infer_type_core` Lean's kernel makes ([`crate::depth`]). (An inductive
@@ -497,12 +497,9 @@ pub(crate) struct Vk<
     /// This session's number, no other session's (of any worker): theorem value sources key what
     /// they keep for a session by it ([`crate::TheoremValues::value_in_session`]).
     session_key: u64,
-    /// A lookup found no constant where a loader may have had one: a rejection that follows
-    /// is no verdict.
-    missed: std::cell::Cell<bool>,
-    /// The names of those lookups, for the check to run again with them loaded
-    /// ([`Worker::check_decoded`]).
-    missed_names: std::cell::RefCell<Vec<NameId>>,
+    /// The names of the lookups that found no constant where a loader may have had one: a rejection that
+    /// follows is no verdict, and the check runs again with them loaded ([`Worker::check_decoded`]).
+    missed: std::cell::RefCell<Vec<NameId>>,
     base: &'a Frozen,
     /// `base`'s expressions, read without synchronization.
     exprs: ExprTable<'a>,
@@ -743,36 +740,15 @@ impl Dirty {
     }
 }
 
-/// [`Vk::dirty`] indexes.
-/// A check's decline past its step budget ([`Worker::set_limits`]), which Lean's kernel reports as a
-/// deterministic timeout where its heartbeats run out (spec 014 FR31, spec 001 DEC-6).
-pub const OUT_OF_STEPS: &str = "step budget exhausted";
-/// A cancelled check's decline ([`Worker::set_limits`]).
-pub const CANCELLED: &str = "cancelled";
-/// A check's decline in a process past its memory limit ([`Worker::set_limits`]), which Lean's
-/// kernel reports as `excessiveMemory` (spec 014 FR31).
-pub const OUT_OF_MEMORY: &str = "out of memory";
-/// A check's decline at its stack room ([`Worker::set_stack_room`]), which Lean's kernel reports
-/// as `deepRecursion` where its stack runs out.
-pub const OUT_OF_STACK: &str = "deep recursion";
-/// The decline of a check whose calls Lean's kernel nests past the scope's recursion depth
-/// ([`crate::depth`], spec 014 FR31): `deepRecursion`. (spec 001 DEC-6: slean-kernel may meet its own
-/// stack's end sooner, or pass where Lean's kernel's reductions meet the limit.)
-pub const PAST_REC_DEPTH: &str = "a term nested past the scope's recursion depth";
-/// The decline of a check that holds more values, arguments, environments or their slots than have
-/// numbers ([`Vk::number`], spec 014 FR82), which Lean's kernel, whose terms are pointers, has no
-/// limit for: reported as its `excessiveMemory`.
-pub const OUT_OF_NUMBERS: &str = "excessive memory";
-
 /// The entries an array a check only adds to may hold ([`Vk::most`]): their numbers are 32 bits,
 /// and the last of those are no entry's ([`V::NONE`], [`NO_UNFOLD`], an empty cache slot's).
 const MOST: u32 = u32::MAX - 2;
 
-/// The decline [`OUT_OF_NUMBERS`], out of the way of the code that makes a number.
+/// [`Limit::Numbers`], out of the way of the code that makes a number.
 #[cold]
 #[inline(never)]
 fn out_of_numbers<T>() -> R<T> {
-    decline(OUT_OF_NUMBERS)
+    at_limit(Limit::Numbers)
 }
 
 /// The bytes of a long copy that count as a step towards the next poll (about what a step's values
@@ -1072,8 +1048,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             first_rejects: false,
             epoch: 0,
             session_key: 0,
-            missed: std::cell::Cell::new(false),
-            missed_names: std::cell::RefCell::new(Vec::new()),
+            missed: Default::default(),
             poll_left: Limits::default().poll_every,
             poll_interval: Limits::default().poll_every,
             steps: 0,
@@ -1534,7 +1509,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     }
 
     /// Why the check stops now, if it does ([`Limits::stop`]).
-    fn stopped(&self) -> Option<&'static str> {
+    fn stopped(&self) -> Option<Limit> {
         self.limits.stop.and_then(|stop| stop())
     }
 
@@ -1544,10 +1519,10 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         self.steps = self.steps.saturating_add(u64::from(self.poll_interval));
         self.next_poll();
         if let Some(why) = self.stopped() {
-            return decline(why);
+            return at_limit(why);
         }
         if self.steps > self.step_budget() {
-            return decline(OUT_OF_STEPS);
+            return at_limit(Limit::Steps);
         }
         // With an eighth of an array's numbers left, not at the last of them, where what cannot
         // decline ends the process ([`Vk::number_of`]).
@@ -1658,7 +1633,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         let marker = 0u8;
         let sp = &marker as *const u8 as usize;
         if sp < self.stack_floor {
-            return decline(OUT_OF_STACK);
+            return at_limit(Limit::Stack);
         }
         Ok(())
     }
@@ -1805,11 +1780,15 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         match self.loaded_consts.get(&n) {
             Some(c) => *c,
             None => {
-                self.missed.set(true);
-                self.missed_names.borrow_mut().push(n);
+                self.missed.borrow_mut().push(n);
                 None
             }
         }
+    }
+
+    /// Whether a lookup of this check is still without the loader's answer.
+    fn has_missed(&self) -> bool {
+        !self.missed.borrow().is_empty()
     }
 
     /// Loads constant `n` ([`Worker::with_loader`]) unless the environment holds it or this
@@ -3571,7 +3550,6 @@ mod buffers_tests {
         let v2 = b.mk_bvar(2);
         let under = |b: &mut slean_term::Builder<'_>, t| b.mk_lam(x, sort, t, BinderInfo::Default);
         let (lam0, lam1) = (under(&mut b, v1), under(&mut b, v2));
-        drop(b);
         let store = store.freeze();
         let env = crate::build_env(&store, &[]).expect("an empty environment");
         let mut w: Vk<'_> = Vk::new(&store, &env);
@@ -3582,13 +3560,13 @@ mod buffers_tests {
         assert!(w.eval(app1, e, Sub::ID).is_ok());
         for t in [v0, app0] {
             let why = w.eval(t, e, Sub::ID).unwrap_err();
-            assert!(why.msg.contains("no term reads"), "{}", why.msg);
+            assert!(why.to_string().contains("no term reads"), "{why}");
         }
         // A closure isn't evaluated before it's compared: by its key, two that lost different values would be one term.
         let (c0, c1) = (w.eval(lam0, e, Sub::ID), w.eval(lam1, e, Sub::ID));
         assert!(w.key(c1.expect("a closure")).is_ok());
         let why = w.key(c0.expect("a closure")).unwrap_err();
-        assert!(why.msg.contains("no term reads"), "{}", why.msg);
+        assert!(why.to_string().contains("no term reads"), "{why}");
     }
 
     /// spec 014 FR88: the forms of a stuck application that takes one argument after another share
@@ -3749,7 +3727,7 @@ mod buffers_tests {
             (w, vals)
         };
         let declines = |e: Box<crate::error::KernelError>| {
-            e.failure == crate::error::Failure::Decline && e.msg == OUT_OF_NUMBERS
+            matches!(*e, crate::error::KernelError::Stopped(Limit::Numbers))
         };
         // The process ends: here, a panic.
         fn ends<T>(f: impl FnOnce() -> T) -> bool {
@@ -3861,7 +3839,7 @@ mod buffers_tests {
         let ex = slean_olean::ndjson::read_bytes(text, 1).expect("read the export");
         let env = crate::build_env(&ex.store, &ex.decls).expect("the environment");
         let given_up = AtomicBool::new(true);
-        let stop = || given_up.load(Relaxed).then_some(CANCELLED);
+        let stop = || given_up.load(Relaxed).then_some(Limit::Cancelled);
         let mut w: Vk<'_> = Vk::new(&ex.store, &env);
         w.set_limits(Limits {
             stop: Some(&stop),

@@ -1,0 +1,172 @@
+//! spec 035 FR10: the shim of a program: what it holds of Lean's own library, and its name; and what else object code says.
+#![cfg(target_os = "linux")]
+
+use std::collections::HashSet;
+
+use slean_ir::jit::shim;
+
+/// The names of the global symbols the object file `path` defines and those it references.
+fn object_symbols(path: &std::path::Path) -> (HashSet<String>, HashSet<String>) {
+    use cranelift_object::object::read::{Object, ObjectSymbol};
+    let data = std::fs::read(path).unwrap();
+    let file = cranelift_object::object::File::parse(&*data).unwrap();
+    let (mut defined, mut imported) = (HashSet::new(), HashSet::new());
+    for s in file.symbols() {
+        let Ok(name) = s.name() else { continue };
+        if s.is_undefined() {
+            imported.insert(name.to_string());
+        } else if s.is_global() {
+            defined.insert(name.to_string());
+        }
+    }
+    (defined, imported)
+}
+
+/// spec 035 FR10: a shim compiling a function with a scalar parameter compiles its boxed wrapper
+/// too, so a call through the boxed ABI (the interpreter's, a closure's) stays native.
+#[test]
+fn a_shim_compiles_the_boxed_wrapper_of_what_it_compiles() {
+    use slean_ir::fileenv::FileEnv;
+    let tc = slean_test_env::stock_toolchain().expect("stock Lean's toolchain");
+    let dir = std::env::temp_dir().join(format!("slean-shim-boxed-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(
+        dir.join("Bx.lean"),
+        "def Bx.f (x : UInt8) : UInt8 := x * 3 + 1\n",
+    )
+    .unwrap();
+    let out = std::process::Command::new(tc.join("bin").join("lean"))
+        .args(["-o", "Bx.olean", "Bx.lean"])
+        .current_dir(&dir)
+        .output()
+        .unwrap();
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let name = slean_ir::Name::from_dotted("Bx");
+    let env = FileEnv::open_modules(
+        std::slice::from_ref(&name),
+        &[dir.clone(), tc.join("lib/lean")],
+    )
+    .unwrap();
+    let wanted: std::collections::BTreeSet<String> = ["l_Bx_f".to_string()].into();
+    let decls = shim::shim_decls(&env, &wanted, &Default::default(), &|_| false).unwrap();
+    let names: Vec<String> = decls.iter().map(|d| d.to_string()).collect();
+    assert!(names.contains(&"Bx.f".to_string()), "{names:?}");
+    assert!(names.contains(&"Bx.f._boxed".to_string()), "{names:?}");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// spec 015 FR26: compiled code applies a closure to up to 16 arguments through `lean_apply_<n>`,
+/// as the C backend does, not `lean_apply_n` over a spilled array.
+#[test]
+fn closure_calls_use_lean_apply_n_direct() {
+    use slean_ir::fileenv::FileEnv;
+    use slean_ir::jit::aot;
+    use std::sync::Arc;
+    let tc = slean_test_env::stock_toolchain().expect("stock Lean's toolchain");
+    let dir = std::env::temp_dir().join(format!("slean-apply-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(
+        dir.join("Ap.lean"),
+        "def Ap.twice (f : Nat → Nat) (n : Nat) : Nat := f (f n)\n",
+    )
+    .unwrap();
+    let out = std::process::Command::new(tc.join("bin").join("lean"))
+        .args(["-o", "Ap.olean", "Ap.lean"])
+        .current_dir(&dir)
+        .output()
+        .unwrap();
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let name = slean_ir::Name::from_dotted("Ap");
+    let env = FileEnv::open_modules(
+        std::slice::from_ref(&name),
+        &[dir.clone(), tc.join("lib/lean")],
+    )
+    .unwrap();
+    let info = env
+        .module_infos()
+        .unwrap()
+        .into_iter()
+        .find(|m| m.name == name)
+        .expect("Ap");
+    let (objs, _) =
+        aot::compile_modules(Arc::new(env), &[Arc::new(info)], &dir.join("o"), 1).unwrap();
+    let (_, imported) = object_symbols(&objs[0]);
+    assert!(imported.contains("lean_apply_1"), "{imported:?}");
+    assert!(!imported.contains("lean_apply_n"), "{imported:?}");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// spec 035 FR10: a shim holds functions of the toolchain's modules alone. What else a program's objects lack is a user's
+/// module's, and it does not link then, as with stock Lean.
+#[test]
+fn a_shim_takes_only_the_toolchains_modules() {
+    let sysroot = slean_test_env::stock_toolchain().expect("stock Lean's toolchain");
+    let dir = std::env::temp_dir().join(format!("slean-shim-user-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let search = [sysroot.join("lib").join("lean")];
+    let lacks = |of: &[&str]| -> Vec<String> { of.iter().map(|s| s.to_string()).collect() };
+    let users = lacks(&["initialize_A", "l_limit"]);
+    let has = |s: &str| s != "l_List_reverse___redArg" && !users.iter().any(|u| u == s);
+    let name = slean_ir::Name::from_dotted("T");
+    let compile =
+        |undefined: &[String]| shim::compile_objects(undefined, "t", &search, &has, &name, &dir);
+    let why = compile(&users).unwrap_err();
+    assert!(why.contains("none of them the toolchain's"), "{why}");
+    let objs = compile(&[users.clone(), lacks(&["l_List_reverse___redArg"])].concat());
+    let defined: HashSet<String> = objs
+        .unwrap()
+        .iter()
+        .flat_map(|o| object_symbols(o).0)
+        .collect();
+    assert!(defined.contains("l_List_reverse___redArg"));
+    assert!(!users.iter().any(|u| defined.contains(u)));
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// spec 035 FR10: a shim's name says which IR it was compiled from: the same symbols of a module
+/// whose IR changed are another shim, and the same IR elsewhere is the same one.
+#[test]
+fn a_shims_name_changes_with_the_ir_it_is_compiled_from() {
+    let lib = slean_test_env::stock_toolchain()
+        .expect("stock Lean's toolchain")
+        .join("lib/lean");
+    let root = std::env::temp_dir().join(format!("slean-shim-name-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    let copy = |to: &str, edited: &str| {
+        let dir = root.join(to);
+        std::fs::create_dir_all(dir.join("Init")).unwrap();
+        for ext in ["ir", "ir.sig", "olean"] {
+            let file = std::path::Path::new("Init")
+                .join("Prelude")
+                .with_extension(ext);
+            let mut bytes = std::fs::read(lib.join(&file)).unwrap();
+            if ext == edited {
+                bytes.extend([0; 8]);
+            }
+            std::fs::write(dir.join(&file), bytes).unwrap();
+        }
+        dir
+    };
+    let name = |dir: std::path::PathBuf| {
+        let undefined = ["initialize_Init_Prelude".to_string()];
+        shim::shim_name(&undefined, &[dir], &|_| false, "T")
+            .unwrap()
+            .unwrap()
+    };
+    let one = name(copy("one", ""));
+    assert_eq!(one, name(copy("same", "")));
+    assert_ne!(one, name(copy("code", "ir")));
+    assert_ne!(one, name(copy("signatures", "ir.sig")));
+    let _ = std::fs::remove_dir_all(&root);
+}

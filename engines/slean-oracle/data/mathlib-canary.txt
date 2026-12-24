@@ -1,5 +1,5 @@
 # Mathlib canary: modules that caught regressions a full Mathlib run found (spec 040 FR23).
-# batch-check runs them on every batch; append the modules of each new regression the canary missed.
+# A quick look while working (`oracle mathlib-modules --canary`); the full check runs all of Mathlib.
 # 2026-12-09: tactic/Meta ports (Cleanup, Induction, Cases, Decide, RCases, Ext, Simp.Main, Meta.Basic, ExprDefEq)
 Mathlib.Algebra.BigOperators.Finprod
 Mathlib.AlgebraicGeometry.Birational.Composition

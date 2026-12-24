@@ -44,7 +44,7 @@ fn lib_lean() -> PathBuf {
 }
 
 unsafe fn mk_str(s: &str) -> *mut lean_object {
-    unsafe { mk_string(s) }
+    mk_string(s)
 }
 
 /// A `Name` object with its cached hash (`Name.str` has a computed `hash` field).
@@ -799,7 +799,7 @@ fn a_region_saved_by_another_build_is_refused() {
     let dir = temp_dir("otherbuild");
     let here = slean_olean_abi::libs::library_identity("").expect("the executable's identity");
     assert!(!here.is_empty());
-    let f = closure_snapshot_with_libraries(&dir, "other", &[(0x1000, "\01:2:3".to_string())]);
+    let f = closure_snapshot_with_libraries(&dir, "other", &[(0x1000, "\x001:2:3".to_string())]);
     // SAFETY: a region file this test wrote, refused before any object is read.
     let r = unsafe {
         slean_olean_abi::reader::read_file_with(
@@ -1184,7 +1184,8 @@ fn a_closure_over_code_of_no_library_is_not_written() {
         lean_inc(made);
         lean_inc(made);
         let pair = mk_array(&[made, made]);
-        let runs_dummy = |c: *mut lean_object| lean_closure_fun(c) as usize == dummy_fn as usize;
+        let runs_dummy =
+            |c: *mut lean_object| lean_closure_fun(c) as usize == dummy_fn as *const () as usize;
         assert!(runs_dummy(save("root.olean", made).unwrap()));
         let pair = save("inside.olean", pair).unwrap();
         let (a, b) = (lean_array_get_core(pair, 0), lean_array_get_core(pair, 1));

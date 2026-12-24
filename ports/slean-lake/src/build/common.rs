@@ -610,7 +610,7 @@ pub fn write_metadata(p: FilePath, data: Obj) -> Result<(), IoError> {
 
 /// [`write_metadata`]; for a module that slean's `lean` wrote as `.olean` files (`made`), with this slean's
 /// number (spec 017 FR73: a pack holds its own).
-fn write_metadata_by(p: FilePath, data: Obj, made: bool) -> Result<(), IoError> {
+pub(crate) fn write_metadata_by(p: FilePath, data: Obj, made: bool) -> Result<(), IoError> {
     let text = pretty(&metadata_to_json(data));
     // spec 031 FR117: a module whose own pack holds its records (spec 017 FR60) writes them there.
     if slean_pack::lake_traces::put(
