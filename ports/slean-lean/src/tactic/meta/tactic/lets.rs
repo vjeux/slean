@@ -202,28 +202,9 @@ fn has_any_fvar(e: &Expr, p: &mut impl FnMut(&FVarId) -> bool) -> bool {
     }
 }
 
-/// `(e.find? (·.isLet)).isSome`: whether `e` contains a `let` or a `have` (shared subterms
-/// visited once, as `find?`'s pointer cache does).
+/// `(e.find? (·.isLet)).isSome`: whether `e` contains a `let` or a `have`.
 fn contains_let(e: &Expr) -> bool {
-    fn go(e: &Expr, seen: &mut lean_obj::PtrMap<Expr, ()>) -> bool {
-        if seen.insert(e.clone(), ()).is_some() {
-            return false;
-        }
-        match e.view() {
-            ExprView::LetE { .. } => true,
-            ExprView::ForallE {
-                binder_type, body, ..
-            }
-            | ExprView::Lam {
-                binder_type, body, ..
-            } => go(binder_type, seen) || go(body, seen),
-            ExprView::Mdata { expr, .. } => go(expr, seen),
-            ExprView::App { r#fn, arg } => go(r#fn, seen) || go(arg, seen),
-            ExprView::Proj { r#struct, .. } => go(r#struct, seen),
-            _ => false,
-        }
-    }
-    go(e, &mut lean_obj::PtrMap::new())
+    slean_leanobj::for_each::find(e, |e| matches!(e.view(), ExprView::LetE { .. })).is_some()
 }
 
 /// `a == b` on expressions (`BEq Expr` is `Expr.eqv`: alpha-equivalence, binder annotations
