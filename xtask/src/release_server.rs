@@ -3,33 +3,103 @@
 //! at its first request in every release up to 1.12.0, and each of these had passed `release verify`, which never started it.
 
 use crate::lsp_replay::{Lsp, file_uri};
-use serde_json::Value;
+use serde_json::{Value, json};
 use std::path::Path;
 use std::process::Command;
 use std::time::{Duration, Instant};
 
-/// What the editor opens: something to evaluate, and an error.
-const TEXT: &str =
-    "def Smoke.asked : Nat := 6 * 7\n\n#eval Smoke.asked\n\n#check slean_smoke_nobodys\n";
+/// What a file that an editor opens asks of the server: to evaluate something, and to say what's wrong.
+const ASKS: &str = "#eval asked\n\n#check slean_smoke_nobodys\n";
 
-/// Starts `server` in `dir` as an editor does, opens the file `name` there, whose text is [`TEXT`], waits until it's told of what
-/// that text evaluates to and of its error, and ends the server, which has to exit well. Each within `limit`; what the server writes to its
+/// What it evaluates.
+const ASKED: &str = "def asked : Nat := 6 * 7\n";
+
+/// An editor's first session by each way to start the server: a file by `lean --server`, and by `lake serve` a module of a package that
+/// imports another one, which has to be built first. Each has a directory of its own in `work`, with a blank and a letter past ASCII in
+/// its name; `started` gives a tool with its argument as the smoke checks start it there. A line for each that went right.
+pub(crate) fn sessions(
+    work: &Path,
+    started: impl Fn(&str, &str, &Path) -> Command,
+) -> Result<Vec<String>, String> {
+    let lakefile = "name = \"served\"\n\n[[lean_lib]]\nname = \"Served\"\n";
+    let file = format!("{ASKED}\n{ASKS}");
+    let module = format!("import Served.Asked\n\n{ASKS}");
+    let ways: [(&str, &str, &str, &[(&str, &str)]); 2] = [
+        (
+            "lean --server (a file with an error, opened)",
+            "lean",
+            "--server",
+            &[("Served.lean", &file)],
+        ),
+        (
+            "lake serve (a module with an error, opened, and what it imports built)",
+            "lake",
+            "serve",
+            &[
+                ("Served.lean", &module),
+                ("Served/Asked.lean", ASKED),
+                ("lakefile.toml", lakefile),
+            ],
+        ),
+    ];
+    let mut right = Vec::new();
+    for (label, tool, argument, files) in ways {
+        let dir = work.join(format!("served by {tool} é"));
+        for (name, text) in files {
+            let file = dir.join(name);
+            std::fs::create_dir_all(file.parent().unwrap_or(&dir))
+                .and_then(|()| std::fs::write(&file, with_its_line_ends(text)))
+                .map_err(|e| format!("{}: {e}", file.display()))?;
+        }
+        let since = Instant::now();
+        let log = work.join(format!("{tool}-server.log"));
+        let limit = Duration::from_secs(300);
+        answers(started(tool, argument, &dir), &dir, files[0], &log, limit)
+            .map_err(|e| format!("smoke `{label}`: {e}"))?;
+        right.push(format!(
+            "ok: {label} ({:.1} s)",
+            since.elapsed().as_secs_f64()
+        ));
+    }
+    Ok(right)
+}
+
+/// `text` as an editor writes it on this system.
+fn with_its_line_ends(text: &str) -> String {
+    match cfg!(windows) {
+        true => text.replace('\n', "\r\n"),
+        false => text.to_string(),
+    }
+}
+
+/// Starts `server` in `dir` as an editor does, opens the file `name` there with the text `text`, waits until it's told of what that
+/// evaluates to and of its error, and ends the server, which has to exit well. Each within `limit`; what the server writes to its
 /// standard error goes to `log`.
-pub(crate) fn answers(
+fn answers(
     server: Command,
     dir: &Path,
-    name: &str,
+    (name, text): (&str, &str),
     log: &Path,
     limit: Duration,
 ) -> Result<(), String> {
-    let file = dir.join(name);
-    std::fs::write(&file, TEXT).map_err(|e| format!("{}: {e}", file.display()))?;
     let mut lsp = Lsp::over(server, Some(log))?;
     let mut heard = Vec::new();
     let mut session = || -> Result<(), String> {
         lsp.initialize(dir, limit)
             .map_err(|e| format!("`initialize`: {e}"))?;
-        lsp.send_version(&file_uri(&file), 1, TEXT)?;
+        // (`once`: what the file imports is built before, as an editor asks for it by "Restart File")
+        lsp.notify(
+            "textDocument/didOpen",
+            json!({
+                "textDocument": {
+                    "uri": file_uri(&dir.join(name)),
+                    "languageId": "lean4",
+                    "version": 1,
+                    "text": with_its_line_ends(text),
+                },
+                "dependencyBuildMode": "once",
+            }),
+        )?;
         let deadline = Instant::now() + limit;
         loop {
             let message = lsp.next(deadline);
@@ -59,7 +129,7 @@ pub(crate) fn answers(
     ))
 }
 
-/// Whether `message` tells the editor of all that [`TEXT`] has to be told of: the number, and the error that names what nobody defined.
+/// Whether `message` tells the editor of all that [`ASKS`] asks for: the number, and the error that names what nobody defined.
 fn says_all(message: &Value) -> bool {
     let of_file = message["method"] == "textDocument/publishDiagnostics";
     let all = message["params"]["diagnostics"].as_array();
@@ -74,7 +144,6 @@ fn says_all(message: &Value) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use serde_json::json;
 
     /// spec 035 FR5: a server that answers passes, and one that ends at its first request, that stays silent about the file, or that ends
     /// with an error doesn't, each with what it said and wrote.
@@ -105,7 +174,8 @@ mod tests {
             let mut server = Command::new("/bin/sh");
             server.arg("-c").arg(script);
             let log = dir.join("log");
-            answers(server, &dir, "A.lean", &log, Duration::from_secs(5))
+            let limit = Duration::from_secs(5);
+            answers(server, &dir, ("A.lean", ASKS), &log, limit)
         };
         // (it takes all that's sent meanwhile, and ends as if by `exit`)
         let end = "sleep 1\n";
