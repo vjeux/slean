@@ -14,8 +14,11 @@ use slean_kernel::limits::STACK_MARGIN;
 use std::cell::Cell;
 
 /// The stacks asked of the system for such a check's thread, in turn: where it refuses one, it may give
-/// a smaller one (`RLIMIT_AS` counts a stack in full, used or not: spec 010 FR21).
-const LARGE: [usize; 4] = [1 << 30, 1 << 29, 1 << 28, 1 << 27];
+/// a smaller one (`RLIMIT_AS` counts a stack in full, used or not: spec 010 FR21). The first is twice what a thread of
+/// Lean's has: for each level that a recursion goes down, slean-kernel takes about what Lean's kernel does or less, and
+/// keeps [`STACK_MARGIN`] free. (Not more than twice: a check that goes ever deeper takes ten times as much memory beside
+/// its stack, until the stack ends it.)
+const LARGE: [usize; 5] = [2 << 30, 1 << 30, 1 << 29, 1 << 28, 1 << 27];
 
 /// The least stack left that a check is made on when the system gives no thread for it.
 const LEAST: usize = 4 << 20;
@@ -51,16 +54,17 @@ pub(crate) fn enough_for(of: &[&Obj], check: impl Fn(&[&Obj]) -> R<Obj> + Sync) 
 }
 
 /// [`enough_for`] with the first of the stacks `sizes` that the system gives, and where it gives none,
-/// with what is left here.
+/// with what is left here. One that's no larger than what the check had here would be no help.
 fn enough_in(sizes: &[usize], of: &[&Obj], check: &(impl Fn(&[&Obj]) -> R<Obj> + Sync)) -> Obj {
-    let start = ticks();
-    match check(of) {
-        Err(e) if matches!(*e, KernelError::OutOfStack) => {}
-        r => return catch(r),
+    let (start, had) = (ticks(), slean_base::stack::left());
+    let r = check(of);
+    let sizes: Vec<usize> = sizes.iter().copied().filter(|&s| s > had).collect();
+    if sizes.is_empty() || !matches!(&r, Err(e) if matches!(**e, KernelError::OutOfStack)) {
+        return catch(r);
     }
     // The check made again counts once.
     set_ticks(start);
-    on_a_thread_of_its_own(sizes, of, check).unwrap_or_else(|| {
+    on_a_thread_of_its_own(&sizes, of, check).unwrap_or_else(|| {
         NO_OTHER.set(true);
         let r = check(of);
         NO_OTHER.set(false);
@@ -184,8 +188,8 @@ mod tests {
 
     /// spec 014 FR94: a check is made on its own thread where that has room for it; else on one with the
     /// first large stack that the system gives; else, where it gives no thread at all, on its own thread
-    /// with what is left; and only there, or out of the large one, is it out of stack. Made twice, it
-    /// counts once.
+    /// with what is left; and only there, or out of the large one, or of one that no other is larger than,
+    /// is it out of stack. Made twice, it counts once.
     #[test]
     fn a_check_is_made_where_there_is_stack_for_it() {
         use Made::*;
@@ -199,6 +203,10 @@ mod tests {
         assert_eq!(
             made(256, &[large], &[Elsewhere]),
             (vec![Here, Elsewhere], true, 5)
+        );
+        assert_eq!(
+            made(256, &[large / 2], &[Elsewhere]),
+            (vec![Here], false, 5)
         );
         assert_eq!(made(8, &[TOO_LARGE], &any), (vec![AsItIs], true, 5));
         assert_eq!(made(2, &[TOO_LARGE], &any), (vec![], false, 0));

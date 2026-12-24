@@ -47,6 +47,8 @@ pub mod observe;
 /// spec 015 FR55: what a process has opened from files, each opened once.
 pub mod open_cache;
 pub mod os_error;
+/// spec 044 FR48: which modules have a process of their own.
+pub mod own_process;
 pub mod panic;
 pub mod part;
 /// spec 031 FR106: slean-lake's `lake build` plans and their file.

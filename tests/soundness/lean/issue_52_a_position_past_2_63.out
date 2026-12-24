@@ -1,0 +1,11 @@
+exit 1
+true
+"nothing to do"
+issue_52_a_position_past_2_63.lean:92:24: error: Type mismatch
+  not_false
+has type
+  ¬False
+but is expected to have type
+  False
+'boom' depends on axioms: [sorryAx]
+'uses' depends on axioms: [sorryAx]

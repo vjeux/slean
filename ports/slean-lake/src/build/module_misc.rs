@@ -502,6 +502,7 @@ pub fn clear_output_artifacts(m: Obj) -> Result<(), IoError> {
     files.push(crate::build::native_slean::output_file(&md::olean_file(
         m.clone(),
     )));
+    crate::build::native_slean::let_go(&m);
     let cleared = remove_all(&files).and_then(|()| {
         crate::build::native_slean::hide(&m)
             .map_err(|e| IoError::user_error(LString::new(&format!("{e}"))))

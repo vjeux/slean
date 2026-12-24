@@ -426,12 +426,9 @@ fn a_package_pack_s_parts_are_found_through_any_link() {
     let first = read(&dir);
     let again = read(&dir.join("other"));
     assert!(first.len() > 0);
+    let data = |parts: &Parts| parts.get(0).unwrap().fst().as_obj().clone();
     assert!(
-        first
-            .get(0)
-            .unwrap()
-            .as_obj()
-            .ptr_eq(again.get(0).unwrap().as_obj()),
+        data(&first).ptr_eq(&data(&again)),
         "the parts built through the first link"
     );
     slean_lean::env::pack_read::release_open();
@@ -503,6 +500,43 @@ fn a_raised_module_s_parts_are_of_the_pack_of_the_first() {
         "{said}"
     );
     assert!(said.contains(path.to_str().unwrap()), "{said}");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// spec 017 FR82: a pack can have two names, and what a process built of it is kept by the file. An import that finds it by one of
+/// them has it with that name, whatever has become of the other one since; and gets the parts that it lacks from there.
+#[test]
+fn a_pack_of_two_names_is_the_one_that_the_import_found() {
+    use lean_obj::Value as _;
+    let dir = std::env::temp_dir().join(format!("slean-pack-names-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let [one, other] = ["one", "other"].map(|d| dir.join(d));
+    std::fs::create_dir_all(other.join("Init")).unwrap();
+    std::fs::create_dir_all(&one).unwrap();
+    let Some(path) = own_pack(&one, "Init.Coe", "Init/Coe") else {
+        return;
+    };
+    let link = other.join("Init/Coe.slean");
+    std::fs::hard_link(&path, &link).unwrap();
+    let says = |parts: &Parts| -> Vec<String> {
+        let paths = parts.iter().map(|p| p.snd().file_path().to_string());
+        paths.map(|p| p.as_str().to_owned()).collect()
+    };
+    let by = |path: &Path, n: usize| vec![path.to_str().unwrap().to_owned(); n];
+    let first = read_in(&one, "Init.Coe", false, 1);
+    assert_eq!(says(&first), by(&path, 1));
+
+    // The first name is another file's now.
+    let new = dir.join("new");
+    std::fs::copy(&path, &new).unwrap();
+    std::fs::rename(&new, &path).unwrap();
+    let again = read_in(&other, "Init.Coe", false, 1);
+    assert_eq!(says(&again), by(&link, 1));
+    let [a, b] = [&first, &again].map(|p| p.get(0).unwrap().fst().as_obj().clone());
+    assert!(a.ptr_eq(&b), "built once");
+    let whole = slean_lean::env::pack_read::whole(&name("Init.Coe"), &again, usize::MAX);
+    let whole = whole.expect("the file is there").expect("from a pack");
+    assert_eq!(says(&whole), by(&link, 3));
     let _ = std::fs::remove_dir_all(&dir);
 }
 

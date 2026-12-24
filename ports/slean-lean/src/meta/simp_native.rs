@@ -107,12 +107,8 @@ pub(crate) struct SimpSeed {
     used: Vec<OriginRef>,
     /// Under `diagnostics`, what the call recorded for the counters (`modifyDiag`).
     diag: Option<SeedDiag>,
-    /// Under a `trace.Meta.Tactic.simp.*` class, the messages the call traced, in order, each
-    /// with where it was traced.
-    trace: Option<Vec<(slean_meta_arena::simp::SimpTrace, TraceAt)>>,
-    /// Whether a trace option is set (`Options.hasTrace`): the type class searches are Lean's, as
-    /// outside simp (spec 023 FR83), and trace as Lean's do.
-    has_trace: bool,
+    /// What was traced on its way into Lean's trace ([`foreign::flush_trace`]).
+    replay: super::traced::Replay,
     /// `tactic.skipAssignedInstances`
     skip_assigned_instances: bool,
     /// `backward.defeqAttrib.useBackward`
@@ -457,11 +453,8 @@ impl SimpHost for MetaCtx<'_> {
         let name = chk.ctx.name_obj(&chk.st, n);
         let thm = Name::str(name, lean_obj::LString::new("congr_simp"));
         if !crate::env::environment::contains_on_branch(&chk.ctx.env, &thm) {
-            // `mkCongrSimpForConst?` runs its reserved name's action here. Once run, a theorem it
-            // did not make is `none` (`inferType` throws, caught), as is one whose action threw.
-            if foreign::congr_realized(&thm) {
-                return Ok(None);
-            }
+            // `mkCongrSimpForConst?` runs its reserved name's action here. A theorem it did not make is `none`
+            // (`inferType` throws, caught), as is one whose action threw.
             foreign::realize_here(chk, &foreign::Realize::CongrSimp(thm.clone()))?;
             if !crate::env::environment::contains_on_branch(&chk.ctx.env, &thm) {
                 return Ok(None);
@@ -636,20 +629,6 @@ impl SimpHost for MetaCtx<'_> {
         seed(chk).record_used(o);
     }
 
-    fn simp_trace(
-        chk: &mut slean_meta_arena::Checker<'_, Self>,
-        ev: slean_meta_arena::simp::SimpTrace,
-    ) {
-        use slean_meta_arena::ArenaCtx as _;
-        let at = TraceAt {
-            locals: chk.ctx.mctx().open_locals().to_vec(),
-            mvars: chk.ctx.arena.created_mvar_indices().len(),
-        };
-        if let Some(t) = &mut seed(chk).trace {
-            t.push((ev, at));
-        }
-    }
-
     fn simp_throw(
         chk: &mut slean_meta_arena::Checker<'_, Self>,
         what: slean_meta_arena::simp::SimpThrow,
@@ -755,23 +734,16 @@ impl SimpHost for MetaCtx<'_> {
         chk: &mut slean_meta_arena::Checker<'_, Self>,
         ty: ExprId,
     ) -> slean_meta_arena::R<Option<ExprId>> {
-        // At the current position: under the engine's binders, their local context and local
-        // instances. Meta's `trySynthInstance` answers under a trace option (its search traces
-        // as Lean's), and where the native search declines, from the state
-        // before the native search and with its heartbeats taken back.
-        if seed(chk).has_trace {
-            return match foreign::synth_instance(chk, ty)? {
-                Some(r) => Ok(r),
-                None => slean_meta_arena::decline(
-                    "simp: Lean's type class search on a term it cannot take",
-                ),
-            };
-        }
+        // At the current position: under the engine's binders, their local context and local instances. Where the native
+        // search declines Meta's `trySynthInstance` answers, from the state before it and with its heartbeats taken back, and
+        // what the native one traced is gone.
         let cp = chk.ctx.arena.checkpoint();
+        let traced = chk.ctx.trace.len();
         let heartbeats = slean_leanobj::abi::heartbeats();
         match synth_shadow::synth_instance_outside(chk, ty) {
             Err(e) if !matches!(*e, slean_meta_arena::Stop::Lean { .. }) => {
                 chk.ctx.arena.rollback(cp);
+                chk.ctx.trace.truncate(traced);
                 slean_leanobj::abi::set_heartbeats(heartbeats);
                 match foreign::synth_instance(chk, ty)? {
                     Some(r) => Ok(r),
@@ -1101,11 +1073,12 @@ pub(crate) enum Op {
     Simproc(slean_meta_arena::simp::simproc::OwnSimproc),
     /// Such a `DSimproc`.
     DSimproc(slean_meta_arena::simp::simproc::OwnSimproc),
-    /// `Simp.rewrite? e s erased tag rflOnly`: the tree `s`, the erased set `erased` (`tag` names
-    /// only debug traces).
+    /// `Simp.rewrite? e s erased tag rflOnly`: the tree `s`, the erased set `erased` and `tag`, which
+    /// debug traces say.
     Rewrite {
         tree: Obj,
         erased: Obj,
+        tag: String,
         rfl_only: bool,
     },
 }
@@ -1138,8 +1111,6 @@ pub(crate) struct Promoted {
     used: Vec<Origin>,
     /// Under `diagnostics`, what the call adds to Meta's and the simp state's counters.
     diag: Option<Box<Diag>>,
-    /// Under simp's trace classes, the messages the call traced.
-    traces: Option<Box<Traces>>,
     num_steps: u64,
     /// The reads the engine noted for an enclosing type class search's cache entry.
     reads: u8,
@@ -1151,56 +1122,13 @@ pub(crate) struct Promoted {
     exponent: Option<slean_term::Natural>,
 }
 
-/// The messages a promoted call traced, each with its class, and the context they print in: the
-/// metavariables the run made, and the variables of the binders the run was under.
-struct Traces {
-    nodes: Vec<TraceNode>,
-    /// The metavariables the run made, in order.
-    mvars: Vec<synth_shadow::TraceMVar>,
-    /// The engine's binders' variables the messages' contexts hold, by their numbers.
-    locals: FxHashMap<u32, TraceLocal>,
-}
-
-/// A variable of the engine's binders, declared in a message's local context.
-struct TraceLocal {
-    id: lean_types::lean::expr::FVarId,
-    name: Name,
-    ty: Expr,
-    value: Option<Expr>,
-    bi: lean_types::lean::expr::BinderInfo,
-}
-
-/// Where a message was traced: the engine's binders open (their variables' numbers, outermost
-/// first) and how many metavariables the run had made (Lean's message keeps the contexts of
-/// that moment: a variable of a binder closed since, or a later metavariable of the same name,
-/// is not there).
-#[derive(Clone)]
-struct TraceAt {
-    locals: Vec<u32>,
-    mvars: usize,
-}
-
-/// A traced message, or a trace node and the messages traced under it.
-enum TraceNode {
-    /// `trace[cls] msg`
-    Msg(Name, lean_types::lean::message::MessageData, TraceAt),
-    /// `discharge?'`'s `withTraceNode `Meta.Tactic.simp.discharge`: its message, where it was
-    /// built (after the discharger), its children.
-    Discharge(
-        lean_types::lean::message::MessageData,
-        TraceAt,
-        Vec<TraceNode>,
-    ),
-}
-
 /// What a run that threw had recorded, as Lean's state holds it when its run throws there (a
 /// `StateRefT` keeps what was written before the exception): the theorems it used, its
-/// diagnostics, its traces and its step count. `checkLoops` reads the used theorems after the
+/// diagnostics and its step count. `checkLoops` reads the used theorems after the
 /// exception it catches, `Simp.main`'s `reportDiag` the diagnostics.
 struct Thrown {
     used: Vec<Origin>,
     diag: Option<Box<Diag>>,
-    traces: Option<Box<Traces>>,
     num_steps: u64,
 }
 
@@ -1286,17 +1214,28 @@ fn run_op(
         Op::Rewrite {
             tree,
             erased,
+            tag,
             rfl_only,
         } => {
             seed(chk).extra_tree = Some((tree.clone(), erased.clone()));
-            engine::rewrite_extra(chk, s, id, *rfl_only).map(Answer::OptResult)
+            engine::rewrite_extra(chk, s, id, tag, *rfl_only).map(Answer::OptResult)
         }
     }
+}
+
+/// The exception that a closure of the run threw.
+pub(super) fn thrown() -> Option<lean_types::lean::exception::Exception> {
+    foreign::thrown()
 }
 
 /// Forgets the exception a closure of the run threw.
 pub(super) fn forget_thrown() {
     foreign::forget_thrown();
+}
+
+/// `k`, after which the exception a closure of the run threw is the one from before it.
+pub(super) fn keeping_thrown<T>(k: impl FnOnce() -> T) -> T {
+    foreign::keeping_thrown(k)
 }
 
 /// [`promote`] for a `Simp.dsimpMain` call.
@@ -1316,7 +1255,6 @@ fn promote_at(
     // (the environment may have moved on).
     if !foreign::in_closure() {
         foreign::forget_eqns();
-        foreign::forget_congr_realized();
         // spec 044 FR3: a top-level call starts from nothing an unwound call left untaken
         foreign::forget_thrown();
     }
@@ -1330,12 +1268,8 @@ fn promote_at(
                 let Thrown {
                     used,
                     diag,
-                    traces,
                     num_steps,
                 } = *t;
-                if let Some(t) = traces {
-                    replay_traces(sm.meta_m(), *t)?;
-                }
                 apply_records(sm, used, diag, num_steps)?;
             }
             if let Some(ex) = foreign::take_thrown() {
@@ -1418,7 +1352,6 @@ fn apply_answer(
         congr,
         used,
         diag,
-        traces,
         num_steps,
         reads,
         zeta_delta,
@@ -1428,10 +1361,6 @@ fn apply_answer(
         let m = sm.meta_m();
         synth_shadow::record_search_deps(m.inner_mut(), reads)?;
         flush_kept(m)?;
-        // The messages, in the context they were traced in: before the run's assignments.
-        if let Some(t) = traces {
-            replay_traces(m, *t)?;
-        }
         apply_write_back(m, None, write_back);
         for fv in zeta_delta {
             crate::meta::basic_misc::add_zeta_delta_fvar_id(m, fv);
@@ -1581,10 +1510,6 @@ fn run(sm: &mut crate::simp::runtime::SimpM<'_>, e: &Expr, before: Before, entry
     let on = |opt| crate::data::data::options::get(&options, opt);
     use crate::lean_globals::lean::meta::tactic::simp::{main, simp_theorems, simproc};
     let simprocs_on = on(simproc::SIMPROCS.get());
-    let has_trace = {
-        use lean_types::lean::data::options::OptionsApi as _;
-        m.inner().options().has_trace()
-    };
     let skip_assigned_instances =
         on(crate::lean_globals::lean::meta::tactic::util::SKIP_ASSIGNED_INSTANCES.get());
     let use_backward_defeq = on(crate::lean_globals::lean::def_eq_attrib::USE_BACKWARD.get());
@@ -1609,7 +1534,7 @@ fn run(sm: &mut crate::simp::runtime::SimpM<'_>, e: &Expr, before: Before, entry
     let shared = &*shared;
     let mut mctx_new = new_meta_ctx(m, pdec, spare_mctx, shared);
     let diag_on = mctx_new.diag_on;
-    let traces = simp_traces(m.inner());
+    mctx_new.traced = super::traced::asked(m);
     let base_cfg = mctx_new.acfg;
     let meta_cfg = arena_config(&ctx.meta_config().config(), base_cfg);
     let index_cfg = arena_config(&ctx.index_config().config(), base_cfg);
@@ -1644,8 +1569,7 @@ fn run(sm: &mut crate::simp::runtime::SimpM<'_>, e: &Expr, before: Before, entry
         erased: FxHashMap::default(),
         used: Vec::new(),
         diag: diag_on.then(SeedDiag::default),
-        trace: traces_on(&traces).then(Vec::new),
-        has_trace,
+        replay: Default::default(),
         skip_assigned_instances,
         use_backward_defeq,
         use_def_eq_attr,
@@ -1735,7 +1659,6 @@ fn run(sm: &mut crate::simp::runtime::SimpM<'_>, e: &Expr, before: Before, entry
                 s.well_behaved_discharge = well_behaved;
                 s.custom_methods = custom_methods;
                 s.diag = diag_on;
-                s.traces = traces;
                 s.seval = seval;
                 if diag_on {
                     chk.counts = Some(Default::default());
@@ -1749,17 +1672,21 @@ fn run(sm: &mut crate::simp::runtime::SimpM<'_>, e: &Expr, before: Before, entry
                     }
                     Entry::Op(op) => run_op(chk, &mut s, id, op),
                 };
+                let mut threw = None;
+                if let Err(ex) = foreign::flush_trace(chk) {
+                    threw = Some(ex);
+                }
                 // A custom `canUnfold` predicate (`withCanUnfoldPred`), which the engine's
                 // reductions ask as Meta's do, threw: its exception passes on, as in Lean.
-                if let Some(ex) = chk
-                    .ctx
-                    .custom_can_unfold
-                    .as_ref()
-                    .and_then(|cu| cu.error.borrow_mut().take())
-                {
+                let asked = chk.ctx.custom_can_unfold.as_ref();
+                if let Some(ex) = asked.and_then(|cu| cu.error.borrow_mut().take()) {
+                    threw = Some(ex);
+                }
+                if let Some(ex) = threw {
                     foreign::keep_thrown(ex);
                     return Ran::Threw {
-                        why: "a custom canUnfold's exception".to_string(),
+                        why: "a custom canUnfold's exception, or one of a trace's message"
+                            .to_string(),
                         record: thrown_record(chk, &mut s),
                         stop: None,
                     };
@@ -1833,11 +1760,10 @@ fn thrown_record(
     chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
     s: &mut slean_meta_arena::simp::Simp,
 ) -> Option<Box<Thrown>> {
-    let (used, diag, traces) = records(chk, s).ok()?;
+    let (used, diag) = records(chk, s).ok()?;
     Some(Box::new(Thrown {
         used,
         diag,
-        traces,
         num_steps: s.num_steps,
     }))
 }
@@ -1855,9 +1781,7 @@ fn native_stop(
         return None;
     }
     Some(Box::new(NativeEffects {
-        trace: Vec::new(),
-        trace_mvars: Vec::new(),
-        trace_lmvars: Vec::new(),
+        trace: super::traced::Traced::default(),
         diag_counts: Vec::new(),
         diag_instances: Vec::new(),
         synth_pending_failures: std::mem::take(&mut *chk.ctx.diag_synth_pending.borrow_mut()),
@@ -2060,7 +1984,7 @@ fn promoted(
         };
         congr.push((f, lean_types::Option::from_option(t)));
     }
-    let (used, diag, traces) = records(chk, s)?;
+    let (used, diag) = records(chk, s)?;
     Ok(Box::new(Promoted {
         answer,
         write_back,
@@ -2069,7 +1993,6 @@ fn promoted(
         congr,
         used,
         diag,
-        traces,
         num_steps: s.num_steps,
         reads: {
             use slean_meta_arena::ArenaCtx as _;
@@ -2080,12 +2003,12 @@ fn promoted(
     }))
 }
 
-/// The run's records as Lean's: the theorems it used, its diagnostics and its traces.
+/// The run's records as Lean's: the theorems it used and its diagnostics.
 #[allow(clippy::type_complexity)]
 fn records(
     chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
     s: &mut slean_meta_arena::simp::Simp,
-) -> Result<(Vec<Origin>, Option<Box<Diag>>, Option<Box<Traces>>), &'static str> {
+) -> Result<(Vec<Origin>, Option<Box<Diag>>), &'static str> {
     let refs = seed(chk).used.clone();
     let used = origins_of(chk, s, &refs)?;
     let diag = match seed(chk).diag.take() {
@@ -2125,11 +2048,15 @@ fn records(
             }))
         }
     };
-    let traces = match seed(chk).trace.take() {
-        None => None,
-        Some(evs) => Some(Box::new(traced_messages(chk, s, &evs)?)),
-    };
-    Ok((used, diag, traces))
+    Ok((used, diag))
+}
+
+/// The origin that the engine has a number for.
+pub(super) fn origin_at(
+    chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
+    o: OriginRef,
+) -> Origin {
+    seed(chk).origins[o.0 as usize].clone()
 }
 
 /// The origins `refs` name: a local hypothesis's theorem (`simp +contextual`) is `.fvar x` with
@@ -2154,512 +2081,6 @@ fn origins_of(
         }
     }
     Ok(out)
-}
-
-names! {
-    TR_SIMP_REWRITE = "Meta.Tactic.simp.rewrite";
-    TR_SIMP_UNIFY = "Meta.Tactic.simp.unify";
-    TR_SIMP_DISCHARGE = "Meta.Tactic.simp.discharge";
-    TR_SIMP_CONGR = "Meta.Tactic.simp.congr";
-    TR_SIMP_BACKWARD_DEFEQ = "Meta.Tactic.simp.backwardDefEq";
-    TR_SIMP_HEADS = "Meta.Tactic.simp.heads";
-    TR_SIMP_GROUND = "Meta.Tactic.simp.ground";
-    TR_CONGR_THM = "congr.thm";
-}
-
-/// The `trace.Meta.Tactic.simp.*` classes enabled (`isTracingEnabledFor`), whose messages the
-/// engine records.
-fn simp_traces(c: &crate::core::rt::core_m::CoreM<'_>) -> slean_meta_arena::simp::SimpTraces {
-    use crate::core::rt::trace::is_tracing_enabled_for as on;
-    slean_meta_arena::simp::SimpTraces {
-        rewrite: on(c, TR_SIMP_REWRITE.get()),
-        unify: on(c, TR_SIMP_UNIFY.get()),
-        discharge: on(c, TR_SIMP_DISCHARGE.get()),
-        congr: on(c, TR_SIMP_CONGR.get()),
-        backward_defeq: on(c, TR_SIMP_BACKWARD_DEFEQ.get()),
-        heads: on(c, TR_SIMP_HEADS.get()),
-        ground: on(c, TR_SIMP_GROUND.get()),
-        congr_thm: on(c, TR_CONGR_THM.get()),
-    }
-}
-
-/// Whether any class of `t` is enabled.
-fn traces_on(t: &slean_meta_arena::simp::SimpTraces) -> bool {
-    t.rewrite
-        || t.unify
-        || t.discharge
-        || t.congr
-        || t.backward_defeq
-        || t.heads
-        || t.ground
-        || t.congr_thm
-}
-
-/// The messages `evs` the run traced, as Lean's simp builds them (Simp/Rewrite.lean, Main.lean,
-/// Types.lean), their terms as they were recorded, with the context they print in.
-fn traced_messages(
-    chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
-    s: &slean_meta_arena::simp::Simp,
-    evs: &[(slean_meta_arena::simp::SimpTrace, TraceAt)],
-) -> Result<Traces, &'static str> {
-    use crate::core::rt::message::{indent_expr, of_expr, of_format, of_name, of_text_string};
-    use crate::m;
-    use slean_meta_arena::simp::{DischargeOutcome as D, SimpTrace as T, TracedOrigin};
-    let mut tr = TraceEnc {
-        memo: FxHashMap::default(),
-        roots: Vec::new(),
-    };
-    // The messages of each open `discharge?'` node, the outermost level first.
-    let mut levels: Vec<Vec<TraceNode>> = vec![Vec::new()];
-    for (ev, at) in evs {
-        for &i in &at.locals {
-            let x = chk.st.mk_fvar(FVarId(i));
-            tr.roots.push(x);
-        }
-        let start = tr.roots.len();
-        let (cls, msg) = match ev.clone() {
-            T::DischargeEnter => {
-                levels.push(Vec::new());
-                continue;
-            }
-            T::DischargeExit {
-                origin,
-                ty,
-                outcome,
-            } => {
-                let o = tr.origin_msg(chk, s, origin)?;
-                let ty = tr.enc(chk, ty);
-                use crate::lean_globals::lean::util::trace::{CHECK_EMOJI, CROSS_EMOJI};
-                let check = || of_text_string(CHECK_EMOJI.get().clone());
-                let cross = || of_text_string(CROSS_EMOJI.get().clone());
-                let msg = match outcome {
-                    D::Proved => m!(o, " discharge ", check(), indent_expr(&ty)),
-                    D::NotProved => m!(o, " discharge ", cross(), indent_expr(&ty)),
-                    D::MaxDepth => m!(o, " discharge ", cross(), " max depth", indent_expr(&ty)),
-                    D::FailedAssign => m!(
-                        o,
-                        " discharge ",
-                        cross(),
-                        " failed to assign proof",
-                        indent_expr(&ty)
-                    ),
-                };
-                let at = with_locals_of(chk, at, &tr.roots[start..]);
-                let children = levels.pop().expect("a discharge node's messages");
-                let Some(parent) = levels.last_mut() else {
-                    return Err("promotion: a discharge trace node without its start");
-                };
-                parent.push(TraceNode::Discharge(msg, at, children));
-                continue;
-            }
-            T::Rewrite { thm, e, rhs } => {
-                let t = tr.thm_msg(chk, s, &thm)?;
-                let (e, rhs) = (tr.enc(chk, e), tr.enc(chk, rhs));
-                let msg = m!(t, ":", indent_expr(&e), "\n==>", indent_expr(&rhs));
-                (TR_SIMP_REWRITE.get(), msg)
-            }
-            T::PermRejected { thm, e, rhs } => {
-                let t = tr.thm_msg(chk, s, &thm)?;
-                let (e, rhs) = (tr.enc(chk, e), tr.enc(chk, rhs));
-                let msg = m!(t, ", perm rejected ", of_expr(&e), " ==> ", of_expr(&rhs));
-                (TR_SIMP_REWRITE.get(), msg)
-            }
-            T::UnassignedProof { thm } => {
-                let t = tr.thm_msg(chk, s, &thm)?;
-                let msg = m!(t, ", has unassigned metavariables after unification");
-                (TR_SIMP_REWRITE.get(), msg)
-            }
-            T::UnassignedResult { thm } => {
-                let t = tr.thm_msg(chk, s, &thm)?;
-                let msg = m!(t, ", resulting expression has unassigned metavariables");
-                (TR_SIMP_REWRITE.get(), msg)
-            }
-            T::Unfold { f, e, e2 } => {
-                let (f, e, e2) = (tr.enc(chk, f), tr.enc(chk, e), tr.enc(chk, e2));
-                let msg = m!(
-                    "unfold ",
-                    crate::pp::pretty_printer::entries5::of_const(f),
-                    ", ",
-                    of_expr(&e),
-                    " ==> ",
-                    of_expr(&e2)
-                );
-                (TR_SIMP_REWRITE.get(), msg)
-            }
-            T::Unify { thm, lhs, e } => {
-                let t = tr.thm_msg(chk, s, &thm)?;
-                let (lhs, e) = (tr.enc(chk, lhs), tr.enc(chk, e));
-                let msg = m!(
-                    t,
-                    ", failed to unify",
-                    indent_expr(&lhs),
-                    "\nwith",
-                    indent_expr(&e)
-                );
-                (TR_SIMP_UNIFY.get(), msg)
-            }
-            T::InstanceNotDefEq { origin, ty, val, x } => {
-                let o = tr.origin_msg(chk, s, origin)?;
-                let (ty, val, x) = (tr.enc(chk, ty), tr.enc(chk, val), tr.enc(chk, x));
-                let msg = m!(
-                    o,
-                    ", failed to assign instance",
-                    indent_expr(&ty),
-                    "\nsynthesized value",
-                    indent_expr(&val),
-                    "\nis not definitionally equal to",
-                    indent_expr(&x)
-                );
-                (TR_SIMP_DISCHARGE.get(), msg)
-            }
-            T::InstanceFailed { origin, ty } => {
-                let o = tr.origin_msg(chk, s, origin)?;
-                let ty = tr.enc(chk, ty);
-                let msg = m!(o, ", failed to synthesize instance", indent_expr(&ty));
-                (TR_SIMP_DISCHARGE.get(), msg)
-            }
-            T::DischargeRfl { e } => {
-                let e = tr.enc(chk, e);
-                (
-                    TR_SIMP_DISCHARGE.get(),
-                    m!("Discharging with rfl: ", of_expr(&e)),
-                )
-            }
-            T::BackwardDefEq { origin, e } => {
-                let o = tr.origin_msg(chk, s, TracedOrigin::Simp(origin))?;
-                let e = tr.enc(chk, e);
-                let msg = m!(
-                    "used `[backward_defeq]` theorem ",
-                    o,
-                    " to rewrite",
-                    indent_expr(&e)
-                );
-                (TR_SIMP_BACKWARD_DEFEQ.get(), msg)
-            }
-            T::CongrThmGlobal { thm } => {
-                let thm = tr.enc(chk, thm);
-                let msg = m!("used global `", of_expr(&thm), "`");
-                (TR_CONGR_THM.get(), msg)
-            }
-            T::CongrThmArgKinds { decl } => {
-                let n = chk.ctx.name_obj(&chk.st, decl);
-                let msg = m!(
-                    "argKind mismatch while generating congr_simp theorem for `",
-                    of_name(&n),
-                    "`"
-                );
-                (TR_CONGR_THM.get(), msg)
-            }
-            T::GroundUnfolded { e, r } => {
-                let (e, r) = (tr.enc(chk, e), tr.enc(chk, r));
-                let msg = m!("unfolded, ", of_expr(&e), " => ", of_expr(&r));
-                (TR_SIMP_GROUND.get(), msg)
-            }
-            T::GroundDelta { e, e2 } => {
-                let (e, e2) = (tr.enc(chk, e), tr.enc(chk, e2));
-                let msg = m!("delta, ", of_expr(&e), " => ", of_expr(&e2));
-                (TR_SIMP_GROUND.get(), msg)
-            }
-            T::Heads { e } => {
-                let e = tr.enc(chk, e);
-                let h = crate::core::head_index::to_head_index(e);
-                let msg = of_format(
-                    ::lean_types::lean::head_index::lean_inst_repr_head_index_repr::<
-                        crate::data::derive_rt::Rt,
-                    >(h, &lean_obj::Nat::small(0)),
-                );
-                (TR_SIMP_HEADS.get(), msg)
-            }
-            T::CongrHypothesisFailed { name, h_ty } => {
-                let n = chk.ctx.name_obj(&chk.st, name);
-                let h_ty = tr.enc(chk, h_ty);
-                let msg = m!(
-                    "processCongrHypothesis ",
-                    of_name(&n),
-                    " failed ",
-                    of_expr(&h_ty)
-                );
-                (TR_SIMP_CONGR.get(), msg)
-            }
-            T::CongrNotModified { name } => {
-                let n = chk.ctx.name_obj(&chk.st, name);
-                (TR_SIMP_CONGR.get(), m!(of_name(&n), " not modified"))
-            }
-            T::CongrSynthesizeArgsFailed { name } => {
-                let n = chk.ctx.name_obj(&chk.st, name);
-                (
-                    TR_SIMP_CONGR.get(),
-                    m!(of_name(&n), " synthesizeArgs failed"),
-                )
-            }
-            T::CongrUnassigned { name } => {
-                let n = chk.ctx.name_obj(&chk.st, name);
-                let msg = m!(of_name(&n), " has unassigned metavariables");
-                (TR_SIMP_CONGR.get(), msg)
-            }
-            T::CongrInstanceFailed { cls } => {
-                let cls = tr.enc(chk, cls);
-                let msg = m!("failed to synthesize instance", indent_expr(&cls));
-                (TR_SIMP_CONGR.get(), msg)
-            }
-        };
-        let at = with_locals_of(chk, at, &tr.roots[start..]);
-        levels
-            .last_mut()
-            .expect("the outermost level")
-            .push(TraceNode::Msg(cls.clone(), msg, at));
-    }
-    let nodes = match <[_; 1]>::try_from(levels) {
-        Ok([nodes]) => nodes,
-        Err(_) => return Err("promotion: a discharge trace node without its end"),
-    };
-    let TraceEnc { mut memo, roots } = tr;
-    // The variables of the engine's binders the messages print, with those their declarations
-    // name, in the order the engine opened them.
-    let locals = local_decls_of(chk, roots)
-        .into_iter()
-        .map(|(i, d)| {
-            let local = TraceLocal {
-                id: synth_shadow::trace_fvar_id(i),
-                name: chk.ctx.name_obj(&chk.st, d.name),
-                ty: encode_trace_expr(chk, d.ty, &mut memo),
-                value: d.value.map(|v| encode_trace_expr(chk, v, &mut memo)),
-                bi: slean_leanobj::form::binder_info_obj(d.bi),
-            };
-            (i, local)
-        })
-        .collect();
-    Ok(Traces {
-        nodes,
-        mvars: synth_shadow::encode_trace_mvars(chk),
-        locals,
-    })
-}
-
-/// The encoding of a traced call's messages: their terms as recorded (`encode_trace_expr`), and
-/// every term encoded, whose variables of the engine's binders the messages' contexts declare.
-struct TraceEnc {
-    memo: FxHashMap<ExprId, Expr>,
-    roots: Vec<ExprId>,
-}
-
-impl TraceEnc {
-    /// `x` encoded as recorded.
-    fn enc(&mut self, chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>, x: ExprId) -> Expr {
-        self.roots.push(x);
-        encode_trace_expr(chk, x, &mut self.memo)
-    }
-
-    /// The origin `o`: a local hypothesis's (`simp +contextual`) is its variable, declared where
-    /// the message prints it.
-    fn origin(
-        &mut self,
-        chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
-        s: &slean_meta_arena::simp::Simp,
-        o: OriginRef,
-    ) -> Result<Origin, &'static str> {
-        use lean_types::lean::meta::tactic::simp::simp_theorems::OriginApi as _;
-        if o.0 & slean_meta_arena::simp::LOCAL_ORIGIN != 0
-            && let Some(x) = s.local_origin_fvar(o)
-            && let slean_term::ExprView::FVar(FVarId(i)) = chk.st.expr_view(x)
-        {
-            self.roots.push(x);
-            return Ok(Origin::fvar(synth_shadow::trace_fvar_id(i)));
-        }
-        origins_of(chk, s, &[o]).map(|mut v| v.remove(0))
-    }
-
-    /// `ppOrigin` of `o`.
-    fn origin_msg(
-        &mut self,
-        chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
-        s: &slean_meta_arena::simp::Simp,
-        o: slean_meta_arena::simp::TracedOrigin,
-    ) -> Result<lean_types::lean::message::MessageData, &'static str> {
-        use lean_types::lean::meta::tactic::simp::simp_theorems::OriginApi as _;
-        let o = match o {
-            slean_meta_arena::simp::TracedOrigin::Simp(r) => self.origin(chk, s, r)?,
-            slean_meta_arena::simp::TracedOrigin::Decl(n) => {
-                Origin::decl(chk.ctx.name_obj(&chk.st, n), true, false)
-            }
-        };
-        Ok(crate::simp::simp_theorems::pp_origin(&o))
-    }
-
-    /// `ppSimpTheorem` of `t`: `ppOrigin s.origin`, `:{s.priority}`, `:perm`.
-    fn thm_msg(
-        &mut self,
-        chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
-        s: &slean_meta_arena::simp::Simp,
-        t: &slean_meta_arena::simp::TracedThm,
-    ) -> Result<lean_types::lean::message::MessageData, &'static str> {
-        use crate::m;
-        let o = self.origin(chk, s, t.origin)?;
-        let perm = if t.perm { ":perm" } else { "" };
-        let prio = match &t.priority {
-            slean_meta_arena::Priority::Word(p) => p.to_string(),
-            slean_meta_arena::Priority::Big(p) => p.to_string(),
-        };
-        let prio = crate::core::rt::message::of_text(&prio);
-        Ok(m!(
-            crate::simp::simp_theorems::pp_origin(&o),
-            m!(":", prio),
-            perm
-        ))
-    }
-}
-
-/// The variables of the engine's binders in `roots`, with those their declarations name, by
-/// their numbers (the order the engine opened them).
-fn local_decls_of(
-    chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
-    roots: Vec<ExprId>,
-) -> std::collections::BTreeMap<u32, slean_kernel::error::LocalDecl> {
-    let mut locals = std::collections::BTreeMap::new();
-    let mut walk: Walk = Walk::over(&roots);
-    while let Some(x) = walk.next(&chk.st, |_, n| n.has_fvar()) {
-        if let slean_term::ExprView::FVar(FVarId(i)) = chk.st.expr_view(x)
-            && i & (FOREIGN_FVAR | slean_meta_arena::synth::TC_FVAR) == 0
-            && let std::collections::btree_map::Entry::Vacant(v) = locals.entry(i)
-            && let Some(d) = chk.local_decl(x)
-        {
-            walk.also(d.ty);
-            if let Some(v) = d.value {
-                walk.also(v);
-            }
-            v.insert(d);
-        }
-    }
-    locals
-}
-
-/// `at` with the engine's variables its message's terms `roots` name added (a variable of a
-/// binder `open_locals` does not hold, the engine's telescopes'), in the engine's order.
-fn with_locals_of(
-    chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
-    at: &TraceAt,
-    roots: &[ExprId],
-) -> TraceAt {
-    let mut locals = at.locals.clone();
-    for i in local_decls_of(chk, roots.to_vec()).into_keys() {
-        if !locals.contains(&i) {
-            locals.push(i);
-        }
-    }
-    locals.sort_unstable();
-    TraceAt {
-        locals,
-        mvars: at.mvars,
-    }
-}
-
-/// The messages of `t` traced in Meta's state, each in its context: the run's metavariables made
-/// by then declared, unassigned (Meta's own as they were before the run), and the variables of
-/// the engine's binders open then declared.
-fn replay_traces(m: &mut MetaM<'_>, t: Traces) -> crate::meta::imports::MetaResult<()> {
-    let Traces {
-        nodes,
-        mvars,
-        locals,
-    } = t;
-    let ctx = std::cell::RefCell::new(ReplayCtx {
-        mctx: m.mctx(),
-        lctx: m.lctx().clone(),
-        mvars: mvars.into_iter(),
-        made: 0,
-        locals,
-    });
-    replay_nodes(m, &ctx, nodes)
-}
-
-/// The contexts [`replay_traces`] traces in.
-struct ReplayCtx {
-    /// Meta's metavariable context with the run's metavariables declared so far.
-    mctx: lean_types::lean::metavar_context::MetavarContext,
-    /// Meta's local context.
-    lctx: lean_types::lean::local_context::LocalContext,
-    mvars: std::vec::IntoIter<synth_shadow::TraceMVar>,
-    made: usize,
-    locals: FxHashMap<u32, TraceLocal>,
-}
-
-impl ReplayCtx {
-    /// The contexts of a message traced at `at`.
-    fn at(
-        &mut self,
-        m: &mut MetaM<'_>,
-        at: &TraceAt,
-    ) -> (
-        lean_types::lean::metavar_context::MetavarContext,
-        lean_types::lean::local_context::LocalContext,
-    ) {
-        if at.mvars > self.made {
-            let more: Vec<_> = self.mvars.by_ref().take(at.mvars - self.made).collect();
-            self.made = at.mvars;
-            let base = self.mctx.clone();
-            self.mctx = m.with_mctx(base, |m| synth_shadow::trace_mctx(m, more, Vec::new()));
-        }
-        let mut lctx = self.lctx.clone();
-        for i in &at.locals {
-            let Some(l) = self.locals.get(i) else {
-                continue;
-            };
-            let kind = lean_types::lean::local_context::LocalDeclKind::Default;
-            lctx = match &l.value {
-                Some(v) => crate::data::vocab::local_context::mk_let_decl(
-                    lctx,
-                    l.id.clone(),
-                    l.name.clone(),
-                    l.ty.clone(),
-                    v.clone(),
-                    false,
-                    kind,
-                ),
-                None => crate::data::vocab::local_context::mk_local_decl(
-                    lctx,
-                    l.id.clone(),
-                    l.name.clone(),
-                    l.ty.clone(),
-                    l.bi,
-                    kind,
-                ),
-            };
-        }
-        (self.mctx.clone(), lctx)
-    }
-}
-
-/// `nodes` traced in order, each in its contexts, a node's children under it.
-fn replay_nodes(
-    m: &mut MetaM<'_>,
-    ctx: &std::cell::RefCell<ReplayCtx>,
-    nodes: Vec<TraceNode>,
-) -> crate::meta::imports::MetaResult<()> {
-    use crate::core::rt::trace::{TraceM as _, add_trace, default_trace_result, with_trace_node};
-    for n in nodes {
-        match n {
-            TraceNode::Msg(cls, msg, at) => {
-                let (mctx, lctx) = ctx.borrow_mut().at(m, &at);
-                m.with_mctx(mctx, |m| m.with_lctx(lctx, |m| add_trace(m, &cls, msg)))?;
-            }
-            TraceNode::Discharge(msg, at, children) => {
-                // The node's message is built after its children, in the contexts of then.
-                with_trace_node(
-                    m,
-                    TR_SIMP_DISCHARGE.get(),
-                    default_trace_result,
-                    |m, _: &Result<(), _>| {
-                        let (mctx, lctx) = ctx.borrow_mut().at(m, &at);
-                        m.with_mctx(mctx, |m| m.with_lctx(lctx, |m| m.add_message_context(msg)))
-                    },
-                    |m| replay_nodes(m, ctx, children),
-                    true,
-                    "",
-                )?;
-            }
-        }
-    }
-    Ok(())
 }
 
 /// Equation theorems as `simpMatchCore` and `sevalGround` make them simp theorems: `.decl eqn`, the

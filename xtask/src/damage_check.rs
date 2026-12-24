@@ -803,7 +803,7 @@ impl Check {
         Ok(())
     }
 
-    /// A snapshot of `lean --incr-save`, damaged: the file elaborates whole.
+    /// A snapshot of `lean --incr-save`, damaged: the run ends with an error, unless the harm is none.
     fn snapshot(&self, report: &mut Report) -> Result<(), String> {
         let base = self.out.join("snapshot");
         let _ = std::fs::remove_dir_all(&base);
@@ -856,9 +856,14 @@ impl Check {
                 .into_owned();
             (format!("{name} {h:?}"), end)
         });
-        // (a damaged snapshot is none: the file's own answer)
+        // (spec 043 FR8: a damaged region is an error, always: its seal tells every change. The list of modules is one where
+        // it can't be read, or names a file that isn't there)
         for (what, end) in &ends {
-            if end.bad().is_none() && *end != End::Exit(0, right.clone()) {
+            let words = ["failed to ", "Tried to read file 'S.incr.deps'"];
+            let is_error =
+                matches!(end, End::Exit(1, said) if words.iter().any(|w| said.starts_with(w)));
+            let is_none = *end == End::Exit(0, right.clone()) && what.starts_with("S.incr.deps ");
+            if end.bad().is_none() && !is_error && !is_none {
                 report.wrong.push(format!("snapshot: {what}: {end:?}"));
             }
         }

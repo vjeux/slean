@@ -1,0 +1,5 @@
+a term: deep recursion
+a constant: deep recursion
+a constant, in a declaration: deterministic timeout
+a function applied to itself: deterministic timeout
+another one each time: deterministic timeout

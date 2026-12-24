@@ -54,6 +54,8 @@ pub struct Unit {
         usize,
         cranelift_codegen::isa::unwind::winx64::UnwindInfo,
     )>,
+    /// What the code of the functions defined takes the address of ([`by_address`]).
+    pub(super) by_address: crate::code::FxSet<ir::UserExternalName>,
     /// Variables holding this module's string and big-number literals, by contents: built once,
     /// persistent ([`define_literal_init`]), as the interpreter uses the IR's own literal objects
     /// and allocates nothing for them.
@@ -866,10 +868,14 @@ fn compile_module(
 ) -> Result<Stats, String> {
     let plan = order.plan(&*env, &info)?;
     let isa = super::host_isa(true)?;
+    // spec 015 FR103 (a shim gives every function to whoever asks; a Mac's linker goes by symbols, and its objects stay as they are)
+    let apart = executable && !is_for_windows(&*isa);
     let mut builder = ObjectBuilder::new(isa, info.name.to_string(), default_libcall_names())
         .map_err(|e| e.to_string())?;
     // The `.eh_frame` is written by `write_eh_frame`, with PC-relative function addresses.
     builder.unwind_info(false);
+    builder.per_function_section(apart);
+    builder.per_data_object_section(apart);
     let module = ObjectModule::new(builder);
     let mut jit = Jit {
         ctx: module.make_context(),
@@ -884,6 +890,7 @@ fn compile_module(
             lits_once: None,
             unwind: Vec::new(),
             win_unwind: Vec::new(),
+            by_address: Default::default(),
         })),
         fctx: FunctionBuilderContext::new(),
         env: env.clone(),
@@ -1219,6 +1226,9 @@ fn compile_module(
     let cie = unit.module.isa().create_systemv_cie();
     let unwind = unit.unwind;
     let win_unwind = unit.win_unwind;
+    if is_for_windows(unit.module.isa()) {
+        has_room(unit.by_address.len()).map_err(|e| format!("{}: {e}", info.name))?;
+    }
     let mut product = unit.module.finish();
     // spec 015 FR2: the runtime's `lean_add_heartbeats`, which Lean's runtime lacks, weakly:
     // null there, where the object's helper charges one heartbeat at a time.
@@ -1240,6 +1250,40 @@ fn compile_module(
     slean_base::replace::replace_file(out, &bytes)
         .map_err(|e| format!("{}: {e}", out.display()))?;
     Ok(stats)
+}
+
+/// The functions and constants whose address the machine code of `ctx` reads from memory. An object for Windows has that of each
+/// in a section of its own (`.refptr.<name>`).
+pub(super) fn by_address(
+    ctx: &cranelift_codegen::Context,
+) -> impl Iterator<Item = ir::UserExternalName> + '_ {
+    use cranelift_codegen::RelocTarget::ExternalName;
+    use cranelift_codegen::binemit::Reloc;
+    let relocs = ctx.compiled_code().map_or(&[][..], |c| c.buffer.relocs());
+    relocs.iter().filter_map(|r| match (&r.kind, &r.target) {
+        (Reloc::X86GOTPCRel4, ExternalName(ir::ExternalName::User(of))) => {
+            Some(ctx.func.params.user_named_funcs()[*of].clone())
+        }
+        _ => None,
+    })
+}
+
+/// Whether `isa`'s objects are for Windows.
+fn is_for_windows(isa: &dyn cranelift_codegen::isa::TargetIsa) -> bool {
+    isa.default_call_conv() == cranelift_codegen::isa::CallConv::WindowsFastcall
+}
+
+/// spec 015 FR103: whether an object for Windows can say how many sections it has, with one for each of `by_address` functions and
+/// constants ([`by_address`]) beside its few others (its own, and one for each function that Cranelift calls by itself). It counts to
+/// 65,279, and what writes it cuts a larger number off without a word.
+fn has_room(by_address: usize) -> Result<(), String> {
+    const MOST: usize = 65_279 - 64;
+    match by_address > MOST {
+        true => Err(format!(
+            "its code takes the addresses of {by_address} functions and constants, and an object for Windows has room for {MOST}"
+        )),
+        false => Ok(()),
+    }
 }
 
 /// Emits COFF `.xdata` (`UNWIND_INFO`) and `.pdata` (`RUNTIME_FUNCTION`) sections for Windows x64
@@ -2236,16 +2280,6 @@ pub(crate) fn unique_tag() -> String {
     format!("{}.{n}", std::process::id())
 }
 
-/// The running executable's Mach-O `LC_UUID` (macOS's build-id: the same for copies of one
-/// build), as hex, read from its file (`object`: no unsafe).
-#[cfg(target_os = "macos")]
-fn exe_build_id() -> Option<String> {
-    use object::Object as _;
-    let data = std::fs::read(std::env::current_exe().ok()?).ok()?;
-    let uuid = object::File::parse(&*data).ok()?.mach_uuid().ok()??;
-    Some(uuid.iter().map(|b| format!("{b:02x}")).collect())
-}
-
 /// The running executable's build identity on Windows: PDB GUID when present, else the digest of
 /// the executable file (identical across copies of one build, spec 035 FR11).
 #[cfg(target_os = "windows")]
@@ -2260,9 +2294,9 @@ fn exe_build_id() -> Option<String> {
     Some(slean_base::hash::hex(&slean_base::hash::digest(&data)))
 }
 
-/// The GNU build-id of the running executable (`NT_GNU_BUILD_ID`), as hex: the same for copies
-/// of one build (`target/slean-toolchain/bin/lean` is a copy of slean).
-#[cfg(target_os = "linux")]
+/// The build id of the running executable ([`slean_os::objects::build_id`]), as hex: the same for copies of one build
+/// (`target/slean-toolchain/bin/lean` is a copy of slean).
+#[cfg(not(target_os = "windows"))]
 fn exe_build_id() -> Option<String> {
     let id = slean_os::objects::build_id()?;
     Some(id.iter().map(|b| format!("{b:02x}")).collect())
@@ -2455,6 +2489,71 @@ mod tests {
             .collect();
         assert!(left.is_empty(), "no link's files left behind: {left:?}");
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// spec 015 FR103: what counts the sections of an object for Windows counts them right, and one with more than such an object
+    /// has room for isn't written.
+    #[test]
+    fn an_object_for_windows_counts_its_sections() {
+        use cranelift_codegen::settings::{self, Configurable as _};
+        use object::read::{Object as _, ObjectSymbol as _};
+        let mut flags = settings::builder();
+        flags.set("is_pic", "true").unwrap();
+        // (the one processor that slean's objects for Windows are for)
+        let Ok(isa) = cranelift_codegen::isa::lookup("x86_64-pc-windows-gnu".parse().unwrap())
+        else {
+            return;
+        };
+        let isa = isa.finish(settings::Flags::new(flags)).unwrap();
+        assert!(is_for_windows(&*isa));
+        let builder = ObjectBuilder::new(isa, "t", default_libcall_names()).unwrap();
+        let mut module = ObjectModule::new(builder);
+        let mut fctx = FunctionBuilderContext::new();
+        let mut taken = crate::code::FxSet::default();
+        // Three functions, each of which takes the addresses of two functions and a constant more than the one before it, and calls
+        // another one.
+        for of in 1..4 {
+            let mut ctx = module.make_context();
+            ctx.func.signature.returns.push(AbiParam::new(types::I64));
+            let id = module
+                .declare_function(&format!("f{of}"), Linkage::Export, &ctx.func.signature)
+                .unwrap();
+            let sig = module.make_signature();
+            let mut b = FunctionBuilder::new(&mut ctx.func, &mut fctx);
+            let entry = b.create_block();
+            b.switch_to_block(entry);
+            b.seal_block(entry);
+            let mut sum = b.ins().iconst(types::I64, 0);
+            for i in 0..2 * of {
+                let other = module.declare_function(&format!("g{i}"), Linkage::Import, &sig);
+                let other = module.declare_func_in_func(other.unwrap(), b.func);
+                let at = b.ins().func_addr(types::I64, other);
+                sum = b.ins().iadd(sum, at);
+            }
+            for i in 0..of {
+                let constant = module.declare_data(&format!("c{i}"), Linkage::Import, true, false);
+                let constant = module.declare_data_in_func(constant.unwrap(), b.func);
+                let at = b.ins().symbol_value(types::I64, constant);
+                sum = b.ins().iadd(sum, at);
+            }
+            let called = module.declare_function("called", Linkage::Import, &sig);
+            let called = module.declare_func_in_func(called.unwrap(), b.func);
+            b.func.dfg.ext_funcs[called].colocated = true;
+            b.ins().call(called, &[]);
+            b.ins().return_(&[sum]);
+            b.finalize(module.target_config());
+            module.define_function(id, &mut ctx).unwrap();
+            taken.extend(by_address(&ctx));
+        }
+        let bytes = module.finish().emit().unwrap();
+        let file = object::File::parse(&*bytes).unwrap();
+        let named: Vec<_> = (file.symbols().filter_map(|s| s.name().ok()))
+            .filter(|n| n.starts_with(".refptr."))
+            .collect();
+        assert_eq!((named.len(), taken.len()), (9, 9), "{named:?}");
+        assert_eq!(has_room(65_000), Ok(()));
+        let why = has_room(70_000).unwrap_err();
+        assert!(why.contains("70000"), "{why}");
     }
 
     /// spec 035 FR7: a Mach-O object's `.eh_frame` gives each FDE's function address as a

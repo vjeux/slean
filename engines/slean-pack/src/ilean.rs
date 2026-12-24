@@ -970,6 +970,12 @@ type HeldCell = Option<std::sync::Arc<Section>>;
 static HELD: slean_base::sync::RwLock<Option<HashMap<std::path::PathBuf, (Version, HeldCell)>>> =
     slean_base::sync::RwLock::new(None);
 
+/// The section of the pack at `pack` is kept no longer ([`crate::install::let_go`]): a large one has the file mapped.
+pub(crate) fn let_go(pack: &std::path::Path) {
+    let mut held = HELD.write().unwrap_or_else(|e| e.into_inner());
+    held.as_mut().map(|held| held.remove(pack));
+}
+
 /// The least `Ilean` section kept mapped rather than read ([`held_of`]): a package pack's.
 const MAPPED_SECTION_MIN: usize = 32 << 20;
 
@@ -1395,6 +1401,9 @@ mod tests {
             big.len()
         );
         assert_eq!(get(&lib.join("A/B.ilean")), Some(big.into_bytes()));
+        // (spec 017 FR77: who takes the pack away has it kept no longer)
+        crate::install::let_go(&package);
+        assert_eq!(std::sync::Arc::strong_count(&section), 1);
         let _ = std::fs::remove_dir_all(d);
     }
 

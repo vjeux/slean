@@ -148,7 +148,7 @@ fn what_a_module_says_is_what_got_in() {
         cases += 1;
     }
     let _ = std::fs::remove_dir_all(&dir);
-    assert_eq!(cases, 14);
+    assert_eq!(cases, 16);
 }
 
 /// spec 014 FR98, FR99: a module with a theorem that the kernel's own terms can't hold, and an axiom in its place for whoever
@@ -1499,6 +1499,21 @@ fn verdicts_are_lean_s(name: &str) {
 fn output_is_lean_s(file: &str) {
     let Some(lean) = lean() else { return };
     assert_eq!(run(&lean, file, &[]), expected(file), "{file}");
+}
+
+/// spec 014 FR101: a chain of successors that has no end ends as in Lean's kernel, `deep recursion` where nothing else bounds
+/// it and `deterministic timeout` where heartbeats do: a term that is the successor of itself, a constant that is, and one
+/// that goes on with another value each time.
+#[test]
+fn a_chain_of_successors_without_an_end_ends() {
+    output_is_lean_s("endless_successors.lean");
+}
+
+/// spec 014 FR88: a part that two terms share is one without a look into it, as in Lean's kernel, which finds it by its
+/// address: a constant that isn't there is the same twice, 30,000 terms deep as well, and another number is another one.
+#[test]
+fn a_part_that_terms_share_is_not_looked_into() {
+    output_is_lean_s("shared_tails.lean");
 }
 
 /// spec 014 FR84, FR29: metadata is part of a term, as in Lean's kernel, which looks through it at the

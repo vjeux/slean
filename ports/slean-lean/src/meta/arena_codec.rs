@@ -336,7 +336,7 @@ enum Fresh {
 /// The arena's terms as Lean's.
 struct Out<'c, 'm, 'a> {
     chk: &'c slean_meta_arena::Checker<'a, MetaCtx<'a>>,
-    /// The objects made so far.
+    /// The objects made so far, but for those of closed terms, which [`ImportedMemo::encoded`] has.
     memo: &'m mut FxHashMap<ExprId, Expr>,
     fresh: Fresh,
     own: Option<&'m mut Own<'c>>,
@@ -700,13 +700,10 @@ fn with_parts(e: &Expr, parts: [Option<Expr>; 3]) -> Expr {
 impl Out<'_, '_, '_> {
     /// The object made for `e` before.
     fn made(&self, e: ExprId) -> Option<Expr> {
-        if let Some(x) = self.memo.get(&e) {
-            return Some(x.clone());
-        }
-        if !is_closed(&self.chk.st, e) {
-            return None;
-        }
-        self.chk.ctx.imported.borrow().encoded.get(&e).cloned()
+        self.memo.get(&e).cloned().or_else(|| {
+            let closed = is_closed(&self.chk.st, e).then(|| self.chk.ctx.imported.borrow());
+            closed?.encoded.get(&e).cloned()
+        })
     }
 
     /// The object for `e`: the question's own, else one that it was decoded from ([`Dec::original`]), else one made before.
@@ -741,14 +738,16 @@ impl<'o, 'c: 'o> Carry<Local<'_>, Objects<'o>> for Out<'c, '_, '_> {
     }
 
     fn found(&mut self, _: &Objects<'o>, e: ExprId, x: Term<'o>) -> Result<(), NoObject> {
-        self.memo.insert(e, x.0.clone());
         if let Some(own) = self.own.as_deref_mut() {
             own.leave(e, x.0);
         }
-        // (a trace's may be without metadata that the term has)
+        // (In one table: they are as many as the terms that a long evaluation goes through. And a trace's may be without metadata
+        // that the term has.)
         if self.fresh != Fresh::Traced && is_closed(&self.chk.st, e) {
             let mut imported = self.chk.ctx.imported.borrow_mut();
             imported.encoded.insert(e, x.0.clone());
+        } else {
+            self.memo.insert(e, x.0.clone());
         }
         Ok(())
     }
@@ -797,12 +796,11 @@ impl<'o, 'c: 'o> Carry<Local<'_>, Objects<'o>> for Out<'c, '_, '_> {
 
     fn fvar(
         &mut self,
-        st: &Local<'_>,
+        _: &Local<'_>,
         g: &mut Objects<'o>,
         _: ExprId,
         FVarId(i): FVarId,
     ) -> Result<ViewOf<Objects<'o>>, NoObject> {
-        use slean_meta_arena::ArenaCtx as _;
         let ctx = &self.chk.ctx;
         let known = |o: &Obj| Name::from_obj(o.clone());
         let n = if i & FOREIGN_FVAR != 0 {
@@ -817,14 +815,12 @@ impl<'o, 'c: 'o> Carry<Local<'_>, Objects<'o>> for Out<'c, '_, '_> {
                     if i == slean_meta_arena::synth::WILD_FVAR {
                         return Some(Name::str(Name::anonymous(), LString::new("__wild__")));
                     }
-                    let idx = ctx.mctx().fvar_ngen.get(&i)?;
-                    let prefix = ctx.name_obj(st, ctx.arena.ngen.prefix);
-                    Some(Name::num(prefix, idx.into()))
+                    synth_shadow::taken_fvar_name(self.chk, i)
                 }),
-                Fresh::Traced => None,
+                Fresh::Traced => synth_shadow::taken_fvar_name(self.chk, i),
             }
         };
-        let traced = || (self.fresh == Fresh::Traced).then(|| synth_shadow::trace_fvar_name(i));
+        let traced = || (self.fresh == Fresh::Traced).then(|| synth_shadow::own_fvar_name(i));
         let n = n.or_else(traced).ok_or(NoObject)?;
         Ok(View::FVar(g.keep(n)))
     }

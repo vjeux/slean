@@ -44,13 +44,12 @@ pub fn rewrite_q(
     tag: &str,
     rfl_only: bool,
 ) -> R<Option<SimpResult>> {
-    // `tag` names only `Debug` traces, which the engine does not make.
-    let _ = tag;
     // A tactic's code (`norm_cast`'s squash step, `Simp.rewrite?`'s callers) is answered by the
     // native engine (spec 027 FR27).
     let op = crate::meta::arena::simp_native::Op::Rewrite {
         tree: s.as_obj().clone(),
         erased: erased.clone(),
+        tag: tag.into(),
         rfl_only,
     };
     let r = exports::native_step::<lean_types::Option<SimpResult>>(m, e, op)?;

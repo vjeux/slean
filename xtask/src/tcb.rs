@@ -183,6 +183,94 @@ pub(crate) fn bring_toolchain(
     Ok(())
 }
 
+/// spec 004 FR82: a toolchain's files as they are, each with its size and when it was written, a link with where it leads. A
+/// check that changes one has whatever runs after it run on another slean than the commit's (Dec 23: `lake-smoke` put another
+/// `lean` there; Dec 24: `lake-precompile-check` put a module of Lean's library there that says `A` is no letter).
+pub(crate) struct Files {
+    toolchain: PathBuf,
+    are: BTreeMap<PathBuf, FileIs>,
+}
+
+type FileIs = (u64, Option<std::time::SystemTime>, Option<PathBuf>);
+
+impl Files {
+    pub(crate) fn of(toolchain: &Path) -> Files {
+        // (a release's library is unpacked where it's first read: before, then, so that this is no change)
+        let library = toolchain.join("lib/lean");
+        let _ = slean_pack::install::open(&library.join(slean_pack::install::CORE));
+        Files {
+            toolchain: toolchain.to_path_buf(),
+            are: files_below(toolchain),
+        }
+    }
+
+    /// An error with the files that are others by now, new ones, or gone, the first of them by name.
+    pub(crate) fn are_the_same(&self) -> Result<(), String> {
+        let now = files_below(&self.toolchain);
+        let all: std::collections::BTreeSet<&PathBuf> = self.are.keys().chain(now.keys()).collect();
+        let mut changed = all.into_iter().filter(|f| self.are.get(*f) != now.get(*f));
+        let Some(first) = changed.next() else {
+            return Ok(());
+        };
+        let what = match (self.are.contains_key(first), now.contains_key(first)) {
+            (false, _) => "is new",
+            (_, false) => "is gone",
+            _ => "is another",
+        };
+        let more = match changed.count() {
+            0 => String::new(),
+            n => format!(", and {n} more"),
+        };
+        Err(format!(
+            "the toolchain {} was changed: {} {what}{more}",
+            self.toolchain.display(),
+            first.display()
+        ))
+    }
+
+    /// Puts the toolchain aside when it was changed, as `<its name>.changed`: its stamp still says whose it is, and the next
+    /// check would take it. (What was changed stays there to be looked at.)
+    pub(crate) fn put_aside_if_changed(&self) -> Result<(), String> {
+        if self.are_the_same().is_ok() {
+            return Ok(());
+        }
+        let mut aside = self.toolchain.clone().into_os_string();
+        aside.push(".changed");
+        let aside = PathBuf::from(aside);
+        crate::corpus::prepare::remove(&aside)?;
+        match std::fs::rename(&self.toolchain, &aside) {
+            Err(e) if e.kind() != std::io::ErrorKind::NotFound => {
+                Err(format!("{}: {e}", self.toolchain.display()))
+            }
+            _ => {
+                eprintln!("the changed toolchain is at {}", aside.display());
+                Ok(())
+            }
+        }
+    }
+}
+
+/// The files below `dir`, by their paths from there.
+fn files_below(dir: &Path) -> BTreeMap<PathBuf, FileIs> {
+    let mut files = BTreeMap::new();
+    let mut left = vec![dir.to_path_buf()];
+    while let Some(at) = left.pop() {
+        for e in std::fs::read_dir(at).into_iter().flatten().flatten() {
+            let (path, Ok(md)) = (e.path(), e.metadata()) else {
+                continue;
+            };
+            if md.is_dir() {
+                left.push(path);
+                continue;
+            }
+            let leads = std::fs::read_link(&path).ok();
+            let rel = path.strip_prefix(dir).unwrap_or(&path).to_path_buf();
+            files.insert(rel, (md.len(), md.modified().ok(), leads));
+        }
+    }
+    files
+}
+
 /// Lean's own sources at `target/lean4`: there already, or linked to the oracle's checkout.
 pub(crate) fn lean_sources(root: &Path) -> Result<(), String> {
     let at = root.join("target/lean4");
@@ -662,6 +750,38 @@ mod tests {
     use std::process::Command;
     use std::time::{Duration, Instant};
 
+    /// spec 004 FR82: a file of the toolchain's that a check wrote, removed or put there is named; one that was only read is no
+    /// change, and neither is another link to it.
+    #[test]
+    fn a_changed_file_of_the_toolchain_s_is_named() {
+        let d = std::env::temp_dir().join(format!("slean-changed-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        let std = d.join("lib/lean/Std");
+        std::fs::create_dir_all(&std).unwrap();
+        for file in ["bin", "lib/lean/Std/A.slean", "lib/lean/Std/B.slean"] {
+            std::fs::write(d.join(file), file).unwrap();
+        }
+        let files = super::Files::of(&d);
+        std::fs::read(std.join("A.slean")).unwrap();
+        std::fs::hard_link(d.join("bin"), d.with_extension("link")).unwrap();
+        std::fs::remove_file(d.with_extension("link")).unwrap();
+        files.are_the_same().unwrap();
+        let says = |what: &str| {
+            let said = files.are_the_same().unwrap_err();
+            assert!(said.ends_with(what), "{said}");
+        };
+        std::fs::write(std.join("A.olean"), "wrong").unwrap();
+        says("lib/lean/Std/A.olean is new");
+        std::fs::write(d.join("bin"), "another").unwrap();
+        says("bin is another, and 1 more");
+        std::fs::write(d.join("bin"), "bin").unwrap();
+        std::fs::remove_file(std.join("A.olean")).unwrap();
+        std::fs::remove_file(std.join("B.slean")).unwrap();
+        // (written again, it's another file, whatever is in it)
+        says("bin is another, and 1 more");
+        std::fs::remove_dir_all(&d).unwrap();
+    }
+
     /// spec 004 FR82: a toolchain of the same sources is taken from another worktree, or from where it's said to be, a
     /// directory or an archive; one of other sources never is.
     #[test]
@@ -711,6 +831,18 @@ mod tests {
             bring(Some(given)).unwrap();
             assert!(made_of(&own(&two), &two, true).is_ok());
         }
+        // One that a check changed is put aside: nobody takes it again, though its stamp is that of these sources.
+        let files = super::Files::of(&own(&two));
+        files.put_aside_if_changed().unwrap();
+        assert!(own(&two).is_dir());
+        std::fs::write(own(&two).join("A.olean"), "wrong").unwrap();
+        files.put_aside_if_changed().unwrap();
+        let aside = own(&two).with_extension("changed");
+        assert!(!own(&two).exists() && aside.join("A.olean").is_file());
+        bring(None).unwrap();
+        assert!(made_of(&own(&two), &two, true).is_err());
+        bring(Some(&made)).unwrap();
+        assert!(made_of(&own(&two), &two, true).is_ok() && !own(&two).join("A.olean").exists());
         std::fs::remove_dir_all(&d).unwrap();
     }
 

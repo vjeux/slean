@@ -14,12 +14,13 @@ use super::Vk;
 use super::value::*;
 use crate::error::R;
 
-/// The variables bound by the types of lambdas and `let`s around the place being read, each with the
-/// number of binders outside its own.
+/// The variables bound by the types of lambdas and `let`s around the place being read, the innermost last.
 #[derive(Default)]
 struct Binders {
-    /// With what [`Binders::now`] was then.
-    vars: SmallVec<[(V, u32, u64); 4]>,
+    vars: SmallVec<[Bound; 4]>,
+    /// How many of them were made before the one that's bound around them: none, nearly always, and then they are found by
+    /// their order (spec 014 FR88: a term can stand under thousands).
+    older: usize,
     /// Which binders these are, among all that were entered.
     now: u64,
     entered: u64,
@@ -27,28 +28,67 @@ struct Binders {
     done: FxHashMap<(V, u32, u64), u64>,
 }
 
+#[derive(Clone, Copy)]
+struct Bound {
+    var: V,
+    /// The number of binders outside its own.
+    outside: u32,
+    /// Which binders are around the body: what [`Binders::now`] is there.
+    now: u64,
+}
+
 impl Binders {
+    /// The innermost of them that was made no later than `v` was.
+    fn last_before(&self, v: V) -> Option<&Bound> {
+        let before = |b: &Bound| b.var.0 <= v.0;
+        match self.older {
+            0 => self
+                .vars
+                .get(self.vars.partition_point(before).wrapping_sub(1)),
+            _ => self.vars.iter().rev().find(|b| before(b)),
+        }
+    }
+
     /// Whether a value made as `v` may name one of them (a value names only variables made before it).
     fn may_be_in(&self, v: V, open: bool) -> bool {
-        open && self.vars.iter().any(|&(x, ..)| x.0 <= v.0)
+        open && self.last_before(v).is_some()
     }
 
     /// The binders whose variables a value made as `v` may name, by the innermost of them ([`Binders::now`]).
     fn around(&self, v: V, open: bool) -> u64 {
-        let named = self.vars.iter().rev().find(|&&(x, ..)| x.0 <= v.0);
-        named.filter(|_| open).map_or(0, |&(.., now)| now)
+        let named = self.last_before(v).filter(|_| open);
+        named.map_or(0, |b| b.now)
     }
 
-    /// Enters a binder of the variable `x`, `outside` binders around it: what [`Binders::leave`] takes.
-    fn enter(&mut self, x: V, outside: u32) -> u64 {
+    /// How many binders are outside of the innermost one that binds the variable `v`, if one does.
+    fn outside(&self, v: V) -> Option<u32> {
+        let binds = |b: &&Bound| b.var == v;
+        let bound = match self.older {
+            0 => self.last_before(v).filter(binds),
+            _ => self.vars.iter().rev().find(binds),
+        };
+        bound.map(|b| b.outside)
+    }
+
+    /// Enters a binder of the variable `var`, `outside` binders around it: what [`Binders::leave`] takes.
+    fn enter(&mut self, var: V, outside: u32) -> u64 {
         self.entered += 1;
-        self.vars.push((x, outside, self.entered));
-        std::mem::replace(&mut self.now, self.entered)
+        self.older += usize::from(self.is_older(var));
+        let now = self.entered;
+        self.vars.push(Bound { var, outside, now });
+        std::mem::replace(&mut self.now, now)
     }
 
     fn leave(&mut self, outer: u64) {
-        self.vars.pop();
+        if let Some(b) = self.vars.pop() {
+            self.older -= usize::from(self.is_older(b.var));
+        }
         self.now = outer;
+    }
+
+    /// Whether `var` was made before the innermost of them.
+    fn is_older(&self, var: V) -> bool {
+        self.vars.last().is_some_and(|b| var.0 < b.var.0)
     }
 }
 
@@ -250,8 +290,8 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
             }
             Tag::Str => return Ok(leaf(STR, na, 0)),
             Tag::FVar => {
-                return Ok(match b.vars.iter().rev().find(|&&(x, ..)| x == v) {
-                    Some(&(_, outside, _)) => leaf(BVAR, u64::from(depth - 1 - outside), 0),
+                return Ok(match b.outside(v) {
+                    Some(outside) => leaf(BVAR, u64::from(depth - 1 - outside), 0),
                     None => leaf(FVAR, na, 0),
                 });
             }
@@ -509,8 +549,21 @@ enum At {
 #[derive(Default)]
 struct Side {
     b: Binders,
-    /// The closures entered: their environment and substitution.
-    closures: Vec<(EnvId, Sub)>,
+    /// The closures entered.
+    closures: Vec<Entered>,
+}
+
+/// A closure whose term is being compared.
+struct Entered {
+    /// Its environment, then that under each number of the term's own binders ([`Vk::by_value`]).
+    envs: SmallVec<[EnvId; 4]>,
+    sub: Sub,
+}
+
+impl Entered {
+    fn env(&self) -> EnvId {
+        self.envs.first().copied().unwrap_or(EnvId::EMPTY)
+    }
 }
 
 /// Comparisons past which the pairs of places found equal are kept: a term's parts are shared, and
@@ -580,7 +633,36 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
             (At::Fixed(..), At::Fixed(..)) if x == y => return Ok(true),
             _ => {}
         }
+        if let Some(v) = self.one_value(x, a)?
+            && let Some(w) = self.one_value(y, b)?
+        {
+            if v == w {
+                return Ok(true);
+            }
+            // (No key is asked for that isn't known: a part's own hash would be read to its end for each closure.)
+            if let (Some(k), Some(l)) = (self.known_key(v), self.known_key(w)) {
+                return Ok(k == l);
+            }
+        }
         self.same_parts(x, a, y, b, depth, seen)
+    }
+
+    /// The key of `v`, if it was asked for before.
+    fn known_key(&self, v: V) -> Option<V> {
+        if !self.node(v).binds {
+            return Some(v);
+        }
+        let k = self.memo(v).key;
+        (!k.is_none()).then_some(k)
+    }
+
+    /// The value at the place `x`, if it's one wherever the same stands: none that names a variable bound around the place.
+    fn one_value(&mut self, x: At, s: &mut Side) -> R<Option<V>> {
+        let v = match x {
+            At::Value(v, 0) => Some(v),
+            _ => self.by_value(x, s)?,
+        };
+        Ok(v.filter(|&v| !s.b.may_be_in(v, self.open(v))))
     }
 
     /// [`Vk::same_at`] of two places by their parts.
@@ -678,7 +760,8 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
             if n.loose_bvar_range() <= d {
                 x = self.fixed(e, self.sub_of(s, i));
             } else if let Shape::BVar(k) = n.shape() {
-                let env = s.closures.get(i as usize).map_or(EnvId::EMPTY, |c| c.0);
+                let env = s.closures.get(i as usize);
+                let env = env.map_or(EnvId::EMPTY, Entered::env);
                 x = At::Value(self.env_get(env, k - d)?, 0);
             }
         }
@@ -697,13 +780,37 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
                 return Ok(x);
             };
             if self.tag(v) == Tag::FVar
-                && let Some(&(_, outside, _)) = s.b.vars.iter().rev().find(|&&(x, ..)| x == v)
+                && let Some(outside) = s.b.outside(v)
             {
                 return Ok(At::Bound(depth - 1 - outside));
             }
             x = At::Value(v, 0);
         }
         Ok(x)
+    }
+
+    /// The value of the part `x` of a closure's term, if it names none of the closure's own binders. All closures that have
+    /// this part have one value there, whatever is around it in each, so that a long term that many of them end in is
+    /// compared once and not in each (spec 014 FR88).
+    fn by_value(&mut self, x: At, s: &mut Side) -> R<Option<V>> {
+        match x {
+            At::Fixed(e, sub) if self.ex(e).is_closed() => {
+                self.eval(e, EnvId::EMPTY, sub).map(Some)
+            }
+            At::Term(e, i, d) if self.is_trimmed(e) && !self.names_first(e, d) => {
+                let Some(c) = s.closures.get_mut(i as usize) else {
+                    return Ok(None);
+                };
+                let mut env = c.envs.get(d as usize).copied();
+                while env.is_none() {
+                    let under = c.envs.last().copied().unwrap_or(EnvId::EMPTY);
+                    c.envs.push(self.push(under, self.w.unread)?);
+                    env = c.envs.get(d as usize).copied();
+                }
+                self.eval(e, env.unwrap_or(EnvId::EMPTY), c.sub).map(Some)
+            }
+            _ => Ok(None),
+        }
     }
 
     /// The place of `e`, whose loose variables are its closure's own binders', under `sub`.
@@ -722,7 +829,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
     }
 
     fn sub_of(&self, s: &Side, i: u32) -> Sub {
-        s.closures.get(i as usize).map_or(Sub::ID, |c| c.1)
+        s.closures.get(i as usize).map_or(Sub::ID, |c| c.sub)
     }
 
     /// What stands at the place `x` ([`Vk::resolve`]d) of `s`.
@@ -770,7 +877,10 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
                     }
                     Tag::Lam | Tag::Pi | Tag::Let => {
                         let i = self.number(s.closures.len())?;
-                        s.closures.push((EnvId::of_field(n.b), Sub(n.c)));
+                        s.closures.push(Entered {
+                            envs: smallvec::smallvec![EnvId::of_field(n.b)],
+                            sub: Sub(n.c),
+                        });
                         x = At::Term(ExprId(n.a), i, 0);
                         ExprId(n.a)
                     }
@@ -809,8 +919,10 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
 #[cfg(test)]
 #[allow(clippy::indexing_slicing)] // tests index what they built
 mod tests {
+    use super::super::terms::ReadBack;
     use super::super::{EnvId, Sub, Vk};
     use super::*;
+    use slean_base::random::Random;
     use slean_term::{BinderInfo, LevelId, LevelsId, NameId, Store, TermsMut};
 
     thread_local! {
@@ -820,6 +932,14 @@ mod tests {
 
     /// Runs `f` on the terms of `make` twice: with their hashes, then with one hash for all of a height.
     fn with<T>(make: impl Fn(&mut slean_term::Builder<'_>) -> T, f: impl Fn(&mut Vk<'_>, T)) {
+        with_store(make, f);
+    }
+
+    /// [`with`] for a checker with terms of its own, or without.
+    fn with_store<const OWN: bool, T>(
+        make: impl Fn(&mut slean_term::Builder<'_>) -> T,
+        f: impl Fn(&mut Vk<'_, OWN>, T),
+    ) {
         for one in [false, true] {
             let store = Store::new();
             let terms = {
@@ -1034,6 +1154,502 @@ mod tests {
                 }
             },
         );
+    }
+
+    /// So many variables stand around a term made at random.
+    const ENV: usize = 5;
+
+    /// The closed terms and those with variables that [`random_value`] makes values of, and what the universe parameter
+    /// `u` in them may stand for.
+    struct Parts {
+        u: NameId,
+        levels: Vec<LevelsId>,
+        leaves: Vec<ExprId>,
+        open: Vec<ExprId>,
+        lam: ExprId,
+        dependent: ExprId,
+        data: [MDataId; 2],
+    }
+
+    /// Two that aren't one to Lean.
+    fn metadata(b: &mut slean_term::Builder<'_>) -> [MDataId; 2] {
+        let c = b.mk_name_str(NameId::ANONYMOUS, "c");
+        [false, true].map(|v| b.intern_mdata(KVMap(vec![(c, DataValue::Bool(v))])))
+    }
+
+    /// A term with [`ENV`] variables around it, and `under` binders of its own.
+    fn random_term(
+        b: &mut slean_term::Builder<'_>,
+        r: &mut Random,
+        size: u32,
+        under: u32,
+    ) -> ExprId {
+        let n = NameId::ANONYMOUS;
+        let part = |b: &mut _, r: &mut _, under| random_term(b, r, size - 1, under);
+        match if size == 0 {
+            r.below(5u32)
+        } else {
+            r.below(13)
+        } {
+            0..=2 => b.mk_bvar(r.below(under + ENV as u32)),
+            3 => b.mk_sort(LevelId::ZERO),
+            4 => {
+                let u = b.mk_name_str(n, "u");
+                let u = b.mk_param(u);
+                let u = (0..r.below(3u32)).fold(u, |l, _| b.mk_succ(l));
+                match r.below(2u32) {
+                    0 => b.mk_sort(u),
+                    _ => {
+                        let (c, u) = (b.mk_name_str(n, "c"), b.intern_levels(&[u]));
+                        b.mk_const(c, u)
+                    }
+                }
+            }
+            5 => {
+                let (t, x) = (part(b, r, under), part(b, r, under + 1));
+                b.mk_lam(n, t, x, BinderInfo::Default)
+            }
+            6 => {
+                let (t, x) = (part(b, r, under), part(b, r, under + 1));
+                b.mk_pi(n, t, x, BinderInfo::Default)
+            }
+            7 => {
+                let (t, v) = (part(b, r, under), part(b, r, under));
+                let x = part(b, r, under + 1);
+                b.mk_let(n, t, v, x, r.below(2u32) == 0)
+            }
+            8 => {
+                let x = part(b, r, under);
+                b.mk_proj(n, r.below(2), x)
+            }
+            9 => {
+                let (m, x) = (metadata(b)[r.below(2usize)], part(b, r, under));
+                b.mk_mdata(m, x)
+            }
+            _ => {
+                let (f, a) = (part(b, r, under), part(b, r, under));
+                b.mk_app(f, a)
+            }
+        }
+    }
+
+    /// A value made at random, in the ways the checker makes them, that may name the variables `scope`.
+    fn random_value(
+        w: &mut Vk<'_, true>,
+        p: &Parts,
+        r: &mut Random,
+        size: u32,
+        scope: &mut Vec<V>,
+    ) -> R<V> {
+        if size == 0 || r.below(8u32) == 0 {
+            let i = r.below(p.leaves.len() + scope.len());
+            return match scope.get(i) {
+                Some(&x) => Ok(x),
+                None => w.eval(p.leaves[i - scope.len()], EnvId::EMPTY, Sub::ID),
+            };
+        }
+        let size = size - 1;
+        match r.below(9u32) {
+            0..=2 => {
+                let mut around = [V::NONE; ENV];
+                for v in &mut around {
+                    *v = random_value(w, p, r, size, scope)?;
+                }
+                let env = w.push_all(EnvId::EMPTY, &around)?;
+                let sub = match p.levels.get(r.below(p.levels.len() + 1)) {
+                    Some(&of) => w.mk_sub(NameId::ANONYMOUS, &[p.u], of)?,
+                    None => Sub::ID,
+                };
+                w.eval(p.open[r.below(p.open.len())], env, sub)
+            }
+            3 | 4 => {
+                let f = random_value(w, p, r, size, scope)?;
+                let n = r.below(3u32) + 1;
+                let args: R<Vec<V>> = (0..n).map(|_| random_value(w, p, r, size, scope)).collect();
+                Ok(w.mk_apps(f, &args?))
+            }
+            5 => {
+                let x = random_value(w, p, r, size, scope)?;
+                if r.below(2u32) == 0 {
+                    return Ok(w.mk_mdata(p.data[r.below(2usize)], x));
+                }
+                Ok(w.mk_proj(NameId::ANONYMOUS, r.below(2), x))
+            }
+            // The type of a lambda.
+            6 | 7 => {
+                let d = random_value(w, p, r, size, scope)?;
+                let (x, t) = w.with_local(d, V::NONE, |w, x| {
+                    scope.push(x);
+                    let t = random_value(w, p, r, size, scope);
+                    scope.pop();
+                    (x, t)
+                });
+                w.bind_pi(&[(p.lam, x, d)], t?)
+            }
+            // The type of a `let`.
+            _ => {
+                let (d, v) = (
+                    random_value(w, p, r, size, scope)?,
+                    random_value(w, p, r, size, scope)?,
+                );
+                let (x, t) = w.with_local(d, v, |w, x| {
+                    scope.push(x);
+                    let t = random_value(w, p, r, size, scope);
+                    scope.pop();
+                    (x, t)
+                });
+                w.bind_lets(&[(p.dependent, x)], t?)
+            }
+        }
+    }
+
+    /// spec 014 FR87, FR88: a value's key is that of the term it stands for, which reading it back tells: values made at random,
+    /// each made a second time with other variables and a third time of its term as it's written, have one key, and those of
+    /// other terms have others.
+    #[test]
+    fn a_value_has_the_key_of_its_term() {
+        for case in 0..400 {
+            with_store(
+                |b| {
+                    let r = &mut Random::of_case(87, case);
+                    let n = NameId::ANONYMOUS;
+                    let [f, c] = ["f", "c"].map(|s| b.mk_name_str(n, s));
+                    let prop = b.mk_sort(LevelId::ZERO);
+                    let u = b.mk_name_str(n, "u");
+                    let of = [b.mk_param(u), LevelId::ZERO, b.mk_succ(LevelId::ZERO)];
+                    let levels = of.map(|l| b.intern_levels(&[l]));
+                    Parts {
+                        u,
+                        levels: levels.to_vec(),
+                        leaves: vec![
+                            prop,
+                            b.mk_sort(of[2]),
+                            b.mk_const(f, LevelsId::EMPTY),
+                            b.mk_const(c, levels[1]),
+                            b.mk_nat_small(7),
+                        ],
+                        open: (0..8).map(|_| random_term(b, r, 4, 0)).collect(),
+                        lam: b.mk_lam(n, prop, prop, BinderInfo::Default),
+                        dependent: b.mk_let(n, prop, prop, prop, false),
+                        data: metadata(b),
+                    }
+                },
+                |w, p| {
+                    let mut key_of: FxHashMap<ExprId, V> = Default::default();
+                    let mut term_of: FxHashMap<V, ExprId> = Default::default();
+                    let mut read = ReadBack::new(Default::default());
+                    for i in 0..12 {
+                        let seed = Random::of_case(case, i).bits();
+                        let make = |w: &mut Vk<'_, true>| {
+                            random_value(w, &p, &mut Random::new(seed), 4, &mut Vec::new())
+                                .expect("a value")
+                        };
+                        let (first, again) = (make(w), make(w));
+                        let term = w.term_of(first, &mut read).expect("a term");
+                        assert_eq!(w.term_of(again, &mut read).ok(), Some(term), "{case} {i}");
+                        let written = w.eval(term, EnvId::EMPTY, Sub::ID).expect("a value");
+                        for v in [first, again, written] {
+                            let k = w.key(v).expect("a key");
+                            assert_eq!(
+                                *key_of.entry(term).or_insert(k),
+                                k,
+                                "{case} {i}: {}",
+                                w.pp(v, 9)
+                            );
+                            assert_eq!(
+                                *term_of.entry(k).or_insert(term),
+                                term,
+                                "{case} {i}: {}",
+                                w.pp(v, 9)
+                            );
+                        }
+                    }
+                },
+            );
+        }
+    }
+
+    /// spec 014 FR88: a term that many closures end in is compared once and not again for each: terms that each hold the one
+    /// before take twice the steps where there are twice as many, not four times, whether the long part is closed, names a
+    /// variable of the closure's environment or stands under a binder of the closure's own. (`simp`'s proof about a tuple of
+    /// 5,000 parts, with the tuple's type at each of its ends, took 50 s, Lean 0.16.)
+    #[test]
+    fn a_term_s_tail_is_compared_once_for_all_that_end_in_it() {
+        let steps = |n: usize, named: bool, under: bool| {
+            let total = std::cell::Cell::new(0);
+            with(
+                |b| {
+                    let d = BinderInfo::Default;
+                    let f = b.mk_name_str(NameId::ANONYMOUS, "f");
+                    let f = b.mk_const(f, LevelsId::EMPTY);
+                    let prop = b.mk_sort(LevelId::ZERO);
+                    // `x ↦ f tail x`, or `x y ↦ f tail x`, for a tail under those binders.
+                    let ending = |b: &mut slean_term::Builder<'_>, tail| {
+                        let ft = b.mk_app(f, tail);
+                        let x = b.mk_bvar(u32::from(under));
+                        let mut e = b.mk_app(ft, x);
+                        for _ in 0..=u32::from(under) {
+                            e = b.mk_lam(NameId::ANONYMOUS, prop, e, d);
+                        }
+                        e
+                    };
+                    let outer = b.mk_bvar(1 + u32::from(under));
+                    let open = ending(b, outer);
+                    // `f f (f f (… a))`, its `a` the constant or the variable of the environment.
+                    let last =
+                        |b: &mut slean_term::Builder<'_>, i| if named { b.mk_bvar(i) } else { f };
+                    let (mut tail, mut inside) = (last(b, 0), last(b, 1 + u32::from(under)));
+                    let mut all = Vec::new();
+                    for _ in 0..n {
+                        let ff = b.mk_app(f, f);
+                        tail = b.mk_app(ff, tail);
+                        inside = b.mk_app(ff, inside);
+                        all.push((tail, ending(b, inside)));
+                    }
+                    (f, open, all)
+                },
+                |w, (f, open, all)| {
+                    let f = w.eval(f, EnvId::EMPTY, Sub::ID).expect("a value");
+                    let around = w.push(EnvId::EMPTY, f).expect("room");
+                    for (tail, whole) in all {
+                        // The same term, its tail from the environment, and written in it.
+                        let tail = w.eval(tail, around, Sub::ID).expect("a value");
+                        let env = w.push(EnvId::EMPTY, tail).expect("room");
+                        let v = w.eval(open, env, Sub::ID).expect("a value");
+                        let u = w.eval(whole, around, Sub::ID).expect("a value");
+                        assert_ne!(v, u, "two values");
+                        let (mut a, mut b, mut seen) = Default::default();
+                        let (x, y) = (At::Value(v, 0), At::Value(u, 0));
+                        let same = w.same_parts(x, &mut a, y, &mut b, 0, &mut seen);
+                        assert_eq!(same.ok(), Some(true));
+                        total.set(total.get() + seen.steps);
+                    }
+                },
+            );
+            total.get()
+        };
+        for (named, under) in [(false, false), (true, false), (false, true), (true, true)] {
+            let (one, two) = (steps(200, named, under), steps(400, named, under));
+            assert!(two < 3 * one, "{one} steps, and {two} for twice as many");
+        }
+    }
+
+    /// spec 014 FR88: what a comparison meets of functions inside one another grows with their number, however many variables
+    /// each of them names, more than an environment is trimmed for too: `Xₖ₊₁ = h (fun _ => g Xₖ)`, or with `Xₖ` in it twice, once
+    /// under no more binder and once under one more. (A value for each part and a key for that took 33 s for 800 of them that
+    /// name 800 variables, and 0.2 s without.)
+    #[test]
+    fn functions_inside_one_another_are_compared_in_as_many_steps() {
+        // (a debug build takes most of a mebibyte for them)
+        const STACK: usize = 128 << 20;
+        let steps = |levels: u32, vars: u32, twice: bool| {
+            let total = std::cell::Cell::new(0);
+            with(
+                |b| {
+                    let n = NameId::ANONYMOUS;
+                    let [f, g, h] = ["f", "g", "h"].map(|s| b.mk_name_str(n, s));
+                    let [f, g, h] = [f, g, h].map(|c| b.mk_const(c, LevelsId::EMPTY));
+                    let prop = b.mk_sort(LevelId::ZERO);
+                    [0, 1].map(|more| {
+                        let mut x = f;
+                        for i in 0..vars {
+                            // (The first is the outermost function's own, the others are the environment's.)
+                            let v = b.mk_bvar(levels + if i == 0 { 0 } else { more + i });
+                            x = b.mk_app(x, v);
+                        }
+                        for _ in 0..levels {
+                            let mut e = h;
+                            for f in [g, f].into_iter().take(1 + usize::from(twice)) {
+                                let gx = b.mk_app(f, x);
+                                let gx = b.mk_lam(n, prop, gx, BinderInfo::Default);
+                                e = b.mk_app(e, gx);
+                            }
+                            x = e;
+                        }
+                        b.mk_lam(n, prop, x, BinderInfo::Default)
+                    })
+                },
+                |w, terms| {
+                    w.set_stack_room(STACK);
+                    let a = w.w.sort0;
+                    // The same term under other numbers of variables: two closures of one term.
+                    let vs = [0, 1].map(|more: usize| {
+                        let env = vec![a; vars as usize + more];
+                        let env = w.push_all(EnvId::EMPTY, &env).expect("room");
+                        w.eval(terms[more], env, Sub::ID).expect("a value")
+                    });
+                    assert_ne!(vs[0], vs[1], "two values");
+                    let (mut a, mut b, mut seen) = Default::default();
+                    let [x, y] = vs.map(|v| At::Value(v, 0));
+                    let same = w.same_parts(x, &mut a, y, &mut b, 0, &mut seen);
+                    assert_eq!(same.ok(), Some(true));
+                    total.set(total.get() + seen.steps + w.vals.len() as u64);
+                },
+            );
+            total.get()
+        };
+        let check = move || {
+            for (vars, twice) in [(3, false), (3, true), (300, false), (300, true)] {
+                let (one, two) = (steps(100, vars, twice), steps(200, vars, twice));
+                let around = 8 * u64::from(vars);
+                assert!(
+                    two < 3 * one + around,
+                    "{one} steps and values, and {two} for twice as many, {vars} variables"
+                );
+            }
+        };
+        let thread = std::thread::Builder::new().stack_size(STACK).spawn(check);
+        let checked = thread.expect("a thread").join();
+        checked.unwrap_or_else(|e| std::panic::resume_unwind(e));
+    }
+
+    /// spec 014 FR88: a part of a closure's term is taken for its value however many variables are around it, those of the
+    /// closure's own binders and those of its environment: past the most that an environment is trimmed for too, where it
+    /// stays as it is.
+    #[test]
+    fn a_part_is_what_its_variables_stand_for_however_many_are_around() {
+        for (own, outer) in [
+            (1, 1),
+            (1, 63),
+            (40, 40),
+            (63, 1),
+            (64, 1),
+            (65, 1),
+            (130, 5),
+            (2, 16_400),
+        ] {
+            with(
+                |b| {
+                    let d = BinderInfo::Default;
+                    let [f, c] = ["f", "c"].map(|s| b.mk_name_str(NameId::ANONYMOUS, s));
+                    let [f, c] = [f, c].map(|n| b.mk_const(n, LevelsId::EMPTY));
+                    let prop = b.mk_sort(LevelId::ZERO);
+                    // `x₁ … xₙ ↦ f (f a) x₁`, its `a` the last variable of the environment, or `c`, or the binder's own `x₁`.
+                    let whole = |b: &mut slean_term::Builder<'_>, a| {
+                        let fa = b.mk_app(f, a);
+                        let g = b.mk_app(f, fa);
+                        let x = b.mk_bvar(own - 1);
+                        let mut e = b.mk_app(g, x);
+                        for _ in 0..own {
+                            e = b.mk_lam(NameId::ANONYMOUS, prop, e, d);
+                        }
+                        e
+                    };
+                    let (last, mine) = (b.mk_bvar(own + outer - 1), b.mk_bvar(own - 1));
+                    (c, [last, c, mine].map(|a| whole(b, a)))
+                },
+                |w, (c, [open, closed, other])| {
+                    let c = w.eval(c, EnvId::EMPTY, Sub::ID).expect("a value");
+                    let prop = w.w.sort0;
+                    let mut around = vec![prop; outer as usize];
+                    let mut keys = Vec::new();
+                    for last in [c, prop] {
+                        around[0] = last;
+                        let env = w.push_all(EnvId::EMPTY, &around).expect("room");
+                        let vs = [open, closed, other]
+                            .map(|e| w.eval(e, env, Sub::ID).expect("a value"));
+                        keys.extend(vs.map(|v| w.key(v).expect("a key")));
+                    }
+                    let [x, y, z, o, p, q] = keys[..] else {
+                        panic!()
+                    };
+                    assert_eq!((x, y, z), (p, p, q), "one term each");
+                    assert!(o != p && o != q && p != q, "three terms");
+                },
+            );
+        }
+    }
+
+    /// spec 014 FR88: whether a term names one of the innermost binders around it, however many are, is what its variables say.
+    #[test]
+    fn a_term_names_the_binders_that_its_variables_say() {
+        const MOST: u32 = super::super::TRIM_MAX;
+        const SETS: [&[u32]; 13] = [
+            &[],
+            &[0],
+            &[5],
+            &[5, 62],
+            &[63],
+            &[64, 130],
+            &[130],
+            &[1, 200],
+            &[128],
+            &[191, 64],
+            &[MOST - 1],
+            &[130, MOST],
+            &[MOST, MOST + 1],
+        ];
+        let many = (0..320).chain([4_096, MOST - 1, MOST, MOST + 1, MOST + 2]);
+        with(
+            |b| {
+                let f = b.mk_name_str(NameId::ANONYMOUS, "f");
+                let f = b.mk_const(f, LevelsId::EMPTY);
+                let prop = b.mk_sort(LevelId::ZERO);
+                SETS.map(|vars| {
+                    let mut e = f;
+                    for &i in vars {
+                        // Under a binder of its own, too.
+                        let (x, y) = (b.mk_bvar(i), b.mk_bvar(i + 1));
+                        let g = b.mk_lam(NameId::ANONYMOUS, prop, y, BinderInfo::Default);
+                        let a = if i % 2 == 0 { x } else { g };
+                        e = b.mk_app(e, a);
+                    }
+                    (e, vars)
+                })
+            },
+            |w, terms| {
+                for (e, vars) in terms {
+                    for d in many.clone() {
+                        let named = vars.iter().any(|&i| i < d);
+                        assert_eq!(w.names_first(e, d), named, "{vars:?} under {d}");
+                    }
+                }
+            },
+        );
+    }
+
+    /// spec 014 FR88: the binders around a place that a value may name are those that looking at each one finds, whether their
+    /// variables were made in the order of the binders, as nearly always, or not.
+    #[test]
+    fn a_variable_is_found_among_the_binders_around() {
+        let r = &mut Random::of_case(88, 0);
+        let mut b = Binders::default();
+        let (mut all, mut outer) = (Vec::<(u32, u32, u64)>::new(), Vec::new());
+        let mut entered = 0;
+        for step in 0..4_000u32 {
+            if all.is_empty() || r.below(5u32) > 1 {
+                let last = all.last().map_or(0, |x| x.0);
+                let in_order = step % 400 < 300;
+                let x = match in_order {
+                    true => last + r.below(3u32),
+                    false => r.below(last + 5),
+                };
+                let outside = all.len() as u32;
+                entered += 1;
+                outer.push(b.enter(V::of_field(x), outside));
+                all.push((x, outside, entered));
+            } else {
+                all.pop();
+                b.leave(outer.pop().expect("as many"));
+            }
+            assert_eq!(b.now, all.last().map_or(0, |x| x.2));
+            let in_order = all.windows(2).all(|x| x[0].0 <= x[1].0);
+            assert_eq!(
+                b.older == 0,
+                in_order,
+                "looked at one by one only where they have to be"
+            );
+            let most = all.iter().map(|x| x.0).max().unwrap_or(0) + 2;
+            for v in [0, r.below(most), r.below(most), most] {
+                let before = all.iter().rev().find(|x| x.0 <= v);
+                let it = all.iter().rev().find(|x| x.0 == v);
+                let v = V::of_field(v);
+                assert_eq!(b.may_be_in(v, true), before.is_some());
+                assert_eq!(b.around(v, true), before.map_or(0, |x| x.2));
+                assert_eq!(b.outside(v), it.map(|x| x.1));
+                assert!(!b.may_be_in(v, false) && b.around(v, false) == 0);
+            }
+        }
     }
 
     /// spec 014 FR87: a part of a term is compared once, however many binders are around it at each of its

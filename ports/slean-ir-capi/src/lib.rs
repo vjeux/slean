@@ -466,7 +466,7 @@ fn name_obj_eq(o: &LObj, n: &Name) -> bool {
             // (spec 003 FR31: a module's file can have something else there, which no name has)
             (1, part) => v.is_string() && part.as_bytes() == Some(str_bytes(v)),
             (2, Part::Num(n)) => Nat::cast_ref(v).to_u64() == Some(n),
-            (2, Part::Big(digits)) => Nat::cast_ref(v).to_string() == digits,
+            (2, Part::Big(digits)) => lean_types::names::digits(Nat::cast_ref(v)) == digits,
             _ => false,
         };
         if !same {

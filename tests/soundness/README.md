@@ -25,6 +25,9 @@ verdict, but for those that `EXPORTS_APART` in `xtask/src/soundness_corpus.rs` l
 - `-- min-lean: X.Y.Z why`: skip when the reference Lean version is older than `X.Y.Z` (the files of `tests/lean`
   too, in `slean-tests`).
 - `-- repeat: N`: run `slean` `N` times with fresh environments (for race/speculation repros).
+- `-- by-definition-before: X.Y.Z why`: stock Lean before `X.Y.Z` gives another value than the definition of a function that
+  the case calls. The exit code and the output by the definition are in the `.out` file beside it: slean is held to them
+  there, and stock Lean itself from `X.Y.Z` on.
 - `-- skip-leanchecker`: skip official `leanchecker` `.olean` replay (for files that only run `#eval` meta probes).
 
 ## Packages (spec 040 FR95)

@@ -114,7 +114,6 @@ impl Raw {
     /// The pack, its header and directory checked: the one that the process has of this version of the file, while
     /// somebody has it or it's among the [`KEPT`] asked for last.
     fn pack(&self, path: &Path) -> Result<Arc<Pack>, Arc<Error>> {
-        static PACKS: OpenCache<(Place, Version), (), Pack, Arc<Error>> = OpenCache::new(KEPT);
         PACKS.get_or_open((self.at, self.raw.number()), (), || {
             let map = self.raw.mapped();
             let map = map.map_err(|e| Error::Io(path.to_path_buf(), e))?;
@@ -126,6 +125,19 @@ impl Raw {
 /// How many packs stay open that nobody has: whoever reads one again soon, the next module's code or its records, finds
 /// it.
 const KEPT: usize = 8;
+
+/// The packs that the process has open, by which file and version each is.
+static PACKS: OpenCache<(Place, Version), (), Pack, Arc<Error>> = OpenCache::new(KEPT);
+
+/// spec 017 FR77: from now on the pack in the file at `path` is open for those alone who have it. Whoever removes the file, or
+/// puts another in its place, says so first: some of Windows' disks keep a mapped file's name after it was removed, and let
+/// nobody replace it.
+pub fn let_go(path: &Path) {
+    crate::ilean::let_go(path);
+    if let Ok(its) = file::place_at(path) {
+        PACKS.let_go(|pack| pack.is_at(its));
+    }
+}
 
 /// The pack in the file at `path`: **the one way to it.** It's raw, a compact one unpacked where it is read ([`self`]),
 /// and its header and its directory are checked. As long as the file is the same version ([`file::open`]) and somebody
@@ -650,6 +662,29 @@ mod tests {
         assert_eq!(read(&path, &[]).unwrap(), raw);
         assert_eq!(std::fs::read_dir(&d).unwrap().count(), 1);
         let _ = std::fs::remove_dir_all(&d);
+    }
+
+    /// spec 017 FR77: a pack that's let go of is mapped no more once nobody has it, though it was read a moment ago.
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn a_pack_let_go_of_is_mapped_no_more() {
+        let d = scratch("let-go");
+        let path = d.join("M.slean");
+        std::fs::write(&path, sample()).unwrap();
+        let mapped = || {
+            let maps = std::fs::read_to_string("/proc/self/maps").unwrap();
+            maps.lines().any(|l| l.ends_with(path.to_str().unwrap()))
+        };
+        let pack = open(&path).unwrap();
+        let_go(&path);
+        assert!(mapped(), "somebody has it");
+        drop(pack);
+        assert!(!mapped());
+        drop(open(&path).unwrap());
+        let_go(&path);
+        assert!(!mapped());
+        std::fs::remove_dir_all(&d).unwrap();
+        let_go(&path);
     }
 
     /// spec 017 FR52: a compact pack in a directory that cannot be written is unpacked into the first

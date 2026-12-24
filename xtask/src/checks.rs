@@ -257,6 +257,10 @@ pub(crate) const TABLE: Table = &[
         Full(Lake, 8, OnMain),
     ),
     ("lake-repeats --lean-src {lean4}", Full(Lake, 7, OnMain)),
+    (
+        "import-plans --toolchain {toolchain} --stock {stock} --seed {seed}",
+        Full(Lake, 3, Of(&[Packs])),
+    ),
     ("slean-format-check", Full(Lake, 4, Of(&[Packs]))),
     ("export-diff", Full(Lake, 3, OnMain)),
     (
@@ -331,6 +335,11 @@ pub(crate) const TABLE: Table = &[
     ("stage5-ratchet", PRE_PUSH),
     // What measures.
     ("startup", Full(Alone, 1, OnMain)),
+    // (by the time that it takes, on few processors at a time)
+    (
+        "oracle growth --strict --no-latest --jobs 12 --slean {lean}",
+        Full(Alone, 6, OnMain),
+    ),
     ("perf --costs --slean {lean}", Full(Alone, 4, OnMain)),
     (
         "op-bench --costs --toolchain {toolchain}",
@@ -440,6 +449,8 @@ pub(crate) fn compares(task: &str) -> bool {
 const ASKED_FOR: &[(&str, &str)] = &[
     // A test that starts its own program again, for the one test that is to end.
     ("crate-tests", " --exact "),
+    // The lines that the oracle's own test writes, which go on to whoever asks for such (spec 040 FR34).
+    ("crate-tests", "a test of the oracle: ended"),
     // Lean's own tests of `Array.markLinear` and the like.
     ("oracle lean-tests", " was used non-linearly"),
     (
@@ -990,10 +1001,11 @@ const WITHOUT: [&str; 17] = [
 
 /// The checks that go by what a release's build alone has: its time and instructions ([`counts`]), its own core library, how a
 /// process of it ends (it can't unwind), how deep its stack is and what it counts as heartbeats.
-const AS_RELEASED: [&str; 11] = [
+const AS_RELEASED: [&str; 12] = [
     "oracle lean-tests",
     "oracle library",
     "oracle heartbeats",
+    "oracle growth",
     "ir-heartbeats",
     "compiler-diff",
     "determinism",
@@ -1049,13 +1061,6 @@ fn part_named(text: &str) -> Result<(usize, usize), String> {
     let part = text.split_once('/').and_then(of);
     part.filter(|(k, n)| (1..=*n).contains(k))
         .ok_or_else(|| format!("--part {text}: K/N, K from 1 to N\n{USAGE}"))
-}
-
-/// Which build a toolchain's `lean` is: a check that puts another one in its place makes the others' answers those of that
-/// one (Dec 23: the first run of the full check had `lake-smoke` do it).
-fn build_of(toolchain: &Path) -> Option<(u64, std::time::SystemTime)> {
-    let lean = std::fs::metadata(toolchain.join("bin").join("lean")).ok()?;
-    Some((lean.len(), lean.modified().ok()?))
 }
 
 /// `cargo xtask full-check`.
@@ -1183,7 +1188,8 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         }
     };
     let toolchain = toolchain.map_err(|e| format!("full-check: {e}"))?;
-    let built = build_of(&toolchain);
+    // (without one, somebody may be building it meanwhile)
+    let files = (!without).then(|| crate::tcb::Files::of(&toolchain));
     forget_earlier_slean(Cache::dir)?;
     let work = crate::oracle::work_dir(None);
     let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH);
@@ -1197,10 +1203,9 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     let record = Mutex::new(record);
     let was = |row: &str| record.lock().unwrap().found.get(row).cloned();
     let tell = |row: &str, found: Found| -> Result<(), String> {
-        if build_of(&places.toolchain) != built {
+        if let Some(Err(changed)) = files.as_ref().map(crate::tcb::Files::are_the_same) {
             return Err(format!(
-                "full-check: a check, {row} or one beside it, put another toolchain in the place of {}: none counts",
-                places.toolchain.display()
+                "full-check: {row}, or a check beside it: {changed}. No check counts that ran after that"
             ));
         }
         println!("{}", line(row, &found));
@@ -1214,7 +1219,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             "(the lanes share this machine's processors: it has few, or `taskset` does nothing on it. A check that's wrong beside the others may be so for that.)"
         );
     }
-    std::thread::scope(|s| {
+    let beside = std::thread::scope(|s| {
         let lanes: Vec<_> = SIDE_BY_SIDE
             .iter()
             .enumerate()
@@ -1236,21 +1241,29 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         lanes
             .into_iter()
             .try_for_each(|l| l.join().map_err(|_| "a lane panicked".to_string())?)
-    })?;
+    });
     // What was wrong beside the others, once more alone, and what measures.
-    for lane in [Lean, Lake, Code, Alone] {
-        for row in of(lane) {
-            let before = was(row.0);
-            if before.as_ref().is_some_and(|f| f.right) {
-                continue;
+    let alone = || {
+        for lane in [Lean, Lake, Code, Alone] {
+            for row in of(lane) {
+                let before = was(row.0);
+                if before.as_ref().is_some_and(|f| f.right) {
+                    continue;
+                }
+                let mut found = check(&root, &places, row, before.as_ref(), None, &logs);
+                found.beside = before
+                    .filter(|_| lane != Alone && found.right)
+                    .map(|f| f.said);
+                tell(row.0, found)?;
             }
-            let mut found = check(&root, &places, row, before.as_ref(), None, &logs);
-            found.beside = before
-                .filter(|_| lane != Alone && found.right)
-                .map(|f| f.said);
-            tell(row.0, found)?;
         }
-    }
+        Ok(())
+    };
+    let all = beside.and_then(|()| alone());
+    // (no check runs on it any more)
+    let aside = files.as_ref().map(crate::tcb::Files::put_aside_if_changed);
+    all?;
+    aside.transpose()?;
     let record = record.into_inner().unwrap();
     let ran: Vec<&str> = [Lean, Lake, Code, Alone]
         .into_iter()
@@ -1449,6 +1462,7 @@ mod tests {
             Needs::Any
         );
         assert_eq!(needs("op-bench --toolchain {toolchain}"), Needs::Release);
+        assert_eq!(needs("oracle growth --slean {lean}"), Needs::Release);
     }
 
     /// spec 004 FR86: a process that xtask starts and that crashes is gone at once, whatever the machine does with cores.

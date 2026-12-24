@@ -128,6 +128,12 @@ impl LiveObj {
         Ok(unsafe { (abi::lean_ptr_tag(self.0), abi::lean_is_persistent(self.0)) })
     }
 
+    /// Whether it's a big number object, of a number below zero.
+    fn is_below_zero(self) -> bool {
+        // SAFETY: a live big number object, by its tag, whose words have the number's sign in their count.
+        self.tag() == Ok(abi::LeanMPZ) && unsafe { (*self.0.cast::<abi::mpz_object>()).m_size < 0 }
+    }
+
     /// `f` over the bytes of a string object.
     fn with_string_bytes<R>(self, f: impl FnOnce(&[u8]) -> R) -> Result<R> {
         if self.tag()? != abi::LeanString {
@@ -197,6 +203,11 @@ impl View for LiveObj {
         // (spec 010 FR84: a name that a program made can have a string that is no text)
         match self.tag()? {
             1 => self.field(1)?.with_string_bytes(|b| f(Part::of_bytes(b))),
+            // (nor is a number there always one that a file can have: `unsafe` code makes some below zero)
+            2 if self.field(1)?.is_below_zero() => {
+                let digits = Nat::from_limbs(self.field(1)?.mpz_limbs()?).to_decimal();
+                Ok(f(Part::Big(&format!("-{digits}"))))
+            }
             _ => last_part_by_fields(self, f),
         }
     }

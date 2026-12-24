@@ -82,6 +82,25 @@ const WRITE_MORE: &[&str] = &[
 /// How the options begin that are the linker's alone: clang says of each that it didn't use it, where it links nothing.
 const LINK: &[&str] = &["-L", "-Wl,", "-Xlinker", "-fuse-ld", "-l", "-rdynamic"];
 
+/// How the options begin that say which linker links, or where the driver finds one, and the linker's own that give it a script.
+const NAME_A_LINKER: &[&str] = &[
+    "--ld-path",
+    "--prefix",
+    "--specs",
+    "-B",
+    "-T",
+    "-fuse-ld",
+    "-specs",
+];
+const GIVE_A_SCRIPT: &[&str] = &[
+    "--default-script",
+    "--script",
+    "-T",
+    "-dT",
+    "-default-script",
+    "-script",
+];
+
 /// The endings of the names that say that a file is compiled; one of any other name is the linker's.
 const SOURCES: &[&str] = &[
     "C", "CPP", "M", "S", "bc", "c", "c++", "cc", "cp", "cpp", "cxx", "i", "ii", "ll", "m", "mi",
@@ -168,6 +187,19 @@ impl<'a> Command<'a> {
     /// Whether it links a program.
     pub fn links_a_program(&self) -> bool {
         !self.has(|o| NO_PROGRAM.contains(&o))
+    }
+
+    /// Whether an option says which linker links the program, or gives that one a script.
+    pub fn names_a_linker(&self) -> bool {
+        let begins = |o: &str, with: &[&str]| with.iter().any(|w| o.starts_with(w));
+        self.parts.iter().any(|(at, part)| match part {
+            Part::Option("-Xlinker") => begins(&self.args[at.end - 1], GIVE_A_SCRIPT),
+            Part::Option(o) => match o.strip_prefix("-Wl,") {
+                Some(of_the_linker) => of_the_linker.split(',').any(|o| begins(o, GIVE_A_SCRIPT)),
+                None => begins(o, NAME_A_LINKER),
+            },
+            _ => false,
+        })
     }
 
     /// Whether the compiler makes more of a source than an object that everybody can read.
@@ -361,6 +393,36 @@ mod tests {
         assert_eq!(output(&["--output=a", "x.c"]), Path::new("a"));
         let unnamed = if cfg!(windows) { "a.exe" } else { "a.out" };
         assert_eq!(output(&["x.c", "-L", "-o"]), Path::new(unnamed));
+    }
+
+    /// spec 035 FR43: what says which linker links a program, and what doesn't.
+    #[test]
+    fn a_command_names_a_linker_or_gives_it_a_script() {
+        let names = |args: &[&str]| Command::read(&strs(args)).names_a_linker();
+        for yes in [
+            &["a.o", "-fuse-ld=gold"][..],
+            &["--ld-path=/x/ld", "a.o"],
+            &["-B", "/usr/libexec/mold", "a.o"],
+            &["-B/usr/libexec/mold", "a.o"],
+            &["-specs=nosys.specs", "a.o"],
+            &["-T", "script.ld", "a.o"],
+            &["a.o", "-Wl,--gc-sections,-T,script.ld"],
+            &["a.o", "-Wl,--script=script.ld"],
+            &["a.o", "-Xlinker", "-T", "-Xlinker", "script.ld"],
+        ] {
+            assert!(names(yes), "{yes:?}");
+        }
+        assert!(!names(&[
+            "a.o",
+            "-o",
+            "-T",
+            "-Wl,-Bstatic",
+            "-lm",
+            "-Wl,-Bsymbolic,--version-script=v",
+            "-Xlinker",
+            "-Bdynamic",
+            "-Xlinker"
+        ]));
     }
 
     /// spec 035 FR41: a source is compiled with every option of its command but the linker's and those that write files

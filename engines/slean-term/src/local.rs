@@ -207,9 +207,6 @@ impl<'a> Local<'a> {
         idx(&mut self.mdata_idx, keep);
         vec(&mut self.syntaxes, keep);
         idx(&mut self.syntax_idx, keep);
-        if self.substs.len() > 4 * keep {
-            self.substs = SubstMemo::default();
-        }
         if self.eqv.len() > 4 * keep {
             self.eqv = EqvMemo::default();
         }

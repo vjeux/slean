@@ -146,9 +146,11 @@ pub fn run(
             } else {
                 checkin(worker);
             }
+            // (a crash ends the worker, and with it whatever ran there: the caller runs it again by itself)
             Some(wrote.map(|()| Outcome {
                 exit: Exit::Code(exit),
                 usage,
+                crashed: false,
             }))
         }
         Done::Declined(worker) => {

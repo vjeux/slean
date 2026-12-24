@@ -8,6 +8,7 @@ use super::{Res, Simp, SimpHost, dsimp, get_proof, mk_const, simp, with_new_lemm
 use crate::Checker;
 use crate::R;
 use crate::defeq::eqv;
+use crate::trace::{self, Class, Piece};
 use slean_base::hash::table::FxHashSet;
 use slean_base::name;
 use slean_kernel::walk::{self, Walk};
@@ -203,6 +204,10 @@ fn aux<C: SimpHost>(
     if !tel.used.get(i).copied().unwrap_or(true) {
         // An unused `have`: not entered; the body simplified with a dummy for its variable
         // (`Expr.abstract` passes over a constant).
+        trace::line(chk, Class::SimpDebug, || {
+            let [unused, is] = ["have telescope; unused ", " := "].map(Piece::Text);
+            [unused, Piece::Name(n), is, Piece::Term(val)]
+        });
         let dummy = mk_const(chk, name!("_simp_let_unused_dummy"), &[]);
         xs.push(dummy);
         let rb = aux(chk, s, tel, b, i + 1, xs);
@@ -234,6 +239,7 @@ fn aux<C: SimpHost>(
     if tel.fixed.get(i).copied().unwrap_or(true) {
         // A fixed `have`: its value `dsimp`ed, the body simplified.
         let val2 = dsimp(chk, s, val)?;
+        trace_value(chk, "have telescope; fixed ", n, val, val2);
         let v_modified = !eqv(chk, val, val2);
         let v2 = if v_modified {
             chk.abstract_fvars(val2, xs)
@@ -276,6 +282,7 @@ fn aux<C: SimpHost>(
     } else {
         let val2 = r.expr;
         let h = get_proof(chk, r)?;
+        trace_value(chk, "have telescope; non-fixed ", n, val, val2);
         (
             chk.abstract_fvars(val2, xs),
             true,
@@ -328,6 +335,27 @@ fn aux<C: SimpHost>(
     })
 }
 
+/// `trace[Debug.Meta.Tactic.simp] "{what}{n} := {val} => {val2}"`
+fn trace_value<C: SimpHost>(
+    chk: &mut Checker<'_, C>,
+    what: &'static str,
+    n: NameId,
+    val: ExprId,
+    val2: ExprId,
+) {
+    trace::line(chk, Class::SimpDebug, || {
+        let [what, is, to] = [what, " := ", " => "].map(Piece::Text);
+        [
+            what,
+            Piece::Name(n),
+            is,
+            Piece::Term(val),
+            to,
+            Piece::Term(val2),
+        ]
+    });
+}
+
 /// `simpHaveTelescopeAux`'s base case: the body simplified.
 fn body<C: SimpHost>(
     chk: &mut Checker<'_, C>,
@@ -336,6 +364,10 @@ fn body<C: SimpHost>(
     e: ExprId,
     xs: &[ExprId],
 ) -> R<SimpHaveResult> {
+    trace::line(chk, Class::SimpDebug, || {
+        let body = Piece::Text("have telescope; simplifying body ");
+        [body, Piece::Term(info.body)]
+    });
     let expr_type = chk.abstract_fvars(info.body_type, xs);
     let r = simp(chk, s, info.body)?;
     if eqv(chk, r.expr, info.body) {

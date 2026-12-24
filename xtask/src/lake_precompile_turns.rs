@@ -138,7 +138,8 @@ const SEQUENCES: &[(&str, &[Step])] = &[
 ];
 
 /// The workspace: `U`'s modules read what the initializers of `P`, `P.R` and `D` did to references
-/// of libraries that are never precompiled, one of them (`V`) through a module of such a library.
+/// of libraries that are never precompiled, one of them (`V`) through a module of such a library, one (`X`) with a module
+/// of `P`'s library that it doesn't import: precompiled, a library runs whole for whoever imports one of its modules.
 fn write(ws: &Path, f: &Files) -> Result<(), String> {
     let on = |b: bool| {
         if b { "precompileModules = true\n" } else { "" }
@@ -190,7 +191,10 @@ fn write(ws: &Path, f: &Files) -> Result<(), String> {
         ("U.lean", "import P\n#eval p.get\n".into()),
         ("V.lean", "import M\n#eval viaM\n".into()),
         ("W.lean", "import D\n#eval d.get\n".into()),
-        ("X.lean", "module\nmeta import P.R\n#eval ofR\n".into()),
+        (
+            "X.lean",
+            "module\nmeta import P.R\n#eval show IO (Nat × Nat) from return (← ofR, ← p.get)\n".into(),
+        ),
     ];
     for (name, text) in files {
         let path = ws.join(name);
