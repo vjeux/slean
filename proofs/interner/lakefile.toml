@@ -1,0 +1,10 @@
+name = "interner"
+defaultTargets = ["Interner", "tie"]
+
+[[lean_lib]]
+name = "Interner"
+roots = ["Functions", "System", "Holds", "Reading", "Tables", "Writing", "Entries", "Interner", "Run"]
+
+[[lean_exe]]
+name = "tie"
+root = "Tie"
