@@ -83,7 +83,7 @@ pub fn match_matcher_app_q(
         let ni = small(info.num_indices());
         let ctors: Vec<_> = info.ctors().iter().cloned().collect();
         let nc = ctors.len();
-        if args.len() < np + 1 + ni + 1 + nc {
+        if args.len() < np.saturating_add(ni).saturating_add(nc + 2) {
             return Ok(None);
         }
         let params = slice(&args, 0, np);
@@ -304,7 +304,7 @@ pub mod generic {
         let ni = small(info.num_indices());
         let ctors: Vec<Obj> = info.ctors().iter().map(|n| n.clone().into_obj()).collect();
         let nc = ctors.len();
-        if args.len() < np + 1 + ni + 1 + nc {
+        if args.len() < np.saturating_add(ni).saturating_add(nc + 2) {
             return d.pure(none());
         }
         let params = slice(&args, 0, np);

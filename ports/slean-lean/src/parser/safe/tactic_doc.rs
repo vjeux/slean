@@ -121,18 +121,8 @@ pub fn alternative_of_tactic(env: LeanEnvironment, tac: Name) -> lean_types::Opt
                     &mod_idx,
                     lean_types::lean::environment::OLeanLevel::from_repr(0),
                 ));
-            // `Array.binSearch (tac, .anonymous) (Name.quickLt ·.1 ·.1)`
-            let (mut lo, mut hi) = (0usize, entries.len());
-            while lo < hi {
-                let mid = lo + (hi - lo) / 2;
-                let e = entries.get(mid).expect("in bounds");
-                match quick_cmp(e.fst(), &tac) {
-                    std::cmp::Ordering::Less => lo = mid + 1,
-                    std::cmp::Ordering::Greater => hi = mid,
-                    std::cmp::Ordering::Equal => return lean_types::Option::some(e.snd().clone()),
-                }
-            }
-            lean_types::Option::none()
+            let entry = crate::compiler_ir::bin_search_named(&entries, &tac);
+            lean_types::Option::from_option(entry.map(|e| e.snd().clone()))
         }
         None => {
             use lean_types::lean::environment::{
@@ -204,18 +194,9 @@ pub(crate) fn name_map_ext_lookup(
     let (imported, state) = name_map_ext_state(ext, env);
     let mut out: Vec<lean_obj::Obj> = Vec::new();
     for arr in imported.iter() {
-        let (mut lo, mut hi) = (0usize, arr.len());
-        while lo < hi {
-            let mid = lo + (hi - lo) / 2;
-            let e = Prod::<Name, LArray<lean_obj::Obj>>::cast_ref(arr.get(mid).expect("in bounds"));
-            match quick_cmp(e.fst(), key) {
-                std::cmp::Ordering::Less => lo = mid + 1,
-                std::cmp::Ordering::Greater => hi = mid,
-                std::cmp::Ordering::Equal => {
-                    out.extend(e.snd().iter().cloned());
-                    break;
-                }
-            }
+        let entries = LArray::<Prod<Name, LArray<lean_obj::Obj>>>::cast_ref(arr.as_obj());
+        if let Some(e) = crate::compiler_ir::bin_search_named(entries, key) {
+            out.extend(e.snd().iter().cloned());
         }
     }
     if let Some(xs) = state.get(quick_cmp, key) {
@@ -281,17 +262,8 @@ fn name_map_ext_find(
                     &mod_idx,
                     lean_types::lean::environment::OLeanLevel::from_repr(0),
                 ));
-            let (mut lo, mut hi) = (0usize, entries.len());
-            while lo < hi {
-                let mid = lo + (hi - lo) / 2;
-                let e = entries.get(mid).expect("in bounds");
-                match quick_cmp(e.fst(), key) {
-                    std::cmp::Ordering::Less => lo = mid + 1,
-                    std::cmp::Ordering::Greater => hi = mid,
-                    std::cmp::Ordering::Equal => return Some(e.snd().clone()),
-                }
-            }
-            None
+            let entry = crate::compiler_ir::bin_search_named(&entries, key);
+            entry.map(|e| e.snd().clone())
         }
         None => {
             use lean_types::lean::environment::{
