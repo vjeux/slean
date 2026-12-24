@@ -318,14 +318,14 @@ pub fn exe_shim_link_args(file: &str, init: &str) -> Vec<String> {
     }
 }
 
-/// spec 035 FR10 on Windows: the linker arguments of an executable's shim DLL `file` (in `beside`)
+/// spec 035 FR10 on Windows: the linker arguments of an executable's shim DLL `file`, linked in the directory `dir`,
 /// whose module initializer is `init`: a module definition naming the DLL (whose link writes a
 /// temporary file) and exporting the initializer also as [`EXE_SHIM_INIT`] (lld's MinGW driver has
 /// no `--defsym`), and its import library, written beside it ([`import_library`]), which the
-/// executable links.
-pub fn exe_shim_windows_args(beside: &Path, file: &str, init: &str) -> Result<Vec<String>, String> {
-    let def = beside.join(format!("{file}.def"));
-    std::fs::create_dir_all(beside).map_err(|e| format!("{}: {e}", beside.display()))?;
+/// executable links. No time is written into it: made again it has the same bytes.
+pub fn exe_shim_windows_args(dir: &Path, file: &str, init: &str) -> Result<Vec<String>, String> {
+    let def = dir.join(format!("{file}.def"));
+    std::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
     std::fs::write(
         &def,
         format!("LIBRARY {file}\nEXPORTS\n  {EXE_SHIM_INIT} = {init}\n"),
@@ -335,8 +335,9 @@ pub fn exe_shim_windows_args(beside: &Path, file: &str, init: &str) -> Result<Ve
         def.display().to_string(),
         format!(
             "-Wl,--out-implib,{}",
-            import_library(&beside.join(file)).display()
+            import_library(&dir.join(file)).display()
         ),
+        "-Wl,--no-insert-timestamp".to_string(),
     ])
 }
 
@@ -369,18 +370,26 @@ pub fn build_exe_shim(
     let init = crate::name::module_init_fn_name(&name, None, IrPhases::All);
     let file = format!("{name}{}", std::env::consts::DLL_SUFFIX);
     let lib = beside.join(&file);
+    slean_base::observe::mutate("write", &lib);
+    let work = slean_olean::archive::PrivateDir::new();
+    let work = work.map_err(|e| format!("a directory for {what}'s objects: {e}"))?;
     let mut extra = if cfg!(windows) {
-        exe_shim_windows_args(beside, &file, &init)?
+        exe_shim_windows_args(work.path(), &file, &init)?
     } else {
         exe_shim_link_args(&file, &init)
     };
     extra.extend(link.iter().cloned());
-    slean_base::observe::mutate("write", &lib);
-    let objects = slean_olean::archive::PrivateDir::new();
-    let objects = objects.map_err(|e| format!("a directory for {what}'s objects: {e}"))?;
-    let objects = compile_objects(undefined, what, search_path, has, &name, objects.path())
-        .and_then(|objs| crate::jit::aot::link_shared(&objs, &lib, &extra));
-    objects.map(|()| Some(lib))
+    let objects = compile_objects(undefined, what, search_path, has, &name, work.path())?;
+    // Linked there, and put beside the program where it's another one than stands there: a program that runs has its shim open, and
+    // Windows lets nobody replace that.
+    let made = work.path().join(&file);
+    crate::jit::aot::link_as(&objects, &made, &extra)?;
+    let its_import_library = cfg!(windows).then(|| (import_library(&made), import_library(&lib)));
+    for (made, lib) in its_import_library.iter().chain([&(made, lib.clone())]) {
+        let put = slean_base::replace::replace_other(made, lib);
+        put.map_err(|e| format!("{}: {e}", lib.display()))?;
+    }
+    Ok(Some(lib))
 }
 
 /// What the IR a shim is compiled from is, for its name: the identity of the pack that holds the

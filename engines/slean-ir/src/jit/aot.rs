@@ -2190,6 +2190,14 @@ pub fn compile_modules(
 /// own references are bound to its own definitions. The library is linked next to `out` and renamed
 /// into place: a process may have the old one mapped.
 pub fn link_shared(objs: &[PathBuf], out: &Path, extra: &[String]) -> Result<(), String> {
+    let linked = slean_base::replace::replace_with(out, |part| {
+        link_as(objs, part, extra).map_err(std::io::Error::other)
+    });
+    linked.map_err(|e| format!("{}: {e}", out.display()))
+}
+
+/// [`link_shared`] straight into the file `out`, whose name lld writes into a DLL: for a directory of this link's alone.
+pub(crate) fn link_as(objs: &[PathBuf], out: &Path, extra: &[String]) -> Result<(), String> {
     // The link's own files, named for this link alone: processes (Lake's jobs) and threads may link
     // the same library at once, and each removes its files when its link is done.
     let tag = unique_tag();
@@ -2211,19 +2219,13 @@ pub fn link_shared(objs: &[PathBuf], out: &Path, extra: &[String]) -> Result<(),
         cc.args(["-shared", "-Wl,-Bsymbolic"]);
     }
     cc.args(extra);
-    use std::io::Error;
-    let linked = slean_base::replace::replace_with(out, |part| {
-        let link = cc.arg("-o").arg(part).arg(format!("@{}", rsp.display()));
-        let status = link
-            .status()
-            .map_err(|e| Error::other(format!("cc: {e}")))?;
-        match status.success() {
-            true => Ok(()),
-            false => Err(Error::other(format!("cc -shared failed: {status}"))),
-        }
-    });
+    let link = cc.arg("-o").arg(out).arg(format!("@{}", rsp.display()));
+    let status = link.status().map_err(|e| format!("cc: {e}"));
     let _ = std::fs::remove_file(&rsp);
-    linked.map_err(|e| format!("{}: {e}", out.display()))
+    match status? {
+        status if status.success() => Ok(()),
+        status => Err(format!("cc -shared failed: {status}")),
+    }
 }
 
 /// A tag no other link or seal of this process or of another running one uses: the process id and
