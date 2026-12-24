@@ -1276,9 +1276,7 @@ pub fn with_trace_node_prime(
         tag,
     );
     // `Prod.fst <$> …`.
-    d.bind_with(x, vec![d.inst()], |c, p| {
-        Dict::of(&c[0]).pure(p.ctor().expect("a Prod").field(0).clone())
-    })
+    d.map(|p| p.ctor().expect("a Prod").field(0).clone(), x)
 }
 
 /// `Lean.withTraceNodeBefore cls msg k collapsed tag`: as `withTraceNode`, with the message made
