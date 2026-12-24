@@ -1497,7 +1497,8 @@ fn shims_object(
     use std::sync::Arc;
     let out = dir.join("shim");
     let (mut objs, _) =
-        slean_ir::jit::aot::compile_modules(Arc::new(env), &[Arc::new(info)], &out, 1).unwrap();
+        slean_ir::jit::aot::compile_modules(Arc::new(env), &[Arc::new(info)], &out, 1, None)
+            .unwrap();
     objs.remove(0)
 }
 

@@ -160,6 +160,7 @@ fn shim_objects(args: &[String]) -> Result<(), String> {
         &has,
         &name,
         std::path::Path::new(dir),
+        slean_ir::jit::shim::Place::InTheLibrary,
     )?;
     let init = slean_ir::name::module_init_fn_name(&name, None, slean_ir::name::IrPhases::All);
     println!("init {init}");
