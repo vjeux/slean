@@ -196,14 +196,11 @@ pub fn seen_calls_uniques(
             }
         },
     );
-    // `seen.filter (! seenTwice.contains ·)`
-    seen.foldl(TreeSet::<Name>::empty(), |acc, n| {
-        if twice.contains(qc, n) {
-            acc
-        } else {
-            acc.insert(qc, n.clone())
-        }
-    })
+    // `seen.filter (! seenTwice.contains ·)`: the tree that `filter` links, not one of the names inserted anew.
+    let kept = slean_rt::containers::tree_map::raw::filter(seen.into_obj(), |n, _| {
+        !twice.contains(qc, Name::cast_ref(n))
+    });
+    TreeSet::<Name>::from_obj(kept)
 }
 
 /// `SeenCalls.push e funIndInfo args calls` on Lean's structure: `e` recorded unless an argument
