@@ -48,6 +48,7 @@ const NO_TESTS: &[&str] = &[
     "lean-glue",
     "slean-leanexport",
     "slean-rt-static",
+    "slean-shared",
     "slean-start",
 ];
 
