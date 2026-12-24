@@ -113,14 +113,10 @@ pub fn with_each_occurrence(phase: Phase, target: Name, f: Obj) -> PassInstaller
         let f = &caps[1];
         let (lo, hi) = find_occurrence_bounds(m, target, &passes)?;
         let mut passes = passes;
-        let (lo, hi) = (
-            lo.to_small().unwrap_or(usize::MAX),
-            hi.to_small().unwrap_or(0),
-        );
         let mut occ = lo;
         while occ <= hi {
             let inst = PassInstaller::from_obj(
-                Closure::from_obj(f.clone()).into_apply1(Nat::small(occ).into_obj()),
+                Closure::from_obj(f.clone()).into_apply1(occ.clone().into_obj()),
             );
             if inst.phase() as u8 != phase as u8 {
                 // `panic! "phase mismatch"` (PassManager.lean, `withEachOccurrence`).
@@ -141,7 +137,7 @@ pub fn with_each_occurrence(phase: Phase, target: Name, f: Obj) -> PassInstaller
                     .map_err(Exception::from_obj)?;
             }
             passes = install(m, &inst, passes)?;
-            occ += 1;
+            occ = occ.add(&Nat::small(1));
         }
         Ok(passes)
     })

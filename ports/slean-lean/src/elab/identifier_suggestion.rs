@@ -431,23 +431,12 @@ fn lookup(env: &LeanEnvironment, ext: &Obj, key: &Name) -> NameSet {
         .iter()
         .fold(local, |results, entries| {
             let entries = LArray::<Entry>::cast_ref(entries.as_obj());
-            // `moduleEntry.binSearch (key, default) (fun a b => Name.quickLt a.1 b.1)`
-            let (mut lo, mut hi) = (0usize, entries.len());
-            while lo < hi {
-                let mid = (lo + hi) / 2;
-                let e = entries.get(mid).expect("in bounds");
-                match cmp(e.fst(), key) {
-                    Ordering::Less => lo = mid + 1,
-                    Ordering::Greater => hi = mid,
-                    Ordering::Equal => {
-                        return e
-                            .snd()
-                            .iter()
-                            .fold(results, |acc, n| acc.insert(cmp, n.clone()));
-                    }
-                }
-            }
-            results
+            let Some(e) = crate::compiler_ir::bin_search_named(entries, key) else {
+                return results;
+            };
+            e.snd()
+                .iter()
+                .fold(results, |acc, n| acc.insert(cmp, n.clone()))
         })
 }
 

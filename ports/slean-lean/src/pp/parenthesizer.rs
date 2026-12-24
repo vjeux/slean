@@ -294,11 +294,7 @@ pub fn parser_of_stack_parenthesizer(m: &mut ParenthesizerM<'_>, offset: &Nat) -
             .last()
             .cloned()
             .unwrap_or_else(|| Nat::small(0));
-        let i = idx
-            .to_small()
-            .unwrap_or(0)
-            .saturating_sub(offset.to_small().unwrap_or(usize::MAX));
-        slean_init::core_data::init::prelude::syntax_get_arg(&parent, &Nat::small(i))
+        slean_init::core_data::init::prelude::syntax_get_arg(&parent, &idx.sub(offset))
     };
     crate::pp::for_kind::entries::parenthesizer_for_kind_unsafe(m, kind(&stx))
         .map(|()| Obj::boxed(0))

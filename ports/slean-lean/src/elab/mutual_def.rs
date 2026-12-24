@@ -2348,7 +2348,7 @@ pub fn expand_where_struct_inst(
     let start_info =
         match slean_init::core_data::init::prelude::syntax_get_pos_q(&where_tk, false).get() {
             Some(pos) => {
-                let end = PosRaw::mk(Nat::from_u64(pos.byte_idx().to_u64().unwrap_or(0) + 1));
+                let end = PosRaw::mk(pos.byte_idx().add(&Nat::small(1)));
                 SourceInfo::synthetic(pos.clone(), end, true)
             }
             None => SourceInfo::none(),

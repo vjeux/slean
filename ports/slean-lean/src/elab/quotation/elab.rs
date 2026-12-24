@@ -320,10 +320,6 @@ pub fn get_quot_kind(m: &mut TermM<'_>, stx: &Syntax) -> R<Name> {
     crate::elab::port_util::throw_error(m, msg)
 }
 
-fn nat_usize(n: &Nat) -> usize {
-    n.to_u64().expect("a pattern arity fits in a machine word") as usize
-}
-
 /// `(_)` as `Unhygienic.run` builds it.
 fn unhygienic_hole() -> TSyntax {
     let info = SourceInfo::none();
@@ -339,14 +335,18 @@ fn unhygienic_hole() -> TSyntax {
 pub fn no_op_match_adapt_pats(taken: &HeadCheck, alt: Alt) -> Alt {
     let n = match taken.view() {
         HeadCheckView::Shape { arity, .. } => match arity.get() {
-            Some(sz) => nat_usize(sz),
+            Some(sz) => sz.clone(),
             None => return alt,
         },
         HeadCheckView::Slice {
             num_prefix,
             num_suffix,
-        } => nat_usize(num_prefix) + 1 + nat_usize(num_suffix),
+        } => num_prefix.add(&Nat::small(1)).add(num_suffix),
         _ => return alt,
+    };
+    // (`List.replicate` runs out of memory for a number of holes that no word holds.)
+    let Some(n) = n.to_small() else {
+        slean_rt::object::lean_internal_panic_out_of_memory()
     };
     let mut pats: Vec<TSyntax> = std::iter::repeat_with(unhygienic_hole).take(n).collect();
     pats.extend(alt.fst().iter().cloned());
