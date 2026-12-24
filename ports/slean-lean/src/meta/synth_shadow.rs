@@ -795,10 +795,10 @@ fn lean_cache_find(
     // declaration's, not the question's (`synthPending` resolves under `withLCtx mvarDecl.lctx
     // mvarDecl.localInstances`).
     let key = || {
-        let mut memo = FxHashMap::default();
-        let ty = encode(chk, q.key(), &mut memo)?;
+        let mut keys = FxHashMap::default();
+        let ty = encode_key(chk, q.key(), &mut keys)?;
         let insts = q.local_insts().iter().map(|&(c, f)| {
-            let f = encode(chk, f, &mut memo)?;
+            let f = encode_key(chk, f, &mut keys)?;
             Some(LocalInstance::mk(chk.ctx.name_obj(&chk.st, c), f))
         });
         let insts = lean_obj::LArray::from_vec(insts.collect::<Option<Vec<_>>>()?);

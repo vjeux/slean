@@ -140,8 +140,9 @@ pub(crate) struct MetaTiers {
     /// Meta's numbers after the question. An entry can have a variable that it opened: with the entries filed and its name
     /// free, another variable would get the name, and the entry would answer for that one.
     numbers: Numbers,
-    /// Lean's terms for the engine's ([`encode`]).
+    /// Lean's terms for the engine's ([`encode`]), and those that only keys are compared with ([`arena_codec::encode_key`]).
     memo: FxHashMap<ExprId, Expr>,
+    keys: FxHashMap<ExprId, Expr>,
 }
 
 thread_local! {
@@ -168,6 +169,7 @@ impl MetaTiers {
                 def_eq_left: [None; 2],
                 numbers: Numbers::default(),
                 memo: FxHashMap::default(),
+                keys: FxHashMap::default(),
             })
         })
     }
@@ -256,7 +258,7 @@ fn cached(
     tier: fn(&MetaTiers) -> &TermTier,
 ) -> Option<ExprId> {
     let mut t = chk.ctx.meta_tiers.take()?;
-    let found = lean_term(chk, e, &mut t.memo).and_then(|x| {
+    let found = arena_codec::encode_key(chk, e, &mut t.keys).and_then(|x| {
         let k = ExprConfigCacheKey::mk(x, config_key(&chk.ctx));
         tier(&t).find(&k)
     });
@@ -276,7 +278,8 @@ fn file(
     let Some(mut t) = chk.ctx.meta_tiers.take() else {
         return false;
     };
-    let entry = lean_term(chk, e, &mut t.memo).zip(lean_term(chk, r, &mut t.memo));
+    let key = arena_codec::encode_key(chk, e, &mut t.keys);
+    let entry = key.zip(lean_term(chk, r, &mut t.memo));
     let filed = entry.is_some();
     if let Some((x, y)) = entry {
         let k = ExprConfigCacheKey::mk(x, config_key(&chk.ctx));
@@ -333,7 +336,7 @@ pub(super) fn lean_fun_info_cached(
 ) -> Option<Rc<slean_meta_arena::funinfo::FunInfo>> {
     use lean_types::lean::meta::basic::InfoCacheKeyApi as _;
     let mut t = chk.ctx.meta_tiers.take()?;
-    let found = lean_term(chk, f, &mut t.memo).and_then(|x| {
+    let found = arena_codec::encode_key(chk, f, &mut t.keys).and_then(|x| {
         let k = InfoCacheKey::mk(config_key(&chk.ctx), x, nargs(n));
         Some(Rc::new(dec_fun_info(t.fun_info.find(&k)?)))
     });
@@ -417,7 +420,7 @@ pub(super) fn lean_fun_info_insert(
     let Some(mut t) = chk.ctx.meta_tiers.take() else {
         return false;
     };
-    let x = lean_term(chk, f, &mut t.memo);
+    let x = arena_codec::encode_key(chk, f, &mut t.keys);
     let filed = x.is_some();
     if let Some(x) = x {
         let k = InfoCacheKey::mk(config_key(&chk.ctx), x, nargs(n));
