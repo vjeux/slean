@@ -711,14 +711,17 @@ pub fn unterminated_delimiter_at_end(
 
 /// `atBlockStart c s`: only spaces and nestable block markers precede the position on its line.
 pub fn at_block_start(c: &ParserContext, s: &ParserState) -> bool {
+    use crate::data::data::position::{line_start, to_position};
     let text = input_str(c);
     let bytes = text.as_str();
     let p = state_pos(s);
     let end = pos_usize(input(c).end_pos());
-    // `c.fileMap.lineStart (c.fileMap.toPosition s.pos).line`: just after the last newline before
-    // the position (the file map is the input's own)
-    let line_start = bytes[..p.min(bytes.len())].rfind('\n').map_or(0, |k| k + 1);
-    let mut it = line_start;
+    let map = input(c).file_map();
+    let start = line_start(map, to_position(map.clone(), s.pos()).line());
+    // `c.inputString.pos! lineStart`: the text and the file map needn't be of one file
+    let start =
+        slean_init::core_data::init::data::string::basic::string_pos_bang(text.clone(), &start);
+    let mut it = pos_usize(start.offset());
     let at_end = |i: usize| i >= bytes.len();
     let ch_at = |i: usize| bytes[i..].chars().next().unwrap_or('\0');
     while it < p && !at_end(it) && it < end {
