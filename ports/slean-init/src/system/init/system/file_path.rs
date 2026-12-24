@@ -131,6 +131,18 @@ pub fn parent(p: FilePath) -> Option<FilePath> {
     Option::from_option(end.map(|e| FilePath::mk(s.part(0, e))))
 }
 
+/// `p` without the separators at its end, but for a root directory's.
+pub fn without_end_separators(p: &FilePath) -> FilePath {
+    let s = p.to_string();
+    let text = s.as_str();
+    let root = match is_absolute_str(text) {
+        true => after_root_directory(text),
+        false => 0,
+    };
+    let end = text.trim_end_matches(is_sep).len().max(root);
+    FilePath::mk(s.part(0, end))
+}
+
 /// Where a path's last component begins, unless it is empty, `.` or `..`.
 fn file_name_start(s: &str) -> std::option::Option<usize> {
     let start = pos_of_last_sep(s).map_or(0, |i| i + 1);

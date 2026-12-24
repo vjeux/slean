@@ -120,7 +120,6 @@ engines/slean-rt-core/src/io.rs	lean_io_read_dir	std::fs::metadata	session	cwd: 
 engines/slean-rt-core/src/io.rs	lean_io_read_dir	std::fs::read_dir	session	cwd: the process's directory, read only when the bound session has not set its own (FR8); a session starts in it (FR23)
 engines/slean-rt-core/src/io.rs	lean_io_realpath	std::fs::canonicalize	session	cwd: the process's directory, read only when the bound session has not set its own (FR8); a session starts in it (FR23)
 engines/slean-rt-core/src/io.rs	lean_io_remove_dir	std::fs::remove_dir	session	cwd: the process's directory, read only when the bound session has not set its own (FR8); a session starts in it (FR23)
-engines/slean-rt-core/src/io.rs	lean_io_remove_file	std::fs::remove_file	session	cwd: the process's directory, read only when the bound session has not set its own (FR8); a session starts in it (FR23)
 engines/slean-rt-core/src/io.rs	saw_nothing_at	std::fs::symlink_metadata	process	an absent path told to Lake's plan, which holds nothing once a run of Lake's changed its directory (spec 031 FR106)
 engines/slean-rt-core/src/io.rs	rename_if_new	libc::SYS_renameat2	session	cwd: the process's directory, read only when the bound session has not set its own (FR8); a session starts in it (FR23)
 engines/slean-rt-core/src/io.rs	rename_if_new	libc::renameatx_np	session	cwd: the process's directory, read only when the bound session has not set its own (FR8); a session starts in it (FR23)
@@ -128,6 +127,9 @@ engines/slean-rt-core/src/io.rs	rename_if_new	libc::syscall	session	cwd: the pro
 engines/slean-rt-core/src/io.rs	stat_common	std::fs::metadata	session	cwd: the process's directory, read only when the bound session has not set its own (FR8); a session starts in it (FR23)
 engines/slean-rt-core/src/io.rs	stat_common	std::fs::symlink_metadata	session	cwd: the process's directory, read only when the bound session has not set its own (FR8); a session starts in it (FR23)
 engines/slean-rt-core/src/io.rs	steady_now	libc::clock_gettime	process	the monotonic clock, every session's
+engines/slean-rt-core/src/io.rs	unlink	std::fs::remove_dir	session	cwd: the process's directory, read only when the bound session has not set its own (FR8); a session starts in it (FR23)
+engines/slean-rt-core/src/io.rs	unlink	std::fs::remove_file	session	cwd: the process's directory, read only when the bound session has not set its own (FR8); a session starts in it (FR23)
+engines/slean-rt-core/src/io.rs	unlink	std::fs::symlink_metadata	session	cwd: the process's directory, read only when the bound session has not set its own (FR8); a session starts in it (FR23)
 engines/slean-rt-core/src/io.rs	uv_strerror	libc::*	process	error numbers: constants
 engines/slean-rt-core/src/io.rs	virtual_realpath	std::fs::canonicalize	session	cwd: the process's directory, read only when the bound session has not set its own (FR8); a session starts in it (FR23)
 engines/slean-rt-core/src/io.rs	win_temp_candidate	std::process::id	process	the process's id, every session's (as Lean's `IO.Process.getPID` gives)

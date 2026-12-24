@@ -2383,6 +2383,18 @@ pub fn lean_io_create_tempdir() -> Owned {
     }
 }
 
+/// Removes the file or link `p`. (`DeleteFileW` refuses a link to a directory and a junction, spec 010 FR94.)
+fn unlink(p: &std::path::Path) -> std::io::Result<()> {
+    #[cfg(windows)]
+    {
+        use std::os::windows::fs::FileTypeExt as _;
+        if std::fs::symlink_metadata(p).is_ok_and(|m| m.file_type().is_symlink_dir()) {
+            return std::fs::remove_dir(p);
+        }
+    }
+    std::fs::remove_file(p)
+}
+
 #[abi(frame)]
 pub fn lean_io_remove_file(filename: Borrowed<'_>) -> Owned {
     if let Some(e) = refused() {
@@ -2394,7 +2406,7 @@ pub fn lean_io_remove_file(filename: Borrowed<'_>) -> Owned {
         Err(e) => return e,
     };
     crate::runs::effect_on(p.as_ref());
-    let r = std::fs::remove_file(p.as_ref());
+    let r = unlink(p.as_ref());
     saw_change(seen, "remove", filename, Some(&*p), &r);
     match r {
         Ok(()) => Owned::io_unit(),

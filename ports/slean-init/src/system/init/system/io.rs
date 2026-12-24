@@ -478,10 +478,22 @@ pub fn create_dir_all(p: FilePath) -> IoResult<()> {
     }
 }
 
-/// `IO.FS.removeDirAll p`: the directory's entries removed (directories recursively, symlinks
-/// not followed), then the directory.
+/// spec 010 FR94: the link that `p` is itself, if it's one, wherever that leads. (To the system a path with a separator
+/// at its end is what the link leads to.)
+pub fn link_itself(p: &FilePath) -> std::option::Option<FilePath> {
+    let link = super::file_path::without_end_separators(p);
+    let is = lean_types::externs::init::system::io::symlink_metadata(&link);
+    is.is_ok_and(|m| m.r#type() == FileType::Symlink)
+        .then_some(link)
+}
+
+/// `IO.FS.removeDirAll p`: the directory's entries removed (directories recursively), then the
+/// directory. No link is followed, `p` itself neither (spec 010 FR94).
 #[lean_obj::lean_export("IO.FS.removeDirAll", io, boxed)]
 pub fn remove_dir_all(p: &FilePath) -> IoResult<()> {
+    if let Some(link) = link_itself(p) {
+        return lean_types::externs::init::system::io::remove_file(&link).map(drop);
+    }
     for ent in lean_types::externs::init::system::io::read_dir(p)?.iter() {
         // `DirEntry.path`: `root / fileName`
         let path =
