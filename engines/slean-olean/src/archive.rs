@@ -44,11 +44,11 @@ fn most_mapped_of(max: Option<&str>) -> usize {
     max.unwrap_or(65_530) / 4 * 3
 }
 
-/// Maps `len` bytes of the file `fd` from `offset` (or anonymous memory, with `fd` negative)
-/// copy-on-write at the address `at` exactly, as Lean's region reader maps a region at its base
-/// address, or, `anywhere`, else where the kernel puts it (the caller relocates its pointers):
-/// `None` when neither can be had, or the process has as many as it may ([`most_mapped`]). Release
-/// with [`unmap_at`].
+/// Maps `len` bytes of the file `fd` from `offset`, read-only until [`let_write`] says otherwise, or
+/// anonymous memory to be written, with `fd` negative, at the address `at` exactly, as Lean's region
+/// reader maps a region at its base address, or, `anywhere`, else where the kernel puts it (the caller
+/// relocates its pointers): `None` when neither can be had, or the process has as many as it may
+/// ([`most_mapped`]). Release with [`unmap_at`].
 pub fn map_at(fd: RawFile, offset: u64, len: usize, at: u64, anywhere: bool) -> Option<*mut u8> {
     use std::sync::atomic::Ordering::Relaxed;
     #[cfg(target_os = "linux")]
@@ -71,7 +71,10 @@ fn map_at_(fd: RawFile, offset: u64, len: usize, at: u64, anywhere: bool) -> Opt
             (0, offset as libc::off_t)
         };
         let flags = libc::MAP_PRIVATE | anon;
-        let rw = libc::PROT_READ | libc::PROT_WRITE;
+        let rw = match fd < 0 {
+            true => libc::PROT_READ | libc::PROT_WRITE,
+            false => libc::PROT_READ,
+        };
         // SAFETY: fresh private mappings (of the file, or anonymous) at ranges no mapping holds:
         // `AT_BASE` never replaces one, one the kernel placed elsewhere is unmapped at once, and the
         // fallback lets the kernel choose.
@@ -102,7 +105,7 @@ fn map_at_(fd: RawFile, offset: u64, len: usize, at: u64, anywhere: bool) -> Opt
         use windows_sys::Win32::Foundation::CloseHandle;
         use windows_sys::Win32::System::Memory::{
             CreateFileMappingW, FILE_MAP_COPY, MEM_COMMIT, MEM_RESERVE, MapViewOfFileEx,
-            PAGE_READWRITE, PAGE_WRITECOPY, VirtualAlloc,
+            PAGE_READWRITE, PAGE_WRITECOPY, UnmapViewOfFile, VirtualAlloc,
         };
         // SAFETY: allocates private RW memory (`VirtualAlloc`) or a copy-on-write file view
         // (`CreateFileMappingW` + `MapViewOfFileEx`, closing the mapping handle once mapped).
@@ -160,7 +163,46 @@ fn map_at_(fd: RawFile, offset: u64, len: usize, at: u64, anywhere: bool) -> Opt
                 view = MapViewOfFileEx(hmap, FILE_MAP_COPY, hi, lo, len, core::ptr::null_mut());
             }
             CloseHandle(hmap);
-            (!view.Value.is_null()).then_some(view.Value as *mut u8)
+            let p = view.Value as *mut u8;
+            // (a view that can be made writable is mapped so)
+            if !p.is_null() && let_write(p, len, false).is_err() {
+                UnmapViewOfFile(view);
+                return None;
+            }
+            (!p.is_null()).then_some(p)
+        }
+    }
+}
+
+/// Whether the `len` bytes at `ptr`, mapped by [`map_at`], may be written from now on: a file's while a region's pointers are
+/// fixed, and for as long as it lives where Lean's code writes into it (a snapshot's `IO.Ref`s). Whatever else writes there
+/// would change what a module says (spec 003 FR32).
+///
+/// # Safety
+/// `ptr` and `len` came from one [`map_at`] call, of a file where `may` is true; where it's false, nothing writes there any
+/// more.
+pub unsafe fn let_write(ptr: *mut u8, len: usize, may: bool) -> std::io::Result<()> {
+    #[cfg(unix)]
+    {
+        let prot = match may {
+            true => libc::PROT_READ | libc::PROT_WRITE,
+            false => libc::PROT_READ,
+        };
+        // SAFETY: the whole of one private mapping of ours.
+        match unsafe { libc::mprotect(ptr as *mut libc::c_void, len, prot) } {
+            0 => Ok(()),
+            _ => Err(std::io::Error::last_os_error()),
+        }
+    }
+    #[cfg(windows)]
+    {
+        use windows_sys::Win32::System::Memory::{PAGE_READONLY, PAGE_WRITECOPY, VirtualProtect};
+        let to = if may { PAGE_WRITECOPY } else { PAGE_READONLY };
+        let mut was = 0;
+        // SAFETY: the whole of one view of ours.
+        match unsafe { VirtualProtect(ptr as *const core::ffi::c_void, len, to, &mut was) } {
+            0 => Err(std::io::Error::last_os_error()),
+            _ => Ok(()),
         }
     }
 }

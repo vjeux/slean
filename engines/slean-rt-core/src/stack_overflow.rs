@@ -134,6 +134,18 @@ unsafe fn stopped_at(context: *mut c_void) -> usize {
     pc
 }
 
+/// spec 003 FR32: whether the memory that was accessed is mapped, and not for that.
+///
+/// # Safety
+/// `info` is what the kernel gave the handler of `signum`.
+#[cfg(target_os = "linux")]
+unsafe fn may_not(signum: i32, info: *mut libc::siginfo_t) -> bool {
+    /// `SEGV_ACCERR`
+    const NOT_ALLOWED: i32 = 2;
+    // SAFETY: the caller's contract.
+    signum == libc::SIGSEGV && unsafe { (*info).si_code } == NOT_ALLOWED
+}
+
 #[cfg(unix)]
 extern "C" fn segv_handler(signum: i32, info: *mut libc::siginfo_t, context: *mut c_void) {
     // SAFETY: the kernel calls this handler (installed with SA_SIGINFO) with a valid `info` and
@@ -151,6 +163,12 @@ extern "C" fn segv_handler(signum: i32, info: *mut libc::siginfo_t, context: *mu
             crate::runs::fatal(libc::SIGABRT, true);
             libc::abort();
         } else {
+            #[cfg(target_os = "linux")]
+            if may_not(signum, info) {
+                let msg = b"\nAn access that this memory doesn't allow. (What is read of an .olean file is read-only: unsafe or \
+foreign code may have written into an object that isn't its own.) Aborting.\n";
+                libc::write(2, msg.as_ptr() as *const c_void, msg.len());
+            }
             slean_base::crash::note_signal(signum);
             crate::runs::fatal(signum, true);
             // reset the signal handler and return: the fault happens again with the default action

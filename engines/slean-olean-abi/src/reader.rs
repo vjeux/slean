@@ -731,17 +731,47 @@ fn shared_note(key: u128, at: u64, read: Read, deps: &[RegionView], loaded: &Loa
     t.insert(key, region);
 }
 
+/// Where a region's bytes lie.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum Where {
+    /// In the file, which is mapped at the region's base address.
+    File,
+    /// In a copy at its base address.
+    AtBase,
+    /// In a copy at another address, as something else lies at its base address.
+    Elsewhere,
+    /// In a copy on the heap, where the process has as many mappings as it may.
+    Heap,
+}
+
+impl Where {
+    /// `CompactedRegion.isMemoryMapped`
+    fn is_mmap(self) -> bool {
+        matches!(self, Where::File | Where::AtBase)
+    }
+}
+
+/// Memory for a region of `size` bytes whose base address `base` isn't free: pages that nothing else is on, so that they can
+/// be made read-only (spec 003 FR32), or else the heap's.
+fn elsewhere(size: usize, base: u64) -> Option<(*mut u8, Where)> {
+    if let Some(p) = slean_olean::archive::map_at(-1, 0, size, base, true) {
+        return Some((p, Where::Elsewhere));
+    }
+    // SAFETY: a heap buffer, which [`release`] frees.
+    let p = unsafe { libc::malloc(size.max(1)) } as *mut u8;
+    (!p.is_null()).then_some((p, Where::Heap))
+}
+
 /// Frees the bytes of a region refused by its read ([`finish`]), which nothing refers to.
 ///
 /// # Safety
-/// `buffer`/`size`/`is_mmap` must come from the read being refused.
-unsafe fn release(buffer: *mut u8, size: usize, is_mmap: bool) {
+/// `buffer`/`size`/`lies` must come from the read being refused.
+unsafe fn release(buffer: *mut u8, size: usize, lies: Where) {
     // SAFETY: see the caller's contract.
     unsafe {
-        if is_mmap {
-            slean_olean::archive::unmap_at(buffer, size);
-        } else {
-            libc::free(buffer as *mut libc::c_void);
+        match lies {
+            Where::Heap => libc::free(buffer as *mut libc::c_void),
+            _ => slean_olean::archive::unmap_at(buffer, size),
         }
     }
 }
@@ -796,7 +826,7 @@ pub unsafe fn read_file_with(
     // the walk was through. (At the last it's walked where it's mapped, whatever becomes of it.)
     let fresh = |last: bool| -> Result<Option<(Loaded, Read)>, String> {
         #[cfg(unix)]
-        let (file, file_id, told, size, header, buffer, is_mmap, head, began) = {
+        let (file, file_id, told, size, header, buffer, lies, head, began) = {
             let cpath = CString::new(path)
                 .map_err(|_| format!("failed to open file '{path}': invalid path"))?;
             // SAFETY: a valid C string.
@@ -831,32 +861,29 @@ pub unsafe fn read_file_with(
                 .then(|| start[HEADER_SIZE..].try_into().expect("16 bytes"));
             let began = Head::new(&start[..(n as usize).min(size)]);
 
-            // Map copy-on-write at the base address (slean-olean's mapping); the
-            // fixup walk may write into the mapping.
-            let mut buffer = slean_olean::archive::map_at(fd, 0, size, header.base_addr, false)
-                .unwrap_or(std::ptr::null_mut());
-            let is_mmap = !buffer.is_null();
-            if buffer.is_null() {
-                // SAFETY: a heap buffer of `size` bytes, filled from the file.
-                unsafe {
-                    buffer = libc::malloc(size.max(1)) as *mut u8;
-                    if buffer.is_null() {
-                        return Err(format!("failed to read file '{path}'"));
+            // At the base address (slean-olean's mapping), else a copy that the fixup walk relocates.
+            let at_base = slean_olean::archive::map_at(fd, 0, size, header.base_addr, false);
+            let (buffer, lies) = match at_base {
+                Some(p) => (p, Where::File),
+                None => {
+                    let failed = || format!("failed to read file '{path}'");
+                    let (p, lies) = elsewhere(size, header.base_addr).ok_or_else(failed)?;
+                    // SAFETY: a buffer of `size` bytes that nobody else has, filled from the file.
+                    unsafe {
+                        libc::lseek(fd, 0, libc::SEEK_SET);
+                        let r = readn(fd, std::slice::from_raw_parts_mut(p, size));
+                        if r < 0 || r as usize != size {
+                            release(p, size, lies);
+                            return Err(failed());
+                        }
                     }
-                    libc::lseek(fd, 0, libc::SEEK_SET);
-                    let r = readn(fd, std::slice::from_raw_parts_mut(buffer, size));
-                    if r < 0 || r as usize != size {
-                        libc::free(buffer as *mut libc::c_void);
-                        return Err(format!("failed to read file '{path}'"));
-                    }
+                    (p, lies)
                 }
-            }
-            (
-                file, file_id, told, size, header, buffer, is_mmap, head, began,
-            )
+            };
+            (file, file_id, told, size, header, buffer, lies, head, began)
         };
         #[cfg(windows)]
-        let (file, file_id, told, size, header, buffer, is_mmap, head, began) = {
+        let (file, file_id, told, size, header, buffer, lies, head, began) = {
             use std::io::{Read, Seek, SeekFrom};
             use std::os::windows::io::AsRawHandle;
             let mut file = std::fs::File::open(path)
@@ -880,32 +907,27 @@ pub unsafe fn read_file_with(
             }
             let header = Header::parse(&start[..n]).map_err(|w| w.at(path))?;
             let began = Head::new(&start[..n.min(size)]);
-            let mut buffer = slean_olean::archive::map_at(
-                file.as_raw_handle() as isize,
-                0,
-                size,
-                header.base_addr,
-                false,
-            )
-            .unwrap_or(std::ptr::null_mut());
-            let is_mmap = !buffer.is_null();
-            if buffer.is_null() {
-                // SAFETY: allocates a `size`-byte buffer via `libc::malloc`, filled from `file`.
-                unsafe {
-                    buffer = libc::malloc(size.max(1)) as *mut u8;
-                    if buffer.is_null() {
-                        return Err(format!("failed to read file '{path}'"));
+            let handle = file.as_raw_handle() as isize;
+            let at_base = slean_olean::archive::map_at(handle, 0, size, header.base_addr, false);
+            let (buffer, lies) = match at_base {
+                Some(p) => (p, Where::File),
+                None => {
+                    let failed = || format!("failed to read file '{path}'");
+                    let (p, lies) = elsewhere(size, header.base_addr).ok_or_else(failed)?;
+                    // SAFETY: a buffer of `size` bytes that nobody else has, filled from `file`.
+                    unsafe {
+                        let ok = file.seek(SeekFrom::Start(0)).is_ok()
+                            && file
+                                .read_exact(std::slice::from_raw_parts_mut(p, size))
+                                .is_ok();
+                        if !ok {
+                            release(p, size, lies);
+                            return Err(failed());
+                        }
                     }
-                    let ok = file.seek(SeekFrom::Start(0)).is_ok()
-                        && file
-                            .read_exact(std::slice::from_raw_parts_mut(buffer, size))
-                            .is_ok();
-                    if !ok {
-                        libc::free(buffer as *mut libc::c_void);
-                        return Err(format!("failed to read file '{path}'"));
-                    }
+                    (p, lies)
                 }
-            }
+            };
             (
                 file,
                 file_id,
@@ -913,7 +935,7 @@ pub unsafe fn read_file_with(
                 size,
                 header,
                 buffer,
-                is_mmap,
+                lies,
                 None::<[u8; 16]>,
                 began,
             )
@@ -921,6 +943,7 @@ pub unsafe fn read_file_with(
         // What will tell else, its digest: of any file that may be read again ([`again_and_again`]), or that
         // had to be copied. It's of the region's own bytes, whatever the file holds by then, and taken before
         // anything is read of them that an import uses: a mapping can show newer ones later, never older ones.
+        let is_mmap = lies.is_mmap();
         let tells_all = told == Some(Told::All);
         let wanted = shareable && !tells_all && (!is_mmap || again_and_again());
         let at_base = is_mmap && deps.iter().all(|d| d.begin == d.base_addr);
@@ -944,7 +967,7 @@ pub unsafe fn read_file_with(
         let digest = (wanted && !later).then(|| bytes.digest());
         if digest == Some(None) && !last {
             // SAFETY: nothing refers to the bytes yet.
-            unsafe { release(buffer, size, is_mmap) };
+            unsafe { release(buffer, size, lies) };
             return Ok(None);
         }
         let digested = wanted.then(|| Digest::new(digest, bytes));
@@ -959,7 +982,7 @@ pub unsafe fn read_file_with(
                 path,
                 buffer,
                 size,
-                is_mmap,
+                lies,
                 &header,
                 deps.clone(),
                 policy,
@@ -1030,22 +1053,18 @@ pub unsafe fn read_bytes_with(
     let dep_views = deps.clone();
     let header = Header::parse(bytes).map_err(|w| w.at(path))?;
     let size = bytes.len();
-    // A fresh private anonymous mapping at the base address (slean-olean's), else a heap buffer.
-    let mut buffer = slean_olean::archive::map_at(-1, 0, size, header.base_addr, false)
-        .unwrap_or(std::ptr::null_mut());
-    let is_mmap = !buffer.is_null();
-    // SAFETY: the mapping or a heap buffer of `size` bytes, filled with `bytes` before anything
-    // reads it, then owned by `finish` (released on its failure).
+    // A fresh private anonymous mapping at the base address (slean-olean's), else at another.
+    let at_base = slean_olean::archive::map_at(-1, 0, size, header.base_addr, false);
+    let (buffer, lies) = at_base
+        .map(|p| (p, Where::AtBase))
+        .or_else(|| elsewhere(size, header.base_addr))
+        .ok_or_else(|| format!("failed to read file '{path}'"))?;
+    // SAFETY: a buffer of `size` bytes, filled with `bytes` before anything reads it, then owned by `finish` (released on
+    // its failure).
     unsafe {
-        if buffer.is_null() {
-            buffer = libc::malloc(size.max(1)) as *mut u8;
-            if buffer.is_null() {
-                return Err(format!("failed to read file '{path}'"));
-            }
-        }
         std::ptr::copy_nonoverlapping(bytes.as_ptr(), buffer, size);
         let loaded = finish(
-            path, buffer, size, is_mmap, &header, deps, policy, None, None, None, None, false,
+            path, buffer, size, lies, &header, deps, policy, None, None, None, None, false,
         )?;
         let loaded = loaded.expect("no file that could change");
         if let Some(source) = source {
@@ -1292,7 +1311,7 @@ unsafe fn finish(
     path: &str,
     buffer: *mut u8,
     size: usize,
-    is_mmap: bool,
+    lies: Where,
     header: &Header,
     deps: Vec<RegionView>,
     policy: Policy,
@@ -1304,9 +1323,10 @@ unsafe fn finish(
 ) -> Result<Option<Loaded>, String> {
     let fail = |m: String| -> Result<Option<Loaded>, String> {
         // SAFETY: the buffer was set up above and nothing refers to it yet.
-        unsafe { release(buffer, size, is_mmap) };
+        unsafe { release(buffer, size, lies) };
         Err(format!("failed to read '{path}': {m}"))
     };
+    let is_mmap = lies.is_mmap();
     // SAFETY: `buffer` holds `size` bytes.
     let bytes = unsafe { std::slice::from_raw_parts(buffer, size) };
     let sections = match header.sections(bytes, head) {
@@ -1409,7 +1429,7 @@ unsafe fn finish(
                     Ok(walked) if same() => walked,
                     _ => {
                         // SAFETY: the buffer was set up by the caller and nothing refers to it yet.
-                        unsafe { release(buffer, size, is_mmap) };
+                        unsafe { release(buffer, size, lies) };
                         return Ok(None);
                     }
                 }
@@ -1451,9 +1471,29 @@ unsafe fn finish(
     let at_base =
         r.begin as usize == r.base && r.deps.iter().all(|d| d.begin == d.base_addr) && !r.pack_refs;
     note_read(at_base, matches!(starts, StartsOf::Walked(_)));
+    // spec 003 FR32: the reader writes what it fixes, and Lean's code a snapshot's `IO.Ref`s. Nothing else writes into a
+    // region. (A file's mapping isn't writable before that, a copy is.)
+    let fixed = !at_base || lib_relocs.iter().any(|l| l.1 != 0);
+    let writes = |may: bool| match lies {
+        Where::Heap => Ok(()),
+        // SAFETY: the region's own mapping, the file's where `may` is true; nothing writes there once it's false.
+        _ => unsafe { slean_olean::archive::let_write(buffer, size, may) },
+    };
+    if lies == Where::File
+        && (fixed || policy.allow_code)
+        && let Err(e) = writes(true)
+    {
+        return fail(e.to_string());
+    }
     // SAFETY: the reader stays inside the data section.
     match unsafe { r.read(&lib_relocs, closure_table) } {
         Ok(root) => {
+            if (fixed || lies != Where::File)
+                && !policy.allow_code
+                && let Err(e) = writes(false)
+            {
+                return fail(e.to_string());
+            }
             validated().lock().unwrap().insert(
                 buffer as usize,
                 Validated {
@@ -2146,6 +2186,61 @@ mod tests {
                 "{what}, later"
             );
         }
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// spec 003 FR32: a region's memory is read-only once it's read, whether its file is mapped at its base address, or its
+    /// bytes were copied to another one and its pointers fixed; but for a snapshot's, whose `IO.Ref`s Lean's code writes.
+    #[test]
+    #[cfg(target_os = "linux")]
+    fn a_region_that_was_read_is_read_only() {
+        let access = |l: &Loaded| {
+            let maps = std::fs::read_to_string("/proc/self/maps").unwrap();
+            let whole = |line: &&str| {
+                let (from, to) = line.split(' ').next().unwrap().split_once('-').unwrap();
+                let [from, to] = [from, to].map(|at| usize::from_str_radix(at, 16).unwrap());
+                from <= l.buffer as usize && l.buffer as usize + l.size <= to
+            };
+            let line = maps.lines().find(whole).expect("one mapping has all of it");
+            line.split(' ').nth(1).unwrap().to_string()
+        };
+        let dir = std::env::temp_dir().join(format!("slean-read-only-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = |name: &str| dir.join(name).to_str().unwrap().to_string();
+        let read = |name: &str, bytes: Vec<u8>, policy| {
+            std::fs::write(path(name), bytes).unwrap();
+            // SAFETY: regions of the test's own.
+            let l = unsafe { read_file_with(&path(name), vec![], policy) }.unwrap();
+            (l.is_mmap, access(&l), text_at(l.root as usize))
+        };
+        let of = |name: &str, bytes: Vec<u8>| {
+            // SAFETY: as above.
+            let l = unsafe { read_bytes_with(name, &bytes, vec![], Policy::DATA) }.unwrap();
+            (l.is_mmap, access(&l), text_at(l.root as usize))
+        };
+        let is = |at_base: bool, access: &str, text: &str| {
+            (at_base, access.to_string(), text.to_string())
+        };
+        let (first, second, third) = (0x2400_0000, 0x2500_0000, 0x2600_0000);
+        let file = |text, base| region_of(text, base);
+        assert_eq!(
+            read("A.olean", file(b"a", first), Policy::DATA),
+            is(true, "r--p", "a")
+        );
+        assert_eq!(
+            read("B.olean", file(b"b", first), Policy::DATA),
+            is(false, "r--p", "b")
+        );
+        assert_eq!(of("C.olean", file(b"c", second)), is(true, "r--p", "c"));
+        assert_eq!(of("D.olean", file(b"d", second)), is(false, "r--p", "d"));
+        assert_eq!(
+            read("E", file(b"e", third), Policy::SEALED),
+            is(true, "rw-p", "e")
+        );
+        assert_eq!(
+            read("F", file(b"f", third), Policy::SEALED),
+            is(false, "rw-p", "f")
+        );
         std::fs::remove_dir_all(&dir).unwrap();
     }
 
