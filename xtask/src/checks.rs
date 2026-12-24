@@ -1303,7 +1303,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             "(the lanes share this machine's processors: it has few, or `taskset` does nothing on it. A check that's wrong beside the others may be so for that.)"
         );
     }
-    let beside = std::thread::scope(|s| {
+    let beside = slean_base::sync::scope(|s| {
         let lanes: Vec<_> = SIDE_BY_SIDE
             .iter()
             .enumerate()

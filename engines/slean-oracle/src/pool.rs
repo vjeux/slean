@@ -104,7 +104,7 @@ pub fn run<T: Sync, R: Send>(
             w = ended.wait(w).unwrap();
         }
     };
-    std::thread::scope(|s| {
+    slean_base::sync::scope(|s| {
         for _ in 0..threads {
             s.spawn(|| {
                 while let Some(i) = next() {

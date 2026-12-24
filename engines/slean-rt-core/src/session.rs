@@ -1949,7 +1949,7 @@ mod tests {
         let a = Session::new();
         let b = Session::new();
         // Run on a dedicated thread so `LAST_SESSION` and `LOCAL_SWITCHES` start at 0.
-        let count = std::thread::spawn(move || {
+        let count = slean_base::thread::spawn(move || {
             a.run(|| ()).unwrap();
             assert_eq!(LOCAL_SWITCHES.with(core::cell::Cell::get), 0);
             b.run(|| ()).unwrap();
@@ -1970,7 +1970,7 @@ mod tests {
         let barrier_out = std::sync::Arc::new(std::sync::Barrier::new(2));
         let bi = barrier_in.clone();
         let bo = barrier_out.clone();
-        let peer_saw = std::thread::spawn(move || {
+        let peer_saw = slean_base::thread::spawn(move || {
             bi.wait();
             let seen = tracking();
             bo.wait();

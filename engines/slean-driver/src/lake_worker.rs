@@ -183,7 +183,7 @@ fn serve_sessions(input: &std::os::fd::OwnedFd, out: &mut std::fs::File, at_once
             *n += 1;
         }
         let (out, running, retiring) = (out.clone(), running.clone(), retiring.clone());
-        std::thread::spawn(move || {
+        slean_base::thread::spawn(move || {
             let file = command_line(&req)
                 .and_then(|(argv, _)| argv.into_iter().find(|a| a.ends_with(".lean")))
                 .unwrap_or_default();

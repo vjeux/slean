@@ -22,7 +22,7 @@ pub fn end_at_signals(abandon: fn()) {
         Ok(s) => s,
         Err(_) => return, // not a Lean exception
     };
-    let _ = std::thread::Builder::new()
+    let _ = slean_base::thread::Builder::new()
         .name("slean-lake-signals".into())
         .spawn(move || {
             if let Some(sig) = signals.forever().next() {

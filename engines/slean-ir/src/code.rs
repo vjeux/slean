@@ -2084,7 +2084,7 @@ mod fn_slots_tests {
         let threads: Vec<_> = (0..8u32)
             .map(|t| {
                 let slots = slots.clone();
-                std::thread::spawn(move || {
+                slean_base::thread::spawn(move || {
                     for f in (t..100_000).step_by(8) {
                         slots.slot(f).store(u64::from(f) + 1, Ordering::Release);
                     }

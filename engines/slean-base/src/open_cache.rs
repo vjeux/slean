@@ -181,7 +181,7 @@ mod tests {
         let got: Vec<Arc<usize>> = (0..16)
             .map(|_| {
                 let (cache, opens, start) = (cache.clone(), opens.clone(), start.clone());
-                std::thread::spawn(move || {
+                crate::thread::spawn(move || {
                     start.wait();
                     cache
                         .get_or_open("pack", 1, || {
@@ -209,7 +209,7 @@ mod tests {
         let (started_a, wait_a) = std::sync::mpsc::channel();
         let a = {
             let cache = cache.clone();
-            std::thread::spawn(move || {
+            crate::thread::spawn(move || {
                 cache
                     .get_or_open("a", 1, || {
                         started_a.send(()).unwrap();
@@ -299,7 +299,7 @@ mod tests {
     fn a_value_let_go_of_closes_outside_the_lock() {
         static CACHE: OpenCache<u32, u8, Reopens> = OpenCache::new(1);
         let (tx, rx) = std::sync::mpsc::channel();
-        std::thread::spawn(move || {
+        crate::thread::spawn(move || {
             for k in 0..3 {
                 drop(CACHE.get_or_open(k, 1, || Ok(Reopens(&CACHE, k))).unwrap());
             }

@@ -2952,7 +2952,7 @@ fn smoke(tc: &Path, work: &Path, emulated: bool) -> Result<Vec<String>, String> 
             .spawn()
             .map_err(|e| format!("{label}: {}: {e}", program.display()))?;
         let (mut so, mut se) = (child.stdout.take().unwrap(), child.stderr.take().unwrap());
-        let reader = std::thread::spawn(move || {
+        let reader = slean_base::thread::spawn(move || {
             let mut s = String::new();
             let _ = se.read_to_string(&mut s);
             s
@@ -2962,7 +2962,7 @@ fn smoke(tc: &Path, work: &Path, emulated: bool) -> Result<Vec<String>, String> 
         // held the smoke until it was killed by hand).
         let pid = child.id() as i32;
         let (done, wait_done) = std::sync::mpsc::channel::<()>();
-        let watchdog = std::thread::spawn(move || {
+        let watchdog = slean_base::thread::spawn(move || {
             let expired = matches!(
                 wait_done.recv_timeout(Duration::from_secs(900)),
                 Err(std::sync::mpsc::RecvTimeoutError::Timeout)

@@ -531,7 +531,9 @@ mod tests {
             drop(last);
             assert_eq!(Arc::strong_count(&one), 1);
         };
-        let thread = std::thread::Builder::new().stack_size(1 << 20).spawn(run);
+        let thread = slean_base::thread::Builder::new()
+            .stack_size(1 << 20)
+            .spawn(run);
         thread.expect("a thread").join().expect("no overflow");
     }
 }

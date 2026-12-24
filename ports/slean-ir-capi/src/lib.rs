@@ -2897,7 +2897,7 @@ mod seen_versions_tests {
         let (done, finished) = mpsc::channel();
         for _ in 0..8 {
             let (read, reading, done) = (read.clone(), reading.clone(), done.clone());
-            std::thread::spawn(move || {
+            slean_base::thread::spawn(move || {
                 let mut last = false;
                 while !last {
                     last = !reading.load(Ordering::Acquire);
@@ -2911,7 +2911,7 @@ mod seen_versions_tests {
             });
         }
         let n = names.len();
-        std::thread::spawn(move || {
+        slean_base::thread::spawn(move || {
             let ext = lean_types::names::of(CodeExt::Functions.name());
             for m in names {
                 let Ok(Some(Found::Held(held))) = module_in(&Now, &dir, &m) else {

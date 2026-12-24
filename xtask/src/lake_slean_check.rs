@@ -9164,7 +9164,7 @@ def main : IO Unit :=
             )
         }))
     };
-    let found: Vec<Result<Option<String>, String>> = std::thread::scope(|s| {
+    let found: Vec<Result<Option<String>, String>> = slean_base::sync::scope(|s| {
         let runs: Vec<_> = (0..programs.len())
             .map(|k| s.spawn(move || one(k)))
             .collect();
@@ -10888,7 +10888,7 @@ fn entries_of_their_builds(
     let _ = std::fs::remove_dir_all(&both);
     let cache = both.join("cache").to_string_lossy().into_owned();
     let (build, cache, both) = (&build, cache.as_str(), &both);
-    std::thread::scope(|s| {
+    slean_base::sync::scope(|s| {
         let sides = [
             ("stock Lake", "stock", REFERENCE),
             ("slean", "slean", sysroot),
@@ -11522,7 +11522,7 @@ fn mock_reservoir(routes: Vec<(String, String)>) -> Result<String, String> {
     use std::io::{Read, Write};
     let l = std::net::TcpListener::bind("127.0.0.1:0").map_err(|e| e.to_string())?;
     let port = l.local_addr().map_err(|e| e.to_string())?.port();
-    std::thread::spawn(move || {
+    slean_base::thread::spawn(move || {
         for stream in l.incoming() {
             let Ok(mut s) = stream else { continue };
             let mut req = Vec::new();
@@ -11555,7 +11555,7 @@ fn mock_files(routes: Vec<(String, Vec<u8>)>) -> Result<String, String> {
     use std::io::{Read, Write};
     let l = std::net::TcpListener::bind("127.0.0.1:0").map_err(|e| e.to_string())?;
     let port = l.local_addr().map_err(|e| e.to_string())?.port();
-    std::thread::spawn(move || {
+    slean_base::thread::spawn(move || {
         for stream in l.incoming() {
             let Ok(mut s) = stream else { continue };
             let mut req = Vec::new();

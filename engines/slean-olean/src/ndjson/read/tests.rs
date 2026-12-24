@@ -1043,7 +1043,7 @@ fn an_export_from_a_pipe_is_read_twice() {
     {
         use std::os::fd::AsRawFd as _;
         let (reader, mut writer) = std::io::pipe().expect("a pipe");
-        let write = std::thread::spawn(move || {
+        let write = slean_base::thread::spawn(move || {
             std::io::Write::write_all(&mut writer, EVERY_KIND.as_bytes()).expect("the pipe")
         });
         let path = format!("/proc/self/fd/{}", reader.as_raw_fd());

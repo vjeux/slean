@@ -141,7 +141,7 @@ mod tests {
                 ends.wait();
                 low
             };
-            let thread = std::thread::Builder::new().stack_size(2 << 20);
+            let thread = crate::thread::Builder::new().stack_size(2 << 20);
             thread.spawn(run).unwrap()
         });
         let lows = threads.map(|t| t.join().unwrap());
@@ -160,7 +160,7 @@ mod tests {
             assert_eq!((super::low(), noted_low()), (low, None));
             assert!((SIZE - 2 * MARGIN..SIZE).contains(&left()), "{}", left());
         };
-        let thread = std::thread::Builder::new().stack_size(SIZE);
+        let thread = crate::thread::Builder::new().stack_size(SIZE);
         thread.spawn(run).unwrap().join().unwrap();
     }
 }

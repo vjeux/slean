@@ -292,9 +292,10 @@ pub fn run_apart<R: Send + 'static>(
     loop {
         let main = state.main.load(Ordering::Acquire);
         if let Some(how) = state.how() {
-            // the thread stays behind: it may be the one that failed, or wait for that one
-            drop(thread);
+            // the thread stays behind: it may be the one that failed, or wait for that one. (It may also be past its work and
+            // about to end, which letting go of it waits for: a wait of its own for what the other holds is looked out for.)
             watch();
+            drop(thread);
             s.end_stopped();
             return Ok(Err(Ended::Stopped(how)));
         }
@@ -339,7 +340,7 @@ pub(crate) fn watch() {
             "slean: a thread has waited 10 seconds for what a stopped session holds: the process ends",
         )
     };
-    let thread = std::thread::Builder::new().name("stall-watch".into());
+    let thread = slean_base::thread::Builder::new().name("stall-watch".into());
     // (nobody would notice, and all could wait for good)
     thread.spawn(watch).unwrap_or_else(|e| no_thread(&e));
 }
@@ -420,7 +421,7 @@ fn report(report: &[u8], file: &str) -> bool {
 /// stopped thread, which may hold what `exit` waits for (a C stream's lock, std's of its own): the
 /// streams get two seconds.
 pub(crate) fn exit(code: i32) -> ! {
-    let flush = std::thread::Builder::new().spawn(|| {
+    let flush = slean_base::thread::Builder::new().spawn(|| {
         use std::io::Write as _;
         let _ = std::io::stdout().flush();
         crate::io::flush_std_streams();

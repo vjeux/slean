@@ -264,7 +264,7 @@ fn call(
         let mut child = process::spawn_piped(&spec)?;
         let out = child.stdout.take().ok_or("no standard output")?;
         let (tx, rx) = std::sync::mpsc::channel::<String>();
-        let reading = std::thread::spawn(move || {
+        let reading = slean_base::thread::spawn(move || {
             // What a function prints itself need not be text.
             for l in std::io::BufReader::new(out).split(b'\n') {
                 let Ok(l) = l else { break };

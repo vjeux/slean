@@ -38,7 +38,7 @@ fn a_derive_takes_a_definition_s_own_instance() {
         tdb.find_derived(&[lib]).expect("the derived instances");
         tdb
     };
-    let big_stack = std::thread::Builder::new().stack_size(256 << 20);
+    let big_stack = slean_base::thread::Builder::new().stack_size(256 << 20);
     let tdb = big_stack.spawn(read).unwrap().join().unwrap();
     let unreached = |c: &str| tdb.own_inst(c, "Lean.SubExpr.Pos");
     assert!(!unreached("ToJson") && !unreached("FromJson"));

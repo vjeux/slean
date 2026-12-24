@@ -1492,7 +1492,7 @@ fn bench(a: &crate::util::Args) -> Result<(), String> {
         let t = Instant::now();
         let results = std::sync::Mutex::new(vec![None; pairs.len()]);
         let next = std::sync::atomic::AtomicUsize::new(0);
-        std::thread::scope(|sc| {
+        slean_base::sync::scope(|sc| {
             for _ in 0..par.max(1) {
                 sc.spawn(|| {
                     loop {

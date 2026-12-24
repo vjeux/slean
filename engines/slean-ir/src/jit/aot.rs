@@ -2544,7 +2544,7 @@ mod tests {
         let links: Vec<_> = (0..8u64)
             .map(|t| {
                 let (obj, out) = (obj.clone(), out.clone());
-                std::thread::spawn(move || {
+                slean_base::thread::spawn(move || {
                     std::thread::sleep(std::time::Duration::from_millis(3 * t));
                     (0..6).try_for_each(|_| super::link_shared(&[obj.clone()], &out, &[]))
                 })

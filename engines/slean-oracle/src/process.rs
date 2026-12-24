@@ -68,7 +68,7 @@ pub fn install_signal_handlers() {
         let Ok(mut signals) = signal_hook::iterator::Signals::new([SIGINT, SIGTERM, SIGHUP]) else {
             return;
         };
-        std::thread::spawn(move || {
+        slean_base::thread::spawn(move || {
             if let Some(sig) = signals.forever().next() {
                 if let Ok(groups) = RUNNING.lock() {
                     for &pgid in groups.iter() {
@@ -841,7 +841,7 @@ fn run_with(
         .map(|files| Progress::new(pid, files, spec.stall_after));
     // Three samples at least within the stall limit.
     let sample_every = STALL_SAMPLE.min(spec.stall_after / 3);
-    let watchdog = std::thread::spawn(move || {
+    let watchdog = slean_base::thread::spawn(move || {
         let started = Instant::now();
         let mut sampled = Instant::now();
         loop {

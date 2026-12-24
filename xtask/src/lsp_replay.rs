@@ -132,7 +132,7 @@ impl Lsp {
         let stdin = child.stdin.take().ok_or("no stdin")?;
         let stdout = child.stdout.take().ok_or("no stdout")?;
         let (tx, rx) = channel();
-        std::thread::spawn(move || {
+        slean_base::thread::spawn(move || {
             let mut r = BufReader::new(stdout);
             loop {
                 let mut len = None;

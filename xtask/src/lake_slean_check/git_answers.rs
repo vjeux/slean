@@ -360,7 +360,7 @@ pub(super) fn wrong(
             ));
         }
     }
-    std::thread::scope(|s| {
+    slean_base::sync::scope(|s| {
         let of = &of;
         let all: Vec<_> = KINDS.iter().map(|k| s.spawn(move || of(k))).collect();
         for one in all {

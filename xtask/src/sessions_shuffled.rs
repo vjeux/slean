@@ -387,7 +387,7 @@ fn fresh_run(a: &Args, lean: &str, cs: &[Compile], out: &Path) -> Result<Vec<Out
     let cache = cache_dir(out)?;
     let next = std::sync::Mutex::new(0usize);
     let results = std::sync::Mutex::new(vec![None; cs.len()]);
-    std::thread::scope(|s| {
+    slean_base::sync::scope(|s| {
         for _ in 0..a.jobs.min(cs.len().max(1)) {
             s.spawn(|| {
                 loop {
@@ -596,7 +596,7 @@ fn sessions_run(
                 .to_string()
             })
             .collect();
-        let writer = std::thread::spawn(move || {
+        let writer = slean_base::thread::spawn(move || {
             for r in reqs {
                 if writeln!(stdin, "{r}").is_err() {
                     break;

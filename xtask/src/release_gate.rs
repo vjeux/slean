@@ -796,7 +796,7 @@ pub fn stock_leanchecker(tc: &Path, stock: &Path, work: &Path) -> Result<String,
     let batches: Vec<Vec<String>> = targets.iter().map(|t| vec![t.clone()]).collect();
     let next = std::sync::atomic::AtomicUsize::new(0);
     let failed = std::sync::Mutex::new(Vec::new());
-    std::thread::scope(|scope| {
+    slean_base::sync::scope(|scope| {
         for _ in 0..parallel {
             scope.spawn(|| {
                 loop {

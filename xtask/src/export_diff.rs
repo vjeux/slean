@@ -77,7 +77,7 @@ fn run(bin: &Path, args: &[&str], out: &Path) -> Result<Run, String> {
         .spawn()
         .map_err(|e| format!("{}: {e}", bin.display()))?;
     let mut err_pipe = child.stderr.take().ok_or("stderr is piped")?;
-    let err_reader = std::thread::spawn(move || {
+    let err_reader = slean_base::thread::spawn(move || {
         let mut v = Vec::new();
         let _ = err_pipe.read_to_end(&mut v);
         v

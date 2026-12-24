@@ -199,7 +199,7 @@ pub(crate) fn run_capture(
         .map_err(|e| format!("spawn {cmd:?}: {e}"))?;
     let pid = child.id() as i32;
     let (tx, rx) = std::sync::mpsc::channel();
-    std::thread::spawn(move || {
+    slean_base::thread::spawn(move || {
         let _ = tx.send(child.wait());
     });
     let code = match rx.recv_timeout(timeout) {

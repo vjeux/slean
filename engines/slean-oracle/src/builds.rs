@@ -104,7 +104,7 @@ fn of_each<T: Send>(
     builds: &[Build],
     f: impl Fn(&Build) -> Result<T, String> + Sync,
 ) -> Result<Vec<T>, String> {
-    std::thread::scope(|s| {
+    slean_base::sync::scope(|s| {
         let f = &f;
         let asked: Vec<_> = builds.iter().map(|b| s.spawn(move || f(b))).collect();
         let died = |_| Err("a thread that read a pack ended with a panic".to_string());

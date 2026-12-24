@@ -1064,7 +1064,7 @@ mod boxes_tests {
     #[test]
     fn leans_boxed_versions_are_their_functions() {
         // (some functions' bodies are deep)
-        let checks = std::thread::Builder::new().stack_size(1 << 30);
+        let checks = slean_base::thread::Builder::new().stack_size(1 << 30);
         let checked = checks.spawn(check_the_library).unwrap().join().unwrap();
         assert!(checked > 5_000, "{checked}");
     }
@@ -5266,7 +5266,7 @@ mod frame_tests {
         let base = code.as_ptr() as usize;
         let threads: Vec<_> = (0..16)
             .map(|t| {
-                std::thread::spawn(move || {
+                slean_base::thread::spawn(move || {
                     let cie = super::host_isa(false)
                         .unwrap()
                         .create_systemv_cie()

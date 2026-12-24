@@ -26,6 +26,9 @@ slean-base	sync	Outer	drop	refused	the thread lends its frames to others (`slean
 slean-base	sync	Slot	drop	thread	given back when the thread ends
 slean-base	sync	Unseen	drop	refused	the thread holds it (`slean_base::sync::held`, `holds_unseen`, the allocator's own count)
 slean-base	sync	Waiting	drop	apart	around a whole run, or a wait
+slean-base	thread	JoinHandle	drop	memory	the thread's stack, which nobody joins it for any more
+slean-base	thread	ScopedJoinHandle	drop	memory	the thread's stack, which nobody joins it for any more
+slean-base	thread	Work	drop	apart	around a whole run, or a wait
 slean-base	concurrency	AT_MOST	thread-local	thread	a count, a statistic, or what holds for the whole thread
 slean-base	fsgate	EXEMPT	thread-local	noted	put back
 slean-base	panic	CATCHING	thread-local	noted	put back

@@ -618,7 +618,7 @@ pub(super) fn wrong(
     let next = std::sync::atomic::AtomicUsize::new(0);
     let wrong = std::sync::Mutex::new(Vec::new());
     let threads = std::thread::available_parallelism().map_or(4, |n| n.get().div_ceil(2));
-    std::thread::scope(|s| {
+    slean_base::sync::scope(|s| {
         for _ in 0..threads.min(ways.len()) {
             s.spawn(|| {
                 loop {

@@ -811,7 +811,7 @@ pub(super) fn wrong(
     let of = |workspace: &Workspace| -> Result<Vec<String>, String> {
         let name = workspace.name;
         let dir = root.join(name.replace([' ', '\'', ','], "-"));
-        let (right, ours) = std::thread::scope(|s| {
+        let (right, ours) = slean_base::sync::scope(|s| {
             let right = s.spawn(|| builds(&stock, &dir.join("stock"), workspace, None));
             let ours = builds(lake, &dir.join("slean"), workspace, Some(sysroot));
             (right.join().expect("stock Lake's builds"), ours)
@@ -839,7 +839,7 @@ pub(super) fn wrong(
     let next = std::sync::atomic::AtomicUsize::new(0);
     let wrong = std::sync::Mutex::new(Vec::new());
     let threads = std::thread::available_parallelism().map_or(2, |n| n.get().div_ceil(4));
-    std::thread::scope(|s| {
+    slean_base::sync::scope(|s| {
         for _ in 0..threads.min(16) {
             s.spawn(|| {
                 while let Some(w) =

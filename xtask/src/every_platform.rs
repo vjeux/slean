@@ -236,9 +236,9 @@ pub fn run(args: &Args) -> Result<(), String> {
     // (measured: five side by side take up to 95 GB, and 28 minutes on 174 processors)
     let beside = processors >= 96 && slean_base::mem::available() >= 160 << 30;
     let made: Vec<Result<(), String>> = if beside {
-        std::thread::scope(|s| {
+        slean_base::sync::scope(|s| {
             let all: Vec<_> = platforms.iter().map(|p| s.spawn(|| make(*p))).collect();
-            let ended = |t: std::thread::ScopedJoinHandle<_>| {
+            let ended = |t: slean_base::thread::ScopedJoinHandle<_>| {
                 t.join().unwrap_or(Err("a thread of it panicked".into()))
             };
             all.into_iter().map(ended).collect()

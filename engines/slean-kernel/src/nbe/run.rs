@@ -350,7 +350,7 @@ fn run<const OVERLAY: bool, const FLAT: bool, L: EnvLoader, F: Fn() -> L + Sync>
         if let Some(every) = opts.progress {
             s.spawn(move || run.progress(every, finished));
         }
-        let mut handles: Vec<std::thread::ScopedJoinHandle<'_, _>> = Vec::new();
+        let mut handles: Vec<slean_base::thread::ScopedJoinHandle<'_, _>> = Vec::new();
         for i in 0..threads {
             // spec 014 FR48.
             if let [first] = &handles[..]
@@ -364,7 +364,7 @@ fn run<const OVERLAY: bool, const FLAT: bool, L: EnvLoader, F: Fn() -> L + Sync>
                     break;
                 }
             }
-            let thread = std::thread::Builder::new()
+            let thread = slean_base::thread::Builder::new()
                 .name(format!("slean-kernel-{i}"))
                 .stack_size(crate::limits::STACK_SIZE)
                 .spawn_scoped(s, move || run.work::<OVERLAY, FLAT, L>(i, make(), stats));
@@ -482,7 +482,7 @@ fn recheck_run<const OVERLAY: bool, const FLAT: bool, L: EnvLoader, F: Fn() -> L
     };
     slean_base::sync::scope(|s| {
         for i in 0..run.checking.len().min(todo.len().max(1)) {
-            std::thread::Builder::new()
+            slean_base::thread::Builder::new()
                 .name(format!("slean-recheck-{i}"))
                 .stack_size(crate::limits::STACK_SIZE)
                 .spawn_scoped(s, one)

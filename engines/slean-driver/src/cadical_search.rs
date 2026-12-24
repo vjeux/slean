@@ -51,7 +51,7 @@ pub(crate) fn run(
         let terminator = solving.terminator();
         // The binary searches on its main thread (an 8 MiB stack, the usual limit); a search
         // thread gets more than that, and Rust's 2 MiB default would be less.
-        std::thread::Builder::new()
+        slean_base::thread::Builder::new()
             .name("cadical".into())
             .stack_size(64 << 20)
             .spawn_scoped(scope, move || {

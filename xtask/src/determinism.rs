@@ -112,7 +112,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         }
         failed
     };
-    let mut wrong: Vec<String> = std::thread::scope(|s| {
+    let mut wrong: Vec<String> = slean_base::sync::scope(|s| {
         let workers: Vec<_> = (0..16).map(|_| s.spawn(worker)).collect();
         let done = workers.into_iter().map(|w| w.join());
         done.flat_map(|d| d.unwrap_or_else(|_| vec!["a run panicked".into()]))

@@ -128,7 +128,7 @@ struct TaskPtr(*mut lean_task_object);
 unsafe impl Send for TaskPtr {}
 
 struct State {
-    std_workers: Vec<std::thread::JoinHandle<()>>,
+    std_workers: Vec<slean_base::thread::JoinHandle<()>>,
     /// What each standard worker runs.
     running: Vec<Option<Running>>,
     /// Those started whose thread doesn't run yet.

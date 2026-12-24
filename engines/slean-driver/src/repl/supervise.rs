@@ -160,7 +160,7 @@ fn read_responses(
     tx: mpsc::Sender<Event>,
     end: Option<(Arc<Mutex<Option<super::serve::End>>>, mpsc::Sender<()>)>,
 ) {
-    std::thread::spawn(move || {
+    slean_base::thread::spawn(move || {
         let mut r = BufReader::new(output);
         let mut response = String::new();
         loop {
@@ -312,7 +312,7 @@ impl Worker {
             return over;
         };
         let (o, child, pid) = (over.clone(), child.clone(), *pid);
-        std::thread::spawn(move || {
+        slean_base::thread::spawn(move || {
             while !done.load(Ordering::SeqCst) {
                 if crate::verify_batch::own_kb(pid).is_some_and(|kb| kb > limit_kb) {
                     o.store(true, Ordering::SeqCst);
@@ -456,7 +456,7 @@ impl<'a> Front<'a> {
         let server = server_socket();
         let worker = Worker::spawn(args, 0, &tx, server.as_deref())?;
         let input = tx.clone();
-        std::thread::spawn(move || {
+        slean_base::thread::spawn(move || {
             let stdin = std::io::stdin();
             let mut r = stdin.lock();
             loop {

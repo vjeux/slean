@@ -616,10 +616,10 @@ fn run_corpus(a: &CorpusArgs) -> Result<(), String> {
     let prep_out = out.clone();
     let local = local::Local::of(&a.sources, a.mathlib.as_deref())?;
     let fetch_jobs = a.fetch_jobs.max(1);
-    let preparer = std::thread::spawn(move || {
+    let preparer = slean_base::thread::spawn(move || {
         let next = std::sync::atomic::AtomicUsize::new(0);
         let ahead = fetch_jobs + 1;
-        std::thread::scope(|s| {
+        slean_base::sync::scope(|s| {
             for _ in 0..fetch_jobs {
                 s.spawn(|| {
                     loop {

@@ -319,7 +319,7 @@ pub fn par_map<T: Sync, R: Send>(items: &[T], jobs: usize, f: impl Fn(&T) -> R +
     use std::sync::atomic::{AtomicUsize, Ordering};
     let next = AtomicUsize::new(0);
     let results: Mutex<Vec<Option<R>>> = Mutex::new((0..items.len()).map(|_| None).collect());
-    std::thread::scope(|s| {
+    slean_base::sync::scope(|s| {
         for _ in 0..jobs.max(1) {
             let work = || {
                 loop {
@@ -331,7 +331,7 @@ pub fn par_map<T: Sync, R: Send>(items: &[T], jobs: usize, f: impl Fn(&T) -> R +
                     results.lock().unwrap()[i] = Some(r);
                 }
             };
-            let thread = std::thread::Builder::new().stack_size(256 << 20);
+            let thread = slean_base::thread::Builder::new().stack_size(256 << 20);
             thread.spawn_scoped(s, work).expect("a thread");
         }
     });
@@ -364,7 +364,7 @@ pub(crate) fn run_with_budget(
     let c = own_process_group(c);
     let mut child = c.stdout(Stdio::piped()).stderr(Stdio::piped()).spawn()?;
     let all = |mut from: Box<dyn std::io::Read + Send>| {
-        std::thread::spawn(move || {
+        slean_base::thread::spawn(move || {
             let mut text = vec![];
             let _ = from.read_to_end(&mut text);
             text
@@ -410,7 +410,7 @@ mod copy_tests {
         std::fs::create_dir_all(&dir).unwrap();
         let done = AtomicBool::new(false);
         let runs = |program: &std::path::Path| Command::new(program).status().is_ok();
-        std::thread::scope(|s| {
+        slean_base::sync::scope(|s| {
             for _ in 0..8 {
                 s.spawn(|| {
                     while !done.load(Relaxed) {

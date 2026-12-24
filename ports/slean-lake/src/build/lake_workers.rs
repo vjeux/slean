@@ -150,7 +150,7 @@ mod lean_runner {
         spawned: usize,
         busy: usize,
         queue: BinaryHeap<Entry>,
-        threads: Vec<std::thread::JoinHandle<()>>,
+        threads: Vec<slean_base::thread::JoinHandle<()>>,
     }
 
     static STATE: Mutex<State> = Mutex::new(State {
@@ -954,7 +954,7 @@ mod muxed {
             draining: AtomicBool::new(false),
         });
         let r = w.clone();
-        std::thread::spawn(move || read_answers(&r, stdout));
+        slean_base::thread::spawn(move || read_answers(&r, stdout));
         Some(w)
     }
 

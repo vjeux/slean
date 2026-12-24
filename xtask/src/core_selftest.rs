@@ -62,7 +62,7 @@ fn selftests(lean: &Path) -> Result<(), String> {
     let next = std::sync::atomic::AtomicUsize::new(0);
     let results: std::sync::Mutex<Vec<Option<(String, bool, String)>>> =
         std::sync::Mutex::new(vec![None; jobs.len()]);
-    std::thread::scope(|s| {
+    slean_base::sync::scope(|s| {
         for _ in 0..workers {
             s.spawn(|| {
                 loop {

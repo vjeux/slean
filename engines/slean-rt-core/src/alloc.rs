@@ -3708,7 +3708,7 @@ mod tests {
         let others: Vec<_> = (0..4)
             .map(|_| {
                 let all = all.clone();
-                std::thread::spawn(move || {
+                slean_base::thread::spawn(move || {
                     let id = thread_id();
                     all.wait();
                     id
@@ -3852,7 +3852,7 @@ mod stress {
         static LOCK: super::WordLock = super::WordLock::new(0);
         let threads: Vec<_> = (0..64)
             .map(|_| {
-                std::thread::spawn(|| {
+                slean_base::thread::spawn(|| {
                     for _ in 0..2_000 {
                         let mut g = LOCK.lock();
                         let v = g.get();
@@ -3877,7 +3877,7 @@ mod stress {
             .map(|_| std::sync::Arc::new(std::sync::Mutex::new(())))
             .collect();
         drop(consumers);
-        let consumer = std::thread::spawn(move || {
+        let consumer = slean_base::thread::spawn(move || {
             while let Ok(batch) = rx.recv() {
                 for (p, sz) in batch {
                     release(p, sz, 0x5a);
@@ -3959,7 +3959,7 @@ mod stress {
     fn thread_exit_and_adoption() {
         let mut keep = Vec::new();
         for t in 0..8 {
-            let h = std::thread::spawn(move || {
+            let h = slean_base::thread::spawn(move || {
                 let mut v = Vec::new();
                 for i in 0..10_000 {
                     let sz = 16 + (i % 64) * 8;

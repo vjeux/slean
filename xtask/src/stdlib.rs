@@ -1041,7 +1041,7 @@ struct OwnShared {
     build: std::process::Child,
     library: PathBuf,
     /// The static runtime's build, where it runs beside too.
-    runtime: Option<std::thread::JoinHandle<Result<PathBuf, String>>>,
+    runtime: Option<slean_base::thread::JoinHandle<Result<PathBuf, String>>>,
 }
 
 /// Its process group.
@@ -1076,7 +1076,7 @@ impl OwnShared {
         process::track_group(group(&build));
         let runtime = beside.then(|| {
             let (cargo, root) = (cargo.to_string(), root.to_path_buf());
-            std::thread::spawn(move || build_rt_static(&cargo, &root, false))
+            slean_base::thread::spawn(move || build_rt_static(&cargo, &root, false))
         });
         let mut this = OwnShared {
             build,

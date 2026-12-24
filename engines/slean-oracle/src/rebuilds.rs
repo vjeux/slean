@@ -515,7 +515,7 @@ impl Seen {
     ) -> Result<(), String> {
         let looks = std::sync::Mutex::new(looks.into_iter());
         let next = || looks.lock().unwrap().next();
-        let all = std::thread::scope(|s| {
+        let all = slean_base::sync::scope(|s| {
             let threads: Vec<_> = (0..AT_ONCE)
                 .map(|_| {
                     s.spawn(|| {
@@ -1304,7 +1304,7 @@ impl Editor {
         let to = child.stdin.take().ok_or("the server has no input")?;
         let out = child.stdout.take().ok_or("the server has no output")?;
         let (tx, from) = std::sync::mpsc::channel();
-        std::thread::spawn(move || {
+        slean_base::thread::spawn(move || {
             let mut out = std::io::BufReader::new(out);
             while let Some(m) = read_message(&mut out) {
                 if tx.send(m).is_err() {

@@ -2208,7 +2208,7 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
         scratch.join("env"),
     );
     let lsp_bin = bin.clone();
-    let lsp = std::thread::spawn(move || {
+    let lsp = slean_base::thread::spawn(move || {
         // spec 031 FR124: the watchdog defers its frontend on Linux.
         let mut steps = if cfg!(target_os = "linux") {
             handshake_session(&lsp_bin, &lsp_dir.join("handshake"), timeout)
@@ -2231,11 +2231,11 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
         steps
     });
     let cache_bin = bin.clone();
-    let cache = std::thread::spawn(move || cache_session(&cache_bin, &cache_dir, timeout));
+    let cache = slean_base::thread::spawn(move || cache_session(&cache_bin, &cache_dir, timeout));
     let gc_bin = bin.clone();
-    let gc = std::thread::spawn(move || gc_session(&gc_bin, &gc_dir));
+    let gc = slean_base::thread::spawn(move || gc_session(&gc_bin, &gc_dir));
     let env_bin = bin.clone();
-    let env = std::thread::spawn(move || env_session(&env_bin, &env_dir, timeout));
+    let env = slean_base::thread::spawn(move || env_session(&env_bin, &env_dir, timeout));
     let lake_steps = lake_workflow(&lake, &lake_dir, timeout);
     let mut lsp_steps = lsp
         .join()

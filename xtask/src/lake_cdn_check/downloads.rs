@@ -133,14 +133,14 @@ impl Server {
             stop: AtomicBool::new(false),
         });
         let own = state.clone();
-        std::thread::spawn(move || {
+        slean_base::thread::spawn(move || {
             for c in listener.incoming() {
                 if own.stop.load(Ordering::Relaxed) {
                     return;
                 }
                 let state = own.clone();
                 if let Ok(c) = c {
-                    std::thread::spawn(move || drop(state.answer(c)));
+                    slean_base::thread::spawn(move || drop(state.answer(c)));
                 }
             }
         });
@@ -518,7 +518,7 @@ pub(super) fn wrong(s: &Setting<'_>) -> Result<Vec<String>, String> {
     }
     let next = std::sync::atomic::AtomicUsize::new(0);
     let found: Mutex<Vec<String>> = Mutex::new(Vec::new());
-    std::thread::scope(|threads| {
+    slean_base::sync::scope(|threads| {
         for _ in 0..24 {
             threads.spawn(|| {
                 while let Some(&(pack, file, fault, times)) =
@@ -624,7 +624,7 @@ fn at_once(s: &Setting<'_>, stock: &Built) -> Result<Vec<String>, String> {
     let together = (0..4)
         .map(|k| s.workspace(&format!("together-{k}")))
         .collect::<Result<Vec<_>, _>>()?;
-    let built: Vec<Result<Built, String>> = std::thread::scope(|threads| {
+    let built: Vec<Result<Built, String>> = slean_base::sync::scope(|threads| {
         let (url, cache) = (&url, &cache);
         let builds: Vec<_> = together
             .iter()
@@ -668,7 +668,7 @@ fn at_once(s: &Setting<'_>, stock: &Built) -> Result<Vec<String>, String> {
         std::thread::sleep(Duration::from_millis(ms));
         let _ = child.kill();
         let _ = child.wait();
-        let (again, other) = std::thread::scope(|threads| {
+        let (again, other) = slean_base::sync::scope(|threads| {
             let (url, cache, ws) = (&url, &cache, &ws);
             let again = threads.spawn(move || s.build(s.lake, ws, Some(url), cache, false));
             let other = s.build(s.lake, &fresh, Some(url), cache, false);

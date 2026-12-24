@@ -307,7 +307,7 @@ pub(crate) fn on_each<'a, T: Send + Ord>(
     };
     remove_tree(scratch)?;
     let (next, found) = (AtomicUsize::new(0), Mutex::new(Vec::new()));
-    std::thread::scope(|s| {
+    slean_base::sync::scope(|s| {
         for _ in 0..at_once {
             s.spawn(|| {
                 while let Some(p) = all.get(next.fetch_add(1, Ordering::Relaxed)) {

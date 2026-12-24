@@ -55,7 +55,7 @@ pub fn serve(path: &Path) -> Result<(), Uncaught> {
     for conn in listener.incoming() {
         match conn {
             Ok(stream) => {
-                std::thread::spawn(move || {
+                slean_base::thread::spawn(move || {
                     let line = match session(&stream) {
                         Ok(end) => end.line(),
                         Err(e) => End::Exit(1, Some(e)).line(),
@@ -102,13 +102,13 @@ fn session(stream: &ReplStream) -> Result<End, String> {
         return Err("slean repl --serve: a worker without its pipes".into());
     };
     // The client's requests, until it ends its input; the worker's input then ends too.
-    std::thread::spawn(move || {
+    slean_base::thread::spawn(move || {
         let unread = if dir.is_some() { "" } else { &first };
         if to.write_all(unread.as_bytes()).is_ok() {
             let _ = copy(&mut input, &mut to);
         }
     });
-    let messages = std::thread::spawn(move || uncaught(errors));
+    let messages = slean_base::thread::spawn(move || uncaught(errors));
     if copy(&mut from, &mut &*stream).is_err() {
         // The client is gone: nobody reads what its session still computes.
         let _ = worker.kill();

@@ -170,7 +170,9 @@ mod tests {
         let stop = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
         let work = || {
             let stop = stop.clone();
-            std::thread::spawn(move || while !stop.load(std::sync::atomic::Ordering::Relaxed) {})
+            slean_base::thread::spawn(
+                move || while !stop.load(std::sync::atomic::Ordering::Relaxed) {},
+            )
         };
         let at = Moment::now();
         let working = [work(), work()];

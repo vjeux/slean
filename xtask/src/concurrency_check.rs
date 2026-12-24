@@ -14,6 +14,9 @@
 //! `RwLock`, `OnceLock`, `LazyLock`, `Once` or `thread::scope`: slean-base's `sync` has them, noting
 //! who waits for them and what a scope lends. Nor does what a session runs use std's `eprintln!` or its
 //! backtraces, whose locks a thread that stops for good would keep: slean-base has both.
+//!
+//! And (spec 010 FR95) no crate starts a thread by std's `spawn` or `Builder`: slean-base's `thread` has them, whose threads let go of
+//! themselves.
 
 use std::path::{Path, PathBuf};
 
@@ -27,6 +30,9 @@ const ALLOWED_STD_LOCKS: &[&str] = &[
     "engines/slean-base/src/sync.rs",
     "engines/slean-rt-core/src/alloc.rs",
 ];
+
+/// The crates that start threads by std: slean-base's `thread` is made of it, and slean-os is below that.
+const STD_THREADS: &[&str] = &["engines/slean-base/src/thread.rs", "engines/slean-os/src/"];
 
 /// The crates no session runs the code of: tools, and what runs in the Rust compiler.
 const NO_SESSION_CRATES: &[&str] = &[
@@ -66,6 +72,36 @@ fn std_unseen(text: &str) -> Vec<(usize, &'static str)> {
         if code.contains("Backtrace::force_capture") || code.contains("Backtrace::capture") {
             let why = "std's backtrace: use slean_base::panic::backtrace";
             out.push((i + 1, why));
+        }
+    }
+    out
+}
+
+/// Each use of std's threads in `text`'s code, but for what asks about the calling one: its line and its name.
+fn std_threads(text: &str) -> Vec<(usize, &'static str)> {
+    const STARTS: &[&str] = &[
+        "spawn",
+        "Builder",
+        "JoinHandle",
+        "ScopedJoinHandle",
+        "Scope",
+    ];
+    let mut out = Vec::new();
+    for (i, line) in text.lines().enumerate() {
+        let code = line.split("//").next().unwrap_or("");
+        for (at, path) in code.match_indices("std::thread::") {
+            // one name, or the names of an import's group
+            let rest = code[at + path.len()..]
+                .split([';', '}'])
+                .next()
+                .unwrap_or("");
+            let mut names = rest.split(|c: char| !c.is_alphanumeric() && c != '_');
+            let named: Vec<&str> = match rest.starts_with('{') {
+                true => names.collect(),
+                false => names.next().into_iter().collect(),
+            };
+            let started = STARTS.iter().filter(|s| named.contains(s));
+            out.extend(started.map(|&name| (i + 1, name)));
         }
     }
     out
@@ -213,7 +249,7 @@ fn refused(text: &str) -> Vec<(usize, String)> {
 pub fn run(_args: impl Iterator<Item = String>) -> Result<(), String> {
     let n = check(&crate::util::repo_root())?;
     eprintln!(
-        "concurrency-check: {n} files, every thread count from slean-base's budget, every lock its own"
+        "concurrency-check: {n} files, every thread and thread count from slean-base, every lock its own"
     );
     Ok(())
 }
@@ -246,6 +282,22 @@ pub fn check(root: &Path) -> Result<usize, String> {
     }
     files.clear();
     for r in crate::util::crate_roots(root) {
+        collect(&r, &[], &mut files);
+    }
+    files.sort();
+    for f in &files {
+        let rel = f.strip_prefix(root).unwrap_or(f).display().to_string();
+        if STD_THREADS.iter().any(|allowed| rel.starts_with(allowed)) {
+            continue;
+        }
+        for (line, name) in std_threads(&std::fs::read_to_string(f).unwrap_or_default()) {
+            errors.push(format!(
+                "{rel}:{line}: std's thread::{name}: use slean_base::thread::{name} (spec 010 FR95)"
+            ));
+        }
+    }
+    files.clear();
+    for r in crate::util::crate_roots(root) {
         collect(&r, LEFT_OUT_CRATES, &mut files);
     }
     files.sort();
@@ -262,7 +314,7 @@ pub fn check(root: &Path) -> Result<usize, String> {
         Ok(files.len())
     } else {
         Err(format!(
-            "concurrency-check (spec 010 FR58, spec 044 FR38): thread counts and locks outside slean-base:\n  {}",
+            "concurrency-check (spec 010 FR58, FR95, spec 044 FR38): threads, their number and locks outside slean-base:\n  {}",
             errors.join("\n  ")
         ))
     }
@@ -347,6 +399,26 @@ mod tests {
         let found = std_locks(text);
         let found: Vec<(usize, &str)> = found.iter().map(|(l, n)| (*l, n.as_str())).collect();
         assert_eq!(found, named);
+    }
+
+    /// spec 010 FR95: threads that std starts are refused, and the types of their handles, named in full or imported; what asks about
+    /// the calling thread, slean-base's own and a comment are not.
+    #[test]
+    fn std_s_threads_are_refused() {
+        let text = "std::thread::spawn(|| ()); // std::thread::Builder\n\
+                    let b = std::thread::Builder::new();\n\
+                    use std::thread::{JoinHandle, LocalKey, sleep};\n\
+                    slean_base::thread::spawn(|| std::thread::yield_now());\n\
+                    // std::thread::spawn\n\
+                    use std::thread::LocalKey;\n\
+                    h: std::thread::ScopedJoinHandle<'_, ()>, t: std::thread::Thread,\n";
+        let named = [
+            (1, "spawn"),
+            (2, "Builder"),
+            (3, "JoinHandle"),
+            (7, "ScopedJoinHandle"),
+        ];
+        assert_eq!(std_threads(text), named);
     }
 
     /// spec 044 FR10: std's `eprintln!` and backtraces are refused, slean-base's and a comment are not.

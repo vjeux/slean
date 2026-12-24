@@ -1376,7 +1376,7 @@ fn served_race(side: &Side, cmd: &[String], dir: &Path) -> Result<Row, String> {
         bin.display(),
         std::env::var("PATH").unwrap_or_default()
     );
-    let outputs: Vec<Result<String, String>> = std::thread::scope(|s| {
+    let outputs: Vec<Result<String, String>> = slean_base::sync::scope(|s| {
         let hs: Vec<_> = (0..8)
             .map(|_| {
                 s.spawn(|| -> Result<String, String> {

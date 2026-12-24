@@ -220,7 +220,7 @@ mod tests {
     #[test]
     fn equal_elements_take_no_stack_and_an_error_ends_it() {
         let mut v = vec![0u8; 20_000];
-        std::thread::Builder::new()
+        crate::thread::Builder::new()
             .stack_size(64 << 10)
             .spawn(move || qsort(&mut v, |a, b| a < b))
             .unwrap()

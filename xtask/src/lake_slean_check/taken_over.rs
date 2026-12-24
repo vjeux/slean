@@ -114,9 +114,10 @@ impl Case<'_> {
             };
             Ok((!right).then(|| format!("{n:?}, {}: {}", reader.join(" "), text(&ours))))
         };
-        let said: Vec<_> = std::thread::scope(|s| {
+        let said: Vec<_> = slean_base::sync::scope(|s| {
             let all = READERS.map(|reader| s.spawn(move || one(reader)));
-            let ended = |t: std::thread::ScopedJoinHandle<'_, _>| t.join().unwrap_or(Ok(None));
+            let ended =
+                |t: slean_base::thread::ScopedJoinHandle<'_, _>| t.join().unwrap_or(Ok(None));
             all.into_iter().map(ended).collect()
         });
         let said = said.into_iter().collect::<Result<Vec<_>, String>>()?;

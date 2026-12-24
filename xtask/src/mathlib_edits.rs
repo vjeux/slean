@@ -457,7 +457,7 @@ impl Check {
             Ok(found.is_some())
         };
         let threads = slean_base::concurrency::budget().min(modules.len()).max(1);
-        let mut wrong: Vec<(Name, String)> = std::thread::scope(|s| {
+        let mut wrong: Vec<(Name, String)> = slean_base::sync::scope(|s| {
             let workers: Vec<_> = (0..threads)
                 .map(|_| {
                     s.spawn(|| {

@@ -59,7 +59,7 @@ pub fn on_session_end(forget: fn(u64)) {
 pub(crate) fn keep(left: Left) {
     static FREEING: OnceLock<()> = OnceLock::new();
     FREEING.get_or_init(|| {
-        let _ = std::thread::Builder::new()
+        let _ = slean_base::thread::Builder::new()
             .name("session-forget".into())
             .spawn(|| {
                 // (freeing wants no memory of a machine that has none left)

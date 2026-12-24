@@ -1303,7 +1303,7 @@ mod tests {
     #[test]
     fn an_export_s_block_checker_starts_a_new_session_past_its_limit() {
         // On a thread with the stack room a check takes.
-        std::thread::Builder::new()
+        slean_base::thread::Builder::new()
             .stack_size(256 << 20)
             .spawn(|| {
                 let text = include_str!("../../tests/data/closed-values.ndjson");

@@ -47,12 +47,12 @@ pub(crate) fn output_with_timeout(
     // Read the pipes on threads so that a child filling them cannot block.
     let mut so = child.stdout.take().unwrap();
     let mut se = child.stderr.take().unwrap();
-    let t_out = std::thread::spawn(move || {
+    let t_out = slean_base::thread::spawn(move || {
         let mut v = Vec::new();
         let _ = std::io::Read::read_to_end(&mut so, &mut v);
         v
     });
-    let t_err = std::thread::spawn(move || {
+    let t_err = slean_base::thread::spawn(move || {
         let mut v = Vec::new();
         let _ = std::io::Read::read_to_end(&mut se, &mut v);
         v
@@ -293,7 +293,7 @@ pub fn heartbeats(mut args: impl Iterator<Item = String>) -> Result<(), String> 
     }
     let next = std::sync::atomic::AtomicUsize::new(0);
     let results = std::sync::Mutex::new(Vec::new());
-    std::thread::scope(|s| {
+    slean_base::sync::scope(|s| {
         for _ in 0..jobs.max(1) {
             s.spawn(|| {
                 loop {
