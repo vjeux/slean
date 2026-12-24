@@ -21,7 +21,7 @@ def ren (T : List (Nat × String)) (x : Nat) : Nat := 16 * x + (match T.lookup x
 
 def renA (T : List (Nat × String)) : Arg → Arg | .var x => .var (ren T x) | .erased => .erased
 def renE (T : List (Nat × String)) : Expr → Expr
-  | .ctor k r ys => .ctor k r (ys.map (renA T)) | .frame x k ys => .frame (ren T x) k (ys.map (renA T)) | .reuse x k ys => .reuse (ren T x) k (ys.map (renA T))
+  | .ctor k r ys => .ctor k r (ys.map (renA T)) | .frame x k ys => .frame (ren T x) k (ys.map (renA T)) | .reuse x k ys l => .reuse (ren T x) k (ys.map (renA T)) l
   | .proj i x => .proj i (ren T x) | .elem d x i => .elem (renA T d) (ren T x) (renA T i) | .scalar k x => .scalar k (ren T x) | .const f => .const f | .interp f => .interp f
   | .call f ys => .call f (ys.map (renA T)) | .pap f ys => .pap f (ys.map (renA T)) | .ap f ys => .ap (ren T f) (ys.map (renA T))
   | .leaf s => .leaf s | .boxed x => .boxed (ren T x) | .num n => .num n | .small x => .small (ren T x) | .isShared x => .isShared (ren T x)

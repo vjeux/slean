@@ -168,12 +168,24 @@ impl CtorInfo {
     }
 }
 
+/// What a `reuse` leaves in the cell as it is, since the new object has the same there (`Own.Left`). The ownership check
+/// ([`crate::opt::own`]) asks whether it has.
+#[derive(Clone, PartialEq, Eq, Hash, Debug, Default)]
+pub struct Left {
+    /// The cell is there for certain: nothing asks whether it is.
+    pub cell: bool,
+    /// Its header, with the tag. (Lean's IR says the opposite, `updtHeader`.)
+    pub tag: bool,
+    /// These of its fields, in their order.
+    pub fields: Vec<u32>,
+}
+
 /// `Expr`.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum Expr {
     Ctor(CtorInfo, Vec<Arg>),
     Reset(u32, VarId),
-    Reuse(VarId, CtorInfo, bool, Vec<Arg>),
+    Reuse(VarId, CtorInfo, Left, Vec<Arg>),
     Proj(u32, VarId),
     UProj(u32, VarId),
     SProj(u32, u32, VarId),

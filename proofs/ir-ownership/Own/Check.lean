@@ -294,6 +294,13 @@ def slotsOf : Nat → List Val → List (Nat × Val)
   | _, [] => []
   | i, w :: ws => (i, w.noFlag) :: slotsOf (i + 1) ws
 
+/-- Whether field `i` of `o` is known to be what `vs` has there. -/
+def sameField (o : Obj) (vs : List Val) (i : Nat) : Bool :=
+  match lookup i o.slots, vs[i]? with
+  | some (.ref r), some (.ref s) => r == s
+  | some (.imm (some n)), some (.imm (some k)) => n == k
+  | _, _ => false
+
 /-- What `let x := e` does, and what `x` then holds. -/
 def expr (sigs : List (String × Sig)) (find : String → List (String × Sig) → Option Sig) (p : St) (obj : IsObj) :
     Expr → R (St × Val)
@@ -308,18 +315,21 @@ def expr (sigs : List (String × Sig)) (find : String → List (String × Sig) �
     if p.objs.any (·.place == some x) then .error s!"x_{x} is made in the frame while the last one is still there"
     .ok (p.push { own := 1, opened := true, masked := List.range vs.length, tag := some t, slots := slotsOf 0 vs, untouched := true,
                   place := some x }, .ref p.objs.length)
-  | .reuse x t ys => do
+  | .reuse x t ys left => do
     let vs ← args p ys
     let new : Obj := { own := 1, opened := true, masked := List.range vs.length, tag := some t, slots := slotsOf 0 vs }
     match ← p.var x with
     | .ref s =>
       let o := p.get s
-      if o.immediate then .ok (p.push new, .ref p.objs.length)
+      if o.immediate then
+        if left.cell then .error s!"nothing asks whether x_{x} is a cell, and it is none" else .ok (p.push new, .ref p.objs.length)
       else if !o.opened then .error s!"the cell of x_{x} is written, and something else may hold it"
       else if o.untouched then .error s!"the cell of x_{x} is in the frame, and would be written for an object that is not"
       else if o.tag.all fun k => k.2 ≠ t.2 then .error s!"the cell of x_{x} may be of another size"
+      else if left.tag && o.tag != some t then .error s!"the tag of x_{x} is left as it is, and it is another one"
+      else if !left.fields.all (sameField o vs) then .error s!"a field of x_{x} is left as it is, and may be another one"
       else .ok (((tidy (noFlags p)).setObj s {}).push new, .ref p.objs.length)
-    | _ => .ok (p.push new, .ref p.objs.length)
+    | _ => if left.cell then .error s!"nothing asks whether x_{x} is a cell, and it is none" else .ok (p.push new, .ref p.objs.length)
   | .proj i x => do
     match ← p.var x with
     | .ref s =>

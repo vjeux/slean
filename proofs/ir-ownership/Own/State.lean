@@ -28,14 +28,28 @@ structure Param where
   held : Bool := false
   deriving DecidableEq, Repr, Inhabited
 
+/-- What a `reuse` leaves in the cell as it is, since the new object has the same there. -/
+structure Left where
+  /-- The cell is there for certain: nothing asks whether it is. -/
+  cell : Bool := false
+  /-- Its tag, and what else its header says of the object. -/
+  tag : Bool := false
+  /-- These of its fields. -/
+  fields : List Nat := []
+  deriving DecidableEq, Repr, Inhabited
+
+/-- Whether the cell `c` has that, where the new object is a `t` that holds `vs`. -/
+def Left.as (l : Left) (c : Cell) (t : Kind) (vs : List V) : Prop :=
+  (l.tag = true → c.tag = t) ∧ ∀ i, i ∈ l.fields → c.fields[i]? = vs[i]?
+
 inductive Expr where
   /-- A constructor: its kind, whether it has fields of any sort, its object fields. -/
   | ctor (tag : Kind) (isRef : Bool) (ys : List Arg)
   /-- A constructor with fields in the function's own stack frame, at the place that the variable `x` has there. -/
   | frame (x : Nat) (tag : Kind) (ys : List Arg)
-  /-- A constructor with fields, written into the cell of `x`, which is given up; into a new one if `x`
-  is a tagged scalar. -/
-  | reuse (x : Nat) (tag : Kind) (ys : List Arg)
+  /-- A constructor with fields, written into the cell of `x`, which is given up, but for what is `left` there as it is; into a
+  new one if `x` is a tagged scalar. -/
+  | reuse (x : Nat) (tag : Kind) (ys : List Arg) (left : Left := {})
   | proj (i x : Nat)
   /-- The element of the array `x` whose index is `i`; or `d`, which stands for one it has not, where `i` is past its end.
   Neither is counted for the function. -/
@@ -191,14 +205,18 @@ inductive Eval (P : Prog) : Heap → Env → Expr → Out → Prop where
       Eval P H e (.ctor t true ys) (.ok (H.set a (some ⟨1, t, ys.map e.arg, w⟩)) (.ptr a))
   | frame {H e x t ys a w} : H a = none →
       Eval P H e (.frame x t ys) (.ok (H.set a (some ⟨1, t, ys.map e.arg, w⟩)) (.ptr a))
-  | reuseNew {H e x t ys n a w} : e x = .imm n → H a = none →
-      Eval P H e (.reuse x t ys) (.ok (H.set a (some ⟨1, t, ys.map e.arg, w⟩)) (.ptr a))
+  | reuseNew {H e x t ys l n a w} : e x = .imm n → l.cell = false → H a = none →
+      Eval P H e (.reuse x t ys l) (.ok (H.set a (some ⟨1, t, ys.map e.arg, w⟩)) (.ptr a))
   /-- (It keeps the cell's numbers.) -/
-  | reuse {H e x t ys a c} : e x = .ptr a → H a = some c → c.count = 1 → c.tag.2 = t.2 →
-      Eval P H e (.reuse x t ys) (.ok (H.set a (some ⟨1, t, ys.map e.arg, c.nums⟩)) (.ptr a))
+  | reuse {H e x t ys l a c} : e x = .ptr a → H a = some c → c.count = 1 → c.tag.2 = t.2 → l.as c t (ys.map e.arg) →
+      Eval P H e (.reuse x t ys l) (.ok (H.set a (some ⟨1, t, ys.map e.arg, c.nums⟩)) (.ptr a))
   /-- A cell that is not there, that something else holds, or of another size. -/
-  | reuseBad {H e x t ys a} : e x = .ptr a → (∀ c, H a = some c → c.count = 1 → c.tag.2 ≠ t.2) →
-      Eval P H e (.reuse x t ys) .bad
+  | reuseBad {H e x t ys l a} : e x = .ptr a → (∀ c, H a = some c → c.count = 1 → c.tag.2 ≠ t.2) →
+      Eval P H e (.reuse x t ys l) .bad
+  /-- Nothing asks whether there is a cell, and there is none; or something of it is left that is another thing than in the new
+  object. -/
+  | reuseNone {H e x t ys l n} : e x = .imm n → l.cell = true → Eval P H e (.reuse x t ys l) .bad
+  | reuseOther {H e x t ys l a c} : e x = .ptr a → H a = some c → ¬ l.as c t (ys.map e.arg) → Eval P H e (.reuse x t ys l) .bad
   | proj {H e i x a c v} : e x = .ptr a → H a = some c → c.fields[i]? = some v →
       Eval P H e (.proj i x) (.ok H v)
   | projDead {H e i x a} : e x = .ptr a → H a = none → Eval P H e (.proj i x) .bad

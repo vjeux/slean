@@ -21,8 +21,8 @@ use crate::c_fn::{CFn, Counts, Element};
 use crate::code::{FxMap, FxSet};
 use crate::name::Name;
 use crate::types::{
-    Alt, Arg, Callable, CtorInfo, Decl, Expr, FnBody, Instr, IrType, JoinPointId, LitVal, Param,
-    Signature, Terminal, VarId,
+    Alt, Arg, Callable, CtorInfo, Decl, Expr, FnBody, Instr, IrType, JoinPointId, Left, LitVal,
+    Param, Signature, Terminal, VarId,
 };
 
 /// The most states that a function's join points may be entered in. Most need one or two each; a function that
@@ -95,6 +95,15 @@ impl Obj {
 
     fn slot(&self, i: u32) -> Option<Val> {
         self.slots.iter().find(|s| s.0 == i).map(|s| s.1)
+    }
+
+    /// Whether its field `i` is known to be what `vs` has there (`Own.sameField`).
+    fn has(&self, i: u32, vs: &[Val]) -> bool {
+        match (self.slot(i), vs.get(i as usize)) {
+            (Some(Val::Ref(r)), Some(Val::Ref(s))) => r == *s,
+            (Some(Val::Imm(Some(n))), Some(Val::Imm(Some(k)))) => n == *k,
+            _ => false,
+        }
     }
 
     /// Whether it is certain that it is an object, no tagged scalar (`Own.isObject`): its tag is known, or a field, or it
@@ -572,6 +581,8 @@ struct Checker<'a> {
     known: std::cell::RefCell<FxMap<Name, Option<std::rc::Rc<Sig>>>>,
     /// It promises to return its result held once (`Own.Ctx.held`).
     held_ret: bool,
+    /// What each `reuse` can leave in the cell as it is, on every way there: [`leaving`] asks.
+    left: std::cell::RefCell<FxMap<VarId, Left>>,
 }
 
 impl<'a> Checker<'a> {
@@ -602,7 +613,21 @@ impl<'a> Checker<'a> {
             sigs,
             known: Default::default(),
             held_ret: sigs(d.name()).is_some_and(|s| s.held_ret),
+            left: Default::default(),
         })
+    }
+
+    /// Notes that the `reuse` that `x` is bound to can leave `can` in the cell as it is, on one way there.
+    fn can_leave(&self, x: VarId, can: Left) {
+        match self.left.borrow_mut().entry(x) {
+            std::collections::hash_map::Entry::Vacant(e) => drop(e.insert(can)),
+            std::collections::hash_map::Entry::Occupied(mut e) => {
+                let left = e.get_mut();
+                left.cell &= can.cell;
+                left.tag &= can.tag;
+                left.fields.retain(|i| can.fields.contains(i));
+            }
+        }
     }
 
     fn sig(&self, f: &Name) -> Res<std::rc::Rc<Sig>> {
@@ -642,32 +667,58 @@ impl<'a> Checker<'a> {
                 let vs = p.args(ys)?;
                 p.push(new_object(kind(c), &vs))
             }
-            // (Lowered without a write of the tag, the cell would keep its own.)
-            Expr::Reuse(_, _, false, _) => return Err("reuse that keeps a tag".into()),
-            Expr::Reuse(x, c, true, ys) => {
+            Expr::Reuse(y, c, left, ys) => {
                 let vs = p.args(ys)?;
                 let new = new_object(kind(c), &vs);
-                if let Val::Ref(s) = p.var(*x)?
+                // What could be left in the cell as it is: anything, where there is none.
+                let all = 0..ys.len() as u32;
+                let mut can = Left {
+                    cell: false,
+                    tag: true,
+                    fields: all.clone().collect(),
+                };
+                if let Val::Ref(s) = p.var(*y)?
                     && !p.objs[s].immediate
                 {
                     let o = &p.objs[s];
                     if !o.opened {
                         return Err(format!(
-                            "the cell of x_{x} is written, and something else may hold it"
+                            "the cell of x_{y} is written, and something else may hold it"
                         ));
                     }
                     if o.untouched {
                         return Err(format!(
-                            "the cell of x_{x} is in the frame, and would be written for an object that is not"
+                            "the cell of x_{y} is in the frame, and would be written for an object that is not"
                         ));
                     }
                     if o.tag.is_none_or(|k| k.1 != kind(c).1) {
-                        return Err(format!("the cell of x_{x} may be of another size"));
+                        return Err(format!("the cell of x_{y} may be of another size"));
+                    }
+                    can = Left {
+                        cell: true,
+                        tag: o.tag == Some(kind(c)),
+                        fields: all.filter(|&i| o.has(i, &vs)).collect(),
+                    };
+                    if left.tag && !can.tag {
+                        return Err(format!(
+                            "the tag of x_{y} is left as it is, and it is another one"
+                        ));
+                    }
+                    if !left.fields.iter().all(|i| can.fields.contains(i)) {
+                        return Err(format!(
+                            "a field of x_{y} is left as it is, and may be another one"
+                        ));
                     }
                     p.no_flags();
                     p.tidy();
                     p.objs[s] = Obj::default();
                 }
+                if left.cell && !can.cell {
+                    return Err(format!(
+                        "nothing asks whether x_{y} is a cell, and it is none"
+                    ));
+                }
+                self.can_leave(x, can);
                 p.push(new)
             }
             Expr::Reset(..) => return Err("reset".into()),
@@ -1468,7 +1519,45 @@ fn start(params: &[Param], untouched: &[bool], held: &[bool]) -> St {
 /// The certificate that `d`, with the constructors `frame` in its stack frame, counts its references right and
 /// keeps what `sigs` says it promises, or why there is none.
 pub fn certify(d: &Decl, frame: &FxSet<VarId>, sigs: &Sigs) -> Result<Certificate, String> {
-    let c = Checker::new(d, frame, sigs)?;
+    certified(&Checker::new(d, frame, sigs)?, d, sigs)
+}
+
+/// `d`, where each `reuse` that one of `cells` is bound to leaves in the cell what is there already, as far as the check
+/// knows it (`Own.Left`): an error unless [`certify`] says yes to `d`.
+pub fn leaving(d: &Decl, cells: &FxSet<VarId>, sigs: &Sigs) -> Result<Decl, String> {
+    let frame = FxSet::default();
+    let c = Checker::new(d, &frame, sigs)?;
+    certified(&c, d, sigs)?;
+    let mut left = c.left.take();
+    left.retain(|x, _| cells.contains(x));
+    let mut d = d.clone();
+    if let Decl::Fdecl { body, .. } = &mut d {
+        leave(body, &left);
+    }
+    Ok(d)
+}
+
+fn leave(b: &mut FnBody, left: &FxMap<VarId, Left>) {
+    for i in &mut b.instrs {
+        match i {
+            Instr::Vdecl(x, _, Expr::Reuse(_, _, l, _)) => {
+                if let Some(left) = left.get(x) {
+                    l.clone_from(left);
+                }
+            }
+            Instr::Jdecl(_, _, b) => leave(b, left),
+            _ => {}
+        }
+    }
+    if let Terminal::Case { alts, .. } = &mut b.term {
+        for Alt::Ctor(_, b) | Alt::Default(b) in alts {
+            leave(b, left);
+        }
+    }
+}
+
+/// What [`certify`] says of `d`, which `c` is for.
+fn certified(c: &Checker, d: &Decl, sigs: &Sigs) -> Result<Certificate, String> {
     c.fit()?;
     let (untouched, held) =
         sigs(d.name()).map_or((Vec::new(), Vec::new()), |s| (s.untouched, s.held));

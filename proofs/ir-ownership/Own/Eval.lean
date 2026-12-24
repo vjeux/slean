@@ -180,6 +180,158 @@ theorem elem_else (s2 : Sat P H F top W [] α e p) (hd : NoDeps p) {f : Bool} {v
         have := (s2.priv b hp).2.2.2.2 t hal.lt ht
         rw [hnu] at this; cases this
 
+theorem VRels.get {n} {ws : List Val} {vs : List V} (h : VRels H α n ws vs) : ∀ {i : Nat} {w : Val}, ws[i]? = some w → ∃ v, vs[i]? = some v ∧ VRel H α n w v := by
+  induction h with
+  | nil => intro i w h; simp at h
+  | @cons w0 v ws vs h1 _ ih =>
+    intro i w h
+    cases i with
+    | zero => simp at h; subst h; exact ⟨v, by simp, h1⟩
+    | succ i => simp at h ⊢; exact ih h
+
+/-- A field that is said to be what `ws` has there is that. -/
+theorem same_field {o : Obj} {s a c ws vs n i}
+    (h : ∀ i w, lookup i o.slots = some w → ∃ a c v, α s = .ptr a ∧ H a = some c ∧ c.fields[i]? = some v ∧ VRel H α n w v ∧
+      ∀ t, w ≠ .flag t) (hs : α s = .ptr a) (hc : H a = some c) (hw : VRels H α n ws vs) (hf : sameField o ws i = true) :
+    c.fields[i]? = vs[i]? := by
+  unfold sameField at hf
+  split at hf
+  · rename_i r r' h1 h2
+    obtain ⟨b, d, v, h3, h4, h5, h6, _⟩ := h i _ h1
+    rw [hs] at h3; cases h3; rw [hc] at h4; cases h4
+    obtain ⟨v', h7, h8⟩ := hw.get h2
+    have : r = r' := by simpa using hf
+    subst this
+    rw [h5, h7, h6.2, h8.2]
+  · rename_i k k' h1 h2
+    obtain ⟨b, d, v, h3, h4, h5, h6, _⟩ := h i _ h1
+    rw [hs] at h3; cases h3; rw [hc] at h4; cases h4
+    obtain ⟨v', h7, h8⟩ := hw.get h2
+    have : k = k' := by simpa using hf
+    subst this
+    simp only [VRel] at h6 h8
+    rw [h5, h7, h6, h8]
+  · cases hf
+
+/-- What the check has asked where it says yes to a `reuse`: there is no cell, and one is made; or it is this function's alone, of the
+new object's layout, and has what is left there. -/
+theorem reuse_asked {sigs find obj x t ys l w} (hq : expr sigs find p obj (.reuse x t ys l) = .ok (q, w)) :
+    ∃ ws w0, args p ys = .ok ws ∧ p.var x = .ok w0 ∧ w = .ref p.objs.length ∧
+      ((l.cell = false ∧ q = p.push { own := 1, opened := true, masked := List.range ws.length, tag := some t, slots := slotsOf 0 ws } ∧
+          ∀ s, w0 = .ref s → (p.get s).immediate = true) ∨
+        ∃ s k, w0 = .ref s ∧ (p.get s).immediate = false ∧ (p.get s).opened = true ∧ (p.get s).tag = some k ∧ k.2 = t.2 ∧
+          (l.tag = true → k = t) ∧ (∀ i, i ∈ l.fields → sameField (p.get s) ws i = true) ∧
+          q = ((tidy (noFlags p)).setObj s {}).push
+            { own := 1, opened := true, masked := List.range ws.length, tag := some t, slots := slotsOf 0 ws }) := by
+  simp only [expr] at hq
+  obtain ⟨ws, h1, hq⟩ := bind_ok hq
+  obtain ⟨w0, h2, hq⟩ := bind_ok hq
+  refine ⟨ws, w0, h1, h2, ?_⟩
+  split at hq
+  · rename_i s
+    split at hq
+    · rename_i hi
+      split at hq
+      · cases hq
+      · rename_i hl; cases hq
+        exact ⟨rfl, .inl ⟨by simpa using hl, rfl, fun s' e => by cases e; exact hi⟩⟩
+    rename_i hi
+    split at hq
+    · cases hq
+    rename_i ho
+    split at hq
+    · cases hq
+    split at hq
+    · cases hq
+    rename_i hk
+    split at hq
+    · cases hq
+    rename_i ht
+    split at hq
+    · cases hq
+    rename_i hf
+    cases hq
+    refine ⟨rfl, .inr ?_⟩
+    cases hk' : (p.get s).tag with
+    | none => rw [hk'] at hk; simp at hk
+    | some k =>
+      rw [hk'] at hk ht
+      exact ⟨s, k, rfl, by simpa using hi, by simpa using ho, hk', by simpa using hk, fun h => by simpa [h] using ht,
+        by simpa [List.all_eq_true] using hf, rfl⟩
+  · rename_i hn
+    split at hq
+    · cases hq
+    · rename_i hl; cases hq
+      exact ⟨rfl, .inl ⟨by simpa using hl, rfl, fun s e => absurd e (hn s)⟩⟩
+
+/-- What a `reuse` does, when the checker says yes. -/
+theorem reuse_ok {sigs find obj x t ys l w} (h : Sat P H F top W [] α e p)
+    (hq : expr sigs find p obj (.reuse x t ys l) = .ok (q, w)) {r} (hr : Eval P H e (.reuse x t ys l) r) :
+    r ≠ .bad ∧ ∀ H' v, r = .ok H' v → (isPtr v = true → obj = true) →
+      ∃ F' top' α', Sat P H' F' top' W [] α' e q ∧ Adv W H F H' F' ∧ VRel H' α' q.objs.length w v ∧ Grows α p α' q := by
+  obtain ⟨ws, w0, h1, h2, e0, hq'⟩ := reuse_asked hq
+  clear hq; subst e0
+  have hw0 := var_ok h h2
+  -- what `x` holds where the check knows a cell
+  have cell : ∀ {s k}, w0 = .ref s → (p.get s).immediate = false → (p.get s).opened = true → (p.get s).tag = some k →
+      ∃ a c, e x = .ptr a ∧ α s = .ptr a ∧ H a = some c ∧ c.count = 1 ∧ c.tag = k ∧ Alive p s := fun {s k} e1 hi ho hk => by
+    subst e1
+    have hown := h.opened_own ho
+    have there : Alive p s := .base (by simp [Obj.base, hown])
+    obtain ⟨a, c, ha, hc, ht⟩ := (h.objs s hw0.1).tag there hi k hk
+    obtain ⟨d, hd, h3, _⟩ := h.opened_one ho ha
+    rw [hc] at hd; cases hd
+    exact ⟨a, c, by rw [hw0.2, ha], ha, hc, h3, ht, there⟩
+  rcases hq' with ⟨hl, rfl, hn⟩ | ⟨s, k, e1, hi, ho, hk, hz, ht, hf, rfl⟩
+  · -- there is none
+    have none : ∃ n, e x = .imm n := by
+      cases hx : e x with
+      | imm n => exact ⟨n, rfl⟩
+      | ptr a =>
+        rw [hx] at hw0
+        cases w0 with
+        | imm k => cases k <;> simp [VRel, isPtr] at hw0
+        | flag s => simp [VRel] at hw0
+        | gone => simp only [St.var] at h2; split at h2 <;> simp_all
+        | ref s =>
+          obtain ⟨n, h3, _⟩ := (h.objs s hw0.1).imm (hn s rfl)
+          rw [← hw0.2] at h3; cases h3
+    obtain ⟨n, hx⟩ := none
+    cases hr with
+    | reuseNew _ _ ha =>
+      refine ⟨by simp, fun H' v he _ => ?_⟩
+      cases he
+      obtain ⟨F1, top1, α1, s1, a1, h3, g1⟩ := make_ok h (args_ok h h1) (t := t) ha false none
+      exact ⟨F1, top1, α1, s1, a1, by simp [VRel, h3], by simp, g1⟩
+    | reuse h3 => rw [hx] at h3; cases h3
+    | reuseBad h3 => rw [hx] at h3; cases h3
+    | reuseNone _ h3 => rw [hl] at h3; cases h3
+    | reuseOther h3 => rw [hx] at h3; cases h3
+  · obtain ⟨a, c, hx, hs, hc, h3, hc', there⟩ := cell e1 hi ho hk
+    subst e1
+    cases hr with
+    | reuseNew h4 => rw [hx] at h4; cases h4
+    | reuseNone h4 => rw [hx] at h4; cases h4
+    | reuseBad h4 h5 => rw [hx] at h4; cases h4; exact absurd (by rw [hc']; exact hz) (h5 c hc h3)
+    | reuseOther h4 h5 h6 =>
+      rw [hx] at h4; cases h4; rw [hc] at h5; cases h5
+      exact absurd ⟨fun h7 => by rw [hc', ht h7], fun i h7 =>
+        same_field ((h.objs s hw0.1).slot there) hs hc (args_ok h h1) (hf i h7)⟩ h6
+    | reuse h4 h5 h6 h7 h8 =>
+      rw [hx] at h4; cases h4; rw [hc] at h5; cases h5
+      refine ⟨by simp, fun H' v he _ => ?_⟩
+      cases he
+      obtain ⟨s1, d1, f1, l1, o1⟩ := quiet_ok h
+      obtain ⟨F1, s2, a2⟩ := free_ok s1 d1 f1 (s := s) (a := a) (by rw [o1]; exact ho) hs
+      obtain ⟨F2, top2, α2, s3, a3, h3, g3⟩ := make_ok s2 (ws := ws) (vs := ys.map e.arg) (H0 := H) (t := t)
+        (a := a) (by rw [St.len_setObj, l1]; exact args_ok h h1) (by simp) false none
+      have e1 : (H.set a none).set a (some ⟨1, t, ys.map e.arg, c.nums⟩) = H.set a (some ⟨1, t, ys.map e.arg, c.nums⟩) := by
+        funext b; by_cases e : b = a <;> simp [Heap.set, e]
+      rw [e1] at s3 a3
+      refine ⟨F2, top2, α2, s3, h.trans' a2 a3, ?_⟩
+      simp only [St.len_setObj, l1] at h3
+      exact ⟨by simp [VRel, h3, l1], by simp [l1], fun s hs => g3 s (by simp [l1]; exact hs)⟩
+
 /-- What evaluating anything but a call or a read of an array's element does, when the checker says yes. -/
 theorem eval_ok' {sigs find obj ex w} (h : Sat P H F top W [] α e p) (hd : NoDeps p)
     (hs : ∀ f σ, find f sigs = some σ → P.sig f = σ) (hel : ∀ d x i, ex ≠ .elem d x i)
@@ -189,6 +341,7 @@ theorem eval_ok' {sigs find obj ex w} (h : Sat P H F top W [] α e p) (hd : NoDe
   have same : ∀ {v}, q = p → VRel H α p.objs.length w v →
       ∃ F' top' α', Sat P H F' top' W [] α' e q ∧ Adv W H F H F' ∧ VRel H α' q.objs.length w v ∧ Grows α p α' q := by
     intro v e1 hv; subst e1; exact ⟨F, top, α, h, .refl .., hv, .refl ..⟩
+  have hr0 := hr
   cases hr with
   | imm =>
     simp only [expr] at hq; cases hq
@@ -211,114 +364,11 @@ theorem eval_ok' {sigs find obj ex w} (h : Sat P H F top W [] α e p) (hd : NoDe
     cases he
     obtain ⟨F1, top1, α1, s1, a1, h2, g1⟩ := make_ok (nums := nums) h (args_ok h h1) (t := t) ha true (some x)
     exact ⟨F1, top1, α1, s1, a1, by simp [VRel, h2], by simp, g1⟩
-  | @reuseNew x t ys n a nums hx ha =>
-    simp only [expr] at hq
-    obtain ⟨ws, h1, hq⟩ := bind_ok hq
-    obtain ⟨w0, h2, hq⟩ := bind_ok hq
-    have hw0 := var_ok h h2
-    rw [hx] at hw0
-    refine ⟨by simp, fun H' v he _ => ?_⟩
-    cases he
-    obtain ⟨F1, top1, α1, s1, a1, h3, g1⟩ := make_ok (nums := nums) h (args_ok h h1) (t := t) ha false none
-    split at hq
-    · split at hq
-      · cases hq; exact ⟨F1, top1, α1, s1, a1, by simp [VRel, h3], by simp, g1⟩
-      · rename_i hni
-        split at hq
-        · cases hq
-        · rename_i hop
-          -- (its size is known, so it is an object)
-          split at hq
-          · cases hq
-          split at hq
-          · cases hq
-          · rename_i ht
-            exfalso
-            have hown := h.opened_own (show (p.get _).opened = true by simpa using hop)
-            cases hk : (p.get _).tag with
-            | none => rw [hk] at ht; simp at ht
-            | some k =>
-              obtain ⟨b, _, hb, _⟩ := (h.objs _ hw0.1).tag (.base (by simp [Obj.base, hown])) (by simpa using hni) k hk
-              rw [← hw0.2] at hb; cases hb
-    · cases hq; exact ⟨F1, top1, α1, s1, a1, by simp [VRel, h3], by simp, g1⟩
-  | @reuse x t ys a c hx hc h0 hz =>
-    simp only [expr] at hq
-    obtain ⟨ws, h1, hq⟩ := bind_ok hq
-    obtain ⟨w0, h2, hq⟩ := bind_ok hq
-    have hw0 := var_ok h h2
-    rw [hx] at hw0
-    refine ⟨by simp, fun H' v he _ => ?_⟩
-    cases he
-    split at hq
-    · rename_i s
-      split at hq
-      · rename_i hi
-        obtain ⟨n, hn, _⟩ := (h.objs s hw0.1).imm hi
-        rw [← hw0.2] at hn; cases hn
-      · split at hq
-        · cases hq
-        · rename_i hop
-          have hop : (p.get s).opened = true := by simpa using hop
-          split at hq
-          · cases hq
-          split at hq
-          · cases hq
-          · cases hq
-            obtain ⟨s1, d1, f1, l1, o1⟩ := quiet_ok h
-            obtain ⟨F1, s2, a2⟩ := free_ok s1 d1 f1 (s := s) (a := a) (by rw [o1]; exact hop) hw0.2.symm
-            obtain ⟨F2, top2, α2, s3, a3, h3, g3⟩ := make_ok s2 (ws := ws) (vs := ys.map e.arg) (H0 := H) (t := t)
-              (a := a) (by rw [St.len_setObj, l1]; exact args_ok h h1) (by simp) false none
-            have e1 : (H.set a none).set a (some ⟨1, t, ys.map e.arg, c.nums⟩) =
-                H.set a (some ⟨1, t, ys.map e.arg, c.nums⟩) := by
-              funext b; by_cases e : b = a <;> simp [Heap.set, e]
-            rw [e1] at s3 a3
-            refine ⟨F2, top2, α2, s3, h.trans' a2 a3, ?_⟩
-            simp only [St.len_setObj, l1] at h3
-            exact ⟨by simp [VRel, h3, l1], by simp [l1], fun s hs => g3 s (by simp [l1]; exact hs)⟩
-    · rename_i hn
-      exfalso
-      cases w0 with
-      | imm k => cases k <;> simp [VRel, isPtr] at hw0
-      | flag s => simp [VRel] at hw0
-      | gone => simp only [St.var] at h2; split at h2 <;> simp_all
-      | ref s => exact hn s rfl
-  | @reuseBad x t ys a hx hc =>
-    exfalso
-    simp only [expr] at hq
-    obtain ⟨ws, h1, hq⟩ := bind_ok hq
-    obtain ⟨w0, h2, hq⟩ := bind_ok hq
-    have hw0 := var_ok h h2
-    rw [hx] at hw0
-    split at hq
-    · rename_i s
-      have hs : α s = .ptr a := hw0.2.symm
-      split at hq
-      · rename_i hi
-        obtain ⟨n, hn, _⟩ := (h.objs s hw0.1).imm hi
-        rw [hs] at hn; cases hn
-      · split at hq
-        · cases hq
-        · rename_i hop
-          split at hq
-          · cases hq
-          split at hq
-          · cases hq
-          · rename_i ht
-            obtain ⟨c, hc', h3, _, hown, _⟩ := h.opened_one (by simpa using hop) hs
-            cases hk : (p.get s).tag with
-            | none => rw [hk] at ht; simp at ht
-            | some k =>
-              rw [hk] at ht
-              obtain ⟨b, d, hb, hd, h4⟩ := (h.objs s hw0.1).tag (.base (by simp [Obj.base, hown]))
-                (not_immediate h hw0.1 hs) k hk
-              rw [hs] at hb; cases hb; rw [hc'] at hd; cases hd
-              exact hc c hc' h3 (by rw [h4]; simpa using ht)
-    · rename_i hn
-      cases w0 with
-      | imm k => cases k <;> simp [VRel, isPtr] at hw0
-      | flag s => simp [VRel] at hw0
-      | gone => simp only [St.var] at h2; split at h2 <;> simp_all
-      | ref s => exact hn s rfl
+  | @reuseNew x t ys l => exact reuse_ok h hq hr0
+  | @reuse x t ys l => exact reuse_ok h hq hr0
+  | @reuseBad x t ys l => exact reuse_ok h hq hr0
+  | @reuseNone x t ys l => exact reuse_ok h hq hr0
+  | @reuseOther x t ys l => exact reuse_ok h hq hr0
   | @proj i x a c v hx hc hv =>
     refine ⟨by simp, fun H' v' he hobj => ?_⟩
     cases he

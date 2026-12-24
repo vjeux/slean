@@ -905,7 +905,6 @@ fn compile_module(
         meant: Default::default(),
         two_meanings: None,
         agreed: Default::default(),
-        cells: Default::default(),
     };
     let mut stats = Stats::default();
     // The declarations the module's initializers always set ([`init_fn`]).
@@ -1621,7 +1620,6 @@ pub(super) fn define_with(
             defs: FxMap::default(),
             facts: Facts::default(),
             hb: 0,
-            in_cell: false,
             versioned: 0,
             slow_counts: Vec::new(),
             virt: Default::default(),
@@ -1947,7 +1945,6 @@ fn init_fn(
             defs: FxMap::default(),
             facts: Facts::default(),
             hb: 0,
-            in_cell: false,
             versioned: 0,
             slow_counts: Vec::new(),
             virt: Default::default(),
@@ -2084,7 +2081,6 @@ fn legacy_init_fn(jit: &mut Jit, info: &ModuleInfo) -> Result<(), String> {
             defs: FxMap::default(),
             facts: Facts::default(),
             hb: 0,
-            in_cell: false,
             versioned: 0,
             slow_counts: Vec::new(),
             virt: Default::default(),
@@ -2160,7 +2156,6 @@ fn define_literal_init(jit: &mut Jit, info: &ModuleInfo) -> Result<(), String> {
             defs: FxMap::default(),
             facts: Facts::default(),
             hb: 0,
-            in_cell: false,
             versioned: 0,
             slow_counts: Vec::new(),
             virt: Default::default(),

@@ -14,7 +14,8 @@
 
 use crate::code::{FxMap, FxSet};
 use crate::types::{
-    Alt, Arg, CtorInfo, Decl, Expr, FnBody, Instr, IrType, JoinPointId, Param, Terminal, VarId,
+    Alt, Arg, CtorInfo, Decl, Expr, FnBody, Instr, IrType, JoinPointId, Left, Param, Terminal,
+    VarId,
 };
 
 /// The longest function that is looked at, in instructions: the checks take a pass over the state
@@ -65,7 +66,7 @@ fn moved(waiting: &Waiting, pend: &[VarId], old: &FnBody, new: &FnBody) -> bool 
             }
             (Some(Instr::Vdecl(x, t, e)), Some(Instr::Vdecl(y, u, f))) => {
                 let same = e == f
-                    || matches!((e, f), (Expr::Ctor(c, ys), Expr::Reuse(z, d, true, zs))
+                    || matches!((e, f), (Expr::Ctor(c, ys), Expr::Reuse(z, d, _, zs))
                         if c.is_ref() && c == d && ys == zs && take(&mut pend, *z));
                 let tail = !pend.is_empty() && tail_call(*x, e, &old.instrs[i + 1..], &old.term);
                 if !same || x != y || t != u || pend.contains(x) || tail {
@@ -383,7 +384,7 @@ impl<'a> Cell<'a> {
             if !waits && self.fits(i) {
                 let Instr::Vdecl(y, _, e) = i else { continue };
                 let Expr::Ctor(d, ys) = &*e else { continue };
-                *e = Expr::Reuse(self.x, d.clone(), true, ys.clone());
+                *e = Expr::Reuse(self.x, d.clone(), Left::default(), ys.clone());
                 cells.insert(*y);
                 return b;
             }
@@ -606,7 +607,7 @@ mod tests {
     }
 
     fn write(x: VarId, cell: VarId, c: CtorInfo) -> Instr {
-        set(x, Expr::Reuse(cell, c, true, vars(&[8, 9])))
+        set(x, Expr::Reuse(cell, c, Left::default(), vars(&[8, 9])))
     }
 
     fn dec(x: VarId) -> Instr {
@@ -656,6 +657,20 @@ mod tests {
         at.iter().map(|(j, xs)| (*j, xs.to_vec())).collect()
     }
 
+    /// What a function that `T.f` calls takes and gives.
+    fn sig(f: &Name) -> Option<own::Sig> {
+        (*f != Name::from_dotted("T.f")).then(|| own::Sig {
+            params: vec![param(1)],
+            untouched: Vec::new(),
+            c: false,
+            ret: IrType::Object,
+            held: Vec::new(),
+            held_ret: false,
+            element: None,
+            counted: false,
+        })
+    }
+
     /// What the pass makes of `T.f (x_1 x_2 : object)`, whose callees take what they are given, or why the
     /// checks refuse that.
     fn pass(b: FnBody) -> Option<Result<Reused, String>> {
@@ -675,18 +690,6 @@ mod tests {
             unreachable!()
         };
         assert!(second_check(new.waiting(), was, is));
-        let sig = |f: &Name| {
-            (*f != Name::from_dotted("T.f")).then(|| own::Sig {
-                params: vec![param(1)],
-                untouched: Vec::new(),
-                c: false,
-                ret: IrType::Object,
-                held: Vec::new(),
-                held_ret: false,
-                element: None,
-                counted: false,
-            })
-        };
         let checked = own::certify(new.decl(), &FxSet::default(), &sig);
         Some(checked.map(|_| new))
     }
@@ -711,6 +714,138 @@ mod tests {
                 ],
             },
         )
+    }
+
+    /// `d`, `x_5` leaving `left` in the cell that it's written into; and what the check says of that.
+    fn claimed(d: &Decl, left: &Left) -> Result<(), String> {
+        fn claim(b: &mut FnBody, left: &Left) {
+            for i in &mut b.instrs {
+                match i {
+                    Instr::Vdecl(5, _, Expr::Reuse(_, _, l, _)) => l.clone_from(left),
+                    Instr::Jdecl(_, _, b) => claim(b, left),
+                    _ => {}
+                }
+            }
+            if let Terminal::Case { alts, .. } = &mut b.term {
+                for Alt::Ctor(_, b) | Alt::Default(b) in alts {
+                    claim(b, left);
+                }
+            }
+        }
+        let mut d = d.clone();
+        if let Decl::Fdecl { body, .. } = &mut d {
+            claim(body, left);
+        }
+        own::certify(&d, &FxSet::default(), &sig).map(drop)
+    }
+
+    /// What each object written into a cell leaves there as it is, that the check knows to be the same.
+    fn left_in(b: &FnBody, out: &mut Vec<Left>) {
+        for i in &b.instrs {
+            match i {
+                Instr::Vdecl(_, _, Expr::Reuse(_, _, left, _)) => out.push(left.clone()),
+                Instr::Jdecl(_, _, b) => left_in(b, out),
+                _ => {}
+            }
+        }
+        if let Terminal::Case { alts, .. } = &b.term {
+            for Alt::Ctor(_, b) | Alt::Default(b) in alts {
+                left_in(b, out);
+            }
+        }
+    }
+
+    /// spec 048 FR5: what the new object has in common with what is in the cell is left there, its tag and each field that is
+    /// known to be the same, and nothing asks whether the cell is there; whoever claims more than that is refused. Where the cell
+    /// comes on one of two ways only, it is asked for, and what is the same where it's there is left all the same.
+    #[test]
+    fn what_is_there_already_is_left_in_the_cell() {
+        let left = |cell, tag, fields: &[u32]| Left {
+            cell,
+            tag,
+            fields: fields.to_vec(),
+        };
+        let of = |c: CtorInfo, ys: &[VarId]| set(5, Expr::Ctor(c, vars(ys)));
+        let other = info(2, 2, 0, 0);
+        for (made, want) in [
+            (vec![of(pair(), &[8, 9])], left(true, true, &[0, 1])),
+            (vec![of(other, &[8, 9])], left(true, false, &[0, 1])),
+            (vec![of(pair(), &[9, 8])], left(true, true, &[])),
+            (
+                vec![call(6, "T.g", &[8]), of(pair(), &[6, 9])],
+                left(true, true, &[1]),
+            ),
+        ] {
+            let freed = [vec![Instr::Del(1)], made].concat();
+            let new = pass(emptied(ret(freed, 5))).unwrap().unwrap();
+            let d = own::leaving(new.decl(), new.cells(), &sig).unwrap();
+            let Decl::Fdecl { body, .. } = &d else {
+                unreachable!()
+            };
+            let mut found = Vec::new();
+            left_in(body, &mut found);
+            assert_eq!(found, [want.clone()]);
+            assert_eq!(claimed(&d, &want), Ok(()));
+            // less, and more
+            assert_eq!(claimed(&d, &Left::default()), Ok(()));
+            if !want.tag {
+                let said = claimed(&d, &left(true, true, &want.fields)).unwrap_err();
+                assert!(said.contains("the tag of x_1 is left as it is"), "{said}");
+            }
+            for i in (0..3).filter(|i| !want.fields.contains(i)) {
+                let said = claimed(&d, &left(true, want.tag, &[i])).unwrap_err();
+                assert!(said.contains("a field of x_1 is left as it is"), "{said}");
+            }
+        }
+        // `x_7`: the cell on one way, none on the other
+        let jump = |y| body(vec![], Terminal::Jmp(4, vec![y]));
+        let write = |ys: &[VarId]| set(5, Expr::Reuse(7, pair(), Left::default(), vars(ys)));
+        for (ys, fields) in [([8, 9], &[0, 1][..]), ([9, 8], &[])] {
+            let joined = Instr::Jdecl(4, vec![param(7)], ret(vec![write(&ys)], 5));
+            let ways = vec![
+                jump(Arg::Var(1)),
+                body(vec![Instr::Del(1)], jump(Arg::Erased).term),
+            ];
+            let asked = Instr::Vdecl(6, UInt8, Expr::Unbox(2));
+            let d = Decl::Fdecl {
+                name: Name::from_dotted("T.f"),
+                params: vec![param(1), param(2)],
+                ty: TObject,
+                body: emptied(case(vec![joined, asked], 6, ways)),
+                info: DeclInfo::default(),
+            };
+            let d = own::leaving(&d, &[5].into_iter().collect(), &sig).unwrap();
+            let Decl::Fdecl { body, .. } = &d else {
+                unreachable!()
+            };
+            let mut found = Vec::new();
+            left_in(body, &mut found);
+            assert_eq!(found, [left(false, true, fields)]);
+            let said = claimed(&d, &left(true, true, fields)).unwrap_err();
+            let none = "nothing asks whether x_7 is a cell, and it is none";
+            assert!(said.contains(none), "{said}");
+        }
+        // the cell on both ways, one of which wrote another value into its first field: only what holds on both is left
+        for (first, fields) in [(8, &[0, 1][..]), (9, &[1])] {
+            let joined = Instr::Jdecl(4, vec![param(7)], ret(vec![write(&[8, 9])], 5));
+            let wrote = Instr::Set(1, 0, Arg::Var(first));
+            let ways = vec![jump(Arg::Var(1)), body(vec![wrote], jump(Arg::Var(1)).term)];
+            let asked = Instr::Vdecl(6, UInt8, Expr::Unbox(2));
+            let d = Decl::Fdecl {
+                name: Name::from_dotted("T.f"),
+                params: vec![param(1), param(2)],
+                ty: TObject,
+                body: emptied(case(vec![joined, asked], 6, ways)),
+                info: DeclInfo::default(),
+            };
+            let d = own::leaving(&d, &[5].into_iter().collect(), &sig).unwrap();
+            let Decl::Fdecl { body, .. } = &d else {
+                unreachable!()
+            };
+            let mut found = Vec::new();
+            left_in(body, &mut found);
+            assert_eq!(found, [left(true, true, fields)], "x_{first}");
+        }
     }
 
     /// spec 048 FR5: a free may move past each kind of instruction it stood before, and nowhere else: not

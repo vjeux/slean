@@ -26,10 +26,23 @@ fn changed(i: &Instr) -> Vec<Vec<Instr>> {
             ys.swap(0, 1);
             vec![one(Expr::Ctor(c.clone(), ys))]
         }
-        Instr::Vdecl(_, _, Expr::Reuse(x, c, tag, ys)) => {
+        Instr::Vdecl(_, _, Expr::Reuse(x, c, left, ys)) => {
             // a new cell instead; other fields; another layout of the same size; another constructor
             let mut out = vec![one(Expr::Ctor(c.clone(), ys.clone()))];
-            let mut with = |c: CtorInfo, ys| out.push(one(Expr::Reuse(*x, c, *tag, ys)));
+            // more is left in the cell as it is, or less
+            for i in 0..ys.len() as u32 + 2 {
+                let mut left = left.clone();
+                match (i as usize).checked_sub(ys.len()) {
+                    Some(0) => left.cell = !left.cell,
+                    Some(_) => left.tag = !left.tag,
+                    None => match left.fields.iter().position(|&f| f == i) {
+                        Some(k) => drop(left.fields.remove(k)),
+                        None => left.fields.push(i),
+                    },
+                }
+                out.push(one(Expr::Reuse(*x, c.clone(), left, ys.clone())));
+            }
+            let mut with = |c: CtorInfo, ys| out.push(one(Expr::Reuse(*x, c, left.clone(), ys)));
             if ys.len() > 1 && ys[0] != ys[1] {
                 let mut ys = ys.clone();
                 ys.swap(0, 1);

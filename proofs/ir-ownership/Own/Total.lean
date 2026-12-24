@@ -103,12 +103,17 @@ theorem eval_total {P : Prog} {H : Heap} (e : Env) (ex : Expr) (h : Bounded H) (
     | false => exact .inl ⟨_, _, .imm, h⟩
     | true => exact .inl ⟨_, _, .ctor (w := fun _ => 0) free, h.set ..⟩
   | frame x t ys => exact .inl ⟨_, _, .frame (w := fun _ => 0) free, h.set ..⟩
-  | reuse x t ys =>
+  | reuse x t ys l =>
     cases hx : e x with
-    | imm n => exact .inl ⟨_, _, .reuseNew (w := fun _ => 0) hx free, h.set ..⟩
+    | imm n => cases hl : l.cell with
+      | false => exact .inl ⟨_, _, .reuseNew (w := fun _ => 0) hx hl free, h.set ..⟩
+      | true => exact .inr (.inl (.reuseNone hx hl))
     | ptr b =>
       by_cases hb : ∃ c, H b = some c ∧ c.count = 1 ∧ c.tag.2 = t.2
-      · obtain ⟨c, h1, h2, h3⟩ := hb; exact .inl ⟨_, _, .reuse hx h1 h2 h3, h.set ..⟩
+      · obtain ⟨c, h1, h2, h3⟩ := hb
+        by_cases hl : l.as c t (ys.map e.arg)
+        · exact .inl ⟨_, _, .reuse hx h1 h2 h3 hl, h.set ..⟩
+        · exact .inr (.inl (.reuseOther hx h1 hl))
       · exact .inr (.inl (.reuseBad hx fun c h1 h2 h3 => hb ⟨c, h1, h2, h3⟩))
   | proj i x =>
     cases hx : e x with

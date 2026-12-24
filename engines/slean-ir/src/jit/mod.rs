@@ -1221,9 +1221,6 @@ pub struct Jit {
     /// spec 015 FR23: the placeholders of the constructors scalar replacement removed, where the
     /// allocation's heartbeat is still charged (as `lean_alloc_small` counts one per object).
     alloc_charges: crate::code::FxSet<VarId>,
-    /// The variables of the function in hand made in a cell it had emptied, where it allocated
-    /// (spec 048 FR5).
-    cells: crate::code::FxSet<VarId>,
     /// spec 015 FR80: the C functions this object names, and whether each is one a declaration of the
     /// user's is exported as, or one of Lean's ([`Jit::means`]).
     meant: FxMap<String, bool>,
@@ -1676,7 +1673,6 @@ impl Jit {
             meant: Default::default(),
             two_meanings: None,
             agreed: Default::default(),
-            cells: Default::default(),
         };
         jit.declare_runtime()?;
         Ok(jit)
@@ -2385,7 +2381,6 @@ impl Jit {
     /// `d` with new objects written into the cells it frees, in an executable, unless it has objects
     /// in its frame or returns one in registers.
     fn reuse_cells(&mut self, d: &Judged) -> Option<Judged> {
-        self.cells.clear();
         if !self.executable() || !d.frame().is_empty() || self.mv_returns.is_some() {
             return None;
         }
@@ -2396,9 +2391,10 @@ impl Jit {
             Ok(judged) => {
                 slean_base::logln!("jit", "reuse: {name}: {} cells", new.cells().len());
                 if let Some(log) = slean_base::log("ir-damage") {
-                    log.write(&ir_dump::damaged(d.decl(), &new, &*self.env, &sigs));
+                    let (old, waiting) = (d.decl(), new.waiting());
+                    let damaged = ir_dump::damaged(old, judged.decl(), waiting, &*self.env, &sigs);
+                    log.write(&damaged);
                 }
-                self.cells = new.cells().clone();
                 Some(judged)
             }
             Err(why) => {
@@ -2459,7 +2455,6 @@ impl Jit {
                 defs: FxMap::default(),
                 facts: Facts::default(),
                 hb: 0,
-                in_cell: false,
                 versioned: 0,
                 slow_counts: Vec::new(),
                 virt,
@@ -2774,8 +2769,6 @@ struct Translator<'a, 'b> {
     /// spec 015 FR2: the heartbeats counted in the current straight-line run and not charged yet, or taken back
     /// ([`Translator::flush_heartbeats`]).
     hb: i64,
-    /// The object to be made next is one of [`Jit::cells`].
-    in_cell: bool,
     /// spec 047 FR17: the counts behind the operation on numbers that is emitted next, of its operands, for its slow path
     /// to take: in its fast path they are small.
     slow_counts: Vec<Instr>,
@@ -3406,7 +3399,6 @@ impl Translator<'_, '_> {
                         self.note_boxed(*x, v);
                         continue;
                     }
-                    self.in_cell = self.jit.cells.contains(x);
                     let behind = &b.instrs[k + 1..][..self.counts_behind(b, k, e)];
                     self.slow_counts = behind.to_vec();
                     let v = self.expr(e, t)?;
@@ -4018,6 +4010,24 @@ impl Translator<'_, '_> {
         o
     }
 
+    /// spec 048 FR5: constructor `i` written into the cell `o`, which is this function's alone, but for what is `left` there as
+    /// it is.
+    fn write_cell(&mut self, o: ir::Value, i: &CtorInfo, left: &Left, ys: &[Arg]) {
+        if !left.tag {
+            // `m_other`, the number of objects, with `m_tag`: what a release goes by. (The count is 1, and `m_cs_sz` stays
+            // the cell's own, for the allocator.)
+            let rest = constructor_header_rest(i.cidx, i.size, 0) >> 16;
+            let rest = self.b.ins().iconst(types::I16, i64::from(rest));
+            self.b.ins().store(NOTRAP, rest, o, 6);
+        }
+        for (k, a) in (0..).zip(ys) {
+            if !left.fields.contains(&k) {
+                let v = self.arg(a);
+                self.b.ins().store(NOTRAP, v, o, 8 + 8 * k as i32);
+            }
+        }
+    }
+
     /// spec 015 FR25: constructor `i` in this function's stack frame, persistent (`m_rc` 0: `inc`/`dec`
     /// skip it, no callee takes it as exclusive), for the calls that never let it escape.
     fn stack_ctor(&mut self, i: &CtorInfo, ys: &[Arg]) -> ir::Value {
@@ -4569,7 +4579,12 @@ impl Translator<'_, '_> {
                 self.b.switch_to_block(join);
                 r
             }
-            Expr::Reuse(x, i, upd, ys) => {
+            Expr::Reuse(x, i, left, ys) if left.cell => {
+                let o = self.get(*x);
+                self.write_cell(o, i, left, ys);
+                o
+            }
+            Expr::Reuse(x, i, left, ys) => {
                 let o = self.get(*x);
                 let scalar = self.b.ins().band_imm_u(o, 1);
                 let fresh = self.b.create_block();
@@ -4581,20 +4596,7 @@ impl Translator<'_, '_> {
                 let n = self.ctor(i, ys);
                 self.b.ins().jump(join, &[n.into()]);
                 self.b.switch_to_block(reuse);
-                if self.in_cell {
-                    // spec 048 FR5: `m_other`, the number of objects, with `m_tag`: what a release goes
-                    // by. (The count is 1, and `m_cs_sz` stays the cell's own, for the allocator.)
-                    let rest = constructor_header_rest(i.cidx, i.size, 0) >> 16;
-                    let rest = self.b.ins().iconst(types::I16, i64::from(rest));
-                    self.b.ins().store(NOTRAP, rest, o, 6);
-                } else if *upd {
-                    let tv = self.b.ins().iconst(types::I8, i.cidx as i64);
-                    self.b.ins().store(NOTRAP, tv, o, 7);
-                }
-                for (k, a) in ys.iter().enumerate() {
-                    let v = self.arg(a);
-                    self.b.ins().store(NOTRAP, v, o, (8 + 8 * k) as i32);
-                }
+                self.write_cell(o, i, left, ys);
                 self.b.ins().jump(join, &[o.into()]);
                 self.b.switch_to_block(join);
                 r

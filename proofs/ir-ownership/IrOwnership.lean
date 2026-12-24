@@ -33,7 +33,8 @@ inductive Arg where
 inductive Expr where
   | ctor (c : Ctor) (ys : List Arg)
   | reset (n x : Nat)
-  | reuse (x : Nat) (tag : Nat) (c : Ctor) (ys : List Arg)
+  /-- `left`: whether the cell is there for certain, and the fields that are left in it as they are. -/
+  | reuse (x : Nat) (tag : Nat) (c : Ctor) (left : Option (Nat × List Nat)) (ys : List Arg)
   | proj (i x : Nat)
   | uproj (i x : Nat)
   | sproj (n o x : Nat)
@@ -157,11 +158,15 @@ def pParam : P Param := do
   unless ["o", "h", "b", "u"].contains b do throw s!"unknown kind of parameter {b}"
   return ⟨x, b == "b" || b == "u", ← tok, b == "u", b == "h"⟩
 
+/-- What a `reuse` leaves as it is, but for the tag. -/
+def pLeft : P (Option (Nat × List Nat)) := do
+  if ← opt "left" then return some (← nat, ← list nat) else return none
+
 def pExpr : P Expr := do
   match ← tok with
   | "ctor" => return .ctor (← pCtor) (← list pArg)
   | "reset" => return .reset (← nat) (← nat)
-  | "reuse" => return .reuse (← nat) (← nat) (← pCtor) (← list pArg)
+  | "reuse" => return .reuse (← nat) (← nat) (← pCtor) (← pLeft) (← list pArg)
   | "proj" => return .proj (← nat) (← nat)
   | "uproj" => return .uproj (← nat) (← nat)
   | "sproj" => return .sproj (← nat) (← nat) (← nat)
@@ -259,7 +264,9 @@ def wExpr (e : Expr) (acc : List String) : List String :=
   match e with
   | .ctor c ys => wList wArg ys (wCtor c ("ctor" :: acc))
   | .reset n x => wNat x (wNat n ("reset" :: acc))
-  | .reuse x t c ys => wList wArg ys (wCtor c (wNat t (wNat x ("reuse" :: acc))))
+  | .reuse x t c l ys => wList wArg ys (match l with
+      | some (cell, fs) => wList wNat fs (wNat cell ("left" :: wCtor c (wNat t (wNat x ("reuse" :: acc)))))
+      | none => wCtor c (wNat t (wNat x ("reuse" :: acc))))
   | .proj i x => wNat x (wNat i ("proj" :: acc))
   | .uproj i x => wNat x (wNat i ("uproj" :: acc))
   | .sproj n o x => wNat x (wNat o (wNat n ("sproj" :: acc)))
@@ -607,7 +614,7 @@ def expr (fn : Fn) (x : Nat) (t : String) (last : Bool) : Expr → M Val
       consume y (.ref s) "reset"
       return .token n
     | _ => unsupported s!"reset of x_{y}, not an object"
-  | .reuse y _ c ys => do
+  | .reuse y _ c _ ys => do
     let v ← getVar y
     match v with
     | .token n =>
@@ -711,7 +718,7 @@ def fvInstrs : Nat → List (Nat × List Nat) → List Instr → Term → List N
     | .vdecl x _ e :: is =>
       let acc := match e with
         | .ctor _ ys | .fap _ ys | .pap _ ys => ys.foldl (useA bound) acc
-        | .reuse y _ _ ys | .ap y ys => ys.foldl (useA bound) (use bound acc y)
+        | .reuse y _ _ _ ys | .ap y ys => ys.foldl (useA bound) (use bound acc y)
         | .reset _ y | .proj _ y | .uproj _ y | .sproj _ _ y | .box _ y | .unbox y | .isShared y =>
           use bound acc y
         | .num _ | .str _ => acc

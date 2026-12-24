@@ -35,7 +35,9 @@ def given (r : Around) (f : String) (ys : List IrOwnership.Arg) : List Arg :=
 def expr (r : Around) (t : String) : IrOwnership.Expr → Option Expr
   | .ctor c ys => some (.ctor (kind c) c.isRef (ys.map arg))
   | .reset .. => none
-  | .reuse x tag c ys => if tag = 0 then none else some (.reuse x (kind c) (ys.map arg))
+  | .reuse x tag c left ys =>
+    let (cell, fields) := left.getD (0, [])
+    some (.reuse x (kind c) (ys.map arg) { cell := cell != 0, tag := tag == 0, fields })
   | .proj i x => some (.proj i x)
   | .uproj n x => some (.scalar (place n 0 "usize") x)
   | .sproj n o x => some (.scalar (place n o t) x)
@@ -86,7 +88,7 @@ partial def usedI : Instr → List Nat
   | .set x _ y => x :: usedA [y] | .setTag x _ => [x] | .sset x _ y => [x, y] | .inc x _ => [x] | .dec x _ => [x] | .del x => [x]
 partial def usedE : Expr → List Nat
   | .ctor _ _ ys | .frame _ _ ys | .call _ ys | .pap _ ys => usedA ys
-  | .reuse x _ ys | .ap x ys => x :: usedA ys
+  | .reuse x _ ys _ | .ap x ys => x :: usedA ys
   | .proj _ x | .scalar _ x | .boxed x | .small x | .isShared x => [x]
   | .elem d x i => x :: usedA [d, i]
   | .const _ | .interp _ | .leaf _ | .num _ => []
@@ -205,7 +207,7 @@ partial def words : IrOwnership.Body → List String
 partial def wordsI : List IrOwnership.Instr → List String
   | [] => []
   | i :: is => (match i with
-    | .vdecl x t (.reuse _ _ c ys) => [s!"let {x} {t} {repr (IrOwnership.Expr.ctor c ys)}"]
+    | .vdecl x t (.reuse _ _ c _ ys) => [s!"let {x} {t} {repr (IrOwnership.Expr.ctor c ys)}"]
     | .vdecl x t e => [s!"let {x} {t} {repr e}"]
     | .jdecl j ps b => s!"join {j} {repr ps}" :: words b
     | .set x i y => [s!"set {x} {i} {repr y}"]
@@ -231,7 +233,7 @@ partial def numbers (J : Joins) : IrOwnership.Body → Bool
     | .case _ _ as => as.all fun | .ctor _ b | .default b => numbers J b
     | _ => true)
 partial def numbersI (J : Joins) : List IrOwnership.Instr → IrOwnership.Term → Bool
-  | .vdecl x _ (.reuse _ _ c _) :: is, t => numbersWritten J c 3 (List.range (8 * c.usize + c.ssize)) x is t && numbersI J is t
+  | .vdecl x _ (.reuse _ _ c _ _) :: is, t => numbersWritten J c 3 (List.range (8 * c.usize + c.ssize)) x is t && numbersI J is t
   | .jdecl _ _ b :: is, t => numbers J b && numbersI J is t
   | _ :: is, t => numbersI J is t
   | [], _ => true

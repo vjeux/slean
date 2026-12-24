@@ -14,7 +14,7 @@ use slean_base::hash::table::by_key;
 use crate::name::Name;
 use crate::opt::loops::{Shapes, Unpacked};
 use crate::opt::own::{Sig, Sigs};
-use crate::opt::reuse::{Reused, Waiting, join_numbers, second_check};
+use crate::opt::reuse::{Waiting, join_numbers, second_check};
 use crate::types::{
     Alt, Arg, CtorInfo, Decl, Expr, ExternEntry, FnBody, Instr, IrType, LitVal, Param, Terminal,
 };
@@ -158,11 +158,16 @@ impl Out {
                 self.t(n);
                 self.t(x);
             }
-            Expr::Reuse(x, c, tag, ys) => {
+            Expr::Reuse(x, c, left, ys) => {
                 self.t("reuse");
                 self.t(x);
-                self.t(u8::from(*tag));
+                self.t(u8::from(!left.tag));
                 self.ctor(c);
+                if left.cell || !left.fields.is_empty() {
+                    self.t("left");
+                    self.t(u8::from(left.cell));
+                    self.vars(&left.fields);
+                }
                 self.args(ys);
             }
             Expr::Proj(i, x) => {
@@ -329,7 +334,7 @@ fn verdict(d: &Decl, notes: &Notes, sigs: &Sigs) -> String {
     let frame = notes.stack.iter().copied().collect();
     match crate::opt::own::certify(d, &frame, sigs) {
         Ok(c) => format!("yes {c}"),
-        Err(e) if ["reset", "reuse that keeps a tag"].contains(&&*e) => "skip".into(),
+        Err(e) if e == "reset" => "skip".into(),
         Err(e) => format!("no {e}"),
     }
 }
@@ -411,9 +416,15 @@ pub(super) fn promised(
 /// Of how many functions that one calls [`promised`] says that they take what they take held once.
 const PROMISES: usize = 3;
 
-/// `old`, and what both checks say of `new`, made of it, and of copies of that damaged on purpose
-/// ([`super::damage`]), for the checks in Lean to say the same of each (spec 048 FR4).
-pub(super) fn damaged(old: &Decl, new: &Reused, env: &dyn super::JitEnv, sigs: &Sigs) -> String {
+/// `old`, and what both checks say of `new`, made of it with the cells `waiting` at its join points, and of copies of that
+/// damaged on purpose ([`super::damage`]), for the checks in Lean to say the same of each (spec 048 FR4).
+pub(super) fn damaged(
+    old: &Decl,
+    new: &Decl,
+    waiting: &Waiting,
+    env: &dyn super::JitEnv,
+    sigs: &Sigs,
+) -> String {
     let (
         Decl::Fdecl { body: was, .. },
         Decl::Fdecl {
@@ -423,11 +434,11 @@ pub(super) fn damaged(old: &Decl, new: &Reused, env: &dyn super::JitEnv, sigs: &
             body,
             info,
         },
-    ) = (old, new.decl())
+    ) = (old, new)
     else {
         return String::new();
     };
-    let (waiting, notes) = (new.waiting(), Notes::default());
+    let notes = Notes::default();
     let of = |body: FnBody| Decl::Fdecl {
         name: name.clone(),
         params: params.clone(),

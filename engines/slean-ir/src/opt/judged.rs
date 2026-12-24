@@ -100,10 +100,11 @@ impl Judged {
     }
 
     /// `new`, which is this function writing into cells it empties: the same code otherwise, and a cell written
-    /// is the function's alone.
+    /// is the function's alone. What the new object has in common with what is there is not written.
     pub fn reused(&self, new: &Reused, sigs: &Sigs) -> Result<Judged, String> {
         self.no_frame()?;
-        let same = match (&*self.decl, new.decl()) {
+        let decl = own::leaving(new.decl(), new.cells(), sigs)?;
+        let same = match (&*self.decl, &decl) {
             (Decl::Fdecl { body: was, .. }, Decl::Fdecl { body: is, .. }) => {
                 second_check(new.waiting(), was, is)
             }
@@ -112,7 +113,7 @@ impl Judged {
         if !same {
             return Err("not the same code, or a number kept from the last object".into());
         }
-        self.changed(Arc::new(new.decl().clone()), FxSet::default(), sigs)
+        self.changed(Arc::new(decl), FxSet::default(), sigs)
     }
 
     /// What compares two codes says nothing of objects in the frame.

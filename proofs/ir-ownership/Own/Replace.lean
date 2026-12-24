@@ -26,9 +26,11 @@ theorem eval_world (hw : SameWorld P Q) {H e ex r} (h : Eval Q H e ex r) : Eval 
   | imm => exact .imm
   | ctor h => exact .ctor h
   | frame h => exact .frame h
-  | reuseNew a b => exact .reuseNew a b
-  | reuse a b c d => exact .reuse a b c d
+  | reuseNew a b c => exact .reuseNew a b c
+  | reuse a b c d e => exact .reuse a b c d e
   | reuseBad a b => exact .reuseBad a b
+  | reuseNone a b => exact .reuseNone a b
+  | reuseOther a b c => exact .reuseOther a b c
   | proj a b c => exact .proj a b c
   | projDead a b => exact .projDead a b
   | projNone a b c => exact .projNone a b c
