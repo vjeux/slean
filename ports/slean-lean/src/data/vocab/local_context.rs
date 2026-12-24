@@ -3,6 +3,8 @@
 //! the auxiliary declarations' full names), the accessors and updates that need no monad.
 
 use crate::data::data::persistent_array as parr;
+use crate::data::monad::Dict;
+use lean_obj::closure::Closure;
 use lean_obj::{Nat, Obj, Value};
 use lean_types::expr_data::ExprDataApi;
 use lean_types::init::prelude::Name;
@@ -1206,16 +1208,22 @@ pub fn lctx_foldr_m(
     f: Obj,
     init: Obj,
 ) -> Obj {
-    let mut items =
-        crate::data::data::persistent_array::elems(&Value::from_obj(decls(&l).clone().into_obj()));
-    items.reverse();
-    crate::data::monad::Dict::new(&inst).fold_with(
-        lean_obj::LArray::from_vec(items),
-        0,
-        init,
-        vec![f],
-        crate::data::monad::step_opt_item_r,
-    )
+    let f = declared(&inst, f, true);
+    parr::foldr_m(inst, Value::from_obj(decls(&l).clone().into_obj()), f, init)
+}
+
+/// `f` over the declarations that a context's array holds, `pure acc` for a hole; `last`: `acc` is the second argument.
+fn declared(inst: &lean_types::init::prelude::Monad<Obj>, f: Obj, last: bool) -> Obj {
+    let f = Closure::from_fn_with([inst.as_obj().clone(), f], 2, move |c, mut a| {
+        let decl = a.remove(!last as usize);
+        let acc = a.remove(0);
+        let Some(decl) = lean_types::Option::<Obj>::from_obj(decl).get().cloned() else {
+            return Dict::of(&c[0]).pure(acc);
+        };
+        let args = if last { [decl, acc] } else { [acc, decl] };
+        Closure::from_obj(c[1].take()).into_apply(args.to_vec())
+    });
+    f.into_obj()
 }
 
 /// `LocalContext.foldr lctx f init`: `Id.run <| lctx.foldrM (pure <| f · ·) init`.
@@ -1242,28 +1250,21 @@ pub fn lctx_foldl_m(
     init: Obj,
     start: &lean_obj::Nat,
 ) -> Obj {
-    let t = Value::from_obj(decls(&l).clone().into_obj());
-    let start = start.to_u64().map_or(usize::MAX, |n| n as usize);
-    let items: Vec<Obj> = crate::data::data::persistent_array::elems(&t)
-        .into_iter()
-        .skip(start)
-        .collect();
-    crate::data::monad::Dict::new(&inst).fold_with(
-        lean_obj::LArray::from_vec(items),
-        0,
-        init,
-        vec![f],
-        crate::data::monad::step_opt_item,
-    )
+    let f = declared(&inst, f, false);
+    let decls = Value::from_obj(decls(&l).clone().into_obj());
+    parr::foldl_m(inst, decls, f, init, start)
 }
 
-/// The context's declarations, holes dropped, in order.
-fn present_decls(l: &LocalContext) -> Vec<Obj> {
-    let t = Value::from_obj(decls(l).clone().into_obj());
-    crate::data::data::persistent_array::elems(&t)
-        .into_iter()
-        .filter_map(|o| lean_types::Option::<Obj>::cast_ref(&o).get().cloned())
-        .collect()
+/// `f` over the declarations that a context's array holds, `pure none` for a hole.
+fn found(inst: &lean_types::init::prelude::Monad<Obj>, f: Obj) -> Obj {
+    let f = Closure::from_fn_with([inst.as_obj().clone(), f], 1, |c, a| {
+        let decl = lean_types::Option::<Obj>::cast_ref(&a[0]);
+        match decl.get() {
+            None => Dict::of(&c[0]).pure(decl.as_obj().clone()),
+            Some(decl) => Closure::from_obj(c[1].take()).into_apply1(decl.clone()),
+        }
+    });
+    f.into_obj()
 }
 
 /// `LocalContext.findDeclM? lctx f`: `decls.findSomeM?`, a hole `pure none`.
@@ -1273,13 +1274,8 @@ pub fn lctx_find_decl_m_q(
     l: LocalContext,
     f: Obj,
 ) -> Obj {
-    let items = lean_obj::LArray::from_vec(present_decls(&l));
-    crate::data::data::persistent_array::find_some_m_from(
-        &crate::data::monad::Dict::new(&inst),
-        items,
-        0,
-        f,
-    )
+    let f = found(&inst, f);
+    parr::find_some_m_q(inst, Value::from_obj(decls(&l).clone().into_obj()), f)
 }
 
 /// `LocalContext.findDeclRevM? lctx f`: `decls.findSomeRevM?`, a hole `pure none`.
@@ -1289,14 +1285,8 @@ pub fn lctx_find_decl_rev_m_q(
     l: LocalContext,
     f: Obj,
 ) -> Obj {
-    let mut items = present_decls(&l);
-    items.reverse();
-    crate::data::data::persistent_array::find_some_m_from(
-        &crate::data::monad::Dict::new(&inst),
-        lean_obj::LArray::from_vec(items),
-        0,
-        f,
-    )
+    let f = found(&inst, f);
+    parr::find_some_rev_m_q(inst, Value::from_obj(decls(&l).clone().into_obj()), f)
 }
 
 /// `LocalContext.mkBinding isLambda lctx xs b usedLetOnly generalizeNondepLet`: `mk_binding`,
