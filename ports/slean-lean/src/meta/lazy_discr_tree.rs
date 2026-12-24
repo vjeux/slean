@@ -39,7 +39,7 @@ pub fn key_hash(k: &Key) -> u64 {
                 nat_hash(a1),
             ),
         ),
-        KeyView::Lit { a0 } => mix_hash(1879, literal_hash(a0)),
+        KeyView::Lit { a0 } => mix_hash(1879, crate::data::vocab::expr_odb::literal_hash(a0)),
         KeyView::Star => 7883,
         KeyView::Other => 2411,
         KeyView::Arrow => 17,
@@ -48,16 +48,6 @@ pub fn key_hash(k: &Key) -> u64 {
             mix_hash(slean_rt::containers::Key::key_hash(a0), nat_hash(a1)),
         ),
         KeyView::_Phantom(..) => unreachable!(),
-    }
-}
-
-/// `Literal.hash v`.
-fn literal_hash(v: &Literal) -> u64 {
-    match v.view() {
-        lean_types::lean::expr::LiteralView::NatVal { val } => nat_hash(val),
-        lean_types::lean::expr::LiteralView::StrVal { val } => {
-            slean_base::hash::string_hash(val.as_bytes())
-        }
     }
 }
 
