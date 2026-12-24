@@ -218,13 +218,12 @@ configs! {
 }
 
 static LIB_MAP: LeanLazy<Obj> = LeanLazy::new(|| {
-    let mut m = lib_insert(
-        g(&LIB_DEFAULT),
-        LIB_DEFAULT_CONFIG.get().clone(),
-        Obj::boxed(1),
-    );
-    m = lib_insert(g(&LIB_MODULES), LIB_MODULES_CONFIG.get().clone(), m);
+    let mut m = Obj::boxed(1);
     for (k, v) in [
+        (&LIB_DEFAULT, &LIB_DEFAULT_CONFIG),
+        (&LIB_MODULES, &LIB_MODULES_CONFIG),
+        (&LIB_ELAB_ARTS, &LIB_ELAB_ARTS_CONFIG),
+        (&LIB_IR_ARTS, &LIB_IR_ARTS_CONFIG),
         (&LIB_LEAN_ARTS, &LIB_LEAN_ARTS_CONFIG),
         (&LIB_STATIC, &LIB_STATIC_CONFIG),
         (&LIB_STATIC_EXPORT, &LIB_STATIC_EXPORT_CONFIG),
@@ -233,14 +232,6 @@ static LIB_MAP: LeanLazy<Obj> = LeanLazy::new(|| {
     ] {
         m = lib_insert(g(k), v.get().clone(), m);
     }
-
-    for (k, v) in [
-        (&LIB_ELAB_ARTS, &LIB_ELAB_ARTS_CONFIG),
-        (&LIB_IR_ARTS, &LIB_IR_ARTS_CONFIG),
-    ] {
-        m = lib_insert(g(k), v.get().clone(), m);
-    }
-
     m
 });
 

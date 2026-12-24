@@ -266,9 +266,12 @@ static MAP: LeanLazy<Obj> = LeanLazy::new(|| {
         (&FACET_DEP_HASH, &CONFIG_DEP_HASH),
         (&FACET_DEPS, &CONFIG_DEPS),
         (&FACET_LEAN_ARTS, &CONFIG_LEAN_ARTS),
+        (&FACET_ELAB_ARTS, &CONFIG_ELAB_ARTS),
+        (&FACET_IR_ARTS, &CONFIG_IR_ARTS),
         (&FACET_IMPORT_ARTS, &CONFIG_IMPORT_ARTS),
         (&FACET_IMPORT_ALL_ARTS, &CONFIG_IMPORT_ALL_ARTS),
         (&FACET_EXPORT_INFO, &CONFIG_EXPORT_INFO),
+        (&FACET_META_EXPORT_INFO, &CONFIG_META_EXPORT_INFO),
         (&FACET_LTAR, &CONFIG_LTAR),
         (&FACET_OLEAN, &CONFIG_OLEAN),
         (&FACET_OLEAN_SERVER, &CONFIG_OLEAN_SERVER),
@@ -291,15 +294,6 @@ static MAP: LeanLazy<Obj> = LeanLazy::new(|| {
     ] {
         m = insert(g(k), v.get().clone(), m);
     }
-
-    for (k, v) in [
-        (&FACET_ELAB_ARTS, &CONFIG_ELAB_ARTS),
-        (&FACET_IR_ARTS, &CONFIG_IR_ARTS),
-        (&FACET_META_EXPORT_INFO, &CONFIG_META_EXPORT_INFO),
-    ] {
-        m = insert(g(k), v.get().clone(), m);
-    }
-
     m
 });
 

@@ -270,11 +270,13 @@ pub fn render_progress(
 }
 
 fn format_time_str(ms: &Nat) -> String {
-    let ms = ms.to_u64().unwrap_or(u64::MAX);
-    if ms > 10000 {
-        format!("{}s", ms / 1000)
-    } else if ms > 1000 {
-        format!("{}.{}s", ms / 1000, (ms + 50) / 100 % 10)
+    let n = Nat::small;
+    let seconds = || ms.div(&n(1000));
+    if *ms > n(10000) {
+        format!("{}s", seconds())
+    } else if *ms > n(1000) {
+        let tenths = ms.add(&n(50)).div(&n(100)).modulo(&n(10));
+        format!("{}.{tenths}s", seconds())
     } else {
         format!("{ms}ms")
     }
