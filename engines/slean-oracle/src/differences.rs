@@ -17,12 +17,13 @@ pub const REASON: &str = "difference";
 /// Whether a failure is the listed difference alone: the run ended as the reference's did, and only what it printed differs,
 /// or the files that it wrote do, and exactly as the entry says of them (`what`): whatever else differs in a module is new.
 ///
-/// A test of Lean's that slean refuses on purpose fails, and says each of the things after `refused: `, with ` & ` between them. One that
-/// passes and has other files on purpose has those after `writes: ` and no more.
+/// A test of Lean's that slean refuses on purpose fails, and says each of the things after `refused: `, with ` & ` between them, the
+/// failed targets that `lake` names in the order of their names ([`by_name`]). One that passes and has other files on purpose has those
+/// after `writes: ` and no more.
 fn is_listed(detail: &str, what: &str) -> bool {
     let in_one_line = |text: &str| text.split_whitespace().collect::<Vec<_>>().join(" ");
     if let Some(says) = what.strip_prefix("refused: ") {
-        let said = in_one_line(detail);
+        let said = in_one_line(&by_name(detail));
         let failed = said.starts_with("the test fails (exit code 1): ");
         return failed && says.split(" & ").all(|says| said.contains(says));
     }
@@ -36,6 +37,22 @@ fn is_listed(detail: &str, what: &str) -> bool {
         Some(files) => files == what,
         None => detail.starts_with("output differs") && what.is_empty(),
     }
+}
+
+/// The line before the targets that `lake` names as failed.
+const FAILED: &str = "Some required targets logged failures:";
+
+/// `said` with those targets in the order of their names. `lake` names them as they ended, and which of two modules ends first is the
+/// machine's to say.
+fn by_name(said: &str) -> String {
+    let mut lines: Vec<&str> = said.lines().map(str::trim).collect();
+    let after = lines.iter().position(|line| *line == FAILED);
+    if let Some(at) = after {
+        let targets = &mut lines[at + 1..];
+        let many = targets.iter().take_while(|t| t.starts_with("- ")).count();
+        targets[..many].sort_unstable();
+    }
+    lines.join("\n")
 }
 
 /// Whether Mathlib's module `id`, whose files are the reference's but for `why` ([`crate::olean_store::equivalent_parts`]), is
@@ -173,17 +190,29 @@ mod tests {
     }
 
     /// spec 040 FR88: a listed test that slean refuses is declined where it says all that its entry has, and one that has other files where
-    /// they are those of its entry; each fails when one more is there or one less, or when it ended otherwise.
+    /// they are those of its entry; each fails when one more is there or one less, or when it ended otherwise. In which order `lake` names
+    /// the failed targets doesn't matter.
     #[test]
     fn a_test_is_refused_or_writes_as_its_entry_says() {
         let list = crate::deferred::parse(concat!(
-            "lean-tests tests/pkg/a  # No check | refused: 'x' wasn't checked & failures: - A.B - A.C error\n",
+            "lean-tests tests/pkg/a  # No check | refused: 'x' wasn't checked & Some required targets logged failures: - A.B - A.C error\n",
             "lean-tests tests/pkg/b  # No check | writes: B.olean: other axioms & C.olean: other axioms\n",
         ));
-        let refused = "the test fails (exit code 1): 'x' wasn't checked\n  failures:\n  - A.B\n  - A.C\n  error";
+        let refused = "the test fails (exit code 1): 'x' wasn't checked\n  Some required targets logged failures:\n  - A.B\n  - A.C\n  error";
         let writes = "the test passes, but its build outputs differ from the reference's (2 file(s)):\n  B.olean: other axioms\nC.olean: other axioms";
         let cases = [
             ("a", refused.to_string(), true),
+            (
+                "a",
+                refused.replace("  - A.B\n  - A.C\n", "  - A.C\n  - A.B\n"),
+                true,
+            ),
+            (
+                "a",
+                refused.replace("  - A.B\n  - A.C\n", "  - A.D\n  - A.C\n  - A.B\n"),
+                false,
+            ),
+            ("a", refused.replace("  - A.B\n", ""), false),
             ("a", refused.replace("'x'", "'y'"), false),
             (
                 "a",
