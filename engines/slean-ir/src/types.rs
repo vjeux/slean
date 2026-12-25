@@ -380,6 +380,15 @@ pub struct FnBody {
 }
 
 impl Decl {
+    /// spec 015 FR92: what the importers of a module of the module system see of a definition: its parameters and its type, and, where an
+    /// `@[extern]` has the name of its C function, the one that it's exported under, which anybody chooses. It's no C function's.
+    pub fn as_no_extern(mut self) -> Decl {
+        if let Decl::Extern { ext, .. } = &mut self {
+            *ext = vec![ExternEntry::Opaque];
+        }
+        self
+    }
+
     /// Gives it the name `f`.
     pub fn rename(&mut self, f: Name) {
         let (Decl::Fdecl { name, .. } | Decl::Extern { name, .. }) = self;
