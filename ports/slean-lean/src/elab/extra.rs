@@ -823,20 +823,6 @@ pub fn elab_bin_rel_no_prop(
     elab_bin_rel_core(m, true, stx, expected_type_q)
 }
 
-/// A `MacroM` action from a Rust function of its context and state, run before the callee returns
-/// (a scoped closure, spec 003 FR13: valid while the guard lives).
-fn macro_action(
-    f: impl Fn(&lean_types::init::prelude::Context, lean_types::init::prelude::State) -> Obj + 'static,
-) -> (Obj, crate::elab::scoped::ScopeGuard) {
-    let (c, g) = crate::elab::scoped::scoped_fn(2, move |args| {
-        let mut it = args.into_iter();
-        let ctx = lean_types::init::prelude::Context::from_obj(it.next().expect("macro context"));
-        let st = lean_types::init::prelude::State::from_obj(it.next().expect("macro state"));
-        f(&ctx, st)
-    });
-    (c.into_obj(), g)
-}
-
 /// `Op.toTree s`: the operator tree of `binop%`/`binop_lazy%`/`leftact%`/`rightact%`/`unop%`
 /// notation (macros expanded by hand so the expansions are recorded), then the synthetic
 /// metavariables synthesized with postponement.
@@ -924,41 +910,10 @@ pub fn to_tree_go(m: &mut TermM<'_>, s: Syntax) -> Result<Tree> {
     tem::with_ref(m, &s, move |m| {
         use lean_types::lean::core_m::StateApi as _;
         let env = m.inner().inner().with_state(|st| st.env().clone());
-        let s3 = s2.clone();
-        let (expand, _scope_expand) = macro_action(move |ctx, st| {
-            crate::elab::util::expand_macro_impl_q(env.clone(), s3.clone(), ctx, st).into_obj()
-        });
-        let r = LOption::<lean_types::Prod<Name, Obj>>::from_obj(crate::elab::util::lift_macro_m(
-            m, &expand,
-        )?);
-        let Some(p) = r.get().cloned() else {
+        let Some((macro_name, s_prime)) = crate::elab::util::expand_lifted(m, env, s2.clone())?
+        else {
             return to_tree_process_leaf(m, s2.clone());
         };
-        use lean_types::ProdApi;
-        let (macro_name, s_q) = (p.fst().clone(), p.snd().clone());
-        // `liftExcept s?`
-        let (lift, _scope_lift) = macro_action(move |_ctx, st| {
-            use lean_types::init::prelude::{Result as EResult, ResultApi as EResultApi};
-            match lean_types::init::prelude::Except::<Obj, Syntax>::from_obj(s_q.clone()).view() {
-                lean_types::init::prelude::ExceptView::Error { a0 } => {
-                    <EResult<Obj, lean_types::init::prelude::State, Syntax> as EResultApi<
-                        _,
-                        _,
-                        _,
-                    >>::error(a0.clone(), st)
-                    .into_obj()
-                }
-                lean_types::init::prelude::ExceptView::Ok { a0 } => {
-                    <EResult<Obj, lean_types::init::prelude::State, Syntax> as EResultApi<
-                        _,
-                        _,
-                        _,
-                    >>::ok(a0.clone(), st)
-                    .into_obj()
-                }
-            }
-        });
-        let s_prime = Syntax::from_obj(crate::elab::util::lift_macro_m(m, &lift)?);
         let (s4, sp2) = (s2.clone(), s_prime.clone());
         let (k, _scope_k) = action(move |m| {
             let nested = to_tree_go(m, sp2.clone())?;

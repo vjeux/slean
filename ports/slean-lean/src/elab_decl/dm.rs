@@ -7,7 +7,7 @@
 //! `MonadControlT`, which only passes the outer contexts and state cells on: a context change
 //! below the `Do` layer is the same change seen from it ([`with_meta_ctx`], [`with_core_ctx`]).
 
-use lean_obj::closure::Closure;
+use lean_obj::closure::{Closure, Held};
 use lean_obj::monad::{MonadHandle, ReaderLayer};
 use lean_obj::{LArray, Nat, Obj, Value};
 use lean_types::init::prelude::{Name, Syntax};
@@ -193,25 +193,34 @@ pub fn trace(
     crate::core::rt::trace::trace(m, cls, msg)
 }
 
-/// A `DoElabM` action of `arity` own arguments running `f` (a `DoElemCont.k`, a `ReturnCont.k`):
-/// Lean may run it any number of times, so `f` keeps what it captures.
-pub fn do_fn(arity: usize, f: impl Fn(&mut DoElabM<'_>, Vec<Obj>) -> R<Obj> + 'static) -> Closure {
-    Closure::from_monadic_fn_local::<DoElabFamily>(arity, move |m, args| {
-        f(m, args).map_err(|e| e.into_obj())
+/// A `DoElabM` action of `arity` own arguments running `f` over the Lean values `held` (a `DoElemCont.k`, a `ReturnCont.k`):
+/// Lean may run it any number of times.
+pub fn do_fn<H: Held>(
+    held: H,
+    arity: usize,
+    f: impl Fn(&mut DoElabM<'_>, H, Vec<Obj>) -> R<Obj> + Send + Sync + 'static,
+) -> Closure {
+    Closure::monadic_over::<DoElabFamily, H>(held, arity, move |m, held, args| {
+        f(m, held, args).map_err(|e| e.into_obj())
     })
 }
 
-/// `runInBase` (`controlAtTermElabM`): a `TermElabM` action of `arity` own arguments running `f`
+/// `runInBase` (`controlAtTermElabM`): a `TermElabM` action of `arity` own arguments running `f` over the Lean values `held`
 /// under the `Do` context `ctx`.
-pub fn term_fn(
+pub fn term_fn<H: Held>(
     ctx: Context,
+    held: H,
     arity: usize,
-    f: impl Fn(&mut DoElabM<'_>, Vec<Obj>) -> R<Obj> + 'static,
+    f: impl Fn(&mut DoElabM<'_>, H, Vec<Obj>) -> R<Obj> + Send + Sync + 'static,
 ) -> Closure {
-    Closure::from_monadic_fn_local::<TermFamily>(arity, move |t, args| {
-        let mut d = ReaderLayer::new(&ctx, t.reborrow());
-        f(&mut d, args).map_err(|e| e.into_obj())
+    Closure::monadic_over::<TermFamily, _>((ctx, held), arity, move |t, (ctx, held), args| {
+        in_term(t, &ctx, |m| f(m, held, args)).map_err(|e| e.into_obj())
     })
+}
+
+/// `x` in `TermElabM`, under the `Do` context `ctx`.
+pub fn in_term<T>(m: &mut TermM<'_>, ctx: &Context, x: impl FnOnce(&mut DoElabM<'_>) -> T) -> T {
+    x(&mut ReaderLayer::new(ctx, m.reborrow()))
 }
 
 /// `x args`: a `DoElabM` action (a closure of `DoElabM α` or of `β → DoElabM α`) run here.
@@ -493,13 +502,14 @@ pub fn term_lctx(m: &TermM<'_>) -> LocalContext {
     m.inner().ctx().lctx().clone()
 }
 
-/// A `TermElabM` closure of `arity` own arguments.
-pub fn term_closure(
+/// A `TermElabM` closure of `arity` own arguments over the Lean values `held`.
+pub fn term_closure<H: Held>(
+    held: H,
     arity: usize,
-    f: impl Fn(&mut TermM<'_>, Vec<Obj>) -> R<Obj> + 'static,
+    f: impl Fn(&mut TermM<'_>, H, Vec<Obj>) -> R<Obj> + Send + Sync + 'static,
 ) -> Closure {
-    Closure::from_monadic_fn_local::<TermFamily>(arity, move |t, args| {
-        f(t, args).map_err(|e| e.into_obj())
+    Closure::monadic_over::<TermFamily, H>(held, arity, move |t, held, args| {
+        f(t, held, args).map_err(|e| e.into_obj())
     })
 }
 

@@ -4,7 +4,7 @@
 //! never built them, come from the channel's object for the revisions its manifest pins, verified
 //! and installed into the dependencies' build directories, never overwriting a file (slean-cdn's
 //! `install`, DEC-4, DEC-5). The build then checks their traces as Lake would and replays them.
-//! On a terminal, a fetch and a fallback because the CDN cannot be reached each print one line on
+//! On a terminal, a fetch and a fallback because the CDN could not be used each print one line on
 //! standard error (DEC-8). Everything else, and everything when standard error is not a terminal,
 //! goes to `SLEAN_LOG=cdn=<file>`, and any failure leaves the build to build what it must, as stock Lean
 //! does.
@@ -585,10 +585,8 @@ fn fill_if(unbuilt: usize, what: &str, ws: &Workspace, release: &Release) -> boo
                 record_check(ws, &key, Check::Missed(MISSED_SECS));
                 *MISSED.lock().unwrap_or_else(|e| e.into_inner()) = Some((ws.clone(), key));
             }
-            if slean_pack::cdn::unreachable(&e) {
-                slean_pack::cdn::notice(&format!(
-                    "slean: {base} cannot be reached; building locally (`lake build --no-cdn` or SLEAN_CDN=0 skips the CDN)"
-                ));
+            if !checked {
+                slean_pack::cdn::notice(&not_used(&base, &e));
             }
             slean_pack::cdn::log(&format!(
                 "slean-cdn: {}: {unbuilt} {what}; not using {base}: {e}",
@@ -597,6 +595,17 @@ fn fill_if(unbuilt: usize, what: &str, ws: &Workspace, release: &Release) -> boo
             false
         }
     }
+}
+
+/// spec 035 FR17: what a terminal is told when nothing could be had from `base`, by the error `e`: one line, whatever curl said.
+fn not_used(base: &str, e: &str) -> String {
+    let why = match slean_pack::cdn::unreachable(e) {
+        true => "cannot be reached".to_owned(),
+        false => format!("can't be used: {}", e.lines().next().unwrap_or_default()),
+    };
+    format!(
+        "slean: {base} {why}; building locally (`lake build --no-cdn` or SLEAN_CDN=0 skips the CDN)"
+    )
 }
 
 /// Why nothing was installed: the message, and whether the channel's index was read for the
@@ -637,6 +646,40 @@ fn fill_from(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// spec 035 FR17: whoever waits at a terminal is told in one line why nothing came from the CDN, in curl's words where the
+    /// server was there. (Up to 1.12.0 only that it couldn't be reached: a full disk, or a file that curl couldn't open, was
+    /// a build of an hour without a word.)
+    #[test]
+    fn a_terminal_is_told_why_nothing_came() {
+        let at = "https://x/v4";
+        let end = "; building locally (`lake build --no-cdn` or SLEAN_CDN=0 skips the CDN)";
+        let curl = |said: &str| format!("curl {at}/index.json: exit {said}");
+        for (e, why) in [
+            (
+                curl("6: curl: (6) Could not resolve host: x"),
+                "cannot be reached".to_owned(),
+            ),
+            (
+                curl("23: curl: (23) Failure writing output to destination"),
+                format!(
+                    "can't be used: {}",
+                    curl("23: curl: (23) Failure writing output to destination")
+                ),
+            ),
+            (
+                curl(
+                    "60: curl: (60) SSL certificate problem\nMore details here: https://curl.se/docs/sslcerts.html\n",
+                ),
+                format!(
+                    "can't be used: {}",
+                    curl("60: curl: (60) SSL certificate problem")
+                ),
+            ),
+        ] {
+            assert_eq!(not_used(at, &e), format!("slean: {at} {why}{end}"));
+        }
+    }
 
     /// spec 035 FR21, FR16, FR39: a build prefetches the channel's assets only when it would fetch them:
     /// a dependency package without a build directory, or with the empty one a killed build left, and

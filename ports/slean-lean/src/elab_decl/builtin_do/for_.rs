@@ -4,12 +4,11 @@
 
 use crate::elab_decl::dm::{self, DoElabM, R, do_fn, name_of, text};
 use crate::elab_decl::do_::basic::{
-    ExprK, arg, bind_mut_vars_from_tuple_r, check_mut_vars_for_shadowing,
-    do_elem_cont_continue_with_unit, do_elem_cont_ensure_unit_at, elab_do_seq, enter_loop_body_r,
-    fvar_id_bang, get_fvar_from_user_name, get_id, get_return_cont, infer_type, mk_bind_app,
-    mk_fresh_expr_mvar, mk_fresh_user_name, mk_lambda_fvars, mk_monad_app, mk_pure_app,
-    mut_var_get_id, reassigns_contains, term_throw_error, throw_unsupported_syntax,
-    with_do_block_result_type_r,
+    arg, bind_mut_vars_from_tuple_r, check_mut_vars_for_shadowing, do_elem_cont_continue_with_unit,
+    do_elem_cont_ensure_unit_at, elab_do_seq, enter_loop_body_r, fvar_id_bang,
+    get_fvar_from_user_name, get_id, get_return_cont, infer_type, mk_bind_app, mk_fresh_expr_mvar,
+    mk_fresh_user_name, mk_lambda_fvars, mk_monad_app, mk_pure_app, mut_var_get_id,
+    reassigns_contains, term_throw_error, throw_unsupported_syntax, with_do_block_result_type_r,
 };
 use crate::elab_decl::do_::infer_control_info::infer_control_info_seq;
 use crate::elab_decl::do_::pattern_var::is_kind;
@@ -64,6 +63,26 @@ struct Loop {
     old_return_result_type: Expr,
     loop_mut_vars: Vec<MutVar>,
     mi: MonadInfo,
+}
+
+impl Loop {
+    /// The loop's state as a closure holds it.
+    fn held(&self) -> (ControlInfo, Expr, LArray<MutVar>, MonadInfo) {
+        (
+            self.info.clone(),
+            self.old_return_result_type.clone(),
+            LArray::from_vec(self.loop_mut_vars.clone()),
+            self.mi.clone(),
+        )
+    }
+    fn of_held((info, ty, vars, mi): (ControlInfo, Expr, LArray<MutVar>, MonadInfo)) -> Loop {
+        Loop {
+            info,
+            old_return_result_type: ty,
+            loop_mut_vars: vars.iter().cloned().collect(),
+            mi,
+        }
+    }
 }
 
 /// `useLoopMutVars e` (a local of `elabDoFor`): the state tuple's components, the early return
@@ -313,67 +332,48 @@ pub fn elab_do_for(m: &mut DoElabM<'_>, stx: TSyntax, dec: DoElemCont) -> R<Expr
         dm::with_local_decl(m, s_name.clone(), 0, sigma.clone(), 1, |m, loop_s| {
             let mut fvars = xh.clone();
             fvars.push(loop_s.clone());
-            let (l2, sig, dec2, body2) = (l.clone(), sigma.clone(), dec.clone(), body_stx.clone());
-            let orc = old_return_cont.clone();
-            let inner: ExprK = std::rc::Rc::new(move |m: &mut DoElabM<'_>| {
-                let mi = l2.mi.clone();
+            let inner = |m: &mut DoElabM<'_>| {
                 let new_do_block_result_type = crate::data::vocab::expr::mk_app(
                     c(&["ForInStep"], vec![mi.u().clone()]),
-                    sig.clone(),
+                    sigma.clone(),
                 );
-                let (l3, sig3, nd3, dec3, body3, orc3) = (
-                    l2.clone(),
-                    sig.clone(),
-                    new_do_block_result_type.clone(),
-                    dec2.clone(),
-                    body2.clone(),
-                    orc.clone(),
-                );
-                with_do_block_result_type_r(m, new_do_block_result_type, move |m| {
-                    let step = |ctor: &'static str, l: Loop, sig: Expr, nd: Expr| {
-                        do_fn(0, move |m, _| {
-                            let (tuple, _) = loop_tuple(dm::term(m), &l, None)?;
+                let held = (l.held(), sigma.clone(), new_do_block_result_type.clone());
+                with_do_block_result_type_r(m, new_do_block_result_type, |m| {
+                    // `return $(ForInStep.ctor (← mkProdMkN (← useLoopMutVars e) mi.u))`
+                    let step = |ctor: &'static str, arity: usize| {
+                        do_fn(held.clone(), arity, move |m, (l, sigma, nd), args| {
+                            let l = Loop::of_held(l);
+                            let e = args.into_iter().next().map(Expr::from_obj);
+                            let (tuple, _) = loop_tuple(dm::term(m), &l, e)?;
                             let v = crate::data::vocab::expr::mk_app2(
                                 c(&["ForInStep", ctor], vec![l.mi.u().clone()]),
-                                sig.clone(),
+                                sigma,
                                 tuple,
                             );
-                            Ok(mk_pure_app(m, nd.clone(), v)?.into_obj())
+                            Ok(mk_pure_app(m, nd, v)?.into_obj())
                         })
                     };
-                    let continue_cont = step("yield", l3.clone(), sig3.clone(), nd3.clone());
-                    let break_cont = step("done", l3.clone(), sig3.clone(), nd3.clone());
-                    let return_k = {
-                        let (l4, sig4, nd4) = (l3.clone(), sig3.clone(), nd3.clone());
-                        do_fn(1, move |m, args| {
-                            let e = Expr::from_obj(args[0].clone());
-                            let (tuple, _) = loop_tuple(dm::term(m), &l4, Some(e))?;
-                            let v = crate::data::vocab::expr::mk_app2(
-                                c(&["ForInStep", "done"], vec![l4.mi.u().clone()]),
-                                sig4.clone(),
-                                tuple,
-                            );
-                            Ok(mk_pure_app(m, nd4.clone(), v)?.into_obj())
-                        })
-                    };
-                    let return_cont = orc3.with_k(return_k.into_obj());
+                    let continue_cont = step("yield", 0);
+                    let break_cont = step("done", 0);
+                    let return_cont = old_return_cont.clone().with_k(step("done", 1).into_obj());
                     let cc = continue_cont.clone();
                     enter_loop_body_r(
                         m,
                         break_cont.into_obj(),
                         continue_cont.into_obj(),
                         return_cont,
-                        move |m| {
+                        |m| {
                             // Elaborate the loop body, which must have result type `PUnit`, just like
                             // the whole `for` loop.
-                            let d = dec3
+                            let d = dec
+                                .clone()
                                 .with_k(cc.into_obj())
                                 .with_kind(DoElemContKind::Duplicable);
-                            elab_do_seq(m, body3, d, true)
+                            elab_do_seq(m, body_stx.clone(), d, true)
                         },
                     )
                 })
-            });
+            };
             let b = bind_mut_vars_from_tuple_r(
                 m,
                 loop_mut_var_names.clone(),
@@ -386,19 +386,11 @@ pub fn elab_do_for(m: &mut DoElabM<'_>, stx: TSyntax, dec: DoElemCont) -> R<Expr
     let for_in = crate::data::vocab::expr::mk_app(app, body);
     let gamma = dm::ctx(m).do_block_result_type().clone();
     let rest = dm::with_local_decl_d(m, s_name, sigma.clone(), |m, post_s| {
-        let (dec4, orc, ret_name, mi4, gamma4, lmv_empty) = (
-            dec.clone(),
-            old_return_cont.clone(),
-            return_var_name.clone(),
-            mi.clone(),
-            gamma.clone(),
-            loop_mut_vars.is_empty(),
-        );
-        let returns_early = info.returns_early();
-        let inner: ExprK = std::rc::Rc::new(move |m: &mut DoElabM<'_>| {
-            if returns_early {
-                let ret = get_fvar_from_user_name(m, ret_name.clone())?;
-                let ret = if lmv_empty {
+        let orc = &old_return_cont;
+        let inner = |m: &mut DoElabM<'_>| {
+            if info.returns_early() {
+                let ret = get_fvar_from_user_name(m, return_var_name.clone())?;
+                let ret = if loop_mut_vars.is_empty() {
                     crate::meta::app_builder::exports::mk_app_m(
                         dm::meta(m),
                         name_of(&["Prod", "fst"]),
@@ -408,7 +400,7 @@ pub fn elab_do_for(m: &mut DoElabM<'_>, stx: TSyntax, dec: DoElemCont) -> R<Expr
                     ret
                 };
                 let ret_ty = infer_type(m, ret.clone())?;
-                let m_gamma = mk_monad_app(m, gamma4.clone())?;
+                let m_gamma = mk_monad_app(m, gamma.clone())?;
                 let motive = crate::data::vocab::expr::mk_lambda(
                     name_of(&["_"]),
                     lean_types::lean::expr::BinderInfo::from_repr(0),
@@ -419,8 +411,8 @@ pub fn elab_do_for(m: &mut DoElabM<'_>, stx: TSyntax, dec: DoElemCont) -> R<Expr
                     c(
                         &["Break", "runK", "match_1"],
                         vec![
-                            mi4.u().clone(),
-                            crate::data::vocab::level::mk_level_succ(mi4.v().clone()),
+                            mi.u().clone(),
+                            crate::data::vocab::level::mk_level_succ(mi.v().clone()),
                         ],
                     ),
                     orc.result_type().clone(),
@@ -428,7 +420,7 @@ pub fn elab_do_for(m: &mut DoElabM<'_>, stx: TSyntax, dec: DoElemCont) -> R<Expr
                     ret,
                 );
                 let none = crate::data::vocab::expr::mk_simple_thunk(
-                    do_elem_cont_continue_with_unit(m, dec4.clone())?,
+                    do_elem_cont_continue_with_unit(m, dec.clone())?,
                 );
                 let r_name = mk_fresh_user_name(m, name_of(&["r"]))?;
                 let some = dm::with_local_decl_d(m, r_name, orc.result_type().clone(), |m, r| {
@@ -438,9 +430,9 @@ pub fn elab_do_for(m: &mut DoElabM<'_>, stx: TSyntax, dec: DoElemCont) -> R<Expr
                 })?;
                 Ok(crate::data::vocab::expr::mk_app2(app, some, none))
             } else {
-                do_elem_cont_continue_with_unit(m, dec4.clone())
+                do_elem_cont_continue_with_unit(m, dec.clone())
             }
-        });
+        };
         let b = bind_mut_vars_from_tuple_r(
             m,
             loop_mut_var_names.clone(),

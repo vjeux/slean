@@ -54,18 +54,13 @@ pub fn elab_do_if(m: &mut DoElabM<'_>, stx: TSyntax, dec: DoElemCont) -> R<Expr>
         m,
         dec,
         info,
-        std::rc::Rc::new(move |m, dec| {
+        (cond, then_seq, else_seq),
+        |m, (cond, then_seq, else_seq), dec| {
             if is_kind(&cond, &K_DO_IF_PROP) {
                 let h = arg(&cond, 0);
                 // `(doIfCond|$cond)`
                 if matches_null(&h, 0) {
-                    return elab_do_if_elab_ite(
-                        m,
-                        t(arg(&cond, 1)),
-                        then_seq.clone(),
-                        else_seq.clone(),
-                        dec,
-                    );
+                    return elab_do_if_elab_ite(m, t(arg(&cond, 1)), then_seq, else_seq, dec);
                 }
                 // `(doIfCond|$h : $cond)`
                 if matches_null(&h, 2) {
@@ -73,14 +68,14 @@ pub fn elab_do_if(m: &mut DoElabM<'_>, stx: TSyntax, dec: DoElemCont) -> R<Expr>
                         m,
                         t(arg(&h, 0)),
                         t(arg(&cond, 1)),
-                        then_seq.clone(),
-                        else_seq.clone(),
+                        then_seq,
+                        else_seq,
                         dec,
                     );
                 }
             }
             throw_unsupported_syntax()
-        }),
+        },
     )
 }
 
@@ -94,46 +89,43 @@ static K_IDENT: LeanLazy<Name> = LeanLazy::new(|| name_of(&["ident"]));
 /// elaborated against `m γ`.
 fn elab_if_branches(
     m: &mut DoElabM<'_>,
-    cond: &TSyntax,
     then_seq: TSyntax,
     else_seq: TSyntax,
     dec: DoElemCont,
-    mk: std::rc::Rc<dyn Fn(&Q, Syntax, Syntax) -> R<Syntax>>,
+    mk: impl FnOnce(&Q, Syntax, Syntax) -> R<Syntax>,
 ) -> R<Expr> {
-    let _ = cond;
-    let (dec1, dec2) = (dec.clone(), dec);
-    let r = do_elab_to_syntax_r(
+    let elab = |m: &mut DoElabM<'_>, (seq, dec)| elab_do_seq(m, seq, dec, true);
+    do_elab_to_syntax_r(
         m,
         text("then branch of if with condition {cond}"),
-        move |m| elab_do_seq(m, then_seq.clone(), dec1.clone(), true),
-        move |m, then_| {
-            let (else_seq, dec2, mk) = (else_seq.clone(), dec2.clone(), mk.clone());
+        (then_seq, dec.clone()),
+        elab,
+        |m, then_| {
             let then_ = Syntax::from_obj(then_.into_obj());
             do_elab_to_syntax_r(
                 m,
                 text("else branch of if with condition {cond}"),
-                move |m| elab_do_seq(m, else_seq.clone(), dec2.clone(), true),
-                move |m, else_| {
+                (else_seq, dec),
+                elab,
+                |m, else_| {
                     let rt = crate::elab_decl::dm::ctx(m).do_block_result_type().clone();
                     let m_gamma = mk_monad_app(m, rt)?;
                     let q = Q::of_core(crate::elab_decl::dm::core_ctx(m));
-                    let stx = mk(&q, then_.clone(), Syntax::from_obj(else_.into_obj()))?;
-                    Ok(crate::elab::term::term_elab_m::elab_term_ensuring_type(
+                    let stx = mk(&q, then_, Syntax::from_obj(else_.into_obj()))?;
+                    crate::elab::term::term_elab_m::elab_term_ensuring_type(
                         crate::elab_decl::dm::term(m),
                         stx,
                         LOption::some(m_gamma),
                         true,
                         true,
                         LOption::none(),
-                    )?
-                    .into_obj())
+                    )
                 },
                 &Syntax::missing(),
             )
         },
         &Syntax::missing(),
-    )?;
-    Ok(Expr::from_obj(r))
+    )
 }
 
 /// `elabDoIf.elabIte cond thenSeq elseSeq dec`: `if cond then … else …` on syntax.
@@ -148,28 +140,20 @@ pub fn elab_do_if_elab_ite(
     else_seq: TSyntax,
     dec: DoElemCont,
 ) -> R<Expr> {
-    let c = Syntax::from_obj(cond.clone().into_obj());
-    elab_if_branches(
-        m,
-        &cond,
-        then_seq,
-        else_seq,
-        dec,
-        std::rc::Rc::new(move |q, then_, else_| {
-            // `(if $cond then $then_ else $else_)`
-            Ok(q.node(
-                K_TERM_IF_THEN_ELSE.get(),
-                vec![
-                    q.atom("if"),
-                    c.clone(),
-                    q.atom("then"),
-                    then_,
-                    q.atom("else"),
-                    else_,
-                ],
-            ))
-        }),
-    )
+    elab_if_branches(m, then_seq, else_seq, dec, |q, then_, else_| {
+        // `(if $cond then $then_ else $else_)`
+        Ok(q.node(
+            K_TERM_IF_THEN_ELSE.get(),
+            vec![
+                q.atom("if"),
+                Syntax::from_obj(cond.into_obj()),
+                q.atom("then"),
+                then_,
+                q.atom("else"),
+                else_,
+            ],
+        ))
+    })
 }
 
 /// `elabDoIf.elabDite h cond thenSeq elseSeq dec`: `if h : cond then … else …` on syntax.
@@ -185,42 +169,32 @@ pub fn elab_do_if_elab_dite(
     else_seq: TSyntax,
     dec: DoElemCont,
 ) -> R<Expr> {
-    let (h, c) = (
-        Syntax::from_obj(h.into_obj()),
-        Syntax::from_obj(cond.clone().into_obj()),
-    );
-    elab_if_branches(
-        m,
-        &cond,
-        then_seq,
-        else_seq,
-        dec,
-        std::rc::Rc::new(move |q, then_, else_| {
-            let binder = if is_kind(&h, &K_HOLE) {
-                // `(_%$tk)`, then `(if _%$tk : $cond then $then_ else $else_)`
-                let tk = arg(&h, 0);
-                q.node(K_HOLE.get(), vec![tk_atom(&tk, "_")])
-            } else if is_kind(&h, &K_IDENT) {
-                // `($h:ident)`, then `(if $h:ident : $cond then $then_ else $else_)`
-                h.clone()
-            } else {
-                return throw_unsupported_syntax();
-            };
-            Ok(q.node(
-                K_TERM_DEP_IF_THEN_ELSE.get(),
-                vec![
-                    q.atom("if"),
-                    q.node(K_BINDER_IDENT.get(), vec![binder]),
-                    q.atom(":"),
-                    c.clone(),
-                    q.atom("then"),
-                    then_,
-                    q.atom("else"),
-                    else_,
-                ],
-            ))
-        }),
-    )
+    let h = Syntax::from_obj(h.into_obj());
+    elab_if_branches(m, then_seq, else_seq, dec, |q, then_, else_| {
+        let binder = if is_kind(&h, &K_HOLE) {
+            // `(_%$tk)`, then `(if _%$tk : $cond then $then_ else $else_)`
+            let tk = arg(&h, 0);
+            q.node(K_HOLE.get(), vec![tk_atom(&tk, "_")])
+        } else if is_kind(&h, &K_IDENT) {
+            // `($h:ident)`, then `(if $h:ident : $cond then $then_ else $else_)`
+            h
+        } else {
+            return throw_unsupported_syntax();
+        };
+        Ok(q.node(
+            K_TERM_DEP_IF_THEN_ELSE.get(),
+            vec![
+                q.atom("if"),
+                q.node(K_BINDER_IDENT.get(), vec![binder]),
+                q.atom(":"),
+                Syntax::from_obj(cond.into_obj()),
+                q.atom("then"),
+                then_,
+                q.atom("else"),
+                else_,
+            ],
+        ))
+    })
 }
 
 static K_GROUP: LeanLazy<Name> = LeanLazy::new(|| name_of(&["group"]));

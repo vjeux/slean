@@ -193,17 +193,14 @@ pub fn elab_do_match_expr(m: &mut DoElabM<'_>, stx: TSyntax, dec: DoElemCont) ->
             K_DO_EXPR.get(),
             vec![q.node(K_APP.get(), vec![f, q.null(vec![discr])])],
         );
-        let x2 = Syntax::from_obj(x.clone().into_obj());
-        let k = dm::do_fn(0, move |m, _| {
-            Ok(elab_do_match_expr_no_meta(
-                m,
-                info.clone(),
-                t(x2.clone()),
-                t(alts.clone()),
-                dec.clone(),
-            )?
-            .into_obj())
-        });
+        let k = dm::do_fn(
+            (info, x.clone(), alts, dec),
+            0,
+            |m, (info, x, alts, dec), _| {
+                let x = Syntax::from_obj(x.into_obj());
+                Ok(elab_do_match_expr_no_meta(m, info, t(x), t(alts), dec)?.into_obj())
+            },
+        );
         return crate::elab_decl::builtin_do::basic::elab_do_id_decl(
             m,
             x,
@@ -232,19 +229,14 @@ pub fn elab_do_match_expr_no_meta(
         Syntax::from_obj(discr.into_obj()),
         Syntax::from_obj(alts.into_obj()),
     );
-    with_duplicable_cont_r(
-        m,
-        dec,
-        info,
-        std::rc::Rc::new(move |m, dec| {
-            let alts_arr: Vec<Syntax> =
-                slean_init::core_data::init::prelude::syntax_get_args(&arg(&alts, 0))
-                    .iter()
-                    .cloned()
-                    .collect();
-            elab_match(m, discr.clone(), alts.clone(), dec, 0, alts_arr)
-        }),
-    )
+    with_duplicable_cont_r(m, dec, info, (discr, alts), |m, (discr, alts), dec| {
+        let alts_arr: Vec<Syntax> =
+            slean_init::core_data::init::prelude::syntax_get_args(&arg(&alts, 0))
+                .iter()
+                .cloned()
+                .collect();
+        elab_match(m, discr, alts, dec, 0, alts_arr)
+    })
 }
 
 /// `elabDoMatchExprNoMeta.elabMatch i altsArr`: each alternative's right-hand side elaborated to
@@ -269,46 +261,44 @@ fn elab_match(
             t(pattern.clone()),
         )?;
         crate::elab_decl::do_::basic::check_mut_vars_for_shadowing(m, &vars)?;
-        let (seq2, dec2) = (seq.clone(), dec.clone());
-        let r = do_elab_to_syntax_r(
+        return do_elab_to_syntax_r(
             m,
             dm::msg(vec![
                 text("match_expr alternative "),
                 dm::of_syntax(&pattern),
             ]),
-            move |m| elab_do_seq(m, t(seq2.clone()), dec2.clone(), true),
-            move |m, rhs| {
+            (t(seq.clone()), dec.clone()),
+            |m, (seq, dec)| elab_do_seq(m, seq, dec, true),
+            |m, rhs| {
                 // `(matchExprAltExpr| | $pattern => $rhs)`
                 let q = Q::of_core(dm::core_ctx(m));
                 let new_alt = q.node(
                     K_MATCH_EXPR_ALT.get(),
                     vec![
                         q.atom("|"),
-                        pattern.clone(),
+                        pattern,
                         q.atom("=>"),
                         Syntax::from_obj(rhs.into_obj()),
                     ],
                 );
-                let mut arr = alts_arr.clone();
+                let mut arr = alts_arr;
                 arr[i] = new_alt;
-                Ok(elab_match(m, discr.clone(), alts.clone(), dec.clone(), i + 1, arr)?.into_obj())
+                elab_match(m, discr, alts, dec, i + 1, arr)
             },
             &seq,
-        )?;
-        return Ok(Expr::from_obj(r));
+        );
     }
     let else_seq = arg(&arg(&alts, 1), 3);
-    let es = else_seq.clone();
-    let dec2 = dec.clone();
-    let r = do_elab_to_syntax_r(
+    do_elab_to_syntax_r(
         m,
         text("match_expr else alternative"),
-        move |m| elab_do_seq(m, t(es.clone()), dec2.clone(), true),
-        move |m, rhs| {
+        (t(else_seq.clone()), dec),
+        |m, (seq, dec)| elab_do_seq(m, seq, dec, true),
+        |m, rhs| {
             let rhs = Syntax::from_obj(rhs.into_obj());
             let alts0 = slean_init::core_data::init::syntax::syntax_set_args(
                 arg(&alts, 0),
-                lean_obj::LArray::from_vec(alts_arr.clone()),
+                lean_obj::LArray::from_vec(alts_arr),
             );
             let alts = slean_init::core_data::init::syntax::syntax_set_arg(
                 alts.clone(),
@@ -328,18 +318,16 @@ fn elab_match(
             let q = Q::of_core(dm::core_ctx(m));
             let term = q.node(
                 K_MATCH_EXPR.get(),
-                vec![q.atom("match_expr"), discr.clone(), q.atom("with"), alts],
+                vec![q.atom("match_expr"), discr, q.atom("with"), alts],
             );
-            Ok(crate::elab::term::term_elab_m::elab_term(
+            crate::elab::term::term_elab_m::elab_term(
                 dm::term(m),
                 term,
                 LOption::some(m_gamma),
                 true,
                 true,
-            )?
-            .into_obj())
+            )
         },
         &else_seq,
-    )?;
-    Ok(Expr::from_obj(r))
+    )
 }

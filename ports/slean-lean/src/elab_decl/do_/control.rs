@@ -5,10 +5,10 @@
 
 use crate::elab_decl::dm::{self, DoElabM, R, do_fn, msg, name_of, text};
 use crate::elab_decl::do_::basic::{
-    ExprK, add_term_info_prime, bind_mut_vars_from_tuple_r, decl_to_expr, decl_type,
-    get_break_cont, get_continue_cont, get_fvar_from_user_name, get_local_decl_from_user_name,
-    get_return_cont, infer_type, is_def_eq, mk_fresh_result_type_n, mk_fresh_user_name,
-    mk_lambda_fvars, mk_monad_app, mut_var_get_id, reassigns_contains, throw_error,
+    add_term_info_prime, bind_mut_vars_from_tuple_r, decl_to_expr, decl_type, get_break_cont,
+    get_continue_cont, get_fvar_from_user_name, get_local_decl_from_user_name, get_return_cont,
+    infer_type, is_def_eq, mk_fresh_result_type_n, mk_fresh_user_name, mk_lambda_fvars,
+    mk_monad_app, mut_var_get_id, reassigns_contains, throw_error,
 };
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, LeanLazy, Obj, Value};
@@ -103,11 +103,10 @@ pub fn control_stack_un_st_m(m: &mut DoElabM<'_>, s: ControlStack, st_m_alpha: E
 #[lean_obj::lean_export("Lean.Elab.Do.ControlStack.base")]
 pub fn control_stack_base(mi: MonadInfo) -> ControlStack {
     let description = Closure::from_fn(1, |_| text("base").into_obj());
-    let mm = mi.m().clone();
-    let m_ = do_fn(0, move |_, _| Ok(mm.clone().into_obj()));
-    let st_m = do_fn(1, |_, args| Ok(args[0].clone()));
-    let run_in_base = do_fn(1, |_, args| Ok(args[0].clone()));
-    let restore_cont = do_fn(1, |_, args| Ok(args[0].clone()));
+    let m_ = do_fn(mi.m().clone(), 0, |_, m, _| Ok(m.into_obj()));
+    let st_m = do_fn((), 1, |_, (), args| Ok(args[0].clone()));
+    let run_in_base = do_fn((), 1, |_, (), args| Ok(args[0].clone()));
+    let restore_cont = do_fn((), 1, |_, (), args| Ok(args[0].clone()));
     ControlStack::mk(
         description.into_obj(),
         m_.into_obj(),
@@ -125,30 +124,27 @@ pub fn control_stack_state_t(
     sigma: Expr,
     base: ControlStack,
 ) -> ControlStack {
-    let (b, s) = (base.clone(), sigma.clone());
-    let description = Closure::from_fn_local(1, move |_| {
+    let description = Closure::over((sigma.clone(), base.clone()), 1, |(sigma, base), _| {
         msg(vec![
             text("StateT "),
-            dm::of_expr(&s),
+            dm::of_expr(&sigma),
             text(" over "),
-            description(&b),
+            description(&base),
         ])
         .into_obj()
     });
-    let (mi, ms, b) = (base_monad_info.clone(), muts.clone(), base.clone());
-    let m_ = do_fn(0, move |m, _| {
-        let sig = control_stack_state_t_get_sigma(m, mi.clone(), ms.clone())?;
-        let bm = stack_m(m, &b)?;
+    let held = (base_monad_info.clone(), muts.clone(), base.clone());
+    let m_ = do_fn(held.clone(), 0, |m, (mi, muts, base), _| {
+        let sig = control_stack_state_t_get_sigma(m, mi.clone(), muts)?;
+        let bm = stack_m(m, &base)?;
         Ok(crate::data::vocab::expr::mk_app2(c(&["StateT"], uv(&mi)), sig, bm).into_obj())
     });
-    let (mi, ms, b) = (base_monad_info.clone(), muts.clone(), base.clone());
-    let st_m = do_fn(1, move |m, args| {
-        let a =
-            control_stack_state_t_st_m(m, mi.clone(), ms.clone(), Expr::from_obj(args[0].clone()))?;
-        Ok(stack_st_m(m, &b, a)?.into_obj())
+    let st_m = do_fn(held.clone(), 1, |m, (mi, muts, base), args| {
+        let a = control_stack_state_t_st_m(m, mi, muts, Expr::from_obj(args[0].clone()))?;
+        Ok(stack_st_m(m, &base, a)?.into_obj())
     });
-    let (mi, ms, b, s) = (base_monad_info.clone(), muts.clone(), base.clone(), sigma);
-    let run_in_base = do_fn(1, move |m, args| {
+    let held_run = (base_monad_info, muts, base, sigma);
+    let run_in_base = do_fn(held_run, 1, |m, (mi, ms, b, s), args| {
         // `e : StateT σ m α`. Fetch the state tuple `s : σ` and apply it to `e`, `e.run s`.
         let e = Expr::from_obj(args[0].clone());
         let mut mut_exprs = Vec::with_capacity(ms.len());
@@ -178,31 +174,25 @@ pub fn control_stack_state_t(
         }
         Ok(stack_run_in_base(m, &b, crate::data::vocab::expr::mk_app(e, tuple))?.into_obj())
     });
-    let (mi, ms, b) = (base_monad_info, muts, base);
-    let restore_cont = do_fn(1, move |m, args| {
+    let restore_cont = do_fn(held, 1, |m, (mi, ms, b), args| {
         // Wrap `dec` such that the result type is `(dec.resultType × σ)` by unpacking the state
         // tuple before calling `dec.k`.
         let dec = DoElemCont::from_obj(args[0].clone());
         let result_name = mk_fresh_user_name(m, name_of(&["p"]))?;
-        let result_type =
-            control_stack_state_t_st_m(m, mi.clone(), ms.clone(), dec.result_type().clone())?;
-        let names = control_stack_state_t_mut_var_names(ms.clone());
-        let (rn, d) = (result_name.clone(), dec.clone());
-        let k = do_fn(0, move |m, _| {
-            let p = get_fvar_from_user_name(m, rn.clone())?;
+        let result_type = control_stack_state_t_st_m(m, mi, ms.clone(), dec.result_type().clone())?;
+        let names = control_stack_state_t_mut_var_names(ms);
+        let held = (result_name.clone(), dec, names);
+        let k = do_fn(held, 0, |m, (result_name, dec, names), _| {
+            let p = get_fvar_from_user_name(m, result_name)?;
             let vars = List::cons(
-                d.result_name().clone(),
+                dec.result_name().clone(),
                 List::from_vec(names.iter().cloned().collect()),
             );
-            let dk = d.k().clone();
-            let k: ExprK = std::rc::Rc::new(move |m: &mut DoElabM<'_>| {
-                Ok(Expr::from_obj(dm::run(m, dk.clone(), vec![])?))
-            });
             Ok(bind_mut_vars_from_tuple_r(
                 m,
                 vars,
                 crate::elab_decl::do_::basic::fvar_id_bang(&p),
-                k,
+                |m| Ok(Expr::from_obj(dm::run(m, dec.k().clone(), vec![])?)),
             )?
             .into_obj())
         });
@@ -280,26 +270,24 @@ pub fn control_stack_option_t(
     get_cont: Obj,
     base: ControlStack,
 ) -> ControlStack {
-    let b = base.clone();
-    let description = Closure::from_fn_local(1, move |_| {
-        msg(vec![text("OptionT over "), description(&b)]).into_obj()
+    let description = Closure::over(base.clone(), 1, |base, _| {
+        msg(vec![text("OptionT over "), description(&base)]).into_obj()
     });
-    let (mi, w, b) = (base_monad_info.clone(), option_t_wrapper, base.clone());
-    let m_ = do_fn(0, move |m, _| {
-        let bm = stack_m(m, &b)?;
+    let held = (base_monad_info.clone(), option_t_wrapper, base.clone());
+    let m_ = do_fn(held, 0, |m, (mi, wrapper, base), _| {
+        let bm = stack_m(m, &base)?;
         Ok(crate::data::vocab::expr::mk_app(
-            crate::data::vocab::expr::mk_const(w.clone(), List::from_vec(uv(&mi))),
+            crate::data::vocab::expr::mk_const(wrapper, List::from_vec(uv(&mi))),
             bm,
         )
         .into_obj())
     });
-    let (mi, b) = (base_monad_info.clone(), base.clone());
-    let st_m = do_fn(1, move |m, args| {
+    let held = (base_monad_info.clone(), base.clone());
+    let st_m = do_fn(held, 1, |m, (mi, b), args| {
         let a = control_stack_option_t_st_m(&mi, Expr::from_obj(args[0].clone()));
         Ok(stack_st_m(m, &b, a)?.into_obj())
     });
-    let b = base.clone();
-    let run_in_base = do_fn(1, move |m, args| {
+    let run_in_base = do_fn(base.clone(), 1, |m, b, args| {
         // `e : OptionT m α`. Return `e`, which is defeq to `OptionT.run e`.
         let e = Expr::from_obj(args[0].clone());
         let r = crate::meta::app_builder::exports::mk_app_m(
@@ -309,21 +297,15 @@ pub fn control_stack_option_t(
         )?;
         Ok(stack_run_in_base(m, &b, r)?.into_obj())
     });
-    let (mi, b) = (base_monad_info, base);
-    let restore_cont = do_fn(1, move |m, args| {
+    let held = (base_monad_info, base, get_cont, cases_on_wrapper);
+    let restore_cont = do_fn(held, 1, |m, (mi, b, get_cont, wrapper), args| {
         let dec = DoElemCont::from_obj(args[0].clone());
         let result_name = mk_fresh_user_name(m, name_of(&["e"]))?;
         let result_type = control_stack_option_t_st_m(&mi, dec.result_type().clone());
-        let (rn, d, gc, mi2, cw) = (
-            result_name.clone(),
-            dec.clone(),
-            get_cont.clone(),
-            mi.clone(),
-            cases_on_wrapper.clone(),
-        );
-        let k = do_fn(0, move |m, _| {
-            let e = get_fvar_from_user_name(m, rn.clone())?;
-            let outer_cont = dm::run(m, gc.clone(), vec![])?;
+        let held = (result_name.clone(), dec, get_cont, mi, wrapper);
+        let k = do_fn(held, 0, |m, (result_name, d, get_cont, mi, wrapper), _| {
+            let e = get_fvar_from_user_name(m, result_name)?;
+            let outer_cont = dm::run(m, get_cont, vec![])?;
             let r_name = mk_fresh_user_name(m, name_of(&["r"]))?;
             let kexit = dm::with_local_decl_d(m, r_name, UNIT.get().clone(), |m, r| {
                 let body = Expr::from_obj(dm::run(m, outer_cont, vec![])?);
@@ -341,7 +323,7 @@ pub fn control_stack_option_t(
             let gamma = dm::ctx(m).do_block_result_type().clone();
             let beta = mk_monad_app(m, gamma)?;
             Ok(crate::data::vocab::expr::mk_app5(
-                crate::data::vocab::expr::mk_const(cw.clone(), List::from_vec(uv(&mi2))),
+                crate::data::vocab::expr::mk_const(wrapper, List::from_vec(uv(&mi))),
                 d.result_type().clone(),
                 beta,
                 e,
@@ -387,38 +369,36 @@ pub fn control_stack_except_t(
     epsilon: Expr,
     base: ControlStack,
 ) -> ControlStack {
-    let (b, eps) = (base.clone(), epsilon.clone());
-    let description = Closure::from_fn_local(1, move |_| {
+    let description = Closure::over((epsilon.clone(), base.clone()), 1, |(eps, base), _| {
         msg(vec![
             text("ExceptT ("),
             dm::of_expr(&eps),
             text(") over "),
-            description(&b),
+            description(&base),
         ])
         .into_obj()
     });
-    let (mi, w, b, eps) = (
+    let held = (
         base_monad_info.clone(),
         except_t_wrapper,
         base.clone(),
         epsilon.clone(),
     );
-    let m_ = do_fn(0, move |m, _| {
-        let bm = stack_m(m, &b)?;
+    let m_ = do_fn(held, 0, |m, (mi, wrapper, base, eps), _| {
+        let bm = stack_m(m, &base)?;
         Ok(crate::data::vocab::expr::mk_app2(
-            crate::data::vocab::expr::mk_const(w.clone(), List::from_vec(uv(&mi))),
-            eps.clone(),
+            crate::data::vocab::expr::mk_const(wrapper, List::from_vec(uv(&mi))),
+            eps,
             bm,
         )
         .into_obj())
     });
-    let (mi, b, gc) = (base_monad_info.clone(), base.clone(), get_cont.clone());
-    let st_m = do_fn(1, move |m, args| {
-        let a = control_stack_except_t_st_m(m, &mi, gc.clone(), Expr::from_obj(args[0].clone()))?;
+    let held = (base_monad_info.clone(), base.clone(), get_cont.clone());
+    let st_m = do_fn(held, 1, |m, (mi, b, get_cont), args| {
+        let a = control_stack_except_t_st_m(m, &mi, get_cont, Expr::from_obj(args[0].clone()))?;
         Ok(stack_st_m(m, &b, a)?.into_obj())
     });
-    let b = base.clone();
-    let run_in_base = do_fn(1, move |m, args| {
+    let run_in_base = do_fn(base.clone(), 1, |m, b, args| {
         // `e : ExceptT ε m α`. Return `e`, which is defeq to `ExceptT.run e`.
         let e = Expr::from_obj(args[0].clone());
         let r = crate::meta::app_builder::exports::mk_app_m(
@@ -428,55 +408,58 @@ pub fn control_stack_except_t(
         )?;
         Ok(stack_run_in_base(m, &b, r)?.into_obj())
     });
-    let (mi, b) = (base_monad_info, base);
-    let restore_cont = do_fn(1, move |m, args| {
+    let held = (base_monad_info, base, get_cont, cases_on_wrapper, epsilon);
+    let restore_cont = do_fn(held, 1, |m, (mi, b, get_cont, wrapper, eps), args| {
         let dec = DoElemCont::from_obj(args[0].clone());
         let result_name = mk_fresh_user_name(m, name_of(&["e"]))?;
-        let (rn, d, gc, mi2, cw, eps) = (
+        let held = (
             result_name.clone(),
             dec.clone(),
             get_cont.clone(),
             mi.clone(),
-            cases_on_wrapper.clone(),
-            epsilon.clone(),
+            wrapper,
+            eps,
         );
-        let k = do_fn(0, move |m, _| {
-            let e = get_fvar_from_user_name(m, rn.clone())?;
-            let outer_cont = ReturnCont::from_obj(dm::run(m, gc.clone(), vec![])?);
-            let r_name = mk_fresh_user_name(m, name_of(&["r"]))?;
-            let kexit =
-                dm::with_local_decl_d(m, r_name, outer_cont.result_type().clone(), |m, r| {
-                    let body = Expr::from_obj(dm::run(
-                        m,
-                        outer_cont.k().clone(),
-                        vec![r.clone().into_obj()],
-                    )?);
-                    mk_lambda_fvars(m, &LArray::new().push(r), body)
-                })?;
-            let (ksuccess, beta) = dm::with_local_decl_d(
-                m,
-                d.result_name().clone(),
-                d.result_type().clone(),
-                |m, r| {
-                    let body = Expr::from_obj(dm::run(m, d.k().clone(), vec![])?);
-                    let ksuccess = mk_lambda_fvars(m, &LArray::new().push(r), body.clone())?;
-                    let beta = infer_type(m, body)?;
-                    Ok((ksuccess, beta))
-                },
-            )?;
-            Ok(crate::data::vocab::expr::mk_app6(
-                crate::data::vocab::expr::mk_const(cw.clone(), List::from_vec(uv(&mi2))),
-                eps.clone(),
-                d.result_type().clone(),
-                beta,
-                e,
-                kexit,
-                ksuccess,
-            )
-            .into_obj())
-        });
-        let result_type =
-            control_stack_except_t_st_m(m, &mi, get_cont.clone(), dec.result_type().clone())?;
+        let k = do_fn(
+            held,
+            0,
+            |m, (result_name, d, get_cont, mi, wrapper, eps), _| {
+                let e = get_fvar_from_user_name(m, result_name)?;
+                let outer_cont = ReturnCont::from_obj(dm::run(m, get_cont, vec![])?);
+                let r_name = mk_fresh_user_name(m, name_of(&["r"]))?;
+                let kexit =
+                    dm::with_local_decl_d(m, r_name, outer_cont.result_type().clone(), |m, r| {
+                        let body = Expr::from_obj(dm::run(
+                            m,
+                            outer_cont.k().clone(),
+                            vec![r.clone().into_obj()],
+                        )?);
+                        mk_lambda_fvars(m, &LArray::new().push(r), body)
+                    })?;
+                let (ksuccess, beta) = dm::with_local_decl_d(
+                    m,
+                    d.result_name().clone(),
+                    d.result_type().clone(),
+                    |m, r| {
+                        let body = Expr::from_obj(dm::run(m, d.k().clone(), vec![])?);
+                        let ksuccess = mk_lambda_fvars(m, &LArray::new().push(r), body.clone())?;
+                        let beta = infer_type(m, body)?;
+                        Ok((ksuccess, beta))
+                    },
+                )?;
+                Ok(crate::data::vocab::expr::mk_app6(
+                    crate::data::vocab::expr::mk_const(wrapper, List::from_vec(uv(&mi))),
+                    eps,
+                    d.result_type().clone(),
+                    beta,
+                    e,
+                    kexit,
+                    ksuccess,
+                )
+                .into_obj())
+            },
+        );
+        let result_type = control_stack_except_t_st_m(m, &mi, get_cont, dec.result_type().clone())?;
         let cont = DoElemCont::mk(
             result_name,
             result_type,
@@ -522,7 +505,7 @@ pub fn control_stack_early_return_t(
     rho: Expr,
     m: ControlStack,
 ) -> ControlStack {
-    let get_cont = do_fn(0, |m, _| Ok(get_return_cont(m)?.into_obj()));
+    let get_cont = do_fn((), 0, |m, (), _| Ok(get_return_cont(m)?.into_obj()));
     control_stack_except_t(
         base_monad_info,
         name_of(&["EarlyReturnT"]),
@@ -536,7 +519,7 @@ pub fn control_stack_early_return_t(
 /// `ControlStack.breakT baseMonadInfo m`.
 #[lean_obj::lean_export("Lean.Elab.Do.ControlStack.breakT")]
 pub fn control_stack_break_t(base_monad_info: MonadInfo, m: ControlStack) -> ControlStack {
-    let get_cont = do_fn(0, |m, _| match get_break_cont(m)?.get() {
+    let get_cont = do_fn((), 0, |m, (), _| match get_break_cont(m)?.get() {
         Some(k) => Ok(k.clone()),
         None => throw_error(m, text("`break` must be nested inside a loop")),
     });
@@ -552,7 +535,7 @@ pub fn control_stack_break_t(base_monad_info: MonadInfo, m: ControlStack) -> Con
 /// `ControlStack.continueT baseMonadInfo m`.
 #[lean_obj::lean_export("Lean.Elab.Do.ControlStack.continueT")]
 pub fn control_stack_continue_t(base_monad_info: MonadInfo, m: ControlStack) -> ControlStack {
-    let get_cont = do_fn(0, |m, _| match get_continue_cont(m)?.get() {
+    let get_cont = do_fn((), 0, |m, (), _| match get_continue_cont(m)?.get() {
         Some(k) => Ok(k.clone()),
         None => throw_error(m, text("`continue` must be nested inside a loop")),
     });
@@ -817,48 +800,40 @@ pub(crate) fn effect_forwarder_lift_r(
     let old_return_cont = get_return_cont(m)?;
     let break_cont = match (old_break_cont.get(), l.break_base_q().get()) {
         (Some(_), Some(break_base)) => {
-            let (bb, hc) = (break_base.clone(), l.continue_base_q().get().is_some());
-            LOption::some(
-                do_fn(0, move |m, _| {
-                    Ok(control_stack_mk_break(m, bb.clone(), hc)?.into_obj())
-                })
-                .into_obj(),
-            )
+            let in_continue = l.continue_base_q().get().is_some();
+            let k = do_fn(break_base.clone(), 0, move |m, base, _| {
+                Ok(control_stack_mk_break(m, base, in_continue)?.into_obj())
+            });
+            LOption::some(k.into_obj())
         }
         _ => old_break_cont.clone(),
     };
     let continue_cont = match (old_continue_cont.get(), l.continue_base_q().get()) {
         (Some(_), Some(continue_base)) => {
-            let cb = continue_base.clone();
-            LOption::some(
-                do_fn(0, move |m, _| {
-                    Ok(control_stack_mk_continue(m, cb.clone())?.into_obj())
-                })
-                .into_obj(),
-            )
+            let k = do_fn(continue_base.clone(), 0, |m, base, _| {
+                Ok(control_stack_mk_continue(m, base)?.into_obj())
+            });
+            LOption::some(k.into_obj())
         }
         _ => old_continue_cont.clone(),
     };
     let return_cont = match l.return_base_q().get() {
         Some(return_base) => {
-            let rb = return_base.clone();
-            let k = do_fn(1, move |m, args| {
-                Ok(
-                    control_stack_mk_return(m, rb.clone(), Expr::from_obj(args[0].clone()))?
-                        .into_obj(),
-                )
+            let k = do_fn(return_base.clone(), 1, |m, base, args| {
+                let e = Expr::from_obj(args[0].clone());
+                Ok(control_stack_mk_return(m, base, e)?.into_obj())
             });
             old_return_cont.with_k(k.into_obj())
         }
         None => old_return_cont,
     };
     let cont_info = ContInfo::mk(return_cont, break_cont, continue_cont);
-    let (ls, rn) = (
+    let held = (
         l.lifted_stack().clone(),
         l.orig_cont().result_name().clone(),
     );
-    let k = do_fn(0, move |m, _| {
-        Ok(control_stack_mk_pure(m, ls.clone(), rn.clone())?.into_obj())
+    let k = do_fn(held, 0, |m, (stack, result_name), _| {
+        Ok(control_stack_mk_pure(m, stack, result_name)?.into_obj())
     });
     let pure_cont = l
         .orig_cont()

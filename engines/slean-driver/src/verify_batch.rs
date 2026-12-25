@@ -283,9 +283,11 @@ fn run_alone_each(
     let n = files.len();
     let batch = Arc::new((files, headers, Gate::new(), AtomicUsize::new(0)));
     let (tx, rx) = std::sync::mpsc::channel();
-    for _ in 0..jobs.min(n) {
+    for k in 0..jobs.min(n) {
         let (batch, tx) = (batch.clone(), tx.clone());
-        slean_base::thread::spawn(move || {
+        // A machine whose threads are all taken starts fewer of them (the files wait for those that run), and none is an error that says so,
+        // not a panic (Dec 25, 2026: a batch on a full machine ended with one, and its caller read an older batch's answers).
+        let started = slean_base::thread::Builder::new().spawn(move || {
             let (files, headers, gate, next) = &*batch;
             loop {
                 let i = next.fetch_add(1, Ordering::Relaxed);
@@ -297,6 +299,11 @@ fn run_alone_each(
                 }
             }
         });
+        match started {
+            Ok(_) => {}
+            Err(e) if k == 0 => return Err(format!("no thread could be started: {e}")),
+            Err(_) => break,
+        }
     }
     drop(tx);
     let mut results: Vec<Option<Json>> = vec![None; n];
@@ -523,23 +530,36 @@ fn run_worker(
     input.push_str(&json!({"id": s.id, "code": s.code}).to_string());
     input.push('\n');
     let mut stdin = child.stdin.take().ok_or("worker stdin")?;
-    let writer = slean_base::thread::spawn(move || stdin.write_all(input.as_bytes()));
     let mut stderr_pipe = child.stderr.take().ok_or("worker stderr")?;
-    let stderr_reader = slean_base::thread::spawn(move || {
-        let mut s = String::new();
-        let _ = stderr_pipe.read_to_string(&mut s);
-        s
-    });
     let stdout = child.stdout.take().ok_or("worker stdout")?;
     let (tx, rx) = std::sync::mpsc::channel::<String>();
-    let stdout_reader = slean_base::thread::spawn(move || {
-        for line in std::io::BufReader::new(stdout).lines() {
-            let Ok(line) = line else { break };
-            if tx.send(line).is_err() {
-                break;
-            }
+    let spawn = slean_base::thread::Builder::new;
+    let threads = spawn()
+        .spawn(move || stdin.write_all(input.as_bytes()))
+        .and_then(|writer| {
+            let stderr_reader = spawn().spawn(move || {
+                let mut s = String::new();
+                let _ = stderr_pipe.read_to_string(&mut s);
+                s
+            })?;
+            let stdout_reader = spawn().spawn(move || {
+                for line in std::io::BufReader::new(stdout).lines() {
+                    let Ok(line) = line else { break };
+                    if tx.send(line).is_err() {
+                        break;
+                    }
+                }
+            })?;
+            Ok((writer, stderr_reader, stdout_reader))
+        });
+    let (writer, stderr_reader, stdout_reader) = match threads {
+        Ok(t) => t,
+        Err(e) => {
+            let _ = child.kill();
+            let _ = child.wait();
+            return Err(format!("no thread could be started for a worker: {e}"));
         }
-    });
+    };
     let (mut done, mut started, mut timed_out) = (None, None, false);
     let (mut over_memory, mut last_memory_check) = (false, Instant::now());
     // The worker's private memory once it imported its header (spec 033 FR11).

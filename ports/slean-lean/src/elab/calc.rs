@@ -396,6 +396,17 @@ static LEAN_CALC: lean_obj::LeanLazy<lean_types::init::prelude::Name> =
 static CALC_STEPS: lean_obj::LeanLazy<lean_types::init::prelude::Name> =
     lean_obj::LeanLazy::new(|| crate::elab::options::name_of(&["Lean", "calcSteps"]));
 
+/// `Term.throwCalcFailure steps` as the `fun _ expectedType e => …` that `ensureHasTypeWithErrorMsgs` takes twice. A coercion that
+/// waits for a type keeps it in the terms' state, and an error message keeps that.
+pub(crate) fn failure_closure(steps: LArray<CalcStepView>) -> Obj {
+    Closure::monadic_over::<MetaFamily, _>(steps, 3, |m, steps, args| {
+        let [_, expected_type, e] = [0, 1, 2].map(|i: usize| args[i].clone());
+        throw_calc_failure(m, &steps, Expr::from_obj(expected_type), Expr::from_obj(e))
+            .map_err(|e| e.into_obj())
+    })
+    .into_obj()
+}
+
 /// Elaborator for the `calc` term mode variant.
 #[lean_obj::builtin_term_elab(
     "Lean.calc",
@@ -423,19 +434,10 @@ pub fn elab_calc(m: &mut TermM<'_>, stx: Syntax, expected_type_q: LOption<Expr>)
             m,
             lean_types::init::prelude::TSyntax::from_obj(steps_stx.into_obj()),
         )?;
-        let mk = |steps: LArray<CalcStepView>| {
-            Closure::from_monadic_fn_local::<MetaFamily>(3, move |m, args| {
-                throw_calc_failure(
-                    m,
-                    &steps,
-                    Expr::from_obj(args[1].clone()),
-                    Expr::from_obj(args[2].clone()),
-                )
-                .map_err(|e| e.into_obj())
-            })
-            .into_obj()
-        };
-        let (immed, err) = (mk(steps.clone()), mk(steps.clone()));
+        let (immed, err) = (
+            failure_closure(steps.clone()),
+            failure_closure(steps.clone()),
+        );
         let r = elab_calc_steps(m, &steps)?;
         crate::elab::term::term_elab_m::ensure_has_type_with_error_msgs(
             m,

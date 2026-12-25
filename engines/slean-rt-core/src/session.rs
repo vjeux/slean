@@ -189,8 +189,10 @@ struct Life {
     /// Whether the session ended ([`Session::end`]).
     ended: bool,
     /// Whether the thread that runs the session goes on, in a session ended without it: a run that left
-    /// ([`leave`]) goes on until its code has returned.
+    /// ([`leave`]), or whose process was killed, goes on until its code has returned.
     run: bool,
+    /// Whether that thread is done with the session ([`Session::run_over`]).
+    done: bool,
 }
 
 /// A session: what one module's run keeps for itself (spec 044).
@@ -424,7 +426,7 @@ impl Session {
         #[cfg(unix)]
         self.open_files
             .let_go(matches!(self.stop.how(), Some(crate::stop::Stop::Exit(_))));
-        crate::task::end_session(self);
+        self.end_without_its_thread();
     }
 
     /// spec 044 FR39: waits, for at most `timeout`, until none of the session's tasks is queued or runs,
@@ -511,25 +513,25 @@ impl Session {
         life.ended && !life.run && !self.stop.stuck()
     }
 
-    /// The session's run left: the session ends now, and lets go of what it holds only after its thread
-    /// is done too ([`Session::run_over`]).
-    pub(crate) fn end_left(self: &Arc<Self>) {
-        // (unless that thread is done, and ended the session itself)
-        let goes_on = {
+    /// The session's run left, or was stopped: the session ends now, and lets go of what it holds only after its thread is
+    /// done too ([`Session::run_over`]). That one makes tasks as before, and nobody else may give up a task that is being made
+    /// ([`crate::task::abandon_tasks`]).
+    pub(crate) fn end_without_its_thread(self: &Arc<Self>) {
+        {
             let mut life = lock(&self.life);
-            life.run = !life.ended;
-            life.run
-        };
-        if goes_on {
-            crate::task::end_session(self);
+            // (unless that thread is done: then it ended the session itself, but for one that was stopped)
+            life.run = !life.ended && !life.done;
         }
+        crate::task::end_session(self);
     }
 
     /// The thread that ran the session is done with it, and ends it unless that was done.
     pub(crate) fn run_over(self: &Arc<Self>) {
         let last = {
             let mut life = lock(&self.life);
-            std::mem::take(&mut life.run) && life.ended && life.active == 0
+            life.done = true;
+            let ran_on = std::mem::take(&mut life.run) && life.ended;
+            ran_on && life.active == 0 && !self.stop.stuck()
         };
         if last {
             self.release();

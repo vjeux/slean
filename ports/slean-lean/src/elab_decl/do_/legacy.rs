@@ -236,21 +236,9 @@ pub fn extract_bind(m: &mut TermM<'_>, expected_type_q: LOption<Expr>) -> R<Extr
     let Some(expected_type) = expected_type_q.get().cloned() else {
         return mk_unknown_monad_result(m.inner_mut());
     };
-    let et = expected_type.clone();
-    let extract_step =
-        Closure::from_monadic_fn_local::<lean_types::monad::MetaFamily>(1, move |m, args| {
-            let r = extract_step_q(m, &et, &Expr::from_obj(args[0].clone()))
-                .map_err(|e| e.into_obj())?;
-            Ok(LOption::from_option(r).into_obj())
-        });
-    match extract_bind_extract_q(
-        m.inner_mut(),
-        extract_step.into_obj(),
-        expected_type.clone(),
-    )?
-    .get()
-    {
-        Some(r) => Ok(r.clone()),
+    let step = |m: &mut MetaM<'_>, ty: Expr| extract_step_q(m, &expected_type, &ty);
+    match extract_bind_extract_q_r(m.inner_mut(), step, expected_type.clone())? {
+        Some(r) => Ok(r),
         None => term_throw_error(
             m,
             dm::msg(vec![
@@ -311,13 +299,23 @@ pub fn extract_bind_extract_q(
     extract_step_q: lean_obj::Obj,
     ty: Expr,
 ) -> R<LOption<ExtractMonadResult>> {
-    let mut ty = ty;
-    loop {
+    let step = |m: &mut MetaM<'_>, ty: Expr| {
         let r = Closure::cast_ref(&extract_step_q)
-            .call(m, vec![ty.clone().into_obj()])
+            .call(m, vec![ty.into_obj()])
             .map_err(lean_types::lean::exception::Exception::from_obj)?;
-        let r = LOption::<ExtractMonadResult>::from_obj(r);
-        if r.get().is_some() {
+        Ok(LOption::<ExtractMonadResult>::from_obj(r).get().cloned())
+    };
+    Ok(LOption::from_option(extract_bind_extract_q_r(m, step, ty)?))
+}
+
+fn extract_bind_extract_q_r(
+    m: &mut MetaM<'_>,
+    extract_step_q: impl Fn(&mut MetaM<'_>, Expr) -> R<Option<ExtractMonadResult>>,
+    mut ty: Expr,
+) -> R<Option<ExtractMonadResult>> {
+    loop {
+        let r = extract_step_q(m, ty.clone())?;
+        if r.is_some() {
             return Ok(r);
         }
         let type_new = crate::meta::whnf::exports::whnf_core(m, ty.clone())?;
@@ -326,11 +324,11 @@ pub fn extract_bind_extract_q(
             continue;
         }
         if crate::data::vocab::expr::is_mvar(&crate::data::vocab::expr::get_app_fn(&type_new)) {
-            return Ok(LOption::some(mk_unknown_monad_result(m)?));
+            return Ok(Some(mk_unknown_monad_result(m)?));
         }
         match crate::meta::whnf::exports::unfold_definition_q(m, type_new, false)?.get() {
             Some(t) => ty = t.clone(),
-            None => return Ok(LOption::none()),
+            None => return Ok(None),
         }
     }
 }
@@ -720,19 +718,9 @@ fn tcb_with_ref<T>(
     x(&mut t)
 }
 
-/// `liftMacroM x` (a `MacroM α` closure) in `ToCodeBlock.M`.
-fn tcb_lift_macro(
-    m: &mut ToCodeBlockM<'_>,
-    x: impl Fn(&lean_types::init::prelude::Context, lean_types::init::prelude::State) -> lean_obj::Obj
-    + 'static,
-) -> R<lean_obj::Obj> {
-    let c = Closure::from_fn_local(2, move |args| {
-        x(
-            lean_types::init::prelude::Context::cast_ref(&args[0]),
-            lean_types::init::prelude::State::from_obj(args[1].clone()),
-        )
-    });
-    crate::elab::util::lift_macro_m(m.inner_mut(), &c.into_obj())
+/// `liftMacroM x` in `ToCodeBlock.M`.
+fn tcb_macro<T: Value>(m: &mut ToCodeBlockM<'_>, x: impl FnOnce(&MCtx, MSt) -> MRes<T>) -> R<T> {
+    crate::elab::util::lift_macro_m_r(m.inner_mut(), x)
 }
 
 /// `ToCodeBlock.withNewMutableVars newVars mutable x`.
@@ -743,6 +731,15 @@ pub fn with_new_mutable_vars(
     mutable: bool,
     x: lean_obj::Obj,
 ) -> R<lean_obj::Obj> {
+    with_new_mutable_vars_r(m, new_vars, mutable, |m| tcb_run(m, x))
+}
+
+fn with_new_mutable_vars_r<T>(
+    m: &mut ToCodeBlockM<'_>,
+    new_vars: &LArray<Syntax>,
+    mutable: bool,
+    x: impl FnOnce(&mut ToCodeBlockM<'_>) -> R<T>,
+) -> R<T> {
     let ctx = tcb_ctx(m).clone();
     let ctx = if mutable {
         let vars = insert_vars(ctx.mutable_vars().clone(), new_vars);
@@ -750,7 +747,7 @@ pub fn with_new_mutable_vars(
     } else {
         ctx
     };
-    tcb_with_ctx(m, ctx, |m| tcb_run(m, x))
+    tcb_with_ctx(m, ctx, x)
 }
 
 /// `ToCodeBlock.checkReassignable xs`: every `x` is a `let mut` variable.
@@ -802,8 +799,12 @@ pub fn check_not_shadowing_mutable(m: &mut ToCodeBlockM<'_>, xs: &LArray<Syntax>
 /// `ToCodeBlock.withFor x`.
 #[lean_obj::lean_export("Lean.Elab.Term.Do.ToCodeBlock.withFor", erased = [0], boxed, red_arg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void), red_arg_boxed)]
 pub fn with_for(m: &mut ToCodeBlockM<'_>, x: lean_obj::Obj) -> R<lean_obj::Obj> {
+    with_for_r(m, |m| tcb_run(m, x))
+}
+
+fn with_for_r<T>(m: &mut ToCodeBlockM<'_>, x: impl FnOnce(&mut ToCodeBlockM<'_>) -> R<T>) -> R<T> {
     let ctx = tcb_ctx(m).clone().with_inside_for(true);
-    tcb_with_ctx(m, ctx, |m| tcb_run(m, x))
+    tcb_with_ctx(m, ctx, x)
 }
 
 /// `ToCodeBlock.ensureInsideFor`.
@@ -907,9 +908,7 @@ pub fn do_unless_to_code(
         let cond = arg(&du, 1);
         let do_seq = arg(&du, 3);
         let body = crate::elab_decl::do_::legacy::do_seq_to_code(m, get_do_seq_elems(do_seq))?;
-        let unless_code = CodeBlock::from_obj(tcb_lift_macro(m, move |ctx, st| {
-            crate::elab_decl::do_::legacy::mk_unless(cond.clone(), &body, ctx, st).into_obj()
-        })?);
+        let unless_code = tcb_macro(m, |ctx, st| mk_unless(cond, &body, ctx, st))?;
         concat_with(m, unless_code, do_elems)
     })
 }
@@ -989,37 +988,25 @@ pub fn elab_do(m: &mut TermM<'_>, stx: Syntax, expected_type_q: LOption<Expr>) -
     );
     let code_block = to_code_block_run(m, stx.clone(), mm.clone(), return_type.clone())?;
     let code = code_block.code().clone();
-    let x = Closure::from_fn_local(2, move |args| {
-        crate::elab_decl::do_::legacy::to_term_run(
-            code.clone(),
-            mm.clone(),
-            return_type.clone(),
-            LArray::new(),
-            lean_types::lean::elab::r#do::legacy::Kind::from_repr(0),
-            lean_types::init::prelude::Context::cast_ref(&args[0]),
-            lean_types::init::prelude::State::from_obj(args[1].clone()),
-        )
-        .into_obj()
-    });
-    let stx_new = Syntax::from_obj(crate::elab::util::lift_macro_m(m, &x.into_obj())?);
+    let stx_new = crate::elab::util::lift_macro_m_r(m, |ctx, st| {
+        let kind = lean_types::lean::elab::r#do::legacy::Kind::from_repr(0);
+        to_term_run(code, mm, return_type, LArray::new(), kind, ctx, st)
+    })?;
     if crate::core::rt::trace::is_tracing_enabled_for(m.inner().inner(), ELAB_DO.get()) {
         crate::core::rt::trace::add_trace(m, ELAB_DO.get(), dm::of_syntax(&stx_new))?;
     }
-    let (sn, et) = (stx_new.clone(), bind_info.expected_type().clone());
-    let body = dm::term_closure(0, move |m, _| {
-        Ok(crate::elab::term::term_elab_m::elab_term_ensuring_type(
+    let expected_type = LOption::some(bind_info.expected_type().clone());
+    let after = stx_new.clone();
+    crate::elab::term::term_elab_m::with_macro_expansion_r(m, stx, after, |m| {
+        crate::elab::term::term_elab_m::elab_term_ensuring_type(
             m,
-            sn.clone(),
-            LOption::some(et.clone()),
+            stx_new,
+            expected_type,
             true,
             true,
             LOption::none(),
-        )?
-        .into_obj())
-    });
-    Ok(Expr::from_obj(
-        crate::elab::term::term_elab_m::with_macro_expansion(m, stx, stx_new, body.into_obj())?,
-    ))
+        )
+    })
 }
 
 // ---- `Code` rewriting that builds no syntax, and the variable getters. ----
@@ -1487,24 +1474,17 @@ pub fn mk_for_in_body(
     } else {
         TKind::ForIn
     };
-    let (code, mm, rt, uv) = (
-        for_in_body.code().clone(),
-        ctx.m().clone(),
-        ctx.return_type().clone(),
-        uvars.clone(),
-    );
-    let term = Syntax::from_obj(tcb_lift_macro(m, move |c, st| {
-        crate::elab_decl::do_::legacy::to_term_run(
-            code.clone(),
-            mm.clone(),
-            rt.clone(),
-            uv.clone(),
+    let term = tcb_macro(m, |c, st| {
+        to_term_run(
+            for_in_body.code().clone(),
+            ctx.m().clone(),
+            ctx.return_type().clone(),
+            uvars.clone(),
             kind,
             c,
             st,
         )
-        .into_obj()
-    })?);
+    })?;
     Ok(ToForInTermResult::mk(uvars, term))
 }
 
@@ -1520,9 +1500,7 @@ pub fn do_return_to_code(
         ensure_eos(m, do_elems)?;
         let arg_opt = arg(&dr, 1);
         let a = if slean_init::core_data::init::meta::defs::syntax_is_none(&arg_opt) {
-            Syntax::from_obj(tcb_lift_macro(m, |c, st| {
-                crate::elab_decl::do_::legacy::mk_unit(c, st).into_obj()
-            })?)
+            tcb_macro(m, mk_unit)?
         } else {
             arg(&arg_opt, 0)
         };
@@ -1607,9 +1585,7 @@ static K_DO_SKIP: LeanLazy<Name> =
 pub fn do_seq_to_code(m: &mut ToCodeBlockM<'_>, do_elems: List<Syntax>) -> R<CodeBlock> {
     let elems: Vec<Syntax> = do_elems.iter().cloned().collect();
     let Some((do_elem, rest)) = elems.split_first() else {
-        return Ok(CodeBlock::from_obj(tcb_lift_macro(m, |c, st| {
-            crate::elab_decl::do_::legacy::mk_pure_unit_action(c, st).into_obj()
-        })?));
+        return tcb_macro(m, mk_pure_unit_action);
     };
     let do_elem = do_elem.clone();
     let do_elems_rest = List::from_vec(rest.to_vec());
@@ -1621,25 +1597,18 @@ pub fn do_seq_to_code(m: &mut ToCodeBlockM<'_>, do_elems: List<Syntax>) -> R<Cod
                 .inner_mut()
                 .inner_mut()
                 .check_system("`do`-expander")?;
-            let d1 = do_elem.clone();
-            let r = LOption::<Syntax>::from_obj(tcb_lift_macro(m, move |c, st| {
-                slean_init::core_data::init::prelude::macro_expand_macro_q(d1.clone(), c, st)
-                    .into_obj()
-            })?);
+            let r: LOption<Syntax> = tcb_macro(m, |c, st| {
+                slean_init::core_data::init::prelude::macro_expand_macro_q(do_elem.clone(), c, st)
+            })?;
             if let Some(d) = r.get() {
                 return do_seq_to_code(m, List::cons(d.clone(), do_elems_rest));
             }
-            let d2 = do_elem.clone();
-            let r = LOption::<Syntax>::from_obj(tcb_lift_macro(m, move |c, st| {
-                expand_do_if_q(d2.clone(), c, st).into_obj()
-            })?);
+            let r = tcb_macro(m, |c, st| expand_do_if_q(do_elem.clone(), c, st))?;
             if let Some(d) = r.get() {
                 return do_seq_to_code(m, List::cons(d.clone(), do_elems_rest));
             }
-            let (d3, rest3) = (do_elem.clone(), do_elems_rest.clone());
-            let r = LOption::<Syntax>::from_obj(tcb_lift_macro(m, move |c, st| {
-                expand_do_let_expr_q(d3.clone(), rest3.clone(), c, st).into_obj()
-            })?);
+            let (d, rest) = (do_elem.clone(), do_elems_rest.clone());
+            let r = tcb_macro(m, |c, st| expand_do_let_expr_q(d, rest, c, st))?;
             if let Some(d) = r.get() {
                 return do_seq_to_code(m, List::from_vec(vec![d.clone()]));
             }
@@ -1667,16 +1636,7 @@ fn do_elem_to_code(
         let vars = get_do_let_vars(m.inner_mut(), &do_elem)?;
         check_not_shadowing_mutable(m, &vars)?;
         let mutable = is_mutable_let(do_elem.clone());
-        let rest = do_elems.clone();
-        let x = Closure::from_monadic_fn_local::<lean_types::monad::ToCodeBlockFamily>(
-            0,
-            move |m, _| {
-                do_seq_to_code(m, rest.clone())
-                    .map(|c| c.into_obj())
-                    .map_err(|e| e.into_obj())
-            },
-        );
-        let c = CodeBlock::from_obj(with_new_mutable_vars(m, &vars, mutable, x.into_obj())?);
+        let c = with_new_mutable_vars_r(m, &vars, mutable, |m| do_seq_to_code(m, do_elems))?;
         Ok(mk_var_decl_core(vars, do_elem, c))
     } else if name_is(&k, &K_DO_HAVE) {
         let vars = get_do_have_vars(m.inner_mut(), &do_elem)?;
@@ -3643,7 +3603,7 @@ fn mk_jmp(
     r: Syntax,
     rs: VarSet,
     val: Syntax,
-    mk_jp_body: impl Fn(Syntax, &MCtx, MSt) -> MRes<Code> + 'static,
+    mk_jp_body: impl FnOnce(Syntax, &MCtx, MSt) -> MRes<Code>,
 ) -> R<Code> {
     use lean_types::BoxedApi;
     let xs = var_set_to_array(rs);
@@ -3660,12 +3620,7 @@ fn mk_jmp(
             lean_types::Boxed::new(false),
         ),
     );
-    let x = Closure::from_fn_local(2, move |args| {
-        let ctx = MCtx::cast_ref(&args[0]);
-        let st = MSt::from_obj(args[1].clone());
-        mk_jp_body(y_fresh.clone(), ctx, st).into_obj()
-    });
-    let jp_body = Code::from_obj(crate::elab::util::lift_macro_m(m, &x.into_obj())?);
+    let jp_body = crate::elab::util::lift_macro_m_r(m, |ctx, st| mk_jp_body(y_fresh, ctx, st))?;
     let jp = add_fresh_jp(m, jps, LArray::from_vec(ps), jp_body)?;
     Ok(Code::jmp(r, jp, args))
 }
@@ -3863,18 +3818,9 @@ pub fn concat(
     );
     let jp_decl = mk_fresh_jp(m, LArray::from_vec(ps), k.code().clone())?;
     let jp = jp_decl.name().clone();
-    let tc = terminal.code().clone();
-    let x = Closure::from_fn_local(2, move |args| {
-        convert_terminal_action_into_jmp(
-            tc.clone(),
-            jp.clone(),
-            xs.clone(),
-            MCtx::cast_ref(&args[0]),
-            MSt::from_obj(args[1].clone()),
-        )
-        .into_obj()
-    });
-    let terminal = Code::from_obj(crate::elab::util::lift_macro_m(m, &x.into_obj())?);
+    let terminal = crate::elab::util::lift_macro_m_r(m, |ctx, st| {
+        convert_terminal_action_into_jmp(terminal.code().clone(), jp, xs, ctx, st)
+    })?;
     Ok(CodeBlock::mk(
         attach_jp(&jp_decl, terminal),
         k.uvars().clone(),
@@ -4033,21 +3979,8 @@ pub fn do_let_arrow_to_code(
         let ys = LArray::from_vec(vec![y.clone()]);
         check_not_shadowing_mutable(m, &ys)?;
         let do_elem = arg(&decl, 3);
-        let de = do_elems.clone();
-        let x = Closure::from_monadic_fn_local::<lean_types::monad::ToCodeBlockFamily>(
-            0,
-            move |m, _| {
-                do_seq_to_code(m, de.clone())
-                    .map(|c| c.into_obj())
-                    .map_err(|e| e.into_obj())
-            },
-        );
-        let k = CodeBlock::from_obj(with_new_mutable_vars(
-            m,
-            &ys,
-            is_mutable_let(do_let_arrow.clone()),
-            x.into_obj(),
-        )?);
+        let mutable = is_mutable_let(do_let_arrow.clone());
+        let k = with_new_mutable_vars_r(m, &ys, mutable, |m| do_seq_to_code(m, do_elems.clone()))?;
         return match is_do_expr_q(do_elem.clone()).get() {
             Some(_) => Ok(mk_var_decl_core(ys, do_let_arrow, k)),
             None => {
@@ -4346,16 +4279,6 @@ fn destruct_tuple_destruct(
     }
 }
 
-/// Runs a `MacroM` computation in `ToCodeBlockM` (`liftMacroM`).
-fn tcb_macro<T: Value>(
-    m: &mut ToCodeBlockM<'_>,
-    x: impl Fn(&MCtx, MSt) -> MRes<T> + 'static,
-) -> R<T> {
-    Ok(T::from_obj(tcb_lift_macro(m, move |c, st| {
-        x(c, st).into_obj()
-    })?))
-}
-
 /// The `doSeqItem`s of `items` (each with its `;` or none), as a `do` block.
 fn q_do_items(q: &crate::elab_decl::quote::Q, items: Vec<(Syntax, bool)>) -> Syntax {
     let items = items
@@ -4633,16 +4556,7 @@ pub fn do_for_to_code(
         tcb_with_ref(m, &x, |m| check_not_shadowing_mutable(m, &vars))?;
         let xs = arg(&d0, 3);
         let for_elems = get_do_seq_elems(arg(&do_for, 3));
-        let fe = for_elems.clone();
-        let body_fn = Closure::from_monadic_fn_local::<lean_types::monad::ToCodeBlockFamily>(
-            0,
-            move |m, _| {
-                do_seq_to_code(m, fe.clone())
-                    .map(|c| c.into_obj())
-                    .map_err(|e| e.into_obj())
-            },
-        );
-        let for_in_body_code_block = CodeBlock::from_obj(with_for(m, body_fn.into_obj())?);
+        let for_in_body_code_block = with_for_r(m, |m| do_seq_to_code(m, for_elems))?;
         let r = mk_for_in_body(m, &x, for_in_body_code_block.clone())?;
         use lean_types::lean::elab::r#do::legacy::ToForInTermResultApi;
         let (uvars, for_in_body) = (r.uvars().clone(), r.term().clone());
