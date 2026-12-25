@@ -3734,8 +3734,7 @@ pub fn fill_holes_from_where_finally(
     if is_no_longer_exporting {
         goals2 = Vec::with_capacity(goals.len());
         for g in goals.iter() {
-            let decl =
-                crate::meta::meta_basic::exports::mvar_id_get_decl(m.inner_mut(), g.clone())?;
+            let decl = crate::elab::term::term_elab_m::get_mvar_decl(m, g.clone())?;
             let e = crate::meta::meta_basic::exports::mk_fresh_expr_mvar_at(
                 m.inner_mut(),
                 decl.lctx().clone(),
