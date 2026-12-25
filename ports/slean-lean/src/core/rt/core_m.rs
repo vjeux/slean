@@ -7,6 +7,7 @@ use super::imports as lean;
 use super::message::{self, MessageData};
 use super::views::*;
 pub use lean_types::monad::CoreM;
+use slean_base::number::Natural;
 
 /// The result of a `CoreM` (or `MetaM`, ...) computation.
 pub type CoreResult<T> = Result<T, Exception>;
@@ -121,18 +122,7 @@ impl<'a> CoreOps<'a> for CoreM<'a> {
         &mut self,
         f: impl FnOnce(&mut CoreM<'_>) -> CoreResult<R>,
     ) -> CoreResult<R> {
-        let ctx = self.ctx();
-        let curr = ctx.curr_rec_depth().to_small().unwrap_or(usize::MAX);
-        let max = ctx
-            .to_cold()
-            .max_rec_depth()
-            .to_small()
-            .unwrap_or(usize::MAX);
-        // a maximum of `0` is no limit (Lean/Exception.lean's `withIncRecDepth`)
-        if max != 0 && curr == max {
-            return Err(max_rec_depth_error(self.ref_()));
-        }
-        let inner = copy_of(ctx).with_curr_rec_depth(Nat::small(curr + 1));
+        let inner = one_deeper(self.ctx())?;
         self.with_ctx(&inner, f)
     }
 
@@ -184,6 +174,77 @@ pub fn max_rec_depth_error(r: Syntax) -> Exception {
         r,
         MessageData::tagged(RUNTIME_MAX_REC_DEPTH.get().clone(), msg),
     )
+}
+
+/// `withIncRecDepth`'s test (Lean/Exception.lean): its exception where the depth is the limit, of which 0 is none. Both are
+/// `Nat`s, and a program may set them to any.
+#[inline]
+pub fn check_rec_depth(ctx: &CoreContext) -> CoreResult<()> {
+    let max = ctx.to_cold().max_rec_depth();
+    if !max.is_zero() && ctx.curr_rec_depth() == max {
+        return Err(max_rec_depth_error(ctx.r#ref().clone()));
+    }
+    Ok(())
+}
+
+/// The context that `withIncRecDepth` runs its action in, of whatever monad it is.
+pub fn one_deeper(ctx: &CoreContext) -> CoreResult<CoreContext> {
+    check_rec_depth(ctx)?;
+    Ok(deeper(ctx))
+}
+
+/// `ctx` with `currRecDepth + 1`.
+pub fn deeper(ctx: &CoreContext) -> CoreContext {
+    at_depth(ctx, ctx.curr_rec_depth().add(&Nat::small(1)))
+}
+
+/// `ctx` as `withRecDepth depth` has it.
+pub fn at_depth(ctx: &CoreContext, depth: Nat) -> CoreContext {
+    copy_of(ctx).with_curr_rec_depth(depth)
+}
+
+/// A depth of Lean's, a `Nat`, and the limit on it, for code of slean's that counts on from there in 32 bits.
+#[derive(Clone, Debug, Default)]
+pub struct Depth {
+    /// What the depth and the limit are less than Lean's: what the depth is past 2^31.
+    past: Natural,
+    /// The depth
+    pub here: u32,
+    /// The limit: 0 for one of `past` or less, `u32::MAX` for any that nothing gets to.
+    pub limit: u32,
+}
+
+impl Depth {
+    /// `limit` is `exact()`, or `u32::MAX` for any from there on.
+    #[inline]
+    pub fn of(depth: &Nat, limit: u32, exact: impl FnOnce() -> Nat) -> Depth {
+        const FAR: u32 = 1 << 31;
+        let here = depth.saturating_u32();
+        if here <= FAR {
+            let past = Natural::ZERO;
+            return Depth { past, here, limit };
+        }
+        let past = Natural::from(depth) - Natural::from(u64::from(FAR));
+        let limit = Nat::from(&(Natural::from(&exact()) - &past)).saturating_u32();
+        let here = FAR;
+        Depth { past, here, limit }
+    }
+
+    /// `currRecDepth` and `maxRecDepth`, which [`check_rec_depth`] stops at when the depth is the same: `u32::MAX` for no
+    /// limit, and for one that the depth is past already (`set_option maxRecDepth 5 in` deep in a proof).
+    pub fn of_recursion(ctx: &CoreContext) -> Depth {
+        let max = ctx.to_cold().max_rec_depth();
+        let mut d = Depth::of(ctx.curr_rec_depth(), max.saturating_u32(), || max.clone());
+        if d.limit == 0 || d.here > d.limit {
+            d.limit = u32::MAX;
+        }
+        d
+    }
+
+    /// `depth`, counted on from [`Depth::here`], as Lean counts it.
+    pub fn for_lean(&self, depth: u32) -> Nat {
+        (&(&self.past + &Natural::from(u64::from(depth)))).into()
+    }
 }
 
 /// `{ v with … }` on a borrowed object: the generated `with_*` setters applied to an exclusive

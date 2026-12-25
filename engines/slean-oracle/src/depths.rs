@@ -16,6 +16,7 @@ use crate::fetch;
 use crate::hash::KeyBuilder;
 use crate::pool::{self, Job};
 use crate::process::{self, Exit, Spec};
+use crate::room::{AtOnce, MIB};
 use crate::slean::Slean;
 use crate::toolchain::{self, Reference};
 use std::collections::BTreeMap;
@@ -43,16 +44,14 @@ const SHOWN: usize = 40;
 pub struct Options {
     /// Only the files whose name holds this.
     pub filter: String,
-    pub jobs: usize,
+    pub jobs: AtOnce,
     /// Stock Lean's side made again.
     pub rerun: bool,
 }
 
-/// How many files run at once if nobody says: as many as half of the memory that's free has room for, with 2 GiB for each.
-pub fn jobs() -> usize {
-    let room = slean_base::mem::available() / 2 / (2 << 30);
-    let most = crate::machine::cpus().min(100);
-    most.min(room.max(1) as usize)
+/// How many files run at once: `asked`, or up to a hundred. (Measured: 41 hold 34 GiB together, 32 as much, one alone up to 3.)
+pub fn at_once(asked: Option<usize>) -> AtOnce {
+    AtOnce::of(asked, 1100 * MIB).at_most(100)
 }
 
 /// How deep the commands of a file go: its line and its kind, and the smallest limit that is enough, if there is one.

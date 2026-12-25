@@ -1,3 +1,5 @@
 exit 0
+'byHand'' depends on axioms: [byHand'._native.native_decide.ax_1_1]
+'threeByHand_eq'' depends on axioms: [threeByHand_eq'._native.native_decide.ax_1_1]
 42 18
 [100, 7, 22, 23]

@@ -317,9 +317,6 @@ pub fn print_induct(
 }
 
 lean_obj::import! {
-    /// `collectAxioms constName`, the declaration itself, at the dictionaries it is given.
-    fn collect_axioms_at(m_ty: Obj, inst_monad: Obj, inst_monad_env: Obj, const_name: Name) -> Obj =
-        "l_Lean_collectAxioms"(m_ty, inst_monad, inst_monad_env, const_name);
     /// `MessageData.ofList ms`: `[m₁, m₂, …]`.
     fn of_list(ms: List<MessageData>) -> MessageData = "l_Lean_MessageData_ofList"(ms);
 }
@@ -530,7 +527,7 @@ pub fn elab_print_sig(m: &mut CommandM<'_>, stx: &Syntax) -> R<()> {
 
 /// `printAxiomsOf constName` (private): the axioms `constName` depends on, sorted.
 pub fn print_axioms_of(m: &mut CommandM<'_>, const_name: &Name) -> R<()> {
-    let axioms = collect_axioms(m, const_name.clone())?;
+    let axioms = crate::env::collect_axioms::reported(&env(m), const_name);
     let msg = if axioms.is_empty() {
         cat(vec![
             s("'"),
@@ -1535,25 +1532,4 @@ fn add_completion_info(
 ) -> R<()> {
     crate::elab::info_tree::main::add_completion_info(m, info);
     Ok(())
-}
-
-/// `collectAxioms constName` in `CommandElabM`: the declaration run at `CommandElabM`'s `Monad`
-/// and `MonadEnv` instances.
-fn collect_axioms(m: &mut CommandM<'_>, const_name: Name) -> R<LArray<Name>> {
-    let act = collect_axioms_at(
-        Obj::boxed(0),
-        crate::lean_globals::lean::elab::command::INST_MONAD_COMMAND_ELAB_M
-            .get()
-            .clone()
-            .into_obj(),
-        crate::lean_globals::lean::elab::command::INST_MONAD_ENV_COMMAND_ELAB_M
-            .get()
-            .clone()
-            .into_obj(),
-        const_name,
-    );
-    let r = lean_obj::closure::Closure::from_obj(act)
-        .into_call(m, vec![])
-        .map_err(Exception::from_obj)?;
-    Ok(LArray::from_obj(r))
 }

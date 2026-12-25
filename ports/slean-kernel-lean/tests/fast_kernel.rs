@@ -1,8 +1,8 @@
 //! The fast kernel on `addDecl` (spec 014 FR15), through the toolchain's `lean`
 //! (`cargo xtask slean`, spec 004 FR71).
 
+use slean_test_env::tools::users_command;
 use std::path::PathBuf;
-use std::process::Command;
 
 fn lean() -> Option<PathBuf> {
     slean_test_env::slean_toolchain().map(|t| t.join("bin/lean"))
@@ -120,7 +120,7 @@ fn what_got_in_without_a_check_is_checked_at_the_end() {
 
 /// The REPL's answers to `asks`, one after the other, in the directory `dir`, whose modules it finds.
 fn repl(lean: &std::path::Path, dir: &std::path::Path, asks: &[&str]) -> Vec<String> {
-    let mut repl = Command::new(lean.with_file_name("repl"))
+    let mut repl = users_command(lean.with_file_name("repl"))
         .env("SLEAN_PROOF_CACHE", "0")
         .env("LEAN_PATH", dir)
         .current_dir(dir)
@@ -162,7 +162,7 @@ fn each_case_ends_as_it_says(file: &str, count: usize) {
             for old in [&module, &snapshot] {
                 let _ = std::fs::remove_file(old);
             }
-            let mut c = Command::new(&lean);
+            let mut c = users_command(&lean);
             c.env("SLEAN_PROOF_CACHE", "0").current_dir(&dir);
             c.arg("Case.lean");
             if writes {
@@ -219,7 +219,7 @@ fn an_importer_is_told_which_constants_nobody_checked() {
     std::fs::write(dir.join("Asks.lean"), asks).expect("the module");
     std::fs::write(dir.join("Uses.lean"), uses).expect("its importer");
     let run = |lean: &std::path::Path, args: &[&str]| {
-        let mut c = Command::new(lean);
+        let mut c = users_command(lean);
         c.env("SLEAN_PROOF_CACHE", "0").env("LEAN_PATH", &dir);
         let o = c.current_dir(&dir).args(args).output().expect("run lean");
         let said = String::from_utf8_lossy(&o.stdout) + String::from_utf8_lossy(&o.stderr);
@@ -245,7 +245,7 @@ fn a_snapshot_with_constants_that_nobody_checked_is_not_used() {
     let (_, asks) = of("a file that asks for it");
     let run = |text: &str, args: &[&str]| {
         std::fs::write(dir.join("Case.lean"), text).expect("the case");
-        let mut c = Command::new(&lean);
+        let mut c = users_command(&lean);
         c.env("SLEAN_PROOF_CACHE", "0").current_dir(&dir);
         let o = c.arg("Case.lean").args(args).output().expect("run lean");
         let out = String::from_utf8_lossy(&o.stdout) + String::from_utf8_lossy(&o.stderr);
@@ -360,7 +360,7 @@ fn what_saving_a_module_runs_is_in_vain() {
     assert_eq!(cases.len(), 2);
     for (name, text) in cases {
         std::fs::write(dir.join("Case.lean"), &text).expect("the case");
-        let mut c = Command::new(&lean);
+        let mut c = users_command(&lean);
         c.env("SLEAN_PROOF_CACHE", "0").current_dir(&dir);
         let o = c.args(["Case.lean", "-o", "Case.olean"]).output();
         let o = o.expect("run lean");
@@ -400,7 +400,7 @@ fn is_written(file: &str, setup: Option<&str>) {
     let dir = std::env::temp_dir().join(format!("slean-{file}-{}", std::process::id()));
     std::fs::create_dir_all(&dir).expect("a directory");
     let of = |part: &str| dir.join(format!("Shown.olean{part}"));
-    let mut c = Command::new(&lean);
+    let mut c = users_command(&lean);
     c.env("SLEAN_PROOF_CACHE", "0")
         .arg(data(file))
         .arg("-o")
@@ -694,7 +694,7 @@ fn a_bool_true_with_levels_is_not_bool_true() {
         &std::env::var_os("PATH").unwrap_or_default(),
     )))
     .expect("a PATH");
-    let out = Command::new(&checker)
+    let out = users_command(&checker)
         .arg("--from-export")
         .arg(data("kernel_bool_true_levels.ndjson"))
         .env("PATH", path)
@@ -738,7 +738,7 @@ fn leanchecker_checks_an_export_on_the_fast_kernel() {
     std::fs::write(&good, export(2)).expect("the good export");
     std::fs::write(&bad, export(1)).expect("the bad export");
     let run = |args: &[&std::ffi::OsStr]| {
-        let out = Command::new(&checker)
+        let out = users_command(&checker)
             .arg("--from-export")
             .args(args)
             .output()
@@ -793,7 +793,7 @@ fn an_export_is_read_from_a_pipe() {
         )
     };
     let says = |text: String| {
-        let mut child = Command::new(&checker)
+        let mut child = users_command(&checker)
             .args(["--from-export", "/dev/stdin"])
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
@@ -971,7 +971,7 @@ fn run_within(lean: &PathBuf, file: &str, secs: u64, gib: u64) -> String {
     let out = std::env::temp_dir().join(format!("slean-fk-{}-{file}.out", std::process::id()));
     let to = std::fs::File::create(&out).expect("the output's file");
     let start = std::time::Instant::now();
-    let mut child = Command::new(lean)
+    let mut child = users_command(lean)
         .env("SLEAN_PROOF_CACHE", "0")
         .arg(file)
         .current_dir(data(file).parent().expect("the test's directory"))
@@ -1033,7 +1033,7 @@ fn run_path_with(
     args: &[&str],
     env: &[(&str, String)],
 ) -> String {
-    let mut c = Command::new(lean);
+    let mut c = users_command(lean);
     c.env("SLEAN_PROOF_CACHE", "0");
     c.args(args);
     if let (Some(dir), Some(name)) = (path.parent(), path.file_name()) {
@@ -1263,19 +1263,16 @@ fn the_fast_kernel_declares_the_quotient_package() {
 fn the_fast_kernel_forgets_freed_regions() {
     let Some(lean) = lean() else { return };
     let checker = lean.with_file_name("leanchecker");
-    // Lean v4.36.0's leanchecker finds its library in `LEAN_SYSROOT` (stock Lean's here, for the
-    // tests that compare with it), else by running `lean --print-prefix` (`findSysroot`): the
-    // toolchain's `lean` goes first on PATH.
+    // (Lean's leanchecker finds its library by running `lean --print-prefix`: the toolchain's `lean` goes first on PATH.)
     let bin = lean.parent().expect("the toolchain's bin").to_path_buf();
     let path = std::env::join_paths(std::iter::once(bin).chain(std::env::split_paths(
         &std::env::var_os("PATH").unwrap_or_default(),
     )))
     .expect("a PATH");
     for module in ["Init.Prelude", "Init.Core"] {
-        let out = Command::new(&checker)
+        let out = users_command(&checker)
             .arg(module)
             .env("PATH", &path)
-            .env_remove("LEAN_SYSROOT")
             .output()
             .expect("run leanchecker");
         assert!(

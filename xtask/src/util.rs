@@ -301,15 +301,11 @@ impl Args {
     }
 }
 
-/// Number of parallel jobs: `--jobs`, else the available parallelism.
-pub fn jobs(args: &Args) -> usize {
-    args.value("jobs")
-        .and_then(|j| j.parse().ok())
-        .unwrap_or_else(|| {
-            std::thread::available_parallelism()
-                .map(|n| n.get())
-                .unwrap_or(4)
-        })
+/// How many run at once until this process ends: `--jobs`, else as many as there are processors, where the memory has room for so many that
+/// hold about `each` bytes (spec 040 FR118).
+pub fn jobs(args: &Args, each: u64) -> usize {
+    let asked = args.value("jobs").and_then(|j| j.parse().ok());
+    asked.unwrap_or_else(|| slean_oracle::room::at_once(each, usize::MAX))
 }
 
 /// Runs `f` over `items` on `jobs` threads; returns results in input order. (Each with a deep stack, of which only what's
@@ -319,7 +315,7 @@ pub fn par_map<T: Sync, R: Send>(items: &[T], jobs: usize, f: impl Fn(&T) -> R +
     use std::sync::atomic::{AtomicUsize, Ordering};
     let next = AtomicUsize::new(0);
     let results: Mutex<Vec<Option<R>>> = Mutex::new((0..items.len()).map(|_| None).collect());
-    std::thread::scope(|s| {
+    slean_base::sync::scope(|s| {
         for _ in 0..jobs.max(1) {
             let work = || {
                 loop {
@@ -331,7 +327,7 @@ pub fn par_map<T: Sync, R: Send>(items: &[T], jobs: usize, f: impl Fn(&T) -> R +
                     results.lock().unwrap()[i] = Some(r);
                 }
             };
-            let thread = std::thread::Builder::new().stack_size(256 << 20);
+            let thread = slean_base::thread::Builder::new().stack_size(256 << 20);
             thread.spawn_scoped(s, work).expect("a thread");
         }
     });
@@ -355,6 +351,36 @@ pub fn wait_with_budget(
     }
 }
 
+/// [`wait_with_budget`], and the most that the program and all that it started held at once, in bytes, asked every second (spec 040 FR118).
+pub(crate) fn wait_and_weigh(
+    c: &mut std::process::Command,
+    limit: std::time::Duration,
+    held: &std::cell::Cell<u64>,
+) -> Result<std::process::ExitStatus, String> {
+    let mut child = own_process_group(c).spawn().map_err(|e| e.to_string())?;
+    let pid = child.id();
+    let ended = std::sync::atomic::AtomicBool::new(false);
+    let (status, most) = std::thread::scope(|s| {
+        let weighs = s.spawn(|| {
+            let mut most = 0;
+            while !ended.load(std::sync::atomic::Ordering::SeqCst) {
+                most = most.max(slean_oracle::room::held_by_all_of(pid));
+                std::thread::park_timeout(std::time::Duration::from_secs(1));
+            }
+            most
+        });
+        let status = in_time(&mut child, limit);
+        ended.store(true, std::sync::atomic::Ordering::SeqCst);
+        weighs.thread().unpark();
+        (status, weighs.join().unwrap_or(0))
+    });
+    held.set(most);
+    match status.map_err(|e| e.to_string())? {
+        (status, true) => Ok(status),
+        (_, false) => Err(format!("killed after {} s", limit.as_secs())),
+    }
+}
+
 /// [`wait_with_budget`], with what it wrote: that, and whether it ended in time.
 pub(crate) fn run_with_budget(
     c: &mut std::process::Command,
@@ -364,7 +390,7 @@ pub(crate) fn run_with_budget(
     let c = own_process_group(c);
     let mut child = c.stdout(Stdio::piped()).stderr(Stdio::piped()).spawn()?;
     let all = |mut from: Box<dyn std::io::Read + Send>| {
-        std::thread::spawn(move || {
+        slean_base::thread::spawn(move || {
             let mut text = vec![];
             let _ = from.read_to_end(&mut text);
             text
@@ -410,7 +436,7 @@ mod copy_tests {
         std::fs::create_dir_all(&dir).unwrap();
         let done = AtomicBool::new(false);
         let runs = |program: &std::path::Path| Command::new(program).status().is_ok();
-        std::thread::scope(|s| {
+        slean_base::sync::scope(|s| {
             for _ in 0..8 {
                 s.spawn(|| {
                     while !done.load(Relaxed) {

@@ -6,60 +6,7 @@ use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 
 pub use slean_base::lean_release::{GITHASH, TAG, TOOLCHAIN};
-
-/// Variables of the oracle's environment that would change what a Lean tool does; they are
-/// removed from every command that runs the reference or slean.
-pub const LEAN_VARS: &[&str] = &[
-    "LEAN_PATH",
-    "LEAN_SRC_PATH",
-    "LEAN_SYSROOT",
-    "LEAN",
-    "LEAN_GITHASH",
-    "LEAN_CC",
-    "LEAN_AR",
-    "LEAN_CXX",
-    "LEAN_OPTS",
-    "LEAN_NUM_THREADS",
-    "LEAN_ABORT_ON_PANIC",
-    "LEAN_BACKTRACE",
-    "LEAN_STACK_SIZE_KB",
-    "LAKE",
-    "LAKE_HOME",
-    "LAKE_OVERRIDE_LEAN",
-    "LAKE_ARTIFACT_CACHE",
-    "LAKE_NO_CACHE",
-    "LAKE_PKG_URL_MAP",
-    "ELAN_TOOLCHAIN",
-];
-
-/// Where slean's processes say that they crashed (spec 004 FR86), which changes nothing that they do: it reaches every
-/// one that a check starts.
-pub const CRASHES: &str = "SLEAN_INTERNAL_CRASHES";
-
-/// Whether `var` of the caller's environment would change what a Lean tool does (a name of
-/// [`LEAN_VARS`], any other `LEAN_*` or `LAKE_*`, a switch of slean's, or `CI`).
-pub fn steers_lean(var: &str) -> bool {
-    if var == CRASHES {
-        return false;
-    }
-    LEAN_VARS.contains(&var)
-        || var == "CI"
-        || ["LEAN_", "LAKE_", "SLEAN_"]
-            .iter()
-            .any(|p| var.starts_with(p))
-}
-
-/// `program`, a tool of a toolchain, as a user starts it: with this process's environment but for
-/// what steers Lean's tools ([`steers_lean`]).
-pub fn users_command(program: impl AsRef<std::ffi::OsStr>) -> std::process::Command {
-    let mut c = std::process::Command::new(program);
-    for (k, _) in std::env::vars_os() {
-        if k.to_str().is_some_and(steers_lean) {
-            c.env_remove(k);
-        }
-    }
-    c
-}
+pub use slean_test_env::tools::{CRASHES, LEAN_VARS, steers_lean, users_command};
 
 #[derive(Clone, Debug)]
 pub struct Reference {
@@ -234,37 +181,6 @@ pub fn clean_env(mut spec: Spec) -> Spec {
 #[cfg(test)]
 mod reference_tests {
     use super::{Reference, TOOLCHAIN};
-
-    /// spec 004 FR53: every variable that points Lean's tools at another toolchain, or sets one of
-    /// slean's switches, is kept from a tool run as a user's; the user's own are passed on
-    /// (positive controls).
-    #[test]
-    fn what_steers_lean_is_not_passed_on() {
-        for v in [
-            "LEAN_SYSROOT",
-            "LEAN_PATH",
-            "LAKE_HOME",
-            "LEAN_ANYTHING",
-            "SLEAN_PACK",
-            "CI",
-            "ELAN_TOOLCHAIN",
-        ] {
-            assert!(super::steers_lean(v), "{v}");
-        }
-        for v in ["PATH", "HOME", "XDG_CACHE_HOME", "https_proxy", "ELAN_HOME"] {
-            assert!(!super::steers_lean(v), "{v}");
-        }
-        // Cargo gives a test what it asks of slean's build; whatever is set, no tool gets it.
-        let kept = super::users_command("true");
-        let passed = |k: &std::ffi::OsStr| !kept.get_envs().any(|(n, v)| n == k && v.is_none());
-        for (k, _) in std::env::vars_os() {
-            assert_eq!(
-                passed(&k),
-                !k.to_str().is_some_and(super::steers_lean),
-                "{k:?}"
-            );
-        }
-    }
 
     fn reference(version: &str) -> Reference {
         Reference {

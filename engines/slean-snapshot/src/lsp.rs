@@ -107,7 +107,7 @@ impl LspClient {
         let stdin = child.stdin.take().expect("piped stdin");
         let stdout = child.stdout.take().expect("piped stdout");
         let (tx, rx) = channel();
-        std::thread::spawn(move || {
+        slean_base::thread::spawn(move || {
             let mut r = BufReader::new(stdout);
             loop {
                 match read_message(&mut r) {

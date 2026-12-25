@@ -2,6 +2,7 @@
 //! kind of repository the dependency is, also when slean's prints the last build's output again.
 
 use super::{Outcome, comparable, run_in, write};
+use slean_oracle::toolchain::users_command;
 use std::path::Path;
 use std::process::Command;
 
@@ -137,7 +138,7 @@ fn builds(
     let mut out = Vec::new();
     let mut build = || -> Result<(), String> {
         let _ = std::fs::remove_file(&log);
-        let mut c = Command::new(lake);
+        let mut c = users_command(lake);
         c.arg("build")
             .current_dir(&w)
             .env("HOME", &home)
@@ -360,7 +361,7 @@ pub(super) fn wrong(
             ));
         }
     }
-    std::thread::scope(|s| {
+    slean_base::sync::scope(|s| {
         let of = &of;
         let all: Vec<_> = KINDS.iter().map(|k| s.spawn(move || of(k))).collect();
         for one in all {

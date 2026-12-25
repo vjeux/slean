@@ -225,7 +225,8 @@ fn simproc_core<C: SimpHost>(
 }
 
 /// `SimprocEntry.try numExtraArgs e`: the simproc on `e` without its extra arguments, which its
-/// result gets back (`Step.addExtraArgs`).
+/// result gets back (`Step.addExtraArgs`). (Where it has none, too, the result is made anew, and what the simproc said of `cache` is
+/// gone: Lean keeps the result of a simproc that said `cache := false`.)
 fn simproc_try<C: SimpHost>(
     chk: &mut Checker<'_, C>,
     s: &mut Simp,
@@ -242,11 +243,8 @@ fn simproc_try<C: SimpHost>(
         f = g;
     }
     extra.reverse();
-    let step = run(chk, s, c, f, false)?;
-    if extra.is_empty() {
-        return Ok(step);
-    }
-    Ok(match step {
+    // (also without any: the result that `Result.addExtraArgs` makes is kept, whatever the simproc said of its own)
+    Ok(match run(chk, s, c, f, false)? {
         Step::Visit(r) => Step::Visit(add_extra_args(chk, r, &extra)?),
         Step::Done(r) => Step::Done(add_extra_args(chk, r, &extra)?),
         Step::Continue(None) => Step::Continue(None),
@@ -336,8 +334,10 @@ fn run<C: SimpHost>(
     if let Some(own) = c.own {
         return own_simproc(chk, s, own, e, in_dsimp);
     }
-    let ctx = s.call_ctx(in_dsimp);
-    match C::simp_foreign_simproc(chk, c.proc, e, ctx)? {
+    let step = super::with_lean(chk, s, in_dsimp, |chk, ctx| {
+        C::simp_foreign_simproc(chk, c.proc, e, ctx)
+    });
+    match step? {
         Some(step) => Ok(step),
         None => crate::decline(format!("simp: simproc {}", chk.st.name_to_string(c.name))),
     }

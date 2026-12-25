@@ -36,6 +36,8 @@ def tree : Nat → List (Nat × String) := fun n => (List.range n).map fun i => 
 def equalTrees (a b : List (Nat × String)) : Bool :=
   withPtrEq a b (fun _ => dbgTrace "compared" fun _ => decide (a = b)) (by simp [dbgTrace])
 
+#print axioms equal_eq'
+
 def main : IO Unit := do
   IO.println s!"{equal} {equalBelow}"
   let t := tree 3

@@ -312,7 +312,7 @@ mod tests {
         let threads: Vec<_> = (0..8)
             .map(|i| {
                 let cell = cell.clone();
-                std::thread::spawn(move || {
+                slean_base::thread::spawn(move || {
                     let v = LString::new(&format!("value {i}"));
                     v.as_obj().mark_persistent();
                     let p = Persistent::of(&v).expect("a persistent value");
@@ -343,7 +343,7 @@ mod tests {
         let threads: Vec<_> = (0..8)
             .map(|t| {
                 let table = table.clone();
-                std::thread::spawn(move || {
+                slean_base::thread::spawn(move || {
                     rows.map(|i| {
                         let v = LString::new(&format!("{i} from {t}"));
                         v.as_obj().mark_persistent();
@@ -412,7 +412,7 @@ mod tests {
         let threads: Vec<_> = (0..8)
             .map(|_| {
                 let clones: Vec<Shared<LString>> = (0..125).map(|_| s.clone()).collect();
-                std::thread::spawn(move || {
+                slean_base::thread::spawn(move || {
                     for c in clones {
                         assert_eq!(c.get().as_str(), "crossing");
                     }
@@ -538,7 +538,7 @@ mod tests {
         let threads: Vec<_> = (0..8)
             .map(|_| {
                 let c = c.clone();
-                std::thread::spawn(move || {
+                slean_base::thread::spawn(move || {
                     for i in 0..100_000usize {
                         let r = c.get().apply1(Obj::boxed(i));
                         assert_eq!(LString::from_obj(r).as_str(), "captured");
@@ -567,7 +567,7 @@ mod tests {
         let threads: Vec<_> = (0..8)
             .map(|_| {
                 let c = c.clone();
-                std::thread::spawn(move || {
+                slean_base::thread::spawn(move || {
                     for i in 0..100_000usize {
                         let r = c.get().apply1(Obj::boxed(i));
                         assert_eq!(LString::from_obj(r).as_str(), "captured");
@@ -800,7 +800,7 @@ mod tests {
             let readers: Vec<_> = (0..4)
                 .map(|_| {
                     let s = Shared::new(mine.clone());
-                    std::thread::spawn(move || {
+                    slean_base::thread::spawn(move || {
                         let o = s.into_inner();
                         let c = o.ctor().unwrap();
                         (
@@ -835,7 +835,7 @@ mod tests {
         // SAFETY: marking a valid object persistent (it is then never freed).
         unsafe { slean_rt::lean::lean_mark_persistent(o.as_raw()) };
         let p = Persistent::of(&fresh).expect("a persistent object");
-        let read = std::thread::spawn(move || p.to_owned().as_str().to_string())
+        let read = slean_base::thread::spawn(move || p.to_owned().as_str().to_string())
             .join()
             .unwrap();
         assert_eq!(read, "fresh");

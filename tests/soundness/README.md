@@ -30,6 +30,10 @@ verdict, but for those that `EXPORTS_APART` in `xtask/src/soundness_corpus.rs` l
   there, and stock Lean itself from `X.Y.Z` on. One that has a `main`, and `#eval main` as its last command, is made a program of as
   well, which must write the same.
 - `-- skip-leanchecker`: skip official `leanchecker` `.olean` replay (for files that only run `#eval` meta probes).
+- `-- strict-refuses: why`: neither stock Lean nor its `leanchecker` says what is wrong with the file: an `example` is in no
+  module, and has no name that `#print axioms` could be asked about. slean's `verify-batch --strict` must refuse it. (It gets
+  all the files in one batch, forward and backward, and must say `ok` of those that both accept and whose `#print axioms`
+  lines name no axiom but Lean's three.)
 
 ## Packages (spec 040 FR95)
 

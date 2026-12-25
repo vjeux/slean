@@ -233,8 +233,7 @@ pub(crate) struct ASimp {
     pub folders: Option<Obj>,
     pub insts: FxHashMap<usize, Vec<Inst>>,
     /// `withIncRecDepth`'s depth and limit.
-    pub depth: usize,
-    pub max_depth: usize,
+    pub depth: crate::core::rt::core_m::Depth,
     /// `FunDeclInfoMap`'s inserts in order, while a trace shows the map (its `toList` order is
     /// the Lean map's, built by replaying them).
     pub fdi_log: Option<Vec<(V, u8)>>,
@@ -285,8 +284,7 @@ impl ASimp {
             inline_local: 0,
             folders: None,
             insts: FxHashMap::default(),
-            depth: 0,
-            max_depth: 0,
+            depth: Default::default(),
             fdi_log: None,
             subst_log: None,
             no_ctors: FxHashMap::default(),

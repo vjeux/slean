@@ -800,7 +800,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         if self.structure_ctor(cv.induct).is_none() {
             return Ok(false);
         }
-        if k as usize != cv.num_params as usize + cv.num_fields as usize {
+        if k as usize != cv.arity() {
             return self.eta_struct_other_arity(t, s, cv);
         }
         let (np, induct) = (cv.num_params as usize, cv.induct);

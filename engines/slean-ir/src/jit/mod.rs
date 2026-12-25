@@ -1064,7 +1064,7 @@ mod boxes_tests {
     #[test]
     fn leans_boxed_versions_are_their_functions() {
         // (some functions' bodies are deep)
-        let checks = std::thread::Builder::new().stack_size(1 << 30);
+        let checks = slean_base::thread::Builder::new().stack_size(1 << 30);
         let checked = checks.spawn(check_the_library).unwrap().join().unwrap();
         assert!(checked > 5_000, "{checked}");
     }
@@ -2763,8 +2763,9 @@ struct Facts {
     /// `ExplicitRC.addDec`), with that constructor's number of object fields and the second half of its
     /// objects' header: one a heap constructor made (`ctor`, `reuse`), and a `case`'s discriminant in
     /// its constructor's alternative. A `setTag` takes its variable out: the object is another
-    /// constructor's then, with another header even where the number of fields is the same.
-    ctors: FxMap<VarId, (u32, u32)>,
+    /// constructor's then, with another header even where the number of fields is the same. No header in
+    /// a block that the alternatives of several constructors share (spec 046 FR12).
+    ctors: FxMap<VarId, (u32, Option<u32>)>,
     /// spec 015 FR46: the variables known to be small natural numbers, by the test of each one's tag on the way here, with
     /// their room `h`: the number plus `h` is still small (at most `LEAN_MAX_SMALL_NAT`).
     small: FxMap<VarId, u64>,
@@ -3371,7 +3372,7 @@ impl Translator<'_, '_> {
                         && i.is_ref()
                     {
                         let header = crate::field_reads::header_of(i);
-                        self.facts.ctors.insert(*x, (i.size, header));
+                        self.facts.ctors.insert(*x, (i.size, Some(header)));
                     }
                 }
                 Instr::Jdecl(j, xs, v) => {
@@ -3475,7 +3476,7 @@ impl Translator<'_, '_> {
                             && i.is_ref()
                         {
                             let header = crate::field_reads::header_of(i);
-                            f.ctors.insert(*x, (i.size, header));
+                            f.ctors.insert(*x, (i.size, Some(header)));
                         }
                         f
                     })
@@ -3503,6 +3504,17 @@ impl Translator<'_, '_> {
                             .unwrap_or(k)
                     })
                     .collect();
+                // A block that alternatives of other constructors share knows the number of fields alone: which header
+                // the object has there, the code of the block can't say (a watched field's read would go untold).
+                let mut facts_in = facts_in;
+                for k in 0..alts.len() {
+                    if rep[k] != k || !rep.iter().enumerate().any(|(j, &r)| r == k && j != k) {
+                        continue;
+                    }
+                    if let Some(known) = facts_in[k].ctors.get_mut(x) {
+                        known.1 = None;
+                    }
+                }
                 let mut own: Vec<Option<ir::Block>> = vec![None; alts.len()];
                 for (k, &r) in rep.iter().enumerate() {
                     if r == k {
@@ -4554,7 +4566,7 @@ impl Translator<'_, '_> {
             Expr::Proj(i, x) | Expr::UProj(i, x) => {
                 let o = self.get(*x);
                 if matches!(e, Expr::Proj(..)) {
-                    let known = self.facts.ctors.get(x).map(|&(_, header)| header);
+                    let known = self.facts.ctors.get(x).and_then(|&(_, header)| header);
                     self.tell_field_read(o, *i, known);
                 }
                 self.b.ins().load(types::I64, NOTRAP, o, (8 + 8 * i) as i32)
@@ -5266,7 +5278,7 @@ mod frame_tests {
         let base = code.as_ptr() as usize;
         let threads: Vec<_> = (0..16)
             .map(|t| {
-                std::thread::spawn(move || {
+                slean_base::thread::spawn(move || {
                     let cie = super::host_isa(false)
                         .unwrap()
                         .create_systemv_cie()

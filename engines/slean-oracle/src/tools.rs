@@ -137,9 +137,10 @@ fn build_from_source(ctx: &Ctx, dir: &Path, s: &Source) -> Result<PathBuf, Strin
         &logs.join(format!("{name}-configure.log")),
         &format!("configuring {name}"),
     )?;
+    let room = crate::room::take(256 * crate::room::MIB, usize::MAX);
     process::run_checked(
         &Spec::new("make", &src)
-            .arg(format!("-j{}", ctx.jobs))
+            .arg(format!("-j{}", room.at_once))
             .timeout(long),
         &logs.join(format!("{name}-make.log")),
         &format!("building {name}"),

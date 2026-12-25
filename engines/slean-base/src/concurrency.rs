@@ -375,7 +375,7 @@ pub fn deep_pool(items: usize, stack: usize) -> rayon::ThreadPool {
 pub struct Worker<'s, 'b> {
     /// The pool's scope the burst's helpers start in; none for a burst lent no helper, which runs
     /// on the asking thread alone, outside the pool (whose first use would start it).
-    scope: Option<&'b std::thread::Scope<'b, 's>>,
+    scope: Option<crate::thread::Scope<'b, 's>>,
     burst: &'s Burst<'s>,
     helper: bool,
     /// The wave the worker joined in, whether it has finished an item since, and the last wave
@@ -517,7 +517,7 @@ impl<'s> Burst<'s> {
         // (`open` only for a burst lent helpers, which runs in the pool's scope)
         if let Some(scope) = w.scope {
             for _ in 0..add {
-                let started = std::thread::Builder::new()
+                let started = crate::thread::Builder::new()
                     .name("slean-helper".into())
                     .spawn_scoped(scope, lent(move || self.run(Some(scope), true, id)));
                 if started.is_err() {
@@ -528,7 +528,7 @@ impl<'s> Burst<'s> {
         }
     }
 
-    fn run<'b>(&'s self, scope: Option<&'b std::thread::Scope<'b, 's>>, helper: bool, wave: usize) {
+    fn run<'b>(&'s self, scope: Option<crate::thread::Scope<'b, 's>>, helper: bool, wave: usize) {
         let w = Worker {
             scope,
             burst: self,
@@ -620,7 +620,7 @@ fn run_spread(
         let burst = &burst;
         crate::sync::scope(|s| {
             for _ in 0..first {
-                let started = std::thread::Builder::new()
+                let started = crate::thread::Builder::new()
                     .name("slean-helper".into())
                     .spawn_scoped(s, lent(move || burst.run(Some(s), true, 0)));
                 if started.is_err() {
@@ -733,7 +733,7 @@ pub fn join_on<RA: Send, RB>(
         return (ra, b());
     }
     crate::sync::scope(|s| {
-        let ra = std::thread::Builder::new()
+        let ra = crate::thread::Builder::new()
             .name("slean-helper".into())
             .spawn_scoped(s, lent(a));
         let rb = b();
@@ -793,7 +793,7 @@ mod tests {
         assert_eq!(threads(), (2, 2, 1));
         assert_eq!(capacity(100, 0), 2);
         assert!(acquire_worker().is_some());
-        let others = std::thread::spawn(threads).join().unwrap();
+        let others = crate::thread::spawn(threads).join().unwrap();
         assert_eq!(others, (6, 6, 5));
         keep_to(1);
         assert_eq!(threads(), (1, 1, 0));
@@ -922,7 +922,7 @@ mod tests {
         let ts: Vec<_> = (0..16)
             .map(|t| {
                 let (b, high, now) = (b.clone(), high.clone(), now.clone());
-                std::thread::spawn(move || {
+                crate::thread::spawn(move || {
                     for k in 0..2000 {
                         let p = b.acquire(2 + (t + k) % 4, 0, None);
                         let held = now.fetch_add(p.helpers(), Ordering::SeqCst) + p.helpers();

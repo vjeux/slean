@@ -358,7 +358,7 @@ pub fn simp_fixed_prefix(
     let num_args = e.get_app_num_args();
     if num_args <= prefix_size {
         Ok(rfl())
-    } else if num_args > prefix_size + suffix_size {
+    } else if num_args - prefix_size > suffix_size {
         simp_over_applied(d, e, num_args - prefix_size - suffix_size, &mut |d, e| {
             fixed_prefix_main(d, suffix_size, e)
         })
@@ -869,13 +869,13 @@ fn nat_usize(n: &Nat) -> usize {
 /// `simpAppArgRange e start stop`: only the arguments at positions `start ≤ i < stop`
 /// simplified.
 pub fn simp_app_arg_range(d: &mut SimpM<'_>, e: &Expr, start: usize, stop: usize) -> Res<SResult> {
-    let num_args = e.get_app_num_args();
     if start >= stop {
         return crate::sym::simp::simp_m::panic_default(
             d,
             "PANIC at Lean.Meta.Sym.Simp.simpAppArgRange Lean.Meta.Sym.Simp.App:504:2: assertion violation: start < stop\n  ",
         );
     }
+    let num_args = e.get_app_num_args();
     if num_args < start {
         return Ok(rfl());
     }
@@ -1040,7 +1040,13 @@ pub fn entry_simp_app_arg_range(
     start: &Nat,
     stop: &Nat,
 ) -> Res<SResult> {
-    simp_app_arg_range(d, &e, nat_usize(start), nat_usize(stop))
+    // (No term has as many arguments as fit into a machine word, so a larger number means the same as the largest one, but for which of
+    // the two is the smaller one.)
+    let (at, end) = (nat_usize(start), nat_usize(stop));
+    if start < stop && at == end {
+        return Ok(rfl());
+    }
+    simp_app_arg_range(d, &e, at, end)
 }
 
 /// `numArgs` as the count `simpOverApplied`/`propagateOverApplied` take (a count past `usize`

@@ -1276,7 +1276,7 @@ mod tests {
 
         let done = Arc::new(AtomicBool::new(false));
         let flag = done.clone();
-        let finisher = std::thread::spawn(move || {
+        let finisher = slean_base::thread::spawn(move || {
             std::thread::sleep(Duration::from_millis(20));
             flag.store(true, Ordering::SeqCst);
         });

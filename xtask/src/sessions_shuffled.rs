@@ -11,10 +11,12 @@
 //! directory of its own (the proof-term cache a run fills changes what a later one writes).
 
 use slean_base::part::Part;
+use slean_oracle::room::{AtOnce, MIB};
+use slean_oracle::toolchain::users_command;
 use std::collections::{BTreeMap, HashMap, VecDeque};
 use std::io::{BufRead, BufReader, Read, Write};
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
+use std::process::Stdio;
 
 pub const USAGE: &str =
     "  sessions-shuffled <project> [--seed N]... [--at-once N] [--jobs N] [--lean BIN]
@@ -270,7 +272,7 @@ struct Args {
     project: PathBuf,
     seeds: Vec<u64>,
     at_once: usize,
-    jobs: usize,
+    jobs: Option<usize>,
     lean: Option<String>,
     work: PathBuf,
     filter: Vec<String>,
@@ -282,7 +284,7 @@ fn parse_args(args: impl Iterator<Item = String>) -> Result<Args, String> {
         project: PathBuf::new(),
         seeds: Vec::new(),
         at_once: 8,
-        jobs: std::thread::available_parallelism().map_or(8, |n| n.get()),
+        jobs: None,
         lean: None,
         work: PathBuf::from("target/sessions-shuffled"),
         filter: Vec::new(),
@@ -307,9 +309,8 @@ fn parse_args(args: impl Iterator<Item = String>) -> Result<Args, String> {
                     .map_err(|e| format!("--at-once: {e}"))?
             }
             "--jobs" => {
-                a.jobs = value(args, "--jobs")?
-                    .parse()
-                    .map_err(|e| format!("--jobs: {e}"))?
+                let jobs = value(args, "--jobs")?.parse();
+                a.jobs = Some(jobs.map_err(|e| format!("--jobs: {e}"))?);
             }
             "--lean" => a.lean = Some(value(args, "--lean")?),
             "--work" => a.work = PathBuf::from(value(args, "--work")?),
@@ -334,14 +335,20 @@ fn parse_args(args: impl Iterator<Item = String>) -> Result<Args, String> {
         a.seeds = vec![1, 2];
     }
     a.at_once = a.at_once.max(1);
-    a.jobs = a.jobs.max(1);
     Ok(a)
 }
 
-/// The environment of a run: the compile's own, `SLEAN_PACK=0` and the run's cache directory.
-fn run_env(c: &Compile, cache: &Path) -> Vec<(String, String)> {
+/// The environment of a run: the compile's own, `SLEAN_PACK=0`, the run's cache directory, and a `PATH` that has the toolchain's `lean`
+/// before all others, as in a build by its `lake` (Lean's Process.lean runs `lean` by its name).
+fn run_env(lean: &str, c: &Compile, cache: &Path) -> Vec<(String, String)> {
     let mut env = c.env.clone();
     env.push(("SLEAN_PACK".into(), "0".into()));
+    let bin = Path::new(lean).parent().unwrap_or(Path::new(""));
+    let path = std::env::var_os("PATH").unwrap_or_default();
+    let path = std::iter::once(bin.to_path_buf()).chain(std::env::split_paths(&path));
+    if let Ok(path) = std::env::join_paths(path) {
+        env.push(("PATH".into(), path.to_string_lossy().into_owned()));
+    }
     // a panic's backtrace names the addresses of its process's frames, which no two processes
     // share (stock Lean's as well): the panic's message alone is compared, unless asked otherwise
     if std::env::var_os("LEAN_BACKTRACE").is_none() {
@@ -387,8 +394,10 @@ fn fresh_run(a: &Args, lean: &str, cs: &[Compile], out: &Path) -> Result<Vec<Out
     let cache = cache_dir(out)?;
     let next = std::sync::Mutex::new(0usize);
     let results = std::sync::Mutex::new(vec![None; cs.len()]);
-    std::thread::scope(|s| {
-        for _ in 0..a.jobs.min(cs.len().max(1)) {
+    // (3,297 modules, 176 at once: 70 GiB)
+    let room = AtOnce::of(a.jobs, 448 * MIB).now(cs.len());
+    slean_base::sync::scope(|s| {
+        for _ in 0..room.at_once {
             s.spawn(|| {
                 loop {
                     let i = {
@@ -406,21 +415,34 @@ fn fresh_run(a: &Args, lean: &str, cs: &[Compile], out: &Path) -> Result<Vec<Out
             });
         }
     });
-    Ok(results
-        .into_inner()
-        .unwrap_or_else(|e| e.into_inner())
-        .into_iter()
-        .map(|o| o.expect("every compile ran"))
-        .collect())
+    let results = results.into_inner().unwrap_or_else(|e| e.into_inner());
+    let ran = results.into_iter().map(|o| o.expect("every compile ran"));
+    // (One that failed beside the others is run once more by itself. Some of Lean's tests go by the clock, as `bv_decide`'s SAT solver
+    // does, and a machine whose processors are all busy is too slow for them.)
+    let once_more = |(o, c): (Outcome, &Compile)| {
+        if o.exit == 0 {
+            return o;
+        }
+        let again = run_alone(a, lean, c, out, &cache);
+        println!(
+            "  {}: exit {} beside the others, {} by itself; what it said beside them: {}",
+            c.source,
+            o.exit,
+            again.exit,
+            slean_oracle::slean::truncate(&String::from_utf8_lossy(&o.stdout), 400)
+        );
+        again
+    };
+    Ok(ran.zip(cs).map(once_more).collect())
 }
 
 /// The compile `c` in a `lean` of its own, what it writes under `out`.
 fn run_alone(a: &Args, lean: &str, c: &Compile, out: &Path, cache: &Path) -> Outcome {
     let args = redirect(&c.args, &a.project, out);
     make_parents(&args);
-    let o = Command::new(lean)
+    let o = users_command(lean)
         .args(&args)
-        .envs(run_env(c, cache))
+        .envs(run_env(lean, c, cache))
         .current_dir(&a.project)
         .stdin(Stdio::null())
         .output();
@@ -542,7 +564,7 @@ fn sessions_run(
 ) -> Result<Vec<Outcome>, String> {
     fresh_dir(out)?;
     let cache = cache_dir(out)?;
-    let env = run_env(&cs[0], &cache);
+    let env = run_env(lean, &cs[0], &cache);
     let mut results: Vec<Option<Outcome>> = vec![None; cs.len()];
     let mut pending: VecDeque<usize> = order.iter().copied().collect();
     let mut declined_why = HashMap::new();
@@ -559,7 +581,7 @@ fn sessions_run(
             .map(|(_, v)| v.clone())
             .chain(std::env::var("SLEAN_TUNE").ok().filter(|v| !v.is_empty()))
             .collect();
-        let mut child = Command::new(lean)
+        let mut child = users_command(lean)
             .arg("--lake-worker")
             .arg(a.budget_mib.to_string())
             .arg(a.at_once.to_string())
@@ -596,7 +618,7 @@ fn sessions_run(
                 .to_string()
             })
             .collect();
-        let writer = std::thread::spawn(move || {
+        let writer = slean_base::thread::spawn(move || {
             for r in reqs {
                 if writeln!(stdin, "{r}").is_err() {
                     break;
@@ -791,7 +813,11 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         differences.extend(diffs.into_iter().map(|d| format!("seed {seed}: {d}")));
     }
     if differences.is_empty() && failed == 0 {
-        println!("sessions-shuffled: byte-identical");
+        println!(
+            "sessions-shuffled: byte-identical, {} modules in {} orders",
+            cs.len(),
+            a.seeds.len()
+        );
         return Ok(());
     }
     for d in differences.iter().take(40) {
@@ -875,23 +901,27 @@ mod tests {
         );
     }
 
-    /// spec 044 FR15: a seed's order is a permutation, the same on every run; two seeds differ.
-    /// A panic's message compares without its backtrace, whose addresses are its process's.
+    /// spec 044 FR15: a panic's message compares without its backtrace, whose addresses are its process's; and a module that runs `lean`
+    /// by its name gets the toolchain's.
     #[test]
-    fn runs_print_no_backtraces() {
+    fn runs_print_no_backtraces_and_find_the_toolchain_s_lean() {
         let c = Compile {
             env: vec![],
             lean: "lean".into(),
             args: vec!["A.lean".into()],
             source: "A.lean".into(),
         };
-        let env = run_env(&c, Path::new("/cache"));
+        let env = run_env("/tc/bin/lean", &c, Path::new("/cache"));
         if std::env::var_os("LEAN_BACKTRACE").is_none() {
             assert!(env.contains(&("LEAN_BACKTRACE".into(), "0".into())));
         }
         assert!(env.contains(&("SLEAN_PACK".into(), "0".into())));
+        let path = env.iter().find(|(k, _)| k == "PATH").map(|(_, v)| v);
+        let first = path.and_then(|p| std::env::split_paths(p).next());
+        assert_eq!(first.as_deref(), Some(Path::new("/tc/bin")));
     }
 
+    /// spec 044 FR15: a seed's order is a permutation, the same on every run; two seeds differ.
     #[test]
     fn seeded_shuffles_are_permutations_and_repeat() {
         let a = shuffled(1000, 1);

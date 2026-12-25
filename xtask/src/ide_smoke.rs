@@ -1005,10 +1005,9 @@ fn repl_session(
     session: &str,
 ) -> Result<String, String> {
     use std::io::Write as _;
-    let mut cmd = Command::new(bin);
+    let mut cmd = users_command(bin);
     cmd.arg("repl")
         .current_dir(dir)
-        .env_remove("LEAN_SYSROOT")
         .stdin(std::process::Stdio::piped())
         .stdout(std::process::Stdio::piped())
         .stderr(std::process::Stdio::piped());
@@ -1088,7 +1087,7 @@ fn gc_session(bin: &Path, dir: &Path) -> Vec<Step> {
         return steps;
     }
     step(&mut steps, "gc: each cache within its share", || {
-        let out = Command::new(bin)
+        let out = users_command(bin)
             .arg("gc")
             .env("XDG_CACHE_HOME", dir)
             .env("SLEAN_TUNE", "cache-max-gb=0.001")
@@ -1142,10 +1141,9 @@ fn cache_session(bin: &Path, dir: &Path, timeout: Duration) -> Vec<Step> {
     let tune = ("SLEAN_TUNE".to_string(), "proof-cache-min-ms=0".to_string());
     let ok = step(&mut steps, "cache: batch build stores the proofs", || {
         let log = dir.join("batch.log");
-        let o = Command::new(bin)
+        let o = users_command(bin)
             .arg(&file)
             .current_dir(dir)
-            .env_remove("LEAN_SYSROOT")
             .env(&cache.0, &cache.1)
             .env(&tune.0, &tune.1)
             .env("SLEAN_LOG", format!("proof-cache={}", log.display()))
@@ -1761,11 +1759,8 @@ fn env_session(bin: &Path, dir: &Path, timeout: Duration) -> Vec<Step> {
         .unwrap_or_default();
     // `lean ARGS` in `dir`, the scratch modules on the search path: its output
     let lean = |args: &[&str]| -> Result<String, String> {
-        let mut cmd = Command::new(bin);
-        cmd.args(args)
-            .current_dir(dir)
-            .env("LEAN_PATH", &out)
-            .env_remove("LEAN_SYSROOT");
+        let mut cmd = users_command(bin);
+        cmd.args(args).current_dir(dir).env("LEAN_PATH", &out);
         let o = output_within(cmd, timeout).map_err(|e| format!("lean {}: {e}", args.join(" ")))?;
         let text = String::from_utf8_lossy(&o.stdout).into_owned();
         let err = String::from_utf8_lossy(&o.stderr);
@@ -2087,6 +2082,51 @@ fn with_test_driver(lakefile: &str, exe: &str) -> String {
     }
 }
 
+/// Runs `cmd` with a time limit; `None` when it timed out (and was killed).
+fn output_with_timeout(
+    mut cmd: Command,
+    timeout: Duration,
+) -> Result<Option<std::process::Output>, String> {
+    use std::process::Stdio;
+    let mut child = cmd
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .map_err(|e| e.to_string())?;
+    // Read the pipes on threads so that a child filling them cannot block.
+    let mut so = child.stdout.take().unwrap();
+    let mut se = child.stderr.take().unwrap();
+    let t_out = std::thread::spawn(move || {
+        let mut v = Vec::new();
+        let _ = std::io::Read::read_to_end(&mut so, &mut v);
+        v
+    });
+    let t_err = std::thread::spawn(move || {
+        let mut v = Vec::new();
+        let _ = std::io::Read::read_to_end(&mut se, &mut v);
+        v
+    });
+    let start = std::time::Instant::now();
+    let status = loop {
+        if let Some(s) = child.try_wait().map_err(|e| e.to_string())? {
+            break Some(s);
+        }
+        if start.elapsed() > timeout {
+            let _ = child.kill();
+            let _ = child.wait();
+            break None;
+        }
+        std::thread::sleep(Duration::from_millis(20));
+    };
+    let stdout = t_out.join().unwrap_or_default();
+    let stderr = t_err.join().unwrap_or_default();
+    Ok(status.map(|status| std::process::Output {
+        status,
+        stdout,
+        stderr,
+    }))
+}
+
 /// `cmd`'s output once it exits, with no input; an error past `timeout` (the process killed). What it
 /// prints is read as it comes: past what a pipe holds it would wait for a reader and never exit.
 pub(crate) fn output_within(
@@ -2095,7 +2135,7 @@ pub(crate) fn output_within(
 ) -> Result<std::process::Output, String> {
     let program = cmd.get_program().to_string_lossy().into_owned();
     cmd.stdin(std::process::Stdio::null());
-    crate::ir::output_with_timeout(cmd, timeout)
+    output_with_timeout(cmd, timeout)
         .map_err(|e| format!("{program}: {e}"))?
         .ok_or_else(|| format!("over {} s", timeout.as_secs()))
 }
@@ -2208,7 +2248,7 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
         scratch.join("env"),
     );
     let lsp_bin = bin.clone();
-    let lsp = std::thread::spawn(move || {
+    let lsp = slean_base::thread::spawn(move || {
         // spec 031 FR124: the watchdog defers its frontend on Linux.
         let mut steps = if cfg!(target_os = "linux") {
             handshake_session(&lsp_bin, &lsp_dir.join("handshake"), timeout)
@@ -2231,11 +2271,11 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
         steps
     });
     let cache_bin = bin.clone();
-    let cache = std::thread::spawn(move || cache_session(&cache_bin, &cache_dir, timeout));
+    let cache = slean_base::thread::spawn(move || cache_session(&cache_bin, &cache_dir, timeout));
     let gc_bin = bin.clone();
-    let gc = std::thread::spawn(move || gc_session(&gc_bin, &gc_dir));
+    let gc = slean_base::thread::spawn(move || gc_session(&gc_bin, &gc_dir));
     let env_bin = bin.clone();
-    let env = std::thread::spawn(move || env_session(&env_bin, &env_dir, timeout));
+    let env = slean_base::thread::spawn(move || env_session(&env_bin, &env_dir, timeout));
     let lake_steps = lake_workflow(&lake, &lake_dir, timeout);
     let mut lsp_steps = lsp
         .join()

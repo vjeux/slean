@@ -97,7 +97,7 @@ static RUNNING: Mutex<Option<Running>> = Mutex::new(None);
 /// the file has its session interrupted (`IO.checkCanceled` true in its elaboration and its tasks), so that
 /// it stops at its next check and fails as a timeout.
 fn watch_deadline(timeout: std::time::Duration) {
-    let _ = std::thread::Builder::new()
+    let _ = slean_base::thread::Builder::new()
         .name("verify-batch-deadline".into())
         .spawn(move || {
             loop {
@@ -285,7 +285,7 @@ fn run_alone_each(
     let (tx, rx) = std::sync::mpsc::channel();
     for _ in 0..jobs.min(n) {
         let (batch, tx) = (batch.clone(), tx.clone());
-        std::thread::spawn(move || {
+        slean_base::thread::spawn(move || {
             let (files, headers, gate, next) = &*batch;
             loop {
                 let i = next.fetch_add(1, Ordering::Relaxed);
@@ -523,16 +523,16 @@ fn run_worker(
     input.push_str(&json!({"id": s.id, "code": s.code}).to_string());
     input.push('\n');
     let mut stdin = child.stdin.take().ok_or("worker stdin")?;
-    let writer = std::thread::spawn(move || stdin.write_all(input.as_bytes()));
+    let writer = slean_base::thread::spawn(move || stdin.write_all(input.as_bytes()));
     let mut stderr_pipe = child.stderr.take().ok_or("worker stderr")?;
-    let stderr_reader = std::thread::spawn(move || {
+    let stderr_reader = slean_base::thread::spawn(move || {
         let mut s = String::new();
         let _ = stderr_pipe.read_to_string(&mut s);
         s
     });
     let stdout = child.stdout.take().ok_or("worker stdout")?;
     let (tx, rx) = std::sync::mpsc::channel::<String>();
-    let stdout_reader = std::thread::spawn(move || {
+    let stdout_reader = slean_base::thread::spawn(move || {
         for line in std::io::BufReader::new(stdout).lines() {
             let Ok(line) = line else { break };
             if tx.send(line).is_err() {

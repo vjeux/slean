@@ -1,8 +1,7 @@
-//! A process of slean's that crashes leaves a line in the file that `SLEAN_INTERNAL_CRASHES` names (spec 004 FR86), and one
-//! that writes into what an import built crashes (spec 003 FR33). On slean's toolchain.
+//! spec 004 FR86, FR88: a process of slean's that crashes, or runs on another toolchain's library, leaves a line in the file that
+//! `SLEAN_INTERNAL_CRASHES` names; and one that writes into what an import built crashes (spec 003 FR33). On slean's toolchain.
 
 use std::path::{Path, PathBuf};
-use std::process::Command;
 
 /// A directory of the test's own, gone when it drops.
 struct Dir(PathBuf);
@@ -18,7 +17,7 @@ fn lean(toolchain: &Path, dir: &Path, text: &str) -> (Option<i32>, Vec<String>) 
     let (file, crashes) = (dir.join("A.lean"), dir.join("crashes.txt"));
     let _ = std::fs::remove_file(&crashes);
     std::fs::write(&file, text).unwrap();
-    let out = Command::new(toolchain.join("bin/lean"))
+    let out = slean_test_env::slean_tool(toolchain, "lean")
         .arg(&file)
         .env("SLEAN_INTERNAL_CRASHES", &crashes)
         .output()
@@ -109,7 +108,7 @@ def note (what : String) : IO Unit := IO.FS.withFile "steps.txt" .append (·.put
     ] {
         std::fs::write(&file, FILE.replace("WHERE", at)).unwrap();
         let _ = std::fs::remove_file(&steps);
-        let mut lean = Command::new(toolchain.join("bin/lean"));
+        let mut lean = slean_test_env::slean_tool(&toolchain, "lean");
         lean.env("SLEAN_INTERNAL_CRASHES", &crashes);
         let run = lean.arg(&file).current_dir(&dir.0).output().unwrap();
         let said = String::from_utf8_lossy(&run.stderr);
@@ -120,4 +119,147 @@ def note (what : String) : IO Unit := IO.FS.withFile "steps.txt" .append (·.put
         let says_why = run.status.code().is_none() && said.contains(why);
         assert!(says_why || cfg!(not(target_os = "linux")), "{at}: {said}");
     }
+}
+
+/// A program that imports `Init` from the toolchain it finds, as Lean's own tools do.
+const IMPORTS: &str = r#"
+import Lean
+open Lean
+
+def main : IO Unit := do
+  initSearchPath (← findSysroot)
+  let env ← importModules #[{ module := `Init.Prelude }] {}
+  IO.println (if env.contains `Nat.add then "true" else "false")
+"#;
+
+/// spec 004 FR88: a process of slean's that takes stock Lean's library leaves a line that names it, however it was told to:
+/// `leanchecker` by `LEAN_SYSROOT`; `lean` by `LEAN_PATH`, also through links to the directory or to each of its files, by the files that
+/// `--setup` names, and by a program's own words; and a program that slean's `leanc` linked, which finds its library as Lean's
+/// tools do. On its own library it leaves none, whatever its caller's `LEAN_SYSROOT` says.
+#[test]
+fn a_process_on_another_toolchains_library_leaves_a_line() {
+    let Some(toolchain) = slean_test_env::slean_toolchain() else {
+        return;
+    };
+    let Some(stock) = slean_test_env::stock_lean() else {
+        return;
+    };
+    let dir = std::env::temp_dir().join(format!("slean-another-s-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let dir = Dir(dir);
+    std::fs::write(dir.0.join("A.lean"), "theorem t : 1 = 1 := rfl\n").unwrap();
+    let crashes = dir.0.join("crashes.txt");
+    let left = |tool: &str, args: &[&str], env: &[(&str, &Path)]| {
+        let _ = std::fs::remove_file(&crashes);
+        let out = slean_test_env::slean_tool(&toolchain, tool)
+            .args(args)
+            .current_dir(&dir.0)
+            .env("SLEAN_INTERNAL_CRASHES", &crashes)
+            .envs(env.iter().copied())
+            .output()
+            .unwrap();
+        assert!(out.status.success(), "{tool} {args:?}: {out:?}");
+        let left = std::fs::read_to_string(&crashes).unwrap_or_default();
+        left.lines().map(str::to_string).collect::<Vec<_>>()
+    };
+    let library = stock.join("lib/lean");
+    let says = |lines: Vec<String>| {
+        let [line] = &lines[..] else {
+            panic!("{lines:?}")
+        };
+        line.split_once("runs on another toolchain: ")
+            .unwrap_or_else(|| panic!("{line}"))
+            .1
+            .to_string()
+    };
+    let real = library.canonicalize().unwrap();
+    let is_stocks = |lines: Vec<String>| assert_eq!(Path::new(&says(lines)), real);
+    let checks: (&str, &[&str]) = ("leanchecker", &["Init.Data.Nat.Basic"]);
+    is_stocks(left(checks.0, checks.1, &[("LEAN_SYSROOT", &stock)]));
+    is_stocks(left("lean", &["A.lean"], &[("LEAN_PATH", &library)]));
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::symlink;
+        let links = dir.0.join("links");
+        std::fs::create_dir_all(links.join("lib")).unwrap();
+        symlink(&library, links.join("lib/lean")).unwrap();
+        let linked = links.join("lib/lean");
+        is_stocks(left("lean", &["A.lean"], &[("LEAN_PATH", &linked)]));
+        // a directory of its own, whose files are links
+        let files = dir.0.join("files");
+        std::fs::create_dir_all(files.join("Init")).unwrap();
+        for part in ["olean", "olean.server", "olean.private", "ir.sig", "ir"] {
+            let file = format!("Init/Prelude.{part}");
+            symlink(library.join(&file), files.join(&file)).unwrap();
+        }
+        std::fs::write(dir.0.join("B.lean"), "prelude\nimport Init.Prelude\n").unwrap();
+        is_stocks(left("lean", &["B.lean"], &[("LEAN_PATH", &files)]));
+    }
+    // the files that a module's setup names
+    let part = |ext: &str| library.join(format!("Init/Prelude.{ext}"));
+    let data = ["olean", "olean.server", "olean.private"].map(part);
+    let setup = serde_json::json!({
+        "name": "C", "package": "p", "isModule": false, "options": {}, "dynlibs": [], "plugins": [],
+        "importArts": {"Init.Prelude": [data, [part("ir.sig"), part("ir")]]},
+    });
+    std::fs::write(dir.0.join("C.setup.json"), setup.to_string()).unwrap();
+    std::fs::write(dir.0.join("C.lean"), "prelude\nimport Init.Prelude\n").unwrap();
+    let by_setup: &[&str] = &["--setup", "C.setup.json", "C.lean"];
+    is_stocks(left("lean", by_setup, &[]));
+    // a program's own words, run by `lean`
+    let reads = format!(
+        "import Lean\nopen Lean\n#eval show IO Unit from do\n  let (m, _) ← readModuleData {:?}\n  IO.println m.constNames.size\n",
+        part("olean")
+    );
+    std::fs::write(dir.0.join("D.lean"), reads).unwrap();
+    is_stocks(left("lean", &["D.lean"], &[]));
+    // a program of its own, linked with slean's library
+    let lake = |args: &[&str]| {
+        let mut lake = slean_test_env::slean_tool(&toolchain, "lake");
+        lake.args(args).current_dir(dir.0.join("program"));
+        lake.env("SLEAN_CDN", "0").output().unwrap()
+    };
+    std::fs::create_dir_all(dir.0.join("program")).unwrap();
+    let lakefile = "name = \"p\"\n[[lean_exe]]\nname = \"imports\"\nroot = \"Main\"\nsupportInterpreter = true\n";
+    std::fs::write(dir.0.join("program/lakefile.toml"), lakefile).unwrap();
+    std::fs::write(dir.0.join("program/Main.lean"), IMPORTS).unwrap();
+    let built = lake(&["build", "imports"]);
+    assert!(built.status.success(), "{built:?}");
+    let program = format!(
+        "program/.lake/build/bin/imports{}",
+        std::env::consts::EXE_SUFFIX
+    );
+    let program = dir.0.join(program);
+    let run = |sysroot: &Path| {
+        let _ = std::fs::remove_file(&crashes);
+        let out = slean_test_env::tools::users_command(&program)
+            .env("SLEAN_INTERNAL_CRASHES", &crashes)
+            .env("LEAN_SYSROOT", sysroot)
+            .output()
+            .unwrap();
+        assert_eq!(String::from_utf8_lossy(&out.stdout), "true\n", "{out:?}");
+        let left = std::fs::read_to_string(&crashes).unwrap_or_default();
+        left.lines().map(str::to_string).collect::<Vec<_>>()
+    };
+    is_stocks(run(&stock));
+    assert_eq!(run(&toolchain), Vec::<String>::new());
+    // its own, by its real path or another, and a directory of modules that's in no toolchain
+    let own = toolchain.join("lib/lean");
+    assert_eq!(left(checks.0, checks.1, &[]), Vec::<String>::new());
+    let named: (&str, &Path) = ("LEAN_SYSROOT", &toolchain);
+    assert_eq!(left(checks.0, checks.1, &[named]), Vec::<String>::new());
+    assert_eq!(
+        left("lean", &["A.lean"], &[("LEAN_PATH", &own)]),
+        Vec::<String>::new()
+    );
+    assert_eq!(
+        left("lean", &["A.lean"], &[("LEAN_PATH", &dir.0)]),
+        Vec::<String>::new()
+    );
+    // (its own library, whatever the variable says)
+    assert_eq!(
+        left("lean", &["A.lean"], &[("LEAN_SYSROOT", &stock)]),
+        Vec::<String>::new()
+    );
 }

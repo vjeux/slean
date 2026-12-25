@@ -1838,7 +1838,7 @@ fn note_written(len: u64) {
             .map_or(true, |t| t.elapsed().is_ok_and(|e| e > USE_GRAIN));
         if due {
             let _ = std::fs::write(&marker, b"");
-            std::thread::spawn(move || {
+            slean_base::thread::spawn(move || {
                 if let Ok(_one) = COLLECTING.try_lock() {
                     Cache::Proofs.trim(dir, &[]);
                 }

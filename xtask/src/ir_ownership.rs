@@ -10,6 +10,7 @@
 //! too, of the functions whose cells slean reuses and of those whose loops it unpacks.
 
 use rayon::prelude::*;
+use slean_oracle::toolchain::users_command;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -297,7 +298,7 @@ fn tie(checkers: &Checkers, file: &Path, dir: &Path) -> Result<Tied, String> {
     let one = |(k, part): (usize, &str)| -> Result<Tied, String> {
         let at = dir.join(format!("tie-{k}"));
         std::fs::write(&at, part).map_err(|e| e.to_string())?;
-        let mut cmd = Command::new(&checkers.tie);
+        let mut cmd = users_command(&checkers.tie);
         cmd.arg(&at);
         let (code, out) = run_capture(cmd, &at.with_extension("log"), LIMIT, true)?;
         let t = tied(&out)?;
@@ -431,7 +432,7 @@ fn refused(path: &str, log: &str) -> Result<String, String> {
 
 /// The checker's answer on `dump`.
 fn check(checker: &Path, dump: &Path, dir: &Path) -> Result<Said, String> {
-    let mut cmd = Command::new(checker);
+    let mut cmd = users_command(checker);
     cmd.arg(dump);
     let (code, out) = run_capture(cmd, &dir.join("check.log"), LIMIT, true)?;
     let said = parse(&out).map_err(|e| format!("{}: {e}", dump.display()))?;

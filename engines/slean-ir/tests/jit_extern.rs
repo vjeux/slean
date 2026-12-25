@@ -43,7 +43,7 @@ fn an_extern_named_as_its_own_symbol_takes_every_parameter() {
          theorem value : picks 0 = 21 := by native_decide\n",
     );
     let tool = |toolchain: &Path, name: &str| {
-        let mut c = Command::new(toolchain.join("bin").join(name));
+        let mut c = slean_test_env::tools::users_command(toolchain.join("bin").join(name));
         c.current_dir(&dir);
         c
     };

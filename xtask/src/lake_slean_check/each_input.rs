@@ -285,14 +285,14 @@ pub(super) fn wrong(
         let side = Side { ws, lake, env };
         side.run(&scenario).map_err(|e| format!("{name}: {e}"))
     };
-    let (stock, packs, oleans) = std::thread::scope(|s| {
+    let (stock, packs, oleans) = slean_base::sync::scope(|s| {
         let sides = [
             ("stock", &[REFERENCE][..]),
             ("packs", &[]),
             ("oleans", &[("SLEAN_PACK", "0")]),
         ];
         let [stock, packs, oleans] = sides.map(|(name, env)| s.spawn(move || side(name, env)));
-        let end = |t: std::thread::ScopedJoinHandle<'_, Result<Vec<Seen>, String>>| {
+        let end = |t: slean_base::thread::ScopedJoinHandle<'_, Result<Vec<Seen>, String>>| {
             t.join().unwrap_or_else(|_| Err("it panicked".to_string()))
         };
         (end(stock), end(packs), end(oleans))

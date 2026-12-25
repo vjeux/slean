@@ -200,7 +200,7 @@ fn with_stack<T>(
 pub fn spawn_lean_thread<T, F>(
     name: Option<&str>,
     f: F,
-) -> std::io::Result<std::thread::JoinHandle<T>>
+) -> std::io::Result<slean_base::thread::JoinHandle<T>>
 where
     F: FnOnce() -> T + Send + 'static,
     T: Send + 'static,
@@ -214,7 +214,7 @@ where
 pub fn spawn_lean_thread_unbound<T, F>(
     name: Option<&str>,
     f: F,
-) -> std::io::Result<std::thread::JoinHandle<T>>
+) -> std::io::Result<slean_base::thread::JoinHandle<T>>
 where
     F: FnOnce() -> T + Send + 'static,
     T: Send + 'static,
@@ -228,7 +228,7 @@ pub(crate) fn spawn_lean_thread_in<T, F>(
     name: Option<&str>,
     session: Option<std::sync::Arc<crate::session::Session>>,
     f: F,
-) -> std::io::Result<std::thread::JoinHandle<T>>
+) -> std::io::Result<slean_base::thread::JoinHandle<T>>
 where
     F: FnOnce() -> T + Send + 'static,
     T: Send + 'static,
@@ -237,7 +237,7 @@ where
 }
 
 /// [`spawn_lean_thread`] for the thread that a program's `main` runs on.
-pub(crate) fn spawn_main_thread<T, F>(f: F) -> std::io::Result<std::thread::JoinHandle<T>>
+pub(crate) fn spawn_main_thread<T, F>(f: F) -> std::io::Result<slean_base::thread::JoinHandle<T>>
 where
     F: FnOnce() -> T + Send + 'static,
     T: Send + 'static,
@@ -251,7 +251,7 @@ pub(crate) fn spawn_or_wait<T, F>(
     session: Option<std::sync::Arc<crate::session::Session>>,
     f: F,
     waits: bool,
-) -> std::io::Result<std::thread::JoinHandle<T>>
+) -> std::io::Result<slean_base::thread::JoinHandle<T>>
 where
     F: FnOnce() -> T + Send + 'static,
     T: Send + 'static,
@@ -265,7 +265,7 @@ fn spawn<T, F>(
     session: Option<std::sync::Arc<crate::session::Session>>,
     f: F,
     waits: bool,
-) -> std::io::Result<std::thread::JoinHandle<T>>
+) -> std::io::Result<slean_base::thread::JoinHandle<T>>
 where
     F: FnOnce() -> T + Send + 'static,
     T: Send + 'static,
@@ -276,7 +276,7 @@ where
     let start = |size| {
         let s = slot.clone();
         let session = session.clone();
-        let mut builder = std::thread::Builder::new().stack_size(size);
+        let mut builder = slean_base::thread::Builder::new().stack_size(size);
         if let Some(name) = name {
             builder = builder.name(name.to_owned());
         }
@@ -716,7 +716,7 @@ mod stack_tests {
     fn only_lean_threads_are_on_lean_stack() {
         assert!(!super::on_lean_stack());
         assert!(
-            !std::thread::spawn(super::on_lean_stack)
+            !slean_base::thread::spawn(super::on_lean_stack)
                 .join()
                 .expect("the thread finishes")
         );

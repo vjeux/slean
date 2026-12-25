@@ -227,7 +227,7 @@ pub(crate) fn objects(repo: &Path, ids: Vec<String>) -> Result<Vec<Vec<u8>>, Str
         .map_err(|e| format!("git cat-file: {e}"))?;
     let mut stdin = cat.stdin.take().ok_or("git cat-file: no stdin")?;
     let n = ids.len();
-    let writer = std::thread::spawn(move || {
+    let writer = slean_base::thread::spawn(move || {
         for id in ids {
             if writeln!(stdin, "{id}").is_err() {
                 break;

@@ -214,7 +214,7 @@ struct Done {
 /// `persistentEnvExtensionsRef` can be another one by the time its state is asked for, where an initializer
 /// writes into that reference.
 pub struct Prefetch {
-    jobs: FxHashMap<usize, (Shared<Ext>, std::thread::JoinHandle<Done>)>,
+    jobs: FxHashMap<usize, (Shared<Ext>, slean_base::thread::JoinHandle<Done>)>,
     /// The workers' places in the process's thread budget (spec 010 FR58), back once it is done.
     _permits: slean_base::concurrency::Permits<'static>,
     /// They are joined before the import ends, however it does.
@@ -321,7 +321,7 @@ pub fn start(
         let import =
             lean_obj::session::carry(move || run(f.get(), es.into_inner(), ctx.into_inner()));
         const STACK: usize = 256 << 20;
-        let started = std::thread::Builder::new()
+        let started = slean_base::thread::Builder::new()
             .name("slean-import-ext".into())
             .stack_size(STACK)
             .spawn(move || {

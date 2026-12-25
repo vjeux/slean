@@ -3985,7 +3985,7 @@ pub fn elab_mutual_def_elab_async(
     crate::elab::port_util::meta_modify_env(m.inner_mut(), move |_| main_env);
     // the signature
     let (h, ar) = (header.clone(), async_res.clone());
-    let (k, _scope_k) = crate::elab::scoped::scoped_monadic_fn::<lean_types::monad::TermFamily>(
+    let (k, scope_k) = crate::elab::scoped::scoped_monadic_fn::<lean_types::monad::TermFamily>(
         1,
         move |m, args| {
             let vars =
@@ -4003,6 +4003,7 @@ pub fn elab_mutual_def_elab_async(
         k.into_obj(),
         true,
     )?;
+    drop(scope_k);
     // attributes are applied on the main thread (below); the old ones still silence deprecations
     let old_attrs = header.to_def_view().modifiers().attrs().clone();
     let hview = header.to_def_view().clone();
@@ -4040,14 +4041,15 @@ pub fn elab_mutual_def_elab_async(
     // the body's thread, then the kernel's
     let cancel_tk = slean_init::system::init::system::cancel_token::new();
     let desc = lean_obj::LString::new(&format!("elaborating proof of {}", decl_name));
-    // the body runs on another thread: what it captures is shared
+    // the body runs on another thread: what it captures is shared. It alone holds the promises from here on, as in Lean: where it ends
+    // without keeping one, that is what wakes who waits for it, an attribute below among them.
     let (h2, ar2, vars2, sc2, views2, ip) = (
         lean_obj::Shared::new(header.clone()),
-        lean_obj::Shared::new(async_res.clone()),
-        lean_obj::Shared::new(vars.clone()),
-        lean_obj::Shared::new(sc.clone()),
-        lean_obj::Shared::new(views.clone()),
-        lean_obj::Shared::new(info_promise.clone()),
+        lean_obj::Shared::new(async_res),
+        lean_obj::Shared::new(vars),
+        lean_obj::Shared::new(sc),
+        lean_obj::Shared::new(views),
+        lean_obj::Shared::new(info_promise),
     );
     let body = Closure::from_monadic_fn::<lean_types::monad::TermFamily>(1, move |m, _| {
         let (h, ar, vars, sc, views, ip) = (
@@ -4127,21 +4129,12 @@ pub fn elab_mutual_def_elab_async(
     let dn = decl_id.decl_name().clone();
     let at = attrs.clone();
     crate::elab::port_util::with_deprecation_context_from_attrs(m, &attrs, move |m| {
-        // `AttributeApplicationTime.afterTypeChecking`, then `.afterCompilation`
-        crate::elab::term::term_elab_m::apply_attributes_at(
-            m,
-            dn.clone(),
-            at.clone(),
-            lean_types::lean::attributes::AttributeApplicationTime::from_repr(0),
-        )?;
-        crate::elab::term::term_elab_m::apply_attributes_at(
-            m,
-            dn.clone(),
-            at.clone(),
-            lean_types::lean::attributes::AttributeApplicationTime::from_repr(1),
-        )
-    })?;
-    Ok(())
+        use lean_types::lean::attributes::AttributeApplicationTime as Time;
+        for time in [Time::AfterTypeChecking, Time::AfterCompilation] {
+            crate::elab::term::term_elab_m::apply_attributes_at(m, dn.clone(), at.clone(), time)?;
+        }
+        Ok(())
+    })
 }
 
 /// `elabAsync`'s signature: the theorem's type over the section variables it uses, its level

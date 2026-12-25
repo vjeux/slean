@@ -54,6 +54,28 @@ impl Report {
             .count()
     }
 
+    /// How much ran, in one line: what a check's record says of it (spec 004 FR82). An item where the reference fails is right when slean
+    /// fails alike, so how many of them there are belongs to how much was asked.
+    pub fn in_a_line(&self) -> String {
+        let of = |f: &dyn Fn(&ItemResult) -> bool| self.results.iter().filter(|r| f(r)).count();
+        let mut said = format!(
+            "{}: {} of {} items right",
+            self.corpus,
+            of(&|r| r.status == Status::Pass),
+            self.results.len()
+        );
+        let both = of(&|r| r.status == Status::Pass && r.reference_ok == Some(false));
+        for (n, what) in [
+            (both, "of them with an error of stock Lean's own"),
+            (of(&|r| r.status == Status::Declined), "declined"),
+        ] {
+            if n > 0 {
+                let _ = write!(said, ", {n} {what}");
+            }
+        }
+        said
+    }
+
     /// The table of counts, the decline reasons, the reference's own failures and the
     /// failures, with at most `details` explanations of each kind.
     pub fn summary(&self, details: usize) -> String {
@@ -227,7 +249,7 @@ impl Report {
         if !varies.is_empty() {
             let _ = writeln!(
                 s,
-                "\nNo difference (spec 040 FR120): the reference writes {} item(s) in more than one way, slean's after it had compiled each again so often:\n{}",
+                "\nNo difference (spec 040 FR48, FR120): the reference does {} item(s) in more than one way, slean's after it had been asked again so often:\n{}",
                 varies.len(),
                 varies.join("\n")
             );
@@ -448,6 +470,24 @@ mod tests {
         assert!(s.contains("\n- A: 7\n"), "{s}");
         assert!(r.strict_verdict().is_ok());
         assert!(!s.contains("with status"), "{s}");
+    }
+
+    /// spec 004 FR82: a run's last line says how much ran, and of how much of it the reference made an error too.
+    #[test]
+    fn a_run_says_how_much_ran_in_a_line() {
+        let mut r = report("slean-tests", vec![]);
+        assert_eq!(r.in_a_line(), "slean-tests: 0 of 0 items right");
+        r.results = ["A", "B", "C"].map(|id| item(id, Status::Pass)).into();
+        assert_eq!(r.in_a_line(), "slean-tests: 3 of 3 items right");
+        r.results[0].reference_ok = Some(false);
+        r.results[1].status = Status::Declined;
+        r.results[2].reference_ok = None;
+        r.results.push(item("D", Status::Fail));
+        r.results[3].reference_ok = Some(false);
+        assert_eq!(
+            r.in_a_line(),
+            "slean-tests: 2 of 4 items right, 1 of them with an error of stock Lean's own, 1 declined"
+        );
     }
 
     /// spec 040 FR104: an item is slower when it took a quarter more instructions and two seconds' worth.

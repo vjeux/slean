@@ -1097,7 +1097,8 @@ fn reduce_field_projs_post(
         return Ok(cont());
     }
     let major_args = crate::data::vocab::expr::get_app_args(major);
-    let Some(a) = major_args.get(np + nat_usize(proj_info.i())).cloned() else {
+    let field = np.saturating_add(nat_usize(proj_info.i()));
+    let Some(a) = major_args.get(field).cloned() else {
         return Ok(cont());
     };
     let rest: Vec<Expr> = args.iter().skip(np + 1).cloned().collect();

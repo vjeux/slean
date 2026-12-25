@@ -273,7 +273,7 @@ fn compile_with(
                 &spec,
                 &out,
                 &err,
-                ctx.jobs,
+                ctx.jobs.most(),
                 &ctx.logs.join("lake-workers.log"),
             )
         })

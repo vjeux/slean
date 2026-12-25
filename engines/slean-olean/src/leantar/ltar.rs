@@ -240,7 +240,9 @@ impl<'de> Deserialize<'de> for Outputs {
     where
         D: serde::Deserializer<'de>,
     {
-        let val: serde_json::Value = Deserialize::deserialize(deserializer)?;
+        let mut val: serde_json::Value = Deserialize::deserialize(deserializer)?;
+        // (leangz's objects have their keys sorted; in slean's one binary another tool has them kept as they came)
+        val.sort_all_objects();
         match (&val).try_into() {
             Ok(m) => Ok(Outputs::LeanModule(m)),
             Err(_) => Ok(Outputs::Other(val)),
@@ -633,6 +635,8 @@ fn unpack_one<R: BufRead>(
                         serde_json::Value::String(format!("{hash:016x}")),
                     );
                 }
+                // (sorted, as leangz has them)
+                value.sort_all_objects();
                 file.write_all(&serde_json::to_vec(&value).unwrap())?;
             } else {
                 std::io::copy(&mut { reader }, &mut *file)?;

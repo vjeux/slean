@@ -167,7 +167,7 @@ mod tests {
             let go = Arc::new(Barrier::new(2));
             let other = {
                 let (name, go) = (name.clone(), go.clone());
-                std::thread::spawn(move || {
+                slean_base::thread::spawn(move || {
                     go.wait();
                     for _ in 0..200 {
                         drop(name.clone());

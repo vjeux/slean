@@ -12,6 +12,7 @@ use crate::cache::Cache;
 use crate::export::{self, Export};
 use crate::hash::{self, H, KeyBuilder};
 use crate::process::{self, Exit, Spec, Usage};
+use crate::room::AtOnce;
 use crate::slean::{self, Slean};
 use crate::toolchain::{self, Reference};
 use serde::{Deserialize, Serialize};
@@ -374,7 +375,7 @@ impl ItemResult {
 /// What every check needs.
 pub struct Ctx {
     pub work: PathBuf,
-    pub jobs: usize,
+    pub jobs: AtOnce,
     pub reference: Reference,
     /// `None` with `--reference-only`.
     pub slean: Option<Slean>,
@@ -440,7 +441,7 @@ const REFERENCE_LIBRARY_PROBES: &[&str] = &[
 impl Ctx {
     pub fn new(
         work: PathBuf,
-        jobs: usize,
+        jobs: AtOnce,
         reference: Reference,
         slean: Option<Slean>,
         rerun: bool,
@@ -1305,18 +1306,33 @@ pub fn decline_marker(text: &str) -> Option<String> {
         .find_map(|l| l.find(MARK).map(|i| l[i + MARK.len()..].trim().to_string()))
 }
 
-/// A toolchain directory for running Lean's tools in tests: the reference toolchain's files
-/// (linked), with
-/// - on slean's side, `lib` slean's toolchain's own when it carries slean's libraries (spec 035
-///   FR10: its `libleanshared` and static runtime, which slean's tools link programs against);
-/// - `bin/lean` the reference's own executable, or the slean binary (which accepts `lean`'s
-///   command line) so that scripts and Lake run slean wherever they run `lean`; a hard link
-///   (or a copy), not a symbolic link, because Lean finds its sysroot from the resolved path of
-///   its executable, which must be this directory's `bin/lean`;
-/// - every other file of `bin` hard-linked (or copied), not symbolically linked, because
-///   programs find their siblings (`lake` finds `lean`) next to their own path; `bin/lake` is
-///   slean's own `lake` when the slean binary has one next to it;
-/// - with `src`, `src/lean` the lean4 checkout's `src/` (sources at the same tag): the layout
+/// What slean's side takes of stock Lean's toolchain, by name, since slean's has none of it (DIFFERENCES.md): the C compiler, the
+/// linker and the archiver, which Lean's tests run by their names (what those need lies beside the directories `lean` in `lib` and
+/// `include`); and the programs of other projects that Lean's releases bundle, checkers above all, which its tests run on what the
+/// side's `lean` and `leanexport` wrote.
+const OF_STOCK: [&str; 12] = [
+    "clang",
+    "ld.lld",
+    // (macOS's)
+    "ld64.lld",
+    "llvm-ar",
+    "beam-daemon",
+    "con-leche",
+    "con-ron",
+    "lean4lean",
+    "lean-beam",
+    "lean-beam-mcp",
+    "leanchecker-paranoid",
+    "nanoda_bin",
+];
+
+/// A toolchain directory for running Lean's tools in tests: that of stock Lean, or with `slean` slean's, as it ships, and beside it
+/// [`OF_STOCK`] (spec 040 FR53).
+/// - Each program of `bin` is a hard link (or a copy), not a symbolic link: Lean finds its sysroot, and `lake` finds `lean`, by the
+///   resolved path of its executable, which must be this directory's. A tool that's a link to the program beside it is that link here,
+///   too.
+/// - `lib` and `include` are links to stock Lean's, or directories: slean's own `lean` in each, and what stock Lean has beside it.
+/// - With `src`, `src/lean` is the lean4 checkout's `src/` (sources at the same tag): the layout
 ///   of Lean's build tree that its test suite assumes (the language server tests normalize
 ///   source paths that resolve to `…/src/Lean/…`, while the release keeps them in
 ///   `src/lean/Lean/…`).
@@ -1325,183 +1341,132 @@ pub fn test_toolchain(
     slean: Option<&Slean>,
     src: Option<&Path>,
 ) -> Result<PathBuf, String> {
-    let mut k = KeyBuilder::new("test-toolchain");
-    // 9: a directory of the merged `lib` is a directory of hard links (pkg/lean-beam copies one).
-    // 8: merge slean's `lib/lean` & `include/lean` with the reference's C++/LLVM runtime files so
-    // slean's toolchain (nothing of a stock release) staged with `bin/clang` still finds `lib/libc++.so.1` and `include/lean/lean.h`
-    // is slean's. 7: slean's side takes slean's own `lib` when slean's toolchain has one (spec 035 FR10).
-    // 6: slean's side links every tool of slean's multi-call binary (spec 040 FR53). 5: slean's
-    // linked lake is a relative link, as shipped. 4: one directory per binary.
-    k.u64(9).str(&ctx.reference.dir.to_string_lossy());
-    // spec 035 FR10: slean's toolchain carries Lean's libraries of its own (its `libleanshared`,
-    // under the stock shared names: `libLake_shared.so` a link to it; for the default Lean version
-    // `libslean_rt_static.a` and no stock C++ library), which slean's tools load and link programs
-    // against: slean's side uses that `lib` (the stock one, linked, for a bare binary).
-    let slean_root = slean.and_then(|sl| sl.bin.parent().and_then(Path::parent));
-    let slean_lib = slean_root.map(|root| root.join("lib")).filter(|lib| {
-        std::fs::read_link(lib.join("lean").join("libLake_shared.so"))
-            .is_ok_and(|t| t == Path::new("libleanshared.so"))
-    });
-    let slean_include_lean = slean_root
-        .map(|root| root.join("include").join("lean"))
-        .filter(|inc| inc.join("lean.h").is_file());
-    k.str(
-        &slean_lib
-            .as_ref()
-            .map(|l| l.to_string_lossy().to_string())
-            .unwrap_or_default(),
-    );
-    match slean {
-        Some(sl) => k.str("slean").hash(sl.bin_id),
-        None => k.str("reference"),
+    let stock = &ctx.reference.dir;
+    let own = match slean {
+        Some(sl) => crate::slean::toolchain_root(&sl.bin)?,
+        None => stock.clone(),
     };
-    k.str(
-        &src.map(|p| p.to_string_lossy().to_string())
-            .unwrap_or_default(),
-    );
+    let mut k = KeyBuilder::new("test-toolchain");
+    k.u64(10).str(&stock.to_string_lossy());
+    k.str(&own.to_string_lossy());
+    if let Some(sl) = slean {
+        k.hash(sl.toolchain_id);
+    }
+    k.str(&src.unwrap_or(Path::new("")).to_string_lossy());
     let dir = ctx.work.join("toolchains").join(&k.finish().hex()[..16]);
     if dir.join(".ready").is_file() {
         return Ok(dir);
     }
     crate::fetch::remove_tree(&dir)?;
-    let bin = dir.join("bin");
-    std::fs::create_dir_all(&bin).map_err(|e| format!("{}: {e}", bin.display()))?;
-    let ref_dir = &ctx.reference.dir;
-    for e in std::fs::read_dir(ref_dir).map_err(|e| e.to_string())? {
-        let e = e.map_err(|e| e.to_string())?;
-        let name = e.file_name();
-        if name == "bin" || (name == "src" && src.is_some()) {
-            continue;
-        }
-        if name == "lib"
-            && let Some(lib) = &slean_lib
-        {
-            let dst_lib = dir.join("lib");
-            std::fs::create_dir_all(&dst_lib).map_err(|e| e.to_string())?;
-            crate::fetch::symlink_any(&lib.join("lean"), &dst_lib.join("lean"))
-                .map_err(|e| e.to_string())?;
-            for le in std::fs::read_dir(e.path()).map_err(|e| e.to_string())? {
-                let le = le.map_err(|e| e.to_string())?;
-                let lname = le.file_name();
-                if lname == "lean" {
-                    continue;
-                }
-                let src_entry = if lib.join(&lname).exists() {
-                    lib.join(&lname)
-                } else {
-                    le.path()
-                };
-                // A directory is made again of hard links: a test that copies it gets files, not a
-                // link out of its copy (Lean's tests/pkg/lean-beam copies `lib/lean-beam` and refuses
-                // a component whose path escapes the copy, Dec 18).
-                if src_entry.is_dir() {
-                    crate::fetch::link_tree(&src_entry, &dst_lib.join(&lname))?;
-                } else {
-                    crate::fetch::symlink_any(&src_entry, &dst_lib.join(&lname))
-                        .map_err(|e| e.to_string())?;
-                }
-            }
-            continue;
-        }
-        if name == "include"
-            && let Some(inc_lean) = &slean_include_lean
-        {
-            let dst_inc = dir.join("include");
-            std::fs::create_dir_all(&dst_inc).map_err(|e| e.to_string())?;
-            crate::fetch::symlink_any(inc_lean, &dst_inc.join("lean"))
-                .map_err(|e| e.to_string())?;
-            for ie in std::fs::read_dir(e.path()).map_err(|e| e.to_string())? {
-                let ie = ie.map_err(|e| e.to_string())?;
-                let iname = ie.file_name();
-                if iname == "lean" {
-                    continue;
-                }
-                crate::fetch::symlink_any(&ie.path(), &dst_inc.join(&iname))
-                    .map_err(|e| e.to_string())?;
-            }
-            continue;
-        }
-        crate::fetch::symlink_any(&e.path(), &dir.join(&name)).map_err(|e| e.to_string())?;
-    }
-    if let Some(src) = src {
-        std::fs::create_dir_all(dir.join("src")).map_err(|e| e.to_string())?;
-        crate::fetch::symlink_any(src, &dir.join("src").join("lean")).map_err(|e| e.to_string())?;
-    }
-    link_test_bin(
-        &ref_dir.join("bin"),
-        slean.map(|sl| sl.bin.as_path()),
-        slean.and_then(|sl| sl.lake.as_deref()),
-        &bin,
-    )?;
+    lay_out(&own, slean.map(|_| stock.as_path()), src, &dir)?;
     std::fs::write(dir.join(".ready"), "").map_err(|e| e.to_string())?;
     Ok(dir)
 }
 
-/// A test toolchain's `bin`: the reference's executables, with slean's binary as `lean`, and on
-/// slean's side every tool slean's own toolchain links to its multi-call binary (`lake`, `leanc`,
-/// `leanchecker`, `leanexport`, `leanir`, `repl`, …) as the same relative link to `lean`, so
-/// that Lake's tests run slean's tools wherever slean ships its own (spec 040 FR53; perf-daemon,
-/// Dec 13: the reference's `leanir` couldn't read slean's native `.slean` files, and slean's
-/// ports of those tools went untested); a separate `lake` program is hard-linked; everything
-/// else (clang, ld.lld, …) is the reference's, hard-linked (or copied).
-fn link_test_bin(
-    reference_bin: &Path,
-    slean_bin: Option<&Path>,
-    slean_lake: Option<&Path>,
-    bin: &Path,
-) -> Result<(), String> {
-    let mut multi_call = slean_bin.map(multi_call_links).unwrap_or_default();
-    // A `lake` given as a program of its own (not a link to the binary) stays that program.
-    if let (Some(b), Some(l)) = (slean_bin, slean_lake)
-        && !(std::fs::symlink_metadata(l).is_ok_and(|m| m.file_type().is_symlink())
-            && std::fs::canonicalize(l).ok() == std::fs::canonicalize(b).ok())
-    {
-        multi_call.remove(std::ffi::OsStr::new("lake"));
+/// The files of the directory `dir`, by name.
+fn entries(dir: &Path) -> Result<Vec<(std::ffi::OsString, PathBuf)>, String> {
+    let at = |e: std::io::Error| format!("{}: {e}", dir.display());
+    let mut all = Vec::new();
+    for e in std::fs::read_dir(dir).map_err(at)? {
+        let e = e.map_err(at)?;
+        all.push((e.file_name(), e.path()));
     }
-    let link = |name: &std::ffi::OsStr| -> Result<(), String> {
-        let to = bin.join(name);
-        crate::fetch::symlink_any(Path::new("lean"), &to)
-            .map_err(|e| format!("{}: {e}", to.display()))
+    all.sort();
+    Ok(all)
+}
+
+/// Lays the toolchain `own` out in `dir`, as [`test_toolchain`] says, with what slean's side takes of `stock`.
+fn lay_out(own: &Path, stock: Option<&Path>, src: Option<&Path>, dir: &Path) -> Result<(), String> {
+    let link = |from: &Path, to: &Path| {
+        crate::fetch::symlink_any(from, to).map_err(|e| format!("{}: {e}", to.display()))
     };
-    for e in std::fs::read_dir(reference_bin).map_err(|e| e.to_string())? {
-        let e = e.map_err(|e| e.to_string())?;
-        let name = e.file_name();
-        let to = bin.join(&name);
-        // A link to slean's multi-call binary (spec 004 FR26 for `lake`): the same relative link
-        // as in the toolchain slean ships, so the tool resolves its own executable as it does
-        // there (perf-daemon, Dec 12: a hard-linked `lake` hid that `current_exe()` names
-        // `bin/lean` for a linked one).
-        if multi_call.contains(&name) {
-            link(&name)?;
-            continue;
-        }
-        let from = match (name.to_str(), slean_bin, slean_lake) {
-            (Some("lean"), Some(b), _) => b.to_path_buf(),
-            // slean's own lake as a program of its own.
-            (Some("lake"), Some(_), Some(lake)) => {
-                std::fs::canonicalize(lake).unwrap_or_else(|_| lake.to_path_buf())
+    let make =
+        |dir: &Path| std::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()));
+    make(dir)?;
+    for (name, from) in entries(own)? {
+        let to = dir.join(&name);
+        match (name.to_str(), stock) {
+            (Some("bin"), _) => {
+                make(&to)?;
+                let of_stock = stock.map(|s| s.join("bin"));
+                link_programs(&from, of_stock.as_deref(), &to)?;
             }
-            _ => e.path(),
-        };
+            (Some("src"), _) if src.is_some() => {}
+            (Some("lib" | "include"), Some(stock)) => {
+                make(&to)?;
+                for (name, from) in entries(&from)? {
+                    link(&from, &to.join(name))?;
+                }
+                for (name, from) in entries(&stock.join(&name))? {
+                    let to = to.join(&name);
+                    if name == "lean" || to.symlink_metadata().is_ok() {
+                        continue;
+                    }
+                    // A directory is made again of hard links: a test that copies it gets files, not a
+                    // link out of its copy (Lean's tests/pkg/lean-beam copies `lib/lean-beam` and refuses
+                    // a component whose path escapes the copy, Dec 18).
+                    match from.is_dir() {
+                        true => crate::fetch::link_tree(&from, &to)?,
+                        false => link(&from, &to)?,
+                    }
+                }
+            }
+            _ => link(&from, &to)?,
+        }
+    }
+    if let Some(src) = src {
+        make(&dir.join("src"))?;
+        link(src, &dir.join("src").join("lean"))?;
+    }
+    Ok(())
+}
+
+/// The programs of a test toolchain's `bin`: those of `own`, and with `stock`, stock Lean's, those of [`OF_STOCK`]. One of stock Lean's
+/// that neither slean has nor that list is an error: on slean's side it would run as if it were slean's (spec 040 FR53; perf-daemon,
+/// Dec 13: the reference's `leanir` couldn't read slean's `.slean` files, and slean's ports of those tools went untested).
+fn link_programs(own: &Path, stock: Option<&Path>, bin: &Path) -> Result<(), String> {
+    let program = |from: &Path, name: &std::ffi::OsStr, is_stocks: bool| -> Result<(), String> {
+        let to = bin.join(name);
+        let at = |e: std::io::Error| format!("{}: {e}", to.display());
+        // A link to slean's multi-call binary (spec 004 FR26) stays the same relative link, so that the tool resolves its own
+        // executable as it does in the toolchain that ships (perf-daemon, Dec 12: a hard-linked `lake` hid that `current_exe()`
+        // names `bin/lean` for a linked one).
+        if let Ok(target) = std::fs::read_link(from)
+            && target.components().count() == 1
+        {
+            return crate::fetch::symlink_any(&target, &to).map_err(at);
+        }
         // Hard links (or copies): a program that finds its siblings from its own path must
         // find this directory's, and tests that copy `bin` elsewhere (pkg/lean-beam) must get
         // files, not links back to the reference toolchain.
-        if std::fs::hard_link(&from, &to).is_ok() {
-            // spec 040 FR60: a reference file shares its inode with the installed toolchain
-            // every run uses, so it is read-only: a test writing it fails instead of truncating
-            // the original for everyone (Dec 15: the stock `lean` went to 0 bytes).
-            if from == e.path() {
-                make_read_only(&to);
-            }
-        } else {
-            std::fs::copy(&from, &to).map_err(|e| format!("{}: {e}", to.display()))?;
+        if std::fs::hard_link(from, &to).is_err() {
+            return std::fs::copy(from, &to).map(|_| ()).map_err(at);
         }
+        // spec 040 FR60: a reference file shares its inode with the installed toolchain
+        // every run uses, so it is read-only: a test writing it fails instead of truncating
+        // the original for everyone (Dec 15: the stock `lean` went to 0 bytes).
+        if is_stocks {
+            make_read_only(&to);
+        }
+        Ok(())
+    };
+    for (name, from) in entries(own)? {
+        program(&from, &name, stock.is_none())?;
     }
-    // Tools only slean has (`repl`).
-    for name in &multi_call {
-        if !reference_bin.join(name).exists() {
-            link(name)?;
+    for (name, from) in stock.map_or(Ok(Vec::new()), entries)? {
+        if bin.join(&name).symlink_metadata().is_ok() {
+            continue;
         }
+        let of = name.to_string_lossy();
+        let of = of.strip_suffix(std::env::consts::EXE_SUFFIX).unwrap_or(&of);
+        if !OF_STOCK.contains(&of) {
+            return Err(format!(
+                "stock Lean's toolchain has bin/{of}, and slean's {} hasn't: it runs neither as slean's nor as one of those that slean \
+                 leaves out (spec 040 FR53)",
+                own.display()
+            ));
+        }
+        program(&from, &name, true)?;
     }
     Ok(())
 }
@@ -1517,36 +1482,14 @@ fn make_read_only(p: &Path) {
     }
 }
 
-/// The names in the `bin` directory of slean's binary `slean_bin` that are symbolic links to it
-/// (the tools its multi-call binary serves), `lean` itself left out.
-fn multi_call_links(slean_bin: &Path) -> std::collections::BTreeSet<std::ffi::OsString> {
-    let target = std::fs::canonicalize(slean_bin).ok();
-    let Some(dir) = slean_bin.parent() else {
-        return Default::default();
-    };
-    std::fs::read_dir(dir)
-        .map(|rd| {
-            rd.flatten()
-                .filter(|e| e.file_name() != "lean")
-                .filter(|e| {
-                    std::fs::symlink_metadata(e.path()).is_ok_and(|m| m.file_type().is_symlink())
-                        && target.is_some()
-                        && std::fs::canonicalize(e.path()).ok() == target
-                })
-                .map(|e| e.file_name())
-                .collect()
-        })
-        .unwrap_or_default()
-}
-
 /// The toolchain directory whose `lean` is slean, for commands outside Lean's test suite.
 pub fn slean_toolchain(ctx: &Ctx, sl: &Slean) -> Result<PathBuf, String> {
     test_toolchain(ctx, Some(sl), None)
 }
 
 /// The layout of slean's test toolchain `bin` (spec 040 FR53), part of every slean-side result's
-/// key so a layout change reruns slean's side only: 2: slean's own multi-call tools.
-pub const TEST_BIN_LAYOUT: u64 = 2;
+/// key so a layout change reruns slean's side only. 3: nothing of stock Lean's but what's named. 2: slean's own multi-call tools.
+pub const TEST_BIN_LAYOUT: u64 = 3;
 
 /// The version of how script items run and what a run records: bump it whenever that changes,
 /// so cached results of the old way are never reused (spec 040 FR7). 12: a module's `.ir.sig` is recorded and its `.ir` and `.ir.sig` kept, to compare its IR up to the renumbering (spec 001 DEC-9). 11: slean's linked lake runs as a
@@ -1635,6 +1578,14 @@ fn this_machine(k: &mut KeyBuilder) {
     k.u64(nix::unistd::getuid().as_raw().into());
 }
 
+/// What's the same for every script that `side` runs. The directory that its tests lie in is part of it: the files that a test writes hold
+/// its path, so what another corpus kept of the same test (`lean-tests` for `lean-tests-smoke`) isn't what this one's side would write.
+fn side_key(side: &ScriptSide) -> KeyBuilder {
+    let mut k = harness_key("script", SCRIPT_KEY_VERSION, side.id);
+    k.str(&side.tree.to_string_lossy());
+    k
+}
+
 fn script_key(
     ctx: &Ctx,
     side: &ScriptSide,
@@ -1642,7 +1593,7 @@ fn script_key(
     src_tree: &Path,
     item_env: &[(&str, &str)],
 ) -> Result<String, String> {
-    let mut k = harness_key("script", SCRIPT_KEY_VERSION, side.id);
+    let mut k = side_key(side);
     if !side.is_slean {
         // The reference side's padding variables (see `reference_padding`).
         k.u64(reference_padding_count(ctx));
@@ -1748,6 +1699,13 @@ pub fn bounded_timeout(limit: Duration, reference_wall_s: f64) -> Duration {
 /// and compiler-ir, Dec 13). A slean failure that is real fails again when run anew.
 fn reusable(is_slean: bool, r: &ScriptRun) -> bool {
     !transient(is_slean, r) && !(is_slean && r.exit != Exit::Code(0))
+}
+
+/// spec 040 FR48: whether the reference failed or didn't end where slean ended well: it runs once more then, since it can lack time as
+/// slean can (Dec 24: two of Lean's `bv_decide` tests, whose solver gets 10 s, on a machine with 640 processes at once). What the
+/// second run shows is kept in the first one's place; one that fails again is asked again by the next run, too.
+fn the_reference_alone_failed(reference: &Exit, slean: &Exit) -> bool {
+    *reference != Exit::Code(0) && *slean == Exit::Code(0)
 }
 
 fn run_script(
@@ -2031,7 +1989,21 @@ fn check_script(
     reference: &ScriptSide,
     slean_side: Option<&ScriptSide>,
 ) -> Result<ItemResult, String> {
-    let r = run_script(ctx, reference, item, t, src_tree)?;
+    let mut r = run_script(ctx, reference, item, t, src_tree)?;
+    // spec 040 FR61: slean's run is bounded by the reference's time, not only by the test's.
+    let ts = &ScriptTask {
+        timeout: bounded_timeout(t.timeout, r.usage.wall_s),
+        ..t.clone()
+    };
+    let s = match slean_side {
+        Some(side) => Some(run_script(ctx, side, item, ts, src_tree)?),
+        None => None,
+    };
+    if let Some(s) = &s
+        && the_reference_alone_failed(&r.exit, &s.exit)
+    {
+        r = run_script_once(ctx, reference, item, t, src_tree, true)?;
+    }
     let mut res = ItemResult {
         reference_ok: Some(r.exit == Exit::Code(0)),
         reference_usage: Some(r.usage),
@@ -2044,15 +2016,9 @@ fn check_script(
             slean::truncate(r.log.trim(), 1500)
         );
     }
-    let Some(side) = slean_side else {
+    let (Some(side), Some(s)) = (slean_side, s) else {
         return Ok(res);
     };
-    // spec 040 FR61: slean's run is bounded by the reference's time, not only by the test's.
-    let ts = &ScriptTask {
-        timeout: bounded_timeout(t.timeout, r.usage.wall_s),
-        ..t.clone()
-    };
-    let s = run_script(ctx, side, item, ts, src_tree)?;
     res.slean_usage = Some(s.usage);
     res.status = if s.exit.limit() {
         Status::Timeout
@@ -2543,12 +2509,7 @@ pub fn cmd_step_spec(t: &CmdTask, s: &Step, bin: &Path, dir: &Path) -> Result<Sp
     Ok(spec)
 }
 
-fn run_cmd_side(ctx: &Ctx, item: &Item, t: &CmdTask, slean_side: bool) -> Result<CmdRun, String> {
-    run_cmd_side_with(ctx, item, t, slean_side, false).map(|(r, _)| r)
-}
-
-/// [`run_cmd_side`], with `fresh` skipping a cached result; also whether the result came from the
-/// cache.
+/// With `fresh` skipping a cached result; also whether the result came from the cache.
 fn run_cmd_side_with(
     ctx: &Ctx,
     item: &Item,
@@ -2700,8 +2661,48 @@ fn whole(run: &CmdRun) -> Option<Usage> {
     (!run.exit.limit()).then_some(run.usage)
 }
 
+/// Whether two runs of a command say the same.
+fn same_answer(a: &CmdRun, b: &CmdRun) -> bool {
+    a.setup_error.is_none()
+        && b.setup_error.is_none()
+        && a.exit == b.exit
+        && crate::normalize::same_output(&a.output, &b.output)
+}
+
+/// spec 040 FR48: whether the reference runs a command once more before slean's answer counts as another one: where it alone failed, and
+/// where its answer is a `kept` one, which can be a slow run's of a test that goes by the clock (md-block, Dec 24: red by itself, too,
+/// until the cache was emptied). What it says then counts, and is kept.
+fn asked_again(reference: &CmdRun, kept: bool, slean: &CmdRun) -> bool {
+    the_reference_alone_failed(&reference.exit, &slean.exit)
+        || kept && !same_answer(reference, slean)
+}
+
+/// Which of the reference's two answers counts: the second one, but where that one only ran out of its time or its memory (md-block: then the
+/// item would say so in the place of what differs).
+fn the_answer(first: CmdRun, again: CmdRun) -> CmdRun {
+    if again.exit.limit() { first } else { again }
+}
+
 fn check_cmd(ctx: &Ctx, item: &Item, t: &CmdTask) -> Result<ItemResult, String> {
-    let r = run_cmd_side(ctx, item, t, false)?;
+    let (mut r, kept) = run_cmd_side_with(ctx, item, t, false, false)?;
+    let mut slean_s = None;
+    let mut varies = None;
+    if ctx.slean.is_some() {
+        let (mut s, from_cache) = run_cmd_side_with(ctx, item, t, true, false)?;
+        // spec 040 FR48: a cached slean result that differs from the reference is run again before
+        // it fails the item, so a failure of one run (another run's interference, a loaded box)
+        // isn't served again for the same binary (runtime and compiler-ir, Dec 13: two slean-tests
+        // kept failing from a cached 02:57 result while every fresh run passed).
+        if from_cache && !same_answer(&s, &r) {
+            s = run_cmd_side_with(ctx, item, t, true, true)?.0;
+        }
+        if asked_again(&r, kept, &s) {
+            let again = run_cmd_side_with(ctx, item, t, false, true)?.0;
+            varies = (!same_answer(&r, &again) && same_answer(&s, &again)).then_some(1);
+            r = the_answer(r, again);
+        }
+        slean_s = Some(s);
+    }
     let missing: Vec<&str> = t
         .expect
         .iter()
@@ -2712,6 +2713,7 @@ fn check_cmd(ctx: &Ctx, item: &Item, t: &CmdTask) -> Result<ItemResult, String> 
     let mut res = ItemResult {
         reference_ok: Some(ref_ok),
         reference_usage: whole(&r),
+        reference_varies: varies,
         ..ItemResult::new(&item.id, Mode::Elab)
     };
     if !ref_ok {
@@ -2728,23 +2730,9 @@ fn check_cmd(ctx: &Ctx, item: &Item, t: &CmdTask) -> Result<ItemResult, String> 
             ),
         };
     }
-    if ctx.slean.is_none() {
+    let Some(s) = slean_s else {
         return Ok(res);
-    }
-    let same = |s: &CmdRun| {
-        s.setup_error.is_none()
-            && r.setup_error.is_none()
-            && s.exit == r.exit
-            && crate::normalize::same_output(&s.output, &r.output)
     };
-    let (mut s, from_cache) = run_cmd_side_with(ctx, item, t, true, false)?;
-    // spec 040 FR48: a cached slean result that differs from the reference is run again before
-    // it fails the item, so a failure of one run (another run's interference, a loaded box)
-    // isn't served again for the same binary (runtime and compiler-ir, Dec 13: two slean-tests
-    // kept failing from a cached 02:57 result while every fresh run passed).
-    if from_cache && !same(&s) {
-        s = run_cmd_side_with(ctx, item, t, true, true)?.0;
-    }
     res.slean_usage = whole(&s);
     let declined = decline_marker(&s.output);
     res.status = if s.exit.limit() {
@@ -2755,11 +2743,7 @@ fn check_cmd(ctx: &Ctx, item: &Item, t: &CmdTask) -> Result<ItemResult, String> 
     } else if !s.exercised {
         res.decline_reason = Some("slean was not run by this command".into());
         Status::Declined
-    } else if s.setup_error.is_none()
-        && r.setup_error.is_none()
-        && s.exit == r.exit
-        && crate::normalize::same_output(&s.output, &r.output)
-    {
+    } else if same_answer(&s, &r) {
         let store = ctx.work.join("olean-store");
         let mut diffs = artifact_differences_in(&r.artifacts, &s.artifacts, &store);
         if diffs.differ.iter().any(|d| d.ends_with(NOT_COMPARED)) {
@@ -2987,163 +2971,142 @@ mod tests {
         );
     }
 
+    /// The files of a directory, each `<path>: <text>`, a link's as `-> <where>`.
+    fn holds(dir: &Path) -> Vec<String> {
+        let mut files = Vec::new();
+        crate::fetch::files_under(dir, Path::new(""), &[], &mut files).unwrap();
+        let of = |f: &PathBuf| {
+            let at = dir.join(f);
+            match std::fs::read_link(&at) {
+                Ok(to) => format!("{}: -> {}", f.display(), to.display()),
+                Err(_) => format!("{}: {}", f.display(), std::fs::read_to_string(&at).unwrap()),
+            }
+        };
+        files.iter().map(of).collect()
+    }
+
+    /// A directory of the test's own with the files of `stock`, a toolchain like stock Lean's, and `slean`'s.
+    fn two_toolchains(name: &str) -> PathBuf {
+        let root = std::env::temp_dir().join(format!("slean-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        for (file, text) in [
+            ("stock/bin/lean", "stock lean"),
+            ("stock/bin/lake", "stock lake"),
+            ("stock/bin/clang", "stock clang"),
+            ("stock/bin/nanoda_bin", "nanoda"),
+            ("stock/lib/libc++.so.1", "libc++"),
+            ("stock/lib/clang/23/lib.a", "builtins"),
+            ("stock/lib/lean/libleanshared.so", "stock library"),
+            ("stock/lib/lean/libleancpp.a", "stock runtime"),
+            ("stock/include/clang/stddef.h", "stddef"),
+            ("stock/include/lean/lean.h", "stock lean.h"),
+            ("stock/LICENSE", "stock license"),
+            ("slean/bin/lean", "slean"),
+            ("slean/lib/lean/libleanshared.so", "slean library"),
+            ("slean/include/lean/lean.h", "slean lean.h"),
+            ("slean/slean-build.json", "stamp"),
+        ] {
+            let at = root.join(file);
+            std::fs::create_dir_all(at.parent().unwrap()).unwrap();
+            std::fs::write(at, text).unwrap();
+        }
+        for tool in ["lake", "repl"] {
+            crate::fetch::symlink_any(Path::new("lean"), &root.join("slean/bin").join(tool))
+                .unwrap();
+        }
+        root
+    }
+
     /// spec 040 FR60: the reference files a test toolchain hard-links become read-only, so a test
     /// writing its toolchain's `bin/lean` fails instead of truncating the installed original;
     /// slean's own binary stays writable (positive control: the links hold the same bytes).
+    #[cfg(unix)]
     #[test]
     fn hard_linked_reference_files_are_read_only() {
-        let root = std::env::temp_dir().join(format!("slean-ro-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&root);
-        let (rb, sb, out_s, out_r) = (
-            root.join("ref/bin"),
-            root.join("slean/bin"),
-            root.join("out-s/bin"),
-            root.join("out-r/bin"),
-        );
-        for d in [&rb, &sb, &out_s, &out_r] {
-            std::fs::create_dir_all(d).unwrap();
-        }
-        std::fs::write(rb.join("lean"), "stock lean").unwrap();
-        std::fs::write(rb.join("clang"), "stock clang").unwrap();
-        std::fs::write(sb.join("lean"), "slean").unwrap();
-        link_test_bin(&rb, Some(&sb.join("lean")), None, &out_s).unwrap();
-        assert_eq!(
-            std::fs::read_to_string(out_s.join("clang")).unwrap(),
-            "stock clang"
-        );
-        assert_eq!(
-            std::fs::read_to_string(out_s.join("lean")).unwrap(),
-            "slean"
-        );
-        assert!(
-            std::fs::metadata(rb.join("clang"))
-                .unwrap()
-                .permissions()
-                .readonly()
-        );
-        assert!(
-            std::fs::OpenOptions::new()
-                .write(true)
-                .open(out_s.join("clang"))
-                .is_err()
-        );
-        assert!(
-            !std::fs::metadata(sb.join("lean"))
-                .unwrap()
-                .permissions()
-                .readonly()
-        );
-        link_test_bin(&rb, None, None, &out_r).unwrap();
-        assert!(
-            std::fs::OpenOptions::new()
+        let root = two_toolchains("ro");
+        let (stock, slean) = (root.join("stock"), root.join("slean"));
+        let (of_slean, of_stock) = (root.join("of-slean"), root.join("of-stock"));
+        lay_out(&slean, Some(&stock), None, &of_slean).unwrap();
+        lay_out(&stock, None, None, &of_stock).unwrap();
+        let writes = |file: PathBuf| {
+            let open = std::fs::OpenOptions::new()
                 .write(true)
                 .truncate(true)
-                .open(out_r.join("lean"))
-                .is_err()
-        );
-        assert_eq!(
-            std::fs::read_to_string(rb.join("lean")).unwrap(),
-            "stock lean"
-        );
-        for p in [rb.join("lean"), rb.join("clang")] {
-            let mut perm = std::fs::metadata(&p).unwrap().permissions();
-            #[allow(clippy::permissions_set_readonly_false)]
-            perm.set_readonly(false);
-            std::fs::set_permissions(&p, perm).unwrap();
+                .open(&file);
+            open.is_ok()
+        };
+        for of_stock_leans in [
+            of_slean.join("bin/clang"),
+            of_stock.join("bin/lean"),
+            stock.join("bin/clang"),
+        ] {
+            assert!(
+                !writes(of_stock_leans.clone()),
+                "{}",
+                of_stock_leans.display()
+            );
+        }
+        let text = |file: &Path| std::fs::read_to_string(file).unwrap();
+        assert_eq!(text(&of_slean.join("bin/clang")), "stock clang");
+        assert_eq!(text(&stock.join("bin/lean")), "stock lean");
+        assert_eq!(text(&of_slean.join("bin/lean")), "slean");
+        assert!(writes(slean.join("bin/lean")));
+        for file in ["lean", "lake", "clang", "nanoda_bin"] {
+            use std::os::unix::fs::PermissionsExt as _;
+            let mode = std::fs::Permissions::from_mode(0o644);
+            std::fs::set_permissions(stock.join("bin").join(file), mode).unwrap();
         }
         std::fs::remove_dir_all(&root).unwrap();
     }
 
-    /// spec 004 FR26, spec 040 FR53: when slean's `lake` is a link to its multi-call binary, the
-    /// test toolchain's `bin/lake` is the same relative link to `lean` as in the shipped toolchain
-    /// (a hard link hid a `current_exe()` bug), and so is every other tool slean links to its
-    /// binary; `lean` is slean's binary, the reference's other executables stay, and a lake of its
-    /// own stays a file.
+    /// spec 040 FR53: slean's side is slean's toolchain as it ships, each tool the relative link to `lean` that it is there (a hard link
+    /// hid a `current_exe()` bug), and of stock Lean's nothing but what's named: the C compiler and what it needs beside slean's
+    /// own `lean` in `lib` and `include`, and other projects' programs. A program of stock Lean's that's neither slean's nor named
+    /// is an error, and stock Lean's side is stock Lean's toolchain.
     #[cfg(unix)]
     #[test]
-    fn a_linked_lake_keeps_its_name() {
-        use std::os::unix::fs::MetadataExt;
-        let tmp = std::env::temp_dir().join(format!("slean-test-bin-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&tmp);
-        let reference = tmp.join("reference/bin");
-        std::fs::create_dir_all(&reference).unwrap();
-        for name in ["lean", "lake", "leanc", "leanir", "clang"] {
-            std::fs::write(reference.join(name), format!("reference {name}")).unwrap();
-        }
-        let slean = tmp.join("slean/bin");
-        std::fs::create_dir_all(&slean).unwrap();
-        std::fs::write(slean.join("lean"), "slean multi-call binary").unwrap();
-        for name in ["lake", "leanir", "repl"] {
-            std::os::unix::fs::symlink("lean", slean.join(name)).unwrap();
-        }
-        let bin = tmp.join("test-toolchain/bin");
-        std::fs::create_dir_all(&bin).unwrap();
-        link_test_bin(
-            &reference,
-            Some(&slean.join("lean")),
-            Some(&slean.join("lake")),
-            &bin,
-        )
-        .unwrap();
-        let lake = std::fs::symlink_metadata(bin.join("lake")).unwrap();
-        assert!(
-            lake.file_type().is_symlink(),
-            "bin/lake is a link, as in the shipped toolchain"
-        );
+    fn a_test_toolchain_is_sleans_and_what_is_named_of_stock_leans() {
+        use std::os::unix::fs::MetadataExt as _;
+        let root = two_toolchains("side");
+        let (stock, slean, side) = (root.join("stock"), root.join("slean"), root.join("side"));
+        lay_out(&slean, Some(&stock), None, &side).unwrap();
+        let s = |p: &str| slean.join(p).display().to_string();
+        let t = |p: &str| stock.join(p).display().to_string();
         assert_eq!(
-            std::fs::read_link(bin.join("lake")).unwrap(),
-            std::path::PathBuf::from("lean"),
-            "a relative link to this bin's lean"
+            holds(&side),
+            [
+                "bin/clang: stock clang".to_string(),
+                "bin/lake: -> lean".into(),
+                "bin/lean: slean".into(),
+                "bin/nanoda_bin: nanoda".into(),
+                "bin/repl: -> lean".into(),
+                "include/clang/stddef.h: stddef".into(),
+                format!("include/lean: -> {}", s("include/lean")),
+                "lib/clang/23/lib.a: builtins".into(),
+                format!("lib/lean: -> {}", s("lib/lean")),
+                format!("lib/libc++.so.1: -> {}", t("lib/libc++.so.1")),
+                format!("slean-build.json: -> {}", s("slean-build.json")),
+            ]
         );
-        let binary = std::fs::metadata(slean.join("lean")).unwrap();
-        let resolved = std::fs::metadata(bin.join("lake")).unwrap();
-        assert_eq!(resolved.ino(), binary.ino(), "bin/lake runs slean's binary");
-        // spec 040 FR53: every tool slean links to its binary runs slean, the reference's tools
-        // slean doesn't ship stay the reference's, and a tool only slean has is there too.
-        for name in ["leanir", "repl"] {
-            assert_eq!(
-                std::fs::read_link(bin.join(name)).unwrap(),
-                std::path::PathBuf::from("lean"),
-                "{name}"
-            );
-        }
-        for name in ["leanc", "clang"] {
-            assert_eq!(
-                std::fs::read_to_string(bin.join(name)).unwrap(),
-                format!("reference {name}")
-            );
-        }
-        // Positive control: a lake of its own (not a link to the binary) stays a file.
-        let own = tmp.join("own/bin");
-        std::fs::create_dir_all(&own).unwrap();
-        std::fs::write(own.join("lake"), "slean lake").unwrap();
-        let bin2 = tmp.join("test-toolchain2/bin");
-        std::fs::create_dir_all(&bin2).unwrap();
-        link_test_bin(
-            &reference,
-            Some(&slean.join("lean")),
-            Some(&own.join("lake")),
-            &bin2,
-        )
-        .unwrap();
-        assert!(
-            std::fs::symlink_metadata(bin2.join("lake"))
-                .unwrap()
-                .is_file()
-        );
+        let number = |p: PathBuf| std::fs::metadata(p).unwrap().ino();
         assert_eq!(
-            std::fs::read_to_string(bin2.join("lake")).unwrap(),
-            "slean lake"
+            number(side.join("bin/lake")),
+            number(slean.join("bin/lean"))
         );
-        assert_eq!(
-            std::fs::read_to_string(bin.join("lean")).unwrap(),
-            "slean multi-call binary"
-        );
-        assert_eq!(
-            std::fs::read_to_string(bin.join("leanc")).unwrap(),
-            "reference leanc"
-        );
-        let _ = std::fs::remove_dir_all(&tmp);
+        // a program of stock Lean's that slean's toolchain lacks
+        std::fs::remove_file(slean.join("bin/lake")).unwrap();
+        let _ = std::fs::remove_dir_all(&side);
+        let why = lay_out(&slean, Some(&stock), None, &side).unwrap_err();
+        assert!(why.contains("bin/lake"), "{why}");
+        // stock Lean's side, with Lean's sources
+        let of_stock = root.join("of-stock");
+        lay_out(&stock, None, Some(&root.join("sources")), &of_stock).unwrap();
+        let has = holds(&of_stock);
+        assert!(has.contains(&"bin/lake: stock lake".to_string()), "{has:?}");
+        assert!(has.contains(&format!("lib: -> {}", t("lib"))), "{has:?}");
+        let sources = root.join("sources").display().to_string();
+        assert!(has.contains(&format!("src/lean: -> {sources}")), "{has:?}");
+        std::fs::remove_dir_all(&root).unwrap();
     }
 
     /// spec 040 FR32: a failed slean run that produced nothing in almost no CPU time is a
@@ -3176,6 +3139,48 @@ mod tests {
         assert!(!cacheable(true, &run(Exit::Code(1), 66.0), 40));
         assert!(cacheable(true, &run(Exit::Code(1), 9.0), 40));
         assert!(cacheable(true, &run(Exit::Code(0), 66.0), 40));
+    }
+
+    /// spec 040 FR48: the reference runs again where it alone failed.
+    #[test]
+    fn the_reference_runs_again_where_it_alone_failed() {
+        let again = |r, s| the_reference_alone_failed(&r, &s);
+        assert!(again(Exit::Code(1), Exit::Code(0)) && again(Exit::Timeout, Exit::Code(0)));
+        assert!(!again(Exit::Code(1), Exit::Code(1)) && !again(Exit::Code(0), Exit::Code(1)));
+    }
+
+    /// spec 040 FR48: a kept answer of the reference's that isn't slean's is asked for again; one of this very run isn't, unless the
+    /// reference alone failed.
+    #[test]
+    fn a_kept_answer_that_isnt_sleans_is_asked_for_again() {
+        let run = |exit, output: &str| CmdRun {
+            setup_error: None,
+            exit,
+            usage: Usage {
+                wall_s: 11.0,
+                user_s: 3.3,
+                sys_s: 0.0,
+                max_rss_kb: 0,
+                major_faults: 0,
+                instructions: None,
+                cycles: None,
+                load1: None,
+                others: None,
+                pss_anon_kb: None,
+            },
+            output: output.into(),
+            exercised: true,
+            artifacts: BTreeMap::new(),
+        };
+        let (says, other) = (run(Exit::Code(0), "true"), run(Exit::Code(0), "false"));
+        assert!(asked_again(&other, true, &says) && !asked_again(&other, false, &says));
+        assert!(!asked_again(&says, true, &says));
+        let fails = run(Exit::Code(1), "true");
+        assert!(asked_again(&fails, false, &says) && !asked_again(&says, false, &fails));
+        assert!(asked_again(&says, true, &fails));
+        assert_eq!(the_answer(other.clone(), says.clone()).output, "true");
+        let no_end = run(Exit::Timeout, "");
+        assert_eq!(the_answer(other, no_end).output, "false");
     }
 
     #[test]
@@ -3462,6 +3467,23 @@ mod tests {
         let python = Path::new("/usr/local/bin/python3.14");
         assert_eq!(tool_identity(a, python), "/usr/local/bin/python3.14");
         assert_eq!(tool_identity(a, Path::new("")), "");
+    }
+
+    /// spec 040 FR7: what a corpus keeps of a test is its own: the same test run in another corpus's directory writes other paths.
+    #[test]
+    fn a_kept_answer_is_of_the_directory_it_ran_in() {
+        let side = |corpus: &str| ScriptSide {
+            vars: vec![],
+            tree: Path::new("/work/runs").join(corpus).join(REFERENCE_TREE),
+            bin: "/tc/bin".into(),
+            tools_bin: "/tools".into(),
+            shim_bin: None,
+            id: H(1),
+            is_slean: false,
+        };
+        let key = |corpus: &str| side_key(&side(corpus)).finish();
+        assert_ne!(key("lean-tests"), key("lean-tests-smoke"));
+        assert_eq!(key("lean-tests"), key("lean-tests"));
     }
 
     /// spec 040 FR4: build outputs are compared with the slean tree's path replaced by the

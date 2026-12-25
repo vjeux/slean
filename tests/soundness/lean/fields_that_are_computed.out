@@ -1,4 +1,7 @@
 exit 0
+'totals_eq'' depends on axioms: [totals_eq'._native.native_decide.ax_1_1]
+'orders_eq'' depends on axioms: [propext, Classical.choice, orders_eq'._native.native_decide.ax_1_1]
+'isLeafA_eq'' depends on axioms: [propext, Classical.choice, isLeafA_eq'._native.native_decide.ax_1_1]
 [5, 5, 5, 5]
 [(2, true), (1, false), (0, false)]
 100 200 9

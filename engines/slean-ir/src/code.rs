@@ -887,43 +887,14 @@ mod interner_tests {
             interner.table.load(Ordering::Relaxed)
         );
 
-        let lean = slean_test_env::stock_toolchain().expect("stock Lean's toolchain");
-        let dir = std::env::temp_dir().join(format!("slean-interner-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
-        std::fs::create_dir_all(&dir).unwrap();
-        let proofs = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../proofs/interner");
-        for f in std::fs::read_dir(&proofs)
-            .unwrap()
-            .map(|f| f.unwrap().path())
-        {
-            if f.is_file() {
-                std::fs::copy(&f, dir.join(f.file_name().unwrap())).unwrap();
-            }
-        }
-        std::fs::write(dir.join("trace"), trace).unwrap();
-        let run = |program: &std::path::Path, args: &[&str]| {
-            let mut path = vec![lean.join("bin")];
-            path.extend(std::env::split_paths(&std::env::var_os("PATH").unwrap()));
-            let mut cmd = std::process::Command::new(program);
-            cmd.args(args)
-                .current_dir(&dir)
-                .env("PATH", std::env::join_paths(path).unwrap());
-            let out = cmd.env_remove("LEAN_PATH").output().unwrap();
-            let said = [out.stdout, out.stderr]
-                .map(|o| String::from_utf8_lossy(&o).into_owned())
-                .concat();
-            assert!(out.status.success(), "{}: {said}", program.display());
-            said
-        };
-        let built = run(&lean.join("bin/lake"), &["build"]);
-        let axioms = |l: &&str| l.contains("' depends on axioms: ");
-        let theorems: Vec<&str> = built.lines().filter(axioms).collect();
-        let right = |l: &&str| l.ends_with(": [propext, Classical.choice, Quot.sound]");
-        assert!(theorems.len() == 5 && theorems.iter().all(right), "{built}");
-        let said = run(&dir.join(".lake/build/bin/tie"), &["trace"]);
+        let (theorems, said) = slean_test_env::tied("interner", &trace);
+        let right = |l: &String| l.ends_with(slean_test_env::STANDARD_AXIOMS);
+        assert!(
+            theorems.len() == 5 && theorems.iter().all(right),
+            "{theorems:?}"
+        );
         println!("{said}");
         assert!(said.ends_with(" compared; 0 differ\n"), "{said}");
-        let _ = std::fs::remove_dir_all(&dir);
     }
 }
 
@@ -2084,7 +2055,7 @@ mod fn_slots_tests {
         let threads: Vec<_> = (0..8u32)
             .map(|t| {
                 let slots = slots.clone();
-                std::thread::spawn(move || {
+                slean_base::thread::spawn(move || {
                     for f in (t..100_000).step_by(8) {
                         slots.slot(f).store(u64::from(f) + 1, Ordering::Release);
                     }

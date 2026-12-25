@@ -1426,9 +1426,9 @@ fn split_matcher_args(xs: &[Expr], info: &MatcherInfo) -> MatchDeclParts {
         .unwrap_or_else(default_expr);
     let num_alts = crate::meta_match::match_::matcher_info::num_alts(info);
     let alts = xs[xs.len().saturating_sub(num_alts)..].to_vec();
-    let first = num_params + 1;
-    let nd = small(info.num_discrs());
-    let discrs = xs[first.min(xs.len())..(first + nd).min(xs.len())].to_vec();
+    let first = crate::meta_match::match_::matcher_info::get_first_discr_pos(info);
+    let end = crate::meta_match::match_::matcher_info::get_first_alt_pos(info);
+    let discrs = xs[first.min(xs.len())..end.min(xs.len())].to_vec();
     MatchDeclParts {
         params,
         motive,

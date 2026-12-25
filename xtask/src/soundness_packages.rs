@@ -555,7 +555,7 @@ impl Repl {
             .map_err(|e| format!("repl: {e}"))?;
         let out = child.stdout.take().ok_or("repl: no standard output")?;
         let (tx, answers) = std::sync::mpsc::channel();
-        std::thread::spawn(move || {
+        slean_base::thread::spawn(move || {
             let mut answer = String::new();
             for line in std::io::BufReader::new(out).lines().map_while(Result::ok) {
                 if !line.trim().is_empty() {

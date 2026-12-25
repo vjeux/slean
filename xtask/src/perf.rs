@@ -7,6 +7,7 @@ use slean_oracle::corpora::{self, Options};
 use slean_oracle::corpus::{Ctx, Item, Mode};
 use slean_oracle::perf::{self, PerfReport};
 use slean_oracle::process;
+use slean_oracle::room::AtOnce;
 use slean_oracle::slean::Slean;
 use slean_oracle::toolchain::Reference;
 use std::path::PathBuf;
@@ -142,15 +143,12 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     }
     // spec 004 FR18: perf numbers come from the LTO (release) build; the gates' no-LTO `gate`
     // build is for correctness, not for perf claims.
-    if let Some(s) = &a.slean
-        && crate::startup::release_build(s)
-    {
-        eprintln!(
-            "perf: WARNING: {} is a no-LTO gate build: build with `cargo xtask slean --lto` for numbers cited under the 2% rule",
+    match &a.slean {
+        Some(s) if !crate::startup::release_build(s) => eprintln!(
+            "perf: WARNING: {} isn't built as a release is: build with `cargo xtask slean --lto` for numbers cited under the 2% rule",
             s.display()
-        );
-    } else {
-        eprintln!("perf: numbers from an LTO (release) build, the build perf claims cite");
+        ),
+        _ => eprintln!("perf: numbers from an LTO (release) build, the build perf claims cite"),
     }
     let work = work_dir(a.work_dir);
     std::fs::create_dir_all(&work).map_err(|e| format!("{}: {e}", work.display()))?;
@@ -175,11 +173,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             .collect::<Result<Vec<_>, _>>()?;
         Some(Slean::with_env(&bin, env)?)
     };
-    let jobs = a.jobs.unwrap_or_else(|| {
-        std::thread::available_parallelism()
-            .map(|n| n.get())
-            .unwrap_or(1)
-    });
+    let jobs = AtOnce::of(a.jobs, 512 * slean_oracle::room::MIB);
     let ctx = Ctx::new(work.clone(), jobs, reference, slean, false, true)?;
     let modes = a
         .mode

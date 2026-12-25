@@ -1,10 +1,10 @@
 # slean Release Process
 
-This document defines the repeatable end-to-end process for cutting, verifying, and publishing a `slean` release (`v<lean-version>-slean.<major>.<minor>.<patch>`) across all supported Lean versions and platforms (see `specs/035-release-and-distribution/spec.md` and `specs/036-multi-version-compat/spec.md`).
+How a `slean` release (`v<lean-version>-slean.<major>.<minor>.<patch>`) is cut, checked and published, for all supported Lean versions and platforms (see `specs/035-release-and-distribution/spec.md` and `specs/036-multi-version-compat/spec.md`).
 
 **Versions (spec 035 DEC-18):** releases are continuous. Each train takes the next minor version (`1.8.0`, then `1.9.0`, `1.10.0`) and ships whatever is green on `main` when it is cut. There are no point releases (`1.7.1`): a fix rides the next train, and `cargo xtask release cut` refuses a patch version other than 0.
 
-**Target SLA:** under 2 hours wall time from deciding to cut a release to all 5 Lean versions live on GitHub Releases, with zero release-day surprises.
+**How long it takes:** under two hours from the cut to all Lean versions on GitHub, if every track of Stage 2 begins at the cut. 1.13.0, the first one made as this page says, took four hours and twenty minutes: its archives were made and checked on every platform after two hours, and then it waited for checks that had been started too late (Track E).
 
 ---
 
@@ -18,23 +18,20 @@ A release MUST NEVER be the moment broken stdlib builds, broken Windows compiles
 
 ---
 
-## Stage 1 — Pre-Cut Checklist & Soft Freeze (~15 min)
+## Stage 1 — The Cut
 
-Before triggering any release workflow:
-
-1. **Hold large non-blocker refactors** on `main` until the release SHA is cut (land only release blockers and correctness/safety fixes).
-2. **What has to hold at the commit that is cut:**
-   - `cargo xtask full-check --release` is right on the commit that is cut, on each version's branch: the full check, and the checks that only a release waits for (memcheck, ThreadSanitizer, every call of `Init`, `Std` and `Lean`).
+1. **Each version's commit is fixed,** and nothing gets on it afterwards. A commit that changes costs its version everything that has been made of it. Record the **full 40-character SHA** of each: `git rev-parse`.
+2. **What has to hold at these commits:**
+   - The full check (Track E). For a release, `cargo xtask full-check --release` also runs memcheck, ThreadSanitizer, and every call of `Init`, `Std` and `Lean`.
    - **What users built before is built again (spec 017 FR73):** the commit that is cut has `release X.Y.Z` as the last line of `engines/slean-base/rebuilds.txt` (`release cut` refuses another). A release after any `Soundness-Fix:` or `Correctness-Fix:` has another number than the last one, and so reads another CDN channel, as it does after a bump of `cdn::REVISION`.
    - **An upgrade needs no cleaning (spec 031 FR134):** on each version's branch, with its toolchain and the release before unpacked in `$OLDER`, `cargo xtask lake-upgrade --older "$OLDER" --lean-src <Lean's sources>` finds no difference between a project built by the release before and one built from nothing. What it does find is repaired, or the notes ask for it.
-   - **Fill that channel FIRST (critical):** otherwise everybody who upgrades compiles all of Mathlib. The objects hold what **stock Lean** compiled: in a checkout of each project at its tag, run `lake exe cache get` and then `lake build` with stock Lean, which compiles the few modules that Mathlib's cache lacks. `cargo xtask cdn build` with a toolchain of the cut commit packs them under the release's number (about 3 minutes for Mathlib) and refuses a module that slean compiled, and an object that names a path of the machine. Then `cargo xtask cdn publish --repo vjeux/slean-cdn`, `cargo xtask lake-cdn-check`, and check on a machine without any cache that a new Mathlib project's `lake build` compiles none of Mathlib.
-   - Record the **full 40-character commit SHA** (`git rev-parse origin/main`). Never pass a short SHA to `release.yml` (`actions/checkout@v7` rejects short SHAs).
+   - They are on GitHub: `main` and `lean-<version>` hold them before a draft can name them.
 
 ---
 
-## Stage 2 — Parallel Build & Verification Fan-Out (~90 min Wall)
+## Stage 2 — Side by Side, From the Cut On
 
-Run all four tracks **in parallel** — never wait for one Lean version or track to finish before starting the next.
+Five tracks, all of them started at once. None waits for a whole other one, and no Lean version waits for another: whatever is ready goes to its next step.
 
 ### Track A — Update Non-`main` Lean Version Branches
 
@@ -59,40 +56,19 @@ A large x86-64 Linux machine with the release image (Ubuntu 22.04, `FR28`) makes
    cargo xtask release elsewhere train --tag "$TAG" --from target/out/darwin_aarch64   # (from the machine with `gh`'s login)
    cargo xtask release every-platform --tag "$TAG" --only darwin_aarch64               # (once the counts are in target/out/darwin_aarch64/counts)
    ```
-3. **Each archive is checked on a machine of its platform,** and what was checked is what's attached: with the four platforms' files in one directory, `cargo xtask release elsewhere verify --tag "$TAG" --from DIR` (from the machine with `gh`'s login; `--platforms` for some of them). The verdicts lie beside the archives then, as `release publish --attach` and `--attach-late` want them. `release verify --emulated` is a look beforehand: at Windows' archive in wine, at ARM Linux's where the kernel starts an emulator for its programs.
+3. **Linux's own checks** on that machine, with nothing beside them, while the Mac trains: `release verify`, and the release gate (Stage 3, step 1b). Some of Lean's tests go by time.
+4. **Each archive is checked on a machine of its platform,** and what was checked is what's attached: with the four platforms' files in one directory, `cargo xtask release elsewhere verify --tag "$TAG" --from DIR` (from the machine with `gh`'s login), or with `--platforms windows,linux_aarch64` for the ones that are ready. The verdicts lie beside the archives then, as `release publish --attach` and `--attach-late` want them. Where one platform's archive is wrong, the others' verdicts are there all the same. `release verify --emulated` is a look beforehand: at Windows' archive in wine, at ARM Linux's where the kernel starts an emulator for its programs.
 
-**Before a release, `cargo xtask release every-platform --tag "$TAG" --rehearse`** says for `main` and for each version's branch whether all of that works: it makes every archive (Apple Silicon's without a profile) and checks Windows' in wine. A name of macOS's that is missing in `xtask/data/macos_names.txt`, and a fault that Windows alone has, show there and nowhere else.
+GitHub runs five Macs at a time: the C libraries first, then every version's training, then the checks.
 
-GitHub runs five Macs at a time. So for a release of several Lean versions: the C libraries first, then every version's training, then the checks. Until a release has been made that way from end to end, `release.yml` below is the way back for an archive whose check is red, one platform of one version at a time: GitHub builds it whole then, in 1.5 to 3 hours, and ten such builds would hold up the trainings and the checks.
+**Before the cut, `cargo xtask release every-platform --tag "$TAG" --rehearse`** says for `main` and for each version's branch whether all of that works: it makes every archive (Apple Silicon's without a profile) and checks Windows' in wine. A name of macOS's that is missing in `xtask/data/macos_names.txt`, and a fault that Windows alone has, show there and nowhere else.
 
-`release.yml` is strictly read-only (`permissions: contents: read`): it builds PGO (`linux`, `linux_aarch64`, `darwin_aarch64`) and thin-LTO (`darwin`, `windows`) archives, runs `cargo xtask release verify` on every platform, and uploads verified artifacts without publishing.
-
-Trigger all branches simultaneously via `gh workflow run`:
-
+**If one archive can't be made here,** GitHub builds that one whole, in 1.5 to 3 hours: `release.yml`, strictly read-only (`permissions: contents: read`), which runs `release verify` on it and publishes nothing.
 ```bash
-REL="1.7.0"
-for spec in \
-  "main:4.36.0" \
-  "lean-4.35.0:4.35.0" \
-  "lean-4.37.0:4.37.0" \
-  "lean-4.34.1:4.34.1" \
-  "lean-4.33.1:4.33.1"; do
-  BRANCH="${spec%%:*}"
-  VER="${spec##*:}"
-  SHA="$(git rev-parse "origin/$BRANCH")"
-  gh workflow run release.yml -R vjeux/slean --ref "$BRANCH" \
-    -f tag="v${VER}-slean.${REL}" \
-    -f lean_version="$VER" \
-    -f commit="$SHA" \
-    -f platforms='["linux","linux_aarch64","darwin_aarch64","darwin","windows"]'
-done
+gh workflow run release.yml -R vjeux/slean --ref "$BRANCH" -f tag="$TAG" -f lean_version="$VER" -f commit="$SHA" -f platforms='["windows"]'
+gh api "repos/vjeux/slean/actions/jobs/<job-id>/logs"      # a failed job's log while the run goes on
 ```
-
-- **Inspecting a failed job while the run is still active:** `gh run view <run-id> --log-failed` waits until the entire matrix completes. Always fetch an individual failed job immediately with:
-  ```bash
-  gh api "repos/vjeux/slean/actions/jobs/<job-id>/logs"
-  ```
-- **Wave 1 vs Wave 2 (`spec 035 FR1/FR6`):** Wave 1 (`linux`, `linux_aarch64`, `darwin_aarch64`, `windows`) publishes as soon as all four are green; Intel macOS (`darwin`) may attach late via `cargo xtask release publish --attach-late` if its runner lags.
+It wants the full 40-character SHA. The release can be public without that platform, and `release publish --attach-late` adds it.
 
 ### Track C — The Four Benchmarks, for the README and the Release Image
 
@@ -105,15 +81,29 @@ Every release is measured **before it's published** (`spec 035 FR40`). Start as 
 
 Write down for each: wall time, processor time, the peak `Pss_Anon` and `Pss` of the process tree, whether every module's output is stock Lean's, and what is slower than stock and by how much. Lead with these end-to-end totals, never with a phase or a single file.
 
-### Track D — CDN Packs (`vjeux/slean-cdn`)
+### Track D — Mathlib's Packs for the CDN (`vjeux/slean-cdn`, `spec 035 FR18/FR22/FR23`)
 
-If the number, the pack format or the core changed, build and publish each channel's packs in parallel, from modules that stock Lean compiled (Stage 1, "Fill that channel FIRST"; `spec 035 FR18/FR22/FR23`).
+**Without them everybody who upgrades compiles all of Mathlib.** A release with any `Soundness-Fix:` or `Correctness-Fix:` reads a channel of its own, so nearly every release needs its packs, one for each Lean version. As soon as a version's Linux archive is there:
+
+1. Mathlib at the version's tag, as **stock Lean** compiled it: `lake exe cache get`, then stock Lean's `lake build`, which compiles the few modules that Mathlib's cache lacks. The same directory serves every release of that Lean version.
+2. `cargo xtask cdn build --workspace <mathlib4> --toolchain <the archive, unpacked> --project mathlib@v<lean> --out DIR` (two minutes), with the release's own xtask. It refuses a module that slean compiled, and an object that names a path of the machine.
+3. `cargo xtask cdn publish --mirror DIR ...`, and a new project that requires Mathlib, built with `SLEAN_CDN=file://DIR/<channel>`: nothing of Mathlib may be compiled.
+4. The files go into a draft on the CDN's repository, which becomes public right before the release does (Stage 3, step 2).
+
+### Track E — The Full Check, on the Release's Own Commits (`spec 004 FR82`, `spec 035 FR34`)
+
+`cargo xtask full-check` on each version's release commit, on as many machines as there are, from the cut on: it takes longer than the archives do. **`release publish --finalize` asks for its records,** `target/full-check/<commit>*.json`, and refuses a version of which one check wasn't right or didn't run. So:
+
+- What counts is the record. A check run by hand has none, and a landing's checks (`--landing`) are half of them.
+- The records of several machines lie side by side in that directory, under any names that begin with the commit.
+- **A check that's wrong by what it holds itself,** a number, a list, an expected output, while slean's answer is right, is corrected in a commit right above the release's and runs again there. It counts for the release where Git finds no file changed that an archive is built with; `--finalize` names the check, that commit and the files. That commit has to be on a branch of the repository's, `lean-<version>-slean.<X.Y>` for example, and then goes to `main` as any other.
 
 ---
 
-## Stage 3 — Download, Final Verify & Publish (~15 min)
+## Stage 3 — Publish (~15 min)
 
 Publishing runs only from a maintainer machine via `cargo xtask release publish` (never from GitHub Actions, `spec 035 FR1/FR2`), and only from a gated commit (`spec 035 DEC-19`). `release publish --finalize` refuses a version unless, at its release commit:
+- **every check of the full check was right (`FR34`):** Track E.
 - **the release gate passed (`FR34`) on the Linux archive that the release holds:** the verdict names it by its SHA-256. The gate runs on a large machine of ours, for an archive built there (step 1b), or on GitHub, where the linux job of the `release.yml` run starts `release-gate.yml` (run name `gate <tag> at <commit>`) on its verified archive. The verdict must hold every check: stock Lean's `leanchecker` on the archive's core written as `.olean` files; `oracle soundness-corpus` against stock Lean; `errors-alone`; `own-files-check`; and `oracle lean-tests --strict` in four parts, every item passing or declined for a standing or documented reason.
 - **every soundness fix of main is there (`FR35`):** each commit with a `Soundness-Fix: <id>` trailer, plus the fixes listed in `xtask/src/release_gate.rs`'s `SEEDED`, which landed before the trailer. Cherry-picks keep the trailer. A fix that does not apply to a version is marked on its branch by a commit with `Soundness-Fix-Inapplicable: <id> <why>`; one that applies and is left for the next release by a commit with `Soundness-Fix-Later: <id> <words>`, and the notes have these words. `release cut` refuses the same way before any build starts.
 - **the notes claim only what the commit fixes (`FR36`):** see step 0.
@@ -124,34 +114,41 @@ GitHub runs the release workflows and nothing else (`FR37`): `release cut` dispa
    git log --oneline "v4.36.0-slean.${PREV}..<release commit>"            # main's version
    git log --oneline "v4.34.1-slean.${PREV}..<its release commit>"         # each other version, from its branch
    ```
-   Group the user-visible changes (speed, memory, fixes, new commands, compatibility) as bullets: these become the release's "What's new". An issue the notes name (`#N`) must be fixed at the release's commit (`spec 035 FR36`): a soundness fix it holds (`FR35`), or an issue one of its commits names. Otherwise its line must say the issue is "not fixed in this release"; `release publish` refuses anything else. `release ship --notes FILE` and `release publish --draft --notes FILE` put them in the draft, `release publish --tag TAG --notes FILE` replaces them on a draft or a published release, and `--finalize` refuses to publish a draft without them.
-1. Download verified artifacts for each version's green `release.yml` run:
+   Group the user-visible changes (speed, memory, fixes, new commands, compatibility) as bullets: these become the release's "What's new". An issue the notes name (`#N`) must be fixed at the release's commit (`spec 035 FR36`): a soundness fix it holds (`FR35`), or an issue one of its commits names. Otherwise its line must say the issue is "not fixed in this release"; `release publish` refuses anything else. `release publish --draft --notes FILE` puts them in the draft, `release publish --tag TAG --notes FILE` replaces them on a draft or a published release, and `--finalize` refuses to publish a draft without them.
+1. **A draft for each version, with its files.** Each version is published by the xtask of its own branch: the checks that it asks for are those of its Lean version.
    ```bash
-   gh run download <run-id> -R vjeux/slean -D "target/release-downloads/v${VER}-slean.${REL}"
+   cargo xtask release publish --tag "$TAG" --draft --commit "$SHA" --notes "notes-${VER}.md"
+   cargo xtask release publish --tag "$TAG" --attach DIR/slean-${VER}-slean.${REL}-linux.tar.zst        # and slean-install-linux, and so on for each platform
    ```
-1b. Gate a Linux archive that was built here (`release cut --local-platforms linux`), in a clean checkout of its commit, with stock Lean of its version in `$STOCK`. The checks may run side by side:
+1b. Gate the Linux archive (Track B, step 3), in a clean checkout of its commit, with stock Lean of its version in `$STOCK`. The checks may run side by side, on a machine that does nothing else:
    ```bash
    for check in stock-leanchecker soundness-corpus errors-alone own-files lean-tests; do
      cargo xtask release gate "$ARCHIVE" --checks $check --stock "$STOCK" --out target/slean-gate/$check
    done
    cargo xtask release gate --merge target/slean-gate --tag "$TAG" --commit "$(git rev-parse HEAD)"
    ```
-2. Publish each version with its own notes: `cargo xtask release ship --version ${REL} --leans ${VER} --notes notes-${VER}.md` (or `release publish --draft --notes notes-${VER}.md`, `--attach`, `--finalize`). A Linux archive built and gated here takes `--local DIR --gates target/slean-gate` too, and `--hold` attaches everything but leaves the draft for a last look:
+2. **The CDN's packs become public, then each version,** `main`'s Lean version last:
+   ```bash
+   gh release edit <channel> -R vjeux/slean-cdn --draft=false --latest=false
+   cargo xtask cdn-consumer-check --lean "$VER" --lake <its toolchain>/bin/lake      # a new project over the real CDN
+   cargo xtask release publish --tag "$TAG" --finalize --platforms linux,linux_aarch64,windows,darwin_aarch64,darwin --gate gate.json --dry-run      # then without it
+   ```
    - Mark **only** `main`'s Lean version (`v4.36.0-slean.<X.Y.Z>`) as Latest (`spec 035 FR2`).
    - Tags are immutable: never overwrite or delete a published tag or archive.
-   - Attach the bootstrapper (`slean-install-<platform>`) and combined `SHA256SUMS` alongside each platform's `.tar.zst`.
-   - A `ship` that stopped halfway has published nothing, and it can't be started again, since its draft is there: go on with `release publish --attach` for each file that's missing, then `--finalize`. A file that was uploaded without its checksum in the notes is deleted from the draft first.
+   - The bootstrapper (`slean-install-<platform>`) and the combined `SHA256SUMS` lie beside each platform's `.tar.zst`.
+   - A step that stopped halfway goes on where it was: `--attach` for each file that's missing, then `--finalize`. A file that was uploaded without its checksum in the notes is deleted from the draft first.
+   - A version whose checks aren't through yet follows on its own; the others don't wait for it.
 3. Install it as a user does, from the public pages, in a new home directory: every version with `elan`, and `slean-install` once without `--tag`. With each, build a small project that has a program and a proof by `native_decide`. GitHub answers some requests with 404 for the first two minutes.
    ```bash
    for VER in 4.33.1 4.34.1 4.35.0 4.36.0 4.37.0; do elan toolchain install "vjeux/slean:v${VER}-slean.${REL}"; done
    ```
-4. **Publish the benchmarks (Track C).** `README.md` gets the four numbers and what is slower than stock, and names the new release in its install commands. `lean-bench`'s result files go to `vjeux/lean-bench` as `results/v4.36.0-slean.${REL}/`, as its `results/README.md` says. Lift the soft refactor freeze on `main`.
-5. **Make the release image** (`spec 035 FR40`) from `assets/release-card/card.html`, which holds the last one. Change the version, the times, the speedups and the length of each bar (`--ratio`: slean's seconds / stock's), put the fastest row first, and make sure that the line at the bottom is true of this release. All four benchmarks are on it, also one that got slower. With the font Red Hat Text installed:
+4. **Publish the benchmarks (Track C).** `README.md` gets the four numbers and what is slower than stock, and names the new release in its install commands. `lean-bench`'s result files go to `vjeux/lean-bench` as `results/v4.36.0-slean.${REL}/`, as its `results/README.md` says.
+5. **Make the release image** (`spec 035 FR40`) from `assets/release-card/card.html`, which holds the last one. Change the version, the times, the speedups and the length of each bar (`--ratio`: slean's seconds / stock's), and put the fastest row first. All four benchmarks are on it, also one that got slower. Nothing on it says what every release does anyway. Draw it in a checkout, with the font Red Hat Text installed (the logo is `assets/logo.svg`; a picture that lacks a file says so, and nothing else):
    ```bash
    chrome-headless-shell --window-size=800,450 --force-device-scale-factor=2 \
      --screenshot="slean-${REL}.png" "file://$PWD/assets/release-card/card.html"       # 1600x900
    chrome-headless-shell --window-size=800,450 --force-device-scale-factor=4 \
      --screenshot="slean-${REL}@2x.png" "file://$PWD/assets/release-card/card.html"    # 3200x1800
    ```
-   Look at both pictures, then commit the changed card.
+   Look at both pictures beside the last release's, then commit the changed card.
 6. **A release is finished** when its pages are public with all five platforms and none says any more that something follows, installing it was tried from outside, the README has its numbers, the image is made, and the issues it fixes are answered. Until then it stays on the list of open work.

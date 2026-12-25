@@ -260,7 +260,7 @@ pub fn run(args: &[String]) -> Result<(i32, String), String> {
     // the conflict and decision limits.
     if let Some((secs, _)) = limits[2].2 {
         let t = Terminate(raw);
-        std::thread::spawn(move || {
+        slean_base::thread::spawn(move || {
             let t = t;
             std::thread::sleep(std::time::Duration::from_secs(secs as u64));
             // SAFETY: see `Terminate`.

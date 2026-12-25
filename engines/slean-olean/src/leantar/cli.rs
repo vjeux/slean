@@ -37,7 +37,7 @@ pub fn main(args: Vec<OsString>) -> i32 {
 fn on_big_stack<T: Send + 'static>(f: impl FnOnce() -> T + Send + 'static) -> T {
     // The stack size of the main thread is fixed by the system (`ulimit -s`, or
     // 1 MiB on Windows), so do all the work in a thread of our own.
-    let thread = std::thread::Builder::new()
+    let thread = slean_base::thread::Builder::new()
         .stack_size(STACK_SIZE)
         .spawn(f)
         .unwrap();

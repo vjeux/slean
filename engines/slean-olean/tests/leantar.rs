@@ -100,6 +100,69 @@ fn a_stock_archive_unpacks_as_stock_leantar_unpacks_it() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// spec 004 FR26: a trace that says of its outputs what `leantar` doesn't know is unpacked as stock `leantar` unpacks it, the keys of each
+/// object in its order; with a hash given for one that was packed without, too. And each file is for its user alone, as
+/// stock's. Stock `leantar` is asked.
+#[test]
+fn a_trace_of_other_outputs_unpacks_as_stock_leantar_unpacks_it() {
+    let Some(stock) = slean_test_env::stock_lean() else {
+        return;
+    };
+    let dir = std::env::temp_dir().join(format!("slean-leantar-other-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let trace = r#"{"schemaVersion":"2025-09-10","outputs":{"zz":{"y":1,"x":[{"b":2,"a":3}]},"aa":["b","a"]},"depHash":"00000000000000aa","log":[],"inputs":[["b","2"]]}"#;
+    std::fs::write(dir.join("M.trace"), trace).unwrap();
+    std::fs::write(dir.join("M.olean"), "none").unwrap();
+    let leantar = |args: &[&str], input: &str| {
+        let mut run = std::process::Command::new(stock.join("bin/leantar"));
+        run.args(args).current_dir(&dir);
+        run.stdin(std::process::Stdio::piped());
+        run.stderr(std::process::Stdio::null());
+        let mut run = run.spawn().unwrap();
+        let mut stdin = run.stdin.take().unwrap();
+        std::io::Write::write_all(&mut stdin, input.as_bytes()).unwrap();
+        drop(stdin);
+        assert!(run.wait().unwrap().success(), "stock leantar {args:?}");
+    };
+    for (name, strip, hash) in [("whole", false, None), ("stripped", true, Some(0xab_u64))] {
+        let mut args = vec!["M.ltar", "M.trace", "M.olean"];
+        if strip {
+            args.insert(0, "-s");
+        }
+        leantar(&args, "");
+        let archive = std::fs::read(dir.join("M.ltar")).unwrap();
+        let mut ours = Vec::new();
+        let dirs = std::slice::from_ref(&dir);
+        let files = [String::from("M.olean")];
+        slean_olean::leantar::ltar::pack(dirs, &mut ours, "M.trace", files, !strip, false).unwrap();
+        assert_eq!(ours, archive, "{name}: the archive");
+        let [of_stock, of_ours] = ["stock", "ours"].map(|who| dir.join(format!("{name}-{who}")));
+        for to in [&of_stock, &of_ours] {
+            std::fs::create_dir_all(to).unwrap();
+        }
+        let hash_of = hash.map_or(String::new(), |h| format!(",\"hash\":\"{h:016x}\""));
+        let base = of_stock.to_str().unwrap();
+        let input = format!("[{{\"file\":\"M.ltar\",\"base\":\"{base}\"{hash_of}}}]");
+        leantar(&["-x", "-f", "-j", "-"], &input);
+        let to = std::slice::from_ref(&of_ours);
+        slean_olean::leantar::ltar::unpack(to, Cursor::new(archive), true, hash, false)
+            .unwrap_or_else(|e| panic!("{e}"));
+        for file in ["M.trace", "M.olean"] {
+            let [stock, ours] =
+                [&of_stock, &of_ours].map(|d| std::fs::read_to_string(d.join(file)).unwrap());
+            assert_eq!(ours, stock, "{name}: {file}");
+            #[cfg(unix)]
+            {
+                use std::os::unix::fs::PermissionsExt as _;
+                let mode = |d: &PathBuf| d.join(file).metadata().unwrap().permissions().mode();
+                assert_eq!(mode(&of_ours), mode(&of_stock), "{name}: {file}");
+            }
+        }
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// spec 031 FR132: the trace of a module that a slean built says which, and says so after the archive too, packed
 /// without the hash of what it was built from and unpacked with one, as Lake does; stock Lean's stays without.
 #[test]

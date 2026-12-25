@@ -1,6 +1,7 @@
 //! Running jobs on all cores: the most expensive first, serial jobs after the parallel ones,
 //! with a progress line on stderr.
 
+use crate::room::{self, AtOnce, GIB};
 use std::collections::VecDeque;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Condvar, Mutex};
@@ -13,19 +14,13 @@ pub struct Job<T> {
     /// Runs alone, after every parallel job.
     pub serial: bool,
     /// Takes minutes, in which it mostly waits for processes of its own, and holds memory all the while: as many of
-    /// these run beside the others as the memory has room for ([`long_at_once`]).
+    /// these run beside the others as the memory has room for ([`LONG`]).
     pub long: bool,
 }
 
-/// What one [`Job::long`] holds at most, in GiB: a language server, a worker for each file open in it, and the
-/// commands that run beside them ([`crate::rebuilds`]).
-const LONG_GIB: u64 = 7;
-
-/// How many [`Job::long`] run at once: what fits into three quarters of the memory that's free now.
-fn long_at_once() -> usize {
-    let free = slean_base::mem::available() >> 30;
-    (free * 3 / 4 / LONG_GIB).max(1) as usize
-}
+/// What one [`Job::long`] holds: a language server, a worker for each file open in it, and the commands that run beside them
+/// ([`crate::rebuilds`]). (Measured: the largest up to 7 GiB, eight of the largest together 51, all 53 together 105 to 150.)
+const LONG: u64 = 6 * GIB;
 
 /// The jobs that haven't begun, by their places in the input, and how many long ones run.
 struct Waiting {
@@ -44,12 +39,12 @@ impl Drop for Place<'_> {
     }
 }
 
-/// Runs `f` on every job with `threads` threads, the long ones on threads beside these, and returns the results in the
+/// Runs `f` on every job, `at_once` of them side by side, the long ones beside these, and returns the results in the
 /// order of the input. `label` names the work in the progress lines.
 pub fn run<T: Sync, R: Send>(
     label: &str,
     jobs_in: Vec<Job<T>>,
-    threads: usize,
+    at_once: AtOnce,
     f: impl Fn(&T) -> R + Sync,
 ) -> Vec<R> {
     let n = jobs_in.len();
@@ -78,8 +73,11 @@ pub fn run<T: Sync, R: Send>(
     };
     let (long, short): (VecDeque<usize>, VecDeque<usize>) =
         order.iter().partition(|&&i| jobs_in[i].long);
-    let most = long_at_once().min(long.len());
-    let threads = threads.max(1).min(short.len()) + most;
+    // (the long ones first: the short ones get the rest)
+    let long_room = (!long.is_empty()).then(|| room::take(LONG, long.len()));
+    let most = long_room.as_ref().map_or(0, |r| r.at_once);
+    let short_room = at_once.now(short.len());
+    let threads = short_room.at_once.min(short.len()) + most;
     let waiting = Mutex::new(Waiting {
         long,
         short,
@@ -104,7 +102,7 @@ pub fn run<T: Sync, R: Send>(
             w = ended.wait(w).unwrap();
         }
     };
-    std::thread::scope(|s| {
+    slean_base::sync::scope(|s| {
         for _ in 0..threads {
             s.spawn(|| {
                 while let Some(i) = next() {
@@ -148,7 +146,7 @@ mod tests {
                 long: i % 9 == 0,
             })
             .collect();
-        let r = run("test", jobs, 8, |&i| i * 2);
+        let r = run("test", jobs, AtOnce::Asked(8), |&i| i * 2);
         assert_eq!(r, (0..100).map(|i| i * 2).collect::<Vec<_>>());
     }
 }

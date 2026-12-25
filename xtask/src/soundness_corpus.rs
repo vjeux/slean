@@ -36,6 +36,7 @@ struct LeanDirectives {
     by_definition_before: Option<(u32, u32, u32)>,
     repeat: usize,
     skip_leanchecker: bool,
+    strict_refuses: bool,
 }
 
 #[derive(Deserialize)]
@@ -145,6 +146,8 @@ fn parse_directives(src: &str) -> LeanDirectives {
             }
         } else if body == "skip-leanchecker" {
             d.skip_leanchecker = true;
+        } else if body.starts_with("strict-refuses:") {
+            d.strict_refuses = true;
         } else if let Some(v) = body.strip_prefix("by-definition-before:") {
             let v = slean_oracle::corpora::derived::version(v.trim());
             d.by_definition_before = v.map(|(v, _)| v);
@@ -324,12 +327,15 @@ pub(crate) fn run_ended(spec: Spec, log: &Path) -> Result<(i32, String), String>
     }
 }
 
-/// `program`, a tool of a toolchain, in the directory `cwd`, as a user starts it.
+/// `program`, a tool of a toolchain, in the directory `cwd`, as a user starts it, but for a panic's backtrace: that is the native stack, which
+/// no comparison reads. A file with 1,400 panics took stock Lean up to ten minutes, most of it to find the names of those functions, and a
+/// second without them.
 fn tool(program: &Path, cwd: &Path) -> Spec {
     let bin = program.parent().unwrap_or(Path::new("."));
     let others = std::env::var("PATH").unwrap_or_default();
     clean_env(Spec::new(program, cwd))
         .env("PATH", format!("{}:{others}", bin.display()))
+        .env("LEAN_BACKTRACE", "0")
         .timeout(RUN_TIMEOUT)
 }
 
@@ -348,11 +354,8 @@ fn run_lean(
     };
     let copy = work.join("files");
     crate::util::copy_tree(dir, &copy)?;
-    // (a panic's backtrace is the native stack, which no comparison reads. A file with 1,400 panics took stock Lean up to ten
-    // minutes, most of it to find the names of those functions, and a second without them.)
     let mut spec = tool(lean, &copy)
         .arg(name)
-        .env("LEAN_BACKTRACE", "0")
         .env("XDG_CACHE_HOME", work.join("cache"));
     for (k, v) in extra_env {
         spec = spec.env(k, v);
@@ -382,28 +385,29 @@ pub(crate) fn two_verdicts(output: &str) -> Option<String> {
         .map(|l| l.trim().to_string())
 }
 
-/// Compiles `file` with `slean -R <root> -o <olean>` and verifies the emitted `.olean` with
-/// official stock `leanchecker`.
-fn verify_olean_with_stock_leanchecker(
-    slean: &ToolchainBins,
+/// What official stock `leanchecker` says against the module that `lean -o` of the toolchain `by` writes of `file`: nothing where it
+/// accepts it.
+fn refused_by_stock_leanchecker(
+    by: &ToolchainBins,
     stock: &ToolchainBins,
     file: &Path,
     tmp_dir: &Path,
     mod_name: &str,
-) -> Result<(), String> {
+) -> Result<Option<String>, String> {
     let copy_dir = tmp_dir.join(format!("lc_{mod_name}"));
     let _ = std::fs::remove_dir_all(&copy_dir);
     std::fs::create_dir_all(&copy_dir).map_err(|e| e.to_string())?;
     let src_copy = copy_dir.join(format!("{mod_name}.lean"));
     std::fs::copy(file, &src_copy).map_err(|e| format!("copy {}: {e}", file.display()))?;
     let olean = copy_dir.join(format!("{mod_name}.olean"));
-    let build = tool(&slean.lean, &copy_dir)
+    let build = tool(&by.lean, &copy_dir)
         .args(["-R".as_ref(), copy_dir.as_os_str(), "-o".as_ref()])
         .args([&olean, &src_copy])
         .env("XDG_CACHE_HOME", copy_dir.join("xdg"));
     let (code, said) = run_ended(build, &copy_dir.join("build"))?;
     if code != 0 {
-        return Err(format!("slean -o exited {code}: {said}"));
+        let lean = by.lean.display();
+        return Err(format!("{lean} -o exited {code}: {said}"));
     }
     let mut lean_path = copy_dir.display().to_string();
     if let Some(lib) = &stock.lib_dir {
@@ -415,12 +419,29 @@ fn verify_olean_with_stock_leanchecker(
         .env("LEAN_PATH", lean_path);
     let (code, said) = run_ended(check, &copy_dir.join("check"))?;
     let _ = std::fs::remove_dir_all(&copy_dir);
-    if code != 0 {
+    Ok((code != 0).then(|| format!("exit {code}: {said}")))
+}
+
+/// Whether official stock `leanchecker` accepts stock Lean's module of `file`. It has to say the same of slean's, word for word: a
+/// theorem that the kernel was told not to check is refused in both.
+fn accepted_by_stock_leanchecker(
+    slean: &ToolchainBins,
+    stock: &ToolchainBins,
+    file: &Path,
+    tmp_dir: &Path,
+    mod_name: &str,
+) -> Result<bool, String> {
+    let of = |by| refused_by_stock_leanchecker(by, stock, file, tmp_dir, mod_name);
+    let (ours, stocks) = (of(slean)?, of(stock)?);
+    if ours != stocks {
+        let said = |r: Option<String>| r.unwrap_or_else(|| "nothing against it".to_string());
         return Err(format!(
-            "official stock leanchecker rejected slean's .olean (exit {code}): {said}"
+            "official stock leanchecker says of slean's .olean: {}\nand of stock Lean's: {}",
+            said(ours),
+            said(stocks)
         ));
     }
-    Ok(())
+    Ok(stocks.is_none())
 }
 
 /// Stock Lean's run of the case `file`: its exit code and output. One that runs into its own heartbeat limit is no verdict on slean
@@ -452,7 +473,7 @@ fn verify_lean_case(
     file: &Path,
     tmp_root: &Path,
     force_repeat: Option<usize>,
-) -> Result<bool, CaseFailure> {
+) -> Result<Option<StocksAnswer>, CaseFailure> {
     // The file's path in the repository (unique across the suite's directories: spec 040 FR92),
     // else its name.
     let name = file
@@ -470,7 +491,7 @@ fn verify_lean_case(
     if let Some(min_v) = dir.min_lean
         && stock_ver < min_v
     {
-        return Ok(false);
+        return Ok(None);
     }
 
     let case_tmp = tmp_root.join(format!("lean_{}", name.replace(['/', '\\'], "_")));
@@ -485,10 +506,11 @@ fn verify_lean_case(
         Some(_) => Some(written_answer(file).map_err(failed)?),
         None => None,
     };
-    let (stock_code, stock_out) = match (dir.by_definition_before, written) {
-        // (this stock Lean gives another value than the definition of a function that the case calls)
-        (Some(v), Some(written)) if stock_ver < v => written,
-        (_, written) => {
+    // (this stock Lean gives another value than the definition of a function that the case calls)
+    let by_definition = dir.by_definition_before.is_some_and(|v| stock_ver < v);
+    let (stock_code, stock_out) = match written {
+        Some(written) if by_definition => written,
+        written => {
             let ran = run_stock(stock, file, &case_tmp).map_err(failed)?;
             if let Some((code, said)) = written
                 && !(code == ran.0 && slean_oracle::normalize::same_output(&said, &ran.1))
@@ -568,22 +590,195 @@ fn verify_lean_case(
         verify_program(&slean.lean, file, &work, &stock_out).map_err(failed)?;
     }
 
+    let mut checked = true;
     if stock_code == 0 && !dir.skip_leanchecker {
         let stem = file
             .file_stem()
             .and_then(|s| s.to_str())
             .unwrap_or("Mod")
             .replace('-', "_");
-        verify_olean_with_stock_leanchecker(slean, stock, file, &case_tmp, &stem).map_err(
-            |reason| CaseFailure {
-                name: name.clone(),
-                reason,
-            },
-        )?;
+        checked = if by_definition {
+            // (of what this stock Lean compiles otherwise than its definitions say, it writes no module, or one that says something else)
+            let refused = refused_by_stock_leanchecker(slean, stock, file, &case_tmp, &stem);
+            match refused.map_err(&failed)? {
+                Some(said) => {
+                    return Err(failed(format!(
+                        "official stock leanchecker refuses slean's .olean: {said}"
+                    )));
+                }
+                None => true,
+            }
+        } else {
+            accepted_by_stock_leanchecker(slean, stock, file, &case_tmp, &stem).map_err(&failed)?
+        };
     }
 
     let _ = std::fs::remove_dir_all(&case_tmp);
-    Ok(true)
+    Ok(Some(StocksAnswer {
+        code: stock_code,
+        said: stock_out,
+        checked,
+    }))
+}
+
+/// What stock Lean says of a case.
+struct StocksAnswer {
+    code: i32,
+    said: String,
+    /// Its `leanchecker` accepts the module, or wasn't asked (a case that `lean` refuses, and `skip-leanchecker`).
+    checked: bool,
+}
+
+/// Whether stock Lean and its `leanchecker` accept a case whose proofs rest on no axiom but Lean's three, by its `#print axioms` lines.
+fn proves_all_it_says(of: &StocksAnswer) -> bool {
+    let said = &of.said;
+    const LEANS: [&str; 3] = ["propext", "Classical.choice", "Quot.sound"];
+    let sorry = said
+        .lines()
+        .filter_map(|l| l.split_once("warning: "))
+        .any(|(_, text)| crate::snapshot::uses_sorry_warning(text));
+    let mut named = named_axioms(said).into_iter();
+    of.code == 0 && of.checked && !sorry && named.all(|a| LEANS.contains(&a.as_str()))
+}
+
+/// The axioms that the `#print axioms` lines of `said` name.
+fn named_axioms(said: &str) -> Vec<String> {
+    let mut named = Vec::new();
+    for line in extract_axiom_lines(said) {
+        if let Some((_, axioms)) = line.split_once(" depends on axioms: [") {
+            let axioms = axioms.trim_end_matches(']').split(", ");
+            named.extend(axioms.map(str::to_string));
+        }
+    }
+    named
+}
+
+/// By which words a proof can rest on more than Lean's three axioms, or on nothing, and what an axiom that a line names has in its name where
+/// one does (`None`: no axiom comes of it).
+const RESTS_ON_MORE: [(&str, Option<&str>); 12] = [
+    ("native_decide", Some("native")),
+    ("+native", Some("native")),
+    ("bv_decide", Some("native")),
+    ("ofReduceBool", Some("ofReduceBool")),
+    ("ofReduceNat", Some("ofReduceNat")),
+    ("reduceBool", Some("ofReduceBool")),
+    ("reduceNat", Some("ofReduceNat")),
+    ("lcProof", Some("lcProof")),
+    ("sorry", Some("sorry")),
+    ("admit", Some("sorry")),
+    ("skipKernelTC", None),
+    ("addDeclWithoutChecking", None),
+];
+
+/// The first line of the case `code` by which a proof can rest on more than Lean's three axioms, or on nothing ([`RESTS_ON_MORE`]), if stock
+/// Lean accepts it and neither what it and its `leanchecker` say nor the case's header tells of it.
+fn says_nothing_of<'a>(code: &'a str, of: &StocksAnswer) -> Option<&'a str> {
+    if of.code != 0 || !of.checked || parse_directives(code).strict_refuses {
+        return None;
+    }
+    let mut named = named_axioms(&of.said);
+    named.extend(of.said.contains("sorry").then(|| "sorry".to_string()));
+    let is_named = |name: &str| {
+        let name = name.split(".{").next().unwrap_or_default();
+        named.iter().any(|a| match a.strip_suffix(name) {
+            Some(before) => before.is_empty() || before.ends_with('.'),
+            None => false,
+        })
+    };
+    let is_told = |of: &Option<&str>| of.is_some_and(|n| named.iter().any(|a| a.contains(n)));
+    let untold = |l: &str| {
+        let mut words = l.split_whitespace();
+        let axiom = words.any(|w| w == "axiom") && !words.next().is_some_and(is_named);
+        let mut more = RESTS_ON_MORE.iter();
+        axiom || more.any(|(word, of)| l.contains(word) && !is_told(of))
+    };
+    let mut lines = code.lines().map(str::trim);
+    lines.find(|l| !l.starts_with("--") && untold(l))
+}
+
+/// The first error that stock Lean's output has, or its first line where the process ended otherwise.
+fn first_error(said: &str) -> Option<&str> {
+    let error = |l: &str| {
+        let at = l.find(": error: ").map(|i| i + 9);
+        // (`error(lean.unknownIdentifier): …`)
+        let named = || {
+            l.find(": error(")
+                .and_then(|i| Some(i + l[i..].find("): ")? + 3))
+        };
+        at.or_else(named)
+    };
+    let mut lines = said.lines();
+    let first = lines.find_map(|l| Some(l[error(l)?..].trim()));
+    first.or_else(|| said.lines().map(str::trim).find(|l| !l.is_empty()))
+}
+
+/// spec 040 FR124: `cases`, each with stock Lean's answer, all in one `verify-batch --strict`, in a copy of their directory, and once more in
+/// the other order: each is `ok` exactly where stock Lean and its `leanchecker` accept it and its proofs rest on no axiom but Lean's
+/// three, but for one whose header says that it is refused. One that stock Lean refuses is refused for the same.
+fn verify_in_one_batch(
+    slean: &ToolchainBins,
+    cases: &[(&PathBuf, &StocksAnswer)],
+    tmp_root: &Path,
+) -> Result<Vec<CaseFailure>, String> {
+    let Some(dir) = cases.first().and_then(|(f, _)| f.parent()) else {
+        return Ok(Vec::new());
+    };
+    let work = tmp_root.join("one_batch");
+    crate::util::copy_tree(dir, &work)?;
+    let mut files = Vec::new();
+    for (f, _) in cases {
+        let name = f.file_name().unwrap_or_default().to_string_lossy();
+        let code = std::fs::read_to_string(f).map_err(|e| format!("{}: {e}", f.display()))?;
+        files.push((name.into_owned(), code));
+    }
+    let mut answers: Vec<&StocksAnswer> = cases.iter().map(|(_, stocks)| *stocks).collect();
+    let mut apart = Vec::new();
+    for ((name, code), stocks) in files.iter().zip(&answers) {
+        if let Some(line) = says_nothing_of(code, stocks) {
+            apart.push(CaseFailure {
+                name: name.clone(),
+                reason: format!(
+                    "stock Lean accepts it, and nothing tells what comes of its line `{line}`: ask for it (`#print axioms`), or say in \
+                     the header what is wrong that nobody can ask (`-- strict-refuses: why`)"
+                ),
+            });
+        }
+    }
+    for order in ["", ", the files backward"] {
+        let (said, _, log) =
+            crate::verify_batch::run_batch(&slean.lean, &work, &files, &["--strict"], None)?;
+        if said.len() != files.len() {
+            return Err(format!(
+                "verify-batch --strict answered {} of {} files: {log}",
+                said.len(),
+                files.len()
+            ));
+        }
+        for ((stocks, (name, code)), said) in answers.iter().zip(&files).zip(&said) {
+            let want = proves_all_it_says(stocks) && !parse_directives(code).strict_refuses;
+            let why = first_error(&stocks.said).filter(|_| stocks.code != 0);
+            let texts = said["messages"].as_array().into_iter().flatten();
+            let mut texts = texts.filter_map(|m| m["text"].as_str());
+            let same = why.is_none_or(|w| texts.any(|t| t.contains(w)));
+            if said["id"] != name.as_str() || said["ok"] != want || !same {
+                let axioms = extract_axiom_lines(&stocks.said);
+                let said: String = said.to_string().chars().take(900).collect();
+                apart.push(CaseFailure {
+                    name: format!("{name}, by verify-batch --strict{order}"),
+                    reason: format!(
+                        "`ok` has to be {want}: stock Lean's exit code is {} ({}), its `leanchecker` {} the module, and its `#print axioms` \
+                         lines say {axioms:?}. (A case that rests on another axiom than Lean's three prints it.) It says {said}",
+                        stocks.code,
+                        why.unwrap_or("no error"),
+                        if stocks.checked { "accepts" } else { "refuses" },
+                    ),
+                });
+            }
+        }
+        files.reverse();
+        answers.reverse();
+    }
+    Ok(apart)
 }
 
 /// The exports of the corpus that stock Lean's `leanchecker` judges otherwise than slean's, and the section of
@@ -753,10 +948,6 @@ pub fn run_ir_ownership(stock: Option<&Path>, allow_other: bool) -> Result<(), S
     crate::ir_ownership::run(&dir)
 }
 
-fn matches_filters(name: &str, filters: &[String]) -> bool {
-    filters.is_empty() || filters.iter().any(|f| name.contains(f.as_str()))
-}
-
 /// spec 040 FR92: the `.lean` files of slean-tests' adversarial suite, `tests/lean/adversarial/`
 /// and its subsystems' directories, sorted.
 fn adversarial_files(root: &Path) -> Result<Vec<PathBuf>, String> {
@@ -787,7 +978,7 @@ pub fn run_corpus(
     stock_arg: Option<&Path>,
     allow_other_reference: bool,
     jobs: Option<usize>,
-    filters: &[String],
+    of: &slean_oracle::corpora::Options,
 ) -> Result<(), String> {
     let t0 = Instant::now();
     let (slean, stock, stock_ver) = resolve_pair(slean_arg, stock_arg, allow_other_reference)?;
@@ -805,12 +996,8 @@ pub fn run_corpus(
     let _ = std::fs::remove_dir_all(&tmp_root);
     std::fs::create_dir_all(&tmp_root).map_err(|e| e.to_string())?;
 
-    let threads = jobs.unwrap_or_else(|| {
-        std::thread::available_parallelism()
-            .map(|n| n.get())
-            .unwrap_or(4)
-            .min(16)
-    });
+    let room = || slean_oracle::room::at_once(slean_oracle::room::GIB, 16);
+    let threads = jobs.unwrap_or_else(room);
     let pool = rayon::ThreadPoolBuilder::new()
         .num_threads(threads)
         .build()
@@ -823,25 +1010,29 @@ pub fn run_corpus(
         .filter(|p| p.extension().and_then(|s| s.to_str()) == Some("lean"))
         .filter(|p| {
             let n = p.file_name().and_then(|s| s.to_str()).unwrap_or("");
-            matches_filters(n, filters)
+            of.selects(n)
         })
         .collect();
     // spec 040 FR92: and slean-tests' adversarial suite (tests/lean/adversarial/<subsystem>/),
     // so official stock `leanchecker` replays slean's `.olean` of each file stock Lean accepts.
-    lean_files.extend(adversarial_files(&root)?.into_iter().filter(|p| {
-        matches_filters(
-            &p.strip_prefix(&root).unwrap_or(p).display().to_string(),
-            filters,
-        )
-    }));
+    lean_files.extend(
+        adversarial_files(&root)?
+            .into_iter()
+            .filter(|p| of.selects(&p.strip_prefix(&root).unwrap_or(p).display().to_string())),
+    );
     lean_files.sort();
 
-    let lean_results: Vec<Result<bool, CaseFailure>> = pool.install(|| {
+    let lean_results: Vec<Result<Option<StocksAnswer>, CaseFailure>> = pool.install(|| {
         lean_files
             .par_iter()
             .map(|f| verify_lean_case(&slean, &stock, stock_ver, f, &tmp_root, None))
             .collect()
     });
+
+    let own = lean_files.iter().zip(&lean_results);
+    let own = own.filter(|(f, _)| f.parent() == Some(corpus_dir.join("lean").as_path()));
+    let own = own.filter_map(|(f, r)| Some((f, r.as_ref().ok()?.as_ref()?)));
+    let in_one_batch = verify_in_one_batch(&slean, &own.collect::<Vec<_>>(), &tmp_root)?;
 
     // --- Phase 2: .ndjson export path (117 conformance vectors + custom bad_*.ndjson) ---
     let ndjson_dir = corpus_dir.join("ndjson");
@@ -863,7 +1054,7 @@ pub fn run_corpus(
         let manifest: ConformanceManifest = serde_json::from_str(&manifest_text)
             .map_err(|e| format!("parse conformance manifest.json: {e}"))?;
         for entry in manifest.tests {
-            if matches_filters(&entry.id, filters) {
+            if of.selects(&entry.id) {
                 ndjson_cases.push((
                     entry.id,
                     unpack_dir.join(&entry.path),
@@ -885,7 +1076,7 @@ pub fn run_corpus(
                 .and_then(|s| s.to_str())
                 .unwrap_or("ndjson")
                 .to_string();
-            if matches_filters(&id, filters) {
+            if of.selects(&id) {
                 let expect_accept = !id.starts_with("bad_");
                 ndjson_cases.push((id, p, expect_accept));
             }
@@ -896,12 +1087,11 @@ pub fn run_corpus(
     let packages: Vec<PathBuf> = crate::soundness_packages::package_dirs(&corpus_dir)
         .into_iter()
         .filter(|p| {
-            matches_filters(
+            of.selects(
                 &p.strip_prefix(&corpus_dir)
                     .unwrap_or(p)
                     .display()
                     .to_string(),
-                filters,
             )
         })
         .collect();
@@ -934,13 +1124,13 @@ pub fn run_corpus(
 
     let _ = std::fs::remove_dir_all(&tmp_root);
 
-    let mut failures: Vec<CaseFailure> = Vec::new();
+    let mut failures = in_one_batch;
     let mut lean_ran = 0usize;
     let mut lean_skipped = 0usize;
     for r in lean_results {
         match r {
-            Ok(true) => lean_ran += 1,
-            Ok(false) => lean_skipped += 1,
+            Ok(Some(_)) => lean_ran += 1,
+            Ok(None) => lean_skipped += 1,
             Err(f) => failures.push(f),
         }
     }
@@ -1128,18 +1318,14 @@ pub fn run_fuzz(
         generated.push((format!("univ_r{r}"), p, 1));
     }
 
-    let threads = jobs.unwrap_or_else(|| {
-        std::thread::available_parallelism()
-            .map(|n| n.get())
-            .unwrap_or(4)
-            .min(16)
-    });
+    let room = || slean_oracle::room::at_once(slean_oracle::room::GIB, 16);
+    let threads = jobs.unwrap_or_else(room);
     let pool = rayon::ThreadPoolBuilder::new()
         .num_threads(threads)
         .build()
         .map_err(|e| format!("rayon pool: {e}"))?;
 
-    let results: Vec<Result<bool, CaseFailure>> = pool.install(|| {
+    let results: Vec<Result<Option<StocksAnswer>, CaseFailure>> = pool.install(|| {
         generated
             .par_iter()
             .enumerate()
@@ -1321,6 +1507,99 @@ mod tests {
         }
     }
 
+    /// spec 040 FR124: what stock Lean says of a case tells whether its proofs rest on Lean's three axioms alone.
+    #[test]
+    fn what_stock_lean_says_tells_what_strict_has_to_say() {
+        let answer = |code, said: &str, checked| StocksAnswer {
+            code,
+            said: said.to_string(),
+            checked,
+        };
+        let of = |code: i32, said: &str| proves_all_it_says(&answer(code, said, true));
+        assert!(of(0, ""));
+        assert!(of(
+            0,
+            "'t' depends on axioms: [propext, Classical.choice, Quot.sound]\n'u' does not depend on any axioms\n"
+        ));
+        assert!(!of(1, ""), "refused");
+        assert!(!proves_all_it_says(&answer(0, "", false)), "by leanchecker");
+        assert!(!of(
+            0,
+            "'t' depends on axioms: [propext, t._native.native_decide.ax_1]\n"
+        ));
+        assert!(!of(0, "a.lean:1:0: warning: declaration uses `sorry`\n"));
+        // a case that doesn't say what it rests on, though it may rest on more
+        fn silent(code: &str, exit: i32, said: &str) -> bool {
+            let of = StocksAnswer {
+                code: exit,
+                said: said.to_string(),
+                checked: true,
+            };
+            says_nothing_of(code, &of).is_some()
+        }
+        let own = "axiom a : False\nexample : False := a\n";
+        assert!(silent(own, 0, ""));
+        assert!(
+            silent(own, 0, "'t' does not depend on any axioms\n"),
+            "of another"
+        );
+        assert!(!silent(own, 1, "a.lean:1:0: error: no\n"), "refused");
+        assert!(!silent(&format!("-- strict-refuses: a\n{own}"), 0, ""));
+        for said in [
+            "'t' depends on axioms: [a]\n",
+            "'t' depends on axioms: [N.a]\n",
+        ] {
+            assert!(!silent(own, 0, said));
+        }
+        for own in [
+            "private axiom b",
+            "@[simp] axiom b",
+            "open N in axiom b.{u}",
+        ] {
+            let code = format!("{own} : False\n");
+            assert!(silent(&code, 0, "'t' depends on axioms: [a]\n"), "{own}");
+            assert!(
+                !silent(&code, 0, "'t' depends on axioms: [a, b]\n"),
+                "{own}"
+            );
+        }
+        assert!(!silent(
+            "-- axiom c\n#print axioms t\n#eval \"an axiom: c\"\n",
+            0,
+            ""
+        ));
+        assert!(silent("example : p := by native_decide\n", 0, ""));
+        for (how, axiom) in [
+            ("native_decide", "t._native.native_decide.ax_1"),
+            ("decide +native", "t._native.native_decide.ax_1"),
+            ("bv_decide", "t._native.bv_decide.ax_3"),
+            ("exact Lean.ofReduceBool _ _ rfl", "Lean.ofReduceBool"),
+            ("admit", "sorryAx"),
+        ] {
+            let code = format!("theorem t : p := by {how}\n");
+            assert!(silent(&code, 0, "'u' does not depend on any axioms\n"));
+            let said = format!("'t' depends on axioms: [{axiom}]\n");
+            assert!(!silent(&code, 0, &said), "{how}");
+        }
+        let unchecked = "set_option debug.skipKernelTC true in\n";
+        assert!(silent(unchecked, 0, ""));
+        assert_eq!(says_nothing_of(unchecked, &answer(0, "", false)), None);
+        // what it refuses it refuses for the same as stock Lean
+        assert_eq!(
+            first_error("a.lean:1:0: warning: w\na.lean:2:0: error: e: f\n g\n"),
+            Some("e: f")
+        );
+        assert_eq!(
+            first_error("a.lean:2:0: error(lean.x): Unknown `y`\n"),
+            Some("Unknown `y`")
+        );
+        assert_eq!(
+            first_error("\nINTERNAL PANIC: out of memory\n"),
+            Some("INTERNAL PANIC: out of memory")
+        );
+        assert!(of(0, "a.lean:1:0: warning: unused variable `sorry_not`\n"));
+    }
+
     /// spec 014 FR20: header directive parsing, Lean version detection, and `#print axioms`
     /// extraction used by the adversarial soundness corpus gate.
     #[test]
@@ -1340,7 +1619,7 @@ mod tests {
             Some((4, 37, 0))
         );
         let d = parse_directives(
-            "-- min-lean: 4.37.0\n-- repeat: 6\n-- skip-leanchecker\n-- by-definition-before: 4.38.0 (why)\ntheorem x : True := trivial\n",
+            "-- min-lean: 4.37.0\n-- repeat: 6\n-- skip-leanchecker\n-- by-definition-before: 4.38.0 (why)\n-- strict-refuses: why\ntheorem x : True := trivial\n",
         );
         assert_eq!(
             d,
@@ -1349,6 +1628,7 @@ mod tests {
                 by_definition_before: Some((4, 38, 0)),
                 repeat: 6,
                 skip_leanchecker: true,
+                strict_refuses: true,
             }
         );
         let ax = extract_axiom_lines(

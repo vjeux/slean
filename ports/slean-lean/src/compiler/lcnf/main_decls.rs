@@ -482,19 +482,13 @@ fn with_at_least_max_rec_depth<R>(
 ) -> R {
     use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
     let ctx = m.inner().ctx().clone();
-    let cur = ctx
-        .to_cold()
-        .max_rec_depth()
-        .to_u64()
-        .map_or(usize::MAX, |n| n as usize);
-    // a `maxRecDepth` of 0 (no limit) stays 0, and one already at least `max` stays as it is
-    if cur == 0 || max <= cur {
+    let cur = ctx.to_cold().max_rec_depth().clone();
+    let max = lean_obj::Nat::small(max);
+    // (a `maxRecDepth` of 0, no limit, stays 0, and one that's at least `max` already stays as it is)
+    if cur.is_zero() || max <= cur {
         return x(m);
     }
-    let cold = ctx
-        .to_cold()
-        .clone()
-        .with_max_rec_depth(lean_obj::Nat::from_u64(max as u64));
+    let cold = ctx.to_cold().clone().with_max_rec_depth(max);
     let ctx = ctx.with_to_cold(cold);
     let mut m2 = m.map_inner(|core| core.reborrow_with_ctx(&ctx));
     x(&mut m2)

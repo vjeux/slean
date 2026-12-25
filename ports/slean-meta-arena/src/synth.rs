@@ -26,7 +26,7 @@ use slean_kernel::level::LevelOps as _;
 use slean_kernel::walk;
 use slean_term::TermsMut as _;
 use slean_term::{
-    BinderInfo, ExprId, ExprNode, ExprView, FVarId, LevelId, LevelView, NameId, NatValue,
+    BinderInfo, ExprId, ExprNode, ExprView, FVarId, LevelId, LevelView, NameId, NatValue, Natural,
     Terms as _,
 };
 
@@ -63,7 +63,7 @@ pub struct InstanceEntry {
     /// `priority`
     pub priority: crate::Priority,
     /// `synthOrder`
-    pub synth_order: std::rc::Rc<[u32]>,
+    pub synth_order: std::rc::Rc<[usize]>,
 }
 
 /// `Instance`: a candidate and the order in which its instance-implicit arguments are
@@ -73,7 +73,7 @@ pub struct Instance {
     /// The candidate ([`Instance::make`]).
     pub val: InstanceVal,
     /// `synthOrder`
-    pub synth_order: std::rc::Rc<[u32]>,
+    pub synth_order: std::rc::Rc<[usize]>,
 }
 
 /// A candidate of `getInstances`.
@@ -204,10 +204,10 @@ pub trait SynthHost: ArenaCtx {
 
     /// `getOutLevelParamPositions? env c`: the universe parameters of class `c` that only output
     /// parameters use.
-    fn out_level_param_positions(chk: &mut Checker<'_, Self>, c: NameId) -> Option<Vec<u32>>;
+    fn out_level_param_positions(chk: &mut Checker<'_, Self>, c: NameId) -> Option<Vec<usize>>;
 
     /// `synthInstance.maxSize`: a nested resolution's `maxResultSize`.
-    fn max_result_size(chk: &mut Checker<'_, Self>) -> usize;
+    fn max_result_size(chk: &mut Checker<'_, Self>) -> Natural;
 
     /// Records a tried global instance declaration when `diagnostics` is enabled.
     fn record_instance(_chk: &mut Checker<'_, Self>, _name: NameId) {}
@@ -270,7 +270,7 @@ fn snapshot<C: ArenaCtx>(chk: &mut Checker<'_, C>) -> Snap {
 fn mk_fresh_expr_mvar<C: ArenaCtx>(chk: &mut Checker<'_, C>, ty: ExprId, lctx: Lctx) -> ExprId {
     chk.ctx
         .mctx_mut()
-        .mk_fresh_aux_mvar(&mut chk.st, ty, lctx, 0)
+        .mk_fresh_aux_mvar(&mut chk.st, ty, lctx, Natural::ZERO)
 }
 
 /// `mkFreshLevelMVar`
@@ -1241,7 +1241,7 @@ fn instances_of<C: SynthHost>(
                         .local_decl(x)
                         .is_some_and(|d| d.bi == BinderInfo::InstImplicit)
                     {
-                        order.push(i as u32);
+                        order.push(i);
                     }
                 }
                 Ok(order.into())
@@ -1441,7 +1441,10 @@ fn get_subgoals<C: SynthHost>(
     let subgoals = inst
         .synth_order
         .iter()
-        .map(|&i| mvars[i as usize])
+        .map(|&i| {
+            let m = mvars.get(i).copied();
+            m.unwrap_or_else(|| C::out_of_bounds(chk))
+        })
         .collect();
     Ok((subgoals, inst_val, inst_type_body))
 }
@@ -1520,7 +1523,8 @@ struct ConsumerNode {
     mctx: Snap,
     /// `subgoals : List Expr`, first first.
     subgoals: Vec<ExprId>,
-    size: usize,
+    /// (It doubles where an instance uses one answer twice.)
+    size: Natural,
 }
 
 #[derive(Clone)]
@@ -1533,7 +1537,7 @@ enum Waiter {
 struct Answer {
     result: AbstractResult,
     result_type: ExprId,
-    size: usize,
+    size: Natural,
 }
 
 struct TableEntry {
@@ -1543,7 +1547,7 @@ struct TableEntry {
 
 /// `SynthInstance.State` and the loop over it.
 struct Synth {
-    max_result_size: usize,
+    max_result_size: Natural,
     result: Option<AbstractResult>,
     generator_stack: Vec<GeneratorNode>,
     resume_stack: Vec<(ConsumerNode, Answer)>,
@@ -1700,7 +1704,7 @@ impl Synth {
         let val = inst(chk, c.mvar);
         trace::line(chk, Class::NewAnswer, || {
             let (size, is) = (Piece::Text("size: "), Piece::Text(", val: "));
-            [size, Piece::Number(c.size), is, Piece::Term(val)]
+            [size, Piece::Number(c.size.clone()), is, Piece::Term(val)]
         });
         let (result, heartbeats) = abstract_mvars(chk, val, true)?;
         chk.ctx.charge_heartbeats(heartbeats);
@@ -1711,7 +1715,7 @@ impl Synth {
         Ok(Answer {
             result,
             result_type,
-            size: c.size + 1,
+            size: &c.size + Natural::ONE,
         })
     }
 
@@ -1729,9 +1733,9 @@ impl Synth {
                             Piece::Term(ty),
                             Piece::Line,
                             Piece::Text("(size: "),
-                            Piece::Number(c.size),
+                            Piece::Number(c.size.clone()),
                             Piece::Text(" ≥ "),
-                            Piece::Number(self.max_result_size),
+                            Piece::Number(self.max_result_size.clone()),
                             Piece::Text(")"),
                         ]
                     });
@@ -1883,7 +1887,7 @@ impl Synth {
                             ..a.result.clone()
                         },
                         result_type: tr_type,
-                        size: a.size,
+                        size: a.size.clone(),
                     })
                 })?;
                 answers2.push(a2);
@@ -1985,7 +1989,7 @@ impl Synth {
                     mvar,
                     subgoals,
                     mctx,
-                    size: 0,
+                    size: Natural::ZERO,
                 },
             )?;
             Ok(Some(()))
@@ -2021,10 +2025,10 @@ impl Synth {
                 Ok([what, answer, to, subgoal, of, goal])
             })
         };
-        let size = c.size + answer.size;
+        let size = &c.size + &answer.size;
         trace::node_after(chk, Class::Resume, says, |chk| {
             trace::line(chk, Class::Resume, || {
-                [Piece::Text("size: "), Piece::Number(size)]
+                [Piece::Text("size: "), Piece::Number(size.clone())]
             });
             self.consume(
                 chk,
@@ -2071,7 +2075,7 @@ impl Synth {
 fn main<C: SynthHost>(
     chk: &mut Checker<'_, C>,
     ty: ExprId,
-    max_result_size: usize,
+    max_result_size: Natural,
 ) -> R<Option<AbstractResult>> {
     let lctx = chk.ctx.mctx().current_lctx();
     let mvar = mk_fresh_expr_mvar(chk, ty, lctx);
@@ -2107,13 +2111,13 @@ fn search<C: SynthHost>(chk: &mut Checker<'_, C>, q: &Query) -> R<Option<Abstrac
     // The context so far is frozen meanwhile ([`MCtx::freeze`]): the search's snapshots copy only what
     // it assigns.
     let frozen = mctx(chk).freeze();
-    let depth = chk.ctx.mctx().depth;
-    mctx(chk).depth = depth + 1;
+    let deeper = &chk.ctx.mctx().depth + Natural::ONE;
+    let depth = std::mem::replace(&mut mctx(chk).depth, deeper);
     let ty = match q.kind {
         PreprocessKind::MVarsNoOutputParams => Ok(q.ty),
         _ => preprocess_out_param(chk, q.ty),
     };
-    let r = ty.and_then(|ty| main(chk, ty, q.max_result_size));
+    let r = ty.and_then(|ty| main(chk, ty, q.max_result_size.clone()));
     // The state before moved back in (the search's dropped, its metavariables with it): no copy.
     mctx(chk).thaw(frozen);
     mctx(chk).depth = depth;
@@ -2149,7 +2153,7 @@ pub struct Query {
     kind: PreprocessKind,
     local_insts: Vec<(NameId, ExprId)>,
     synth_pending_depth: u32,
-    max_result_size: usize,
+    max_result_size: Natural,
 }
 
 impl Query {
@@ -2157,7 +2161,7 @@ impl Query {
     fn prepare<C: SynthHost>(
         chk: &mut Checker<'_, C>,
         ty: ExprId,
-        max_result_size: usize,
+        max_result_size: Natural,
     ) -> R<Query> {
         let (ty, key, kind) = preprocess(chk, ty)?;
         Ok(Query {
@@ -2192,8 +2196,8 @@ impl Query {
     }
 
     /// `maxResultSize`
-    pub fn max_result_size(&self) -> usize {
-        self.max_result_size
+    pub fn max_result_size(&self) -> &Natural {
+        &self.max_result_size
     }
 }
 
@@ -2244,13 +2248,7 @@ fn preprocess<C: SynthHost>(
             let us: Vec<LevelId> = us
                 .into_iter()
                 .enumerate()
-                .map(|(i, u)| {
-                    if out_levels.contains(&(i as u32)) {
-                        wild
-                    } else {
-                        u
-                    }
-                })
+                .map(|(i, u)| if out_levels.contains(&i) { wild } else { u })
                 .collect();
             let ls = chk.st.intern_levels(&us);
             chk.st.mk_const(c, ls)
@@ -2259,7 +2257,7 @@ fn preprocess<C: SynthHost>(
         let args: Vec<ExprId> = args
             .iter()
             .enumerate()
-            .map(|(i, &a)| if out.contains(&(i as u32)) { wild } else { a })
+            .map(|(i, &a)| if out.contains(&i) { wild } else { a })
             .collect();
         let key_body = chk.st.mk_apps(head, &args);
         let key = mk_forall_fvars(chk, &xs, key_body)?;
@@ -2295,7 +2293,7 @@ fn preprocess_out_param<C: SynthHost>(chk: &mut Checker<'_, C>, ty: ExprId) -> R
                 .into_iter()
                 .enumerate()
                 .map(|(i, u)| {
-                    if out_levels.contains(&(i as u32)) {
+                    if out_levels.contains(&i) {
                         mk_fresh_level_mvar(chk)
                     } else {
                         u
@@ -2319,7 +2317,7 @@ fn preprocess_out_param<C: SynthHost>(chk: &mut Checker<'_, C>, ty: ExprId) -> R
                 let text = "type class resolution failed, insufficient number of arguments";
                 return crate::error::throw(chk, crate::Throw::Text(text));
             };
-            if out.contains(&(i as u32)) {
+            if out.contains(&i) {
                 let m = mk_fresh_expr_mvar(chk, d, lctx.clone());
                 inner.push((m, d));
                 args[i] = m;
@@ -2456,7 +2454,7 @@ pub fn synth_instance<C: SynthHost>(chk: &mut Checker<'_, C>, ty: ExprId) -> R<O
 pub fn synth_instance_core<C: SynthHost>(
     chk: &mut Checker<'_, C>,
     ty: ExprId,
-    max_result_size: Option<usize>,
+    max_result_size: Option<Natural>,
 ) -> R<Option<ExprId>> {
     // `getRecordedOption synthInstance.maxSize`: the enclosing query's read.
     let max_result_size = max_result_size.unwrap_or_else(|| {

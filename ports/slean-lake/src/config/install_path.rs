@@ -558,15 +558,17 @@ pub fn find_lean_cmd_install_q(lean: LString) -> LOption<Obj> {
 
 /// Where `Lake.findLeanInstall?` finds Lean; `LEAN`, or the `lean` in `PATH`, is asked in the directory `dir`.
 fn lean_root_of_env(dir: Option<&FilePath>) -> Option<FilePath> {
-    if let Some(sysroot) = get_env("LEAN_SYSROOT") {
-        return Some(path(&sysroot));
-    }
-    let lean = match get_env("LEAN") {
-        Some(lean) if is_blank(&lean) => return None,
-        Some(lean) => lean,
-        None => "lean".to_string(),
+    let lean = || match get_env("LEAN") {
+        Some(lean) if is_blank(&lean) => None,
+        lean => lean_sysroot(lean.as_deref().unwrap_or("lean"), dir),
     };
-    lean_sysroot(&lean, dir)
+    let root = match get_env("LEAN_SYSROOT") {
+        Some(sysroot) => path(&sysroot),
+        None => lean()?,
+    };
+    let lean = Toolchain::at(root.to_string().as_str()).program("lean");
+    slean_base::toolchain::note_another_s_program(&lean);
+    Some(root)
 }
 
 /// Whether `LAKE_OVERRIDE_LEAN` asks for another Lean than the one Lake is installed with.

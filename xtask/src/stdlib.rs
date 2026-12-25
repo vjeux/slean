@@ -635,29 +635,21 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
             runtime = made;
             Some(library)
         }
-        // A checked build's programs that import Lean load the library of the toolchain in `target/`, if it's of these sources.
-        (None, None) if memcheck || asan => crate::tcb::toolchain_is_of(&root, true)
-            .is_ok()
-            .then(|| root.join("target/slean-toolchain/lib/lean"))
-            .map(|lib| lib.join(crate::shared_lib::soname()))
-            .filter(|so| so.is_file()),
+        // A checked build's programs that import Lean load the library of the toolchain in `target/`, of these sources, which is
+        // made where there's none: a toolchain without one is no toolchain (spec 040 FR117), and stock Lean's in its place had
+        // half of a check's programs run stock Lean's code.
+        (None, None) if memcheck || asan => {
+            let usual = crate::tcb::toolchain(&root, true)?;
+            Some(usual.join("lib/lean").join(crate::shared_lib::soname()))
+        }
         (None, None) => None,
     };
-    if shared.is_some() || memcheck || asan {
+    if let Some(so) = &shared {
         let rt = match runtime {
             Some(made) => made,
             None => build_rt_static(&cargo, &root, memcheck || asan)?,
         };
-        match &shared {
-            Some(so) => crate::shared_lib::replace_stock_libs(&toolchain, so, Some(&rt))?,
-            None => {
-                let to = toolchain
-                    .join("lib/lean")
-                    .join(crate::shared_lib::RT_STATIC);
-                std::fs::copy(&rt, &to)
-                    .map_err(|e| format!("{} -> {}: {e}", rt.display(), to.display()))?;
-            }
-        }
+        crate::shared_lib::replace_stock_libs(&toolchain, so, Some(&rt))?;
     }
     if made_for().is_windows() {
         // spec 035 FR11: install `libslean_rt_static.a` plus LLVM-MinGW's `libntdll.a` and
@@ -775,7 +767,7 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
         None
     } else {
         Some(
-            std::process::Command::new(bin.join(&lc_name))
+            slean_oracle::toolchain::users_command(bin.join(&lc_name))
                 .arg("Init.Data.Nat.Basic")
                 .env(
                     "PATH",
@@ -842,8 +834,10 @@ fn build_slean_pgo(args: &Args, raw: &[String]) -> Result<(), String> {
     // CI at `--jobs 3`), so fan them out across all available cores unless a higher `--jobs` is
     // already given.
     let jobs = match args.value("jobs") {
-        Some(_) => util::jobs(args).max(training::every_core().min(16)),
-        None => util::jobs(args),
+        Some(_) => {
+            util::jobs(args, 256 * slean_oracle::room::MIB).max(training::every_core().min(16))
+        }
+        None => util::jobs(args, 256 * slean_oracle::room::MIB),
     };
     training::train(&[lean.into_os_string()], &tests, &raw_dir, jobs)?;
     let profdata = dir.join("slean.profdata");
@@ -954,9 +948,9 @@ enum SharedFrom {
     /// A build of its own ([`OwnShared`]): the binary's objects, of a non-PIC build (spec 004 FR22) or
     /// compiled for an executable, cannot be linked into a shared library.
     Own,
-    /// None: the toolchain has no libleanshared (another platform, or PGO's instrumented build,
-    /// which only trains).
-    Stock,
+    /// Not of this build: another platform or PGO's instrumented build, which only trains, has none, and a checked build has that
+    /// of the usual toolchain.
+    NotHere,
 }
 
 /// Whether a build's executable objects cannot be re-linked into `libleanshared.so` (`nonpic`:
@@ -995,7 +989,7 @@ fn shared_mode(nonpic: bool, lto_or_pgo: bool, pgo_generate: bool, checked: bool
 /// build's link) on this platform.
 fn shared_from(nonpic: bool, instrumented: bool) -> SharedFrom {
     if Platform::host().is_none() || instrumented {
-        SharedFrom::Stock
+        SharedFrom::NotHere
     } else if nonpic {
         SharedFrom::Own
     } else {
@@ -1041,7 +1035,7 @@ struct OwnShared {
     build: std::process::Child,
     library: PathBuf,
     /// The static runtime's build, where it runs beside too.
-    runtime: Option<std::thread::JoinHandle<Result<PathBuf, String>>>,
+    runtime: Option<slean_base::thread::JoinHandle<Result<PathBuf, String>>>,
 }
 
 /// Its process group.
@@ -1050,8 +1044,8 @@ fn group(build: &std::process::Child) -> i32 {
     build.id() as i32
 }
 
-/// What the two builds hold at most while they run beside one another: each one's link takes about 23 GB.
-const TWO_BUILDS: u64 = 64 << 30;
+/// What each of the two builds holds at most: measured, two beside one another 44 GiB, each link 19 of them.
+const BUILD: u64 = 24 * slean_oracle::room::GIB;
 
 impl OwnShared {
     /// Starts it, whose library `build` leaves in `dir`: beside the binary's build where the machine has the memory and the
@@ -1063,8 +1057,8 @@ impl OwnShared {
         root: &Path,
         cargo: &str,
     ) -> Result<OwnShared, String> {
-        let processors = std::thread::available_parallelism().map_or(1, usize::from);
-        let beside = processors >= 32 && slean_base::mem::available() >= TWO_BUILDS;
+        let two = slean_oracle::machine::cpus() >= 32;
+        let beside = slean_oracle::room::at_once(BUILD, if two { 2 } else { 1 }) == 2;
         eprintln!(
             "slean: its libleanshared is a build of its own (spec 035 FR10): building it {}",
             if beside { "beside the binary" } else { "first" }
@@ -1076,7 +1070,7 @@ impl OwnShared {
         process::track_group(group(&build));
         let runtime = beside.then(|| {
             let (cargo, root) = (cargo.to_string(), root.to_path_buf());
-            std::thread::spawn(move || build_rt_static(&cargo, &root, false))
+            slean_base::thread::spawn(move || build_rt_static(&cargo, &root, false))
         });
         let mut this = OwnShared {
             build,
@@ -1809,6 +1803,33 @@ fn cc_lib_dir(cc: &str, file: &str) -> Option<PathBuf> {
 
 #[cfg(test)]
 mod tests {
+    /// spec 003 FR18: what slean-pack has for tests alone (its feature `testing`) is in none of the packages that a toolchain is built from. (A
+    /// build of the whole workspace would have it in all: a toolchain's is one of these packages alone.)
+    #[test]
+    fn a_toolchain_has_nothing_that_is_for_tests() {
+        let root = crate::util::repo_root();
+        for package in super::TOOLCHAIN_LIBRARIES
+            .into_iter()
+            .chain(["slean-cli", "slean-shared"])
+        {
+            let mut tree = std::process::Command::new(env!("CARGO"));
+            tree.args(["tree", "-e", "features,normal,build", "-p", package])
+                .current_dir(&root);
+            let out = tree.output().unwrap();
+            let said = String::from_utf8_lossy(&out.stdout);
+            let err = String::from_utf8_lossy(&out.stderr);
+            assert!(out.status.success(), "{package}: {err}");
+            let mut of_tests = said.lines().filter(|l| l.contains("\"testing\""));
+            assert_eq!(of_tests.next(), None, "{package}");
+        }
+        let mut with = std::process::Command::new(env!("CARGO"));
+        with.args(["tree", "-e", "features", "-p", "slean-fuzz"])
+            .current_dir(&root);
+        let said = with.output().unwrap().stdout;
+        let said = String::from_utf8_lossy(&said);
+        assert!(said.contains("slean-pack feature \"testing\""), "{said}");
+    }
+
     /// spec 035 FR1: the toolchain's libraries are distinct workspace packages: listed twice,
     /// `slean-frontend` failed the Windows release build's check that every one is a workspace
     /// member (a count of roots against the members found, Dec 18).
@@ -2336,7 +2357,7 @@ mod tests {
     fn a_checked_build_keeps_the_stock_libraries() {
         use super::{SharedFrom, shared_mode};
         // --memcheck and --asan: no --lto, not non-PIC, not PGO
-        assert_eq!(shared_mode(false, false, false, true), SharedFrom::Stock);
+        assert_eq!(shared_mode(false, false, false, true), SharedFrom::NotHere);
         if cfg!(any(target_os = "linux", target_os = "macos")) {
             // the gate build still links its own
             assert_eq!(shared_mode(false, false, false, false), SharedFrom::Link);
@@ -2418,8 +2439,8 @@ mod tests {
             shared_from(super::needs_own_shared(false, true), false),
             SharedFrom::Own
         );
-        assert_eq!(shared_from(true, true), SharedFrom::Stock);
-        assert_eq!(shared_from(false, true), SharedFrom::Stock);
+        assert_eq!(shared_from(true, true), SharedFrom::NotHere);
+        assert_eq!(shared_from(false, true), SharedFrom::NotHere);
     }
 
     /// spec 035 FR10: the library built apart is compiled as the binary is, with its profile where there is one, but

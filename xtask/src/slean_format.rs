@@ -7,6 +7,7 @@
 
 use slean_base::name;
 use slean_base::names::NameLit;
+use slean_oracle::toolchain::users_command;
 use slean_pack::cdn::install::PACK_FILE;
 use slean_pack::install::CORE;
 use std::path::{Path, PathBuf};
@@ -116,11 +117,10 @@ fn pack_kernel_check(lean: &Path, dir: &Path) -> Result<(), String> {
     std::fs::write(&pack, pkg).map_err(|e| e.to_string())?;
     let kcheck = slean_kcheck()?;
     let run = |pack: &Path| -> Result<(bool, String), String> {
-        let o = Command::new(&kcheck)
+        let o = users_command(&kcheck)
             .arg("--olean")
             .arg(format!("--pack={}", pack.display()))
             .current_dir(dir)
-            .env_remove("SLEAN_TUNE")
             .output()
             .map_err(|e| format!("{}: {e}", kcheck.display()))?;
         Ok((
@@ -178,7 +178,7 @@ fn a_prelude_file_builds_no_module_ahead(lean: &Path, dir: &Path) -> Result<(), 
     .map_err(|e| e.to_string())?;
     std::fs::write(work.join("Empty.lean"), "").map_err(|e| e.to_string())?;
     let preloaded = |file: &str| -> Result<String, String> {
-        let o = Command::new(lean)
+        let o = users_command(lean)
             .arg(file)
             .current_dir(&work)
             .env("SLEAN_LOG", "env-loader")
@@ -212,11 +212,10 @@ fn an_import_walks_each_import_once(lean: &Path, dir: &Path) -> Result<(), Strin
     const MODULES: usize = 24;
     const MOST: usize = 2 * MODULES;
     let loads = |work: &Path, file: &str| -> Result<(usize, usize), String> {
-        let o = Command::new(lean)
+        let o = users_command(lean)
             .arg(file)
             .current_dir(work)
             .env("LEAN_PATH", work)
-            .env_remove("SLEAN_PACK")
             .env("SLEAN_LOG", "env-loader")
             .output()
             .map_err(|e| format!("{}: {e}", lean.display()))?;
@@ -277,14 +276,12 @@ fn an_import_walks_each_import_once(lean: &Path, dir: &Path) -> Result<(), Strin
 }
 
 fn compile(lean: &Path, dir: &Path, src: &str, out: &str, olean: bool) -> Result<(), String> {
-    let mut cmd = Command::new(lean);
+    let mut cmd = users_command(lean);
     cmd.arg(format!("{src}.lean"))
         .arg("-o")
         .arg(out)
         .current_dir(dir)
-        .env("LEAN_PATH", dir)
-        .env_remove("SLEAN_PACK")
-        .env_remove("SLEAN_TUNE");
+        .env("LEAN_PATH", dir);
     if olean {
         cmd.env("SLEAN_PACK", "0");
     }
@@ -303,12 +300,8 @@ fn compile(lean: &Path, dir: &Path, src: &str, out: &str, olean: bool) -> Result
 
 /// `lean FILE` in `dir`, which is on its search path: its standard output.
 fn run_lean(lean: &Path, dir: &Path, file: &str) -> Result<String, String> {
-    let mut cmd = Command::new(lean);
-    cmd.arg(file)
-        .current_dir(dir)
-        .env("LEAN_PATH", dir)
-        .env_remove("SLEAN_PACK")
-        .env_remove("SLEAN_TUNE");
+    let mut cmd = users_command(lean);
+    cmd.arg(file).current_dir(dir).env("LEAN_PATH", dir);
     let o = cmd
         .output()
         .map_err(|e| format!("{}: {e}", lean.display()))?;
@@ -687,6 +680,7 @@ fn a_package_in_two_directories(lean: &Path, dir: &Path) -> Result<(), String> {
     }
     let mut asked = 0;
     let mut differ = Vec::new();
+    let mut crashed = Vec::new();
     for (first, second) in [("First", "Second"), ("Second", "First")] {
         // what the first form's tool says, with its directories named the same
         let said = |with: &Path, forms: [&str; 2], tool: &str, args: &[&str]| {
@@ -705,7 +699,9 @@ fn a_package_in_two_directories(lean: &Path, dir: &Path) -> Result<(), String> {
             ("leanchecker", &["Solo"]),
             ("leanchecker", &["Solo.More"]),
         ] {
-            let stock_s = said(&stock, ["stock", "stock"], tool, args)?;
+            let what = format!("{tool} {args:?}, {first} before {second}");
+            let ask = || said(&stock, ["stock", "stock"], tool, args);
+            let stock_s = stock_says(&what, &mut crashed, ask)?;
             for a in ["olean", "slean", "package"] {
                 for b in ["olean", "slean", "package"] {
                     let ours = said(lean, [a, b], tool, args)?;
@@ -727,7 +723,8 @@ fn a_package_in_two_directories(lean: &Path, dir: &Path) -> Result<(), String> {
         ));
     }
     println!(
-        "ok: a package in two directories of the search path: {asked} answers, each stock Lean's"
+        "ok: a package in two directories of the search path: {asked} answers, each stock Lean's{}",
+        asked_again(&crashed)
     );
     Ok(())
 }
@@ -804,13 +801,11 @@ def main : IO Unit := do
 "##,
     )
     .map_err(|e| e.to_string())?;
-    let o = Command::new(lean)
+    let o = users_command(lean)
         .args(["--run", "Make.lean"])
         .current_dir(&own)
         .env("LEAN_PATH", &own)
         .env("XDG_CACHE_HOME", own.join("cache-home"))
-        .env_remove("SLEAN_PACK")
-        .env_remove("SLEAN_TUNE")
         .output()
         .map_err(|e| format!("{}: {e}", lean.display()))?;
     if !o.status.success() {
@@ -827,6 +822,7 @@ def main : IO Unit := do
             return Err(format!("unchanged: leanchecker {args:?}: {code}\n{out}"));
         }
     }
+    let mut crashed = Vec::new();
     for (case, names) in [
         ("stray-inductive", "bad"),
         ("empty-inductive", "bad"),
@@ -848,7 +844,9 @@ def main : IO Unit := do
                 ));
             }
         }
-        let (stock_code, stock_out) = of(&stock, &["G"])?;
+        let ask = || of(&stock, &["G"]);
+        let (stock_code, stock_out) =
+            stock_says(&format!("leanchecker G, {case}"), &mut crashed, ask)?;
         let as_stock = (code, &out) == (stock_code, &stock_out);
         // (stock's `--fresh` takes a minute, and isn't asked)
         let panics = |out: &str| out.contains("PANIC");
@@ -867,7 +865,8 @@ def main : IO Unit := do
         return Err(format!("import G with a `Quot` of its own: {code}\n{out}"));
     }
     println!(
-        "ok: leanchecker refuses constants the kernel did not make as stated, and accepts the module unchanged"
+        "ok: leanchecker refuses constants the kernel did not make as stated, and accepts the module unchanged{}",
+        asked_again(&crashed)
     );
     Ok(())
 }
@@ -1064,8 +1063,40 @@ fn a_file_that_says_two_things_is_refused(lean: &Path, dir: &Path) -> Result<(),
     Ok(())
 }
 
-/// The toolchain's `tool` with `args`, run in `dir` with `lib` on its search path: its exit code, and what it
-/// says.
+/// What stock Lean says to `ask`, `what` in words, again after a crash, which `crashed` notes ([`slean_test_env::again_after_a_crash`]):
+/// a code below 0 is a signal ([`ran`]).
+fn stock_says(
+    what: &str,
+    crashed: &mut Vec<String>,
+    ask: impl Fn() -> Result<(i32, String), String>,
+) -> Result<(i32, String), String> {
+    let died = |said: &(i32, String)| said.0 < 0;
+    let (said, times) = slean_test_env::again_after_a_crash(8, ask, died)?;
+    if died(&said) {
+        return Err(format!(
+            "{what}: stock Lean itself dies of signal {} each time",
+            -said.0
+        ));
+    }
+    if times > 0 {
+        crashed.push(format!("{what}, {times}"));
+    }
+    Ok(said)
+}
+
+/// What a check says at its end of the runs of stock Lean's that `crashed` notes.
+fn asked_again(crashed: &[String]) -> String {
+    match crashed {
+        [] => String::new(),
+        _ => format!(
+            " (stock Lean crashed, and was asked again: {})",
+            crashed.join("; ")
+        ),
+    }
+}
+
+/// The toolchain's `tool` with `args`, run in `dir` with `lib` on its search path: its exit code, or the signal that ended it as a
+/// negative number, and what it says.
 fn ran(
     lean: &Path,
     dir: &Path,
@@ -1074,7 +1105,7 @@ fn ran(
     args: &[&str],
 ) -> Result<(i32, String), String> {
     let bin = lean.parent().unwrap_or(Path::new("."));
-    let o = Command::new(bin.join(tool))
+    let o = users_command(bin.join(tool))
         .args(args)
         .current_dir(dir)
         // (`leanchecker` asks the first `lean` there for its toolchain)
@@ -1083,15 +1114,18 @@ fn ran(
         .env("XDG_CACHE_HOME", dir.join("cache-home"))
         // (a panic says where it was, which is another place in each program)
         .env("LEAN_BACKTRACE", "0")
-        .env_remove("SLEAN_PACK")
-        .env_remove("SLEAN_TUNE")
         .output()
         .map_err(|e| format!("{tool}: {e}"))?;
     let (out, err) = (
         String::from_utf8_lossy(&o.stdout),
         String::from_utf8_lossy(&o.stderr),
     );
-    Ok((o.status.code().unwrap_or(-1), format!("{out}{err}")))
+    #[cfg(unix)]
+    let signal = std::os::unix::process::ExitStatusExt::signal(&o.status);
+    #[cfg(not(unix))]
+    let signal = None;
+    let ended = signal.map_or(-1, |s: i32| -s);
+    Ok((o.status.code().unwrap_or(ended), format!("{out}{err}")))
 }
 
 /// spec 017 FR57: a program compiled against slean's runtime (`lean -c`, then `leanc`; it imports
@@ -1114,21 +1148,17 @@ fn compiled_read(lean: &Path, dir: &Path) -> Result<(), String> {
              IO.println s!\"read {(System.FilePath.mk a).fileName.getD a}\"\n",
     )
     .map_err(|e| e.to_string())?;
-    // The toolchain's own runtime library: `leanc` links against `LEAN_SYSROOT`'s when it is set
-    // (a shell that built with the stock toolchain's left the program on stock Lean's runtime,
-    // which reads no pack: the check failed in such shells only).
+    // The toolchain's own runtime library, for the program that it links.
     let sysroot = lean
         .parent()
         .and_then(Path::parent)
         .ok_or("the toolchain of lean")?
         .to_path_buf();
     let run = |program: &Path, args: &[&Path]| -> Result<String, String> {
-        let o = Command::new(program)
+        let o = users_command(program)
             .args(args)
             .current_dir(&own)
             .env("LEAN_SYSROOT", &sysroot)
-            .env_remove("SLEAN_PACK")
-            .env_remove("SLEAN_TUNE")
             .output()
             .map_err(|e| format!("{}: {e}", program.display()))?;
         // Nothing on standard error either: a package pack where a module is held is no store
@@ -1162,7 +1192,7 @@ fn compiled_read(lean: &Path, dir: &Path) -> Result<(), String> {
     // which pack gave each file or why none did.
     let logged = |e: String| -> String {
         let log = own.join("held-parts.log");
-        let _ = Command::new(own.join("main"))
+        let _ = users_command(own.join("main"))
             .args(&reads)
             .current_dir(&own)
             .env("LEAN_SYSROOT", &sysroot)
@@ -1210,13 +1240,11 @@ fn package_import(lean: &Path, dir: &Path) -> Result<(), String> {
         "import Lean\nimport M\nimport P\n#check answer\ndef two (n : Nat) : Nat := double n + 0\n#eval answer + two 2\nopen Lean in\n#eval show MetaM Unit from do\n  IO.println s!\"doc: {(← findDocString? (← getEnv) ``double)}\"\n  IO.println s!\"range: {(← findDeclarationRanges? ``double).isSome}\"\n",
     )
     .map_err(|e| e.to_string())?;
-    let o = Command::new(lean)
+    let o = users_command(lean)
         .arg("Use.lean")
         .current_dir(&user)
         .env("LEAN_PATH", &lib)
         .env("SLEAN_LOG", format!("deferred-entries={}", log.display()))
-        .env_remove("SLEAN_PACK")
-        .env_remove("SLEAN_TUNE")
         .output()
         .map_err(|e| format!("{}: {e}", lean.display()))?;
     let out = String::from_utf8_lossy(&o.stdout);
@@ -1248,7 +1276,7 @@ fn package_import(lean: &Path, dir: &Path) -> Result<(), String> {
     // (its compiler declarations), which `--incr-load` then compiles a changed command with.
     let incr = |src: &str, flag: &str| -> Result<String, String> {
         std::fs::write(user.join("Incr.lean"), src).map_err(|e| e.to_string())?;
-        let o = Command::new(lean)
+        let o = users_command(lean)
             .args([
                 "-Dlinter.all=false",
                 "-DElab.inServer=true",
@@ -1258,8 +1286,6 @@ fn package_import(lean: &Path, dir: &Path) -> Result<(), String> {
             ])
             .current_dir(&user)
             .env("LEAN_PATH", &lib)
-            .env_remove("SLEAN_PACK")
-            .env_remove("SLEAN_TUNE")
             .output()
             .map_err(|e| format!("{}: {e}", lean.display()))?;
         let err = String::from_utf8_lossy(&o.stderr).into_owned();
@@ -1324,13 +1350,12 @@ fn leanchecker(lean: &Path, dir: &Path, lib: &Path, module: &str) -> Result<(), 
     let checker = lean.with_file_name("leanchecker");
     // leanchecker runs `lean` itself: the toolchain's, first on PATH.
     let bin = lean.parent().unwrap_or(Path::new("."));
-    let o = Command::new(&checker)
+    let o = users_command(&checker)
         .arg(module)
         .current_dir(dir)
         .env("PATH", format!("{}:/usr/bin:/bin", bin.display()))
         .env("LEAN_PATH", lib)
         .env("XDG_CACHE_HOME", dir.join("cache-home"))
-        .env_remove("SLEAN_PACK")
         .output()
         .map_err(|e| format!("{}: {e}", checker.display()))?;
     if !o.status.success() {
@@ -1343,4 +1368,50 @@ fn leanchecker(lean: &Path, dir: &Path, lib: &Path, module: &str) -> Result<(), 
         ));
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// spec 004 FR86: stock Lean's own crash is no answer to compare with: the check tells it, or is an error if it comes each time.
+    #[test]
+    fn a_crash_of_stock_leans_is_told() {
+        let mut crashed = Vec::new();
+        let mut after = |died: usize, code: i32| {
+            let asked = std::cell::Cell::new(0);
+            let ask = || {
+                asked.set(asked.get() + 1);
+                Ok((if asked.get() > died { code } else { -11 }, "said".into()))
+            };
+            let said = stock_says("leanchecker Solo", &mut crashed, ask);
+            (said.map(|(code, _)| code), asked_again(&crashed))
+        };
+        assert_eq!(after(0, 1), (Ok(1), String::new()));
+        let told = " (stock Lean crashed, and was asked again: leanchecker Solo, 2)";
+        assert_eq!(after(2, 0), (Ok(0), told.into()));
+        assert!(after(99, 0).0.unwrap_err().contains("signal 11"));
+    }
+
+    /// spec 004 FR86: a signal is told from an exit code.
+    #[cfg(unix)]
+    #[test]
+    fn a_signal_is_no_exit_code() {
+        use std::os::unix::fs::PermissionsExt as _;
+        let dir = std::env::temp_dir().join(format!("slean-format-signal-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        for (name, text, code) in [
+            ("dies", "kill -SEGV $$", -11),
+            ("ends", "echo out; exit 3", 3),
+        ] {
+            let tool = dir.join(name);
+            slean_test_env::script(&tool, &format!("#!/bin/sh\n{text}\n"));
+            std::fs::set_permissions(&tool, std::fs::Permissions::from_mode(0o755)).unwrap();
+            assert_eq!(
+                ran(&dir.join("lean"), &dir, &dir, name, &[]).unwrap().0,
+                code
+            );
+        }
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
 }

@@ -11,11 +11,13 @@
 //! process exits.
 
 use crate::core::rt::CoreOps as _;
+use crate::core::rt::core_m::Depth;
 use crate::core::rt::views::*;
 use crate::meta::basic::{MetaM, MetaOps, TransparencyMode};
 use crate::meta::discr_tree::lookup;
 use crate::meta::form::MetaObjects;
 use crate::meta::heads::{self, CoreStep, DeltaStep};
+use crate::meta_match::match_::matcher_info;
 use lean_obj::{LArray, Obj, Value};
 use lean_types::lean::declaration::ConstantInfoView;
 use lean_types::lean::environment::ConstantKind;
@@ -174,11 +176,6 @@ impl Drop for OffTheCount {
     }
 }
 
-/// Charges for a step that takes `n` heartbeats in Lean ([`slean_meta_arena::beats::charged`]).
-fn charge(n: u64) {
-    lean_obj::charge(slean_meta_arena::beats::charged(n));
-}
-
 /// Whether promoted questions are counted and reported (`SLEAN_DEBUG=defeq-native-stats`).
 fn native_stats_on() -> bool {
     static ON: crate::sync::OnceLock<bool> = crate::sync::OnceLock::new();
@@ -218,7 +215,7 @@ pub(crate) struct MetaException {
     insts: lean_obj::LArray<lean_types::lean::metavar_context::LocalInstance>,
     /// The transparency and the depth it's thrown at.
     transparency: TransparencyMode,
-    depth: (u32, u32),
+    depth: (lean_obj::Nat, lean_obj::Nat),
     /// What the question made and assigned until there: an exception takes nothing back.
     values: Option<WriteBack>,
     /// What the message's context has besides: the metavariables of a depth that ended with the exception, and what
@@ -229,8 +226,8 @@ pub(crate) struct MetaException {
 /// Metavariables to declare while a message is made, with their numbers, and what they and others stand for there.
 #[derive(Default)]
 struct Shown {
-    mvars: Vec<(lean_types::lean::expr::MVarId, u64, Name, Expr)>,
-    lmvars: Vec<(lean_types::lean::level::LevelMVarId, u64)>,
+    mvars: Vec<(lean_types::lean::expr::MVarId, lean_obj::Nat, Name, Expr)>,
+    lmvars: Vec<(lean_types::lean::level::LevelMVarId, lean_obj::Nat)>,
     values: Vec<(lean_types::lean::expr::MVarId, Expr)>,
     delayed: Vec<(
         lean_types::lean::expr::MVarId,
@@ -426,17 +423,16 @@ pub(crate) fn throw_exception<T>(
     m.with_local_context(f.lctx, f.insts, |m| {
         use crate::data::vocab::metavar_context as vocab;
         let (lctx, insts) = (m.lctx().clone(), m.local_instances().clone());
-        let depth = |d: u32| lean_obj::Nat::small(d as usize);
         m.modify_mctx(|mctx| {
-            mctx.with_depth(depth(f.depth.0))
-                .with_level_assign_depth(depth(f.depth.1))
+            mctx.with_depth(f.depth.0)
+                .with_level_assign_depth(f.depth.1)
         });
         for (id, number, name, ty) in std::mem::take(&mut f.shown.mvars) {
             let (lctx, insts) = (lctx.clone(), insts.clone());
             let kind = lean_types::lean::metavar_context::MetavarKind::Natural;
             m.modify_mctx(|mctx| {
                 vocab::add_expr_mvar_decl(
-                    mctx.with_mvar_counter(lean_obj::Nat::from_u64(number)),
+                    mctx.with_mvar_counter(number),
                     id,
                     name,
                     lctx,
@@ -449,7 +445,7 @@ pub(crate) fn throw_exception<T>(
         }
         for (id, number) in std::mem::take(&mut f.shown.lmvars) {
             m.modify_mctx(|mctx| {
-                let mctx = mctx.with_lmvar_counter(lean_obj::Nat::from_u64(number));
+                let mctx = mctx.with_lmvar_counter(number);
                 vocab::add_level_mvar_decl(mctx, id)
             });
         }
@@ -576,7 +572,7 @@ impl Numbers {
     fn of(m: &slean_meta_arena::MCtx) -> Numbers {
         Numbers {
             names: m.ngen.idx.clone(),
-            mvars: m.counters,
+            mvars: m.counters.clone(),
         }
     }
 }
@@ -589,11 +585,11 @@ fn counted_to(
     use lean_types::lean::metavar_context::MetavarContextApi as _;
     let now = counters(&mctx);
     let mctx = match to.mvars > now.mvars {
-        true => mctx.with_mvar_counter(lean_obj::Nat::from_u64(to.mvars)),
+        true => mctx.with_mvar_counter((&to.mvars).into()),
         false => mctx,
     };
     match to.levels > now.levels {
-        true => mctx.with_lmvar_counter(lean_obj::Nat::from_u64(to.levels)),
+        true => mctx.with_lmvar_counter((&to.levels).into()),
         false => mctx,
     }
 }
@@ -604,8 +600,8 @@ fn counters(
 ) -> slean_meta_arena::Counters {
     use lean_types::lean::metavar_context::MetavarContextApi as _;
     slean_meta_arena::Counters {
-        mvars: mctx.mvar_counter().to_u64().unwrap_or(0),
-        levels: mctx.lmvar_counter().to_u64().unwrap_or(0),
+        mvars: mctx.mvar_counter().into(),
+        levels: mctx.lmvar_counter().into(),
     }
 }
 
@@ -634,7 +630,7 @@ fn meta_exception(
         lctx: at.lctx,
         insts: at.insts,
         transparency: of_arena_transparency(t.transparency),
-        depth: t.depth,
+        depth: ((&t.depth.0).into(), (&t.depth.1).into()),
         values,
         shown,
     })
@@ -701,7 +697,7 @@ fn shown_of(
                     continue;
                 }
                 let made = a.created_mvar_indices().iter().find(|m| m.term == e);
-                let (Some(&made), Some(ty)) = (made, a.decl(e).map(|d| d.ty)) else {
+                let (Some(made), Some(ty)) = (made.cloned(), a.decl(e).map(|d| d.ty)) else {
                     continue;
                 };
                 walk.also(ty);
@@ -709,7 +705,7 @@ fn shown_of(
                     continue;
                 };
                 let name = chk.ctx.name_obj(&chk.st, made.user_name);
-                shown.mvars.push((id, made.index, name, ty));
+                shown.mvars.push((id, (&made.index).into(), name, ty));
             }
             TExprView::Sort(l) => levels.push(l),
             TExprView::Const(_, ls) => levels.extend_from_slice(chk.st.levels(ls)),
@@ -726,12 +722,12 @@ fn shown_of(
             TLevelView::MVar(n) => {
                 let a = &chk.ctx.arena;
                 let made = a.created_level_indices().iter().find(|(m, _)| *m == l);
-                if let Some(&(_, number)) = made
+                if let Some((_, number)) = made
                     && !a.created_lmvars().any(|d| d.level == l)
                 {
                     let id = chk.ctx.name_obj(&chk.st, n);
                     let id = lean_types::lean::level::LevelMVarId::mk(id);
-                    shown.lmvars.push((id, number));
+                    shown.lmvars.push((id, number.into()));
                 }
             }
             _ => {}
@@ -877,16 +873,16 @@ enum UnfoldCached {
 struct WriteBack {
     /// Each with its number (`MetavarDecl.index`).
     mvars: Vec<(
-        u64,
+        lean_obj::Nat,
         lean_types::lean::expr::MVarId,
         Name,
         Expr,
         lean_types::lean::metavar_context::MetavarKind,
-        u32,
+        lean_obj::Nat,
         lean_types::lean::local_context::LocalContext,
         lean_obj::LArray<lean_types::lean::metavar_context::LocalInstance>,
     )>,
-    lmvars: Vec<(u64, lean_types::lean::level::LevelMVarId)>,
+    lmvars: Vec<(lean_obj::Nat, lean_types::lean::level::LevelMVarId)>,
     assigned: Vec<(lean_types::lean::expr::MVarId, Expr)>,
     delayed_assigns: Vec<(
         lean_types::lean::expr::MVarId,
@@ -1196,7 +1192,9 @@ pub(super) struct MetaCtx<'a> {
     refused: RefCell<Vec<Refused>>,
     /// `currRecDepth` where the question is asked, and `maxRecDepth` (`u32::MAX` for 0, no limit:
     /// the thread's stack bounds the engine as it bounds Lean).
-    rec_depth: (u32, u32),
+    rec_depth: Depth,
+    /// `synthPendingDepth` where the question is asked, and `maxSynthPendingDepth`.
+    pending: Depth,
     /// Decoded instance-tree memo paired with the active [`Persist`] arena overlay.
     pub(super) synth_memo: Option<synth_shadow::SynthMemo>,
 }
@@ -1491,14 +1489,11 @@ impl slean_meta_arena::ArenaCtx for MetaCtx<'_> {
     fn out_param_positions(
         chk: &mut slean_meta_arena::Checker<'_, Self>,
         c: NameId,
-    ) -> Option<Vec<u32>> {
+    ) -> Option<Vec<usize>> {
         let n = chk.ctx.name_obj(&chk.st, c);
         let pos = crate::env::class::get_out_param_positions_q(chk.ctx.env.clone(), &n);
-        pos.get().map(|a| {
-            a.iter()
-                .map(|k| k.to_u64().unwrap_or(u64::MAX) as u32)
-                .collect()
-        })
+        pos.get()
+            .map(|a| a.iter().map(|k| k.saturating_usize()).collect())
     }
 
     fn is_matcher(chk: &mut slean_meta_arena::Checker<'_, Self>, c: NameId) -> bool {
@@ -1510,23 +1505,17 @@ impl slean_meta_arena::ArenaCtx for MetaCtx<'_> {
     fn matcher_discrs(
         chk: &mut slean_meta_arena::Checker<'_, Self>,
         c: NameId,
-    ) -> Option<(u32, u32)> {
-        use lean_types::lean::meta::r#match::matcher_info::MatcherInfoApi as _;
+    ) -> Option<(usize, usize)> {
         let n = chk.ctx.name_obj(&chk.st, c);
         let i = crate::meta::imports::get_matcher_info_q(&chk.ctx.env, &n)?;
-        let p = i.num_params().to_u64()? as u32;
-        let d = i.num_discrs().to_u64()? as u32;
-        Some((p + 1, d))
+        let first = matcher_info::get_first_discr_pos(&i);
+        Some((first, i.num_discrs().saturating_usize()))
     }
 
-    fn matcher_arity(chk: &mut slean_meta_arena::Checker<'_, Self>, c: NameId) -> Option<u32> {
-        use lean_types::lean::meta::r#match::matcher_info::MatcherInfoApi as _;
+    fn matcher_arity(chk: &mut slean_meta_arena::Checker<'_, Self>, c: NameId) -> Option<usize> {
         let n = chk.ctx.name_obj(&chk.st, c);
         let i = crate::meta::imports::get_matcher_info_q(&chk.ctx.env, &n)?;
-        let p = i.num_params().to_u64()?;
-        let d = i.num_discrs().to_u64()?;
-        let a = i.alt_infos().len() as u64;
-        u32::try_from(p + 1 + d + a).ok()
+        Some(matcher_info::arity(&i))
     }
 
     fn unfold_proj_inst(
@@ -1622,7 +1611,7 @@ impl slean_meta_arena::ArenaCtx for MetaCtx<'_> {
     }
 
     fn charge_heartbeats(&self, n: u64) {
-        charge(n);
+        self.charge(n);
     }
 
     fn forget_exception(chk: &mut slean_meta_arena::Checker<'_, Self>) {
@@ -1633,7 +1622,7 @@ impl slean_meta_arena::ArenaCtx for MetaCtx<'_> {
     fn check_heartbeats(chk: &mut slean_meta_arena::Checker<'_, Self>) -> slean_meta_arena::R<()> {
         // By the step, not by the terms it made: what the overlay already holds from earlier
         // questions on the thread (which the scheduling decides) would decide the count.
-        charge(slean_meta_arena::beats::UNIFY);
+        chk.ctx.charge(slean_meta_arena::beats::UNIFY);
         if chk.ctx.past_heartbeat_limit() {
             chk.ctx
                 .defeq_stop
@@ -1655,7 +1644,7 @@ impl slean_meta_arena::ArenaCtx for MetaCtx<'_> {
         place: &'static str,
     ) -> slean_meta_arena::R<()> {
         // (DIFFERENCES.md, Heartbeats)
-        charge(heartbeats);
+        chk.ctx.charge(heartbeats);
         if !chk.ctx.past_heartbeat_limit() {
             return Ok(());
         }
@@ -1668,11 +1657,11 @@ impl slean_meta_arena::ArenaCtx for MetaCtx<'_> {
         slean_meta_arena::decline("checkSystem: maxHeartbeats")
     }
 
-    fn decl_index(chk: &mut slean_meta_arena::Checker<'_, Self>, x: FVarId) -> u64 {
+    fn decl_index(chk: &mut slean_meta_arena::Checker<'_, Self>, x: FVarId) -> Natural {
         let k = (x.0 & !slean_meta_arena::ctx::FOREIGN_FVAR) as usize;
         chk.ctx.fvar_index(k).unwrap_or_else(|| {
             crate::data::panic::option_get_bang_none(Nat::small(0));
-            0
+            Natural::ZERO
         })
     }
 
@@ -1947,19 +1936,13 @@ impl slean_meta_arena::ArenaCtx for MetaCtx<'_> {
     fn aux_parent_projection_info(
         chk: &mut slean_meta_arena::Checker<'_, Self>,
         c: NameId,
-    ) -> Option<(u32, bool)> {
+    ) -> Option<(usize, bool)> {
         use lean_types::lean::proj_fns::AuxParentProjectionInfoApi as _;
         let n = chk.ctx.name_obj(&chk.st, c);
         let i = crate::core::proj_fns::get_aux_parent_projection_info_q(chk.ctx.env.clone(), n)
             .get()
             .cloned()?;
-        Some((
-            i.num_params()
-                .to_u64()
-                .unwrap_or(u64::MAX)
-                .min(u32::MAX as u64) as u32,
-            i.from_class(),
-        ))
+        Some((i.num_params().saturating_usize(), i.from_class()))
     }
 
     fn decode_mvar(chk: &mut slean_meta_arena::Checker<'_, Self>, m: ExprId) -> bool {
@@ -1984,7 +1967,14 @@ impl slean_meta_arena::ArenaCtx for MetaCtx<'_> {
         chk.ctx.dec.expr(&mut chk.st, e.as_obj())
     }
 
-    fn undeclared_level(chk: &mut slean_meta_arena::Checker<'_, Self>, l: LevelId) -> u32 {
+    fn out_of_bounds(chk: &mut slean_meta_arena::Checker<'_, Self>) -> ExprId {
+        let report = lean_obj::LString::new("Error: index out of bounds");
+        crate::core::rt::monad_env::report_panic(report);
+        let c = Self::static_name(chk, name!("_inhabitedExprDummy"));
+        chk.st.mk_const(c, slean_term::LevelsId::EMPTY)
+    }
+
+    fn undeclared_level(chk: &mut slean_meta_arena::Checker<'_, Self>, l: LevelId) -> Natural {
         if let TLevelView::MVar(n) = chk.st.level_view(l)
             && let Some(mctx) = &chk.ctx.dec.mctx
         {
@@ -1993,7 +1983,7 @@ impl slean_meta_arena::ArenaCtx for MetaCtx<'_> {
             crate::data::vocab::metavar_context::get_level_depth(mctx, id);
         }
         chk.ctx.undeclared_met += 1;
-        0
+        Natural::ZERO
     }
 
     fn theorem_signature(
@@ -2154,7 +2144,7 @@ fn lctx_decls(
         }
     }
     let ds = lctx.decls();
-    let mut out = Vec::with_capacity(ds.size().to_u64().unwrap_or(0) as usize);
+    let mut out = Vec::new();
     walk_node(ds.root(), &mut out);
     for v in ds.tail().iter() {
         out.push(v.get().cloned());
@@ -2301,8 +2291,8 @@ impl MetaCtx<'_> {
                 1 => slean_meta_arena::MVarKind::Synthetic,
                 _ => slean_meta_arena::MVarKind::SyntheticOpaque,
             },
-            depth: i.depth,
-            num_scope_args: i.num_scope_args,
+            depth: i.depth.clone(),
+            num_scope_args: i.num_scope_args.clone(),
             instance_typed: i.instance_typed,
             user_name: i.user_name,
         }
@@ -2449,6 +2439,23 @@ impl MetaCtx<'_> {
         max != 0 && slean_leanobj::abi::heartbeats().saturating_sub(self.init_heartbeats) > max
     }
 
+    /// Counts `n` heartbeats, but no further than just past the elaboration's limit, at which whoever asks for it next ends: one
+    /// step can take many times what all before it took together (a term's parts are counted as often as they occur). What's spent
+    /// stays with code that goes on after code with a budget of its own (`withCurrHeartbeats`).
+    fn count(&self, n: u64) {
+        let spent = slean_leanobj::abi::heartbeats().saturating_sub(self.init_heartbeats);
+        let left = match self.max_heartbeats {
+            0 => u64::MAX,
+            max => max.saturating_add(1).saturating_sub(spent),
+        };
+        lean_obj::charge(n.min(left));
+    }
+
+    /// Charges for a step that takes `n` heartbeats in Lean ([`slean_meta_arena::beats::charged`]).
+    pub(crate) fn charge(&self, n: u64) {
+        self.count(slean_meta_arena::beats::charged(n));
+    }
+
     /// `checkMaxHeartbeats`'s: past the elaboration's own limit.
     pub(crate) fn past_heartbeat_limit(&self) -> bool {
         self.heartbeats_past(self.max_heartbeats)
@@ -2473,13 +2480,13 @@ impl MetaCtx<'_> {
 
     /// The index (`LocalDecl.index`) of free variable `k`'s declaration in the question's local
     /// context.
-    pub(crate) fn fvar_index(&self, k: usize) -> Option<u64> {
+    pub(crate) fn fvar_index(&self, k: usize) -> Option<Natural> {
         let fv = self.dec.fvar_objs.get(k)?;
         let id = <lean_types::lean::expr::FVarId as Value>::cast_ref(fv);
         let d = self.lctx.fvar_id_to_decl().find(id)?;
         match d.view() {
             LocalDeclView::Cdecl { index, .. } | LocalDeclView::Ldecl { index, .. } => {
-                index.to_u64()
+                Some(index.into())
             }
         }
     }
@@ -3092,8 +3099,8 @@ impl ReduceCtx for MetaCtx<'_> {
     ) -> slean_meta_arena::R<()> {
         use slean_meta_arena::ctx::Spent;
         match spent {
-            Spent::Step => charge(slean_meta_arena::beats::WHNF),
-            Spent::Again(n) => lean_obj::charge(n),
+            Spent::Step => chk.ctx.charge(slean_meta_arena::beats::WHNF),
+            Spent::Again(n) => chk.ctx.count(n),
         }
         if chk.ctx.past_heartbeat_limit() {
             chk.ctx
@@ -3111,7 +3118,7 @@ impl ReduceCtx for MetaCtx<'_> {
     }
 
     fn rec_depth(&self) -> (u32, u32) {
-        self.rec_depth
+        (self.rec_depth.here, self.rec_depth.limit)
     }
 
     fn throw_max_rec_depth<T>(
@@ -3209,7 +3216,7 @@ fn reduce_rec(
     args: &[ExprId],
 ) -> slean_meta_arena::R<Option<ExprId>> {
     use TransparencyMode as T;
-    let major_idx = (rv.num_params + rv.num_motives + rv.num_minors + rv.num_indices) as usize;
+    let major_idx = rv.major_idx();
     if major_idx >= args.len() {
         return Ok(None);
     }
@@ -3258,8 +3265,7 @@ fn reduce_rec(
         return Ok(None);
     }
     let rhs = chk.instantiate_level_params(rule.rhs, &rv.cval.level_params, &lvls);
-    let pre = (rv.num_params + rv.num_motives + rv.num_minors) as usize;
-    let rhs = chk.st.mk_apps(rhs, &args[..pre]);
+    let rhs = chk.st.mk_apps(rhs, &args[..rv.first_index_idx()]);
     let nparams = margs.len() - rule.nfields as usize;
     let rhs = chk.st.mk_apps(rhs, &margs[nparams..]);
     Ok(Some(chk.st.mk_apps(rhs, &args[major_idx + 1..])))
@@ -3273,9 +3279,8 @@ fn major_induct(
     // `getMajorInduct` (Lean/Declaration.lean): the head of the major premise's type, read off
     // the recursor's type (a nested inductive's auxiliary recursor `T.rec_1` eliminates another
     // type than `T`).
-    let major_idx = rv.num_params + rv.num_motives + rv.num_minors + rv.num_indices;
     let mut ty = rv.cval.ty;
-    for _ in 0..major_idx {
+    for _ in 0..rv.major_idx() {
         let TExprView::Pi(_, _, b, _) = chk.st.expr_view(ty) else {
             return None;
         };
@@ -3594,8 +3599,7 @@ impl ConstFacts {
                 .cloned()
                 .map(|p| slean_meta_arena::ProjInfo {
                     ctor: chk.ctx.name_id(&mut chk.st, p.ctor_name()),
-                    num_params: p.num_params().to_u64().unwrap_or(0) as u32,
-                    i: p.i().to_u64().unwrap_or(0) as u32,
+                    num_params: p.num_params().saturating_usize(),
                     from_class: p.from_class(),
                 })
         })
@@ -4049,15 +4053,11 @@ fn reduce_matcher_core(
     faithful: bool,
 ) -> slean_meta_arena::R<Matched> {
     use TransparencyMode as T;
-    let small = |n: &lean_obj::Nat| n.to_small().unwrap_or(usize::MAX);
-    let num_params = small(info.num_params());
-    let num_discrs = small(info.num_discrs());
-    // `info.numAlts`.
-    let num_alts = info.alt_infos().len();
-    let prefix = num_params + 1 + num_discrs;
-    if args.len() < prefix.saturating_add(num_alts) {
+    if args.len() < matcher_info::arity(info) {
         return Ok(Matched::Partial);
     }
+    let num_alts = matcher_info::num_alts(info);
+    let prefix = matcher_info::get_first_alt_pos(info);
     // The matcher's value at its universe levels (a closed term, kept for the session).
     let TExprView::Const(c, us_id) = chk.st.expr_view(f) else {
         return Ok(Matched::Not);
@@ -4304,8 +4304,7 @@ fn structural_rec_arg_pos(
             v.map(|info| {
                 <lean_types::lean::elab::pre_definition::structural::eqns::EqnInfo as Value>::cast_ref(info)
                     .rec_arg_pos()
-                    .to_small()
-                    .unwrap_or(usize::MAX)
+                    .saturating_usize()
             })
         },
     )
@@ -4329,7 +4328,7 @@ fn is_constructor_app(
             if let Some(info) = chk.find_or_load_const(c)
                 && let slean_term::decl::ConstantInfo::Ctor(cv) = &*info
             {
-                return Ok(cv.num_params as usize + cv.num_fields as usize == args.len());
+                return Ok(cv.arity() == args.len());
             }
             for lit in [
                 name!("OfNat.ofNat"),
@@ -5265,7 +5264,7 @@ pub fn abstract_mvars(
 pub fn synth_instance(
     m: &mut MetaM<'_>,
     ty: &Expr,
-    max_result_size: Option<usize>,
+    max_result_size: Option<Natural>,
 ) -> crate::meta::imports::MetaResult<Option<Expr>> {
     let run = |chk: &mut Engine<'_, '_>, ty: &[ExprId]| {
         synth_shadow::synth_instance_question(chk, ty[0], max_result_size)
@@ -5299,11 +5298,11 @@ pub fn get_instances(
 /// `getInstances`' instances as Lean's: each term with the order of its subgoals.
 fn encode_instances(
     chk: &slean_meta_arena::Checker<'_, MetaCtx<'_>>,
-    r: &[(ExprId, std::rc::Rc<[u32]>)],
+    r: &[(ExprId, std::rc::Rc<[usize]>)],
 ) -> Option<LArray<Instance>> {
     let mut memo = FxHashMap::default();
     let r = r.iter().map(|(e, order)| {
-        let order = order.iter().map(|&i| lean_obj::Nat::small(i as usize));
+        let order = order.iter().map(|&i| lean_obj::Nat::small(i));
         let order = LArray::from_vec(order.collect());
         Some(Instance::mk(encode(chk, *e, &mut memo)?, order, false))
     });
@@ -5631,14 +5630,14 @@ fn apply_write_back(m: &mut MetaM<'_>, def_eq_pair: Option<(&Expr, &Expr)>, wb: 
     for (index, id, user_name, ty, kind, nsa, mlctx, minst) in wb.mvars {
         m.modify_mctx(|mctx| {
             crate::data::vocab::metavar_context::add_expr_mvar_decl(
-                mctx.with_mvar_counter(lean_obj::Nat::from_u64(index)),
+                mctx.with_mvar_counter(index),
                 id,
                 user_name,
                 mlctx,
                 minst,
                 ty,
                 kind,
-                lean_obj::Nat::small(nsa as usize),
+                nsa,
             )
         });
     }
@@ -5649,7 +5648,7 @@ fn apply_write_back(m: &mut MetaM<'_>, def_eq_pair: Option<(&Expr, &Expr)>, wb: 
             if mctx.l_decls().find(&id).is_some() {
                 mctx
             } else {
-                let mctx = mctx.with_lmvar_counter(lean_obj::Nat::from_u64(index));
+                let mctx = mctx.with_lmvar_counter(index);
                 crate::data::vocab::metavar_context::add_level_mvar_decl(mctx, id)
             }
         });
@@ -5780,9 +5779,9 @@ fn write_back(
     let mut mvars = Vec::with_capacity(created.len());
     let mut delayed_assigns = Vec::new();
     let made = chk.ctx.arena.created_mvar_indices().iter();
-    let index: FxHashMap<ExprId, u64> = match created.is_empty() {
+    let index: FxHashMap<ExprId, lean_obj::Nat> = match created.is_empty() {
         true => FxHashMap::default(),
-        false => made.map(|x| (x.term, x.index)).collect(),
+        false => made.map(|x| (x.term, (&x.index).into())).collect(),
     };
     for d in created {
         let lctx = (chk.ctx.lean_lctx(&d.lctx))
@@ -5805,7 +5804,7 @@ fn write_back(
             delayed_assigns.push((new_id.clone(), fvars, pending));
         }
         let user_name = chk.ctx.name_obj(&chk.st, d.user_name);
-        let (index, scope) = (index[&d.term], d.num_scope_args);
+        let (index, scope) = (index[&d.term].clone(), (&d.num_scope_args).into());
         mvars.push((index, new_id, user_name, ty, kind, scope, lctx, insts));
     }
     let chk = &*chk;
@@ -5816,9 +5815,9 @@ fn write_back(
             return Err("a universe metavariable that is not one");
         };
         let mut made = a.created_level_indices().iter().rev();
-        let &(_, index) = made.find(|(l, _)| *l == d.level).expect("a number");
+        let (_, index) = made.find(|(l, _)| *l == d.level).expect("a number");
         let id = lean_types::lean::level::LevelMVarId::mk(chk.ctx.name_obj(&chk.st, n));
-        lmvars.push((index, id));
+        lmvars.push((index.into(), id));
     }
     let mut assigned = Vec::new();
     // Once each, with its value now (a metavariable is on the trail again when its value was
@@ -6006,6 +6005,7 @@ fn current_ngen(m: &MetaM<'_>) -> (Name, Natural) {
 /// What the engine reads of Meta's options.
 #[derive(Clone, Copy)]
 struct OptionValues {
+    /// `maxSynthPendingDepth`, or the largest `u32` for one past it.
     max_synth_pending_depth: u32,
     flags: slean_meta_arena::Flags,
     /// `smartUnfolding`
@@ -6035,6 +6035,11 @@ impl CountedOptions {
         self.reads.set(self.reads.get() + 1);
         self.values
     }
+}
+
+/// `maxSynthPendingDepth.get opts`.
+fn max_synth_pending_depth(opts: &Options) -> lean_obj::Nat {
+    crate::data::data::options::get(opts, crate::meta::imports::max_synth_pending_depth_option())
 }
 
 /// `exponentiation.threshold.get opts`.
@@ -6098,11 +6103,6 @@ pub(crate) fn priority(n: &lean_obj::Nat) -> slean_meta_arena::Priority {
     }
 }
 
-/// A limit or a depth as the engine counts them: the largest `u32` for one past it.
-fn limit_u32(n: &lean_obj::Nat) -> u32 {
-    u32::try_from(n.saturating_usize()).unwrap_or(u32::MAX)
-}
-
 /// [`OptionValues`] of `opts`, read again only when the options object changes.
 fn option_values_of(opts: &lean_types::lean::data::options::Options) -> OptionValues {
     use slean_base::session_cache::Fresh as _;
@@ -6117,10 +6117,7 @@ fn option_values_of(opts: &lean_types::lean::data::options::Options) -> OptionVa
         }
         let b = crate::core::rt::imports::option_flags_of_options(opts);
         let v = OptionValues {
-            max_synth_pending_depth: limit_u32(&crate::data::data::options::get(
-                opts,
-                crate::meta::imports::max_synth_pending_depth_option(),
-            )),
+            max_synth_pending_depth: max_synth_pending_depth(opts).saturating_u32(),
             flags: slean_meta_arena::Flags {
                 respect_transparency: b & 0x001 != 0,
                 respect_transparency_types: b & 0x002 != 0,
@@ -6132,8 +6129,8 @@ fn option_values_of(opts: &lean_types::lean::data::options::Options) -> OptionVa
                 throw_on_stuck_after_app: b & 0x100 != 0,
             },
             smart_unfolding: b & 0x080 != 0,
-            exponent_threshold: exponent_threshold(opts).to_u64().unwrap_or(u64::MAX),
-            shift_left_threshold: shift_left_threshold(opts).to_u64().unwrap_or(u64::MAX),
+            exponent_threshold: exponent_threshold(opts).saturating_u64(),
+            shift_left_threshold: shift_left_threshold(opts).saturating_u64(),
         };
         *l.borrow_mut() = Some((opts.as_obj().clone(), v));
         v
@@ -6215,21 +6212,6 @@ fn arena_config_fields(cfg: &lean_types::lean::meta::basic::Config) -> slean_met
     }
 }
 
-/// `currRecDepth` and the limit on it: `maxRecDepth`, which `withIncRecDepth` stops at when the depth
-/// is the same, or `u32::MAX` for none: a limit of 0, one the depth is past already
-/// (`set_option maxRecDepth 5 in` deep in a proof) and one no recursion reaches.
-pub(crate) fn rec_depth(c: &lean_types::lean::core_m::Context) -> (u32, u32) {
-    use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
-    let depth = limit_u32(c.curr_rec_depth());
-    let max = limit_u32(c.to_cold().max_rec_depth());
-    let limit = if max == 0 || depth > max {
-        u32::MAX
-    } else {
-        max
-    };
-    (depth, limit)
-}
-
 fn new_meta_ctx<'a>(
     m: &MetaM<'_>,
     dec: &'a mut Dec,
@@ -6241,13 +6223,19 @@ fn new_meta_ctx<'a>(
     let mut acfg = config_values(m);
     acfg.in_type_class_resolution = m.context().in_type_class_resolution().into();
     acfg.univ_approx = m.context().univ_approx().into();
-    acfg.synth_pending_depth = limit_u32(m.context().synth_pending_depth()).into();
-    acfg.max_synth_pending_depth = opts.max_synth_pending_depth.into();
+    let pending = m.context().synth_pending_depth();
+    let pending = Depth::of(pending, opts.max_synth_pending_depth, || {
+        max_synth_pending_depth(&m.inner().options())
+    });
+    acfg.synth_pending_depth = pending.here.into();
+    acfg.max_synth_pending_depth = pending.limit.into();
     let (init_heartbeats, max_heartbeats) = {
         use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
         let cold = m.inner().ctx().to_cold();
-        let big = |n: &lean_obj::Nat| n.to_u64().unwrap_or(u64::MAX);
-        (big(cold.init_heartbeats()), big(cold.max_heartbeats()))
+        (
+            cold.init_heartbeats().saturating_u64(),
+            cold.max_heartbeats().saturating_u64(),
+        )
     };
     let cancel_tk = {
         use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
@@ -6318,7 +6306,8 @@ fn new_meta_ctx<'a>(
         ended_by: Cell::new(None),
         search_error: None,
         refused: RefCell::new(Vec::new()),
-        rec_depth: rec_depth(&m.inner().ctx()),
+        rec_depth: Depth::of_recursion(m.inner().ctx()),
+        pending,
         synth_memo: None,
     })
 }
@@ -6857,6 +6846,9 @@ fn in_realization<'c, T>(
         track_zeta_delta = false,
         cache_infer_type = true,
         max_heartbeats = 0,
+        // (`with_own_depth` begins at 0 there.)
+        rec_depth = Depth::default(),
+        pending = Depth::default(),
         deps = RefCell::default(),
         env = env,
     };
@@ -7226,13 +7218,11 @@ fn shadow_question<'t>(
     let (_, ids) = chk.ctx.take_mvar_decls(&mut chk.st);
     lap(4, &mut t);
     chk.ctx.dec.sync_fvar_decls_len();
-    // The context's depths.
-    let (depth, level_assign_depth) = {
+    // The context's depths, and the numbers of its next metavariables (`?m.<i>`, `?u.<i>` in a trace).
+    let (depths, first) = {
         use lean_types::lean::metavar_context::MetavarContextApi as _;
-        (
-            mctx.depth().to_u64().unwrap_or(0) as u32,
-            mctx.level_assign_depth().to_u64().unwrap_or(0) as u32,
-        )
+        let depths = (mctx.depth().into(), mctx.level_assign_depth().into());
+        (depths, counters(&mctx))
     };
     // Meta's name generator before the call: the engine takes names where Meta does.
     let ngen = ngen.map(|(prefix, idx)| slean_meta_arena::NameGen {
@@ -7242,9 +7232,8 @@ fn shadow_question<'t>(
     lap(5, &mut t);
     chk.ctx
         .arena
-        .reset_for_question(depth, level_assign_depth, base_lctx, ngen);
+        .reset_for_question(depths, first, base_lctx, ngen);
     chk.ctx.note_unread_assignments();
-    chk.ctx.arena.counters = counters(&mctx);
     lap(6, &mut t);
     if matches!(want, Want::Aux(_)) || class == Class::CheckedAssign {
         // (Any other question empties the caches before it asks one.)
@@ -7561,7 +7550,7 @@ struct Dec {
     /// Universe metavariables' depths and values read from the question's metavariable context,
     /// by name, for the `lDecls` and `lAssignment` map objects they were read from: the same
     /// maps answer the same.
-    ldepths: (Option<Obj>, FxHashMap<NameId, Option<u32>>),
+    ldepths: (Option<Obj>, FxHashMap<NameId, Option<Natural>>),
     lvalues: (Option<Obj>, FxHashMap<NameId, Option<LevelId>>),
     /// Cached emptiness flags for `mctx.{d_assignment, e_assignment, l_assignment, instance_typed_m_vars}`,
     /// checked once per map object pointer (`ptr_eq`) to skip PHM walks on empty maps.
@@ -7572,7 +7561,7 @@ struct Dec {
     /// Decoded `MetavarDecl` fields keyed by the immutable Lean `MetavarDecl` object address
     /// (kept alive in the entry): avoids repeated `lctx_list`, `expr(d.type)`, `name(d.user_name)`,
     /// and `Nat::to_u64` across questions even when `mctx.decls()` adds new metavariables.
-    decoded_mvar_decls: FxHashMap<usize, (Obj, ExprId, NameId, u8, u32, u32)>,
+    decoded_mvar_decls: FxHashMap<usize, (Obj, ExprId, NameId, u8, Natural, Natural)>,
     /// Skip eager `fvar_closure` inside [`Dec::collect`] (`MetaCtx::foreign_local_decl` decodes
     /// demanded free variables lazily on demand).
     pub(super) lazy_fvars: bool,
@@ -7815,8 +7804,8 @@ struct MVarInfo {
     /// `MetavarKind` (0 natural, 1 synthetic, 2 syntheticOpaque), `depth`, `numScopeArgs`,
     /// `isInstanceTyped`.
     kind: u8,
-    depth: u32,
-    num_scope_args: u32,
+    depth: Natural,
+    num_scope_args: Natural,
     instance_typed: bool,
 }
 
@@ -8290,9 +8279,10 @@ impl Dec {
                 _ => {}
             }
         }
-        mvars.sort_unstable();
+        // (each once; what is asked is whether one of them is assigned)
+        mvars.sort_unstable_by_key(|m| m.any_order());
         mvars.dedup();
-        levels.sort_unstable();
+        levels.sort_unstable_by_key(|l| l.any_order());
         levels.dedup();
         fvars.sort_unstable();
         fvars.dedup();
@@ -8382,7 +8372,8 @@ impl Dec {
         use lean_types::lean::metavar_context::{MetavarContextApi as _, MetavarDeclApi as _};
         let d_addr = d.as_obj().addr();
         let known = self.decoded_mvar_decls.get(&d_addr);
-        let known = known.map(|&(_, ty, un, kind, depth, nsa)| (ty, un, kind, depth, nsa));
+        let known = known
+            .map(|(_, ty, un, kind, depth, nsa)| (*ty, *un, *kind, depth.clone(), nsa.clone()));
         if known.is_some() {
             self.asked.get_mut().read(d.r#type().as_obj());
         }
@@ -8393,13 +8384,13 @@ impl Dec {
             let ty = self.expr(st, d.r#type().as_obj());
             let un = self.name(st, d.user_name().as_obj());
             let kind = d.kind() as u8;
-            let depth = d.depth().to_u64().unwrap_or(0) as u32;
-            let nsa = d.num_scope_args().to_u64().unwrap_or(0) as u32;
+            let depth = Natural::from(d.depth());
+            let nsa = Natural::from(d.num_scope_args());
             if self.decoded_mvar_decls.len() >= 4096 {
                 self.decoded_mvar_decls.clear();
             }
-            self.decoded_mvar_decls
-                .insert(d_addr, (d.as_obj().clone(), ty, un, kind, depth, nsa));
+            let kept = (d.as_obj().clone(), ty, un, kind, depth.clone(), nsa.clone());
+            self.decoded_mvar_decls.insert(d_addr, kept);
             (ty, un, kind, depth, nsa)
         });
         let instance_typed = !self.inst_typed_empty.1 && mctx.instance_typed_m_vars().contains(&id);
@@ -8422,7 +8413,7 @@ impl Dec {
         &mut self,
         st: &mut Local<'_>,
         n: NameId,
-    ) -> Option<(Option<u32>, Option<LevelId>)> {
+    ) -> Option<(Option<Natural>, Option<LevelId>)> {
         use lean_types::lean::metavar_context::MetavarContextApi as _;
         use slean_rt::containers::PersistentHashMapExt as _;
         let (mctx, id) = (self.mctx.clone()?, self.lmvar_ids.get(&n)?.clone());
@@ -8431,10 +8422,11 @@ impl Dec {
             self.ldepths.0 = Some(decls.clone());
             self.ldepths.1.clear();
         }
-        let depth = *self.ldepths.1.entry(n).or_insert_with(|| {
+        let depth = self.ldepths.1.entry(n).or_insert_with(|| {
             let depth = crate::data::vocab::metavar_context::find_level_depth_q(&mctx, &id);
-            depth.get().map(|d| d.to_u64().unwrap_or(0) as u32)
+            depth.get().map(Natural::from)
         });
+        let depth = depth.clone();
         if self.l_assign_empty.1 {
             return Some((depth, None));
         }

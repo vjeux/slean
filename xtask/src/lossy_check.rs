@@ -36,6 +36,13 @@ const TRUSTED: &[&str] = &[
     "engines/slean-rt",
     "engines/lean-obj",
     "ports/slean-init/src/system/lean_std/time",
+    // between Lean's `Meta` and slean's engine
+    "ports/slean-lean/src/meta/arena.rs",
+    "ports/slean-lean/src/meta/arena_codec.rs",
+    "ports/slean-lean/src/meta/level_def_eq.rs",
+    "ports/slean-lean/src/meta/simp_foreign.rs",
+    "ports/slean-lean/src/meta/simp_native.rs",
+    "ports/slean-lean/src/meta/synth_shadow.rs",
 ];
 
 /// The runtime's crates: Lean's objects, whose length fields are of 8, 16 and 32 bits.
@@ -150,8 +157,13 @@ pub fn run(_args: impl Iterator<Item = String>) -> Result<(), String> {
 pub fn check(root: &Path) -> Result<usize, String> {
     let sources = |dirs: &[&str]| {
         let mut files = Vec::new();
-        for dir in dirs {
-            crate::util::walk(&root.join(dir), &mut files);
+        for path in dirs {
+            let path = root.join(path);
+            if path.is_file() {
+                files.push(path);
+            } else {
+                crate::util::walk(&path, &mut files);
+            }
         }
         files.retain(|f: &std::path::PathBuf| {
             f.extension().is_some_and(|e| e == "rs")
@@ -162,6 +174,9 @@ pub fn check(root: &Path) -> Result<usize, String> {
     };
     let rel = |f: &Path| f.strip_prefix(root).unwrap_or(f).display().to_string();
     let mut errors = Vec::new();
+    // (One that has another name now would be checked no more.)
+    let gone = TRUSTED.iter().filter(|p| !root.join(p).exists());
+    errors.extend(gone.map(|p| format!("{p}: listed in xtask/src/lossy_check.rs, and not there")));
     for f in sources(BRIDGES) {
         let rel = rel(&f);
         let Ok(text) = std::fs::read_to_string(&f) else {

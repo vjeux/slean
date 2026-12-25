@@ -172,6 +172,7 @@ struct Segment {
 }
 
 const SEG_HEADER: usize = (core::mem::size_of::<Segment>() + 255) & !255;
+const _: () = assert!(SEG_HEADER < PAGE_SIZE);
 
 /// What a segment with objects made in [`persistent`] begins with (spec 010 FR64), on pages of memory that hold nothing else.
 /// Its heap is [`persistent_heap`]: it's no thread's for good.
@@ -267,12 +268,6 @@ const fn empty_page() -> *mut Page {
 /// ([`purge_delay_ms`]).
 pub const PURGE_DELAY_MS: u32 = 5000;
 
-/// spec 010 FR18: free pages in a 2 MiB range that also holds live ones (or segment headers) go back
-/// only after this many purge delays: giving them back splits the range's transparent huge page,
-/// which then faults back 4 KiB at a time, so only memory that stays unused much longer is worth it
-/// (an LSP file worker's free pages, spread over partly used segments).
-pub const FRAGMENT_DELAYS: u32 = 6;
-
 /// Reads the allocator's settings, which it otherwise reads as it first needs each.
 #[cfg(feature = "runtime")]
 pub(crate) fn read_settings() {
@@ -298,6 +293,16 @@ fn now_ms() -> u32 {
     BASE.get_or_init(std::time::Instant::now)
         .elapsed()
         .as_millis() as u32
+}
+
+/// How many milliseconds before `now` something came at `since` ([`now_ms`]): none for what came later, which a sweep that
+/// goes by the clock as it began finds too: the pages that it frees itself, and the segments that others put into the pool
+/// meanwhile. (Their difference wraps around to 49 days. Such pages went back at once, whatever the delay.)
+fn age(since: u32, now: u32) -> u32 {
+    match now.wrapping_sub(since) {
+        later if later > u32::MAX / 2 => 0,
+        age => age,
+    }
 }
 
 /// A heap of the thread `tid` that has nothing.
@@ -1755,9 +1760,9 @@ unsafe fn for_each_segment(heap: *mut Heap, mut f: impl FnMut(*mut Segment)) {
 /// and its empty segments, which any thread's heap takes before mapping new ones. For threads that
 /// stay (a worker pool) between bursts of work whose results other threads free: without it, each
 /// such thread kept the memory of the heaviest work it had ever done. The memory of its wholly free
-/// 2 MiB ranges and of the pool's segments, empty for at least the purge delay
-/// ([`purge_delay_ms`]), and of its other free pages, free for [`FRAGMENT_DELAYS`] of them, goes
-/// back to the system (spec 010 FR18): a thread calls it when it goes idle. Returns whether free memory younger
+/// 2 MiB ranges, of its other free pages and of the pool's segments, free or empty for at least the
+/// purge delay ([`purge_delay_ms`]), goes back to the system (spec 010 FR18): a thread calls it when
+/// it goes idle. Returns whether free memory younger
 /// than that stays, for a later call (an idle worker collects again after the delay). Does nothing
 /// on a thread that has not allocated.
 pub fn collect() -> bool {
@@ -1783,21 +1788,28 @@ pub fn collect_all_free() -> bool {
     sweep_own(Purge::All)
 }
 
-/// spec 010 FR18: the least time between two sweeps of [`collect_if_due`].
-const SWEEP_EVERY_MS: u32 = 1000;
+/// spec 010 FR18: the least time between two sweeps of [`collect_if_due`]. What a busy thread freed goes
+/// back, once the purge delay is over, at the first end of a declaration or a task that comes this long
+/// after its last sweep: a thread at work on one proof for a minute keeps it for that minute.
+const SWEEP_EVERY_MS: u32 = 500;
 
 /// spec 010 FR18: [`collect`], when the calling thread's heap was last swept [`SWEEP_EVERY_MS`]
-/// ago or more: for a thread that never goes idle as a worker does, but waits in a loop (Lake's
-/// build monitor, which wakes every update period for a whole build). Without it, that thread's
-/// heap kept the free pages loading the lakefile left (140 MiB, resident for the whole build of
-/// Mathlib's modules), as no sweep with a purge ever ran on it.
+/// ago or more: for a thread that never goes idle as a worker does. One that waits in a loop
+/// (Lake's build monitor, which wakes every update period for a whole build) calls it there; a busy
+/// one between two pieces of its work: the frontend after each declaration ([`after_declaration`]),
+/// a task manager's worker after each task. Whoever calls it has no allocation and no free of its own
+/// half done: that's what the sweep's proof rests on (proofs/AllocPackedProtocol.lean). Without it, such a thread's heap kept what it had freed
+/// until it went idle, if ever: Lake's main thread the free pages loading the lakefile left (140 MiB,
+/// resident for the whole build of Mathlib's modules), and the threads that elaborate and check a
+/// build's modules their peaks' free pages (Mathlib cold, 16 threads: 19.1 GiB on average, 16.1 GiB
+/// with it and the single free pages of [`Purge::Old`]).
 pub fn collect_if_due() {
     let heap = TLS.with(|t| t.heap.get());
     if heap == empty_heap() {
         return;
     }
     // SAFETY: I3: the calling thread's own live heap, which only it sweeps (I2).
-    if now_ms().wrapping_sub(unsafe { (*heap).swept_at }) >= SWEEP_EVERY_MS {
+    if age(unsafe { (*heap).swept_at }, now_ms()) >= SWEEP_EVERY_MS {
         sweep_own(Purge::Old);
     }
 }
@@ -1947,8 +1959,8 @@ pub const LANGUAGE_SERVER_MMAP_THRESHOLD_KIB: u32 = 256;
 enum Purge {
     /// Nothing: a heap that grows, or a thread that adopts a heap, is about to use its pages.
     No,
-    /// Wholly free 2 MiB ranges (and the pool's segments) empty for at least the purge delay
-    /// ([`purge_delay_ms`]), other free pages for [`FRAGMENT_DELAYS`] of them.
+    /// Free pages, and the pool's segments, free or empty for at least the purge delay
+    /// ([`purge_delay_ms`]).
     Old,
     /// Every free page: a thread that exits.
     All,
@@ -2068,7 +2080,14 @@ impl Pool {
     }
 }
 
-/// The memory of `[start, end)` back to the system, from its first whole system page: Linux's
+/// The part of `[start, end)` that whole pages of the system's make up, pages of `page` bytes. The system takes no part of
+/// a page back: Linux refuses a call that begins inside one, and another system may take all of it, with what lies there
+/// beside the range (a segment's header).
+fn whole_pages(start: usize, end: usize, page: usize) -> (usize, usize) {
+    (start.next_multiple_of(page), end / page * page)
+}
+
+/// The memory of `[start, end)` back to the system, as far as it's whole pages ([`whole_pages`]): Linux's
 /// `MADV_DONTNEED` (the pages fault back in, zeroed), macOS's `MADV_FREE` (spec 010 FR31: the
 /// kernel takes them back when it needs memory; their contents may stay until then, which nothing
 /// here reads: a reassigned page is rebuilt, and zeroed allocations clear their blocks).
@@ -2076,7 +2095,7 @@ impl Pool {
 /// # Safety
 /// `[start, end)` lies in a segment (I1) and holds no block handed out.
 unsafe fn give_back(start: usize, end: usize) {
-    let start = (start + 4095) & !4095;
+    let (start, end) = whole_pages(start, end, slean_os::page_size());
     #[cfg(target_os = "linux")]
     if start < end {
         // SAFETY: the caller's contract: memory of a live mapping that nothing reads until it is
@@ -2141,7 +2160,7 @@ pub fn burst_segments() -> usize {
 /// and segments go to the pool and every pooled segment past the reserve
 /// ([`pool_reserve_segments`]) gives its memory back to the system at once, so a long-lived
 /// process (an LSP worker, a REPL, a big build) does not keep a peak's memory until it goes idle.
-/// Any other declaration costs a thread-local read and a comparison.
+/// After any other declaration the heap is swept when it's due ([`collect_if_due`]).
 pub fn after_declaration() {
     let heap = TLS.with(|t| t.heap.get());
     if heap == empty_heap() {
@@ -2151,6 +2170,7 @@ pub fn after_declaration() {
     unsafe {
         let grown = core::mem::take(&mut (*heap).grown_since_declaration);
         if grown < burst_segments() {
+            collect_if_due();
             return;
         }
         sweep_heap(heap, Purge::Old);
@@ -2183,18 +2203,22 @@ unsafe fn sweep_heap(heap: *mut Heap, purge: Purge) -> bool {
     // no block handed out (a free page's blocks, or an empty segment past its header, where the
     // page headers live); the pool's segments are no heap's, touched only under the pool's lock.
     unsafe {
+        // Read before the heap's lists are touched and the pool is locked: the first time, it reads the environment, which
+        // allocates. (A thread waited for its own lock for good.)
+        let delay = match purge {
+            Purge::Old => purge_delay_ms(),
+            Purge::No | Purge::All => 0,
+        };
         let now = now_ms();
         if purge != Purge::No {
             (*heap).swept_at = now;
         }
-        // whether memory free since `since` may go back: a wholly free 2 MiB range or a pooled
-        // segment after the purge delay (`old`), other free pages after `FRAGMENT_DELAYS` of them
-        let old_by = |since: u32, delays: u32| match purge {
+        // whether memory free since `since` may go back: after the purge delay
+        let old = |since: u32| match purge {
             Purge::No => false,
-            Purge::Old => now.wrapping_sub(since) >= purge_delay_ms().saturating_mul(delays),
+            Purge::Old => age(since, now) >= delay,
             Purge::All => true,
         };
-        let old = |since: u32| old_by(since, 1);
         let mut pending = false;
         drain_remote_pages(heap);
         let segs = (*heap).segments;
@@ -2285,15 +2309,17 @@ unsafe fn sweep_heap(heap: *mut Heap, purge: Purge) -> bool {
                         pending = true;
                     }
                 }
-                // the other free pages (page 0's blocks start after the segment header) after
-                // `FRAGMENT_DELAYS` purge delays, one call per run of adjacent ones
+                // the other free pages (page 0's blocks start after the segment header), one call per
+                // run of adjacent ones: a range's huge page splits, and its pages fault back 4 KiB at a
+                // time (Mathlib cold, busy threads' sweeps included: 0.2% of its processor time more in
+                // the system)
                 let mut run: Option<usize> = None;
                 for i in 0..=PAGES_PER_SEG {
                     let mut take = false;
                     if i < PAGES_PER_SEG {
                         let pg = &raw mut (*seg).pages[i];
                         if !(*pg).assigned && !(*pg).purged {
-                            take = old_by((*pg).free_since, FRAGMENT_DELAYS);
+                            take = old((*pg).free_since);
                             pending |= !take;
                         }
                     }
@@ -3736,7 +3762,7 @@ mod tests {
         let others: Vec<_> = (0..4)
             .map(|_| {
                 let all = all.clone();
-                std::thread::spawn(move || {
+                slean_base::thread::spawn(move || {
                     let id = thread_id();
                     all.wait();
                     id
@@ -3880,7 +3906,7 @@ mod stress {
         static LOCK: super::WordLock = super::WordLock::new(0);
         let threads: Vec<_> = (0..64)
             .map(|_| {
-                std::thread::spawn(|| {
+                slean_base::thread::spawn(|| {
                     for _ in 0..2_000 {
                         let mut g = LOCK.lock();
                         let v = g.get();
@@ -3905,7 +3931,7 @@ mod stress {
             .map(|_| std::sync::Arc::new(std::sync::Mutex::new(())))
             .collect();
         drop(consumers);
-        let consumer = std::thread::spawn(move || {
+        let consumer = slean_base::thread::spawn(move || {
             while let Ok(batch) = rx.recv() {
                 for (p, sz) in batch {
                     release(p, sz, 0x5a);
@@ -3981,13 +4007,76 @@ mod stress {
         }
     }
 
+    /// spec 010 FR18: what came after a sweep looked at the clock has no age yet, also where the clock wraps around.
+    #[test]
+    fn what_came_later_has_no_age() {
+        assert_eq!(
+            [age(7, 7), age(7, 12), age(8, 7), age(1007, 7)],
+            [0, 5, 0, 0]
+        );
+        assert_eq!([age(u32::MAX, 4), age(4, u32::MAX)], [5, 0]);
+    }
+
+    /// spec 010 FR18: a sweep keeps the pages that came free after it looked at the clock, as those that it frees itself
+    /// do. (They were given back at once: 1 GiB that another thread had just freed, up to 990 MiB of it in one sweep.)
+    #[test]
+    #[cfg(not(feature = "memcheck"))]
+    fn a_sweep_keeps_what_came_free_after_it_began() {
+        slean_base::thread::spawn(|| {
+            // SAFETY: blocks of this thread, each freed once; the pages of its own heap, which nobody else touches.
+            unsafe {
+                let mut blocks: Vec<*mut u8> = (0..4 * PAGE_SIZE / 64)
+                    .map(|_| alloc_small(64) as *mut u8)
+                    .collect();
+                let kept = blocks.swap_remove(0);
+                blocks
+                    .drain(..)
+                    .for_each(|p| free_small(p as *mut lean_object));
+                let seg = segment_of(kept);
+                let free = |i: &usize| !(*seg).pages[*i].assigned && !(*seg).pages[*i].purged;
+                let pages: Vec<usize> = (0..PAGES_PER_SEG).filter(free).collect();
+                assert!(pages.len() >= 2, "{pages:?}");
+                let later = now_ms() + 1000;
+                pages
+                    .iter()
+                    .for_each(|&i| (*seg).pages[i].free_since = later);
+                assert!(collect(), "they stay for a later sweep");
+                assert_eq!(
+                    pages.into_iter().filter(|i| !free(i)).collect::<Vec<_>>(),
+                    []
+                );
+                free_small(kept as *mut lean_object);
+            }
+        })
+        .join()
+        .unwrap();
+    }
+
+    /// spec 010 FR18: only whole pages of the system's go back, and nothing beside the range, whatever their size. (Rounded
+    /// to 4 KiB on a system with pages of 16 KiB, an empty segment's range began in the page of its header.)
+    #[test]
+    fn only_whole_pages_go_back() {
+        let segment = |page| whole_pages(SEG_HEADER, SEG_SIZE, page);
+        assert_eq!(
+            segment(4 << 10),
+            (SEG_HEADER.next_multiple_of(4096), SEG_SIZE)
+        );
+        assert_eq!(segment(16 << 10), (16 << 10, SEG_SIZE));
+        assert_eq!(segment(64 << 10), (64 << 10, SEG_SIZE));
+        // (a run of slean's pages that ends inside one of the system's)
+        assert_eq!(
+            whole_pages(3 * PAGE_SIZE, 7 * PAGE_SIZE, 2 * PAGE_SIZE),
+            (4 * PAGE_SIZE, 6 * PAGE_SIZE)
+        );
+    }
+
     /// Threads that exit leave abandoned heaps that later threads adopt.
     /// spec 010 FR4: the allocator's size classes, cross-thread frees and segment reuse.
     #[test]
     fn thread_exit_and_adoption() {
         let mut keep = Vec::new();
         for t in 0..8 {
-            let h = std::thread::spawn(move || {
+            let h = slean_base::thread::spawn(move || {
                 let mut v = Vec::new();
                 for i in 0..10_000 {
                     let sz = 16 + (i % 64) * 8;

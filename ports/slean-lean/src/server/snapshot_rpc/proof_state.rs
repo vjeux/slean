@@ -733,19 +733,9 @@ fn proof_axioms<'a>(
         lean_name!("Quot.sound"),
     ];
     let kparent = crate::env::environment::to_kernel_env(parent.clone());
-    // `pure` for `collectAxioms`' continuation: the axioms themselves.
-    let pure = lean_obj::closure::Closure::from_fn(2, |args| args[1].clone());
     let (mut out, mut added_sorry) = (std::collections::BTreeSet::new(), None);
     for c in consts {
-        let r = crate::env::collect_axioms::generic::collect_lam_0(
-            crate::env::collect_axioms::generic::INST_INHABITED_STATE
-                .get()
-                .clone(),
-            c.clone().into_obj(),
-            pure.clone().into_obj(),
-            env.clone().into_obj(),
-        );
-        for a in LArray::<Name>::from_obj(r).iter() {
+        for a in crate::env::collect_axioms::reported(env, c).iter() {
             if *a == lean_name!("sorryAx") {
                 if added_sorry.is_none()
                     && crate::env::environment::kernel_find_q(kparent.clone(), c.clone())

@@ -84,12 +84,17 @@ impl<'a> Text<'a> {
         i
     }
 
-    /// The first position from `i` on with one of these ASCII characters, or the end.
+    /// The first position from `i` on with one of these ASCII characters, or the end. (Lean goes there by characters: an end
+    /// inside one is passed, unless the start lies in the same one.)
     #[inline]
     fn until_byte(self, i: usize, these: impl Fn(u8) -> bool) -> usize {
         let b = self.s.as_bytes();
         let rest = b.get(i..self.end.min(b.len())).unwrap_or_default();
-        i + rest.iter().position(|&c| these(c)).unwrap_or(rest.len())
+        if let Some(n) = rest.iter().position(|&c| these(c)) {
+            return i + n;
+        }
+        let last = rest.iter().rposition(|&c| c & 0xC0 != 0x80);
+        i + last.map_or(rest.len(), |n| n + utf8::width(rest[n]))
     }
 
     /// Behind the comment that `i` lies in, `depth` comments deep (`finishCommentBlock`).
@@ -589,5 +594,21 @@ mod tests {
         // (what follows the end can still be read)
         let cut = Text::up_to("'a'", 2);
         assert_eq!(at(cut.char_end(1)), Ok(3));
+        // (an end inside a character is passed, but from inside the same one)
+        let said = |n| Err((n, "unterminated comment"));
+        for (from, end, at_end) in [
+            (0, 2, 4),
+            (0, 3, 4),
+            (1, 2, 4),
+            (2, 3, 3),
+            (0, 1, 1),
+            (0, 5, 5),
+        ] {
+            assert_eq!(
+                at(Text::up_to("a∀b", end).comment_end(from, 1)),
+                said(at_end)
+            );
+        }
+        assert_eq!(at(Text::up_to("-- ∀\n", 4).space_end(0)), Ok(6));
     }
 }

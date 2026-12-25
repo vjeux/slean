@@ -680,13 +680,7 @@ fn with_ref_rec_depth_fresh_scope<R>(
     use lean_types::lean::core_m::{ColdApi as _, ContextApi as _, StateApi as _};
     let ctx = core(t).ctx().clone();
     let r = slean_init::core_data::init::prelude::replace_ref(stx, ctx.r#ref());
-    let ctx = ctx.with_ref(r.clone());
-    let curr = ctx.curr_rec_depth().clone();
-    // a maximum of `0` is no limit (Lean/Exception.lean's `withIncRecDepth`)
-    if !ctx.to_cold().max_rec_depth().is_zero() && curr == *ctx.to_cold().max_rec_depth() {
-        return Err(crate::core::rt::core_m::max_rec_depth_error(r));
-    }
-    let ctx = ctx.with_curr_rec_depth(curr.add(&Nat::small(1)));
+    let ctx = crate::core::rt::core_m::one_deeper(&ctx.with_ref(r))?;
     let st = core(t).with_state(|s| s.clone());
     let fresh = st.next_macro_scope().clone();
     core(t)

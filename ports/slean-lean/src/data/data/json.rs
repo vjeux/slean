@@ -24,7 +24,7 @@ fn pow10(k: &Nat) -> Nat {
     nat(10).pow(k)
 }
 /// `String`'s `compare` (by code points, the order of their UTF-8 bytes).
-fn cmp(a: &LString, b: &LString) -> Ordering {
+pub(super) fn cmp(a: &LString, b: &LString) -> Ordering {
     a.as_bytes().cmp(b.as_bytes())
 }
 pub fn map(kvs: &Obj_) -> &Map {
@@ -275,15 +275,22 @@ pub fn get_obj_val_d(j: Json, k: &LString) -> Json {
         _ => Json::null(),
     }
 }
+/// The object `j` with other fields: `f` gets the ones that it has as the only holder, where nobody else holds `j`.
+fn with_fields(j: Json, f: impl FnOnce(Map) -> Map) -> Json {
+    crate::core::rt::fields::modify_field(
+        j,
+        0,
+        |j| j.as_obj().ctor().expect("an object").field(0),
+        |m| f(Map::from_obj(m)).into_obj(),
+    )
+}
 /// `Json.setObjVal! j k v`; not an object is the source's `panic!` (its literal message, `{j}`
 /// included: `panic!` does not interpolate) returning `default` (`null`).
 #[lean_obj::lean_export("Lean.Json.setObjVal!")]
 pub fn set_obj_val_bang(j: Json, k: LString, v: Json) -> Json {
     match j.view() {
-        JsonView::Obj { kv_pairs } => {
-            let m = map(kv_pairs).clone().insert(cmp, k, v);
-            Json::obj_(Obj_::from_obj(m.into_obj()))
-        }
+        // (in place where nobody else holds the object)
+        JsonView::Obj { .. } => with_fields(j, |m| m.insert(cmp, k, v)),
         _ => crate::data::panic::panic_with_pos(
             Json::null(),
             "Lean.Data.Json.Basic",
@@ -298,12 +305,9 @@ pub fn set_obj_val_bang(j: Json, k: LString, v: Json) -> Json {
 #[lean_obj::lean_export("Lean.Json.mergeObj")]
 pub fn merge_obj(a: Json, b: Json) -> Json {
     match (a.view(), b.view()) {
-        (JsonView::Obj { kv_pairs: k1 }, JsonView::Obj { kv_pairs: k2 }) => {
-            let m = map(k2).foldl(map(k1).clone(), |m, k, v| {
-                m.insert(cmp, k.clone(), v.clone())
-            });
-            Json::obj_(Obj_::from_obj(m.into_obj()))
-        }
+        (JsonView::Obj { .. }, JsonView::Obj { kv_pairs }) => with_fields(a, |m| {
+            map(kv_pairs).foldl(m, |m, k, v| m.insert(cmp, k.clone(), v.clone()))
+        }),
         _ => b,
     }
 }

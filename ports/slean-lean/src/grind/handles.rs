@@ -111,17 +111,7 @@ pub fn with_inc_rec_depth<R>(
     g: &mut GoalM<'_>,
     x: impl FnOnce(&mut GoalM<'_>) -> Res<R>,
 ) -> Res<R> {
-    let ctx = core(g).ctx();
-    let curr = ctx.curr_rec_depth().clone();
-    let max = ctx.to_cold().max_rec_depth();
-    if !max.is_zero() && curr == *max {
-        return Err(crate::core::rt::core_m::max_rec_depth_error(
-            ctx.r#ref().clone(),
-        ));
-    }
-    let deeper = ctx
-        .clone()
-        .with_curr_rec_depth(curr.add(&lean_obj::Nat::small(1)));
+    let deeper = crate::core::rt::core_m::one_deeper(core(g).ctx())?;
     with_core_ctx(g, &deeper, x)
 }
 

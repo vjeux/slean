@@ -437,7 +437,7 @@ mod tests {
         let threads: Vec<_> = (0..4)
             .map(|_| {
                 let s = shared.clone();
-                std::thread::spawn(move || drop(s))
+                slean_base::thread::spawn(move || drop(s))
             })
             .collect();
         for t in threads {
@@ -538,7 +538,7 @@ mod tests {
         // Send across threads: read safely, COW on `make_mut` (creating a fresh ST external), and
         // drop cleanly on the remote thread.
         let remote = shared.clone();
-        let remote_len = std::thread::spawn(move || {
+        let remote_len = slean_base::thread::spawn(move || {
             let mut local = remote.into_inner();
             let orig_addr = local.addr();
             assert_eq!(class.get(&local).unwrap().items.len(), 3);

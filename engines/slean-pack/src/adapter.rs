@@ -1133,6 +1133,24 @@ fn const_trie(
     unreachable!("the anonymous name comes last")
 }
 
+/// The part file of level `level` of one module of `pack` (its module row), as [`module_files_of`] gives it, if it has that part.
+/// Those after it aren't made: no byte of it depends on them, as on the ones before it.
+fn module_file_of(pack: &Pack, module: u32, level: u8) -> Result<Option<Vec<u8>>> {
+    let chain = if level < Level::Ir as u8 {
+        Level::Exported
+    } else {
+        Level::Ir
+    };
+    let up_to_it = chain as u8..=level;
+    let mut file = None;
+    let select = |p: &PartInfo| p.module == module && up_to_it.contains(&p.level);
+    files_of(pack, &select, &mut |p, b| {
+        file = (p.level == level).then_some(b);
+        Ok(())
+    })?;
+    Ok(file)
+}
+
 /// spec 035 FR16: [`module_files`], each file given to `f` once written, in the same order, so
 /// that a caller writing them out holds one at a time (an install of Mathlib's object held all of them:
 /// 25 GB). An error of `f` stops it.
@@ -1375,7 +1393,7 @@ pub fn held_part_file(path: &std::path::Path) -> Option<Vec<u8>> {
         return None;
     };
     let row = held.row();
-    let files = match module_files_of(&pack, row) {
+    let found = match module_file_of(&pack, row, level) {
         Ok(f) => f,
         Err(e) => {
             slean_base::logln!(
@@ -1386,9 +1404,8 @@ pub fn held_part_file(path: &std::path::Path) -> Option<Vec<u8>> {
             return None;
         }
     };
-    let found = files.into_iter().find(|(p, _)| p.level == level);
     match &found {
-        Some((_, b)) => slean_base::logln!(
+        Some(b) => slean_base::logln!(
             "held-parts",
             "{}: from module row {row} of a pack ({} bytes)",
             path.display(),
@@ -1400,7 +1417,7 @@ pub fn held_part_file(path: &std::path::Path) -> Option<Vec<u8>> {
             path.display()
         ),
     }
-    found.map(|(_, bytes)| bytes)
+    found
 }
 
 /// The path of a module without an ending, and the level in a pack of the part file that `s` names (a module pack

@@ -121,7 +121,7 @@ mod tests {
         let waited = std::sync::Arc::new(AtomicBool::new(false));
         let reader = {
             let (dir, waited) = (dir.clone(), waited.clone());
-            std::thread::spawn(move || {
+            crate::thread::spawn(move || {
                 wait_bytes(
                     dir.join("build/lib/lean/M.trace")
                         .to_str()
@@ -143,7 +143,7 @@ mod tests {
         // The install's own thread never waits, nor do the helpers it's lent: the gate would wait for them.
         let gate = close(vec![dir.join("build")]);
         let (done, told) = std::sync::mpsc::channel();
-        std::thread::spawn(move || {
+        crate::thread::spawn(move || {
             use crate::concurrency::{Budget, join_on, par_map_on};
             let inside = dir.join("build/lib/lean/M.trace");
             let (two, both) = (Budget::new(2), std::sync::Barrier::new(2));

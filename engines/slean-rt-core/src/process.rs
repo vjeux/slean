@@ -117,7 +117,7 @@ impl Proc {
     fn watched(p: Proc) -> Owned {
         let p = Arc::new(p);
         let its = p.clone();
-        let thread = std::thread::Builder::new()
+        let thread = slean_base::thread::Builder::new()
             .name("child-watch".into())
             .stack_size(256 * 1024)
             .spawn(move || its.watch());
@@ -1202,7 +1202,7 @@ mod tests {
     /// and of no later one; every other thread of each.
     #[test]
     fn the_loops_thread_sees_the_ends_from_before_its_callback() {
-        std::thread::spawn(|| {
+        slean_base::thread::spawn(|| {
             crate::uv::event_loop::stands_for_the_loop();
             crate::uv::event_loop::notice_ends();
             let p = sh("exit 3");

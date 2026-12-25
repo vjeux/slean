@@ -23,6 +23,8 @@ slean-base	printed	PRINTED	lock	process	the keys of bodies stored inside an isol
 slean-base	concurrency	AT_MOST	thread-local	thread	how many threads the work of the run bound to this thread takes at most (spec 010 FR58): set with the session, a number
 slean-base	concurrency::process	PROCESS	once	process	how many threads the process's work may use (spec 010 FR58): one budget for all its runs, each of which takes at most what it was given (`AT_MOST`)
 slean-base	crash	TO	once	process	the file for the lines of processes that crash, and what such a line begins with (spec 004 FR86): the process's own number, directory and command, set first thing
+slean-base	toolchain::note_another_s	NOTED	atomic	process	whether this process has said that it runs on another toolchain (spec 004 FR88): once is enough, whichever run it was in
+slean-base	toolchain::Toolchain::sleans	SLEANS	once	immutable	which toolchain slean's code in this process is of (spec 004 FR88): where its library was loaded from, the same as long as it runs
 slean-base	stack	LOW	thread-local	thread	the low end of the stack this thread runs on, and whether the system said it (spec 010 FR65): the thread's own for as long as it runs, but for its second one while an evaluation runs on that (spec 015 FR90)
 slean-base	scoped	IF_LEFT	thread-local	thread	what is to be done if the calls running on this thread are left for good, each entry gone when its call returns (spec 015 FR90): no Lean object
 slean-base	scoped	NOTERS	once	immutable	registered once at start-up, before any session: the same whatever ran before
@@ -2495,6 +2497,7 @@ slean-oracle	workers	IDLE	lock	subprocess-only	signals an idle oracle worker, in
 slean-oracle	workers	PLAN	once	subprocess-only	the oracle's worker plan, made once, in the oracle's own process (a test tool; no session runs there)
 slean-oracle	workers	POOL	lock	subprocess-only	the oracle's worker pool, in the oracle's own process (a test tool; no session runs there)
 slean-oracle	workers::children_of	SCAN	lock	subprocess-only	the oracle's scan of its children, in the oracle's own process (a test tool; no session runs there)
+slean-oracle	room	TAKEN	atomic	process	what this process, the oracle or a command of xtask's, has taken of the machine's memory for its work (spec 040 FR118): a number, and no session runs there
 slean-pack	adapter::package_parts	KNOWN	lock	immutable	a pack's modules' parts, by spec 017 FR74's key: the same parts whatever ran before
 slean-pack	format::schema	CONST	static	immutable	constant data, no interior mutability
 slean-pack	format::schema	VALUE	static	immutable	constant data, no interior mutability
@@ -2750,7 +2753,6 @@ slean-lean	meta::arena::meta_tiers	KEPT	thread-local	thread	the state of the cal
 slean-lean	meta::arena::simp_native::foreign	IN_CLOSURE	thread-local	thread	how many Lean closures the native simp engine runs on this thread
 slean-lean	meta::arena::simp_native::foreign	THROWN	thread-local	thread	the state of the call running on this thread (the exception a closure the native simp ran threw, which unwinds the engine and which the run's caller takes and throws, or which a try-catch of Lean's simp the engine follows forgets)
 slean-lean	meta::arena::simp_native::foreign	EQNS	thread-local	thread	the state of the call running on this thread (the equation theorems of constants and matchers as their realization found them for the native simp's top-level call, forgotten when the next top-level call starts)
-slean-lean	meta::arena::simp_native::foreign	NESTED_CACHE	thread-local	thread	the state of the call running on this thread (per closure call the native simp runs, innermost last: the Simp.State reference the closure runs in and the cache entries the native calls answered in that state added, which the engine takes in after the closure)
 slean-lean	parser::safe::extension	PARSER_ENV_CACHE	thread-local	thread	a stack of this thread's calls in progress, innermost last, each popped when its call returns: the scoped caches of parse_command, each popped on Drop
 slean-leanobj	abstract_	ABSTRACT_TABLES	thread-local	thread	emptied tables this thread's calls reuse, holding nothing between uses (abstract's tables)
 slean-leanobj	form::known_const	CONSTS	once	immutable	constants written in the code, each made once
@@ -2828,3 +2830,4 @@ slean-lean	env::module_data::taken_in_imports	T	lock	immutable	spec 015 FR73: th
 slean-lean	parser::safe::extension::is_unused_parser	RUNS	once	immutable	the address of one function of this program's: the same whatever ran before
 slean-leanobj	port::shim_constants_table	TABLE	once	process	a symbol of the program's own, or none (spec 035 FR10): looked up once, the same whatever ran before
 slean-rt-core	process::Held::class	C	once	immutable	an external class, registered once: the same descriptor whatever ran before
+slean-test-env	tools::users_command	SAID	once	process	whether this process, a check or a test, has said which of slean's switches it doesn't pass on (spec 004 FR88)

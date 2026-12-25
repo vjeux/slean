@@ -179,7 +179,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         let (slean, reference, dir, tmp) =
             (slean.clone(), reference.clone(), dir.clone(), tmp.clone());
         let event = event.clone();
-        handles.push(std::thread::spawn(move || {
+        handles.push(slean_base::thread::spawn(move || {
             let out = tmp.join(format!("perf-{w}.txt"));
             loop {
                 let Some(file) = queue.lock().unwrap().pop() else {
