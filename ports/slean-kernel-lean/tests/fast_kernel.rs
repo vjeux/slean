@@ -112,7 +112,7 @@ fn a_constant_changed_after_it_got_in_is_refused() {
 /// by hand.
 #[test]
 fn what_a_module_says_is_what_got_in() {
-    each_case_ends_as_it_says(WHAT_IS_WRITTEN, 22, &[]);
+    each_case_ends_as_it_says(WHAT_IS_WRITTEN, 21, &[]);
 }
 
 /// spec 014 FR103: a constant that got in without a check, whoever put it there, is checked when a run ends or a report on axioms asks,

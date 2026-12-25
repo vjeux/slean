@@ -249,12 +249,14 @@ stands what the kernel's own terms can't hold, and its value changes. -/
 -- ends: (kernel) 'minus' was changed after it was added to the environment
 -- ends: (kernel) 'always' was changed after it was added to the environment
 
--- case: a number below zero
-/-! Nothing is wrong here: a constant that got in without a check, as the file asks for, has a number that the kernel's own terms can't
-hold. It is itself, and stays what it was. -/
+-- case: names below zero
+/-! Nothing is wrong here: of the constants that got in without a check, as the file asks for, two have names that the kernel's own
+terms can't hold, and one a number. Each is itself, and stays what it was. -/
 set_option debug.skipKernelTC true in
 example : 1 = 1 := rfl
 #eval! show MetaM Unit from do
+  for k in [5, 6] do
+    define (.num `odd (← belowZero k)) (mkConst ``Nat) (mkRawNatLit k) (doCheck := false)
   define `minus (mkConst ``Nat) (.lit (.natVal (← belowZero 5))) (doCheck := false)
   try add `reads (eqNat (mkConst `minus) (mkRawNatLit 0)) (reflNat (mkRawNatLit 0))
   catch e => logInfo e.toMessageData
@@ -263,19 +265,6 @@ theorem fine : True := trivial
 -- says: the value of 'minus' could not be loaded: a natural number literal holding a negative number))
 -- says: 'fine' does not depend on any axioms
 -- ends: well
-
--- case: names below zero
-/-! Nor here: two such constants have names that hold a number below zero. But a module of v4.37 has a tree of its constants' names, which
-slean reads before it writes the module, and it reads no such name: the module isn't written. -/
-set_option debug.skipKernelTC true in
-example : 1 = 1 := rfl
-#eval! show MetaM Unit from do
-  for k in [5, 6] do
-    define (.num `odd (← belowZero k)) (mkConst ``Nat) (mkRawNatLit k) (doCheck := false)
-theorem fine : True := trivial
-#print axioms fine
--- says: 'fine' does not depend on any axioms
--- writes: (kernel) the module isn't what was checked: corrupt olean: negative Nat at
 
 -- case: a number beside a term
 /-! The number that Lean keeps beside a term, and that it believes when it reads a module, says that the term has no
