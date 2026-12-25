@@ -310,7 +310,7 @@ pub(crate) const TABLE: Table = &[
     ("verify-batch test --slean {lean}", Full(Lake, 1, OnMain)),
     ("repl diff --repl {repl}", Release(Lake, 3)),
     // slean's own code. The sources first: they are quick, and what they find is mostly a line. (`pre-push` asks these of each
-    // author's commits, but for the last two, and two that pass by themselves can fail together. Dec 23: a release's five
+    // author's commits, `other-systems` where a line can be right on one system alone, and two that pass by themselves can fail together. Dec 23: a release's five
     // commits compiled for Linux alone, which `other-systems` said after an hour, the last of its lane.)
     ("spec-check", Full(Code, 1, Every)),
     ("unsafe-report --check", Full(Code, 1, Every)),

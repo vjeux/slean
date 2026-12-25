@@ -12,8 +12,9 @@ pub const USAGE: &str = "  pre-push [--base REF] [--tests] [--no-fetch]
       (a `Sweep:` line in a bug's fix, spec 006 FR14; `Soundness-Fix:` in the kernel's, spec 035 FR35; who approved a
       difference; no internal name), `cargo fmt`, spec-check, stage5-ratchet, what is built again, `cargo check
       --workspace --all-targets`, unsafe-report, byname-check, env-check, concurrency-check, lossy-check, one-answer,
-      global-state, abi-verify, and where the commits touch them the elaborator's smoke check, the proofs' and the
-      kernel's. Last it names what it left out. --tests: the tests of every crate that the commits touch, too.
+      global-state, abi-verify, lints, xtask's own tests, and where the commits touch them the elaborator's smoke check,
+      the other systems, the proofs' and the kernel's. Last it names what it left out. --tests: the tests of every crate
+      that the commits touch, too.
       Then push `ready/<name>`: `full-check --landing` runs what its files can have broken, and `land` puts it on main
       (spec 004 FR79).
 ";
@@ -335,6 +336,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         eprintln!("pre-push: other-systems (spec 004 FR57)");
         crate::other_systems::check(&root)?;
     }
+    of_the_whole_tree(&changed)?;
     if touches_tcb(&changed) {
         tcb_checks()?;
     }
@@ -354,6 +356,18 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         println!("pre-push: NOT RUN: {}", not_run.join("; "));
     }
     Ok(())
+}
+
+/// The lints, where the push changes Rust code or a manifest (spec 004 FR87), and xtask's own tests, which hold every file of the tree
+/// against what xtask knows of it: each crate's place, where random numbers come from, how a check starts a toolchain's tools. (Dec 25:
+/// three of the five faults that sent a group of commits back to its build were one author's, and would have been said here.)
+fn of_the_whole_tree(changed: &[&str]) -> Result<(), String> {
+    let code = |f: &&str| f.ends_with(".rs") || f.ends_with("Cargo.toml");
+    if changed.iter().any(code) {
+        eprintln!("pre-push: lints (spec 004 FR87)");
+        crate::lints::run(std::iter::empty())?;
+    }
+    cargo(&["test", "-q", "-p", "xtask"])
 }
 
 /// spec 004 FR1: `cargo fmt --check` on the packages whose Rust files the commits since `base`
