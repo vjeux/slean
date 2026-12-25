@@ -68,8 +68,28 @@ inductive V where
 /-- What a cell was made as: the constructor's index, and the size of the cell. -/
 abbrev Kind := Nat × Nat
 
+/-- A number's place in a cell, never 0: behind `n` words, `o` bytes on, and its type, one of `usize`, `u8`, `u16`, `u32`, `u64`,
+`float` and `float32` in this order. -/
+def place (n o ty : Nat) : Nat := ((n * 2 ^ 16 + o) * 8 + ty) + 1
+
+/-- The first byte of place `k`, and how many it has. -/
+def bytesAt (k : Nat) : Nat × Nat :=
+  let at' := (k - 1) / 8
+  (8 * (at' / 2 ^ 16) + at' % 2 ^ 16, [8, 1, 2, 4, 8, 8, 4].getD ((k - 1) % 8) 8)
+
+/-- Whether two places have a byte in common. -/
+def meets (k l : Nat) : Bool :=
+  (bytesAt k).1 < (bytesAt l).1 + (bytesAt l).2 && (bytesAt l).1 < (bytesAt k).1 + (bytesAt k).2
+
+/-- What the places of a cell hold, `ns` before, once `n` is written at place `k`: any number at another place that has a byte
+in common with it. -/
+def Wrote (ns : Nat → Nat) (k n : Nat) (w : Nat → Nat) : Prop := w k = n ∧ ∀ l, l ≠ k → meets k l = false → w l = ns l
+
+theorem wrote_upd {ns : Nat → Nat} {k n : Nat} : Wrote ns k n (fun l => if l = k then n else ns l) :=
+  ⟨by simp, fun l h _ => by simp [h]⟩
+
 /-- An object: its count (0: persistent, never counted), its kind, the values it holds, and what else it holds, as
-numbers: those of its number fields, by place and type; a string's characters; which function a closure is of. -/
+numbers: those of its number fields, by place; a string's characters; which function a closure is of. -/
 structure Cell where
   count : Nat
   tag : Kind

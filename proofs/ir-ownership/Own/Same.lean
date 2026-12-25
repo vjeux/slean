@@ -912,14 +912,14 @@ theorem sim {P Q : Prog} (hB : Blind P.toWorld) (hN : Newer P Q) {n c r} (hr : R
     · exact .inl ⟨0, .setTagBad hx (fun c h6 => by rw [h5] at h6; cases h6)⟩
     · exact (step ih h1 h2 (hG.set _) (still_set (.inl (by rw [h5, hc]; simp))) hp h4 hr).lift id fun _ _ h => .setTag hx (h5.trans hc) hn h
   | setTagBad => intro _ _ _ _ _ _ _ _ _ _ _ h; exact absurd rfl h
-  | @sset n g' H e x k y js u a c m r hx hc hn hy _ ih =>
+  | @sset n g' H e x k y js u a c m w r hx hc hn hy hw _ ih =>
     intro g J is G pend t h1 h2 hG hp hm hr
     refine lead (fun is G pend t hd hG hp hm => ?_) is G pend t hG hp hm
     obtain ⟨is', e1, h4⟩ := moved_simple (by rfl) (nodel hd fun _ _ e => by cases e) hm
     subst e1
     rcases hG a with h5 | h5
     · exact .inl ⟨0, .ssetBad hx (fun c h6 => by rw [h5] at h6; cases h6)⟩
-    · exact (step ih h1 h2 (hG.set _) (still_set (.inl (by rw [h5, hc]; simp))) hp h4 hr).lift id fun _ _ h => .sset hx (h5.trans hc) hn hy h
+    · exact (step ih h1 h2 (hG.set _) (still_set (.inl (by rw [h5, hc]; simp))) hp h4 hr).lift id fun _ _ h => .sset hx (h5.trans hc) hn hy hw h
   | ssetBad => intro _ _ _ _ _ _ _ _ _ _ _ h; exact absurd rfl h
   | @ssetConfused g' H e x k y js u a hy =>
     intro g J is G pend t h1 h2 hG hp hm _

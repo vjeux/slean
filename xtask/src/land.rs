@@ -1,5 +1,5 @@
-//! spec 004 FR79: how a commit gets on `main`, or on a Lean version's branch: `cargo xtask land`, after the checks that its files
-//! ask for ([`crate::landing`]) were right on it, and in no other way.
+//! spec 004 FR79: how a commit gets on `main`, or on a Lean version's branch: `cargo xtask land`, after the checks that
+//! every landing waits for ([`crate::checks`]) were right on it, and in no other way.
 
 use std::path::Path;
 
@@ -221,7 +221,12 @@ mod tests {
         r.commit("notes.md", "a word\n", "a word");
         assert!(checked_as(&w, "HEAD", on).is_err(), "it's another commit");
         assert_eq!(checked_as(&w, "HEAD~1", on), Ok(()));
-        for read in ["tests/a.md", "SAFETY.md", "stdlib/src/a.md"] {
+        for read in [
+            "tests/a.md",
+            "SAFETY.md",
+            "DIFFERENCES.md",
+            "stdlib/src/a.md",
+        ] {
             r.commit(read, "read by a test\n", "a test's file");
             let e = checked_as(&w, "HEAD~2", on).unwrap_err();
             assert!(e.contains("1 file(s)") && e.contains(read), "{e}");

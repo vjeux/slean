@@ -316,7 +316,7 @@ theorem code_goes {P : Prog} (hP : Answers P) {n : Nat} (ih : ∀ g H e is t, Bo
         | ptr b => exact .end' (.ssetConfused hy) (.inr rfl)
         | imm v =>
           by_cases hb : ∃ c, H a = some c ∧ c.count = 1
-          · obtain ⟨c, h1, h2⟩ := hb; exact (next _ e (h.set ..)).lift fun _ _ h => .sset hx h1 h2 hy h
+          · obtain ⟨c, h1, h2⟩ := hb; exact (next _ e (h.set ..)).lift fun _ _ h => .sset hx h1 h2 hy wrote_upd h
           · exact .end' (.ssetBad hx fun c h1 h2 => hb ⟨c, h1, h2⟩) (.inl rfl)
     | .inc x k => cases hx : e x with
       | imm m => exact (next H e h).lift fun _ _ h => .incImm hx h

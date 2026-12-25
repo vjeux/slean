@@ -197,12 +197,12 @@ theorem same_step (hP : ProgOk P) (hw : SameWorld P Q) (hc : Changed P Q me gr o
       subst e1
       cases hrun with
       | stop => exact stopped
-      | sset hx hc' _ hn hrun =>
+      | sset hx hc' _ hn hw hrun =>
         rw [hv] at hx
         obtain ⟨d, fs, hH, h1, hH', h2⟩ := h2 _ hx
         rw [hH'] at hc'; cases hc'
         rw [hz] at hn
-        exact via (ih _ _ _ _ (Nat.le_refl _) (h2 _ hn) hrun) fun m h6 => .sset hx hH h1 hn h6
+        exact via (ih _ _ _ _ (Nat.le_refl _) (h2 _) hrun) fun m h6 => .sset hx hH h1 hn hw h6
       | ssetBad hx hc' =>
         rw [hv] at hx
         obtain ⟨_, _, _, h1, hH', _⟩ := h2 _ hx
@@ -316,10 +316,10 @@ theorem has (hP : ProgOk P) (hw : SameWorld P Q) (hc : Changed P Q me gr old new
             subst e1; subst e2; subst e3
             cases hrun with
             | stop => exact stopped
-            | sset h1 h2 _ h3 hrun =>
+            | sset h1 h2 _ h3 hw hrun =>
               rw [hx] at h1; cases h1; rw [hd] at h2; cases h2
               rw [hv] at h3
-              obtain ⟨H1, h4, h5⟩ := hgo _ h3
+              obtain ⟨H1, h4, h5⟩ := hgo _ _ h3 hw.1
               obtain ⟨m, h6, h7⟩ := ihf n (Nat.lt_succ_self n) M hM _ _ _ _ _ _ _ _ _ _ h h5 hrun
               exact ⟨m, by omega, .dec hdrop (.bind h4 (fun _ => rfl) h7)⟩
             | ssetBad h1 h2 => rw [hx] at h1; cases h1; exact absurd hc1 (h2 d hd)

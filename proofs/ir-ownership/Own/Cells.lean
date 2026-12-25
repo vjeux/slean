@@ -272,8 +272,8 @@ address for the cell that it makes. -/
 theorem rewritten_ok (hr : RelX P s H H' e e') {is js s1 is1 js1} (h : rewritten s is js = some (.ok (s1, is1, js1))) :
     ∃ x y o l k v x' v' a d, is = .dec x 1 :: .vdecl y o (.boxed l k v) :: is1 ∧ js = .sset x' k v' :: js1 ∧ o = true ∧
       e' v' = e v ∧ e' x' = .ptr a ∧ H' a = some d ∧ d.count = 1 ∧ Drop H (List.replicate 1 (e x)) (some (H.set a none)) ∧
-      ∀ n, e v = .imm n → ∃ H1, Eval P (H.set a none) e (.boxed l k v) (.ok H1 (.ptr a)) ∧
-        RelX P s1 H1 (H'.set a (some { d with nums := upd d.nums k n })) (upd e y (.ptr a)) e' := by
+      ∀ n w, e v = .imm n → w k = n → ∃ H1, Eval P (H.set a none) e (.boxed l k v) (.ok H1 (.ptr a)) ∧
+        RelX P s1 H1 (H'.set a (some { d with nums := w })) (upd e y (.ptr a)) e' := by
   obtain ⟨Hv, F, top, W, α, hr⟩ := hr
   unfold rewritten at h
   split at h
@@ -302,12 +302,12 @@ theorem rewritten_ok (hr : RelX P s H H' e e') {is js s1 is1 js1} (h : rewritten
         have hcell : { c with fields := [] } = c := by rw [← hfs]
         rw [hcell] at hH'
         have hea : e x = .ptr a := hxr.trans ha
-        refine ⟨x, y, true, l, k, v, x', v', a, c, rfl, rfl, rfl, isIt_ok hr.sat hr.names hv, ?_, hH', hc1, ?_, fun n hn => ?_⟩
+        refine ⟨x, y, true, l, k, v, x', v', a, c, rfl, rfl, rfl, isIt_ok hr.sat hr.names hv, ?_, hH', hc1, ?_, fun n w hn hw => ?_⟩
         · rw [isIt_ok hr.sat hr.names hx, hea]
         · show Drop H [e x] _
           rw [hea]; exact .free hH hc1 (by rw [hfs]; exact .nil _)
-        · refine ⟨_, .boxed (w := upd c.nums k n) hn (Heap.set_same ..) (upd_same ..), ?_⟩
-          have e1 : (H.set a none).set a (some ⟨1, (0, l), [], upd c.nums k n⟩) = H.set a (some { c with nums := upd c.nums k n }) := by
+        · refine ⟨_, .boxed (w := w) hn (Heap.set_same ..) hw, ?_⟩
+          have e1 : (H.set a none).set a (some ⟨1, (0, l), [], w⟩) = H.set a (some { c with nums := w }) := by
             funext b
             by_cases e2 : b = a
             · subst e2; rw [Heap.set_same, Heap.set_same, ← hc1, ← htag, ← hfs]
@@ -316,10 +316,10 @@ theorem rewritten_ok (hr : RelX P s H H' e e') {is js s1 is1 js1} (h : rewritten
           have hnp : ¬ W.priv a := fun hp => by
             obtain ⟨_, _, _, _, _, _, hrs, _⟩ := hr.sat.opened_one hop ha
             have := (hr.sat.priv a hp).2.1; omega
-          obtain ⟨t1, _⟩ := nums_ok hr.sat (w := upd c.nums k n) hnp hc
+          obtain ⟨t1, _⟩ := nums_ok hr.sat (w := w) hnp hc
           obtain ⟨e2, ho⟩ := after_ok' h1
           subst e2
-          have t2 : Sat P (Hv.set a (some { c with nums := upd c.nums k n })) F top W [] α (upd e y (.ptr a)) (s.p.bind y (.ref r)) :=
+          have t2 : Sat P (Hv.set a (some { c with nums := w })) F top W [] α (upd e y (.ptr a)) (s.p.bind y (.ref r)) :=
             bind_env t1 ⟨hrl, ha.symm⟩
           have hn' : Names α (upd e y (.ptr a)) e' (s.p.bind y (.ref r)) ((.obj r, x') :: (s.bindOld y).names) := by
             intro k' u hm
@@ -328,8 +328,8 @@ theorem rewritten_ok (hr : RelX P s H H' e e') {is js s1 is1 js1} (h : rewritten
               exact ⟨by rw [isIt_ok hr.sat hr.names hx, hxr]; rfl, fun r' h => by cases h; exact hrl⟩
             · exact hr.names.old k' u hm
           refine ⟨_, F, top, W, α, Rel.next t2 hn' ho ?_ ?_ fun r' n' hm => ?_⟩
-          · have := hr.waits.cell (d' := { c with nums := upd c.nums k n }) (fs := []) hc (by rw [hcell]; exact hH') rfl
-            have e2 : (⟨c.count, c.tag, [], upd c.nums k n⟩ : Cell) = { c with nums := upd c.nums k n } := by rw [← hfs]
+          · have := hr.waits.cell (d' := { c with nums := w }) (fs := []) hc (by rw [hcell]; exact hH') rfl
+            have e2 : (⟨c.count, c.tag, [], w⟩ : Cell) = { c with nums := w } := by rw [← hfs]
             simp only [e2] at this; exact this
           · rw [raise_set (.inl hz), ← hr.due]
           · obtain ⟨h6, h7⟩ := hr.dueOk r' n' hm
