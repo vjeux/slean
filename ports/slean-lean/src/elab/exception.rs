@@ -217,18 +217,7 @@ pub fn is_abort_exception(ex: &Exception) -> bool {
 }
 
 /// `mkMessageCore fileName fileMap data severity pos endPos`: positions from the file map.
-#[lean_obj::lean_export("Lean.Elab.mkMessageCore", boxed, repr(x3 = u8))]
-pub fn mk_message_core_entry(
-    file_name: LString,
-    file_map: FileMap,
-    data: MessageData,
-    severity: MessageSeverity,
-    pos: &PosRaw,
-    end_pos: &PosRaw,
-) -> BaseMessage<MessageData> {
-    crate::env::raw_fields::read_the_file();
-    mk_message_core(file_name, file_map, data, severity, pos, end_pos)
-}
+#[lean_obj::lean_export("Lean.Elab.mkMessageCore", boxed, repr(x3 = u8), reads = file)]
 pub fn mk_message_core(
     file_name: LString,
     file_map: FileMap,

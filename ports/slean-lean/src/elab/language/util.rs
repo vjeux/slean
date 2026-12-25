@@ -49,6 +49,7 @@ pub fn trace_go(m: &mut CoreM<'_>, range: ReportingRange, s: SnapshotTree) -> Co
     let mut desc = text(element.desc().as_str());
     desc = match range.view() {
         ReportingRangeView::Some { range } => {
+            crate::env::raw_fields::wrote_its_line();
             let start = crate::data::data::position::to_position(file.clone(), range.start());
             let stop = crate::data::data::position::to_position(file, range.stop());
             let r = append(

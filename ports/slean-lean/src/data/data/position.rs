@@ -49,20 +49,12 @@ pub fn lt(a: Position, b: Position) -> bool {
     (a.line(), a.column()) < (b.line(), b.column())
 }
 /// `FileMap.getLastLine fmap`: `positions.size - 1`.
-#[lean_obj::lean_export("Lean.FileMap.getLastLine", boxed)]
-pub fn get_last_line_entry(fmap: &FileMap) -> Nat {
-    crate::env::raw_fields::read_the_file();
-    get_last_line(fmap)
-}
+#[lean_obj::lean_export("Lean.FileMap.getLastLine", boxed, reads = file)]
 pub fn get_last_line(fmap: &FileMap) -> Nat {
     nat(fmap.positions().len().saturating_sub(1))
 }
 /// `FileMap.getLine fmap x`: `min (x + 1) fmap.getLastLine`.
-#[lean_obj::lean_export("Lean.FileMap.getLine", boxed)]
-pub fn get_line_entry(fmap: &FileMap, x: &Nat) -> Nat {
-    crate::env::raw_fields::read_the_file();
-    get_line(fmap, x)
-}
+#[lean_obj::lean_export("Lean.FileMap.getLine", boxed, reads = file)]
 pub fn get_line(fmap: &FileMap, x: &Nat) -> Nat {
     let a = x.add(&nat(1));
     let b = get_last_line(fmap);
@@ -79,11 +71,7 @@ pub fn string_to_file_map(s: LString) -> FileMap {
     of_string(s)
 }
 /// `FileMap.toPosition fmap pos`: the line by binary search, the column in characters.
-#[lean_obj::lean_export("Lean.FileMap.toPosition", boxed)]
-pub fn to_position_entry(fmap: FileMap, p: &PosRaw) -> Position {
-    crate::env::raw_fields::read_the_file();
-    to_position(fmap, p)
-}
+#[lean_obj::lean_export("Lean.FileMap.toPosition", boxed, reads = file)]
 pub fn to_position(fmap: FileMap, p: &PosRaw) -> Position {
     // The line starts are read in place: copying them was O(lines) per call.
     let ps = fmap.positions();
@@ -99,11 +87,7 @@ pub fn to_position(fmap: FileMap, p: &PosRaw) -> Position {
     }
 }
 /// `FileMap.lineStart map line`: the start of (1-based) line `line`, else the last position.
-#[lean_obj::lean_export("Lean.FileMap.lineStart", boxed)]
-pub fn line_start_entry(map: &FileMap, line: &Nat) -> PosRaw {
-    crate::env::raw_fields::read_the_file();
-    line_start(map, line)
-}
+#[lean_obj::lean_export("Lean.FileMap.lineStart", boxed, reads = file)]
 pub fn line_start(map: &FileMap, line: &Nat) -> PosRaw {
     let ps = map.positions();
     let idx = line.sub(&nat(1));
@@ -120,11 +104,7 @@ pub fn line_start(map: &FileMap, line: &Nat) -> PosRaw {
 /// the end, 0 for an empty map), advanced by `pos.column` characters, stopping at the end. A line
 /// start that is not a character boundary of the source goes through Init's own
 /// `String.Slice.pos!` (its panic) and `String.Slice.Pos.nextn`, as the compiled original does.
-#[lean_obj::lean_export("Lean.FileMap.ofPosition", boxed)]
-pub fn of_position_entry(text: &FileMap, p: Position) -> PosRaw {
-    crate::env::raw_fields::read_the_file();
-    of_position(text, p)
-}
+#[lean_obj::lean_export("Lean.FileMap.ofPosition", boxed, reads = file)]
 pub fn of_position(text: &FileMap, p: Position) -> PosRaw {
     let positions = text.positions();
     let line = p.line().to_u64().map_or(usize::MAX, |n| n as usize);
@@ -220,18 +200,7 @@ pub fn to_position_to_column(split_pos: &PosRaw, s: &LString, p: PosRaw, c: Nat)
 
 /// `FileMap.toPosition.loop fmap pos str ps b e` (private): the binary search for `pos`'s line
 /// between `ps[b]` and `ps[e]`, positions and indices as the numbers they are.
-#[lean_obj::lean_export("_private.Lean.Data.Position.0.Lean.FileMap.toPosition.loop", boxed)]
-pub fn to_position_loop_entry(
-    fmap: &FileMap,
-    p: &PosRaw,
-    s: &LString,
-    ps: &LArray<PosRaw>,
-    b: Nat,
-    e: Nat,
-) -> Position {
-    crate::env::raw_fields::read_the_file();
-    to_position_loop(fmap, p, s, ps, b, e)
-}
+#[lean_obj::lean_export("_private.Lean.Data.Position.0.Lean.FileMap.toPosition.loop", boxed, reads = file)]
 pub fn to_position_loop(
     fmap: &FileMap,
     p: &PosRaw,

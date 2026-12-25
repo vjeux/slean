@@ -11,30 +11,86 @@
 //!
 //! What a command puts into a state is what the function that it changes the state with holds, or the entry that it adds;
 //! so that's looked through, as it's given ([`look`]).
+//!
+//! **Where something stands in the file** is what a program can keep too (FR30): a syntax with its places, a message, a
+//! declaration's range. No edit moves them there, so a command that leaves one counts as one whose code read the place. What
+//! slean moves by itself is no matter: declarations' ranges and plain module documentation in their own extensions.
 
-use lean_obj::Obj;
+use crate::env::raw_fields;
 use lean_obj::graph::{Node, node};
+use lean_obj::{Obj, Reads};
 use lean_types::lean::environment::kinds;
 use slean_base::hash::table::FxHashSet;
-use slean_record::Read;
+use slean_base::name;
+use slean_record::{Fp, Read};
 use slean_rt::lean::{LeanExternal, LeanPromise, LeanTask};
 
 /// How many objects of one that's given are looked through; what is larger may hold anything.
 const BUDGET: usize = 1_000_000;
 
-/// The command being elaborated gives `given` to an extension, an entry or the function that changes its state, whose
-/// state is `before` now, or `given` to the linters of the next command.
-pub fn look(given: &Obj, before: impl FnOnce() -> Option<Obj>) {
-    if slean_record::active()
-        && let Some(what) = kept_in(given, before)
-    {
+/// Whom a command gives something to.
+pub enum Whom {
+    /// An extension, by its key.
+    Extension(Fp),
+    /// The linters of the next command.
+    Linters,
+}
+
+/// Whether slean moves the places in `whom`'s state with an edit (FR3).
+fn is_moved(whom: Whom) -> bool {
+    static MOVED: crate::sync::OnceLock<[Fp; 2]> = crate::sync::OnceLock::new();
+    let moved = MOVED.get_or_init(|| {
+        [
+            name!("Lean.declRangeExt"),
+            name!("_private.Lean.DocString.Extension.0.Lean.moduleDocExt"),
+        ]
+        .map(|n| slean_record::keyed::ext_fp(&lean_types::names::of(n)))
+    });
+    matches!(whom, Whom::Extension(ext) if moved.contains(&ext))
+}
+
+/// The command being elaborated gives `given` to `whom`: an extension's entry or the function that changes its state, whose
+/// state is `before` now.
+pub fn look(whom: Whom, given: &Obj, before: impl FnOnce() -> Option<Obj>) {
+    if !slean_record::active() {
+        return;
+    }
+    let mut kept = Kept::default();
+    let what = kept_in(given, before, &mut kept);
+    if let Some(what) = what {
         super::batch::log(&format!("a command keeps {what}"));
         slean_record::record(Read::Volatile, 0);
+        return;
+    }
+    if !(kept.place || kept.line) || is_moved(whom) {
+        return;
+    }
+    if kept.place {
+        super::batch::log("a command keeps a syntax with its place");
+        raw_fields::read_of_the_file(Reads::Place);
+    }
+    if kept.line {
+        super::batch::log("a command keeps a message, or a declaration's range");
+        raw_fields::read_of_the_file(Reads::Line);
     }
 }
 
-/// What `given` holds of the kind and the state before it, which some of it can be taken from, doesn't.
-fn kept_in(given: &Obj, before: impl FnOnce() -> Option<Obj>) -> Option<&'static str> {
+/// What says where something stands in the file, of what [`kept_in`] looked through.
+#[derive(Default)]
+struct Kept {
+    /// By its bytes.
+    place: bool,
+    /// By its lines.
+    line: bool,
+}
+
+/// What `given` holds of the kind and the state before it, which some of it can be taken from, doesn't; and in `kept` whether it
+/// holds places.
+fn kept_in(
+    given: &Obj,
+    before: impl FnOnce() -> Option<Obj>,
+    kept: &mut Kept,
+) -> Option<&'static str> {
     // (what's persistent was imported, or made by an initializer)
     let nothing = |o: &Obj| o.rc() == 0 || lean_obj::closure::is_rust_closure_box(o);
     let parts_of = match node(given) {
@@ -85,7 +141,11 @@ fn kept_in(given: &Obj, before: impl FnOnce() -> Option<Obj>) -> Option<&'static
             Node::Opaque(LEAN_TASK) => return Some("a task"),
             Node::Opaque(LEAN_PROMISE) => return Some("a promise"),
             Node::Opaque(LEAN_EXTERNAL) => return Some("an object of the runtime's"),
+            Node::Ctor { .. } if raw_fields::is_place_of_syntax(&new) => kept.place = true,
+            Node::Ctor { .. } if raw_fields::is_declaration_range(&new) => kept.line = true,
             _ => {
+                kept.line |= raw_fields::is_message(&new);
+                kept.place |= raw_fields::is_tagged_format(&new);
                 let was = old.as_ref().map_or(&[][..], parts);
                 let pairs = parts(&new).iter().enumerate();
                 todo.extend(pairs.map(|(i, new)| (new.clone(), was.get(i).cloned())));

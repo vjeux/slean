@@ -528,15 +528,7 @@ fn embed_at(embeds: &LArray<EmbedFmt>, n: &Nat) -> EmbedFmt {
 
 /// `Lean.Widget.msgToInteractiveDiagnostic text m hasWidgets` (BaseIO): the message as an LSP
 /// diagnostic with an interactive message.
-#[lean_obj::lean_export("Lean.Widget.msgToInteractiveDiagnostic", world, boxed)]
-pub fn msg_to_interactive_diagnostic_entry(
-    text: FileMap,
-    m: BaseMessage<MessageData>,
-    has_widgets: bool,
-) -> DiagnosticWith<InteractiveMessage> {
-    crate::env::raw_fields::read_the_file();
-    msg_to_interactive_diagnostic(text, m, has_widgets)
-}
+#[lean_obj::lean_export("Lean.Widget.msgToInteractiveDiagnostic", world, boxed, reads = file)]
 pub fn msg_to_interactive_diagnostic(
     text: FileMap,
     m: BaseMessage<MessageData>,

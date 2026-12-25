@@ -32,7 +32,9 @@ fn simple(ext: &Obj) -> &Simple {
 }
 
 /// The recording key of a persistent extension (its `EnvExtension`'s name).
-fn ext_fp<A: Value, B: Value, S: Value>(ext: &PersistentEnvExtension<A, B, S>) -> slean_record::Fp {
+pub(super) fn ext_fp<A: Value, B: Value, S: Value>(
+    ext: &PersistentEnvExtension<A, B, S>,
+) -> slean_record::Fp {
     slean_record::keyed::ext_fp(&env_ext_name(ext.to_env_extension()))
 }
 /// A keyed read of `ext` at `decl`. The extension's fingerprint (a blake3 hash of its name) is
@@ -52,8 +54,9 @@ fn write_key<A: Value, B: Value, S: Value>(
     entry: &Obj,
 ) {
     if slean_record::recording_enabled() {
-        crate::reuse::kept::look(entry, || None);
-        slean_record::keyed::write(ext_fp(ext), decl, entry);
+        let fp = ext_fp(ext);
+        crate::reuse::kept::look(crate::reuse::kept::Whom::Extension(fp), entry, || None);
+        slean_record::keyed::write(fp, decl, entry);
     }
 }
 

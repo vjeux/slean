@@ -140,8 +140,14 @@ pub enum Read {
     TcCache { key: Fp },
     /// The source text outside the command's own text.
     Source,
-    /// The line that the command stands on, which it wrote into what it leaves (`panic!`'s). Its columns stay.
+    /// A line of the file as a number: the one that the command stands on, which it wrote into what it leaves (`panic!`'s), or
+    /// one that a program's code asked for. Its columns stay.
     Position,
+    /// The byte in the file that something stands at, as a program's code reads it out of a syntax.
+    Byte,
+    /// The command made a `sorry` that knows its lines (`mkLabeledSorry`), of an error's term too: what the command leaves
+    /// names them. A message does only where its text says so.
+    Label,
     /// The fresh-name counter at the command start.
     FreshIdBase,
     /// A file read through I/O.
@@ -231,6 +237,8 @@ impl Read {
             Read::IoEnv { name } => put(13, &[name]),
             Read::Global { ref_id } => put(14, &[ref_id as u128]),
             Read::Volatile => put(15, &[]),
+            Read::Byte => put(16, &[]),
+            Read::Label => put(17, &[]),
         }
     }
 }
@@ -282,6 +290,8 @@ impl Read {
                 ref_id: u64::try_from(field()?).ok()?,
             },
             15 => Read::Volatile,
+            16 => Read::Byte,
+            17 => Read::Label,
             _ => return None,
         })
     }
@@ -1979,6 +1989,8 @@ mod encoding_tests {
             Read::IoEnv { name: 16 },
             Read::Global { ref_id: 17 },
             Read::Volatile,
+            Read::Byte,
+            Read::Label,
         ];
         let rec = Recording {
             reads: reads

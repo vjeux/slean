@@ -26,7 +26,9 @@ pub const USAGE: &str = "  incr-check [--slean BIN] [--keep] [--lake] <file or d
       `-- reads: body of <name>` lines, the recording of the command after each must hold a read
       of that constant's proof or value (or of every constant whole); after `-- reads: no body
       of <name>`, it must hold none; after `-- reads: outside`, it must say that the command
-      reached outside Lean, and after `-- reads: nothing outside` that it did not. --keep leaves the scratch directory. BIN defaults to
+      reached outside Lean, and after `-- reads: nothing outside` that it did not; after `-- reads: a place`
+      that its code asked where something stands in the file (spec 043 FR30), and after `no place` that it
+      did not. --keep leaves the scratch directory. BIN defaults to
       target/slean-toolchain/bin/lean.
       Then snapshots over a module of the check's own (spec 043 FR25): copied whole they're read, and
       once the module's file is written again with the same bytes; with the region of one and the
@@ -198,6 +200,8 @@ enum Claimed {
     Body(String),
     /// Anything outside Lean.
     Outside,
+    /// Where something stands in the file, or the file's text.
+    Place,
 }
 
 impl Claimed {
@@ -211,6 +215,7 @@ impl Claimed {
                     && (read.starts_with("Consts ") || r[2].as_str() == Some(name.as_str()))
             }
             Claimed::Outside => read == "Volatile" || read.starts_with("IoFile "),
+            Claimed::Place => ["Byte", "Position", "Label", "Volatile"].contains(&read),
         }
     }
 }
@@ -227,11 +232,13 @@ fn read_claims(text: &str) -> Result<Vec<ReadClaim>, String> {
             let claimed = match (claim, body("body of "), body("no body of ")) {
                 ("outside", ..) => (Claimed::Outside, true),
                 ("nothing outside", ..) => (Claimed::Outside, false),
+                ("a place", ..) => (Claimed::Place, true),
+                ("no place", ..) => (Claimed::Place, false),
                 (_, Some(b), _) => (b, true),
                 (_, _, Some(b)) => (b, false),
                 _ => {
                     return Err(format!(
-                        "a claim is `[no ]body of <name>` or `[nothing ]outside`, not `{claim}`"
+                        "a claim is `[no ]body of <name>`, `[nothing ]outside` or `a place`, not `{claim}`"
                     ));
                 }
             };
@@ -290,6 +297,7 @@ fn reads_pass(bin: &Path, dir: &Path, text: &str, claims: &[ReadClaim]) -> Resul
             let what = match &c.of {
                 Claimed::Body(n) => format!("the body of `{n}`"),
                 Claimed::Outside => "anything outside".to_string(),
+                Claimed::Place => "where something stands".to_string(),
             };
             wrong.push(format!(
                 "line {line}: its recording holds {} read of {what}",

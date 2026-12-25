@@ -415,7 +415,7 @@ fn fnat(n: &Nat) -> Format {
 /// `formatStxRange.fmtPos ctx pos info` (private in Lean): the position `⟨line, column⟩`, marked
 /// `†` for synthetic syntax (`†!` when canonical).
 #[lean_obj::lean_export(
-    "_private.Lean.Elab.InfoTree.Main.0.Lean.Elab.formatStxRange.fmtPos",
+    "_private.Lean.Elab.InfoTree.Main.0.Lean.Elab.formatStxRange.fmtPos", reads = file,
     boxed
 )]
 pub fn format_stx_range_fmt_pos(
@@ -428,6 +428,7 @@ pub fn format_stx_range_fmt_pos(
     use lean_types::lean::elab::info_tree::types::{
         CommandContextInfoApi as _, ContextInfoApi as _,
     };
+    crate::env::raw_fields::wrote_its_line();
     let fmap = ctx.to_command_context_info().file_map().clone();
     let p = crate::data::data::position::to_position(fmap, pos);
     let f = fapp(
@@ -447,7 +448,7 @@ pub fn format_stx_range_fmt_pos(
 }
 
 /// `formatStxRange ctx stx` (private in Lean): `start-end` of `stx` (positions `fmtPos`).
-#[lean_obj::lean_export("_private.Lean.Elab.InfoTree.Main.0.Lean.Elab.formatStxRange", boxed)]
+#[lean_obj::lean_export("_private.Lean.Elab.InfoTree.Main.0.Lean.Elab.formatStxRange", reads = file, boxed)]
 pub fn format_stx_range(
     ctx: lean_types::lean::elab::info_tree::types::ContextInfo,
     stx: &Syntax,
@@ -475,7 +476,7 @@ pub fn format_stx_range(
 
 /// `formatElabInfo ctx info` (private in Lean): the syntax range, and ` @ elaborator` when there
 /// is one.
-#[lean_obj::lean_export("_private.Lean.Elab.InfoTree.Main.0.Lean.Elab.formatElabInfo")]
+#[lean_obj::lean_export("_private.Lean.Elab.InfoTree.Main.0.Lean.Elab.formatElabInfo", reads = file)]
 pub fn format_elab_info(
     ctx: lean_types::lean::elab::info_tree::types::ContextInfo,
     info: ElabInfo,
@@ -491,7 +492,7 @@ pub fn format_elab_info(
 }
 
 /// `PartialTermInfo.format ctx info`.
-#[lean_obj::lean_export("Lean.Elab.PartialTermInfo.format")]
+#[lean_obj::lean_export("Lean.Elab.PartialTermInfo.format", reads = file)]
 pub fn partial_term_info_format(
     ctx: lean_types::lean::elab::info_tree::types::ContextInfo,
     info: lean_types::lean::elab::info_tree::types::PartialTermInfo,
@@ -504,7 +505,7 @@ pub fn partial_term_info_format(
 }
 
 /// `ChoiceInfo.format ctx info`.
-#[lean_obj::lean_export("Lean.Elab.ChoiceInfo.format")]
+#[lean_obj::lean_export("Lean.Elab.ChoiceInfo.format", reads = file)]
 pub fn choice_info_format(
     ctx: lean_types::lean::elab::info_tree::types::ContextInfo,
     info: lean_types::lean::elab::info_tree::types::ChoiceInfo,
@@ -516,7 +517,7 @@ pub fn choice_info_format(
 }
 
 /// `FieldRedeclInfo.format ctx info` (a one-field structure: its syntax).
-#[lean_obj::lean_export("Lean.Elab.FieldRedeclInfo.format", boxed)]
+#[lean_obj::lean_export("Lean.Elab.FieldRedeclInfo.format", reads = file, boxed)]
 pub fn field_redecl_info_format(
     ctx: lean_types::lean::elab::info_tree::types::ContextInfo,
     info: &lean_types::lean::elab::info_tree::types::FieldRedeclInfo,
@@ -526,7 +527,7 @@ pub fn field_redecl_info_format(
 }
 
 /// `DocInfo.format ctx info`.
-#[lean_obj::lean_export("Lean.Elab.DocInfo.format")]
+#[lean_obj::lean_export("Lean.Elab.DocInfo.format", reads = file)]
 pub fn doc_info_format(
     ctx: lean_types::lean::elab::info_tree::types::ContextInfo,
     info: lean_types::lean::elab::info_tree::types::DocInfo,
@@ -542,7 +543,7 @@ pub fn doc_info_format(
 
 /// `ChoiceResolutionInfo.format ctx info`.
 
-#[lean_obj::lean_export("Lean.Elab.ChoiceResolutionInfo.format")]
+#[lean_obj::lean_export("Lean.Elab.ChoiceResolutionInfo.format", reads = file)]
 pub fn choice_resolution_info_format(
     ctx: lean_types::lean::elab::info_tree::types::ContextInfo,
     info: lean_types::lean::elab::info_tree::types::ChoiceResolutionInfo,
@@ -592,7 +593,7 @@ pub fn custom_info_format(info: lean_types::lean::elab::info_tree::types::Custom
 type IoResult<T> = core::result::Result<T, lean_types::init::system::io_error::Error>;
 
 /// `CommandInfo.format ctx info`.
-#[lean_obj::lean_export("Lean.Elab.CommandInfo.format", io, boxed)]
+#[lean_obj::lean_export("Lean.Elab.CommandInfo.format", reads = file, io, boxed)]
 pub fn command_info_format(
     ctx: lean_types::lean::elab::info_tree::types::ContextInfo,
     info: lean_types::lean::elab::info_tree::types::CommandInfo,
@@ -604,7 +605,7 @@ pub fn command_info_format(
 }
 
 /// `OptionInfo.format ctx info`.
-#[lean_obj::lean_export("Lean.Elab.OptionInfo.format", io, boxed)]
+#[lean_obj::lean_export("Lean.Elab.OptionInfo.format", reads = file, io, boxed)]
 pub fn option_info_format(
     ctx: lean_types::lean::elab::info_tree::types::ContextInfo,
     info: lean_types::lean::elab::info_tree::types::OptionInfo,
@@ -618,7 +619,7 @@ pub fn option_info_format(
 }
 
 /// `ErrorNameInfo.format ctx info`.
-#[lean_obj::lean_export("Lean.Elab.ErrorNameInfo.format", io, boxed)]
+#[lean_obj::lean_export("Lean.Elab.ErrorNameInfo.format", reads = file, io, boxed)]
 pub fn error_name_info_format(
     ctx: lean_types::lean::elab::info_tree::types::ContextInfo,
     info: lean_types::lean::elab::info_tree::types::ErrorNameInfo,
@@ -657,7 +658,7 @@ pub fn partial_context_info_format(ctx: PartialContextInfo) -> Format {
 }
 
 /// `Info.format ctx info`: the formatter of each kind of info node.
-#[lean_obj::lean_export("Lean.Elab.Info.format", io, boxed)]
+#[lean_obj::lean_export("Lean.Elab.Info.format", reads = file, io, boxed)]
 pub fn info_format(
     ctx: lean_types::lean::elab::info_tree::types::ContextInfo,
     info: Info,
@@ -692,7 +693,7 @@ pub fn info_format(
 
 /// `InfoTree.format tree ctx?`: the tree as nested bullets (`• info`, each child on its own
 /// line), contexts merged on the way down.
-#[lean_obj::lean_export("Lean.Elab.InfoTree.format", io, boxed)]
+#[lean_obj::lean_export("Lean.Elab.InfoTree.format", reads = file, io, boxed)]
 pub fn info_tree_format(
     tree: InfoTree,
     ctx_q: LOption<lean_types::lean::elab::info_tree::types::ContextInfo>,
@@ -774,7 +775,7 @@ pub fn context_info_pp_syntax(
 }
 
 /// `MacroExpansionInfo.format ctx info`: the macro call and its expansion.
-#[lean_obj::lean_export("Lean.Elab.MacroExpansionInfo.format", io, boxed)]
+#[lean_obj::lean_export("Lean.Elab.MacroExpansionInfo.format", reads = file, io, boxed)]
 pub fn macro_expansion_info_format(
     ctx: &lean_types::lean::elab::info_tree::types::ContextInfo,
     info: MacroExpansionInfo,
@@ -828,7 +829,7 @@ pub fn context_info_pp_goals(
 }
 
 /// `TacticInfo.format ctx info`: the tactic's syntax and its goals before and after.
-#[lean_obj::lean_export("Lean.Elab.TacticInfo.format", io, boxed)]
+#[lean_obj::lean_export("Lean.Elab.TacticInfo.format", reads = file, io, boxed)]
 pub fn tactic_info_format(
     ctx: lean_types::lean::elab::info_tree::types::ContextInfo,
     info: lean_types::lean::elab::info_tree::types::TacticInfo,
@@ -880,7 +881,7 @@ pub fn term_info_run_meta_m(
 
 /// `TermInfo.format ctx info`: `[Term] e : type @ range` (the type `<failed-to-infer-type>` when
 /// inference fails).
-#[lean_obj::lean_export("Lean.Elab.TermInfo.format", io, boxed)]
+#[lean_obj::lean_export("Lean.Elab.TermInfo.format", reads = file, io, boxed)]
 pub fn term_info_format(
     ctx: lean_types::lean::elab::info_tree::types::ContextInfo,
     info: TermInfo,
@@ -934,7 +935,7 @@ pub fn term_info_format(
 }
 
 /// `FieldInfo.format ctx info`: `[Field] name : type := value @ range`.
-#[lean_obj::lean_export("Lean.Elab.FieldInfo.format", io, boxed)]
+#[lean_obj::lean_export("Lean.Elab.FieldInfo.format", reads = file, io, boxed)]
 pub fn field_info_format(
     ctx: lean_types::lean::elab::info_tree::types::ContextInfo,
     info: lean_types::lean::elab::info_tree::types::FieldInfo,
@@ -977,7 +978,7 @@ pub fn field_info_format(
 }
 
 /// `CompletionInfo.format ctx info`.
-#[lean_obj::lean_export("Lean.Elab.CompletionInfo.format", io, boxed)]
+#[lean_obj::lean_export("Lean.Elab.CompletionInfo.format", reads = file, io, boxed)]
 pub fn completion_info_format(
     ctx: lean_types::lean::elab::info_tree::types::ContextInfo,
     info: CompletionInfo,
@@ -1066,7 +1067,7 @@ pub fn completion_info_format(
 }
 
 /// `DocElabInfo.format ctx info`: `[DocElab] name (kind) @ range`.
-#[lean_obj::lean_export("Lean.Elab.DocElabInfo.format")]
+#[lean_obj::lean_export("Lean.Elab.DocElabInfo.format", reads = file)]
 pub fn doc_elab_info_format(
     ctx: lean_types::lean::elab::info_tree::types::ContextInfo,
     info: lean_types::lean::elab::info_tree::types::DocElabInfo,
@@ -1120,7 +1121,7 @@ pub fn delab_term_info_doc_string_q(
 }
 
 /// `DelabTermInfo.format ctx info`: the term info with its location, docstring and explicitness.
-#[lean_obj::lean_export("Lean.Elab.DelabTermInfo.format", io, boxed)]
+#[lean_obj::lean_export("Lean.Elab.DelabTermInfo.format", reads = file, io, boxed)]
 pub fn delab_term_info_format(
     ctx: lean_types::lean::elab::info_tree::types::ContextInfo,
     info: lean_types::lean::elab::info_tree::types::DelabTermInfo,
@@ -1141,6 +1142,7 @@ pub fn delab_term_info_format(
     };
     let loc = match info.location_q().get() {
         Some(l) => {
+            crate::env::raw_fields::wrote_its_line();
             let r = l.range();
             let f = fapp(fapp(fname(l.module().clone()), ftext(" ")), pos(r.pos()));
             fapp(fapp(f, ftext("-")), pos(r.end_pos()))
@@ -1198,7 +1200,7 @@ pub fn inst_to_format_custom_info() -> lean_obj::Obj {
 
 /// `UserWidgetInfo.format info`: the widget's id and its props (run on an empty RPC object
 /// store), rendered as JSON at width 80.
-#[lean_obj::lean_export("Lean.Elab.UserWidgetInfo.format")]
+#[lean_obj::lean_export("Lean.Elab.UserWidgetInfo.format", reads = file)]
 pub fn user_widget_info_format(
     info: lean_types::lean::elab::info_tree::types::UserWidgetInfo,
 ) -> Format {

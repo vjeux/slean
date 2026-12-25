@@ -244,78 +244,86 @@ pub fn moved(rec: &Recording, loaded: bool) -> Option<&'static str> {
 mod tests {
     use super::*;
 
+    /// `test` in a session of its own: what a session's cells went through is one table, and the tests of a crate run at once.
+    fn alone(test: fn()) {
+        let session = slean_rt_core::session::Session::new();
+        session.run(test).expect("the session goes on");
+    }
+
     /// spec 043 FR19: a command that read another's cell stands while no one writes the cell, and one
     /// that wrote it never does; what a command does with a cell of its own is no read or write of
     /// another's. A command recorded before a builtin registry was written may have read it through
     /// a port, which tells no one: it is elaborated again.
     #[test]
     fn a_read_of_anothers_cell_stands_until_it_is_written() {
-        let (mine, theirs) = (0x1000_usize, 0x2000_usize);
-        let ((), reader) = crate::recording(|| {
-            shared(mine);
-            read(mine);
-            written(mine, false);
-            read(theirs);
-        });
-        assert_eq!(reader.reads, [(key(theirs), 0)]);
-        assert!(!reader.wrote_a_cell());
-        assert_eq!(moved(&reader, false), None);
-        let ((), writer) = crate::recording(|| written(theirs, false));
-        assert!(writer.wrote_a_cell());
-        assert!(moved(&writer, false).is_some());
-        assert!(moved(&reader, false).is_some());
-        // Another process's recording, now that a command of this one wrote a cell.
-        assert!(moved(&reader, true).is_some());
-        let ((), again) = crate::recording(|| read(theirs));
-        assert_eq!(moved(&again, false), None);
-        // It read what a write left there, which this process never saw.
-        assert_eq!(
-            moved(&again, true),
-            Some("read a global reference written before")
-        );
-        // A write made outside any command (an initializer's) is seen too.
-        written(theirs, false);
-        assert!(moved(&again, false).is_some());
-        // The inner frame's own cell is the outer's too, and the outer's is another's to the inner.
-        let (inner, outer) = crate::recording(|| {
-            crate::recording(|| shared(0x3000));
-            read(0x3000);
-            shared(mine);
-            let ((), inner) = crate::recording(|| read(mine));
-            read(mine);
-            inner
-        });
-        assert!(outer.reads.is_empty());
-        assert_eq!(inner.reads, [(key(mine), 0)]);
-        // Reads of an extension's state being off does not hide a cell's.
-        let ((), rec) = crate::recording(|| {
-            crate::unrecorded(|| {
+        alone(|| {
+            let (mine, theirs) = (0x1000_usize, 0x2000_usize);
+            let ((), reader) = crate::recording(|| {
+                shared(mine);
+                read(mine);
+                written(mine, false);
                 read(theirs);
-                written(theirs, false);
             });
-        });
-        assert_eq!(rec.reads.len(), 1);
-        assert!(rec.wrote_a_cell());
+            assert_eq!(reader.reads, [(key(theirs), 0)]);
+            assert!(!reader.wrote_a_cell());
+            assert_eq!(moved(&reader, false), None);
+            let ((), writer) = crate::recording(|| written(theirs, false));
+            assert!(writer.wrote_a_cell());
+            assert!(moved(&writer, false).is_some());
+            assert!(moved(&reader, false).is_some());
+            // Another process's recording, now that a command of this one wrote a cell.
+            assert!(moved(&reader, true).is_some());
+            let ((), again) = crate::recording(|| read(theirs));
+            assert_eq!(moved(&again, false), None);
+            // It read what a write left there, which this process never saw.
+            assert_eq!(
+                moved(&again, true),
+                Some("read a global reference written before")
+            );
+            // A write made outside any command (an initializer's) is seen too.
+            written(theirs, false);
+            assert!(moved(&again, false).is_some());
+            // The inner frame's own cell is the outer's too, and the outer's is another's to the inner.
+            let (inner, outer) = crate::recording(|| {
+                crate::recording(|| shared(0x3000));
+                read(0x3000);
+                shared(mine);
+                let ((), inner) = crate::recording(|| read(mine));
+                read(mine);
+                inner
+            });
+            assert!(outer.reads.is_empty());
+            assert_eq!(inner.reads, [(key(mine), 0)]);
+            // Reads of an extension's state being off does not hide a cell's.
+            let ((), rec) = crate::recording(|| {
+                crate::unrecorded(|| {
+                    read(theirs);
+                    written(theirs, false);
+                });
+            });
+            assert_eq!(rec.reads.len(), 1);
+            assert!(rec.wrote_a_cell());
 
-        // A cell that another command writes: the one that made it stands no more, whose cell Lean would make
-        // again, nor does the writer. Its own writes are its own work.
-        let ((), maker) = crate::recording(|| {
-            shared(0x5000);
-            written(0x5000, false);
-        });
-        assert_eq!(moved(&maker, false), None);
-        crate::recording(|| written(0x5000, false));
-        assert!(moved(&maker, false).is_some());
-        // (another cell by now, of a later command, where that one was)
-        let ((), later) = crate::recording(|| shared(0x5000));
-        assert_eq!(moved(&later, false), None);
+            // A cell that another command writes: the one that made it stands no more, whose cell Lean would make
+            // again, nor does the writer. Its own writes are its own work.
+            let ((), maker) = crate::recording(|| {
+                shared(0x5000);
+                written(0x5000, false);
+            });
+            assert_eq!(moved(&maker, false), None);
+            crate::recording(|| written(0x5000, false));
+            assert!(moved(&maker, false).is_some());
+            // (another cell by now, of a later command, where that one was)
+            let ((), later) = crate::recording(|| shared(0x5000));
+            assert_eq!(moved(&later, false), None);
 
-        let ((), before) = crate::recording(|| {});
-        assert_eq!(moved(&before, false), None);
-        written(0x4000, true);
-        assert!(moved(&before, false).is_some());
-        let ((), after) = crate::recording(|| {});
-        assert_eq!(moved(&after, false), None);
+            let ((), before) = crate::recording(|| {});
+            assert_eq!(moved(&before, false), None);
+            written(0x4000, true);
+            assert!(moved(&before, false).is_some());
+            let ((), after) = crate::recording(|| {});
+            assert_eq!(moved(&after, false), None);
+        });
     }
 
     /// spec 043 FR19: what has a state is a cell. A command that another's was changed under, or whose own a later one
@@ -324,51 +332,53 @@ mod tests {
     /// told of, the driver's promise for a command's snapshot, is no state of the file.
     #[test]
     fn what_has_a_state_is_a_cell() {
-        let of = |address, task| Stateful {
-            address,
-            persistent: false,
-            task,
-            context: 0,
-        };
-        let (promise, lock_, drivers) = (of(0x9000, true), of(0xa000, false), of(0xb000, true));
-        let ((), maker) = crate::recording(|| {
-            shared(promise.address);
-            shared(lock_.address);
-            asked(promise);
-            changed(promise);
-            lock(lock_, true);
-            lock(lock_, false);
-            changed(drivers);
+        alone(|| {
+            let of = |address, task| Stateful {
+                address,
+                persistent: false,
+                task,
+                context: 0,
+            };
+            let (promise, lock_, drivers) = (of(0x9000, true), of(0xa000, false), of(0xb000, true));
+            let ((), maker) = crate::recording(|| {
+                shared(promise.address);
+                shared(lock_.address);
+                asked(promise);
+                changed(promise);
+                lock(lock_, true);
+                lock(lock_, false);
+                changed(drivers);
+            });
+            assert!(maker.reads.is_empty() && !maker.wrote_a_cell());
+            assert_eq!(moved(&maker, false), None);
+            let ((), asks) = crate::recording(|| {
+                asked(drivers);
+                asked(lock_);
+                lock(lock_, true);
+                lock(lock_, true);
+                lock(lock_, false);
+                lock(lock_, false);
+            });
+            assert_eq!(asks.reads, [(key(lock_.address), 0)]);
+            assert!(!asks.wrote_a_cell(), "it freed what it took");
+            assert_eq!((moved(&asks, false), moved(&maker, false)), (None, None));
+            // it holds the lock on
+            let ((), takes) = crate::recording(|| lock(lock_, true));
+            assert!(takes.wrote_a_cell() && moved(&asks, false).is_some());
+            assert!(moved(&maker, false).is_some());
+            let ((), asks) = crate::recording(|| asked(promise));
+            assert!(asks.is_volatile());
+            let ((), resolves) = crate::recording(|| changed(promise));
+            assert!(resolves.wrote_a_cell());
+            // an initializer's, which nobody is told of while it's made
+            let initial = Stateful {
+                persistent: true,
+                ..of(0xc000, false)
+            };
+            let ((), asks) = crate::recording(|| asked(initial));
+            assert_eq!(moved(&asks, false), None);
+            crate::recording(|| changed(initial));
+            assert!(moved(&asks, false).is_some());
         });
-        assert!(maker.reads.is_empty() && !maker.wrote_a_cell());
-        assert_eq!(moved(&maker, false), None);
-        let ((), asks) = crate::recording(|| {
-            asked(drivers);
-            asked(lock_);
-            lock(lock_, true);
-            lock(lock_, true);
-            lock(lock_, false);
-            lock(lock_, false);
-        });
-        assert_eq!(asks.reads, [(key(lock_.address), 0)]);
-        assert!(!asks.wrote_a_cell(), "it freed what it took");
-        assert_eq!((moved(&asks, false), moved(&maker, false)), (None, None));
-        // it holds the lock on
-        let ((), takes) = crate::recording(|| lock(lock_, true));
-        assert!(takes.wrote_a_cell() && moved(&asks, false).is_some());
-        assert!(moved(&maker, false).is_some());
-        let ((), asks) = crate::recording(|| asked(promise));
-        assert!(asks.is_volatile());
-        let ((), resolves) = crate::recording(|| changed(promise));
-        assert!(resolves.wrote_a_cell());
-        // an initializer's, which nobody is told of while it's made
-        let initial = Stateful {
-            persistent: true,
-            ..of(0xc000, false)
-        };
-        let ((), asks) = crate::recording(|| asked(initial));
-        assert_eq!(moved(&asks, false), None);
-        crate::recording(|| changed(initial));
-        assert!(moved(&asks, false).is_some());
     }
 }

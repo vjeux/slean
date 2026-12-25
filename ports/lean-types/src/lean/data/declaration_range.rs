@@ -11,6 +11,7 @@ pub struct DeclarationLocation {
 }
 
 #[lean_obj::lean_struct("Lean.DeclarationRange")]
+#[lean(reads(line))]
 #[derive(LeanRepr, LeanInhabited, LeanDecidableEq)]
 #[lean(default = <DeclarationRange as DeclarationRangeApi>::mk(<crate::lean::data::position::Position as crate::derive::Inhabited>::default_value(), lean_obj::Nat::from_u64(0), <crate::lean::data::position::Position as crate::derive::Inhabited>::default_value(), lean_obj::Nat::from_u64(0)))]
 pub struct DeclarationRange {

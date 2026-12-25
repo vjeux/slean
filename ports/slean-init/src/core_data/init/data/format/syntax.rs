@@ -138,6 +138,10 @@ fn format_stx_aux(max_depth: Option<&Nat>, show_info: bool, depth: &Nat, stx: &S
 /// `Lean.Syntax.formatStx stx maxDepth showInfo`.
 #[lean_obj::lean_export("Lean.Syntax.formatStx", boxed)]
 pub fn syntax_format_stx(stx: Syntax, max_depth: LOption<Nat>, show_info: bool) -> Format {
+    // (also a message's that is printed with `pp.raw.showInfo`)
+    if show_info {
+        lean_obj::reads(lean_obj::Reads::Place);
+    }
     format_stx_aux(max_depth.get(), show_info, &Nat::small(0), &stx)
 }
 
