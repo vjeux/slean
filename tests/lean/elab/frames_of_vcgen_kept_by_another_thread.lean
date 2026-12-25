@@ -1,3 +1,4 @@
+-- min-lean: 4.35.0 (`Std.WP` is new there)
 import Lean
 import Std.WP
 /-! spec 003 FR13, as `functions_kept_by_another_thread.lean`: `vcgen` gives functions to a procedure of the user's that finds frames, and takes
