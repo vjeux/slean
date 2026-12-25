@@ -12,9 +12,9 @@ pub const USAGE: &str = "  pre-push [--base REF] [--tests] [--no-fetch]
       (a `Sweep:` line in a bug's fix, spec 006 FR14; `Soundness-Fix:` in the kernel's, spec 035 FR35; who approved a
       difference; no internal name), `cargo fmt`, spec-check, stage5-ratchet, what is built again, `cargo check
       --workspace --all-targets`, unsafe-report, byname-check, env-check, concurrency-check, lossy-check, one-answer,
-      global-state, abi-verify, lints, xtask's own tests, and where the commits touch them the elaborator's smoke check,
-      the other systems, the proofs' and the kernel's. Last it names what it left out. --tests: the tests of every crate
-      that the commits touch, too.
+      global-state, abi-verify, lints, xtask's own tests, the examples in the documentation of every crate that the
+      commits touch, and where they touch them the elaborator's smoke check, the other systems, the proofs' and the
+      kernel's. Last it names what it left out. --tests: the tests of every crate that the commits touch, too.
       Then push `ready/<name>`: `full-check --landing` runs what its files can have broken, and `land` puts it on main
       (spec 004 FR79).
 ";
@@ -343,8 +343,12 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     if touches_tcb(&changed) {
         tcb_checks()?;
     }
+    let packages = touched_packages(&changed);
+    crate::tcb::examples(
+        &root,
+        &packages.iter().map(String::as_str).collect::<Vec<_>>(),
+    )?;
     if args.has("tests") {
-        let packages = touched_packages(&changed);
         let mut test = vec!["test"];
         for p in &packages {
             test.extend(["-p", p]);
@@ -352,6 +356,8 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         if !packages.is_empty() {
             cargo(&test)?;
         }
+    } else if !packages.is_empty() {
+        not_run.push(format!("the tests of {} (--tests)", packages.join(", ")));
     }
     ok();
     // Last, where it is read: twice on Dec 22 "all checks passed" was said of a run that had left one out.

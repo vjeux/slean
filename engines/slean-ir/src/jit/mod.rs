@@ -1192,7 +1192,7 @@ pub struct Jit {
     /// The first function of a batch, by its id: what its code names belongs to ([`Named`]).
     caller: Option<(FnId, Arc<crate::code::Code>)>,
     /// Whether reference counting is compiled inline, as in object code, rather than as calls
-    /// of the shared helpers ([`rc_inline_for`]: large JIT batches).
+    /// of the shared helpers (JIT batches above [`RC_INLINE_MAX`]).
     inline_rc: bool,
     /// Whether each function counts its runs, and has its batch compiled again thoroughly once it
     /// ran [`tier2_runs`] times (spec 015 FR12's first tier, compiled quickly).
@@ -1507,15 +1507,11 @@ fn rc_helpers() -> Option<&'static RcHelpers> {
     H.get_or_init(|| build_rc_helpers().ok()).as_ref()
 }
 
-/// Whether a JIT batch of `size` IR instructions counts references inline (spec 015 FR11):
+/// The largest JIT batch, in IR instructions, that counts references inline (spec 015 FR11):
 /// inline code runs a few percent faster than calls of the shared helpers, but Cranelift then
 /// compiles several times the instructions, which only pays for small batches, the hot loops
-/// and recursions of `#eval` programs among them. `SLEAN_TUNE=jit-rc-inline-max=<n>` moves the size
-/// bound (default 64; 0 counts through the helpers in every batch).
-fn rc_inline_for(size: usize) -> bool {
-    static M: slean_base::sync::OnceLock<usize> = slean_base::sync::OnceLock::new();
-    size <= *M.get_or_init(|| slean_base::tune::<usize>("jit-rc-inline-max").unwrap_or(64))
-}
+/// and recursions of `#eval` programs among them.
+const RC_INLINE_MAX: usize = 64;
 
 /// What separates the symbol of an import from its address ([`Jit::declare_import_at`]).
 const AT: char = '\0';
@@ -5829,7 +5825,7 @@ fn compile_batch(
         }
         Jit::new_tier(env.clone(), interp_env, quick).and_then(|mut jit| {
             jit.caller = caller;
-            jit.inline_rc = rc_inline_for(size);
+            jit.inline_rc = size <= RC_INLINE_MAX;
             let compiled = jit.compile_unregistered(names)?;
             Ok((jit, compiled))
         })

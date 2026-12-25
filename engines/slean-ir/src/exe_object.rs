@@ -7,7 +7,7 @@
 use std::path::Path;
 use std::sync::Arc;
 
-use crate::fileenv::{FileEnv, ModuleDirs};
+use crate::fileenv::{FileEnv, ModuleDirs, Modules};
 use crate::jit::aot::{Order, Stats, compile_executable_module};
 use crate::name::Name;
 
@@ -27,10 +27,39 @@ pub fn module_object(
     out: &Path,
     c: Option<&str>,
 ) -> Result<Stats, String> {
+    module_object_among(&Arc::default(), module, dirs, out, c)
+}
+
+/// [`module_object`], which takes of `table` what others have read there (spec 015 FR107): the same object.
+pub fn module_object_among(
+    table: &Arc<Modules>,
+    module: &Name,
+    dirs: &(impl ModuleDirs + ?Sized),
+    out: &Path,
+    c: Option<&str>,
+) -> Result<Stats, String> {
     // The running process's runtime: which externs are its C functions, and the values of the
     // scalar literals the code computes.
     crate::abi::load_process()?;
-    let env = FileEnv::open_executable(module, dirs)?;
+    if let Ok(env) = FileEnv::among(table).executable(module, dirs) {
+        let env = Arc::new(env);
+        let made = object_of(&env, module, out, c);
+        if env.is_as_its_files() {
+            return made;
+        }
+    }
+    // (somebody has written a module's file since it was read there, or one isn't there)
+    let env = FileEnv::among_as_they_are(table).executable(module, dirs)?;
+    object_of(&Arc::new(env), module, out, c)
+}
+
+/// [`module_object`] of what `env` has read.
+fn object_of(
+    env: &Arc<FileEnv>,
+    module: &Name,
+    out: &Path,
+    c: Option<&str>,
+) -> Result<Stats, String> {
     if let Some((f, by)) = env.declared_twice()?.first() {
         let by: Vec<String> = by.iter().map(Name::to_string).collect();
         return Err(format!("{f} is declared by {}", by.join(" and ")));
@@ -51,5 +80,5 @@ pub fn module_object(
         return Err(why);
     }
     let order = c.map_or(Order::Files, Order::C);
-    compile_executable_module(Arc::new(env), Arc::new(info), out, order)
+    compile_executable_module(env.clone(), Arc::new(info), out, order)
 }

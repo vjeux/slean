@@ -1264,6 +1264,14 @@ pub(crate) fn is_kernel_env(v: &Obj) -> bool {
             .is_some()
     })
 }
+/// Whether the object `v` is an `Environment`: its first field has two kernel environments. (Its shape says little: up to
+/// v4.35.0 it's that of `RecursorInfo`, too.)
+pub(crate) fn is_env(v: &Obj) -> bool {
+    use lean_types::lean::environment::kinds::LeanEnvironment;
+    let base = v.downcast::<LeanEnvironment>().map(|e| e.base().as_obj());
+    let base = base.and_then(|base| base.ctor()).map(|c| c.fields());
+    base.is_some_and(|base| base.len() == 2 && base.iter().all(is_kernel_env))
+}
 /// The name of the constant whose `ConstantInfo` the object `v` is, `None` for any other object.
 fn info_name(v: &Obj) -> Option<&Name> {
     use lean_types::lean::declaration::{ConstantValApi as _, kinds};

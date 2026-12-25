@@ -103,7 +103,7 @@ fn read_module(m: &ModuleAt) -> Result<(Module, Vec<u64>, Version), String> {
             m.name
         ));
     }
-    let (module, hashes) = Module::read(m.name.clone(), img, olean, &mut Decoder::new())?;
+    let (module, hashes) = Module::read(m.name.clone(), None, img, olean, &mut Decoder::new())?;
     Ok((module, hashes, identity))
 }
 
@@ -155,7 +155,7 @@ impl Linked {
             slean_base::concurrency::par_map(modules.len(), |i| read_module(&modules[i]));
         for ((m, shared), read) in modules.iter().zip(shared).zip(read.drain(..)) {
             let (module, hashes, identity) = read?;
-            linked.files.push(module, hashes, None);
+            linked.files.push(module, hashes);
             let owner = Owner::of(&m.name, identity);
             linked.places.insert(m.name.clone(), linked.own.len());
             linked.owners.insert(owner, linked.own.len());
@@ -168,9 +168,8 @@ impl Linked {
             });
         }
         if !dirs.is_empty() {
-            linked.add_core(dirs, &mut Decoder::new())?;
+            linked.add_core(dirs)?;
         }
-        linked.files.by_hash.sort_unstable();
         let decoders = linked.files.mods.iter().map(|_| Default::default());
         linked.decoders = decoders.collect();
         Ok(linked)
@@ -181,7 +180,7 @@ impl Linked {
     /// modules the library's import, or all of them where there is no library. Every import is one of them, or in the
     /// library. (A toolchain whose library somebody changed has files beside the pack, which stand for the pack's modules
     /// of those names, as wherever modules are read.)
-    fn add_core(&mut self, dirs: &[PathBuf], dec: &mut Decoder) -> Result<(), String> {
+    fn add_core(&mut self, dirs: &[PathBuf]) -> Result<(), String> {
         let prelude = Name::from(name!("Init.Prelude"));
         let changed = || {
             dirs.iter()
@@ -195,14 +194,14 @@ impl Linked {
         if self.own.is_empty() && whole.is_none() {
             for root in LEANS.map(Name::from) {
                 if FileEnv::has_module(dirs, &root) {
-                    self.files.load_module(&root, dirs, &mut seen, dec)?;
+                    self.files.load_module(&root, dirs)?;
                 }
             }
         }
         for i in 0..self.own.len() {
             for (import, _) in self.files.mods[i].imports.clone() {
                 match &whole {
-                    None => self.files.load_module(&import, dirs, &mut seen, dec)?,
+                    None => self.files.load_module(&import, dirs)?,
                     Some(src) => {
                         if seen.insert(import.clone()) && src.module_row(&import).is_none() {
                             let m = &self.files.mods[i].name;
@@ -217,9 +216,9 @@ impl Linked {
         if let Some(src) = whole {
             let rows = 0..src.module_count();
             self.core_attrs = rows.map(|_| OnceLock::new()).collect();
-            self.files.hold(Module {
+            let core = Module {
                 name: Name::from(name!("Init")),
-                library: true,
+                dir: None,
                 img: Src::Pack(src.clone(), WHOLE),
                 olean: Olean::Pack(src, WHOLE),
                 package: None,
@@ -229,7 +228,8 @@ impl Linked {
                 decls: Vec::new(),
                 attrs: OnceLock::new(),
                 named_as_closed_terms: OnceLock::new(),
-            });
+            };
+            self.files.push(core, Vec::new());
         }
         Ok(())
     }
@@ -494,14 +494,14 @@ impl Linked {
             return core
                 .iter()
                 .find(|c| c.name == *m)
-                .map(initializes)
+                .map(|m| initializes(m))
                 .transpose();
         };
         let Some(row) = src.module_row(m) else {
             return Ok(None);
         };
         let (img, olean) = (Src::Pack(src.clone(), row), Olean::Pack(src.clone(), row));
-        let (module, _) = Module::read(m.clone(), img, olean, &mut Decoder::new())?;
+        let (module, _) = Module::read(m.clone(), None, img, olean, &mut Decoder::new())?;
         initializes(&module).map(Some)
     }
 
@@ -529,7 +529,8 @@ impl Linked {
     fn imports_of(&self, m: &Name) -> Result<Vec<(Name, [bool; 3])>, String> {
         let read = |img: &Src| img.with_md(|md| md.imports(&mut Decoder::new()));
         let mods = &self.files.mods;
-        let imports = match (self.place(m), mods.get(self.own.len())) {
+        let core = mods.get(self.own.len()).map(|m| &**m);
+        let imports = match (self.place(m), core) {
             (Some(i), _) => read(&mods[i].img),
             (
                 None,

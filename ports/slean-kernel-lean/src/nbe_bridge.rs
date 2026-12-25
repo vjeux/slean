@@ -28,8 +28,9 @@
 use crate::cases_on::mk_name;
 use crate::environment::{Environment, Found, Imports, constants_of};
 use crate::exception::{NOT_DECIDED, R};
+use crate::in_memory::{As, Somebodys};
 use crate::open::Open;
-use crate::records::{Record, changed, name_of};
+use crate::records::{Read, Record, changed, name_of};
 use crate::stack::room_to_check;
 use lean_obj::{LString, Obj, Value as _};
 use lean_types::List;
@@ -68,7 +69,7 @@ use std::time::Instant;
 #[derive(Clone)]
 pub(crate) enum Verdict {
     /// Accepted, and what each of its constants says (spec 014 FR98).
-    Accept(Vec<Fingerprint>, Option<Arc<Open>>),
+    Accept(Vec<Read>, Option<Arc<Open>>),
     /// Rejected by the kernel's check, which says so in its own words, or whose exception is in
     /// [`REJECTION`].
     Reject(String),
@@ -1413,7 +1414,7 @@ impl Loader<'_> {
         record: &Option<Arc<Record>>,
         why: &str,
     ) -> String {
-        let got_in = |f: &Fingerprint| *f == says(dec, ci).1;
+        let got_in = |f: &Fingerprint| *f == says(dec, ci).1.fingerprint;
         match self.believe(n, true, record, got_in) {
             Ok(()) => why.into(),
             Err(changed) => changed,
@@ -2300,7 +2301,7 @@ struct Own {
     /// Its constants.
     decls: Vec<ExportDecl>,
     /// What each of them says, as it stands in the declaration (spec 014 FR98).
-    read: Vec<Fingerprint>,
+    read: Vec<Read>,
     /// The constants that they name, where that's asked for ([`Reader::naming`]).
     named: Vec<NameId>,
     /// Whether each of them is one that a safe constant may name ([`is_safe`]).
@@ -2327,7 +2328,7 @@ fn decode_own<B: TermsMut>(d: &LDecl, dec: &mut Dec<'_, B>) -> Own {
             let mut c = dec.into_store(c, [true; 3]);
             own.read.push(match dec.naming {
                 true => naming(dec.b, dec.kvt, &c, &mut own.named),
-                false => fingerprint(dec.b, dec.kvt, &c),
+                false => keeping(dec.b, dec.kvt, &c),
             });
             own.safe &= is_safe(&c);
             if let ConstantInfo::Defn(v) = &mut c {
@@ -2405,17 +2406,25 @@ fn fingerprint(t: &impl Terms, kvt: &SharedKvTable, c: &ConstantInfo) -> Fingerp
     FINGERPRINTS.with(|f| f.borrow_mut().of(t, &field, c))
 }
 
-/// [`fingerprint`]; and the constants that `c`'s terms name are added to `named`.
-fn naming(
-    t: &impl Terms,
-    kvt: &SharedKvTable,
-    c: &ConstantInfo,
-    named: &mut Vec<NameId>,
-) -> Fingerprint {
+/// The same of a constant that gets into an environment.
+fn keeping(t: &impl Terms, kvt: &SharedKvTable, c: &ConstantInfo) -> Read {
     let field = |i| codec::field_digits(i, |k| locked(kvt).fields.number(k));
-    let (says, all) = FINGERPRINTS.with(|f| f.borrow_mut().naming(t, &field, c));
+    let (fingerprint, said) = FINGERPRINTS.with(|f| f.borrow_mut().keeping(t, &field, c));
+    Read {
+        fingerprint,
+        said: said.map(Arc::new),
+    }
+}
+
+/// [`keeping`]; and the constants that `c`'s terms name are added to `named`.
+fn naming(t: &impl Terms, kvt: &SharedKvTable, c: &ConstantInfo, named: &mut Vec<NameId>) -> Read {
+    let field = |i| codec::field_digits(i, |k| locked(kvt).fields.number(k));
+    let (fingerprint, said, all) = FINGERPRINTS.with(|f| f.borrow_mut().naming(t, &field, c));
     named.extend(all);
-    says
+    Read {
+        fingerprint,
+        said: said.map(Arc::new),
+    }
 }
 
 /// The constants of `env`'s own among `named`, names of `t`'s, that are open (spec 014 FR103).
@@ -2442,7 +2451,7 @@ fn is_safe(c: &ConstantInfo) -> bool {
 
 /// What stands for the name `n` ([`Fingerprint::name`]).
 fn name_fingerprint(t: &impl Terms, n: NameId) -> slean_base::hash::Digest {
-    FINGERPRINTS.with(|f| f.borrow_mut().name_of(t, n))
+    t.name_parts(n, slean_kernel::fingerprint::name_of)
 }
 
 /// What the value `v` says, as [`Fingerprint::value`] does.
@@ -2465,7 +2474,7 @@ fn afresh<T>(env: &Imports, f: impl FnOnce(&mut Dec<'_, slean_term::Local<'_>>) 
 /// The constant `c` in the store, as it's read now, `None` where the store can't hold it; and what it says (spec 014 FR98). What
 /// the store can't hold is told by what its objects are made of ([`crate::unfit`]): what stands in its place in the store is
 /// what another constant says.
-fn says<B: TermsMut>(dec: &mut Dec<'_, B>, c: &LInfo) -> (Option<ConstantInfo>, Fingerprint) {
+fn says<B: TermsMut>(dec: &mut Dec<'_, B>, c: &LInfo) -> (Option<ConstantInfo>, Read) {
     use crate::unfit::made_of;
     let read = |dec: &mut Dec<'_, B>, values| dec.into_store(lift::constant(c), values);
     let (held, false) = dec.noting(|dec| read(dec, [true; 3])) else {
@@ -2478,28 +2487,20 @@ fn says<B: TermsMut>(dec: &mut Dec<'_, B>, c: &LInfo) -> (Option<ConstantInfo>, 
             (v, false) => value_fingerprint(dec.b, dec.kvt, v),
             (_, true) => made_of(v.obj()),
         });
-        let name = name_says(dec, name_of(c));
-        let says = Fingerprint {
-            name,
+        let fingerprint = Fingerprint {
+            name: crate::names::says(name_of(c)),
             statement,
             value,
         };
-        return (None, says);
+        let said = None;
+        return (None, Read { fingerprint, said });
     };
-    let says = fingerprint(dec.b, dec.kvt, &held);
+    let says = keeping(dec.b, dec.kvt, &held);
     (Some(held), says)
 }
 
-/// What stands for Lean's name `n` ([`Fingerprint::name`]).
-fn name_says<B: TermsMut>(dec: &mut Dec<'_, B>, n: &Name) -> slean_base::hash::Digest {
-    match dec.noting(|dec| dec.name(n)) {
-        (id, false) => name_fingerprint(dec.b, id),
-        (_, true) => crate::unfit::made_of(n.obj()),
-    }
-}
-
 /// What each of `constants` says as it is now (spec 014 FR98).
-pub(crate) fn fingerprints(env: &Imports, constants: &[LInfo]) -> Vec<Fingerprint> {
+pub(crate) fn read(env: &Imports, constants: &[LInfo]) -> Vec<Read> {
     afresh(env, |dec| {
         let one = |c| says(dec, c).1;
         constants.iter().map(one).collect()
@@ -2508,25 +2509,25 @@ pub(crate) fn fingerprints(env: &Imports, constants: &[LInfo]) -> Vec<Fingerprin
 
 /// What the constant `c` says as it is now.
 fn fingerprint_of(env: &Imports, c: &LInfo) -> Fingerprint {
-    let mut says = fingerprints(env, std::slice::from_ref(c));
-    says.pop().expect("one of each")
+    let mut says = read(env, std::slice::from_ref(c));
+    says.pop().expect("one of each").fingerprint
 }
 
 /// What the constant `c` says as it is now, when it gets into `env` without a check, and what's to be asked of it yet (spec 014
 /// FR103): nothing of one that no safe constant may name.
-pub(crate) fn unchecked(env: &Environment, c: &LInfo) -> (Fingerprint, Option<Arc<Open>>) {
+pub(crate) fn unchecked(env: &Environment, c: &LInfo) -> (Read, Option<Arc<Open>>) {
     let (safe, says) = afresh(env, |dec| {
         let (held, says) = says(dec, c);
         // (no check goes by one that the store can't hold, so it can be asked whatever it says of itself)
         (held.as_ref().is_none_or(is_safe), says)
     });
-    (says, safe.then(|| Open::unchecked(env, c, says)))
+    let open = safe.then(|| Open::unchecked(env, c, says.fingerprint));
+    (says, open)
 }
 
 /// What got into `env` under the name `n`, where it's of the environment's own.
 pub(crate) fn got_in(env: &Environment, n: &Name) -> Option<Arc<Record>> {
-    let name = afresh(env, |dec| name_says(dec, n));
-    env.own().get(&name).cloned()
+    env.own().get(&crate::names::says(n)).cloned()
 }
 
 /// Whether `c`, what Lean's map has for `n` where no import has a constant of that name, says now what `got_in` under it
@@ -2536,53 +2537,120 @@ pub(crate) fn says_what_got_in(
     got_in: Option<&Record>,
     c: Option<&LInfo>,
 ) -> bool {
+    if let (Some(said), Some(c)) = (got_in.and_then(Record::said), c)
+        && crate::in_memory::says(said, c, As::Itself)
+    {
+        return true;
+    }
     // (what a record says has the name in it)
     got_in.map(|r| r.fingerprint) == c.map(|c| fingerprint_of(env, c))
 }
 
-/// The names of `env`'s own constants that `whole`, all of them, is without or has otherwise than they got in, and of those that
-/// `shown`, some of them as a module shows them to its importers, has otherwise (spec 014 FR99). And which of either have something
-/// that a store can't hold, each by the `P` that came with it.
-pub(crate) fn written_otherwise<'c, P>(
+/// Constants that somebody has, held against those that got into an environment ([`written_otherwise`]).
+pub(crate) struct Held<At> {
+    /// The names of those that are missing or say another thing.
+    pub(crate) otherwise: Vec<Name>,
+    /// Those that a store can't hold.
+    pub(crate) unfit: FxHashSet<At>,
+    /// Those that are what the kernel read, as seen by comparing them with that.
+    pub(crate) as_read: FxHashSet<At>,
+}
+
+/// Whether `whole`, of the constants `all`, are `env`'s own, all of them and each as it got in, and `shown`, some of them as a module shows
+/// them to its importers, are right so (spec 014 FR99). Each is compared with what the kernel read, on as many threads as there are for it;
+/// where that isn't a yes, it's read again, as the object that `object` gives.
+pub(crate) fn written_otherwise<C: Somebodys + ?Sized, E>(
     env: &Environment,
-    whole: impl IntoIterator<Item = (P, &'c LInfo)>,
-    shown: impl IntoIterator<Item = (P, &'c LInfo)>,
-) -> (Vec<Name>, Vec<P>) {
+    all: &C,
+    whole: &[C::At],
+    shown: &[C::At],
+    mut object: impl FnMut(C::At) -> Result<LInfo, E>,
+) -> Result<Held<C::At>, E> {
     use crate::unfit::constant as made_of;
     use slean_olean::agree::{code_of, shown as shown_as};
-    afresh(env, |dec| {
-        let (mut otherwise, mut unheld) = (Vec::new(), Vec::new());
-        let mut right: FxHashMap<NameId, ConstantInfo> = FxHashMap::default();
-        // Those that the store can't hold.
-        let mut unfit: FxHashMap<_, &LInfo> = FxHashMap::default();
-        let mut names = FxHashSet::default();
-        for (p, c) in whole {
-            let (held, now) = says(dec, c);
-            if held.is_none() {
-                unheld.push(p);
-            }
-            let got_in = env.own().get(&now.name).map(|r| r.fingerprint);
-            // (each of them once)
-            if got_in != Some(now) || !names.insert(now.name) {
-                otherwise.push(name_of(c).clone());
-                continue;
-            }
-            match held {
-                Some(held) => drop(right.insert(held.name(), held)),
-                None => drop(unfit.insert(now.name, c)),
+    let own = env.own();
+    // Those of them that are so what the kernel read, by what stands for their names.
+    let as_read = |of: &[C::At], how: &[As]| {
+        slean_base::concurrency::par_map(of.len(), |i| {
+            let name = all.name(of[i])?;
+            let said = own.get(&name)?.said()?;
+            let is_one = how.iter().any(|&how| all.is(of[i], said, how));
+            is_one.then_some(name)
+        })
+    };
+    let (whole_read, shown_read) = (
+        as_read(whole, &[As::Itself]),
+        as_read(shown, &[As::Shown, As::Itself]),
+    );
+    let mut held = Held {
+        otherwise: Vec::new(),
+        unfit: FxHashSet::default(),
+        as_read: FxHashSet::default(),
+    };
+    let mut names = FxHashSet::default();
+    let mut read: FxHashMap<_, C::At> = FxHashMap::default();
+    let mut left = Vec::new();
+    for (&c, name) in whole.iter().zip(whole_read) {
+        match name {
+            None => left.push(c),
+            Some(name) => {
+                held.as_read.insert(c);
+                read.insert(name, c);
+                // (each of them once)
+                if !names.insert(name) {
+                    held.otherwise.push(name_of(&object(c)?).clone());
+                }
             }
         }
-        env.own().each(&mut |r| {
+    }
+    afresh(env, |dec| {
+        let mut right: FxHashMap<NameId, ConstantInfo> = FxHashMap::default();
+        // Those that the store can't hold.
+        let mut unfit: FxHashMap<_, LInfo> = FxHashMap::default();
+        for c in left {
+            let info = object(c)?;
+            let (in_store, now) = says(dec, &info);
+            let now = now.fingerprint;
+            if in_store.is_none() {
+                held.unfit.insert(c);
+            }
+            let got_in = own.get(&now.name).map(|r| r.fingerprint);
+            if got_in != Some(now) || !names.insert(now.name) {
+                held.otherwise.push(name_of(&info).clone());
+                continue;
+            }
+            match in_store {
+                Some(in_store) => drop(right.insert(in_store.name(), in_store)),
+                None => drop(unfit.insert(now.name, info)),
+            }
+        }
+        own.each(&mut |r| {
             if !names.contains(&r.fingerprint.name) {
-                otherwise.push(name_of(r.info()).clone());
+                held.otherwise.push(name_of(r.info()).clone());
             }
         });
-        for (p, c) in shown {
-            let (now, is_unfit) = dec.noting(|dec| dec.into_store(lift::constant(c), [true; 3]));
-            if is_unfit {
-                unheld.push(p);
+        for (&c, name) in shown.iter().zip(shown_read) {
+            if name.is_some() {
+                held.as_read.insert(c);
+                continue;
             }
-            // v4.33: `f._unsafe_rec`'s `f`
+            let info = object(c)?;
+            // (what it's held against is read again too, if it wasn't yet: the constant of its name, and on v4.33 `f._unsafe_rec`'s `f`)
+            let prefix = match name_of(&info).view() {
+                lean_types::init::prelude::NameView::Str { pre, .. } => Some(pre),
+                _ => None,
+            };
+            for n in std::iter::once(name_of(&info)).chain(prefix) {
+                if let Some(whole) = read.remove(&crate::names::says(n)) {
+                    let whole = dec.into_store(lift::constant(&object(whole)?), [true; 3]);
+                    right.insert(whole.name(), whole);
+                }
+            }
+            let (now, is_unfit) =
+                dec.noting(|dec| dec.into_store(lift::constant(&info), [true; 3]));
+            if is_unfit {
+                held.unfit.insert(c);
+            }
             let source = match Terms::name_view(&*dec.b, now.name()) {
                 NameView::Str(f, s) if dec.b.str(s) == "_unsafe_rec" => right.get(&f),
                 _ => None,
@@ -2592,20 +2660,20 @@ pub(crate) fn written_otherwise<'c, P>(
             let same = match right.get(&now.name()).filter(|_| !is_unfit) {
                 Some(whole) => shown_as(&now, whole) || code(whole),
                 None => {
-                    let whole = unfit.get(&name_says(dec, name_of(c)));
-                    whole.is_some_and(|w| shown_as(&made_of(c), &made_of(w)))
+                    let whole = unfit.get(&crate::names::says(name_of(&info)));
+                    whole.is_some_and(|w| shown_as(&made_of(&info), &made_of(w)))
                 }
             };
             if !same {
-                otherwise.push(name_of(c).clone());
+                held.otherwise.push(name_of(&info).clone());
             }
         }
-        (otherwise, unheld)
+        Ok(held)
     })
 }
 
 /// Each of `constants` with what was `read` of it.
-fn each_with(constants: Vec<LInfo>, read: Vec<Fingerprint>) -> Vec<(LInfo, Fingerprint)> {
+fn each_with(constants: Vec<LInfo>, read: Vec<Read>) -> Vec<(LInfo, Read)> {
     assert_eq!(constants.len(), read.len(), "a declaration's constants");
     std::iter::zip(constants, read).collect()
 }
@@ -2616,7 +2684,7 @@ fn changed_since(env: &Environment, d: &LDecl) -> Option<String> {
     let named = afresh(env, |dec| {
         decode_own(d, dec);
         let names = std::mem::take(&mut dec.pending).into_iter();
-        let own = names.filter_map(|n| match env.find(&n, || name_says(dec, &n))? {
+        let own = names.filter_map(|n| match env.find(&n, || crate::names::says(&n))? {
             Found::Own(r) => Some((n, r.clone())),
             Found::Imported(_) => None,
         });
@@ -2624,9 +2692,9 @@ fn changed_since(env: &Environment, d: &LDecl) -> Option<String> {
     });
     let (names, records): (Vec<Name>, Vec<Arc<Record>>) = named.into_iter().unzip();
     let infos: Vec<LInfo> = records.iter().map(|r| r.info().clone()).collect();
-    let says = fingerprints(env, &infos);
+    let says = read(env, &infos);
     let mut of = names.iter().zip(records).zip(says);
-    of.find(|((_, r), says)| r.fingerprint != *says)
+    of.find(|((_, r), says)| r.fingerprint != says.fingerprint)
         .map(|((n, _), _)| changed(n))
 }
 
@@ -3335,7 +3403,7 @@ fn nbe_inductive_in<P: cache_access::CachePolicy>(
                     let made = |c| {
                         let says = match any_open {
                             true => naming(st, &known.kvt, c, &mut named),
-                            false => fingerprint(st, &known.kvt, c),
+                            false => keeping(st, &known.kvt, c),
                         };
                         Some((enc.constant(c)?, says))
                     };
