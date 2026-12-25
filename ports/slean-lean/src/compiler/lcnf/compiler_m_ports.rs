@@ -53,17 +53,21 @@ fn unknown<T>(m: &mut CompilerM<'_>, what: &str, f: &FVarId) -> Res<T> {
 
 /// `getType fvarId`.
 pub fn get_type(m: &mut CompilerM<'_>, f: &FVarId) -> Res<Expr> {
+    match find_type(m, f) {
+        Some(t) => Ok(t),
+        None => unknown(m, "unknown free variable ", f),
+    }
+}
+
+/// The type of `f`, if it's declared.
+pub(crate) fn find_type(m: &CompilerM<'_>, f: &FVarId) -> Option<Expr> {
     let pu = get_purity(m);
-    let found = if let Some(d) = find_let_decl(m, pu, f) {
+    if let Some(d) = find_let_decl(m, pu, f) {
         Some(d.r#type().clone())
     } else if let Some(p) = find_param(m, pu, f) {
         Some(p.r#type().clone())
     } else {
         find_fun_decl(m, pu, f).map(|d| d.r#type().clone())
-    };
-    match found {
-        Some(t) => Ok(t),
-        None => unknown(m, "unknown free variable ", f),
     }
 }
 

@@ -1,0 +1,32 @@
+exit 0
+Nat, Nat: true; Nat, Nat: true
+UInt8, Bool: true; Bool, UInt8: true
+UInt32, Char: true; Char, UInt32: true
+UInt8, UInt32: false; UInt32, UInt8: false
+UInt8, Nat: false; Nat, UInt8: false
+UInt8, ByteArray: false; ByteArray, UInt8: false
+Nat, ByteArray: true; ByteArray, Nat: false
+lcAny, ByteArray: true; ByteArray, lcAny: false
+lcAny, Nat: true; Nat, lcAny: true
+lcAny, UInt8: false; UInt8, lcAny: false
+Nat -> Nat, Nat -> ByteArray: true; Nat -> ByteArray, Nat -> Nat: false
+Nat -> Nat, ByteArray -> Nat: true; ByteArray -> Nat, Nat -> Nat: false
+Nat -> UInt8, Nat -> Nat: false; Nat -> Nat, Nat -> UInt8: false
+UInt8 -> Nat, Nat -> Nat: false; Nat -> Nat, UInt8 -> Nat: false
+UInt8 -> Nat, Bool -> Nat: true; Bool -> Nat, UInt8 -> Nat: true
+lcAny, UInt8 -> lcAny: true; UInt8 -> lcAny, lcAny: false
+lcAny, UInt8 -> Nat: true; UInt8 -> Nat, lcAny: false
+ByteArray, Nat -> Nat: true; Nat -> Nat, ByteArray: false
+Nat, NeverCompiled: false; NeverCompiled, Nat: false
+NeverCompiled, NeverCompiled: true; NeverCompiled, NeverCompiled: true
+lcAny -> Nat, ([mdata borrowed:1 UInt8 -> lcAny]) -> Nat: true; ([mdata borrowed:1 UInt8 -> lcAny]) -> Nat, lcAny -> Nat: false
+([mdata borrowed:1 ByteArray]) -> Nat, ByteArray -> Nat: true; ByteArray -> Nat, ([mdata borrowed:1 ByteArray]) -> Nat: true
+Nat, Nat: true; Nat, Nat: true
+UInt32, Char: true; Char, UInt32: true
+UInt8, Bool: false; Bool, UInt8: false
+UInt8, UInt32: false; UInt32, UInt8: false
+Nat, Int: false; Int, Nat: false
+Array.{0} UInt32, Array.{0} Char: false; Array.{0} Char, Array.{0} UInt32: false
+UInt32 -> Nat, Char -> Nat: false; Char -> Nat, UInt32 -> Nat: false
+Nat, NeverCompiled: false; NeverCompiled, Nat: false
+NeverCompiled, NeverCompiled: true; NeverCompiled, NeverCompiled: true

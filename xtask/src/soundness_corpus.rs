@@ -33,11 +33,15 @@ fn needs_core_pack(slean: &ToolchainBins, dir: &Path) -> bool {
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 struct LeanDirectives {
     min_lean: Option<(u32, u32, u32)>,
+    /// From which version on stock Lean is asked, too, about a case that brings its answer ([`written_answer`]).
     by_definition_before: Option<(u32, u32, u32)>,
     repeat: usize,
     skip_leanchecker: bool,
     strict_refuses: bool,
 }
+
+/// [`LeanDirectives::by_definition_before`] of a case that says `by-definition:`: stock Lean's answer isn't asked, whatever its version.
+const NEVER: (u32, u32, u32) = (u32::MAX, 0, 0);
 
 #[derive(Deserialize)]
 struct ConformanceManifest {
@@ -151,6 +155,8 @@ fn parse_directives(src: &str) -> LeanDirectives {
         } else if let Some(v) = body.strip_prefix("by-definition-before:") {
             let v = slean_oracle::corpora::derived::version(v.trim());
             d.by_definition_before = v.map(|(v, _)| v);
+        } else if body.starts_with("by-definition:") {
+            d.by_definition_before = Some(NEVER);
         }
     }
     d
@@ -1693,6 +1699,8 @@ mod tests {
                 strict_refuses: true,
             }
         );
+        let d = parse_directives("-- by-definition: why\ntheorem x : True := trivial\n");
+        assert_eq!(d.by_definition_before, Some(NEVER));
         let ax = extract_axiom_lines(
             "foo.lean:1:0: warning: sorry\n't' depends on axioms: [Classical.choice]\n'u' does not depend on any axioms\n",
         );
