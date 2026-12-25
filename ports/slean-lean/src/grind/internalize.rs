@@ -241,11 +241,15 @@ pub fn check_and_add_split_candidate(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
                     )?;
                 }
                 add_split_candidate(g, <SplitInfo as SplitInfoApi>::imp(e, source))?;
-            } else if let ExprView::ForallE { body, .. } = d.view()
-                && body.loose_bvar_range() > 0
-                && is_prop(meta(g), d.clone())?
-            {
-                add_split_candidate(g, <SplitInfo as SplitInfoApi>::imp(e, source))?;
+            } else {
+                // (Lean asks for the type whatever `d` is)
+                let proposition = is_prop(meta(g), d.clone())?;
+                if proposition
+                    && let ExprView::ForallE { body, .. } = d.view()
+                    && body.loose_bvar_range() > 0
+                {
+                    add_split_candidate(g, <SplitInfo as SplitInfoApi>::imp(e, source))?;
+                }
             }
             Ok(())
         }

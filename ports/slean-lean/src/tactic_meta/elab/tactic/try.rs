@@ -2396,8 +2396,8 @@ fn expand_user_tactic(
                 let trees = trees_of(t);
                 let env = crate::core::rt::core_m::CoreOps::env(t.inner().inner());
                 let mut acc: Vec<TSyntax> = Vec::new();
-                for i in initial_tree_size..PersistentArrayExt::size(&trees) {
-                    let tree = PersistentArrayExt::get(&trees, i).expect("in bounds").clone();
+                // `trees.toArray.extract initialTreeSize`
+                for tree in PersistentArrayExt::elems(&trees).into_iter().skip(initial_tree_size) {
                     let f = Closure::from_fn_with(vec![env.clone().into_obj()], 3, |caps, mut args| {
                         let env = lean_types::lean::environment::LeanEnvironment::cast_ref(&caps[0]);
                         let mut acc = LArray::<TSyntax>::from_obj(args[2].take());

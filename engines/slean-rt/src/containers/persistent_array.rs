@@ -281,6 +281,16 @@ pub trait PersistentArrayExt<V: Value>: Sized {
     fn pop(self) -> Self;
     /// `t.foldl f init`: the trie's leaves in order, then the tail.
     fn foldl<A>(&self, init: A, f: impl FnMut(A, &V) -> A) -> A;
+    /// What `for x in t` goes through, in the order of [`PersistentArrayExt::foldl`]: the elements that are there, whatever `t.size` says.
+    fn elems(&self) -> Vec<V>
+    where
+        V: Clone,
+    {
+        self.foldl(Vec::new(), |mut all, x| {
+            all.push(x.clone());
+            all
+        })
+    }
 }
 
 impl<V: Value> PersistentArrayExt<V> for PersistentArray<V> {

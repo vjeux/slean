@@ -198,7 +198,11 @@ pub fn is_instance_projection_info_for(
     }
     let e1 = m.instantiate_mvars(ti1.expr().clone());
     let e2 = m.instantiate_mvars(ti2.expr().clone());
-    if !is_instance_projection(m, e1.clone())? || is_instance_projection(m, e2.clone())? {
+    let (first, second) = (
+        is_instance_projection(m, e1.clone())?,
+        is_instance_projection(m, e2.clone())?,
+    );
+    if !first || second {
         return Ok(false);
     }
     Ok(slean_leanobj::expr_eq::expr_eqv(

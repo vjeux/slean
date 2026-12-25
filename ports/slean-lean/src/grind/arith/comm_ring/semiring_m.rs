@@ -191,20 +191,11 @@ fn denote_as_ring_expr_go(
                 crate::grind::arith::comm_ring::types::comm_semiring_state_vars(&s),
             );
             // `vars[x]!`: `default` (with Lean's out-of-bounds panic) past the end.
-            let v = match i
-                .to_small()
-                .and_then(|i| slean_rt::containers::PersistentArrayExt::get(vars, i).cloned())
-            {
-                Some(v) => v,
-                None => ::lean_obj::retype(slean_init::core_data::init::prelude::panic(
-                    ::lean_obj::retype_ref(
-                        crate::lean_globals::lean::expr::INST_INHABITED_EXPR.get(),
-                    ),
-                    lean_obj::LString::new(
-                        "PANIC at outOfBounds Init.GetElem:18:2: index out of bounds",
-                    ),
-                )),
-            };
+            let v = crate::data::panic::persistent_elem(
+                vars,
+                i,
+                crate::data::vocab::expr_consts::inst_inhabited_expr,
+            );
             let e = crate::sym::sym_m::share_common(
                 crate::grind::handles::sym(m.inner_mut()),
                 Expr::app(to_q, v),

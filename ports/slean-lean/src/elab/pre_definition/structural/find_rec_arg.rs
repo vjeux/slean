@@ -128,9 +128,9 @@ pub fn has_bad_index_dep_q(
     for index in indices.iter() {
         let index_type = crate::meta::infer_type::exports::infer_type_imp(m, index.clone())?;
         for y in ys.iter() {
-            if !indices.iter().any(|i| expr_eq(i, y))
-                && crate::meta::depends_on::expr_depends_on(m, &index_type, &fvar_id(y))?
-            {
+            // (Lean asks for each `y`, and one that isn't a free variable is reported)
+            let depends = crate::meta::depends_on::expr_depends_on(m, &index_type, &fvar_id(y))?;
+            if depends && !indices.iter().any(|i| expr_eq(i, y)) {
                 return Ok(LOption::some(Prod::new(index.clone(), y.clone())));
             }
         }

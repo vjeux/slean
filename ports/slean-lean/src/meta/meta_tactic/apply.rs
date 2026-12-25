@@ -107,10 +107,12 @@ pub fn synth_app_instances(
 ) -> MetaResult<()> {
     let mut todo = Vec::new();
     for (mvar, bi) in mvars_new.iter().zip(binder_infos) {
-        if *bi == BinderInfo::InstImplicit
-            && (synth_assigned_instances || m.get_expr_mvar_assignment(&mvar_id_of(mvar)).is_none())
-        {
-            todo.push(mvar.clone());
+        if *bi == BinderInfo::InstImplicit {
+            // (Lean asks also where the answer doesn't matter, and what isn't a metavariable is reported)
+            let assigned = m.get_expr_mvar_assignment(&mvar_id_of(mvar)).is_some();
+            if synth_assigned_instances || !assigned {
+                todo.push(mvar.clone());
+            }
         }
     }
     while !todo.is_empty() {

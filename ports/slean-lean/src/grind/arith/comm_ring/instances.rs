@@ -294,17 +294,9 @@ fn vars_get_bang(
     vars: &lean_types::lean::data::persistent_array::PersistentArray<lean_types::lean::expr::Expr>,
     x: &Obj,
 ) -> Obj {
-    use slean_rt::containers::PersistentArrayExt;
-    match lean_obj::Nat::cast_ref(x)
-        .to_small()
-        .and_then(|i| vars.get(i))
-    {
-        Some(v) => v.clone().into_obj(),
-        None => slean_init::core_data::init::prelude::panic(
-            lean_types::init::prelude::Inhabited::<Obj>::cast_ref(inst),
-            lean_obj::LString::new("PANIC at outOfBounds Init.GetElem:18:2: index out of bounds"),
-        ),
-    }
+    let inst = lean_types::init::prelude::Inhabited::<lean_types::lean::expr::Expr>::cast_ref(inst);
+    crate::data::data::persistent_array::get_elem_bang(inst, vars, lean_obj::Nat::cast_ref(x))
+        .into_obj()
 }
 
 /// `instMonadGetVarRingM`'s lambda (`RingM`'s `getRingState` is `MonadCommRingState`'s
