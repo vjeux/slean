@@ -4,8 +4,8 @@
 use crate::exception::{KernelError, R, exception, other};
 use crate::headers::ImportRead;
 use crate::open::{self, Open};
-use crate::records::{self, Record, Records};
-use lean_obj::{Obj, Value as _};
+use crate::records::{self, Read, Record, Records};
+use lean_obj::{Obj, Shared, Value as _};
 use lean_types::init::prelude::Name;
 use lean_types::lean::declaration::{ConstantInfo, Declaration, DeclarationView, DefinitionSafety};
 use lean_types::lean::environment::{
@@ -14,8 +14,9 @@ use lean_types::lean::environment::{
 use lean_types::prelude::*;
 use slean_base::hash::Digest;
 use slean_base::hash::table::{FxHashMap, FxHashSet};
-use slean_kernel::fingerprint::Fingerprint;
+use slean_olean::agree::Look;
 use slean_rt::containers::const_map::ConstMapExt as _;
+use std::convert::Infallible;
 use std::sync::Arc;
 
 lean_obj::import! {
@@ -186,14 +187,14 @@ impl Environment {
     /// one way for a constant into an environment.
     pub(crate) fn with(
         &self,
-        constants: Vec<(ConstantInfo, Fingerprint)>,
+        constants: Vec<(ConstantInfo, Read)>,
         open: Option<Arc<Open>>,
     ) -> Environment {
         let mut own = self.own.clone();
         let mut o = KernelEnvironment::from_obj(self.obj().clone());
-        for (info, fingerprint) in constants {
+        for (info, read) in constants {
             o = insert(o, info.clone());
-            own = own.with(Record::new(info, fingerprint, open.clone()));
+            own = own.with(Record::new(info, read, open.clone()));
         }
         records::note(&o, own.clone());
         Environment {
@@ -318,8 +319,11 @@ impl TakenIn {
     /// Unless `own`, what Lean's map has now, are the environment's own constants, all of them as they got in: what the kernel has to
     /// say of each that isn't.
     pub fn check_declared(&self, own: &[ConstantInfo]) -> Result<(), Vec<String>> {
-        let own = own.iter().map(|c| ((), c));
-        none_said(crate::nbe_bridge::written_otherwise(self.env()?, own, []).0)
+        let all: Vec<_> = own.iter().map(|c| Shared::new(c.clone())).collect();
+        let each: Vec<usize> = (0..all.len()).collect();
+        let object = |c: usize| Ok::<_, Infallible>(all[c].get().clone());
+        let held = crate::nbe_bridge::written_otherwise(self.env()?, &all[..], &each, &[], object);
+        none_said(held.unwrap_or_else(|e| match e {}).otherwise)
     }
 
     /// Unless the constants of the environment's own that got in without a check are right, and what was built on such ones (spec
@@ -366,13 +370,19 @@ impl TakenIn {
         let wrong = |e| isnt(&e);
         let env = self.env()?;
         let (whole, shown) = crate::saved::constants(img).map_err(wrong)?;
-        let (whole, shown) = (whole.iter(), shown.iter());
-        let (whole, shown) = (whole.map(|(p, c)| (*p, c)), shown.map(|(p, c)| (*p, c)));
-        let (otherwise, unfit) = crate::nbe_bridge::written_otherwise(env, whole, shown);
-        none_said(otherwise)?;
-        // (What the kernel's own terms can't hold was compared with all that its objects are made of, these numbers too.)
-        let unfit = unfit.into_iter().collect();
-        let parts = slean_olean::agree::each_part(img, &unfit).map_err(wrong)?;
+        let (all, mut objects) = (crate::saved::InFiles(img), crate::saved::Objects::new(img));
+        let object = |c| objects.constant(c);
+        let held = crate::nbe_bridge::written_otherwise(env, &all, &whole, &shown, object);
+        let held = held.map_err(wrong)?;
+        none_said(held.otherwise)?;
+        // (What the kernel's own terms can't hold was compared with all that its objects are made of, these numbers too; and for each that
+        // is what the kernel read, they were asked with the rest.)
+        let look = |c| match held.as_read.contains(&c) {
+            true => Look::AtItsName,
+            false if held.unfit.contains(&c) => Look::Away,
+            false => Look::AtAll,
+        };
+        let parts = slean_olean::agree::each_part(img, look).map_err(wrong)?;
         for part in &parts {
             if slean_olean::agree::Header::of(img, part).map_err(wrong)? != *header {
                 return Err(isnt(&"its header, `module` and the imports, was changed"));
@@ -494,7 +504,7 @@ pub fn add_constant(
                 crate::nbe_bridge::got_in(&Environment { imports, own }, n)
             });
             let (read, open) = match there {
-                Some(r) => (r.fingerprint, r.open.clone()),
+                Some(r) => (r.read(), r.open.clone()),
                 None => crate::nbe_bridge::unchecked(&e, &info),
             };
             KernelEnvironment::from_obj(e.with(vec![(info, read)], open).into_obj())

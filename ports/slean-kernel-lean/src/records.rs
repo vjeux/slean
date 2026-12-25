@@ -28,6 +28,7 @@ use slean_base::hash::table::{FxHashMap, FxHashSet};
 use slean_base::hash::{Digest, digest_parts};
 use slean_base::sync::Mutex;
 use slean_kernel::fingerprint::Fingerprint;
+use slean_kernel::said::Said;
 use slean_rt::containers::HashMapExt as _;
 use slean_rt::containers::const_map::ConstMapExt as _;
 use slean_rt::containers::phash_map::PersistentHashMapExt as _;
@@ -40,21 +41,42 @@ pub(crate) struct Record {
     info: Shared<ConstantInfo>,
     /// What the kernel read when it got in.
     pub(crate) fingerprint: Fingerprint,
+    /// The same as a text ([`Read::said`]).
+    said: Option<Arc<Said>>,
     /// Where it got in without a check, or names one that did: what is to be asked yet (spec 014 FR103).
     pub(crate) open: Option<Arc<Open>>,
 }
 
+/// What the kernel read of a constant.
+#[derive(Clone)]
+pub(crate) struct Read {
+    pub(crate) fingerprint: Fingerprint,
+    /// All of it, where Lean's objects can be compared with that; most of the time they can.
+    pub(crate) said: Option<Arc<Said>>,
+}
+
 impl Record {
-    pub(crate) fn new(
-        info: ConstantInfo,
-        fingerprint: Fingerprint,
-        open: Option<Arc<Open>>,
-    ) -> Arc<Record> {
+    pub(crate) fn new(info: ConstantInfo, read: Read, open: Option<Arc<Open>>) -> Arc<Record> {
+        let Read { fingerprint, said } = read;
         Arc::new(Record {
             info: Shared::new(info),
             fingerprint,
+            said,
             open,
         })
+    }
+
+    /// What the kernel read of it.
+    pub(crate) fn read(&self) -> Read {
+        Read {
+            fingerprint: self.fingerprint,
+            said: self.said.clone(),
+        }
+    }
+
+    /// The same as a text, where there is one ([`Read::said`]).
+    pub(crate) fn said(&self) -> Option<&Said> {
+        self.said.as_deref()
     }
 
     pub(crate) fn info(&self) -> &ConstantInfo {
@@ -472,7 +494,7 @@ fn in_a_snapshot(env: &Imports, own: &PersistentHashMap<Name, ConstantInfo>) -> 
         all.push(c.clone());
         all
     });
-    let read = crate::nbe_bridge::fingerprints(env, &constants);
+    let read = crate::nbe_bridge::read(env, &constants);
     let each = constants.into_iter().zip(read);
     let one = |rs: Records, (c, f)| rs.with(Record::new(c, f, None));
     let records = each.fold(Records::default(), one);
@@ -555,7 +577,8 @@ pub(crate) mod tests {
             value: None,
         };
         let info = ConstantInfo::axiom_info(AxiomVal::mk(val, false));
-        Record::new(info, fingerprint, open)
+        let said = None;
+        Record::new(info, Read { fingerprint, said }, open)
     }
 
     /// The fingerprints of names: some that part late, too.
