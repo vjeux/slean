@@ -3506,7 +3506,7 @@ pub fn lean(
         let mut pstate = lean_types::compat::module_parser_state_mk(pos.clone(), false, None);
         let mut cmds: Vec<Syntax> = Vec::new();
         loop {
-            let scope = crate::elab::language::lean::main::scope_head(&cmd_state);
+            let scope = crate::elab::command::head_scope(cmd_state.scopes());
             let pmctx = ParserModuleContext::mk(
                 cmd_state.env().clone(),
                 scope.opts().clone(),

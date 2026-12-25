@@ -277,23 +277,7 @@ pub fn add_structure_simp_lemmas(m: &mut PreProcessM<'_>, methods: Methods) -> R
     });
     for c in consts {
         let const_info = get_const_info_induct(m, c.clone())?;
-        let ctor = const_info
-            .ctors()
-            .iter()
-            .next()
-            .cloned()
-            .unwrap_or_else(|| {
-                lean_types::externs::init::prelude::panic_core(
-                    &lean_types::init::prelude::Inhabited::mk(Name::anonymous()),
-                    slean_init::system::init::util::mk_panic_message_with_decl(
-                        &lean_obj::LString::new("Init.Data.List.BasicAux"),
-                        &lean_obj::LString::new("List.head!"),
-                        Nat::small(80),
-                        Nat::small(12),
-                        &lean_obj::LString::new("empty list"),
-                    ),
-                )
-            });
+        let ctor = crate::data::panic::head(const_info.ctors(), Name::anonymous);
         let ctor_arity = crate::data::vocab::expr2::get_forall_arity(
             get_const_val(m, ctor.clone())?.r#type().clone(),
         );

@@ -260,13 +260,7 @@ pub fn decl_modifiers_doc_status(m: &mut CommandM<'_>, mods: &Syntax) -> R<Optio
     use lean_types::lean::environment::EnvironmentHeaderApi as _;
     let env = m.with_state(|s| s.env().clone());
     let is_module = crate::env::environment::header(&env).is_module();
-    let scope_public = m.with_state(|s| {
-        s.scopes()
-            .iter()
-            .next()
-            .map(|sc| sc.is_public())
-            .unwrap_or(false)
-    });
+    let scope_public = is_module && crate::elab::command::get_scope(m)?.is_public();
     let vis = kind(&arg(&arg(mods, 2), 0));
     let is_public = if is_module && !scope_public {
         vis == cmd_kind("public")
