@@ -247,10 +247,10 @@ theorem nums_ok (h : Sat P H F top W gv α e p) {a c w} (hnp : ¬ W.priv a) (hc 
     exact ⟨h1, h2, ⟨d', h6, by rw [h7]; exact h4⟩, h5⟩
   · obtain ⟨d', h1, h2, h3, h4⟩ := fwd hb; exact ⟨rfl, d', h1, h3, h4, by rw [h2]⟩
 
-theorem sset_ok (h : Sat P H F top W [] α e p) {x k y a c n} (hq : step sigs find p (.sset x k y) = .ok q)
+theorem sset_ok (h : Sat P H F top W [] α e p) {x k y a c w} (hq : step sigs find p (.sset x k y) = .ok q)
     (hx : e x = .ptr a) (hc : H a = some c) :
-    ∃ F', Sat P (H.set a (some { c with nums := upd c.nums k n })) F' top W [] α e q ∧
-      Adv W H F (H.set a (some { c with nums := upd c.nums k n })) F' := by
+    ∃ F', Sat P (H.set a (some { c with nums := w })) F' top W [] α e q ∧
+      Adv W H F (H.set a (some { c with nums := w })) F' := by
   simp only [step] at hq
   obtain ⟨s, h1, hq⟩ := bind_ok hq
   cases hq
