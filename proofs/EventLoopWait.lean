@@ -29,6 +29,44 @@ A step is what one thread does with the lock held, or the system's wait beginnin
 once", and `none` for a time is "never" (`u64::MAX`).
 
 Not here: that the system's wait ends when it was told to and as soon as the waker was written to.
+
+The functions that this is about, as they were when it was last read against them (spec 003 FR35). (Not `Wait::wait` and
+`Wait::events`, which are there once for each system.)
+
+| here | in the code | as read |
+|---|---|---|
+| `Step.asks`, `begins`, `ends`: their order, and what has the lock | `engines/slean-rt-core/src/uv/event_loop.rs` `run` | `df8f48b3` |
+| `Unlocks` | `engines/slean-rt-core/src/uv/event_loop.rs` `unlock` | `fc3ff067` |
+| `Unlocks`, `DueBefore` | `engines/slean-rt-core/src/uv/ev.rs` `Loop::wake` | `f40000a5` |
+| `Step.asks` | `engines/slean-rt-core/src/uv/ev.rs` `Loop::before_wait` | `601653f1` |
+| `Step.asks`: how long it may last | `engines/slean-rt-core/src/uv/ev.rs` `Loop::backend_timeout` | `18a90713` |
+| `Step.asks`: when the first timer is due | `engines/slean-rt-core/src/uv/ev.rs` `Loop::next_timeout` | `acfbe4fd` |
+| `timers`, `Step.other` | `engines/slean-rt-core/src/uv/ev.rs` `Loop::timer_start` | `92dfe6b2` |
+| `timers`, `Step.other` | `engines/slean-rt-core/src/uv/ev.rs` `Loop::timer_stop` | `10ce0ba3` |
+| `work`, `Step.other`: something is pending | `engines/slean-rt-core/src/uv/ev.rs` `Loop::io_feed` | `44b135c0` |
+| `work`, `Step.other`: a handle is to be closed | `engines/slean-rt-core/src/uv/ev.rs` `Loop::make_close_pending` | `0606ff48` |
+| `changed`: a signal to be left out of the wait | `engines/slean-rt-core/src/uv/ev.rs` `Loop::block_signal` | `0a32cd92` |
+| `Step.ends`; whom `Asks.found` is told to | `engines/slean-rt-core/src/uv/ev.rs` `Loop::after_wait` | `e5cf476e` |
+| `Asks.Step.starts` | `engines/slean-rt-core/src/uv/ev.rs` `Loop::io_start` | `a2cfa23b` |
+| `Asks.Step.stops` | `engines/slean-rt-core/src/uv/ev.rs` `Loop::io_stop` | `50bc5182` |
+| `Asks.says` | `engines/slean-rt-core/src/uv/ev.rs` `Loop::io_update` | `c241c056` |
+| `Asks.asked` | `engines/slean-rt-core/src/uv/ev.rs` `IoWatcher::asked_after` | `97f69570` |
+| `Now`: who may do it at once | `engines/slean-rt-core/src/uv/stream.rs` `at_once` | `b038894c` |
+| `ByTheLoop.read`, `Now.readAtOnce` | `engines/slean-rt-core/src/uv/stream.rs` `read_start` | `eb42c05d` |
+| `ByTheLoop.reads` | `engines/slean-rt-core/src/uv/stream.rs` `do_read` | `3a55bd6f` |
+| `ByTheLoop.write` | `engines/slean-rt-core/src/uv/stream.rs` `write` | `19b17bcc` |
+| `ByTheLoop.takes` | `engines/slean-rt-core/src/uv/stream.rs` `do_write` | `58b86a08` |
+| `ByTheLoop.tells` | `engines/slean-rt-core/src/uv/stream.rs` `write_callbacks` | `cebf9ee6` |
+| `ByTheLoop`: what the loop does when it is told | `engines/slean-rt-core/src/uv/stream.rs` `stream_io` | `e20297d7` |
+| `Now.goesOut`: what is done without the lock | `engines/slean-rt-core/src/uv/stream.rs` `give` | `9956b0eb` |
+| `Now.isBack` | `engines/slean-rt-core/src/uv/stream.rs` `is_back` | `14dd91cd` |
+| `Now.isBack`, `ByTheLoop.takes`: what the system took | `engines/slean-rt-core/src/uv/stream.rs` `wrote` | `8a7786b7` |
+| `cancelled`, `Now.connectFails` | `engines/slean-rt-core/src/uv/stream.rs` `flush_write_queue` | `d084f985` |
+| `ByTheLoop.connected`, `connectFails` | `engines/slean-rt-core/src/uv/stream.rs` `stream_connect` | `47999bf5` |
+| `ByTheLoop.close` | `engines/slean-rt-core/src/uv/stream.rs` `close` | `f592469e` |
+| `ByTheLoop.close`: who closes the descriptor | `engines/slean-rt-core/src/uv/ev.rs` `Loop::close` | `386e0bec` |
+| `Here.fd` | `engines/slean-rt-core/src/uv/stream.rs` `close_descriptors` | `cf13f9c4` |
+| `ByTheLoop.destroys` | `engines/slean-rt-core/src/uv/stream.rs` `destroy` | `5f933b61` |
 -/
 
 namespace EventLoopWait

@@ -34,6 +34,30 @@ long, before it does that, as anybody else would (`comes_later`: `Step.queue`, o
 Not here: whose turn it is, and whether a seat is kept for a module (`State::first`, `has_seat`, FR77, FR83). A kept seat counts as
 taken; who looks after the queue waits no longer than it is kept. A thread that the system refuses (FR91): then those that
 have a seat look at the queue when they end. The shutdown, which wakes everybody. And whether what a task does ends.
+
+The functions that this is about, as they were when it was last read against them (spec 003 FR35):
+
+| here | in the code | as read |
+|---|---|---|
+| `comes` | `engines/slean-rt-core/src/task.rs` `TaskManager::somebody_comes` | `c64ab7fd` |
+| `wake` | `engines/slean-rt-core/src/task.rs` `TaskManager::wake_or_spawn` | `515848d5` |
+| `wake` | `engines/slean-rt-core/src/task.rs` `TaskManager::wake_one` | `d0fe9514` |
+| `watch` | `engines/slean-rt-core/src/task.rs` `TaskManager::keep_watch` | `58021465` |
+| `seeToTheNext` | `engines/slean-rt-core/src/task.rs` `TaskManager::see_to_the_next` | `4488d3a4` |
+| `oneMore` | `engines/slean-rt-core/src/task.rs` `TaskManager::one_more_may_run` | `9c5d3725` |
+| `oneMore`, `Step.queueTold` | `engines/slean-rt-core/src/task.rs` `TaskManager::wake_looker` | `3be13da9` |
+| `Step.tells` | `engines/slean-rt-core/src/task.rs` `TaskManager::tell_looker` | `a095ba09` |
+| `Step.wakeAll` | `engines/slean-rt-core/src/task.rs` `TaskManager::wake_all` | `52ae9829` |
+| `Step.queue`, `queueTold` | `engines/slean-rt-core/src/task.rs` `TaskManager::queue_and_wake` | `795cda6c` |
+| `Step.queue`: what was kept | `engines/slean-rt-core/src/task.rs` `TaskManager::comes_later` | `f22e5606` |
+| `HasLock.ends`: what is kept | `engines/slean-rt-core/src/task.rs` `TaskManager::start` | `695634e0` |
+| `HasLock`, `take`, `waits`, and the steps of a worker | `engines/slean-rt-core/src/task.rs` `TaskManager::worker_main` | `8d932947` |
+| `waits`, `HasLock.parked` | `engines/slean-rt-core/src/task.rs` `TaskManager::park_idle` | `e233c267` |
+| `HasLock.arrives` | `engines/slean-rt-core/src/task.rs` `Lock::woken` | `87d73cf6` |
+| `Step.lean`, `leanTold` | `engines/slean-rt-core/src/task.rs` `keep_or_init_task_manager` | `8d31367e` |
+| `Step.gives`, `back`: a task waits for something | `engines/slean-rt-core/src/task.rs` `lending` | `a92a9343` |
+| `Step.gives`: a session has ended | `engines/slean-rt-core/src/task.rs` `TaskManager::leave_over` | `0c8a4143` |
+| `Step.wakeAll`, `sweepsForAll` | `engines/slean-rt-core/src/task.rs` `collect_all` | `0d8e9bad` |
 -/
 
 namespace TaskWakeups
