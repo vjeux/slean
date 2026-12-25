@@ -270,9 +270,10 @@ fn mk_branching_messages(m: &mut MetaM<'_>, g: &Graph, costs: &[f64]) -> Res<Opt
             for c in g.children(i) {
                 let clctx = match g.index(&c) {
                     Some(ci) => g.infos[ci].lctx.clone(),
-                    None => crate::grind::handles::panic_m(
-                        "PANIC at Std.HashMap.get! Std.Data.HashMap.Basic: key is not present in hash table",
-                    )?,
+                    None => {
+                        let empty = crate::data::vocab::local_context::mk_empty(Obj::boxed(0));
+                        crate::compiler_ir::hash_map_get_bang_missing(empty)
+                    }
                 };
                 let cm = in_lctx(m, &clctx, |m| {
                     let ty = infer(m, c.proof())?;

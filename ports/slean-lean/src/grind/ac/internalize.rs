@@ -57,14 +57,8 @@ pub fn reify(m: &mut ACM<'_>, e: Expr) -> Res<AcExpr> {
 
 /// `AC.Expr.denoteExpr e` over the structure's variables and operator.
 fn denote(s: &Struct, e: &AcExpr) -> Res<Expr> {
-    let vars = PersistentArray::<Expr>::cast_ref(s.vars());
     match e.view() {
-        AcExprView::Var { x } => match x.to_small().and_then(|i| vars.get(i)) {
-            Some(v) => Ok(v.clone()),
-            None => crate::grind::handles::panic_m(
-                "PANIC at outOfBounds Init.GetElem:18:2: index out of bounds",
-            ),
-        },
+        AcExprView::Var { x } => Ok(super::eq::struct_var(s, x)),
         AcExprView::Op { lhs, rhs } => {
             let l = denote(s, lhs)?;
             let r = denote(s, rhs)?;
