@@ -197,6 +197,11 @@ pub(crate) const TABLE: Table = &[
         Full(Lean, 30, Release),
     ),
     ("oracle depths --slean {lean}", Full(Lean, 6, Cycle)),
+    // Lean's tests with a random mistake typed in, whose messages are mostly errors: others each time.
+    (
+        "mutant-fuzz --slean {lean} --src {lean4} --seed {seed} --count 2000 --show 200",
+        Full(Lean, 6, Cycle),
+    ),
     // (Stock Lean's kernel does not end on the one left out, and either answer would do.)
     (
         "oracle arena --strict --no-latest --exclude eta-struct-major --slean {lean}",
@@ -254,6 +259,17 @@ pub(crate) const TABLE: Table = &[
     (
         "edit-plans --toolchain {toolchain} --stock {stock} --seed {seed}",
         Full(Lake, 4, Cycle),
+    ),
+    // Lean's tests with a random mistake typed into the server and taken back: what `lean` says rightly has ended a file's server
+    // (#56).
+    (
+        "mutant-fuzz --typed --slean {lean} --src {lean4} --seed {seed} --count 3000 --show 200",
+        Full(Lake, 8, Cycle),
+    ),
+    // What the server answers to 24 kinds of questions, about files of Lean's that it only has open.
+    (
+        "lsp-diff --slean {lean} --sample 60 --seed {seed} --show 200 {lean4}",
+        Full(Lake, 6, Cycle),
     ),
     ("snapshot test", Full(Lake, 1, Cycle)),
     ("lake-archive-check", Full(Lake, 1, Merge)),

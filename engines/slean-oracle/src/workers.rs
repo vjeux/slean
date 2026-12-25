@@ -340,7 +340,7 @@ pub fn answer(line: &str, id: u64) -> Option<Answer> {
 /// The largest resident set (KiB) among `pid` and its children: a worker runs each module in a
 /// child it forks (spec 031 FR66), whose resident set is the module's (imported pages included), and
 /// `perf stat` what it counts.
-pub(crate) fn family_rss_kb(pid: i32) -> Option<u64> {
+pub fn family_rss_kb(pid: i32) -> Option<u64> {
     let rss = |p: i32| {
         std::fs::read_to_string(format!("/proc/{p}/status"))
             .ok()

@@ -44,6 +44,15 @@ pub fn involves_heartbeats(detail: &str) -> bool {
         || d.contains("maxheartbeats")
 }
 
+/// Whether `line` is of the error that Lean gives where it comes to a limit of heartbeats, the elaborator's (`throwMaxHeartbeat`) or the
+/// kernel's. (An option's name, or a text of a test's own about heartbeats, is none.)
+pub fn is_a_limit_reached(line: &str) -> bool {
+    let of_the_elaborator = line.contains("(deterministic) timeout")
+        && line.contains("maximum number of heartbeats (")
+        && line.contains(") has been reached");
+    of_the_elaborator || line.contains("(kernel) deterministic timeout")
+}
+
 /// The list's corpus for a corpus's name: a subset of Lean's tests (lean-tests-smoke) and another
 /// Lean version's tests (lean-tests-4.37, lean-tests-smoke-4.37; spec 036 FR5) share lean-tests'
 /// list (frontend, Dec 12: try_heartbeats failed in the smoke while the full run declined it;
@@ -134,6 +143,18 @@ mod tests {
         assert!(involves_heartbeats(
             "+error: Docstring on `#guard_msgs` does not match generated message:\n+- error: (kernel) deterministic timeout"
         ));
+        // One that says so itself, and none that only names the option.
+        assert!(is_a_limit_reached(
+            "f.lean:1:0: error: (deterministic) timeout at `whnf`, maximum number of heartbeats (200000) has been reached"
+        ));
+        assert!(is_a_limit_reached("error: (kernel) deterministic timeout"));
+        for other in [
+            "error: Unknown option `maxHeartbeats._boxed`",
+            "Use `set_option maxHeartbeats <num>` to set the limit.",
+            "Used 12 heartbeats",
+        ] {
+            assert!(!is_a_limit_reached(other), "{other}");
+        }
         let mut notes = vec![];
         apply(&list, "lean-tests", &mut rs, &mut notes);
         assert_eq!(rs[0].status, Status::Declined);

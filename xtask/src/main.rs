@@ -87,6 +87,7 @@ mod library_src;
 mod lints;
 mod lossy_check;
 mod lowering_diff;
+mod lsp_diff;
 mod lsp_replay;
 mod macho;
 mod mathlib_edits;
@@ -94,6 +95,7 @@ mod mbe;
 mod merge_lines;
 mod module_ab;
 mod module_init;
+mod mutant_fuzz;
 mod new_toolchain;
 mod one_answer;
 mod op_bench;
@@ -216,6 +218,8 @@ fn usage() -> String {
         lowering_diff::USAGE,
         lsp_replay::USAGE,
         edit_plans::USAGE,
+        lsp_diff::USAGE,
+        mutant_fuzz::USAGE,
         incr_check::USAGE,
         ide_smoke::USAGE,
         module_ab::USAGE,
@@ -451,6 +455,8 @@ fn main() {
         Some("grammar-gen") => grammar_gen::run(args),
         Some("lsp-replay") => lsp_replay::run_cmd(args),
         Some("edit-plans") => edit_plans::run_cmd(args),
+        Some("lsp-diff") => lsp_diff::run_cmd(args),
+        Some("mutant-fuzz") => mutant_fuzz::run_cmd(args),
         Some("incr-check") => incr_check::run_cmd(args),
         Some("module-ab") => module_ab::run_cmd(args),
         Some("lsp-open") => lsp_replay::open_cmd(args),
