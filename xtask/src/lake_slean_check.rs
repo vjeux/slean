@@ -3810,13 +3810,9 @@ fn steps_from_46(check: &Check) -> Result<(), String> {
         ),
     ];
     let api_url = mock_reservoir(routes)?;
-    // A closed port: `curl` cannot connect.
-    let down_url = {
-        let l = std::net::TcpListener::bind("127.0.0.1:0").map_err(|e| e.to_string())?;
-        let port = l.local_addr().map_err(|e| e.to_string())?.port();
-        drop(l);
-        format!("http://127.0.0.1:{port}/v1")
-    };
+    // A port that nobody listens on, and that the system gives to nobody who asks for any (as it may give one that was free a moment ago):
+    // `curl` cannot connect.
+    let down_url = "http://127.0.0.1:1/v1".to_string();
     let toml_req = |name: &str, extra: &str| -> String {
         format!("name = \"w\"\n\n[[require]]\nname = \"{name}\"\nscope = \"acme\"\n{extra}")
     };

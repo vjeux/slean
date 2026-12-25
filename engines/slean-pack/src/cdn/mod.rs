@@ -950,15 +950,9 @@ mod tests {
         ] {
             assert_eq!(names_several(conf), several, "{conf}");
         }
-        // A loopback port nothing listens on: refused at once.
-        let port = std::net::TcpListener::bind("127.0.0.1:0")
-            .unwrap()
-            .local_addr()
-            .unwrap()
-            .port();
+        // A loopback port nothing listens on, and that the system gives to nobody who asks for any: refused at once.
         let t = std::time::Instant::now();
-        let url = format!("http://127.0.0.1:{port}/index.json");
-        let e = curl_small(curl, &url, &to).unwrap_err();
+        let e = curl_small(curl, "http://127.0.0.1:1/index.json", &to).unwrap_err();
         assert!(unreachable(&e), "{e}");
         assert!(
             t.elapsed() < std::time::Duration::from_secs(10),

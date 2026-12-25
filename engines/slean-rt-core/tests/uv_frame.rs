@@ -631,11 +631,20 @@ fn the_loop_s_thread_closes_a_socket_while_another_one_sends() {
 fn a_connection_is_refused_while_another_thread_sends() {
     use slean_rt_core::uv::tcp::*;
     init();
-    let port = std::net::TcpListener::bind("127.0.0.1:0")
-        .unwrap()
-        .local_addr()
-        .unwrap()
-        .port();
+    // (a socket that's bound to the port and never listens: a port that nobody has is given to another test's server meanwhile, here or in
+    // another process, and that one takes the connection)
+    // SAFETY: the entries' Lean signatures: borrowed sockets and addresses, owned results.
+    let (holds, port) = unsafe {
+        let holds = value(lean_uv_tcp_new());
+        let any = loopback(0);
+        lean_dec(value(lean_uv_tcp_bind(holds, any)));
+        let name = value(lean_uv_tcp_getsockname(holds));
+        let port = port_of(name);
+        for o in [any, name] {
+            lean_dec(o);
+        }
+        (holds, port)
+    };
     for _ in 0..200 {
         // SAFETY: as above.
         unsafe {
@@ -675,6 +684,8 @@ fn a_connection_is_refused_while_another_thread_sends() {
             }
         }
     }
+    // SAFETY: this test's own.
+    unsafe { lean_dec(holds) };
 }
 
 /// spec 003 FR19: `Std.Internal.UV.UDP.Socket`'s entries over the frame: a datagram sent from one
