@@ -161,6 +161,64 @@ fn a_taken_bases_public_view_is_refreshed_too() {
     );
 }
 
+/// spec 044 FR52: two sessions that take a base have a copy each of a state that's a constructor object, in both views:
+/// equal to the base's, down to its scalars, and what it holds is the same object. A state of another kind, and one whose
+/// references nobody counts, is the base's.
+#[test]
+fn a_taken_bases_states_are_the_sessions_own() {
+    let held = arr(vec![Obj::boxed(1)]);
+    let state = |n: u8| Obj::new_ctor_from(3, [held.clone(), Obj::boxed(7)], &[n; 8]);
+    let uncounted = Obj::new_ctor_from(0, [Obj::boxed(5)], &[]);
+    uncounted.mark_persistent();
+    let base = [
+        state(1),
+        held.clone(),
+        state(2),
+        cell(held.clone()),
+        uncounted,
+        Obj::boxed(6),
+    ];
+    let take = || {
+        let none = |_| Ok::<_, ()>(None);
+        slean_lean::env::session_base::refreshed_states(&base, Some(&base), &[], none).unwrap()
+    };
+    let ((a, a_public), (b, b_public)) = (take(), take());
+    let all = [&base[..], &a, &a_public.unwrap(), &b, &b_public.unwrap()];
+    for (i, state) in base.iter().enumerate() {
+        let addresses: HashSet<usize> = all.iter().map(|states| states[i].addr()).collect();
+        assert_eq!(
+            addresses.len(),
+            if i == 0 || i == 2 { 5 } else { 1 },
+            "state {i}"
+        );
+        for states in all {
+            match (
+                lean_obj::graph::node(state),
+                lean_obj::graph::node(&states[i]),
+            ) {
+                (
+                    Node::Ctor {
+                        tag,
+                        fields,
+                        scalars,
+                    },
+                    Node::Ctor {
+                        tag: t,
+                        fields: f,
+                        scalars: s,
+                    },
+                ) => {
+                    assert_eq!((tag, scalars), (t, s));
+                    assert!(
+                        fields.len() == f.len() && fields.iter().zip(f).all(|(x, y)| x.ptr_eq(y))
+                    );
+                }
+                _ => assert!(state.ptr_eq(&states[i])),
+            }
+        }
+    }
+}
+
 /// spec 044 FR19: the realization context a session's import gets runs realizations in that
 /// import's own environment (as `finalizeImport` makes it: one with no context of its own), with a
 /// map of its own: a taken base's kept the maker's environment, unrefreshed, and its map.
