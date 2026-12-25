@@ -1247,13 +1247,69 @@ pub fn replay_if_up_to_date(
     m.finish(Ok(Obj::boxed(usize::from(is_up_to_date(s)))))
 }
 
+/// Runs `make` of a job's without the job's trace, which vouches for the file that's made (spec 017 FR77). A linker or a C
+/// compiler may write its file in place, as the system's do, and one that's ended in the middle, with Lake, leaves a part of it:
+/// beside the trace of the build before, that part was the program from then on, for all whose sources are those of that build
+/// again. (Stock Lake lets the trace stand. Its own clang and lld put a file into place when it's done.) After a failure the
+/// trace is there again as it was, with its time, by which `--old` goes, as stock Lake leaves it; unless another `lake` has
+/// written one since.
+pub(crate) fn without_trace(
+    m: &mut JobM<'_>,
+    trace_file: &FilePath,
+    make: impl FnOnce(&mut JobM<'_>) -> Result<Obj, Failed>,
+) -> Result<Obj, Failed> {
+    let at = std::path::PathBuf::from(path_string(trace_file));
+    let time = slean_base::observe::metadata(&at).and_then(|md| slean_base::file::written(&md));
+    let was = crate::plan::obs::read(&at).ok().zip(time.ok());
+    m.log.io(remove_file_if_exists(trace_file))?;
+    let made = make(m);
+    if made.is_err()
+        && let Some((bytes, time)) = was
+    {
+        crate::plan::obs::mutate("write", &at);
+        // (without it, the file is made again)
+        let _ = slean_base::replace::New::at(&at).and_then(|mut new| {
+            std::io::Write::write_all(&mut *new, &bytes)?;
+            new.set_modified(time)?;
+            new.put_first()
+        });
+    }
+    made
+}
+
+/// When a job's trace goes ([`without_trace`]).
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum TraceGoes {
+    /// Before the build does anything.
+    First,
+    /// Where the build says so. A module's trace has to stay until its outputs are gone: stock Lake's says that the `.slean`
+    /// beside it isn't the module any more (spec 017 FR81).
+    WithTheOutputs,
+}
+
 /// `buildAction depTrace traceFile build action` within a running `JobM` port (`to_json` the
-/// output's `toOutputJson`).
+/// output's `toOutputJson`); without the trace file as long as `build` runs.
 pub(crate) fn build_action_in(
     m: &mut JobM<'_>,
     to_json: &dyn Fn(&Obj) -> Json,
     dep_trace: &Obj,
     trace_file: &FilePath,
+    build: &Obj,
+    action: u8,
+    made: bool,
+) -> Result<Obj, Failed> {
+    let goes = TraceGoes::First;
+    build_action_when(m, to_json, dep_trace, trace_file, goes, build, action, made)
+}
+
+/// [`build_action_in`], where the trace may go later.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn build_action_when(
+    m: &mut JobM<'_>,
+    to_json: &dyn Fn(&Obj) -> Json,
+    dep_trace: &Obj,
+    trace_file: &FilePath,
+    goes: TraceGoes,
     build: &Obj,
     action: u8,
     made: bool,
@@ -1276,7 +1332,10 @@ pub(crate) fn build_action_in(
     let start = slean_rt::io::mono_ms();
     let r = slean_rt::runs::until_traced(|| {
         let ini = m.log.pos();
-        let a = m.run(build)?;
+        let a = match goes {
+            TraceGoes::First => without_trace(m, trace_file, |m| m.run(build)),
+            TraceGoes::WithTheOutputs => m.run(build),
+        }?;
         let log = crate::util::log::log_take_from(
             &m.log.snapshot(),
             Nat::from_u64(ini as u64).into_obj(),
@@ -2045,12 +2104,11 @@ pub(crate) fn build_artifact_in(
     let old = SystemTime::cast_ref(trace::fields(&dep_trace).2).clone();
     let (ce, gm) = file_instances(exe);
     let file_obj = file.clone().into_obj();
-    // `doBuild`: the build action that removes the file, builds it, clears its cached hash and
-    // trace file, then computes its artifact.
+    // `doBuild`: the build action that removes the file, builds it, clears its cached hash, then computes its
+    // artifact. (Lake's clears the trace file after the hash; it's gone by then: [`without_trace`].)
     let do_build = |m: &mut JobM<'_>| -> Result<Obj, Failed> {
         let f = lean_obj::Shared::new(file.clone());
         let b = lean_obj::Shared::new(build.clone());
-        let tf = lean_obj::Shared::new(trace_file.clone());
         let e = lean_obj::Shared::new(ext.clone());
         let body = Closure::from_fn(7, move |args| {
             let pkg = LOption::<Obj>::cast_ref(&args[1]);
@@ -2060,7 +2118,6 @@ pub(crate) fn build_artifact_in(
                 m.log.io(crate::util::io::remove_file_if_exists(f.get()))?;
                 m.run(b.get())?;
                 m.log.io(clear_file_hash(f.get().clone()))?;
-                m.log.io(crate::util::io::remove_file_if_exists(tf.get()))?;
                 compute_artifact_in(&mut m, f.get(), e.get(), text)
             })();
             m.finish(r)

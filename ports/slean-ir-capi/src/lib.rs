@@ -277,7 +277,9 @@ impl initialized::Builds for Users {
         let (at, _) = self.modules.get(&m)?;
         let code = self.code.current()?;
         let d = code.declaration(*at as usize, &name_obj(intern(f)))?;
-        decoded_decl(d.as_obj(), false)
+        // (as the module's file has it, not kept: what [`decoded_decl`] keeps is what an environment says of it)
+        let d = Decoder::new().decl(LiveObj(raw(d.as_obj())), None);
+        d.ok().map(Arc::new)
     }
 
     fn initializer(&self, m: FnId, c: &Name) -> Option<Name> {
@@ -504,11 +506,21 @@ fn decl_name_obj(d: &LObj) -> &LObj {
 /// `known` is the function `d` was found for, whose name is its own (spec 015 FR34: decoding the
 /// name object again cost a search of the interned names); `names`, which functions the names in its
 /// body are.
-fn lazy_code(d: &LObj, known: Option<FnId>, names: Meaning<'_>) -> Result<Code, String> {
+fn lazy_code(
+    d: &LObj,
+    known: Option<FnId>,
+    names: Meaning<'_>,
+    is_extern: impl FnOnce() -> bool,
+) -> Result<Code, String> {
     let name = name_of(known.unwrap_or_else(|| name_id(decl_name_obj(d))));
     let sig = Decoder::new()
         .decl_signature(LiveObj(raw(d)), Some(name.clone()))
         .map_err(|e| e.to_string())?;
+    let is_seen_alone = sig.is_extern && !is_extern();
+    let sig = match is_seen_alone {
+        true => sig.as_no_extern(),
+        false => sig,
+    };
     // spec 003 FR21: the body may be decoded on another thread (a compile thread's), and the closure
     // dropped there: the `Decl` crosses marked multi-threaded.
     let r = Shared::new(d.clone());
@@ -523,8 +535,14 @@ fn lazy_code(d: &LObj, known: Option<FnId>, names: Meaning<'_>) -> Result<Code, 
 
 /// The code of the (borrowed) `Decl` object `d` in the world `world` of its module ([`HERE`] for
 /// the current module's), compiling it on first use; `known` is the function it was found for, if
-/// any, and `names` which functions its body's names are (see [`lazy_code`]).
-fn decl_code(d: &LObj, known: Option<FnId>, world: World, names: Meaning<'_>) -> Arc<Code> {
+/// any, and `names` which functions its body's names are (see [`lazy_code`]). `is_extern`: as [`decoded_decl`] asks it.
+fn decl_code(
+    d: &LObj,
+    known: Option<FnId>,
+    world: World,
+    names: Meaning<'_>,
+    is_extern: impl FnOnce() -> bool,
+) -> Arc<Code> {
     let persistent = is_persistent(d);
     let addr = d.addr();
     let found = if persistent {
@@ -540,7 +558,7 @@ fn decl_code(d: &LObj, known: Option<FnId>, world: World, names: Meaning<'_>) ->
         return code;
     }
     let code = kept_apart(
-        lazy_code(d, known, names).unwrap_or_else(|e| {
+        lazy_code(d, known, names, is_extern).unwrap_or_else(|e| {
             interp::throw(format!(
                 "decoding the IR of {}: {e}",
                 name_of(name_id(decl_name_obj(d)))
@@ -630,6 +648,7 @@ fn pack_code_at(
     name: Name,
     world: World,
     names: Meaning<'_>,
+    is_extern: impl FnOnce() -> bool,
 ) -> Option<Arc<Code>> {
     let src = decoded_pack(path, id)?;
     let key = (src.serial(), d, world);
@@ -637,7 +656,7 @@ fn pack_code_at(
     if known.is_some() {
         return known;
     }
-    let code = slean_ir::packobj::pack_decl_code(&src, d, name.clone(), names)
+    let code = slean_ir::packobj::pack_decl_code(&src, d, name.clone(), names, is_extern())
         .unwrap_or_else(|e| interp::throw(format!("decoding the IR of {name}: {e}")))?;
     Some(
         pack_codes()
@@ -678,14 +697,14 @@ fn module_ir_body(module: FnId, f: FnId) -> Option<Arc<Code>> {
         let code = match find_deferred(&entries, &decl_name) {
             Some(found) => {
                 let (path, id, d) = found?;
-                pack_code_at(&path, id, d, name.clone(), ALONE, LEANS)?
+                pack_code_at(&path, id, d, name.clone(), ALONE, LEANS, || true)?
             }
             None => {
                 let decls = lean_obj::LArray::<IrDecl>::from_obj(built(entries).into_obj());
                 let d = slean_lean::compiler_ir::compiler::ir::compiler_m::find_at_sorted_q_ref(
                     &decls, &decl_name,
                 )?;
-                decl_code(d.as_obj(), Some(intern(&name)), ALONE, LEANS)
+                decl_code(d.as_obj(), Some(intern(&name)), ALONE, LEANS, || true)
             }
         };
         (!code.is_extern).then_some(code)
@@ -818,7 +837,7 @@ impl<O: Objects> Modules for LeanEnv<O> {
         use slean_ir::types::{Callable as _, has_boxed_version};
         let d = self.find_decl_at(intern(f), false, Some(u64::from(m)));
         let leans = self.imports().leans[m as usize];
-        let d = d.and_then(|d| decoded_decl(d.as_obj(), leans));
+        let d = d.and_then(|d| decoded_decl(d.as_obj(), leans, || self.is_extern_in(m, f)));
         Ok(d.is_some_and(|d| has_boxed_version(d.params(), d.result_type(), d.ext())))
     }
 
@@ -1284,14 +1303,35 @@ impl<O: Objects> LeanEnv<O> {
         own || gets_another(&boxed) || self.has_two(f)
     }
 
-    /// Whether `f` is an `@[extern]`, by that attribute. Its declaration doesn't say: a module of the module system has
-    /// `.extern` in its `.olean` for a definition too, whose body is in its `.ir`, with the name that it's exported
-    /// under where an extern has that of its C function (`declMapExt`'s `exportEntriesFnEx?`). Anyone chooses that name.
+    /// Whether `f` is an `@[extern]`, which its declaration has the C function of. That one doesn't say it: a module of the module system
+    /// has `.extern` in its `.olean` for a definition too, whose body is in its `.ir`, with the name that it's exported under where an
+    /// extern has that of its C function (`declMapExt`'s `exportEntriesFnEx?`). Anyone chooses that name.
     fn is_extern(&self, f: &Name) -> bool {
-        slean_lean::compiler_ir::compiler::extern_attr::is_extern(
-            self.env().clone(),
-            name_obj(intern(f)),
-        )
+        match self.imported_module(f) {
+            Some(m) => self.is_extern_in(m.idx as u32, f),
+            None => slean_lean::compiler_ir::compiler::extern_attr::is_extern(
+                self.env().clone(),
+                name_obj(intern(f)),
+            ),
+        }
+    }
+
+    /// [`LeanEnv::is_extern`] of the function `f` of the module at `m`: by that one's own attributes, and for one that's exported too by
+    /// its boxed version. A definition can get the attribute later, and then its declaration has the same form. But Lean's compiler makes a
+    /// boxed version of each function that's an `@[extern]` when it's compiled, and a file sees the code of what has that name.
+    fn is_extern_in(&self, m: u32, f: &Name) -> bool {
+        use slean_lean::compiler_ir::compiler::{export_attr::is_exported_in, extern_attr};
+        let f = intern(&f.plain());
+        let (module, name) = (Nat::from_u64(m.into()), name_obj(f));
+        if !extern_attr::is_extern_in(self.env(), &module, &name) {
+            return false;
+        }
+        let as_module = |boxed| {
+            let d = self.find_decl_at(f, boxed, Some(m.into()))?;
+            Decoder::new().decl(LiveObj(raw(d.as_obj())), None).ok()
+        };
+        let is_boxed = || Some(slean_ir::jit::boxes(&as_module(true)?, &as_module(false)?));
+        !is_exported_in(self.env(), &module, &name) || is_boxed().unwrap_or(false)
     }
 
     /// The declaration of `f`, decoded.
@@ -1299,6 +1339,7 @@ impl<O: Objects> LeanEnv<O> {
         decoded_decl(
             self.find_decl(intern(f), false)?.as_obj(),
             self.gives(Owner::Library, f),
+            || self.is_extern(f),
         )
     }
 
@@ -1700,9 +1741,13 @@ impl<O: Objects> LeanEnv<O> {
             _ if boxed => self.function_of(at, &name.plain().str("_boxed")),
             _ => self.function_of(at, &name.plain()),
         };
-        self.pack_code(&known, m.idx, world, names).or_else(|| {
+        // (Lean's own: a function of the process's, whatever is seen of it)
+        let is_extern = || self.is_leans(m) || self.is_extern_in(at, &known);
+        let code = self.pack_code(&known, m.idx, world, names, is_extern);
+        code.or_else(|| {
             let d = self.find_decl_at(f, boxed, Some(m.idx))?;
-            Some(decl_code(d.as_obj(), Some(intern(&known)), world, names))
+            let known = Some(intern(&known));
+            Some(decl_code(d.as_obj(), known, world, names, is_extern))
         })
     }
 
@@ -1728,7 +1773,7 @@ impl<O: Objects> LeanEnv<O> {
             true => Meaning::Each(&each),
             false => Meaning::Of(None),
         };
-        decl_code(d, Some(intern(f)), HERE, names)
+        decl_code(d, Some(intern(f)), HERE, names, || true)
     }
 
     /// Whether everything that the file declares before this environment is checked: asking for a function of
@@ -1787,20 +1832,27 @@ impl<O: Objects> LeanEnv<O> {
     fn library_code(&self, f: &Name) -> Option<Arc<Code>> {
         let (path, id) = self.imports().pack.as_ref()?;
         let row = decoded_pack(path, *id)?.ir_row(f)?;
-        pack_code_at(path, *id, row, f.clone(), ALONE, LEANS)
+        pack_code_at(path, *id, row, f.clone(), ALONE, LEANS, || true)
     }
 
     /// spec 015 FR64: the code of `f` decoded from its pack row, when module `idx`
     /// (which declares `f`) has its IR entries deferred in a pack (spec 017 FR59) and they hold the
     /// declaration: no Lean `Decl` object made (building one for each lookup was a third of
     /// `lean_eval_const`'s time on a cold file). `None` otherwise.
-    fn pack_code(&self, f: &Name, idx: u64, world: World, names: Meaning<'_>) -> Option<Arc<Code>> {
+    fn pack_code(
+        &self,
+        f: &Name,
+        idx: u64,
+        world: World,
+        names: Meaning<'_>,
+        is_extern: impl FnOnce() -> bool,
+    ) -> Option<Arc<Code>> {
         let (path, id, d) = slean_lean::compiler_ir::compiler::ir::compiler_m::interp_decl_row(
             self.env(),
             &name_obj(intern(f)),
             &Nat::from_u64(idx),
         )??;
-        pack_code_at(&path, id, d, f.clone(), world, names)
+        pack_code_at(&path, id, d, f.clone(), world, names, is_extern)
     }
 
     /// An `Option Name` query of `f`, decoded: none of a function that the environment doesn't give by its name.
@@ -2184,9 +2236,9 @@ impl<O: Objects> Env for LeanEnv<O> {
         };
         match self.imported_module(&base) {
             // (a library's holds names: above)
-            Some(_) => self
-                .find(intern(&base), boxed)
-                .unwrap_or_else(|| decl_code(d, None, ALONE, Meaning::Of(None))),
+            Some(_) => self.find(intern(&base), boxed).unwrap_or_else(|| {
+                decl_code(d, None, ALONE, Meaning::Of(None), || self.is_extern(&base))
+            }),
             None => self.own_code(d, &name),
         }
     }
@@ -2267,12 +2319,16 @@ impl LeanEnv<SharedObjs> {
             return None;
         }
         if let Some(d) = self.find_decl(intern(f), false) {
-            return decoded_decl(d.as_obj(), self.gives(Owner::Library, f));
+            return decoded_decl(d.as_obj(), self.gives(Owner::Library, f), || {
+                self.is_extern(f)
+            });
         }
         // (the boxed version of a function, which has no name of its own among the imports)
         let m = self.module_with(f, None)?;
         let d = self.find_decl_at(intern(f), false, Some(m.idx))?;
-        decoded_decl(d.as_obj(), self.is_leans(&m))
+        decoded_decl(d.as_obj(), self.is_leans(&m), || {
+            self.is_extern_in(m.idx as u32, &f.plain())
+        })
     }
 }
 
@@ -2338,7 +2394,13 @@ impl slean_ir::jit::JitEnv for LeanEnv<SharedObjs> {
 
 /// The IR declaration of a `Decl` object, decoded (cached for persistent, imported objects, until
 /// their regions are released: [`ByAddr`]), as stock Lean runs it, whose own library's `leans` says that it is.
-fn decoded_decl(d: &LObj, leans: bool) -> Option<Arc<slean_ir::types::Decl>> {
+/// `is_extern`: whether it's an `@[extern]`, or what is seen of a definition ([`slean_ir::types::Decl::as_no_extern`]). It's asked once of
+/// an object that's kept, so every caller has to ask the attribute.
+fn decoded_decl(
+    d: &LObj,
+    leans: bool,
+    is_extern: impl FnOnce() -> bool,
+) -> Option<Arc<slean_ir::types::Decl>> {
     static CACHE: OnceLock<RwLock<ByAddr<Arc<slean_ir::types::Decl>>>> = OnceLock::new();
     let cache = CACHE.get_or_init(Default::default);
     let persistent = is_persistent(d);
@@ -2346,6 +2408,11 @@ fn decoded_decl(d: &LObj, leans: bool) -> Option<Arc<slean_ir::types::Decl>> {
         return Some(x.clone());
     }
     let decl = Decoder::new().decl(LiveObj(raw(d)), None).ok()?;
+    let is_seen_alone = matches!(decl, slean_ir::types::Decl::Extern { .. }) && !is_extern();
+    let decl = match is_seen_alone {
+        true => decl.as_no_extern(),
+        false => decl,
+    };
     let decl = Arc::new(slean_ir::packobj::as_run(decl, leans));
     if persistent {
         cache.write().unwrap().insert(d.addr(), decl.clone());

@@ -138,6 +138,31 @@ pub fn add_raw_trace<'a>(m: &mut impl TraceM<'a>, msg: MessageData) -> CoreResul
     Ok(())
 }
 
+/// `mapError x f` (src/Lean/Meta/Basic.lean, and `Core.mapError` in src/Lean/CoreM.lean): an error of `x` gets the message that `f`
+/// makes of its own, in this monad's context (`addMessageContext`). What `Core.tryCatch` doesn't catch, a limit or an interrupt, passes.
+pub fn map_error<'a, M: TraceM<'a>, T>(
+    m: &mut M,
+    x: impl FnOnce(&mut M) -> CoreResult<T>,
+    f: impl FnOnce(MessageData) -> MessageData,
+) -> CoreResult<T> {
+    lean_obj::except::try_catch(m, x, |m, ex| match ex.view() {
+        ExceptionView::Error { r#ref, msg } => {
+            let msg = m.add_message_context(f(msg.clone()))?;
+            Err(Exception::error(r#ref.clone(), msg))
+        }
+        _ => Err(ex),
+    })
+}
+
+/// `prependError msg x`: `mapError x fun e => m!"{msg}{indentD e}"`.
+pub fn prepend_error<'a, M: TraceM<'a>, T>(
+    m: &mut M,
+    msg: MessageData,
+    x: impl FnOnce(&mut M) -> CoreResult<T>,
+) -> CoreResult<T> {
+    map_error(m, x, |e| crate::m!(msg, message::indent_d(e)))
+}
+
 /// `trace[cls] msg`: `msg` built only when the class is enabled.
 pub fn trace<'a>(
     m: &mut impl TraceM<'a>,
@@ -146,6 +171,20 @@ pub fn trace<'a>(
 ) -> CoreResult<()> {
     if is_tracing_enabled_for(m.trace_core(), cls) {
         add_trace(m, cls, msg())?;
+    }
+    Ok(())
+}
+
+/// `trace[cls] msg` whose message asks the monad (`m!"… {← inferType e}"`): asked, and what that throws thrown, only when
+/// the class is enabled.
+pub fn trace_m<'a, M: TraceM<'a>>(
+    m: &mut M,
+    cls: &Name,
+    msg: impl FnOnce(&mut M) -> CoreResult<MessageData>,
+) -> CoreResult<()> {
+    if is_tracing_enabled_for(m.trace_core(), cls) {
+        let msg = msg(m)?;
+        add_trace(m, cls, msg)?;
     }
     Ok(())
 }

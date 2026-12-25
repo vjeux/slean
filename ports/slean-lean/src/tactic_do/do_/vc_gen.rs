@@ -13,7 +13,7 @@ pub mod pm;
 pub mod split;
 pub mod suggest_invariant;
 
-use crate::core::rt::trace::trace;
+use crate::core::rt::trace::{trace, trace_m};
 use crate::m;
 use crate::meta::basic::MetaOps;
 use crate::meta::imports::MetaResult;
@@ -1090,24 +1090,26 @@ fn jump_site_core(
         );
     };
     let phi_prime = phi_prime.clone();
-    let prf_ty = meta(v).infer_type(prf.clone())?;
-    trace(v, TRACE_VCGEN.get(), || {
-        m!(
+    trace_m(v, TRACE_VCGEN.get(), |v| {
+        let prf_ty = meta(v).infer_type(prf.clone())?;
+        Ok(m!(
             "φ applied: ",
             phi.clone(),
             ", prf applied: ",
             prf.clone(),
             ", type: ",
-            prf_ty.clone()
-        )
+            prf_ty
+        ))
     })?;
     let rw_prf = crate::tactic_do::do_::vc_gen::split::rw_if_or_matcher(
         meta(v),
         info.alt_idx(),
         &phi_prime,
     )?;
-    let jp_ty = meta(v).infer_type(info.join_prf().clone())?;
-    trace(v, TRACE_VCGEN.get(), || m!("joinPrf: ", jp_ty.clone()))?;
+    trace_m(v, TRACE_VCGEN.get(), |v| {
+        let jp_ty = meta(v).infer_type(info.join_prf().clone())?;
+        Ok(m!("joinPrf: ", jp_ty))
+    })?;
     let mpr = crate::simp::types::exports::result_mk_eq_mpr_e(meta(v), rw_prf, prf)?;
     let mut ja2 = join_args.clone();
     ja2.push(mpr);

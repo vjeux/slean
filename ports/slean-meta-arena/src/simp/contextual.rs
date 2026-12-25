@@ -175,7 +175,7 @@ fn is_perm_under<C: SimpHost>(
 ) -> R<bool> {
     crate::synth::scoped(chk, |chk| {
         let x = super::fresh_local(chk, n, ty, slean_term::BinderInfo::Default, value);
-        crate::synth::open_binders(chk, &[x])?;
+        crate::synth::open_variable(chk, x)?;
         let t1 = chk.instantiate_body(b1, x);
         let t2 = chk.instantiate_body(b2, x);
         is_perm(chk, t1, t2)

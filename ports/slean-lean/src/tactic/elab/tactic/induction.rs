@@ -271,7 +271,7 @@ pub fn mk_elim_app(
                                 &binder_name,
                             ),
                         )?;
-                    let info = alts_info.get(alts.len()).cloned().unwrap_or_else(|| {
+                    let info = crate::data::panic::elem(&alts_info, alts.len(), || {
                         use lean_types::lean::meta::tactic::elim_info::ElimAltInfo;
                         ElimAltInfo::mk(
                             names::anonymous(),
@@ -292,7 +292,7 @@ pub fn mk_elim_app(
     }
     let mut others = Vec::new();
     for g in insts {
-        let saved = t.inner_mut().save_state()?;
+        // (`TermElabM`'s `try … catch` is `Core.tryCatch`: what was assigned before the error stays.)
         let ok = lean_obj::except::try_catch(
             t,
             |t| {
@@ -303,11 +303,7 @@ pub fn mk_elim_app(
                     &lean_types::Option::none(),
                 )
             },
-            |t, _| {
-                // `try … catch` in TermElabM backtracks.
-                t.inner_mut().restore(&saved)?;
-                Ok(false)
-            },
+            |_, _| Ok(false),
         )?;
         if !ok {
             calls::set_mvar_kind(t.inner_mut(), &g, MetavarKind::SyntheticOpaque);
@@ -333,7 +329,7 @@ pub fn mk_elim_app(
     if !calls::expr_eqv(&head, &Expr::mvar(motive.clone())) {
         let msg = m!(
             "Internal error in mkElimApp: Expected application of ",
-            Expr::mvar(motive.clone()),
+            lean_types::lean::message::MessageData::of_goal(motive),
             ":",
             indent_expr(&f_type)
         );

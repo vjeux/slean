@@ -13,4 +13,10 @@ precompileModules = true
 moreLinkArgs = ["-lm"]
 
 [[lean_lib]]
+name = "Exported"
+precompileModules = true
+moreLinkArgs = ["-lm"]
+
+[[lean_lib]]
 name = "Check"
+roots = ["Check", "ByType"]
