@@ -410,10 +410,6 @@ pub const OFF_FEATURES: &[Entry] = &[];
 /// spec 007 FR6: the keys of `SLEAN_TUNE`.
 pub const TUNE_KEYS: &[Entry] = &[
     e(
-        "omega-fresh-big-literals",
-        "`1`: an omega proof holding a natural number literal past the boxed range is built afresh at each use, as Lean's omega builds it, so that a module's `.olean` holds Lean's copies of its big numbers and is byte-identical to Lean's (spec 017 FR1: the core library built from source keeps the release's bytes); unset (the default): such proofs are shared like any other (spec 001 DEC-8: an equivalent file, much faster on omega proofs over big numbers).",
-    ),
-    e(
         "jit-threshold",
         "Runs of an interpreted function before it is compiled just in time (default 1536).",
     ),
@@ -540,10 +536,6 @@ pub const DEBUG_FLAGS: &[Entry] = &[
     e(
         "simp-native-stats",
         "Counts of the native simp engine's answers, declines and their reasons on standard error (spec 027 FR27).",
-    ),
-    e(
-        "omega-check",
-        "Each `omega` proof is built a second time without shared parts, and the two must be the same term (spec 001 FR2).",
     ),
     e(
         "cranelift-verify",

@@ -9,7 +9,7 @@ use std::borrow::Cow;
 
 /// An exception that `Meta` itself throws, with the terms `E` and the names `N` that its message shows: the arena's,
 /// where the engine throws it, or Lean's, for which slean-lean's `meta::arena::throw_meta` alone has the words.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Throw<E, N> {
     /// `throwFunctionExpected (mkAppRange f 0 (i+1) args)`.
     FunctionExpected(E),
@@ -63,6 +63,10 @@ pub enum Throw<E, N> {
     HCongrArity(E, E, usize),
     /// `throwError` with a text that names no term.
     Text(&'static str),
+    /// The same with a term after it.
+    With(&'static str, E),
+    /// `omega` could not prove the goal: the list of its atoms, and what is left of its problem.
+    OmegaFailed(E, crate::omega::Constraints),
     /// What `MetaM` goes on with after a `panic!`, whose report is written already ([`panics`]).
     Panicked,
 }
@@ -111,6 +115,8 @@ impl<E, N> Throw<E, N> {
             Throw::Panicked => Throw::Panicked,
             Throw::HCongrArity(f, n, k) => Throw::HCongrArity(term(f)?, term(n)?, k),
             Throw::Text(text) => Throw::Text(text),
+            Throw::With(text, e) => Throw::With(text, term(e)?),
+            Throw::OmegaFailed(atoms, left) => Throw::OmegaFailed(term(atoms)?, left),
         })
     }
 }

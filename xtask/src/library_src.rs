@@ -515,10 +515,6 @@ fn build_env(
     // changed the library's bytes (NatLemmas: 640 KB against 2.2 MB cold, 509 modules differing
     // only in proofs).
     env.push(("SLEAN_PROOF_CACHE", "0".into()));
-    // olean/db's: omega rebuilds a proof holding a big literal at each use, as Lean's compiled
-    // omega does (each use its own bignum objects, spec 017 FR1), where by default it shares the
-    // cached proof; the library is then byte for byte the release's.
-    env.push(("SLEAN_TUNE", "omega-fresh-big-literals=1".into()));
     // spec 048 FR11: the library's own objects, for this platform and every other, go into users' programs: the registers of each function
     // are checked, and one whose are wrong ends the build.
     env.push(("SLEAN_DEBUG", "registers".into()));
@@ -1008,13 +1004,7 @@ mod tests {
                 None,
                 "/o/cache".into()
             )),
-            [
-                "PATH",
-                "XDG_CACHE_HOME",
-                "SLEAN_PROOF_CACHE",
-                "SLEAN_TUNE",
-                "SLEAN_DEBUG"
-            ]
+            ["PATH", "XDG_CACHE_HOME", "SLEAN_PROOF_CACHE", "SLEAN_DEBUG"]
         );
         let env = super::build_env(
             "/t/bin".into(),
@@ -1048,7 +1038,6 @@ mod tests {
                 "SLEAN_LOG",
                 "XDG_CACHE_HOME",
                 "SLEAN_PROOF_CACHE",
-                "SLEAN_TUNE",
                 "SLEAN_DEBUG"
             ]
         );
