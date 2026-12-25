@@ -1158,11 +1158,44 @@ fn macro_named(path: &syn::Path, cx: &WalkCtx) -> Option<MacroDef> {
     }
 }
 
-/// A crate's source files, sorted.
+/// A crate's source files, sorted, without those that nothing compiles ([`names_a_file`]): a merge can bring one along that another version
+/// of Lean alone has a use for, and it may port what a file of this version's does.
 fn sources(src: &Path) -> Vec<PathBuf> {
     let mut files = Vec::new();
     rs_files(src, &mut files);
+    let texts = files.iter().filter_map(|f| std::fs::read_to_string(f).ok());
+    let named: std::collections::HashSet<String> =
+        texts.flat_map(|text| names_a_file(&text)).collect();
+    let is_named = |f: &PathBuf| {
+        let own = match f.file_name().and_then(|n| n.to_str()) {
+            Some("lib.rs" | "main.rs" | "mod.rs") if f.parent() == Some(src) => return true,
+            Some("mod.rs") => f.parent().and_then(Path::file_name),
+            _ => f.file_stem(),
+        };
+        let own = own.map(|n| n.to_string_lossy().into_owned());
+        f.starts_with(src.join("bin")) || own.is_none_or(|own| named.contains(&own))
+    };
+    files.retain(is_named);
     files
+}
+
+/// The names of the files that `text`, one of a crate's, may have compiled with it: `mod name;`, wherever it stands, and what a `#[path]`
+/// or an `include!` names.
+fn names_a_file(text: &str) -> Vec<String> {
+    let mut names = Vec::new();
+    for line in text.lines().map(str::trim) {
+        if let Some((before, name)) = line.strip_suffix(';').and_then(|l| l.rsplit_once(' '))
+            && before.split(' ').next_back() == Some("mod")
+        {
+            names.push(name.trim_start_matches("r#").to_string());
+        }
+        if line.starts_with("#[path") || line.contains("include!(") {
+            let quoted = line.split('"').skip(1).step_by(2);
+            let stem = |p: &str| Some(Path::new(p).file_stem()?.to_string_lossy().into_owned());
+            names.extend(quoted.filter_map(stem));
+        }
+    }
+    names
 }
 
 /// Every function of crate `dir` (with its `#[lean_export]`, if any) and its port table.
@@ -2473,6 +2506,55 @@ pub fn verify_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// spec 016: a crate's ports are those of the files that are compiled: not of one that no file names, though it lies among them.
+    #[test]
+    fn a_file_that_nothing_compiles_has_no_ports() {
+        let dir = std::env::temp_dir().join(format!("slean-not-compiled-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let port = |of: &str| format!("#[lean_export(\"X.{of}\")]\nfn {of}() {{}}\n");
+        attributed_crate_for_test(
+            &dir,
+            "pub mod a;\nmod within {\n    pub(crate) mod b;\n}\n#[path = \"d/r#for.rs\"]\nmod other;\ninclude!(\"e.rs\");\nmod f;\n",
+        );
+        let files = [
+            ("a.rs", "a"),
+            ("within/b.rs", "b"),
+            ("a/c.rs", "c"),
+            ("d/r#for.rs", "d"),
+            ("e.rs", "e"),
+            ("f/mod.rs", "f"),
+            ("bin/g.rs", "g"),
+        ];
+        for (file, of) in files {
+            let at = dir.join("src").join(file);
+            std::fs::create_dir_all(at.parent().unwrap()).unwrap();
+            std::fs::write(at, port(of)).unwrap();
+        }
+        let names = || -> Vec<String> {
+            let of = |f: &PathBuf| {
+                f.strip_prefix(dir.join("src"))
+                    .unwrap()
+                    .display()
+                    .to_string()
+            };
+            sources(&dir.join("src")).iter().map(of).collect()
+        };
+        let compiled = [
+            "a.rs",
+            "bin/g.rs",
+            "d/r#for.rs",
+            "e.rs",
+            "f/mod.rs",
+            "lib.rs",
+            "within/b.rs",
+        ];
+        assert_eq!(names(), compiled);
+        // (positive control: named, it's one of them)
+        std::fs::write(dir.join("src/a.rs"), port("a") + "    pub mod c;\n").unwrap();
+        assert!(names().contains(&"a/c.rs".to_string()), "{:?}", names());
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
 
     /// spec 016 FR8: a `#[slot]` import of a symbol whose `#[lean_export]` has no `slot` is an
     /// error naming both sites; one whose export has it, or whose symbol no export defines (a

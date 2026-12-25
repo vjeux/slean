@@ -15,12 +15,12 @@
 ! 302 noncomputable
 ! 286 no way to show
 ! 180 a condition nothing decides
-! 94 a proof
+! 96 a proof
 ! 90 given up after 3 calls that ended the process or gave no answer
 ! 60 the program says nothing of it
 ! 55 a condition that does not hold
 ! 60 stock Lean answers none of its calls, or not twice the same
-! 7 internal exception #3
+! 14 internal exception #3
 ! 7 failed to synthesize   Ord (Char → Bool)  Hint
 ! 4 failed to compile definition, compiler IR check failed at `_tmp✝`. Error
 ! 2 type class instance expected   String
@@ -926,7 +926,6 @@ Lean.Meta.MetaM.parFirst
 
 = a value of `Unit` printed as `()` or as `PUnit.unit`
 Lean.Core.instMonadNameGeneratorCoreM
-Lean.MonadNameGenerator.setNGen
 Lean.instMonadBacktrackExceptTOfMonad
 
 ~ the number of processors, which slean counts otherwise
@@ -1065,3 +1064,82 @@ _private.Lean.Util.NumObjs.0.Lean.Expr.numObjs.unsafe_impl_2
 ~ not looked into yet, and not in every run
 Lean.LibrarySuggestions.random
 _private.Lean.Meta.Native.0.Lean.Meta.nativeEqTrue.unsafe_impl_2
+= a part of a string by a position past 2^63, which is as its definition says (DIFFERENCES.md)
+Lean.SourceInfo.getTrailing?
+Lean.Syntax.decodeRawStrLitAux
+Lean.Syntax.mkCharLit
+Lean.Syntax.mkLit
+Lean.Syntax.mkNameLit
+Lean.Syntax.mkNatLit
+Lean.Syntax.mkNumLit
+Lean.Syntax.mkScientificLit
+Lean.Syntax.mkStrLit
+Lean.Syntax.node1
+Lean.Syntax.node2
+Lean.Syntax.node3
+Lean.Syntax.node4
+Lean.Syntax.node5
+Lean.Syntax.node6
+Lean.Syntax.node7
+Lean.Syntax.node8
+Lean.Syntax.setHeadInfo
+Lean.Syntax.setHeadInfoAux
+Lean.Syntax.setInfo
+Lean.Syntax.setTailInfo
+Lean.Syntax.setTailInfoAux
+Lean.TSyntax.instCoeDepTermMkIdentIdent
+Lean.instQuoteRawMkStr1
+Std.ToStream.toStream
+Std.instToStreamStringRaw
+String.Internal.extract
+String.Legacy.Iterator.foldUntil
+String.Legacy.Iterator.remainingToString
+String.Legacy.iter
+String.Legacy.mkIterator
+String.Pos.Raw.extract
+String.iter
+String.mkIterator
+String.splitAux
+String.splitOnAux
+String.toRawSubstring
+String.toRawSubstring'
+String.toSubstring
+String.toSubstring'
+Substring.Raw.Internal.drop
+Substring.Raw.Internal.dropImpl
+Substring.Raw.Internal.extract
+Substring.Raw.Internal.extractImpl
+Substring.Raw.Internal.takeWhile
+Substring.Raw.Internal.takeWhileImpl
+Substring.Raw.Internal.toString
+Substring.Raw.Internal.toStringImpl
+Substring.Raw.commonPrefix
+Substring.Raw.commonSuffix
+Substring.Raw.drop
+Substring.Raw.dropPrefix?
+Substring.Raw.dropRight
+Substring.Raw.dropRightWhile
+Substring.Raw.dropSuffix?
+Substring.Raw.dropWhile
+Substring.Raw.extract
+Substring.Raw.take
+Substring.Raw.takeRight
+Substring.Raw.takeRightWhile
+Substring.Raw.takeWhile
+Substring.Raw.toString
+Substring.Raw.trim
+Substring.Raw.trimLeft
+Substring.Raw.trimRight
+Substring.toString
+ToStream.toStream
+_private.Init.Data.Format.Syntax.0.Lean.Syntax.formatInfo
+_private.Init.Data.String.Extra.0.String.crlfToLf.go
+_private.Init.Data.String.Extra.0.String.crlfToLf.go._unsafe_rec
+_private.Init.Data.String.Substring.0.Substring.Raw.splitOn.loop
+_private.Init.Data.String.Substring.0.Substring.Raw.splitOn.loop._unsafe_rec
+instReprRaw_1
+instReprSourceInfo
+instReprSourceInfo.repr
+instStreamRawChar
+instToStringIterator
+instToStringRaw

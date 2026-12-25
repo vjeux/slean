@@ -969,7 +969,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
 }
 
 /// spec 040 FR121: says how the time of each kind of file grew in `report`, and refuses what grew faster than it may or takes too
-/// long. `again` measures the files that look so once more and then once more, by themselves: the least time counts. What something
+/// long. `again` measures the files that look so, and the known ones that don't, once more and then once more, by themselves: the least time counts. What something
 /// else on the machine kept from being measured, that time and the times before, is neither right nor wrong, and is refused as such.
 fn growth(
     report: &Report,
@@ -977,13 +977,11 @@ fn growth(
 ) -> Result<(), String> {
     use slean_oracle::corpora::growth::{
         KNOWN, Wrong, answers_beside_others, besides_known, is_nearly_wrong, least, not_measured,
-        unanswered, verdict,
+        to_measure_again, unanswered, verdict,
     };
     let mut results = report.results.clone();
     for _ in 0..2 {
-        let files: Vec<String> = (verdict(&results).1.into_iter())
-            .flat_map(|w| w.files)
-            .collect();
+        let files = to_measure_again(&results);
         if files.is_empty() {
             break;
         }
