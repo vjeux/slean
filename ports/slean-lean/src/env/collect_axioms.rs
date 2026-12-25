@@ -19,6 +19,7 @@ use lean_types::lean_std::data::tree_set::basic::TreeSet;
 use lean_types::prelude::*;
 use lean_types::{Prod, ProdApi};
 use slean_kernel_lean::environment::TakenIn;
+use slean_olean::equiv::EXPORTED_AXIOMS;
 use slean_rt::containers::name::quick_cmp;
 use slean_rt::containers::{TreeMapExt, TreeSetExt};
 
@@ -32,17 +33,65 @@ fn insert_array(s: NameSet, axs: &LArray<Name>) -> NameSet {
         .fold(s, |acc, ax| acc.insert(quick_cmp, ax.clone()))
 }
 
+/// Who asks what a constant rests on.
+enum By {
+    /// Lean's functions, which go by their definitions: `extFind?`, as they are given it.
+    Definition(Closure),
+    /// Whoever tells it, or writes it into a module (spec 014 FR99).
+    Report(Report),
+}
+
+/// What a report goes by: what the kernel took in, and what the data of the modules that the environment imports says of the axioms of
+/// their constants. (Never the state of `exportedAxiomsExt`, which the file's own code can replace.)
+struct Report {
+    taken: TakenIn,
+    /// The environment with these modules in its header.
+    env: LeanEnvironment,
+    /// What the modules say that were asked, by their numbers.
+    said: std::collections::HashMap<usize, Option<Entries>>,
+}
+
+/// `exportedAxiomsExt`'s entries of a module, in the order of `Name.quickLt`.
+type Entries = LArray<Prod<Name, LArray<Name>>>;
+
+impl Report {
+    /// What the module says that the imported constant `n` is from. `None` where it says nothing (then what `n` is made of tells), or
+    /// where `n` isn't imported.
+    fn axioms(&mut self, n: &Name) -> Option<LArray<Name>> {
+        let from = self.taken.module_of(n)?;
+        let modules = crate::env::environment::header_ref(&self.env).module_data();
+        let said = self.said.entry(from).or_insert_with(|| {
+            let is_it = |n: &Name| lean_types::names::is(n, EXPORTED_AXIOMS);
+            let all = modules.get(from)?.entries().iter();
+            let last = all.filter(|e| is_it(e.fst())).last()?;
+            Some(LArray::cast_ref(last.snd().as_obj()).clone())
+        });
+        let entry = crate::compiler_ir::bin_search_named(said.as_ref()?, n);
+        entry.map(|e| e.snd().clone())
+    }
+}
+
 struct M<'a> {
-    ext_find: &'a Closure,
+    by: By,
     env: &'a LeanEnvironment,
     kenv: &'a KernelEnvironment,
-    /// What the kernel took into `kenv`, for whoever reports (spec 014 FR99); `None` for Lean's own functions.
-    taken: Option<TakenIn>,
     seen: Seen,
     axioms: NameSet,
 }
 
 impl M<'_> {
+    /// What is said of the axioms of `c`, without a look at what it's made of.
+    fn said(&mut self, c: &Name) -> Option<LArray<Name>> {
+        match &mut self.by {
+            By::Definition(ext_find) => {
+                let found = ext_find.apply2(self.env.clone().into_obj(), c.clone().into_obj());
+                LOption::from_obj(found).get().cloned()
+            }
+            // spec 014 FR105: of a constant in an environment that isn't the kernel's nothing is known
+            By::Report(r) if !r.taken.is_known() => Some(LArray::from_vec(vec![c.clone()])),
+            By::Report(r) => r.axioms(c),
+        }
+    }
     fn collect_expr(&mut self, e: &lean_types::lean::expr::Expr) {
         for c in crate::data::util::fold_consts::constants_now(e) {
             self.collect(&c);
@@ -50,11 +99,7 @@ impl M<'_> {
     }
     /// `CollectAxioms.collect extFind? c`.
     fn collect(&mut self, c: &Name) {
-        let found: LOption<LArray<Name>> = LOption::from_obj(
-            self.ext_find
-                .apply2(self.env.clone().into_obj(), c.clone().into_obj()),
-        );
-        if let Some(axs) = found.get() {
+        if let Some(axs) = &self.said(c) {
             self.axioms = insert_array(std::mem::replace(&mut self.axioms, NameSet::empty()), axs);
             self.seen = std::mem::replace(&mut self.seen, Seen::empty()).insert(
                 quick_cmp,
@@ -78,7 +123,7 @@ impl M<'_> {
             crate::env::environment::kernel_find(self.kenv, c, slean_record::ConstPart::Body)
                 .cloned();
         // spec 014 FR99: in a report, one that isn't what the kernel took in is an axiom of its own
-        if (self.taken.as_ref()).is_some_and(|taken| !taken.has(c, info.as_ref())) {
+        if matches!(&self.by, By::Report(r) if !r.taken.has(c, info.as_ref())) {
             self.axioms =
                 std::mem::replace(&mut self.axioms, NameSet::empty()).insert(quick_cmp, c.clone());
         }
@@ -133,21 +178,12 @@ impl M<'_> {
     }
 }
 
-/// Runs `f` as Lean's functions are defined, or, for a `report`, with what the kernel didn't take in among the axioms.
-fn run<R>(
-    ext_find: Obj,
-    env: &LeanEnvironment,
-    s: State,
-    report: bool,
-    f: impl FnOnce(&mut M<'_>) -> R,
-) -> (R, State) {
-    let ext_find = Closure::from_obj(ext_find);
+fn run<R>(by: By, env: &LeanEnvironment, s: State, f: impl FnOnce(&mut M<'_>) -> R) -> (R, State) {
     let kenv = env.checked().get().clone();
     let mut m = M {
-        ext_find: &ext_find,
+        by,
         env,
         kenv: &kenv,
-        taken: report.then(|| TakenIn::of(&kenv)),
         seen: Seen::from_obj(s.seen().clone()),
         axioms: s.axioms().clone(),
     };
@@ -156,20 +192,28 @@ fn run<R>(
     (r, State::mk(m.seen.into_obj(), m.axioms))
 }
 
+/// A report on `env`, whose own constants were declared over its imports'.
+fn report(env: &LeanEnvironment, taken: TakenIn) -> By {
+    By::Report(Report {
+        taken,
+        env: crate::env::environment::set_exporting(env.clone(), false),
+        said: Default::default(),
+    })
+}
+
 /// spec 033 FR12: the axioms `roots` rest on in the kernel's environment `kenv`, one made from
-/// `imported`: an imported constant's as `imported` has them, before any code of the file ran.
+/// `imported`: an imported constant's as the modules say that `imported` has, before any code of the file ran.
 pub fn axioms_of(
     imported: &LeanEnvironment,
     kenv: &KernelEnvironment,
     roots: &[Name],
 ) -> Vec<Name> {
-    let ext_find = generic::imported_find(imported.clone());
-    let env = crate::env::environment::set_exporting(imported.clone(), false);
+    let given = imported.checked().get();
+    let header = crate::env::environment::header_ref(imported);
     let mut m = M {
-        ext_find: &ext_find,
-        env: &env,
+        by: report(imported, TakenIn::over(kenv, given).by(given, header)),
+        env: imported,
         kenv,
-        taken: Some(TakenIn::of(kenv)),
         seen: Seen::empty(),
         axioms: NameSet::empty(),
     };
@@ -186,10 +230,9 @@ pub fn axioms_of(
 /// the axioms (spec 014 FR99, FR103). `collectAxioms` itself is a pure function of an environment, which anyone can put together:
 /// it has to say what its definition does.
 pub fn reported(env: &LeanEnvironment, c: &Name) -> LArray<Name> {
-    let find = generic::imported_find(env.clone()).into_obj();
-    let env = crate::env::environment::set_exporting(env.clone(), false);
+    let by = report(env, crate::env::module_data::taken_in(env));
     let init = State::mk(Seen::empty().into_obj(), NameSet::empty());
-    let (axs, _) = run(find, &env, init, true, |m| {
+    let (axs, _) = run(by, env, init, |m| {
         m.collect(c);
         m.seen.get(quick_cmp, c).cloned()
     });
@@ -198,7 +241,8 @@ pub fn reported(env: &LeanEnvironment, c: &Name) -> LArray<Name> {
 
 /// `CollectAxioms.collect extFind? c` (in `ReaderT Environment (StateM State)`).
 pub fn collect(ext_find: Obj, c: Name, env: &LeanEnvironment, s: State) -> Obj {
-    let ((), s) = run(ext_find, env, s, false, |m| m.collect(&c));
+    let by = By::Definition(Closure::from_obj(ext_find));
+    let ((), s) = run(by, env, s, |m| m.collect(&c));
     Prod::new(Obj::boxed(0), s).into_obj()
 }
 /// `CollectAxioms.collectAndGet extFind? c`; a name missing from `seen` afterwards is the source's
@@ -208,7 +252,8 @@ pub fn collect(ext_find: Obj, c: Name, env: &LeanEnvironment, s: State) -> Obj {
     boxed
 )]
 pub fn collect_and_get(ext_find: Obj, c: Name, env: &LeanEnvironment, s: State) -> Obj {
-    let (axs, s) = run(ext_find, env, s, false, |m| {
+    let by = By::Definition(Closure::from_obj(ext_find));
+    let (axs, s) = run(by, env, s, |m| {
         m.collect(&c);
         m.seen.get(quick_cmp, &c).cloned()
     });
@@ -324,11 +369,6 @@ pub mod generic {
             false,
         ))
     }
-
-    /// `find?` on the entries `env` imported.
-    pub(super) fn imported_find(env: LeanEnvironment) -> Closure {
-        find_in(INST_INHABITED_STATE.get().clone(), env)
-    }
 }
 
 // ----- `builtin_initialize exportedAxiomsExt …` (its `initFn` and lambdas) -----
@@ -339,8 +379,7 @@ lean_obj::import! {
     pap fn eae_add_entry_pap() -> Closure = "l___private_Lean_Util_CollectAxioms_0__Lean_initFn___lam__2_00___x40_Lean_Util_CollectAxioms_53144371____hygCtx___hyg_2____boxed" / 2;
     pap fn eae_export_entries_ex_pap(capacity: Obj) -> Closure = "l___private_Lean_Util_CollectAxioms_0__Lean_initFn___lam__5_00___x40_Lean_Util_CollectAxioms_53144371____hygCtx___hyg_2_" / 3;
     pap fn eae_stats_pap() -> Closure = "l___private_Lean_Util_CollectAxioms_0__Lean_initFn___lam__1_00___x40_Lean_Util_CollectAxioms_53144371____hygCtx___hyg_2____boxed" / 1;
-    pap fn eae_find_q_pap(s: Obj) -> Closure =
-        "l___private_Lean_Util_CollectAxioms_0__Lean_ExportedAxiomsState_find_x3f___boxed" / 3;
+
     pap fn eae_export_entries_pap() -> Closure = "l___private_Lean_Util_CollectAxioms_0__Lean_initFn___lam__0_00___x40_Lean_Util_CollectAxioms_53144371____hygCtx___hyg_2____boxed" / 1;
 }
 
@@ -461,29 +500,35 @@ pub fn eae_mk_initial_l(default: Obj) -> Obj {
 #[lean_obj::lean_export(
     "_private.Lean.Util.CollectAxioms.0.Lean.initFn._lam_5._@.Lean.Util.CollectAxioms.53144371._hygCtx._hyg.2"
 )]
-pub fn eae_export_entries_ex_l(_capacity: Obj, env: Obj, s: Obj) -> Obj {
+pub fn eae_export_entries_ex_l(_capacity: Obj, env: Obj, _s: Obj) -> Obj {
+    let entries = entries(&LeanEnvironment::from_obj(env));
+    crate::env::environment::olean_entries_uniform(entries.into_obj()).into_obj()
+}
+
+/// The entries of `exportedAxiomsExt` in the module that `env` is written as: what [`eae_export_entries_ex_l`] says, by a report on it. And
+/// one for each constant that nobody checked, or that's wrong (spec 014 FR103), whether the module shows it or not: whoever imports all of
+/// the module sees it, and in v4.33 and v4.34 whoever imports it can come by one that is in the kernel's environment alone.
+pub(crate) fn entries(env: &LeanEnvironment) -> LArray<Obj> {
     use lean_types::lean::environment::KernelEnvironmentApi as _;
     use slean_rt::containers::PersistentHashMapExt as _;
-    let env = LeanEnvironment::from_obj(env);
     let exported_env = crate::env::environment::set_exporting(env.clone(), true);
-    let private_env = crate::env::environment::set_exporting(env.clone(), false);
+    let taken = crate::env::module_data::taken_in(env);
+    let unchecked = taken.unchecked().into_iter();
+    let unchecked = unchecked.fold(NameSet::empty(), |all, n| all.insert(quick_cmp, n));
     let kenv = env.checked().get().clone();
     let map2 = {
         use slean_rt::containers::const_map::ConstMapExt as _;
         kenv.constants_unrecorded().local()
     };
     let all_names: Vec<Name> = map2.foldl(Vec::new(), |mut names, name, _| {
-        if crate::env::environment::find_q(exported_env.clone(), name.clone(), false)
-            .get()
-            .is_some()
-        {
+        let shown = crate::env::environment::find_q(exported_env.clone(), name.clone(), false);
+        if shown.get().is_some() || unchecked.contains(quick_cmp, name) {
             names.push(name.clone());
         }
         names
     });
-    let find = eae_find_q_pap(s);
     let init = State::mk(Seen::empty().into_obj(), NameSet::empty());
-    let (mut entries, _) = run(find.into_obj(), &private_env, init, true, |m| {
+    let (mut entries, _) = run(report(env, taken), env, init, |m| {
         all_names
             .iter()
             .map(|n| {
@@ -496,13 +541,12 @@ pub fn eae_export_entries_ex_l(_capacity: Obj, env: Obj, s: Obj) -> Obj {
     });
     // `qsort (Name.quickLt ·.1 ·.1)`: the names are distinct, so any sort gives Lean's order
     entries.sort_by(|a, b| quick_cmp(&a.0, &b.0));
-    let entries = LArray::from_vec(
+    LArray::from_vec(
         entries
             .into_iter()
             .map(|(n, axs)| Prod::<Name, LArray<Name>>::new(n, axs).into_obj())
             .collect(),
-    );
-    crate::env::environment::olean_entries_uniform(entries.into_obj()).into_obj()
+    )
 }
 
 /// This module's closed constants (spec 016): compiled Rust, each computed once, on first

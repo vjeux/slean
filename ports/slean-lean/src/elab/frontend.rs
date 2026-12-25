@@ -1128,7 +1128,7 @@ pub(crate) fn run_frontend_with_c(
     if has_errors || snapshot || olean_file_name_q.get().is_none() {
         // (else the module's writer asks; the next run believes a snapshot)
         let asks = slean_kernel_lean::open::asked_for();
-        crate::env::module_data::check_declared(&env, asks)?;
+        crate::env::module_data::check_declared(&env, header_env(&snap).as_ref(), asks)?;
     }
     // `cmdState.scopes[0]!`, which says something else of an empty list than `head!`
     let final_opts = lean_types::lean::elab::command::scope::Scope::from_obj(

@@ -147,7 +147,7 @@ fn activate_open_scopes(
 /// says another thing by now than what the kernel took in, or is wrong and got in without a check. (Each is checked now, if the user
 /// asked for it without one, too: the pickle doesn't say which those are.)
 fn refused(env: &LeanEnvironment) -> Option<String> {
-    let why = slean_lean::env::module_data::check_declared(env, false).err()?;
+    let why = slean_lean::env::module_data::check_declared(env, None, false).err()?;
     let why = slean_init::system::init::system::io_error::to_string(why);
     Some(why.as_str().to_string())
 }

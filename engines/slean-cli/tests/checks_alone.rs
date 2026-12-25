@@ -50,8 +50,13 @@ impl Drop for Server {
 
 /// The answers of `verify-batch --strict` with `options` to `files` (name and text), in order.
 fn verify(toolchain: &Path, files: &[(String, String)], options: &[&str]) -> Vec<Value> {
+    answers(toolchain, files, &[&["--strict"], options].concat())
+}
+
+/// Those of `verify-batch` with `options`.
+fn answers(toolchain: &Path, files: &[(String, String)], options: &[&str]) -> Vec<Value> {
     let mut child = slean_tool(toolchain, "lean")
-        .args(["verify-batch", "--strict"])
+        .arg("verify-batch")
         .args(options)
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
@@ -287,6 +292,33 @@ fn everything_a_file_declares_is_judged() {
         .map(|((name, names, _), a)| format!("{name} (expected {names:?}): {a}"))
         .collect();
     assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+}
+
+/// spec 014 FR105 (spec 033): a file of a batch is judged over the imports that the batch gave it, also where the kernel doesn't check
+/// its declarations again: with another `Not` among them, or in the environment of another import, it's wrong, and the files beside it
+/// are what they are.
+#[test]
+fn a_batch_judges_a_file_over_its_own_imports() {
+    let Some(toolchain) = slean_test_env::slean_toolchain() else {
+        return;
+    };
+    let bad = BAD.replace(": P", ": ¬ (1 : Nat) = 1");
+    let bad = bad.replace("set_option debug.skipKernelTC true in\n", "");
+    let init = "import Lean\nopen Lean\nrun_cmd do setEnv (← importModules #[{ module := `Init }] {})\n\
+                theorem t : 1 = 1 := rfl\n";
+    let right = "import Lean\ntheorem t : 1 = 1 := rfl\n";
+    let files = [
+        ("another `Not`", format!("{SWAPS}swap_not\n{bad}")),
+        ("another import", init.to_string()),
+        ("a right one", right.to_string()),
+    ];
+    let files = files.map(|(id, code)| (id.to_string(), code));
+    let answers = answers(&toolchain, &files, &[]);
+    let refused = "the imported constants aren't known to be those that the imports have";
+    for (answer, is_right) in answers.iter().zip([false, false, true]) {
+        assert_eq!(ok(answer), is_right, "{answer}");
+        assert_eq!(answer.to_string().contains(refused), !is_right, "{answer}");
+    }
 }
 
 /// The action that puts `1 = 2` in Lean's table under the name of an equation of `Name.isPrefixOf`.
