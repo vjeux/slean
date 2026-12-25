@@ -3430,7 +3430,7 @@ pub fn with_info_hole_restore(
     let _ = dflt;
     let s = InfoState::from_obj(s);
     let n = slean_rt::containers::persistent_array::PersistentArrayExt::size(s.trees());
-    if n == 0 {
+    if n.is_zero() {
         return s
             .with_trees(lean_obj::Value::from_obj(trees_saved))
             .into_obj();
@@ -3438,7 +3438,7 @@ pub fn with_info_hole_restore(
     let default =
         crate::lean_globals::lean::elab::info_tree::types::INST_INHABITED_INFO_TREE_DEFAULT.get();
     let last: InfoTree =
-        crate::data::panic::persistent_elem(s.trees(), &lean_obj::Nat::small(n - 1), || {
+        crate::data::panic::persistent_elem(s.trees(), &n.sub(&lean_obj::Nat::small(1)), || {
             default.clone()
         });
     let a = crate::data::data::persistent_hash_map::insert(

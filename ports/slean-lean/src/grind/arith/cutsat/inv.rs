@@ -223,7 +223,7 @@ pub fn check_vars(g: &mut GoalM<'_>) -> Res<()> {
         });
     let mut num = 0usize;
     for (expr, var) in entries {
-        if var < Nat::small(PersistentArrayExt::size(vs)) {
+        if var < *PersistentArrayExt::size(vs) {
             let expr2 = at(&vs, idx(&var));
             check(
                 g,
@@ -240,7 +240,7 @@ pub fn check_vars(g: &mut GoalM<'_>) -> Res<()> {
     }
     check(
         g,
-        PersistentArrayExt::size(vs) == num,
+        *PersistentArrayExt::size(vs) == Nat::small(num),
         DECL,
         83,
         2,

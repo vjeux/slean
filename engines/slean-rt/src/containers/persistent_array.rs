@@ -269,8 +269,8 @@ fn foldl_node<V: Value, A>(n: &Obj, mut acc: A, f: &mut impl FnMut(A, &V) -> A) 
 pub trait PersistentArrayExt<V: Value>: Sized {
     /// `{}` (`PersistentArray.empty`).
     fn empty() -> Self;
-    /// `t.size`.
-    fn size(&self) -> usize;
+    /// `t.size`, which is any number in an array made by hand.
+    fn size(&self) -> &Nat;
     /// `t.push a`.
     fn push(self, a: V) -> Self;
     /// `t.get! i` (`None` out of bounds, where Lean panics).
@@ -304,9 +304,8 @@ impl<V: Value> PersistentArrayExt<V> for PersistentArray<V> {
             INIT_SHIFT,
         ))
     }
-    fn size(&self) -> usize {
-        let size = fields(self.obj()).2.to_small();
-        size.expect("a persistent array's size fits a scalar")
+    fn size(&self) -> &Nat {
+        fields(self.obj()).2
     }
     fn push(self, a: V) -> Self {
         Self::from_obj(push_obj(self.into_obj(), a.into_obj()))
