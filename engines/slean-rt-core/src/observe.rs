@@ -42,6 +42,9 @@ pub enum Reads {
     Place,
     /// A place in it, by its line.
     Line,
+    /// Nothing that anybody can say: a program made an object persistent (`Runtime.markPersistent`), as only what was imported is
+    /// otherwise, and what an initializer made, neither of which is looked through where a command keeps it (spec 043 FR28).
+    Unseen,
 }
 
 /// spec 043 FR23, FR24: called whenever Lean code asks one of Lean's functions for something of the file ([`Reads`]): a

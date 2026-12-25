@@ -191,6 +191,17 @@ fn record_write(ext: &EnvExtension<Obj>, env: &LeanEnvironment, f: &Obj) {
     }
 }
 
+/// The caller gives `ext` the entry `b` by a function of slean's own, which it makes next: what a command leaves behind with it is in the
+/// entry. (The function has the extension's description, too, with a reference in it.)
+pub(crate) fn look_at_entry(ext: &EnvExtension<Obj>, b: &Obj) {
+    if !slean_record::recording_enabled() {
+        return;
+    }
+    let fp = ext_key(ext);
+    look(Whom::Extension(fp), b, || None);
+    ENTRY_WRITE.set(Some((fp, false)));
+}
+
 /// Records a write of `ext`'s state by an operation whose effect depends only on the state before
 /// it and on `op` (a scope pushed or popped, a namespace's scoped entries activated): versioned
 /// as the entry `op`, like an added entry, instead of by the state's difference (a push shifts
@@ -2635,6 +2646,7 @@ pub fn add_decl_core(
         ExceptView::Ok { a0 } => a0.clone(),
         _ => return r,
     };
+    crate::reuse::kept::look_at_declaration(decl);
     for n in crate::data::vocab::declaration::get_names(decl.clone()).iter() {
         env = register_const_added(env, n.clone());
         let kenv = env.checked().get();
@@ -3726,6 +3738,7 @@ pub fn enable_realizations_for_const(
     if local_realization_ctxs(&env).contains(quick_cmp, &c) {
         return env;
     }
+    crate::reuse::kept::look_at_options(&opts);
     let rc = RealizationContext::mk(
         lean_types::init::core::NonScalar::from_obj(env.clone().into_obj()),
         opts,

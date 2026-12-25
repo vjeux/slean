@@ -7,7 +7,7 @@
 use crate::data::data::name_map::basic::name_map_find_q_as as name_map_find_q;
 use crate::reuse::fast::{Changed, Moved};
 use lean_obj::graph::Walk;
-use lean_obj::{LArray, LString, Nat, Obj, Value};
+use lean_obj::{LArray, LString, Nat, Obj, Reads, Value};
 use lean_types::Boxed;
 use lean_types::init::data::format::basic::Format;
 use lean_types::init::prelude::{
@@ -644,23 +644,18 @@ pub fn names_a_place(s: &str) -> bool {
 /// looked for in what the editor gets, so parts that are made then are made now, and those that it asks for later, a trace's
 /// children, are looked through too.
 fn has_a_place_beside(m: &MessageData, lines: bool) -> bool {
-    use crate::meta::hint::{TEXT_INSERTION_WIDGET, TRY_THIS_DIFF_WIDGET};
+    use crate::env::raw_fields::place_in_widget;
     use crate::server::widget::interactive_diagnostic::msg_to_interactive_aux;
     use lean_types::lean::elab::info_tree::types::{DelabTermInfoApi as _, Info, InfoView};
     use lean_types::lean::widget::interactive_diagnostic::{
         EmbedFmt, EmbedFmtView, StrictOrLazyView,
     };
-    use lean_types::lean::widget::types::{Module, ModuleApi as _, WidgetInstanceApi as _};
     use slean_rt::containers::tree_map::TreeMapExt as _;
     let leads_there = |i: &Info| match i.view() {
         InfoView::OfDelabTermInfo { i } => lines && i.location_q().get().is_some(),
         InfoView::OfUserWidgetInfo { .. } | InfoView::OfCustomInfo { .. } => true,
         _ => false,
     };
-    // (Lean's own, by the code that they run: a suggestion's range is lines and columns; a named error's has its name alone)
-    let runs = |w: &Obj| Module::cast_ref(w).javascript_hash();
-    let suggestions = [TEXT_INSERTION_WIDGET.get(), TRY_THIS_DIFF_WIDGET.get()].map(runs);
-    let named_error = runs(&crate::env::log::lean_consts::c_l_lean_errordescriptionwidget());
     // (a list, not a recursion: "3 more entries" is a node below the 50 before it)
     let mut todo = vec![m.clone()];
     while let Some(m) = todo.pop() {
@@ -672,9 +667,9 @@ fn has_a_place_beside(m: &MessageData, lines: bool) -> bool {
             .iter()
         {
             let is_one = match part.view() {
-                EmbedFmtView::Widget { wi, .. } => match wi.javascript_hash() {
-                    hash if hash == named_error => false,
-                    hash => lines || !suggestions.contains(&hash),
+                EmbedFmtView::Widget { wi, .. } => match place_in_widget(wi.as_obj()) {
+                    None => false,
+                    Some(place) => lines || place != Reads::Line,
                 },
                 EmbedFmtView::Code { infos, .. } => {
                     infos.foldl(false, |any, _, i| any || leads_there(i))

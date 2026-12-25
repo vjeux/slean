@@ -6,7 +6,7 @@ use super::closed;
 use lean_obj::{LArray, LString, Nat, Value};
 use lean_types::expr_data::ExprDataApi;
 use lean_types::init::prelude::{Name, NameApi};
-use lean_types::lean::data::kv_map::{DataValue, KVMap};
+use lean_types::lean::data::kv_map::KVMap;
 use lean_types::lean::expr::{
     BinderInfo, Expr, ExprApi, ExprView, FVarId, Literal, LiteralApi, LiteralView, MVarId,
 };
@@ -1411,10 +1411,8 @@ pub fn lit_override(l: Literal) -> Expr {
 /// `Expr.mdata data expr`.
 #[lean_obj::lean_export("Lean.Expr.mdata._override")]
 pub fn mdata_override(m: KVMap, e: Expr) -> Expr {
-    use lean_types::lean::data::kv_map::{DataValueView, KVMapApi as _};
     // (a syntax in a term keeps its place there, where no edit moves it: spec 043 FR30)
-    let keeps_a_syntax = |v: &DataValue| matches!(v.view(), DataValueView::OfSyntax { .. });
-    if m.entries().iter().any(|kv| keeps_a_syntax(kv.snd())) {
+    if crate::data::data::kv_map::holds_a_syntax(&m) {
         lean_obj::reads(lean_obj::Reads::Place);
     }
     computed::expr_mdata(m, e)

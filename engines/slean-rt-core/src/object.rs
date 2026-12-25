@@ -1577,6 +1577,7 @@ pub fn lean_runtime_mark_multi_threaded(a: Owned) -> Owned {
 
 #[abi(frame)]
 pub fn lean_runtime_mark_persistent(a: Owned) -> Owned {
+    crate::observe::reads(crate::observe::Reads::Unseen);
     a.mark_persistent();
     a
 }
