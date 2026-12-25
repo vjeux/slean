@@ -243,6 +243,7 @@ fn simproc_try<C: SimpHost>(
         f = g;
     }
     extra.reverse();
+    // (also without any: the result that `Result.addExtraArgs` makes is kept, whatever the simproc said of its own)
     Ok(match run(chk, s, c, f, false)? {
         Step::Visit(r) => Step::Visit(add_extra_args(chk, r, &extra)?),
         Step::Done(r) => Step::Done(add_extra_args(chk, r, &extra)?),
