@@ -168,6 +168,14 @@ impl CtorInfo {
             CtorInfo::NatVal(_) => name(&["Nat", "succ"]),
         }
     }
+
+    /// The type that it's a constructor of.
+    pub fn induct(&self) -> Name {
+        match self {
+            CtorInfo::Ctor { val, .. } => val.induct().clone(),
+            CtorInfo::NatVal(_) => crate::data::names::name(&["Nat"]),
+        }
+    }
 }
 
 /// A declaration of code spine (`CodeDecl .pure`).

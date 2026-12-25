@@ -383,21 +383,18 @@ fn normalize_alt(m: &mut MetaM<'_>, e: Expr, num_params: usize) -> Res<Expr> {
                 })?;
                 return lambda_fvars(m, xs[..num_params].to_vec(), body);
             }
-            let ty = crate::meta::imports::infer_type(m, e0.clone())?;
-            m.forall_telescope_reducing_aux(
-                ty,
-                Some(num_params - xs.len()),
-                false,
-                false,
-                |m, ys, _| {
-                    let all: Vec<Expr> = xs.iter().chain(ys.iter()).cloned().collect();
-                    let applied = crate::data::vocab::expr::mk_app_n(
-                        e0.clone(),
-                        &LArray::from_vec(ys.to_vec()),
-                    );
-                    lambda_fvars(m, all, applied)
-                },
-            )
+            // spec 023 FR120: the body, under the lambdas that are there. (Lean eta-expands `e`, whose own lambdas take the
+            // new variables then, before 4.38: lean4#17004.)
+            let ty = crate::meta::imports::infer_type(m, body.clone())?;
+            let missing = Some(num_params - xs.len());
+            let body = m.forall_telescope_reducing_aux(ty, missing, false, false, |m, ys, _| {
+                let applied = crate::data::vocab::expr::mk_app_n(
+                    body.clone(),
+                    &LArray::from_vec(ys.to_vec()),
+                );
+                lambda_fvars(m, ys.to_vec(), applied)
+            })?;
+            lambda_fvars(m, xs.to_vec(), body)
         },
     )
 }
