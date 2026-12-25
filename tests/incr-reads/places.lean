@@ -227,6 +227,17 @@ def shownInterpolation (w : Syntax) : CommandElabM String := do
 -- reads: a place
 ask shownInterpolation abc
 
+def ofADocString (w : Syntax) : CommandElabM String := do
+  let doc := Syntax.node .none ``Parser.Command.docComment #[w, .node .none ``Parser.Command.commentBody #[w, w]]
+  return s!"{(docStringRange ⟨doc⟩).toOption.map (·.1.byteIdx)}"
+-- reads: a place
+ask ofADocString abc
+
+def replacementText (w : Syntax) : CommandElabM String := do
+  liftCoreM <| DeprecatedSyntax.formatReplacement `term w (mkIdent `xyz) ⟨⟨5⟩, ⟨8⟩⟩
+-- reads: a place
+ask replacementText abc
+
 /-! What the pretty printer tags its output with is where the syntax that it was given stands. -/
 
 def tagsOf (w : Syntax) : CommandElabM String := do return s!"{tags (← liftCoreM <| PrettyPrinter.ppTerm (applied w))}"

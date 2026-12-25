@@ -307,7 +307,7 @@ pub fn format_replacement(
 }
 
 /// The export of `formatReplacement`.
-#[lean_obj::lean_export("Lean.Elab.DeprecatedSyntax.formatReplacement", boxed)]
+#[lean_obj::lean_export("Lean.Elab.DeprecatedSyntax.formatReplacement", boxed, reads = file)]
 pub fn entry_format_replacement(
     c: &mut CoreM<'_>,
     cat: Name,
