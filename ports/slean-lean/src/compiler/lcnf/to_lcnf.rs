@@ -2717,6 +2717,8 @@ fn with_ptr_eq_unsafe() -> Name {
 /// `toLCNF.visitWithPtrEq`: the type at which `withPtrEq` is used checked, then `withPtrEqUnsafe`
 /// at the same universes over the same arguments visited. Expanding only the implicit type
 /// argument would be undone by `etaReduceImplicit`, hence the full arity 5.
+///
+/// spec 023 FR120: where two values of the type can be one object and not equal, it's `k ()`, as it's defined.
 #[lean_obj::lean_export(
     "_private.Lean.Compiler.LCNF.ToLCNF.0.Lean.Compiler.LCNF.ToLCNF.toLCNF.visitWithPtrEq",
     boxed
@@ -2729,12 +2731,14 @@ pub fn visit_with_ptr_eq(m: &mut ToLcnfM<'_>, e: Expr) -> Res<Arg> {
         let us = us.clone();
         let args = LArray::from_vec(e.get_app_args());
         let ty = at(&args, 0);
-        lift_meta(m, move |meta| {
-            let _ = (&meta, &ty);
-
-            crate::meta_match::with_ptr_eq::exports::check_with_ptr_eq_type(meta, ty.clone())
-                .map(|()| lean_obj::Obj::boxed(0))
+        let equal = lift_meta(m, move |meta| {
+            crate::meta_match::with_ptr_eq::exports::check_with_ptr_eq_type(meta, ty.clone())?;
+            crate::compiler::lcnf::one_object::is_one_value(meta, &ty).map(lean_types::Boxed::new)
         })?;
+        if !equal.get() {
+            let unit = Expr::r#const(n2("Unit", "unit"), lean_types::List::nil());
+            return crate::compiler::lcnf::to_lcnf::visit_core(m, Expr::app(at(&args, 3), unit));
+        }
         let f = Expr::r#const(with_ptr_eq_unsafe(), us);
         crate::compiler::lcnf::to_lcnf::visit_core(m, crate::data::vocab::expr::mk_app_n(f, &args))
     })
@@ -3079,18 +3083,15 @@ fn normalize_alt(
                 })?;
                 return lambda_fvars(m, xs[..num_params].to_vec(), body);
             }
-            let ty = crate::meta::imports::infer_type(m, e0.clone())?;
-            m.forall_telescope_reducing_aux(
-                ty,
-                Some(num_params - xs.len()),
-                false,
-                false,
-                |m, ys, _| {
-                    let all: Vec<Expr> = xs.iter().chain(ys.iter()).cloned().collect();
-                    let applied = mk_app_n(e0.clone(), &LArray::from_vec(ys.to_vec()));
-                    lambda_fvars(m, all, applied)
-                },
-            )
+            // spec 023 FR120: the body, under the lambdas that are there. (Lean eta-expands `e`, whose own lambdas take the
+            // new variables then, before 4.38: lean4#17004.)
+            let ty = crate::meta::imports::infer_type(m, body.clone())?;
+            let missing = Some(num_params - xs.len());
+            let body = m.forall_telescope_reducing_aux(ty, missing, false, false, |m, ys, _| {
+                let applied = mk_app_n(body.clone(), &LArray::from_vec(ys.to_vec()));
+                lambda_fvars(m, ys.to_vec(), applied)
+            })?;
+            lambda_fvars(m, xs.to_vec(), body)
         },
     )
 }

@@ -47,6 +47,7 @@ pub mod lcnf {
     pub mod monad_scope;
     pub mod mono_types;
     pub mod names_here;
+    pub mod one_object;
     pub mod overlay;
     pub mod pass_ctors;
     pub mod pass_manager;

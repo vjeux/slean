@@ -171,6 +171,37 @@ fn written_answer(file: &Path) -> Result<(i32, String), String> {
     })
 }
 
+/// spec 040 FR116: a case with a `main` that brings its answer is a program, too, since code compiled ahead of time can go wrong where
+/// the interpreter doesn't. `lean -c` and `leanc -O2` make it, both `lean`'s own, and what it writes must be the end of `answer`, which
+/// `#eval main` gives as the file's last command.
+fn verify_program(lean: &Path, file: &Path, work: &Path, answer: &str) -> Result<(), String> {
+    let program = file.file_stem().unwrap_or_default().to_string_lossy();
+    let c = format!("{program}.c");
+    let _ = std::fs::remove_dir_all(work);
+    crate::util::copy_tree(file.parent().unwrap_or(Path::new(".")), work)?;
+    let run = |step: &str, spec: Spec| {
+        let (code, said) = run_ended(spec, &work.join(step))?;
+        match code {
+            0 => Ok(said),
+            _ => Err(format!("as a program: {step} exits with {code}\n{said}")),
+        }
+    };
+    let name = file.file_name().unwrap_or_default();
+    run("lean -c", tool(lean, work).args(["-c", &c]).arg(name))?;
+    let leanc = lean.with_file_name("leanc");
+    run(
+        "leanc",
+        tool(&leanc, work).args(["-O2", "-o", &program, &c]),
+    )?;
+    let said = run("it", tool(&work.join(&*program), work))?;
+    match !said.is_empty() && answer.ends_with(&said) {
+        true => Ok(()),
+        false => Err(format!(
+            "as a program: another output\n--- by the definition ---\n{answer}\n--- it ---\n{said}"
+        )),
+    }
+}
+
 /// Extracts `#print axioms` output lines for exact parity comparison against stock Lean.
 pub(crate) fn extract_axiom_lines(output: &str) -> Vec<String> {
     output
@@ -529,6 +560,12 @@ fn verify_lean_case(
             };
             return Err(CaseFailure { name, reason });
         }
+    }
+
+    let is_program = src.lines().any(|l| l.starts_with("def main "));
+    if is_program && dir.by_definition_before.is_some() {
+        let work = case_tmp.join("program");
+        verify_program(&slean.lean, file, &work, &stock_out).map_err(failed)?;
     }
 
     if stock_code == 0 && !dir.skip_leanchecker {
