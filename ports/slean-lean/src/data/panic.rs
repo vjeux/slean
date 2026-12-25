@@ -1,7 +1,7 @@
 //! `panic!` as compiled Lean code runs it (Init/Util.lean's `panicWithPosWithDecl`): for the ported
 //! functions' panic paths, which the all-Rust binary cannot hand to a compiled original.
 
-use lean_obj::{LString, Nat, Value};
+use lean_obj::{LArray, LString, Nat, Value};
 use lean_types::init::prelude::{Inhabited, InhabitedApi};
 
 /// `panic! msg` in declaration `decl` of module `module` at `line:col` (1-based line, 0-based
@@ -81,6 +81,23 @@ pub fn elem<T: Clone>(xs: &[T], i: usize, default: impl FnOnce() -> T) -> T {
     }
 }
 
+/// `xs.set! i x`: `xs` with `x` there, or the report compiled Lean makes (`lean_array_set_panic`) and `xs` as it was.
+pub fn set_elem<T>(xs: &mut [T], i: usize, x: T) {
+    match xs.get_mut(i) {
+        Some(place) => *place = x,
+        None => crate::compiler_ir::array_set_bang_out_of_bounds(),
+    }
+}
+
+/// [`set_elem`] of Lean's array itself.
+pub fn array_set<T: Value>(xs: LArray<T>, i: usize, x: T) -> LArray<T> {
+    if i < xs.len() {
+        return xs.set(i, x);
+    }
+    crate::compiler_ir::array_set_bang_out_of_bounds();
+    xs
+}
+
 /// `xs[i]!` of a persistent array: the element, or `outOfBounds`' report and `default`.
 pub fn persistent_elem<T: Value>(
     xs: &lean_types::lean::data::persistent_array::PersistentArray<T>,
@@ -96,6 +113,12 @@ pub fn persistent_elem<T: Value>(
         Some(x) => x.clone(),
         None => get_elem_bang(&lean_types::init::prelude::Inhabited::mk(default()), xs, i),
     }
+}
+
+/// `xs[i]!` of a `Subarray` (`ys[a...*][i]!`): the element, or `outOfBounds`' report and `default`.
+pub fn slice_elem<T: Value>(xs: &[T], i: usize, default: impl FnOnce() -> T) -> T {
+    let none = || out_of_bounds(default());
+    xs.get(i).cloned().unwrap_or_else(none)
 }
 
 /// `xs.back!`.

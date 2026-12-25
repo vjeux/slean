@@ -382,7 +382,11 @@ pub fn init_fn_match_congr_eqs_reserved_name_action()
             return Ok(false);
         }
         run_meta(c, |m| {
-            crate::meta_match::match_::match_eqs::realize_match_congr_eqn(m, &p, idx - 1)
+            crate::meta_match::match_::match_eqs::realize_match_congr_eqn(
+                m,
+                &p,
+                &lean_obj::Nat::small(idx - 1),
+            )
         })?;
         Ok(true)
     })

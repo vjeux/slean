@@ -1533,7 +1533,7 @@ fn prove_eq_thm_use_congr_eqn(
             return throw_error(m, m!("equality expected", indent_expr(&target)));
         }
         let lhs = get_arg(&target, 1);
-        let congr_eqn = gen_match_congr_eqn_impl(m, match_decl_name, alt_idx)?;
+        let congr_eqn = gen_match_congr_eqn_impl(m, match_decl_name, &Nat::small(alt_idx))?;
         let h = mk_app_n(
             mk_const(congr_eqn.clone(), const_levels(get_app_fn(&lhs))),
             &get_app_args(&lhs),
@@ -1794,15 +1794,12 @@ fn realize_match_congr_eqn_go(
         m.forall_telescope_reducing(cval.r#type().clone(), false, false, |m, xs, _| {
             let parts = split_matcher_args(xs, &match_info);
             let alt_info_of = |i: usize| {
-                match_info
-                    .alt_infos()
-                    .get(i)
-                    .cloned()
-                    .unwrap_or_else(|| AltParamInfo::mk(Nat::small(0), Nat::small(0), false))
+                let none = || AltParamInfo::mk(Nat::small(0), Nat::small(0), false);
+                crate::data::panic::elem(match_info.alt_infos().as_slice(), i, none)
             };
             // `∀ discrs altVars, discrs = patterns → False` for the alternative `i`.
             let mk_not_alt_of = |m: &mut MetaM<'_>, i: usize| -> R<Expr> {
-                let alt = parts.alts.get(i).cloned().unwrap_or_else(default_expr);
+                let alt = crate::data::panic::slice_elem(&parts.alts, i, default_expr);
                 let alt_type = infer_type(m, &alt)?;
                 forall_alt_vars_telescope(
                     m,
@@ -1817,11 +1814,7 @@ fn realize_match_congr_eqn_go(
                     },
                 )
             };
-            let alt = parts
-                .alts
-                .get(alt_idx)
-                .cloned()
-                .unwrap_or_else(default_expr);
+            let alt = crate::data::panic::slice_elem(&parts.alts, alt_idx, default_expr);
             let alt_type = infer_type(m, &alt)?;
             forall_alt_vars_telescope(
                 m,
@@ -2026,12 +2019,13 @@ pub fn get_equations_for_impl(m: &mut MetaM<'_>, match_decl_name: &Name) -> R<Ma
 pub(crate) fn realize_match_congr_eqn(
     m: &mut MetaM<'_>,
     match_decl_name: &Name,
-    alt_idx: usize,
+    alt_idx: &Nat,
 ) -> R<Name> {
-    let thm_name = append_index_after(
-        &Name::str(match_decl_name.clone(), lean_obj::LString::new("congr_eq")),
-        alt_idx + 1,
+    let thm_name = slean_init::core_data::init::meta::defs::name_append_index_after(
+        Name::str(match_decl_name.clone(), lean_obj::LString::new("congr_eq")),
+        alt_idx.add(&Nat::small(1)),
     );
+    let alt_idx = alt_idx.saturating_usize();
     let (a, b) = (
         lean_obj::Shared::new(match_decl_name.clone()),
         lean_obj::Shared::new(thm_name.clone()),
@@ -2055,19 +2049,23 @@ pub(crate) fn realize_match_congr_eqn(
 pub fn gen_match_congr_eqn_impl(
     m: &mut MetaM<'_>,
     match_decl_name: &Name,
-    alt_idx: usize,
+    alt_idx: &Nat,
 ) -> R<Name> {
     let Some(match_info) = get_matcher_info_core_q(&m.env(), match_decl_name) else {
         return throw_error(m, m!("`", match_decl_name, "` is not a matcher function"));
     };
-    if alt_idx >= crate::meta_match::match_::matcher_info::num_alts(&match_info) {
+    if *alt_idx
+        >= Nat::small(crate::meta_match::match_::matcher_info::num_alts(
+            &match_info,
+        ))
+    {
         return throw_error(
             m,
             m!(
                 "`",
                 match_decl_name,
                 "` does not have alternative ",
-                (alt_idx + 1).to_string()
+                alt_idx.add(&Nat::small(1)).to_string()
             ),
         );
     }
@@ -2081,7 +2079,7 @@ pub fn gen_match_congr_eqns_impl(m: &mut MetaM<'_>, match_decl_name: &Name) -> R
         return throw_error(m, m!("`", match_decl_name, "` is not a matcher function"));
     };
     (0..crate::meta_match::match_::matcher_info::num_alts(&match_info))
-        .map(|i| realize_match_congr_eqn(m, match_decl_name, i))
+        .map(|i| realize_match_congr_eqn(m, match_decl_name, &Nat::small(i)))
         .collect()
 }
 
@@ -2166,7 +2164,7 @@ pub mod exports {
         match_decl_name: Name,
         alt_idx: Nat,
     ) -> R<Name> {
-        super::realize_match_congr_eqn(m, &match_decl_name, small(&alt_idx))
+        super::realize_match_congr_eqn(m, &match_decl_name, &alt_idx)
     }
 
     #[lean_obj::lean_export(
@@ -2265,7 +2263,7 @@ pub mod exports {
         match_decl_name: Name,
         alt_idx: Nat,
     ) -> R<Name> {
-        super::gen_match_congr_eqn_impl(m, &match_decl_name, small(&alt_idx))
+        super::gen_match_congr_eqn_impl(m, &match_decl_name, &alt_idx)
     }
 
     #[lean_obj::lean_export("Lean.Meta.Match.getEquationsForImpl", symbol = "lean_get_match_equations_for", owned_slots = [0, 1, 2, 3], boxed)]

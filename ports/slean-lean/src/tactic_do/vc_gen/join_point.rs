@@ -65,10 +65,7 @@ fn const0(n: &Name) -> Expr {
 
 /// The constant levels of `e`'s head (`e.getAppFn.constLevels!`).
 fn head_levels(e: &Expr) -> List<Level> {
-    match get_app_fn(e).view() {
-        ExprView::Const { us, .. } => us.clone(),
-        _ => List::nil(),
-    }
+    crate::data::vocab::expr::const_levels_bang(get_app_fn(e))
 }
 
 /// The free variable of a local declaration.
@@ -163,12 +160,9 @@ pub fn register_join_point(
     info: &WPApp,
 ) -> MetaResult<Option<(Scope, Vec<MVarId>)>> {
     with_mvar_context_v(v, goal, |v| {
-        let user_name = {
-            let lctx = meta_v(v).lctx().clone();
-            crate::data::vocab::local_context::user_name(
-                &crate::data::vocab::local_context::get_bang(lctx, jp.clone()),
-            )
-        };
+        // `(← jp.getUserName)` runs before the condition that it stands in: it throws where there's no such variable.
+        let user_name =
+            crate::meta::meta_basic::exports::fvar_id_get_user_name(meta_v(v), jp.clone())?;
         if !(v.ctx().use_jp()
             && crate::tactic_do::do_::vc_gen::basic::is_jp(&user_name)
             && matches!(val.view(), ExprView::Lam { .. }))
@@ -260,7 +254,7 @@ pub fn register_join_point(
                     // `entails prog`: `∀ xs ss, ?H xs ss → ⊤ ⊑ wp⟦prog⟧ post eposts ss`.
                     let entails = |v: &mut VCGenM<'_>, prog: Expr| -> MetaResult<Expr> {
                         let mut args: Vec<Expr> = info.args().iter().cloned().collect();
-                        args[7] = prog;
+                        crate::data::panic::set_elem(&mut args, 7, prog);
                         let wp0 =
                             mk_app_n_s(sym_v(v), info.head().clone(), &LArray::from_vec(args))?;
                         let wp = mk_app_n_s(sym_v(v), wp0, &LArray::from_vec(ss2.clone()))?;
@@ -433,18 +427,12 @@ pub fn wp_jump_q(
 fn jump_locals(m: &mut MetaM<'_>, jp: &JoinPoint, jump: &Jump) -> MetaResult<Vec<LocalDecl>> {
     use crate::data::vocab::local_context as lc;
     let lctx = m.get_mvar_decl(jump.proof())?.lctx().clone();
-    let spec_fvar = match jp.spec().view() {
-        ExprView::Fvar { fvar_id } => fvar_id.clone(),
-        _ => unreachable!(),
-    };
-    let start = lc::index(&lc::get_bang(lctx.clone(), spec_fvar))
-        .to_small()
-        .unwrap_or(usize::MAX)
-        + 1;
+    let spec_fvar = crate::data::vocab::expr::fvar_id_bang(jp.spec());
+    let start = lc::index(&lc::get_bang(lctx.clone(), spec_fvar)).add(&Nat::small(1));
     let decls = crate::data::data::persistent_array::to_array(lctx.decls());
     Ok(decls
         .iter()
-        .skip(start)
+        .skip(start.saturating_usize())
         .filter_map(|d| d.get().cloned())
         .filter(|d| !(lc::is_implementation_detail(d) && lc::value_q(d, false).get().is_none()))
         .collect())
@@ -463,11 +451,10 @@ fn bind_local(v: &mut VCGenM<'_>, d: &LocalDecl, phi: Expr) -> MetaResult<Expr> 
     let lam = calls::mk_lambda_fvars(meta_v(v), &[x], phi)?;
     let ty = decl_type(d);
     let ty_ty = crate::sym::infer_type::infer_type(sym_v(v), ty.clone())?;
-    let ExprView::Lam { body, .. } = lam.view() else {
-        unreachable!()
-    };
+    let body = crate::data::vocab::expr::binding_body_bang(&lam);
     // A conjunct needs no instantiation in its proof, where each `∃` copies the rest.
-    if crate::data::vocab::expr::is_prop(&ty_ty) && !crate::data::vocab::expr::has_loose_bvars(body)
+    if crate::data::vocab::expr::is_prop(&ty_ty)
+        && !crate::data::vocab::expr::has_loose_bvars(&body)
     {
         return Ok(crate::data::vocab::expr3::mk_and(ty, body.clone()));
     }
@@ -735,10 +722,7 @@ fn common_arg_q(
     let Some(d) = lc::find_q(decl0.lctx().clone(), fvar_id).get().cloned() else {
         return Ok(None);
     };
-    let spec_fvar = match jp.spec().view() {
-        ExprView::Fvar { fvar_id } => fvar_id.clone(),
-        _ => unreachable!(),
-    };
+    let spec_fvar = crate::data::vocab::expr::fvar_id_bang(jp.spec());
     let spec_index = lc::index(&lc::get_bang(decl0.lctx().clone(), spec_fvar));
     Ok(if lc::index(&d) <= spec_index {
         Some(a)
