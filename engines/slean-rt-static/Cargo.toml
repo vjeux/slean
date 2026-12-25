@@ -7,6 +7,7 @@ license.workspace = true
 repository.workspace = true
 
 [lib]
+doctest = false
 # A crate of its own, so that slean-rt stays an rlib: a `staticlib` needs every dependency
 # codegen'd, which kept cargo from starting slean-rt's dependents on lean-types' metadata (spec 004
 # FR28).

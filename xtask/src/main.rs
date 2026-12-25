@@ -378,6 +378,8 @@ fn main() {
     if let Some((tool, kit, platform)) = kit::started_as() {
         kit::tool_main(tool, &kit, platform);
     }
+    // spec 004 FR74: started by cargo as the `rustdoc` of the crates' examples.
+    tcb::if_started_as_rustdoc();
     // The oracle's exec helper (a child applying a stack limit or a private /etc/hosts before
     // running its program): first, while this process has one thread.
     slean_oracle::process::exec_helper_if_requested();

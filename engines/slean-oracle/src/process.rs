@@ -1072,9 +1072,6 @@ pub fn tail(path: &Path, n: usize) -> String {
 mod tests {
     use super::*;
 
-    /// Tests that run processes hold this lock: the run-wide deadline is global.
-    static PROCESS_TESTS: Mutex<()> = Mutex::new(());
-
     /// spec 040 FR57: the memory limit is 16 GiB unless `SLEAN_ORACLE_MAX_RSS_GB` names another
     /// positive number, and a program's resident set is read from `/proc/<pid>/status`.
     #[test]
@@ -1099,7 +1096,6 @@ mod tests {
         {
             return;
         }
-        let _l = PROCESS_TESTS.lock().unwrap_or_else(|e| e.into_inner());
         let dir = std::env::temp_dir().join(format!("slean-oracle-stacks-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let stacks = dir.join(TIMEOUT_STACKS_FILE);
@@ -1176,48 +1172,53 @@ mod tests {
         if !cfg!(target_os = "linux") {
             return;
         }
-        let _l = PROCESS_TESTS.lock().unwrap_or_else(|e| e.into_inner());
         let dir = std::env::temp_dir().join(format!("slean-oracle-stall-{}", std::process::id()));
-        std::fs::create_dir_all(&dir).unwrap();
-        let stacks = dir.join(TIMEOUT_STACKS_FILE);
-        let _ = std::fs::remove_file(&stacks);
-        let sh = |script: &str, timeout_s: u64| {
+        let _ = std::fs::remove_dir_all(&dir);
+        // (each run in a directory of its own, all of them at once)
+        let ends = |name: &str, script: &str, timeout_s: u64, checked: bool| {
+            let dir = dir.join(name);
+            std::fs::create_dir_all(&dir).unwrap();
             let mut spec = Spec::new("sh", &dir)
                 .args(["-c", script])
                 .timeout(Duration::from_secs(timeout_s));
             spec.stall_after = Duration::from_secs(3);
-            spec
+            let log = dir.join("log");
+            match checked {
+                true => run_checked(&spec, &log, "a setup step").unwrap(),
+                false => run(&spec, &log).unwrap(),
+            }
         };
-        let log = dir.join("log");
         // A monitor that wakes twice a second, like Lake's, beside threads that wait for each other.
         let monitored = "while :; do sleep 0.5; done & sleep 60";
-        for still in ["sleep 60", monitored] {
-            let o = run(&sh(still, 30), &log).unwrap();
-            assert_eq!(o.exit, Exit::Deadlock, "{still}");
-        }
-        let o = run(&sh("sleep 60", 30), &log).unwrap();
-        assert_eq!(o.exit, Exit::Deadlock);
-        assert!(o.usage.wall_s < 15.0, "{}", o.usage.wall_s);
-        if Command::new("eu-stack").arg("--version").output().is_ok() {
-            let text = std::fs::read_to_string(&stacks).unwrap_or_default();
-            assert!(text.contains("sleep"), "{text}");
-        }
-        assert_eq!(
-            run(&sh("while :; do :; done", 8), &log).unwrap().exit,
-            Exit::Timeout
-        );
-        assert_eq!(
-            run(&sh("while :; do echo x; sleep 1; done", 8), &log)
-                .unwrap()
-                .exit,
-            Exit::Timeout
-        );
-        assert_eq!(
-            run_checked(&sh("sleep 6", 30), &log, "a setup step")
-                .unwrap()
-                .exit,
-            Exit::Code(0)
-        );
+        std::thread::scope(|s| {
+            s.spawn(|| {
+                let o = ends("still", "sleep 60", 30, false);
+                assert_eq!(o.exit, Exit::Deadlock);
+                assert!(o.usage.wall_s < 15.0, "{}", o.usage.wall_s);
+                if Command::new("eu-stack").arg("--version").output().is_ok() {
+                    let stacks = dir.join("still").join(TIMEOUT_STACKS_FILE);
+                    let text = std::fs::read_to_string(stacks).unwrap_or_default();
+                    assert!(text.contains("sleep"), "{text}");
+                }
+            });
+            for (name, script, timeout_s, checked, exit) in [
+                ("monitored", monitored, 30, false, Exit::Deadlock),
+                ("computes", "while :; do :; done", 8, false, Exit::Timeout),
+                (
+                    "writes",
+                    "while :; do echo x; sleep 1; done",
+                    8,
+                    false,
+                    Exit::Timeout,
+                ),
+                ("setup", "sleep 6", 30, true, Exit::Code(0)),
+            ] {
+                let ends = &ends;
+                s.spawn(move || {
+                    assert_eq!(ends(name, script, timeout_s, checked).exit, exit, "{name}")
+                });
+            }
+        });
         let _ = std::fs::remove_dir_all(&dir);
     }
 
@@ -1241,7 +1242,6 @@ mod tests {
     #[cfg(target_os = "linux")]
     #[test]
     fn a_run_that_waits_in_the_system_is_no_deadlock() {
-        let _l = PROCESS_TESTS.lock().unwrap_or_else(|e| e.into_inner());
         let dir = std::env::temp_dir().join(format!("slean-oracle-waits-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let pipe = dir.join("pipe");
@@ -1261,7 +1261,6 @@ mod tests {
     #[cfg(target_os = "linux")]
     #[test]
     fn a_program_past_the_memory_limit_is_killed() {
-        let _l = PROCESS_TESTS.lock().unwrap_or_else(|e| e.into_inner());
         let dir = std::env::temp_dir().join(format!("slean-oracle-mem-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         // The program itself, or a child of what is started, as under `perf stat`.
@@ -1299,7 +1298,6 @@ mod tests {
 
     #[test]
     fn exit_codes_and_timeouts() {
-        let _lock = PROCESS_TESTS.lock().unwrap_or_else(|e| e.into_inner());
         let dir = std::env::temp_dir();
         let log = dir.join(format!("slean-oracle-test-{}.log", std::process::id()));
         let o = run(&Spec::new("/usr/bin/false", &dir), &log).unwrap();
@@ -1323,7 +1321,6 @@ mod tests {
     #[cfg(target_os = "linux")]
     #[test]
     fn major_faults_and_usage_are_measured_per_child() {
-        let _lock = PROCESS_TESTS.lock().unwrap_or_else(|e| e.into_inner());
         use nix::fcntl::{PosixFadviseAdvice, posix_fadvise};
         let dir = std::env::temp_dir().join(format!("slean-oracle-faults-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
@@ -1363,7 +1360,6 @@ mod tests {
     #[cfg(unix)]
     #[test]
     fn a_run_in_which_a_process_crashed_is_not_kept() {
-        let _l = PROCESS_TESTS.lock().unwrap_or_else(|e| e.into_inner());
         let dir = std::env::temp_dir().join(format!("slean-oracle-crash-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();

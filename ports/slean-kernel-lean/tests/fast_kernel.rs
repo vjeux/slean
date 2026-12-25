@@ -449,57 +449,73 @@ fn quoted(text: &str) -> String {
 
 /// Runs `lean` on each of the `count` cases of `file`, beside the modules `beside`: with a module to write, without one, and with a
 /// snapshot to save. It has to say the lines that end as those after `-- says: ` do, and end as `-- ends: ` says, or, where it writes a
-/// module, as `-- writes: ` does.
+/// module, as `-- writes: ` does. (Each case in a directory of its own with the modules beside it, eight at once.)
 fn each_case_ends_as_it_says(file: &str, count: usize, beside: &[(&str, &str)]) {
     let Some(lean) = lean() else { return };
     let dir = std::env::temp_dir().join(format!("slean-{file}-{}", std::process::id()));
-    write_modules(&lean, &dir, beside);
+    let _ = std::fs::remove_dir_all(&dir);
     let cases = cases(file);
     assert_eq!(cases.len(), count);
+    let left = std::sync::Mutex::new(cases.into_iter().enumerate());
+    std::thread::scope(|s| {
+        for _ in 0..8 {
+            s.spawn(|| {
+                loop {
+                    let next = left.lock().unwrap().next();
+                    let Some((i, (name, text))) = next else { break };
+                    let own = dir.join(i.to_string());
+                    write_modules(&lean, &own, beside);
+                    a_case_ends_as_it_says(&lean, &own, &name, &text);
+                }
+            });
+        }
+    });
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// [`each_case_ends_as_it_says`] of one, in the directory `dir`.
+fn a_case_ends_as_it_says(lean: &std::path::Path, dir: &std::path::Path, name: &str, text: &str) {
     let of = |name: &str| dir.join(name);
     let (file, module, snapshot) = (of("Case.lean"), of("Case.olean"), of("Case.incr"));
-    for (name, text) in cases {
-        std::fs::write(&file, &text).expect("the case");
-        let said = |what: &'static str| text.lines().filter_map(move |l| l.strip_prefix(what));
-        for (writes, saves) in [(true, false), (false, false), (true, true)] {
-            for old in [&module, &snapshot] {
-                let _ = std::fs::remove_file(old);
-            }
-            let mut c = users_command(&lean);
-            c.env("SLEAN_PROOF_CACHE", "0").env("LEAN_PATH", &dir);
-            c.current_dir(&dir).arg("Case.lean");
-            if writes {
-                c.arg("-o").arg(&module);
-            }
-            if saves {
-                c.arg(format!("--incr-save={}", snapshot.display()));
-            }
-            let o = c.output().expect("run lean");
-            let out = String::from_utf8_lossy(&o.stdout) + String::from_utf8_lossy(&o.stderr);
-            let run = format!("{name}, a module written: {writes}, a snapshot saved: {saves}");
-            for says in said("-- says: ") {
-                let there = out.lines().any(|l| l.ends_with(says));
-                assert!(there, "{run}: no {says}\n{out}");
-            }
-            let left = (module.exists(), snapshot.exists());
-            for end in said("-- ends: ") {
-                let right = match end {
-                    "well" => o.status.success() && left == (writes, saves),
-                    why => !o.status.success() && out.contains(why) && left == (false, false),
-                };
-                assert!(right, "{run}: {}, left: {left:?}\n{out}", o.status);
-            }
-            // (what only a run that writes a module ends with, after it saved its snapshot)
-            for why in said("-- writes: ") {
-                let right = match writes {
-                    true => !o.status.success() && out.contains(why) && left == (false, saves),
-                    false => o.status.success(),
-                };
-                assert!(right, "{run}: {}, left: {left:?}\n{out}", o.status);
-            }
+    std::fs::write(&file, text).expect("the case");
+    let said = |what: &'static str| text.lines().filter_map(move |l| l.strip_prefix(what));
+    for (writes, saves) in [(true, false), (false, false), (true, true)] {
+        for old in [&module, &snapshot] {
+            let _ = std::fs::remove_file(old);
+        }
+        let mut c = users_command(lean);
+        c.env("SLEAN_PROOF_CACHE", "0").env("LEAN_PATH", dir);
+        c.current_dir(dir).arg("Case.lean");
+        if writes {
+            c.arg("-o").arg(&module);
+        }
+        if saves {
+            c.arg(format!("--incr-save={}", snapshot.display()));
+        }
+        let o = c.output().expect("run lean");
+        let out = String::from_utf8_lossy(&o.stdout) + String::from_utf8_lossy(&o.stderr);
+        let run = format!("{name}, a module written: {writes}, a snapshot saved: {saves}");
+        for says in said("-- says: ") {
+            let there = out.lines().any(|l| l.ends_with(says));
+            assert!(there, "{run}: no {says}\n{out}");
+        }
+        let left = (module.exists(), snapshot.exists());
+        for end in said("-- ends: ") {
+            let right = match end {
+                "well" => o.status.success() && left == (writes, saves),
+                why => !o.status.success() && out.contains(why) && left == (false, false),
+            };
+            assert!(right, "{run}: {}, left: {left:?}\n{out}", o.status);
+        }
+        // (what only a run that writes a module ends with, after it saved its snapshot)
+        for why in said("-- writes: ") {
+            let right = match writes {
+                true => !o.status.success() && out.contains(why) && left == (false, saves),
+                false => o.status.success(),
+            };
+            assert!(right, "{run}: {}, left: {left:?}\n{out}", o.status);
         }
     }
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// spec 014 FR103: whoever imports a module is told which constants nobody checked, in what the module says of axioms: by slean, and by

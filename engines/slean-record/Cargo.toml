@@ -6,6 +6,9 @@ edition.workspace = true
 license.workspace = true
 repository.workspace = true
 
+[lib]
+doctest = false
+
 [dependencies]
 # Recording's in-memory digests (`mem_fp`, spec 031 FR90): XXH3, faster than BLAKE3 on short inputs.
 slean-base = { path = "../slean-base" }
