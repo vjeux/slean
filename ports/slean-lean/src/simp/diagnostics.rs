@@ -120,7 +120,7 @@ fn mk_theorems_with_bad_key_summary(
     m: &mut MetaM<'_>,
     thms: &PersistentArray<SimpTheorem>,
 ) -> R<DiagSummary> {
-    if slean_rt::containers::PersistentArrayExt::size(thms) == 0 {
+    if slean_rt::containers::PersistentArrayExt::size(thms).is_zero() {
         return Ok(crate::lean_globals::lean::meta::diagnostics::DEFAULT
             .get()
             .clone());

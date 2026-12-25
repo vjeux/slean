@@ -274,9 +274,7 @@ pub fn mk_var(m: &mut ACM<'_>, e: Expr) -> Res<Nat> {
     if let Some(v) = var_map.find(&ExprPtr::mk(e.clone())) {
         return Ok(v.clone());
     }
-    let var = Nat::small(PersistentArrayExt::size(PersistentArray::<Expr>::cast_ref(
-        s.vars(),
-    )));
+    let var = PersistentArrayExt::size(PersistentArray::<Expr>::cast_ref(s.vars())).clone();
     let (e2, var2) = (e.clone(), var.clone());
     modify_struct_with(m, move |s| {
         let vars = PersistentArray::<Expr>::cast_ref(s.vars())

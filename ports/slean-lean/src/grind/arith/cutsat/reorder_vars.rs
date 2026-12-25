@@ -94,7 +94,7 @@ fn update_dvd(infos: &mut [Info], a: Nat, x: &Nat) {
 
 fn collect_var_info(g: &mut GoalM<'_>) -> Res<Vec<Info>> {
     let s = get(g)?;
-    let n = PersistentArrayExt::size(vars(&s));
+    let n = PersistentArrayExt::size(vars(&s)).saturating_usize();
     let mut infos = vec![Info::default(); n];
     let lowers = PersistentArray::<PersistentArray<LeCnstr>>::cast_ref(s.lowers()).clone();
     let uppers = PersistentArray::<PersistentArray<LeCnstr>>::cast_ref(s.uppers()).clone();
@@ -312,10 +312,10 @@ fn nat_list_msg(v: &[usize]) -> lean_types::lean::message::MessageData {
 #[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.reorderVars", boxed)]
 pub fn reorder_vars(g: &mut GoalM<'_>) -> Res<()> {
     let s = get(g)?;
-    if PersistentArrayExt::size(vars(&s)) == 0 {
+    if PersistentArrayExt::size(vars(&s)).is_zero() {
         return Ok(());
     }
-    if PersistentArrayExt::size(PersistentArray::<Expr>::cast_ref(s.vars_prime())) != 0 {
+    if !PersistentArrayExt::size(PersistentArray::<Expr>::cast_ref(s.vars_prime())).is_zero() {
         return Ok(());
     }
     check_invariants(g)?;

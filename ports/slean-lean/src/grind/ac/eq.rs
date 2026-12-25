@@ -888,7 +888,7 @@ pub fn process_new_diseq(g: &mut GoalM<'_>, a: Expr, b: Expr) -> Res<()> {
 
 /// `isQueueEmpty` (private).
 fn is_queue_empty(m: &mut ACM<'_>) -> Res<bool> {
-    Ok(slean_rt::containers::tree_map::raw::size(&queue_obj(&get_struct(m)?)) == 0)
+    Ok(slean_rt::containers::tree_map::raw::size(&queue_obj(&get_struct(m)?)).is_zero())
 }
 
 /// `needCheck` (private).

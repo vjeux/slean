@@ -181,10 +181,7 @@ pub fn mk_anchor_syntax_from_prefix(
 /// `mkAnchorSyntax numDigits anchor` (`Anchor.lean`): the anchor's leading `numDigits` digits.
 pub fn mk_anchor_syntax(m: &mut CoreM<'_>, num_digits: &Nat, anchor: u64) -> Syntax {
     // `anchor >>> (64 - 4*numDigits.toUInt64)`: wrapping `UInt64` arithmetic, the shift modulo 64.
-    let nd = num_digits.to_u64().unwrap_or_else(|| {
-        let m64 = Nat::from_u64(u64::MAX).add(&Nat::small(1));
-        num_digits.modulo(&m64).to_u64().unwrap_or(0)
-    });
+    let nd = num_digits.low_u64();
     let shift = 64u64.wrapping_sub(nd.wrapping_mul(4)) % 64;
     mk_anchor_syntax_from_prefix(m, num_digits, anchor >> shift)
 }

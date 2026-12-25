@@ -438,7 +438,7 @@ fn persistent_arrays_are_built_as_lean_builds_them() {
         let tail = |t: &PersistentArray<Obj>| list(t.tail().iter().map(text));
         let shape = |t: &PersistentArray<Obj>| {
             let size = PersistentArrayExt::size(t);
-            let whole = size < 2000 || (size + 1) % 32 < 3;
+            let whole = size.to_u64().is_some_and(|n| n < 2000 || (n + 1) % 32 < 3);
             let trie = if whole {
                 node_shape(t.root())
             } else {
