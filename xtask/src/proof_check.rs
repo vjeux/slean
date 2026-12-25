@@ -8,13 +8,255 @@ use slean_oracle::toolchain::users_command;
 use std::path::{Path, PathBuf};
 use std::time::Instant;
 
-pub const USAGE: &str = "  proof-check [--lean BIN] [FILE...]
+pub const USAGE: &str = "  proof-check [--lean BIN] [FILE...] | --digest FILE FUNCTION
       spec 003 FR24: verify proofs/*.lean (or the given files) with BIN (default
       target/slean-toolchain/bin/lean): zero sorry/admit/custom axioms in source, zero errors or
       warnings, and every #print axioms line uses only propext, Classical.choice, and Quot.sound.
+      spec 003 FR35: and each function in a proof's table of the code (`| here | in the code | as read |`)
+      is the one that the proof was read against. `--digest` prints the row of FUNCTION (`name` or
+      `Type::name`) of FILE as it is now.
 ";
 
 const ALLOWED_AXIOMS: &[&str] = &["propext", "Classical.choice", "Quot.sound"];
+
+/// spec 003 FR35: the proofs that have no table of the code they're tied to yet. This list may only get shorter: a new proof has its table.
+const UNTIED: &[&str] = &[
+    "AbiFrameProtocol.lean",
+    "AllocPackedProtocol.lean",
+    "CompactedRegion.lean",
+    "DeclIncrCutoff.lean",
+    "IrClosureAbi.lean",
+    "IrUniquenessBounds.lean",
+    "LspSnapshotProtocol.lean",
+    "MetaArenaRollback.lean",
+    "PackFormat.lean",
+    "SessionRefcount.lean",
+    "ShareCommonThunk.lean",
+    "TaskOwnership.lean",
+    "ThreadBudget.lean",
+    "TreeMaps.lean",
+];
+
+/// One row of a proof's table of the code that it's about (spec 003 FR35): the models, the file and the function, and the first eight
+/// digits of [`fingerprint`] of that function as it was when the proof was last read against it.
+#[derive(Debug, PartialEq)]
+pub struct Tie {
+    pub models: String,
+    pub file: String,
+    /// `name`, or `Type::name` for a type's own.
+    pub function: String,
+    pub digits: String,
+}
+
+/// The rows of the table in `text`, a proof's source: lines `| models | path/to/file.rs function | 1a2b3c4d |` after a line that is
+/// `| here | in the code | as read |`, up to the first line that isn't a row.
+pub fn ties(text: &str) -> Result<Vec<Tie>, String> {
+    let mut out = Vec::new();
+    // (a table goes on to the first line that isn't one of its rows; every head opens one, however many there are)
+    let mut within = false;
+    let mut rows = 0;
+    for (n, l) in text.lines().map(str::trim).enumerate() {
+        let n = n + 1;
+        if is_head(l) {
+            if within && rows == 0 {
+                return Err(format!("line {n}: a code's table without a row before it"));
+            }
+            (within, rows) = (true, 0);
+            continue;
+        }
+        if !within {
+            continue;
+        }
+        if l.starts_with("|---") || l.starts_with("|:--") {
+            continue;
+        }
+        if !l.starts_with('|') {
+            if rows == 0 {
+                return Err(format!("line {n}: a code's table without a row"));
+            }
+            within = false;
+            continue;
+        }
+        let Some(row) = l.strip_prefix('|').and_then(|r| r.strip_suffix('|')) else {
+            return Err(format!(
+                "line {n}: a row of the code's table that doesn't end with `|`: {l}"
+            ));
+        };
+        let cells: Vec<&str> = row.split('|').map(str::trim).collect();
+        let [models, code, digits] = cells[..] else {
+            return Err(format!(
+                "line {n}: a row of the code's table has {} cells, not 3: {l}",
+                cells.len()
+            ));
+        };
+        let unquote = |s: &str| s.trim_matches('`').to_string();
+        let (file, function) = code
+            .split_once(' ')
+            .map(|(f, name)| (unquote(f), unquote(name.trim())))
+            .ok_or_else(|| format!("line {n}: no `file function` in the row: {l}"))?;
+        let digits = unquote(digits);
+        if digits.len() != 8 || !digits.bytes().all(|b| b.is_ascii_hexdigit()) {
+            return Err(format!(
+                "line {n}: not eight hexadecimal digits: `{digits}` in {l}"
+            ));
+        }
+        out.push(Tie {
+            models: unquote(models),
+            file,
+            function,
+            digits,
+        });
+        rows += 1;
+    }
+    if within && rows == 0 {
+        return Err("a code's table without a row".into());
+    }
+    Ok(out)
+}
+
+/// Whether `l` is the head of the code's table.
+fn is_head(l: &str) -> bool {
+    let cells: Vec<&str> = l.trim_matches('|').split('|').map(str::trim).collect();
+    cells == ["here", "in the code", "as read"]
+}
+
+/// The digest of the function `function` of the Rust source `text` (`name`, or `Type::name` for the one of a type's `impl`), by its
+/// tokens, documentation, comments and what's only for tests left out ([`crate::one_answer::flat`]): what a proof is read against.
+/// `None` where there is no such function, and an error where there are two.
+pub fn fingerprint(text: &str, function: &str) -> Result<Option<String>, String> {
+    use quote::ToTokens as _;
+    use syn::visit::Visit;
+    struct Find<'a> {
+        name: &'a str,
+        within: Option<&'a str>,
+        at: Vec<proc_macro2::TokenStream>,
+        here: Vec<String>,
+    }
+    impl<'a, 'b> Visit<'b> for Find<'a> {
+        fn visit_item_impl(&mut self, i: &'b syn::ItemImpl) {
+            if crate::one_answer::only_for_tests(&i.attrs) {
+                return;
+            }
+            let ty = match &*i.self_ty {
+                syn::Type::Path(p) => p.path.segments.last().map(|s| s.ident.to_string()),
+                _ => None,
+            };
+            self.here.push(ty.unwrap_or_default());
+            syn::visit::visit_item_impl(self, i);
+            self.here.pop();
+        }
+        fn visit_item_mod(&mut self, m: &'b syn::ItemMod) {
+            if !crate::one_answer::only_for_tests(&m.attrs) {
+                syn::visit::visit_item_mod(self, m);
+            }
+        }
+        fn visit_item_fn(&mut self, f: &'b syn::ItemFn) {
+            if !crate::one_answer::only_for_tests(&f.attrs)
+                && self.within.is_none()
+                && f.sig.ident == self.name
+            {
+                self.at.push(f.to_token_stream());
+            }
+        }
+        fn visit_impl_item_fn(&mut self, f: &'b syn::ImplItemFn) {
+            let of = self.here.last().map(String::as_str);
+            if !crate::one_answer::only_for_tests(&f.attrs)
+                && self.within.is_some()
+                && of == self.within
+                && f.sig.ident == self.name
+            {
+                self.at.push(f.to_token_stream());
+            }
+        }
+    }
+    let file = syn::parse_file(text).map_err(|e| format!("not Rust: {e}"))?;
+    let (within, name) = match function.rsplit_once("::") {
+        Some((ty, name)) => (Some(ty), name),
+        None => (None, function),
+    };
+    let mut find = Find {
+        name,
+        within,
+        at: Vec::new(),
+        here: Vec::new(),
+    };
+    find.visit_file(&file);
+    let code = match &find.at[..] {
+        [] => return Ok(None),
+        [one] => one.clone(),
+        _ => {
+            return Err(format!(
+                "{} functions are called `{function}`",
+                find.at.len()
+            ));
+        }
+    };
+    let mut toks = Vec::new();
+    crate::one_answer::flat(code, &mut toks);
+    let mut words = String::new();
+    for t in toks {
+        use crate::one_answer::Kind;
+        let w = match t.kind {
+            Kind::Name(n) | Kind::Literal(n) => n,
+            Kind::Mark(c) => c.to_string(),
+            Kind::Open(d) => format!("{d:?}("),
+            Kind::Close(d) => format!("){d:?}"),
+            Kind::Text(t) => format!("{t:?}"),
+            Kind::Import(path, name) => format!("use {path} as {name}"),
+        };
+        words.push_str(&w);
+        words.push(' ');
+    }
+    let digest = slean_base::hash::hex(&slean_base::hash::digest(words.as_bytes()));
+    Ok(Some(digest[..8].to_string()))
+}
+
+/// spec 003 FR35: an error for each row of `proof`'s table (its source `text`) whose function isn't there any more in the tree at
+/// `root`, or isn't what the proof was read against, with the digits that it has now; and for a proof without a table that isn't on
+/// [`UNTIED`].
+pub fn check_ties(root: &Path, proof: &Path, text: &str) -> Result<usize, String> {
+    let name = proof
+        .file_name()
+        .and_then(|n| n.to_str())
+        .unwrap_or_default();
+    let ties = ties(text).map_err(|e| format!("{}: {e}", proof.display()))?;
+    if ties.is_empty() {
+        return match UNTIED.contains(&name) {
+            true => Ok(0),
+            false => Err(format!(
+                "{}: no table of the code that it's about (`| here | in the code | as read |`, spec 003 FR35)",
+                proof.display()
+            )),
+        };
+    }
+    if UNTIED.contains(&name) {
+        return Err(format!(
+            "{}: has its table now: take it off `UNTIED` in xtask/src/proof_check.rs",
+            proof.display()
+        ));
+    }
+    let mut wrong = Vec::new();
+    for t in &ties {
+        let path = root.join(&t.file);
+        let Ok(source) = std::fs::read_to_string(&path) else {
+            wrong.push(format!("{} {}: there is no such file", t.file, t.function));
+            continue;
+        };
+        match fingerprint(&source, &t.function) {
+            Ok(Some(d)) if d == t.digits => {}
+            Ok(Some(d)) => wrong.push(format!(
+                "{} {} ({}) is another than the proof was read against: it's `{d}` now, the table says `{}`; read the proof against it, then write `{d}`",
+                t.file, t.function, t.models, t.digits
+            )),
+            Ok(None) => wrong.push(format!("{} {}: there is no such function", t.file, t.function)),
+            Err(e) => wrong.push(format!("{} {}: {e}", t.file, t.function)),
+        }
+    }
+    match wrong.is_empty() {
+        true => Ok(ties.len()),
+        false => Err(format!("{}:\n  {}", proof.display(), wrong.join("\n  "))),
+    }
+}
 
 /// Static source check (spec 003 FR24): refuses any live `sorry`, `admit`, or `axiom` declaration
 /// outside comments and strings.
@@ -115,6 +357,7 @@ pub fn proof_files(root: &Path) -> Result<Vec<PathBuf>, String> {
 fn check_one(lean: &Path, file: &Path) -> Result<(usize, f64), String> {
     let text = std::fs::read_to_string(file).map_err(|e| format!("{}: {e}", file.display()))?;
     check_source_clean(&text).map_err(|e| format!("{}: {e}", file.display()))?;
+    check_ties(&crate::util::repo_root(), file, &text)?;
     let t0 = Instant::now();
     let out = users_command(lean)
         .arg(file)
@@ -143,6 +386,16 @@ pub fn run_cmd(mut args: impl Iterator<Item = String>) -> Result<(), String> {
     while let Some(a) = args.next() {
         match a.as_str() {
             "--lean" => lean = PathBuf::from(args.next().ok_or("--lean: a path")?),
+            "--digest" => {
+                let file = args.next().ok_or("--digest: a file and a function")?;
+                let function = args.next().ok_or("--digest: a file and a function")?;
+                let text = std::fs::read_to_string(root.join(&file))
+                    .map_err(|e| format!("{file}: {e}"))?;
+                let digits = fingerprint(&text, &function)?
+                    .ok_or_else(|| format!("{file}: no function `{function}`"))?;
+                println!("| | `{file}` `{function}` | `{digits}` |");
+                return Ok(());
+            }
             other if other.starts_with('-') => {
                 return Err(format!("proof-check: unknown argument {other}\n{USAGE}"));
             }
@@ -175,10 +428,15 @@ pub fn run_cmd(mut args: impl Iterator<Item = String>) -> Result<(), String> {
 /// and also run `slean` over every proof file whenever `target/slean-toolchain/bin/lean` exists. What did
 /// not run and why, when it doesn't.
 pub fn pre_push(root: &Path, changed: &[&str]) -> Result<Option<String>, String> {
+    let files = proof_files(root)?;
+    // spec 003 FR35: a change of the code that a proof is about makes it red, whatever else the push touches
+    for file in &files {
+        let text = std::fs::read_to_string(file).map_err(|e| format!("{}: {e}", file.display()))?;
+        check_ties(root, file, &text)?;
+    }
     if !changed.iter().any(|f| f.starts_with("proofs/")) {
         return Ok(None);
     }
-    let files = proof_files(root)?;
     for file in &files {
         let text = std::fs::read_to_string(file).map_err(|e| format!("{}: {e}", file.display()))?;
         check_source_clean(&text).map_err(|e| format!("{}: {e}", file.display()))?;
@@ -206,6 +464,112 @@ pub fn pre_push(root: &Path, changed: &[&str]) -> Result<Option<String>, String>
 mod tests {
     use super::*;
 
+    /// spec 003 FR35: the proofs without a table are proofs of the tree, so that the list only gets shorter: one that's gone leaves it.
+    #[test]
+    fn the_proofs_without_a_table_are_there() {
+        let files = proof_files(&crate::util::repo_root()).unwrap();
+        let names: Vec<String> = files
+            .iter()
+            .map(|f| f.file_name().unwrap().to_string_lossy().into_owned())
+            .collect();
+        for n in UNTIED {
+            assert!(
+                names.iter().any(|m| m == n),
+                "{n} is on `UNTIED` and isn't in proofs/"
+            );
+        }
+    }
+
+    /// spec 003 FR35: a proof's table of the code that it's about holds each function to the digits that the proof was read against: the
+    /// same function with other comments and documentation keeps them; another body, one gone, a file gone, and a second function of the
+    /// name are each an error that says so, with the digits of now where there are some.
+    #[test]
+    fn a_proof_is_read_against_the_code_by_its_table() {
+        let dir = std::env::temp_dir().join(format!("proof-ties-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(dir.join("src")).unwrap();
+        // a free `step`, one of `S`'s and one of `T`'s, and in `S`'s impl and in a module of tests a `step` that's only there for tests
+        let code = "/// Doc.\nfn step(x: u32) -> u32 {\n    // a comment\n    x + 1\n}\nstruct S;\nimpl S {\n    fn step(&self) -> u32 { 2 }\n    #[cfg(test)]\n    fn step(&self) -> u32 { 9 }\n}\nstruct T;\nimpl T {\n    fn step(&self) -> u32 { 3 }\n}\n#[cfg(test)]\nfn step() -> u32 { 7 }\n#[cfg(test)]\nmod tests {\n    fn step() {}\n}\n";
+        std::fs::write(dir.join("src/a.rs"), code).unwrap();
+        let free = fingerprint(code, "step").unwrap().unwrap();
+        let own = fingerprint(code, "S::step").unwrap().unwrap();
+        let other = fingerprint(code, "T::step").unwrap().unwrap();
+        assert!(free != own && own != other && free != other);
+        let other_words = code
+            .replace("/// Doc.", "/// Other words.")
+            .replace("// a comment", "// another");
+        assert_eq!(fingerprint(&other_words, "step").unwrap().unwrap(), free);
+        let proof = |digits: &str, what: &str| {
+            format!(
+                "/-!\n| here | in the code | as read |\n|---|---|---|\n| `step` | `src/a.rs` `{what}` | `{digits}` |\n-/\ntheorem t : True := trivial\n"
+            )
+        };
+        let p = dir.join("Mine.lean");
+        assert_eq!(check_ties(&dir, &p, &proof(&free, "step")), Ok(1));
+        assert_eq!(check_ties(&dir, &p, &proof(&own, "S::step")), Ok(1));
+        // a row without its last bar, and rows after a blank line, are not left out: an error, and the second table is asked too
+        let two = |second: &str| {
+            format!(
+                "{}| here | in the code | as read |\n|---|---|---|\n{second}\n",
+                proof(&free, "step")
+            )
+        };
+        let row = |digits: &str| format!("| `S` | `src/a.rs` `S::step` | `{digits}` |");
+        assert_eq!(check_ties(&dir, &p, &two(&row(&own))), Ok(2));
+        let e = check_ties(&dir, &p, &two(&row("00000000"))).unwrap_err();
+        assert!(e.contains(&format!("it's `{own}` now")), "{e}");
+        let open = proof(&free, "step").replace(&format!("`{free}` |"), &format!("`{free}`"));
+        assert!(
+            check_ties(&dir, &p, &open)
+                .unwrap_err()
+                .contains("doesn't end with `|`")
+        );
+        let head_alone =
+            "| here | in the code | as read |\n|---|---|---|\n\ntheorem t : True := trivial\n";
+        assert!(
+            check_ties(&dir, &p, head_alone)
+                .unwrap_err()
+                .contains("without a row")
+        );
+        let e = check_ties(&dir, &p, &proof("00000000", "step")).unwrap_err();
+        assert!(e.contains(&format!("it's `{free}` now")), "{e}");
+        std::fs::write(dir.join("src/a.rs"), code.replace("x + 1", "x + 2")).unwrap();
+        let e = check_ties(&dir, &p, &proof(&free, "step")).unwrap_err();
+        assert!(
+            e.contains("is another than the proof was read against"),
+            "{e}"
+        );
+        assert!(
+            check_ties(&dir, &p, &proof(&free, "gone"))
+                .unwrap_err()
+                .contains("no such function")
+        );
+        let e = check_ties(
+            &dir,
+            &p,
+            &proof(&free, "step").replace("src/a.rs", "src/b.rs"),
+        )
+        .unwrap_err();
+        assert!(e.contains("no such file"), "{e}");
+        std::fs::write(dir.join("src/a.rs"), format!("{code}fn step() {{}}\n")).unwrap();
+        assert!(
+            check_ties(&dir, &p, &proof(&free, "step"))
+                .unwrap_err()
+                .contains("2 functions")
+        );
+        // a proof without a table: right only on the list, which it leaves when it has one
+        let untied = "theorem t : True := trivial\n";
+        assert!(
+            check_ties(&dir, &p, untied)
+                .unwrap_err()
+                .contains("no table")
+        );
+        assert_eq!(check_ties(&dir, &dir.join("TreeMaps.lean"), untied), Ok(0));
+        let e = check_ties(&dir, &dir.join("TreeMaps.lean"), &proof(&free, "step")).unwrap_err();
+        assert!(e.contains("take it off `UNTIED`"), "{e}");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
     /// spec 003 FR24: static proof scan accepts clean Lean 4 proofs (even with comments mentioning
     /// `sorry`) and rejects live `sorry`, `admit`, and custom `axiom` declarations.
     #[test]
@@ -227,21 +591,23 @@ mod tests {
     /// `Quot.sound`) and rejects `sorryAx`, custom axioms, warnings, errors, and empty reports.
     #[test]
     fn axiom_check_accepts_standard_axioms_and_rejects_sorry_or_custom() {
-        let ok = "'AllocProtocol.no_page_uaf' depends on axioms: [propext, Classical.choice, Quot.sound]\n\
+        let ok = "'AllocPackedProtocol.packed_no_page_uaf' depends on axioms: [propext, Classical.choice, Quot.sound]\n\
                   'AllocPackedProtocol.bug_packed_without_claim_guard_cross_heap' depends on axioms: [propext,\n\
                    Classical.choice,\n\
                    Quot.sound]\n\
-                  'AllocProtocol.blockAddr_aligned' depends on axioms: [propext]\n";
+                  'AllocPackedProtocol.SizeClasses.blockAddr_aligned' depends on axioms: [propext]\n";
         assert_eq!(check_axioms_output(ok), Ok(3));
 
-        let with_sorry = "'AllocProtocol.no_page_uaf' depends on axioms: [propext, sorryAx]\n";
+        let with_sorry =
+            "'AllocPackedProtocol.packed_no_page_uaf' depends on axioms: [propext, sorryAx]\n";
         assert!(check_axioms_output(with_sorry).is_err());
 
-        let with_custom = "'AllocProtocol.no_page_uaf' depends on axioms: [propext, MyAxiom]\n";
+        let with_custom =
+            "'AllocPackedProtocol.packed_no_page_uaf' depends on axioms: [propext, MyAxiom]\n";
         assert!(check_axioms_output(with_custom).is_err());
 
-        let with_warning = "proofs/AllocProtocol.lean:1:1: warning: declaration uses `sorry`\n\
-                            'AllocProtocol.no_page_uaf' depends on axioms: [propext]\n";
+        let with_warning = "proofs/AllocPackedProtocol.lean:1:1: warning: declaration uses `sorry`\n\
+                            'AllocPackedProtocol.packed_no_page_uaf' depends on axioms: [propext]\n";
         assert!(check_axioms_output(with_warning).is_err());
 
         assert!(check_axioms_output("").is_err());

@@ -385,7 +385,7 @@ fn elab_axiom_body(
     use lean_types::monad::TermFamily;
     let scope_level_names = crate::elab::term::term_elab_m::get_level_names(m)?;
     let curr_ns = m.inner().inner().ctx().to_cold().curr_namespace().clone();
-    let r = crate::elab::decl_modifiers::expand_decl_id(
+    let r = crate::elab::term::elab_term::expand_decl_id(
         m,
         curr_ns,
         scope_level_names.clone(),

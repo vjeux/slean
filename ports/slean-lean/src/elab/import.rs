@@ -1107,9 +1107,7 @@ impl ReadNow {
 pub(crate) fn module_files(env: &LeanEnvironment) -> Vec<Option<ReadFrom>> {
     let read = |(path, root, pack): (String, usize, _)| match pack {
         Some(id) => Some(ReadFrom::Pack(id)),
-        None => Some(ReadFrom::File(
-            slean_olean_abi::reader::identity_of(&path, root)??.0,
-        )),
+        None => slean_olean_abi::reader::file_of(&path, root).map(ReadFrom::File),
     };
     regions_of(env).into_iter().map(read).collect()
 }
@@ -1181,8 +1179,8 @@ impl FilesRead {
         if was.is_some() || pack.is_some() {
             return *was == pack;
         }
-        let read = slean_olean_abi::reader::identity_of(path, *root).flatten();
-        read.is_some_and(|(id, _)| slean_base::file::FileId::at(file, true) == Some(id))
+        let read = slean_olean_abi::reader::file_of(path, *root);
+        read.is_some() && slean_base::file::FileId::at(file, true) == read
     }
 }
 

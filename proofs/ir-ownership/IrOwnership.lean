@@ -33,7 +33,8 @@ inductive Arg where
 inductive Expr where
   | ctor (c : Ctor) (ys : List Arg)
   | reset (n x : Nat)
-  | reuse (x : Nat) (tag : Nat) (c : Ctor) (ys : List Arg)
+  /-- `left`: whether the cell is there for certain, and the fields that are left in it as they are. -/
+  | reuse (x : Nat) (tag : Nat) (c : Ctor) (left : Option (Nat × List Nat)) (ys : List Arg)
   | proj (i x : Nat)
   | uproj (i x : Nat)
   | sproj (n o x : Nat)
@@ -53,6 +54,8 @@ structure Param where
   ty : String
   /-- Borrowed, and promised to be left untouched. -/
   untouched : Bool := false
+  /-- Taken over, and held once: its one reference is given with it. -/
+  held : Bool := false
   deriving BEq, Repr, Inhabited
 
 mutual
@@ -81,23 +84,10 @@ end
 instance : Inhabited Body := ⟨.mk [] .unreachable⟩
 
 inductive Callee where
-  | code (ps : List Param) (ret : String) (value : Option Ctor)
+  /-- `held`: it returns what it returns held once. -/
+  | code (ps : List Param) (ret : String) (held : Bool) (value : Option Ctor)
   | extern (ps : List Param) (ret : String) (sym : String)
   | unknown
-  deriving Inhabited
-
-/-- What a pass claims of an argument or a result: whether the one reference to it is the function's (or
-the one of its fields), by constructor tag. -/
-structure Claim where
-  shallow : Bool
-  tags : Nat
-  fields : List Nat
-  deriving BEq, Hashable, Repr, Inhabited
-
-/-- The claims on a function: its arguments', its result's. -/
-structure Claims where
-  args : List Claim
-  ret : Claim
   deriving Inhabited
 
 structure Fn where
@@ -105,6 +95,8 @@ structure Fn where
   name : String
   params : List Param
   ret : String
+  /-- It promises to return its result held once. -/
+  retHeld : Bool
   singleThreaded : Bool
   stack : List Nat
   /-- The calls lowered to a jump that ends the frame. -/
@@ -118,8 +110,6 @@ structure Fn where
   body : Body
   /-- The arguments that are types or proofs in the function this one wraps: tagged scalars. -/
   erased : List Nat := []
-  /-- The claims on it and on its callees, by name. -/
-  claims : List (String × Claims) := []
   deriving Inhabited
 
 /-! ## Reading a line, and writing it back -/
@@ -156,16 +146,27 @@ def pArg : P Arg := do
 
 def pCtor : P Ctor := return ⟨← tok, ← nat, ← nat, ← nat, ← nat⟩
 
+/-- Whether `s` comes next, which is read then. -/
+def opt (s : String) : P Bool := do
+  if (← get).head? != some s then return false
+  discard tok
+  return true
+
 def pParam : P Param := do
   let x ← nat
   let b ← tok
-  return ⟨x, b != "o", ← tok, b == "u"⟩
+  unless ["o", "h", "b", "u"].contains b do throw s!"unknown kind of parameter {b}"
+  return ⟨x, b == "b" || b == "u", ← tok, b == "u", b == "h"⟩
+
+/-- What a `reuse` leaves as it is, but for the tag. -/
+def pLeft : P (Option (Nat × List Nat)) := do
+  if ← opt "left" then return some (← nat, ← list nat) else return none
 
 def pExpr : P Expr := do
   match ← tok with
   | "ctor" => return .ctor (← pCtor) (← list pArg)
   | "reset" => return .reset (← nat) (← nat)
-  | "reuse" => return .reuse (← nat) (← nat) (← pCtor) (← list pArg)
+  | "reuse" => return .reuse (← nat) (← nat) (← pCtor) (← pLeft) (← list pArg)
   | "proj" => return .proj (← nat) (← nat)
   | "uproj" => return .uproj (← nat) (← nat)
   | "sproj" => return .sproj (← nat) (← nat) (← nat)
@@ -213,6 +214,7 @@ def pFn : P Fn := do
   let name ← tok
   let params ← list pParam
   let ret ← tok
+  let retHeld ← opt "held"
   expect "notes"
   let st ← bool
   let stack ← list nat
@@ -232,23 +234,17 @@ def pFn : P Fn := do
     | "code" =>
       let ps ← list pParam
       let r ← tok
+      let h ← opt "held"
       let v ← if (← bool) then some <$> pCtor else pure none
-      return (f, Callee.code ps r v)
+      return (f, Callee.code ps r h v)
     | "extern" => return (f, Callee.extern (← list pParam) (← tok) (← tok))
     | "unknown" => return (f, Callee.unknown)
     | t => throw s!"unknown kind of callee {t}"
   expect "body"
   let body ← pBody
   match ← get with
-  | [] => return ⟨path, name, params, ret, st, stack, jumps, resets, reuses, nonp, skip, regs, callees, body, [], []⟩
+  | [] => return ⟨path, name, params, ret, retHeld, st, stack, jumps, resets, reuses, nonp, skip, regs, callees, body, []⟩
   | t :: _ => throw s!"left over: {t}"
-
-def pClaim : P Claim := return { shallow := (← bool), tags := (← nat), fields := (← list nat) }
-
-def pClaims : P (String × Claims) := do
-  expect "claim"
-  let n ← tok
-  return (n, { args := (← list pClaim), ret := (← pClaim) })
 
 /-- The tokens of a value as [`pFn`] reads them, in reverse on `acc`. -/
 def wList {α} (w : α → List String → List String) (xs : List α) (acc : List String) : List String :=
@@ -261,12 +257,16 @@ def wArg : Arg → List String → List String
   | .erased, acc => "_" :: acc
 def wCtor (c : Ctor) (acc : List String) :=
   toString c.ssize :: toString c.usize :: toString c.size :: toString c.cidx :: c.name :: acc
-def wParam (p : Param) (acc : List String) := p.ty :: (if p.untouched then "u" else if p.borrow then "b" else "o") :: toString p.x :: acc
+def wParam (p : Param) (acc : List String) :=
+  p.ty :: (if p.untouched then "u" else if p.borrow then "b" else if p.held then "h" else "o") :: toString p.x :: acc
+def wHeld (h : Bool) (acc : List String) := if h then "held" :: acc else acc
 def wExpr (e : Expr) (acc : List String) : List String :=
   match e with
   | .ctor c ys => wList wArg ys (wCtor c ("ctor" :: acc))
   | .reset n x => wNat x (wNat n ("reset" :: acc))
-  | .reuse x t c ys => wList wArg ys (wCtor c (wNat t (wNat x ("reuse" :: acc))))
+  | .reuse x t c l ys => wList wArg ys (match l with
+      | some (cell, fs) => wList wNat fs (wNat cell ("left" :: wCtor c (wNat t (wNat x ("reuse" :: acc)))))
+      | none => wCtor c (wNat t (wNat x ("reuse" :: acc))))
   | .proj i x => wNat x (wNat i ("proj" :: acc))
   | .uproj i x => wNat x (wNat i ("uproj" :: acc))
   | .sproj n o x => wNat x (wNat o (wNat n ("sproj" :: acc)))
@@ -305,16 +305,16 @@ partial def wBody (b : Body) (acc : List String) : List String :=
     | .unreachable => "unreachable" :: acc
 end
 def wFn (f : Fn) : List String :=
-  let acc := wList wNat f.jumps (wList wNat f.stack (wBool f.singleThreaded ("notes" :: f.ret ::
-    wList wParam f.params (f.name :: f.path :: ["fn"]))))
+  let acc := wList wNat f.jumps (wList wNat f.stack (wBool f.singleThreaded ("notes" :: wHeld f.retHeld (f.ret ::
+    wList wParam f.params (f.name :: f.path :: ["fn"])))))
   let acc := wList wNat f.nonPersistent (wList wNat f.branchlessReuses (wList wNat f.branchlessResets acc))
   let acc := wList (fun (x, m) acc => wNat m (wNat x acc)) f.skipFields acc
   let acc := match f.registers with
     | none => "whole" :: acc
     | some cs => wList wCtor cs ("registers" :: acc)
   let acc := wList (fun (n, c) acc => match c with
-    | .code ps r v =>
-      let acc := r :: wList wParam ps ("code" :: n :: acc)
+    | .code ps r h v =>
+      let acc := wHeld h (r :: wList wParam ps ("code" :: n :: acc))
       match v with
       | none => "0" :: acc
       | some c => wCtor c ("1" :: acc)
@@ -355,11 +355,9 @@ structure Obj where
   /-- A tagged scalar after all. -/
   immediate : Bool := false
   /-- The one reference to it is the function's, and it holds the references in its known fields
-  apart from the object's (`slots`). -/
+  apart from the object's (`slots`); or it is a tagged scalar, where neither its constructor nor a field is known. -/
   opened : Bool := false
   ctor : Option Ctor := none
-  /-- What is claimed of it, when it was given to the function unique. -/
-  claim : Option Claim := none
   /-- The known fields. -/
   slots : List (Nat × Val) := []
   deriving BEq, Hashable, Repr, Inhabited
@@ -471,28 +469,6 @@ def consume (x : Nat) (v : Val) (how : String) : M Unit := do
     let o ← obj s
     setObj s { o with own := o.own - 1 }
 
-def bit (n k : Nat) : Bool := (n >>> k) % 2 == 1
-
-/-- Whether an object of constructor `c`, if known, is claimed to be unique. -/
-def Claim.unique (f : Claim) (c : Option Ctor) : Bool :=
-  f.shallow || match c with
-    | some c => bit f.tags c.cidx
-    | none => f.tags == 2 ^ 64 - 1
-
-/-- What is claimed of field `k` of a unique object of constructor `c`: nothing past tag 7. -/
-def Claim.field (f : Claim) (c : Option Ctor) (k : Nat) : Option Claim := do
-  let c ← c
-  let m ← f.fields[c.cidx]?
-  if bit m k then some { f with shallow := f.tags == 2 ^ 64 - 1 } else none
-
-/-- Whether what `f` claims gives what `g` does. -/
-def Claim.covers (f g : Claim) : Bool :=
-  let within (a b : Nat) := a ||| b == b
-  (!g.shallow || f.shallow) && within g.tags f.tags &&
-    g.fields.zipIdx.all fun (m, i) => within m (f.fields.getD i 0)
-
-def Claim.isNone (f : Claim) : Bool := !f.shallow && f.tags == 0
-
 def isObjTy (t : String) : Bool := t == "obj" || t == "tobj"
 
 /-- The value a call or a read gives a variable of type `t`: a new object the function owns. -/
@@ -531,35 +507,21 @@ def argVal : Arg → M (Nat × Val)
   | .erased => return (0, .imm none)
   | .var x => return (x, ← getVar x)
 
-/-- Requires what `f` claims of `v`, held by `x`, given `how`. -/
-def satisfyIn : Nat → Nat → Val → Claim → String → M Unit
-  | 0, x, _, _, _ => unsupported s!"x_{x} is nested too deep"
-  | fuel + 1, x, v, f, how => do
-    let .ref s := v | return
-    let o ← obj s
-    if o.immediate || f.isNone then return
-    if o.claim.any (·.covers f) && o.slots.isEmpty then return
-    if o.persistent then
-      if f.unique o.ctor then no s!"x_{x}, a constant, is claimed to be unique, {how}"
-      return
-    unless o.opened do no s!"x_{x} is claimed to be unique, {how}, and something else may hold it"
-    let some c := o.ctor | no s!"x_{x} is claimed to be unique, {how}, and its fields are not known"
-    for k in List.range c.size do
-      if let some g := f.field (some c) k then
-        match lookup k o.slots with
-        | some w => satisfyIn fuel x w g s!"{how} (field {k})"
-        | none => unless (o.claim.bind (·.field (some c) k)).any (·.covers g) do
-            no s!"field {k} of x_{x} is claimed to be unique, {how}, and something else may hold it"
-
-def satisfy (x : Nat) (v : Val) (f : Claim) (how : String) : M Unit := do
-  satisfyIn ((← get).objs.length + 1) x v f how
+/-- Requires that `v`, which `x` holds and which is `how`, is held once: a tagged scalar, or an object whose one reference
+the function holds. -/
+def heldOnce (x : Nat) (v : Val) (how : String) : M Unit := do
+  let is ← match v with
+    | .imm _ => pure true
+    | .ref s => do let o ← obj s; pure (o.immediate || o.opened)
+    | _ => pure false
+  unless is do no s!"x_{x} is {how} to be held once, and something else may hold it"
 
 /-- A call of `f` with `args`; `last`: a jump that ends the frame. -/
 def call (fn : Fn) (f : String) (args : List Arg) (t : String) (last : Bool) : M Val := do
   let some c := lookup f fn.callees | unsupported s!"no signature of {f}"
-  let (ps, sym, value) ← match c with
-    | .code ps _ v => pure (ps, "", v)
-    | .extern ps _ sym => pure (ps, sym, none)
+  let (ps, sym, value, held) ← match c with
+    | .code ps _ h v => pure (ps, "", v, h)
+    | .extern ps _ sym => pure (ps, sym, none, false)
     | .unknown => unsupported s!"no declaration of {f}"
   if args.isEmpty then
     -- (code compiled just in time reads the interpreter's own object, which is counted as any other)
@@ -585,8 +547,8 @@ def call (fn : Fn) (f : String) (args : List Arg) (t : String) (last : Bool) : M
           else
             modifyThe Log fun l => if l.noEscape.contains (f, k) then l else { l with noEscape := (f, k) :: l.noEscape }
         else unless keepsNothing.contains sym || (borrowedResult f).isSome do close x s
-  if let some cs := lookup f fn.claims then
-    for ((x, v), g) in vals.zip cs.args do satisfy x v g s!"given to {f}"
+  for ((x, v), p) in vals.zip ps do
+    if p.held then heldOnce x v s!"given to {f}"
   for ((x, v), _) in own do consume x v s!"given to {f}"
   for ((x, v), p) in vals.zip ps do
     if p.borrow then
@@ -600,11 +562,7 @@ def call (fn : Fn) (f : String) (args : List Arg) (t : String) (last : Bool) : M
     if !isObjTy t then return .imm none
     return .ref (← fresh { lenders })
   | none =>
-    match lookup f fn.claims with
-    | some cs => if isObjTy t && !cs.ret.isNone then
-        return .ref (← fresh { own := 1, opened := cs.ret.unique none, claim := some cs.ret })
-    | none => pure ()
-    owned t
+    if isObjTy t then return .ref (← fresh { own := 1, opened := held }) else return .imm none
 
 /-- A new object of constructor `c`, or the tagged scalar of one without fields. -/
 def build (fn : Fn) (x : Nat) (c : Ctor) (ys : List Arg) : M Val := do
@@ -656,7 +614,7 @@ def expr (fn : Fn) (x : Nat) (t : String) (last : Bool) : Expr → M Val
       consume y (.ref s) "reset"
       return .token n
     | _ => unsupported s!"reset of x_{y}, not an object"
-  | .reuse y _ c ys => do
+  | .reuse y _ c _ ys => do
     let v ← getVar y
     match v with
     | .token n =>
@@ -689,9 +647,7 @@ def expr (fn : Fn) (x : Nat) (t : String) (last : Bool) : Expr → M Val
           Val.ref <$> fresh (if o.persistent then { persistent := true }
             -- what a borrowed argument reaches is alive as long as it is
             else if o.outer && o.own == 0 then { outer := true }
-            else if o.opened then
-              let g := o.claim.bind (·.field o.ctor i)
-              { own := 1, claim := g, opened := g.any (·.unique none) }
+            else if o.opened then { own := 1 }
             else { lenders := [s] })
         let o ← obj s
         setObj s { o with slots := (i, v) :: o.slots }
@@ -762,7 +718,7 @@ def fvInstrs : Nat → List (Nat × List Nat) → List Instr → Term → List N
     | .vdecl x _ e :: is =>
       let acc := match e with
         | .ctor _ ys | .fap _ ys | .pap _ ys => ys.foldl (useA bound) acc
-        | .reuse y _ _ ys | .ap y ys => ys.foldl (useA bound) (use bound acc y)
+        | .reuse y _ _ _ ys | .ap y ys => ys.foldl (useA bound) (use bound acc y)
         | .reset _ y | .proj _ y | .uproj _ y | .sproj _ _ y | .box _ y | .unbox y | .isShared y =>
           use bound acc y
         | .num _ | .str _ => acc
@@ -895,7 +851,7 @@ def run (fn : Fn) : Nat → List Join → List Instr → Term → M Unit
     -- the same cell under another constructor of its size, whose name the IR does not say
     if let some s ← mayChange x then
       let o ← obj s
-      setObj s { o with ctor := o.ctor.map ({ · with cidx := k, name := "?" }), claim := none }
+      setObj s { o with ctor := o.ctor.map ({ · with cidx := k, name := "?" }) }
     run fn fuel joins rest t
   | .uset x _ y :: rest | .sset x _ _ y _ :: rest =>
     let _ ← mayChange x
@@ -964,7 +920,7 @@ def term (fn : Fn) : Nat → List Join → Term → M Unit
           unless cs.contains c do no s!"{c.name} is returned in registers laid out for others"
         | none => unless ended do unsupported s!"a constructor returned in registers is not known"
       | _ => pure ()
-    if let some cs := lookup fn.name fn.claims then satisfy x v cs.ret "returned"
+    if fn.retHeld then heldOnce x v "returned"
     if isObjTy fn.ret then consume x v "returned"
     let p ← get
     for (s, o) in p.objs do
@@ -1049,10 +1005,11 @@ def term (fn : Fn) : Nat → List Join → Term → M Unit
         | .ctor c b =>
           let skip := match o.ctor with
             | some d => d.cidx != c.cidx
-            | none => o.immediate && c.isRef
+            -- (one with a field known is an object)
+            | none => if c.isRef then o.immediate else o.opened && !o.slots.isEmpty
           unless skip do
-            if c.isRef then
-              setObj s { o with ctor := some c, opened := o.opened || (o.own == 1 && o.claim.any (·.unique (some c))) } else setObj s { o with immediate := true, own := 0, ctor := some c }
+            if c.isRef then setObj s { o with ctor := some c }
+            else setObj s { o with immediate := true, own := 0, opened := false, ctor := some c }
             runBody fn fuel joins b
         | .default b =>
           let skip := match o.ctor with
@@ -1085,11 +1042,7 @@ def check (fn : Fn) (kept : List Nat) : Verdict × Log := Id.run do
   let start : M Unit := do
     for (q, k) in fn.params.zipIdx do
       if isObjTy q.ty && !fn.erased.contains k then
-        let g := (lookup fn.name fn.claims).bind (·.args[k]?)
-        let o : Obj := if q.borrow then { outer := true, mustNotEscape := kept.contains k }
-          else match g with
-            | some g => if g.isNone then { own := 1 } else { own := 1, opened := g.unique none, claim := some g }
-            | none => { own := 1 }
+        let o : Obj := if q.borrow then { outer := true, mustNotEscape := kept.contains k } else { own := 1, opened := q.held }
         setVar q.x (.ref (← fresh o))
       else setVar q.x (.imm none)
     runBody fn maxDepth [] fn.body

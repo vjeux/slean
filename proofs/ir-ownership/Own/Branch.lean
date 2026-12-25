@@ -7,14 +7,6 @@ namespace Own
 section
 variable {P Q : Prog} {H Hv H' : Heap} {F : Nat → List V} {top : Nat} {W : Outside} {α : Nat → V} {e e' : Env} {s : Two}
 
-theorem tagOf_waits {wait v} (h : Waits α wait Hv H') : tagOf H' v = tagOf Hv v := by
-  cases v with
-  | imm n => rfl
-  | ptr a =>
-    rcases h a with ⟨h1, h2⟩ | ⟨c, fs, h1, h2, _⟩
-    · simp only [tagOf, h1, h2]
-    · simp only [tagOf, h1, h2, Option.map_some]
-
 theorem enter_len' {p q : St} {x w names k} (h : enter p x w names (some k) = .ok (some q)) : q.objs.length = p.objs.length := by
   obtain ⟨k, r⟩ := k
   have key : ∀ {b : Prop} [Decidable b] {o1 o2 : Option St}, (Except.ok (if b then o1 else o2) : R _) = .ok (some q) →
@@ -181,8 +173,8 @@ theorem ret_typed {n c r} (h : Run P n c r) : ∀ {g H e is t H1 v}, c = .code g
   | _ => intro g H e is t H1 v h1 h2; first | (cases h1; done) | (cases h2; done)
 
 /-- The rest of a call of itself that ends the function: it returns what the call does. -/
-theorem old_call {g : Fn} {n x f ys r} (h : Old P n (.call f H (ys.map e.arg)) r) (hret : ∀ H1 v, r = .ok H1 v → isPtr v = true → g.sig.ret = true) :
-    Old P n (.code g H e [.vdecl x g.sig.ret (.call f ys)] (.ret (.var x))) r := by
+theorem old_call {g : Fn} {k n x f ys r} (h : Old P k n (.call f H (ys.map e.arg)) r) (hret : ∀ H1 v, r = .ok H1 v → isPtr v = true → g.sig.ret = true) :
+    Old P k n (.code g H e [.vdecl x g.sig.ret (.call f ys)] (.ret (.var x))) r := by
   obtain ⟨m, h1, h2⟩ := h
   cases r with
   | bad => exact ⟨m, h1, .callBad h2⟩

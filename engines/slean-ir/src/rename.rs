@@ -300,7 +300,9 @@ impl<'a> Rename<'a> {
         match e {
             Expr::Ctor(c, args) => Expr::Ctor(c.clone(), self.args(args)),
             Expr::Reset(n, x) => Expr::Reset(*n, self.var(*x)),
-            Expr::Reuse(x, c, u, args) => Expr::Reuse(self.var(*x), c.clone(), *u, self.args(args)),
+            Expr::Reuse(x, c, left, args) => {
+                Expr::Reuse(self.var(*x), c.clone(), left.clone(), self.args(args))
+            }
             Expr::Proj(i, x) => Expr::Proj(*i, self.var(*x)),
             Expr::UProj(i, x) => Expr::UProj(*i, self.var(*x)),
             Expr::SProj(n, o, x) => Expr::SProj(*n, *o, self.var(*x)),

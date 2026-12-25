@@ -94,6 +94,7 @@ mod mbe;
 mod merge_lines;
 mod module_ab;
 mod module_init;
+mod new_toolchain;
 mod one_answer;
 mod op_bench;
 mod oracle;
@@ -116,6 +117,7 @@ mod proof_cache_check;
 mod proof_check;
 mod rebuilds;
 mod record_report;
+mod registers;
 mod relay;
 mod release;
 mod release_cut;
@@ -228,6 +230,7 @@ fn usage() -> String {
         lake_slean_check::USAGE,
         stale_code_check::USAGE,
         own_files::USAGE,
+        new_toolchain::USAGE,
         stale_native::USAGE,
         mathlib_edits::USAGE,
         lake_tests::USAGE,
@@ -469,6 +472,7 @@ fn main() {
         Some("lake-slean-check") => lake_slean_check::run_cmd(args),
         Some("stale-code-check") => stale_code_check::run_cmd(args),
         Some("own-files-check") => own_files::run_cmd(args),
+        Some("new-toolchain-check") => new_toolchain::run_cmd(args),
         Some("stale-native-check") => stale_native::run_cmd(args),
         Some("mathlib-edit-check") => mathlib_edits::run_cmd(args),
         Some("lake-tests-check") => lake_tests::run_cmd(args),

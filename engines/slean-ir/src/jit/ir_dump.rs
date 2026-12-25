@@ -12,9 +12,10 @@ use std::fmt::Write;
 use slean_base::hash::table::by_key;
 
 use crate::name::Name;
+use crate::opt::judged::Verdict;
 use crate::opt::loops::{Shapes, Unpacked};
-use crate::opt::own::Sigs;
-use crate::opt::reuse::{Reused, Waiting, join_numbers, second_check};
+use crate::opt::own::{Granted, Sig, Sigs};
+use crate::opt::reuse::{Waiting, join_numbers, second_check};
 use crate::types::{
     Alt, Arg, CtorInfo, Decl, Expr, ExternEntry, FnBody, Instr, IrType, LitVal, Param, Terminal,
 };
@@ -109,17 +110,28 @@ impl Out {
         ys.iter().for_each(|y| self.arg(y));
     }
 
-    /// Each parameter: taken (`o`), borrowed (`b`), or left untouched as `untouched` says (`u`).
-    fn params(&mut self, ps: &[Param], untouched: &[bool]) {
+    /// Each parameter, as `sig` promises: taken (`o`), and held once (`h`), borrowed (`b`), and left untouched (`u`).
+    fn params(&mut self, ps: &[Param], sig: Option<&Sig>) {
+        let is =
+            |of: fn(&Sig) -> &Vec<bool>, k: usize| sig.is_some_and(|s| of(s).get(k) == Some(&true));
         self.t(ps.len());
         for (k, p) in ps.iter().enumerate() {
             self.t(p.x);
-            self.t(match (p.borrow, untouched.get(k)) {
-                (true, Some(true)) => "u",
-                (true, _) => "b",
-                (false, _) => "o",
+            self.t(match p.borrow {
+                true if is(|s| &s.untouched, k) => "u",
+                true => "b",
+                false if is(|s| &s.held, k) => "h",
+                false => "o",
             });
             self.ty(&p.ty);
+        }
+    }
+
+    /// The type of a result, and whether `sig` promises it held once.
+    fn ret(&mut self, t: &IrType, sig: Option<&Sig>) {
+        self.ty(t);
+        if sig.is_some_and(|s| s.held_ret) {
+            self.t("held");
         }
     }
 
@@ -147,11 +159,16 @@ impl Out {
                 self.t(n);
                 self.t(x);
             }
-            Expr::Reuse(x, c, tag, ys) => {
+            Expr::Reuse(x, c, left, ys) => {
                 self.t("reuse");
                 self.t(x);
-                self.t(u8::from(*tag));
+                self.t(u8::from(!left.tag));
                 self.ctor(c);
+                if left.cell || !left.fields.is_empty() {
+                    self.t("left");
+                    self.t(u8::from(left.cell));
+                    self.vars(&left.fields);
+                }
                 self.args(ys);
             }
             Expr::Proj(i, x) => {
@@ -222,7 +239,7 @@ impl Out {
                 Instr::Jdecl(j, ps, jb) => {
                     self.t("block");
                     self.t(j);
-                    self.params(ps, &[]);
+                    self.params(ps, None);
                     self.body(jb);
                 }
                 Instr::Set(x, i, y) => {
@@ -318,7 +335,7 @@ fn verdict(d: &Decl, notes: &Notes, sigs: &Sigs) -> String {
     let frame = notes.stack.iter().copied().collect();
     match crate::opt::own::certify(d, &frame, sigs) {
         Ok(c) => format!("yes {c}"),
-        Err(e) if ["reset", "reuse that keeps a tag"].contains(&&*e) => "skip".into(),
+        Err(e) if e == "reset" => "skip".into(),
         Err(e) => format!("no {e}"),
     }
 }
@@ -338,9 +355,77 @@ pub(super) fn lines(
     format!("{}\nown {own}\n", line(d, path, notes, env, sigs))
 }
 
-/// `old`, and what both checks say of `new`, made of it, and of copies of that damaged on purpose
-/// ([`super::damage`]), for the checks in Lean to say the same of each (spec 048 FR4).
-pub(super) fn damaged(old: &Decl, new: &Reused, env: &dyn super::JitEnv, sigs: &Sigs) -> String {
+/// `d` with promises put in on purpose, and what the ownership checker says of each (spec 048 FR4): that `d` takes what it
+/// takes held once, or returns its result so, and the same of the functions that it calls. Some of them are right. A wrong one
+/// the check in Lean has to refuse too: for that the line after it has the states that hold without the promise.
+pub(super) fn promised(
+    d: &Decl,
+    path: Path,
+    notes: &Notes,
+    env: &dyn super::JitEnv,
+    sigs: &Sigs,
+) -> String {
+    let frame = notes.stack.iter().copied().collect();
+    let Ok(without) = crate::opt::own::certify(d, &frame, sigs) else {
+        return String::new();
+    };
+    // (what C's code takes and returns is held as it may be, and nobody can promise it)
+    let own = |f: &Name| matches!(env.body(f).as_deref(), Some(Decl::Fdecl { .. }));
+    let object = |t: &IrType| matches!(t, IrType::Object | IrType::TObject);
+    let owned = |p: &Param| !p.borrow && object(&p.ty);
+    let me = d.name();
+    let mut called = Vec::new();
+    if let Decl::Fdecl { body, .. } = d {
+        body.callees(&mut called);
+    }
+    called.sort_by_cached_key(|f| f.to_string());
+    called.dedup();
+    called.retain(|f| own(f));
+    let mut out = String::new();
+    let mut with = |takes: &dyn Fn(&Name) -> bool, returns: &dyn Fn(&Name) -> bool| {
+        let sigs = |f: &Name| {
+            let mut s = sigs(f)?;
+            if takes(f) {
+                s.held = s.params.iter().map(owned).collect();
+            }
+            s.held_ret = returns(f) && object(&s.ret);
+            Some(s)
+        };
+        let l = lines(d, path, notes, env, &sigs);
+        out += &l;
+        if l.contains("\nown no ") {
+            out += &format!("with {without}\n");
+        }
+    };
+    let none = |_: &Name| false;
+    let takes = |f: &Name| sigs(f).is_some_and(|s| s.params.iter().any(owned));
+    if takes(me) {
+        with(&|f| f == me, &none);
+    }
+    if sigs(me).is_some_and(|s| object(&s.ret)) {
+        with(&none, &|f| f == me);
+        if !called.is_empty() {
+            with(&none, &|f| f == me || own(f));
+        }
+    }
+    for g in called.iter().filter(|g| takes(g)).take(PROMISES) {
+        with(&|f| f == g, &none);
+    }
+    out
+}
+
+/// Of how many functions that one calls [`promised`] says that they take what they take held once.
+const PROMISES: usize = 3;
+
+/// `old`, and what both checks say of `new`, made of it with the cells `waiting` at its join points, and of copies of that
+/// damaged on purpose ([`super::damage`]), for the checks in Lean to say the same of each (spec 048 FR4).
+pub(super) fn damaged(
+    old: &Decl,
+    new: &Decl,
+    waiting: &Waiting,
+    env: &dyn super::JitEnv,
+    sigs: &Sigs,
+) -> String {
     let (
         Decl::Fdecl { body: was, .. },
         Decl::Fdecl {
@@ -350,11 +435,11 @@ pub(super) fn damaged(old: &Decl, new: &Reused, env: &dyn super::JitEnv, sigs: &
             body,
             info,
         },
-    ) = (old, new.decl())
+    ) = (old, new)
     else {
         return String::new();
     };
-    let (waiting, notes) = (new.waiting(), Notes::default());
+    let notes = Notes::default();
     let of = |body: FnBody| Decl::Fdecl {
         name: name.clone(),
         params: params.clone(),
@@ -406,19 +491,21 @@ pub(super) fn damaged(old: &Decl, new: &Reused, env: &dyn super::JitEnv, sigs: &
     out
 }
 
-/// How many bytes [`damaged_loop`] writes of one function's damaged copies, about.
-const DAMAGE: usize = 6 << 20;
+/// How many bytes [`damaged_change`] writes of one function's damaged copies, about: of one whose loop is unpacked, and of another.
+/// (Of the others there are thousands, and the short ones have every kind.)
+const DAMAGE: [usize; 2] = [6 << 20, 8 << 10];
 
-/// `old`, the state the copy of its loop is for, and what the check says of `new`, made of it, and of copies damaged on
-/// purpose: of the new code, of the old, and of the state, each with what was done to it (spec 048 FR8).
-pub(super) fn damaged_loop(
+/// `old`, and what the comparison says of `new`, which a pass made of it, and of copies damaged on purpose: of the new code, of the
+/// old, and of the state that the copy of its loop is for, if `new` has one (`copy`), each with what was done to it (spec 048 FR8).
+pub(super) fn damaged_change(
     old: &Decl,
-    new: &Unpacked,
+    new: &Decl,
+    copy: Option<&Unpacked>,
     env: &dyn super::JitEnv,
     sigs: &Sigs,
-    c_alone: &dyn Fn(&Name) -> bool,
+    granted: &dyn Fn(&Name) -> Granted,
 ) -> String {
-    let (Decl::Fdecl { body: was, .. }, Decl::Fdecl { body: now, .. }) = (old, new.decl()) else {
+    let (Decl::Fdecl { body: was, .. }, Decl::Fdecl { body: now, .. }) = (old, new) else {
         return String::new();
     };
     let with = |d: &Decl, body: &FnBody| {
@@ -430,48 +517,66 @@ pub(super) fn damaged_loop(
     };
     let notes = Notes::default();
     let written = |d: &Decl| line(d, Path::Executable, &notes, env, sigs);
-    let mut alone = Out("alone".into());
     let mut called = Vec::new();
     was.callees(&mut called);
-    for f in called.iter().filter(|f| c_alone(f)) {
-        alone.word(&f.to_string());
-    }
-    let mut out = String::new();
-    let from = |out: &mut String, old: &Decl, state: &Shapes| {
-        *out += &format!("was {}\n{}\n{}\n", written(old), state.text(), alone.0);
+    let that = |word: &str, is: fn(Granted) -> bool| {
+        let mut out = Out(word.into());
+        for f in called.iter().filter(|f| is(granted(f))) {
+            out.word(&f.to_string());
+        }
+        out.0
     };
-    let say = |out: &mut String, what: &str, old: &Decl, d: &Decl, state: &Shapes| {
-        let verdict = match new.verdict(old, d, state, sigs, c_alone) {
-            Ok(()) => "yes".to_string(),
-            Err(e) => format!("no {e}"),
+    let granted_ones = [that("alone", |g| g.alone), that("unseeing", |g| g.unseeing)].join("\n");
+    let from = |out: &mut String, old: &Decl, state: Option<&Shapes>| {
+        let state = state.map_or("change".into(), Shapes::text);
+        *out += &format!("was {}\n{state}\n{granted_ones}\n", written(old));
+    };
+    let say = |out: &mut String, what: &str, old: &Decl, d: &Decl, state: Option<&Shapes>| {
+        let v = match (copy, state) {
+            (Some(new), Some(state)) => new.verdict(old, d, state, sigs, granted),
+            _ => Verdict::changed(old, d, sigs, granted),
         };
-        *out += &format!("loop {}\nsays {what}: {verdict}\n", written(d));
+        let (new, meets) = (written(d), v.meets());
+        let said = v.said.map_or_else(|e| format!("no {e}"), |()| "yes".into());
+        *out += &format!("new {new}\nmeets {meets}\nsays {what}: {said}\n");
     };
-    from(&mut out, old, new.state());
-    say(&mut out, "nothing", old, new.decl(), new.state());
-    let is_element = |f: &Name| sigs(f).is_some_and(|s| s.element.is_some());
+    let state = copy.map(Unpacked::state);
+    let mut out = String::new();
+    from(&mut out, old, state);
+    say(
+        &mut out,
+        if copy.is_some() { "a loop" } else { "a change" },
+        old,
+        new,
+        state,
+    );
     // (which of them, so that no more than `some` are left)
     let step = |copies: usize, some: usize| copies.div_ceil(some).max(1);
-    // (of a long function some)
-    let mut room = DAMAGE;
-    let copies = super::damage::loop_copies(now, &is_element);
-    let some = (room / written(new.decl()).len()).max(8);
+    // (of a long function some; of one that takes the room by itself none, unless its loop is unpacked)
+    let mut room = DAMAGE[usize::from(copy.is_none())];
+    let one = written(new).len() + written(old).len();
+    if copy.is_none() && one > room / 4 {
+        return out;
+    }
+    let reads = |f: &Name| sigs(f).is_some_and(|s| s.element.is_some());
+    let copies = super::damage::changed_copies(now, &reads);
+    let some = (room / written(new).len()).max(8);
     for (what, b) in copies.iter().step_by(step(copies.len(), some)) {
-        say(&mut out, what, old, &with(new.decl(), b), new.state());
+        say(&mut out, what, old, &with(new, b), state);
     }
     room /= 2;
-    let some = (room / (written(new.decl()).len() + written(old).len())).max(4);
-    let copies = super::damage::loop_copies(was, &is_element);
+    let some = (room / one).max(4);
+    let copies = super::damage::changed_copies(was, &reads);
     for (what, b) in copies.iter().step_by(step(copies.len(), some)) {
         let old = with(old, b);
-        from(&mut out, &old, new.state());
+        from(&mut out, &old, state);
         let what = format!("in the old code, {what}");
-        say(&mut out, &what, &old, new.decl(), new.state());
+        say(&mut out, &what, &old, new, state);
     }
-    let states = new.state().damaged();
+    let states = state.map_or(Vec::new(), Shapes::damaged);
     for (what, state) in states.iter().step_by(step(states.len(), some)) {
-        from(&mut out, old, state);
-        say(&mut out, what, old, new.decl(), state);
+        from(&mut out, old, Some(state));
+        say(&mut out, what, old, new, Some(state));
     }
     out
 }
@@ -479,7 +584,6 @@ pub(super) fn damaged_loop(
 /// The line for `d`, compiled on `path` with `notes`; `env` has its callees (a constant's body says what it holds,
 /// unless an initializer sets it), and `sigs` says what each promises.
 fn line(d: &Decl, path: Path, notes: &Notes, env: &dyn super::JitEnv, sigs: &Sigs) -> String {
-    let untouched = |f: &Name| sigs(f).map_or(Vec::new(), |s| s.untouched);
     let Decl::Fdecl {
         name,
         params,
@@ -497,8 +601,9 @@ fn line(d: &Decl, path: Path, notes: &Notes, env: &dyn super::JitEnv, sigs: &Sig
         Path::Jit => "jit",
     });
     o.word(&name.to_string());
-    o.params(params, &untouched(name));
-    o.ty(ty);
+    let sig = sigs(name);
+    o.params(params, sig.as_ref());
+    o.ret(ty, sig.as_ref());
     o.t("notes");
     // (whether counts are kept as if the program had one thread: never; the IR of a known bug has 1)
     o.t(0);
@@ -533,10 +638,11 @@ fn line(d: &Decl, path: Path, notes: &Notes, env: &dyn super::JitEnv, sigs: &Sig
                     Decl::Fdecl { .. } => "code",
                     Decl::Extern { .. } => "extern",
                 });
-                o.params(g.params(), &untouched(f));
+                let sig = sigs(f);
+                o.params(g.params(), sig.as_ref());
                 match &*g {
                     Decl::Fdecl { ty, .. } => {
-                        o.ty(ty);
+                        o.ret(ty, sig.as_ref());
                         // what a constant is known to be, as register returns take it
                         let c = env
                             .constant(f)

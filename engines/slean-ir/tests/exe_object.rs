@@ -1965,6 +1965,14 @@ fn reference_and_ir_outcomes(tag: &str, src: &str) -> [(Option<i32>, String, Str
         Some(&c),
     )
     .unwrap();
+    // spec 015 FR2: an executable's object charges no heartbeat, whatever its functions do
+    for charges in [
+        "lean_inc_heartbeat",
+        "lean_add_heartbeats",
+        "slean_ir_add_heartbeats",
+    ] {
+        assert!(!names_symbol(&obj, charges), "{tag}: {charges}");
+    }
     run(slean_test_env::stock_linker(&sysroot, &dir)
         .arg("-o")
         .arg(&exe)
@@ -3062,8 +3070,8 @@ def main (args : List String) : IO Unit := do
 /// spec 048 FR5: new objects written into the cells a function frees: insertion into a red-black tree
 /// (through join points), a list whose one branch rebuilds a node and whose other calls on, a value still
 /// shared, cells with numbers, a loop that would overflow the stack were its call not its last act. Each
-/// prints what the C-built program prints, and `IO.getNumHeartbeats` counts the same: a cell written is
-/// charged like the object it replaces.
+/// prints what the C-built program prints, but for `IO.getNumHeartbeats` (spec 015 FR2), which counts what is
+/// allocated: no more than there, and for the tree, whose nodes Lean's compiler allocates anew, not a tenth of it.
 #[test]
 fn objects_written_into_freed_cells_run_as_the_c_built_ones() {
     const SRC: &str = r#"
@@ -3148,10 +3156,23 @@ def main (args : List String) : IO Unit := do
         }
         return;
     }
-    let [want, got] = reference_and_ir_outcomes("cells", SRC);
+    let outcomes = reference_and_ir_outcomes("cells", SRC);
+    let [want, got] = &outcomes;
     assert_eq!(want.0, Some(0), "the reference program: {want:?}");
-    assert_eq!(want.1.matches(" heartbeats\n").count(), 5, "{want:?}");
-    assert_eq!(got, want);
+    let [(said, counts), (ours, fewer)] = [want, got].map(|(code, out, err)| {
+        let lines = out.lines().map(|l| l.rsplit_once(", ").expect(out));
+        let (said, counts): (Vec<&str>, Vec<&str>) = lines.unzip();
+        let count = |c: &str| c.strip_suffix(" heartbeats").unwrap().parse().unwrap();
+        let counts: Vec<u64> = counts.into_iter().map(count).collect();
+        ((code, said, err), counts)
+    });
+    assert_eq!(ours, said);
+    assert!(counts.len() == 5 && fewer.len() == 5, "{outcomes:?}");
+    assert!(
+        fewer.iter().zip(&counts).all(|(f, c)| f <= c),
+        "{outcomes:?}"
+    );
+    assert!(fewer[0] * 10 < counts[0], "{outcomes:?}");
 }
 
 /// spec 046 FR7: functions of 1 to 20 parameters after a function `g`, called with a known `g`, and handed on by

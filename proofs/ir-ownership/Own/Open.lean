@@ -263,6 +263,11 @@ theorem open_ok {P : Prog} {H : Heap} {F : Nat → List V} {top : Nat} {W : Outs
     by_cases e : t = s
     · subst e; rw [q_s]
     · obtain ⟨n, hn, _⟩ := l3 t; rw [q_ne t e, hn]
+  have q_as : ∀ t, ((tidy q).get t).asked = (p.get t).asked ∧ ((tidy q).get t).boxed = (p.get t).boxed := by
+    intro t; rw [tidy_get]
+    by_cases e : t = s
+    · subst e; rw [q_s]; exact ⟨rfl, rfl⟩
+    · obtain ⟨n, hn, _⟩ := l3 t; rw [q_ne t e, hn]; exact ⟨rfl, rfl⟩
   have hal : ∀ t, Alive (tidy q) t → Alive p t := by
     intro t; refine Alive.mono (p := p) ?_ ?_
     · intro t h2
@@ -367,16 +372,19 @@ theorem open_ok {P : Prog} {H : Heap} {F : Nat → List V} {top : Nat} {W : Outs
         -- the known fields that are left are known as before
         have ok' : ObjOk H F W.rest α p t { p.get t with slots := liveSlots p t } :=
           { ok with slot := fun h i w hw => ok.slot h i w (hks i w (lookup_mem hw)).2.1 }
-        refine ok'.ghost h6 h7 h8 h9 (by rw [tidy_get, q_s]) (hal t) (by simp [q_len]) hout lend ?_
+        refine ok'.ghost h6 h7 h8 h9 (by rw [tidy_get, q_s]) (hal t) (by simp [q_len]) hout lend ?_ (q_as t)
         intro _
-        refine ⟨by omega, a, c, ha, hc, h1, ?_⟩
-        rw [tidy_get, q_s]; simp
-      · refine ok.ghost h6 h7 h8 h9 (h4 et).1 (hal t) (by simp [q_len]) hout lend ?_
+        refine ⟨by omega, fun b hb => ?_⟩
+        rw [ha] at hb; cases hb
+        exact ⟨c, hc, h1, by rw [tidy_get, q_s]; simp⟩
+      · refine ok.ghost h6 h7 h8 h9 (h4 et).1 (hal t) (by simp [q_len]) hout lend ?_ (q_as t)
         intro h11
         rw [(h4 et).2.1] at h11
-        obtain ⟨h12, b, d, h13, h14, h15, h16⟩ := ok.opened h11
-        have hba : b ≠ a := fun e => by subst e; have := held_ge2 hs ht (Ne.symm et) ha h13; omega
-        exact ⟨by omega, b, d, h13, h14, h15, by rw [upd_ne _ _ hba, h16, (h4 et).2.2]⟩)
+        obtain ⟨h12, h13⟩ := ok.opened h11
+        refine ⟨by omega, fun b hb => ?_⟩
+        obtain ⟨d, h14, h15, h16⟩ := h13 b hb
+        have hba : b ≠ a := fun e => by subst e; have := held_ge2 hs ht (Ne.symm et) ha hb; omega
+        exact ⟨d, h14, h15, by rw [upd_ne _ _ hba, h16, (h4 et).2.2]⟩)
   exact ⟨_, res.1, res.2, by simp [q_env], by simp [q_len], q_open, tidy_nodeps q⟩
 
 /-- Opening one object leaves the others opened or not, and each held as often at least. -/
@@ -414,19 +422,41 @@ theorem reopen_untouched (p : St) (ss) (t) : ((reopen p ss).get t).untouched = (
   | nil => rfl
   | cons s ss ih => exact (ih _).trans ((openObj_get p s).1 t)
 
+/-- Opened, a tagged scalar is what it was: no field of it is lent. -/
+theorem open_scalar {P : Prog} {H : Heap} {F : Nat → List V} {top : Nat} {W : Outside} {gv : List V} {α : Nat → V} {e : Env}
+    {p : St} (h : Sat P H F top W gv α e p) {s n} (ho : 0 < (p.get s).own) (hn : α s = .imm n) :
+    Sat P H F top W gv α e (openObj p s) := by
+  have hal : Alive p s := .base (by simp [Obj.base, ho])
+  have ok := h.objs s hal.lt
+  have e1 : openObj p s = tidy (p.setObj s { p.get s with opened := true, masked := [], slots := [] }) := by
+    simp [openObj, liveSlots, liveSlots.go, scalar_slots h hal hn]
+  rw [e1]
+  refine (tidy_ok (scalar_set (o' := { p.get s with opened := true, masked := [], slots := [] }) h hal hn (fun _ h => h)
+    (fun h1 t ht => ?_) (fun h1 => ?_) rfl (fun _ => ho) fun h1 => h1)).1
+  · obtain ⟨m, hm, h2⟩ := ok.imm h1; rw [hn] at hm; cases hm; exact h2 t ht
+  · cases ht : (p.get s).tag with
+    | none => rfl
+    | some t => obtain ⟨a, _, ha, _⟩ := ok.tag hal h1 t ht; rw [hn] at ha; cases ha
+
 /-- The objects `ss`, each with one reference, which the function holds, are opened again. -/
 theorem reopen_ok {P : Prog} {H : Heap} {top : Nat} {W : Outside} {gv : List V} {α : Nat → V} {e : Env}
     {ss : List Nat} : ∀ {F : Nat → List V} {p : St}, Sat P H F top W gv α e p → ss.Nodup →
     (∀ s, s ∈ ss → s < p.objs.length ∧ 0 < (p.get s).own ∧ (p.get s).opened = false ∧
-      ∃ a c, α s = .ptr a ∧ H a = some c ∧ c.count = 1) →
+      ∀ a, α s = .ptr a → ∃ c, H a = some c ∧ c.count = 1) →
     ∃ F', Sat P H F' top W gv α e (reopen p ss) ∧ Adv W H F H F' := by
   induction ss with
   | nil => intro F p h _ _; exact ⟨F, h, .refl ..⟩
   | cons s ss ih =>
     intro F p h hn hs
     simp only [List.nodup_cons] at hn
-    obtain ⟨h1, h2, h3, a, c, h4, h5, h6⟩ := hs s (List.mem_cons_self ..)
-    obtain ⟨F1, s1, a1, _⟩ := open_ok h h1 h4 h5 h6 h2 h3
+    obtain ⟨h1, h2, h3, h4⟩ := hs s (List.mem_cons_self ..)
+    obtain ⟨F1, s1, a1⟩ : ∃ F1, Sat P H F1 top W gv α e (openObj p s) ∧ Adv W H F H F1 := by
+      cases hv : α s with
+      | imm n => exact ⟨F, open_scalar h h2 hv, .refl ..⟩
+      | ptr a =>
+        obtain ⟨c, h5, h6⟩ := h4 a hv
+        obtain ⟨F1, s1, a1, _⟩ := open_ok h h1 hv h5 h6 h2 h3
+        exact ⟨F1, s1, a1⟩
     obtain ⟨F2, s2, a2⟩ := ih s1 hn.2 fun t ht => by
       have e : t ≠ s := fun e => hn.1 (by rw [← e]; exact ht)
       obtain ⟨h7, h8, h9, h10⟩ := hs t (List.mem_cons_of_mem _ ht)

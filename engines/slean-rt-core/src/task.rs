@@ -7,7 +7,7 @@ use crate::abi;
 use crate::frame::{AsObj as _, Borrowed, Owned};
 use crate::lean::*;
 use crate::session::Session;
-use core::cell::{Cell, UnsafeCell};
+use core::cell::{Cell, RefCell, UnsafeCell};
 use core::ffi::c_void;
 use core::ptr::null_mut;
 use core::sync::atomic::{AtomicBool, AtomicPtr, AtomicU8, AtomicU32, Ordering, fence};
@@ -41,7 +41,26 @@ thread_local! {
     /// for (`task_bind_fn1`: its nested task is unfinished), which `run_task` takes under the
     /// manager's lock (owned).
     static BIND_CONT: Cell<*mut lean_object> = const { Cell::new(null_mut()) };
+    /// spec 010 FR96: the task that this thread, a standard worker, took off the queue; null while it runs none.
+    static TAKEN: Cell<*mut lean_task_object> = const { Cell::new(null_mut()) };
+    /// spec 010 FR96: whether that task has ended, and this thread hands on what waited for it, after which it looks at the queue.
+    static AT_THE_END: Cell<bool> = const { Cell::new(false) };
+    /// spec 010 FR96: what it has handed on so, which it queues when it looks there.
+    static KEPT: RefCell<Vec<Kept>> = const { RefCell::new(Vec::new()) };
 }
+
+/// A task that can run, with its session.
+type Kept = (*mut lean_task_object, Option<Arc<Session>>);
+
+/// spec 010 FR100: a standard worker that has run a task rests, though something is queued, where that many others wait for the
+/// manager's lock, which look there next: more of them only wait for each other. With 100 connections of `Std.Http` and 176
+/// processors two do 14,500 requests a second and take 470 µs of processor time for each, four 16,300 and 520, eight 17,900 and
+/// 620, any number 17,600 and 1,400.
+const AT_THE_LOCK: u32 = 4;
+
+/// spec 010 FR96: how long a standard worker that has just run a task, and finds none, looks on before it waits: the next one often
+/// comes from the event loop or another worker within microseconds, and waking a thread takes longer. One worker at a time does.
+const LOOKS_ON: Duration = Duration::from_micros(20);
 
 /// Whether this thread is running a task's closure (a C++ exception thrown there escapes the
 /// task manager's worker: `std::terminate`).
@@ -135,6 +154,14 @@ struct State {
     running: Vec<Option<Running>>,
     /// Those started whose thread doesn't run yet.
     starting_std_workers: u32,
+    /// spec 010 FR96: how many standard workers look at the queue next, besides those that start: those woken that haven't the lock
+    /// yet, and one that looks on. While there's one, nobody is woken for what is queued; that none of it is left lying so is
+    /// proved (proofs/TaskWakeups.lean).
+    coming: u32,
+    /// Whether one of them looks on ([`LOOKS_ON`]).
+    looks_on: bool,
+    /// The worker woken with the lock held now: it's told when that is given back ([`Lock::unlock`]).
+    woken: Option<Arc<Park>>,
     idle_std_workers: u32,
     /// The standard workers the manager was made with (`LEAN_NUM_THREADS`), and how many of the running tasks
     /// count among those ([`Seat::Taken`]).
@@ -183,6 +210,8 @@ struct State {
 struct Looker {
     /// Whether the clock allows one more task then ([`State::next`]).
     timed: bool,
+    /// Whether it was told to look now.
+    told: bool,
     until: Option<Instant>,
 }
 
@@ -303,12 +332,11 @@ impl State {
         left.then_some(its.compute)
     }
 
-    /// spec 010 FR83: whether there's a seat for one more task of `session`, with `starting` workers that are about to take
-    /// one. If not, how long until there is one, though nothing changes. A module one of whose tasks computes leaves a
-    /// seat for each other one whose last task has just ended: that one may be about to queue the next, and what
-    /// computes now may do so for minutes.
-    fn has_seat(&self, session: u64, starting: u32) -> Result<(), Option<Duration>> {
-        let taken = self.seats_taken + starting;
+    /// spec 010 FR83: whether there's a seat for one more task of `session`. If not, how long until there is one, though
+    /// nothing changes. A module one of whose tasks computes leaves a seat for each other one whose last task has just
+    /// ended: that one may be about to queue the next, and what computes now may do so for minutes.
+    fn has_seat(&self, session: u64) -> Result<(), Option<Duration>> {
+        let taken = self.seats_taken;
         if taken >= self.seats {
             return Err(None);
         }
@@ -385,7 +413,7 @@ impl State {
     fn next(&mut self) -> Result<Next, Option<Duration>> {
         let next = self.first().ok_or(None)?;
         let session = self.queues[next.prio][next.line].whose.session;
-        let kept_for = match self.has_seat(session, 0) {
+        let kept_for = match self.has_seat(session) {
             Ok(()) => return Ok(next),
             Err(kept_for) => kept_for,
         };
@@ -570,6 +598,11 @@ pub(crate) struct TaskManager {
     /// spec 010 FR77: whether a `lean` runs here, a module's or a plain one, whose tasks give up their seats.
     lean_runs: AtomicBool,
     queue_cv: Condvar,
+    /// spec 010 FR96: whether a task was queued since a worker that looks on began to.
+    queued_now: AtomicBool,
+    /// spec 010 FR100: how many standard workers that have run a task wait for the lock, and look at the queue next. Each counts
+    /// itself before it waits, and is off the count once it has the lock: so whoever has it and finds others here goes before them.
+    back: AtomicU32,
     /// How many threads are blocked in `wait_any`, on `task_finished_cv` and with the manager's lock, woken at every
     /// task's end.
     any_waiters: AtomicU32,
@@ -582,31 +615,48 @@ unsafe impl Sync for TaskManager {}
 
 /// A held (or temporarily released) task manager lock, like C++'s `unique_lock`.
 struct Lock<'a> {
-    m: &'a Mutex<()>,
+    m: &'a TaskManager,
     g: Option<MutexGuard<'a, ()>>,
 }
 
 impl<'a> Lock<'a> {
-    fn new(m: &'a Mutex<()>) -> Lock<'a> {
+    fn new(m: &'a TaskManager) -> Lock<'a> {
         let mut lock = Lock { m, g: None };
         lock.lock();
         lock
     }
+    /// The worker that was woken, if one was: it's told when the lock is free, for which it would wait otherwise.
+    fn woken(&mut self) -> Option<Arc<Park>> {
+        // SAFETY: T1: the lock is held.
+        self.g
+            .as_ref()
+            .and_then(|_| unsafe { self.m.st() }.woken.take())
+    }
     fn unlock(&mut self) {
+        let woken = self.woken();
         if self.g.take().is_some() {
             one_at_a_time(false);
+        }
+        if let Some(p) = woken {
+            p.cv.notify_one();
         }
     }
     fn lock(&mut self) {
         one_at_a_time(true);
-        self.g = Some(self.m.lock().unwrap_or_else(|e| e.into_inner()));
+        self.g = Some(self.m.mutex.lock().unwrap_or_else(|e| e.into_inner()));
     }
     fn wait(&mut self, cv: &Condvar) {
+        if let Some(p) = self.woken() {
+            p.cv.notify_one();
+        }
         let g = self.g.take().unwrap();
         self.g = Some(cv.wait(g).unwrap_or_else(|e| e.into_inner()));
     }
     /// [`Lock::wait`] for at most `d`: whether it timed out.
     fn wait_timeout(&mut self, cv: &Condvar, d: Duration) -> bool {
+        if let Some(p) = self.woken() {
+            p.cv.notify_one();
+        }
         let g = self.g.take().unwrap();
         let (g, r) = cv.wait_timeout(g, d).unwrap_or_else(|e| e.into_inner());
         self.g = Some(g);
@@ -642,7 +692,7 @@ pub fn collect_all() {
     crate::alloc::collect_all_free();
     COLLECT_EPOCH.fetch_add(1, Ordering::AcqRel);
     if let Some(m) = tm() {
-        let mut lock = Lock::new(&m.mutex);
+        let mut lock = Lock::new(m);
         TaskManager::wake_all(m.locked(&mut lock), &m.queue_cv);
     }
     crate::alloc::trim_system_heap();
@@ -724,6 +774,14 @@ impl TaskManager {
         unsafe { &mut *self.state.get() }
     }
 
+    /// spec 010 FR96: whether nobody has to be woken for what is queued: nothing is, or a standard worker looks at the queue next,
+    /// which wakes another one if it leaves something there that may run.
+    fn somebody_comes(&self, st: &State) -> bool {
+        let told = st.looker.as_ref().is_some_and(|l| l.told);
+        let coming = st.coming + st.starting_std_workers + self.back.load(Ordering::Relaxed);
+        st.queues_size == 0 || told || coming > 0
+    }
+
     /// The unfinished task `t`, new or taken out of the list of the one it waited for, can run now.
     unsafe fn hand_on(&'static self, t: *mut lean_task_object) {
         // SAFETY: T3: `t` is in no list and no queue: this thread's, which frees it if it's dead. Its imp is read and
@@ -760,9 +818,18 @@ impl TaskManager {
             let prio = (*imp_of(t)).m_prio;
             let at_the_loop = crate::session::enabled() && crate::uv::event_loop::here();
             if prio == LEAN_SYNC_PRIO && !at_the_loop {
-                return self.run_task(t, session);
+                // (in the middle of what this thread hands on, maybe)
+                self.comes_later();
+                let at_the_end = AT_THE_END.replace(false);
+                self.run_task(t, session);
+                AT_THE_END.set(at_the_end);
+                return;
             }
-            let _lock = Lock::new(&self.mutex);
+            if AT_THE_END.get() && prio <= LEAN_MAX_PRIO {
+                KEPT.with_borrow_mut(|kept| kept.push((t, session)));
+                return;
+            }
+            let _lock = Lock::new(self);
             // (spec 010 FR91: where the system refuses that thread, the task takes its turn before the others)
             let has_a_thread = match prio {
                 LEAN_SYNC_PRIO => {
@@ -773,11 +840,24 @@ impl TaskManager {
             if has_a_thread {
                 return;
             }
-            let prio = prio.min(LEAN_MAX_PRIO);
+            self.queue_and_wake(t, session);
+        }
+    }
+
+    /// `t`, a task of `session` that can run, is queued, or goes to those that are left over if its session has ended. Whose it is,
+    /// if it's queued.
+    unsafe fn queue(
+        &'static self,
+        t: *mut lean_task_object,
+        session: Option<Arc<Session>>,
+    ) -> Option<Whose> {
+        // SAFETY: T1: called with the lock held; T3: this thread's task, whose priority never changes.
+        unsafe {
+            let prio = (*imp_of(t)).m_prio.min(LEAN_MAX_PRIO);
             // (its end takes what is queued out of the queues, with the lock held)
             if session.as_ref().is_some_and(|s| s.has_ended()) {
                 self.leave_over(t);
-                return;
+                return None;
             }
             let st = self.st();
             if prio > st.max_prio {
@@ -797,18 +877,67 @@ impl TaskManager {
                 },
             );
             st.queue(prio as usize, whose, t);
-            let kept_for = match st.has_seat(whose.session, st.starting_std_workers) {
+            self.queued_now.store(true, Ordering::Release);
+            Some(whose)
+        }
+    }
+
+    /// [`TaskManager::queue`], and a standard worker looks at the queue if none does so next anyway.
+    unsafe fn queue_and_wake(
+        &'static self,
+        t: *mut lean_task_object,
+        session: Option<Arc<Session>>,
+    ) {
+        // SAFETY: T1: called with the lock held; T3: this thread's task.
+        unsafe {
+            let Some(whose) = self.queue(t, session) else {
+                return;
+            };
+            let st = self.st();
+            if self.somebody_comes(st) {
+                return;
+            }
+            let kept_for = match st.has_seat(whose.session) {
                 Ok(()) => return self.wake_or_spawn(),
                 Err(kept_for) => kept_for,
             };
-            // (a worker that ends its task takes it, or the one looking after the queue does, which has to look by the time
-            // that a seat isn't kept for another module any more; a task whose module is full wakes nobody, however many
-            // of them are queued)
+            // (a worker that ends its task takes it, or, where a `lean` runs, the one looking after the queue does, which has to
+            // look by the time that a seat isn't kept for another module any more; a task whose module is full wakes nobody,
+            // however many of them are queued)
+            if !self.lean_runs.load(Ordering::Relaxed) {
+                return;
+            }
             let told = st.with_worker_left(whose).is_some()
                 && self.wake_looker(st, st.looks_later(kept_for));
             if !told {
                 self.keep_watch();
             }
+        }
+    }
+
+    /// spec 010 FR96: the calling thread hands on what waited for its task `t`. If that's the one that it took off the queue, it looks
+    /// there again right after, and queues them then: it takes one of them itself, or one that's before them, so nobody is woken
+    /// for that one, and the manager's lock is taken once.
+    fn at_the_end(t: *mut lean_task_object) {
+        if TAKEN.get() == t {
+            AT_THE_END.set(true);
+        }
+    }
+
+    /// spec 010 FR96: the calling thread is about to do something that may take long. If it's at the end of a task, what it kept
+    /// ([`KEPT`]) is queued before that, for others.
+    fn comes_later(&'static self) {
+        if !AT_THE_END.get() {
+            return;
+        }
+        let kept = KEPT.take();
+        if kept.is_empty() {
+            return;
+        }
+        let _lock = Lock::new(self);
+        for (t, session) in kept {
+            // SAFETY: T1: with the lock held; T3: a task that can run, in this thread's hands.
+            unsafe { self.queue_and_wake(t, session) };
         }
     }
 
@@ -824,7 +953,7 @@ impl TaskManager {
         }
         st.beside_the_loop.push((id, VecDeque::from([t])));
         let run = move || {
-            let mut lock = Lock::new(&self.mutex);
+            let mut lock = Lock::new(self);
             loop {
                 let its = &mut self.locked(&mut lock).beside_the_loop;
                 let Some(i) = its.iter().position(|(of, _)| *of == id) else {
@@ -891,7 +1020,7 @@ impl TaskManager {
 
     /// The state, the lock `lock` holds standing for T1 (checked: held, and this manager's).
     fn locked<'a>(&'a self, lock: &'a mut Lock<'_>) -> &'a mut State {
-        assert!(lock.g.is_some() && core::ptr::eq(lock.m, &self.mutex));
+        assert!(lock.g.is_some() && core::ptr::eq(lock.m, self));
         // SAFETY: T1: the manager's lock is held (checked above) and borrowed mutably for as long as
         // the state is.
         unsafe { &mut *self.state.get() }
@@ -902,15 +1031,26 @@ impl TaskManager {
     /// the others stay idle long enough to give their memory back (FR16, FR18). Waking the
     /// longest idle one instead spread each LSP edit's temporaries over every worker's heap
     /// (perf-snapshot, Dec 15: 16 MiB live across 85 MiB of assigned pages). With no idle worker
-    /// waiting, a worker held back by the limit (on `queue_cv`) is signalled. `st` is borrowed
-    /// under the lock.
+    /// waiting, a worker held back by the limit (on `queue_cv`) is signalled; without that one either, those that are
+    /// idle give their memory back just now, and look at the queue after that. `st` is borrowed under the lock.
     fn wake_one(st: &mut State, queue_cv: &Condvar) {
         match st.idle_stack.pop_back() {
             Some(p) => {
                 p.woken.store(true, Ordering::Relaxed);
-                p.cv.notify_one();
+                st.coming += 1;
+                if let Some(before) = st.woken.replace(p) {
+                    before.cv.notify_one();
+                }
             }
-            None => queue_cv.notify_one(),
+            None => Self::tell_looker(st, queue_cv),
+        }
+    }
+
+    /// The worker that looks after the queue, if there is one, looks now.
+    fn tell_looker(st: &mut State, queue_cv: &Condvar) {
+        if let Some(l) = st.looker.as_mut().filter(|l| !l.told) {
+            l.told = true;
+            queue_cv.notify_one();
         }
     }
 
@@ -919,9 +1059,10 @@ impl TaskManager {
     fn wake_all(st: &mut State, queue_cv: &Condvar) {
         for p in st.idle_stack.drain(..) {
             p.woken.store(true, Ordering::Relaxed);
+            st.coming += 1;
             p.cv.notify_one();
         }
-        queue_cv.notify_all();
+        Self::tell_looker(st, queue_cv);
     }
 
     /// spec 010 FR37: an idle standard worker waits on its own `park` until a task wakes it or `timeout`
@@ -965,6 +1106,7 @@ impl TaskManager {
             }
         };
         if park.woken.load(Ordering::Relaxed) {
+            self.locked(lock).coming -= 1;
             return false;
         }
         let stack = &mut self.locked(lock).idle_stack;
@@ -1020,10 +1162,7 @@ impl TaskManager {
             let st = self.st();
             // fits: the pool's threads
             let looking = st.idle_std_workers - st.idle_stack.len() as u32;
-            if self.lean_runs.load(Ordering::Relaxed)
-                && st.queues_size > 0
-                && looking + st.starting_std_workers == 0
-            {
+            if self.lean_runs.load(Ordering::Relaxed) && !self.somebody_comes(st) && looking == 0 {
                 self.wake_or_spawn();
             }
         }
@@ -1034,12 +1173,30 @@ impl TaskManager {
     /// there was one. One with a time of its own looks again then, which is when the clock allows
     /// one more, so a queued task doesn't wake it (`timed_too` false); what ended a long task or
     /// a session may have brought that time nearer, and does.
-    fn wake_looker(&self, st: &State, timed_too: bool) -> bool {
+    fn wake_looker(&self, st: &mut State, timed_too: bool) -> bool {
         let looking = st.looker.as_ref().is_some_and(|l| timed_too || !l.timed);
         if looking {
-            self.queue_cv.notify_one();
+            Self::tell_looker(st, &self.queue_cv);
         }
         looking
+    }
+
+    /// spec 010 FR96: if there's a seat for the queued task whose turn it is, a worker looks at the queue next. Whether one
+    /// does.
+    unsafe fn see_to_the_next(&'static self) -> bool {
+        // SAFETY: T1: called with the lock held.
+        unsafe {
+            let st = self.st();
+            if self.somebody_comes(st) {
+                return true;
+            }
+            let next = st.first().map(|n| st.queues[n.prio][n.line].whose.session);
+            let may_run = next.is_some_and(|session| st.has_seat(session).is_ok());
+            if may_run {
+                self.wake_or_spawn();
+            }
+            may_run
+        }
     }
 
     /// A task gave up its seat, or stopped counting against its module's workers: another one
@@ -1047,15 +1204,7 @@ impl TaskManager {
     unsafe fn one_more_may_run(&'static self) {
         // SAFETY: T1: called with the lock held.
         unsafe {
-            let st = self.st();
-            if st.queues_size == 0 {
-                return;
-            }
-            let next = st.first().map(|n| st.queues[n.prio][n.line].whose.session);
-            let starting = st.starting_std_workers;
-            if next.is_some_and(|session| st.has_seat(session, starting).is_ok()) {
-                self.wake_or_spawn();
-            } else if !self.wake_looker(st, true) {
+            if !self.see_to_the_next() && !self.wake_looker(self.st(), true) {
                 // (a seat that is kept for a module isn't for long)
                 self.keep_watch();
             }
@@ -1064,7 +1213,7 @@ impl TaskManager {
 
     fn worker_main(&'static self, me: usize) {
         WORKER.with(|w| w.set(me));
-        let mut lock = Lock::new(&self.mutex);
+        let mut lock = Lock::new(self);
         // (a rank that no other worker has, below all: it has run no task)
         let ranks = &mut self.locked(&mut lock).idle_ranks;
         ranks.1 -= 1;
@@ -1116,6 +1265,8 @@ impl TaskManager {
                 let epoch = COLLECT_EPOCH.load(Ordering::Acquire);
                 if epoch != collect_epoch {
                     collect_epoch = epoch;
+                    // (whoever queued a task may have relied on this one, which has something else to do first)
+                    self.one_more_may_run();
                     lock.unlock();
                     run_idle_hooks();
                     // (`collect_all`: every free page's memory goes back now)
@@ -1127,7 +1278,34 @@ impl TaskManager {
                     continue;
                 }
                 let st = self.st();
-                if st.queues_size == 0 {
+                // spec 010 FR96: the next task often comes within microseconds, from the event loop or another task, and waking
+                // a worker that sleeps takes longer than that: one of those that have just run a task looks a little longer
+                if st.queues_size == 0
+                    && ran_task
+                    && !st.looks_on
+                    && !self.shutting_down.load(Ordering::Relaxed)
+                {
+                    st.looks_on = true;
+                    st.coming += 1;
+                    self.queued_now.store(false, Ordering::Relaxed);
+                    lock.unlock();
+                    let since = Instant::now();
+                    while !self.queued_now.load(Ordering::Acquire) && since.elapsed() < LOOKS_ON {
+                        for _ in 0..16 {
+                            core::hint::spin_loop();
+                        }
+                    }
+                    lock.lock();
+                    let st = self.st();
+                    st.looks_on = false;
+                    st.coming -= 1;
+                }
+                let st = self.st();
+                // spec 010 FR100: enough others come for what is queued
+                let rests = ran_task
+                    && self.back.load(Ordering::Relaxed) >= AT_THE_LOCK
+                    && !self.shutting_down.load(Ordering::Relaxed);
+                if st.queues_size == 0 || rests {
                     if self.shutting_down.load(Ordering::Relaxed) {
                         // (one that could take none of those that were queued waits for this)
                         Self::wake_all(st, &self.queue_cv);
@@ -1163,7 +1341,7 @@ impl TaskManager {
                     // now if it would do so later than this one: a task that ended may have brought the time nearer.
                     Err(at_most) if st.looker.is_some() => {
                         if st.looks_later(at_most) {
-                            self.queue_cv.notify_one();
+                            Self::tell_looker(st, &self.queue_cv);
                         }
                         let after = collect_in.map(|after| {
                             after.max(COLLECT_EVERY.saturating_sub(collected.elapsed()))
@@ -1202,6 +1380,7 @@ impl TaskManager {
                         };
                         st.looker = Some(Looker {
                             timed: at_most.is_some(),
+                            told: false,
                             until: wait.map(|d| Instant::now() + d),
                         });
                         let timed_out = match wait {
@@ -1232,12 +1411,26 @@ impl TaskManager {
                     }
                 };
                 let t = st.take(me, next);
+                self.see_to_the_next();
                 self.keep_watch();
                 lock.unlock();
+                TAKEN.set(t);
                 self.run_task(t, crate::session::of_task(t as usize));
+                TAKEN.set(null_mut());
                 // spec 010 FR18: a worker that's never idle gives back what it freed, too
-                crate::alloc::collect_if_due();
+                if crate::alloc::collect_is_due() {
+                    self.comes_later();
+                    crate::alloc::collect_if_due();
+                }
+                AT_THE_END.set(false);
+                self.back.fetch_add(1, Ordering::Relaxed);
                 lock.lock();
+                self.back.fetch_sub(1, Ordering::Relaxed);
+                KEPT.with_borrow_mut(|kept| {
+                    for (t, session) in kept.drain(..) {
+                        self.queue(t, session);
+                    }
+                });
                 self.st().ends(me);
                 if !self.shutting_down.load(Ordering::Relaxed)
                     && crate::init::would_get_more_stack()
@@ -1271,7 +1464,7 @@ impl TaskManager {
                 self.run_task(tp.0, crate::session::of_task(tp.0 as usize));
                 // The thread's end (`thread_main` in thread.cpp), before shutdown may go on.
                 crate::init::lean_finalize_thread();
-                let _lock = Lock::new(&self.mutex);
+                let _lock = Lock::new(self);
                 self.st().num_dedicated_workers -= 1;
                 self.dedicated_finished_cv.notify_all();
             };
@@ -1351,6 +1544,7 @@ impl TaskManager {
                 free_dead(t);
             } else if !v.is_null() {
                 debug_assert!(cont.is_null());
+                Self::at_the_end(t);
                 self.resolve_core(its, t, v);
             } else {
                 // `bind` task has not finished yet, re-added as a dependency of the nested task. Once the lock is
@@ -1360,6 +1554,7 @@ impl TaskManager {
                 lean_inc_ref(nested);
                 (*imp).m_closure = cont;
                 drop(its);
+                Self::at_the_end(t);
                 self.add_dep(lean_to_task(nested), t);
                 lean_dec_ref(nested);
             }
@@ -1372,6 +1567,9 @@ impl TaskManager {
         if let Some(s) = session
             && s.task_ran()
         {
+            if let Some(m) = tm() {
+                m.comes_later();
+            }
             s.release();
         }
     }
@@ -1394,7 +1592,7 @@ impl TaskManager {
 
     /// A thread of [`TaskManager::leave_over`]: runs the tasks left over while there are any.
     fn leftover_main(&'static self) {
-        let mut lock = Lock::new(&self.mutex);
+        let mut lock = Lock::new(self);
         loop {
             let st = self.locked(&mut lock);
             let Some(t) = st.leftovers.pop_front() else {
@@ -1447,7 +1645,7 @@ impl TaskManager {
             // (between the value's store and this load: `wait_any` adds itself, and then looks at the values)
             fence(Ordering::SeqCst);
             if self.any_waiters.load(Ordering::Relaxed) != 0 {
-                let _lock = Lock::new(&self.mutex);
+                let _lock = Lock::new(self);
                 self.task_finished_cv.notify_all();
             }
         }
@@ -1457,7 +1655,7 @@ impl TaskManager {
     /// for which many would come at once: what it would do there is done here.
     fn wake(&self, waiters: Vec<Arc<Waiter>>) {
         if waiters.iter().any(|w| w.before.is_some()) {
-            let mut lock = Lock::new(&self.mutex);
+            let mut lock = Lock::new(self);
             let st = self.locked(&mut lock);
             for (w, before) in waiters.iter().filter_map(|w| w.before) {
                 st.back(w, before);
@@ -1544,7 +1742,7 @@ impl TaskManager {
             let w = WORKER.with(Cell::get);
             let mut before = None;
             if w != usize::MAX {
-                let _lock = Lock::new(&self.mutex);
+                let _lock = Lock::new(self);
                 before = self.st().gets(w).map(|before| (w, before));
                 if before.is_some() {
                     self.one_more_may_run();
@@ -1581,7 +1779,7 @@ impl TaskManager {
             if !t.is_null() {
                 return t;
             }
-            let mut lock = Lock::new(&self.mutex);
+            let mut lock = Lock::new(self);
             self.any_waiters.fetch_add(1, Ordering::Relaxed);
             let t = loop {
                 // (a task that ends from now on finds this thread among the waiters, or this thread its value)
@@ -1656,7 +1854,7 @@ impl TaskManager {
     fn shutdown(&self) -> bool {
         {
             // under the lock: a worker checks the flag with the lock held before it waits
-            let mut lock = Lock::new(&self.mutex);
+            let mut lock = Lock::new(self);
             self.shutting_down.store(true, Ordering::Relaxed);
             Self::wake_all(self.locked(&mut lock), &self.queue_cv);
         }
@@ -1664,13 +1862,13 @@ impl TaskManager {
             return false;
         }
         let workers = {
-            let mut lock = Lock::new(&self.mutex);
+            let mut lock = Lock::new(self);
             core::mem::take(&mut self.locked(&mut lock).std_workers)
         };
         for w in workers {
             let _ = w.join();
         }
-        let mut lock = Lock::new(&self.mutex);
+        let mut lock = Lock::new(self);
         // SAFETY: T1: with the lock held (`wait` gives it back before returning).
         while unsafe { self.st().num_dedicated_workers } != 0 {
             lock.wait(&self.dedicated_finished_cv);
@@ -1696,6 +1894,9 @@ fn start_task_manager(num_workers: u32) {
             std_workers: Vec::new(),
             running: Vec::new(),
             starting_std_workers: 0,
+            coming: 0,
+            looks_on: false,
+            woken: None,
             idle_std_workers: 0,
             seats: num_workers,
             seats_taken: 0,
@@ -1721,6 +1922,8 @@ fn start_task_manager(num_workers: u32) {
         shutting_down: AtomicBool::new(false),
         lean_runs: AtomicBool::new(false),
         queue_cv: Condvar::new(),
+        queued_now: AtomicBool::new(false),
+        back: AtomicU32::new(0),
         any_waiters: AtomicU32::new(0),
         task_finished_cv: Condvar::new(),
         dedicated_finished_cv: Condvar::new(),
@@ -1762,10 +1965,10 @@ pub fn keep_or_init_task_manager(num_workers: u32, asked: bool) {
     };
     match crate::session::current() {
         Some(s) => s.set_workers(workers),
-        None => m.locked(&mut Lock::new(&m.mutex)).own_workers = Some(workers),
+        None => m.locked(&mut Lock::new(m)).own_workers = Some(workers),
     }
+    let mut lock = Lock::new(m);
     m.lean_runs.store(true, Ordering::Relaxed);
-    let mut lock = Lock::new(&m.mutex);
     if !m.wake_looker(m.locked(&mut lock), true) {
         // SAFETY: T1: with the lock held.
         unsafe { m.keep_watch() };
@@ -1799,7 +2002,7 @@ pub(crate) fn end_session(s: &Arc<Session>) {
         }
         return;
     };
-    let mut lock = Lock::new(&m.mutex);
+    let mut lock = Lock::new(m);
     let Some(active) = s.set_ended() else {
         return;
     };
@@ -2292,14 +2495,14 @@ fn lending<R>(lends: Lends, f: impl FnOnce(bool) -> R) -> R {
     }
     impl Drop for Back {
         fn drop(&mut self) {
-            let mut lock = Lock::new(&self.tm.mutex);
+            let mut lock = Lock::new(self.tm);
             let st = self.tm.locked(&mut lock);
             st.lent -= self.lent;
             st.back(self.me, Seat::Taken);
         }
     }
     let (back, holds) = {
-        let mut lock = Lock::new(&tm.mutex);
+        let mut lock = Lock::new(tm);
         let st = tm.locked(&mut lock);
         let its = |r: &Running| match lends {
             Lends::Some => st.lent < st.seats,

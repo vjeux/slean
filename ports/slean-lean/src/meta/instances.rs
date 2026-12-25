@@ -392,23 +392,9 @@ pub fn add_instance(
     {
         use lean_types::lean::declaration::ConstantInfoView;
         use lean_types::lean::meta::instances::{InstanceEntry, InstanceEntryApi as _};
-        // `mkConstWithLevelParams declName`, then `getConstInfo declName`.
-        let Some(cinfo) = crate::env::environment::find_meta(&m.env(), decl_name, false) else {
-            return crate::meta::imports::throw_unknown_constant::<lean_obj::Obj>(
-                m,
-                decl_name.clone(),
-            )
-            .map(|_| ());
-        };
-        let lps: Vec<Name> = crate::data::vocab::declaration::level_params(&cinfo)
-            .iter()
-            .cloned()
-            .collect();
-        let us = lps
-            .into_iter()
-            .rev()
-            .fold(List::nil(), |l, p| List::cons(Level::param(p), l));
-        let c = Expr::r#const(decl_name.clone(), us);
+        // (the first asks for the statement, the second for the whole: a theorem that came to nothing has another)
+        let c = crate::core::rt::monad_env::mk_const_with_level_params(m.inner_mut(), decl_name)?;
+        let cinfo = crate::core::rt::monad_env::get_const_info(m, decl_name.clone())?;
         if !crate::data::util::sorry::has_sorry(&crate::data::vocab::declaration::ci_type(&cinfo)) {
             check_non_class_instance(m, &c)?;
             check_impossible_instance(m, &cinfo)?;
@@ -610,7 +596,7 @@ pub fn is_instance_core(
 /// its telescope) gets `declName` as a default instance at `prio`; an unknown constant or a
 /// non-class head throws Lean's messages.
 pub fn add_default_instance(m: &mut MetaM<'_>, decl_name: &Name, prio: Nat) -> MetaResult<()> {
-    let Some(info) = crate::env::environment::find_meta(&m.env(), decl_name, false) else {
+    let Some(info) = crate::env::environment::find(&m.env(), decl_name, false) else {
         return crate::meta::imports::throw_error_meta(
             m,
             m!(

@@ -325,6 +325,10 @@ pub trait SimpHost: SynthHost + crate::simp_arith::ArithHost {
     /// `sevalGround` tries them (`.decl eqn`, the constant as its proof, `rfl` by `isRflTheorem`).
     fn simp_ground_eqns(chk: &mut Checker<'_, Self>, n: NameId) -> R<Option<Vec<SimpThm>>>;
 
+    /// The number of `(← getConstInfo n).levelParams`, if there is an `n`: the whole constant's, for which a theorem's proof is waited for
+    /// (spec 023 FR124: one that came to nothing has other universes than it stated).
+    fn simp_universes_of_whole(chk: &mut Checker<'_, Self>, n: NameId) -> Option<usize>;
+
     /// `recordCongrTheorem n`, under `diagnostics` ([`Simp::diag`]).
     fn simp_record_congr(chk: &mut Checker<'_, Self>, n: NameId);
 
@@ -2005,10 +2009,9 @@ fn try_simp_congr_theorem<C: SimpHost>(
             [Piece::Name(c.name), Piece::Text(", "), Piece::Term(e)]
         });
         // `mkConstWithFreshMVarLevels c.theoremName`
-        let Some(info) = chk.find_or_load_const(c.name) else {
+        let Some(n) = C::simp_universes_of_whole(chk, c.name) else {
             return crate::error::throw(chk, crate::Throw::UnknownConstant(c.name));
         };
-        let n = info.cval().level_params.len();
         let us: Vec<LevelId> = (0..n)
             .map(|_| chk.ctx.mctx_mut().mk_fresh_level_mvar_in(&mut chk.st))
             .collect();

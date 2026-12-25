@@ -22,23 +22,42 @@ structure Param where
   shared, never puts it anywhere or returns it, and gives it only to parameters that promise the same; so an
   object its caller holds once is held once after the call, too. -/
   untouched : Bool := false
+  /-- Of an object it takes over: it is given the only reference, so the object has a count of 1 and nothing else refers
+  to it; or it is given a tagged scalar. A function with such a parameter is called only by checked code (spec 048: a value
+  held once). -/
+  held : Bool := false
   deriving DecidableEq, Repr, Inhabited
+
+/-- What a `reuse` leaves in the cell as it is, since the new object has the same there. -/
+structure Left where
+  /-- The cell is there for certain: nothing asks whether it is. -/
+  cell : Bool := false
+  /-- Its tag, and what else its header says of the object. -/
+  tag : Bool := false
+  /-- These of its fields. -/
+  fields : List Nat := []
+  deriving DecidableEq, Repr, Inhabited
+
+/-- Whether the cell `c` has that, where the new object is a `t` that holds `vs`. -/
+def Left.as (l : Left) (c : Cell) (t : Kind) (vs : List V) : Prop :=
+  (l.tag = true → c.tag = t) ∧ ∀ i, i ∈ l.fields → c.fields[i]? = vs[i]?
 
 inductive Expr where
   /-- A constructor: its kind, whether it has fields of any sort, its object fields. -/
   | ctor (tag : Kind) (isRef : Bool) (ys : List Arg)
   /-- A constructor with fields in the function's own stack frame, at the place that the variable `x` has there. -/
   | frame (x : Nat) (tag : Kind) (ys : List Arg)
-  /-- A constructor with fields, written into the cell of `x`, which is given up; into a new one if `x`
-  is a tagged scalar. -/
-  | reuse (x : Nat) (tag : Kind) (ys : List Arg)
+  /-- A constructor with fields, written into the cell of `x`, which is given up, but for what is `left` there as it is; into a
+  new one if `x` is a tagged scalar. -/
+  | reuse (x : Nat) (tag : Kind) (ys : List Arg) (left : Left := {})
   | proj (i x : Nat)
-  /-- Some field of `x`, not said which: an array's element; or `d`, which stands for one it has not. Neither is counted
-  for the function. -/
-  | elem (d : Arg) (x : Nat)
-  /-- The number at place `k` of `x` (`uproj`, `sproj`); of a boxed number, or of a small one, itself (`unbox`,
-  `k = 0`). -/
+  /-- The element of the array `x` whose index is `i`; or `d`, which stands for one it has not, where `i` is past its end.
+  Neither is counted for the function. -/
+  | elem (d : Arg) (x : Nat) (i : Arg)
+  /-- The number at place `k` of `x` (`uproj`, `sproj`), which is never 0; `k = 0`: a small number, boxed, itself (`unbox`). -/
   | scalar (k x : Nat)
+  /-- The number at place `k` of the cell of its own that `x` is (`unbox` of a larger one), whose layout is `l`. -/
+  | unbox (l k x : Nat)
   | const (f : String)
   /-- A constant as code compiled just in time reads it: an object of the interpreter's, which that holds and which is counted
   as any other. -/
@@ -48,8 +67,8 @@ inductive Expr where
   | ap (f : Nat) (ys : List Arg)
   /-- A new object holding no other: a string or a big number. -/
   | leaf (s : String)
-  /-- A number in a cell of its own. -/
-  | boxed (x : Nat)
+  /-- A number in a cell of its own, of layout `l`, at place `k`. -/
+  | boxed (l k x : Nat)
   | num (n : Nat)
   /-- A small number, boxed: itself. -/
   | small (x : Nat)
@@ -83,6 +102,8 @@ end
 structure Sig where
   params : List Param
   ret : IsObj
+  /-- What it returns, if it is an object, has a count of 1, the caller's. -/
+  held : Bool := false
   deriving DecidableEq, Repr, Inhabited
 
 structure Fn where
@@ -185,27 +206,34 @@ inductive Eval (P : Prog) : Heap → Env → Expr → Out → Prop where
       Eval P H e (.ctor t true ys) (.ok (H.set a (some ⟨1, t, ys.map e.arg, w⟩)) (.ptr a))
   | frame {H e x t ys a w} : H a = none →
       Eval P H e (.frame x t ys) (.ok (H.set a (some ⟨1, t, ys.map e.arg, w⟩)) (.ptr a))
-  | reuseNew {H e x t ys n a w} : e x = .imm n → H a = none →
-      Eval P H e (.reuse x t ys) (.ok (H.set a (some ⟨1, t, ys.map e.arg, w⟩)) (.ptr a))
+  | reuseNew {H e x t ys l n a w} : e x = .imm n → l.cell = false → H a = none →
+      Eval P H e (.reuse x t ys l) (.ok (H.set a (some ⟨1, t, ys.map e.arg, w⟩)) (.ptr a))
   /-- (It keeps the cell's numbers.) -/
-  | reuse {H e x t ys a c} : e x = .ptr a → H a = some c → c.count = 1 → c.tag.2 = t.2 →
-      Eval P H e (.reuse x t ys) (.ok (H.set a (some ⟨1, t, ys.map e.arg, c.nums⟩)) (.ptr a))
+  | reuse {H e x t ys l a c} : e x = .ptr a → H a = some c → c.count = 1 → c.tag.2 = t.2 → l.as c t (ys.map e.arg) →
+      Eval P H e (.reuse x t ys l) (.ok (H.set a (some ⟨1, t, ys.map e.arg, c.nums⟩)) (.ptr a))
   /-- A cell that is not there, that something else holds, or of another size. -/
-  | reuseBad {H e x t ys a} : e x = .ptr a → (∀ c, H a = some c → c.count = 1 → c.tag.2 ≠ t.2) →
-      Eval P H e (.reuse x t ys) .bad
+  | reuseBad {H e x t ys l a} : e x = .ptr a → (∀ c, H a = some c → c.count = 1 → c.tag.2 ≠ t.2) →
+      Eval P H e (.reuse x t ys l) .bad
+  /-- Nothing asks whether there is a cell, and there is none; or something of it is left that is another thing than in the new
+  object. -/
+  | reuseNone {H e x t ys l n} : e x = .imm n → l.cell = true → Eval P H e (.reuse x t ys l) .bad
+  | reuseOther {H e x t ys l a c} : e x = .ptr a → H a = some c → ¬ l.as c t (ys.map e.arg) → Eval P H e (.reuse x t ys l) .bad
   | proj {H e i x a c v} : e x = .ptr a → H a = some c → c.fields[i]? = some v →
       Eval P H e (.proj i x) (.ok H v)
   | projDead {H e i x a} : e x = .ptr a → H a = none → Eval P H e (.proj i x) .bad
   | projNone {H e i x a c} : e x = .ptr a → H a = some c → c.fields[i]? = none →
       Eval P H e (.proj i x) .confused
   | projImm {H e i x n} : e x = .imm n → Eval P H e (.proj i x) .confused
-  | elem {H e d x a c v} : e x = .ptr a → H a = some c → v ∈ c.fields → Eval P H e (.elem d x) (.ok H v)
-  /-- `lean_array_get_borrowed` counts what it gives instead, for nobody. -/
-  | elemElse {H e d x a c H'} : e x = .ptr a → H a = some c → oneMore H (e.arg d) = some H' →
-      Eval P H e (.elem d x) (.ok H' (e.arg d))
-  | elemElseDead {H e d x a c} : e x = .ptr a → H a = some c → oneMore H (e.arg d) = none → Eval P H e (.elem d x) .bad
-  | elemDead {H e d x a} : e x = .ptr a → H a = none → Eval P H e (.elem d x) .bad
-  | elemImm {H e d x n} : e x = .imm n → Eval P H e (.elem d x) .confused
+  | elem {H e d x i a c n v} : e x = .ptr a → H a = some c → e.arg i = .imm n → c.fields[n]? = some v →
+      Eval P H e (.elem d x i) (.ok H v)
+  /-- Past the end (an index too big for a tagged number is past every array's), `lean_array_get_borrowed` gives what
+  stands for an element, and counts it, for nobody. -/
+  | elemElse {H e d x i a c H'} : e x = .ptr a → H a = some c → (∀ n, e.arg i = .imm n → c.fields[n]? = none) →
+      oneMore H (e.arg d) = some H' → Eval P H e (.elem d x i) (.ok H' (e.arg d))
+  | elemElseDead {H e d x i a c} : e x = .ptr a → H a = some c → (∀ n, e.arg i = .imm n → c.fields[n]? = none) →
+      oneMore H (e.arg d) = none → Eval P H e (.elem d x i) .bad
+  | elemDead {H e d x i a} : e x = .ptr a → H a = none → Eval P H e (.elem d x i) .bad
+  | elemImm {H e d x i n} : e x = .imm n → Eval P H e (.elem d x i) .confused
   | scalar {H e k x a c} : e x = .ptr a → H a = some c → Eval P H e (.scalar k x) (.ok H (.imm (c.nums k)))
   | scalarImm {H e x n} : e x = .imm n → Eval P H e (.scalar 0 x) (.ok H (.imm n))
   | scalarNone {H e k x n} : e x = .imm n → Eval P H e (.scalar (k + 1) x) .confused
@@ -214,15 +242,24 @@ inductive Eval (P : Prog) : Heap → Env → Expr → Out → Prop where
   | interp {H e f} : Eval P H e (.interp f) (.ok H (P.interp f))
   | pap {H e f ys a} : H a = none →
       Eval P H e (.pap f ys) (.ok (H.set a (some ⟨1, (245, 0), ys.map e.arg, P.lit f⟩)) (.ptr a))
+  /-- Of a function that takes something held once: whoever applies the closure gives it anything. -/
+  | papHeld {H e f ys} : (P.sig f).params.any (·.held) = true → Eval P H e (.pap f ys) .bad
   /-- One that holds nothing may be made once, and never counted. -/
   | papOnce {H e f} : Eval P H e (.pap f []) (.ok H (P.const ("closure " ++ f)))
   /-- As C makes a literal: a new object each time. -/
   | leaf {H e s a t} : H a = none → Eval P H e (.leaf s) (.ok (H.set a (some ⟨1, t, [], P.lit s⟩)) (.ptr a))
   /-- As slean's code does: one made once, never counted. -/
   | leafOnce {H e s} : Eval P H e (.leaf s) (.ok H (P.const ("literal " ++ s)))
-  | boxed {H e x n a} : e x = .imm n → H a = none →
-      Eval P H e (.boxed x) (.ok (H.set a (some ⟨1, (0, 0), [], fun _ => n⟩)) (.ptr a))
-  | boxedPtr {H e x a} : e x = .ptr a → Eval P H e (.boxed x) .confused
+  /-- (It's the cell's first number; what was in memory behind it, any.) -/
+  | boxed {H e l k x n a w} : e x = .imm n → H a = none → w k = n →
+      Eval P H e (.boxed l k x) (.ok (H.set a (some ⟨1, (0, l), [], w⟩)) (.ptr a))
+  | boxedPtr {H e l k x a} : e x = .ptr a → Eval P H e (.boxed l k x) .confused
+  | unbox {H e l k x a c} : e x = .ptr a → H a = some c → c.tag = (0, l) ∧ c.fields = [] →
+      Eval P H e (.unbox l k x) (.ok H (.imm (c.nums k)))
+  | unboxDead {H e l k x a} : e x = .ptr a → H a = none → Eval P H e (.unbox l k x) .bad
+  /-- Of what is no number in a cell of its own, or one of another size. -/
+  | unboxOther {H e l k x a c} : e x = .ptr a → H a = some c → ¬ (c.tag = (0, l) ∧ c.fields = []) → Eval P H e (.unbox l k x) .confused
+  | unboxImm {H e l k x n} : e x = .imm n → Eval P H e (.unbox l k x) .confused
   | num {H e n} : Eval P H e (.num n) (.ok H (.imm n))
   | small {H e x n} : e x = .imm n → Eval P H e (.small x) (.ok H (.imm n))
   | smallPtr {H e x a} : e x = .ptr a → Eval P H e (.small x) .confused
@@ -263,6 +300,7 @@ inductive Run (P : Prog) : Nat → Conf → Out → Prop where
       From H vs a → H a = none → Run P 0 (call f H vs) .bad
   /-- An object given where the signature says a number. -/
   | misgiven {f H vs} : argsOk (P.sig f).params vs = false → Run P 0 (call f H vs) .confused
+  | miscounted {f H vs} : (P.sig f).params.length ≠ vs.length → Run P 0 (call f H vs) .confused
   | extern {f H vs H' v} : P.fns f = none → argsOk (P.sig f).params vs = true →
       (P.sig f).params.length = vs.length → P.extern f H vs H' v →
       Run P 0 (call f H vs) (.ok H' v)
@@ -310,12 +348,15 @@ inductive Run (P : Prog) : Nat → Conf → Out → Prop where
       Run P N (code fn H e (.setTag x k :: is) t) r
   | setTagBad {fn H e x k is t a} : e x = .ptr a → (∀ c, H a = some c → c.count ≠ 1) →
       Run P 0 (code fn H e (.setTag x k :: is) t) .bad
+  /-- A number, which has no tag to write. -/
+  | setTagImm {fn H e x k is t n} : e x = .imm n → Run P 0 (code fn H e (.setTag x k :: is) t) .confused
   | sset {fn H e x k y is t a c n r} : e x = .ptr a → H a = some c → c.count = 1 → e y = .imm n →
       Run P N (code fn (H.set a (some { c with nums := upd c.nums k n })) e is t) r →
       Run P N (code fn H e (.sset x k y :: is) t) r
   | ssetBad {fn H e x k y is t a} : e x = .ptr a → (∀ c, H a = some c → c.count ≠ 1) →
       Run P 0 (code fn H e (.sset x k y :: is) t) .bad
   | ssetConfused {fn H e x k y is t a} : e y = .ptr a → Run P 0 (code fn H e (.sset x k y :: is) t) .confused
+  | ssetImm {fn H e x k y is t n} : e x = .imm n → Run P 0 (code fn H e (.sset x k y :: is) t) .confused
   | incImm {fn H e x n is t m r} : e x = .imm m → Run P N (code fn H e is t) r →
       Run P N (code fn H e (.inc x n :: is) t) r
   | incPers {fn H e x n is t a c r} : e x = .ptr a → H a = some c → c.count = 0 →
@@ -345,6 +386,9 @@ inductive Run (P : Prog) : Nat → Conf → Out → Prop where
       b.params.length = ys.length →
       Run P N (code fn H (bindAll e b.params (ys.map (Env.arg e))) b.body.is b.body.tm) r →
       Run P (N + 1) (code fn H e [] (.jmp j ys)) r
+  /-- A join point that is not there, or one with more or fewer parameters. -/
+  | lost {fn H e j ys} : (∀ b, (blocksB fn.body).find? (·.j == j) = some b → b.params.length ≠ ys.length) →
+      Run P 0 (code fn H e [] (.jmp j ys)) .confused
   | caseBad {fn H e x as a} : e x = .ptr a → H a = none → Run P 0 (code fn H e [] (.case x as)) .bad
   | caseCtor {fn H e x as p k b r} : tagOf H (e x) = some (k, p) → pick k.1 as = some (.ctor k p b) →
       Run P N (code fn H e b.is b.tm) r → Run P N (code fn H e [] (.case x as)) r

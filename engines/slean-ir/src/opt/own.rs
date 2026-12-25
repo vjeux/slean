@@ -11,18 +11,21 @@
 #![forbid(unsafe_code)]
 
 mod fits;
-mod same_loops;
+mod same_code;
 use fits::Types;
-pub(super) use same_loops::{Part, State, same_loops};
+pub use same_code::Granted;
+pub(super) use same_code::{Meets, Part, State, compared, same_code};
 
 use std::collections::{BTreeSet, VecDeque};
+use std::rc::Rc;
 
 use crate::c_fn::{CFn, Counts, Element};
+use crate::c_types;
 use crate::code::{FxMap, FxSet};
 use crate::name::Name;
 use crate::types::{
-    Alt, Arg, Callable, CtorInfo, Decl, Expr, FnBody, Instr, IrType, JoinPointId, LitVal, Param,
-    Signature, Terminal, VarId,
+    Alt, Arg, Callable, CtorInfo, Decl, Expr, FnBody, Instr, IrType, JoinPointId, Left, LitVal,
+    Param, Signature, Terminal, VarId,
 };
 
 /// The most states that a function's join points may be entered in. Most need one or two each; a function that
@@ -69,6 +72,8 @@ struct Obj {
     outer: bool,
     persistent: bool,
     immediate: bool,
+    /// If it is an object: it has one reference, the function's, and the fields `masked` are lent. (What a function is
+    /// given, or a call returns, held once may be a tagged scalar that no `case` has told apart from one yet.)
     opened: bool,
     masked: Vec<u32>,
     tag: Option<Kind>,
@@ -77,6 +82,10 @@ struct Obj {
     untouched: bool,
     /// Its place in that frame, if it is there: the variable it was made for.
     place: Option<VarId>,
+    /// It has been asked whether it is shared, so it is an object, no tagged scalar.
+    asked: bool,
+    /// A number in a cell of its own, of this layout ([`cell_of`]): it was made as one, or read as one.
+    boxed: Option<u64>,
 }
 
 impl Obj {
@@ -92,6 +101,60 @@ impl Obj {
     fn slot(&self, i: u32) -> Option<Val> {
         self.slots.iter().find(|s| s.0 == i).map(|s| s.1)
     }
+
+    /// Whether its field `i` is known to be what `vs` has there (`Own.sameField`).
+    fn has(&self, i: u32, vs: &[Val]) -> bool {
+        match (self.slot(i), vs.get(i as usize)) {
+            (Some(Val::Ref(r)), Some(Val::Ref(s))) => r == *s,
+            (Some(Val::Imm(Some(n))), Some(Val::Imm(Some(k)))) => n == *k,
+            _ => false,
+        }
+    }
+
+    /// Whether it is certain that it is an object, no tagged scalar (`Own.isObject`): its tag is known, or a field, or that it
+    /// is a number's cell, or it was asked whether it is shared.
+    fn is_object(&self) -> bool {
+        let known = self.asked || self.boxed.is_some() || self.tag.is_some();
+        !self.immediate && (known || !self.slots.is_empty())
+    }
+}
+
+/// The objects of a state. States that come of one another share those that are the same in both: at a `case` and at a jump a state is
+/// copied, and little of it changes afterwards.
+#[derive(Clone, PartialEq, Eq, Default, Debug)]
+struct Objs(Vec<Rc<Obj>>);
+
+impl Objs {
+    fn len(&self) -> usize {
+        self.0.len()
+    }
+
+    fn iter(&self) -> impl Iterator<Item = &Obj> + use<'_> {
+        self.0.iter().map(|o| &**o)
+    }
+
+    fn push(&mut self, o: Obj) {
+        self.0.push(Rc::new(o));
+    }
+}
+
+impl std::ops::Index<usize> for Objs {
+    type Output = Obj;
+    fn index(&self, s: usize) -> &Obj {
+        &self.0[s]
+    }
+}
+
+impl std::ops::IndexMut<usize> for Objs {
+    fn index_mut(&mut self, s: usize) -> &mut Obj {
+        Rc::make_mut(&mut self.0[s])
+    }
+}
+
+impl From<Vec<Obj>> for Objs {
+    fn from(objs: Vec<Obj>) -> Objs {
+        Objs(objs.into_iter().map(Rc::new).collect())
+    }
 }
 
 /// A state on the way through a function (`Own.St`).
@@ -100,7 +163,7 @@ struct St {
     env: FxMap<VarId, Val>,
     /// The variables bound to a [`Val::Flag`], those since forgotten included.
     flags: Vec<VarId>,
-    objs: Vec<Obj>,
+    objs: Objs,
     /// An opened object may be some other's lender: what [`St::tidy`] looks for.
     untidy: bool,
 }
@@ -109,7 +172,7 @@ struct St {
 #[derive(Clone, PartialEq, Eq, Debug)]
 struct Entry {
     env: Vec<(VarId, Val)>,
-    objs: Vec<Obj>,
+    objs: Objs,
 }
 
 impl Entry {
@@ -143,6 +206,11 @@ pub struct Sig {
     pub c: bool,
     /// The type of what it returns.
     pub ret: IrType,
+    /// Of each parameter, whether it takes the object held once (`Own.Param.held`): the caller gives it the only
+    /// reference. None listed: no promise.
+    pub held: Vec<bool>,
+    /// It returns an object held once (`Own.Sig.held`), the caller's only reference.
+    pub held_ret: bool,
     /// A read of an array's element that does not count it, of all four of its arguments.
     pub element: Option<Element>,
     /// A constant whose object is counted like any other: one of the interpreter's, which code compiled just in
@@ -165,6 +233,8 @@ pub fn sig(d: &Signature) -> Sig {
         c: d.ext()
             .is_some_and(|e| crate::jit::c_extern_entry(e).is_some()),
         ret: d.result_type().clone(),
+        held: Vec::new(),
+        held_ret: false,
         element,
         counted: false,
     }
@@ -172,6 +242,20 @@ pub fn sig(d: &Signature) -> Sig {
 
 fn is_obj(t: &IrType) -> bool {
     matches!(t, IrType::Object | IrType::TObject)
+}
+
+/// Whether a number of type `t` is boxed into a tagged scalar, and has no cell.
+fn small(t: &IrType) -> bool {
+    matches!(t, IrType::UInt8 | IrType::UInt16 | IrType::UInt32)
+}
+
+/// The layout, as [`kind`] has it, of the cell that a larger number of type `t` has to itself.
+fn cell_of(t: &IrType) -> u64 {
+    match t {
+        IrType::USize => (1 << 16) + 1,
+        IrType::Float32 => 4 + 1,
+        _ => 8 + 1,
+    }
 }
 
 pub fn kind(c: &CtorInfo) -> Kind {
@@ -203,6 +287,11 @@ impl St {
             self.flags.push(x);
         }
         self.env.insert(x, w);
+    }
+
+    /// `x` holds nothing any more, and nothing may name it.
+    fn unbind(&mut self, x: VarId) {
+        self.env.remove(&x);
     }
 
     fn push(&mut self, o: Obj) -> Val {
@@ -267,8 +356,10 @@ impl St {
     fn tidy_all(&mut self) {
         let opened: Vec<bool> = self.objs.iter().map(|o| o.opened).collect();
         if opened.contains(&true) {
-            for o in &mut self.objs {
-                o.lenders.retain(|&l| !opened[l]);
+            for s in 0..self.objs.len() {
+                if self.objs[s].lenders.iter().any(|&l| opened[l]) {
+                    self.objs[s].lenders.retain(|&l| !opened[l]);
+                }
             }
         }
     }
@@ -403,6 +494,16 @@ impl St {
         }
     }
 
+    /// Whether `w` may go where something held once is asked for (`Own.heldOnce`): a tagged scalar, or an object whose
+    /// one reference the function holds.
+    fn held_once(&self, w: &Val) -> bool {
+        match *w {
+            Val::Imm(_) => true,
+            Val::Ref(s) => self.objs[s].opened || self.objs[s].immediate,
+            _ => false,
+        }
+    }
+
     /// Whether the function has promised to leave the object `w` untouched.
     fn promised(&self, w: Val) -> bool {
         matches!(w, Val::Ref(s) if self.objs[s].untouched && !self.objs[s].immediate)
@@ -431,6 +532,12 @@ impl St {
                 "what is to be left untouched is given to one that does not promise it".into(),
             );
         }
+        let held = |k: usize| sig.held.get(k).is_some_and(|h| *h);
+        let mut held_args = sig.params.iter().zip(&vs).enumerate();
+        if held_args.any(|(k, (p, w))| is_obj(&p.ty) && !p.borrow && held(k) && !self.held_once(w))
+        {
+            return Err("what is given to be held once may be held by something else".into());
+        }
         let mut once: Vec<usize> = Vec::new();
         for w in lent(true) {
             if let Val::Ref(s) = w
@@ -458,8 +565,8 @@ impl St {
             };
             !self.objs[s].opened && self.objs[s].own > 0 && lent(false).all(without)
         });
-        let mut objs = self.objs.iter().enumerate();
-        if objs.any(|(s, o)| o.in_frame() && !o.opened && !once.contains(&s)) {
+        let given = |(s, o): (usize, &Obj)| o.in_frame() && !o.opened && !once.contains(&s);
+        if self.objs.iter().enumerate().any(given) {
             return Err(
                 "an object of the frame is given with something of its own to one that may keep that"
                     .into(),
@@ -536,7 +643,11 @@ struct Checker<'a> {
     at: FxMap<JoinPointId, usize>,
     types: Types<'a>,
     sigs: &'a Sigs<'a>,
-    known: std::cell::RefCell<FxMap<Name, Option<std::rc::Rc<Sig>>>>,
+    known: std::cell::RefCell<FxMap<Name, Option<Rc<Sig>>>>,
+    /// It promises to return its result held once (`Own.Ctx.held`).
+    held_ret: bool,
+    /// What each `reuse` can leave in the cell as it is, on every way there: [`leaving`] asks.
+    left: std::cell::RefCell<FxMap<VarId, Left>>,
 }
 
 impl<'a> Checker<'a> {
@@ -566,14 +677,29 @@ impl<'a> Checker<'a> {
             types: Types::of(params, body)?,
             sigs,
             known: Default::default(),
+            held_ret: sigs(d.name()).is_some_and(|s| s.held_ret),
+            left: Default::default(),
         })
     }
 
-    fn sig(&self, f: &Name) -> Res<std::rc::Rc<Sig>> {
+    /// Notes that the `reuse` that `x` is bound to can leave `can` in the cell as it is, on one way there.
+    fn can_leave(&self, x: VarId, can: Left) {
+        match self.left.borrow_mut().entry(x) {
+            std::collections::hash_map::Entry::Vacant(e) => drop(e.insert(can)),
+            std::collections::hash_map::Entry::Occupied(mut e) => {
+                let left = e.get_mut();
+                left.cell &= can.cell;
+                left.tag &= can.tag;
+                left.fields.retain(|i| can.fields.contains(i));
+            }
+        }
+    }
+
+    fn sig(&self, f: &Name) -> Res<Rc<Sig>> {
         self.known
             .borrow_mut()
             .entry(f.clone())
-            .or_insert_with(|| (self.sigs)(f).map(std::rc::Rc::new))
+            .or_insert_with(|| (self.sigs)(f).map(Rc::new))
             .clone()
             .ok_or_else(|| format!("no signature of {f}"))
     }
@@ -606,39 +732,72 @@ impl<'a> Checker<'a> {
                 let vs = p.args(ys)?;
                 p.push(new_object(kind(c), &vs))
             }
-            // (Lowered without a write of the tag, the cell would keep its own.)
-            Expr::Reuse(_, _, false, _) => return Err("reuse that keeps a tag".into()),
-            Expr::Reuse(x, c, true, ys) => {
+            Expr::Reuse(y, c, left, ys) => {
                 let vs = p.args(ys)?;
                 let new = new_object(kind(c), &vs);
-                if let Val::Ref(s) = p.var(*x)?
+                // What could be left in the cell as it is: anything, where there is none.
+                let all = 0..ys.len() as u32;
+                let mut can = Left {
+                    cell: false,
+                    tag: true,
+                    fields: all.clone().collect(),
+                };
+                if let Val::Ref(s) = p.var(*y)?
                     && !p.objs[s].immediate
                 {
                     let o = &p.objs[s];
                     if !o.opened {
                         return Err(format!(
-                            "the cell of x_{x} is written, and something else may hold it"
+                            "the cell of x_{y} is written, and something else may hold it"
                         ));
                     }
                     if o.untouched {
                         return Err(format!(
-                            "the cell of x_{x} is in the frame, and would be written for an object that is not"
+                            "the cell of x_{y} is in the frame, and would be written for an object that is not"
                         ));
                     }
                     if o.tag.is_none_or(|k| k.1 != kind(c).1) {
-                        return Err(format!("the cell of x_{x} may be of another size"));
+                        return Err(format!("the cell of x_{y} may be of another size"));
+                    }
+                    can = Left {
+                        cell: true,
+                        tag: o.tag == Some(kind(c)),
+                        fields: all.filter(|&i| o.has(i, &vs)).collect(),
+                    };
+                    if left.tag && !can.tag {
+                        return Err(format!(
+                            "the tag of x_{y} is left as it is, and it is another one"
+                        ));
+                    }
+                    if !left.fields.iter().all(|i| can.fields.contains(i)) {
+                        return Err(format!(
+                            "a field of x_{y} is left as it is, and may be another one"
+                        ));
                     }
                     p.no_flags();
                     p.tidy();
                     p.objs[s] = Obj::default();
                 }
+                if left.cell && !can.cell {
+                    return Err(format!(
+                        "nothing asks whether x_{y} is a cell, and it is none"
+                    ));
+                }
+                self.can_leave(x, can);
                 p.push(new)
             }
             Expr::Reset(..) => return Err("reset".into()),
             Expr::Proj(i, x) => self.proj(p, *i, *x, obj)?,
             Expr::UProj(_, x) | Expr::SProj(_, _, x) | Expr::Unbox(x) => {
-                if !p.alive_v(p.var(*x)?) {
+                let w = p.var(*x)?;
+                if !p.alive_v(w) {
                     return Err(format!("x_{x} is read after it may have been freed"));
+                }
+                if let (Expr::Unbox(_), Val::Ref(s)) = (e, w)
+                    && !small(ty)
+                    && !p.objs[s].immediate
+                {
+                    p.objs[s].boxed = Some(cell_of(ty));
                 }
                 Val::Imm(None)
             }
@@ -668,9 +827,16 @@ impl<'a> Checker<'a> {
                 p.call(&sig, ys)?;
                 let own = Obj {
                     own: 1,
+                    opened: sig.held_ret,
                     ..Obj::default()
                 };
                 p.result(obj, own)
+            }
+            // Whoever applies a closure gives it anything.
+            Expr::Pap(f, _) if self.sig(f)?.held.contains(&true) => {
+                return Err(format!(
+                    "a closure is made of {f}, which takes something held once"
+                ));
             }
             // One that holds nothing may be made once, and never counted.
             Expr::Pap(_, ys) if ys.is_empty() => p.push(Obj {
@@ -695,11 +861,16 @@ impl<'a> Checker<'a> {
                 };
                 p.result(obj, own)
             }
-            Expr::Box(IrType::UInt8 | IrType::UInt16 | IrType::UInt32, _) => Val::Imm(None),
+            Expr::Box(t, _) if small(t) => Val::Imm(None),
             Expr::Lit(LitVal::Num(n), _) if !obj || n.to_u64().is_some_and(|n| n < 1 << 63) => {
                 Val::Imm(n.to_u64())
             }
-            Expr::Box(..) | Expr::Lit(..) => p.push(Obj {
+            Expr::Box(t, _) => p.push(Obj {
+                own: 1,
+                boxed: Some(cell_of(t)),
+                ..Obj::default()
+            }),
+            Expr::Lit(..) => p.push(Obj {
                 own: 1,
                 ..Obj::default()
             }),
@@ -715,8 +886,13 @@ impl<'a> Checker<'a> {
                 Val::Ref(s) if !p.alive(s) => {
                     return Err(format!("x_{x} is read after it may have been freed"));
                 }
-                Val::Ref(s) if p.objs[s].opened => Val::Imm(Some(0)),
-                Val::Ref(s) => Val::Flag(s),
+                Val::Ref(s) => {
+                    p.objs[s].asked = true;
+                    match p.objs[s].opened {
+                        true => Val::Imm(Some(0)),
+                        false => Val::Flag(s),
+                    }
+                }
                 _ => {
                     return Err(format!(
                         "x_{x}, not an object, is asked whether it is shared"
@@ -861,7 +1037,7 @@ impl<'a> Checker<'a> {
                 p.no_flags();
                 p.tidy();
                 let o = &mut p.objs[s];
-                o.tag = o.tag.map(|t| (*k, t.1));
+                (o.tag, o.boxed) = (o.tag.map(|t| (*k, t.1)), None);
             }
             Instr::USet(x, _, _) | Instr::SSet(x, ..) => {
                 p.own1(*x)?;
@@ -947,10 +1123,12 @@ impl<'a> Checker<'a> {
                         o.tag = Some(k);
                         Some(p)
                     }
-                    None if o.opened => None,
+                    None if o.opened && o.is_object() => None,
                     None => {
                         o.immediate = true;
                         o.own = 0;
+                        o.opened = false;
+                        o.masked.clear();
                         o.tag = Some(k);
                         Some(p)
                     }
@@ -1007,6 +1185,9 @@ impl<'a> Checker<'a> {
             Terminal::Unreachable => Ok(()),
             Terminal::Ret(a) => {
                 let w = p.arg(a)?;
+                if self.held_ret && !p.held_once(&w) {
+                    return Err("what is returned held once may be held by something else".into());
+                }
                 p.no_flags();
                 p.consume(w)?;
                 if p.objs.iter().any(Obj::in_frame) {
@@ -1057,8 +1238,9 @@ impl<'a> Checker<'a> {
         }
     }
 
-    /// The free variables of each block, those of the blocks it jumps to included.
-    fn frees(&self) -> Vec<Vec<VarId>> {
+    /// The free variables of each block, those of the blocks it jumps to included; `numbers`: also those that [`Checker::uses`]
+    /// leaves out.
+    fn frees(&self, numbers: bool) -> Vec<Vec<VarId>> {
         let mut m: Vec<Vec<VarId>> = vec![Vec::new(); self.blocks.len()];
         loop {
             let next: Vec<Vec<VarId>> = self
@@ -1067,7 +1249,13 @@ impl<'a> Checker<'a> {
                 .map(|b| {
                     let mut bound: Vec<VarId> = b.params.iter().map(|p| p.x).collect();
                     let mut acc = BTreeSet::new();
-                    self.free_in(&m, b.body, &mut bound.drain(..).collect(), &mut acc);
+                    self.free_in(
+                        &m,
+                        b.body,
+                        &mut bound.drain(..).collect(),
+                        numbers,
+                        &mut acc,
+                    );
                     acc.into_iter().collect()
                 })
                 .collect();
@@ -1083,6 +1271,7 @@ impl<'a> Checker<'a> {
         m: &[Vec<VarId>],
         b: &FnBody,
         bound: &mut FxSet<VarId>,
+        numbers: bool,
         acc: &mut BTreeSet<VarId>,
     ) {
         let mut new = Vec::new();
@@ -1090,11 +1279,15 @@ impl<'a> Checker<'a> {
             if let Instr::Jdecl(..) = i {
                 continue;
             }
-            self.uses(i, &mut |x| {
+            let mut use_ = |x: VarId| {
                 if !bound.contains(&x) {
                     acc.insert(x);
                 }
-            });
+            };
+            self.uses(i, &mut use_);
+            if numbers {
+                Self::written(i, &mut use_);
+            }
             if let Instr::Vdecl(x, ..) = i
                 && bound.insert(*x)
             {
@@ -1110,7 +1303,7 @@ impl<'a> Checker<'a> {
             Terminal::Case { x, alts, .. } => {
                 add(*x);
                 for a in alts {
-                    self.free_in(m, alt_body(a), bound, acc);
+                    self.free_in(m, alt_body(a), bound, numbers, acc);
                 }
             }
             Terminal::Ret(a) => arg_var(a).into_iter().for_each(add),
@@ -1124,6 +1317,17 @@ impl<'a> Checker<'a> {
         }
         for x in new {
             bound.remove(&x);
+        }
+    }
+
+    /// The variables that [`Checker::uses`] leaves out, and an array's index.
+    fn written(i: &Instr, f: &mut dyn FnMut(VarId)) {
+        match i {
+            Instr::Vdecl(_, _, Expr::Box(_, y))
+            | Instr::USet(_, _, y)
+            | Instr::SSet(_, _, _, y, _) => f(*y),
+            Instr::Vdecl(_, _, Expr::Fap(_, ys)) => ys.iter().filter_map(arg_var).for_each(f),
+            _ => {}
         }
     }
 
@@ -1186,6 +1390,9 @@ fn val_le(p: &St, m: &[usize], w: Val, v: Val) -> bool {
 
 /// Whether `s` is kept alive by `l`, through others perhaps.
 fn lends_to(p: &St, l: usize, s: usize) -> bool {
+    if p.objs[s].lenders.contains(&l) {
+        return true;
+    }
     let mut seen = FxSet::default();
     let mut todo = vec![s];
     while let Some(s) = todo.pop() {
@@ -1219,19 +1426,22 @@ fn obj_le(p: &St, m: &[usize], s: usize, v: &Obj) -> bool {
             .iter()
             .all(|&l| m.get(l).is_some_and(|&l| lends_to(p, l, s)))
         && (v.untouched, v.place) == (o.untouched, o.place)
+        // (one that is there and has a constructor or a field is an object, asked or not)
+        && (!v.asked || o.asked || o.base() && o.is_object())
+        && (v.boxed.is_none() || v.boxed == o.boxed)
 }
 
 /// Whether state `p` is one that `q` tells of, whose object `t` is `p`'s object `m[t]`.
 fn entails(p: &St, q: &Entry, m: &[usize]) -> bool {
-    let mut seen = FxSet::default();
+    let mut seen = vec![false; p.objs.len()];
     m.len() == q.objs.len()
-        && m.iter().all(|&s| s < p.objs.len() && seen.insert(s))
+        && (m.iter()).all(|&s| s < seen.len() && !std::mem::replace(&mut seen[s], true))
         && q.env
             .iter()
             .all(|(x, v)| p.env.get(x).is_some_and(|&w| val_le(p, m, w, *v)))
         // an opened object is not forgotten: nothing could put its fields back; nor is one in the frame
         && (0..p.objs.len())
-            .all(|s| !(p.objs[s].opened || p.objs[s].in_frame()) || seen.contains(&s))
+            .all(|s| !(p.objs[s].opened || p.objs[s].in_frame()) || seen[s])
         && (0..q.objs.len()).all(|t| obj_le(p, m, m[t], &q.objs[t]))
 }
 
@@ -1259,18 +1469,19 @@ fn like(o: &Obj, v: &Obj) -> bool {
         && (v.untouched, v.place) == (o.untouched, o.place)
 }
 
-/// A guess at `m`, checked by [`entails`]: the objects that variables and known fields lead to, then those that
-/// only lend, which the second state may name by another of the chain.
-fn guess(p: &St, q: &Entry) -> Vec<usize> {
+/// A guess at `m`, checked by [`entails`]: the objects that variables and known fields lead to, those of `more` too,
+/// then those that only lend, which the second state may name by another of the chain.
+fn guess(p: &St, q: &Entry, more: impl Iterator<Item = (Val, Val)>) -> Vec<usize> {
     let mut m: Vec<Option<usize>> = vec![None; q.objs.len()];
-    let mut order: Vec<usize> = Vec::new();
-    let mut work: VecDeque<(Val, Val)> = q
-        .env
-        .iter()
-        .filter_map(|(x, v)| Some((*p.env.get(x)?, *v)))
-        .collect();
+    let mut order: Vec<usize> = Vec::with_capacity(q.objs.len());
+    // (what is still to be looked at, the first first: `at` says how far it has come)
+    let mut work: Vec<(Val, Val)> = Vec::with_capacity(2 * q.env.len() + q.objs.len());
+    let held = |(x, v): &(VarId, Val)| Some((*p.env.get(x)?, *v));
+    work.extend(q.env.iter().filter_map(held).chain(more));
+    let mut at = 0;
     for _ in 0..20 * (q.objs.len() + q.env.len()) + 200 {
-        let (s, t) = match work.pop_front() {
+        at += 1;
+        let (s, t) = match work.get(at - 1).copied() {
             Some((Val::Ref(s), Val::Ref(t)) | (Val::Flag(s), Val::Flag(t))) => (s, t),
             Some(_) => continue,
             None => {
@@ -1302,22 +1513,40 @@ fn guess(p: &St, q: &Entry) -> Vec<usize> {
     m.into_iter().map(|s| s.unwrap_or(p.objs.len())).collect()
 }
 
-/// The state a block that uses the variables `keep` is entered in, its objects numbered in order.
+/// The state a block that uses the variables `keep` is entered in, its objects numbered in order. (Which of them are numbers'
+/// cells only the comparison of two codes goes by.)
 fn norm(p: &St, keep: impl Iterator<Item = VarId>) -> Entry {
+    let mut e = norm_with(p, keep, &[]).0;
+    for s in 0..e.objs.len() {
+        if e.objs[s].boxed.is_some() {
+            e.objs[s].boxed = None;
+        }
+    }
+    e
+}
+
+/// The same, where the objects `more` are asked for as well, and the number that each object has got.
+fn norm_with(
+    p: &St,
+    keep: impl Iterator<Item = VarId>,
+    more: &[usize],
+) -> (Entry, Vec<Option<usize>>) {
     let env: Vec<(VarId, Val)> = keep.filter_map(|x| Some((x, *p.env.get(&x)?))).collect();
-    let direct: FxSet<usize> = env
-        .iter()
-        .filter_map(|(_, w)| match w {
-            Val::Ref(s) => Some(*s),
-            _ => None,
-        })
-        .collect();
-    fn lift(p: &St, direct: &FxSet<usize>, n: usize, l: usize, out: &mut Vec<usize>) {
+    // (by object: whether a variable or `more` names it)
+    let mut direct = vec![false; p.objs.len()];
+    let named = env.iter().filter_map(|(_, w)| match w {
+        Val::Ref(s) => Some(*s),
+        _ => None,
+    });
+    named
+        .chain(more.iter().copied())
+        .for_each(|s| direct[s] = true);
+    fn lift(p: &St, direct: &[bool], n: usize, l: usize, out: &mut Vec<usize>) {
         if n == 0 {
             return;
         }
         let o = &p.objs[l];
-        if direct.contains(&l) || o.base() || o.opened {
+        if direct[l] || o.base() || o.opened {
             if !out.contains(&l) {
                 out.push(l);
             }
@@ -1336,11 +1565,12 @@ fn norm(p: &St, keep: impl Iterator<Item = VarId>) -> Entry {
         o.lenders = lenders;
         if !o.opened {
             o.slots
-                .retain(|(_, w)| matches!(w, Val::Ref(t) if direct.contains(t)));
+                .retain(|(_, w)| matches!(w, Val::Ref(t) if direct[*t]));
         }
         o
     };
-    let mut num: FxMap<usize, usize> = FxMap::default();
+    // (the number that each object gets, by its number here)
+    let mut num: Vec<Option<usize>> = vec![None; p.objs.len()];
     let mut objs = Vec::new();
     let mut work: VecDeque<usize> = env
         .iter()
@@ -1348,12 +1578,13 @@ fn norm(p: &St, keep: impl Iterator<Item = VarId>) -> Entry {
             Val::Ref(s) | Val::Flag(s) => Some(*s),
             Val::Imm(_) => None,
         })
+        .chain(more.iter().copied())
         .collect();
     while let Some(s) = work.pop_front() {
-        if num.contains_key(&s) {
+        if num[s].is_some() {
             continue;
         }
-        num.insert(s, objs.len());
+        num[s] = Some(objs.len());
         let o = trim(s);
         work.extend(o.slots.iter().filter_map(|(_, w)| match w {
             Val::Ref(t) => Some(*t),
@@ -1363,13 +1594,13 @@ fn norm(p: &St, keep: impl Iterator<Item = VarId>) -> Entry {
         objs.push(o);
     }
     let ren = |w: Val| match w {
-        Val::Ref(s) => Val::Ref(num.get(&s).copied().unwrap_or(0)),
-        Val::Flag(s) => Val::Flag(num.get(&s).copied().unwrap_or(0)),
+        Val::Ref(s) => Val::Ref(num[s].unwrap_or(0)),
+        Val::Flag(s) => Val::Flag(num[s].unwrap_or(0)),
         w => w,
     };
     for o in &mut objs {
         for l in &mut o.lenders {
-            *l = num[l];
+            *l = num[*l].expect("a lender is numbered");
         }
         o.lenders.sort_unstable();
         for (_, w) in &mut o.slots {
@@ -1377,28 +1608,30 @@ fn norm(p: &St, keep: impl Iterator<Item = VarId>) -> Entry {
         }
         o.slots.sort_by_key(|k| k.0);
     }
-    Entry {
-        env: env.into_iter().map(|(x, w)| (x, ren(w))).collect(),
-        objs,
-    }
+    let env = env.into_iter().map(|(x, w)| (x, ren(w))).collect();
+    let objs = objs.into();
+    (Entry { env, objs }, num)
 }
 
 /// What is known of the object that the parameter `k`, `q`, is given; `untouched`: what its function promises.
-fn given(k: usize, q: &Param, untouched: &[bool]) -> Obj {
+fn given(k: usize, q: &Param, untouched: &[bool], held: &[bool]) -> Obj {
+    let held = !q.borrow && held.get(k).is_some_and(|h| *h);
     Obj {
         own: u64::from(!q.borrow),
         outer: q.borrow,
         untouched: q.borrow && untouched.get(k).is_some_and(|u| *u),
+        // (`Own.start`: what it is given held once, it holds the one reference to)
+        opened: held,
         ..Obj::default()
     }
 }
 
-/// What is known when a function starts, which promises `untouched`.
-fn start(params: &[Param], untouched: &[bool]) -> St {
+/// What is known when a function starts, which promises `untouched` and takes `held` held once.
+fn start(params: &[Param], untouched: &[bool], held: &[bool]) -> St {
     let mut p = St::default();
     for (k, q) in params.iter().enumerate() {
         let w = if is_obj(&q.ty) {
-            p.push(given(k, q, untouched))
+            p.push(given(k, q, untouched, held))
         } else {
             Val::Imm(None)
         };
@@ -1410,16 +1643,55 @@ fn start(params: &[Param], untouched: &[bool]) -> St {
 /// The certificate that `d`, with the constructors `frame` in its stack frame, counts its references right and
 /// keeps what `sigs` says it promises, or why there is none.
 pub fn certify(d: &Decl, frame: &FxSet<VarId>, sigs: &Sigs) -> Result<Certificate, String> {
-    let c = Checker::new(d, frame, sigs)?;
+    certified(&Checker::new(d, frame, sigs)?, d, sigs)
+}
+
+/// `d`, where each `reuse` that one of `cells` is bound to leaves in the cell what is there already, as far as the check
+/// knows it (`Own.Left`): an error unless [`certify`] says yes to `d`.
+pub fn leaving(d: &Decl, cells: &FxSet<VarId>, sigs: &Sigs) -> Result<Decl, String> {
+    let frame = FxSet::default();
+    let c = Checker::new(d, &frame, sigs)?;
+    certified(&c, d, sigs)?;
+    let mut left = c.left.take();
+    left.retain(|x, _| cells.contains(x));
+    let mut d = d.clone();
+    if let Decl::Fdecl { body, .. } = &mut d {
+        leave(body, &left);
+    }
+    Ok(d)
+}
+
+fn leave(b: &mut FnBody, left: &FxMap<VarId, Left>) {
+    for i in &mut b.instrs {
+        match i {
+            Instr::Vdecl(x, _, Expr::Reuse(_, _, l, _)) => {
+                if let Some(left) = left.get(x) {
+                    l.clone_from(left);
+                }
+            }
+            Instr::Jdecl(_, _, b) => leave(b, left),
+            _ => {}
+        }
+    }
+    if let Terminal::Case { alts, .. } = &mut b.term {
+        for Alt::Ctor(_, b) | Alt::Default(b) in alts {
+            leave(b, left);
+        }
+    }
+}
+
+/// What [`certify`] says of `d`, which `c` is for.
+fn certified(c: &Checker, d: &Decl, sigs: &Sigs) -> Result<Certificate, String> {
     c.fit()?;
-    let untouched = sigs(d.name()).map_or(Vec::new(), |s| s.untouched);
+    let (untouched, held) =
+        sigs(d.name()).map_or((Vec::new(), Vec::new()), |s| (s.untouched, s.held));
     // Each state is walked once, and what every jump leaves must be one of them: what `Own.certified` asks
     // of a certificate. (Which states these are is not proved, and need not be.)
-    let frees = c.frees();
+    let frees = c.frees(false);
     let mut found: Vec<(JoinPointId, Entry)> = Vec::new();
     let mut of: Vec<Vec<usize>> = vec![Vec::new(); c.blocks.len()];
     let mut next = 0;
-    let (mut p, mut b) = (start(c.params, &untouched), c.body);
+    let (mut p, mut b) = (start(c.params, &untouched, &held), c.body);
     loop {
         c.walk(p, b, &mut |j, p| {
             let k = c.at[&j];
@@ -1456,17 +1728,31 @@ pub fn fit(d: &Decl, sigs: &Sigs) -> Result<(), String> {
 
 /// Whether `q` tells of the state `p`.
 fn tells_of(q: &Entry, p: &St) -> bool {
-    // (what the variables hold tells most states apart: first what needs no matching of the objects)
-    let same_kind = |(x, v): &(VarId, Val)| match (p.env.get(x), v) {
-        (Some(Val::Ref(_)), Val::Ref(_)) | (Some(Val::Flag(_)), Val::Flag(_)) => true,
+    may_tell_of(q, p) && entails(p, q, &guess(p, q, std::iter::empty()))
+}
+
+/// What the variables hold tells most states apart: what needs no matching of the objects.
+fn may_tell_of(q: &Entry, p: &St) -> bool {
+    q.env.iter().all(|(x, v)| match (p.env.get(x), v) {
+        (Some(Val::Ref(s)), Val::Ref(t)) => {
+            let (o, v) = (&p.objs[*s], &q.objs[*t]);
+            like(o, v) && v.immediate <= o.immediate && (v.tag.is_none() || v.tag == o.tag)
+        }
+        (Some(Val::Flag(_)), Val::Flag(_)) => true,
         (Some(w), v) => val_le(p, &[], *w, *v),
         (None, _) => false,
-    };
-    q.env.iter().all(same_kind) && entails(p, q, &guess(p, q))
+    })
 }
 
 impl std::fmt::Display for Certificate {
     /// As `Reading.lean` reads it: tokens, and each list behind its length.
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{}", self.0.len())?;
+        self.0.iter().try_for_each(|(j, q)| write!(f, " {j}{q}"))
+    }
+}
+
+impl std::fmt::Display for Entry {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         let val = |w: &Val| match w {
             Val::Imm(None) => "?".to_string(),
@@ -1474,38 +1760,40 @@ impl std::fmt::Display for Certificate {
             Val::Ref(s) => format!("r{s}"),
             Val::Flag(s) => format!("f{s}"),
         };
-        write!(f, "{}", self.0.len())?;
-        for (j, q) in &self.0 {
-            write!(f, " {j} {}", q.env.len())?;
-            for (x, w) in &q.env {
-                write!(f, " {x} {}", val(w))?;
+        write!(f, " {}", self.env.len())?;
+        for (x, w) in &self.env {
+            write!(f, " {x} {}", val(w))?;
+        }
+        write!(f, " {}", self.objs.len())?;
+        for o in self.objs.iter() {
+            let of = [
+                ('o', o.outer),
+                ('p', o.persistent),
+                ('i', o.immediate),
+                ('u', o.opened),
+                ('n', o.untouched),
+                ('a', o.asked),
+            ];
+            let is: String = of.iter().filter(|(_, b)| *b).map(|(c, _)| *c).collect();
+            write!(f, " {} .{is} {}", o.own, o.lenders.len())?;
+            o.lenders.iter().try_for_each(|l| write!(f, " {l}"))?;
+            write!(f, " {}", o.masked.len())?;
+            o.masked.iter().try_for_each(|i| write!(f, " {i}"))?;
+            match o.tag {
+                Some((k, z)) => write!(f, " 1 {k} {z}")?,
+                None => write!(f, " 0")?,
             }
-            write!(f, " {}", q.objs.len())?;
-            for o in &q.objs {
-                let of = [
-                    ('o', o.outer),
-                    ('p', o.persistent),
-                    ('i', o.immediate),
-                    ('u', o.opened),
-                    ('n', o.untouched),
-                ];
-                let is: String = of.iter().filter(|(_, b)| *b).map(|(c, _)| *c).collect();
-                write!(f, " {} .{is} {}", o.own, o.lenders.len())?;
-                o.lenders.iter().try_for_each(|l| write!(f, " {l}"))?;
-                write!(f, " {}", o.masked.len())?;
-                o.masked.iter().try_for_each(|i| write!(f, " {i}"))?;
-                match o.tag {
-                    Some((k, z)) => write!(f, " 1 {k} {z}")?,
-                    None => write!(f, " 0")?,
-                }
-                write!(f, " {}", o.slots.len())?;
-                for (i, w) in &o.slots {
-                    write!(f, " {i} {}", val(w))?;
-                }
-                match o.place {
-                    Some(x) => write!(f, " 1 {x}")?,
-                    None => write!(f, " 0")?,
-                }
+            write!(f, " {}", o.slots.len())?;
+            for (i, w) in &o.slots {
+                write!(f, " {i} {}", val(w))?;
+            }
+            match o.place {
+                Some(x) => write!(f, " 1 {x}")?,
+                None => write!(f, " 0")?,
+            }
+            match o.boxed {
+                Some(l) => write!(f, " 1 {l}")?,
+                None => write!(f, " 0")?,
             }
         }
         Ok(())
@@ -1553,6 +1841,8 @@ mod tests {
                     untouched: vec![!takes && !reads],
                     c: reads,
                     ret: TObject,
+                    held: Vec::new(),
+                    held_ret: false,
                     element,
                     counted: false,
                 })
@@ -1624,6 +1914,200 @@ mod tests {
         };
         assert_eq!(written(vec![]), Ok(()));
         let said = written(vec![get()]).unwrap_err();
+        assert!(said.contains("it is only borrowed"), "{said}");
+    }
+
+    /// What the check says of `T.f (x_1 : TObject) (x_2 : @& TObject) : TObject := body`, which takes `x_1` held once if
+    /// `takes`, and returns its result so if `returns`. It may call `T.takes`, which takes what it is given held once,
+    /// `T.gives`, whose result is held once, and `T.may`, which promises nothing.
+    fn promising(takes: bool, returns: bool, body: FnBody) -> Result<(), String> {
+        let param = |x, borrow| Param {
+            x,
+            borrow,
+            ty: TObject,
+        };
+        let params = vec![param(1, false), param(2, true)];
+        let d = Decl::Fdecl {
+            name: Name::from_dotted("T.f"),
+            params: params.clone(),
+            ty: TObject,
+            body,
+            info: DeclInfo::default(),
+        };
+        let sigs = |f: &Name| {
+            let f = f.to_string();
+            Some(Sig {
+                params: match f.as_str() {
+                    "T.f" => params.clone(),
+                    _ => vec![param(1, false)],
+                },
+                untouched: Vec::new(),
+                c: false,
+                ret: TObject,
+                held: vec![f == "T.takes" || f == "T.f" && takes],
+                held_ret: f == "T.gives" || f == "T.f" && returns,
+                element: None,
+                counted: false,
+            })
+        };
+        certify(&d, &FxSet::default(), &sigs).map(drop)
+    }
+
+    /// `T.L.nil`, a number, or `T.L.cons`, an object with two fields.
+    fn list(cidx: u32) -> CtorInfo {
+        CtorInfo {
+            name: Name::from_dotted(["T.L.nil", "T.L.cons"][cidx as usize]),
+            cidx,
+            size: 2 * cidx,
+            usize: 0,
+            ssize: 0,
+        }
+    }
+
+    fn count_up(x: VarId) -> Instr {
+        Instr::Inc {
+            x,
+            n: 1,
+            check: true,
+            persistent: false,
+        }
+    }
+
+    fn count_down(x: VarId) -> Instr {
+        Instr::Dec {
+            x,
+            n: 1,
+            check: true,
+            persistent: false,
+        }
+    }
+
+    fn returning(instrs: Vec<Instr>, x: VarId) -> FnBody {
+        FnBody {
+            instrs,
+            term: Terminal::Ret(Arg::Var(x)),
+        }
+    }
+
+    /// spec 048 FR4, DEC-9: what is given to one that takes it held once, and what is returned held once, is asked for where
+    /// it stands: something new, a number, what the function itself was given so, and what such a call returned; and nothing
+    /// that something else may hold.
+    #[test]
+    fn what_is_promised_to_be_held_once_is_asked_for_at_each_call_and_return() {
+        let var = Arg::Var;
+        let call =
+            |x, f: &str, y| Instr::Vdecl(x, TObject, Expr::Fap(Name::from_dotted(f), vec![var(y)]));
+        let new = |x, cidx| {
+            let fields = vec![Arg::Erased; list(cidx).size as usize];
+            Instr::Vdecl(x, TObject, Expr::Ctor(list(cidx), fields))
+        };
+        let given = |takes, before: Vec<Instr>, y| {
+            let instrs = [before, vec![call(9, "T.takes", y)]].concat();
+            promising(takes, false, returning(instrs, 9))
+        };
+        let returned = |takes, before, y| promising(takes, true, returning(before, y));
+        let released = || vec![count_down(1)];
+        let with = |before: Vec<Instr>, i: Instr| [before, vec![i]].concat();
+        for asked in [&given as &dyn Fn(bool, Vec<Instr>, VarId) -> _, &returned] {
+            assert_eq!(asked(true, vec![], 1), Ok(()));
+            assert_eq!(asked(false, with(released(), new(3, 1)), 3), Ok(()));
+            assert_eq!(asked(false, with(released(), new(3, 0)), 3), Ok(()));
+            assert_eq!(asked(false, vec![call(3, "T.gives", 1)], 3), Ok(()));
+            for (takes, before, y) in [
+                // what may be anybody's
+                (false, vec![], 1),
+                (false, vec![call(3, "T.may", 1)], 3),
+                // a borrowed one, counted once more
+                (false, with(released(), count_up(2)), 2),
+                // what the function was given held once, and somebody has a second reference to
+                (true, vec![count_up(1), call(3, "T.may", 1)], 1),
+            ] {
+                let said = asked(takes, before, y).unwrap_err();
+                assert!(said.contains("may be held by something else"), "{said}");
+            }
+        }
+        // the function goes on with what it gave away
+        let kept = given(true, vec![call(3, "T.takes", 1)], 1).unwrap_err();
+        assert!(kept.contains("may be held by something else"), "{kept}");
+        // whoever applies a closure gives it what may be anybody's
+        let closed = |f: &str| {
+            let made = Instr::Vdecl(3, TObject, Expr::Pap(Name::from_dotted(f), vec![]));
+            promising(false, false, returning(with(released(), made), 3))
+        };
+        assert_eq!(closed("T.may"), Ok(()));
+        assert_eq!(closed("T.gives"), Ok(()));
+        let said = closed("T.takes").unwrap_err();
+        assert!(said.contains("a closure is made of T.takes"), "{said}");
+    }
+
+    /// spec 048 FR9, DEC-9: what a function takes held once is changed without asking whether it is shared, once a `case`
+    /// has found that it is an object, or somebody has asked that all the same: it may be a number. What the alternative for the
+    /// number does is checked too.
+    #[test]
+    fn what_is_held_once_is_changed_where_it_is_known_to_be_an_object() {
+        let write = || {
+            vec![
+                Instr::Vdecl(3, TObject, Expr::Proj(0, 1)),
+                count_down(3),
+                Instr::Set(1, 0, Arg::Erased),
+            ]
+        };
+        let case = |x, x_ty, alts: Vec<(CtorInfo, FnBody)>| Terminal::Case {
+            tid: Name::from_dotted("T.L").into(),
+            x,
+            x_ty,
+            alts: alts.into_iter().map(|(c, b)| Alt::Ctor(c, b)).collect(),
+        };
+        let by_case = |nil: Vec<Instr>, cons: FnBody| {
+            let alts = vec![(list(0), returning(nil, 1)), (list(1), cons)];
+            FnBody {
+                instrs: vec![],
+                term: case(1, TObject, alts),
+            }
+        };
+        let changed = || by_case(vec![], returning(write(), 1));
+        assert_eq!(promising(true, true, changed()), Ok(()));
+        assert!(promising(false, false, changed()).is_err());
+        // asked all the same: the other alternative is never entered, and with nothing promised it is looked at
+        let wrong = vec![count_down(2)];
+        let asked = || {
+            let bit = |cidx| CtorInfo {
+                size: 0,
+                cidx,
+                ..list(0)
+            };
+            let alts = vec![
+                (bit(0), returning(write(), 1)),
+                (bit(1), returning(wrong.clone(), 1)),
+            ];
+            by_case(
+                vec![],
+                FnBody {
+                    instrs: vec![Instr::Vdecl(4, UInt8, Expr::IsShared(1))],
+                    term: case(4, UInt8, alts),
+                },
+            )
+        };
+        assert_eq!(promising(true, true, asked()), Ok(()));
+        assert!(promising(false, false, asked()).is_err());
+        // before the `case`: written into, given another tag, freed as a cell
+        for i in [
+            Instr::Set(1, 0, Arg::Erased),
+            Instr::SetTag(1, 1),
+            Instr::Del(1),
+        ] {
+            let said = |before: Vec<Instr>| {
+                let instrs = [before, vec![i.clone(), count_up(2)]].concat();
+                promising(true, false, returning(instrs, 2))
+            };
+            let unasked = said(vec![]).unwrap_err();
+            assert!(unasked.contains("may be a number"), "{unasked}");
+            // (as the cell of a boxed number is written into, which no `case` tells from others)
+            let shared = said(vec![Instr::Vdecl(4, UInt8, Expr::IsShared(1))]);
+            assert!(!shared.is_err_and(|e| e.contains("may be a number")));
+        }
+        // the alternative for the number
+        let said = promising(true, true, by_case(wrong, returning(vec![], 1))).unwrap_err();
         assert!(said.contains("it is only borrowed"), "{said}");
     }
 }
