@@ -661,10 +661,7 @@ pub fn elab_anonymous_ctor(
         );
     } else {
         let extra: Vec<Syntax> = args[num_explicit_fields - 1..].to_vec();
-        let seps = slean_init::core_data::init::meta::defs::mk_sep_array(
-            &LArray::from_vec(extra),
-            Syntax::atom(info.clone(), LString::new(",")),
-        );
+        let seps = LArray::from_vec(crate::tactic::quote::separated(extra, ","));
         let new_last = slean_init::core_data::init::prelude::syntax_node3(
             info.clone(),
             term_kind("anonymousCtor"),

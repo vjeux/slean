@@ -9,7 +9,7 @@ use super::util::{K_LET_ID_DECL, K_TERMINATION_SUFFIX, K_TYPE_SPEC};
 use crate::core::rt::views::ExprExt;
 use crate::meta::basic::MetaOps;
 use crate::meta::imports::MetaResult;
-use crate::tactic::quote::{Q, decl, mk_ident};
+use crate::tactic::quote::{Q, decl, mk_ident, separated};
 use lean_obj::{LArray, LeanStatic, Nat};
 use lean_types::init::prelude::{Name, Preresolved, PreresolvedApi};
 use lean_types::init::prelude::{Syntax, SyntaxApi};
@@ -82,17 +82,6 @@ names! {
 
 fn mkq(m: &MetaM<'_>) -> Q {
     Q::new(m.inner().ctx())
-}
-
-fn sep_by(q: &Q, xs: Vec<Syntax>, sep: &str) -> Vec<Syntax> {
-    let mut out = Vec::with_capacity(xs.len() * 2);
-    for (i, x) in xs.into_iter().enumerate() {
-        if i > 0 {
-            out.push(q.atom(sep));
-        }
-        out.push(x);
-    }
-    out
 }
 
 fn app(q: &Q, f: Syntax, args: Vec<Syntax>) -> Syntax {
@@ -240,12 +229,7 @@ pub fn update_ind_type(
                 let q = mkq(m);
                 let univ = q.node(
                     &K_EXPLICIT_UNIV,
-                    vec![
-                        f,
-                        q.atom(".{"),
-                        q.null(sep_by(&q, levels, ",")),
-                        q.atom("}"),
-                    ],
+                    vec![f, q.atom(".{"), q.null(separated(levels, ",")), q.atom("}")],
                 );
                 return Ok(app(&q, q.node(&K_EXPLICIT, vec![q.atom("@"), univ]), args));
             }
@@ -263,7 +247,7 @@ pub fn update_ind_type(
 fn expr_const(q: &Q, name: &Name, levels: Vec<Syntax>) -> Syntax {
     let list = q.node(
         &K_LIST,
-        vec![q.atom("["), q.null(sep_by(q, levels, ",")), q.atom("]")],
+        vec![q.atom("["), q.null(separated(levels, ",")), q.atom("]")],
     );
     app(
         q,
@@ -406,7 +390,7 @@ pub fn mk_to_expr_body(
             let f = expr_const(&q, &ctor_full, levels.clone());
             let rhs = mk_app_n_term(m, f, &rhs_args);
             let q = mkq(m);
-            let pats = sep_by(&q, patterns, ",");
+            let pats = separated(patterns, ",");
             Ok(q.node(&K_MATCH_ALT, vec![q.atom("|"), q.null(vec![q.null(pats)]), q.atom("=>"), rhs]))
         })?;
         alts.push(alt);
@@ -418,7 +402,7 @@ pub fn mk_to_expr_body(
             q.atom("match"),
             q.null(vec![]),
             q.null(vec![]),
-            q.null(sep_by(&q, discrs, ",")),
+            q.null(separated(discrs, ",")),
             q.atom("with"),
             q.node(&K_MATCH_ALTS, vec![q.null(alts)]),
         ],
