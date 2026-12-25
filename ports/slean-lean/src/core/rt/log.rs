@@ -152,7 +152,7 @@ impl<'a> LogM<'a> for lean_types::monad::CommandM<'a> {
     fn log_options(&self) -> lean_types::lean::data::options::Options {
         use lean_types::lean::elab::command::StateApi as _;
         use lean_types::lean::elab::command::scope::ScopeApi as _;
-        self.with_state(|s| scope_head(s.scopes()).opts().clone())
+        self.with_state(|s| crate::elab::command::head_scope(s.scopes()).opts().clone())
     }
     fn log_ref(&self) -> Syntax {
         use lean_types::lean::elab::command::ContextApi as _;
@@ -202,7 +202,7 @@ impl<'a> LogM<'a> for lean_types::monad::CommandM<'a> {
             }
         }
         let (ns, opens) = self.with_state(|s| {
-            let sc = scope_head(s.scopes());
+            let sc = crate::elab::command::head_scope(s.scopes());
             (sc.curr_namespace().clone(), sc.open_decls().clone())
         });
         let data =
@@ -211,17 +211,6 @@ impl<'a> LogM<'a> for lean_types::monad::CommandM<'a> {
         self.state()
             .update(|s| s.update_messages(|log| crate::data::vocab::message::add(msg, log)));
     }
-}
-
-/// `scopes.head!`.
-fn scope_head(
-    scopes: &lean_types::List<lean_types::lean::elab::command::scope::Scope>,
-) -> lean_types::lean::elab::command::scope::Scope {
-    scopes
-        .iter()
-        .next()
-        .cloned()
-        .expect("Command.State.scopes is never empty")
 }
 
 /// `logAt ref msg severity isSilent`: nothing for an error carrying a synthetic `sorry`;

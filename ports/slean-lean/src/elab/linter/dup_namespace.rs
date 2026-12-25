@@ -127,7 +127,10 @@ pub fn get_alias_syntax(m: &mut CommandM<'_>, stx: &Syntax) -> R<Vec<Syntax>> {
         let ids = slean_init::core_data::init::prelude::syntax_get_args(
             &slean_init::core_data::init::prelude::syntax_get_arg(stx, &lean_obj::Nat::small(3)),
         );
-        let ns = scope(m).curr_namespace().clone();
+        let ns = m
+            .with_state(|s| crate::elab::command::head_scope(s.scopes()))
+            .curr_namespace()
+            .clone();
         for id in ids.iter() {
             let n = slean_init::core_data::init::meta::defs::tsyntax_get_id(
                 &lean_types::init::prelude::TSyntax::from_obj(id.clone().into_obj()),
@@ -194,7 +197,10 @@ pub fn run(m: &mut CommandM<'_>, stx: &Syntax) -> R<()> {
             continue;
         }
         let nm = components(&decl_name);
-        let opts = scope(m).opts().clone();
+        let opts = m
+            .with_state(|s| crate::elab::command::head_scope(s.scopes()))
+            .opts()
+            .clone();
         let consecutive = crate::data::data::options::get(&opts, crate::lean_globals::lean::linter::extra::dup_namespace::LINTER_EXTRA_DUP_NAMESPACE_CONSECUTIVE_ONLY.get());
         let duplicated: Vec<Name> = if consecutive {
             nm.iter()
@@ -279,11 +285,4 @@ pub mod entries {
         let _ = n;
         a
     }
-}
-
-/// `getScope` at `CommandElabM`: the innermost scope.
-fn scope(m: &CommandM<'_>) -> lean_types::lean::elab::command::scope::Scope {
-    use lean_types::lean::elab::command::StateApi as _;
-    m.with_state(|st| st.scopes().iter().next().cloned())
-        .expect("Command.State.scopes is never empty")
 }
