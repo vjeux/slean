@@ -4,6 +4,7 @@
 //! certificate checkers and the `_k` variants are noncomputable (the kernel evaluates them); the
 //! `C` variants reduce coefficients modulo the characteristic `c`.
 
+use crate::arith::num::int_pow;
 use lean_obj::{Int, Nat};
 use lean_types::init::grind::ring::comm_solver::{
     Expr, ExprApi as _, ExprView, Mon, MonApi as _, MonView, Poly, PolyApi as _, PolyView, Power,
@@ -39,23 +40,6 @@ fn then(a: Ordering, b: impl FnOnce() -> Ordering) -> Ordering {
 /// `k % c` (`Int.emod` by the characteristic).
 fn emod_c(k: &Int, c: &Nat) -> Int {
     k.emod(&c.to_int())
-}
-
-/// `n ^ k` on `Int` (`Int.pow`, by repeated squaring: the same value).
-fn int_pow(n: &Int, k: &Nat) -> Int {
-    let mut k = k.clone();
-    let (mut base, mut acc) = (n.clone(), int(1));
-    let two = Nat::small(2);
-    while !k.is_zero() {
-        if k.modulo(&two) == Nat::small(1) {
-            acc = acc.mul(&base);
-        }
-        k = k.div(&two);
-        if !k.is_zero() {
-            base = base.mul(&base);
-        }
-    }
-    acc
 }
 
 fn power(x: Nat, k: Nat) -> Power {

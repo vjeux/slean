@@ -371,7 +371,7 @@ fn traces_fn(caps: Vec<Obj>, f: fn(&[Obj], Traces) -> Traces) -> Obj {
 /// `PersistentArray.append t₁ t₂` (`t₁ ++ t₂`): `t₂` when `t₁` is empty, else `t₂`'s elements pushed
 /// onto `t₁`.
 fn traces_append(t1: Traces, t2: Traces) -> Traces {
-    if slean_rt::containers::PersistentArrayExt::size(&t1) == 0 {
+    if slean_rt::containers::PersistentArrayExt::size(&t1).is_zero() {
         return t2;
     }
     t2.foldl(t1, |acc, e| acc.push(e.clone()))
@@ -379,13 +379,10 @@ fn traces_append(t1: Traces, t2: Traces) -> Traces {
 
 /// `PersistentArray.toArray t`.
 fn traces_to_array(t: &Traces) -> Vec<TraceElem> {
-    t.foldl(
-        Vec::with_capacity(slean_rt::containers::PersistentArrayExt::size(t)),
-        |mut v, e| {
-            v.push(e.clone());
-            v
-        },
-    )
+    t.foldl(Vec::new(), |mut v, e| {
+        v.push(e.clone());
+        v
+    })
 }
 
 /// `Lean.getTraces`: `(·.traces) <$> getTraceState`.
@@ -1530,7 +1527,7 @@ pub fn add_trace_as_messages(
             |c, traces| {
                 let d = Dict::of(&c[0]);
                 let traces = Traces::from_obj(traces);
-                if slean_rt::containers::PersistentArrayExt::size(&traces) == 0 {
+                if slean_rt::containers::PersistentArrayExt::size(&traces).is_zero() {
                     return d.pure(Obj::boxed(0));
                 }
                 // `for traceElem in traces do …`: each trace under its range, at the current reference.

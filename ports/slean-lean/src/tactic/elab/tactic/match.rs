@@ -116,7 +116,7 @@ fn mk_auxiliary_match_term(
                                 q.null(Vec::new()),
                             ],
                         )]),
-                        syntax::arg(&alt, 2),
+                        q.token("=>", &syntax::arg(&alt, 2)),
                         seq,
                     ],
                 );

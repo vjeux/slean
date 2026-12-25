@@ -262,11 +262,12 @@ pub fn check_anchor_refs_ematch_theorem_proof(g: &mut GrindM<'_>, proof: Expr) -
     Ok(refs.iter().any(|r| anchor_ref_matches(r, anchor)))
 }
 
-fn new_thms_size(g: &mut GoalM<'_>) -> usize {
+fn new_thms_size(g: &mut GoalM<'_>) -> Nat {
     let goal = crate::grind::handles::get_goal(g);
     PersistentArrayExt::size(PersistentArray::<EMatchTheorem>::cast_ref(
         goal.to_goal_state().ematch().new_thms(),
     ))
+    .clone()
 }
 
 /// `addLocalEMatchTheorems e` (private): E-matching theorems from the true `∀` `e`.

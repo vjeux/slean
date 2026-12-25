@@ -87,10 +87,7 @@ pub fn ineq_cnstr_assert(m: &mut LinearM<'_>, c: IneqCnstr) -> Res<()> {
     modify_struct_with(m, move |s: Struct| {
         let push = |arr: &lean_obj::Obj| {
             let a = PersistentArray::<PersistentArray<IneqCnstr>>::cast_ref(arr).clone();
-            match x2.to_small().and_then(|i| a.get(i).cloned()) {
-                Some(cs) => crate::data::data::persistent_array::set(a, &x2, cs.push(c2.clone())),
-                None => a,
-            }
+            crate::data::data::persistent_array::modify(a, &x2, |cs| cs.push(c2.clone()))
         };
         if lower {
             let l = push(s.lowers());

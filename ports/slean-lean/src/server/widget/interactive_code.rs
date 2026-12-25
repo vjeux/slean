@@ -150,7 +150,7 @@ pub fn code_with_infos_merge_pos_map(
     pm: Obj,
     tt: TaggedText<SubexprInfo>,
 ) -> Obj {
-    if tree_raw::size(&pm) == 0 {
+    if tree_raw::size(&pm).is_zero() {
         return crate::data::monad::Dict::new(&inst).pure(tt.into_obj());
     }
     // The position map, merger and monad instance are the closure's captures (spec 003 FR13).

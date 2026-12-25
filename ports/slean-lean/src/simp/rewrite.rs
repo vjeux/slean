@@ -218,13 +218,12 @@ pub(crate) fn discharge_using_assumption_q(m: &mut SimpM<'_>, e: &Expr) -> R<Opt
         use lean_types::lean::local_context::LocalContextApi as _;
         m.meta_m().lctx().decls().clone()
     };
-    let n = slean_rt::containers::PersistentArrayExt::size(&decls);
-    for i in (0..n).rev() {
-        let decl = {
-            match slean_rt::containers::PersistentArrayExt::get(&decls, i).and_then(|d| d.get()) {
-                Some(d) => d.clone(),
-                None => continue,
-            }
+    for decl in slean_rt::containers::PersistentArrayExt::elems(&decls)
+        .into_iter()
+        .rev()
+    {
+        let Some(decl) = decl.get().cloned() else {
+            continue;
         };
         if crate::data::vocab::local_context::is_implementation_detail(&decl) {
             continue;

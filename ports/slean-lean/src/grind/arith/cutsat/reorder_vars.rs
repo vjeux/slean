@@ -123,7 +123,7 @@ fn update_dvd(infos: &mut [Info], a: Nat, x: &Nat) {
 /// constraints.
 fn collect_var_info(g: &mut GoalM<'_>) -> Res<Vec<Info>> {
     let s = get(g)?;
-    let n = PersistentArrayExt::size(vars(&s));
+    let n = PersistentArrayExt::size(vars(&s)).saturating_usize();
     let mut infos = vec![Info::default(); n];
     let vs = PersistentArray::<Expr>::cast_ref(s.vars()).clone();
     let penalties = PersistentHashMap::<ExprPtr, Nat>::cast_ref(s.penalties()).clone();
@@ -298,11 +298,13 @@ fn reorder_var_map<T: Value>(
     default: impl Fn() -> T,
 ) -> PersistentArray<T> {
     new2old.iter().fold(PersistentArray::empty(), |r, &j| {
-        r.push(
-            PersistentArrayExt::get(m, j)
-                .cloned()
-                .unwrap_or_else(&default),
-        )
+        // `m.get! j`: `size` isn't asked
+        let inst = lean_types::init::prelude::Inhabited::mk(default());
+        r.push(crate::data::data::persistent_array::get_bang(
+            &inst,
+            m,
+            &Nat::small(j),
+        ))
     })
 }
 
@@ -355,7 +357,7 @@ fn nat_list_msg(v: &[usize]) -> lean_types::lean::message::MessageData {
 #[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.reorderVars", boxed)]
 pub fn reorder_vars(g: &mut GoalM<'_>, force: bool) -> Res<()> {
     let s = get(g)?;
-    let n = PersistentArrayExt::size(vars(&s));
+    let n = PersistentArrayExt::size(vars(&s)).saturating_usize();
     if n == 0 {
         return Ok(());
     }
@@ -367,7 +369,7 @@ pub fn reorder_vars(g: &mut GoalM<'_>, force: bool) -> Res<()> {
     let (first_time, epoch) = {
         let history = PersistentArray::<Obj>::cast_ref(s.vars_history()).clone();
         let sz = PersistentArrayExt::size(&history);
-        (sz == 0, sz + 1)
+        (sz.is_zero(), sz.add(&Nat::small(1)))
     };
     let needed = (0..n).any(|x| {
         old2new.get(x).copied().unwrap_or(0) != x

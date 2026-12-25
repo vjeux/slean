@@ -902,15 +902,16 @@ struct LintersFrom {
     tasks: usize,
     /// The code quality entries' tasks, and how many it adds.
     entries: (usize, usize),
-    messages: usize,
+    messages: Shared<Nat>,
 }
 
 /// How many messages `s` holds.
-fn messages_in(s: &State) -> usize {
+fn messages_in(s: &State) -> Nat {
+    use lean_types::lean::data::persistent_array::PersistentArrayApi as _;
     use lean_types::lean::message::MessageLogApi as _;
-    use slean_rt::containers::persistent_array::PersistentArrayExt;
     let log = s.messages();
-    PersistentArrayExt::size(log.reported()) + PersistentArrayExt::size(log.unreported())
+    let (reported, unreported) = (log.reported().size(), log.unreported().size());
+    reported.add(unreported)
 }
 
 impl LintersFrom {
@@ -921,7 +922,7 @@ impl LintersFrom {
             next_macro_scope: Shared::new(s.next_macro_scope().clone()),
             tasks: s.snapshot_tasks().len(),
             entries: (s.code_quality_entry_tasks().len(), entries),
-            messages: messages_in(s),
+            messages: Shared::new(messages_in(s)),
         }
     }
 }
@@ -942,7 +943,9 @@ pub(crate) fn before_linters(s: &State, from: &(dyn std::any::Any + Send + Sync)
     let InfoTreeView::Node { i, children } = t.view() else {
         return None;
     };
-    let last = PersistentArrayExt::size(children).checked_sub(1)?;
+    let last = PersistentArrayExt::size(children)
+        .to_small()?
+        .checked_sub(1)?;
     let InfoTreeView::Hole { mvar_id } = children.get(last)?.view() else {
         return None;
     };
@@ -954,7 +957,7 @@ pub(crate) fn before_linters(s: &State, from: &(dyn std::any::Any + Send + Sync)
     let lazy = info.lazy_assignment().clone().erase(mvar_id);
     let (before, added) = from.entries;
     let entries = s.code_quality_entry_tasks();
-    if entries.len() != before + added || messages_in(s) != from.messages {
+    if entries.len() != before + added || messages_in(s) != *from.messages.get() {
         return None;
     }
     let entries = LArray::from_vec(entries.iter().take(before).cloned().collect());

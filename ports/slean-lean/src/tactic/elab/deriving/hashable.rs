@@ -8,7 +8,7 @@ use super::util::{K_ATTR_KIND, K_EXPLICIT, K_TERMINATION_SUFFIX, K_TYPE_SPEC};
 use crate::core::rt::views::ExprExt;
 use crate::meta::basic::MetaOps;
 use crate::meta::imports::MetaResult;
-use crate::tactic::quote::{Q, decl, mk_ident};
+use crate::tactic::quote::{Q, decl, mk_ident, separated};
 use lean_obj::{LArray, LString, LeanStatic};
 use lean_types::init::prelude::{Name, Preresolved, PreresolvedApi, SourceInfo, SourceInfoApi};
 use lean_types::init::prelude::{Syntax, SyntaxApi};
@@ -67,18 +67,6 @@ fn q(m: &MetaM<'_>) -> Q {
 
 fn meta<'m, 'a>(t: &'m mut TermM<'a>) -> &'m mut MetaM<'a> {
     t.inner_mut()
-}
-
-/// Elements separated by `sep` atoms (`$[$xs],*`).
-fn sep_by(q: &Q, xs: Vec<Syntax>, sep: &str) -> Vec<Syntax> {
-    let mut out = Vec::with_capacity(xs.len() * 2);
-    for (i, x) in xs.into_iter().enumerate() {
-        if i > 0 {
-            out.push(q.atom(sep));
-        }
-        out.push(x);
-    }
-    out
 }
 
 /// `quote n` for a natural number: a numeric literal without source info.
@@ -206,7 +194,7 @@ fn mk_alts(m: &mut MetaM<'_>, ctx: &Context, ind_val: &InductiveVal) -> MetaResu
                     q.null(ctor_args),
                 ],
             ));
-            let pats = sep_by(&q, patterns, ",");
+            let pats = separated(patterns, ",");
             Ok(q.node(
                 &K_MATCH_ALT,
                 vec![q.atom("|"), q.null(vec![q.null(pats)]), q.atom("=>"), rhs],
@@ -227,7 +215,7 @@ pub fn mk_match(
     let discrs = u::mk_discrs(m, header, ind_val);
     let alts = mk_alts(m, ctx, ind_val)?;
     let q = q(m);
-    let discrs = sep_by(&q, discrs, ",");
+    let discrs = separated(discrs, ",");
     Ok(q.node(
         &K_MATCH,
         vec![

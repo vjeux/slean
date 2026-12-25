@@ -204,8 +204,8 @@ fn nat_hash(n: &Nat) -> u64 {
 
 /// `anchorRef.matches anchor`: the anchor starts with the reference's prefix.
 pub fn anchor_ref_matches(anchor_ref: &AnchorRef, anchor: u64) -> bool {
-    let digits = anchor_ref.num_digits().to_u64().unwrap_or(0);
-    // `UInt64` arithmetic: `64 - numDigits.toUInt64*4` wraps, and `>>>` shifts modulo 64.
+    // `UInt64` arithmetic: `numDigits.toUInt64` is the number modulo 2^64, `64 - …*4` wraps, and `>>>` shifts modulo 64.
+    let digits = anchor_ref.num_digits().low_u64();
     let shift = 64u64.wrapping_sub(digits.wrapping_mul(4));
     anchor_ref.anchor_prefix() == anchor.wrapping_shr((shift % 64) as u32)
 }

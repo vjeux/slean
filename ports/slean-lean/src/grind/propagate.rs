@@ -598,10 +598,10 @@ pub fn propagate_eq_down(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
         crate::grind::types_solvers::entry_solvers_propagate_diseqs(g, lhs.clone(), rhs.clone())?;
         let thms = crate::grind::types_misc::get_ext_theorems(g, alpha.clone())?;
         if !thms.is_empty() {
-            if is_const_of(app_fn(&alpha), LIST.get())
-                && (crate::grind::goal_types::entry_get_root_enode(g, lhs.clone())?.ctor()
-                    || crate::grind::goal_types::entry_get_root_enode(g, rhs.clone())?.ctor())
-            {
+            // (Lean asks for both classes whatever the type is)
+            let left = crate::grind::goal_types::root_is_ctor(g, &lhs)?;
+            let right = crate::grind::goal_types::root_is_ctor(g, &rhs)?;
+            if is_const_of(app_fn(&alpha), LIST.get()) && (left || right) {
                 return Ok(());
             }
             let thms = crate::grind::types_misc::get_ext_theorems(g, alpha)?;

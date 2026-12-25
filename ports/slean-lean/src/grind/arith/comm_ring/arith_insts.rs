@@ -47,13 +47,11 @@ pub(crate) fn goal_synth_instance_q(g: &mut GoalM<'_>, ty: Expr) -> Res<Option<E
 
 /// `vars[x]!` (Lean's out-of-bounds panic, then `default`).
 pub(crate) fn vars_get_bang(vars: &PersistentArray<Expr>, x: &Nat) -> Expr {
-    match x.to_small().and_then(|i| vars.get(i)) {
-        Some(v) => v.clone(),
-        None => ::lean_obj::retype(slean_init::core_data::init::prelude::panic(
-            ::lean_obj::retype_ref(crate::lean_globals::lean::expr::INST_INHABITED_EXPR.get()),
-            lean_obj::LString::new("PANIC at outOfBounds Init.GetElem:18:2: index out of bounds"),
-        )),
-    }
+    crate::data::panic::persistent_elem(
+        vars,
+        x,
+        crate::data::vocab::expr_consts::inst_inhabited_expr,
+    )
 }
 
 /// `RingM`'s instances: `MonadCanon`, `MonadCommRing` (and `MonadRing` from it), `MonadGetVar`.
@@ -326,9 +324,10 @@ fn ring_mk_var_core(m: &mut RingM<'_>, e: &Expr) -> Res<Nat> {
     if let Some(var) = find_var(s.var_map(), e) {
         return Ok(var);
     }
-    let var = Nat::from_u64(PersistentArrayExt::size(
-        <PersistentArray<Expr> as lean_obj::Value>::cast_ref(s.vars()),
-    ) as u64);
+    let var = PersistentArrayExt::size(<PersistentArray<Expr> as lean_obj::Value>::cast_ref(
+        s.vars(),
+    ))
+    .clone();
     super::types::modify_comm_ring_state(m, |cs| {
         let rs = comm_ring_state_to_ring(&cs).clone();
         let (vars, var_map) = push_var(rs.vars(), rs.var_map(), e, &var);
@@ -345,9 +344,10 @@ fn nc_ring_mk_var_core(m: &mut NonCommRingM<'_>, e: &Expr) -> Res<Nat> {
     if let Some(var) = find_var(s.var_map(), e) {
         return Ok(var);
     }
-    let var = Nat::from_u64(PersistentArrayExt::size(
-        <PersistentArray<Expr> as lean_obj::Value>::cast_ref(s.vars()),
-    ) as u64);
+    let var = PersistentArrayExt::size(<PersistentArray<Expr> as lean_obj::Value>::cast_ref(
+        s.vars(),
+    ))
+    .clone();
     super::types::modify_nc_ring_state(m, |rs| {
         let (vars, var_map) = push_var(rs.vars(), rs.var_map(), e, &var);
         rs.with_vars(vars).with_var_map(var_map)
@@ -367,9 +367,10 @@ fn semiring_mk_s_var_core(m: &mut SemiringM<'_>, e: &Expr) -> Res<Nat> {
     if let Some(var) = find_var(comm_semiring_state_var_map(&s), e) {
         return Ok(var);
     }
-    let var = Nat::from_u64(PersistentArrayExt::size(
-        <PersistentArray<Expr> as lean_obj::Value>::cast_ref(comm_semiring_state_vars(&s)),
-    ) as u64);
+    let var = PersistentArrayExt::size(<PersistentArray<Expr> as lean_obj::Value>::cast_ref(
+        comm_semiring_state_vars(&s),
+    ))
+    .clone();
     super::types::modify_semiring_state(m, |ss| {
         let (vars, var_map) = push_var(
             comm_semiring_state_vars(&ss),
@@ -390,9 +391,10 @@ fn nc_semiring_mk_s_var_core(m: &mut NonCommSemiringM<'_>, e: &Expr) -> Res<Nat>
     if let Some(var) = find_var(s.var_map(), e) {
         return Ok(var);
     }
-    let var = Nat::from_u64(PersistentArrayExt::size(
-        <PersistentArray<Expr> as lean_obj::Value>::cast_ref(s.vars()),
-    ) as u64);
+    let var = PersistentArrayExt::size(<PersistentArray<Expr> as lean_obj::Value>::cast_ref(
+        s.vars(),
+    ))
+    .clone();
     super::types::modify_nc_semiring_state(m, |ss| {
         let (vars, var_map) = push_var(ss.vars(), ss.var_map(), e, &var);
         ss.with_vars(vars).with_var_map(var_map)

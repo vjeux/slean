@@ -1582,11 +1582,11 @@ fn def_eq_ctx(
     mvars_new: Vec<MVarId>,
     mvars_to_check_type: Vec<MVarId>,
 ) -> DefEq {
-    let n = PersistentArrayExt::size(meta(s).lctx().decls());
+    let n = PersistentArrayExt::size(meta(s).lctx().decls()).clone();
     DefEq {
         unify,
         zeta_delta,
-        lctx_initial_next_index: Nat::small(n),
+        lctx_initial_next_index: n,
         mvars_new,
         mvars_to_check_type,
     }

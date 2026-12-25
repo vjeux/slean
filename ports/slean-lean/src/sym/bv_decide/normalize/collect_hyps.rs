@@ -236,16 +236,7 @@ fn analyze_class(g: &mut GoalM<'_>, c: &Collect<'_>, root: &Expr) -> Res<Option<
 /// `e = representative` for the other members (of the same type when the class has
 /// heterogeneous equalities).
 fn collect_relevant_equalities(g: &mut GoalM<'_>, c: &mut Collect<'_>) -> Res<()> {
-    use lean_types::lean::data::persistent_array::PersistentArray;
-    use slean_rt::containers::persistent_array::PersistentArrayExt;
-    let exprs = PersistentArray::<Expr>::from_obj(::lean_obj::retype(
-        crate::grind::goal_types::get_exprs(g)?,
-    ));
-    let roots: Vec<Expr> = exprs.foldl(Vec::new(), |mut v, e| {
-        v.push(e.clone());
-        v
-    });
-    for root in roots {
+    for root in crate::grind::goal_types::get_exprs(g) {
         let goal = g.with_state(|s| s.clone());
         let node = crate::grind::goal_types::goal_get_enode(meta(g), &goal, root.clone())?;
         if !crate::grind::types_misc::enode_is_root(&node) {

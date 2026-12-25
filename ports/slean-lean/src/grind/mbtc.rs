@@ -180,9 +180,7 @@ pub fn mbtc_with(g: &mut GoalM<'_>, ctx: &dyn MbtcCtx) -> Res<bool> {
     let mut map: std::collections::HashMap<u64, Vec<(Expr, Vec<ArgInfo>)>> =
         std::collections::HashMap::new();
     let mut candidates = slean_rt::containers::hash_map::raw::empty(8);
-    let exprs: Vec<Expr> =
-        crate::grind::egraph_store::with_goal_egraph_ref(g, |eg| eg.terms().cloned().collect());
-    for e in exprs {
+    for e in crate::grind::goal_types::get_exprs(g) {
         if !matches!(e.view(), ExprView::App { .. })
             || is_app_of_arity(&e, EQ.get(), 3)
             || is_app_of_arity(&e, HEQ.get(), 4)

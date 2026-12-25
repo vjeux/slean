@@ -888,7 +888,7 @@ pub fn process_new_diseq(g: &mut GoalM<'_>, a: Expr, b: Expr) -> Res<()> {
 
 /// `isQueueEmpty` (private).
 fn is_queue_empty(m: &mut ACM<'_>) -> Res<bool> {
-    Ok(slean_rt::containers::tree_map::raw::size(&queue_obj(&get_struct(m)?)) == 0)
+    Ok(slean_rt::containers::tree_map::raw::size(&queue_obj(&get_struct(m)?)).is_zero())
 }
 
 /// `needCheck` (private).
@@ -1183,9 +1183,7 @@ pub fn propagate_eqs(m: &mut ACM<'_>) -> Res<bool> {
     }
     let mut propagated = false;
     let mut map = PropagateEqMap::new();
-    let vars = PersistentArray::<Expr>::cast_ref(get_struct(m)?.vars()).clone();
-    for i in 0..PersistentArrayExt::size(&vars) {
-        let Some(e) = vars.get(i).cloned() else { break };
+    for e in PersistentArray::<Expr>::cast_ref(get_struct(m)?.vars()).elems() {
         if check_max_steps(goal(m))? {
             return Ok(propagated);
         }
@@ -1195,11 +1193,8 @@ pub fn propagate_eqs(m: &mut ACM<'_>) -> Res<bool> {
     let entries = PersistentArray::<lean_types::Prod<Expr, AcExpr>>::cast_ref(
         get_struct(m)?.denote_entries(),
     )
-    .clone();
-    for i in 0..PersistentArrayExt::size(&entries) {
-        let Some(p) = entries.get(i).cloned() else {
-            break;
-        };
+    .elems();
+    for p in entries {
         if check_max_steps(goal(m))? {
             return Ok(propagated);
         }

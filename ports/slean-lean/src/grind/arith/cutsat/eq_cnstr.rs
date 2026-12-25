@@ -45,6 +45,7 @@ use lean_types::lean_std::data::tree_set::basic::TreeSet;
 use lean_types::monad::GoalM;
 use lean_types::prelude::*;
 use lean_types::{LArray, List, Option as LOption, Prod};
+use slean_init::arith::init::data::int::basic::pow as int_pow;
 use slean_init::arith::init::data::int::linear as poly_ops;
 use slean_rt::containers::{
     PersistentArrayExt, PersistentHashMapExt, PersistentHashSetExt, TreeSetExt,
@@ -270,14 +271,13 @@ fn diseq_find_le(g: &mut GoalM<'_>, c: &DiseqCnstr) -> Res<bool> {
     Ok(false)
 }
 
-/// `a.modify x (·.push c)` / `a.set x v` of an array of arrays.
+/// `a.modify x (·.push c)` of an array of arrays.
 fn push_at<T: Value>(
     a: PersistentArray<PersistentArray<T>>,
     x: &Nat,
     c: T,
 ) -> PersistentArray<PersistentArray<T>> {
-    let cs = at(&a, idx(x)).push(c);
-    crate::data::data::persistent_array::set(a, x, cs)
+    crate::data::data::persistent_array::modify(a, x, |cs| cs.push(c))
 }
 
 /// `DiseqCnstr.assert c`.
@@ -713,16 +713,6 @@ fn propagate_nonlinear_pow(g: &mut GoalM<'_>, x: &Nat) -> Res<bool> {
     let p = Poly::add(int(1), x.clone(), Poly::num(pow.neg()));
     eq_assert(g, eq_cnstr(p, EqCnstrProof::pow(ka, ca, kb, cb)))?;
     Ok(true)
-}
-
-/// `ka ^ kb` on `Int` (`Int.pow`, by repeated multiplication as `Monoid.npow`).
-fn int_pow(a: &Int, n: &Nat) -> Int {
-    let n = n.to_u64().expect("checkExp bounds the exponent");
-    let mut r = int(1);
-    for _ in 0..n {
-        r = r.mul(a);
-    }
-    r
 }
 
 /// `propagateNonlinearTerm y x` (`propagateNonlinearTermImpl`, exported as

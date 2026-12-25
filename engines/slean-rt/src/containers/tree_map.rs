@@ -85,7 +85,7 @@ fn no_tree(t: &Obj) -> ! {
 
 /// `Impl.size`: the root's size field.
 #[inline]
-fn size(t: &Obj) -> Nat {
+pub(crate) fn size(t: &Obj) -> Nat {
     if is_leaf(t) {
         Nat::small(0)
     } else {
@@ -526,11 +526,6 @@ pub(crate) fn empty_obj() -> Obj {
     leaf()
 }
 
-/// The number of a well-formed map's entries.
-pub(crate) fn size_obj(t: &Obj) -> usize {
-    size(t).to_small().expect("a map's size fits a scalar")
-}
-
 pub(crate) fn insert_obj<K: Value>(
     cmp: &impl Fn(&K, &K) -> Ordering,
     mut t: Obj,
@@ -551,8 +546,8 @@ pub(crate) fn erase_obj<K: Value>(cmp: &impl Fn(&K, &K) -> Ordering, mut t: Obj,
 pub trait TreeMapExt<K: Value, V: Value>: Sized {
     /// `∅`.
     fn empty() -> Self;
-    /// `m.size`.
-    fn size(&self) -> usize;
+    /// `m.size`, which is any number in a `Raw` made by hand.
+    fn size(&self) -> Nat;
     /// `m.isEmpty`.
     fn is_empty(&self) -> bool;
     /// `m.get? k`.
@@ -580,8 +575,8 @@ impl<K: Value, V: Value> TreeMapExt<K, V> for TreeMap<K, V> {
     fn empty() -> Self {
         Self::from_obj(empty_obj())
     }
-    fn size(&self) -> usize {
-        size_obj(self.obj())
+    fn size(&self) -> Nat {
+        size(self.obj())
     }
     fn is_empty(&self) -> bool {
         is_leaf(self.obj())
@@ -650,9 +645,9 @@ pub mod raw {
     pub fn is_empty(t: &Obj) -> bool {
         is_leaf(t)
     }
-    /// `size` of a well-formed map.
-    pub fn size(t: &Obj) -> usize {
-        size_obj(t)
+    /// `size`, which is any number in a `Raw` made by hand.
+    pub fn size(t: &Obj) -> Nat {
+        super::size(t)
     }
     /// `insert t k v`.
     pub fn insert(cmp: &impl Fn(&Obj, &Obj) -> Ordering, t: Obj, k: Obj, v: Obj) -> Obj {

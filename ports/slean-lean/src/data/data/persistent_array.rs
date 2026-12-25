@@ -64,7 +64,7 @@ fn set_bang(a: LArray<Obj>, i: usize, v: Obj) -> LArray<Obj> {
 
 /// `a.modify i f`: unchanged when `i` is out of bounds; the element is taken out first, so an
 /// exclusive array and element are updated in place.
-fn modify(mut a: LArray<Obj>, i: usize, f: impl FnOnce(Obj) -> Obj) -> LArray<Obj> {
+fn with_element(mut a: LArray<Obj>, i: usize, f: impl FnOnce(Obj) -> Obj) -> LArray<Obj> {
     if i >= a.len() {
         return a;
     }
@@ -259,7 +259,9 @@ fn set_aux_obj(n: Obj, i: usize, shift: usize, a: Obj) -> Obj {
         let j = shr(i, shift);
         let i = mod2_shift(i, shift);
         let shift = shift.wrapping_sub(INIT_SHIFT);
-        mk_node(modify(take_array(n), j, |c| set_aux_obj(c, i, shift, a)))
+        mk_node(with_element(take_array(n), j, |c| {
+            set_aux_obj(c, i, shift, a)
+        }))
     } else {
         mk_leaf(set_bang(take_array(n), i, a))
     }
@@ -286,9 +288,11 @@ fn modify_aux_obj(f: &Closure, n: Obj, i: usize, shift: usize) -> Obj {
         let j = shr(i, shift);
         let i = mod2_shift(i, shift);
         let shift = shift.wrapping_sub(INIT_SHIFT);
-        mk_node(modify(take_array(n), j, |c| modify_aux_obj(f, c, i, shift)))
+        mk_node(with_element(take_array(n), j, |c| {
+            modify_aux_obj(f, c, i, shift)
+        }))
     } else {
-        mk_leaf(modify(take_array(n), i, |v| f.apply1(v)))
+        mk_leaf(with_element(take_array(n), i, |v| f.apply1(v)))
     }
 }
 /// `modifyAux f n i shift`.
@@ -304,7 +308,7 @@ pub fn modify_(_inst: &Inhabited<Obj>, t: PArr, i: &Nat, f: Obj) -> PArr {
     let mut p = parts(t);
     if i >= &p.tail_off {
         let j = index(&i.sub(&p.tail_off));
-        p.tail = modify(p.tail, j, |v| f.into_apply1(v));
+        p.tail = with_element(p.tail, j, |v| f.into_apply1(v));
     } else {
         p.root = modify_aux_obj(&f, p.root, i.low_u64() as usize, p.shift);
     }
@@ -338,7 +342,7 @@ fn insert_new_leaf_obj(n: Obj, i: usize, shift: usize, a: LArray<Obj>) -> Obj {
     let shift = shift.wrapping_sub(INIT_SHIFT);
     let cs = take_array(n);
     if j < cs.len() {
-        mk_node(modify(cs, j, |c| insert_new_leaf_obj(c, i, shift, a)))
+        mk_node(with_element(cs, j, |c| insert_new_leaf_obj(c, i, shift, a)))
     } else {
         mk_node(cs.push(mk_new_path_obj(shift, a)))
     }
@@ -508,6 +512,11 @@ fn for_each(t: &PArr, start: &Nat, f: &mut impl FnMut(&Obj)) {
         for_each_from(t.root().as_obj(), start.low_u64() as usize, t.shift(), f);
         t.tail().iter().for_each(f);
     }
+}
+
+/// The elements that a loop from `start` on goes through (`for_each`), of a typed array.
+pub(crate) fn for_each_ref<T: Value>(t: &PersistentArray<T>, start: &Nat, f: &mut impl FnMut(&T)) {
+    for_each(lean_obj::retype_ref(t), start, &mut |x| f(T::cast_ref(x)));
 }
 
 /// The elements, in order.
@@ -1208,6 +1217,45 @@ pub fn get_elem_bang<T: Value>(inst: &Inhabited<T>, t: &PersistentArray<T>, i: &
 #[lean_obj::lean_export("Lean.PersistentArray.set", erased = [0], boxed, red_arg(x1, x2 borrowed, x3), red_arg_boxed, types(x1 = "lean_types::lean::data::persistent_array::PersistentArray<lean_obj::Obj>", x3 = "lean_obj::Obj"))]
 pub fn set<T: Value>(t: PersistentArray<T>, i: &Nat, a: T) -> PersistentArray<T> {
     lean_obj::retype(set_obj(lean_obj::retype(t), i, a.into_obj()))
+}
+
+/// `PersistentArray.modify`: the element where `i` is changed by `f`, taken out first; nothing where it has no place. By `tailOff` and `shift` alone, as
+/// Lean's: `size` isn't asked.
+pub fn modify<T: Value>(
+    t: PersistentArray<T>,
+    i: &Nat,
+    f: impl FnOnce(T) -> T,
+) -> PersistentArray<T> {
+    fn at(n: Obj, i: usize, shift: usize, f: impl FnOnce(Obj) -> Obj) -> Obj {
+        // (from the root to the leaf in a loop's stead: `f` is called once, so each step hands it on)
+        if node_of(&n).0 {
+            let (j, i) = (shr(i, shift), mod2_shift(i, shift));
+            let below: Box<dyn FnOnce(Obj) -> Obj + '_> =
+                Box::new(|c| at(c, i, shift.wrapping_sub(INIT_SHIFT), f));
+            mk_node(with_element(take_array(n), j, below))
+        } else {
+            mk_leaf(with_element(take_array(n), i, f))
+        }
+    }
+    let f = |x: Obj| f(T::from_obj(x)).into_obj();
+    let mut p = parts(lean_obj::retype(t));
+    if i >= &p.tail_off {
+        let j = index(&i.sub(&p.tail_off));
+        p.tail = with_element(p.tail, j, f);
+    } else {
+        p.root = at(p.root, i.low_u64() as usize, p.shift, f);
+    }
+    lean_obj::retype(build(p))
+}
+
+/// `t[i]?`: `none` from `size` on, whatever is there; below it what [`get_bang`] gives.
+pub fn get_elem_q<T: Value>(
+    t: &PersistentArray<T>,
+    i: &Nat,
+    default: impl FnOnce() -> T,
+) -> Option<T> {
+    use lean_types::lean::data::persistent_array::PersistentArrayApi as _;
+    (i < t.size()).then(|| crate::data::panic::persistent_elem(t, i, default))
 }
 
 /// `PersistentArray.push` ([`push_obj`]).

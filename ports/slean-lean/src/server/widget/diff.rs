@@ -97,7 +97,7 @@ fn with_change(before: &SubExpr, after: &SubExpr, d: ExprDiffTag) -> ExprDiff {
 
 /// `Lean.Widget.ExprDiff.isEmpty d`.
 pub fn expr_diff_is_empty(d: &ExprDiff) -> bool {
-    tree_raw::size(d.changes_after()) == 0 && tree_raw::size(d.changes_before()) == 0
+    tree_raw::size(d.changes_after()).is_zero() && tree_raw::size(d.changes_before()).is_zero()
 }
 
 fn eqv(a: &Expr, b: &Expr) -> bool {
@@ -398,7 +398,7 @@ pub fn add_diff_tags(
     } else {
         diff.changes_before().clone()
     };
-    if tree_raw::size(&cs) == 0 {
+    if tree_raw::size(&cs).is_zero() {
         return Ok(info1);
     }
     Ok(merge_tags(use_after, &cs, &info1))

@@ -6,7 +6,8 @@
 //! Safe code over lean-types handles; entries from export!.
 
 use crate::m;
-use crate::tactic::syntax::{arg, num_args};
+use crate::tactic::elab::tactic::elab_term::throw_unsupported_syntax;
+use crate::tactic::syntax::{arg, is_of_kind, match_optional};
 use crate::tactic_meta::grind_elab::basic::{
     eval_grind_tactic, get_main_goal, lift_goal_m, with_main_context,
 };
@@ -34,6 +35,15 @@ names! {
     UNDERSCORE = "_";
     TRUE = "True";
     FALSE = "False";
+    K_GRIND_FILTER = "Lean.Parser.Tactic.Grind.grindFilter";
+    K_SHOW_ASSERTED = "Lean.Parser.Tactic.Grind.showAsserted";
+    K_SHOW_TRUE = "Lean.Parser.Tactic.Grind.showTrue";
+    K_SHOW_FALSE = "Lean.Parser.Tactic.Grind.showFalse";
+    K_SHOW_EQCS = "Lean.Parser.Tactic.Grind.showEqcs";
+    K_SHOW_STATE = "Lean.Parser.Tactic.Grind.showState";
+    K_SHOW_CASES = "Lean.Parser.Tactic.Grind.showCases";
+    K_SHOW_TERM = "Lean.Parser.Tactic.Grind.showTerm";
+    K_GRIND_SEQ = "Lean.Parser.Tactic.Grind.grindSeq";
 }
 
 /// `{ cls, collapsed }` as a `TraceData` (the other fields at their defaults).
@@ -48,15 +58,18 @@ fn trace_data(cls: &Name, collapsed: bool) -> TraceData {
     )
 }
 
-/// The optional `grind_filter` of `show_* $[$filter?]?`.
-fn filter_arg(stx: &Syntax) -> lean_types::Option<TSyntax> {
+/// The optional `grind_filter` of `(grind| … $[$filter?]?)`, whose node is of kind `kind`; anything else doesn't match the pattern.
+pub(super) fn filter_arg(stx: &Syntax, kind: &Name) -> Res<lean_types::Option<TSyntax>> {
     // `grindFilter := (colGt grind_filter)?`: a `grindFilter` node around the optional.
-    let opt = arg(&arg(stx, 1), 0);
-    if num_args(&opt) == 0 {
-        lean_types::Option::none()
-    } else {
-        lean_types::Option::some(TSyntax::from_obj(arg(&opt, 0).into_obj()))
+    let filter = arg(stx, 1);
+    if !is_of_kind(stx, kind) || !is_of_kind(&filter, K_GRIND_FILTER.get()) {
+        return throw_unsupported_syntax();
     }
+    let Some(opt) = match_optional(&arg(&filter, 0), 1) else {
+        return throw_unsupported_syntax();
+    };
+    let filter = opt.map(|opt| TSyntax::from_obj(arg(&opt, 0).into_obj()));
+    Ok(lean_types::Option::from_option(filter))
 }
 
 /// `elabFilter filter?` (the compiled original).
@@ -80,11 +93,9 @@ pub fn pp_asserted_q(
         let goal = crate::grind::handles::get_goal(g);
         let facts = PersistentArray::<Expr>::from_obj(goal.to_goal_state().facts().clone());
         let mut kept = Vec::new();
-        for i in 0..PersistentArrayExt::size(&facts) {
-            if let Some(e) = facts.get(i).cloned() {
-                if crate::grind::filter::entry_filter_eval(g, filter.clone(), e.clone())? {
-                    kept.push(e);
-                }
+        for e in facts.elems() {
+            if crate::grind::filter::entry_filter_eval(g, filter.clone(), e.clone())? {
+                kept.push(e);
             }
         }
         Ok(kept)
@@ -116,7 +127,7 @@ pub fn pp_asserted_q(
 pub fn eval_show_asserted(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
     let stx = &stx;
     with_main_context(t, |t| {
-        let filter = filter_arg(stx);
+        let filter = filter_arg(stx, K_SHOW_ASSERTED.get())?;
         let filter = elab_filter(t, filter)?;
         let Some(msg) = pp_asserted_q(t, filter, false)?.get().cloned() else {
             return throw_error(t, m!("no facts"));
@@ -200,7 +211,7 @@ pub fn show_props(
 )]
 pub fn eval_show_true(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
     let stx = &stx;
-    let filter = filter_arg(stx);
+    let filter = filter_arg(stx, K_SHOW_TRUE.get())?;
     show_props(t, filter, true)
 }
 
@@ -216,7 +227,7 @@ pub fn eval_show_true(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
 )]
 pub fn eval_show_false(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
     let stx = &stx;
-    let filter = filter_arg(stx);
+    let filter = filter_arg(stx, K_SHOW_FALSE.get())?;
     show_props(t, filter, false)
 }
 
@@ -317,7 +328,7 @@ pub fn pp_eqcs_q(
 pub fn eval_show_eqcs(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
     let stx = &stx;
     with_main_context(t, |t| {
-        let filter = filter_arg(stx);
+        let filter = filter_arg(stx, K_SHOW_EQCS.get())?;
         let filter = elab_filter(t, filter)?;
         let Some(msg) = pp_eqcs_q(t, filter, false)?.get().cloned() else {
             return throw_error(t, m!("no equivalence classes"));
@@ -369,7 +380,7 @@ pub fn show_state(t: &mut GrindTacticM<'_>, filter: Filter, is_silent: bool) -> 
 pub fn eval_show_state(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
     let stx = &stx;
     with_main_context(t, |t| {
-        let filter = filter_arg(stx);
+        let filter = filter_arg(stx, K_SHOW_STATE.get())?;
         let filter = elab_filter(t, filter)?;
         show_state(t, filter, false)
     })
@@ -386,8 +397,10 @@ pub fn eval_show_state(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
     boxed
 )]
 pub fn eval_show_term(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
-    let stx = &stx;
-    let seq = arg(stx, 1);
+    let seq = arg(&stx, 1);
+    if !is_of_kind(&stx, K_SHOW_TERM.get()) || !is_of_kind(&seq, K_GRIND_SEQ.get()) {
+        return throw_unsupported_syntax();
+    }
     let mvar_id = get_main_goal(t)?.mvar_id().clone();
     eval_grind_tactic(t, seq)?;
     with_mvar_context(t, &mvar_id.clone(), move |t| {
@@ -435,7 +448,7 @@ pub fn eval_show_cases(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
     };
     let stx = &stx;
     with_main_context(t, |t| {
-        let filter = filter_arg(stx);
+        let filter = filter_arg(stx, K_SHOW_CASES.get())?;
         let filter = elab_filter(t, filter)?;
         let r = lift_goal_m(t, move |g| {
             let eval = lean_obj::closure::Closure::from_monadic_fn_with::<

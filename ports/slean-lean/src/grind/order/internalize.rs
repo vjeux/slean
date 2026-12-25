@@ -16,7 +16,8 @@ use super::assert::{
 use super::order_m::CompatOrder as Order;
 use super::order_m::{
     cnstr_get_weight, get_dist_q, get_order, get_prime, get_struct, get_struct_id, has_lt,
-    modify_struct_with, modify_with, node_map, nodes, run, weight_add, weight_is_neg, weight_le,
+    modify_struct_with, modify_with, node_map, nodes, proofs, run, sources, targets, weight_add,
+    weight_is_neg, weight_le,
 };
 use crate::data::panic::option_expr;
 use crate::grind::handles::{Res, grind, grind_ctx, meta, sym, trace};
@@ -27,7 +28,7 @@ use lean_obj::monad::MonadHandle;
 use lean_obj::{Int, Nat, Value};
 use lean_types::init::grind::ring::comm_solver::{Poly, PolyView};
 use lean_types::init::prelude::Name;
-use lean_types::lean::data::persistent_array::PersistentArray;
+use lean_types::lean::data::assoc_list::AssocList;
 use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
 use lean_types::lean::expr::Expr;
 use lean_types::lean::meta::sym::expr_ptr::{ExprPtr, ExprPtrApi};
@@ -35,7 +36,7 @@ use lean_types::lean::meta::tactic::grind::arith::comm_ring::non_comm_ring_m::Co
 use lean_types::lean::meta::tactic::grind::arith::comm_ring::ring_m::Context as RingContext;
 use lean_types::lean::meta::tactic::grind::order::internalize::OffsetTermResult;
 use lean_types::lean::meta::tactic::grind::order::types::{
-    Cnstr, CnstrKind, ProofInfo, Struct, TermMapEntry, Weight,
+    Cnstr, CnstrKind, Struct, TermMapEntry, Weight,
 };
 use lean_types::monad::{GoalM, NonCommRingM, OrderM, RingM};
 use lean_types::prelude::*;
@@ -321,7 +322,7 @@ pub fn mk_node(m: &mut OrderM<'_>, e: Expr) -> Res<Nat> {
     if let Some(id) = node_map(&s).find(&ExprPtr::mk(e.clone())) {
         return Ok(id.clone());
     }
-    let node_id = Nat::small(PersistentArrayExt::size(nodes(&s)));
+    let node_id = PersistentArrayExt::size(nodes(&s)).clone();
     let (e2, id2) = (e.clone(), node_id.clone());
     trace(m.inner_mut(), CLS_TERM.get(), |_| {
         Ok(m!(
@@ -334,16 +335,10 @@ pub fn mk_node(m: &mut OrderM<'_>, e: Expr) -> Res<Nat> {
     modify_struct_with(m, move |s: Struct| {
         let ns = nodes(&s).clone().push(e3.clone());
         let nm = node_map(&s).clone().insert(ExprPtr::mk(e3), id3);
-        // `sources := s.sources.push {}` etc.: the tables' per-node maps (`super::omap`).
-        let src = PersistentArray::<lean_obj::Obj>::cast_ref(s.sources())
-            .clone()
-            .push(super::omap::empty::<Weight>());
-        let tgt = PersistentArray::<lean_obj::Obj>::cast_ref(s.targets())
-            .clone()
-            .push(super::omap::empty::<Weight>());
-        let prf = PersistentArray::<lean_obj::Obj>::cast_ref(s.proofs())
-            .clone()
-            .push(super::omap::empty::<ProofInfo>());
+        // `sources := s.sources.push {}` etc.
+        let src = sources(&s).clone().push(AssocList::nil());
+        let tgt = targets(&s).clone().push(AssocList::nil());
+        let prf = proofs(&s).clone().push(AssocList::nil());
         s.with_nodes(ns.into_obj())
             .with_node_map(nm.into_obj())
             .with_sources(src.into_obj())

@@ -453,12 +453,8 @@ fn pp_active_theorem_patterns(goal: &Goal, out: &mut Vec<MessageData>) {
     let em = goal.to_goal_state().ematch().clone();
     let mut ms = Vec::new();
     for arr in [em.thms(), em.new_thms()] {
-        let a = PersistentArray::<EMatchTheorem>::cast_ref(arr);
-        for i in 0..PersistentArrayExt::size(a) {
-            if let Some(t) = a.get(i) {
-                ms.push(pp_ematch_theorem(t));
-            }
-        }
+        let thms = PersistentArray::<EMatchTheorem>::cast_ref(arr);
+        ms.extend(thms.elems().iter().map(pp_ematch_theorem));
     }
     if !ms.is_empty() {
         out.push(trace_node(
@@ -712,13 +708,10 @@ pub fn goal_diag_to_message_data(
 ) -> Res<MessageData> {
     let mut out = Vec::new();
     let facts = PersistentArray::<Expr>::cast_ref(goal.to_goal_state().facts());
-    let facts: Vec<Expr> = (0..PersistentArrayExt::size(facts))
-        .filter_map(|i| facts.get(i).cloned())
-        .collect();
     out.push(pp_expr_array(
         CLS_FACTS.get(),
         "Asserted facts",
-        &facts,
+        &facts.elems(),
         CLS_PROP.get(),
         collapsed_main,
     ));

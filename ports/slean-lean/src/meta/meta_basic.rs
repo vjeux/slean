@@ -289,9 +289,9 @@ fn set_postponed(m: &mut MetaM<'_>, ps: Postponed) {
 }
 
 /// `getNumPostponed`.
-fn num_postponed(m: &MetaM<'_>) -> usize {
+fn num_postponed(m: &MetaM<'_>) -> Nat {
     use slean_rt::containers::PersistentArrayExt;
-    m.with_state(|s| PersistentArrayExt::size(s.postponed()))
+    m.with_state(|s| PersistentArrayExt::size(s.postponed()).clone())
 }
 
 /// `getResetPostponed`.
@@ -312,11 +312,7 @@ pub(crate) fn caught(ex: &lean_types::lean::exception::Exception) -> bool {
 /// `processPostponedStep exceptionOnFailure`.
 fn process_postponed_step(m: &mut MetaM<'_>, exception_on_failure: bool) -> MetaResult<bool> {
     use slean_rt::containers::PersistentArrayExt;
-    let ps = get_reset_postponed(m);
-    for i in 0..PersistentArrayExt::size(&ps) {
-        let p = PersistentArrayExt::get(&ps, i)
-            .expect("index in range")
-            .clone();
+    for p in get_reset_postponed(m).elems() {
         let ctx =
             crate::core::rt::core_m::copy_of(m.context()).with_def_eq_ctx_q(p.ctx_q().clone());
         let ok = m.with_meta_ctx(&ctx, |m| {
@@ -345,7 +341,7 @@ pub fn process_postponed(
     may_postpone: bool,
     exception_on_failure: bool,
 ) -> MetaResult<bool> {
-    if num_postponed(m) == 0 {
+    if num_postponed(m).is_zero() {
         return Ok(true);
     }
     let begin = num_postponed(m);
@@ -373,14 +369,14 @@ fn process_postponed_loop(
 ) -> MetaResult<bool> {
     loop {
         let n = num_postponed(m);
-        if n == 0 {
+        if n.is_zero() {
             return Ok(true);
         }
         if !process_postponed_step(m, exception_on_failure)? {
             return Ok(false);
         }
         let n2 = num_postponed(m);
-        if n2 == 0 {
+        if n2.is_zero() {
             return Ok(true);
         }
         if n2 < n {

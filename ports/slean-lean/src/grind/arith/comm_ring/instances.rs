@@ -294,17 +294,9 @@ fn vars_get_bang(
     vars: &lean_types::lean::data::persistent_array::PersistentArray<lean_types::lean::expr::Expr>,
     x: &Obj,
 ) -> Obj {
-    use slean_rt::containers::PersistentArrayExt;
-    match lean_obj::Nat::cast_ref(x)
-        .to_small()
-        .and_then(|i| vars.get(i))
-    {
-        Some(v) => v.clone().into_obj(),
-        None => slean_init::core_data::init::prelude::panic(
-            lean_types::init::prelude::Inhabited::<Obj>::cast_ref(inst),
-            lean_obj::LString::new("PANIC at outOfBounds Init.GetElem:18:2: index out of bounds"),
-        ),
-    }
+    let inst = lean_types::init::prelude::Inhabited::<lean_types::lean::expr::Expr>::cast_ref(inst);
+    crate::data::data::persistent_array::get_elem_bang(inst, vars, lean_obj::Nat::cast_ref(x))
+        .into_obj()
 }
 
 /// `instMonadGetVarRingM`'s lambda (`RingM`'s `getRingState` is `MonadCommRingState`'s
@@ -453,9 +445,7 @@ pub fn ring_mk_var_core(
     {
         return Ok(var.clone());
     }
-    let var = lean_obj::Nat::from_u64(PersistentArrayExt::size(PersistentArray::<Expr>::cast_ref(
-        rs.vars(),
-    )) as u64);
+    let var = PersistentArrayExt::size(PersistentArray::<Expr>::cast_ref(rs.vars())).clone();
     let (e2, var2) = (e.clone(), var.clone());
     crate::grind::arith::comm_ring::types::modify_comm_ring_state(m, move |s| {
         let rs = comm_ring_state_to_ring(&s).clone();
@@ -545,11 +535,12 @@ fn var_core_step(
     {
         return Ok(var.clone());
     }
-    Err(lean_obj::Nat::from_u64(
+    Err(
         PersistentArrayExt::size(PersistentArray::<lean_types::lean::expr::Expr>::cast_ref(
             vars,
-        )) as u64,
-    ))
+        ))
+        .clone(),
+    )
 }
 
 /// `vars.push e`, `varMap.insert { expr := e } var` (as objects).
