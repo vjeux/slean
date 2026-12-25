@@ -5,7 +5,6 @@
 pub use crate::meta::basic::{MetaM, MetaOps};
 pub use crate::meta::imports::MetaResult;
 pub use lean_types::init::meta_types::{SimpConfig, SimpConfigApi};
-use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
 pub use lean_types::lean::meta::tactic::simp::types::{
     Context, ContextApi, Methods, MethodsApi, Result as SimpResult, ResultApi, State, StateApi,
     Step, StepApi,
@@ -76,21 +75,7 @@ impl<'a> SimpOps<'a> for SimpM<'a> {
         &mut self,
         f: impl FnOnce(&mut SimpM<'_>) -> MetaResult<T>,
     ) -> MetaResult<T> {
-        use crate::core::rt::core_m::CoreOps;
-        let core = self.meta_m().inner();
-        let ctx = core.ctx();
-        let curr = ctx.curr_rec_depth().to_small().unwrap_or(usize::MAX);
-        let max = ctx
-            .to_cold()
-            .max_rec_depth()
-            .to_small()
-            .unwrap_or(usize::MAX);
-        // a maximum of `0` is no limit (Lean/Exception.lean's `withIncRecDepth`)
-        if max != 0 && curr == max {
-            return Err(crate::core::rt::core_m::max_rec_depth_error(core.ref_()));
-        }
-        let new_ctx = crate::core::rt::core_m::copy_of(ctx)
-            .with_curr_rec_depth(lean_obj::Nat::small(curr + 1));
+        let new_ctx = crate::core::rt::core_m::one_deeper(self.meta_m().inner().ctx())?;
         let mut m =
             self.map_inner(|sl| sl.map_inner(|meta| meta.map_inner(|core| core.rebind(&new_ctx))));
         f(&mut m)

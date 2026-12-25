@@ -648,15 +648,7 @@ pub(crate) fn with_inc_rec_depth_sym<R>(
     s: &mut SymM<'_>,
     x: impl FnOnce(&mut SymM<'_>) -> Res<R>,
 ) -> Res<R> {
-    let ctx = s.inner().inner().ctx();
-    let curr = ctx.curr_rec_depth().clone();
-    let max = ctx.to_cold().max_rec_depth();
-    if !max.is_zero() && curr == *max {
-        return Err(crate::core::rt::core_m::max_rec_depth_error(
-            ctx.r#ref().clone(),
-        ));
-    }
-    let deeper = ctx.clone().with_curr_rec_depth(curr.add(&Nat::small(1)));
+    let deeper = crate::core::rt::core_m::one_deeper(s.inner().inner().ctx())?;
     let mut s2 = s.map_inner(|m| m.map_inner(|c| c.rebind(&deeper)));
     x(&mut s2)
 }

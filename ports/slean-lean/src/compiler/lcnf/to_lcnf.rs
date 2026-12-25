@@ -1623,19 +1623,7 @@ fn with_inc_rec_depth(
     m: &mut ToLcnfM<'_>,
     f: impl FnOnce(&mut ToLcnfM<'_>) -> Res<Arg>,
 ) -> Res<Arg> {
-    let core = m.inner().inner();
-    let ctx = core.ctx();
-    let curr = ctx.curr_rec_depth().to_small().unwrap_or(usize::MAX);
-    let max = ctx
-        .to_cold()
-        .max_rec_depth()
-        .to_small()
-        .unwrap_or(usize::MAX);
-    // a maximum of `0` is no limit (Lean/Exception.lean's `withIncRecDepth`)
-    if max != 0 && curr == max {
-        return Err(crate::core::rt::core_m::max_rec_depth_error(core.ref_()));
-    }
-    let deeper = crate::core::rt::core_m::copy_of(ctx).with_curr_rec_depth(Nat::small(curr + 1));
+    let deeper = crate::core::rt::core_m::one_deeper(m.inner().inner().ctx())?;
     m.with_inner(|cm| cm.map_inner(|core| core.reborrow_with_ctx(&deeper)), f)
 }
 

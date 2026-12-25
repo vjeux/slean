@@ -7,9 +7,9 @@ use super::simp::{FDI_MANY, FDI_ONCE};
 use super::simp_main::alt_code;
 use super::simp_ops::nat;
 use super::{AltN, Arena, ArgN, C, CasesN, CodeN, Kind, Sync, V, Val};
-use crate::compiler::lcnf::compiler_m::{rec_depth, throw_error, with_rec_depth};
+use crate::compiler::lcnf::compiler_m::{throw_error, with_rec_depth};
 use crate::compiler::lcnf::simp::{add_trace, cls, tracing};
-use crate::core::rt::core_m::CoreOps as _;
+use crate::core::rt::core_m::{CoreOps as _, Depth};
 use lean_obj::Nat;
 use lean_types::lean::compiler::lcnf::basic::Purity;
 use lean_types::lean::compiler::lcnf::basic::{
@@ -26,12 +26,12 @@ use slean_rt::containers::key::Key;
 impl ASimp {
     /// `simp`, under `withIncRecDepth`.
     pub fn simp(&mut self, m: &mut CompilerM<'_>, c: C) -> Res<C> {
-        if self.max_depth != 0 && self.depth == self.max_depth {
+        if self.depth.here == self.depth.limit {
             return self.throw_max_rec_depth(m);
         }
-        self.depth += 1;
+        self.depth.here += 1;
         let r = self.simp_body(m, c);
-        self.depth -= 1;
+        self.depth.here -= 1;
         r
     }
 
@@ -88,7 +88,7 @@ impl ASimp {
             return Ok(None);
         };
         let decl = self.a.encode_let_decl(v);
-        let depth = self.depth;
+        let depth = self.depth.for_lean(self.depth.here);
         let r = if rust {
             // The Rust folders read the arguments' declarations through the local context's
             // lookups: the arena answers them.
@@ -663,9 +663,7 @@ pub(crate) fn simp_loop(m: &mut CompilerM<'_>, decl: &LDecl, config: Config) -> 
             let fmt = crate::compiler::lcnf::pretty_printer::pp_decl(m, Purity::Pure, &cur)?;
             add_trace(m, &c_step, crate::core::rt::message::of_format(fmt))?;
         }
-        let (curr, max) = rec_depth(m);
-        s.depth = curr;
-        s.max_depth = max;
+        s.depth = Depth::of_recursion(m.inner().ctx());
         let c2 = s.simp(m, c)?;
         s.apply_renaming(c2);
         let c_new = cls(&["Compiler", "simp", "step", "new"]);

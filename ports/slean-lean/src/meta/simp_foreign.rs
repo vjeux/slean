@@ -213,7 +213,7 @@ fn in_lean<T>(
     ) -> Result<T, lean_types::lean::exception::Exception>,
 ) -> Result<T, lean_types::lean::exception::Exception> {
     MCtxScope::note(chk, re);
-    let depth = chk.rec_depth;
+    let depth = &chk.ctx.rec_depth.for_lean(chk.rec_depth);
     // It finds in Meta's caches what Lean's run would have filed there by now, and the names that the engine took gone.
     let numbers = super::Numbers::of(&chk.ctx.arena);
     let mut tiers = chk.ctx.meta_tiers.as_mut();
@@ -250,7 +250,7 @@ pub(super) fn flush_trace(
     let re = seed(chk).reentry.clone().expect("a run's `SimpM`");
     let traced = super::super::traced::Traced::of(chk, events);
     let mut replay = std::mem::take(&mut seed(chk).replay);
-    let shown = re.run(&re.meta_ctx, &re.simp_ctx, chk.rec_depth, |sm| {
+    let shown = re.run(&re.meta_ctx, &re.simp_ctx, &chk.ctx.rec_depth.for_lean(chk.rec_depth), |sm| {
         use crate::simp::runtime::SimpOps as _;
         replay.run(sm.meta_m(), traced)
     });
@@ -464,12 +464,10 @@ impl Reentry {
         &self,
         meta_ctx: &lean_types::lean::meta::basic::Context,
         simp_ctx: &SimpContext,
-        depth: u32,
+        depth: &lean_obj::Nat,
         f: impl FnOnce(&mut crate::simp::runtime::SimpM<'_>) -> R,
     ) -> R {
-        use lean_types::lean::core_m::ContextApi as _;
-        let depth = lean_obj::Nat::small(depth as usize);
-        let core_ctx = crate::core::rt::core_m::copy_of(&self.core_ctx).with_curr_rec_depth(depth);
+        let core_ctx = crate::core::rt::core_m::at_depth(&self.core_ctx, depth.clone());
         Layer::with_state_ref(&core_ctx, &self.core_st, Io::new(), |core| {
             Layer::with_state_ref(meta_ctx, &self.meta_st, core.reborrow(), |meta| {
                 Layer::with_state_ref(simp_ctx, &self.simp_st, meta.reborrow(), |simp| {
@@ -1029,7 +1027,7 @@ pub(super) fn tell(
         Ok(records) => records,
         Err(why) => return slean_meta_arena::decline(why),
     };
-    let r = re.run(&re.meta_ctx, &re.simp_ctx, chk.rec_depth, |sm| {
+    let r = re.run(&re.meta_ctx, &re.simp_ctx, &chk.ctx.rec_depth.for_lean(chk.rec_depth), |sm| {
         super::apply_records(sm, used, diag, s.num_steps)
     });
     r.map_err(unwinds)?;

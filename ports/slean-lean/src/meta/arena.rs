@@ -11,6 +11,7 @@
 //! process exits.
 
 use crate::core::rt::CoreOps as _;
+use crate::core::rt::core_m::Depth;
 use crate::core::rt::views::*;
 use crate::meta::basic::{MetaM, MetaOps, TransparencyMode};
 use crate::meta::discr_tree::lookup;
@@ -1195,7 +1196,7 @@ pub(super) struct MetaCtx<'a> {
     exponent_warning: Option<Natural>,
     /// `currRecDepth` where the question is asked, and `maxRecDepth` (`u32::MAX` for 0, no limit:
     /// the thread's stack bounds the engine as it bounds Lean).
-    rec_depth: (u32, u32),
+    rec_depth: Depth,
     /// Decoded instance-tree memo paired with the active [`Persist`] arena overlay.
     pub(super) synth_memo: Option<synth_shadow::SynthMemo>,
 }
@@ -3101,7 +3102,7 @@ impl ReduceCtx for MetaCtx<'_> {
     }
 
     fn rec_depth(&self) -> (u32, u32) {
-        self.rec_depth
+        (self.rec_depth.here, self.rec_depth.limit)
     }
 
     fn throw_max_rec_depth<T>(
@@ -6131,21 +6132,6 @@ fn arena_config_fields(cfg: &lean_types::lean::meta::basic::Config) -> slean_met
     }
 }
 
-/// `currRecDepth` and the limit on it: `maxRecDepth`, which `withIncRecDepth` stops at when the depth
-/// is the same, or `u32::MAX` for none: a limit of 0, one the depth is past already
-/// (`set_option maxRecDepth 5 in` deep in a proof) and one no recursion reaches.
-pub(crate) fn rec_depth(c: &lean_types::lean::core_m::Context) -> (u32, u32) {
-    use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
-    let depth = limit_u32(c.curr_rec_depth());
-    let max = limit_u32(c.to_cold().max_rec_depth());
-    let limit = if max == 0 || depth > max {
-        u32::MAX
-    } else {
-        max
-    };
-    (depth, limit)
-}
-
 fn new_meta_ctx<'a>(
     m: &MetaM<'_>,
     dec: &'a mut Dec,
@@ -6234,7 +6220,7 @@ fn new_meta_ctx<'a>(
         ended_by: Cell::new(None),
         search_error: None,
         exponent_warning: None,
-        rec_depth: rec_depth(&m.inner().ctx()),
+        rec_depth: Depth::of_recursion(m.inner().ctx()),
         synth_memo: None,
     })
 }
