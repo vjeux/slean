@@ -52,6 +52,12 @@ thread_local! {
 /// A task that can run, with its session.
 type Kept = (*mut lean_task_object, Option<Arc<Session>>);
 
+/// spec 010 FR100: a standard worker that has run a task rests, though something is queued, where that many others wait for the
+/// manager's lock, which look there next: more of them only wait for each other. With 100 connections of `Std.Http` and 176
+/// processors two do 14,500 requests a second and take 470 µs of processor time for each, four 16,300 and 520, eight 17,900 and
+/// 620, any number 17,600 and 1,400.
+const AT_THE_LOCK: u32 = 4;
+
 /// spec 010 FR96: how long a standard worker that has just run a task, and finds none, looks on before it waits: the next one often
 /// comes from the event loop or another worker within microseconds, and waking a thread takes longer. One worker at a time does.
 const LOOKS_ON: Duration = Duration::from_micros(20);
@@ -315,13 +321,6 @@ impl State {
                 tasks: VecDeque::from([queued]),
             }),
         }
-    }
-
-    /// spec 010 FR96: whether nobody has to be woken for what is queued: nothing is, or a standard worker looks at the queue next,
-    /// which wakes another one if it leaves something there that may run.
-    fn somebody_comes(&self) -> bool {
-        let told = self.looker.as_ref().is_some_and(|l| l.told);
-        self.queues_size == 0 || told || self.coming + self.starting_std_workers > 0
     }
 
     /// spec 010 FR77: how many tasks of `whose` compute, if stock Lean would have a worker for one more of them.
@@ -601,6 +600,9 @@ pub(crate) struct TaskManager {
     queue_cv: Condvar,
     /// spec 010 FR96: whether a task was queued since a worker that looks on began to.
     queued_now: AtomicBool,
+    /// spec 010 FR100: how many standard workers that have run a task wait for the lock, and look at the queue next. Each counts
+    /// itself before it waits, and is off the count once it has the lock: so whoever has it and finds others here goes before them.
+    back: AtomicU32,
     /// How many threads are blocked in `wait_any`, on `task_finished_cv` and with the manager's lock, woken at every
     /// task's end.
     any_waiters: AtomicU32,
@@ -772,6 +774,14 @@ impl TaskManager {
         unsafe { &mut *self.state.get() }
     }
 
+    /// spec 010 FR96: whether nobody has to be woken for what is queued: nothing is, or a standard worker looks at the queue next,
+    /// which wakes another one if it leaves something there that may run.
+    fn somebody_comes(&self, st: &State) -> bool {
+        let told = st.looker.as_ref().is_some_and(|l| l.told);
+        let coming = st.coming + st.starting_std_workers + self.back.load(Ordering::Relaxed);
+        st.queues_size == 0 || told || coming > 0
+    }
+
     /// The unfinished task `t`, new or taken out of the list of the one it waited for, can run now.
     unsafe fn hand_on(&'static self, t: *mut lean_task_object) {
         // SAFETY: T3: `t` is in no list and no queue: this thread's, which frees it if it's dead. Its imp is read and
@@ -884,7 +894,7 @@ impl TaskManager {
                 return;
             };
             let st = self.st();
-            if st.somebody_comes() {
+            if self.somebody_comes(st) {
                 return;
             }
             let kept_for = match st.has_seat(whose.session) {
@@ -1152,7 +1162,7 @@ impl TaskManager {
             let st = self.st();
             // fits: the pool's threads
             let looking = st.idle_std_workers - st.idle_stack.len() as u32;
-            if self.lean_runs.load(Ordering::Relaxed) && !st.somebody_comes() && looking == 0 {
+            if self.lean_runs.load(Ordering::Relaxed) && !self.somebody_comes(st) && looking == 0 {
                 self.wake_or_spawn();
             }
         }
@@ -1177,7 +1187,7 @@ impl TaskManager {
         // SAFETY: T1: called with the lock held.
         unsafe {
             let st = self.st();
-            if st.somebody_comes() {
+            if self.somebody_comes(st) {
                 return true;
             }
             let next = st.first().map(|n| st.queues[n.prio][n.line].whose.session);
@@ -1291,7 +1301,11 @@ impl TaskManager {
                     st.coming -= 1;
                 }
                 let st = self.st();
-                if st.queues_size == 0 {
+                // spec 010 FR100: enough others come for what is queued
+                let rests = ran_task
+                    && self.back.load(Ordering::Relaxed) >= AT_THE_LOCK
+                    && !self.shutting_down.load(Ordering::Relaxed);
+                if st.queues_size == 0 || rests {
                     if self.shutting_down.load(Ordering::Relaxed) {
                         // (one that could take none of those that were queued waits for this)
                         Self::wake_all(st, &self.queue_cv);
@@ -1409,7 +1423,9 @@ impl TaskManager {
                     crate::alloc::collect_if_due();
                 }
                 AT_THE_END.set(false);
+                self.back.fetch_add(1, Ordering::Relaxed);
                 lock.lock();
+                self.back.fetch_sub(1, Ordering::Relaxed);
                 KEPT.with_borrow_mut(|kept| {
                     for (t, session) in kept.drain(..) {
                         self.queue(t, session);
@@ -1907,6 +1923,7 @@ fn start_task_manager(num_workers: u32) {
         lean_runs: AtomicBool::new(false),
         queue_cv: Condvar::new(),
         queued_now: AtomicBool::new(false),
+        back: AtomicU32::new(0),
         any_waiters: AtomicU32::new(0),
         task_finished_cv: Condvar::new(),
         dedicated_finished_cv: Condvar::new(),
