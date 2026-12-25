@@ -282,15 +282,24 @@ impl<'a> Command<'a> {
         sources
     }
 
-    /// The arguments that compile `source` to `object`, and nothing more ([`Command::writes_more`]).
-    pub fn compiles(&self, source: &Source, object: &Path) -> Vec<String> {
+    /// The options that `is` holds of, each with its value.
+    fn options(&self, is: impl Fn(&str) -> bool) -> Vec<String> {
         let options = self.parts.iter().filter_map(|(at, part)| match part {
-            Part::Option(o) if !writes_more(o) && !LINK.iter().any(|l| o.starts_with(l)) => {
-                Some(&self.args[at.clone()])
-            }
+            Part::Option(o) if is(o) => Some(&self.args[at.clone()]),
             _ => None,
         });
-        let mut args = options.collect::<Vec<_>>().concat();
+        options.collect::<Vec<_>>().concat()
+    }
+
+    /// Its options but for the libraries and what's the linker's own: what any program is linked with as this command links.
+    pub fn of_any_link(&self) -> Vec<String> {
+        const NOT: &[&str] = &["--shared", "-Wl,", "-Xlinker", "-l", "-rdynamic", "-shared"];
+        self.options(|o| !writes_more(o) && !NOT.iter().any(|l| o.starts_with(l)))
+    }
+
+    /// The arguments that compile `source` to `object`, and nothing more ([`Command::writes_more`]).
+    pub fn compiles(&self, source: &Source, object: &Path) -> Vec<String> {
+        let mut args = self.options(|o| !writes_more(o) && !LINK.iter().any(|l| o.starts_with(l)));
         if let Some(language) = &source.language {
             args.extend(["-x".to_string(), language.clone()]);
         }

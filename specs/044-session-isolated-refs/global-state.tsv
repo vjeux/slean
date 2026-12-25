@@ -281,6 +281,7 @@ slean-ir	decode::persistent_names	C	lock	immutable	decoded names of persistent o
 slean-ir	exe_link::by_lld	VERSIONS	lock	immutable	which version of `lld` a C compiler of the host finds, by the compiler: the machine's, the same whatever ran before (spec 035 FR43)
 slean-ir	exe_link::library_symbols	CACHE	lock	immutable	the symbols of the toolchain's libraries, by path: the toolchain's files, the same whatever ran before
 slean-ir	exe_link::static_symbols	CACHE	lock	immutable	the symbols of the toolchain's static libraries, by directory: the toolchain's files, the same whatever ran before
+slean-ir	exe_link::unwinder::missing	FOUND	lock	immutable	how a C compiler of the host finds a library that unwinds the stack, by the compiler and the options of the link: the machine's, the same whatever ran before (spec 035 FR45)
 slean-ir	fileenv::shared_image	IMAGES	static	immutable	the IR images of module paths, kept while used and a few after (spec 015 FR55's open cache; the toolchain's files): the same image whatever ran before
 slean-ir	interp	CACHED_FINALIZER	thread-local	thread	a flag of this thread, set and cleared around its own work: drop_cached registered as this thread's finalizer
 slean-ir	interp	CATCHES	thread-local	thread	how many interpreter catches enclose this thread's running code
