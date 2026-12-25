@@ -760,7 +760,11 @@ fn verify_in_one_batch(
             let texts = said["messages"].as_array().into_iter().flatten();
             let mut texts = texts.filter_map(|m| m["text"].as_str());
             let same = why.is_none_or(|w| texts.any(|t| t.contains(w)));
-            if said["id"] != name.as_str() || said["ok"] != want || !same {
+            // A refusal of a case that stock Lean accepts names what `--strict` found, and a file that wasn't checked to its end refuses
+            // nothing, unless stock Lean ended there too: its first error is then in the answer (`same`).
+            let found = want || stocks.code != 0 || strict_found(said);
+            let unchecked = unchecked(said) && why.is_none();
+            if said["id"] != name.as_str() || said["ok"] != want || !same || !found || unchecked {
                 let axioms = extract_axiom_lines(&stocks.said);
                 let said: String = said.to_string().chars().take(900).collect();
                 apart.push(CaseFailure {
@@ -779,6 +783,28 @@ fn verify_in_one_batch(
         answers.reverse();
     }
     Ok(apart)
+}
+
+/// What `verify-batch` answers of a file that it couldn't check to its end: its worker died, went over its memory, or ran out of time.
+const NOT_CHECKED: [&str; 3] = [
+    "the checker crashed on this file",
+    "the checker went over the memory limit",
+    "timeout: ",
+];
+
+/// Whether `verify-batch`'s answer `said` is of a file that wasn't checked to its end ([`NOT_CHECKED`]).
+fn unchecked(said: &serde_json::Value) -> bool {
+    let texts = said["messages"].as_array().into_iter().flatten();
+    let mut texts = texts.filter_map(|m| m["text"].as_str());
+    texts.any(|t| NOT_CHECKED.iter().any(|n| t.starts_with(n)))
+}
+
+/// Whether `--strict` says what it refused for: an axiom that it names, a `sorry`, or what the kernel's replay said.
+fn strict_found(said: &serde_json::Value) -> bool {
+    let axioms = said["axioms"].as_array().is_some_and(|a| !a.is_empty());
+    let texts = said["messages"].as_array().into_iter().flatten();
+    let mut texts = texts.filter_map(|m| m["text"].as_str());
+    axioms || said["sorry"] == true || texts.any(|t| t.contains("kernel replay"))
 }
 
 /// The exports of the corpus that stock Lean's `leanchecker` judges otherwise than slean's, and the section of
@@ -1502,6 +1528,41 @@ mod tests {
             ("", None),
         ] {
             assert_eq!(super::refused_by(said), by, "{said}");
+        }
+    }
+
+    /// spec 040 FR124: a refusal by `--strict` says what it found, and a file that wasn't checked to its end is no refusal.
+    #[test]
+    fn a_refusal_names_what_strict_found() {
+        let said = |v: &str| serde_json::from_str::<serde_json::Value>(v).unwrap();
+        let text = |t: &str| {
+            said(&format!(
+                r#"{{"ok":false,"axioms":[],"sorry":false,"messages":[{{"severity":"error","text":"{t}"}}]}}"#
+            ))
+        };
+        assert!(strict_found(&said(
+            r#"{"ok":false,"axioms":["a"],"sorry":false,"messages":[]}"#
+        )));
+        assert!(strict_found(&said(
+            r#"{"ok":false,"axioms":[],"sorry":true,"messages":[]}"#
+        )));
+        assert!(strict_found(&text(
+            "kernel replay: (kernel) declaration has metavariables 't'"
+        )));
+        for (t, checked) in [
+            (
+                "the checker crashed on this file (signal: 6 (SIGABRT)): failed to create thread",
+                false,
+            ),
+            (
+                "the checker went over the memory limit on this file (1500 MB of private memory)",
+                false,
+            ),
+            ("timeout: still running after 2000 ms", false),
+            ("unknown identifier 'x'", true),
+        ] {
+            assert!(!strict_found(&text(t)), "{t}");
+            assert_eq!(unchecked(&text(t)), !checked, "{t}");
         }
     }
 
