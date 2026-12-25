@@ -458,6 +458,7 @@ fn decide(
         &nc.state_before(k),
         Some(&old_rec),
         Some(&new_rec),
+        !shift.is_none(),
     )?;
     let changed = &effects.changed;
     if let Some(name) = &effects.definition {
