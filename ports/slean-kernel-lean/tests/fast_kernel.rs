@@ -43,6 +43,7 @@ const INNER_EXCEPTIONS: &str = "fast_kernel_inner_exceptions.lean";
 const SMALL_STACK: &str = "fast_kernel_small_stack.lean";
 const WHAT_GOT_IN: &str = "what_got_in.lean";
 const WHAT_IS_WRITTEN: &str = "what_is_written.lean";
+const WHAT_SAVING_RUNS: &str = "what_saving_runs.lean";
 const WHAT_THE_LIBRARY_SHOWS: &str = "what_the_library_shows.lean";
 const WHAT_IS_SHOWN: &str = "what_is_shown.lean";
 
@@ -99,23 +100,21 @@ fn a_constant_changed_after_it_got_in_is_refused() {
 }
 
 /// spec 014 FR99: a run fails, and leaves neither module nor snapshot, when a constant of its own says another thing at its
-/// end than what the kernel took in, and a report on axioms counts a constant that does as one of them. What each case has
-/// to say stands in the file, worked out by hand.
+/// end than what the kernel took in, and a report on axioms counts a constant that does as one of them; a module isn't written
+/// whose header the file's own code made other than its source says. What each case has to say stands in the file, worked out
+/// by hand.
 #[test]
 fn what_a_module_says_is_what_got_in() {
     let Some(lean) = lean() else { return };
-    let text = std::fs::read_to_string(data(WHAT_IS_WRITTEN)).expect("the cases");
-    let mut parts = text.split("\n-- case: ");
-    let head = parts.next().expect("what every case has");
     let dir = std::env::temp_dir().join(format!("slean-written-{}", std::process::id()));
     std::fs::create_dir_all(&dir).expect("a directory");
     let of = |name: &str| dir.join(name);
     let (file, module, snapshot) = (of("Case.lean"), of("Case.olean"), of("Case.incr"));
-    let mut cases = 0;
-    for case in parts {
-        let (name, body) = case.split_once('\n').expect("a case's text");
-        std::fs::write(&file, format!("{head}\n{body}")).expect("the case");
-        let said = |what: &'static str| body.lines().filter_map(move |l| l.strip_prefix(what));
+    let cases = cases(WHAT_IS_WRITTEN);
+    assert_eq!(cases.len(), 21);
+    for (name, text) in cases {
+        std::fs::write(&file, &text).expect("the case");
+        let said = |what: &'static str| text.lines().filter_map(move |l| l.strip_prefix(what));
         for (writes, saves) in [(true, false), (false, false), (true, true)] {
             for old in [&module, &snapshot] {
                 let _ = std::fs::remove_file(old);
@@ -144,11 +143,59 @@ fn what_a_module_says_is_what_got_in() {
                 };
                 assert!(right, "{run}: {}, left: {left:?}\n{out}", o.status);
             }
+            // (what only a run that writes a module ends with, after it saved its snapshot)
+            for why in said("-- writes: ") {
+                let right = match writes {
+                    true => !o.status.success() && out.contains(why) && left == (false, saves),
+                    false => o.status.success(),
+                };
+                assert!(right, "{run}: {}, left: {left:?}\n{out}", o.status);
+            }
         }
-        cases += 1;
     }
     let _ = std::fs::remove_dir_all(&dir);
-    assert_eq!(cases, 16);
+}
+
+/// The cases of the test file `name`: each one's name and its text, which starts with what stands above them all.
+fn cases(name: &str) -> Vec<(String, String)> {
+    let text = std::fs::read_to_string(data(name)).expect("the cases");
+    let mut parts = text.split("\n-- case: ");
+    let head = parts.next().expect("what every case has");
+    let case = |case: &str| {
+        let (name, body) = case.split_once('\n').expect("a case's text");
+        (name.to_string(), format!("{head}\n{body}"))
+    };
+    parts.map(case).collect()
+}
+
+/// spec 014 FR99: what is compared are the bytes of a module, before any of them is written: what the file's own code, which saving a
+/// module runs, writes over a constant or over an import's name gets into no file.
+#[test]
+fn what_saving_a_module_runs_is_in_vain() {
+    let Some(lean) = lean() else { return };
+    let dir = std::env::temp_dir().join(format!("slean-saving-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).expect("a directory");
+    let cases = cases(WHAT_SAVING_RUNS);
+    assert_eq!(cases.len(), 2);
+    for (name, text) in cases {
+        std::fs::write(dir.join("Case.lean"), &text).expect("the case");
+        let mut c = Command::new(&lean);
+        c.env("SLEAN_PROOF_CACHE", "0").current_dir(&dir);
+        let o = c.args(["Case.lean", "-o", "Case.olean"]).output();
+        let o = o.expect("run lean");
+        let out = String::from_utf8_lossy(&o.stdout) + String::from_utf8_lossy(&o.stderr);
+        let mut lines = text.lines();
+        let ends = lines.find_map(|l| l.strip_prefix("-- ends: "));
+        let ends = ends.expect("how the case ends");
+        assert!(
+            !o.status.success() && out.contains(ends),
+            "{name}: {}: {out}",
+            o.status
+        );
+        let there = std::fs::read_dir(&dir).expect("the directory").count();
+        assert_eq!(there, 1, "{name}: files that a run which failed left");
+    }
+    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// spec 014 FR98, FR99: a module with a theorem that the kernel's own terms can't hold, and an axiom in its place for whoever

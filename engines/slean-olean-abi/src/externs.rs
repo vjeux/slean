@@ -201,7 +201,7 @@ pub unsafe fn new_state(
 
 /// `bytes` written as the file at `path`, as Lean's `save` does ([`slean_base::replace::New`]; one for each write, spec
 /// 044 FR49: the modules of a build are threads of one process here), with its words for what goes wrong.
-fn write_whole(path: &str, bytes: &[u8]) -> Result<(), String> {
+pub fn write_whole(path: &str, bytes: &[u8]) -> Result<(), String> {
     let made = slean_base::replace::New::at(path.as_ref())
         .and_then(|mut new| new.write_all(bytes).map(|()| new));
     let Ok(new) = made else {
@@ -242,37 +242,38 @@ pub unsafe extern "C" fn lean_compacted_region_save(
             data,
             dep_regions(deps),
             prev,
-            How {
-                closures: (allow_closures != 0).then_some(&[]),
-                share_mpz: false,
-            },
+            (allow_closures != 0).then_some(&[]),
         )
     }
 }
 
-/// spec 017 FR75: [`lean_compacted_region_save`] of a part of a module that slean writes: a file that holds equal big
-/// numbers once, as it does equal objects of every other kind. (Lean's holds one for each object that was in memory.
-/// How many these are isn't the module's to say, and here it isn't the same in every run: `Meta`'s engine may give an
-/// earlier question's term back.)
+/// spec 017 FR75: the files of a module that slean writes, each of `parts` its path and what it holds: each one's path and bytes, a
+/// chain as `lean_compacted_region_save` makes one of the regions of a `Compactor`. A file holds equal big numbers once, as it does
+/// equal objects of every other kind. (Lean's holds one for each object that was in memory. How many these are isn't the module's to say,
+/// and here it isn't the same in every run: `Meta`'s engine may give an earlier question's term back.)
 ///
-/// # Safety
-/// As [`lean_compacted_region_save`]'s.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn slean_module_part_save(
-    fname: b_lean_obj_arg,
-    key: b_lean_obj_arg,
-    data: b_lean_obj_arg,
-    prev: lean_obj_arg,
-) -> lean_obj_res {
-    let seen = slean_rt::observe::outside();
-    // SAFETY: the function's contract.
-    unsafe {
-        let how = How {
-            closures: None,
-            share_mpz: true,
-        };
-        save_region(seen, fname, key, data, Vec::new(), prev, how)
-    }
+/// Nothing is written: what the bytes say is compared first (spec 014 FR99).
+pub fn module_files<'a>(
+    key: &lean_obj::Obj,
+    parts: impl Iterator<Item = (String, &'a lean_obj::Obj)>,
+) -> Result<Vec<(String, Vec<u8>)>, String> {
+    // (borrowed for the call)
+    let raw = |o: &lean_obj::Obj| o.addr() as *mut lean_object;
+    // SAFETY: `key` is a `Name` (its callers' type says so) and lives for the call.
+    let mut st = unsafe { new_state(raw(key), Vec::new(), false) };
+    st.compactor.share_mpz = true;
+    let file = |(path, data): (String, &lean_obj::Obj)| {
+        slean_rt::observe::outside().is(|| slean_base::observe::Event::Mutate {
+            what: "write",
+            path: path.as_bytes(),
+            changed: true,
+        });
+        // SAFETY: a live object, borrowed for the call.
+        let bytes = unsafe { save_part(&mut st, raw(data)) };
+        let bytes = bytes.map_err(|e| format!("failed to write '{path}': {e}"))?;
+        Ok((path, bytes))
+    };
+    parts.map(file).collect()
 }
 
 /// spec 043 FR25: the region of a snapshot, closures and all, saved at `fname`: [`lean_compacted_region_save`], and the
@@ -292,24 +293,14 @@ pub unsafe extern "C" fn slean_snapshot_region_save(
     // SAFETY: the function's contract.
     unsafe {
         let also: Vec<String> = str_of(also).lines().map(str::to_owned).collect();
-        let how = How {
-            closures: Some(&also),
-            share_mpz: false,
-        };
-        save_region(seen, fname, key, data, dep_regions(deps), lean_box(0), how)
+        let (deps, prev) = (dep_regions(deps), lean_box(0));
+        save_region(seen, fname, key, data, deps, prev, Some(&also))
     }
 }
 
-/// How a region is saved.
-struct How<'a> {
-    /// Whether closures may be in it, and what its seal says then besides what it holds.
-    closures: Option<&'a [String]>,
-    /// Whether equal big numbers become one.
-    share_mpz: bool,
-}
-
-/// `data` saved at `fname`, after the parts of `prev`. `seen` is the effect that the caller told. A region that may have
-/// closures, which is read back only on the word of this user's seal (spec 017 FR22), gets it at its end.
+/// `data` saved at `fname`, after the parts of `prev`. `seen` is the effect that the caller told. `closures`: whether there may be
+/// any in the region, and what its seal says then besides what it holds: such a one is read back only on the word of this user's
+/// seal (spec 017 FR22), which it gets at its end.
 ///
 /// # Safety
 /// As [`lean_compacted_region_save`]'s.
@@ -320,14 +311,13 @@ unsafe fn save_region(
     data: b_lean_obj_arg,
     deps: Vec<RegionView>,
     prev: lean_obj_arg,
-    how: How<'_>,
+    closures: Option<&[String]>,
 ) -> lean_obj_res {
-    let allow = how.closures.is_some();
+    let allow = closures.is_some();
     // SAFETY: the function's contract.
     unsafe {
         let handle = if lean_is_scalar(prev) {
-            let mut st = new_state(key, deps, allow);
-            st.compactor.share_mpz = how.share_mpz;
+            let st = new_state(key, deps, allow);
             lean_alloc_external(state_class(), Box::into_raw(Box::new(st)) as *mut c_void)
         } else {
             let h = lean_ctor_get(prev, 0);
@@ -354,18 +344,12 @@ unsafe fn save_region(
             Ok(bytes)
         };
         let result = save_part(st, data)
-            .and_then(|bytes| match how.closures {
+            .and_then(|bytes| match closures {
                 Some(also) => sealed(st, bytes, also),
                 None => Ok(bytes),
             })
             .map_err(|e| format!("failed to write '{path}': {e}"))
-            .and_then(|bytes| {
-                // spec 017: kept in memory by a `.slean` writer ([`capture_saves`]).
-                match capture_save(&path, bytes) {
-                    Some(bytes) => write_whole(&path, &bytes),
-                    None => Ok(()),
-                }
-            });
+            .and_then(|bytes| write_whole(&path, &bytes));
         match result {
             Ok(()) => lean_io_result_mk_ok(handle),
             Err(m) => {
@@ -399,33 +383,6 @@ unsafe fn mk_compacted_region(
         lean_ctor_set_uint8(r, 8 * 5, u8::from(is_mmap));
         r
     }
-}
-
-thread_local! {
-    /// The regions saved on this thread while [`capture_saves`] runs: their paths and bytes.
-    static CAPTURED: std::cell::RefCell<Option<Vec<(String, Vec<u8>)>>> =
-        const { std::cell::RefCell::new(None) };
-}
-
-/// spec 017: runs `f` with the regions this thread saves (`CompactedRegion.save`, so
-/// `saveModuleData` and `saveModuleDataParts`) kept in memory instead of written: their paths and
-/// bytes, in the order they were saved. A `.slean` writer encodes them with no scratch file.
-pub fn capture_saves<R>(f: impl FnOnce() -> R) -> (R, Vec<(String, Vec<u8>)>) {
-    let captured = slean_base::scoped::replace(&CAPTURED, Some(Vec::new()));
-    let r = f();
-    (r, captured.finish().unwrap_or_default())
-}
-
-/// A region about to be written at `path`: kept by [`capture_saves`] when it runs on this thread
-/// (`None`), else given back to be written.
-fn capture_save(path: &str, bytes: Vec<u8>) -> Option<Vec<u8>> {
-    CAPTURED.with(|c| match c.borrow_mut().as_mut() {
-        Some(v) => {
-            v.push((path.to_owned(), bytes));
-            None
-        }
-        None => Some(bytes),
-    })
 }
 
 /// `Lean.CompactedRegion.read fname depRegions : IO (α × CompactedRegion)`.

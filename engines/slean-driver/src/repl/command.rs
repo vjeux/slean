@@ -44,8 +44,15 @@ pub enum Start<'a> {
     After(&'a Header),
 }
 
-/// Held while a request imports its header ([`import_header`]).
+/// Held while a request imports ([`one_import`]).
 static IMPORTS: slean_base::sync::Mutex<()> = slean_base::sync::Mutex::new(());
+
+/// Held by an import while it runs, a header's or a pickle's: one at a time in the process (spec 034 FR6, FR8, FR9), as one
+/// that a batch left alone may still run. Of two at once, one takes modules for initialized whose initializers the other
+/// still runs, and lacks what they register. The search path and the initializer flag are process-wide too.
+pub(super) fn one_import() -> slean_base::sync::MutexGuard<'static, ()> {
+    IMPORTS.lock().unwrap_or_else(|e| e.into_inner())
+}
 
 /// A sink for the language processor's first command (`process_input`), which a time limit
 /// cancels through (spec 034 FR9).
@@ -141,10 +148,7 @@ fn may_import() -> Result<(), IoError> {
 /// The first half of `Lean.Elab.IO.processInput input none opts fileName?` (REPL/Frontend.lean): the new environment of
 /// the input's header.
 pub fn import_header(input: &str) -> Result<Header, IoError> {
-    // One import at a time in the process (spec 034 FR6, FR8): two imports at once (two
-    // requests on no environment checked in parallel) lose each other's modules. The search path
-    // and the initializer flag are process-wide too.
-    let _guard = IMPORTS.lock().unwrap_or_else(|e| e.into_inner());
+    let _guard = one_import();
     may_import()?;
     let input_ctx = request_s_text(input);
     let opts = slean_lean::lean_globals::lean::data::options::EMPTY
@@ -214,7 +218,7 @@ pub fn process_input_from(
         }
         Start::On(snapshot) => {
             {
-                let _guard = IMPORTS.lock().unwrap_or_else(|e| e.into_inner());
+                let _guard = one_import();
                 may_import()?;
             }
             let state = snapshot.cmd_state.clone();

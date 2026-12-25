@@ -157,7 +157,7 @@ totals computed from committed raw data.
 | FR85 | slean-base `a_seed_s_numbers_are_the_same_everywhere`; xtask `numbers_at_random_come_from_one_place` | unit |
 | FR86 | `a_process_that_crashes_leaves_a_line` (slean-cli tests/crashes.rs), `a_check_is_wrong_when_a_process_of_it_crashed`, `what_xtask_starts_leaves_no_core` (xtask checks) | unit, integration |
 | FR87 | xtask `a_warning_is_named_once_with_its_place`, `a_dependency_that_nothing_uses_is_named`; `xtask lints` | unit, the full check |
-| FR54 | `xtask crate-tests`; `process_exit_flushes_and_returns_code_with_live_workers`; `a_run_that_saves_a_snapshot_keeps_the_trees`, `a_pack_held_module_s_ir_declaration_is_built_alone_when_looked_up` (slean-lean's tests/unit binary, which links only with its build script's PROVIDE of lean_profileit, its tests passing on parallel threads) | unit, the full check |
+| FR54 | `xtask crate-tests`; `process_exit_flushes_and_returns_code_with_live_workers`; `a_run_for_no_editor_is_one_of_the_frontend_s`, `a_pack_held_module_s_ir_declaration_is_built_alone_when_looked_up` (slean-lean's tests/unit binary, which links only with its build script's PROVIDE of lean_profileit, its tests passing on parallel threads) | unit, the full check |
 
 ## Decision log
 

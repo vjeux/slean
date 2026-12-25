@@ -298,6 +298,12 @@ pub fn expr_proj(structure: u64, index: u64, e: u64) -> u64 {
     expr_word(h, expr_range(e), expr_depth(e) + 1, e)
 }
 
+/// The hash of the natural number with these 64-bit digits, the lowest first, where it's no literal: `UInt64.ofNat`, the lowest one.
+#[inline]
+pub fn nat_hash(digits: &[u64]) -> u64 {
+    digits.first().copied().unwrap_or(0)
+}
+
 /// The hash of a natural number literal with these 64-bit digits, the lowest first: `Literal.natHash`
 /// (`lean_nat_big_hash`, src/runtime/mpz.cpp's `hash_digits`), the lowest one with each further one mixed in, zeros at the
 /// end left out.

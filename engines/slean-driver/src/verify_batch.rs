@@ -645,11 +645,10 @@ fn run_here(snippet: Snippet) -> Result<(), String> {
         return Err("a worker checks one file".into());
     }
     slean_frontend::set_up();
-    // spec 017 FR48, spec 023 FR8: the files are elaborated as the command line elaborates a
-    // module (`run_frontend`'s batch elaboration): a theorem's body is served from the proof-term
-    // cache and stored there, and info trees no linter reads are dropped (a file's result is its
-    // messages, which nothing here takes from an info tree).
-    let _batch = slean_lean::elab::info_tree::batch::enter_batch(false, true);
+    // spec 017 FR48: the files are elaborated as the command line elaborates a module (`run_frontend`'s batch elaboration): a
+    // theorem's body is served from the proof-term cache and stored there (a file's result is its messages, which nothing here
+    // takes from an info tree).
+    let _batch = slean_lean::elab::info_tree::batch::enter_batch();
     let cargs = vec![std::ffi::CString::new("slean").expect("no NUL")];
     let code = lean_obj::lean_main::run_lean_main_with_args(cargs, init, worker_main);
     match code {
@@ -842,9 +841,8 @@ impl Work {
         // spec 006 FR13: in an elaboration session, as every file.
         let r = session
             .run(|| {
-                // (the batch elaboration's flags are the session's own: spec 017 FR48's hits
-                // and stores, spec 023 FR8's dropped info trees, as in the worker's own)
-                let _batch = slean_lean::elab::info_tree::batch::enter_batch(false, true);
+                // (the batch elaboration's flag is the session's own: spec 017 FR48's hits and stores, as in the worker's own)
+                let _batch = slean_lean::elab::info_tree::batch::enter_batch();
                 slean_lean::session::ElabSession::run(|| self.check(s))
             })
             .unwrap_or_else(|_| failure(&s.id, "internal error (panic)", 0.0));

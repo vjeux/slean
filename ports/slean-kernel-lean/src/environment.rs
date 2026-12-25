@@ -244,19 +244,54 @@ impl TakenIn {
         }
     }
 
-    /// Unless `whole` are the environment's own constants, all of them, and say now what got in, and `shown` say it of some
-    /// of them as a module shows them to its importers (a theorem, or a definition whose body it keeps to itself, is an
-    /// axiom there): what the kernel has to say of each that doesn't.
-    pub fn check(&self, whole: &[ConstantInfo], shown: &[ConstantInfo]) -> Result<(), Vec<String>> {
-        let env = self.0.as_ref().map_err(|why| vec![why.clone()])?;
-        let otherwise = crate::nbe_bridge::written_otherwise(env, whole, shown);
-        let mut said: Vec<String> = otherwise.iter().map(records::changed).collect();
-        said.sort();
-        said.dedup();
-        match said.is_empty() {
-            true => Ok(()),
-            false => Err(said),
+    fn env(&self) -> Result<&Environment, Vec<String>> {
+        self.0.as_ref().map_err(|why| vec![why.clone()])
+    }
+
+    /// Unless `own`, what Lean's map has now, are the environment's own constants, all of them as they got in: what the kernel has to
+    /// say of each that isn't.
+    pub fn check_declared(&self, own: &[ConstantInfo]) -> Result<(), Vec<String>> {
+        let own = own.iter().map(|c| ((), c));
+        none_said(crate::nbe_bridge::written_otherwise(self.env()?, own, []).0)
+    }
+
+    /// The same of the module in `img`, whose files are about to be written: unless they hold the environment's own constants, all of
+    /// them as they got in, each as it is or as a module shows it to its importers, and say of themselves what they are, in the numbers
+    /// that Lean keeps beside its names, levels and terms and believes; and unless each says what `header` does.
+    pub fn check_saved(
+        &self,
+        img: &slean_olean::image::Image,
+        header: &slean_olean::agree::Header,
+    ) -> Result<(), Vec<String>> {
+        let isnt =
+            |why: &dyn std::fmt::Display| vec![format!("the module isn't what was checked: {why}")];
+        let wrong = |e| isnt(&e);
+        let env = self.env()?;
+        let (whole, shown) = crate::saved::constants(img).map_err(wrong)?;
+        let (whole, shown) = (whole.iter(), shown.iter());
+        let (whole, shown) = (whole.map(|(p, c)| (*p, c)), shown.map(|(p, c)| (*p, c)));
+        let (otherwise, unfit) = crate::nbe_bridge::written_otherwise(env, whole, shown);
+        none_said(otherwise)?;
+        // (What the kernel's own terms can't hold was compared with all that its objects are made of, these numbers too.)
+        let unfit = unfit.into_iter().collect();
+        let parts = slean_olean::agree::each_part(img, &unfit).map_err(wrong)?;
+        for part in &parts {
+            if slean_olean::agree::Header::of(img, part).map_err(wrong)? != *header {
+                return Err(isnt(&"its header, `module` and the imports, was changed"));
+            }
         }
+        Ok(())
+    }
+}
+
+/// An error for each of the constants `otherwise`, if there are any.
+fn none_said(otherwise: Vec<Name>) -> Result<(), Vec<String>> {
+    let mut said: Vec<String> = otherwise.iter().map(records::changed).collect();
+    said.sort();
+    said.dedup();
+    match said.is_empty() {
+        true => Ok(()),
+        false => Err(said),
     }
 }
 

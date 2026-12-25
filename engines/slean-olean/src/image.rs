@@ -235,6 +235,12 @@ impl Image {
         Ok(img)
     }
 
+    /// The image of `files` that a run is about to write, each the path it gets and its bytes, in their order.
+    pub fn of_saved(files: impl IntoIterator<Item = (String, Vec<u8>)>) -> Result<Image> {
+        let part = |(path, bytes): (String, Vec<u8>)| Part::from_vec(path.into(), bytes);
+        Image::from_parts(files.into_iter().map(part).collect::<Result<_>>()?)
+    }
+
     fn push(&mut self, part: Part) -> Result<()> {
         if let Some(prev) = self.parts.last() {
             if part.header.githash != prev.header.githash {
@@ -658,6 +664,12 @@ impl<'a> Obj<'a> {
     }
 
     pub fn str(&self) -> Result<&'a str> {
+        std::str::from_utf8(self.str_bytes()?)
+            .map_err(|_| corrupt(format!("String at {:?} is not UTF-8", self.ptr)))
+    }
+
+    /// The bytes of a string, which are its text's (spec 010 FR84: Lean can have one that is none).
+    pub fn str_bytes(&self) -> Result<&'a [u8]> {
         self.expect(TAG_STRING, "a String")?;
         let size = usize::try_from(self.word(8)).map_err(|_| corrupt("string size"))?;
         if size == 0
@@ -666,8 +678,7 @@ impl<'a> Obj<'a> {
         {
             return Err(corrupt(format!("malformed String at {:?}", self.ptr)));
         }
-        std::str::from_utf8(&self.b[32..32 + size - 1])
-            .map_err(|_| corrupt(format!("String at {:?} is not UTF-8", self.ptr)))
+        Ok(&self.b[32..32 + size - 1])
     }
 
     /// `m_length` of a string: its number of Unicode scalar values.

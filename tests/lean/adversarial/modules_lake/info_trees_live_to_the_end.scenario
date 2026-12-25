@@ -1,0 +1,64 @@
+A package that puts a cancellation token and a promise of its own into the info tree of a command, for as long as the file
+is elaborated, and says when nobody holds them any more. `Adv.Uses` is built (with an `.ilean` to write), looked at by the
+probe, and run by `lake lean`, which writes none. A second command runs a frontend itself and says how many trees it got.
+
+--! file lakefile.lean
+import Lake
+open Lake DSL
+package adversarial
+lean_lib Owns
+@[default_target] lean_lib Adv where
+  globs := #[.submodules `Adv]
+--! file Owns.lean
+import Lean
+open Lean Elab Command
+namespace Owns
+structure Token where
+  token : IO.CancelToken
+  deriving TypeName
+structure Promised where
+  promise : IO.Promise Unit
+  deriving TypeName
+def said (s : String) : BaseIO Unit := do
+  let _ ← (IO.println s!"{s}: let go").toBaseIO
+/-- Behind `#guard_msgs` the command's own tree is what holds it. -/
+elab "owner " s:str : command => do
+  let t ← IO.CancelToken.new
+  t.onSet (said s!"the token of {s.getString}")
+  let info : Info := .ofCustomInfo { stx := .missing, value := .mk (Token.mk t) }
+  modifyInfoState fun st => { st with trees := st.trees.push (.node info {}) }
+  let p ← IO.Promise.new
+  BaseIO.chainTask p.result? fun
+    | none => said s!"the promise of {s.getString}"
+    | some _ => pure ()
+  pushInfoLeaf <| .ofCustomInfo { stx := .missing, value := .mk (Promised.mk p) }
+elab "later " n:num : command => do
+  IO.sleep 50
+  logInfo m!"{n.getNat}"
+elab "trees_of " s:str : command => do
+  let env ← importModules #[{ module := `Init }] {}
+  let ctx := Parser.mkInputContext s.getString "<in>"
+  let s ← IO.processCommands ctx {} { Command.mkState env {} {} with infoState.enabled := true }
+  logInfo m!"{s.commandState.infoState.trees.size} trees"
+end Owns
+--! file Adv/Uses.lean
+import Owns
+owner "one"
+later 1
+#guard_msgs in owner "two"
+later 2
+theorem Adv.t (p q : Prop) (a : p) (b : q) : q ∧ p := ⟨b, a⟩
+owner "three"
+later 3
+trees_of "def x := 1\ntheorem t : x = 1 := by rfl\n#check t\n"
+later 4
+--! run lake lean Adv/Uses.lean
+--! probe
+owner "the probe"
+later 5
+trees_of "def y := 2\n"
+#print axioms Adv.t
+--! step the module says more
+--! edit Adv/Uses.lean: later 4 ==> later 4\nowner "four"\nlater 6
+--! step the package's command says it otherwise
+--! edit Owns.lean: : let go" ==> : let go at last"

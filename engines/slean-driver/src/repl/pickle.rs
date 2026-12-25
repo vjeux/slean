@@ -101,6 +101,7 @@ fn replay_to_elab_env(env: LeanEnvironment, map2: &Obj) -> LeanEnvironment {
 fn import_modules(
     imports: LArray<lean_types::lean::setup::Import>,
 ) -> Result<LeanEnvironment, IoError> {
+    let _guard = super::command::one_import();
     slean_lean::data::util::importing_flag::enable_initializers_execution();
     slean_lean::env::module_data::import_modules(
         imports,

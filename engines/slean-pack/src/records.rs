@@ -15,8 +15,9 @@ pub fn lake_hash(bytes: &[u8]) -> u64 {
 
 /// spec 017 FR50: one module's part hashes as a module pack records them: the number of parts,
 /// then each part's level ([`Part::level`]) and Lake's hash of its bytes ([`lake_hash`]).
-pub fn part_hashes_record(parts: &[(Part, Vec<u8>)]) -> Vec<u8> {
-    let hashes: Vec<_> = parts.iter().map(|(p, b)| (*p, lake_hash(b))).collect();
+pub fn part_hashes_record<B: AsRef<[u8]>>(parts: &[(Part, B)]) -> Vec<u8> {
+    let of = |(p, b): &(Part, B)| (*p, lake_hash(b.as_ref()));
+    let hashes: Vec<_> = parts.iter().map(of).collect();
     record_of_part_hashes(&hashes)
 }
 

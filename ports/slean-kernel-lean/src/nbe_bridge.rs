@@ -2461,29 +2461,36 @@ pub(crate) fn says_what_got_in(env: &Environment, n: &Name, c: Option<&LInfo>) -
     got_in(env, n) == c.map(|c| fingerprint_of(env, c))
 }
 
-/// The names of `env`'s own constants that `whole`, all of them as they are about to be written, is without or has
-/// otherwise than they got in, and of those that `shown`, some of them as a module shows them to its importers, has
-/// otherwise (spec 014 FR99).
-pub(crate) fn written_otherwise(env: &Environment, whole: &[LInfo], shown: &[LInfo]) -> Vec<Name> {
+/// The names of `env`'s own constants that `whole`, all of them, is without or has otherwise than they got in, and of those that
+/// `shown`, some of them as a module shows them to its importers, has otherwise (spec 014 FR99). And which of either have something
+/// that a store can't hold, each by the `P` that came with it.
+pub(crate) fn written_otherwise<'c, P>(
+    env: &Environment,
+    whole: impl IntoIterator<Item = (P, &'c LInfo)>,
+    shown: impl IntoIterator<Item = (P, &'c LInfo)>,
+) -> (Vec<Name>, Vec<P>) {
     use crate::unfit::constant as made_of;
     use slean_olean::agree::{code_of, shown as shown_as};
     afresh(env, |dec| {
-        let mut otherwise = Vec::new();
+        let (mut otherwise, mut unheld) = (Vec::new(), Vec::new());
         let mut right: FxHashMap<NameId, ConstantInfo> = FxHashMap::default();
         // Those that the store can't hold.
         let mut unfit: FxHashMap<_, &LInfo> = FxHashMap::default();
         let mut names = FxHashSet::default();
-        for c in whole {
+        for (p, c) in whole {
             let (held, now) = says(dec, c);
-            match (env.own().get(&now.name), held) {
-                (Some(r), held) if r.fingerprint == now => {
-                    names.insert(now.name);
-                    match held {
-                        Some(held) => drop(right.insert(held.name(), held)),
-                        None => drop(unfit.insert(now.name, c)),
-                    }
-                }
-                _ => otherwise.push(name_of(c).clone()),
+            if held.is_none() {
+                unheld.push(p);
+            }
+            let got_in = env.own().get(&now.name).map(|r| r.fingerprint);
+            // (each of them once)
+            if got_in != Some(now) || !names.insert(now.name) {
+                otherwise.push(name_of(c).clone());
+                continue;
+            }
+            match held {
+                Some(held) => drop(right.insert(held.name(), held)),
+                None => drop(unfit.insert(now.name, c)),
             }
         }
         env.own().each(&mut |r| {
@@ -2491,8 +2498,11 @@ pub(crate) fn written_otherwise(env: &Environment, whole: &[LInfo], shown: &[LIn
                 otherwise.push(name_of(r.info()).clone());
             }
         });
-        for c in shown {
+        for (p, c) in shown {
             let (now, is_unfit) = dec.noting(|dec| dec.into_store(lift::constant(c), [true; 3]));
+            if is_unfit {
+                unheld.push(p);
+            }
             // v4.33: `f._unsafe_rec`'s `f`
             let source = match Terms::name_view(&*dec.b, now.name()) {
                 NameView::Str(f, s) if dec.b.str(s) == "_unsafe_rec" => right.get(&f),
@@ -2511,7 +2521,7 @@ pub(crate) fn written_otherwise(env: &Environment, whole: &[LInfo], shown: &[LIn
                 otherwise.push(name_of(c).clone());
             }
         }
-        otherwise
+        (otherwise, unheld)
     })
 }
 

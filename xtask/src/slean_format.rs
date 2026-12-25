@@ -929,7 +929,7 @@ fn a_file_that_says_two_things_is_refused(lean: &Path, dir: &Path) -> Result<(),
                     );
                 }
             }),
-            "t is another constant in the module's last part",
+            "the constant n is listed twice",
             // (`lean` of v4.37.0, stock Lean's too, finds the constants by the tree beside the lists)
             None,
         ),
