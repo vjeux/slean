@@ -628,6 +628,53 @@ fn a_batch_imports_before_its_commands_run() {
     assert_eq!(r.end(), (Some(0), String::new()));
 }
 
+/// A module that registers an attribute and an option some time after its first initializer began.
+const REGISTERS_LATE: &str = r#"import Lean
+open Lean
+initialize IO.sleep 2000
+initialize registerBuiltinAttribute { name := `late, descr := "", add := fun n _ _ => logInfo m!"late on {n}" }
+initialize registerTraceClass `late
+"#;
+
+/// spec 034 FR9: a batch's import that runs past its limit is left alone and goes on. What comes next waits for it: a
+/// pickle with the same module has its attribute or its option, and so has a later import. (Without the wait the pickle's
+/// import took the module for initialized, and nobody in the session had them any more.)
+#[test]
+fn an_import_waits_for_one_that_was_left_alone() {
+    let Some(toolchain) = slean_test_env::slean_toolchain() else {
+        return;
+    };
+    let dir = Dir::new("left-alone");
+    build_module(&toolchain, &dir.0, "Late", REGISTERS_LATE);
+    let (env, proof) = (dir.0.join("env"), dir.0.join("proof"));
+    let mut r = Repl::on_path(&toolchain, &dir.0);
+    let a = r.ask(json!({"cmd": "import Late\ntheorem t : 1 = 1 := by\n  sorry"}));
+    assert_eq!(a["sorries"][0]["proofState"], 0, "{a}");
+    assert_eq!(r.ask(json!({"pickleTo": env, "env": 0}))["env"], 0);
+    r.ask(json!({"pickleTo": proof, "proofState": 0}));
+    assert_eq!(r.end(), (Some(0), String::new()));
+
+    let left_alone = json!({"slean": {"timeoutMs": 200, "commands": [{"cmd": "import Late"}]}});
+    let mut r = Repl::on_path(&toolchain, &dir.0);
+    let a = r.ask(left_alone.clone());
+    assert_eq!(a["slean"]["results"][0]["slean"]["timeout"], true, "{a}");
+    assert_eq!(r.ask(json!({"unpickleEnvFrom": env}))["env"], 0);
+    let uses = "@[late] def x := 1";
+    let a = r.ask(json!({"cmd": uses, "env": 0}));
+    assert_eq!(said(&a), ["late on x"], "{a}");
+    let a = r.ask(json!({"cmd": format!("import Late\n{uses}")}));
+    assert_eq!(said(&a), ["late on x"], "{a}");
+    assert_eq!(r.end(), (Some(0), String::new()));
+
+    let mut r = Repl::on_path(&toolchain, &dir.0);
+    r.ask(left_alone);
+    let a = r.ask(json!({"unpickleProofStateFrom": proof}));
+    assert_eq!(a["proofState"], 0, "{a}");
+    let a = r.ask(json!({"proofState": 0, "tactic": "set_option trace.late true in rfl"}));
+    assert_eq!(a["proofStatus"], "Completed", "{a}");
+    assert_eq!(r.end(), (Some(0), String::new()));
+}
+
 /// spec 011 FR30: two packages whose configurations are Lean files, the first of which imports a module that registers
 /// extensions: the second one's environment, which Lake keeps for all with the same imports, has their states. (Stock Lake
 /// panics there, and ends.)

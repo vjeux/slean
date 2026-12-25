@@ -16,14 +16,17 @@ use lean_types::init::system::io_error::Error as IoError;
 use lean_types::lean::compacted_region::CompactedRegion;
 use lean_types::lean::declaration::{ConstantInfo, ConstantValApi};
 use lean_types::lean::environment::{
-    AsyncMode, AsyncModeView, EnvExtensionApi, EnvironmentHeaderApi, KernelEnvironmentApi,
-    LeanEnvironment, ModuleData, ModuleDataApi, OLeanEntries, OLeanEntriesApi, OLeanLevel,
-    PersistentEnvExtension, PersistentEnvExtensionApi,
+    AsyncMode, AsyncModeView, EnvExtensionApi, EnvironmentHeaderApi, KernelEnvironment,
+    KernelEnvironmentApi, LeanEnvironment, ModuleData, ModuleDataApi, OLeanEntries,
+    OLeanEntriesApi, OLeanLevel, PersistentEnvExtension, PersistentEnvExtensionApi,
 };
 use lean_types::prelude::*;
 use lean_types::{Prod, ProdApi};
 use slean_base::code_exts::CodeExt;
 use slean_base::part::Part;
+use slean_kernel_lean::environment::TakenIn;
+use slean_olean::agree::Header;
+use slean_olean::image::Image;
 use slean_olean_abi::reader::{Imported, WentBy};
 use slean_pack::held::{Found, Held, SearchPath};
 
@@ -299,15 +302,39 @@ pub fn mk_ir_data(env: LeanEnvironment) -> ModuleData {
 /// `.olean` files beside it as before.
 #[lean_obj::lean_export("Lean.writeModule", io, boxed, types(ret = "()"))]
 pub fn write_module(env: LeanEnvironment, fname: FilePath, write_ir: bool) -> Result<Obj, IoError> {
+    let says = header_of(&env);
+    write_module_as(env, fname, write_ir, &says)
+}
+
+/// What `env`'s header says of the module, apart from Lean's objects (spec 014 FR99).
+pub(crate) fn header_of(env: &LeanEnvironment) -> Header {
+    let import = |i: &Import| {
+        let how = [i.import_all(), i.is_exported(), i.is_meta()];
+        (lean_types::names::kept(i.module()), how)
+    };
+    let header = crate::env::environment::header_ref(env);
+    Header {
+        is_module: header.is_module(),
+        imports: header.imports().iter().map(import).collect(),
+    }
+}
+
+/// [`write_module`], where `env`'s header said `says` ([`header_of`]) at some earlier time.
+pub(crate) fn write_module_as(
+    env: LeanEnvironment,
+    fname: FilePath,
+    write_ir: bool,
+    says: &Header,
+) -> Result<Obj, IoError> {
     let path = fname.to_string().as_str().to_owned();
     if let Some((stem, Part::Slean)) = Part::split(&path) {
         if slean_base::olean_only() {
             let olean = FilePath::mk(lean_obj::LString::new(&Part::Olean.name(stem)));
-            return write_module_parts(env, olean, write_ir);
+            return write_module_files(env, olean, write_ir, says);
         }
-        return write_module_slean(env, std::path::Path::new(&path), write_ir);
+        return write_module_slean(env, std::path::Path::new(&path), write_ir, says);
     }
-    write_module_parts(env, fname, write_ir)
+    write_module_files(env, fname, write_ir, says)
 }
 
 /// Whether `lean -o file` writes one `.slean` file, which holds the run's other outputs too: its
@@ -318,12 +345,12 @@ pub(crate) fn writes_slean(file: &FilePath) -> bool {
 
 /// spec 017 FR44, FR50: the parts `writeModule` saves (`.olean`, `.olean.server`, `.olean.private`,
 /// `.ir.sig`, `.ir`) as one module pack at `target` (spec 017 DEC-9), written under a temporary
-/// name and renamed into place. The parts are saved to memory (slean-olean-abi's
-/// `capture_saves`), never to the disk.
+/// name and renamed into place. The parts never come to the disk ([`Saved`]).
 fn write_module_slean(
     env: LeanEnvironment,
     target: &std::path::Path,
     write_ir: bool,
+    says: &Header,
 ) -> Result<Obj, IoError> {
     let main_name = crate::env::environment::header_ref(&env)
         .main_module()
@@ -331,20 +358,15 @@ fn write_module_slean(
     // The path the parts would have as `.olean` files (their package and search-path entry come
     // from it).
     let olean = Part::Olean.beside(target).to_string_lossy().into_owned();
-    let (saved, captured) = slean_olean_abi::externs::capture_saves(|| {
-        write_module_parts(env, FilePath::mk(lean_obj::LString::new(&olean)), write_ir)
-    });
-    saved?;
+    let saved = Saved::of(
+        env,
+        FilePath::mk(lean_obj::LString::new(&olean)),
+        write_ir,
+        says,
+    )?;
     let at = |e: &dyn std::fmt::Display| user_error(&format!("{}: {e}", target.display()));
     let (stem, _) = Part::split(&olean).ok_or_else(|| at(&"no module's file"))?;
-    let parts: Vec<(Part, Vec<u8>)> = captured
-        .into_iter()
-        .filter_map(|(p, b)| {
-            let (of, part) = Part::split(&p)?;
-            (of == stem).then_some((part, b))
-        })
-        .collect();
-    let bytes = pack_bytes(&main_name, stem, &parts, &at)?;
+    let bytes = pack_bytes(&main_name, stem, saved, &at)?;
     slean_base::replace::replace_file(target, &bytes).map_err(|e| at(&e))?;
     Ok(Obj::boxed(0))
 }
@@ -353,28 +375,21 @@ fn write_module_slean(
 fn pack_bytes(
     main_name: &Name,
     stem: &str,
-    parts: &[(Part, Vec<u8>)],
+    saved: Saved,
     at: &dyn Fn(&dyn std::fmt::Display) -> IoError,
 ) -> Result<Vec<u8>, IoError> {
     let module = lean_types::names::kept(main_name);
-    let image = |chain: &[Part]| -> Result<Option<slean_olean::image::Image>, IoError> {
-        let of = |part: &Part| parts.iter().find(|(p, _)| p == part);
-        let files: Vec<_> = chain.iter().filter_map(of).collect();
-        let files = files.iter().map(|(part, b)| (part.name(stem), b));
-        (files.len() > 0)
-            .then(|| image_of(files))
-            .transpose()
-            .map_err(|e| at(&e))
+    let of = |p| -> Option<(Part, &[u8])> {
+        let p: &slean_olean::image::Part = p;
+        Some((Part::split(p.path().to_str()?)?.1, p.bytes()))
     };
-    let img = image(&Part::DATA)?.ok_or_else(|| at(&"no .olean part was saved"))?;
-    let ir = image(&Part::CODE)?;
+    let hashes: Vec<_> = saved.files().filter_map(of).collect();
+    let hashes = slean_pack::records::part_hashes_record(&hashes);
     // spec 017 FR48 tier 2: the proof-term cache entries its elaboration stored.
     let proofs = crate::env::native_slean::take_proof_entries();
     // spec 017 FR50: Lake's hashes of its part files, which a build's checks of the modules
     // importing it read instead of making the files again from the pack to hash them.
-    let mut extra = vec![slean_pack::adapter::part_hashes_section(
-        slean_pack::records::part_hashes_record(parts),
-    )];
+    let mut extra = vec![slean_pack::adapter::part_hashes_section(hashes)];
     if !proofs.is_empty() {
         extra.push(slean_pack::adapter::proof_cache_section(
             slean_pack::records::proof_cache_record(proofs),
@@ -389,17 +404,8 @@ fn pack_bytes(
     if let Some(c) = take_text(stem, ModuleText::C) {
         extra.push(slean_pack::c_text::section(&c).map_err(|e| at(&e))?);
     }
-    slean_pack::adapter::module_pack(&module, &img, ir.as_ref(), extra).map_err(|e| at(&e))
-}
-
-/// The image of the regions `files` that a run saved to memory, each the path it has and its bytes, in their order.
-pub(crate) fn image_of<'a>(
-    files: impl Iterator<Item = (String, &'a Vec<u8>)>,
-) -> slean_olean::Result<slean_olean::image::Image> {
-    let part = |(path, bytes): (String, &Vec<u8>)| {
-        slean_olean::image::Part::from_vec(path.into(), bytes.clone())
-    };
-    slean_olean::image::Image::from_parts(files.map(part).collect::<Result<_, _>>()?)
+    let (data, code) = (&saved.data, saved.code.as_ref());
+    slean_pack::adapter::module_pack(&module, data, code, extra).map_err(|e| at(&e))
 }
 
 /// spec 017 FR46: writes the code that `leanir` makes of the module `main` after the module: `parts`, its `.ir.sig`
@@ -410,20 +416,63 @@ pub fn write_module_code(
     parts: &LArray<Prod<FilePath, ModuleData>>,
     in_pack: bool,
 ) -> Result<(), IoError> {
-    let key = Name::str(main.clone(), lean_obj::LString::new("ir"));
-    let save = || save_module_data_parts_own(&key, parts);
+    let files = code_files(main, parts)?;
     if !in_pack {
-        return save().map(|_| ());
+        return write_files(code_image(files)?.parts());
     }
-    let (saved, files) = slean_olean_abi::externs::capture_saves(save);
-    saved?;
     let module = lean_types::names::kept(main);
     for (i, (path, _)) in files.iter().enumerate() {
         let at = |e: &dyn std::fmt::Display| user_error(&format!("{path}: {e}"));
-        let code = image_of(files[..=i].iter().map(|(p, b)| (p.clone(), b)));
-        let pack = slean_pack::adapter::code_pack(&module, &code.map_err(|e| at(&e))?);
+        let code = code_image(files[..=i].to_vec())?;
+        let pack = slean_pack::adapter::code_pack(&module, &code);
         slean_base::replace::replace_file(path.as_ref(), &pack.map_err(|e| at(&e))?)
             .map_err(|e| at(&e))?;
+    }
+    Ok(())
+}
+
+/// The image of `files`, which hold a module's code and are about to be written. An error if one of them holds a constant: whoever
+/// imports the module would take it for one of the module's.
+fn code_image(files: Vec<(String, Vec<u8>)>) -> Result<Image, IoError> {
+    let read = || {
+        let code = Image::of_saved(files)?;
+        slean_olean::agree::no_constants(&code).map(|()| code)
+    };
+    read().map_err(|e| user_error(&e.to_string()))
+}
+
+/// The files with the code of the module `main`, its `.ir.sig` and `.ir`, as they are about to be written: each one's path and bytes.
+fn code_files(
+    main: &Name,
+    parts: &LArray<Prod<FilePath, ModuleData>>,
+) -> Result<Vec<(String, Vec<u8>)>, IoError> {
+    files_of(
+        &Name::str(main.clone(), lean_obj::LString::new("ir")),
+        parts,
+    )
+}
+
+/// The files of `parts`, one after the other in a chain named `key`, as they are about to be written: each one's path and bytes.
+fn files_of(
+    key: &Name,
+    parts: &LArray<Prod<FilePath, ModuleData>>,
+) -> Result<Vec<(String, Vec<u8>)>, IoError> {
+    let part = |p| -> (String, &Obj) {
+        let p: &Prod<FilePath, ModuleData> = p;
+        (p.fst().to_string().as_str().to_owned(), p.snd().as_obj())
+    };
+    slean_olean_abi::externs::module_files(key.as_obj(), parts.iter().map(part))
+        .map_err(|e| user_error(&e))
+}
+
+/// Writes `files`, each at its path.
+fn write_files<'a>(
+    files: impl IntoIterator<Item = &'a slean_olean::image::Part>,
+) -> Result<(), IoError> {
+    for file in files {
+        let path = file.path().to_string_lossy();
+        let written = slean_olean_abi::externs::write_whole(&path, file.bytes());
+        written.map_err(|e| user_error(&e))?;
     }
     Ok(())
 }
@@ -442,64 +491,85 @@ fn read_ir_files(
     code.unwrap_or_else(|| read_module_data_parts_own(fnames))
 }
 
-/// `writeModule`'s own parts: the `.olean` files Lean writes. v4.37 adds the constant tries to each
-/// part before saving (`ModuleData.setupTries`), which this port does not build: there Lean's
-/// compiled function runs (held by ports-compat).
-fn write_module_parts(
-    env: LeanEnvironment,
-    fname: FilePath,
-    write_ir: bool,
-) -> Result<Obj, IoError> {
-    let header = crate::env::environment::header_ref(&env);
-    let main = header.main_module().clone();
-    if header.is_module() {
-        let ext_entries = LOption::some(compute_ext_entries(env.clone())?);
-        let mut parts = LArray::new();
-        for level in [
-            OLeanLevel::Exported,
-            OLeanLevel::Server,
-            OLeanLevel::Private,
-        ] {
-            let data = mk_module_data(env.clone(), level, &ext_entries)?;
-            parts = parts.push(Prod::new(adjust_file_name(fname.clone(), level), data));
-        }
-        let of = |i: usize| parts.get(i).expect("three parts").snd().constants().iter();
-        check_taken_in(&env, of(2), of(0).chain(of(1)))?;
-        save_module_data_parts_own(&main, &parts)?;
-        if write_ir {
-            let ir_data = mk_ir_data(env.clone());
-            let default =
-                crate::lean_globals::lean::environment::INST_INHABITED_MODULE_DATA_DEFAULT
-                    .get()
-                    .clone();
-            let ir_parts = LArray::from_vec(vec![
-                Prod::new(part_beside(&fname, Part::IrSig), default),
-                Prod::new(part_beside(&fname, Part::Ir), ir_data),
-            ]);
-            save_module_data_parts_own(&Name::str(main, lean_obj::LString::new("ir")), &ir_parts)?;
-        }
-        Ok(Obj::boxed(0))
-    } else {
-        let data = mk_module_data(env.clone(), OLeanLevel::Private, &LOption::none())?;
-        check_taken_in(&env, data.constants().iter(), std::iter::empty())?;
-        save_module_data_own(&fname, &main, &data)
+/// A module's files as they are about to be written. Nothing comes between what was compared (spec 014 FR99) and the files: what is
+/// compared is what these bytes say.
+struct Saved {
+    /// Those with its constants: its `.olean`, and of a `module` its `.olean.server` and `.olean.private`.
+    data: Image,
+    /// Those with its code, its `.ir.sig` and `.ir`, where they are asked for.
+    code: Option<Image>,
+}
+
+impl Saved {
+    /// The files that `writeModule env fname writeIR` writes. v4.37 adds the constant tries to each part before saving
+    /// (`ModuleData.setupTries`), which this port does not build: there Lean's compiled function runs (held by ports-compat).
+    ///
+    /// An error unless they say what the kernel took in, and no more than that, with `says`'s imports.
+    fn of(
+        env: LeanEnvironment,
+        fname: FilePath,
+        write_ir: bool,
+        says: &Header,
+    ) -> Result<Saved, IoError> {
+        let kenv = env.checked().get().clone();
+        let taken = TakenIn::of(&kenv);
+        let header = crate::env::environment::header_ref(&env);
+        let main = header.main_module().clone();
+        let mut code = None;
+        let parts = if header.is_module() {
+            let ext_entries = LOption::some(compute_ext_entries(env.clone())?);
+            let mut parts = LArray::new();
+            for level in [
+                OLeanLevel::Exported,
+                OLeanLevel::Server,
+                OLeanLevel::Private,
+            ] {
+                let data = mk_module_data(env.clone(), level, &ext_entries)?;
+                parts = parts.push(Prod::new(adjust_file_name(fname.clone(), level), data));
+            }
+            if write_ir {
+                let default =
+                    crate::lean_globals::lean::environment::INST_INHABITED_MODULE_DATA_DEFAULT
+                        .get()
+                        .clone();
+                code = Some(LArray::from_vec(vec![
+                    Prod::new(part_beside(&fname, Part::IrSig), default),
+                    Prod::new(part_beside(&fname, Part::Ir), mk_ir_data(env)),
+                ]));
+            }
+            parts
+        } else {
+            let data = mk_module_data(env, OLeanLevel::Private, &LOption::none())?;
+            LArray::from_vec(vec![Prod::new(fname, data)])
+        };
+        // (All of it is saved before any of it is compared: saving runs the file's own code. What can't be saved at all, a string that
+        // is no text, can be a change that the kernel has a name for.)
+        let changed = |e| check_own(&taken, &kenv).err().unwrap_or(e);
+        let data = files_of(&main, &parts).map_err(changed)?;
+        let code = code.map(|parts| code_files(&main, &parts)).transpose()?;
+        let wrong = |e: slean_olean::Error| user_error(&e.to_string());
+        let data = Image::of_saved(data).map_err(wrong)?;
+        taken.check_saved(&data, says).map_err(kernel_error)?;
+        let code = code.map(code_image).transpose()?;
+        Ok(Saved { data, code })
+    }
+
+    /// Its files, in the order that Lean writes them.
+    fn files(&self) -> impl Iterator<Item = &slean_olean::image::Part> {
+        let images = std::iter::once(&self.data).chain(&self.code);
+        images.flat_map(|i| i.parts())
     }
 }
 
-/// spec 014 FR99: an error unless the kernel took in what `whole`, the constants of `env`'s own, and `shown`, those that a
-/// module shows of them, say now.
-fn check_taken_in<'a>(
-    env: &LeanEnvironment,
-    whole: impl Iterator<Item = &'a ConstantInfo>,
-    shown: impl Iterator<Item = &'a ConstantInfo>,
-) -> Result<(), IoError> {
-    let taken = slean_kernel_lean::environment::TakenIn::of(env.checked().get());
-    let whole: Vec<_> = whole.cloned().collect();
-    // (most are shown as they are: the same object)
-    let mut seen: std::collections::HashSet<_> = whole.iter().map(|c| c.as_obj().addr()).collect();
-    let shown = shown.filter(|c| seen.insert(c.as_obj().addr())).cloned();
-    let shown: Vec<_> = shown.collect();
-    taken.check(&whole, &shown).map_err(kernel_error)
+/// `writeModule`'s own files.
+fn write_module_files(
+    env: LeanEnvironment,
+    fname: FilePath,
+    write_ir: bool,
+    says: &Header,
+) -> Result<Obj, IoError> {
+    let saved = Saved::of(env, fname, write_ir, says)?;
+    write_files(saved.files()).map(|()| Obj::boxed(0))
 }
 
 /// The error of each of `said`, which the kernel says of constants, in the words that its exceptions have.
@@ -516,14 +586,20 @@ fn kernel_error(said: Vec<String>) -> IoError {
     user_error(&said.join("\n"))
 }
 
-/// spec 014 FR99: the same of `env`'s own constants, at the end of a run that writes no module and before somebody saves
-/// them otherwise.
+/// spec 014 FR99: an error unless `env`'s own constants say now what the kernel took in, at the end of a run that writes no
+/// module and before somebody saves them otherwise.
 pub fn check_declared(env: &LeanEnvironment) -> Result<(), IoError> {
-    let own = fold_stage2(env.checked().get(), Vec::new(), |mut own, _, c| {
+    let kenv = env.checked().get();
+    check_own(&TakenIn::of(kenv), kenv)
+}
+
+/// An error unless the constants of `kenv`'s own say now what the kernel took in, as `taken` has it.
+fn check_own(taken: &TakenIn, kenv: &KernelEnvironment) -> Result<(), IoError> {
+    let own = fold_stage2(kenv, Vec::new(), |mut own, _, c| {
         own.push(ConstantInfo::cast_ref(c).clone());
         own
     });
-    check_taken_in(env, own.iter(), std::iter::empty())
+    taken.check_declared(&own).map_err(kernel_error)
 }
 
 /// `saveModuleDataParts mod parts`: each part saved after the previous ones (`Compactor` chain).
@@ -538,14 +614,6 @@ pub fn save_module_data_parts(
     save_parts(parts, |f, d, cs| {
         region::save(f, m, d, &LArray::new(), cs, 0)
     })
-}
-
-/// [`save_module_data_parts`], for the files of a module that slean writes (spec 017 FR75).
-fn save_module_data_parts_own(
-    m: &Name,
-    parts: &LArray<Prod<FilePath, ModuleData>>,
-) -> Result<Obj, IoError> {
-    save_parts(parts, |f, d, cs| region::save_own(f, m, d, cs))
 }
 
 fn save_parts(
@@ -587,13 +655,11 @@ pub fn save_module_data(fname: &FilePath, m: &Name, data: &ModuleData) -> Result
     region::save(fname, m, data, &LArray::new(), LOption::none(), 0).map(|_| Obj::boxed(0))
 }
 
-/// [`save_module_data`], for the file of a module that slean writes (spec 017 FR75).
-pub(crate) fn save_module_data_own(
-    fname: &FilePath,
-    m: &Name,
-    data: &ModuleData,
-) -> Result<Obj, IoError> {
-    region::save_own(fname, m, data, LOption::none()).map(|_| Obj::boxed(0))
+/// The image of the one file at `path` that slean writes `data` in, the module `m`, as it is about to be written (spec 017 FR75).
+pub(crate) fn image_of(path: String, m: &Name, data: &ModuleData) -> Result<Image, String> {
+    let part = std::iter::once((path, data.as_obj()));
+    let files = slean_olean_abi::externs::module_files(m.as_obj(), part)?;
+    Image::of_saved(files).map_err(|e| e.to_string())
 }
 /// `readModuleData fname`.
 #[lean_obj::lean_export("Lean.readModuleData", io, boxed)]
@@ -630,8 +696,6 @@ pub(crate) mod region {
         pub fn array_set_panic(a: lean_obj::Obj, v: lean_obj::Obj) -> lean_obj::Obj = "lean_array_set_panic";
         /// `CompactedRegion.save fname key data depRegions prev allowClosures`.
         pub fn save(fname: &lean_types::init::system::file_path::FilePath, key: &lean_types::init::prelude::Name, data: &lean_types::lean::environment::ModuleData, dep_regions: &lean_obj::LArray<lean_types::lean::compacted_region::CompactedRegion>, prev: lean_types::Option<lean_obj::Obj>, allow_closures: u8) -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "lean_compacted_region_save";
-        /// `save` of a module's part that slean writes (slean-olean-abi).
-        pub fn save_own(fname: &lean_types::init::system::file_path::FilePath, key: &lean_types::init::prelude::Name, data: &lean_types::lean::environment::ModuleData, prev: lean_types::Option<lean_obj::Obj>) -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "slean_module_part_save";
     }
 }
 

@@ -917,7 +917,7 @@ fn a_file_that_says_two_things_is_refused(lean: &Path, dir: &Path) -> Result<(),
                     );
                 }
             }),
-            "t is another constant in the module's last part",
+            "the constant n is listed twice",
             Some("environment already contains 'n' from S"),
         ),
         (
