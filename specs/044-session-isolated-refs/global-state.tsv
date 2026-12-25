@@ -2734,6 +2734,7 @@ slean-rt-core	uv::signal_ev::imp	LOOP_SIGNALS	static-mut	process	the event loop'
 slean-rt-core	uv::signal_ev::imp	STATE	lock	process	the event loop's signal handling (Windows), the process's machinery
 slean-rt-core	uv::signal_ev::imp	TABLE	static-mut	process	the event loop's signal table, the process's machinery
 slean-rt-core	uv::signal_ev::imp	TABLE_LOCK	atomic	process	the signal table's lock
+slean-rt-core	uv::stream::at_once	thread_local!	thread-local	thread	where in its stack this thread first did at once what it asked the event loop for: an address of its own stack (spec 010 FR98)
 slean-rt-core	uv::sys::unix_imp	PROCESS_TITLE	lock	process	the process's title, which is the process's
 slean-rt-core	uv::sys::unix_imp	environ	static	process	the C library's environment, the process's; a session's environment overrides stand in for it (spec 044 FR8)
 slean-rt-core	uv::sys::win_imp	WIN_TITLE	lock	process	the process's title (Windows), which is the process's

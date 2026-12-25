@@ -120,6 +120,11 @@ impl IoWatcher {
         let bits = bits.filter(|&(bit, asked)| self.events & bit != 0 && after(asked));
         bits.fold(0, |bits, (bit, _)| bits | bit)
     }
+
+    /// Whether its callback runs in the next pending phase ([`Loop::io_feed`]).
+    pub fn is_pending(&self) -> bool {
+        self.pending
+    }
 }
 
 pub type TimerCb = unsafe fn(*mut Timer);
@@ -787,6 +792,17 @@ impl Loop {
         }
     }
 
+    /// Takes back [`Loop::io_feed`].
+    ///
+    /// # Safety
+    /// `w` is a live watcher.
+    pub unsafe fn io_unfeed(&mut self, w: *mut IoWatcher) {
+        // SAFETY: the function's contract.
+        if core::mem::take(unsafe { &mut (*w).pending }) {
+            self.pending.retain(|&p| p != w);
+        }
+    }
+
     /// `uv__io_close`: stops watching `w` entirely (before its fd is closed).
     ///
     /// # Safety
@@ -798,10 +814,7 @@ impl Loop {
             }
             (*w).events = 0;
             self.io_update(w);
-            if (*w).pending {
-                (*w).pending = false;
-                self.pending.retain(|&p| p != w);
-            }
+            self.io_unfeed(w);
         }
     }
 

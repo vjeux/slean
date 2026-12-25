@@ -278,6 +278,7 @@ slean-rt-core	task::one_at_a_time	thread_local!	thread-local	apart	the task mana
 slean-rt-core	task_reads	BY_PORTS	thread-local	noted	put back
 slean-rt-core	time_task	CURRENT	thread-local	noted	put back
 slean-rt-core	uv::event_loop	HERE	thread-local	thread	a count, a statistic, or what holds for the whole thread
+slean-rt-core	uv::stream::at_once	thread_local!	thread-local	thread	an address of the thread's own stack, which only goes up: what holds for the whole thread
 slean-term	chunked	Chunked	drop	memory	a store of terms, or a part of one
 slean-term	chunked	Table	drop	memory	a store of terms, or a part of one
 slean-term	local	Local	drop	memory	a store of terms, or a part of one

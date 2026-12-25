@@ -369,6 +369,127 @@ fn tcp_sockets_connect_send_and_shut_down() {
     }
 }
 
+/// Two TCP sockets, one connected to the other.
+unsafe fn connected_sockets() -> [*mut lean_object; 2] {
+    use slean_rt_core::uv::tcp::*;
+    // SAFETY: the entries' Lean signatures: borrowed sockets and addresses, owned results.
+    unsafe {
+        let server = value(lean_uv_tcp_new());
+        let any = loopback(0);
+        lean_dec(value(lean_uv_tcp_bind(server, any)));
+        lean_dec(value(lean_uv_tcp_listen(server, 16)));
+        let name = value(lean_uv_tcp_getsockname(server));
+        let there = loopback(port_of(name));
+        let client = value(lean_uv_tcp_new());
+        let accepting = value(lean_uv_tcp_accept(server));
+        let connected = value(lean_uv_tcp_connect(client, there));
+        assert_eq!(lean_ptr_tag(promised(connected)), 1, "connected");
+        let peer = lean_ctor_get(promised(accepting), 0);
+        lean_inc(peer);
+        for o in [server, any, name, there, accepting, connected] {
+            lean_dec(o);
+        }
+        [client, peer]
+    }
+}
+
+/// Whether the promise `p` (borrowed) is resolved now.
+unsafe fn is_resolved(p: *mut lean_object) -> bool {
+    // SAFETY: a live promise.
+    unsafe {
+        let result = (*lean_to_promise(p)).m_result as *mut lean_object;
+        slean_rt_core::task::lean_io_get_task_state(result) == LEAN_TASK_STATE_FINISHED
+    }
+}
+
+/// spec 010 FR98: what is sent at once is sent when `send` returns, and what is there to read is read when `recv?` returns, or known to be
+/// there when `waitReadable` does, the stream's end too, each time. What isn't there yet comes as before.
+#[test]
+fn what_can_be_done_at_once_is_done_when_the_call_returns() {
+    use slean_rt_core::uv::tcp::*;
+    init();
+    // SAFETY: the entries' Lean signatures: borrowed sockets, owned data and results.
+    unsafe {
+        let [client, peer] = connected_sockets();
+        for _ in 0..200 {
+            let waits = value(lean_uv_tcp_wait_readable(peer));
+            assert!(!is_resolved(waits), "nothing is there");
+            let sent = value(lean_uv_tcp_send(client, chunks(b"hello")));
+            assert!(is_resolved(sent));
+            assert_eq!(lean_ptr_tag(promised(waits)), 1, "it came");
+            let there = value(lean_uv_tcp_wait_readable(peer));
+            assert!(is_resolved(there));
+            assert_eq!(lean_ctor_get(promised(there), 0), lean_box(1));
+            let got = value(lean_uv_tcp_recv(peer, 64));
+            assert!(is_resolved(got));
+            assert_eq!(received(promised(got)).as_deref(), Some(&b"hello"[..]));
+            for o in [waits, sent, there, got] {
+                lean_dec(o);
+            }
+        }
+        let waits = value(lean_uv_tcp_recv(peer, 64));
+        let shut = value(lean_uv_tcp_shutdown(client));
+        assert_eq!(received(promised(waits)), None, "the end of the stream");
+        let end = value(lean_uv_tcp_recv(peer, 64));
+        assert!(is_resolved(end));
+        assert_eq!(
+            received(promised(end)),
+            None,
+            "the end of the stream, again"
+        );
+        for o in [waits, shut, end, client, peer] {
+            lean_dec(o);
+        }
+    }
+}
+
+/// spec 010 FR98: a hundred thousand reads of what is there already, each in a `sync` task that waits for the read before and runs where
+/// it's made if that one is done: they don't go ever deeper into the stack, which has room for some thousand of them.
+#[test]
+fn reads_in_sync_tasks_do_not_fill_the_stack() {
+    use core::sync::atomic::{AtomicPtr, AtomicUsize, Ordering};
+    use slean_rt_core::uv::tcp::*;
+    static LEFT: AtomicUsize = AtomicUsize::new(100_000);
+    static SOCKET: AtomicPtr<lean_object> = AtomicPtr::new(core::ptr::null_mut());
+    unsafe fn read() {
+        // SAFETY: a live socket, which the test keeps; each task and closure is moved or released once.
+        unsafe {
+            let p = value(lean_uv_tcp_recv(SOCKET.load(Ordering::Acquire), 8));
+            let result = slean_rt_core::task::lean_io_promise_result_opt(p);
+            let next = lean_alloc_closure(next as *mut core::ffi::c_void, 1, 0);
+            lean_dec(slean_rt_core::task::lean_task_map_core(
+                next, result, 0, true, true,
+            ));
+            lean_dec(p);
+        }
+    }
+    extern "C" fn next(x: *mut lean_object) -> *mut lean_object {
+        // SAFETY: the owned answer.
+        unsafe { lean_dec(x) };
+        if LEFT.fetch_sub(1, Ordering::AcqRel) > 1 {
+            // SAFETY: as there.
+            unsafe { read() };
+        }
+        lean_box(0)
+    }
+    init();
+    // SAFETY: the entries' Lean signatures: borrowed sockets, owned data and results.
+    unsafe {
+        let [client, peer] = connected_sockets();
+        SOCKET.store(peer, Ordering::Release);
+        let sent = value(lean_uv_tcp_send(client, chunks(&vec![7; 800_000])));
+        read();
+        let since = std::time::Instant::now();
+        while LEFT.load(Ordering::Acquire) > 0 {
+            assert!(since.elapsed().as_secs() < 60, "{LEFT:?} are left");
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+        for o in [sent, client, peer] {
+            lean_dec(o);
+        }
+    }
+}
+
 /// spec 003 FR19: `Std.Internal.UV.UDP.Socket`'s entries over the frame: a datagram sent from one
 /// loopback socket to another's name is received with its sender's address; the options are set.
 #[test]

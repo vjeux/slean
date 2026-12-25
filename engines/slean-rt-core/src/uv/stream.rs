@@ -15,6 +15,7 @@ use super::net_os::{
     bind_raw, close_sock, connect_raw, getsockopt_so_error, is_valid_sock, listen_raw,
     setsockopt_raw, shutdown_wr_raw, sock_errno, sockname_raw, uv_sock_errno,
 };
+use core::cell::Cell;
 use core::ffi::{c_int, c_void};
 use core::mem::offset_of;
 use core::ptr::null_mut;
@@ -544,7 +545,7 @@ pub unsafe fn accept(server: *mut Tcp, client: *mut Tcp) -> c_int {
     }
 }
 
-/// `uv_read_start`
+/// `uv_read_start`. What is there to read already is read here and now, where [`at_once`] says so.
 ///
 /// # Safety
 /// `t` is a live `Tcp` at a stable address until closed, whose `alloc_cb` returns writable buffers
@@ -565,9 +566,57 @@ pub unsafe fn read_start(t: *mut Tcp, alloc_cb: AllocCb, read_cb: ReadCb) -> c_i
         (*t).read_cb = Some(read_cb);
         (*t).alloc_cb = Some(alloc_cb);
         let l = lp();
-        l.io_start(&mut (*t).io, super::ev::POLLIN);
         l.handle_start(t as *mut Handle);
+        if at_once() {
+            // (which waits for more where there's nothing yet)
+            do_read(t, false);
+        } else {
+            l.io_start(&mut (*t).io, super::ev::POLLIN);
+        }
         0
+    }
+}
+
+/// How much deeper in its stack than where it first did so a thread still does at once what it asks the loop for ([`at_once`]).
+const AT_ONCE_WITHIN: usize = 64 << 10;
+
+/// spec 010 FR98: whether the calling thread does what it asks the loop for itself, if that can be done now: reads what is there, or
+/// writes what the system takes. The loop's thread would do the same as soon as it has the lock, before this one goes on if it's
+/// quick, so a program can't tell.
+///
+/// Not from any depth: a program may read on and on, each time in a `sync` task that waits for the read before. Such a task runs where
+/// it's made if what it waits for is done, so each read would be made within the last until the stack is full. The loop's thread,
+/// which would hold up all others meanwhile, leaves it for its next round.
+fn at_once() -> bool {
+    thread_local!(static FIRST: Cell<usize> = const { Cell::new(0) });
+    let at = slean_base::stack::here();
+    let first = FIRST.get().max(at);
+    FIRST.set(first);
+    first - at < AT_ONCE_WITHIN && !super::event_loop::here()
+}
+
+/// Whether a read of the socket `fd` finds something now: bytes, their end or an error.
+fn is_readable(fd: RawSock) -> bool {
+    #[cfg(unix)]
+    {
+        let mut p = libc::pollfd {
+            fd,
+            events: libc::POLLIN,
+            revents: 0,
+        };
+        // SAFETY: one descriptor to look at, for no time.
+        unsafe { libc::poll(&mut p, 1, 0) > 0 }
+    }
+    #[cfg(windows)]
+    {
+        use windows_sys::Win32::Networking::WinSock::{POLLRDNORM, WSAPOLLFD, WSAPoll};
+        let mut p = WSAPOLLFD {
+            fd,
+            events: POLLRDNORM,
+            revents: 0,
+        };
+        // SAFETY: one descriptor to look at, for no time.
+        unsafe { WSAPoll(&mut p, 1, 0) > 0 }
     }
 }
 
@@ -604,10 +653,12 @@ unsafe fn stream_eof(t: *mut Tcp) {
     }
 }
 
+/// Reads what is there: `told` says that the poller has found something.
+///
 /// # Safety
 /// `t` is a live `Tcp` whose `alloc_cb` returns writable buffers of the length it reports; the
 /// caller holds the event-loop lock.
-unsafe fn do_read(t: *mut Tcp) {
+unsafe fn do_read(t: *mut Tcp, told: bool) {
     unsafe {
         (*t).flags &= !READ_PARTIAL;
         let mut count = 32;
@@ -616,7 +667,12 @@ unsafe fn do_read(t: *mut Tcp) {
             let (base, len) = ((*t).alloc_cb.unwrap())(t, 64 * 1024);
             let read_cb = (*t).read_cb.unwrap();
             if base.is_null() || len == 0 {
-                read_cb(t, UV_ENOBUFS);
+                // (whoever gives no buffer asks only whether there's something)
+                if told || is_readable((*t).io.fd) {
+                    read_cb(t, UV_ENOBUFS);
+                } else {
+                    lp().io_start(&mut (*t).io, super::ev::POLLIN);
+                }
                 return;
             }
             let n: isize = loop {
@@ -665,7 +721,8 @@ unsafe fn do_read(t: *mut Tcp) {
     }
 }
 
-/// `uv_write`: `bufs` must stay valid until the callback.
+/// `uv_write`: `bufs` must stay valid until the callback, which is called here and now if the system takes all of it, or refuses,
+/// and [`at_once`] says so.
 ///
 /// # Safety
 /// `req` stays at its address and `bufs` (pointer and length pairs) stay readable until the
@@ -680,6 +737,8 @@ pub unsafe fn write(req: *mut WriteReq, t: *mut Tcp, bufs: Vec<(*const u8, usize
             return UV_EPIPE;
         }
         let empty_queue = (*t).write_queue_size == 0;
+        // (none before it is waiting for its callback)
+        let at_once = at_once() && (*t).write_completed.is_empty() && !(*t).io.is_pending();
         let l = lp();
         l.req_register((*t).handle.of);
         (*t).write_queue_size += bufs.iter().map(|b| b.1).sum::<usize>();
@@ -692,6 +751,10 @@ pub unsafe fn write(req: *mut WriteReq, t: *mut Tcp, bufs: Vec<(*const u8, usize
             // still connecting
         } else if empty_queue {
             do_write(t);
+            if at_once && (*t).write_queue.is_empty() {
+                l.io_unfeed(&mut (*t).io);
+                write_callbacks(t);
+            }
         } else {
             l.io_start(&mut (*t).io, super::ev::POLLOUT);
         }
@@ -945,7 +1008,7 @@ unsafe fn stream_io(w: *mut IoWatcher, events: u32) {
             super::ev::POLLHUP,
         );
         if events & (pin | perr | phup) != 0 {
-            do_read(t);
+            do_read(t, true);
         }
         if !is_valid_sock((*t).io.fd) {
             return;

@@ -278,10 +278,81 @@ theorem bug_one_number_for_as_long_as_it_is_watched :
 
 end Asks
 
+/-!
+## What can be done at once is done by whoever asks for it (spec 010 FR98)
+
+A read of what is there already, and a write that the system takes, are done by the thread that asks for them, before it gives the
+loop's lock back (`read_start`, `write` in stream.rs, where `at_once` says so); all others by the loop's thread, as before. What
+the program sees then is what it sees where the loop's thread is quick: that one takes the lock whenever it's free, also
+between a call's giving it back and its return to the program. So no order of answers is new, however many reads and writes
+a program has on a socket (`nothing_new`). What is asked for on the loop's own thread stays with it: there it can't be that
+quick.
+
+| here | in the code |
+|---|---|
+| `there` | how often a read finds something: bytes, their end or an error |
+| `room` | whether the system takes a write whole, or refuses it |
+| `reader` | the read or the `waitReadable` that waits (`TcpObj::promise_read`): one at most, the next is refused with `EALREADY` |
+| `writers` | the writes in order (`write_queue`), those too that are written and wait to be called back (`write_completed`) |
+| `log` | what the program sees, in order. If it asks whether `i` has finished, the answer is whether `done i` is in it |
+-/
+
+inductive Event where
+  | asked (i : Nat) | refused (i : Nat) | cancelled (i : Nat) | done (i : Nat)
+
+structure Socket where
+  there : Nat := 0
+  room : Bool := true
+  reader : Option Nat := none
+  writers : List Nat := []
+  log : List Event := []
+
+/-- How it goes where the loop's thread does all of it. -/
+inductive ByTheLoop : Socket → Socket → Prop where
+  | comes {s} : ByTheLoop s { s with there := s.there + 1 }
+  | changes {s} (room : Bool) : ByTheLoop s { s with room }
+  | read {s} (i : Nat) (h : s.reader = none) : ByTheLoop s { s with reader := some i, log := s.log ++ [.asked i] }
+  | refused {s} (i : Nat) (h : s.reader ≠ none) : ByTheLoop s { s with log := s.log ++ [.refused i] }
+  | cancel {s} {i : Nat} (h : s.reader = some i) : ByTheLoop s { s with reader := none, log := s.log ++ [.cancelled i] }
+  | write {s} (i : Nat) : ByTheLoop s { s with writers := s.writers ++ [i], log := s.log ++ [.asked i] }
+  | reads {s} {i : Nat} (h : s.reader = some i) (t : 0 < s.there) :
+      ByTheLoop s { s with reader := none, there := s.there - 1, log := s.log ++ [.done i] }
+  | writes {s} {i : Nat} {w : List Nat} (h : s.writers = i :: w) (r : s.room = true) :
+      ByTheLoop s { s with writers := w, log := s.log ++ [.done i] }
+
+/-- How it goes now: so, or whoever asks does it in the same step. -/
+inductive Now : Socket → Socket → Prop where
+  | loop {s s'} (h : ByTheLoop s s') : Now s s'
+  | readAtOnce {s} (i : Nat) (h : s.reader = none) (t : 0 < s.there) :
+      Now s { s with there := s.there - 1, log := s.log ++ [.asked i] ++ [.done i] }
+  | writeAtOnce {s} (i : Nat) (h : s.writers = []) (r : s.room = true) :
+      Now s { s with log := s.log ++ [.asked i] ++ [.done i] }
+
+/-- What can come of `s`, by steps of `r`. -/
+inductive Comes (r : Socket → Socket → Prop) (s : Socket) : Socket → Prop where
+  | none : Comes r s s
+  | step {t u} (h : Comes r s t) (st : r t u) : Comes r s u
+
+/-- **Theorem.** Whatever can come of a socket now, with all that the program has seen by then and in this order, could come of it
+where the loop's thread did all of it. -/
+theorem nothing_new {s s' : Socket} (h : Comes Now s s') : Comes ByTheLoop s s' := by
+  induction h with
+  | none => exact .none
+  | @step t _ _ st ih =>
+    cases st with
+    | loop h => exact ih.step h
+    | readAtOnce i h n =>
+      have r := (ih.step (.read i h)).step (.reads rfl n)
+      simpa [← h] using r
+    | writeAtOnce i h r =>
+      have w := (ih.step (.write i)).step (.writes (i := i) (w := []) (by simp [h]) r)
+      simpa [← h] using w
+
 #print axioms comes_in_time
 #print axioms late_by_no_more
 #print axioms Asks.told_to_who_had_asked
 #print axioms Asks.found_and_told
+#print axioms nothing_new
 #print axioms bug_nobody_wakes_the_loop
 #print axioms bug_the_clock_was_asked_before
 #print axioms Asks.bug_one_number_for_as_long_as_it_is_watched
