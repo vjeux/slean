@@ -3,7 +3,7 @@
 //! names, the SAT solver, the LRAT proof path and the configuration).
 
 use crate::core::rt::message::MessageData;
-use lean_obj::{LArray, LString, Nat};
+use lean_obj::{LArray, LString};
 use lean_types::init::prelude::Name;
 use lean_types::init::system::file_path::{FilePath, FilePathApi};
 use lean_types::lean::exception::Exception;
@@ -51,16 +51,7 @@ fn determine_solver(c: &mut CoreM<'_>) -> Res<FilePath> {
         .cloned()
     {
         Some(p) => p,
-        None => lean_types::externs::init::prelude::panic_core(
-            &lean_types::init::prelude::Inhabited::mk(FilePath::mk(LString::new(""))),
-            slean_init::system::init::util::mk_panic_message_with_decl(
-                &LString::new("Init.Data.Option.BasicAux"),
-                &LString::new("Option.get!"),
-                Nat::small(22),
-                Nat::small(14),
-                &LString::new("value is none"),
-            ),
-        ),
+        None => crate::data::panic::option_get_bang_none(FilePath::mk(LString::new(""))),
     };
     let cadical = slean_init::system::init::system::file_path::with_extension(
         slean_init::system::init::system::file_path::join(

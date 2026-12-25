@@ -375,7 +375,7 @@ pub fn init_fn_sparse_cases_on_eq_reserved_name_action()
             let _: lean_obj::Obj = lean_types::externs::init::prelude::panic_core(
                 &inst,
                 lean_obj::LString::new(
-                    "PANIC at Lean.Meta.initFn Lean.Meta.Constructions.SparseCasesOnEq:97:4: assertion violation: name = name'\n    ",
+                    "PANIC at _private.Lean.Meta.Constructions.SparseCasesOnEq.0.Lean.Meta.initFn._@.Lean.Meta.Constructions.SparseCasesOnEq.1213293720._hygCtx._hyg.2 Lean.Meta.Constructions.SparseCasesOnEq:97:4: assertion violation: name = name'\n    ",
                 ),
             );
         }

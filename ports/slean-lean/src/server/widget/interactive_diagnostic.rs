@@ -522,22 +522,8 @@ fn fmt_rewrite(
 
 /// `embeds[n]!`.
 fn embed_at(embeds: &LArray<EmbedFmt>, n: &Nat) -> EmbedFmt {
-    match n.to_u64().and_then(|i| embeds.get(i as usize)) {
-        Some(e) => e.clone(),
-        None => {
-            let msg = slean_init::system::init::util::mk_panic_message_with_decl(
-                &LString::new("Init.GetElem"),
-                &LString::new("getElem!"),
-                Nat::small(0),
-                Nat::small(0),
-                &LString::new("index out of bounds"),
-            );
-            lean_types::externs::init::prelude::panic_core::<EmbedFmt>(
-                &lean_types::init::prelude::Inhabited::from_obj(EmbedFmt::ignore_tags().into_obj()),
-                msg,
-            )
-        }
-    }
+    let i = n.to_small().unwrap_or(usize::MAX);
+    crate::data::panic::elem(embeds.as_slice(), i, EmbedFmt::ignore_tags)
 }
 
 /// `Lean.Widget.msgToInteractiveDiagnostic text m hasWidgets` (BaseIO): the message as an LSP
