@@ -197,7 +197,7 @@ fn lower(args: &[String]) -> Result<(), String> {
             let results = slean_base::concurrency::par_map(mods.len(), |i| {
                 let out = dir.join(format!("{}.o", mods[i].name));
                 let (env, info) = (env.clone(), mods[i].clone());
-                compile_executable_module(env, info, &out, Order::Files)
+                compile_executable_module(env, info, &out, Order::Files, Default::default())
                     .map(|s| s.functions)
                     .map_err(|e| format!("{}: {e}", mods[i].name))
             });

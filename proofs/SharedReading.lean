@@ -31,7 +31,7 @@ does with what it reads. What's read through a file's mapping was read at the la
 | `take`: a module that others have, or one that it reads itself | `engines/slean-ir/src/fileenv.rs` `FileEnv::add` | `7ea27743` |
 | `take`: a package's directory | `engines/slean-ir/src/fileenv.rs` `FileEnv::dir_of` | `4f947370` |
 | `Took`: each module that was taken is current at the end | `engines/slean-ir/src/fileenv.rs` `FileEnv::is_as_its_files` | `5d6befb1` |
-| `making`; and again, where `Took` isn't so, each module `Current` as it's taken | `engines/slean-ir/src/exe_object.rs` `module_object_among` | `05f2ee75` |
+| `making`; and again, where `Took` isn't so, each module `Current` as it's taken | `engines/slean-ir/src/exe_object.rs` `module_object_among` | `d3ded11d` |
 
 ## What's taken for granted
 
@@ -41,6 +41,10 @@ later than all before it, so what the path was doesn't come back. On other file 
 unless a program stores into it through a mapping (spec 011 FR33); a loose file isn't shared there. A pack that Lake writes its records
 into holds the module that it held: its content id covers all else (spec 017 FR74). Left out is a directory that is moved away, has another
 one in its place while one module of it is read, and is moved back.
+
+An object's making asks one thing that no module says: whether the names of the C functions that it calls are free in the C compiler's
+headers (spec 003 FR26). `making` is the making with these answers, and the same question is taken to have the same answer while an object
+is made. (What a C compiler reads itself, for a module's C too, is in no trace.)
 
 What of two readings an environment finds under a name is its own: `Declared::with_hash` leaves out all that it has no place for
 (`FileEnv::places`, and `own_places` for what it has read itself).

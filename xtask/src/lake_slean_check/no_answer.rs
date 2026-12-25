@@ -5,18 +5,24 @@
 use super::{Outcome, run_in, write};
 use std::path::{Path, PathBuf};
 
-/// A program made of the C of a module, and of an object that calls `new`: `lake` asks the C compiler which one it is, with which C++
-/// library, which unwinder and which linker it links, and whose its own linker is.
-const FILES: [(&str, &str); 4] = [
+/// A program made of the C of a module, of a module that calls C code, and of an object that calls `new`: `lake` asks the C compiler which
+/// one it is, whether the C code's name is free, with which C++ library, which unwinder and which linker it links, and whose its own
+/// linker is.
+const FILES: [(&str, &str); 5] = [
     (
         "lakefile.toml",
-        "name = \"w\"\ndefaultTargets = [\"w\"]\n\n[[lean_exe]]\nname = \"w\"\nroot = \"Main\"\nmoreLinkArgs = [\"<ws>/new.o\"]\n",
+        "name = \"w\"\ndefaultTargets = [\"w\"]\n\n[[lean_lib]]\nname = \"Calls\"\n\n[[lean_exe]]\nname = \"w\"\nroot = \"Main\"\nmoreLinkArgs = [\"<ws>/new.o\"]\n",
     ),
     (
         "Main.lean",
-        "@[extern c inline \"#1 + 1\"] def next (n : UInt32) : UInt32 := n + 1\n\
-         @[extern \"makes\"] opaque makes (n : UInt32) : UInt32\n\
-         def main : IO Unit := IO.println s!\"{next 6} {makes 5}\"\n",
+        "import Calls\n\
+         @[extern c inline \"#1 + 1\"] def next (n : UInt32) : UInt32 := n + 1\n\
+         def main : IO Unit := IO.println s!\"{next 6} {made 5}\"\n",
+    ),
+    (
+        "Calls.lean",
+        "@[extern \"makes\"] opaque makes (n : UInt32) : UInt32\n\
+         @[noinline] def made (n : UInt32) : UInt32 := makes n\n",
     ),
     (
         "new.c",
@@ -266,6 +272,8 @@ pub(super) fn wrong(
         ),
         ("which", "--version", KILLED, killed),
         ("which-slowly", "--version", SLOW, None),
+        ("name", "-fsyntax-only", KILLED, killed),
+        ("name-slowly", "-fsyntax-only", SLOW, None),
         ("library", "-nostdlib", KILLED, killed),
         ("library-slowly", "-nostdlib", SLOW, None),
         // (the link that's made without this answer says itself whether an unwinder lacks)
