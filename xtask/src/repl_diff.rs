@@ -99,6 +99,17 @@ pub fn generated_inputs() -> Vec<(String, String)> {
                 r##"{"cmd": "theorem r4 : (2 : Nat) + 2 = 4 := rfl", "env": 2}"##,
             ]),
         ),
+        // spec 034 FR2: what a command leaves in its state (a value of a package's own in an info tree and in a message; and in a
+        // snapshot task's tree) is held as in the reference REPL: whoever waits for its end writes a file.
+        (
+            "what-a-command-leaves-is-held".into(),
+            q(&[
+                r##"{"cmd": "import Lean\nopen Lean Elab Command\nstructure Held where\n  promise : IO.Promise Unit\nderiving TypeName\ndef waited (at_ : String) : BaseIO Held := do\n  let p ← IO.Promise.new\n  BaseIO.chainTask p.result? fun r => do\n    if r.isNone then discard (IO.FS.writeFile at_ \"let go\").toBaseIO\n  return ⟨p⟩\ndef gone (at_ : String) : IO String := do\n  IO.sleep 100\n  return s!\"{at_}: {if ← System.FilePath.pathExists at_ then \"let go\" else \"held\"}\""}"##,
+                r##"{"cmd": "run_cmd\n  let h ← waited \"tree\"\n  modifyInfoState fun st => { st with trees := st.trees.push (.node (.ofCustomInfo { stx := .missing, value := .mk h }) {}) }\nrun_cmd\n  let h ← waited \"message\"\n  logInfo (.ofLazy (fun _ => return .mk (MessageData.ofFormat (if ← h.promise.isResolved then \"a\" else \"b\"))) (fun _ => false))\nrun_cmd\n  let h ← waited \"task\"\n  let info : Info := .ofCustomInfo { stx := .missing, value := .mk h }\n  let snap : Language.Snapshot := { diagnostics := .empty, infoTree? := some (.node info {}) }\n  logSnapshotTask { stx? := none, cancelTk? := none, task := .pure ⟨snap, #[]⟩ }", "env": 0}"##,
+                r##"{"cmd": "#eval gone \"tree\"\n#eval gone \"message\"\n#eval gone \"task\"", "env": 1}"##,
+                r##"{"cmd": "#eval gone \"tree\"\n#eval gone \"message\"\n#eval gone \"task\"", "env": 0}"##,
+            ]),
+        ),
         // A request that ends the process: the session ends there, with its exit code.
         (
             "process-exit".into(),
