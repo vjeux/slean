@@ -532,7 +532,7 @@ theorem safe {P : Prog} (hP : ProgOk P) {n c r} (hr : Run P n c r) : Safe P c r 
     obtain ⟨s, h2, _⟩ := bind_ok h1
     obtain ⟨_, _, c, h4, h5⟩ := own1_ok h h2 hx
     exact absurd h5 (hc c h4)
-  | sset hx hc _ _ _ ih =>
+  | sset hx hc _ _ _ _ ih =>
     intro cert F top W α p hg h hq
     obtain ⟨q, h1⟩ := first hq
     obtain ⟨F1, s1, a1⟩ := sset_ok h h1 hx hc

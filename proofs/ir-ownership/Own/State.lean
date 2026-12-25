@@ -350,8 +350,9 @@ inductive Run (P : Prog) : Nat → Conf → Out → Prop where
       Run P 0 (code fn H e (.setTag x k :: is) t) .bad
   /-- A number, which has no tag to write. -/
   | setTagImm {fn H e x k is t n} : e x = .imm n → Run P 0 (code fn H e (.setTag x k :: is) t) .confused
-  | sset {fn H e x k y is t a c n r} : e x = .ptr a → H a = some c → c.count = 1 → e y = .imm n →
-      Run P N (code fn (H.set a (some { c with nums := upd c.nums k n })) e is t) r →
+  /-- (What it leaves at a place that has a byte in common with its own is any number.) -/
+  | sset {fn H e x k y is t a c n w r} : e x = .ptr a → H a = some c → c.count = 1 → e y = .imm n → Wrote c.nums k n w →
+      Run P N (code fn (H.set a (some { c with nums := w })) e is t) r →
       Run P N (code fn H e (.sset x k y :: is) t) r
   | ssetBad {fn H e x k y is t a} : e x = .ptr a → (∀ c, H a = some c → c.count ≠ 1) →
       Run P 0 (code fn H e (.sset x k y :: is) t) .bad
