@@ -207,28 +207,10 @@ pub fn eval_sym_d_simp(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
     use lean_types::lean::meta::tactic::grind::types::GoalApi;
     crate::tactic_meta::grind_elab::basic::with_main_context(t, move |t| {
         crate::tactic_meta::grind_elab::basic::ensure_sym(t)?;
-        if &crate::tactic_meta::grind_elab::runtime::stx_kind(&stx) != K_SYM_D_SIMP.get() {
+        let matched = crate::tactic_meta::grind_elab::sym::match_simp(&stx, K_SYM_D_SIMP.get());
+        let Some((variant_name, args_stx)) = matched else {
             return crate::tactic::elab::tactic::elab_term::throw_unsupported_syntax();
-        }
-        let variant_opt = crate::tactic::syntax::arg(&stx, 1);
-        let variant_name = if crate::tactic_meta::grind_elab::runtime::stx_is_none(&variant_opt) {
-            Name::anonymous()
-        } else {
-            crate::tactic::syntax::get_id(&crate::tactic::syntax::arg(&variant_opt, 0))
         };
-        let args_opt = crate::tactic::syntax::arg(&stx, 2);
-        let args_stx: lean_types::Option<LArray<TSyntax>> =
-            if crate::tactic_meta::grind_elab::runtime::stx_is_none(&args_opt) {
-                lean_types::Option::none()
-            } else {
-                let xs: Vec<TSyntax> =
-                    crate::tactic::syntax::args(&crate::tactic::syntax::arg(&args_opt, 1))
-                        .iter()
-                        .step_by(2)
-                        .map(|s| TSyntax::from_obj(s.clone().into_obj()))
-                        .collect();
-                lean_types::Option::some(LArray::from_vec(xs))
-            };
         let args = elab_d_simp_args(t, &args_stx)?;
         let cache_key = DSimpCacheKey::mk(variant_name.clone(), args.clone());
         let cache = crate::tactic_meta::grind_elab::runtime::get(t)

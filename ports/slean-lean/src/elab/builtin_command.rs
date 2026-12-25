@@ -2487,20 +2487,13 @@ pub fn elab_variable(m: &mut CommandM<'_>, stx: Syntax) -> CommandResult<()> {
     if !slean_init::core_data::init::prelude::syntax_is_of_kind(stx.clone(), VARIABLE.get()) {
         return Err(crate::elab::exception::unsupported_syntax_exception());
     }
-    // version-diff 4.35..4.36 (V4_36): v4.36's parser adds `optional visibility` before
-    // `variable`; a v4.35 node (no visibility child, while slean's v4.35 grammar still follows
-    // v4.36's) has the keyword and the binders at 0 and 1.
-    let shift: u64 = if slean_init::core_data::init::meta::defs::syntax_is_atom(&arg(&stx, 0)) {
-        0
-    } else {
-        if opt_part(&stx, 0, 1, 0).is_err() {
-            return Err(crate::elab::exception::unsupported_syntax_exception());
-        }
-        1
-    };
-    let tk = arg(&stx, shift);
+    // `($[$_:visibility]? variable%$tk $binders*)`; `visibility` is a pseudo-kind, never checked.
+    if opt_part(&stx, 0, 1, 0).is_err() {
+        return Err(crate::elab::exception::unsupported_syntax_exception());
+    }
+    let tk = arg(&stx, 1);
     let mut binders: Vec<TSyntax> = Vec::new();
-    for b in slean_init::core_data::init::prelude::syntax_get_args(&arg(&stx, shift + 1)).iter() {
+    for b in slean_init::core_data::init::prelude::syntax_get_args(&arg(&stx, 2)).iter() {
         let r = replace_binder_annotation(m, TSyntax::mk(b.clone()))?;
         binders.extend(r.iter().cloned());
     }

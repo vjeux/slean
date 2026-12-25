@@ -51,19 +51,6 @@ fn kind(parts: &[&str]) -> Name {
     crate::elab::quot::name(parts)
 }
 
-/// `$[x]?` matched against an optional node: `Some(None)` when empty, `Some(Some(x))` for one
-/// node of kind `k`, `None` otherwise.
-fn opt_node(stx: &Syntax, k: &Name) -> Option<Option<Syntax>> {
-    use crate::elab::quot::{arg, is_none, is_of_kind, matches_null};
-    if is_none(stx) {
-        return Some(None);
-    }
-    if matches_null(stx, 1) && is_of_kind(&arg(stx, 0), k) {
-        return Some(Some(arg(stx, 0)));
-    }
-    None
-}
-
 /// `elabBinderPred stx` (the `binder_predicate` command): a `syntax … : binderPred` declaration
 /// for the predicate's arguments (its kind from `elabSyntax`), then the `macro_rules` rewriting
 /// `satisfies_binder_pred% $x <pattern>` to the right-hand side.
@@ -79,6 +66,7 @@ pub fn elab_binder_pred(m: &mut CommandM<'_>, stx: Syntax) -> Result<(), Excepti
     use lean_types::prelude::*;
     let stx = &stx;
     use crate::elab::quot::{arg, args, is_of_kind, matches_null, quote_nat};
+    use crate::elab::syntax::opt_node;
     use lean_obj::{LArray, Value as _};
     let cmd = |k: &str| kind(&["Lean", "Parser", "Command", k]);
     let term = |k: &str| kind(&["Lean", "Parser", "Term", k]);

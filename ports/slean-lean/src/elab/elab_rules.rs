@@ -8,7 +8,7 @@ use super::macro_rules::attributes;
 use super::macro_rules::match_alt_parts;
 use crate::elab::macro_arg_util::command_quot;
 use crate::elab::quot::{Quot, arg, args, is_none, is_of_kind, matches_null, name, set_arg};
-use crate::elab::syntax::{check_rule_kind, expand_no_kind_macro_rules_aux};
+use crate::elab::syntax::{check_rule_kind, expand_no_kind_macro_rules_aux, opt_node};
 use lean_obj::{LArray, LString, Obj, Value};
 use lean_types::List;
 use lean_types::init::prelude::{Name, Preresolved, PreresolvedApi, Syntax, SyntaxApi};
@@ -68,7 +68,7 @@ fn check_alts(m: &mut CommandM<'_>, k: &Name, alts: &[Syntax]) -> R<Vec<Syntax>>
             return unsupported();
         };
         let pats_v = args(&pats);
-        let pat = pats_v.first().cloned().unwrap_or_else(Syntax::missing);
+        let pat = crate::data::panic::elem(&pats_v, 0, Syntax::missing);
         if !crate::data::vocab::syntax::is_quot(&pat) {
             return unsupported();
         }
@@ -352,27 +352,13 @@ pub fn elab_elab_rules_aux(
     )
 }
 
-/// `$[$x]?` of a node of kind `k`: `Some(None)` for an empty optional, `None` if it does not
-/// match.
-fn opt_of_kind(stx: &Syntax, k: &Name) -> Option<Option<Syntax>> {
+/// `$[: $x]?` or `$[<= $x]?`, whose `$x` names no kind: `Some(None)` for an empty optional, `None`
+/// where the pattern fails.
+fn opt_after_token(stx: &Syntax) -> Option<Option<Syntax>> {
     if is_none(stx) {
-        Some(None)
-    } else if matches_null(stx, 1) && is_of_kind(&arg(stx, 0), k) {
-        Some(Some(arg(stx, 0)))
-    } else {
-        None
+        return Some(None);
     }
-}
-
-/// `$[$tk $x]?` (`: $cat` or `<= $expty`): `Some(None)` for an empty optional.
-fn opt_second(stx: &Syntax) -> Option<Option<Syntax>> {
-    if is_none(stx) {
-        Some(None)
-    } else if matches_null(stx, 2) {
-        Some(Some(arg(stx, 1)))
-    } else {
-        None
-    }
+    matches_null(stx, 2).then(|| Some(arg(stx, 1)))
 }
 
 /// The parts of an `elab_rules` command: `(doc?, attrs? (elements and separators), attrKind,
@@ -391,15 +377,15 @@ fn parts(stx: &Syntax) -> Option<Parts> {
     if !is_of_kind(stx, &cmd("elab_rules")) {
         return None;
     }
-    let doc = opt_of_kind(&arg(stx, 0), &cmd("docComment"))?;
-    let attrs = opt_of_kind(&arg(stx, 1), &term("attributes"))?.map(|a| args(&arg(&a, 1)));
+    let doc = opt_node(&arg(stx, 0), &cmd("docComment"))?;
+    let attrs = opt_node(&arg(stx, 1), &term("attributes"))?.map(|a| args(&arg(&a, 1)));
     let attr_kind = arg(stx, 2);
     if !is_of_kind(&attr_kind, &term("attrKind")) {
         return None;
     }
     let kind_opt = arg(stx, 4);
-    let cat = opt_second(&arg(stx, 5))?;
-    let expty = opt_second(&arg(stx, 6))?;
+    let cat = opt_after_token(&arg(stx, 5))?;
+    let expty = opt_after_token(&arg(stx, 6))?;
     let alts_node = arg(stx, 7);
     if !is_of_kind(&alts_node, &term("matchAlts")) {
         return None;
@@ -461,7 +447,7 @@ pub fn expand_elab_rules(m: &mut CommandM<'_>, stx: &Syntax) -> R<Syntax> {
             };
         return expand_no_kind_macro_rules_aux(m, &alts, "elab_rules", &mut mk_cmd);
     }
-    // `(kind := $kind)`
+    // `(kind := $kind)`, whose `$kind` names no kind.
     if !matches_null(&kind_opt, 5) {
         return unsupported();
     }
@@ -535,10 +521,10 @@ pub fn elab_elab(m: &mut CommandM<'_>, stx: &Syntax) -> R<()> {
     if !is_of_kind(stx, &cmd("elab")) {
         return unsupported();
     }
-    let Some(doc) = opt_of_kind(&arg(stx, 0), &cmd("docComment")) else {
+    let Some(doc) = opt_node(&arg(stx, 0), &cmd("docComment")) else {
         return unsupported();
     };
-    let Some(attrs) = opt_of_kind(&arg(stx, 1), &term("attributes")) else {
+    let Some(attrs) = opt_node(&arg(stx, 1), &term("attributes")) else {
         return unsupported();
     };
     let attrs: Option<Vec<Syntax>> = attrs.map(|a| args(&arg(&a, 1)));
@@ -547,15 +533,15 @@ pub fn elab_elab(m: &mut CommandM<'_>, stx: &Syntax) -> R<()> {
         return unsupported();
     }
     let tk = arg(stx, 3);
-    let Some(prec) = opt_of_kind(&arg(stx, 4), &name(&["Lean", "Parser", "precedence"])) else {
+    let Some(prec) = opt_node(&arg(stx, 4), &name(&["Lean", "Parser", "precedence"])) else {
         return unsupported();
     };
     let prec = prec.map(|p| arg(&p, 1));
-    let Some(name_q) = opt_of_kind(&arg(stx, 5), &cmd("namedName")) else {
+    let Some(name_q) = opt_node(&arg(stx, 5), &cmd("namedName")) else {
         return unsupported();
     };
     let name_q = name_q.map(|n| arg(&n, 3));
-    let Some(prio_q) = opt_of_kind(&arg(stx, 6), &cmd("namedPrio")) else {
+    let Some(prio_q) = opt_node(&arg(stx, 6), &cmd("namedPrio")) else {
         return unsupported();
     };
     let prio_q = prio_q.map(|n| arg(&n, 3));
@@ -564,9 +550,9 @@ pub fn elab_elab(m: &mut CommandM<'_>, stx: &Syntax) -> R<()> {
     if !is_of_kind(&tail, &cmd("elabTail")) {
         return unsupported();
     }
-    // `$cat` names no kind: a command that ends before its category has `missing` there.
+    // `$cat` names no kind: any syntax, `missing` included.
     let cat = arg(&tail, 1);
-    let Some(expected_type) = opt_second(&arg(&tail, 2)) else {
+    let Some(expected_type) = opt_after_token(&arg(&tail, 2)) else {
         return unsupported();
     };
     let rhs = arg(&tail, 4);

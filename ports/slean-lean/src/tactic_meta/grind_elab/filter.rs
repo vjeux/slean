@@ -6,7 +6,7 @@
 //! Safe code over lean-types handles; entries from export!.
 
 use crate::m;
-use crate::tactic::syntax::{arg, num_args};
+use crate::tactic::syntax::{arg, is_ident, is_of_kind};
 use crate::tactic_meta::grind_elab::runtime::stx_kind as kind;
 use crate::tactic_meta::grind_elab::runtime::{Res, term, throw_error_at};
 use lean_obj::closure::Closure;
@@ -31,6 +31,7 @@ names! {
     K_GEN_LE = "Lean.Parser.Tactic.Grind.«grind_filterGen<=_»";
     K_GEN_LT = "Lean.Parser.Tactic.Grind.«grind_filterGen<_»";
     K_GEN_NE = "Lean.Parser.Tactic.Grind.«grind_filterGen!=_»";
+    K_NUM = "num";
 }
 
 /// `elabFilter filter?`: `.true` without a filter.
@@ -54,9 +55,8 @@ fn gen_filter(n: Nat, cmp: fn(&Nat, &Nat) -> bool) -> Filter {
 /// `elabFilter.go filter`.
 pub fn elab_filter_go(t: &mut GrindTacticM<'_>, filter: &Syntax) -> Res<Filter> {
     let k = kind(filter);
-    let n = num_args(filter);
-    if &k == K_IDENT.get() && n == 1 {
-        let id = arg(filter, 0);
+    let id = arg(filter, 0);
+    if &k == K_IDENT.get() && is_ident(&id) {
         let r = crate::elab::term::term_elab_m::resolve_id_q(
             term(t),
             id.clone(),
@@ -69,20 +69,20 @@ pub fn elab_filter_go(t: &mut GrindTacticM<'_>, filter: &Syntax) -> Res<Filter> 
             _ => throw_error_at(t, &id, m!("invalid identifier")),
         };
     }
-    if &k == K_AND.get() && n == 3 {
+    if &k == K_AND.get() {
         let a = elab_filter_go(t, &arg(filter, 0))?;
         let b = elab_filter_go(t, &arg(filter, 2))?;
         return Ok(Filter::and(a, b));
     }
-    if &k == K_OR.get() && n == 3 {
+    if &k == K_OR.get() {
         let a = elab_filter_go(t, &arg(filter, 0))?;
         let b = elab_filter_go(t, &arg(filter, 2))?;
         return Ok(Filter::or(a, b));
     }
-    if &k == K_NOT.get() && n == 2 {
+    if &k == K_NOT.get() {
         return Ok(Filter::not(elab_filter_go(t, &arg(filter, 1))?));
     }
-    if &k == K_PAREN.get() && n == 3 {
+    if &k == K_PAREN.get() {
         return elab_filter_go(t, &arg(filter, 1));
     }
     let gens: [(&Name, fn(&Nat, &Nat) -> bool); 8] = [
@@ -95,9 +95,10 @@ pub fn elab_filter_go(t: &mut GrindTacticM<'_>, filter: &Syntax) -> Res<Filter> 
         (K_GEN_LT.get(), |x, n| x < n),
         (K_GEN_NE.get(), |x, n| x != n),
     ];
+    let num = arg(filter, 2);
     for (gk, cmp) in gens {
-        if &k == gk && n == 3 {
-            let num = slean_init::core_data::init::meta::defs::syntax_to_nat(&arg(filter, 2));
+        if &k == gk && is_of_kind(&num, K_NUM.get()) {
+            let num = slean_init::core_data::init::meta::defs::syntax_to_nat(&num);
             return Ok(gen_filter(num, cmp));
         }
     }

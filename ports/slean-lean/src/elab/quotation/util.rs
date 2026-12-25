@@ -26,7 +26,7 @@ fn top_down_first_choice(stx: &Syntax, out: &mut Vec<Syntax>) {
     if let SyntaxView::Node { kind, args: a, .. } = stx.view() {
         if kind == CHOICE.get() {
             // `args[0]!`
-            let first = a.iter().next().cloned().unwrap_or_else(Syntax::missing);
+            let first = crate::data::panic::elem(a.as_slice(), 0, Syntax::missing);
             top_down_first_choice(&first, out);
         } else {
             for c in a.iter() {

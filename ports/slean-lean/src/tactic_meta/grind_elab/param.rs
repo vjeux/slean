@@ -34,7 +34,7 @@ use lean_types::prelude::*;
 use slean_rt::containers::PersistentArrayExt;
 
 names! {
-    GRIND_MOD = "Lean.Parser.Attr.grindMod";
+    pub(crate) GRIND_MOD = "Lean.Parser.Attr.grindMod";
 }
 
 /// `Array.modify 0 f` on the extension states.
@@ -991,6 +991,7 @@ names! {
     K_GRIND_LEMMA = "Lean.Parser.Tactic.grindLemma";
     K_GRIND_LEMMA_MIN = "Lean.Parser.Tactic.grindLemmaMin";
     K_ANCHOR = "Lean.Parser.Tactic.anchor";
+    K_HEXNUM = "hexnum";
 }
 
 /// A `grindParam` as its quotation patterns see it.
@@ -1008,14 +1009,15 @@ enum GrindParamView {
     Other,
 }
 
-/// The optional child of a null node (`$[...]?`).
-fn optional(stx: &Syntax) -> lean_types::Option<TSyntax> {
-    if crate::tactic::syntax::num_args(stx) == 0 {
-        lean_types::Option::none()
-    } else {
-        lean_types::Option::some(TSyntax::from_obj(
-            crate::tactic::syntax::arg(stx, 0).into_obj(),
-        ))
+/// A lemma's `$[$mod?:grindMod]? $e:term`: `Other`, which no pattern matches, for another modifier.
+fn lemma_view(min: bool, mod_q: &Syntax, term: Syntax) -> GrindParamView {
+    match crate::tactic::syntax::match_optional_kind(mod_q, GRIND_MOD.get()) {
+        Some(m) => GrindParamView::Lemma {
+            min,
+            mod_q: lean_types::Option::from_option(m.map(|m| TSyntax::from_obj(m.into_obj()))),
+            term,
+        },
+        None => GrindParamView::Other,
     }
 }
 
@@ -1030,20 +1032,12 @@ fn grind_param_view(p: &Syntax) -> GrindParamView {
         return GrindParamView::Erase(arg(&a, 1));
     }
     if stx_is_of_kind(&a, K_GRIND_LEMMA.get()) {
-        return GrindParamView::Lemma {
-            min: false,
-            mod_q: optional(&arg(&a, 0)),
-            term: arg(&a, 1),
-        };
+        return lemma_view(false, &arg(&a, 0), arg(&a, 1));
     }
     if stx_is_of_kind(&a, K_GRIND_LEMMA_MIN.get()) {
-        return GrindParamView::Lemma {
-            min: true,
-            mod_q: optional(&arg(&a, 1)),
-            term: arg(&a, 2),
-        };
+        return lemma_view(true, &arg(&a, 1), arg(&a, 2));
     }
-    if stx_is_of_kind(&a, K_ANCHOR.get()) {
+    if stx_is_of_kind(&a, K_ANCHOR.get()) && stx_is_of_kind(&arg(&a, 1), K_HEXNUM.get()) {
         return GrindParamView::Anchor(arg(&a, 1));
     }
     GrindParamView::Other

@@ -31,6 +31,7 @@ use lean_types::monad::{MetaM, MetaSimpFamily, TacticM};
 use lean_types::prelude::*;
 
 static KIND_PATTERN: LeanStatic<Name> = LeanStatic::new();
+static KIND_OCCS: LeanStatic<Name> = LeanStatic::new();
 static KIND_OCCS_WILDCARD: LeanStatic<Name> = LeanStatic::new();
 static KIND_OCCS_INDEXED: LeanStatic<Name> = LeanStatic::new();
 
@@ -43,6 +44,7 @@ fn dotted(parts: &[&str]) -> Name {
 /// The module's closed terms, built once at initialization.
 pub fn init() {
     KIND_PATTERN.set(dotted(&["Lean", "Parser", "Tactic", "Conv", "pattern"]));
+    KIND_OCCS.set(dotted(&["Lean", "Parser", "Tactic", "Conv", "occs"]));
     KIND_OCCS_WILDCARD.set(dotted(&[
         "Lean",
         "Parser",
@@ -184,9 +186,13 @@ fn pre(
 /// `evalPattern`: `pattern (occs := …)? p`.
 pub fn eval_pattern(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
     with_main_context(t, |t| {
-        if !syntax::is_node_of(stx, KIND_PATTERN.get(), 3) {
+        // `(conv| pattern $[(occs := $occs)]? $p)`
+        let (true, Some(occs)) = (
+            syntax::is_of_kind(stx, KIND_PATTERN.get()),
+            syntax::match_optional_kind(&syntax::arg(stx, 1), KIND_OCCS.get()),
+        ) else {
             return throw_unsupported_syntax();
-        }
+        };
         let p = syntax::arg(stx, 2);
         // The pattern, elaborated without error recovery or instance failures, its metavariables
         // abstracted, the elaborator state put back.
@@ -235,8 +241,7 @@ pub fn eval_pattern(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
                 .map(AbstractMVarsResult::from_obj)
             })?);
         let lhs = get_lhs(t)?;
-        let occs_opt = syntax::get_optional(&syntax::arg(stx, 1));
-        let initial = match occs_opt {
+        let initial = match occs {
             None => occurrences(vec![(Nat::small(0), 0)]),
             Some(occs) => {
                 let spec = syntax::arg(&occs, 3);

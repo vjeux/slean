@@ -2303,7 +2303,7 @@ fn forall_group(
                 null_node(
                     &info,
                     vec![
-                        cur_names.last().cloned().unwrap_or_else(Syntax::missing),
+                        crate::data::panic::back(&cur_names, Syntax::missing),
                         atom(&info, ":"),
                     ],
                 )
@@ -2524,7 +2524,8 @@ fn lam_group(
         let type_spec = |t: &TSyntax| null_node(&info, vec![atom(&info, ":"), t.raw().clone()]);
         let new_binder = match (bi, pp_types) {
             (BinderInfo::Default, _) => {
-                let head = TSyntax::mk(cur_names.first().cloned().unwrap_or_else(Syntax::missing));
+                let head = crate::data::panic::elem(&cur_names, 0, Syntax::missing);
+                let head = TSyntax::mk(head);
                 let rest =
                     LArray::from_vec(cur_names.iter().skip(1).cloned().collect::<Vec<Syntax>>());
                 let cur =
@@ -2583,7 +2584,7 @@ fn lam_group(
                     null_node(
                         &info,
                         vec![
-                            cur_names.last().cloned().unwrap_or_else(Syntax::missing),
+                            crate::data::panic::back(&cur_names, Syntax::missing),
                             atom(&info, ":"),
                         ],
                     )
@@ -3568,7 +3569,7 @@ pub fn delab_app_explicit_core(
     };
     let (fn_stx, _, mut arg_stxs) = with_bounded_app_fn_args(m, num_args, &mut xf, &mut xa)?;
     if let Some((idx, field)) = field {
-        let obj = arg_stxs.get(idx).cloned().unwrap_or_else(Syntax::missing);
+        let obj = crate::data::panic::elem(&arg_stxs, idx, Syntax::missing);
         let info = ref_info(m);
         let id = slean_init::core_data::init::meta::defs::mk_ident(field)
             .raw()
@@ -4886,7 +4887,7 @@ fn delab_params_aux<T: lean_obj::Value>(
                         null_node(
                             &info,
                             vec![
-                                ids.first().cloned().unwrap_or_else(Syntax::missing),
+                                crate::data::panic::elem(&ids, 0, Syntax::missing),
                                 atom(&info, ":"),
                             ],
                         ),

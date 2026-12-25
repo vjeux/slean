@@ -359,21 +359,6 @@ fn eval_suggest_atomic(t: &mut TacticM<'_>, tac: &TSyntax) -> TacticResult<TSynt
     }
 }
 
-/// An optional piece of a quotation pattern: `none` for an empty node, the node's argument
-/// otherwise (`None` outside when the node has another shape, the pattern failing).
-fn opt1(stx: &Syntax) -> Option<Option<Syntax>> {
-    if syntax::is_none(stx) {
-        Some(None)
-    } else if slean_init::core_data::init::prelude::syntax_matches_null(
-        stx.clone(),
-        &lean_obj::Nat::small(1),
-    ) {
-        Some(Some(syntax::arg(stx, 0)))
-    } else {
-        None
-    }
-}
-
 /// `$[[$args,*]]?` inline (`[`, args, `]` in a null node): the arguments with their separators.
 fn inline_args(stx: &Syntax) -> Option<Option<Syntax>> {
     if syntax::is_none(stx) {
@@ -427,7 +412,7 @@ fn grind_trace_to_grind(t: &mut TacticM<'_>, tac: &TSyntax) -> TacticResult<TSyn
         if !syntax::is_of_kind(&config, OPT_CONFIG.get()) {
             return None;
         }
-        let only = opt1(&syntax::arg(stx, 2))?;
+        let only = syntax::match_optional_any(&syntax::arg(stx, 2))?;
         let params = inline_args(&syntax::arg(stx, 3))?;
         Some((config, only, params))
     })();
@@ -464,7 +449,7 @@ fn simp_trace_to_simp(t: &mut TacticM<'_>, tac: &TSyntax) -> TacticResult<TSynta
         if !syntax::is_of_kind(&config, OPT_CONFIG.get()) || !absent(&syntax::arg(&rest, 1)) {
             return None;
         }
-        let only = opt1(&syntax::arg(&rest, 2))?;
+        let only = syntax::match_optional_any(&syntax::arg(&rest, 2))?;
         let args_stx = syntax::arg(&rest, 3);
         let args = if syntax::is_none(&args_stx) {
             None
@@ -480,7 +465,7 @@ fn simp_trace_to_simp(t: &mut TacticM<'_>, tac: &TSyntax) -> TacticResult<TSynta
         } else {
             return None;
         };
-        let loc = opt1(&syntax::arg(&rest, 4))?;
+        let loc = syntax::get_optional(&syntax::arg(&rest, 4));
         Some((config, only, args, loc))
     })();
     let Some((config, only, args, loc)) = matched else {
@@ -989,7 +974,7 @@ fn match_grind_trace(stx: &Syntax) -> Option<Syntax> {
     if !syntax::is_of_kind(&config, OPT_CONFIG.get()) {
         return None;
     }
-    opt1(&syntax::arg(stx, 2))?;
+    syntax::match_optional_any(&syntax::arg(stx, 2))?;
     inline_args(&syntax::arg(stx, 3))?;
     Some(config)
 }
@@ -1063,7 +1048,7 @@ fn eval_suggest_simp_trace(
             if !syntax::is_of_kind(&config, OPT_CONFIG.get()) || !absent(&syntax::arg(&rest, 1)) {
                 return None;
             }
-            opt1(&syntax::arg(&rest, 2))?;
+            syntax::match_optional_any(&syntax::arg(&rest, 2))?;
             let args_stx = syntax::arg(&rest, 3);
             if !syntax::is_none(&args_stx) {
                 if !slean_init::core_data::init::prelude::syntax_matches_null(
@@ -1074,7 +1059,7 @@ fn eval_suggest_simp_trace(
                     return None;
                 }
             }
-            let loc = opt1(&syntax::arg(&rest, 4))?;
+            let loc = syntax::get_optional(&syntax::arg(&rest, 4));
             Some((config, loc))
         })();
         let Some((config_stx, loc)) = matched else {
@@ -1137,7 +1122,7 @@ fn eval_suggest_simp_all_trace(
         if !syntax::is_of_kind(stx, SIMP_ALL_TRACE.get()) {
             return None;
         }
-        opt1(&syntax::arg(stx, 1))?;
+        syntax::match_optional_any(&syntax::arg(stx, 1))?;
         let rest = syntax::arg(stx, 2);
         if !syntax::is_of_kind(&rest, SIMP_ALL_TRACE_ARGS_REST.get()) {
             return None;
@@ -1146,8 +1131,7 @@ fn eval_suggest_simp_all_trace(
         if !syntax::is_of_kind(&config, OPT_CONFIG.get()) {
             return None;
         }
-        opt1(&syntax::arg(&rest, 1))?;
-        let only = opt1(&syntax::arg(&rest, 2))?;
+        let only = syntax::match_optional_any(&syntax::arg(&rest, 2))?;
         let args_stx = syntax::arg(&rest, 3);
         let args = if syntax::is_none(&args_stx) {
             None

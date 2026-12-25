@@ -12,7 +12,7 @@
 use crate::core::rt::message::{indent_d, of_name, of_syntax};
 use crate::m;
 use crate::meta::basic::MetaOps;
-use crate::tactic::syntax::{arg, args, match_optional, matches_null, num_args};
+use crate::tactic::syntax::{arg, args, match_optional, match_optional_kind, matches_null};
 use crate::tactic_meta::grind_elab::basic::{
     close_using_or_admit, done, eval_grind_tactic, focus, get_goals, get_main_goal,
     get_unsolved_goal_mvar_ids, get_unsolved_goals, lift_action_core, lift_goal_m, lift_grind_m,
@@ -44,6 +44,9 @@ names! {
     NEXT = "Lean.Parser.Tactic.Grind.next";
     FIRST = "Lean.Parser.Tactic.Grind.first";
     FAIL = "Lean.Parser.Tactic.Grind.fail";
+    pub(crate) GRIND_SEQ = "Lean.Parser.Tactic.Grind.grindSeq";
+    GROUP = "group";
+    STR = "str";
     RENAME_I = "Lean.Parser.Tactic.Grind.renameI";
     LIA = "lia";
     LINARITH = "linarith";
@@ -651,10 +654,10 @@ fn with_case_ref<R>(
     boxed
 )]
 pub fn eval_next(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
-    if !is_of_kind(&stx, NEXT.get()) {
+    let (next_tk, hs, arr, seq) = (arg(&stx, 0), arg(&stx, 1), arg(&stx, 2), arg(&stx, 3));
+    if !is_of_kind(&stx, NEXT.get()) || !is_of_kind(&seq, GRIND_SEQ.get()) {
         return throw_unsupported_syntax();
     }
-    let (next_tk, hs, arr, seq) = (arg(&stx, 0), arg(&stx, 1), arg(&stx, 2), arg(&stx, 3));
     let gs = get_unsolved_goals(t)?;
     let (goal, goals) = match gs.view() {
         ListView::Nil => return throw_no_goals_to_be_solved(t),
@@ -689,20 +692,24 @@ pub fn eval_next(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
     boxed
 )]
 pub fn eval_first(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
-    if !is_of_kind(&stx, FIRST.get()) {
+    // `first $[($s:grindSeq)]*`: each a group of `(`, the sequence and `)`.
+    let seqs = args(&arg(&stx, 1));
+    let s = seqs.iter().map(|g| {
+        let seq = arg(g, 1);
+        (is_of_kind(g, GROUP.get()) && is_of_kind(&seq, GRIND_SEQ.get())).then_some(seq)
+    });
+    let (true, Some(s)) = (
+        is_of_kind(&stx, FIRST.get()),
+        s.collect::<Option<Vec<Syntax>>>(),
+    ) else {
         return throw_unsupported_syntax();
-    }
-    let s: Vec<Syntax> = args(&arg(&stx, 1)).iter().map(|g| arg(g, 1)).collect();
+    };
     eval_first_loop(t, &s, 0)
 }
 
 /// `evalFirst.loop s i`.
 pub fn eval_first_loop(t: &mut GrindTacticM<'_>, s: &[Syntax], i: usize) -> Res<()> {
-    let get = |i: usize| {
-        s.get(i)
-            .cloned()
-            .unwrap_or_else(crate::tactic::syntax::missing)
-    };
+    let get = |i: usize| crate::data::panic::elem(s, i, crate::tactic::syntax::missing);
     if i == s.len().saturating_sub(1) {
         eval_grind_tactic(t, get(i))
     } else {
@@ -770,18 +777,18 @@ pub fn eval_fail(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
         return throw_unsupported_syntax();
     }
     let opt = arg(&stx, 1);
-    match num_args(&opt) {
-        0 => throw_error(t, m!("Failed: `fail` tactic was invoked\n", goals_msg)),
-        1 => {
-            let msg = arg(&opt, 0);
-            let s = slean_init::core_data::init::meta::defs::tsyntax_get_string(
-                &lean_types::init::prelude::TSyntax::from_obj(msg.into_obj()),
-            );
-            // `{msg.getString}`: a `String` interpolated through `stringToMessageData`.
-            let s = crate::data::vocab::message_format::string_to_message_data_port(s);
-            throw_error(t, m!(s, "\n", goals_msg))
-        }
-        _ => throw_unsupported_syntax(),
+    let msg = arg(&opt, 0);
+    if matches_null(&opt, 0) {
+        throw_error(t, m!("Failed: `fail` tactic was invoked\n", goals_msg))
+    } else if matches_null(&opt, 1) && is_of_kind(&msg, STR.get()) {
+        let s = slean_init::core_data::init::meta::defs::tsyntax_get_string(
+            &lean_types::init::prelude::TSyntax::from_obj(msg.into_obj()),
+        );
+        // `{msg.getString}`: a `String` interpolated through `stringToMessageData`.
+        let s = crate::data::vocab::message_format::string_to_message_data_port(s);
+        throw_error(t, m!(s, "\n", goals_msg))
+    } else {
+        throw_unsupported_syntax()
     }
 }
 
@@ -851,6 +858,7 @@ pub fn elab_mbtc(t: &mut GrindTacticM<'_>, _stx: &Syntax) -> Res<()> {
 
 names! {
     K_SET_CONFIG = "Lean.Parser.Tactic.Grind.setConfig";
+    K_CONFIG_ITEM = "Lean.Parser.Tactic.configItem";
     K_CASE = "Lean.Parser.Tactic.Grind.case";
 }
 
@@ -899,11 +907,14 @@ pub fn log_anchor(
 )]
 pub fn elab_set_config(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
     let stx = &stx;
-    if !is_of_kind(stx, K_SET_CONFIG.get()) {
-        return throw_unsupported_syntax();
-    }
     let items = args(&arg(stx, 1));
     let seq = arg(stx, 3);
+    if !is_of_kind(stx, K_SET_CONFIG.get())
+        || !all_config_items(&items)
+        || !is_of_kind(&seq, GRIND_SEQ.get())
+    {
+        return throw_unsupported_syntax();
+    }
     crate::tactic_meta::grind_elab::config::with_config_items(t, items, move |t| {
         eval_grind_tactic(t, seq)
     })
@@ -997,14 +1008,16 @@ pub fn get_case_goal_not_found<A>(
     boxed
 )]
 pub fn eval_case(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
-    if !is_of_kind(&stx, K_CASE.get()) {
+    let (case_tk, arr, seq) = (arg(&stx, 0), arg(&stx, 2), arg(&stx, 3));
+    let (true, true, Some(cases)) = (
+        is_of_kind(&stx, K_CASE.get()),
+        is_of_kind(&seq, GRIND_SEQ.get()),
+        crate::tactic::elab::tactic::builtin_tactic::case_args(&stx),
+    ) else {
         return throw_unsupported_syntax();
-    }
-    let (case_tk, args_stx, arr, seq) = (arg(&stx, 0), arg(&stx, 1), arg(&stx, 2), arg(&stx, 3));
-    // `sepBy1(caseArg, " | ")`: the case arguments at even positions.
-    for ca in crate::tactic::syntax::sep_args(&args_stx) {
-        let (tag, hs) = (arg(&ca, 0), arg(&ca, 1));
-        let (goal, goals) = get_case_goal(t, &tag)?;
+    };
+    for (tag, hs) in cases {
+        let (goal, goals) = get_case_goal(t, &Syntax::from_obj(tag.into_obj()))?;
         let mvar_id = rename_inaccessibles(t, goal.mvar_id().clone(), args(&hs).into_obj())?;
         let goal = goal.with_mvar_id(mvar_id);
         set_goals(t, List::cons(goal.clone(), List::nil()))?;
@@ -1050,6 +1063,11 @@ pub fn show_state_at(
             true,
         ),
     }
+}
+
+/// `$[$items:configItem]*`'s check of each.
+pub(crate) fn all_config_items(items: &LArray<Syntax>) -> bool {
+    items.iter().all(|i| is_of_kind(i, K_CONFIG_ITEM.get()))
 }
 
 /// The parts of `(grind| finish $[$configItems]* $[only%$only]? $[[$params?,*]]?)`, for `finish` and `finish?` (a node of kind `kind`): the items,
@@ -1440,11 +1458,21 @@ type EMatchTheorem = lean_types::lean::meta::tactic::grind::extension::EMatchThe
 )]
 pub fn eval_instantiate(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
     crate::tactic_meta::grind_elab::basic::with_main_context(t, move |t| {
-        if !is_of_kind(&stx, K_INSTANTIATE.get()) {
+        // `instantiate $[ only%$only ]? $[ approx ]? $[ [ $[$thmRefs?:thm],* ] ]?`
+        let (true, Some(only), Some(_), Some(refs)) = (
+            is_of_kind(&stx, K_INSTANTIATE.get()),
+            match_optional(&arg(&stx, 1), 1),
+            match_optional(&arg(&stx, 2), 1),
+            match_optional(&arg(&stx, 3), 3),
+        ) else {
+            return throw_unsupported_syntax();
+        };
+        let refs = refs.map_or_else(Vec::new, |g| crate::tactic::syntax::sep_args(&arg(&g, 1)));
+        if !refs.iter().all(|r| is_of_kind(r, K_THM.get())) {
             return throw_unsupported_syntax();
         }
         let goal = get_main_goal(t)?;
-        let only = !crate::tactic_meta::grind_elab::runtime::stx_is_none(&arg(&stx, 1));
+        let only = only.is_some();
         let mut thms: Vec<EMatchTheorem> = if only {
             crate::grind::types_misc2::entry_goal_get_active_match_eq_theorems(
                 crate::tactic_meta::grind_elab::runtime::core(t),
@@ -1456,71 +1484,56 @@ pub fn eval_instantiate(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
         } else {
             Vec::new()
         };
-        let refs = arg(&stx, 3);
-        if !crate::tactic_meta::grind_elab::runtime::stx_is_none(&refs) {
-            for thm_ref in args(&arg(&refs, 1)).iter().step_by(2) {
-                let inner = arg(thm_ref, 0);
-                let is_thm = is_of_kind(thm_ref, K_THM.get());
-                if is_thm
-                    && is_of_kind(&inner, K_THM_NS.get())
-                    && crate::tactic::syntax::is_ident(&arg(&inner, 1))
-                {
-                    let ns = crate::tactic::syntax::get_id(&arg(&inner, 1));
-                    let ext = crate::lean_globals::lean::meta::tactic::grind::attr::GRIND_EXT
-                        .get()
-                        .clone();
-                    let scoped =
-                        crate::grind::e_match_theorem::extension_get_e_match_theorems_for_namespace(
-                            crate::tactic_meta::grind_elab::runtime::core(t),
-                            &ext,
-                            &ns,
-                        )?;
-                    thms.extend(scoped.iter().cloned());
-                } else if is_thm
-                    && is_of_kind(&inner, K_ANCHOR.get())
-                    && is_of_kind(&arg(&inner, 1), K_HEXNUM.get())
-                {
-                    let anchor = arg(&inner, 1);
-                    let r = with_ref(t, thm_ref, |t| {
-                        eval_instantiate_elab_local_e_match_theorem(t, anchor)
-                    })?;
-                    thms.extend(r.iter().cloned());
-                } else if is_thm
-                    && is_of_kind(&inner, K_GRIND_LEMMA.get())
-                    && crate::tactic::syntax::is_ident(&arg(&inner, 1))
-                {
-                    let md = optional(&arg(&inner, 0));
-                    let id = arg(&inner, 1);
-                    let r = with_ref(t, thm_ref, |t| eval_instantiate_elab_thm(t, md, id, false))?;
-                    thms.extend(r.iter().cloned());
-                } else if is_thm
-                    && is_of_kind(&inner, K_GRIND_LEMMA_MIN.get())
-                    && crate::tactic::syntax::is_ident(&arg(&inner, 2))
-                {
-                    let md = optional(&arg(&inner, 1));
-                    let id = arg(&inner, 2);
-                    let r = with_ref(t, thm_ref, |t| eval_instantiate_elab_thm(t, md, id, true))?;
-                    thms.extend(r.iter().cloned());
-                } else {
-                    return crate::tactic_meta::grind_elab::runtime::throw_error_at(
-                        t,
-                        thm_ref,
-                        m!("unexpected theorem reference"),
-                    );
-                }
+        // `$[$mod?:grindMod]? $id:ident`
+        let lemma = |md: Syntax, id: Syntax, min: bool| {
+            let md =
+                match_optional_kind(&md, crate::tactic_meta::grind_elab::param::GRIND_MOD.get())?;
+            crate::tactic::syntax::is_ident(&id).then_some((md, id, min))
+        };
+        for thm_ref in &refs {
+            let inner = arg(thm_ref, 0);
+            let lemma = if is_of_kind(&inner, K_GRIND_LEMMA.get()) {
+                lemma(arg(&inner, 0), arg(&inner, 1), false)
+            } else if is_of_kind(&inner, K_GRIND_LEMMA_MIN.get()) {
+                lemma(arg(&inner, 1), arg(&inner, 2), true)
+            } else {
+                None
+            };
+            if is_of_kind(&inner, K_THM_NS.get())
+                && crate::tactic::syntax::is_ident(&arg(&inner, 1))
+            {
+                let ns = crate::tactic::syntax::get_id(&arg(&inner, 1));
+                let ext = crate::lean_globals::lean::meta::tactic::grind::attr::GRIND_EXT
+                    .get()
+                    .clone();
+                let scoped =
+                    crate::grind::e_match_theorem::extension_get_e_match_theorems_for_namespace(
+                        crate::tactic_meta::grind_elab::runtime::core(t),
+                        &ext,
+                        &ns,
+                    )?;
+                thms.extend(scoped.iter().cloned());
+            } else if is_of_kind(&inner, K_ANCHOR.get())
+                && is_of_kind(&arg(&inner, 1), K_HEXNUM.get())
+            {
+                let anchor = arg(&inner, 1);
+                let r = with_ref(t, thm_ref, |t| {
+                    eval_instantiate_elab_local_e_match_theorem(t, anchor)
+                })?;
+                thms.extend(r.iter().cloned());
+            } else if let Some((md, id, min)) = lemma {
+                let r = with_ref(t, thm_ref, |t| eval_instantiate_elab_thm(t, md, id, min))?;
+                thms.extend(r.iter().cloned());
+            } else {
+                return crate::tactic_meta::grind_elab::runtime::throw_error_at(
+                    t,
+                    thm_ref,
+                    m!("unexpected theorem reference"),
+                );
             }
         }
         ematch_thms(t, only, lean_obj::LArray::from_vec(thms))
     })
-}
-
-/// The element of an optional (`null`) node, if any.
-fn optional(stx: &Syntax) -> Option<Syntax> {
-    if crate::tactic_meta::grind_elab::runtime::stx_is_none(stx) {
-        None
-    } else {
-        Some(arg(stx, 0))
-    }
 }
 
 /// `evalInstantiate.collectThms anchorRef thms`: the theorems whose type's anchor `anchorRef`

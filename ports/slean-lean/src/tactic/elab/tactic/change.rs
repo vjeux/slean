@@ -10,7 +10,7 @@ use crate::tactic::elab::tactic::basic::{get_main_tag, get_main_target, lift_met
 use crate::tactic::elab::tactic::elab_term::{
     run_term_elab, throw_unsupported_syntax, with_collecting_new_goals_from,
 };
-use crate::tactic::elab::tactic::location::{expand_opt_location, with_location};
+use crate::tactic::elab::tactic::location::{match_opt_location, with_location};
 use crate::tactic::meta::tactic::util::throw_error;
 use crate::tactic::names;
 use crate::tactic::runtime::TacticResult;
@@ -164,11 +164,14 @@ pub fn elab_change_with(
 
 /// `evalChange`: `change p` or `change p at loc`.
 pub fn eval_change(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
-    if !syntax::is_node_of(stx, KIND_CHANGE.get(), 3) {
+    // `(tactic| change $newType:term $[$loc:location]?)`
+    let (true, Some(loc)) = (
+        syntax::is_of_kind(stx, KIND_CHANGE.get()),
+        match_opt_location(&syntax::arg(stx, 2)),
+    ) else {
         return throw_unsupported_syntax();
-    }
+    };
     let new_type = syntax::arg(stx, 1);
-    let loc = expand_opt_location(&syntax::arg(stx, 2));
     let (nt1, nt2) = (new_type.clone(), new_type);
     with_location(
         t,

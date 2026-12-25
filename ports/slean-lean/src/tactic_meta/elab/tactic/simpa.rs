@@ -138,27 +138,14 @@ struct SimpaStx {
     using_arg: Option<Syntax>,
 }
 
-/// An optional piece: `none` for an empty node, the node's single argument otherwise (`None`
-/// as the outer option when the node is neither, the quotation pattern failing).
-fn opt1(stx: &Syntax) -> Option<Option<Syntax>> {
-    if syntax::is_none(stx) {
-        Some(None)
-    } else if slean_init::core_data::init::prelude::syntax_matches_null(stx.clone(), &Nat::small(1))
-    {
-        Some(Some(syntax::arg(stx, 0)))
-    } else {
-        None
-    }
-}
-
 /// The quotation pattern of `evalSimpaCore`.
 fn match_simpa(stx: &Syntax) -> Option<SimpaStx> {
     if !syntax::is_of_kind(stx, SIMPA.get()) {
         return None;
     }
     let tk = syntax::arg(stx, 0);
-    let squeeze = opt1(&syntax::arg(stx, 1))?;
-    let unfold = opt1(&syntax::arg(stx, 2))?;
+    let squeeze = syntax::match_optional_any(&syntax::arg(stx, 1))?;
+    let unfold = syntax::match_optional_any(&syntax::arg(stx, 2))?;
     let rest = syntax::arg(stx, 3);
     if !syntax::is_of_kind(&rest, SIMPA_ARGS_REST.get()) {
         return None;
@@ -167,8 +154,8 @@ fn match_simpa(stx: &Syntax) -> Option<SimpaStx> {
     if !syntax::is_of_kind(&cfg, OPT_CONFIG.get()) {
         return None;
     }
-    let disch = opt1(&syntax::arg(&rest, 1))?;
-    let only = opt1(&syntax::arg(&rest, 2))?;
+    let disch = syntax::get_optional(&syntax::arg(&rest, 1));
+    let only = syntax::match_optional_any(&syntax::arg(&rest, 2))?;
     let args_stx = syntax::arg(&rest, 3);
     let args = if syntax::is_none(&args_stx) {
         None
@@ -506,8 +493,8 @@ fn mk_simpa_suggestion(
             return None;
         }
         let cfg = syntax::arg(simp_only, 1);
-        let disch = opt1(&syntax::arg(simp_only, 2))?;
-        let only = opt1(&syntax::arg(simp_only, 3))?;
+        let disch = syntax::get_optional(&syntax::arg(simp_only, 2));
+        let only = syntax::match_optional_any(&syntax::arg(simp_only, 3))?;
         let args_stx = syntax::arg(simp_only, 4);
         let args = if syntax::is_none(&args_stx) {
             None
@@ -875,8 +862,8 @@ pub fn eval_simpa_using_bang(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<
             return None;
         }
         let tk = syntax::arg(stx, 0);
-        let squeeze = opt1(&syntax::arg(stx, 1))?;
-        let unfold = opt1(&syntax::arg(stx, 2))?;
+        let squeeze = syntax::match_optional_any(&syntax::arg(stx, 1))?;
+        let unfold = syntax::match_optional_any(&syntax::arg(stx, 2))?;
         let rest = syntax::arg(stx, 3);
         if !syntax::is_of_kind(&rest, SIMPA_USING_BANG_ARGS_REST.get()) {
             return None;
@@ -885,8 +872,8 @@ pub fn eval_simpa_using_bang(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<
         if !syntax::is_of_kind(&cfg, OPT_CONFIG.get()) {
             return None;
         }
-        let disch = opt1(&syntax::arg(&rest, 1))?;
-        let only = opt1(&syntax::arg(&rest, 2))?;
+        let disch = syntax::get_optional(&syntax::arg(&rest, 1));
+        let only = syntax::match_optional_any(&syntax::arg(&rest, 2))?;
         let args_stx = syntax::arg(&rest, 3);
         let args = if syntax::is_none(&args_stx) {
             None

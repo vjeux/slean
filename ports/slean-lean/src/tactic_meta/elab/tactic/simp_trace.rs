@@ -169,19 +169,6 @@ lean_obj::import! {
     pub(crate) pap fn get_simp_theorems_pap() -> lean_obj::closure::Closure = "l_Lean_Meta_getSimpTheorems___boxed" / 3;
 }
 
-/// An optional piece of a quotation pattern: `none` for an empty node, the node's argument
-/// otherwise (`None` outside when the node has another shape, the pattern failing).
-fn opt1(stx: &Syntax) -> Option<Option<Syntax>> {
-    if syntax::is_none(stx) {
-        Some(None)
-    } else if slean_init::core_data::init::prelude::syntax_matches_null(stx.clone(), &Nat::small(1))
-    {
-        Some(Some(syntax::arg(stx, 0)))
-    } else {
-        None
-    }
-}
-
 /// `$[[$args,*]]?` of a wrapped argument list (`simpArgs`/`dsimpArgs` node `[`, args, `]`):
 /// the arguments with their separators.
 fn wrapped_args(
@@ -324,7 +311,7 @@ fn match_simp_trace(stx: &Syntax) -> Option<TraceStx> {
         return None;
     }
     let tk = syntax::arg(stx, 0);
-    let bang = opt1(&syntax::arg(stx, 1))?;
+    let bang = syntax::match_optional_any(&syntax::arg(stx, 1))?;
     let rest = syntax::arg(stx, 2);
     if !syntax::is_of_kind(&rest, SIMP_TRACE_ARGS_REST.get()) {
         return None;
@@ -333,10 +320,10 @@ fn match_simp_trace(stx: &Syntax) -> Option<TraceStx> {
     if !syntax::is_of_kind(&cfg, OPT_CONFIG.get()) {
         return None;
     }
-    let discharger = opt1(&syntax::arg(&rest, 1))?;
-    let only = opt1(&syntax::arg(&rest, 2))?;
+    let discharger = syntax::get_optional(&syntax::arg(&rest, 1));
+    let only = syntax::match_optional_any(&syntax::arg(&rest, 2))?;
     let args = wrapped_args(&syntax::arg(&rest, 3), SIMP_ARGS.get())?;
-    let loc = opt1(&syntax::arg(&rest, 4))?;
+    let loc = syntax::get_optional(&syntax::arg(&rest, 4));
     Some(TraceStx {
         tk,
         bang,
@@ -465,7 +452,7 @@ fn eval_simp_all_trace_body(
             return None;
         }
         let tk = syntax::arg(stx, 0);
-        let bang = opt1(&syntax::arg(stx, 1))?;
+        let bang = syntax::match_optional_any(&syntax::arg(stx, 1))?;
         let rest = syntax::arg(stx, 2);
         if !syntax::is_of_kind(&rest, SIMP_ALL_TRACE_ARGS_REST.get()) {
             return None;
@@ -474,8 +461,8 @@ fn eval_simp_all_trace_body(
         if !syntax::is_of_kind(&cfg, OPT_CONFIG.get()) {
             return None;
         }
-        let discharger = opt1(&syntax::arg(&rest, 1))?;
-        let only = opt1(&syntax::arg(&rest, 2))?;
+        let discharger = syntax::get_optional(&syntax::arg(&rest, 1));
+        let only = syntax::match_optional_any(&syntax::arg(&rest, 2))?;
         let args = wrapped_args(&syntax::arg(&rest, 3), DSIMP_ARGS.get())?;
         Some(TraceStx {
             tk,
@@ -578,7 +565,7 @@ fn eval_dsimp_trace_body(
             return None;
         }
         let tk = syntax::arg(stx, 0);
-        let bang = opt1(&syntax::arg(stx, 1))?;
+        let bang = syntax::match_optional_any(&syntax::arg(stx, 1))?;
         let rest = syntax::arg(stx, 2);
         if !syntax::is_of_kind(&rest, DSIMP_TRACE_ARGS_REST.get()) {
             return None;
@@ -587,9 +574,9 @@ fn eval_dsimp_trace_body(
         if !syntax::is_of_kind(&cfg, OPT_CONFIG.get()) {
             return None;
         }
-        let only = opt1(&syntax::arg(&rest, 1))?;
+        let only = syntax::match_optional_any(&syntax::arg(&rest, 1))?;
         let args = wrapped_args(&syntax::arg(&rest, 2), DSIMP_ARGS.get())?;
-        let loc = opt1(&syntax::arg(&rest, 3))?;
+        let loc = syntax::get_optional(&syntax::arg(&rest, 3));
         Some(TraceStx {
             tk,
             bang,

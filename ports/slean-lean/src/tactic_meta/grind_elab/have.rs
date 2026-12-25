@@ -7,7 +7,7 @@
 //! Safe code over lean-types handles; entries from export!.
 
 use crate::m;
-use crate::tactic::syntax::{arg, get_id, is_of_kind, match_optional_kind};
+use crate::tactic::syntax::{arg, get_id, ident_kind, is_of_kind, match_optional_kind};
 use crate::tactic_meta::grind_elab::basic::{
     get_goals, lift_action_core, lift_grind_m, set_goals, throw_no_goals_to_be_solved,
     with_main_context,
@@ -31,7 +31,6 @@ use lean_types::prelude::*;
 
 names! {
     THIS = "this";
-    IDENT = "ident";
     K_HAVE_SILENT = "Lean.Parser.Tactic.Grind.haveSilent";
 }
 
@@ -98,9 +97,9 @@ fn intros0() -> Closure {
 pub fn eval_have_silent(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
     let stx = &stx;
     with_main_context(t, |t| {
-        // `(grind| have $[$id?:ident]? : $prop:term)`
-        let id = match_optional_kind(&arg(stx, 1), IDENT.get());
-        let Some(id) = id.filter(|_| is_of_kind(stx, K_HAVE_SILENT.get())) else {
+        // `have $[$id?:ident]? : $prop:term`
+        let id = match_optional_kind(&arg(stx, 1), ident_kind());
+        let (true, Some(id)) = (is_of_kind(stx, K_HAVE_SILENT.get()), id) else {
             return crate::tactic::elab::tactic::elab_term::throw_unsupported_syntax();
         };
         let prop_stx = arg(stx, 3);
