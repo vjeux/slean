@@ -36,7 +36,8 @@ pub const USAGE: &str = "  release gate ARCHIVE [--checks stock-leanchecker,soun
       --strict`, --shard I/N for one part). --stock DIR names stock Lean of the
       archive's version (default: elan's, installed if missing). --merge joins the verdicts in DIR
       into OUT/slean-gate-TAG.json and fails unless every check ran at SHA and passed: the verdict
-      `release publish --finalize` requires (release-gate.yml uploads it as an artifact).
+      `release publish --finalize` requires (release-gate.yml uploads it as an artifact). A check that is wrong by what it holds itself
+      runs again in a checkout of the commit above the release's that corrects it, which its line in the verdict names.
 ";
 
 /// spec 035 FR34: the checks of an archive (`release gate ARCHIVE`), in the order they run: a release's verdict must hold
@@ -59,6 +60,9 @@ pub struct Check {
     pub ok: bool,
     pub seconds: u64,
     pub detail: String,
+    /// The commit whose check it was, where that isn't the archive's: one above it, which corrects a check and has the same programs.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub at: Option<String>,
 }
 
 /// A gate job's checks of a release's commit (spec 035 FR34).
@@ -185,12 +189,18 @@ pub fn merge(tag: &str, commit: &str, parts: &[Verdict]) -> Verdict {
             detail.push_str(&format!("part(s) {} did not run; ", missing.join(", ")));
         }
         detail.push_str(&failed.join("; "));
-        checks.push(Check {
+        // (a check for each commit whose part it was, so that each of them is looked at)
+        let mut ats: BTreeSet<Option<String>> = shards.values().map(|c| c.at.clone()).collect();
+        if ats.is_empty() {
+            ats.insert(None);
+        }
+        checks.extend(ats.into_iter().map(|at| Check {
             name: "lean-tests".into(),
             ok,
             seconds: shards.values().map(|c| c.seconds).max().unwrap_or(0),
             detail: detail.trim_end_matches("; ").to_string(),
-        });
+            at,
+        }));
     }
     if archives.len() > 1 {
         let all: Vec<&str> = archives.iter().copied().collect();
@@ -205,6 +215,7 @@ pub fn merge(tag: &str, commit: &str, parts: &[Verdict]) -> Verdict {
             ok: false,
             seconds: 0,
             detail: problems.join("; "),
+            at: None,
         });
     }
     Verdict {
@@ -218,21 +229,53 @@ pub fn merge(tag: &str, commit: &str, parts: &[Verdict]) -> Verdict {
     }
 }
 
-/// spec 035 FR34: whether an unpacked archive's manifest (`slean-release.json`) says it is `tag`'s,
-/// built at `commit`, the commit the gate's verdict names.
-pub fn archive_is(manifest: &str, tag: &str, commit: &str) -> Result<(), String> {
+/// spec 035 FR34: the commit that an unpacked archive's manifest (`slean-release.json`) says it was built at, if it's `tag`'s: `commit`, which
+/// is checked out, or one below it with the same programs (`is_below`), as where a check that was wrong by what it holds itself is corrected
+/// above a release.
+pub fn archive_is(
+    manifest: &str,
+    tag: &str,
+    commit: &str,
+    is_below: impl Fn(&str) -> bool,
+) -> Result<String, String> {
     let m: serde_json::Value =
         serde_json::from_str(manifest).map_err(|e| format!("slean-release.json: {e}"))?;
     let (t, c) = (m["tag"].as_str(), m["commit"].as_str());
-    if t != Some(tag) || c != Some(commit) {
-        return Err(format!(
-            "the archive is {} built at {}, not {tag} at {commit}: the gate checks the archive of \
-             the commit it checks out",
+    match c {
+        Some(c) if t == Some(tag) && (c == commit || is_below(c)) => Ok(c.to_string()),
+        _ => Err(format!(
+            "the archive is {} built at {}, not {tag} at {commit} nor at a commit below it with the same programs: the gate checks the \
+             archive of the commit it checks out",
             t.unwrap_or("an archive of no tag"),
             c.unwrap_or("no commit")
-        ));
+        )),
     }
-    Ok(())
+}
+
+/// spec 035 FR34: of a verdict on `commit`, a line for each commit above it whose checks some of it goes by, with the files that differ; an
+/// error where one of them isn't above it or has other programs (`same_programs`).
+fn corrected_above(
+    v: &Verdict,
+    same_programs: impl Fn(&str) -> Option<Vec<String>>,
+) -> Result<Vec<String>, String> {
+    let ats: BTreeSet<&String> = v.checks.iter().filter_map(|c| c.at.as_ref()).collect();
+    let line = |at: &String| {
+        let of = v.checks.iter().filter(|c| c.at.as_ref() == Some(at));
+        let names: Vec<&str> = of.map(|c| &*c.name).collect();
+        let files = same_programs(at).ok_or_else(|| {
+            format!(
+                "the gate's {} ran at {at}, which isn't above {} with the same programs",
+                names.join(", "),
+                v.commit
+            )
+        })?;
+        Ok(format!(
+            "the gate's {}: passed at {at}, which has the same programs and other files: {}",
+            names.join(", "),
+            files.join(", ")
+        ))
+    };
+    ats.into_iter().map(line).collect()
 }
 
 /// `lean-tests 2/4` → `(2, 4)`.
@@ -569,7 +612,13 @@ pub fn gated(
     here: Option<&Path>,
 ) -> Result<(), String> {
     let holds = |v: &Verdict| {
-        verdict_holds(v, tag, commit, &CHECKS).and_then(|()| checked_what_ships(v, ships))
+        verdict_holds(v, tag, commit, &CHECKS).and_then(|()| checked_what_ships(v, ships))?;
+        // (whoever joined the verdicts said that; it's asked of Git once more here)
+        let root = util::repo_root();
+        let above = |at: &str| crate::checks::same_programs(&root, commit, at);
+        let said = corrected_above(v, above)?;
+        said.iter().for_each(|line| println!("{line}"));
+        Ok::<(), String>(())
     };
     if let Some(file) = here {
         return read_verdict(file).and_then(|v| holds(&v)).map_err(|e| {
@@ -682,6 +731,7 @@ fn timed(name: &str, f: impl FnOnce() -> Result<String, String>) -> Check {
         ok: r.is_ok(),
         seconds: t.elapsed().as_secs(),
         detail: r.unwrap_or_else(|e| e),
+        at: None,
     };
     println!(
         "release gate: {name}: {} in {} s: {}",
@@ -879,11 +929,11 @@ pub fn gate(args: &Args) -> Result<(), String> {
         println!("release gate: {}", path.display());
         return verdict_holds(&v, tag, commit, &CHECKS);
     }
-    let commit = git(&root, &["rev-parse", "HEAD"])?;
+    let here = git(&root, &["rev-parse", "HEAD"])?;
     let changed = git(&root, &["status", "--porcelain", "--untracked-files=no"])?;
     if !changed.is_empty() {
         return Err(format!(
-            "release gate: {} differs from {commit}, which the verdict would name:\n{changed}",
+            "release gate: {} differs from {here}, which the verdict would name:\n{changed}",
             root.display()
         ));
     }
@@ -937,10 +987,11 @@ pub fn gate(args: &Args) -> Result<(), String> {
         return Err(format!("zstd -d: {st}"));
     }
     let manifest = dest.join(crate::release::MANIFEST);
-    archive_is(
+    let commit = archive_is(
         &std::fs::read_to_string(&manifest).map_err(|e| format!("{}: {e}", manifest.display()))?,
         &tag.name(),
-        &commit,
+        &here,
+        |built| crate::checks::same_programs(&root, built, &here).is_some(),
     )?;
     let stock = absolute(&stock_lean(args, &tag.lean)?)?;
     let xtask = std::env::current_exe().map_err(|e| e.to_string())?;
@@ -992,6 +1043,9 @@ pub fn gate(args: &Args) -> Result<(), String> {
             }
         });
     }
+    if commit != here {
+        checks.iter_mut().for_each(|c| c.at = Some(here.clone()));
+    }
     let v = Verdict {
         tag: tag.name(),
         commit,
@@ -1039,6 +1093,7 @@ mod tests {
             ok,
             seconds: 1,
             detail: if ok { "fine".into() } else { "broke".into() },
+            at: None,
         }
     }
 
@@ -1261,11 +1316,30 @@ mod tests {
         ] {
             assert_eq!(is_part(Path::new(name), tag), part, "{name}");
         }
-        // The archive the gate checks is the commit's own.
+        // The archive the gate checks is the commit's own, or that of one below it with the same programs; which of its checks ran above
+        // it is in the verdict, and is asked of Git again.
         let manifest = format!("{{\"tag\": \"{tag}\", \"commit\": \"{sha}\"}}");
-        assert_eq!(archive_is(&manifest, tag, &sha), Ok(()));
-        assert!(archive_is(&manifest, tag, &"b".repeat(40)).is_err());
-        assert!(archive_is(&manifest, "v4.35.0-slean.1.10.0", &sha).is_err());
+        let above = "b".repeat(40);
+        let below = |c: &str| c == sha;
+        assert_eq!(archive_is(&manifest, tag, &sha, |_| false), Ok(sha.clone()));
+        assert!(archive_is(&manifest, tag, &above, |_| false).is_err());
+        assert_eq!(archive_is(&manifest, tag, &above, below), Ok(sha.clone()));
+        assert!(archive_is(&manifest, "v4.35.0-slean.1.10.0", &sha, below).is_err());
+        assert!(archive_is("{}", tag, &sha, below).is_err());
+        let list = |_: &str| Some(vec!["engines/slean-oracle/data/a.txt".to_string()]);
+        let own = merge(tag, &sha, &parts);
+        assert_eq!(corrected_above(&own, |_| None), Ok(vec![]));
+        let mut mixed = parts.clone();
+        mixed[2].checks[0].at = Some(above.clone());
+        let v = merge(tag, &sha, &mixed);
+        assert_eq!(verdict_holds(&v, tag, &sha, &CHECKS), Ok(()));
+        let said = corrected_above(&v, list).unwrap();
+        assert!(
+            said.len() == 1 && said[0].contains(&above) && said[0].ends_with("data/a.txt"),
+            "{said:?}"
+        );
+        let e = corrected_above(&v, |_| None).unwrap_err();
+        assert!(e.contains("isn't above"), "{e}");
         assert_eq!(run_name(tag, &sha), format!("gate {tag} at {sha}"));
     }
 
