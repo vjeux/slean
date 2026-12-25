@@ -286,11 +286,7 @@ pub fn run(m: &mut CommandM<'_>, _cmd_stx: &Syntax) -> R<()> {
         CommandContextInfoApi as _, ContextInfoApi as _, ElabInfoApi as _, InfoStateApi as _,
         InfoView, TacticInfoApi as _,
     };
-    let opts = m
-        .with_state(|st| st.scopes().iter().next().cloned())
-        .expect("scopes")
-        .opts()
-        .clone();
+    let opts = m.with_state(|st| crate::elab::command::head_scope(st.scopes()).opts().clone());
     // `linter.tacticCheckInstances.getM` (not `linter.all`: a debugging linter).
     if !crate::data::data::options::get(
         &opts,
