@@ -9,9 +9,9 @@ variable {P : Prog} {H H' : Heap} {F F' : Nat → List V} {W : Outside} {top top
   {α : Nat → V} {e : Env} {p q : St}
 
 theorem ObjOk.own (o : Obj) (h1 : o.immediate = false) (h2 : o.persistent = false) (h3 : o.outer = false)
-    (h4 : o.lenders = []) (h5 : o.opened = false) (h6 : o.tag = none) (h7 : o.slots = []) (h8 : o.asked = false) {rest s} :
-    ObjOk H F rest α p s o :=
-  ⟨by simp [h1], by simp [h2], by simp [h3], by simp [h4], by simp [h5], by simp [h6], by simp [h7, lookup], by simp [h8]⟩
+    (h4 : o.lenders = []) (h5 : o.opened = false) (h6 : o.tag = none) (h7 : o.slots = []) (h8 : o.asked = false)
+    (h9 : o.boxed = none := by rfl) {rest s} : ObjOk H F rest α p s o :=
+  ⟨by simp [h1], by simp [h2], by simp [h3], by simp [h4], by simp [h5], by simp [h6], by simp [h7, lookup], by simp [h8], by simp [h9]⟩
 
 /-- An object private to the callers with fields lent has no name here. -/
 theorem Sat.nameless (h : Sat P H F top W gv α e p) {a c} (hp : W.priv a) (hc : H a = some c) (hne : F a ≠ c.fields) :
@@ -165,15 +165,21 @@ theorem know_ok (h : Sat P H F top W gv α e p) {s sl} (hs : s < p.objs.length)
     by_cases e : t = s
     · subst e; rw [p.get_setObj_same hs]
       exact ⟨ok.imm, ok.pers, ok.outer, hl, ok.opened, fun h1 => ok.tag (hal t h1),
-        fun h1 i w hw => by simpa using hsl (hal t h1) i w hw, ok.asked⟩
+        fun h1 i w hw => by simpa using hsl (hal t h1) i w hw, ok.asked, fun h1 => ok.boxed (hal t h1)⟩
     · rw [p.get_setObj_ne e]
       exact ok.ghost rfl rfl rfl rfl rfl (hal t) (by simp) (fun _ h => h) hl ok.opened
 
-/-- What has been asked whether it is shared is an object. -/
-theorem asked_ok (h : Sat P H F top W gv α e p) {s a} (hs : s < p.objs.length) (ha : α s = .ptr a) :
-    Sat P H F top W gv α e (p.setObj s { p.get s with asked := true }) := by
-  have hal : ∀ t, Alive (p.setObj s { p.get s with asked := true }) t → Alive p t := fun t =>
-    alive_setObj (o := { p.get s with asked := true }) (fun h1 => .base (by simpa [Obj.base] using h1))
+/-- What is said of the object `s` besides: that it's an object, or a number's cell. -/
+theorem said_ok (h : Sat P H F top W gv α e p) {s o'} (hs : s < p.objs.length)
+    (h1 : o' = { p.get s with asked := o'.asked, boxed := o'.boxed })
+    (h2 : o'.asked = true → ∃ a, α s = .ptr a)
+    (h3 : Alive p s → ∀ k, o'.boxed = some k → ∃ a c, α s = .ptr a ∧ H a = some c ∧ c.tag = (0, k) ∧ c.fields = []) :
+    Sat P H F top W gv α e (p.setObj s o') := by
+  generalize o'.asked = b1 at h1 h2
+  generalize o'.boxed = b2 at h1 h3
+  subst h1
+  have hal : ∀ t, Alive (p.setObj s { p.get s with asked := b1, boxed := b2 }) t → Alive p t := fun t =>
+    alive_setObj (o := { p.get s with asked := b1, boxed := b2 }) (fun h1 => .base (by simpa [Obj.base] using h1))
       (fun l h1 h2 => .lent h1 h2)
   refine ⟨h.inv.congr fun b => by rw [held_setObj_own (by rfl)], ?_, by simpa using h.env, ?_, h.const,
     fun b hb => ?_⟩
@@ -188,15 +194,25 @@ theorem asked_ok (h : Sat P H F top W gv α e p) {s a} (hs : s < p.objs.length) 
   · intro t ht
     simp only [St.len_setObj] at ht
     have ok := h.objs t ht
-    have hl : ∀ l, l ∈ (p.get t).lenders → l < (p.setObj s { p.get s with asked := true }).objs.length ∧
-        (Alive (p.setObj s { p.get s with asked := true }) l → ∀ a, α t = .ptr a → Kept H F W.rest α l a) := fun l hl => by
+    have hl : ∀ l, l ∈ (p.get t).lenders → l < (p.setObj s { p.get s with asked := b1, boxed := b2 }).objs.length ∧
+        (Alive (p.setObj s { p.get s with asked := b1, boxed := b2 }) l → ∀ a, α t = .ptr a → Kept H F W.rest α l a) := fun l hl => by
       obtain ⟨h2, h3⟩ := ok.lend l hl; exact ⟨by simpa using h2, fun h4 => h3 (hal l h4)⟩
     by_cases e : t = s
     · subst e; rw [p.get_setObj_same hs]
       exact ⟨ok.imm, ok.pers, ok.outer, hl, ok.opened, fun h1 => ok.tag (hal t h1),
-        fun h1 i w hw => by simpa using ok.slot (hal t h1) i w hw, fun _ => ⟨a, ha⟩⟩
+        fun h1 i w hw => by simpa using ok.slot (hal t h1) i w hw, h2, fun h1 => h3 (hal t h1)⟩
     · rw [p.get_setObj_ne e]
       exact ok.ghost rfl rfl rfl rfl rfl (hal t) (by simp) (fun _ h => h) hl ok.opened
+
+/-- What has been asked whether it is shared is an object. -/
+theorem asked_ok (h : Sat P H F top W gv α e p) {s a} (hs : s < p.objs.length) (ha : α s = .ptr a) :
+    Sat P H F top W gv α e (p.setObj s { p.get s with asked := true }) :=
+  said_ok h hs rfl (fun _ => ⟨a, ha⟩) fun hal => (h.objs s hs).boxed hal
+
+/-- What a number was read from is its cell. -/
+theorem boxed_ok (h : Sat P H F top W gv α e p) {s a c k} (hs : s < p.objs.length) (ha : α s = .ptr a) (hc : H a = some c)
+    (ht : c.tag = (0, k) ∧ c.fields = []) : Sat P H F top W gv α e (p.setObj s { p.get s with boxed := some k }) :=
+  said_ok h hs rfl (h.objs s hs).asked fun _ _ hk => by cases hk; exact ⟨a, c, ha, hc, ht⟩
 
 /-- A field of an opened object is lent: its reference is taken from the object. -/
 theorem lend_ok (h : Sat P H F top W gv α e p) (hd : NoDeps p) {s a c i v} (hop : (p.get s).opened = true)
@@ -237,7 +253,7 @@ theorem lend_ok (h : Sat P H F top W gv α e p) (hd : NoDeps p) {s a c i v} (hop
         refine ⟨okS.imm, okS.pers, fun h7 b hb => (o3 b (okS.outer h7 b hb)).2, fun l hl => ?_,
           fun _ => ⟨by show 0 < (p.get t).own; omega, fun b hb => by rw [ha] at hb; cases hb; exact ⟨c, hc, hn, by simp⟩⟩,
           fun h7 => okS.tag (o5 t h7),
-          fun h7 j w hw => by simpa using okS.slot (o5 t h7) j w hw, okS.asked⟩
+          fun h7 j w hw => by simpa using okS.slot (o5 t h7) j w hw, okS.asked, fun h7 => okS.boxed (o5 t h7)⟩
         obtain ⟨h7, h9⟩ := okS.lend l hl
         refine ⟨by simpa using h7, fun h8 b hb => ?_⟩
         rw [ha] at hb; cases hb
@@ -291,9 +307,9 @@ theorem default_ok (h : Sat P H F top W gv α e p) {s o v} (hs : s < p.objs.leng
   refine push_zero h (v := v) (o := o) (by rcases ho with ⟨_, h1⟩ | h1 | h1 <;> simp [h1])
     (fun b hb e => absurd e (hvp b hb)) (fun b _ hb _ _ => hvp b hb) ?_
   rcases ho with ⟨h2, h1⟩ | h1 | h1 <;> subst h1
-  · exact ⟨by simp, fun _ b hb => by simp at hb; exact h2 b hb, by simp, by simp, by simp, by simp, by simp [lookup], by simp⟩
-  · exact ⟨by simp, by simp, fun _ b hb => by simp at hb; exact (hv b hb).1, by simp, by simp, by simp, by simp [lookup], by simp⟩
-  · refine ⟨by simp, by simp, by simp, fun l hl => ?_, by simp, by simp, by simp [lookup], by simp⟩
+  · exact ⟨by simp, fun _ b hb => by simp at hb; exact h2 b hb, by simp, by simp, by simp, by simp, by simp [lookup], by simp, by simp⟩
+  · exact ⟨by simp, by simp, fun _ b hb => by simp at hb; exact (hv b hb).1, by simp, by simp, by simp, by simp [lookup], by simp, by simp⟩
+  · refine ⟨by simp, by simp, by simp, fun l hl => ?_, by simp, by simp, by simp [lookup], by simp, by simp⟩
     simp at hl; subst hl
     exact ⟨by simp; omega, fun _ b hb => .inr (by simp at hb; exact (hv b hb).1)⟩
 
@@ -334,15 +350,15 @@ theorem elem_ok (h : Sat P H F top W gv α e p) (hd : NoDeps p) {s o a c v} (hs 
         rw [hc] at hx; cases hx
         exact h.inv.pers a c hc h3 b hmem
       rcases h2 with h2 | h2 <;> subst h2
-      · exact ⟨by simp, fun _ b hb => never b (by simpa using hb), by simp, by simp, by simp, by simp, by simp [lookup], by simp⟩
+      · exact ⟨by simp, fun _ b hb => never b (by simpa using hb), by simp, by simp, by simp, by simp, by simp [lookup], by simp, by simp⟩
       · exact ⟨by simp, by simp, fun _ b hb => ⟨b, .inr (never b (by simpa using hb)), .refl b⟩, by simp, by simp, by simp,
-          by simp [lookup], by simp⟩
+          by simp [lookup], by simp, by simp⟩
     · subst h3
-      refine ⟨by simp, by simp, fun _ b hb => ?_, by simp, by simp, by simp, by simp [lookup], by simp⟩
+      refine ⟨by simp, by simp, fun _ b hb => ?_, by simp, by simp, by simp, by simp [lookup], by simp, by simp⟩
       simp at hb; subst hb
       exact ((h.objs s hsl).outer h2 a ha).reach (.step (.refl a) (by rw [full h1]; exact hmem))
     · subst h2
-      refine ⟨by simp, by simp, by simp, fun l hl => ?_, by simp, by simp, by simp [lookup], by simp⟩
+      refine ⟨by simp, by simp, by simp, fun l hl => ?_, by simp, by simp, by simp [lookup], by simp, by simp⟩
       simp at hl; subst hl
       refine ⟨by simp; omega, fun _ b hb => ?_⟩
       simp at hb; subst hb

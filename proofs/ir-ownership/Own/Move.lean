@@ -73,7 +73,11 @@ theorem push_ok (h : Sat P H F top W gv α e p) {v o}
       have hαt : upd α p.objs.length v t = α t := upd_ne _ _ e
       have hal := fun (h : Alive (p.push o) t) => h.push hl htl
       rw [show (p.push o).get t = p.get t by rw [St.get_push]; simp [e]]
-      refine ⟨by rw [hαt]; exact ok.imm, ?_, ?_, ?_, ?_, ?_, ?_, by rw [hαt]; exact ok.asked⟩
+      refine ⟨by rw [hαt]; exact ok.imm, ?_, ?_, ?_, ?_, ?_, ?_, by rw [hαt]; exact ok.asked, ?_⟩
+      rotate_right
+      · rw [hαt]; intro h1 k h2
+        obtain ⟨a, c, h3, h4, h5⟩ := ok.boxed (hal h1) k h2
+        exact ⟨a, c, h3, hH a c h4, h5⟩
       · rw [hαt]; intro h1 a ha; obtain ⟨c, hc, h0⟩ := ok.pers h1 a ha; exact ⟨c, hH a c hc, h0⟩
       · rw [hαt]; intro h1 a ha; exact hout a (ok.outer h1 a ha)
       · rw [hαt]; intro l h1
@@ -139,7 +143,7 @@ theorem move_ok (h : Sat P H F top W gv α e p) (hflag : NoFlags p) {L : Nat →
     intro t ht
     have ok := h.objs t (by omega)
     refine ok.ghost (by rw [(hobj t).1]) (by rw [(hobj t).1]) (by rw [(hobj t).1]) (by rw [(hobj t).1])
-      (by rw [(hobj t).1]) (hal t) (by omega) (fun _ h => h) ?_ ?_ (by rw [(hobj t).1])
+      (by rw [(hobj t).1]) (hal t) (by omega) (fun _ h => h) ?_ ?_ (by rw [(hobj t).1]; exact ⟨rfl, rfl⟩)
     · intro l hl; rw [(hobj t).1] at hl
       obtain ⟨h1, h2⟩ := ok.lend l hl; exact ⟨by omega, fun h3 => h2 (hal l h3)⟩
     · intro h1
@@ -180,7 +184,12 @@ theorem move_ok (h : Sat P H F top W gv α e p) (hflag : NoFlags p) {L : Nat →
     | gone => trivial
   · intro t ht
     have ok := ok0 t ht
-    refine ⟨ok.imm, ?_, fun h1 a ha => hrest a (ok.outer h1 a ha), ?_, ?_, ?_, ?_, ok.asked⟩
+    refine ⟨ok.imm, ?_, fun h1 a ha => hrest a (ok.outer h1 a ha), ?_, ?_, ?_, ?_, ok.asked, ?_⟩
+    rotate_right
+    · intro h1 k h2
+      obtain ⟨a, c, ha, hc, h3, h5⟩ := ok.boxed h1 k h2
+      obtain ⟨_, d, hd, h4, h6, _⟩ := keep a (hprot t h1 a ha) c hc
+      exact ⟨a, d, ha, hd, h4.trans h3, h6.trans h5⟩
     · intro h1 a ha
       obtain ⟨c, hc, h0⟩ := ok.pers h1 a ha
       obtain ⟨_, d, hd, _, _, h3⟩ := keep a ⟨a, .inr ⟨c, hc, h0⟩, .refl a⟩ c hc
@@ -277,7 +286,11 @@ theorem others_ok (h : Sat P H F top W gv α e p) (hd : NoDeps p) {s a o' X} {x 
   · intro t hts ht
     have ok := h.objs t ht
     have far := fun (h2 : Alive (p.setObj s o') t) b hb => h.far hd hop ha (hal t h2) hts (b := b) hb
-    refine ⟨ok.imm, ?_, fun h2 b hb => (hout b (ok.outer h2 b hb)).2, ?_, ?_, ?_, ?_, ok.asked⟩
+    refine ⟨ok.imm, ?_, fun h2 b hb => (hout b (ok.outer h2 b hb)).2, ?_, ?_, ?_, ?_, ok.asked, ?_⟩
+    rotate_right
+    · intro h2 k h3
+      obtain ⟨b, d, hb, hd', h4⟩ := ok.boxed (hal t h2) k h3
+      exact ⟨b, d, hb, by rw [Heap.set_ne _ _ (far h2 b hb).1]; exact hd', h4⟩
     · intro h2 b hb
       obtain ⟨y, hy, h0⟩ := ok.pers h2 b hb
       have : b ≠ a := fun e => by subst e; rw [hc] at hy; cases hy; omega
@@ -314,7 +327,7 @@ theorem change_ok (h : Sat P H F top W gv α e p) (hd : NoDeps p) (hflag : NoFla
     (h4 : o'.persistent = (p.get s).persistent) (h5 : o'.outer = (p.get s).outer)
     (h6 : o'.lenders = (p.get s).lenders) (htag : ∀ t, o'.tag = some t → c'.tag = t)
     (hslot : ∀ i w, lookup i o'.slots = some w → ∃ v, c'.fields[i]? = some v ∧ VRel H α p.objs.length w v ∧
-      ∀ t, w ≠ .flag t) :
+      ∀ t, w ≠ .flag t) (hbox : ∀ k, o'.boxed = some k → c'.tag = (0, k) ∧ c'.fields = []) :
     ∃ F', Sat P (H.set a (some c')) F' top W gv α e (p.setObj s o') ∧ Adv W H F (H.set a (some c')) F' := by
   have hs := h.opened_lt hop
   obtain ⟨d, hd', hn, hF, hown, hz, hr, hheld, hg⟩ := h.opened_one hop ha
@@ -344,7 +357,7 @@ theorem change_ok (h : Sat P H F top W gv α e p) (hd : NoDeps p) (hflag : NoFla
     · subst e
       rw [p.get_setObj_same hs]
       refine ⟨fun h7 => ?_, fun h7 b hb => ?_, fun h7 b hb => ?_, fun l hl => ?_, fun _ => ?_, fun _ _ k hk => ?_,
-        fun _ i w hw => ?_, fun _ => ⟨a, ha⟩⟩
+        fun _ i w hw => ?_, fun _ => ⟨a, ha⟩, fun _ k h7 => ⟨a, c', ha, by simp, hbox k h7⟩⟩
       · rw [h3] at h7; obtain ⟨n, hn', _⟩ := okS.imm h7; rw [ha] at hn'; cases hn'
       · rw [h4] at h7; obtain ⟨x, hx, h0⟩ := okS.pers h7 b hb
         rw [ha] at hb; cases hb; rw [hc] at hx; cases hx; omega
@@ -423,7 +436,7 @@ theorem free_ok (h : Sat P H F top W gv α e p) (hd : NoDeps p) (hflag : NoFlags
         | base h1 => rw [p.get_setObj_same hs] at h1; simp [Obj.base] at h1
         | lent h1 _ => rw [p.get_setObj_same hs] at h1; simp at h1
       exact ⟨fun h1 => by simp at h1, fun h1 => by simp at h1, fun h1 => by simp at h1, fun l h1 => by simp at h1,
-        fun h1 => by simp at h1, fun h1 => absurd h1 dead, fun h1 => absurd h1 dead, fun h1 => by simp at h1⟩
+        fun h1 => by simp at h1, fun h1 => absurd h1 dead, fun h1 => absurd h1 dead, fun h1 => by simp at h1, fun h1 => absurd h1 dead⟩
     · rw [p.get_setObj_ne e]; exact o2 t e ht
   · intro b hb
     obtain ⟨h7, h8, ⟨x, hx, h0⟩, h9, h10⟩ := h.priv b hb

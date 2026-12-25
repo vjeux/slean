@@ -1,11 +1,16 @@
 import Own.Body
 
-/-! # A loop's state in registers: whether a function with a copy of its loop does what it did
+/-! # Whether a changed function does what it did
 
-The new code has, for a state the function is in when it calls itself last, a copy of its own code: a join point
-whose parameters are the cells it holds alone and what is in them. There a known field is not read, a cell known to
-be the function's alone is not asked whether it is, a count taken and given back is left out, and a store waits
-until something else could see it. -/
+Both codes are read side by side, each as far as the next thing that both have to do: a call, an object made, a store, an end. What one
+does alone changes nothing that could be seen: it asks what is known, it reads a field that is known, it names a number, it counts what
+nothing counts; a count that is taken and given back is left out, or taken later (it is due until then); a store waits until something
+else could see it. Where nothing is due and nothing waits, both heaps are the same.
+
+The new code may also have, for a state the function is in when it calls itself last, a copy of its own code: a join point whose
+parameters are the cells it holds alone and what is in them.
+
+Where both jump to a block that others jump to as well, the two are compared from there on once, for a state that tells of all of them. -/
 
 namespace Own
 
@@ -41,6 +46,16 @@ def takeDue (s k : Nat) : List (Nat × Nat) → Option (List (Nat × Nat))
 /-- An object that is a number after all, or persistent: nothing counts it. -/
 def uncounted (p : St) (s : Nat) : Bool := (p.get s).immediate || (p.get s).persistent
 
+/-- An unknown number that `x` holds gets a name. -/
+def nameIt (p : St) (x : Nat) : St :=
+  if lookup x p.env == some (.imm none) then (p.push { immediate := true }).bind x (.ref p.objs.length) else p
+
+/-- The number that the value `w` is, where it's known. -/
+def numOf (p : St) : Val → Option Nat
+  | .imm k => k
+  | .ref r => if (p.get r).immediate then (match (p.get r).tag with | some (n, 0) => some n | _ => none) else none
+  | _ => none
+
 /-- What a variable's number says of its type: two that hold one value hold the same bits when it agrees. -/
 def ty (x : Nat) : Nat := x % 16
 
@@ -48,13 +63,24 @@ namespace Two
 
 def named (t : Two) (k : Key) (u : Nat) : Bool := t.names.contains (k, u)
 
+/-- Whether what `k` says is object `r`: what a variable of the old code holds is known by its own name, too. -/
+def isRef (t : Two) (r : Nat) : Key → Bool
+  | .obj s => s == r
+  | .old x => lookup x t.p.env == some (.ref r)
+  | .num _ => false
+
+/-- Whether what `k` says is the number `n`. -/
+def isNum (t : Two) (n : Nat) : Key → Bool
+  | .num m => m == n
+  | .obj s => numOf t.p (.ref s) == some n
+  | .old x => (lookup x t.p.env).any fun w => numOf t.p w == some n
+
+/-- Whether the new code's `u` holds the number `n`. -/
+def numIs (t : Two) (u n : Nat) : Bool := t.names.any fun (k, v) => v == u && t.isNum n k
+
 /-- Whether `u` holds the value `w` says. -/
-def valIs (t : Two) (u : Nat) : Val → Bool
-  | .ref s => t.named (.obj s) u || (match (t.p.get s).immediate, (t.p.get s).tag with
-    | true, some (n, 0) => t.named (.num n) u
-    | _, _ => false)
-  | .imm (some n) => t.named (.num n) u
-  | _ => false
+def valIs (t : Two) (u : Nat) (w : Val) : Bool :=
+  (match w with | .ref r => t.names.any fun (k, v) => v == u && t.isRef r k | _ => false) || (numOf t.p w).any (t.numIs u)
 
 /-- Whether the new code's `u` holds what the old one's `x` does. -/
 def isIt (t : Two) (x u : Nat) : Bool :=
@@ -92,6 +118,25 @@ def bindOld (t : Two) (x : Nat) : Two := { t with names := t.names.filter (·.1 
 def bindBoth (t : Two) (x : Nat) (w : Val) (u : Nat) : Two :=
   (t.bindOld x).bindNew u (match w with | .ref s => .obj s | .imm (some n) => .num n | _ => .old x)
 
+/-- The old `x` is bound to what `y` holds. -/
+def renameOld (t : Two) (x y : Nat) : Two :=
+  let more := t.names.filterMap fun (k, u) => if k == .old y then some (Key.old x, u) else none
+  { t with p := (match lookup y t.p.env with | some w => t.p.bind x w | none => t.p), names := more ++ t.names.filter (·.1 != .old x) }
+
+/-- The number that the old `y` holds has a name: what a `case` finds out of one variable, it says of all that hold it. -/
+def nameOld (t : Two) (y : Nat) : Two := { t with p := nameIt t.p y }
+
+/-- The new `v` is bound to what `u` holds. -/
+def renameNew (t : Two) (v u : Nat) : Two :=
+  let more := t.names.filterMap fun (k, w) => if w == u then some (k, v) else none
+  { t with names := more ++ t.names.filter (·.2 != v) }
+
+/-- What the parameters `ps` of a block of the new code hold, given `zs`, beside what is known of others. -/
+def given (t : Two) (ps : List Param) (zs : List Arg) : List (Key × Nat) :=
+  ((ps.zip zs).map fun (p, z) => match z with
+    | .var z => t.names.filterMap fun (k, u) => if u == z && ty z == ty p.x then some (k, p.x) else none
+    | .erased => [(Key.num 0, p.x)]).flatten ++ t.names.filter fun (_, u) => !ps.any fun p => u == p.x
+
 /-- No object is counted less than the old code has it. -/
 def noDue (t : Two) : Bool := t.due.all fun (s, n) => n == 0 || uncounted t.p s
 
@@ -123,47 +168,29 @@ def takeRef (p : St) (r k : Nat) : R St := do
 
 /-! ## Steps of one code alone -/
 
-/-- What the function and its callees are: `cs`, the C functions it calls, which call no code of Lean's. -/
+/-- What the function and its callees are: `cs`, C functions it calls, which call no code of Lean's. -/
 structure Both where
   me : String
   sig : Sig
   sigs : List (String × Sig)
   cs : List String
+  /-- Functions of C's that look at no count and take none back. -/
+  blind : List String := []
   olds : List Block
   news : List Block
   /-- For each copy of the loop, the state it is for, its own parameters bound. -/
   loops : List (Nat × Two)
-
-/-- What the new code does alone, while the old is at `is`: a store that waited, a count that was due. -/
-def newOnly (s : Two) (is : List Instr) : List Instr → Option (R (Two × List Instr))
-  | .jdecl .. :: js => some (.ok (s, js))
-  | .inc v k :: js =>
-    match s.due.find? fun (r, m) => s.named (.obj r) v && k ≤ m && !uncounted s.p r with
-    | some (r, _) => some do
-      let some due := takeDue r k s.due | .error "less is due"
-      return (← { s with due }.after (← takeRef s.p r k), js)
-    | none =>
-      -- (what nothing counts)
-      if s.names.any fun (k, u) => u == v && (match k with
-        | .obj r => uncounted s.p r
-        | .num _ => true
-        | .old _ => false) then some (.ok (s, js)) else none
-  | .set v i z :: js =>
-    match s.wait.find? fun (r, i') => i' == i && s.named (.obj r) v && (lookup i (s.p.get r).slots).any (s.argVal · z) with
-    | some (r, _) => some (.ok ({ s with wait := s.wait.filter (· != (r, i)) }, js))
-    | none => none
-  | .vdecl v _ (.num k) :: js =>
-    match is with
-    | .vdecl x _ (.num k') :: _ => if k == k' && ty x == ty v && !s.names.any (fun (n, u) => n == .num k && ty u == ty v) then none
-      else some (.ok (s.bindNew v (.num k), js))
-    | _ => some (.ok (s.bindNew v (.num k), js))
-  | _ => none
+  /-- Pairs of blocks, one of each code, with a state that both are entered in, the parameters bound. -/
+  meets : List ((Nat × Nat) × Two)
 
 /-- Whether `d` is known to be a number or persistent. -/
 def neverCounted (p : St) (d : Arg) : Bool :=
   match p.arg d with
   | .ok w => fixed p w
   | .error _ => false
+
+/-- Whether both heaps are the same: nothing is due, and nothing waits. -/
+def sameHeap (s : Two) : Bool := s.noDue && s.wait.isEmpty
 
 /-- Whether the next instructions of both are one. -/
 def sameExpr (c : Both) (s : Two) : Expr → Expr → Bool
@@ -172,16 +199,18 @@ def sameExpr (c : Both) (s : Two) : Expr → Expr → Bool
     | some (.ref r) => !s.wait.contains (r, i)
     | _ => false)
   -- (what stands for an element is never counted: what waits for the object could not be told from that)
-  | .elem d x i, .elem d' x' i' => s.argIs d d' && s.isIt x x' && s.argIs i i' && neverCounted s.p d
+  | .elem d x i, .elem d' x' i' => s.argIs d d' && s.isIt x x' && s.argIs i i' && (neverCounted s.p d || sameHeap s)
   | .scalar k x, .scalar k' u => k == k' && s.isIt x u
   | .const f, .const f' => f == f'
   | .interp f, .interp f' => f == f'
-  | .call f ys, .call f' ys' => f == f' && s.argsAre ys ys' && c.cs.contains f && s.noDue &&
+  | .call f ys, .call f' ys' => f == f' && s.argsAre ys ys' && (sameHeap s || c.blind.contains f && s.wait.isEmpty ||
     -- (an object it left untouched would be opened again, whatever waited for it)
-    (findSig f c.sigs).all fun σ => σ.params.all fun p => !p.untouched
+    c.cs.contains f && s.noDue && (findSig f c.sigs).all fun σ => σ.params.all fun p => !p.untouched)
+  | .ap x ys, .ap u zs => s.isIt x u && s.argsAre ys zs && sameHeap s
   | .pap f ys, .pap f' ys' => f == f' && s.argsAre ys ys'
   | .leaf a, .leaf b => a == b
-  | .boxed x, .boxed u => s.isIt x u
+  | .boxed l k x, .boxed l' k' u => l == l' && k == k' && s.isIt x u
+  | .unbox l k x, .unbox l' k' u => l == l' && k == k' && s.isIt x u
   | .num n, .num n' => n == n'
   | .small x, .small u => s.isIt x u
   | .isShared x, .isShared u => s.isIt x u && s.noDue
@@ -192,7 +221,7 @@ def sameInstr (c : Both) (s : Two) : Instr → Instr → Bool
   | .set x i y, .set v i' z => i == i' && s.isIt x v && s.argIs y z
   | .setTag x k, .setTag v k' => k == k' && s.isIt x v
   | .sset x k y, .sset v k' z => k == k' && s.isIt x v && s.isIt y z
-  | .dec x k, .dec v k' => k == k' && s.isIt x v && s.noDue
+  | .dec x k, .dec v k' => k == k' && s.isIt x v
   | .del x, .del v => s.isIt x v
   | _, _ => false
 
@@ -220,11 +249,6 @@ def sameAlts : List Alt → List Alt → Bool
   | .default _ :: as, .default _ :: as' => sameAlts as as'
   | _, _ => false
 
-/-- Whether the new code asks the same of `x`. -/
-def sameCase (s : Two) (x : Nat) (as : List Alt) : List Instr → Term → Bool
-  | [], .case v as' => s.isIt x v && sameAlts as as'
-  | _, _ => false
-
 /-- The kind of the value `w`, and whether it is an object, when that is known. -/
 def kindOf (p : St) : Val → Option (Kind × Bool)
   | .imm (some n) => some ((n, 0), false)
@@ -237,6 +261,84 @@ def alternative (k : Kind) (isRef : Bool) (as : List Alt) : Option Body :=
   | some (.ctor k' r b) => if k' == k && r == isRef then some b else none
   | some (.default b) => some b
   | none => none
+
+/-- Whether the new code's `u` holds a number for certain. -/
+def numberNow (s : Two) (u : Nat) : Bool := s.names.any fun (k, v) => v == u && (match k with
+  | .num _ => true
+  | .obj r => (s.p.get r).immediate
+  | .old x => isNumber s.p x)
+
+/-- Whether nothing counts what the new code's `u` holds. -/
+def uncountedNow (s : Two) (u : Nat) : Bool := s.names.any fun (k, v) => v == u && (match k with
+  | .num _ => true
+  | .obj r => uncounted s.p r
+  | .old x => isNumber s.p x)
+
+/-- The kind of what the new code's `u` holds, and whether it is an object, when that is known. -/
+def kindNow (s : Two) (u : Nat) : Option (Kind × Bool) := s.names.findSome? fun (k, v) => if v == u then (match k with
+  | .num n => some ((n, 0), false)
+  | .obj r => kindOf s.p (.ref r)
+  | .old x => (lookup x s.p.env).bind (kindOf s.p)) else none
+
+/-- Whether the new code's `u` holds an object that is not shared for certain. -/
+def aloneNow (s : Two) (u : Nat) : Bool := s.names.any fun (k, v) => v == u && (match k with
+  | .obj r => (s.p.get r).opened && isObject (s.p.get r)
+  | _ => false)
+
+/-- What field `i` of the new code's `u` is known to hold, unless a store into it waits. -/
+def fieldNow (s : Two) (u i : Nat) : Option Val := s.names.findSome? fun (k, v) => if v == u then (match k with
+  | .obj r => if s.wait.contains (r, i) || !alive s.p r then none else lookup i (s.p.get r).slots
+  | _ => none) else none
+
+/-- Whether the old code asks the same of its value as the new one does of `v`. -/
+def asksSame (s : Two) : List Instr → Term → Nat → List Alt → Bool
+  | [], .case x as, v, as' => s.isIt x v && sameAlts as as'
+  | _, _, _, _ => false
+
+/-- Whether the new code asks the same of its value as the old one does of `x`. -/
+def askedSame (s : Two) (x : Nat) (as : List Alt) : List Instr → Term → Bool
+  | [], .case v as' => s.isIt x v && sameAlts as as'
+  | _, _ => false
+
+/-- What the new code does alone, while the old is at `is; t`: a store that waited, a count that was due, what is known. -/
+def newOnly (c : Both) (s : Two) (is : List Instr) (t : Term) : List Instr → Term → Option (R (Two × List Instr × Term))
+  | .jdecl .. :: js, u => some (.ok (s, js, u))
+  | .inc v k :: js, u =>
+    match s.due.find? fun (r, m) => s.named (.obj r) v && k ≤ m && !uncounted s.p r with
+    | some (r, _) => some do
+      let some due := takeDue r k s.due | .error "less is due"
+      return (← { s with due }.after (← takeRef s.p r k), js, u)
+    | none => if uncountedNow s v then some (.ok (s, js, u)) else none
+  | .dec v _ :: js, u => if uncountedNow s v then some (.ok (s, js, u)) else none
+  | .set v i z :: js, u =>
+    match s.wait.find? fun (r, i') => i' == i && s.named (.obj r) v && (lookup i (s.p.get r).slots).any (s.argVal · z) with
+    | some (r, _) => some (.ok ({ s with wait := s.wait.filter (· != (r, i)) }, js, u))
+    | none => none
+  | .vdecl v _ (.num k) :: js, u =>
+    match is with
+    | .vdecl x _ (.num k') :: _ => if k == k' && ty x == ty v && !s.names.any (fun (n, u) => n == .num k && ty u == ty v) then none
+      else some (.ok (s.bindNew v (.num k), js, u))
+    | _ => some (.ok (s.bindNew v (.num k), js, u))
+  | .vdecl v _ (.isShared w) :: js, u => if aloneNow s w then some (.ok (s.bindNew v (.num 0), js, u)) else none
+  | .vdecl v o (.proj i w) :: js, u =>
+    if heads c s is (.vdecl v o (.proj i w) :: js) then none else
+    match fieldNow s w i with
+    | some (.ref a) => if o then some (.ok (s.bindNew v (.obj a), js, u)) else none
+    | some (.imm (some n)) => some (.ok (s.bindNew v (.num n), js, u))
+    | _ => none
+  | .vdecl v _ (.small w) :: js, u | .vdecl v _ (.scalar 0 w) :: js, u =>
+    if numberNow s w then some (.ok (s.renameNew v w, js, u)) else none
+  | [], .jmp l zs => if (lookup l c.loops).isSome then none else some do
+      let some b := c.news.find? (·.j == l) | .error "no such block in the new code"
+      if zs.length ≠ b.params.length then .error "another number of arguments in the new code"
+      if ¬ (b.params.map (·.x)).Nodup then .error "a parameter twice in the new code"
+      .ok ({ s with names := s.given b.params zs }, b.body.is, b.body.tm)
+  | [], .case v as =>
+    if asksSame s is t v as then none else
+      match kindNow s v with
+      | some (k, isRef) => (alternative k isRef as).map fun b => .ok (s, b.is, b.tm)
+      | none => none
+  | _, _ => none
 
 /-- Whether both say the same value: what is there already isn't stored again. -/
 def sameVal : Val → Val → Bool
@@ -279,13 +381,18 @@ def oldOnly (c : Both) (s : Two) (js : List Instr) (u : Term) : List Instr → T
     match e with
     | .proj i y => match lookup y s.p.env with
       | some (.ref r) => match lookup i (s.p.get r).slots with
-        | some (.ref a) => if o && s.names.any (·.1 == .obj a) && !heads c s (.vdecl x o e :: is) js then some known else none
+        | some (.ref _) | some (.imm _) => if o && !heads c s (.vdecl x o e :: is) js then some known else none
         | _ => none
       | _ => none
     | .isShared y => match lookup y s.p.env with
-      | some (.ref r) => if (s.p.get r).opened && s.apart r && isObject (s.p.get r) then some known else none
+      | some (.ref r) => if (s.p.get r).opened && s.apart r && isObject (s.p.get r) then some known
+        -- (the old code has counted it, and the new one not yet: it's shared)
+        else if s.due.any (fun (t, n) => t == r && n != 0) && alive s.p r && isObject (s.p.get r) then
+          some (.ok ({ s with p := s.p.bind x (.imm (some 1)) }.bindOld x, is, t))
+        else none
       | _ => none
-    | .num k => if s.names.any (fun (n, u) => n == .num k && ty u == ty x) then some known else none
+    | .num _ => if heads c s (.vdecl x o e :: is) js then none else some known
+    | .small y | .scalar 0 y => if isNumber s.p y then some (.ok ((s.nameOld y).renameOld x y, is, t)) else none
     | _ => none
   | [], .jmp j ys => some do
     let some b := c.olds.find? (·.j == j) | .error "no such block"
@@ -299,11 +406,132 @@ def oldOnly (c : Both) (s : Two) (js : List Instr) (u : Term) : List Instr → T
     if ¬ (b.params.map (·.x)).Nodup then .error "a parameter twice"
     .ok ({ s with p := bindParams s.p b.params vs, names := more ++ kept }, b.body.is, b.body.tm)
   | [], .case x as =>
-    if sameCase s x as js u then none else
+    if askedSame s x as js u then none else
       match (lookup x s.p.env).bind (kindOf s.p) with
       | some (k, isRef) => (alternative k isRef as).map fun b => .ok (s, b.is, b.tm)
       | none => none
   | _, _ => none
+
+/-- What the new code does after a store that changes nothing: the object is the function's alone, and its field holds the value already. -/
+def stored (s : Two) : List Instr → Option (List Instr)
+  | .set v i z :: js => if s.names.any (fun (k, u) => u == v && (match k with
+      | .obj r => (s.p.get r).opened && (lookup i (s.p.get r).slots).any (s.argVal · z)
+      | _ => false)) then some js else none
+  | _ => none
+
+/-! ## A number's cell written again
+
+Where the old code gives the cell of a number up and makes another one, the new code asks whether anything else has it, and writes the
+number into it if nothing has. The old code may take the address again that it has just given back. -/
+
+/-- The old code's `x`, a number's cell that is there. -/
+def aBox (s : Two) (x : Nat) : Option Nat :=
+  match lookup x s.p.env with
+  | some (.ref r) => if (s.p.get r).boxed.isSome && alive s.p r then some r else none
+  | _ => none
+
+/-- An instruction that looks at no object, so that it may as well come before the release of `x`. -/
+def plain (c : Both) (p : St) (x : Nat) : Instr → Bool
+  | .vdecl z _ e => z != x && (match e with
+    | .num _ => true
+    | .small y | .scalar 0 y => isNumber p y
+    | .call f _ => c.blind.contains f && (findSig f c.sigs).any fun σ => σ.params.all (!·.obj) && !σ.ret
+    | _ => false)
+  | _ => false
+
+/-- `x` is released where the alternative begins. -/
+def releasing (x : Nat) : Alt → Alt
+  | .ctor k r b => .ctor k r (.mk (.dec x 1 :: b.is) b.tm)
+  | .default b => .default (.mk (.dec x 1 :: b.is) b.tm)
+
+/-- The old code with the release of a number's cell, which it begins with, one instruction later. -/
+def later (c : Both) (s : Two) : List Instr → Term → Option (List Instr × Term)
+  | .dec x 1 :: i :: is, t => if (aBox s x).isSome && plain c s.p x i then some (i :: .dec x 1 :: is, t) else none
+  | [.dec x 1], .case v as => if (aBox s x).isSome && isNumber s.p v then some ([], .case v (as.map (releasing x))) else none
+  | _, _ => none
+
+/-- The new code asks whether a number's cell is shared that the old one gives up here: which cell, and the variable for the answer. -/
+def asks (s : Two) : List Instr → List Instr → Option (Nat × Nat)
+  | .dec x 1 :: _, .vdecl v _ (.isShared x') :: _ => match aBox s x with
+    | some r => if s.isIt x x' && !(s.p.get r).opened && decide (0 < (s.p.get r).own) then some (r, v) else none
+    | none => none
+  | _, _ => none
+
+/-- The old code gives a cell up and makes another one for a number, and the new one writes the number into the cell, which is the
+function's alone. -/
+def rewritten (s : Two) : List Instr → List Instr → Option (R (Two × List Instr × List Instr))
+  | .dec x 1 :: .vdecl y o (.boxed l k v) :: is, .sset x' k' v' :: js => match lookup x s.p.env with
+    | some (.ref r) =>
+      if (s.p.get r).opened && (s.p.get r).boxed == some l && s.apart r && s.isIt x x' && k == k' && s.isIt v v' && o then some do
+        let s ← s.after (s.p.bind y (.ref r))
+        .ok ({ s with names := (.obj r, x') :: (s.bindOld y).names }, is, js)
+      else none
+    | _ => none
+  | _, _ => none
+
+/-- Whether an expression names `x`, for those that `plain` knows. -/
+def names (x : Nat) : Expr → Bool
+  | .num _ => false
+  | .small y | .scalar 0 y => y == x
+  | .call _ ys => ys.contains (.var x)
+  | _ => true
+
+/-- The old code makes a cell for a number, reads it back and gives the cell up, and the new one makes none. The making of the cell
+comes one instruction later, the number read back is the one that's there, and a cell given up as soon as it's made is gone: whatever
+names it later is refused. -/
+def unneeded (c : Both) (s : Two) : List Instr → Option (Two × List Instr)
+  | .vdecl x o (.boxed l k v) :: i :: is =>
+    if !(o && x != v && isNumber s.p v) then none else
+    match i with
+    | .dec y 1 => if y == x then some ({ s with p := s.p.bind x .gone }.bindOld x, is) else none
+    | .vdecl z o' e =>
+      if !(z != x && z != v) then none else
+      if e == .unbox l k x then some ((s.nameOld v).renameOld z v, .vdecl x o (.boxed l k v) :: is)
+      else if plain c s.p x (.vdecl z o' e) && !names x e then some (s, .vdecl z o' e :: .vdecl x o (.boxed l k v) :: is) else none
+    | _ => none
+  | _ => none
+
+/-! ## Where both jump -/
+
+/-- Whether the new code's `u` holds what `k` says of a state whose object `t` is `s`'s object `m[t]`. -/
+def holds (s : Two) (m : List Nat) (u : Nat) : Key → Bool
+  | .old x => s.named (.old x) u || (lookup x s.p.env).any (s.valIs u)
+  | .obj t => (m[t]?).any fun r => s.valIs u (.ref r)
+  | .num n => s.numIs u n
+
+/-- The references that are due, of objects that are counted. -/
+def dues (s : Two) : List (Nat × Nat) := s.due.filter fun d => d.2 != 0 && !uncounted s.p d.1
+
+/-- Whether state `s` is one state `e` tells of, whose object `t` is `s`'s object `m[t]`. -/
+def told (e s : Two) (m : List Nat) : Bool :=
+  entails s.p e.p m && (e.names.all fun (k, u) => holds s m u k) &&
+  (s.wait.all fun (r, i) => e.wait.any fun (t, i') => i' == i && m[t]? == some r) &&
+  (e.due.all fun d => decide (d.1 < m.length)) && (e.due.map fun d => (m.getD d.1 0, d.2)).isPerm (dues s)
+
+/-- A guess at that `m`: what a variable of the new code holds leads to an object, too, and what waits, and what is due. -/
+def guessTwo (e s : Two) : List Nat :=
+  guess s.p e.p <| (e.names.filterMap fun (k, u) => match k with
+      | .obj t => (s.names.findSome? fun (k', u') => if u' == u then (match k' with
+        | .obj r => some r
+        | .old x => (lookup x s.p.env).bind fun | .ref r => some r | _ => none
+        | .num _ => none) else none).map fun r => (.ref r, .ref t)
+      | _ => none) ++
+    ((dues s).zip e.due).map fun d => (.ref d.1.1, .ref d.2.1)
+
+/-- Whether both jump, to a pair of blocks that is compared from a state that tells of this one. -/
+def met (c : Both) (s : Two) : List Instr → Term → List Instr → Term → Bool
+  | [], .jmp j ys, [], .jmp l zs => match newOnly c s [] (.jmp j ys) [] (.jmp l zs) with
+    | some (.ok (s, js, u)) => match oldOnly c s js u [] (.jmp j ys) with
+      | some (.ok (s, _, _)) => c.meets.any fun (k, e) => k == (j, l) && told e s (guessTwo e s)
+      | _ => false
+    | _ => false
+  | _, _, _, _ => false
+
+/-- Whether the new code has got to a jump before the old one: it waits there. -/
+def early : List Instr → Term → List Instr → Term → Bool
+  | [], .jmp .., [], .jmp .. => false
+  | _, _, [], .jmp .. => true
+  | _, _, _, _ => false
 
 /-! ## Entering a copy of the loop -/
 
@@ -318,7 +546,7 @@ def fitV (q : St) : Nat → Two → Val → Val → R (Two × Val)
       .ok ({ s with p := s.p.push { own := 1, outer := true, immediate := true, tag := some (k, 0) } }, .ref s.p.objs.length)
     | .ref a =>
       let o := s.p.get a
-      let names := (s.names.filterMap fun (k, u) => if k == .obj a then some (Key.obj s.p.objs.length, u) else none) ++ s.names
+      let names := (s.names.filterMap fun (k, u) => if s.isRef a k then some (Key.obj s.p.objs.length, u) else none) ++ s.names
       if uncounted s.p a then
         .ok ({ s with p := s.p.push { o with own := 1, outer := true }, names }, .ref s.p.objs.length)
       else if !o.opened then
@@ -354,8 +582,8 @@ def fitAll (q : St) : Two → List Param → List Val → R (Two × List Val)
   | s, _, _ => .ok (s, [])
 
 /-- An object is not given where the callee has a number. -/
-def numbersFor : List Param → List Val → Bool
-  | p :: ps, w :: ws => (p.obj || (match w with | .imm _ | .flag _ => true | _ => false)) && numbersFor ps ws
+def numbersFor (q : St) : List Param → List Val → Bool
+  | p :: ps, w :: ws => (p.obj || (match w with | .imm _ | .flag _ => true | .ref r => (q.get r).immediate | _ => false)) && numbersFor q ps ws
   | [], [] => true
   | _, _ => false
 
@@ -381,7 +609,7 @@ def loopTo (c : Both) (s : Two) (l : Nat) (ys zs : List Arg) : R Unit :=
       let vs ← args s.p ys
       let (s', ws) ← fitAll e.p s c.sig.params vs
       let p := bindParams { s'.p with env := [] } c.sig.params ws
-      if numbersFor c.sig.params vs = true ∧ entails p e.p (guess p e.p) = true ∧ stands c e s s' (guess p e.p) b ys zs = true ∧
+      if numbersFor s.p c.sig.params vs = true ∧ entails p e.p (guess p e.p) = true ∧ stands c e s s' (guess p e.p) b ys zs = true ∧
           expected e s (guess p e.p) = true then .ok ()
       else .error "not in the loop's state"
     else .error "references are due at a jump, or it gives another number of arguments"
@@ -390,8 +618,7 @@ def loopTo (c : Both) (s : Two) (l : Nat) (ys zs : List Arg) : R Unit :=
 /-! ## Both together -/
 
 /-- A number that an object's field may hold gets a name: what it is may be asked of the field later. -/
-def nameNumber (p : St) (x : Nat) : St :=
-  if ty x == 0 && lookup x p.env == some (.imm none) then (p.push { own := 1, outer := true }).bind x (.ref p.objs.length) else p
+def nameNumber (p : St) (x : Nat) : St := if ty x == 0 then nameIt p x else p
 
 /-- A step of both. -/
 def sameStep (c : Both) (s : Two) (i j : Instr) : R Two := do
@@ -409,7 +636,10 @@ def sameStep (c : Both) (s : Two) (i j : Instr) : R Two := do
   | .setTag x _, _ | .sset x _ _, _ =>
     if !s.apart (← own1 s.p x) then .error "a store into an object that something else may hold"
     s.after (← step c.sigs findSig s.p i)
-  | .dec .., _ => s.after (← step c.sigs findSig s.p i)
+  | .dec .., _ =>
+    let q ← step c.sigs findSig s.p i
+    if !s.due.all fun (r, n) => n == 0 || alive q r then .error "a count is due of what may have been freed"
+    s.after q
   | .del x, _ =>
     let q ← step c.sigs findSig s.p i
     match lookup x s.p.env with
@@ -419,33 +649,37 @@ def sameStep (c : Both) (s : Two) (i j : Instr) : R Two := do
     | _ => s.after q
   | _, _ => .error "no such step"
 
-/-- The function calls itself last: what it gives, and whether it returns what the call returns. -/
-def selfCall (c : Both) : List Instr → Term → Option (Bool × List Arg)
-  | [.vdecl x o (.call f ys)], .ret (.var x') => if f = c.me then some (x' == x && o == c.sig.ret, ys) else none
-  | _, _ => none
-
-/-- The old code calls itself last, with `ys`, and the new one goes back to a copy of the loop, or calls itself too. -/
-def lastCall (c : Both) (s : Two) (ys : List Arg) : List Instr → Term → R Unit
-  | [], .jmp l zs => loopTo c s l ys zs
-  | [.vdecl v o (.call f zs)], .ret (.var v') =>
-    if f = c.me ∧ o = c.sig.ret ∧ v' = v ∧ s.argsAre ys zs = true ∧ s.noDue = true ∧ s.wait = [] then do
-      let _ ← call s.p c.sig ys
-      .ok ()
-    else .error "another call"
-  | _, _ => .error "another end"
+/-- The old code calls itself last, and the new one jumps: where to, what the call gives, and what the jump does. -/
+def loopCall (c : Both) : List Instr → Term → List Instr → Term → Option (Nat × List Arg × List Arg)
+  | [.vdecl x o (.call f ys)], .ret (.var x'), [], .jmp l zs => if f = c.me ∧ x' = x ∧ o = c.sig.ret then some (l, ys, zs) else none
+  | _, _, _, _ => none
 
 mutual
 /-- Whether the old code `is; t` and the new one `js; u` do the same from `s` on. -/
 def both (c : Both) : Nat → Two → List Instr → Term → List Instr → Term → R Unit
   | 0, _, _, _, _, _ => .error "too long"
   | n + 1, s, is, t, js, u =>
-    match newOnly s is js with
-    | some r => do let (s, js) ← r; both c n s is t js u
+    if met c s is t js u then .ok () else
+    match (if early is t js u then oldOnly c s js u is t else none) with
+    | some r => do let (s, is, t) ← r; both c n s is t js u
+    | none => match newOnly c s is t js u with
+    | some r => do let (s, js, u) ← r; both c n s is t js u
     | none => match oldOnly c s js u is t with
       | some r => do let (s, is, t) ← r; both c n s is t js u
-      | none => match selfCall c is t with
-        | some (true, ys) => lastCall c s ys js u
-        | some (false, _) => .error "the call of itself is not last"
+      | none => match loopCall c is t js u with
+        | some (l, ys, zs) => loopTo c s l ys zs
+        | none => match rewritten s is js with
+        | some r => do let (s, is, js) ← r; both c n s is t js u
+        | none => match asks s is js with
+        | some (r, v) => do
+          both c n ((← s.after (openObj s.p r)).bindNew v (.num 0)) is t js.tail u
+          both c n (s.bindNew v (.num 1)) is t js.tail u
+        | none => match (if heads c s is js then none else later c s is t) with
+        | some (is, t) => both c n s is t js u
+        | none => match (if heads c s is js then none else stored s js) with
+        | some js => both c n s is t js u
+        | none => match (if heads c s is js then none else unneeded c s is) with
+        | some (s, is) => both c n s is t js u
         | none => match is, js with
           | i :: is, j :: js => do both c n (← sameStep c s i j) is t js u
           | [], [] => (match t, u with
@@ -479,26 +713,51 @@ def namesOf : List Param → St → List (Key × Nat)
 /-- No opened object is said to keep another alive. -/
 def quiet (p : St) : Bool := p.objs.all fun o => o.lenders.all fun l => !(p.get l).opened
 
+/-- How far the check goes from a function's start, or from that of a copy of its loop, or of a pair of blocks: so many steps. -/
+def reach : Nat := 100000
+
 /-- From each state the copies of the loop are for, the copy does what the function does. -/
 def loopsOk (c : Both) (old : Fn) : List (Nat × Two) → R Unit
   | [] => .ok ()
   | (l, s) :: loops => do
     let some b := c.news.find? (·.j == l) | .error "no such block"
     if ¬ ((b.params.map (·.x)).Nodup ∧ s.due = [] ∧ s.ok = true ∧ quiet s.p = true) then .error "no state to be in at a jump" else
-    both c 100000 s old.body.is old.body.tm b.body.is b.body.tm
+    both c reach s old.body.is old.body.tm b.body.is b.body.tm
     loopsOk c old loops
 
-def bothFor (me : String) (cs : List String) (old new : Fn) (loops : List (Nat × Two)) : Both :=
-  { me, sig := old.sig, sigs := old.callees, cs, olds := blocksB old.body, news := blocksB new.body, loops }
+/-- From each state that both jump in to a pair of blocks, the two blocks do the same. -/
+def meetsOk (c : Both) : List ((Nat × Nat) × Two) → R Unit
+  | [] => .ok ()
+  | ((j, l), s) :: meets => do
+    let some b := c.olds.find? (·.j == j) | .error "no such block"
+    let some b' := c.news.find? (·.j == l) | .error "no such block in the new code"
+    if ¬ (s.ok = true ∧ quiet s.p = true) then .error "no state to be in at a jump" else
+    both c reach s b.body.is b.body.tm b'.body.is b'.body.tm
+    meetsOk c meets
 
-/-- Whether `new` does what `old`, function `me`, does, `loops` being the states its copies of the loop are for. -/
-def sameLoops (me : String) (cs : List String) (old new : Fn) (loops : List (Nat × Two)) : R Unit := do
+/-- `cs`: functions of C's that call no code of Lean's; `blind`: those that look at no count and take none back. -/
+structure Granted where
+  cs : List String := []
+  blind : List String := []
+
+/-- The places where the check starts again: what `Both.loops` and `Both.meets` say. -/
+structure Places where
+  loops : List (Nat × Two) := []
+  meets : List ((Nat × Nat) × Two) := []
+
+def bothFor (me : String) (gr : Granted) (old new : Fn) (pl : Places) : Both :=
+  { me, sig := old.sig, sigs := old.callees, cs := gr.cs, blind := gr.blind, olds := blocksB old.body, news := blocksB new.body,
+    loops := pl.loops, meets := pl.meets }
+
+/-- Whether `new` does what `old`, function `me`, does. -/
+def sameCode (me : String) (gr : Granted) (old new : Fn) (pl : Places) : R Unit := do
   if ¬ (new.sig = old.sig ∧ (old.sig.params.map (·.x)).Nodup) then .error "another signature" else
   distinct (blocksB old.body)
   distinct (blocksB new.body)
   let p := start {} old.sig.params
   if ¬ (quiet p = true) then .error "no state to start in" else
-  both (bothFor me cs old new loops) 100000 { p, names := namesOf old.sig.params p } old.body.is old.body.tm new.body.is new.body.tm
-  loopsOk (bothFor me cs old new loops) old loops
+  both (bothFor me gr old new pl) reach { p, names := namesOf old.sig.params p } old.body.is old.body.tm new.body.is new.body.tm
+  loopsOk (bothFor me gr old new pl) old pl.loops
+  meetsOk (bothFor me gr old new pl) pl.meets
 
 end Own

@@ -55,6 +55,227 @@ theorem takeRef_ok {p q : St} {r k} (h : Sat P H F top W [] α e p) (hq : takeRe
     exact ⟨c, hc, fun h0 => ⟨F1, i2 a c ha hc h0⟩, fun h0 => ⟨F1, (i3 a c ha hc h0).1⟩⟩
   · cases hq
 
+/-! ## Numbers with a name -/
+
+/-- A number with a name of its own. -/
+theorem push_number {p : St} (h : Sat P H F top W [] α e p) {v} (hv : isPtr v = false) :
+    Sat P H F top W [] (upd α p.objs.length v) e (p.push { immediate := true }) := by
+  have hv' : ∀ a, v ≠ .ptr a := fun a e => by rw [e] at hv; cases hv
+  refine push_zero h rfl (fun a _ e => absurd e (hv' a)) (fun a _ _ _ _ => hv' a) ⟨fun _ => ?_, by simp, by simp, by simp, by simp, by simp,
+    fun _ i w hw => by simp [lookup] at hw, by simp, by simp⟩
+  cases v with
+  | imm n => exact ⟨n, by simp, by simp⟩
+  | ptr a => cases hv
+
+theorem nameIt_ok {p : St} (h : Sat P H F top W [] α e p) (x) : ∃ α', Sat P H F top W [] α' e (nameIt p x) ∧
+    Grows α p α' (nameIt p x) ∧ ∀ r, r < p.objs.length → (nameIt p x).get r = p.get r := by
+  unfold nameIt
+  split
+  · rename_i hc
+    simp only [beq_iff_eq] at hc
+    have hv : isPtr (e x) = false := h.env x _ hc
+    have h1 := push_number h hv
+    refine ⟨_, rebind h1 (x := x) (w := .ref p.objs.length) ⟨by simp, by simp⟩, ⟨by simp, fun r hr => upd_ne _ _ (by omega)⟩, fun r hr => ?_⟩
+    simp [St.get_push, Nat.ne_of_lt hr]
+  · exact ⟨α, h, .refl .., fun _ _ => rfl⟩
+
+/-- More is known of what the function holds, of objects it knew; it may know of more. -/
+theorem Rel.knows {q : St} {α'} (hr : Rel P s H Hv H' e e' F top W α) (h : Sat P Hv F top W [] α' e q) (hg : Grows α s.p α' q)
+    (hq : ∀ r, r < s.p.objs.length → (q.get r).opened = (s.p.get r).opened) (hd : NoDeps q) :
+    Rel P { s with p := q } H Hv H' e e' F top W α' := by
+  refine ⟨h, hd, hr.names.grows hg, ?_, fun r n hm => ?_, hr.waits.mono fun r i a hm ha => ⟨r, hm, ?_⟩, fun r i hm => ?_⟩
+  · rw [hr.due]; exact congrFun (congrArg raise (dueAt_congr fun r n hm => (hg.2 r (hr.dueOk r n hm).1).symm)) Hv
+  · obtain ⟨h1, h2⟩ := hr.dueOk r n hm
+    exact ⟨Nat.lt_of_lt_of_le h1 hg.1, fun h3 a ha => h2 h3 a (by rw [← hg.2 r h1]; exact ha)⟩
+  · rw [hg.2 r (hr.sat.opened_lt (hr.opened r i hm))]; exact ha
+  · have := hr.opened r i hm
+    rw [hq r (hr.sat.opened_lt this)]; exact this
+
+theorem nameOld_ok (hr : RelX P s H H' e e') (y) : RelX P (s.nameOld y) H H' e e' := by
+  obtain ⟨Hv, F, top, W, α, hr⟩ := hr
+  obtain ⟨α', h1, h2, h3⟩ := nameIt_ok hr.sat y
+  refine ⟨Hv, F, top, W, α', hr.knows h1 h2 (fun r hr => by rw [h3 r hr]) ?_⟩
+  unfold nameIt; split
+  · intro r hop t hm
+    simp only [St.get_bind, St.get_push] at hop hm
+    split at hm
+    · cases hm
+    · split at hop
+      · cases hop
+      · exact hr.quiet r hop t hm
+  · exact hr.quiet
+
+theorem nameOld_number {y} (h : isNumber s.p y = true) : isNumber (s.nameOld y).p y = true := by
+  unfold Two.nameOld nameIt; simp only; split
+  · have h1 : ((s.p.push { immediate := true }).get s.p.objs.length).immediate = true := by simp [St.get_push]
+    simp only [isNumber, St.bind, lookup, ite_true]; exact h1
+  · exact h
+
+/-! ## What the new code's variables hold -/
+
+theorem isNumber_ok {p : St} {x} (hs : Sat P H F top W [] α e p) (h : isNumber p x = true) : ∃ n, e x = .imm n := by
+  unfold isNumber at h
+  split at h
+  · rename_i r hl
+    obtain ⟨h2, h3⟩ := hs.env x _ hl
+    obtain ⟨n, h4, _⟩ := (hs.objs r h2).imm h
+    exact ⟨n, by rw [h3, h4]⟩
+  · rename_i k hl
+    have := hs.env x _ hl
+    cases k with
+    | none => cases h2 : e x with | imm n => exact ⟨n, rfl⟩ | ptr a => rw [h2] at this; cases this
+    | some n => exact ⟨n, this⟩
+  · rename_i r hl
+    obtain ⟨_, h2 | ⟨h2, _⟩⟩ := hs.env x _ hl
+    · exact ⟨1, h2⟩
+    · exact ⟨0, h2⟩
+  · cases h
+
+theorem kindOf_ok (hs : Sat P H F top W [] α e s.p) {w v k isRef} (hv : VRel H α s.p.objs.length w v)
+    (h : kindOf s.p w = some (k, isRef)) : tagOf H v = some (k, isRef) := by
+  unfold kindOf at h
+  split at h
+  · cases h; rw [show v = .imm _ from hv]; rfl
+  · rename_i r
+    split at h
+    · rename_i hal
+      have hal := alive_sound hal
+      simp only [Option.map_eq_some_iff, Prod.mk.injEq] at h
+      obtain ⟨k', h1, h2, h3⟩ := h
+      subst h2
+      rw [hv.2]
+      cases hi : (s.p.get r).immediate with
+      | true =>
+        obtain ⟨m, h4, h5⟩ := (hs.objs r hv.1).imm hi
+        rw [h4]; simp only [tagOf, h5 _ h1]; simp [← h3, hi]
+      | false =>
+        obtain ⟨a, c, h4, h5, h6⟩ := (hs.objs r hv.1).tag hal hi _ h1
+        rw [h4]; simp only [tagOf, h5, Option.map_some, h6]; simp [← h3, hi]
+    · cases h
+  · cases h
+
+theorem tagOf_raise {d v} : tagOf (raise d Hv) v = tagOf Hv v := by
+  cases v with
+  | imm n => rfl
+  | ptr a => simp only [tagOf, raise, Option.map_map]; rfl
+
+theorem alternative_ok {k r as b} (h : alternative k r as = some b) :
+    pick k.1 as = some (.ctor k r b) ∨ pick k.1 as = some (.default b) := by
+  unfold alternative at h
+  split at h
+  · rename_i h1
+    split at h
+    · rename_i h2; cases h; simp only [Bool.and_eq_true, beq_iff_eq] at h2; rw [h1, h2.1, h2.2]; exact .inl rfl
+    · cases h
+  · rename_i h1; cases h; exact .inr h1
+  · cases h
+
+theorem numberNow_ok (hr : Rel P s H Hv H' e e' F top W α) {u} (h : numberNow s u = true) : ∃ n, e' u = .imm n := by
+  simp only [numberNow, List.any_eq_true, Bool.and_eq_true, beq_iff_eq] at h
+  obtain ⟨⟨k, v⟩, hm, hv, hk⟩ := h
+  simp only at hv hk; subst hv
+  obtain ⟨h1, h2⟩ := hr.names k v hm
+  rw [h1]
+  cases k with
+  | num n => exact ⟨n, rfl⟩
+  | old x => exact isNumber_ok hr.sat hk
+  | obj r => obtain ⟨m, h3, _⟩ := (hr.sat.objs r (h2 r rfl)).imm hk; exact ⟨m, h3⟩
+
+theorem uncountedNow_ok (hr : Rel P s H Hv H' e e' F top W α) {u} (h : uncountedNow s u = true) :
+    ∀ a, e' u = .ptr a → ∃ c, H' a = some c ∧ c.count = 0 := by
+  simp only [uncountedNow, List.any_eq_true, Bool.and_eq_true, beq_iff_eq] at h
+  obtain ⟨⟨k, v⟩, hm, hv, hk⟩ := h
+  simp only at hv hk; subst hv
+  obtain ⟨h1, h2⟩ := hr.names k v hm
+  intro a ha
+  rw [h1] at ha
+  cases k with
+  | num n => cases ha
+  | old x => obtain ⟨n, hn⟩ := isNumber_ok hr.sat hk; rw [show den α e (.old x) = e x from rfl, hn] at ha; cases ha
+  | obj r =>
+    simp only [uncounted, Bool.or_eq_true] at hk
+    rcases hk with hk | hk
+    · obtain ⟨m, h3, _⟩ := (hr.sat.objs r (h2 r rfl)).imm hk
+      rw [show den α e (.obj r) = α r from rfl, h3] at ha; cases ha
+    · obtain ⟨c, h3, h4⟩ := (hr.sat.objs r (h2 r rfl)).pers hk a ha
+      obtain ⟨fs, hc, _⟩ := hr.waits.get h3
+      exact ⟨_, hc, h4⟩
+
+theorem aloneNow_ok (hr : Rel P s H Hv H' e e' F top W α) {u} (h : aloneNow s u = true) :
+    ∃ a c, e' u = .ptr a ∧ H' a = some c ∧ c.count = 1 := by
+  simp only [aloneNow, List.any_eq_true, Bool.and_eq_true, beq_iff_eq] at h
+  obtain ⟨⟨k, v⟩, hm, hv, hk⟩ := h
+  simp only at hv hk; subst hv
+  cases k with
+  | num n => cases hk
+  | old x => cases hk
+  | obj r =>
+    simp only [Bool.and_eq_true] at hk
+    obtain ⟨a, ha⟩ := isObject_ok hr.sat (.base (by have := hr.sat.opened_own hk.1; simp [Obj.base, this])) hk.2
+    obtain ⟨c, hc, h1, _⟩ := hr.sat.opened_one hk.1 ha
+    obtain ⟨fs, hc', _⟩ := hr.waits.get hc
+    exact ⟨a, _, (hr.names (.obj r) _ hm).1.trans ha, hc', h1⟩
+
+theorem fieldNow_ok (hr : Rel P s H Hv H' e e' F top W α) {u i w} (h : fieldNow s u i = some w) :
+    ∃ a c v, e' u = .ptr a ∧ H' a = some c ∧ c.fields[i]? = some v ∧ VRel Hv α s.p.objs.length w v := by
+  obtain ⟨⟨k, u'⟩, hm, h1⟩ := List.exists_of_findSome?_eq_some h
+  replace h := h1
+  simp only at h
+  split at h
+  · rename_i hu
+    simp only [beq_iff_eq] at hu; subst hu
+    split at h
+    · rename_i r
+      split at h
+      · cases h
+      · rename_i hc
+        simp only [Bool.or_eq_true, List.contains_eq_mem, decide_eq_true_eq, Bool.not_eq_true', not_or, Bool.not_eq_false] at hc
+        obtain ⟨h1, h2⟩ := hr.names _ _ hm
+        have hal := alive_sound hc.2
+        obtain ⟨a, c, v, ha, hd, h7, h8, _⟩ := (hr.sat.objs r (h2 r rfl)).slot hal i w h
+        obtain ⟨fs, hc', _, h9⟩ := hr.waits.get hd
+        refine ⟨a, _, v, h1.trans ha, hc', ?_, h8⟩
+        rcases h9 i with h9 | ⟨r', h9, h10⟩
+        · exact h9.trans h7
+        · -- (what waits is a store into an object that is the function's alone, so it's this one)
+          have hop := hr.opened r' i h9
+          by_cases e1 : r = r'
+          · subst e1; exact absurd h9 hc.1
+          · exact absurd rfl (hr.sat.far hr.quiet hop h10 hal e1 ha).1
+    · cases h
+  · cases h
+
+theorem kindNow_ok (hr : Rel P s H Hv H' e e' F top W α) {u k} (h : kindNow s u = some k) : tagOf H' (e' u) = some k := by
+  obtain ⟨⟨k', u'⟩, hm, h1⟩ := List.exists_of_findSome?_eq_some h
+  replace h := h1
+  simp only at h
+  split at h
+  · rename_i hu
+    simp only [beq_iff_eq] at hu; subst hu
+    obtain ⟨h1, h2⟩ := hr.names _ _ hm
+    rw [h1, tagOf_waits hr.waits]
+    obtain ⟨k, p⟩ := k
+    cases k' with
+    | num n => cases h; rfl
+    | obj r => exact kindOf_ok (w := .ref r) hr.sat ⟨h2 r rfl, rfl⟩ h
+    | old x =>
+      obtain ⟨w, h3, h4⟩ := Option.bind_eq_some_iff.1 h
+      exact kindOf_ok hr.sat (hr.sat.env x w h3) h4
+  · cases h
+
+/-- Releasing what nothing counts. -/
+theorem drop_uncounted {H : Heap} {v r} (h : ∀ a, v = .ptr a → ∃ c, H a = some c ∧ c.count = 0) :
+    ∀ {k}, Drop H (List.replicate k v) r → r = some H
+  | 0, hd => by cases hd; rfl
+  | k + 1, hd => by
+    rw [List.replicate_succ] at hd
+    cases hd with
+    | imm hd => exact drop_uncounted h hd
+    | dead hn => obtain ⟨c, hc, _⟩ := h _ rfl; rw [hn] at hc; cases hc
+    | pers hc _ hd => exact drop_uncounted h hd
+    | dec hc h1 _ => obtain ⟨c, hc', h0⟩ := h _ rfl; rw [hc] at hc'; cases hc'; omega
+    | free hc h1 _ => obtain ⟨c, hc', h0⟩ := h _ rfl; rw [hc] at hc'; cases hc'; omega
+
 /-! ## The new code alone -/
 
 theorem Waits.count {wait a c c'} (k : Nat) (h : Waits α wait Hv H') (hc : Hv a = some c) (hc' : H' a = some c') :
@@ -66,8 +287,8 @@ theorem Waits.count {wait a c c'} (k : Nat) (h : Waits α wait Hv H') (hc : Hv a
   · subst e; exact .inr ⟨{ c with count := c.count + k }, fs, by simp, by simp, h2, h3⟩
   · rw [Heap.set_ne _ _ e, Heap.set_ne _ _ e]; exact h b
 
-theorem newInc (hr : RelX P s H H' e e') {is v k js s1 js1} (h : newOnly s is (.inc v k :: js) = some (.ok (s1, js1))) :
-    js1 = js ∧ (∀ m, e' v = .imm m → RelX P s1 H H' e e') ∧
+theorem newInc (hr : RelX P s H H' e e') {c : Both} {is t v k js u s1 js1 u1} (h : newOnly c s is t (.inc v k :: js) u = some (.ok (s1, js1, u1))) :
+    (js1 = js ∧ u1 = u) ∧ (∀ m, e' v = .imm m → RelX P s1 H H' e e') ∧
     (∀ a, e' v = .ptr a → ∃ c, H' a = some c ∧ (c.count = 0 → RelX P s1 H H' e e') ∧
       (c.count ≠ 0 → RelX P s1 H (H'.set a (some { c with count := c.count + k })) e e')) := by
   obtain ⟨Hv, F, top, W, α, hr⟩ := hr
@@ -94,7 +315,7 @@ theorem newInc (hr : RelX P s H H' e e') {is v k js s1 js1} (h : newOnly s is (.
         obtain ⟨h6, h7⟩ := hr.dueOk r' m' h4
         exact ⟨by omega, fun h8 a ha => h3 a (h7 (by omega) a ha)⟩
       have hdue : ∀ a, α r ≠ .ptr a → dueAt α s.due a = dueAt α due a := fun a ha => by simp [dueAt_take ht, ha]
-      refine ⟨rfl, fun m' hm => ?_, fun a ha => ?_⟩
+      refine ⟨⟨rfl, rfl⟩, fun m' hm => ?_, fun a ha => ?_⟩
       · obtain ⟨F1, s3⟩ := t1 m' (by rw [← hv, hm])
         refine ⟨Hv, F1, top, W, α, Rel.next s3 hn ho hr.waits ?_ (hd Hv fun _ h => h)⟩
         rw [hr.due]
@@ -133,29 +354,13 @@ theorem newInc (hr : RelX P s H H' e e') {is v k js s1 js1} (h : newOnly s is (.
   · split at h
     · rename_i hu
       cases h
-      refine ⟨rfl, fun _ _ => ⟨Hv, F, top, W, α, hr⟩, fun a ha => ?_⟩
-      simp only [List.any_eq_true, Bool.and_eq_true, beq_iff_eq] at hu
-      obtain ⟨⟨k', u⟩, hm, hu, hk⟩ := hu
-      simp only at hu hk
-      subst hu
-      obtain ⟨h1, h2⟩ := hr.names k' u hm
-      rw [ha] at h1
-      cases k' with
-      | obj r =>
-        simp only [uncounted, Bool.or_eq_true] at hk
-        have hrl := h2 r rfl
-        rcases hk with hk | hk
-        · obtain ⟨m, h3, _⟩ := (hr.sat.objs r hrl).imm hk
-          rw [den, h3] at h1; cases h1
-        · obtain ⟨c, h3, h4⟩ := (hr.sat.objs r hrl).pers hk a h1.symm
-          obtain ⟨fs, hc', _, _⟩ := hr.waits.get h3
-          exact ⟨_, hc', fun _ => ⟨Hv, F, top, W, α, hr⟩, fun h5 => absurd h4 h5⟩
-      | num n => cases h1
-      | old x => cases hk
+      refine ⟨⟨rfl, rfl⟩, fun _ _ => ⟨Hv, F, top, W, α, hr⟩, fun a ha => ?_⟩
+      obtain ⟨c, hc, h0⟩ := uncountedNow_ok hr hu a ha
+      exact ⟨c, hc, fun _ => ⟨Hv, F, top, W, α, hr⟩, fun h1 => absurd h0 h1⟩
     · cases h
 
-theorem newSet (hr : RelX P s H H' e e') {is v i z js s1 js1} (h : newOnly s is (.set v i z :: js) = some (.ok (s1, js1))) :
-    js1 = js ∧ ∃ a c, e' v = .ptr a ∧ H' a = some c ∧ c.count = 1 ∧ i < c.fields.length ∧
+theorem newSet (hr : RelX P s H H' e e') {c : Both} {is t v i z js u s1 js1 u1} (h : newOnly c s is t (.set v i z :: js) u = some (.ok (s1, js1, u1))) :
+    (js1 = js ∧ u1 = u) ∧ ∃ a c, e' v = .ptr a ∧ H' a = some c ∧ c.count = 1 ∧ i < c.fields.length ∧
       RelX P s1 H (H'.set a (some { c with fields := c.fields.set i (e'.arg z) })) e e' := by
   obtain ⟨Hv, F, top, W, α, hr⟩ := hr
   simp only [newOnly] at h
@@ -181,7 +386,7 @@ theorem newSet (hr : RelX P s H H' e e') {is v i z js s1 js1} (h : newOnly s is 
       rcases Nat.lt_or_ge i' c.fields.length with h | h
       · exact h
       · rw [List.getElem?_eq_none h] at h6; cases h6
-    refine ⟨rfl, a, _, by rw [hv, ha], h9, h3, by simpa [h10] using hi, Hv, F, top, W, α, ?_⟩
+    refine ⟨⟨rfl, rfl⟩, a, _, by rw [hv, ha], h9, h3, by simpa [h10] using hi, Hv, F, top, W, α, ?_⟩
     refine ⟨hr.sat, hr.quiet, hr.names, hr.due, hr.dueOk, ?_, fun r' j hm' => hr.opened r' j (List.mem_filter.1 hm').1⟩
     intro b
     by_cases e1 : b = a
@@ -204,35 +409,309 @@ theorem newSet (hr : RelX P s H H' e e') {is v i z js s1 js1} (h : newOnly s is 
           intro e2; subst e2; rw [ha] at h17; cases h17; exact absurd rfl e1
   · cases h
 
-theorem newNum (hr : RelX P s H H' e e') {is v o k js s1 js1} (h : newOnly s is (.vdecl v o (.num k) :: js) = some (.ok (s1, js1))) :
-    js1 = js ∧ RelX P s1 H H' e (upd e' v (.imm k)) := by
+/-- A store of what is there already leaves the new code's heap as it was. -/
+theorem stored_ok (hr : RelX P s H H' e e') {js js1} (h : stored s js = some js1) : ∃ v i z, js = .set v i z :: js1 ∧
+    ∃ a c, e' v = .ptr a ∧ H' a = some c ∧ c.count = 1 ∧ i < c.fields.length ∧
+      RelX P s H (H'.set a (some { c with fields := c.fields.set i (e'.arg z) })) e e' := by
   obtain ⟨Hv, F, top, W, α, hr⟩ := hr
-  have key : RelX P (s.bindNew v (.num k)) H H' e (upd e' v (.imm k)) :=
-    ⟨Hv, F, top, W, α, hr.sat, hr.quiet, hr.names.new rfl (fun _ h => by cases h), hr.due, hr.dueOk, hr.waits, hr.opened⟩
+  unfold stored at h
+  split at h
+  · rename_i v i z js0
+    split at h
+    · rename_i hs
+      cases h
+      simp only [List.any_eq_true, Bool.and_eq_true, beq_iff_eq, Prod.exists] at hs
+      obtain ⟨k, u, hm, e1, hs⟩ := hs
+      subst e1
+      split at hs
+      · rename_i r
+        simp only [Bool.and_eq_true] at hs
+        obtain ⟨hop, hs⟩ := hs
+        obtain ⟨w, h4, h5⟩ := Option.any_eq_true _ _ |>.1 hs
+        obtain ⟨hv, hl⟩ := hr.names _ _ hm
+        obtain ⟨a, c, x, ha, hc, h6, h7, _⟩ := (hr.sat.objs r (hl r rfl)).slot
+          (.base (by have := hr.sat.opened_own hop; simp [Obj.base, this])) i w h4
+        obtain ⟨c', hc', h3, _⟩ := hr.sat.opened_one hop ha
+        rw [hc] at hc'; cases hc'
+        have h8 : e'.arg z = x := argVal_ok hr.sat hr.names h5 h7
+        obtain ⟨fs, h9, h10, h11⟩ := hr.waits.get hc
+        have hi : i < c.fields.length := by
+          rcases Nat.lt_or_ge i c.fields.length with h | h
+          · exact h
+          · rw [List.getElem?_eq_none h] at h6; cases h6
+        refine ⟨_, i, z, rfl, a, _, hv.trans ha, h9, h3, by simpa [h10] using hi, Hv, F, top, W, α, hr.sat, hr.quiet, hr.names, hr.due, hr.dueOk, ?_, hr.opened⟩
+        intro b
+        by_cases e1 : b = a
+        · subst e1
+          refine .inr ⟨c, fs.set i (e'.arg z), hc, by simp, by simp [h10], fun j => ?_⟩
+          by_cases e2 : j = i
+          · subst e2; left; rw [h8, h6]; simp [h10, hi]
+          · simp only [List.getElem?_set_ne (Ne.symm e2)]; exact h11 j
+        · rw [Heap.set_ne _ _ e1]; exact hr.waits b
+      · cases hs
+    · cases h
+  · cases h
+
+theorem bindNew_ok (hr : RelX P s H H' e e') {v k w} (h : ∀ {Hv F top W α}, Rel P s H Hv H' e e' F top W α → den α e k = w ∧ ∀ r, k = .obj r → r < s.p.objs.length) :
+    RelX P (s.bindNew v k) H H' e (upd e' v w) := by
+  obtain ⟨Hv, F, top, W, α, hr⟩ := hr
+  obtain ⟨h1, h2⟩ := h hr
+  exact ⟨Hv, F, top, W, α, hr.sat, hr.quiet, hr.names.new h1 h2, hr.due, hr.dueOk, hr.waits, hr.opened⟩
+
+/-- The new code jumps. -/
+theorem newJump (hr : RelX P s H H' e e') {c : Both} {is t l zs s1 js1 u1}
+    (h : newOnly c s is t [] (.jmp l zs) = some (.ok (s1, js1, u1))) :
+    ∃ b, c.news.find? (·.j == l) = some b ∧ b.params.length = zs.length ∧ js1 = b.body.is ∧ u1 = b.body.tm ∧
+      RelX P s1 H H' e (bindAll e' b.params (zs.map e'.arg)) := by
   simp only [newOnly] at h
   split at h
-  · split at h
+  · cases h
+  · simp only [Option.some.injEq] at h
+    split at h
+    · rename_i b hb
+      split at h
+      · cases h
+      · rename_i hl
+        split at h
+        · cases h
+        · rename_i hn
+          cases h
+          obtain ⟨Hv, F, top, W, α, hr⟩ := hr
+          exact ⟨b, hb, (Classical.not_not.1 hl).symm, rfl, rfl, Hv, F, top, W, α, hr.sat, hr.quiet,
+            hr.names.given (Classical.not_not.1 hn), hr.due, hr.dueOk, hr.waits, hr.opened⟩
     · cases h
-    · cases h; exact ⟨rfl, key⟩
-  · cases h; exact ⟨rfl, key⟩
 
-theorem newLet {is v o ex js r} (h : newOnly s is (.vdecl v o ex :: js) = some r) : ∃ k, ex = .num k := by
-  cases ex <;> simp [newOnly] at h ⊢
+/-- **A step the new code takes alone** leads to a state that `s1` tells of; it may be a jump. -/
+theorem newOnly_ok {Q : Prog} {new : Fn} (hr : RelX P s H H' e e') {c : Both} (hc : c.news = blocksB new.body) {is t js u s1 js1 u1 r N}
+    (h : newOnly c s is t js u = some (.ok (s1, js1, u1))) (hrun : Run Q N (.code new H' e' js u) r) :
+    (r = .more ∧ N = 0) ∨ ∃ N1 H1' e1', N1 ≤ N ∧ N ≤ N1 + 1 ∧ RelX P s1 H H1' e e1' ∧ Run Q N1 (.code new H1' e1' js1 u1) r := by
+  have on : ∀ {H1' e1' s1 js1 u1}, RelX P s1 H H1' e e1' → Run Q N (.code new H1' e1' js1 u1) r →
+      (r = .more ∧ N = 0) ∨ ∃ N1 H1' e1', N1 ≤ N ∧ N ≤ N1 + 1 ∧ RelX P s1 H H1' e e1' ∧ Run Q N1 (.code new H1' e1' js1 u1) r :=
+    fun h1 h2 => .inr ⟨_, _, _, Nat.le_refl _, Nat.le_succ _, h1, h2⟩
+  cases js with
+  | nil =>
+    cases u with
+    | ret a => simp [newOnly] at h
+    | unreachable => simp [newOnly] at h
+    | jmp l zs =>
+      obtain ⟨b, hb, hl, rfl, rfl, h1⟩ := newJump hr h
+      rw [hc] at hb
+      cases hrun with
+      | stop => exact .inl ⟨rfl, rfl⟩
+      | lost h2 => exact absurd hl (h2 b hb)
+      | jmp hb' _ hrun => rw [hb] at hb'; cases hb'; exact .inr ⟨_, _, _, Nat.le_succ _, Nat.le_refl _, h1, hrun⟩
+    | case v as =>
+      simp only [newOnly] at h
+      split at h
+      · cases h
+      · split at h
+        · rename_i k p hk
+          simp only [Option.map_eq_some_iff] at h
+          obtain ⟨b, h1, h⟩ := h
+          cases h
+          have ht : tagOf H' (e' v) = some (k, p) := by obtain ⟨Hv, F, top, W, α, hr⟩ := hr; exact kindNow_ok hr hk
+          have h2 := alternative_ok h1
+          cases hrun with
+          | stop => exact .inl ⟨rfl, rfl⟩
+          | caseBad hv hn => rw [hv] at ht; simp [tagOf, hn] at ht
+          | caseCtor ht' hp hrun =>
+            rw [ht] at ht'; cases ht'
+            rcases h2 with h2 | h2 <;> rw [hp] at h2 <;> cases h2
+            exact on hr hrun
+          | caseDefault ht' hp hrun =>
+            rw [ht] at ht'; cases ht'
+            rcases h2 with h2 | h2 <;> rw [hp] at h2 <;> cases h2
+            exact on hr hrun
+          | caseNone ht' hp =>
+            rw [ht] at ht'; cases ht'
+            rcases h2 with h2 | h2 <;> rw [hp] at h2 <;> cases h2
+          | caseKind ht' hp hne =>
+            rw [ht] at ht'; cases ht'
+            rcases h2 with h2 | h2 <;> rw [hp] at h2 <;> cases h2
+            exact absurd rfl hne
+        · cases h
+  | cons j js =>
+    cases j with
+    | jdecl l ps b =>
+      simp only [newOnly] at h; cases h
+      cases hrun with
+      | stop => exact .inl ⟨rfl, rfl⟩
+      | jdecl hrun => exact on hr hrun
+    | inc v k =>
+      obtain ⟨⟨e1, e2⟩, h1, h2⟩ := newInc hr h
+      subst e1; subst e2
+      cases hrun with
+      | stop => exact .inl ⟨rfl, rfl⟩
+      | incImm hv hrun => exact on (h1 _ hv) hrun
+      | incPers hv hc h0 hrun =>
+        obtain ⟨c, hc', h3, _⟩ := h2 _ hv
+        rw [hc] at hc'; cases hc'; exact on (h3 h0) hrun
+      | inc hv hc h0 hrun =>
+        obtain ⟨c, hc', _, h3⟩ := h2 _ hv
+        rw [hc] at hc'; cases hc'; exact on (h3 h0) hrun
+      | incBad hv hc =>
+        obtain ⟨c, hc', _⟩ := h2 _ hv
+        rw [hc] at hc'; cases hc'
+    | dec v k =>
+      simp only [newOnly] at h
+      split at h
+      · rename_i hu
+        cases h
+        have h1 : ∀ a, e' v = .ptr a → ∃ c, H' a = some c ∧ c.count = 0 := by
+          obtain ⟨Hv, F, top, W, α, hr⟩ := hr; exact uncountedNow_ok hr hu
+        cases hrun with
+        | stop => exact .inl ⟨rfl, rfl⟩
+        | dec hd hrun => cases drop_uncounted h1 hd; exact on hr hrun
+        | decBad hd => cases drop_uncounted h1 hd
+      · cases h
+    | set v i z =>
+      obtain ⟨⟨e1, e2⟩, a, c, hv, hc, h1, hi, h2⟩ := newSet hr h
+      subst e1; subst e2
+      cases hrun with
+      | stop => exact .inl ⟨rfl, rfl⟩
+      | set hv' hc' _ _ hrun => rw [hv] at hv'; cases hv'; rw [hc] at hc'; cases hc'; exact on h2 hrun
+      | setBad hv' hc' => rw [hv] at hv'; cases hv'; exact absurd h1 (hc' c hc)
+      | setConfused h3 => have := h3 a c hv hc; omega
+    | setTag => simp [newOnly] at h
+    | sset => simp [newOnly] at h
+    | del => simp [newOnly] at h
+    | vdecl v o ex =>
+      -- (it gives `w`, and leaves the heap as it is)
+      have go : ∀ {w s1}, (∀ r', Eval Q H' e' ex r' → r' = .ok H' w) → (isPtr w = true → o = true) → RelX P s1 H H' e (upd e' v w) →
+          (∀ f ys, ex ≠ .call f ys) → (∀ f ys, ex ≠ .ap f ys) →
+          (r = .more ∧ N = 0) ∨ ∃ N1 H1' e1', N1 ≤ N ∧ N ≤ N1 + 1 ∧ RelX P s1 H H1' e e1' ∧ Run Q N1 (.code new H1' e1' js u) r := by
+        intro w s1 h1 h2 h3 h4 h5
+        cases hrun with
+        | stop => exact .inl ⟨rfl, rfl⟩
+        | bad hx => cases h1 _ hx
+        | confused hx => cases h1 _ hx
+        | bind hx _ hrun => cases h1 _ hx; exact on h3 hrun
+        | mistyped hx hv => cases h1 _ hx; exact absurd (h2 hv) (by simp)
+        | callBad | callConfused | callMore | call | callMistyped => exact absurd rfl (h4 _ _)
+        | apply | applyDangling | applyMistyped => exact absurd rfl (h5 _ _)
+      have num : ∀ k, RelX P (s.bindNew v (.num k)) H H' e (upd e' v (.imm k)) := fun k =>
+        bindNew_ok hr fun _ => ⟨rfl, fun _ h => by cases h⟩
+      cases ex with
+      | num k =>
+        have : js1 = js ∧ u1 = u ∧ s1 = s.bindNew v (.num k) := by
+          simp only [newOnly] at h
+          split at h
+          · split at h
+            · cases h
+            · cases h; exact ⟨rfl, rfl, rfl⟩
+          · cases h; exact ⟨rfl, rfl, rfl⟩
+        obtain ⟨rfl, rfl, rfl⟩ := this
+        exact go (fun r' hx => by cases hx; rfl) (by simp [isPtr]) (num k) (by simp) (by simp)
+      | isShared w =>
+        simp only [newOnly] at h
+        split at h
+        · rename_i ha
+          cases h
+          obtain ⟨a, c, h1, h2, h3⟩ : ∃ a c, e' w = .ptr a ∧ H' a = some c ∧ c.count = 1 := by
+            obtain ⟨Hv, F, top, W, α, hr⟩ := hr; exact aloneNow_ok hr ha
+          refine go (fun r' hx => ?_) (by simp [isPtr]) (num 0) (by simp) (by simp)
+          cases hx with
+          | isShared hv hc => rw [h1] at hv; cases hv; rw [h2] at hc; cases hc; simp [h3]
+          | isSharedDead hv hc => rw [h1] at hv; cases hv; rw [h2] at hc; cases hc
+          | isSharedImm hv => rw [h1] at hv; cases hv
+        · cases h
+      | proj i w =>
+        simp only [newOnly] at h
+        split at h
+        · cases h
+        · have fld : ∀ {f}, fieldNow s w i = some f → ∃ x, (∀ r', Eval Q H' e' (.proj i w) r' → r' = .ok H' x) ∧
+              ∀ {k}, (∀ {Hv F top W α}, Rel P s H Hv H' e e' F top W α → VRel Hv α s.p.objs.length f x → den α e k = x ∧ ∀ r, k = .obj r → r < s.p.objs.length) →
+                RelX P (s.bindNew v k) H H' e (upd e' v x) := by
+            intro f hf
+            obtain ⟨Hv, F, top, W, α, hr⟩ := hr
+            obtain ⟨a, c, x, h1, h2, h3, h4⟩ := fieldNow_ok hr hf
+            refine ⟨x, fun r' hx => ?_, fun {k} hk => ?_⟩
+            · cases hx with
+              | proj hv hc hi => rw [h1] at hv; cases hv; rw [h2] at hc; cases hc; rw [h3] at hi; cases hi; rfl
+              | projDead hv hc => rw [h1] at hv; cases hv; rw [h2] at hc; cases hc
+              | projNone hv hc hi => rw [h1] at hv; cases hv; rw [h2] at hc; cases hc; rw [h3] at hi; cases hi
+              | projImm hv => rw [h1] at hv; cases hv
+            · obtain ⟨k1, k2⟩ := hk hr h4
+              exact ⟨Hv, F, top, W, α, hr.sat, hr.quiet, hr.names.new k1 k2, hr.due, hr.dueOk, hr.waits, hr.opened⟩
+          split at h
+          · rename_i a hf
+            split at h
+            · rename_i ho
+              cases h
+              obtain ⟨x, h1, h2⟩ := fld hf
+              exact go h1 (fun _ => ho) (h2 fun _ hv => ⟨hv.2.symm, fun r h => by cases h; exact hv.1⟩) (by simp) (by simp)
+            · cases h
+          · rename_i n hf
+            cases h
+            obtain ⟨x, h1, h2⟩ := fld hf
+            have hx : x = .imm n := by
+              obtain ⟨Hv, F, top, W, α, hr⟩ := hr
+              obtain ⟨a, c, y, k1, k2, k3, k4⟩ := fieldNow_ok hr hf
+              have := h1 _ (.proj k1 k2 k3); cases this; exact k4
+            exact go h1 (by rw [hx]; simp [isPtr]) (h2 fun _ hv => ⟨hv.symm, fun r h => by cases h⟩) (by simp) (by simp)
+          · cases h
+      | small w =>
+        simp only [newOnly] at h
+        split at h
+        · rename_i hn
+          cases h
+          obtain ⟨Hv, F, top, W, α, hr⟩ := hr
+          obtain ⟨n, hn⟩ := numberNow_ok hr hn
+          refine go (w := e' w) (fun r' hx => ?_) (by rw [hn]; simp [isPtr])
+            ⟨Hv, F, top, W, α, hr.sat, hr.quiet, hr.names.renameNew, hr.due, hr.dueOk, hr.waits, hr.opened⟩ (by simp) (by simp)
+          cases hx with
+          | small hv => rw [hv]
+          | smallPtr hv => rw [hn] at hv; cases hv
+        · cases h
+      | scalar k w =>
+        cases k with
+        | succ k => simp [newOnly] at h
+        | zero =>
+          simp only [newOnly] at h
+          split at h
+          · rename_i hn
+            cases h
+            obtain ⟨Hv, F, top, W, α, hr⟩ := hr
+            obtain ⟨n, hn⟩ := numberNow_ok hr hn
+            refine go (w := e' w) (fun r' hx => ?_) (by rw [hn]; simp [isPtr])
+              ⟨Hv, F, top, W, α, hr.sat, hr.quiet, hr.names.renameNew, hr.due, hr.dueOk, hr.waits, hr.opened⟩ (by simp) (by simp)
+            cases hx with
+            | scalar hv => rw [hn] at hv; cases hv
+            | scalarImm hv => rw [hv]
+            | scalarDead hv => rw [hn] at hv; cases hv
+          · cases h
+      | ctor | reuse | frame | elem | const | interp | call | pap | ap | leaf | boxed | unbox => simp [newOnly] at h
 
 /-! ## The old code alone -/
 
-/-- A run of `c` that ends in `r` and enters at least `n` functions and join points. -/
-def Old (P : Prog) (n : Nat) (c : Conf) (r : Out) : Prop := ∃ m, n ≤ m ∧ Run P m c r
+/-- How many steps the new code may take for one of the old: it may jump where the old code doesn't, but no further than the check
+goes in one function. -/
+def many : Nat := reach + 1
+
+/-- A run of `c` that ends in `r`, and is long enough for one of the new code in `n` steps, `k` of which it may take alone. -/
+def Old (P : Prog) (k n : Nat) (c : Conf) (r : Out) : Prop := ∃ m, n ≤ many * m + k ∧ Run P m c r
+
+theorem old_succ {n m k : Nat} (h : n ≤ many * m + k) : n + 1 ≤ many * (m + 1) + k := by
+  unfold many reach at *; omega
+theorem old_add {a b m m' k : Nat} (h : a ≤ many * m + 0) (h' : b ≤ many * m' + k) : a + b ≤ many * (m + m') + k := by
+  unfold many reach at *; omega
+theorem old_mono {n m m' k : Nat} (h : n ≤ many * m + k) (hm : m ≤ m') : n ≤ many * m' + k := by
+  unfold many reach at *; omega
+/-- A function entered, or a copy of its loop: from there the check goes as far again. -/
+theorem old_enter {n m k : Nat} (h : n ≤ many * m + k) (hk : k ≤ reach) : n + 1 ≤ many * (m + 1) + 0 := by
+  unfold many reach at *; omega
+theorem Old.more {P k k' n c r} (h : Old P k n c r) (hk : k ≤ k') : Old P k' n c r := by
+  obtain ⟨m, h1, h2⟩ := h; exact ⟨m, by omega, h2⟩
 
 /-- `is; t` leads to `is1; t1`. -/
 def Leads (P : Prog) (g : Fn) (H : Heap) (e : Env) (is : List Instr) (t : Term) (H1 : Heap) (e1 : Env) (is1 : List Instr) (t1 : Term) : Prop :=
-  ∀ n r, Old P n (.code g H1 e1 is1 t1) r → Old P n (.code g H e is t) r
+  ∀ k n r, Old P k n (.code g H1 e1 is1 t1) r → Old P k n (.code g H e is t) r
 
 theorem Leads.of {g : Fn} {is t H1 e1 is1 t1} (h : ∀ m r, Run P m (.code g H1 e1 is1 t1) r → ∃ m', m ≤ m' ∧ Run P m' (.code g H e is t) r) :
     Leads P g H e is t H1 e1 is1 t1 := by
-  intro n r ⟨m, h1, h2⟩
+  intro k n r ⟨m, h1, h2⟩
   obtain ⟨m', h3, h4⟩ := h m r h2
-  exact ⟨m', Nat.le_trans h1 h3, h4⟩
+  exact ⟨m', old_mono h1 h3, h4⟩
 
 theorem counted_ok {p : St} {x o} (h : counted p x = .ok o) (hs : Sat P H F top W [] α e p) :
     (∀ r, o = some r → r < p.objs.length ∧ e x = α r ∧ uncounted p r = false) ∧
@@ -372,77 +851,10 @@ theorem old_known (hr : Rel P s H Hv H' e e' F top W α) {c : Both} (hsig : ∀ 
     refine ⟨Nat.lt_of_lt_of_le h4 hg.1, fun h6 a ha => h5 h6 a ?_⟩
     rw [← hg.2 r h4]; exact ha
 
-theorem bindAll_not {ps : List Param} : ∀ {vs e} {x}, (∀ p, p ∈ ps → p.x ≠ x) → bindAll e ps vs x = e x := by
-  induction ps with
-  | nil => intro vs e x _; cases vs <;> rfl
-  | cons p ps ih =>
-    intro vs e x h
-    cases vs with
-    | nil => rfl
-    | cons v vs =>
-      simp only [bindAll]
-      rw [ih fun q hq => h q (List.mem_cons_of_mem _ hq)]
-      exact upd_ne _ _ fun e => h p (List.mem_cons_self ..) e.symm
-
-theorem bindAll_mem {ps : List Param} : ∀ {vs e} {p : Param} {v}, (ps.map (·.x)).Nodup → (p, v) ∈ ps.zip vs → bindAll e ps vs p.x = v := by
-  induction ps with
-  | nil => intro vs e p v _ h; simp at h
-  | cons q ps ih =>
-    intro vs e p v hn h
-    cases vs with
-    | nil => simp at h
-    | cons u vs =>
-      simp only [List.map_cons, List.nodup_cons, List.mem_map, not_exists, not_and] at hn
-      simp only [List.zip_cons_cons, List.mem_cons, Prod.mk.injEq] at h
-      simp only [bindAll]
-      rcases h with ⟨h1, h2⟩ | h
-      · subst h1; subst h2
-        rw [bindAll_not fun q hq => hn.1 q hq]; simp
-      · exact ih hn.2 h
-
 theorem bindParams_len {ps : List Param} : ∀ {ws p}, (bindParams p ps ws).objs = p.objs := by
   induction ps with
   | nil => intro ws p; cases ws <;> rfl
   | cons q ps ih => intro ws p; cases ws with | nil => rfl | cons w ws => simp only [bindParams]; rw [ih]; rfl
-
-theorem kindOf_ok (hs : Sat P H F top W [] α e s.p) {w v k isRef} (hv : VRel H α s.p.objs.length w v)
-    (h : kindOf s.p w = some (k, isRef)) : tagOf H v = some (k, isRef) := by
-  unfold kindOf at h
-  split at h
-  · cases h; rw [show v = .imm _ from hv]; rfl
-  · rename_i r
-    split at h
-    · rename_i hal
-      have hal := alive_sound hal
-      simp only [Option.map_eq_some_iff, Prod.mk.injEq] at h
-      obtain ⟨k', h1, h2, h3⟩ := h
-      subst h2
-      rw [hv.2]
-      cases hi : (s.p.get r).immediate with
-      | true =>
-        obtain ⟨m, h4, h5⟩ := (hs.objs r hv.1).imm hi
-        rw [h4]; simp only [tagOf, h5 _ h1]; simp [← h3, hi]
-      | false =>
-        obtain ⟨a, c, h4, h5, h6⟩ := (hs.objs r hv.1).tag hal hi _ h1
-        rw [h4]; simp only [tagOf, h5, Option.map_some, h6]; simp [← h3, hi]
-    · cases h
-  · cases h
-
-theorem tagOf_raise {d v} : tagOf (raise d Hv) v = tagOf Hv v := by
-  cases v with
-  | imm n => rfl
-  | ptr a => simp only [tagOf, raise, Option.map_map]; rfl
-
-theorem alternative_ok {k r as b} (h : alternative k r as = some b) :
-    pick k.1 as = some (.ctor k r b) ∨ pick k.1 as = some (.default b) := by
-  unfold alternative at h
-  split at h
-  · rename_i h1
-    split at h
-    · rename_i h2; cases h; simp only [Bool.and_eq_true, beq_iff_eq] at h2; rw [h1, h2.1, h2.2]; exact .inl rfl
-    · cases h
-  · rename_i h1; cases h; exact .inr h1
-  · cases h
 
 end
 end Own

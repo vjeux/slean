@@ -531,8 +531,18 @@ theorem eval_less {P Q : Prog} (hw : Q.toWorld = P.toWorld) {G H e ex r} (h : Le
   | @leafOnce s =>
     have : Q.const ("literal " ++ s) = P.const ("literal " ++ s) := by rw [hw]
     rw [this]; exact ⟨_, .leafOnce, ok h .refl⟩
-  | boxed hx ha => exact ⟨_, .boxed hx (h.none ha), ok (h.set _) (still_set (.inr ha))⟩
+  | boxed hx ha hn => exact ⟨_, .boxed hx (h.none ha) hn, ok (h.set _) (still_set (.inr ha))⟩
   | boxedPtr hx => exact ⟨_, .boxedPtr hx, conf⟩
+  | @unbox l k x a c hx hc ht =>
+    rcases h a with h1 | h1
+    · exact ⟨_, .unboxDead hx h1, .inl rfl⟩
+    · exact ⟨_, .unbox hx (h1.trans hc) ht, ok h .refl⟩
+  | unboxDead => exact absurd rfl hb
+  | @unboxOther l k x a c hx hc ht =>
+    rcases h a with h1 | h1
+    · exact ⟨_, .unboxDead hx h1, .inl rfl⟩
+    · exact ⟨_, .unboxOther hx (h1.trans hc) ht, conf⟩
+  | unboxImm hx => exact ⟨_, .unboxImm hx, conf⟩
   | num => exact ⟨_, .num, ok h .refl⟩
   | small hx => exact ⟨_, .small hx, ok h .refl⟩
   | smallPtr hx => exact ⟨_, .smallPtr hx, conf⟩

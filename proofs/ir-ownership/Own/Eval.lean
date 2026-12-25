@@ -40,7 +40,7 @@ theorem make_ok (h : Sat P H F top W [] α e p) {H0 ws vs a} {nums : Nat → Nat
     (nums := nums) h ha (Lent.masked _ _) (fun b => by rw [hl, Lent.range]; simp) rfl (fun _ => rfl) (by
       refine ⟨by simp, by simp, by simp, by simp,
         fun _ => ⟨by simp, fun b hb => by simp at hb; subst hb; exact ⟨⟨1, t, vs, nums⟩, by simp, rfl, by simp⟩⟩,
-        fun _ _ k hk => ?_, fun _ i w hw => ?_, by simp⟩
+        fun _ _ k hk => ?_, fun _ i w hw => ?_, by simp, by simp⟩
       · simp only [Option.some.injEq] at hk; subst hk; exact ⟨a, ⟨1, t, vs, nums⟩, by simp, by simp, rfl⟩
       · obtain ⟨_, v, h2, h3, h4⟩ := slotsOf_ok hws 0 hw
         refine ⟨a, ⟨1, t, vs, nums⟩, v, by simp, by simp, by simpa using h2, ?_, h4⟩
@@ -510,7 +510,7 @@ theorem eval_ok' {sigs find obj ex w} (h : Sat P H F top W [] α e p) (hd : NoDe
         obtain ⟨_, _, ⟨d, hd', h1⟩, _⟩ := h.priv a ha
         rw [hc] at hd'; cases hd'; exact absurd h0 h1
       · obtain ⟨d, hd', h0⟩ := h.const.pers f a e; rw [hc] at hd'; cases hd'; exact hne (h.pers_full hc h0)
-      · refine ⟨by simp, fun _ a ha => ?_, by simp, by simp, by simp, by simp, by simp [lookup], by simp⟩
+      · refine ⟨by simp, fun _ a ha => ?_, by simp, by simp, by simp, by simp, by simp [lookup], by simp, by simp⟩
         simp at ha; exact h.const.pers f a ha
     · rename_i hno
       cases hq
@@ -527,7 +527,7 @@ theorem eval_ok' {sigs find obj ex w} (h : Sat P H F top W [] α e p) (hd : NoDe
     · cases hq
       refine ⟨F, top, _, push_zero h (v := P.interp f) rfl (fun a ha e => absurd ha (h.const.held f a e).2)
         (fun a c ha _ _ e => absurd ha (h.const.held f a e).2) ?_, .refl .., by simp [VRel], .push rfl⟩
-      refine ⟨by simp, by simp, fun _ a ha => ?_, by simp, by simp, by simp, by simp [lookup], by simp⟩
+      refine ⟨by simp, by simp, fun _ a ha => ?_, by simp, by simp, by simp, by simp [lookup], by simp, by simp⟩
       simp at ha; exact ⟨a, .inl (h.const.held f a ha).1, .refl a⟩
     · rename_i hno
       cases hq
@@ -588,15 +588,54 @@ theorem eval_ok' {sigs find obj ex w} (h : Sat P H F top W [] α e p) (hd : NoDe
     refine ⟨by simp, fun H' v he _ => ?_⟩
     cases he
     exact ⟨F, top, _, push_const h (h.const.pers ("literal " ++ s)), .refl .., by simp [VRel], .push rfl⟩
-  | @boxed x n a hx ha =>
+  | @boxed l k x n a nums hx ha hn =>
     simp only [expr] at hq
     cases hq
     refine ⟨by simp, fun H' v he _ => ?_⟩
     cases he
-    obtain ⟨s3, a3⟩ := alloc_ok (gv' := []) (t := (0, 0)) (vs := []) (Fa := []) (o := { own := 1 }) h ha (.refl _)
-      (fun b => by simp) rfl (fun h => absurd rfl h) (.own _ rfl rfl rfl rfl rfl rfl rfl rfl)
+    obtain ⟨s3, a3⟩ := alloc_ok (gv' := []) (t := (0, l)) (vs := []) (Fa := []) (o := { own := 1, boxed := some l }) (nums := nums) h ha
+      (.refl _) (fun b => by simp) rfl (fun h => absurd rfl h)
+      ⟨by simp, by simp, by simp, by simp, by simp, by simp, by simp [lookup], by simp,
+        fun _ _ hk => by cases hk; exact ⟨a, ⟨1, (0, l), [], nums⟩, by simp, by simp, rfl, rfl⟩⟩
     exact ⟨_, _, _, s3, a3, by simp [VRel], .push rfl⟩
   | boxedPtr => exact ⟨by simp, fun _ _ he => by cases he⟩
+  | @unbox l k x a c hx hc ht =>
+    refine ⟨by simp, fun H' v he _ => ?_⟩
+    cases he
+    simp only [expr] at hq
+    obtain ⟨w0, h1, hq⟩ := bind_ok hq
+    have hw0 := var_ok h h1
+    split at hq
+    · cases hq
+    · cases w0 with
+      | ref s =>
+        simp only at hq
+        split at hq
+        · cases hq; exact same rfl rfl
+        · cases hq
+          rw [hx] at hw0
+          have len : (p.setObj s { p.get s with boxed := some l }).objs.length = p.objs.length := by simp
+          exact ⟨F, top, α, boxed_ok h hw0.1 hw0.2.symm hc ht, .refl .., rfl, .len len⟩
+      | _ => cases hq; exact same rfl rfl
+  | @unboxDead l k x a hx hc =>
+    exfalso
+    simp only [expr] at hq
+    obtain ⟨w0, h1, hq⟩ := bind_ok hq
+    have hw0 := var_ok h h1
+    rw [hx] at hw0
+    split at hq
+    · cases hq
+    · rename_i hal
+      have hal : aliveV p w0 = true := by simpa using hal
+      cases w0 with
+      | imm k => cases k <;> simp [VRel, isPtr] at hw0
+      | flag s => simp [VRel] at hw0
+      | gone => simp [aliveV] at hal
+      | ref s =>
+        obtain ⟨c, hc'⟩ := h.live (aliveV_sound hal rfl) hw0.2.symm
+        rw [hc] at hc'; cases hc'
+  | unboxOther => exact ⟨by simp, fun _ _ he => by cases he⟩
+  | unboxImm => exact ⟨by simp, fun _ _ he => by cases he⟩
   | small =>
     simp only [expr] at hq; cases hq
     exact ⟨by simp, fun H' v he _ => by cases he; exact same rfl rfl⟩

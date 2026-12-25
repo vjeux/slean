@@ -42,7 +42,7 @@ theorem take_held_ok (h : Sat P H F top W (v :: gv) α e p) (hh : ∀ a, v = .pt
         have hv : v = .ptr a := by simpa using ha
         obtain ⟨c, hc, h1⟩ := hh a hv
         exact ⟨c, hc, h1, by rw [Lent.nil]; exact hF a c hv hc⟩⟩,
-      by simp, by simp [lookup], by simp⟩).1
+      by simp, by simp [lookup], by simp, by simp⟩).1
   · simp only [cnt]; omega
   · obtain ⟨h1, _, _, h4, _⟩ := h.priv a ha
     simp only [List.mem_cons, not_or] at h4
@@ -120,7 +120,7 @@ theorem start_ok {ps vs} (h : Sat P H F top W (ownedV ps vs) α e p) (hl : ps.le
           · cases hun : a.untouched with
             | true => simpa [hun] using h2
             | false => simp only [Bool.not_false, ite_true]; exact List.mem_cons_of_mem _ h2
-          · refine ⟨by simp, by simp, fun _ a ha => ?_, by simp, by simp, by simp, by simp [lookup], by simp⟩
+          · refine ⟨by simp, by simp, fun _ a ha => ?_, by simp, by simp, by simp, by simp [lookup], by simp, by simp⟩
             simp at ha; exact hb a (by rw [ha]; exact List.mem_cons_self ..)
 
 theorem ret_ok {c : Ctx} {a} (h : Sat P H F top W [] α e p) (hq : retOk c p a = .ok ()) :
@@ -314,6 +314,89 @@ theorem borrowedV_given (vs) : borrowedV (given vs) vs = [] := by
   | nil => rfl
   | cons v vs ih => simp only [given, List.map_cons, borrowedV] at ih ⊢; simp [ih]
 
+/-! ## A `let` in code that the check has accepted -/
+
+section
+variable {P : Prog} {H H' : Heap} {F : Nat → List V} {W : Outside} {top : Nat} {α : Nat → V} {e : Env} {p q : St} {sigs : List (String × Sig)}
+
+theorem chk_let {x o ex} (hq : step sigs findSig p (.vdecl x o ex) = .ok q) :
+    ∃ q1 w, expr sigs findSig (tidy p) o ex = .ok (q1, w) ∧ q = q1.bind x w := by
+  simp only [step] at hq
+  obtain ⟨⟨q1, w⟩, h1, hq⟩ := bind_ok hq
+  cases hq; exact ⟨q1, w, h1, rfl⟩
+
+/-- A call: what the callee is given, and the state after it, whatever it does that its signature allows. -/
+theorem chk_call {x o f ys} (hs : ∀ f σ, findSig f sigs = some σ → P.sig f = σ) (h : Sat P H F top W [] α e p)
+    (hq : step sigs findSig p (.vdecl x o (.call f ys)) = .ok q) :
+    ∃ F1 W1, (P.sig f).params.length = (ys.map e.arg).length ∧ Pre P H F1 top W1 (P.sig f).params (ys.map e.arg) ∧
+      ∀ H' v, Post H F1 W1 H' v ∧ HeldRet (P.sig f).held H' v → (isPtr v = true → o = true) →
+        ∃ F2 top2, ∃ L : Nat → Nat, ∃ α', Sat P H' F2 top2 ⟨fun a => W.rest a + L a, W.priv⟩ [] α' (upd e x v) q ∧
+          Adv W H F H' F2 ∧ Grows α p α' q := by
+  obtain ⟨q1, w, h1, e1⟩ := chk_let hq
+  subst e1
+  simp only [expr] at h1
+  split at h1
+  · cases h1
+  · rename_i σ hσ
+    have hσ := hs f σ hσ
+    subst hσ
+    obtain ⟨p1, h2, h1⟩ := bind_ok h1
+    obtain ⟨ws, h3, h1⟩ := bind_ok h1
+    generalize hks : heldStill (tidy p) p1 (P.sig f) ws = ks at h1
+    split at h1
+    · cases h1
+    obtain ⟨rfl, rfl⟩ : q1 = (result (reopen p1 ks) o (if (P.sig f).held then { own := 1, opened := true } else { own := 1 })).1 ∧
+        w = (result (reopen p1 ks) o (if (P.sig f).held then { own := 1, opened := true } else { own := 1 })).2 := by
+      rw [Except.ok.inj h1]; exact ⟨rfl, rfl⟩
+    obtain ⟨hl, F1, s1, a1, f1, d1, hlen, hpre, hk, hn⟩ := call_ok (tidy_ok h).1 h2 h3
+    rw [hks] at hpre hk hn
+    refine ⟨F1, _, by simpa using hl, hpre, fun H' v ⟨hp, hhr⟩ hv => ?_⟩
+    obtain ⟨F2, top2, L, s2, a2, hsame⟩ := after_ok s1 f1 d1 (fun t ht => ⟨(hk t ht).1, (hk t ht).2.1⟩) hp
+    obtain ⟨F3, s3, a3⟩ := reopen_ok s2 hn fun t ht => by
+      obtain ⟨h4, h5, h6, h7⟩ := hk t ht
+      exact ⟨h4, h5, h6, fun a ha => by rw [hsame t a ht ha]; exact (h7 a ha).2⟩
+    obtain ⟨α', s4, hw, hg⟩ := result_held_ok s3 hv hhr
+    refine ⟨F3, top2, L, α', bind_env s4 hw, h.trans' a1 (s1.trans' a2 a3.outside), ?_, fun r hr => hg.2 r ?_⟩
+    · have := hg.1; simp only [reopen_len, hlen, tidy_len, St.objs_bind] at this ⊢; exact this
+    · simp only [reopen_len, hlen, tidy_len]; exact hr
+
+/-- A closure applied. -/
+theorem chk_apply {x o y ys} (h : Sat P H F top W [] α e p) (hq : step sigs findSig p (.vdecl x o (.ap y ys)) = .ok q) :
+    ∃ F1 W1, Pre P H F1 top W1 (given ((Arg.var y :: ys).map e.arg)) ((Arg.var y :: ys).map e.arg) ∧
+      ∀ H' v, Post H F1 W1 H' v → (isPtr v = true → o = true) →
+        ∃ F2 top2, ∃ L : Nat → Nat, ∃ α', Sat P H' F2 top2 ⟨fun a => W.rest a + L a, W.priv⟩ [] α' (upd e x v) q ∧
+          Adv W H F H' F2 ∧ Grows α p α' q := by
+  obtain ⟨q1, w, h2, e1⟩ := chk_let hq
+  subst e1
+  simp only [expr] at h2
+  obtain ⟨ws, h3, h2⟩ := bind_ok h2
+  obtain ⟨p1, h4, h2⟩ := bind_ok h2
+  obtain ⟨rfl, rfl⟩ : q1 = (result (tidy p1) o { own := 1 }).1 ∧ w = (result (tidy p1) o { own := 1 }).2 := by
+    rw [Except.ok.inj h2]; exact ⟨rfl, rfl⟩
+  have h0 := (tidy_ok h).1
+  have hws := args_ok h0 h3
+  obtain ⟨s0, f0, o0⟩ := noFlags_ok h0
+  obtain ⟨F1, s1, a1, m1⟩ := consumeAll_ok (by rw [o0]; exact hws) s0 h4
+  obtain ⟨s2, m2⟩ := tidy_ok s1
+  have s2 := s2.gv_congr (gv' := ownedV (given ((Arg.var y :: ys).map e.arg)) ((Arg.var y :: ys).map e.arg))
+    fun a => by rw [ownedV_given]; simp
+  have hpre := s2.pre (tidy_nodeps p1) (ks := []) (fun a ha => by rw [borrowedV_given] at ha; cases ha)
+    (fun a ha => by have := looseV_sub ha; rw [borrowedV_given] at this; cases this) (fun _ hs => by cases hs)
+    (fun v hv => by rw [heldV_given] at hv; cases hv)
+  refine ⟨F1, _, hpre, fun H' v hp hv => ?_⟩
+  obtain ⟨F2, top2, L, s3, a3, _⟩ := after_ok s2 ((f0.same m1).same m2) (tidy_nodeps p1) (fun _ hs => by cases hs) hp
+  obtain ⟨α', s4, hw, hg⟩ := result_ok s3 hv
+  have hl : (tidy p1).objs.length = p.objs.length := by rw [m2.len, m1.len, o0, tidy_len]
+  refine ⟨F2, top2, L, α', bind_env s4 hw, h.trans' a1 a3, ?_, fun r hr => hg.2 r (by rw [hl]; exact hr)⟩
+  have := hg.1; rw [hl] at this; simpa only [St.objs_bind] using this
+
+theorem argsOk_given (vs : List V) : argsOk (given vs) vs = true := by
+  induction vs with
+  | nil => rfl
+  | cons v vs ih => simp only [given, List.map_cons, argsOk] at ih ⊢; simp [ih]
+
+end
+
 theorem safe {P : Prog} (hP : ProgOk P) {n c r} (hr : Run P n c r) : Safe P c r := by
   -- a step that leaves `H1` and state `q`, and then the rest of the run
   have next : ∀ {g : Fn} {cert H F top W α e p i is t H1 F1 α1 e1 q r} {L : Nat → Nat} {top1},
@@ -344,46 +427,6 @@ theorem safe {P : Prog} (hP : ProgOk P) {n c r} (hr : Run P n c r) : Safe P c r 
     intro g cert p i is t hq
     simp only [chkI] at hq
     obtain ⟨q, h1, _⟩ := bind_ok hq; exact ⟨q, h1⟩
-  have letq : ∀ {g : Fn} {p x o ex q}, step g.callees findSig p (.vdecl x o ex) = .ok q →
-      ∃ q1 w, expr g.callees findSig (tidy p) o ex = .ok (q1, w) ∧ q = q1.bind x w := by
-    intro g p x o ex q hq
-    simp only [step] at hq
-    obtain ⟨⟨q1, w⟩, h1, hq⟩ := bind_ok hq
-    cases hq; exact ⟨q1, w, h1, rfl⟩
-  -- a call of `f` in checked code
-  have callq : ∀ {g : Fn} {cert H F top W α e p x o f ys q}, FnOk P g cert → Sat P H F top W [] α e p →
-      step g.callees findSig p (.vdecl x o (.call f ys)) = .ok q →
-      ∃ F1 q1 ks, (P.sig f).params.length = (ys.map e.arg).length ∧
-        Pre P H F1 top (inner W α q1 ks) (P.sig f).params (ys.map e.arg) ∧
-        ∀ H' v, Post H F1 (inner W α q1 ks) H' v ∧ HeldRet (P.sig f).held H' v → (isPtr v = true → o = true) →
-          ∃ F2 top2, ∃ L : Nat → Nat, ∃ α', Sat P H' F2 top2 ⟨fun a => W.rest a + L a, W.priv⟩ [] α' (upd e x v) q ∧
-            Adv W H F H' F2 := by
-    intro g cert H F top W α e p x o f ys q hg h hq
-    obtain ⟨q1, w, h1, e1⟩ := letq hq
-    subst e1
-    simp only [expr] at h1
-    split at h1
-    · cases h1
-    · rename_i σ hσ
-      have hσ := hg.callees f σ (findSig_mem hσ)
-      subst hσ
-      obtain ⟨p1, h2, h1⟩ := bind_ok h1
-      obtain ⟨ws, h3, h1⟩ := bind_ok h1
-      generalize hks : heldStill (tidy p) p1 (P.sig f) ws = ks at h1
-      split at h1
-      · cases h1
-      obtain ⟨rfl, rfl⟩ : q1 = (result (reopen p1 ks) o (if (P.sig f).held then { own := 1, opened := true } else { own := 1 })).1 ∧
-          w = (result (reopen p1 ks) o (if (P.sig f).held then { own := 1, opened := true } else { own := 1 })).2 := by
-        rw [Except.ok.inj h1]; exact ⟨rfl, rfl⟩
-      obtain ⟨hl, F1, s1, a1, f1, d1, _, hpre, hk, hn⟩ := call_ok (tidy_ok h).1 h2 h3
-      rw [hks] at hpre hk hn
-      refine ⟨F1, p1, ks, by simpa using hl, hpre, fun H' v ⟨hp, hhr⟩ hv => ?_⟩
-      obtain ⟨F2, top2, L, s2, a2, hsame⟩ := after_ok s1 f1 d1 (fun t ht => ⟨(hk t ht).1, (hk t ht).2.1⟩) hp
-      obtain ⟨F3, s3, a3⟩ := reopen_ok s2 hn fun t ht => by
-        obtain ⟨h4, h5, h6, h7⟩ := hk t ht
-        exact ⟨h4, h5, h6, fun a ha => by rw [hsame t a ht ha]; exact (h7 a ha).2⟩
-      obtain ⟨α', s4, hw, _⟩ := result_held_ok s3 hv hhr
-      exact ⟨F3, top2, L, α', bind_env s4 hw, h.trans' a1 (s1.trans' a2 a3.outside)⟩
   induction hr with
   | @stop c =>
     cases c with
@@ -424,76 +467,40 @@ theorem safe {P : Prog} (hP : ProgOk P) {n c r} (hr : Run P n c r) : Safe P c r 
   | bad hx =>
     intro cert F top W α p hg h hq
     obtain ⟨q, h1⟩ := first hq
-    obtain ⟨q1, w, h2, _⟩ := letq h1
+    obtain ⟨q1, w, h2, _⟩ := chk_let h1
     exact absurd rfl (eval_ok (tidy_ok h).1 (tidy_nodeps p) (fun f σ hσ => hg.callees f σ (findSig_mem hσ)) h2 hx).1
   | confused => intro _ _ _ _ _ _ _ _ _; exact ⟨by simp, fun _ _ e => by cases e⟩
   | bind hx ho _ ih =>
     intro cert F top W α p hg h hq
     obtain ⟨q, h1⟩ := first hq
-    obtain ⟨q1, w, h2, e1⟩ := letq h1
+    obtain ⟨q1, w, h2, e1⟩ := chk_let h1
     subst e1
     obtain ⟨F1, top1, α1, L, s1, a1, hw, _⟩ := (eval_ok (tidy_ok h).1 (tidy_nodeps p) (fun f σ hσ => hg.callees f σ (findSig_mem hσ)) h2 hx).2 _ _ rfl ho
     exact next hg h ih hq h1 (bind_env s1 hw) a1
   | callBad _ ih =>
     intro cert F top W α p hg h hq
     obtain ⟨q, h1⟩ := first hq
-    obtain ⟨F1, q1, ks, hl, hpre, _⟩ := callq hg h h1
+    obtain ⟨F1, W1, hl, hpre, _⟩ := chk_call (fun f σ hσ => hg.callees f σ (findSig_mem hσ)) h h1
     exact absurd rfl (ih F1 top _ hl hpre).1
   | callConfused => intro _ _ _ _ _ _ _ _ _; exact ⟨by simp, fun _ _ e => by cases e⟩
   | call _ ho _ ih1 ih2 =>
     intro cert F top W α p hg h hq
     obtain ⟨q, h1⟩ := first hq
-    obtain ⟨F1, q1, ks, hl, hpre, hk⟩ := callq hg h h1
-    obtain ⟨F2, top2, L, α', s2, a2⟩ := hk _ _ ((ih1 F1 top _ hl hpre).2 _ _ rfl) ho
+    obtain ⟨F1, W1, hl, hpre, hk⟩ := chk_call (fun f σ hσ => hg.callees f σ (findSig_mem hσ)) h h1
+    obtain ⟨F2, top2, L, α', s2, a2, _⟩ := hk _ _ ((ih1 F1 top _ hl hpre).2 _ _ rfl) ho
     exact next hg h ih2 hq h1 s2 a2
   | callMistyped => intro _ _ _ _ _ _ _ _ _; exact ⟨by simp, fun _ _ e => by cases e⟩
-  | @apply _ fn H e x y ys is t H' v r o hx ho _ ih =>
+  | apply hx ho _ ih =>
     intro cert F top W α p hg h hq
     obtain ⟨q, h1⟩ := first hq
-    obtain ⟨q1, w, h2, e1⟩ := letq h1
-    subst e1
-    simp only [expr] at h2
-    obtain ⟨ws, h3, h2⟩ := bind_ok h2
-    obtain ⟨p1, h4, h2⟩ := bind_ok h2
-    obtain ⟨rfl, rfl⟩ : q1 = (result (tidy p1) o { own := 1 }).1 ∧ w = (result (tidy p1) o { own := 1 }).2 := by
-      rw [Except.ok.inj h2]; exact ⟨rfl, rfl⟩
-    have h0 := (tidy_ok h).1
-    have hws := args_ok h0 h3
-    obtain ⟨s0, f0, o0⟩ := noFlags_ok h0
-    obtain ⟨F1, s1, a1, m1⟩ := consumeAll_ok (by rw [o0]; exact hws) s0 h4
-    obtain ⟨s2, m2⟩ := tidy_ok s1
-    have s2 := s2.gv_congr (gv' := ownedV (given ((Arg.var y :: ys).map e.arg)) ((Arg.var y :: ys).map e.arg))
-      fun a => by rw [ownedV_given]; simp
-    have hpre := s2.pre (tidy_nodeps p1) (ks := []) (fun a ha => by rw [borrowedV_given] at ha; cases ha)
-      (fun a ha => by have := looseV_sub ha; rw [borrowedV_given] at this; cases this) (fun _ hs => by cases hs)
-      (fun v hv => by rw [heldV_given] at hv; cases hv)
-    obtain ⟨F2, top2, L, s3, a3, _⟩ := after_ok s2 ((f0.same m1).same m2) (tidy_nodeps p1) (fun _ hs => by cases hs)
-      (hP.world.apply hx hpre)
-    obtain ⟨α', s4, hw, _⟩ := result_ok s3 ho
-    exact next hg h ih hq h1 (bind_env s4 hw) (h.trans' a1 a3)
-  | @applyDangling fn H e x o y ys is t a hf hn =>
+    obtain ⟨F1, W1, hpre, hk⟩ := chk_apply h h1
+    obtain ⟨F2, top2, L, α', s2, a2, _⟩ := hk _ _ (hP.world.apply hx hpre) ho
+    exact next hg h ih hq h1 s2 a2
+  | applyDangling hf hn =>
     intro cert F top W α p hg h hq
     obtain ⟨q, h1⟩ := first hq
-    obtain ⟨q1, w, h2, e1⟩ := letq h1
-    simp only [expr] at h2
-    obtain ⟨ws, h3, h2⟩ := bind_ok h2
-    obtain ⟨p1, h4, h2⟩ := bind_ok h2
-    have h0 := (tidy_ok h).1
-    have hws := args_ok h0 h3
-    obtain ⟨s0, f0, o0⟩ := noFlags_ok h0
-    obtain ⟨F1, s1, a1, m1⟩ := consumeAll_ok (by rw [o0]; exact hws) s0 h4
-    obtain ⟨s2, m2⟩ := tidy_ok s1
-    have s2 := s2.gv_congr (gv' := ownedV (given ((Arg.var y :: ys).map e.arg)) ((Arg.var y :: ys).map e.arg))
-      fun a => by rw [ownedV_given]; simp
-    have hpre := s2.pre (tidy_nodeps p1) (ks := []) (fun a ha => by rw [borrowedV_given] at ha; cases ha)
-      (fun a ha => by have := looseV_sub ha; rw [borrowedV_given] at this; cases this) (fun _ hs => by cases hs)
-      (fun v hv => by rw [heldV_given] at hv; cases hv)
-    obtain ⟨c, hc⟩ := hpre.closed (by simp [given]) (by
-      have : ∀ vs : List V, argsOk (given vs) vs = true := by
-        intro vs; induction vs with
-        | nil => rfl
-        | cons v vs ih => simp only [given, List.map_cons, argsOk] at ih ⊢; simp [ih]
-      exact this _) hf
+    obtain ⟨F1, W1, hpre, _⟩ := chk_apply h h1
+    obtain ⟨c, hc⟩ := hpre.closed (by simp [given]) (argsOk_given _) hf
     rw [hn] at hc; cases hc
   | applyMistyped => intro _ _ _ _ _ _ _ _ _; exact ⟨by simp, fun _ _ e => by cases e⟩
   | mistyped => intro _ _ _ _ _ _ _ _ _; exact ⟨by simp, fun _ _ e => by cases e⟩

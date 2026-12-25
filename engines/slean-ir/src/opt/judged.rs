@@ -8,8 +8,8 @@
 
 use std::sync::Arc;
 
-use super::loops::Unpacked;
-use super::own::{self, Sigs};
+use super::loops::{self, Unpacked};
+use super::own::{self, Granted, Meets, Sigs};
 use super::reuse::{Reused, second_check};
 use crate::code::FxSet;
 use crate::jit::JitEnv;
@@ -22,7 +22,8 @@ pub struct Judged {
     decl: Arc<Decl>,
     /// The constructors that are made in the function's stack frame.
     frame: FxSet<VarId>,
-    /// Whether the check said yes to it. It isn't asked about what an environment gives.
+    /// Whether the first check said yes to it, as it is. It isn't asked about what an environment gives, nor about code that
+    /// does what checked code did.
     checked: bool,
 }
 
@@ -77,20 +78,48 @@ impl Judged {
         })
     }
 
-    /// `new`, which is this function with its loop's state in variables: this one is right, and `new` does what
-    /// it does. `c_alone`: whether a function is one of C's that [`super::loops::runs_alone`].
+    /// `new`, which a pass made of this function: this one is right, and `new` does what it does. `granted`: what is taken for
+    /// granted of the functions of C's that it calls.
+    pub fn same(
+        &self,
+        new: Arc<Decl>,
+        sigs: &Sigs,
+        granted: &dyn Fn(&Name) -> Granted,
+    ) -> Result<Judged, String> {
+        self.no_frame()?;
+        self.same_signature(&new)?;
+        self.right(sigs)?;
+        own::same_code(&self.decl, &new, &[], sigs, granted)?;
+        own::fit(&new, sigs)?;
+        Ok(Judged {
+            decl: new,
+            frame: FxSet::default(),
+            checked: false,
+        })
+    }
+
+    /// What compares two codes says something of the new one where the check says yes to the old one.
+    fn right(&self, sigs: &Sigs) -> Result<(), String> {
+        match self.checked {
+            true => Ok(()),
+            false => own::certify(&self.decl, &self.frame, sigs).map(drop),
+        }
+    }
+
+    /// `new`, which is this function with its loop's state in variables: as [`Judged::same`], and it is on the stack only
+    /// once at a time, since its frame may be larger.
     pub fn unpacked(
         &self,
         new: &Unpacked,
         sigs: &Sigs,
-        c_alone: &dyn Fn(&Name) -> bool,
+        granted: &dyn Fn(&Name) -> Granted,
     ) -> Result<Judged, String> {
         self.no_frame()?;
         self.same_signature(new.decl())?;
-        if !self.checked {
-            own::certify(&self.decl, &self.frame, sigs)?;
-        }
-        new.verdict(&self.decl, new.decl(), new.state(), sigs, c_alone)?;
+        loops::alone(&self.decl, sigs, granted)?;
+        self.right(sigs)?;
+        new.verdict(&self.decl, new.decl(), new.state(), sigs, granted)
+            .said?;
         own::fit(new.decl(), sigs)?;
         Ok(Judged {
             decl: Arc::new(new.decl().clone()),
@@ -140,6 +169,33 @@ impl Judged {
 
     pub fn frame(&self) -> &FxSet<VarId> {
         &self.frame
+    }
+}
+
+/// What the comparison of two codes says, and the pairs of blocks where it stopped, as Lean's version reads them: for the two to
+/// say the same (spec 048 FR8).
+pub struct Verdict {
+    pub said: Result<(), String>,
+    meets: Meets,
+}
+
+impl Verdict {
+    pub(super) fn of((said, meets): (Result<(), String>, Meets)) -> Verdict {
+        Verdict { said, meets }
+    }
+
+    pub fn meets(&self) -> String {
+        self.meets.to_string()
+    }
+
+    /// Of `new` in the place of `old`.
+    pub fn changed(
+        old: &Decl,
+        new: &Decl,
+        sigs: &Sigs,
+        granted: &dyn Fn(&Name) -> Granted,
+    ) -> Verdict {
+        Verdict::of(own::compared(old, new, &[], sigs, granted))
     }
 }
 

@@ -54,9 +54,10 @@ inductive Expr where
   /-- The element of the array `x` whose index is `i`; or `d`, which stands for one it has not, where `i` is past its end.
   Neither is counted for the function. -/
   | elem (d : Arg) (x : Nat) (i : Arg)
-  /-- The number at place `k` of `x` (`uproj`, `sproj`); of a boxed number, or of a small one, itself (`unbox`,
-  `k = 0`). -/
+  /-- The number at place `k` of `x` (`uproj`, `sproj`), which is never 0; `k = 0`: a small number, boxed, itself (`unbox`). -/
   | scalar (k x : Nat)
+  /-- The number at place `k` of the cell of its own that `x` is (`unbox` of a larger one), whose layout is `l`. -/
+  | unbox (l k x : Nat)
   | const (f : String)
   /-- A constant as code compiled just in time reads it: an object of the interpreter's, which that holds and which is counted
   as any other. -/
@@ -66,8 +67,8 @@ inductive Expr where
   | ap (f : Nat) (ys : List Arg)
   /-- A new object holding no other: a string or a big number. -/
   | leaf (s : String)
-  /-- A number in a cell of its own. -/
-  | boxed (x : Nat)
+  /-- A number in a cell of its own, of layout `l`, at place `k`. -/
+  | boxed (l k x : Nat)
   | num (n : Nat)
   /-- A small number, boxed: itself. -/
   | small (x : Nat)
@@ -249,9 +250,16 @@ inductive Eval (P : Prog) : Heap → Env → Expr → Out → Prop where
   | leaf {H e s a t} : H a = none → Eval P H e (.leaf s) (.ok (H.set a (some ⟨1, t, [], P.lit s⟩)) (.ptr a))
   /-- As slean's code does: one made once, never counted. -/
   | leafOnce {H e s} : Eval P H e (.leaf s) (.ok H (P.const ("literal " ++ s)))
-  | boxed {H e x n a} : e x = .imm n → H a = none →
-      Eval P H e (.boxed x) (.ok (H.set a (some ⟨1, (0, 0), [], fun _ => n⟩)) (.ptr a))
-  | boxedPtr {H e x a} : e x = .ptr a → Eval P H e (.boxed x) .confused
+  /-- (It's the cell's first number; what was in memory behind it, any.) -/
+  | boxed {H e l k x n a w} : e x = .imm n → H a = none → w k = n →
+      Eval P H e (.boxed l k x) (.ok (H.set a (some ⟨1, (0, l), [], w⟩)) (.ptr a))
+  | boxedPtr {H e l k x a} : e x = .ptr a → Eval P H e (.boxed l k x) .confused
+  | unbox {H e l k x a c} : e x = .ptr a → H a = some c → c.tag = (0, l) ∧ c.fields = [] →
+      Eval P H e (.unbox l k x) (.ok H (.imm (c.nums k)))
+  | unboxDead {H e l k x a} : e x = .ptr a → H a = none → Eval P H e (.unbox l k x) .bad
+  /-- Of what is no number in a cell of its own, or one of another size. -/
+  | unboxOther {H e l k x a c} : e x = .ptr a → H a = some c → ¬ (c.tag = (0, l) ∧ c.fields = []) → Eval P H e (.unbox l k x) .confused
+  | unboxImm {H e l k x n} : e x = .imm n → Eval P H e (.unbox l k x) .confused
   | num {H e n} : Eval P H e (.num n) (.ok H (.imm n))
   | small {H e x n} : e x = .imm n → Eval P H e (.small x) (.ok H (.imm n))
   | smallPtr {H e x a} : e x = .ptr a → Eval P H e (.small x) .confused

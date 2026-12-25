@@ -41,6 +41,8 @@ structure Obj where
   place : Option Nat := none
   /-- It has been asked whether it is shared, so it is an object, no tagged scalar. -/
   asked : Bool := false
+  /-- A number in a cell of its own, of this layout: it was made as one, or read as one. -/
+  boxed : Option Nat := none
   deriving DecidableEq, Repr, Inhabited
 
 structure St where
@@ -143,9 +145,9 @@ def closeV (p : St) : Val → R St
   | .ref s => close (fuel p) p s
   | _ => .ok p
 
-/-- Whether it is certain that it is an object, no tagged scalar: its tag is known, or a field, or it was asked whether it is
-shared. -/
-def isObject (o : Obj) : Bool := !o.immediate && (o.asked || o.tag.isSome || !o.slots.isEmpty)
+/-- Whether it is certain that it is an object, no tagged scalar: its tag is known, or a field, or that it is a number's cell, or it
+was asked whether it is shared. -/
+def isObject (o : Obj) : Bool := !o.immediate && (o.asked || o.boxed.isSome || o.tag.isSome || !o.slots.isEmpty)
 
 /-- The fields of `s` known to hold something that is there, each once. -/
 def liveSlots (p : St) (s : Nat) : List (Nat × Val) :=
@@ -397,7 +399,14 @@ def expr (sigs : List (String × Sig)) (find : String → List (String × Sig) �
     let vs ← args p (.var f :: ys)
     let p ← consumeAll (noFlags p) vs
     .ok (result (tidy p) obj { own := 1 })
-  | .leaf _ | .boxed _ => .ok (p.push { own := 1 }, .ref p.objs.length)
+  | .leaf _ => .ok (p.push { own := 1 }, .ref p.objs.length)
+  | .boxed l _ _ => .ok (p.push { own := 1, boxed := some l }, .ref p.objs.length)
+  | .unbox l _ x => do
+    let w ← p.var x
+    if !aliveV p w then .error s!"x_{x} is read after it may have been freed"
+    else match w with
+      | .ref s => .ok (if (p.get s).immediate then p else p.setObj s { p.get s with boxed := some l }, .imm none)
+      | _ => .ok (p, .imm none)
   | .num n => .ok (p, .imm (some n))
   | .small _ => .ok (p, .imm none)
   | .isShared x => do
@@ -435,7 +444,7 @@ def step (sigs : List (String × Sig)) (find : String → List (String × Sig) �
   | .setTag x k => do
     let s ← own1 p x
     let p := tidy (noFlags p)
-    .ok (p.setObj s { p.get s with tag := (p.get s).tag.map fun t => (k, t.2) })
+    .ok (p.setObj s { p.get s with tag := (p.get s).tag.map fun t => (k, t.2), boxed := none })
   | .sset x _ _ => do let _ ← own1 p x; .ok p
   | .inc x n => do
     match ← p.var x with

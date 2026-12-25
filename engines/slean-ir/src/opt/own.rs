@@ -11,13 +11,16 @@
 #![forbid(unsafe_code)]
 
 mod fits;
-mod same_loops;
+mod same_code;
 use fits::Types;
-pub(super) use same_loops::{Part, State, same_loops};
+pub use same_code::Granted;
+pub(super) use same_code::{Meets, Part, State, compared, same_code};
 
 use std::collections::{BTreeSet, VecDeque};
+use std::rc::Rc;
 
 use crate::c_fn::{CFn, Counts, Element};
+use crate::c_types;
 use crate::code::{FxMap, FxSet};
 use crate::name::Name;
 use crate::types::{
@@ -81,6 +84,8 @@ struct Obj {
     place: Option<VarId>,
     /// It has been asked whether it is shared, so it is an object, no tagged scalar.
     asked: bool,
+    /// A number in a cell of its own, of this layout ([`cell_of`]): it was made as one, or read as one.
+    boxed: Option<u64>,
 }
 
 impl Obj {
@@ -106,10 +111,49 @@ impl Obj {
         }
     }
 
-    /// Whether it is certain that it is an object, no tagged scalar (`Own.isObject`): its tag is known, or a field, or it
-    /// was asked whether it is shared.
+    /// Whether it is certain that it is an object, no tagged scalar (`Own.isObject`): its tag is known, or a field, or that it
+    /// is a number's cell, or it was asked whether it is shared.
     fn is_object(&self) -> bool {
-        !self.immediate && (self.asked || self.tag.is_some() || !self.slots.is_empty())
+        let known = self.asked || self.boxed.is_some() || self.tag.is_some();
+        !self.immediate && (known || !self.slots.is_empty())
+    }
+}
+
+/// The objects of a state. States that come of one another share those that are the same in both: at a `case` and at a jump a state is
+/// copied, and little of it changes afterwards.
+#[derive(Clone, PartialEq, Eq, Default, Debug)]
+struct Objs(Vec<Rc<Obj>>);
+
+impl Objs {
+    fn len(&self) -> usize {
+        self.0.len()
+    }
+
+    fn iter(&self) -> impl Iterator<Item = &Obj> + use<'_> {
+        self.0.iter().map(|o| &**o)
+    }
+
+    fn push(&mut self, o: Obj) {
+        self.0.push(Rc::new(o));
+    }
+}
+
+impl std::ops::Index<usize> for Objs {
+    type Output = Obj;
+    fn index(&self, s: usize) -> &Obj {
+        &self.0[s]
+    }
+}
+
+impl std::ops::IndexMut<usize> for Objs {
+    fn index_mut(&mut self, s: usize) -> &mut Obj {
+        Rc::make_mut(&mut self.0[s])
+    }
+}
+
+impl From<Vec<Obj>> for Objs {
+    fn from(objs: Vec<Obj>) -> Objs {
+        Objs(objs.into_iter().map(Rc::new).collect())
     }
 }
 
@@ -119,7 +163,7 @@ struct St {
     env: FxMap<VarId, Val>,
     /// The variables bound to a [`Val::Flag`], those since forgotten included.
     flags: Vec<VarId>,
-    objs: Vec<Obj>,
+    objs: Objs,
     /// An opened object may be some other's lender: what [`St::tidy`] looks for.
     untidy: bool,
 }
@@ -128,7 +172,7 @@ struct St {
 #[derive(Clone, PartialEq, Eq, Debug)]
 struct Entry {
     env: Vec<(VarId, Val)>,
-    objs: Vec<Obj>,
+    objs: Objs,
 }
 
 impl Entry {
@@ -200,6 +244,20 @@ fn is_obj(t: &IrType) -> bool {
     matches!(t, IrType::Object | IrType::TObject)
 }
 
+/// Whether a number of type `t` is boxed into a tagged scalar, and has no cell.
+fn small(t: &IrType) -> bool {
+    matches!(t, IrType::UInt8 | IrType::UInt16 | IrType::UInt32)
+}
+
+/// The layout, as [`kind`] has it, of the cell that a larger number of type `t` has to itself.
+fn cell_of(t: &IrType) -> u64 {
+    match t {
+        IrType::USize => (1 << 16) + 1,
+        IrType::Float32 => 4 + 1,
+        _ => 8 + 1,
+    }
+}
+
 pub fn kind(c: &CtorInfo) -> Kind {
     let layout = ((u64::from(c.size) << 16) + u64::from(c.usize) << 16) + u64::from(c.ssize) + 1;
     (c.cidx, if c.is_ref() { layout } else { 0 })
@@ -229,6 +287,11 @@ impl St {
             self.flags.push(x);
         }
         self.env.insert(x, w);
+    }
+
+    /// `x` holds nothing any more, and nothing may name it.
+    fn unbind(&mut self, x: VarId) {
+        self.env.remove(&x);
     }
 
     fn push(&mut self, o: Obj) -> Val {
@@ -293,8 +356,10 @@ impl St {
     fn tidy_all(&mut self) {
         let opened: Vec<bool> = self.objs.iter().map(|o| o.opened).collect();
         if opened.contains(&true) {
-            for o in &mut self.objs {
-                o.lenders.retain(|&l| !opened[l]);
+            for s in 0..self.objs.len() {
+                if self.objs[s].lenders.iter().any(|&l| opened[l]) {
+                    self.objs[s].lenders.retain(|&l| !opened[l]);
+                }
             }
         }
     }
@@ -500,8 +565,8 @@ impl St {
             };
             !self.objs[s].opened && self.objs[s].own > 0 && lent(false).all(without)
         });
-        let mut objs = self.objs.iter().enumerate();
-        if objs.any(|(s, o)| o.in_frame() && !o.opened && !once.contains(&s)) {
+        let given = |(s, o): (usize, &Obj)| o.in_frame() && !o.opened && !once.contains(&s);
+        if self.objs.iter().enumerate().any(given) {
             return Err(
                 "an object of the frame is given with something of its own to one that may keep that"
                     .into(),
@@ -578,7 +643,7 @@ struct Checker<'a> {
     at: FxMap<JoinPointId, usize>,
     types: Types<'a>,
     sigs: &'a Sigs<'a>,
-    known: std::cell::RefCell<FxMap<Name, Option<std::rc::Rc<Sig>>>>,
+    known: std::cell::RefCell<FxMap<Name, Option<Rc<Sig>>>>,
     /// It promises to return its result held once (`Own.Ctx.held`).
     held_ret: bool,
     /// What each `reuse` can leave in the cell as it is, on every way there: [`leaving`] asks.
@@ -630,11 +695,11 @@ impl<'a> Checker<'a> {
         }
     }
 
-    fn sig(&self, f: &Name) -> Res<std::rc::Rc<Sig>> {
+    fn sig(&self, f: &Name) -> Res<Rc<Sig>> {
         self.known
             .borrow_mut()
             .entry(f.clone())
-            .or_insert_with(|| (self.sigs)(f).map(std::rc::Rc::new))
+            .or_insert_with(|| (self.sigs)(f).map(Rc::new))
             .clone()
             .ok_or_else(|| format!("no signature of {f}"))
     }
@@ -724,8 +789,15 @@ impl<'a> Checker<'a> {
             Expr::Reset(..) => return Err("reset".into()),
             Expr::Proj(i, x) => self.proj(p, *i, *x, obj)?,
             Expr::UProj(_, x) | Expr::SProj(_, _, x) | Expr::Unbox(x) => {
-                if !p.alive_v(p.var(*x)?) {
+                let w = p.var(*x)?;
+                if !p.alive_v(w) {
                     return Err(format!("x_{x} is read after it may have been freed"));
+                }
+                if let (Expr::Unbox(_), Val::Ref(s)) = (e, w)
+                    && !small(ty)
+                    && !p.objs[s].immediate
+                {
+                    p.objs[s].boxed = Some(cell_of(ty));
                 }
                 Val::Imm(None)
             }
@@ -789,11 +861,16 @@ impl<'a> Checker<'a> {
                 };
                 p.result(obj, own)
             }
-            Expr::Box(IrType::UInt8 | IrType::UInt16 | IrType::UInt32, _) => Val::Imm(None),
+            Expr::Box(t, _) if small(t) => Val::Imm(None),
             Expr::Lit(LitVal::Num(n), _) if !obj || n.to_u64().is_some_and(|n| n < 1 << 63) => {
                 Val::Imm(n.to_u64())
             }
-            Expr::Box(..) | Expr::Lit(..) => p.push(Obj {
+            Expr::Box(t, _) => p.push(Obj {
+                own: 1,
+                boxed: Some(cell_of(t)),
+                ..Obj::default()
+            }),
+            Expr::Lit(..) => p.push(Obj {
                 own: 1,
                 ..Obj::default()
             }),
@@ -960,7 +1037,7 @@ impl<'a> Checker<'a> {
                 p.no_flags();
                 p.tidy();
                 let o = &mut p.objs[s];
-                o.tag = o.tag.map(|t| (*k, t.1));
+                (o.tag, o.boxed) = (o.tag.map(|t| (*k, t.1)), None);
             }
             Instr::USet(x, _, _) | Instr::SSet(x, ..) => {
                 p.own1(*x)?;
@@ -1161,8 +1238,9 @@ impl<'a> Checker<'a> {
         }
     }
 
-    /// The free variables of each block, those of the blocks it jumps to included.
-    fn frees(&self) -> Vec<Vec<VarId>> {
+    /// The free variables of each block, those of the blocks it jumps to included; `numbers`: also those that [`Checker::uses`]
+    /// leaves out.
+    fn frees(&self, numbers: bool) -> Vec<Vec<VarId>> {
         let mut m: Vec<Vec<VarId>> = vec![Vec::new(); self.blocks.len()];
         loop {
             let next: Vec<Vec<VarId>> = self
@@ -1171,7 +1249,13 @@ impl<'a> Checker<'a> {
                 .map(|b| {
                     let mut bound: Vec<VarId> = b.params.iter().map(|p| p.x).collect();
                     let mut acc = BTreeSet::new();
-                    self.free_in(&m, b.body, &mut bound.drain(..).collect(), &mut acc);
+                    self.free_in(
+                        &m,
+                        b.body,
+                        &mut bound.drain(..).collect(),
+                        numbers,
+                        &mut acc,
+                    );
                     acc.into_iter().collect()
                 })
                 .collect();
@@ -1187,6 +1271,7 @@ impl<'a> Checker<'a> {
         m: &[Vec<VarId>],
         b: &FnBody,
         bound: &mut FxSet<VarId>,
+        numbers: bool,
         acc: &mut BTreeSet<VarId>,
     ) {
         let mut new = Vec::new();
@@ -1194,11 +1279,15 @@ impl<'a> Checker<'a> {
             if let Instr::Jdecl(..) = i {
                 continue;
             }
-            self.uses(i, &mut |x| {
+            let mut use_ = |x: VarId| {
                 if !bound.contains(&x) {
                     acc.insert(x);
                 }
-            });
+            };
+            self.uses(i, &mut use_);
+            if numbers {
+                Self::written(i, &mut use_);
+            }
             if let Instr::Vdecl(x, ..) = i
                 && bound.insert(*x)
             {
@@ -1214,7 +1303,7 @@ impl<'a> Checker<'a> {
             Terminal::Case { x, alts, .. } => {
                 add(*x);
                 for a in alts {
-                    self.free_in(m, alt_body(a), bound, acc);
+                    self.free_in(m, alt_body(a), bound, numbers, acc);
                 }
             }
             Terminal::Ret(a) => arg_var(a).into_iter().for_each(add),
@@ -1228,6 +1317,17 @@ impl<'a> Checker<'a> {
         }
         for x in new {
             bound.remove(&x);
+        }
+    }
+
+    /// The variables that [`Checker::uses`] leaves out, and an array's index.
+    fn written(i: &Instr, f: &mut dyn FnMut(VarId)) {
+        match i {
+            Instr::Vdecl(_, _, Expr::Box(_, y))
+            | Instr::USet(_, _, y)
+            | Instr::SSet(_, _, _, y, _) => f(*y),
+            Instr::Vdecl(_, _, Expr::Fap(_, ys)) => ys.iter().filter_map(arg_var).for_each(f),
+            _ => {}
         }
     }
 
@@ -1290,6 +1390,9 @@ fn val_le(p: &St, m: &[usize], w: Val, v: Val) -> bool {
 
 /// Whether `s` is kept alive by `l`, through others perhaps.
 fn lends_to(p: &St, l: usize, s: usize) -> bool {
+    if p.objs[s].lenders.contains(&l) {
+        return true;
+    }
     let mut seen = FxSet::default();
     let mut todo = vec![s];
     while let Some(s) = todo.pop() {
@@ -1325,19 +1428,20 @@ fn obj_le(p: &St, m: &[usize], s: usize, v: &Obj) -> bool {
         && (v.untouched, v.place) == (o.untouched, o.place)
         // (one that is there and has a constructor or a field is an object, asked or not)
         && (!v.asked || o.asked || o.base() && o.is_object())
+        && (v.boxed.is_none() || v.boxed == o.boxed)
 }
 
 /// Whether state `p` is one that `q` tells of, whose object `t` is `p`'s object `m[t]`.
 fn entails(p: &St, q: &Entry, m: &[usize]) -> bool {
-    let mut seen = FxSet::default();
+    let mut seen = vec![false; p.objs.len()];
     m.len() == q.objs.len()
-        && m.iter().all(|&s| s < p.objs.len() && seen.insert(s))
+        && (m.iter()).all(|&s| s < seen.len() && !std::mem::replace(&mut seen[s], true))
         && q.env
             .iter()
             .all(|(x, v)| p.env.get(x).is_some_and(|&w| val_le(p, m, w, *v)))
         // an opened object is not forgotten: nothing could put its fields back; nor is one in the frame
         && (0..p.objs.len())
-            .all(|s| !(p.objs[s].opened || p.objs[s].in_frame()) || seen.contains(&s))
+            .all(|s| !(p.objs[s].opened || p.objs[s].in_frame()) || seen[s])
         && (0..q.objs.len()).all(|t| obj_le(p, m, m[t], &q.objs[t]))
 }
 
@@ -1365,18 +1469,19 @@ fn like(o: &Obj, v: &Obj) -> bool {
         && (v.untouched, v.place) == (o.untouched, o.place)
 }
 
-/// A guess at `m`, checked by [`entails`]: the objects that variables and known fields lead to, then those that
-/// only lend, which the second state may name by another of the chain.
-fn guess(p: &St, q: &Entry) -> Vec<usize> {
+/// A guess at `m`, checked by [`entails`]: the objects that variables and known fields lead to, those of `more` too,
+/// then those that only lend, which the second state may name by another of the chain.
+fn guess(p: &St, q: &Entry, more: impl Iterator<Item = (Val, Val)>) -> Vec<usize> {
     let mut m: Vec<Option<usize>> = vec![None; q.objs.len()];
-    let mut order: Vec<usize> = Vec::new();
-    let mut work: VecDeque<(Val, Val)> = q
-        .env
-        .iter()
-        .filter_map(|(x, v)| Some((*p.env.get(x)?, *v)))
-        .collect();
+    let mut order: Vec<usize> = Vec::with_capacity(q.objs.len());
+    // (what is still to be looked at, the first first: `at` says how far it has come)
+    let mut work: Vec<(Val, Val)> = Vec::with_capacity(2 * q.env.len() + q.objs.len());
+    let held = |(x, v): &(VarId, Val)| Some((*p.env.get(x)?, *v));
+    work.extend(q.env.iter().filter_map(held).chain(more));
+    let mut at = 0;
     for _ in 0..20 * (q.objs.len() + q.env.len()) + 200 {
-        let (s, t) = match work.pop_front() {
+        at += 1;
+        let (s, t) = match work.get(at - 1).copied() {
             Some((Val::Ref(s), Val::Ref(t)) | (Val::Flag(s), Val::Flag(t))) => (s, t),
             Some(_) => continue,
             None => {
@@ -1408,22 +1513,40 @@ fn guess(p: &St, q: &Entry) -> Vec<usize> {
     m.into_iter().map(|s| s.unwrap_or(p.objs.len())).collect()
 }
 
-/// The state a block that uses the variables `keep` is entered in, its objects numbered in order.
+/// The state a block that uses the variables `keep` is entered in, its objects numbered in order. (Which of them are numbers'
+/// cells only the comparison of two codes goes by.)
 fn norm(p: &St, keep: impl Iterator<Item = VarId>) -> Entry {
+    let mut e = norm_with(p, keep, &[]).0;
+    for s in 0..e.objs.len() {
+        if e.objs[s].boxed.is_some() {
+            e.objs[s].boxed = None;
+        }
+    }
+    e
+}
+
+/// The same, where the objects `more` are asked for as well, and the number that each object has got.
+fn norm_with(
+    p: &St,
+    keep: impl Iterator<Item = VarId>,
+    more: &[usize],
+) -> (Entry, Vec<Option<usize>>) {
     let env: Vec<(VarId, Val)> = keep.filter_map(|x| Some((x, *p.env.get(&x)?))).collect();
-    let direct: FxSet<usize> = env
-        .iter()
-        .filter_map(|(_, w)| match w {
-            Val::Ref(s) => Some(*s),
-            _ => None,
-        })
-        .collect();
-    fn lift(p: &St, direct: &FxSet<usize>, n: usize, l: usize, out: &mut Vec<usize>) {
+    // (by object: whether a variable or `more` names it)
+    let mut direct = vec![false; p.objs.len()];
+    let named = env.iter().filter_map(|(_, w)| match w {
+        Val::Ref(s) => Some(*s),
+        _ => None,
+    });
+    named
+        .chain(more.iter().copied())
+        .for_each(|s| direct[s] = true);
+    fn lift(p: &St, direct: &[bool], n: usize, l: usize, out: &mut Vec<usize>) {
         if n == 0 {
             return;
         }
         let o = &p.objs[l];
-        if direct.contains(&l) || o.base() || o.opened {
+        if direct[l] || o.base() || o.opened {
             if !out.contains(&l) {
                 out.push(l);
             }
@@ -1442,11 +1565,12 @@ fn norm(p: &St, keep: impl Iterator<Item = VarId>) -> Entry {
         o.lenders = lenders;
         if !o.opened {
             o.slots
-                .retain(|(_, w)| matches!(w, Val::Ref(t) if direct.contains(t)));
+                .retain(|(_, w)| matches!(w, Val::Ref(t) if direct[*t]));
         }
         o
     };
-    let mut num: FxMap<usize, usize> = FxMap::default();
+    // (the number that each object gets, by its number here)
+    let mut num: Vec<Option<usize>> = vec![None; p.objs.len()];
     let mut objs = Vec::new();
     let mut work: VecDeque<usize> = env
         .iter()
@@ -1454,12 +1578,13 @@ fn norm(p: &St, keep: impl Iterator<Item = VarId>) -> Entry {
             Val::Ref(s) | Val::Flag(s) => Some(*s),
             Val::Imm(_) => None,
         })
+        .chain(more.iter().copied())
         .collect();
     while let Some(s) = work.pop_front() {
-        if num.contains_key(&s) {
+        if num[s].is_some() {
             continue;
         }
-        num.insert(s, objs.len());
+        num[s] = Some(objs.len());
         let o = trim(s);
         work.extend(o.slots.iter().filter_map(|(_, w)| match w {
             Val::Ref(t) => Some(*t),
@@ -1469,13 +1594,13 @@ fn norm(p: &St, keep: impl Iterator<Item = VarId>) -> Entry {
         objs.push(o);
     }
     let ren = |w: Val| match w {
-        Val::Ref(s) => Val::Ref(num.get(&s).copied().unwrap_or(0)),
-        Val::Flag(s) => Val::Flag(num.get(&s).copied().unwrap_or(0)),
+        Val::Ref(s) => Val::Ref(num[s].unwrap_or(0)),
+        Val::Flag(s) => Val::Flag(num[s].unwrap_or(0)),
         w => w,
     };
     for o in &mut objs {
         for l in &mut o.lenders {
-            *l = num[l];
+            *l = num[*l].expect("a lender is numbered");
         }
         o.lenders.sort_unstable();
         for (_, w) in &mut o.slots {
@@ -1483,10 +1608,9 @@ fn norm(p: &St, keep: impl Iterator<Item = VarId>) -> Entry {
         }
         o.slots.sort_by_key(|k| k.0);
     }
-    Entry {
-        env: env.into_iter().map(|(x, w)| (x, ren(w))).collect(),
-        objs,
-    }
+    let env = env.into_iter().map(|(x, w)| (x, ren(w))).collect();
+    let objs = objs.into();
+    (Entry { env, objs }, num)
 }
 
 /// What is known of the object that the parameter `k`, `q`, is given; `untouched`: what its function promises.
@@ -1563,7 +1687,7 @@ fn certified(c: &Checker, d: &Decl, sigs: &Sigs) -> Result<Certificate, String> 
         sigs(d.name()).map_or((Vec::new(), Vec::new()), |s| (s.untouched, s.held));
     // Each state is walked once, and what every jump leaves must be one of them: what `Own.certified` asks
     // of a certificate. (Which states these are is not proved, and need not be.)
-    let frees = c.frees();
+    let frees = c.frees(false);
     let mut found: Vec<(JoinPointId, Entry)> = Vec::new();
     let mut of: Vec<Vec<usize>> = vec![Vec::new(); c.blocks.len()];
     let mut next = 0;
@@ -1604,17 +1728,31 @@ pub fn fit(d: &Decl, sigs: &Sigs) -> Result<(), String> {
 
 /// Whether `q` tells of the state `p`.
 fn tells_of(q: &Entry, p: &St) -> bool {
-    // (what the variables hold tells most states apart: first what needs no matching of the objects)
-    let same_kind = |(x, v): &(VarId, Val)| match (p.env.get(x), v) {
-        (Some(Val::Ref(_)), Val::Ref(_)) | (Some(Val::Flag(_)), Val::Flag(_)) => true,
+    may_tell_of(q, p) && entails(p, q, &guess(p, q, std::iter::empty()))
+}
+
+/// What the variables hold tells most states apart: what needs no matching of the objects.
+fn may_tell_of(q: &Entry, p: &St) -> bool {
+    q.env.iter().all(|(x, v)| match (p.env.get(x), v) {
+        (Some(Val::Ref(s)), Val::Ref(t)) => {
+            let (o, v) = (&p.objs[*s], &q.objs[*t]);
+            like(o, v) && v.immediate <= o.immediate && (v.tag.is_none() || v.tag == o.tag)
+        }
+        (Some(Val::Flag(_)), Val::Flag(_)) => true,
         (Some(w), v) => val_le(p, &[], *w, *v),
         (None, _) => false,
-    };
-    q.env.iter().all(same_kind) && entails(p, q, &guess(p, q))
+    })
 }
 
 impl std::fmt::Display for Certificate {
     /// As `Reading.lean` reads it: tokens, and each list behind its length.
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{}", self.0.len())?;
+        self.0.iter().try_for_each(|(j, q)| write!(f, " {j}{q}"))
+    }
+}
+
+impl std::fmt::Display for Entry {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         let val = |w: &Val| match w {
             Val::Imm(None) => "?".to_string(),
@@ -1622,39 +1760,40 @@ impl std::fmt::Display for Certificate {
             Val::Ref(s) => format!("r{s}"),
             Val::Flag(s) => format!("f{s}"),
         };
-        write!(f, "{}", self.0.len())?;
-        for (j, q) in &self.0 {
-            write!(f, " {j} {}", q.env.len())?;
-            for (x, w) in &q.env {
-                write!(f, " {x} {}", val(w))?;
+        write!(f, " {}", self.env.len())?;
+        for (x, w) in &self.env {
+            write!(f, " {x} {}", val(w))?;
+        }
+        write!(f, " {}", self.objs.len())?;
+        for o in self.objs.iter() {
+            let of = [
+                ('o', o.outer),
+                ('p', o.persistent),
+                ('i', o.immediate),
+                ('u', o.opened),
+                ('n', o.untouched),
+                ('a', o.asked),
+            ];
+            let is: String = of.iter().filter(|(_, b)| *b).map(|(c, _)| *c).collect();
+            write!(f, " {} .{is} {}", o.own, o.lenders.len())?;
+            o.lenders.iter().try_for_each(|l| write!(f, " {l}"))?;
+            write!(f, " {}", o.masked.len())?;
+            o.masked.iter().try_for_each(|i| write!(f, " {i}"))?;
+            match o.tag {
+                Some((k, z)) => write!(f, " 1 {k} {z}")?,
+                None => write!(f, " 0")?,
             }
-            write!(f, " {}", q.objs.len())?;
-            for o in &q.objs {
-                let of = [
-                    ('o', o.outer),
-                    ('p', o.persistent),
-                    ('i', o.immediate),
-                    ('u', o.opened),
-                    ('n', o.untouched),
-                    ('a', o.asked),
-                ];
-                let is: String = of.iter().filter(|(_, b)| *b).map(|(c, _)| *c).collect();
-                write!(f, " {} .{is} {}", o.own, o.lenders.len())?;
-                o.lenders.iter().try_for_each(|l| write!(f, " {l}"))?;
-                write!(f, " {}", o.masked.len())?;
-                o.masked.iter().try_for_each(|i| write!(f, " {i}"))?;
-                match o.tag {
-                    Some((k, z)) => write!(f, " 1 {k} {z}")?,
-                    None => write!(f, " 0")?,
-                }
-                write!(f, " {}", o.slots.len())?;
-                for (i, w) in &o.slots {
-                    write!(f, " {i} {}", val(w))?;
-                }
-                match o.place {
-                    Some(x) => write!(f, " 1 {x}")?,
-                    None => write!(f, " 0")?,
-                }
+            write!(f, " {}", o.slots.len())?;
+            for (i, w) in &o.slots {
+                write!(f, " {i} {}", val(w))?;
+            }
+            match o.place {
+                Some(x) => write!(f, " 1 {x}")?,
+                None => write!(f, " 0")?,
+            }
+            match o.boxed {
+                Some(l) => write!(f, " 1 {l}")?,
+                None => write!(f, " 0")?,
             }
         }
         Ok(())

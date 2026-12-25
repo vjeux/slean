@@ -25,7 +25,7 @@ theorem relabel_ok (h : Sat P H F top W gv α e p) {s o'} (hal : Alive p s)
     (h8 : o'.untouched = (p.get s).untouched)
     (himm : o'.immediate = true → ∃ n, α s = .imm n ∧ ∀ t, o'.tag = some t → (n, 0) = t)
     (htag : o'.immediate = false → ∀ t, o'.tag = some t → ∃ a c, α s = .ptr a ∧ H a = some c ∧ c.tag = t)
-    (h9 : o'.asked = (p.get s).asked := by rfl) :
+    (h9 : o'.asked = (p.get s).asked ∧ o'.boxed = (p.get s).boxed := by exact ⟨rfl, rfl⟩) :
     Sat P H F top W gv α e (p.setObj s o') := by
   have hs := hal.lt
   have hal' : ∀ t, Alive (p.setObj s o') t → Alive p t := fun t =>
@@ -49,7 +49,7 @@ theorem relabel_ok (h : Sat P H F top W gv α e p) {s o'} (hal : Alive p s)
     by_cases e : t = s
     · subst e; rw [p.get_setObj_same hs]
       refine ⟨himm, by rw [h4]; exact ok.pers, by rw [h3]; exact ok.outer, by rw [h2]; exact hl, ?_,
-        fun _ => htag, ?_, by rw [h9]; exact ok.asked⟩
+        fun _ => htag, ?_, by rw [h9.1]; exact ok.asked, fun _ => by rw [h9.2]; exact ok.boxed hal⟩
       · rw [h5, h6, h1]; exact ok.opened
       · rw [h7]; intro _ i w hw; simpa using ok.slot hal i w hw
     · rw [p.get_setObj_ne e]

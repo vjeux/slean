@@ -7,7 +7,7 @@
 //! The other three are proved (`proofs/ir-ownership/Own/`), and slean has them in Rust. Here every yes of
 //! slean's first check, for each function of `Init` as it's lowered, comes with a certificate that the proved
 //! one must accept; the other two must say the same in both versions. So it is for copies damaged on purpose,
-//! too, of the functions whose cells slean reuses and of those whose loops it unpacks.
+//! too, of the functions whose cells slean reuses, of those with fewer counts and of those whose loops it unpacks.
 
 use rayon::prelude::*;
 use slean_oracle::toolchain::users_command;
@@ -77,14 +77,14 @@ const BUGS: [(&str, &str, &str); 10] = [
     ("constant", "f", "is returned, but it is only borrowed"),
 ];
 
-/// What the proved check refuses of what the passes make of `Init`, on each path: functions with an object in
-/// their frame, other functions, loops with their state in variables, functions that write into a freed cell
-/// (spec 048 FR9). Each is compiled as it was, which is right and slower, and nothing else says so: these
-/// numbers may only fall.
-const REFUSED: [(&str, [usize; 4]); 3] = [
-    ("lib", [0, 0, 0, 0]),
-    ("exe", [0, 0, 10, 0]),
-    ("jit", [0, 0, 0, 0]),
+/// What the proved checks refuse of what the passes make of `Init`, on each path: functions with an object in
+/// their frame, other functions, functions with fewer counts, loops with their state in variables, functions that
+/// write into a freed cell (spec 048 FR9). Each is compiled as it was, which is right and slower, and nothing else
+/// says so: these numbers may only fall.
+const REFUSED: [(&str, [usize; 5]); 3] = [
+    ("lib", [0, 0, 0, 0, 0]),
+    ("exe", [0, 0, 0, 10, 0]),
+    ("jit", [0, 0, 0, 0, 0]),
 ];
 
 /// How long each step may take.
@@ -243,9 +243,9 @@ struct Tied {
     /// How often the second check was asked, and how often both checks said yes.
     asked: usize,
     both: usize,
-    /// How often the loops' check was asked, and how often it said yes.
-    loops: usize,
-    loops_yes: usize,
+    /// How often the comparison of two codes was asked, and how often it said yes.
+    changes: usize,
+    changes_yes: usize,
     /// Functions that both the first check and the proved one refuse, for a promise put in on purpose.
     refused: usize,
 }
@@ -257,8 +257,8 @@ impl std::iter::Sum for Tied {
             yes: a.yes + b.yes,
             asked: a.asked + b.asked,
             both: a.both + b.both,
-            loops: a.loops + b.loops,
-            loops_yes: a.loops_yes + b.loops_yes,
+            changes: a.changes + b.changes,
+            changes_yes: a.changes_yes + b.changes_yes,
             refused: a.refused + b.refused,
         })
     }
@@ -284,9 +284,11 @@ fn tied(out: &str) -> Result<Tied, String> {
     let &[asked, _, both, different2] = second.as_slice() else {
         return Err(format!("no comparison of the second check:\n{out}"));
     };
-    let third = numbers("loop check: ").unwrap_or_else(|| vec![0; 5]);
-    let &[loops, loops_yes, _, _, different3] = third.as_slice() else {
-        return Err(format!("no comparison of the loops' check:\n{out}"));
+    let third = numbers("changed code: ").unwrap_or_else(|| vec![0; 5]);
+    let &[changes, changes_yes, _, _, different3] = third.as_slice() else {
+        return Err(format!(
+            "no comparison of what is said of changed code:\n{out}"
+        ));
     };
     let fourth = numbers("promises: ").unwrap_or_else(|| vec![0; 2]);
     let &[refused, _] = fourth.as_slice() else {
@@ -295,7 +297,7 @@ fn tied(out: &str) -> Result<Tied, String> {
     if different + different2 + different3 > 0 {
         return Err(format!(
             "slean's checks and the proved ones differ on {different} functions, the second on {different2}, \
-             the loops' on {different3}: {}",
+             the one of changed code on {different3}: {}",
             differ()
         ));
     }
@@ -304,8 +306,8 @@ fn tied(out: &str) -> Result<Tied, String> {
         yes,
         asked,
         both,
-        loops,
-        loops_yes,
+        changes,
+        changes_yes,
         refused,
     })
 }
@@ -372,28 +374,34 @@ fn parts(text: &str) -> Vec<&str> {
 /// written): below it, the pass no longer applies where it did.
 const REUSES: usize = 12;
 
-/// The fewest functions of `Init` whose loop is unpacked (15 when this was written).
+/// The fewest functions of `Init` whose loop is unpacked (16 when this was written).
 const LOOPS: usize = 12;
 
+/// The fewest functions of `Init` that count less (6,091 when this was written).
+const COUNTS: usize = 5000;
+
 /// Whether slean changed enough functions of `Init` (`damage` has a `waits ` for the damaged copies of each that
-/// reuses a cell, and `says nothing: yes` for each whose loop is unpacked), and the comparison of the checks on
-/// the damaged copies of those, which must refuse most.
+/// reuses a cell, `says a loop: yes` for each whose loop is unpacked, and `says a change: yes` for each that counts
+/// less), and the comparison of the checks on the damaged copies of those, which must refuse most.
 fn passes_as_expected(damage: &Path, t: Result<Tied, String>) -> Result<String, String> {
     let text = std::fs::read_to_string(damage)
         .map_err(|e| format!("no function was changed: {}: {e}", damage.display()))?;
     let count = |start: &str| text.lines().filter(|l| l.starts_with(start)).count();
-    let unpacked = count("says nothing: yes");
-    // (each `was ` of a loop is followed by what its copy is for)
-    let changed = count("was ") - count("shapes ");
+    let unpacked = count("says a loop: yes");
+    let fewer = count("says a change: yes");
+    // (each `was ` of the others is followed by what a copy of its loop is for, or by `change`)
+    let changed = count("was ") - count("shapes ") - count("change");
     let t = t?;
-    if changed < REUSES || unpacked < LOOPS {
+    if changed < REUSES || unpacked < LOOPS || fewer < COUNTS {
         return Err(format!(
-            "{changed} functions reuse a cell and {unpacked} unpack a loop, {REUSES} and {LOOPS} at least expected"
+            "{changed} functions reuse a cell, {unpacked} unpack a loop and {fewer} count less, {REUSES}, {LOOPS} and \
+             {COUNTS} at least expected"
         ));
     }
-    if t.loops_yes < unpacked || t.loops_yes * 4 > t.loops {
+    if t.changes_yes < unpacked + fewer || t.changes_yes * 4 > t.changes {
         return Err(format!(
-            "{unpacked} functions unpack a loop, and of {t:?} damaged copies the wrong number is accepted"
+            "{unpacked} functions unpack a loop and {fewer} count less, and of {t:?} damaged copies the wrong number \
+             is accepted"
         ));
     }
     if t.asked != t.functions || t.both < changed || t.both * 4 > t.asked {
@@ -402,9 +410,9 @@ fn passes_as_expected(damage: &Path, t: Result<Tied, String>) -> Result<String, 
         ));
     }
     Ok(format!(
-        "{changed} functions reuse a cell and {unpacked} unpack a loop; the two versions of the checks agree on \
-         {} and {} damaged copies, {} and {} accepted",
-        t.asked, t.loops, t.both, t.loops_yes
+        "{changed} functions reuse a cell, {unpacked} unpack a loop and {fewer} count less; the two versions of the \
+         checks agree on {} and {} damaged copies, {} and {} accepted",
+        t.asked, t.changes, t.both, t.changes_yes
     ))
 }
 
@@ -431,9 +439,10 @@ fn promises_as_expected(t: Result<Tied, String>) -> Result<String, String> {
 /// What slean's log `jit` tells of functions that the check refused, on `path`; an error unless they are as many
 /// as [`REFUSED`] has.
 fn refused(path: &str, log: &str) -> Result<String, String> {
-    const KINDS: [&str; 4] = [
+    const KINDS: [&str; 5] = [
         "with an object in the frame",
         "other functions",
+        "with fewer counts",
         "loops",
         "writes into a freed cell",
     ];
@@ -442,12 +451,13 @@ fn refused(path: &str, log: &str) -> Result<String, String> {
         let is = [
             l.starts_with("as it was (frame): "),
             l.starts_with("as it was: "),
+            made("counts: "),
             made("loop: "),
             made("reuse: "),
         ];
         is.iter().position(|is| *is)
     };
-    let mut now = [0; 4];
+    let mut now = [0; KINDS.len()];
     for k in log.lines().filter_map(kind) {
         now[k] += 1;
     }
@@ -615,24 +625,35 @@ mod tests {
     /// so; other lines of the log count for nothing.
     #[test]
     fn a_refusal_more_or_less_than_the_number_fails() {
-        let (_, [frame, other, loops, cells]) = REFUSED[1];
-        let log = |frame: usize, other: usize, loops: usize, cells: usize| {
-            "as it was (frame): M.f: why\n".repeat(frame)
-                + &"as it was: M.f: why\n".repeat(other)
-                + &"loop: M.f refused: why\nloop: M.g: shapes 1 2 any\n".repeat(loops)
-                + &"reuse: M.f refused: why\nreuse: M.g: 2 cells\n".repeat(cells)
+        let log = |n: [usize; 5]| {
+            let lines = [
+                "as it was (frame): M.f: why\n",
+                "as it was: M.f: why\n",
+                "counts: M.f refused: why\n",
+                "loop: M.f refused: why\nloop: M.g: shapes 1 2 any\n",
+                "reuse: M.f refused: why\nreuse: M.g: 2 cells\n",
+            ];
+            lines
+                .iter()
+                .zip(n)
+                .map(|(l, n)| l.repeat(n))
+                .collect::<String>()
         };
-        assert!(refused("exe", &log(frame, other, loops, cells)).is_ok());
-        for more in [
-            log(frame + 1, other, loops, cells),
-            log(frame, other + 1, loops, cells),
-            log(frame, other, loops + 1, cells),
-            log(frame, other, loops, cells + 1),
-        ] {
-            assert!(refused("exe", &more).unwrap_err().contains("more than"));
+        let (path, now) = REFUSED[1];
+        assert!(refused(path, &log(now)).is_ok());
+        for k in 0..now.len() {
+            let mut more = now;
+            more[k] += 1;
+            assert!(refused(path, &log(more)).unwrap_err().contains("more than"));
+            if now[k] > 0 {
+                more[k] -= 2;
+                assert!(
+                    refused(path, &log(more))
+                        .unwrap_err()
+                        .contains("fewer than")
+                );
+            }
         }
-        let fewer = refused("exe", &log(frame, other, loops - 1, cells));
-        assert!(fewer.unwrap_err().contains("fewer than"));
         assert!(refused("other", "").is_err());
     }
 
@@ -655,7 +676,7 @@ mod tests {
             format!(
                 "90 functions: 60 yes, 20 no, 10 not in the proof; {differ} differ\n\
                  second check: 90 asked, 16 yes, 15 with a yes of both; {differ2} differ\n\
-                 loop check: 80 asked, 14 yes, 3 refused by slean alone, 2 earlier; {differ3} differ\n"
+                 changed code: 80000 asked, 14000 yes, 3 refused by slean alone, 2 earlier; {differ3} differ\n"
             )
         };
         let all = tied(&out(0, 0, 0)).unwrap();
@@ -663,10 +684,14 @@ mod tests {
             (all.functions, all.yes, all.asked, all.both),
             (90, 60, 90, 15)
         );
-        assert_eq!((all.loops, all.loops_yes), (80, 14));
+        assert_eq!((all.changes, all.changes_yes), (80000, 14000));
         assert!(tied(&out(1, 0, 0)).unwrap_err().contains("on 1 functions"));
         assert!(tied(&out(0, 2, 0)).unwrap_err().contains("the second on 2"));
-        assert!(tied(&out(0, 0, 3)).unwrap_err().contains("the loops' on 3"));
+        assert!(
+            tied(&out(0, 0, 3))
+                .unwrap_err()
+                .contains("changed code on 3")
+        );
         assert!(tied("").is_err());
         let nothing = "0 functions: 0 yes, 0 no, 0 not in the proof; 0 differ\n";
         let parts = |some: &str| compared(vec![tied(nothing).unwrap(), tied(some).unwrap()]);
@@ -674,25 +699,29 @@ mod tests {
         assert_eq!(parts(&out(0, 0, 0)).unwrap(), all);
 
         let file = std::env::temp_dir().join(format!("slean-iro-damage-{}", std::process::id()));
-        let expected = |changed: usize, unpacked: usize, t: Result<Tied, String>| {
+        let expected = |changed: usize, unpacked: usize, fewer: usize, t: Result<Tied, String>| {
             let text = "was fn f\nfn f\n".repeat(changed)
-                + &"was fn g\nshapes 0\nalone\nloop fn g\nsays nothing: yes\n".repeat(unpacked);
+                + &"was fn g\nshapes 0\nalone\nunseeing\nnew fn g\nsays a loop: yes\n"
+                    .repeat(unpacked)
+                + &"was fn h\nchange\nalone\nunseeing\nnew fn h\nsays a change: yes\n"
+                    .repeat(fewer);
             std::fs::write(&file, text).unwrap();
             passes_as_expected(&file, t)
         };
         let agree = || tied(&out(0, 0, 0));
-        assert!(expected(REUSES, LOOPS, agree()).is_ok());
-        assert!(expected(REUSES - 1, LOOPS, agree()).is_err());
-        assert!(expected(REUSES, LOOPS - 1, agree()).is_err());
-        assert!(expected(REUSES, LOOPS, tied(&out(1, 0, 0))).is_err());
+        assert!(expected(REUSES, LOOPS, COUNTS, agree()).is_ok());
+        assert!(expected(REUSES - 1, LOOPS, COUNTS, agree()).is_err());
+        assert!(expected(REUSES, LOOPS - 1, COUNTS, agree()).is_err());
+        assert!(expected(REUSES, LOOPS, COUNTS - 1, agree()).is_err());
+        assert!(expected(REUSES, LOOPS, COUNTS, tied(&out(1, 0, 0))).is_err());
         // a check that accepts everything, or not even what the pass made
-        for (both, loops_yes) in [(90, 14), (3, 14), (15, 80), (15, 3)] {
+        for (both, changes_yes) in [(90, 14000), (3, 14000), (15, 80000), (15, 3)] {
             let accepts = Tied {
                 both,
-                loops_yes,
+                changes_yes,
                 ..agree().unwrap()
             };
-            assert!(expected(REUSES, LOOPS, Ok(accepts)).is_err());
+            assert!(expected(REUSES, LOOPS, COUNTS, Ok(accepts)).is_err());
         }
         let _ = std::fs::remove_file(&file);
 
@@ -717,7 +746,10 @@ mod tests {
     fn a_log_in_parts_is_the_whole_log() {
         for (one, start) in [
             ("fn f of é\nown yes\n", "fn "),
-            ("was fn f\nshapes 0\nfn g\nown yes\nsame yes\n", "was "),
+            (
+                "was fn f\nchange\nnew fn g\nmeets 0\nsays a change: yes\n",
+                "was ",
+            ),
         ] {
             for n in [1, 5, 1000] {
                 let text = one.repeat(n);

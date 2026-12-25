@@ -51,12 +51,12 @@ theorem St.untouched_setObj (p : St) {s} {o : Obj} (h : o.untouched = (p.get s).
   · rename_i h1; rw [h1.1]; exact h
   · rfl
 
-/-- Nothing makes one forget that something is an object. -/
-theorem St.asked_setObj (p : St) {s} {o : Obj} (h : o.asked = (p.get s).asked) (t) :
-    ((p.setObj s o).get t).asked = (p.get t).asked := by
+/-- Nothing makes one forget that something is an object, or a number's cell. -/
+theorem St.asked_setObj (p : St) {s} {o : Obj} (h : o.asked = (p.get s).asked ∧ o.boxed = (p.get s).boxed) (t) :
+    ((p.setObj s o).get t).asked = (p.get t).asked ∧ ((p.setObj s o).get t).boxed = (p.get t).boxed := by
   rw [St.get_setObj]; split
   · rename_i h1; rw [h1.1]; exact h
-  · rfl
+  · exact ⟨rfl, rfl⟩
 end
 
 /-! ## What is there -/
@@ -146,6 +146,7 @@ structure ObjOk (H : Heap) (F : Nat → List V) (rest : Nat → Nat) (α : Nat �
     ∃ a c v, α s = .ptr a ∧ H a = some c ∧ c.fields[i]? = some v ∧ VRel H α p.objs.length w v ∧
       ∀ t, w ≠ .flag t
   asked : o.asked = true → ∃ a, α s = .ptr a
+  boxed : Alive p s → ∀ k, o.boxed = some k → ∃ a c, α s = .ptr a ∧ H a = some c ∧ c.tag = (0, k) ∧ c.fields = []
 
 /-- What is outside a function's run: `rest`, the references everything else holds, and `priv`, objects
 that nothing in the heap refers to. The function does not know of them, but for those it was given and has

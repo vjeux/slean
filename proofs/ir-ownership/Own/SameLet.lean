@@ -7,27 +7,54 @@ namespace Own
 section
 variable {P Q : Prog} {H Hv H' : Heap} {F : Nat → List V} {top : Nat} {W : Outside} {α : Nat → V} {e e' : Env} {s : Two}
 
-/-- What an expression that is no call does to both heaps: nothing, or one new object. -/
+/-- What an expression that is no call does to both heaps: nothing, or one new object; or, where they are one heap, the same. -/
 def Made (Hv Hv1 H' H1' : Heap) : Prop :=
-  (Hv1 = Hv ∧ H1' = H') ∨ ∃ a c, Hv a = none ∧ c.count = 1 ∧ Hv1 = Hv.set a (some c) ∧ H1' = H'.set a (some c)
+  (Hv1 = Hv ∧ H1' = H') ∨ (∃ a c, Hv a = none ∧ c.count = 1 ∧ Hv1 = Hv.set a (some c) ∧ H1' = H'.set a (some c)) ∨
+    (Hv1 = H1' ∧ ∀ a, Hv a ≠ none → Hv1 a ≠ none)
+
+/-- Both heaps are one. -/
+theorem sameHeap_ok (hr : Rel P s H Hv H' e e' F top W α) (h : sameHeap s = true) : H = H' ∧ Hv = H' ∧ s.settled.due = [] ∧ s.wait = [] := by
+  simp only [sameHeap, Bool.and_eq_true, List.isEmpty_iff] at h
+  obtain ⟨h1, _⟩ := noDue_ok hr h.1
+  have hw := hr.waits; rw [h.2] at hw
+  have hw := hw.nil
+  exact ⟨by rw [h1, hw], hw.symm, by unfold Two.settled; rw [ite_eq_left h.1], h.2⟩
+
+theorem raise_nil {H : Heap} : raise (dueAt α []) H = H := raise_zero fun _ _ _ _ => rfl
+
+theorem oneMore_live {H H1 : Heap} {v} (h : oneMore H v = some H1) {a} (ha : H a ≠ none) : H1 a ≠ none := by
+  cases v with
+  | imm n => cases h; exact ha
+  | ptr b =>
+    simp only [oneMore, Option.map_eq_some_iff] at h
+    obtain ⟨c, hc, h⟩ := h
+    split at h
+    · subst h; exact ha
+    · subst h
+      by_cases e1 : a = b
+      · subst e1; simp
+      · rw [Heap.set_ne _ _ e1]; exact ha
 
 theorem Made.live {Hv Hv1 H' H1' : Heap} (h : Made Hv Hv1 H' H1') {a} (ha : Hv a ≠ none) : Hv1 a ≠ none := by
-  rcases h with ⟨h, _⟩ | ⟨b, c, h1, _, h2, _⟩
+  rcases h with ⟨h, _⟩ | ⟨b, c, h1, _, h2, _⟩ | ⟨_, h⟩
   · rw [h]; exact ha
+  rotate_left
+  · exact h a ha
   · rw [h2]
     by_cases e1 : a = b
     · subst e1; simp
     · rw [Heap.set_ne _ _ e1]; exact ha
 
 theorem Made.waits {Hv Hv1 H' H1' : Heap} {wait} (h : Made Hv Hv1 H' H1') (hw : Waits α wait Hv H') : Waits α wait Hv1 H1' := by
-  rcases h with ⟨h1, h2⟩ | ⟨b, c, _, _, h1, h2⟩
+  rcases h with ⟨h1, h2⟩ | ⟨b, c, _, _, h1, h2⟩ | ⟨h, _⟩
   · rw [h1, h2]; exact hw
   · rw [h1, h2]; exact hw.set _
+  · rw [h]; exact .refl
 
 theorem eval_same (hw : SameWorld P Q) (hr : Rel P s H Hv H' e e' F top W α) {c : Both} {ex ex' r'}
     (h : sameExpr c s ex ex' = true) (hcall : ∀ f ys, ex ≠ .call f ys)
-    (hel : ∀ d x i a, ex = .elem d x i → e x = .ptr a → (∀ r i, (r, i) ∈ s.wait → α r ≠ .ptr a) ∧
-      ∀ b, e.arg d = .ptr b → ∃ k, Hv b = some k ∧ k.count = 0)
+    (hel : ∀ d x i a, ex = .elem d x i → e x = .ptr a → sameHeap s = true ∨ (∀ r i, (r, i) ∈ s.wait → α r ≠ .ptr a) ∧
+      ∀ b, e.arg d = .ptr b → ∃ k, Hv b = some k ∧ k.count = 0) (hset : s.settled = s)
     (hpr : ∀ i x a, ex = .proj i x → e x = .ptr a → ∀ r, (r, i) ∈ s.wait → α r ≠ .ptr a)
     (hx : Eval Q H' e' ex' r') :
     (r' = .bad → Eval P Hv e ex .bad) ∧ (r' = .confused → Eval P H e ex .confused) ∧
@@ -56,7 +83,7 @@ theorem eval_same (hw : SameWorld P Q) (hr : Rel P s H Hv H' e e' F top W α) {c
     intro a d ha h1 h2 H1' v' he
     cases he
     obtain ⟨h3, h4⟩ := hnone ha
-    refine ⟨_, .inr ⟨a, d, h3, h1, rfl, rfl⟩, h2 Hv h3, ?_⟩
+    refine ⟨_, .inr (.inl ⟨a, d, h3, h1, rfl, rfl⟩), h2 Hv h3, ?_⟩
     rw [raise_set (.inl (hz a h3)), ← hH]; exact h2 H h4
   have it : ∀ {x u}, s.isIt x u = true → e' u = e x := fun h => isIt_ok hr.sat hr.names h
   have args : ∀ {ys zs}, s.argsAre ys zs = true → zs.map e'.arg = ys.map e.arg := fun h => argsAre_ok hr.sat hr.names h
@@ -64,7 +91,9 @@ theorem eval_same (hw : SameWorld P Q) (hr : Rel P s H Hv H' e e' F top W α) {c
   | call f ys => exact absurd rfl (hcall f ys)
   | reuse x k ys => simp [sameExpr] at h
   | frame x k ys => simp [sameExpr] at h
-  | ap f ys => simp [sameExpr] at h
+  | ap f ys =>
+    cases ex' <;> simp only [sameExpr, Bool.false_eq_true] at h
+    cases hx
   | ctor k r ys =>
     cases ex' <;> simp only [sameExpr, Bool.and_eq_true, beq_iff_eq, Bool.false_eq_true] at h
     obtain ⟨⟨rfl, rfl⟩, h⟩ := h
@@ -94,15 +123,34 @@ theorem eval_same (hw : SameWorld P Q) (hr : Rel P s H Hv H' e e' F top W α) {c
     | projImm hx => rw [hu] at hx; exact ⟨(by simp), fun _ => .projImm hx, (by simp)⟩
   | elem d x i =>
     cases ex' <;> simp only [sameExpr, Bool.and_eq_true, Bool.false_eq_true] at h
+    rename_i d' x' i'
     have hu := it h.1.1.2
     have hd := argIs_ok hr.sat hr.names h.1.1.1
     -- (both read the element at one index)
     have hix := argIs_ok hr.sat hr.names h.1.2
+    by_cases hsh : sameHeap s = true
+    · obtain ⟨k1, k2, k3, _⟩ := sameHeap_ok hr hsh
+      rw [hset] at k3
+      have key : ∀ {r'}, Eval Q H' e' (.elem d' x' i') r' → Eval P H' e (.elem d x i) r' ∧ ∀ H1' v, r' = .ok H1' v → ∀ a, H' a ≠ none → H1' a ≠ none := by
+        intro r' hx
+        cases hx with
+        | elem hx hc hi hv => rw [hu] at hx; rw [hix] at hi; exact ⟨.elem hx hc hi hv, fun _ _ e _ ha => by cases e; exact ha⟩
+        | elemElse hx hc hi hv =>
+          rw [hu] at hx; rw [hd] at hv ⊢; rw [hix] at hi
+          exact ⟨.elemElse hx hc hi hv, fun _ _ e _ ha => by cases e; exact oneMore_live hv ha⟩
+        | elemElseDead hx hc hi hv => rw [hu] at hx; rw [hd] at hv; rw [hix] at hi; exact ⟨.elemElseDead hx hc hi hv, by simp⟩
+        | elemDead hx hc => rw [hu] at hx; exact ⟨.elemDead hx hc, by simp⟩
+        | elemImm hx => rw [hu] at hx; exact ⟨.elemImm hx, by simp⟩
+      obtain ⟨g1, g2⟩ := key hx
+      rw [k3, k1, k2]
+      refine ⟨fun e1 => by rw [← e1]; exact g1, fun e1 => by rw [← e1]; exact g1, fun H1' v e1 => ?_⟩
+      exact ⟨H1', .inr (.inr ⟨rfl, g2 H1' v e1⟩), by rw [← e1]; exact g1, by rw [raise_nil, ← e1]; exact g1⟩
+    replace hel := fun a ha => (hel d x i a rfl ha).resolve_left hsh
     cases hx with
     | @elem _ _ _ a c' n v hx hc hi hv =>
       rw [hu] at hx
       rw [hix] at hi
-      have h1 := hr.waits.same (hel d x i a rfl hx).1
+      have h1 := hr.waits.same (hel a hx).1
       rw [hc] at h1
       exact ⟨(by simp), (by simp), same (.elem hx h1.symm hi hv) (.elem (c := { c' with count := if c'.count = 0 then 0 else c'.count + dueAt α s.due a }) hx
         (by rw [hH]; exact raise_some h1.symm) hi hv)⟩
@@ -120,7 +168,7 @@ theorem eval_same (hw : SameWorld P Q) (hr : Rel P s H Hv H' e e' F top W α) {c
         cases h5 : e.arg d with
         | imm n => rw [h5] at hv; cases hv; exact ⟨rfl, rfl, rfl⟩
         | ptr b =>
-          obtain ⟨k, hk, h0⟩ := (hel d x i a rfl hx).2 b h5
+          obtain ⟨k, hk, h0⟩ := (hel a hx).2 b h5
           rw [h5] at hv; simp only [oneMore, Option.map_eq_some_iff] at hv
           obtain ⟨k', hk', hv⟩ := hv
           obtain ⟨k1, h6, h7, h8, _⟩ := hsome hk'
@@ -198,12 +246,37 @@ theorem eval_same (hw : SameWorld P Q) (hr : Rel P s H Hv H' e e' F top W α) {c
     | leafOnce =>
       have : Q.const ("literal " ++ a) = P.const ("literal " ++ a) := by rw [hw]
       rw [this]; exact ⟨(by simp), (by simp), same .leafOnce .leafOnce⟩
-  | boxed x =>
-    cases ex' <;> simp only [sameExpr, Bool.false_eq_true] at h
+  | boxed l k x =>
+    cases ex' <;> simp only [sameExpr, Bool.and_eq_true, beq_iff_eq, Bool.false_eq_true] at h
+    obtain ⟨⟨rfl, rfl⟩, h⟩ := h
     have hu := it h
     cases hx with
-    | boxed hx ha => rw [hu] at hx; exact ⟨(by simp), (by simp), new ha rfl fun H0 h0 => .boxed hx h0⟩
+    | boxed hx ha hn => rw [hu] at hx; exact ⟨(by simp), (by simp), new ha rfl fun H0 h0 => .boxed hx h0 hn⟩
     | boxedPtr hx => rw [hu] at hx; exact ⟨(by simp), fun _ => .boxedPtr hx, (by simp)⟩
+  | unbox l k x =>
+    cases ex' <;> simp only [sameExpr, Bool.and_eq_true, beq_iff_eq, Bool.false_eq_true] at h
+    obtain ⟨⟨rfl, rfl⟩, h⟩ := h
+    have hu := it h
+    cases hx with
+    | @unbox _ _ _ a c' hx hc ht =>
+      rw [hu] at hx
+      obtain ⟨c, h1, h2, h3, h4, _⟩ := hsome hc
+      have h5 : c'.nums = c.nums ∧ c'.tag = c.tag := by rw [h3]; exact ⟨rfl, rfl⟩
+      have h6 : c.tag = (0, l) ∧ c.fields = [] := by
+        refine ⟨by rw [← h5.2]; exact ht.1, ?_⟩
+        rw [ht.2] at h4; exact List.length_eq_zero_iff.1 h4.symm
+      rw [h5.1]
+      exact ⟨(by simp), (by simp), same (.unbox hx h1 h6)
+        (.unbox (c := { c with count := if c.count = 0 then 0 else c.count + dueAt α s.due a }) hx h2 h6)⟩
+    | unboxDead hx hc => rw [hu] at hx; exact ⟨fun _ => .unboxDead hx (hnone hc).1, (by simp), (by simp)⟩
+    | @unboxOther _ _ _ a c' hx hc ht =>
+      rw [hu] at hx
+      obtain ⟨c, h1, h2, h3, h4, _⟩ := hsome hc
+      have h5 : c'.tag = c.tag := by rw [h3]
+      refine ⟨(by simp), fun _ => .unboxOther hx h2 fun ⟨h6, h7⟩ => ht ⟨h5.trans h6, ?_⟩, (by simp)⟩
+      have h7 : c.fields = [] := h7
+      rw [h7] at h4; exact List.length_eq_zero_iff.1 h4
+    | unboxImm hx => rw [hu] at hx; exact ⟨(by simp), fun _ => .unboxImm hx, (by simp)⟩
   | num n =>
     cases ex' <;> simp only [sameExpr, beq_iff_eq, Bool.false_eq_true] at h
     subst h
@@ -230,26 +303,10 @@ theorem eval_same (hw : SameWorld P Q) (hr : Rel P s H Hv H' e e' F top W α) {c
 
 /-! ## The state after it -/
 
-/-- A number with a name of its own: nothing counts it. -/
-theorem push_number {p : St} (h : Sat P H F top W [] α e p) {v} (hv : isPtr v = false) :
-    Sat P H F top W [] (upd α p.objs.length v) e (p.push { own := 1, outer := true }) := by
-  have hv' : ∀ a, v ≠ .ptr a := fun a e => by rw [e] at hv; cases hv
-  refine (push_ok (gv' := []) h (v := v) (o := { own := 1, outer := true }) (h.inv.congr fun a => by simp [hv' a]) (fun _ _ h => h)
-    (fun _ _ => rfl) (fun a c h1 h2 => by rw [h1] at h2; cases h2) (fun a ha => ?_) (fun a _ _ _ _ => hv' a) ?_).1
-  · obtain ⟨h1, _⟩ := h.priv a ha; exact ⟨by simp, fun e => absurd e (hv' a), h1⟩
-  · refine ⟨by simp, by simp, fun _ a ha => ?_, by simp, by simp, by simp, fun _ i w hw => by simp [lookup] at hw, by simp⟩
-    simp at ha; exact absurd ha (hv' a)
-
 theorem nameNumber_ok {p : St} (h : Sat P H F top W [] α e p) (x) : ∃ α', Sat P H F top W [] α' e (nameNumber p x) ∧
     Grows α p α' (nameNumber p x) ∧ ∀ r, r < p.objs.length → (nameNumber p x).get r = p.get r := by
-  unfold nameNumber
-  split
-  · rename_i hc
-    simp only [Bool.and_eq_true, beq_iff_eq] at hc
-    have hv : isPtr (e x) = false := h.env x _ hc.2
-    have h1 := push_number h hv
-    refine ⟨_, rebind h1 (x := x) (w := .ref p.objs.length) ⟨by simp, by simp⟩, ⟨by simp, fun r hr => upd_ne _ _ (by omega)⟩, fun r hr => ?_⟩
-    simp [St.get_push, Nat.ne_of_lt hr]
+  unfold nameNumber; split
+  · exact nameIt_ok h x
   · exact ⟨α, h, .refl .., fun _ _ => rfl⟩
 
 theorem clear_argsAre {ys zs} : ({ s with due := [] } : Two).argsAre ys zs = s.argsAre ys zs := by
@@ -257,10 +314,23 @@ theorem clear_argsAre {ys zs} : ({ s with due := [] } : Two).argsAre ys zs = s.a
   | nil => cases zs <;> rfl
   | cons y ys ih => cases zs with | nil => rfl | cons z zs => simp only [Two.argsAre, ih]; rfl
 
+theorem clear_sameHeap (h : sameHeap s = true) : sameHeap ({ s with due := [] } : Two) = true := by
+  simp only [sameHeap, Bool.and_eq_true] at h ⊢; exact ⟨rfl, h.2⟩
+
 theorem clear_sameExpr {c : Both} {ex ex'} (h : sameExpr c s ex ex' = true) : sameExpr c { s with due := [] } ex ex' = true := by
   cases ex <;> cases ex' <;> simp only [sameExpr, clear_argsAre, Bool.and_eq_true] at h ⊢ <;>
     first
     | exact h
+    | exact ⟨h.1, by
+        simp only [Bool.or_eq_true, Bool.and_eq_true] at h ⊢
+        rcases h.2 with (h2 | h2) | h2
+        · exact .inl (.inl (clear_sameHeap h2))
+        · exact .inl (.inr h2)
+        · exact .inr ⟨⟨h2.1.1, rfl⟩, h2.2⟩⟩
+    | exact ⟨h.1, by
+        simp only [Bool.or_eq_true] at h ⊢
+        exact h.2.imp_right clear_sameHeap⟩
+    | exact ⟨h.1, clear_sameHeap h.2⟩
     | exact ⟨h.1, rfl⟩
     | exact ⟨⟨h.1.1, rfl⟩, h.2⟩
     | (cases h; done)
@@ -281,6 +351,13 @@ theorem settled_apart (hr : Rel P s H Hv H' e e' F top W α) {r a} (hop : (s.p.g
   have hr' := settled_ok hr
   have hp : s.settled.p = s.p := by unfold Two.settled; split <;> rfl
   exact apart_ok hr' (by rw [hp]; exact hop) ha h
+
+theorem settled_settled : s.settled.settled = s.settled := by
+  by_cases h : s.noDue = true
+  · have : s.settled = { s with due := [] } := by unfold Two.settled; rw [ite_eq_left h]
+    rw [this]; rfl
+  · have : s.settled = s := by unfold Two.settled; rw [ite_eq_right h]
+    rw [this, this]
 
 @[simp] theorem settled_p : s.settled.p = s.p := by unfold Two.settled; split <;> rfl
 @[simp] theorem settled_names : s.settled.names = s.names := by unfold Two.settled; split <;> rfl
@@ -368,7 +445,10 @@ theorem elem_apart (hr : Rel P s H Hv H' e e' F top W α) {c : Both} {x o d y q 
       · exact ⟨Nat.le_refl _, rfl⟩
       · exact ⟨by simp, by rw [St.get_push, ite_eq_right (by omega)]⟩
     rw [← h8.2]
-    unfold nameNumber at hop; split at hop
+    unfold nameNumber nameIt at hop; split at hop
+    rotate_left
+    · simpa using hop
+    split at hop
     · simpa [St.get_push, Nat.ne_of_lt (Nat.lt_of_lt_of_le hrl h8.1)] using hop
     · simpa using hop
   exact (t2.far hd2 hopr hra hal (fun e => by rw [e, hopr] at hno; cases hno) hs).1 rfl
@@ -420,9 +500,14 @@ theorem sameLet (hw : SameWorld P Q) (hr : RelX P s H H' e e') {c : Both} (hsig 
   obtain ⟨k1, k2, k3⟩ := eval_same hw hr2 (settled_expr h1) hcall
     (fun d y i a he ha => by
       subst he
-      cases ex' <;> simp only [sameExpr, Bool.and_eq_true, Bool.false_eq_true] at h1
+      cases ex' <;> simp only [sameExpr, Bool.and_eq_true, Bool.or_eq_true, Bool.false_eq_true] at h1
       rw [settled_wait]
-      exact elem_apart hr (by simpa using h1.2) h3 h5 ha)
+      rcases h1.2 with h1 | h1
+      · exact .inr (elem_apart hr h1 h3 h5 ha)
+      · refine .inl ?_
+        simp only [sameHeap, Bool.and_eq_true] at h1 ⊢
+        rw [settled_wait]; refine ⟨?_, h1.2⟩
+        unfold Two.settled; rw [ite_eq_left h1.1]; rfl) settled_settled
     (fun i y a he ha => by
       subst he
       cases ex' <;> simp only [sameExpr, Bool.and_eq_true, beq_iff_eq, Bool.false_eq_true] at h1

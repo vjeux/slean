@@ -1,6 +1,7 @@
-import Own.Branch
+import Own.Meet
+import Own.Replace
 
-/-! # The loop's check is right -/
+/-! # Copies of the loop, and what is asked of a changed function -/
 
 namespace Own
 
@@ -9,24 +10,26 @@ variable {P Q : Prog} {H Hv H' : Heap} {F : Nat → List V} {top : Nat} {W : Out
 
 /-! ## Back to the start of the loop -/
 
-theorem numbersFor_ok {n} : ∀ {ps : List Param} {ws : List Val} {vs}, numbersFor ps ws = true → VRels H α n ws vs →
-    ps.length = ws.length ∧ argsOk ps vs = true
+theorem numbersFor_ok (h : Sat P H F top W gv α e p) : ∀ {ps : List Param} {ws : List Val} {vs}, numbersFor p ps ws = true →
+    VRels H α p.objs.length ws vs → ps.length = ws.length ∧ argsOk ps vs = true
   | [], [], _, _, h => by cases h; exact ⟨rfl, rfl⟩
   | [], _ :: _, _, h, _ => by simp [numbersFor] at h
   | _ :: _, [], _, h, _ => by simp [numbersFor] at h
-  | p :: ps, w :: ws, _, h, .cons h1 h2 => by
-    simp only [numbersFor, Bool.and_eq_true, Bool.or_eq_true] at h
-    obtain ⟨h3, h4⟩ := numbersFor_ok h.2 h2
+  | q :: ps, w :: ws, _, hn, .cons h1 h2 => by
+    simp only [numbersFor, Bool.and_eq_true, Bool.or_eq_true] at hn
+    obtain ⟨h3, h4⟩ := numbersFor_ok h hn.2 h2
     refine ⟨by simp [h3], ?_⟩
     simp only [argsOk, Bool.and_eq_true, Bool.or_eq_true, Bool.not_eq_true']
     refine ⟨?_, h4⟩
-    rcases h.1 with h5 | h5
+    rcases hn.1 with h5 | h5
     · exact .inr h5
     · left
       cases w with
       | imm k => cases k with | none => exact h1 | some k => rw [show _ = V.imm k from h1]; rfl
       | flag s => obtain ⟨_, h6 | ⟨h6, _⟩⟩ := h1 <;> rw [h6] <;> rfl
-      | ref s => cases h5
+      | ref r =>
+        obtain ⟨m, h6, _⟩ := (h.objs r h1.1).imm h5
+        rw [h1.2, h6]; rfl
       | gone => cases h5
 
 theorem no_env (h : Sat P H F top W gv α e p) (e0) : Sat P H F top W gv α e0 { p with env := [] } := by
@@ -39,39 +42,10 @@ theorem no_env (h : Sat P H F top W gv α e p) (e0) : Sat P H F top W gv α e0 {
   exact ok.ghost rfl rfl rfl rfl rfl hal (Nat.le_refl _) (fun _ h => h)
     (fun l hl => by obtain ⟨h1, h2⟩ := ok.lend l hl; exact ⟨h1, fun h3 => h2 (hal h3)⟩) ok.opened
 
-theorem quiet_sound {p : St} (h : quiet p = true) : NoDeps p := by
-  intro r hr t hm
-  simp only [quiet, List.all_eq_true, Bool.not_eq_true'] at h
-  rcases Nat.lt_or_ge t p.objs.length with h1 | h1
-  · have : p.get t ∈ p.objs := by
-      simp only [St.get, List.getD_eq_getElem?_getD, List.getElem?_eq_getElem h1, Option.getD_some]; exact List.getElem_mem h1
-    have := h _ this r hm; rw [hr] at this; cases this
-  · rw [St.get_ge _ h1] at hm; cases hm
-
-theorem argVal_objs {t : Two} {q : St} (h : q.objs = t.p.objs) {w z} : ({ t with p := q } : Two).argVal w z = t.argVal w z := by
-  have hg : ∀ r, q.get r = t.p.get r := fun r => by simp only [St.get, h]
-  cases z with
-  | var u =>
-    simp only [Two.argVal]; congr 1
-    cases w with
-    | ref r => simp only [Two.valIs, hg]; rfl
-    | imm k => cases k <;> rfl
-    | _ => rfl
-  | erased =>
-    simp only [Two.argVal]
-    cases w with
-    | ref r => simp only [Two.isZero, hg]
-    | imm k => cases k with | none => rfl | some k => cases k <;> rfl
-    | _ => rfl
-
 theorem find_zip {β} {ps : List Param} {zs : List β} {u : Nat} {a : Param × β} (h : (ps.zip zs).find? (·.1.x == u) = some a) :
     a.1.x = u ∧ a ∈ ps.zip zs := by
   have := List.find?_some h
   exact ⟨by simpa using this, List.mem_of_find?_eq_some h⟩
-
-theorem bindAll_arg {ps : List Param} {zs : List Arg} {e0 : Env} {q : Param} {z} (hn : (ps.map (·.x)).Nodup) (h : (q, z) ∈ ps.zip zs) :
-    bindAll e0 ps (zs.map e.arg) q.x = e.arg z :=
-  bindAll_mem hn (by rw [List.zip_map_right]; exact List.mem_map.2 ⟨(q, z), h, rfl⟩)
 
 theorem loopTo_ok (hr : RelX P s H H' e e') {c : Both} {l ys zs} (h : loopTo c s l ys zs = .ok ())
     (hnd : (c.sig.params.map (·.x)).Nodup) (hloop : ∀ l en, (l, en) ∈ c.loops → ∀ b, c.news.find? (·.j == l) = some b →
@@ -98,7 +72,7 @@ theorem loopTo_ok (hr : RelX P s H H' e e') {c : Both} {l ys zs} (h : loopTo c s
         have hen := lookup_mem hen
         obtain ⟨l1, l2, l3, l4⟩ := hloop l en hen b hb
         have hws := args_ok hr.sat h1
-        obtain ⟨g1, g2⟩ := numbersFor_ok h3 hws
+        obtain ⟨g1, g2⟩ := numbersFor_ok hr.sat h3 hws
         have fit : Fit P s H H' e e' F top W α := ⟨hr.sat, hr.names, hr.waits, fun r i hm => hr.sat.opened_lt (hr.opened r i hm)⟩
         obtain ⟨F1, α1, f1, hw1, hg1, hwait⟩ := fitAll_ok fit hws h2 g1
         generalize hp : bindParams { s1.p with env := [] } c.sig.params ws = p2 at h4 h5 h6
@@ -162,23 +136,18 @@ theorem loopTo_ok (hr : RelX P s H H' e e') {c : Both} {l ys zs} (h : loopTo c s
 
 /-! ## The whole -/
 
-/-- `Q` is `P` with function `me`, `old`, made `new`; `cs`: functions compiled elsewhere that run no compiled function of these. -/
-structure Changed (P Q : Prog) (me : String) (cs : List String) (old new : Fn) (loops : List (Nat × Two)) : Prop where
-  world : SameWorld P Q
-  world_ok : WorldOk P
-  «local» : Local P.toWorld
+/-- In `Q`, function `me`, `old` in `P`, is `new`, as the check accepts it. -/
+structure Changed (P Q : Prog) (me : String) (gr : Granted) (old new : Fn) (pl : Places) : Prop where
   was : P.fns me = some old
   now : Q.fns me = some new
-  sig : P.sig me = old.sig
-  callees : ∀ f σ, (f, σ) ∈ old.callees → P.sig f = σ
-  outside : ∀ f, f ∈ cs → P.fns f = none ∧ Q.fns f = none
-  /-- Those promise no result held once. -/
-  outsideHeld : ∀ f, f ∈ cs → (P.sig f).held = false
-  checked : sameLoops me cs old new loops = .ok ()
+  /-- What the check takes for granted of functions compiled elsewhere. -/
+  alone : ∀ f, f ∈ gr.cs → P.fns f = none ∧ Q.fns f = none ∧ Local P.toWorld f
+  unseeing : ∀ f, f ∈ gr.blind → P.fns f = none ∧ Q.fns f = none ∧ Unseeing P.toWorld f
+  checked : sameCode me gr old new pl = .ok ()
 
 theorem loopsOk_mem {c : Both} {old : Fn} : ∀ {loops : List (Nat × Two)}, loopsOk c old loops = .ok () → ∀ {l en}, (l, en) ∈ loops →
     ∃ b, c.news.find? (·.j == l) = some b ∧ ((b.params.map (·.x)).Nodup ∧ en.due = [] ∧ en.ok = true ∧ quiet en.p = true) ∧
-      both c 100000 en old.body.is old.body.tm b.body.is b.body.tm = .ok ()
+      both c reach en old.body.is old.body.tm b.body.is b.body.tm = .ok ()
   | [], _, _, _, h => by cases h
   | (l', en') :: loops, h, l, en, hm => by
     simp only [loopsOk] at h
@@ -191,6 +160,26 @@ theorem loopsOk_mem {c : Both} {old : Fn} : ∀ {loops : List (Nat × Two)}, loo
         rcases List.mem_cons.1 hm with e1 | hm
         · cases e1; exact ⟨b, hb, Classical.not_not.1 hc, h1⟩
         · exact loopsOk_mem h hm
+    · cases h
+
+theorem meetsOk_mem {c : Both} : ∀ {meets : List ((Nat × Nat) × Two)}, meetsOk c meets = .ok () → ∀ {j l en}, ((j, l), en) ∈ meets →
+    ∃ b b', c.olds.find? (·.j == j) = some b ∧ c.news.find? (·.j == l) = some b' ∧ (en.ok = true ∧ quiet en.p = true) ∧
+      both c reach en b.body.is b.body.tm b'.body.is b'.body.tm = .ok ()
+  | [], _, _, _, _, h => by cases h
+  | ((j', l'), en') :: meets, h, j, l, en, hm => by
+    simp only [meetsOk] at h
+    split at h
+    · rename_i b hb
+      split at h
+      · rename_i b' hb'
+        split at h
+        · cases h
+        · rename_i hc
+          obtain ⟨_, h1, h⟩ := bind_ok h
+          rcases List.mem_cons.1 hm with e1 | hm
+          · cases e1; exact ⟨b, b', hb, hb', Classical.not_not.1 hc, h1⟩
+          · exact meetsOk_mem h hm
+      · cases h
     · cases h
 
 theorem start_quiet {ps : List Param} {p : St} : (start p ps).objs.length ≥ p.objs.length := by
@@ -216,153 +205,108 @@ theorem namesOf_ok (h : Sat P H F top W gv α e s.p) : ∀ {ps : List Param}, Na
     · exact namesOf_ok h k u hm
 
 section
-variable {me : String} {cs : List String} {old new : Fn} {loops : List (Nat × Two)}
+variable {me : String} {gr : Granted} {old new : Fn} {pl : Places}
 
-/-- What the runs of the new body that enter `N` functions and join points have in the old one. -/
-def OldHas (P Q : Prog) (me : String) (cs : List String) (old new : Fn) (loops : List (Nat × Two)) (N : Nat) : Prop :=
-  ∀ fuel s is t js u H H' e e' r, both (bothFor me cs old new loops) fuel s is t js u = .ok () → RelX P s H H' e e' →
-    Run Q N (.code new H' e' js u) r → Old P N (.code old H e is t) r
-
-/-- A call of the function: the new one's runs are the old one's. -/
-theorem call_same (hc : Changed P Q me cs old new loops) {N} (ih : ∀ K, K < N → OldHas P Q me cs old new loops K)
-    (hpre : Pre P H F top W old.sig.params vs) (hl : old.sig.params.length = vs.length) {r} (hrun : Run Q N (.call me H vs) r) :
-    Old P N (.call me H vs) r := by
-  have hsig : Q.sig me = P.sig me := by rw [show Q.sig = P.sig from congrArg World.sig hc.world]
+/-- What the check has asked before it compares. -/
+theorem Changed.parts (hc : Changed P Q me gr old new pl) : (new.sig = old.sig ∧ (old.sig.params.map (·.x)).Nodup) ∧
+    quiet (start {} old.sig.params) = true ∧
+    both (bothFor me gr old new pl) reach { p := start {} old.sig.params, names := namesOf old.sig.params (start {} old.sig.params) }
+      old.body.is old.body.tm new.body.is new.body.tm = .ok () ∧
+    loopsOk (bothFor me gr old new pl) old pl.loops = .ok () ∧ meetsOk (bothFor me gr old new pl) pl.meets = .ok () := by
   have hck := hc.checked
-  simp only [sameLoops] at hck
+  simp only [sameCode] at hck
   split at hck
   · cases hck
   · rename_i h1
-    obtain ⟨h1, _⟩ := Classical.not_not.1 h1
     obtain ⟨_, _, hck⟩ := bind_ok hck
     obtain ⟨_, _, hck⟩ := bind_ok hck
     split at hck
     · cases hck
     · rename_i h2
-      have h2 := Classical.not_not.1 h2
-      obtain ⟨_, h3, _⟩ := bind_ok hck
-      cases hrun with
-      | stop => exact ⟨0, Nat.le_refl _, .stop⟩
-      | @fn _ _ _ _ g r hg _ ha hr =>
-        rw [hc.now] at hg; cases hg
-        rw [hsig] at ha
-        rw [h1] at hr
-        have ha' : argsOk old.sig.params vs = true := by rw [← hc.sig]; exact ha
-        have s0 : Sat P H F top W (ownedV old.sig.params vs) (fun _ => .imm 0) (fun _ => .imm 0) {} := by
-          refine ⟨hpre.inv.congr fun a => by simp [held, sumTo],
-            fun a c hc hne => .inl ⟨(hpre.full a c hc hne).1, fun s hs => by simp at hs⟩, ?_, ?_, hpre.const, fun a ha => ?_⟩
-          · intro x w hx; simp [lookup] at hx
-          · intro s hs; simp at hs
-          · obtain ⟨h2, h3, h4, h5, _⟩ := hpre.priv a ha
-            exact ⟨h2, h3, h4, h5, fun s hs => by simp at hs⟩
-        obtain ⟨α', s1⟩ := start_ok s0 hl ha' hpre.borrowed (fun a c hc hne => (hpre.full a c hc hne).2)
-          (fun a ha => (hpre.priv a ha).2.2.2.2) hpre.held
-        have rel : RelX P { p := start {} old.sig.params, names := namesOf old.sig.params (start {} old.sig.params) } H H
-            (bindAll (fun _ => .imm 0) old.sig.params vs) (bindAll (fun _ => .imm 0) old.sig.params vs) :=
-          ⟨H, F, top, W, α', s1, quiet_sound h2, namesOf_ok (s := { p := start {} old.sig.params }) s1, (raise_zero fun _ _ _ _ => rfl).symm,
-            (by intro _ _ h; cases h), .refl, (by intro _ _ h; cases h)⟩
-        obtain ⟨m, h4, h5⟩ := ih _ (Nat.lt_succ_self _) _ _ _ _ _ _ _ _ _ _ _ h3 rel hr
-        exact ⟨m + 1, Nat.succ_le_succ h4, .fn hc.was hl ha h5⟩
-      | dangling ha hl hf hn => rw [hsig] at ha hl; exact ⟨0, Nat.le_refl _, .dangling ha hl hf hn⟩
-      | misgiven ha => rw [hsig] at ha; exact ⟨0, Nat.le_refl _, .misgiven ha⟩
-      | miscounted hl => rw [hsig] at hl; exact ⟨0, Nat.le_refl _, .miscounted hl⟩
-      | extern hf => rw [hc.now] at hf; cases hf
+      obtain ⟨_, h3, h4⟩ := bind_ok hck
+      obtain ⟨_, h4, h5⟩ := bind_ok h4
+      exact ⟨Classical.not_not.1 h1, Classical.not_not.1 h2, h3, h4, h5⟩
 
-theorem selfCall_ok {c : Both} {is t b ys} (h : selfCall c is t = some (b, ys)) :
-    ∃ x o x', is = [.vdecl x o (.call c.me ys)] ∧ t = .ret (.var x') ∧ (b = true → x' = x ∧ o = c.sig.ret) := by
-  unfold selfCall at h
+theorem Changed.callees (hP : ProgOk P) (hc : Changed P Q me gr old new pl) :
+    ∀ f σ, findSig f (bothFor me gr old new pl).sigs = some σ → P.sig f = σ := by
+  obtain ⟨_, h⟩ := hP.fns me old hc.was
+  exact fun f σ hf => h.callees f σ (findSig_mem hf)
+
+/-- What the runs of the new body in `N` steps have in the old one, from where the check goes on for `fuel` steps. -/
+def OldHas (P Q : Prog) (me : String) (gr : Granted) (old new : Fn) (pl : Places) (N : Nat) : Prop :=
+  ∀ fuel s is t js u H H' e e' r, both (bothFor me gr old new pl) fuel s is t js u = .ok () → RelX P s H H' e e' →
+    Run Q N (.code new H' e' js u) r → Old P fuel N (.code old H e is t) r
+
+/-- A call of the function: the new one's runs are the old one's. -/
+theorem call_same (hP : ProgOk P) (hw : SameWorld P Q) (hc : Changed P Q me gr old new pl) {N}
+    (ih : ∀ K, K < N → OldHas P Q me gr old new pl K) (hpre : Pre P H F top W old.sig.params vs) (hl : old.sig.params.length = vs.length)
+    {r} (hrun : Run Q N (.call me H vs) r) : Old P 0 N (.call me H vs) r := by
+  have hsig : Q.sig me = P.sig me := by rw [show Q.sig = P.sig from congrArg World.sig hw]
+  have hs := hP.sig me old hc.was
+  obtain ⟨⟨h1, _⟩, h2, h3, _⟩ := hc.parts
+  cases hrun with
+  | stop => exact ⟨0, Nat.zero_le _, .stop⟩
+  | @fn _ _ _ _ g r hg _ ha hr =>
+    rw [hc.now] at hg; cases hg
+    rw [hsig] at ha
+    rw [h1] at hr
+    have ha' : argsOk old.sig.params vs = true := by rw [← hs]; exact ha
+    have s0 : Sat P H F top W (ownedV old.sig.params vs) (fun _ => .imm 0) (fun _ => .imm 0) {} := by
+      refine ⟨hpre.inv.congr fun a => by simp [held, sumTo],
+        fun a c hc hne => .inl ⟨(hpre.full a c hc hne).1, fun s hs => by simp at hs⟩, ?_, ?_, hpre.const, fun a ha => ?_⟩
+      · intro x w hx; simp [lookup] at hx
+      · intro s hs; simp at hs
+      · obtain ⟨h2, h3, h4, h5, _⟩ := hpre.priv a ha
+        exact ⟨h2, h3, h4, h5, fun s hs => by simp at hs⟩
+    obtain ⟨α', s1⟩ := start_ok s0 hl ha' hpre.borrowed (fun a c hc hne => (hpre.full a c hc hne).2)
+      (fun a ha => (hpre.priv a ha).2.2.2.2) hpre.held
+    have rel : RelX P { p := start {} old.sig.params, names := namesOf old.sig.params (start {} old.sig.params) } H H
+        (bindAll (fun _ => .imm 0) old.sig.params vs) (bindAll (fun _ => .imm 0) old.sig.params vs) :=
+      ⟨H, F, top, W, α', s1, quiet_sound h2, namesOf_ok (s := { p := start {} old.sig.params }) s1, (raise_zero fun _ _ _ _ => rfl).symm,
+        (by intro _ _ h; cases h), .refl, (by intro _ _ h; cases h)⟩
+    obtain ⟨m, h4, h5⟩ := ih _ (Nat.lt_succ_self _) _ _ _ _ _ _ _ _ _ _ _ h3 rel hr
+    exact ⟨m + 1, old_enter h4 (Nat.le_refl _), .fn hc.was hl ha h5⟩
+  | dangling ha hl hf hn => rw [hsig] at ha hl; exact ⟨0, Nat.zero_le _, .dangling ha hl hf hn⟩
+  | misgiven ha => rw [hsig] at ha; exact ⟨0, Nat.zero_le _, .misgiven ha⟩
+  | miscounted hl => rw [hsig] at hl; exact ⟨0, Nat.zero_le _, .miscounted hl⟩
+  | extern hf => rw [hc.now] at hf; cases hf
+
+theorem loopCall_ok {c : Both} {is t js u l ys zs} (h : loopCall c is t js u = some (l, ys, zs)) :
+    ∃ x, is = [.vdecl x c.sig.ret (.call c.me ys)] ∧ t = .ret (.var x) ∧ js = [] ∧ u = .jmp l zs := by
+  unfold loopCall at h
   split at h
   · split at h
-    · rename_i x o f ys' x' e1
-      cases h; subst e1
-      exact ⟨x, o, x', rfl, rfl, by simp⟩
+    · rename_i h1
+      obtain ⟨rfl, rfl, rfl⟩ := h1
+      cases h; exact ⟨_, rfl, rfl, rfl, rfl⟩
     · cases h
   · cases h
 
-/-- The old code calls itself last. -/
-theorem last_ok (hc : Changed P Q me cs old new loops) {N} (ih : ∀ K, K < N → OldHas P Q me cs old new loops K)
-    (hr : RelX P s H H' e e') {ys js u x r} (h : lastCall (bothFor me cs old new loops) s ys js u = .ok ())
-    (hrun : Run Q N (.code new H' e' js u) r) :
-    Old P N (.code old H e [.vdecl x old.sig.ret (.call me ys)] (.ret (.var x))) r := by
-  have hck := hc.checked
-  simp only [sameLoops] at hck
-  split at hck
-  · cases hck
-  · rename_i h1
-    obtain ⟨h1, hnd⟩ := Classical.not_not.1 h1
-    obtain ⟨_, _, hck⟩ := bind_ok hck
-    obtain ⟨_, _, hck⟩ := bind_ok hck
-    split at hck
-    · cases hck
-    · obtain ⟨_, _, hck⟩ := bind_ok hck
-      unfold lastCall at h
-      split at h
-      · -- back to a copy of the loop
-        obtain ⟨en, b, h2, h3, h4, h5, h6, h7⟩ := loopTo_ok hr h hnd fun l en hm b hb => by
-          obtain ⟨b', h2, h3, _⟩ := loopsOk_mem hck hm
-          have : b' = b := by
-            have h2 : (bothFor me cs old new loops).news.find? (·.j == l) = some b' := h2
-            rw [hb] at h2; exact (Option.some.inj h2).symm
-          subst this; exact h3
-        obtain ⟨b', h8, _, h9⟩ := loopsOk_mem hck h2
-        rw [h3] at h8; cases h8
-        cases hrun with
-        | stop => exact ⟨0, Nat.le_refl _, .stop⟩
-        | lost hb => exact absurd h4.symm (hb b h3)
-        | @jmp _ _ _ _ _ _ b' _ hb _ hr1 =>
-          have : b' = b := by
-            have h3 : (blocksB new.body).find? (·.j == _) = some b := h3
-            rw [hb] at h3; exact Option.some.inj h3
-          subst this
-          obtain ⟨m, h10, h11⟩ := ih _ (Nat.lt_succ_self _) _ _ _ _ _ _ _ _ _ _ _ h9 h7 hr1
-          refine old_call ⟨m + 1, Nat.succ_le_succ h10, .fn hc.was (by simpa [bothFor] using h5) (by rw [hc.sig]; exact h6) h11⟩ ?_
-          intro H1 v e1 hv; exact ret_typed h11 rfl e1 hv
-      · -- it calls itself too
-        split at h
-        · rename_i v o f zs v' h2
-          obtain ⟨e1, e2, e3, h3, h4, h5⟩ := h2
-          have e1 : f = me := e1
-          subst e1; subst e3
-          have e4 : o = old.sig.ret := e2
-          clear e2
-          obtain ⟨_, h6, _⟩ := bind_ok h
-          obtain ⟨Hv, F, top, W, α, hr⟩ := hr
-          obtain ⟨hHv, _⟩ := noDue_ok hr h4
-          subst hHv
-          have hw := hr.waits; rw [h5] at hw
-          have hw := hw.nil
-          subst hw
-          have hvs := argsAre_ok hr.sat hr.names h3
-          obtain ⟨ws, h7⟩ := call_args h6
-          obtain ⟨hl, F1, _, _, _, _, _, hpre, _⟩ := call_ok hr.sat h6 h7
-          have go : ∀ {M r1}, M ≤ N → Run Q M (.call f H' (zs.map e'.arg)) r1 → Old P M (.call f H' (ys.map e.arg)) r1 := fun {M r1} hM h7 => by
-            rw [hvs] at h7
-            exact call_same hc (fun K hK => ih K (Nat.lt_of_lt_of_le hK hM)) hpre (by simpa [bothFor] using hl) h7
-          cases hrun with
-          | stop => exact ⟨0, Nat.le_refl _, .stop⟩
-          | bad hx => cases hx
-          | confused hx => cases hx
-          | bind hx => cases hx
-          | mistyped hx => cases hx
-          | callBad h7 => exact old_call (go (Nat.le_refl _) h7) (by simp)
-          | callConfused h7 => exact old_call (go (Nat.le_refl _) h7) (by simp)
-          | callMore h7 => exact old_call (go (Nat.le_refl _) h7) (by simp)
-          | call h7 ho h8 =>
-            obtain ⟨m, h9, h10⟩ := go (Nat.le_add_right ..) h7
-            cases h8 with
-            | stop => exact ⟨m + 0, h9, .call h10 (by rw [← e4]; exact ho) .stop⟩
-            | ret _ =>
-              have := old_call (g := old) (x := x) ⟨m, h9, h10⟩ (fun H1 v e1 hv => by cases e1; rw [← e4]; exact ho hv)
-              simpa [Env.arg] using this
-            | retConfused h11 h12 =>
-              rw [h1] at h12
-              have := ho (by simpa [Env.arg] using h11)
-              rw [e4, h12] at this; cases this
-          | callMistyped h7 hv =>
-            obtain ⟨m, h9, h10⟩ := go (Nat.le_refl _) h7
-            exact ⟨m, h9, by rw [← e4]; exact .callMistyped h10 hv⟩
-        · cases h
-      · cases h
+/-- The old code calls itself last, and the new one goes back to a copy of its loop. -/
+theorem loop_ok (hP : ProgOk P) (hc : Changed P Q me gr old new pl) {N} (ih : ∀ K, K < N → OldHas P Q me gr old new pl K)
+    (hr : RelX P s H H' e e') {l ys zs x r} (h : loopTo (bothFor me gr old new pl) s l ys zs = .ok ())
+    (hrun : Run Q N (.code new H' e' [] (.jmp l zs)) r) :
+    Old P 0 N (.code old H e [.vdecl x old.sig.ret (.call me ys)] (.ret (.var x))) r := by
+  obtain ⟨⟨h1, hnd⟩, _, _, hck, _⟩ := hc.parts
+  obtain ⟨en, b, h2, h3, h4, h5, h6, h7⟩ := loopTo_ok hr h hnd fun l en hm b hb => by
+    obtain ⟨b', h2, h3, _⟩ := loopsOk_mem hck hm
+    have : b' = b := by
+      have h2 : (bothFor me gr old new pl).news.find? (·.j == l) = some b' := h2
+      rw [hb] at h2; exact (Option.some.inj h2).symm
+    subst this; exact h3
+  obtain ⟨b', h8, _, h9⟩ := loopsOk_mem hck h2
+  rw [h3] at h8; cases h8
+  cases hrun with
+  | stop => exact ⟨0, Nat.zero_le _, .stop⟩
+  | lost hb => exact absurd h4.symm (hb b h3)
+  | @jmp _ _ _ _ _ _ b' _ hb _ hr1 =>
+    have : b' = b := by
+      have h3 : (blocksB new.body).find? (·.j == _) = some b := h3
+      rw [hb] at h3; exact Option.some.inj h3
+    subst this
+    obtain ⟨m, h10, h11⟩ := ih _ (Nat.lt_succ_self _) _ _ _ _ _ _ _ _ _ _ _ h9 h7 hr1
+    refine old_call ⟨m + 1, old_enter h10 (Nat.le_refl _), .fn hc.was (by simpa [bothFor] using h5) (by rw [hP.sig me old hc.was]; exact h6) h11⟩ ?_
+    intro H1 v e1 hv; exact ret_typed h11 rfl e1 hv
 
 end
 end

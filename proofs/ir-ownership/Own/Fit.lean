@@ -21,7 +21,7 @@ theorem Fit.step (h : Fit P s Hv H' e e' F top W α) {q : St} {F1 α1} (h1 : Sat
 
 /-- A second name of the checker's for what object `a` is. -/
 theorem Fit.also (h : Fit P s Hv H' e e' F top W α) {a b} (hb : b < s.p.objs.length) (hab : α b = α a) :
-    Fit P { s with names := (s.names.filterMap fun (k, u) => if k == .obj a then some (Key.obj b, u) else none) ++ s.names }
+    Fit P { s with names := (s.names.filterMap fun (k, u) => if s.isRef a k then some (Key.obj b, u) else none) ++ s.names }
       Hv H' e e' F top W α := by
   refine ⟨h.sat, ?_, h.waits, h.low⟩
   intro k u hm
@@ -31,9 +31,7 @@ theorem Fit.also (h : Fit P s Hv H' e e' F top W α) {a b} (hb : b < s.p.objs.le
     split at h1
     · rename_i hk
       cases h1
-      simp only [beq_iff_eq] at hk; subst hk
-      obtain ⟨h2, _⟩ := h.names _ u hm
-      exact ⟨by rw [h2]; exact hab.symm, fun r h3 => by cases h3; exact hb⟩
+      exact ⟨by rw [isRef_ok h.sat h.names hm hk]; exact hab.symm, fun r h3 => by cases h3; exact hb⟩
     · cases h1
   · exact h.names k u hm
 
@@ -44,10 +42,10 @@ theorem copy_ok {H : Heap} {rest : Nat → Nat} {p q : St} {α' : Nat → V} {a 
     (h1 : o'.immediate = o.immediate) (h2 : o'.persistent = o.persistent) (h3 : o'.lenders = o.lenders) (h4 : o'.tag = o.tag)
     (h5 : o'.slots = o.slots)
     (h6 : o'.opened = true → 0 < o'.own ∧ ∀ c, α a = .ptr c → ∃ d, H c = some d ∧ d.count = 1 ∧ F c = Lent o'.masked d.fields)
-    (h7 : o'.outer = true → ∀ c, α a = .ptr c → Prot H F rest c) (h8 : o'.asked = o.asked := by rfl) :
+    (h7 : o'.outer = true → ∀ c, α a = .ptr c → Prot H F rest c) (h8 : o'.asked = o.asked ∧ o'.boxed = o.boxed := by exact ⟨rfl, rfl⟩) :
     ObjOk H F rest α' q b o' := by
   refine ⟨by rw [h1, h4, hb]; exact ok.imm, by rw [h2, hb]; exact ok.pers, by rw [hb]; exact h7, ?_, by rw [hb]; exact h6, ?_, ?_,
-    by rw [h8, hb]; exact ok.asked⟩
+    by rw [h8.1, hb]; exact ok.asked, by rw [h8.2, hb]; exact fun h => ok.boxed (hal h)⟩
   · rw [h3, hb]; intro l hl
     obtain ⟨h8, h9⟩ := ok.lend l hl
     exact ⟨by omega, fun h10 c hc => by simp only [Kept, hα l h8]; exact h9 (hal' l h8 h10) c hc⟩
@@ -74,7 +72,7 @@ theorem fit_num (h : Fit P s Hv H' e e' F top W α) (k) :
     (fun _ _ => rfl) (fun a c h1 h2 => by rw [h1] at h2; cases h2) (fun a ha => ?_) (by simp) ?_).1 (.push' rfl rfl)
   · obtain ⟨h1, _⟩ := hs.priv a ha; exact ⟨by simp, by simp, h1⟩
   · refine ⟨fun _ => ⟨k, by simp, fun t ht => by cases ht; rfl⟩, by simp, fun _ a ha => by simp at ha, by simp, by simp, by simp,
-      fun _ i w hw => by simp [lookup] at hw, by simp⟩
+      fun _ i w hw => by simp [lookup] at hw, by simp, by simp⟩
 
 /-- An object nobody counts gets another name. -/
 theorem fit_uncounted (h : Fit P s Hv H' e e' F top W α) {a} (ha : a < s.p.objs.length) (hu : uncounted s.p a = true) :

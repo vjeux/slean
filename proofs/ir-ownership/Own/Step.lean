@@ -110,7 +110,12 @@ theorem set_ok (h : Sat P H F top W [] α e p) {x i y a c} (hq : step sigs find 
   have aliveS : Alive (tidy (noFlags p)) s := .base (by simp [Obj.base, hown])
   have okS := s1.objs s hs
   generalize tidy (noFlags p) = p1 at *
-  refine change_ok s1 d1 f1 hop1 ha hc rfl (fun b => ?_) rfl hop1 rfl rfl rfl rfl (fun t ht => ?_) (fun j w' hj => ?_)
+  refine change_ok s1 d1 f1 hop1 ha hc rfl (fun b => ?_) rfl hop1 rfl rfl rfl rfl (fun t ht => ?_) (fun j w' hj => ?_) (fun k h3 => ?_)
+  rotate_right
+  · -- (a number's cell has no field to write)
+    obtain ⟨b, d, hb, hd, h4, h5⟩ := okS.boxed aliveS k h3
+    rw [ha] at hb; cases hb; rw [hc] at hd; cases hd
+    rw [h5] at hi; cases hi
   · rw [hF]
     refine Lent.set_le ?_ (fun j hj => ?_) b
     · show i ∈ (if _ then _ else _); split
@@ -147,7 +152,7 @@ theorem setTag_ok (h : Sat P H F top W [] α e p) {x k a c} (hq : step sigs find
   have aliveS : Alive (tidy (noFlags p)) s := .base (by simp [Obj.base, hown])
   have okS := s1.objs s hs
   generalize tidy (noFlags p) = p1 at *
-  refine change_ok s1 d1 f1 hop1 ha hc rfl (fun b => ?_) rfl hop1 rfl rfl rfl rfl (fun t ht => ?_) (fun j w' hj => ?_)
+  refine change_ok s1 d1 f1 hop1 ha hc rfl (fun b => ?_) rfl hop1 rfl rfl rfl rfl (fun t ht => ?_) (fun j w' hj => ?_) (fun _ h3 => by cases h3)
   · rw [hF]; exact Nat.le_refl _
   · simp only [Option.map_eq_some_iff] at ht
     obtain ⟨t', ht', e'⟩ := ht
@@ -219,7 +224,11 @@ theorem nums_ok (h : Sat P H F top W gv α e p) {a c w} (hnp : ¬ W.priv a) (hc 
       · obtain ⟨d', h5, h6, _⟩ := fwd h2; exact .inr ⟨d', h5, h6.trans h4⟩
     refine ⟨ok.imm, fun h1 b hb => ?_, fun h1 b hb => prot b (ok.outer h1 b hb),
       fun l hl => ⟨(ok.lend l hl).1, fun h1 b hb => ((ok.lend l hl).2 h1 b hb).imp_right (prot b)⟩,
-      fun h1 => ?_, fun h1 h2 k hk => ?_, fun h1 i w hi => ?_, ok.asked⟩
+      fun h1 => ?_, fun h1 h2 k hk => ?_, fun h1 i w hi => ?_, ok.asked, fun h1 k h2 => ?_⟩
+    rotate_right
+    · obtain ⟨b, d, h3, h4, h5, h6⟩ := ok.boxed h1 k h2
+      obtain ⟨d', h7, _, h8, h9⟩ := fwd h4
+      exact ⟨b, d', h3, h7, h8.trans h5, h9.trans h6⟩
     · obtain ⟨d, h2, h3⟩ := ok.pers h1 b hb; obtain ⟨d', h4, h5, _⟩ := fwd h2; exact ⟨d', h4, h5.trans h3⟩
     · obtain ⟨h2, h3⟩ := ok.opened h1
       refine ⟨h2, fun b hb => ?_⟩
@@ -364,7 +373,7 @@ theorem del_step (h : Sat P H F top W [] α e p) {x} (hq : step sigs find p (.de
       · rename_i hop
         cases hq
         obtain ⟨s1, d1, f1, l1, o1⟩ := quiet_ok h
-        refine ⟨fun m hm => scalar_set s1 (.base ?_) (by rw [← hx, hm]) (fun _ h => by cases h) (by simp) (by simp) rfl (by simp) (by simp),
+        refine ⟨fun m hm => scalar_set s1 (.base ?_) (by rw [← hx, hm]) (fun _ h => by cases h) (by simp) (by simp) rfl (by simp) (by simp) (by simp),
           fun a ha => ?_⟩
         · have := s1.opened_own (show ((tidy (noFlags p)).get s).opened = true by rw [o1]; exact hop)
           simp [Obj.base, this]

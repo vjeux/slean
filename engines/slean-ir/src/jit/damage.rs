@@ -69,7 +69,7 @@ fn changed(i: &Instr) -> Vec<Vec<Instr>> {
     }
 }
 
-/// What `i` is called in what [`loop_copies`] tells.
+/// What `i` is called in what [`changed_copies`] tells.
 fn called(i: &Instr) -> &'static str {
     match i {
         Instr::Vdecl(_, _, e) => match e {
@@ -147,11 +147,12 @@ fn last_use(i: &mut Instr) -> Option<&mut VarId> {
 struct Others {
     /// Its variables, in order.
     vars: Vec<(VarId, IrType)>,
-    /// Its constants.
-    constants: Vec<VarId>,
     /// The functions it calls, and with how many arguments.
     called: Vec<(Name, usize)>,
 }
+
+/// Whether a function reads an element of an array: the proofs know all of these as one.
+pub(super) type Elements<'a> = dyn Fn(&Name) -> bool + 'a;
 
 impl Others {
     fn body(&mut self, b: &FnBody) {
@@ -160,8 +161,9 @@ impl Others {
                 Instr::Vdecl(x, t, e) => {
                     self.vars.push((*x, t.clone()));
                     match e {
-                        Expr::Fap(_, ys) if ys.is_empty() => self.constants.push(*x),
-                        Expr::Fap(f, ys) => self.called.push((f.clone(), ys.len())),
+                        Expr::Fap(f, ys) if !ys.is_empty() => {
+                            self.called.push((f.clone(), ys.len()))
+                        }
                         _ => {}
                     }
                 }
@@ -175,13 +177,6 @@ impl Others {
         if let Terminal::Case { alts, .. } = &b.term {
             alts.iter().for_each(|a| self.body(a.body()));
         }
-    }
-
-    /// Whether a count of `x` asks what it is. (Of a constant always: slean refuses one that doesn't, and the
-    /// proof sees no difference.)
-    fn asks(&self, x: VarId) -> bool {
-        let number = |v: &(VarId, IrType)| v.0 == x && v.1 != IrType::Object;
-        self.vars.iter().any(number) || self.constants.contains(&x)
     }
 
     fn is_obj(&self, x: VarId) -> bool {
@@ -220,15 +215,14 @@ fn another_type(t: &IrType) -> IrType {
 }
 
 /// `b` with one thing changed, everywhere there is one, and what it was.
-pub(super) fn loop_copies(b: &FnBody) -> Vec<(String, FnBody)> {
+pub(super) fn changed_copies(b: &FnBody, reads: &Elements) -> Vec<(String, FnBody)> {
     let mut others = Others {
         vars: Vec::new(),
-        constants: Vec::new(),
         called: Vec::new(),
     };
     others.body(b);
     let mut out = Vec::new();
-    in_loop(b, &others, &mut |what, b| out.push((what, b)));
+    one_changed(b, &others, reads, &mut |what, b| out.push((what, b)));
     // (two variables of one number, of one type)
     for (k, (x, t)) in others.vars.iter().enumerate() {
         let same = |v: &&(VarId, IrType)| v.1 == *t;
@@ -282,11 +276,11 @@ fn called_too(b: &FnBody, x: VarId, y: VarId) -> FnBody {
     b
 }
 
-fn in_loop(b: &FnBody, others: &Others, say: &mut dyn FnMut(String, FnBody)) {
+fn one_changed(b: &FnBody, others: &Others, reads: &Elements, say: &mut dyn FnMut(String, FnBody)) {
     for (k, i) in b.instrs.iter().enumerate() {
         let name = called(i);
         if let Instr::Jdecl(j, ps, jb) = i {
-            in_loop(jb, others, &mut |what, jb| {
+            one_changed(jb, others, reads, &mut |what, jb| {
                 let mut b = b.clone();
                 b.instrs[k] = Instr::Jdecl(*j, ps.clone(), jb);
                 say(what, b);
@@ -324,7 +318,8 @@ fn in_loop(b: &FnBody, others: &Others, say: &mut dyn FnMut(String, FnBody)) {
         if let Some(x) = first_use(&mut i.clone()).copied()
             && others.is_obj(x)
         {
-            let (n, check, persistent) = (1, others.asks(x), false);
+            // (a count that doesn't ask what it counts is refused by slean alone, wherever that may be a number or a constant)
+            let (n, check, persistent) = (1, true, false);
             let more = Instr::Inc {
                 x,
                 n,
@@ -422,7 +417,11 @@ fn in_loop(b: &FnBody, others: &Others, say: &mut dyn FnMut(String, FnBody)) {
                     }
                     Expr::Fap(f, ys) => {
                         let g = others.function(f, ys.len());
-                        put("of another function", with(Expr::Fap(g, ys.clone())));
+                        let what = match reads(f) && reads(&g) {
+                            false => "of another function",
+                            true => "of another function (beyond the proof)",
+                        };
+                        put(what, with(Expr::Fap(g, ys.clone())));
                         for n in 1..ys.len() {
                             if ys[n - 1] != ys[n] {
                                 let mut ys = ys.clone();
@@ -488,7 +487,7 @@ fn in_loop(b: &FnBody, others: &Others, say: &mut dyn FnMut(String, FnBody)) {
     }
     if let Terminal::Case { alts, .. } = &b.term {
         for (k, a) in alts.iter().enumerate() {
-            in_loop(a.body(), others, &mut |what, ab| {
+            one_changed(a.body(), others, reads, &mut |what, ab| {
                 let mut b = b.clone();
                 if let Terminal::Case { alts, .. } = &mut b.term {
                     let (Alt::Ctor(_, to) | Alt::Default(to)) = &mut alts[k];

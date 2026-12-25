@@ -6,7 +6,7 @@
 //! 0, counts that cancel are left out, and a store into such a cell waits until something else could
 //! see it. No cell is made or freed differently.
 //!
-//! This only proposes: [`super::own::same_loops`], proved in Lean, compares the result with what it was made
+//! This only proposes: [`super::own::same_code`], proved in Lean, compares the result with what it was made
 //! of, and a function it refuses is compiled as it was.
 
 #![forbid(unsafe_code)]
@@ -14,15 +14,14 @@
 use std::cell::Cell;
 use std::collections::BTreeMap;
 
-use super::own::{self, Part, State};
-use crate::c_fn::{CFn, Counts};
-use crate::c_types;
+use super::judged::Verdict;
+use super::own::{self, Granted, Part, State};
 use crate::code::{FxMap, FxSet};
 use crate::name::Name;
 use crate::rename::Numbers;
 use crate::types::{
-    Alt, Arg, Callable, CaseOf, CtorInfo, Decl, Expr, FnBody, Instr, IrType, JoinPointId, LitObj,
-    LitVal, Nat, Param, Terminal, VarId,
+    Alt, Arg, CaseOf, CtorInfo, Decl, Expr, FnBody, Instr, IrType, JoinPointId, LitObj, LitVal,
+    Nat, Param, Terminal, VarId,
 };
 
 /// What a variable of the old code is in the new one.
@@ -1051,22 +1050,51 @@ impl Unpacked {
         new: &Decl,
         state: &Shapes,
         sigs: &own::Sigs,
-        c_alone: &dyn Fn(&Name) -> bool,
-    ) -> Result<(), String> {
+        granted: &dyn Fn(&Name) -> Granted,
+    ) -> Verdict {
         let untouched = sigs(old.name()).map_or(Vec::new(), |s| s.untouched);
         let held = sigs(old.name()).map_or(Vec::new(), |s| s.held);
-        let state = (state.state(old.params(), &untouched, &held)).ok_or("other state")?;
-        own::same_loops(old, new, &[(self.copy, state)], sigs, c_alone)
+        let Some(state) = state.state(old.params(), &untouched, &held) else {
+            return Verdict::of((Err("other state".into()), Default::default()));
+        };
+        Verdict::of(own::compared(
+            old,
+            new,
+            &[(self.copy, state)],
+            sigs,
+            granted,
+        ))
     }
 }
 
-/// Whether a loop may call the C function `f`, which the declaration `d` stands for: it runs no code of Lean's, and
-/// sees and changes only what it gets to from its arguments, as all of [`CFn`] do. That is what the proof takes for
-/// granted of a call in a loop (`Own.Local`), and why such a loop is on the stack only once at a time, whatever its
-/// frame. Not one whose result nobody counts, which the proof has no word for in a loop, and not for a `d` with other
-/// types than the function's, which a C compiler refuses.
-pub fn runs_alone(f: CFn, d: &impl Callable) -> bool {
-    !matches!(f.counts(), Counts::Lends(_)) && c_types::refused(&f.symbol(), d).is_none()
+/// Whether `d` calls no code but C functions that run none of Lean's, and itself, last: then it is on the stack only once at
+/// a time, whatever its frame (spec 048 FR7). (One of those that read an element runs none either, though it isn't
+/// [`Granted::alone`]: the comparison has a rule of its own for it.)
+pub fn alone(d: &Decl, sigs: &own::Sigs, granted: &dyn Fn(&Name) -> Granted) -> Result<(), String> {
+    let c = |f: &Name| granted(f).alone || sigs(f).is_some_and(|s| s.element.is_some());
+    fn body(me: &Name, b: &FnBody, c: &dyn Fn(&Name) -> bool) -> Result<(), String> {
+        for (k, i) in b.instrs.iter().enumerate() {
+            match i {
+                Instr::Jdecl(_, _, b) => body(me, b, c)?,
+                Instr::Vdecl(_, _, Expr::Ap(..)) => return Err("it applies a closure".into()),
+                Instr::Vdecl(x, _, Expr::Fap(f, ys)) if !ys.is_empty() => {
+                    let last = k + 1 == b.instrs.len() && b.term == Terminal::Ret(Arg::Var(*x));
+                    if !(c(f) || f == me && last) {
+                        return Err(format!("it calls {f}"));
+                    }
+                }
+                _ => {}
+            }
+        }
+        match &b.term {
+            Terminal::Case { alts, .. } => (alts.iter()).try_for_each(|a| body(me, a.body(), c)),
+            _ => Ok(()),
+        }
+    }
+    match d {
+        Decl::Fdecl { name, body: b, .. } => body(name, b, &c),
+        Decl::Extern { .. } => Err("no code".into()),
+    }
 }
 
 #[cfg(test)]
@@ -1076,8 +1104,12 @@ mod tests {
     /// Whether the pass makes something of `d` that the check says yes to.
     fn unpacks(d: &Decl) -> bool {
         propose(d).is_some_and(|new| {
-            let same = new.verdict(d, new.decl(), new.state(), &|_| None, &|_| true);
-            own::certify(d, &FxSet::default(), &|_| None).is_ok() && same.is_ok()
+            let any = |_: &Name| Granted {
+                alone: true,
+                unseeing: true,
+            };
+            let same = new.verdict(d, new.decl(), new.state(), &|_| None, &any);
+            own::certify(d, &FxSet::default(), &|_| None).is_ok() && same.said.is_ok()
         })
     }
     use crate::types::DeclInfo;
@@ -1193,12 +1225,12 @@ mod tests {
         assert!(!unpacks(&d));
     }
 
-    /// spec 048 FR7, DEC-5: a C function whose result nobody counts, an array's element that it lends, doesn't run alone in a
-    /// loop, whatever its types: the proof has no word for such a result there. (With the rule taken out, no other test
-    /// noticed.)
+    /// spec 048 FR8, DEC-5: a C function whose result nobody counts, an array's element that it lends, isn't one that the
+    /// comparison knows as [`Granted::alone`], whatever its types: the proof has no word for such a result of a call, but a rule of
+    /// its own for the read of an element. (With this taken out, no other test noticed.)
     #[test]
     fn a_c_function_that_lends_does_not_run_alone() {
-        use crate::c_fn::{ArrayOp, Counts};
+        use crate::c_fn::{ArrayOp, CFn, Counts};
         let get = |params: Vec<IrType>| Decl::Extern {
             name: Name::from_dotted("T.get"),
             params: (1..)
@@ -1226,7 +1258,7 @@ mod tests {
                 None,
                 "{f:?}: its own types"
             );
-            assert!(!runs_alone(f, &d), "{f:?}");
+            assert!(!Granted::of(f, &d).alone, "{f:?}");
         }
     }
 
@@ -1248,9 +1280,10 @@ mod tests {
             }
         };
         use IrType::{TObject, UInt8, UInt64};
-        let sum = CFn::Nat(crate::c_fn::NatOp::Add);
-        assert!(runs_alone(sum, &add([TObject, TObject], TObject)));
-        assert!(!runs_alone(sum, &add([TObject, TObject], UInt8)));
-        assert!(!runs_alone(sum, &add([TObject, UInt64], TObject)));
+        let sum = crate::c_fn::CFn::Nat(crate::c_fn::NatOp::Add);
+        let alone = |params, result| Granted::of(sum, &add(params, result)).alone;
+        assert!(alone([TObject, TObject], TObject));
+        assert!(!alone([TObject, TObject], UInt8));
+        assert!(!alone([TObject, UInt64], TObject));
     }
 }

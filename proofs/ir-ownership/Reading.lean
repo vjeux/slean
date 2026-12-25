@@ -14,8 +14,10 @@ number (0 for a tagged scalar). Two cells of as many bytes may hold another numb
 header says and a release goes by. -/
 def kind (c : IrOwnership.Ctor) : Kind :=
   (c.cidx, if c.isRef then (c.size * 2 ^ 16 + c.usize) * 2 ^ 16 + c.ssize + 1 else 0)
+/-- The layout of the cell that a number of type `t` has to itself. -/
+def cellOf (t : String) : Nat := (if t == "usize" then 2 ^ 16 else if t == "float32" then 4 else 8) + 1
 /-- A number's place in a cell: after `n` words, `o` bytes on, and its type (a place is never read at another type
-than it is written at). Never 0, a boxed number's. -/
+than it is written at). Never 0, a small number's. -/
 def place (n o : Nat) (t : String) : Nat :=
   ((n * 2 ^ 16 + o) * 8 + ["usize", "u8", "u16", "u32", "u64", "float", "float32"].idxOf t) + 1
 
@@ -41,7 +43,7 @@ def expr (r : Around) (t : String) : IrOwnership.Expr → Option Expr
   | .proj i x => some (.proj i x)
   | .uproj n x => some (.scalar (place n 0 "usize") x)
   | .sproj n o x => some (.scalar (place n o t) x)
-  | .unbox x => some (.scalar 0 x)
+  | .unbox x => some (if t == "u8" || t == "u16" || t == "u32" then .scalar 0 x else .unbox (cellOf t) (place 0 0 t) x)
   -- (what a constant of C's is, only C knows: no signature is given for it)
   | .fap f [] => some (if r.c f then .call f [] else if r.jit then .interp f else .const f)
   -- a read of an array's element, which it does not count, or of what stands for one the array has not: Lean's, a C
@@ -52,7 +54,7 @@ def expr (r : Around) (t : String) : IrOwnership.Expr → Option Expr
     | _, _ => some (.call f (given r f ys))
   | .pap f ys => some (.pap f (ys.map arg))
   | .ap f ys => some (.ap f (ys.map arg))
-  | .box u x => some (if u == "u8" || u == "u16" || u == "u32" then .small x else .boxed x)
+  | .box u x => some (if u == "u8" || u == "u16" || u == "u32" then .small x else .boxed (cellOf u) (place 0 0 u) x)
   | .num n => some (if isObj t && n ≥ 2 ^ 63 then .leaf s!"{n}" else .num n)
   | .str s => some (.leaf s)
   | .isShared x => some (.isShared x)
@@ -89,7 +91,7 @@ partial def usedI : Instr → List Nat
 partial def usedE : Expr → List Nat
   | .ctor _ _ ys | .frame _ _ ys | .call _ ys | .pap _ ys => usedA ys
   | .reuse x _ ys _ | .ap x ys => x :: usedA ys
-  | .proj _ x | .scalar _ x | .boxed x | .small x | .isShared x => [x]
+  | .proj _ x | .scalar _ x | .unbox _ _ x | .boxed _ _ x | .small x | .isShared x => [x]
   | .elem d x i => x :: usedA [d, i]
   | .const _ | .interp _ | .leaf _ | .num _ => []
 partial def usedT : Term → List Nat
@@ -149,8 +151,9 @@ def obj : P Obj := do
   let tag ← list (do return (← nat, ← nat))
   let slots ← list (do return (← nat, ← val))
   let place ← list nat
+  let boxed ← list nat
   return { own, lenders, masked, slots, outer := is.contains 'o', persistent := is.contains 'p', immediate := is.contains 'i',
-           opened := is.contains 'u', untouched := is.contains 'n', asked := is.contains 'a', tag := tag.head?, place := place.head? }
+           opened := is.contains 'u', untouched := is.contains 'n', asked := is.contains 'a', tag := tag.head?, place := place.head?, boxed := boxed.head? }
 
 /-- The states slean found a function's blocks to be entered in. -/
 def states : P (List (Nat × St)) := list (do return (← nat, { env := ← list (do return (← nat, ← val)), objs := ← list obj }))

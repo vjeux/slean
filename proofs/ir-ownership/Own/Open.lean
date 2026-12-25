@@ -263,11 +263,11 @@ theorem open_ok {P : Prog} {H : Heap} {F : Nat → List V} {top : Nat} {W : Outs
     by_cases e : t = s
     · subst e; rw [q_s]
     · obtain ⟨n, hn, _⟩ := l3 t; rw [q_ne t e, hn]
-  have q_as : ∀ t, ((tidy q).get t).asked = (p.get t).asked := by
+  have q_as : ∀ t, ((tidy q).get t).asked = (p.get t).asked ∧ ((tidy q).get t).boxed = (p.get t).boxed := by
     intro t; rw [tidy_get]
     by_cases e : t = s
-    · subst e; rw [q_s]
-    · obtain ⟨n, hn, _⟩ := l3 t; rw [q_ne t e, hn]
+    · subst e; rw [q_s]; exact ⟨rfl, rfl⟩
+    · obtain ⟨n, hn, _⟩ := l3 t; rw [q_ne t e, hn]; exact ⟨rfl, rfl⟩
   have hal : ∀ t, Alive (tidy q) t → Alive p t := by
     intro t; refine Alive.mono (p := p) ?_ ?_
     · intro t h2

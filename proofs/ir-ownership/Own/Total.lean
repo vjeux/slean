@@ -160,9 +160,17 @@ theorem eval_total {P : Prog} {H : Heap} (e : Env) (ex : Expr) (h : Bounded H) (
   | pap f ys => exact .inl ⟨_, _, .pap free, h.set ..⟩
   | ap y ys => exact absurd rfl (ha y ys)
   | leaf s => exact .inl ⟨_, _, .leaf (t := (0, 0)) free, h.set ..⟩
-  | boxed x => cases hx : e x with
-    | imm n => exact .inl ⟨_, _, .boxed hx free, h.set ..⟩
+  | boxed l k x => cases hx : e x with
+    | imm n => exact .inl ⟨_, _, .boxed (w := fun _ => n) hx free rfl, h.set ..⟩
     | ptr b => exact .inr (.inr (.boxedPtr hx))
+  | unbox l k x => cases hx : e x with
+    | imm n => exact .inr (.inr (.unboxImm hx))
+    | ptr b => cases hb : H b with
+      | none => exact .inr (.inl (.unboxDead hx hb))
+      | some c =>
+        by_cases ht : c.tag = (0, l) ∧ c.fields = []
+        · exact .inl ⟨_, _, .unbox hx hb ht, h⟩
+        · exact .inr (.inr (.unboxOther hx hb ht))
   | num n => exact .inl ⟨_, _, .num, h⟩
   | small x => cases hx : e x with
     | imm n => exact .inl ⟨_, _, .small hx, h⟩

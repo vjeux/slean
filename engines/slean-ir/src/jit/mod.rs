@@ -36,6 +36,7 @@ use crate::interp::{self, Env, Named, SharedEnv};
 use crate::name::Name;
 use crate::native::{self, Kind};
 use crate::opt::judged::Judged;
+use crate::opt::own::Granted;
 use crate::opt::{loops, reuse};
 use crate::types::*;
 pub(crate) use convention::takes_as_passed;
@@ -2335,6 +2336,13 @@ impl Jit {
         }
     }
 
+    /// What the comparison of two codes takes for granted of `f`, a function of C's.
+    fn granted(&self, f: &Name) -> Granted {
+        let s = self.env.signature(f);
+        let c = s.as_ref().and_then(|s| Some((s, s.c_fn()?)));
+        c.map_or(Granted::default(), |(s, c)| Granted::of(c, s))
+    }
+
     /// What the ownership checker knows of `f`: its signature, and what it promises.
     fn called(&self, f: &Name) -> Option<crate::opt::own::Sig> {
         let mut s = crate::opt::own::sig(&self.env.signature(f)?);
@@ -2342,6 +2350,28 @@ impl Jit {
         // ([`rt::load`], [`interp::session_constant`]: held, and not made persistent)
         s.counted = !self.is_aot();
         Some(s)
+    }
+
+    /// `d` with fewer counts ([`crate::opt::rc_opt`]), in an executable: none of the constants `persistent`, which are the unit's
+    /// own (spec 046 FR13). `d` as it is where the comparison of the two refuses it (spec 048 FR9).
+    fn fewer_counts(&self, d: &Judged, persistent: &dyn Fn(&Name) -> bool) -> Option<Judged> {
+        let new = crate::opt::rc_opt::optimize_rc(d.decl(), &|f| c_fn(&*self.env, f));
+        let new = Arc::new(crate::conv::persistent::drop_rc(&new, persistent).unwrap_or(new));
+        if new == *d.decl() {
+            return None;
+        }
+        let (sigs, granted) = (|f: &Name| self.called(f), |f: &Name| self.granted(f));
+        if let Some(log) = slean_base::log("ir-damage") {
+            let (old, env) = (d.decl(), &*self.env);
+            log.write(&ir_dump::damaged_change(
+                old, &new, None, env, &sigs, &granted,
+            ));
+        }
+        let judged = d.same(new, &sigs, &granted);
+        if let Err(why) = &judged {
+            slean_base::logln!("jit", "counts: {} refused: {why}", d.decl().name());
+        }
+        judged.ok()
     }
 
     /// `d` with its loop's state in variables, in an executable, unless it has objects in its frame (the check
@@ -2355,24 +2385,21 @@ impl Jit {
             return None;
         }
         let new = loops::propose(d.decl())?;
-        let sigs = |f: &Name| self.called(f);
-        let c_alone = |f: &Name| {
-            let s = self.env.signature(f);
-            s.is_some_and(|s| s.c_fn().is_some_and(|c| loops::runs_alone(c, &s)))
-        };
+        let (sigs, granted) = (|f: &Name| self.called(f), |f: &Name| self.granted(f));
         let name = d.decl().name();
-        let judged = d.unpacked(&new, &sigs, &c_alone);
+        let judged = d.unpacked(&new, &sigs, &granted);
         match &judged {
             Ok(_) => slean_base::logln!("jit", "loop: {name}: {}", new.state().text()),
             Err(why) => slean_base::logln!("jit", "loop: {name} refused: {why}"),
         }
         if let Some(log) = slean_base::log("ir-damage") {
-            log.write(&ir_dump::damaged_loop(
+            log.write(&ir_dump::damaged_change(
                 d.decl(),
-                &new,
+                new.decl(),
+                Some(&new),
                 &*self.env,
                 &sigs,
-                &c_alone,
+                &granted,
             ));
         }
         judged.ok()

@@ -7,11 +7,10 @@ namespace Own
 section
 variable {P : Prog} {H Hv H' : Heap} {F : Nat → List V} {top : Nat} {W : Outside} {α : Nat → V} {e e' : Env} {s : Two}
 
-theorem Leads.refl {g : Fn} {is t} : Leads P g H e is t H e is t := fun _ _ h => h
+theorem Leads.refl {g : Fn} {is t} : Leads P g H e is t H e is t := fun _ _ _ h => h
 
-theorem expr_known {sigs find p i y ex} {o : IsObj} {r a} (he : ex = .proj i y) (hl : lookup y p.env = some (.ref r))
-    (hs : lookup i (p.get r).slots = some (.ref a)) {q w} (h : expr sigs find p o ex = .ok (q, w)) :
-    alive p r = true ∧ q = p ∧ w = .ref a := by
+theorem expr_known {sigs find p i y ex} {o : IsObj} {r w'} (he : ex = .proj i y) (hl : lookup y p.env = some (.ref r))
+    (hs : lookup i (p.get r).slots = some w') {q w} (h : expr sigs find p o ex = .ok (q, w)) : alive p r = true := by
   subst he
   simp only [expr, St.var, hl] at h
   obtain ⟨w0, h0, h⟩ := bind_ok h
@@ -21,10 +20,19 @@ theorem expr_known {sigs find p i y ex} {o : IsObj} {r a} (he : ex = .proj i y) 
   · cases h
   · split at h
     · cases h
-    · rename_i hal
-      rw [hs] at h
-      cases h
-      exact ⟨by simpa using hal, rfl, rfl⟩
+    · rename_i hal; simpa using hal
+
+/-- The old `x` gets what `y` holds, a number. -/
+theorem old_renamed (hr : Rel P s H Hv H' e e' F top W α) {x y} (h : isNumber s.p y = true) :
+    RelX P (s.renameOld x y) H H' (upd e x (e y)) e' := by
+  have hp : (s.renameOld x y).p = (match lookup y s.p.env with | some w => s.p.bind x w | none => s.p) := rfl
+  cases hl : lookup y s.p.env with
+  | none => simp [isNumber, hl] at h
+  | some w =>
+    rw [hl] at hp; simp only at hp
+    refine ⟨Hv, F, top, W, α, ?_, ?_, hr.names.renameOld (by rw [hp]; simp), hr.due, by rw [hp]; exact hr.dueOk, hr.waits, by rw [hp]; exact hr.opened⟩
+    · rw [hp]; exact bind_env hr.sat (hr.sat.env y w hl)
+    · rw [hp]; exact hr.quiet
 
 theorem oldInc (hr : RelX P s H H' e e') {c : Both} {g : Fn} {js u x k is t s1 is1 t1}
     (h : oldOnly c s js u (.inc x k :: is) t = some (.ok (s1, is1, t1))) :
@@ -128,24 +136,6 @@ theorem oldDec (hr : RelX P s H H' e e') {c : Both} {g : Fn} {js u x k is t s1 i
       rcases (counted_ok h1 hr.sat).2 rfl with ⟨n, hn⟩ | ⟨a, d, ha, hd, h0⟩
       · rw [hn]; exact drop_imm k
       · rw [ha, hr.due]; exact drop_pers (raise_some hd) (by simp [h0]) k
-  · cases h
-
-theorem isNumber_ok {p : St} {x} (hs : Sat P H F top W [] α e p) (h : isNumber p x = true) : ∃ n, e x = .imm n := by
-  unfold isNumber at h
-  split at h
-  · rename_i r hl
-    obtain ⟨h2, h3⟩ := hs.env x _ hl
-    obtain ⟨n, h4, _⟩ := (hs.objs r h2).imm h
-    exact ⟨n, by rw [h3, h4]⟩
-  · rename_i k hl
-    have := hs.env x _ hl
-    cases k with
-    | none => cases h2 : e x with | imm n => exact ⟨n, rfl⟩ | ptr a => rw [h2] at this; cases this
-    | some n => exact ⟨n, this⟩
-  · rename_i r hl
-    obtain ⟨_, h2 | ⟨h2, _⟩⟩ := hs.env x _ hl
-    · exact ⟨1, h2⟩
-    · exact ⟨0, h2⟩
   · cases h
 
 theorem oldDel (hr : RelX P s H H' e e') {c : Both} {g : Fn} {js u x is t s1 is1 t1}
@@ -289,31 +279,50 @@ theorem oldLet (hr : RelX P s H H' e e') {c : Both} (hsig : ∀ f σ, findSig f 
     obtain ⟨s', h6, h1⟩ := bind_ok h1
     cases h1
     exact ⟨H, _, old_known hr hsig h5 h6 h2 h3 h4⟩
+  have go2 : ∀ {y}, isNumber s.p y = true → (.ok ((s.nameOld y).renameOld x y, is, t) : R (Two × List Instr × Term)) = .ok (s1, is1, t1) →
+      (∀ n, e y = .imm n → Eval P H e ex (.ok H (.imm n))) →
+      ∃ H1 e1, RelX P s1 H1 H' e1 e' ∧ Leads P g H e (.vdecl x o ex :: is) t H1 e1 is1 t1 := by
+    intro y hn h1 h2
+    cases h1
+    obtain ⟨n, hn'⟩ := isNumber_ok hr.sat hn
+    obtain ⟨Hv, F, top, W, α, hr⟩ := nameOld_ok ⟨Hv, F, top, W, α, hr⟩ y
+    exact ⟨H, _, old_renamed hr (nameOld_number hn), .of fun m r hrun => ⟨m, Nat.le_refl _, .bind (h2 n hn') (by simp [isPtr]) (by rw [← hn']; exact hrun)⟩⟩
   simp only [oldOnly] at h
   split at h
   · rename_i i y
     split at h
     · rename_i r hl
+      have fld : ∀ {w'}, lookup i (s.p.get r).slots = some w' → (do
+          let q ← step c.sigs findSig s.p (.vdecl x o (.proj i y))
+          let s' ← s.after q
+          .ok (s'.bindOld x, is, t) : R (Two × List Instr × Term)) = .ok (s1, is1, t1) → o = true →
+          ∃ H1 e1, RelX P s1 H1 H' e1 e' ∧ Leads P g H e (.vdecl x o (.proj i y) :: is) t H1 e1 is1 t1 := by
+        intro w' hs h ho
+        -- the object is there, or the step would have failed
+        have h' := h
+        obtain ⟨q, h5, _⟩ := bind_ok h'
+        simp only [step] at h5
+        obtain ⟨⟨q1, w⟩, h6, _⟩ := bind_ok h5
+        have hl' : lookup y (tidy s.p).env = some (.ref r) := by simpa using hl
+        have hal := alive_sound (expr_known rfl hl' (by rw [tidy_get]; exact hs) h6)
+        have st := (tidy_ok hr.sat).1
+        obtain ⟨hrl, hy⟩ := hr.sat.env y _ hl
+        obtain ⟨b, d, v, h7, h8, h9, _, _⟩ := (st.objs r (by simpa using hrl)).slot hal i w' (by rw [tidy_get]; exact hs)
+        refine go rfl h (v := v) (.proj (by rw [hy, h7]) h8 h9) ?_ fun _ => ho
+        refine .proj (c := { d with count := if d.count = 0 then 0 else d.count + dueAt α s.due b }) (by rw [hy, h7]) ?_ h9
+        rw [hr.due]; exact raise_some h8
       split at h
-      · rename_i a hs
+      · rename_i hs
         split at h
         · rename_i hc
-          simp only [Option.some.injEq] at h
           simp only [Bool.and_eq_true] at hc
-          -- the object is there, or the step would have failed
-          have h' := h
-          obtain ⟨q, h5, _⟩ := bind_ok h'
-          simp only [step] at h5
-          obtain ⟨⟨q1, w⟩, h6, _⟩ := bind_ok h5
-          have hl' : lookup y (tidy s.p).env = some (.ref r) := by simpa using hl
-          obtain ⟨hal, _, _⟩ := expr_known rfl hl' (by rw [tidy_get]; exact hs) h6
-          have hal := alive_sound hal
-          have st := (tidy_ok hr.sat).1
-          obtain ⟨hrl, hy⟩ := hr.sat.env y _ hl
-          obtain ⟨b, d, v, h7, h8, h9, _, _⟩ := (st.objs r (by simpa using hrl)).slot hal i (.ref a) (by rw [tidy_get]; exact hs)
-          refine go rfl h (v := v) (.proj (by rw [hy, h7]) h8 h9) ?_ fun _ => hc.1.1
-          refine .proj (c := { d with count := if d.count = 0 then 0 else d.count + dueAt α s.due b }) (by rw [hy, h7]) ?_ h9
-          rw [hr.due]; exact raise_some h8
+          exact fld hs (Option.some.inj h) hc.1
+        · cases h
+      · rename_i hs
+        split at h
+        · rename_i hc
+          simp only [Bool.and_eq_true] at hc
+          exact fld hs (Option.some.inj h) hc.1
         · cases h
       · cases h
     · cases h
@@ -334,74 +343,111 @@ theorem oldLet (hr : RelX P s H H' e e') {c : Both} (hsig : ∀ f σ, findSig f 
         refine go rfl h (v := .imm 0) e1 ?_ (by simp [isPtr])
         have h2 : H a = some { d with count := 1 } := by rw [hr.due, raise_some hd, hz]; simp [h1]
         have := Eval.isShared (P := P) (e := e) (x := y) (by rw [hy, ha]) h2; exact this
-      · cases h
+      · split at h
+        · rename_i hc
+          simp only [Bool.and_eq_true, List.any_eq_true, beq_iff_eq, bne_iff_ne, ne_eq] at hc
+          obtain ⟨⟨⟨⟨r', n⟩, hm, e1, hn⟩, hal⟩, hob⟩ := hc
+          simp only at e1 hn; subst e1
+          cases h
+          obtain ⟨hrl, hy⟩ := hr.sat.env y _ hl
+          obtain ⟨a, ha⟩ := isObject_ok hr.sat (alive_sound hal) hob
+          have hlv := (hr.dueOk r' n hm).2 hn a ha
+          obtain ⟨d, hd⟩ := Option.ne_none_iff_exists'.1 hlv
+          have hge : n ≤ dueAt α s.due a := dueAt_ge hm ha
+          refine ⟨H, upd e x (.imm 1), ⟨Hv, F, top, W, α, ?_, ?_, ?_, hr.due, ?_, hr.waits, ?_⟩, .of fun m r hrun => ⟨m, Nat.le_refl _, .bind (v := .imm 1) ?_ (by simp [isPtr]) hrun⟩⟩
+          · exact bind_env hr.sat (w := .imm (some 1)) (v := .imm 1) rfl
+          · exact hr.quiet
+          · exact (hr.names.old (x := x) (v := .imm 1)).sub (by simp [Two.bindOld]) fun _ h => h
+          · simpa [Two.bindOld] using hr.dueOk
+          · simpa [Two.bindOld] using hr.opened
+          · have h2 : H a = some { d with count := if d.count = 0 then 0 else d.count + dueAt α s.due a } := by rw [hr.due]; exact raise_some hd
+            have := Eval.isShared (P := P) (e := e) (x := y) (by rw [hy, ha]) h2
+            simp only at this
+            rw [ite_eq_right (by split <;> omega)] at this; exact this
+        · cases h
     · cases h
   · rename_i k
     split at h
+    · cases h
     · simp only [Option.some.injEq] at h
       exact go rfl h (v := .imm k) .num .num (by simp [isPtr])
+  · rename_i y
+    split at h
+    · rename_i hn; exact go2 hn (Option.some.inj h) fun n h1 => .small h1
     · cases h
+  · rename_i y
+    split at h
+    · rename_i hn; exact go2 hn (Option.some.inj h) fun n h1 => .scalarImm h1
+    · cases h
+  · cases h
+
+/-- The old code jumps. -/
+theorem oldJump (hr : RelX P s H H' e e') {c : Both} {js u j ys s1 is1 t1}
+    (h : oldOnly c s js u [] (.jmp j ys) = some (.ok (s1, is1, t1))) :
+    ∃ b, c.olds.find? (·.j == j) = some b ∧ b.params.length = ys.length ∧ is1 = b.body.is ∧ t1 = b.body.tm ∧
+      RelX P s1 H H' (bindAll e b.params (ys.map e.arg)) e' := by
+  obtain ⟨Hv, F, top, W, α, hr⟩ := hr
+  simp only [oldOnly, Option.some.injEq] at h
+  split at h
+  · rename_i b hb
+    obtain ⟨ws, h1, h⟩ := bind_ok h
+    split at h
+    · cases h
+    · rename_i hl
+      split at h
+      · cases h
+      · rename_i hnd
+        cases h
+        have hnd : (b.params.map (·.x)).Nodup := by simpa using hnd
+        have hws := args_ok hr.sat h1
+        have hlen : b.params.length = ys.length := by
+          have := hws.length; simp at this; omega
+        refine ⟨b, hb, hlen, rfl, rfl, Hv, F, top, W, α, ?_⟩
+        have hol : (bindParams s.p b.params ws).objs = s.p.objs := bindParams_len
+        have hg : ∀ r, (bindParams s.p b.params ws).get r = s.p.get r := fun r => by simp only [St.get, hol]
+        refine ⟨bindParams_ok hr.sat hws, ?_, ?_, hr.due, by rw [hol]; exact hr.dueOk, hr.waits, fun r i hm => by rw [hg]; exact hr.opened r i hm⟩
+        · intro r hr1 r2; rw [hg] at hr1 ⊢; exact hr.quiet r hr1 r2
+        · intro k u hm
+          rcases List.mem_append.1 hm with hm | hm
+          · simp only [List.mem_flatten, List.mem_map, Prod.exists] at hm
+            obtain ⟨l, ⟨p, y, hpy, hl1⟩, hm⟩ := hm
+            subst hl1
+            split at hm
+            · rename_i z
+              simp only [List.mem_filterMap, Prod.exists] at hm
+              obtain ⟨k', u', hm1, hm2⟩ := hm
+              split at hm2
+              · rename_i hk
+                cases hm2
+                simp only [Bool.and_eq_true, beq_iff_eq] at hk
+                obtain ⟨h5, _⟩ := hr.names k' u hm1
+                refine ⟨?_, fun _ h => (by cases h)⟩
+                rw [h5, hk.1]
+                have : (p, e.arg (.var z)) ∈ b.params.zip (ys.map e.arg) := by
+                  rw [List.zip_map_right]; exact List.mem_map.2 ⟨(p, .var z), hpy, rfl⟩
+                exact (bindAll_mem hnd this).symm
+              · cases hm2
+            · cases hm
+          · simp only [List.mem_filter, Bool.not_eq_true', List.any_eq_false, beq_iff_eq] at hm
+            obtain ⟨h5, h6⟩ := hr.names k u hm.1
+            refine ⟨?_, by rw [hol]; exact h6⟩
+            rw [h5]
+            cases k with
+            | old y => exact (bindAll_not fun p hp e1 => hm.2 p hp (by rw [e1])).symm
+            | _ => rfl
   · cases h
 
 theorem oldEnd (hr : RelX P s H H' e e') {c : Both} {g : Fn} (hc : c.olds = blocksB g.body) {js u t s1 is1 t1}
     (h : oldOnly c s js u [] t = some (.ok (s1, is1, t1))) :
     ∃ H1 e1, RelX P s1 H1 H' e1 e' ∧ Leads P g H e [] t H1 e1 is1 t1 := by
-  obtain ⟨Hv, F, top, W, α, hr⟩ := hr
   cases t with
   | ret a => simp [oldOnly] at h
   | unreachable => simp [oldOnly] at h
   | jmp j ys =>
-    simp only [oldOnly, Option.some.injEq] at h
-    split at h
-    · rename_i b hb
-      obtain ⟨ws, h1, h⟩ := bind_ok h
-      split at h
-      · cases h
-      · rename_i hl
-        split at h
-        · cases h
-        · rename_i hnd
-          cases h
-          have hnd : (b.params.map (·.x)).Nodup := by simpa using hnd
-          have hws := args_ok hr.sat h1
-          have hlen : b.params.length = ys.length := by
-            have := hws.length; simp at this; omega
-          refine ⟨H, bindAll e b.params (ys.map e.arg), ⟨Hv, F, top, W, α, ?_⟩, .of fun m r hrun =>
-            ⟨m + 1, Nat.le_succ _, .jmp (by rw [← hc]; exact hb) hlen hrun⟩⟩
-          have hol : (bindParams s.p b.params ws).objs = s.p.objs := bindParams_len
-          have hg : ∀ r, (bindParams s.p b.params ws).get r = s.p.get r := fun r => by simp only [St.get, hol]
-          refine ⟨bindParams_ok hr.sat hws, ?_, ?_, hr.due, by rw [hol]; exact hr.dueOk, hr.waits, fun r i hm => by rw [hg]; exact hr.opened r i hm⟩
-          · intro r hr1 r2; rw [hg] at hr1 ⊢; exact hr.quiet r hr1 r2
-          · intro k u hm
-            rcases List.mem_append.1 hm with hm | hm
-            · simp only [List.mem_flatten, List.mem_map, Prod.exists] at hm
-              obtain ⟨l, ⟨p, y, hpy, hl1⟩, hm⟩ := hm
-              subst hl1
-              split at hm
-              · rename_i z
-                simp only [List.mem_filterMap, Prod.exists] at hm
-                obtain ⟨k', u', hm1, hm2⟩ := hm
-                split at hm2
-                · rename_i hk
-                  cases hm2
-                  simp only [Bool.and_eq_true, beq_iff_eq] at hk
-                  obtain ⟨h5, _⟩ := hr.names k' u hm1
-                  refine ⟨?_, fun _ h => (by cases h)⟩
-                  rw [h5, hk.1]
-                  have : (p, e.arg (.var z)) ∈ b.params.zip (ys.map e.arg) := by
-                    rw [List.zip_map_right]; exact List.mem_map.2 ⟨(p, .var z), hpy, rfl⟩
-                  exact (bindAll_mem hnd this).symm
-                · cases hm2
-              · cases hm
-            · simp only [List.mem_filter, Bool.not_eq_true', List.any_eq_false, beq_iff_eq] at hm
-              obtain ⟨h5, h6⟩ := hr.names k u hm.1
-              refine ⟨?_, by rw [hol]; exact h6⟩
-              rw [h5]
-              cases k with
-              | old y => exact (bindAll_not fun p hp e1 => hm.2 p hp (by rw [e1])).symm
-              | _ => rfl
-    · cases h
+    obtain ⟨b, hb, hlen, rfl, rfl, h1⟩ := oldJump hr h
+    exact ⟨H, _, h1, .of fun m r hrun => ⟨m + 1, Nat.le_succ _, .jmp (by rw [← hc]; exact hb) hlen hrun⟩⟩
   | case x as =>
+    obtain ⟨Hv, F, top, W, α, hr⟩ := hr
     simp only [oldOnly] at h
     split at h
     · cases h
