@@ -200,17 +200,15 @@ impl Collect<'_, '_> {
             }
             CodeView::Sset { k, .. } | CodeView::Uset { k, .. } => self.collect_code(k),
             CodeView::Return { .. } | CodeView::Jmp { .. } | CodeView::Unreach { .. } => Ok(()),
-            _ => crate::core::rt::monad_env::panic_throw_default(
-                slean_init::system::init::util::mk_panic_message_with_decl(
-                    &lean_obj::LString::new("Lean.Compiler.LCNF.ExplicitRC"),
-                    &lean_obj::LString::new(
-                        "_private.Lean.Compiler.LCNF.ExplicitRC.0.Lean.Compiler.LCNF.CollectDerivedValInfo.collectCode",
-                    ),
-                    Nat::small(150),
-                    Nat::small(59),
-                    &lean_obj::LString::new("unreachable code has been reached"),
-                ),
-            ),
+            _ => {
+                crate::compiler::unreachable_unit(
+                    "_private.Lean.Compiler.LCNF.ExplicitRC.0.Lean.Compiler.LCNF.CollectDerivedValInfo.collectCode",
+                    "Lean.Compiler.LCNF.ExplicitRC",
+                    150,
+                    59,
+                );
+                Ok(())
+            }
         }
     }
 }
