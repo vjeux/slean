@@ -504,11 +504,22 @@ pub struct Wrong {
 
 /// The files whose time is known to be wrong, each with what it took when that was written down and why: they don't make the check
 /// red, but another one that's wrong does, and so does one of these that isn't any more, until its line goes (spec 040 FR121).
-pub const KNOWN: &[(&str, &str)] = &[(
-    "tests/bench/sym/simp_1.lean",
-    "296 G instructions beyond its imports, the reference's 21 (Dec 24, 2026): long tuples, compared again at each of their steps, as in \
-     1.12.0 (spec 014 FR88); comes back with a proof",
-)];
+pub const KNOWN: &[(&str, &str)] = &[
+    (
+        "tests/bench/sym/simp_1.lean",
+        "296 G instructions beyond its imports, the reference's 21 (Dec 24, 2026): long tuples, compared again at each of their steps, as in \
+         1.12.0 (spec 014 FR88); comes back with a proof",
+    ),
+    (
+        "tests/elab_bench/bv_epr_tptp_msc015-1-010.lean",
+        "44.8 s, the reference's 18.9 (Dec 25, 2026): `bv_decide +epr` finds the instances of a quantifier; slean 1.12.0 40.2 s",
+    ),
+    (
+        "tests/elab_bench/matcherInferTypeCache.lean",
+        "0.95 s beyond its imports, the reference's 0.24 (Dec 25, 2026), and it grows as the file does; slean 1.12.0 0.17 s. What came \
+         between is looked for on its own",
+    ),
+];
 
 /// What `wrong` says once the files of [`KNOWN`] are taken out: what's wrong besides them, and the known ones that were measured and
 /// aren't wrong any more (`measured`: the ids that have a time).
