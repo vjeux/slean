@@ -2374,9 +2374,8 @@ fn try_auto_congr_theorem<C: SimpHost>(
                 args_new.push(a);
             }
             CongrArgKind::SubsingletonInst => args_new.push(a),
-            CongrArgKind::HEq | CongrArgKind::FixedNoParam => {
-                unreachable!("no kind of a congruence theorem of simp's")
-            }
+            // (A program can put such a theorem into the cache.)
+            CongrArgKind::HEq | CongrArgKind::FixedNoParam => C::report_panic(NO_KIND_TO_VISIT),
             CongrArgKind::Eq => {
                 let r = simp(chk, s, a)?;
                 if r.proof.is_some() {
@@ -2396,29 +2395,19 @@ fn try_auto_congr_theorem<C: SimpHost>(
     if !has_proof && !has_cast {
         return Ok(Some(Res::of(chk.st.mk_apps(f, &args_new))));
     }
-    let body = |chk: &Checker<'_, C>, t: ExprId| -> R<ExprId> {
-        match chk.st.expr_view(t) {
-            ExprView::Pi(_, _, b, _) => Ok(b),
-            _ => decline("simp: a congruence theorem's type"),
-        }
-    };
     let mut proof = proof0;
     let mut subst: Vec<ExprId> = Vec::new();
     let mut j = 0;
     for ((&a, &a_new), &k) in args.iter().zip(&args_new).zip(kinds) {
         proof = chk.st.mk_app(proof, a);
-        ty = body(chk, ty)?;
+        ty = binding_body(chk, ty);
         match k {
             CongrArgKind::Fixed => subst.push(a_new),
-            CongrArgKind::HEq | CongrArgKind::FixedNoParam => {
-                unreachable!("no kind of a congruence theorem of simp's")
-            }
+            CongrArgKind::HEq | CongrArgKind::FixedNoParam => C::report_panic(NO_KIND_TO_PROVE),
             CongrArgKind::Cast => subst.push(a),
             CongrArgKind::SubsingletonInst => {
                 subst.push(a);
-                let ExprView::Pi(_, d, _, _) = chk.st.expr_view(ty) else {
-                    return decline("simp: a congruence theorem's type");
-                };
+                let d = binding_domain(chk, ty);
                 let cls_new = chk.instantiate_rev(d, &subst);
                 let at = crate::infer::infer_type(chk, a)?;
                 let inst_new = if crate::defeq::is_def_eq(chk, at, cls_new)? {
@@ -2437,24 +2426,29 @@ fn try_auto_congr_theorem<C: SimpHost>(
                 };
                 proof = chk.st.mk_app(proof, inst_new);
                 subst.push(inst_new);
-                ty = body(chk, ty)?;
+                ty = binding_body(chk, ty);
             }
             CongrArgKind::Eq => {
                 subst.push(a);
-                let r = arg_results[j];
+                // (Under `ground` an instance that has an equation has no result of its own.)
+                let r = match arg_results.get(j) {
+                    Some(&r) => r,
+                    None => Res::of(C::out_of_bounds(chk)),
+                };
                 j += 1;
                 let ap = get_proof_prime(chk, a, r)?;
                 proof = chk.st.mk_apps(proof, &[r.expr, ap]);
                 subst.push(r.expr);
                 subst.push(ap);
-                let t1 = body(chk, ty)?;
-                ty = body(chk, t1)?;
+                let t1 = binding_body(chk, ty);
+                ty = binding_body(chk, t1);
             }
         }
     }
     let t = chk.instantiate_rev(ty, &subst);
     let Some((_, _, rhs)) = eq_q(chk, t) else {
-        return crate::error::panics(chk, NO_EQUATION);
+        C::report_panic(NO_EQUATION);
+        return Ok(None);
     };
     let rhs = if has_cast {
         remove_unnecessary_casts(chk, rhs)
@@ -2955,14 +2949,17 @@ pub fn simp_match_discrs<C: SimpHost>(
     Ok(Some(r))
 }
 
-/// `tryAutoCongrTheorem?`'s `unreachable!`, for a congruence theorem of `mkCongrSimpCore?`'s that states no equation.
+/// `tryAutoCongrTheorem?`'s `unreachable!`s: a kind of argument that `mkCongrSimpCore?` never gives, where the arguments are
+/// simplified and where the proof is made, and a congruence theorem that states no equation. Lean goes on after each.
+const NO_KIND_TO_VISIT: &str = "PANIC at Lean.Meta.Simp.tryAutoCongrTheorem? Lean.Meta.Tactic.Simp.Types:843:11: unreachable code has been reached";
+const NO_KIND_TO_PROVE: &str = "PANIC at Lean.Meta.Simp.tryAutoCongrTheorem? Lean.Meta.Tactic.Simp.Types:910:11: unreachable code has been reached";
 const NO_EQUATION: &str = "PANIC at Lean.Meta.Simp.tryAutoCongrTheorem? Lean.Meta.Tactic.Simp.Types:911:61: unreachable code has been reached";
 
 /// `e.appFn!`, and what Lean goes on with after its panic where `e` is no application.
 fn app_fn<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> ExprId {
     match chk.st.expr_view(e) {
         ExprView::App(f, _) => f,
-        _ => C::app_panic(chk, crate::AppPart::Fn),
+        _ => C::part_panic(chk, crate::Part::Fn),
     }
 }
 
@@ -2970,7 +2967,23 @@ fn app_fn<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> ExprId {
 fn app_arg<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> ExprId {
     match chk.st.expr_view(e) {
         ExprView::App(_, a) => a,
-        _ => C::app_panic(chk, crate::AppPart::Arg),
+        _ => C::part_panic(chk, crate::Part::Arg),
+    }
+}
+
+/// `e.bindingDomain!`, as [`app_fn`].
+fn binding_domain<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> ExprId {
+    match chk.st.expr_view(e) {
+        ExprView::Pi(_, d, _, _) | ExprView::Lam(_, d, _, _) => d,
+        _ => C::part_panic(chk, crate::Part::Domain),
+    }
+}
+
+/// `e.bindingBody!`, as [`app_fn`].
+fn binding_body<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> ExprId {
+    match chk.st.expr_view(e) {
+        ExprView::Pi(_, _, b, _) | ExprView::Lam(_, _, b, _) => b,
+        _ => C::part_panic(chk, crate::Part::Body),
     }
 }
 

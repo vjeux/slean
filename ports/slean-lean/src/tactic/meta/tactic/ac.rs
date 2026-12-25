@@ -435,7 +435,14 @@ pub fn build_norm_proof(
     let is_eq = args.len() == 3
         && matches!(ty.get_app_fn().view(), ExprView::Const { decl_name, .. } if *decl_name == names::simple("Eq"));
     if !is_eq {
-        panic!("unexpected proof type");
+        return crate::meta::imports::panic_meta(
+            m,
+            "Lean.Meta.AC.buildNormProof",
+            "Lean.Meta.Tactic.AC.Main",
+            132,
+            52,
+            "unexpected proof type",
+        );
     }
     Ok((proof, args[2].clone()))
 }
