@@ -32,7 +32,6 @@ names! {
     K_APPLY = ["Lean", "Parser", "Tactic", "apply"];
     K_EXACT = ["Lean", "Parser", "Tactic", "exact"];
     K_CONSTRUCTOR = ["Lean", "Parser", "Tactic", "constructor"];
-    K_OPT_CONFIG = ["Lean", "Parser", "Tactic", "optConfig"];
     K_FIRST = ["Lean", "Parser", "Tactic", "first"];
     K_TACTIC_SEQ = ["Lean", "Parser", "Tactic", "tacticSeq"];
     K_TACTIC_SEQ1_INDENTED = ["Lean", "Parser", "Tactic", "tacticSeq1Indented"];
@@ -195,13 +194,7 @@ pub fn mk_nonempty_instance(t: &mut TermM<'_>, decl_name: &Name) -> MetaResult<S
                     vec![q.node(
                         &K_TACTIC_SEQ1_INDENTED,
                         vec![q.null(vec![
-                            q.node(
-                                &K_CONSTRUCTOR,
-                                vec![
-                                    q.atom("constructor"),
-                                    q.node(&K_OPT_CONFIG, vec![q.null(vec![])]),
-                                ],
-                            ),
+                            q.node(&K_CONSTRUCTOR, vec![q.atom("constructor")]),
                             q.atom(";"),
                             q.node(&K_FIRST, vec![q.atom("first"), q.null(alts)]),
                         ])],
