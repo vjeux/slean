@@ -79,7 +79,7 @@ pub fn raw0_expand_go(
     // (A subtype is represented by its value.)
     let out = raw::expand_go(
         |k| hash_by(hash.as_obj(), k),
-        i.to_small().unwrap_or(usize::MAX),
+        i.cut().min(source.len()),
         LArray::from_obj(source.into_obj()),
         LArray::from_obj(target.into_obj()),
     );

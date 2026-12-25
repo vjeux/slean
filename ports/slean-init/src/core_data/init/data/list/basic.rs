@@ -57,8 +57,10 @@ pub fn list_is_empty(l: &List<Obj>) -> bool {
 /// `List.range.loop n acc`: `[0, …, n-1]` before `acc`.
 #[lean_obj::lean_export("List.range.loop")]
 pub fn list_range_loop(n: Nat, acc: List<Nat>) -> List<Nat> {
-    // (no memory holds a list as long as a number past the small ones)
-    let n = n.to_small().unwrap_or(usize::MAX >> 1);
+    let Some(n) = n.to_small() else {
+        // (no memory holds a list as long as a number past the small ones)
+        slean_rt::object::lean_internal_panic_out_of_memory()
+    };
     (0..n)
         .rev()
         .fold(acc, |acc, i| List::cons(Nat::small(i), acc))

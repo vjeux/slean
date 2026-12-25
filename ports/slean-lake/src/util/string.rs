@@ -4,44 +4,48 @@
 #![forbid(unsafe_code)]
 
 use lean_obj::{LString, Nat};
+use slean_init::core_data::init::data::string::defs::push_n;
 
 /// What a loop over `s` by `get'` and `next'` reads from the byte `at` on, which may be inside a character: where the next one
 /// starts, and what is read before it. Each byte that is inside one is the default character, `A`, and the next place is a byte on.
-pub(crate) fn from_a_place(s: &str, at: usize) -> (usize, String) {
+pub(crate) fn from_a_place(s: &str, at: &Nat) -> (usize, String) {
+    let at = at.cut().min(s.len());
     let start = (at..s.len()).find(|&i| s.is_char_boundary(i));
-    let start = start.unwrap_or(s.len()).max(at);
+    let start = start.unwrap_or(s.len());
     (start, "A".repeat(start - at))
 }
 
-/// `len - s.lengthAssumingAscii`: `lengthAssumingAscii` is the byte size, and the subtraction
-/// truncates. A `len` too big for a `u64` asks for more padding than memory holds, as in Lean.
-fn pad_count(s: &str, len: &Nat) -> usize {
-    let len = len.to_u64().unwrap_or(u64::MAX);
-    usize::try_from(len)
-        .unwrap_or(usize::MAX)
-        .saturating_sub(s.len())
+/// `"".pushn c (len - s.lengthAssumingAscii)`: `lengthAssumingAscii` is the byte size.
+fn padding(s: &str, c: char, len: &Nat) -> String {
+    let mut out = String::new();
+    push_n(&mut out, c, &len.sub(&Nat::small(s.len())));
+    out
 }
 
 /// `Lake.lpadAscii s c len := "".pushn c (len - s.lengthAssumingAscii) ++ s`.
 #[lean_obj::lean_export("Lake.lpadAscii", boxed)]
 pub fn lpad_ascii(s: &LString, c: char, len: &Nat) -> LString {
     let s = s.as_str();
-    let mut out: String = std::iter::repeat_n(c, pad_count(s, len)).collect();
-    out.push_str(s);
-    LString::new(&out)
+    LString::new(&(padding(s, c, len) + s))
 }
 
 /// `Lake.rpadAscii s c len := s.pushn c (len - s.lengthAssumingAscii)`.
 #[lean_obj::lean_export("Lake.rpadAscii", boxed)]
 pub fn rpad_ascii(s: LString, c: char, len: &Nat) -> LString {
-    let pad: String = std::iter::repeat_n(c, pad_count(s.as_str(), len)).collect();
+    let pad = padding(s.as_str(), c, len);
     s.append(&pad)
 }
 
-/// `Lake.zpad n len := lpadAscii (toString n) '0' len`.
+/// `Lake.zpad n len := lpadAscii (toString n) '0' len`: the digits of `n`, with zeros in front.
 #[lean_obj::lean_export("Lake.zpad", boxed)]
 pub fn zpad(n: Nat, len: &Nat) -> LString {
-    lpad_ascii(&LString::new(&n.to_string()), '0', len)
+    LString::new(&digits(&n, len))
+}
+
+/// [`zpad`] as a `String`.
+pub(crate) fn digits(n: &Nat, len: &Nat) -> String {
+    let n = n.to_string();
+    padding(&n, '0', len) + &n
 }
 
 /// `isHex`, with Lake's branches as written: a byte up to `'9'` must be a digit, one up to `'f'`

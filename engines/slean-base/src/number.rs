@@ -83,6 +83,11 @@ impl Natural {
         self.0 == Word(0)
     }
 
+    /// The number for what only compares it with counts of what is in memory.
+    pub fn cut(&self) -> Cut {
+        Cut::new(self.to_u64().map(|n| n as usize))
+    }
+
     /// The number, where it is below `2^64`.
     pub fn to_u64(&self) -> Option<u64> {
         match self.0 {
@@ -335,6 +340,124 @@ impl Shr<usize> for &Natural {
     }
 }
 
+/// A number of Lean's that's only compared with counts of what is in memory: an index, an end, how many to take, how
+/// often to go on. One that a word doesn't hold is past every count, and all of those are alike.
+///
+/// So the number plus, times or minus a count is one of these again, and a count minus one is a count. Nothing else is right
+/// with a number that's cut, and there is nothing else: two of these can't be compared, and none is given back to Lean.
+/// There, two numbers would be one, and `native_decide` proves `False` with that (spec 002 FR35).
+///
+/// ```
+/// # use slean_base::number::Cut;
+/// let n = Cut::new(None);
+/// assert!(n + 1 > 7 && n.of(&["a", "b"]).is_none());
+/// ```
+/// ```compile_fail,E0277
+/// # use slean_base::number::Cut;
+/// let n = Cut::new(None);
+/// assert!(n + 1 > n);
+/// ```
+/// ```compile_fail,E0308
+/// # use slean_base::number::Cut;
+/// let n: usize = Cut::new(None);
+/// ```
+#[derive(Clone, Copy, Debug)]
+pub struct Cut(usize);
+
+impl Cut {
+    /// The number, `None` for one that's past every count.
+    #[inline]
+    pub fn new(n: Option<usize>) -> Cut {
+        Cut(n.unwrap_or(usize::MAX))
+    }
+
+    /// The one of `all` at this index.
+    #[inline]
+    pub fn of<T>(self, all: &[T]) -> Option<&T> {
+        all.get(self.0)
+    }
+
+    /// The smaller one of the number and a count: a count.
+    #[inline]
+    pub fn min(self, count: usize) -> usize {
+        self.0.min(count)
+    }
+
+    /// So many steps, for a loop that ends sooner by itself, or with the memory.
+    #[inline]
+    pub fn times(self) -> impl Iterator<Item = ()> {
+        core::iter::repeat_n((), self.0)
+    }
+
+    /// The one of `all` at this index.
+    #[inline]
+    pub fn nth<I: IntoIterator>(self, all: I) -> Option<I::Item> {
+        all.into_iter().nth(self.0)
+    }
+
+    /// `all` without the first so many.
+    #[inline]
+    pub fn skip<I: IntoIterator>(self, all: I) -> impl Iterator<Item = I::Item> {
+        all.into_iter().skip(self.0)
+    }
+
+    /// The first so many of `all`.
+    #[inline]
+    pub fn take<I: IntoIterator>(self, all: I) -> impl Iterator<Item = I::Item> {
+        all.into_iter().take(self.0)
+    }
+}
+
+impl From<usize> for Cut {
+    #[inline]
+    fn from(count: usize) -> Cut {
+        Cut(count)
+    }
+}
+
+impl Add<usize> for Cut {
+    type Output = Cut;
+    #[inline]
+    fn add(self, count: usize) -> Cut {
+        Cut(self.0.saturating_add(count))
+    }
+}
+
+/// Lean's difference: 0 where the count is the larger one.
+impl Sub<usize> for Cut {
+    type Output = Cut;
+    #[inline]
+    fn sub(self, count: usize) -> Cut {
+        match self.0 {
+            usize::MAX => self,
+            n => Cut(n.saturating_sub(count)),
+        }
+    }
+}
+
+/// Lean's difference: 0 where the number is the larger one.
+impl Sub<Cut> for usize {
+    type Output = usize;
+    #[inline]
+    fn sub(self, n: Cut) -> usize {
+        self.saturating_sub(n.0)
+    }
+}
+
+impl PartialEq<usize> for Cut {
+    #[inline]
+    fn eq(&self, count: &usize) -> bool {
+        self.0 == *count
+    }
+}
+
+impl PartialOrd<usize> for Cut {
+    #[inline]
+    fn partial_cmp(&self, count: &usize) -> Option<Ordering> {
+        self.0.partial_cmp(count)
+    }
+}
+
 /// An integer: a natural number, or one below zero.
 #[derive(Clone, PartialEq, Eq, Hash)]
 pub struct Integer {
@@ -490,6 +613,50 @@ impl fmt::Debug for Integer {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// spec 002 FR35: a [`Cut`] answers as the number itself does, for every number and every count: compared with one, with
+    /// one added or taken away, as an index and as how many to take. A number that a word doesn't hold is past every count, also
+    /// after the largest count is taken from it.
+    #[test]
+    fn a_cut_number_is_past_every_count() {
+        let counts = [0, 1, 2, 3, 1000, isize::MAX as usize];
+        let all = ["a", "b", "c"];
+        let mut words = vec![0, 1, 2, 3, 4, 1000, u128::from(u64::MAX) >> 2];
+        words.extend([
+            1 << 63,
+            u128::from(u64::MAX) - 1,
+            1 << 64,
+            (1 << 64) + 1,
+            1 << 70,
+        ]);
+        for n in words {
+            let cut = natural(n).cut();
+            for count in counts {
+                let k = count as u128;
+                assert_eq!(cut.partial_cmp(&count), Some(n.cmp(&k)), "{n} {count}");
+                assert_eq!(cut == count, n == k);
+                assert_eq!(cut.min(count) as u128, n.min(k));
+                assert_eq!((count - cut) as u128, k.saturating_sub(n));
+                for other in counts {
+                    let o = other as u128;
+                    let more = (cut + count).partial_cmp(&other);
+                    assert_eq!(more, Some((n + k).cmp(&o)), "{n} + {count}, {other}");
+                    let less = (cut - count).partial_cmp(&other);
+                    assert_eq!(
+                        less,
+                        Some(n.saturating_sub(k).cmp(&o)),
+                        "{n} - {count}, {other}"
+                    );
+                }
+            }
+            let at = usize::try_from(n).unwrap_or(usize::MAX);
+            assert_eq!(cut.of(&all), all.get(at));
+            assert_eq!(cut.nth(all), all.get(at).copied());
+            assert!(cut.take(all).eq(all.into_iter().take(at)));
+            assert!(cut.skip(all).eq(all.into_iter().skip(at)));
+            assert_eq!(cut.times().take(5).count(), at.min(5));
+        }
+    }
 
     /// Numbers at and around the ends of a word and of two.
     fn edges() -> Vec<u128> {

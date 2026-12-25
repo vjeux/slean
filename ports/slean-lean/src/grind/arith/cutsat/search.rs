@@ -1198,8 +1198,8 @@ pub fn trace_active_cnstrs(g: &mut GoalM<'_>) -> Res<()> {
         return Ok(());
     }
     let s = get(g)?;
-    let n = PersistentArrayExt::size(vars(&s)).saturating_usize();
-    for x in 0..n {
+    let n = PersistentArrayExt::size(vars(&s)).cut();
+    for (x, ()) in n.times().enumerate() {
         let xn = Nat::small(x);
         if eliminated(g, &xn)? {
             continue;

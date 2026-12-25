@@ -1306,7 +1306,7 @@ impl RangeShift {
             let mut later = later.ok_or(LOST)?;
             later.sort_by_key(|e| e.0);
             views.push(RangeView {
-                base_size: base.size().saturating_usize(),
+                base_size: base.size().to_small().ok_or(LOST)?,
                 later: later.into_iter().map(|(_, k, x)| (k, x)).collect(),
                 prefixes: vec![base],
             });

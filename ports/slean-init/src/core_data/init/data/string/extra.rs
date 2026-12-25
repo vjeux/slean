@@ -2,6 +2,7 @@
 //! (spec 002 FR29).
 
 use lean_obj::{LString, Nat};
+use slean_base::number::Cut;
 
 /// `String.crlfToLf text`: every `\r\n` made `\n`; `text` itself when it has none.
 #[lean_obj::lean_export("String.crlfToLf", boxed)]
@@ -54,10 +55,10 @@ fn find_leading_spaces_size(s: &str) -> usize {
 }
 
 /// `removeNumLeadingSpaces n s`: up to `n` spaces and tabs removed at the start of each line.
-fn remove_num_leading_spaces(n: usize, s: &LString) -> LString {
+fn remove_num_leading_spaces(n: Cut, s: &LString) -> LString {
     let mut out = Vec::with_capacity(s.as_bytes().len());
     for line in s.as_bytes().split_inclusive(|&b| b == b'\n') {
-        let spaces = line.iter().take(n).take_while(|b| b" \t".contains(b));
+        let spaces = n.take(line).take_while(|b| b" \t".contains(b));
         out.extend_from_slice(&line[spaces.count()..]);
     }
     LString::from_bytes(&out)
@@ -71,7 +72,7 @@ pub fn string_remove_leading_spaces(s: LString) -> LString {
     if n == 0 {
         s
     } else {
-        remove_num_leading_spaces(n, &s)
+        remove_num_leading_spaces(n.into(), &s)
     }
 }
 
@@ -87,6 +88,5 @@ pub fn string_find_leading_spaces_size(s: LString) -> Nat {
     boxed
 )]
 pub fn string_remove_num_leading_spaces(n: Nat, s: &LString) -> LString {
-    let n = n.to_u64().map_or(usize::MAX, |n| n as usize);
-    remove_num_leading_spaces(n, s)
+    remove_num_leading_spaces(n.cut(), s)
 }

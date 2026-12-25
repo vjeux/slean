@@ -320,17 +320,12 @@ fn blame_decide_reduction_failure(m: &mut MetaM<'_>, inst: Expr) -> MetaResult<E
             let env = crate::core::rt::core_m::CoreOps::env(m.inner());
             if let Some(info) = crate::meta::imports::get_matcher_info_q(&env, c) {
                 use crate::meta_match::match_::matcher_info;
-                if inst.get_app_num_args() == matcher_info::arity(&info) {
+                if matcher_info::arity(&info) == inst.get_app_num_args() {
+                    // (the discriminants come before the alternatives, so that the arguments have them all)
                     let args = inst.get_app_args();
-                    let first = matcher_info::get_first_discr_pos(&info);
-                    for i in first..matcher_info::get_first_alt_pos(&info) {
-                        let inst1 = match args.get(i) {
-                            Some(e) => e.clone(),
-                            None => {
-                                calls::lean_panic("Error: index out of bounds");
-                                calls::default_expr()
-                            }
-                        };
+                    let first = matcher_info::get_first_discr_pos(&info).min(args.len());
+                    let end = matcher_info::get_first_alt_pos(&info).min(args.len());
+                    for inst1 in args[first..end].iter().cloned() {
                         let ty = m.infer_type(inst1.clone())?;
                         let class = crate::meta::basic_misc::exports::is_class_q(m, ty)?;
                         if class.get().is_some_and(|c| *c == dname(name!("Decidable"))) {

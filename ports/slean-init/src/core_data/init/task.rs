@@ -4,7 +4,7 @@
 //! ported lambdas below, never Rust closures.
 
 use lean_obj::closure::Closure;
-use lean_obj::{Obj, Value as _};
+use lean_obj::{Nat, Obj, Value as _};
 use lean_types::containers::ListView;
 
 use lean_types::{List, ListApi};
@@ -21,8 +21,7 @@ lean_obj::import! {
 
 /// A task priority (`Task.Priority`, a `Nat`) as the runtime takes it.
 fn prio_u32(prio: &Obj) -> u32 {
-    prio.unbox()
-        .map_or(u32::MAX, |p| p.min(u32::MAX as usize) as u32)
+    Nat::cast_ref(prio).cut().min(u32::MAX as usize) as u32
 }
 
 /// `acc.reverse` as a list object.
