@@ -41,6 +41,9 @@ pub const USAGE: &str =
       --stock DIR names a stock release the core is compared with byte for byte (the manifest's
       core_compared_with). --platform P packs a toolchain that was built here for another platform
       (`xtask slean --platform P`, FR42). Never runs gh.
+  release xtask --platform P --out DIR
+      This program for another platform, in DIR, where `pack-training` and `build --platform` put it, too: it takes as long to compile
+      as an archive to pack, and can be there before (spec 035 FR42).
   release pack-training TOOLCHAIN --platform P --elab-tests DIR --out DIR [--jobs N]
       Packs an instrumented toolchain (`xtask slean --platform P --pgo-generate`) with Lean's tests/elab into
       DIR/train-P.tar.zst, and compiles this program for P beside it: what a machine of that platform trains it with
@@ -4600,6 +4603,14 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         "gate" => crate::release_gate::gate(&args),
         "elsewhere" => crate::elsewhere::run(&args),
         "every-platform" => crate::every_platform::run(&args),
+        "xtask" => {
+            let platform = args.value("platform").and_then(Platform::parse);
+            let platform = platform.ok_or("release xtask: --platform P")?;
+            let out = Path::new(args.value("out").ok_or("release xtask: --out DIR")?);
+            std::fs::create_dir_all(out).map_err(|e| format!("{}: {e}", out.display()))?;
+            crate::platform::make_for(platform.informal())?;
+            build_xtask(&util::repo_root(), out, platform).map(|_| ())
+        }
         "pack-training" => {
             let need = |flag: &str| {
                 args.value(flag)
