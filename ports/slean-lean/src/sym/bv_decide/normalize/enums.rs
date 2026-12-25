@@ -703,12 +703,6 @@ fn matcher_shape(
     use lean_types::lean::level::{Level, LevelApi};
     let match_const_info = crate::core::rt::monad_env::get_const_info(m, decl_name.clone())?;
     let level_param_names = crate::data::vocab::declaration::level_params(&match_const_info);
-    let u = Level::param(::lean_obj::retype(
-        slean_init::core_data::init::data::list::basic_aux::list_get_last_bang(
-            ::lean_obj::retype_ref(&inhabited_name()),
-            ::lean_obj::retype_ref(&level_param_names),
-        ),
-    ));
     let ty = crate::data::vocab::declaration::ci_type(&match_const_info);
     let discr_type = match ty.view() {
         ExprView::ForallE { binder_type, .. } => match binder_type.view() {
@@ -727,6 +721,13 @@ fn matcher_shape(
             UNREACHABLE,
         );
     };
+    // (compiled Lean asks for the last name where it's used: not of a matcher that isn't of this shape)
+    let u = Level::param(::lean_obj::retype(
+        slean_init::core_data::init::data::list::basic_aux::list_get_last_bang(
+            ::lean_obj::retype_ref(&inhabited_name()),
+            ::lean_obj::retype_ref(&level_param_names),
+        ),
+    ));
     Ok((level_param_names, u, discr_type))
 }
 
@@ -1173,16 +1174,15 @@ pub fn postprocess(m: &mut PreM<'_>, goal: &lean_types::lean::expr::MVarId) -> R
                     continue;
                 }
                 visited[slot] = Some(e.clone());
-                if is_enum_to_bit_vec_app(&e) {
+                if let Some((enum_type, val)) = enum_to_bit_vec_app(&e) {
                     if !checked.contains(&e) {
                         checked = checked.insert(e.clone());
                         // `processor e`
                         if !seen.contains(&h) {
-                            let (enum_type, val) = enum_to_bit_vec_arg(m, &e)?;
                             {
-                                if relevant_index.contains(&enum_type) {
-                                    let le = get_enum_to_bit_vec_le_for(meta(m), &enum_type)?;
-                                    let v = mk_app_m(meta(m), &le, vec![val])?;
+                                if relevant_index.contains(enum_type) {
+                                    let le = get_enum_to_bit_vec_le_for(meta(m), enum_type)?;
+                                    let v = mk_app_m(meta(m), &le, vec![val.clone()])?;
                                     let sym = m.inner_mut().inner_mut().inner_mut();
                                     let value = crate::sym::sym_m::share(sym, v)?;
                                     let ty =
@@ -1193,7 +1193,7 @@ pub fn postprocess(m: &mut PreM<'_>, goal: &lean_types::lean::expr::MVarId) -> R
                                             Name::anonymous(),
                                             ty,
                                             value,
-                                            HypSource::enum_domain(enum_type),
+                                            HypSource::enum_domain(enum_type.clone()),
                                         ),
                                     )?;
                                     seen.insert(h);
@@ -1239,43 +1239,20 @@ pub fn postprocess(m: &mut PreM<'_>, goal: &lean_types::lean::expr::MVarId) -> R
     })
 }
 
-/// `filter e`: `e` is `T.enumToBitVec _` without loose bound variables.
-fn is_enum_to_bit_vec_app(e: &Expr) -> bool {
-    let ExprView::App { r#fn, .. } = e.view() else {
-        return false;
+/// `filter e`: `e` is `T.enumToBitVec v` without loose bound variables; the enumeration `T`, and `v`.
+fn enum_to_bit_vec_app(e: &Expr) -> Option<(&Name, &Expr)> {
+    let ExprView::App { r#fn, arg } = e.view() else {
+        return None;
     };
     let ExprView::Const { decl_name, .. } = r#fn.view() else {
-        return false;
+        return None;
     };
-    let NameView::Str { str: s, .. } = decl_name.view() else {
-        return false;
+    let NameView::Str { pre, str: s } = decl_name.view() else {
+        return None;
     };
-    s.as_str() == ENUM_TO_BIT_VEC_SUFFIX && !crate::data::vocab::expr::has_loose_bvars(e)
-}
-
-/// `let .app (.const (.str enumType _) ..) val := e | unreachable!`.
-fn enum_to_bit_vec_arg(m: &mut PreM<'_>, e: &Expr) -> Res<(Name, Expr)> {
-    let parts = match e.view() {
-        ExprView::App { r#fn, arg } => match r#fn.view() {
-            ExprView::Const { decl_name, .. } => match decl_name.view() {
-                NameView::Str { pre, .. } => Some((pre.clone(), arg.clone())),
-                _ => None,
-            },
-            _ => None,
-        },
-        _ => None,
-    };
-    match parts {
-        Some(parts) => Ok(parts),
-        None => crate::meta::imports::panic_meta(
-            meta(m),
-            &format!("{PRIVATE}.enumsPass.postprocess"),
-            MODULE,
-            503,
-            58,
-            UNREACHABLE,
-        ),
-    }
+    let wanted =
+        s.as_str() == ENUM_TO_BIT_VEC_SUFFIX && !crate::data::vocab::expr::has_loose_bvars(e);
+    wanted.then_some((pre, arg))
 }
 
 /// `getConstInfoInduct constName`.
