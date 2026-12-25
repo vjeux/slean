@@ -56,6 +56,8 @@ mod registers;
 pub mod shim;
 mod small;
 mod stack_alloc;
+#[cfg(test)]
+mod written;
 pub(crate) use stack_alloc::fits_frame;
 
 /// What the compiler needs to know about the declarations it compiles and calls.
@@ -142,6 +144,10 @@ pub const JIT_RUNTIME_IMPORTS: &[&str] = &[
     "lean_inc_heartbeat",
     "lean_initialize",
     "lean_initialize_runtime_module",
+    "lean_int16_of_big_int",
+    "lean_int32_of_big_int",
+    "lean_int64_of_big_int",
+    "lean_int8_of_big_int",
     "lean_int_big_add",
     "lean_int_big_eq",
     "lean_int_big_le",
@@ -150,6 +156,7 @@ pub const JIT_RUNTIME_IMPORTS: &[&str] = &[
     "lean_int_big_neg",
     "lean_int_big_sub",
     "lean_internal_panic",
+    "lean_isize_of_big_int",
     "lean_mark_persistent",
     "lean_mk_string_unchecked",
     "lean_nat_big_add",

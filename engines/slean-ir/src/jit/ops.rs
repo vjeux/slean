@@ -17,7 +17,7 @@ use crate::c_fn::{ArrayOp, CFn, FloatOp, IntOp, MathOp, NatOp, ScalarsOp, String
 /// The machine code that runs in place of a C function, as `lean.h` defines that.
 pub(super) enum Code {
     Word(Word, WordOp),
-    Convert(ir::Type, ir::Type),
+    Convert(Word, Word),
     Float(FloatOp),
     Other(fn(&mut Translator<'_, '_>, &Args) -> ir::Value),
 }
@@ -46,12 +46,12 @@ impl Args<'_> {
     }
 }
 
-fn word(w: Word) -> ir::Type {
+pub(super) fn word(w: Word) -> ir::Type {
     match w {
-        Word::U8 => types::I8,
-        Word::U16 => types::I16,
-        Word::U32 => types::I32,
-        Word::U64 | Word::Usize => types::I64,
+        Word::U8 | Word::I8 => types::I8,
+        Word::U16 | Word::I16 => types::I16,
+        Word::U32 | Word::I32 => types::I32,
+        Word::U64 | Word::Usize | Word::I64 | Word::Isize => types::I64,
     }
 }
 
@@ -69,7 +69,9 @@ pub(crate) fn gives_a_bit(f: CFn) -> bool {
         CFn::Nat(op) => matches!(op, NatOp::DecEq | NatOp::DecLt | NatOp::DecLe),
         CFn::Int(op) => matches!(op, IntOp::DecEq | IntOp::DecLt | IntOp::DecLe),
         CFn::String(op) => op == StringOp::DecEq,
-        CFn::Convert(..) | CFn::Math(..) | CFn::Array(_) | CFn::Scalars(_) => false,
+        // (`OfBool` hands its operand on, which is for that one to say)
+        CFn::Convert(..) | CFn::OfBool(_) | CFn::MixHash => false,
+        CFn::Math(..) | CFn::Array(_) | CFn::Scalars(_) => false,
     }
 }
 
@@ -99,9 +101,11 @@ pub(super) fn tested(f: CFn) -> &'static [usize] {
 /// The machine code for `f`, if there is any.
 pub(super) fn code(f: CFn) -> Option<Code> {
     Some(Code::Other(match f {
-        CFn::Word(_, WordOp::Log2) => return None,
         CFn::Word(w, op) => return Some(Code::Word(w, op)),
-        CFn::Convert(from, to) => return Some(Code::Convert(word(from), word(to))),
+        CFn::Convert(from, to) => return Some(Code::Convert(from, to)),
+        // (a `Bool` is 0 or 1 in a byte)
+        CFn::OfBool(w) => return Some(Code::Convert(Word::U8, w)),
+        CFn::MixHash => |t, a| t.mix_hash(a[0], a[1]),
         CFn::Float(_, op) => return Some(Code::Float(op)),
         CFn::Math(_, MathOp::Abs) => |t, a| t.b.ins().fabs(a[0]),
         CFn::Math(_, MathOp::Sqrt) => |t, a| t.square_root(a[0]),
@@ -263,42 +267,128 @@ impl Translator<'_, '_> {
     /// The value of the C function that `code` stands for, applied to `args`.
     pub(super) fn run(&mut self, code: Code, args: &Args) -> ir::Value {
         match code {
-            Code::Word(w, op) => self.uint(w, op, args.values),
+            Code::Word(w, op) => self.word_op(w, op, args.values),
             Code::Convert(from, to) => self.convert(from, to, args[0]),
             Code::Float(op) => self.float(op, args.values),
             Code::Other(code) => code(self, args),
         }
     }
 
-    /// `lean_uint32_to_uint8`, ...
-    fn convert(&mut self, from: ir::Type, to: ir::Type, a: ir::Value) -> ir::Value {
+    /// `lean_uint32_to_uint8`, `lean_int8_to_int32`, ...: what a signed number says goes on into a wider one.
+    fn convert(&mut self, from: Word, to: Word, a: ir::Value) -> ir::Value {
+        let (signed, from, to) = (from.is_signed(), word(from), word(to));
         match to.bits().cmp(&from.bits()) {
             std::cmp::Ordering::Less => self.b.ins().ireduce(to, a),
+            std::cmp::Ordering::Greater if signed => self.b.ins().sextend(to, a),
             std::cmp::Ordering::Greater => self.b.ins().uextend(to, a),
             std::cmp::Ordering::Equal => a,
         }
     }
 
-    fn uint(&mut self, w: Word, op: WordOp, a: &[ir::Value]) -> ir::Value {
+    /// `lean_uint64_mix_hash`.
+    fn mix_hash(&mut self, h: ir::Value, k: ir::Value) -> ir::Value {
+        let m = self
+            .b
+            .ins()
+            .iconst(types::I64, 0xc6a4_a793_5bd1_e995_u64 as i64);
+        let k = self.b.ins().imul(k, m);
+        let high = self.b.ins().ushr_imm_u(k, 47);
+        let k = self.b.ins().bxor(k, high);
+        let k = self.b.ins().bxor(k, m);
+        let h = self.b.ins().bxor(h, k);
+        self.b.ins().imul(h, m)
+    }
+
+    /// `lean_uint8_div`, `lean_int8_mod`, ...: rounded towards 0. By 0 it is 0, or the number itself, and the least number by -1 is itself, or 0:
+    /// there the machine's division raises.
+    fn divide(&mut self, w: Word, op: WordOp, a: ir::Value, b: ir::Value) -> ir::Value {
+        let (ty, signed, div) = (word(w), w.is_signed(), matches!(op, WordOp::Div));
+        let machine = |t: &mut Self, b| match (signed, div) {
+            (true, true) => t.b.ins().sdiv(a, b),
+            (true, false) => t.b.ins().srem(a, b),
+            (false, true) => t.b.ins().udiv(a, b),
+            (false, false) => t.b.ins().urem(a, b),
+        };
+        if self.is_literal(b) {
+            // Every choice on it is made as the code is compiled, and it divides by a product.
+            let zero = self.b.ins().icmp_imm_s(IntCC::Equal, b, 0);
+            let minus = signed.then(|| self.b.ins().icmp_imm_s(IntCC::Equal, b, -1));
+            let raises = minus.map_or(zero, |minus| self.b.ins().bor(zero, minus));
+            let one = self.b.ins().iconst(ty, 1);
+            let d = self.b.ins().select(raises, one, b);
+            let v = machine(self, d);
+            if !div {
+                // (by 1, in place of -1, nothing is left either)
+                return self.b.ins().select(zero, a, v);
+            }
+            let v = minus.map_or(v, |minus| {
+                let n = self.b.ins().ineg(a);
+                self.b.ins().select(minus, n, v)
+            });
+            let none = self.b.ins().iconst(ty, 0);
+            return self.b.ins().select(zero, none, v);
+        }
+        let [divides, special, join] = [(); 3].map(|()| self.b.create_block());
+        let r = self.b.append_block_param(join, ty);
+        self.b.set_cold_block(special);
+        let is_special = if signed {
+            let next = self.b.ins().iadd_imm_s(b, 1);
+            let within = IntCC::UnsignedLessThanOrEqual;
+            self.b.ins().icmp_imm_u(within, next, 1)
+        } else {
+            self.b.ins().icmp_imm_s(IntCC::Equal, b, 0)
+        };
+        self.b.ins().brif(is_special, special, &[], divides, &[]);
+        self.b.switch_to_block(divides);
+        let v = machine(self, b);
+        self.b.ins().jump(join, &[v.into()]);
+        self.b.switch_to_block(special);
+        let v = match (signed, div) {
+            (false, true) => b,
+            (false, false) => a,
+            // (`b` is 0 or -1)
+            (true, true) => self.b.ins().imul(a, b),
+            (true, false) => {
+                let keeps = self.b.ins().bnot(b);
+                self.b.ins().band(a, keeps)
+            }
+        };
+        self.b.ins().jump(join, &[v.into()]);
+        self.b.switch_to_block(join);
+        r
+    }
+
+    fn is_literal(&self, v: ir::Value) -> bool {
+        let dfg = &self.b.func.dfg;
+        let of = dfg.value_def(dfg.resolve_aliases(v)).inst();
+        of.is_some_and(|i| dfg.insts[i].opcode() == ir::Opcode::Iconst)
+    }
+
+    fn word_op(&mut self, w: Word, op: WordOp, a: &[ir::Value]) -> ir::Value {
         let ty = word(w);
         match op {
+            WordOp::Shr if w.is_signed() => self.b.ins().sshr(a[0], a[1]),
+            WordOp::DecLt if w.is_signed() => self.b.ins().icmp(IntCC::SignedLessThan, a[0], a[1]),
+            WordOp::DecLe if w.is_signed() => {
+                let le = IntCC::SignedLessThanOrEqual;
+                self.b.ins().icmp(le, a[0], a[1])
+            }
+            WordOp::Abs => {
+                let below = self.b.ins().icmp_imm_s(IntCC::SignedLessThan, a[0], 0);
+                let n = self.b.ins().ineg(a[0]);
+                self.b.ins().select(below, n, a[0])
+            }
+            WordOp::ToInt if ty == types::I64 => self.int64_to_int(a[0]),
+            // (one of 32 bits or less is always small)
+            WordOp::ToInt => {
+                let n = self.convert(w, Word::I32, a[0]);
+                let bits = self.b.ins().uextend(types::I64, n);
+                self.box_usize_small(bits)
+            }
             WordOp::Add => self.b.ins().iadd(a[0], a[1]),
             WordOp::Sub => self.b.ins().isub(a[0], a[1]),
             WordOp::Mul => self.b.ins().imul(a[0], a[1]),
-            WordOp::Div | WordOp::Mod => {
-                // `a2 == 0 ? 0 : a1/a2` and `a2 == 0 ? a1 : a1%a2`, without trapping.
-                let zero = self.b.ins().icmp_imm_s(IntCC::Equal, a[1], 0);
-                let one = self.b.ins().iconst(ty, 1);
-                let d = self.b.ins().select(zero, one, a[1]);
-                if matches!(op, WordOp::Div) {
-                    let q = self.b.ins().udiv(a[0], d);
-                    let z = self.b.ins().iconst(ty, 0);
-                    self.b.ins().select(zero, z, q)
-                } else {
-                    let r = self.b.ins().urem(a[0], d);
-                    self.b.ins().select(zero, a[0], r)
-                }
-            }
+            WordOp::Div | WordOp::Mod => self.divide(w, op, a[0], a[1]),
             WordOp::Land => self.b.ins().band(a[0], a[1]),
             WordOp::Lor => self.b.ins().bor(a[0], a[1]),
             WordOp::Xor => self.b.ins().bxor(a[0], a[1]),
@@ -313,7 +403,13 @@ impl Translator<'_, '_> {
                 .b
                 .ins()
                 .icmp(IntCC::UnsignedLessThanOrEqual, a[0], a[1]),
-            WordOp::Log2 => unreachable!("`code` has none for it"),
+            // The place of the highest bit, which is 0's where there is none.
+            WordOp::Log2 => {
+                let n = self.b.ins().bor_imm_u(a[0], 1);
+                let above = self.b.ins().clz(n);
+                let top = self.b.ins().iconst(ty, i64::from(ty.bits() - 1));
+                self.b.ins().isub(top, above)
+            }
             WordOp::ToNat => {
                 let w = if ty == types::I64 {
                     a[0]
@@ -326,7 +422,7 @@ impl Translator<'_, '_> {
                     self.box_usize_small(w)
                 }
             }
-            WordOp::OfNat => {
+            WordOp::OfNat | WordOp::OfInt => {
                 // `lean_is_scalar(a) ? (uintN_t)lean_unbox(a) : lean_uintN_of_big_nat(a)`. (The last two differ for a
                 // number below zero, which `unsafe` code can make: `USize`'s is the word without the sign.)
                 let slow_name = match w {
@@ -335,6 +431,12 @@ impl Translator<'_, '_> {
                     Word::U32 => "lean_uint32_of_big_nat",
                     Word::U64 => "lean_uint64_of_big_nat",
                     Word::Usize => "lean_usize_of_big_nat",
+                    // (of a big natural number, too)
+                    Word::I8 => "lean_int8_of_big_int",
+                    Word::I16 => "lean_int16_of_big_int",
+                    Word::I32 => "lean_int32_of_big_int",
+                    Word::I64 => "lean_int64_of_big_int",
+                    Word::Isize => "lean_isize_of_big_int",
                 };
                 let scalar = self.b.ins().band_imm_u(a[0], 1);
                 let fast = self.b.create_block();
@@ -344,7 +446,10 @@ impl Translator<'_, '_> {
                 self.b.set_cold_block(slow);
                 self.b.ins().brif(scalar, fast, &[], slow, &[]);
                 self.b.switch_to_block(fast);
-                let u = self.unbox_small(a[0]);
+                let u = match op {
+                    WordOp::OfInt => self.int_unbox(a[0]),
+                    _ => self.unbox_small(a[0]),
+                };
                 let v = if ty == types::I64 {
                     u
                 } else {
@@ -361,7 +466,7 @@ impl Translator<'_, '_> {
     }
 
     /// `lean_box(n)` for `n <= LEAN_MAX_SMALL_NAT`.
-    fn box_usize_small(&mut self, n: ir::Value) -> ir::Value {
+    pub(super) fn box_usize_small(&mut self, n: ir::Value) -> ir::Value {
         let s = self.b.ins().ishl_imm_u(n, 1);
         let v = self.b.ins().bor_imm_u(s, 1);
         self.facts.unboxed.insert(v, n);

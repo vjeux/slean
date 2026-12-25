@@ -60,10 +60,10 @@ fn ints() -> Vec<Value> {
 
 fn words(w: Word) -> Vec<Value> {
     let bits: u64 = match w {
-        Word::U8 => 8,
-        Word::U16 => 16,
-        Word::U32 => 32,
-        Word::U64 | Word::Usize => 64,
+        Word::U8 | Word::I8 => 8,
+        Word::U16 | Word::I16 => 16,
+        Word::U32 | Word::I32 => 32,
+        Word::U64 | Word::Usize | Word::I64 | Word::Isize => 64,
     };
     let (top, half) = (u64::MAX >> (64 - bits), 1 << (bits - 1));
     let edges = [
@@ -149,8 +149,14 @@ fn arguments(f: CFn) -> Vec<Vec<Value>> {
         || ['z', 'é', '∈', '😀', '\0'].map(|c| Value::Word(Word::U32, u64::from(u32::from(c))));
     match f {
         CFn::Word(w, op) => match op {
-            WordOp::Complement | WordOp::Neg | WordOp::Log2 | WordOp::ToNat => one(words(w)),
+            WordOp::Complement
+            | WordOp::Neg
+            | WordOp::Abs
+            | WordOp::Log2
+            | WordOp::ToNat
+            | WordOp::ToInt => one(words(w)),
             WordOp::OfNat => one(nats()),
+            WordOp::OfInt => one(ints()),
             WordOp::Add
             | WordOp::Sub
             | WordOp::Mul
@@ -166,6 +172,8 @@ fn arguments(f: CFn) -> Vec<Vec<Value>> {
             | WordOp::DecLe => two(words(w), words(w)),
         },
         CFn::Convert(from, _) => one(words(from)),
+        CFn::OfBool(_) => one([0, 1].map(|b| Value::Word(Word::U8, b)).to_vec()),
+        CFn::MixHash => two(words(Word::U64), words(Word::U64)),
         CFn::Float(f, FloatOp::Negate) | CFn::Math(f, MathOp::Abs | MathOp::Sqrt) => one(floats(f)),
         CFn::Float(f, _) => two(floats(f), floats(f)),
         CFn::Nat(op) => match op {
@@ -329,7 +337,9 @@ fn made(all: &mut Vec<Given>, name: String, v: &Value, n: i32) -> Obj {
                 let of: extern "C" fn(*const std::ffi::c_char) -> Obj = std::mem::transmute(of);
                 of(digits(s).as_ptr())
             }
-            Value::Word(Word::U64 | Word::Usize, w) => abi::lean_box_uint64(*w),
+            Value::Word(Word::U64 | Word::Usize | Word::I64 | Word::Isize, w) => {
+                abi::lean_box_uint64(*w)
+            }
             Value::Word(_, w) => lean_box(*w as usize),
             Value::Float(x) => abi::lean_box_float(*x),
             Value::Float32(x) => abi::lean_box_float32(*x),
