@@ -84,6 +84,12 @@ impl<'t, T: Terms> Encoder<'t, T> {
         self.push(EncNode::String(s.into()))
     }
 
+    /// The number with these `digits`, `below_zero` or not.
+    #[cfg(test)]
+    pub fn big(&mut self, below_zero: bool, digits: Vec<u64>) -> Child<Hid> {
+        self.push(EncNode::Mpz(below_zero, digits))
+    }
+
     pub fn str_id(&mut self, s: StrId) -> Child<Hid> {
         if let Some(&c) = self.strs.get(&s) {
             return c;

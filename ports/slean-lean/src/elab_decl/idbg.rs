@@ -527,43 +527,20 @@ pub fn elab_do_idbg(
         let result_type = m.ctx().do_block_result_type().clone();
         let m_ty = crate::elab_decl::do_::basic::mk_monad_app(m, result_type)?;
         let dec = crate::elab_decl::do_::basic::do_elem_cont_ensure_unit_at(m, dec, &tk)?;
-        let (e2, raw2) = (e.clone(), raw.clone());
-        let (k, _scope_k) = crate::elab::scoped::scoped_monadic_fn::<lean_types::monad::DoElabFamily>(
-            1,
-            move |m, args| {
-                let body = TSyntax::from_obj(args.into_iter().next().expect("the body"));
-                elab_idbg_core(
-                    m.inner_mut(),
-                    e2.clone(),
-                    body,
-                    raw2.clone(),
-                    LOption::some(m_ty.clone()),
-                )
-                .map(Value::into_obj)
-                .map_err(|e| e.into_obj())
-            },
-        );
-        let (continue_with_unit, _scope_continue_with_unit) =
-            crate::elab::scoped::scoped_monadic_fn::<lean_types::monad::DoElabFamily>(
-                0,
-                move |m, _| {
-                    crate::elab_decl::do_::basic::do_elem_cont_continue_with_unit(m, dec.clone())
-                        .map(Value::into_obj)
-                        .map_err(|e| e.into_obj())
-                },
-            );
-        let r = crate::elab_decl::do_::basic::do_elab_to_syntax(
-                m,
-                crate::data::vocab::message::message_of_format(
-                    <lean_types::init::data::format::basic::Format as lean_types::init::data::format::basic::FormatApi>::text(
-                        LString::new("idbg body"),
-                    ),
+        crate::elab_decl::do_::basic::do_elab_to_syntax_r(
+            m,
+            crate::data::vocab::message::message_of_format(
+                <lean_types::init::data::format::basic::Format as lean_types::init::data::format::basic::FormatApi>::text(
+                    LString::new("idbg body"),
                 ),
-                continue_with_unit.into_obj(),
-                k.into_obj(),
-                &Syntax::missing(),
-            )?;
-        Ok(::lean_obj::retype(r))
+            ),
+            dec,
+            crate::elab_decl::do_::basic::do_elem_cont_continue_with_unit,
+            |m, body| {
+                elab_idbg_core(m.inner_mut(), e, body, raw, LOption::some(m_ty))
+            },
+            &Syntax::missing(),
+        )
     }
 }
 

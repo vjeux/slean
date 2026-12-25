@@ -74,6 +74,8 @@ pub(crate) fn in_task() -> bool {
 // T6. A thread that holds a task's lock takes neither another task's nor the manager's, and one that holds the manager's
 //     takes no task's ([`abandon_tasks`] takes all tasks' locks, in their order). Neither is held where Lean code runs
 //     or an object is released.
+// That T3 and T4 hold for every order of the threads' steps is proved in proofs/TaskOwnership.lean, whose table names the
+// functions here: a change of what a lock covers, or of who frees a task, is one of that table, too.
 
 slean_base::noted! {
     pub(crate) fn note { task: cell(CURRENT_TASK), continuation: cell(BIND_CONT) }

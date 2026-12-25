@@ -41,9 +41,9 @@ pub fn each_part(img: &Image, but: &FxHashSet<Ptr>) -> Result<Vec<ModuleData>> {
         if let Some((constants, extra)) = data.const_tries {
             let names = data.const_names.iter().copied();
             let names = names.zip(data.constants.iter().map(|&c| Some(c)));
-            in_tree(img, constants, names.collect())?;
+            in_tree(&mut fields, constants, names.collect(), but)?;
             let extras = data.extra_const_names.iter().map(|&n| (n, None));
-            in_tree(img, extra, extras.collect())?;
+            in_tree(&mut fields, extra, extras.collect(), but)?;
         }
         Ok(data)
     };
@@ -220,14 +220,27 @@ impl Header {
 /// v4.37: whether the prefix tree in the `Option (ConstTrie _)` at `p`, which an import there reads in place of
 /// the lists, holds the names of `listed` and no other, each with its value (none in the tree of extra names),
 /// where a search for it finds it: its node's key is its parent's with one component more, and the children of
-/// a node are in the order of their keys' hashes.
-fn in_tree(img: &Image, p: Ptr, listed: Vec<(Ptr, Option<Ptr>)>) -> Result<()> {
+/// a node are in the order of their keys' hashes, which are what these names' are, and no two of them have one key: a search goes on in
+/// one alone. (A constant of `but` can have a name that isn't looked at, [`each_part`].)
+fn in_tree(
+    fields: &mut Fields<'_>,
+    p: Ptr,
+    listed: Vec<(Ptr, Option<Ptr>)>,
+    but: &FxHashSet<Ptr>,
+) -> Result<()> {
     if p.is_scalar() {
         return Ok(());
     }
-    let mut left: FxHashMap<Name, Option<Ptr>> = FxHashMap::default();
-    for &(n, c) in &listed {
-        left.insert(img.name(n)?, c);
+    let img = fields.img;
+    let mut left: FxHashMap<Vec<Component<'_>>, Option<Ptr>> = FxHashMap::default();
+    // Such names, and what they begin with.
+    let mut unread: FxHashSet<Ptr> = FxHashSet::default();
+    for &(mut n, c) in &listed {
+        left.insert(components(img, n)?, c);
+        let is_unread = c.is_some_and(|c| but.contains(&c));
+        while is_unread && !n.is_scalar() && unread.insert(n) {
+            n = img.ctor(n, "a Name")?.field(0)?;
+        }
     }
     let bad = |key: Ptr| {
         let key = img.name_string(key)?;
@@ -241,9 +254,13 @@ fn in_tree(img: &Image, p: Ptr, listed: Vec<(Ptr, Option<Ptr>)>) -> Result<()> {
     while let Some((at, parent)) = todo.pop() {
         let node = img.ctor(at, "a ConstTrie")?;
         let key = node.field(0)?;
+        fields.key(key, &unread)?;
         let below = match parent {
             Some(parent) => {
-                !key.is_scalar() && { same_name(img, img.ctor(key, "a Name")?.field(0)?, parent)? }
+                !key.is_scalar() && {
+                    let above = img.ctor(key, "a Name")?.field(0)?;
+                    above == parent || components(img, above)? == components(img, parent)?
+                }
             }
             None => key.is_scalar(),
         };
@@ -254,7 +271,7 @@ fn in_tree(img: &Image, p: Ptr, listed: Vec<(Ptr, Option<Ptr>)>) -> Result<()> {
             _ => (Some(node.field(1)?), Some(node.field(2)?)),
         };
         if let Some(v) = value {
-            let of = left.remove(&img.name(key)?);
+            let of = left.remove(&components(img, key)?);
             if of.is_none_or(|c| c.is_some_and(|c| c != v)) {
                 return bad(key);
             }
@@ -263,6 +280,8 @@ fn in_tree(img: &Image, p: Ptr, listed: Vec<(Ptr, Option<Ptr>)>) -> Result<()> {
             return bad(key);
         }
         let mut before = 0;
+        // (the last components of the children before this one whose hash is its own)
+        let mut alike: Vec<Option<Component<'_>>> = Vec::new();
         for c in children
             .map(|a| img.array(a))
             .transpose()?
@@ -272,10 +291,15 @@ fn in_tree(img: &Image, p: Ptr, listed: Vec<(Ptr, Option<Ptr>)>) -> Result<()> {
             check_child(at, c)?;
             let child = img.ctor(c, "a ConstTrie")?.field(0)?;
             let h = hash(child)?;
-            if h < before {
+            if h != before {
+                alike.clear();
+            }
+            let last = components(img, child)?.into_iter().next();
+            if h < before || alike.contains(&last) {
                 return bad(child);
             }
             before = h;
+            alike.push(last);
             todo.push((c, Some(key)));
         }
     }
@@ -284,12 +308,41 @@ fn in_tree(img: &Image, p: Ptr, listed: Vec<(Ptr, Option<Ptr>)>) -> Result<()> {
     }
     // (the first as the module lists them: the table's order is nobody's to see, spec 010 FR81)
     for (n, _) in listed {
-        if left.contains_key(&img.name(n)?) {
+        if left.contains_key(&components(img, n)?) {
             let what = "is missing from the tree of the module's names";
             return Err(corrupt(format!("{} {what}", img.name_string(n)?)));
         }
     }
     Ok(())
+}
+
+/// A component of a name, whatever number it is: `unsafe` code can make one below zero, and a string that is no text.
+#[derive(PartialEq, Eq, Hash)]
+enum Component<'a> {
+    Str(&'a [u8]),
+    Num(u64),
+    /// Whether it's below zero, and its digits.
+    Big(bool, Vec<u64>),
+}
+
+/// Those of the `Name` at `p`, the last one first.
+fn components(img: &Image, mut p: Ptr) -> Result<Vec<Component<'_>>> {
+    let mut all = Vec::new();
+    while p.unbox() != Some(0) {
+        let name = img.ctor(p, "a Name")?;
+        let (above, last) = (name.field(0)?, name.field(1)?);
+        check_child(p, above)?;
+        all.push(match (name.tag(), last.unbox()) {
+            (1, _) => Component::Str(img.obj(last)?.str_bytes()?),
+            (_, Some(n)) => Component::Num(n),
+            (_, None) => {
+                let (below_zero, digits) = img.obj(last)?.mpz_limbs()?;
+                Component::Big(below_zero, digits)
+            }
+        });
+        p = above;
+    }
+    Ok(all)
 }
 
 /// The computed fields of a chain's names, levels and expressions, each object looked at once as each of these: its
@@ -367,6 +420,25 @@ impl<'a> Fields<'a> {
             q = pre;
         }
         Ok(first)
+    }
+
+    /// The name at `p` checked, a tree's key. Where it's one of `unread`, what no store can hold in it isn't looked at, a number below
+    /// zero or a string that is no text, nor what comes after that.
+    fn key(&mut self, p: Ptr, unread: &FxHashSet<Ptr>) -> Result<()> {
+        let (mut q, mut from) = (p, p);
+        while !q.is_scalar() && unread.contains(&q) {
+            let name = self.img.ctor(q, "a Name")?;
+            let (above, last) = (name.field(0)?, name.field(1)?);
+            let can_be_read = match name.tag() {
+                1 => self.img.str(last).is_ok(),
+                _ => self.img.nat(last).is_ok(),
+            };
+            if !can_be_read {
+                from = above;
+            }
+            q = above;
+        }
+        self.name(from).map(drop)
     }
 
     fn level_data(&self, p: Ptr) -> Result<u64> {
@@ -540,6 +612,9 @@ mod tests {
         tree: Option<fn(&mut Vec<(&'static str, usize)>)>,
     }
 
+    /// What stands between two nodes of a tree with the key `X`.
+    const NEXT_X: &str = "";
+
     /// The constants of the test's module `X`, all of one type and each with a term of every kind in it: a
     /// definition `p` that isn't safe, a theorem `t`, and as `p` one named as the code of a definition `t`.
     fn constants(b: &mut slean_term::Builder<'_>) -> [Constant; 3] {
@@ -637,18 +712,21 @@ mod tests {
                 enc.array(vec![]),
             ];
             if let Some(order) = h.tree {
-                // `X`'s node above a leaf for each constant.
+                // `X`'s node above a leaf for each constant; or several such nodes, where `order` puts a [`NEXT_X`] in between.
                 let mut leaves: Vec<_> = h.names.iter().copied().zip(0..).collect();
                 leaves.sort_by_key(|(n, _)| b.name_hash(id(n)));
                 order(&mut leaves);
-                let leaves = leaves.into_iter().map(|(n, i)| {
-                    let key = enc.name(id(n));
-                    enc.ctor(0, vec![key, consts[i]], vec![])
+                let nodes = leaves.split(|(n, _)| *n == NEXT_X).map(|leaves| {
+                    let leaves = leaves.iter().map(|&(n, i)| {
+                        let key = enc.name(id(n));
+                        enc.ctor(0, vec![key, consts[i]], vec![])
+                    });
+                    let leaves = leaves.collect();
+                    let (key, leaves) = (enc.name(id("X")), enc.array(leaves));
+                    enc.ctor(1, vec![key, leaves], vec![])
                 });
-                let leaves = leaves.collect();
-                let (key, leaves) = (enc.name(id("X")), enc.array(leaves));
-                let x = enc.ctor(1, vec![key, leaves], vec![]);
-                let top = enc.array(vec![x]);
+                let nodes = nodes.collect();
+                let top = enc.array(nodes);
                 let root = enc.ctor(1, vec![Child::Scalar(1), top], vec![]);
                 let none = enc.array(vec![]);
                 let extra = enc.ctor(1, vec![Child::Scalar(1), none], vec![]);
@@ -929,6 +1007,31 @@ mod tests {
         assert!(e.contains("is missing from the tree"), "{e}");
         let e = with(|leaves| leaves.push(leaves[1]));
         assert!(e.contains("is another in the tree"), "one name twice: {e}");
+        // (a search goes on in one of the two)
+        let e = with(|leaves| leaves.insert(1, (NEXT_X, 0)));
+        assert!(e.contains("X is another in the tree"), "two nodes: {e}");
+        // A key that says another hash of itself than its name has: the order would be another one.
+        let files = written(|p, t| {
+            vec![Holds {
+                tree: Some(|_| ()),
+                ..both(p, t)
+            }]
+        });
+        let img = opened(files.clone());
+        let data = ModuleData::read(&img, img.root()).unwrap();
+        let (tree, _) = data.const_tries.expect("the tree");
+        let listed = |but: &FxHashSet<Ptr>| {
+            let names = data.const_names.iter().zip(&data.constants);
+            let names = names.map(|(&n, &c)| (n, Some(c))).collect();
+            in_tree(&mut Fields::new(&img), tree, names, but)
+        };
+        assert!(listed(&FxHashSet::default()).is_ok());
+        assert!(listed(&data.constants.iter().copied().collect()).is_ok());
+        let mut files = files;
+        let at = (data.const_names[0].0 - 0x1000_0000) as usize + 24;
+        files[0][at] ^= 1;
+        let e = said(files);
+        assert!(e.contains("the name at"), "another hash: {e}");
         // spec 010 FR81: of several, the message says the first one listed, whatever a table's order is.
         let none = |back: bool| {
             said(written(move |p, t| {
@@ -947,5 +1050,59 @@ mod tests {
             let e = none(back);
             assert!(e.contains(first), "{first}: {e}");
         }
+    }
+
+    /// spec 014 FR90, FR98: a constant whose name no store can hold, for a number below zero in it, is in the tree under that name. It's
+    /// told from the number without its sign, and only where the constant isn't to be looked at.
+    #[test]
+    fn a_name_below_zero_is_in_the_tree() {
+        let store = Store::new();
+        let b = store.builder();
+        let mut enc = Encoder::new(&b);
+        let big = |enc: &mut Encoder<'_, _>, below_zero| {
+            let digits = enc.big(below_zero, vec![5, 1]);
+            let hash = mix_hash(ANONYMOUS_HASH, BIG_NUMBER_HASH);
+            let hash = hash.to_le_bytes().to_vec();
+            enc.ctor(2, vec![Child::Scalar(1), digits], hash)
+        };
+        let names = [true, false].map(|below_zero| big(&mut enc, below_zero));
+        // (any objects)
+        let constants = ["a", "b"].map(|s| enc.string(s));
+        let tree = |enc: &mut Encoder<'_, _>, order: &[usize]| {
+            let leaf = |&i: &usize| enc.ctor(0, vec![names[i], constants[i]], vec![]);
+            let leaves = order.iter().map(leaf).collect();
+            let leaves = enc.array(leaves);
+            let root = enc.ctor(1, vec![Child::Scalar(1), leaves], vec![]);
+            enc.ctor(1, vec![root], vec![])
+        };
+        let trees: [&[usize]; 5] = [&[0, 1], &[1, 0], &[0], &[1], &[0, 0, 1]];
+        let mut all: Vec<_> = trees.iter().map(|order| tree(&mut enc, order)).collect();
+        all.extend(names);
+        all.extend(constants);
+        let root = enc.array(all);
+        let empty = Image::from_parts(vec![]).unwrap();
+        let graph = HybridGraph::new(&empty, &enc);
+        let (version, commit) = (
+            slean_base::lean_release::VERSION,
+            slean_base::lean_release::GITHASH,
+        );
+        let mut c = Compactor::new(0x1000_0000);
+        let file = c.write_part(&graph, root, version, commit, 1, 2).unwrap();
+        let img = opened(vec![file]);
+        let all: Vec<Ptr> = img.array(img.root()).unwrap().collect();
+        let (trees, rest) = all.split_at(trees.len());
+        let listed = vec![(rest[0], Some(rest[2])), (rest[1], Some(rest[3]))];
+        let but = FxHashSet::from_iter([rest[2]]);
+        let said = |tree: Ptr, but: &FxHashSet<Ptr>| {
+            let r = in_tree(&mut Fields::new(&img), tree, listed.clone(), but);
+            r.map_or_else(|e| e.to_string(), |()| "right".into())
+        };
+        // Both keys have one hash, so either may come first.
+        assert_eq!([0, 1].map(|i| said(trees[i], &but)), ["right", "right"]);
+        for (i, why) in [(2, "without 5"), (3, "without -5"), (4, "-5 twice")] {
+            assert_ne!(said(trees[i], &but), "right", "{why}");
+        }
+        let e = said(trees[0], &FxHashSet::default());
+        assert!(e.contains("negative Nat"), "{e}");
     }
 }

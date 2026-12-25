@@ -116,35 +116,19 @@ pub fn elab_attr<H: crate::elab::util::MacroLiftM>(
             .expect("nonempty")
     };
     let kind_stx = crate::elab::quot::arg(attr_instance, 0);
-    let to_kind = lean_obj::closure::Closure::from_fn_local(2, move |args| {
-        to_attribute_kind(
-            &kind_stx,
-            Context::cast_ref(&args[0]),
-            State::from_obj(args[1].clone()),
-        )
-        .into_obj()
-    });
-    let attr_kind = lean_types::Boxed::<lean_types::lean::attributes::AttributeKind>::from_obj(
-        crate::elab::util::lift_macro_m(m, &to_kind.into_obj())?,
-    )
-    .get();
+    let attr_kind =
+        crate::elab::util::lift_macro_m_r(m, |ctx, st| to_attribute_kind(&kind_stx, ctx, st))?
+            .get();
     let attr = crate::elab::quot::arg(attr_instance, 1);
     // `expandMacros attr` with its default filter (stopping at `by` blocks).
     let by_tactic = crate::elab::quot::name(&["Lean", "Parser", "Term", "byTactic"]);
-    let p = lean_obj::closure::Closure::from_fn_local(1, move |args| {
+    let p = lean_obj::closure::Closure::over(by_tactic, 1, |by_tactic, args| {
         Obj::boxed((Name::cast_ref(&args[0]) != &by_tactic) as usize)
     })
     .into_obj();
-    let expand = lean_obj::closure::Closure::from_fn_local(2, move |args| {
-        slean_init::core_data::init::meta::defs::expand_macros(
-            attr.clone(),
-            p.clone(),
-            Context::from_obj(args[0].clone()),
-            State::from_obj(args[1].clone()),
-        )
-        .into_obj()
-    });
-    let attr = Syntax::from_obj(crate::elab::util::lift_macro_m(m, &expand.into_obj())?);
+    let attr = crate::elab::util::lift_macro_m_r(m, |ctx, st| {
+        slean_init::core_data::init::meta::defs::expand_macros(attr, p, ctx.clone(), st)
+    })?;
     let k = slean_init::core_data::init::prelude::syntax_get_kind(attr.clone());
     let attr_name = if k == crate::elab::quot::name(&["Lean", "Parser", "Attr", "simple"]) {
         slean_init::core_data::init::prelude::name_erase_macro_scopes(

@@ -554,6 +554,8 @@ const ASKED_FOR: &[(&str, &str)] = &[
     ("lake-slean-check", "/which-lean/"),
     // It compares the programs, on one library.
     ("export-diff", "/leanexport "),
+    // What it's for: slean's checker and exporter on stock Lean's own library.
+    ("oracle lean-core", ": runs on another toolchain: "),
     // The package with the modules that end in the middle, and the files that call a function nobody wrote.
     ("errors-alone", "/errors-alone/build-slean: "),
     (

@@ -248,27 +248,19 @@ pub fn elab_patterns(
                 );
             }
         };
-        let (ps, dt) = (pattern_stx.clone(), discr_type.clone());
-        let elab = dm::term_closure(0, move |m, _| {
-            let (ps, dt) = (ps.clone(), dt.clone());
-            let inner = dm::term_closure(0, move |m, _| {
-                Ok(crate::elab::term::term_elab_m::elab_term_ensuring_type(
+        let elab = |m: &mut TermM<'_>| {
+            crate::elab::match_elab::with_pattern_elab_config_r(m, |m| {
+                crate::elab::term::term_elab_m::elab_term_ensuring_type(
                     m,
-                    ps.clone(),
-                    LOption::some(dt.clone()),
+                    pattern_stx.clone(),
+                    LOption::some(discr_type),
                     true,
                     true,
                     LOption::none(),
-                )?
-                .into_obj())
-            });
-            crate::elab::match_elab::with_pattern_elab_config(m, inner.into_obj())
-        });
-        let pattern = Expr::from_obj(crate::elab::synthetic_m_vars::with_synthesize_imp(
-            m,
-            elab.into_obj(),
-            lean_types::lean::elab::synthetic_m_vars::PostponeBehavior::from_repr(1),
-        )?);
+                )
+            })
+        };
+        let pattern = crate::elab::synthetic_m_vars::with_synthesize(m, elab, 1)?;
         patterns.push(pattern.clone());
         match_type = slean_leanobj::instantiate::instantiate1(&body, &pattern);
     }
@@ -287,36 +279,33 @@ pub fn with_elaborated_lhs(
     match_type: Expr,
     k: Obj,
 ) -> R<Obj> {
-    let (ps, ls, mt) = (pattern_stxs, lhs_stx.clone(), match_type.clone());
-    let elab = dm::term_closure(0, move |m, _| {
-        let (ps, nd, mt) = (ps.clone(), num_discrs.clone(), mt.clone());
-        Ok(dm::term_with_ref(m, &ls, |m| elab_patterns(m, ps, nd, mt))?.into_obj())
-    });
-    let patterns = LArray::<Expr>::from_obj(crate::elab::synthetic_m_vars::with_synthesize_imp(
-        m,
-        elab.into_obj(),
-        lean_types::lean::elab::synthetic_m_vars::PostponeBehavior::from_repr(1),
-    )?);
+    let mt = match_type.clone();
+    let elab = |m: &mut TermM<'_>| {
+        dm::term_with_ref(m, &lhs_stx, |m| {
+            elab_patterns(m, pattern_stxs, num_discrs, mt)
+        })
+    };
+    let patterns = crate::elab::synthetic_m_vars::with_synthesize(m, elab, 1)?;
     {
         let p = patterns.clone();
         term_trace(m, |_| {
             Ok(dm::msg(vec![text("patterns: "), of_array(&p, dm::of_expr)]))
         })?;
     }
-    let cont =
-        Closure::from_monadic_fn_local::<lean_types::monad::TermFamily>(3, move |m, args| {
-            let local_decls =
-                LArray::<lean_types::lean::local_context::LocalDecl>::from_obj(args[0].clone());
-            let patterns = LArray::<lean_types::lean::meta::r#match::basic::Pattern>::from_obj(
-                args[1].clone(),
-            );
-            let alt_lhs = AltLHS::mk(
-                lhs_stx.clone(),
-                List::from_vec(local_decls.iter().cloned().collect()),
-                List::from_vec(patterns.iter().cloned().collect()),
-            );
-            Closure::cast_ref(&k).call(m, vec![alt_lhs.into_obj()])
-        });
+    let cont = dm::term_closure((lhs_stx, k), 3, |m, (lhs_stx, k), args| {
+        let local_decls =
+            LArray::<lean_types::lean::local_context::LocalDecl>::from_obj(args[0].clone());
+        let patterns =
+            LArray::<lean_types::lean::meta::r#match::basic::Pattern>::from_obj(args[1].clone());
+        let alt_lhs = AltLHS::mk(
+            lhs_stx,
+            List::from_vec(local_decls.iter().cloned().collect()),
+            List::from_vec(patterns.iter().cloned().collect()),
+        );
+        Closure::from_obj(k)
+            .into_call(m, vec![alt_lhs.into_obj()])
+            .map_err(lean_types::lean::exception::Exception::from_obj)
+    });
     crate::elab::match_elab::with_dep_elim_patterns(
         m,
         pattern_var_decls,
@@ -354,30 +343,29 @@ pub fn elab_match_alt(
         }
         // `controlAtTermElabM fun runInBase => …`
         let ctx = dm::ctx(m).clone();
-        let k1 = dm::term_closure(1, move |m, args| {
+        let held = (alt, discrs, ctx, dec, match_type);
+        let k1 = dm::term_closure(held, 1, |m, (alt, discrs, ctx, dec, match_type), args| {
             let pattern_var_decls =
                 LArray::<lean_types::lean::elab::r#match::PatternVarDecl>::from_obj(
                     args[0].clone(),
                 );
-            let (alt2, discrs2, ctx2, dec2) =
-                (alt.clone(), discrs.clone(), ctx.clone(), dec.clone());
             let num_discrs = Nat::small(discrs.len());
-            let k2 = dm::term_closure(1, move |m, args| {
+            let held = (alt.clone(), discrs, ctx, dec);
+            let k2 = dm::term_closure(held, 1, |m, (alt, discrs, ctx, dec), args| {
                 let alt_lhs = AltLHS::from_obj(args[0].clone());
-                let (alt3, ctx3, dec3, lhs3) =
-                    (alt2.clone(), ctx2.clone(), dec2.clone(), alt_lhs.clone());
-                let k3 = dm::term_closure(1, move |m, args| {
+                let held = (alt, ctx, dec, alt_lhs.clone());
+                let k3 = dm::term_closure(held, 1, |m, (alt, ctx, dec, alt_lhs), args| {
                     let eqs = LArray::<Expr>::from_obj(args[0].clone());
-                    let (alt4, dec4, lhs4) = (alt3.clone(), dec3.clone(), lhs3.clone());
-                    let body = dm::term_fn(ctx3.clone(), 0, move |m, _| {
+                    let decls: Vec<_> = alt_lhs.fvar_decls().iter().cloned().collect();
+                    let body = |m: &mut DoElabM<'_>| {
                         {
-                            let lhs = alt4.lhs().clone();
+                            let lhs = alt.lhs().clone();
                             dm::trace(m, ELAB_DO_MATCH.get(), || {
                                 dm::msg(vec![text("elabMatchAlt: "), dm::of_syntax(&lhs)])
                             })?;
                         }
-                        let rhs = elab_do_seq(m, alt4.rhs().clone(), dec4.clone(), true)?;
-                        let mut xs: Vec<Expr> = lhs4
+                        let rhs = elab_do_seq(m, alt.rhs().clone(), dec, true)?;
+                        let mut xs: Vec<Expr> = alt_lhs
                             .fvar_decls()
                             .iter()
                             .map(crate::elab_decl::do_::basic::decl_to_expr)
@@ -394,17 +382,15 @@ pub fn elab_match_alt(
                                 dm::msg(vec![text("rhs: "), dm::of_expr(&r)])
                             })?;
                         }
-                        Ok(Prod::new(lhs4.clone(), rhs).into_obj())
-                    });
-                    let decls: Vec<_> = lhs3.fvar_decls().iter().cloned().collect();
+                        Ok(Prod::new(alt_lhs, rhs).into_obj())
+                    };
                     crate::elab::term::term_elab_m::with_local_instances_with(m, &decls, |t| {
-                        body.call(t, vec![])
-                            .map_err(lean_types::lean::exception::Exception::from_obj)
+                        dm::in_term(t, &ctx, body)
                     })
                 });
                 crate::elab::match_elab::with_eqs(
                     m,
-                    discrs2.clone(),
+                    discrs,
                     alt_lhs.patterns().clone(),
                     k3.into_obj(),
                 )
@@ -415,7 +401,7 @@ pub fn elab_match_alt(
                 alt.patterns().clone(),
                 alt.lhs().clone(),
                 num_discrs,
-                match_type.clone(),
+                match_type,
                 k2.into_obj(),
             )
         });
@@ -557,12 +543,13 @@ pub fn elab_do_match_core(
         let rhs_info = infer_control_info_seq(dm::term(m), alt.rhs().clone())?;
         info = control_info_alternative(info, rhs_info);
     }
-    let nd = nondup_dec.clone();
+    let ty = nondup_dec.result_type().clone();
     with_duplicable_cont_r(
         m,
         nondup_dec,
         info,
-        std::rc::Rc::new(move |m, dec| {
+        (discrs, alts, ty),
+        |m, (discrs, alts, nondup_ty), dec| {
             if crate::core::rt::trace::is_tracing_enabled_for(dm::core(m), ELAB_DO_MATCH.get()) {
                 use lean_types::lean::elab::term::term_elab_m::ContextApi;
                 let may_postpone = dm::term_ctx(m).may_postpone();
@@ -575,25 +562,17 @@ pub fn elab_do_match_core(
                     text("discrs: "),
                     of_array(LArray::<Syntax>::cast_ref(&discrs), dm::of_syntax),
                     text(", nondupDec.resultType: "),
-                    dm::of_expr(nd.result_type()),
+                    dm::of_expr(&nondup_ty),
                     text(", may postpone: "),
                     b,
                 ]);
                 crate::core::rt::trace::add_trace(dm::core(m), ELAB_DO_MATCH.get(), d)?;
             }
             try_postpone_if_discr_type_is_m_var(dm::term(m), &discrs)?;
-            let ctx = dm::ctx(m).clone();
-            let (ds, al, dec2) = (discrs.clone(), alts.clone(), dec.clone());
-            let body = dm::term_fn(ctx, 0, move |m, _| {
-                let ds2 = ds.clone();
-                let elab = dm::term_closure(0, move |m, _| Ok(elab_discrs(m, &ds2)?.into_obj()));
-                let discrs =
-                    LArray::<Discr>::from_obj(crate::elab::synthetic_m_vars::with_synthesize_imp(
-                        dm::term(m),
-                        elab.into_obj(),
-                        lean_types::lean::elab::synthetic_m_vars::PostponeBehavior::from_repr(1),
-                    )?);
-                let r = elab_match_alts(m, discrs.clone(), al.clone(), dec2.clone())?;
+            let body = |m: &mut DoElabM<'_>| {
+                let elab = |m: &mut TermM<'_>| elab_discrs(m, &discrs);
+                let discrs = crate::elab::synthetic_m_vars::with_synthesize(dm::term(m), elab, 1)?;
+                let r = elab_match_alts(m, discrs.clone(), alts, dec)?;
                 let (match_type, rest) = r.view();
                 let (lhss, rhss) = rest.view();
                 // `Term.synthesizeSyntheticMVars` (postpone := .yes)
@@ -607,20 +586,18 @@ pub fn elab_do_match_core(
                 Ok(Prod::new(
                     discrs,
                     Prod::new(match_type.clone(), Prod::new(lhss, rhss.clone())),
-                )
-                .into_obj())
-            });
-            let r = Prod::<LArray<Discr>, Prod<Expr, Prod<List<AltLHS>, LArray<Expr>>>>::from_obj(
-                crate::elab::term::term_elab_m::commit_if_did_not_postpone(
-                    dm::term(m),
-                    body.into_obj(),
-                )?,
-            );
+                ))
+            };
+            let ctx = dm::ctx(m);
+            let r =
+                crate::elab::term::term_elab_m::commit_if_did_not_postpone_r(dm::term(m), |t| {
+                    dm::in_term(t, ctx, body)
+                })?;
             let (discrs, rest) = r.view();
             let (match_type, rest) = rest.view();
             let (lhss, rhss) = rest.view();
             compile_match(m, discrs.clone(), match_type.clone(), lhss.clone(), rhss)
-        }),
+        },
     )
 }
 
@@ -798,16 +775,9 @@ pub fn elab_do_match(m: &mut DoElabM<'_>, stx: TSyntax, dec: DoElemCont) -> R<Ex
         .fold(LArray::new(), |a, d| a.push(d.clone()));
 
     // Expand alts
-    let s2 = s.clone();
-    let x = Closure::from_fn_local(2, move |args| {
-        crate::elab::binders_util::expand_match_alts_q(
-            s2.clone(),
-            lean_types::init::prelude::Context::cast_ref(&args[0]),
-            lean_types::init::prelude::State::from_obj(args[1].clone()),
-        )
-        .into_obj()
-    });
-    let stx_new = LOption::<Syntax>::from_obj(crate::elab::util::lift_macro_m(m, &x.into_obj())?);
+    let stx_new = crate::elab::util::lift_macro_m_r(m, |ctx, st| {
+        crate::elab::binders_util::expand_match_alts_q(s.clone(), ctx, st)
+    })?;
     if let Some(stx_new) = stx_new.get().cloned() {
         return with_macro_expansion_elab(m, s, stx_new, dec);
     }
@@ -916,24 +886,13 @@ pub fn elab_do_match(m: &mut DoElabM<'_>, stx: TSyntax, dec: DoElemCont) -> R<Ex
                         q.node(K_DO_SEQ_ITEM.get(), vec![nested, q.null(vec![])]),
                     ])],
                 );
-                let ns = new_stx.clone();
-                let k = dm::do_fn(0, move |m, _| {
-                    Ok(elab_do_seq(
-                        m,
-                        TSyntax::from_obj(ns.clone().into_obj()),
-                        dec.clone(),
-                        true,
-                    )?
-                    .into_obj())
-                });
-                return Ok(Expr::from_obj(
-                    crate::elab::term::term_elab_m::with_macro_expansion_in_do(
-                        m,
-                        s,
-                        new_stx,
-                        |m| crate::elab_decl::dm::run(m, k.as_obj().clone(), vec![]),
-                    )?,
-                ));
+                let after = new_stx.clone();
+                return crate::elab::term::term_elab_m::with_macro_expansion_in_do(
+                    m,
+                    s,
+                    after,
+                    |m| elab_do_seq(m, TSyntax::from_obj(new_stx.into_obj()), dec, true),
+                );
             }
         }
     }
@@ -988,21 +947,11 @@ fn with_macro_expansion_elab(
     stx_new: Syntax,
     dec: DoElemCont,
 ) -> R<Expr> {
-    let sn = stx_new.clone();
-    let k = dm::do_fn(0, move |m, _| {
-        Ok(crate::elab_decl::do_::basic::elab_do_elem(
-            m,
-            TSyntax::from_obj(sn.clone().into_obj()),
-            dec.clone(),
-            true,
-        )?
-        .into_obj())
-    });
-    Ok(Expr::from_obj(
-        crate::elab::term::term_elab_m::with_macro_expansion_in_do(m, stx, stx_new, |m| {
-            crate::elab_decl::dm::run(m, k.as_obj().clone(), vec![])
-        })?,
-    ))
+    let after = stx_new.clone();
+    crate::elab::term::term_elab_m::with_macro_expansion_in_do(m, stx, after, |m| {
+        let stx = TSyntax::from_obj(stx_new.into_obj());
+        crate::elab_decl::do_::basic::elab_do_elem(m, stx, dec, true)
+    })
 }
 
 static K_TERM_MATCH: LeanLazy<Name> =
@@ -1084,29 +1033,37 @@ pub fn expand_to_term_match(m: &mut DoElabM<'_>, stx: TSyntax, dec: DoElemCont) 
             return crate::elab_decl::do_::basic::throw_error(m, msg);
         }
     }
-    let st = std::rc::Rc::new((discrs, gen_q, motive_q, m_gamma, dependent));
+    let st = (
+        larray(discrs),
+        LOption::from_option(gen_q),
+        LOption::from_option(motive_q),
+        m_gamma,
+    );
     with_duplicable_cont_r(
         m,
         dec,
         info,
-        std::rc::Rc::new(move |m, dec| {
-            expand_to_term_match_loop(m, st.clone(), dec, 0, alts.clone())
-        }),
+        (st, larray(alts)),
+        move |m, (st, alts), dec| {
+            let alts = alts.iter().cloned().collect();
+            expand_to_term_match_loop(m, st, dependent, dec, 0, alts)
+        },
     )
 }
 
-type TermMatchState = std::rc::Rc<(Vec<Syntax>, Option<Syntax>, Option<Syntax>, Expr, bool)>;
+/// The discriminants, `generalizing`, the motive, `m γ`.
+type TermMatchState = (LArray<Syntax>, LOption<Syntax>, LOption<Syntax>, Expr);
 
 /// `expandToTermMatch.loop i alts`: each alternative's right-hand side elaborated to syntax, then
 /// the term `match`.
 fn expand_to_term_match_loop(
     m: &mut DoElabM<'_>,
     st: TermMatchState,
+    dependent: bool,
     dec: DoElemCont,
     i: usize,
     alts: Vec<Syntax>,
 ) -> R<Expr> {
-    let (discrs, gen_q, motive_q, m_gamma, dependent) = (&st.0, &st.1, &st.2, &st.3, st.4);
     if i < alts.len() {
         // `(matchAltExpr| | $patterns,* => $seq)`
         let alt = &alts[i];
@@ -1125,24 +1082,21 @@ fn expand_to_term_match_loop(
         });
         let vars = get_patterns_vars_ex(dm::term(m), &pats_t)?;
         crate::elab_decl::do_::basic::check_mut_vars_for_shadowing(m, &vars)?;
-        let (seq2, dec2) = (seq.clone(), dec.clone());
-        let elab_rhs = move |m: &mut DoElabM<'_>, ty_q: LOption<Expr>| {
-            let seq = TSyntax::from_obj(seq2.clone().into_obj());
-            match (dependent, ty_q.get()) {
-                (true, Some(ty)) => elab_do_seq_with_refined_type(m, ty.clone(), seq, dec2.clone()),
-                _ => elab_do_seq(m, seq, dec2.clone(), true),
-            }
+        let elab_rhs = move |m: &mut DoElabM<'_>, (seq, dec), ty_q: LOption<Expr>| match ty_q.get()
+        {
+            Some(ty) if dependent => elab_do_seq_with_refined_type(m, ty.clone(), seq, dec),
+            _ => elab_do_seq(m, seq, dec, true),
         };
         let hint = dm::msg(vec![
             text("match_syntax alternative "),
             of_array(&patterns, dm::of_syntax),
         ]);
-        let (st2, dec3) = (st.clone(), dec.clone());
-        let r = crate::elab_decl::do_::basic::do_elab_to_syntax_with_expected_type_r(
+        return crate::elab_decl::do_::basic::do_elab_to_syntax_with_expected_type_r(
             m,
             hint,
+            (TSyntax::from_obj(seq.clone().into_obj()), dec.clone()),
             elab_rhs,
-            move |m, rhs| {
+            |m, rhs| {
                 // `(matchAltExpr| | $patterns,* => $rhs)`
                 let q = Q::of_core(dm::core_ctx(m));
                 let new_alt = q.node(
@@ -1154,22 +1108,20 @@ fn expand_to_term_match_loop(
                         raw(&rhs),
                     ],
                 );
-                let mut alts2 = alts.clone();
-                alts2[i] = new_alt;
-                Ok(
-                    expand_to_term_match_loop(m, st2.clone(), dec3.clone(), i + 1, alts2)?
-                        .into_obj(),
-                )
+                let mut alts = alts;
+                alts[i] = new_alt;
+                expand_to_term_match_loop(m, st, dependent, dec, i + 1, alts)
             },
             &seq,
-        )?;
-        return Ok(Expr::from_obj(r));
+        );
     }
+    let (discrs, gen_q, motive_q, m_gamma) = st;
     // `(match $[(generalizing := $gen?)]? $[(motive := $motive?)]? $[$discrs],* with $alts:matchAlt*)`
     let q = Q::of_core(dm::core_ctx(m));
     let gen_part = q.null(
         gen_q
-            .iter()
+            .get()
+            .into_iter()
             .map(|g| {
                 q.node(
                     K_GENERALIZING_PARAM.get(),
@@ -1186,7 +1138,8 @@ fn expand_to_term_match_loop(
     );
     let motive_part = q.null(
         motive_q
-            .iter()
+            .get()
+            .into_iter()
             .map(|mt| {
                 q.node(
                     K_MOTIVE.get(),
@@ -1208,7 +1161,7 @@ fn expand_to_term_match_loop(
     let discrs_node = Syntax::node(
         q.info.clone(),
         name_of(&["null"]),
-        slean_init::core_data::init::meta::defs::mk_sep_array(&larray(discrs.clone()), sep),
+        slean_init::core_data::init::meta::defs::mk_sep_array(&discrs, sep),
     );
     let term = q.node(
         K_TERM_MATCH.get(),
@@ -1221,13 +1174,7 @@ fn expand_to_term_match_loop(
             q.node(K_MATCH_ALTS.get(), vec![q.null(alts)]),
         ],
     );
-    crate::elab::term::term_elab_m::elab_term(
-        dm::term(m),
-        term,
-        LOption::some(m_gamma.clone()),
-        true,
-        true,
-    )
+    crate::elab::term::term_elab_m::elab_term(dm::term(m), term, LOption::some(m_gamma), true, true)
 }
 
 /// `mkDepMatchMotive discrs body`: `body` under one binder per discriminant, the first outermost,

@@ -3145,11 +3145,11 @@ pub fn elab_headers_aux(
     i: Nat,
     acc: LArray<PreElabHeaderResult>,
 ) -> R<LArray<PreElabHeaderResult>> {
-    let vs = views.clone();
-    let (pred, _scope_pred) = crate::elab::scoped::scoped_fn(1, move |args| {
-        let n = Name::from_obj(args.into_iter().next().expect("a name"));
-        let r = vs.iter().any(|v| *v.short_decl_name() == n);
-        Obj::boxed(r as usize)
+    // `fun n => views.any (·.shortDeclName == n)`: the terms' context keeps it, and a header may be elaborated on several threads
+    // (`TermElabM.par`)
+    let pred = lean_obj::closure::Closure::over(views.clone(), 1, |views, args| {
+        let n = Name::cast_ref(&args[0]);
+        Obj::boxed(views.iter().any(|v| v.short_decl_name() == n) as usize)
     });
     let (k, _scope_k) =
         crate::elab::scoped::scoped_monadic_fn::<lean_types::monad::TermFamily>(0, move |m, _| {

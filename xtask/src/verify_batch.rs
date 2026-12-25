@@ -66,7 +66,11 @@ impl Verdict {
 }
 
 /// Runs `slean verify-batch` on `files` (id, code); its results in order, and the run's wall time
-/// and peak RSS.
+/// and peak RSS. A run that ends otherwise than with 0, or whose answers aren't one for each file, in the files' order, each its id, is an
+/// error that says how it ended and the last of what it wrote. Each run writes and logs into files of its own, so that nothing of an earlier
+/// run in the same directory, or of one that still runs there, is taken for its answers (spec 040 FR124: on Dec 25, 2026 a batch that
+/// couldn't start its threads on a full machine ended at once, and the soundness corpus compared the answers of the run before, in the
+/// other order, with its 92 cases: 92 failures that said nothing of why).
 pub(crate) fn run_batch(
     slean: &Path,
     dir: &Path,
@@ -86,8 +90,23 @@ fn run_batch_env(
     lean_path: Option<&str>,
     env: &[(&str, String)],
 ) -> Result<(Vec<Value>, slean_oracle::process::Outcome, String), String> {
-    let input = dir.join("batch.jsonl");
-    let output = dir.join("batch.out.jsonl");
+    static RUNS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+    let run = format!(
+        "{}.{}",
+        std::process::id(),
+        RUNS.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
+    );
+    let input = dir.join(format!("batch.{run}.jsonl"));
+    let output = dir.join(format!("batch.{run}.out.jsonl"));
+    let log = dir.join(format!("batch.{run}.log"));
+    for old in [&output, &log] {
+        match std::fs::remove_file(old) {
+            Err(e) if e.kind() != std::io::ErrorKind::NotFound => {
+                return Err(format!("{}: {e}", old.display()));
+            }
+            _ => {}
+        }
+    }
     let mut text = String::new();
     for (id, code) in files {
         text.push_str(&json!({"id": id, "code": code}).to_string());
@@ -111,15 +130,49 @@ fn run_batch_env(
     for (k, v) in env {
         spec = spec.env(k, v);
     }
-    let log = dir.join("batch.log");
     let o = slean_oracle::process::run(&spec, &log)?;
     let stderr = std::fs::read_to_string(&log).unwrap_or_default();
-    let results: Vec<Value> = std::fs::read_to_string(&output)
-        .map_err(|e| format!("{}: {e} ({stderr})", output.display()))?
-        .lines()
-        .map(|l| serde_json::from_str(l).unwrap_or(Value::Null))
-        .collect();
+    if o.exit.code() != Some(0) {
+        return Err(ended_otherwise(&o.exit, &stderr));
+    }
+    let said = std::fs::read_to_string(&output)
+        .map_err(|e| format!("{}: {e} ({})", output.display(), last_lines(&stderr)))?;
+    let results = answers_of(&said, files).map_err(|e| format!("slean verify-batch: {e}"))?;
+    for f in [&input, &output] {
+        let _ = std::fs::remove_file(f);
+    }
     Ok((results, o, stderr))
+}
+
+/// The answers in `said`, one line for each of `files`, in their order, each with its file's id; anything else is an error.
+fn answers_of(said: &str, files: &[(String, String)]) -> Result<Vec<Value>, String> {
+    let lines: Vec<&str> = said.lines().filter(|l| !l.trim().is_empty()).collect();
+    if lines.len() != files.len() {
+        return Err(format!("{} answers for {} files", lines.len(), files.len()));
+    }
+    let mut out = Vec::with_capacity(files.len());
+    for (k, (line, (id, _))) in lines.iter().zip(files).enumerate() {
+        let v: Value = serde_json::from_str(line).map_err(|e| format!("answer {}: {e}", k + 1))?;
+        if v["id"] != id.as_str() {
+            return Err(format!("answer {} is for {}, not {id}", k + 1, v["id"]));
+        }
+        out.push(v);
+    }
+    Ok(out)
+}
+
+/// The last lines of what a run wrote, for a message.
+fn last_lines(text: &str) -> String {
+    let lines: Vec<&str> = text.lines().filter(|l| !l.trim().is_empty()).collect();
+    lines[lines.len().saturating_sub(8)..].join(" / ")
+}
+
+/// The error of a `verify-batch` that ended otherwise than with 0.
+fn ended_otherwise(exit: &slean_oracle::process::Exit, stderr: &str) -> String {
+    format!(
+        "slean verify-batch ended with {exit}: {}",
+        last_lines(stderr)
+    )
 }
 
 /// Cold `lean` on each file, `jobs` at a time; each file's verdict, wall time and peak RSS (KiB),
@@ -870,5 +923,60 @@ fn bench(a: &crate::util::Args) -> Result<(), String> {
         Ok(())
     } else {
         Err(format!("{} disagreements", disagreements.len()))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// spec 040 FR124: a `verify-batch` that ends otherwise than with 0, or writes no answers, is an error; the answers of an earlier
+    /// run in the same directory are never taken for its own.
+    #[cfg(unix)]
+    #[test]
+    fn a_batch_that_ended_otherwise_has_no_answers() {
+        let dir = std::env::temp_dir().join(format!("slean-run-batch-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let files = [(
+            "a.lean".to_string(),
+            "theorem t : True := trivial\n".to_string(),
+        )];
+        let before = "{\"id\":\"a.lean\",\"ok\":true}\n";
+        for (program, says) in [
+            ("/bin/false", "ended with exit code 1"),
+            ("/bin/true", ".out.jsonl"),
+        ] {
+            // (an earlier run's answers, under the old name and under each that this process gives)
+            std::fs::write(dir.join("batch.out.jsonl"), before).unwrap();
+            for k in 0..4 {
+                let name = format!("batch.{}.{k}.out.jsonl", std::process::id());
+                std::fs::write(dir.join(name), before).unwrap();
+            }
+            let e = run_batch(Path::new(program), &dir, &files, &[], None).err();
+            assert!(
+                e.as_deref().is_some_and(|e| e.contains(says)),
+                "{program}: {e:?}"
+            );
+        }
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// spec 040 FR124: the answers are one for each file, in their order, each with its file's id.
+    #[test]
+    fn answers_are_one_for_each_file_in_its_place() {
+        let files: Vec<(String, String)> = ["a.lean", "b.lean"]
+            .map(|f| (f.to_string(), String::new()))
+            .to_vec();
+        let answer = |id: &str| format!("{{\"id\":\"{id}\",\"ok\":true}}");
+        let both = format!("{}\n{}\n", answer("a.lean"), answer("b.lean"));
+        assert_eq!(answers_of(&both, &files).map(|a| a.len()), Ok(2));
+        for wrong in [
+            answer("a.lean"),
+            format!("{}\n{}\n", answer("b.lean"), answer("a.lean")),
+            format!("{}\n{{\"id\":\"b.le", answer("a.lean")),
+            format!("{both}{}\n", answer("c.lean")),
+        ] {
+            assert!(answers_of(&wrong, &files).is_err(), "{wrong}");
+        }
     }
 }

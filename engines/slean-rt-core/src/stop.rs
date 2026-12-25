@@ -302,7 +302,7 @@ pub fn run_apart<R: Send + 'static>(
         if state.left() {
             // the thread ends by itself, its work canceled; nobody waits for it
             drop(thread);
-            s.end_left();
+            s.end_without_its_thread();
             return Ok(Err(Ended::Left));
         }
         if main == DONE {

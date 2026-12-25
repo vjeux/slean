@@ -1112,8 +1112,15 @@ pub(crate) fn apply_result_r<T: Value>(
 /// `commitIfDidNotPostpone x`: `x`, keeping its state changes unless it postponed.
 #[lean_obj::lean_export("Lean.Elab.Term.commitIfDidNotPostpone", erased = [0], boxed, red_arg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
 pub fn commit_if_did_not_postpone(m: &mut TermM<'_>, x: Obj) -> TermResult<Obj> {
-    let r = observing(m, x)?;
-    apply_result(m, r)
+    commit_if_did_not_postpone_r(m, |m| run(m, x))
+}
+
+pub(crate) fn commit_if_did_not_postpone_r<T: Value>(
+    m: &mut TermM<'_>,
+    x: impl FnOnce(&mut TermM<'_>) -> TermResult<T>,
+) -> TermResult<T> {
+    let r = observing_r(m, x)?;
+    apply_result_r(m, r)
 }
 
 /// `throwMVarError m`: abort when errors were already logged, else Lean's error `m`.
@@ -1640,7 +1647,7 @@ pub(crate) fn elab_using_elab_fns_with_kind(
 }
 
 /// `withTermInfoContext' elaborator stx x expectedType?` for a Rust action `x`.
-fn with_term_info_context_r(
+pub(crate) fn with_term_info_context_r(
     m: &mut TermM<'_>,
     elaborator: Name,
     stx: Syntax,
@@ -5794,8 +5801,22 @@ pub fn elab_to_syntax(
     hint_q: LOption<MessageData>,
     r#ref: &Syntax,
 ) -> TermResult<Obj> {
+    let (ctx, stx) = with_fixed_term_elab(m.ctx().clone(), fixed_term_elab, hint_q, r#ref);
+    m.with_ctx(&ctx, |m| {
+        lean_obj::closure::Closure::from_obj(k)
+            .into_call(m, vec![stx.into_obj()])
+            .map_err(Exception::from_obj)
+    })
+}
+
+/// `ctx` with `fixed_term_elab` for its last fixed term elaborator, and the syntax `elabToSyntax% i` that stands for it.
+pub(crate) fn with_fixed_term_elab(
+    ctx: TermContext,
+    fixed_term_elab: Obj,
+    hint_q: LOption<MessageData>,
+    r#ref: &Syntax,
+) -> (TermContext, Syntax) {
     use lean_types::lean::elab::term::term_elab_m::ContextApi as _;
-    let ctx = m.ctx().clone();
     let elabs = ctx.fixed_term_elabs().clone();
     let f = elab_to_syntax_paps::fixed_term_elab(hint_q.into_obj(), fixed_term_elab);
     let info = slean_init::core_data::init::prelude::source_info_from_ref(r#ref, false);
@@ -5813,12 +5834,7 @@ pub fn elab_to_syntax(
             .clone(),
         ]),
     );
-    let ctx = ctx.with_fixed_term_elabs(elabs.push(f.into_obj()));
-    m.with_ctx(&ctx, |m| {
-        lean_obj::closure::Closure::from_obj(k)
-            .into_call(m, vec![stx.into_obj()])
-            .map_err(Exception::from_obj)
-    })
+    (ctx.with_fixed_term_elabs(elabs.push(f.into_obj())), stx)
 }
 
 /// `instToStringLVal.levelsToString levels`: `.{u,v}` (nothing for no levels).

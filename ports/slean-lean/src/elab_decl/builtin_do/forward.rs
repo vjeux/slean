@@ -107,18 +107,9 @@ pub fn try_elab_forward_app_q(
             q.node(K_HOLE.get(), vec![q.atom("_")])
         };
         let binders = raw_binders;
-        let x = lean_obj::closure::Closure::from_fn_local(2, move |args| {
-            crate::elab::binders::expand_fun_binders(
-                &binders,
-                hole.clone(),
-                lean_types::init::prelude::Context::cast_ref(&args[0]),
-                lean_types::init::prelude::State::from_obj(args[1].clone()),
-            )
-            .into_obj()
-        });
-        let r = lean_types::Prod::<LArray<Syntax>, lean_types::Prod<Syntax, lean_types::Boxed<bool>>>::from_obj(
-            crate::elab::util::lift_macro_m(dm::term(m), &x.into_obj())?,
-        );
+        let r = crate::elab::util::lift_macro_m_r(dm::term(m), |ctx, st| {
+            crate::elab::binders::expand_fun_binders(&binders, hole, ctx, st)
+        })?;
         let (binders, rest) = r.view();
         let is_pattern = rest.view().1.get();
         if is_pattern {
@@ -135,15 +126,13 @@ pub fn try_elab_forward_app_q(
         )
     };
     let ctx = dm::ctx(m).clone();
-    let (fw, body) = (forwarder.clone(), fwd_arg.body().clone());
-    let k = dm::term_fn(ctx, 2, move |m, args| {
+    let held = (forwarder.clone(), fwd_arg.body().clone());
+    let k = dm::term_fn(ctx, held, 2, |m, (forwarder, body), args| {
         let bs_expr = LArray::<Expr>::from_obj(args[0].clone());
-        let b = body.clone();
-        let lifted = crate::elab_decl::do_::control::effect_forwarder_lift_r(
-            m,
-            fw.clone(),
-            move |m, dec| crate::elab_decl::do_::basic::elab_do_seq(m, b, dec, true),
-        )?;
+        let lifted =
+            crate::elab_decl::do_::control::effect_forwarder_lift_r(m, forwarder, |m, dec| {
+                crate::elab_decl::do_::basic::elab_do_seq(m, body, dec, true)
+            })?;
         Ok(crate::elab_decl::do_::basic::mk_lambda_fvars(m, &bs_expr, lifted)?.into_obj())
     });
     let lifted_body: Expr = ::lean_obj::retype(crate::elab::binders::elab_fun_binders(

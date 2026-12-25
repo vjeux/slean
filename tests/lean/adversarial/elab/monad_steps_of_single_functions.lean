@@ -98,10 +98,37 @@ def name (e : Expr) : String := match e with
   | .const n _ => s!"{n}" | .fvar f => s!"{f.name}" | .app .. => "app" | .lam .. => "fun" | .forallE .. => "forall" | .letE .. => "let"
   | .mdata .. => "mdata" | .proj .. => "proj" | .sort .. => "sort" | .bvar i => s!"#{i}" | .mvar m => s!"{m.name}" | .lit _ => "lit"
 def c (n : Name) : Expr := .const n []
-/-- Every kind of an expression, with a subterm twice. -/
-def term : Expr :=
-  .letE `v (c `T) (.app (.lam `y (c `A) (.app (.bvar 0) (c `T)) .default) (.proj `P 1 (c `u)))
-    (.mdata {} (.forallE `z (c `T) (.app (c `u) (.lit (.natVal 3))) .default)) false
+set_option compiler.extract_closed false in
+/-- Every kind of an expression, with a subterm twice: made anew each time it's asked for. -/
+@[noinline] def term : IO Expr :=
+  pure (.letE `v (c `T) (.app (.lam `y (c `A) (.app (.bvar 0) (c `T)) .default) (.proj `P 1 (c `u)))
+    (.mdata {} (.forallE `z (c `T) (.app (c `u) (.lit (.natVal 3))) .default)) false)
+
+/-- The addresses of `e` and of all terms in it, each once, before `met`. -/
+unsafe def addresses (e : Expr) (met : List USize) : List USize :=
+  if met.contains (ptrAddrUnsafe e) then met else
+  let met := ptrAddrUnsafe e :: met
+  match e with
+  | .app f x => addresses x (addresses f met)
+  | .lam _ d b _ | .forallE _ d b _ => addresses b (addresses d met)
+  | .letE _ t v b _ => addresses b (addresses v (addresses t met))
+  | .mdata _ b | .proj _ _ b => addresses b met
+  | _ => met
+unsafe def apartImpl (e : Expr) : Bool :=
+  let places := (addresses e []).map (· % ForEachExprWhere.cacheSize)
+  places.eraseDups.length == places.length
+/-- Whether the terms in `e` have places of their own in what `forEachWhere` keeps of the terms that it has met: 8,191 places, by the terms'
+addresses. Where two fall on one, each is met anew after the other, and Lean's steps are more by an accident of the memory. -/
+@[implemented_by apartImpl, noinline] opaque apart (e : Expr) : Bool
+/-- Three terms, each with its terms apart. (Those that weren't are held, so that the next ones lie elsewhere.) -/
+def threeTerms : IO (List Expr) := do
+  let mut held := []
+  for _ in [0:100] do
+    let t ← term
+    let es := [c `T, t, .app t (c `T)]
+    if es.all apart then return es
+    held := es :: held
+  throw (.userError s!"{held.length} times two terms fell on one place")
 
 def view (n type : Name) (ctors : List Name) : Command.InductiveView where
   ref := .atom .none n.toString
@@ -178,7 +205,7 @@ def tree : Nat → Nat → Language.SnapshotTree
 
 @[noinline, nospecialize] def runReferences (l : References Unit Log) : IO Unit := do
   let small (n : Nat) (e : Expr) : Log Bool := step s!"{name e}" (e.approxDepth.toNat < n)
-  for e in [c `T, term, .app term (c `T)] do
+  for e in ← threeTerms do
     for n in [0, 2, 9] do
       let r ← newRef ({} : Std.HashMap Expr Unit)
       say s!"forEach {name e} {n}" (l.forEach (small n) e r)
@@ -186,7 +213,8 @@ def tree : Nat → Nat → Language.SnapshotTree
     for stop in [false, true] do
       say s!"forEachWhere {name e} {stop}" (l.forEachWhere (fun e => e.isApp || e.isConst) (fun e => step (name e) ()) e stop)
   let r ← newRef ({ visited := #[], checked := {} } : ForEachExprWhere.State)
-  for e in [c `T, term, c `T, c `u, term] do
+  let t ← term
+  for e in [c `T, t, c `T, c `u, t] do
     say s!"checked {name e}" (l.checked e r)
 
 #eval run functions

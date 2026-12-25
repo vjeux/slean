@@ -2671,8 +2671,13 @@ fn with_passed(passed: &[String], e: String) -> String {
 }
 
 /// The smoke checks (FR5), in `work`, with a clean environment: `PATH` the toolchain's `bin`
-/// and the system's, `HOME` and `TMPDIR` in `work`.
-fn smoke(tc: &Path, work: &Path, emulated: bool) -> Result<Vec<String>, String> {
+/// and the system's, `HOME` and `TMPDIR` in `work`. `in_memory`: a directory with another copy of the toolchain, `toolchain`, which nothing of was started.
+fn smoke(
+    tc: &Path,
+    work: &Path,
+    emulated: bool,
+    in_memory: Option<&Path>,
+) -> Result<Vec<String>, String> {
     let lean = manifest_lean_version(tc);
     // spec 035 FR10: slean's own libraries under the stock names, and no stock static library for
     // the default Lean version (Linux and macOS).
@@ -2787,6 +2792,18 @@ fn smoke(tc: &Path, work: &Path, emulated: bool) -> Result<Vec<String>, String> 
         &cache_env,
         [cold_bar, by_itself_bar],
     ));
+    let home_in_memory = in_memory.map(|dir| dir.join("home").display().to_string());
+    if let Some((dir, home)) = in_memory.zip(home_in_memory.as_deref()) {
+        steps.push((
+            "lean ImportLean.lean (a new toolchain in memory)",
+            dir.join("toolchain/bin/lean"),
+            vec!["ImportLean.lean"],
+            elab.as_path(),
+            vec![],
+            vec![("HOME", home)],
+            cold_bar,
+        ));
+    }
     if cfg!(unix) {
         steps.push((
             "lean Smoke.lean (at most 256 open files)",
@@ -3234,6 +3251,20 @@ pub fn seatbelt_profile(hide: &[PathBuf], keep: &Path) -> String {
     profile
 }
 
+/// Mounts an empty file system in memory at `dir`, which takes `size` at most, for this process and those that it starts.
+fn mount_memory(dir: &Path, size: &str) -> Result<(), String> {
+    let st = Command::new("mount")
+        .args(["-t", "tmpfs", "-o", &format!("size={size}"), "tmpfs"])
+        .arg(dir)
+        .status()
+        .map_err(|e| format!("mount: {e}"))?;
+    let is_empty = || std::fs::read_dir(dir).is_ok_and(|mut d| d.next().is_none());
+    match st.success() && is_empty() {
+        true => Ok(()),
+        false => Err(format!("no memory was mounted at {}", dir.display())),
+    }
+}
+
 /// `release smoke` (run by `verify` under `unshare`): hides each `--hide` directory, then runs
 /// the smoke checks.
 fn smoke_inner(args: &Args) -> Result<(), String> {
@@ -3259,20 +3290,22 @@ fn smoke_inner(args: &Args) -> Result<(), String> {
     std::env::set_current_dir(&work).map_err(|e| e.to_string())?;
     for (_, h) in args.flags.iter().filter(|(k, _)| k == "hide") {
         let h = h.as_deref().ok_or("--hide DIR")?;
-        let st = Command::new("mount")
-            .args(["-t", "tmpfs", "-o", "size=64k", "tmpfs", h])
-            .status()
-            .map_err(|e| format!("mount: {e}"))?;
-        if !st.success()
-            || std::fs::read_dir(h)
-                .map(|mut d| d.next().is_some())
-                .unwrap_or(true)
-        {
-            return Err(format!("could not hide {h}"));
-        }
+        mount_memory(Path::new(h), "64k").map_err(|e| format!("could not hide {h}: {e}"))?;
         println!("hidden: {h}");
     }
-    for line in smoke(&tc, &work, args.has("emulated"))? {
+    // (A file system in memory tells no time finer than a tick of the system's, like a Mac's and Docker's. What `lean` knows a file by that it
+    // has just written goes by other rules there, which no disk of a Linux machine shows: on Dec 25, 2026 a release's archives read Lean's
+    // library whole again at every open in their first seconds, and only a Mac was over the bar.)
+    let emulated = args.has("emulated");
+    let mounts = args.has("hide");
+    let in_memory = (mounts && !emulated).then(|| work.join("memory"));
+    if let Some(dir) = &in_memory {
+        std::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+        mount_memory(dir, "8g")?;
+        util::copy_tree(&tc, &dir.join("toolchain"))?;
+        std::fs::create_dir_all(dir.join("home")).map_err(|e| e.to_string())?;
+    }
+    for line in smoke(&tc, &work, emulated, in_memory.as_deref())? {
         println!("{line}");
     }
     Ok(())
@@ -3408,7 +3441,7 @@ fn verify(args: &Args) -> Result<(), String> {
     let (manifest, notes) = check_unpacked(&dest, &tag, platform)?;
     steps.push("ok: toolchain contents, run paths and libraries, no build-machine path".into());
     let (smoke_steps, hidden) = if args.has("no-hide") {
-        (smoke(&dest, &work, args.has("emulated"))?, vec![])
+        (smoke(&dest, &work, args.has("emulated"), None)?, vec![])
     } else {
         smoke_hidden(&dest, &work, args.has("emulated"))?
     };

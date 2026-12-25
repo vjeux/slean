@@ -197,6 +197,56 @@ fn a_run_s_process_id_is_its_own() {
     });
 }
 
+/// spec 044 FR49: a run whose process was killed goes on until its code has returned, as one that left does, and until then its
+/// session keeps what it has: a task that it makes afterwards and that waits for another runs once that one is done. (With no
+/// task at work the session gave them all up, and its thread put a task into the list of one whose memory was free.)
+#[test]
+fn a_killed_run_keeps_its_tasks_until_its_code_returns() {
+    use slean_rt_core::task;
+    in_a_child(
+        "a_killed_run_keeps_its_tasks_until_its_code_returns",
+        || {
+            static RAN: AtomicUsize = AtomicUsize::new(0);
+            static RETURNED: AtomicBool = AtomicBool::new(false);
+            const ROUNDS: usize = 3;
+            let s = sharing(false);
+            let gone = Arc::downgrade(&s);
+            let killed = run_apart(&s, || {
+                // SAFETY: a signal to the process that stands for this run.
+                unsafe { libc::kill(process_id() as i32, libc::SIGKILL) };
+                assert!(wait(session::over));
+                for round in 1..=ROUNDS {
+                    fn ran() {
+                        RAN.fetch_add(1, Ordering::SeqCst);
+                    }
+                    // SAFETY: each object is made here, and given away or released once.
+                    unsafe {
+                        let p = task::lean_io_promise_new();
+                        let result = task::lean_io_promise_result_opt(p);
+                        let waits = task::lean_task_map_core(closure(ran), result, 0, false, false);
+                        // (the only task of the session that runs ends)
+                        on_the_worker(|| ());
+                        std::thread::sleep(Duration::from_millis(50));
+                        lean_dec(task::lean_io_promise_resolve(lean_box(0), p));
+                        wait(|| RAN.load(Ordering::SeqCst) == round);
+                        lean_dec(waits);
+                        lean_dec(p);
+                    }
+                }
+                RETURNED.store(true, Ordering::SeqCst);
+            });
+            assert_eq!(killed.unwrap(), Err(Ended::Stopped(Stop::Signal(9))));
+            drop(s);
+            assert!(wait(|| RETURNED.load(Ordering::SeqCst)) || RAN.load(Ordering::SeqCst) == 0);
+            assert_eq!(RAN.load(Ordering::SeqCst), ROUNDS);
+            assert!(
+                wait(|| gone.upgrade().is_none()),
+                "the session is let go of"
+            );
+        },
+    );
+}
+
 /// spec 044 FR49: that process ends too when the build is killed, whatever program the build had started
 /// goes on.
 #[test]
