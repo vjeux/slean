@@ -10,6 +10,8 @@ import Lean
 - `turn LINK DIR`: `LINK`, which is a link, is one to `DIR` from now on.
 - `ask … | …`: an import, or several at once, each for an environment that's asked (`answer`). Its answer is printed under the
   number of the line and its own.
+
+The last line is `through`.
 -/
 
 open Lean System
@@ -141,4 +143,6 @@ unsafe def main (args : List String) : IO Unit := do
       let answers ← asks.mapM fun (q, k) => return (k, ← IO.asTask (prio := .dedicated) (answer q))
       for (k, t) in answers do IO.println s!"{i}.{k}\n{(← IO.ofExcept t.get).trimAsciiEnd}"
     | _ => pure ()
+  -- (all is printed: a process that crashes later on has answered)
+  IO.println "through"
   (← IO.getStdout).flush
