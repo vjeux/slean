@@ -2,7 +2,7 @@
 
 use crate::data::monad::Dict;
 use lean_obj::closure::Closure;
-use lean_obj::{Obj, Value};
+use lean_obj::{Nat, Obj, Value};
 use lean_types::init::prelude::{BEq, Monad};
 use lean_types::lean::data::assoc_list::AssocList;
 use lean_types::prelude::*;
@@ -165,6 +165,45 @@ pub fn insert(beq: BEq<Obj>, m: AList, k: Obj, v: Obj) -> AList {
     } else {
         insert_new(m, k, v)
     }
+}
+/// `find? k l` of a list whose keys are numbers, and how many cells stand before it.
+fn find_number_at<'a>(l: &'a Obj, k: &Nat) -> Option<(usize, &'a Obj)> {
+    let mut l = l;
+    let mut n = 0;
+    while let Some(c) = l.ctor_of(1, 3, 0) {
+        let k2 = c.field(0);
+        // (two small numbers are equal if their words are)
+        if k2.ptr_eq(k.as_obj()) || (!k2.is_scalar() && Nat::cast_ref(k2) == k) {
+            return Some((n, c.field(1)));
+        }
+        l = c.field(2);
+        n += 1;
+    }
+    None
+}
+/// `find? k l` of a list whose keys are numbers.
+pub(crate) fn find_number<'a, V: Value>(l: &'a AssocList<Nat, V>, k: &Nat) -> Option<&'a V> {
+    find_number_at(l.as_obj(), k).map(|(_, v)| V::cast_ref(v))
+}
+/// `insert l k v` of a list whose keys are numbers: the first cell of `k` changed where it is, or a new one in front.
+pub(crate) fn insert_number<V: Value>(l: AssocList<Nat, V>, k: Nat, v: V) -> AssocList<Nat, V> {
+    let mut l = l.into_obj();
+    let Some((before, _)) = find_number_at(&l, &k) else {
+        return AssocList::from_obj(cons(k.into_obj(), v.into_obj(), l));
+    };
+    let mut at = &mut l;
+    for _ in 0..before {
+        at = at.make_mut().expect("a cons cell").field_mut(2);
+    }
+    let mut c = at.make_mut().expect("a cons cell");
+    c.set(0, k.into_obj());
+    c.set(1, v.into_obj());
+    AssocList::from_obj(l)
+}
+/// The entries of a list whose keys are numbers, in order.
+pub(crate) fn number_entries<V: Value>(l: &AssocList<Nat, V>) -> Vec<(Nat, V)> {
+    let own = |(k, v)| (Nat::from_obj(k), V::from_obj(v));
+    pairs(l.as_obj()).into_iter().map(own).collect()
 }
 /// `erase a l`: without the first cell of `a`.
 #[lean_obj::lean_export("Lean.AssocList.erase", erased = [0, 1], red_arg(x2, x3, x4))]
