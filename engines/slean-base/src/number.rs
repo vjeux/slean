@@ -352,7 +352,7 @@ impl Shr<usize> for &Natural {
 /// let n = Cut::new(None);
 /// assert!(n + 1 > 7 && n.of(&["a", "b"]).is_none());
 /// ```
-/// ```compile_fail,E0277
+/// ```compile_fail,E0308
 /// # use slean_base::number::Cut;
 /// let n = Cut::new(None);
 /// assert!(n + 1 > n);
