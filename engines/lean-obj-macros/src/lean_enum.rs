@@ -413,6 +413,7 @@ fn inductive(
             }
             Some((fields, layout)) => {
                 let (no, ss) = (layout.num_objs, layout.scalar_size);
+                let no8 = u8::try_from(no).expect("fits: a constructor's fields");
                 let fids: Vec<&Ident> = fields.iter().map(|f| &f.ident).collect();
                 let vtys: Vec<Tokens> = fields.iter().map(view_ty).collect();
                 let tys: Vec<&Type> = fields.iter().map(|f| &f.ty).collect();
@@ -421,7 +422,7 @@ fn inductive(
                 ctor_arms.extend(quote! {
                     #tag if #c.has_shape(#no, #ss) => #view::#vi { #(#fids: #reads,)* },
                 });
-                match_arms.extend(quote!(#tag => #c.has_shape(#no, #ss),));
+                match_arms.extend(quote!(#tag => o.is_exactly(#tag, #no8, #ss),));
                 let body = new_ctor(tag, fields, layout);
                 decls.extend(quote! { #doc_attrs fn #fun(#(#fids: #tys),*) -> Self; });
                 impls.extend(quote! {

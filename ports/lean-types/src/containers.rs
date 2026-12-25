@@ -41,7 +41,7 @@ impl<T: Value> Kind for kinds::List<T> {
         }
     }
     fn matches(o: &Obj) -> bool {
-        o.unbox() == Some(0) || o.ctor_of(1, 2, 0).is_some()
+        o.unbox() == Some(0) || o.is_exactly(1, 2, 0)
     }
     const CARRIES: bool = T::CARRIES;
     fn for_lean(o: Obj) -> Obj {
@@ -190,7 +190,7 @@ impl<T: Value> Kind for kinds::Option<T> {
         Some(T::cast_ref(c.field(0)))
     }
     fn matches(o: &Obj) -> bool {
-        o.unbox() == Some(0) || o.ctor_of(1, 1, 0).is_some()
+        o.unbox() == Some(0) || o.is_exactly(1, 1, 0)
     }
     const CARRIES: bool = T::CARRIES;
     fn for_lean(o: Obj) -> Obj {
@@ -244,7 +244,7 @@ impl<A: Value, B: Value> Kind for kinds::Prod<A, B> {
         (A::cast_ref(c.field(0)), B::cast_ref(c.field(1)))
     }
     fn matches(o: &Obj) -> bool {
-        o.structure(2, 0).is_some()
+        o.is_exactly(0, 2, 0)
     }
     const CARRIES: bool = A::CARRIES || B::CARRIES;
     fn for_lean(o: Obj) -> Obj {

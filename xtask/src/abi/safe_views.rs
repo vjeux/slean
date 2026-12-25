@@ -923,7 +923,7 @@ impl TypeDb {
         let matches = if boxed {
             format!("o.unbox() == Some({})", c.cidx)
         } else {
-            format!("o.{ctor}.is_some()")
+            format!("o.is_exactly({}, {}, {})", c.cidx, c.num_objs, c.scalar_sz)
         };
         let _ = writeln!(
             s,
@@ -1106,7 +1106,12 @@ impl TypeDb {
         let boxed_idx: Vec<String> = boxed.iter().map(|c| c.cidx.to_string()).collect();
         let obj_checks: Vec<String> = objs
             .iter()
-            .map(|c| format!("{} => c.has_shape({}, {})", c.cidx, c.num_objs, c.scalar_sz))
+            .map(|c| {
+                format!(
+                    "{0} => o.is_exactly({0}, {1}, {2})",
+                    c.cidx, c.num_objs, c.scalar_sz
+                )
+            })
             .collect();
         let matches = format!(
             "match o.unbox() {{\n            Some(i) => [{}].contains(&i),\n            None => o.ctor().is_some_and(|c| match c.tag() {{ {}{}_ => false }}),\n        }}",

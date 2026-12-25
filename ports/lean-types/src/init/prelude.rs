@@ -271,8 +271,8 @@ impl lean_obj::Kind for kinds::Name {
         match o.unbox() {
             Some(i) => [0usize].contains(&i),
             None => o.ctor().is_some_and(|c| match c.tag() {
-                1 => c.has_shape(2, 8),
-                2 => c.has_shape(2, 8),
+                1 => o.is_exactly(1, 2, 8),
+                2 => o.is_exactly(2, 2, 8),
                 _ => false,
             }),
         }

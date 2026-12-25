@@ -51,7 +51,7 @@ impl lean_obj::Kind for kinds::Context {
         }
     }
     fn matches(o: &lean_obj::Obj) -> bool {
-        o.structure(3, 4).is_some()
+        o.is_exactly(0, 3, 4)
     }
 }
 
