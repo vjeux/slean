@@ -820,8 +820,6 @@ pub(super) fn restore_preserved(
 /// `grind` hands one state from call to call, with what thousands of them found.
 #[derive(Default)]
 pub(super) struct Asked {
-    /// Lean's terms for the ones asked for.
-    pub(super) terms: FxHashMap<ExprId, Expr>,
     /// The parts of the results found to have the question's variables only.
     within: slean_base::hash::table::FxHashSet<ExprId>,
     /// The terms in Lean's `Simp.State` that were gone through for the metavariables that they name.
@@ -833,16 +831,6 @@ pub(super) struct Asked {
 }
 
 impl Asked {
-    /// Lean's term for `e`, a binder's variable in it by its name: another call can have had one of the same name, as `grind`'s
-    /// matching begins its names anew each time (`_uniq.grind.ematch.1`).
-    fn term(
-        &mut self,
-        chk: &slean_meta_arena::Checker<'_, MetaCtx<'_>>,
-        e: ExprId,
-    ) -> Option<Expr> {
-        encode(chk, e, &mut self.terms)
-    }
-
     /// Notes the metavariables of the engine's that `e` names, a term that goes to Lean's `Simp.State`.
     fn name(&mut self, chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>, e: ExprId) {
         let (mut new, mut levels) = (Vec::new(), Vec::new());
@@ -931,7 +919,7 @@ pub(super) fn lean_cached(
         return None;
     }
     let mut asked = std::mem::take(&mut seed(chk).asked);
-    let r = asked.term(chk, e).and_then(|x| cache.find(&x));
+    let r = encode(chk, e).and_then(|x| cache.find(&x));
     let r = r.map(|r| slean_meta_arena::simp::Res {
         expr: asked.result(chk, &re, r.expr()),
         proof: r.proof_q().get().map(|p| asked.result(chk, &re, p)),
@@ -963,7 +951,7 @@ pub(super) fn lean_congr_cached(
         return None;
     }
     let mut asked = std::mem::take(&mut seed(chk).asked);
-    let t = asked.term(chk, f).and_then(|f| cache.get(&f));
+    let t = encode(chk, f).and_then(|f| cache.get(&f));
     let t = t.map(|t| {
         t.get().map(|t| CongrTheorem {
             ty: asked.result(chk, &re, t.r#type()),
@@ -987,7 +975,7 @@ pub(super) fn lean_dsimp_cached(
     let (cache, re) = (cache.clone(), seed(chk).reentry.clone()?);
     let _off = super::super::OffTheCount::from_here();
     let mut asked = std::mem::take(&mut seed(chk).asked);
-    let r = asked.term(chk, e);
+    let r = encode(chk, e);
     let r = r.and_then(|x| crate::simp::dsimp::dsimp_cache_find(&cache, &x));
     let r = r.map(|r| asked.result(chk, &re, r));
     seed(chk).asked = asked;
@@ -1068,7 +1056,7 @@ fn file(
     for e in terms.collect::<Vec<_>>() {
         asked.name(chk, e);
     }
-    let found = super::Found::of(chk, found, &mut asked.terms);
+    let found = super::Found::of(chk, found);
     seed(chk).asked = asked;
     if !found.is_empty() {
         re.simp_st.modify(|st| found.file(st));
@@ -1260,11 +1248,9 @@ fn call_with<T>(
 }
 
 /// The binders the engine is under, handed over with a term: the Meta context with their
-/// declarations and instances added ([`super::super::own_fvar_id`]), the encodings of the variables, and
-/// the variables by those names.
+/// declarations and instances added ([`super::super::own_fvar_id`]), and the variables by those names.
 struct Locals {
     meta_ctx: lean_types::lean::meta::basic::Context,
-    memo: FxHashMap<ExprId, Expr>,
     names: FxHashMap<NameId, ExprId>,
     /// Their types and values, as the context has them.
     handed: Vec<ExprId>,
@@ -1286,7 +1272,6 @@ impl Locals {
             insts,
             vars,
             handed,
-            memo,
         } = super::super::lean_context(chk, &at, filled)?;
         let names = vars
             .iter()
@@ -1297,7 +1282,6 @@ impl Locals {
             .with_local_instances(insts);
         Some(Locals {
             meta_ctx,
-            memo,
             names,
             handed,
         })
@@ -1364,7 +1348,6 @@ fn known_assignments(
 fn sets_with_hyps(
     chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
     ctx: &lean_types::lean::meta::tactic::simp::types::Context,
-    memo: &mut FxHashMap<ExprId, Expr>,
     filled: bool,
 ) -> Option<Option<LArray<SimpTheorems>>> {
     use lean_types::lean::meta::tactic::simp::types::ContextApi as _;
@@ -1384,11 +1367,11 @@ fn sets_with_hyps(
             true => slean_meta_arena::inst_shown(chk, proof),
             false => proof,
         };
-        let x = encode(chk, x, memo)?;
+        let x = encode(chk, x)?;
         let thm = SimpTheorem::mk(
             keys,
             LArray::new(),
-            encode(chk, proof, memo)?,
+            encode(chk, proof)?,
             lean_obj::Nat::small(1000),
             true,
             perm,
@@ -1453,17 +1436,16 @@ impl HandedOver {
         let exports = exports_of(chk, &mut locals, e, &context, filled)?;
         let level_exports = level_exports_of(chk, mctx, e, &context, &exports, filled)?;
         let told = news.told(chk, &mut locals, mctx, &exports, &level_exports)?;
-        let memo = &mut locals.memo;
         let sets = match hyps {
             false => None,
-            true => sets_with_hyps(chk, &re.simp_ctx, memo, filled)?,
+            true => sets_with_hyps(chk, &re.simp_ctx, filled)?,
         };
         Some(HandedOver {
             sets,
-            e: encode(chk, e, memo)?,
+            e: encode(chk, e)?,
             parent: match parent {
                 None => None,
-                Some(p) => Some(encode(chk, p, memo)?),
+                Some(p) => Some(encode(chk, p)?),
             },
             locals,
             exports,
@@ -1634,8 +1616,8 @@ impl News {
                 },
             )
         };
-        let mut term = |chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>, e| {
-            known(chk, e).then(|| encode(chk, e, &mut locals.memo))?
+        let term = |chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>, e| {
+            known(chk, e).then(|| encode(chk, e))?
         };
         let mut told = Told::default();
         for (id, v, is_named) in self.exprs {
@@ -1992,7 +1974,7 @@ fn exports_of(
     for &k in base.iter().chain(open.iter()) {
         let id = if k & slean_meta_arena::LOCAL_FVAR != 0 {
             let x = chk.st.mk_fvar(FVarId(k & !slean_meta_arena::LOCAL_FVAR));
-            match locals.memo.get(&x)?.view() {
+            match encode(chk, x)?.view() {
                 V::Fvar { fvar_id } => fvar_id.clone(),
                 _ => return None,
             }
@@ -2038,7 +2020,7 @@ fn export(
         None => None,
         Some(da) => {
             let known = chk.ctx.mvar_ids.iter().any(|(t, _)| *t == da.pending);
-            let da = known.then(|| encode_delayed(chk, &da, |x| encode(chk, x, &mut locals.memo)));
+            let da = known.then(|| encode_delayed(chk, &da, |x| encode(chk, x)));
             Some(da?.ok()?)
         }
     };
@@ -2058,7 +2040,7 @@ fn export(
         })
         .cloned()
         .collect();
-    let ty = encode(chk, ty, &mut locals.memo)?;
+    let ty = encode(chk, ty)?;
     let TExprView::MVar(n) = chk.st.expr_view(m) else {
         return None;
     };

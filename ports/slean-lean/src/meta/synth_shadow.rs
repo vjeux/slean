@@ -410,12 +410,11 @@ fn encode_result(
         .iter()
         .map(|&n| chk.ctx.name_obj(&chk.st, n))
         .collect();
-    let mut memo = FxHashMap::default();
     let mut mvars = Vec::with_capacity(a.mvars.len());
     for &mv in &a.mvars {
-        mvars.push(encode(chk, mv, &mut memo)?);
+        mvars.push(encode(chk, mv)?);
     }
-    let expr = encode(chk, a.expr, &mut memo)?;
+    let expr = encode(chk, a.expr)?;
     Some(Some(
         lean_types::lean::meta::basic::AbstractMVarsResult::mk(
             lean_obj::LArray::from_vec(params),
@@ -1119,8 +1118,7 @@ fn lean_cache_find(
         && let Some(e) = state(chk).lean.find(k)
     {
         // Re-instantiated with the closure's variables, it also goes under the raw key, and is the answer as it stands there.
-        let mut memo = FxHashMap::default();
-        let names = xs.iter().map(|&x| encode(chk, x, &mut memo));
+        let names = xs.iter().map(|&x| encode(chk, x));
         if let (Some(raw), Some(names)) = (raw, names.collect::<Option<Vec<Expr>>>()) {
             let names = lean_obj::LArray::from_vec(names);
             let r = e.result_q().get().map(|r| {
