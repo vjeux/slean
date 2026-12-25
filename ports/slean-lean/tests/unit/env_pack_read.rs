@@ -16,13 +16,13 @@ use slean_pack::adapter::held_part_pack;
 use slean_pack::held::{Found, Held, module_in, row_of};
 use std::path::{Path, PathBuf};
 
-fn fp(p: &Path) -> FilePath {
+pub(crate) fn fp(p: &Path) -> FilePath {
     FilePath::mk(LString::new(&p.to_string_lossy()))
 }
 
 /// Whose turn it is of the tests that walk modules of one name, each in a directory of its own: a walk goes to where the last one found
 /// a module as long as that's there (`held_by_packs`), and a test takes its directory away at its end.
-static WALKS: std::sync::Mutex<()> = std::sync::Mutex::new(());
+pub(crate) static WALKS: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
 /// The pack that the module `m` of the directory `dir` is in for an import.
 fn held_in(dir: &Path, m: &str) -> Option<Held> {
@@ -55,12 +55,12 @@ fn prelude_pack(dir: &Path, with: (&str, &str)) -> Option<PathBuf> {
 }
 
 /// The module whose name is printed so.
-fn module(printed: &str) -> slean_base::names::Name {
+pub(crate) fn module(printed: &str) -> slean_base::names::Name {
     slean_base::names::printed(printed).collect()
 }
 
 /// [`core_pack`] of the core modules `modules` (name, path).
-fn core_pack_of(dir: &Path, modules: &[(&str, &str)]) -> Option<PathBuf> {
+pub(crate) fn core_pack_of(dir: &Path, modules: &[(&str, &str)]) -> Option<PathBuf> {
     let lib = slean_test_env::stock_lean()?.join("lib/lean");
     let mut packs = Vec::new();
     for &(m, rel) in modules {
@@ -580,7 +580,6 @@ fn a_module_s_private_part_is_built_only_when_read() {
 #[test]
 fn the_build_ahead_extends_a_chain_kept_in_part() {
     use lean_obj::Value as _;
-    use lean_types::lean::environment::OLeanLevel;
     use slean_lean::env::pack_read::{build_ahead, release_open};
     let dir = std::env::temp_dir().join(format!("slean-pack-ahead-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
@@ -601,10 +600,10 @@ fn the_build_ahead_extends_a_chain_kept_in_part() {
     let exported = read_in(&dir, "Init.Coe", false, 1);
     assert_eq!(exported.len(), 1, "the exported part alone");
     let row = held_in(&dir, "Init.Coe").expect("a pack has it").row();
-    let [data, _] = build_ahead(&path, row, OLeanLevel::Private).expect("the build ahead");
+    let [data, _] = build_ahead(&path, row, [usize::MAX; 2]).expect("the build ahead");
     assert_eq!(data, 2, "the server and private parts built ahead");
     assert_eq!(
-        build_ahead(&path, row, OLeanLevel::Private).expect("again"),
+        build_ahead(&path, row, [usize::MAX; 2]).expect("again"),
         [0, 0],
         "kept that far: nothing built again"
     );
@@ -631,6 +630,7 @@ fn the_build_ahead_extends_a_chain_kept_in_part() {
 #[test]
 fn a_module_behind_olean_files_is_built_with_what_it_imports() {
     use lean_types::lean::environment::OLeanLevel::Private;
+    use slean_lean::env::import_needs::{Asks, Takes};
     use slean_lean::env::pack_read::{build_ahead, build_from, release_open};
     let _turn = WALKS.lock().unwrap_or_else(|e| e.into_inner());
     let dir = std::env::temp_dir().join(format!("slean-pack-behind-{}", std::process::id()));
@@ -652,12 +652,18 @@ fn a_module_behind_olean_files_is_built_with_what_it_imports() {
         let m = name_to_string(m.clone(), false);
         Ok(Some((path.clone(), held(m.as_str()).row())))
     };
-    if let Err(e) = build_from(&held("Init.Notation"), Private, &find) {
+    let asks = Asks {
+        level: Private,
+        signatures: false,
+    };
+    let all = Takes::at_first(false);
+    if let Err(e) = build_from(&held("Init.Notation"), all, asks, &find) {
         let said = slean_init::system::init::system::io_error::to_string(e);
         panic!("not built: {}", said.as_str());
     }
     // (how many parts are left to build)
-    let left = |(m, _): (&str, &str)| build_ahead(&path, held(m).row(), Private).unwrap()[0];
+    let left =
+        |(m, _): (&str, &str)| build_ahead(&path, held(m).row(), [usize::MAX; 2]).unwrap()[0];
     assert_eq!(modules.map(left), [0, 0, 0, 3, 3]);
     release_open();
     let _ = std::fs::remove_dir_all(&dir);
@@ -667,7 +673,6 @@ fn a_module_behind_olean_files_is_built_with_what_it_imports() {
 /// reads it: kept until the import's end, the tables of Mathlib's 8,731 took 2 GB.
 #[test]
 fn the_build_ahead_lets_go_of_a_module_s_own_pack() {
-    use lean_types::lean::environment::OLeanLevel;
     use slean_lean::env::pack_read::{PackMat, build_ahead, open_packs, release_open};
     let dir = std::env::temp_dir().join(format!("slean-pack-ahead-own-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
@@ -676,7 +681,7 @@ fn the_build_ahead_lets_go_of_a_module_s_own_pack() {
         return;
     };
     release_open();
-    let [data, _] = build_ahead(&own, 0, OLeanLevel::Private).expect("the build ahead");
+    let [data, _] = build_ahead(&own, 0, [usize::MAX; 2]).expect("the build ahead");
     assert_eq!(data, 3, "its three data parts");
     assert_eq!(open_packs(), 0);
     let alone = PackMat::open(&own).expect("the pack opens");
@@ -686,16 +691,36 @@ fn the_build_ahead_lets_go_of_a_module_s_own_pack() {
 
 /// spec 017 FR65: the build ahead (FR58) builds the parts its import reads: the exported part for
 /// a `module`'s import, the server's too in the server, and every part at the private level (a
-/// file that is not a `module` imports everything, its imports' proofs included).
+/// file that is not a `module` imports everything, its imports' proofs included); and nothing of a module's data where only its code
+/// is taken.
 #[test]
 fn the_build_ahead_builds_the_parts_its_import_reads() {
-    use lean_types::lean::environment::OLeanLevel;
-    use slean_lean::env::pack_read::reads_ahead;
-    assert_eq!(reads_ahead(OLeanLevel::Exported, 3), 1);
-    assert_eq!(reads_ahead(OLeanLevel::Server, 3), 2);
-    assert_eq!(reads_ahead(OLeanLevel::Private, 3), 3);
-    assert_eq!(reads_ahead(OLeanLevel::Server, 1), 1);
-    assert_eq!(reads_ahead(OLeanLevel::Private, usize::MAX), usize::MAX);
+    use lean_types::lean::environment::OLeanLevel::{Exported, Private, Server};
+    use slean_lean::env::import_needs::{Asks, How, Takes};
+    let of = |level, all, exported, meta| {
+        let asks = Asks {
+            level,
+            signatures: false,
+        };
+        let how = How {
+            all,
+            exported,
+            meta,
+        };
+        // (of what a module imports that is itself imported with neither `all` nor `meta`)
+        let above = Takes {
+            all: false,
+            ..Takes::at_first(false)
+        };
+        above.below(how, asks).map(|takes| takes.parts(asks))
+    };
+    const ALL: usize = usize::MAX;
+    assert_eq!(of(Exported, false, true, false), Some([1, 0]));
+    assert_eq!(of(Exported, false, true, true), Some([1, ALL]));
+    assert_eq!(of(Exported, false, false, true), None);
+    assert_eq!(of(Server, false, true, false), Some([2, ALL]));
+    assert_eq!(of(Server, false, false, false), Some([0, ALL]));
+    assert_eq!(of(Private, false, true, false), Some([ALL, ALL]));
 }
 
 /// spec 017 FR59: a pack-held module's IR declarations (`declMapExt`'s entries of its `.ir` part,
@@ -1100,7 +1125,10 @@ fn a_lookup_in_a_pack_builds_no_name() {
 /// module of a `lake build` read the names again, and let go of them without freeing them.
 #[test]
 fn a_closure_walked_before_is_not_read_again() {
+    use lean_types::lean::environment::OLeanLevel::Private;
+    use slean_lean::env::import_needs::{Asks, Takes};
     use slean_lean::env::pack_read::{held_by_packs, release_open};
+    use slean_olean_abi::reader::Imported;
     let _turn = WALKS.lock().unwrap_or_else(|e| e.into_inner());
     let dir = std::env::temp_dir().join(format!("slean-pack-walk-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
@@ -1121,11 +1149,18 @@ fn a_closure_walked_before_is_not_read_again() {
                 let row = row_of(&pack, &lean_types::names::kept(m));
                 Ok(row.map(|row| (path.clone(), row)))
             };
-            let imports = vec![
-                slean_base::name!("Init.Tactics").into(),
-                slean_base::name!("Init.Coe").into(),
-            ];
-            let held = held_by_packs(imports, &find).expect("the pack holds them");
+            let imports = ["Init.Tactics", "Init.Coe"].map(|m| Imported {
+                module: module(m),
+                import_all: false,
+                is_exported: true,
+                is_meta: false,
+            });
+            let asks = Asks {
+                level: Private,
+                signatures: false,
+            };
+            let held = held_by_packs(&imports, Takes::at_first(false), asks, &find);
+            let held = held.expect("the pack holds them");
             assert_eq!(held.len(), modules.len());
         });
         release_open();

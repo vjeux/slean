@@ -6,6 +6,7 @@
 use crate::data::util::path::part_beside;
 use crate::data::vocab::declaration::to_constant_val;
 use crate::data::vocab::message_format::{kernel_says, kernel_words};
+use crate::env::import_needs::{Asks, How, Takes};
 use crate::env::parallel_import::Tables;
 use lean_obj::closure::Closure;
 use lean_obj::monad::LeanRef;
@@ -1181,12 +1182,12 @@ pub fn on_disk(p: &FilePath) -> bool {
     crate::env::fs_view::exists(std::path::Path::new(p.to_string().as_str()))
 }
 
-/// [`read_module_data_parts_of_mod`] for an import at `level`, if any, that reads its first `reads` parts (spec 017 FR65), with
+/// [`read_module_data_parts_of_mod`] for an import `by`, if any, that reads its first `reads` parts (spec 017 FR65), with
 /// what its walk goes by of them (nothing of a module read from a `.slean`): a pack gives these parts alone, a module's own
 /// files are all opened.
 fn read_parts_of_mod(
     m: Name,
-    level: Option<OLeanLevel>,
+    by: Option<(Asks, Takes)>,
     reads: usize,
 ) -> Result<(Parts, Said), IoError> {
     let (olean, found) = crate::env::pack_read::find(&m)?;
@@ -1197,8 +1198,8 @@ fn read_parts_of_mod(
         }
         // spec 017 DEC-9, FR54: a module in a pack, its own or its package's.
         Some(Found::Held(held)) => {
-            if let Some(level) = level {
-                crate::env::pack_read::build_from(&held, level, &in_a_pack)?;
+            if let Some((asks, takes)) = by {
+                crate::env::pack_read::build_from(&held, takes, asks, &in_a_pack)?;
             }
             let parts = crate::env::pack_read::read(&held, false, reads)?;
             Ok((parts, Vec::new()))
@@ -1308,14 +1309,18 @@ fn imports_of(said: &WentBy) -> LArray<Import> {
     LArray::from_vec(said.imports.iter().map(import).collect())
 }
 
-/// Whether the module of `d` is in the module system, and its imports.
-fn what_it_says(d: &ModuleData) -> WentBy {
-    let imported = |i: &Import| Imported {
+/// `i`, kept.
+pub(crate) fn imported(i: &Import) -> Imported {
+    Imported {
         module: lean_types::names::kept(i.module()),
         import_all: i.import_all(),
         is_exported: i.is_exported(),
         is_meta: i.is_meta(),
-    };
+    }
+}
+
+/// Whether the module of `d` is in the module system, and its imports.
+fn what_it_says(d: &ModuleData) -> WentBy {
     WentBy {
         is_module: d.is_module(),
         imports: d.imports().iter().map(imported).collect(),
@@ -1325,18 +1330,23 @@ fn what_it_says(d: &ModuleData) -> WentBy {
 /// `readIRPartsOfMod mod`: the `.ir.sig` and `.ir` when the signature file exists.
 #[lean_obj::lean_export("_private.Lean.Environment.0.Lean.readIRPartsOfMod", io, boxed)]
 pub fn read_ir_parts_of_mod(m: Name) -> Result<LArray<Prod<ModuleData, CompactedRegion>>, IoError> {
+    read_code_of_mod(m, None)
+}
+
+/// [`read_ir_parts_of_mod`] for an import `by`, if any.
+fn read_code_of_mod(m: Name, by: Option<(Asks, Takes)>) -> Result<Parts, IoError> {
     let (m_file, found) = crate::env::pack_read::find(&m)?;
     let m_file = FilePath::mk(lean_obj::LString::new(&m_file.to_string_lossy()));
     let ir_sig_file = part_beside(&m_file, Part::IrSig);
     // (from its directory's names, once an import: spec 044 FR22; `pathExists` was a `statx` per
     // module and import)
     match found {
-        // spec 017 FR54: a module in its package's pack, which holds all of it.
-        Some(Found::Held(held @ Held::Package(..))) => {
-            return crate::env::pack_read::read(&held, true, usize::MAX);
-        }
-        // spec 017 DEC-9: a module in its own `.slean`, but for one whose code `leanir` wrote apart.
-        Some(Found::Held(held @ Held::Own(_))) if !on_disk(&ir_sig_file) => {
+        // spec 017 FR54, DEC-9: a module in its package's pack, which holds all of it, or in its own `.slean`, but for one whose code
+        // `leanir` wrote apart.
+        Some(Found::Held(held)) if matches!(held, Held::Package(..)) || !on_disk(&ir_sig_file) => {
+            if let Some((asks, takes)) = by {
+                crate::env::pack_read::build_from(&held, takes, asks, &in_a_pack)?;
+            }
             return crate::env::pack_read::read(&held, true, usize::MAX);
         }
         _ if !on_disk(&ir_sig_file) => return Ok(LArray::new()),
@@ -1530,9 +1540,8 @@ pub fn import_artifacts_ir_parts(arts: &Obj) -> LArray<FilePath> {
 }
 
 struct Core<'a> {
-    global_level: OLeanLevel,
+    asks: Asks,
     arts: &'a Obj,
-    load_ir_sig: bool,
     st: LeanRef<ImportState>,
     /// spec 017 FR27: what the walk goes by of each loaded module's data parts, by module name.
     said: std::cell::RefCell<slean_base::hash::table::FxHashMap<Name, Said>>,
@@ -1562,9 +1571,9 @@ impl Core<'_> {
             .get()
             .cloned()
     }
-    /// `loadData i`.
-    fn load_data(&self, i: &Import, all: bool) -> Result<Parts, IoError> {
-        let in_server = self.global_level as u8 >= OLeanLevel::Server as u8;
+    /// `loadData i`, `takes` being taken of the module.
+    fn load_data(&self, i: &Import, takes: Takes) -> Result<Parts, IoError> {
+        let in_server = self.asks.level as u8 >= OLeanLevel::Server as u8;
         let arts = self.find_arts(i.module());
         let files = arts
             .as_ref()
@@ -1578,15 +1587,7 @@ impl Core<'_> {
         // the private part only for an import of it `all` (or at the importer's private level). A pack
         // gives these alone. Of a module's own files each is opened, as `loadData` does: one that is
         // missing or no part of a module is refused, whatever the import reads of it.
-        let reads = |n: usize| {
-            if all {
-                n
-            } else if in_server {
-                n.min(2)
-            } else {
-                n.min(1)
-            }
-        };
+        let reads = |n: usize| takes.parts(self.asks)[0].min(n);
         let (parts, said) = match (slean, files) {
             (Some(p), Some(files)) => (
                 crate::env::native_slean::read_setup(&p, i.module(), false, reads(files.len()))?,
@@ -1601,7 +1602,7 @@ impl Core<'_> {
                     .collect::<Result<_, _>>()?;
                 (parts, said)
             }
-            _ => read_parts_of_mod(i.module().clone(), Some(self.global_level), reads(3))?,
+            _ => read_parts_of_mod(i.module().clone(), Some((self.asks, takes)), reads(3))?,
         };
         if noted {
             let mut all = self.said.borrow_mut();
@@ -1642,7 +1643,7 @@ impl Core<'_> {
     /// it, and those that it lacks (spec 017 FR65), of the same version. (Read again from the files that were there by then, a
     /// module that a build had replaced meanwhile stood over the modules below it that the import had before.)
     fn whole(&self, m: &ImportedModule) -> Result<Parts, IoError> {
-        let in_server = self.global_level as u8 >= OLeanLevel::Server as u8;
+        let in_server = self.asks.level as u8 >= OLeanLevel::Server as u8;
         let name = m.to_effective_import().to_import().module();
         let arts = self.find_arts(name);
         let named = arts.map(|a| import_artifacts_olean_parts(in_server, &a).len());
@@ -1658,8 +1659,8 @@ impl Core<'_> {
         }
         Ok(m.parts().clone())
     }
-    /// `loadIR i`.
-    fn load_ir(&self, i: &Import) -> Result<Parts, IoError> {
+    /// `loadIR i`, `takes` being taken of the module.
+    fn load_ir(&self, i: &Import, takes: Takes) -> Result<Parts, IoError> {
         let ir = self
             .find_arts(i.module())
             .map(|a| import_artifacts_ir_parts(&a));
@@ -1673,7 +1674,7 @@ impl Core<'_> {
                 Some(p) => crate::env::native_slean::read_setup(&p, i.module(), true, ir.len()),
                 None => read_ir_files(&ir),
             },
-            None => read_ir_parts_of_mod(i.module().clone()),
+            None => read_code_of_mod(i.module().clone(), Some((self.asks, takes))),
         }?;
         // spec 014 FR90: a module's code holds no constant.
         match parts.iter().last() {
@@ -1692,18 +1693,11 @@ impl Core<'_> {
         self.st.get().module_name_map().get(m).cloned()
     }
     /// `goRec mod`: the module's imports, with the flags `goRec` was defined with.
-    fn go_rec(&self, m: &ImportedModule, flags: (bool, bool, bool, bool)) -> Result<(), IoError> {
-        let (import_all, is_exported, needs_data, needs_ir_trans) = flags;
-        let Some((_, imports)) = self.main_of(m) else {
-            return Ok(());
-        };
-        self.go(
-            &imports,
-            import_all,
-            is_exported,
-            needs_data,
-            needs_ir_trans,
-        )
+    fn go_rec(&self, m: &ImportedModule, takes: Takes) -> Result<(), IoError> {
+        match self.main_of(m) {
+            Some((_, imports)) => self.go(&imports, takes),
+            None => Ok(()),
+        }
     }
     /// spec 017 FR28: the chains of region files of the module `i` names (its `.olean` parts, its
     /// `.ir.sig` and `.ir`), for validation ahead of the walk; none for a module in a `.slean`.
@@ -1718,7 +1712,7 @@ impl Core<'_> {
                 return Vec::new();
             }
             Some(a) => {
-                let in_server = self.global_level as u8 >= OLeanLevel::Server as u8;
+                let in_server = self.asks.level as u8 >= OLeanLevel::Server as u8;
                 vec![
                     strings(&import_artifacts_olean_parts(in_server, &a)),
                     strings(&import_artifacts_ir_parts(&a)),
@@ -1754,16 +1748,9 @@ impl Core<'_> {
         };
         chains.into_iter().filter(|c| !c.is_empty()).collect()
     }
-    /// `importModulesCore.go imports importAll isExported needsData needsIRTrans`.
-    fn go(
-        &self,
-        imports: &LArray<Import>,
-        import_all: bool,
-        is_exported: bool,
-        needs_data: bool,
-        needs_ir_trans: bool,
-    ) -> Result<(), IoError> {
-        let level = self.global_level as u8;
+    /// `importModulesCore.go`, `above` being taken of the module whose imports these are.
+    fn go(&self, imports: &LArray<Import>, above: Takes) -> Result<(), IoError> {
+        let asks = self.asks;
         // spec 017 FR28: on a cold import, the modules about to be read validated on workers ahead
         // of this walk, which then finds them recorded.
         if slean_olean::prevalidate::cold() {
@@ -1780,55 +1767,44 @@ impl Core<'_> {
             slean_olean::prevalidate::submit(chains);
         }
         for i in imports.iter() {
-            let needs_data = needs_data && (i.is_exported() || import_all);
-            let import_all = level == OLeanLevel::Private as u8 || import_all && i.import_all();
-            let is_exported = is_exported && i.is_exported();
-            let needs_ir_trans = needs_ir_trans || (!self.load_ir_sig && needs_data && i.is_meta());
-            let needs_ir = needs_ir_trans
-                || import_all
-                || level > OLeanLevel::Exported as u8
-                || (self.load_ir_sig && needs_data);
-            if !needs_data && !needs_ir {
+            let Some(takes) = above.below(How::from(i), asks) else {
                 continue;
-            }
-            let ir_phases = if import_all {
+            };
+            let ir_phases = if takes.all {
                 IRPhases::All
-            } else if needs_ir_trans {
+            } else if takes.code_below {
                 IRPhases::Comptime
             } else {
                 IRPhases::Runtime
             };
-            let flags = (import_all, is_exported, needs_data, needs_ir_trans);
             if let Some(m) = self.lookup(i.module()) {
                 // Already imported: bump the flags.
                 let mi = m.to_effective_import();
-                let import_all = import_all || mi.to_import().import_all();
-                let is_exported = is_exported || mi.to_import().is_exported();
-                let needs_data = needs_data || mi.has_data();
-                let needs_ir_trans = needs_ir_trans || m.needs_ir_trans();
-                let needs_ir = needs_ir_trans || import_all || (self.load_ir_sig && needs_data);
+                let before = Takes {
+                    all: mi.to_import().import_all(),
+                    exported: mi.to_import().is_exported(),
+                    data: mi.has_data(),
+                    code_below: m.needs_ir_trans(),
+                };
+                let now = before.and(takes);
                 let ir_phases = if ir_phases == mi.ir_phases() {
                     ir_phases
                 } else {
                     IRPhases::All
                 };
-                let parts = if needs_data && m.parts().is_empty() {
-                    self.timed(0, || self.load_data(i, import_all))?
-                } else if import_all && !mi.to_import().import_all() {
+                let parts = if now.data && m.parts().is_empty() {
+                    self.timed(0, || self.load_data(i, now))?
+                } else if now.all && !before.all {
                     self.timed(0, || self.whole(&m))?
                 } else {
                     m.parts().clone()
                 };
-                let ir_parts = if needs_ir && m.ir_parts().is_empty() {
-                    self.timed(1, || self.load_ir(i))?
+                let ir_parts = if now.code_again(asks) && m.ir_parts().is_empty() {
+                    self.timed(1, || self.load_ir(i, now))?
                 } else {
                     m.ir_parts().clone()
                 };
-                let bumped_flags = import_all != mi.to_import().import_all()
-                    || is_exported != mi.to_import().is_exported()
-                    || needs_ir_trans != m.needs_ir_trans()
-                    || needs_data != mi.has_data()
-                    || ir_phases != mi.ir_phases();
+                let bumped_flags = now != before || ir_phases != mi.ir_phases();
                 // (IR needed only now comes with a flag that changed. IR not found is no reason: a
                 // module outside the module system never has any, and each way to reach it was a walk
                 // of all below it.)
@@ -1836,18 +1812,13 @@ impl Core<'_> {
                     let imp = mi.to_import();
                     let bumped = ImportedModule::mk(
                         EffectiveImport::mk(
-                            Import::mk(
-                                imp.module().clone(),
-                                import_all,
-                                is_exported,
-                                imp.is_meta(),
-                            ),
+                            Import::mk(imp.module().clone(), now.all, now.exported, imp.is_meta()),
                             ir_phases,
-                            needs_data,
+                            now.data,
                         ),
                         parts,
                         ir_parts,
-                        needs_ir_trans,
+                        now.code_below,
                     );
                     let key = i.module().clone();
                     self.st.modify(|s| {
@@ -1856,8 +1827,8 @@ impl Core<'_> {
                         drop(s);
                         ImportState::mk(map.insert(key, bumped), names)
                     });
-                    // Bump the entire closure (from the module as it was).
-                    self.go_rec(&m, flags)?;
+                    // Bump the entire closure (from the module as it was, with what this import of it takes).
+                    self.go_rec(&m, takes)?;
                 }
                 continue;
             }
@@ -1867,13 +1838,7 @@ impl Core<'_> {
             if let Some((stub, stub_imports)) = &self.stub
                 && stub == i.module()
             {
-                self.go(
-                    stub_imports,
-                    import_all,
-                    is_exported,
-                    needs_data,
-                    needs_ir_trans,
-                )?;
+                self.go(stub_imports, takes)?;
                 continue;
             }
             // (it's in the closure once its imports are)
@@ -1882,27 +1847,27 @@ impl Core<'_> {
             {
                 continue;
             }
-            let parts = if needs_data {
-                self.timed(0, || self.load_data(i, import_all))?
+            let parts = if takes.data {
+                self.timed(0, || self.load_data(i, takes))?
             } else {
                 LArray::new()
             };
-            let ir_parts = if needs_ir {
-                self.timed(1, || self.load_ir(i))?
+            let ir_parts = if takes.code_at_first(asks) {
+                self.timed(1, || self.load_ir(i, takes))?
             } else {
                 LArray::new()
             };
             let m = ImportedModule::mk(
                 EffectiveImport::mk(
-                    Import::mk(i.module().clone(), import_all, is_exported, i.is_meta()),
+                    Import::mk(i.module().clone(), takes.all, takes.exported, i.is_meta()),
                     ir_phases,
-                    needs_data,
+                    takes.data,
                 ),
                 parts,
                 ir_parts,
-                needs_ir_trans,
+                takes.code_below,
             );
-            self.go_rec(&m, flags)?;
+            self.go_rec(&m, takes)?;
             let key = i.module().clone();
             self.st.modify(|s| {
                 let names = s.module_names().clone();
@@ -2109,14 +2074,12 @@ pub(crate) fn import_modules_core_own(
     // closure on threads sharing each pack's memo) for the walk below to read; what fails here,
     // the walk reads and reports itself.
     let t0 = std::time::Instant::now();
-    let preloaded = crate::env::pack_read::preload_imports(
-        imports
-            .iter()
-            .map(|i| lean_types::names::kept(i.module()))
-            .collect(),
-        global_level,
-    )
-    .unwrap_or(0);
+    let asks = Asks {
+        level: global_level,
+        signatures: load_ir_sig,
+    };
+    let ahead: Vec<Imported> = imports.iter().map(imported).collect();
+    let preloaded = crate::env::pack_read::preload_imports(&ahead, asks).unwrap_or(0);
     let t_preload = t0.elapsed();
     /// The files validated ahead of the walk are read no more once it ends, however it does.
     struct Ahead;
@@ -2128,16 +2091,15 @@ pub(crate) fn import_modules_core_own(
     }
     let _ahead = Ahead;
     let core = Core {
-        global_level,
+        asks,
         arts: &arts,
-        load_ir_sig,
         st: LeanRef::new(st.as_obj().clone()).expect("ImportStateM's state: an ST.Ref"),
         said: Default::default(),
         loads: Default::default(),
         stub: crate::env::session_base::prepare_stub(),
         entered: Default::default(),
     };
-    core.go(imports, true, is_exported, true, false)?;
+    core.go(imports, Takes::at_first(is_exported))?;
     let [(t_data, n_data), (t_ir, n_ir)] = core.loads.get();
     slean_base::logln!(
         "env-loader",

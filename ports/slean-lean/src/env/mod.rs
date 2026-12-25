@@ -32,6 +32,7 @@ pub mod fs_view;
 pub mod globals;
 pub mod hygiene;
 pub mod import_census;
+pub mod import_needs;
 pub mod internal_exception_id;
 pub mod isolated_streams;
 pub mod keyed_decls_attribute;

@@ -35,6 +35,7 @@ mod elab_quotation_elab;
 mod elab_scoped;
 mod env_digest_of;
 mod env_fs_view;
+mod env_import_needs;
 mod env_native_slean;
 mod env_pack_read;
 mod env_session_base;
