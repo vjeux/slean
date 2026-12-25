@@ -283,7 +283,7 @@ fn run(args: impl Iterator<Item = String>) -> Result<i32, &'static str> {
     } else {
         let tarfile = args.next().ok_or("expected OUT.ltar")?;
         let trace_path = args.next().ok_or("expected FILE.trace")?;
-        let mut temp = slean_base::replace::New::at(tarfile.as_ref()).unwrap();
+        let mut temp = slean_base::replace::New::private(tarfile.as_ref()).unwrap();
         ltar::pack(
             &basedirs,
             BufWriter::new(&mut *temp),

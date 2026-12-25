@@ -240,7 +240,9 @@ impl<'de> Deserialize<'de> for Outputs {
     where
         D: serde::Deserializer<'de>,
     {
-        let val: serde_json::Value = Deserialize::deserialize(deserializer)?;
+        let mut val: serde_json::Value = Deserialize::deserialize(deserializer)?;
+        // (leangz's objects have their keys sorted; in slean's one binary another tool has them kept as they came)
+        val.sort_all_objects();
         match (&val).try_into() {
             Ok(m) => Ok(Outputs::LeanModule(m)),
             Err(_) => Ok(Outputs::Other(val)),
@@ -522,7 +524,7 @@ pub fn unpack<R: BufRead + Seek>(
     } else {
         cached_create_dir_all(trace_path.parent().ok_or(UnpackError::BadLtar)?)?;
         if version < LtarVersion::V2 {
-            let mut file = New::at(&trace_path)?;
+            let mut file = New::private(&trace_path)?;
             write!(&mut file, "{trace}")?;
             uncommitted.push(file);
         } else {
@@ -618,7 +620,7 @@ fn unpack_one<R: BufRead>(
             let reader = std::io::Cursor::new(&**buf);
             #[cfg(feature = "zstd")]
             let reader = zstd::stream::Decoder::new(reader)?;
-            let mut file = New::at(&path)?;
+            let mut file = New::private(&path)?;
             if let Some(hash) = trace_override {
                 // The depHash was stripped from this opaque trace at pack time; parse the
                 // JSON straight out of the decompression stream and splice it back in,
@@ -633,6 +635,8 @@ fn unpack_one<R: BufRead>(
                         serde_json::Value::String(format!("{hash:016x}")),
                     );
                 }
+                // (sorted, as leangz has them)
+                value.sort_all_objects();
                 file.write_all(&serde_json::to_vec(&value).unwrap())?;
             } else {
                 std::io::copy(&mut { reader }, &mut *file)?;
@@ -650,13 +654,13 @@ fn unpack_one<R: BufRead>(
             let reader = zstd::stream::Decoder::new(reader)?;
             let (buf, ranges) = lgz::decompress(reader, extra.len() + 1);
             for (r, path) in ranges.into_iter().zip([path].into_iter().chain(extra)) {
-                let mut file = New::at(&path)?;
+                let mut file = New::private(&path)?;
                 file.write_all(&buf[r])?;
                 uncommitted.push(file);
             }
         }
         COMPRESSION_HASH_PLAIN => {
-            let mut file = New::at(&path)?;
+            let mut file = New::private(&path)?;
             let trace = trace_override.unwrap_or(tarfile.read_u64::<LE>()?);
             write!(&mut file, "{trace}")?;
             uncommitted.push(file);
@@ -666,7 +670,7 @@ fn unpack_one<R: BufRead>(
             let b = BuildTraceV2 {
                 dep_hash: HashDec(trace),
             };
-            let mut file = New::at(&path)?;
+            let mut file = New::private(&path)?;
             file.write_all(&serde_json::to_vec(&b).unwrap())?;
             uncommitted.push(file);
         }
@@ -723,7 +727,7 @@ fn unpack_one<R: BufRead>(
                 }
             }
             let b = BuildTraceV3::from_hash(hash, Some(Outputs::LeanModule(m)));
-            let mut file = New::at(&path)?;
+            let mut file = New::private(&path)?;
             file.write_all(&serde_json::to_vec(&b).unwrap())?;
             uncommitted.push(file);
         }
