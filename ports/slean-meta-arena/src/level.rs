@@ -11,7 +11,7 @@ use crate::{
 };
 use slean_kernel::level::LevelOps as _;
 use slean_term::form::{level_never_zero, level_norm_lt};
-use slean_term::{ExprId, LevelId, LevelView, MDataId, NameId, Terms as _, TermsMut as _};
+use slean_term::{ExprId, LevelId, LevelView, MDataId, NameId, Natural, Terms as _, TermsMut as _};
 
 /// `trace[Meta.isLevelDefEq.step] "{why}{l} := {r}"`
 fn trace_step<C: ArenaCtx>(chk: &mut Checker<'_, C>, why: &'static str, l: LevelId, r: LevelId) {
@@ -62,10 +62,10 @@ fn is_mvar<C: ArenaCtx>(chk: &Checker<'_, C>, l: LevelId) -> bool {
 }
 
 /// `LMVarId.getLevel l`: its depth. It throws for one that the metavariable context doesn't declare.
-fn depth<C: ArenaCtx>(chk: &mut Checker<'_, C>, l: LevelId) -> R<u32> {
+fn depth<C: ArenaCtx>(chk: &mut Checker<'_, C>, l: LevelId) -> R<Natural> {
     crate::ensure_level_mvar(chk, l);
     match (chk.ctx.mctx().level_depth(l), chk.st.level_view(l)) {
-        (Some(depth), _) => Ok(depth),
+        (Some(depth), _) => Ok(depth.clone()),
         (None, LevelView::MVar(n)) => throw(chk, Throw::UndeclaredLevel(n)),
         _ => unreachable!("a universe metavariable"),
     }
@@ -86,7 +86,7 @@ pub(crate) fn has_assignable<C: ArenaCtx>(chk: &mut Checker<'_, C>, l: LevelId) 
             crate::ensure_level_mvar(chk, l);
             // `isLevelMVarAssignable`
             let depth = match chk.ctx.mctx().level_depth(l) {
-                Some(depth) => depth,
+                Some(depth) => depth.clone(),
                 None => C::undeclared_level(chk, l),
             };
             depth >= chk.ctx.mctx().level_assign_depth
@@ -393,9 +393,9 @@ impl ReduceCtx for LevelOnlyCtx {
 }
 
 impl ArenaCtx for LevelOnlyCtx {
-    fn undeclared_level(chk: &mut Checker<'_, Self>, l: LevelId) -> u32 {
+    fn undeclared_level(chk: &mut Checker<'_, Self>, l: LevelId) -> Natural {
         chk.ctx.undeclared.push(l);
-        0
+        Natural::ZERO
     }
     fn asked(chk: &Checker<'_, Self>) -> Asked {
         chk.ctx.traced.0
@@ -439,7 +439,7 @@ impl ArenaCtx for LevelOnlyCtx {
     fn is_class(_chk: &mut Checker<'_, Self>, _c: NameId) -> bool {
         false
     }
-    fn out_param_positions(_chk: &mut Checker<'_, Self>, _c: NameId) -> Option<Vec<u32>> {
+    fn out_param_positions(_chk: &mut Checker<'_, Self>, _c: NameId) -> Option<Vec<usize>> {
         None
     }
     fn is_matcher(_chk: &mut Checker<'_, Self>, _c: NameId) -> bool {
@@ -464,7 +464,10 @@ impl ArenaCtx for LevelOnlyCtx {
     ) -> Option<NameId> {
         None
     }
-    fn aux_parent_projection_info(_chk: &mut Checker<'_, Self>, _c: NameId) -> Option<(u32, bool)> {
+    fn aux_parent_projection_info(
+        _chk: &mut Checker<'_, Self>,
+        _c: NameId,
+    ) -> Option<(usize, bool)> {
         None
     }
 }
@@ -529,7 +532,11 @@ pub(crate) fn process_postponed<C: ArenaCtx>(
     }
     let says = |_: &mut Checker<'_, C>, _: &R<bool>| {
         let (what, of) = ("processing #", " postponed is-def-eq level constraints");
-        Ok([Piece::Text(what), Piece::Number(begin), Piece::Text(of)])
+        Ok([
+            Piece::Text(what),
+            Piece::Number(begin.into()),
+            Piece::Text(of),
+        ])
     };
     trace::node_after(chk, Class::Postponed, says, |chk| {
         process_postponed_loop(chk, may_postpone)
@@ -784,7 +791,7 @@ mod tests {
         fn is_class(_chk: &mut Checker<'_, Self>, _c: NameId) -> bool {
             false
         }
-        fn out_param_positions(_chk: &mut Checker<'_, Self>, _c: NameId) -> Option<Vec<u32>> {
+        fn out_param_positions(_chk: &mut Checker<'_, Self>, _c: NameId) -> Option<Vec<usize>> {
             None
         }
         fn is_matcher(_chk: &mut Checker<'_, Self>, _c: NameId) -> bool {
@@ -812,7 +819,7 @@ mod tests {
         fn aux_parent_projection_info(
             _chk: &mut Checker<'_, Self>,
             _c: NameId,
-        ) -> Option<(u32, bool)> {
+        ) -> Option<(usize, bool)> {
             None
         }
     }
@@ -836,17 +843,17 @@ mod tests {
         let sv = chk.st.mk_succ(lv);
         let max_su_sv = chk.st.mk_max(su, sv);
         let mut mctx = MCtx::new(
-            0,
-            0,
+            0u64.into(),
+            0u64.into(),
             Vec::new(),
             vec![
                 LMVarDecl {
                     level: lu,
-                    depth: Some(0),
+                    depth: Some(0u64.into()),
                 },
                 LMVarDecl {
                     level: lv,
-                    depth: Some(0),
+                    depth: Some(0u64.into()),
                 },
             ],
             [],
@@ -890,17 +897,17 @@ mod tests {
         let lv = chk.st.mk_level_mvar(n2);
         let max_uv = chk.st.mk_max(lu, lv);
         let mut mctx = MCtx::new(
-            0,
-            0,
+            0u64.into(),
+            0u64.into(),
             Vec::new(),
             vec![
                 LMVarDecl {
                     level: lu,
-                    depth: Some(0),
+                    depth: Some(0u64.into()),
                 },
                 LMVarDecl {
                     level: lv,
-                    depth: Some(0),
+                    depth: Some(0u64.into()),
                 },
             ],
             [],
@@ -956,17 +963,17 @@ mod tests {
         let lp1 = chk.st.mk_succ(lp);
         let max_uv = chk.st.mk_max(lu, lv);
         chk.ctx.mctx = MCtx::new(
-            0,
-            0,
+            0u64.into(),
+            0u64.into(),
             Vec::new(),
             vec![
                 LMVarDecl {
                     level: lu,
-                    depth: Some(0),
+                    depth: Some(0u64.into()),
                 },
                 LMVarDecl {
                     level: lv,
-                    depth: Some(0),
+                    depth: Some(0u64.into()),
                 },
             ],
             std::iter::empty(),

@@ -250,10 +250,15 @@ pub(super) fn flush_trace(
     let re = seed(chk).reentry.clone().expect("a run's `SimpM`");
     let traced = super::super::traced::Traced::of(chk, events);
     let mut replay = std::mem::take(&mut seed(chk).replay);
-    let shown = re.run(&re.meta_ctx, &re.simp_ctx, &chk.ctx.rec_depth.for_lean(chk.rec_depth), |sm| {
-        use crate::simp::runtime::SimpOps as _;
-        replay.run(sm.meta_m(), traced)
-    });
+    let shown = re.run(
+        &re.meta_ctx,
+        &re.simp_ctx,
+        &chk.ctx.rec_depth.for_lean(chk.rec_depth),
+        |sm| {
+            use crate::simp::runtime::SimpOps as _;
+            replay.run(sm.meta_m(), traced)
+        },
+    );
     seed(chk).replay = replay;
     shown
 }
@@ -329,8 +334,12 @@ fn after_lean(chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>, re: &Reentry
     let st = re.meta_st.get();
     let now = super::counters(st.mctx());
     let own = &mut chk.ctx.arena.counters;
-    own.mvars = own.mvars.max(now.mvars);
-    own.levels = own.levels.max(now.levels);
+    if now.mvars > own.mvars {
+        own.mvars = now.mvars;
+    }
+    if now.levels > own.levels {
+        own.levels = now.levels;
+    }
     meta_tiers::MetaTiers::take_up(chk, &st);
     if let Some(l) = chk.ctx.synth_seed.as_mut().and_then(|s| s.lean.as_mut()) {
         l.take_up(&st);
@@ -751,11 +760,10 @@ pub(super) fn lean_used(
 }
 
 /// That state's `numSteps`.
-pub(super) fn lean_steps(chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>) -> Option<u64> {
+pub(super) fn lean_steps(chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>) -> Option<Natural> {
     use lean_types::lean::meta::tactic::simp::types::StateApi as _;
     let re = seed(chk).reentry.as_ref()?;
-    let steps = re.simp_st.get().num_steps().to_u64();
-    Some(steps.unwrap_or(u64::MAX))
+    Some(re.simp_st.get().num_steps().into())
 }
 
 /// `f` on the cache of the `Simp.State` that Lean's code runs in, taken out of it.
@@ -1027,9 +1035,12 @@ pub(super) fn tell(
         Ok(records) => records,
         Err(why) => return slean_meta_arena::decline(why),
     };
-    let r = re.run(&re.meta_ctx, &re.simp_ctx, &chk.ctx.rec_depth.for_lean(chk.rec_depth), |sm| {
-        super::apply_records(sm, used, diag, s.num_steps)
-    });
+    let r = re.run(
+        &re.meta_ctx,
+        &re.simp_ctx,
+        &chk.ctx.rec_depth.for_lean(chk.rec_depth),
+        |sm| super::apply_records(sm, used, diag, s.num_steps.clone()),
+    );
     r.map_err(unwinds)?;
     // What was found before a discharger is Lean's for good, and what it has found since goes with it.
     let mut filed = 0;
@@ -1210,7 +1221,7 @@ fn call_with<T>(
     let depths = {
         use slean_meta_arena::ArenaCtx as _;
         let m = chk.ctx.mctx();
-        (m.depth, m.level_assign_depth)
+        ((&m.depth).into(), (&m.level_assign_depth).into())
     };
     let out = in_lean(chk, &re, &locals.meta_ctx, &simp_ctx, |sm| {
         let lean_depths = set_mctx_depths(sm, depths);
@@ -1854,20 +1865,20 @@ fn left_binders(chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>) -> FxHashM
 }
 
 /// A universe metavariable of the engine's that is declared to Lean: with its depth and its number (`LevelMetavarDecl`).
-type LevelExport = (lean_types::lean::level::LevelMVarId, u32, u64);
+type LevelExport = (lean_types::lean::level::LevelMVarId, Natural, Natural);
 
 /// A metavariable the engine made, declared to Lean before a call hands it a term naming it
 /// ([`exports_of`]).
 struct Export {
     term: ExprId,
     /// Its number (`MetavarDecl.index`).
-    index: u64,
+    index: Natural,
     id: lean_types::lean::expr::MVarId,
     user_name: Name,
     ty: Expr,
-    depth: u32,
+    depth: Natural,
     kind: lean_types::lean::metavar_context::MetavarKind,
-    num_scope_args: u32,
+    num_scope_args: Natural,
     lctx: lean_types::lean::local_context::LocalContext,
     insts: lean_obj::LArray<lean_types::lean::metavar_context::LocalInstance>,
     instance_typed: bool,
@@ -1945,12 +1956,12 @@ fn exports_of(
     if found.is_empty() {
         return Some(Vec::new());
     }
-    let order: FxHashMap<ExprId, u64> = chk
+    let order: FxHashMap<ExprId, Natural> = chk
         .ctx
         .mctx()
         .created_mvar_indices()
         .iter()
-        .map(|x| (x.term, x.index))
+        .map(|x| (x.term, x.index.clone()))
         .collect();
     if found
         .iter()
@@ -1959,7 +1970,7 @@ fn exports_of(
         return None;
     }
     found.retain(|(m, ..)| order.contains_key(m));
-    found.sort_by_key(|(m, ..)| order[m]);
+    found.sort_by(|(a, ..), (b, ..)| order[a].cmp(&order[b]));
     // The call's local context, by code: the question's, then the binders the engine is under.
     let base: Vec<u32> = chk.ctx.arena.base_lctx.to_vec();
     let open: Vec<u32> = chk
@@ -2045,19 +2056,20 @@ fn export(
         return None;
     };
     let mut made = chk.ctx.arena.created_mvar_indices().iter().rev();
+    let made = made.find(|x| x.term == m)?;
     Some(Export {
         term: m,
-        index: made.find(|x| x.term == m)?.index,
+        index: made.index.clone(),
         id: lean_types::lean::expr::MVarId::mk(chk.ctx.name_obj(&chk.st, n)),
         user_name: chk.ctx.name_obj(&chk.st, d.user_name),
         ty,
-        depth: d.depth,
+        depth: d.depth.clone(),
         kind: match d.kind {
             slean_meta_arena::MVarKind::Natural => K::Natural,
             slean_meta_arena::MVarKind::Synthetic => K::Synthetic,
             slean_meta_arena::MVarKind::SyntheticOpaque => K::SyntheticOpaque,
         },
-        num_scope_args: d.num_scope_args,
+        num_scope_args: d.num_scope_args.clone(),
         lctx,
         insts,
         instance_typed: d.instance_typed,
@@ -2068,19 +2080,20 @@ fn export(
 
 /// Meta's metavariable context at the depths `depths` (`depth`, `levelAssignDepth`): the depths
 /// it was at.
-fn set_mctx_depths(sm: &mut crate::simp::runtime::SimpM<'_>, depths: (u32, u32)) -> (u32, u32) {
+fn set_mctx_depths(
+    sm: &mut crate::simp::runtime::SimpM<'_>,
+    depths: (lean_obj::Nat, lean_obj::Nat),
+) -> (lean_obj::Nat, lean_obj::Nat) {
     use crate::meta::basic::MetaOps as _;
     use crate::simp::runtime::SimpOps as _;
     use lean_types::lean::metavar_context::MetavarContextApi as _;
-    let at = |n: &lean_obj::Nat| n.to_u64().map_or(u32::MAX, |d| d as u32);
-    let mut was = depths;
+    let mut was = depths.clone();
     sm.meta_m().modify_mctx(|mctx| {
-        was = (at(mctx.depth()), at(mctx.level_assign_depth()));
+        was = (mctx.depth().clone(), mctx.level_assign_depth().clone());
         if was == depths {
             return mctx;
         }
-        mctx.with_depth(lean_obj::Nat::small(depths.0 as usize))
-            .with_level_assign_depth(lean_obj::Nat::small(depths.1 as usize))
+        mctx.with_depth(depths.0).with_level_assign_depth(depths.1)
     });
     was
 }
@@ -2134,8 +2147,9 @@ fn level_exports_of(
         if lacking.remove(&n).is_some() {
             let id = lean_types::lean::level::LevelMVarId::mk(chk.ctx.name_obj(&chk.st, n));
             let mut made = chk.ctx.arena.created_level_indices().iter().rev();
-            let &(_, index) = made.find(|(l, _)| *l == d.level).expect("a number");
-            out.push((id, d.depth.expect("a depth of the engine's own"), index));
+            let (_, index) = made.find(|(l, _)| *l == d.level).expect("a number");
+            let depth = d.depth.clone().expect("a depth of the engine's own");
+            out.push((id, depth, index.clone()));
         }
     }
     let dec = &chk.ctx.dec;
@@ -2150,31 +2164,31 @@ fn declare(sm: &mut crate::simp::runtime::SimpM<'_>, levels: &[LevelExport], exp
     use crate::simp::runtime::SimpOps as _;
     use lean_types::lean::metavar_context::{MetavarContext, MetavarContextApi as _};
     let at_depth =
-        |mctx: MetavarContext, depth: u32, add: &dyn Fn(MetavarContext) -> MetavarContext| {
+        |mctx: MetavarContext, depth: &Natural, add: &dyn Fn(MetavarContext) -> MetavarContext| {
             let here = mctx.depth().clone();
-            add(mctx.with_depth(lean_obj::Nat::small(depth as usize))).with_depth(here)
+            add(mctx.with_depth(depth.into())).with_depth(here)
         };
     let numbers = super::counters(&sm.meta_m().mctx());
     for (id, depth, index) in levels {
         sm.meta_m().modify_mctx(|mctx| {
-            at_depth(mctx, *depth, &|mctx| {
-                let mctx = mctx.with_lmvar_counter(lean_obj::Nat::from_u64(*index));
+            at_depth(mctx, depth, &|mctx| {
+                let mctx = mctx.with_lmvar_counter(index.into());
                 crate::data::vocab::metavar_context::add_level_mvar_decl(mctx, id.clone())
             })
         });
     }
     for x in exports {
         sm.meta_m().modify_mctx(|mctx| {
-            let mctx = at_depth(mctx, x.depth, &|mctx| {
+            let mctx = at_depth(mctx, &x.depth, &|mctx| {
                 crate::data::vocab::metavar_context::add_expr_mvar_decl(
-                    mctx.with_mvar_counter(lean_obj::Nat::from_u64(x.index)),
+                    mctx.with_mvar_counter((&x.index).into()),
                     x.id.clone(),
                     x.user_name.clone(),
                     x.lctx.clone(),
                     x.insts.clone(),
                     x.ty.clone(),
                     x.kind,
-                    lean_obj::Nat::small(x.num_scope_args as usize),
+                    (&x.num_scope_args).into(),
                 )
             });
             let mctx = match &x.delayed {
@@ -2350,17 +2364,13 @@ fn import_mvars(
                 continue;
             }
             let id = lean_types::lean::level::LevelMVarId::mk(chk.ctx.name_obj(&chk.st, n));
-            let Some(depth) = mctx
-                .l_decls()
-                .find(&id)
-                .map(|d| d.depth().to_u64().unwrap_or(0))
-            else {
+            let Some(depth) = mctx.l_decls().find(&id).map(|d| Natural::from(d.depth())) else {
                 return false;
             };
             chk.ctx.arena.add_level_decl(
                 slean_meta_arena::LMVarDecl {
                     level,
-                    depth: Some(depth as u32),
+                    depth: Some(depth),
                 },
                 None,
             );
@@ -2492,8 +2502,8 @@ fn import_mvar(
                 1 => slean_meta_arena::MVarKind::Synthetic,
                 _ => slean_meta_arena::MVarKind::SyntheticOpaque,
             },
-            depth: d.depth().to_u64().unwrap_or(0) as u32,
-            num_scope_args: d.num_scope_args().to_u64().unwrap_or(0) as u32,
+            depth: d.depth().into(),
+            num_scope_args: d.num_scope_args().into(),
             instance_typed: mctx.instance_typed_m_vars().contains(&id),
             user_name,
         },

@@ -92,7 +92,7 @@ fn get_projected_expr(
             use lean_types::lean::proj_fns::ProjectionFunctionInfoApi as _;
             if info.ctor_name() == ctor
                 && nat_usize(info.i()) == idx
-                && e.get_app_num_args() == nat_usize(info.num_params()) + 1
+                && e.get_app_num_args().checked_sub(1) == Some(nat_usize(info.num_params()))
             {
                 let ExprView::App { r#fn: efn, arg: x } = e.view() else {
                     unreachable!("an application")

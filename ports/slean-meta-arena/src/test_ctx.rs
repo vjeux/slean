@@ -80,7 +80,7 @@ impl ArenaCtx for TestCtx {
     fn is_class(_chk: &mut Checker<'_, Self>, _c: NameId) -> bool {
         false
     }
-    fn out_param_positions(_chk: &mut Checker<'_, Self>, _c: NameId) -> Option<Vec<u32>> {
+    fn out_param_positions(_chk: &mut Checker<'_, Self>, _c: NameId) -> Option<Vec<usize>> {
         None
     }
     fn is_matcher(_chk: &mut Checker<'_, Self>, _c: NameId) -> bool {
@@ -105,7 +105,10 @@ impl ArenaCtx for TestCtx {
     ) -> Option<NameId> {
         None
     }
-    fn aux_parent_projection_info(_chk: &mut Checker<'_, Self>, _c: NameId) -> Option<(u32, bool)> {
+    fn aux_parent_projection_info(
+        _chk: &mut Checker<'_, Self>,
+        _c: NameId,
+    ) -> Option<(usize, bool)> {
         None
     }
     fn charge_heartbeats(&self, _n: u64) {}
@@ -222,7 +225,7 @@ pub(crate) fn with_test_checker<R>(f: impl FnOnce(&mut Checker<'_, TestCtx>) -> 
     let env = slean_kernel::build_env(&ex.store, &ex.decls).expect("build env");
     let mut st = ex.store.local();
     let prefix = st.mk_name_from_dotted("_uniq");
-    let mut mctx = MCtx::new(0, 0, Vec::new(), Vec::new(), [], []);
+    let mut mctx = MCtx::new(Natural::ZERO, Natural::ZERO, Vec::new(), Vec::new(), [], []);
     mctx.ngen = NameGen {
         prefix,
         idx: 1u64.into(),

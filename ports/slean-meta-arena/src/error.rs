@@ -2,7 +2,9 @@
 
 use crate::{ArenaCtx, Checker, DelayedAssign, FxHashSet, Lctx, Transparency};
 use slean_kernel::walk::Walk;
-use slean_term::{ExprId, ExprView, FVarId, LevelId, LevelView, NameId, Terms as _, TermsMut as _};
+use slean_term::{
+    ExprId, ExprView, FVarId, LevelId, LevelView, NameId, Natural, Terms as _, TermsMut as _,
+};
 use std::borrow::Cow;
 
 /// An exception that `Meta` itself throws, with the terms `E` and the names `N` that its message shows: the arena's,
@@ -126,7 +128,7 @@ pub struct Thrown {
     pub transparency: Transparency,
     /// The depth there, of metavariables and of the levels' that may be assigned: that message asks whether the types
     /// are equal, too.
-    pub depth: (u32, u32),
+    pub depth: (Natural, Natural),
 }
 
 /// What metavariables stand for at some place.
@@ -233,7 +235,8 @@ pub fn panics<C: ArenaCtx, T>(chk: &mut Checker<'_, C>, report: &'static str) ->
 pub fn throw<C: ArenaCtx, T>(chk: &mut Checker<'_, C>, what: Throw<ExprId, NameId>) -> R<T> {
     crate::trace(|| format!("THROW {what:?}"));
     let mctx = chk.ctx.mctx();
-    let (depth, lctx) = ((mctx.depth, mctx.level_assign_depth), mctx.current_lctx());
+    let depth = (mctx.depth.clone(), mctx.level_assign_depth.clone());
+    let lctx = mctx.current_lctx();
     // Its terms, and what is declared of the binders that the engine has open.
     let mut terms = Vec::new();
     let mut note = |_: &mut (), e| {

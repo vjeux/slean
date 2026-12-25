@@ -43,7 +43,7 @@ pub(crate) struct Before {
     tiers: Box<meta_tiers::MetaTiers>,
     /// Meta's resolution cache, for the engine's `synthPending`s.
     lean: Box<synth_shadow::LeanTiers>,
-    num_steps: u64,
+    num_steps: Natural,
 }
 
 impl Before {
@@ -56,7 +56,7 @@ impl Before {
         let ngen = m.inner().with_state(|s| s.ngen().clone());
         let tiers = meta_tiers::MetaTiers::of(m);
         let lean = synth_shadow::LeanTiers::of(m);
-        let num_steps = sm.with_simp_state(|s| s.num_steps().to_u64().unwrap_or(u64::MAX));
+        let num_steps = sm.with_simp_state(|s| s.num_steps().into());
         Before {
             mctx,
             ngen,
@@ -504,7 +504,7 @@ impl SimpHost for MetaCtx<'_> {
                 hypotheses_pos: t
                     .hypotheses_pos()
                     .iter()
-                    .map(|p| p.to_u64().unwrap_or(u64::MAX) as u32)
+                    .map(|p| p.saturating_usize())
                     .collect(),
             })
             .collect()
@@ -591,7 +591,7 @@ impl SimpHost for MetaCtx<'_> {
         foreign::tell(chk, s, found)
     }
 
-    fn simp_steps(chk: &mut slean_meta_arena::Checker<'_, Self>) -> Option<u64> {
+    fn simp_steps(chk: &mut slean_meta_arena::Checker<'_, Self>) -> Option<Natural> {
         foreign::lean_steps(chk)
     }
 
@@ -985,8 +985,8 @@ impl SimpHost for MetaCtx<'_> {
 fn simp_config(c: &lean_types::init::meta_types::SimpConfig) -> SimpConfig {
     use lean_types::init::meta_types::SimpConfigApi as _;
     SimpConfig {
-        max_steps: c.max_steps().to_u64().unwrap_or(u64::MAX),
-        max_discharge_depth: c.max_discharge_depth().to_u64().unwrap_or(u64::MAX),
+        max_steps: c.max_steps().into(),
+        max_discharge_depth: c.max_discharge_depth().saturating_u32(),
         contextual: c.contextual(),
         memoize: c.memoize(),
         single_pass: c.single_pass(),
@@ -1119,7 +1119,7 @@ pub(crate) struct Promoted {
     used: Vec<Origin>,
     /// Under `diagnostics`, what the call adds to Meta's and the simp state's counters.
     diag: Option<Box<Diag>>,
-    num_steps: u64,
+    num_steps: Natural,
     /// The reads the engine noted for an enclosing type class search's cache entry.
     reads: u8,
     /// The `let` variables of the call's local context its reductions unfolded under
@@ -1138,7 +1138,7 @@ struct Thrown {
     found: Found,
     used: Vec<Origin>,
     diag: Option<Box<Diag>>,
-    num_steps: u64,
+    num_steps: Natural,
 }
 
 /// What a run found that Lean's `Simp.State` doesn't have yet ([`slean_meta_arena::simp::Found`]), on Lean's terms: its entries of
@@ -1471,7 +1471,7 @@ fn apply_records(
     sm: &mut crate::simp::runtime::SimpM<'_>,
     used: Vec<Origin>,
     diag: Option<Box<Diag>>,
-    num_steps: u64,
+    num_steps: Natural,
 ) -> crate::meta::imports::MetaResult<()> {
     use crate::simp::runtime::SimpOps as _;
     if let Some(d) = diag {
@@ -1506,7 +1506,7 @@ fn apply_records(
     }
     sm.modify_simp_state(|st| {
         use lean_types::lean::meta::tactic::simp::types::StateApi as _;
-        st.with_num_steps(lean_obj::Nat::from_u64(num_steps))
+        st.with_num_steps((&num_steps).into())
     });
     Ok(())
 }
@@ -1554,7 +1554,7 @@ fn run(sm: &mut crate::simp::runtime::SimpM<'_>, e: &Expr, before: Before, entry
     // `discharge?'` reads the context's own `maxDischargeDepth`.
     let (discharge_depth, parent, in_dsimp) = {
         use lean_types::lean::meta::tactic::simp::types::ContextApi as _;
-        cfg.max_discharge_depth = u64::from(ctx.max_discharge_depth());
+        cfg.max_discharge_depth = ctx.max_discharge_depth();
         (
             ctx.discharge_depth(),
             ctx.parent_q().get().cloned(),
@@ -1676,10 +1676,8 @@ fn run(sm: &mut crate::simp::runtime::SimpM<'_>, e: &Expr, before: Before, entry
                 let ldecls = std::mem::take(&mut chk.ctx.dec.lmvars);
                 let (depth, level_assign_depth) = {
                     use lean_types::lean::metavar_context::MetavarContextApi as _;
-                    (
-                        before.mctx.depth().to_u64().unwrap_or(0) as u32,
-                        before.mctx.level_assign_depth().to_u64().unwrap_or(0) as u32,
-                    )
+                    let mctx = &before.mctx;
+                    (mctx.depth().into(), mctx.level_assign_depth().into())
                 };
                 chk.ctx.dec.sync_fvar_decls_len();
                 *chk.ctx.arena = slean_meta_arena::MCtx::new(
@@ -1825,7 +1823,7 @@ fn thrown_record(
         found: Found::of(chk, &found, &mut memo),
         used,
         diag,
-        num_steps: s.num_steps,
+        num_steps: s.num_steps.clone(),
     }))
 }
 
@@ -2002,7 +2000,7 @@ fn promoted(
         found: Found::of(chk, &found, &mut memo),
         used,
         diag,
-        num_steps: s.num_steps,
+        num_steps: s.num_steps.clone(),
         reads: {
             use slean_meta_arena::ArenaCtx as _;
             chk.ctx.recorded_reads()

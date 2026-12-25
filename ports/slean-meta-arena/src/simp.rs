@@ -34,12 +34,12 @@ use slean_kernel::walk::{self, Walk};
 use slean_term::{ExprId, ExprView, LevelId, NameId, Natural, Terms as _, TermsMut as _};
 
 /// `Simp.Config`'s fields (`src/Init/MetaTypes.lean`).
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Debug)]
 pub struct SimpConfig {
     /// `maxSteps`
-    pub max_steps: u64,
-    /// `maxDischargeDepth`
-    pub max_discharge_depth: u64,
+    pub max_steps: Natural,
+    /// `Simp.Context.maxDischargeDepth`: the configuration's in 32 bits (`UInt32.ofNatClamp`).
+    pub max_discharge_depth: u32,
     /// `contextual`
     pub contextual: bool,
     /// `memoize`
@@ -355,7 +355,7 @@ pub trait SimpHost: SynthHost + crate::simp_arith::ArithHost {
     fn simp_tell(chk: &mut Checker<'_, Self>, s: &Simp, found: Found) -> R<()>;
 
     /// The `numSteps` of Lean's `Simp.State`.
-    fn simp_steps(chk: &mut Checker<'_, Self>) -> Option<u64>;
+    fn simp_steps(chk: &mut Checker<'_, Self>) -> Option<Natural>;
 
     /// The innermost `withPreservedCache` of Lean's `Simp.State` ends ([`SimpHost::simp_tell`]), where the run has added `added` since
     /// it told the last time.
@@ -570,7 +570,7 @@ pub struct CongrThm {
     /// `theoremName`
     pub name: NameId,
     /// `hypothesesPos`
-    pub hypotheses_pos: Vec<u32>,
+    pub hypotheses_pos: Vec<usize>,
 }
 
 /// One `simp` call's state (`Simp.State`) and context.
@@ -589,7 +589,7 @@ pub struct Simp {
     congr_cache: FxHashMap<ExprId, Option<std::rc::Rc<CongrTheorem>>>,
     congr_new: Vec<(ExprId, Option<std::rc::Rc<CongrTheorem>>)>,
     /// `numSteps`
-    pub num_steps: u64,
+    pub num_steps: Natural,
     /// The caches the running `dsimp`s work on (`withInDSimpWithCache`), the innermost last.
     dsimp_work: Vec<DsimpCache>,
     /// The theorems of the local hypotheses `simp +contextual` added (`withNewLemmas`), in the order they were added; those
@@ -742,7 +742,12 @@ impl Simp {
     }
 
     /// A call with `cfg`, its metavariable and index configurations, and the state's step count.
-    pub fn new(cfg: SimpConfig, meta_cfg: Config, mut index_cfg: Config, num_steps: u64) -> Simp {
+    pub fn new(
+        cfg: SimpConfig,
+        meta_cfg: Config,
+        mut index_cfg: Config,
+        num_steps: Natural,
+    ) -> Simp {
         index_cfg.transparency = Transparency::Reducible;
         Simp {
             cfg,
@@ -1714,7 +1719,7 @@ fn simp_loop<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId) -> 
             return Err(C::simp_throw(chk, SimpThrow::MaxSteps));
         }
         C::check_system_at(chk, crate::beats::SIMP_TERM, "simp")?;
-        s.num_steps += 1;
+        s.num_steps = &s.num_steps + Natural::ONE;
         match pre(chk, s, e)? {
             Step::Done(r) => Ok(cache_result(chk, s, e, r)),
             Step::Visit(r) => {
@@ -2010,7 +2015,7 @@ fn try_simp_congr_theorem<C: SimpHost>(
         // `thmType.hasBinderNameHint`: each hypothesis's type is resolved before it is processed.
         let hint = has_binder_name_hint(chk, thm_ty);
         let (xs, bis, ty) = forall_meta_telescope_reducing(chk, thm_ty)?;
-        if c.hypotheses_pos.iter().any(|&p| p as usize >= xs.len()) {
+        if c.hypotheses_pos.iter().any(|&p| p >= xs.len()) {
             return Ok(None);
         }
         let is_iff = is_app_of(chk, ty, name!("Iff"));
@@ -2031,7 +2036,7 @@ fn try_simp_congr_theorem<C: SimpHost>(
         }
         let mut modified = false;
         for &i in &c.hypotheses_pos {
-            let h = xs[i as usize];
+            let h = xs[i];
             let h_ty = crate::infer::infer_type(chk, h)?;
             let h_ty = inst(chk, h_ty);
             // `hType.resolveBinderNameHint`
@@ -2185,7 +2190,10 @@ fn trace_app<C: SimpHost>(
     trace::line(chk, Class::SimpDebug, || {
         let texts = ["app [", "] ", " ", " hasFwdDeps: "];
         let [app, at, of, deps] = texts.map(Piece::Text);
-        let (i, n) = (Piece::Number(i), Piece::Number(infos.params.len()));
+        let (i, n) = (
+            Piece::Number(i.into()),
+            Piece::Number(infos.params.len().into()),
+        );
         let has = Piece::Text(if info.has_fwd_deps { "true" } else { "false" });
         [app, i, at, n, of, Piece::Term(a), deps, has]
     });
@@ -2608,10 +2616,10 @@ fn reduce_proj_fn<C: SimpHost>(
             return Ok(e2);
         }
         let (_, args) = chk.spine(e);
-        if args.len() <= pi.num_params as usize {
+        if args.len() <= pi.num_params {
             return Ok(None);
         }
-        if crate::ctor::constructor_app(chk, args[pi.num_params as usize])?.is_none() {
+        if crate::ctor::constructor_app(chk, args[pi.num_params])?.is_none() {
             return Ok(None);
         }
         // With `backward.whnf.reducibleClassField` the unfolding already reduced the projection.
@@ -2633,7 +2641,7 @@ fn reduce_step<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId) -
     if let ExprView::MVar(_) = chk.st.expr_view(f) {
         return Ok(inst(chk, e));
     }
-    let cfg = s.cfg;
+    let cfg = s.cfg.clone();
     let meta_cfg = s.meta_cfg;
     with_cfg(chk, meta_cfg, |chk| {
         if cfg.beta && crate::assign::is_head_beta_target_fn(chk, f) {
@@ -2869,9 +2877,7 @@ fn simp_match<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId) ->
     else {
         return decline("simp: simpMatch without the matcher's information");
     };
-    if let Some(r) =
-        simp_match_discrs(chk, s, e, prefix as usize, ndiscrs as usize, arity as usize)?
-    {
+    if let Some(r) = simp_match_discrs(chk, s, e, prefix, ndiscrs, arity)? {
         return Ok(Some(Step::Visit(r)));
     }
     Ok(simp_match_core(chk, s, e, c)?.map(Step::Visit))
@@ -3408,10 +3414,13 @@ fn forall_meta_telescope_reducing<C: SimpHost>(
                 crate::MVarKind::Natural
             };
             let scope = chk.ctx.mctx().current_lctx();
-            let m = chk
-                .ctx
-                .mctx_mut()
-                .mk_fresh_expr_mvar_in(&mut chk.st, d, kind, scope, 0);
+            let m = chk.ctx.mctx_mut().mk_fresh_expr_mvar_in(
+                &mut chk.st,
+                d,
+                kind,
+                scope,
+                Natural::ZERO,
+            );
             chk.ctx.mctx_mut().name_last_mvar(n);
             chk.ctx.charge_heartbeats(crate::beats::SIMP_MVAR);
             xs.push(m);
@@ -3703,9 +3712,7 @@ fn discharge_prime_core<C: SimpHost>(
     x: ExprId,
     ty: ExprId,
 ) -> R<DischargeOutcome> {
-    // `UInt32.ofNatClamp config.maxDischargeDepth`
-    let max = u32::try_from(s.cfg.max_discharge_depth).unwrap_or(u32::MAX);
-    if s.discharge_depth >= max {
+    if s.discharge_depth >= s.cfg.max_discharge_depth {
         return Ok(DischargeOutcome::MaxDepth);
     }
     chk.ctx.charge_heartbeats(crate::beats::SIMP_DISCHARGE);

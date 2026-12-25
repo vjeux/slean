@@ -14,7 +14,9 @@ use crate::{ArenaCtx, Checker, MVarKind, R, Transparency, inst};
 use slean_base::name;
 use slean_base::names::NameLit;
 use slean_term::decl::ConstantInfo;
-use slean_term::{BinderInfo, ExprId, ExprView, LevelId, NameId, Terms as _, TermsMut as _};
+use slean_term::{
+    BinderInfo, ExprId, ExprView, LevelId, NameId, Natural, Terms as _, TermsMut as _,
+};
 
 /// `e.eq?`
 pub(crate) fn eq_q<C: ArenaCtx>(
@@ -417,7 +419,7 @@ impl Applied {
         };
         let lctx = chk.ctx.mctx().current_lctx();
         let mctx = chk.ctx.mctx_mut();
-        let m = mctx.mk_fresh_expr_mvar_in(&mut chk.st, p.ty, kind, lctx, 0);
+        let m = mctx.mk_fresh_expr_mvar_in(&mut chk.st, p.ty, kind, lctx, Natural::ZERO);
         mctx.name_last_mvar(p.n);
         self.args.push(m);
         if instance {

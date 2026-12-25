@@ -210,6 +210,14 @@ pub struct RecursorVal<N = NameId, E = ExprId, C = u32> {
     pub is_unsafe: bool,
 }
 
+impl ConstructorVal {
+    /// How many arguments the constructor takes: a sum of counts the record states, which 32 bits may not hold
+    /// (spec 014 FR82).
+    pub fn arity(&self) -> usize {
+        self.num_params as usize + self.num_fields as usize
+    }
+}
+
 impl RecursorVal {
     /// `Lean.RecursorVal.getFirstIndexIdx`: how many arguments come before the indices. A sum of
     /// counts the record states, which 32 bits may not hold (spec 014 FR82).

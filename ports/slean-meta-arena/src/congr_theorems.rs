@@ -19,8 +19,8 @@ use slean_base::name;
 use slean_kernel::walk;
 use slean_term::decl::ConstantInfo;
 use slean_term::{
-    BinderInfo, ExprId, ExprView, FVarId, NameId, NameNumber, NameView, NatValue, Terms as _,
-    TermsMut as _,
+    BinderInfo, ExprId, ExprView, FVarId, NameId, NameNumber, NameView, NatValue, Natural,
+    Terms as _, TermsMut as _,
 };
 
 /// `CongrArgKind`: what an argument is in a congruence theorem.
@@ -691,7 +691,12 @@ impl Goal {
         let goal = Piece::Goal(crate::synth::traced_vars(chk, &vars), ty);
         match n {
             Some(n) => trace::line(chk, Class::Subst, || {
-                [Piece::Text(when), Piece::Number(n), Piece::Text(" "), goal]
+                [
+                    Piece::Text(when),
+                    Piece::Number(n.into()),
+                    Piece::Text(" "),
+                    goal,
+                ]
             }),
             None => trace::line(chk, Class::Subst, || [Piece::Text(when), goal]),
         }
@@ -740,7 +745,8 @@ impl Introduced {
         }
         let lctx = context_with(chk, vars);
         let kind = crate::MVarKind::SyntheticOpaque;
-        let m = (chk.ctx.mctx_mut()).mk_fresh_expr_mvar_in(&mut chk.st, ty, kind, lctx, 0);
+        let m =
+            (chk.ctx.mctx_mut()).mk_fresh_expr_mvar_in(&mut chk.st, ty, kind, lctx, Natural::ZERO);
         let f = mk_lambda_fvars(chk, xs, m, false)?;
         let applied = chk.st.mk_apps(f, xs);
         let applied = crate::assign::head_beta(chk, applied);

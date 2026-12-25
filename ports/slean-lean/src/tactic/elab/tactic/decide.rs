@@ -376,13 +376,12 @@ fn blame_decide_reduction_failure(m: &mut MetaM<'_>, expr: Expr) -> MetaResult<E
         if let Some(c) = expr.get_app_fn().const_name() {
             let env = crate::core::rt::core_m::CoreOps::env(m.inner());
             if let Some(info) = crate::meta::imports::get_matcher_info_q(&env, c) {
-                use lean_types::lean::meta::r#match::matcher_info::MatcherInfoApi as _;
-                let (num_params, num_discrs) = (small(info.num_params()), small(info.num_discrs()));
-                let arity = num_params + 1 + num_discrs + info.alt_infos().len();
-                if arity <= num_args {
+                use crate::meta_match::match_::matcher_info;
+                if matcher_info::arity(&info) <= num_args {
                     let args = expr.get_app_args();
-                    for i in 0..num_discrs {
-                        let e1 = match args.get(num_params + 1 + i) {
+                    let first = matcher_info::get_first_discr_pos(&info);
+                    for i in first..matcher_info::get_first_alt_pos(&info) {
+                        let e1 = match args.get(i) {
                             Some(e) => e.clone(),
                             None => {
                                 calls::lean_panic("Error: index out of bounds");
@@ -412,10 +411,6 @@ fn blame_decide_reduction_failure(m: &mut MetaM<'_>, expr: Expr) -> MetaResult<E
         }
         Ok(expr)
     })
-}
-
-fn small(n: &lean_obj::Nat) -> usize {
-    n.to_small().unwrap_or(usize::MAX)
 }
 
 /// `evalDecideCore.diagnose tacticName expectedType s r` (private): why `decide`'s instance `s`

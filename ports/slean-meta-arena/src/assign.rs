@@ -17,7 +17,7 @@ use crate::trace::{self, Class, Piece};
 use crate::{ArenaCtx, beta_rev, decline, inst};
 use slean_base::hash::table::{FxHashMap, FxHashSet};
 use slean_kernel::walk::Walk;
-use slean_term::{ExprId, ExprView, FVarId, Terms as _, TermsMut as _};
+use slean_term::{ExprId, ExprView, FVarId, Natural, Terms as _, TermsMut as _};
 
 /// The code of the free variable `e` in a local context ([`crate::MVarDecl::lctx`]): a foreign
 /// variable's index, or a checker's own variable's with [`crate::LOCAL_FVAR`].
@@ -570,7 +570,7 @@ fn check_app<C: ArenaCtx>(chk: &mut Checker<'_, C>, cc: &mut CheckCtx, e: ExprId
         let n = chk
             .ctx
             .mctx_mut()
-            .mk_fresh_aux_mvar(&mut chk.st, ty, lctx, 0);
+            .mk_fresh_aux_mvar(&mut chk.st, ty, lctx, Natural::ZERO);
         if assign_to_const_fun(chk, f2, args.len(), n)? {
             return Ok(Ok(n));
         }
@@ -1140,9 +1140,9 @@ fn process_const_approx<C: ArenaCtx>(
     v: ExprId,
 ) -> R<bool> {
     let d = &chk.ctx.mctx().decls()[idx];
-    let (ty, num_scope_args) = (d.ty, d.num_scope_args as usize);
+    let (ty, takes_all) = (d.ty, d.num_scope_args == Natural::from(args.len()));
     trace_assigned(chk, Class::ConstApprox, "", mvar, args, v);
-    if num_scope_args != args.len() && !chk.ctx.config().const_approx {
+    if !takes_all && !chk.ctx.config().const_approx {
         return Ok(false);
     }
     if pattern_prefix == 0 {
@@ -1288,14 +1288,14 @@ pub(crate) fn is_def_eq_mvar_self<C: ArenaCtx>(
     if !crate::is_assignable(chk, mvar)? {
         return Ok(false);
     }
-    if d.num_scope_args as usize == a1.len() || chk.ctx.config().const_approx {
+    if d.num_scope_args == Natural::from(a1.len()) || chk.ctx.config().const_approx {
         // `?m := fun xs => ?n`, `?n` an auxiliary metavariable of `?m xs`'s type.
         let app = chk.st.mk_apps(mvar, a1);
         let ty = crate::infer::infer_type(chk, app)?;
-        let n = chk
-            .ctx
-            .mctx_mut()
-            .mk_fresh_aux_mvar(&mut chk.st, ty, d.lctx.clone(), 0);
+        let n =
+            chk.ctx
+                .mctx_mut()
+                .mk_fresh_aux_mvar(&mut chk.st, ty, d.lctx.clone(), Natural::ZERO);
         return assign_const(chk, idx, mvar, a1.len(), n);
     }
     Ok(false)

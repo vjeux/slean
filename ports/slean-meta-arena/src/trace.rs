@@ -7,7 +7,7 @@ use crate::simp::OriginRef;
 use crate::{ArenaCtx, Checker, R, Stop, Transparency};
 use slean_base::name;
 use slean_base::names::NameLit;
-use slean_term::{ExprId, LevelId, NameId};
+use slean_term::{ExprId, LevelId, NameId, Natural};
 
 macro_rules! classes {
     ($($class:ident $name:literal,)*) => {
@@ -159,7 +159,7 @@ pub enum Piece {
     /// Several variables' own names.
     Ids(Vec<ExprId>),
     /// A number.
-    Number(usize),
+    Number(Natural),
     /// `[default] `, where `trace.Meta.isDefEq.printTransparency` is on.
     Transparency(Transparency),
     /// A goal of this type, with these variables in its local context.

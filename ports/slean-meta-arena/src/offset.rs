@@ -405,20 +405,11 @@ pub(crate) fn is_def_eq_offset<C: ArenaCtx>(
         // `withNewMCtxDepth <| Meta.isExprDefEqAux type (mkConst ``Nat)`
         if chk.st.expr(ty).has_mvar() {
             let frozen = chk.ctx.mctx_mut().freeze();
-            let (depth, la) = {
-                let m = chk.ctx.mctx_mut();
-                let prev = (m.depth, m.level_assign_depth);
-                m.depth = prev.0 + 1;
-                m.level_assign_depth = prev.0 + 1;
-                prev
-            };
+            let depths = chk.ctx.mctx_mut().enter_depth();
             let r = is_expr_def_eq_aux(chk, ty, nat);
-            {
-                let m = chk.ctx.mctx_mut();
-                m.thaw(frozen);
-                m.depth = depth;
-                m.level_assign_depth = la;
-            }
+            let m = chk.ctx.mctx_mut();
+            m.thaw(frozen);
+            (m.depth, m.level_assign_depth) = depths;
             return r;
         }
         is_expr_def_eq_aux(chk, ty, nat)
