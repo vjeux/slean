@@ -2,17 +2,19 @@
 //!
 //! A session is freed where its last task ends, under the task manager's lock. What it leaves is a module's
 //! whole environment: freeing it there would hold up every task of the process, and for good where it frees
-//! a promise, which takes that lock. A thread of its own frees it, and the threads that run modules
-//! help it ([`free_one`]) when more sessions end than it can free.
+//! a promise, which takes that lock. And it lets go of most of it before that, once its run is over
+//! (`Session::release`), which whoever waits for the module's answer would wait for. A thread of its own frees
+//! it all, and the threads that run modules help it ([`free_one`]) when more sessions end than it can free.
 
 use crate::lean::{lean_dec, lean_object};
 use slean_base::sync::{Arc, Condvar, Mutex, OnceLock};
 use std::any::Any;
 use std::collections::{HashMap, VecDeque};
 
-/// What a session held when it was freed.
+/// What a session held when it let go of it, or was freed.
 pub(crate) struct Left {
-    pub(crate) id: u64,
+    /// The session, if it was freed.
+    pub(crate) id: Option<u64>,
     /// References to objects: its own cells, what was handed to it, its streams.
     pub(crate) objects: Vec<usize>,
     /// What its locals keep.
@@ -22,23 +24,18 @@ pub(crate) struct Left {
 impl Left {
     /// Frees it, and what other crates keep for the session ([`on_session_end`]).
     fn free(self) {
-        if let Some(forget) = FORGET.get() {
-            forget(self.id);
+        if let (Some(forget), Some(id)) = (FORGET.get(), self.id) {
+            forget(id);
         }
-        release(self.objects);
+        for o in self.objects.into_iter().filter(|&o| o != 0) {
+            // SAFETY: a reference that the session held, taken out of it once and released once.
+            unsafe { lean_dec(o as *mut lean_object) };
+        }
         drop(self.locals);
     }
 }
 
-/// Releases references that a session held.
-pub(crate) fn release(objects: Vec<usize>) {
-    for o in objects.into_iter().filter(|&o| o != 0) {
-        // SAFETY: a reference that the session held, taken out of it once and released once.
-        unsafe { lean_dec(o as *mut lean_object) };
-    }
-}
-
-/// The sessions to free, the first to end first.
+/// What is to be freed, the first to end first.
 static ENDED: Mutex<VecDeque<Left>> = Mutex::new(VecDeque::new());
 static ONE_ENDED: Condvar = Condvar::new();
 
@@ -55,7 +52,7 @@ pub fn on_session_end(forget: fn(u64)) {
     let _ = FORGET.set(forget);
 }
 
-/// A session was freed: what it left is freed soon.
+/// A session ended: what it left is freed soon.
 pub(crate) fn keep(left: Left) {
     static FREEING: OnceLock<()> = OnceLock::new();
     FREEING.get_or_init(|| {

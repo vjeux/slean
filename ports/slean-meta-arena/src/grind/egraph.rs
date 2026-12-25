@@ -112,7 +112,7 @@ pub struct ENodeData {
     /// Pre-classified congruence kind.
     pub congr_kind: CongrKind,
     /// Number of entries in `EGraphCore::congr_args` for this node.
-    pub congr_len: u16,
+    pub congr_len: u32,
     /// Where they begin there.
     pub congr_off: u32,
 }
@@ -499,7 +499,7 @@ impl EGraphCore {
             mt: 0,
             flags,
             congr_kind,
-            congr_len: congr_args.len() as u16,
+            congr_len: congr_args.len() as u32,
             congr_off,
         });
         id
@@ -936,7 +936,7 @@ impl EGraphCore {
         let n = &mut self.nodes[id.0 as usize];
         n.congr_kind = kind;
         n.congr_off = off;
-        n.congr_len = args.len() as u16;
+        n.congr_len = args.len() as u32;
     }
 
     /// Copies all `parents` into `dst_root`'s parent list (`copyParentsTo`), deduplicating via
@@ -970,6 +970,29 @@ impl EGraphCore {
 
 #[cfg(test)]
 mod tests {
+    /// Two applications with many arguments that differ in the last one aren't congruent, whatever their number is: with 65,535
+    /// arguments and the head there are 65,536 parts.
+    #[test]
+    fn applications_with_many_arguments_have_all_of_them() {
+        for n in [65_534, 65_535, 65_536] {
+            let mut g = EGraphCore::new();
+            let app = |last: usize| {
+                let mut parts = vec![CongrArg::Addr(8); n + 1];
+                parts[n] = CongrArg::Addr(last);
+                parts
+            };
+            let ids = [16, 24].map(|last| {
+                let id = g.mk_node(last * 100, 0, 0, 0, 0, CongrKind::App, &app(last));
+                assert_eq!(g.congr_find_node(id), None, "{n}");
+                g.congr_insert(id);
+                id
+            });
+            assert_eq!(ids.map(|id| g.congr_slice(id).len()), [n + 1; 2]);
+            let again = g.mk_node(3200, 0, 0, 0, 0, CongrKind::App, &app(24));
+            assert_eq!(g.congr_find_node(again), Some(ids[1]), "{n}");
+        }
+    }
+
     use super::*;
 
     /// spec 027 FR26: singleton creation, class merge, circular `next` ring, and `is_eqv`.

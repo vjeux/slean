@@ -961,25 +961,27 @@ impl Flat {
         r: FReason,
     ) -> Res<()> {
         let (ks, kl) = (self.keys[key as usize].start, self.keys[key as usize].len);
-        if len > kl {
-            // `ps[i]!` past the parameters panics each time the step runs.
-            self.always[op as usize] = true;
-        }
         for i in 0..len {
             let a = self.args[(start + i) as usize];
+            if a == NO_VAR {
+                // (Compiled Lean asks for `ps[i]!` where it uses it: not for such an argument.)
+                continue;
+            }
             if i >= kl {
+                // `ps[i]!` past the parameters panics each time the step runs.
+                self.always[op as usize] = true;
                 let default =
                     crate::compiler::lcnf::basic_ports::derived::lean_compiler_lcnf_inst_inhabited_param(
                         lean_types::lean::compiler::lcnf::basic::Purity::Impure as u8,
                     );
                 let p = crate::compiler_ir::array_get_bang_out_of_bounds(Param::from_obj(default));
-                if a != NO_VAR && self.owned[a as usize] {
+                if self.owned[a as usize] {
                     let pv = self.var(p.fvar_id());
                     self.own(m, op, pv, r)?;
                 }
                 continue;
             }
-            if a != NO_VAR && self.owned[a as usize] {
+            if self.owned[a as usize] {
                 let pv = self.slots[(ks + i) as usize].var;
                 self.own(m, op, pv, r)?;
             }

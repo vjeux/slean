@@ -15,6 +15,7 @@ use crate::cycle::{Ended, Row, Said};
 
 pub const USAGE: &str = "  full-check [--landing] [--release] [--only TEXT]... [--part K/N] [--again] [--list]
              [--toolchain PATH] [--without-toolchain] [--alone] [--row LINE [--seed N]]...
+             [--beside REF]...
       Whether the commit checked out is right (spec 004 FR82): builds its toolchain as a release is
       built, runs each check of the table (xtask/src/checks.rs) once, several side by side, and says of each by name
       whether it's right: it ends well, in its time, and no process of it crashed, whatever that exited with. One that
@@ -24,6 +25,8 @@ pub const USAGE: &str = "  full-check [--landing] [--release] [--only TEXT]... [
       --only: the checks whose line has TEXT. --row: this one line of the table, whenever else it's asked, or the line without its
       ` --costs`, with the random numbers N if they're given. --alone: one check after another, each by itself and once. --list: prints the table, with the build of slean that each check needs, and
       runs nothing.
+      --beside REF: the lines of the table that another commit's hasn't, or has otherwise, such as a Lean version's branch, with what each
+      says; several may be named. Runs nothing.
       --landing: what `land` waits for and no more (FR79): one short list, the same for every group of commits, with a
       toolchain built as `slean` builds it.
       --part: this machine's part of N, each about as long as the others, what goes by counted instructions in the first.
@@ -179,8 +182,14 @@ pub(crate) const TABLE: Table = &[
         "oracle kernel-rules --stock {stock}",
         Full(Lean, 8, Release),
     ),
+    // The library's functions, by the machine code that slean has for them, and once more with whatever runs in the interpreter compiled at
+    // its first call.
     (
         "oracle calls Init,Std --slean {lean}",
+        Full(Lean, 15, Cycle),
+    ),
+    (
+        "oracle calls Init,Std --slean {lean} --slean-env SLEAN_JIT=1 --slean-env SLEAN_TUNE=jit-threshold=1",
         Full(Lean, 15, Cycle),
     ),
     // slean's own `unsafe` code, and the C code in it, under AddressSanitizer. (Of the first one left out the list of
@@ -671,10 +680,28 @@ fn rows(when: impl Fn(When) -> bool) -> impl Iterator<Item = (Lane, &'static str
     })
 }
 
-/// spec 004 FR89: the checks that `text`, a commit's checks.rs, has for the cycle: as a release asks them ([`asked_of_a_release`]), and those
-/// before a landing that go by random numbers, for the time that's left.
-pub(crate) fn of_the_cycle(text: &str) -> Result<Vec<Row>, String> {
-    use syn::{Expr, Item, Lit};
+/// The text that `e` is, if it's one.
+fn text_of(e: &syn::Expr) -> Option<String> {
+    match e {
+        syn::Expr::Lit(syn::ExprLit {
+            lit: syn::Lit::Str(s),
+            ..
+        }) => Some(s.value()),
+        _ => None,
+    }
+}
+
+/// The name that `e` is, if it's one alone.
+fn word_of(e: &syn::Expr) -> Option<String> {
+    match e {
+        syn::Expr::Path(p) => p.path.get_ident().map(ToString::to_string),
+        _ => None,
+    }
+}
+
+/// The rows of the table in `text`, a commit's checks.rs, each with what the table says runs it.
+fn table_of(text: &str) -> Result<Vec<(String, syn::Expr)>, String> {
+    use syn::{Expr, Item};
     let file = syn::parse_file(text).map_err(|e| format!("checks.rs: {e}"))?;
     let table = file.items.iter().find_map(|item| match item {
         Item::Const(c) if c.ident == "TABLE" => match &*c.expr {
@@ -686,30 +713,30 @@ pub(crate) fn of_the_cycle(text: &str) -> Result<Vec<Row>, String> {
     let Some(Expr::Array(table)) = table else {
         return Err("checks.rs has no table that reads as one".into());
     };
-    let literal = |e: &Expr| match e {
-        Expr::Lit(l) => Some(l.lit.clone()),
+    let row = |e: &Expr| match e {
+        Expr::Tuple(pair) => Some((text_of(pair.elems.first()?)?, pair.elems.last()?.clone())),
         _ => None,
     };
-    let word = |e: &Expr| match e {
-        Expr::Path(p) => p.path.get_ident().map(ToString::to_string),
-        _ => None,
-    };
-    let row = |e: &Expr| -> Option<Row> {
-        let Expr::Tuple(pair) = e else { return None };
-        let (Lit::Str(row), Expr::Call(runs)) = (literal(pair.elems.first()?)?, pair.elems.last()?)
-        else {
-            return None;
-        };
+    Ok(table.elems.iter().filter_map(row).collect())
+}
+
+/// spec 004 FR89: the checks that `text`, a commit's checks.rs, has for the cycle: as a release asks them ([`asked_of_a_release`]), and those
+/// before a landing that go by random numbers, for the time that's left.
+pub(crate) fn of_the_cycle(text: &str) -> Result<Vec<Row>, String> {
+    use syn::{Expr, Lit};
+    let row = |(row, runs): (String, Expr)| -> Option<Row> {
+        let Expr::Call(runs) = runs else { return None };
         let given: Vec<&Expr> = runs.args.iter().collect();
-        let (Some("Full"), [lane, minutes, when]) = (word(&runs.func).as_deref(), &given[..])
+        let (Some("Full"), [lane, Expr::Lit(minutes), when]) =
+            (word_of(&runs.func).as_deref(), &given[..])
         else {
             return None;
         };
-        let Lit::Int(minutes) = literal(minutes)? else {
+        let Lit::Int(minutes) = &minutes.lit else {
             return None;
         };
-        let name = asked_of_a_release(&row.value())?;
-        let round = match word(when)?.as_str() {
+        let name = asked_of_a_release(&row)?;
+        let round = match word_of(when)?.as_str() {
             "Cycle" => true,
             "Merge" if name.contains("{seed}") => false,
             _ => return None,
@@ -717,12 +744,53 @@ pub(crate) fn of_the_cycle(text: &str) -> Result<Vec<Row>, String> {
         Some(Row {
             build: needs_a_build(&name),
             name,
-            lane: word(lane)?,
+            lane: word_of(lane)?,
             minutes: minutes.base10_parse().ok()?,
             round,
         })
     };
-    Ok(table.elems.iter().filter_map(row).collect())
+    Ok(table_of(text)?.into_iter().filter_map(row).collect())
+}
+
+/// spec 004 FR82: a line for each row that isn't the same in all of `tables`, the checks.rs of several commits by their names: what each says
+/// of it. (Dec 25: seven checks had run on one Lean version alone for four releases, and nobody knew which others a version left out.)
+fn beside(tables: &[(&str, String)]) -> Result<Vec<String>, String> {
+    let says = |runs: &syn::Expr| {
+        let syn::Expr::Call(call) = runs else {
+            return "a tool".to_string();
+        };
+        match (word_of(&call.func).as_deref(), call.args.last()) {
+            (Some("Full"), Some(when)) => word_of(when).unwrap_or_default(),
+            (Some("No"), Some(why)) => format!("not run: {}", text_of(why).unwrap_or_default()),
+            _ => "a tool".to_string(),
+        }
+    };
+    let mut rows: BTreeMap<String, Vec<String>> = BTreeMap::new();
+    for (n, (at, text)) in tables.iter().enumerate() {
+        for (row, runs) in table_of(text).map_err(|e| format!("{at}: {e}"))? {
+            let of = rows
+                .entry(row)
+                .or_insert_with(|| vec!["no such row".to_string(); tables.len()]);
+            of[n] = says(&runs);
+        }
+    }
+    rows.retain(|_, of| of.iter().any(|said| *said != of[0]));
+    let line = |(row, of): (&String, &Vec<String>)| {
+        let mut line = format!("{row}:");
+        let mut said: Vec<&String> = vec![];
+        for what in of {
+            if !said.contains(&what) {
+                said.push(what);
+                let at: Vec<&str> = (tables.iter().zip(of))
+                    .filter(|(_, w)| *w == what)
+                    .map(|((at, _), _)| *at)
+                    .collect();
+                line.push_str(&format!("\n    {}: {what}", at.join(", ")));
+            }
+        }
+        line
+    };
+    Ok(rows.iter().map(line).collect())
 }
 
 /// Whether the check `row` runs on a build of slean.
@@ -798,6 +866,30 @@ fn without_counting(row: &str) -> String {
 /// Whether `right`, the lines of the checks that were right on a commit, have `row`, which doesn't ask how many instructions it took.
 fn is_in(row: &str, right: &BTreeSet<String>) -> bool {
     right.iter().any(|r| without_counting(r) == row)
+}
+
+/// Refuses a text of `--only` for which nothing would run, which would say that all of that is right: it's in none of `lines`, the checks
+/// asked, or in none that runs `without` a build of slean. (Dec 25: a check of the release's was asked without `--release`, and "0 check(s),
+/// 0 WRONG" was the answer.)
+fn in_no_line(only: &[&str], lines: &[&str], without: bool) -> Result<(), String> {
+    for only in only {
+        let mut with = lines.iter().filter(|line| line.contains(only)).peekable();
+        let why = match TABLE.iter().find(|(row, _)| row.contains(only)) {
+            _ if with.peek().is_some() => {
+                if !without || with.any(|line| needs(line) == Needs::None) {
+                    continue;
+                }
+                "needs a build of slean, and --without-toolchain has none".to_string()
+            }
+            Some((_, No(why))) => format!("isn't a check of the full check's: {why}"),
+            Some((_, Full(_, _, Release))) => "is asked before a release alone: --release".into(),
+            Some((_, Full(..))) => "is nothing that a landing waits for".into(),
+            Some(_) => "is no check of the full check's".into(),
+            None => "is in no line of the table".into(),
+        };
+        return Err(format!("full-check: `{only}` {why}"));
+    }
+    Ok(())
 }
 
 /// Whether nothing but documentation is another in `commit` than in `base`.
@@ -1430,7 +1522,7 @@ fn part_named(text: &str) -> Result<(usize, usize), String> {
 
 /// `cargo xtask full-check`.
 pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
-    let values = ["only", "part", "toolchain", "row", "seed"];
+    let values = ["only", "part", "toolchain", "row", "seed", "beside"];
     let args = crate::util::Args::parse(args, &values)?;
     args.check(&[
         "landing",
@@ -1442,6 +1534,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         "alone",
         "again",
         "list",
+        "beside",
         "toolchain",
         "without-toolchain",
     ])?;
@@ -1460,6 +1553,17 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         ));
     }
     let root = crate::util::repo_root();
+    let others = args.flags.iter().filter(|(f, _)| f == "beside");
+    let others: Vec<&str> = others.filter_map(|(_, at)| at.as_deref()).collect();
+    if !others.is_empty() {
+        let of = |at: &str| crate::git::out(&root, &["show", &format!("{at}:xtask/src/checks.rs")]);
+        let mut tables = vec![("here", include_str!("checks.rs").to_string())];
+        for at in others {
+            tables.push((at, of(at)?));
+        }
+        beside(&tables)?.iter().for_each(|line| println!("{line}"));
+        return Ok(());
+    }
     let named = named(&args.flags)?;
     let asked_for = |when| match when {
         Merge => true,
@@ -1473,6 +1577,8 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             .map(|(l, row, m, _)| (*l, row.as_str(), *m))
             .collect(),
     };
+    let lines: Vec<&str> = rows.iter().map(|(_, row, _)| *row).collect();
+    in_no_line(&only, &lines, without)?;
     let of = |lane: Lane| -> Vec<(&str, u64)> {
         let mut of = Vec::new();
         for (l, row, minutes) in &rows {
@@ -1750,6 +1856,34 @@ mod tests {
         assert_eq!(names, ["a", "c"]);
         assert!(of_the_cycle("const TABLE: u8 = 1;").is_err());
         assert!(of_the_cycle("const TABLE").is_err());
+    }
+
+    /// spec 004 FR82: what one commit's table says of a row and another's doesn't is named, with each one's words.
+    #[test]
+    fn what_another_commit_checks_otherwise_is_named() {
+        let table =
+            |rows: &str| format!("const TABLE: Table = &[(\"a\", Full(Lean, 2, Cycle)), {rows}];");
+        let tables = [
+            (
+                "here",
+                table(r#"("b", Full(Lake, 1, Release)), ("c", Tool)"#),
+            ),
+            ("lean-1", table(r#"("b", No("it has none")), ("c", Tool)"#)),
+            (
+                "lean-2",
+                table(r#"("b", Full(Lake, 9, Release)), ("d", In("x.rs"))"#),
+            ),
+        ];
+        let said = super::beside(&tables).unwrap();
+        let expected = [
+            "b:\n    here, lean-2: Release\n    lean-1: not run: it has none",
+            "c:\n    here, lean-1: a tool\n    lean-2: no such row",
+            "d:\n    here, lean-1: no such row\n    lean-2: a tool",
+        ];
+        assert_eq!(said, expected);
+        assert!(super::beside(&tables[..1]).unwrap().is_empty());
+        let none = [("here", "const A: u8 = 1;".to_string())];
+        assert!(super::beside(&none).unwrap_err().starts_with("here: "));
     }
 
     /// spec 004 FR82, FR89: `--row` is one line of the table, `--seed` the numbers of the one before it.
@@ -2103,6 +2237,27 @@ mod tests {
         assert!(right(&w, &commit, &head(&w)).is_err());
     }
 
+    /// spec 004 FR82: a text of `--only` that no check asked has in its line is an error, which says why.
+    #[test]
+    fn a_text_that_names_no_check_is_an_error() {
+        let asked = ["lints", "crate-tests"];
+        let run = |only: &[&str], without| super::in_no_line(only, &asked, without);
+        assert_eq!(run(&["lints", "crate"], false), Ok(()));
+        assert_eq!(run(&[], true), Ok(()));
+        assert_eq!(run(&["lints"], true), Ok(()));
+        let said = |only: &str, without| run(&["lints", only], without).unwrap_err();
+        for (only, why) in [
+            ("corpus run --tier papers", "--release"),
+            ("oracle calls Init,Std,Lean", "85 minutes"),
+            ("ide-smoke", "a landing"),
+            ("abi-gen", "no check"),
+            ("crate-test s", "no line"),
+        ] {
+            assert!(said(only, false).contains(why), "{}", said(only, false));
+        }
+        assert!(said("crate-tests", true).contains("--without-toolchain"));
+    }
+
     /// spec 004 FR79: what ran on several machines counts together, and what the whole full check found counts too.
     #[test]
     fn what_was_right_is_found_by_its_line() {
@@ -2452,7 +2607,7 @@ mod tests {
                 continue;
             }
             let text = std::fs::read_to_string(f).unwrap();
-            for with in ["include_str!(", "include_bytes!(", "include!("] {
+            for with in ["include_str!(", "include_bytes!(", "include!(", "#[path ="] {
                 for (at, _) in text.match_indices(with) {
                     let name = text[at + with.len()..].trim_start().strip_prefix('"');
                     let Some(name) = name.and_then(|n| n.split('"').next()) else {

@@ -23,7 +23,7 @@ returned counts.
 |---|---|
 | `Budget::acquire`, `acquire_for_work`, `acquire_worker` | `lend` |
 | `Permits` dropped | `back` |
-| `Budget::yielding`: before `f`; after it, or as it panics | `waits`; `goesOn` |
+| `Budget::yielding`, `Budget::resting`: before `f`; after it, or as it panics | `waits`; `goesOn` |
 | `Budget::occupying`: before `f`; after it, or as it panics | `comes`; `leaves` |
 | `set_budget` | `setCap` |
 | `run_map`: `next.fetch_add` below `n`; not below it | `take`; `past` |

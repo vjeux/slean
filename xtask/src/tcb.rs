@@ -419,6 +419,20 @@ pub(crate) fn tests(root: &Path, crates: &[&str], limit: Duration) -> Result<u64
     ))
 }
 
+/// spec 004 FR1: the examples in the documentation of `crates`, for a push that changes them: seconds, and what one says that may not compile
+/// no other check reads (Dec 25: one named the wrong error, which a group of commits waited six minutes for).
+pub(crate) fn examples(root: &Path, crates: &[&str]) -> Result<(), String> {
+    let logs = root.join("target/crate-tests");
+    std::fs::create_dir_all(&logs).map_err(|e| format!("{}: {e}", logs.display()))?;
+    let ran = documentation(root, crates, &logs, Duration::from_secs(900))?;
+    ran.map(drop).map_err(|e| {
+        format!(
+            "the examples in the documentation of {}: {e}",
+            crates.join(", ")
+        )
+    })
+}
+
 /// The tests in the documentation of `crates`, most of which hold that something does not compile (what may not be sent to
 /// another thread, or outlive a call): how many passed, or why not. (`cargo test --no-run` builds none of them.)
 fn documentation(
@@ -429,7 +443,12 @@ fn documentation(
 ) -> Result<Result<u64, String>, String> {
     let has = |p: &serde_json::Value| {
         let targets = p["targets"].as_array().into_iter().flatten();
-        targets.into_iter().any(|t| t["doctest"] == true)
+        let mut files = vec![];
+        if let Some(manifest) = p["manifest_path"].as_str() {
+            crate::util::walk(&Path::new(manifest).with_file_name("src"), &mut files);
+        }
+        let there = |f: &PathBuf| std::fs::read_to_string(f).is_ok_and(|text| has_example(&text));
+        targets.into_iter().any(|t| t["doctest"] == true) && files.iter().any(there)
     };
     let mut have = packages(root, has)?;
     have.retain(|c| crates.contains(&c.as_str()));
@@ -454,6 +473,53 @@ fn documentation(
     );
     let text = std::fs::read(&log).map_err(|e| format!("{}: {e}", log.display()))?;
     Ok(ended.and_then(|s| verdict(&String::from_utf8_lossy(&text), s.success(), true)))
+}
+
+/// Whether a doc comment in `text`, a Rust file, has an example that rustdoc runs: Rust between fences, but for what it says to ignore, or an
+/// indented block, which rustdoc takes for Rust. (For a crate without any, `cargo test --doc` builds the crate and all that it links, minutes
+/// of it, to run nothing: 29 of 33 crates on Dec 25.)
+fn has_example(text: &str) -> bool {
+    let is_run = |tags: &str| {
+        let of_rust = |t: &str| {
+            let named = [
+                "rust",
+                "should_panic",
+                "no_run",
+                "compile_fail",
+                "standalone_crate",
+                "test_harness",
+            ];
+            let error = t
+                .strip_prefix('E')
+                .is_some_and(|n| n.parse::<u32>().is_ok());
+            named.contains(&t) || t.starts_with("edition") || error
+        };
+        let mut tags = tags.split([',', ' ']).filter(|t| !t.is_empty());
+        tags.all(of_rust)
+    };
+    let (mut fenced, mut after_none) = (false, true);
+    for line in text.lines().map(str::trim_start) {
+        let doc = line
+            .strip_prefix("///")
+            .or_else(|| line.strip_prefix("//!"));
+        let Some(doc) = doc else {
+            if line.starts_with('#') && line.contains("doc = include_str!") {
+                return true;
+            }
+            (fenced, after_none) = (false, true);
+            continue;
+        };
+        if let Some(tags) = doc.trim().strip_prefix("```") {
+            if !fenced && is_run(tags) {
+                return true;
+            }
+            fenced = !fenced;
+        } else if !fenced && after_none && doc.starts_with("     ") && !doc.trim().is_empty() {
+            return true;
+        }
+        after_none = doc.trim().is_empty();
+    }
+    false
 }
 
 /// The features that the tests of `crates` link with, as cargo's `--features` takes them.
@@ -787,6 +853,47 @@ mod tests {
     use super::{NO_TESTS, TOOLCHAIN, accepted, bring_toolchain, made_of, verdict};
     use std::process::Command;
     use std::time::{Duration, Instant};
+
+    /// spec 004 FR74: a crate is asked for its examples if it has one that rustdoc runs, and what's in no doc comment is none.
+    #[test]
+    fn a_crate_without_an_example_is_not_built_for_it() {
+        let has = |lines: &[&str]| super::has_example(&lines.join("\n"));
+        let fenced = |tags: &str| {
+            has(&[
+                "    /// Says so.",
+                "    ///",
+                &format!("    /// ```{tags}"),
+                "    /// a();",
+                "    /// ```",
+            ])
+        };
+        for tags in ["", "rust", "compile_fail,E0308", "no_run", "should_panic"] {
+            assert!(fenced(tags), "{tags}");
+        }
+        for tags in ["text", "lean", "lean example", "ignore", "rust,ignore", "E"] {
+            assert!(!fenced(tags), "{tags}");
+        }
+        assert!(has(&[
+            "//! ```text",
+            "//! a",
+            "//! ```",
+            "//!",
+            "//! ```",
+            "//! b();",
+            "//! ```"
+        ]));
+        assert!(
+            !has(&["//! ```text", "//! a", "//! ```", "//! b"]),
+            "a fence's end is none's beginning"
+        );
+        assert!(
+            has(&["/// It's so:", "///", "///     a();"]),
+            "rustdoc takes it for Rust"
+        );
+        assert!(!has(&["/// - a", "///     and more of it"]));
+        assert!(!has(&["// ```", "// a();", "// ```", "let a = \"```\";"]));
+        assert!(has(&["#![doc = include_str!(\"../README.md\")]"]));
+    }
 
     /// spec 004 FR82: a file of the toolchain's that a check wrote, removed or put there is named; one that was only read is no
     /// change, and neither is another link to it.

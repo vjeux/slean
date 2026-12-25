@@ -969,18 +969,20 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
 }
 
 /// spec 040 FR121: says how the time of each kind of file grew in `report`, and refuses what grew faster than it may or takes too
-/// long. `again` measures the files that look so, and the known ones that don't, once more and then once more, by themselves: the least time counts. What something
-/// else on the machine kept from being measured, that time and the times before, is neither right nor wrong, and is refused as such.
+/// long. `again` measures some files by themselves: what looks so, and a known file that doesn't, up to [`AGAIN`] times; the least time
+/// counts. What something else on the machine kept from being measured, each time, is neither right nor wrong, and is refused as such.
+///
+/// [`AGAIN`]: slean_oracle::corpora::growth::AGAIN
 fn growth(
     report: &Report,
     again: impl Fn(Vec<String>) -> Result<Report, String>,
 ) -> Result<(), String> {
     use slean_oracle::corpora::growth::{
-        KNOWN, Wrong, answers_beside_others, besides_known, is_nearly_wrong, least, not_measured,
-        to_measure_again, unanswered, verdict,
+        AGAIN, KNOWN, Wrong, answers_beside_others, besides_known, is_nearly_wrong, least,
+        not_measured, to_measure_again, unanswered, verdict,
     };
     let mut results = report.results.clone();
-    for _ in 0..2 {
+    for _ in 0..AGAIN {
         let files = to_measure_again(&results);
         if files.is_empty() {
             break;
@@ -1020,7 +1022,7 @@ fn growth(
     let of = |w: &Wrong| w.files.iter().any(|f| busy.contains(f));
     if let Some(w) = wrong.iter().find(|w| of(w)) {
         return Err(format!(
-            "no measurement (spec 004 FR7): something else kept the machine busy each of the three times that {} was looked at; \
+            "no measurement (spec 004 FR7): something else kept the machine busy each time that {} was looked at; \
              run it again on a quiet one",
             w.what
         ));

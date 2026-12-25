@@ -411,13 +411,11 @@ pub fn of_the_tree(dir: &Path, root: &Path) -> Result<(), String> {
     })
 }
 
-/// A fingerprint of the sources a slean build depends on in the tree at `root`: the committed
-/// `crates/`, `Cargo.toml` and `Cargo.lock` (their git object ids, so a new
-/// commit of the same contents keeps it), the uncommitted changes to them, and the untracked
-/// files under `crates/`, except the crates slean doesn't link (the oracle's and this one). Documentation, specs
-/// and tools outside them don't change it.
+/// A fingerprint of the files that slean is built with in the tree at `root` ([`is_built_with`]): the committed ones by their git object ids,
+/// so a new commit of the same contents keeps it, the uncommitted changes to them, and the untracked ones with what's in them. A crate's own
+/// tests, the oracle's harness, documentation, specs and tools don't change it.
 pub fn source_key(root: &Path) -> Result<String, String> {
-    key_without(root, NOT_LINKED)
+    key_without(root, &[])
 }
 
 /// The oracle's harness and this crate, which slean doesn't link: changing them must not make the
@@ -425,16 +423,9 @@ pub fn source_key(root: &Path) -> Result<String, String> {
 const NOT_LINKED: &[&str] = &["engines/slean-oracle", "engines/slean-test-env"];
 
 /// Whether a release's archive is built with `file`, by its path in the tree: two commits that differ in no such file make the same
-/// programs and the same library. That's what [`source_key`] goes by, with what says how to build (`.cargo`, the Rust toolchain) and
-/// Lean's own sources (`stdlib`), but without a crate's own `tests/` directory, which cargo builds into no library and no program.
+/// programs and the same library ([`source_key`]). They are the crates' files, without a crate's own `tests/` directory, which cargo builds
+/// into no library and no program, what says how to build (`.cargo`, the Rust toolchain), and Lean's own sources (`stdlib`).
 pub fn is_built_with(file: &str) -> bool {
-    const BESIDE: [&str; 5] = [
-        "Cargo.toml",
-        "Cargo.lock",
-        ".cargo",
-        "rust-toolchain.toml",
-        "stdlib",
-    ];
     let within = |at: &&str| {
         let rest = file.strip_prefix(*at);
         rest.is_some_and(|rest| rest.is_empty() || rest.starts_with('/'))
@@ -444,53 +435,49 @@ pub fn is_built_with(file: &str) -> bool {
     }
     match file.split('/').collect::<Vec<_>>()[..] {
         ["crates" | "engines" | "ports", _, "tests", _, ..] => false,
-        ["crates" | "engines" | "ports", ..] => true,
-        _ => BESIDE.iter().any(|at| within(&at)),
+        _ => BUILT_WITH.iter().any(|at| within(&at)),
     }
 }
 
+/// Where the files are that slean is built with, some that it isn't among them ([`is_built_with`]).
+const BUILT_WITH: &[&str] = &[
+    "crates",
+    "engines",
+    "ports",
+    "Cargo.toml",
+    "Cargo.lock",
+    ".cargo",
+    "rust-toolchain.toml",
+    "stdlib",
+];
+
 /// [`source_key`], of every crate but those at `left_out` (from the tree's root).
 pub fn key_without(root: &Path, left_out: &[&str]) -> Result<String, String> {
-    let git = |args: &[&str]| git(root, args);
-    let mut bytes = vec![];
-    for line in String::from_utf8_lossy(&git(&[
-        "ls-tree", "HEAD", "--", "crates/", "engines/", "ports/",
-    ])?)
-    .lines()
-    {
-        if !left_out.iter().any(|n| line.ends_with(&format!("\t{n}"))) {
-            bytes.extend(line.as_bytes());
-        }
+    let is_in = |file: &str| {
+        let left_out = left_out.iter().any(|at| Path::new(file).starts_with(at));
+        is_built_with(file) && !left_out
+    };
+    // The files that `args` list, but for those that slean isn't built with: each its path alone, or after what git says of it and a tab.
+    let listed = |args: &[&str]| -> Result<Vec<String>, String> {
+        let listed = git(root, &[args, &["-z", "--"], BUILT_WITH].concat())?;
+        let listed = String::from_utf8_lossy(&listed);
+        let path = |line: &str| is_in(line.split_once('\t').map_or(line, |(_, path)| path));
+        let listed = listed.split('\0').filter(|line| path(line));
+        Ok(listed.map(str::to_string).collect())
+    };
+    let committed = listed(&["ls-tree", "-r", "HEAD"])?;
+    let mut bytes = committed.join("\0").into_bytes();
+    let changed = listed(&["diff", "HEAD", "--name-only", "--no-renames"])?;
+    if !changed.is_empty() {
+        let mut diff = vec!["--literal-pathspecs", "diff", "HEAD", "--binary", "--"];
+        diff.extend(changed.iter().map(String::as_str));
+        bytes.extend(git(root, &diff)?);
     }
-    for p in ["Cargo.toml", "Cargo.lock"] {
-        // A path missing from HEAD contributes its name only.
-        bytes.extend(git(&["rev-parse", &format!("HEAD:{p}")]).unwrap_or_else(|_| p.into()));
+    for file in listed(&["ls-files", "--others", "--exclude-standard"])? {
+        bytes.extend(file.as_bytes());
+        // (another repository's directory is listed as one, and has none)
+        bytes.extend(std::fs::read(root.join(&file)).unwrap_or_default());
     }
-    let excludes: Vec<String> = left_out.iter().map(|n| format!(":(exclude){n}")).collect();
-    let mut diff = vec![
-        "diff",
-        "HEAD",
-        "--binary",
-        "--",
-        "crates",
-        "engines",
-        "ports",
-        "Cargo.toml",
-        "Cargo.lock",
-    ];
-    diff.extend(excludes.iter().map(|s| s.as_str()));
-    bytes.extend(git(&diff)?);
-    let mut others = vec![
-        "ls-files",
-        "--others",
-        "--exclude-standard",
-        "--",
-        "crates",
-        "engines",
-        "ports",
-    ];
-    others.extend(excludes.iter().map(|s| s.as_str()));
-    bytes.extend(git(&others)?);
     let h = slean_base::hash::fnv1a(slean_base::hash::FNV1A_OFFSET, &bytes);
     Ok(format!("{h:016x}"))
 }

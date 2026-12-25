@@ -1,6 +1,8 @@
 //! `cargo xtask release every-platform` (spec 035 FR42): the archive of every platform for a release, made by one x86-64 Linux
-//! machine. Linux's ordinary toolchain comes first, whose library all of them take; then the platforms are made side by side, each by
-//! a list of xtask's own commands ([`commands`]), one process after the other, whose output goes into logs.
+//! machine: Linux's ordinary toolchain, whose library all of them take, and the platforms beside it, each by a list of xtask's own
+//! commands ([`commands`]), one process after the other, whose output goes into logs. The platforms' programs are compiled while the
+//! ordinary one builds the library, which goes into their toolchains once they're linked. (A machine that hasn't room for all of them
+//! makes one after another.)
 
 use crate::platform::Platform;
 use crate::release::Tag;
@@ -14,7 +16,7 @@ use std::time::Instant;
 pub const USAGE: &str = "  release every-platform --tag TAG [--only P,P,...] [--rehearse]
       Makes every platform's archive of TAG from the commit checked out, on an x86-64 Linux machine with the release image
       (spec 035 FR42), into target/out/<platform>; the logs and how long each step took lie in target/out/logs. Linux's
-      ordinary toolchain, whose library all of them take, is made first, unless it's there. Apple Silicon's archive has to wait for a Mac:
+      ordinary toolchain, whose library all of them take, is made as well, unless it's there. Apple Silicon's archive has to wait for a Mac:
       its part ends with what `release elsewhere train --from target/out/darwin_aarch64` sends there, and makes the archive when
       it's started again once the counts are back (`--only darwin_aarch64`). --only: these platforms. --rehearse: a look at
       whether all of that works for the commit: Apple Silicon's archive is made without a profile, Windows' is checked in wine.
@@ -22,6 +24,9 @@ pub const USAGE: &str = "  release every-platform --tag TAG [--only P,P,...] [--
 
 /// Linux's ordinary toolchain, whose library every platform takes, with the objects that programs link of it for each.
 const ORDINARY: &str = "target/slean-ordinary";
+
+/// What makes it, in `target/slean-toolchain`.
+const MAKES_ORDINARY: &str = "slean --library-from-source --every-platform";
 
 /// Where the archives go, a directory for each platform.
 const OUT: &str = "target/out";
@@ -225,13 +230,22 @@ pub fn run(args: &Args) -> Result<(), String> {
         all: Mutex::new(Vec::new()),
     };
     let ordinary = root.join(ORDINARY);
-    if !is_ordinary(&ordinary, &util::source_key(&root)?) {
-        let made = words("slean --library-from-source --every-platform".into());
-        ran.command("ordinary", &made, None)?;
-        crate::corpus::prepare::remove(&ordinary)?;
-        crate::corpus::prepare::cow_copy(&root.join("target/slean-toolchain"), &ordinary)?;
-    }
-    // (measured: five side by side take up to 95 GB, and 28 minutes on 174 processors)
+    let making = match is_ordinary(&ordinary, &util::source_key(&root)?) {
+        true => None,
+        // (the others' `slean --library-from` waits for that, once it has linked)
+        false => Some(crate::library_src::being_made(&ordinary)?),
+    };
+    let is_new = making.is_some();
+    let make_ordinary = || match making {
+        None => Ok(()),
+        Some(making) => {
+            ran.command("ordinary", &words(MAKES_ORDINARY.into()), None)?;
+            crate::library_src::put(&root.join("target/slean-toolchain"), &ordinary)?;
+            drop(making);
+            Ok(())
+        }
+    };
+    // (measured: five side by side take up to 95 GB; the ordinary one is linked without LTO and takes little beside them)
     let room = slean_oracle::room::take(19 * slean_oracle::room::GIB, 5);
     let beside = processors >= 96 && room.at_once == 5;
     // (one after the other, each takes its own. Beside the others each may have its two links at once: the five don't come to theirs together)
@@ -245,13 +259,36 @@ pub fn run(args: &Args) -> Result<(), String> {
     };
     let made: Vec<Result<(), String>> = if beside {
         slean_base::sync::scope(|s| {
+            let ours = |p: Platform| {
+                let line = format!(
+                    "release xtask --platform {p} --out {OUT}/{p}",
+                    p = p.informal()
+                );
+                ran.command(&format!("{}-xtask", p.informal()), &words(line), None)
+            };
+            let others = platforms.iter().filter(|p| **p != Platform::Linux);
+            let ours: Vec<_> = others.map(|p| s.spawn(move || ours(*p))).collect();
+            // (the library's own `lean` first and by itself: beside five other builds it's there two minutes later, and everything
+            // waits for that library in the end)
+            let programs = words(format!("{MAKES_ORDINARY} --programs-only"));
+            if is_new && let Err(e) = ran.command("ordinary-programs", &programs, None) {
+                return vec![Err(e)];
+            }
+            let library = s.spawn(make_ordinary);
             let all: Vec<_> = platforms.iter().map(|p| s.spawn(|| make(*p))).collect();
             let ended = |t: slean_base::thread::ScopedJoinHandle<_>| {
                 t.join().unwrap_or(Err("a thread of it panicked".into()))
             };
-            all.into_iter().map(ended).collect()
+            let library = ended(library);
+            let all: Vec<_> = ours.into_iter().chain(all).map(ended).collect();
+            // (without its library every other one is wrong, too, and says less)
+            match library {
+                Err(e) => vec![Err(e)],
+                Ok(()) => all,
+            }
         })
     } else {
+        make_ordinary()?;
         platforms.iter().map(|p| make(*p)).collect()
     };
     let mut table = String::new();

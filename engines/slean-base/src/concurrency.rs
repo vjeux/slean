@@ -29,8 +29,8 @@ pub struct Budget {
     /// Helpers lent ([`Budget::acquire`]) less the threads blocked in [`Budget::yielding`]:
     /// negative while more threads wait than helpers work.
     taken: AtomicIsize,
-    /// Threads running work of their own beside others ([`Budget::occupying`]: module sessions).
-    sessions: AtomicUsize,
+    /// Threads running work of their own beside others ([`Budget::occupying`]: module sessions), less those in [`Budget::resting`].
+    sessions: AtomicIsize,
 }
 
 impl Budget {
@@ -40,7 +40,7 @@ impl Budget {
         Budget {
             cap: AtomicUsize::new(Budget::within(cap)),
             taken: AtomicIsize::new(0),
-            sessions: AtomicUsize::new(0),
+            sessions: AtomicIsize::new(0),
         }
     }
 
@@ -66,7 +66,8 @@ impl Budget {
     /// process running many sessions, helpers on every free place cost 5% more CPU and 10% more
     /// memory for no time).
     pub fn share(&self) -> usize {
-        (self.cap() / self.sessions.load(Ordering::Relaxed).max(1)).max(1)
+        let sessions = self.sessions.load(Ordering::Relaxed).max(1);
+        (self.cap() / sessions.unsigned_abs()).max(1)
     }
 
     /// Helpers for `items` items of work beside the thread asking (at most `items - 1`: the asking
@@ -149,6 +150,20 @@ impl Budget {
         }
         let _leave = Leave(self);
         f()
+    }
+
+    /// `f()`, where a thread in [`Budget::occupying`] only waits for what another one makes for both: its place is lent
+    /// meanwhile, as in [`Budget::yielding`], and it's no session that the budget is divided among ([`Budget::share`]).
+    pub fn resting<R>(&self, f: impl FnOnce() -> R) -> R {
+        self.sessions.fetch_sub(1, Ordering::Relaxed);
+        struct Back<'a>(&'a AtomicIsize);
+        impl Drop for Back<'_> {
+            fn drop(&mut self) {
+                self.0.fetch_add(1, Ordering::Relaxed);
+            }
+        }
+        let _back = Back(&self.sessions);
+        self.yielding(f)
     }
 
     /// The helpers lent now and the places held ([`Budget::occupying`]) less the threads yielding
@@ -338,6 +353,11 @@ pub fn yielding<R>(f: impl FnOnce() -> R) -> R {
 /// [`Budget::occupying`] on the process's budget.
 pub fn occupying<R>(f: impl FnOnce() -> R) -> R {
     process().occupying(f)
+}
+
+/// [`Budget::resting`] on the process's budget.
+pub fn resting<R>(f: impl FnOnce() -> R) -> R {
+    process().resting(f)
 }
 
 /// [`Budget::share`] of the process's budget, or the run's own number, if that is less ([`keep_to`]).
@@ -855,6 +875,17 @@ mod tests {
                     b.occupying(|| {
                         assert_eq!(b.share(), 4, "four sessions: a quarter each");
                         assert_eq!(b.acquire(100, 0, None).helpers(), 3);
+                        b.resting(|| {
+                            b.resting(|| {
+                                assert_eq!(
+                                    b.share(),
+                                    8,
+                                    "two wait for what one of the others makes"
+                                );
+                                assert_eq!(b.acquire(100, 0, None).helpers(), 7);
+                            })
+                        });
+                        assert_eq!(b.share(), 4);
                     })
                 })
             });
@@ -1018,20 +1049,36 @@ mod tests {
     #[test]
     fn a_burst_of_few_items_for_its_threads_starts_them_all() {
         let b = Budget::new(16);
-        let high_water = |n: usize| {
+        // How many of `n` items have begun when the first of them ends. Each waits until `all` have, for as long as a busy machine takes to
+        // run a thread, so what's counted is the threads that the burst started, not those that the system had run by then.
+        let begun = |n: usize, all: usize, wait: std::time::Duration| {
             let running = AtomicUsize::new(0);
-            let high = AtomicUsize::new(0);
+            let when_one_ends = crate::sync::OnceLock::new();
             par_map_on(&b, n, 0, None, |_| {
-                let r = running.fetch_add(1, Ordering::SeqCst) + 1;
-                high.fetch_max(r, Ordering::SeqCst);
-                std::thread::sleep(std::time::Duration::from_millis(50));
-                running.fetch_sub(1, Ordering::SeqCst);
+                running.fetch_add(1, Ordering::SeqCst);
+                let start = std::time::Instant::now();
+                while running.load(Ordering::SeqCst) < all && start.elapsed() < wait {
+                    std::thread::sleep(std::time::Duration::from_millis(1));
+                }
+                when_one_ends.get_or_init(|| running.load(Ordering::SeqCst));
             });
-            high.load(Ordering::SeqCst)
+            when_one_ends.into_inner().unwrap()
         };
-        assert_eq!(high_water(16), 16, "an item for each thread: all at once");
-        assert_eq!(high_water(32), 16, "two items for each thread: all at once");
-        assert!(high_water(33) < 16, "more: the square root first");
+        let (minute, moment) = (
+            std::time::Duration::from_secs(60),
+            std::time::Duration::from_millis(100),
+        );
+        assert_eq!(
+            begun(16, 16, minute),
+            16,
+            "an item for each thread: all at once"
+        );
+        assert_eq!(
+            begun(32, 16, minute),
+            16,
+            "two items for each thread: all at once"
+        );
+        assert!(begun(33, 16, moment) <= 4, "more: the square root first");
         assert_eq!(b.taken(), 0);
     }
 

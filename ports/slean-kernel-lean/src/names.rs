@@ -14,6 +14,8 @@
 
 use lean_obj::{Int, LString, Nat, Value};
 use lean_types::init::prelude::{Name, NameApi as _, NameView as LName};
+use slean_base::names::Part;
+use slean_kernel::said::NameIn;
 use slean_term::{NameId, NameNumber, NameView, Terms, TermsMut};
 use smallvec::SmallVec;
 use std::collections::HashMap;
@@ -160,6 +162,53 @@ fn new_name_id<T: TermsMut, I: NameIds>(
     }
     Ok(id)
 }
+
+/// Whether a store can hold Lean's `n`, each of whose objects says its own hash ([`NameIds::BY_HASH`]).
+pub fn is_held(n: &Name) -> bool {
+    let mut at = n;
+    while let LName::Str { pre, .. } | LName::Num { pre, .. } = at.view() {
+        let part = match at.view() {
+            LName::Str { str, .. } => text(str).ok().map(Part::Str),
+            LName::Num { i, .. } if i.is_below_zero() => None,
+            LName::Num { i, .. } => Some(match i.to_u64() {
+                Some(n) => Part::Num(n),
+                // (a name's hash is the same for all of them in Lean, too)
+                None => Part::Big(PAST_64_BITS),
+            }),
+            LName::Anonymous => None,
+        };
+        if part.is_none_or(|part| slean_base::names::hash(pre.hash(), part) != at.hash()) {
+            return false;
+        }
+        at = pre;
+    }
+    true
+}
+
+/// The last part of Lean's `n`, with what's before it as `at`, and the hash that the name's object has with it: what a constant's text is held
+/// against ([`crate::in_memory`]), which has none with a number below zero.
+#[inline]
+pub(crate) fn last_part<'a, T>(n: &'a Name, at: impl Fn(&'a Name) -> T) -> Option<NameIn<'a, T>> {
+    use slean_term::form::NameView as Part;
+    let says = match n.view() {
+        LName::Anonymous => Part::Anonymous,
+        LName::Str { pre, str } => Part::Str(at(pre), str.as_bytes()),
+        LName::Num { pre, i } => Part::Num(at(pre), crate::in_memory::number(i)?),
+    };
+    Some((says, n.hash()))
+}
+
+/// What stands for Lean's `n` ([`slean_kernel::fingerprint::Fingerprint::name`]), as a store would hold it; or, where none can, for what its
+/// objects are made of.
+pub(crate) fn says(n: &Name) -> slean_base::hash::Digest {
+    match is_held(n) {
+        true => lean_types::names::parts(n, slean_kernel::fingerprint::name_of),
+        false => crate::unfit::made_of(n.obj()),
+    }
+}
+
+/// The digits of a number from 2^64 on: all of these have one hash.
+const PAST_64_BITS: &str = "18446744073709551616";
 
 /// Lean's name for `id`, a name of `st`.
 pub fn name_obj<T: Terms>(st: &T, id: NameId, objs: &mut impl NameObjs) -> Name {

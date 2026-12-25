@@ -103,7 +103,7 @@ fn wait_if_ending() {
 /// more: the build's end (`lake`'s main returning, or `IO.Process.exit`), so that no worker outlives
 /// the build and the build's resource usage includes its workers'.
 pub fn shutdown() {
-    lean_runner::shutdown();
+    lean_runner::wait_for_modules();
     muxed::shutdown();
 }
 
@@ -149,6 +149,8 @@ mod lean_runner {
         seq: u64,
         spawned: usize,
         busy: usize,
+        /// How many of the busy ones run a job: the others free what modules left.
+        at_work: usize,
         queue: BinaryHeap<Entry>,
         threads: Vec<slean_base::thread::JoinHandle<()>>,
     }
@@ -158,6 +160,7 @@ mod lean_runner {
         seq: 0,
         spawned: 0,
         busy: 0,
+        at_work: 0,
         queue: BinaryHeap::new(),
         threads: Vec::new(),
     });
@@ -213,6 +216,8 @@ mod lean_runner {
                         break e.priority;
                     }
                     if st.shutdown {
+                        st.spawned = st.spawned.saturating_sub(1);
+                        WAKE.notify_all();
                         return;
                     }
                     st = WAKE.wait(st).unwrap_or_else(|e| e.into_inner());
@@ -224,6 +229,7 @@ mod lean_runner {
                 let mut st = state();
                 let e = st.queue.pop();
                 st.busy += usize::from(e.is_some());
+                st.at_work += usize::from(e.is_some());
                 e
             };
             let Some(entry) = entry else {
@@ -232,15 +238,27 @@ mod lean_runner {
             struct RunnerGuard;
             impl Drop for RunnerGuard {
                 fn drop(&mut self) {
-                    ON_RUNNER.with(|c| c.set(false));
                     let mut st = STATE.lock().unwrap_or_else(|e| e.into_inner());
                     st.busy = st.busy.saturating_sub(1);
                 }
             }
+            struct AtWork;
+            impl Drop for AtWork {
+                fn drop(&mut self) {
+                    ON_RUNNER.with(|c| c.set(false));
+                    let mut st = STATE.lock().unwrap_or_else(|e| e.into_inner());
+                    st.at_work = st.at_work.saturating_sub(1);
+                    if st.shutdown {
+                        WAKE.notify_all();
+                    }
+                }
+            }
             ON_RUNNER.with(|c| c.set(true));
             let _guard = RunnerGuard;
+            let at_work = AtWork;
             super::wait_if_ending();
             (entry.job)();
+            drop(at_work);
             // (not at the build's end: the process's end frees everything)
             if let Some((_, after)) = super::IN_PROCESS.get() {
                 while !state().shutdown && after() {}
@@ -248,13 +266,25 @@ mod lean_runner {
         }
     }
 
-    pub(super) fn shutdown() {
+    /// The build's end: once the modules that are queued or run have run, and no thread takes another.
+    pub(super) fn wait_for_modules() {
         let threads = {
             let mut st = STATE.lock().unwrap_or_else(|e| e.into_inner());
             st.shutdown = true;
             WAKE.notify_all();
             std::mem::take(&mut st.threads)
         };
+        if slean_rt::ending::is_work_done() {
+            // spec 044 FR53: (one that frees what a module left goes with the process; and what is queued once all have left, by
+            // code that goes on beside one that exits, is nobody's to run)
+            let mut st = STATE.lock().unwrap_or_else(|e| e.into_inner());
+            while st.at_work > 0 || !(st.queue.is_empty() || st.spawned == 0) {
+                st = WAKE.wait(st).unwrap_or_else(|e| e.into_inner());
+            }
+            // (a handle that is dropped waits for a thread past its work)
+            std::mem::forget(threads);
+            return;
+        }
         for h in threads {
             let _ = h.join();
         }

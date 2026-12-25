@@ -52,6 +52,7 @@ slean-lake	build::lake_workers::machine	MACHINE	once	immutable	the machine's lan
 slean-lake	build::lake_workers::muxed	POOL	lock	process	lake's own orchestration of its one build, outside the module sessions it runs (spec 044 DEC-8)
 slean-lake	build::lake_workers::muxed	ROOM	lock	process	lake's own orchestration of its one build, outside the module sessions it runs (spec 044 DEC-8)
 slean-lake	build::lake_workers::schedule	GRAPH	lock	process	lake's own orchestration of its one build, outside the module sessions it runs (spec 044 DEC-8)
+slean-lake	build::module_imports::modules_of_objects	MODULES	lock	process	lake's own orchestration of its builds' objects, outside the module sessions it runs (spec 044 DEC-8): the modules that the objects at work are made of, gone with the last of them (spec 015 FR107)
 slean-lake	build::native_slean	BUILT_INTO	lock	process	lake's own orchestration of its one build, outside the module sessions it runs (spec 044 DEC-8)
 slean-lake	cdn	DECIDED	lock	process	lake's own orchestration of its one build, outside the module sessions it runs (spec 044 DEC-8)
 slean-lake	cdn	DECIDED_CV	lock	process	lake's own orchestration of its one build, outside the module sessions it runs (spec 044 DEC-8)
@@ -277,6 +278,7 @@ slean-ir	decode::persistent_names	C	lock	immutable	decoded names of persistent o
 slean-ir	exe_link::by_lld	VERSIONS	lock	immutable	which version of `lld` a C compiler of the host finds, by the compiler: the machine's, the same whatever ran before (spec 035 FR43)
 slean-ir	exe_link::library_symbols	CACHE	lock	immutable	the symbols of the toolchain's libraries, by path: the toolchain's files, the same whatever ran before
 slean-ir	exe_link::static_symbols	CACHE	lock	immutable	the symbols of the toolchain's static libraries, by directory: the toolchain's files, the same whatever ran before
+slean-ir	exe_link::unwinder::missing	FOUND	lock	immutable	how a C compiler of the host finds a library that unwinds the stack, by the compiler and the options of the link: the machine's, the same whatever ran before (spec 035 FR45)
 slean-ir	fileenv::shared_image	IMAGES	static	immutable	the IR images of module paths, kept while used and a few after (spec 015 FR55's open cache; the toolchain's files): the same image whatever ran before
 slean-ir	interp	CACHED_FINALIZER	thread-local	thread	a flag of this thread, set and cleared around its own work: drop_cached registered as this thread's finalizer
 slean-ir	interp	CATCHES	thread-local	thread	how many interpreter catches enclose this thread's running code
@@ -312,7 +314,6 @@ slean-ir	jit::plugin	GIVEN	lock	process	the addresses that names of Lean's have 
 slean-ir	jit::plugin	LED	lock	process	what the process's libraries run by the names of functions of Lake's, in a tool that hides those: their definitions, which stay as long as the process (no session loads native code: FR12)
 slean-ir	jit::quick_batches	B	lock	process	batches compiled quickly, by function, each compiling again in its own environment (another environment's function only misses its upgrade)
 slean-ir	jit::rc_helpers	H	once	immutable	the runtime's reference-count helpers' addresses, read once
-slean-ir	jit::rc_inline_for	M	once	immutable	a tuning value read once from the process environment or configuration, before any session
 slean-ir	jit::refused_symbol	C	lock	process	symbols the JIT refused, the process's machinery
 slean-ir	jit::register_win_unwind	SLABS	lock	process	Windows unwind tables of compiled code, kept for the process's life
 slean-ir	jit::tier2_runs	T	once	immutable	a tuning value read once from the process environment or configuration, before any session
@@ -2639,6 +2640,7 @@ slean-rt-core	ended	FORGET	once	immutable	registered once at start-up, before an
 slean-rt-core	ended	ONE_ENDED	lock	process	wakes the thread that frees what ended sessions left (spec 044 FR47)
 slean-rt-core	ended::keep	FREEING	once	process	the thread that frees what ended sessions left, started once (spec 044 FR47)
 slean-rt-core	ending	EXIT_HOOKS	lock	process	functions run before the process exits (each registered once, by background work that saves its own data)
+slean-rt-core	ending	DONE	atomic	process	whether the process has nothing to do any more but to exit (spec 044 FR53): no session does, which ends alone
 slean-rt-core	ending::first_to_say	SAID	atomic	process	whether a thread has said why the process ends: no session does, which ends alone (spec 044 FR10)
 slean-rt-core	stop	MAIN	thread-local	thread	whether this thread was made to run a session (spec 044 FR10): a flag
 slean-rt-core	runs	OWN_FILES	static	process	the files a process that is one module's run is there to write (spec 044 FR41); a session has its own
