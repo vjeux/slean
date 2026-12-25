@@ -20,29 +20,24 @@ pub fn check(img: &Image) -> Result<()> {
     check_as(img, slean_base::lean_release::MINOR)
 }
 
-/// [`check`] of a module of Lean's version 4.`minor`.
-fn check_as(img: &Image, minor: usize) -> Result<()> {
-    let Some(last) = img.parts().last() else {
-        return Ok(());
-    };
-    let whole = ModuleData::read(img, last.root())?;
+/// What [`check`] asks of each part of `img` by itself: that it lists its constants once and by their names, and that what Lean keeps
+/// beside its names, numbers, levels and expressions is what these are. The parts' data. `but`: the constants that aren't looked at.
+pub fn each_part(img: &Image, but: &FxHashSet<Ptr>) -> Result<Vec<ModuleData>> {
     let mut fields = Fields::new(img);
-    let store = slean_term::Store::new();
-    let mut terms = store.builder();
-    let mut sink = TermsSink(&mut terms);
-    let mut dec = Decoder::new(img, &mut sink);
-    // The constants of the last part, by the names it has them under.
-    let mut held: Option<FxHashMap<Name, Ptr>> = None;
-    for part in img.parts() {
+    let one = |part: &crate::image::Part| {
         let data = ModuleData::read(img, part.root())?;
         listed(img, &data)?;
-        let names = data.const_names.iter().map(|&n| Ok((fields.name(n)?, n)));
+        let looked_at = |c: &Ptr| !but.contains(c);
+        let names = data.const_names.iter().zip(&data.constants);
+        let names = names.filter(|(_, c)| looked_at(c));
+        let names = names.map(|(&n, _)| Ok((fields.name(n)?, n)));
         once(img, names.collect::<Result<_>>()?)?;
         let names = data.extra_const_names.iter();
         for &n in names.chain(data.imports.iter().map(|i| &i.module)) {
             fields.name(n)?;
         }
-        fields.constants(&data.constants)?;
+        let constants = data.constants.iter().copied();
+        fields.constants(constants.filter(looked_at))?;
         if let Some((constants, extra)) = data.const_tries {
             let names = data.const_names.iter().copied();
             let names = names.zip(data.constants.iter().map(|&c| Some(c)));
@@ -50,10 +45,29 @@ fn check_as(img: &Image, minor: usize) -> Result<()> {
             let extras = data.extra_const_names.iter().map(|&n| (n, None));
             in_tree(img, extra, extras.collect())?;
         }
+        Ok(data)
+    };
+    img.parts().iter().map(one).collect()
+}
+
+/// [`check`] of a module of Lean's version 4.`minor`.
+fn check_as(img: &Image, minor: usize) -> Result<()> {
+    let parts = each_part(img, &FxHashSet::default())?;
+    let Some(whole) = parts.last() else {
+        return Ok(());
+    };
+    let header = Header::of(img, whole)?;
+    let store = slean_term::Store::new();
+    let mut terms = store.builder();
+    let mut sink = TermsSink(&mut terms);
+    let mut dec = Decoder::new(img, &mut sink);
+    // The constants of the last part, by the names it has them under.
+    let mut held: Option<FxHashMap<Name, Ptr>> = None;
+    for data in &parts {
         if data.ptr == whole.ptr {
             continue;
         }
-        if data.is_module != whole.is_module || !same_imports(img, &data, &whole)? {
+        if Header::of(img, data)? != header {
             return Err(corrupt("the module's parts have different imports"));
         }
         // What an importer that reads only this part takes for a constant of the module is one.
@@ -121,14 +135,14 @@ pub fn listed(img: &Image, data: &ModuleData) -> Result<()> {
 
 /// Whether the module's code, its `.ir.sig` and `.ir` in the chain `code`, holds no constant.
 pub fn no_constants(code: &Image) -> Result<()> {
-    let data = ModuleData::read(code, code.root())?;
-    match data.const_names.first() {
-        Some(&n) => {
+    for part in code.parts() {
+        let data = ModuleData::read(code, part.root())?;
+        if let Some(&n) = data.const_names.first() {
             let n = code.name_string(n)?;
-            Err(corrupt(format!("the module's code holds the constant {n}")))
+            return Err(corrupt(format!("the module's code holds the constant {n}")));
         }
-        None => Ok(()),
     }
+    Ok(())
 }
 
 /// Whether `part`, a constant of a part that shows less of its module, is the module's constant `whole`: the
@@ -181,17 +195,26 @@ fn constant_val<'a>(img: &'a Image, c: Ptr) -> Result<Obj<'a>> {
     img.ctor(value.field(0)?, "a ConstantVal")
 }
 
-fn same_imports(img: &Image, a: &ModuleData, b: &ModuleData) -> Result<bool> {
-    if a.imports.len() != b.imports.len() {
-        return Ok(false);
+/// What a module says of itself, in each of its parts.
+#[derive(PartialEq, Eq)]
+pub struct Header {
+    pub is_module: bool,
+    /// The modules that it imports, in their order, and of each whether by `import all`, `public import` and `meta import`.
+    pub imports: Vec<(Name, [bool; 3])>,
+}
+
+impl Header {
+    /// What the part `data` of the module in `img` says.
+    pub fn of(img: &Image, data: &ModuleData) -> Result<Header> {
+        let import = |i: &crate::module::Import| {
+            let how = [i.import_all, i.is_exported, i.is_meta];
+            Ok((img.name(i.module)?, how))
+        };
+        Ok(Header {
+            is_module: data.is_module,
+            imports: data.imports.iter().map(import).collect::<Result<_>>()?,
+        })
     }
-    for (x, y) in a.imports.iter().zip(&b.imports) {
-        let flags = |i: &crate::module::Import| (i.import_all, i.is_exported, i.is_meta);
-        if flags(x) != flags(y) || !same_name(img, x.module, y.module)? {
-            return Ok(false);
-        }
-    }
-    Ok(true)
 }
 
 /// v4.37: whether the prefix tree in the `Option (ConstTrie _)` at `p`, which an import there reads in place of
@@ -381,9 +404,9 @@ impl<'a> Fields<'a> {
     }
 
     /// The constants' names, universe parameters and terms checked.
-    fn constants(&mut self, constants: &[Ptr]) -> Result<()> {
+    fn constants(&mut self, constants: impl Iterator<Item = Ptr>) -> Result<()> {
         let img = self.img;
-        for &c in constants {
+        for c in constants {
             let info = img.ctor(c, "a ConstantInfo")?;
             let v = img.ctor(info.field(0)?, "a ConstantInfo value")?;
             let val = constant_val(img, c)?;
@@ -471,14 +494,15 @@ impl<'a> Fields<'a> {
                 tag::EXPR_LIT => {
                     let l = img.ctor(o.field(0)?, "a Literal")?;
                     term_data::expr_lit(match l.tag() {
-                        0 => term_data::nat_literal(self.nat(l.field(0)?)?.limbs()),
+                        0 => term_data::nat_hash(self.nat(l.field(0)?)?.limbs()),
                         _ => lean_string_hash(self.str(l.field(0)?)?),
                     })
                 }
                 tag::EXPR_MDATA => term_data::expr_mdata(kid(1)?),
                 tag::EXPR_PROJ => {
                     let s = self.name(o.field(0)?)?;
-                    term_data::expr_proj(s, small(self.nat(o.field(1)?)?)?, kid(2)?)
+                    let i = term_data::nat_hash(self.nat(o.field(1)?)?.limbs());
+                    term_data::expr_proj(s, i, kid(2)?)
                 }
                 t => return Err(corrupt(format!("expected an Expr at {q:?}, found tag {t}"))),
             };
@@ -831,7 +855,7 @@ mod tests {
         let img = opened(files.clone());
         let data = ModuleData::read(&img, img.root()).unwrap();
         let mut terms = Fields::new(&img);
-        terms.constants(&data.constants).unwrap();
+        terms.constants(data.constants.iter().copied()).unwrap();
         let range = img.parts()[0].object_range();
         let (mut at, mut changed) = (range.start, FxHashMap::<&str, usize>::default());
         while at < range.end {

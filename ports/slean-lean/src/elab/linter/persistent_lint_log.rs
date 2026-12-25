@@ -289,11 +289,12 @@ pub fn init_fn_code_quality_log_ext() -> Result<
     module = "Lean.Linter.PersistentLintLog"
 )]
 pub fn inst_monad_file_map_reader_t_file_map_base_io() -> Obj {
-    use lean_obj::closure::{Closure, est_out};
+    use lean_obj::closure::Closure;
     Closure::from_fn(1, |mut args| {
         let r = args.pop().expect("one argument");
-        // The reader's value travels as the closure's Lean capture (no Rust state).
-        Closure::from_fn_with(vec![r], 1, |caps, _| est_out(Ok(caps[0].take()))).into_obj()
+        // The reader's value travels as the closure's Lean capture (no Rust state). A `BaseIO` action can't fail: its result is the
+        // value itself, no `EST.Out`.
+        Closure::from_fn_with(vec![r], 1, |caps, _| caps[0].take()).into_obj()
     })
     .into_obj()
 }
