@@ -127,6 +127,7 @@ Lean's compiler leaves out an alternative of a `match` that it believes never co
 Lean's compiler has faults, by which the code of a definition gives another value than the definition has. Where one is known with its repair, slean's compiler has the repair for each Lean version that slean stands for, also where Lean made it in a later one. So `#eval`, `native_decide`, interpreted code and programs give the definition's value, where stock Lean's of the same version can give another. That concerns:
 
 - **A word's bits.** A `match` that takes the bits out of a `USize` which stands in a box, as in an `Option` (repaired in Lean 4.37).
+- **A matcher called by hand.** A call of a `match`'s own function (`f.match_1`), where an alternative is a function with fewer `fun`s than the `match` gives it variables (repaired in Lean 4.38).
 
 A module that stock Lean has compiled brings its code along, and slean runs that code as it is.
 
