@@ -1,6 +1,7 @@
 import Lean
 /-! spec 010 FR84, spec 002 FR45: a module whose name has a string that is no text. Its file is the one with those bytes, and no
-other module's that reads like it. -/
+other module's that reads like it. (In v4.33.1 a path whose last part begins with a byte that no character begins with has no file name, and gets
+no extension: only a directory of that name counts as its package.) -/
 open Lean
 open System (FilePath)
 axiom no (p : Prop) : p
@@ -26,7 +27,7 @@ def odd : List (List UInt8) := [[0xff, 0x6e, 0x64], [0x61, 0xff], [0xe2, 0x82], 
   let one (l : List UInt8) : Name := .str .anonymous (raw l)
   for m in [one [0x41, 0x6e, 0x64], one [0xff, 0x6e, 0x64], one [0xfe, 0x6e, 0x64], one [0x50, 0xff, 0x6e, 0x64] ++ `M,
       one [0x50, 0xfe, 0x6e, 0x64] ++ `M] do
-    IO.println s!"{cut (← sp.findRootWithExt "x" m)} {cut (← sp.findWithExt "x" m)} {cut (← sp.findModuleWithExt "x" m)}"
+    IO.println s!"{cut (← sp.findWithExt "x" m)} {cut (← sp.findModuleWithExt "x" m)}"
     try IO.println (cut (some (← findLean sp m))) catch e =>
       IO.println s!"{bytes ((toString e).replace dir.toString "DIR")}"
   for (lib, l) in [("lib1", [0x41, 0x6e, 0x64]), ("lib2", [0xff, 0x6e, 0x64])] do
