@@ -1201,6 +1201,8 @@ pub struct Jit {
     /// Whether reference counting is compiled inline, as in object code, rather than as calls
     /// of the shared helpers (JIT batches above [`RC_INLINE_MAX`]).
     inline_rc: bool,
+    /// spec 015 FR66: whether the machine can choose by a subtraction's borrow ([`chooses_by_borrow`]).
+    by_borrow: bool,
     /// Whether each function counts its runs, and has its batch compiled again thoroughly once it
     /// ran [`tier2_runs`] times (spec 015 FR12's first tier, compiled quickly).
     counts_runs: bool,
@@ -1392,6 +1394,12 @@ fn isa_for(
     builder
         .finish(settings::Flags::new(flags))
         .map_err(|e| e.to_string())
+}
+
+/// spec 015 FR66: whether a choice by a subtraction's borrow is one instruction behind it. (Cranelift makes a number of the borrow first for
+/// any machine but x86-64.)
+fn chooses_by_borrow(isa: &dyn cranelift_codegen::isa::TargetIsa) -> bool {
+    isa.name() == "x64"
 }
 
 /// spec 015 FR12: the runs (calls and loop iterations) of a function compiled with the quick
@@ -1648,6 +1656,7 @@ impl Jit {
             env: rt::HandleEnv::of(interp_env),
             consts: Default::default(),
         }));
+        let by_borrow = chooses_by_borrow(module.isa());
         let mut jit = Jit {
             ctx: module.make_context(),
             backend: Backend::Jit {
@@ -1664,6 +1673,7 @@ impl Jit {
             named: FxMap::default(),
             caller: None,
             inline_rc: true,
+            by_borrow,
             counts_runs: quick,
             counter: None,
             hb_helper: None,

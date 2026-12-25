@@ -763,12 +763,18 @@ impl Translator<'_, '_> {
     fn nat_sub(&mut self, a: ir::Value, b: ir::Value, ka: Known, kb: Known) -> ir::Value {
         let small = [ka.small, kb.small];
         self.nat_binop_known(a, b, small, types::I64, "lean_nat_big_sub", |t, a, b| {
+            if t.jit.by_borrow {
+                // `a` less the even word below `b` is the difference's box, and its borrow says where it's below 0: one
+                // instruction for both.
+                let b = t.b.ins().iadd_imm_s(b, -1);
+                let (d, below) = t.b.ins().usub_overflow(a, b);
+                let zero = t.b.ins().iconst(types::I64, 1);
+                return t.b.ins().select(below, zero, d);
+            }
             // Boxing preserves order; `box(x - y) == a - b + 1`.
             let ge = t.b.ins().icmp(IntCC::UnsignedGreaterThanOrEqual, a, b);
             let d = t.b.ins().isub(a, b);
             let r = t.b.ins().iadd_imm_s(d, 1);
-            // spec 015 FR66: the boxed 0 the value a `cmov` replaces, an immediate moved into its
-            // register (as the alternative read, a constant was read from the constant pool).
             let zero = t.b.ins().iconst(types::I64, 1);
             t.b.ins().select(ge, r, zero)
         })

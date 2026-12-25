@@ -1,9 +1,9 @@
 import Lean
 /-!
-# Machine code in place of the functions on words
+# Machine code in place of the functions on words and small numbers
 
-Where Lean's library names a function of `lean.h` on numbers of a fixed width (`UInt8.add` is `lean_uint8_add`), slean's code generator
-writes a few instructions of Cranelift's in its place (spec 015 FR110). This file says what each of these instructions does, has the
+Where Lean's library names a function of `lean.h` on numbers of a fixed width (`UInt8.add` is `lean_uint8_add`), or for the difference of
+two natural numbers, slean's code generator writes a few instructions of Cranelift's in its place (spec 015 FR110, FR66). This file says what each of these instructions does, has the
 instructions of each function as the generator writes them, and proves that they give what Lean's definition gives, for all operands.
 
 The part between the two headings below is the generator's: `the_proved_instructions_are_the_generators` (slean-ir) writes it anew from the
@@ -20,9 +20,12 @@ table says only where they are:
 | `clear_iconst`, `clear_uextend`, `clear_band`, `clear_ushr` | `engines/slean-ir/src/jit/mod.rs` `Translator::top_bit_clear_at` | `469db09e` |
 | `from_boxed`: what is taken out of a box | `engines/slean-ir/src/jit/ops.rs` `Translator::unbox_small` | `caa13e3e` |
 | `boxed` | `engines/slean-ir/src/jit/ops.rs` `Translator::box_usize_small` | `42be9e9f` |
+| `lean_nat_sub` in every form | `engines/slean-ir/src/jit/ops.rs` `Translator::nat_sub` | `c9f4adc5` |
 
 A function has more than one form where the generator knows something of the operand: a divisor that's a literal (`byLiteral`), a word whose
-top bit is clear (`ofMasked`), a number that this code has just boxed (`ofBoxed`).
+top bit is clear (`ofMasked`), a number that this code has just boxed (`ofBoxed`). An operation on two natural numbers has one more where it
+knows that both are small (`ofSmall`), that the first or the last one is (`ofFirstSmall`, `ofLastSmall`), and that they are one variable
+(`ofItself`). `noBorrow` is for a machine that can't choose by a subtraction's borrow.
 
 What Cranelift makes of an instruction for a processor isn't here, and nor is what the runtime's functions answer for a number that is an
 object: they are the parameters of the functions below, under their names in C (slean-ir's tests/c_functions.rs asks them on numbers at every
@@ -69,6 +72,10 @@ def icmp_ule (a b : BitVec w) : BitVec 8 := bit (a.ule b)
 def icmp_slt (a b : BitVec w) : BitVec 8 := bit (a.slt b)
 def icmp_sle (a b : BitVec w) : BitVec 8 := bit (a.sle b)
 def icmp_sge (a b : BitVec w) : BitVec 8 := bit (b.sle a)
+def icmp_uge (a b : BitVec w) : BitVec 8 := bit (b.ule a)
+
+/-- A difference, and whether it's below 0: the number before it wraps around. -/
+def usub_overflow (a b : BitVec w) : BitVec w × BitVec 8 := (a - b, bit (a.ult b))
 
 def select (c : BitVec 8) (a b : BitVec w) : BitVec w := if c != 0 then a else b
 def uextend (v : Nat) (a : BitVec w) : BitVec v := a.setWidth v
@@ -1978,6 +1985,162 @@ def lean_uint64_mix_hash (v0 : BitVec 64) (v1 : BitVec 64) : Option (BitVec 64) 
   let v9 := imul v8 v2
   return v9
 
+def lean_nat_sub (lean_nat_big_sub : BitVec 64 → BitVec 64 → BitVec 64) (v0 : BitVec 64) (v1 : BitVec 64) : Option (BitVec 64) := do
+  let v2 := band v0 v1
+  let v3 := iconst 64 0x1
+  let v4 := band v2 v3
+  if v4 != 0 then
+    let v6 := iconst 64 0xffffffffffffffff
+    let v7 := iadd v1 v6
+    let v8 := (usub_overflow v0 v7).1
+    let v9 := (usub_overflow v0 v7).2
+    let v10 := iconst 64 0x1
+    let v11 := select v9 v10 v8
+    let v5 := v11
+    return v5
+  else
+    let v12 := lean_nat_big_sub v0 v1
+    let v5 := v12
+    return v5
+
+def ofSmall.lean_nat_sub (v0 : BitVec 64) (v1 : BitVec 64) : Option (BitVec 64) := do
+  let v2 := iconst 64 0xffffffffffffffff
+  let v3 := iadd v1 v2
+  let v4 := (usub_overflow v0 v3).1
+  let v5 := (usub_overflow v0 v3).2
+  let v6 := iconst 64 0x1
+  let v7 := select v5 v6 v4
+  return v7
+
+def ofFirstSmall.lean_nat_sub (lean_nat_big_sub : BitVec 64 → BitVec 64 → BitVec 64) (v0 : BitVec 64) (v1 : BitVec 64) : Option (BitVec 64) := do
+  let v2 := iconst 64 0x1
+  let v3 := band v1 v2
+  if v3 != 0 then
+    let v5 := iconst 64 0xffffffffffffffff
+    let v6 := iadd v1 v5
+    let v7 := (usub_overflow v0 v6).1
+    let v8 := (usub_overflow v0 v6).2
+    let v9 := iconst 64 0x1
+    let v10 := select v8 v9 v7
+    let v4 := v10
+    return v4
+  else
+    let v11 := lean_nat_big_sub v0 v1
+    let v4 := v11
+    return v4
+
+def ofLastSmall.lean_nat_sub (lean_nat_big_sub : BitVec 64 → BitVec 64 → BitVec 64) (v0 : BitVec 64) (v1 : BitVec 64) : Option (BitVec 64) := do
+  let v2 := iconst 64 0x1
+  let v3 := band v0 v2
+  if v3 != 0 then
+    let v5 := iconst 64 0xffffffffffffffff
+    let v6 := iadd v1 v5
+    let v7 := (usub_overflow v0 v6).1
+    let v8 := (usub_overflow v0 v6).2
+    let v9 := iconst 64 0x1
+    let v10 := select v8 v9 v7
+    let v4 := v10
+    return v4
+  else
+    let v11 := lean_nat_big_sub v0 v1
+    let v4 := v11
+    return v4
+
+def ofItself.lean_nat_sub (lean_nat_big_sub : BitVec 64 → BitVec 64 → BitVec 64) (v0 : BitVec 64) : Option (BitVec 64) := do
+  let v2 := iconst 64 0x1
+  let v3 := band v0 v2
+  if v3 != 0 then
+    let v5 := iconst 64 0xffffffffffffffff
+    let v6 := iadd v0 v5
+    let v7 := (usub_overflow v0 v6).1
+    let v8 := (usub_overflow v0 v6).2
+    let v9 := iconst 64 0x1
+    let v10 := select v8 v9 v7
+    let v4 := v10
+    return v4
+  else
+    let v11 := lean_nat_big_sub v0 v0
+    let v4 := v11
+    return v4
+
+def noBorrow.lean_nat_sub (lean_nat_big_sub : BitVec 64 → BitVec 64 → BitVec 64) (v0 : BitVec 64) (v1 : BitVec 64) : Option (BitVec 64) := do
+  let v2 := band v0 v1
+  let v3 := iconst 64 0x1
+  let v4 := band v2 v3
+  if v4 != 0 then
+    let v6 := icmp_uge v0 v1
+    let v7 := isub v0 v1
+    let v8 := iconst 64 0x1
+    let v9 := iadd v7 v8
+    let v10 := iconst 64 0x1
+    let v11 := select v6 v9 v10
+    let v5 := v11
+    return v5
+  else
+    let v12 := lean_nat_big_sub v0 v1
+    let v5 := v12
+    return v5
+
+def noBorrow.ofSmall.lean_nat_sub (v0 : BitVec 64) (v1 : BitVec 64) : Option (BitVec 64) := do
+  let v2 := icmp_uge v0 v1
+  let v3 := isub v0 v1
+  let v4 := iconst 64 0x1
+  let v5 := iadd v3 v4
+  let v6 := iconst 64 0x1
+  let v7 := select v2 v5 v6
+  return v7
+
+def noBorrow.ofFirstSmall.lean_nat_sub (lean_nat_big_sub : BitVec 64 → BitVec 64 → BitVec 64) (v0 : BitVec 64) (v1 : BitVec 64) : Option (BitVec 64) := do
+  let v2 := iconst 64 0x1
+  let v3 := band v1 v2
+  if v3 != 0 then
+    let v5 := icmp_uge v0 v1
+    let v6 := isub v0 v1
+    let v7 := iconst 64 0x1
+    let v8 := iadd v6 v7
+    let v9 := iconst 64 0x1
+    let v10 := select v5 v8 v9
+    let v4 := v10
+    return v4
+  else
+    let v11 := lean_nat_big_sub v0 v1
+    let v4 := v11
+    return v4
+
+def noBorrow.ofLastSmall.lean_nat_sub (lean_nat_big_sub : BitVec 64 → BitVec 64 → BitVec 64) (v0 : BitVec 64) (v1 : BitVec 64) : Option (BitVec 64) := do
+  let v2 := iconst 64 0x1
+  let v3 := band v0 v2
+  if v3 != 0 then
+    let v5 := icmp_uge v0 v1
+    let v6 := isub v0 v1
+    let v7 := iconst 64 0x1
+    let v8 := iadd v6 v7
+    let v9 := iconst 64 0x1
+    let v10 := select v5 v8 v9
+    let v4 := v10
+    return v4
+  else
+    let v11 := lean_nat_big_sub v0 v1
+    let v4 := v11
+    return v4
+
+def noBorrow.ofItself.lean_nat_sub (lean_nat_big_sub : BitVec 64 → BitVec 64 → BitVec 64) (v0 : BitVec 64) : Option (BitVec 64) := do
+  let v2 := iconst 64 0x1
+  let v3 := band v0 v2
+  if v3 != 0 then
+    let v5 := icmp_uge v0 v0
+    let v6 := isub v0 v0
+    let v7 := iconst 64 0x1
+    let v8 := iadd v6 v7
+    let v9 := iconst 64 0x1
+    let v10 := select v5 v8 v9
+    let v4 := v10
+    return v4
+  else
+    let v11 := lean_nat_big_sub v0 v0
+    let v4 := v11
+    return v4
+
 /-! ## The proofs -/
 
 theorem bit_ne (b : Bool) : (bit b != 0) = b := by cases b <;> rfl
@@ -2984,6 +3147,131 @@ theorem lean_isize_to_int_right (h : System.Platform.numBits = 64) (big : BitVec
     lean_isize_to_int big (a.toBitVec.cast h) = some (if IsSmallInt a.toInt then boxInt a.toInt else r) :=
       to_int _ _ (width1' (fun _ a => BitVec.toInt a) h _) hb
 
+
+/-! ### Operations on natural numbers
+
+The instructions work on the words as they are, with their last bits set. Where one of the numbers is an object, the runtime is asked about
+both, and `r` is its answer. -/
+
+def NatsAt (m n : Nat) (v w r : BitVec 64) (small asked : BitVec 64) : Prop :=
+  (m < 2 ^ 63 ∧ v = box m) ∧ (n < 2 ^ 63 ∧ w = box n) ∧ r = small ∨ (IsObject v ∨ IsObject w) ∧ r = asked
+
+/-- The tags of two words are tested at once. -/
+theorem both_last (v w : BitVec 64) :
+    (band (band v w) (iconst 64 0x1) != 0) = ((band v (iconst 64 0x1) != 0) && (band w (iconst 64 0x1) != 0)) := by
+  have h : (band v w).toNat = v.toNat &&& w.toNat := BitVec.toNat_and ..
+  rw [last_bit, last_bit, last_bit, h, Bool.eq_iff_iff, Bool.and_eq_true, decide_eq_true_eq, decide_eq_true_eq, decide_eq_true_eq]
+  exact Nat.and_mod_two_eq_one
+
+theorem of_two {small : Option (BitVec 64)} {m n : Nat} {v w r s asked : BitVec 64} (h : NatsAt m n v w r s asked)
+    (hs : m < 2 ^ 63 → n < 2 ^ 63 → v = box m → w = box n → small = some s) :
+    (if (band (band v w) (iconst 64 0x1) != 0) = true then small else some asked) = some r := by
+  rw [both_last]
+  rcases h with ⟨⟨hm, rfl⟩, ⟨hn, rfl⟩, rfl⟩ | ⟨h | h, rfl⟩
+  · rw [box_last hm, box_last hn]; exact hs hm hn rfl rfl
+  · rw [object_last h]; rfl
+  · rw [object_last h, Bool.and_false]; rfl
+
+/-- Where the first number is small, or the last, only the other one's tag is tested. -/
+theorem of_first {small : Option (BitVec 64)} {m n : Nat} {w r s asked : BitVec 64} (hm : m < 2 ^ 63) (h : NatsAt m n (box m) w r s asked)
+    (hs : n < 2 ^ 63 → w = box n → small = some s) : (if (band w (iconst 64 0x1) != 0) = true then small else some asked) = some r := by
+  rcases h with ⟨_, ⟨hn, rfl⟩, rfl⟩ | ⟨h | h, rfl⟩
+  · rw [box_last hn]; exact hs hn rfl
+  · exact absurd (box_last hm) (by rw [object_last h]; decide)
+  · rw [object_last h]; rfl
+
+theorem of_last {small : Option (BitVec 64)} {m n : Nat} {v r s asked : BitVec 64} (hn : n < 2 ^ 63) (h : NatsAt m n v (box n) r s asked)
+    (hs : m < 2 ^ 63 → v = box m → small = some s) : (if (band v (iconst 64 0x1) != 0) = true then small else some asked) = some r := by
+  rcases h with ⟨⟨hm, rfl⟩, _, rfl⟩ | ⟨h | h, rfl⟩
+  · rw [box_last hm]; exact hs hm rfl
+  · rw [object_last h]; rfl
+  · exact absurd (box_last hn) (by rw [object_last h]; decide)
+
+/-- And where both are one variable, its tag once. -/
+theorem of_itself {small : Option (BitVec 64)} {n : Nat} {v r s asked : BitVec 64} (h : NatsAt n n v v r s asked)
+    (hs : n < 2 ^ 63 → v = box n → small = some s) : (if (band v (iconst 64 0x1) != 0) = true then small else some asked) = some r := by
+  rcases h with ⟨⟨hn, rfl⟩, _, rfl⟩ | ⟨h | h, rfl⟩
+  · rw [box_last hn]; exact hs hn rfl
+  · rw [object_last h]; rfl
+  · rw [object_last h]; rfl
+
+theorem box_toNat {n : Nat} (h : n < 2 ^ 63) : (box n).toNat = 2 * n + 1 := by rw [box, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
+
+/-- The even word below `n`'s, which `n`'s tag is taken off. -/
+theorem untagged {n : Nat} {w : BitVec 64} (hw : w.toNat = 2 * n + 1) : (iadd w (iconst 64 0xffffffffffffffff)).toNat = 2 * n := by
+  have h1 : (iconst 64 0xffffffffffffffff).toNat = 2 ^ 64 - 1 := by decide
+  have := w.isLt
+  rw [iadd, BitVec.toNat_add, h1, hw]; omega
+
+theorem sub_small {m n : Nat} (hm : m < 2 ^ 63) (hn : n < 2 ^ 63) {v w : BitVec 64} (hv : v = box m) (hw : w = box n) :
+    select (usub_overflow v (iadd w (iconst 64 0xffffffffffffffff))).2 (iconst 64 0x1)
+      (usub_overflow v (iadd w (iconst 64 0xffffffffffffffff))).1 = box (Nat.sub m n) := by
+  have hb : v.toNat = 2 * m + 1 := by rw [hv, box_toNat hm]
+  have hu : (iadd w (iconst 64 0xffffffffffffffff)).toNat = 2 * n := untagged (by rw [hw, box_toNat hn])
+  have hr : (box (Nat.sub m n)).toNat = 2 * (m - n) + 1 := box_toNat (Nat.lt_of_le_of_lt (Nat.sub_le m n) hm)
+  have h1 : (iconst 64 0x1).toNat = 1 := by decide
+  generalize iadd w (iconst 64 0xffffffffffffffff) = u at hu
+  clear hv hw hn
+  apply BitVec.eq_of_toNat_eq
+  rw [hr, usub_overflow, select_bit]
+  have hc : v.ult u = decide (2 * m + 1 < 2 * n) := by rw [BitVec.ult, hb, hu]
+  rw [hc]
+  by_cases h : 2 * m + 1 < 2 * n
+  · rw [decide_eq_true h]
+    show (iconst 64 0x1).toNat = _
+    rw [h1]; omega
+  · rw [decide_eq_false h]
+    show (v - u).toNat = _
+    rw [BitVec.toNat_sub, hb, hu]; omega
+
+/-- The same with a comparison, for a machine that can't choose by the borrow. -/
+theorem sub_small' {m n : Nat} (hm : m < 2 ^ 63) (hn : n < 2 ^ 63) {v w : BitVec 64} (hv : v = box m) (hw : w = box n) :
+    select (icmp_uge v w) (iadd (isub v w) (iconst 64 0x1)) (iconst 64 0x1) = box (Nat.sub m n) := by
+  have hb : v.toNat = 2 * m + 1 := by rw [hv, box_toNat hm]
+  have hu : w.toNat = 2 * n + 1 := by rw [hw, box_toNat hn]
+  have hr : (box (Nat.sub m n)).toNat = 2 * (m - n) + 1 := box_toNat (Nat.lt_of_le_of_lt (Nat.sub_le m n) hm)
+  have h1 : (iconst 64 0x1).toNat = 1 := by decide
+  clear hv hw
+  apply BitVec.eq_of_toNat_eq
+  rw [hr, icmp_uge, select_bit]
+  have hc : w.ule v = decide (2 * n + 1 ≤ 2 * m + 1) := by rw [BitVec.ule, hb, hu]
+  rw [hc]
+  by_cases h : 2 * n + 1 ≤ 2 * m + 1
+  · rw [decide_eq_true h]
+    show (iadd (v - w) (iconst 64 0x1)).toNat = _
+    rw [iadd, BitVec.toNat_add, BitVec.toNat_sub, hb, hu, h1]; omega
+  · rw [decide_eq_false h]
+    show (iconst 64 0x1).toNat = _
+    rw [h1]; omega
+
+theorem lean_nat_sub_right (big : BitVec 64 → BitVec 64 → BitVec 64) (m n : Nat) (v w r : BitVec 64)
+    (h : NatsAt m n v w r (box (Nat.sub m n)) (big v w)) : lean_nat_sub big v w = some r :=
+  of_two h fun hm hn hv hw => congrArg some (sub_small hm hn hv hw)
+theorem ofSmall.lean_nat_sub_right (m n : Nat) (v w : BitVec 64) (hm : m < 2 ^ 63) (hn : n < 2 ^ 63) (hv : v = box m) (hw : w = box n) :
+    ofSmall.lean_nat_sub v w = some (box (Nat.sub m n)) := congrArg some (sub_small hm hn hv hw)
+theorem ofFirstSmall.lean_nat_sub_right (big : BitVec 64 → BitVec 64 → BitVec 64) (m n : Nat) (w r : BitVec 64) (hm : m < 2 ^ 63)
+    (h : NatsAt m n (box m) w r (box (Nat.sub m n)) (big (box m) w)) : ofFirstSmall.lean_nat_sub big (box m) w = some r :=
+  of_first hm h fun hn hw => congrArg some (sub_small hm hn rfl hw)
+theorem ofLastSmall.lean_nat_sub_right (big : BitVec 64 → BitVec 64 → BitVec 64) (m n : Nat) (v r : BitVec 64) (hn : n < 2 ^ 63)
+    (h : NatsAt m n v (box n) r (box (Nat.sub m n)) (big v (box n))) : ofLastSmall.lean_nat_sub big v (box n) = some r :=
+  of_last hn h fun hm hv => congrArg some (sub_small hm hn hv rfl)
+theorem ofItself.lean_nat_sub_right (big : BitVec 64 → BitVec 64 → BitVec 64) (n : Nat) (v r : BitVec 64)
+    (h : NatsAt n n v v r (box (Nat.sub n n)) (big v v)) : ofItself.lean_nat_sub big v = some r :=
+  of_itself h fun hn hv => congrArg some (sub_small hn hn hv hv)
+theorem noBorrow.lean_nat_sub_right (big : BitVec 64 → BitVec 64 → BitVec 64) (m n : Nat) (v w r : BitVec 64)
+    (h : NatsAt m n v w r (box (Nat.sub m n)) (big v w)) : noBorrow.lean_nat_sub big v w = some r :=
+  of_two h fun hm hn hv hw => congrArg some (sub_small' hm hn hv hw)
+theorem noBorrow.ofSmall.lean_nat_sub_right (m n : Nat) (v w : BitVec 64) (hm : m < 2 ^ 63) (hn : n < 2 ^ 63) (hv : v = box m) (hw : w = box n) :
+    noBorrow.ofSmall.lean_nat_sub v w = some (box (Nat.sub m n)) := congrArg some (sub_small' hm hn hv hw)
+theorem noBorrow.ofFirstSmall.lean_nat_sub_right (big : BitVec 64 → BitVec 64 → BitVec 64) (m n : Nat) (w r : BitVec 64) (hm : m < 2 ^ 63)
+    (h : NatsAt m n (box m) w r (box (Nat.sub m n)) (big (box m) w)) : noBorrow.ofFirstSmall.lean_nat_sub big (box m) w = some r :=
+  of_first hm h fun hn hw => congrArg some (sub_small' hm hn rfl hw)
+theorem noBorrow.ofLastSmall.lean_nat_sub_right (big : BitVec 64 → BitVec 64 → BitVec 64) (m n : Nat) (v r : BitVec 64) (hn : n < 2 ^ 63)
+    (h : NatsAt m n v (box n) r (box (Nat.sub m n)) (big v (box n))) : noBorrow.ofLastSmall.lean_nat_sub big v (box n) = some r :=
+  of_last hn h fun hm hv => congrArg some (sub_small' hm hn hv rfl)
+theorem noBorrow.ofItself.lean_nat_sub_right (big : BitVec 64 → BitVec 64 → BitVec 64) (n : Nat) (v r : BitVec 64)
+    (h : NatsAt n n v v r (box (Nat.sub n n)) (big v v)) : noBorrow.ofItself.lean_nat_sub big v = some r :=
+  of_itself h fun hn hv => congrArg some (sub_small' hn hn hv hv)
 
 /-- `lean_uint64_mix_hash` as `lean.h` has it: `k *= m; k ^= k >> 47; k ^= m; h ^= k; h *= m`. (Lean's `mixHash` has no definition.) -/
 def mixHash (h k : BitVec 64) : BitVec 64 :=

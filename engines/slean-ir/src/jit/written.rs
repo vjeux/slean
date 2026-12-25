@@ -9,7 +9,7 @@ use cranelift_module::Linkage;
 use super::ops::{self, Args, Known};
 use super::{Jit, aot, test_env};
 use crate::abi;
-use crate::c_fn::{CFn, Word, WordOp};
+use crate::c_fn::{CFn, NatOp, Word, WordOp};
 use crate::name::Name;
 
 /// The arguments and the result of `f` in C, where they are words. A natural number or an integer is one, too: its object's address, or
@@ -33,6 +33,7 @@ fn signature(f: CFn) -> Option<(Vec<ir::Type>, ir::Type)> {
         CFn::Convert(from, to) => (vec![ty(from)], ty(to)),
         CFn::OfBool(w) => (vec![I8], ty(w)),
         CFn::MixHash => (vec![I64; 2], I64),
+        CFn::Nat(NatOp::Sub) => (vec![I64; 2], I64),
         CFn::Float(..) | CFn::Math(..) | CFn::Nat(_) | CFn::Int(_) => return None,
         CFn::Array(_) | CFn::Scalars(_) | CFn::String(_) => return None,
     })
@@ -51,6 +52,13 @@ enum Told {
     Masked,
     /// It's the box of a number, the parameter, made in this function.
     Boxed,
+    /// Each is a small number.
+    Small,
+    /// The first one is, or the last.
+    FirstSmall,
+    LastSmall,
+    /// The last one is the first.
+    Twice,
 }
 
 impl Told {
@@ -60,6 +68,13 @@ impl Told {
             CFn::Word(_, WordOp::Div | WordOp::Mod) => &[Told::Nothing, Told::Literal],
             CFn::Word(Word::U64 | Word::Usize, WordOp::ToNat) => &[Told::Nothing, Told::Masked],
             CFn::Word(_, WordOp::OfNat | WordOp::OfInt) => &[Told::Nothing, Told::Boxed],
+            CFn::Nat(_) => &[
+                Told::Nothing,
+                Told::Small,
+                Told::FirstSmall,
+                Told::LastSmall,
+                Told::Twice,
+            ],
             _ => &[Told::Nothing],
         }
     }
@@ -71,8 +86,18 @@ impl Told {
             Told::Literal => "byLiteral.",
             Told::Masked => "ofMasked.",
             Told::Boxed => "ofBoxed.",
+            Told::Small => "ofSmall.",
+            Told::FirstSmall => "ofFirstSmall.",
+            Told::LastSmall => "ofLastSmall.",
+            Told::Twice => "ofItself.",
         }
     }
+}
+
+/// The definition of `f` in Lean, where this is `told`, for the machine that `jit` compiles for.
+fn lean_name(jit: &Jit, f: CFn, told: Told) -> String {
+    let of = if jit.by_borrow { "" } else { "noBorrow." };
+    format!("{of}{}{}", told.name(), f.symbol())
 }
 
 /// The Cranelift function of `f` and nothing else, where this is `told`.
@@ -85,7 +110,7 @@ fn function(
     let mut sig = jit.m().make_signature();
     sig.params.extend(params.iter().map(|t| AbiParam::new(*t)));
     sig.returns.push(AbiParam::new(*result));
-    let name = Name::from_dotted(&format!("written.{}{}", told.name(), f.symbol()));
+    let name = Name::from_dotted(&format!("written.{}", lean_name(jit, f, told)));
     let id = jit
         .m()
         .declare_function(&name.to_string(), Linkage::Local, &sig)
@@ -95,15 +120,26 @@ fn function(
     let ty = *params.last().expect("an operand");
     aot::define_with(jit, id, sig, &name, |t, values| {
         let mut values = values.to_vec();
+        let first = values[0];
         let last = values.last_mut().expect("an operand");
         match told {
-            Told::Nothing => {}
+            Told::Nothing | Told::Small | Told::FirstSmall | Told::LastSmall => {}
+            Told::Twice => *last = first,
             Told::Literal => *last = t.b.ins().iconst(ty, LITERAL),
             Told::Masked => *last = t.b.ins().band_imm_u(*last, i64::MAX),
             Told::Boxed => *last = t.box_usize_small(*last),
         }
         let values = values.as_slice();
-        let known = vec![Known::default(); values.len()];
+        let known = |k: usize| Known {
+            small: match told {
+                Told::Small => true,
+                Told::FirstSmall => k == 0,
+                Told::LastSmall => k + 1 == values.len(),
+                _ => false,
+            },
+            literal: None,
+        };
+        let known: Vec<Known> = (0..values.len()).map(known).collect();
         let r = t.run(
             code,
             &Args {
@@ -124,7 +160,7 @@ struct Lean<'a> {
     f: &'a ir::Function,
     out: String,
     /// The runtime's function that it calls, if any, and its type.
-    big: Option<(String, ir::Type, ir::Type)>,
+    big: Option<(String, Vec<ir::Type>, ir::Type)>,
     /// What this function calls, by the generator's numbers.
     names: &'a dyn Fn(ir::FuncRef) -> String,
 }
@@ -163,6 +199,9 @@ impl Lean<'_> {
                     let w = self.f.dfg.value_type(*r).bits();
                     format!("let {r} := {op} {w}{args}")
                 }
+                (I::Binary { .. }, [r, flag]) => {
+                    format!("let {r} := ({op}{args}).1\n{pad}let {flag} := ({op}{args}).2")
+                }
                 (I::Binary { .. }, [r]) if matches!(op, O::Sdiv | O::Srem | O::Udiv | O::Urem) => {
                     format!("let {r} ← {op}{args}")
                 }
@@ -173,7 +212,8 @@ impl Lean<'_> {
                     let ty = |v: ir::Value| self.f.dfg.value_type(v);
                     let name = (self.names)(*func_ref);
                     let line = format!("let {r} := {name}{args}");
-                    self.big = Some((name, ty(self.f.dfg.inst_args(i)[0]), ty(*r)));
+                    let takes = self.f.dfg.inst_args(i).iter().map(|a| ty(*a));
+                    self.big = Some((name, takes.collect(), ty(*r)));
                     line
                 }
                 (
@@ -232,26 +272,21 @@ fn definition(jit: &mut Jit, f: CFn, sig: &(Vec<ir::Type>, ir::Type), told: Told
     let last = params.len() - 1;
     let params: String = params
         .enumerate()
-        .map(|(k, (v, t))| match told == Told::Literal && k == last {
-            true => format!(" (literal : BitVec {})", t.bits()),
-            false => format!(" ({v} : BitVec {})", t.bits()),
+        .map(|(k, (v, t))| match told {
+            Told::Literal if k == last => format!(" (literal : BitVec {})", t.bits()),
+            Told::Twice if k == last => String::new(),
+            _ => format!(" ({v} : BitVec {})", t.bits()),
         })
         .collect();
     lean.block(entry, 2);
     let big = lean.big.map_or(String::new(), |(name, takes, gives)| {
-        format!(
-            " ({name} : BitVec {} → BitVec {})",
-            takes.bits(),
-            gives.bits()
-        )
+        let takes = takes.iter().map(|t| format!("BitVec {} → ", t.bits()));
+        let takes: String = takes.collect();
+        format!(" ({name} : {takes}BitVec {})", gives.bits())
     });
-    format!(
-        "def {}{}{big}{params} : Option (BitVec {}) := do\n{}\n",
-        told.name(),
-        f.symbol(),
-        sig.1.bits(),
-        lean.out
-    )
+    let (body, bits) = (lean.out, sig.1.bits());
+    let name = lean_name(jit, f, told);
+    format!("def {name}{big}{params} : Option (BitVec {bits}) := do\n{body}\n")
 }
 
 /// Every function on words that has instructions, in Lean.
@@ -263,8 +298,16 @@ fn written() -> String {
     let mut out = String::new();
     for f in CFn::all() {
         let Some(sig) = signature(f) else { continue };
-        for told in Told::of(f) {
-            out.push_str(&definition(&mut jit, f, &sig, *told));
+        // (whatever machine this is: the instructions for each)
+        let machines: &[bool] = match f {
+            CFn::Nat(NatOp::Sub) => &[true, false],
+            _ => &[true],
+        };
+        for &by_borrow in machines {
+            jit.by_borrow = by_borrow;
+            for told in Told::of(f) {
+                out.push_str(&definition(&mut jit, f, &sig, *told));
+            }
         }
     }
     out
