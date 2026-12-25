@@ -88,6 +88,72 @@ fn dir_env(dir: &Path) -> Vec<(String, String)> {
     }
 }
 
+/// A test of Lean's that slean refuses on purpose, for what its files leave out (`data/differences.txt` has it), and that runs once more
+/// with that said: a copy of its directory beside it, with other lines in some of its files, without those that no such line helps, and
+/// everything else, what it expects among it, as it is.
+struct SaysSo {
+    dir: &'static str,
+    copy: &'static str,
+    /// The names of the files that the copy is without.
+    without: &'static [&'static str],
+    /// A file, a line that it has once, and what stands there in the copy.
+    lines: &'static [(&'static str, &'static str, &'static str)],
+}
+
+const SAYS_SO: &[SaysSo] = &[SaysSo {
+    // Two of its files add a constant without a check, and don't ask for that.
+    dir: "tests/pkg/leanchecker",
+    copy: "tests/pkg/leanchecker_that_asks_for_no_check",
+    // (It puts an environment together with `Kernel.Environment.mk`: the kernel never took its constants in, checked or not.)
+    without: &[
+        "ReplaceAxiom.lean",
+        "ReplaceAxiom.lean.out.expected",
+        "ReplaceAxiom.lean.export",
+        "ReplaceAxiom.lean.export.out.expected",
+    ],
+    lines: &[
+        (
+            "LeanCheckerTests/AddFalse.lean",
+            "open Lean in",
+            "set_option debug.skipKernelTC true in\nopen Lean in",
+        ),
+        (
+            "LeanCheckerTests/AddFalseConstructor.lean",
+            "set_option Elab.async false",
+            "set_option Elab.async false\nset_option debug.skipKernelTC true",
+        ),
+    ],
+}];
+
+impl SaysSo {
+    /// Writes the copy in the tests' tree at `root`.
+    fn write(&self, root: &Path) -> Result<(), String> {
+        let (from, to) = (root.join(self.dir), root.join(self.copy));
+        fetch::remove_tree(&to)?;
+        for file in self.without {
+            let inside =
+                std::fs::read_dir(&from).map_err(|e| format!("{}: {e}", from.display()))?;
+            let mut dirs = inside.flatten().map(|d| d.path().join(file));
+            if !dirs.any(|p| p.exists()) {
+                return Err(format!("{}: `{file}` isn't there", from.display()));
+            }
+        }
+        fetch::copy_tree(&from, &to, &[&[".lake"], self.without].concat())?;
+        for (file, line, there) in self.lines {
+            let path = to.join(file);
+            let failed = |e| format!("{}: {e}", path.display());
+            let text = std::fs::read_to_string(&path).map_err(failed)?;
+            if text.lines().filter(|l| l == line).count() != 1 {
+                return Err(format!("{}: `{line}` isn't one line of it", path.display()));
+            }
+            let is = |l: &str| if l == *line { *there } else { l }.to_string() + "\n";
+            let text: String = text.lines().map(is).collect();
+            std::fs::write(&path, text).map_err(failed)?;
+        }
+        Ok(())
+    }
+}
+
 pub struct LeanTests;
 
 /// A quick subset of [`LeanTests`] for porters: every 15th test in id order (about 300, from
@@ -247,6 +313,7 @@ fn prepare_tree(root: PathBuf, opts: &Options) -> Result<Prepared, String> {
             });
         }
     }
+    SAYS_SO.iter().try_for_each(|test| test.write(&root))?;
     let mut dirs: Vec<(PathBuf, bool)> = DIRS.iter().map(|d| (PathBuf::from(d), false)).collect();
     for (parent, left_out) in DIRS_OF_DIRS {
         let mut subs: Vec<String> = std::fs::read_dir(root.join(parent))
@@ -687,6 +754,44 @@ pub fn test_vars(tree: &Path, src: &Path, toolchain_dir: &Path) -> Vec<(String, 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// spec 040 FR88: a test's copy has its other lines and is the same otherwise; one whose line isn't there any more fails.
+    #[test]
+    fn a_test_that_says_so_is_the_same_test() {
+        let root = std::env::temp_dir().join(format!("slean-says-so-{}", std::process::id()));
+        let says_so = SaysSo {
+            dir: "pkg/a",
+            copy: "pkg/b",
+            without: &["B.lean"],
+            lines: &[(
+                "T/A.lean",
+                "open Lean in",
+                "set_option x true in\nopen Lean in",
+            )],
+        };
+        let file = |f: &str| std::fs::read_to_string(root.join(f)).unwrap();
+        std::fs::create_dir_all(root.join("pkg/a/T")).unwrap();
+        std::fs::write(
+            root.join("pkg/a/T/A.lean"),
+            "import Lean\n\nopen Lean in\nrun_elab x\n",
+        )
+        .unwrap();
+        std::fs::write(root.join("pkg/a/T/A.lean.out.expected"), "open Lean in\n").unwrap();
+        assert!(says_so.write(&root).unwrap_err().contains("isn't there"));
+        std::fs::write(root.join("pkg/a/T/B.lean"), "x\n").unwrap();
+        for _ in 0..2 {
+            says_so.write(&root).unwrap();
+            assert_eq!(
+                file("pkg/b/T/A.lean"),
+                "import Lean\n\nset_option x true in\nopen Lean in\nrun_elab x\n"
+            );
+            assert_eq!(file("pkg/b/T/A.lean.out.expected"), "open Lean in\n");
+            assert!(!root.join("pkg/b/T/B.lean").exists());
+        }
+        std::fs::write(root.join("pkg/a/T/A.lean"), "open Lean Meta in\n").unwrap();
+        assert!(says_so.write(&root).unwrap_err().contains("isn't one line"));
+        std::fs::remove_dir_all(&root).unwrap();
+    }
 
     #[test]
     fn disabled_scripts() {

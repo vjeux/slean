@@ -286,9 +286,6 @@ impl Item {
     }
 }
 
-/// What is said of a test that ended with an error of its own, where nothing that it printed is compared.
-pub const TEST_FAILS: &str = "the test fails";
-
 /// Why a test that never ran slean is declined: what it says shows nothing of slean.
 pub const NOT_RUN: &str = "slean was not run by this test";
 
@@ -2165,7 +2162,7 @@ fn check_script(
                         "output differs from the reference's (- reference, + slean):\n{diff}"
                     ),
                     _ => format!(
-                        "{TEST_FAILS} ({}): {}",
+                        "the test fails ({}): {}",
                         s.exit,
                         slean::truncate(s.log.trim(), 1500)
                     ),
