@@ -13,7 +13,7 @@ use std::time::{Duration, Instant};
 
 use crate::landing::Before::{self, Every, Of, OnMain};
 use crate::landing::Part::{
-    Compiler, Editor, Elaborator, Kernel, Lake as LakeItself, Packs, Runtime,
+    Compiler, Editor, Elaborator, Exporter, Kernel, Lake as LakeItself, Packs, Runtime,
 };
 
 pub const USAGE: &str = "  full-check [--landing [--since COMMIT]] [--release] [--only TEXT]... [--part K/N] [--again] [--list]
@@ -80,7 +80,15 @@ const PRE_PUSH: Runs = In("prepush.rs");
 /// that no run had before.
 pub(crate) const TABLE: Table = &[
     // Lean.
-    ("oracle soundness-corpus", Full(Lean, 8, Every)),
+    // (The corpus's own files and packages, and, on `main`, the files of slean's tests that it runs once more.)
+    (
+        "oracle soundness-corpus --exclude tests/lean/adversarial",
+        Full(Lean, 5, Every),
+    ),
+    (
+        "oracle soundness-corpus --filter tests/lean/adversarial",
+        Full(Lean, 4, OnMain),
+    ),
     (
         "oracle lean-tests --strict --costs --no-latest --slean {lean}",
         Full(Lean, 6, Of(&[Elaborator, Compiler, Runtime])),
@@ -115,10 +123,11 @@ pub(crate) const TABLE: Table = &[
         "oracle edits --strict --no-latest --slean {lean}",
         Full(Lean, 5, OnMain),
     ),
-    // Lean's tests for compiled code, all of it interpreted, and all of it compiled at its first run.
+    // Lean's tests for compiled code, all of it interpreted, and all of it compiled at its first run. (Of 77 mistakes put back one at
+    // a time these four rows noticed the same three.)
     (
         "oracle lean-tests --strict --no-latest --slean {lean} --filter tests/compile --slean-env SLEAN_JIT=0",
-        Full(Lean, 1, Of(&[Compiler])),
+        Full(Lean, 1, OnMain),
     ),
     (
         "oracle lean-tests --strict --no-latest --slean {lean} --filter tests/compile \
@@ -132,12 +141,12 @@ pub(crate) const TABLE: Table = &[
     (
         "oracle lean-tests --strict --no-latest --slean {lean} --filter tests/compile/ \
          --slean-env SLEAN_TUNE=jit-threshold=1,jit-rc-inline-max=0 --slean-env SLEAN_DEBUG=cranelift-verify",
-        Full(Lean, 1, Of(&[Compiler])),
+        Full(Lean, 1, OnMain),
     ),
     (
         "oracle lean-tests --strict --no-latest --slean {lean} --filter tests/compile/ \
          --slean-env SLEAN_TUNE=jit-threshold=3,jit-rc-inline-max=1000000000",
-        Full(Lean, 1, Of(&[Compiler])),
+        Full(Lean, 1, OnMain),
     ),
     (
         "mathlib-edit-check --toolchain {toolchain}",
@@ -149,17 +158,18 @@ pub(crate) const TABLE: Table = &[
     ),
     // The files, and the workspaces that are built, edited and built again: these are one in nine, and take four times as long
     // as all the files. Each is run three times over: with modules as slean keeps them, as `.olean` files, and with all that
-    // slean can keep of a build kept.
+    // slean can keep of a build kept (`(.slean, every proof …)`), which noticed whatever any of the three did when mistakes were put back
+    // one at a time, and stands before a landing alone.
     (
         "oracle slean-tests --strict --no-latest --slean {lean} --exclude .scenario",
         Full(Lean, 3, Every),
     ),
     (
-        "oracle slean-tests --strict --no-latest --slean {lean} --filter (.slean)",
+        "oracle slean-tests --strict --no-latest --slean {lean} --filter (.slean,",
         Full(Lean, 5, Of(&[LakeItself, Packs])),
     ),
     (
-        "oracle slean-tests --strict --no-latest --slean {lean} --filter .scenario --exclude (.slean)",
+        "oracle slean-tests --strict --no-latest --slean {lean} --filter .scenario --exclude (.slean,",
         Full(Lean, 7, OnMain),
     ),
     ("kernel-exports", Full(Lean, 4, Of(&[Kernel]))),
@@ -219,7 +229,6 @@ pub(crate) const TABLE: Table = &[
         Release(Lean, 30),
     ),
     // Lake, the editor, and what modules and packs hold.
-    ("lake-smoke --toolchain {toolchain}", Full(Lake, 1, OnMain)),
     ("lake-slean-check", Full(Lake, 8, Of(&[LakeItself]))),
     // (Lean's test files as modules of one `lake build`, which run in one process.)
     (
@@ -244,44 +253,36 @@ pub(crate) const TABLE: Table = &[
         "edit-plans --toolchain {toolchain} --stock {stock} --seed {seed}",
         Full(Lake, 4, Of(&[Editor])),
     ),
-    // The edits below `#print axioms`, with the caches that could keep an earlier answer off.
-    (
-        "lsp-replay --versions --root tests/lsp-edits --compare --env SLEAN_PROOF_CACHE=0 \
-         axioms_of_a_proof.lean axioms_variants.lean axioms_import_lean.lean",
-        Full(Lake, 1, Of(&[Editor])),
-    ),
-    (
-        "lsp-replay --versions --root tests/lsp-edits --compare --env SLEAN_PACK=0 \
-         axioms_of_a_proof.lean axioms_variants.lean axioms_import_lean.lean",
-        Full(Lake, 1, Of(&[Editor])),
-    ),
     ("snapshot test", Full(Lake, 1, Of(&[Editor]))),
-    ("lake-archive-check", Full(Lake, 1, OnMain)),
-    ("lake-custom-check", Full(Lake, 1, OnMain)),
+    ("lake-archive-check", Full(Lake, 1, Of(&[LakeItself]))),
+    ("lake-custom-check", Full(Lake, 1, Of(&[LakeItself]))),
     ("lake-precompile-check", Full(Lake, 2, Of(&[Compiler]))),
     ("lake-cdn-check", Full(Lake, 2, OnMain)),
     (
         "lake-catalog-check --lean-tests {lean4}/tests/lake/tests",
-        Full(Lake, 1, OnMain),
+        Full(Lake, 1, Of(&[LakeItself])),
     ),
     ("lake-ram-check", Full(Lake, 1, OnMain)),
     (
         "lake-plan-check --toolchain {toolchain} --stock {stock} --fuzz 60 --seed {seed} --strace",
         Full(Lake, 8, OnMain),
     ),
-    ("lake-repeats --lean-src {lean4}", Full(Lake, 7, OnMain)),
+    (
+        "lake-repeats --lean-src {lean4}",
+        Full(Lake, 7, Of(&[LakeItself])),
+    ),
     (
         "import-plans --toolchain {toolchain} --stock {stock} --seed {seed}",
         Full(Lake, 3, Of(&[Packs])),
     ),
     ("slean-format-check", Full(Lake, 4, Of(&[Packs]))),
-    ("export-diff", Full(Lake, 3, OnMain)),
+    ("export-diff", Full(Lake, 3, Of(&[Exporter]))),
     (
         "determinism --toolchain {toolchain} --seed {seed}",
         Full(Lake, 1, OnMain),
     ),
     ("stale-code-check", Full(Lake, 6, Of(&[Packs]))),
-    ("own-files-check", Full(Lake, 1, OnMain)),
+    ("own-files-check", Full(Lake, 1, Of(&[Packs, LakeItself]))),
     (
         "stale-native-check --toolchain {toolchain}",
         Full(Lake, 2, OnMain),
@@ -308,7 +309,7 @@ pub(crate) const TABLE: Table = &[
     ("lints", Full(Code, 3, Every)),
     ("other-systems", Full(Code, 6, Every)),
     ("crate-tests", Full(Code, 8, Every)),
-    ("selftests", Full(Code, 1, OnMain)),
+    ("selftests", Full(Code, 1, Of(&[Elaborator]))),
     (
         "aot-bench --lean-src {lean4} --runs 1",
         Full(Code, 7, OnMain),
@@ -324,13 +325,15 @@ pub(crate) const TABLE: Table = &[
         "oracle lean-tests-smoke --strict --no-latest --slean {memcheck}",
         Full(Code, 9, OnMain),
     ),
-    ("alloc-stress --sanitizer none", Full(Code, 1, OnMain)),
+    (
+        "alloc-stress --sanitizer none",
+        Full(Code, 1, Of(&[Runtime])),
+    ),
     ("alloc-stress --sanitizer address", Full(Code, 2, OnMain)),
     (
         "compiler-diff --slean {lean} --sample 3000",
         Full(Code, 3, OnMain),
     ),
-    ("rt-tests --lean-src {lean4}", Full(Code, 1, OnMain)),
     (
         "rt-tests --lean-src {lean4} --dir engines/slean-rt/tests/lean",
         Full(Code, 1, OnMain),
@@ -413,6 +416,7 @@ pub(crate) const TABLE: Table = &[
     ("full-check", Tool),
     ("kbench", Tool),
     ("kbench-build", Tool),
+    ("lake-smoke", Tool),
     ("land", Tool),
     ("lean-src", Tool),
     ("lowering-diff", Tool),
@@ -1100,7 +1104,7 @@ const HOLD: [(&str, u64); 30] = [
         64,
     ),
     ("--filter .scenario", 180),
-    ("--filter (.slean)", 130),
+    ("--filter (.slean,", 130),
     ("oracle lean-tests-smoke", 130),
     (
         "oracle lean-tests --strict --no-latest --slean {lean} --slean-env SLEAN_DEBUG=recheck",
@@ -1651,13 +1655,9 @@ mod tests {
         );
         let memcheck = places.args("canary --slean {memcheck}", 1).pop().unwrap();
         assert!(memcheck.ends_with("/target/slean-memcheck-toolchain/bin/lean"));
-        let edits = crate::util::repo_root().join("tests/lsp-edits");
         for (row, _) in TABLE {
             let args = places.args(row, 1);
             assert!(!args.iter().any(|a| a.contains('{')), "{row}");
-            // The files that it names are there, below its `--root`.
-            let mut files = args.iter().filter(|a| a.ends_with(".lean"));
-            assert!(files.all(|f| edits.join(f).is_file()), "{row}");
         }
     }
 

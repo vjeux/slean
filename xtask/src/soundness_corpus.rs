@@ -753,10 +753,6 @@ pub fn run_ir_ownership(stock: Option<&Path>, allow_other: bool) -> Result<(), S
     crate::ir_ownership::run(&dir)
 }
 
-fn matches_filters(name: &str, filters: &[String]) -> bool {
-    filters.is_empty() || filters.iter().any(|f| name.contains(f.as_str()))
-}
-
 /// spec 040 FR92: the `.lean` files of slean-tests' adversarial suite, `tests/lean/adversarial/`
 /// and its subsystems' directories, sorted.
 fn adversarial_files(root: &Path) -> Result<Vec<PathBuf>, String> {
@@ -787,7 +783,7 @@ pub fn run_corpus(
     stock_arg: Option<&Path>,
     allow_other_reference: bool,
     jobs: Option<usize>,
-    filters: &[String],
+    of: &slean_oracle::corpora::Options,
 ) -> Result<(), String> {
     let t0 = Instant::now();
     let (slean, stock, stock_ver) = resolve_pair(slean_arg, stock_arg, allow_other_reference)?;
@@ -819,17 +815,16 @@ pub fn run_corpus(
         .filter(|p| p.extension().and_then(|s| s.to_str()) == Some("lean"))
         .filter(|p| {
             let n = p.file_name().and_then(|s| s.to_str()).unwrap_or("");
-            matches_filters(n, filters)
+            of.selects(n)
         })
         .collect();
     // spec 040 FR92: and slean-tests' adversarial suite (tests/lean/adversarial/<subsystem>/),
     // so official stock `leanchecker` replays slean's `.olean` of each file stock Lean accepts.
-    lean_files.extend(adversarial_files(&root)?.into_iter().filter(|p| {
-        matches_filters(
-            &p.strip_prefix(&root).unwrap_or(p).display().to_string(),
-            filters,
-        )
-    }));
+    lean_files.extend(
+        adversarial_files(&root)?
+            .into_iter()
+            .filter(|p| of.selects(&p.strip_prefix(&root).unwrap_or(p).display().to_string())),
+    );
     lean_files.sort();
 
     let lean_results: Vec<Result<bool, CaseFailure>> = pool.install(|| {
@@ -859,7 +854,7 @@ pub fn run_corpus(
         let manifest: ConformanceManifest = serde_json::from_str(&manifest_text)
             .map_err(|e| format!("parse conformance manifest.json: {e}"))?;
         for entry in manifest.tests {
-            if matches_filters(&entry.id, filters) {
+            if of.selects(&entry.id) {
                 ndjson_cases.push((
                     entry.id,
                     unpack_dir.join(&entry.path),
@@ -881,7 +876,7 @@ pub fn run_corpus(
                 .and_then(|s| s.to_str())
                 .unwrap_or("ndjson")
                 .to_string();
-            if matches_filters(&id, filters) {
+            if of.selects(&id) {
                 let expect_accept = !id.starts_with("bad_");
                 ndjson_cases.push((id, p, expect_accept));
             }
@@ -892,12 +887,11 @@ pub fn run_corpus(
     let packages: Vec<PathBuf> = crate::soundness_packages::package_dirs(&corpus_dir)
         .into_iter()
         .filter(|p| {
-            matches_filters(
+            of.selects(
                 &p.strip_prefix(&corpus_dir)
                     .unwrap_or(p)
                     .display()
                     .to_string(),
-                filters,
             )
         })
         .collect();

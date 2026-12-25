@@ -397,7 +397,11 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             a.reference.as_deref(),
             a.allow_other_reference,
             a.jobs,
-            &a.filter,
+            &Options {
+                filter: a.filter,
+                exclude: a.exclude,
+                ..Options::default()
+            },
         );
     }
     if a.corpus == "ir-ownership" {
