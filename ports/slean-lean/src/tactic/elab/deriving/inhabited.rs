@@ -409,8 +409,8 @@ impl Using {
                     let mvars: Vec<Expr> = r.fst().iter().cloned().collect();
                     let ty_ctor = r.snd().snd().clone();
                     if !meta(t).is_def_eq(ty2.clone(), ty_ctor.clone())? {
-                        return crate::tactic::meta::tactic::util::throw_error(
-                            meta(t),
+                        return crate::core::rt::monad_env::throw_error(
+                            t,
                             m!(
                                 "cannot unify",
                                 crate::core::rt::message::indent_expr(&ty2),
@@ -428,8 +428,8 @@ impl Using {
         self.solve_mvars_with_default(t, &val)?;
         let val = meta(t).instantiate_mvars(val);
         if crate::data::vocab::expr::has_mvar(&val) {
-            return crate::tactic::meta::tactic::util::throw_error(
-                meta(t),
+            return crate::core::rt::monad_env::throw_error(
+                t,
                 m!(
                     "default value contains metavariables",
                     crate::data::vocab::message_inline::inline_expr_trailing(val.clone())

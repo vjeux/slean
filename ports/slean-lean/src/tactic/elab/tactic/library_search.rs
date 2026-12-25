@@ -281,7 +281,7 @@ pub fn elab_exact_q_term(
     crate::elab::term::term_elab_m::try_postpone_if_none_or_mvar(t, expected.clone())?;
     let Some(expected_type) = expected.get().cloned() else {
         let msg = calls::string_to_message_data("expected type must be known");
-        return throw_error(t.inner_mut(), msg);
+        return crate::core::rt::monad_env::throw_error(t, msg);
     };
     let m: &mut MetaM<'_> = t.inner_mut();
     let goal = calls::mk_fresh_expr_mvar(

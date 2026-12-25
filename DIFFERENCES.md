@@ -51,10 +51,11 @@ The `.olean` files slean writes hold the same module as stock Lean's: the same d
 
 Messages print numbers in names like `?m.N`, `?u.N`, `_uniq.N` and `_fvar.N` (metavariables, universe metavariables, unique names and free variables). Lean's name generator (`Core.ngen`) gives them out, and slean takes as many at each step as stock Lean does (spec 027 FR70). One kind of step is known that doesn't, which is a bug: some calls of `grind` take one more. What comes after such a step can have other numbers. What goes by the numbers follows: a hash map keyed by terms that mention free variables lists its entries in another order, so code that takes the first of several candidates can take another one, and Lean's compiler can order a join point's parameters, or a run of reference-count instructions, otherwise. The kernel checks every proof either way. Of Mathlib's 8,674 modules one has another `.ir` file than stock Lean's for that, and three another `.olean`.
 
-Two differences are on purpose:
+Three differences are on purpose:
 
 - **Compiled declarations are saved with their variables numbered from the start.** Stock Lean saves most of them so, but those that `extractClosed`, `reduceArity`, `toMono` and `specialize` add with the numbers they were made with. An `.olean.private` file has other numbers there.
 - **`#guard_msgs` compares its docstring with the messages up to a renaming of these numbers.** Each ID counts by the order in which it first appears, on both sides, so a docstring with another number passes in slean and fails in stock Lean. Two IDs that one side keeps apart and the other merges are still a difference.
+- **What `autoTry` asks has names of its own.** With `autoTry.onSorry` or `autoTry.onUnsolvedGoal`, both off by default, Lean runs `try?` on a goal once its command is done. Stock Lean numbers the variables that it makes there from 1 again, so that one of them can have the number of a variable that the goal has, and what `try?` finds goes by which of them meet. In slean they have numbers that the command hasn't given, so it can suggest another proof there, or one more or fewer.
 
 The checks of slean against stock Lean compare messages and files up to the same renaming (spec 001 FR3 and DEC-9 have the rules).
 
