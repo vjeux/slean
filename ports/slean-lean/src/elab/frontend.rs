@@ -22,6 +22,8 @@ use lean_types::lean::parser::types::InputContext;
 use lean_types::prelude::*;
 use lean_types::{Option as LOption, Prod};
 
+use crate::env::add_decl::{AtWork, asks_for_unchecked};
+
 mod snapshot;
 
 /// A typed snapshot task's value (`t.get`), waiting for it.
@@ -46,6 +48,10 @@ pub fn io_process_commands_incrementally(
         )),
         None => LOption::none(),
     };
+    let _text = AtWork::file(|| {
+        let opts = crate::elab::language::lean::main::scope_head(&command_state);
+        asks_for_unchecked(input_ctx.input_string().as_str(), opts.opts())
+    });
     let task = crate::elab::language::lean::main::process_commands(
         &input_ctx,
         parser_state,
@@ -850,6 +856,19 @@ fn check_imports(
     Ok(())
 }
 
+/// spec 014 FR103: whether the run that `snap` is of was asked for constants without a check. Nothing in the snapshot says which of its
+/// constants those are.
+fn asked_for_unchecked(snap: &HeaderParsedSnapshot) -> bool {
+    let processed =
+        crate::elab::language::lean::types::header_parsed_snapshot_processed_result(snap.clone());
+    let opts = task_get(&processed).get().map(|r| {
+        let scope = crate::elab::language::lean::main::scope_head(r.cmd_state());
+        scope.opts().clone()
+    });
+    let opts = opts.unwrap_or_else(crate::data::data::options::empty);
+    asks_for_unchecked(snap.ictx().input_string().as_str(), &opts)
+}
+
 /// `runFrontend input opts fileName mainModuleName …`: the `lean` executable's driver — the
 /// file processed by the Lean language processor (from a loaded incremental snapshot when
 /// given), its messages reported, the snapshots saved when asked, and the `.olean`, `.ilean`
@@ -968,17 +987,22 @@ pub(crate) fn run_frontend_with_c(
     // snapshots: the setup's `internal.cmdlineSnapshots` (Lake sets it off to record a lint's
     // exception, which needs the lint log's positions), else the command line's, else on. A run
     // with a snapshot elaborates, reports and collects its lints as that run would.
-    let plain_minimal = {
+    let of_setup = setup_q.get().map(|s| {
         use lean_types::lean::setup::ModuleSetupApi as _;
+        crate::data::util::lean_options::to_options(s.options().clone())
+    });
+    let plain_minimal = {
         let opt = crate::lean_globals::lean::core_m::CMDLINE_SNAPSHOTS.get();
-        let of_setup = setup_q
-            .get()
-            .map(|s| crate::data::util::lean_options::to_options(s.options().clone()));
-        of_setup
-            .and_then(|opts| crate::data::data::options::get_q(&opts, opt))
+        (of_setup.as_ref())
+            .and_then(|opts| crate::data::data::options::get_q(opts, opt))
             .or_else(|| crate::data::data::options::get_q(&opts, opt))
             .unwrap_or(true)
     };
+    let _text = AtWork::file(|| {
+        let opts = [Some(&opts), of_setup.as_ref()].into_iter().flatten();
+        opts.into_iter()
+            .any(|opts| asks_for_unchecked(&input_text, opts))
+    });
     // default `cmdlineSnapshots` to true (not done as default value for API back-compat reasons)
     // except when full-snapshotting so that enough information for resumption is available
     let opts = crate::data::data::options::option_set_if_not_set(
@@ -1016,6 +1040,8 @@ pub(crate) fn run_frontend_with_c(
     let read = |f: &FilePath| {
         let libraries = libraries_in_memory(&setup_q, &plugins_given)?;
         let incr = snapshot::load(f, libraries.as_ref().map(|(lists, _)| &**lists))?;
+        // (spec 014 FR103: beside one with constants that nobody checked, as its file asked for, a run starts from nothing)
+        let incr = incr.filter(|incr| !asked_for_unchecked(incr.snap()));
         if let (Some(incr), Some((lists, plugins))) = (&incr, libraries) {
             load_snapshot_libraries(incr, &lists, plugins)?;
         }
@@ -1099,7 +1125,8 @@ pub(crate) fn run_frontend_with_c(
     let snapshot = incr_save_file_name_q.get().is_some();
     if has_errors || snapshot || olean_file_name_q.get().is_none() {
         // (else the module's writer asks; the next run believes a snapshot)
-        crate::env::module_data::check_declared(&env)?;
+        let asks = slean_kernel_lean::open::asked_for();
+        crate::env::module_data::check_declared(&env, asks)?;
     }
     let final_opts = crate::elab::language::lean::main::scope_head(&cmd_state)
         .opts()

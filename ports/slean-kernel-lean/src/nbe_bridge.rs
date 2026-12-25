@@ -27,7 +27,8 @@
 
 use crate::cases_on::mk_name;
 use crate::environment::{Environment, Found, Imports, constants_of};
-use crate::exception::R;
+use crate::exception::{NOT_DECIDED, R};
+use crate::open::Open;
 use crate::records::{Record, changed, name_of};
 use crate::stack::room_to_check;
 use lean_obj::{LString, Obj, Value as _};
@@ -64,10 +65,10 @@ use std::sync::Arc;
 use std::time::Instant;
 
 /// The fast kernel's verdict on a declaration.
-#[derive(Clone, Debug)]
+#[derive(Clone)]
 pub(crate) enum Verdict {
     /// Accepted, and what each of its constants says (spec 014 FR98).
-    Accept(Vec<Fingerprint>),
+    Accept(Vec<Fingerprint>, Option<Arc<Open>>),
     /// Rejected by the kernel's check, which says so in its own words, or whose exception is in
     /// [`REJECTION`].
     Reject(String),
@@ -85,7 +86,7 @@ pub(crate) enum Verdict {
 impl Verdict {
     fn label(&self) -> String {
         match self {
-            Verdict::Accept(_) => "accept".into(),
+            Verdict::Accept(..) => "accept".into(),
             Verdict::Reject(m) => format!("reject ({})", one_line(m)),
             Verdict::Refused(m) => format!("refuse ({})", one_line(m)),
             Verdict::Stopped(l) => format!("stopped ({l:?})"),
@@ -319,9 +320,9 @@ fn decide_cached(env: &Environment, d: &LDecl) -> (R<Environment>, Decided) {
     }
     let (v, counts) = counted_check(env, d, diag);
     match v {
-        Verdict::Accept(read) => (
+        Verdict::Accept(read, open) => (
             constants_of(env, d).map(|constants| {
-                let e = env.with(each_with(constants, read));
+                let e = env.with(each_with(constants, read), open);
                 match counts {
                     Some(counts) => e.set_diag(&with_unfolds(env, &counts)),
                     None => e,
@@ -447,7 +448,7 @@ fn fresh_check_in(env: &Environment, d: &LDecl) -> Fresh {
         v => v,
     };
     match v {
-        Verdict::Accept(_) => Fresh::Accept,
+        Verdict::Accept(..) => Fresh::Accept,
         Verdict::Reject(_) | Verdict::Refused(_) => Fresh::Reject,
         other => Fresh::Undecided(other.label()),
     }
@@ -509,7 +510,7 @@ fn declined(env: &Environment, d: &LDecl, why: &str) -> R<Environment> {
     Err(crate::exception::other(
         env,
         &format!(
-            "slean: unsupported: slean-kernel cannot check '{}' ({why})",
+            "{NOT_DECIDED} slean-kernel cannot check '{}' ({why})",
             decl_label(d)
         ),
     ))
@@ -856,6 +857,8 @@ struct Reader<'s> {
     pending: Vec<Name>,
     /// Constants already queued or looked up.
     queued: FxHashSet<NameId>,
+    /// Whether to say which constants a declaration names ([`Own::named`]).
+    naming: bool,
     /// The objects the decoded terms came from, by term: a query (`Kernel.whnf` and its kin) gives
     /// them back for the terms it returns ([`kernel_query`]).
     by_id: Option<FxHashMap<ExprId, Expr>>,
@@ -1147,6 +1150,7 @@ impl<'s, B: TermsMut> Dec<'s, B> {
             unsupported: None,
             pending: Vec::new(),
             queued: FxHashSet::default(),
+            naming: false,
             by_id: None,
             query: false,
             outside: Vec::new(),
@@ -1243,8 +1247,11 @@ impl<'s, B: TermsMut> Dec<'s, B> {
         {
             return;
         }
-        // (One that isn't what got in any more is none here: the loader says so when a check needs it.)
-        let read = found.and_then(|f| Some((f.info(), self.believed(id, &f)?)));
+        // (One that isn't what got in any more is none here: the loader says so when a check needs it. Neither is an open one:
+        // the loader has to know when a check goes by it, spec 014 FR103.)
+        let is_open = matches!(&found, Some(Found::Own(r)) if r.open.is_some());
+        let read = found.filter(|_| !is_open);
+        let read = read.and_then(|f| Some((f.info(), self.believed(id, &f)?)));
         match read {
             Some((ci, c)) => {
                 if known.env.get(id).is_some() {
@@ -1310,6 +1317,8 @@ struct Loader<'e> {
     fresh: std::cell::RefCell<Vec<(Obj, Arc<Record>)>>,
     /// Why the check comes to nothing: a constant isn't what got into the environment any more (spec 014 FR98).
     changed: std::cell::RefCell<Option<String>>,
+    /// The open constants that the check asked for (spec 014 FR103).
+    open: std::cell::RefCell<Vec<Arc<Record>>>,
     /// The values the kernel asked for ([`Loader::value`], for `SLEAN_LOG=fast-kernel-all`).
     values: std::cell::Cell<usize>,
     /// Their constants (name, constant), for the store after the check.
@@ -1350,11 +1359,16 @@ impl Loader<'_> {
                     imported: true,
                     record: None,
                 },
-                Found::Own(r) => Loaded {
-                    info: r.info().clone(),
-                    imported: false,
-                    record: Some(r.clone()),
-                },
+                Found::Own(r) => {
+                    if r.open.is_some() {
+                        self.open.borrow_mut().push(r.clone());
+                    }
+                    Loaded {
+                        info: r.info().clone(),
+                        imported: false,
+                        record: Some(r.clone()),
+                    }
+                }
             },
             Constants::Metas(f) => {
                 let info = LInfo::from_obj(f(n.obj())?);
@@ -1448,6 +1462,7 @@ impl<'e> Loader<'e> {
             values: Default::default(),
             asked: Default::default(),
             changed: Default::default(),
+            open: Default::default(),
         }
     }
 }
@@ -1514,7 +1529,8 @@ impl slean_kernel::EnvLoader for Loader<'_> {
         })?;
         if local_const {
             self.note_meta_local(name, ci.obj());
-            if let Some(r) = record {
+            // (An open one holds an environment, which no store is to keep: it's decoded again.)
+            if let Some(r) = record.filter(|r| r.open.is_none()) {
                 self.fresh.borrow_mut().push((n.into_obj(), r));
             }
         } else {
@@ -2020,7 +2036,7 @@ impl Known {
 fn check_with_policy<P: cache_access::CachePolicy>(env: &Environment, d: &LDecl) -> Verdict {
     let kind = decl_kind(d);
     if kind == DeclKind::Quot && env.is_quot_initialized() {
-        return Verdict::Accept(Vec::new());
+        return Verdict::Accept(Vec::new(), None);
     }
     let v = with_known_for(env, |known| check_with::<P>(known, env, d, kind));
     match v {
@@ -2075,8 +2091,8 @@ fn check_with<P: cache_access::CachePolicy>(
     let quot = kind == DeclKind::Quot;
     // Whether Lean's kernel's check goes past the recursion depth (spec 014 FR31).
     let too_deep = std::cell::Cell::new(false);
-    // What the declaration's constants say, as the check reads them.
-    let mut read = Vec::new();
+    // What the declaration's constants say, as the check reads them, and which open ones they name.
+    let (mut read, mut open, mut is_safe) = (Vec::new(), Vec::new(), true);
     UNSUPPORTED.with(|c| c.set(None));
     REJECTION.with(|r| *r.borrow_mut() = None);
     let run = || -> (slean_kernel::R<()>, Option<slean_kernel::nbe::Buffers>, Option<String>) {
@@ -2122,12 +2138,17 @@ fn check_with<P: cache_access::CachePolicy>(
                         dec.scratch = true;
                         dec.base = Some(&known.memo);
                         dec.own_kvs = Some((&own_kvs, true));
+                        dec.naming = env.own().any_open();
                         let Own {
                             decls: own,
                             read: says,
+                            named,
+                            safe,
                             ..
                         } = decode_own(d, &mut dec);
                         read = says;
+                        open = open_among(env, dec.b, &named);
+                        is_safe = safe;
                         too_deep.set(dec.past_the_depth_limit(&own));
                         if let Some(why) = dec.unsupported {
                             UNSUPPORTED.with(|c| c.set(Some(why)));
@@ -2177,6 +2198,7 @@ fn check_with<P: cache_access::CachePolicy>(
     let fresh = std::mem::take(&mut *loading.loader().fresh.borrow_mut());
     let asked = std::mem::take(&mut *loading.loader().asked.borrow_mut());
     let changed = loading.loader().changed.take();
+    open.append(&mut loading.loader().open.borrow_mut());
     drop(loading);
     P::record_loaded(known, imported, fresh, asked);
     let r = match r {
@@ -2203,7 +2225,7 @@ fn check_with<P: cache_access::CachePolicy>(
         return Verdict::Unsupported(why);
     }
     match r {
-        Ok(()) => Verdict::Accept(read),
+        Ok(()) => Verdict::Accept(read, Open::by_name(open).filter(|_| is_safe)),
         Err(e) => match *e {
             KernelError::Stopped(l) => Verdict::Stopped(l),
             KernelError::Decline(why) => Verdict::Decline(why),
@@ -2279,6 +2301,10 @@ struct Own {
     decls: Vec<ExportDecl>,
     /// What each of them says, as it stands in the declaration (spec 014 FR98).
     read: Vec<Fingerprint>,
+    /// The constants that they name, where that's asked for ([`Reader::naming`]).
+    named: Vec<NameId>,
+    /// Whether each of them is one that a safe constant may name ([`is_safe`]).
+    safe: bool,
     /// Its inductive block, whose constants slean-kernel makes.
     block: Option<slean_kernel::nbe::inductive::IndDecl>,
 }
@@ -2291,13 +2317,19 @@ fn decode_own<B: TermsMut>(d: &LDecl, dec: &mut Dec<'_, B>) -> Own {
     let mut own = Own {
         decls: Vec::new(),
         read: Vec::new(),
+        named: Vec::new(),
+        safe: true,
         block: None,
     };
     // (`checked`: the constant as the check takes it)
     let mut add =
         |dec: &mut Dec<'_, B>, c: Constant<'_>, checked: &dyn Fn(&mut td::DefinitionVal)| {
             let mut c = dec.into_store(c, [true; 3]);
-            own.read.push(fingerprint(dec.b, dec.kvt, &c));
+            own.read.push(match dec.naming {
+                true => naming(dec.b, dec.kvt, &c, &mut own.named),
+                false => fingerprint(dec.b, dec.kvt, &c),
+            });
+            own.safe &= is_safe(&c);
             if let ConstantInfo::Defn(v) = &mut c {
                 checked(v);
             }
@@ -2376,6 +2408,41 @@ fn fingerprint(t: &impl Terms, kvt: &SharedKvTable, c: &ConstantInfo) -> Fingerp
     FINGERPRINTS.with(|f| f.borrow_mut().of(t, &field, c))
 }
 
+/// [`fingerprint`]; and the constants that `c`'s terms name are added to `named`.
+fn naming(
+    t: &impl Terms,
+    kvt: &SharedKvTable,
+    c: &ConstantInfo,
+    named: &mut Vec<NameId>,
+) -> Fingerprint {
+    let field = |i| codec::field_digits(i, |k| locked(kvt).fields.number(k));
+    let (says, all) = FINGERPRINTS.with(|f| f.borrow_mut().naming(t, &field, c));
+    named.extend(all);
+    says
+}
+
+/// The constants of `env`'s own among `named`, names of `t`'s, that are open (spec 014 FR103).
+fn open_among(env: &Environment, t: &impl Terms, named: &[NameId]) -> Vec<Arc<Record>> {
+    let mut seen = FxHashSet::default();
+    let each = named.iter().filter(|n| seen.insert(**n));
+    let own = each.filter_map(|&n| env.own().get(&name_fingerprint(t, n)));
+    own.filter(|r| r.open.is_some()).cloned().collect()
+}
+
+/// Whether a safe constant may name `c`: the kernel refuses one that names an unsafe or a partial one, so nothing that a proof
+/// rests on is wrong for it.
+fn is_safe(c: &ConstantInfo) -> bool {
+    match c {
+        ConstantInfo::Defn(v) => v.safety == td::DefinitionSafety::Safe,
+        ConstantInfo::Axiom(v) => !v.is_unsafe,
+        ConstantInfo::Opaque(v) => !v.is_unsafe,
+        ConstantInfo::Induct(v) => !v.is_unsafe,
+        ConstantInfo::Ctor(v) => !v.is_unsafe,
+        ConstantInfo::Rec(v) => !v.is_unsafe,
+        ConstantInfo::Thm(_) | ConstantInfo::Quot(_) => true,
+    }
+}
+
 /// What stands for the name `n` ([`Fingerprint::name`]).
 fn name_fingerprint(t: &impl Terms, n: NameId) -> slean_base::hash::Digest {
     FINGERPRINTS.with(|f| f.borrow_mut().name_of(t, n))
@@ -2443,22 +2510,37 @@ pub(crate) fn fingerprints(env: &Imports, constants: &[LInfo]) -> Vec<Fingerprin
 }
 
 /// What the constant `c` says as it is now.
-pub(crate) fn fingerprint_of(env: &Imports, c: &LInfo) -> Fingerprint {
+fn fingerprint_of(env: &Imports, c: &LInfo) -> Fingerprint {
     let mut says = fingerprints(env, std::slice::from_ref(c));
     says.pop().expect("one of each")
 }
 
-/// What got into `env` under the name `n`, where it's of the environment's own.
-pub(crate) fn got_in(env: &Environment, n: &Name) -> Option<Fingerprint> {
-    let name = afresh(env, |dec| name_says(dec, n));
-    env.own().get(&name).map(|r| r.fingerprint)
+/// What the constant `c` says as it is now, when it gets into `env` without a check, and what's to be asked of it yet (spec 014
+/// FR103): nothing of one that no safe constant may name.
+pub(crate) fn unchecked(env: &Environment, c: &LInfo) -> (Fingerprint, Option<Arc<Open>>) {
+    let (safe, says) = afresh(env, |dec| {
+        let (held, says) = says(dec, c);
+        // (no check goes by one that the store can't hold, so it can be asked whatever it says of itself)
+        (held.as_ref().is_none_or(is_safe), says)
+    });
+    (says, safe.then(|| Open::unchecked(env, c, says)))
 }
 
-/// Whether `c`, what Lean's map has for `n` where no import has a constant of that name, says now what got in under it
+/// What got into `env` under the name `n`, where it's of the environment's own.
+pub(crate) fn got_in(env: &Environment, n: &Name) -> Option<Arc<Record>> {
+    let name = afresh(env, |dec| name_says(dec, n));
+    env.own().get(&name).cloned()
+}
+
+/// Whether `c`, what Lean's map has for `n` where no import has a constant of that name, says now what `got_in` under it
 /// (spec 014 FR99).
-pub(crate) fn says_what_got_in(env: &Environment, n: &Name, c: Option<&LInfo>) -> bool {
+pub(crate) fn says_what_got_in(
+    env: &Environment,
+    got_in: Option<&Record>,
+    c: Option<&LInfo>,
+) -> bool {
     // (what a record says has the name in it)
-    got_in(env, n) == c.map(|c| fingerprint_of(env, c))
+    got_in.map(|r| r.fingerprint) == c.map(|c| fingerprint_of(env, c))
 }
 
 /// The names of `env`'s own constants that `whole`, all of them, is without or has otherwise than they got in, and of those that
@@ -3377,11 +3459,21 @@ fn nbe_inductive_in<P: cache_access::CachePolicy>(
                     let mut enc = Enc::new(st);
                     enc.w.kvs = Some((&known.kvt, &own_kvs));
                     enc.stored_as_lean(env, d, &generated);
-                    let made = |c| Some((enc.constant(c)?, fingerprint(st, &known.kvt, c)));
+                    let (any_open, mut named) = (env.own().any_open(), Vec::new());
+                    let made = |c| {
+                        let says = match any_open {
+                            true => naming(st, &known.kvt, c, &mut named),
+                            false => fingerprint(st, &known.kvt, c),
+                        };
+                        Some((enc.constant(c)?, says))
+                    };
                     match generated.iter().map(made).collect() {
                         None => IndOutcome::Declined("a generated constant not given back".into()),
                         Some(made) => {
-                            let mut out = env.with(made);
+                            let mut open = open_among(env, st, &named);
+                            open.append(&mut loading.loader().open.borrow_mut());
+                            let safe = generated.iter().all(is_safe);
+                            let mut out = env.with(made, Open::by_name(open).filter(|_| safe));
                             if kind == DeclKind::Quot {
                                 out = out.mark_quot_initialized();
                             }
@@ -3453,14 +3545,18 @@ fn nbe_inductive_caught(env: &Environment, d: &LDecl, unfolds: bool) -> IndOutco
 /// additions of what it already checked): a declaration is only added to the environment, except an
 /// inductive block and the quotient package, which Lean's kernel checks and generates the constants
 /// of either way (`add_inductive`, `add_quot`): slean-kernel does, as on `addDecl` (spec 014 FR15),
-/// counting the definitions it unfolds under `diagnostics`.
+/// counting the definitions it unfolds under `diagnostics`. What it doesn't check is open (spec 014 FR103).
 pub(crate) fn add_unchecked(env: &Environment, d: &LDecl) -> R<Environment> {
     if matches!(decl_kind(d), DeclKind::Inductive | DeclKind::Quot) {
         return inductive(env, d, env.get_diag().is_enabled());
     }
     let constants = constants_of(env, d)?;
-    let read = fingerprints(env, &constants);
-    Ok(env.with(each_with(constants, read)))
+    // (Only an unsafe or a partial declaration has more than one, and none of those is open.)
+    let one = |env: Environment, c: LInfo| {
+        let (read, open) = unchecked(&env, &c);
+        env.with(vec![(c, read)], open)
+    };
+    Ok(constants.into_iter().fold(env.clone(), one))
 }
 
 /// What `Kernel.whnf`, `Kernel.isDefEq` and `Kernel.check` ask of the kernel (spec 014 FR29).

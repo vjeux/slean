@@ -92,7 +92,7 @@ fn replay_to_elab_env(env: LeanEnvironment, map2: &Obj) -> LeanEnvironment {
         if slean_lean::data::vocab::declaration::is_unsafe(ci) || is_partial(ci) {
             env
         } else {
-            slean_lean::env::environment::lake_add(env, ci.clone())
+            slean_lean::env::environment::add_checked_before(env, ci.clone())
         }
     })
 }
@@ -145,10 +145,11 @@ fn activate_open_scopes(
     state
 }
 
-/// spec 014 FR99: why an environment isn't pickled: whoever reads a pickle believes the constants of `env`'s own, and one
-/// says another thing by now than what the kernel took in.
+/// spec 014 FR99, FR103: why an environment isn't pickled: whoever reads a pickle believes the constants of `env`'s own, and one
+/// says another thing by now than what the kernel took in, or is wrong and got in without a check. (Each is checked now, if the user
+/// asked for it without one, too: the pickle doesn't say which those are.)
 fn refused(env: &LeanEnvironment) -> Option<String> {
-    let why = slean_lean::env::module_data::check_declared(env).err()?;
+    let why = slean_lean::env::module_data::check_declared(env, false).err()?;
     let why = slean_init::system::init::system::io_error::to_string(why);
     Some(why.as_str().to_string())
 }
@@ -239,6 +240,7 @@ pub fn unpickle_command(path: &str) -> Result<CommandSnapshot, IoError> {
     Ok(CommandSnapshot {
         cmd_state: state,
         cmd_context: ctx,
+        unchecked: false,
     })
 }
 

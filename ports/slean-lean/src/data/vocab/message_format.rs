@@ -262,6 +262,17 @@ pub fn decl_type_mismatch(given_type: Expr, n: Name, expected: Expr) -> MessageD
         M(indent_expr(&expected)),
     ])
 }
+/// The words of the kernel's exception `e`.
+pub fn kernel_words(e: &lean_types::lean::environment::Exception) -> String {
+    let opts = crate::data::data::options::empty();
+    let e = kernel_exception_to_message_data(e.clone(), opts);
+    message_to_string(e).as_str().to_owned()
+}
+/// [`kernel_words`] as a part of another sentence: without the `(kernel) ` before them.
+pub fn kernel_says(e: &lean_types::lean::environment::Exception) -> String {
+    let said = kernel_words(e);
+    said.strip_prefix("(kernel) ").unwrap_or(&said).to_owned()
+}
 /// `Kernel.Exception.toMessageData e opts`.
 #[lean_obj::lean_export("Lean.Kernel.Exception.toMessageData")]
 pub fn kernel_exception_to_message_data(

@@ -22,6 +22,7 @@ pub mod local_ctx;
 pub mod name;
 pub mod names;
 pub mod nbe_bridge;
+pub mod open;
 mod records;
 mod saved;
 pub mod stack;

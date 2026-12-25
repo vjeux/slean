@@ -4,7 +4,7 @@
 //! functions (spec 003 DEC-4).
 
 use crate::environment::{Environment, Imports};
-use crate::exception::{R, except_ok};
+use crate::exception::{NOT_DECIDED, R, except_ok};
 use crate::interrupt::Scopes;
 use crate::nbe_bridge::Query;
 use crate::stack::enough_for;
@@ -160,7 +160,7 @@ fn answer(elab_env: &Obj, lctx: &Obj, q: Query, args: &[&Obj]) -> Obj {
             Err(crate::exception::other(
                 &kenv,
                 &format!(
-                    "slean: unsupported: slean-kernel cannot answer {} ({why})",
+                    "{NOT_DECIDED} slean-kernel cannot answer {} ({why})",
                     q.label()
                 ),
             ))

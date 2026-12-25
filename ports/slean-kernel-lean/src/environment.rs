@@ -2,11 +2,12 @@
 //! and `kernel/quot.cpp`'s `add_quot` of Lean v4.37.0).
 
 use crate::exception::{KernelError, R, exception, other};
+use crate::open::{self, Open};
 use crate::records::{self, Record, Records};
 use lean_obj::{Obj, Value as _};
 use lean_types::init::prelude::Name;
 use lean_types::lean::declaration::{ConstantInfo, Declaration, DeclarationView, DefinitionSafety};
-use lean_types::lean::environment::{KernelEnvironment, KernelEnvironmentApi as _};
+use lean_types::lean::environment::{Exception, KernelEnvironment, KernelEnvironmentApi as _};
 use lean_types::prelude::*;
 use slean_base::hash::Digest;
 use slean_kernel::fingerprint::Fingerprint;
@@ -76,6 +77,18 @@ impl Imports {
             .ok_or_else(|| KernelError::unknown_constant(self, n.obj()))
     }
 
+    /// All its constants, as Lean has them.
+    pub(crate) fn constants(&self) -> Obj {
+        self.object().constants_unrecorded().clone().into_obj()
+    }
+
+    /// This environment with `constants` (another one's [`Imports::constants`]) instead of its own.
+    pub(crate) fn with_constants(&self, constants: Obj) -> Imports {
+        let env = KernelEnvironment::from_obj(self.0.clone());
+        let env = env.update_constants_unrecorded(|_| lean_obj::Value::from_obj(constants));
+        Imports(env.into_obj())
+    }
+
     /// The imported constant `n`, from `constants.map₁`.
     pub(crate) fn imported(&self, n: &Name) -> Option<&ConstantInfo> {
         self.object().constants_unrecorded().imported_get(n)
@@ -128,6 +141,10 @@ impl Environment {
         let own = records::of(&imports).map_err(|n| exception(&records::never_got_in(&n)))?;
         Ok(Environment { imports, own })
     }
+    /// The one with the constants `own`, as it was once.
+    pub(crate) fn of_records(imports: Imports, own: Records) -> Environment {
+        Environment { imports, own }
+    }
     pub(crate) fn into_obj(self) -> Obj {
         self.imports.0
     }
@@ -161,14 +178,18 @@ impl Environment {
         imported.or_else(|| self.own.get(&name()).map(Found::Own))
     }
 
-    /// `add(constant_info)` for each of `constants`, with what was read of it. The one way for a constant into an
-    /// environment.
-    pub(crate) fn with(&self, constants: Vec<(ConstantInfo, Fingerprint)>) -> Environment {
+    /// `add(constant_info)` for each of `constants`, with what was read of it, and what is to be asked of them yet (`open`). The
+    /// one way for a constant into an environment.
+    pub(crate) fn with(
+        &self,
+        constants: Vec<(ConstantInfo, Fingerprint)>,
+        open: Option<Arc<Open>>,
+    ) -> Environment {
         let mut own = self.own.clone();
         let mut o = KernelEnvironment::from_obj(self.obj().clone());
         for (info, fingerprint) in constants {
             o = insert(o, info.clone());
-            own = own.with(Record::new(info, fingerprint));
+            own = own.with(Record::new(info, fingerprint, open.clone()));
         }
         records::note(&o, own.clone());
         Environment {
@@ -233,14 +254,19 @@ impl TakenIn {
         })
     }
 
-    /// Whether `info`, what Lean's map has for `n`, is the import's constant of that name or says now what got in under it;
-    /// where it has none, whether none got in.
+    /// Whether `info`, what Lean's map has for `n`, is the import's constant of that name or says now what got in under it, and
+    /// isn't an axiom of its own for having got in without a check (spec 014 FR103); where it has none, whether none got in.
     pub fn has(&self, n: &Name, info: Option<&ConstantInfo>) -> bool {
         let Ok(env) = &self.0 else { return false };
         match (env.imported(n), info) {
             (Some(c), Some(info)) => c.obj().ptr_eq(info.obj()) && records::name_of(c) == n,
             (Some(_), None) => false,
-            (None, info) => crate::nbe_bridge::says_what_got_in(env, n, info),
+            (None, info) => {
+                let got_in = crate::nbe_bridge::got_in(env, n);
+                let is_an_axiom = |r: &Arc<Record>| open::is_an_axiom(r, env);
+                crate::nbe_bridge::says_what_got_in(env, got_in.as_deref(), info)
+                    && !got_in.as_ref().is_some_and(is_an_axiom)
+            }
         }
     }
 
@@ -253,6 +279,36 @@ impl TakenIn {
     pub fn check_declared(&self, own: &[ConstantInfo]) -> Result<(), Vec<String>> {
         let own = own.iter().map(|c| ((), c));
         none_said(crate::nbe_bridge::written_otherwise(self.env()?, own, []).0)
+    }
+
+    /// Unless the constants of the environment's own that got in without a check are right, and what was built on such ones (spec
+    /// 014 FR103): what the kernel has to say of each that isn't, with `words` for an exception. For who `asks` for constants
+    /// without a check, nobody checks them.
+    pub fn check_open(
+        &self,
+        asks: bool,
+        words: &dyn Fn(&Exception) -> String,
+    ) -> Result<(), Vec<String>> {
+        if asks {
+            return Ok(());
+        }
+        let env = self.env()?;
+        let mut said = open::said(env, words);
+        said.sort();
+        match said.is_empty() {
+            true => Ok(()),
+            false => Err(said),
+        }
+    }
+
+    /// Unless the constant `n` of the environment's own is right, where it got in without a check or rests on one that did: what the
+    /// kernel has to say of that.
+    pub fn check_one(&self, n: &Name, words: &dyn Fn(&Exception) -> String) -> Result<(), String> {
+        let env = self.env().map_err(|why| why.join("\n"))?;
+        match crate::nbe_bridge::got_in(env, n) {
+            Some(r) => open::said_of(&r, env, words),
+            None => Err(records::never_got_in(n)),
+        }
     }
 
     /// The same of the module in `img`, whose files are about to be written: unless they hold the environment's own constants, all of
@@ -303,7 +359,8 @@ pub fn note_snapshot(at: std::ops::Range<usize>) {
 
 /// `Kernel.Environment.add env info` (Lean's private function): the constant put in without a check, as Lean's own code
 /// does with an unsafe one it realized, and `--incr-load` with one that a command declared again. Where it comes `from`
-/// another environment, by its name there, what got in there gets in here, whatever the object says by now.
+/// another environment, by its name there, what got in there gets in here, whatever the object says by now, and is open here if
+/// it's there.
 pub fn add_constant(
     env: KernelEnvironment,
     info: ConstantInfo,
@@ -317,10 +374,25 @@ pub fn add_constant(
                 let own = records::of(&imports).ok()?;
                 crate::nbe_bridge::got_in(&Environment { imports, own }, n)
             });
-            let read = there.unwrap_or_else(|| crate::nbe_bridge::fingerprint_of(&e, &info));
-            KernelEnvironment::from_obj(e.with(vec![(info, read)]).into_obj())
+            let (read, open) = match there {
+                Some(r) => (r.fingerprint, r.open.clone()),
+                None => crate::nbe_bridge::unchecked(&e, &info),
+            };
+            KernelEnvironment::from_obj(e.with(vec![(info, read)], open).into_obj())
         }
         // (the kernel says so when it is asked about that environment)
+        Err(_) => insert(env, info),
+    }
+}
+
+/// `env` with the constant `info`, which the kernel checked in another process: a REPL's pickle has none that it didn't (spec 034).
+pub fn add_checked_before(env: KernelEnvironment, info: ConstantInfo) -> KernelEnvironment {
+    crate::initialize();
+    match Environment::of(env.clone().into_obj()) {
+        Ok(e) => {
+            let (read, _) = crate::nbe_bridge::unchecked(&e, &info);
+            KernelEnvironment::from_obj(e.with(vec![(info, read)], None).into_obj())
+        }
         Err(_) => insert(env, info),
     }
 }
