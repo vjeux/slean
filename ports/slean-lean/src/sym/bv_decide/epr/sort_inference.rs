@@ -87,13 +87,9 @@ impl InferState {
 
 /// `classSorts[eqc]!`.
 fn class_sort(class_sorts: &[SortId], eqc: &Nat) -> SortId {
-    match class_sorts.get(eqc.saturating_usize()) {
-        Some(s) => s.clone(),
-        None => {
-            crate::sym::sym_m::lean_panic("Error: index out of bounds");
-            SortId::mk(Nat::small(0))
-        }
-    }
+    crate::data::panic::elem(class_sorts, eqc.saturating_usize(), || {
+        SortId::mk(Nat::small(0))
+    })
 }
 
 /// `m[k]!` on a map that holds `k` (the panic and `default` otherwise).
@@ -130,16 +126,6 @@ fn get_sort_class(m: &mut MetaM<'_>, ctx: &InferContext, st: &InferState, e: &Ex
     )
 }
 
-/// The default value a failed `assert!` yields in `InferM`: `MetaM`'s, a throw of `default`.
-fn panic_default<T>() -> Res<T> {
-    Err(
-        crate::lean_globals::lean::exception::INST_INHABITED_EXCEPTION
-            .get()
-            .default()
-            .clone(),
-    )
-}
-
 /// `analyzeFact e`: equalities unify their sides' classes (a positive one on a quantified
 /// variable makes its sort non-monotone); predicate applications unify each argument with the
 /// predicate's argument class.
@@ -163,7 +149,8 @@ fn analyze_fact(m: &mut MetaM<'_>, ctx: &InferContext, st: &mut InferState, e: &
                 crate::sym::sym_m::lean_panic(
                     "PANIC at _private.Lean.Meta.Tactic.BVDecide.EPR.SortInference.0.Lean.Meta.Tactic.BVDecide.EPR.analyzeFact Lean.Meta.Tactic.BVDecide.EPR.SortInference:116:10: assertion violation: args.size == predArgClasses.size\n          ",
                 );
-                return panic_default();
+                // (`InferM`, a state over `MetaM`, has no default of its own: it goes on)
+                return Ok(());
             }
             for (arg, arg_class) in args.iter().zip(pred_arg_classes.iter()) {
                 let c = get_sort_class(m, ctx, st, arg)?;
@@ -192,13 +179,8 @@ fn analyze_quantified_fact(
         false,
         |m, vars, body| {
             for (var_idx, var) in vars.iter().enumerate() {
-                let sort = match bound.get(var_idx) {
-                    Some(s) => s.clone(),
-                    None => {
-                        crate::sym::sym_m::lean_panic("Error: index out of bounds");
-                        SortId::mk(Nat::small(0))
-                    }
-                };
+                let no_sort = || SortId::mk(Nat::small(0));
+                let sort = crate::data::panic::elem(bound.as_slice(), var_idx, no_sort);
                 let eqc = st.fresh_class(&sort);
                 let qm = std::mem::replace(&mut st.quant_map, HashMap::empty());
                 st.quant_map = qm.insert(var.clone(), eqc.clone());

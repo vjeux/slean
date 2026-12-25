@@ -66,6 +66,11 @@ fn get_panic() {
     );
 }
 
+/// `(default : BVExpr.PackedBitVec)`.
+fn no_value() -> PackedBitVec {
+    <PackedBitVec as lean_types::derive::Inhabited>::default_value()
+}
+
 /// A packed bit vector as a key: its width and value.
 fn pbv_key(v: &PackedBitVec) -> String {
     format!("{}:{}", v.w(), v.bv().to_fin().val())
@@ -180,10 +185,7 @@ fn fun_model_completion(
         }
         let mut is_input = bvc::logical_const_override(true);
         for (arg_idx, arg) in args.iter().enumerate() {
-            let input_val = input.get(arg_idx).cloned().unwrap_or_else(|| {
-                crate::sym::sym_m::lean_panic("Error: index out of bounds");
-                <PackedBitVec as lean_types::derive::Inhabited>::default_value()
-            });
+            let input_val = crate::data::panic::elem(input.as_slice(), arg_idx, no_value);
             is_input = and(is_input, guard(arg_idx, arg, &input_val));
         }
         completed = or(completed, is_input);
@@ -258,7 +260,7 @@ fn cex_get(cex: &CounterExample, e: &Expr) -> PackedBitVec {
         Some(v) => v.clone(),
         None => {
             get_panic();
-            <PackedBitVec as lean_types::derive::Inhabited>::default_value()
+            no_value()
         }
     }
 }
@@ -575,13 +577,10 @@ fn record_counter_inst(
     invs: &[Option<RHashMap<String, Expr>>],
 ) -> Res<()> {
     let problem = epr_problem(d);
+    let sort_info = |sort| bv_sort_info(&problem, sort);
+    let sort_infos: Vec<BvSortInfo> = hyp.bound_sorts().iter().map(sort_info).collect();
     let mut assignment = Vec::new();
-    for ((c, sort), inv) in inst_consts
-        .iter()
-        .zip(hyp.bound_sorts().iter())
-        .zip(invs.iter())
-    {
-        let info = bv_sort_info(&problem, sort);
+    for ((c, info), inv) in inst_consts.iter().zip(sort_infos).zip(invs.iter()) {
         let val = cex_get(quant_cex, &app_to_bv(&info, c));
         if let Some(term) = inv.as_ref().and_then(|m| m.get(&pbv_key(&val))) {
             assignment.push(term.clone());
@@ -628,10 +627,7 @@ fn record_counter_inst(
 
 /// `EprM.mkRestriction atom values`: `atom == v₁ || … || atom == vₙ`.
 fn mk_restriction(atom: &Sigma<Nat, Obj>, values: &[PackedBitVec]) -> BVLogicalExpr {
-    let first = values.first().cloned().unwrap_or_else(|| {
-        crate::sym::sym_m::lean_panic("Error: index out of bounds");
-        <PackedBitVec as lean_types::derive::Inhabited>::default_value()
-    });
+    let first = crate::data::panic::elem(values, 0, no_value);
     values
         .iter()
         .skip(1)
@@ -816,14 +812,20 @@ fn mk_round(inst_sets: &InstSets, cex: &CounterExample, problem: &EprBvProblem) 
         if cls.full() {
             continue;
         }
-        let info = bv_sort_info(problem, cls.sort());
+        let info = || bv_sort_info(problem, cls.sort());
         let terms: Vec<Expr> = if cls.terms().is_empty() {
             vec![crate::sym::bv_decide::epr::basic::sort_info_default(
-                info.to_sort_info(),
+                info().to_sort_info(),
             )]
         } else {
             cls.terms().iter().cloned().collect()
         };
+        // (compiled Lean asks for the sort's elements first, and for no term's value where there are none: they're covered)
+        let info = info();
+        let elements = info.to_sort_info().elements();
+        if elements.is_empty() {
+            continue;
+        }
         let mut values = Vec::new();
         let mut inv: RHashMap<String, Expr> = RHashMap::new();
         for term in &terms {
@@ -833,9 +835,7 @@ fn mk_round(inst_sets: &InstSets, cex: &CounterExample, problem: &EprBvProblem) 
                 values.push(v);
             }
         }
-        let covers = info
-            .to_sort_info()
-            .elements()
+        let covers = elements
             .iter()
             .all(|e| inv.contains_key(&pbv_key(&eval(cls.sort(), e))));
         if covers {
@@ -881,11 +881,7 @@ fn mk_round(inst_sets: &InstSets, cex: &CounterExample, problem: &EprBvProblem) 
             .iter()
             .find(|v| !avoid.contains(&pbv_key(v)))
             .cloned()
-            .or_else(|| round_cls.values.first().cloned())
-            .unwrap_or_else(|| {
-                crate::sym::sym_m::lean_panic("Error: index out of bounds");
-                <PackedBitVec as lean_types::derive::Inhabited>::default_value()
-            });
+            .unwrap_or_else(|| crate::data::panic::elem(&round_cls.values, 0, no_value));
         round.insert(
             root,
             RoundClass {
