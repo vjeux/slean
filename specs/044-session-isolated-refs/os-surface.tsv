@@ -267,8 +267,8 @@ engines/slean-rt-core/src/uv/stream.rs	accept_from	libc::accept	process	a socket
 engines/slean-rt-core/src/uv/stream.rs	accept_from	libc::accept4	process	a socket or pipe the run holds (its own descriptor): no state of the process's
 engines/slean-rt-core/src/uv/stream.rs	accept_from	libc::close	process	a socket or pipe the run holds (its own descriptor): no state of the process's
 engines/slean-rt-core/src/uv/stream.rs	do_read	libc::read	process	a socket or pipe the run holds (its own descriptor): no state of the process's
-engines/slean-rt-core/src/uv/stream.rs	do_write	libc::write	process	a socket or pipe the run holds (its own descriptor): no state of the process's
-engines/slean-rt-core/src/uv/stream.rs	do_write	libc::writev	process	a socket or pipe the run holds (its own descriptor): no state of the process's
+engines/slean-rt-core/src/uv/stream.rs	give	libc::write	process	a socket or pipe the run holds (its own descriptor): no state of the process's
+engines/slean-rt-core/src/uv/stream.rs	give	libc::writev	process	a socket or pipe the run holds (its own descriptor): no state of the process's
 engines/slean-rt-core/src/uv/stream.rs	is_readable	libc::poll	process	a socket or pipe the run holds (its own descriptor): no state of the process's
 engines/slean-rt-core/src/uv/stream.rs	new_socket_fd	libc::close	process	a socket or pipe the run holds (its own descriptor): no state of the process's
 engines/slean-rt-core/src/uv/stream.rs	new_socket_fd	libc::socket	process	a socket or pipe the run holds (its own descriptor): no state of the process's

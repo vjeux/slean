@@ -490,6 +490,247 @@ fn reads_in_sync_tasks_do_not_fill_the_stack() {
     }
 }
 
+/// A socket that several threads use.
+#[derive(Clone, Copy)]
+struct Shared(*mut lean_object);
+// SAFETY: a socket that is marked as shared by threads, and that the test keeps while they use it.
+unsafe impl Send for Shared {}
+
+/// spec 010 FR99: four threads send on one socket at once, 1,200 messages of up to 200,000 bytes: each arrives whole, and those of
+/// one thread in order; and what they sent is there before the end that `shutdown` sends.
+#[test]
+fn what_several_threads_send_arrives_whole_and_in_order() {
+    use slean_rt_core::uv::tcp::*;
+    const THREADS: u8 = 4;
+    const EACH: u32 = 300;
+    init();
+    // SAFETY: the entries' Lean signatures: borrowed sockets, owned data and results.
+    unsafe {
+        let [client, peer] = connected_sockets();
+        lean_mark_mt(client);
+        let socket = Shared(client);
+        let send = move |of: u8| {
+            let socket = socket;
+            let mut dice = slean_base::random::Random::new(u64::from(of));
+            for n in 0..EACH {
+                let len = [10, 300, 20_000, 200_000][dice.below(4)] + dice.below(100);
+                let mut message = vec![of; 9 + len];
+                message[..4].copy_from_slice(&(len as u32).to_le_bytes());
+                message[5..9].copy_from_slice(&n.to_le_bytes());
+                let sent = value(lean_uv_tcp_send(socket.0, chunks(&message)));
+                if n % 7 == 0 {
+                    assert_eq!(lean_ptr_tag(promised(sent)), 1, "sent");
+                }
+                lean_dec(sent);
+            }
+        };
+        let threads: Vec<_> = (0..THREADS)
+            .map(|of| slean_base::thread::spawn(move || send(of)))
+            .collect();
+        let ends = slean_base::thread::spawn(move || {
+            let socket = socket;
+            threads.into_iter().for_each(|t| t.join().unwrap());
+            let shut = value(lean_uv_tcp_shutdown(socket.0));
+            assert_eq!(lean_ptr_tag(promised(shut)), 1, "shut down");
+            lean_dec(shut);
+        });
+        let (mut came, mut next) = (Vec::new(), [0u32; THREADS as usize]);
+        loop {
+            let got = value(lean_uv_tcp_recv(peer, 1 << 20));
+            let bytes = received(promised(got));
+            lean_dec(got);
+            let Some(bytes) = bytes else {
+                break;
+            };
+            came.extend(bytes);
+            let mut at = 0;
+            while came.len() - at >= 9 {
+                let number =
+                    |i: usize| u32::from_le_bytes(came[at + i..at + i + 4].try_into().unwrap());
+                let (len, of, n) = (number(0) as usize, came[at + 4], number(5));
+                if came.len() - at < 9 + len {
+                    break;
+                }
+                assert!(came[at + 9..at + 9 + len].iter().all(|&b| b == of));
+                assert_eq!(n, next[of as usize], "of thread {of}");
+                next[of as usize] += 1;
+                at += 9 + len;
+            }
+            came.drain(..at);
+        }
+        ends.join().unwrap();
+        assert_eq!((next, came.len()), ([EACH; THREADS as usize], 0));
+        for o in [client, peer] {
+            lean_dec(o);
+        }
+    }
+}
+
+/// spec 010 FR99: a socket is closed (v4.37's `close`) while another thread sends on it: that one hears that it's closed, and not a byte
+/// goes to the next file that gets the socket's number.
+#[cfg(unix)]
+#[test]
+fn a_socket_is_not_closed_in_the_middle_of_a_write() {
+    use slean_rt_core::uv::tcp::*;
+    init();
+    for round in 0..500 {
+        // SAFETY: as above; the descriptors are this test's own.
+        unsafe {
+            let [client, peer] = connected_sockets();
+            lean_mark_mt(client);
+            let socket = Shared(client);
+            let sends = slean_base::thread::spawn(move || {
+                let socket = socket;
+                loop {
+                    let sent = lean_uv_tcp_send(socket.0, chunks(&[7; 100]));
+                    let open = lean_io_result_is_ok(sent);
+                    lean_dec(sent);
+                    if !open {
+                        return;
+                    }
+                }
+            });
+            for _ in 0..round * 20 {
+                core::hint::spin_loop();
+            }
+            lean_dec(close(client));
+            let mut pair = [-1; 2];
+            assert_eq!(
+                libc::socketpair(libc::AF_UNIX, libc::SOCK_STREAM, 0, pair.as_mut_ptr()),
+                0
+            );
+            sends.join().unwrap();
+            let mut b = 0u8;
+            let n = libc::recv(pair[1], (&raw mut b).cast(), 1, libc::MSG_DONTWAIT);
+            assert_eq!(n, -1, "round {round}: a byte that was meant for the socket");
+            pair.iter().for_each(|&fd| assert_eq!(libc::close(fd), 0));
+            for o in [client, peer] {
+                lean_dec(o);
+            }
+        }
+    }
+}
+
+/// spec 010 FR99: a `sync` task that waits for a timer, which the loop's thread runs with its lock held, closes a socket while another
+/// thread sends on it: that one closes the descriptor when it's back, and the loop's thread waits for nobody.
+#[test]
+fn the_loop_s_thread_closes_a_socket_while_another_one_sends() {
+    use core::sync::atomic::{AtomicPtr, AtomicUsize, Ordering};
+    use slean_rt_core::uv::{tcp::*, timer::*};
+    static SOCKET: AtomicPtr<lean_object> = AtomicPtr::new(core::ptr::null_mut());
+    static CLOSED: AtomicUsize = AtomicUsize::new(0);
+    extern "C" fn closes(timer: *mut lean_object) -> *mut lean_object {
+        // SAFETY: an owned value, and the socket that the test keeps.
+        unsafe {
+            lean_dec(timer);
+            lean_dec(close(SOCKET.load(Ordering::Acquire)));
+        }
+        CLOSED.fetch_add(1, Ordering::AcqRel);
+        lean_box(0)
+    }
+    init();
+    for round in 0..50 {
+        // SAFETY: as above.
+        unsafe {
+            let [client, peer] = connected_sockets();
+            for o in [client, peer] {
+                lean_mark_mt(o);
+            }
+            SOCKET.store(client, Ordering::Release);
+            let timer = value(lean_uv_timer_mk(2, 0));
+            let ends = value(lean_uv_timer_next(timer));
+            let ended = slean_rt_core::task::lean_io_promise_result_opt(ends);
+            let closes = lean_alloc_closure(closes as *mut core::ffi::c_void, 1, 0);
+            let task = slean_rt_core::task::lean_task_map_core(closes, ended, 0, true, false);
+            let (client, peer) = (Shared(client), Shared(peer));
+            let sends = slean_base::thread::spawn(move || {
+                let client = client;
+                loop {
+                    let sent = lean_uv_tcp_send(client.0, chunks(&[7; 20_000]));
+                    let open = lean_io_result_is_ok(sent);
+                    lean_dec(sent);
+                    if !open {
+                        return;
+                    }
+                }
+            });
+            let reads = slean_base::thread::spawn(move || {
+                let peer = peer;
+                loop {
+                    let got = value(lean_uv_tcp_recv(peer.0, 1 << 20));
+                    let more = received(promised(got)).is_some();
+                    lean_dec(got);
+                    if !more {
+                        return;
+                    }
+                }
+            });
+            let since = std::time::Instant::now();
+            while CLOSED.load(Ordering::Acquire) <= round {
+                assert!(since.elapsed().as_secs() < 20, "round {round}: it hangs");
+                std::thread::sleep(std::time::Duration::from_millis(1));
+            }
+            sends.join().unwrap();
+            // (which hears of the end once the descriptor is closed)
+            reads.join().unwrap();
+            for o in [task, ends, timer, client.0, peer.0] {
+                lean_dec(o);
+            }
+        }
+    }
+}
+
+/// spec 010 FR99: a socket whose connection was refused is connected once more, which is refused too, while another thread sends on it.
+#[test]
+fn a_connection_is_refused_while_another_thread_sends() {
+    use slean_rt_core::uv::tcp::*;
+    init();
+    let port = std::net::TcpListener::bind("127.0.0.1:0")
+        .unwrap()
+        .local_addr()
+        .unwrap()
+        .port();
+    for _ in 0..200 {
+        // SAFETY: as above.
+        unsafe {
+            let socket = value(lean_uv_tcp_new());
+            lean_mark_mt(socket);
+            let there = loopback(port);
+            let refused = value(lean_uv_tcp_connect(socket, there));
+            assert_eq!(lean_ptr_tag(promised(refused)), 0, "refused");
+            lean_dec(refused);
+            let shared = Shared(socket);
+            let sends = slean_base::thread::spawn(move || {
+                let shared = shared;
+                for _ in 0..20 {
+                    let sent = lean_uv_tcp_send(shared.0, chunks(&[7; 100]));
+                    if lean_io_result_is_ok(sent) {
+                        let sent = value(sent);
+                        promised(sent);
+                        lean_dec(sent);
+                    } else {
+                        lean_dec(sent);
+                    }
+                }
+            });
+            for _ in 0..5 {
+                let again = lean_uv_tcp_connect(socket, there);
+                if lean_io_result_is_ok(again) {
+                    let again = value(again);
+                    promised(again);
+                    lean_dec(again);
+                } else {
+                    lean_dec(again);
+                }
+            }
+            sends.join().unwrap();
+            for o in [socket, there] {
+                lean_dec(o);
+            }
+        }
+    }
+}
+
 /// spec 003 FR19: `Std.Internal.UV.UDP.Socket`'s entries over the frame: a datagram sent from one
 /// loopback socket to another's name is received with its sender's address; the options are set.
 #[test]

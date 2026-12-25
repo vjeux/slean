@@ -279,80 +279,245 @@ theorem bug_one_number_for_as_long_as_it_is_watched :
 end Asks
 
 /-!
-## What can be done at once is done by whoever asks for it (spec 010 FR98)
+## What can be done at once is done by whoever asks for it (spec 010 FR98, FR99)
 
-A read of what is there already, and a write that the system takes, are done by the thread that asks for them, before it gives the
-loop's lock back (`read_start`, `write` in stream.rs, where `at_once` says so); all others by the loop's thread, as before. What
-the program sees then is what it sees where the loop's thread is quick: that one takes the lock whenever it's free, also
-between a call's giving it back and its return to the program. So no order of answers is new, however many reads and writes
-a program has on a socket (`nothing_new`). What is asked for on the loop's own thread stays with it: there it can't be that
-quick.
+A read of what is there already, and a write that the system takes, are done by the thread that asks for them, before the call
+returns (`read_start`, `write` in stream.rs, where `at_once` says so); all others by the loop's thread, as before. What the program
+sees then is what it sees where the loop's thread is quick: that one takes the lock whenever it's free, also between a call's
+giving it back and its return to the program. So no order of answers is new, whatever a program has going on a socket
+(`nothing_new`). What is asked for on the loop's own thread stays with it: there it can't be that quick.
+
+A write goes to the system without the loop's lock (FR99, `write`). Meanwhile the handle says so (`ev::IN_USE`), and whatever
+others do, that write stays the first of the queue, unfinished, and the descriptor open (`what_is_out_stays`). Nobody waits for it:
+- what others send waits behind it (`write`, `stream_io`);
+- if a connection that was asked for fails, what is queued is cancelled, and so is this one if the system hasn't taken it when
+  it's back (`flush_write_queue`, `wrote`);
+- whoever closes the socket leaves the descriptor to the one that writes, which closes it then (`Loop::close`, `is_back`).
 
 | here | in the code |
 |---|---|
 | `there` | how often a read finds something: bytes, their end or an error |
-| `room` | whether the system takes a write whole, or refuses it |
-| `reader` | the read or the `waitReadable` that waits (`TcpObj::promise_read`): one at most, the next is refused with `EALREADY` |
-| `writers` | the writes in order (`write_queue`), those too that are written and wait to be called back (`write_completed`) |
+| `reader` | the read or the `waitReadable` that waits (`TcpObj::promise_read`): one at most |
+| `writers` | the writes in order (`write_queue`), with what became of those that wait to be called back (`write_completed`): whether the system took all of it |
+| `connecting` | `Tcp::connect_req` |
+| `closed` | `close` was called (`TcpObj::closed`) |
+| `out` | the write that is with the system, and whether it was cancelled meanwhile (`WriteReq::error`) |
+| `fd` | the descriptor is open |
 | `log` | what the program sees, in order. If it asks whether `i` has finished, the answer is whether `done i` is in it |
+
+Not here: `shutdown`, which waits until the queue is empty, and a socket that nobody has connected yet.
 -/
 
+inductive Op where
+  | read | write | connect
+
 inductive Event where
-  | asked (i : Nat) | refused (i : Nat) | cancelled (i : Nat) | done (i : Nat)
+  | asked (i : Nat) | refused (op : Op) (i : Nat) | done (i : Nat) (well : Bool) | closed
+
+/-- A write, and what became of it. -/
+abbrev Write := Nat × Option Bool
 
 structure Socket where
   there : Nat := 0
-  room : Bool := true
   reader : Option Nat := none
-  writers : List Nat := []
+  writers : List Write := []
+  connecting : Option Nat := none
+  closed : Bool := false
   log : List Event := []
 
-/-- How it goes where the loop's thread does all of it. -/
+/-- What is asked for is refused at once: once the socket is closed, and a second read or connection while one waits. -/
+def Refuses (s : Socket) : Op → Prop
+  | .read => s.closed = true ∨ s.reader ≠ none
+  | .write => s.closed = true
+  | .connect => s.closed = true ∨ s.connecting ≠ none
+
+/-- Whatever isn't finished is cancelled. -/
+def cancelled (w : Write) : Write := (w.1, some (w.2.getD false))
+
+/-- How it goes where the loop's thread does all of it, as in Lean's runtime. -/
 inductive ByTheLoop : Socket → Socket → Prop where
   | comes {s} : ByTheLoop s { s with there := s.there + 1 }
-  | changes {s} (room : Bool) : ByTheLoop s { s with room }
-  | read {s} (i : Nat) (h : s.reader = none) : ByTheLoop s { s with reader := some i, log := s.log ++ [.asked i] }
-  | refused {s} (i : Nat) (h : s.reader ≠ none) : ByTheLoop s { s with log := s.log ++ [.refused i] }
-  | cancel {s} {i : Nat} (h : s.reader = some i) : ByTheLoop s { s with reader := none, log := s.log ++ [.cancelled i] }
-  | write {s} (i : Nat) : ByTheLoop s { s with writers := s.writers ++ [i], log := s.log ++ [.asked i] }
+  | refuses {s} (op : Op) (i : Nat) (h : Refuses s op) : ByTheLoop s { s with log := s.log ++ [.refused op i] }
+  | read {s} (i : Nat) (o : s.closed = false) (h : s.reader = none) :
+      ByTheLoop s { s with reader := some i, log := s.log ++ [.asked i] }
   | reads {s} {i : Nat} (h : s.reader = some i) (t : 0 < s.there) :
-      ByTheLoop s { s with reader := none, there := s.there - 1, log := s.log ++ [.done i] }
-  | writes {s} {i : Nat} {w : List Nat} (h : s.writers = i :: w) (r : s.room = true) :
-      ByTheLoop s { s with writers := w, log := s.log ++ [.done i] }
+      ByTheLoop s { s with reader := none, there := s.there - 1, log := s.log ++ [.done i true] }
+  | cancel {s} {i : Nat} (h : s.reader = some i) :
+      ByTheLoop s { s with reader := none, log := s.log ++ [.done i false] }
+  | write {s} (i : Nat) (o : s.closed = false) :
+      ByTheLoop s { s with writers := s.writers ++ [(i, none)], log := s.log ++ [.asked i] }
+  -- the system takes the first one that isn't finished, or refuses it; the first one that is finished is called back
+  | takes {s} {i : Nat} {p q : List Write} (well : Bool) (o : s.closed = false) (c : s.connecting = none)
+      (h : s.writers = p ++ (i, none) :: q) (f : ∀ w, w ∈ p → w.2 ≠ none) :
+      ByTheLoop s { s with writers := p ++ (i, some well) :: q }
+  | tells {s} {i : Nat} {well : Bool} {q : List Write} (h : s.writers = (i, some well) :: q) :
+      ByTheLoop s { s with writers := q, log := s.log ++ [.done i well] }
+  | connect {s} (i : Nat) (o : s.closed = false) (h : s.connecting = none) :
+      ByTheLoop s { s with connecting := some i, log := s.log ++ [.asked i] }
+  | connected {s} {i : Nat} (h : s.connecting = some i) :
+      ByTheLoop s { s with connecting := none, log := s.log ++ [.done i true] }
+  | connectFails {s} {i : Nat} (h : s.connecting = some i) :
+      ByTheLoop s { s with connecting := none, writers := s.writers.map cancelled, log := s.log ++ [.done i false] }
+  -- `close`, which cancels the read, and the loop's closing phase, which cancels the writes
+  | close {s} (o : s.closed = false) :
+      ByTheLoop s { s with closed := true, reader := none, log := s.log ++ .closed :: (s.reader.map (.done · false)).toList }
+  | destroys {s} (o : s.closed = true) : ByTheLoop s { s with writers := s.writers.map cancelled }
 
-/-- How it goes now: so, or whoever asks does it in the same step. -/
-inductive Now : Socket → Socket → Prop where
-  | loop {s s'} (h : ByTheLoop s s') : Now s s'
-  | readAtOnce {s} (i : Nat) (h : s.reader = none) (t : 0 < s.there) :
-      Now s { s with there := s.there - 1, log := s.log ++ [.asked i] ++ [.done i] }
-  | writeAtOnce {s} (i : Nat) (h : s.writers = []) (r : s.room = true) :
-      Now s { s with log := s.log ++ [.asked i] ++ [.done i] }
+structure Here extends Socket where
+  out : Option (Nat × Bool) := none
+  fd : Bool := true
+
+/-- How it goes now. -/
+inductive Now : Here → Here → Prop where
+  -- nobody writes without the lock: as before, or whoever asks does it in the same step, or gives a write to the system
+  | loop {s s' : Socket} {fd : Bool} (h : ByTheLoop s s') : Now ⟨s, none, fd⟩ ⟨s', none, fd && !s'.closed⟩
+  | goesOut {s : Socket} {fd : Bool} (i : Nat) (o : s.closed = false) (c : s.connecting = none) (h : s.writers = []) :
+      Now ⟨s, none, fd⟩ ⟨{ s with writers := [(i, none)], log := s.log ++ [.asked i] }, some (i, false), fd⟩
+  | readAtOnce {h : Here} (i : Nat) (o : h.closed = false) (r : h.reader = none) (t : 0 < h.there) :
+      Now h { h with there := h.there - 1, log := h.log ++ [.asked i] ++ [.done i true] }
+  -- somebody does: the others do what they did before, but for what follows
+  | meanwhile {s s' : Socket} {fd : Bool} {out : Nat × Bool} (h : ByTheLoop s s') (w : s'.writers.head? = s.writers.head?) :
+      Now ⟨s, some out, fd⟩ ⟨s', some out, fd⟩
+  | connectFails {s : Socket} {fd c : Bool} {i j : Nat} {q : List Write} (h : s.connecting = some j)
+      (w : s.writers = (i, none) :: q) :
+      Now ⟨s, some (i, c), fd⟩
+        ⟨{ s with connecting := none, writers := (i, none) :: q.map cancelled, log := s.log ++ [.done j false] },
+          some (i, true), fd⟩
+  -- it's back: the system took all of it or refused it, or not all, which goes on in the queue unless it was cancelled
+  | isBack {s : Socket} {fd c : Bool} {i : Nat} {q : List Write} (well : Option Bool) (w : s.writers = (i, none) :: q) :
+      Now ⟨s, some (i, c), fd⟩
+        ⟨{ s with writers := (i, well.or (if c then some false else none)) :: q }, none, fd && !s.closed⟩
 
 /-- What can come of `s`, by steps of `r`. -/
-inductive Comes (r : Socket → Socket → Prop) (s : Socket) : Socket → Prop where
+inductive Comes {α : Type} (r : α → α → Prop) (s : α) : α → Prop where
   | none : Comes r s s
   | step {t u} (h : Comes r s t) (st : r t u) : Comes r s u
 
-/-- **Theorem.** Whatever can come of a socket now, with all that the program has seen by then and in this order, could come of it
-where the loop's thread did all of it. -/
-theorem nothing_new {s s' : Socket} (h : Comes Now s s') : Comes ByTheLoop s s' := by
-  induction h with
-  | none => exact .none
-  | @step t _ _ st ih =>
+/-- `s`, with `r` for what became of its first write. -/
+def first (s : Socket) (r : Option Bool) : Socket :=
+  { s with writers := match s.writers with
+      | [] => []
+      | (i, _) :: q => (i, r) :: q }
+
+/-- What others do meanwhile they can do as well if the write that is out is finished already. -/
+theorem ByTheLoop.meanwhile {s s' : Socket} (h : ByTheLoop s s') {i : Nat} {q : List Write} (w : s.writers = (i, none) :: q)
+    (w' : s'.writers.head? = s.writers.head?) (r : Option Bool) : ByTheLoop (first s r) (first s' r) := by
+  cases h with
+  | comes => exact .comes
+  | refuses op i h => exact .refuses op i (by cases op <;> exact h)
+  | read i o h => exact .read i o h
+  | reads h t => exact .reads (s := first s r) h t
+  | cancel h => exact .cancel (s := first s r) h
+  | write j o =>
+    have := ByTheLoop.write (s := first s r) j o
+    simpa [first, w] using this
+  | @takes j p q' well o c h f =>
+    cases p with
+    | nil => simp [h] at w'
+    | cons x p =>
+      rw [w] at h
+      simp only [List.cons_append, List.cons.injEq] at h
+      exact absurd (h.1 ▸ rfl) (f x (.head _))
+  | tells h => simp [w] at h
+  | connect j o h => exact .connect j o h
+  | connected h => exact .connected (s := first s r) h
+  | connectFails h => simp [w, cancelled] at w'
+  | close o => exact .close (s := first s r) o
+  | destroys o => simp [w, cancelled] at w'
+
+/-- What holds: a write that is out is the first of the queue, unfinished, and the descriptor is open; and whatever becomes of that
+write, the program's log is one that it could have where the loop's thread does all of it. -/
+def Holds (h : Here) : Prop :=
+  match h.out with
+  | none => Comes ByTheLoop {} h.toSocket ∧ h.fd = !h.closed
+  | some (i, c) => h.fd = true ∧ (∃ q, h.writers = (i, none) :: q) ∧
+      ∀ r, (r = none → c = false) → Comes ByTheLoop {} (first h.toSocket r)
+
+theorem ByTheLoop.stays_closed {s s' : Socket} (h : ByTheLoop s s') (c : s.closed = true) : s'.closed = true := by
+  cases h with
+  | close => rfl
+  | _ => exact c
+
+theorem holds {h : Here} (r : Comes Now {} h) : Holds h := by
+  induction r with
+  | none => exact ⟨.none, rfl⟩
+  | @step g _ _ st ih =>
     cases st with
-    | loop h => exact ih.step h
-    | readAtOnce i h n =>
-      have r := (ih.step (.read i h)).step (.reads rfl n)
-      simpa [← h] using r
-    | writeAtOnce i h r =>
-      have w := (ih.step (.write i)).step (.writes (i := i) (w := []) (by simp [h]) r)
-      simpa [← h] using w
+    | @loop s s' fd h =>
+      obtain ⟨k, f⟩ := ih
+      refine ⟨k.step h, ?_⟩
+      have c := h.stays_closed
+      simp only at f
+      cases e : s.closed <;> cases e' : s'.closed <;> simp_all
+    | @goesOut s fd i o c w =>
+      obtain ⟨k, f⟩ := ih
+      have k := k.step (.write i o)
+      simp only [w, List.nil_append] at k
+      refine ⟨by simpa [o] using f, ⟨[], rfl⟩, fun r _ => ?_⟩
+      cases r with
+      | none => exact k
+      | some well => exact k.step (.takes (p := []) well o c rfl (by simp))
+    | readAtOnce i o r t =>
+      have on {s : Socket} (k : Comes ByTheLoop {} s) (o : s.closed = false) (r : s.reader = none) (t : 0 < s.there) :
+          Comes ByTheLoop {} { s with there := s.there - 1, log := s.log ++ [.asked i] ++ [.done i true] } := by
+        have k := (k.step (.read i o r)).step (.reads rfl t)
+        simpa [← r] using k
+      obtain ⟨s, out, fd⟩ := g
+      cases out with
+      | none => exact ⟨on ih.1 o r t, ih.2⟩
+      | some out => exact ⟨ih.1, ih.2.1, fun x l => on (ih.2.2 x l) o r t⟩
+    | @meanwhile s s' fd out h w =>
+      obtain ⟨f, ⟨q, e⟩, k⟩ := ih
+      refine ⟨f, ?_, fun r l => (k r l).step (h.meanwhile e w r)⟩
+      have e : s.writers = _ := e
+      show ∃ q, s'.writers = _
+      cases e' : s'.writers with
+      | nil => simp [e, e'] at w
+      | cons x q' => simp only [e, e', List.head?_cons, Option.some.injEq] at w; exact ⟨q', by rw [w]⟩
+    | @connectFails s fd c i j q h w =>
+      obtain ⟨f, _, k⟩ := ih
+      refine ⟨f, ⟨_, rfl⟩, fun r l => ?_⟩
+      cases r with
+      | none => simp at l
+      | some well =>
+        have k := (k (some well) (by simp)).step (.connectFails (s := first s _) h)
+        simpa [first, w, cancelled] using k
+    | @isBack s fd c i q well w =>
+      obtain ⟨f, _, k⟩ := ih
+      have k := k (well.or (if c then some false else none)) (by cases well <;> cases c <;> simp)
+      simp only at f
+      exact ⟨by simpa [first, w] using k, by simp [f]⟩
+
+/-- **Theorem.** Whatever a program sees of a socket now, in this order, it could see where the loop's thread does all of it. -/
+theorem nothing_new {h : Here} (r : Comes Now {} h) : ∃ s, Comes ByTheLoop {} s ∧ s.log = h.log := by
+  have i := holds r
+  unfold Holds at i
+  split at i
+  · exact ⟨_, i.1, rfl⟩
+  · exact ⟨_, i.2.2 (some false) (by simp), rfl⟩
+
+/-- **Theorem.** While a write is with the system, its request is the first of the queue, unfinished, so that nobody calls it back
+and frees it, and the descriptor is open. -/
+theorem what_is_out_stays {h : Here} (r : Comes Now {} h) {i : Nat} {c : Bool} (o : h.out = some (i, c)) :
+    h.fd = true ∧ h.writers.head? = some (i, none) := by
+  have k := holds r
+  unfold Holds at k; rw [o] at k
+  obtain ⟨f, ⟨q, w⟩, _⟩ := k
+  exact ⟨f, by simp [w]⟩
+
+/-- **Theorem.** The descriptor of a socket that was closed doesn't stay open once nobody writes to it. -/
+theorem closed_in_the_end {h : Here} (r : Comes Now {} h) (c : h.closed = true) (o : h.out = none) : h.fd = false := by
+  have k := holds r
+  unfold Holds at k; rw [o] at k
+  simp [k.2, c]
 
 #print axioms comes_in_time
 #print axioms late_by_no_more
 #print axioms Asks.told_to_who_had_asked
 #print axioms Asks.found_and_told
 #print axioms nothing_new
+#print axioms what_is_out_stays
+#print axioms closed_in_the_end
 #print axioms bug_nobody_wakes_the_loop
 #print axioms bug_the_clock_was_asked_before
 #print axioms Asks.bug_one_number_for_as_long_as_it_is_watched

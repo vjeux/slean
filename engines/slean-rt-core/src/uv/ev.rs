@@ -17,6 +17,9 @@ pub const ACTIVE: u32 = 1;
 pub const REF: u32 = 2;
 pub const CLOSING: u32 = 4;
 pub const CLOSED: u32 = 8;
+/// A thread uses the handle's descriptor without the event-loop lock ([`super::stream::write`]). Who closes the handle meanwhile
+/// leaves the descriptor and the last part of closing to that one ([`Loop::close`]).
+pub const IN_USE: u32 = 16;
 
 // The events of an IO watcher (libuv's `POLLIN`, ...): epoll's bits on Linux, the same values
 // on Darwin (kqueue) and Windows (`WSAPoll`).
@@ -119,11 +122,6 @@ impl IoWatcher {
         let bits = [POLLIN, POLLOUT].into_iter().zip(self.asked);
         let bits = bits.filter(|&(bit, asked)| self.events & bit != 0 && after(asked));
         bits.fold(0, |bits, (bit, _)| bits | bit)
-    }
-
-    /// Whether its callback runs in the next pending phase ([`Loop::io_feed`]).
-    pub fn is_pending(&self) -> bool {
-        self.pending
     }
 }
 
@@ -457,7 +455,9 @@ impl Loop {
             (*h).flags |= CLOSING;
             (*h).close_cb = cb;
             close_kind(self);
-            self.make_close_pending(h);
+            if (*h).flags & IN_USE == 0 {
+                self.make_close_pending(h);
+            }
         }
     }
 
@@ -792,17 +792,6 @@ impl Loop {
         }
     }
 
-    /// Takes back [`Loop::io_feed`].
-    ///
-    /// # Safety
-    /// `w` is a live watcher.
-    pub unsafe fn io_unfeed(&mut self, w: *mut IoWatcher) {
-        // SAFETY: the function's contract.
-        if core::mem::take(unsafe { &mut (*w).pending }) {
-            self.pending.retain(|&p| p != w);
-        }
-    }
-
     /// `uv__io_close`: stops watching `w` entirely (before its fd is closed).
     ///
     /// # Safety
@@ -814,7 +803,10 @@ impl Loop {
             }
             (*w).events = 0;
             self.io_update(w);
-            self.io_unfeed(w);
+            if (*w).pending {
+                (*w).pending = false;
+                self.pending.retain(|&p| p != w);
+            }
         }
     }
 
