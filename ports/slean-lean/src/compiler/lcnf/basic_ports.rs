@@ -49,7 +49,7 @@ pub mod entries {
         )
     }
 
-    fn default_let_value(pu: Purity) -> LetValue {
+    pub fn default_let_value(pu: Purity) -> LetValue {
         inhabited(crate::compiler::lcnf::basic_ports::derived::lean_compiler_lcnf_inst_inhabited_let_value(
             pu as u8,
         ))
@@ -63,7 +63,7 @@ pub mod entries {
         )
     }
 
-    fn default_alt(pu: Purity) -> Alt {
+    pub fn default_alt(pu: Purity) -> Alt {
         inhabited(
             crate::compiler::lcnf::basic_ports::derived::lean_compiler_lcnf_inst_inhabited_alt(
                 pu as u8,
