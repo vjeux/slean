@@ -33,6 +33,11 @@ fn low(body: &str) -> String {
     format!("module\n{ANSWER}public def f (n : Nat) : Nat := {body}\n")
 }
 
+/// `f`, whose code is `body`, alone in a module.
+fn pure(body: &str) -> String {
+    format!("module\npublic def f (n : Nat) : Nat := {body}\n")
+}
+
 /// (`lean` doesn't look for what a plugin of the lakefile's is linked with, nor does stock Lean: it's named before it)
 const PLUGIN: &str = " where\n  dynlibs := #[own]\n  plugins := #[`@/Low:shared]";
 const MID: &str = "module\npublic import Low\npublic def g (n : Nat) : Nat := f n\n";
@@ -127,6 +132,18 @@ fn cases() -> Vec<Case> {
             two("  moreLinkArgs := #[\"-lm\"]\n"),
             of_two("n + 1"),
             edit_lean(),
+        ),
+        // (slean loads both in memory: the trace has the modules of each)
+        case(
+            "Lean code in a library below, no C code anywhere",
+            "lean_lib Low\nlean_lib Mid where\n  precompileModules := true\nlean_lib Proved\n"
+                .into(),
+            vec![
+                ("Low.lean", pure("n + 1")),
+                ("Mid.lean", MID.into()),
+                ("Proved.lean", proved("Mid", "g")),
+            ],
+            ("Low.lean", pure("n + 2")),
         ),
         case(
             "C code of a library below",
