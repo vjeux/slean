@@ -18,7 +18,7 @@ pub const USAGE: &str =
     "  lsp-replay [--slean BIN] [--root DIR] [--lean-path PATH] [--edits N] [--seed S]
                [--same-proof K] [--kinds K,K...] [--timeout SECS] [--arg ARG]... [--env K=V]...
                [--compare] [--hovers] [--messages] [--names] [--reference BIN] [--versions]
-               [--rapid MS] [--maps]
+               [--rapid MS] [--pause MS] [--maps]
                [--out FILE] <file or dir>...
       Editing sessions through the language server (spec 031 FR98, B4): each file is copied
       into a scratch tree at its path relative to --root, opened in `BIN --server` (no Lake:
@@ -47,6 +47,8 @@ pub const USAGE: &str =
       change what their process keeps (a global reference) says `-- lsp-edits: after the same
       edits`: with --reference, its versions are compared with those of a server given all of them,
       not a fresh one each, and without it not at all.
+      With --pause MS, each version is sent MS milliseconds after the one before was processed, as
+      somebody who types and pauses (spec 010 FR18: what a worker gives back between edits).
       With --rapid MS, after the initial didOpen finishes processing, intermediate didChange
       versions are sent MS milliseconds apart without waiting for `$/lean/fileProgress` done
       (exercising overlapping edits, cancellations, fast-report races and FR12 splices); only the
@@ -1027,6 +1029,7 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
             "out",
             "reference",
             "rapid",
+            "pause",
         ],
     )?;
     args.check(&[
@@ -1043,6 +1046,7 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
         "out",
         "reference",
         "rapid",
+        "pause",
         "compare",
         "hovers",
         "messages",
@@ -1078,6 +1082,12 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
     let messages = names || args.has("messages");
     let compare = hovers || messages || args.has("compare") || args.has("reference");
     let maps = args.has("maps");
+    let pause: Option<Duration> = match args.value("pause") {
+        Some(v) => Some(Duration::from_millis(
+            v.parse::<u64>().map_err(|_| format!("--pause: {v}"))?,
+        )),
+        None => None,
+    };
     let rapid: Option<Duration> = match args.value("rapid") {
         Some(v) => Some(Duration::from_millis(
             v.parse::<u64>().map_err(|_| format!("--rapid: {v}"))?,
@@ -1209,6 +1219,10 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
                 true => lsp.shown((&uri, version, text), names, timeout)?,
                 false => Shown::new(),
             };
+            if let Some(pause) = pause {
+                lsp.drain_for(pause)
+                    .map_err(|e| format!("{} version {k} ({desc}): {e}", rel.display()))?;
+            }
             session_versions.push((
                 k,
                 *kind,
@@ -1417,11 +1431,14 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
     for v in &versions {
         by_kind.entry(v.kind).or_default().push(v);
     }
-    println!("| edit | versions | processed ms (median) | max ms | hovers answered ms (median) |");
-    println!("|---|---|---|---|---|");
+    println!(
+        "| edit | versions | processed ms (median) | worst twentieth ms | max ms | hovers answered ms (median) |"
+    );
+    println!("|---|---|---|---|---|---|");
     for (kind, vs) in &by_kind {
         let ms: Vec<f64> = vs.iter().map(|v| v.ms).collect();
         let max = ms.iter().cloned().fold(0.0f64, f64::max);
+        let worst = worst_twentieth(ms.clone());
         let hov: Vec<f64> = vs.iter().filter_map(|v| v.hovers_ms).collect();
         let hov = if hov.is_empty() {
             "-".to_string()
@@ -1429,7 +1446,7 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
             fmt_ms(median(hov))
         };
         println!(
-            "| {kind} | {} | {} | {max:.0} | {hov} |",
+            "| {kind} | {} | {} | {worst:.0} | {max:.0} | {hov} |",
             vs.len(),
             fmt_ms(median(ms))
         );
@@ -1480,6 +1497,12 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
     } else {
         Ok(())
     }
+}
+
+/// The time that a twentieth of the versions take or more: the longest of all where there are fewer than twenty.
+fn worst_twentieth(mut ms: Vec<f64>) -> f64 {
+    ms.sort_by(f64::total_cmp);
+    ms.get(ms.len() * 19 / 20).copied().unwrap_or(0.0)
 }
 
 /// Under `--rapid`:
@@ -1723,6 +1746,17 @@ mod tests {
         assert_eq!(sorted(&a), sorted(&b));
         assert_ne!(sorted(&a), sorted(&json!([{"message": "x"}])));
         assert!(sorted(&Value::Null).is_empty());
+    }
+
+    /// spec 031 FR98: the time that a twentieth of the versions take or more, worked out by hand: the 39th and 40th of 40
+    /// are a twentieth, one of 20 is, and of fewer it's the longest.
+    #[test]
+    fn the_worst_twentieth_of_the_versions() {
+        let upto = |n: u32| (1..=n).rev().map(f64::from).collect::<Vec<_>>();
+        assert_eq!(worst_twentieth(upto(40)), 39.0);
+        assert_eq!(worst_twentieth(upto(20)), 20.0);
+        assert_eq!(worst_twentieth(upto(3)), 3.0);
+        assert_eq!(worst_twentieth(Vec::new()), 0.0);
     }
 
     /// spec 031 FR98, FR99, spec 043 FR12: `--rapid` warms up recording (`k <= 1` when `total >= 4`)
