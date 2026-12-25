@@ -1589,6 +1589,10 @@ fn script_key(
         } else {
             k.str("missing");
         }
+        // (both sides' copies of it have other lines than the file)
+        for m in crate::corpora::lean_tests::more_time(i) {
+            k.str(m.has).str(m.given);
+        }
     }
     Ok(k.finish().hex())
 }
@@ -1644,8 +1648,12 @@ pub const REFERENCE_TIME_FACTOR: f64 = 20.0;
 /// spec 040 FR61: slean's time limit for a test the reference ran in `reference_wall_s`: the
 /// test's own `limit`, but no more than 20 times the reference's time and no less than five
 /// minutes (Dec 15: a rare hang of a test stock Lean runs in 4 s held a whole run for
-/// the full 30 minutes).
-pub fn bounded_timeout(limit: Duration, reference_wall_s: f64) -> Duration {
+/// the full 30 minutes). A build with AddressSanitizer (`sanitizer`) gets all of `limit`: it needs 459 s for
+/// `elab_bench/verina.lean`, which slean's release has done in 7.9 s and stock Lean in 7.5.
+pub fn bounded_timeout(limit: Duration, reference_wall_s: f64, sanitizer: bool) -> Duration {
+    if sanitizer {
+        return limit;
+    }
     let scaled = Duration::from_secs_f64((reference_wall_s.max(0.0)) * REFERENCE_TIME_FACTOR);
     limit.min(scaled.max(MIN_TEST_TIMEOUT))
 }
@@ -1946,7 +1954,11 @@ fn check_script(
     let mut r = run_script(ctx, reference, item, t, src_tree)?;
     // spec 040 FR61: slean's run is bounded by the reference's time, not only by the test's.
     let ts = &ScriptTask {
-        timeout: bounded_timeout(t.timeout, r.usage.wall_s),
+        timeout: bounded_timeout(
+            t.timeout,
+            r.usage.wall_s,
+            ctx.slean.as_ref().is_some_and(|s| s.sanitizer),
+        ),
         ..t.clone()
     };
     let s = match slean_side {
@@ -2897,13 +2909,15 @@ mod tests {
     #[test]
     fn slean_time_is_bounded_by_the_references() {
         let limit = Duration::from_secs(1800);
-        assert_eq!(bounded_timeout(limit, 4.0), MIN_TEST_TIMEOUT);
-        assert_eq!(bounded_timeout(limit, 30.0), Duration::from_secs(600));
-        assert_eq!(bounded_timeout(limit, 200.0), limit);
-        assert_eq!(
-            bounded_timeout(Duration::from_secs(60), 1.0),
-            Duration::from_secs(60)
-        );
+        let release = |limit, reference_s| bounded_timeout(limit, reference_s, false);
+        assert_eq!(release(limit, 4.0), MIN_TEST_TIMEOUT);
+        assert_eq!(release(limit, 30.0), Duration::from_secs(600));
+        assert_eq!(release(limit, 200.0), limit);
+        let minute = Duration::from_secs(60);
+        assert_eq!(release(minute, 1.0), minute);
+        // (with AddressSanitizer, the test's own limit)
+        assert_eq!(bounded_timeout(limit, 4.0, true), limit);
+        assert_eq!(bounded_timeout(minute, 1.0, true), minute);
     }
 
     /// The files of a directory, each `<path>: <text>`, a link's as `-> <where>`.
