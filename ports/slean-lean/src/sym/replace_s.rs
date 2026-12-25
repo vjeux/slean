@@ -121,14 +121,17 @@ fn visit<B: ShareCommon>(
             update_lambda_s(b, e, d, bd)
         }
         ExprView::LetE {
-            r#type, value, body, ..
+            r#type,
+            value,
+            body,
+            ..
         } => {
             let t = visit_child(b, cache, r#type, offset, f)?;
             let v = visit_child(b, cache, value, offset, f)?;
             let bd = visit_child(b, cache, body, offset + 1, f)?;
             update_let_s(b, e, t, v, bd)
         }
-        _ => b.panic_default(
+        _ => crate::sym::alpha_share_builder::panic_expr(
             "PANIC at _private.Lean.Meta.Sym.ReplaceS.0.Lean.Meta.Sym.visit Lean.Meta.Sym.ReplaceS:35:67: unreachable code has been reached",
         ),
     }
@@ -319,14 +322,17 @@ fn visit_lean(
             update_lambda_s(b, e, d, bd)
         }
         ExprView::LetE {
-            r#type, value, body, ..
+            r#type,
+            value,
+            body,
+            ..
         } => {
             let t = visit_child_lean(b, cache, r#type, offset, f, ctx)?;
             let v = visit_child_lean(b, cache, value, offset, f, ctx)?;
             let bd = visit_child_lean(b, cache, body, &offset.add(&Nat::small(1)), f, ctx)?;
             update_let_s(b, e, t, v, bd)
         }
-        _ => b.panic_default(
+        _ => crate::sym::alpha_share_builder::panic_expr(
             "PANIC at _private.Lean.Meta.Sym.ReplaceS.0.Lean.Meta.Sym.visit Lean.Meta.Sym.ReplaceS:35:67: unreachable code has been reached",
         ),
     }
