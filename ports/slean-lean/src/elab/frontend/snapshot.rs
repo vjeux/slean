@@ -291,9 +291,10 @@ fn read(
     if let Some(env) = header_env(incr.snap()) {
         // (spec 014 FR98, FR105: an environment after a later command can have other imported constants than the header's)
         let said = environments.as_slice();
-        slean_kernel_lean::environment::note_snapshot(&bases(&env), said);
-        crate::env::environment::note_names_taken(&env, taken);
         let header = crate::env::environment::header(&env);
+        let read = std::sync::Arc::new(slean_kernel_lean::headers::ImportRead::by(&header));
+        slean_kernel_lean::environment::note_snapshot(&bases(&env), &read, said);
+        crate::env::environment::note_names_taken(&env, taken);
         crate::env::pack_read::note_packs_read(header.regions(), &packs);
     }
     Ok(Some(incr))

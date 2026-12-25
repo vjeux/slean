@@ -22,6 +22,7 @@ use lean_types::prelude::*;
 use lean_types::{Boxed, Option as LOption, Prod};
 use slean_base::part::Part;
 use slean_init::core_data::init::prelude::syntax_get_arg as get_arg;
+use slean_kernel_lean::headers::ImportRead;
 use slean_rt::string as rstr;
 
 /// spec 011, spec 031 FR61: `importModules (loadExts := true)` of a persistent environment
@@ -204,7 +205,7 @@ fn import_modules_kept_core(
             }
             let s = walked.read();
             // spec 044 FR26: where the walk ended, for the base this import may make
-            crate::env::session_base::note_start(s, &imports, level, &arts);
+            crate::env::session_base::note_start(s, walked.by_kernel(), level, &arts);
             let t_read = t0.elapsed();
             let modules = {
                 use lean_types::lean::environment::ImportStateApi as _;
@@ -1153,11 +1154,13 @@ impl FilesRead {
         let mut read = FilesRead::default();
         for (path, root, pack) in regions_of(env) {
             let path = std::sync::Arc::from(path);
+            // (a pack has more than one region; else each path that a header has for one is that one's alone, whatever it is)
             let known = read.by_path.get(&path).copied();
+            let known = known.filter(|&at| pack.is_some() && read.files[at as usize].2 == pack);
             let at = known.unwrap_or_else(|| {
                 read.files.push((std::sync::Arc::clone(&path), root, pack));
                 let at = read.files.len() as u32 - 1;
-                read.by_path.insert(path, at);
+                read.by_path.entry(path).or_insert(at);
                 at
             });
             read.by_root.insert(root, at);
@@ -1315,57 +1318,41 @@ fn all_by_name() -> bool {
 /// spec 014 FR104: an error if a module that `env` imports was read from another file than its name leads to: than the one that `given`
 /// has it from, the environment that the run was given for its header; or where that hasn't the module, or none is given, than an import
 /// would find by the search path now. A name that leads nowhere leads to no other file, and one that holds the same bytes is no other.
-pub fn check_files(env: &LeanEnvironment, given: Option<&LeanEnvironment>) -> Result<(), IoError> {
-    use lean_types::lean::environment::EnvironmentHeaderApi as _;
-    let header = crate::env::environment::header(env);
-    // (what a run writes whose own code imports nothing)
-    let is_of = |given: &LeanEnvironment| {
-        let given = crate::env::environment::header(given);
-        given.regions().as_obj().ptr_eq(header.regions().as_obj())
-            && given
-                .module_names()
-                .as_obj()
-                .ptr_eq(header.module_names().as_obj())
-            && given
-                .module_data()
-                .as_obj()
-                .ptr_eq(header.module_data().as_obj())
-    };
-    if given.map_or_else(all_by_name, is_of) {
+///
+/// `read`: what the import of `env` read, and that of `given` ([`crate::env::module_data::import_of`]): which data is which module's goes
+/// by that, and which file the data is of by what the reader noted.
+pub fn check_files(
+    env: &LeanEnvironment,
+    read: &ImportRead,
+    given: Option<(&LeanEnvironment, &ImportRead)>,
+) -> Result<(), IoError> {
+    // (what a run writes whose own code imports nothing: the same data of each module)
+    if given.map_or_else(all_by_name, |(_, given)| given.modules == read.modules) {
         return Ok(());
     }
-    // (what follows goes by the header)
-    crate::env::module_data::check_header(env)?;
-    let given = given.map(|given| {
-        let (header, read) = (crate::env::environment::header(given), FilesRead::of(given));
-        let of = |(m, data): (&Name, &lean_types::lean::environment::ModuleData)| {
-            let (path, from) = read.data_from(data.as_obj().addr())?;
-            Some((m.clone(), (path.to_owned(), from)))
+    let given = given.map(|(given, read)| {
+        let files = FilesRead::of(given);
+        let of = |m: &slean_kernel_lean::headers::Module| {
+            let (path, from) = files.data_from(m.data)?;
+            Some((m.name.clone(), (path.to_owned(), from)))
         };
-        let modules = header
-            .module_names()
-            .iter()
-            .zip(header.module_data().iter());
-        modules
-            .filter_map(of)
-            .collect::<slean_base::hash::table::FxHashMap<_, _>>()
+        let modules = read.modules.iter().filter_map(of);
+        modules.collect::<slean_base::hash::table::FxHashMap<_, _>>()
     });
     let mut at = ReadNow::default();
     let mut now = |path: &str| at.at(path, Part::Slean.is(path.as_ref()));
-    let read = FilesRead::of(env);
-    for (m, data) in header
-        .module_names()
-        .iter()
-        .zip(header.module_data().iter())
-    {
-        let Some((path, from)) = read.data_from(data.as_obj().addr()) else {
+    let files = FilesRead::of(env);
+    for m in &read.modules {
+        let (name, data) = (&m.name, m.data);
+        let m = &lean_types::names::object(name);
+        let Some((path, from)) = files.data_from(data) else {
             return Err(slean_init::system::init::system::io_error::user_error(
                 LString::new(&format!(
                     "import failed: nothing says which file the module '{m}' was read from"
                 )),
             ));
         };
-        let (other, leads_to) = match given.as_ref().and_then(|given| given.get(m)) {
+        let (other, leads_to) = match given.as_ref().and_then(|given| given.get(name)) {
             Some((path, from)) => (path.clone(), *from),
             None => {
                 let Ok(olean) = crate::data::util::path::find_olean_own(m.clone()) else {
