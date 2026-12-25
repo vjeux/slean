@@ -2347,6 +2347,10 @@ fn setup_imports_closure(doc: Obj, opts: Obj, chan_out: Obj) -> lean_obj::closur
 /// the processing context and the world).
 fn lean_process_closure(setup_imports: Obj) -> lean_obj::closure::Closure {
     lean_obj::closure::Closure::from_fn_with(vec![setup_imports], 3, |c, mut a| {
+        // spec 014 FR103: whether this version of the text asks for constants without a check
+        let ctx = lean_types::lean::language::basic::ProcessingContext::cast_ref(&a[1]);
+        let text = ctx.to_input_context().input_string();
+        slean_kernel_lean::open::edited(slean_kernel_lean::open::asks(text.as_str()));
         lean_process_c(c[0].take(), a[0].take(), &a[1])
     })
 }
@@ -2844,6 +2848,7 @@ pub mod setup {
             crate::lean_globals::lean::core_m::IN_SERVER.get().clone(),
             Boxed::new(true),
         );
+        slean_kernel_lean::open::given(crate::env::add_decl::asks_for_unchecked("", &opts));
         let imports = match setup.imports_q().get() {
             Some(i) => i.clone(),
             None => header.imports().clone(),

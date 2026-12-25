@@ -78,17 +78,19 @@ pub fn unpack_snapshot(i: &SnapIdx, u: &Unpack) -> ProofSnapshot {
     }
 }
 
-/// An environment snapshot by index.
-pub struct CmdSnapIdx(usize, usize);
+/// An environment snapshot by index; and whether it's one with constants that the user wants no check of.
+pub struct CmdSnapIdx(usize, usize, bool);
 
 pub fn pack_cmd_snapshot(s: &CommandSnapshot, pk: &mut Pack) -> CmdSnapIdx {
-    CmdSnapIdx(pk.put(s.cmd_state.clone()), pk.put(s.cmd_context.clone()))
+    let (state, context) = (s.cmd_state.clone(), s.cmd_context.clone());
+    CmdSnapIdx(pk.put(state), pk.put(context), s.unchecked)
 }
 
 pub fn unpack_cmd_snapshot(i: &CmdSnapIdx, u: &Unpack) -> CommandSnapshot {
     CommandSnapshot {
         cmd_state: u.get(i.0),
         cmd_context: u.get(i.1),
+        unchecked: i.2,
     }
 }
 

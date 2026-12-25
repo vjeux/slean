@@ -19,6 +19,14 @@ fn skip_kernel_tc(opts: &Options) -> bool {
         crate::lean_globals::lean::environment::SKIP_KERNEL_TC.get(),
     )
 }
+pub use slean_kernel_lean::open::AtWork;
+
+/// spec 014 FR103: whether the user asks for constants without a check: in the text `text` of what is elaborated, or by `opts`, the
+/// options of the command line or a setup.
+pub fn asks_for_unchecked(text: &str, opts: &Options) -> bool {
+    skip_kernel_tc(opts) || slean_kernel_lean::open::asks(text)
+}
+
 /// `(Core.getMaxHeartbeats opts).toUSize`: `maxHeartbeats` thousands.
 fn max_heartbeats(opts: &Options) -> usize {
     let n = crate::data::data::options::get(

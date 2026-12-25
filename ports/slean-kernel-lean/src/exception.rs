@@ -86,6 +86,9 @@ pub(crate) enum KernelError {
 /// Results of kernel operations.
 pub(crate) type R<T> = Result<T, Box<KernelError>>;
 
+/// What the kernel's word begins with where it can't decide: the oracle takes it for no answer (spec 040 FR3).
+pub(crate) const NOT_DECIDED: &str = "slean: unsupported:";
+
 /// `kernel_exception(env, msg)`: reported as `Kernel.Exception.other msg`.
 pub(crate) fn other(_env: &Imports, msg: &str) -> Box<KernelError> {
     Box::new(KernelError::Other(msg.to_string()))

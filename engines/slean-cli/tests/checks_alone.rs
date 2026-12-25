@@ -780,8 +780,9 @@ fn the_cheat_check_covers_what_the_environment_lacks() {
             c == wrong || c == undone,
             "{c}: {a}"
         );
+        // (what the kernel refuses is an axiom of its own: spec 014 FR103)
         let axioms = s["axioms"].as_array().unwrap();
-        assert_eq!(axioms.len(), usize::from(c == native), "{c}: {a}");
+        assert_eq!(axioms.len(), usize::from(c != right), "{c}: {a}");
         assert_eq!(
             s["declarations"],
             json!([if c == undone { "t" } else { "_example" }]),
