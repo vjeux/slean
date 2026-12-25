@@ -332,10 +332,8 @@ fn find_hyp_go(name: &Name, e: &Expr, p: &Nat) -> Option<(Nat, Hyp)> {
             "_private.Lean.Elab.Tactic.Do.ProofMode.MGoal.0.Lean.Elab.Tactic.Do.ProofMode.MGoal.findHyp?.go",
             141,
             8,
-            &format!(
-                "MGoal.findHyp?: hypothesis without proper metadata: {}",
-                crate::tactic_do::util::expr_to_string(e)
-            ),
+            // (Lean's text is no `s!"…"`: it says `{e}`)
+            "MGoal.findHyp?: hypothesis without proper metadata: {e}",
         );
         None
     }

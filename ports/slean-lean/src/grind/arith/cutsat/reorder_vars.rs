@@ -253,12 +253,11 @@ fn reorder_var_map<T: Value>(
     default: impl Fn() -> T,
 ) -> PersistentArray<T> {
     new2old.iter().fold(PersistentArray::empty(), |r, &j| {
-        let v = if j < PersistentArrayExt::size(m) {
-            at(m, j)
-        } else {
-            default()
-        };
-        r.push(v)
+        r.push(
+            PersistentArrayExt::get(m, j)
+                .cloned()
+                .unwrap_or_else(&default),
+        )
     })
 }
 

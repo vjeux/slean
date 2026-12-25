@@ -313,8 +313,8 @@ pub fn congr_simp_kinds_for_arg_zero<C: ArenaCtx>(info: &FunInfo) -> Vec<CongrAr
 // `mkCongrSimpCore?`
 
 /// `mkCongrSimpCore?`'s `unreachable!`s, for a kind that no congruence theorem of `simp`'s has.
-const NO_KIND_OF_SIMPS: &str = "PANIC at Lean.Meta.mkCongrSimpCore?.mk?.go Lean.Meta.CongrTheorems:328:38: unreachable code has been reached";
-const NO_KIND_IN_PROOF: &str = "PANIC at Lean.Meta.mkCongrSimpCore?.mkProof.go Lean.Meta.CongrTheorems:360:34: unreachable code has been reached";
+const NO_KIND_OF_SIMPS: &str = "PANIC at _private.Lean.Meta.CongrTheorems.0.Lean.Meta.mkCongrSimpCore?.mk?.go Lean.Meta.CongrTheorems:328:38: unreachable code has been reached";
+const NO_KIND_IN_PROOF: &str = "PANIC at _private.Lean.Meta.CongrTheorems.0.Lean.Meta.mkCongrSimpCore?.mkProof.go Lean.Meta.CongrTheorems:360:34: unreachable code has been reached";
 
 /// `EqInfo`: what makes an argument's two sides one, for the types that name it.
 #[derive(Clone, Copy)]

@@ -11,6 +11,7 @@
 
 use crate::core::rt::message::indent_expr;
 use crate::data::vocab::expr::mvar_id_bang as mvar_id_of;
+use crate::data::vocab::expr_consts::inst_inhabited_expr;
 use crate::grind::goal_types::{already_internalized, get_generation, is_eqv};
 use crate::grind::handles::{Res, grind, meta, panic_m, sym, trace_goal};
 use crate::grind::meta_calls::{infer_type, is_def_eq_d};
@@ -356,17 +357,7 @@ fn apply_assignment(m: &mut EMatchM<'_>, c: &mut Choice, mvars: &[Expr]) -> Res<
     let num_params = thm_of(m).num_params().to_u64().unwrap_or(0) as usize;
     for i in 0..mvars.len() {
         let bidx = num_params.wrapping_sub(i).wrapping_sub(1);
-        let v = match c.assignment().get(bidx) {
-            Some(v) => v.clone(),
-            None => {
-                let none = lean_types::init::prelude::Inhabited::mk(Obj::boxed(0));
-                let _ = slean_init::core_data::init::prelude::panic(
-                    &none,
-                    lean_obj::LString::new("Error: index out of bounds"),
-                );
-                crate::data::vocab::expr_consts::inst_inhabited_expr()
-            }
-        };
+        let v = crate::data::panic::elem(c.assignment().as_slice(), bidx, inst_inhabited_expr);
         if v.ptr_eq(&crate::grind::e_match::delayed_eq_proof()) {
             if !process_delayed(m, c, mvars, i)? {
                 return Ok(false);

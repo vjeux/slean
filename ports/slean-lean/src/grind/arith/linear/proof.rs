@@ -12,6 +12,7 @@
 //! Safe code over the `LinearProofM` handle and lean-types views; entries from export!.
 
 use crate::data::panic::option_expr;
+use crate::data::panic::persistent_elem;
 use crate::grind::arith::linear::linear_m as lm;
 use crate::grind::handles::Res;
 
@@ -1403,18 +1404,9 @@ pub(crate) fn collect_map_vars(
 pub(crate) fn vars_at(
     all: &lean_types::lean::data::persistent_array::PersistentArray<Expr>,
     xs: &lean_obj::LArray<Nat>,
-) -> Res<lean_obj::LArray<Expr>> {
-    use slean_rt::containers::PersistentArrayExt;
-    let mut out = Vec::with_capacity(xs.len());
-    for x in xs.iter() {
-        match x.to_small().and_then(|i| all.get(i)) {
-            Some(e) => out.push(e.clone()),
-            None => {
-                return crate::grind::handles::panic_m("Error: index out of bounds");
-            }
-        }
-    }
-    Ok(lean_obj::LArray::from_vec(out))
+) -> lean_obj::LArray<Expr> {
+    let var = |x| persistent_elem(all, x, crate::data::vocab::expr_consts::inst_inhabited_expr);
+    lean_obj::LArray::from_vec(xs.iter().map(var).collect())
 }
 
 fn proof_state(
@@ -1448,7 +1440,7 @@ fn mk_context(m: &mut LinearProofM<'_>, h: Expr) -> Res<Expr> {
     let s = lm::get_struct(lin(m))?;
     let all = lean_types::lean::data::persistent_array::PersistentArray::<Expr>::cast_ref(s.vars())
         .clone();
-    let vars = vars_at(&all, &vars2)?;
+    let vars = vars_at(&all, &vars2);
     let vd = HashMap::<Nat, Expr>::cast_ref(&var_decls);
     let default = crate::lean_globals::lean::expr::INST_INHABITED_EXPR
         .get()
@@ -1537,7 +1529,7 @@ fn mk_ring_context(m: &mut LinearProofM<'_>, h: Expr) -> Res<Expr> {
     });
     let vars2 = found_vars_to_array(&used);
     let var_rename = mk_var_rename(&vars2);
-    let vars = vars_at(&all, &vars2)?;
+    let vars = vars_at(&all, &vars2);
     let r = var_rename.clone();
     let h = mk_let_of_map(
         &ring_expr_decls,
