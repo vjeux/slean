@@ -545,10 +545,9 @@ mod tests {
         assert!(compared.iter().any(|(m, d)| m == "evals" && !d.is_empty()));
         // A deferred heartbeat count may decide the outcome, and then slean says what is named: neither an
         // abort nor another error is approved. Every deferred test of these files is named.
-        for (id, _) in slean_oracle::deferred::parse(slean_oracle::deferred::LIST)
-            .into_keys()
-            .map(|(c, id)| (id, c))
-        {
+        // (The lines of `oracle heartbeats` are about counts, which decide no outcome.)
+        let deferred = slean_oracle::deferred::parse(slean_oracle::deferred::LIST);
+        for (_, id) in deferred.into_keys().filter(|(c, _)| c != "heartbeats") {
             if let Some(f) = id
                 .strip_prefix("tests/elab/")
                 .and_then(|f| f.strip_suffix(".lean"))
