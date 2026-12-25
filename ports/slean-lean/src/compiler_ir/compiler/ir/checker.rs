@@ -604,3 +604,40 @@ pub fn max_ctor_tag() -> Nat {
 pub fn usize_size() -> Nat {
     Nat::from_u64(std::mem::size_of::<usize>() as u64)
 }
+
+/// `getMaxCtorFields ()` (`@[extern "lean_get_max_ctor_fields"]`, `static inline` in lean.h: no symbol to call): the native and the
+/// boxed form that compiled code and the interpreter call.
+#[lean_obj::lean_export(
+    "Lean.IR.Checker.getMaxCtorFields",
+    symbol = "lean_get_max_ctor_fields",
+    boxed
+)]
+pub fn get_max_ctor_fields(_: Obj) -> Nat {
+    max_ctor_fields()
+}
+
+/// `getMaxCtorScalarsSize ()` (`lean_get_max_ctor_scalars_size`).
+#[lean_obj::lean_export(
+    "Lean.IR.Checker.getMaxCtorScalarsSize",
+    symbol = "lean_get_max_ctor_scalars_size",
+    boxed
+)]
+pub fn get_max_ctor_scalars_size(_: Obj) -> Nat {
+    max_ctor_scalars_size()
+}
+
+/// `getMaxCtorTag ()` (`lean_get_max_ctor_tag`).
+#[lean_obj::lean_export(
+    "Lean.IR.Checker.getMaxCtorTag",
+    symbol = "lean_get_max_ctor_tag",
+    boxed
+)]
+pub fn get_max_ctor_tag(_: Obj) -> Nat {
+    max_ctor_tag()
+}
+
+/// `getUSizeSize ()` (`lean_get_usize_size`).
+#[lean_obj::lean_export("Lean.IR.Checker.getUSizeSize", symbol = "lean_get_usize_size", boxed)]
+pub fn get_usize_size(_: Obj) -> Nat {
+    usize_size()
+}
