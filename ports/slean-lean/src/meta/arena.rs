@@ -5487,12 +5487,12 @@ fn take_zeta_delta_fvars(
 /// Encodes the trace, diagnostics, hidden definitions' axioms, tracked zeta-delta free variables
 /// and stop conditions a native question recorded (while `fvar_objs`/`kv_objs` are lent) into
 /// [`NATIVE_EFFECTS`], for its caller to flush into Meta's state ([`flush_native_effects`]).
-/// What a question counted, with Lean's names.
+/// What a question counted, with Lean's names, in its order.
 fn counts_of(
     chk: &slean_meta_arena::Checker<'_, MetaCtx<'_>>,
     counts: Option<Counts>,
 ) -> Vec<(Counted, Name, u64)> {
-    let counts = counts.into_iter().flatten();
+    let counts = counts.into_iter().flat_map(Counts::in_order);
     counts
         .map(|((what, n), count)| (what, chk.ctx.name_obj(&chk.st, n), count))
         .collect()
