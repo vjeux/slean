@@ -23,6 +23,7 @@ use lean_types::lean::declaration::{
 };
 use lean_types::lean::environment::Exception as KernelException;
 use lean_types::lean::expr::Expr;
+use lean_types::lean::level::Level;
 use lean_types::prelude::*;
 
 /// `getConstInfoInduct constName` (`Lean/MonadEnv.lean`) at `MetaM`.
@@ -44,6 +45,26 @@ pub fn get_const_info_rec(m: &mut MetaM<'_>, n: &Name) -> R<RecursorVal> {
 pub fn get_const_val(m: &mut MetaM<'_>, n: &Name) -> R<ConstantVal> {
     let c = crate::core::rt::monad_env::get_const_info(m, (n).clone())?;
     Ok(crate::data::vocab::declaration::to_constant_val(&c))
+}
+
+/// `let v::us := casesOnInfo.levelParams.map mkLevelParam | panic! "…"`, in `decl` at `module:line:58`.
+fn levels_of_cases_on(
+    m: &mut MetaM<'_>,
+    cases_on: &ConstantVal,
+    decl: &str,
+    module: &str,
+    line: usize,
+) -> R<(Level, Vec<Level>)> {
+    let mut us = vec_of(cases_on.level_params())
+        .into_iter()
+        .map(Level::param);
+    match us.next() {
+        Some(v) => Ok((v, us.collect())),
+        None => {
+            let what = "unexpected universe levels on `casesOn`";
+            crate::meta::imports::panic_meta(m, decl, module, line, 58, what)
+        }
+    }
 }
 
 /// `hasConst constName` at `MetaM`.

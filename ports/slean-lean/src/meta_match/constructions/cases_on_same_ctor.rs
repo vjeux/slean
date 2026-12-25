@@ -3,6 +3,8 @@
 //! heterogeneous helper.
 
 use super::*;
+use crate::data::panic::elem;
+use crate::data::vocab::expr::const_name_bang;
 use lean_obj::{LArray, LString, Nat};
 use lean_types::lean::declaration::{ConstantValApi, ConstructorValApi, InductiveValApi};
 use lean_types::lean::expr::{BinderInfo, ExprView};
@@ -36,9 +38,7 @@ fn alt_name(ctor_name: &Name, i: usize) -> Name {
     }
 }
 
-fn levels(lps: &List<Name>) -> Vec<Level> {
-    vec_of(lps).into_iter().map(Level::param).collect()
-}
+const MODULE: &str = "Lean.Meta.Constructions.CasesOnSameCtor";
 
 fn cons_level(v: &Level, us: &[Level]) -> List<Level> {
     let mut l = vec![v.clone()];
@@ -153,18 +153,14 @@ pub fn mk_cases_on_same_ctor_het(m: &mut MetaM<'_>, decl_name: &Name, ind_name: 
         return crate::meta::imports::unreachable_meta(
             m,
             "Lean.mkCasesOnSameCtorHet",
-            "Lean.Meta.Constructions.CasesOnSameCtor",
+            MODULE,
             30,
             60,
         );
     };
     let cases_on_name = crate::core::aux_recursor::mk_cases_on_name(ind_name.clone());
     let cases_on_info = get_const_val(m, &cases_on_name)?;
-    let lv = levels(cases_on_info.level_params());
-    let Some((v, us)) = lv.split_first() else {
-        panic!("unexpected universe levels on `casesOn`")
-    };
-    let (v, us) = (v.clone(), us.to_vec());
+    let (v, us) = levels_of_cases_on(m, &cases_on_info, "Lean.mkCasesOnSameCtorHet", MODULE, 33)?;
     let np = small(info.num_params());
     let ni = small(info.num_indices());
     let ctors = vec_of(info.ctors());
@@ -320,9 +316,7 @@ fn with_shared_ctor_indices<T>(
         let zs = zs.to_vec();
         let ctor_ret = whnf(m, &ctor_ret)?;
         let ctor_ret = crate::meta::transform::exports::beta_reduce(m.inner_mut(), ctor_ret)?;
-        let ind_name = const_name(get_app_fn(&ctor_ret))
-            .cloned()
-            .unwrap_or_else(crate::meta_match::names::anonymous);
+        let ind_name = const_name_bang(get_app_fn(&ctor_ret));
         let ind_info = get_const_info_induct(m, &ind_name)?;
         let indices = vec_of_array(&crate::data::vocab::expr_odb::entries::get_app_args_n(
             ctor_ret,
@@ -351,15 +345,26 @@ fn with_shared_ctor_indices<T>(
                 (Some((false, mask2)), Some((_, todo2))) => {
                     let t0 = infer_type(m, &mk_app_n(ctor.clone(), &zs2))?;
                     let t = crate::meta::meta_basic::exports::whnf_forall(m, t0)?;
+                    let ExprView::ForallE {
+                        binder_name,
+                        binder_type,
+                        ..
+                    } = t.view()
+                    else {
+                        return crate::meta::imports::panic_meta(
+                            m,
+                            "_private.Lean.Meta.SameCtorUtils.0.Lean.Meta.withSharedCtorIndices.go",
+                            "Lean.Meta.SameCtorUtils",
+                            91,
+                            8,
+                            "assertion violation: t.isForall\n        ",
+                        );
+                    };
                     let n = slean_init::core_data::init::meta::defs::name_append_after(
-                        crate::data::vocab::expr::binding_name_bang(&t),
+                        binder_name.clone(),
                         LString::new("'"),
                     );
-                    let d = match t.view() {
-                        ExprView::ForallE { binder_type, .. } => binder_type.clone(),
-                        _ => default_expr(),
-                    };
-                    with_local_decl_d(m, n, d, |m, z2| {
+                    with_local_decl_d(m, n, binder_type.clone(), |m, z2| {
                         let mut zs2 = zs2;
                         zs2.push(z2.clone());
                         let mut acc = acc;
@@ -370,7 +375,7 @@ fn with_shared_ctor_indices<T>(
                 _ => k(m, acc, indices.to_vec(), zs.to_vec(), zs2),
             }
         }
-        let mask = occurs_in_ctor_type_mask(m, const_name(get_app_fn(ctor)).expect("constName!"))?;
+        let mask = occurs_in_ctor_type_mask(m, &const_name_bang(get_app_fn(ctor)))?;
         go(
             m,
             ctor,
@@ -406,7 +411,7 @@ fn with_new_eqs<T>(
             let r = crate::tactic::meta::tactic::cases::exports::mk_eq_and_proof(
                 m,
                 targets[i].clone(),
-                targets_new.get(i).cloned().unwrap_or_else(default_expr),
+                elem(targets_new, i, default_expr),
             )?;
             let (ty, refl) = (r.fst().clone(), r.snd().clone());
             with_local_decl_d(m, H.get().clone(), ty, |m, eq| {
@@ -439,7 +444,7 @@ pub fn mk_cases_on_same_ctor(m: &mut MetaM<'_>, decl_name: &Name, ind_name: &Nam
         return crate::meta::imports::unreachable_meta(
             m,
             "Lean.mkCasesOnSameCtor",
-            "Lean.Meta.Constructions.CasesOnSameCtor",
+            MODULE,
             136,
             60,
         );
@@ -448,27 +453,20 @@ pub fn mk_cases_on_same_ctor(m: &mut MetaM<'_>, decl_name: &Name, ind_name: &Nam
     mk_cases_on_same_ctor_het(m, &het, ind_name)?;
     let cases_on_name = crate::core::aux_recursor::mk_cases_on_name(ind_name.clone());
     let cases_on_info = get_const_val(m, &cases_on_name)?;
-    let lv = levels(cases_on_info.level_params());
-    let Some((v, us)) = lv.split_first() else {
-        panic!("unexpected universe levels on `casesOn`")
-    };
-    let (v, us) = (v.clone(), us.to_vec());
+    let (v, us) = levels_of_cases_on(m, &cases_on_info, "Lean.mkCasesOnSameCtor", MODULE, 142)?;
     let np = small(info.num_params());
     let ni = small(info.num_indices());
     let ctors = vec_of(info.ctors());
     let num_ctors = ctors.len();
     m.forall_telescope_reducing_aux(cases_on_info.r#type().clone(), Some(np), false, false, |m, params, t| {
         let params = params.to_vec();
-        let t0 = match t.view() {
-            ExprView::ForallE { body, .. } => body.clone(),
-            _ => default_expr(),
-        };
+        let t0 = crate::data::vocab::expr::binding_body_bang(&t);
         m.forall_telescope_reducing_aux(t0.clone(), Some(ni), false, false, |m, is_, t| {
             let is_ = is_.to_vec();
             m.forall_telescope_reducing_aux(t.clone(), Some(1), false, false, |m, x1, _| {
-                let x1 = x1.first().cloned().unwrap_or_else(default_expr);
+                let x1 = x1.to_vec();
                 m.forall_telescope_reducing_aux(t.clone(), Some(1), false, false, |m, x2, _| {
-                    let x2 = x2.first().cloned().unwrap_or_else(default_expr);
+                    let [x1, x2] = [&x1[..], x2].map(|xs| elem(xs, 0, default_expr));
                     let ctor_idx = mk_const(ctor_idx_name(ind_name), list(us.clone()));
                     let ctor_app1 = mk_app_n(ctor_idx.clone(), &concat(&[&params, &is_, std::slice::from_ref(&x1)]));
                     let ctor_app2 = mk_app_n(ctor_idx.clone(), &concat(&[&params, &is_, std::slice::from_ref(&x2)]));

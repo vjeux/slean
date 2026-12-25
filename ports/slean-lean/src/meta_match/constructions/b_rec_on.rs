@@ -401,11 +401,8 @@ pub fn mk_b_rec_on_from_rec(
                 let below_name = match all.get(i) {
                     Some(n) => crate::core::aux_recursor::mk_below_name(n.clone()),
                     None => Name::str(
-                        all[0].clone(),
-                        LString::new(&format!(
-                            "below_{}",
-                            (i as i64 - all.len() as i64 + 1).max(0) as usize
-                        )),
+                        crate::data::panic::elem(all, 0, crate::meta_match::names::anonymous),
+                        LString::new(&format!("below_{}", i - all.len() + 1)),
                     ),
                 };
                 mk_app_n(Expr::r#const(below_name, blvls.clone()), &pm)

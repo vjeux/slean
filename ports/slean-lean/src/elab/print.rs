@@ -805,7 +805,11 @@ pub fn mk_rule_msg(
                 false,
             )?;
             let (major_levels, params) = meta.with_ctx(&ctx2, |meta| -> R<_> {
-                let major = xs2.get(n_ind).cloned().expect("the major premise is bound");
+                let major = xs2.get(n_ind).cloned().unwrap_or_else(|| {
+                    crate::compiler_ir::array_get_bang_out_of_bounds(
+                        crate::data::vocab::expr_consts::inst_inhabited_expr(),
+                    )
+                });
                 let major_ty = meta.infer_type(major)?;
                 let t = crate::data::vocab::expr::get_app_fn(&major_ty);
                 let args: Vec<Expr> = crate::data::vocab::expr::get_app_args(major_ty.clone())

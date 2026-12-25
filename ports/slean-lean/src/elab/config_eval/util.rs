@@ -289,10 +289,8 @@ fn try_inst(
         .collect();
     let mut dep_types = Vec::new();
     for &i in &order {
-        let x = xs
-            .get(i)
-            .cloned()
-            .expect("a synthOrder index within the telescope");
+        let x =
+            crate::data::panic::elem(&xs, i, crate::data::vocab::expr_consts::inst_inhabited_expr);
         let xty = m.inner_mut().infer_type(x.clone())?;
         let xty = m.inner_mut().whnf(xty)?;
         let dep_cls = m.inner_mut().instantiate_mvars(xty);
