@@ -91,7 +91,6 @@ const FILES: &[(&str, &[Part])] = &[
     ("fuzz/", &[]),
     ("perf/", &[]),
     ("corpus/", &[]),
-    ("assets/", &[]),
     (".github/", &[]),
     ("NOTICE", &[]),
 ];
@@ -243,9 +242,10 @@ mod tests {
             }
         }
         assert_eq!(rows(&["notes.md", "specs/001-a/spec.md"]), [""; 0]);
+        assert_eq!(rows(&["README.md", "assets/a.svg"]), [""; 0]);
         // What's placed at no part waits for what every landing does.
         let none = rows(&["NOTICE"]);
-        assert_eq!(none, rows(&["assets/a.svg"]));
+        assert_eq!(none, rows(&["NOTICE", "assets/a.svg"]));
         assert!(none.len() < lake.len() && lake.len() < all.len());
         let objects = rows(&["ports/slean-leanobj/src/form.rs"]);
         assert!(objects.iter().any(|r| r == "kernel-exports"));
