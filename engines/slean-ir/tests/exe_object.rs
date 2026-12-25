@@ -914,11 +914,12 @@ fn loops_inlined_into_their_callers_run_as_the_c_built_ones() {
          @[noinline] def classify (c : Char) : Nat :=\n  \
            (if vowels.contains c then 1 else 0) + (if blanks.contains c then 2 else 0)\n  \
            + (if #['x', 'y', 'z'].any (· == c) then 4 else 0)\n\
+         @[noinline] def has (xs : Array UInt64) (x : UInt64) : Bool := xs.contains x\n\
          def main (args : List String) : IO Unit := do\n  \
            let n := (args.head? >>= String.toNat?).getD 1000\n  \
            let mut t := 0\n  \
            for i in [0:n] do\n    \
-             t := t + classify (Char.ofNat (9 + i % 120))\n  \
+             t := t + classify (Char.ofNat (9 + i % 120)) + (if has #[3, 70, 2] i.toUInt64 then 8 else 0)\n  \
            IO.println s!\"{t} {(Array.range n).foldl (· + ·) 0}\"\n",
     );
     let path = format!(
@@ -965,6 +966,17 @@ fn loops_inlined_into_their_callers_run_as_the_c_built_ones() {
             !called.iter().any(|n| n.contains("anyMUnsafe")),
             "classify calls no loop: {called:?}"
         );
+        // spec 046 FR16: each turn of the loop compares once, and jumps on that: `==`'s answer isn't made as a number (`sete`).
+        let has = (file.symbols())
+            .find(|s| s.name() == Ok("lp_looppkg_has"))
+            .expect("has");
+        let section = file.section_by_index(has.section_index().unwrap()).unwrap();
+        let start = (has.address() - section.address()) as usize;
+        let code = &section.data().unwrap()[start..start + has.size() as usize];
+        let sete = |w: &[u8]| matches!(w, [0x0f, 0x94, r] if *r >= 0xc0);
+        if cfg!(target_arch = "x86_64") {
+            assert!(!code.windows(3).any(sete), "has: {code:02x?}");
+        }
     }
     let exe = dir.join("tloop");
     run(Command::new(sysroot.join("bin").join("leanc"))
