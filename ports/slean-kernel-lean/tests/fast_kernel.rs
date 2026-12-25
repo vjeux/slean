@@ -47,6 +47,7 @@ const WHAT_SAVING_RUNS: &str = "what_saving_runs.lean";
 const WHAT_THE_LIBRARY_SHOWS: &str = "what_the_library_shows.lean";
 const WHAT_IS_SHOWN: &str = "what_is_shown.lean";
 const WITHOUT_A_CHECK: &str = "without_a_check.lean";
+const OTHER_FILES: &str = "other_files.lean";
 
 /// spec 014 FR15: a numeral of some 2 M bits in a declaration's terms is decoded for the fast
 /// kernel from its limbs: both kernels accept the two theorems over it, and the fast kernel's
@@ -106,7 +107,7 @@ fn a_constant_changed_after_it_got_in_is_refused() {
 /// by hand.
 #[test]
 fn what_a_module_says_is_what_got_in() {
-    each_case_ends_as_it_says(WHAT_IS_WRITTEN, 21);
+    each_case_ends_as_it_says(WHAT_IS_WRITTEN, 21, &[]);
 }
 
 /// spec 014 FR103: a constant that got in without a check, whoever put it there, is checked when a run ends or a report on axioms asks,
@@ -115,7 +116,35 @@ fn what_a_module_says_is_what_got_in() {
 /// file, worked out by hand.
 #[test]
 fn what_got_in_without_a_check_is_checked_at_the_end() {
-    each_case_ends_as_it_says(WITHOUT_A_CHECK, 15);
+    each_case_ends_as_it_says(WITHOUT_A_CHECK, 15, &[]);
+}
+
+/// Two modules of one name, which the cases of `other_files.lean` import: where each is, and its text.
+const TWO_OF_A_NAME: [(&str, &str); 2] = [
+    ("One", "def one : Nat := 1"),
+    ("other/One", "def one : Nat := 2"),
+];
+
+/// spec 014 FR104: no module is written over another file than an import's name leads to, neither the run's own nor one that its file
+/// writes; over the same file by another path, and over a copy of it, one is. What each case has to say stands in the file, worked out by
+/// hand.
+#[test]
+fn a_module_is_written_over_the_files_that_names_lead_to() {
+    each_case_ends_as_it_says(OTHER_FILES, 8, &TWO_OF_A_NAME);
+}
+
+/// The modules `all`, each where it is in `dir` and its text, written by `lean`.
+fn write_modules(lean: &std::path::Path, dir: &std::path::Path, all: &[(&str, &str)]) {
+    std::fs::create_dir_all(dir).expect("a directory");
+    for (at, text) in all {
+        let source = dir.join(format!("{at}.lean"));
+        std::fs::create_dir_all(source.parent().expect("a file's")).expect("a directory");
+        std::fs::write(&source, text).expect("the source");
+        let mut c = users_command(lean);
+        c.env("SLEAN_PROOF_CACHE", "0").current_dir(dir);
+        let o = c.arg(&source).arg("-o").arg(source.with_extension("olean"));
+        assert!(o.status().expect("run lean").success(), "{at}");
+    }
 }
 
 /// The REPL's answers to `asks`, one after the other, in the directory `dir`, whose modules it finds.
@@ -145,12 +174,13 @@ fn quoted(text: &str) -> String {
     format!("\"{}\"", text.replace('\n', "\\n"))
 }
 
-/// Runs `lean` on each of the `count` cases of `file`: with a module to write, without one, and with a snapshot to save. It has to say
-/// the lines that end as those after `-- says: ` do, and end as `-- ends: ` says, or, where it writes a module, as `-- writes: ` does.
-fn each_case_ends_as_it_says(file: &str, count: usize) {
+/// Runs `lean` on each of the `count` cases of `file`, beside the modules `beside`: with a module to write, without one, and with a
+/// snapshot to save. It has to say the lines that end as those after `-- says: ` do, and end as `-- ends: ` says, or, where it writes a
+/// module, as `-- writes: ` does.
+fn each_case_ends_as_it_says(file: &str, count: usize, beside: &[(&str, &str)]) {
     let Some(lean) = lean() else { return };
     let dir = std::env::temp_dir().join(format!("slean-{file}-{}", std::process::id()));
-    std::fs::create_dir_all(&dir).expect("a directory");
+    write_modules(&lean, &dir, beside);
     let cases = cases(file);
     assert_eq!(cases.len(), count);
     let of = |name: &str| dir.join(name);
@@ -163,8 +193,8 @@ fn each_case_ends_as_it_says(file: &str, count: usize) {
                 let _ = std::fs::remove_file(old);
             }
             let mut c = users_command(&lean);
-            c.env("SLEAN_PROOF_CACHE", "0").current_dir(&dir);
-            c.arg("Case.lean");
+            c.env("SLEAN_PROOF_CACHE", "0").env("LEAN_PATH", &dir);
+            c.current_dir(&dir).arg("Case.lean");
             if writes {
                 c.arg("-o").arg(&module);
             }

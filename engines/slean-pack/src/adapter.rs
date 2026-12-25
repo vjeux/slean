@@ -1295,9 +1295,14 @@ pub fn holds_code(path: &std::path::Path) -> bool {
 /// runtime reads with `readModuleDataParts` from a pack-only build (slean's own processes build a
 /// pack's objects from its rows instead); the bytes are made in memory, nothing is written.
 pub fn held_part_file(path: &std::path::Path) -> Option<Vec<u8>> {
+    held_part(path).map(|(bytes, _)| bytes)
+}
+
+/// [`held_part_file`], with the pack that holds it.
+pub fn held_part(path: &std::path::Path) -> Option<(Vec<u8>, crate::raw::Key)> {
     if holds_code(path) {
         let code = crate::install::open(path).ok()?;
-        return Some(module_files_of(&code, 0).ok()?.pop()?.1);
+        return Some((module_files_of(&code, 0).ok()?.pop()?.1, code.key()));
     }
     let Some((held, pack, level)) = part_at(path) else {
         slean_base::logln!("held-parts", "{}: no pack holds it", path.display());
@@ -1328,7 +1333,7 @@ pub fn held_part_file(path: &std::path::Path) -> Option<Vec<u8>> {
             path.display()
         ),
     }
-    found
+    found.map(|bytes| (bytes, pack.key()))
 }
 
 /// The path of a module without an ending, and the level in a pack of the part file that `s` names (a module pack
