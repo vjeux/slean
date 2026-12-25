@@ -934,7 +934,7 @@ impl Reader<'_> {
         stand_in
     }
 
-    /// A variable's index, or a block's parameter count: past 2^32, not one the store's terms hold.
+    /// A variable's index, or a count of a constant's: past 2^32, not one the store's terms hold.
     fn index(&mut self, o: &lean_obj::Nat) -> u32 {
         codec::index(o).unwrap_or_else(|| self.unfit(BIG_INDEX, 0))
     }
@@ -1161,12 +1161,6 @@ impl<'s, B: TermsMut> Dec<'s, B> {
             base_exprs: false,
         };
         Dec { b, r }
-    }
-
-    /// A block's parameter count (a natural number object): past 2^32, not one the store's terms hold
-    /// ([`Reader::unsupported`]).
-    fn index(&mut self, o: &lean_obj::Nat) -> u32 {
-        self.r.index(o)
     }
 
     /// A count of a constant's record (parameters, indices, fields, ...): past 2^32, not one
@@ -2447,7 +2441,7 @@ fn decode_own<B: TermsMut>(d: &LDecl, dec: &mut Dec<'_, B>) -> Own {
             is_unsafe,
         } => {
             let lparams = dec.names(lparams);
-            let nparams = dec.index(nparams);
+            let nparams = nparams.to_small();
             let mut tys = Vec::new();
             for t in types.iter() {
                 let mut ctors = Vec::new();
