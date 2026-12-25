@@ -36,6 +36,7 @@ const NAT_OPERANDS: &str = "fast_kernel_nat_operands.lean";
 const MANY_CONSTANTS: &str = "fast_kernel_many_constants.lean";
 const DEPTH: &str = "fast_kernel_depth.lean";
 const DEPTH_COUNT: &str = "fast_kernel_depth_count.lean";
+const DEPTH_EDGES: &str = "fast_kernel_depth_edges.lean";
 const WRONG_RECURSION: &str = "fast_kernel_wrong_recursion.lean";
 const MANY_ARGUMENTS: &str = "fast_kernel_many_arguments.lean";
 const SORRY: &str = "fast_kernel_sorry.lean";
@@ -1825,6 +1826,21 @@ fn deep_recursion_is_counted_as_lean_counts_it() {
     assert_eq!(
         run_within(&lean, DEPTH_COUNT, 900, 10),
         expected(DEPTH_COUNT)
+    );
+}
+
+/// spec 014 FR31: the calls that reduce, compare and infer are counted as Lean's kernel counts them: for
+/// 28 ways to get them inside one another, the largest size that it accepts at two values of
+/// `maxRecDepth` is Lean's, to the last one. And a partial or an unsafe definition: one whose check has
+/// no end is refused by the count, and one whose parts are shared is checked once for each part. (In
+/// 1.17.0 the second didn't finish in a minute: what was found of a term that names the definition itself
+/// wasn't kept. The first was refused there too, after 4 to 6 s and with 4.8 GB.)
+#[test]
+fn deep_recursion_is_raised_at_lean_s_own_edge() {
+    let Some(lean) = lean() else { return };
+    assert_eq!(
+        run_within(&lean, DEPTH_EDGES, 300, 10),
+        expected(DEPTH_EDGES)
     );
 }
 

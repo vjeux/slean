@@ -838,8 +838,6 @@ struct Reader<'s> {
     m: Memo,
     /// Decode theorems' values too (otherwise left out).
     theorems: bool,
-    /// How deep the expressions decoded are nested (`approxDepth`: 255 for more).
-    nested: u8,
     /// A decoding into a checker's overlay (a declaration's own terms, a loaded constant's): its
     /// memo is dropped after it, and the objects it decodes outlive it (the declaration or the
     /// environment holds them), so they need not be kept.
@@ -1145,7 +1143,6 @@ impl<'s, B: TermsMut> Dec<'s, B> {
         let r = Reader {
             m,
             theorems,
-            nested: 0,
             scratch: false,
             values: true,
             unsupported: None,
@@ -1190,7 +1187,6 @@ impl<'s, B: TermsMut> Dec<'s, B> {
 
     /// The term `root` in the store.
     fn expr(&mut self, root: &Expr) -> ExprId {
-        self.r.nested = self.r.nested.max(root.approx_depth());
         if let Some(id) = self.r.memo_expr(root.obj().addr()) {
             return id;
         }
@@ -2090,8 +2086,6 @@ fn check_with<P: cache_access::CachePolicy>(
     loader.own_kvs = Some(&own_kvs);
     let loading = slean_kernel::Loading::new(loader);
     let quot = kind == DeclKind::Quot;
-    // Whether Lean's kernel's check goes past the recursion depth (spec 014 FR31).
-    let too_deep = std::cell::Cell::new(false);
     // What the declaration's constants say, as the check reads them, and which open ones they name.
     let (mut read, mut open, mut is_safe) = (Vec::new(), Vec::new(), true);
     UNSUPPORTED.with(|c| c.set(None));
@@ -2150,7 +2144,6 @@ fn check_with<P: cache_access::CachePolicy>(
                         read = says;
                         open = open_among(env, dec.b, &named);
                         is_safe = safe;
-                        too_deep.set(dec.past_the_depth_limit(&own));
                         if let Some(why) = dec.unsupported {
                             UNSUPPORTED.with(|c| c.set(Some(why)));
                         }
@@ -2218,9 +2211,6 @@ fn check_with<P: cache_access::CachePolicy>(
     };
     if let Some(why) = changed {
         return Verdict::Refused(why);
-    }
-    if too_deep.get() {
-        return Verdict::Stopped(Limit::RecDepth);
     }
     if let Some(why) = UNSUPPORTED.with(|c| c.get()) {
         return Verdict::Unsupported(why);
@@ -2696,32 +2686,6 @@ fn changed_since(env: &Environment, d: &LDecl) -> Option<String> {
     let mut of = names.iter().zip(records).zip(says);
     of.find(|((_, r), says)| r.fingerprint != says.fingerprint)
         .map(|((n, _), _)| changed(n))
-}
-
-impl<B: TermsMut> Dec<'_, B> {
-    /// Whether Lean's kernel's calls to check `own`, the declaration just decoded, are nested past the
-    /// scope's recursion depth ([`slean_kernel::depth`]): its types, then its values, as Lean checks them.
-    fn past_the_depth_limit(&mut self, own: &[ExportDecl]) -> bool {
-        let Some(limit) = crate::interrupt::rec_depth_budget() else {
-            return false;
-        };
-        if usize::from(self.nested) < limit.min(usize::from(u8::MAX)) {
-            return false;
-        }
-        let constants = || {
-            own.iter().filter_map(|d| match d {
-                ExportDecl::Constant(c) => Some(c),
-                ExportDecl::Inductive { .. } => None,
-            })
-        };
-        let types = constants().map(|c| c.cval().ty);
-        let mut terms: Vec<ExprId> = types.chain(constants().filter_map(|c| c.value())).collect();
-        terms.retain(|&e| e != ExprId::NONE);
-        terms
-            .iter()
-            .any(|&e| slean_kernel::depth::nested_past(self.b, e, limit))
-            && slean_kernel::depth::past_limit(self.b, &terms, limit, 0)
-    }
 }
 
 /// [`decode_own`] into a checker's overlay.
