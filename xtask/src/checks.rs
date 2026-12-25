@@ -206,6 +206,10 @@ pub(crate) const TABLE: Table = &[
         "mutant-fuzz --slean {lean} --src {lean4} --seed {seed} --count 2000 --show 200",
         Full(Lean, 6, Cycle),
     ),
+    (
+        "oracle options --slean {lean} --seed {seed}",
+        Full(Lean, 5, Cycle),
+    ),
     // (Stock Lean's kernel does not end on the one left out, and either answer would do.)
     (
         "oracle arena --strict --no-latest --exclude eta-struct-major --slean {lean}",
@@ -1396,7 +1400,7 @@ pub(crate) fn no_cores() {
 
 /// spec 040 FR118: what the checks hold at most, in GiB, all of a check's processes together, on 176 processors: the first line whose text
 /// is in the check's own holds for it, and a check without one holds [`LITTLE`]. Each check says at its end what it held ([`Found::gib`]).
-const HOLD: [(&str, u64); 36] = [
+const HOLD: [(&str, u64); 37] = [
     (
         "oracle slean-tests --strict --no-latest --slean {lean} --slean-env SLEAN_DEBUG=recheck",
         64,
@@ -1422,6 +1426,7 @@ const HOLD: [(&str, u64); 36] = [
     ("oracle mathlib-modules", 42),
     ("oracle heartbeats", 42),
     ("oracle depths", 36),
+    ("oracle options", 60),
     ("oracle edits", 20),
     ("oracle calls", 100),
     // (100 programs at once, made of one: with the 6 GiB of a check that isn't here it was three, and no end within its hour. The two below had

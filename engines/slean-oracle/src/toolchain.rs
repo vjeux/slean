@@ -126,12 +126,7 @@ impl Reference {
 
     /// `PATH` with the toolchain's `bin` first.
     pub fn path_var(&self) -> OsString {
-        let mut path = OsString::from(self.dir.join("bin"));
-        if let Some(p) = std::env::var_os("PATH") {
-            path.push(":");
-            path.push(p);
-        }
-        path
+        path_with(&self.dir.join("bin"))
     }
 
     /// Runs a tool of the toolchain with a clean Lean environment and the toolchain first on
@@ -139,6 +134,16 @@ impl Reference {
     pub fn spec(&self, tool: &str, cwd: impl Into<PathBuf>) -> Spec {
         clean_env(Spec::new(self.bin(tool), cwd)).env("PATH", self.path_var())
     }
+}
+
+/// `PATH` with the directory `bin` first.
+pub fn path_with(bin: &Path) -> OsString {
+    let mut path = OsString::from(bin);
+    if let Some(p) = std::env::var_os("PATH") {
+        path.push(":");
+        path.push(p);
+    }
+    path
 }
 
 /// Removes the Lean-related variables of the oracle's environment from a command, and `CI`,

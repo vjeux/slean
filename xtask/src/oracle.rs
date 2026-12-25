@@ -238,6 +238,10 @@ pub(crate) const OWN_CORPORA: &[(&str, &str)] = &[
         "The `maxRecDepth` that each command of Lean's tests needs: no more than in stock Lean",
     ),
     (
+        "options",
+        "Lean's tests with options drawn at random: each must say what it says in stock Lean",
+    ),
+    (
         "soundness-corpus",
         "Permanent adversarial soundness corpus (.lean + .ndjson + stock leanchecker)",
     ),
@@ -643,6 +647,27 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         println!(
             "{}",
             slean_oracle::depths::check(&reference, &slean, &work, &opts)?
+        );
+        return Ok(());
+    }
+    // spec 040 FR127.
+    if a.corpus == "options" {
+        let bin = match &a.slean {
+            Some(p) => {
+                check_slean_toolchain(p)?;
+                p.clone()
+            }
+            None => build_slean(&[])?,
+        };
+        let opts = slean_oracle::options::Options {
+            filter: a.filter.first().cloned().unwrap_or_default(),
+            seed: a.seed.unwrap_or(0),
+            jobs: slean_oracle::options::at_once(a.jobs),
+        };
+        let slean = Slean::with_env(&bin, env)?;
+        println!(
+            "{}",
+            slean_oracle::options::check(&reference, &slean, &work, &opts)?
         );
         return Ok(());
     }

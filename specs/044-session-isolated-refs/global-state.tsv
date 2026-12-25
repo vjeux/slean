@@ -2357,6 +2357,7 @@ slean-olean-abi	validate	LAST	thread-local	thread	a buffer that this thread's wa
 slean-oracle	corpus::cmd_dir	PRUNED	once	subprocess-only	prunes the oracle's command directory once, in the oracle's own process (a test tool; no session runs there)
 slean-oracle	modules::the_reference_writes_it_too	ASKED	lock	subprocess-only	how many modules this run asked stock Lean again for, in the oracle's own process (a test tool; no session runs there)
 slean-oracle	olean_store	DIR	once	subprocess-only	the oracle's store directory, set once, in the oracle's own process (a test tool; no session runs there)
+slean-oracle	options::Sides::find	FINDS	atomic	subprocess-only	how many of the run's differences were made small, in the oracle's own process (a test tool; no session runs there)
 slean-oracle	process	CRASHED	atomic	subprocess-only	in how many of the oracle's runs a process crashed, in the oracle's own process (a test tool; no session runs there)
 slean-oracle	process	HELPER_READY	atomic	subprocess-only	whether the oracle's binary acts as its exec helper, in the oracle's own process (a test tool; no session runs there)
 slean-oracle	process	PIPED	lock	subprocess-only	where each program that the oracle talks to says that it crashed, in the oracle's own process (a test tool; no session runs there)
