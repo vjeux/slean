@@ -324,16 +324,7 @@ pub mod state_entries {
             return None;
         };
         for (i, param) in decl.params().iter().enumerate() {
-            let arg = args.get(i).cloned().unwrap_or_else(|| {
-                crate::compiler::panic_at(
-                    Arg::erased(),
-                    "Lean.Compiler.LCNF.FixedParams.isEquivalentFunDecl?",
-                    "Lean.Compiler.LCNF.FixedParams",
-                    0,
-                    0,
-                    "index out of bounds",
-                )
-            });
+            let arg = crate::data::panic::elem(args.as_slice(), i, Arg::erased);
             if !::lean_types::lean::compiler::lcnf::basic::lean_compiler_lcnf_inst_beq_arg_beq::<
                 crate::data::derive_rt::Rt,
                 _,

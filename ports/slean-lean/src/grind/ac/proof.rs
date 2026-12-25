@@ -932,7 +932,7 @@ names! {
 fn mk_context(m: &mut ACProofM<'_>, h: Expr) -> Res<Expr> {
     use crate::grind::arith::linear::proof::{collect_map_vars, mk_let_of_map, nat_e};
     use crate::grind::var_rename::{FoundVars, collect_var, found_vars_to_array, mk_var_rename};
-    use slean_rt::containers::{HashSetExt, PersistentArrayExt};
+    use slean_rt::containers::HashSetExt;
     let s = get_struct(m)?;
     let st = m.inner().with_state(|s| s.clone());
     let var_decls = st.var_decls().obj().clone();
@@ -974,15 +974,17 @@ fn mk_context(m: &mut ACProofM<'_>, h: Expr) -> Res<Expr> {
         ),
         s.r#type().clone(),
     );
-    let mut vars = Vec::with_capacity(vars2.len());
-    for x in vars2.iter() {
-        match x.to_small().and_then(|i| all.get(i)) {
-            Some(v) => vars.push(Expr::app(up.clone(), v.clone())),
-            None => {
-                return crate::grind::handles::panic_m("Error: index out of bounds");
-            }
-        }
-    }
+    let var = |x| {
+        crate::data::panic::persistent_elem(
+            &all,
+            x,
+            crate::data::vocab::expr_consts::inst_inhabited_expr,
+        )
+    };
+    let vars: Vec<Expr> = vars2
+        .iter()
+        .map(|x| Expr::app(up.clone(), var(x)))
+        .collect();
     let r = var_rename.clone();
     let h = mk_let_of_map(
         &seq_decls,

@@ -277,13 +277,9 @@ fn is_app_of(e: &Expr, n: &Name) -> bool {
 /// `n.eraseMacroScopes.getString!`.
 fn erased_string(n: &Name) -> String {
     let n = slean_init::core_data::init::prelude::name_erase_macro_scopes(n);
-    match n.view() {
-        NameView::Str { str, .. } => str.as_str().to_string(),
-        _ => {
-            crate::tactic::calls::lean_panic("unexpected Name");
-            String::new()
-        }
-    }
+    crate::data::data::name::get_string_bang(&n)
+        .as_str()
+        .to_string()
 }
 
 /// `mkToJsonHeader indVal`.
@@ -880,7 +876,9 @@ fn head_const(m: &MetaM<'_>, e: &Expr) -> Name {
         ExprView::Const { decl_name, .. } => decl_name.clone(),
         _ => {
             let _ = m;
-            crate::tactic::calls::lean_panic("constName!");
+            crate::tactic::calls::lean_panic(
+                "PANIC at Lean.Expr.constName! Lean.Expr:1028:17: constant expected",
+            );
             crate::tactic::names::anonymous()
         }
     }

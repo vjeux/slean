@@ -14,7 +14,8 @@ use super::ineq_cnstr::ineq_cnstr_assert;
 use super::linear_m::{get_struct, get_var, modify_struct_with, poly_eval_q};
 use super::var::{diseq_cnstr_denote_expr, eq_cnstr_denote_expr, ineq_cnstr_denote_expr};
 use crate::core::rt::message::of_text;
-use crate::grind::handles::{Res, panic_m, throw_error, trace};
+use crate::data::panic::persistent_elem;
+use crate::grind::handles::{Res, throw_error, trace};
 use crate::m;
 use lean_obj::{Int, LArray, Nat, Value};
 use lean_types::init::data::rat::basic::Rat;
@@ -140,15 +141,13 @@ pub fn set_assignment(m: &mut LinearM<'_>, x: &Nat, v: Rat) -> Res<()> {
     Ok(())
 }
 
-fn cnstrs_at<T: Value>(arr: &lean_obj::Obj, x: &Nat) -> Res<Vec<T>> {
-    let a = PersistentArray::<PersistentArray<T>>::cast_ref(arr);
-    match x.to_small().and_then(|i| a.get(i)) {
-        Some(cs) => Ok(cs.foldl(Vec::new(), |mut v, c| {
-            v.push(c.clone());
-            v
-        })),
-        None => panic_m("PANIC at outOfBounds Init.GetElem:18:2: index out of bounds"),
-    }
+/// `arr[x]!`.
+fn cnstrs_at<T: Value>(arr: &lean_obj::Obj, x: &Nat) -> Vec<T> {
+    let arr = PersistentArray::<PersistentArray<T>>::cast_ref(arr);
+    persistent_elem(arr, x, PersistentArray::empty).foldl(Vec::new(), |mut v, c| {
+        v.push(c.clone());
+        v
+    })
 }
 
 /// `getBestLower? x`: the largest lower bound of `x` (strict preferred on ties) and its
@@ -156,7 +155,7 @@ fn cnstrs_at<T: Value>(arr: &lean_obj::Obj, x: &Nat) -> Res<Vec<T>> {
 pub fn get_best_lower_q(m: &mut LinearM<'_>, x: &Nat) -> Res<LOption<Prod<Rat, IneqCnstr>>> {
     let s = get_struct(m)?;
     let mut best: Option<(Rat, IneqCnstr)> = None;
-    for c2 in cnstrs_at::<IneqCnstr>(s.lowers(), x)? {
+    for c2 in cnstrs_at::<IneqCnstr>(s.lowers(), x) {
         let PolyView::Add { k, p, .. } = c2.p().view() else {
             return throw_unexpected_ineq(m, &c2);
         };
@@ -182,7 +181,7 @@ pub fn get_best_lower_q(m: &mut LinearM<'_>, x: &Nat) -> Res<LOption<Prod<Rat, I
 pub fn get_best_upper_q(m: &mut LinearM<'_>, x: &Nat) -> Res<LOption<Prod<Rat, IneqCnstr>>> {
     let s = get_struct(m)?;
     let mut best: Option<(Rat, IneqCnstr)> = None;
-    for c2 in cnstrs_at::<IneqCnstr>(s.uppers(), x)? {
+    for c2 in cnstrs_at::<IneqCnstr>(s.uppers(), x) {
         let PolyView::Add { k, p, .. } = c2.p().view() else {
             return throw_unexpected_ineq(m, &c2);
         };
@@ -208,7 +207,7 @@ pub fn get_best_upper_q(m: &mut LinearM<'_>, x: &Nat) -> Res<LOption<Prod<Rat, I
 pub fn get_diseq_values(m: &mut LinearM<'_>, x: &Nat) -> Res<LArray<Prod<Rat, DiseqCnstr>>> {
     let s = get_struct(m)?;
     let mut r = Vec::new();
-    for c in cnstrs_at::<DiseqCnstr>(s.diseqs(), x)? {
+    for c in cnstrs_at::<DiseqCnstr>(s.diseqs(), x) {
         let PolyView::Add { k, p, .. } = c.p().view() else {
             return throw_unexpected_diseq(m, &c);
         };

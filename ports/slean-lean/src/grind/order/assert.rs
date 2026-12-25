@@ -12,6 +12,7 @@ use super::order_m::{
     targets, weight_add, weight_is_neg, weight_is_zero, weight_le, weight_lt,
 };
 use crate::core::rt::message::of_text;
+use crate::data::panic::persistent_elem;
 use crate::grind::goal_types::already_internalized;
 use crate::grind::handles::{Res, meta, sym, trace};
 use crate::grind::meta_calls::infer_type;
@@ -173,23 +174,15 @@ pub fn set_proof(m: &mut OrderM<'_>, u: Nat, v: Nat, p: ProofInfo) -> Res<()> {
 /// The edges out of `u` (`(← getStruct).targets[u]!`), read once.
 fn targets_of(m: &mut OrderM<'_>, u: &Nat) -> Res<Vec<(Nat, Weight)>> {
     let s = get_struct(m)?;
-    match u.to_small().and_then(|i| targets(&s).get(i).cloned()) {
-        Some(es) => Ok(super::omap::entries::<Weight>(&es)),
-        None => crate::grind::handles::panic_m(
-            "PANIC at outOfBounds Init.GetElem:18:2: index out of bounds",
-        ),
-    }
+    let es = persistent_elem(targets(&s), u, super::omap::empty::<Weight>);
+    Ok(super::omap::entries::<Weight>(&es))
 }
 
 /// The edges into `u` (`(← getStruct).sources[u]!`), read once.
 fn sources_of(m: &mut OrderM<'_>, u: &Nat) -> Res<Vec<(Nat, Weight)>> {
     let s = get_struct(m)?;
-    match u.to_small().and_then(|i| sources(&s).get(i).cloned()) {
-        Some(es) => Ok(super::omap::entries::<Weight>(&es)),
-        None => crate::grind::handles::panic_m(
-            "PANIC at outOfBounds Init.GetElem:18:2: index out of bounds",
-        ),
-    }
+    let es = persistent_elem(sources(&s), u, super::omap::empty::<Weight>);
+    Ok(super::omap::entries::<Weight>(&es))
 }
 
 /// `isShorter u v k`: no known path from `u` to `v`, or a longer one.

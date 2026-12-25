@@ -19,6 +19,7 @@ use super::var::{
     diseq_cnstr_denote_expr, eq_cnstr_denote_expr, ineq_cnstr_denote_expr, poly_denote_expr,
 };
 use crate::core::rt::message::of_text;
+use crate::data::panic::persistent_elem;
 use crate::grind::handles::{Res, panic_m, trace, with_inc_rec_depth};
 use crate::m;
 use lean_obj::monad::MonadHandle;
@@ -362,13 +363,6 @@ fn split_by<T: Value>(
     (kept, todo)
 }
 
-fn parr_at<T: Value>(a: &PersistentArray<T>, x: &Nat) -> Res<T> {
-    match x.to_small().and_then(|i| a.get(i)) {
-        Some(v) => Ok(v.clone()),
-        None => panic_m("PANIC at outOfBounds Init.GetElem:18:2: index out of bounds"),
-    }
-}
-
 /// `updateLowers`/`updateUppers a x c y` (private): `y`'s bounds mentioning `x` rewritten with
 /// `c`.
 fn update_bounds(
@@ -388,7 +382,7 @@ fn update_bounds(
     } else {
         s.uppers()
     });
-    let cs = parr_at(arr, y)?;
+    let cs = persistent_elem(arr, y, PersistentArray::empty);
     let x2 = x.clone();
     let (kept, todo) = split_by(&cs, |c: &IneqCnstr| coeff(c.p(), &x2));
     let y2 = y.clone();
@@ -497,10 +491,8 @@ fn update_diseqs(m: &mut LinearM<'_>, a: &Int, x: &Nat, c: &EqCnstr, y: &Nat) ->
         return Ok(());
     }
     let s = get_struct(m)?;
-    let cs = parr_at(
-        PersistentArray::<PersistentArray<DiseqCnstr>>::cast_ref(s.diseqs()),
-        y,
-    )?;
+    let diseqs = PersistentArray::<PersistentArray<DiseqCnstr>>::cast_ref(s.diseqs());
+    let cs = persistent_elem(diseqs, y, PersistentArray::empty);
     let x2 = x.clone();
     let (kept, todo) = split_by(&cs, |d: &DiseqCnstr| coeff(d.p(), &x2));
     let y2 = y.clone();
@@ -532,7 +524,8 @@ fn update_occs_at(m: &mut LinearM<'_>, a: &Nat, x: &Nat, c: &EqCnstr, y: &Nat) -
 /// `updateOccs a x c` (private): `x`'s occurrences rewritten with its elimination equation.
 fn update_occs(m: &mut LinearM<'_>, a: &Nat, x: &Nat, c: &EqCnstr) -> Res<()> {
     let s = get_struct(m)?;
-    let ys = parr_at(PersistentArray::<TreeSet<Nat>>::cast_ref(s.occurs()), x)?;
+    let occurs = PersistentArray::<TreeSet<Nat>>::cast_ref(s.occurs());
+    let ys = persistent_elem(occurs, x, slean_rt::containers::TreeSetExt::empty);
     let x2 = x.clone();
     modify_struct_with(m, move |s: Struct| {
         let occ = PersistentArray::<TreeSet<Nat>>::cast_ref(s.occurs()).clone();

@@ -152,7 +152,7 @@ pub fn mk_h_congr_with_arity_for_const_q(
                 &thm_name,
                 levels,
                 "Lean.Meta.mkHCongrWithArityForConst?",
-                461,
+                464,
             )
         },
         |_, _| Ok(None),
@@ -175,7 +175,7 @@ pub fn mk_congr_simp_for_const_q(
                 &thm_name,
                 levels,
                 "Lean.Meta.mkCongrSimpForConst?",
-                478,
+                481,
             )
         },
         |m, ex| {

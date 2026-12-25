@@ -382,7 +382,9 @@ pub fn visit_post(
             None => {
                 let msg = slean_init::system::init::util::mk_panic_message_with_decl(
                     &LString::new("Lean.Elab.InfoTree.Util"),
-                    &LString::new("Lean.Elab.InfoTree.visitM.go"),
+                    &LString::new(
+                        "_private.Lean.Elab.InfoTree.Util.0.Lean.Elab.InfoTree.visitM.go",
+                    ),
                     Nat::small(65),
                     Nat::small(21),
                     &LString::new("unexpected context-free info tree node"),

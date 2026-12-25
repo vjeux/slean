@@ -35,7 +35,7 @@ fn check(cond: bool, decl: &str, line: u32, col: u32, text: &str) {
 
 /// `checkVars`: the variable map and the variable array agree.
 pub fn check_vars(m: &mut ACM<'_>) -> Res<()> {
-    const D: &str = "Lean.Meta.Grind.AC.checkVars";
+    const D: &str = "_private.Lean.Meta.Tactic.Grind.AC.Inv.0.Lean.Meta.Grind.AC.checkVars";
     let s = get_struct(m)?;
     let vars = PersistentArray::<Expr>::cast_ref(s.vars()).clone();
     let size = PersistentArrayExt::size(&vars);
@@ -60,21 +60,27 @@ pub fn check_vars(m: &mut ACM<'_>) -> Res<()> {
                 let _ = slean_init::core_data::init::prelude::panic(
                     &unit,
                     lean_obj::LString::new(
-                        "PANIC at Lean.Meta.Grind.AC.checkVars Lean.Meta.Tactic.Grind.AC.Inv:21:6: unreachable code has been reached",
+                        "PANIC at _private.Lean.Meta.Tactic.Grind.AC.Inv.0.Lean.Meta.Grind.AC.checkVars Lean.Meta.Tactic.Grind.AC.Inv:21:6: unreachable code has been reached",
                     ),
                 );
             }
         }
         num += 1;
     }
-    check(size == num, D, 23, 2, "s.vars.size == num\n\n");
+    check(
+        size == num,
+        D,
+        23,
+        2,
+        "s.vars.size == num\n\n/-\n**Note**: Elements in the todo queue are not fully simplified.\nRecall that we only (fully) simplify them when adding them to the basis.\n-/\n",
+    );
     Ok(())
 }
 
 /// `checkSeq s simplified`: sorted when commutative; when simplified, no neutral element unless
 /// alone and no adjacent duplicates when idempotent.
 pub fn check_seq(m: &mut ACM<'_>, s: &Seq, simplified: bool) -> Res<()> {
-    const D: &str = "Lean.Meta.Grind.AC.checkSeq";
+    const D: &str = "_private.Lean.Meta.Tactic.Grind.AC.Inv.0.Lean.Meta.Grind.AC.checkSeq";
     if is_commutative(m)? {
         check(is_sorted(s), D, 31, 4, "s.isSorted\n  ");
     }
@@ -115,7 +121,7 @@ pub fn check_basis(m: &mut ACM<'_>) -> Res<()> {
     for c in basis {
         check(
             compare(c.lhs(), c.rhs()) == Ordering::Greater,
-            "Lean.Meta.Grind.AC.checkBasis",
+            "_private.Lean.Meta.Tactic.Grind.AC.Inv.0.Lean.Meta.Grind.AC.checkBasis",
             43,
             4,
             "compare c.lhs c.rhs == .gt\n    ",

@@ -9,7 +9,8 @@
 //! export!.
 
 use super::linear_m::{get_one, get_struct, modify_struct_with, set_term_struct_id};
-use crate::grind::handles::{Res, panic_m, throw_error};
+use crate::data::panic::persistent_elem;
+use crate::grind::handles::{Res, throw_error};
 use crate::m;
 use lean_obj::{Int, Nat, Value};
 use lean_types::init::grind::ordered::linarith::{Poly, PolyView};
@@ -92,19 +93,18 @@ pub fn mk_var(m: &mut LinearM<'_>, e: Expr, mark: bool) -> Res<Nat> {
 }
 
 /// `vars[x]!` of the structure.
-fn var_of(s: &Struct, x: &Nat) -> Res<Expr> {
-    match x
-        .to_small()
-        .and_then(|i| PersistentArray::<Expr>::cast_ref(s.vars()).get(i))
-    {
-        Some(e) => Ok(e.clone()),
-        None => panic_m("PANIC at outOfBounds Init.GetElem:18:2: index out of bounds"),
-    }
+fn var_of(s: &Struct, x: &Nat) -> Expr {
+    let vars = PersistentArray::<Expr>::cast_ref(s.vars());
+    persistent_elem(
+        vars,
+        x,
+        crate::data::vocab::expr_consts::inst_inhabited_expr,
+    )
 }
 
 /// `Poly.denoteExpr.denoteTerm k x`.
 fn denote_term(s: &Struct, k: &Int, x: &Nat) -> Res<Expr> {
-    let v = var_of(s, x)?;
+    let v = var_of(s, x);
     if *k == Int::from_i64(1) {
         return Ok(v);
     }

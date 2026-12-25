@@ -990,11 +990,9 @@ pub fn process_var(m: &mut SearchM<'_>, x: &Nat) -> Res<()> {
             }
             match r.view() {
                 FindIntValResultView::Dvd => {
-                    let Some(dvd) = dvd.get().cloned() else {
-                        return panic_m(
-                            "PANIC at Option.get! Init.Data.Option.BasicAux:22:14: value is none",
-                        );
-                    };
+                    let default = || super::types::inst_inhabited_dvd_cnstr().default().clone();
+                    let none = || crate::data::panic::option_get_bang_none(default());
+                    let dvd = dvd.get().cloned().unwrap_or_else(none);
                     resolve_cooper_dvd(m, c1, c2, dvd)
                 }
                 FindIntValResultView::Diseq { c } => {
@@ -1087,7 +1085,9 @@ pub fn find_case(m: &mut SearchM<'_>, dec_vars: &FVarIdSet) -> Res<Case> {
                 "PANIC at _private.Lean.Meta.Tactic.Grind.Arith.Cutsat.Search.0.Lean.Meta.Grind.Arith.Cutsat.findCase {MODULE}:545:4: assertion violation: numCases > 0\n    "
             ))?;
         }
-        let case = at(&cases, n.saturating_sub(1));
+        let last = Nat::small(n.saturating_sub(1));
+        let default = <Case as lean_types::derive::Inhabited>::default_value;
+        let case = crate::data::panic::persistent_elem(&cases, &last, default);
         m.inner_mut().state().update(|s| {
             let c = crate::data::data::persistent_array::pop(::lean_obj::Value::from_obj(
                 ::lean_obj::Value::into_obj(Cases::from_obj(s.cases().clone())),
@@ -1308,11 +1308,11 @@ pub fn reset_decision_stack(m: &mut SearchM<'_>) -> Res<()> {
     let cases = m
         .inner_mut()
         .with_state(|s| Cases::cast_ref(s.cases()).clone());
-    if PersistentArrayExt::size(&cases) == 0 {
+    let Some(first) = PersistentArrayExt::get(&cases, 0).cloned() else {
         return Ok(());
-    }
+    };
     let assignment = get(goal(m))?.assignment().clone();
-    restore_state(m, at(&cases, 0).saved().clone());
+    restore_state(m, first.saved().clone());
     modify(goal(m), move |s| s.with_assignment(assignment));
     Ok(())
 }

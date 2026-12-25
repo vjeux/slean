@@ -687,7 +687,7 @@ fn process_offset(s: &mut SymM<'_>, u: &mut Unify<'_>, p: &Offset, e: &Offset) -
     match (offset_parts(p), offset_parts(e)) {
         ((None, _), (None, _)) => crate::sym::sym_m::panic_default(
             s,
-            "PANIC at _private.Lean.Meta.Sym.Pattern.0.Lean.Meta.Sym.process.processOffset Lean.Meta.Sym.Pattern:631:16: unreachable code has been reached",
+            "PANIC at _private.Lean.Meta.Sym.Pattern.0.Lean.Meta.Sym.process.processOffset Lean.Meta.Sym.Pattern:656:24: unreachable code has been reached",
         ),
         ((None, k1), (Some(e), k2)) => {
             if k1 < k2 {
