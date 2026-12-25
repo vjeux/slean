@@ -92,7 +92,8 @@ pub fn suggestion_text_to_message_data(s: &SuggestionText) -> MessageData {
             crate::data::vocab::message_format::of_syntax(a1.raw().clone())
         }
         SuggestionTextView::String { a0 } => {
-            crate::data::vocab::message_format::string_to_message_data_port(a0.clone())
+            // `MessageData.ofFormat ∘ format`: one text, whatever line breaks are in it
+            crate::core::rt::message::of_text_string(a0.clone())
         }
     }
 }

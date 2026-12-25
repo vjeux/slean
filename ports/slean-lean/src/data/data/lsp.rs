@@ -2156,51 +2156,36 @@ pub fn inst_from_json_text_document_content_change_event() -> lean_obj::Obj {
     })
 }
 
-/// `Lean.Lsp.instForInModuleRefsProdRefIdentRefInfoOfMonad`: `forIn` over the underlying
-/// `Std.TreeMap RefIdent RefInfo`, entries in key order as pairs, stopping at the first `.done`
-/// (`Impl.forInStep`, then the step's value).
+/// `Lean.Lsp.instForInModuleRefsProdRefIdentRefInfoOfMonad`: `forIn` over the underlying `Std.TreeMap RefIdent RefInfo`, that is
+/// `Impl.forInStep` over its tree (a step of the monad for each node, its empty places too), then the last step's value.
 #[lean_obj::lean_export("Lean.Lsp.instForInModuleRefsProdRefIdentRefInfoOfMonad", erased = [0], red_arg(x1))]
 pub fn inst_for_in_module_refs(
     inst: lean_types::init::prelude::Monad<lean_obj::Obj>,
 ) -> lean_obj::Obj {
     use crate::data::monad::Dict;
-    use lean_obj::{LArray, Obj};
-    let inst = lean_obj::Shared::new(inst);
-    crate::data::data::lsp::closure_fn(4, move |a| {
-        let d = Dict::new(inst.get());
-        let entries: LArray<Obj> = LArray::from_vec(slean_rt::containers::tree_map::raw::foldl(
-            &a[1],
-            Vec::new(),
-            |mut v, k, x| {
-                v.push(lean_types::Prod::<Obj, Obj>::new(k.clone(), x.clone()).into_obj());
-                v
-            },
-        ));
-        // `ForInStep.done b` is constructor 0, `.yield b` constructor 1. A continuation's Lean
-        // values (the instance, `f`, the entries) are its captures.
-        fn step(d: &Dict, f: &Obj, es: &LArray<Obj>, i: usize, acc: Obj) -> Obj {
-            let Some(e) = es.get(i) else {
-                return d.pure(Obj::new_ctor(1, [acc], 0).finish());
-            };
-            let r = lean_obj::closure::Closure::cast_ref(f).apply2(e.clone(), acc);
-            let caps = vec![d.inst(), f.clone(), es.clone().into_obj()];
-            d.bind_with(r, caps, move |c, s| {
-                let d = Dict::of(&c[0]);
-                let ctor = s.ctor().expect("ForInStep");
-                let (tag, field) = (ctor.tag(), ctor.field(0).clone());
-                if tag == 0 {
-                    d.pure(Obj::new_ctor(0, [field], 0).finish())
-                } else {
-                    step(&d, &c[1], LArray::<Obj>::cast_ref(&c[2]), i + 1, field)
-                }
-            })
-        }
-        let r = step(&d, &a[3], &entries, 0, a[2].clone());
-        d.bind_with(r, vec![d.inst()], |c, s| {
-            Dict::of(&c[0]).pure(s.ctor().expect("ForInStep").field(0).clone())
+    use lean_obj::{Obj, closure::Closure};
+    use slean_init::core_data::init::control::basic::for_in_step_value;
+    use slean_init::core_data::lean_std::data::d_tree_map::internal::queries::impl_for_in_step;
+    // `forIn {β} refs init f`
+    let for_in = Closure::from_fn_with(vec![inst.into_obj()], 4, |c, args| {
+        let [_, refs, init, f] = <[Obj; 4]>::try_from(args).expect("four arguments");
+        let d = Dict::of(&c[0]);
+        let f = Closure::from_fn_with(vec![f], 3, |c, args| {
+            let [k, v, b] = <[Obj; 3]>::try_from(args).expect("three arguments");
+            let of = lean_types::Prod::<Obj, Obj>::new(k, v).into_obj();
+            Closure::from_obj(c[0].take()).into_apply2(of, b)
+        });
+        let steps = impl_for_in_step(
+            lean_types::init::prelude::Monad::from_obj(d.inst()),
+            f.into_obj(),
+            init,
+            Value::from_obj(refs),
+        );
+        d.bind_with(steps, vec![d.inst()], |c, step| {
+            Dict::of(&c[0]).pure(for_in_step_value(Value::cast_ref(&step)))
         })
-    })
-    .into_obj()
+    });
+    for_in.into_obj()
 }
 
 lean_obj::import! {
