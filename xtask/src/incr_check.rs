@@ -11,6 +11,8 @@
 //! must hold, and must not, instead: what the cut-off decides by.
 use crate::util::{Args, par_map, repo_root};
 use slean_oracle::toolchain::users_command;
+use std::collections::HashMap;
+use std::io::{BufRead, BufReader, Read};
 use std::path::{Path, PathBuf};
 
 pub const USAGE: &str = "  incr-check [--slean BIN] [--keep] [--lake] <file or dir>...
@@ -755,9 +757,54 @@ fn scenario(bin: &Path, dir: &Path, text: &str) -> Result<usize, String> {
     Ok(rest.len() + 1)
 }
 
+/// The answers a worker wrote on `r` (`{"id": …, "exit": …, "stdout": n, "stderr": m}` and the
+/// outputs' bytes after it, or `{"id": …, "declined": why}`), by request id; read until the
+/// stream ends.
+fn read_answers(r: impl Read) -> HashMap<u64, Result<(i64, Vec<u8>, Vec<u8>), String>> {
+    let mut r = BufReader::new(r);
+    let mut out = HashMap::new();
+    loop {
+        let mut line = String::new();
+        if !matches!(r.read_line(&mut line), Ok(n) if n > 0) {
+            break;
+        }
+        let Ok(v) = serde_json::from_str::<serde_json::Value>(&line) else {
+            continue;
+        };
+        let Some(id) = v.get("id").and_then(|i| i.as_u64()) else {
+            continue;
+        };
+        if let Some(why) = v.get("declined") {
+            out.insert(id, Err(why.as_str().unwrap_or("declined").to_string()));
+            continue;
+        }
+        let len = |k: &str| v.get(k).and_then(|n| n.as_u64()).unwrap_or(0) as usize;
+        let (lo, le) = (len("stdout"), len("stderr"));
+        let mut so = vec![0u8; lo];
+        let mut se = vec![0u8; le];
+        if r.read_exact(&mut so).is_err() || r.read_exact(&mut se).is_err() {
+            break;
+        }
+        let exit = v.get("exit").and_then(|e| e.as_i64()).unwrap_or(-1);
+        out.insert(id, Ok((exit, so, se)));
+    }
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// spec 043 FR11: a worker's answers are read by id, outputs and declines alike.
+    #[test]
+    fn answers_are_read_by_id() {
+        let mut bytes = Vec::new();
+        bytes.extend_from_slice(b"{\"id\": 7, \"exit\": 1, \"stdout\": 3, \"stderr\": 2}\nabcde");
+        bytes.extend_from_slice(b"{\"id\": 3, \"declined\": \"the worker retires\"}\n");
+        let a = read_answers(&bytes[..]);
+        assert_eq!(a[&7], Ok((1, b"abc".to_vec(), b"de".to_vec())));
+        assert_eq!(a[&3], Err("the worker retires".to_string()));
+    }
 
     /// spec 043 FR5: each `-- reads:` line is about the first command after it, past blank lines and
     /// comments; one that says nothing known, or is about no command, is an error.
@@ -889,7 +936,7 @@ fn sessions_pass(bin: &Path, dir: &Path, scenarios: &[(String, String)]) -> Resu
         }
     }
     drop(stdin);
-    let answers = crate::sessions_shuffled::read_answers(&mut stdout);
+    let answers = read_answers(&mut stdout);
     let _ = child.wait();
     for round in 0..rounds {
         for (k, (name, d, clean)) in expected.iter().enumerate() {

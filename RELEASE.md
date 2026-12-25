@@ -12,7 +12,7 @@ How a `slean` release (`v<lean-version>-slean.<major>.<minor>.<patch>`) is cut, 
 
 A release MUST NEVER be the moment broken stdlib builds, broken Windows compiles, or untriaged test regressions are discovered. The following gates run continuously between releases:
 
-- **One check of everything (`cargo xtask full-check`, spec 004 FR82):** every check there is, once, on one commit, with a release build: Lean's tests, Mathlib, the soundness corpus and the fuzzers, Lake against stock Lake, every crate's tests, the sources, the other systems, and what long items cost. It runs on `main` all the time; before a commit gets there, the checks are right that its files can have broken (`cargo xtask land`, FR79). A release is made from a commit that all of it was right on.
+- **One check of everything (`cargo xtask full-check`, spec 004 FR82):** every check there is, once, on one commit, with a release build: Lean's tests, Mathlib, the soundness corpus and the fuzzers, Lake against stock Lake, every crate's tests, the sources, the other systems, and what long items cost. Before a commit gets on `main`, one short list of them is right on it (`cargo xtask land`, FR79); most run there all the time, and some before a release alone (`--release`). A release is made from a commit that all of it was right on.
 - **Version branches:** `main` is merged into every active `lean-4.*` branch as it moves (a clean 2-parent merge, then the full check on that branch, which is of its Lean), so that a release has no merges to make.
 - **Permanent CDN rule:** NEVER delete or overwrite `pgo-data-*` releases/tags on `vjeux/slean-cdn`.
 
@@ -92,9 +92,9 @@ Write down for each: wall time, processor time, the peak `Pss_Anon` and `Pss` of
 
 ### Track E — The Full Check, on the Release's Own Commits (`spec 004 FR82`, `spec 035 FR34`)
 
-`cargo xtask full-check` on each version's release commit, on as many machines as there are, from the cut on: it takes longer than the archives do. **`release publish --finalize` asks for its records,** `target/full-check/<commit>*.json`, and refuses a version of which one check wasn't right or didn't run. So:
+`cargo xtask full-check --release` on each version's release commit, on as many machines as there are, from the cut on: it takes longer than the archives do. **`release publish --finalize` asks for its records,** `target/full-check/<commit>*.json`, and refuses a version of which one check wasn't right or didn't run. So:
 
-- What counts is the record. A check run by hand has none, and a landing's checks (`--landing`) are half of them.
+- What counts is the record. A check run by hand has none, and a landing's checks (`--landing`) are a quarter of them.
 - The records of several machines lie side by side in that directory, under any names that begin with the commit.
 - **A check that's wrong by what it holds itself,** a number, a list, an expected output, while slean's answer is right, is corrected in a commit right above the release's and runs again there. It counts for the release where Git finds no file changed that an archive is built with; `--finalize` names the check, that commit and the files. That commit has to be on a branch of the repository's, `lean-<version>-slean.<X.Y>` for example, and then goes to `main` as any other.
 

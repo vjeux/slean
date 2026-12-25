@@ -12,11 +12,11 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::Duration;
 
-pub const USAGE: &str = "  crate-tests [CRATE]...
+pub const USAGE: &str = "  crate-tests [--no-run] [CRATE]...
       `cargo fmt --all --check`, then the tests of every crate of the workspace (or of these), built in one go and run
       several programs at once, against the toolchain in target/, stock Lean and Lean's sources (spec 004 FR74). A
       program that fails beside the others runs once more, alone. Tests that don't build fail, as a failed one does, and
-      a crate that ran none.
+      a crate that ran none. --no-run: only builds them, which needs no toolchain: a machine can do it while that is built.
   kernel-exports
       slean's kernel reads stock Lean's exports of `Init`, `Std` and Mathlib, and accepts every declaration (spec 004
       FR68).
@@ -56,13 +56,21 @@ const NO_TESTS: &[&str] = &[
 /// `cargo xtask crate-tests`.
 pub fn crate_tests(args: impl Iterator<Item = String>) -> Result<(), String> {
     let root = crate::util::repo_root();
-    toolchain(&root, false)?;
-    cargo(&root, &["fmt", "--all", "--check"])?;
-    let mut crates: Vec<String> = args.collect();
+    let (switches, mut crates): (Vec<String>, Vec<String>) = args.partition(|a| a == "--no-run");
     if crates.is_empty() {
         crates = members(&root)?;
     }
     let crates: Vec<&str> = crates.iter().map(String::as_str).collect();
+    if !switches.is_empty() {
+        let programs = all_built(&root, &crates)?.len();
+        println!(
+            "crate-tests: built, {programs} programs of {} crates",
+            crates.len()
+        );
+        return Ok(());
+    }
+    toolchain(&root, false)?;
+    cargo(&root, &["fmt", "--all", "--check"])?;
     let passed = tests(&root, &crates, Duration::from_secs(3600))?;
     println!("crate-tests: ok, {passed} tests of {} crates", crates.len());
     Ok(())
@@ -303,10 +311,7 @@ struct Program {
 /// The tests of `crates`, each to end within `limit` (after [`toolchain`]): how many passed, or why not: one that
 /// failed (one that does not find what it needs does, spec 004 FR71), tests that did not build, or a crate that has none.
 pub(crate) fn tests(root: &Path, crates: &[&str], limit: Duration) -> Result<u64, String> {
-    let mut programs = built_tests(root, crates, None)?;
-    for (c, feature) in SECOND_FEATURES.iter().filter(|(c, _)| crates.contains(c)) {
-        programs.extend(built_tests(root, &[c], Some(feature))?);
-    }
+    let programs = all_built(root, crates)?;
     let logs = root.join("target/crate-tests");
     std::fs::create_dir_all(&logs).map_err(|e| format!("{}: {e}", logs.display()))?;
     let own = std::env::var_os("LD_LIBRARY_PATH").unwrap_or_default();
@@ -455,6 +460,15 @@ fn test_features(crates: &[&str]) -> String {
     let of = TEST_FEATURES.iter().filter(|(c, _)| crates.contains(c));
     let of: Vec<String> = of.map(|(c, f)| format!("{c}/{f}")).collect();
     of.join(",")
+}
+
+/// All the tests of `crates`, built: those that a second feature has, too.
+fn all_built(root: &Path, crates: &[&str]) -> Result<Vec<Program>, String> {
+    let mut programs = built_tests(root, crates, None)?;
+    for (c, feature) in SECOND_FEATURES.iter().filter(|(c, _)| crates.contains(c)) {
+        programs.extend(built_tests(root, &[c], Some(feature))?);
+    }
+    Ok(programs)
 }
 
 /// Builds the tests of `crates` in one go, each crate with the features that its tests link with, or with `feature` besides, and
