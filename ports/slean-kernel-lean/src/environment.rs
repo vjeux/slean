@@ -307,7 +307,8 @@ impl TakenIn {
     pub fn module_of(&self, n: &Name) -> Option<(usize, usize)> {
         let env = self.0.as_ref().ok()?;
         let is_there = env.imported(n).is_some_and(|c| records::name_of(c) == n);
-        is_there.then(|| records::module_of(env, n)).flatten()
+        let import = is_there.then(|| crate::meaning::of_import(env))?;
+        import.module_of(n)
     }
 
     /// Whether the import has two constants `n` that it took for one, and nothing shows that they are (spec 014 FR102).

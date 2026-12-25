@@ -162,7 +162,8 @@ pub(crate) struct OfImport {
     /// The import, by its identity ([`Imports::imports_identity`]): kept, so that nothing else gets its address.
     imports: Option<Shared<Obj>>,
     all: Mutex<Meanings>,
-    read: Option<(Arc<ImportRead>, Arc<Loaded>)>,
+    /// What the kernel knows of it ([`records::import`]).
+    known: Option<Arc<records::Import>>,
     /// The import loaded some of its modules without what they keep to themselves. (Else two constants of one name are an error of
     /// the import, and a name means what the file has. So does one in constants that no import gave: nobody relies on what's checked over
     /// those, spec 014 FR105.)
@@ -175,25 +176,26 @@ pub(crate) struct OfImport {
 #[derive(Clone, Copy)]
 struct Of<'a> {
     env: &'a Imports,
+    import: &'a records::Import,
     read: &'a ImportRead,
     loaded: &'a Loaded,
 }
 
 impl OfImport {
     fn new(env: &Imports) -> OfImport {
-        let read = records::read_by_import(env);
-        let hides = read.as_ref().is_some_and(|(_, loaded)| loaded.hides);
+        let known = records::import(env);
+        let hides = known.as_ref().is_some_and(|i| i.loaded.hides);
         let mut all = Meanings::default();
-        if hides && let Some((read, loaded)) = &read {
-            all.several = several(env, loaded);
-            for (at, m) in read.modules.iter().enumerate() {
+        if hides && let Some(i) = &known {
+            all.several = several(env, &i.loaded);
+            for (at, m) in i.read.modules.iter().enumerate() {
                 all.places.entry(m.name.lean_hash()).or_default().push(at);
             }
         }
         OfImport {
             imports: Some(Shared::new(env.imports_identity())),
             all: Mutex::new(all),
-            read,
+            known,
             hides,
             freed: regions::generation(),
         }
@@ -204,8 +206,18 @@ impl OfImport {
     }
 
     fn of<'a>(&'a self, env: &'a Imports) -> Option<Of<'a>> {
-        let (read, loaded) = self.read.as_ref()?;
-        Some(Of { env, read, loaded })
+        let import = &**self.known.as_ref()?;
+        Some(Of {
+            env,
+            import,
+            read: &import.read,
+            loaded: &import.loaded,
+        })
+    }
+
+    /// [`records::Import::module_of`]
+    pub(crate) fn module_of(&self, n: &Name) -> Option<(usize, usize)> {
+        self.known.as_ref()?.module_of(n)
     }
 
     /// The module of the import that has the constant `c`. (Two modules can have a theorem of one name: the one whose object it
@@ -275,8 +287,9 @@ impl OfImport {
 
     /// The name of the module of this index.
     pub(crate) fn module_name(&self, m: usize) -> String {
-        let read = self.read.as_ref().and_then(|(read, _)| read.modules.get(m));
-        read.map(|m| m.name.to_string()).unwrap_or_default()
+        let known = self.known.as_ref();
+        let m = known.and_then(|i| i.read.modules.get(m));
+        m.map(|m| m.name.to_string()).unwrap_or_default()
     }
 
     /// The module of the import whose constant `n` is in `env`.
@@ -296,7 +309,7 @@ impl Drop for OfImport {
         if self.is_stale() {
             std::mem::forget(self.imports.take());
             std::mem::forget(std::mem::take(&mut *self.get()));
-            std::mem::forget(self.read.take());
+            std::mem::forget(self.known.take());
         }
     }
 }
@@ -415,7 +428,7 @@ impl Meanings {
         // (of a theorem that several modules have, the import keeps the last one's, and the index says the first; and a name can be an
         // earlier module's compiled function)
         let n = name_of(c);
-        let first = records::module_of(of.env, n).map(|(at, _)| at);
+        let first = of.import.module_of(n).map(|(at, _)| at);
         let its = first.filter(is_its);
         let its = its.or_else(|| self.several(n)?.modules.iter().copied().find(is_its));
         let home = its.or_else(|| (0..of.loaded.data.len()).find(is_its));
