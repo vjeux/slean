@@ -1,6 +1,6 @@
 /-! Child processes on the runtime: `IO.Process.output`, exit codes (including a signal), piped
 stdin, environment and working directory settings, `kill`, `tryWait`, `takeStdin`, and a command
-that does not exist. -/
+and a working directory that do not exist, which are an error since Lean 4.37 and were an exit code before. -/
 
 def fmt (o : IO.Process.Output) : String :=
   s!"exit {o.exitCode} stdout {repr o.stdout} stderr {repr o.stderr}"
@@ -41,9 +41,15 @@ def main : IO Unit := do
   child.kill
   IO.println s!"killed group: exit {← child.wait}"
   -- a command that does not exist
-  IO.println (fmt (← IO.Process.output { cmd := "slean-no-such-command" }))
+  try
+    IO.println (fmt (← IO.Process.output { cmd := "slean-no-such-command" }))
+  catch e =>
+    IO.println s!"no such command: {e}"
   -- a working directory that does not exist
-  IO.println (fmt (← IO.Process.output { cmd := "pwd", cwd := some "/slean-no-such-dir" }))
+  try
+    IO.println (fmt (← IO.Process.output { cmd := "pwd", cwd := some "/slean-no-such-dir" }))
+  catch e =>
+    IO.println s!"no such directory: {e}"
   -- `run` fails on a nonzero exit code
   try
     discard <| IO.Process.run { cmd := "false" }

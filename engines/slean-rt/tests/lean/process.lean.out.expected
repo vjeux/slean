@@ -9,8 +9,10 @@ running: true
 killed: exit 137
 group: "ready\n"
 killed group: exit 137
-exit 255 stdout "group: \"ready\\n\"\nkilled group: exit 137\n" stderr "could not execute external process 'slean-no-such-command'\n"
-exit 255 stdout "group: \"ready\\n\"\nkilled group: exit 137\nexit 255 stdout \"group: \\\"ready\\\\n\\\"\\nkilled group: exit 137\\n\" stderr \"could not execute external process 'slean-no-such-command'\\n\"\n" stderr "could not change directory to /slean-no-such-dir\n"
+no such command: no such file or directory (error code: 2)
+  file: slean-no-such-command
+no such directory: no such file or directory (error code: 2)
+  file: /slean-no-such-dir
 run: process 'false' exited with code 1
 stderr:
 
