@@ -15,7 +15,7 @@
 use super::util::{
     at, denote_poly, dvd_throw_unexpected, eq_throw_unexpected, gcd_coeffs_prime, get, idx,
 };
-use crate::grind::handles::{Res, meta, panic_m, throw_error, trace};
+use crate::grind::handles::{Res, meta, report_panic, throw_error, trace};
 use crate::grind::meta_calls::mk_eq_refl;
 use crate::meta::inst_testers;
 use lean_obj::{Int, LArray, LString, Nat, Value};
@@ -447,9 +447,11 @@ fn mk_mul_eq_proof(
             let (k, av, h) = (k.clone(), av.clone(), h.clone());
             let same = matches!(a.get(), Some(a0) if lean_glue::instances::lean_expr_eqv(a0.obj(), av.obj()));
             if !same {
-                panic_m::<()>(&format!(
+                // (`ProofM` has a state: the default term)
+                report_panic(&format!(
                     "PANIC at _private.{MODULE}.0.Lean.Meta.Grind.Arith.Cutsat.mkMulEqProof {MODULE}:248:4: assertion violation: a? == some a\n    "
-                ))?;
+                ));
+                return Ok(inst_inhabited_expr());
             }
             let y = get_var_of(m, &av)?;
             let ctx = get_context(m);
@@ -662,9 +664,10 @@ fn mk_div_mod_eq_proof(
         } else {
             ("mkModEqProof", 312)
         };
-        return panic_m(&format!(
+        report_panic(&format!(
             "PANIC at _private.{MODULE}.0.Lean.Meta.Grind.Arith.Cutsat.{decl} {MODULE}:{line}:37: unreachable code has been reached"
         ));
+        return Ok(inst_inhabited_expr());
     };
     let kk = if div {
         a_val.ediv(&b2)

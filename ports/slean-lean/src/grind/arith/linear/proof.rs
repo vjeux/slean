@@ -639,9 +639,7 @@ pub fn ring_ineq_cnstr_to_expr_proof(m: &mut LinearProofM<'_>, c2: &RingIneqCnst
                 &[int_e(&val), xv, p1, pn, rfl_true(), h_eq_one, h],
             ))
         }
-        _ => crate::grind::handles::panic_m(
-            "PANIC at Lean.Meta.Grind.Arith.Linear.RingIneqCnstr.toExprProof: unreachable",
-        ),
+        _ => unreachable!(),
     }
 }
 
@@ -686,9 +684,7 @@ pub fn ring_eq_cnstr_to_expr_proof(m: &mut LinearProofM<'_>, c2: &RingEqCnstr) -
                 &[int_e(&val), xv, p1, pn, rfl_true(), h_eq_one, h],
             ))
         }
-        _ => crate::grind::handles::panic_m(
-            "PANIC at Lean.Meta.Grind.Arith.Linear.RingEqCnstr.toExprProof: unreachable",
-        ),
+        _ => unreachable!(),
     }
 }
 
@@ -725,9 +721,7 @@ pub fn ring_diseq_cnstr_to_expr_proof(m: &mut LinearProofM<'_>, c2: &RingDiseqCn
                 &[int_e(&val), xv, p1, pn, rfl_true(), h_eq_one, h],
             ))
         }
-        _ => crate::grind::handles::panic_m(
-            "PANIC at Lean.Meta.Grind.Arith.Linear.RingDiseqCnstr.toExprProof: unreachable",
-        ),
+        _ => unreachable!(),
     }
 }
 
@@ -1257,9 +1251,7 @@ fn eq_core(m: &mut LinearProofM<'_>, c2: &EqCnstr) -> Res<Expr> {
             let h2 = eq_cnstr_to_expr_proof(m, &c3)?;
             Ok(app_n(hp, &[xv, p1, p2, p, rfl_true(), h1, h2]))
         }
-        _ => crate::grind::handles::panic_m(
-            "PANIC at Lean.Meta.Grind.Arith.Linear.EqCnstr.toExprProof: unreachable",
-        ),
+        _ => unreachable!(),
     }
 }
 
@@ -1278,9 +1270,7 @@ pub fn unsat_proof_to_expr_proof_core(m: &mut LinearProofM<'_>, h: &UnsatProof) 
             let p = diseq_cnstr_to_expr_proof(m, &c)?;
             Ok(Expr::app(pre, p))
         }
-        _ => crate::grind::handles::panic_m(
-            "PANIC at Lean.Meta.Grind.Arith.Linear.UnsatProof.toExprProofCore: unreachable",
-        ),
+        _ => unreachable!(),
     }
 }
 
@@ -1634,26 +1624,22 @@ pub fn set_inconsistent(m: &mut LinearM<'_>, h: UnsatProof) -> Res<()> {
 pub fn propagate_imp_eq(m: &mut LinearM<'_>, c: EqCnstr) -> Res<()> {
     use lean_types::init::grind::ordered::linarith::PolyView;
     let p = c.p().clone();
-    let (x, y) = match p.view() {
-        PolyView::Add { k, v, p: rest } if *k == Int::from_i64(1) => match rest.view() {
-            PolyView::Add {
-                k: k2,
-                v: v2,
-                p: tail,
-            } if *k2 == Int::from_i64(-1) && matches!(tail.view(), PolyView::Nil) => {
-                (v.clone(), v2.clone())
+    let xy = match p.view() {
+        PolyView::Add { k, v: x, p: rest } if *k == Int::from_i64(1) => match rest.view() {
+            PolyView::Add { k, v: y, p: rest }
+                if *k == Int::from_i64(-1) && matches!(rest.view(), PolyView::Nil) =>
+            {
+                Some((x.clone(), y.clone()))
             }
-            _ => {
-                return crate::grind::handles::panic_m(
-                    "PANIC at Lean.Meta.Grind.Arith.Linear.propagateImpEq: unreachable code has been reached",
-                );
-            }
+            _ => None,
         },
-        _ => {
-            return crate::grind::handles::panic_m(
-                "PANIC at Lean.Meta.Grind.Arith.Linear.propagateImpEq: unreachable code has been reached",
-            );
-        }
+        _ => None,
+    };
+    let Some((x, y)) = xy else {
+        return crate::grind::handles::panic_goal(
+            m.inner_mut(),
+            "PANIC at Lean.Meta.Grind.Arith.Linear.propagateImpEq Lean.Meta.Tactic.Grind.Arith.Linear.Proof:490:43: unreachable code has been reached",
+        );
     };
     let a = lm::get_var(m, &x)?;
     let b = lm::get_var(m, &y)?;

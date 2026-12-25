@@ -5,7 +5,7 @@
 //!
 //! Safe code over lean-types handles; entries from export!.
 
-use crate::grind::handles::{Res, panic_m, throw_error};
+use crate::grind::handles::{Res, panic_goal, throw_error};
 
 use crate::core::rt::message::indent_expr;
 use crate::grind::goal_types::is_eqv;
@@ -36,7 +36,8 @@ pub fn mk_diseq_proof_using(g: &mut GoalM<'_>, a: Expr, b: Expr, eq: Expr) -> Re
             (us.clone(), alpha.clone(), c.clone(), d.clone())
         }
         _ => {
-            return panic_m(
+            return panic_goal(
+                g,
                 "PANIC at Lean.Meta.Grind.mkDiseqProofUsing Lean.Meta.Tactic.Grind.Diseq:44:30: unreachable code has been reached",
             );
         }

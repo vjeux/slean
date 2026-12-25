@@ -15,6 +15,7 @@ use crate::sym::expr_match::safe::{app_of, spine};
 use lean_obj::Int;
 use lean_types::init::data::rat::basic::Rat;
 use lean_types::init::meta_types::TransparencyMode;
+use lean_types::init::system::io_error::Error as IoError;
 use lean_types::lean::expr::{Expr, ExprView};
 use lean_types::lean::meta::tactic::grind::types::{ENode, Goal};
 use lean_types::monad::{GoalM, MetaM};
@@ -132,7 +133,8 @@ pub fn is_int_nat_enode(m: &mut MetaM<'_>, n: ENode) -> Res<bool> {
 pub fn get_assignment_q(m: &mut MetaM<'_>, goal: &Goal, e: Expr) -> Res<LOption<Rat>> {
     let root = crate::grind::goal_types::goal_get_root(m, goal, e)?;
     let node = crate::grind::goal_types::goal_get_enode(m, goal, root)?;
-    let cutsat = get_cutsat_assignment_q(goal, &node)?;
+    let cutsat = get_cutsat_assignment_q(goal, &node);
+    let cutsat = cutsat.map_err(|e| crate::meta::realize::io_error_exception(m, e))?;
     if let Some(v) = cutsat.get().cloned() {
         return Ok(LOption::some(v));
     }
@@ -397,20 +399,17 @@ pub fn entry_mk_model(
 
 /// `getCutsatAssignment? goal node` (private): cutsat's assignment of the root `node`'s term
 /// (the solver state read from the goal, `getStateCore`).
-pub fn get_cutsat_assignment_q(goal: &Goal, node: &ENode) -> Res<LOption<Rat>> {
+fn get_cutsat_assignment_q(goal: &Goal, node: &ENode) -> Result<LOption<Rat>, IoError> {
     use lean_types::lean::meta::sym::expr_ptr::{ExprPtr, ExprPtrApi};
     use lean_types::lean::meta::tactic::grind::types::{
         GoalApi, GoalStateApi, SolverExtension, SolverExtensionApi,
     };
     use slean_rt::containers::{PersistentArrayExt, PersistentHashMapExt};
     if !node.self_().ptr_eq(node.root()) {
-        let unit = lean_types::init::prelude::Inhabited::mk(lean_obj::Obj::boxed(0));
-        let _ = slean_init::core_data::init::prelude::panic(
-            &unit,
-            lean_obj::LString::new(
-                "PANIC at _private.Lean.Meta.Tactic.Grind.Arith.Cutsat.Model.0.Lean.Meta.Grind.Arith.Cutsat.getCutsatAssignment? Lean.Meta.Tactic.Grind.Arith.Cutsat.Model:21:2: assertion violation: isSameExpr node.self node.root\n  ",
-            ),
+        crate::grind::handles::report_panic(
+            "PANIC at _private.Lean.Meta.Tactic.Grind.Arith.Cutsat.Model.0.Lean.Meta.Grind.Arith.Cutsat.getCutsatAssignment? Lean.Meta.Tactic.Grind.Arith.Cutsat.Model:21:2: assertion violation: isSameExpr node.self node.root\n  ",
         );
+        return Err(default_error());
     }
     let ext = SolverExtension::<lean_obj::Obj>::from_obj(
         crate::lean_globals::lean::meta::tactic::grind::arith::cutsat::types::CUTSAT_EXT
@@ -429,9 +428,8 @@ pub fn get_cutsat_assignment_q(goal: &Goal, node: &ENode) -> Res<LOption<Rat>> {
         .to_small()
         .and_then(|i| goal.to_goal_state().sstates().get(i).cloned())
     else {
-        return crate::grind::handles::panic_m(
-            "PANIC at outOfBounds Init.GetElem:18:2: index out of bounds",
-        );
+        crate::grind::handles::report_panic(crate::grind::handles::NO_SOLVER_STATE);
+        return Err(default_error());
     };
     let s = lean_types::lean::meta::tactic::grind::arith::cutsat::types::State::from_obj(st);
     let Some(x) = crate::grind::arith::cutsat::util::var_map(&s)
@@ -447,16 +445,18 @@ pub fn get_cutsat_assignment_q(goal: &Goal, node: &ENode) -> Res<LOption<Rat>> {
     }
 }
 
-/// `getCutsatAssignment?`'s C entry signature (`IO`; it does not fail).
+/// `default : IO.Error`
+fn default_error() -> IoError {
+    let error = slean_init::lean_globals::init::system::io_error::INST_INHABITED_ERROR.get();
+    error.default().clone()
+}
+
+/// `getCutsatAssignment?`'s C entry signature.
 #[lean_obj::lean_export(
     "_private.Lean.Meta.Tactic.Grind.Arith.Cutsat.Model.0.Lean.Meta.Grind.Arith.Cutsat.getCutsatAssignment?",
     io,
     boxed
 )]
-pub fn entry_get_cutsat_assignment_q(
-    goal: &Goal,
-    node: &ENode,
-) -> Result<LOption<Rat>, lean_types::init::system::io_error::Error> {
-    // not a Lean exception: pure, its error a `panic!`'s default.
-    Ok(get_cutsat_assignment_q(goal, node).unwrap_or_else(|_| LOption::none()))
+pub fn entry_get_cutsat_assignment_q(goal: &Goal, node: &ENode) -> Result<LOption<Rat>, IoError> {
+    get_cutsat_assignment_q(goal, node)
 }

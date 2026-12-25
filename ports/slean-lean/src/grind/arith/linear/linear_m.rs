@@ -10,7 +10,7 @@
 
 use crate::core::rt::message::indent_expr;
 use crate::data::panic::persistent_elem;
-use crate::grind::handles::{Res, panic_m, report_issue, throw_error};
+use crate::grind::handles::{Res, no_solver_state, report_issue, throw_error};
 use crate::m;
 use lean_obj::closure::Closure;
 use lean_obj::monad::MonadHandle;
@@ -33,8 +33,6 @@ use lean_types::{Option as LOption, Prod};
 use slean_init::arith::init::data::rat::basic as rat;
 use slean_rt::containers::{PersistentArrayExt, PersistentHashMapExt, TreeSetExt};
 
-const OUT_OF_BOUNDS: &str = "PANIC at outOfBounds Init.GetElem:18:2: index out of bounds";
-
 fn ext_id() -> usize {
     crate::lean_globals::lean::meta::tactic::grind::arith::linear::types::LINEAR_EXT
         .get()
@@ -49,7 +47,7 @@ pub fn get_prime(g: &mut GoalM<'_>) -> Res<State> {
     let s = g.with_state(|goal| goal.to_goal_state().sstates().get(id).cloned());
     match s {
         Some(s) => Ok(State::from_obj(s)),
-        None => panic_m(OUT_OF_BOUNDS),
+        None => no_solver_state(),
     }
 }
 

@@ -1,15 +1,14 @@
 //! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Grind/AC/Inv.lean` (Copyright Amazon.com, Inc.
 //! or its affiliates, Apache 2.0): the AC procedure's invariant checks run under `grind.debug`.
 //!
-//! A failed `assert!` (or `unreachable!`) prints Lean's panic message and goes on, as the
-//! compiled code does.
+//! A failed `assert!` (or `unreachable!`) prints Lean's panic message and gives `GoalM`'s default, an error.
 //!
 //! Safe code over lean-types handles; entries from export!.
 
 use crate::grind::ac::seq::{compare, contains, is_sorted, no_adjacent_duplicates};
 use crate::grind::ac::util::{get_prime, get_struct, has_neutral, is_commutative, is_idempotent};
-use crate::grind::handles::Res;
-use lean_obj::{Nat, Obj, Value};
+use crate::grind::handles::{Res, panic_goal};
+use lean_obj::{Nat, Value};
 use lean_types::init::grind::ac::{Seq, SeqView};
 use lean_types::lean::data::persistent_array::PersistentArray;
 use lean_types::lean::expr::Expr;
@@ -22,15 +21,14 @@ use lean_types::prelude::*;
 use slean_rt::containers::PersistentArrayExt;
 use std::cmp::Ordering;
 
-fn check(cond: bool, decl: &str, line: u32, col: u32, text: &str) {
+fn check(m: &mut ACM<'_>, cond: bool, decl: &str, line: u32, col: u32, text: &str) -> Res<()> {
     if cond {
-        return;
+        return Ok(());
     }
-    let unit = lean_types::init::prelude::Inhabited::mk(Obj::boxed(0));
-    let msg = format!(
+    let report = format!(
         "PANIC at {decl} Lean.Meta.Tactic.Grind.AC.Inv:{line}:{col}: assertion violation: {text}"
     );
-    let _ = slean_init::core_data::init::prelude::panic(&unit, lean_obj::LString::new(&msg));
+    panic_goal(m.inner_mut(), &report)
 }
 
 /// `checkVars`: the variable map and the variable array agree.
@@ -54,27 +52,27 @@ pub fn check_vars(m: &mut ACM<'_>) -> Res<()> {
             .filter(|i| *i < size)
             .and_then(|i| vars.get(i))
         {
-            Some(e2) => check(expr.ptr_eq(e2), D, 19, 6, "isSameExpr expr expr'\n    "),
+            Some(e2) => {
+                let same = expr.ptr_eq(e2);
+                check(m, same, D, 19, 6, "isSameExpr expr expr'\n    ")?;
+            }
             None => {
-                let unit = lean_types::init::prelude::Inhabited::mk(Obj::boxed(0));
-                let _ = slean_init::core_data::init::prelude::panic(
-                    &unit,
-                    lean_obj::LString::new(
-                        "PANIC at _private.Lean.Meta.Tactic.Grind.AC.Inv.0.Lean.Meta.Grind.AC.checkVars Lean.Meta.Tactic.Grind.AC.Inv:21:6: unreachable code has been reached",
-                    ),
+                return panic_goal(
+                    m.inner_mut(),
+                    "PANIC at _private.Lean.Meta.Tactic.Grind.AC.Inv.0.Lean.Meta.Grind.AC.checkVars Lean.Meta.Tactic.Grind.AC.Inv:21:6: unreachable code has been reached",
                 );
             }
         }
         num += 1;
     }
     check(
+        m,
         size == num,
         D,
         23,
         2,
         "s.vars.size == num\n\n/-\n**Note**: Elements in the todo queue are not fully simplified.\nRecall that we only (fully) simplify them when adding them to the basis.\n-/\n",
-    );
-    Ok(())
+    )
 }
 
 /// `checkSeq s simplified`: sorted when commutative; when simplified, no neutral element unless
@@ -82,28 +80,30 @@ pub fn check_vars(m: &mut ACM<'_>) -> Res<()> {
 pub fn check_seq(m: &mut ACM<'_>, s: &Seq, simplified: bool) -> Res<()> {
     const D: &str = "_private.Lean.Meta.Tactic.Grind.AC.Inv.0.Lean.Meta.Grind.AC.checkSeq";
     if is_commutative(m)? {
-        check(is_sorted(s), D, 31, 4, "s.isSorted\n  ");
+        check(m, is_sorted(s), D, 31, 4, "s.isSorted\n  ")?;
     }
     if simplified {
         if has_neutral(m)? {
             let zero = Nat::small(0);
             let only_zero = matches!(s.view(), SeqView::Var { x } if *x == zero);
             check(
+                m,
                 !contains(s, &zero) || only_zero,
                 D,
                 34,
                 6,
                 "!s.contains 0 || s == .var 0\n    ",
-            );
+            )?;
         }
         if is_idempotent(m)? {
             check(
+                m,
                 no_adjacent_duplicates(s),
                 D,
                 36,
                 6,
                 "s.noAdjacentDuplicates\n\n",
-            );
+            )?;
         }
     }
     Ok(())
@@ -120,12 +120,13 @@ pub fn check_basis(m: &mut ACM<'_>) -> Res<()> {
     let basis: Vec<EqCnstr> = get_struct(m)?.basis().iter().cloned().collect();
     for c in basis {
         check(
+            m,
             compare(c.lhs(), c.rhs()) == Ordering::Greater,
             "_private.Lean.Meta.Tactic.Grind.AC.Inv.0.Lean.Meta.Grind.AC.checkBasis",
             43,
             4,
             "compare c.lhs c.rhs == .gt\n    ",
-        );
+        )?;
         check_lhs_rhs(m, c.lhs(), c.rhs(), true)?;
     }
     Ok(())

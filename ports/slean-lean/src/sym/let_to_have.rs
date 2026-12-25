@@ -40,14 +40,12 @@ fn meta<'b, 'a>(s: &'b mut SymM<'a>) -> &'b mut MetaM<'a> {
     s.inner_mut()
 }
 
-/// `unreachable!` in `decl` at `line:col` (`M`'s default is `SymM`'s).
-fn unreachable_at<T>(s: &mut SymM<'_>, decl: &str, line: u32, col: u32) -> Res<T> {
-    crate::sym::sym_m::panic_default(
-        s,
-        &format!(
-            "PANIC at {PRIVATE}{decl} {MODULE}:{line}:{col}: unreachable code has been reached"
-        ),
-    )
+/// `unreachable!` in `decl` at `line:col`. `M` has a state, so its default is `pure default`: it goes on with `default`.
+fn unreachable_at<T>(decl: &str, line: u32, col: u32, default: T) -> T {
+    lean_panic(&format!(
+        "PANIC at {PRIVATE}{decl} {MODULE}:{line}:{col}: unreachable code has been reached"
+    ));
+    default
 }
 
 /// `LetToHave.Context`.
@@ -152,7 +150,7 @@ fn subst_env(s: &mut SymM<'_>, ctx: &Ctx, st: &mut St, e: &Expr) -> Res<Expr> {
                     Some(x) => x.clone(),
                     None => {
                         lean_panic("Error: index out of bounds");
-                        crate::data::vocab::expr_consts::inst_inhabited_expr()
+                        inst_inhabited_expr()
                     }
                 }))
             } else {
@@ -360,7 +358,7 @@ fn visit_core(s: &mut SymM<'_>, ctx: &Ctx, st: &mut St, e: &Expr) -> Res<Expr> {
                 },
             )
         }
-        _ => unreachable_at(s, "visitCore", 263, 9),
+        _ => Ok(unreachable_at("visitCore", 263, 9, inst_inhabited_expr())),
     }
 }
 
@@ -475,7 +473,7 @@ fn check_app(s: &mut SymM<'_>, ctx: &Ctx, st: &mut St, f: &Expr, a: &Expr) -> Re
     let ft = infer_type_o(s, ctx, st, f)?;
     let fn_type = ensure_forall(s, &ft)?;
     let ExprView::ForallE { binder_type: d, .. } = fn_type.view() else {
-        return unreachable_at(s, "checkApp", 322, 35);
+        return Ok(unreachable_at("checkApp", 322, 35, ()));
     };
     let d = d.clone();
     if !crate::data::vocab::expr::has_loose_bvars(a) && !d.has_fvar() {
@@ -505,7 +503,7 @@ fn check_fun(s: &mut SymM<'_>, ctx: &Ctx, st: &mut St, e: &Expr, expected: &Expr
                 ..
             } = expected.view()
             else {
-                return unreachable_at(s, "checkFun", 340, 42);
+                return Ok(unreachable_at("checkFun", 340, 42, ()));
             };
             let (d, body) = (d.clone(), body.clone());
             let tf = subst_env(s, ctx, st, t)?;
@@ -558,15 +556,16 @@ fn infer_type_o(s: &mut SymM<'_>, ctx: &Ctx, st: &mut St, e: &Expr) -> Res<Expr>
         ExprView::App { r#fn: f, arg: a } => {
             let ft = infer_type_o(s, ctx, st, f)?;
             let fn_type = ensure_forall(s, &ft)?;
-            let ExprView::ForallE { body, .. } = fn_type.view() else {
-                return unreachable_at(s, "inferTypeO", 367, 44);
-            };
-            let body = body.clone();
-            if crate::data::vocab::expr::has_loose_bvars(&body) {
-                let af = subst_env(s, ctx, st, a)?;
-                share(s, slean_leanobj::instantiate::instantiate1(&body, &af))?
-            } else {
-                body
+            match fn_type.view() {
+                ExprView::ForallE { body, .. } => {
+                    if crate::data::vocab::expr::has_loose_bvars(body) {
+                        let af = subst_env(s, ctx, st, a)?;
+                        share(s, slean_leanobj::instantiate::instantiate1(body, &af))?
+                    } else {
+                        body.clone()
+                    }
+                }
+                _ => unreachable_at("inferTypeO", 367, 44, inst_inhabited_expr()),
             }
         }
         _ => infer_type_fallback(s, ctx, st, e)?,

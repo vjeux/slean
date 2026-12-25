@@ -19,7 +19,7 @@ use crate::grind::egraph_store::{
 };
 use crate::grind::goal_limits::check_max_instances_exceeded;
 use crate::grind::goal_types::{already_internalized, is_eqv};
-use crate::grind::handles::{Res, panic_m};
+use crate::grind::handles::{Res, report_panic};
 use lean_obj::{LArray, LString, Nat, Value};
 use lean_types::init::prelude::Name;
 use lean_types::lean::expr::{Expr, ExprView};
@@ -86,9 +86,10 @@ fn ctx<'a>(m: &EMatchM<'a>) -> &'a Context {
 pub fn assign_q(g: &mut GoalM<'_>, c: Choice, bidx: &Nat, e: Expr) -> Res<LOption<Choice>> {
     let i = bidx.to_u64().map_or(usize::MAX, |v| v as usize);
     let Some(v) = c.assignment().get(i).cloned() else {
-        return panic_m(
+        report_panic(
             "PANIC at _private.Lean.Meta.Tactic.Grind.EMatch.0.Lean.Meta.Grind.EMatch.assign? Lean.Meta.Tactic.Grind.EMatch:136:4: unreachable code has been reached",
         );
+        return Ok(LOption::none());
     };
     if v.ptr_eq(&unassigned()) {
         drop(v);
@@ -119,9 +120,10 @@ pub fn assign_delayed_eq_proof_q(
 ) -> Res<LOption<Choice>> {
     let i = bidx.to_u64().map_or(usize::MAX, |v| v as usize);
     let Some(v) = c.assignment().get(i).cloned() else {
-        return panic_m(
+        report_panic(
             "PANIC at _private.Lean.Meta.Tactic.Grind.EMatch.0.Lean.Meta.Grind.EMatch.assignDelayedEqProof? Lean.Meta.Tactic.Grind.EMatch:151:4: unreachable code has been reached",
         );
+        return Ok(LOption::none());
     };
     if v.ptr_eq(&unassigned()) {
         drop(v);
@@ -280,6 +282,20 @@ pub fn match_arg_q(
     }
     if let Some(pk) = is_offset_pattern_q(p_arg).get().cloned() {
         let (p, k) = (pk.fst().clone(), pk.snd().clone());
+        // (`OptionT`'s default: no match)
+        let failed = if is_offset_pattern_q(&p).get().is_some() {
+            Some((217, "Option.isNone <| isOffsetPattern? pArg"))
+        } else if is_pattern_dont_care(&p) {
+            Some((218, "!isPatternDontCare pArg"))
+        } else {
+            None
+        };
+        if let Some((line, what)) = failed {
+            report_panic(&format!(
+                "PANIC at _private.Lean.Meta.Tactic.Grind.EMatch.0.Lean.Meta.Grind.EMatch.matchArg? Lean.Meta.Tactic.Grind.EMatch:{line}:4: assertion violation: {what}\n    "
+            ));
+            return Ok(LOption::none());
+        }
         let cn = List::cons(
             Cnstr::offset(LOption::none(), p, k, e_arg.clone()),
             c.cnstrs().clone(),
@@ -772,9 +788,12 @@ pub fn ematch_theorem(m: &mut EMatchM<'_>, thm: EMatchTheorem) -> Res<()> {
                 }
                 Ok(())
             }
-            _ => panic_m(
-                "PANIC at Lean.Meta.Grind.EMatch.ematchTheorem Lean.Meta.Tactic.Grind.EMatch:942:22: unreachable code has been reached",
-            ),
+            _ => {
+                report_panic(
+                    "PANIC at Lean.Meta.Grind.EMatch.ematchTheorem Lean.Meta.Tactic.Grind.EMatch:942:22: unreachable code has been reached",
+                );
+                Ok(())
+            }
         }
     })
 }

@@ -20,7 +20,7 @@ use super::var::{
 };
 use crate::core::rt::message::of_text;
 use crate::data::panic::persistent_elem;
-use crate::grind::handles::{Res, panic_m, trace, with_inc_rec_depth};
+use crate::grind::handles::{Res, panic_goal, trace, with_inc_rec_depth};
 use crate::m;
 use lean_obj::monad::MonadHandle;
 use lean_obj::{Int, Nat, Value};
@@ -269,7 +269,8 @@ fn eq_cnstr_norm(m: &mut LinearM<'_>, c: EqCnstr) -> Res<(Nat, Nat, EqCnstr)> {
         }
     }
     let Some(r) = poly_pick_var_to_elim_q(c.p()).get().cloned() else {
-        return panic_m(
+        return panic_goal(
+            m.inner_mut(),
             "PANIC at _private.Lean.Meta.Tactic.Grind.Arith.Linear.PropagateEq.0.Lean.Meta.Grind.Arith.Linear.EqCnstr.norm Lean.Meta.Tactic.Grind.Arith.Linear.PropagateEq:87:42: unreachable code has been reached",
         );
     };

@@ -661,9 +661,7 @@ fn eq_cnstr_to_expr_proof_core(m: &mut ACProofM<'_>, c: &EqCnstr) -> Res<Expr> {
         EqCnstrProofView::SuperposeTailIdempotent { x, c1 } => {
             idempotent(m, c, SUPERPOSE_TAIL_IDEMPOTENT.get(), false, x, c1)
         }
-        _ => crate::grind::handles::panic_m(
-            "PANIC at Lean.Meta.Grind.AC.EqCnstr.toExprProof: unreachable",
-        ),
+        _ => unreachable!(),
     }
 }
 
@@ -864,9 +862,7 @@ fn diseq_cnstr_to_expr_proof_core(m: &mut ACProofM<'_>, c: &DiseqCnstr) -> Res<E
             args.push(diseq_cnstr_to_expr_proof(m, &c2)?);
             Ok(app_n(h, &args))
         }
-        _ => crate::grind::handles::panic_m(
-            "PANIC at Lean.Meta.Grind.AC.DiseqCnstr.toExprProof: unreachable",
-        ),
+        _ => unreachable!(),
     }
 }
 
@@ -1091,12 +1087,9 @@ pub fn propagate_eq(
         ca.rhs(),
         cb.rhs(),
     ) {
-        let unit = lean_types::init::prelude::Inhabited::mk(Obj::boxed(0));
-        let _ = slean_init::core_data::init::prelude::panic(
-            &unit,
-            lean_obj::LString::new(
-                "PANIC at Lean.Meta.Grind.AC.propagateEq Lean.Meta.Tactic.Grind.AC.Proof:277:2: assertion violation: ca.rhs == cb.rhs\n  ",
-            ),
+        return crate::grind::handles::panic_goal(
+            m.inner_mut(),
+            "PANIC at Lean.Meta.Grind.AC.propagateEq Lean.Meta.Tactic.Grind.AC.Proof:277:2: assertion violation: ca.rhs == cb.rhs\n  ",
         );
     }
     let h = with_proof_context(m, |pm| {
@@ -1123,7 +1116,8 @@ pub fn to_context_expr(m: &mut ACM<'_>, vars: &lean_obj::LArray<Expr>) -> Res<Ex
     let s = crate::grind::ac::util::get_struct(m)?;
     let v: Vec<Expr> = vars.iter().cloned().collect();
     if v.is_empty() {
-        return crate::grind::handles::panic_m(
+        return crate::grind::handles::panic_goal(
+            m.inner_mut(),
             "PANIC at _private.Lean.Meta.Tactic.Grind.AC.Proof.0.Lean.Meta.Grind.AC.toContextExpr Lean.Meta.Tactic.Grind.AC.Proof:104:7: unreachable code has been reached",
         );
     }

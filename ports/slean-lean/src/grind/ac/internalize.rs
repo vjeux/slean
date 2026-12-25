@@ -64,7 +64,7 @@ fn denote(s: &Struct, e: &AcExpr) -> Res<Expr> {
             let r = denote(s, rhs)?;
             Ok(Expr::app(Expr::app(s.op().clone(), l), r))
         }
-        AcExprView::_Phantom(..) => crate::grind::handles::panic_m("unreachable"),
+        AcExprView::_Phantom(..) => unreachable!(),
     }
 }
 

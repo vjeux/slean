@@ -353,7 +353,7 @@ pub fn elab_m_specialize(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> 
                 33,
                 "Invariant of specialize violated",
             );
-            return Ok(());
+            return Err(crate::core::rt::monad_env::default_exception());
         };
         add_hyp_info(meta(t), &hyp, &σs, &hyp_prime, false)?;
         let (h_final, steps) =
@@ -430,7 +430,7 @@ pub fn elab_mspecialize_pure(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<
                 33,
                 "Invariant of specialize_pure violated",
             );
-            return Ok(());
+            return Err(crate::core::rt::monad_env::default_exception());
         };
         add_hyp_info(meta(t), &hyp, &σs, &hyp_prime, false)?;
         let new_goal = goal

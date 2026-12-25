@@ -110,9 +110,12 @@ pub fn get_max_fvar(e: &Expr, s: &mut SymM<'_>) -> Res<LOption<FVarId>> {
             }
             // SymM local contexts have no holes.
             let last = crate::data::vocab::local_context::last_decl(lctx);
-            let last = last
-                .get()
-                .expect("a local context with declarations has a last one");
+            let Some(last) = last.get() else {
+                return crate::sym::sym_m::panic_default(
+                    s,
+                    "PANIC at Lean.Meta.Sym.getMaxFVar? Lean.Meta.Sym.MaxFVar:52:37: unreachable code has been reached",
+                );
+            };
             Ok(LOption::some(crate::data::vocab::local_context::fvar_id(
                 last,
             )))

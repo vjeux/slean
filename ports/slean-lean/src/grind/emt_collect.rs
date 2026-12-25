@@ -883,89 +883,110 @@ pub fn mk_ematch_theorem_with_kind_q(
     )?;
     m.with_reducible(|m| {
         m.forall_telescope_reducing(ty, false, false, |m, xs, ty| {
-            m.with_transparency(lean_types::init::meta_types::TransparencyMode::Default, |m| {
-                let search_places: Vec<Expr> = match kind.view() {
-                    EMatchTheoremKindView::Fwd => {
-                        let ps = get_prop_types(m, xs)?;
-                        if ps.is_empty() {
-                            let o = crate::grind::theorems::pp(origin.clone());
-                            return crate::meta::synth_instance::throw_error(
-                                m,
-                                m!(
-                                    "invalid `grind` forward theorem, theorem `",
-                                    o,
-                                    "` does not have propositional hypotheses"
-                                ),
+            m.with_transparency(
+                lean_types::init::meta_types::TransparencyMode::Default,
+                |m| {
+                    let search_places: Vec<Expr> = match kind.view() {
+                        EMatchTheoremKindView::Fwd => {
+                            let ps = get_prop_types(m, xs)?;
+                            if ps.is_empty() {
+                                let o = crate::grind::theorems::pp(origin.clone());
+                                return crate::meta::synth_instance::throw_error(
+                                    m,
+                                    m!(
+                                        "invalid `grind` forward theorem, theorem `",
+                                        o,
+                                        "` does not have propositional hypotheses"
+                                    ),
+                                );
+                            }
+                            ps
+                        }
+                        EMatchTheoremKindView::Bwd { .. } => vec![ty.clone()],
+                        EMatchTheoremKindView::LeftRight => {
+                            let mut ps = get_prop_types(m, xs)?;
+                            ps.push(ty.clone());
+                            ps
+                        }
+                        EMatchTheoremKindView::RightLeft => {
+                            let mut ps = vec![ty.clone()];
+                            let mut hs = get_prop_types(m, xs)?;
+                            hs.reverse();
+                            ps.extend(hs);
+                            ps
+                        }
+                        EMatchTheoremKindView::Default { .. } => {
+                            let mut ps = vec![ty.clone()];
+                            ps.extend(get_prop_types(m, xs)?);
+                            ps
+                        }
+                        _ => {
+                            return crate::meta::imports::unreachable_core(
+                                "Lean.Meta.Grind.mkEMatchTheoremWithKind?",
+                                "Lean.Meta.Tactic.Grind.EMatchTheorem",
+                                1376,
+                                13,
                             );
                         }
-                        ps
-                    }
-                    EMatchTheoremKindView::Bwd { .. } => vec![ty.clone()],
-                    EMatchTheoremKindView::LeftRight => {
-                        let mut ps = get_prop_types(m, xs)?;
-                        ps.push(ty.clone());
-                        ps
-                    }
-                    EMatchTheoremKindView::RightLeft => {
-                        let mut ps = vec![ty.clone()];
-                        let mut hs = get_prop_types(m, xs)?;
-                        hs.reverse();
-                        ps.extend(hs);
-                        ps
-                    }
-                    EMatchTheoremKindView::Default { .. } => {
-                        let mut ps = vec![ty.clone()];
-                        ps.extend(get_prop_types(m, xs)?);
-                        ps
-                    }
-                    _ => {
-                        return crate::grind::handles::panic_m(
-                            "PANIC at Lean.Meta.Grind.mkEMatchTheoremWithKind? Lean.Meta.Tactic.Grind.EMatchTheorem:1376:13: unreachable code has been reached",
-                        );
-                    }
-                };
-                let xs_arr = LArray::from_vec(xs.to_vec());
-                // `go xs searchPlaces` with `collect xs searchPlaces`.
-                let mut found = None;
-                for min_prio in collect_used_priorities(&sym_prios, &search_places) {
-                    if let Some(r) =
-                        collect_patterns_q(m, &proof, &xs_arr, &search_places, &sym_prios, &min_prio, min_indexable)?
-                    {
-                        found = Some(r);
-                        break;
-                    } else if ground_patterns {
-                        if let Some((p, symbols)) =
-                            collect_ground_pattern_q(m, &proof, &xs_arr, &search_places, &sym_prios, &min_prio)?
-                        {
-                            found = Some((List::from_vec(vec![p]), symbols));
+                    };
+                    let xs_arr = LArray::from_vec(xs.to_vec());
+                    // `go xs searchPlaces` with `collect xs searchPlaces`.
+                    let mut found = None;
+                    for min_prio in collect_used_priorities(&sym_prios, &search_places) {
+                        if let Some(r) = collect_patterns_q(
+                            m,
+                            &proof,
+                            &xs_arr,
+                            &search_places,
+                            &sym_prios,
+                            &min_prio,
+                            min_indexable,
+                        )? {
+                            found = Some(r);
                             break;
+                        } else if ground_patterns {
+                            if let Some((p, symbols)) = collect_ground_pattern_q(
+                                m,
+                                &proof,
+                                &xs_arr,
+                                &search_places,
+                                &sym_prios,
+                                &min_prio,
+                            )? {
+                                found = Some((List::from_vec(vec![p]), symbols));
+                                break;
+                            }
                         }
                     }
-                }
-                let Some((patterns, symbols)) = found else {
-                    return Ok(LOption::none());
-                };
-                let num_params = Nat::from_u64(xs.len() as u64);
-                {
-                    let o = crate::grind::theorems::pp(origin.clone());
-                    let pats: Vec<lean_types::lean::message::MessageData> =
-                        patterns.iter().map(|p| emt::pp_pattern(p.clone())).collect();
-                    let pats = crate::core::rt::message::of_list(List::from_vec(pats));
-                    crate::core::rt::trace::trace(m, CLS_EMATCH_PATTERN.get(), || m!(o, ": ", pats))?;
-                }
-                emt::log_pattern_when(m, show_info, origin.clone(), patterns.clone())?;
-                Ok(LOption::some(EMatchTheorem::mk(
-                    level_params.clone(),
-                    proof.clone(),
-                    num_params,
-                    patterns,
-                    symbols,
-                    origin.clone(),
-                    kind.clone(),
-                    min_indexable,
-                    List::nil(),
-                )))
-            })
+                    let Some((patterns, symbols)) = found else {
+                        return Ok(LOption::none());
+                    };
+                    let num_params = Nat::from_u64(xs.len() as u64);
+                    {
+                        let o = crate::grind::theorems::pp(origin.clone());
+                        let pats: Vec<lean_types::lean::message::MessageData> = patterns
+                            .iter()
+                            .map(|p| emt::pp_pattern(p.clone()))
+                            .collect();
+                        let pats = crate::core::rt::message::of_list(List::from_vec(pats));
+                        crate::core::rt::trace::trace(m, CLS_EMATCH_PATTERN.get(), || {
+                            m!(o, ": ", pats)
+                        })?;
+                    }
+                    emt::log_pattern_when(m, show_info, origin.clone(), patterns.clone())?;
+                    Ok(LOption::some(EMatchTheorem::mk(
+                        level_params.clone(),
+                        proof.clone(),
+                        num_params,
+                        patterns,
+                        symbols,
+                        origin.clone(),
+                        kind.clone(),
+                        min_indexable,
+                        List::nil(),
+                    )))
+                },
+            )
         })
     })
 }

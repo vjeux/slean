@@ -4,10 +4,9 @@
 //!
 //! Safe code over lean-types handles; entries from export!.
 
-use super::eq_cnstr::panic_goal;
 use super::ring_m::{get_comm_ring_state, get_prime};
 use super::types::{poly_derivation_p, ring_m_run};
-use crate::grind::handles::{Res, grind};
+use crate::grind::handles::{Res, grind, panic_goal};
 use crate::sym::arith::poly::{poly_check_coeffs, poly_check_no_unit_mon};
 use lean_obj::{Nat, Value};
 use lean_types::init::grind::ring::comm_solver::{Poly, PolyView};
@@ -166,7 +165,7 @@ pub fn check_invariants(g: &mut GoalM<'_>) -> Res<()> {
                     "Lean.Meta.Grind.Arith.CommRing.checkInvariants",
                     55,
                     6,
-                    "(← getRingId) == ringId\n      ",
+                    "( __do_lift._@.Lean.Meta.Tactic.Grind.Arith.CommRing.Inv.3119225764._hygCtx._hyg.60.0 ) == ringId\n      ",
                 )?;
                 check_ring_invs(m)
             })?;

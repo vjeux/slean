@@ -243,7 +243,8 @@ fn denote_as_ring_expr_go(
                 crate::data::vocab::expr::mk_nat_lit(k.clone()),
             ))
         }
-        _ => crate::grind::handles::panic_m(
+        _ => crate::grind::handles::panic_goal(
+            m.inner_mut(),
             "PANIC at _private.Lean.Meta.Tactic.Grind.Arith.CommRing.SemiringM.0.Lean.Grind.CommRing.Expr.denoteAsRingExpr.go Lean.Meta.Tactic.Grind.Arith.CommRing.SemiringM:131:39: unreachable code has been reached",
         ),
     }
