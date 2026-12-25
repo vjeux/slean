@@ -524,8 +524,15 @@ unsafe fn lean_del_core_other(
                 }
                 lean_free_small_object(o);
             }
-            LeanTask => crate::task::deactivate_task(lean_to_task(o)),
-            LeanPromise => crate::task::deactivate_promise(lean_to_promise(o)),
+            LeanTask | LeanPromise => {
+                let kept = match tag {
+                    LeanTask => crate::task::deactivate_task(lean_to_task(o)),
+                    _ => crate::task::deactivate_promise(lean_to_promise(o)),
+                };
+                if !kept.is_null() {
+                    dec_todo(kept, &mut todo);
+                }
+            }
             LeanExternal => {
                 let e = lean_to_external(o);
                 if let Some(fin) = (*(*e).m_class).m_finalize {
