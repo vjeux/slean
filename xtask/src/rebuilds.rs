@@ -3,6 +3,7 @@
 //! the last release hasn't got, has a line below that release, or says why modules built before stay right; and
 //! a release is the last line when it is cut, so that the next fix adds one.
 
+use crate::land::lean_of;
 use slean_base::made::{changes, lines};
 use std::path::Path;
 
@@ -22,8 +23,7 @@ fn lost<'a>(base: &'a str, head: &str) -> Vec<&'a str> {
 
 /// Whether `text` has a change since its last release.
 fn changed_since_release(text: &str) -> bool {
-    let last = lines(text).filter(|l| l.starts_with("release ")).last();
-    let after = last
+    let after = last_line(text)
         .and_then(|r| text.rsplit_once(r))
         .map_or(text, |(_, after)| after);
     changes(after).next().is_some()
@@ -77,15 +77,75 @@ fn open<'a>(commits: &'a [(String, String)], text: &str) -> Vec<&'a str> {
     of.map(|(hash, _)| hash.as_str()).collect()
 }
 
-/// The commit that added the last release's line to the file at `HEAD` of `root`.
+/// The dates of `text` above the last release's `line`, which it may lack. (Not the older releases' lines: they change no number, so one that's
+/// noted there later doesn't say that anything is built again.)
+fn dates_above<'a>(text: &'a str, line: &str) -> Option<Vec<&'a str>> {
+    let all: Vec<&str> = lines(text).collect();
+    let at = all.iter().rposition(|l| *l == line)?;
+    let is_date = |l: &&str| !l.starts_with("release ");
+    Some(all[..at].iter().copied().filter(is_date).collect())
+}
+
+/// The line of the last release in `text`.
+fn last_line(text: &str) -> Option<&str> {
+    lines(text).filter(|l| l.starts_with("release ")).last()
+}
+
+/// The commit by which the branch at `from` got what `has` asks of a commit's file, with its parents: the last one that has it, going back
+/// from each merge to what the branch had before.
+fn got(root: &Path, from: &str, has: &dyn Fn(&str) -> bool) -> Result<Vec<String>, String> {
+    let log = ["log", "--first-parent", "--format=%H %P", from, "--", FILE];
+    let log = crate::release::git(root, &log)?;
+    let commits = log
+        .lines()
+        .map(|l| l.split(' ').map(str::to_string).collect::<Vec<_>>());
+    let of = |text: &str| crate::release::git(root, &["show", &format!("{text}:{FILE}")]);
+    // (a commit from before the file has none)
+    let by = commits.take_while(|c| of(&c[0]).is_ok_and(|text| has(&text)));
+    by.last()
+        .ok_or_else(|| format!("{FILE}: {from} hasn't got what it's asked for"))
+}
+
+/// The commit from which on what `HEAD` of `root` has isn't in the last release: the one by which the branch got that release's line and the dates
+/// above it, by itself or by a merge. (A version's release has repairs above the merge of `main`'s, their date above the release's line.)
+/// Where a merge brought them from a side for the same Lean, the release was made there, so it goes on from that side: what this branch had
+/// beside it isn't in the release. A side for another Lean (`main`, on a version's branch) only brings the lines: this Lean's release is made
+/// of the merge, with all that the branch had. (Until Dec 25, 2026 the commit that wrote the release's line counted, `main`'s on every
+/// branch, and 36 to 50 repairs released long ago were newer on each version's.)
 fn last_release(root: &Path) -> Result<Option<String>, String> {
-    let blamed = crate::release::git(root, &["blame", "-l", "-s", "HEAD", "--", FILE])?;
-    let of = |l: &str| {
-        let (_, line) = l.split_once(") ")?;
-        let commit = l.split(' ').next()?.trim_start_matches('^');
-        line.starts_with("release ").then(|| commit.to_string())
+    let at = |commit: &str| crate::release::git(root, &["show", &format!("{commit}:{FILE}")]);
+    let now = at("HEAD")?;
+    let Some(line) = last_line(&now) else {
+        return Ok(None);
     };
-    Ok(blamed.lines().filter_map(of).last())
+    let dates = dates_above(&now, line);
+    let has_them = |text: &str| dates_above(text, line) == dates;
+    let mut from = "HEAD".to_string();
+    loop {
+        let mut commit = got(root, &from, &has_them)?.into_iter();
+        let (by, before) = (commit.next(), commit.next());
+        let same_lean = |side: &str| {
+            before
+                .as_ref()
+                .is_some_and(|b| lean_of(root, side) == lean_of(root, b))
+        };
+        let made = |side: &String| at(side).is_ok_and(|text| has_them(&text)) && same_lean(side);
+        match commit.find(made) {
+            Some(side) => from = side,
+            None => return Ok(by),
+        }
+    }
+}
+
+/// Refuses a file `now` that lacks a line of `of`, whose lines are `before`.
+fn has_all(before: &str, now: &str, of: &str) -> Result<(), String> {
+    match lost(before, now)[..] {
+        [] => Ok(()),
+        ref lost => Err(format!(
+            "pre-push: {FILE} lacks lines of {of}: {} (spec 017 FR73: a number would come back)",
+            lost.join(", ")
+        )),
+    }
 }
 
 /// Checks the file at `HEAD` against that of `base`, and the commits that the last release hasn't got. (Not only those from
@@ -99,15 +159,18 @@ fn check(root: &Path, base: &str) -> Result<(), String> {
     let now = std::fs::read_to_string(root.join(FILE)).map_err(|e| format!("{FILE}: {e}"))?;
     // (the commit that adds the file has none before it)
     if let Ok(before) = git(&["show", &format!("{base}:{FILE}")]) {
-        let lost = lost(&before, &now);
-        if !lost.is_empty() {
-            return Err(format!(
-                "pre-push: {FILE} lacks lines of main's: {} (spec 017 FR73: a number would come back)",
-                lost.join(", ")
-            ));
-        }
+        has_all(&before, &now, "main's")?;
     }
     let since = last_release(root)?.unwrap_or_else(|| base.to_string());
+    // A merge that brought the release's line without a date above it: the repairs that came with it would have the older release's number.
+    let committed = git(&["show", &format!("HEAD:{FILE}")])?;
+    if let Some(line) = last_line(&committed) {
+        let by = got(root, "HEAD", &|text| lines(text).any(|l| l == line))?;
+        for side in by.iter().skip(2) {
+            let theirs = git(&["show", &format!("{side}:{FILE}")])?;
+            has_all(&theirs, &now, &format!("{side}, which this branch merged"))?;
+        }
+    }
     let log = git(&["log", "--format=%h%x1f%B%x1e", &format!("{since}..HEAD")])?;
     let commits: Vec<(String, String)> = log
         .split('\x1e')
@@ -243,6 +306,129 @@ mod tests {
         );
         commit(&format!("{next}2026-12-23\n"), "main's own");
         check(&root, "HEAD~2").unwrap();
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    /// spec 017 FR73: on a branch for another Lean the last release is the merge that brought its line: a repair from before it needs none, one
+    /// from after it does, whoever wrote the line and when.
+    #[test]
+    fn a_version_s_branch_counts_from_the_merge_of_a_release() {
+        let root = std::env::temp_dir().join(format!("slean-rebuilds-of-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let git = |args: &[&str]| crate::release::git(&root, args).unwrap();
+        let commit = |file: &str, text: &str, message: &str| {
+            std::fs::create_dir_all(root.join(file).parent().unwrap()).unwrap();
+            std::fs::write(root.join(file), text).unwrap();
+            git(&["add", "-A"]);
+            git(&["commit", "-q", "--allow-empty", "-m", message]);
+        };
+        let lean = |v: &str| {
+            let says = format!("pub const VERSION: &str = \"{v}\";\n");
+            commit("engines/slean-base/src/lean_release.rs", &says, "a Lean");
+        };
+        std::fs::create_dir_all(&root).unwrap();
+        git(&["init", "-q", "-b", "main"]);
+        git(&["config", "user.name", "t"]);
+        git(&["config", "user.email", "t@t"]);
+        lean("4.2.0");
+        let (old, new) = ("release 1.0.0\n", "release 1.0.0\nrelease 1.1.0\n");
+        commit(FILE, old, "a release");
+        git(&["checkout", "-q", "-b", "older"]);
+        lean("4.1.0");
+        let fix = |n: &str| commit(n, "a line\n", "fix it\n\nCorrectness-Fix: a-key\n");
+        let open = |root: &Path| match check(root, "HEAD~1") {
+            Ok(()) => 0,
+            Err(e) => e.split(' ').nth(1).unwrap().parse::<usize>().unwrap(),
+        };
+        fix("a");
+        assert_eq!(open(&root), 1, "not in 1.0.0, which began this branch");
+        git(&["checkout", "-q", "main"]);
+        fix("b");
+        commit(FILE, new, "the next release");
+        // (`main`'s own repair is in it, by the commit that wrote the line)
+        assert_eq!(open(&root), 0);
+        git(&["checkout", "-q", "older"]);
+        git(&["merge", "-q", "--no-ff", "-m", "merge", "main"]);
+        assert_eq!(open(&root), 0, "both are in this Lean's 1.1.0");
+        // (one that goes into this Lean's 1.1.0 after the merge, its date above the release's line)
+        std::fs::write(root.join("e"), "a line\n").unwrap();
+        let dated = "release 1.0.0\n2026-12-24\nrelease 1.1.0\n";
+        commit(FILE, dated, "fix it\n\nCorrectness-Fix: a-key\n");
+        assert_eq!(open(&root), 0);
+        fix("c");
+        assert_eq!(open(&root), 1);
+        commit(FILE, &format!("{dated}2026-12-25\n"), "a line");
+        assert_eq!(open(&root), 0);
+
+        // A release that's made on a branch of its own, while the version's branch goes on: what that got meanwhile isn't in it.
+        git(&["checkout", "-q", "main"]);
+        commit(
+            FILE,
+            &format!("{new}2026-12-25\nrelease 1.2.0\n"),
+            "one more release",
+        );
+        let next = format!("{dated}2026-12-25\nrelease 1.2.0\n");
+        git(&["checkout", "-q", "-b", "release", "older"]);
+        // (both sides have the date's line now)
+        git(&[
+            "merge",
+            "-q",
+            "--no-ff",
+            "-X",
+            "theirs",
+            "-m",
+            "1.2.0 for 4.1.0",
+            "main",
+        ]);
+        assert_eq!(std::fs::read_to_string(root.join(FILE)).unwrap(), next);
+        assert_eq!(open(&root), 0);
+        git(&["checkout", "-q", "older"]);
+        fix("d");
+        git(&[
+            "merge",
+            "-q",
+            "--no-ff",
+            "-m",
+            "the release comes back",
+            "release",
+        ]);
+        assert_eq!(std::fs::read_to_string(root.join(FILE)).unwrap(), next);
+        assert_eq!(open(&root), 1);
+
+        // A merge in which `main`'s date gets lost: the repair behind it is new here, and the number would be 1.2.0's.
+        git(&["checkout", "-q", "main"]);
+        fix("f");
+        let mains = format!("{new}2026-12-25\nrelease 1.2.0\n2026-12-26\nrelease 1.3.0\n");
+        commit(FILE, &mains, "1.3.0");
+        git(&["checkout", "-q", "older"]);
+        git(&[
+            "merge", "-q", "--no-ff", "-X", "ours", "-m", "merge", "main",
+        ]);
+        let whole = format!("{next}2026-12-26\nrelease 1.3.0\n");
+        commit(FILE, &whole.replace("2026-12-26\n", ""), "by hand");
+        git(&["reset", "-q", "--soft", "HEAD~1"]);
+        git(&["commit", "-q", "--amend", "--no-edit"]);
+        let missing = check(&root, "HEAD~1").unwrap_err();
+        assert!(
+            missing.contains("lacks lines of") && missing.contains("2026-12-26"),
+            "{missing}"
+        );
+        // (nor with a date of the branch's own above that line)
+        let own = whole.replace("2026-12-26", "2026-12-27");
+        commit(FILE, &own, "its own");
+        assert!(check(&root, "HEAD~1").unwrap_err().contains("2026-12-26"));
+        let whole = own.replace("2026-12-27", "2026-12-26\n2026-12-27");
+        commit(FILE, &whole, "the date");
+        check(&root, "HEAD~1").unwrap();
+
+        // (an older release's line, noted later, isn't a date)
+        fix("g");
+        commit(
+            FILE,
+            &whole.replace("release 1.3.0", "release 1.2.1\nrelease 1.3.0"),
+            "a note",
+        );
+        assert_eq!(open(&root), 1);
         let _ = std::fs::remove_dir_all(&root);
     }
 }
