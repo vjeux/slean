@@ -210,7 +210,7 @@ fn to_poly(m: &mut RingM<'_>, e: &RingExpr) -> Res<Option<Poly>> {
                         {
                             return Ok(None);
                         }
-                        let v = crate::grind::arith::eval_num::int_pow(n, k);
+                        let v = slean_init::arith::init::data::int::basic::pow(n, k);
                         Poly::num(apply_char(m, v)?)
                     }
                     ExprView::Var { i } => {
