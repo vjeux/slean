@@ -2090,6 +2090,7 @@ fn grind_simp_exists<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Step
         }
         let ne = mk_const(chk, name!("Nonempty"), &us);
         let nonempty = chk.st.mk_app(ne, alpha);
+        // (Lean's `simpExists` asks `synthInstanceMeta?`, whose tables have no `Nonempty`: it searches, too)
         if let Some(inst) = C::simp_synth_instance(chk, nonempty)? {
             let k = mk_const(chk, name!("Lean.Grind.exists_const"), &us);
             let h = chk.st.mk_apps(k, &[alpha, inst, b]);
