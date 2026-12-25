@@ -674,9 +674,10 @@ pub fn elab_anonymous_ctor(
         mk_app(new_args)
     };
     let (s2, et2) = (new_stx.clone(), expected_type_q.clone());
-    let k = lean_obj::closure::Closure::from_monadic_fn_local::<lean_types::monad::TermFamily>(
+    let k = lean_obj::closure::Closure::monadic_over::<lean_types::monad::TermFamily, _>(
+        (s2, et2),
         0,
-        move |m, _args| {
+        move |m, (s2, et2), _args| {
             elab_term(m, s2.clone(), et2.clone(), true, true)
                 .map(Value::into_obj)
                 .map_err(|e| e.into_obj())
@@ -708,9 +709,10 @@ pub fn with_local_ident_for(
     let id =
         crate::env::core_m_ops::mk_fresh_user_name(m.inner_mut().inner_mut(), name_of(&["h"]))?;
     let (stx2, id2) = (stx.clone(), id.clone());
-    let body = lean_obj::closure::Closure::from_monadic_fn_local::<lean_types::monad::TermFamily>(
+    let body = lean_obj::closure::Closure::monadic_over::<lean_types::monad::TermFamily, _>(
+        (stx2, id2, k),
         1,
-        move |m, args| {
+        move |m, (stx2, id2, k), args| {
             let x = Expr::from_obj(args[0].clone());
             (|| -> TermResult<Expr> {
                 let ident = slean_init::core_data::init::meta::defs::mk_ident_from(
@@ -851,9 +853,10 @@ pub fn elab_panic(
         }
     };
     let (s2, et2) = (new_stx.clone(), expected_type_q);
-    let k = lean_obj::closure::Closure::from_monadic_fn_local::<lean_types::monad::TermFamily>(
+    let k = lean_obj::closure::Closure::monadic_over::<lean_types::monad::TermFamily, _>(
+        (s2, et2),
         0,
-        move |m, _args| {
+        move |m, (s2, et2), _args| {
             elab_term(m, s2.clone(), et2.clone(), true, true)
                 .map(Value::into_obj)
                 .map_err(|e| e.into_obj())
@@ -896,9 +899,10 @@ pub fn elab_show(
     let type_stx = slean_init::core_data::init::prelude::syntax_get_arg(&stx, &n(1));
     let val = slean_init::core_data::init::prelude::syntax_get_arg(&from, &n(1));
     let et = expected_type_q.clone();
-    let k = lean_obj::closure::Closure::from_monadic_fn_local::<lean_types::monad::TermFamily>(
+    let k = lean_obj::closure::Closure::monadic_over::<lean_types::monad::TermFamily, _>(
+        (type_stx, et),
         0,
-        move |m, _args| {
+        move |m, (type_stx, et), _args| {
             (|| -> TermResult<Expr> {
                 let ty = elab_type(m, type_stx.clone())?;
                 if let Some(e) = et.get().cloned() {
@@ -1175,9 +1179,10 @@ fn elab_subst_mk_motive(
 ) -> TermResult<Expr> {
     let x_name =
         crate::env::core_m_ops::mk_fresh_user_name(m.inner_mut().inner_mut(), name_of(&["x"]))?;
-    let k = lean_obj::closure::Closure::from_monadic_fn_local::<lean_types::monad::TermFamily>(
+    let k = lean_obj::closure::Closure::monadic_over::<lean_types::monad::TermFamily, _>(
+        (lhs, type_with_loose_bvar),
         1,
-        move |m, args| {
+        move |m, (lhs, type_with_loose_bvar), args| {
             let x = Expr::from_obj(args[0].clone());
             (|| -> TermResult<Expr> {
                 let h_name = crate::env::core_m_ops::mk_fresh_user_name(
@@ -1190,9 +1195,9 @@ fn elab_subst_mk_motive(
                     x.clone(),
                 )?;
                 let (x2, t2) = (x.clone(), type_with_loose_bvar.clone());
-                let k2 = lean_obj::closure::Closure::from_monadic_fn_local::<
-                    lean_types::monad::TermFamily,
-                >(1, move |m, args| {
+                let k2 = lean_obj::closure::Closure::monadic_over::<
+                    lean_types::monad::TermFamily, _,
+                >((t2, x2), 1, move |m, (t2, x2), args| {
                     let h = Expr::from_obj(args[0].clone());
                     let body = slean_leanobj::instantiate::instantiate1(&t2, &x2);
                     crate::meta::binding::exports::mk_lambda_fvars(
@@ -1304,9 +1309,10 @@ pub fn elab_subst(
     let h_stx = slean_init::core_data::init::prelude::syntax_get_arg(&stx, &Nat::from_u64(2));
     crate::elab::synthetic_m_vars::synthesize_synthetic_mvars(m, PostponeBehavior::Yes, false)?;
     let hs = heq_stx.clone();
-    let elab_heq = lean_obj::closure::Closure::from_monadic_fn_local::<lean_types::monad::TermFamily>(
+    let elab_heq = lean_obj::closure::Closure::monadic_over::<lean_types::monad::TermFamily, _>(
+        hs,
         0,
-        move |m, _args| {
+        move |m, hs, _args| {
             elab_term(m, hs.clone(), LOption::none(), true, true)
                 .map(Value::into_obj)
                 .map_err(|e| e.into_obj())
@@ -1505,18 +1511,20 @@ pub fn elab_subst(
         );
     }
     let (stx2, hs3, et2) = (stx.clone(), h_stx.clone(), expected_type.clone());
-    let k = lean_obj::closure::Closure::from_monadic_fn_local::<lean_types::monad::TermFamily>(
+    let k = lean_obj::closure::Closure::monadic_over::<lean_types::monad::TermFamily, _>(
+        (h, et2, stx2, hs3),
         1,
-        move |m, args| {
+        move |m, (h, et2, stx2, hs3), args| {
             let heq_stx_new = Syntax::from_obj(args[0].clone());
             (|| -> TermResult<Expr> {
                 let h = crate::elab::term::term_elab_m::instantiate_mvars_spec(m, h.clone())?;
                 let elab_new = |m: &mut TermM<'_>, h_stx: Syntax| -> TermResult<Expr> {
                     let stx_new = elab_subst_by_subst(m, heq_stx_new.clone(), h_stx);
                     let (s2, e2) = (stx_new.clone(), et2.clone());
-                    let k = lean_obj::closure::Closure::from_monadic_fn_local::<
+                    let k = lean_obj::closure::Closure::monadic_over::<
                         lean_types::monad::TermFamily,
-                    >(0, move |m, _args| {
+                        _,
+                    >((s2, e2), 0, move |m, (s2, e2), _args| {
                         elab_term(m, s2.clone(), LOption::some(e2.clone()), true, true)
                             .map(Value::into_obj)
                             .map_err(|e| e.into_obj())
@@ -1528,27 +1536,47 @@ pub fn elab_subst(
                     elab_new(m, hs3.clone())
                 } else {
                     let (heq_new, s3, e3) = (heq_stx_new.clone(), stx2.clone(), et2.clone());
-                    let k2 = lean_obj::closure::Closure::from_monadic_fn_local::<
+                    let k2 = lean_obj::closure::Closure::monadic_over::<
                         lean_types::monad::TermFamily,
-                    >(1, move |m, args| {
-                        let h_stx_new = Syntax::from_obj(args[0].clone());
-                        (|| -> TermResult<Expr> {
-                            let stx_new = elab_subst_by_subst(m, heq_new.clone(), h_stx_new);
-                            let (s4, e4) = (stx_new.clone(), e3.clone());
-                            let k = lean_obj::closure::Closure::from_monadic_fn_local::<
-                                lean_types::monad::TermFamily,
-                            >(0, move |m, _args| {
-                                elab_term(m, s4.clone(), LOption::some(e4.clone()), true, true)
-                                    .map(Value::into_obj)
-                                    .map_err(|e| e.into_obj())
-                            });
-                            let r =
-                                with_macro_expansion_term(m, s3.clone(), stx_new, k.into_obj())?;
-                            Ok(Expr::from_obj(r))
-                        })()
-                        .map(Value::into_obj)
-                        .map_err(|e| e.into_obj())
-                    });
+                        _,
+                    >(
+                        (heq_new, e3, s3),
+                        1,
+                        move |m, (heq_new, e3, s3), args| {
+                            let h_stx_new = Syntax::from_obj(args[0].clone());
+                            (|| -> TermResult<Expr> {
+                                let stx_new = elab_subst_by_subst(m, heq_new.clone(), h_stx_new);
+                                let (s4, e4) = (stx_new.clone(), e3.clone());
+                                let k = lean_obj::closure::Closure::monadic_over::<
+                                    lean_types::monad::TermFamily,
+                                    _,
+                                >(
+                                    (s4, e4),
+                                    0,
+                                    move |m, (s4, e4), _args| {
+                                        elab_term(
+                                            m,
+                                            s4.clone(),
+                                            LOption::some(e4.clone()),
+                                            true,
+                                            true,
+                                        )
+                                        .map(Value::into_obj)
+                                        .map_err(|e| e.into_obj())
+                                    },
+                                );
+                                let r = with_macro_expansion_term(
+                                    m,
+                                    s3.clone(),
+                                    stx_new,
+                                    k.into_obj(),
+                                )?;
+                                Ok(Expr::from_obj(r))
+                            })()
+                            .map(Value::into_obj)
+                            .map_err(|e| e.into_obj())
+                        },
+                    );
                     with_local_ident_for(
                         m,
                         lean_types::init::prelude::TSyntax::from_obj(hs3.clone().into_obj()),

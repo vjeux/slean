@@ -15,17 +15,20 @@ use crate::tactic::names;
 use crate::tactic::runtime::{TacticCtxOps, TacticResult};
 use crate::tactic::syntax;
 use lean_obj::closure::Closure;
-use lean_obj::{LeanStatic, Nat, Obj, Value};
+use lean_obj::monad::LeanRef;
+use lean_obj::{LArray, LeanStatic, Nat, Obj, Value};
 use lean_types::List;
+use lean_types::containers::ListView;
 use lean_types::init::prelude::{Name, Syntax};
+use lean_types::lean::elab::tactic::conv::pattern::{
+    PatternMatchState as State, PatternMatchStateView as StateView,
+};
 use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::{Expr, ExprView, MVarId};
 use lean_types::lean::meta::basic::{AbstractMVarsResult, AbstractMVarsResultApi};
 use lean_types::lean::meta::tactic::simp::types::{Result as SimpResult, ResultApi, Step, StepApi};
 use lean_types::monad::{MetaM, MetaSimpFamily, TacticM};
 use lean_types::prelude::*;
-use std::cell::RefCell;
-use std::rc::Rc;
 
 static KIND_PATTERN: LeanStatic<Name> = LeanStatic::new();
 static KIND_OCCS_WILDCARD: LeanStatic<Name> = LeanStatic::new();
@@ -88,48 +91,53 @@ fn match_go(m: &mut MetaM<'_>, pattern: &Expr, e: &Expr) -> MetaResult<Option<(E
     Ok(None)
 }
 
-/// `PatternMatchState`.
-#[derive(Clone, Debug)]
-enum State {
-    /// `(occs := *)`: the subgoals of the matches so far.
-    All(Vec<MVarId>),
-    /// `(occs := a₁ a₂ …)`: the subgoals with their position in the list, the number of matches
-    /// so far, and the `(occurrence, position)` pairs not reached yet.
-    Occs(Vec<(usize, MVarId)>, Nat, Vec<(Nat, usize)>),
+/// `state.isDone`: no match is of interest any more.
+fn is_done(state: &State) -> bool {
+    matches!(state.view(), StateView::Occs { remaining, .. } if remaining.is_nil())
 }
 
-impl State {
-    fn is_done(&self) -> bool {
-        match self {
-            State::All(_) => false,
-            State::Occs(_, _, remaining) => remaining.is_empty(),
-        }
+/// `state.isReady`: the next match is of interest.
+fn is_ready(state: &State) -> bool {
+    match state.view() {
+        StateView::Occs { idx, remaining, .. } => match remaining.view() {
+            ListView::Cons { head, .. } => head.fst() == idx,
+            _ => false,
+        },
+        _ => true,
     }
+}
 
-    fn is_ready(&self) -> bool {
-        match self {
-            State::All(_) => true,
-            State::Occs(_, idx, remaining) => remaining.first().is_some_and(|(i, _)| i == idx),
-        }
+/// `state.skip`: past a match that isn't of interest.
+fn skip(state: State) -> State {
+    match state.view() {
+        StateView::Occs {
+            subgoals,
+            idx,
+            remaining,
+        } => State::occs(subgoals.clone(), idx.add(&Nat::small(1)), remaining.clone()),
+        _ => state,
     }
+}
 
-    fn skip(&mut self) {
-        if let State::Occs(_, idx, _) = self {
-            *idx = idx.add(&Nat::small(1));
-        }
-    }
-
-    fn accept(&mut self, g: MVarId) {
-        match self {
-            State::All(gs) => gs.push(g),
-            State::Occs(gs, idx, remaining) => {
-                if !remaining.is_empty() {
-                    let (_, n) = remaining.remove(0);
-                    gs.push((n, g));
-                    *idx = idx.add(&Nat::small(1));
-                }
-            }
-        }
+/// `state.accept g`: `g`, a match's goal, with the match's place in the list of occurrences.
+fn accept(g: MVarId, state: State) -> State {
+    match state.view() {
+        StateView::All { subgoals } => State::all(subgoals.clone().push(g)),
+        StateView::Occs {
+            subgoals,
+            idx,
+            remaining,
+        } => match remaining.view() {
+            ListView::Cons { head, tail } => State::occs(
+                subgoals
+                    .clone()
+                    .push(lean_types::Prod::new(head.snd().clone(), g)),
+                idx.add(&Nat::small(1)),
+                tail.clone(),
+            ),
+            _ => state,
+        },
+        _ => state,
     }
 }
 
@@ -148,21 +156,21 @@ fn simp_result(expr: Expr, proof: Option<Expr>) -> SimpResult {
 fn pre(
     m: &mut MetaM<'_>,
     pattern: &AbstractMVarsResult,
-    state: &Rc<RefCell<State>>,
+    state: &LeanRef<State>,
     e: &Expr,
 ) -> MetaResult<Step> {
-    if state.borrow().is_done() {
+    if is_done(&state.get()) {
         return Ok(Step::done(simp_result(e.clone(), None)));
     }
     let Some((e, extra_args)) = match_pattern(m, pattern, e)? else {
         return Ok(Step::r#continue(lean_types::Option::none()));
     };
-    if !state.borrow().is_ready() {
-        state.borrow_mut().skip();
+    if !is_ready(&state.get()) {
+        state.modify(skip);
         return Ok(Step::r#continue(lean_types::Option::none()));
     }
     let (rhs, new_goal) = mk_conv_goal_for(m, &e, names::anonymous())?;
-    state.borrow_mut().accept(new_goal.mvar_id().clone());
+    state.modify(|s| accept(new_goal.mvar_id().clone(), s));
     let mut proof = new_goal;
     for arg in &extra_args {
         proof = crate::meta::app_builder::exports::mk_congr_fun(m, proof, arg.clone())?;
@@ -193,9 +201,10 @@ pub fn eval_pattern(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
         let pattern_a: AbstractMVarsResult =
             ::lean_obj::retype(t.with_term_ctx_tactic(&term_ctx, |t| {
                 let p3 = p2.clone();
-                let act = Closure::from_monadic_fn_local::<lean_types::monad::TermFamily>(
+                let act = Closure::monadic_over::<lean_types::monad::TermFamily, _>(
+                    p3,
                     0,
-                    move |t, _| {
+                    move |t, p3, _| {
                         let r: MetaResult<AbstractMVarsResult> = (|| {
                             let e = crate::tactic::elab::tactic::rcases::with_ref_term_pub(
                                 t,
@@ -228,12 +237,12 @@ pub fn eval_pattern(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
         let lhs = get_lhs(t)?;
         let occs_opt = syntax::get_optional(&syntax::arg(stx, 1));
         let initial = match occs_opt {
-            None => State::Occs(Vec::new(), Nat::small(0), vec![(Nat::small(0), 0)]),
+            None => occurrences(vec![(Nat::small(0), 0)]),
             Some(occs) => {
                 let spec = syntax::arg(&occs, 3);
                 let k = syntax::kind(&spec);
                 if k == *KIND_OCCS_WILDCARD.get() {
-                    State::All(Vec::new())
+                    State::all(LArray::new())
                 } else if k == *KIND_OCCS_INDEXED.get() {
                     let mut ids = Vec::new();
                     for (i, id) in syntax::args(&syntax::arg(&spec, 0)).iter().enumerate() {
@@ -249,21 +258,22 @@ pub fn eval_pattern(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
                         let msg = calls::string_to_message_data("occurrence list is not distinct");
                         return throw_error(t.inner_mut().inner_mut(), msg);
                     }
-                    State::Occs(Vec::new(), Nat::small(0), ids)
+                    occurrences(ids)
                 } else {
                     return throw_unsupported_syntax();
                 }
             }
         };
-        let memoize = matches!(initial, State::All(_));
-        let state = Rc::new(RefCell::new(initial));
+        let memoize = matches!(initial.view(), StateView::All { .. });
+        let state = LeanRef::alloc(initial);
         let m = t.inner_mut().inner_mut();
         let ctx = get_context(m)?;
         let ctx = crate::simp::types::exports::context_set_memoize(ctx, memoize);
-        let (pat, st) = (pattern_a.clone(), state.clone());
+        let held = (pattern_a.clone(), state.as_obj().clone());
         let pre_closure =
-            Closure::from_monadic_fn_local::<MetaSimpFamily>(1, move |sm, mut args| {
+            Closure::monadic_over::<MetaSimpFamily, _>(held, 1, |sm, (pat, st), mut args| {
                 let e = Expr::from_obj(args.pop().expect("one argument"));
+                let st = LeanRef::new(st).expect("the state's reference");
                 pre(sm.inner_mut().inner_mut(), &pat, &st, &e)
                     .map(|s| s.into_obj())
                     .map_err(|e: Exception| e.into_obj())
@@ -275,38 +285,42 @@ pub fn eval_pattern(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
                 .clone();
         let r = crate::simp::main::exports::main(m, lhs, ctx, stats, methods)?;
         let result = r.fst().clone();
-        let final_state = state.borrow().clone();
-        let subgoals: Vec<MVarId> = match final_state {
-            State::All(gs) if gs.is_empty() => {
-                let msg = m!(
-                    "'pattern' conv tactic failed, pattern was not found",
-                    indent_expr(pattern_a.expr())
-                );
-                return throw_error(m, msg);
-            }
-            State::Occs(_, idx, _) if idx.is_zero() => {
-                let msg = m!(
-                    "'pattern' conv tactic failed, pattern was not found",
-                    indent_expr(pattern_a.expr())
-                );
-                return throw_error(m, msg);
-            }
-            State::All(gs) => gs,
-            State::Occs(gs, idx, remaining) => {
-                if let Some((i, _)) = remaining.last() {
+        let final_state = state.get();
+        let found = match final_state.view() {
+            StateView::All { subgoals } => !subgoals.is_empty(),
+            StateView::Occs { idx, .. } => !idx.is_zero(),
+            StateView::_Phantom(..) => unreachable!(),
+        };
+        if !found {
+            let msg = m!(
+                "'pattern' conv tactic failed, pattern was not found",
+                indent_expr(pattern_a.expr())
+            );
+            return throw_error(m, msg);
+        }
+        let subgoals: Vec<MVarId> = match final_state.view() {
+            StateView::All { subgoals } => subgoals.iter().cloned().collect(),
+            StateView::Occs {
+                subgoals,
+                idx,
+                remaining,
+            } => {
+                if let Some(last) = remaining.iter().last() {
+                    let expected = last.fst().add(&Nat::small(1));
                     let msg = m!(
                         "'pattern' conv tactic failed, pattern was found only ",
                         calls::string_to_message_data(&idx.to_string()),
                         " times but ",
-                        calls::string_to_message_data(&i.add(&Nat::small(1)).to_string()),
+                        calls::string_to_message_data(&expected.to_string()),
                         " expected"
                     );
                     return throw_error(m, msg);
                 }
-                let mut gs = gs;
-                gs.sort_by_key(|(n, _)| *n);
-                gs.into_iter().map(|(_, g)| g).collect()
+                let mut gs: Vec<_> = subgoals.iter().cloned().collect();
+                gs.sort_by(|a, b| a.fst().cmp(b.fst()));
+                gs.iter().map(|g| g.snd().clone()).collect()
             }
+            StateView::_Phantom(..) => unreachable!(),
         };
         let rhs = get_rhs(t)?;
         let m = t.inner_mut().inner_mut();
@@ -316,6 +330,13 @@ pub fn eval_pattern(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
         calls::assign(t.inner_mut().inner_mut(), &g, proof);
         replace_main_goal(t, &List::from_vec(subgoals))
     })
+}
+
+/// `.occs #[] 0 ids`, where `ids` has each occurrence with its place in the list.
+fn occurrences(ids: Vec<(Nat, usize)>) -> State {
+    let ids = ids.into_iter();
+    let ids = ids.map(|(n, i)| lean_types::Prod::new(n, Nat::from_u64(i as u64)));
+    State::occs(LArray::new(), Nat::small(0), List::from_vec(ids.collect()))
 }
 
 /// `getContext` (private): `Simp.mkContext (simpTheorems := {}) (congrTheorems := ← getSimpCongrTheorems)

@@ -65,9 +65,10 @@ fn elab_with_type(
     let elab =
         elab_term_and_synthesize_pap(t.clone(), lean_types::Option::<Obj>::none().into_obj());
     // `withoutErrToSorry elab` through the Rust `withoutErrToSorryImp`.
-    let x = lean_obj::closure::Closure::from_monadic_fn_local::<lean_types::monad::TermFamily>(
+    let x = lean_obj::closure::Closure::monadic_over::<lean_types::monad::TermFamily, _>(
+        elab,
         0,
-        move |m, _| {
+        move |m, elab, _| {
             crate::elab::term::term_elab_m::without_err_to_sorry_imp(m, elab.clone().into_obj())
                 .map_err(lean_obj::Value::into_obj)
         },

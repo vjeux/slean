@@ -213,9 +213,8 @@ pub fn find_named_arg_depends_on_q(
     if crate::data::vocab::expr::is_arrow(&f_type) {
         return Ok(LOption::none());
     }
-    let k = Closure::from_monadic_fn_local::<MetaFamily>(2, move |m, args| {
+    let k = Closure::monadic_over::<MetaFamily, _>(named_args, 2, move |m, named_args, args| {
         let xs = LArray::<Expr>::cast_ref(&args[0]).clone();
-        let named_args = named_args.clone();
         (|| -> Result<Obj> {
             let Some(curr) = xs.get(0) else {
                 // `xs[0]!`, which nothing asks for
@@ -2002,9 +2001,13 @@ fn elab_as_elim_q(
     let elim_info = get_elab_elim_info(m.inner_mut(), decl_name.clone())?;
     let f_type = crate::meta::infer_type::exports::infer_type_imp(m.inner_mut(), f.clone())?;
     let (named0, args0, info0) = (named_args.clone(), args.clone(), elim_info.clone());
-    let k = Closure::from_monadic_fn_local::<lean_types::monad::TermFamily>(2, move |m, a| {
-        let xs = LArray::<Expr>::cast_ref(&a[0]).clone();
-        (|| -> Result<Obj> {
+    let k =
+        Closure::monadic_over::<lean_types::monad::TermFamily, _>(
+            (info0, args0, named0),
+            2,
+            move |m, (info0, args0, named0), a| {
+                let xs = LArray::<Expr>::cast_ref(&a[0]).clone();
+                (|| -> Result<Obj> {
             let motive_pos = info0.motive_pos().to_u64().expect("motive position fits") as usize;
             let mut args: Vec<Arg> = args0.iter().cloned().collect();
             let mut args_off = 0usize;
@@ -2062,7 +2065,8 @@ fn elab_as_elim_q(
             Ok(LOption::some(info0.clone()).into_obj())
         })()
         .map_err(|e| e.into_obj())
-    });
+            },
+        );
     let r = crate::elab::term::term_elab_m::forall_telescope_reducing(
         m,
         f_type,
@@ -3464,7 +3468,7 @@ pub fn get_elab_elim_expr_info(
         .expect("nonempty")
     })?;
     let (e2, t2) = (elim_expr, elim_type.clone());
-    let k = Closure::from_monadic_fn_local::<MetaFamily>(2, move |m, args| {
+    let k = Closure::monadic_over::<MetaFamily, _>((e2, t2), 2, move |m, (e2, t2), args| {
         let xs = LArray::<Expr>::from_obj(args[0].clone());
         let ty = Expr::from_obj(args[1].clone());
         elab_elim_expr_info_body(m, &e2, &t2, xs, ty)
@@ -3512,7 +3516,7 @@ fn elab_elim_expr_info_body(
     }
     let motive_type = crate::meta::infer_type::exports::infer_type_imp(m, motive.clone())?;
     let (n_args, mt) = (motive_args.len(), motive_type.clone());
-    let check = Closure::from_monadic_fn_local::<MetaFamily>(2, move |m, args| {
+    let check = Closure::monadic_over::<MetaFamily, _>(mt, 2, move |m, mt, args| {
         let params = LArray::<Expr>::from_obj(args[0].clone());
         let result = Expr::from_obj(args[1].clone());
         let fail = |m: &mut MetaM<'_>, s: &str| -> core::result::Result<Obj, Obj> {
@@ -3579,7 +3583,7 @@ fn elab_elim_expr_info_body(
             Obj::boxed(r as usize)
         });
         let fs = fvar_set.clone();
-        let mentions_motive_fvar = Closure::from_fn_local(1, move |args| {
+        let mentions_motive_fvar = Closure::over(fs, 1, move |fs, args| {
             let e = Expr::cast_ref(&args[0]);
             let r = crate::data::vocab::expr::is_fvar(e)
                 && fs.contains(fvar_cmp, &crate::data::vocab::expr::fvar_id_bang(e));
@@ -4088,63 +4092,72 @@ pub fn elab_app_args_elab_as_elim_q(
     }
     let elim_info = get_elab_elim_info(m.inner_mut(), decl_name)?;
     let fty = crate::meta::infer_type::exports::infer_type_imp(m.inner_mut(), f)?;
-    let k = Closure::from_monadic_fn_local::<lean_types::monad::TermFamily>(2, move |m, a| {
-        let xs = LArray::<Expr>::from_obj(a[0].clone());
-        let r = (|| -> Result<LOption<ElabElimInfo>> {
-            let motive_pos = elim_info.motive_pos().to_u64().unwrap_or(u64::MAX) as usize;
-            let mut args: Vec<lean_types::lean::elab::arg::Arg> = args.iter().cloned().collect();
-            let mut args_from = 0usize;
-            let mut named: List<NamedArg> = List::from_vec(named_args.iter().cloned().collect());
-            let decl_of = |m: &mut TermM<'_>, x: &Expr| {
-                let fvar_id = crate::data::vocab::expr::fvar_id_bang(x);
-                crate::meta::meta_basic::exports::fvar_id_get_decl(m.inner_mut(), fvar_id)
-            };
-            for x in xs.iter().take(motive_pos) {
+    let k = Closure::monadic_over::<lean_types::monad::TermFamily, _>(
+        (elim_info, args, named_args),
+        2,
+        move |m, (elim_info, args, named_args), a| {
+            let xs = LArray::<Expr>::from_obj(a[0].clone());
+            let r = (|| -> Result<LOption<ElabElimInfo>> {
+                let motive_pos = elim_info.motive_pos().to_u64().unwrap_or(u64::MAX) as usize;
+                let mut args: Vec<lean_types::lean::elab::arg::Arg> =
+                    args.iter().cloned().collect();
+                let mut args_from = 0usize;
+                let mut named: List<NamedArg> =
+                    List::from_vec(named_args.iter().cloned().collect());
+                let decl_of = |m: &mut TermM<'_>, x: &Expr| {
+                    let fvar_id = crate::data::vocab::expr::fvar_id_bang(x);
+                    crate::meta::meta_basic::exports::fvar_id_get_decl(m.inner_mut(), fvar_id)
+                };
+                for x in xs.iter().take(motive_pos) {
+                    let decl = decl_of(m, x)?;
+                    if find_named_arg_q(
+                        &named,
+                        &crate::data::vocab::local_context::user_name(&decl),
+                    )
+                    .get()
+                    .is_some()
+                    {
+                        named = erase_named_arg(
+                            named,
+                            &crate::data::vocab::local_context::user_name(&decl),
+                        );
+                    } else if (crate::data::vocab::local_context::binder_info(&decl) as u8) == 0 {
+                        args_from = (args_from + 1).min(args.len());
+                    }
+                }
+                let rest = args.split_off(args_from);
+                let Some(x) = xs.iter().nth(motive_pos) else {
+                    unreachable!("motivePos < xs.size by construction of the eliminator info")
+                };
                 let decl = decl_of(m, x)?;
                 if find_named_arg_q(&named, &crate::data::vocab::local_context::user_name(&decl))
                     .get()
                     .is_some()
                 {
-                    named = erase_named_arg(
-                        named,
-                        &crate::data::vocab::local_context::user_name(&decl),
-                    );
-                } else if (crate::data::vocab::local_context::binder_info(&decl) as u8) == 0 {
-                    args_from = (args_from + 1).min(args.len());
+                    return Ok(LOption::none());
                 }
-            }
-            let rest = args.split_off(args_from);
-            let Some(x) = xs.iter().nth(motive_pos) else {
-                unreachable!("motivePos < xs.size by construction of the eliminator info")
-            };
-            let decl = decl_of(m, x)?;
-            if find_named_arg_q(&named, &crate::data::vocab::local_context::user_name(&decl))
-                .get()
-                .is_some()
-            {
-                return Ok(LOption::none());
-            }
-            use lean_types::lean::elab::arg::ArgView;
-            match (
-                (crate::data::vocab::local_context::binder_info(&decl) as u8) == 0,
-                rest.first().map(|a| a.view()),
-            ) {
-                (true, Some(ArgView::Expr { .. })) => Ok(LOption::none()),
-                (true, Some(ArgView::Stx { val })) => {
-                    if slean_init::core_data::init::prelude::syntax_is_of_kind(
-                        val.clone(),
-                        TERM_HOLE.get(),
-                    ) {
-                        Ok(LOption::some(elim_info.clone()))
-                    } else {
-                        Ok(LOption::none())
+                use lean_types::lean::elab::arg::ArgView;
+                match (
+                    (crate::data::vocab::local_context::binder_info(&decl) as u8) == 0,
+                    rest.first().map(|a| a.view()),
+                ) {
+                    (true, Some(ArgView::Expr { .. })) => Ok(LOption::none()),
+                    (true, Some(ArgView::Stx { val })) => {
+                        if slean_init::core_data::init::prelude::syntax_is_of_kind(
+                            val.clone(),
+                            TERM_HOLE.get(),
+                        ) {
+                            Ok(LOption::some(elim_info.clone()))
+                        } else {
+                            Ok(LOption::none())
+                        }
                     }
+                    _ => Ok(LOption::some(elim_info.clone())),
                 }
-                _ => Ok(LOption::some(elim_info.clone())),
-            }
-        })();
-        r.map(Value::into_obj).map_err(|e| e.into_obj())
-    });
+            })();
+            r.map(Value::into_obj).map_err(|e| e.into_obj())
+        },
+    );
     let r = crate::elab::term::term_elab_m::forall_telescope_reducing(
         m,
         fty,
@@ -4427,9 +4440,10 @@ pub fn resolve_lval_aux(
                 let mut decl_hint = <Name as lean_types::init::prelude::NameApi>::anonymous();
                 if env.is_exporting() {
                     let (sn, sm) = (struct_name.clone(), simple.clone());
-                    let act = Closure::from_monadic_fn_local::<lean_types::monad::TermFamily>(
+                    let act = Closure::monadic_over::<lean_types::monad::TermFamily, _>(
+                        (sn, sm),
                         0,
-                        move |m, _| {
+                        move |m, (sn, sm), _| {
                             find_method_q(m.inner_mut(), sn.clone(), sm.clone())
                                 .map(Value::into_obj)
                                 .map_err(|e| e.into_obj())
@@ -4730,15 +4744,17 @@ pub fn elab_pipe_proj(
     }
     let (e, tk, f) = (arg(&stx, 0), arg(&stx, 1), arg(&stx, 2));
     let us_opt = arg(&stx, 3);
-    let us_q: Option<Vec<Syntax>> = if is_none(&us_opt) {
-        None
+    let us_q: LOption<LArray<Syntax>> = if is_none(&us_opt) {
+        LOption::none()
     } else if matches_null(&us_opt, 3) {
-        Some(args(&arg(&us_opt, 1)))
+        LOption::some(LArray::from_vec(args(&arg(&us_opt, 1))))
     } else {
         return Err(crate::elab::exception::unsupported_syntax_exception());
     };
     let raw_args = LArray::from_vec(args(&arg(&stx, 4)));
-    let k = Closure::from_monadic_fn_local::<lean_types::monad::TermFamily>(0, move |m, _| {
+    let held = (raw_args, tk, us_q, kind, e, f, expected_type_q);
+    let k = Closure::monadic_over::<lean_types::monad::TermFamily, _>(held, 0, |m, held, _| {
+        let (raw_args, tk, us_q, kind, e, f, expected_type_q) = held;
         (|| -> Result<Expr> {
             use lean_types::{BoxedApi as _, ProdApi as _};
             let r = crate::elab::arg::expand_args(m.inner_mut(), raw_args.clone())?;
@@ -4749,8 +4765,11 @@ pub fn elab_pipe_proj(
                 slean_init::core_data::init::prelude::source_info_from_ref(&tk, true),
                 LString::new("|>."),
             );
-            let univs = match &us_q {
-                Some(us) => q.null(vec![q.atom(".{"), q.null(us.clone()), q.atom("}")]),
+            let univs = match us_q.get() {
+                Some(us) => {
+                    let us = q.null(us.as_slice().to_vec());
+                    q.null(vec![q.atom(".{"), us, q.atom("}")])
+                }
                 None => q.null(vec![]),
             };
             let mut new_stx = q.node(
@@ -4891,9 +4910,10 @@ pub fn elab_elim_finalize(m: &mut ElabElimM<'_>) -> Result<Expr> {
                         x.clone(),
                     )?;
                     // `fullApproxDefEq`
-                    let def_eq = Closure::from_monadic_fn_local::<lean_types::monad::MetaFamily>(
+                    let def_eq = Closure::monadic_over::<lean_types::monad::MetaFamily, _>(
+                        (t, x_ty),
                         0,
-                        move |mm, _| {
+                        move |mm, (t, x_ty), _| {
                             crate::meta::meta_basic::exports::is_expr_def_eq(
                                 mm,
                                 t.clone(),
@@ -5048,7 +5068,7 @@ pub fn resolve_dotted_ident_fn_with_forall_body(
             .into_call(m, vec![ty.into_obj()])
             .map_err(Exception::from_obj);
     }
-    let body_k = Closure::from_monadic_fn_local::<lean_types::monad::TermFamily>(2, move |m, a| {
+    let body_k = Closure::monadic_over::<lean_types::monad::TermFamily, _>(k, 2, move |m, k, a| {
         resolve_dotted_ident_fn_with_forall_body(m, Expr::from_obj(a[1].clone()), k.clone())
             .map_err(|e| e.into_obj())
     });
@@ -5215,12 +5235,15 @@ pub fn elab_app_fn_id_throw_unknown_id_with_suggestions(
         let env = m.inner().inner().with_state(|s| s.env().clone());
         if env.is_exporting() {
             let n2 = n.clone();
-            let x =
-                Closure::from_monadic_fn_local::<lean_types::monad::TermFamily>(0, move |m, _| {
+            let x = Closure::monadic_over::<lean_types::monad::TermFamily, _>(
+                n2,
+                0,
+                move |m, n2, _| {
                     resolve_global_name(m, &n2, false)
                         .map(|r| r.into_obj())
                         .map_err(|e| e.into_obj())
-                });
+                },
+            );
             let r = lean_types::List::<lean_types::Prod<Name, lean_types::List<LString>>>::from_obj(
                 crate::elab::app::without_exporting_typed(m, x.into_obj(), true)?,
             );
@@ -5564,17 +5587,21 @@ pub fn resolve_dotted_ident_fn(
     // `withoutCheckDeprecated`
     crate::elab::term::term_elab_m::without_check_deprecated(m, |m| {
         let et = expected_type.clone();
-        let k = Closure::from_monadic_fn_local::<lean_types::monad::TermFamily>(1, move |m, a| {
-            resolve_dotted_ident_fn_go(
-                m,
-                id.clone(),
-                explicit_univs.clone(),
-                Expr::from_obj(a[0].clone()),
-                et.clone(),
-                LArray::<Exception>::new(),
-            )
-            .map_err(|e| e.into_obj())
-        });
+        let k = Closure::monadic_over::<lean_types::monad::TermFamily, _>(
+            (id, explicit_univs, et),
+            1,
+            move |m, (id, explicit_univs, et), a| {
+                resolve_dotted_ident_fn_go(
+                    m,
+                    id.clone(),
+                    explicit_univs.clone(),
+                    Expr::from_obj(a[0].clone()),
+                    et.clone(),
+                    LArray::<Exception>::new(),
+                )
+                .map_err(|e| e.into_obj())
+            },
+        );
         resolve_dotted_ident_fn_with_forall_body(m, expected_type, k.into_obj())
     })
 }

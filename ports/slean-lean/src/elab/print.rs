@@ -443,9 +443,10 @@ pub fn print_id_core(m: &mut CommandM<'_>, sig_only: bool, id: &Name) -> R<()> {
 /// `liftCoreM <| realizeGlobalConstWithInfos id`.
 fn realize_global_const_with_infos(m: &mut CommandM<'_>, id: &Syntax) -> R<List<Name>> {
     let stx = id.clone();
-    let x = lean_obj::closure::Closure::from_monadic_fn_local::<lean_types::monad::CoreFamily>(
+    let x = lean_obj::closure::Closure::monadic_over::<lean_types::monad::CoreFamily, _>(
+        stx,
         0,
-        move |cm, _| {
+        move |cm, stx, _| {
             crate::elab::info_tree::main::realize_global_const_with_infos(cm, &stx, None)
                 .map(Value::into_obj)
                 .map_err(Value::into_obj)
@@ -580,9 +581,10 @@ pub fn elab_print_axioms(m: &mut CommandM<'_>, stx: &Syntax) -> R<()> {
 /// `printEqnsOf constName` (private): the equation theorems of `constName`.
 pub fn print_eqns_of(m: &mut CommandM<'_>, const_name: &Name) -> R<()> {
     let n = const_name.clone();
-    let x = lean_obj::closure::Closure::from_monadic_fn_local::<lean_types::monad::TermFamily>(
+    let x = lean_obj::closure::Closure::monadic_over::<lean_types::monad::TermFamily, _>(
+        n,
         0,
-        move |tm, _| {
+        move |tm, n, _| {
             crate::meta::eqns::exports::get_eqns_for_q(tm.inner_mut(), n.clone())
                 .map(Value::into_obj)
                 .map_err(Value::into_obj)
@@ -716,13 +718,15 @@ pub fn print_recursor(m: &mut CommandM<'_>, sig_only: bool, rec_info: &RecursorV
             msg = cat(vec![msg, line(), s("rules:")]);
             for rule in rec_info.rules().iter() {
                 let (ri, r) = (rec_info.clone(), rule.clone());
-                let x = lean_obj::closure::Closure::from_monadic_fn_local::<
-                    lean_types::monad::TermFamily,
-                >(0, move |tm, _| {
-                    mk_rule_msg(tm, &ri, &r)
-                        .map(Value::into_obj)
-                        .map_err(Value::into_obj)
-                });
+                let x = lean_obj::closure::Closure::monadic_over::<lean_types::monad::TermFamily, _>(
+                    (ri, r),
+                    0,
+                    move |tm, (ri, r), _| {
+                        mk_rule_msg(tm, &ri, &r)
+                            .map(Value::into_obj)
+                            .map_err(Value::into_obj)
+                    },
+                );
                 let rule_msg: MessageData =
                     ::lean_obj::retype(crate::elab::command::lift_term_elab_m(m, x.into_obj())?);
                 msg = MessageData::compose(msg, indent_d(rule_msg));
@@ -1242,26 +1246,9 @@ pub fn print_structure(
     );
     let cinfo = crate::core::rt::monad_env::get_const_info(m, id.clone())?;
     let cty = crate::data::vocab::declaration::ci_type(&cinfo);
-    let (id, ctor, num_params) = (id.clone(), ctor.clone(), num_params.clone());
-    let x = lean_obj::closure::Closure::from_monadic_fn_local::<lean_types::monad::TermFamily>(
-        0,
-        move |tm, _| {
-            print_structure_body(
-                tm,
-                &e,
-                &id,
-                &levels,
-                &num_params,
-                &cty,
-                &ctor,
-                header.clone(),
-            )
-            .map(|()| Obj::boxed(0))
-            .map_err(Value::into_obj)
-        },
-    );
-    let _: Obj = crate::elab::command::lift_term_elab_m(m, x.into_obj())?;
-    Ok(())
+    crate::elab::command::lift_term_elab_m_with(m, |m| {
+        print_structure_body(m, &e, id, &levels, num_params, &cty, ctor, header)
+    })
 }
 
 #[allow(clippy::too_many_arguments)]

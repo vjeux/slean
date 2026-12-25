@@ -668,7 +668,6 @@ fn split_rule_body(
     abstract_info: &lean_types::lean::elab::tactic::r#do::vc_gen::split::SplitInfo,
     split_fvars: &LArray<Expr>,
 ) -> MetaResult<Expr> {
-    use lean_obj::Value;
     use lean_types::lean::elab::tactic::r#do::vc_gen::split::SplitInfoView;
     use lean_types::lean::meta::r#match::matcher_app::basic::MatcherAppApi;
     // Eta-reduce matcher alts for the backward rule pattern to avoid expensive higher-order
@@ -741,66 +740,22 @@ fn split_rule_body(
                             m,
                             &named_subgoals,
                             |m, subgoal_hyps| {
-                                let (subgoals2, hyps2, rel_head2, ma2) = (
-                                    subgoals.clone(),
-                                    subgoal_hyps.clone(),
-                                    rel_head.clone(),
-                                    ma.clone(),
-                                );
-                                let (info2, post2, eposts2, ss2) =
-                                    (info.clone(), post.clone(), eposts.clone(), ss.clone());
-                                let on_alt = lean_obj::closure::Closure::from_monadic_fn_local::<
-                                    lean_types::monad::MetaFamily,
-                                >(
-                                    4,
-                                    move |m, args| {
-                                        let mut it = args.into_iter();
-                                        let _name = it.next();
-                                        let body_type =
-                                            Expr::from_obj(it.next().expect("bodyType"));
-                                        let idx = Nat::from_obj(it.next().expect("idx"));
-                                        let alt_fvars =
-                                    lean_types::lean::meta::r#match::matcher_app::transform::TransformAltFVars::from_obj(
-                                        it.next().expect("altFVars"),
-                                    );
-                                        let mk_wp = |prog: &Expr| -> Expr {
-                                            let mut args: Vec<Expr> =
-                                                info2.args().iter().take(7).cloned().collect();
-                                            args.push(prog.clone());
-                                            args.push(post2.clone());
-                                            args.push(eposts2.clone());
-                                            mk_app_n(mk_app_n(info2.head().clone(), &args), &ss2)
-                                        };
-                                        let mk_goal =
-                                            |prog: &Expr| Expr::app(rel_head2.clone(), mk_wp(prog));
-                                        split_alt(
-                                            m, &body_type, &idx, alt_fvars, &subgoals2, &hyps2,
-                                            &ma2, &mk_goal,
-                                        )
-                                        .map(Value::into_obj)
-                                        .map_err(Value::into_obj)
-                                    },
-                                );
-                                let on_alt = on_alt.into_obj();
                                 let prf = crate::tactic_do::do_::vc_gen::split::split_with(
                                     m,
                                     &abstract_info,
                                     &mk_goal(&abstract_prog),
-                                    &|m, name, ty, idx, fvars| {
-                                        lean_obj::closure::Closure::cast_ref(&on_alt)
-                                            .call(
-                                                m,
-                                                vec![
-                                                    name.into_obj(),
-                                                    ty.into_obj(),
-                                                    Nat::small(idx).into_obj(),
-                                                    fvars.into_obj(),
-                                                ],
-                                            )
-                                            .map(Expr::from_obj)
-                                            .map_err(
-                                                lean_types::lean::exception::Exception::from_obj,
-                                            )
+                                    &|m, _name, body_type, idx, alt_fvars| {
+                                        let idx = Nat::small(idx);
+                                        split_alt(
+                                            m,
+                                            &body_type,
+                                            &idx,
+                                            alt_fvars,
+                                            &subgoals,
+                                            &subgoal_hyps,
+                                            &ma,
+                                            &mk_goal,
+                                        )
                                     },
                                     true,
                                 )?;

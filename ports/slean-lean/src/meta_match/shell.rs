@@ -709,23 +709,27 @@ pub(crate) fn c_of(
     file_name: LString,
     lean_opts: &lean_types::lean::data::options::Options,
 ) -> IoResult<LString> {
-    // Run now by `profileitIOUnsafe`, on this thread (spec 003 FR13).
-    let act = Closure::from_fn_local(1, move |_world| {
-        let ctx = core_context(file_name.clone());
-        let s = core_state(env.clone());
-        let x = Closure::from_monadic_fn_local::<lean_types::monad::CoreFamily>(0, {
-            let main_module_name = main_module_name.clone();
-            move |m, _| {
-                crate::compiler::lcnf::impure::emit_c::emit_c(m, main_module_name.clone())
-                    .map(|s| s.into_obj())
-                    .map_err(|e| e.into_obj())
-            }
-        });
-        let r: IoResult<LString> = ::lean_obj::retype_result(
-            crate::env::core_m_ops::core_m_to_io_prime(x.into_obj(), ctx, s),
-        );
-        lean_obj::closure::est_out(r.map(|s| s.into_obj()).map_err(|e| e.into_obj()))
-    });
+    let act = Closure::over(
+        (file_name, env, main_module_name),
+        1,
+        |(file_name, env, main_module_name), _| {
+            let ctx = core_context(file_name);
+            let s = core_state(env);
+            let x = Closure::monadic_over::<lean_types::monad::CoreFamily, _>(
+                main_module_name,
+                0,
+                |m, name, _| {
+                    crate::compiler::lcnf::impure::emit_c::emit_c(m, name)
+                        .map(|s| s.into_obj())
+                        .map_err(|e| e.into_obj())
+                },
+            );
+            let r: IoResult<LString> = ::lean_obj::retype_result(
+                crate::env::core_m_ops::core_m_to_io_prime(x.into_obj(), ctx, s),
+            );
+            lean_obj::closure::est_out(r.map(|s| s.into_obj()).map_err(|e| e.into_obj()))
+        },
+    );
     ::lean_obj::retype_result(crate::data::util::profile::profileit_io_unsafe(
         &LString::new("C code generation"),
         lean_opts,
@@ -955,12 +959,8 @@ pub fn shell_main(args: lean_types::List<LString>, opts: ShellOptions) -> IoResu
         if let Some(bc) = opts.bc_file_name_q().get() {
             sh::init_llvm()?;
             let (env, main_module_name, bc) = (env.clone(), main_module_name.clone(), bc.clone());
-            // Run now by `profileitIOUnsafe`, on this thread (spec 003 FR13).
-            let act = Closure::from_fn_local(1, move |_world| {
-                lean_obj::closure::est_out(
-                    sh::emit_llvm(env.clone(), main_module_name.clone(), bc.clone())
-                        .map_err(|e| e.into_obj()),
-                )
+            let act = Closure::over((env, main_module_name, bc), 1, |(env, name, bc), _| {
+                lean_obj::closure::est_out(sh::emit_llvm(env, name, bc).map_err(|e| e.into_obj()))
             });
             crate::data::util::profile::profileit_io_unsafe_as::<
                 lean_types::init::system::io_error::Error,

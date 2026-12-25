@@ -661,21 +661,12 @@ fn eval_dsimp_trace_body(
 pub(crate) fn discharge_wrapper_with(
     t: &mut TacticM<'_>,
     w: &lean_types::lean::elab::tactic::simp::DischargeWrapper,
-    x: impl FnOnce(&mut TacticM<'_>, lean_types::Option<lean_obj::Obj>) -> TacticResult<Stats> + 'static,
+    x: impl FnOnce(&mut TacticM<'_>, lean_types::Option<lean_obj::Obj>) -> TacticResult<Stats>,
 ) -> TacticResult<Stats> {
-    use lean_obj::Value;
-    let x = std::cell::RefCell::new(Some(x));
-    let k = lean_obj::closure::Closure::from_monadic_fn_local::<lean_types::monad::TacticFamily>(
-        1,
-        move |t, args| {
-            let x = x.borrow_mut().take().expect("run once");
-            let d = lean_types::Option::<lean_obj::Obj>::from_obj(args[0].clone());
-            x(t, d).map(|s| s.into_obj()).map_err(|e| e.into_obj())
-        },
-    );
-    ::lean_obj::retype_result(
-        crate::tactic::elab::tactic::simp::exports::discharge_wrapper_with(t, w, k.into_obj()),
-    )
+    crate::tactic::init_ports();
+    crate::tactic::elab::tactic::simp::discharge_wrapper_with(t, w, |t, d| {
+        x(t, lean_types::Option::from_option(d))
+    })
 }
 
 /// `withSimpDiagnostics x` with a Rust `x`.
@@ -683,19 +674,10 @@ fn with_simp_diagnostics(
     t: &mut TacticM<'_>,
     x: impl FnOnce(
         &mut TacticM<'_>,
-    ) -> TacticResult<lean_types::lean::meta::tactic::simp::types::Diagnostics>
-    + 'static,
+    ) -> TacticResult<lean_types::lean::meta::tactic::simp::types::Diagnostics>,
 ) -> TacticResult<()> {
-    use lean_obj::Value;
-    let x = std::cell::RefCell::new(Some(x));
-    let k = lean_obj::closure::Closure::from_monadic_fn_local::<lean_types::monad::TacticFamily>(
-        0,
-        move |t, _| {
-            let x = x.borrow_mut().take().expect("run once");
-            x(t).map(|d| d.into_obj()).map_err(|e| e.into_obj())
-        },
-    );
-    crate::tactic::elab::tactic::simp::exports::with_simp_diagnostics(t, k.into_obj()).map(drop)
+    crate::tactic::init_ports();
+    crate::tactic::elab::tactic::simp::with_simp_diagnostics(t, x)
 }
 
 /// Entries for the generated exports (`ports.txt`): Lean's ABI shapes over the functions above.

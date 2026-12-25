@@ -33,7 +33,7 @@ names! {
 pub fn elab_cbv_simproc_pattern(m: &mut MetaM<'_>, stx: &Syntax) -> Res<Expr> {
     use lean_types::ProdApi as _;
     let stx = stx.clone();
-    let go = Closure::from_monadic_fn_local::<TermFamily>(0, move |t, _| {
+    let go = Closure::monadic_over::<TermFamily, _>(stx, 0, move |t, stx, _| {
         (|| -> Res<Expr> {
             let pattern = crate::elab::term::term_elab_m::elab_term(
                 t,
@@ -149,23 +149,28 @@ pub fn command_elab_cbv_simproc_pattern(m: &mut CommandM<'_>, stx: &Syntax) -> R
     }
     let pattern = crate::tactic::syntax::arg(stx, 1).clone();
     let decl_name = crate::tactic::syntax::arg(stx, 3).clone();
-    let x = Closure::from_monadic_fn_local::<TermFamily>(0, move |t, _| {
-        (|| -> Res<()> {
-            let decl_name = crate::meta::reserved_name_action::realize_global_const_no_overload(
-                t.inner_mut().inner_mut(),
-                decl_name.clone(),
-            )?;
-            check_cbv_simproc_type(t.inner_mut().inner_mut(), &decl_name)?;
-            let keys = elab_cbv_simproc_keys(t.inner_mut(), &pattern)?;
-            crate::tactic_meta::meta::tactic::cbv::cbv_simproc::register_cbv_simproc(
-                t.inner_mut().inner_mut(),
-                &decl_name,
-                keys,
-            )
-        })()
-        .map(|()| Obj::boxed(0))
-        .map_err(Value::into_obj)
-    });
+    let x = Closure::monadic_over::<TermFamily, _>(
+        (decl_name, pattern),
+        0,
+        move |t, (decl_name, pattern), _| {
+            (|| -> Res<()> {
+                let decl_name =
+                    crate::meta::reserved_name_action::realize_global_const_no_overload(
+                        t.inner_mut().inner_mut(),
+                        decl_name.clone(),
+                    )?;
+                check_cbv_simproc_type(t.inner_mut().inner_mut(), &decl_name)?;
+                let keys = elab_cbv_simproc_keys(t.inner_mut(), &pattern)?;
+                crate::tactic_meta::meta::tactic::cbv::cbv_simproc::register_cbv_simproc(
+                    t.inner_mut().inner_mut(),
+                    &decl_name,
+                    keys,
+                )
+            })()
+            .map(|()| Obj::boxed(0))
+            .map_err(Value::into_obj)
+        },
+    );
     let _: Obj = crate::elab::command::lift_term_elab_m(m, x.into_obj())?;
     Ok(())
 }
@@ -207,41 +212,46 @@ pub fn command_elab_cbv_simproc_pattern_builtin(m: &mut CommandM<'_>, stx: &Synt
     }
     let pattern = crate::tactic::syntax::arg(stx, 1).clone();
     let decl_name = crate::tactic::syntax::arg(stx, 3).clone();
-    let x = Closure::from_monadic_fn_local::<TermFamily>(0, move |t, _| {
-        (|| -> Res<()> {
-            let decl_name = crate::meta::reserved_name_action::realize_global_const_no_overload(
-                t.inner_mut().inner_mut(),
-                decl_name.clone(),
-            )?;
-            check_cbv_simproc_type(t.inner_mut().inner_mut(), &decl_name)?;
-            let keys = elab_cbv_simproc_keys(t.inner_mut(), &pattern)?;
-            let val = Expr::app(
-                Expr::app(
+    let x = Closure::monadic_over::<TermFamily, _>(
+        (decl_name, pattern),
+        0,
+        move |t, (decl_name, pattern), _| {
+            (|| -> Res<()> {
+                let decl_name =
+                    crate::meta::reserved_name_action::realize_global_const_no_overload(
+                        t.inner_mut().inner_mut(),
+                        decl_name.clone(),
+                    )?;
+                check_cbv_simproc_type(t.inner_mut().inner_mut(), &decl_name)?;
+                let keys = elab_cbv_simproc_keys(t.inner_mut(), &pattern)?;
+                let val = Expr::app(
                     Expr::app(
-                        Expr::r#const(
-                            N_REGISTER_BUILTIN_CBV_SIMPROC.get().clone(),
-                            lean_types::List::nil(),
+                        Expr::app(
+                            Expr::r#const(
+                                N_REGISTER_BUILTIN_CBV_SIMPROC.get().clone(),
+                                lean_types::List::nil(),
+                            ),
+                            crate::data::vocab::to_expr::name_to_expr_aux(decl_name.clone()),
                         ),
-                        crate::data::vocab::to_expr::name_to_expr_aux(decl_name.clone()),
+                        keys_to_expr(&keys),
                     ),
-                    keys_to_expr(&keys),
-                ),
-                Expr::r#const(decl_name.clone(), lean_types::List::nil()),
-            );
-            let core = t.inner_mut().inner_mut();
-            let init_decl_name = crate::env::core_m_ops::mk_fresh_user_name(
-                core,
-                slean_init::core_data::init::prelude::name_append(
-                    decl_name,
-                    crate::data::names::name(&["declare"]),
-                ),
-            )?;
-            crate::compiler_ir::compiler::init_attr::declare_builtin(core, init_decl_name, val)
-                .map(drop)
-        })()
-        .map(|()| Obj::boxed(0))
-        .map_err(Value::into_obj)
-    });
+                    Expr::r#const(decl_name.clone(), lean_types::List::nil()),
+                );
+                let core = t.inner_mut().inner_mut();
+                let init_decl_name = crate::env::core_m_ops::mk_fresh_user_name(
+                    core,
+                    slean_init::core_data::init::prelude::name_append(
+                        decl_name,
+                        crate::data::names::name(&["declare"]),
+                    ),
+                )?;
+                crate::compiler_ir::compiler::init_attr::declare_builtin(core, init_decl_name, val)
+                    .map(drop)
+            })()
+            .map(|()| Obj::boxed(0))
+            .map_err(Value::into_obj)
+        },
+    );
     let _: Obj = crate::elab::command::lift_term_elab_m(m, x.into_obj())?;
     Ok(())
 }

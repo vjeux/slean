@@ -610,6 +610,24 @@ pub fn cacheable_of(c: &ParserContext) -> &CacheableParserContext {
     c.to_parser_context_core().to_cacheable_parser_context()
 }
 
+/// A `ParserFn` that a combinator calls and doesn't keep: Lean's closure, or a function in Rust, which may have Lean values of its own
+/// where no closure of Lean's may (spec 003 FR13).
+pub trait ParserFn {
+    fn parse(&self, c: &ParserContext, s: ParserState) -> ParserState;
+}
+
+impl ParserFn for lean_obj::closure::Closure {
+    fn parse(&self, c: &ParserContext, s: ParserState) -> ParserState {
+        run(self, c, s)
+    }
+}
+
+impl<F: Fn(&ParserContext, ParserState) -> ParserState> ParserFn for F {
+    fn parse(&self, c: &ParserContext, s: ParserState) -> ParserState {
+        self(c, s)
+    }
+}
+
 /// `p c s` for a `ParserFn` closure.
 pub fn run(p: &lean_obj::closure::Closure, c: &ParserContext, s: ParserState) -> ParserState {
     ParserState::from_obj(p.apply2(c.clone().into_obj(), s.into_obj()))

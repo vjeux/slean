@@ -76,14 +76,11 @@ fn num_lit_kind() -> Name {
 pub trait PFn: Fn(&ParserContext, ParserState) -> ParserState + 'static {}
 impl<F: Fn(&ParserContext, ParserState) -> ParserState + 'static> PFn for F {}
 
-/// A Lean closure over a Rust parser function, for the combinators of `basic` (these closures
-/// never leave the parse that builds them).
-fn rs(f: impl PFn) -> Closure {
-    Closure::from_fn_local(2, move |args| {
-        let c = ParserContext::from_obj(args[0].clone());
-        let s = ParserState::from_obj(args[1].clone());
-        f(&c, s).into_obj()
-    })
+/// One of several, as [`alternatives`] takes them. (Each is called by the parse that builds it, and is no closure of Lean's.)
+type Rs = Box<dyn PFn>;
+
+fn rs(f: impl PFn) -> Rs {
+    Box::new(f)
 }
 
 /// `f s` unless `s` failed (`andthenFn`'s second half).
@@ -92,36 +89,42 @@ fn ok(s: ParserState, f: impl FnOnce(ParserState) -> ParserState) -> ParserState
 }
 
 /// `p₁ <|> p₂ <|> …` (`orelseFn`, right-nested).
-fn alternatives(mut alts: Vec<Closure>, c: &ParserContext, s: ParserState) -> ParserState {
-    let last = alts.pop().expect("at least one alternative");
-    let chain = alts.into_iter().rev().fold(last, |rest, p| {
-        rs(move |c, s| b::orelse_fn(p.clone(), rest.clone(), c.clone(), s))
-    });
-    run(&chain, c, s)
+fn alternatives(alts: impl AsRef<[Rs]>, c: &ParserContext, s: ParserState) -> ParserState {
+    first_of(alts.as_ref(), c, s)
+}
+
+fn first_of(alts: &[Rs], c: &ParserContext, s: ParserState) -> ParserState {
+    let (first, others) = alts.split_first().expect("at least one alternative");
+    if others.is_empty() {
+        return first(c, s);
+    }
+    let merge = b::OrElseOnAntiquotBehavior::Merge;
+    let others = |c: ParserContext, s| first_of(others, &c, s);
+    b::orelse_by(|c, s| first(&c, s), others, merge, c.clone(), s)
 }
 
 fn atomic_fn(p: impl PFn, c: &ParserContext, s: ParserState) -> ParserState {
-    b::atomic_fn(&rs(p), c, s)
+    b::atomic_fn(&p, c, s)
 }
 
 fn many_fn(p: impl PFn, c: &ParserContext, s: ParserState) -> ParserState {
-    b::many_fn(&rs(p), c, s)
+    b::many_fn(&p, c, s)
 }
 
 fn many1_fn(p: impl PFn, c: &ParserContext, s: ParserState) -> ParserState {
-    b::many1_fn(&rs(p), c, s)
+    b::many1_fn(&p, c, s)
 }
 
 fn optional_fn(p: impl PFn, c: &ParserContext, s: ParserState) -> ParserState {
-    b::optional_fn(rs(p), c.clone(), s)
+    b::optional_by(|s| p(c, s), s)
 }
 
 fn lookahead_fn(p: impl PFn, c: &ParserContext, s: ParserState) -> ParserState {
-    b::lookahead_fn(&rs(p), c, s)
+    b::lookahead_fn(&p, c, s)
 }
 
 fn not_followed_by_fn(p: impl PFn, msg: &str, c: &ParserContext, s: ParserState) -> ParserState {
-    b::not_followed_by_fn(&rs(p), &ls(msg), c, s)
+    b::not_followed_by_fn(&p, &ls(msg), c, s)
 }
 
 fn node_fn(
@@ -138,22 +141,11 @@ fn node_fn(
 /// `recoverFn p recover`, `recover` given the recovery context's initial stack size and position.
 fn recover_fn(
     p: impl PFn,
-    recover: impl Fn(usize, &PosRaw, &ParserContext, ParserState) -> ParserState + 'static,
+    recover: impl FnOnce(usize, &PosRaw, &ParserContext, ParserState) -> ParserState,
     c: &ParserContext,
     s: ParserState,
 ) -> ParserState {
-    use lean_types::lean::parser::basic::{RecoveryContext, RecoveryContextApi};
-    let recover = std::rc::Rc::new(recover);
-    let handler = Closure::from_fn_local(1, move |args| {
-        let rctx = RecoveryContext::from_obj(args[0].clone());
-        let (sz, p0) = (
-            rctx.initial_size().to_small().unwrap_or(0),
-            rctx.initial_pos().clone(),
-        );
-        let recover = recover.clone();
-        rs(move |c, s| recover(sz, &p0, c, s)).into_obj()
-    });
-    b::recover_fn(&rs(p), &handler, c, s)
+    b::recover_by(&p, |sz, p0, s| recover(sz, &p0, c, s), c, s)
 }
 
 fn take_while(p: fn(u32) -> bool, c: &ParserContext, s: ParserState) -> ParserState {
@@ -199,13 +191,13 @@ pub fn eat_spaces(c: &ParserContext, s: ParserState) -> ParserState {
 // Combinators
 
 /// `atLeastAux n p`.
-pub fn at_least_aux(n: usize, p: &Closure, c: &ParserContext, s: ParserState) -> ParserState {
+pub fn at_least_aux(n: usize, p: &dyn ParserFn, c: &ParserContext, s: ParserState) -> ParserState {
     let mut n = n;
     let mut s = s;
     loop {
         let ini_sz = state_stack_size(&s);
         let ini_pos = s.pos().clone();
-        s = run(p, c, s);
+        s = p.parse(c, s);
         if has_error(&s) {
             return if is_at(&s, &ini_pos) && n == 0 {
                 restore(s, ini_sz, ini_pos)
@@ -233,7 +225,7 @@ pub fn at_least_aux(n: usize, p: &Closure, c: &ParserContext, s: ParserState) ->
 /// `atLeastFn n p`.
 pub fn at_least_fn(n: usize, p: impl PFn, c: &ParserContext, s: ParserState) -> ParserState {
     let ini_sz = state_stack_size(&s);
-    let s = at_least_aux(n, &rs(p), c, s);
+    let s = at_least_aux(n, &p, c, s);
     mk_node(s, b::null_kind(), ini_sz)
 }
 
@@ -275,7 +267,13 @@ pub fn satisfy_fn_prime(
 }
 
 /// `atMostAux n p msg`.
-fn at_most_aux(n: Cut, p: &Closure, msg: &str, c: &ParserContext, s: ParserState) -> ParserState {
+fn at_most_aux(
+    n: Cut,
+    p: &dyn ParserFn,
+    msg: &str,
+    c: &ParserContext,
+    s: ParserState,
+) -> ParserState {
     let mut n = n;
     let mut s = s;
     loop {
@@ -284,7 +282,7 @@ fn at_most_aux(n: Cut, p: &Closure, msg: &str, c: &ParserContext, s: ParserState
         if n == 0 {
             return b::not_followed_by_fn(p, &ls(msg), c, s);
         }
-        s = run(p, c, s);
+        s = p.parse(c, s);
         if has_error(&s) {
             return if is_at(&s, &ini_pos) {
                 restore(s, ini_sz, ini_pos)
@@ -318,7 +316,7 @@ pub fn at_most_fn(
     s: ParserState,
 ) -> ParserState {
     let ini_sz = state_stack_size(&s);
-    let s = at_most_aux(n.into(), &rs(p), msg, c, s);
+    let s = at_most_aux(n.into(), &p, msg, c, s);
     mk_node(s, b::null_kind(), ini_sz)
 }
 
@@ -375,9 +373,9 @@ pub fn take_until_esc_fn(
 }
 
 /// `ignoreFn p`: `p`, its result discarded.
-pub fn ignore_fn(p: &Closure, c: &ParserContext, s: ParserState) -> ParserState {
+pub fn ignore_fn(p: &dyn ParserFn, c: &ParserContext, s: ParserState) -> ParserState {
     let ini_sz = state_stack_size(&s);
-    let s = run(p, c, s);
+    let s = p.parse(c, s);
     shrink_stack(s, ini_sz)
 }
 
@@ -712,24 +710,20 @@ const ORDERED_ALL: [OrderedListType; 2] = [OrderedListType::NumDot, OrderedListT
 
 /// `bullet`: any unordered list indicator.
 fn bullet(c: &ParserContext, s: ParserState) -> ParserState {
-    let alts = UNORDERED_ALL
+    let alts: Vec<Rs> = UNORDERED_ALL
         .iter()
         .map(|&t| rs(move |c, s| atomic_fn(move |c, s| unordered_list_indicator(t, c, s), c, s)))
         .collect();
-    atomic_fn(move |c, s| alternatives_cloned(&alts, c, s), c, s)
+    atomic_fn(move |c, s| alternatives(&alts, c, s), c, s)
 }
 
 /// `numbering`: any ordered list indicator.
 fn numbering(c: &ParserContext, s: ParserState) -> ParserState {
-    let alts = ORDERED_ALL
+    let alts: Vec<Rs> = ORDERED_ALL
         .iter()
         .map(|&t| rs(move |c, s| atomic_fn(move |c, s| ordered_list_indicator(t, c, s), c, s)))
         .collect();
-    atomic_fn(move |c, s| alternatives_cloned(&alts, c, s), c, s)
-}
-
-fn alternatives_cloned(alts: &Vec<Closure>, c: &ParserContext, s: ParserState) -> ParserState {
-    alternatives(alts.clone(), c, s)
+    atomic_fn(move |c, s| alternatives(&alts, c, s), c, s)
 }
 
 /// `inlineTextChar`: one character of inline text, with escapes and the lookahead for
@@ -3498,7 +3492,7 @@ pub fn block_fn(ctxt: &BlockCtxt, c: &ParserContext, s: ParserState) -> ParserSt
             rs(move |c, s| {
                 expected_fn(
                     "block opener (at line start: '#', '>', ':', '*', '-', '+', '1.', '```', '%%%', '{..}')",
-                    |c, s| alternatives(specials.clone(), c, s),
+                    |c, s| alternatives(&specials, c, s),
                     c,
                     s,
                 )
