@@ -6,6 +6,7 @@
 //! The `builtin_cbv_simproc` registrations stay the module's compiled initializer.
 
 use crate::core::rt::views::ExprExt;
+use crate::data::vocab::expr::const_levels_bang;
 use crate::m;
 use crate::meta::basic::MetaOps;
 use crate::meta::expr_match::safe::{app_args, app_args_m};
@@ -79,22 +80,9 @@ fn app_n(f: Expr, args: &[Expr]) -> Expr {
     args.iter().fold(f, |f, a| Expr::app(f, a.clone()))
 }
 
-/// `f.constLevels!` (Lean's panic gives `[]`).
-fn const_levels(f: &Expr) -> List<Level> {
-    match f.view() {
-        ExprView::Const { us, .. } => us.clone(),
-        _ => {
-            crate::sym::sym_m::lean_panic(
-                "PANIC at Lean.Expr.constLevels! Lean.Expr:1006:18: constant expected",
-            );
-            List::nil()
-        }
-    }
-}
-
 /// `mkConst n f.constLevels!`.
 fn cst_at(n: &lean_types::init::prelude::Name, f: &Expr) -> Expr {
-    Expr::r#const(n.clone(), const_levels(f))
+    Expr::r#const(n.clone(), const_levels_bang(f))
 }
 
 fn rfl() -> SResult {

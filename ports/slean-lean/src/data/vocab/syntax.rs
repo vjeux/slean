@@ -1341,21 +1341,6 @@ fn syntax_unreachable<T: Value>(decl: &str, line: usize, col: usize, default: T)
         m,
     )
 }
-/// `Syntax.identComponents? stx nFields?` (not exported in Lean v4.34.1).
-pub fn ident_components_q(
-    stx: Syntax,
-    n_fields: &LOption<Nat>,
-) -> LOption<Prod<List<Syntax>, List<Syntax>>> {
-    let stx = &stx;
-    if !matches!(stx.view(), SyntaxView::Ident { .. }) {
-        // `| _ => unreachable!` (Syntax.lean 342:9): `none`
-        return syntax_unreachable("Lean.Syntax.identComponents?", 342, 9, LOption::none());
-    }
-    let k = n_fields_of(n_fields);
-    LOption::from_option(
-        ident_components_u(stx, k).map(|(c, s)| Prod::new(List::from_vec(c), List::from_vec(s))),
-    )
-}
 /// `Syntax.identComponents stx nFields?`: the components as identifiers (sharing the original
 /// span when they cannot be split from the source).
 #[lean_obj::lean_export("Lean.Syntax.identComponents", boxed)]

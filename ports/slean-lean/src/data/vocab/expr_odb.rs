@@ -484,7 +484,7 @@ pub mod app_spine_entries {
             _ => lean_types::externs::init::prelude::panic_core(
                 crate::lean_globals::lean::expr::INST_INHABITED_EXPR.get(),
                 lean_obj::LString::new(
-                    "PANIC at Lean.Expr.updateApp!Impl Lean.Expr:1847:18: application expected",
+                    "PANIC at _private.Lean.Expr.0.Lean.Expr.updateApp!Impl Lean.Expr:1847:18: application expected",
                 ),
             ),
         }

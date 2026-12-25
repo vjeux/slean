@@ -39,21 +39,11 @@ fn node(info: &SourceInfo, kind: Name, args: Vec<Syntax>) -> Syntax {
 
 /// `panic!` in a delaborator: Lean prints the message and runs the default action (`throw default`).
 fn delab_panic(m: &mut DelabM<'_>, decl: &str, line: u64, col: u64) -> Result<TSyntax, Exception> {
-    delab_panic_t(m, decl, line, col)
-}
-
-/// `panic! "unreachable code has been reached"` at any result type ([`delab_panic_msg`]).
-fn delab_panic_t<T: lean_obj::Value>(
-    m: &mut DelabM<'_>,
-    decl: &str,
-    line: u64,
-    col: u64,
-) -> Result<T, Exception> {
-    delab_panic_msg(m, decl, line, col, "unreachable code has been reached")
+    delab_panic_t(m, decl, line, col, "unreachable code has been reached")
 }
 
 /// `panic! msg` at any result type (`instInhabitedDelabM`: one instance for every result type).
-fn delab_panic_msg<T: lean_obj::Value>(
+fn delab_panic_t<T: lean_obj::Value>(
     m: &mut DelabM<'_>,
     decl: &str,
     line: u64,
@@ -4801,6 +4791,7 @@ fn delab_params_aux<T: lean_obj::Value>(
             "_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabForallParamsWithSignature.delabParamsAux",
             1592,
             42,
+            "unreachable code has been reached",
         );
     };
     let (n, d, e2, i) = (
@@ -5342,7 +5333,7 @@ fn delab_app_match_core(
             let sub = m.ctx().sub_expr().clone();
             st.alts.push((sub.expr().clone(), sub.pos().clone()));
         } else {
-            return delab_panic_msg::<TSyntax>(
+            return delab_panic_t::<TSyntax>(
                 m,
                 "Lean.PrettyPrinter.Delaborator.delabAppMatch",
                 799,

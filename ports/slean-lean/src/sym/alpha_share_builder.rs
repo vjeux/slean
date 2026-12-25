@@ -125,7 +125,7 @@ pub fn builder_assert_shared(
         return EResult::ok(lean_obj::Obj::boxed(0), s);
     }
     crate::sym::sym_m::lean_panic(
-        "PANIC at Lean.Meta.Sym.Internal.Builder.assertShared Lean.Meta.Sym.AlphaShareBuilder:74:2: assertion violation: (← get).set.contains ⟨e⟩\n\n",
+        "PANIC at Lean.Meta.Sym.Internal.Builder.assertShared Lean.Meta.Sym.AlphaShareBuilder:74:2: assertion violation: ( __do_lift._@.Lean.Meta.Sym.AlphaShareBuilder.3401574005._hygCtx._hyg.9.0 ).set.contains ⟨e⟩\n\n",
     );
     EResult::error(Cache::empty(), s)
 }
@@ -453,7 +453,7 @@ impl ShareCommon for Builder {
             return Ok(());
         }
         self.panic_default(
-            "PANIC at Lean.Meta.Sym.Internal.Builder.assertShared Lean.Meta.Sym.AlphaShareBuilder:74:2: assertion violation: (← get).set.contains ⟨e⟩\n\n",
+            "PANIC at Lean.Meta.Sym.Internal.Builder.assertShared Lean.Meta.Sym.AlphaShareBuilder:74:2: assertion violation: ( __do_lift._@.Lean.Meta.Sym.AlphaShareBuilder.3401574005._hygCtx._hyg.9.0 ).set.contains ⟨e⟩\n\n",
         )
     }
     fn is_debug_enabled(&mut self) -> Result<bool, Cache> {

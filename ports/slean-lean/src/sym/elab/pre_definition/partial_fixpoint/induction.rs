@@ -860,20 +860,25 @@ fn derive_partial_correctness_body(
             let mt = m.forall_telescope_reducing(ty.clone(), false, false, |m, ys, body| {
                 let body = m.whnf(body)?;
                 let (h, args) = crate::sym::expr_match::safe::spine(&body);
-                let Some(a) = crate::sym::expr_match::safe::app_of(&h, &args, OPTION.get(), 1) else {
-                    return throw(
-                        m,
-                        c(of_str("Expected `Option`, got:"), indent_expr(&body)),
-                    );
+                let Some(a) = crate::sym::expr_match::safe::app_of(&h, &args, OPTION.get(), 1)
+                else {
+                    return throw(m, c(of_str("Expected `Option`, got:"), indent_expr(&body)));
                 };
                 let gamma = a[0].clone();
-                let r_name =
-                    crate::env::core_m_ops::mk_fresh_user_name(m.inner_mut(), R_NAME.get().clone())?;
-                m.with_local_decl(r_name, lean_types::lean::expr::BinderInfo::Default, gamma, |m, r| {
-                    let mut ysr: Vec<Expr> = ys.to_vec();
-                    ysr.push(r);
-                    mk_forall_fvars(m, &ysr, Expr::sort(lean_types::lean::level::Level::zero()))
-                })
+                let r_name = crate::env::core_m_ops::mk_fresh_user_name(
+                    m.inner_mut(),
+                    R_NAME.get().clone(),
+                )?;
+                m.with_local_decl(
+                    r_name,
+                    lean_types::lean::expr::BinderInfo::Default,
+                    gamma,
+                    |m, r| {
+                        let mut ysr: Vec<Expr> = ys.to_vec();
+                        ysr.push(r);
+                        mk_forall_fvars(m, &ysr, Expr::sort(lean_types::lean::level::Level::zero()))
+                    },
+                )
             })?;
             motive_types.push(mt);
         }
@@ -886,45 +891,69 @@ fn derive_partial_correctness_body(
                 } else {
                     format!("motive_{}", i + 1)
                 };
-                (slean_init::core_data::init::prelude::name_mk_simple(lean_obj::LString::new(&n)), mt.clone())
+                (
+                    slean_init::core_data::init::prelude::name_mk_simple(lean_obj::LString::new(
+                        &n,
+                    )),
+                    mt.clone(),
+                )
             })
             .collect();
         with_local_decls_d(m, &decls, 0, Vec::new(), &mut |m, motives| {
             let mut motives2 = Vec::with_capacity(motives.len());
             for (i, motive) in motives.iter().enumerate() {
-                let f_name =
-                    crate::env::core_m_ops::mk_fresh_user_name(m.inner_mut(), F_NAME.get().clone())?;
+                let f_name = crate::env::core_m_ops::mk_fresh_user_name(
+                    m.inner_mut(),
+                    F_NAME.get().clone(),
+                )?;
                 let ty_i = types.get(i).cloned().unwrap_or_else(|| {
                     crate::sym::sym_m::lean_panic("Error: index out of bounds");
                     crate::data::vocab::expr_consts::inst_inhabited_expr()
                 });
-                let mv = m.with_local_decl(f_name, lean_types::lean::expr::BinderInfo::Default, ty_i, |m, f| {
-                    let mt = m.infer_type(motive.clone())?;
-                    m.forall_telescope(mt, false, |m, ysr, _| {
-                        let (ys, r) = match ysr.split_last() {
-                            Some((r, ys)) => (ys.to_vec(), r.clone()),
-                            None => {
-                                crate::sym::sym_m::lean_panic("PANIC at Array.back! Init.GetElem:0:0: index out of bounds");
-                                (Vec::new(), crate::data::vocab::expr_consts::inst_inhabited_expr())
-                            }
-                        };
-                        let some_r = crate::meta::app_builder::exports::mk_app_m(
-                            m,
-                            OPTION_SOME.get().clone(),
-                            LArray::from_vec(vec![r]),
-                        )?;
-                        let heq = crate::meta::app_builder::exports::mk_eq(m, mk_app_n(f.clone(), &ys), some_r)?;
-                        let concl = mk_app_n(motive.clone(), ysr);
-                        let mv = crate::env::core_m_ops::mk_arrow(m.inner_mut(), heq, concl)?;
-                        let mv = mk_forall_fvars(m, ysr, mv)?;
-                        mk_lambda_fvars(m, &[f.clone()], mv)
-                    })
-                })?;
+                let mv = m.with_local_decl(
+                    f_name,
+                    lean_types::lean::expr::BinderInfo::Default,
+                    ty_i,
+                    |m, f| {
+                        let mt = m.infer_type(motive.clone())?;
+                        m.forall_telescope(mt, false, |m, ysr, _| {
+                            let (ys, r) = match ysr.split_last() {
+                                Some((r, ys)) => (ys.to_vec(), r.clone()),
+                                None => {
+                                    crate::sym::sym_m::lean_panic("Error: index out of bounds");
+                                    (
+                                        Vec::new(),
+                                        crate::data::vocab::expr_consts::inst_inhabited_expr(),
+                                    )
+                                }
+                            };
+                            let some_r = crate::meta::app_builder::exports::mk_app_m(
+                                m,
+                                OPTION_SOME.get().clone(),
+                                LArray::from_vec(vec![r]),
+                            )?;
+                            let heq = crate::meta::app_builder::exports::mk_eq(
+                                m,
+                                mk_app_n(f.clone(), &ys),
+                                some_r,
+                            )?;
+                            let concl = mk_app_n(motive.clone(), ysr);
+                            let mv = crate::env::core_m_ops::mk_arrow(m.inner_mut(), heq, concl)?;
+                            let mv = mk_forall_fvars(m, ysr, mv)?;
+                            mk_lambda_fvars(m, &[f.clone()], mv)
+                        })
+                    },
+                )?;
                 motives2.push(mv);
             }
-            let mut args: Vec<lean_types::Option<Expr>> = xs.iter().cloned().map(lean_types::Option::some).collect();
+            let mut args: Vec<lean_types::Option<Expr>> =
+                xs.iter().cloned().map(lean_types::Option::some).collect();
             args.extend(motives2.into_iter().map(lean_types::Option::some));
-            let e = crate::meta::app_builder::exports::mk_app_opt_m(m, fixpoint_induct_thm.clone(), LArray::from_vec(args))?;
+            let e = crate::meta::app_builder::exports::mk_app_opt_m(
+                m,
+                fixpoint_induct_thm.clone(),
+                LArray::from_vec(args),
+            )?;
             let mut adms = Vec::with_capacity(motives.len());
             for motive in motives.iter() {
                 adms.push(mk_option_adm(m, motive)?);
@@ -944,7 +973,10 @@ fn derive_partial_correctness_body(
             let e = m.instantiate_mvars(e);
             let e2 = e.clone();
             crate::core::rt::trace::trace(m, TRACE_PF_INDUCTION.get(), || {
-                c(of_str("complete body of partial correctness principle:"), indent_expr(&e2))
+                c(
+                    of_str("complete body of partial correctness principle:"),
+                    indent_expr(&e2),
+                )
             })?;
             Ok(e)
         })
