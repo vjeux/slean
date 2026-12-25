@@ -11,6 +11,10 @@ transparency its seed gives. Nothing is instantiated for the output, which is wh
 
 These seeds are where slean differed from stock Lean: the 27 of the first 20,000, and the 2 of 600,000 larger cases
 that were left after them (an answer, and a value `simp` saved too far). None of 1,800,000 differs now.
+
+Then questions of the same kind in random order in one process, most of them more than once, each in one of eight environments in
+which four names mean something else, and under other options (spec 027 FR71): what was read or found for one question can't
+answer another. `cargo xtask oracle meta-fuzz` asks as many as one wants.
 -/
 set_option linter.unusedVariables false
 set_option linter.constructorNameAsVariable false
@@ -96,6 +100,17 @@ instance dTrue : Dec True := ⟨1⟩
 instance dEq (a b : Nat) : Dec (a = b) := ⟨a⟩
 def cnt (p : Prop) [Dec p] : Nat := Dec.val p
 
+/-- What the constants of `world` make of the type `t`, in the environments that have them: a half of all that's drawn there. -/
+def ofWorld (t : Ty) (nat : G Expr) : G (Option Expr) := do
+  unless (← getEnv).contains `MF.vf do return none
+  if ← oneIn 2 then return none
+  match t with
+  | .nat => if ← oneIn 2 then return mkConst `MF.vc else return mkApp (mkConst `MF.vf) (← nat)
+  | .prop => return mkApp (mkConst `MF.vp) (← nat)
+  | .fn => return mkConst `MF.vf
+  | .pred => return mkConst `MF.vp
+  | _ => return none
+
 mutual
 partial def pickFrom (xs : Array (Expr × Ty)) (t : Ty) : G (Option Expr) := do
   let c := xs.filter (·.2.same t)
@@ -103,6 +118,7 @@ partial def pickFrom (xs : Array (Expr × Ty)) (t : Ty) : G (Option Expr) := do
   return (c[← rnd c.size]!).1
 
 partial def term (p : Pool) (t : Ty) (d : Nat) : G Expr := do
+  if let some e ← ofWorld t (term p .nat (d - 1)) then return e
   if ← oneIn 4 then
     if let some e ← pickFrom p.holes t then return e
   if d == 0 || (← oneIn 6) then
@@ -432,6 +448,72 @@ def one (seed : UInt64) (size : Nat) : MetaM Unit := do
 def run (from_ to_ size : Nat) : CoreM Unit := do
   for i in [from_:to_] do
     try withCurrHeartbeats (one i.toUInt64 size).run' catch ex => IO.println s!"{i} throws {(← ex.toMessageData.toString).takeWhile (· != '\n')}"
+
+/-- The environment number `k`: `vc`, `vf`, `vp` and `vt` mean something else in each, one of another reducibility; four of them have a
+`simp` theorem and an instance more. -/
+def world (k : Nat) : CoreM Environment := do
+  let before ← getEnv
+  let (nat, lit) := (mkConst ``Nat, mkNatLit (k % 3))
+  let define (n : Name) (type value : Expr) (height : UInt32) : CoreM Unit :=
+    addDecl <| .defnDecl { name := n, levelParams := [], type, value, hints := .regular height, safety := .safe }
+  define `MF.vc nat lit 1
+  let body := match k % 4 with
+    | 0 => .bvar 0
+    | 1 => mkNatSucc (.bvar 0)
+    | 2 => mkNatAdd (.bvar 0) (mkConst `MF.vc)
+    | _ => mkApp (mkConst ``dbl) (.bvar 0)
+  define `MF.vf Ty.fn.expr (.lam `n nat body .default) 3
+  let body := match k % 3 with
+    | 0 => mkApp (mkConst ``P) (.bvar 0)
+    | 1 => mkApp2 (mkConst ``And) (mkApp (mkConst ``P) (.bvar 0)) (mkApp (mkConst ``P) (mkApp (mkConst `MF.vf) (.bvar 0)))
+    | _ => mkConst ``True
+  define `MF.vp Ty.pred.expr (.lam `n nat body .default) 4
+  let eq := mkApp3 (mkConst ``Eq [1]) nat (mkConst `MF.vc) lit
+  addDecl <| .thmDecl { name := `MF.vt, levelParams := [], type := eq, value := mkApp2 (mkConst ``Eq.refl [1]) nat lit }
+  setReducibilityStatus `MF.vf (#[.reducible, .semireducible, .irreducible][k % 3]!)
+  if k ≥ 4 then
+    setReducibilityStatus `MF.vc .irreducible
+    let type := mkApp (mkConst ``Op) nat
+    define `MF.vi type (mkApp2 (mkConst ``Op.mk) nat (mkConst ``Nat.mul)) 1
+    setReducibilityStatus `MF.vi .reducible
+    let add : MetaM Unit := do
+      addSimpTheorem simpExtension `MF.vt (post := true) (inv := false) .global 1000
+      addInstance `MF.vi .global 2000
+    add.run'
+  let after ← getEnv
+  setEnv before
+  return after
+
+def options (r : Nat) (o : Options) : Options :=
+  match r % 7 with
+  | 0 => o.set `smartUnfolding false
+  | 1 => o.set `maxRecDepth 60
+  | 2 => o.set `synthInstance.maxSize 1
+  | 3 => o.set `backward.isDefEq.lazyWhnfCore false
+  | _ => o
+
+/-- `n` questions in random order, by numbers from `seed` on, of `most` different ones; the hash of what each says, or all of it. -/
+def inAnyOrder (seed n most size : Nat) (whole : Option Nat := none) : CoreM Unit := do
+  let base ← getEnv
+  let mut worlds ← (Array.range 8).mapM world
+  let mut s : UInt64 := seed.toUInt64 * 2654435761 + 88172645463325252
+  for i in [0:n] do
+    s := s ^^^ (s <<< 13)
+    s := s ^^^ (s >>> 7)
+    s := s ^^^ (s <<< 17)
+    let r := (s >>> 11).toNat
+    let (k, o, q) := (r % 8, r / 320, r / 2240 % most)
+    -- Now and then an environment is made anew: the same one as another object, where the one before may have been.
+    if r / 8 % 40 == 0 then
+      let w ← world k
+      worlds := worlds.modify k fun _ => w
+    setEnv (worlds[k]?.getD base)
+    let (says, _) ← IO.FS.withIsolatedStreams do
+      try withOptions (options o) <| withCurrHeartbeats (one q.toUInt64 size).run'
+      catch ex => IO.println s!"throws {(← ex.toMessageData.toString).takeWhile (· != '\n')}"
+    setEnv base
+    IO.println s!"{i}: {q} in {k} under {o % 7} says {hash says}"
+    if whole == some i then IO.println says
 end MF
 
 run_cmd do
@@ -441,3 +523,5 @@ run_cmd do
 run_cmd do
   for s in [2011729, 2204382] do
     Elab.Command.liftCoreM (MF.run s (s + 1) 6)
+
+run_cmd Elab.Command.liftCoreM (MF.inAnyOrder (seed := 1) (n := 1000) (most := 100) (size := 4))

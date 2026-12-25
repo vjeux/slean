@@ -150,7 +150,7 @@ struct OracleArgs {
     /// fail if there are any.
     #[arg(long)]
     baseline: Option<PathBuf>,
-    /// Fixed PRNG seed for `soundness-fuzz`, `ir-fuzz`, `elab-fuzz` and `calls` (default deterministic seed; printed on
+    /// Fixed PRNG seed for `soundness-fuzz`, `ir-fuzz`, `elab-fuzz`, `meta-fuzz` and `calls` (default deterministic seed; printed on
     /// failure); `kernel-fuzz`, `kernel-rules` and `export-fuzz`: the first case (default: 1).
     #[arg(long)]
     seed: Option<u64>,
