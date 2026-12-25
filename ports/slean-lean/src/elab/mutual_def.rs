@@ -3954,7 +3954,7 @@ pub fn elab_mutual_def_elab_async(
             m.inner_mut(),
             "_private.Lean.Elab.MutualDef.0.Lean.Elab.Term.elabMutualDef.elabAsync",
             "Lean.Elab.MutualDef",
-            1267,
+            1270,
             4,
             "assertion violation: view.kind.isTheorem\n    ",
         );
