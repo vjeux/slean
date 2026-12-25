@@ -2,7 +2,7 @@
 //!
 //! - `slean-tests`: slean's own dedicated Lean tests (`tests/lean/**/*.lean` of the slean
 //!   checkout, e.g. environment branching and realizations, restore rules, parser recovery),
-//!   each run as `lean -o F.olean F.lean` in a fresh copy of its directory
+//!   each run as `lean -DmaxErrors=0 -o F.olean F.lean` in a fresh copy of its directory
 //!   on both sides; exit status, output and the .olean's bytes compared. Each file of
 //!   `tests/lean/adversarial/ir/` is also built with `lake build` as an executable on both sides
 //!   and run, its exit status and output compared (spec 040 FR92).
@@ -146,7 +146,13 @@ impl Corpus for SleanTests {
                     setup: vec![],
                     step: Step {
                         program: Program::Tool(Tool::Lean),
-                        args: vec!["-o".into(), format!("{stem}.olean"), file],
+                        // (All that a test says is compared: Lean leaves out what comes after the hundredth error.)
+                        args: vec![
+                            "-DmaxErrors=0".into(),
+                            "-o".into(),
+                            format!("{stem}.olean"),
+                            file,
+                        ],
                     },
                     expect: vec![],
                     output: OutputMode::Exact,
@@ -190,7 +196,7 @@ impl Corpus for SleanTests {
             }
         }
         let mut notes = vec![format!(
-            "the files of {}: each run as `lean -o F.olean F.lean` in a fresh copy of its directory, output and .olean bytes compared; those of {EXECUTABLES} also built with `lake build` and run as executables",
+            "the files of {}: each run as `lean -DmaxErrors=0 -o F.olean F.lean` in a fresh copy of its directory, output and .olean bytes compared; those of {EXECUTABLES} also built with `lake build` and run as executables",
             root.join("tests").join("lean").display()
         )];
         notes.extend(left_out);
