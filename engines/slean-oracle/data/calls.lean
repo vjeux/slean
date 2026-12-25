@@ -45,11 +45,16 @@ structure Given where
 
 initialize given : IO.Ref Given ← IO.mkRef {}
 
+-- (Whoever reads a reference in pure code reads it each time: no part of it is taken out as a constant, which would keep what it held
+-- at the first read.)
+
+set_option compiler.extract_closed false in
 unsafe def parseNow (cat : Name) (s : String) : Syntax :=
   match unsafeIO given.get with
   | .ok { env? := some env, .. } => (Parser.runParserCategory env cat s).toOption.getD .missing
   | _ => .missing
 
+set_option compiler.extract_closed false in
 unsafe def envNow (_ : Unit) : Environment := match unsafeIO given.get with
   | .ok { env? := some env, .. } => env
   | _ => unsafeCast ()
@@ -60,6 +65,7 @@ unsafe def envNow (_ : Unit) : Environment := match unsafeIO given.get with
 /-- The syntax `s` is. -/
 @[implemented_by parseNow, noinline] opaque parse (cat : Name) (s : String) : Syntax
 
+set_option compiler.extract_closed false in
 unsafe def exprNow (s : String) : Expr := match unsafeIO given.get with
   | .ok g => g.exprs.getD s default
   | _ => default
@@ -70,6 +76,7 @@ unsafe def exprNow (s : String) : Expr := match unsafeIO given.get with
 /-- The fields that types of later fields speak of, each at its place. -/
 initialize fieldValues : IO.Ref (Array Any) ← IO.mkRef #[]
 
+set_option compiler.extract_closed false in
 unsafe def fieldNow (α : Type) [Nonempty α] (place : Nat) : α := match unsafeIO fieldValues.get with
   | .ok vs => unsafeCast vs[place]!
   | _ => unsafeCast ()
