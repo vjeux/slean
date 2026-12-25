@@ -2240,7 +2240,8 @@ mod tests {
         assert_eq!(run(&["lints"], true), Ok(()));
         let said = |only: &str, without| run(&["lints", only], without).unwrap_err();
         for (only, why) in [
-            ("corpus run --tier papers", "--release"),
+            ("corpus run --tier papers", "`main`'s Lean"),
+            ("canary --memcheck", "--release"),
             ("oracle calls Init,Std,Lean", "85 minutes"),
             ("ide-smoke", "a landing"),
             ("abi-gen", "no check"),
