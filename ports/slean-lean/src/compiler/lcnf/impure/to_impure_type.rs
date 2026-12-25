@@ -12,7 +12,7 @@ use lean_types::lean::compiler::lcnf::irrelevant::TrivialStructureInfoApi;
 use lean_types::lean::compiler::lcnf::to_impure_type::{
     CtorFieldInfo, CtorFieldInfoView, CtorLayout,
 };
-use lean_types::lean::declaration::ConstantInfoView;
+use lean_types::lean::declaration::{ConstantInfoView, ConstructorVal};
 use lean_types::lean::env_extension::MapDeclarationExtension;
 use lean_types::lean::environment::{
     EnvExtensionApi, LeanEnvironment, OLeanLevel, PersistentEnvExtensionApi,
@@ -132,9 +132,7 @@ fn is_induct(env: &LeanEnvironment, name: &Name) -> bool {
 /// `computeImpureType name` (private): the IR type of the inductive `name`, from how many of its
 /// constructors have a relevant field (one whose mono type is not erased).
 pub fn compute_impure_type(m: &mut CoreM<'_>, name: Name) -> Res<Expr> {
-    use lean_types::lean::declaration::{
-        ConstantValApi as _, ConstructorValApi as _, InductiveValApi as _,
-    };
+    use lean_types::lean::declaration::InductiveValApi as _;
     if let Some(t) = builtin_impure_type_q(&name) {
         return Ok(t);
     }
@@ -165,9 +163,7 @@ pub fn compute_impure_type(m: &mut CoreM<'_>, name: Name) -> Res<Expr> {
             );
             return Err(e);
         };
-        let num_params = ctor_info.num_params().to_small().unwrap_or(usize::MAX);
-        let ctor_type = ctor_info.to_constant_val().r#type().clone();
-        if !has_relevant_field(m, ctor_type, num_params)? {
+        if !ctor_has_relevant_field(m, ctor_info)? {
             num_scalar_ctors += 1;
         }
     }
@@ -180,10 +176,13 @@ pub fn compute_impure_type(m: &mut CoreM<'_>, name: Name) -> Res<Expr> {
     })
 }
 
-/// `computeImpureType`'s `Meta.MetaM.run' <| Meta.forallTelescope ctorInfo.type fun params _ => …`:
-/// whether a field after the constructor's parameters has a non-erased mono type.
-fn has_relevant_field(m: &mut CoreM<'_>, ctor_type: Expr, num_params: usize) -> Res<bool> {
+/// `ctorHasRelevantField ctorInfo` (of Lean 4.38; in `computeImpureType` before): whether the constructor has a field that isn't
+/// erased when the program runs, one with a mono type that isn't.
+pub(crate) fn ctor_has_relevant_field(m: &mut CoreM<'_>, ctor: &ConstructorVal) -> Res<bool> {
     use lean_obj::monad::MonadHandle as _;
+    use lean_types::lean::declaration::{ConstantValApi as _, ConstructorValApi as _};
+    let num_params = ctor.num_params().to_small().unwrap_or(usize::MAX);
+    let ctor_type = ctor.to_constant_val().r#type().clone();
     let k = lean_obj::closure::Closure::from_monadic_fn_with::<lean_types::monad::MetaFamily>(
         Vec::new(),
         2,
