@@ -375,6 +375,34 @@ impl Repl {
         })
     }
 
+    /// [`Repl::ask`] of a `repl` that has a module of `dir` whose file was just written over in place. That can end a process that has the
+    /// module, stock Lean's as well as slean's. With a request pending another worker takes it; with nothing asked the `repl` ends as its
+    /// worker did, and here another one is asked. (Dec 25: a thread gives back what it kept of the module, some time after its last work.)
+    fn ask_after_a_store(
+        &mut self,
+        w: &Workspace,
+        dir: &Path,
+        file: &str,
+    ) -> Result<String, String> {
+        let why = match self.ask(w, file) {
+            Ok(said) => return Ok(said),
+            Err(why) => why,
+        };
+        let started = Instant::now();
+        while !matches!(self.child.try_wait(), Ok(Some(_))) {
+            if started.elapsed() > Duration::from_secs(10) {
+                return Err(why);
+            }
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        let beside = std::fs::read_to_string(&self.beside).map_err(|e| at(&self.beside, e))?;
+        if !beside.contains("An access that this memory doesn't allow") {
+            return Err(format!("{why}\n{beside}"));
+        }
+        *self = Repl::start_with(w, &[("LEAN_PATH", &dir.display().to_string())])?;
+        self.ask(w, file)
+    }
+
     /// The messages of the text of `file`, of slean's copy, as a command (which cannot start with
     /// `module`).
     fn ask(&mut self, w: &Workspace, file: &str) -> Result<String, String> {
@@ -601,6 +629,11 @@ fn turned_round(w: &Workspace, dir: &Path) -> Result<(), String> {
         map.copy_from_slice(a);
         replace(b)?;
         let want = format!("({n}, {n})");
+        // (at once: the `repl` still has the version before)
+        let said = repl.ask_after_a_store(w, dir, "Turned.lean")?;
+        if !said.contains(&want) {
+            return Err(format!("turned round, version {n}, in a repl: {said}"));
+        }
         for (who, slean) in [("stock Lean", false), ("lean", true)] {
             let (code, out) = lean_with(w, dir, slean, &["Turned.lean"])?;
             if (code, out.trim()) != (0, &*want) {
@@ -608,10 +641,6 @@ fn turned_round(w: &Workspace, dir: &Path) -> Result<(), String> {
                     "turned round, {who}, version {n}: exit {code}\n{out}"
                 ));
             }
-        }
-        let said = repl.ask(w, "Turned.lean")?;
-        if !said.contains(&want) {
-            return Err(format!("turned round, version {n}, in a repl: {said}"));
         }
         // (a request that ends the process it runs in is asked again of another)
         let beside = std::fs::read_to_string(&repl.beside).map_err(|e| at(&repl.beside, e))?;
@@ -712,6 +741,12 @@ fn stored_in(w: &Workspace, dir: &Path) -> Result<(), String> {
     for version in [1, 1, 2, 2, 1, 2, 3, 1, 3] {
         map.copy_from_slice(&versions[version - 1]);
         let n = version.min(2);
+        // (at once: the `repl` still has the version before)
+        let said = repl.ask_after_a_store(w, dir, "Stored.lean")?;
+        let foo_is = format!("theorem foo_is : foo = {n}");
+        if !said.contains(&foo_is) || proves_false(&said) {
+            return Err(format!("version {n}, in a repl: {said}"));
+        }
         let want = run(false, &["Stored.lean"])?;
         if want.0 == 0 || want.1.contains("[sorryAx]") != want.1.contains("False.proved") {
             return Err(format!(
@@ -726,23 +761,18 @@ fn stored_in(w: &Workspace, dir: &Path) -> Result<(), String> {
                 got.0, got.1, want.1
             ));
         }
-        let said = repl.ask(w, "Stored.lean")?;
-        let foo_is = format!("theorem foo_is : foo = {n}");
-        if !said.contains(&foo_is) || proves_false(&said) {
-            return Err(format!("version {n}, in a repl: {said}"));
-        }
     }
     if shm_dates_nothing(dir) && identity() != first {
         return Err("the file has another identity: this tests nothing".into());
     }
     let (header, step) = (slean_olean::header::HEADER_SIZE, 40);
     map[header..].fill(0x12);
-    let said = repl.ask(w, "Stored.lean")?;
+    let said = repl.ask_after_a_store(w, dir, "Stored.lean")?;
     if said.contains("theorem foo_is") || proves_false(&said) {
         return Err(format!("damaged all over, in a repl: {said}"));
     }
     map.copy_from_slice(&versions[0]);
-    let said = repl.ask(w, "Stored.lean")?;
+    let said = repl.ask_after_a_store(w, dir, "Stored.lean")?;
     if !said.contains("theorem foo_is : foo = 1") || proves_false(&said) {
         return Err(format!("version 1 after a damaged one, in a repl: {said}"));
     }

@@ -35,7 +35,7 @@ The functions that this is about, as they were when it was last read against the
 
 | here | in the code | as read |
 |---|---|---|
-| `Step.asks`, `begins`, `ends`: their order, and what has the lock | `engines/slean-rt-core/src/uv/event_loop.rs` `run` | `df8f48b3` |
+| `Step.asks`, `begins`, `ends`: their order, and what has the lock | `engines/slean-rt-core/src/uv/event_loop.rs` `run` | `b5697dbd` |
 | `Unlocks` | `engines/slean-rt-core/src/uv/event_loop.rs` `unlock` | `fc3ff067` |
 | `Unlocks`, `DueBefore` | `engines/slean-rt-core/src/uv/ev.rs` `Loop::wake` | `f40000a5` |
 | `Step.asks` | `engines/slean-rt-core/src/uv/ev.rs` `Loop::before_wait` | `601653f1` |
@@ -46,7 +46,7 @@ The functions that this is about, as they were when it was last read against the
 | `work`, `Step.other`: something is pending | `engines/slean-rt-core/src/uv/ev.rs` `Loop::io_feed` | `44b135c0` |
 | `work`, `Step.other`: a handle is to be closed | `engines/slean-rt-core/src/uv/ev.rs` `Loop::make_close_pending` | `0606ff48` |
 | `changed`: a signal to be left out of the wait | `engines/slean-rt-core/src/uv/ev.rs` `Loop::block_signal` | `0a32cd92` |
-| `Step.ends`; whom `Asks.found` is told to | `engines/slean-rt-core/src/uv/ev.rs` `Loop::after_wait` | `e5cf476e` |
+| `Step.ends`; whom `Asks.found` is told to | `engines/slean-rt-core/src/uv/ev.rs` `Loop::after_wait` | `74a7710e` |
 | `Asks.Step.starts` | `engines/slean-rt-core/src/uv/ev.rs` `Loop::io_start` | `a2cfa23b` |
 | `Asks.Step.stops` | `engines/slean-rt-core/src/uv/ev.rs` `Loop::io_stop` | `50bc5182` |
 | `Asks.says` | `engines/slean-rt-core/src/uv/ev.rs` `Loop::io_update` | `c241c056` |

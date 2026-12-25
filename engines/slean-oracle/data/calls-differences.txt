@@ -9,10 +9,10 @@
 ! 2069 no value
 ! 1416 makes a type
 ! 1105 failed to compile
+! 750 noncomputable
 ! 707 no instance
 ! 600 making the function or its arguments ended the process
 ! 470 unsafe
-! 302 noncomputable
 ! 286 no way to show
 ! 180 a condition nothing decides
 ! 94 a proof
@@ -926,7 +926,6 @@ Lean.Meta.MetaM.parFirst
 
 = a value of `Unit` printed as `()` or as `PUnit.unit`
 Lean.Core.instMonadNameGeneratorCoreM
-Lean.MonadNameGenerator.setNGen
 Lean.instMonadBacktrackExceptTOfMonad
 
 ~ the number of processors, which slean counts otherwise
