@@ -402,14 +402,18 @@ fn widget(o: &Obj) {
     }
 }
 
-/// `CacheableParserContext`: a precedence, a depth, the byte that a parser noted, if one did, and the tokens it doesn't take.
+/// `CacheableParserContext`: a precedence, a depth, the byte that a parser noted, if one did, and the token it doesn't take, if
+/// there is one (an array of them since v4.34).
 fn parser_context(o: &Obj) {
     let is = o.ctor().is_some_and(|c| match c.fields() {
         [precedence, depth, noted, forbidden] => {
             let noted = noted
                 .ctor()
                 .is_some_and(|c| matches!(c.fields(), [at] if is_byte(at)));
-            noted && is_number(precedence) && is_number(depth) && forbidden.is_array()
+            let a_token =
+                |c: lean_obj::Ctor<'_>| matches!(c.fields(), [token] if token.is_string());
+            let forbidden = forbidden.unbox() == Some(0) || forbidden.ctor().is_some_and(a_token);
+            noted && is_number(precedence) && is_number(depth) && forbidden
         }
         _ => false,
     });
@@ -446,10 +450,11 @@ fn kept_question(o: &Obj) {
     }
 }
 
-/// `ParserCacheEntry`: a syntax, a precedence, the byte behind it, and an error, if there was one.
+/// `ParserCacheEntry`: a syntax, a precedence, the byte behind it, and an error, if there was one. (A parser's context in which
+/// nothing is noted has four such fields, too, and a `Bool` beside them.)
 fn kept_answer(o: &Obj) {
     let is = o.ctor().is_some_and(|c| match c.fields() {
-        [stx, precedence, at, error] => {
+        [stx, precedence, at, error] if c.scalar_size() == 0 => {
             let an_error = |c: lean_obj::Ctor<'_>| c.fields().len() == 1;
             let error = error.unbox() == Some(0) || error.ctor().is_some_and(an_error);
             is_syntax(stx) && is_number(precedence) && is_byte(at) && error
