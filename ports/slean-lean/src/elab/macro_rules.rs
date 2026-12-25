@@ -358,8 +358,7 @@ pub fn expand_macro_rules(m: &mut CommandM<'_>, stx: &Syntax) -> R<Syntax> {
             expand_no_kind_macro_rules_aux(m, &alts, "macro_rules", &mut mk_cmd)
         });
     }
-    let kind_ok = matches_null(&kind_opt, 5) && is_of_kind(&arg(&kind_opt, 3), &name(&["ident"]));
-    if !kind_ok {
+    if !matches_null(&kind_opt, 5) {
         return unsupported();
     }
     let kind = arg(&kind_opt, 3);

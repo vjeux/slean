@@ -3176,9 +3176,14 @@ fn register_try_tactic_cmd(
         &dotted(&["Lean", "Parser", "Command", "declModifiers"]),
         vec![s8, s18, s19, s20, s22, s23, s24],
     );
-    let s26 = q.null(vec![]);
-    let s27 = q.node_of(
-        &dotted(&["Lean", "Parser", "Command", "declId"]),
+    // (`$nameId` in the place of a `declId`: the coercion `Ident → TSyntax ``declId`, whose nodes have no position)
+    let nowhere = |k: Name, args: Vec<Syntax>| {
+        let none = lean_types::init::prelude::SourceInfo::none();
+        Syntax::node(none, k, lean_obj::LArray::from_vec(args))
+    };
+    let s26 = nowhere(dotted(&["null"]), vec![]);
+    let s27 = nowhere(
+        dotted(&["Lean", "Parser", "Command", "declId"]),
         vec![name_id.clone(), s26],
     );
     let s28 = q.ident("_goal", &dotted(&["_goal"]), vec![]);
