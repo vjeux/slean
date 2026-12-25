@@ -115,6 +115,7 @@ mod proof_cache_check;
 mod proof_check;
 mod rebuilds;
 mod record_report;
+mod registers;
 mod relay;
 mod release;
 mod release_cut;

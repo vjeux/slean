@@ -218,7 +218,12 @@ mod tests {
         }
         assert!(!lake.iter().any(|r| r.contains("kernel-fuzz")), "{lake:?}");
         let both = rows(&["engines/slean-kernel/src/a.rs", "engines/slean-ir/src/b.rs"]);
-        for row in ["crate-tests", "oracle ir-ownership", "kernel-exports"] {
+        for row in [
+            "crate-tests",
+            "oracle ir-ownership",
+            "oracle registers",
+            "kernel-exports",
+        ] {
             assert!(both.iter().any(|r| r == row), "{row}: {both:?}");
         }
         let test = rows(&["tests/lean/a.lean"]);

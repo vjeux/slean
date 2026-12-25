@@ -51,6 +51,7 @@ mod ir_dump;
 pub(crate) mod ops;
 mod perf_map;
 pub mod plugin;
+mod registers;
 pub mod shim;
 mod small;
 mod stack_alloc;
@@ -1262,6 +1263,48 @@ fn not_compiled(what: impl std::fmt::Display, e: ModuleError) -> String {
     why
 }
 
+/// spec 048 FR11: whether the registers and stack slots that each function's variables were given are held against what the function means
+/// ([`registers::right`]): in debug builds, and with `SLEAN_DEBUG=registers`, which `cargo xtask slean` sets where it compiles Lean's
+/// library. It checks the code without changing it, so object files do not depend on it.
+fn check_registers() -> bool {
+    cfg!(debug_assertions) || slean_base::debug("registers")
+}
+
+/// Compiles `ctx`'s function, `what`, as `func` of `module`, its registers checked if [`check_registers`]: one whose registers are wrong is
+/// an error, like one that Cranelift doesn't compile, and so is one that the check wasn't shown.
+fn define_code(
+    module: &mut dyn Module,
+    func: FuncId,
+    ctx: &mut cranelift_codegen::Context,
+    what: impl std::fmt::Display,
+) -> Result<(), String> {
+    let mut compiles = || {
+        let made = module.define_function(func, ctx);
+        made.map_err(|e| not_compiled(&what, e))
+    };
+    let log = slean_base::log("registers");
+    if !check_registers() && log.is_none() {
+        return compiles();
+    }
+    let said = std::rc::Rc::new(std::cell::Cell::new(None));
+    let to = said.clone();
+    let sees = move |f: &regalloc2::Shown<'_>| {
+        let before = to.take().unwrap_or(Ok(()));
+        to.set(Some(before.and(registers::right(f))));
+        if let Some(log) = &log {
+            log.write(&registers::faults::lines(f));
+        }
+    };
+    regalloc2::shown(std::rc::Rc::new(sees), &mut compiles)?;
+    let said = said.take();
+    said.unwrap_or(Err("nobody showed them".into()))
+        .map_err(|why| {
+            let why = format!("{what}: its registers are wrong: {why}");
+            slean_base::eprintln!("slean-ir: {why}");
+            why
+        })
+}
+
 fn of_the_verifier(e: &ModuleError) -> bool {
     matches!(e, ModuleError::Compilation(CodegenError::Verifier(_)))
 }
@@ -1513,9 +1556,7 @@ fn build_rc_helpers() -> Result<RcHelpers, String> {
         b.seal_all_blocks();
         b.finalize(module.target_config());
         far_references(&mut ctx.func);
-        module
-            .define_function(slow, &mut ctx)
-            .map_err(|e| not_compiled("dec_slow", e))?;
+        define_code(&mut module, slow, &mut ctx, "dec_slow")?;
         module.clear_context(&mut ctx);
     }
     let mut ids = Vec::new();
@@ -1546,9 +1587,7 @@ fn build_rc_helpers() -> Result<RcHelpers, String> {
         b.seal_all_blocks();
         b.finalize(module.target_config());
         far_references(&mut ctx.func);
-        module
-            .define_function(id, &mut ctx)
-            .map_err(|e| not_compiled(name, e))?;
+        define_code(&mut module, id, &mut ctx, name)?;
         module.clear_context(&mut ctx);
         ids.push(id);
     }
@@ -2433,9 +2472,7 @@ impl Jit {
         if let Some(log) = slean_base::log("code") {
             log.write(&ir_dump::code(&name.to_string(), &ctx.func));
         }
-        self.m()
-            .define_function(func, &mut ctx)
-            .map_err(|e| not_compiled(name, e))?;
+        define_code(self.m(), func, &mut ctx, name)?;
         self.record_unwind(func, &ctx)
             .map_err(|e| format!("{name}: {e}"))?;
         if perf_map::enabled() {

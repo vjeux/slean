@@ -115,6 +115,7 @@ pub(crate) const TABLE: Table = &[
         Full(Lean, 12, Of(&[Compiler])),
     ),
     ("oracle ir-ownership", Full(Lean, 3, Of(&[Compiler]))),
+    ("oracle registers", Full(Lean, 3, Of(&[Compiler]))),
     (
         "oracle library --slean {lean}",
         Full(Lean, 1, Of(&[Elaborator, Compiler, Packs])),
@@ -1202,8 +1203,9 @@ enum Needs {
 }
 
 /// The checks that need none.
-const WITHOUT: [&str; 17] = [
+const WITHOUT: [&str; 18] = [
     "oracle ir-ownership",
+    "oracle registers",
     "spec-check",
     "unsafe-report",
     "byname-check",

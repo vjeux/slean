@@ -2818,6 +2818,7 @@ slean-ir	name::Owner::of	OWNERS	once	process	a number for each build of a module
 lean-obj	ffi	UNSET_HOOK	once	immutable	registered once at start-up, before any session, by a program that deferred some modules' initializers (spec 031 FR85): the same whatever ran before
 lean-obj	monad::LeanRef::unsettled::of	BUILTIN_ENTRIES	once	immutable	registered once, the same function whatever ran before (spec 017 FR72)
 lean-obj	monad::LeanRef::unsettled::of	REALIZED_VALUES	once	immutable	registered once, the same function whatever ran before (spec 017 FR72)
+regalloc2	crate	SEES	thread-local	thread	who is shown the places that a function's variables get while this thread compiles it (spec 048 FR11), put back when that call returns: no Lean object
 slean-driver	deferred_init	DEFERRED	atomic	process	a deferring process's own start-up (the watchdog, spec 031 FR124; a program, spec 035 FR33), outside any session
 slean-driver	deferred_init::ensure_frontend	DONE	atomic	process	a deferring process's own start-up (the watchdog, spec 031 FR124; a program, spec 035 FR33), outside any session
 slean-driver	deferred_init::ensure_frontend	LOCK	lock	process	a deferring process's own start-up (the watchdog, spec 031 FR124; a program, spec 035 FR33), outside any session

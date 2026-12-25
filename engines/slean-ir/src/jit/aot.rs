@@ -1640,9 +1640,7 @@ pub(super) fn define_with(
     if let Some(log) = slean_base::log("code") {
         log.write(&super::ir_dump::code(&name.to_string(), &ctx.func));
     }
-    jit.m()
-        .define_function(func, &mut ctx)
-        .map_err(|e| super::not_compiled(name, e))?;
+    super::define_code(jit.m(), func, &mut ctx, name)?;
     jit.record_unwind(func, &ctx)?;
     jit.m().clear_context(&mut ctx);
     jit.ctx = ctx;
@@ -2028,9 +2026,7 @@ fn init_fn(
         b.seal_all_blocks();
         b.finalize(target);
     }
-    jit.m()
-        .define_function(func, &mut ctx)
-        .map_err(|e| super::not_compiled(sym, e))?;
+    super::define_code(jit.m(), func, &mut ctx, sym)?;
     jit.record_unwind(func, &ctx)?;
 
     jit.m().clear_context(&mut ctx);
@@ -2124,9 +2120,7 @@ fn legacy_init_fn(jit: &mut Jit, info: &ModuleInfo) -> Result<(), String> {
         b.seal_all_blocks();
         b.finalize(target);
     }
-    jit.m()
-        .define_function(func, &mut ctx)
-        .map_err(|e| super::not_compiled(sym, e))?;
+    super::define_code(jit.m(), func, &mut ctx, sym)?;
     jit.record_unwind(func, &ctx)?;
 
     jit.m().clear_context(&mut ctx);
@@ -2209,9 +2203,7 @@ fn define_literal_init(jit: &mut Jit, info: &ModuleInfo) -> Result<(), String> {
         b.seal_all_blocks();
         b.finalize(target);
     }
-    jit.m()
-        .define_function(func, &mut ctx)
-        .map_err(|e| super::not_compiled("_slean_literals_init", e))?;
+    super::define_code(jit.m(), func, &mut ctx, "_slean_literals_init")?;
     jit.record_unwind(func, &ctx)?;
     jit.m().clear_context(&mut ctx);
     jit.ctx = ctx;

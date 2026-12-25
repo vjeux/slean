@@ -271,6 +271,10 @@ pub const LOG_AREAS: &[Entry] = &[
         "Each function of an executable whose loop keeps its state in variables, or that writes new objects into cells it frees, before and after, and copies of it damaged on purpose, with what slean's checks say of each, for the proved ones to say the same (spec 048 FR4, FR8).",
     ),
     e(
+        "registers",
+        "Each function slean-ir compiles, as Cranelift's register allocator left it, and copies of it with a fault planted there: whether a path taken at random reads a wrong value, what slean's check of registers says, and the function in numbers for the proved check (spec 048 FR12, `cargo xtask oracle registers`).",
+    ),
+    e(
         "jit",
         "Each batch slean-ir compiles just in time: its name, time, size and functions, or why it failed.",
     ),
@@ -536,6 +540,10 @@ pub const DEBUG_FLAGS: &[Entry] = &[
     e(
         "cranelift-verify",
         "Runs Cranelift's IR verifier on every function compiled (always on in debug builds).",
+    ),
+    e(
+        "registers",
+        "Holds the registers and stack slots that Cranelift gave each function's variables against what the function means, by a check that is proved, and refuses a function whose are wrong (spec 048 FR11; always on in debug builds).",
     ),
     e(
         "perf-map",

@@ -7,6 +7,8 @@ lean-obj	closure	SPARE	thread-local	memory	empty tables or a buffer for the next
 lean-obj	states	OWN	thread-local	noted	put back
 lean-types	derive_via	Frame	drop	noted	the thread-local it puts back is
 lean-types	derive_via	INSTS	thread-local	noted	put back
+regalloc2	shown	Before	drop	apart	around slean's own work: making objects, compiling, checking, starting up
+regalloc2	crate	SEES	thread-local	apart	around slean's own work: making objects, compiling, checking, starting up
 slean-base	concurrency	Permits	drop	apart	slean's threads run what it lends them to, none of it a user's
 slean-base	concurrency::Budget::occupying	Leave	drop	apart	around a whole run, or a wait
 slean-base	concurrency::Budget::yielding	Back	drop	apart	around a whole run, or a wait

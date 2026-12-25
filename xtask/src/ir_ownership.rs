@@ -194,9 +194,9 @@ fn copy_sources(from: &Path, to: &Path) -> Result<(), String> {
     Ok(())
 }
 
-/// Builds the checkers and their proofs with stock Lean in `dir`.
-fn build_checkers(root: &Path, stock: &Path, dir: &Path) -> Result<Checkers, String> {
-    copy_sources(&root.join("proofs").join("ir-ownership"), dir)?;
+/// Builds the package of proofs `from` with stock Lean in `dir`: what `lake` said.
+pub(crate) fn build_proofs(from: &Path, stock: &Path, dir: &Path) -> Result<String, String> {
+    copy_sources(from, dir)?;
     let bin = stock.join("bin");
     let mut cmd = Command::new(bin.join("lake"));
     let path = std::env::var("PATH").unwrap_or_default();
@@ -206,9 +206,15 @@ fn build_checkers(root: &Path, stock: &Path, dir: &Path) -> Result<Checkers, Str
         .env_remove("LEAN_SYSROOT")
         .env_remove("LEAN_PATH");
     let (code, out) = run_capture(cmd, &dir.join("build.log"), LIMIT, false)?;
-    if code != 0 {
-        return Err(format!("stock Lean did not build the checkers:\n{out}"));
+    match code {
+        0 => Ok(out),
+        _ => Err(format!("stock Lean did not build the checkers:\n{out}")),
     }
+}
+
+/// Builds the checkers and their proofs with stock Lean in `dir`.
+fn build_checkers(root: &Path, stock: &Path, dir: &Path) -> Result<Checkers, String> {
+    let out = build_proofs(&root.join("proofs").join("ir-ownership"), stock, dir)?;
     let proved = crate::proof_check::check_axioms_output(&out)?;
     if proved != THEOREMS {
         return Err(format!(
