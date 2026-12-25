@@ -16,7 +16,22 @@ pub const REASON: &str = "difference";
 
 /// Whether a failure is the listed difference alone: the run ended as the reference's did, and only what it printed differs,
 /// or the files that it wrote do, and exactly as the entry says of them (`what`): whatever else differs in a module is new.
+///
+/// A test of Lean's that slean refuses on purpose fails, and says each of the things after `refused: `, with ` & ` between them. One that
+/// passes and has other files on purpose has those after `writes: ` and no more.
 fn is_listed(detail: &str, what: &str) -> bool {
+    let in_one_line = |text: &str| text.split_whitespace().collect::<Vec<_>>().join(" ");
+    if let Some(says) = what.strip_prefix("refused: ") {
+        let said = in_one_line(detail);
+        let failed = said.starts_with("the test fails (exit code 1): ");
+        return failed && says.split(" & ").all(|says| said.contains(says));
+    }
+    if let Some(files) = what.strip_prefix("writes: ") {
+        let (first, others) = detail.split_once('\n').unwrap_or((detail, ""));
+        let passes = first.starts_with("the test passes, but its build outputs differ");
+        let others: Vec<String> = others.lines().map(in_one_line).collect();
+        return passes && others.iter().eq(files.split(" & "));
+    }
     match detail.strip_prefix("outputs differ: ") {
         Some(files) => files == what,
         None => detail.starts_with("output differs") && what.is_empty(),
@@ -154,6 +169,56 @@ mod tests {
             ("A.D", "two more", false),
         ] {
             assert_eq!(is_known_module(&list, id, why), known, "{id}: {why}");
+        }
+    }
+
+    /// spec 040 FR88: a listed test that slean refuses is declined where it says all that its entry has, and one that has other files where
+    /// they are those of its entry; each fails when one more is there or one less, or when it ended otherwise.
+    #[test]
+    fn a_test_is_refused_or_writes_as_its_entry_says() {
+        let list = crate::deferred::parse(concat!(
+            "lean-tests tests/pkg/a  # No check | refused: 'x' wasn't checked & failures: - A.B - A.C error\n",
+            "lean-tests tests/pkg/b  # No check | writes: B.olean: other axioms & C.olean: other axioms\n",
+        ));
+        let refused = "the test fails (exit code 1): 'x' wasn't checked\n  failures:\n  - A.B\n  - A.C\n  error";
+        let writes = "the test passes, but its build outputs differ from the reference's (2 file(s)):\n  B.olean: other axioms\nC.olean: other axioms";
+        let cases = [
+            ("a", refused.to_string(), true),
+            ("a", refused.replace("'x'", "'y'"), false),
+            (
+                "a",
+                refused.replace("  - A.C\n", "  - A.C\n  - A.D\n"),
+                false,
+            ),
+            (
+                "a",
+                refused.replace("exit code 1", "killed by signal 6"),
+                false,
+            ),
+            (
+                "a",
+                refused.replace("the test fails", "output differs"),
+                false,
+            ),
+            ("b", writes.to_string(), true),
+            ("b", format!("{writes}\nD.olean: other axioms"), false),
+            ("b", writes.replace("\nC.olean: other axioms", ""), false),
+            (
+                "b",
+                writes.replace("C.olean: other axioms", "C.olean: other"),
+                false,
+            ),
+            (
+                "b",
+                writes.replace("the test passes", "the test fails"),
+                false,
+            ),
+        ];
+        for (id, detail, listed) in cases {
+            let mut rs = [result(&format!("tests/pkg/{id}"), Status::Fail, &detail)];
+            apply(&list, "lean-tests", &mut rs);
+            let reason = listed.then_some("difference: No check (DIFFERENCES.md)");
+            assert_eq!(rs[0].decline_reason.as_deref(), reason, "{detail}");
         }
     }
 
