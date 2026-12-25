@@ -753,6 +753,14 @@ impl EGraphCore {
         chain
     }
 
+    /// `findCommon`: the first node on `b`'s path to the root of the proof tree that is on `a`'s.
+    pub fn common(&self, a: NodeId, b: NodeId) -> Option<NodeId> {
+        let next = |id: &NodeId| Some(self.node(*id).target).filter(|t| t.is_some());
+        let path = |id| std::iter::successors(Some(id), next);
+        let visited: SmallVec<[NodeId; 16]> = path(a).collect();
+        path(b).find(|id| visited.contains(id))
+    }
+
     /// `removeParents root`: removes every congruence-relevant congruence-root parent of `root`
     /// from `congr_table`, writing the full parent list of `root` into `out_parents`. Returns the parent
     /// it stops at, one without an `ENode` (`getENode` throws).
@@ -1045,6 +1053,16 @@ mod tests {
         eg.node_mut(b).target = c;
         eg.node_mut(b).set_flag(node_flag::FLIPPED, true);
         eg.node_mut(b).set_flag(node_flag::HAS_PROOF, true);
+
+        let (d, other) = (
+            eg.mk_node(0x400, 4, 0, 0, 0, CongrKind::Other, &[]),
+            eg.mk_node(0x500, 5, 0, 0, 0, CongrKind::Other, &[]),
+        );
+        eg.node_mut(d).target = b;
+        // spec 027 FR26: `findCommon` of two in one tree, of one with itself or its own root, and of two trees.
+        let common =
+            [(a, d), (a, a), (a, c), (c, a), (b, a), (a, other)].map(|(x, y)| eg.common(x, y));
+        assert_eq!(common, [Some(b), Some(a), Some(c), Some(c), Some(b), None]);
 
         let chain = eg.invert_trans(a);
         assert_eq!(chain.as_slice(), &[a, b, c]);

@@ -5139,6 +5139,30 @@ pub(crate) fn omega(
     ask(m, Class::Omega, terms, run, Vec::clone, lean)
 }
 
+/// Whether anything that a question of `m`'s does is traced.
+pub(crate) fn is_traced(m: &MetaM<'_>) -> bool {
+    traced::asked(m).any()
+}
+
+/// What the engine makes by the steps of `plan` of the terms `given`, in one question ([`slean_meta_arena::grind::proof`]).
+pub(crate) fn make_proofs(
+    m: &mut MetaM<'_>,
+    plan: &mut slean_meta_arena::grind::proof::Plan,
+    given: &[Expr],
+) -> crate::meta::imports::MetaResult<Vec<Expr>> {
+    let named = plan.named();
+    let inputs: Vec<&Expr> = named.iter().map(|&i| &given[i as usize]).collect();
+    let run = |chk: &mut Engine<'_, '_>, terms: &[ExprId]| {
+        let at = |i| named.binary_search(&i).expect("a term that the steps name");
+        plan.make(chk, |i| terms[at(i)])
+    };
+    let lean = |chk: &Engine<'_, '_>, made: Vec<ExprId>| {
+        let mut memo = FxHashMap::default();
+        made.iter().map(|&e| encode(chk, e, &mut memo)).collect()
+    };
+    ask(m, Class::AppBuilder, &inputs, run, Vec::clone, lean)
+}
+
 /// The engine's `CongrArgKind`s as Lean's.
 fn congr_kinds(kinds: &[CongrArgKind]) -> LArray<lean_types::Boxed<LeanCongrArgKind>> {
     let lean = |k: &CongrArgKind| match k {

@@ -18,7 +18,7 @@ use crate::grind::egraph_store::{
     ematch_main_candidates, ematch_offset_candidates,
 };
 use crate::grind::goal_limits::check_max_instances_exceeded;
-use crate::grind::goal_types::{already_internalized, is_eqv};
+use crate::grind::goal_types::is_eqv;
 use crate::grind::handles::{Res, report_panic};
 use lean_obj::{LArray, LString, Nat, Value};
 use lean_types::init::prelude::Name;
@@ -536,19 +536,6 @@ pub fn process_offset(
         }
     }
     Ok(())
-}
-
-/// `getAppsOf p` (private): the internalized applications with `p`'s head.
-pub fn get_apps_of(g: &mut GoalM<'_>, p: &Expr) -> Res<LOption<List<Expr>>> {
-    if matches!(p.view(), ExprView::Const { .. }) {
-        if already_internalized(g, p)? {
-            return Ok(LOption::some(List::cons(p.clone(), List::nil())));
-        }
-        return Ok(LOption::none());
-    }
-    let key = crate::core::head_index::to_head_index(p.clone());
-    let apps = crate::grind::egraph_store::app_map_list(g, &key);
-    Ok(LOption::from_option(apps))
 }
 
 /// `processContinue c p` (private): a multi-pattern's next pattern matched against each
