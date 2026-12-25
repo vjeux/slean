@@ -42,6 +42,7 @@ def main : IO Unit := IO.println s!"other {Adv.auto [1]}"
 --! step and back, unoptimized
 --! edit lakefile.toml: root = "Other" ==> root = "Main"\nbuildType = "debug"
 --! step only one module in the library, and no program
+--! no-library Adv.B
 --! edit lakefile.toml: globs = ["Adv.+"] ==> globs = ["Adv.A"]
 --! edit lakefile.toml: defaultTargets = ["Adv", "main"] ==> defaultTargets = ["Adv"]
 --! step an error in the lakefile
