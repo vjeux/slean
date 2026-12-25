@@ -494,6 +494,16 @@ const ASKED_FOR: &[(&str, &str)] = &[
         "oracle soundness-corpus",
         " names_past_every_array.lean: INTERNAL PANIC: out of memory",
     ),
+    // Both once more where all files are one batch of `verify-batch --strict` (spec 040 FR124): the process that has the file ends, and
+    // what the batch says of each file is compared.
+    (
+        "oracle soundness-corpus",
+        " verify-batch --worker - --forbid-axioms --kernel-replay: INTERNAL PANIC: Nat.shiftl exponent is too big",
+    ),
+    (
+        "oracle soundness-corpus",
+        " verify-batch --worker - --forbid-axioms --kernel-replay: INTERNAL PANIC: out of memory",
+    ),
     // The recursion without an end that issue_44_frames_past_a_page.lean has its own `lean` run.
     ("oracle soundness-corpus", "/Boom.lean: stack overflow: "),
     // The two panics under `LEAN_ABORT_ON_PANIC=1` that closed_terms_computed.lean has its own `lean --run`: exit code 134, stock

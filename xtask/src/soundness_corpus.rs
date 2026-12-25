@@ -506,10 +506,11 @@ fn verify_lean_case(
         Some(_) => Some(written_answer(file).map_err(failed)?),
         None => None,
     };
-    let (stock_code, stock_out) = match (dir.by_definition_before, written) {
-        // (this stock Lean gives another value than the definition of a function that the case calls)
-        (Some(v), Some(written)) if stock_ver < v => written,
-        (_, written) => {
+    // (this stock Lean gives another value than the definition of a function that the case calls)
+    let by_definition = dir.by_definition_before.is_some_and(|v| stock_ver < v);
+    let (stock_code, stock_out) = match written {
+        Some(written) if by_definition => written,
+        written => {
             let ran = run_stock(stock, file, &case_tmp).map_err(failed)?;
             if let Some((code, said)) = written
                 && !(code == ran.0 && slean_oracle::normalize::same_output(&said, &ran.1))
@@ -596,8 +597,20 @@ fn verify_lean_case(
             .and_then(|s| s.to_str())
             .unwrap_or("Mod")
             .replace('-', "_");
-        checked =
-            accepted_by_stock_leanchecker(slean, stock, file, &case_tmp, &stem).map_err(&failed)?;
+        checked = if by_definition {
+            // (of what this stock Lean compiles otherwise than its definitions say, it writes no module, or one that says something else)
+            let refused = refused_by_stock_leanchecker(slean, stock, file, &case_tmp, &stem);
+            match refused.map_err(&failed)? {
+                Some(said) => {
+                    return Err(failed(format!(
+                        "official stock leanchecker refuses slean's .olean: {said}"
+                    )));
+                }
+                None => true,
+            }
+        } else {
+            accepted_by_stock_leanchecker(slean, stock, file, &case_tmp, &stem).map_err(&failed)?
+        };
     }
 
     let _ = std::fs::remove_dir_all(&case_tmp);

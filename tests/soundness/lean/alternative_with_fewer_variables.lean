@@ -23,6 +23,9 @@ theorem threeByHand_eq' : ([[], [9], [4, 5], [4, 5, 6]].map fun l => threeByHand
 
 @[noinline] def same (n : Nat) : Nat := n
 
+#print axioms byHand'
+#print axioms threeByHand_eq'
+
 def main : IO Unit := do
   IO.println s!"{sumByHand (same 30, same 12)} {differenceByHand (same 30, same 12)}"
   IO.println s!"{[[], [same 9], [same 4, 5], [4, same 5, 6]].map fun l => threeByHand l (same 2)}"

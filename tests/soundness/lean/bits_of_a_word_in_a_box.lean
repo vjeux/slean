@@ -16,6 +16,8 @@ def bitsOfAll : List (Option USize × Option UInt64 × Option UInt32 × Option U
 
 @[noinline] def wordsOf (n : Nat) := (some n.toUSize, some n.toUInt64, some n.toUInt32, some n.toUInt16, some n.toUInt8)
 
+#print axioms bitsOf_seven'
+
 def main : IO Unit := do
   IO.println s!"{bitsOf (some seven)} {bitsOf none}"
   IO.println s!"{bitsOfAll [wordsOf 0, wordsOf 1, wordsOf 65537, wordsOf 4294967295]}"
