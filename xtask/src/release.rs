@@ -3708,7 +3708,7 @@ pub fn body_sums(body: &str) -> Vec<(String, String)> {
         .collect()
 }
 
-fn with_sums(body: &str, sums: &[(String, String)]) -> String {
+pub(crate) fn with_sums(body: &str, sums: &[(String, String)]) -> String {
     let before = body
         .split_once(SUMS_BEGIN)
         .map_or(body, |(b, _)| b)
@@ -3839,30 +3839,38 @@ pub fn plan_attach(remote: &Remote, tag: &Tag, a: &Attachment) -> Result<Vec<Act
             a.name, a.commit, r.target
         ));
     }
-    let sums = body_sums(&r.body);
+    let mut sums = body_sums(&r.body);
     // A bootstrapper's name has no needle (FR9): it is refused only if attached already.
-    if r.assets
-        .iter()
-        .any(|x| x.name == a.name || (!a.bootstrapper && x.name.contains(&a.platform.needle())))
-        || sums.iter().any(|(_, n)| *n == a.name)
-    {
+    let another = |x: &RemoteAsset| {
+        x.name != a.name && !a.bootstrapper && x.name.contains(&a.platform.needle())
+    };
+    if r.assets.iter().any(another) || sums.iter().any(|(_, n)| *n == a.name) {
         return Err(format!(
             "{} already has {}: assets are never replaced (spec 035 FR2)",
             tag.name(),
             a.name
         ));
     }
-    let mut sums = sums;
+    // A file that the notes record no checksum of is there for its check (`release elsewhere verify`): it's attached by its verdict, if it's
+    // the very file that the verdict is of, by GitHub's own digest.
+    let there = r.assets.iter().find(|x| x.name == a.name);
+    if let Some(x) = there
+        && x.digest != Some(format!("sha256:{}", a.sha256))
+    {
+        return Err(format!(
+            "{} on GitHub is not the file that was verified ({:?}, verified sha256:{}): `release elsewhere verify` replaces it",
+            a.name, x.digest, a.sha256
+        ));
+    }
     sums.push((a.sha256.clone(), a.name.clone()));
     sums.sort_by(|x, y| x.1.cmp(&y.1));
-    Ok(vec![
-        Action::Upload {
-            file: a.path.clone(),
-        },
-        Action::SetNotes {
-            notes: with_sums(&r.body, &sums),
-        },
-    ])
+    let upload = there.is_none().then(|| Action::Upload {
+        file: a.path.clone(),
+    });
+    let notes = Action::SetNotes {
+        notes: with_sums(&r.body, &sums),
+    };
+    Ok(upload.into_iter().chain([notes]).collect())
 }
 
 /// spec 035 FR2, FR6: a published release gains a platform it lacks, an Intel Mac build that
@@ -4143,8 +4151,9 @@ pub(crate) fn gh(args: &[&str]) -> Result<String, String> {
     Ok(String::from_utf8_lossy(&o.stdout).to_string())
 }
 
-pub(crate) fn read_remote(repo: &str, tag: &Tag) -> Result<Remote, String> {
-    let mut remote = Remote::default();
+/// The releases of `repo`, drafts too.
+pub(crate) fn releases(repo: &str) -> Result<Vec<RemoteRelease>, String> {
+    let mut all = Vec::new();
     let jq =
         ".[] | {tag_name, draft, target_commitish, body, assets: [.assets[] | {name, digest}]}";
     for line in gh(&[
@@ -4158,7 +4167,7 @@ pub(crate) fn read_remote(repo: &str, tag: &Tag) -> Result<Remote, String> {
     {
         let v: serde_json::Value =
             serde_json::from_str(line).map_err(|e| format!("gh api releases: {e}"))?;
-        remote.releases.push(RemoteRelease {
+        all.push(RemoteRelease {
             tag: v["tag_name"].as_str().unwrap_or_default().into(),
             draft: v["draft"] == true,
             target: v["target_commitish"].as_str().unwrap_or_default().into(),
@@ -4174,18 +4183,24 @@ pub(crate) fn read_remote(repo: &str, tag: &Tag) -> Result<Remote, String> {
                 .collect(),
         });
     }
+    Ok(all)
+}
+
+pub(crate) fn read_remote(repo: &str, tag: &Tag) -> Result<Remote, String> {
     let refs = gh(&[
         "api",
         &format!("repos/{repo}/git/matching-refs/tags/{}", tag.name()),
         "--jq",
         ".[].ref",
     ])?;
-    remote.tags = refs
-        .lines()
-        .filter_map(|r| r.strip_prefix("refs/tags/"))
-        .map(String::from)
-        .collect();
-    Ok(remote)
+    Ok(Remote {
+        releases: releases(repo)?,
+        tags: refs
+            .lines()
+            .filter_map(|r| r.strip_prefix("refs/tags/"))
+            .map(String::from)
+            .collect(),
+    })
 }
 
 /// spec 035 FR34: the SHA-256 of the Linux archive that the draft `r` holds, by GitHub's own digest of
@@ -5400,8 +5415,10 @@ mod tests {
             [false, true, false, false]
         );
         let files = job("files");
-        assert_eq!(files.matches("run: ").count(), 1, "{files}");
-        assert!(files.contains("run: gh release download ") && !files.contains("checkout"));
+        let runs: Vec<&str> = files.split("run: ").skip(1).collect();
+        assert_eq!(runs.len(), 2, "{files}");
+        assert!(runs.iter().all(|r| r.starts_with("gh release download ")));
+        assert!(!files.contains("checkout"));
         let verify = job("verify");
         for (platform, machine) in [
             (Platform::LinuxAarch64, "'ubuntu-22.04-arm'"),
@@ -5980,6 +5997,42 @@ mod tests {
         let acts = plan_attach(&remote, &t, &m).unwrap();
         apply(&mut remote, &t, &acts, &m.sha256);
         assert!(plan_finalize(&remote, &t, &[Platform::Linux], &sums_file).is_err());
+    }
+
+    /// spec 035 FR42, FR6: an archive that is in the draft for its check is attached by its verdict alone, with nothing uploaded; another
+    /// file of its name isn't, and one without a verdict is never published.
+    #[test]
+    fn an_archive_is_uploaded_once_for_its_check_and_the_release() {
+        let (t, c) = (tag1(), "c".repeat(40));
+        let sums_file = PathBuf::from("/tmp/x/SHA256SUMS");
+        let mut remote = Remote::default();
+        let acts = plan_draft(&remote, &t, DEFAULT_REPO, &c, Some("- a change")).unwrap();
+        apply(&mut remote, &t, &acts, "");
+        for a in [
+            attachment(Platform::Linux, &c),
+            boot_attachment(Platform::Linux, &c),
+        ] {
+            let asset = |digest: Option<String>| RemoteAsset {
+                name: a.name.clone(),
+                digest,
+            };
+            let at = remote.releases[0].assets.len();
+            for other in [None, Some(format!("sha256:{}", "f".repeat(64)))] {
+                remote.releases[0].assets.push(asset(other));
+                let refused = plan_attach(&remote, &t, &a).unwrap_err();
+                assert!(refused.contains("release elsewhere verify"), "{refused}");
+                remote.releases[0].assets.truncate(at);
+            }
+            let its = asset(Some(format!("sha256:{}", a.sha256)));
+            remote.releases[0].assets.push(its);
+            let early = plan_finalize(&remote, &t, &[Platform::Linux], &sums_file).unwrap_err();
+            assert!(early.contains("record no checksum"), "{early}");
+            let acts = plan_attach(&remote, &t, &a).unwrap();
+            assert!(matches!(acts[..], [Action::SetNotes { .. }]), "{acts:?}");
+            apply(&mut remote, &t, &acts, &a.sha256);
+            assert!(plan_attach(&remote, &t, &a).is_err(), "attached once");
+        }
+        assert!(plan_finalize(&remote, &t, &[Platform::Linux], &sums_file).is_ok());
     }
 
     /// spec 035 FR31: a release says what changed: the draft carries its release notes under
