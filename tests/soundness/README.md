@@ -1,9 +1,11 @@
 # Adversarial Soundness Corpus (spec 014 FR1, FR15, FR20, FR31, FR41, FR42)
 
 Permanent, self-contained adversarial soundness and `.olean` compatibility corpus
-exercising the `lean` bridge path (`tests/soundness/lean/`), the
+exercising the `lean` bridge path (`tests/soundness/lean/`, and
+`tests/soundness/native/` for the files that need `native_decide`), the
 standalone export path (`tests/soundness/ndjson/`) and whole Lake packages
-(`tests/soundness/packages/`).
+(`tests/soundness/packages/`). Every landing waits for the files in `lean`, a release for the exports, too;
+`native` and the packages are asked on `main` all the time (`When::Main` in `xtask/src/checks.rs`).
 
 Run with:
 
