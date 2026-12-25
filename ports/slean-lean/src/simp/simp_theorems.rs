@@ -774,6 +774,15 @@ fn mk_simp_theorem_core(
     no_index_at_args: bool,
     check_lhs: bool,
 ) -> R<SimpTheorem> {
+    // `assert! origin != .fvar ⟨.anonymous⟩`: two origins are the same by their keys, but for a declaration's.
+    if !matches!(origin.view(), OriginView::Decl { .. })
+        && crate::data::data::name::is_anonymous(&origin_key(&origin))
+    {
+        return crate::core::rt::monad_env::panic_throw_default(lean_obj::LString::new(
+            "PANIC at _private.Lean.Meta.Tactic.Simp.SimpTheorems.0.Lean.Meta.mkSimpTheoremCore Lean.Meta.Tactic.Simp.SimpTheorems:429:2: \
+             assertion violation: origin != .fvar ⟨.anonymous⟩\n  ",
+        ));
+    }
     let t = m.infer_type(e)?;
     let ty = m.instantiate_mvars(t);
     let (keys, perm) = mk_simp_theorem_keys(m, ty.clone(), no_index_at_args, check_lhs)?;

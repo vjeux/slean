@@ -1815,7 +1815,10 @@ fn simp_step<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId) -> 
         ExprView::Lam(..) => simp_lambda(chk, s, e),
         ExprView::Pi(..) => simp_forall(chk, s, e),
         ExprView::Let(..) => simp_let(chk, s, e),
-        ExprView::BVar(_) => decline("simp: loose bound variable"),
+        ExprView::BVar(_) => crate::error::panics(
+            chk,
+            "PANIC at Lean.Meta.Simp.simpStep Lean.Meta.Tactic.Simp.Main:669:20: unreachable code has been reached",
+        ),
     }
 }
 
@@ -2024,7 +2027,7 @@ fn try_simp_congr_theorem<C: SimpHost>(
         });
         // `mkConstWithFreshMVarLevels c.theoremName`
         let Some(info) = chk.find_or_load_const(c.name) else {
-            return decline("simp: a @[congr] theorem's constant");
+            return crate::error::throw(chk, crate::Throw::UnknownConstant(c.name));
         };
         let n = info.cval().level_params.len();
         let us: Vec<LevelId> = (0..n)
@@ -3354,11 +3357,8 @@ fn rewrite_no_index<C: SimpHost>(
             let ty = inst(chk, ty);
             let ty = chk.whnf(ty)?;
             let lhs = left_side(chk, ty);
+            // (That can be more than `e` has, where its `reduceDT` form had more.)
             let extra = (num_args as usize).saturating_sub(chk.st.app_num_args(lhs));
-            // `e.appArg!` past `e`'s arguments (its `reduceDT` form had more): Lean's panic.
-            if extra > chk.st.app_num_args(e) {
-                return decline("simp: index := false: extra arguments past the term's");
-            }
             try_theorem_core(chk, s, lhs, &xs, &bis, val, ty, e, &thm, extra)
         })?;
         let Some(r) = r else {
@@ -3561,11 +3561,8 @@ fn try_theorem_core<C: SimpHost>(
     let mut extra = Vec::with_capacity(num_extra);
     let mut e = e;
     for _ in 0..num_extra {
-        let ExprView::App(f, a) = chk.st.expr_view(e) else {
-            unreachable!("an application")
-        };
-        extra.push(a);
-        e = f;
+        extra.push(app_arg(chk, e));
+        e = app_fn(chk, e);
     }
     extra.reverse();
     trace::line(chk, Class::SimpDebug, || {
@@ -3912,7 +3909,7 @@ fn synthesize_instance<C: SimpHost>(
 }
 
 /// `hasAssignableMVar e` (Lean/Meta/HasAssignableMVar.lean): a metavariable at the context's
-/// depth (`MVarId.isAssignable`, whatever its kind: a synthetic opaque one of an outer depth is
+/// depth (whatever its kind: a synthetic opaque one of an outer depth is
 /// not, even under `assignSyntheticOpaque`), or an assignable universe metavariable.
 pub(crate) fn has_assignable_mvar<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> bool {
     if !chk.st.expr(e).has_mvar() {
@@ -3922,9 +3919,7 @@ pub(crate) fn has_assignable_mvar<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: Expr
     while let Some(x) = walk.next(&chk.st, |_, n| n.has_mvar()) {
         match chk.st.expr_view(x) {
             ExprView::MVar(_) => {
-                crate::ensure_mvar(chk, x);
-                let m = chk.ctx.mctx();
-                if m.decl(x).is_some_and(|d| !m.read_only(d)) {
+                if crate::is_at_depth(chk, x) {
                     return true;
                 }
             }

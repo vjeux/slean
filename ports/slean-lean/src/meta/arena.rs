@@ -269,11 +269,14 @@ pub(crate) fn throw_meta<T>(
         Throw::TypeExpected(ty) => crate::m!("type expected", indent_expr(&ty)),
         Throw::Panicked => return Err(crate::core::rt::monad_env::default_exception()),
         Throw::AppBuilder(op, (wrong, x), more) => {
-            let msg = crate::m!("AppBuilder for `", op, "`, ", wrong, indent_expr(&x));
-            match more {
-                Some((text, x)) => crate::m!(msg, text, indent_expr(&x)),
-                None => msg,
-            }
+            use crate::meta::app_builder::{exception_msg, has_type_msg};
+            // Two of them are one interpolated text.
+            let msg = match more {
+                Some((text, y)) if text == "\nhas type" => crate::m!(wrong, has_type_msg(&x, &y)),
+                Some((text, y)) => crate::m!(wrong, indent_expr(&x), text, indent_expr(&y)),
+                None => crate::m!(wrong, indent_expr(&x)),
+            };
+            exception_msg(op, msg)
         }
         Throw::TooManyArgs(op, app, n) => too_many_args(op, &app, n),
         Throw::NoInstance(ty) => {
@@ -371,21 +374,22 @@ fn too_many_args(op: &'static str, app: &Expr, n: usize) -> MessageData {
     }
     xs.reverse();
     let xs = of_array_expr(&LArray::from_vec(xs));
-    match op {
+    let msg = match op {
         "mkAppM" => crate::m!(
-            "AppBuilder for `mkAppM`, too many explicit arguments provided to",
+            "too many explicit arguments provided to",
             indent_expr(f),
             "\narguments",
             indent_d(xs)
         ),
         _ => crate::m!(
-            "AppBuilder for `mkAppOptM`, too many arguments provided to",
+            "too many arguments provided to",
             indent_expr(f),
             of_format(Format::line()),
             "arguments",
             xs
         ),
-    }
+    };
+    crate::meta::app_builder::exception_msg(op, msg)
 }
 
 /// An engine error that is not `isDefEqStuck`: where an inference failed, Meta's `inferType`
@@ -1986,6 +1990,10 @@ impl slean_meta_arena::ArenaCtx for MetaCtx<'_> {
         Natural::ZERO
     }
 
+    fn undeclared_mvar(chk: &mut slean_meta_arena::Checker<'_, Self>, m: ExprId) -> Natural {
+        synth_shadow::undeclared(chk, m).map_or(Natural::ZERO, |d| Natural::from(d.depth()))
+    }
+
     fn theorem_signature(
         chk: &mut slean_meta_arena::Checker<'_, Self>,
         c: NameId,
@@ -2043,6 +2051,13 @@ impl slean_meta_arena::ArenaCtx for MetaCtx<'_> {
                 _ => Ok(None),
             },
         }
+    }
+
+    fn is_unnamed(chk: &slean_meta_arena::Checker<'_, Self>, x: FVarId) -> bool {
+        let object = (x.0 & FOREIGN_FVAR != 0)
+            .then(|| chk.ctx.dec.fvar_objs.get((x.0 & !FOREIGN_FVAR) as usize));
+        let named = |x: &Obj| matches!(<Name as Value>::cast_ref(x).view(), NameView::Anonymous);
+        object.flatten().is_some_and(named)
     }
 
     fn report_panic(report: &'static str) {

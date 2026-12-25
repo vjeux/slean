@@ -357,6 +357,15 @@ pub(crate) fn ensure_mvar<C: ArenaCtx>(chk: &mut Checker<'_, C>, m: ExprId) {
     }
 }
 
+/// `m.isAssignable` of `MetavarContext.lean`: whether the depth of the metavariable `m` is the context's, whatever its kind.
+pub(crate) fn is_at_depth<C: ArenaCtx>(chk: &mut Checker<'_, C>, m: ExprId) -> bool {
+    ensure_mvar(chk, m);
+    if let Some(d) = chk.ctx.mctx().decl(m) {
+        return d.depth == chk.ctx.mctx().depth;
+    }
+    C::undeclared_mvar(chk, m) == chk.ctx.mctx().depth
+}
+
 /// Ensures universe metavariable `l` is decoded into `MCtx` (on-demand via
 /// [`ArenaCtx::decode_level_mvar`]); fast path is a single `by_level` lookup.
 #[inline]
@@ -2619,6 +2628,11 @@ pub trait ArenaCtx: ReduceCtx {
         Natural::ZERO
     }
 
+    /// The same for the metavariable `m` (`(mctx.getDecl m).depth`).
+    fn undeclared_mvar(_chk: &mut Checker<'_, Self>, _m: ExprId) -> Natural {
+        Natural::ZERO
+    }
+
     /// `getConstVal c` for a theorem: Meta's `findConstVal?` answers an asynchronous theorem's
     /// header signature, which the declaration the environment ends up with need not have (a
     /// theorem whose syntax ends early is added as `sorry`'s). Its universe parameters and type;
@@ -2950,6 +2964,11 @@ pub trait ArenaCtx: ReduceCtx {
 
     /// Writes the report of a `panic!` of Lean's code (`panicCore`).
     fn report_panic(_report: &'static str) {}
+
+    /// Whether the name of the variable `x` is `Name.anonymous`: no variable of a binder's, only one that a program names so.
+    fn is_unnamed(_chk: &Checker<'_, Self>, _x: slean_term::FVarId) -> bool {
+        false
+    }
 
     /// Takes the last event back where it's a [`crate::trace::Event::Context`]: nothing was traced in that
     /// context.
