@@ -117,34 +117,38 @@ pub fn exact_q(
         }
         let required: Vec<Expr> = req_fvars.into_iter().map(Expr::fvar).collect();
         let (grind, try_q) = (config.grind(), config.try_q());
-        let req1 = required.clone();
-        let tactic = Closure::from_monadic_fn_local::<MetaFamily>(1, move |m, mut args| {
-            let goals = List::<MVarId>::from_obj(args.pop().expect("one argument"));
-            crate::tactic::meta::tactic::library_search::solve_by_elim(
-                m,
-                List::from_vec(req1.clone()),
-                false,
-                goals,
-                Nat::from_u64(6),
-                grind,
-                try_q,
-            )
-            .map(|l| l.into_obj())
-            .map_err(|e: Exception| e.into_obj())
-        });
-        let req2 = required.clone();
-        let allow_failure = Closure::from_monadic_fn_local::<MetaFamily>(1, move |m, mut args| {
-            let g = MVarId::from_obj(args.pop().expect("one argument"));
-            let r: MetaResult<Expr> =
-                m.with_mvar_context(&g, |m| Ok(m.instantiate_mvars(Expr::mvar(g.clone()))));
-            r.map(|gv| {
-                let all = req2
-                    .iter()
-                    .all(|e| crate::data::util::find_expr::occurs(e.clone(), &gv));
-                Obj::boxed(all as usize)
-            })
-            .map_err(|e| e.into_obj())
-        });
+        let required = List::from_vec(required);
+        let tactic = Closure::monadic_over::<MetaFamily, _>(
+            required.clone(),
+            1,
+            move |m, required, mut args| {
+                let goals = List::<MVarId>::from_obj(args.pop().expect("one argument"));
+                crate::tactic::meta::tactic::library_search::solve_by_elim(
+                    m,
+                    required,
+                    false,
+                    goals,
+                    Nat::from_u64(6),
+                    grind,
+                    try_q,
+                )
+                .map(|l| l.into_obj())
+                .map_err(|e: Exception| e.into_obj())
+            },
+        );
+        let allow_failure =
+            Closure::monadic_over::<MetaFamily, _>(required, 1, |m, required, mut args| {
+                let g = MVarId::from_obj(args.pop().expect("one argument"));
+                let r: MetaResult<Expr> =
+                    m.with_mvar_context(&g, |m| Ok(m.instantiate_mvars(Expr::mvar(g.clone()))));
+                r.map(|gv| {
+                    let all = required
+                        .iter()
+                        .all(|e| crate::data::util::find_expr::occurs(e.clone(), &gv));
+                    Obj::boxed(all as usize)
+                })
+                .map_err(|e| e.into_obj())
+            });
         let res = crate::tactic::meta::tactic::library_search::library_search(
             meta(t),
             &goal,
@@ -306,7 +310,7 @@ pub fn elab_exact_q_term(
     m.with_mvar_context(&introd2, move |m| {
         // `librarySearch introdGoal`'s defaults: `solveByElim [] (maxDepth := 6) (exfalso := false)`
         // and every failure allowed.
-        let tactic = Closure::from_monadic_fn_local::<MetaFamily>(1, |m, mut args| {
+        let tactic = Closure::monadic_over::<MetaFamily, _>((), 1, |m, (), mut args| {
             let goals = List::<MVarId>::from_obj(args.pop().expect("one argument"));
             crate::tactic::meta::tactic::library_search::solve_by_elim(
                 m,
@@ -321,7 +325,7 @@ pub fn elab_exact_q_term(
             .map_err(|e: Exception| e.into_obj())
         });
         let allow_failure =
-            Closure::from_monadic_fn_local::<MetaFamily>(1, |_, _| Ok(Obj::boxed(1)));
+            Closure::monadic_over::<MetaFamily, _>((), 1, |_, (), _| Ok(Obj::boxed(1)));
         let res = crate::tactic::meta::tactic::library_search::library_search(
             m,
             &introd,

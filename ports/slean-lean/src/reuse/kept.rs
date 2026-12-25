@@ -92,7 +92,7 @@ fn kept_in(
     kept: &mut Kept,
 ) -> Option<&'static str> {
     // (what's persistent was imported, or made by an initializer)
-    let nothing = |o: &Obj| o.rc() == 0 || lean_obj::closure::is_rust_closure_box(o);
+    let nothing = |o: &Obj| o.rc() == 0 || lean_obj::closure::is_function_box(o);
     let parts_of = match node(given) {
         Node::Closure { .. } => parts(given),
         _ => std::slice::from_ref(given),

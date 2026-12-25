@@ -599,42 +599,18 @@ pub fn eval_right(t: &mut TacticM<'_>, _stx: &Syntax) -> TacticResult<()> {
     })
 }
 
-/// Entries for the generated exports (`ports.txt`): Lean's ABI shapes over the functions above.
-/// `evalTactic` as a Lean closure (`Syntax → TacticM Unit`).
-fn eval_tactic_closure() -> lean_obj::Obj {
-    use lean_obj::closure::Closure;
-    use lean_obj::{Obj, Value};
-    Closure::from_monadic_fn::<lean_types::monad::TacticFamily>(1, |t, mut args| {
-        let stx = Syntax::from_obj(args.pop().expect("one argument"));
-        crate::tactic::elab::tactic::basic::eval_tactic(t, stx)
-            .map(|()| Obj::boxed(0))
-            .map_err(|e| e.into_obj())
-    })
-    .into_obj()
-}
-
-/// `evalSepTactics` (the compiled original) as a Lean closure.
-fn eval_sep_tactics_closure() -> lean_obj::Obj {
-    use lean_obj::closure::Closure;
-    use lean_obj::{Obj, Value};
-    Closure::from_monadic_fn::<lean_types::monad::TacticFamily>(1, |t, mut args| {
-        let stx = Syntax::from_obj(args.pop().expect("one argument"));
-        eval_sep_tactics(t, &stx)
-            .map(|()| Obj::boxed(0))
-            .map_err(|e| e.into_obj())
-    })
-    .into_obj()
+/// `evalTactic` on the part that [`with_narrowed_arg_tactic_reuse`] gives.
+pub(crate) fn eval_narrowed(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
+    crate::tactic::elab::tactic::basic::eval_tactic(t, stx.clone())
 }
 
 /// `Term.withNarrowedArgTacticReuse argIdx act stx` at `TacticM`.
 pub fn with_narrowed_arg_tactic_reuse(
     t: &mut TacticM<'_>,
     arg_idx: usize,
-    act: lean_obj::Obj,
+    act: impl FnOnce(&mut TacticM<'_>, &Syntax) -> TacticResult<()>,
     stx: &Syntax,
 ) -> TacticResult<()> {
-    use lean_obj::Value;
-    let act = lean_obj::closure::Closure::from_obj(act);
     with_narrowed_tactic_reuse(
         t,
         move |s| {
@@ -642,11 +618,7 @@ pub fn with_narrowed_arg_tactic_reuse(
             let n = arg_idx.min(args.len());
             (mk_null_node(args[..n].to_vec()), syntax::arg(s, arg_idx))
         },
-        |t, inner| {
-            act.into_call(t, vec![inner.clone().into_obj()])
-                .map(drop)
-                .map_err(lean_types::lean::exception::Exception::from_obj)
-        },
+        act,
         stx,
     )
 }
@@ -654,7 +626,7 @@ pub fn with_narrowed_arg_tactic_reuse(
 /// `evalWithAnnotateState`: `with_annotate_state stx tac`.
 pub fn eval_with_annotate_state(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
     crate::tactic::elab::tactic::basic::with_tactic_info_context(t, &syntax::arg(stx, 1), |t| {
-        with_narrowed_arg_tactic_reuse(t, 2, eval_tactic_closure(), stx)
+        with_narrowed_arg_tactic_reuse(t, 2, eval_narrowed, stx)
     })
 }
 
@@ -665,17 +637,17 @@ pub fn eval_seq1(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
 
 /// `evalParen`: `(tac)`.
 pub fn eval_paren(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
-    with_narrowed_arg_tactic_reuse(t, 1, eval_tactic_closure(), stx)
+    with_narrowed_arg_tactic_reuse(t, 1, eval_narrowed, stx)
 }
 
 /// `evalTacticSeq1Indented`.
 pub fn eval_tactic_seq1_indented(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
-    with_narrowed_arg_tactic_reuse(t, 0, eval_sep_tactics_closure(), stx)
+    with_narrowed_arg_tactic_reuse(t, 0, eval_sep_tactics, stx)
 }
 
 /// `evalTacticSeq`.
 pub fn eval_tactic_seq(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
-    with_narrowed_arg_tactic_reuse(t, 0, eval_tactic_closure(), stx)
+    with_narrowed_arg_tactic_reuse(t, 0, eval_narrowed, stx)
 }
 
 static KIND_CASE: LeanStatic<Name> = LeanStatic::new();
@@ -779,7 +751,7 @@ pub fn eval_case(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
             crate::tactic::runtime::TacticCtxOps::with_ref_tactic(t, &case_ref, |t| {
                 close_using_or_admit(t, move |t| {
                     with_tactic_info_context(t, info_ref, move |t| {
-                        with_narrowed_arg_tactic_reuse(t, 3, eval_tactic_closure(), &stx2)
+                        with_narrowed_arg_tactic_reuse(t, 3, eval_narrowed, &stx2)
                     })
                 })
             })?;
@@ -2037,7 +2009,7 @@ pub fn elab_set_option(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
             let r = crate::tactic::elab::tactic::basic::without_tactic_incrementality(
                 t,
                 diagnostics,
-                |t| with_narrowed_arg_tactic_reuse(t, 5, eval_tactic_closure(), stx),
+                |t| with_narrowed_arg_tactic_reuse(t, 5, eval_narrowed, stx),
             );
             if diagnostics {
                 crate::meta::diagnostics::exports::report_diag(meta(t))?;
@@ -2518,23 +2490,6 @@ pub mod exports {
         super::eval_subst_eqs(t, stx)
     }
 
-    /// `withNarrowedArgTacticReuse argIdx act stx` at `TacticM` (the compiled specialization at
-    /// `evalWithAnnotateState`, which slean-elab's `runTactic` calls; `act` a Lean closure).
-    pub fn with_narrowed_arg_tactic_reuse_spec(
-        t: &mut TacticM<'_>,
-        arg_idx: lean_obj::Obj,
-        act: lean_obj::Obj,
-        stx: lean_obj::Obj,
-    ) -> TacticResult<lean_obj::Obj> {
-        use lean_obj::Value as _;
-        crate::tactic::init_ports();
-        let idx = lean_obj::Nat::from_obj(arg_idx)
-            .to_u64()
-            .map_or(usize::MAX, |v| v as usize);
-        super::with_narrowed_arg_tactic_reuse(t, idx, act, &Syntax::from_obj(stx))?;
-        Ok(lean_obj::Obj::boxed(0))
-    }
-
     #[lean_obj::builtin_tactic(
         "Lean.Parser.Tactic.withAnnotateState",
         decl = "Lean.Elab.Tactic.evalWithAnnotateState",
@@ -2739,7 +2694,7 @@ pub fn eval_tactic_seq_bracketed(t: &mut TacticM<'_>, stx: &Syntax) -> TacticRes
     t.with_ref_tactic(&syntax::arg(stx, 2), |t| {
         close_using_or_admit(t, move |t| {
             push_initial_info(t, init_info)?;
-            with_narrowed_arg_tactic_reuse(t, 1, eval_sep_tactics_closure(), &stx2)
+            with_narrowed_arg_tactic_reuse(t, 1, eval_sep_tactics, &stx2)
         })
     })
 }
@@ -2757,7 +2712,7 @@ pub fn eval_tactic_c_dot(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> 
     t.with_ref_tactic(&r, |t| {
         close_using_or_admit(t, move |t| {
             push_initial_info(t, init_info)?;
-            with_narrowed_arg_tactic_reuse(t, 1, eval_tactic_closure(), &stx2)
+            with_narrowed_arg_tactic_reuse(t, 1, eval_narrowed, &stx2)
         })
     })
 }
@@ -2777,7 +2732,7 @@ pub fn eval_focus(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
     };
     t.set_goals(List::cons(g.clone(), List::nil()));
     push_initial_info(t, init_info)?;
-    with_narrowed_arg_tactic_reuse(t, 1, eval_tactic_closure(), stx)?;
+    with_narrowed_arg_tactic_reuse(t, 1, eval_narrowed, stx)?;
     let new_goals = crate::tactic::elab::tactic::basic::get_unsolved_goals(t);
     let mut all: Vec<MVarId> = new_goals.iter().cloned().collect();
     all.extend(rest.iter().cloned());

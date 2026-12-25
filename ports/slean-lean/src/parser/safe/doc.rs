@@ -7,7 +7,7 @@
 
 use super::basic::{self as b, CharPred};
 use super::types::*;
-use lean_obj::closure::Closure;
+use lean_obj::closure::{Closure, Held};
 use lean_obj::{Int, LArray, LString, Nat, Value};
 use lean_types::containers::{List, Prod};
 use lean_types::init::prelude::{
@@ -910,7 +910,7 @@ pub fn ordered_list_marker(
 fn atomic_alternatives(alts: Vec<Closure>, c: &ParserContext, s: ParserState) -> ParserState {
     fn chain(mut alts: Vec<Closure>) -> Closure {
         let first = alts.remove(0);
-        let atomic_first = Closure::from_fn_local(2, move |args| {
+        let atomic_first = Closure::over(first, 2, move |first, args| {
             let c = ParserContext::from_obj(args[0].clone());
             let s = ParserState::from_obj(args[1].clone());
             atomic_fn_prime(&first, &c, s).into_obj()
@@ -919,11 +919,15 @@ fn atomic_alternatives(alts: Vec<Closure>, c: &ParserContext, s: ParserState) ->
             atomic_first
         } else {
             let rest = chain(alts);
-            Closure::from_fn_local(2, move |args| {
-                let c = ParserContext::from_obj(args[0].clone());
-                let s = ParserState::from_obj(args[1].clone());
-                b::orelse_fn(atomic_first.clone(), rest.clone(), c, s).into_obj()
-            })
+            Closure::over(
+                (atomic_first, rest),
+                2,
+                move |(atomic_first, rest), args| {
+                    let c = ParserContext::from_obj(args[0].clone());
+                    let s = ParserState::from_obj(args[1].clone());
+                    b::orelse_fn(atomic_first.clone(), rest.clone(), c, s).into_obj()
+                },
+            )
         }
     }
     atomic_fn_prime(&chain(alts), c, s)
@@ -962,13 +966,20 @@ fn doc_name(parts: &[&str]) -> Name {
         .fold(Name::anonymous(), |p, s| Name::str(p, ls(s)))
 }
 
-/// A Lean closure over a Rust parser function (internal alternatives of the combinators below;
-/// these closures never leave the function that builds them).
-fn rs(f: impl Fn(&ParserContext, ParserState) -> ParserState + 'static) -> Closure {
-    Closure::from_fn_local(2, move |args| {
-        let c = ParserContext::from_obj(args[0].clone());
-        let s = ParserState::from_obj(args[1].clone());
-        f(&c, s).into_obj()
+/// A Rust parser function as a Lean closure (an alternative of the combinators below).
+fn rs(f: impl Fn(&ParserContext, ParserState) -> ParserState + Send + Sync + 'static) -> Closure {
+    rs_over((), move |(), c, s| f(c, s))
+}
+
+/// [`rs`] of a function over the Lean values `held`.
+fn rs_over<H: Held>(
+    held: H,
+    f: impl Fn(H, &ParserContext, ParserState) -> ParserState + Send + Sync + 'static,
+) -> Closure {
+    Closure::over(held, 2, move |held, mut args| {
+        let s = ParserState::from_obj(args[1].take());
+        let c = ParserContext::from_obj(args[0].take());
+        f(held, &c, s).into_obj()
     })
 }
 
@@ -1031,26 +1042,31 @@ pub fn inline_text_char_fn(c: &ParserContext, s: ParserState) -> ParserState {
     }
 }
 
-fn then(
-    p: impl Fn(&ParserContext, ParserState) -> ParserState + 'static,
-    q: impl Fn(&ParserContext, ParserState) -> ParserState + 'static,
-) -> impl Fn(&ParserContext, ParserState) -> ParserState + 'static {
+fn then<P, Q>(p: P, q: Q) -> impl Fn(&ParserContext, ParserState) -> ParserState + use<P, Q>
+where
+    P: Fn(&ParserContext, ParserState) -> ParserState,
+    Q: Fn(&ParserContext, ParserState) -> ParserState,
+{
     move |c, s| {
         let s = p(c, s);
         if has_error(&s) { s } else { q(c, s) }
     }
 }
 
-fn atomic(p: impl Fn(&ParserContext, ParserState) -> ParserState + 'static) -> Closure {
+fn atomic(
+    p: impl Fn(&ParserContext, ParserState) -> ParserState + Send + Sync + 'static,
+) -> Closure {
     let p = rs(p);
-    rs(move |c, s| atomic_fn_prime(&p, c, s))
+    rs_over(p, move |p, c, s| atomic_fn_prime(&p, c, s))
 }
 
 /// `p₁ <|> p₂ <|> …` (`orelseFn`, right-nested).
 fn alternatives(mut alts: Vec<Closure>, c: &ParserContext, s: ParserState) -> ParserState {
     let last = alts.pop().expect("at least one alternative");
     let chain = alts.into_iter().rev().fold(last, |rest, p| {
-        rs(move |c, s| b::orelse_fn(p.clone(), rest.clone(), c.clone(), s))
+        rs_over((p, rest), |(p, rest), c, s| {
+            b::orelse_fn(p, rest, c.clone(), s)
+        })
     });
     run(&chain, c, s)
 }
@@ -1367,12 +1383,11 @@ pub fn recover_arg_at_err_pos(
     s: ParserState,
 ) -> ParserState {
     let closes = closes.clone();
-    let rec = rs(move |c, s| {
-        let closes = closes.clone();
+    let rec = rs_over(closes, move |closes, c, s| {
         ignore_with(
             move |c, s| {
                 b::take_until_fn(
-                    CharPred::Lean(&rs_char_pred(move |ch| {
+                    CharPred::Lean(&rs_char_pred_over(closes, move |closes, ch| {
                         ch == ' ' as u32 || ch == '\n' as u32 || pred_holds(&closes, ch)
                     })),
                     c,
@@ -1390,11 +1405,19 @@ fn pred_holds(p: &Closure, ch: u32) -> bool {
     p.apply1(lean_obj::Obj::boxed(ch as usize)).unbox() == Some(1)
 }
 
-/// A `Char → Bool` closure over a Rust predicate.
-fn rs_char_pred(f: impl Fn(u32) -> bool + 'static) -> Closure {
-    Closure::from_fn_local(1, move |args| {
+/// A Rust predicate as a Lean closure `Char → Bool`.
+fn rs_char_pred(f: impl Fn(u32) -> bool + Send + Sync + 'static) -> Closure {
+    rs_char_pred_over((), move |(), ch| f(ch))
+}
+
+/// [`rs_char_pred`] of a predicate over the Lean values `held`.
+fn rs_char_pred_over<H: Held>(
+    held: H,
+    f: impl Fn(H, u32) -> bool + Send + Sync + 'static,
+) -> Closure {
+    Closure::over(held, 1, move |held, args| {
         let ch = args[0].unbox().unwrap_or(0) as u32;
-        lean_obj::Obj::boxed(f(ch) as usize)
+        lean_obj::Obj::boxed(f(held, ch) as usize)
     })
 }
 
@@ -1442,7 +1465,7 @@ pub fn recover_here_with(
 ) -> ParserState {
     use lean_types::lean::parser::basic::{RecoveryContext, RecoveryContextApi};
     let stxs = stxs.clone();
-    let rec = Closure::from_fn_local(3, move |args| {
+    let rec = Closure::over(stxs, 3, move |stxs, args| {
         let rctx = RecoveryContext::from_obj(args[0].clone());
         let s = ParserState::from_obj(args[2].clone());
         let (sz, p0) = (
@@ -1540,7 +1563,7 @@ fn potentially_named(
         return s;
     }
     let (t1, t2) = (tail.clone(), tail.clone());
-    let named = rs(move |c, s| {
+    let named = rs_over(t1, move |t1, c, s| {
         let s = atomic_fn_prime(
             &rs(|c, s| as_token_with(str_token(":="), eat_spaces, c, s)),
             c,
@@ -1549,9 +1572,8 @@ fn potentially_named(
         if has_error(&s) {
             return s;
         }
-        let t1 = t1.clone();
         let s = val_fn(
-            &rs(move |c, s| {
+            &rs_over(t1, move |t1, c, s| {
                 then(eat_spaces, {
                     let t = t1.clone();
                     move |c, s| run(&t, c, s)
@@ -1565,7 +1587,7 @@ fn potentially_named(
         }
         mk_node(s, arg_kind("named_no_paren"), ini_sz)
     });
-    let anon = rs(move |c, s| {
+    let anon = rs_over(t2, move |t2, c, s| {
         let s = mk_node(s, doc_name(&["ArgVal", "ident"]), ini_sz);
         let s = mk_node(s, arg_kind("anon"), ini_sz);
         with_trailing(&t2, c, s)
@@ -1598,7 +1620,9 @@ fn with_parens(
     s: ParserState,
 ) -> ParserState {
     let closes2 = closes.clone();
-    let in_parens = rs_char_pred(move |ch| ch == ')' as u32 || pred_holds(&closes2, ch));
+    let in_parens = rs_char_pred_over(closes2, move |closes2, ch| {
+        ch == ')' as u32 || pred_holds(&closes2, ch)
+    });
     let s = atomic_fn_prime(
         &rs(|c, s| as_token_with(str_token("("), eat_spaces, c, s)),
         c,
@@ -1650,11 +1674,8 @@ fn with_parens(
     }
     let t = tail.clone();
     let s = ws_fallback(
-        &rs(move |c, s| {
-            then(eat_spaces, {
-                let t = t.clone();
-                move |c, s| run(&t, c, s)
-            })(c, s)
+        &rs_over(t, move |t, c, s| {
+            then(eat_spaces, move |c, s| run(&t, c, s))(c, s)
         }),
         ini_sz,
         c,
@@ -1669,19 +1690,17 @@ fn with_parens(
 /// `argFn tail closes`: a flag, a parenthesized named argument, a named or anonymous argument.
 pub fn arg_fn(tail: &Closure, closes: &Closure, c: &ParserContext, s: ParserState) -> ParserState {
     let ini_sz = state_stack_size(&s);
-    let (t1, t2, t3, t4, cl1) = (
-        tail.clone(),
-        tail.clone(),
-        tail.clone(),
-        tail.clone(),
-        closes.clone(),
-    );
+    let held = (tail.clone(), closes.clone());
     let alts = vec![
-        rs(move |c, s| flag(&t1, c, s)),
-        rs(move |c, s| with_parens(&t2, &cl1, ini_sz, c, s)),
-        rs(move |c, s| potentially_named(&t3, ini_sz, c, s)),
-        rs(move |c, s| {
-            let s = val_fn(&t4, c, s);
+        rs_over(tail.clone(), |tail, c, s| flag(&tail, c, s)),
+        rs_over(held, move |(tail, closes), c, s| {
+            with_parens(&tail, &closes, ini_sz, c, s)
+        }),
+        rs_over(tail.clone(), move |tail, c, s| {
+            potentially_named(&tail, ini_sz, c, s)
+        }),
+        rs_over(tail.clone(), move |tail, c, s| {
+            let s = val_fn(&tail, c, s);
             if has_error(&s) {
                 s
             } else {
@@ -1714,7 +1733,7 @@ pub fn name_arg_whitespace(c: &ParserContext, s: ParserState) -> ParserState {
 pub fn args_fn(tail: &Closure, closes: &Closure, c: &ParserContext, s: ParserState) -> ParserState {
     let base = state_stack_size(&s);
     let (t, cl) = (tail.clone(), closes.clone());
-    let p = rs(move |c, s| {
+    let p = rs_over((t, cl), move |(t, cl), c, s| {
         let s = guard_same_line(c, s);
         if has_error(&s) {
             s
@@ -1736,7 +1755,9 @@ pub fn args_fn(tail: &Closure, closes: &Closure, c: &ParserContext, s: ParserSta
 /// `refNameFn description`.
 pub fn ref_name_fn(description: &LString, c: &ParserContext, s: ParserState) -> ParserState {
     let d = description.clone();
-    let p = rs(move |c, s| b::satisfy_fn(CharPred::Rust(is_ref_name_char), &d, c, s));
+    let p = rs_over(d, move |d, c, s| {
+        b::satisfy_fn(CharPred::Rust(is_ref_name_char), &d, c, s)
+    });
     let ini = s.pos().clone();
     let s = b::many1_fn(&p, c, s);
     if has_error(&s) && is_at(&s, &ini) {
@@ -2057,12 +2078,11 @@ pub enum Emph {
 }
 
 impl Emph {
-    fn get(self, ctxt: &InlineCtxt) -> Option<Nat> {
-        let d = match self {
+    fn get(self, ctxt: &InlineCtxt) -> &lean_types::Option<Nat> {
+        match self {
             Emph::Emph => ctxt.emph_depth(),
             Emph::Bold => ctxt.bold_depth(),
-        };
-        d.get().cloned()
+        }
     }
     fn set(self, ctxt: &InlineCtxt, v: usize) -> InlineCtxt {
         let v = lean_types::Option::some(Nat::small(v));
@@ -2091,17 +2111,16 @@ fn emph_like(
     let open_pos = s.pos().clone();
     let chu = ch as u32;
     // the opener: `atomicFn' (nodeFn delimKind <| asTokenFn (asTokenFn (opener ctxt) >> notFollowedByFn (…) "…"))`
-    let depth = which.get(ctxt);
+    let depth = which.get(ctxt).clone();
     let (what_s, plural_s, noun_s) = (what.to_owned(), plural.to_owned(), noun.to_owned());
     let dk = delim_kind.clone();
-    let opener_tok = rs(move |c, s| {
+    let opener_tok = rs_over((depth, dk), move |(depth, dk), c, s| {
         let sz = state_stack_size(&s);
         let (what_s, plural_s, noun_s) = (what_s.clone(), plural_s.clone(), noun_s.clone());
-        let depth = depth.clone();
         let s = as_token_with(
             move |c, s| {
                 let s = as_token_with(
-                    move |c, s| match &depth {
+                    move |c, s| match depth.get() {
                         None => {
                             let msg = format!("{plural_s} to open {noun_s}");
                             let p = rs(move |c, s| expect_char(chu, &msg, c, s));
@@ -2164,39 +2183,42 @@ fn emph_like(
     let s = ok_then(s, |s| {
         let ctxt = ctxt.clone();
         let noun_s = noun.to_owned();
-        let body = rs(move |c, s| {
-            let open_stop = s.pos().clone();
-            let count = byte_distance(&open_pos, &open_stop);
-            let delimiter = input_extract(input(c), &open_pos, &open_stop);
-            let inner = inline_ctxt_inner(&which.set(&ctxt, count));
-            let p = rs(move |c, s| inline_fn(&inner, c, s));
-            let s = b::many_fn(&p, c, s);
-            let s = ok_then(s, |s| {
-                unterminated_at_end(&open_pos, &open_stop, &LString::new(&noun_s), false, c, s)
-            });
-            ok_then(s, |s| {
-                let sz = state_stack_size(&s);
-                let tail = tail_of(&ctxt);
-                let msg = format!("'{}' to close {noun_s}", delimiter.as_str());
-                let s = as_token_with(
-                    move |c, s| {
-                        let closer = rs(move |c, s| {
-                            let s = no_space_before(chu, c, s);
-                            ok_then(s, |s| {
-                                let m = msg.clone();
-                                let p = rs(move |c, s| expect_char(chu, &m, c, s));
-                                rep_fn(&Nat::small(count), &p, c, s)
-                            })
-                        });
-                        atomic_fn_prime(&closer, c, s)
-                    },
-                    |c, s| run(&tail, c, s),
-                    c,
-                    s,
-                );
-                mk_node(s, delim_kind.clone(), sz)
-            })
-        });
+        let body = rs_over(
+            (open_pos, ctxt, delim_kind),
+            move |(open_pos, ctxt, delim_kind), c, s| {
+                let open_stop = s.pos().clone();
+                let count = byte_distance(&open_pos, &open_stop);
+                let delimiter = input_extract(input(c), &open_pos, &open_stop);
+                let inner = inline_ctxt_inner(&which.set(&ctxt, count));
+                let p = rs_over(inner, move |inner, c, s| inline_fn(&inner, c, s));
+                let s = b::many_fn(&p, c, s);
+                let s = ok_then(s, |s| {
+                    unterminated_at_end(&open_pos, &open_stop, &LString::new(&noun_s), false, c, s)
+                });
+                ok_then(s, |s| {
+                    let sz = state_stack_size(&s);
+                    let tail = tail_of(&ctxt);
+                    let msg = format!("'{}' to close {noun_s}", delimiter.as_str());
+                    let s = as_token_with(
+                        move |c, s| {
+                            let closer = rs(move |c, s| {
+                                let s = no_space_before(chu, c, s);
+                                ok_then(s, |s| {
+                                    let m = msg.clone();
+                                    let p = rs(move |c, s| expect_char(chu, &m, c, s));
+                                    rep_fn(&Nat::small(count), &p, c, s)
+                                })
+                            });
+                            atomic_fn_prime(&closer, c, s)
+                        },
+                        |c, s| run(&tail, c, s),
+                        c,
+                        s,
+                    );
+                    mk_node(s, delim_kind.clone(), sz)
+                })
+            },
+        );
         recover_skip(&body, c, s)
     });
     mk_node(s, name, outer_sz)
@@ -2298,7 +2320,7 @@ fn code_contents_fn(max_count: usize, c: &ParserContext, s: ParserState) -> Pars
             s,
         )
     });
-    let atomic_ticks = rs(move |c, s| atomic_fn_prime(&ticks, c, s));
+    let atomic_ticks = rs_over(ticks, move |ticks, c, s| atomic_fn_prime(&ticks, c, s));
     let other = rs(|c, s| {
         let i = state_pos(&s);
         let expected = "a character other than a backtick";
@@ -2327,9 +2349,8 @@ fn code_line(
     s: ParserState,
 ) -> ParserState {
     let base_col = ctxt.base_column().clone();
-    let body = rs(move |c, s| {
+    let body = rs_over(base_col, move |base_col, c, s| {
         let sz = state_stack_size(&s);
-        let base_col = base_col.clone();
         let s = as_token_with(
             move |c, s| {
                 let start = state_pos(&s);
@@ -2409,66 +2430,71 @@ pub fn code_fn(ctxt: &InlineCtxt, c: &ParserContext, s: ParserState) -> ParserSt
     let s = atomic_fn_prime(&opener, c, s);
     let s = ok_then(s, |s| {
         let ctxt = ctxt.clone();
-        let rest = rs(move |c, s| {
+        let rest = rs_over((open_pos, ctxt), move |(open_pos, ctxt), c, s| {
             let open_stop = s.pos().clone();
             let count = byte_distance(&open_pos, &open_stop);
             let (ctxt, open_pos) = (ctxt.clone(), open_pos.clone());
-            let main = rs(move |c, s| {
-                let or_unclosed = |s: ParserState, c: &ParserContext| {
-                    if has_error(&s) {
-                        let e = unclosed_code_error(c, &open_pos, &open_stop, count);
-                        s.with_error_msg(lean_types::Option::some(e))
-                    } else {
-                        s
-                    }
-                };
-                let sz = state_stack_size(&s);
-                let ctxt2 = ctxt.clone();
-                let s = b::many1_fn(
-                    &rs(move |c, s| code_line(&ctxt2, count.saturating_sub(1), c, s)),
-                    c,
-                    s,
-                );
-                let s = mk_node(s, super::doc_syntax::verso_code_kind().clone(), sz);
-                let s = or_unclosed(s, c);
-                let s = ok_then(s, |s| code_boundary_spaces_to_ws(c, s));
-                ok_then(s, |s| {
+            let main = rs_over(
+                (open_pos, open_stop, ctxt),
+                move |(open_pos, open_stop, ctxt), c, s| {
+                    let or_unclosed = |s: ParserState, c: &ParserContext| {
+                        if has_error(&s) {
+                            let e = unclosed_code_error(c, &open_pos, &open_stop, count);
+                            s.with_error_msg(lean_types::Option::some(e))
+                        } else {
+                            s
+                        }
+                    };
                     let sz = state_stack_size(&s);
-                    let tail = tail_of(&ctxt);
-                    let s = as_token_with(
-                        move |c, s| {
-                            let ticks = rs(move |c, s| {
-                                let tick = rs(|c, s| {
-                                    b::satisfy_fn(
-                                        CharPred::Rust(|x| x == '`' as u32),
-                                        &ls("backtick"),
-                                        c,
-                                        s,
-                                    )
-                                });
-                                rep_fn(&Nat::small(count), &tick, c, s)
-                            });
-                            let s = atomic_fn_prime(&ticks, c, s);
-                            let s = ok_then(s, |s| {
-                                let more = rs(|c, s| {
-                                    b::satisfy_fn(
-                                        CharPred::Rust(|x| x == '`' as u32),
-                                        &ls("`"),
-                                        c,
-                                        s,
-                                    )
-                                });
-                                b::not_followed_by_fn(&more, &ls("backtick"), c, s)
-                            });
-                            or_unclosed(s, c)
-                        },
-                        |c, s| run(&tail, c, s),
+                    let ctxt2 = ctxt.clone();
+                    let s = b::many1_fn(
+                        &rs_over(ctxt2, move |ctxt2, c, s| {
+                            code_line(&ctxt2, count.saturating_sub(1), c, s)
+                        }),
                         c,
                         s,
                     );
-                    mk_node(s, doc_name(&["codeDelimiter"]), sz)
-                })
-            });
+                    let s = mk_node(s, super::doc_syntax::verso_code_kind().clone(), sz);
+                    let s = or_unclosed(s, c);
+                    let s = ok_then(s, |s| code_boundary_spaces_to_ws(c, s));
+                    ok_then(s, |s| {
+                        let sz = state_stack_size(&s);
+                        let tail = tail_of(&ctxt);
+                        let s = as_token_with(
+                            move |c, s| {
+                                let ticks = rs(move |c, s| {
+                                    let tick = rs(|c, s| {
+                                        b::satisfy_fn(
+                                            CharPred::Rust(|x| x == '`' as u32),
+                                            &ls("backtick"),
+                                            c,
+                                            s,
+                                        )
+                                    });
+                                    rep_fn(&Nat::small(count), &tick, c, s)
+                                });
+                                let s = atomic_fn_prime(&ticks, c, s);
+                                let s = ok_then(s, |s| {
+                                    let more = rs(|c, s| {
+                                        b::satisfy_fn(
+                                            CharPred::Rust(|x| x == '`' as u32),
+                                            &ls("`"),
+                                            c,
+                                            s,
+                                        )
+                                    });
+                                    b::not_followed_by_fn(&more, &ls("backtick"), c, s)
+                                });
+                                or_unclosed(s, c)
+                            },
+                            |c, s| run(&tail, c, s),
+                            c,
+                            s,
+                        );
+                        mk_node(s, doc_name(&["codeDelimiter"]), sz)
+                    })
+                },
+            );
             let rec = Closure::from_fn(3, move |args| {
                 use lean_types::lean::parser::basic::{RecoveryContext, RecoveryContextApi};
                 let rctx = RecoveryContext::from_obj(args[0].clone());
@@ -2487,10 +2513,9 @@ pub fn code_fn(ctxt: &InlineCtxt, c: &ParserContext, s: ParserState) -> ParserSt
 /// `mathFn ctxt`: `$$…$$`-style display or `$…$` inline math.
 pub fn math_fn(ctxt: &InlineCtxt, c: &ParserContext, s: ParserState) -> ParserState {
     let mk = |kind: &'static str, marker: &'static str, delim: &'static str, ctxt: InlineCtxt| {
-        rs(move |c, s| {
+        rs_over(ctxt, move |ctxt, c, s| {
             let body = {
-                let ctxt = ctxt.clone();
-                rs(move |c, s| {
+                rs_over(ctxt, move |ctxt, c, s| {
                     let sz = state_stack_size(&s);
                     let s = {
                         let sz2 = state_stack_size(&s);
@@ -2535,7 +2560,7 @@ pub fn text_fn(ctxt: &InlineCtxt, c: &ParserContext, s: ParserState) -> ParserSt
 pub fn link_fn(ctxt: &InlineCtxt, c: &ParserContext, s: ParserState) -> ParserState {
     let sz = state_stack_size(&s);
     let c1 = ctxt.clone();
-    let open = rs(move |c, s| {
+    let open = rs_over(c1, move |c1, c, s| {
         let s = not_in_link(&c1, s);
         let s = ok_then(s, |s| str_fn(&ls("["), c, s));
         ok_then(s, |s| {
@@ -2550,9 +2575,13 @@ pub fn link_fn(ctxt: &InlineCtxt, c: &ParserContext, s: ParserState) -> ParserSt
     let s = atomic_fn_prime(&open, c, s);
     let s = ok_then(s, |s| {
         let c2 = ctxt.clone();
-        let body = rs(move |c, s| {
+        let body = rs_over(c2, move |c2, c, s| {
             let inner = inline_ctxt_inner(&c2).with_in_link(true);
-            let s = b::many1_fn(&rs(move |c, s| inline_fn(&inner, c, s)), c, s);
+            let s = b::many1_fn(
+                &rs_over(inner, move |inner, c, s| inline_fn(&inner, c, s)),
+                c,
+                s,
+            );
             let s = ok_then(s, |s| str_fn(&ls("]"), c, s));
             ok_then(s, |s| link_target_fn(&tail_of(&c2), c, s))
         });
@@ -2565,14 +2594,14 @@ pub fn link_fn(ctxt: &InlineCtxt, c: &ParserContext, s: ParserState) -> ParserSt
 pub fn footnote_fn(ctxt: &InlineCtxt, c: &ParserContext, s: ParserState) -> ParserState {
     let sz = state_stack_size(&s);
     let c1 = ctxt.clone();
-    let open = rs(move |c, s| {
+    let open = rs_over(c1, move |c1, c, s| {
         let s = not_in_link(&c1, s);
         ok_then(s, |s| str_fn(&ls("[^"), c, s))
     });
     let s = atomic_fn_prime(&open, c, s);
     let s = ok_then(s, |s| {
         let tail = tail_of(ctxt);
-        let body = rs(move |c, s| {
+        let body = rs_over(tail, move |tail, c, s| {
             let sz2 = state_stack_size(&s);
             let s = as_token_with(
                 |c, s| ref_name_fn(&ls("a footnote name"), c, s),
@@ -2615,12 +2644,11 @@ fn not_url_end(c: &ParserContext, s: ParserState) -> ParserState {
 /// `linkTargetFn tail`: `[ref]` or `(url)`.
 pub fn link_target_fn(tail: &Closure, c: &ParserContext, s: ParserState) -> ParserState {
     let (t1, t2) = (tail.clone(), tail.clone());
-    let reff = rs(move |c, s| {
+    let reff = rs_over(t1, move |t1, c, s| {
         let sz = state_stack_size(&s);
         let s = atomic_fn_prime(&rs(|c, s| str_fn(&ls("["), c, s)), c, s);
-        let t1 = t1.clone();
         let s = ok_then(s, |s| {
-            let body = rs(move |c, s| {
+            let body = rs_over(t1, move |t1, c, s| {
                 let sz2 = state_stack_size(&s);
                 let s = as_token_with(
                     |c, s| ref_name_fn(&ls("a reference name"), c, s),
@@ -2636,12 +2664,11 @@ pub fn link_target_fn(tail: &Closure, c: &ParserContext, s: ParserState) -> Pars
         });
         mk_node(s, doc_name(&["LinkTarget", "ref"]), sz)
     });
-    let url = rs(move |c, s| {
+    let url = rs_over(t2, move |t2, c, s| {
         let sz = state_stack_size(&s);
         let s = atomic_fn_prime(&rs(|c, s| str_fn(&ls("("), c, s)), c, s);
-        let t2 = t2.clone();
         let s = ok_then(s, |s| {
-            let body = rs(move |c, s| {
+            let body = rs_over(t2, move |t2, c, s| {
                 let sz2 = state_stack_size(&s);
                 let s = as_token_with(not_url_end, skip_fn, c, s);
                 let s = mk_node(s, super::doc_syntax::verso_link_url_kind().clone(), sz2);
@@ -2675,7 +2702,7 @@ pub fn image_fn(tail: &Closure, c: &ParserContext, s: ParserState) -> ParserStat
     let s = atomic_fn_prime(&rs(|c, s| str_fn(&ls("!["), c, s)), c, s);
     let s = ok_then(s, |s| {
         let tail = tail.clone();
-        let body = rs(move |c, s| {
+        let body = rs_over(tail, move |tail, c, s| {
             let sz2 = state_stack_size(&s);
             let s = as_token_with(
                 |c, s| {
@@ -2776,18 +2803,21 @@ pub fn role_fn(ctxt: &InlineCtxt, c: &ParserContext, s: ParserState) -> ParserSt
             recover_pending_error(&no_content, c, s)
         } else {
             let (c1, c2) = (ctxt.clone(), ctxt.clone());
-            let bracketed = rs(move |c, s| {
+            let bracketed = rs_over(c1, move |c1, c, s| {
                 let open = rs(|c, s| {
                     let sz = state_stack_size(&s);
                     let s = expect_ch_fn('[' as u32, false, c, s);
                     mk_node(s, null_kind(), sz)
                 });
                 let s = atomic_fn_prime(&open, c, s);
-                let c1 = c1.clone();
                 ok_then(s, |s| {
-                    let body = rs(move |c, s| {
+                    let body = rs_over(c1, move |c1, c, s| {
                         let inner = inline_ctxt_inner(&c1);
-                        let s = b::many_fn(&rs(move |c, s| inline_fn(&inner, c, s)), c, s);
+                        let s = b::many_fn(
+                            &rs_over(inner, move |inner, c, s| inline_fn(&inner, c, s)),
+                            c,
+                            s,
+                        );
                         ok_then(s, |s| {
                             let sz = state_stack_size(&s);
                             let s = expect_ch_fn(']' as u32, false, c, s);
@@ -2798,10 +2828,9 @@ pub fn role_fn(ctxt: &InlineCtxt, c: &ParserContext, s: ParserState) -> ParserSt
                     recover_eol_at_err_pos(&body, c, s)
                 })
             });
-            let non_bracketed = rs(move |c, s| {
+            let non_bracketed = rs_over(c2, move |c2, c, s| {
                 let body = {
-                    let c2 = c2.clone();
-                    rs(move |c, s| {
+                    rs_over(c2, move |c2, c, s| {
                         let s = push_syntax(s, null_node());
                         let sz = state_stack_size(&s);
                         let s = delimited_inline_fn(&c2, c, s);
@@ -2819,11 +2848,12 @@ pub fn role_fn(ctxt: &InlineCtxt, c: &ParserContext, s: ParserState) -> ParserSt
 
 fn expected_rs(
     msg: &'static str,
-    p: impl Fn(&ParserContext, ParserState) -> ParserState + 'static,
+    ctxt: &InlineCtxt,
+    p: fn(&InlineCtxt, &ParserContext, ParserState) -> ParserState,
 ) -> Closure {
-    rs(move |c, s| {
+    rs_over(ctxt.clone(), move |ctxt, c, s| {
         let ini = s.pos().clone();
-        let s = p(c, s);
+        let s = p(&ctxt, c, s);
         if has_error(&s) && is_at(&s, &ini) {
             set_error(s, error_expected(List::from_vec(vec![ls(msg)])))
         } else {
@@ -2834,37 +2864,28 @@ fn expected_rs(
 
 /// `delimitedInlineFn ctxt`.
 pub fn delimited_inline_fn(ctxt: &InlineCtxt, c: &ParserContext, s: ParserState) -> ParserState {
-    let k = |ctxt: &InlineCtxt| ctxt.clone();
-    let (a, b2, c3, d, e, f, g, h) = (
-        k(ctxt),
-        k(ctxt),
-        k(ctxt),
-        k(ctxt),
-        k(ctxt),
-        k(ctxt),
-        k(ctxt),
-        k(ctxt),
-    );
+    let with = |p: fn(&InlineCtxt, &ParserContext, ParserState) -> ParserState| {
+        rs_over(ctxt.clone(), move |ctxt, c, s| p(&ctxt, c, s))
+    };
     let alts = vec![
-        expected_rs("'_'", move |c, s| emph_fn(&a, c, s)),
-        expected_rs("'*'", move |c, s| bold_fn(&b2, c, s)),
-        expected_rs("'`'", move |c, s| code_fn(&c3, c, s)),
-        rs(move |c, s| math_fn(&d, c, s)),
-        expected_rs("'{'", move |c, s| role_fn(&e, c, s)),
-        rs(move |c, s| image_fn(&tail_of(&f), c, s)),
-        rs(move |c, s| link_fn(&g, c, s)),
-        rs(move |c, s| footnote_fn(&h, c, s)),
+        expected_rs("'_'", ctxt, emph_fn),
+        expected_rs("'*'", ctxt, bold_fn),
+        expected_rs("'`'", ctxt, code_fn),
+        with(math_fn),
+        expected_rs("'{'", ctxt, role_fn),
+        with(|ctxt, c, s| image_fn(&tail_of(ctxt), c, s)),
+        with(link_fn),
+        with(footnote_fn),
     ];
     alternatives(alts, c, s)
 }
 
 /// `inlineFn ctxt`: text, a line break or a delimited inline.
 pub fn inline_fn(ctxt: &InlineCtxt, c: &ParserContext, s: ParserState) -> ParserState {
-    let (a, b2, c3) = (ctxt.clone(), ctxt.clone(), ctxt.clone());
     let alts = vec![
-        rs(move |c, s| text_fn(&a, c, s)),
-        expected_rs("newline", move |c, s| linebreak_fn(&b2, c, s)),
-        rs(move |c, s| delimited_inline_fn(&c3, c, s)),
+        rs_over(ctxt.clone(), |ctxt, c, s| text_fn(&ctxt, c, s)),
+        expected_rs("newline", ctxt, linebreak_fn),
+        rs_over(ctxt.clone(), |ctxt, c, s| delimited_inline_fn(&ctxt, c, s)),
     ];
     alternatives(alts, c, s)
 }
@@ -2878,7 +2899,11 @@ pub fn text_line_fn(
 ) -> ParserState {
     if !record_trailing {
         let ctxt = ctxt.clone();
-        return b::many1_fn(&rs(move |c, s| inline_fn(&ctxt, c, s)), c, s);
+        return b::many1_fn(
+            &rs_over(ctxt, move |ctxt, c, s| inline_fn(&ctxt, c, s)),
+            c,
+            s,
+        );
     }
     let allow = ctxt.allow_newlines();
     let tail = rs(move |c, s| block_tail_ws(allow, c, s));
@@ -3258,7 +3283,7 @@ pub fn skip_until_dedent(indent: &Nat, c: &ParserContext, s: ParserState) -> Par
     let s = skip_rest_of_line(c, s);
     ok_then(s, |s| {
         let indent = indent.clone();
-        let line = rs(move |c, s| {
+        let line = rs_over(indent, move |indent, c, s| {
             let s = b::ch_fn(' ' as u32, false, c, s);
             let s = ok_then(s, |s| {
                 b::take_while_fn(CharPred::Rust(|ch| ch == ' ' as u32), c, s)
@@ -3279,7 +3304,7 @@ pub fn recover_unindent(
     s: ParserState,
 ) -> ParserState {
     let (indent, finish) = (indent.clone(), finish.clone());
-    let rec = rs(move |c, s| {
+    let rec = rs_over((indent, finish), move |(indent, finish), c, s| {
         let s = ignore_with(|c, s| skip_until_dedent(&indent, c, s), c, s);
         ok_then(s, |s| run(&finish, c, s))
     });
@@ -3336,19 +3361,20 @@ fn not_top(ctxt: &BlockCtxt) -> BlockCtxt {
     ctxt.clone().with_top_level(false)
 }
 
-/// `afterMarker marker ws contents`.
+/// `afterMarker marker ws (contents ctxt)`.
 fn after_marker(
     marker: Closure,
     ws: Closure,
-    contents: impl Fn(&ParserContext, ParserState) -> ParserState + 'static,
+    ctxt: BlockCtxt,
+    contents: impl Fn(&BlockCtxt, &ParserContext, ParserState) -> ParserState + Send + Sync + 'static,
     c: &ParserContext,
     s: ParserState,
 ) -> ParserState {
     let s = atomic_fn_prime(&marker, c, s);
     ok_then(s, |s| {
-        let body = rs(move |c, s| {
+        let body = rs_over((ws, ctxt), move |(ws, ctxt), c, s| {
             let s = with_trailing(&ws, c, s);
-            ok_then(s, |s| contents(c, s))
+            ok_then(s, |s| contents(&ctxt, c, s))
         });
         with_position_here(&body, c, s)
     })
@@ -3367,7 +3393,7 @@ pub fn list_item_fn(
 ) -> ParserState {
     let sz = state_stack_size(&s);
     let style = style.clone();
-    let marker = rs(move |c, s| {
+    let marker = rs_over(style, move |style, c, s| {
         let s = check_indent_eq(&ls("list item marker"), c, s);
         let s = ok_then(s, |s| {
             let skip = rs(skip_fn);
@@ -3381,14 +3407,8 @@ pub fn list_item_fn(
         });
         ok_then(s, |s| lookahead_space_or_newline(c, s))
     });
-    let ctxt = ctxt.clone();
-    let s = after_marker(
-        marker,
-        rs(line_tail_ws_fn),
-        move |c, s| blocks_fn(&ctxt, c, s),
-        c,
-        s,
-    );
+    let ws = rs(line_tail_ws_fn);
+    let s = after_marker(marker, ws, ctxt.clone(), blocks_fn, c, s);
     mk_node(s, doc_name(&["ListItem", "item"]), sz)
 }
 
@@ -3409,16 +3429,16 @@ pub fn desc_item_fn(ctxt: &BlockCtxt, c: &ParserContext, s: ParserState) -> Pars
             )
         })
     });
-    let ctxt = ctxt.clone();
     let s = after_marker(
         colon,
         rs(eat_spaces),
-        move |c, s| {
+        ctxt.clone(),
+        move |ctxt, c, s| {
             let s = text_line_fn(&inline_ctxt(true, ctxt.base_column()), true, c, s);
             let s = ok_then(s, |s| ws_fallback(&rs(line_tail_ws_fn), base, c, s));
             let s = ok_then(s, |s| {
                 let ctxt = ctxt.clone();
-                let body = rs(move |c, s| {
+                let body = rs_over(ctxt, move |ctxt, c, s| {
                     let s = check_indent_ge(&ls("description body"), c, s);
                     ok_then(s, |s| blocks1_fn(&ctxt, c, s))
                 });
@@ -3440,19 +3460,22 @@ pub fn blockquote_fn(ctxt: &BlockCtxt, c: &ParserContext, s: ParserState) -> Par
     let s = after_marker(
         rs(|c, s| b::ch_fn('>' as u32, false, c, s)),
         rs(eat_spaces),
-        move |c, s| blocks_fn(&inner, c, s),
+        inner,
+        blocks_fn,
         c,
         s,
     );
     let s = ok_then(s, |s| {
         let ctxt = ctxt.clone();
-        let ws = rs(move |c, s| {
-            let ctxt = ctxt.clone();
-            let p = rs(move |c, s| {
+        let ws = rs_over(ctxt, move |ctxt, c, s| {
+            let p = rs_over(ctxt, move |ctxt, c, s| {
                 let s = eat_spaces(c, s);
-                let ctxt = ctxt.clone();
                 ok_then(s, |s| {
-                    opt_nl_ws(&rs(move |c, s| block_trailing_ws(&ctxt, c, s)), c, s)
+                    opt_nl_ws(
+                        &rs_over(ctxt, move |ctxt, c, s| block_trailing_ws(&ctxt, c, s)),
+                        c,
+                        s,
+                    )
                 })
             });
             unless_line_end_consumed(&p, c, s)
@@ -3463,11 +3486,17 @@ pub fn blockquote_fn(ctxt: &BlockCtxt, c: &ParserContext, s: ParserState) -> Par
 }
 
 fn list_items(ctxt: BlockCtxt, style: ListStyle) -> Closure {
-    rs(move |c, s| {
+    rs_over((ctxt, style), move |(ctxt, style), c, s| {
         let (ctxt, style) = (ctxt.clone(), style.clone());
-        let many = rs(move |c, s| {
+        let many = rs_over((ctxt, style), move |(ctxt, style), c, s| {
             let (ctxt, style) = (ctxt.clone(), style.clone());
-            b::many1_fn(&rs(move |c, s| list_item_fn(&ctxt, &style, c, s)), c, s)
+            b::many1_fn(
+                &rs_over((ctxt, style), move |(ctxt, style), c, s| {
+                    list_item_fn(&ctxt, &style, c, s)
+                }),
+                c,
+                s,
+            )
         });
         with_position_here(&many, c, s)
     })
@@ -3478,7 +3507,7 @@ pub fn unordered_list_fn(ctxt: &BlockCtxt, c: &ParserContext, s: ParserState) ->
     use lean_types::lean::doc_string::parser::UnorderedListType;
     let sz = state_stack_size(&s);
     let inner = not_top(ctxt);
-    let p = Closure::from_fn_local(3, move |args| {
+    let p = Closure::over(inner, 3, move |inner, args| {
         let ty = args[0].unbox().unwrap_or(0) as u8;
         let ty = match ty {
             0 => UnorderedListType::Asterisk,
@@ -3502,7 +3531,7 @@ pub fn ordered_list_fn(ctxt: &BlockCtxt, c: &ParserContext, s: ParserState) -> P
     use lean_types::lean::doc_string::parser::OrderedListType;
     let sz = state_stack_size(&s);
     let inner = not_top(ctxt);
-    let p = Closure::from_fn_local(4, move |args| {
+    let p = Closure::over(inner, 4, move |inner, args| {
         let ty = if args[0].unbox().unwrap_or(0) == 0 {
             OrderedListType::NumDot
         } else {
@@ -3545,9 +3574,12 @@ pub fn definition_list_fn(ctxt: &BlockCtxt, c: &ParserContext, s: ParserState) -
     let s = atomic_fn_prime(&start, c, s);
     let s = ok_then(s, |s| {
         let inner = not_top(ctxt);
-        let many = rs(move |c, s| {
-            let inner = inner.clone();
-            b::many1_fn(&rs(move |c, s| desc_item_fn(&inner, c, s)), c, s)
+        let many = rs_over(inner, move |inner, c, s| {
+            b::many1_fn(
+                &rs_over(inner, move |inner, c, s| desc_item_fn(&inner, c, s)),
+                c,
+                s,
+            )
         });
         with_position_here(&many, c, s)
     });
@@ -3698,13 +3730,12 @@ pub fn code_block_fn(ctxt: &BlockCtxt, c: &ParserContext, s: ParserState) -> Par
     let base = state_stack_size(&s);
     let col = current_column(c, &s);
     let ctxt = ctxt.clone();
-    let body = rs(move |c, s| {
+    let body = rs_over((col, ctxt), move |(col, ctxt), c, s| {
         let colv = col.clone();
         let fence = {
             let colv = colv.clone();
-            rs(move |c, s| {
+            rs_over(colv, move |colv, c, s| {
                 let fsz = state_stack_size(&s);
-                let colv = colv.clone();
                 let s = as_token_with(
                     |c, s| {
                         at_least_fn(
@@ -3716,9 +3747,12 @@ pub fn code_block_fn(ctxt: &BlockCtxt, c: &ParserContext, s: ParserState) -> Par
                     },
                     move |c, s| {
                         let s = spaces_rs(c, s);
-                        let colv = colv.clone();
                         ok_then(s, |s| {
-                            opt_nl_ws(&rs(move |c, s| eat_indent(&colv, c, s)), c, s)
+                            opt_nl_ws(
+                                &rs_over(colv, move |colv, c, s| eat_indent(&colv, c, s)),
+                                c,
+                                s,
+                            )
                         })
                     },
                     c,
@@ -3749,87 +3783,92 @@ pub fn code_block_fn(ctxt: &BlockCtxt, c: &ParserContext, s: ParserState) -> Par
                 return mk_error(s, "internal error: expected a code block fence");
             };
             let width = fence.as_str().chars().count();
-            let ctxt = ctxt.clone();
             let colv2 = colv.clone();
-            let inner = rs(move |c, s| {
-                let colv = colv2.clone();
-                let s = {
-                    let colv = colv.clone();
-                    let opt = rs(move |c, s| {
+            let inner = rs_over(
+                (colv2, ctxt, open_pos, fence),
+                move |(colv2, ctxt, open_pos, fence), c, s| {
+                    let colv = colv2.clone();
+                    let s = {
                         let colv = colv.clone();
-                        let tail = rs(move |c, s| {
-                            let s = arg_end_ws(c, s);
-                            let colv = colv.clone();
-                            ok_then(s, |s| {
-                                opt_nl_ws(&rs(move |c, s| eat_indent(&colv, c, s)), c, s)
-                            })
-                        });
-                        name_and_args_fn(&tail, &rs_char_pred(|_| false), c, s)
-                    });
-                    b::optional_fn(opt, c.clone(), s)
-                };
-                let s = ok_then(s, |s| {
-                    let colv = colv.clone();
-                    let p = rs(move |c, s| {
-                        let colv = colv.clone();
-                        let ws = rs(move |c, s| {
-                            let s = ignore_with(
-                                |c, s| {
-                                    recover_eol_at_err_pos(
-                                        &rs(|c, s| {
-                                            newline_or_unexpected(
-                                                &ls(
-                                                    "positional argument, named argument, flag, or newline",
-                                                ),
-                                                c,
-                                                s,
-                                            )
-                                        }),
+                        let opt = rs_over(colv, move |colv, c, s| {
+                            let tail = rs_over(colv, move |colv, c, s| {
+                                let s = arg_end_ws(c, s);
+                                ok_then(s, |s| {
+                                    opt_nl_ws(
+                                        &rs_over(colv, move |colv, c, s| eat_indent(&colv, c, s)),
                                         c,
                                         s,
                                     )
-                                },
-                                c,
-                                s,
-                            );
-                            ok_then(s, |s| eat_indent(&colv, c, s))
+                                })
+                            });
+                            name_and_args_fn(&tail, &rs_char_pred(|_| false), c, s)
                         });
-                        ws_fallback(&ws, base, c, s)
-                    });
-                    unless_line_end_consumed(&p, c, s)
-                });
-                let s = ok_then(s, |s| {
-                    let lsz = state_stack_size(&s);
-                    let (colv_a, colv_b, ctxt2) = (colv.clone(), colv.clone(), ctxt.clone());
-                    let blank = rs(move |c, s| {
-                        let colv = colv_a.clone();
-                        let line = rs(move |c, s| {
-                            let ksz = state_stack_size(&s);
-                            let colv = colv.clone();
-                            let s = as_token_with(
-                                |c, s| {
-                                    let s = spaces_rs(c, s);
-                                    ok_then(s, |s| nl(c, s))
-                                },
-                                move |c, s| eat_indent(&colv, c, s),
-                                c,
-                                s,
-                            );
-                            mk_node(s, super::doc_syntax::verso_code_line_kind().clone(), ksz)
+                        b::optional_fn(opt, c.clone(), s)
+                    };
+                    let s = ok_then(s, |s| {
+                        let colv = colv.clone();
+                        let p = rs_over(colv, move |colv, c, s| {
+                            let ws = rs_over(colv, move |colv, c, s| {
+                                let s = ignore_with(
+                                    |c, s| {
+                                        recover_eol_at_err_pos(
+                                            &rs(|c, s| {
+                                                newline_or_unexpected(
+                                                    &ls(
+                                                        "positional argument, named argument, flag, or newline",
+                                                    ),
+                                                    c,
+                                                    s,
+                                                )
+                                            }),
+                                            c,
+                                            s,
+                                        )
+                                    },
+                                    c,
+                                    s,
+                                );
+                                ok_then(s, |s| eat_indent(&colv, c, s))
+                            });
+                            ws_fallback(&ws, base, c, s)
                         });
-                        atomic_fn_prime(&line, c, s)
+                        unless_line_end_consumed(&p, c, s)
                     });
-                    let from = rs(move |c, s| code_from(&ctxt2, &colv_b, width, c, s));
-                    let line =
-                        rs(move |c, s| b::orelse_fn(blank.clone(), from.clone(), c.clone(), s));
-                    let s = b::many_fn(&line, c, s);
-                    mk_node(s, super::doc_syntax::verso_code_block_kind().clone(), lsz)
-                });
-                let s = ok_then(s, |s| {
-                    unterminated_delimiter_at_end(&open_pos, &fence, &ls("code block"), c, s)
-                });
-                ok_then(s, |s| close_fence(&ctxt, &open_pos, &fence, c, s))
-            });
+                    let s = ok_then(s, |s| {
+                        let lsz = state_stack_size(&s);
+                        let (colv_a, colv_b, ctxt2) = (colv.clone(), colv.clone(), ctxt.clone());
+                        let blank = rs_over(colv_a, move |colv_a, c, s| {
+                            let colv = colv_a.clone();
+                            let line = rs_over(colv, move |colv, c, s| {
+                                let ksz = state_stack_size(&s);
+                                let s = as_token_with(
+                                    |c, s| {
+                                        let s = spaces_rs(c, s);
+                                        ok_then(s, |s| nl(c, s))
+                                    },
+                                    move |c, s| eat_indent(&colv, c, s),
+                                    c,
+                                    s,
+                                );
+                                mk_node(s, super::doc_syntax::verso_code_line_kind().clone(), ksz)
+                            });
+                            atomic_fn_prime(&line, c, s)
+                        });
+                        let from = rs_over((ctxt2, colv_b), move |(ctxt2, colv_b), c, s| {
+                            code_from(&ctxt2, &colv_b, width, c, s)
+                        });
+                        let line = rs_over((blank, from), move |(blank, from), c, s| {
+                            b::orelse_fn(blank.clone(), from.clone(), c.clone(), s)
+                        });
+                        let s = b::many_fn(&line, c, s);
+                        mk_node(s, super::doc_syntax::verso_code_block_kind().clone(), lsz)
+                    });
+                    let s = ok_then(s, |s| {
+                        unterminated_delimiter_at_end(&open_pos, &fence, &ls("code block"), c, s)
+                    });
+                    ok_then(s, |s| close_fence(&ctxt, &open_pos, &fence, c, s))
+                },
+            );
             let skip = rs(skip_fn);
             recover_unindent(&colv, &inner, &skip, c, s)
         })
@@ -3847,7 +3886,7 @@ fn code_from(
     s: ParserState,
 ) -> ParserState {
     let ctxt = ctxt.clone();
-    let head = rs(move |c, s| {
+    let head = rs_over(ctxt, move |ctxt, c, s| {
         let s = bol(&ctxt, c, s);
         ok_then(s, |s| {
             let look = rs(move |c, s| {
@@ -3954,7 +3993,7 @@ fn close_fence(
     });
     ok_then(s, |s| {
         let ctxt = ctxt.clone();
-        let ws = rs(move |c, s| {
+        let ws = rs_over(ctxt, move |ctxt, c, s| {
             let s = spaces_rs(c, s);
             let s = ok_then(s, |s| ignore_with(line_end, c, s));
             ok_then(s, |s| block_trailing_ws(&ctxt, c, s))
@@ -4047,8 +4086,8 @@ fn info_pos(info: &SourceInfo) -> Option<PosRaw> {
 pub fn directive_fn(ctxt: &BlockCtxt, c: &ParserContext, s: ParserState) -> ParserState {
     let sz = state_stack_size(&s);
     let base = state_stack_size(&s);
-    let max = ctxt.max_directive().get().cloned();
-    let opener = rs(move |c, s| {
+    let max = ctxt.max_directive().clone();
+    let opener = rs_over(max, move |max, c, s| {
         let dsz = state_stack_size(&s);
         let s = as_token_with(
             |c, s| {
@@ -4068,7 +4107,7 @@ pub fn directive_fn(ctxt: &BlockCtxt, c: &ParserContext, s: ParserState) -> Pars
         let s = ok_then(s, |s| {
             with_delimiter(0, c, s, |_, str, _c, s| {
                 let x = str.as_str().len();
-                match &max {
+                match max.get() {
                     Some(m) if Nat::small(x) >= *m => mk_error(s, "Too many ':'s here"),
                     _ => s,
                 }
@@ -4126,24 +4165,35 @@ pub fn directive_fn(ctxt: &BlockCtxt, c: &ParserContext, s: ParserState) -> Pars
                     Nat::small(delimiter.as_str().len()),
                 ));
                 let (ctxt2, opened) = (ctxt.clone(), dpos.clone());
-                let body = rs(move |c, s| {
-                    let s = blocks_fn(&inner, c, s);
-                    ok_then(s, |s| {
-                        let (delimiter, ctxt2, dpos) =
-                            (delimiter.clone(), ctxt2.clone(), opened.clone());
-                        let close = rs(move |c, s| {
-                            let s = unterminated_delimiter_at_end(
-                                &dpos,
-                                &delimiter,
-                                &ls("directive"),
+                let body = rs_over(
+                    (inner, delimiter, ctxt2, opened),
+                    move |(inner, delimiter, ctxt2, opened), c, s| {
+                        let s = blocks_fn(&inner, c, s);
+                        ok_then(s, |s| {
+                            let (delimiter, ctxt2, dpos) =
+                                (delimiter.clone(), ctxt2.clone(), opened.clone());
+                            let close = rs_over(
+                                (dpos, delimiter, ctxt2),
+                                move |(dpos, delimiter, ctxt2), c, s| {
+                                    let s = unterminated_delimiter_at_end(
+                                        &dpos,
+                                        &delimiter,
+                                        &ls("directive"),
+                                        c,
+                                        s,
+                                    );
+                                    ok_then(s, |s| close_delimiter(&ctxt2, &dpos, &delimiter, c, s))
+                                },
+                            );
+                            recover_here_with(
+                                &LArray::from_vec(vec![Syntax::missing()]),
+                                &close,
                                 c,
                                 s,
-                            );
-                            ok_then(s, |s| close_delimiter(&ctxt2, &dpos, &delimiter, c, s))
-                        });
-                        recover_here_with(&LArray::from_vec(vec![Syntax::missing()]), &close, c, s)
-                    })
-                });
+                            )
+                        })
+                    },
+                );
                 with_position_at(&dpos, &body, c, s)
             }
         })
@@ -4166,7 +4216,7 @@ fn close_delimiter(
         str.as_str()
     );
     let (str2, ctxt2) = (str.clone(), ctxt.clone());
-    let p = rs(move |c, s| {
+    let p = rs_over((str2, ctxt2), move |(str2, ctxt2), c, s| {
         let s = check_indent_eq(&str2, c, s);
         let s = ok_then(s, |s| {
             let dsz = state_stack_size(&s);
@@ -4183,8 +4233,7 @@ fn close_delimiter(
             )
         });
         ok_then(s, |s| {
-            let ctxt2 = ctxt2.clone();
-            let ws = rs(move |c, s| {
+            let ws = rs_over(ctxt2, move |ctxt2, c, s| {
                 let s = eat_spaces(c, s);
                 let s = ok_then(s, |s| ignore_with(line_end, c, s));
                 ok_then(s, |s| block_trailing_ws(&ctxt2, c, s))
@@ -4210,7 +4259,7 @@ pub fn block_command_fn(ctxt: &BlockCtxt, c: &ParserContext, s: ParserState) -> 
     let s = ok_then(s, |s| b::ch_fn('}' as u32, false, c, s));
     let s = ok_then(s, |s| {
         let ctxt = ctxt.clone();
-        let ws = rs(move |c, s| {
+        let ws = rs_over(ctxt, move |ctxt, c, s| {
             let s = eat_spaces(c, s);
             let s = ok_then(s, |s| ignore_with(line_end, c, s));
             ok_then(s, |s| block_trailing_ws(&ctxt, c, s))
@@ -4308,7 +4357,7 @@ pub fn link_ref_fn(ctxt: &BlockCtxt, c: &ParserContext, s: ParserState) -> Parse
     };
     let s = ok_then(s, |s| {
         let ctxt = ctxt.clone();
-        let shape = rs(move |c, s| {
+        let shape = rs_over(ctxt, move |ctxt, c, s| {
             ignore_with(
                 |c, s| {
                     let s = bol(&ctxt, c, s);
@@ -4323,7 +4372,7 @@ pub fn link_ref_fn(ctxt: &BlockCtxt, c: &ParserContext, s: ParserState) -> Parse
     let s = ok_then(s, |s| b::ch_fn('[' as u32, false, c, s));
     let s = ok_then(s, |s| {
         let ctxt = ctxt.clone();
-        let body = rs(move |c, s| {
+        let body = rs_over(ctxt, move |ctxt, c, s| {
             let rsz = state_stack_size(&s);
             let s = as_token_with(
                 |c, s| ref_name_fn(&ls("a reference name"), c, s),
@@ -4336,7 +4385,6 @@ pub fn link_ref_fn(ctxt: &BlockCtxt, c: &ParserContext, s: ParserState) -> Parse
             let s = ok_then(s, |s| with_trailing(&rs(eat_spaces), c, s));
             ok_then(s, |s| {
                 let usz = state_stack_size(&s);
-                let ctxt = ctxt.clone();
                 let s = as_token_with(
                     url_fn,
                     move |c, s| {
@@ -4359,7 +4407,7 @@ pub fn link_ref_fn(ctxt: &BlockCtxt, c: &ParserContext, s: ParserState) -> Parse
 pub fn footnote_ref_fn(ctxt: &BlockCtxt, c: &ParserContext, s: ParserState) -> ParserState {
     let sz = state_stack_size(&s);
     let ctxt2 = ctxt.clone();
-    let head = rs(move |c, s| {
+    let head = rs_over(ctxt2, move |ctxt2, c, s| {
         let s = ignore_with(|c, s| bol(&ctxt2, c, s), c, s);
         let s = ok_then(s, |s| str_fn(&ls("[^"), c, s));
         let s = ok_then(s, |s| {
@@ -4421,7 +4469,7 @@ pub fn metadata_block_fn(ctxt: &BlockCtxt, c: &ParserContext, s: ParserState) ->
     // `opener`
     let s = ok_then(s, |s| {
         let ctxt = ctxt.clone();
-        let p = rs(move |c, s| {
+        let p = rs_over(ctxt, move |ctxt, c, s| {
             let q = rs(|c, s| {
                 let s = eat_spaces(c, s);
                 ok_then(s, |s| str_fn(&ls("%%%"), c, s))
@@ -4478,7 +4526,7 @@ pub fn metadata_block_fn(ctxt: &BlockCtxt, c: &ParserContext, s: ParserState) ->
     });
     let s = ok_then(s, |s| {
         let ctxt = ctxt.clone();
-        let ws = rs(move |c, s| {
+        let ws = rs_over(ctxt, move |ctxt, c, s| {
             let s = eat_spaces(c, s);
             let s = ok_then(s, |s| {
                 ignore_with(
@@ -4549,56 +4597,23 @@ pub fn block_fn(ctxt: &BlockCtxt, c: &ParserContext, s: ParserState) -> ParserSt
     let s = ok_then(s, |s| check_indent_ge(&ls("block"), c, s));
     ok_then(s, |s| {
         let base = state_stack_size(&s);
-        let k = || ctxt.clone();
-        let (a, b2, c3, d, e, f, g, h, i, j, k2, l) =
-            (k(), k(), k(), k(), k(), k(), k(), k(), k(), k(), k(), k());
-        let openers = rs(move |c, s| {
-            let alts = vec![
-                rs({
-                    let a = a.clone();
-                    move |c, s| block_command_fn(&a, c, s)
-                }),
-                rs({
-                    let b2 = b2.clone();
-                    move |c, s| unordered_list_fn(&b2, c, s)
-                }),
-                rs({
-                    let c3 = c3.clone();
-                    move |c, s| ordered_list_fn(&c3, c, s)
-                }),
-                rs({
-                    let d = d.clone();
-                    move |c, s| definition_list_fn(&d, c, s)
-                }),
-                rs({
-                    let e = e.clone();
-                    move |c, s| header_fn(&e, c, s)
-                }),
-                rs({
-                    let f = f.clone();
-                    move |c, s| code_block_fn(&f, c, s)
-                }),
-                rs({
-                    let g = g.clone();
-                    move |c, s| directive_fn(&g, c, s)
-                }),
-                rs({
-                    let h = h.clone();
-                    move |c, s| blockquote_fn(&h, c, s)
-                }),
-                rs({
-                    let i = i.clone();
-                    move |c, s| link_ref_fn(&i, c, s)
-                }),
-                rs({
-                    let j = j.clone();
-                    move |c, s| footnote_ref_fn(&j, c, s)
-                }),
-                rs({
-                    let k2 = k2.clone();
-                    move |c, s| metadata_block_fn(&k2, c, s)
-                }),
+        let openers = rs_over(ctxt.clone(), |ctxt, c, s| {
+            type BlockFn = fn(&BlockCtxt, &ParserContext, ParserState) -> ParserState;
+            let blocks: [BlockFn; 11] = [
+                block_command_fn,
+                unordered_list_fn,
+                ordered_list_fn,
+                definition_list_fn,
+                header_fn,
+                code_block_fn,
+                directive_fn,
+                blockquote_fn,
+                link_ref_fn,
+                footnote_ref_fn,
+                metadata_block_fn,
             ];
+            let of = |f: BlockFn| rs_over(ctxt.clone(), move |ctxt, c, s| f(&ctxt, c, s));
+            let alts = blocks.into_iter().map(of).collect();
             let ini = s.pos().clone();
             let s = alternatives(alts, c, s);
             if has_error(&s) && is_at(&s, &ini) {
@@ -4612,7 +4627,7 @@ pub fn block_fn(ctxt: &BlockCtxt, c: &ParserContext, s: ParserState) -> ParserSt
                 s
             }
         });
-        let para = rs(move |c, s| para_fn(&l, c, s));
+        let para = rs_over(ctxt.clone(), |ctxt, c, s| para_fn(&ctxt, c, s));
         let s = b::orelse_fn(openers, para, c.clone(), s);
         if !block_record_trailing(ctxt) || has_error(&s) {
             s
@@ -4632,7 +4647,7 @@ pub fn blocks_fn(ctxt: &BlockCtxt, c: &ParserContext, s: ParserState) -> ParserS
     let inner = record_trailing(ctxt);
     b::sep_by_fn(
         true,
-        &rs(move |c, s| block_fn(&inner, c, s)),
+        &rs_over(inner, move |inner, c, s| block_fn(&inner, c, s)),
         &rs(move |c, s| block_sep_fallback(base, c, s)),
         c,
         s,
@@ -4645,7 +4660,7 @@ pub fn blocks1_fn(ctxt: &BlockCtxt, c: &ParserContext, s: ParserState) -> Parser
     let inner = record_trailing(ctxt);
     b::sep_by1_fn(
         true,
-        &rs(move |c, s| block_fn(&inner, c, s)),
+        &rs_over(inner, move |inner, c, s| block_fn(&inner, c, s)),
         &rs(move |c, s| block_sep_fallback(base, c, s)),
         c,
         s,
@@ -4691,7 +4706,7 @@ pub fn document_fn(ctxt: &BlockCtxt, c: &ParserContext, s: ParserState) -> Parse
     let start = s.pos().clone();
     let base = state_stack_size(&s);
     let ctxt2 = ctxt.clone();
-    let body = rs(move |c, s| {
+    let body = rs_over(ctxt2, move |ctxt2, c, s| {
         let s = ignore_with(line_tail_ws_fn, c, s);
         let s = ok_then(s, |s| blocks_fn(&ctxt2, c, s));
         let s = ok_then(s, |s| ws_fallback(&rs(doc_end_ws), base, c, s));

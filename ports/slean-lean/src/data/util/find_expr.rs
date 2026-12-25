@@ -29,7 +29,7 @@ pub fn find_ext_q(p: &Obj, e: &Expr) -> lean_types::Option<Expr> {
 #[lean_obj::lean_export("Lean.Expr.occurs", boxed)]
 pub fn occurs(e: Expr, t: &Expr) -> bool {
     // consumed by the traversal: never stored or shared across threads
-    let p = Closure::from_fn_local(1, move |a| {
+    let p = Closure::over(e, 1, move |e, a| {
         let s = Expr::from_obj(a[0].clone());
         Obj::boxed(slean_leanobj::expr_eq::expr_eqv(&s, &e) as usize)
     });

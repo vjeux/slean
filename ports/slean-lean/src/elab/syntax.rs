@@ -1321,9 +1321,10 @@ pub(crate) mod es_imports {
         decl: lean_types::init::prelude::Name,
         is_meta: bool,
     ) -> R {
-        let act = lean_obj::closure::Closure::from_monadic_fn_local::<lean_types::monad::CoreFamily>(
+        let act = lean_obj::closure::Closure::monadic_over::<lean_types::monad::CoreFamily, _>(
+            decl,
             0,
-            move |cm, _| {
+            move |cm, decl, _| {
                 crate::elab::error_explanation::core_record_extra_mod_use(
                     cm,
                     decl.clone(),

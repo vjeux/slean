@@ -69,14 +69,6 @@ names! {
 
 use pm::{meta, with_meta_ctx};
 
-/// A `VCGenM Expr` action as a Lean closure.
-fn action_k(f: impl Fn(&mut DoVCGenM<'_>) -> MetaResult<Expr> + 'static) -> Obj {
-    Closure::from_monadic_fn_local::<DoVCGenFamily>(0, move |v, _| {
-        f(v).map(Value::into_obj).map_err(Value::into_obj)
-    })
-    .into_obj()
-}
-
 /// `e.getAppFn'`: the head, through metadata.
 fn get_app_fn_prime(e: &Expr) -> Expr {
     match e.view() {
@@ -372,7 +364,7 @@ fn on_wp_app_body(
                     )
                 })?;
                 let e3 = e.clone();
-                let simp = Closure::from_monadic_fn_local::<MetaSimpFamily>(0, move |s, _| {
+                let simp = Closure::monadic_over::<MetaSimpFamily, _>(e3, 0, move |s, e3, _| {
                     crate::simp::main::exports::simp_impl(s, e3.clone())
                         .map(Value::into_obj)
                         .map_err(Value::into_obj)
@@ -417,9 +409,8 @@ fn on_wp_app_body(
     on_fail(v, goal, name)
 }
 
-/// `withAltCtx idx params k` of `onSplit`, as data: the default (run `k`), `onJoinPoint`'s
-/// (register the jump site with `withJP`), or a Lean closure (the export's caller's).
-#[derive(Clone)]
+/// `withAltCtx idx params k` of `onSplit`, as data: the default (run `k`) or `onJoinPoint`'s
+/// (register the jump site with `withJP`).
 pub enum AltCtx {
     Default,
     JoinPoint {
@@ -428,7 +419,6 @@ pub enum AltCtx {
         hyps_mvars: Vec<Expr>,
         join_prf: Expr,
     },
-    Lean(Obj),
 }
 
 /// `withAltCtx idx params doGoal`.
@@ -467,17 +457,6 @@ fn run_alt_ctx(
                 do_goal,
             ))
         }
-        AltCtx::Lean(f) => <Closure as Value>::from_obj(f.clone())
-            .into_call(
-                v,
-                vec![
-                    Value::into_obj(Nat::small(idx)),
-                    Value::into_obj(LArray::from_vec(params.to_vec())),
-                    do_goal,
-                ],
-            )
-            .map(Expr::from_obj)
-            .map_err(Exception::from_obj),
     }
 }
 
@@ -502,12 +481,13 @@ pub fn on_split(
     let (mo, alpha, e) = (wa[0].clone(), wa[3].clone(), wa[4].clone());
     // returns/continues only if old e is defeq to new e
     let (info2, e2) = (info.clone(), e.clone());
-    let discrs = Closure::from_monadic_fn_local::<MetaSimpFamily>(0, move |s, _| {
-        crate::tactic_do::do_::vc_gen::split::simp_discrs_q(s, &info2, &e2)
-            .map(|r| Value::into_obj(lean_types::Option::from_option(r)))
-            .map_err(Value::into_obj)
-    })
-    .into_obj();
+    let discrs =
+        Closure::monadic_over::<MetaSimpFamily, _>((info2, e2), 0, move |s, (info2, e2), _| {
+            crate::tactic_do::do_::vc_gen::split::simp_discrs_q(s, &info2, &e2)
+                .map(|r| Value::into_obj(lean_types::Option::from_option(r)))
+                .map_err(Value::into_obj)
+        })
+        .into_obj();
     let r: lean_types::Option<SimpResult> = lean_obj::Value::from_obj(
         crate::tactic_do::do_::vc_gen::basic::lift_simp_m(v, discrs)?,
     );
@@ -526,42 +506,37 @@ pub fn on_split(
     trace(v, TRACE_VCGEN.get(), || m!("split match: ", e.clone()))?;
     basic::burn_one(v);
     let goal_expr = mgoal_to_expr(goal);
-    let (name2, mo2, alpha2) = (name.clone(), mo, alpha);
-    let on_alt = Closure::from_monadic_fn_local::<DoVCGenFamily>(4, move |v, args| {
-        let mut it = args.into_iter();
-        let alt_suff = Name::from_obj(it.next().expect("altSuff"));
-        let exp_alt_type = Expr::from_obj(it.next().expect("expAltType"));
-        let idx = Nat::from_obj(it.next().expect("idx"));
-        let alt_fvars =
-            lean_types::lean::meta::r#match::matcher_app::transform::TransformAltFVars::from_obj(
-                it.next().expect("altFVars"),
-            );
-        split_alt(
-            v,
-            &alt_suff,
-            &exp_alt_type,
-            &idx,
-            &alt_fvars,
-            &name2,
-            &mo2,
-            &alpha2,
-            &alt_ctx,
-        )
-        .map(Value::into_obj)
-        .map_err(Value::into_obj)
-    })
-    .into_obj();
-    split_with_vcgen(v, info, &goal_expr, on_alt, true)
+    let on_alt =
+        |v: &mut DoVCGenM<'_>, alt_suff: Name, exp_alt_type: Expr, idx, alt_fvars: AltFVars| {
+            let idx = Nat::small(idx);
+            split_alt(
+                v,
+                &alt_suff,
+                &exp_alt_type,
+                &idx,
+                &alt_fvars,
+                name,
+                &mo,
+                &alpha,
+                &alt_ctx,
+            )
+        };
+    split_with_vcgen(v, info, &goal_expr, &on_alt, true)
 }
 
+type AltFVars = lean_types::lean::meta::r#match::matcher_app::transform::TransformAltFVars;
+
+/// `splitWith`'s `onAlt name expAltType idx altFVars` at `VCGenM`.
+type OnAltV<'c> = dyn Fn(&mut DoVCGenM<'_>, Name, Expr, usize, AltFVars) -> MetaResult<Expr> + 'c;
+
 /// `info.splitWith resTy onAlt useSplitter` at `VCGenM` (the specialization at `genVCs.onSplit`):
-/// MetaM's, with `onAlt` (a `VCGenM` closure) run on this layer's context and state reference
-/// over each alternative's `MetaM`.
+/// MetaM's, with `onAlt` run on this layer's context and state reference over each alternative's
+/// `MetaM`.
 pub(crate) fn split_with_vcgen(
     v: &mut DoVCGenM<'_>,
     info: &lean_types::lean::elab::tactic::r#do::vc_gen::split::SplitInfo,
     res_ty: &Expr,
-    on_alt: lean_obj::Obj,
+    on_alt: &OnAltV<'_>,
     use_splitter: bool,
 ) -> MetaResult<Expr> {
     use lean_obj::monad::MonadHandle as _;
@@ -573,18 +548,7 @@ pub(crate) fn split_with_vcgen(
         res_ty,
         &|m, name, ty, idx, fvars| {
             lean_obj::monad::Layer::with_state_ref(&ctx, &st, m.reborrow(), |v| {
-                lean_obj::closure::Closure::cast_ref(&on_alt)
-                    .call(
-                        v,
-                        vec![
-                            name.into_obj(),
-                            ty.into_obj(),
-                            lean_obj::Nat::small(idx).into_obj(),
-                            fvars.into_obj(),
-                        ],
-                    )
-                    .map(Expr::from_obj)
-                    .map_err(lean_types::lean::exception::Exception::from_obj)
+                on_alt(v, name, ty, idx, fvars)
             })
         },
         use_splitter,
@@ -632,12 +596,16 @@ fn split_alt(
             ),
         );
     }
-    let (goal2, res_expr, name2) = (
-        goal.clone(),
-        res.expr().clone(),
+    let held = (
+        mgoal_with_new_prog(&goal, res.expr()),
         calls::name_append(name, alt_suff),
     );
-    let do_goal = action_k(move |v| on_wp_app(v, &mgoal_with_new_prog(&goal2, &res_expr), &name2));
+    let do_goal = Closure::monadic_over::<DoVCGenFamily, _>(held, 0, |v, (goal, name), _| {
+        on_wp_app(v, &goal, &name)
+            .map(Value::into_obj)
+            .map_err(Value::into_obj)
+    })
+    .into_obj();
     let prf = run_alt_ctx(
         v,
         alt_ctx,
@@ -757,29 +725,16 @@ pub fn on_join_point(
         )?);
     }
 
-    let (join_prf, join_goal) = forall_bounded_telescope_v(
-        v,
-        &join_ty,
-        num_join_params,
-        |v, join_params| {
-            let (hm, jp) = (hyps_mvars.clone(), join_params.clone());
-            let on_alt = Closure::from_monadic_fn_local::<DoVCGenFamily>(4, move |_, args| {
+    let (join_prf, join_goal) =
+        forall_bounded_telescope_v(v, &join_ty, num_join_params, |v, join_params| {
+            let on_alt = |_: &mut DoVCGenM<'_>, _, _, idx, fvars: AltFVars| {
                 use lean_types::lean::meta::r#match::matcher_app::transform::TransformAltFVarsApi;
-                let mut it = args.into_iter();
-                let _suff = it.next();
-                let _exp_alt_type = it.next();
-                let idx = Nat::from_obj(it.next().expect("idx"));
-                let fvars = lean_types::lean::meta::r#match::matcher_app::transform::TransformAltFVars::from_obj(
-                    it.next().expect("altFVars"),
-                );
-                let mut xs = jp.clone();
+                let mut xs = join_params.clone();
                 xs.extend(fvars.args().iter().cloned());
                 xs.extend(fvars.discr_eqs().iter().cloned());
-                let h = arg_bang(&hm, idx.to_small().unwrap_or(usize::MAX));
-                Ok(Value::into_obj(mk_app_n(h, &xs)))
-            })
-            .into_obj();
-            let phi = split_with_vcgen(v, info, &Expr::sort(Level::zero()), on_alt, false)?;
+                Ok(mk_app_n(arg_bang(&hyps_mvars, idx), &xs))
+            };
+            let phi = split_with_vcgen(v, info, &Expr::sort(Level::zero()), &on_alt, false)?;
             let h_name = calls::mk_fresh_user_name(meta(v), H.get().clone())?;
             let (ctx, h) = meta(v).with_local_decl(h_name, BinderInfo::Default, phi, |m, h| {
                 Ok((m.ctx().clone(), h))
@@ -819,8 +774,7 @@ pub fn on_join_point(
                 let join_goal = calls::mk_forall_fvars(meta(v), &xs, jg)?;
                 Ok((join_prf, join_goal))
             })
-        },
-    )?;
+        })?;
     let jp_name = calls::mk_fresh_user_name(meta(v), JOIN_PRF.get().clone())?;
     let (ctx, join_prf_fv) = meta(v).with_let_decl(
         jp_name,
@@ -1927,22 +1881,27 @@ fn run_on_vcs(
         let r = lean_obj::except::try_catch_runtime(
             term,
             |term| {
-                let k = Closure::from_monadic_fn_local::<TermFamily>(0, move |term, _| {
-                    let tac3 = tac2.clone();
-                    let x = Closure::from_monadic_fn_local::<TacticFamily>(0, move |t, _| {
-                        crate::tactic::elab::tactic::basic::eval_tactic(t, tac3.clone())
-                            .map_err(Value::into_obj)?;
-                        crate::tactic::elab::tactic::basic::prune_solved_goals(t);
-                        Ok(Obj::boxed(0))
-                    });
-                    crate::tactic::elab::tactic::basic::exports::tactic_run(
-                        term,
-                        vc2.clone(),
-                        x.into_obj(),
-                    )
-                    .map(Value::into_obj)
-                    .map_err(Value::into_obj)
-                });
+                let k = Closure::monadic_over::<TermFamily, _>(
+                    (tac2, vc2),
+                    0,
+                    move |term, (tac2, vc2), _| {
+                        let tac3 = tac2.clone();
+                        let x =
+                            Closure::monadic_over::<TacticFamily, _>(tac3, 0, move |t, tac3, _| {
+                                crate::tactic::elab::tactic::basic::eval_tactic(t, tac3.clone())
+                                    .map_err(Value::into_obj)?;
+                                crate::tactic::elab::tactic::basic::prune_solved_goals(t);
+                                Ok(Obj::boxed(0))
+                            });
+                        crate::tactic::elab::tactic::basic::exports::tactic_run(
+                            term,
+                            vc2.clone(),
+                            x.into_obj(),
+                        )
+                        .map(Value::into_obj)
+                        .map_err(Value::into_obj)
+                    },
+                );
                 let r = crate::elab::synthetic_m_vars::with_synthesize_imp(
                     term,
                     k.into_obj(),

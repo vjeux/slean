@@ -143,16 +143,18 @@ fn msg(parts: Vec<MessageData>) -> MessageData {
     it.fold(first, MessageData::compose)
 }
 
-/// `runTermElabM fun _ => body` for a Rust `body` (run synchronously).
+/// `runTermElabM fun _ => body stx`.
 fn run_term_elab_m(
     m: &mut lean_types::monad::CommandM<'_>,
-    body: impl Fn(&mut lean_types::monad::TermM<'_>) -> TermResult<()> + 'static,
+    stx: Syntax,
+    body: fn(&mut lean_types::monad::TermM<'_>, Syntax) -> TermResult<()>,
 ) -> TermResult<lean_obj::Obj> {
     use lean_obj::Value as _;
-    let f = lean_obj::closure::Closure::from_monadic_fn_local::<lean_types::monad::TermFamily>(
+    let f = lean_obj::closure::Closure::monadic_over::<lean_types::monad::TermFamily, _>(
+        stx,
         1,
-        move |m, _| {
-            body(m)
+        move |m, stx, _| {
+            body(m, stx)
                 .map(|()| lean_obj::Obj::boxed(0))
                 .map_err(|e| e.into_obj())
         },
@@ -222,9 +224,9 @@ pub fn elab_check_tactic(m: &mut lean_types::monad::CommandM<'_>, stx: Syntax) -
     if !is_of_kind(&stx, CHECK_TACTIC.get()) {
         return Err(crate::elab::exception::unsupported_syntax_exception());
     }
-    let (t, result, tac) = (arg(&stx, 1), arg(&stx, 3), arg(&stx, 5));
     crate::env::monad_env::without_modifying_env(m, move |m| {
-        run_term_elab_m(m, move |m| {
+        run_term_elab_m(m, stx, |m, stx| {
+            let (t, result, tac) = (arg(&stx, 1), arg(&stx, 3), arg(&stx, 5));
             use crate::meta::basic::MetaOps as _;
             use lean_types::ListApi as _;
             use lean_types::ProdApi as _;
@@ -335,9 +337,9 @@ pub fn elab_check_tactic_failure(
     if !is_of_kind(&stx, CHECK_TACTIC_FAILURE.get()) {
         return Err(crate::elab::exception::unsupported_syntax_exception());
     }
-    let (t, tactic) = (arg(&stx, 1), arg(&stx, 3));
     crate::env::monad_env::without_modifying_env(m, move |m| {
-        run_term_elab_m(m, move |m| {
+        run_term_elab_m(m, stx, |m, stx| {
+            let (t, tactic) = (arg(&stx, 1), arg(&stx, 3));
             use lean_types::ProdApi as _;
             use lean_types::lean::elab::term::term_elab_m::ContextApi as _;
             let val = crate::elab::term::term_elab_m::elab_term(

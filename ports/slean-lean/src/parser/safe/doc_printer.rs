@@ -822,8 +822,8 @@ pub mod document_formatter {
                 )),
             ));
             let rendered = verso_blocks_to_string(&blocks);
-            let n = blocks.len();
             let push_all = Closure::from_monadic_fn::<FormatterFamily>(0, move |m, _| {
+                let n = rendered.len();
                 for k in 0..n {
                     // `visitArgs` walks the arguments from the right, so the first block pushed
                     // is the document's last, which needs no separator after it.
@@ -839,10 +839,10 @@ pub mod document_formatter {
                 }
                 Ok(Obj::boxed(0))
             });
-            let inner = Closure::from_monadic_fn_local::<FormatterFamily>(0, move |m, _| {
-                crate::pp::entries::visit_args(m, push_all.clone().into_obj())
-                    .map_err(|e| e.into_obj())
-            });
+            let inner =
+                Closure::monadic_over::<FormatterFamily, _>(push_all, 0, |m, push_all, _| {
+                    crate::pp::entries::visit_args(m, push_all.into_obj()).map_err(|e| e.into_obj())
+                });
             crate::pp::entries::visit_args(m, inner.into_obj()).map_err(|e| e.into_obj())
         });
         crate::pp::entries::concat(m, body.into_obj())

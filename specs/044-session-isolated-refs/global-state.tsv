@@ -119,7 +119,6 @@ lean-obj	containers::on_compiled_task_read	READ	once	immutable	registered once, 
 lean-obj	builtin::find_key	INDEX	once	immutable	the builtin entries' sorted keys, built once from the binary: the same whatever ran before
 lean-obj	closure	SPARE	thread-local	thread	a consumed EST.Out cell this thread's next encoded result reuses (spec 023 FR20): no value, only its memory
 lean-obj	closure::class	CLASS	once	immutable	an external class, registered once: the same descriptor whatever ran before
-lean-obj	closure::local_class	CLASS	once	immutable	an external class, registered once: the same descriptor whatever ran before
 lean-obj	closure::unboxed_trampolines	T	once	immutable	the binary's trampolines' addresses, read once: the same whatever ran before
 lean-obj	containers::LArray::fill	ONE_AT_A_TIME	lock	immutable	guards nothing kept: one array is filled at a time (spec 017 FR72)
 lean-obj	containers::text_of	TEXTS	lock	process	the texts that strings whose bytes are no text are read as, by their bytes (spec 010 FR84): the same for whoever reads one, and few: only `unsafe` code, C code and a false axiom make such a string

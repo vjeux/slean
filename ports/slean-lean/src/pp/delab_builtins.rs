@@ -663,26 +663,30 @@ pub fn app_field_notation_candidate_q(
 /// `withOverApp arity x`: `x` for exactly `arity` arguments; further arguments go through the
 /// application delaborator with `x` as the head.
 pub fn with_over_app(m: &mut DelabM<'_>, arity: usize, x: Obj) -> Result<TSyntax, Exception> {
+    with_over_app_fn(m, arity, |m| {
+        lean_obj::closure::Closure::from_obj(x.clone())
+            .into_call(m, Vec::new())
+            .map(TSyntax::from_obj)
+            .map_err(Exception::from_obj)
+    })
+}
+
+/// `withOverApp arity x` for a Rust delaborator `x`.
+pub fn with_over_app_fn(m: &mut DelabM<'_>, arity: usize, x: impl Fn(&mut DelabM<'_>) -> RS) -> RS {
     let n = crate::data::vocab::expr::get_app_num_args(&get_expr(m))
         .to_small()
         .unwrap_or(usize::MAX);
     if n < arity {
         return failure(m);
     }
-    let run = |m: &mut DelabM<'_>, d: &Obj| {
-        lean_obj::closure::Closure::from_obj(d.clone())
-            .into_call(m, Vec::new())
-            .map(TSyntax::from_obj)
-            .map_err(Exception::from_obj)
-    };
     if n == arity {
-        return run(m, &x);
+        return x(m);
     }
-    let mut head = move |m: &mut DelabM<'_>, insert_explicit: bool| -> RS {
+    let mut head = |m: &mut DelabM<'_>, insert_explicit: bool| -> RS {
         if insert_explicit {
             return failure(m);
         }
-        let stx = run(m, &x)?;
+        let stx = x(m)?;
         crate::pp::delab_basic::annotate_term_info_unless_annotated(m, stx)
     };
     delab_app_core(m, n - arity, &mut head, false)
@@ -840,30 +844,6 @@ fn opt(
 ) -> Result<bool, Exception> {
     let opts = crate::pp::delab_basic::get_options_at_curr_pos(m)?;
     Ok(f(&opts))
-}
-
-/// `withOverApp arity x` for a Rust delaborator `x`.
-pub fn with_over_app_fn(
-    m: &mut DelabM<'_>,
-    arity: usize,
-    x: impl Fn(&mut DelabM<'_>) -> RS + 'static,
-) -> RS {
-    let n = crate::data::vocab::expr::get_app_num_args(&get_expr(m))
-        .to_small()
-        .unwrap_or(usize::MAX);
-    if n < arity {
-        return failure(m);
-    }
-    if n == arity {
-        return x(m);
-    }
-    // `x` is a Rust closure that may hold Lean values; withOverApp applies `c` synchronously on
-    // this thread, so a thread-local closure (spec 003 FR13).
-    let c = lean_obj::closure::Closure::from_monadic_fn_local::<lean_types::monad::DelabFamily>(
-        0,
-        move |m, _| x(m).map(|s| s.into_obj()).map_err(|e| e.into_obj()),
-    );
-    with_over_app(m, arity, c.into_obj())
 }
 
 /// `(($stx : $ty))` with `ty` the delaborated first argument, when `showType`.
@@ -4146,10 +4126,6 @@ fn with_new_mctx_depth<T>(
     r
 }
 
-fn field_value(values: &[(Name, Expr)], n: &Name) -> Option<Expr> {
-    values.iter().find(|(k, _)| k == n).map(|(_, v)| v.clone())
-}
-
 fn insert_field_value(values: &mut Vec<(Name, Expr)>, n: Name, v: Expr) {
     match values.iter_mut().find(|(k, _)| *k == n) {
         Some(slot) => slot.1 = v,
@@ -4252,18 +4228,18 @@ fn collect_struct_fields(
                 field_name.clone(),
             );
             if let Some(def_fn) = def_fn.get() {
-                let values = fv.clone();
-                // `values` holds Lean values; the default-value function applies `lookup`
-                // synchronously on this thread, so a thread-local closure (spec 003 FR13).
-                let lookup = lean_obj::closure::Closure::from_monadic_fn_local::<
+                // (`&values[n]?`)
+                let values = fv.iter();
+                let values = values.map(|(n, v)| lean_types::Prod::new(n.clone(), v.clone()));
+                let values = lean_obj::LArray::from_vec(values.collect());
+                let lookup = lean_obj::closure::Closure::monadic_over::<
                     lean_types::monad::DelabFamily,
-                >(1, move |_m, args| {
+                    _,
+                >(values, 1, |_, values, args| {
                     let n = Name::from_obj(args[0].clone());
-                    let v = match field_value(&values, &n) {
-                        Some(v) => lean_types::Option::some(v),
-                        None => lean_types::Option::none(),
-                    };
-                    Ok(v.into_obj())
+                    let v = values.iter().find(|p| *p.fst() == n);
+                    let v = v.map(|p| p.snd().clone());
+                    Ok(lean_types::Option::from_option(v).into_obj())
                 });
                 let r = with_new_mctx_depth(m, |m| {
                     instantiate_struct_default_value_fn_q(

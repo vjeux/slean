@@ -1260,11 +1260,15 @@ pub mod instance_entries {
                 .cloned()
             {
                 let (go2, content2) = (go.clone(), content.clone());
-                let fallback = Closure::from_monadic_fn_local::<MarkdownFamily>(0, move |m, _| {
-                    map_go(m, &go2, &content2)
-                        .map(|ls| super::entries::join_inlines(&ls).into_obj())
-                        .map_err(Exception::into_obj)
-                });
+                let fallback = Closure::monadic_over::<MarkdownFamily, _>(
+                    (go2, content2),
+                    0,
+                    move |m, (go2, content2), _| {
+                        map_go(m, &go2, &content2)
+                            .map(|ls| super::entries::join_inlines(&ls).into_obj())
+                            .map_err(Exception::into_obj)
+                    },
+                );
                 let act = Closure::from_obj(r).into_apply3(go, val, content.into_obj());
                 return with_renderer_fallback(m, fallback.into_obj(), act).map(Value::into_obj);
             }
@@ -1302,11 +1306,15 @@ pub mod instance_entries {
                 .cloned()
             {
                 let (go2, content2) = (go_b.clone(), content.clone());
-                let fallback = Closure::from_monadic_fn_local::<MarkdownFamily>(0, move |m, _| {
-                    map_go(m, &go2, &content2)
-                        .map(|ls| super::entries::join_blocks(&ls).into_obj())
-                        .map_err(Exception::into_obj)
-                });
+                let fallback = Closure::monadic_over::<MarkdownFamily, _>(
+                    (go2, content2),
+                    0,
+                    move |m, (go2, content2), _| {
+                        map_go(m, &go2, &content2)
+                            .map(|ls| super::entries::join_blocks(&ls).into_obj())
+                            .map_err(Exception::into_obj)
+                    },
+                );
                 let act = Closure::from_obj(r).into_apply4(go_i, go_b, val, content.into_obj());
                 return with_renderer_fallback(m, fallback.into_obj(), act).map(Value::into_obj);
             }

@@ -260,11 +260,12 @@ fn run_check(
     kind: &'static str,
     goals: List<MVarId>,
 ) -> R<Option<MessageData>> {
-    let x = Closure::from_monadic_fn_local::<lean_types::monad::MetaFamily>(0, move |m, _| {
-        check_goals(m, kind, &goals)
-            .map(|r| lean_types::Option::from_option(r).into_obj())
-            .map_err(Value::into_obj)
-    });
+    let x =
+        Closure::monadic_over::<lean_types::monad::MetaFamily, _>(goals, 0, move |m, goals, _| {
+            check_goals(m, kind, &goals)
+                .map(|r| lean_types::Option::from_option(r).into_obj())
+                .map_err(Value::into_obj)
+        });
     let r = crate::elab::info_tree::main::context_info_run_meta_m(
         ctx,
         crate::core::rt::imports::local_context_empty(),
