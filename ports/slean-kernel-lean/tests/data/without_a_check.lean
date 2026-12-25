@@ -107,22 +107,22 @@ theorem boom : False := on
 -- ends: (kernel) 'on' was added without a check, and the kernel refuses it: declaration type mismatch, 'on' has type
 
 -- case: what Lean realizes
-/-! Lean adds what it realizes without a check, and has it checked when it carries it over. Here it would carry nothing over: from v4.35.0 on
-the constant is there all the same, and before that Lean says that it isn't, so none gets in. -/
+/-! Lean adds what it realizes without a check, and has it checked when it carries it over. Here it carries nothing over. (Before v4.35.0 it
+says that the constant isn't there, and nobody finds it by its name; it's in the kernel's environment all the same.) -/
 def one : Nat := 1
 run_meta do
   let here ← IO.mkRef (none : Option Environment)
-  realizeConst ``one `made do
-    prove `made (mkConst ``False) (mkConst ``trivial)
-    let env := .ofKernelEnv (← getEnv).toKernelEnv
-    here.set (some env)
-    setEnv env
+  try
+    realizeConst ``one `made do
+      prove `made (mkConst ``False) (mkConst ``trivial)
+      let env := .ofKernelEnv (← getEnv).toKernelEnv
+      here.set (some env)
+      setEnv env
+  catch e => logInfo e.toMessageData
   let some env ← here.get | throwError "nothing made"
   setEnv env
-theorem on : False := made
-#print axioms on
--- says: 'on' depends on axioms: [sorryAx]
--- ends: Lean.Meta.realizeConst: made was not added to the environment
+-- says: Lean.Meta.realizeConst: made was not added to the environment
+-- ends: (kernel) 'made' was added without a check, and the kernel refuses it: declaration type mismatch, 'made' has type
 
 -- case: an inductive type in parts
 /-! A constant without constructors, of whose type nobody asked whether it has a proof. -/
