@@ -2352,7 +2352,10 @@ impl Jit {
     /// own (spec 046 FR13). `d` as it is where the comparison of the two refuses it (spec 048 FR9).
     fn fewer_counts(&self, d: &Judged, persistent: &dyn Fn(&Name) -> bool) -> Option<Judged> {
         let new = crate::opt::rc_opt::optimize_rc(d.decl(), &|f| c_fn(&*self.env, f));
-        let new = Arc::new(crate::conv::persistent::drop_rc(&new, persistent).unwrap_or(new));
+        let new = crate::conv::persistent::drop_rc(&new, persistent).unwrap_or(new);
+        // spec 046 FR16: what a `case` has found out isn't made as a number (frontend's pass, which the comparison judges with the counts)
+        let gives_a_bit = |f: &Name| c_fn(&*self.env, f).is_some_and(ops::gives_a_bit);
+        let new = Arc::new(crate::opt::known::known(&new, &gives_a_bit).unwrap_or(new));
         if new == *d.decl() {
             return None;
         }

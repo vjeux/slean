@@ -60,6 +60,19 @@ pub(crate) fn has_machine_code(f: CFn) -> bool {
     code(f).is_some()
 }
 
+/// spec 046 FR16: whether the machine code for `f` leaves 0 or 1 and nothing else: what one comparison's instruction gives, or the
+/// runtime's own function where the operands aren't small (as `Facts::bools` says).
+pub(crate) fn gives_a_bit(f: CFn) -> bool {
+    match f {
+        CFn::Word(_, op) => matches!(op, WordOp::DecEq | WordOp::DecLt | WordOp::DecLe),
+        CFn::Float(_, op) => matches!(op, FloatOp::Beq | FloatOp::DecLt | FloatOp::DecLe),
+        CFn::Nat(op) => matches!(op, NatOp::DecEq | NatOp::DecLt | NatOp::DecLe),
+        CFn::Int(op) => matches!(op, IntOp::DecEq | IntOp::DecLt | IntOp::DecLe),
+        CFn::String(op) => op == StringOp::DecEq,
+        CFn::Convert(..) | CFn::Math(..) | CFn::Array(_) | CFn::Scalars(_) => false,
+    }
+}
+
 /// The comparison `op` of two natural numbers: of their boxes, where both are small, and the C function for the rest.
 pub(super) fn nat_comparison(op: NatOp) -> (IntCC, &'static str) {
     match op {
