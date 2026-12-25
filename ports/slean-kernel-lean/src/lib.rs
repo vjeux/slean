@@ -17,6 +17,7 @@ pub mod exception;
 /// An export file's constants as Lean's objects (`lake check`'s and `lake comparator`'s).
 pub mod exported_env;
 pub mod ffi;
+pub mod headers;
 pub mod interrupt;
 pub mod local_ctx;
 pub mod name;

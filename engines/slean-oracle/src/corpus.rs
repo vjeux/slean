@@ -2070,11 +2070,13 @@ fn check_script(
                     (Some(a), Some(b)) if a != b => format!(
                         "output differs from the reference's (- reference, + slean):\n{diff}"
                     ),
-                    _ => format!(
-                        "the test fails ({}): {}",
-                        s.exit,
-                        slean::truncate(s.log.trim(), 1500)
-                    ),
+                    _ => {
+                        // (Lake's command lines are most of a build's log and say nothing of what failed)
+                        let said = s.log.lines().filter(|l| !l.starts_with("trace: .> "));
+                        let said = said.collect::<Vec<_>>().join("\n");
+                        let said = slean::truncate(said.trim(), 2000);
+                        format!("the test fails ({}): {said}", s.exit)
+                    }
                 };
                 Status::Fail
             }
