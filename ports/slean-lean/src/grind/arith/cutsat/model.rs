@@ -327,7 +327,7 @@ fn get_cutsat_assignment_q(goal: &Goal, node: &ENode) -> Result<LOption<Rat>, Io
     use lean_types::lean::meta::tactic::grind::types::{
         GoalApi, GoalStateApi, SolverExtension, SolverExtensionApi,
     };
-    use slean_rt::containers::{PersistentArrayExt, PersistentHashMapExt};
+    use slean_rt::containers::PersistentHashMapExt;
     if !node.self_().ptr_eq(node.root()) {
         crate::grind::handles::report_panic(
             "PANIC at _private.Lean.Meta.Tactic.Grind.Arith.Cutsat.Model.0.Lean.Meta.Grind.Arith.Cutsat.getCutsatAssignment? Lean.Meta.Tactic.Grind.Arith.Cutsat.Model:21:2: assertion violation: isSameExpr node.self node.root\n  ",
@@ -362,10 +362,9 @@ fn get_cutsat_assignment_q(goal: &Goal, node: &ENode) -> Result<LOption<Rat>, Io
         return Ok(LOption::none());
     };
     let a = crate::grind::arith::cutsat::util::assignment(&s);
-    match x.to_small().and_then(|i| a.get(i).cloned()) {
-        Some(v) => Ok(LOption::some(v)),
-        None => Ok(LOption::none()),
-    }
+    let default = <Rat as crate::grind::arith::cutsat::util::Element>::default_element;
+    let v = crate::data::data::persistent_array::get_elem_q(a, &x, default);
+    Ok(LOption::from_option(v))
 }
 
 /// `default : IO.Error`

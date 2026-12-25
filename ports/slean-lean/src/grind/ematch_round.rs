@@ -119,16 +119,15 @@ fn ematch_core_body(g: &mut GoalM<'_>, extra: &LArray<EMatchTheorem>) -> Res<Ins
     // The E-matching state taken out of the goal state and its theorem array out of it, so the
     // pushes update the array in place.
     crate::grind::goal_types::modify_ematch(g, |em| {
-        let mut thms = pa(em.thms()).clone();
+        let thms = pa(em.thms()).clone();
         let em = em.with_thms(Obj::boxed(0));
-        let news = pa(em.new_thms());
-        for i in 0..PersistentArrayExt::size(news) {
-            if let Some(t) = news.get(i) {
-                if *t.num_params() > Nat::small(0) {
-                    thms = thms.push(t.clone());
-                }
+        let thms = pa(em.new_thms()).foldl(thms, |thms, t| {
+            if *t.num_params() > Nat::small(0) {
+                thms.push(t.clone())
+            } else {
+                thms
             }
-        }
+        });
         let gmt = em.gmt().add(&Nat::small(1));
         let num = em.num().add(&Nat::small(1));
         em.with_thms(thms.into_obj())

@@ -15,14 +15,12 @@ use crate::grind::meta_calls::mk_eq;
 use crate::grind::meta_calls::{infer_type, is_def_eq};
 use lean_obj::{Nat, Value};
 use lean_types::init::meta_types::TransparencyMode;
-use lean_types::lean::data::persistent_array::PersistentArray;
 use lean_types::lean::expr::{Expr, ExprView};
 use lean_types::lean::meta::tactic::grind::types::{
     ENode, Goal, GoalState, GoalStateApi, ParentSet, SplitInfo, SplitInfoView,
 };
 use slean_meta_arena::grind::NodeId;
 use slean_meta_arena::grind::egraph::node_flag;
-use slean_rt::containers::PersistentArrayExt;
 
 use lean_types::lean::meta::tactic::grind::types::{NewFact, NewFactApi as _};
 
@@ -438,6 +436,14 @@ pub fn get_root_enode(g: &mut GoalM<'_>, e: &Expr) -> Res<ENode> {
     get_node(g, e, root_enode)
 }
 
+/// `(← getRootENode e).ctor`.
+pub fn root_is_ctor(g: &mut GoalM<'_>, e: &Expr) -> Res<bool> {
+    get_node(g, e, |eg, id| {
+        let root = eg.core.root_of(id);
+        eg.core.node(root).has_flag(node_flag::CTOR)
+    })
+}
+
 /// `getRootENode? e`.
 pub fn get_root_enode_q(g: &mut GoalM<'_>, e: &Expr) -> Res<LOption<ENode>> {
     Ok(LOption::from_option(find_node(g, e, root_enode)))
@@ -725,12 +731,9 @@ pub fn mark_as_inconsistent(g: &mut GoalM<'_>) -> Res<()> {
     Ok(())
 }
 
-/// `getExprs`.
-pub fn get_exprs(g: &mut GoalM<'_>) -> Res<PersistentArray<Expr>> {
-    Ok(with_goal_egraph_ref(g, |eg| {
-        let exprs = eg.terms();
-        exprs.fold(PersistentArray::empty(), |a, e| a.push(e.clone()))
-    }))
+/// `getExprs`, for a `for`.
+pub fn get_exprs(g: &mut GoalM<'_>) -> Vec<Expr> {
+    g.with_state(|goal| crate::grind::egraph_store::goal_exprs(goal))
 }
 
 #[allow(dead_code)]

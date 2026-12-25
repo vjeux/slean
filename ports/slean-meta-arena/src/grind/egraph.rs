@@ -210,6 +210,12 @@ impl EGraphCore {
         nodes.filter(|(_, n)| n.flags & NOT == 0).map(|(id, _)| id)
     }
 
+    /// Those of them that the Lean field doesn't have yet.
+    pub fn listed_since_filled(&self) -> impl Iterator<Item = NodeId> {
+        let known = self.log.as_ref().map_or(0, |log| log.known);
+        self.listed().skip_while(move |id| (id.0 as usize) < known)
+    }
+
     /// Whether no E-nodes have been internalized yet.
     #[inline(always)]
     pub fn is_empty(&self) -> bool {

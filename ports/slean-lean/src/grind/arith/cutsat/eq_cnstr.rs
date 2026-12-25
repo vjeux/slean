@@ -249,14 +249,13 @@ fn diseq_find_le(g: &mut GoalM<'_>, c: &DiseqCnstr) -> Res<bool> {
     Ok(false)
 }
 
-/// `a.modify x (·.push c)` / `a.set x v` of an array of arrays.
+/// `a.modify x (·.push c)` of an array of arrays.
 fn push_at<T: Value>(
     a: PersistentArray<PersistentArray<T>>,
     x: &Nat,
     c: T,
 ) -> PersistentArray<PersistentArray<T>> {
-    let cs = at(&a, idx(x)).push(c);
-    crate::data::data::persistent_array::set(a, x, cs)
+    crate::data::data::persistent_array::modify(a, x, |cs| cs.push(c))
 }
 
 /// `DiseqCnstr.assert c`.

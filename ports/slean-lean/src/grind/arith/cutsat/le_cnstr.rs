@@ -153,8 +153,7 @@ fn modify_at<T: Value>(
     x: &Nat,
     f: impl FnOnce(PersistentArray<T>) -> PersistentArray<T>,
 ) -> PersistentArray<PersistentArray<T>> {
-    let cs = at(&a, idx(x));
-    crate::data::data::persistent_array::set(a, x, f(cs))
+    crate::data::data::persistent_array::modify(a, x, f)
 }
 
 /// `LeCnstr.erase c`: `c` removed from its variable's bounds.

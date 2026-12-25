@@ -78,6 +78,11 @@ impl Element for Expr {
         crate::data::vocab::expr_consts::inst_inhabited_expr()
     }
 }
+impl Element for Rat {
+    fn default_element() -> Self {
+        rat_of_int(&Int::from_i64(0))
+    }
+}
 impl<T: Value> Element for LOption<T> {
     fn default_element() -> Self {
         LOption::none()
@@ -431,11 +436,11 @@ pub fn add_occ(g: &mut GoalM<'_>, x: Nat, y: Nat) -> Res<()> {
     if get_occurs_of(g, &x)?.contains(nat_cmp, &y) {
         return Ok(());
     }
-    let i = idx(&x);
     modify(g, |s| {
         let occs = PersistentArray::<VarSet>::from_obj(s.occurs().clone());
-        let ys = at(&occs, i).insert(nat_cmp, y);
-        s.with_occurs(crate::data::data::persistent_array::set(occs, &x, ys).into_obj())
+        let occs =
+            crate::data::data::persistent_array::modify(occs, &x, |ys| ys.insert(nat_cmp, y));
+        s.with_occurs(occs.into_obj())
     });
     Ok(())
 }
@@ -475,7 +480,8 @@ pub fn eval(a: &PersistentArray<Rat>, p: &Poly) -> Option<Rat> {
         match p.view() {
             PolyView::Num { k } => return Some(rat::add(v, rat_of_int(k))),
             PolyView::Add { k, v: x, p: rest } => {
-                let ax = a.get(idx(x))?.clone();
+                let ax =
+                    crate::data::data::persistent_array::get_elem_q(a, x, Rat::default_element)?;
                 v = rat::add(v, rat::mul(&rat_of_int(k), ax));
                 p = rest;
             }
@@ -721,8 +727,9 @@ pub fn poly_is_nonlinear(g: &mut GoalM<'_>, p: &Poly) -> Res<bool> {
         let PolyView::Add { v, p: rest, .. } = p.view() else {
             return Ok(false);
         };
-        let x = get_var(g, v)?;
-        if is_app_of_name(&x, NL_HMUL.get()) || is_app_of_name(&x, NL_HPOW.get()) {
+        // (Lean looks it up twice, and a variable that isn't there is reported each time)
+        let (x, again) = (get_var(g, v)?, get_var(g, v)?);
+        if is_app_of_name(&x, NL_HMUL.get()) || is_app_of_name(&again, NL_HPOW.get()) {
             return Ok(true);
         }
         p = rest.clone();
