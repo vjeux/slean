@@ -166,19 +166,14 @@ fn dsimproc_core<C: SimpHost>(
     use super::DStep;
     let mut found = false;
     for c in cands {
-        if c.erased || !c.dsimproc {
+        if c.erased {
             continue;
         }
-        let mut f = e;
-        let mut extra = Vec::with_capacity(c.extra as usize);
-        for _ in 0..c.extra {
-            let ExprView::App(g, a) = chk.st.expr_view(f) else {
-                return decline("simp: a dsimproc's extra arguments");
-            };
-            extra.push(a);
-            f = g;
+        // (Lean's code takes them off before it looks whether this is a `Simproc`, which isn't run here.)
+        let (f, extra) = without_extra_args(chk, c, e);
+        if !c.dsimproc {
+            continue;
         }
-        extra.reverse();
         let of = |chk: &mut Checker<'_, C>, r: Res| -> R<ExprId> {
             if r.proof.is_some() {
                 return decline("simp: a dsimproc with a proof");
@@ -270,16 +265,7 @@ fn simproc_try<C: SimpHost>(
     c: &SimprocCand,
     e: ExprId,
 ) -> R<Step> {
-    let mut extra = Vec::new();
-    let mut f = e;
-    for _ in 0..c.extra {
-        let ExprView::App(g, a) = chk.st.expr_view(f) else {
-            return decline("simp: a simproc's extra arguments");
-        };
-        extra.push(a);
-        f = g;
-    }
-    extra.reverse();
+    let (f, extra) = without_extra_args(chk, c, e);
     // (also without any: the result that `Result.addExtraArgs` makes is kept, whatever the simproc said of its own)
     Ok(match run(chk, s, c, f, false)? {
         Step::Visit(r) => Step::Visit(add_extra_args(chk, r, &extra)?),
@@ -287,6 +273,23 @@ fn simproc_try<C: SimpHost>(
         Step::Continue(None) => Step::Continue(None),
         Step::Continue(Some(r)) => Step::Continue(Some(add_extra_args(chk, r, &extra)?)),
     })
+}
+
+/// `e` without the arguments that the term which `c` was found for has past the simproc's pattern, and these. `e` can have fewer: it can be
+/// what a simproc before `c` made of that term (up to 4.34.1). Lean reports that `e` is no application, and goes on with its default term.
+fn without_extra_args<C: SimpHost>(
+    chk: &mut Checker<'_, C>,
+    c: &SimprocCand,
+    e: ExprId,
+) -> (ExprId, Vec<ExprId>) {
+    let mut f = e;
+    let mut extra = Vec::with_capacity(c.extra as usize);
+    for _ in 0..c.extra {
+        extra.push(super::app_arg(chk, f));
+        f = super::app_fn(chk, f);
+    }
+    extra.reverse();
+    (f, extra)
 }
 
 /// A `DSimproc`'s `.done eNew` as a step (`DStep.toStep`): no proof.
