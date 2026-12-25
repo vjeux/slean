@@ -1540,6 +1540,18 @@ impl MCtx {
         self.created.iter().map(|&i| &self.mvars[i as usize])
     }
 
+    /// Whether the engine made the metavariable `m` and has it still: a `withNewMCtxDepth` that ends takes its own along.
+    pub fn is_made(&self, m: ExprId) -> bool {
+        let made = |&i: &usize| self.created.binary_search(&(i as u32)).is_ok();
+        self.by_term.get(&m).is_some_and(made)
+    }
+
+    /// The same of a universe metavariable.
+    pub fn is_level_made(&self, l: LevelId) -> bool {
+        let made = |&i: &usize| self.created_levels.binary_search(&(i as u32)).is_ok();
+        self.by_level.get(&l).is_some_and(made)
+    }
+
     /// Every expression metavariable created on this `MCtx` (append-only).
     pub fn created_mvar_indices(&self) -> &[Made] {
         &self.created_indices
