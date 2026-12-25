@@ -20,7 +20,8 @@ pub const USAGE: &str = "  release elsewhere c-libraries --out DIR [--ref BRANCH
       `release pack-training` wrote into DIR; they lie in DIR/counts afterwards, for `release profile`. verify: `release
       verify` of each platform's archive in DIR (`release build --platform P --out DIR`), and on Windows `release user-check`: the
       verdicts lie beside the archives afterwards, as `release publish` wants them. The files that a machine needs go there in a
-      draft release, which is deleted when all was right; called again, it uploads only what isn't there.
+      draft release, which is deleted when all was right; called again, it uploads only what isn't there. What was right is
+      fetched also when another platform wasn't: then `--platforms` names that one the next time.
 ";
 
 /// The workflow's file.
@@ -76,6 +77,20 @@ impl What {
             }
         }
         all
+    }
+
+    /// The jobs of a run for `platforms` that make something, as GitHub names them, each with the artifact that has it.
+    fn asked(self, platforms: &[Platform]) -> Vec<(String, String)> {
+        let of = |p: &Platform| {
+            (
+                format!("{} ({})", self.name(), p.informal()),
+                self.artifact(*p),
+            )
+        };
+        match self {
+            What::CLibraries => vec![(self.name().into(), self.name().into())],
+            _ => platforms.iter().map(of).collect(),
+        }
     }
 
     /// The artifact of the run that has what it made for `platform`.
@@ -161,13 +176,18 @@ pub fn run(args: &Args) -> Result<(), String> {
     gh(&argv.iter().map(String::as_str).collect::<Vec<_>>())?;
     let (run, url) = started_run(repo, &format!("{} {files}", what.name()), &started)?;
     println!("release elsewhere: {url}");
-    ended_well(repo, run, &url)?;
-    let of: Vec<String> = match what {
-        What::CLibraries => vec!["c-libraries".into()],
-        _ => platforms.iter().map(|p| what.artifact(*p)).collect(),
-    };
-    for artifact in of {
-        bring(repo, run, &artifact, &dir)?;
+    let all = ended(repo, run)?;
+    // (what was right is worth its time: the check of one platform's archive says nothing of another's)
+    let (right, wrong) = what_was_right(&all, &what.asked(&platforms));
+    for artifact in &right {
+        bring(repo, run, artifact, &dir)?;
+    }
+    if !wrong.is_empty() {
+        let brought = match right[..] {
+            [] => String::new(),
+            _ => format!("; {} brought {}", dir.display(), right.join(", ")),
+        };
+        return Err(format!("{url}: not right: {}{brought}", wrong.join(", ")));
     }
     if !files.is_empty() {
         gh(&["release", "delete", &files, "--repo", repo, "--yes"])?;
@@ -262,8 +282,31 @@ fn newest_run(runs: &str, name: &str, since: &str) -> Result<Option<(u64, String
     }))
 }
 
-/// Says how the jobs of `run` go until all have ended, and which weren't right.
-fn ended_well(repo: &str, run: u64, url: &str) -> Result<(), String> {
+/// Of the jobs `asked` for, each with its artifact, the artifacts of those that were right, and the jobs that weren't; `all`: how each job
+/// of the run ended. A job that is wrong may have left its artifact: `release verify` was right, and what came after it wasn't.
+fn what_was_right(
+    all: &[(String, String)],
+    asked: &[(String, String)],
+) -> (Vec<String>, Vec<String>) {
+    let is = |name: &str| all.iter().find(|(n, _)| n == name).map(|(_, how)| &**how);
+    let (right, wrong): (Vec<_>, Vec<_>) =
+        (asked.iter()).partition(|(job, _)| is(job) == Some("success"));
+    let mut names: Vec<String> = Vec::new();
+    // (what they needed first: a job that never ran is wrong by another)
+    let others = all.iter().map(|(name, _)| name).filter(|name| {
+        !asked.iter().any(|(job, _)| job == *name)
+            && !matches!(is(name), Some("success" | "skipped"))
+    });
+    names.extend(others.cloned());
+    names.extend(wrong.iter().map(|(job, _)| match is(job) {
+        Some("skipped") | None => format!("{job} (it didn't run)"),
+        _ => job.clone(),
+    }));
+    (right.into_iter().map(|(_, a)| a.clone()).collect(), names)
+}
+
+/// Says how the jobs of `run` go until all have ended: each one's name and how it ended.
+fn ended(repo: &str, run: u64) -> Result<Vec<(String, String)>, String> {
     let mut said: BTreeMap<String, String> = BTreeMap::new();
     loop {
         let all = jobs(repo, run)?;
@@ -291,12 +334,7 @@ fn ended_well(repo: &str, run: u64, url: &str) -> Result<(), String> {
             ".status",
         ])?;
         if whole.trim() == "completed" && all.iter().all(ended) {
-            let wrong = all.iter().filter(|j| j.2 != "success" && j.2 != "skipped");
-            let wrong: Vec<&str> = wrong.map(|j| j.0.as_str()).collect();
-            return match wrong[..] {
-                [] => Ok(()),
-                _ => Err(format!("{url}: not right: {}", wrong.join(", "))),
-            };
+            return Ok(all.into_iter().map(|(name, _, how)| (name, how)).collect());
         }
         std::thread::sleep(Duration::from_secs(20));
     }
@@ -405,6 +443,67 @@ mod tests {
         }
         let call = dispatch("a/b", "main", What::CLibraries, "", &[]).join(" ");
         assert!(call.ends_with("--ref main -f what=c-libraries"), "{call}");
+    }
+
+    /// spec 035 FR42: of a run in which one platform's archive is wrong, the others' verdicts are brought, and it isn't right; a verdict
+    /// isn't that its job left before a later step was wrong; and the jobs have the names that GitHub gives them.
+    #[test]
+    fn what_was_right_is_brought_from_a_run_that_wasnt() {
+        let all = |of: &[(&str, &str)]| -> Vec<(String, String)> {
+            of.iter()
+                .map(|(a, b)| (a.to_string(), b.to_string()))
+                .collect()
+        };
+        let two = [Platform::Windows, Platform::LinuxAarch64];
+        let asked = What::Verify.asked(&two);
+        let files = [
+            ("files (windows)", "success"),
+            ("files (linux_aarch64)", "success"),
+        ];
+        let ended = |windows: &'static str, arm: &'static str| {
+            let its = [
+                ("train", "skipped"),
+                ("c-libraries", "skipped"),
+                files[0],
+                files[1],
+            ];
+            let its = [
+                &its[..],
+                &[
+                    ("verify (windows)", windows),
+                    ("verify (linux_aarch64)", arm),
+                ],
+            ];
+            what_was_right(&all(&its.concat()), &asked)
+        };
+        let both = ["verified-windows", "verified-linux_aarch64"].map(String::from);
+        assert_eq!(ended("success", "success"), (both.to_vec(), vec![]));
+        let (right, wrong) = ended("failure", "success");
+        assert_eq!(
+            (&right[..], &wrong[..]),
+            (&both[1..], &["verify (windows)".to_string()][..])
+        );
+        assert_eq!(ended("failure", "cancelled").0, Vec::<String>::new());
+        // the files didn't get there, so that nothing was checked
+        let none = all(&[("files (windows)", "failure"), ("verify", "skipped")]);
+        let (right, wrong) = what_was_right(&none, &What::Verify.asked(&two[..1]));
+        assert!(right.is_empty(), "{right:?}");
+        assert_eq!(
+            wrong,
+            ["files (windows)", "verify (windows) (it didn't run)"]
+        );
+
+        let yml = include_str!("../../.github/workflows/release-check.yml");
+        for what in What::ALL {
+            let job = format!("\n  {}:\n", what.name());
+            let its = yml.split(&job).nth(1).expect(what.name());
+            let its = its.split("\n    steps:\n").next().unwrap();
+            assert!(!its.contains("\n    name:"), "{job}");
+            assert_eq!(
+                its.contains("\n        platform: "),
+                what != What::CLibraries
+            );
+        }
     }
 
     /// spec 035 FR42: what a run brings takes the place of what an earlier one brought.

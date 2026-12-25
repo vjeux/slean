@@ -4625,7 +4625,6 @@ mod tests {
             "every-platform",
             "gate",
             "publish",
-            "ship",
             "train",
             "verify",
         ] {
