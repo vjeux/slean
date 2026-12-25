@@ -64,6 +64,16 @@ fn goals(gs: &List<MVarId>) -> Vec<MVarId> {
     gs.iter().cloned().collect()
 }
 
+/// `panic! "expected at most one subgoal"`, the action itself.
+fn more_than_one(m: &mut MetaM<'_>, line: usize, col: usize) -> MetaResult<Option<MVarId>> {
+    let (decl, module) = (
+        "Lean.MVarId.falseOrByContra",
+        "Lean.Elab.Tactic.FalseOrByContra",
+    );
+    let msg = "expected at most one sugoal";
+    crate::meta::imports::panic_meta(m, decl, module, line, col, msg)
+}
+
 /// `g.falseOrByContra useClassical`: the goal turned into `False`, introducing a negated or
 /// universally quantified target and, for a proposition, proving it by contradiction.
 pub fn false_or_by_contra(
@@ -113,10 +123,7 @@ pub fn false_or_by_contra(
     match gs.as_ref().map(goals) {
         Some(v) if v.is_empty() => Ok(None),
         Some(v) if v.len() == 1 => Ok(Some(intro1(m, &v[0])?.1)),
-        Some(_) => {
-            calls::lean_panic("expected at most one sugoal");
-            Ok(None)
-        }
+        Some(_) => more_than_one(m, 61, 16),
         None => {
             let gs = goals(&apply_const(
                 m,
@@ -127,10 +134,7 @@ pub fn false_or_by_contra(
             match gs.len() {
                 0 => Ok(None),
                 1 => Ok(Some(gs[0].clone())),
-                _ => {
-                    calls::lean_panic("expected at most one sugoal");
-                    Ok(None)
-                }
+                _ => more_than_one(m, 66, 13),
             }
         }
     }

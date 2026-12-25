@@ -381,14 +381,12 @@ impl ToIntM<'_, '_> {
     /// `getInfo`: the type's `ToIntInfo`.
     pub fn info(&mut self) -> Res<ToIntInfo> {
         let infos = get(self.g)?.to_int_infos().clone();
-        match self
-            .id
-            .to_small()
-            .and_then(|i| ToIntInfos::cast_ref(&infos).get(i).cloned())
-        {
-            Some(info) => Ok(info),
-            None => panic_m("Error: index out of bounds"),
-        }
+        let default = <ToIntInfo as lean_types::derive::Inhabited>::default_value;
+        Ok(crate::data::panic::persistent_elem(
+            ToIntInfos::cast_ref(&infos),
+            &self.id,
+            default,
+        ))
     }
 
     /// `modifyInfo f`.
@@ -833,14 +831,7 @@ fn expand_wrap(m: &mut ToIntM<'_, '_>, a: &Expr, b: Expr, h: Expr) -> Res<(Expr,
             if bound_is_zero(lo) {
                 let b2 = crate::data::vocab::expr3::mk_int_mod(b.clone(), hi.val().clone());
                 let to_a = Expr::app(info.to_int().clone(), a.clone());
-                let of_wrap0 = match info.of_wrap0_q().get() {
-                    Some(t) => t.clone(),
-                    None => {
-                        return panic_m(
-                            "PANIC at Option.get! Init.Data.Option.BasicAux:22:14: value is none",
-                        );
-                    }
-                };
+                let of_wrap0 = crate::data::panic::option_expr(info.of_wrap0_q());
                 let h = apps(of_wrap0, [to_a, b.clone(), h]);
                 if bound_is_numeral(hi) {
                     Ok((b2, h))
@@ -894,9 +885,7 @@ fn thms_mk_result(
     h1: Expr,
     h2: Expr,
 ) -> Res<(Expr, Expr)> {
-    let Some(f) = thms.c_q().get().cloned() else {
-        return panic_m("PANIC at Option.get! Init.Data.Option.BasicAux:22:14: value is none");
-    };
+    let f = crate::data::panic::option_expr(thms.c_q());
     let mk = |m: &mut ToIntM<'_, '_>, f: Expr, a2: Expr, b2: Expr| -> Res<(Expr, Expr)> {
         // If the appropriate `wrap` cancellation theorem is missing, we have to expand the nested
         // wrap.

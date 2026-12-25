@@ -6,6 +6,7 @@
 //! Safe code over lean-types handles and slean-meta's `MetaOps`;
 //! entries from export!.
 
+use crate::data::vocab::expr_consts::inst_inhabited_expr;
 use crate::grind::handles::Res;
 use crate::grind::meta_calls::get_level;
 use crate::grind::meta_calls::{infer_type, is_def_eq};
@@ -135,10 +136,8 @@ fn with_new_eqs<R>(
         k: impl FnOnce(&mut MetaM<'_>, Vec<Expr>, Vec<Expr>) -> Res<R>,
     ) -> Res<R> {
         if i < targets.len() {
-            let Some(tn) = targets_new.get(i) else {
-                return crate::grind::handles::panic_m("Error: index out of bounds");
-            };
-            let (ty, refl) = mk_eq_and_proof(m, &targets[i], tn)?;
+            let tn = crate::data::panic::elem(targets_new, i, inst_inhabited_expr);
+            let (ty, refl) = mk_eq_and_proof(m, &targets[i], &tn)?;
             return m.with_local_decl(H.get().clone(), BinderInfo::Default, ty, |m, eq| {
                 let (mut eqs, mut refls) = (eqs, refls);
                 eqs.push(eq);

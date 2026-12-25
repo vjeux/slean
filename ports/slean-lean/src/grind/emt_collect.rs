@@ -1000,12 +1000,7 @@ pub fn get_pattern_arg_kinds(
                     None => PatternArgKind::TypeFormer,
                 }
             } else {
-                let ExprView::Fvar { fvar_id } = x.view() else {
-                    return crate::grind::handles::panic_m(
-                        "PANIC at Lean.Expr.fvarId! Lean.Expr:1014:14: fvar expected",
-                    );
-                };
-                let decl = m.get_fvar_decl(fvar_id)?;
+                let decl = m.get_fvar_decl(&crate::data::vocab::expr::fvar_id_bang(x))?;
                 if (crate::data::vocab::local_context::binder_info(&decl) as u8) == 3 {
                     PatternArgKind::InstImplicit
                 } else {

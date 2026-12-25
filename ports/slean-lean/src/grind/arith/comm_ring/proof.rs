@@ -22,7 +22,8 @@ use super::ring_m::{get_comm_ring, no_zero_divisors_inst_q};
 use super::semiring_m::get_comm_semiring;
 use super::types::{poly_derivation_p, semiring_m_run};
 use crate::core::rt::message::indent_expr;
-use crate::grind::handles::{Res, meta, panic_m, throw_error};
+use crate::grind::arith::linear::proof::vars_at;
+use crate::grind::handles::{Res, meta, throw_error};
 use crate::grind::var_rename::{found_vars_to_array, mk_var_rename};
 use crate::m;
 use crate::sym::arith::to_expr::{int_to_expr, nat_to_expr, of_mon, of_poly, of_ring_expr};
@@ -51,7 +52,7 @@ use lean_types::monad::{CommRingProofM, GoalM, NonCommRingM, NonCommSemiringM, R
 use lean_types::prelude::*;
 use lean_types::{Boxed, BoxedApi, List, Option as LOption, Prod};
 use slean_rt::containers::key::Instances;
-use slean_rt::containers::{HashMapExt, HashSetExt, PersistentArrayExt};
+use slean_rt::containers::{HashMapExt, HashSetExt};
 
 names! {
     CORE = "Lean.Grind.CommRing.Stepwise.core";
@@ -744,7 +745,7 @@ pub fn mk_context(pm: &mut PM<'_>, h: &Expr) -> Res<Expr> {
     let var_rename = mk_var_rename(&vars2);
     let all_vars =
         PersistentArray::<Expr>::cast_ref(get_comm_ring(ring_of(pm))?.to_ring().vars()).clone();
-    let vars = vars_at(&all_vars, &vars2)?;
+    let vars = vars_at(&all_vars, &vars2);
     let r = var_rename.clone();
     let h = mk_let_of_map(
         st.poly_decls().as_obj(),
@@ -786,20 +787,6 @@ pub fn mk_context(pm: &mut PM<'_>, h: &Expr) -> Res<Expr> {
     }
 }
 
-/// `vars'.map fun x => vars[x]!`.
-fn vars_at(all: &PersistentArray<Expr>, xs: &LArray<Nat>) -> Res<LArray<Expr>> {
-    let mut out = Vec::with_capacity(xs.len());
-    for x in xs.iter() {
-        match x.to_small().and_then(|i| all.get(i)) {
-            Some(e) => out.push(e.clone()),
-            None => {
-                return panic_m("Error: index out of bounds");
-            }
-        }
-    }
-    Ok(LArray::from_vec(out))
-}
-
 /// `mkSemiringContext h` (private): the semiring declarations as `let`s, as `mkContext`.
 pub fn mk_semiring_context(pm: &mut PM<'_>, h: Expr) -> Res<Expr> {
     let Some(sctx) = pm.ctx().sctx_q().get().cloned() else {
@@ -818,7 +805,7 @@ pub fn mk_semiring_context(pm: &mut PM<'_>, h: Expr) -> Res<Expr> {
     let vars2 = found_vars_to_array(&used);
     let var_rename = mk_var_rename(&vars2);
     let svars = PersistentArray::<Expr>::cast_ref(semiring.to_semiring().vars()).clone();
-    let vars = vars_at(&svars, &vars2)?;
+    let vars = vars_at(&svars, &vars2);
     let r = var_rename.clone();
     let h = mk_let_of_map(
         st.sexpr_decls().as_obj(),
@@ -969,7 +956,7 @@ fn rename_all(vars: &PersistentArray<Expr>, es: &[&RingExpr]) -> Res<(LArray<Exp
     }
     let vars2 = found_vars_to_array(&used);
     let var_rename = mk_var_rename(&vars2);
-    let vs = vars_at(vars, &vars2)?;
+    let vs = vars_at(vars, &vars2);
     Ok((vs, var_rename))
 }
 

@@ -49,19 +49,18 @@ fn ty(n: &Name) -> Expr {
     Expr::r#const(n.clone(), List::nil())
 }
 
-/// `panic! msg` at `line:col` of the private `decl` of ToImpure.lean, in `ToImpureM`: Lean's panic
-/// report, then the monad's `Inhabited` default (`throw default`).
-fn panic_m<T>(decl: &str, line: u64, col: u64, msg: &str) -> Res<T> {
-    crate::core::rt::monad_env::panic_throw_default(
-        slean_init::system::init::util::mk_panic_message_with_decl(
-            &lean_obj::LString::new("Lean.Compiler.LCNF.ToImpure"),
-            &lean_obj::LString::new(&format!(
-                "_private.Lean.Compiler.LCNF.ToImpure.0.Lean.Compiler.LCNF.{decl}"
-            )),
-            Nat::from_u64(line),
-            Nat::from_u64(col),
-            &lean_obj::LString::new(msg),
+/// `panic! msg` at `line:col` of the private `decl` of ToImpure.lean, in `ToImpureM`: Lean's panic report, then the monad's default. It
+/// has a state, so it goes on, with the default code.
+fn panic_code(decl: &str, line: u32, col: u32, msg: &str) -> Code {
+    crate::compiler_ir::panic_at(
+        crate::compiler::lcnf::basic_ports::entries::default_code(
+            lean_types::lean::compiler::lcnf::basic::Purity::from_repr(IMPURE),
         ),
+        &format!("_private.Lean.Compiler.LCNF.ToImpure.0.Lean.Compiler.LCNF.{decl}"),
+        "Lean.Compiler.LCNF.ToImpure",
+        line,
+        col,
+        msg,
     )
 }
 
@@ -336,7 +335,12 @@ fn lower_let(
                             _ => None,
                         };
                     let Some(ctor_name) = ctor_name else {
-                        return panic_m("lowerLet", 116, 12, "projection of non-structure type");
+                        return Ok(Step::Done(panic_code(
+                            "lowerLet",
+                            116,
+                            12,
+                            "projection of non-structure type",
+                        )));
                     };
                     let layout = get_ctor_layout(m.inner_mut(), &ctor_name)?;
                     let i = idx.to_u64().unwrap_or(u64::MAX) as usize;
@@ -497,7 +501,12 @@ fn lower_let(
                         )
                     }
                 },
-                None => panic_m("lowerLet", 185, 14, "reference to unbound name"),
+                None => Ok(Step::Done(panic_code(
+                    "lowerLet",
+                    185,
+                    14,
+                    "reference to unbound name",
+                ))),
             }
         }
         LetValueView::Fvar { fvar_id, args } => {
@@ -666,7 +675,7 @@ fn code_to_impure(m: &mut CompilerM<'_>, b: &mut Builder, c: &Code) -> Res<Code>
                         .cloned()
                 {
                     if cv.alts.len() != 1 {
-                        return panic_m(
+                        break panic_code(
                             "Code.toImpure",
                             251,
                             6,
@@ -679,7 +688,7 @@ fn code_to_impure(m: &mut CompilerM<'_>, b: &mut Builder, c: &Code) -> Res<Code>
                         code: k,
                     }) = cv.alts.get(0).map(|a| a.view())
                     else {
-                        return panic_m(
+                        break panic_code(
                             "Code.toImpure",
                             252,
                             45,
@@ -687,7 +696,7 @@ fn code_to_impure(m: &mut CompilerM<'_>, b: &mut Builder, c: &Code) -> Res<Code>
                         );
                     };
                     if ctor_name != info.ctor_name() {
-                        return panic_m(
+                        break panic_code(
                             "Code.toImpure",
                             253,
                             6,
@@ -696,7 +705,7 @@ fn code_to_impure(m: &mut CompilerM<'_>, b: &mut Builder, c: &Code) -> Res<Code>
                     }
                     let field_idx = info.field_idx().to_u64().unwrap_or(u64::MAX) as usize;
                     if field_idx >= ps.len() {
-                        return panic_m(
+                        break panic_code(
                             "Code.toImpure",
                             254,
                             6,
@@ -749,7 +758,7 @@ fn code_to_impure(m: &mut CompilerM<'_>, b: &mut Builder, c: &Code) -> Res<Code>
                 break Code::unreach(to_impure_type(m.inner_mut(), r#type)?);
             }
             _ => {
-                return panic_m(
+                break panic_code(
                     "Code.toImpure",
                     272,
                     15,
@@ -803,10 +812,11 @@ fn alt_to_impure(m: &mut CompilerM<'_>, b: &mut Builder, discr: &FVarId, alt: &A
                     decls.push(d);
                 }
             }
-            if params.len() != fields.len() {
-                return panic_m("Alt.toImpure.loop", 293, 18, "mismatched fields and params");
-            }
-            let body = code_to_impure(m, b, code)?;
+            let body = if params.len() == fields.len() {
+                code_to_impure(m, b, code)?
+            } else {
+                panic_code("Alt.toImpure.loop", 293, 18, "mismatched fields and params")
+            };
             let body = decls
                 .iter()
                 .rev()
