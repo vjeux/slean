@@ -591,7 +591,7 @@ pub fn transform(
     let alts = vec_of_array(ma.alts());
     if use_splitter && !is_cases_on {
         let aux1 = mk_head(&matcher_name, &motive2);
-        crate::meta_match::constructions::ctor_idx::prepend_error(
+        crate::core::rt::trace::prepend_error(
             m,
             m!(
                 "failed to transform matcher, type error when constructing new pre-splitter motive:",
@@ -610,7 +610,7 @@ pub fn transform(
             crate::meta_match::match_::match_eqs::get_equations_for_impl(m, &matcher_name)?;
         let splitter = match_eqns.splitter_name().clone();
         let aux2 = mk_head(&splitter, &motive2);
-        crate::meta_match::constructions::ctor_idx::prepend_error(
+        crate::core::rt::trace::prepend_error(
             m,
             m!(
                 "failed to transform matcher, type error when constructing splitter motive:",
@@ -747,7 +747,7 @@ pub fn transform(
             .with_remaining(LArray::from_vec(remaining2)))
     } else {
         let aux = mk_head(&matcher_name, &motive2);
-        crate::meta_match::constructions::ctor_idx::prepend_error(
+        crate::core::rt::trace::prepend_error(
             m,
             m!(
                 "failed to transform matcher, type error when constructing new motive:",

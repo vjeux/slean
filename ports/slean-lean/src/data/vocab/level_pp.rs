@@ -201,10 +201,16 @@ pub fn result_format(r: &PResult, top: bool) -> lean_types::init::data::format::
     use lean_types::init::data::format::basic::{FlattenBehavior, Format, FormatApi as _};
     let t = |s: &str| Format::text(LString::new(s));
     let paren_if_false = |f: Format, b: bool| if b { f } else { fmt_paren(f) };
+    // `formatLst`: from the last one on, `Format.line ++ format r false ++ formatLst rs`
     let lst = |fs: &List<PResult>| {
-        fs.iter().fold(Format::nil(), |acc, x| {
-            Format::append(acc, Format::append(Format::line(), result_format(x, false)))
-        })
+        let mut each: Vec<Format> = (fs.iter())
+            .map(|x| Format::append(Format::line(), result_format(x, false)))
+            .collect();
+        let mut out = Format::nil();
+        while let Some(f) = each.pop() {
+            out = Format::append(f, out);
+        }
+        out
     };
     match r.view() {
         ResultView::Leaf { a0 } => Format::text(

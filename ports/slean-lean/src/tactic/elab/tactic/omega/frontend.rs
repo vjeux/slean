@@ -2207,25 +2207,22 @@ pub fn omega_tactic(
                 crate::tactic::names::anonymous(),
             )?;
             let hyps: Vec<Expr> = get_local_hyps(m);
-            let mut hyp_types = Vec::with_capacity(hyps.len());
-            for h in &hyps {
-                hyp_types.push(m.infer_type(h.clone())?);
-            }
-            crate::core::rt::trace::trace(m, N_TRACE_OMEGA.get(), || {
+            crate::core::rt::trace::trace_m(m, N_TRACE_OMEGA.get(), |m| {
                 let n =
                     slean_init::core_data::init::data::repr::nat_repr_fast(Nat::small(hyps.len()));
-                let types: Vec<lean_types::lean::message::MessageData> = hyp_types
-                    .iter()
-                    .map(|e| crate::data::vocab::message_format::of_expr_port(e.clone()))
-                    .collect();
-                crate::m!(
+                let mut types = Vec::with_capacity(hyps.len());
+                for h in &hyps {
+                    let ty = m.infer_type(h.clone())?;
+                    types.push(crate::data::vocab::message_format::of_expr_port(ty));
+                }
+                Ok(crate::m!(
                     "analyzing ",
                     crate::data::vocab::message::message_of_format(
                         lean_types::init::data::format::basic::Format::text(n)
                     ),
                     " hypotheses:\n",
                     crate::data::vocab::message::message_of_list(List::from_vec(types))
-                )
+                ))
             })?;
             omega(
                 m,

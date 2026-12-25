@@ -1098,7 +1098,7 @@ fn open_binder<C: SimpHost>(
     bi: slean_term::BinderInfo,
 ) -> R<ExprId> {
     let x = fresh_local(chk, n, d, bi, None);
-    crate::synth::open_binders(chk, &[x])?;
+    crate::synth::open_variable(chk, x)?;
     Ok(x)
 }
 
@@ -1525,7 +1525,7 @@ fn dsimp_visit_binders<C: SimpHost>(
             chk.ctx.charge_heartbeats(crate::beats::DSIMP_BINDER);
             let d2 = dsimp_visit(chk, s, d)?;
             let x = fresh_local(chk, name, d2, bi, None);
-            crate::synth::open_binders(chk, &[x])?;
+            crate::synth::open_variable(chk, x)?;
             xs.push(x);
             t = chk.instantiate_body(b, x);
         }
@@ -1560,7 +1560,7 @@ fn dsimp_visit_let<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprI
                 slean_term::BinderInfo::Default,
                 (!nondep).then_some(v2),
             );
-            crate::synth::open_binders(chk, &[x])?;
+            crate::synth::open_variable(chk, x)?;
             xs.push(x);
             decls.push(Var {
                 name,

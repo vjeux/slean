@@ -75,16 +75,16 @@ pub type AltVarsK<'k, T> =
 pub fn forall_alt_vars_telescope_go<T>(
     m: &mut MetaM<'_>,
     alt_type: &Expr,
-    num_fields: usize,
+    num_fields: &Nat,
     ys: Vec<Expr>,
     args: Vec<Expr>,
     mask: Vec<bool>,
-    i: usize,
+    i: Nat,
     ty: Expr,
     k: &mut AltVarsK<'_, T>,
 ) -> R<T> {
     let ty = whnf_forall(m, &ty)?;
-    if i < num_fields {
+    if i < *num_fields {
         let ExprView::ForallE {
             binder_name: n,
             binder_type: d,
@@ -96,7 +96,7 @@ pub fn forall_alt_vars_telescope_go<T>(
                 m,
                 m!(
                     "expecting ",
-                    num_fields,
+                    num_fields.clone(),
                     " parameters, but found type",
                     indent_expr(alt_type)
                 ),
@@ -136,7 +136,7 @@ pub fn forall_alt_vars_telescope_go<T>(
                             ys,
                             args,
                             mask,
-                            i + 1,
+                            i.add(&nat(1)),
                             type_new,
                             k,
                         )
@@ -156,7 +156,7 @@ pub fn forall_alt_vars_telescope_go<T>(
                 ys,
                 args,
                 mask,
-                i + 1,
+                i.add(&nat(1)),
                 type_new,
                 k,
             )
@@ -197,15 +197,14 @@ pub fn forall_alt_vars_telescope<T>(
         )?;
         return k(m, Vec::new(), vec![unit], vec![false], ty);
     }
-    let num_fields = small(alt_info.num_fields());
     forall_alt_vars_telescope_go(
         m,
         alt_type,
-        num_fields,
+        alt_info.num_fields(),
         Vec::new(),
         Vec::new(),
         Vec::new(),
-        0,
+        nat(0),
         alt_type.clone(),
         k,
     )
@@ -220,17 +219,17 @@ pub type AltK<'k, T> =
 pub fn forall_alt_telescope_go<T>(
     m: &mut MetaM<'_>,
     alt_type: &Expr,
-    num_discr_eqs: usize,
+    num_discr_eqs: &Nat,
     ys: Vec<Expr>,
     eqs: Vec<Expr>,
     args: Vec<Expr>,
     mask: Vec<bool>,
-    i: usize,
+    i: Nat,
     ty: Expr,
     k: &mut AltK<'_, T>,
 ) -> R<T> {
     let ty = whnf_forall(m, &ty)?;
-    if i < num_discr_eqs {
+    if i < *num_discr_eqs {
         let ExprView::ForallE {
             binder_name: n,
             binder_type: d,
@@ -242,7 +241,7 @@ pub fn forall_alt_telescope_go<T>(
                 m,
                 m!(
                     "expecting ",
-                    num_discr_eqs,
+                    num_discr_eqs.clone(),
                     " equalities, but found type",
                     indent_expr(alt_type)
                 ),
@@ -275,7 +274,7 @@ pub fn forall_alt_telescope_go<T>(
                 eqs,
                 args,
                 mask,
-                i + 1,
+                i.add(&nat(1)),
                 type_new,
                 k,
             )
@@ -292,7 +291,7 @@ pub fn forall_alt_telescope<T>(
     m: &mut MetaM<'_>,
     alt_type: &Expr,
     alt_info: &AltParamInfo,
-    num_discr_eqs: usize,
+    num_discr_eqs: &Nat,
     k: &mut AltK<'_, T>,
 ) -> R<T> {
     forall_alt_vars_telescope(
@@ -308,7 +307,7 @@ pub fn forall_alt_telescope<T>(
                 Vec::new(),
                 args,
                 mask,
-                0,
+                nat(0),
                 alt_type2,
                 k,
             )
@@ -349,11 +348,11 @@ pub mod exports {
         super::forall_alt_vars_telescope_go(
             m,
             &alt_type,
-            small(alt_info.num_fields()),
+            alt_info.num_fields(),
             vec_of(&ys),
             vec_of(&args),
             bools_of(&mask),
-            small(&i),
+            i,
             ty,
             &mut |m, ys, args, mask, ty| {
                 k.clone()
@@ -399,12 +398,12 @@ pub mod exports {
         super::forall_alt_telescope_go(
             m,
             &alt_type,
-            small(&num_discr_eqs),
+            &num_discr_eqs,
             vec_of(&ys),
             vec_of(&eqs),
             vec_of(&args),
             bools_of(&mask),
-            small(&i),
+            i,
             ty,
             &mut |m, ys, eqs, args, mask, ty| {
                 k.clone()
@@ -459,7 +458,7 @@ pub mod exports {
             m,
             &alt_type,
             &alt_info,
-            small(&num_discr_eqs),
+            &num_discr_eqs,
             &mut |m, ys, eqs, args, mask, ty| {
                 k.clone()
                     .into_call(

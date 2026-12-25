@@ -13,7 +13,7 @@ use crate::data::vocab::expr::fvar_id_bang;
 use std::rc::Rc;
 
 use crate::core::rt::message::indent_expr;
-use crate::core::rt::trace::{default_trace_result, trace, with_trace_node};
+use crate::core::rt::trace::{default_trace_result, prepend_error, trace, with_trace_node};
 use crate::core::rt::views::ExprExt;
 use crate::m;
 use crate::meta::basic::{LocalDeclExt, MetaOps};
@@ -1766,24 +1766,6 @@ fn realize_const(
     let c = meta_closure(0, move |m, _| realize(m).map(|()| Obj::boxed(0)));
     crate::meta::realize::exports::realize_const(m, for_const.clone(), const_name.clone(), c)
         .map(|_| ())
-}
-
-/// `prependError msg x`: an error of `x` becomes `m!"{msg}{indentD e}"` (with the message
-/// context, `mapErrorImp`).
-fn prepend_error<R>(
-    m: &mut MetaM<'_>,
-    msg: MessageData,
-    x: impl FnOnce(&mut MetaM<'_>) -> MetaResult<R>,
-) -> MetaResult<R> {
-    use lean_types::lean::exception::{Exception, ExceptionView};
-    lean_obj::except::try_catch(m, x, |m, ex: Exception| match ex.view() {
-        ExceptionView::Error { r#ref, msg: e } => {
-            let msg2 = m!(msg, crate::core::rt::message::indent_d(e.clone()));
-            let msg2 = crate::core::rt::trace::TraceM::add_message_context(m, msg2)?;
-            Err(Exception::error(r#ref.clone(), msg2))
-        }
-        _ => Err(ex),
-    })
 }
 
 /// `addDecl <| Declaration.thmDecl { name, levelParams, type, value }`.

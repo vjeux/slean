@@ -167,7 +167,7 @@ fn entered<C: SimpHost, T>(
     k: impl FnOnce(&mut Checker<'_, C>, &mut Simp) -> R<T>,
 ) -> R<T> {
     crate::synth::scoped(chk, |chk| {
-        crate::synth::open_binders(chk, &[x])?;
+        crate::synth::open_variable(chk, x)?;
         with_new_lemmas(chk, s, &[x], k)
     })
 }

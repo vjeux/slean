@@ -682,7 +682,7 @@ pub fn explain_non_mutual_failure(
     if st.1.is_empty() {
         Ok(ftext(&out))
     } else {
-        Ok(ftext(&format!("{out}\n\n{}", st.1)))
+        Ok(fappend(fappend(ftext(&out), ftext("\n\n")), ftext(&st.1)))
     }
 }
 
@@ -808,8 +808,9 @@ pub fn explain_failure(
     measuress: &[LArray<BasicMeasure>],
     rcs: &[lean_types::lean::elab::pre_definition::wf::guess_lex::RecCallCache],
 ) -> Res<lean_types::init::data::format::basic::Format> {
-    let mut r = ftext(
-        "The basic measures relate at each recursive call as follows:\n(<, ≤, =: relation proved, ? all proofs failed, _: no proof attempted)\n",
+    let mut r = fappend(
+        ftext("The basic measures relate at each recursive call as follows:\n"),
+        ftext("(<, ≤, =: relation proved, ? all proofs failed, _: no proof attempted)\n"),
     );
     if decl_names.len() == 1 {
         let ms: Vec<BasicMeasure> = match measuress.first() {
@@ -1586,7 +1587,7 @@ names! {
 /// `withRecApps`' traversal state: the `HasConstCache` and the continuation's results.
 struct RecApps<'a, T> {
     rec_fn_name: &'a Name,
-    fixed_prefix_size: usize,
+    fixed_prefix_size: Nat,
     has_const: crate::sym::elab::pre_definition::structural::b_rec_on::HasConst<'a>,
     out: Vec<T>,
     k: &'a mut dyn FnMut(&mut MetaM<'_>, Expr, LArray<Expr>) -> Res<T>,
@@ -1596,11 +1597,8 @@ impl<T> RecApps<'_, T> {
     /// `withRecApps.processRec param e`: a saturated call goes to `k`, an unsaturated one is
     /// eta-expanded first.
     fn process_rec(&mut self, m: &mut MetaM<'_>, param: &Expr, e: &Expr) -> Res<()> {
-        let n = crate::data::vocab::expr::get_app_num_args(e);
-        if n.to_u64()
-            .map(|n| (n as usize) < self.fixed_prefix_size + 1)
-            .unwrap_or(false)
-        {
+        // (`e.getAppNumArgs < fixedPrefixSize + 1`)
+        if crate::data::vocab::expr::get_app_num_args(e) <= self.fixed_prefix_size {
             let e2 = crate::meta::basic_misc::exports::eta_expand(m, e.clone())?;
             return self.r#loop(m, param, &e2);
         }
@@ -1783,7 +1781,7 @@ impl<T> RecApps<'_, T> {
 fn with_rec_apps_with<T>(
     m: &mut MetaM<'_>,
     rec_fn_name: &Name,
-    fixed_prefix_size: usize,
+    fixed_prefix_size: Nat,
     param: Expr,
     e: Expr,
     k: &mut dyn FnMut(&mut MetaM<'_>, Expr, LArray<Expr>) -> Res<T>,
@@ -1825,12 +1823,18 @@ pub fn with_rec_apps(
     k: lean_obj::Obj,
 ) -> Res<LArray<lean_obj::Obj>> {
     let k = lean_obj::closure::Closure::from_obj(k);
-    let n = fixed_prefix_size.to_u64().unwrap_or(u64::MAX) as usize;
-    let out = with_rec_apps_with(m, &rec_fn_name, n, param, e, &mut |m, p, args| {
-        k.clone()
-            .into_call(m, vec![p.into_obj(), args.into_obj()])
-            .map_err(lean_types::lean::exception::Exception::from_obj)
-    })?;
+    let out = with_rec_apps_with(
+        m,
+        &rec_fn_name,
+        fixed_prefix_size,
+        param,
+        e,
+        &mut |m, p, args| {
+            k.clone()
+                .into_call(m, vec![p.into_obj(), args.into_obj()])
+                .map_err(lean_types::lean::exception::Exception::from_obj)
+        },
+    )?;
     Ok(LArray::from_vec(out))
 }
 
@@ -1863,8 +1867,9 @@ pub fn collect_rec_calls(
                 let ys = LArray::from_vec(xs[..num_fixed].to_vec());
                 let param = xs[num_fixed].clone();
                 let name = unary_pre_def.decl_name().clone();
+                let prefix = Nat::from_u64(num_fixed as u64);
                 let calls =
-                    with_rec_apps_with(m, &name, num_fixed, param, body, &mut |m, param, args| {
+                    with_rec_apps_with(m, &name, prefix, param, body, &mut |m, param, args| {
                         if args.len() <= num_fixed {
                             return crate::sym::elab::pre_definition::util::throw(
                                 m,

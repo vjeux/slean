@@ -169,11 +169,11 @@ pub fn check_num_params(m: &mut TermM<'_>, rs: &LArray<PreElabHeaderResult>) -> 
                     "Invalid mutually inductive types: `",
                     r.view_().short_decl_name().clone(),
                     "` has ",
-                    nat_usize(r.num_params()),
+                    r.num_params().clone(),
                     " parameter(s), but the preceding type `",
                     r0.view_().short_decl_name().clone(),
                     "` has ",
-                    nat_usize(&num_params)
+                    num_params
                 ),
                 note(crate::m!(
                     "All inductive types declared in the same `mutual` block must have the same parameters"
@@ -4135,7 +4135,7 @@ pub fn mk_flat_inductive(
         })?;
         new_types.push(t);
     }
-    let total = Nat::from_u64(np as u64 + views.len() as u64);
+    let total = num_params.add(&Nat::from_u64(views.len() as u64));
     let default_view = || {
         crate::lean_globals::lean::elab::mutual_inductive::INST_INHABITED_INDUCTIVE_VIEW_DEFAULT
             .get()

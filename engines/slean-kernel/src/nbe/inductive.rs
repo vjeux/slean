@@ -213,23 +213,6 @@ pub(crate) fn check_no_mvar_no_fvar<const FLAT: bool, L: crate::loader::EnvLoade
     Ok(())
 }
 
-/// `check_duplicated_univ_params`
-#[allow(clippy::indexing_slicing)] // `i` is a position of the list it slices
-pub(crate) fn check_duplicated_univ_params<const FLAT: bool, L: crate::loader::EnvLoader>(
-    tc: &mut BlockTc<'_, '_, FLAT, L>,
-    ls: &[NameId],
-) -> R<()> {
-    for (i, p) in ls.iter().enumerate() {
-        if ls[i + 1..].contains(p) {
-            return reject(format!(
-                "failed to add declaration to environment, duplicate universe level parameter: '{}'",
-                tc.st().name_to_string(*p)
-            ));
-        }
-    }
-    Ok(())
-}
-
 /// Whether `e` names one of the constants `names`.
 fn names_one_of<T: Terms>(st: &T, e: ExprId, names: &[NameId]) -> bool {
     let one = |x| matches!(st.expr(x).shape(), Shape::Const(c, _) if names.contains(&c));
@@ -583,7 +566,7 @@ impl<'d> AddInductive<'d> {
         mut self,
         tc: &mut BlockTc<'_, '_, FLAT, L>,
     ) -> R<Vec<ConstantInfo>> {
-        check_duplicated_univ_params(tc, &self.d.lparams)?;
+        super::decl::check_duplicated_univ_params(&self.d.lparams, |p| tc.st().name_to_string(p))?;
         self.check_inductive_types(tc)?;
         self.declare_inductive_types(tc)?;
         self.check_constructors(tc)?;

@@ -8,7 +8,7 @@ use crate::core::rt::message::{indent_expr, of_str};
 use crate::core::rt::trace::{default_trace_result, trace, with_trace_node};
 use crate::meta::basic::MetaOps;
 use crate::sym::elab::pre_definition::structural::b_rec_on::{get_app, mk_app_n, mk_lambda_fvars};
-use crate::sym::elab::pre_definition::util::{Res, c, prepend_error, throw};
+use crate::sym::elab::pre_definition::util::{Res, c, throw};
 use lean_obj::{LArray, Nat, Value};
 use lean_types::init::prelude::Name;
 use lean_types::lean::expr::{BinderInfo, Expr, ExprView, MVarId};
@@ -155,38 +155,33 @@ pub fn mk_proof(m: &mut MetaM<'_>, decl_name: &Name, ty: &Expr) -> Res<Expr> {
         default_trace_result,
         move |_, _| Ok(c(of_str("proving:"), indent_expr(&ty2))),
         |m| {
-            let r = m.with_new_mctx_depth(false, |m| -> Res<Expr> {
-                let main = crate::meta::imports::mk_fresh_expr_mvar(
-                    m,
-                    Some(ty.clone()),
-                    lean_types::lean::metavar_context::MetavarKind::SyntheticOpaque,
-                    Name::anonymous(),
-                )?;
-                let id = crate::data::vocab::expr::mvar_id_bang(&main);
-                let p = crate::meta::meta_tactic::intro::exports::intros(m, id)?;
-                let mvar_id = p.snd().clone();
-                if !crate::elab::pre_definition::eqns_utils::try_u_refl(
-                    m,
-                    mvar_id.clone(),
-                    LArray::new(),
-                )? {
-                    let g = crate::elab::pre_definition::eqns_utils::delta_lhs(m, mvar_id)?;
-                    go_unfold(m, decl_name, &g)?;
-                }
-                Ok(m.instantiate_mvars(main))
-            });
-            r.map_err(|ex| {
-                let msg = c(
-                    c(
-                        of_str("failed to generate equational theorem for `"),
-                        crate::data::vocab::message_format::of_const_name_port(
-                            decl_name.clone(),
-                            false,
-                        ),
-                    ),
-                    of_str("`"),
-                );
-                prepend_error(ex, msg)
+            let name = crate::data::vocab::message_format::of_const_name_port;
+            let msg = crate::m!(
+                "failed to generate equational theorem for `",
+                name(decl_name.clone(), false),
+                "`"
+            );
+            crate::core::rt::trace::prepend_error(m, msg, |m| {
+                m.with_new_mctx_depth(false, |m| -> Res<Expr> {
+                    let main = crate::meta::imports::mk_fresh_expr_mvar(
+                        m,
+                        Some(ty.clone()),
+                        lean_types::lean::metavar_context::MetavarKind::SyntheticOpaque,
+                        Name::anonymous(),
+                    )?;
+                    let id = crate::data::vocab::expr::mvar_id_bang(&main);
+                    let p = crate::meta::meta_tactic::intro::exports::intros(m, id)?;
+                    let mvar_id = p.snd().clone();
+                    if !crate::elab::pre_definition::eqns_utils::try_u_refl(
+                        m,
+                        mvar_id.clone(),
+                        LArray::new(),
+                    )? {
+                        let g = crate::elab::pre_definition::eqns_utils::delta_lhs(m, mvar_id)?;
+                        go_unfold(m, decl_name, &g)?;
+                    }
+                    Ok(m.instantiate_mvars(main))
+                })
             })
         },
         true,

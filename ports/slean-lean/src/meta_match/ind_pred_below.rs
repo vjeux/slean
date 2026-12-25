@@ -2,7 +2,7 @@
 //! `brecOn` theorems of inductive predicates, for structural recursion over them.
 
 use crate::core::rt::message::of_name;
-use crate::core::rt::trace::{default_trace_result, with_trace_node};
+use crate::core::rt::trace::{default_trace_result, trace_m, with_trace_node};
 use crate::data::panic::elem;
 use crate::m;
 use crate::meta::basic::{MetaM, MetaOps};
@@ -185,9 +185,9 @@ fn mk_below_inductive_go(
 fn mk_below_inductive(
     m: &mut MetaM<'_>,
     motive_idx: usize,
-    minor_idx: usize,
+    minor_idx: Nat,
     cx: &Ctx,
-) -> R<(usize, InductiveType)> {
+) -> R<(Nat, InductiveType)> {
     let motive = elem(&cx.motives, motive_idx, default_expr);
     let motive_type = infer_type(m, &motive)?;
     let name = cx.below_name(motive_idx);
@@ -196,10 +196,9 @@ fn mk_below_inductive(
     let ty = mk_forall_fvars(m, &params_and_motives, to_implicit(&motive_type))?;
     let mut minor_idx = minor_idx;
     let mut ctors = Vec::new();
-    while minor_idx < cx.minors.len() {
-        let minor = cx.minors[minor_idx].clone();
-        let minor_name = fvar_user_name(m, &minor)?;
-        let minor_type = infer_type(m, &minor)?;
+    while let Some(minor) = minor_idx.to_small().and_then(|i| cx.minors.get(i)) {
+        let minor_name = fvar_user_name(m, minor)?;
+        let minor_type = infer_type(m, minor)?;
         if *get_app_fn(get_forall_body(&minor_type)) != motive {
             break;
         }
@@ -210,14 +209,14 @@ fn mk_below_inductive(
         ctors.push(lean_types::lean::declaration::Constructor::mk(
             ctor_name, ctor_type,
         ));
-        minor_idx += 1;
+        minor_idx = minor_idx.add(&nat(1));
     }
     Ok((minor_idx, InductiveType::mk(name, ty, list(ctors))))
 }
 
 /// `mkBelowInductives ctx`.
 fn mk_below_inductives(m: &mut MetaM<'_>, cx: &Ctx) -> R<()> {
-    let mut minor_idx = 0;
+    let mut minor_idx = nat(0);
     let mut inducts = Vec::new();
     for i in 0..cx.motives.len() {
         let (new_idx, ind) = mk_below_inductive(m, i, minor_idx, cx)?;
@@ -1525,13 +1524,9 @@ pub mod private_entries {
         c: Context,
     ) -> R<lean_types::Prod<Nat, InductiveType>> {
         use lean_types::ProdApi;
-        let (n, t) = super::mk_below_inductive(
-            m,
-            usize_of(motive_idx),
-            usize_of(&minor_idx),
-            &Ctx::from_lean(&c),
-        )?;
-        Ok(lean_types::Prod::new(Nat::from_u64(n as u64), t))
+        let cx = Ctx::from_lean(&c);
+        let (n, t) = super::mk_below_inductive(m, usize_of(motive_idx), minor_idx, &cx)?;
+        Ok(lean_types::Prod::new(n, t))
     }
     /// `mkBelowInductives`.
     #[lean_obj::lean_export(

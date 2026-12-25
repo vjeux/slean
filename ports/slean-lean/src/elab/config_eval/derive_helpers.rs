@@ -6,7 +6,9 @@
 
 use lean_obj::LString;
 use lean_types::init::prelude::{Name, NameView, Syntax};
-use lean_types::lean::declaration::{ConstantValApi as _, InductiveVal, InductiveValApi as _};
+use lean_types::lean::declaration::{
+    ConstantInfoView, ConstantValApi as _, InductiveVal, InductiveValApi as _,
+};
 use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::{BinderInfo, Expr, ExprApi as _};
 use lean_types::lean::message::MessageData;
@@ -47,7 +49,12 @@ pub fn get_ind_type(m: &mut TermM<'_>, type_ref: &Syntax, ty: &Expr) -> R<Induct
                 ]),
             );
         };
-        let ival = crate::core::rt::monad_env::get_const_info_induct(m, n.clone())?;
+        let info = crate::core::rt::monad_env::get_const_info(m, n.clone())?;
+        let ConstantInfoView::InductInfo { val: ival } = info.view() else {
+            let msg = const_msg(&n, "` is not an inductive type");
+            return crate::core::rt::monad_env::throw_error(m, msg);
+        };
+        let ival = ival.clone();
         if !(ival
             .to_constant_val()
             .level_params()

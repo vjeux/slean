@@ -3,6 +3,7 @@
 //! 2.0): steps of the unfolding lemma of a function defined by well-founded recursion.
 
 use crate::core::rt::message::{of_expr, of_str};
+use crate::core::rt::trace::prepend_error;
 use crate::meta::basic::MetaOps;
 use crate::sym::elab::pre_definition::structural::b_rec_on::{get_app, mk_app_n, mk_lambda_fvars};
 use crate::sym::elab::pre_definition::structural::eqns::with_context;
@@ -303,65 +304,72 @@ pub fn mk_binary_unfold_eq(
         ),
         unary_eq_msg.clone(),
     );
-    let r = without_hygiene(m, &|m| {
-        crate::sym::elab::pre_definition::structural::b_rec_on::lambda_telescope(
-            m,
-            pre_def.value().clone(),
-            |m, xs, body| {
-                let us: Vec<lean_types::lean::level::Level> = pre_def
-                    .level_params()
-                    .iter()
-                    .map(|n| lean_types::lean::level::Level::param(n.clone()))
-                    .collect();
-                let lhs = mk_app_n(
-                    Expr::r#const(pre_def.decl_name().clone(), lean_types::List::from_vec(us)),
-                    xs,
-                );
-                let ty = crate::meta::app_builder::exports::mk_eq(m, lhs, body)?;
-                let main = crate::meta::tactic_util::exports::mk_fresh_expr_synthetic_opaque_mvar(
-                    m,
-                    ty.clone(),
-                    Name::anonymous(),
-                )?;
-                let mvar_id = crate::data::vocab::expr::mvar_id_bang(&main);
-                // unfold the function
-                let mvar_id = crate::elab::pre_definition::eqns_utils::delta_lhs(m, mvar_id)?;
-                use lean_types::init::meta::defs::{ApplyConfig, ApplyConfigApi, ApplyNewGoals};
-                let cfg = ApplyConfig::mk(ApplyNewGoals::NonDependentFirst, true, false, true);
-                let mvar_ids = crate::meta::meta_tactic::apply::exports::apply_const(
-                    m,
-                    mvar_id.clone(),
-                    unary_eq_name.clone(),
-                    cfg,
-                )?;
-                use lean_types::ListApi;
-                if mvar_ids.iter().next().is_some() {
-                    let msg = c(
-                        c(
-                            c(
-                                c(of_str("Failed to apply `"), unary_eq_msg.clone()),
-                                of_str("` to `"),
-                            ),
-                            {
-                                use lean_types::lean::message::{MessageData, MessageDataApi};
-                                MessageData::of_goal(mvar_id)
-                            },
-                        ),
-                        of_str("`"),
+    prepend_error(m, msg, |m| {
+        without_hygiene(m, &|m| {
+            crate::sym::elab::pre_definition::structural::b_rec_on::lambda_telescope(
+                m,
+                pre_def.value().clone(),
+                |m, xs, body| {
+                    let us: Vec<lean_types::lean::level::Level> = pre_def
+                        .level_params()
+                        .iter()
+                        .map(|n| lean_types::lean::level::Level::param(n.clone()))
+                        .collect();
+                    let lhs = mk_app_n(
+                        Expr::r#const(pre_def.decl_name().clone(), lean_types::List::from_vec(us)),
+                        xs,
                     );
-                    return throw(m, msg);
-                }
-                add_unfold_theorem(m, &name, pre_def.level_params(), xs, ty, &main)?;
-                crate::core::rt::trace::trace(m, ELAB_DEFINITION_WF.get(), || {
-                    c(
-                        of_str("mkBinaryUnfoldEq defined "),
-                        crate::data::vocab::message_format::of_const_name_port(name.clone(), false),
-                    )
-                })
-            },
-        )
-    });
-    r.map_err(|ex| crate::sym::elab::pre_definition::util::prepend_error(ex, msg))
+                    let ty = crate::meta::app_builder::exports::mk_eq(m, lhs, body)?;
+                    let main =
+                        crate::meta::tactic_util::exports::mk_fresh_expr_synthetic_opaque_mvar(
+                            m,
+                            ty.clone(),
+                            Name::anonymous(),
+                        )?;
+                    let mvar_id = crate::data::vocab::expr::mvar_id_bang(&main);
+                    // unfold the function
+                    let mvar_id = crate::elab::pre_definition::eqns_utils::delta_lhs(m, mvar_id)?;
+                    use lean_types::init::meta::defs::{
+                        ApplyConfig, ApplyConfigApi, ApplyNewGoals,
+                    };
+                    let cfg = ApplyConfig::mk(ApplyNewGoals::NonDependentFirst, true, false, true);
+                    let mvar_ids = crate::meta::meta_tactic::apply::exports::apply_const(
+                        m,
+                        mvar_id.clone(),
+                        unary_eq_name.clone(),
+                        cfg,
+                    )?;
+                    use lean_types::ListApi;
+                    if mvar_ids.iter().next().is_some() {
+                        let msg = c(
+                            c(
+                                c(
+                                    c(of_str("Failed to apply `"), unary_eq_msg.clone()),
+                                    of_str("` to `"),
+                                ),
+                                {
+                                    use lean_types::lean::message::{MessageData, MessageDataApi};
+                                    MessageData::of_goal(mvar_id)
+                                },
+                            ),
+                            of_str("`"),
+                        );
+                        return throw(m, msg);
+                    }
+                    add_unfold_theorem(m, &name, pre_def.level_params(), xs, ty, &main)?;
+                    crate::core::rt::trace::trace(m, ELAB_DEFINITION_WF.get(), || {
+                        c(
+                            of_str("mkBinaryUnfoldEq defined "),
+                            crate::data::vocab::message_format::of_const_name_port(
+                                name.clone(),
+                                false,
+                            ),
+                        )
+                    })
+                },
+            )
+        })
+    })
 }
 
 /// `withoutExporting x` in `MetaM`.
@@ -402,69 +410,73 @@ pub fn mk_unfold_eq(
         of_str("Cannot derive unfold equation "),
         crate::data::vocab::message::message_of_name(name.clone()),
     );
-    let r = without_hygiene(m, &|m| {
-        without_exporting_meta(m, |m| {
-            crate::sym::elab::pre_definition::structural::b_rec_on::lambda_telescope(
-                m,
-                pre_def.value().clone(),
-                |m, xs, body| {
-                    let us: Vec<lean_types::lean::level::Level> = pre_def
-                        .level_params()
-                        .iter()
-                        .map(|n| lean_types::lean::level::Level::param(n.clone()))
-                        .collect();
-                    let lhs = mk_app_n(
-                        Expr::r#const(pre_def.decl_name().clone(), lean_types::List::from_vec(us)),
-                        xs,
-                    );
-                    let ty = crate::meta::app_builder::exports::mk_eq(m, lhs, body)?;
-                    let main =
-                        crate::meta::tactic_util::exports::mk_fresh_expr_synthetic_opaque_mvar(
-                            m,
-                            ty.clone(),
-                            Name::anonymous(),
-                        )?;
-                    let mvar_id = crate::data::vocab::expr::mvar_id_bang(&main);
-                    let extra = crate::simp::types::exports::result_add_extra_args(
-                        m,
-                        wf_preprocess_proof.clone(),
-                        &LArray::from_vec(xs.to_vec()),
-                    )?;
-                    let head = SimpResult::mk(
-                        crate::data::vocab::expr::app_fn_bang(&ty),
-                        lean_types::Option::none(),
-                        true,
-                    );
-                    let proof = crate::simp::types::exports::mk_congr(m, head, extra)?;
-                    let mvar_id = crate::simp::main::exports::apply_simp_result_to_target(
-                        m, mvar_id, &ty, proof,
-                    )?;
-                    let mvar_id = if *pre_def.decl_name() != unary_pre_def_name {
-                        crate::elab::pre_definition::eqns_utils::delta_lhs(m, mvar_id)?
-                    } else {
-                        mvar_id
-                    };
-                    let mvar_id = rw_fix_eq(m, &mvar_id)?;
-                    crate::sym::elab::pre_definition::wf::unfold::entry_mk_unfold_proof(
-                        m,
-                        pre_def.decl_name().clone(),
-                        mvar_id,
-                    )?;
-                    add_unfold_theorem(m, &name, pre_def.level_params(), xs, ty, &main)?;
-                    crate::core::rt::trace::trace(m, ELAB_DEFINITION_WF.get(), || {
-                        c(
-                            of_str("mkUnfoldEq defined "),
-                            crate::data::vocab::message_format::of_const_name_port(
-                                name.clone(),
-                                false,
+    prepend_error(m, msg, |m| {
+        without_hygiene(m, &|m| {
+            without_exporting_meta(m, |m| {
+                crate::sym::elab::pre_definition::structural::b_rec_on::lambda_telescope(
+                    m,
+                    pre_def.value().clone(),
+                    |m, xs, body| {
+                        let us: Vec<lean_types::lean::level::Level> = pre_def
+                            .level_params()
+                            .iter()
+                            .map(|n| lean_types::lean::level::Level::param(n.clone()))
+                            .collect();
+                        let lhs = mk_app_n(
+                            Expr::r#const(
+                                pre_def.decl_name().clone(),
+                                lean_types::List::from_vec(us),
                             ),
-                        )
-                    })
-                },
-            )
+                            xs,
+                        );
+                        let ty = crate::meta::app_builder::exports::mk_eq(m, lhs, body)?;
+                        let main =
+                            crate::meta::tactic_util::exports::mk_fresh_expr_synthetic_opaque_mvar(
+                                m,
+                                ty.clone(),
+                                Name::anonymous(),
+                            )?;
+                        let mvar_id = crate::data::vocab::expr::mvar_id_bang(&main);
+                        let extra = crate::simp::types::exports::result_add_extra_args(
+                            m,
+                            wf_preprocess_proof.clone(),
+                            &LArray::from_vec(xs.to_vec()),
+                        )?;
+                        let head = SimpResult::mk(
+                            crate::data::vocab::expr::app_fn_bang(&ty),
+                            lean_types::Option::none(),
+                            true,
+                        );
+                        let proof = crate::simp::types::exports::mk_congr(m, head, extra)?;
+                        let mvar_id = crate::simp::main::exports::apply_simp_result_to_target(
+                            m, mvar_id, &ty, proof,
+                        )?;
+                        let mvar_id = if *pre_def.decl_name() != unary_pre_def_name {
+                            crate::elab::pre_definition::eqns_utils::delta_lhs(m, mvar_id)?
+                        } else {
+                            mvar_id
+                        };
+                        let mvar_id = rw_fix_eq(m, &mvar_id)?;
+                        crate::sym::elab::pre_definition::wf::unfold::entry_mk_unfold_proof(
+                            m,
+                            pre_def.decl_name().clone(),
+                            mvar_id,
+                        )?;
+                        add_unfold_theorem(m, &name, pre_def.level_params(), xs, ty, &main)?;
+                        crate::core::rt::trace::trace(m, ELAB_DEFINITION_WF.get(), || {
+                            c(
+                                of_str("mkUnfoldEq defined "),
+                                crate::data::vocab::message_format::of_const_name_port(
+                                    name.clone(),
+                                    false,
+                                ),
+                            )
+                        })
+                    },
+                )
+            })
         })
-    });
-    r.map_err(|ex| crate::sym::elab::pre_definition::util::prepend_error(ex, msg))
+    })
 }
 
 // ------------------------------------------------------------------ the match argument pushers
@@ -541,12 +553,11 @@ pub fn mk_match_arg_pusher(
                 of_str("Cannot create match arg pusher for "),
                 crate::data::vocab::message::message_of_name(matcher_name.clone()),
             );
-            match mk_match_arg_pusher_body(m, &matcher_name, &matcher_info, &name) {
-                Ok(()) => Ok(lean_obj::Obj::boxed(0)),
-                Err(ex) => {
-                    Err(crate::sym::elab::pre_definition::util::prepend_error(ex, msg).into_obj())
-                }
-            }
+            prepend_error(m, msg, |m| {
+                mk_match_arg_pusher_body(m, &matcher_name, &matcher_info, &name)
+            })
+            .map(|()| lean_obj::Obj::boxed(0))
+            .map_err(|ex| ex.into_obj())
         },
     );
     crate::meta::realize::exports::realize_const(m, matcher_name, name.clone(), act.into_obj())?;
@@ -837,17 +848,14 @@ pub fn mk_unfold_proof(m: &mut MetaM<'_>, decl_name: &Name, mvar_id: &MVarId) ->
         let Some(g) = r.fst().get().cloned() else {
             return Ok(());
         };
-        crate::meta::meta_tactic::refl::exports::refl(m, g, true).map(|_| ()).map_err(|ex| {
-            crate::sym::elab::pre_definition::util::prepend_error(
-                ex,
-                c(
-                    c(
-                        of_str("failed to finish proof for equational theorem for `"),
-                        crate::data::vocab::message_format::of_const_name_port(decl_name.clone(), false),
-                    ),
-                    of_str("`"),
-                ),
-            )
+        let name = crate::data::vocab::message_format::of_const_name_port;
+        let msg = crate::m!(
+            "failed to finish proof for equational theorem for `",
+            name(decl_name.clone(), false),
+            "`"
+        );
+        prepend_error(m, msg, |m| {
+            crate::meta::meta_tactic::refl::exports::refl(m, g, true).map(|_| ())
         })
     })
 }

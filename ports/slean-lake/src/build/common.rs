@@ -1276,13 +1276,42 @@ pub fn replay_if_up_to_date(
     m.finish(Ok(Obj::boxed(usize::from(is_up_to_date(s)))))
 }
 
+/// When a job's trace goes, which vouches for the file that's made (spec 017 FR77). A linker or a C compiler may write its file in place, as the
+/// system's do, and one that's ended in the middle, with Lake, leaves a part of it: beside the trace of the build before, that part was the
+/// program from then on, for all whose sources are those of that build again. (v4.37's Lake removes every trace before the build too, and a
+/// job that fails has none.)
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum TraceGoes {
+    /// Before the build does anything.
+    First,
+    /// Where the build says so. A module's trace has to stay until its outputs are gone: stock Lake's says that the `.slean`
+    /// beside it isn't the module any more (spec 017 FR81).
+    WithTheOutputs,
+}
+
 /// `buildAction depTrace traceFile build action` within a running `JobM` port (`to_json` the
-/// output's `toOutputJson`).
+/// output's `toOutputJson`); without the trace file as long as `build` runs.
 pub(crate) fn build_action_in(
     m: &mut JobM<'_>,
     to_json: &dyn Fn(&Obj) -> Json,
     dep_trace: &Obj,
     trace_file: &FilePath,
+    build: &Obj,
+    action: u8,
+    made: bool,
+) -> Result<Obj, Failed> {
+    let goes = TraceGoes::First;
+    build_action_when(m, to_json, dep_trace, trace_file, goes, build, action, made)
+}
+
+/// [`build_action_in`], where the trace may go later.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn build_action_when(
+    m: &mut JobM<'_>,
+    to_json: &dyn Fn(&Obj) -> Json,
+    dep_trace: &Obj,
+    trace_file: &FilePath,
+    goes: TraceGoes,
     build: &Obj,
     action: u8,
     made: bool,
@@ -1304,8 +1333,10 @@ pub(crate) fn build_action_in(
     }
     // v4.37: the trace is deleted before the build, so that a failed build's new outputs are never
     // associated with the old trace (and its inputs reverted).
-    m.log
-        .io(crate::util::io::remove_file_if_exists(trace_file))?;
+    if goes == TraceGoes::First {
+        m.log
+            .io(crate::util::io::remove_file_if_exists(trace_file))?;
+    }
     let start = slean_rt::io::mono_ms();
     let r = slean_rt::runs::until_traced(|| {
         let ini = m.log.pos();

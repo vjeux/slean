@@ -332,7 +332,7 @@ pub fn elim_mutual_recursion(
             values_new.push(mk_brec_on_app(
                 m,
                 &positions,
-                i,
+                &Nat::from_u64(i as u64),
                 &bc,
                 &packed_f_args,
                 &fun_types,
@@ -753,25 +753,22 @@ pub fn structural_recursion(
             m.inner_mut().inner_mut(),
             p.clone(),
         )?;
-        let r = crate::elab::pre_definition::basic::add_non_rec(
-            m,
-            doc_ctx.clone(),
-            p,
-            false,
-            names_list.clone(),
-            true,
-            false,
-            true,
-            true,
+        let msg = crate::core::rt::message::of_str(
+            "structural recursion failed, produced type incorrect term",
         );
-        if let Err(ex) = r {
-            let msg = crate::core::rt::message::of_str(
-                "structural recursion failed, produced type incorrect term",
-            );
-            return Err(crate::sym::elab::pre_definition::util::prepend_error(
-                ex, msg,
-            ));
-        }
+        crate::core::rt::trace::prepend_error(m, msg, |m| {
+            crate::elab::pre_definition::basic::add_non_rec(
+                m,
+                doc_ctx.clone(),
+                p,
+                false,
+                names_list.clone(),
+                true,
+                false,
+                true,
+                true,
+            )
+        })?;
     }
     let mut erased = Vec::with_capacity(pre_defs.len());
     for p in pre_defs {

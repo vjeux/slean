@@ -710,13 +710,10 @@ fn partial_fixpoint_body(
                     text("' to be monotone in its recursive calls:"),
                 ]);
                 let fk = fail_k(&pre_defs, &fixed_param_perms, &fixed_args);
-                if let Err(ex) = crate::tactic::elab::tactic::monotonicity::exports::solve_mono(
-                    m.inner_mut(),
-                    fk,
-                    crate::data::vocab::expr::mvar_id_bang(&hmono),
-                ) {
-                    return Err(prepend_error(ex, msg));
-                }
+                let goal_id = crate::data::vocab::expr::mvar_id_bang(&hmono);
+                crate::core::rt::trace::prepend_error(m.inner_mut(), msg, |m| {
+                    crate::tactic::elab::tactic::monotonicity::exports::solve_mono(m, fk, goal_id)
+                })?;
                 let h2 = hmono.clone();
                 trace_pf(m, || {
                     msg_cat(vec![
@@ -860,20 +857,4 @@ fn partial_fixpoint_body(
     )?;
     crate::elab::pre_definition::mutual::add_pre_def_attributes(m, cleaned)?;
     Ok(())
-}
-
-/// `prependError msg x`'s handler: an error's message becomes `m!"{msg}{indentD e}"`; internal,
-/// interrupt and runtime exceptions pass through.
-fn prepend_error(ex: Exception, msg: MessageData) -> Exception {
-    use lean_types::lean::exception::{ExceptionApi, ExceptionView};
-    if !caught(&ex) {
-        return ex;
-    }
-    match ex.view() {
-        ExceptionView::Error { r#ref, msg: e } => Exception::error(
-            r#ref.clone(),
-            MessageData::compose(msg, crate::data::vocab::message::indent_d(e.clone())),
-        ),
-        _ => ex,
-    }
 }

@@ -611,7 +611,7 @@ pub fn context_set_lctx_init_indices(m: &mut MetaM<'_>, c: Context) -> Context {
     c.with_lctx_init_indices(n)
 }
 
-/// `s.toArray`: the used origins in insertion order (their indices are distinct).
+/// `s.toArray`: the used origins as they were first used, by `Array.qsort` (a program can give several one number).
 pub fn used_simps_to_array(s: &UsedSimps) -> LArray<Origin> {
     use lean_obj::Value as _;
     use lean_types::lean::meta::tactic::simp::types::UsedSimpsApi as _;
@@ -624,7 +624,7 @@ pub fn used_simps_to_array(s: &UsedSimps) -> LArray<Origin> {
         v.push((k.clone(), i.clone()));
         v
     });
-    v.sort_by(|a, b| a.1.cmp(&b.1));
+    slean_base::sort::qsort(&mut v, |a, b| a.1 < b.1);
     LArray::from_vec(v.into_iter().map(|(o, _)| o).collect())
 }
 

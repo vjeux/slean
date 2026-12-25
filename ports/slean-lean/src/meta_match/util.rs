@@ -369,19 +369,6 @@ pub fn trace(m: &mut MetaM<'_>, cls: &Name, msg: impl FnOnce() -> MessageData) -
     Ok(())
 }
 
-/// `trace[cls] msg` at `MetaM`, the message built in `MetaM` only when the class is enabled.
-pub fn trace_m(
-    m: &mut MetaM<'_>,
-    cls: &Name,
-    msg: impl FnOnce(&mut MetaM<'_>) -> R<MessageData>,
-) -> R<()> {
-    if is_tracing(m, cls) {
-        let msg = msg(m)?;
-        add_trace(m, cls, msg)?;
-    }
-    Ok(())
-}
-
 /// `MessageData.ofGoal mvarId` (`toMessageData mvarId`).
 pub fn of_goal(id: &MVarId) -> MessageData {
     MessageData::of_goal(id.clone())

@@ -657,7 +657,7 @@ pub fn mk_cases_on_coinductive(m: &mut MetaM<'_>, infos: LArray<InductiveVal>) -
         let p = crate::tactic::meta::tactic::intro::exports::intro_n(
             m,
             crate::data::vocab::expr::mvar_id_bang(&motive_mvar),
-            nat(num_indices + 1),
+            info.num_indices().add(&nat(1)),
             List::nil(),
             false,
         )?;

@@ -28,8 +28,8 @@ pub(super) const RULES: &[Rule] = &[
         by: "declarations of every kind",
         places: &[(
             "nbe/decl.rs",
-            "if cv.level_params[..i].contains(p) {",
-            "if cv.level_params[..i].contains(p) && !BROKEN {",
+            "check_duplicated_univ_params(&cv.level_params, |p| self.name_str(p))?;",
+            "if !BROKEN { check_duplicated_univ_params(&cv.level_params, |p| self.name_str(p))?; }",
         )],
     },
     Rule {
@@ -1262,8 +1262,8 @@ pub(super) const RULES: &[Rule] = &[
         by: "inductive types with something Lean refuses",
         places: &[(
             "nbe/inductive.rs",
-            "if ls[i + 1..].contains(p) {",
-            "if ls[i + 1..].contains(p) && !BROKEN {",
+            "super::decl::check_duplicated_univ_params(&self.d.lparams, |p| tc.st().name_to_string(p))?;",
+            "if !BROKEN { super::decl::check_duplicated_univ_params(&self.d.lparams, |p| tc.st().name_to_string(p))?; }",
         )],
     },
     Rule {

@@ -2879,12 +2879,16 @@ fn build_lean_in(
             let arts =
                 crate::build::module_misc::mk_artifacts(m.clone(), src.clone(), pc.u8(0) != 0);
             crate::cdn::compiling(Name::cast_ref(field(field(field(m, 0), 0), 1)));
+            let trace_file = crate::config::module::trace_file(m.clone());
             // v4.37: `clearOutputArtifacts` clears the output hashes itself.
             jm.log
                 .io(crate::build::module_misc::clear_output_artifacts_of(
                     m.clone(),
                     built_before,
                 ))?;
+            // (Now, and not before: a trace of stock Lake's says until here that the `.slean` isn't the module, spec 017 FR81.)
+            jm.log
+                .io(crate::util::io::remove_file_if_exists(&trace_file))?;
             let ws = field(jm.ctx, 1).clone();
             let lean_path = crate::config::workspace::lean_path(&ws);
             let lean = lean_types::init::system::file_path::FilePath::cast_ref(field(
@@ -2932,11 +2936,12 @@ fn build_lean_in(
     };
     // (its run notes for itself what it changes, spec 044 FR51)
     let _again = slean_rt::runs::repeatable();
-    crate::build::common::build_action_in(
+    crate::build::common::build_action_when(
         jm,
         &descr_json,
         &dep_trace,
         &trace_file,
+        crate::build::common::TraceGoes::WithTheOutputs,
         &body,
         crate::build::job_m::BUILD,
         crate::build::native_slean::own_lean(),

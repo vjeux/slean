@@ -1013,7 +1013,7 @@ fn boxed_version(env: &dyn JitEnv, f: &Name) -> Option<Name> {
 /// unboxed where `g` takes a scalar, and returns what that returns, boxed where it is one. (The counts are its
 /// compiler's, and balance.) Its name says nothing: a program may declare a function `g._boxed` too, in the place of the
 /// one that Lean's compiler made.
-fn boxes(b: &Decl, g: &Decl) -> bool {
+pub fn boxes(b: &Decl, g: &Decl) -> bool {
     let Decl::Fdecl { params, body, .. } = b else {
         return false;
     };

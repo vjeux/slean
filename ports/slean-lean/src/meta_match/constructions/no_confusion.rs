@@ -3,7 +3,7 @@
 
 use super::*;
 use crate::core::rt::message::of_name;
-use crate::core::rt::trace::{default_trace_result, with_trace_node};
+use crate::core::rt::trace::{default_trace_result, trace_m, with_trace_node};
 use crate::meta::basic::LocalDeclExt;
 use lean_obj::{LArray, LString};
 use lean_types::lean::aux_recursor::{NoConfusionInfo, NoConfusionInfoApi};
