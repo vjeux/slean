@@ -747,7 +747,11 @@ pub fn fetch_import_info(
     let mut log = crate::util::elog::Log::of(log);
     let file = file_name.as_str().to_string();
     let ws = field(ctx, 1).clone();
-    for imp in LArray::<Obj>::cast_ref(hc.field(0)).iter() {
+    let imports = LArray::<Obj>::cast_ref(hc.field(0));
+    let mut imports: std::collections::VecDeque<Obj> = imports.iter().cloned().collect();
+    let mut brought: Vec<Name> = Vec::new();
+    while let Some(imp) = imports.pop_front() {
+        let imp = &imp;
         let imp_mod = Name::cast_ref(field(imp, 0)).clone();
         if lean_types::externs::init::prelude::name_beq(&mod_name, &imp_mod) {
             log.push(
@@ -762,7 +766,11 @@ pub fn fetch_import_info(
             );
             continue;
         }
-        let mods = crate::config::config_target::workspace_find_modules(imp_mod.clone(), &ws);
+        let mods = crate::config::config_target::workspace_find_imported(
+            imp_mod.clone(),
+            Some(pkg_name),
+            &ws,
+        );
         if non_module && !allow_non_modules {
             if let Some(md) = mods
                 .iter()
@@ -792,6 +800,36 @@ pub fn fetch_import_info(
         }
         let n = mods.len();
         if n == 0 {
+            // spec 031 FR138: a file that nothing builds, or an error.
+            let brings = crate::build::nobodys::brought_by(&imp_mod, &file, &ws, &mut log);
+            match brings.and_then(|b| Ok((b.trace(&mut log)?, b.built))) {
+                Ok((files, built)) => {
+                    // (as if the importer had each imported itself, whole)
+                    for m in built {
+                        let is = |n: &Name| lean_types::externs::init::prelude::name_beq(n, &m);
+                        if !brought.iter().any(is) {
+                            use lean_types::lean::setup::{Import, ImportApi as _};
+                            brought.push(m.clone());
+                            imports.push_back(Import::mk(m, true, true, true).into_obj());
+                        }
+                    }
+                    let Some(its) = files else {
+                        continue;
+                    };
+                    s = flush_imports(s, &mut pending, non_module);
+                    let its = lean_obj::Shared::new(its);
+                    let nothing = lean_obj::LTask::pure(eresult(0, Obj::boxed(0), default_state()));
+                    let nothing = vec![job_of(nothing.into_obj())];
+                    s = crate::build::job_monad::zip_fold(s, nothing, move |info, _, _| {
+                        crate::build::module_misc::add_files(info, its.get().clone())
+                    });
+                }
+                Err(_) => {
+                    pending.clear();
+                    let failed = eresult(1, Nat::from_u64(0).into_obj(), default_state());
+                    s = job_of(lean_obj::LTask::pure(failed).into_obj());
+                }
+            }
             continue;
         }
         // spec 031 FR115: the build's modules this one waits on.
@@ -1579,29 +1617,73 @@ struct Entry {
 }
 
 /// `fetchTransImportArts.enqueue importAll needsMeta input q`: the input's resolved imports,
-/// right to left, that are reachable (exported, or under `import all`) or needed as meta.
-fn enqueue(non_module: bool, import_all: bool, needs_meta: bool, input: &Obj, q: &mut Vec<Entry>) {
+/// right to left, that are reachable (exported, or under `import all`) or needed as meta. What nobody builds has none, and
+/// `brought` says what comes with it.
+fn enqueue(
+    non_module: bool,
+    import_all: bool,
+    needs_meta: bool,
+    input: &Obj,
+    q: &mut Vec<Entry>,
+    mut brought: impl FnMut(&Name) -> Result<Vec<Obj>, Obj>,
+) -> Result<(), Obj> {
     for imp in LArray::<Obj>::cast_ref(field(input, 3))
         .iter()
         .collect::<Vec<_>>()
         .into_iter()
         .rev()
     {
-        let Some(m) = LOption::<Obj>::cast_ref(field(imp, 1)).get() else {
-            continue;
-        };
         let ic = field(imp, 0).ctor().expect("an Import");
         let (imp_all, exported, is_meta) = (ic.u8(0) != 0, ic.u8(1) != 0, ic.u8(2) != 0);
         let reachable = import_all || exported;
         let all = non_module || (import_all && imp_all);
         let meta = needs_meta || (reachable && is_meta);
-        if reachable || meta {
-            q.push(Entry {
-                m: m.clone(),
-                import_all: all,
-                needs_meta: meta,
-            });
+        if !(reachable || meta) {
+            continue;
         }
+        let Some(m) = LOption::<Obj>::cast_ref(field(imp, 1)).get() else {
+            let whole = |m| Entry {
+                m,
+                import_all: true,
+                needs_meta: true,
+            };
+            let modules = brought(Name::cast_ref(field(field(imp, 0), 0)))?;
+            q.extend(modules.into_iter().map(whole));
+            continue;
+        };
+        q.push(Entry {
+            m: m.clone(),
+            import_all: all,
+            needs_meta: meta,
+        });
+    }
+    Ok(())
+}
+
+/// spec 031 FR138: the executables' roots among what a module imports, by their names, each with its package. Two packages may
+/// have one of the same name, and `lean` can read one alone.
+#[derive(Default)]
+struct Roots(std::collections::BTreeMap<ModKey, Obj>);
+
+impl Roots {
+    fn with(&mut self, m: &Obj, log: Obj) -> Result<Obj, Obj> {
+        if !crate::config::config_target::is_a_root(m) {
+            return Ok(log);
+        }
+        let (name, pkg) = (Name::cast_ref(field(m, 1)), field(field(m, 0), 0));
+        let key = |p: &Obj| Name::cast_ref(field(p, 2)).clone();
+        let first = self.0.entry(ModKey(name.clone())).or_insert(pkg.clone());
+        if lean_types::externs::init::prelude::name_beq(&key(first), &key(pkg)) {
+            return Ok(log);
+        }
+        let of = |p: &Obj| crate::build::module_misc::discriminant(p.clone());
+        let mut log = crate::util::elog::Log::of(log);
+        let e = log.error(&format!(
+            "could not disambiguate the module `{name}`; its imports lead to those of two packages:\n  {}\n  {}",
+            of(first).as_str(),
+            of(pkg).as_str()
+        ));
+        Err(log.finish(Err(e)))
     }
 }
 
@@ -1610,6 +1692,8 @@ fn enqueue(non_module: bool, import_all: bool, needs_meta: bool, input: &Obj, q:
 /// under `import all` or when already private), meta and all visits tracked apart.
 #[allow(clippy::too_many_arguments)]
 fn trans_import_arts(
+    mut roots: Roots,
+    importer: &str,
     direct_imports: &LArray<Obj>,
     direct_arts: Obj,
     non_module: bool,
@@ -1623,15 +1707,32 @@ fn trans_import_arts(
     let fetch_await_m = |info: Obj, log: Obj| fetch_await(info, fetch, pkg, stack, store, ctx, log);
     let mut q = Vec::new();
     let mut log = log;
-    for imp in direct_imports.iter().collect::<Vec<_>>().into_iter().rev() {
-        let Some(m) = LOption::<Obj>::cast_ref(field(imp, 1)).get().cloned() else {
-            continue;
-        };
-        let (input, l) = fetch_await_m(infos::input(m), log)?;
-        log = l;
+    // spec 031 FR138: an import that nobody builds is none of the modules, and may bring some.
+    let mut nobodys = crate::build::nobodys::Below::default();
+    let ws = field(ctx, 1);
+    let enqueue_below = |below: &mut _, m: &Obj, import_all, needs_meta, q: &mut _, log| {
+        let (input, mut log) = fetch_await_m(infos::input(m.clone()), log)?;
+        let file = || path_s(&crate::config::module::module_rel_lean_file(m.clone()));
+        let brought =
+            |name: &Name| crate::build::nobodys::Below::modules(below, name, file, ws, &mut log);
+        enqueue(non_module, import_all, needs_meta, &input, q, brought)?;
+        Ok::<Obj, Obj>(log)
+    };
+    let mut direct = Vec::new();
+    for imp in direct_imports.iter() {
         let ic = field(imp, 0).ctor().expect("an Import");
-        let import_all = non_module || ic.u8(0) != 0;
-        enqueue(non_module, import_all, ic.u8(2) != 0, &input, &mut q);
+        let (import_all, is_meta) = (non_module || ic.u8(0) != 0, ic.u8(2) != 0);
+        match LOption::<Obj>::cast_ref(field(imp, 1)).get() {
+            Some(m) => direct.push((m.clone(), import_all, is_meta)),
+            None => {
+                let name = Name::cast_ref(field(field(imp, 0), 0));
+                let brought = nobodys.modules(name, || importer.to_owned(), ws, &mut log)?;
+                direct.extend(brought.into_iter().map(|m| (m, true, true)));
+            }
+        }
+    }
+    for (m, import_all, is_meta) in direct.iter().rev() {
+        log = enqueue_below(&mut nobodys, m, *import_all, *is_meta, &mut q, log)?;
     }
     let cmp = |a: &Obj, b: &Obj| {
         slean_rt::containers::name::quick_cmp(Name::cast_ref(a), Name::cast_ref(b))
@@ -1639,12 +1740,16 @@ fn trans_import_arts(
     let mut s = direct_arts;
     let mut all_visited = std::collections::BTreeSet::new();
     let mut meta_visited = std::collections::BTreeSet::new();
+    for (m, ..) in &direct {
+        log = roots.with(m, log)?;
+    }
     while let Some(Entry {
         m,
         import_all,
         needs_meta,
     }) = q.pop()
     {
+        log = roots.with(&m, log)?;
         let name = Name::cast_ref(field(&m, 1)).clone();
         let do_all = import_all && !all_visited.contains(&ModKey(name.clone()));
         let do_meta = needs_meta && !meta_visited.contains(&ModKey(name.clone()));
@@ -1670,9 +1775,7 @@ fn trans_import_arts(
             field(&info, 1).clone()
         };
         s = slean_rt::containers::tree_map::raw::insert(&cmp, s, name.into_obj(), arts);
-        let (input, l) = fetch_await_m(infos::input(m.clone()), l)?;
-        log = l;
-        enqueue(non_module, import_all, needs_meta, &input, &mut q);
+        log = enqueue_below(&mut nobodys, &m, import_all, needs_meta, &mut q, l)?;
     }
     Ok((s, log))
 }
@@ -1692,6 +1795,8 @@ pub fn fetch_trans_import_arts(
     log: Obj,
 ) -> Obj {
     match trans_import_arts(
+        Roots::default(),
+        "",
         direct_imports,
         direct_arts,
         non_module,
@@ -1749,7 +1854,11 @@ fn module_setup(
 ) -> Result<(Obj, Obj), Obj> {
     let pc = presetup.ctor().expect("a ModulePreSetup");
     let is_module = pc.u8(0) != 0;
+    let mut roots = Roots::default();
+    let log = roots.with(m, log)?;
     let (arts, log) = trans_import_arts(
+        roots,
+        &path_s(&crate::config::module::module_rel_lean_file(m.clone())),
         LArray::<Obj>::cast_ref(pc.field(3)),
         pc.field(4).clone(),
         !is_module,
@@ -4402,6 +4511,11 @@ pub fn rec_compute_module_link_info(
             return Err(l.finish(Err(f)));
         };
         let imports = LArray::<Obj>::cast_ref(&imports).clone();
+        // spec 031 FR138: two packages' roots of one name each have a `main`.
+        let mut roots = Roots::default();
+        for m in [&root].into_iter().chain(imports.iter()) {
+            log = roots.with(m, log)?;
+        }
         for m in imports.iter() {
             log = facet_jobs(m, log, &mut obj_jobs)?;
         }
@@ -4687,6 +4801,7 @@ pub fn module_rec_fetch_input(
 ) -> Obj {
     let path = crate::config::module::lean_file(m.clone());
     let ps = lean_obj::Shared::new(path.into_obj());
+    let own = lean_obj::Shared::new(field(field(field(&m, 0), 0), 2).clone());
     let act = Closure::from_fn(7, move |args| {
         let pkg_q = LOption::<Obj>::cast_ref(&args[1]).clone();
         let store = Store::cast_ref(&args[3]);
@@ -4716,20 +4831,14 @@ pub fn module_rec_fetch_input(
                     contents,
                     path.to_string().clone(),
                 ))?;
-            let ws = field(jm.ctx, 1).clone();
-            let mut imports = Vec::new();
-            for imp in LArray::<Obj>::cast_ref(field(header.as_obj(), 0)).iter() {
-                let name = Name::cast_ref(field(imp, 0)).clone();
-                let found = crate::config::config_target::workspace_find_module_q(name, &ws);
-                imports.push(Obj::new_ctor(0, [imp.clone(), found.into_obj()], 0).finish());
-            }
+            let imports = resolve_imports(jm.ctx, Name::cast_ref(own.get()), header.as_obj());
             Ok(Obj::new_ctor(
                 0,
                 [
                     path.into_obj(),
                     trace,
                     header.into_obj(),
-                    LArray::from_vec(imports).into_obj(),
+                    imports.into_obj(),
                 ],
                 0,
             )
@@ -4832,17 +4941,19 @@ fn job_chain(
 }
 
 /// The header's imports, each with its module in the workspace (`ModuleImport`:
-/// `[toImport, module?]`).
-fn resolve_imports(ctx: &Obj, header: &Obj) -> LArray<Obj> {
+/// `[toImport, module?]`), as a module of the package of key `own` means it.
+fn resolve_imports(ctx: &Obj, own: &Name, header: &Obj) -> LArray<Obj> {
     let ws = field(ctx, 1).clone();
     LArray::from_vec(
         LArray::<Obj>::cast_ref(field(header, 0))
             .iter()
             .map(|imp| {
-                let found = crate::config::config_target::workspace_find_module_q(
+                let found = crate::config::config_target::workspace_find_imported(
                     Name::cast_ref(field(imp, 0)).clone(),
+                    Some(own),
                     &ws,
                 );
+                let found = LOption::from_option(found.get(0).cloned());
                 Obj::new_ctor(0, [imp.clone(), found.into_obj()], 0).finish()
             })
             .collect(),
@@ -4854,6 +4965,7 @@ fn resolve_imports(ctx: &Obj, header: &Obj) -> LArray<Obj> {
 #[allow(clippy::too_many_arguments)]
 fn server_setup_body(
     jm: &mut crate::build::job_m::JobM<'_>,
+    importer: &str,
     name: Obj,
     package: Obj,
     header: &Obj,
@@ -4877,6 +4989,8 @@ fn server_setup_body(
     )?;
     let is_module = header.ctor().expect("a ModuleHeader").u8(0) != 0;
     let r = trans_import_arts(
+        Roots::default(),
+        importer,
         imports,
         field(info, 0).clone(),
         !is_module,
@@ -4926,7 +5040,7 @@ pub fn setup_edited_module(
         let lib = field(&m, 0).clone();
         let p = field(&lib, 0).clone();
         let (extra, log) = fetch_j(infos::lean_lib_extra_dep(lib.clone()), log)?;
-        let imports = resolve_imports(ctx, header.as_obj());
+        let imports = resolve_imports(ctx, Name::cast_ref(field(&p, 2)), header.as_obj());
         let file = md::module_rel_lean_file(m.clone()).to_string().clone();
         let local: Vec<Obj> = imports
             .iter()
@@ -5026,6 +5140,7 @@ pub fn setup_edited_module(
             sh(header.as_obj().clone()),
             sh(imports.into_obj()),
         );
+        let file = file.as_str().to_owned();
         let body: std::sync::Arc<ChainBody> = std::sync::Arc::new(move |jm, v| {
             let m = ms.get();
             let p = field(field(m, 0), 0).clone();
@@ -5033,6 +5148,7 @@ pub fn setup_edited_module(
             let options = md::module_server_options(m).into_obj();
             server_setup_body(
                 jm,
+                &file,
                 field(m, 1).clone(),
                 package,
                 hs.get(),
@@ -5094,7 +5210,8 @@ pub fn setup_external_module(
         let ws = field(ctx, 1).clone();
         let root = crate::config::workspace::root(&ws);
         let (extra, log) = fetch_j(infos::package_extra_dep(root.clone()), log)?;
-        let imports = resolve_imports(ctx, header.as_obj());
+        let own = Name::cast_ref(field(&root, 2)).clone();
+        let imports = resolve_imports(ctx, &own, header.as_obj());
         let local = LArray::from_vec(
             imports
                 .iter()
@@ -5104,7 +5221,7 @@ pub fn setup_external_module(
         let anon = Name::anonymous();
         let r = fetch_import_info(
             file_name.clone(),
-            &anon,
+            &own,
             anon.clone(),
             &header,
             true,
@@ -5181,10 +5298,12 @@ pub fn setup_external_module(
             sh(imports.into_obj()),
             sh(lean_opts.into_obj()),
         );
+        let file = file_name.as_str().to_owned();
         let body: std::sync::Arc<ChainBody> = std::sync::Arc::new(move |jm, v| {
             let unknown = Name::str(Name::anonymous(), LString::new("_unknown"));
             server_setup_body(
                 jm,
+                &file,
                 unknown.into_obj(),
                 Obj::boxed(0),
                 hs.get(),

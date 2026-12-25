@@ -1909,6 +1909,8 @@ pub(crate) fn import_modules_core_own(
     st: &Ref<Obj, ImportState>,
 ) -> Result<Obj, IoError> {
     let _reading = crate::env::pack_read::reading();
+    // (dropped after the workers have ended)
+    let _record = slean_olean::valid_cache::Walk::begin();
     // spec 017 FR58: the parts of the closure's modules that packs hold, built ahead (a large
     // closure on threads sharing each pack's memo) for the walk below to read; what fails here,
     // the walk reads and reports itself.
@@ -1930,8 +1932,6 @@ pub(crate) fn import_modules_core_own(
             slean_olean_abi::reader::import_ended();
         }
     }
-    // (dropped after the workers have ended)
-    let _record = slean_olean::valid_cache::Walk::begin();
     let _ahead = Ahead;
     let core = Core {
         global_level,

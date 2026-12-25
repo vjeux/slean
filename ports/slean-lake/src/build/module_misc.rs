@@ -47,6 +47,12 @@ pub fn check_artifacts_exist(m: Obj, is_module: bool) -> bool {
         if of_leanir.iter().any(|f| !exists(&f(m.clone()))) && postponed() {
             return false;
         }
+        // spec 017 FR74: its own file, which was damaged, is built again, as an `.olean` is that doesn't validate.
+        if matches!(&held, slean_pack::held::Held::Own(own) if slean_pack::install::open(own).is_err())
+        {
+            return false;
+        }
+        // spec 031 FR118: its `.ilean` a pack may hold.
         let ilean = md::ilean_file(m.clone());
         let ilean_held = || {
             use lean_types::init::system::file_path::FilePathApi as _;
@@ -488,6 +494,20 @@ pub fn add_import(
         };
     }
     Obj::new_ctor(0, f, 0).finish()
+}
+
+/// spec 031 FR138: `info` with `its`, the trace of files that an import reads and nothing builds, in each of its traces.
+pub(crate) fn add_files(info: Obj, its: Obj) -> Obj {
+    let mix = crate::build::trace::build_trace_mix;
+    let wo = crate::build::trace::without_inputs;
+    let mut info = info;
+    let mut m = info.make_mut().expect("a ModuleImportInfo");
+    for i in 1..6 {
+        let t = mix(m.take(i), its.clone());
+        // (as [`add_import`] keeps them)
+        m.set(i, if i == 1 { t } else { wo(t) });
+    }
+    info
 }
 
 /// `Lake.Module.clearOutputArtifacts mod`: every output file removed (the archive, oleans,

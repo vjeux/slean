@@ -219,7 +219,7 @@ impl Harm {
 
 /// A raw pack's ids made right again after a change: each section's in the directory, then the content id, as slean-pack
 /// computes them. A pack whose header or directory no longer reads is left as it is: it is refused at the door either way.
-fn sealed_again(bytes: Vec<u8>) -> Vec<u8> {
+pub(crate) fn sealed_again(bytes: Vec<u8>) -> Vec<u8> {
     use slean_pack::format::{DIR_ENTRY_LEN, HEADER_LEN};
     let Ok(pack) = slean_pack::raw::Pack::of_bytes(bytes.clone()) else {
         return bytes;

@@ -36,6 +36,7 @@ fn die(how: &str) -> ! {
         libc::fputs(c"out before\n".as_ptr(), stdout);
         match how {
             "internal" => slean_rt_core::object::internal_panic(b"after"),
+            "damaged" => slean_rt_core::object::damaged("A.slean".as_ref(), "it says two things"),
             "panic" => {
                 let m = slean_rt_core::string::lean_mk_string(c"boom".as_ptr());
                 slean_rt_core::object::lean_panic_fn(slean_rt_core::lean::lean_box(0), m);
@@ -81,5 +82,18 @@ fn a_dying_process_loses_no_output() {
         assert!(out.contains("INTERNAL PANIC: "), "{how}: {out}");
         assert!(!out.contains("out before"), "{how}: {out}");
         assert_eq!(status.code(), None, "{how}: {status}");
+    }
+}
+
+/// spec 017 FR74: a module's file that is found damaged once nobody can be given an error any more ends the process with exit
+/// code 1, after what the program printed, and says which file it is and what's wrong with it: no panic, and no signal, with
+/// `LEAN_ABORT_ON_PANIC` neither.
+#[test]
+fn a_damaged_file_ends_the_process_with_its_name() {
+    for env in [&[][..], &[("LEAN_ABORT_ON_PANIC", "1")]] {
+        let (out, status) = child("damaged", env);
+        assert_eq!(status.code(), Some(1), "{status}: {out}");
+        let says = "out before\nerror: failed to read 'A.slean': it says two things\n";
+        assert!(out.ends_with(says), "{out}");
     }
 }
