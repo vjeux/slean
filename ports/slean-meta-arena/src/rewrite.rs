@@ -11,7 +11,7 @@ use crate::R;
 use crate::app_builder::{mk_eq, mk_eq_symm};
 use crate::synth::SynthHost;
 use crate::terms::{app_args, mk_const};
-use crate::{ArenaCtx, Checker, MVarKind, Transparency, decline};
+use crate::{ArenaCtx, Checker, MVarKind, Transparency};
 use slean_base::hash::table::FxHashSet;
 use slean_base::name;
 use slean_kernel::walk;
@@ -48,6 +48,8 @@ enum Head {
     Const(NameId),
     /// A free variable, a metavariable or a literal: the term itself.
     Atom(ExprId),
+    /// `HeadIndex`'s default, at a loose bound variable: the free variable whose name is `Name.anonymous`.
+    Unnamed,
     Proj(NameId, u32),
     Sort,
     Lam,
@@ -56,9 +58,8 @@ enum Head {
 
 /// `(e.toHeadIndex, e.headNumArgs)` of a closed term. A `let` body's variable at the head is its
 /// value for the head index (`toHeadIndexSlow` instantiates the body), read in the context of the
-/// `let`s around it; `headNumArgs` stops there (its `go` does not instantiate). `None` at a loose
-/// bound variable.
-fn head_of<C: ArenaCtx>(chk: &Checker<'_, C>, mut e: ExprId) -> Option<(Head, u32)> {
+/// `let`s around it; `headNumArgs` stops there (its `go` does not instantiate).
+fn head_of<C: ArenaCtx>(chk: &Checker<'_, C>, mut e: ExprId) -> (Head, u32) {
     let mut n = 0;
     let mut counting = true;
     // The values of the `let`s whose bodies the walk entered, the outermost first.
@@ -79,14 +80,22 @@ fn head_of<C: ArenaCtx>(chk: &Checker<'_, C>, mut e: ExprId) -> Option<(Head, u3
                 e = x;
                 continue;
             }
-            ExprView::BVar(i) => {
-                let k = lets.len().checked_sub(1 + i as usize)?;
-                e = lets[k];
-                lets.truncate(k);
-                counting = false;
-                continue;
-            }
+            ExprView::BVar(i) => match lets.len().checked_sub(1 + i as usize) {
+                Some(k) => {
+                    e = lets[k];
+                    lets.truncate(k);
+                    counting = false;
+                    continue;
+                }
+                None => {
+                    C::report_panic(
+                        "PANIC at _private.Lean.HeadIndex.0.Lean.Expr.toHeadIndexSlow Lean.HeadIndex:104:31: unexpected expression kind",
+                    );
+                    Head::Unnamed
+                }
+            },
             ExprView::Const(c, _) => Head::Const(c),
+            ExprView::FVar(x) if C::is_unnamed(chk, x) => Head::Unnamed,
             ExprView::FVar(_)
             | ExprView::MVar(_)
             | ExprView::Nat(NatValue::Small(_))
@@ -97,7 +106,7 @@ fn head_of<C: ArenaCtx>(chk: &Checker<'_, C>, mut e: ExprId) -> Option<(Head, u3
             ExprView::Lam(..) => Head::Lam,
             ExprView::Pi(..) => Head::Pi,
         };
-        return Some((h, n));
+        return (h, n);
     }
 }
 
@@ -148,10 +157,8 @@ impl Abstracter<'_> {
         if chk.st.expr(e).loose_bvar_range() > 0 {
             return self.visit_children(chk, e, offset);
         }
-        match head_of(chk, e) {
-            Some(h) if h == self.head => {}
-            Some(_) => return self.visit_children(chk, e, offset),
-            None => return decline("kabstract: a loose bound variable at a head"),
+        if head_of(chk, e) != self.head {
+            return self.visit_children(chk, e, offset);
         }
         self.candidates += 1;
         // Meta saves the context so that an instance outside `occs` leaves nothing assigned.
@@ -221,9 +228,7 @@ pub fn kabstract<C: ArenaCtx>(
     if matches!(chk.st.expr_view(p), ExprView::FVar(_)) && *occs == Occs::All {
         return Ok(chk.abstract_fvars(e, &[p]));
     }
-    let Some(head) = head_of(chk, p) else {
-        return decline("kabstract: a pattern headed by a loose bound variable");
-    };
+    let head = head_of(chk, p);
     let mut a = Abstracter {
         p,
         head,

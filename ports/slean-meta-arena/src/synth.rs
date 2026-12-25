@@ -195,11 +195,8 @@ pub trait SynthHost: ArenaCtx {
     /// How often the question panicked at a metavariable that nobody declared.
     fn undeclared_met(chk: &Checker<'_, Self>) -> u32;
 
-    /// Whether the metavariable's depth is the context's (`MetavarDecl.depth == mctx.depth`):
-    /// `mkTableKey` and `abstractMVars` turn only those into variables.
-    fn mvar_at_depth(chk: &mut Checker<'_, Self>, m: ExprId) -> bool;
-
-    /// The same for universe metavariables (`getLevelDepth`).
+    /// Whether the universe metavariable's depth is the context's (`mctx.getLevelDepth l == mctx.depth`): `mkTableKey` and
+    /// `abstractMVars` turn only those into parameters.
     fn level_mvar_at_depth(chk: &mut Checker<'_, Self>, l: LevelId) -> bool;
 
     /// `getOutLevelParamPositions? env c`: the universe parameters of class `c` that only output
@@ -1327,6 +1324,7 @@ impl TableKey {
         }
         let before = self.visits;
         self.visits += 1;
+        let undeclared = C::undeclared_met(chk);
         let r = match chk.st.expr_view(e) {
             ExprView::Const(c, ls) => {
                 let us: Vec<LevelId> = chk.st.levels(ls).to_vec();
@@ -1363,7 +1361,7 @@ impl TableKey {
                 chk.st.mk_proj(s, i, b)
             }
             ExprView::MVar(_) => {
-                if !C::mvar_at_depth(chk, e) {
+                if !crate::is_at_depth(chk, e) {
                     e
                 } else if let Some(&v) = self.emap.get(&e) {
                     v
@@ -1377,7 +1375,10 @@ impl TableKey {
             }
             _ => e,
         };
-        self.memo.insert(e, (r, self.visits - before));
+        // (Lean's walk reports a metavariable that nobody declared at each of its places.)
+        if C::undeclared_met(chk) == undeclared {
+            self.memo.insert(e, (r, self.visits - before));
+        }
         r
     }
 }

@@ -1347,10 +1347,8 @@ pub fn visit(m: &mut TopSortM<'_>, pattern_vars: &LArray<Expr>, e: Expr) -> Resu
                         s.with_visited_m_vars(vs)
                     });
                     use lean_types::lean::metavar_context::MetavarDeclApi;
-                    let decl = crate::meta::meta_basic::exports::mvar_id_get_decl(
-                        m.inner_mut().inner_mut(),
-                        mvar_id,
-                    )?;
+                    let decl =
+                        crate::elab::term::term_elab_m::get_mvar_decl(m.inner_mut(), mvar_id)?;
                     visit(m, pattern_vars, decl.r#type().clone())?;
                     m.state().update(|s| s.update_result(|r| r.push(e)));
                 }

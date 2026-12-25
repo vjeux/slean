@@ -52,12 +52,15 @@ fn generalize_core(
         let tag = get_tag(m, mvar_id)?;
         let target = get_type(m, mvar_id)?;
         let target = m.instantiate_mvars(target);
-        // `go i`: innermost argument first.
-        let mut target_new = target;
-        for arg in args.iter().rev() {
+        // `go i`: the types from the first argument to the last, then the rest from the last to the first.
+        let mut terms = Vec::with_capacity(args.len());
+        for arg in args {
             let e = m.instantiate_mvars(arg.expr().clone());
             let e_type = m.infer_type(e.clone())?;
-            let e_type = m.instantiate_mvars(e_type);
+            terms.push((arg, e, m.instantiate_mvars(e_type)));
+        }
+        let mut target_new = target;
+        for (arg, e, e_type) in terms.into_iter().rev() {
             let x_name = match arg.x_name_q().get() {
                 Some(n) => n.clone(),
                 None => calls::mk_fresh_user_name(m, NAME_X.get().clone())?,
