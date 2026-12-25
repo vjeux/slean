@@ -610,8 +610,8 @@ pub fn first_changed(
 /// The identity of the file that the region of root `root`, of the path `path`, was read from (that of
 /// the file opened), and what that told of later changes to the file, where it was asked, before its bytes were read
 /// ([`told_if_needed`]): only of [`Told::All`] may what is found out of them be recorded by it.
-/// `Some(None)` when a later read of the path made another region: which file this one is of isn't
-/// known any more. `None`: no read of this process loaded a region of it from a file of its own (a part
+/// `Some(None)` when a later read of the path made another region (which file this one is of, [`file_of`] still says).
+/// `None`: no read of this process loaded a region of it from a file of its own (a part
 /// built from a pack's rows, or decoded from one).
 ///
 /// (By the path alone, one of two imports at once was given the identity of the version that the other
@@ -625,6 +625,44 @@ pub fn identity_of(path: &str, root: usize) -> Option<Option<(FileId, Option<Tol
         Source::Bytes(_) => return None,
     };
     Some((r.root == root).then_some((id, r.read.told)))
+}
+
+/// The files that regions were read from whose paths a later read made another region of ([`file_of`]), by the regions' roots.
+static EARLIER: slean_base::sync::Mutex<slean_base::hash::table::FxHashMap<usize, FileId>> =
+    slean_base::sync::Mutex::new(slean_base::hash::table::FxHashMap::with_hasher(
+        slean_base::hash::table::FxBuildHasher,
+    ));
+
+/// The packs that regions were made from whose paths name no file ([`pack_of`]), by the regions' roots.
+static FROM_PACKS: slean_base::sync::Mutex<
+    slean_base::hash::table::FxHashMap<usize, slean_pack::raw::Key>,
+> = slean_base::sync::Mutex::new(slean_base::hash::table::FxHashMap::with_hasher(
+    slean_base::hash::table::FxBuildHasher,
+));
+
+/// The region of root `root` was made of the bytes that `pack` has for its path.
+pub(crate) fn note_pack(root: usize, pack: slean_pack::raw::Key) {
+    let mut packs = FROM_PACKS.lock().unwrap_or_else(|e| e.into_inner());
+    packs.insert(root, pack);
+}
+
+/// spec 014 FR104: the pack that the region of root `root` was made from, where a program read a module's part by the path that its file
+/// would have, and only a pack holds it (spec 017 FR57).
+pub fn pack_of(root: usize) -> Option<slean_pack::raw::Key> {
+    let packs = FROM_PACKS.lock().unwrap_or_else(|e| e.into_inner());
+    packs.get(&root).copied()
+}
+
+/// spec 014 FR104: the file that the region of root `root`, of the path `path`, was read from, whatever was read of the path since. `None`
+/// as [`identity_of`] says it.
+pub fn file_of(path: &str, root: usize) -> Option<FileId> {
+    match identity_of(path, root) {
+        Some(Some((id, _))) => Some(id),
+        _ => {
+            let earlier = EARLIER.lock().unwrap_or_else(|e| e.into_inner());
+            earlier.get(&root).copied()
+        }
+    }
 }
 
 /// spec 011 FR32: the identity of the file that the region of root `root`, of the path `path`, was read from
@@ -744,7 +782,12 @@ fn shared_note(key: u128, at: u64, read: Read, deps: &[RegionView], loaded: &Loa
         sealed: loaded.sealed.clone(),
     };
     let mut t = shared().write().unwrap_or_else(|e| e.into_inner());
-    t.insert(key, region);
+    if let Some(old) = t.insert(key, region)
+        && let Source::File(id) = old.read.source
+    {
+        let mut earlier = EARLIER.lock().unwrap_or_else(|e| e.into_inner());
+        earlier.insert(old.root, id);
+    }
 }
 
 /// Where a region's bytes lie.

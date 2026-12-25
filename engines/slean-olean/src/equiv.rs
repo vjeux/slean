@@ -24,7 +24,8 @@ const EXPR_LIT: u8 = 9;
 const STR_VAL: u8 = 1;
 
 /// The name of the extension whose entries are each theorem's axioms.
-const EXPORTED_AXIOMS: NameLit = name!("_private.Lean.Util.CollectAxioms.0.Lean.exportedAxiomsExt");
+pub const EXPORTED_AXIOMS: NameLit =
+    name!("_private.Lean.Util.CollectAxioms.0.Lean.exportedAxiomsExt");
 
 /// The extension whose entries are the module's IR declarations (a module without the module system
 /// keeps its IR in its `.olean`).

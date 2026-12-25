@@ -17,7 +17,7 @@ use lean_types::init::system::file_path::{FilePath, FilePathApi as _};
 use lean_types::init::system::io_error::Error as IoError;
 use lean_types::lean::compacted_region::{CompactedRegion, CompactedRegionApi as _};
 use lean_types::lean::elab::frontend::IncrSnapshot;
-use lean_types::lean::environment::LeanEnvironment;
+use lean_types::lean::environment::{KernelEnvironment, LeanEnvironment};
 use lean_types::lean::setup::ModuleArtifacts;
 use lean_types::prelude::*;
 use slean_base::hash::table::FxHashSet;
@@ -107,6 +107,21 @@ fn with_names_taken(root: &Obj, env: &LeanEnvironment) -> Obj {
         NAMES_TAKEN,
         LArray::from_vec(taken).into_obj(),
     )
+}
+
+/// The tag of what [`with_environments`] puts beside a region's root.
+const ENVIRONMENTS: &str = "slean-environments-1";
+
+/// spec 014 FR98: the root `root` of a region with what the kernel says of the environments in it
+/// ([`slean_kernel_lean::environment::taken_over`]), a run's after each command and within a proof among them.
+pub(super) fn with_environments(root: Obj, said: &[u8]) -> Obj {
+    let said = lean_obj::LByteArray::from_slice(said);
+    beside_root(root, ENVIRONMENTS, said.into_obj())
+}
+
+/// The environments of `env`, a header's: what a `module` has of its imports, and what it shows of them.
+pub(super) fn bases(env: &LeanEnvironment) -> [&KernelEnvironment; 2] {
+    [env.base().private(), env.base().public()]
 }
 
 /// The root and the names that [`with_names_taken`] made one of.
@@ -265,16 +280,21 @@ fn read(
     }
     let _packs = crate::env::pack_read::snapshot_packs(&packs);
     let r = region_imports::snapshot_region_read(path, &regions, &LString::new(seal))?;
-    // (as the region itself says: another session may have read the same file since)
-    let begin = r.fst().addr() - r.snd().buffer_offset();
-    slean_kernel_lean::environment::note_snapshot(begin..begin + r.snd().size());
     let (root, taken) = split_names_taken(r.fst().clone());
+    let (root, environments) = match split_root(&root, ENVIRONMENTS) {
+        Some((root, said)) => (root, lean_obj::LByteArray::from_obj(said)),
+        None => (root, lean_obj::LByteArray::from_slice(&[])),
+    };
     // spec 043 FR4: a slean snapshot's root also holds its commands' recordings.
     let incr: IncrSnapshot = Value::from_obj(crate::reuse::batch::unwrap_root(root));
     // Its environment's modules were read from those packs: a snapshot saved after it names them.
     if let Some(env) = header_env(incr.snap()) {
-        crate::env::environment::note_names_taken(&env, taken);
+        // (spec 014 FR98, FR105: an environment after a later command can have other imported constants than the header's)
+        let said = environments.as_slice();
         let header = crate::env::environment::header(&env);
+        let read = std::sync::Arc::new(slean_kernel_lean::headers::ImportRead::by(&header));
+        slean_kernel_lean::environment::note_snapshot(&bases(&env), &read, said);
+        crate::env::environment::note_names_taken(&env, taken);
         crate::env::pack_read::note_packs_read(header.regions(), &packs);
     }
     Ok(Some(incr))

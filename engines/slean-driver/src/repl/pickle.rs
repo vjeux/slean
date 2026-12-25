@@ -149,7 +149,7 @@ fn activate_open_scopes(
 /// says another thing by now than what the kernel took in, or is wrong and got in without a check. (Each is checked now, if the user
 /// asked for it without one, too: the pickle doesn't say which those are.)
 fn refused(env: &LeanEnvironment) -> Option<String> {
-    let why = slean_lean::env::module_data::check_declared(env, false).err()?;
+    let why = slean_lean::env::module_data::check_declared(env, None, false).err()?;
     let why = slean_init::system::init::system::io_error::to_string(why);
     Some(why.as_str().to_string())
 }
@@ -176,7 +176,7 @@ pub fn pickle_command(p: &CommandSnapshot, path: &str) -> Result<Option<String>,
     )
     .finish();
     let data = lean_types::Prod::new(
-        slean_lean::env::environment::imports(env).into_obj(),
+        slean_lean::env::module_data::asked_for(env)?.into_obj(),
         lean_types::Prod::new(
             constants_map2(env),
             lean_types::Prod::new(compact, p.cmd_context.clone().into_obj()),
@@ -401,7 +401,7 @@ pub fn pickle_proof(
         true,
     );
     let items: Vec<Obj> = vec![
-        slean_lean::env::environment::imports(env).into_obj(),
+        slean_lean::env::module_data::asked_for(env)?.into_obj(),
         constants_map2(env),
         compact_core,
         p.core_context.clone().into_obj(),

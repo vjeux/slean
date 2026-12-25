@@ -377,6 +377,13 @@ fn tree_fold<S>(t: &Obj, s: S, f: &mut impl FnMut(S, &Name, &Obj, &Obj) -> S) ->
     children.iter().fold(s, |s, ch| tree_fold(ch, s, f))
 }
 
+/// Whether no search in `t` finds anything, because there's nothing in it: `ImportedConsts.empty`, as Lean makes it.
+pub fn holds_nothing(t: &Obj) -> bool {
+    let tree = t.ctor().expect("an ImportedConsts").field(1);
+    let c = tree.ctor().expect("an ImportedTree");
+    c.tag() == 1 && c.field(1).ctor().is_none() && LArray::<Obj>::cast_ref(c.field(2)).is_empty()
+}
+
 /// `ImportedConsts.foldl t f init`: every name and value in Lean's order (a name several modules
 /// declare once, at its merged node).
 pub fn fold<S>(t: &Obj, init: S, mut f: impl FnMut(S, &Name, &Obj) -> S) -> S {

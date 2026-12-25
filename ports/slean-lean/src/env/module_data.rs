@@ -29,9 +29,10 @@ use slean_base::code_exts::CodeExt;
 use slean_base::hash::table::FxHashMap;
 use slean_base::part::Part;
 use slean_base::sync::{Arc, OnceLock, RwLock};
-use slean_kernel_lean::environment::TakenIn;
+use slean_kernel_lean::environment::{AxiomsSaid, TakenIn};
+use slean_kernel_lean::headers::{ImportRead, Module};
 use slean_kernel_lean::open;
-use slean_olean::agree::Header;
+use slean_olean::equiv::EXPORTED_AXIOMS;
 use slean_olean::image::Image;
 use slean_olean_abi::reader::{Imported, WentBy};
 use slean_pack::held::{Found, Held, SearchPath};
@@ -131,6 +132,15 @@ fn code_exts_are_lean_s(all: &LArray<Ext>) -> Result<(), IoError> {
 /// `Mathlib.Order.BoundedOrder.Basic` listed `ToDual.translations` before `Push.pushExt`).
 #[lean_obj::lean_export("_private.Lean.Environment.0.Lean.computeExtEntries", io, boxed)]
 pub fn compute_ext_entries(env: LeanEnvironment) -> Result<OLeanEntries<Entries>, IoError> {
+    compute_ext_entries_with(env, None)
+}
+
+/// [`compute_ext_entries`], with `axioms` for the entries of `exportedAxiomsExt`, if somebody gives them, whatever function the list of
+/// extensions has for them.
+fn compute_ext_entries_with(
+    env: LeanEnvironment,
+    axioms: Option<&LArray<Obj>>,
+) -> Result<OLeanEntries<Entries>, IoError> {
     let p_exts = persistent_env_extensions();
     code_exts_are_lean_s(&p_exts)?;
     let order = crate::env::environment::persistent_extensions_visible(&env, &p_exts)
@@ -138,6 +148,14 @@ pub fn compute_ext_entries(env: LeanEnvironment) -> Result<OLeanEntries<Entries>
     let mut all: Vec<(Name, OLeanEntries<Obj>)> = Vec::with_capacity(order.len());
     for p_ext in order.into_iter().filter_map(|i| p_exts.get(i)) {
         let e = p_ext.to_env_extension();
+        if let Some(axioms) = axioms
+            && lean_types::names::is(p_ext.name(), EXPORTED_AXIOMS)
+        {
+            let axioms = axioms.clone().into_obj();
+            let oe = crate::env::environment::olean_entries_uniform(axioms);
+            all.push((p_ext.name().clone(), oe));
+            continue;
+        }
         let mode = match e.async_mode().view() {
             AsyncModeView::Async { .. } => AsyncMode::sync(),
             _ => e.async_mode().clone(),
@@ -290,39 +308,35 @@ pub fn mk_ir_data(env: LeanEnvironment) -> ModuleData {
 /// `.olean` files beside it as before.
 #[lean_obj::lean_export("Lean.writeModule", io, boxed, types(ret = "()"))]
 pub fn write_module(env: LeanEnvironment, fname: FilePath, write_ir: bool) -> Result<Obj, IoError> {
-    let says = header_of(&env);
-    write_module_as(env, fname, write_ir, &says)
+    let read = import_of(&env)?;
+    crate::elab::import::check_files(&env, &read, None)?;
+    write_module_as(env, fname, write_ir, read)
 }
 
-/// What `env`'s header says of the module, apart from Lean's objects (spec 014 FR99).
-pub(crate) fn header_of(env: &LeanEnvironment) -> Header {
-    let import = |i: &Import| {
-        let how = [i.import_all(), i.is_exported(), i.is_meta()];
-        (lean_types::names::kept(i.module()), how)
-    };
+/// What the import read that gave `env` its imported constants, by which whoever writes a module of `env`, or looks for its imports'
+/// files, goes from then on (spec 014 FR99, FR105). An error unless its header says just that.
+pub(crate) fn import_of(env: &LeanEnvironment) -> Result<Arc<ImportRead>, IoError> {
     let header = crate::env::environment::header_ref(env);
-    Header {
-        is_module: header.is_module(),
-        imports: header.imports().iter().map(import).collect(),
-    }
+    let read = slean_kernel_lean::environment::import_of(env.checked().get(), header);
+    read.map_err(|why| kernel_error(vec![why]))
 }
 
-/// [`write_module`], where `env`'s header said `says` ([`header_of`]) at some earlier time.
+/// [`write_module`], of an environment with the constants of the import that `read` this ([`import_of`]).
 pub(crate) fn write_module_as(
     env: LeanEnvironment,
     fname: FilePath,
     write_ir: bool,
-    says: &Header,
+    read: Arc<ImportRead>,
 ) -> Result<Obj, IoError> {
     let path = fname.to_string().as_str().to_owned();
     if let Some((stem, Part::Slean)) = Part::split(&path) {
         if slean_base::olean_only() {
             let olean = FilePath::mk(lean_obj::LString::new(&Part::Olean.name(stem)));
-            return write_module_files(env, olean, write_ir, says);
+            return write_module_files(env, olean, write_ir, read);
         }
-        return write_module_slean(env, std::path::Path::new(&path), write_ir, says);
+        return write_module_slean(env, std::path::Path::new(&path), write_ir, read);
     }
-    write_module_files(env, fname, write_ir, says)
+    write_module_files(env, fname, write_ir, read)
 }
 
 /// Whether `lean -o file` writes one `.slean` file, which holds the run's other outputs too: its
@@ -338,7 +352,7 @@ fn write_module_slean(
     env: LeanEnvironment,
     target: &std::path::Path,
     write_ir: bool,
-    says: &Header,
+    read: Arc<ImportRead>,
 ) -> Result<Obj, IoError> {
     let main_name = crate::env::environment::header_ref(&env)
         .main_module()
@@ -350,7 +364,7 @@ fn write_module_slean(
         env,
         FilePath::mk(lean_obj::LString::new(&olean)),
         write_ir,
-        says,
+        read,
     )?;
     let at = |e: &dyn std::fmt::Display| user_error(&format!("{}: {e}", target.display()));
     let (stem, _) = Part::split(&olean).ok_or_else(|| at(&"no module's file"))?;
@@ -499,20 +513,27 @@ struct Saved {
 impl Saved {
     /// The files that `writeModule env fname writeIR` writes, each with its constants' prefix trees ([`setup_tries`]).
     ///
-    /// An error unless they say what the kernel took in, and no more than that, with `says`'s imports.
+    /// An error unless they say what the kernel took in, and no more than that, over the import that `read` this, and what its
+    /// constants rest on.
     fn of(
         env: LeanEnvironment,
         fname: FilePath,
         write_ir: bool,
-        says: &Header,
+        read: Arc<ImportRead>,
     ) -> Result<Saved, IoError> {
         let kenv = env.checked().get().clone();
-        let taken = TakenIn::of(&kenv);
+        let taken = TakenIn::of_import(&kenv, &read);
         let header = crate::env::environment::header_ref(&env);
         let main = header.main_module().clone();
+        let axioms = crate::env::collect_axioms::entries(&env);
+        let rests_on = AxiomsSaid::of(&axioms);
+        let entries_of = |env| -> Result<_, IoError> {
+            let entries = compute_ext_entries_with(env, Some(&axioms))?;
+            Ok(LOption::some(entries))
+        };
         let mut code = None;
         let parts = if header.is_module() {
-            let ext_entries = LOption::some(compute_ext_entries(env.clone())?);
+            let ext_entries = entries_of(env.clone())?;
             let mut parts = LArray::new();
             for level in [
                 OLeanLevel::Exported,
@@ -534,7 +555,9 @@ impl Saved {
             }
             parts
         } else {
-            let data = mk_module_data(env, OLeanLevel::Private, &LOption::none())?;
+            let env = crate::env::environment::set_exporting(env, false);
+            let entries = entries_of(env.clone())?;
+            let data = mk_module_data(env, OLeanLevel::Private, &entries)?;
             LArray::from_vec(vec![Prod::new(fname, data)])
         };
         // (All of it is saved before any of it is compared: saving runs the file's own code. What can't be saved at all, a string that
@@ -544,7 +567,9 @@ impl Saved {
         let code = code.map(|parts| code_files(&main, &parts)).transpose()?;
         let wrong = |e: slean_olean::Error| user_error(&e.to_string());
         let data = Image::of_saved(data).map_err(wrong)?;
-        taken.check_saved(&data, says).map_err(kernel_error)?;
+        taken
+            .check_saved(&data, &read.itself, &rests_on)
+            .map_err(kernel_error)?;
         check_open(&taken, open::asked_for())?;
         let code = code.map(code_image).transpose()?;
         Ok(Saved { data, code })
@@ -578,9 +603,9 @@ fn write_module_files(
     env: LeanEnvironment,
     fname: FilePath,
     write_ir: bool,
-    says: &Header,
+    read: Arc<ImportRead>,
 ) -> Result<Obj, IoError> {
-    let saved = Saved::of(env, fname, write_ir, says)?;
+    let saved = Saved::of(env, fname, write_ir, read)?;
     write_files(saved.files()).map(|()| Obj::boxed(0))
 }
 
@@ -594,26 +619,47 @@ fn kernel_error(said: Vec<String>) -> IoError {
     user_error(&said.join("\n"))
 }
 
-/// spec 014 FR99, FR103: an error unless `env`'s own constants say now what the kernel took in, and those that got in without a check
-/// are right (but for who `asks` for constants without one), at the end of a run that writes no module and before somebody saves them
-/// otherwise.
-pub fn check_declared(env: &LeanEnvironment, asks: bool) -> Result<(), IoError> {
-    let kenv = env.checked().get();
-    let taken = TakenIn::of(kenv);
-    check_own(&taken, kenv)?;
+/// spec 014 FR99, FR103, FR105: an error unless `env`'s own constants say now what the kernel took in, over the constants that its
+/// imports have, and those that got in without a check are right (but for who `asks` for constants without one), at the end of a run
+/// that writes no module and before somebody saves them otherwise. `given`, if nobody goes by the header of `env`: the environment that
+/// it was made of. With the imported constants of that one, it has the right ones whatever its header says.
+pub fn check_declared(
+    env: &LeanEnvironment,
+    given: Option<&LeanEnvironment>,
+    asks: bool,
+) -> Result<(), IoError> {
+    let taken = match given {
+        Some(given) if check_goes_on(env, given).is_ok() => {
+            TakenIn::over(env.checked().get(), given.checked().get())
+        }
+        _ => TakenIn::of_import(env.checked().get(), &import_of(env)?),
+    };
+    check_own(&taken, env.checked().get())?;
     check_open(&taken, asks)
+}
+
+/// What the kernel took into `env`, over the constants of an import (spec 014 FR105).
+pub(crate) fn taken_in(env: &LeanEnvironment) -> TakenIn {
+    TakenIn::of(env.checked().get())
+}
+
+/// spec 014 FR105: an error unless `env`, which a file or a command made of `from`, has the imported constants of that one still: whoever
+/// asked for it goes on with it, or judges what was declared, and believes that they are.
+pub fn check_goes_on(env: &LeanEnvironment, from: &LeanEnvironment) -> Result<(), IoError> {
+    let (env, from) = (env.checked().get(), from.checked().get());
+    let has = slean_kernel_lean::environment::has_the_imports_of(env, from);
+    has.map_err(|why| kernel_error(vec![why]))
 }
 
 /// spec 014 FR103: the same of those alone that got in without a check, after a command of a session that goes on.
 pub fn check_unchecked(env: &LeanEnvironment, asks: bool) -> Result<(), IoError> {
-    check_open(&TakenIn::of(env.checked().get()), asks)
+    check_open(&taken_in(env), asks)
 }
 
 /// spec 014 FR103: what the kernel has to say of the constant `n` of `env`'s own, unless it's right with all that it rests on,
 /// whether somebody asked for constants without a check or not.
 pub fn check_one(env: &LeanEnvironment, n: &Name) -> Result<(), IoError> {
-    let taken = TakenIn::of(env.checked().get());
-    (taken.check_one(n, &kernel_says)).map_err(|why| kernel_error(vec![why]))
+    (taken_in(env).check_one(n, &kernel_says)).map_err(|why| kernel_error(vec![why]))
 }
 
 /// An error unless the constants of `kenv`'s own say now what the kernel took in, as `taken` has it.
@@ -1904,23 +1950,150 @@ impl Core<'_> {
 }
 
 /// `importModulesCore (globalLevel := level) imports arts |>.run`, from `{}` or the state `from`, by the rule for an
-/// import's files ([`crate::env::fs_view::reading`]).
+/// import's files ([`crate::env::fs_view::reading`]). Of statements that nobody else has: a program's own can say something else before the
+/// walk is over (spec 014 FR105).
 pub(crate) fn walk_imports(
     imports: &LArray<Import>,
     level: OLeanLevel,
     arts: &Obj,
     from: Option<&Obj>,
-) -> Result<Ref<Obj, ImportState>, IoError> {
-    crate::env::fs_view::reading(|| {
+) -> Result<Walked, IoError> {
+    let is_module = (level as u8) < (OLeanLevel::Private as u8);
+    let itself = slean_kernel_lean::headers::asked(is_module, imports);
+    let imports = statements(&itself);
+    let (state, read) = crate::env::fs_view::reading(|| {
         let st = match from {
             Some(from) => ImportState::from_obj(from.clone()),
             None => ImportState::mk(slean_rt::containers::HashMapExt::empty(), LArray::new()),
         };
         let st = lean_types::externs::init::system::st::prim_mk_ref::<Obj, _>(st);
-        let exported = (level as u8) < (OLeanLevel::Private as u8);
-        import_modules_core_own(imports, level, arts.clone(), exported, false, &st)?;
-        Ok(st)
+        import_modules_core_own(&imports, level, arts.clone(), is_module, false, &st)?;
+        let read = lean_types::externs::init::system::st::r_ref_get_(&st);
+        Ok::<_, IoError>((st, read))
+    })?;
+    let (modules, files) = read_by_walk(&read)?;
+    Ok(Walked {
+        by_kernel: Arc::new(ImportRead {
+            itself,
+            modules,
+            files,
+        }),
+        state,
+        read,
+        imports,
+        level,
     })
+}
+
+/// What the state `s` of an import's walk says that it read: the modules, each with the data that's imported of it, and what stands for
+/// the files. An error where it has a module under another name than its own.
+pub(crate) fn read_by_walk(
+    s: &ImportState,
+) -> Result<(Vec<Module>, slean_base::hash::Digest), IoError> {
+    use lean_types::lean::environment::{ImportStateApi as _, ImportedModuleApi as _};
+    let parts = import_parts(s, false)?;
+    let modules = parts.modules.iter().map(|m| m.to_effective_import());
+    let modules: Vec<Module> = modules.zip(&parts.module_data).map(Module::of).collect();
+    let is_own = |(n, m): (&Name, &Module)| lean_types::names::is_kept(n, &m.name);
+    let names = s.module_names();
+    let in_order = names.len() == modules.len() && names.iter().zip(&modules).all(is_own);
+    let by_name = s.module_name_map().fold(true, |so_far, n, m| {
+        let own = m.to_effective_import().to_import().module();
+        so_far && n == own && n.hash() == own.hash()
+    });
+    match in_order && by_name {
+        true => Ok((
+            modules,
+            slean_kernel_lean::headers::files(regions_of(&parts.modules)),
+        )),
+        false => Err(user_error(
+            "import failed: a module was read under another name",
+        )),
+    }
+}
+
+/// The regions of an import that read `modules`, as its header has them: of all of these the module's parts, then of all their code's.
+fn regions_of(modules: &[ImportedModule]) -> impl Iterator<Item = &CompactedRegion> {
+    use lean_types::lean::environment::ImportedModuleApi as _;
+    let parts = modules.iter().flat_map(|m| m.parts().iter());
+    let code = modules.iter().flat_map(|m| m.ir_parts().iter());
+    parts.chain(code).map(|p| p.snd())
+}
+
+/// The import statements that `itself` says.
+fn statements(itself: &slean_olean::agree::Header) -> LArray<Import> {
+    let import = |(module, [all, exported, meta]): &(slean_base::names::Name, [bool; 3])| {
+        Import::mk(lean_types::names::object(module), *all, *exported, *meta)
+    };
+    LArray::from_vec(itself.imports.iter().map(import).collect())
+}
+
+/// The statements of the import that gave `env` its imported constants, for who has it made again ([`import_of`]).
+pub fn asked_for(env: &LeanEnvironment) -> Result<LArray<Import>, IoError> {
+    Ok(statements(&import_of(env)?.itself))
+}
+
+/// spec 014 FR105: what slean's own walk over the modules that `imports` name has read. Only [`walk_imports`] makes one, and only an
+/// environment made of one has the constants of its imports by the kernel's word: a program that calls `finalizeImport` itself gives it
+/// whatever it has put together.
+pub(crate) struct Walked {
+    state: Ref<Obj, ImportState>,
+    read: ImportState,
+    imports: LArray<Import>,
+    level: OLeanLevel,
+    /// What the kernel keeps of it: made here, before any code of these modules has run.
+    by_kernel: Arc<ImportRead>,
+}
+
+impl Walked {
+    pub(crate) fn read(&self) -> &ImportState {
+        &self.read
+    }
+
+    pub(crate) fn by_kernel(&self) -> Arc<ImportRead> {
+        self.by_kernel.clone()
+    }
+
+    /// Leaves what was read where it is: it's never freed, or with the session that imported (spec 044 OQ2).
+    pub(crate) fn let_be(self) {
+        let _ = lean_types::externs::init::system::io::forget(self.read);
+        let _ = lean_types::externs::init::system::io::forget(self.state);
+    }
+
+    /// Its environment ([`finalize_import_begun`]).
+    pub(crate) fn finalize(
+        &self,
+        opts: lean_types::lean::data::options::Options,
+        trust_level: u32,
+        leak_env: bool,
+        load_exts: bool,
+        began: Option<&LArray<Ext>>,
+        tables: &mut Tables,
+    ) -> Result<LeanEnvironment, IoError> {
+        let env = finalize_import_begun(
+            &self.read,
+            self.imports.clone(),
+            opts,
+            trust_level,
+            leak_env,
+            load_exts,
+            self.level,
+            self.level != OLeanLevel::Private,
+            false,
+            began,
+            tables,
+        )?;
+        Ok(noted(env, &self.by_kernel))
+    }
+}
+
+/// `env`, just made of what a walk of slean's own `read`: the kernel knows the constants of its imports from now on.
+fn noted(env: LeanEnvironment, read: &Arc<ImportRead>) -> LeanEnvironment {
+    use lean_types::lean::environment::{LeanEnvironmentApi as _, VisibilityMapApi as _};
+    for base in [env.base().private(), env.base().public()] {
+        slean_kernel_lean::environment::note_import(base, read.clone());
+    }
+    env
 }
 
 /// `importModulesCore imports globalLevel arts isExported loadIRSig` (in `ImportStateM`, the
@@ -1950,6 +2123,7 @@ pub(crate) fn import_modules_core_own(
     let _reading = crate::env::pack_read::reading();
     // (dropped after the workers have ended)
     let _record = slean_olean::valid_cache::Walk::begin();
+    crate::elab::import::note_search(&arts);
     // spec 017 FR58: the parts of the closure's modules that packs hold, built ahead (a large
     // closure on threads sharing each pack's memo) for the walk below to read; what fails here,
     // the walk reads and reports itself.
@@ -2152,7 +2326,7 @@ pub fn finalize_import(
 /// was declined then: `began` is the list of persistent extensions as it was before them (else as it is). `tables` gets what
 /// its extensions begin with.
 #[allow(clippy::too_many_arguments)]
-pub fn finalize_import_begun(
+fn finalize_import_begun(
     s: &ImportState,
     imports: LArray<Import>,
     opts: lean_types::lean::data::options::Options,
@@ -2219,37 +2393,43 @@ pub fn leave_lakes_process_as(main: &Name) -> Result<(), IoError> {
 
 /// spec 011 FR31: an extension of a base to an import, decided ([`plan_extend`]) before anything
 /// of it runs: the import's parts and its constant maps, extended from the base's.
-pub struct ExtendPlan {
+pub(crate) struct ExtendPlan {
     parts: ImportParts,
     maps: ConstMaps,
     from: ExtendBase,
+    imports: LArray<Import>,
+    level: OLeanLevel,
+    read: Arc<ImportRead>,
 }
 
-/// spec 011 FR31: what extending `base`, an import's environment, to the import `s` of `imports` takes, decided before
+/// spec 011 FR31: what extending `base`, an import's environment, to the import that `walked` read takes, decided before
 /// anything of the extension runs ([`extend_planned`] then runs the other modules' initializers):
 /// `None` when `base` cannot be extended so: its modules are not
-/// the first of `s`'s, in its order and imported as `s` imports them, it holds local constants, or
+/// the first of the import's, in its order and imported as it imports them, it holds local constants, the kernel doesn't know it
+/// for an import's (spec 014 FR105), or
 /// another module's constant is in it already (the cold path then decides between the two
 /// definitions, or reports the conflict). `tables` is what its extensions began with. A base declined so has run nothing in the
 /// process: its
 /// initializers would have registered their persistent extensions before the import's own, in the
 /// base's order, which a module's `.olean` writes its extensions' entries in (the oracle, 23
 /// Mathlib modules, when a base was declined and the import fell back to a cold one).
-pub fn plan_extend(
+pub(crate) fn plan_extend(
     base: &LeanEnvironment,
     tables: Tables,
-    s: &ImportState,
-    imports: &LArray<Import>,
-    is_module: bool,
-    load_ir_sig: bool,
+    walked: &Walked,
     leak_env: bool,
 ) -> Result<Option<ExtendPlan>, IoError> {
     slean_leanobj::port::frontend_needed();
-    let parts = import_parts(s, load_ir_sig)?;
+    if import_of(base).is_err() {
+        return Ok(declined(format_args!("a base that is no import's")));
+    }
+    let (s, level) = (&walked.read, walked.level);
+    let is_module = level != OLeanLevel::Private;
+    let parts = import_parts(s, false)?;
     if extendable(base, &parts, is_module).is_none() {
         return Ok(None);
     }
-    let maps = import_const_maps(s, imports, &parts, is_module, leak_env)?;
+    let maps = import_const_maps(s, &walked.imports, &parts, is_module, leak_env)?;
     use lean_types::lean::environment::{
         EnvironmentHeaderApi as _, KernelEnvironmentApi as _, LeanEnvironmentApi as _,
         VisibilityMapApi as _,
@@ -2259,39 +2439,44 @@ pub fn plan_extend(
         modules: crate::env::environment::header(base).modules().len(),
         tables,
     };
-    Ok(Some(ExtendPlan { parts, maps, from }))
+    let imports = walked.imports.clone();
+    Ok(Some(ExtendPlan {
+        parts,
+        maps,
+        from,
+        imports,
+        level,
+        read: walked.by_kernel.clone(),
+    }))
 }
 
 /// spec 011 FR31: the extension [`plan_extend`] decided, once the base's modules' initializers have
 /// run (or their state was restored): the other modules' run in the extensions' finalization. `began` is the list of
 /// persistent extensions as it was before the first of them.
-#[allow(clippy::too_many_arguments)]
-pub fn extend_planned(
+pub(crate) fn extend_planned(
     plan: ExtendPlan,
-    imports: LArray<Import>,
     opts: lean_types::lean::data::options::Options,
     trust_level: u32,
     leak_env: bool,
     load_exts: bool,
-    level: OLeanLevel,
-    is_module: bool,
     began: &LArray<Ext>,
     tables: &mut Tables,
 ) -> Result<LeanEnvironment, IoError> {
-    assemble_import(
+    let env = assemble_import(
         &plan.parts,
         plan.maps,
-        imports,
+        plan.imports,
         opts,
         trust_level,
         leak_env,
         load_exts,
-        level,
-        is_module,
+        plan.level,
+        plan.level != OLeanLevel::Private,
         began,
         Some(&plan.from),
         tables,
-    )
+    )?;
+    Ok(noted(env, &plan.read))
 }
 
 /// spec 011 FR32: no extension of a base, logged with `why` (`SLEAN_LOG=env-loader`).
@@ -2502,7 +2687,7 @@ fn taken_in_imports() -> &'static RwLock<FxHashMap<usize, Arc<[Taken]>>> {
 }
 
 /// Notes the names `taken` in the import whose `importedExtraConsts` is at `extra`
-/// ([`taken_in`]).
+/// ([`names_taken_in`]).
 pub(super) fn note_taken(extra: usize, taken: Vec<Taken>) {
     let noted = taken_in_imports();
     if taken.is_empty() {
@@ -2519,7 +2704,7 @@ pub(super) fn note_taken(extra: usize, taken: Vec<Taken>) {
 /// spec 015 FR73: the names other modules took in the environment whose `importedExtraConsts` is at
 /// `extra`, in the order of the modules that have them. (A snapshot has its environment's with it, and notes them as
 /// it's read: spec 043 FR25.)
-pub(crate) fn taken_in(extra: usize) -> Option<Arc<[Taken]>> {
+pub(crate) fn names_taken_in(extra: usize) -> Option<Arc<[Taken]>> {
     taken_in_imports().read().unwrap().get(&extra).cloned()
 }
 
@@ -2880,13 +3065,7 @@ fn assemble_import(
         .filter(|e| e.to_import().import_all())
         .cloned()
         .collect();
-    let mut regions: Vec<CompactedRegion> = Vec::new();
-    for m in &modules {
-        regions.extend(m.parts().iter().map(|p| p.snd().clone()));
-    }
-    for m in &modules {
-        regions.extend(m.ir_parts().iter().map(|p| p.snd().clone()));
-    }
+    let regions = regions_of(&modules).cloned().collect();
     let effective = LArray::from_vec(effective);
     // spec 011 FR30: the extensions of another import's modules
     let outside = crate::env::environment::defined_outside(&effective);
@@ -3149,24 +3328,12 @@ fn import_modules_body(
     let r = (|| {
         // `plugins.forM fun {path, initFn?} => Lean.loadPlugin path initFn?`
         crate::compiler_ir::compiler::init_attr::load_plugins(&plugins)?;
-        let st_ref = walk_imports(&imports, level, &arts, None)?;
+        let walked = walk_imports(&imports, level, &arts, None)?;
         // spec 017 FR54: every part is read: the packs opened for it are let go of (their memos
         // and mappings), the parts built from them kept for later imports of the process.
         crate::env::pack_read::release_open();
-        let s = ImportState::from_obj(
-            lean_types::externs::init::system::st::r_ref_get_(&st_ref).into_obj(),
-        );
-        finalize_import(
-            &s,
-            imports.clone(),
-            opts,
-            trust_level,
-            leak_env,
-            load_exts,
-            level,
-            level != OLeanLevel::Private,
-            false,
-        )
+        let tables = &mut Tables::default();
+        walked.finalize(opts, trust_level, leak_env, load_exts, None, tables)
     })();
     importing.set(Obj::boxed(0));
     run_init.set(Obj::boxed(0));

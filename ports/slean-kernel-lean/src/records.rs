@@ -12,22 +12,26 @@
 //! Lean's objects as before.
 
 use crate::environment::Imports;
+use crate::headers::ImportRead;
 use crate::open::Open;
 use lean_obj::session::SessionLocal;
 use lean_obj::{Obj, Shared};
 use lean_types::init::prelude::Name;
 use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
 use lean_types::lean::declaration::ConstantInfo;
-use lean_types::lean::environment::{KernelEnvironment, KernelEnvironmentApi as _};
+use lean_types::lean::environment::{
+    EnvironmentHeader, KernelEnvironment, KernelEnvironmentApi as _,
+};
+
 use lean_types::prelude::*;
-use slean_base::hash::Digest;
 use slean_base::hash::table::{FxHashMap, FxHashSet};
+use slean_base::hash::{Digest, digest_parts};
 use slean_base::sync::Mutex;
 use slean_kernel::fingerprint::Fingerprint;
 use slean_rt::containers::const_map::ConstMapExt as _;
+use slean_rt::containers::const_trie;
 use slean_rt::containers::phash_map::PersistentHashMapExt as _;
 use slean_rt::containers::regions;
-use std::ops::Range;
 use std::sync::Arc;
 
 /// A constant that a file declares, as it got into its environment.
@@ -68,6 +72,10 @@ pub(crate) fn changed(n: &Name) -> String {
 pub(crate) fn changed_name(n: &str) -> String {
     format!("'{n}' was changed after it was added to the environment")
 }
+
+/// What to say of an environment whose imported constants aren't those that its imports have (spec 014 FR105).
+pub(crate) const OTHER_IMPORTS: &str = "the imported constants aren't known to be those that the imports have: the file's own code put \
+     others in their place, or finished an import by itself";
 
 /// What to say of a constant `n` that Lean's map has and that never got into the environment.
 pub(crate) fn never_got_in(n: &Name) -> String {
@@ -149,6 +157,36 @@ impl Records {
             walk(n, f);
         }
     }
+
+    /// A digest of what all of them say, whatever the order in which they got in: names lead to the same nodes in every order. `done` has
+    /// those of the nodes that were asked for before, by their addresses: whoever has it has their records too.
+    pub(crate) fn digest(&self, done: &mut FxHashMap<usize, Digest>) -> Digest {
+        fn of(n: &Arc<Node>, done: &mut FxHashMap<usize, Digest>) -> Digest {
+            let at = Arc::as_ptr(n).addr();
+            if let Some(d) = done.get(&at) {
+                return *d;
+            }
+            let d = match &**n {
+                Node::One(r) => {
+                    let Fingerprint {
+                        name,
+                        statement,
+                        value,
+                    } = &r.fingerprint;
+                    let value = value.as_ref().map_or(&[][..], |v| v);
+                    digest_parts(&[b"one", name, statement, value])
+                }
+                Node::More { which, below } => {
+                    let below: Vec<u8> = below.iter().flat_map(|n| of(n, done)).collect();
+                    digest_parts(&[b"more", &which.to_le_bytes(), &below])
+                }
+            };
+            done.insert(at, d);
+            d
+        }
+        let none = || digest_parts(&[b"none"]);
+        self.all.as_ref().map_or_else(none, |n| of(n, done))
+    }
 }
 
 /// The slot of the name of the fingerprint `name`, `level` levels down.
@@ -202,25 +240,41 @@ impl Node {
     }
 }
 
-/// An environment that has constants of its own.
-struct Noted {
-    /// Lean's map of them, by whose address it is found: kept, so that nothing else gets that address.
-    own: Shared<Obj>,
-    /// Lean's map of its imports' constants, kept as well: with another one it is another environment.
-    imports: Shared<Obj>,
-    records: Records,
+/// A map of constants of Lean's that the kernel knows, by whose address it is found: kept, so that nothing else gets that address.
+struct Noted<T> {
+    map: Shared<Obj>,
+    of: T,
     /// How many regions had been freed when it was put here ([`regions::generation`]).
     freed: u64,
 }
 
-impl Noted {
-    fn new(own: Obj, imports: Obj, records: Records) -> Noted {
+/// An environment's constants of its own.
+struct Own {
+    /// Lean's map of its imports' constants, kept as well: with another one it is another environment.
+    imports: Shared<Obj>,
+    records: Records,
+}
+
+/// An import's constants.
+struct Import {
+    /// What it read; and what the others did that gave the same constants, since they add modules without any, or none.
+    read: Vec<Arc<ImportRead>>,
+    /// Where it was read from a snapshot, the environments of that which the run that saved it says are right ([`taken_over`]).
+    saved: Arc<FxHashSet<Digest>>,
+}
+
+impl<T> Noted<T> {
+    fn new(map: Obj, of: T) -> Noted<T> {
         Noted {
-            own: Shared::new(own),
-            imports: Shared::new(imports),
-            records,
+            map: Shared::new(map),
+            of,
             freed: regions::generation(),
         }
+    }
+
+    /// Whether nobody else has the map any more.
+    fn is_left(&self) -> bool {
+        self.map.get().is_likely_unshared()
     }
 
     /// Releases what it holds. Where a region was freed since, some of that may lie in it, which nothing may touch any
@@ -234,9 +288,24 @@ impl Noted {
 
 #[derive(Default)]
 struct Table {
-    by_map: FxHashMap<usize, Noted>,
-    /// How many the last [`Table::sweep`] left.
+    by_map: FxHashMap<usize, Noted<Own>>,
+    imports: FxHashMap<usize, Noted<Import>>,
+    /// How many environments the last [`Table::sweep`] left.
     left: usize,
+}
+
+/// What a [`Table`] had, to be released without its lock.
+#[derive(Default)]
+struct Gone {
+    environments: Vec<Noted<Own>>,
+    imports: Vec<Noted<Import>>,
+}
+
+impl Gone {
+    fn release(self) {
+        self.environments.into_iter().for_each(Noted::release);
+        self.imports.into_iter().for_each(Noted::release);
+    }
 }
 
 /// The process's: an environment goes from one session to another (the REPL's).
@@ -246,26 +315,101 @@ static ENVIRONMENTS: Mutex<Option<Table>> = Mutex::new(None);
 const SWEEP: usize = 256;
 
 impl Table {
-    /// Takes out the environments whose maps only the table holds: nobody asks about them again.
-    fn sweep(&mut self) -> Vec<Noted> {
-        let of = &mut self.by_map;
-        let gone: Vec<usize> = (of.iter())
-            .filter(|(_, k)| k.own.get().is_likely_unshared())
-            .map(|(&at, _)| at)
-            .collect();
-        let gone = gone.iter().filter_map(|at| of.remove(at)).collect();
+    /// Takes out the environments whose maps only the table holds: nobody asks about them again. And the imports that nobody has
+    /// any more, nor an environment that was here.
+    fn sweep(&mut self) -> Gone {
+        fn left<T>(of: &mut FxHashMap<usize, Noted<T>>) -> Vec<Noted<T>> {
+            let left = of.iter().filter(|(_, k)| k.is_left());
+            let left: Vec<usize> = left.map(|(&at, _)| at).collect();
+            left.iter().filter_map(|at| of.remove(at)).collect()
+        }
+        let environments = left(&mut self.by_map);
         self.left = self.by_map.len();
-        gone
+        Gone {
+            environments,
+            imports: left(&mut self.imports),
+        }
     }
 }
 
-/// Where the snapshots lie that this process read ([`note_snapshot`]).
-static SNAPSHOTS: Mutex<Vec<Range<usize>>> = Mutex::new(Vec::new());
+/// The imported constants that `env` has are what the import gave that `read` this (spec 014 FR105). Where it's a snapshot's,
+/// `saved` has what that says of the environments over them.
+pub(crate) fn note_import(
+    env: &KernelEnvironment,
+    read: Arc<ImportRead>,
+    saved: Arc<FxHashSet<Digest>>,
+) {
+    AT_END.with(|_| ());
+    // (the constants of an import are many: those of the one before go now, if it's over)
+    let_go();
+    let constants = env.constants_unrecorded();
+    let map = constants.imported_obj();
+    let mut table = ENVIRONMENTS.lock().unwrap_or_else(|e| e.into_inner());
+    let imports = &mut table.get_or_insert_default().imports;
+    let import = imports.entry(map.addr()).or_insert_with(|| {
+        let import = Import {
+            read: Vec::new(),
+            saved,
+        };
+        Noted::new(map.clone(), import)
+    });
+    if !import.of.read.contains(&read) {
+        import.of.read.push(read);
+    }
+}
 
-/// The constants of the environments that lie `at`, in a snapshot, got in in the run that saved it.
-pub(crate) fn note_snapshot(at: Range<usize>) {
-    let mut all = SNAPSHOTS.lock().unwrap_or_else(|e| e.into_inner());
-    all.push(at);
+/// What the import read, if one gave the imported constants that `env` has, whose header `header` is by what it says now; or that nothing
+/// was read, if there are none and it says so (an environment that nobody made by an import: `mkEmptyEnvironment`).
+pub(crate) fn import_of(env: &Imports, header: &EnvironmentHeader) -> Option<Arc<ImportRead>> {
+    let says_it = |i: &Import| i.read.iter().find(|r| r.is_said_by(header)).cloned();
+    of_import(env, says_it).unwrap_or_else(|| {
+        let nothing = Arc::new(ImportRead::by(header));
+        let is_so = nothing.is_nothing()
+            && nothing.is_said_by(header)
+            && env.object().constants_unrecorded().imports_nothing();
+        is_so.then_some(nothing)
+    })
+}
+
+/// Whether the imported constants that `env` has are what the import gave that `read` this ([`import_of`]).
+pub(crate) fn is_given_by(env: &Imports, read: &Arc<ImportRead>) -> bool {
+    let is_it = |i: &Import| i.read.iter().any(|r| Arc::ptr_eq(r, read));
+    of_import(env, is_it).unwrap_or_else(|| {
+        read.is_nothing() && env.object().constants_unrecorded().imports_nothing()
+    })
+}
+
+/// Whether the imported constants that `env` has are what some import gave, or there are none.
+pub(crate) fn is_an_import_s(env: &Imports) -> bool {
+    of_import(env, |_| true)
+        .unwrap_or_else(|| env.object().constants_unrecorded().imports_nothing())
+}
+
+/// `f` of the import that gave the imported constants of `env`.
+fn of_import<R>(env: &Imports, f: impl FnOnce(&Import) -> R) -> Option<R> {
+    let map = env.imports_identity().addr();
+    let table = ENVIRONMENTS.lock().unwrap_or_else(|e| e.into_inner());
+    let import = table.as_ref().and_then(|t| t.imports.get(&map))?;
+    Some(f(&import.of))
+}
+
+/// The constants of each environment here that has the map `imports` of imported ones, of those that somebody else has still.
+pub(crate) fn over(imports: &Obj) -> Vec<Records> {
+    let_go();
+    let table = ENVIRONMENTS.lock().unwrap_or_else(|e| e.into_inner());
+    let all = table.iter().flat_map(|t| t.by_map.values());
+    all.filter(|k| k.of.imports.get().ptr_eq(imports))
+        .map(|k| k.of.records.clone())
+        .collect()
+}
+
+/// Which of its import's modules the imported constant `n` of `env` is of, by the map that the import gave, and where that one's data lies.
+/// (Of two that have it the first, as in Lean. The imports that gave one map have the same modules first.)
+pub(crate) fn module_of(env: &Imports, n: &Name) -> Option<(usize, usize)> {
+    let read = of_import(env, |i| i.read.first().cloned())??;
+    // (the map has the module beside the constant; one more than it is, and 0 for none. A part of it may be made by the search.)
+    let at = const_trie::find_mod_idx(&env.imports_identity(), n).checked_sub(1)?;
+    Some((at, read.modules.get(at)?.data))
 }
 
 /// The records of `env`'s own constants; or the name of one that is there and that the kernel never took in.
@@ -279,71 +423,79 @@ pub(crate) fn of(env: &Imports) -> Result<Records, Name> {
         let table = ENVIRONMENTS.lock().unwrap_or_else(|e| e.into_inner());
         let known = table.as_ref().and_then(|t| t.by_map.get(&own.obj().addr()));
         if let Some(k) = known
-            && k.imports.get().ptr_eq(constants.imported_obj())
+            && k.of.imports.get().ptr_eq(constants.imported_obj())
         {
-            return Ok(k.records.clone());
+            return Ok(k.of.records.clone());
         }
     }
-    let records = in_a_snapshot(env, own).map_err(|first| stranger(own).unwrap_or(first))?;
+    let records = in_a_snapshot(env, own).ok_or_else(|| stranger(own))?;
     note(env.object(), records.clone());
     Ok(records)
 }
 
-/// The name of a constant of `own` that is in no environment that the kernel knows.
-fn stranger(own: &PersistentHashMap<Name, ConstantInfo>) -> Option<Name> {
+/// The name of a constant of `own` that is in no environment that the kernel knows, if there's one, else that of its first.
+fn stranger(own: &PersistentHashMap<Name, ConstantInfo>) -> Name {
     let mut known: FxHashSet<usize> = FxHashSet::default();
     {
         let table = ENVIRONMENTS.lock().unwrap_or_else(|e| e.into_inner());
         for k in table.iter().flat_map(|t| t.by_map.values()) {
-            k.records.each(&mut |r| {
+            k.of.records.each(&mut |r| {
                 known.insert(r.info().obj().addr());
             });
         }
     }
-    own.foldl(None, |found: Option<Name>, n, c| {
-        found.or_else(|| (!known.contains(&c.obj().addr())).then(|| n.clone()))
-    })
+    let (first, unknown) = own.foldl((None, None), |(first, unknown), n, c| {
+        let is_known = known.contains(&c.obj().addr());
+        let unknown: Option<Name> = unknown.or_else(|| (!is_known).then(|| n.clone()));
+        (first.or_else(|| Some(n.clone())), unknown)
+    });
+    unknown.or(first).unwrap_or_else(Name::anonymous)
 }
 
-/// The records of the constants that `own` has, an environment's of a snapshot: as they are now, when the kernel first
-/// meets it. The name of one that is of no snapshot, if there is one.
-fn in_a_snapshot(
-    env: &Imports,
-    own: &PersistentHashMap<Name, ConstantInfo>,
-) -> Result<Records, Name> {
-    let places = SNAPSHOTS.lock().unwrap_or_else(|e| e.into_inner()).clone();
-    let constants = own.foldl(Ok(Vec::new()), |all: Result<Vec<_>, Name>, n, c| {
-        let mut all = all?;
-        match places.iter().any(|at| at.contains(&c.obj().addr())) {
-            true => all.push(c.clone()),
-            false => return Err(n.clone()),
-        }
-        Ok(all)
-    })?;
+/// The records of the constants that `own` has, as they are now, when the kernel first meets the environment `env`: where it's one of a
+/// snapshot, and one that the run which saved it says is right.
+fn in_a_snapshot(env: &Imports, own: &PersistentHashMap<Name, ConstantInfo>) -> Option<Records> {
+    let saved = {
+        let map = env.imports_identity().addr();
+        let table = ENVIRONMENTS.lock().unwrap_or_else(|e| e.into_inner());
+        let import = table.as_ref().and_then(|t| t.imports.get(&map))?;
+        import.of.saved.clone()
+    };
+    if saved.is_empty() {
+        return None;
+    }
+    let constants = own.foldl(Vec::new(), |mut all, _, c| {
+        all.push(c.clone());
+        all
+    });
     let read = crate::nbe_bridge::fingerprints(env, &constants);
     let each = constants.into_iter().zip(read);
     let one = |rs: Records, (c, f)| rs.with(Record::new(c, f, None));
-    Ok(each.fold(Records::default(), one))
+    let records = each.fold(Records::default(), one);
+    let is_one = saved.contains(&records.digest(&mut FxHashMap::default()));
+    is_one.then_some(records)
 }
 
 /// `env`'s own constants are those of `records` from now on.
 pub(crate) fn note(env: &KernelEnvironment, records: Records) {
     AT_END.with(|_| ());
     let constants = env.constants_unrecorded();
-    let own = constants.local().obj().clone();
-    let noted = Noted::new(own, constants.imported_obj().clone(), records);
+    let own = Own {
+        imports: Shared::new(constants.imported_obj().clone()),
+        records,
+    };
+    let noted = Noted::new(constants.local().obj().clone(), own);
     let gone = {
         let mut table = ENVIRONMENTS.lock().unwrap_or_else(|e| e.into_inner());
         let table = table.get_or_insert_default();
-        let mut gone: Vec<Noted> = Vec::new();
-        gone.extend(table.by_map.insert(noted.own.get().addr(), noted));
-        if table.by_map.len() >= 2 * table.left.max(SWEEP) {
-            gone.extend(table.sweep());
-        }
+        let again = table.by_map.insert(noted.map.get().addr(), noted);
+        let many = table.by_map.len() >= 2 * table.left.max(SWEEP);
+        let mut gone = many.then(|| table.sweep()).unwrap_or_default();
+        gone.environments.extend(again);
         gone
     };
     // (without the lock)
-    gone.into_iter().for_each(Noted::release);
+    gone.release();
 }
 
 /// Made in each session that has an environment noted: when what the session held is freed (spec 044 FR47), so are its
@@ -359,13 +511,16 @@ impl Drop for AtEnd {
     }
 }
 
-/// Lets go of the environments that nobody else has. (Also when a program is about to free a region, in which what they
-/// hold may lie: [`regions::at_free`].)
+/// Lets go of the environments that nobody else has. (Also when a program is about to free a region, in which what is held here may lie:
+/// [`regions::at_free`].)
 pub(crate) fn let_go() {
-    let mut table = ENVIRONMENTS.lock().unwrap_or_else(|e| e.into_inner());
-    let gone = table.as_mut().map(Table::sweep);
-    drop(table);
-    gone.into_iter().flatten().for_each(Noted::release);
+    let sweep = || {
+        let mut table = ENVIRONMENTS.lock().unwrap_or_else(|e| e.into_inner());
+        table.as_mut().map(Table::sweep).unwrap_or_default()
+    };
+    // (first the environments, then the imports that they were the last ones to have)
+    sweep().release();
+    sweep().release();
 }
 
 #[cfg(test)]
@@ -428,6 +583,32 @@ pub(crate) mod tests {
         assert_eq!((says(&again, 6), says(&again, 601)), (Some(6), None));
     }
 
+    /// spec 014 FR98: two environments have one digest exactly if they have the same constants, whatever the order they got in.
+    #[test]
+    fn a_digest_says_which_constants_an_environment_has() {
+        let of = |all: &mut dyn Iterator<Item = u64>, says: u8| {
+            let all = all.fold(Records::default(), |rs, i| rs.with(a_record(i, says)));
+            (all.digest(&mut FxHashMap::default()), all)
+        };
+        let (all, records) = of(&mut (0..300), 1);
+        assert_eq!(of(&mut (0..300).rev(), 1).0, all);
+        assert_eq!(of(&mut (0..300).map(|i| i * 7 % 300), 1).0, all);
+        let mut others = FxHashSet::default();
+        others.insert(all);
+        for i in 0..300 {
+            // (one says something else, or isn't there)
+            others.insert(records.with(a_record(i, 2)).digest(&mut Default::default()));
+            others.insert(of(&mut (0..300).filter(|&j| j != i), 1).0);
+        }
+        others.insert(Records::default().digest(&mut Default::default()));
+        assert_eq!(others.len(), 602);
+        // with those of the nodes that it shares with another
+        let done = &mut FxHashMap::default();
+        let one_more = records.with(a_record(300, 1));
+        assert_eq!(records.digest(done), all);
+        assert_eq!(one_more.digest(done), of(&mut (0..301), 1).0);
+    }
+
     /// spec 014 FR98, spec 044 FR47: an environment that nobody else has any more goes, with its constants and what it
     /// keeps of its imports; one that somebody has stays.
     #[test]
@@ -438,20 +619,50 @@ pub(crate) mod tests {
         let mut owned = Vec::new();
         for i in 0..20 {
             let own = object(i);
-            let records = Records::default().with(a_record(i, 0));
-            let noted = Noted::new(own.clone(), imports.clone(), records);
-            table.by_map.insert(own.addr(), noted);
+            let of = Own {
+                imports: Shared::new(imports.clone()),
+                records: Records::default().with(a_record(i, 0)),
+            };
+            table.by_map.insert(own.addr(), Noted::new(own.clone(), of));
             if i % 4 == 0 {
                 owned.push(own);
             }
         }
-        assert_eq!((table.sweep().len(), table.left), (15, 5));
+        assert_eq!((table.sweep().environments.len(), table.left), (15, 5));
         let stays = |o: &Obj| table.by_map.contains_key(&o.addr());
         assert!(owned.iter().all(stays));
         assert!(!imports.is_likely_unshared());
         owned.clear();
-        assert_eq!((table.sweep().len(), table.left), (5, 0));
+        assert_eq!((table.sweep().environments.len(), table.left), (5, 0));
         assert!(imports.is_likely_unshared());
+    }
+
+    /// spec 014 FR105, spec 044 FR47: an import's constants go once nobody has them any more, neither somebody else nor an
+    /// environment of the import that is here.
+    #[test]
+    fn an_import_goes_with_its_last_environment() {
+        let object = |i: u64| LString::new(&i.to_string()).into_obj();
+        let mut table = Table::default();
+        let (map, own) = (object(0), object(1));
+        let import = Import {
+            read: Vec::new(),
+            saved: Default::default(),
+        };
+        table
+            .imports
+            .insert(map.addr(), Noted::new(map.clone(), import));
+        let of = Own {
+            imports: Shared::new(map.clone()),
+            records: Records::default().with(a_record(0, 0)),
+        };
+        table.by_map.insert(own.addr(), Noted::new(own.clone(), of));
+        drop(map);
+        table.sweep().release();
+        assert_eq!((table.by_map.len(), table.imports.len()), (1, 1));
+        drop(own);
+        table.sweep().release();
+        table.sweep().release();
+        assert_eq!((table.by_map.len(), table.imports.len()), (0, 0));
     }
 
     /// spec 014 FR98: what is said of a constant that was changed names it.
