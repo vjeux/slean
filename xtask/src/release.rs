@@ -1720,6 +1720,12 @@ fn check_tree(dir: &Path, platform: Platform, bundled_cc: bool) -> Result<(), St
             return Err(format!("no {f} (spec 035 FR4)"));
         }
     }
+    if core && let Some(empty) = empty_directory(&lib) {
+        return Err(format!(
+            "{}: an empty directory, left where the core pack took the modules' files (spec 035 FR8)",
+            empty.display()
+        ));
+    }
     Ok(())
 }
 
@@ -1797,9 +1803,8 @@ fn core_pack_as(stage: &Path, reference: Option<&Path>, compact: bool) -> Result
         .keys()
         .map(|key| lib.join(key))
         .filter(|f| f.is_file());
-    for f in modules.iter().cloned().chain(its_ileans) {
-        std::fs::remove_file(&f).map_err(|e| format!("{}: {e}", f.display()))?;
-    }
+    let replaced: Vec<PathBuf> = modules.iter().cloned().chain(its_ileans).collect();
+    remove_files(&lib, &replaced)?;
     Ok(CorePack {
         modules: modules.len(),
         files,
@@ -1807,6 +1812,33 @@ fn core_pack_as(stage: &Path, reference: Option<&Path>, compact: bool) -> Result
         compact: written as u64,
         identical,
     })
+}
+
+/// A directory in `dir`, or `dir` itself, with nothing in it.
+fn empty_directory(dir: &Path) -> Option<PathBuf> {
+    let all: Vec<_> = std::fs::read_dir(dir).ok()?.flatten().collect();
+    if all.is_empty() {
+        return Some(dir.to_path_buf());
+    }
+    let dirs = all
+        .iter()
+        .filter(|e| e.file_type().is_ok_and(|t| t.is_dir()));
+    dirs.map(|e| e.path()).find_map(|d| empty_directory(&d))
+}
+
+/// Removes `files`, which are in `lib`, and the directories below it that have nothing else in them: `lake` looks into every directory of a
+/// library that it imports from, each time that it starts, and its plan of a build would have to list them (spec 031 FR109).
+fn remove_files(lib: &Path, files: &[PathBuf]) -> Result<(), String> {
+    for f in files {
+        std::fs::remove_file(f).map_err(|e| format!("{}: {e}", f.display()))?;
+        // (from the innermost out, up to the first that has something)
+        for dir in f.ancestors().skip(1).take_while(|d| *d != lib) {
+            if std::fs::remove_dir(dir).is_err() {
+                break;
+            }
+        }
+    }
+    Ok(())
 }
 
 /// Of the `modules` in `lib`, each in its own `.slean`: how many have every part (each of Lean's, present or absent) byte
@@ -6005,6 +6037,32 @@ mod tests {
         let acts = plan_attach(&remote, &t, &m).unwrap();
         apply(&mut remote, &t, &acts, &m.sha256);
         assert!(plan_finalize(&remote, &t, &[Platform::Linux], &sums_file).is_err());
+    }
+
+    /// spec 035 FR8: the files that a core pack stands for go with the directories that have nothing else in them, and `lib` itself stays.
+    #[test]
+    fn a_core_pack_leaves_no_empty_directory() {
+        let lib = std::env::temp_dir().join(format!("slean-emptied-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&lib);
+        let files = ["Init.slean", "Init/Data/Nat.slean", "Lean/Meta/Basic.slean"];
+        for f in files.iter().chain(&["Lean/Meta/kept.txt"]) {
+            let f = lib.join(f);
+            std::fs::create_dir_all(f.parent().unwrap()).unwrap();
+            std::fs::write(f, "").unwrap();
+        }
+        assert_eq!(empty_directory(&lib), None);
+        remove_files(&lib, &files.map(|f| lib.join(f))).unwrap();
+        assert!(!lib.join("Init").exists());
+        assert_eq!(empty_directory(&lib), None);
+        std::fs::create_dir(lib.join("Lean/Elab")).unwrap();
+        assert_eq!(empty_directory(&lib), Some(lib.join("Lean/Elab")));
+        std::fs::remove_dir(lib.join("Lean/Elab")).unwrap();
+        assert!(lib.join("Lean/Meta/kept.txt").exists());
+        std::fs::remove_file(lib.join("Lean/Meta/kept.txt")).unwrap();
+        std::fs::write(lib.join("Std.slean"), "").unwrap();
+        remove_files(&lib, &[lib.join("Std.slean")]).unwrap();
+        assert!(lib.is_dir());
+        let _ = std::fs::remove_dir_all(&lib);
     }
 
     /// spec 035 FR42, FR6: an archive that is in the draft for its check is attached by its verdict alone, with nothing uploaded; another
