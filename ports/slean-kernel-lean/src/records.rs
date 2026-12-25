@@ -24,15 +24,14 @@ use lean_types::lean::environment::{
 };
 
 use lean_types::prelude::*;
-use slean_base::hash::Digest;
 use slean_base::hash::table::{FxHashMap, FxHashSet};
+use slean_base::hash::{Digest, digest_parts};
 use slean_base::sync::Mutex;
 use slean_kernel::fingerprint::Fingerprint;
 use slean_rt::containers::const_map::ConstMapExt as _;
 use slean_rt::containers::const_trie;
 use slean_rt::containers::phash_map::PersistentHashMapExt as _;
 use slean_rt::containers::regions;
-use std::ops::Range;
 use std::sync::Arc;
 
 /// A constant that a file declares, as it got into its environment.
@@ -158,6 +157,36 @@ impl Records {
             walk(n, f);
         }
     }
+
+    /// A digest of what all of them say, whatever the order in which they got in: names lead to the same nodes in every order. `done` has
+    /// those of the nodes that were asked for before, by their addresses: whoever has it has their records too.
+    pub(crate) fn digest(&self, done: &mut FxHashMap<usize, Digest>) -> Digest {
+        fn of(n: &Arc<Node>, done: &mut FxHashMap<usize, Digest>) -> Digest {
+            let at = Arc::as_ptr(n).addr();
+            if let Some(d) = done.get(&at) {
+                return *d;
+            }
+            let d = match &**n {
+                Node::One(r) => {
+                    let Fingerprint {
+                        name,
+                        statement,
+                        value,
+                    } = &r.fingerprint;
+                    let value = value.as_ref().map_or(&[][..], |v| v);
+                    digest_parts(&[b"one", name, statement, value])
+                }
+                Node::More { which, below } => {
+                    let below: Vec<u8> = below.iter().flat_map(|n| of(n, done)).collect();
+                    digest_parts(&[b"more", &which.to_le_bytes(), &below])
+                }
+            };
+            done.insert(at, d);
+            d
+        }
+        let none = || digest_parts(&[b"none"]);
+        self.all.as_ref().map_or_else(none, |n| of(n, done))
+    }
 }
 
 /// The slot of the name of the fingerprint `name`, `level` levels down.
@@ -230,6 +259,8 @@ struct Own {
 struct Import {
     /// Which import that was.
     headers: Headers,
+    /// Where it was read from a snapshot, the environments of that which the run that saved it says are right ([`taken_over`]).
+    saved: Arc<FxHashSet<Digest>>,
 }
 
 impl<T> Noted<T> {
@@ -301,8 +332,9 @@ impl Table {
     }
 }
 
-/// The imported constants that `env` has are what the import gave that its header is of (spec 014 FR105).
-pub(crate) fn note_import(env: &KernelEnvironment) {
+/// The imported constants that `env` has are what the import gave that its header is of (spec 014 FR105). Where it's a snapshot's,
+/// `saved` has what that says of the environments over them.
+pub(crate) fn note_import(env: &KernelEnvironment, saved: Arc<FxHashSet<Digest>>) {
     AT_END.with(|_| ());
     // (the constants of an import are many: those of the one before go now, if it's over)
     let_go();
@@ -313,6 +345,7 @@ pub(crate) fn note_import(env: &KernelEnvironment) {
     let import = imports.entry(map.addr()).or_insert_with(|| {
         let import = Import {
             headers: Headers::of(header),
+            saved,
         };
         Noted::new(map.clone(), import)
     });
@@ -330,13 +363,14 @@ pub(crate) fn has_its_imports(env: &Imports, header: &EnvironmentHeader) -> bool
         || constants.imports_nothing() && Headers::is_of_none(header)
 }
 
-/// Where the snapshots lie that this process read ([`note_snapshot`]).
-static SNAPSHOTS: Mutex<Vec<Range<usize>>> = Mutex::new(Vec::new());
-
-/// The constants of the environments that lie `at`, in a snapshot, got in in the run that saved it.
-pub(crate) fn note_snapshot(at: Range<usize>) {
-    let mut all = SNAPSHOTS.lock().unwrap_or_else(|e| e.into_inner());
-    all.push(at);
+/// The constants of each environment here that has the map `imports` of imported ones, of those that somebody else has still.
+pub(crate) fn over(imports: &Obj) -> Vec<Records> {
+    let_go();
+    let table = ENVIRONMENTS.lock().unwrap_or_else(|e| e.into_inner());
+    let all = table.iter().flat_map(|t| t.by_map.values());
+    all.filter(|k| k.of.imports.get().ptr_eq(imports))
+        .map(|k| k.of.records.clone())
+        .collect()
 }
 
 /// Which of its import's modules the imported constant `n` of `env` is of, by the map that the import gave. (Of two that have it the first, as in
@@ -368,13 +402,13 @@ pub(crate) fn of(env: &Imports) -> Result<Records, Name> {
             return Ok(k.of.records.clone());
         }
     }
-    let records = in_a_snapshot(env, own).map_err(|first| stranger(own).unwrap_or(first))?;
+    let records = in_a_snapshot(env, own).ok_or_else(|| stranger(own))?;
     note(env.object(), records.clone());
     Ok(records)
 }
 
-/// The name of a constant of `own` that is in no environment that the kernel knows.
-fn stranger(own: &PersistentHashMap<Name, ConstantInfo>) -> Option<Name> {
+/// The name of a constant of `own` that is in no environment that the kernel knows, if there's one, else that of its first.
+fn stranger(own: &PersistentHashMap<Name, ConstantInfo>) -> Name {
     let mut known: FxHashSet<usize> = FxHashSet::default();
     {
         let table = ENVIRONMENTS.lock().unwrap_or_else(|e| e.into_inner());
@@ -384,30 +418,36 @@ fn stranger(own: &PersistentHashMap<Name, ConstantInfo>) -> Option<Name> {
             });
         }
     }
-    own.foldl(None, |found: Option<Name>, n, c| {
-        found.or_else(|| (!known.contains(&c.obj().addr())).then(|| n.clone()))
-    })
+    let (first, unknown) = own.foldl((None, None), |(first, unknown), n, c| {
+        let is_known = known.contains(&c.obj().addr());
+        let unknown: Option<Name> = unknown.or_else(|| (!is_known).then(|| n.clone()));
+        (first.or_else(|| Some(n.clone())), unknown)
+    });
+    unknown.or(first).unwrap_or_else(Name::anonymous)
 }
 
-/// The records of the constants that `own` has, an environment's of a snapshot: as they are now, when the kernel first
-/// meets it. The name of one that is of no snapshot, if there is one.
-fn in_a_snapshot(
-    env: &Imports,
-    own: &PersistentHashMap<Name, ConstantInfo>,
-) -> Result<Records, Name> {
-    let places = SNAPSHOTS.lock().unwrap_or_else(|e| e.into_inner()).clone();
-    let constants = own.foldl(Ok(Vec::new()), |all: Result<Vec<_>, Name>, n, c| {
-        let mut all = all?;
-        match places.iter().any(|at| at.contains(&c.obj().addr())) {
-            true => all.push(c.clone()),
-            false => return Err(n.clone()),
-        }
-        Ok(all)
-    })?;
+/// The records of the constants that `own` has, as they are now, when the kernel first meets the environment `env`: where it's one of a
+/// snapshot, and one that the run which saved it says is right.
+fn in_a_snapshot(env: &Imports, own: &PersistentHashMap<Name, ConstantInfo>) -> Option<Records> {
+    let saved = {
+        let map = env.imports_identity().addr();
+        let table = ENVIRONMENTS.lock().unwrap_or_else(|e| e.into_inner());
+        let import = table.as_ref().and_then(|t| t.imports.get(&map))?;
+        import.of.saved.clone()
+    };
+    if saved.is_empty() {
+        return None;
+    }
+    let constants = own.foldl(Vec::new(), |mut all, _, c| {
+        all.push(c.clone());
+        all
+    });
     let read = crate::nbe_bridge::fingerprints(env, &constants);
     let each = constants.into_iter().zip(read);
     let one = |rs: Records, (c, f)| rs.with(Record::new(c, f, None));
-    Ok(each.fold(Records::default(), one))
+    let records = each.fold(Records::default(), one);
+    let is_one = saved.contains(&records.digest(&mut FxHashMap::default()));
+    is_one.then_some(records)
 }
 
 /// `env`'s own constants are those of `records` from now on.
@@ -525,6 +565,32 @@ pub(crate) mod tests {
         assert_eq!((says(&again, 6), says(&again, 601)), (Some(6), None));
     }
 
+    /// spec 014 FR98: two environments have one digest exactly if they have the same constants, whatever the order they got in.
+    #[test]
+    fn a_digest_says_which_constants_an_environment_has() {
+        let of = |all: &mut dyn Iterator<Item = u64>, says: u8| {
+            let all = all.fold(Records::default(), |rs, i| rs.with(a_record(i, says)));
+            (all.digest(&mut FxHashMap::default()), all)
+        };
+        let (all, records) = of(&mut (0..300), 1);
+        assert_eq!(of(&mut (0..300).rev(), 1).0, all);
+        assert_eq!(of(&mut (0..300).map(|i| i * 7 % 300), 1).0, all);
+        let mut others = FxHashSet::default();
+        others.insert(all);
+        for i in 0..300 {
+            // (one says something else, or isn't there)
+            others.insert(records.with(a_record(i, 2)).digest(&mut Default::default()));
+            others.insert(of(&mut (0..300).filter(|&j| j != i), 1).0);
+        }
+        others.insert(Records::default().digest(&mut Default::default()));
+        assert_eq!(others.len(), 602);
+        // with those of the nodes that it shares with another
+        let done = &mut FxHashMap::default();
+        let one_more = records.with(a_record(300, 1));
+        assert_eq!(records.digest(done), all);
+        assert_eq!(one_more.digest(done), of(&mut (0..301), 1).0);
+    }
+
     /// spec 014 FR98, spec 044 FR47: an environment that nobody else has any more goes, with its constants and what it
     /// keeps of its imports; one that somebody has stays.
     #[test]
@@ -562,6 +628,7 @@ pub(crate) mod tests {
         let (map, own) = (object(0), object(1));
         let import = Import {
             headers: Headers::of(&crate::headers::tests::header(false, &[], &[])),
+            saved: Default::default(),
         };
         table
             .imports

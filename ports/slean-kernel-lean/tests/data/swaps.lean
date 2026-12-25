@@ -6,8 +6,8 @@ public meta import Kept
 open Lean Elab Command Tactic
 
 /-! spec 014 FR98, FR105: commands and tactics that put another environment in the place of the file's (for the tests that have them in a
-file of their own, `imports_replaced.lean` and `other_headers.lean`: a file that uses these has no constant of its own yet). The module
-`Kept` has a place for an environment. -/
+file of their own, `imports_replaced.lean`, `other_headers.lean` and `goes_on.lean`: a file that uses these has no constant of its own
+yet). The module `Kept` has a place for an environment. -/
 
 meta section
 

@@ -12,6 +12,7 @@ use lean_types::lean::environment::{
 };
 use lean_types::prelude::*;
 use slean_base::hash::Digest;
+use slean_base::hash::table::{FxHashMap, FxHashSet};
 use slean_kernel::fingerprint::Fingerprint;
 use slean_rt::containers::const_map::ConstMapExt as _;
 use std::sync::Arc;
@@ -417,16 +418,39 @@ fn none_said(otherwise: Vec<Name>) -> Result<(), Vec<String>> {
     }
 }
 
-/// A snapshot of `--incr-load`, sealed by whoever saved it, lies `at` (spec 043 FR25): the constants of its environments
-/// got in in the run that saved it.
-pub fn note_snapshot(at: std::ops::Range<usize>) {
-    records::note_snapshot(at);
+/// The imported constants that `env` has are what the import gave that its header is of (spec 014 FR105): said by who made that import.
+pub fn note_import(env: &KernelEnvironment) {
+    records::note_import(env, Arc::default());
 }
 
-/// The imported constants that `env` has are what the import gave that its header is of (spec 014 FR105): said by who made that
-/// import, or read its environment from a snapshot.
-pub fn note_import(env: &KernelEnvironment) {
-    records::note_import(env);
+/// What a snapshot has to say of the environments that lie in it (spec 014 FR98), whose header's are `headers`, one for each scope: of each
+/// one that the kernel took constants into, over the imported ones that a header's has, and that somebody has still, the digest of its
+/// constants. `None` where one of these got in without a check and isn't right, or the kernel can't tell (FR103).
+pub fn taken_over(headers: &[&KernelEnvironment]) -> Option<Vec<u8>> {
+    crate::initialize();
+    let over = headers.iter().flat_map(|header| {
+        let imports = Imports(header.obj().clone());
+        let all = records::over(&imports.imports_identity());
+        all.into_iter()
+            .map(move |own| Environment::of_records(imports.clone(), own))
+    });
+    let all: Vec<Environment> = over.collect();
+    if !all.iter().all(open::is_right) {
+        return None;
+    }
+    let done = &mut FxHashMap::default();
+    let digests: FxHashSet<Digest> = all.iter().map(|env| env.own.digest(done)).collect();
+    Some(digests.into_iter().flatten().collect())
+}
+
+/// The environments whose header's are `headers`, read from a snapshot whose seal is right (spec 043 FR25), were saved by a run that
+/// `said` this of them ([`taken_over`]): the kernel believes no other one.
+pub fn note_snapshot(headers: &[&KernelEnvironment], said: &[u8]) {
+    let digests = said.as_chunks::<32>().0.iter().copied();
+    let said: Arc<FxHashSet<Digest>> = Arc::new(digests.collect());
+    for header in headers {
+        records::note_import(header, said.clone());
+    }
 }
 
 /// An error unless the imported constants that `env` has are what the import gave that `header` is of (spec 014 FR105).

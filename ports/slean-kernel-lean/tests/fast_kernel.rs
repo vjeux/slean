@@ -51,6 +51,7 @@ const OTHER_FILES: &str = "other_files.lean";
 const IMPORTS_REPLACED: &str = "imports_replaced.lean";
 const OTHER_HEADERS: &str = "other_headers.lean";
 const AXIOMS_SAID: &str = "axioms_said.lean";
+const GOES_ON: &str = "goes_on.lean";
 const SWAPS: &str = "swaps.lean";
 
 /// spec 014 FR15: a numeral of some 2 M bits in a declaration's terms is decoded for the fast
@@ -295,6 +296,61 @@ fn the_repl_refuses_no_environment_of_its_own() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// spec 014 FR98, FR103, FR105: a run believes of a snapshot's environments only those that the kernel of the run that saved it made and
+/// found right, and says what it says without the snapshot. Where one isn't right that nobody has at the end any more, the snapshot has
+/// the header alone.
+#[test]
+fn a_run_goes_on_from_right_environments_alone() {
+    let Some(lean) = lean() else { return };
+    let dir = std::env::temp_dir().join(format!("slean-goes-on-{}", std::process::id()));
+    write_modules(&lean, &dir, &[KEPT, ("Swaps", &swaps())]);
+    let all = std::fs::read_to_string(data(GOES_ON)).expect("the file");
+    let (head, _) = all.split_once("\n-- case: ").expect("what its cases use");
+    let cases = cases(GOES_ON);
+    assert_eq!(cases.len(), 7);
+    let run = |text: &str, args: &[&str]| {
+        for old in ["Case.olean", "ran"] {
+            let _ = std::fs::remove_file(dir.join(old));
+        }
+        std::fs::write(dir.join("Case.lean"), text).expect("the case");
+        let mut c = users_command(&lean);
+        c.env("SLEAN_PROOF_CACHE", "0").env("LEAN_PATH", &dir);
+        let o = c.current_dir(&dir).arg("Case.lean").args(args).output();
+        let o = o.expect("run lean");
+        let out = String::from_utf8_lossy(&o.stdout) + String::from_utf8_lossy(&o.stderr);
+        // (what the first command of the text did, if it was elaborated)
+        let whole = dir.join("ran").exists();
+        (o.status.success(), out.into_owned(), whole)
+    };
+    let writes = ["-o", "Case.olean"];
+    for (name, text) in cases {
+        let (first, then) = text.split_once("\n-- then:\n").expect("two parts");
+        let (then, says) = then.split_once("\n-- goes on from: ").expect("its end");
+        let (goes_on, end) = says.split_once("\n-- ends: ").expect("how it ends");
+        let then = format!("{head}\n{then}");
+        let (well, out, _) = run(first, &["--incr-save=Case.incr"]);
+        assert!(
+            well && dir.join("Case.incr").exists(),
+            "{name}, first:\n{out}"
+        );
+        let mut said = None;
+        for from in [None, Some("--incr-load=Case.incr")] {
+            let args: Vec<&str> = writes.into_iter().chain(from).collect();
+            let (well, out, whole) = run(&then, &args);
+            let right = match end.trim() {
+                "well" => well && dir.join("Case.olean").exists(),
+                why => !well && out.contains(why) && !dir.join("Case.olean").exists(),
+            };
+            assert!(right, "{name}, {args:?}: {well}\n{out}");
+            // (word for word the same)
+            assert_eq!(said.get_or_insert_with(|| out.clone()), &out, "{name}");
+            let is_later = from.is_some() && goes_on == "a later command";
+            assert_eq!(whole, !is_later, "{name}, {args:?}");
+        }
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// The modules `all`, each where it is in `dir` and its text, written by `lean`.
 fn write_modules(lean: &std::path::Path, dir: &std::path::Path, all: &[(&str, &str)]) {
     std::fs::create_dir_all(dir).expect("a directory");
@@ -444,10 +500,10 @@ fn an_importer_is_told_which_constants_nobody_checked() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
-/// spec 014 FR103: a run doesn't go on from the snapshot of one whose file asked for constants without a check, which doesn't say which of
-/// them those are: what it says of axioms is what a run without a snapshot does.
+/// spec 014 FR103: a snapshot doesn't say which constants nobody checked, so one of a file that asks for them has the header alone: what
+/// the next run says of axioms is what one without it does.
 #[test]
-fn a_snapshot_with_constants_that_nobody_checked_is_not_used() {
+fn a_snapshot_with_constants_that_nobody_checked_has_the_header_alone() {
     let Some(lean) = lean() else { return };
     let dir = std::env::temp_dir().join(format!("slean-saved-{}", std::process::id()));
     std::fs::create_dir_all(&dir).expect("a directory");
