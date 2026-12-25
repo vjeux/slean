@@ -16,7 +16,7 @@
 //! ([`Unit::in_c`]), never their sources, where a macro may write an `@[extern]`. So which are shared is decided in
 //! a job that waits for the modules, as whatever is loaded waits for them.
 
-use crate::build::fetch::{build_info_fetch, fetch_beside};
+use crate::build::fetch::{build_info_fetch, fetch_beside, fetch_content};
 use crate::build::infos;
 use crate::build::job_m::{JobM, Store};
 use crate::build::module_imports::{ModKey, ir_name, steps_c_file};
@@ -68,6 +68,15 @@ impl Cx<'_> {
         let (job, log) = self.job(info, log)?;
         let (all, log) = parts(crate::build::job_monad::job_await(job, log))?;
         Ok((LArray::from_obj(all), log))
+    }
+
+    /// The job of the content of `file` ([`fetch_content`]).
+    pub(crate) fn content(
+        &self,
+        file: &lean_types::init::system::file_path::FilePath,
+        log: Obj,
+    ) -> Fetched<Obj> {
+        parts(fetch_content(file, self.stack, self.store, self.ctx, log))
     }
 
     /// The job of what `body` makes of the value of `job`.

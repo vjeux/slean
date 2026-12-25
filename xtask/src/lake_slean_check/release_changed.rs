@@ -12,7 +12,7 @@ const MID: &str = "module\npublic import Dep\npublic def g (n : Nat) : Nat := f 
 const PRECOMPILED: &str = " where\n  precompileModules := true";
 
 /// The module that proves, by `via` of the module `of`, what `f 1` is.
-fn proved(of: &str, via: &str) -> String {
+pub(super) fn proved(of: &str, via: &str) -> String {
     format!(
         "module\npublic import {of}\n@[expose] public def h : Nat := {via} 1\npublic theorem proved : h = 2 := by native_decide\n"
     )
@@ -126,8 +126,8 @@ fn cases() -> Vec<Case> {
 
 /// The user's modules: `Before` and `Mine` build with the function as it was; `Use` proves `False` where a proof stayed that is wrong
 /// now, and `UseMine` where the user's own did.
-const FALSE: &str = "theorem other : h = 3 := by native_decide\ntheorem no : False := by have p := proved; rw [other] at p; contradiction\n#print axioms no\n";
-const PROVES: &str = "'no' depends on axioms";
+pub(super) const FALSE: &str = "theorem other : h = 3 := by native_decide\ntheorem no : False := by have p := proved; rw [other] at p; contradiction\n#print axioms no\n";
+pub(super) const PROVES: &str = "'no' depends on axioms";
 
 struct Workspace<'a> {
     dir: PathBuf,
@@ -160,12 +160,12 @@ fn built(o: &Outcome, module: &str) -> bool {
         .contains(&line)
 }
 
-fn said(o: &Outcome) -> String {
+pub(super) fn said(o: &Outcome) -> String {
     format!("exit {}:\n{}{}", o.code, o.out, o.err)
 }
 
 /// What a build says that went wrong: its exit code and its error lines.
-fn errors(o: &Outcome) -> (i32, Vec<String>) {
+pub(super) fn errors(o: &Outcome) -> (i32, Vec<String>) {
     let all = format!("{}{}", o.out, o.err);
     let mut lines: Vec<String> = all
         .lines()

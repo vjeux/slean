@@ -1208,6 +1208,77 @@ fn module_deps(
     Ok((ds, ps))
 }
 
+/// The shared libraries among `given` (`Dynlib`s) and all that they are linked with, each file once, and whether it's one of `given`. Not
+/// those that slean loads in memory: they have a list of their modules there.
+fn shared_libraries(given: &[&LArray<Obj>]) -> Vec<(Obj, bool)> {
+    let mut seen = std::collections::BTreeSet::new();
+    let mut all = Vec::new();
+    let given = given.iter().flat_map(|l| l.iter().cloned());
+    let mut left: std::collections::VecDeque<_> = given.map(|lib| (lib, true)).collect();
+    while let Some((lib, is_given)) = left.pop_front() {
+        let file = lean_types::init::system::file_path::FilePath::cast_ref(field(&lib, 0));
+        let file = file.to_string().as_str().to_string();
+        if slean_base::natives::is_load_list(&file) || !seen.insert(file) {
+            continue;
+        }
+        // (`Dynlib.deps` and `Dynlib.runtimeOnlyDeps`)
+        let linked = [2, 3].map(|i| LArray::<Obj>::cast_ref(field(&lib, i)));
+        left.extend(
+            linked
+                .iter()
+                .flat_map(|l| l.iter().map(|d| (d.clone(), false))),
+        );
+        all.push((lib, is_given));
+    }
+    all
+}
+
+/// spec 031 FR140: what the trace of a module that loads the libraries `given` has besides `known`, the traces of the jobs that made them:
+/// the name and the content of each shared library that they are linked with, all the way down. The file of the one above is the same
+/// whatever those are: the package's C code (`extern_lib`, `moreLinkLibs`), the modules of another library. So has it a given one
+/// whose own job doesn't say its content. `None`: `known` says it all, as it does in most cases, and the trace is stock Lake's.
+fn linked_trace(
+    jm: &mut crate::build::job_m::JobM<'_>,
+    given: &[&LArray<Obj>],
+    known: &Obj,
+) -> Result<Option<Obj>, crate::util::elog::Failed> {
+    use crate::build::trace::fields;
+    use lean_types::init::system::file_path::FilePath;
+    let mut files = Vec::new();
+    for (lib, is_given) in shared_libraries(given) {
+        let file = FilePath::cast_ref(field(&lib, 0));
+        let job = jm.run_fetch(|cx, log| cx.content(file, log))?;
+        files.push((lib, is_given, job));
+    }
+    // How often each hash is there.
+    let mut there = std::collections::BTreeMap::<u64, usize>::new();
+    let mut left: Vec<&Obj> = files.first().map(|_| known).into_iter().collect();
+    while let Some((_, inputs, _, hash)) = left.pop().map(fields) {
+        *there.entry(hash).or_default() += 1;
+        left.extend(LArray::<Obj>::cast_ref(inputs).iter());
+    }
+    let mut all = Vec::new();
+    for (lib, is_given, job) in files {
+        let name = LString::cast_ref(field(&lib, 1)).as_str().to_string();
+        let done = crate::build::job_monad::wait(job);
+        let content = match done.ctor().expect("a JobResult").tag() {
+            0 => field(field(&done, 1), 1).clone(),
+            _ => of_hash(string_hash("no such file"), "no such file"),
+        };
+        let (_, _, _, hash) = fields(&content);
+        match there.get_mut(&hash).filter(|n| is_given && **n > 0) {
+            Some(n) => *n -= 1,
+            None => all.push((name, hash, content)),
+        }
+    }
+    // (in an order that has nothing to do with where the workspace lies)
+    all.sort_by(|(a, x, _), (b, y, _)| (a, x).cmp(&(b, y)));
+    let one =
+        |(name, _, content): (String, u64, Obj)| tmix(of_hash(string_hash(&name), &name), content);
+    let all = all.into_iter().map(one).reduce(tmix);
+    Ok(all.map(|t| tmix(nil_t("linked libraries"), t)))
+}
+
 fn nil_t(c: &str) -> Obj {
     crate::build::trace::build_trace_nil(LString::new(c))
 }
@@ -1553,6 +1624,11 @@ fn pre_setup_body(
     let t = with_caption(jm.trace().clone(), name.as_str());
     jm.set_trace(t);
     let lib_trace = with_caption(lib_trace, "libs");
+    let loaded = [imp_libs, ext_libs, dynlibs, plugins].map(LArray::<Obj>::cast_ref);
+    let lib_trace = match linked_trace(jm, &loaded, &lib_trace)? {
+        Some(linked) => tmix(lib_trace, linked),
+        None => lib_trace,
+    };
     let nil_lib = tmix(
         tmix(
             tmix(

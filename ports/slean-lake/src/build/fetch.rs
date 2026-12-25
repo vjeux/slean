@@ -383,6 +383,40 @@ pub(crate) fn fetch_beside(
     })
 }
 
+/// The job of the content of the file `file`, whose hash its trace has: read once, whoever of a build asks.
+pub(crate) fn fetch_content(
+    file: &lean_types::init::system::file_path::FilePath,
+    stack: &Obj,
+    store: &Store,
+    ctx: &Obj,
+    log: Obj,
+) -> Obj {
+    use lean_types::init::system::file_path::FilePathApi;
+    // (a target of no package's, which no other key is)
+    let name = [file.to_string().as_str(), BESIDE]
+        .iter()
+        .fold(Name::anonymous(), |n, s| Name::str(n, LString::new(s)));
+    let of = Name::anonymous().into_obj();
+    let key = Obj::new_ctor(3, [of, name.into_obj()], 0).finish();
+    fetch_acyclic(key.clone(), stack, store, log, |fetch, stack, log| {
+        let create = |log| {
+            let nil = crate::build::trace::build_trace_nil(LString::new("<nil>"));
+            let pkg = LOption::none();
+            let job = crate::build::job_monad::input_bin_file(
+                file.clone(),
+                fetch,
+                &pkg,
+                stack,
+                store,
+                ctx,
+                &nil,
+            );
+            eresult(0, job, log)
+        };
+        fetch_or_create(key, create, stack, store, log)
+    })
+}
+
 /// The key as a cycle's message names it: the facet, for one [`fetch_beside`] keeps beside it.
 fn shown(key: Obj) -> Obj {
     use lean_types::init::prelude::NameView;

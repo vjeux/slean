@@ -34,6 +34,8 @@ mod killed_compiler;
 #[cfg(unix)]
 mod leanc_commands;
 mod left_tasks;
+#[cfg(unix)]
+mod linked_code;
 mod links;
 mod loaded_later;
 #[cfg(unix)]
@@ -7867,6 +7869,21 @@ fn step_154(check: &Check) -> Result<(), String> {
     Ok(())
 }
 
+/// Step 156 of [`run`].
+#[cfg(unix)]
+fn step_156(check: &Check) -> Result<(), String> {
+    // 156. Another code below a precompiled library, whose own file stays the same (spec 031 FR140): see [`linked_code`].
+    let dir = check.scratch.join("linked-code");
+    let wrong = linked_code::wrong(&dir, &check.lake, check.native_env()[0])?;
+    check.step(
+        156,
+        "no proof by a precompiled library stays once code that it's linked with is another (spec 031 FR140)",
+        wrong.is_empty(),
+        wrong.join("\n"),
+    );
+    Ok(())
+}
+
 /// Step 98 of [`run`].
 fn step_98(check: &Check) -> Result<(), String> {
     let scratch = &check.scratch;
@@ -8406,6 +8423,8 @@ const STEPS: &[Step] = &[
     (153, step_153),
     #[cfg(unix)]
     (154, step_154),
+    #[cfg(unix)]
+    (156, step_156),
     (131, step_131),
     (139, step_139),
     (98, step_98),
