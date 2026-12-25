@@ -505,6 +505,17 @@ pub(crate) fn norm_code(
     norm_code_at(m, Purity::Pure, s, code, translator)
 }
 
+/// Work that Lean doesn't do here, and that leaves nothing behind but its answer: what follows gets the names that it gets in Lean, as many
+/// heartbeats, and no trace or message of it.
+pub(crate) fn beside_leans<T>(m: &mut CompilerM<'_>, f: impl FnOnce(&mut CompilerM<'_>) -> T) -> T {
+    let before = m.inner().get_state();
+    let heartbeats = slean_leanobj::abi::heartbeats();
+    let r = f(m);
+    slean_leanobj::abi::set_heartbeats(heartbeats);
+    m.inner_mut().state().set(before);
+    r
+}
+
 /// `throwError msg` in `CompilerM`: the error at the current reference, with CompilerM's message
 /// context (the generic `AddErrorMessageContext` of a monad with `AddMessageContext`).
 pub(crate) fn throw_error<T>(
