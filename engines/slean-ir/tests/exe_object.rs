@@ -1062,11 +1062,12 @@ fn constants_shared_without_counting_run_as_the_c_built_ones() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
-/// spec 003 FR26: a module calling a user's `@[extern]` is not compiled here: its C file is, by the C
-/// compiler, which knows the types the function has. `lean_uint16_to_nat` on a `UInt32`, compiled here,
-/// answered 70000 for a number that the definition says is 4464.
+/// spec 003 FR26: a module that calls a package's C function has a call of that name in its object, once somebody has said that the name
+/// means nothing else to the module's C. One that calls a function of `lean.h` under a name of its own is compiled from its C, by the
+/// C compiler, which knows the types the function has: `lean_uint16_to_nat` on a `UInt32`, compiled here, answered 70000 for a number
+/// that the definition says is 4464.
 #[test]
-fn a_users_extern_is_left_to_the_c_compiler() {
+fn a_packages_c_function_is_called_by_its_name() {
     let sysroot = slean_test_env::stock_toolchain().expect("stock Lean's toolchain");
     let dir = std::env::temp_dir().join(format!("slean-ir-exe-own-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
@@ -1074,7 +1075,7 @@ fn a_users_extern_is_left_to_the_c_compiler() {
     let write = |p: &str, s: &str| std::fs::write(dir.join(p), s).unwrap();
     write(
         "lakefile.toml",
-        "name = \"ownpkg\"\ndefaultTargets = [\"All\"]\n\n[[lean_lib]]\nname = \"All\"\nroots = [\"Own\", \"Lean.Own\", \"Calls\", \"Linked\", \"Imports\"]\n",
+        "name = \"ownpkg\"\ndefaultTargets = [\"All\"]\n\n[[lean_lib]]\nname = \"All\"\nroots = [\"Own\", \"Lean.Own\", \"Calls\", \"Linked\", \"Both\", \"Imports\"]\n",
     );
     let own = |f: &str| {
         format!("@[extern \"lean_uint16_to_nat\"] def {f} (n : UInt32) : Nat := n.toUInt16.toNat\n")
@@ -1085,7 +1086,12 @@ fn a_users_extern_is_left_to_the_c_compiler() {
     write("Calls.lean", "import Own\ndef calls := wide 70000\n");
     write(
         "Linked.lean",
-        "@[extern \"own_add\"] opaque Linked.add : UInt32 → UInt32\n",
+        "@[extern \"own_add\"] opaque Linked.add : UInt32 → UInt32\ndef Linked.two (n : UInt32) : UInt32 := Linked.add (Linked.add n)\n",
+    );
+    // (one symbol for a definition of the module and for an extern: the C compiler holds the one's type against the other's)
+    write(
+        "Both.lean",
+        "@[extern \"own_both\"] opaque Both.add : UInt32 → UInt32\n@[export own_both] def Both.defined (n : UInt32) : UInt32 := n + 1\n",
     );
     write(
         "Imports.lean",
@@ -1104,16 +1110,42 @@ fn a_users_extern_is_left_to_the_c_compiler() {
     let lib = dir.join(".lake").join("build").join("lib").join("lean");
     let search: Vec<PathBuf> = vec![lib, sysroot.join("lib").join("lean")];
     slean_ir::abi::load_toolchain(&Toolchain::at(&sysroot)).expect("load libleanshared");
-    let object = |m: &str| {
+    let out = dir.join("m.o");
+    // the object of the module `m`, and what was asked about it, by somebody who says `says`
+    let object = |m: &str, says: Result<(), String>| {
         let name = slean_ir::name::Name::from_dotted(m);
-        slean_ir::exe_object::module_object(&name, &search, &dir.join("m.o"), None).map(|_| ())
+        let asked = std::cell::RefCell::new(Vec::new());
+        let asks = |of: &slean_ir::c_types::OfPackages| {
+            asked.borrow_mut().push(of.question());
+            says.clone()
+        };
+        let modules = std::sync::Arc::default();
+        let made =
+            slean_ir::exe_object::module_object_among(&modules, &name, &search, &out, None, &asks);
+        (made.map(|_| ()), asked.into_inner())
     };
-    let refused = |f: &str| Err(format!("the extern {f} is C code"));
-    assert_eq!(object("Own"), refused("wide"));
-    assert_eq!(object("Lean.Own"), refused("Lean.wide"));
-    assert_eq!(object("Calls"), refused("wide"));
-    assert_eq!(object("Linked"), refused("Linked.add"));
-    assert_eq!(object("Imports"), Ok(()));
+    let refused = |f: &str| (Err(format!("the extern {f} is C code")), vec![]);
+    assert_eq!(object("Own", Ok(())), refused("wide"));
+    assert_eq!(object("Lean.Own", Ok(())), refused("Lean.wide"));
+    assert_eq!(object("Calls", Ok(())), refused("wide"));
+    let (made, _) = object("Both", Ok(()));
+    let why = "Both.defined is exported under the name of a C function that an extern has";
+    assert_eq!(made, Err(why.to_string()));
+    assert_eq!(object("Imports", Err("asked".into())), (Ok(()), vec![]));
+    let (made, asked) = object("Linked", Ok(()));
+    let [question] = &asked[..] else {
+        panic!("asked {asked:?}")
+    };
+    assert!(made.is_ok() && question.contains("\n#ifdef own_add\n"));
+    {
+        use object::{Object, ObjectSymbol};
+        let bytes = std::fs::read(&out).unwrap();
+        let file = object::File::parse(&*bytes).unwrap();
+        let mut called = file.symbols().filter(|s| s.is_undefined());
+        assert!(called.any(|s| s.name() == Ok("own_add")));
+    }
+    let (made, _) = object("Linked", Err("own_add is a macro".into()));
+    assert_eq!(made, Err("own_add is a macro".to_string()));
     let _ = std::fs::remove_dir_all(&dir);
 }
 

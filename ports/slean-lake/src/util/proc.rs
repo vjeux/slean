@@ -172,12 +172,22 @@ impl NoAnswer {
 /// What the program `cmd` answers to `args` on its standard output, a question of slean's own that takes no slot of the build's; an error
 /// where it can't be started or a signal ends it (spec 031 FR141).
 pub(crate) fn answer(cmd: &str, args: &[&str]) -> Result<String, NoAnswer> {
+    let args: Vec<String> = args.iter().map(|a| a.to_string()).collect();
+    let out = answer_to(cmd, &args, &LOption::none())?;
+    Ok(out.stdout().as_str().to_string())
+}
+
+/// [`answer`] with all that it answers, to a question that it reads.
+pub(crate) fn answer_to(
+    cmd: &str,
+    args: &[String],
+    question: &LOption<LString>,
+) -> Result<Output, NoAnswer> {
     // (it changes nothing: spec 044 FR51)
     let _again = slean_rt::runs::repeatable();
     use slean_init::system::init::system::io::{output_of, spawn_for_output};
-    let args: Vec<String> = args.iter().map(|a| a.to_string()).collect();
-    let args = spawn_args(cmd, &args, None, vec![]);
-    let child = spawn_for_output(args.clone(), &LOption::none());
+    let args = spawn_args(cmd, args, None, vec![]);
+    let child = spawn_for_output(args.clone(), question);
     let out = child.and_then(output_of).map_err(|e| NoAnswer {
         why: not_executed(&args, e),
         wrote: None,
@@ -189,7 +199,7 @@ pub(crate) fn answer(cmd: &str, args: &[&str]) -> Result<String, NoAnswer> {
             wrote: Some(out),
         });
     }
-    Ok(out.stdout().as_str().to_string())
+    Ok(out)
 }
 
 /// `Lake.rawProc args quiet input?`: run the command (logging it unless `quiet`), its spawn

@@ -701,6 +701,12 @@ impl Signature {
         self.names_in_c().filter(|_| self.is_c)
     }
 
+    /// spec 003 FR26: whether a call of this extern is C code of a package's.
+    pub fn is_a_packages_c(&self) -> bool {
+        let is_c = |ext| crate::jit::c_extern_entry(ext).is_some();
+        self.c_function().is_none() && self.ext().is_some_and(is_c)
+    }
+
     /// spec 015 FR100: [`Signature::c_function`], where slean knows what the function does.
     pub fn c_fn(&self) -> Option<CFn> {
         CFn::of(self.c_function()?)
