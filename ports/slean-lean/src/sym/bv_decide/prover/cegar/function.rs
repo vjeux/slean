@@ -29,7 +29,7 @@ use lean_types::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::{
 use lean_types::lean_std::tactic::bv_decide::syntax::BVDecideConfigApi;
 use lean_types::monad::{CegarM, LemmaM, MetaM, SymM};
 use lean_types::prelude::*;
-use lean_types::{Prod, ProdApi};
+use lean_types::{Boxed, Prod, ProdApi};
 use slean_rt::containers::HashMapExt;
 use slean_rt::containers::hash_map::raw;
 use slean_rt::containers::key::KeyOps;
@@ -236,10 +236,11 @@ fn mk_congr_lemma_for_pattern(m: &mut MetaM<'_>, pattern: &Expr) -> Res<Expr> {
             }
             let rhs_args = rhs_args.to_vec();
             let mut k = |m: &mut MetaM<'_>, equalities: &[Expr]| -> Res<Expr> {
-                let first = equalities
-                    .first()
-                    .cloned()
-                    .expect("mkCongrLemmaForPattern: index out of bounds");
+                let first = crate::data::panic::elem(
+                    equalities,
+                    0,
+                    crate::data::vocab::expr_consts::inst_inhabited_expr,
+                );
                 let mut lem = crate::meta::app_builder::mk_app_m(
                     m,
                     &lean_name!("congrArg"),
@@ -308,7 +309,7 @@ pub fn add_function_congruence_lemma(
     d: &mut CegarM<'_>,
     lhs: &Expr,
     rhs: &Expr,
-    mask: &LArray<lean_types::Boxed<bool>>,
+    mask: &LArray<Boxed<bool>>,
     pattern: &Expr,
 ) -> Res<()> {
     let lhs_args = crate::data::vocab::expr::get_app_args(lhs.clone());
@@ -364,7 +365,7 @@ fn eval_args(
     d: &mut CegarM<'_>,
     cex: &CounterExample,
     args: &LArray<Expr>,
-    mask: &LArray<lean_types::Boxed<bool>>,
+    mask: &LArray<Boxed<bool>>,
 ) -> Res<LArray<PackedBitVec>> {
     let atom_cex = cex.atom_cex().clone();
     // `(cex.atomCex.getD · ⟨0#1⟩)`.
@@ -377,15 +378,12 @@ fn eval_args(
     })
     .into_obj();
     let mut relevant: Vec<PackedBitVec> = Vec::new();
-    for idx in 0..args.len() {
-        let masked = mask
-            .get(idx)
-            .map(|b| b.view())
-            .expect("evalArgs: index out of bounds");
-        if !masked {
+    for (idx, arg) in args.iter().enumerate() {
+        let masked = crate::data::panic::elem(mask.as_slice(), idx, || Boxed::new(false));
+        if !masked.view() {
             continue;
         }
-        let arg = args.get(idx).expect("an argument").clone();
+        let arg = arg.clone();
         if crate::sym::bv_decide::reflect::reify::is_valid_bit_vec_atom(
             d.inner_mut().inner_mut(),
             &arg,
@@ -393,7 +391,8 @@ fn eval_args(
         .is_some()
         {
             let Some(reified) = reified_bv_expr_of(d.inner_mut(), arg)?.get().cloned() else {
-                return unreachable_cegar(149, 50);
+                unreachable_cegar(149, 50);
+                continue;
             };
             use lean_types::lean::meta::tactic::bv_decide::reflect::basic::{
                 ReifiedBVExpr, ReifiedBVExprApi,
@@ -413,7 +412,8 @@ fn eval_args(
             &arg,
         )? {
             let Some(reified) = reified_bv_logical_of(d.inner_mut(), arg)?.get().cloned() else {
-                return unreachable_cegar(153, 53);
+                unreachable_cegar(153, 53);
+                continue;
             };
             use lean_types::lean::meta::tactic::bv_decide::reflect::basic::{
                 ReifiedBVLogical, ReifiedBVLogicalApi,
@@ -426,32 +426,22 @@ fn eval_args(
                 lean_types::init::prelude::BitVec::from_obj(Nat::small(res as usize).into_obj()),
             ));
         } else {
-            return unreachable_cegar(157, 8);
+            unreachable_cegar(157, 8);
         }
     }
     Ok(LArray::from_vec(relevant))
 }
 
-/// `unreachable!` in `checkUf.evalArgs` (at `line:col`): Lean's panic message, then the default
-/// exception.
-fn unreachable_cegar<T>(line: usize, col: usize) -> Res<T> {
-    let msg = slean_init::system::init::util::mk_panic_message_with_decl(
-        &LString::new("Lean.Meta.Tactic.BVDecide.Prover.Cegar.Function"),
-        &LString::new(
-            "_private.Lean.Meta.Tactic.BVDecide.Prover.Cegar.Function.0.Lean.Meta.Tactic.BVDecide.Cegar.checkUf.evalArgs",
-        ),
-        Nat::small(line),
-        Nat::small(col),
-        &LString::new("unreachable code has been reached"),
+/// `unreachable!` in `checkUf.evalArgs` (at `line:col`), whose value is `CegarM`'s default, which does nothing: Lean's report,
+/// and the caller goes on.
+fn unreachable_cegar(line: u64, col: u64) {
+    crate::data::panic::unreachable_at(
+        Obj::boxed(0),
+        "Lean.Meta.Tactic.BVDecide.Prover.Cegar.Function",
+        "_private.Lean.Meta.Tactic.BVDecide.Prover.Cegar.Function.0.Lean.Meta.Tactic.BVDecide.Cegar.checkUf.evalArgs",
+        line,
+        col,
     );
-    let none = lean_types::init::prelude::Inhabited::mk(Obj::boxed(0));
-    let _ = slean_init::core_data::init::prelude::panic(&none, msg);
-    Err(
-        crate::lean_globals::lean::exception::INST_INHABITED_EXCEPTION
-            .get()
-            .default()
-            .clone(),
-    )
 }
 
 /// `checkUf cex`: congruence lemmas for the function applications whose values in the
@@ -674,7 +664,7 @@ pub fn entry_add_function_congruence_lemma(
     d: &mut CegarM<'_>,
     lhs: Expr,
     rhs: Expr,
-    mask: LArray<lean_types::Boxed<bool>>,
+    mask: LArray<Boxed<bool>>,
     pattern: Expr,
 ) -> Res<()> {
     add_function_congruence_lemma(d, &lhs, &rhs, &mask, &pattern)
