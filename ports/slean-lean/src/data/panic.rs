@@ -81,6 +81,13 @@ pub fn elem<T: Clone>(xs: &[T], i: usize, default: impl FnOnce() -> T) -> T {
     }
 }
 
+/// `xs[xs.size - i - 1]!`, the free variable of the bound variable `i`: past the first one Lean's subtraction stops at 0, and it's the
+/// first one still.
+pub fn elem_from_the_end<T: Clone>(xs: &[T], i: &Nat, default: impl FnOnce() -> T) -> T {
+    let i = i.to_small().unwrap_or(usize::MAX);
+    elem(xs, xs.len().saturating_sub(i).saturating_sub(1), default)
+}
+
 /// `xs[i]!` of a persistent array: the element, or `outOfBounds`' report and `default`.
 pub fn persistent_elem<T: Value>(
     xs: &lean_types::lean::data::persistent_array::PersistentArray<T>,

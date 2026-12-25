@@ -135,12 +135,3 @@ pub fn entry_poly_collect_vars(p: Poly, s: Vars) -> Vars {
 pub fn entry_expr_collect_vars(e: Expr, s: Vars) -> Vars {
     expr_collect_vars(&e, s)
 }
-
-/// `s.toArray` of a set of variables (in its iteration order).
-pub(crate) fn vars_to_array(s: &Vars) -> Vec<Nat> {
-    use slean_rt::containers::HashSetExt;
-    s.fold(Vec::new(), |mut v, x| {
-        v.push(x.clone());
-        v
-    })
-}

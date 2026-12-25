@@ -8,6 +8,7 @@
 //! its C entries are generated (by its `#[lean_export]` attributes).
 
 use crate::core::rt::core_m::CoreOps;
+use crate::data::vocab::expr_consts::inst_inhabited_expr;
 use crate::meta::basic::MetaOps;
 use crate::sym::alpha_share_builder::{
     mk_fvar_s, mk_let_s, update_app_s, update_forall_s, update_lambda_s, update_let_s,
@@ -547,15 +548,8 @@ fn infer_type_o(s: &mut SymM<'_>, ctx: &Ctx, st: &mut St, e: &Expr) -> Res<Expr>
     }
     let ty = match e.view() {
         ExprView::Bvar { de_bruijn_index } => {
-            let xs = &ctx.xs;
-            let idx = de_bruijn_index.to_u64().map_or(usize::MAX, |v| v as usize);
-            let x = match xs.len().checked_sub(idx + 1).and_then(|i| xs.get(i)) {
-                Some(x) => x.clone(),
-                None => {
-                    lean_panic("Error: index out of bounds");
-                    crate::data::vocab::expr_consts::inst_inhabited_expr()
-                }
-            };
+            let i = de_bruijn_index;
+            let x = crate::data::panic::elem_from_the_end(&ctx.xs, i, inst_inhabited_expr);
             let id = crate::sym::sym_m::fvar_id_bang(&x);
             let decl = crate::data::vocab::local_context::get_bang(meta(s).lctx().clone(), id);
             crate::meta::basic::LocalDeclExt::type_(&decl).clone()

@@ -561,7 +561,7 @@ pub fn mk_parser_seq(
     }
     let mut it = ds.into_iter();
     let (mut r, sz0) = it.next().unwrap();
-    let mut sum = sz0.to_small().unwrap_or(0);
+    let mut sum = sz0;
     for (d, sz) in it {
         let q = term_quot(m);
         let andthen = q.node(
@@ -569,9 +569,9 @@ pub fn mk_parser_seq(
             vec![q.node(name(&["name"]), vec![q.atom("`andthen")])],
         );
         r = app(&q, pd_ident(&q, "binary"), vec![andthen, r, d]);
-        sum += sz.to_small().unwrap_or(0);
+        sum = sum.add(&sz);
     }
-    Ok((r, Nat::small(sum)))
+    Ok((r, sum))
 }
 
 /// `ensureUnaryOutput (stx, stackSz)`: `ParserDescr.unary `group stx` unless the stack size is 1.
@@ -919,8 +919,8 @@ fn pd_process_alias(
             }
         }
         None => {
-            let sum = a2.iter().map(|p| p.1.to_small().unwrap_or(0)).sum();
-            (a2.into_iter().map(|p| p.0).collect(), Nat::small(sum))
+            let sum = a2.iter().fold(Nat::small(0), |sum, p| sum.add(&p.1));
+            (a2.into_iter().map(|p| p.0).collect(), sum)
         }
     };
     let stx = match ps.len() {

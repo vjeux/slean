@@ -1564,11 +1564,13 @@ pub fn compact_vars(
 ) {
     let vars: Vec<Expr> = d.with_state(|s| s.vars().iter().cloned().collect());
     let set = crate::sym::arith::var_rename::expr_collect_vars(re, <lean_types::lean_std::data::hash_set::basic::HashSet<Nat> as slean_rt::containers::HashSetExt<Nat>>::empty());
-    let mut used: Vec<Nat> = crate::sym::arith::var_rename::vars_to_array(&set);
+    let mut used: Vec<Nat> = crate::grind::var_rename::found_vars_to_array(&set)
+        .iter()
+        .cloned()
+        .collect();
     let get = |i: &Nat| {
-        vars.get(idx(i))
-            .cloned()
-            .unwrap_or_else(crate::data::vocab::expr_consts::inst_inhabited_expr)
+        let none = crate::data::vocab::expr_consts::inst_inhabited_expr;
+        crate::data::panic::elem(&vars, idx(i), none)
     };
     slean_base::sort::qsort(&mut used, |i, j| {
         slean_leanobj::expr_lt::lt(&get(i), &get(j))

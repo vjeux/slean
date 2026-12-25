@@ -661,14 +661,12 @@ pub fn is_erased_compatible(m: &mut CompilerM<'_>, ty: &Expr, pred_vars: Vec<boo
         }
         ExprView::App { r#fn, .. } => is_erased_compatible(m, r#fn, pred_vars),
         ExprView::Bvar { de_bruijn_index } => {
-            // `predVars[predVars.size - idx - 1]!`.
-            let idx = de_bruijn_index.to_u64().unwrap_or(u64::MAX) as usize;
-            Ok(pred_vars
-                .len()
-                .checked_sub(idx + 1)
-                .and_then(|i| pred_vars.get(i))
-                .copied()
-                .unwrap_or(false))
+            let none = || false;
+            Ok(crate::data::panic::elem_from_the_end(
+                &pred_vars,
+                de_bruijn_index,
+                none,
+            ))
         }
         ExprView::Fvar { fvar_id } => {
             let t = crate::compiler::lcnf::compiler_m_ports::entries::get_type(m, fvar_id.clone())?;
