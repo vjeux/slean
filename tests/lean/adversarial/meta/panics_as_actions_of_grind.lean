@@ -40,26 +40,33 @@ axiom g : Nat → Nat → Nat
 axiom p : Prop
 axiom q : Prop
 def nat (n : Nat) : Expr := mkRawNatLit n
-def fa : Expr := mkApp (mkConst ``f) (nat 0)
-def ga : Expr := mkApp2 (mkConst ``g) (nat 0) (nat 1)
 def eq (a b : Expr) : Expr := mkApp3 (mkConst ``Eq [1]) (mkConst ``Nat) a b
-def pq : Expr := .forallE `h (mkConst ``p) (mkConst ``q) .default
-/-- terms that `grind` knows, and one that it calls equal to another without a proof -/
-def known : GoalM Unit := do
-  for e in [fa, ga, nat 0, nat 1, eq fa ga, eq (nat 0) (nat 1), pq, mkConst ``f, mkConst ``g] do internalize e 0
+/-- The terms that `grind` knows here. It goes by a term's object, and a constant can be one object to the interpreter and another one to compiled code: so a test makes them once,
+out of a number that isn't known before it runs, and hands them on. -/
+structure Terms where
+  (zero one fa ga faga zeroOne pq f g : Expr)
+def terms : MetaM Terms := do
+  let n ← (← IO.mkRef 0).get
+  let (zero, one) := (nat n, nat (n + 1))
+  let (fa, ga) := (mkApp (mkConst ``f) zero, mkApp2 (mkConst ``g) zero one)
+  return { zero, one, fa, ga, faga := eq fa ga, zeroOne := eq zero one, pq := .forallE `h (mkConst ``p) (mkConst ``q) .default, f := mkConst ``f, g := mkConst ``g }
+def known (t : Terms) : GoalM Unit := do
+  for e in [t.fa, t.ga, t.zero, t.one, t.faga, t.zeroOne, t.pq, t.f, t.g] do internalize e 0
+/-- `a` equal to `b`, without a proof -/
 def linked (a b : Expr) (proof? : Option Expr) : GoalM Unit := do
   setENode a { (← getENode a) with target? := some b, proof?, root := b }
 
 /-! `grind`'s checks of its own state, under `grind.debug` -/
-def checks (what : String) (x : GoalM Unit) (expensive := true) : MetaM Unit :=
-  withOptions (·.setBool `grind.debug true) <| say s!"checkInvariants, {what}" <| atGoal unit do known; x; Grind.checkInvariants expensive
+def checks (what : String) (x : Terms → GoalM Unit) (expensive := true) : MetaM Unit := do
+  let t ← terms
+  withOptions (·.setBool `grind.debug true) <| say s!"checkInvariants, {what}" <| atGoal unit do known t; x t; Grind.checkInvariants expensive
 run_meta do
-  checks "a right state" (pure ())
-  checks "not a parent" (registerParent ga fa)
-  checks "a parent of a node that isn't a root" (do linked (nat 0) (nat 1) none; modify fun s => { s with congrTable := {} })
-  checks "another size" (do setENode fa { (← getENode fa) with size := 3 })
-  checks "another next one" (do setENode fa { (← getENode fa) with next := ga })
-  checks "another congruence root" (do setENode fa { (← getENode fa) with congr := ga })
+  checks "a right state" fun _ => pure ()
+  checks "not a parent" fun t => registerParent t.ga t.fa
+  checks "a parent of a node that isn't a root" fun t => do linked t.zero t.one none; modify fun s => { s with congrTable := {} }
+  checks "another size" fun t => do setENode t.fa { (← getENode t.fa) with size := 3 }
+  checks "another next one" fun t => do setENode t.fa { (← getENode t.fa) with next := t.ga }
+  checks "another congruence root" fun t => do setENode t.fa { (← getENode t.fa) with congr := t.ga }
 
 /-! The solvers' checks of their own states -/
 /-- the solver's state made wrong by `x`, then its `checkInvariants` -/
@@ -108,8 +115,10 @@ run_meta do
 def joined (a b : Expr) (proof? : Option Expr) (target := true) : GoalM Unit := do
   setENode a { (← getENode a) with target? := if target then some b else none, proof?, root := b, next := b }
 run_meta do
-  let terms := [("f 0", fa), ("g 0 1", ga), ("f 0 = g 0 1", eq fa ga), ("0 = 1", eq (nat 0) (nat 1)), ("p → q", pq), ("p", mkConst ``p)]
-  for (s, a) in terms do for (t, b) in terms do
+  let its ← terms
+  let known := known its
+  let all := [("f 0", its.fa), ("g 0 1", its.ga), ("f 0 = g 0 1", its.faga), ("0 = 1", its.zeroOne), ("p → q", its.pq), ("p", mkConst ``p)]
+  for (s, a) in all do for (t, b) in all do
     say s!"{s}, {t}: mkEqCongrProof" (atGoal expr do known; mkEqCongrProof a b)
     say s!"{s}, {t}: mkEqCongrSymmProof" (atGoal expr do known; mkEqCongrSymmProof a b)
     unless s == "p" || t == "p" do for heq in [false, true] do
@@ -119,7 +128,7 @@ run_meta do
         say s!"{s}, {t} {heq}: {h}" (atGoal expr do known; joined a b proof?; mk)
       say s!"{s}, {t} {heq}: one root, no way" (atGoal expr do known; joined a b none false; mk)
   -- functions of functions, whose applications are congruent argument by argument
-  for (s, a, b) in [("two arguments and one", ga, fa), ("one and two", fa, ga)] do
+  for (s, a, b) in [("two arguments and one", its.ga, its.fa), ("one and two", its.fa, its.ga)] do
     say s!"{s}, funCC" (atGoal expr do known; joined a b (some congrPlaceholderProof); setENode a { (← getENode a) with funCC := true }; mkEqProofImpl a b)
 
 /-! `cutsat`'s search with a conflict that no case split is part of, and its checks -/
@@ -150,22 +159,21 @@ axiom h2 : (Nat → Nat) → Nat → Nat
 axiom k1 : Nat → Nat → Nat
 axiom fn : Nat → Nat → Nat
 axiom k4 : Nat → (Nat → Nat) → Nat
-def big : Expr := mkApp2 (mkConst ``h2) (mkConst ``f) (nat 0)
-def app2 : Expr := mkApp2 (mkConst ``k1) (nat 0) (nat 1)
-def app2' : Expr := mkApp2 (mkConst ``fn) (nat 0) (nat 1)
-def app2'' : Expr := mkApp2 (mkConst ``k4) (nat 0) (mkConst ``f)
 run_meta do
+  let its ← terms
+  let { zero, one, fa, ga, f, .. } := its
+  let (big, app2, app2', app2'') := (mkApp2 (mkConst ``h2) f zero, mkApp2 (mkConst ``k1) zero one, mkApp2 (mkConst ``fn) zero one, mkApp2 (mkConst ``k4) zero f)
   let pairs := [("k1 0 1, fn 0 1", app2, app2'), ("g 0 1, k1 0 1", ga, app2), ("f 0, h2 f 0", fa, big), ("h2 f 0, f 0", big, fa), ("f 0, k4 0 f", fa, app2''), ("k4 0 f, f 0", app2'', fa)]
   for (s, a, b) in pairs do for heq in [false, true] do for cc in [false, true] do
     for (h, proof?) in [("no proof", none), ("congruent", some congrPlaceholderProof), ("congruent the other way", some eqCongrSymmPlaceholderProof)] do
       let set : GoalM Unit := do
-        known
+        known its
         for e in [app2, app2', app2'', big] do internalize e 0
         if cc then for e in [a, b] do setENode e { (← getENode e) with funCC := true }
       let mk := if heq then mkHEqProofImpl else mkEqProofImpl
       say s!"{s} {heq} {cc}: {h}, forwards" (atGoal expr do set; joined a b proof?; mk a b)
       say s!"{s} {heq} {cc}: {h}, backwards" (atGoal expr do set; joined b a proof?; mk a b)
-      say s!"{s} {heq} {cc}: {h}, by a third" (atGoal expr do set; joined a (nat 0) proof?; joined b (nat 0) proof?; mk a b)
+      say s!"{s} {heq} {cc}: {h}, by a third" (atGoal expr do set; joined a zero proof?; joined b zero proof?; mk a b)
 
 /-! E-matching by a goal's own theorems -/
 open EMatch in
@@ -181,9 +189,10 @@ run_meta do
     ("an offset of an offset", thm 1 [f1 (offset (offset (.bvar 0) 2) 3)]), ("an offset of anything", thm 1 [f1 (offset dontCare 2)]), ("an offset", thm 1 [f1 (offset (.bvar 0) 0)]),
     ("a generalized one", thm 3 [f1 (gen (.bvar 1) (.bvar 2))]), ("without its first", thm 3 [f1 (gen (nat 0) (.bvar 2))]), ("without its second", thm 3 [f1 (gen (.bvar 1) (nat 0))]), ("with one past the last", thm 1 [f1 (gen (.bvar 5) (.bvar 6))]), ("with its equation past the last", thm 1 [f1 (gen (.bvar 5) (.bvar 0))]),
     ("a variable alone", thm 2 [.bvar 0])]
+  let its ← terms
   for (what, t) in thms do for new in [true, false] do
     let step : GoalM (Nat × Nat) := do
-      known
+      known its
       modify fun s => if new then { s with ematch.newThms := s.ematch.newThms.push t } else { s with ematch.thms := s.ematch.thms.push t }
       let seen ← IO.mkRef (0, 0)
       let r ← Action.instantiate (← get) (fun g => do seen.set (g.ematch.numInstances, 1); return .closed []) (fun g => do seen.set (g.ematch.numInstances, 2); return .closed [])
