@@ -604,16 +604,13 @@ pub fn analyze_frame_rule(
     let result_pos: Vec<usize> = rule
         .result_pos()
         .iter()
-        .map(|n| n.to_small().unwrap_or(usize::MAX))
+        .map(Nat::saturating_usize)
         .collect();
     let ty = m.infer_type(rule.expr().clone())?;
     m.forall_telescope(ty, false, |m, xs, _| {
         let mut found: Option<(usize, Expr)> = None;
         for i in 0..result_pos.len() {
-            let x = xs
-                .get(result_pos[i])
-                .cloned()
-                .unwrap_or_else(calls::default_expr);
+            let x = crate::data::panic::elem(xs, result_pos[i], calls::default_expr);
             let pt = m.infer_type(x)?;
             let Some(args) = match_expr(&pt, PARTIAL_ORDER_REL.get(), 4) else {
                 continue;
@@ -635,12 +632,9 @@ pub fn analyze_frame_rule(
             );
         };
         // `xs.idxOf opApp.appFn!.appArg!`, then `resultPos.idxOf` of it.
-        let frame = match op_app.view() {
-            ExprView::App { r#fn, .. } => match r#fn.view() {
-                ExprView::App { arg, .. } => arg.clone(),
-                _ => calls::default_expr(),
-            },
-            _ => calls::default_expr(),
+        let frame = {
+            use crate::data::vocab::expr::{app_arg_bang, app_fn_bang};
+            app_arg_bang(&app_fn_bang(&op_app))
         };
         let xi = xs
             .iter()

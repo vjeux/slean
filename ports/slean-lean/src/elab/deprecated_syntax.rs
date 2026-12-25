@@ -249,24 +249,7 @@ pub fn deprecation_entry(env: LeanEnvironment, kind: &Name) -> Option<SyntaxDepr
 /// `evalReplacementUnsafe declName` (private, `evalReplacement`'s implementation):
 /// `evalConstCheck Macro ``Macro declName`.
 pub fn eval_replacement(c: &mut CoreM<'_>, decl_name: Name) -> R<Obj> {
-    use crate::core::rt::core_m::CoreOps as _;
-    use lean_types::init::prelude::{Except, ExceptView};
-    let env = c.env();
-    let opts = crate::env::core_m_ops::checked_options(c.ctx());
-    let r = Except::<lean_obj::LString, Obj>::from_obj(crate::env::environment::eval_const_check(
-        env,
-        &opts,
-        lean_name!("Lean.Macro"),
-        decl_name,
-    ));
-    match r.view() {
-        ExceptView::Ok { a0 } => Ok(a0.clone()),
-        // `ofExcept`: `throwError (toMessageData e)`
-        ExceptView::Error { a0 } => crate::core::rt::monad_env::throw_error(
-            c,
-            crate::data::vocab::message_format::string_to_message_data_port(a0.clone()),
-        ),
-    }
+    crate::core::rt::monad_env::eval_const_check(c, lean_name!("Lean.Macro"), &decl_name)
 }
 
 /// The export of `evalReplacementUnsafe`.

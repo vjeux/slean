@@ -2463,10 +2463,8 @@ pub fn bool_eq_to_beq(d: &mut SM<'_>, lhs: &Expr, rhs: &Expr) -> Res<R> {
 /// `Bool.ofProp p = true`.
 pub fn prop_atom(d: &mut SM<'_>, e: &Expr) -> Res<R> {
     use crate::core::rt::trace::MetaStack;
-    let ExprView::Fvar { fvar_id } = e.view() else {
-        unreachable!("propAtom: a free variable")
-    };
-    let ty = crate::meta::meta_basic::exports::fvar_id_get_type(d.meta_m_mut(), fvar_id.clone())?;
+    let fvar_id = crate::data::vocab::expr::fvar_id_bang(e);
+    let ty = crate::meta::meta_basic::exports::fvar_id_get_type(d.meta_m_mut(), fvar_id)?;
     if !crate::data::vocab::expr::is_prop(&ty) {
         return Ok(rfl());
     }

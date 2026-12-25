@@ -130,16 +130,6 @@ fn get_sort_class(m: &mut MetaM<'_>, ctx: &InferContext, st: &InferState, e: &Ex
     )
 }
 
-/// The default value a failed `assert!` yields in `InferM`: `MetaM`'s, a throw of `default`.
-fn panic_default<T>() -> Res<T> {
-    Err(
-        crate::lean_globals::lean::exception::INST_INHABITED_EXCEPTION
-            .get()
-            .default()
-            .clone(),
-    )
-}
-
 /// `analyzeFact e`: equalities unify their sides' classes (a positive one on a quantified
 /// variable makes its sort non-monotone); predicate applications unify each argument with the
 /// predicate's argument class.
@@ -163,7 +153,8 @@ fn analyze_fact(m: &mut MetaM<'_>, ctx: &InferContext, st: &mut InferState, e: &
                 crate::sym::sym_m::lean_panic(
                     "PANIC at _private.Lean.Meta.Tactic.BVDecide.EPR.SortInference.0.Lean.Meta.Tactic.BVDecide.EPR.analyzeFact Lean.Meta.Tactic.BVDecide.EPR.SortInference:116:10: assertion violation: args.size == predArgClasses.size\n          ",
                 );
-                return panic_default();
+                // `InferM` has a state: it goes on with the next part of the fact.
+                return Ok(());
             }
             for (arg, arg_class) in args.iter().zip(pred_arg_classes.iter()) {
                 let c = get_sort_class(m, ctx, st, arg)?;

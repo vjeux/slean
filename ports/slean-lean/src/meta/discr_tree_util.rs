@@ -23,6 +23,10 @@ type Children = LArray<Prod<Key, T>>;
 /// `Trie.size t`.
 pub fn trie_size(t: &T) -> Nat {
     fn go(t: &T) -> u64 {
+        // (Lean forces a node for its values and once more for its children, and reports a node that is `lazy` within a `lazy` one twice.)
+        if matches!(discr_trie_view(t), TrieView::Lazy { .. }) {
+            discr_trie_force(t);
+        }
         match discr_trie_view(&discr_trie_force(t)) {
             TrieView::Chain { child, .. } => go(child),
             TrieView::Node { vs, children } => children

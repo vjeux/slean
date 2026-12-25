@@ -418,9 +418,7 @@ pub fn refold_himp_upper_adjoint_q(
     )?;
     let target = get_type(meta_v(v), goal)?;
     let mut targs = get_app_args(&target);
-    if targs.len() > 3 {
-        targs[3] = rhs2.clone();
-    }
+    crate::data::panic::set_elem(&mut targs, 3, rhs2.clone());
     let new_target = mk_app_n_s(
         sym_v(v),
         get_app_fn(&target).clone(),

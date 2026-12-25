@@ -124,8 +124,15 @@ fn discr_trie_force_slow<T0: Value>(
             let t = thunk.get();
             match discr_trie_view(t) {
                 TrieCase::Suffix { keys, i, v } => discr_trie_unfold_suffix(keys, i, v),
-                // Merging never yields a `lazy` node (`DiscrTree.ofModuleRoots`), where Lean panics.
-                TrieCase::Lazy { .. } => unreachable!("merged discrimination tree node is lazy"),
+                // `ofModuleRoots` makes no such node; Lean reports it and goes on with the default one.
+                TrieCase::Lazy { .. } => crate::data::panic::panic_with_pos(
+                    discr_trie_node(lean_obj::LArray::new(), lean_obj::LArray::new()),
+                    "Lean.Meta.DiscrTree.Basic",
+                    "_private.Lean.Meta.DiscrTree.Basic.0.Lean.Meta.DiscrTree.Trie.forceSlow",
+                    51,
+                    11,
+                    "merged discrimination tree node is lazy",
+                ),
                 _ => t.clone(),
             }
         }

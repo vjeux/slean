@@ -545,24 +545,25 @@ pub fn normalize_pre_q(
 /// `info.args.set! 7 prog`.
 fn args_with_prog(info: &WPApp, prog: Expr) -> Vec<Expr> {
     let mut args: Vec<Expr> = info.args().iter().cloned().collect();
-    if args.len() > 7 {
-        args[7] = prog;
-    }
+    crate::data::panic::set_elem(&mut args, 7, prog);
     args
+}
+
+/// `relArgs.set! (relArgs.size - 1) rhs`: `args` with `rhs` as the last one.
+fn with_last(mut args: Vec<Expr>, rhs: Expr) -> LArray<Expr> {
+    let last = args.len().saturating_sub(1);
+    crate::data::panic::set_elem(&mut args, last, rhs);
+    LArray::from_vec(args)
 }
 
 /// `replaceRhsDefEq goal rhs`: the right-hand side of the entailment in `goal`'s target replaced by
 /// the definitionally equal `rhs`.
 pub fn replace_rhs_def_eq(v: &mut VCGenM<'_>, goal: &MVarId, rhs: Expr) -> MetaResult<MVarId> {
     let target = get_type(meta_v(v), goal)?;
-    let mut rel_args = get_app_args(&target);
-    if let Some(last) = rel_args.last_mut() {
-        *last = rhs;
-    }
     let new_target = mk_app_n_s(
         sym_v(v),
         get_app_fn(&target).clone(),
-        &LArray::from_vec(rel_args),
+        &with_last(get_app_args(&target), rhs),
     )?;
     replace_target_def_eq_fast(meta_v(v), goal, &new_target)
 }
@@ -601,14 +602,10 @@ pub fn intro_let(
         m!("let-intro: ", name.clone())
     })?;
     let target = get_type(meta_v(v), goal)?;
-    let mut rel_args = get_app_args(&target);
-    if let Some(last) = rel_args.last_mut() {
-        *last = body.clone();
-    }
     let target = mk_app_n_s(
         sym_v(v),
         get_app_fn(&target).clone(),
-        &LArray::from_vec(rel_args),
+        &with_last(get_app_args(&target), body.clone()),
     )?;
     let target = Expr::let_e(name.clone(), r#type.clone(), val.clone(), target, nondep);
     let goal = replace_target_def_eq_fast(meta_v(v), goal, &target)?;
@@ -661,11 +658,12 @@ pub fn simp_have_value(
     };
     let target = get_type(meta_v(v), goal)?;
     let rel_args = get_app_args(&target);
-    let n = rel_args.len();
     let head = get_app_fn(&target).clone();
-    let mut rel_body = rel_args.clone();
-    rel_body[n - 1] = body.clone();
-    let rel = mk_app_n_s(sym_v(v), head.clone(), &LArray::from_vec(rel_body))?;
+    let rel = mk_app_n_s(
+        sym_v(v),
+        head.clone(),
+        &with_last(rel_args.clone(), body.clone()),
+    )?;
     let have = crate::sym::alpha_share_builder::mk_have_s(
         sym_v(v),
         name.clone(),
@@ -673,9 +671,7 @@ pub fn simp_have_value(
         val2.clone(),
         body.clone(),
     )?;
-    let mut rel_have = rel_args;
-    rel_have[n - 1] = have;
-    let target2 = mk_app_n_s(sym_v(v), head, &LArray::from_vec(rel_have))?;
+    let target2 = mk_app_n_s(sym_v(v), head, &with_last(rel_args, have))?;
     let u = crate::sym::infer_type::get_level(sym_v(v), r#type.clone())?;
     let h = mk_app_n(
         Expr::r#const(
@@ -1501,13 +1497,11 @@ pub fn match_frame_q(
         lean_types::lean::meta::sym::pattern::MatchUnifyResult,
     )> = None;
     for src_idx in idxs.iter() {
-        let Some(entry) = src_idx
-            .to_small()
-            .and_then(|i| db.entries().get(i))
-            .cloned()
-        else {
-            continue;
-        };
+        let entry = crate::data::panic::elem(
+            db.entries().as_slice(),
+            src_idx.saturating_usize(),
+            <FrameEntry as lean_types::derive::Inhabited>::default_value,
+        );
         if entry.retired() {
             continue;
         }
@@ -1526,16 +1520,10 @@ pub fn match_frame_q(
         return Ok(None);
     };
     let retired = entry.clone().with_retired(true);
-    let idx = entry.src_idx().to_small().unwrap_or(usize::MAX);
+    let idx = entry.src_idx().saturating_usize();
     v.state().update(|st| {
         st.update_frame_db(|db| {
-            db.update_entries(|entries| {
-                if idx < entries.len() {
-                    entries.set(idx, retired)
-                } else {
-                    entries
-                }
-            })
+            db.update_entries(|entries| crate::data::panic::array_set(entries, idx, retired))
         })
     });
     let mk_resource_ty =

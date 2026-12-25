@@ -11,10 +11,11 @@ names! { STD_WP_WP = "Std.WP.WP.wp"; }
 
 /// `info.args[i]!`.
 fn arg(info: &WPApp, i: usize) -> Expr {
-    info.args()
-        .get(i)
-        .cloned()
-        .unwrap_or_else(crate::tactic::calls::default_expr)
+    crate::data::panic::elem(
+        info.args().as_slice(),
+        i,
+        crate::tactic::calls::default_expr,
+    )
 }
 
 /// `WPApp.Prog info`: the program type argument of `wp`.

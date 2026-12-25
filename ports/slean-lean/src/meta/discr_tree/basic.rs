@@ -430,11 +430,16 @@ fn group_by_key(ts: &[LArray<Child>]) -> Vec<(Key, Vec<Trie<Obj>>)> {
 }
 
 /// `Trie.unfold t`: the values and children of `t`, the first key of a `suffix` unfolded. A `lazy`
-/// node is unreachable: the merged tries come from module roots.
+/// node, which no module's roots have, is reported and has none.
 fn unfold(t: &Trie<Obj>) -> (LArray<Obj>, LArray<Child>) {
     use crate::meta::discr_tree::types::{TrieCase, discr_trie_force, discr_trie_view};
     if matches!(discr_trie_view(t), TrieCase::Lazy { .. }) {
-        unreachable!("Lean.Meta.DiscrTree.Trie.unfold: a lazy node");
+        let nothing =
+            lean_types::Prod::<LArray<Obj>, LArray<Child>>::new(LArray::new(), LArray::new());
+        let its = "_private.Lean.Meta.DiscrTree.Basic.0.Lean.Meta.DiscrTree.Trie.unfold";
+        let none =
+            crate::data::panic::unreachable_at(nothing, "Lean.Meta.DiscrTree.Basic", its, 238, 15);
+        return none.into_pair();
     }
     match discr_trie_view(discr_trie_force(t).as_ref()) {
         TrieCase::Chain { key, child } => (
