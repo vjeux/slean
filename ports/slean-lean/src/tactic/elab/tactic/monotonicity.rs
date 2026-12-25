@@ -4,7 +4,7 @@
 //! Not ported (the compiled originals run): the `partial_fixpoint_monotone` attribute.
 
 use crate::core::rt::message::indent_expr;
-use crate::core::rt::trace::trace;
+use crate::core::rt::trace::{prepend_error, trace};
 use crate::core::rt::views::ExprExt;
 use crate::m;
 use crate::meta::basic::MetaOps;
@@ -587,25 +587,4 @@ pub mod exports {
         crate::tactic::init_ports();
         super::eval_monotonicity(t, stx)
     }
-}
-
-/// `Core.prependError msg x`: an error of `x` becomes `msg` followed by the indented message
-/// (`mapErrorImp`, the composed message under `CoreM`'s message context).
-fn prepend_error<T>(
-    m: &mut MetaM<'_>,
-    prefix: lean_types::lean::message::MessageData,
-    x: impl FnOnce(&mut MetaM<'_>) -> MetaResult<T>,
-) -> MetaResult<T> {
-    use crate::core::rt::trace::TraceM;
-    use lean_types::lean::exception::ExceptionView;
-    // `mapErrorImp`'s `try .. catch` (`Core.tryCatch`).
-    lean_obj::except::try_catch(m, x, |m, ex| match ex.view() {
-        ExceptionView::Error { r#ref, msg } => {
-            let composed =
-                calls::message_append(prefix, crate::core::rt::message::indent_d(msg.clone()));
-            let msg2 = m.inner_mut().add_message_context(composed)?;
-            Err(Exception::error(r#ref.clone(), msg2))
-        }
-        _ => Err(ex),
-    })
 }

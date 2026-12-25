@@ -1153,7 +1153,7 @@ fn take_base(
 }
 
 /// `env` with the extension slots `slots` given the bound session's initial states again (their
-/// extensions' `mkInitial`, as a fresh process makes them).
+/// extensions' `mkInitial`, as a fresh process makes them), and the others copies of their own (FR52).
 fn refreshed(
     env: LeanEnvironment,
     slots: &[usize],
@@ -1163,9 +1163,6 @@ fn refreshed(
         EnvExtensionApi as _, KernelEnvironmentApi as _, LeanEnvironmentApi as _,
         VisibilityMapApi as _,
     };
-    if slots.is_empty() {
-        return Ok(env);
-    }
     let registered = crate::env::environment::registered_extensions();
     let kenv = env.base().private().clone();
     let public = env.base().public().clone();
@@ -1206,15 +1203,16 @@ fn refreshed(
 /// FR19: the extension states of a taken base's private view, and of its public view when it has
 /// an array of its own (`None`: it shares the private view's, refreshed with it), with `fresh`'s
 /// state for each slot of `slots` it gives one in place of the maker's, in both views: the public
-/// view kept the maker's states, and a taking session exporting read its cells.
+/// view kept the maker's states, and a taking session exporting read its cells. The others are copies
+/// of the maker's, so that each session writes counts of its own (FR52).
 pub fn refreshed_states<E>(
     private: &[Obj],
     public: Option<&[Obj]>,
     slots: &[usize],
     mut fresh: impl FnMut(usize) -> Result<Option<Obj>, E>,
 ) -> Result<(Vec<Obj>, Option<Vec<Obj>>), E> {
-    let mut private = private.to_vec();
-    let mut public = public.map(<[Obj]>::to_vec);
+    let mut private: Vec<Obj> = private.iter().map(Obj::own_copy).collect();
+    let mut public = public.map(|p| p.iter().map(Obj::own_copy).collect::<Vec<Obj>>());
     for &idx in slots {
         let Some(state) = fresh(idx)? else {
             continue;

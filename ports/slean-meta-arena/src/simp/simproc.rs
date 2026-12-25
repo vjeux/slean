@@ -635,7 +635,7 @@ fn ctor_eq_false<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Step> {
     let r = crate::synth::scoped(chk, |chk| {
         let hn = name(chk, name!("h"));
         let h = super::fresh_local(chk, hn, e, slean_term::BinderInfo::Default, None);
-        crate::synth::open_binders(chk, &[h])?;
+        crate::synth::open_variable(chk, h)?;
         let f = mk_const(chk, name!("False"), &[]);
         let nc = mk_no_confusion(chk, f, h)?;
         let lam = super::mk_lambda_fvars(chk, &[h], nc, false)?;
@@ -1862,7 +1862,7 @@ fn level_under<C: SimpHost>(
 ) -> R<LevelId> {
     crate::synth::scoped(chk, |chk| {
         let x = super::fresh_local(chk, n, alpha, slean_term::BinderInfo::Default, None);
-        crate::synth::open_binders(chk, &[x])?;
+        crate::synth::open_variable(chk, x)?;
         let b = chk.instantiate_body(beta, x);
         get_level(chk, b)
     })

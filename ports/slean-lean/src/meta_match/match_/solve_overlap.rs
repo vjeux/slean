@@ -3,6 +3,7 @@
 //! overlap assumptions.
 
 use crate::core::rt::message::{indent_d, of_format};
+use crate::core::rt::trace::trace_m;
 use crate::m;
 use crate::meta::basic::{LocalDeclExt, MetaM, MetaOps};
 use crate::meta_match::util::*;

@@ -11,7 +11,7 @@ use crate::error::{Throw, panics, throw};
 use crate::funinfo::{FullParamInfo, FunInfo};
 use crate::infer::infer_type;
 use crate::mk_binding::{mk_forall_fvars, mk_lambda_fvars};
-use crate::synth::{Telescope, open_binders, open_telescope, scoped, trace_context};
+use crate::synth::{Telescope, open_binders, open_telescope, open_variable, scoped, trace_context};
 use crate::terms::{app_args, is_app_of_arity};
 use crate::trace::{self, Class, Piece};
 use crate::{ArenaCtx, Checker, R};
@@ -93,7 +93,7 @@ fn variable<C: ArenaCtx>(
     ty: ExprId,
 ) -> R<ExprId> {
     let x = crate::fresh_local(chk, n, ty, bi, None);
-    open_binders(chk, &[x])?;
+    open_variable(chk, x)?;
     Ok(x)
 }
 

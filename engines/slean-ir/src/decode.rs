@@ -244,6 +244,16 @@ pub struct DeclSig {
     pub sorry_dep: Option<Name>,
 }
 
+impl DeclSig {
+    /// That of [`Decl::as_no_extern`].
+    pub fn as_no_extern(mut self) -> DeclSig {
+        if self.is_extern {
+            self.has_boxed = has_boxed_version(&self.params, &self.ty, None);
+        }
+        self
+    }
+}
+
 /// Decodes IR values, of one source or of many, keeping the names that nothing else keeps ([`Keeper`]).
 #[derive(Default)]
 pub struct Decoder {

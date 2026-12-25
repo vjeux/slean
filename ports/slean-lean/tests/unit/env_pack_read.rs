@@ -897,6 +897,7 @@ fn a_pack_held_module_s_ir_declarations_decode_from_the_pack_as_built() {
             r,
             f.clone(),
             slean_ir::code::Meaning::Of(None),
+            true,
         )
         .unwrap();
         assert!(code.is_some_and(|c| c.is_imported()), "{f}: its row's code");
@@ -910,9 +911,14 @@ fn a_pack_held_module_s_ir_declarations_decode_from_the_pack_as_built() {
     let (first, other) = (&decls[0], &decls[1]);
     let Ref::Value(r) = first.r else { panic!() };
     let other_name = Decoder::new().name(other.field(0).unwrap()).unwrap();
-    let code =
-        slean_ir::packobj::pack_decl_code(&src, r, other_name, slean_ir::code::Meaning::Of(None))
-            .unwrap();
+    let code = slean_ir::packobj::pack_decl_code(
+        &src,
+        r,
+        other_name,
+        slean_ir::code::Meaning::Of(None),
+        true,
+    )
+    .unwrap();
     assert!(code.is_none(), "a row holds its own declaration only");
     let _ = std::fs::remove_dir_all(&dir);
 }

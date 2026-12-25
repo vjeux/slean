@@ -79,6 +79,22 @@ fn run(log: Obj, body: impl FnOnce(&mut Log) -> Result<Obj, Failed>) -> Obj {
     log.finish(r)
 }
 
+/// [`run`] for a `body` that has a compiler, a linker, an archiver or `curl` make `file`. Where that failed, what it left of a new file
+/// goes, as after stock Lean's own ones: the system's leave a part when they're killed, and the trace of before, which stands
+/// again then, would vouch for it (spec 017 FR77). A file that it hasn't touched stays, as in stock Lake.
+fn makes(file: &FilePath, log: Obj, body: impl FnOnce(&mut Log) -> Result<Obj, Failed>) -> Obj {
+    run(log, |log| {
+        let at = std::path::PathBuf::from(s(file));
+        let is = || slean_base::file::FileId::at(&at, true);
+        let before = is().filter(|f| f.settled(std::time::SystemTime::now()));
+        let made = body(log);
+        if made.is_err() && (before.is_none() || is() != before) {
+            let _ = crate::util::io::remove_file_if_exists(file);
+        }
+        made
+    })
+}
+
 fn unit(r: Result<(), Failed>) -> Result<Obj, Failed> {
     r.map(|()| Obj::boxed(0))
 }
@@ -92,7 +108,7 @@ pub fn compile_o(
     compiler: FilePath,
     log: Obj,
 ) -> Obj {
-    run(log, |log| {
+    makes(&o, log, |log| {
         create_parent_dirs(log, &o)?;
         let mut args = vec!["-c".to_string(), "-o".to_string(), s(&o), s(&src)];
         args.extend(more.iter().map(|a| a.as_str().to_string()));
@@ -151,7 +167,7 @@ pub fn compile_static_lib(
     thin: bool,
     log: Obj,
 ) -> Obj {
-    run(log, |log| {
+    makes(&lib, log, |log| {
         create_parent_dirs(log, &lib)?;
         log.io(crate::util::io::remove_file_if_exists(&lib))?;
         let mut args = vec!["rcs".to_string()];
@@ -222,7 +238,7 @@ pub fn compile_shared_lib(
     ver: LOption<LString>,
     log: Obj,
 ) -> Obj {
-    run(log, |log| {
+    makes(&lib, log, |log| {
         let head = vec!["-shared".to_string(), "-o".to_string(), s(&lib)];
         link(
             log,
@@ -252,7 +268,7 @@ pub fn compile_exe(
     ver: LOption<LString>,
     log: Obj,
 ) -> Obj {
-    run(log, |log| {
+    makes(&bin, log, |log| {
         let head = vec!["-o".to_string(), s(&bin)];
         link(
             log,
@@ -303,7 +319,7 @@ pub fn compile_exe(
 /// `Lake.download url file headers`: `curl` (or `CURL`) into a fresh file.
 #[lean_obj::lean_export("Lake.download", world, boxed)]
 pub fn download(url: LString, file: FilePath, headers: &LArray<LString>, log: Obj) -> Obj {
-    run(log, |log| {
+    makes(&file, log, |log| {
         {
             if crate::util::io::on_disk(&file) {
                 log.io(lean_types::externs::init::system::io::remove_file(&file))?;

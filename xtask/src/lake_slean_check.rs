@@ -27,6 +27,10 @@ mod each_input;
 mod git_answers;
 mod gone_directory;
 mod imports_again;
+#[cfg(target_os = "linux")]
+mod killed_build;
+#[cfg(unix)]
+mod killed_compiler;
 #[cfg(unix)]
 mod leanc_commands;
 mod left_tasks;
@@ -7686,6 +7690,21 @@ fn step_137(check: &Check) -> Result<(), String> {
     Ok(())
 }
 
+/// Step 138 of [`run`].
+#[cfg(unix)]
+fn step_138(check: &Check) -> Result<(), String> {
+    // 138. A compiler that's killed in the middle of its file (spec 017 FR77): see [`killed_compiler`].
+    let dir = check.scratch.join("killed-compiler");
+    let wrong = killed_compiler::wrong(&dir, &check.lake, check.native_env()[0])?;
+    check.step(
+        138,
+        "a file that a killed compiler left in part is made again (spec 017 FR77)",
+        wrong.is_empty(),
+        wrong.join("\n"),
+    );
+    Ok(())
+}
+
 /// Step 140 of [`run`].
 fn step_140(check: &Check) -> Result<(), String> {
     // 140. A module that changes Lean's list of environment extensions (spec 015 FR98): see [`code_exts`].
@@ -7823,6 +7842,21 @@ fn step_150(check: &Check) -> Result<(), String> {
     check.step(
         150,
         "what Lake's artifact cache has is put back whole, with its trace, and only where it isn't there (spec 031 FR139)",
+        wrong.is_empty(),
+        wrong.join("\n"),
+    );
+    Ok(())
+}
+
+/// Step 151 of [`run`].
+#[cfg(target_os = "linux")]
+fn step_151(check: &Check) -> Result<(), String> {
+    // 151. A build that's killed while it changes a module's files (spec 017 FR77, FR81): see [`killed_build`].
+    let dir = check.scratch.join("killed-build");
+    let wrong = killed_build::wrong(&dir, &check.lake, check.native_env()[0])?;
+    check.step(
+        151,
+        "a killed build leaves no older version of a module, and none that its source doesn't say (spec 017 FR77, FR81)",
         wrong.is_empty(),
         wrong.join("\n"),
     );
@@ -8348,6 +8382,8 @@ const STEPS: &[Step] = &[
     (135, step_135),
     (136, step_136),
     (137, step_137),
+    #[cfg(unix)]
+    (138, step_138),
     (140, step_140),
     (141, step_141),
     (142, step_142),
@@ -8361,6 +8397,8 @@ const STEPS: &[Step] = &[
     (148, step_148),
     (149, step_149),
     (150, step_150),
+    #[cfg(target_os = "linux")]
+    (151, step_151),
     (131, step_131),
     (139, step_139),
     (98, step_98),

@@ -6,7 +6,7 @@
 //! the decreasing tactics (`TermElabM`/`TacticM` drivers over quotations) stay Lean's.
 
 use crate::core::rt::message::{indent_expr, of_expr, of_str};
-use crate::core::rt::trace::trace;
+use crate::core::rt::trace::{add_trace, is_tracing_enabled_for, trace};
 use crate::meta::basic::MetaOps;
 use crate::sym::elab::pre_definition::structural::b_rec_on::{
     get_app, lambda_bounded_telescope, mk_app_n, mk_forall_fvars, mk_lambda_fvars, with_ref,
@@ -152,7 +152,8 @@ impl Rec<'_> {
     /// `replaceRecApps.processRec F e`.
     fn process_rec(&mut self, m: &mut MetaM<'_>, f: &Expr, e: &Expr) -> Res<Expr> {
         let (_, args) = get_app(e);
-        if args.len() < self.fixed_prefix_size + 1 {
+        // (`e.getAppNumArgs < fixedPrefixSize + 1`)
+        if args.len() <= self.fixed_prefix_size {
             trace(m, cls(), || {
                 c(of_str("replaceRecApp: eta-expanding"), indent_expr(e))
             })?;
@@ -434,14 +435,12 @@ pub fn replace_rec_apps(
     e: &Expr,
 ) -> Res<Expr> {
     trace(m, cls(), || c(of_str("replaceRecApps:"), indent_expr(e)))?;
-    // `(← inferType F)` is hoisted out of the trace message: it runs either way.
-    let ft = m.infer_type(f.clone())?;
-    trace(m, cls(), || {
-        c(
-            c(c(of_str("type of functorial "), of_expr(f)), of_str(" is")),
-            indent_expr(&ft),
-        )
-    })?;
+    // (`trace[…]` runs what its message asks, `inferType F`, only where it's shown.)
+    if is_tracing_enabled_for(m.inner(), cls()) {
+        let ft = m.infer_type(f.clone())?;
+        let head = c(c(of_str("type of functorial "), of_expr(f)), of_str(" is"));
+        add_trace(m, cls(), c(head, indent_expr(&ft)))?;
+    }
     let debug =
         crate::data::data::options::get(m.options(), crate::lean_globals::lean::elab::pre_definition::wf::fix::DEBUG_DEFINITION_WF_REPLACE_REC_APPS.get());
     let mut st = Rec {

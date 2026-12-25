@@ -571,13 +571,9 @@ pub fn simp_eqn_type(m: &mut MetaM<'_>, eqn_type: &Expr) -> Res<Expr> {
             crate::meta_match::match_::named_patterns::exports::unfold_named_pattern(m, ty)?;
         let mut eliminated: Vec<FVarId> = Vec::new();
         for y in ys.iter().rev() {
-            let y_ty = m.infer_type(y.clone())?;
-            let (a, b) = (y_ty.clone(), ty.clone());
-            crate::core::rt::trace::trace(m, ELAB_DEFINITION.get(), || {
-                c(
-                    c(c(of_str(">> simpEqnType: "), of_expr(&a)), of_str(", ")),
-                    of_expr(&b),
-                )
+            crate::core::rt::trace::trace_m(m, ELAB_DEFINITION.get(), |m| {
+                let y_ty = m.infer_type(y.clone())?;
+                Ok(crate::m!(">> simpEqnType: ", y_ty, ", ", ty.clone()))
             })?;
             let y_id = match y.view() {
                 ExprView::Fvar { fvar_id } => fvar_id.clone(),

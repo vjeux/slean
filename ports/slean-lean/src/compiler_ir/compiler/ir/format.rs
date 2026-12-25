@@ -484,12 +484,14 @@ fn format_fn_body_loop(indent: &Nat, b: &FnBody) -> Format {
                     format_ir_type(x_type),
                     text(" of"),
                 ]);
-                break cs.iter().fold(head, |r, c| {
+                // (the alternatives by themselves, from `Format.nil` on)
+                let alts = cs.iter().fold(Format::nil(), |r, c| {
                     app(
                         app(r, Format::line()),
                         format_alt_with(&mut |b| format_fn_body_loop(indent, b), indent, c),
                     )
                 });
+                break app(head, alts);
             }
             FnBodyView::Jmp { j, ys } => break cat([text("jmp "), format_jp(j), format_args(ys)]),
             FnBodyView::Ret { x } => break app(text("ret "), format_arg(x)),
