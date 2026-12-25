@@ -128,6 +128,10 @@ Without any handler (an action of `#eval`'s, a macro, a tactic, a task), both en
 
 Lean's compiler leaves out an alternative of a `match` that it believes never comes: one that a proof rules out, also a false one, and one that a constant can't be as it's declared, although an `[init]` attribute gives the constant another value. Where such a value comes, slean's compiled code stops with `incomplete case`, as Lean's interpreter does: in `lean` with the interpreter's error, in a program with `INTERNAL PANIC: incomplete case` and exit code 1. Lean's compiled C code goes on with the last alternative's code. A `match` whose alternatives name every constructor of the type goes on with the last one for any other value in both, which only C code can give.
 
+## One expression at two types, in compiled code
+
+What occurs twice is computed once. Where one expression stands for values of two types, slean computes both, unless the types are the same or a program is sure to hold their values in the same way. So its code can differ from stock Lean's there. It does in seven of Mathlib's 8,312 modules.
+
 ## Code that Lean's compiler gets wrong
 
 Lean's compiler has faults, by which the code of a definition gives another value than the definition has. Where one is known with its repair, slean's compiler has the repair for each Lean version that slean stands for, also where Lean made it in a later one. So `#eval`, `native_decide`, interpreted code and programs give the definition's value, where stock Lean's of the same version can give another. That concerns:

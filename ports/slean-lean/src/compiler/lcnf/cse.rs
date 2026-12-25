@@ -18,7 +18,7 @@ use lean_types::lean::compiler::lcnf::basic::{
 use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::{Expr, FVarId};
 use lean_types::lean_std::data::hash_map::basic::HashMap;
-use lean_types::monad::CompilerM;
+use lean_types::monad::{CompilerM, CoreM};
 use lean_types::prelude::*;
 use slean_base::hash::table::FxHashMap;
 use slean_rt::containers::hash_map::HashMapExt;
@@ -129,6 +129,20 @@ impl Cse {
         self.map.insert(value, f);
     }
 
+    /// `map.find? value`, for a variable of the type `ty`. spec 023 FR122: none if the variable that has the value is held in another
+    /// form. An expression doesn't say its type, and once types are gone `mk UInt8 x` and `mk (Array Nat) x` are one. In code that never
+    /// runs a value can have a wrong type by a hypothesis, and an instance is pulled out of there.
+    fn held(&self, m: &mut CompilerM<'_>, value: &Expr, ty: &Expr) -> Res<Option<FVarId>> {
+        let Some(f) = self.map.get(value) else {
+            return Ok(None);
+        };
+        // (nobody need have declared it in code that a program made by hand: it stands for the value then, as Lean doesn't ask)
+        let Some(of) = crate::compiler::lcnf::compiler_m_ports::find_type(m, &f) else {
+            return Ok(Some(f));
+        };
+        Ok(can_stand_for(m, &of, ty)?.then_some(f))
+    }
+
     /// `withNewScope`: the map as it was before `x`, also when `x` fails.
     fn with_new_scope<R>(&mut self, x: impl FnOnce(&mut Self) -> R) -> R {
         let mark = self.map.mark();
@@ -177,7 +191,7 @@ impl Cse {
                             lean_types::lean::compiler::lcnf::basic::Purity::Pure,
                             decl.value().clone(),
                         );
-                        match self.map.get(&key) {
+                        match self.held(m, &key, decl.r#type())? {
                             Some(f) => {
                                 // `replaceLet`.
                                 crate::compiler::lcnf::compiler_m_ports::entries::erase_let_decl(
@@ -205,7 +219,7 @@ impl Cse {
                             decl.clone(),
                             &lean_obj::LArray::new(),
                         );
-                        match self.map.get(&value) {
+                        match self.held(m, &value, decl.r#type())? {
                             Some(f) => {
                                 // `replaceFun`.
                                 crate::compiler::lcnf::compiler_m_ports::entries::erase_fun_decl(
@@ -276,6 +290,86 @@ impl Cse {
         }
         Ok(k)
     }
+}
+
+/// Whether a variable of the type `a` can stand for one of the type `b`: they're the same type, or it can hold the values of `b`, whatever
+/// the passes to come make of them. A type that was never compiled, a metaprogram's, isn't held in any way: Lean doesn't ask for it here.
+fn can_stand_for(m: &mut CompilerM<'_>, a: &Expr, b: &Expr) -> Res<bool> {
+    use crate::compiler::lcnf::compiler_m_ports::get_phase;
+    use crate::compiler::lcnf::infer_type::eqv_types;
+    use crate::compiler::lcnf::types::caught;
+    use lean_types::lean::compiler::lcnf::compiler_m::Phase;
+    if eqv_types(a, b) {
+        return Ok(true);
+    }
+    let mono = get_phase(m) == Phase::Mono;
+    crate::compiler::lcnf::compiler_m::beside_leans(m, |m| {
+        let m = m.inner_mut();
+        let can = if mono {
+            can_hold(m, a, b)
+        } else {
+            are_one_mono_type(m, a, b)
+        };
+        match can {
+            Err(e) if caught(&e) => Ok(false),
+            can => can,
+        }
+    })
+}
+
+/// Whether the types `a` and `b` are constants that are one once types are gone, as `Char` and `UInt32` are. No other types that are: the
+/// passes before that ask what a function gives for what it takes, for example, and there can be types that differ in that alone.
+fn are_one_mono_type(m: &mut CoreM<'_>, a: &Expr, b: &Expr) -> Res<bool> {
+    use crate::compiler::lcnf::infer_type::eqv_types;
+    use crate::compiler::lcnf::mono_types::to_mono_type;
+    use lean_types::lean::expr::ExprView::Const;
+    if !matches!((a.view(), b.view()), (Const { .. }, Const { .. })) {
+        return Ok(false);
+    }
+    Ok(eqv_types(&to_mono_type(m, a)?, &to_mono_type(m, b)?))
+}
+
+/// Whether a variable of the mono type `a` can hold the values of the mono type `b`. One that's said to hold an object is counted without
+/// a look whether it's a small number in the place of one; of one that can hold either, that's asked each time. A module that puts this
+/// code in the place of a call asks what a function takes and gives: so a function of the type `a` has to take and give what one of the
+/// type `b` does, and nothing that isn't said to be a function is called one.
+fn can_hold(m: &mut CoreM<'_>, a: &Expr, b: &Expr) -> Res<bool> {
+    use crate::compiler::lcnf::impure::to_impure_type::to_impure_type;
+    use crate::compiler::lcnf::infer_type::eqv_types;
+    use crate::compiler::to_ir_type::{ImpureType, impure_type};
+    use crate::meta::infer_type::consume_mdata;
+    use lean_types::lean::expr::ExprView::ForallE;
+    // (a parameter that's only lent says so around its type)
+    let (a, b) = (consume_mdata(a), consume_mdata(b));
+    if eqv_types(a, b) {
+        return Ok(true);
+    }
+    let (held, asked) = (to_impure_type(m, a)?, to_impure_type(m, b)?);
+    let either = impure_type(&held) == Some(ImpureType::Tobject);
+    let boxed = matches!(
+        impure_type(&asked),
+        Some(ImpureType::Object | ImpureType::Tagged)
+    );
+    if !(eqv_types(&held, &asked) || either && boxed) {
+        return Ok(false);
+    }
+    let ForallE {
+        binder_type: takes,
+        body: gives,
+        ..
+    } = a.view()
+    else {
+        return Ok(true);
+    };
+    let ForallE {
+        binder_type: takes_too,
+        body: gives_too,
+        ..
+    } = b.view()
+    else {
+        return Ok(false);
+    };
+    Ok(can_hold(m, takes, takes_too)? && can_hold(m, gives, gives_too)?)
 }
 
 /// `hasNeverExtract`.

@@ -29,6 +29,7 @@ verdict, but for those that `EXPORTS_APART` in `xtask/src/soundness_corpus.rs` l
   the case calls. The exit code and the output by the definition are in the `.out` file beside it: slean is held to them
   there, and stock Lean itself from `X.Y.Z` on. One that has a `main`, and `#eval main` as its last command, is made a program of as
   well, which must write the same.
+- `-- by-definition: why`: the same for every version: stock Lean's answer isn't asked, and slean is held to the `.out` file.
 - `-- skip-leanchecker`: skip official `leanchecker` `.olean` replay (for files that only run `#eval` meta probes).
 - `-- strict-refuses: why`: neither stock Lean nor its `leanchecker` says what is wrong with the file: an `example` is in no
   module, and has no name that `#print axioms` could be asked about. slean's `verify-batch --strict` must refuse it. (It gets
