@@ -935,7 +935,6 @@ pub fn derive_inductive_instance(
                     ]),
                 ])],
             ),
-            n0(),
         ],
     );
     let packet_decl = q.node(
