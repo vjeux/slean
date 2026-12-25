@@ -412,56 +412,6 @@ fn lib_name(m: &Obj) -> Name {
     Name::cast_ref(field(lib_of(m), 1)).clone()
 }
 
-#[allow(clippy::too_many_arguments)]
-/// spec 031 FR18: the job an importer gets for an import library of a package whose build directory
-/// came from a downloaded archive: the library as Lake's job gives it (`Dynlib` of its path and
-/// name) with the trace of its recorded hash (the `.hash` file Lake wrote beside it, which
-/// unpacking keeps; its `.trace` file's modification time), so that importers' traces, the
-/// archive's own modules' included, are Lake's and the archive's modules replay. Nothing is built,
-/// and [`compute_module_deps`] leaves it out of the `lean` run's libraries ([`Archived`]).
-/// `None` when no hash was recorded: the import contributes nothing (its importers' traces then
-/// differ from Lake's, and they are built again).
-pub(crate) fn archived_lib_job(
-    kind: Obj,
-    name: LString,
-    file: lean_types::init::system::file_path::FilePath,
-    plugin: bool,
-) -> Option<Obj> {
-    let path = file.to_string().as_str().to_string();
-    let hash = crate::build::common::load_hash_file(&format!("{path}.hash"))?;
-    let trace_file =
-        lean_types::init::system::file_path::FilePath::mk(LString::new(&format!("{path}.trace")));
-    let mtime = crate::build::trace::get_file_m_time(&trace_file)
-        .map(Value::into_obj)
-        .unwrap_or_else(|_| crate::build::trace::mtime_zero());
-    let trace = crate::build::trace::trace(
-        file.to_string().clone(),
-        LArray::<Obj>::new().into_obj(),
-        hash,
-        mtime,
-    );
-    let lib = crate::build::common::dynlib(
-        name.clone(),
-        file.into_obj(),
-        LArray::<Obj>::new().into_obj(),
-        plugin,
-    );
-    let st = crate::build::job_basic::job_state(
-        LArray::<Obj>::new().into_obj(),
-        trace,
-        Nat::from_u64(0).into_obj(),
-        0,
-        false,
-        false,
-    );
-    let r = Obj::new_ctor(0, [lib, st], 0).finish();
-    Some(crate::build::job_basic::of_task(
-        kind,
-        lean_obj::LTask::pure(r).into_obj(),
-        name,
-    ))
-}
-
 /// spec 031 FR18: the libraries built from local sources whose native code needs an archive's,
 /// which is never loaded: a module's library one of whose imports' libraries it was linked without
 /// ([`module_rec_build_dynlib`]), a library's shared library some module of which imports an

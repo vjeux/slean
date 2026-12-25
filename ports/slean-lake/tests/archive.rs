@@ -6,9 +6,9 @@
 mod archive;
 use archive::*;
 
-/// spec 031 FR18: an unpacked archive's shared libraries (versioned too), static libraries
-/// and object files are removed, nothing else is (the text files Lake writes beside a library,
-/// its `.hash`, `.trace` and `.rsp`, included: an importer's trace mixes in the recorded hash), a
+/// spec 031 FR18: an unpacked archive's shared libraries (versioned too), static libraries,
+/// object files and programs (of any system, whatever their names) are removed, nothing else is (the text files Lake
+/// writes beside a library, its `.hash`, `.trace` and `.rsp`, included), a
 /// symbolic link is removed without following it, and the marker records the URL.
 #[cfg(unix)]
 #[test]
@@ -43,6 +43,22 @@ fn unpacked_archives_lose_their_native_binaries() {
     for f in native.iter().chain(kept.iter()) {
         write(&dir.join(f));
     }
+    // Programs: Linux's, macOS's (one architecture, two) and Windows'; not a script, nor an empty file.
+    let programs: [(&str, &[u8]); 4] = [
+        ("bin/tool", b"\x7fELF\x02\x01"),
+        ("bin/for-mac", b"\xcf\xfa\xed\xfe\x0c"),
+        ("lib/lean/Foo.data", b"\xca\xfe\xba\xbe\0\0\0\x02"),
+        ("bin/tool.exe", b"MZ\x90\0"),
+    ];
+    let texts: [(&str, &[u8]); 3] = [
+        ("bin/run.sh", b"#!/bin/sh\n"),
+        ("bin/empty", b""),
+        ("bin/M", b"M"),
+    ];
+    std::fs::create_dir_all(dir.join("bin")).unwrap();
+    for (f, first) in programs.iter().chain(&texts) {
+        std::fs::write(dir.join(f), first).unwrap();
+    }
     // A link named like a library to a file outside: the link goes, the file stays.
     write(&outside.join("libsystem.so"));
     std::os::unix::fs::symlink(outside.join("libsystem.so"), dir.join("lib/libsys.so")).unwrap();
@@ -50,12 +66,12 @@ fn unpacked_archives_lose_their_native_binaries() {
     std::os::unix::fs::symlink(&outside, dir.join("lib/out")).unwrap();
     assert_eq!(
         mark_archive(&dir, "https://example/x.tgz").unwrap(),
-        native.len() + 1
+        native.len() + programs.len() + 1
     );
-    for f in native {
+    for f in native.into_iter().chain(programs.map(|(f, _)| f)) {
         assert!(!dir.join(f).exists(), "{f}");
     }
-    for f in kept {
+    for f in kept.into_iter().chain(texts.map(|(f, _)| f)) {
         assert!(dir.join(f).exists(), "{f}");
     }
     assert!(std::fs::symlink_metadata(dir.join("lib/libsys.so")).is_err());

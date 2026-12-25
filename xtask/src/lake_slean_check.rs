@@ -52,6 +52,8 @@ mod read_together;
 #[cfg(target_os = "linux")]
 mod reads_of_the_world;
 mod rehash;
+#[cfg(unix)]
+mod release_changed;
 mod restored_at_once;
 mod said_once;
 mod stock_goes_on;
@@ -7850,6 +7852,21 @@ fn step_153(check: &Check) -> Result<(), String> {
     Ok(())
 }
 
+/// Step 154 of [`run`].
+#[cfg(unix)]
+fn step_154(check: &Check) -> Result<(), String> {
+    // 154. A fetched release of which a part is built again (spec 031 FR18): see [`release_changed`].
+    let dir = check.scratch.join("release-changed");
+    let wrong = release_changed::wrong(&dir, &check.lake, check.native_env()[0])?;
+    check.step(
+        154,
+        "no proof by a release's precompiled code stays once that code is another (spec 031 FR18)",
+        wrong.is_empty(),
+        wrong.join("\n"),
+    );
+    Ok(())
+}
+
 /// Step 98 of [`run`].
 fn step_98(check: &Check) -> Result<(), String> {
     let scratch = &check.scratch;
@@ -8387,6 +8404,8 @@ const STEPS: &[Step] = &[
     #[cfg(target_os = "linux")]
     (151, step_151),
     (153, step_153),
+    #[cfg(unix)]
+    (154, step_154),
     (131, step_131),
     (139, step_139),
     (98, step_98),
