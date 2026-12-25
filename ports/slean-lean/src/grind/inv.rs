@@ -202,7 +202,8 @@ pub fn check_parents(g: &mut GoalM<'_>, e: &Expr) -> Res<()> {
     if is_root(g, e)? {
         let parents: Vec<Expr> = get_parents(g, e)?.parents().iter().cloned().collect();
         for parent in parents {
-            if is_app(&parent) && use_fun_cc(g, &parent)? {
+            // (Lean asks whatever the parent is)
+            if use_fun_cc(g, &parent)? && is_app(&parent) {
                 continue;
             } else if crate::grind::util::is_match_cond(&parent) {
                 if !check_match_cond_parent(g, e, &parent)? {
@@ -276,14 +277,17 @@ pub fn check_parents(g: &mut GoalM<'_>, e: &Expr) -> Res<()> {
 /// structurally.
 pub fn check_ptr_eq_implies_struct_eq(g: &mut GoalM<'_>) -> Res<()> {
     const D: &str = "checkPtrEqImpliesStructEq";
-    use slean_rt::containers::PersistentArrayExt;
-    let exprs: Vec<Expr> = crate::grind::goal_types::get_exprs(g)?.foldl(Vec::new(), |mut v, e| {
-        v.push(e.clone());
-        v
-    });
-    for i in 0..exprs.len() {
-        for j in (i + 1)..exprs.len() {
-            let (e1, e2) = (&exprs[i], &exprs[j]);
+    let exprs = g.with_state(crate::grind::egraph_store::goal_exprs_array);
+    // `exprs[i]` for each `i` below `exprs.size`: a term of the array, or a report and the default where it says more than it has
+    // (one object, as Lean's default is: two of them are the same term)
+    let default = crate::data::vocab::expr_consts::inst_inhabited_expr();
+    let at =
+        |i: usize| crate::data::panic::persistent_elem(&exprs, &Nat::small(i), || default.clone());
+    let size = slean_rt::containers::PersistentArrayExt::size(&exprs).saturating_usize();
+    for i in 0..size {
+        let e1 = &at(i);
+        for j in (i + 1)..size {
+            let e2 = &at(j);
             let same = e1.ptr_eq(e2);
             check(
                 g,
@@ -334,14 +338,8 @@ pub fn check_proofs(g: &mut GoalM<'_>) -> Res<()> {
 /// of terms distinct and the solvers' invariants when `expensive`); with `grind.debug.proofs` too,
 /// the class proofs.
 pub fn check_invariants(g: &mut GoalM<'_>, expensive: bool) -> Res<()> {
-    use slean_rt::containers::PersistentArrayExt;
     if crate::grind::types_misc::is_debug_enabled(g.inner_mut())? {
-        let exprs: Vec<Expr> =
-            crate::grind::goal_types::get_exprs(g)?.foldl(Vec::new(), |mut v, e| {
-                v.push(e.clone());
-                v
-            });
-        for e in exprs {
+        for e in crate::grind::goal_types::get_exprs(g) {
             let node = crate::grind::goal_types::get_enode(g, &e)?;
             check_parents(g, node.self_())?;
             if node.self_().ptr_eq(node.root()) {

@@ -89,13 +89,11 @@ pub(crate) fn goal_synth_instance_q(g: &mut GoalM<'_>, ty: Expr) -> Res<Option<E
 
 /// `vars[x]!` (Lean's out-of-bounds panic, then `default`).
 pub(crate) fn vars_get_bang(vars: &PersistentArray<Expr>, x: &Nat) -> Expr {
-    match x.to_small().and_then(|i| vars.get(i)) {
-        Some(v) => v.clone(),
-        None => ::lean_obj::retype(slean_init::core_data::init::prelude::panic(
-            ::lean_obj::retype_ref(crate::lean_globals::lean::expr::INST_INHABITED_EXPR.get()),
-            lean_obj::LString::new("PANIC at outOfBounds Init.GetElem:18:2: index out of bounds"),
-        )),
-    }
+    crate::data::panic::persistent_elem(
+        vars,
+        x,
+        crate::data::vocab::expr_consts::inst_inhabited_expr,
+    )
 }
 
 /// `RingM`'s instances: `MonadCanon`, `MonadCommRing` (and `MonadRing` from it),
@@ -340,9 +338,10 @@ pub fn mk_var_core<'a, M: RingOps<'a>>(m: &mut M, e: &Expr) -> Res<Nat> {
     if let Some(var) = find_var(s.var_map(), e) {
         return Ok(var);
     }
-    let var = Nat::from_u64(PersistentArrayExt::size(
-        <PersistentArray<Expr> as lean_obj::Value>::cast_ref(s.vars()),
-    ) as u64);
+    let var = PersistentArrayExt::size(<PersistentArray<Expr> as lean_obj::Value>::cast_ref(
+        s.vars(),
+    ))
+    .clone();
     m.modify_ring(|rs| {
         let (vars, var_map) = push_var(rs.vars(), rs.var_map(), e, &var);
         rs.with_vars(vars).with_var_map(var_map)
@@ -358,9 +357,10 @@ pub fn mk_s_var_core<'a, M: RingOps<'a>>(m: &mut M, e: &Expr) -> Res<Nat> {
     if let Some(var) = find_var(s.var_map(), e) {
         return Ok(var);
     }
-    let var = Nat::from_u64(PersistentArrayExt::size(
-        <PersistentArray<Expr> as lean_obj::Value>::cast_ref(s.vars()),
-    ) as u64);
+    let var = PersistentArrayExt::size(<PersistentArray<Expr> as lean_obj::Value>::cast_ref(
+        s.vars(),
+    ))
+    .clone();
     m.modify_semiring(|ss| {
         let (vars, var_map) = push_var(ss.vars(), ss.var_map(), e, &var);
         ss.with_vars(vars).with_var_map(var_map)

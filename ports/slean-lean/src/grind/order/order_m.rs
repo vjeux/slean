@@ -6,11 +6,13 @@
 //! Safe code over lean-types handles; entries from
 //! export!.
 
+use crate::data::data::assoc_list::find_number;
 use crate::data::panic::persistent_elem;
 use crate::grind::handles::{Res, no_solver_state, sym, throw_error};
 use lean_obj::closure::Closure;
 use lean_obj::monad::MonadHandle;
 use lean_obj::{Int, LArray, Nat, Obj, Value};
+use lean_types::lean::data::assoc_list::AssocList;
 use lean_types::lean::data::persistent_array::PersistentArray;
 use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
 use lean_types::lean::expr::Expr;
@@ -123,18 +125,18 @@ pub fn cnstrs(s: &Struct) -> &PersistentHashMap<ExprPtr, Cnstr<Nat>> {
     PersistentHashMap::cast_ref(s.cnstrs())
 }
 
-/// `s.targets`: per node, an [`super::omap`] of `NodeId → Weight` (declared as `AssocList`).
-pub fn targets(s: &Struct) -> &PersistentArray<Obj> {
+/// `s.targets`: for each node, the nodes behind it with their distances.
+pub fn targets(s: &Struct) -> &PersistentArray<AssocList<Nat, Weight>> {
     PersistentArray::cast_ref(s.targets())
 }
 
-/// `s.sources`: per node, an [`super::omap`] of `NodeId → Weight` (declared as `AssocList`).
-pub fn sources(s: &Struct) -> &PersistentArray<Obj> {
+/// `s.sources`: for each node, the nodes before it with their distances.
+pub fn sources(s: &Struct) -> &PersistentArray<AssocList<Nat, Weight>> {
     PersistentArray::cast_ref(s.sources())
 }
 
-/// `s.proofs`: per node, an [`super::omap`] of `NodeId → ProofInfo` (declared as `AssocList`).
-pub fn proofs(s: &Struct) -> &PersistentArray<Obj> {
+/// `s.proofs`: for each node, the last edge of the path to each node behind it.
+pub fn proofs(s: &Struct) -> &PersistentArray<AssocList<Nat, ProofInfo>> {
     PersistentArray::cast_ref(s.proofs())
 }
 
@@ -153,16 +155,16 @@ pub fn get_expr(m: &mut OrderM<'_>, u: &Nat) -> Res<Expr> {
 #[lean_obj::lean_export("Lean.Meta.Grind.Order.getDist?", boxed)]
 pub fn get_dist_q(m: &mut OrderM<'_>, u: &Nat, v: &Nat) -> Res<LOption<Weight>> {
     let s = get_struct(m)?;
-    let es = persistent_elem(targets(&s), u, super::omap::empty::<Weight>);
-    Ok(LOption::from_option(super::omap::find::<Weight>(&es, v)))
+    let es = persistent_elem(targets(&s), u, AssocList::nil);
+    Ok(LOption::from_option(find_number(&es, v).cloned()))
 }
 
 /// `getProof? u v`.
 #[lean_obj::lean_export("Lean.Meta.Grind.Order.getProof?", boxed)]
 pub fn get_proof_q(m: &mut OrderM<'_>, u: &Nat, v: &Nat) -> Res<LOption<ProofInfo>> {
     let s = get_struct(m)?;
-    let es = persistent_elem(proofs(&s), u, super::omap::empty::<ProofInfo>);
-    Ok(LOption::from_option(super::omap::find::<ProofInfo>(&es, v)))
+    let es = persistent_elem(proofs(&s), u, AssocList::nil);
+    Ok(LOption::from_option(find_number(&es, v).cloned()))
 }
 
 /// `getNodeId e`.

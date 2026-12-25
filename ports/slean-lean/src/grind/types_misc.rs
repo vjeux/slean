@@ -182,10 +182,7 @@ impl slean_rt::containers::key::KeyOps for CongrKeyOps {
         };
         let k = CongrTheoremCacheKey::cast_ref(k);
         // `hash (n : Nat)` is `UInt64.ofNat n` (the value mod 2^64).
-        let n = k.num_args().to_u64().unwrap_or_else(|| {
-            let m = Nat::from_u64(u64::MAX).add(&Nat::small(1));
-            k.num_args().modulo(&m).to_u64().unwrap_or(0)
-        });
+        let n = k.num_args().low_u64();
         crate::grind::types_ematch::mix_hash(crate::sym::expr_ptr::hash_ptr_expr(k.f()), n)
     }
     fn eq(&self, a: &lean_obj::Obj, b: &lean_obj::Obj) -> bool {

@@ -8,6 +8,7 @@ use crate::core::rt::views::*;
 use crate::m;
 use crate::meta::basic::{MetaM, MetaOps as _};
 use lean_obj::{LArray, Nat, Value};
+use lean_types::lean::data::persistent_array::PersistentArray;
 use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
 use lean_types::lean::message::MessageData;
 use lean_types::lean::meta::diagnostics::DiagSummary;
@@ -115,14 +116,17 @@ pub fn mk_simp_diag_summary(
 }
 
 /// `mkTheoremsWithBadKeySummary thms`.
-fn mk_theorems_with_bad_key_summary(m: &mut MetaM<'_>, thms: &[SimpTheorem]) -> R<DiagSummary> {
-    if thms.is_empty() {
+fn mk_theorems_with_bad_key_summary(
+    m: &mut MetaM<'_>,
+    thms: &PersistentArray<SimpTheorem>,
+) -> R<DiagSummary> {
+    if slean_rt::containers::PersistentArrayExt::size(thms).is_zero() {
         return Ok(crate::lean_globals::lean::meta::diagnostics::DEFAULT
             .get()
             .clone());
     }
     let mut data = Vec::new();
-    for thm in thms {
+    for thm in slean_rt::containers::PersistentArrayExt::elems(thms) {
         let key = origin_to_key(m, thm.origin())?;
         let keys: Vec<_> = thm.keys().iter().cloned().collect();
         let pat = crate::meta::discr_tree::basic::keys_as_pattern(m.core_mut(), &keys)?;
@@ -144,15 +148,8 @@ pub fn mk_diag_messages(m: &mut MetaM<'_>, diag: &Diagnostics) -> R<Vec<MessageD
         let c = PersistentHashMap::<Name, Nat>::cast_ref(diag.congr_thm_counter()).clone();
         crate::meta::diagnostics::mk_diag_summary(m, C_SIMP.get(), &c, vec![], |_, _| true)?
     };
-    let bad: Vec<SimpTheorem> = {
-        let pa = lean_types::lean::data::persistent_array::PersistentArray::<SimpTheorem>::cast_ref(
-            diag.thms_with_bad_keys(),
-        );
-        (0..slean_rt::containers::PersistentArrayExt::size(pa))
-            .filter_map(|i| slean_rt::containers::PersistentArrayExt::get(pa, i).cloned())
-            .collect()
-    };
-    let thms_with_bad_keys = mk_theorems_with_bad_key_summary(m, &bad)?;
+    let bad = PersistentArray::<SimpTheorem>::cast_ref(diag.thms_with_bad_keys());
+    let thms_with_bad_keys = mk_theorems_with_bad_key_summary(m, bad)?;
     if used.data().is_empty()
         && tried.data().is_empty()
         && congr.data().is_empty()

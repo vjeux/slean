@@ -22,6 +22,7 @@ use lean_types::lean_std::data::hash_map::basic::HashMap;
 use lean_types::monad::{MetaCanonM, MetaM, OmegaM};
 use lean_types::prelude::*;
 use lean_types::{List, Prod};
+use slean_init::arith::init::data::int::basic::pow as int_pow;
 
 static NAME_NAT_CAST: ConstName = ConstName::new();
 static NAME_HADD: ConstName = ConstName::new();
@@ -214,24 +215,6 @@ pub fn ground_nat_q(e: &Expr) -> Option<Nat> {
         });
     }
     nat_q(e)
-}
-
-/// `x ^ n` on `Int`.
-fn int_pow(x: &Int, n: &Nat) -> Int {
-    let mut r = Int::from_i64(1);
-    let mut b = x.clone();
-    let mut n = n.clone();
-    let two = Nat::small(2);
-    while !n.is_zero() {
-        if !n.modulo(&two).is_zero() {
-            r = r.mul(&b);
-        }
-        n = n.div(&two);
-        if !n.is_zero() {
-            b = b.mul(&b);
-        }
-    }
-    r
 }
 
 /// `groundInt? e`: the value of a closed integer expression built from numerals, `Nat.cast`,

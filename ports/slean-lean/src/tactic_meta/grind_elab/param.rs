@@ -440,7 +440,7 @@ pub fn add_e_match_theorem(
             // `params.extra ++ thms.toPArray'`: the theorems pushed in order (`append` keeps the
             // array built from them when `extra` is empty, which is the same value).
             let extra = PersistentArray::<EMatchTheorem>::from_obj(params.extra().clone());
-            let extra = if PersistentArrayExt::size(&extra) == 0 {
+            let extra = if PersistentArrayExt::size(&extra).is_zero() {
                 thms.iter()
                     .fold(PersistentArray::<EMatchTheorem>::empty(), |p, t| {
                         p.push(t.clone())
@@ -517,15 +517,15 @@ pub fn should_keep(g: &mut GrindM<'_>, thm: EMatchTheorem) -> Res<bool> {
 )]
 pub fn filter_thms(g: &mut GrindM<'_>, thms: &Obj) -> Res<Obj> {
     let thms = PersistentArray::<EMatchTheorem>::from_obj(thms.clone());
-    let mut result = PersistentArray::<EMatchTheorem>::empty();
-    for i in 0..PersistentArrayExt::size(&thms) {
-        if let Some(thm) = thms.get(i).cloned() {
-            if should_keep(g, thm.clone())? {
-                result = result.push(thm);
-            }
-        }
-    }
-    Ok(result.into_obj())
+    let result = PersistentArray::<EMatchTheorem>::empty();
+    let result = thms.foldl(Ok(result), |kept, thm| {
+        let kept = kept?;
+        Ok(match should_keep(g, thm.clone())? {
+            true => kept.push(thm.clone()),
+            false => kept,
+        })
+    });
+    result.map(Value::into_obj)
 }
 
 /// `warnRedundantEMatchArg s declName`: the parameter is already an E-matching theorem with the
@@ -1309,13 +1309,14 @@ pub fn process_term_param(
         if is_forall {
             let idx = PersistentArrayExt::size(&PersistentArray::<EMatchTheorem>::from_obj(
                 params.extra().clone(),
-            ));
+            ))
+            .clone();
             let mk_thm = |m: &mut lean_types::monad::TermM<'_>,
                           kind: EMatchTheoremKind|
              -> Res<EMatchTheorem> {
                 let id = slean_init::core_data::init::meta::defs::name_append_index_after(
                     EXTRA.get().clone(),
-                    lean_obj::Nat::small(idx),
+                    idx.clone(),
                 );
                 let r = crate::grind::emt_collect::mk_ematch_theorem_with_kind_q(
                     m.inner_mut(),

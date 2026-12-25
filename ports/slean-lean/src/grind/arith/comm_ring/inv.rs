@@ -53,9 +53,10 @@ pub fn check_vars(m: &mut RingM<'_>) -> Res<()> {
     );
     let mut num = 0usize;
     for (expr, var) in entries {
-        match var.to_small().and_then(|i| vars.get(i)) {
+        let default = crate::data::vocab::expr_consts::inst_inhabited_expr;
+        match crate::data::data::persistent_array::get_elem_q(&vars, &var, default) {
             Some(expr2) => {
-                let same = expr.ptr_eq(expr2);
+                let same = expr.ptr_eq(&expr2);
                 assert_at(
                     m,
                     same,
@@ -79,7 +80,7 @@ pub fn check_vars(m: &mut RingM<'_>) -> Res<()> {
     }
     assert_at(
         m,
-        PersistentArrayExt::size(&vars) == num,
+        *PersistentArrayExt::size(&vars) == Nat::small(num),
         &private("checkVars"),
         23,
         2,
@@ -135,11 +136,9 @@ pub fn check_queue(m: &mut RingM<'_>) -> Res<()> {
 
 /// `checkDiseqs` (private).
 pub fn check_diseqs(m: &mut RingM<'_>) -> Res<()> {
-    let diseqs = PersistentArray::<DiseqCnstr>::cast_ref(get_comm_ring(m)?.diseqs()).clone();
-    for i in 0..PersistentArrayExt::size(&diseqs) {
-        if let Some(c) = diseqs.get(i).cloned() {
-            check_poly(m, &poly_derivation_p(c.d()))?;
-        }
+    let state = get_comm_ring(m)?;
+    for c in PersistentArray::<DiseqCnstr>::cast_ref(state.diseqs()).elems() {
+        check_poly(m, &poly_derivation_p(c.d()))?;
     }
     Ok(())
 }

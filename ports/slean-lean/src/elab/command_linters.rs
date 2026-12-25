@@ -822,15 +822,16 @@ struct LintersFrom {
     aux_decl_ngen: Shared<lean_types::lean::core_m::DeclNameGenerator>,
     next_macro_scope: Shared<Nat>,
     tasks: usize,
-    messages: usize,
+    messages: Shared<Nat>,
 }
 
 /// How many messages `s` holds.
-fn messages_in(s: &State) -> usize {
+fn messages_in(s: &State) -> Nat {
+    use lean_types::lean::data::persistent_array::PersistentArrayApi as _;
     use lean_types::lean::message::MessageLogApi as _;
-    use slean_rt::containers::persistent_array::PersistentArrayExt;
     let log = s.messages();
-    PersistentArrayExt::size(log.reported()) + PersistentArrayExt::size(log.unreported())
+    let (reported, unreported) = (log.reported().size(), log.unreported().size());
+    reported.add(unreported)
 }
 
 impl LintersFrom {
@@ -840,7 +841,7 @@ impl LintersFrom {
             aux_decl_ngen: Shared::new(s.aux_decl_n_gen().clone()),
             next_macro_scope: Shared::new(s.next_macro_scope().clone()),
             tasks: s.snapshot_tasks().len(),
-            messages: messages_in(s),
+            messages: Shared::new(messages_in(s)),
         }
     }
 }
@@ -861,7 +862,9 @@ pub(crate) fn before_linters(s: &State, from: &(dyn std::any::Any + Send + Sync)
     let InfoTreeView::Node { i, children } = t.view() else {
         return None;
     };
-    let last = PersistentArrayExt::size(children).checked_sub(1)?;
+    let last = PersistentArrayExt::size(children)
+        .to_small()?
+        .checked_sub(1)?;
     let InfoTreeView::Hole { mvar_id } = children.get(last)?.view() else {
         return None;
     };
@@ -871,7 +874,7 @@ pub(crate) fn before_linters(s: &State, from: &(dyn std::any::Any + Send + Sync)
     );
     info.lazy_assignment().find(mvar_id)?;
     let lazy = info.lazy_assignment().clone().erase(mvar_id);
-    if messages_in(s) != from.messages {
+    if messages_in(s) != *from.messages.get() {
         return None;
     }
     let info = info.clone().with_trees(info.trees().clone().set(0, tree));

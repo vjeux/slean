@@ -14,6 +14,7 @@ use lean_types::Option as LOption;
 use lean_types::lean::expr::Expr;
 use lean_types::monad::{GrindM, MetaM, SymM};
 use lean_types::prelude::*;
+use slean_init::arith::init::data::int::basic::pow as int_pow;
 
 names! {
 NAT_ZERO = "Nat.zero";
@@ -60,24 +61,6 @@ pub fn check_exp(m: &mut GrindM<'_>, k: &Nat) -> Res<Option<()>> {
         return Ok(None);
     }
     Ok(Some(()))
-}
-
-/// `a ^ k` on integers (`Int.pow`).
-pub(crate) fn int_pow(a: &Int, k: &Nat) -> Int {
-    let mut r = Int::from_i64(1);
-    let mut base = a.clone();
-    let mut k = k.clone();
-    let two = Nat::small(2);
-    while !k.is_zero() {
-        if !k.modulo(&two).is_zero() {
-            r = r.mul(&base);
-        }
-        k = k.div(&two);
-        if !k.is_zero() {
-            base = base.mul(&base);
-        }
-    }
-    r
 }
 
 /// `guard (← Structural.isInst… inst)`: whether `$inst` is `$of`.

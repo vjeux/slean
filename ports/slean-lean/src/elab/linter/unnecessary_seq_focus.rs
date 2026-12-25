@@ -162,10 +162,13 @@ fn get_path(i: &Info, c: &PersistentArray<InfoTree>, path: &[(usize, usize)]) ->
     let Some(((n, idx), rest)) = path.split_first() else {
         return Some(i.clone());
     };
-    if PersistentArrayExt::size(c) != *n {
+    if *PersistentArrayExt::size(c) != Nat::small(*n) {
         return None;
     }
-    match PersistentArrayExt::get(c, *idx)?.view() {
+    let default =
+        crate::lean_globals::lean::elab::info_tree::types::INST_INHABITED_INFO_TREE_DEFAULT.get();
+    let child = crate::data::panic::persistent_elem(c, &Nat::small(*idx), || default.clone());
+    match child.view() {
         InfoTreeView::Node { i, children } => get_path(i, children, rest),
         _ => None,
     }
