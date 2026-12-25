@@ -152,6 +152,30 @@ enum NoAnswer {
     Untold(&'static str),
 }
 
+/// Nothing counts as heartbeats (spec 001 FR5) until this is dropped, but for what's done in [`OffTheCount::but_for`]: what
+/// slean makes there is in Lean before, or never.
+struct OffTheCount(Cell<u64>);
+
+impl OffTheCount {
+    fn from_here() -> OffTheCount {
+        OffTheCount(Cell::new(slean_leanobj::abi::heartbeats()))
+    }
+
+    /// `f`, which counts.
+    fn but_for<T>(&self, f: impl FnOnce() -> T) -> T {
+        slean_leanobj::abi::set_heartbeats(self.0.get());
+        let r = f();
+        self.0.set(slean_leanobj::abi::heartbeats());
+        r
+    }
+}
+
+impl Drop for OffTheCount {
+    fn drop(&mut self) {
+        slean_leanobj::abi::set_heartbeats(self.0.get());
+    }
+}
+
 /// Whether promoted questions are counted and reported (`SLEAN_DEBUG=defeq-native-stats`).
 fn native_stats_on() -> bool {
     static ON: crate::sync::OnceLock<bool> = crate::sync::OnceLock::new();
@@ -1628,7 +1652,7 @@ impl slean_meta_arena::ArenaCtx for MetaCtx<'_> {
     }
 
     fn charge_heartbeats(&self, n: u64) {
-        lean_obj::charge(n.min(slean_meta_arena::beats::MOST));
+        self.charge(n);
     }
 
     fn forget_exception(chk: &mut slean_meta_arena::Checker<'_, Self>) {
@@ -1639,7 +1663,7 @@ impl slean_meta_arena::ArenaCtx for MetaCtx<'_> {
     fn check_heartbeats(chk: &mut slean_meta_arena::Checker<'_, Self>) -> slean_meta_arena::R<()> {
         // By the step, not by the terms it made: what the overlay already holds from earlier
         // questions on the thread (which the scheduling decides) would decide the count.
-        lean_obj::charge(slean_meta_arena::beats::UNIFY);
+        chk.ctx.charge(slean_meta_arena::beats::UNIFY);
         if chk.ctx.past_heartbeat_limit() {
             chk.ctx
                 .defeq_stop
@@ -1661,7 +1685,7 @@ impl slean_meta_arena::ArenaCtx for MetaCtx<'_> {
         place: &'static str,
     ) -> slean_meta_arena::R<()> {
         // (DIFFERENCES.md, Heartbeats)
-        lean_obj::charge(heartbeats);
+        chk.ctx.charge(heartbeats);
         if !chk.ctx.past_heartbeat_limit() {
             return Ok(());
         }
@@ -2447,6 +2471,23 @@ impl MetaCtx<'_> {
         max != 0 && slean_leanobj::abi::heartbeats().saturating_sub(self.init_heartbeats) > max
     }
 
+    /// Counts `n` heartbeats, but no further than just past the elaboration's limit, at which whoever asks for it next ends: one
+    /// step can take many times what all before it took together (a term's parts are counted as often as they occur). What's spent
+    /// stays with code that goes on after code with a budget of its own (`withCurrHeartbeats`).
+    fn count(&self, n: u64) {
+        let spent = slean_leanobj::abi::heartbeats().saturating_sub(self.init_heartbeats);
+        let left = match self.max_heartbeats {
+            0 => u64::MAX,
+            max => max.saturating_add(1).saturating_sub(spent),
+        };
+        lean_obj::charge(n.min(left));
+    }
+
+    /// Charges for a step that takes `n` heartbeats in Lean ([`slean_meta_arena::beats::charged`]).
+    pub(crate) fn charge(&self, n: u64) {
+        self.count(slean_meta_arena::beats::charged(n));
+    }
+
     /// `checkMaxHeartbeats`'s: past the elaboration's own limit.
     pub(crate) fn past_heartbeat_limit(&self) -> bool {
         self.heartbeats_past(self.max_heartbeats)
@@ -2676,10 +2717,6 @@ impl ReduceCtx for MetaCtx<'_> {
 
     fn heartbeats(&self) -> u64 {
         slean_leanobj::abi::heartbeats()
-    }
-
-    fn replay_heartbeats(&self, n: u64) {
-        slean_leanobj::abi::add_heartbeats(n);
     }
 
     fn meta_keeps(&mut self, effects: Effects) {
@@ -3092,8 +3129,15 @@ impl ReduceCtx for MetaCtx<'_> {
         }
     }
 
-    fn check_whnf(chk: &mut slean_meta_arena::Checker<'_, Self>) -> slean_meta_arena::R<()> {
-        lean_obj::charge(slean_meta_arena::beats::WHNF);
+    fn check_whnf(
+        chk: &mut slean_meta_arena::Checker<'_, Self>,
+        spent: slean_meta_arena::ctx::Spent,
+    ) -> slean_meta_arena::R<()> {
+        use slean_meta_arena::ctx::Spent;
+        match spent {
+            Spent::Step => chk.ctx.charge(slean_meta_arena::beats::WHNF),
+            Spent::Again(n) => chk.ctx.count(n),
+        }
         if chk.ctx.past_heartbeat_limit() {
             chk.ctx
                 .defeq_stop

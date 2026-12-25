@@ -676,29 +676,54 @@ pub fn abstract_mvars<C: SynthHost>(
         terms: FxHashMap::default(),
         heartbeats: 0,
     };
-    let (e, heartbeats) = s.expr(chk, e)?;
-    let expr = crate::mk_binding::lctx_mk_lambda(chk, &s.fvars, e)?;
+    let e = s.expr(chk, e)?;
+    let expr = crate::mk_binding::lctx_mk_lambda(chk, &s.fvars, e.term)?;
     let r = AbstractResult {
         param_names: s.param_names,
         num_mvars: s.fvars.len(),
         mvars: s.mvars,
         expr,
     };
-    Ok((r, heartbeats.saturating_add(s.heartbeats)))
+    Ok((r, e.heartbeats.saturating_add(s.heartbeats)))
 }
 
-/// spec 001 FR5: the heartbeats Lean's `abstractMVars` pays for a node with metavariables, measured on
-/// terms of 100 and 1,100 of each: its walk's result, the node made anew, and again in `mkLambda`.
-fn abstract_heartbeats<C: SynthHost>(chk: &Checker<'_, C>, e: ExprId) -> u64 {
-    match chk.st.expr_view(e) {
-        ExprView::MVar(_) | ExprView::MData(..) | ExprView::Proj(..) => 2,
-        ExprView::Let(..) => 4,
-        ExprView::Const(_, ls) => {
-            let of = |&u: &LevelId| if chk.st.level(u).has_mvar() { 4 } else { 2 };
-            1 + chk.st.levels(ls).iter().map(of).sum::<u64>()
+/// spec 001 FR5: the heartbeats Lean's `abstractMVars` pays for the node `e` with metavariables, of which it made `r`,
+/// measured on terms of 100 and 1,100 of each: its walk's result; the node made anew, where a metavariable of this depth is in
+/// it; and again in `mkLambda`, where one of the variables is that stand for those (`names`). A question's own metavariables
+/// are of a lower depth in its search, and a type can be thousands of nodes around one.
+fn abstract_heartbeats<C: SynthHost>(
+    chk: &Checker<'_, C>,
+    e: ExprId,
+    r: ExprId,
+    names: bool,
+) -> u64 {
+    let (names, made) = (u64::from(names), u64::from(r != e));
+    match (chk.st.expr_view(e), chk.st.expr_view(r)) {
+        (ExprView::MVar(_), _) => 1 + names,
+        (ExprView::Sort(_), _) => 1 + 2 * made,
+        (ExprView::Const(_, ls), ExprView::Const(_, now)) => {
+            let levels = chk.st.levels(ls).iter().zip(chk.st.levels(now));
+            let of = |(&u, &v): (&LevelId, &LevelId)| match chk.st.level(u).has_mvar() {
+                false => 2,
+                true => 3 + u64::from(u != v),
+            };
+            made + levels.map(of).sum::<u64>()
         }
-        _ => 3,
+        (ExprView::MData(..) | ExprView::Proj(..), _) => made + names,
+        (ExprView::Let(..), _) => 2 + made + names,
+        _ => 1 + made + names,
     }
+}
+
+/// What `abstractExprMVars` made of a term.
+#[derive(Clone, Copy)]
+struct Abstracted {
+    term: ExprId,
+    /// Lean's heartbeats for its nodes with metavariables ([`abstract_heartbeats`]), a shared one's each time it occurs:
+    /// Lean walks it each time.
+    heartbeats: u64,
+    /// Whether one of the variables that stand for metavariables is in it.
+    names: bool,
 }
 
 /// How many nodes a walk of Lean's visits in the `parts` of an answer, of those `visited` tells
@@ -907,9 +932,8 @@ struct Abst {
     mvars: Vec<ExprId>,
     lmap: FxHashMap<LevelId, LevelId>,
     emap: FxHashMap<ExprId, ExprId>,
-    /// Each term abstracted, and the heartbeats of its nodes with metavariables ([`abstract_heartbeats`]),
-    /// a shared one's each time it occurs: Lean walks it each time, and so does this one where Lean panics.
-    terms: FxHashMap<ExprId, (ExprId, u64)>,
+    /// Each term abstracted. (Where Lean panics, a shared one is walked each time it occurs, as Lean does.)
+    terms: FxHashMap<ExprId, Abstracted>,
     /// The heartbeats of the abstracted metavariables' types.
     heartbeats: u64,
 }
@@ -951,25 +975,36 @@ impl Abst {
         }
     }
 
-    /// `abstractExprMVars e`, and its heartbeats ([`Abst::terms`]).
-    fn expr<C: SynthHost>(&mut self, chk: &mut Checker<'_, C>, e: ExprId) -> R<(ExprId, u64)> {
+    /// `abstractExprMVars e`
+    fn expr<C: SynthHost>(&mut self, chk: &mut Checker<'_, C>, e: ExprId) -> R<Abstracted> {
         if !chk.st.expr(e).has_mvar() {
-            return Ok((e, 0));
+            return Ok(Abstracted {
+                term: e,
+                heartbeats: 0,
+                names: false,
+            });
         }
         if let ExprView::MVar(_) = chk.st.expr_view(e) {
-            return Ok((self.mvar(chk, e)?, abstract_heartbeats(chk, e)));
+            let term = self.mvar(chk, e)?;
+            let names = term != e;
+            return Ok(Abstracted {
+                term,
+                heartbeats: abstract_heartbeats(chk, e, term, names),
+                names,
+            });
         }
         if let Some(&r) = self.terms.get(&e) {
             return Ok(r);
         }
         let undeclared = C::undeclared_met(chk);
-        let mut heartbeats = abstract_heartbeats(chk, e);
+        let (mut below, mut names) = (0u64, false);
         let mut part = |s: &mut Self, chk: &mut Checker<'_, C>, x: ExprId| -> R<ExprId> {
-            let (x, n) = s.expr(chk, x)?;
-            heartbeats = heartbeats.saturating_add(n);
-            Ok(x)
+            let x = s.expr(chk, x)?;
+            below = below.saturating_add(x.heartbeats);
+            names |= x.names;
+            Ok(x.term)
         };
-        let r = match chk.st.expr_view(e) {
+        let term = match chk.st.expr_view(e) {
             ExprView::Sort(u) => {
                 let u = self.level(chk, u);
                 chk.st.mk_sort(u)
@@ -1007,10 +1042,15 @@ impl Abst {
             }
             _ => e,
         };
+        let r = Abstracted {
+            term,
+            heartbeats: below.saturating_add(abstract_heartbeats(chk, e, term, names)),
+            names,
+        };
         if C::undeclared_met(chk) == undeclared {
-            self.terms.insert(e, (r, heartbeats));
+            self.terms.insert(e, r);
         }
-        Ok((r, heartbeats))
+        Ok(r)
     }
 
     /// The metavariable `e` abstracted: a free variable for each.
@@ -1022,8 +1062,8 @@ impl Abst {
             return Ok(x);
         }
         let ty = inst(chk, ty);
-        let (ty, heartbeats) = self.expr(chk, ty)?;
-        self.heartbeats = self.heartbeats.saturating_add(heartbeats);
+        let ty = self.expr(chk, ty)?;
+        self.heartbeats = self.heartbeats.saturating_add(ty.heartbeats);
         let name = if user == NameId::ANONYMOUS {
             // `(`x).appendIndexAfter fvars.size`
             let i = self.fvars.len() as u32;
@@ -1032,7 +1072,7 @@ impl Abst {
             user
         };
         // `mkFreshFVarId`
-        let x = crate::fresh_local(chk, name, ty, BinderInfo::Default, None);
+        let x = crate::fresh_local(chk, name, ty.term, BinderInfo::Default, None);
         self.emap.insert(e, x);
         self.fvars.push(x);
         self.mvars.push(e);

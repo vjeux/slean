@@ -33,16 +33,37 @@ fn name_of(class: Class) -> &'static Name {
     NAMES[class as usize].get()
 }
 
-/// What the options ask the engine to trace.
+/// What the options ask the engine to trace. It's worked out once for the same options: each class asked for makes objects,
+/// which count as heartbeats (spec 001 FR5), and Lean asks for a class only where a line of it comes by.
 pub(crate) fn asked(m: &MetaM<'_>) -> Asked {
+    use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
+    use slean_base::session_cache::Fresh as _;
+    slean_base::session_cache! {
+        /// The last answer, by the options and the classes that take on their parent's.
+        static LAST: RefCell<Option<([Obj; 2], Asked)>> = const { RefCell::new(None) };
+    }
     let c = m.inner();
     if !c.options().has_trace() {
         return Asked::default();
     }
-    let classes = Class::ALL.iter().copied();
-    let classes = classes.filter(|&class| is_tracing_enabled_for(c, name_of(class)));
-    let values = crate::pp::delab_options::get_pp_instantiate_mvars(c.options());
-    Asked::of(classes, !values)
+    let cold = c.ctx().to_cold();
+    let goes_by = [
+        cold.options().as_obj(),
+        cold.inherited_trace_options().as_obj(),
+    ];
+    LAST.with_fresh(|last| {
+        if let Some((by, asked)) = &*last.borrow()
+            && by.iter().zip(goes_by).all(|(a, b)| a.ptr_eq(b))
+        {
+            return *asked;
+        }
+        let classes = Class::ALL.iter().copied();
+        let classes = classes.filter(|&class| is_tracing_enabled_for(c, name_of(class)));
+        let values = crate::pp::delab_options::get_pp_instantiate_mvars(c.options());
+        let asked = Asked::of(classes, !values);
+        *last.borrow_mut() = Some((goes_by.map(Obj::clone), asked));
+        asked
+    })
 }
 
 /// A piece of a message on Lean's terms.
@@ -123,11 +144,12 @@ pub(crate) struct Traced {
 }
 
 impl Traced {
-    /// The events of a question, with the metavariables that it made.
+    /// The events of a question, with the metavariables that it made. (Lean has their terms already.)
     pub(super) fn of(chk: &mut Checker<'_, MetaCtx<'_>>, events: Vec<(Then, Event)>) -> Traced {
         if events.is_empty() {
             return Traced::default();
         }
+        let _off = OffTheCount::from_here();
         let mut on_lean = OnLean {
             chk,
             memo: FxHashMap::default(),

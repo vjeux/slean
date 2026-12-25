@@ -21,6 +21,8 @@ pub(crate) struct SynthState {
     globals: DiscrTree<lean_types::lean::meta::instances::InstanceEntry>,
     memo: SynthMemo,
     steps: u64,
+    /// The thread's heartbeats where the last step that the running search took began.
+    step_began: u64,
     /// `synthInstance.maxHeartbeats` (times 1000; 0: no limit).
     max_heartbeats: u64,
     /// `synthInstance.maxSize`: a nested resolution's maximum answer size.
@@ -114,7 +116,7 @@ impl SynthHost for MetaCtx<'_> {
 
     fn check_system(chk: &mut slean_meta_arena::Checker<'_, Self>) -> slean_meta_arena::R<()> {
         // `SynthInstance.checkSystem` (spec 023 FR39), its heartbeats charged natively.
-        lean_obj::charge(slean_meta_arena::beats::SEARCH);
+        chk.ctx.charge(slean_meta_arena::beats::SEARCH);
         let s = state(chk);
         s.steps += 1;
         let max = s.max_heartbeats;
@@ -123,6 +125,8 @@ impl SynthHost for MetaCtx<'_> {
         } else if chk.ctx.heartbeats_past(max) {
             slean_meta_arena::DefEqStop::SynthHeartbeats
         } else {
+            // (Not where the search ends here: that step isn't taken, and the one before it was the last.)
+            state(chk).step_began = slean_leanobj::abi::heartbeats();
             return Ok(());
         };
         use slean_meta_arena::ArenaCtx as _;
@@ -134,10 +138,21 @@ impl SynthHost for MetaCtx<'_> {
         chk: &mut slean_meta_arena::Checker<'_, Self>,
         k: impl FnOnce(&mut slean_meta_arena::Checker<'_, Self>) -> T,
     ) -> T {
-        let now = slean_leanobj::abi::heartbeats();
-        let outer = std::mem::replace(&mut chk.ctx.init_heartbeats, now);
+        let start = slean_leanobj::abi::heartbeats();
+        let outer = std::mem::replace(&mut chk.ctx.init_heartbeats, start);
+        let step = std::mem::replace(&mut state(chk).step_began, start);
         let r = k(chk);
         chk.ctx.init_heartbeats = outer;
+        let s = state(chk);
+        let (began, max) = (std::mem::replace(&mut s.step_began, step), s.max_heartbeats);
+        // Lean counts more for the same steps, so its search may have ended at its limit before the last step of this one, whose
+        // length nothing bounds but the elaboration's limit. That step isn't held against the elaboration, however it ended: the
+        // search has taken its limit and no more. But where the step began long before the limit, Lean's search is in it, too, and
+        // there the elaboration ends. (An eighth: of 36,377 searches on Mathlib none took 8 times as much in Lean, the most 7.8.)
+        if max != 0 && began.saturating_sub(start) >= max / 8 {
+            let most = start.saturating_add(max).saturating_add(1);
+            slean_leanobj::abi::set_heartbeats(slean_leanobj::abi::heartbeats().min(most));
+        }
         r
     }
 
@@ -752,6 +767,7 @@ pub(super) fn resolution<R>(
         globals,
         memo,
         steps: 0,
+        step_began: 0,
         max_heartbeats: seed.opts.max_heartbeats,
         max_size: seed.opts.max_size,
         // Meta's cache, its entries kept across the question's resolutions.

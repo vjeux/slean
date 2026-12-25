@@ -2716,7 +2716,7 @@ pub trait ArenaCtx: ReduceCtx {
     fn set_nat_heads(_chk: &mut Checker<'_, Self>, _heads: NatHeads) {}
 
     /// spec 001 FR5: charges `n` heartbeats for what Lean allocates in a step or a walk and the engine
-    /// doesn't, at most [`beats::MOST`].
+    /// doesn't, of which it charges [`beats::charged`].
     fn charge_heartbeats(&self, n: u64);
 
     /// spec 001 FR5: `checkSystem` at an `isExprDefEqAux` step: charges the step and declines past

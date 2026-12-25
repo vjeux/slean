@@ -10,9 +10,17 @@
 //! 12,922 of Lean's own tests, 9,102 type class resolutions, 4,520 unifications and reductions and
 //! 3,006 calls of `simp`, and tried on the last third.
 
-/// The most that one charge adds ([`crate::ArenaCtx::charge_heartbeats`]). A term's parts are counted as often as they
-/// occur, so a count can be anything. This one is past every limit, and leaves the counter, which wraps, far from its end.
-pub const MOST: u64 = 1 << 40;
+/// The most that one charge adds ([`charged`]). A term's parts are counted as often as they occur, so a count can be
+/// anything. This one is past every limit, and leaves the counter, which wraps, far from its end.
+const MOST: u64 = 1 << 40;
+
+/// What the engine charges for a step that takes `n` heartbeats in Lean: a quarter less. A number that's right for most
+/// proofs is too much for some, and a proof that Lean accepts must not run out of heartbeats here. (A comparison that fails
+/// at the limit gets there later than Lean's for it.) A single heartbeat is none by that, so a walk of many nodes charges for
+/// them at once. Steps on Lean's own objects allocate by themselves; what they charge beside is charged whole.
+pub fn charged(n: u64) -> u64 {
+    n.min(MOST) * 3 / 4
+}
 
 /// `isExprDefEqAux`: the step itself ([`crate::ArenaCtx::check_heartbeats`]).
 pub const UNIFY: u64 = 20;

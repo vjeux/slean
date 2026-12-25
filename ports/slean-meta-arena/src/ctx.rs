@@ -28,6 +28,15 @@ pub enum Delta {
     Stop,
 }
 
+/// What a reduction has spent where it asks whether it may go on ([`ReduceCtx::check_whnf`]).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Spent {
+    /// A step of its own ([`crate::beats::WHNF`]).
+    Step,
+    /// What the computation of a kept answer counted, which Lean does again: that and no more.
+    Again(u64),
+}
+
 /// The free variables a context declares carry this bit ([`ReduceCtx::FOREIGN_FVARS`]); the
 /// checker's own, opened under binders, are `FVarId(i)` for its local context's entry `i`.
 pub use slean_term::FOREIGN_FVAR;
@@ -266,8 +275,9 @@ pub trait ReduceCtx: Sized {
         Ok(None)
     }
 
-    /// `checkSystem "whnf"` (`whnfImp`'s): the heartbeats or an interrupt may stop the reduction.
-    fn check_whnf(_chk: &mut Checker<'_, Self>) -> R<()>
+    /// `checkSystem "whnf"` (`whnfImp`'s), after charging what was `spent`: the heartbeats or an interrupt may stop the
+    /// reduction.
+    fn check_whnf(_chk: &mut Checker<'_, Self>, _spent: Spent) -> R<()>
     where
         Self: Sized,
     {
@@ -322,15 +332,11 @@ pub trait ReduceCtx: Sized {
     }
 
     /// The heartbeats counted so far on this thread (a kept reduction's computation's, charged
-    /// again at each hit with [`Self::replay_heartbeats`]).
+    /// again at each hit with [`Self::check_whnf`]).
     #[inline(always)]
     fn heartbeats(&self) -> u64 {
         0
     }
-
-    /// Charges again the `n` heartbeats a kept reduction's computation counted.
-    #[inline(always)]
-    fn replay_heartbeats(&self, _n: u64) {}
 
     /// Runs `k` so that nobody sees it did: what it takes, counts and spends is put back, and Meta's caches say
     /// nothing to it ([`Checker::recheck`]).

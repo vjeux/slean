@@ -6,7 +6,7 @@ use std::collections::{HashMap, HashSet};
 
 use slean_kernel::error::LocalDecl;
 use slean_meta_arena::Checker;
-use slean_meta_arena::ctx::{Delta, FOREIGN_FVAR, ReduceCtx};
+use slean_meta_arena::ctx::{Delta, FOREIGN_FVAR, ReduceCtx, Spent};
 use slean_term::decl::ConstantInfo;
 use slean_term::{
     BinderInfo, ExprId, ExprView, FVarId, LevelId, LevelsId, Local, NameId, Terms, TermsMut,
@@ -69,6 +69,8 @@ struct Meta {
     /// applications it reduces to another term's `whnf` (a matcher's application reduced through
     /// `whnfMatcher`), charging a heartbeat count of its own.
     beats: std::cell::Cell<u64>,
+    /// How many steps of `whnf` were charged for.
+    steps: std::cell::Cell<u64>,
     charge: HashMap<ExprId, u64>,
     reduce_by_whnf: HashMap<ExprId, (ExprId, u64)>,
     /// `Meta.Cache.whnf` as the question finds it.
@@ -145,8 +147,14 @@ impl ReduceCtx for Meta {
         self.beats.get()
     }
 
-    fn replay_heartbeats(&self, n: u64) {
-        self.beats.set(self.beats.get() + n);
+    fn check_whnf(chk: &mut Checker<'_, Self>, spent: Spent) -> slean_meta_arena::R<()> {
+        // (A step is counted apart, so that a test says what each term's costs.)
+        let (count, n) = match spent {
+            Spent::Step => (&chk.ctx.steps, 1),
+            Spent::Again(n) => (&chk.ctx.beats, n),
+        };
+        count.set(count.get() + n);
+        Ok(())
     }
 
     fn delta(chk: &mut Checker<'_, Self>, e: ExprId) -> slean_meta_arena::R<Delta> {
@@ -191,6 +199,7 @@ fn meta() -> Meta {
         generation: None,
         values_read: std::cell::Cell::new(0),
         beats: std::cell::Cell::new(0),
+        steps: std::cell::Cell::new(0),
         charge: HashMap::new(),
         reduce_by_whnf: HashMap::new(),
         lean_whnf: HashMap::new(),
@@ -299,7 +308,8 @@ fn whnf_of_a_term_with_metavariables_is_kept_for_one_state() {
 /// spec 001 FR5: a hit of `whnf` of a term with free variables, which Meta does not cache,
 /// charges what Lean's run of it counts: not the closed terms' `whnf` inside it, which Meta's
 /// cache answers, but the hits inside it of other terms Meta does not cache, which Lean computes
-/// again. Positive control: recording the closed terms' too, each level of a recursion through
+/// again. A hit is no step of its own beside that: charged as one, a proof with 1.7 million of them took 8% more than Lean
+/// and was refused. Positive control: recording the closed terms' too, each level of a recursion through
 /// `reduceMatcher?` (whose alternatives are free variables) charged the last level's count again,
 /// and Physlib's `decide` proofs ran out of 200000 heartbeats; leaving out the hits inside, a
 /// search Lean stops at 400 heartbeats ran on (tests/elab/isDefEqProjIssue.lean).
@@ -330,28 +340,28 @@ fn a_whnf_hit_charges_what_a_run_counts() {
         m.ctx.reduce_by_whnf.insert(fx, (ft, 10));
         m.ctx.reduce_by_whnf.insert(fy, (fx, 5));
         let spent = |m: &mut Checker<'_, Meta>, e: ExprId| {
-            let b0 = m.ctx.beats.get();
+            let before = (m.ctx.beats.get(), m.ctx.steps.get());
             assert_eq!(m.whnf(e).unwrap(), t);
-            m.ctx.beats.get() - b0
+            (m.ctx.beats.get() - before.0, m.ctx.steps.get() - before.1)
         };
         assert_eq!(
             spent(&mut m, fx),
-            110,
-            "a run: its own 10 and the closed term's 100"
+            (110, 3),
+            "a run: its own 10 and the closed term's 100, which unfolds"
         );
         assert_eq!(
             spent(&mut m, fx),
-            10,
-            "a hit: the closed term's 100 hit Meta's cache"
+            (10, 0),
+            "a hit: the closed term's 100 hit Meta's cache, and it's no step of its own"
         );
         assert_eq!(
             spent(&mut m, fy),
-            15,
+            (15, 1),
             "a run: its own 5 and the hit of `f x`"
         );
         assert_eq!(
             spent(&mut m, fy),
-            15,
+            (15, 0),
             "a hit: `f x` inside it, which Lean computes again"
         );
     });

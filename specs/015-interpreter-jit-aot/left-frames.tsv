@@ -122,6 +122,7 @@ slean-lean	env::pack_read	Reading	drop	apart	around slean's own work with files
 slean-lean	env::pack_read	SnapshotPacks	drop	apart	around slean's own work with files
 slean-lean	env::parallel_import	Prefetch	drop	refused	the thread holds it (`slean_base::sync::held`, `holds_unseen`, the allocator's own count)
 slean-lean	env::session_base	Making	drop	undone	it says itself what is to be done (`if_left`)
+slean-lean	meta::arena	OffTheCount	drop	as-stock	code of a user's runs in `but_for` alone, which sets the count back before: what is left there is that code's own count, as in stock Lean
 slean-lean	meta::arena	PersistLocalsGuard	drop	noted	the thread-local it puts back is
 slean-lean	meta::arena::rerun_with_diagnostics	Reset	drop	noted	the thread-local it puts back is
 slean-lean	meta::realize	RealizeDepth	drop	noted	the thread-local it puts back is
