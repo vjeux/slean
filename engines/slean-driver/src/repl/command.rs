@@ -15,6 +15,7 @@ use lean_types::lean::elab::info_tree::types::{InfoStateApi as _, InfoTree};
 use lean_types::lean::message::{BaseMessageApi as _, MessageSeverity};
 use lean_types::prelude::*;
 use slean_base::chars::trim_ascii;
+use slean_lean::env::add_decl::{AtWork, asks_for_unchecked};
 use slean_lean::env::claims::{Claim, Recording};
 use slean_lean::env::environment::own_realizations;
 
@@ -25,6 +26,9 @@ type LMessage = lean_types::lean::message::BaseMessage<lean_types::lean::message
 pub struct CommandSnapshot {
     pub cmd_state: CommandState,
     pub cmd_context: lean_types::lean::elab::command::Context,
+    /// spec 014 FR103: whether the command that made it asked for constants without a check, or one before it on whose environment
+    /// it went on.
+    pub unchecked: bool,
 }
 
 /// What a header's import gave (`processHeader`), which the commands after it are processed from.
@@ -327,17 +331,44 @@ pub fn compute_command(
     // spec 017 FR48: an answer that reads the info trees elaborates every proof.
     let hits =
         opts.all_tactics != Some(true) && opts.root_goals != Some(true) && opts.infotree.is_none();
-    let processed = match process_input_from(cmd, start, publish, hits, cheat) {
-        Ok(p) => p,
-        Err(e) => return CommandOutcome::Answer(error_value(&io_uncaught(e).0)),
-    };
-    let mut rec = vec![];
     let snapshot = match start {
         Start::On(snapshot) => Some(snapshot),
         Start::After(_) => None,
     };
-    let data = command_data(&mut rec, snapshot, opts, processed, cheat);
+    // spec 014 FR103: what the user asks for in one command stands for those that go on from it
+    let given = &slean_lean::data::data::options::empty();
+    let asks = snapshot.is_some_and(|s| s.unchecked) || asks_for_unchecked(cmd, given);
+    let text = AtWork::command(asks);
+    let mut processed = match process_input_from(cmd, start, publish, hits, cheat) {
+        Ok(p) => p,
+        Err(e) => return CommandOutcome::Answer(error_value(&io_uncaught(e).0)),
+    };
+    let end = slean_lean::env::module_data::check_unchecked(processed.after.env(), asks);
+    processed.messages.extend(end.err().map(error_at_start));
+    // (the cheat check has the kernel check everything again: none is an axiom for having got in without a check)
+    let _text = (!cheat).then_some(text);
+    let mut rec = vec![];
+    let data = command_data(&mut rec, snapshot, opts, processed, asks, cheat);
     CommandOutcome::Data { rec, data }
+}
+
+/// The message of an error that no place in the text has.
+fn error_at_start(e: IoError) -> LMessage {
+    use lean_types::init::data::format::basic::FormatApi as _;
+    use lean_types::lean::message::BaseMessage;
+    let text = slean_init::system::init::system::io_error::to_string(e);
+    BaseMessage::mk(
+        LString::new("<input>"),
+        Position::mk(Nat::small(1), Nat::small(0)),
+        lean_types::Option::none(),
+        false,
+        MessageSeverity::Error,
+        false,
+        LString::new(""),
+        slean_lean::data::vocab::message::message_of_format(
+            lean_types::init::data::format::basic::Format::text(text),
+        ),
+    )
 }
 
 fn command_data(
@@ -345,6 +376,7 @@ fn command_data(
     snapshot: Option<&CommandSnapshot>,
     opts: &CommandOptions,
     processed: Processed,
+    asks: bool,
     cheat: bool,
 ) -> Result<CommandData, Uncaught> {
     let messages: Vec<Json> = processed.messages.iter().map(message_json).collect();
@@ -401,6 +433,7 @@ fn command_data(
             cmd_context: snapshot
                 .map(|s| s.cmd_context.clone())
                 .unwrap_or_else(super::pickle::default_command_context),
+            unchecked: asks,
         },
         infotree,
         cheat,
