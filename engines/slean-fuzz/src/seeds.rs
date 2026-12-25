@@ -47,7 +47,7 @@ pub fn compile(sysroot: &Path, dir: &Path) -> Result<PathBuf, String> {
         .into_iter()
         .map(|(m, src)| {
             let (lean, dir) = (lean.clone(), dir.to_path_buf());
-            std::thread::spawn(move || -> Result<(), String> {
+            slean_base::thread::spawn(move || -> Result<(), String> {
                 let file = dir.join(format!("{m}.lean"));
                 std::fs::write(&file, src).map_err(|e| e.to_string())?;
                 let out = std::process::Command::new(&lean)

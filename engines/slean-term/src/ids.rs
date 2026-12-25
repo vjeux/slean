@@ -6,6 +6,11 @@
 //! (base plus overlay), two equal ids always denote structurally identical objects and,
 //! for every kind except free variables, two structurally identical objects always get
 //! the same id (hash-consing).
+//!
+//! An id has no order (spec 014 FR106). Which of two is the smaller number depends on what the store
+//! met first, and nothing that can be seen may: whoever puts names, levels or terms in order goes by
+//! what they are ([`crate::form::name_cmp_core`] and its like), or says why any order will do
+//! (`any_order`).
 
 /// The bit that marks an id as belonging to a [`crate::Local`] overlay.
 pub const LOCAL_BIT: u32 = 1 << 31;
@@ -13,7 +18,7 @@ pub const LOCAL_BIT: u32 = 1 << 31;
 macro_rules! id_type {
     ($(#[$doc:meta])* $name:ident) => {
         $(#[$doc])*
-        #[derive(Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Debug, Default)]
+        #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, Default)]
         #[repr(transparent)]
         pub struct $name(pub u32);
 
@@ -24,6 +29,12 @@ macro_rules! id_type {
             /// The raw id.
             #[inline(always)]
             pub const fn raw(self) -> u32 {
+                self.0
+            }
+
+            /// A number to sort by where any order gives the same answer; say there why it does.
+            #[inline(always)]
+            pub const fn any_order(self) -> u32 {
                 self.0
             }
 

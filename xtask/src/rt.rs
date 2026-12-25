@@ -7,6 +7,7 @@
 //! together) and exit code are checked against the expected ones. `--runtime lean` links Lean's own
 //! runtime and headers instead (the control: it must reproduce the expected outputs).
 
+use slean_oracle::toolchain::users_command;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
@@ -199,7 +200,7 @@ pub(crate) fn run_capture(
         .map_err(|e| format!("spawn {cmd:?}: {e}"))?;
     let pid = child.id() as i32;
     let (tx, rx) = std::sync::mpsc::channel();
-    std::thread::spawn(move || {
+    slean_base::thread::spawn(move || {
         let _ = tx.send(child.wait());
     });
     let code = match rx.recv_timeout(timeout) {
@@ -311,7 +312,7 @@ fn run_test_core(ctx: &Ctx, file: &str, test: &Path) -> Result<Outcome, String> 
     run_hook(ctx, test, ".before.sh")?;
     let c_file = work.join("test.c");
     let lean = ctx.toolchain.join("bin").join("lean");
-    let mut cmd = Command::new(&lean);
+    let mut cmd = users_command(&lean);
     cmd.arg(format!("--c={}", c_file.display()))
         .arg("-Dcompiler.postponeCompile=false")
         .args(&init.lean_args)
@@ -344,7 +345,7 @@ fn run_test_core(ctx: &Ctx, file: &str, test: &Path) -> Result<Outcome, String> 
             .args(["-lm", "-lpthread", "-ldl", "-lrt"]);
         run_tool(&mut ld, "link")?;
     } else {
-        let mut leanc = Command::new(ctx.toolchain.join("bin").join("leanc"));
+        let mut leanc = users_command(ctx.toolchain.join("bin").join("leanc"));
         leanc
             .args(["-O3", "-DNDEBUG", "-o"])
             .arg(&exe)
@@ -352,7 +353,7 @@ fn run_test_core(ctx: &Ctx, file: &str, test: &Path) -> Result<Outcome, String> 
             .arg(&c_file);
         run_tool(&mut leanc, "leanc")?;
     }
-    let mut run = Command::new(&exe);
+    let mut run = users_command(&exe);
     run.args(&init.args).current_dir(&ctx.pile);
     // Tests may run `lean` (as Lean's suite, with the toolchain first on PATH).
     let path = std::env::var("PATH").unwrap_or_default();
@@ -485,7 +486,11 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     };
     files.retain(|n| args.value("filter").is_none_or(|f| n.contains(f)));
     files.sort();
-    let results = par_map(&files, crate::util::jobs(&args), |f| run_test(&ctx, f));
+    let results = par_map(
+        &files,
+        crate::util::jobs(&args, 128 * slean_oracle::room::MIB),
+        |f| run_test(&ctx, f),
+    );
     if args.value("keep").is_none() {
         let _ = std::fs::remove_dir_all(&tmp);
     }
@@ -519,10 +524,16 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         if runtime_slean { "slean" } else { "Lean's" }
     );
     if fail > 0 {
-        Err(format!("{fail} tests failed"))
-    } else {
-        Ok(())
+        return Err(format!("{fail} tests failed"));
     }
+    if pass == 0 {
+        return Err(format!(
+            "no test ran, of {} in {}",
+            files.len(),
+            ctx.pile.display()
+        ));
+    }
+    Ok(())
 }
 
 /// `run_before` / `run_after`: Lean's suite runs a test's `.before.sh` / `.after.sh` with bash in
@@ -613,7 +624,7 @@ fn build_variant(ctx: &Ctx, c_file: &Path, work: &Path, slean: bool) -> Result<P
 }
 
 fn time_run(ctx: &Ctx, exe: &Path, init: &Init, out: &Path) -> Result<(Duration, String), String> {
-    let mut run = Command::new(exe);
+    let mut run = users_command(exe);
     run.args(&init.args).current_dir(&ctx.pile);
     for (k, v) in &init.env {
         match v {
@@ -689,7 +700,7 @@ pub fn bench(args: impl Iterator<Item = String>) -> Result<(), String> {
             let work = ctx.tmp.join(file);
             std::fs::create_dir_all(&work).map_err(|e| e.to_string())?;
             let c_file = work.join("test.c");
-            let mut cmd = Command::new(ctx.toolchain.join("bin").join("lean"));
+            let mut cmd = users_command(ctx.toolchain.join("bin").join("lean"));
             cmd.arg(format!("--c={}", c_file.display()))
                 .arg("-Dcompiler.postponeCompile=false")
                 .args(&init.lean_args)

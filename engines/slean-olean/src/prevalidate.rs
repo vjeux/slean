@@ -137,7 +137,7 @@ struct State {
     ended: u64,
     /// The live workers: one started by the first submit, more as the walk comes to chains none
     /// of them started ([`before_walk`]).
-    workers: Vec<std::thread::JoinHandle<()>>,
+    workers: Vec<slean_base::thread::JoinHandle<()>>,
 }
 
 static QUEUE: OnceLock<Queue> = OnceLock::new();
@@ -319,7 +319,7 @@ fn start_worker(s: &mut State) {
     let Some(place) = slean_base::concurrency::acquire_worker() else {
         return;
     };
-    if let Ok(h) = std::thread::Builder::new()
+    if let Ok(h) = slean_base::thread::Builder::new()
         .name("slean-prevalidate".into())
         .spawn(move || {
             let _place = place;

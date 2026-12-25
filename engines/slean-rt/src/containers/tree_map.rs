@@ -9,8 +9,12 @@
 //! on balanced trees and defined on every tree. They assume nothing a tree does not promise: a
 //! `Std.DTreeMap.Raw` made by hand may be in any order and unbalanced, its sizes any numbers, and
 //! `native_decide` runs these functions on it (spec 002 FR36).
+//!
+//! A tree is changed in place, node by node, a node that someone else holds copied first ([`own`]): where Lean makes a node anew
+//! with the key, the value and the subtrees that it had, only its size is written. That the functions here give Lean's trees is
+//! proved, for every tree: `proofs/TreeMaps.lean` has each of them by its name.
 
-use lean_obj::{LString, Nat, Obj, Value};
+use lean_obj::{CtorMut, LString, Nat, Obj, Value};
 use lean_types::lean_std::data::tree_map::basic::TreeMap;
 use std::cmp::Ordering;
 
@@ -18,18 +22,33 @@ use std::cmp::Ordering;
 const DELTA: usize = 3;
 const RATIO: usize = 2;
 
-fn times(k: usize, n: &Nat) -> Nat {
-    n.mul(&Nat::small(k))
+/// How `n` compares with `k * m`.
+#[inline(always)]
+fn against(n: &Nat, k: usize, m: &Nat) -> Ordering {
+    match (n.to_small(), m.to_small()) {
+        // (a product past a machine word is more than any small number)
+        (Some(n), Some(m)) => m.checked_mul(k).map_or(Ordering::Less, |km| n.cmp(&km)),
+        _ => n.cmp(&m.mul(&Nat::small(k))),
+    }
 }
 
-/// `1 + n` and `1 + n + m`.
+/// `1 + n + m`.
+#[inline(always)]
+fn succ_sum(n: &Nat, m: &Nat) -> Nat {
+    match (n.to_small(), m.to_small()) {
+        // (two numbers below 2^63 and 1 fit into a machine word)
+        (Some(n), Some(m)) => Nat::small(n + m + 1),
+        _ => n.add(m).add(&Nat::small(1)),
+    }
+}
+
+/// `1 + n`.
+#[inline]
 fn succ(n: &Nat) -> Nat {
     n.add(&Nat::small(1))
 }
-fn succ_sum(n: &Nat, m: &Nat) -> Nat {
-    succ(&n.add(m))
-}
 
+#[inline(always)]
 fn leaf() -> Obj {
     Obj::boxed(1)
 }
@@ -37,24 +56,35 @@ fn leaf() -> Obj {
 /// `isEmpty`: whether `t` is `leaf`, the scalar 1. Any other scalar is not a tree: compiled code reads its tag as an
 /// `inner` node's, so a map built by hand as `box(0)` must fail here too, not pass as empty
 /// (spec 002 FR21).
+#[inline(always)]
 pub(crate) fn is_leaf(t: &Obj) -> bool {
     match t.unbox() {
         Some(1) => true,
-        Some(n) => panic!("Std.TreeMap: box({n}) is not a tree (the empty tree is box(1))"),
+        Some(_) => no_tree(t),
         None => false,
     }
 }
 
 /// An inner node's fields, borrowed.
+#[inline(always)]
 fn node(t: &Obj) -> (&Nat, &Obj, &Obj, &Obj, &Obj) {
-    let c = t
-        .ctor_of(0, 5, 0)
-        .unwrap_or_else(|| panic!("Std.TreeMap: not a tree node: {t:?}"));
+    let Some(c) = t.ctor_of(0, 5, 0) else {
+        no_tree(t)
+    };
     let size = Nat::cast_ref(c.field(0));
     (size, c.field(1), c.field(2), c.field(3), c.field(4))
 }
 
+#[cold]
+fn no_tree(t: &Obj) -> ! {
+    match t.unbox() {
+        Some(n) => panic!("Std.TreeMap: box({n}) is not a tree (the empty tree is box(1))"),
+        None => panic!("Std.TreeMap: not a tree node: {t:?}"),
+    }
+}
+
 /// `Impl.size`: the root's size field.
+#[inline]
 fn size(t: &Obj) -> Nat {
     if is_leaf(t) {
         Nat::small(0)
@@ -63,30 +93,46 @@ fn size(t: &Obj) -> Nat {
     }
 }
 
-/// `Impl.inner sz k v l r`, reusing `cell` (an exclusive node whose fields were taken) when
-/// there is one: Lean's reset/reuse of the node it destructured.
-fn mk(cell: &mut Option<Obj>, sz: Nat, k: Obj, v: Obj, l: Obj, r: Obj) -> Obj {
-    let fields = [sz.into_obj(), k, v, l, r];
-    match cell.take() {
-        Some(mut c) => {
-            {
-                let mut m = c.make_mut().expect("a tree node");
-                for (i, f) in fields.into_iter().enumerate() {
-                    m.set(i, f);
-                }
-            }
-            c
-        }
-        None => Obj::new_ctor(0, fields, 0).finish(),
-    }
-}
+/// Where an inner node has its size, its key, its value and its subtrees.
+const SIZE: usize = 0;
+const KEY: usize = 1;
+const VALUE: usize = 2;
+const LEFT: usize = 3;
+const RIGHT: usize = 4;
 
-fn inner(sz: Nat, k: Obj, v: Obj, l: Obj, r: Obj) -> Obj {
-    mk(&mut None, sz, k, v, l, r)
-}
-
+/// `inner 1 k v leaf leaf`.
+#[inline]
 fn singleton(k: Obj, v: Obj) -> Obj {
-    inner(Nat::small(1), k, v, leaf(), leaf())
+    let size = Nat::small(1).into_obj();
+    Obj::new_ctor(0, [size, k, v, leaf(), leaf()], 0).finish()
+}
+
+/// The inner node `t`, to be changed in place: a copy of it, where someone else holds it too.
+#[inline]
+fn own(t: &mut Obj) -> CtorMut<'_> {
+    t.make_mut().expect("a tree node")
+}
+
+/// The subtrees of the inner node `t`, which are to be given to it again, or `t` to be dropped.
+#[inline]
+fn take(t: &mut Obj) -> (Obj, Obj) {
+    let mut n = own(t);
+    (n.take(LEFT), n.take(RIGHT))
+}
+
+/// The subtrees that the inner node `t` has now, whose size is another one then.
+#[inline]
+fn hang(t: &mut Obj, l: Obj, r: Obj) {
+    let mut n = own(t);
+    n.set(LEFT, l);
+    n.set(RIGHT, r);
+}
+
+/// `inner size k v l r` of the key and the value that the node `t` has, in the same node.
+#[inline]
+fn give(t: &mut Obj, size: Nat, l: Obj, r: Obj) {
+    own(t).set(SIZE, size.into_obj());
+    hang(t, l, r);
 }
 
 /// `panic! "<f> input was not balanced"` at `line:col` of Balancing.lean: the message and `leaf`,
@@ -100,250 +146,258 @@ fn not_balanced(f: &str, line: u32, col: u32) -> Obj {
     lean_obj::lean_h::panic_fn_borrowed(&leaf(), LString::new(&msg))
 }
 
-/// An inner node taken apart: its cell (exclusive, for reuse) and its fields.
-struct Taken {
-    cell: Option<Obj>,
-    size: Nat,
-    k: Obj,
-    v: Obj,
-    l: Obj,
-    r: Obj,
-}
-
-fn take(mut t: Obj) -> Taken {
-    let size = size(&t);
-    let (k, v, l, r) = {
-        let mut c = t.make_mut().expect("a tree node");
-        (c.take(1), c.take(2), c.take(3), c.take(4))
-    };
-    Taken {
-        cell: Some(t),
-        size,
-        k,
-        v,
-        l,
-        r,
-    }
-}
-
-/// `balanceL! k v l r`: rebalances after the left subtree grew by one or the right one shrank by one.
-fn balance_l(cell: &mut Option<Obj>, k: Obj, v: Obj, l: Obj, r: Obj) -> Obj {
-    if is_leaf(&r) {
-        if is_leaf(&l) {
-            return mk(cell, Nat::small(1), k, v, leaf(), leaf());
+/// The size of `balanceL! k v l r` where that is `inner size k v l r`, the same node over the same subtrees; with the sides
+/// turned, `balanceR!`'s.
+#[inline(always)]
+fn stays(l: &Obj, r: &Obj) -> Option<Nat> {
+    match (is_leaf(l), is_leaf(r)) {
+        (false, false) => {
+            let (ls, rs) = (node(l).0, node(r).0);
+            against(ls, DELTA, rs).is_le().then(|| succ_sum(ls, rs))
         }
-        let (_, _, _, ll, lr) = node(&l);
-        return match (is_leaf(ll), is_leaf(lr)) {
-            (true, true) => mk(cell, Nat::small(2), k, v, l, leaf()),
-            (true, false) => {
-                let l = take(l);
-                let lr = take(l.r);
-                let (left, right) = (singleton(l.k, l.v), singleton(k, v));
-                mk(cell, Nat::small(3), lr.k, lr.v, left, right)
-            }
-            (false, true) => {
-                let l = take(l);
-                mk(cell, Nat::small(3), l.k, l.v, l.l, singleton(k, v))
-            }
-            (false, false) => {
-                let l = take(l);
-                let right = inner(succ(&size(&l.r)), k, v, l.r, leaf());
-                mk(cell, succ(&l.size), l.k, l.v, l.l, right)
-            }
-        };
-    }
-    let rs = size(&r);
-    if is_leaf(&l) {
-        return mk(cell, succ(&rs), k, v, l, r);
-    }
-    let (ls, _, _, ll, lr) = node(&l);
-    let sz = succ_sum(ls, &rs);
-    if *ls <= times(DELTA, &rs) {
-        return mk(cell, sz, k, v, l, r);
-    }
-    if is_leaf(ll) {
-        return not_balanced("balanceL!", 183, 21);
-    }
-    if is_leaf(lr) {
-        return not_balanced("balanceL!", 182, 35);
-    }
-    let l = take(l);
-    let (lls, lrs) = (size(&l.l), size(&l.r));
-    if lrs < times(RATIO, &lls) {
-        let right = inner(succ_sum(&rs, &lrs), k, v, l.r, r);
-        mk(cell, sz, l.k, l.v, l.l, right)
-    } else {
-        let lr = take(l.r);
-        let left = inner(succ_sum(&lls, &size(&lr.l)), l.k, l.v, l.l, lr.l);
-        let right = inner(succ_sum(&rs, &size(&lr.r)), k, v, lr.r, r);
-        mk(cell, sz, lr.k, lr.v, left, right)
+        (false, true) => {
+            let (_, _, _, ll, lr) = node(l);
+            (is_leaf(ll) && is_leaf(lr)).then(|| Nat::small(2))
+        }
+        (true, false) => Some(succ(node(r).0)),
+        (true, true) => Some(Nat::small(1)),
     }
 }
 
-/// `balanceR! k v l r`: rebalances after the right subtree grew by one or the left one shrank by one.
-fn balance_r(cell: &mut Option<Obj>, k: Obj, v: Obj, l: Obj, r: Obj) -> Obj {
-    if is_leaf(&l) {
-        if is_leaf(&r) {
-            return mk(cell, Nat::small(1), k, v, leaf(), leaf());
-        }
-        let (_, _, _, rl, rr) = node(&r);
-        return match (is_leaf(rl), is_leaf(rr)) {
-            (true, true) => mk(cell, Nat::small(2), k, v, leaf(), r),
-            (true, false) => {
-                let r = take(r);
-                mk(cell, Nat::small(3), r.k, r.v, singleton(k, v), r.r)
-            }
-            (false, true) => {
-                let r = take(r);
-                let rl = take(r.l);
-                let (left, right) = (singleton(k, v), singleton(r.k, r.v));
-                mk(cell, Nat::small(3), rl.k, rl.v, left, right)
-            }
-            (false, false) => {
-                let r = take(r);
-                let left = inner(succ(&size(&r.l)), k, v, leaf(), r.l);
-                mk(cell, succ(&r.size), r.k, r.v, left, r.r)
-            }
-        };
+/// `t`, a node that nobody else holds, becomes `balanceL! k v l r` of its key, value and subtrees: the left one grew by one,
+/// or the right one shrank by one. Its size isn't asked.
+#[inline]
+fn balance_l(t: &mut Obj) {
+    let (_, _, _, l, r) = node(t);
+    match stays(l, r) {
+        Some(size) => own(t).set(SIZE, size.into_obj()),
+        None => turn_l(t),
     }
+}
+
+/// `balanceR! k v l r`: the right subtree grew by one, or the left one shrank by one.
+#[inline]
+fn balance_r(t: &mut Obj) {
+    let (_, _, _, l, r) = node(t);
+    match stays(r, l) {
+        Some(size) => own(t).set(SIZE, size.into_obj()),
+        None => turn_r(t),
+    }
+}
+
+/// [`balance_l`] where another node becomes the root: the left subtree's, or that one's right child.
+#[inline(never)]
+fn turn_l(t: &mut Obj) {
+    let (mut l, r) = take(t);
     let ls = size(&l);
-    if is_leaf(&r) {
-        return mk(cell, succ(&ls), k, v, l, r);
-    }
-    let (rs, _, _, rl, rr) = node(&r);
-    let sz = succ_sum(&ls, rs);
-    if *rs <= times(DELTA, &ls) {
-        return mk(cell, sz, k, v, l, r);
-    }
-    if is_leaf(rl) {
-        return not_balanced("balanceR!", 277, 21);
-    }
-    if is_leaf(rr) {
-        return not_balanced("balanceR!", 276, 35);
-    }
-    let r = take(r);
-    let (rls, rrs) = (size(&r.l), size(&r.r));
-    if rls < times(RATIO, &rrs) {
-        let left = inner(succ_sum(&ls, &rls), k, v, l, r.l);
-        mk(cell, sz, r.k, r.v, left, r.r)
-    } else {
-        let rl = take(r.l);
-        let left = inner(succ_sum(&ls, &size(&rl.l)), k, v, l, rl.l);
-        let right = inner(succ_sum(&rrs, &size(&rl.r)), r.k, r.v, rl.r, r.r);
-        mk(cell, sz, rl.k, rl.v, left, right)
+    let (ll, mut lr) = take(&mut l);
+    match (is_leaf(&r), is_leaf(&ll), is_leaf(&lr)) {
+        (true, true, _) => {
+            give(&mut l, Nat::small(1), leaf(), leaf());
+            give(t, Nat::small(1), leaf(), leaf());
+            let right = std::mem::replace(t, lr);
+            give(t, Nat::small(3), l, right);
+        }
+        (true, false, true) => {
+            give(t, Nat::small(1), leaf(), leaf());
+            let right = std::mem::replace(t, l);
+            give(t, Nat::small(3), ll, right);
+        }
+        (true, false, false) => {
+            give(t, succ(&size(&lr)), lr, r);
+            let right = std::mem::replace(t, l);
+            give(t, succ(&ls), ll, right);
+        }
+        (false, true, _) => *t = not_balanced("balanceL!", 183, 21),
+        (false, false, true) => *t = not_balanced("balanceL!", 182, 35),
+        (false, false, false) => {
+            let (lls, lrs, rs) = (size(&ll), size(&lr), size(&r));
+            let root = succ_sum(&ls, &rs);
+            if against(&lrs, RATIO, &lls).is_lt() {
+                give(t, succ_sum(&rs, &lrs), lr, r);
+                let right = std::mem::replace(t, l);
+                give(t, root, ll, right);
+            } else {
+                let (lrl, lrr) = take(&mut lr);
+                give(&mut l, succ_sum(&lls, &size(&lrl)), ll, lrl);
+                give(t, succ_sum(&rs, &size(&lrr)), lrr, r);
+                let right = std::mem::replace(t, lr);
+                give(t, root, l, right);
+            }
+        }
     }
 }
 
-/// `alter! k f t` where `f` always gives a value: `v` is asked for it once, with the one that an equal key has, taken out
-/// of the tree. The key becomes `k`.
+/// [`balance_r`] where another node becomes the root: the right subtree's, or that one's left child.
+#[inline(never)]
+fn turn_r(t: &mut Obj) {
+    let (l, mut r) = take(t);
+    let rs = size(&r);
+    let (mut rl, rr) = take(&mut r);
+    match (is_leaf(&l), is_leaf(&rl), is_leaf(&rr)) {
+        (true, true, _) => {
+            give(t, Nat::small(1), leaf(), leaf());
+            let left = std::mem::replace(t, r);
+            give(t, Nat::small(3), left, rr);
+        }
+        (true, false, true) => {
+            give(&mut r, Nat::small(1), leaf(), leaf());
+            give(t, Nat::small(1), leaf(), leaf());
+            let left = std::mem::replace(t, rl);
+            give(t, Nat::small(3), left, r);
+        }
+        (true, false, false) => {
+            give(t, succ(&size(&rl)), l, rl);
+            let left = std::mem::replace(t, r);
+            give(t, succ(&rs), left, rr);
+        }
+        (false, true, _) => *t = not_balanced("balanceR!", 277, 21),
+        (false, false, true) => *t = not_balanced("balanceR!", 276, 35),
+        (false, false, false) => {
+            let (rls, rrs, ls) = (size(&rl), size(&rr), size(&l));
+            let root = succ_sum(&ls, &rs);
+            if against(&rls, RATIO, &rrs).is_lt() {
+                give(t, succ_sum(&ls, &rls), l, rl);
+                let left = std::mem::replace(t, r);
+                give(t, root, left, rr);
+            } else {
+                let (rll, rlr) = take(&mut rl);
+                give(&mut r, succ_sum(&rrs, &size(&rlr)), rlr, rr);
+                give(t, succ_sum(&ls, &size(&rll)), l, rll);
+                let left = std::mem::replace(t, rl);
+                give(t, root, left, r);
+            }
+        }
+    }
+}
+
+/// `insert! k v t`: `v` is asked for the value once, with the one that an equal key has, taken out of the tree. The key
+/// becomes `k`.
 fn insert_aux<K: Value>(
     cmp: &impl Fn(&K, &K) -> Ordering,
     k: Obj,
     v: impl FnOnce(Option<Obj>) -> Obj,
-    t: Obj,
-) -> Obj {
-    if is_leaf(&t) {
-        return singleton(k, v(None));
+    t: &mut Obj,
+) {
+    if is_leaf(t) {
+        *t = singleton(k, v(None));
+        return;
     }
-    let ord = cmp(K::cast_ref(&k), K::cast_ref(node(&t).1));
-    let mut t = take(t);
-    match ord {
+    match cmp(K::cast_ref(&k), K::cast_ref(node(t).1)) {
         Ordering::Less => {
-            let l = insert_aux(cmp, k, v, t.l);
-            balance_l(&mut t.cell, t.k, t.v, l, t.r)
+            insert_aux(cmp, k, v, own(t).field_mut(LEFT));
+            balance_l(t);
         }
         Ordering::Greater => {
-            let r = insert_aux(cmp, k, v, t.r);
-            balance_r(&mut t.cell, t.k, t.v, t.l, r)
+            insert_aux(cmp, k, v, own(t).field_mut(RIGHT));
+            balance_r(t);
         }
-        Ordering::Equal => mk(&mut t.cell, t.size, k, v(Some(t.v)), t.l, t.r),
+        Ordering::Equal => {
+            let mut n = own(t);
+            let old = n.take(VALUE);
+            n.set(VALUE, v(Some(old)));
+            n.set(KEY, k);
+        }
     }
 }
 
-/// `minView!`: the smallest binding of `l ++ ⟨k, v⟩ ++ r` and the tree without it.
-fn min_view(cell: &mut Option<Obj>, k: Obj, v: Obj, l: Obj, r: Obj) -> (Obj, Obj, Obj) {
-    if is_leaf(&l) {
-        return (k, v, r);
+/// `minView!`: the node with the smallest key of the inner node `t`, whose subtrees are to be given, and `t` without it.
+fn take_min(t: &mut Obj) -> Obj {
+    let l = own(t).field_mut(LEFT);
+    if is_leaf(l) {
+        let (_, r) = take(t);
+        return std::mem::replace(t, r);
     }
-    let mut l = take(l);
-    let (dk, dv, dt) = min_view(&mut l.cell, l.k, l.v, l.l, l.r);
-    (dk, dv, balance_r(cell, k, v, dt, r))
+    let min = take_min(l);
+    balance_r(t);
+    min
 }
 
-/// `maxView!`: the largest binding of `l ++ ⟨k, v⟩ ++ r` and the tree without it.
-fn max_view(cell: &mut Option<Obj>, k: Obj, v: Obj, l: Obj, r: Obj) -> (Obj, Obj, Obj) {
-    if is_leaf(&r) {
-        return (k, v, l);
+/// `maxView!`: the node with the largest key of the inner node `t`, whose subtrees are to be given, and `t` without it.
+fn take_max(t: &mut Obj) -> Obj {
+    let r = own(t).field_mut(RIGHT);
+    if is_leaf(r) {
+        let (l, _) = take(t);
+        return std::mem::replace(t, l);
     }
-    let mut r = take(r);
-    let (dk, dv, dt) = max_view(&mut r.cell, r.k, r.v, r.l, r.r);
-    (dk, dv, balance_l(cell, k, v, l, dt))
+    let max = take_max(r);
+    balance_l(t);
+    max
 }
 
 /// `glue!`: the tree `l ++ r`.
-fn glue(l: Obj, r: Obj) -> Obj {
+fn glue(mut l: Obj, mut r: Obj) -> Obj {
     if is_leaf(&l) {
         return r;
     }
     if is_leaf(&r) {
         return l;
     }
-    if size(&l) < size(&r) {
-        let mut r = take(r);
-        let (dk, dv, dt) = min_view(&mut r.cell, r.k, r.v, r.l, r.r);
-        balance_l(&mut None, dk, dv, l, dt)
+    if node(&l).0 < node(&r).0 {
+        let mut root = take_min(&mut r);
+        hang(&mut root, l, r);
+        balance_l(&mut root);
+        root
     } else {
-        let mut l = take(l);
-        let (dk, dv, dt) = max_view(&mut l.cell, l.k, l.v, l.l, l.r);
-        balance_r(&mut None, dk, dv, dt, r)
+        let mut root = take_max(&mut l);
+        hang(&mut root, l, r);
+        balance_r(&mut root);
+        root
     }
 }
 
-/// `insertMin! k v t`: the tree `⟨k, v⟩ ++ t` (`k` below every key of `t`).
-fn insert_min(k: Obj, v: Obj, t: Obj) -> Obj {
-    if is_leaf(&t) {
-        return singleton(k, v);
+/// `insertMin! k v t`: the tree `⟨k, v⟩ ++ t`, `n` a node with `k` (below every key of `t`) and `v`.
+fn insert_min(mut n: Obj, t: &mut Obj) {
+    if is_leaf(t) {
+        give(&mut n, Nat::small(1), leaf(), leaf());
+        *t = n;
+        return;
     }
-    let mut t = take(t);
-    let l = insert_min(k, v, t.l);
-    balance_l(&mut t.cell, t.k, t.v, l, t.r)
+    insert_min(n, own(t).field_mut(LEFT));
+    balance_l(t);
 }
 
-/// `insertMax! k v t`: the tree `t ++ ⟨k, v⟩` (`k` above every key of `t`).
-fn insert_max(k: Obj, v: Obj, t: Obj) -> Obj {
-    if is_leaf(&t) {
-        return singleton(k, v);
+/// `insertMax! k v t`: the tree `t ++ ⟨k, v⟩`, `n` a node with `k` (above every key of `t`) and `v`.
+fn insert_max(mut n: Obj, t: &mut Obj) {
+    if is_leaf(t) {
+        give(&mut n, Nat::small(1), leaf(), leaf());
+        *t = n;
+        return;
     }
-    let mut t = take(t);
-    let r = insert_max(k, v, t.r);
-    balance_r(&mut t.cell, t.k, t.v, t.l, r)
+    insert_max(n, own(t).field_mut(RIGHT));
+    balance_r(t);
 }
 
-/// `link! k v l r` (Operations.lean): the tree `l ++ ⟨k, v⟩ ++ r` (the keys of `l` below `k`,
+/// `link! k v l r` (Operations.lean): the tree `l ++ ⟨k, v⟩ ++ r`, `n` a node with `k` and `v` (the keys of `l` below `k`,
 /// those of `r` above it), linked into the larger side's spine when the sizes are too far apart.
-fn link(k: Obj, v: Obj, l: Obj, r: Obj) -> Obj {
+fn link(mut n: Obj, mut l: Obj, mut r: Obj) -> Obj {
     if is_leaf(&l) {
-        return insert_min(k, v, r);
+        insert_min(n, &mut r);
+        return r;
     }
     if is_leaf(&r) {
-        return insert_max(k, v, l);
+        insert_max(n, &mut l);
+        return l;
     }
     let (szl, szr) = (size(&l), size(&r));
-    if times(DELTA, &szl) < szr {
-        let mut r = take(r);
-        let rl = link(k, v, l, r.l);
-        balance_l(&mut r.cell, r.k, r.v, rl, r.r)
-    } else if times(DELTA, &szr) < szl {
-        let mut l = take(l);
-        let lr = link(k, v, l.r, r);
-        balance_r(&mut l.cell, l.k, l.v, l.l, lr)
+    if against(&szr, DELTA, &szl).is_gt() {
+        let rl = own(&mut r).take(LEFT);
+        own(&mut r).set(LEFT, link(n, l, rl));
+        balance_l(&mut r);
+        r
+    } else if against(&szl, DELTA, &szr).is_gt() {
+        let lr = own(&mut l).take(RIGHT);
+        own(&mut l).set(RIGHT, link(n, lr, r));
+        balance_r(&mut l);
+        l
     } else {
-        inner(succ_sum(&szl, &szr), k, v, l, r)
+        give(&mut n, succ_sum(&szl, &szr), l, r);
+        n
     }
 }
 
 /// `link2! l r` (Operations.lean): the tree `l ++ r` (the keys of `l` below those of `r`).
-fn link2(l: Obj, r: Obj) -> Obj {
+fn link2(mut l: Obj, mut r: Obj) -> Obj {
     if is_leaf(&l) {
         return r;
     }
@@ -351,14 +405,16 @@ fn link2(l: Obj, r: Obj) -> Obj {
         return l;
     }
     let (szl, szr) = (size(&l), size(&r));
-    if times(DELTA, &szl) < szr {
-        let mut r = take(r);
-        let rl = link2(l, r.l);
-        balance_l(&mut r.cell, r.k, r.v, rl, r.r)
-    } else if times(DELTA, &szr) < szl {
-        let mut l = take(l);
-        let lr = link2(l.r, r);
-        balance_r(&mut l.cell, l.k, l.v, l.l, lr)
+    if against(&szr, DELTA, &szl).is_gt() {
+        let rl = own(&mut r).take(LEFT);
+        own(&mut r).set(LEFT, link2(l, rl));
+        balance_l(&mut r);
+        r
+    } else if against(&szl, DELTA, &szr).is_gt() {
+        let lr = own(&mut l).take(RIGHT);
+        own(&mut l).set(RIGHT, link2(lr, r));
+        balance_r(&mut l);
+        l
     } else {
         glue(l, r)
     }
@@ -367,39 +423,40 @@ fn link2(l: Obj, r: Obj) -> Obj {
 /// `Impl.filter f t` (Operations.lean): the bindings `keep` holds for, `keep` asked of a node
 /// before its subtrees are filtered, the node then linked between them (`link`) or dropped
 /// (`link2`).
-fn filter_aux(keep: &mut impl FnMut(&Obj, &Obj) -> bool, t: Obj) -> Obj {
+fn filter_aux(keep: &mut impl FnMut(&Obj, &Obj) -> bool, mut t: Obj) -> Obj {
     if is_leaf(&t) {
         return t;
     }
     let (_, k, v, _, _) = node(&t);
     let keep_node = keep(k, v);
-    let t = take(t);
-    let l = filter_aux(keep, t.l);
-    let r = filter_aux(keep, t.r);
+    let (l, r) = take(&mut t);
+    let l = filter_aux(keep, l);
+    let r = filter_aux(keep, r);
     if keep_node {
-        link(t.k, t.v, l, r)
+        link(t, l, r)
     } else {
         link2(l, r)
     }
 }
 
 /// `erase! k t`.
-fn erase_aux<K: Value>(cmp: &impl Fn(&K, &K) -> Ordering, k: &K, t: Obj) -> Obj {
-    if is_leaf(&t) {
-        return t;
+fn erase_aux<K: Value>(cmp: &impl Fn(&K, &K) -> Ordering, k: &K, t: &mut Obj) {
+    if is_leaf(t) {
+        return;
     }
-    let ord = cmp(k, K::cast_ref(node(&t).1));
-    let mut t = take(t);
-    match ord {
+    match cmp(k, K::cast_ref(node(t).1)) {
         Ordering::Less => {
-            let l = erase_aux(cmp, k, t.l);
-            balance_r(&mut t.cell, t.k, t.v, l, t.r)
+            erase_aux(cmp, k, own(t).field_mut(LEFT));
+            balance_r(t);
         }
         Ordering::Greater => {
-            let r = erase_aux(cmp, k, t.r);
-            balance_l(&mut t.cell, t.k, t.v, t.l, r)
+            erase_aux(cmp, k, own(t).field_mut(RIGHT));
+            balance_l(t);
         }
-        Ordering::Equal => glue(t.l, t.r),
+        Ordering::Equal => {
+            let (l, r) = take(t);
+            *t = glue(l, r);
+        }
     }
 }
 
@@ -474,12 +531,19 @@ pub(crate) fn size_obj(t: &Obj) -> usize {
     size(t).to_small().expect("a map's size fits a scalar")
 }
 
-pub(crate) fn insert_obj<K: Value>(cmp: &impl Fn(&K, &K) -> Ordering, t: Obj, k: K, v: Obj) -> Obj {
-    insert_aux(cmp, k.into_obj(), |_| v, t)
+pub(crate) fn insert_obj<K: Value>(
+    cmp: &impl Fn(&K, &K) -> Ordering,
+    mut t: Obj,
+    k: K,
+    v: Obj,
+) -> Obj {
+    insert_aux(cmp, k.into_obj(), |_| v, &mut t);
+    t
 }
 
-pub(crate) fn erase_obj<K: Value>(cmp: &impl Fn(&K, &K) -> Ordering, t: Obj, k: &K) -> Obj {
-    erase_aux(cmp, k, t)
+pub(crate) fn erase_obj<K: Value>(cmp: &impl Fn(&K, &K) -> Ordering, mut t: Obj, k: &K) -> Obj {
+    erase_aux(cmp, k, &mut t);
+    t
 }
 
 /// `Std.TreeMap K V cmp` operations; `cmp` is the map's order (`Name.quickCmp` for `NameMap`:
@@ -541,7 +605,9 @@ impl<K: Value, V: Value> TreeMapExt<K, V> for TreeMap<K, V> {
         v: impl FnOnce(Option<V>) -> V,
     ) -> Self {
         let v = |old: Option<Obj>| v(old.map(V::from_obj)).into_obj();
-        Self::from_obj(insert_aux(&cmp, k.into_obj(), v, self.into_obj()))
+        let mut t = self.into_obj();
+        insert_aux(&cmp, k.into_obj(), v, &mut t);
+        Self::from_obj(t)
     }
     fn erase(self, cmp: impl Fn(&K, &K) -> Ordering, k: &K) -> Self {
         Self::from_obj(erase_obj(&cmp, self.into_obj(), k))

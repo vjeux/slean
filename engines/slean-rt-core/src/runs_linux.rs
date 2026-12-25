@@ -507,7 +507,7 @@ pub fn set_up(before: fn()) {
     // SAFETY: once ([`BEFORE`] is set once), before the thread and the handlers that use it.
     unsafe {
         if libc::sem_init((&raw mut WAKE).cast(), 0, 0) != 0
-            || std::thread::Builder::new()
+            || slean_base::thread::Builder::new()
                 .name("crashed".into())
                 .spawn(end)
                 .is_err()

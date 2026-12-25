@@ -22,7 +22,8 @@ use slean_base::name;
 use slean_kernel::walk::Seen;
 use slean_term::decl::{ConstantInfo, ReducibilityHints};
 use slean_term::{
-    BinderInfo, ExprId, ExprView, LevelId, NameId, NatValue, Shape, Terms as _, TermsMut as _,
+    BinderInfo, ExprId, ExprView, LevelId, NameId, NatValue, Natural, Shape, Terms as _,
+    TermsMut as _,
 };
 
 /// Meta's `LBool`.
@@ -791,7 +792,7 @@ fn is_def_eq_eta_struct<C: ArenaCtx>(chk: &mut Checker<'_, C>, a: ExprId, b: Exp
         });
         Ok(false)
     };
-    if (cv.num_params + cv.num_fields) as usize != bargs.len() {
+    if cv.arity() != bargs.len() {
         return fails(chk, "failed, insufficient number of arguments at");
     }
     if !chk.is_non_rec_structure(cv.induct) {
@@ -815,7 +816,7 @@ fn is_def_eq_eta_struct<C: ArenaCtx>(chk: &mut Checker<'_, C>, a: ExprId, b: Exp
             trace::line(chk, Class::EtaStruct, || {
                 let [a, b, proj, arg] = [a, b, proj, bargs[i]].map(Piece::Term);
                 let is = || Piece::Text(" =?= ");
-                let field = Piece::Number(j);
+                let field = Piece::Number(j.into());
                 [
                     a,
                     is(),
@@ -832,7 +833,7 @@ fn is_def_eq_eta_struct<C: ArenaCtx>(chk: &mut Checker<'_, C>, a: ExprId, b: Exp
                 trace::line(chk, Class::EtaStruct, || {
                     [
                         Piece::Text("failed, unexpected arg #"),
-                        Piece::Number(i),
+                        Piece::Number(i.into()),
                         Piece::Text(", projection"),
                         Piece::Indented(proj),
                         Piece::Text("\nis not defeq to"),
@@ -1088,10 +1089,7 @@ pub fn get_stuck_mvar<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Opt
                             if rv.k {
                                 return Ok(None);
                             }
-                            let major =
-                                (rv.num_params + rv.num_motives + rv.num_minors + rv.num_indices)
-                                    as usize;
-                            match args.get(major) {
+                            match args.get(rv.major_idx()) {
                                 Some(&m) => {
                                     let w = chk.whnf(m)?;
                                     get_stuck_mvar(chk, w)
@@ -1123,7 +1121,7 @@ pub fn get_stuck_mvar<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Opt
                                 if let Some((num_params, from_class)) =
                                     C::aux_parent_projection_info(chk, c)
                                     && from_class
-                                    && let Some(&major) = args.get(num_params as usize)
+                                    && let Some(&major) = args.get(num_params)
                                 {
                                     let w = chk.whnf(major)?;
                                     return get_stuck_mvar(chk, w);
@@ -1133,7 +1131,7 @@ pub fn get_stuck_mvar<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Opt
                             if !pi.from_class {
                                 return Ok(None);
                             }
-                            if let Some(&major) = args.get(pi.num_params as usize) {
+                            if let Some(&major) = args.get(pi.num_params) {
                                 let w = chk.whnf(major)?;
                                 if let Some(m) = get_stuck_mvar(chk, w)? {
                                     return Ok(Some(m));
@@ -1331,10 +1329,13 @@ fn try_hint<C: ArenaCtx>(chk: &mut Checker<'_, C>, c: NameId, t: ExprId, s: Expr
     while let ExprView::Lam(_, d, b, bi) = chk.st.expr_view(body) {
         let d = chk.instantiate_rev(d, &xs);
         let lctx = chk.ctx.mctx().current_lctx();
-        let m =
-            chk.ctx
-                .mctx_mut()
-                .mk_fresh_expr_mvar_in(&mut chk.st, d, MVarKind::Natural, lctx, 0);
+        let m = chk.ctx.mctx_mut().mk_fresh_expr_mvar_in(
+            &mut chk.st,
+            d,
+            MVarKind::Natural,
+            lctx,
+            Natural::ZERO,
+        );
         xs.push(m);
         bis.push(bi);
         body = b;

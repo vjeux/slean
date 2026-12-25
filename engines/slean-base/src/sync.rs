@@ -15,6 +15,7 @@
 //! And [`scope`], std's `thread::scope`, notes which part of a thread's stack others may read: a
 //! thread that stopped for good gives the memory of the rest back.
 
+use crate::thread::Scope;
 use std::cell::Cell;
 use std::ops::{Deref, DerefMut};
 use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
@@ -71,7 +72,7 @@ thread_local! {
 }
 
 /// The calling thread waits for something another thread holds or is making, until this is dropped.
-struct Waiting {
+pub(crate) struct Waiting {
     slot: Option<usize>,
     before: u64,
 }
@@ -79,7 +80,7 @@ struct Waiting {
 /// Notes that the calling thread waits from now on for something another thread holds or is
 /// making, until the result is dropped.
 #[cold]
-fn waiting() -> Waiting {
+pub(crate) fn waiting() -> Waiting {
     // (a thread that waits while its thread-locals go away notes nothing)
     let slot = SLOT.try_with(Slot::get).ok().flatten();
     let before = slot.map_or(0, |i| {
@@ -644,12 +645,12 @@ thread_local! {
 #[inline(never)]
 pub fn scope<'env, F, T>(f: F) -> T
 where
-    F: for<'scope> FnOnce(&'scope std::thread::Scope<'scope, 'env>) -> T,
+    F: for<'scope> FnOnce(Scope<'scope, 'env>) -> T,
 {
     std::thread::scope(|s| {
         let here = 0u8;
         let _outer = Outer(SCOPE_AT.replace((&raw const here).addr()));
-        f(s)
+        f(Scope::of(s))
     })
 }
 
@@ -705,15 +706,15 @@ mod tests {
         let (g, r) = (m.lock().unwrap(), rw.write().unwrap());
         assert_eq!(waits(), 0, "a free lock");
         let t = [
-            std::thread::spawn({
+            crate::thread::spawn({
                 let m = m.clone();
                 move || *m.lock().unwrap() += 1
             }),
-            std::thread::spawn({
+            crate::thread::spawn({
                 let rw = rw.clone();
                 move || assert_eq!(*rw.read().unwrap(), 0)
             }),
-            std::thread::spawn({
+            crate::thread::spawn({
                 let rw = rw.clone();
                 move || assert_eq!(*rw.write().unwrap(), 0)
             }),
@@ -744,7 +745,7 @@ mod tests {
         let threads: Vec<_> = (0..2)
             .map(|_| {
                 let (once, call, init) = (once.clone(), call.clone(), init.clone());
-                std::thread::spawn(move || {
+                crate::thread::spawn(move || {
                     call.call_once(|| assert_eq!(init(), 7));
                     assert_eq!(*once.get_or_init(init), 7);
                 })
@@ -793,7 +794,7 @@ mod tests {
 
         // a spin loop says how long it lasts, and no more once it is over
         let go = Arc::new(AtomicBool::new(false));
-        let t = std::thread::spawn({
+        let t = crate::thread::spawn({
             let go = go.clone();
             move || {
                 let mut spinning = Spinning::new();

@@ -203,8 +203,11 @@ fn up_to(plan: &[String], (line, k): (usize, usize)) -> Vec<String> {
     upto.map(|(i, l)| asked(i, l)).collect()
 }
 
-/// The answers that a process printed, each by the number of its line and its place there.
+/// The answers that a process printed, each by the number of its line and its place there; and [`THROUGH`], where it came to its end.
 type Answers = BTreeMap<String, String>;
+
+/// The last line of `answers.lean`: all that it had to say is printed.
+const THROUGH: &str = "through";
 
 fn answers(printed: &str) -> Answers {
     let mut all = Answers::new();
@@ -215,6 +218,9 @@ fn answers(printed: &str) -> Answers {
                 let answer = all.entry(of.clone()).or_default();
                 *answer += line;
                 *answer += "\n";
+            }
+            false if line == THROUGH => {
+                all.insert(line.to_owned(), String::new());
             }
             false => of = line.to_owned(),
         }
@@ -406,7 +412,9 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
         stock: absolute(stock_dir(args.value("stock"))?)?,
         dir: repo_root().join("target/import-plans"),
     };
-    let jobs = jobs(&args);
+    // (stock Lean, asked question after question by one process, comes to 7 GiB on average and 15 at most, slean to 1.3; a process with
+    // one question holds 500 MiB)
+    let jobs = jobs(&args, 3 * slean_oracle::room::GIB);
     remove_tree(&check.dir)?;
     std::fs::create_dir_all(&check.dir).map_err(|e| format!("{}: {e}", check.dir.display()))?;
     let program = check.dir.join("answers.lean");
@@ -442,7 +450,7 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
     });
     let ran = ran.into_iter().collect::<Result<Vec<Run>, _>>()?;
 
-    let (mut asked, mut unanswered, mut bad) = (0, 0, Vec::new());
+    let (mut asked, mut unanswered, mut bad) = (0, Vec::new(), Vec::new());
     for (p, (i, _)) in plans.iter().enumerate() {
         let of_plan = || all.iter().zip(&ran).filter(move |((q, ..), _)| *q == p);
         let mut alone = Answers::new();
@@ -450,11 +458,11 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
             let Some((line, k)) = question else { continue };
             asked += 1;
             // (it's the only one there, so the first of its line)
-            match run.answers.get(&format!("{line}.0")) {
-                Some(answer) if run.exit == Exit::Code(0) => {
+            match answered(run, &format!("{line}.0")) {
+                Some(answer) => {
                     alone.insert(format!("{line}.{k}"), answer.clone());
                 }
-                _ => unanswered += 1,
+                None => unanswered.push(format!("plan {i}, {line}.{k}: {}", run.exit)),
             }
         }
         let wholes: Vec<_> = of_plan().filter(|((.., q), _)| q.is_none()).collect();
@@ -488,10 +496,11 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
         .map(|(n, s)| (s, n))
         .collect();
     println!(
-        "import-plans, seed {seed}: {} plans with {asked} imports, each {} ways; {} answers aren't stock Lean's; stock Lean itself had none for {unanswered}; whole environments taken again: {}",
+        "import-plans, seed {seed}: {} plans with {asked} imports, each {} ways; {} answers aren't stock Lean's; stock Lean itself had none for {}; whole environments taken again: {}",
         plans.len(),
         SIDES.len(),
         bad.len(),
+        unanswered.len(),
         took.iter()
             .map(|(s, n)| format!("{n} {s}"))
             .collect::<Vec<_>>()
@@ -503,7 +512,8 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
             format!("no import took the shortcut `{s}`: the plans don't come there any more")
         }));
     }
-    match bad.is_empty() && unanswered * 10 < asked {
+    bad.extend(too_few_answers(asked, &unanswered));
+    match bad.is_empty() {
         true => Ok(()),
         false => {
             bad.truncate(40);
@@ -516,9 +526,63 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
     }
 }
 
+/// Stock Lean's answer to `question`, of a process that said all that it had to say. How that ended doesn't matter: stock Lean itself
+/// crashes after about one of 20, as it frees an environment whose modules' initializers ran, and uses it again at its end. (slean's
+/// processes have to end well, each: [`run_cmd`] asks for that beside their answers.)
+fn answered<'a>(run: &'a Run, question: &str) -> Option<&'a String> {
+    let through = run.answers.contains_key(THROUGH);
+    run.answers.get(question).filter(|_| through)
+}
+
+/// What's wrong where stock Lean ended without an answer to more than one of a hundred of the imports `asked` for: nothing is compared there.
+/// (That a module's file is gone, or that two modules have one name, is an answer. On a machine without room for it stock Lean is killed.)
+fn too_few_answers(asked: usize, unanswered: &[String]) -> Option<String> {
+    (asked == 0 || unanswered.len() * 100 > asked).then(|| {
+        let first = unanswered.iter().take(3).cloned().collect::<Vec<_>>();
+        format!(
+            "stock Lean ended without an answer to {} of the {asked} imports, which nothing is compared with: {}",
+            unanswered.len(),
+            first.join("; ")
+        )
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// spec 044 FR22: an answer counts where the process said all, whatever became of it afterwards, and one that was cut short doesn't.
+    #[test]
+    fn an_answer_counts_where_it_is_whole() {
+        let run = |printed: &str, exit| Run {
+            exit,
+            answers: answers(printed),
+            took: [0, 0],
+        };
+        let whole = "7.0\n  3 modules\n  a runs: 11\nthrough\n";
+        let said = "  3 modules\n  a runs: 11\n".to_owned();
+        for exit in [Exit::Code(0), Exit::Signal(11)] {
+            assert_eq!(answered(&run(whole, exit), "7.0"), Some(&said));
+        }
+        for cut in ["", "7.0\n  3 modules\n", "7.0\n  3 modules\n  a runs: 11\n"] {
+            assert_eq!(answered(&run(cut, Exit::Signal(11)), "7.0"), None);
+        }
+    }
+
+    /// spec 044 FR22: where stock Lean itself ends without an answer more than now and then, that's what is said, and how it ended.
+    #[test]
+    fn imports_that_stock_lean_has_no_answer_to_are_named() {
+        let ended: Vec<String> = (0..11)
+            .map(|k| format!("plan 3, {k}.0: killed by signal 9"))
+            .collect();
+        assert_eq!(too_few_answers(1000, &ended[..10]), None);
+        let said = too_few_answers(1000, &ended).unwrap();
+        assert!(
+            said.contains("11 of the 1000") && said.contains("plan 3, 0.0: killed by signal 9"),
+            "{said}"
+        );
+        assert!(too_few_answers(0, &[]).is_some());
+    }
 
     /// spec 044 FR22: a seed's plan is the same each time and another seed's is another; the plans have every kind of step in them,
     /// and each question is asked alone where the plan comes to it.

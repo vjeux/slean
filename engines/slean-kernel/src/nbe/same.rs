@@ -75,9 +75,19 @@ const PI: u32 = 10;
 const LET: u32 = 11;
 const DATA: u32 = 12;
 
-/// Terms of a closure read past which what they hash to is kept: a term's parts are shared, and reading
-/// them again at each use takes a time exponential in its depth.
+/// How many terms of a closure are read before what they hash to is kept, and how many places are compared before those found equal
+/// are: a term's parts are shared, and reading them again at each use takes a time exponential in its depth.
 const KEPT_FROM: u64 = 64;
+
+/// [`KEPT_FROM`]; none in some tests, whose terms are small.
+#[inline(always)]
+fn kept_from() -> u64 {
+    #[cfg(test)]
+    if tests::KEPT_AT_ONCE.with(|k| k.get()) {
+        return 0;
+    }
+    KEPT_FROM
+}
 
 /// The hash of a term of the kind `tag` from its parts': 32 bits, and above them the term's height, one
 /// more than its higher part's. Two terms of one hash are then as high, and the parts of each lower than
@@ -376,7 +386,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         }
         stat!(self.key_terms);
         w.steps += 1;
-        let kept = w.steps > KEPT_FROM;
+        let kept = w.steps > kept_from();
         if kept && let Some(&h) = w.done.get(&(e.0, d)) {
             return Ok(h);
         }
@@ -513,10 +523,6 @@ struct Side {
     closures: Vec<(EnvId, Sub)>,
 }
 
-/// Comparisons past which the pairs of places found equal are kept: a term's parts are shared, and
-/// comparing them again at each use takes a time exponential in its depth.
-const SEEN_FROM: u64 = 64;
-
 /// The pairs of places compared so far, and those found equal, with what else around them their terms
 /// depend on ([`Vk::places`]).
 #[derive(Default)]
@@ -594,7 +600,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         seen: &mut Seen,
     ) -> R<bool> {
         seen.steps += 1;
-        let keep = seen.steps > SEEN_FROM;
+        let keep = seen.steps > kept_from();
         let places = self.places(x, a, y, b, depth);
         if keep && seen.equal.contains(&places) {
             return Ok(true);
@@ -696,6 +702,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
             } else {
                 return Ok(x);
             };
+            // (one binder binds it: the checker makes a variable for each binder that it goes under, and binds it once)
             if self.tag(v) == Tag::FVar
                 && let Some(&(_, outside, _)) = s.b.vars.iter().rev().find(|&&(x, ..)| x == v)
             {
@@ -818,9 +825,12 @@ mod tests {
     thread_local! {
         /// Whether every term has the same 32 bits of hash, under its height.
         pub(super) static ONE_HASH: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+        /// Whether what is found of a term's parts is kept from the first one on ([`kept_from`]).
+        pub(super) static KEPT_AT_ONCE: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
     }
 
-    /// Runs `f` on the terms of `make` twice: with their hashes, then with one hash for all of a height.
+    /// Runs `f` on the terms of `make` four times: with their hashes and with one hash for all of a height, and with what is found of a
+    /// term's parts kept from the 65th on and from the first.
     fn with<T>(make: impl Fn(&mut slean_term::Builder<'_>) -> T, f: impl Fn(&mut Vk<'_>, T)) {
         with_store(make, f);
     }
@@ -830,7 +840,7 @@ mod tests {
         make: impl Fn(&mut slean_term::Builder<'_>) -> T,
         f: impl Fn(&mut Vk<'_, OWN>, T),
     ) {
-        for one in [false, true] {
+        for (one, at_once) in [(false, false), (true, false), (false, true), (true, true)] {
             let store = Store::new();
             let terms = {
                 let mut b = store.builder();
@@ -838,9 +848,13 @@ mod tests {
             };
             let store = store.freeze();
             let env = crate::build_env(&store, &[]).expect("an empty environment");
-            ONE_HASH.with(|h| h.set(one));
+            let set = |one, at_once| {
+                ONE_HASH.with(|h| h.set(one));
+                KEPT_AT_ONCE.with(|k| k.set(at_once));
+            };
+            set(one, at_once);
             f(&mut Vk::new(&store, &env), terms);
-            ONE_HASH.with(|h| h.set(false));
+            set(false, false);
         }
     }
 
@@ -1175,7 +1189,9 @@ mod tests {
                         }
                         bodies.push((e, b.mk_pi(NameId::ANONYMOUS, prop, e, d)));
                     }
-                    bodies.sort_unstable();
+                    bodies.sort_unstable_by_key(|&(a, b): &(ExprId, ExprId)| {
+                        (a.any_order(), b.any_order())
+                    });
                     bodies.dedup();
                     (lam, bodies)
                 },
@@ -1323,10 +1339,17 @@ mod tests {
         u: NameId,
         levels: Vec<LevelsId>,
         leaves: Vec<ExprId>,
-        open: Vec<ExprId>,
+        /// Each with one that differs from it in one place.
+        open: Vec<[ExprId; 2]>,
+        /// Two that differ in one thing, for each thing there is.
+        pairs: Vec<[ExprId; 2]>,
         lam: ExprId,
         dependent: ExprId,
         data: [MDataId; 2],
+        /// In which order the binders of two variables come at each place that has them, a bit for each place.
+        orders: std::cell::Cell<u64>,
+        /// Terms `e` with one variable around them, each with `∀ x : Prop, c (∀ y : Prop, e y) (e x)`.
+        twice: Vec<(ExprId, ExprId)>,
     }
 
     /// Two that aren't one to Lean.
@@ -1391,6 +1414,72 @@ mod tests {
         }
     }
 
+    /// `e` with one place in it made another one.
+    fn with_one_other(b: &mut slean_term::Builder<'_>, r: &mut Random, e: ExprId) -> ExprId {
+        let at = r.below(4u32);
+        let mut other = |b: &mut _, e| with_one_other(b, r, e);
+        match b.expr_view(e) {
+            ExprView::BVar(i) => b.mk_bvar(if i == 0 { 1 } else { i - 1 }),
+            ExprView::Sort(l) => {
+                let l = b.mk_succ(l);
+                b.mk_sort(l)
+            }
+            ExprView::Const(c, _) => b.mk_const(c, LevelsId::EMPTY),
+            ExprView::App(f, a) => match at {
+                0 | 1 => {
+                    let f = other(b, f);
+                    b.mk_app(f, a)
+                }
+                2 => {
+                    let a = other(b, a);
+                    b.mk_app(f, a)
+                }
+                _ => b.mk_app(a, f),
+            },
+            ExprView::Lam(n, t, x, i) | ExprView::Pi(n, t, x, i) => {
+                let is_lam = matches!(b.expr_view(e), ExprView::Lam(..));
+                let (t, x) = match at {
+                    0 => (other(b, t), x),
+                    1 | 2 => (t, other(b, x)),
+                    _ => (t, x),
+                };
+                match is_lam == (at < 3) {
+                    true => b.mk_lam(n, t, x, i),
+                    false => b.mk_pi(n, t, x, i),
+                }
+            }
+            ExprView::Let(n, t, v, x, dependent) => match at {
+                0 => {
+                    let t = other(b, t);
+                    b.mk_let(n, t, v, x, dependent)
+                }
+                1 => {
+                    let v = other(b, v);
+                    b.mk_let(n, t, v, x, dependent)
+                }
+                2 => {
+                    let x = other(b, x);
+                    b.mk_let(n, t, v, x, dependent)
+                }
+                _ => b.mk_let(n, t, v, x, !dependent),
+            },
+            ExprView::Proj(s, i, x) if at == 0 => b.mk_proj(s, i ^ 1, x),
+            ExprView::Proj(s, i, x) => {
+                let x = other(b, x);
+                b.mk_proj(s, i, x)
+            }
+            ExprView::MData(m, x) if at == 0 => {
+                let of = metadata(b);
+                b.mk_mdata(of[usize::from(m == of[0])], x)
+            }
+            ExprView::MData(m, x) => {
+                let x = other(b, x);
+                b.mk_mdata(m, x)
+            }
+            _ => unreachable!("random_term makes no other"),
+        }
+    }
+
     /// A value made at random, in the ways the checker makes them, that may name the variables `scope`.
     fn random_value(
         w: &mut Vk<'_, true>,
@@ -1407,7 +1496,7 @@ mod tests {
             };
         }
         let size = size - 1;
-        match r.below(9u32) {
+        match r.below(11u32) {
             0..=2 => {
                 let mut around = [V::NONE; ENV];
                 for v in &mut around {
@@ -1418,7 +1507,13 @@ mod tests {
                     Some(&of) => w.mk_sub(NameId::ANONYMOUS, &[p.u], of)?,
                     None => Sub::ID,
                 };
-                w.eval(p.open[r.below(p.open.len())], env, sub)
+                let [e, other] = p.open[r.below(p.open.len())];
+                let v = w.eval(e, env, sub)?;
+                if r.below(4u32) > 0 {
+                    return Ok(v);
+                }
+                let other = w.eval(other, env, sub)?;
+                Ok(w.mk_app(v, other))
             }
             3 | 4 => {
                 let f = random_value(w, p, r, size, scope)?;
@@ -1444,6 +1539,30 @@ mod tests {
                 });
                 w.bind_pi(&[(p.lam, x, d)], t?)
             }
+            // A body under the binders of two variables, several times, each time in an order of its own: the same parts, whose
+            // variables are bound by other binders.
+            8 | 9 => {
+                let d = random_value(w, p, r, size, scope)?;
+                let body = w.with_local(d, V::NONE, |w, x| {
+                    w.with_local(d, V::NONE, |w, y| {
+                        scope.extend([x, y]);
+                        let t = random_value(w, p, r, size, scope);
+                        scope.truncate(scope.len() - 2);
+                        t.map(|t| (x, y, t))
+                    })
+                });
+                let (x, y, t) = body?;
+                let mut all = w.eval(p.leaves[2], EnvId::EMPTY, Sub::ID)?;
+                for _ in 0..3 {
+                    let orders = p.orders.get();
+                    p.orders.set(orders >> 1);
+                    let (outer, inner) = if orders & 1 == 0 { (x, y) } else { (y, x) };
+                    let bound = w.bind_pi(&[(p.lam, inner, d)], t)?;
+                    let bound = w.bind_pi(&[(p.lam, outer, d)], bound)?;
+                    all = w.mk_app(all, bound);
+                }
+                Ok(all)
+            }
             // The type of a `let`.
             _ => {
                 let (d, v) = (
@@ -1461,6 +1580,328 @@ mod tests {
         }
     }
 
+    /// What the values of the case `case` are made of: a fourth of the terms are up to `large` high, the others up to four.
+    fn parts(b: &mut slean_term::Builder<'_>, case: u64, large: u32) -> Parts {
+        let r = &mut Random::of_case(87, case);
+        let n = NameId::ANONYMOUS;
+        let [f, c] = ["f", "c"].map(|s| b.mk_name_str(n, s));
+        let prop = b.mk_sort(LevelId::ZERO);
+        let u = b.mk_name_str(n, "u");
+        let of = [b.mk_param(u), LevelId::ZERO, b.mk_succ(LevelId::ZERO)];
+        let levels = of.map(|l| b.intern_levels(&[l]));
+        let big = |k: u64| Natural::from_limbs(vec![k, 1]);
+        let (c0, x, y) = (b.mk_const(c, levels[1]), b.mk_bvar(0), b.mk_bvar(1));
+        let of_x = [
+            b.mk_app(c0, x),
+            b.mk_app(x, x),
+            b.mk_pi(n, prop, y, BinderInfo::Default),
+            b.mk_lam(n, x, y, BinderInfo::Default),
+        ];
+        let twice = of_x.map(|e| {
+            let inner = b.mk_pi(n, prop, e, BinderInfo::Default);
+            let both = b.mk_app(c0, inner);
+            let both = b.mk_app(both, e);
+            (e, b.mk_pi(n, prop, both, BinderInfo::Default))
+        });
+        let open: Vec<[ExprId; 2]> = (0..8)
+            .map(|k| {
+                let e = random_term(b, r, if k < 6 { 4 } else { large }, 0);
+                [e, with_one_other(b, r, e)]
+            })
+            .collect();
+        let ([s, t], [x, y], d) = ([f, c], [open[0][0], open[1][0]], BinderInfo::Default);
+        let (data, text) = (metadata(b), ["a", "b"].map(|s| b.mk_str_lit(s)));
+        let pairs = [
+            [0, 1].map(|i| b.mk_proj(s, i, x)),
+            [s, t].map(|s| b.mk_proj(s, 0, x)),
+            data.map(|m| b.mk_mdata(m, x)),
+            [b.mk_lam(n, x, y, d), b.mk_pi(n, x, y, d)],
+            [false, true].map(|dependent| b.mk_let(n, x, y, x, dependent)),
+            [s, t].map(|c| b.mk_const(c, levels[0])),
+            [0, 1].map(|i| b.mk_const(c, levels[i])),
+            [of[0], of[2]].map(|l| b.mk_sort(l)),
+            [b.mk_app(x, y), b.mk_app(y, x)],
+            [7, 8].map(|k| b.mk_nat_small(k)),
+            [1, 2].map(|k| b.mk_nat_lit(&big(k))),
+            text,
+        ];
+        // (under a binder: elsewhere an application's key is that of its parts' keys, and nothing is compared)
+        let mut under = |e| {
+            let e = b.mk_app(c0, e);
+            b.mk_pi(n, prop, e, d)
+        };
+        let pairs = pairs.map(|pair| pair.map(&mut under));
+        Parts {
+            u,
+            levels: levels.to_vec(),
+            leaves: vec![
+                prop,
+                b.mk_sort(of[2]),
+                b.mk_const(f, LevelsId::EMPTY),
+                b.mk_const(c, levels[1]),
+                b.mk_nat_small(7),
+                b.mk_nat_lit(&big(1)),
+                b.mk_nat_lit(&big(2)),
+                b.mk_str_lit("a text"),
+            ],
+            open,
+            pairs: pairs.to_vec(),
+            lam: b.mk_lam(n, prop, prop, BinderInfo::Default),
+            dependent: b.mk_let(n, prop, prop, prop, false),
+            data,
+            orders: Default::default(),
+            twice: twice.to_vec(),
+        }
+    }
+
+    /// The session's tables, as `proofs/kernel-key/Tie.lean` reads them: all its values, and what their closures name of the store's
+    /// terms, of the environments and of the substitutions.
+    fn tables(w: &mut Vk<'_, true>) -> String {
+        use std::fmt::Write as _;
+        let mut out = String::new();
+        let or_none = |v: V| match v.is_none() {
+            true => "-".to_string(),
+            false => v.0.to_string(),
+        };
+        let all = |w: &Vk<'_, true>| (0..w.vals.len() as u32).map(V::of_field);
+        let mut terms: Vec<(ExprId, Sub)> = Vec::new();
+        let mut envs: std::collections::BTreeMap<u32, u32> = Default::default();
+        for v in all(w) {
+            let n = w.node(v);
+            if matches!(n.tag, Tag::Lam | Tag::Pi | Tag::Let) {
+                let range = w.ex(ExprId(n.a)).loose_bvar_range();
+                let of = envs.entry(n.b).or_default();
+                *of = range.max(*of);
+                terms.push((ExprId(n.a), Sub(n.c)));
+            }
+        }
+        let (mut met, mut written) = (FxHashSet::default(), FxHashSet::default());
+        while let Some((e, sub)) = terms.pop() {
+            if !met.insert((e, sub)) {
+                continue;
+            }
+            let n = w.ex(e);
+            let leaf = |w: &mut Vk<'_, true>, out: &mut String| match n.shape() {
+                Shape::Sort(l) => {
+                    let r = w.subst_level(sub, l);
+                    if r != l {
+                        let _ = writeln!(out, "sub {} sort {} sort {}", sub.0, l.0, r.0);
+                    }
+                    format!("sort {}", l.0)
+                }
+                Shape::Const(c, ls) => {
+                    let r = w.subst_levels(sub, ls);
+                    if r != ls {
+                        let (c, ls, r) = (c.0, ls.0, r.0);
+                        let _ = writeln!(out, "sub {} const {c} {ls} const {c} {r}", sub.0);
+                    }
+                    format!("const {} {}", c.0, ls.0)
+                }
+                // (a literal: the leaf that its value is)
+                _ => {
+                    let v = w.eval(e, EnvId::EMPTY, Sub::ID).expect("a literal");
+                    let n = w.node(v);
+                    match n.tag {
+                        Tag::Nat => format!("nat {}", u64::from(n.a) | u64::from(n.b) << 32),
+                        Tag::NatBig => format!("big {}", n.a),
+                        _ => format!("str {}", n.a),
+                    }
+                }
+            };
+            let (shape, parts) = match n.shape() {
+                Shape::BVar(i) => (format!("bvar {i}"), vec![]),
+                Shape::App(f, a) => (format!("app {} {}", f.0, a.0), vec![f, a]),
+                Shape::Lam(t, b) => (format!("lam {} {}", t.0, b.0), vec![t, b]),
+                Shape::Pi(t, b) => (format!("pi {} {}", t.0, b.0), vec![t, b]),
+                Shape::Let(t, v) => {
+                    let (b, dep) = (w.st.let_body(e), u8::from(w.st.let_nondep(e)));
+                    let shape = format!("let {dep} {} {} {}", t.0, v.0, b.0);
+                    (shape, vec![t, v, b])
+                }
+                Shape::Proj(i, x) => {
+                    let s = w.st.proj_struct(e).0;
+                    (format!("proj {s} {i} {}", x.0), vec![x])
+                }
+                Shape::MData(m, x) => {
+                    let _ = writeln!(out, "canon {} {}", m.0, w.metadata(m).0);
+                    (format!("data {} {}", m.0, x.0), vec![x])
+                }
+                _ => (leaf(w, &mut out), vec![]),
+            };
+            terms.extend(parts.into_iter().map(|e| (e, sub)));
+            if written.insert(e) {
+                let (range, params) = (n.loose_bvar_range(), u8::from(n.has_level_param()));
+                let _ = writeln!(out, "term {} {range} {params} {shape}", e.0);
+            }
+        }
+        for (env, range) in envs {
+            let _ = write!(out, "env {env}");
+            for i in 0..range {
+                let v = w.env_get(EnvId::of_field(env), i).expect("a value");
+                let _ = write!(out, " {}", v.0);
+            }
+            out.push('\n');
+        }
+        for v in all(w) {
+            let n = w.node(v);
+            let (a, b, c, d) = (n.a, n.b, n.c, n.d);
+            let kind = match n.tag {
+                Tag::Sort => format!("sort {a}"),
+                Tag::Const => format!("const {a} {b}"),
+                Tag::Nat => format!("nat {}", u64::from(a) | u64::from(b) << 32),
+                Tag::NatBig => format!("big {a}"),
+                Tag::Str => format!("str {a}"),
+                Tag::FVar => format!("fvar {a}"),
+                Tag::Unread => "unread".to_string(),
+                Tag::App => {
+                    let before = w
+                        .part_before(v)
+                        .map_or("-".to_string(), |p| p.0.to_string());
+                    let own = w.last_args(v).iter().map(|a| format!(" {}", a.0));
+                    format!("app {a} {before} {c}{}", own.collect::<String>())
+                }
+                Tag::Proj => format!("proj {a} {b} {c}"),
+                Tag::MData => format!("data {a} {c}"),
+                Tag::Lam | Tag::Pi | Tag::Let => format!("closure {a} {b} {c}"),
+                Tag::PiTyped => format!("typed pi {} {d} {c}", or_none(V::of_field(b))),
+                Tag::Expansion => format!("typed lam {} {d} {c}", or_none(V::of_field(b))),
+                Tag::LetTyped => {
+                    let of = w.lctx[w.node(V::of_field(b)).a as usize];
+                    format!("let {b} {} {} {c}", of.ty.0, of.val.0)
+                }
+            };
+            let (open, binds) = (u8::from(n.open), u8::from(n.binds));
+            let _ = writeln!(out, "value {open} {binds} {kind}");
+        }
+        let big = w.big_hashes.iter().map(|h| format!(" {h}"));
+        let _ = writeln!(out, "big{}", big.collect::<String>());
+        out
+    }
+
+    /// spec 014 FR87, spec 006 FR19: the key is the one that `proofs/kernel-key` proves right: two values have one exactly if they stand
+    /// for one term, whatever was asked before them and in between. The proof holds in stock Lean, on its three axioms; its model gives
+    /// each value the key that this code does, one after another, in sessions made at random, with the hashes as they are and with one hash
+    /// for all terms of a height, and with what is found of a term's parts kept from the first on and only from the 65th on; and the
+    /// tables of each session are what the proof asks of them.
+    #[test]
+    fn the_key_is_the_proved_one() {
+        use std::fmt::Write as _;
+        let trace = std::cell::RefCell::new(String::new());
+        for case in 0..24 {
+            with_store(
+                |b| parts(b, case, 9),
+                |w, p| {
+                    let one = u8::from(ONE_HASH.with(|h| h.get()));
+                    let from = kept_from();
+                    let mut calls = String::new();
+                    let mut ask = |w: &mut Vk<'_, true>, v: V| {
+                        let k = w.key(v).expect("a key");
+                        let _ = writeln!(calls, "key {} {}", v.0, k.0);
+                    };
+                    let mut read = ReadBack::new(Default::default());
+                    let mut made = Vec::new();
+                    for i in 0..18 {
+                        // (each third is the one before with its binders in other orders)
+                        let seed = Random::of_case(case, i / 3).bits();
+                        let make = |w: &mut Vk<'_, true>| {
+                            p.orders.set(if i % 3 == 0 {
+                                0
+                            } else {
+                                Random::of_case(case, 99 + i).bits()
+                            });
+                            random_value(w, &p, &mut Random::new(seed), 5, &mut Vec::new())
+                                .expect("a value")
+                        };
+                        let first = make(w);
+                        let term = w.term_of(first, &mut read).expect("a term");
+                        let written = w.eval(term, EnvId::EMPTY, Sub::ID).expect("a value");
+                        // (some are asked for before the next is made, the others at the end)
+                        let these = [first, make(w), written];
+                        if i % 3 > 0 {
+                            these.iter().for_each(|&v| ask(w, v));
+                        }
+                        made.extend(these);
+                        // applications in several parts, whose arguments differ and are one term
+                        let r = &mut Random::of_case(case, i);
+                        let n = 28 + r.below(60usize);
+                        let which: Vec<usize> = (0..n).map(|_| r.below(made.len() / 3)).collect();
+                        for of in 0..3 {
+                            let args: Vec<V> = which.iter().map(|&k| made[3 * k + of]).collect();
+                            let long = w.mk_apps(made[of], &args);
+                            made.extend((i % 4 == 0).then_some([long; 3]).into_iter().flatten());
+                            ask(w, long);
+                        }
+                    }
+                    made.iter().for_each(|&v| ask(w, v));
+                    // applications in several parts under a binder that their arguments name, each with two others that have one
+                    // argument less or another one
+                    let prop = w.eval(p.leaves[0], EnvId::EMPTY, Sub::ID).expect("a value");
+                    for i in 0..4 {
+                        let r = &mut Random::of_case(case, 200 + i);
+                        let (seed, n) = (r.bits(), 20 + r.below(60usize));
+                        // (a part has 32 of them)
+                        let at = [0, 31, 32, 63, 64, n - 1, r.below(n)][r.below(7usize)];
+                        for how in [0, 0, 1, 2] {
+                            let bound = w.with_local(prop, V::NONE, |w, x| {
+                                let (r, scope) = (&mut Random::new(seed), &mut vec![x]);
+                                let f = random_value(w, &p, r, 1, scope)?;
+                                let args = (0..n).map(|k| match k % 3 {
+                                    0 => Ok(x),
+                                    _ => random_value(w, &p, r, 1, scope),
+                                });
+                                let mut args = args.collect::<R<Vec<V>>>()?;
+                                match how {
+                                    1 if at < n => drop(args.remove(at)),
+                                    2 if at < n => args[at] = if args[at] == x { f } else { x },
+                                    _ => {}
+                                }
+                                let t = w.mk_apps(f, &args);
+                                w.bind_pi(&[(p.lam, x, prop)], t)
+                            });
+                            ask(w, bound.expect("a value"));
+                        }
+                    }
+                    // two terms that differ in one thing, in one environment
+                    let around: Vec<V> = made.iter().step_by(5).take(ENV).copied().collect();
+                    let env = w.push_all(EnvId::EMPTY, &around).expect("room");
+                    for &pair in p.pairs.iter().chain(&p.open) {
+                        for e in pair {
+                            let v = w.eval(e, env, Sub::ID).expect("a value");
+                            ask(w, v);
+                        }
+                    }
+                    // `∀ x, c (∀ y, e x) (e x)`, made of one value at both places, beside `∀ x, c (∀ y, e y) (e x)`, whose term is
+                    // one at both: they agree under one binder, and not under two
+                    for &(e, both) in &p.twice {
+                        let c = w.eval(p.leaves[3], EnvId::EMPTY, Sub::ID).expect("a value");
+                        let x_only = w.with_local(prop, V::NONE, |w, x| {
+                            let env = w.push(EnvId::EMPTY, x)?;
+                            let e = w.eval(e, env, Sub::ID)?;
+                            let inner = w.with_local(prop, V::NONE, |w, y| {
+                                w.bind_pi(&[(p.lam, y, prop)], e)
+                            })?;
+                            let t = w.mk_apps(c, &[inner, e]);
+                            w.bind_pi(&[(p.lam, x, prop)], t)
+                        });
+                        ask(w, x_only.expect("a value"));
+                        let both = w.eval(both, EnvId::EMPTY, Sub::ID).expect("a value");
+                        ask(w, both);
+                    }
+                    let mut trace = trace.borrow_mut();
+                    let _ = write!(trace, "session {one} {from}\n{}{calls}end\n", tables(w));
+                },
+            );
+        }
+        let (theorems, said) = slean_test_env::tied("kernel-key", &trace.borrow());
+        let right = |l: &String| l.ends_with(slean_test_env::STANDARD_AXIOMS);
+        assert!(
+            theorems.len() == 6 && theorems.iter().all(right),
+            "{theorems:?}"
+        );
+        println!("{said}");
+        assert!(said.ends_with("; 0 differ\n"), "{said}");
+    }
+
     /// spec 014 FR87, FR88: a value's key is that of the term it stands for, which reading it back tells: values made at random,
     /// each made a second time with other variables and a third time of its term as it's written, have one key, and those of
     /// other terms have others.
@@ -1468,30 +1909,7 @@ mod tests {
     fn a_value_has_the_key_of_its_term() {
         for case in 0..400 {
             with_store(
-                |b| {
-                    let r = &mut Random::of_case(87, case);
-                    let n = NameId::ANONYMOUS;
-                    let [f, c] = ["f", "c"].map(|s| b.mk_name_str(n, s));
-                    let prop = b.mk_sort(LevelId::ZERO);
-                    let u = b.mk_name_str(n, "u");
-                    let of = [b.mk_param(u), LevelId::ZERO, b.mk_succ(LevelId::ZERO)];
-                    let levels = of.map(|l| b.intern_levels(&[l]));
-                    Parts {
-                        u,
-                        levels: levels.to_vec(),
-                        leaves: vec![
-                            prop,
-                            b.mk_sort(of[2]),
-                            b.mk_const(f, LevelsId::EMPTY),
-                            b.mk_const(c, levels[1]),
-                            b.mk_nat_small(7),
-                        ],
-                        open: (0..8).map(|_| random_term(b, r, 4, 0)).collect(),
-                        lam: b.mk_lam(n, prop, prop, BinderInfo::Default),
-                        dependent: b.mk_let(n, prop, prop, prop, false),
-                        data: metadata(b),
-                    }
-                },
+                |b| parts(b, case, 4),
                 |w, p| {
                     let mut key_of: FxHashMap<ExprId, V> = Default::default();
                     let mut term_of: FxHashMap<V, ExprId> = Default::default();

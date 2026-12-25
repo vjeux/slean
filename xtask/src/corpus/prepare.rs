@@ -3,6 +3,7 @@
 use super::compare::{self, NormalizedLog, Stamp};
 use super::local::Local;
 use super::manifest::Package;
+use super::programs::{self, Declared, ProgramRun};
 use serde::{Deserialize, Serialize};
 use slean_oracle::process::{self, Exit, Spec, Usage};
 use slean_oracle::toolchain::{self, Reference};
@@ -193,6 +194,9 @@ pub struct Prepared {
     /// The Mathlib revision the workspace pinned when it was moved to Mathlib v4.36.0 (FR12).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub mathlib_retargeted_from: Option<String>,
+    /// FR123: what the package declares, where everything is asked for.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub declared: Option<Declared>,
 }
 
 /// The dependencies a workspace's `lake-manifest.json` lists (`name rev`).
@@ -375,12 +379,14 @@ pub fn build_spec(
 /// Prepares `pkg` once (FR2) with the reference's Lake: a copy of the checkout, dependencies
 /// resolved (`lake env true`), Mathlib's cache fetched when Mathlib is a dependency, the slice's
 /// module outputs removed, and Lake's compiled configurations removed. FR113: with `local`, all of it from this machine.
+/// FR123: with `everything`, what the package declares is read too.
 pub fn prepare(
     pkg: &Package,
     cache: &Path,
     reference: &Reference,
     logs: &Path,
     local: Option<&Local>,
+    everything: bool,
 ) -> Result<Prepared, String> {
     let src = fetch(pkg, cache, logs, local)?;
     let key = pkg.key();
@@ -409,6 +415,9 @@ pub fn prepare(
     }
     if let Some((ws, _)) = built {
         k.str("built-mathlib").str(&ws.to_string_lossy());
+    }
+    if everything {
+        k.str("everything");
     }
     let want = k.finish().hex();
     if base.is_dir()
@@ -494,6 +503,14 @@ pub fn prepare(
         }
         removed += n;
     }
+    let mut declared = None;
+    if everything {
+        let toml = logs.join("declared.toml");
+        remove(&toml)?;
+        let to = toml.to_string_lossy();
+        run(&["translate-config", "toml", &to], "declared.log", &[], 600)?;
+        declared = Some(Declared::read(&toml)?);
+    }
     remove_compiled_configs(&base)?;
     let p = Prepared {
         base: base.clone(),
@@ -503,6 +520,7 @@ pub fn prepare(
         removed,
         lean_toolchain,
         mathlib_retargeted_from: retarget,
+        declared,
     };
     std::fs::write(&marker, serde_json::to_string(&(want, &p)).unwrap())
         .map_err(|e| e.to_string())?;
@@ -530,6 +548,9 @@ pub struct SideRun {
     /// `--lake-probes`.
     #[serde(default)]
     pub probes: Option<LakeProbes>,
+    /// FR123: what the package's programs and tests did, where everything was asked for.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub programs: Vec<ProgramRun>,
     /// Where the build's tree was kept, if it was.
     #[serde(default)]
     pub tree: Option<PathBuf>,
@@ -816,7 +837,10 @@ pub fn build_side(
     std::fs::create_dir_all(b.logs).map_err(|e| e.to_string())?;
     let own = b.own_env.clone();
     let mut args = vec!["build".to_string()];
-    args.extend(pkg.targets.iter().cloned());
+    args.extend(match &prepared.declared {
+        Some(declared) => declared.targets(&pkg.targets),
+        None => pkg.targets.clone(),
+    });
     let pkg_env = pkg.env_pairs()?;
     let mut spec = build_spec(
         &tc.join("bin").join("lake"),
@@ -887,27 +911,34 @@ pub fn build_side(
     } else {
         None
     };
+    let lake = tc.join("bin").join("lake");
+    let spec_of = |args: &[String]| {
+        let mut s = build_spec(
+            &lake,
+            args,
+            &ws,
+            &tc.join("bin"),
+            b.jobs,
+            &cache_home,
+            &pkg_env,
+            &own,
+            b.cpus,
+            b.timeout,
+        );
+        s.perf = b.perf;
+        s
+    };
     let probes = if b.lake_probes && o.exit == Exit::Code(0) {
-        let lake = tc.join("bin").join("lake");
-        let spec_of = |args: &[String]| {
-            let mut s = build_spec(
-                &lake,
-                args,
-                &ws,
-                &tc.join("bin"),
-                b.jobs,
-                &cache_home,
-                &pkg_env,
-                &own,
-                b.cpus,
-                b.timeout,
-            );
-            s.perf = b.perf;
-            s
-        };
         lake_probes(&ws, &spec, &spec_of, b)?
     } else {
         None
+    };
+    let programs = match prepared.declared.as_ref().filter(|_| b.round == 0) {
+        Some(declared) => {
+            let again = b.side == "reference";
+            programs::run(declared, &spec_of, b.logs, b.side, &reps, again)?
+        }
+        None => vec![],
     };
     let tree = b
         .cache
@@ -931,6 +962,7 @@ pub fn build_side(
         packs,
         noop,
         probes,
+        programs,
         tree: Some(tree),
         work_resolved: resolved_work(b.cache, &key),
         stdout,
@@ -1363,6 +1395,7 @@ mod reuse_tests {
             packs: None,
             noop: None,
             probes: None,
+            programs: vec![],
             tree: None,
             work_resolved: resolved.map(str::to_string),
             stdout: PathBuf::new(),

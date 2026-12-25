@@ -242,7 +242,7 @@ pub fn smoke(root: &Path, lean: &Path) -> Result<(), String> {
     std::fs::create_dir_all(&logs).map_err(|e| format!("{}: {e}", logs.display()))?;
     crate::tcb::lean_sources(root)?;
     let checks = checks(root, &logs)?;
-    let results: Vec<(String, Result<String, String>)> = std::thread::scope(|s| {
+    let results: Vec<(String, Result<String, String>)> = slean_base::sync::scope(|s| {
         let handles: Vec<_> = checks
             .iter()
             .enumerate()

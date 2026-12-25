@@ -6,8 +6,8 @@
 //! functions and constants, in Lake's process and beside Lake's own use of them, and one whose modules are
 //! Lake's own runs theirs.
 
+use slean_oracle::toolchain::users_command;
 use std::path::Path;
-use std::process::Command;
 
 const TABLES: &str = include_str!("../../../tests/session-tables/Tables.lean");
 
@@ -115,7 +115,7 @@ fn build(
     for (name, text) in workspace.0 {
         super::write(&dir.join(name), text)?;
     }
-    let out = Command::new(lake)
+    let out = users_command(lake)
         .arg("build")
         .current_dir(dir)
         .env("SLEAN_CDN", "0")
@@ -189,7 +189,7 @@ fn tables_wrong(
     super::write(&dir.join("T.lean"), TABLES)?;
     let run = |args: &[&str], to: &str| -> Result<Vec<String>, String> {
         let to = dir.join(to);
-        let out = Command::new(lake)
+        let out = users_command(lake)
             .args(args)
             .current_dir(dir)
             .env("SLEAN_CDN", "0")

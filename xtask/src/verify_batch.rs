@@ -6,6 +6,7 @@ use crate::snapshot::{
     uses_sorry_warning,
 };
 use serde_json::{Value, json};
+use slean_oracle::toolchain::users_command;
 use slean_snapshot::holes::{find_sorries, splice};
 use std::path::{Path, PathBuf};
 use std::time::Instant;
@@ -66,7 +67,7 @@ impl Verdict {
 
 /// Runs `slean verify-batch` on `files` (id, code); its results in order, and the run's wall time
 /// and peak RSS.
-fn run_batch(
+pub(crate) fn run_batch(
     slean: &Path,
     dir: &Path,
     files: &[(String, String)],
@@ -133,7 +134,7 @@ fn run_cold(
     let t = Instant::now();
     let results = std::sync::Mutex::new(vec![None; files.len()]);
     let next = std::sync::atomic::AtomicUsize::new(0);
-    std::thread::scope(|sc| {
+    slean_base::sync::scope(|sc| {
         for _ in 0..jobs.max(1) {
             sc.spawn(|| {
                 loop {
@@ -436,11 +437,10 @@ fn test(a: &crate::util::Args) -> Result<(), String> {
     ];
     for (m, src) in sources {
         std::fs::write(pkg.join(format!("{m}.lean")), src).map_err(|e| e.to_string())?;
-        let o = std::process::Command::new(&slean)
+        let o = users_command(&slean)
             .args([format!("{m}.lean"), "-o".into(), format!("{m}.olean")])
             .current_dir(&pkg)
             .env("LEAN_PATH", &pkg)
-            .env_remove("LEAN_SYSROOT")
             .output()
             .map_err(|e| format!("{}: {e}", slean.display()))?;
         if !o.status.success() {
@@ -477,11 +477,10 @@ fn test(a: &crate::util::Args) -> Result<(), String> {
     std::fs::create_dir_all(&mpkg).map_err(|e| e.to_string())?;
     let kept = "module\n\npublic def kept : Nat := 5\n";
     std::fs::write(mpkg.join("Kept.lean"), kept).map_err(|e| e.to_string())?;
-    let o = std::process::Command::new(&slean)
+    let o = users_command(&slean)
         .args(["Kept.lean", "-o", "Kept.olean"])
         .current_dir(&mpkg)
         .env("LEAN_PATH", &mpkg)
-        .env_remove("LEAN_SYSROOT")
         .output()
         .map_err(|e| format!("{}: {e}", slean.display()))?;
     if !o.status.success() {

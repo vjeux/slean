@@ -522,31 +522,12 @@ pub(crate) fn throw_error<T>(
 /// Lean code called from `f` sees the depth Lean's own recursion would have reached.
 pub(crate) fn with_rec_depth<R>(
     m: &mut CompilerM<'_>,
-    depth: usize,
+    depth: Nat,
     f: impl FnOnce(&mut CompilerM<'_>) -> R,
 ) -> R {
-    let ctx = m
-        .inner()
-        .ctx()
-        .clone()
-        .with_curr_rec_depth(Nat::from_u64(depth as u64));
+    let ctx = crate::core::rt::core_m::at_depth(m.inner().ctx(), depth);
     let mut m2 = m.map_inner(|core| core.reborrow_with_ctx(&ctx));
     f(&mut m2)
-}
-
-/// CoreM's `(currRecDepth, maxRecDepth)`.
-pub(crate) fn rec_depth(m: &CompilerM<'_>) -> (usize, usize) {
-    let ctx = m.inner().ctx();
-    let curr = ctx
-        .curr_rec_depth()
-        .to_u64()
-        .map_or(usize::MAX, |d| d as usize);
-    let max = ctx
-        .to_cold()
-        .max_rec_depth()
-        .to_u64()
-        .map_or(usize::MAX, |d| d as usize);
-    (curr, max)
 }
 
 /// `Nat` + 1, for counters that stay small (`nextIdx`, a name generator's index).

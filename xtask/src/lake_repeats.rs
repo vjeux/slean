@@ -232,17 +232,18 @@ fn build(
 }
 
 /// How slean builds `package` otherwise than stock Lake, whose own answer may vary: a difference that stock Lake has
-/// too when it's asked again is none.
+/// too when it's asked again is none. And what stock Lake's first build came to.
 fn compare(
     package: &Package,
     dir: &Path,
     stock: &Path,
     slean: &Path,
-) -> Result<Vec<String>, String> {
-    let mut all = Vec::new();
+) -> Result<(Vec<String>, Came), String> {
+    let (mut all, mut came) = (Vec::new(), Came::Nothing);
     for cache in ["false", "true"] {
         let of_cache = ("LAKE_ARTIFACT_CACHE", cache);
         let theirs = build(package, dir, stock, &[of_cache])?;
+        came = Came::of(&theirs[0]);
         for (side, pack) in [
             ("slean", None),
             ("slean with SLEAN_PACK=0", Some(("SLEAN_PACK", "0"))),
@@ -263,7 +264,26 @@ fn compare(
             all.extend(differ.into_iter().map(|d| format!("{what}, {d}")));
         }
     }
-    Ok(all)
+    Ok((all, came))
+}
+
+/// What a build came to. Where both sides fail alike, or have nothing to build, a package is right: how many of them do is
+/// said with the result.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+enum Came {
+    Whole,
+    Failed,
+    Nothing,
+}
+
+impl Came {
+    fn of(b: &Build) -> Came {
+        match (b.exit.as_str(), b.jobs.is_empty()) {
+            ("Code(0)", false) => Came::Whole,
+            ("Code(0)", true) => Came::Nothing,
+            _ => Came::Failed,
+        }
+    }
 }
 
 /// The packages of Lean's sources `lean_src` and of ours whose path holds `--filter`'s text.
@@ -300,14 +320,14 @@ pub(crate) fn on_each<'a, T: Send + Ord>(
     scratch: &Path,
     f: impl Fn(&Package, &Path) -> T + Sync,
 ) -> Result<Vec<(&'a str, T)>, String> {
-    let threads = std::thread::available_parallelism().map_or(1, usize::from);
+    let most = (slean_oracle::machine::cpus() / 16).clamp(1, 12);
     let at_once = match args.value("jobs") {
         Some(n) => n.parse().map_err(|e| format!("--jobs {n}: {e}"))?,
-        None => (threads / 16).clamp(1, 12),
+        None => slean_oracle::room::at_once(slean_oracle::room::GIB, most),
     };
     remove_tree(scratch)?;
     let (next, found) = (AtomicUsize::new(0), Mutex::new(Vec::new()));
-    std::thread::scope(|s| {
+    slean_base::sync::scope(|s| {
         for _ in 0..at_once {
             s.spawn(|| {
                 while let Some(p) = all.get(next.fetch_add(1, Ordering::Relaxed)) {
@@ -332,11 +352,15 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
     let stock = crate::util::stock_program(args.value("reference"), "lake")?;
     let scratch = repo_root().join("target/lake-repeats");
     let found = on_each(&all, &args, &scratch, |p, dir| {
-        compare(p, dir, &stock, &slean).unwrap_or_else(|why| vec![format!("{}: {why}", p.name)])
+        compare(p, dir, &stock, &slean)
+            .unwrap_or_else(|why| (vec![format!("{}: {why}", p.name)], Came::Failed))
     })?;
+    let came = |c: Came| found.iter().filter(|(_, (_, d))| *d == c).count();
+    let [failed, nothing] = [Came::Failed, Came::Nothing].map(came);
+    let found: Vec<(&str, Vec<String>)> = found.into_iter().map(|(p, (d, _))| (p, d)).collect();
     let wrong = judge(&found);
     println!(
-        "{} packages, each built {BUILDS} times by stock Lake, by slean and with SLEAN_PACK=0, with Lake's artifact cache off and on: {} as stock Lake's, {} of the {} listed otherwise, {} differences",
+        "{} packages ({failed} that stock Lake doesn't build either, {nothing} with nothing to build), each built {BUILDS} times by stock Lake, by slean and with SLEAN_PACK=0, with Lake's artifact cache off and on: {} as stock Lake's, {} of the {} listed otherwise, {} differences",
         found.len(),
         found.iter().filter(|(_, d)| d.is_empty()).count(),
         found
@@ -389,6 +413,22 @@ mod tests {
         assert_eq!(
             (b.exit.as_str(), b.said),
             ("Code(1)", said.map(String::from).into())
+        );
+    }
+
+    /// spec 031 FR133: a package that fails, or has nothing to build, is counted as such.
+    #[test]
+    fn what_a_build_came_to_is_known() {
+        let of = |exit: &str, log: &str| Came::of(&read(exit.into(), log, &[]));
+        let built = "✔ [2/3] Built A (57ms)\nBuild completed successfully (3 jobs).\n";
+        assert_eq!(of("Code(0)", built), Came::Whole);
+        assert_eq!(of("Code(1)", built), Came::Failed);
+        assert_eq!(
+            of(
+                "Code(0)",
+                "Nothing to build.\nBuild completed successfully (0 jobs).\n"
+            ),
+            Came::Nothing
         );
     }
 

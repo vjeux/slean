@@ -8,6 +8,7 @@
 //! adds its line to `target/skipped-tests.txt`.
 #![forbid(unsafe_code)]
 
+pub mod tools;
 pub mod versions;
 
 use slean_base::sync::OnceLock;
@@ -58,6 +59,29 @@ pub fn need<T>(what: &str, found: Result<T, String>) -> Option<T> {
     record(&root().join(SKIPPED), &line)
         .unwrap_or_else(|e| panic!("a skipped test must be recorded: {SKIPPED}: {e}"));
     None
+}
+
+/// What stock Lean answers to `ask`, which runs it: asked again where its process died of a signal, as `crashed` says of an
+/// answer, `most` times in all; and how many of them died, which whoever compares with the answer has to tell. If that's `most`,
+/// the answer is the last one's, a crash that comes each time.
+///
+/// For stock Lean alone: its `leanchecker` dies now and then of a segmentation fault where it checks more than one module, and it
+/// takes those below the name that it's given, too. Of two where one imports the other that's leanprover/lean4#17082; of two that
+/// don't, 12 of 3,000 runs died with 170 at once (whether of the same fault isn't known), and of one alone none did. A crash of
+/// slean's is always an answer (spec 004 FR86).
+pub fn again_after_a_crash<T, E>(
+    most: usize,
+    mut ask: impl FnMut() -> Result<T, E>,
+    crashed: impl Fn(&T) -> bool,
+) -> Result<(T, usize), E> {
+    let mut died = 0;
+    loop {
+        let answer = ask()?;
+        died += usize::from(crashed(&answer));
+        if !crashed(&answer) || died >= most {
+            return Ok((answer, died));
+        }
+    }
 }
 
 /// Adds `line` to `file` in one write, so that tests running at once do not mix theirs.
@@ -132,6 +156,58 @@ pub fn stock_toolchain() -> Result<PathBuf, String> {
     });
     found.clone()
 }
+
+/// What ties the proof in `proofs/<name>` to the code that it's about (spec 006 FR19): stock Lean builds it from its sources, and its
+/// program `tie` does again what the code did, which `trace` tells. Gives the axioms that each of its theorems rests on, a line each, as
+/// Lean prints them, and what `tie` says, which has to end well.
+pub fn tied(name: &str, trace: &str) -> (Vec<String>, String) {
+    let lean = stock_toolchain().expect("stock Lean's toolchain");
+    let dir = std::env::temp_dir().join(format!("slean-{name}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    copy_sources(&root().join("proofs").join(name), &dir).expect("the proof's sources");
+    std::fs::write(dir.join("trace"), trace).expect("the trace");
+    let run = |program: &Path, args: &[&str]| {
+        let mut path = vec![lean.join("bin")];
+        path.extend(
+            std::env::var_os("PATH")
+                .iter()
+                .flat_map(std::env::split_paths),
+        );
+        let path = std::env::join_paths(path).expect("a path");
+        let mut cmd = Command::new(program);
+        cmd.args(args).current_dir(&dir).env("PATH", path);
+        let out = cmd.env_remove("LEAN_PATH").output().expect("run");
+        let said = [out.stdout, out.stderr].map(|o| String::from_utf8_lossy(&o).into_owned());
+        let said = said.concat();
+        assert!(out.status.success(), "{}: {said}", program.display());
+        said
+    };
+    let built = run(&lean.join("bin/lake"), &["build"]);
+    let theorems = built
+        .lines()
+        .filter(|l| l.contains("' depends on axioms: "));
+    let theorems = theorems.map(str::to_owned).collect();
+    let said = run(&dir.join(".lake/build/bin/tie"), &["trace"]);
+    let _ = std::fs::remove_dir_all(&dir);
+    (theorems, said)
+}
+
+/// The files of `from` in the new directory `to`, without what a build left there (`.lake`).
+fn copy_sources(from: &Path, to: &Path) -> std::io::Result<()> {
+    std::fs::create_dir_all(to)?;
+    for f in std::fs::read_dir(from)? {
+        let (name, f) = f.map(|f| (f.file_name(), f.path()))?;
+        if f.is_file() {
+            std::fs::copy(&f, to.join(&name))?;
+        } else if name != ".lake" {
+            copy_sources(&f, &to.join(&name))?;
+        }
+    }
+    Ok(())
+}
+
+/// Stock Lean's three axioms, as it lists those of a theorem that rests on them all.
+pub const STANDARD_AXIOMS: &str = ": [propext, Classical.choice, Quot.sound]";
 
 /// An error where the toolchain at `dir` is not stock Lean's of the version slean targets: what another one
 /// says is no reference, and a check that takes it for one compares with it and says nothing of it.
@@ -256,6 +332,13 @@ fn ask(dir: &Path, option: &str) -> Result<(bool, String), String> {
         said.extend(out.stderr);
     }
     Ok((known, String::from_utf8_lossy(&said).trim().to_string()))
+}
+
+/// spec 004 FR53: the tool `name` of slean's toolchain `toolchain` ([`slean_toolchain`]), as a user starts it
+/// ([`tools::users_command`]): on its own library, whatever `LEAN_SYSROOT` says to this test.
+pub fn slean_tool(toolchain: &Path, name: &str) -> Command {
+    let file = format!("{name}{}", std::env::consts::EXE_SUFFIX);
+    tools::users_command(toolchain.join("bin").join(file))
 }
 
 /// Fails the calling test where `got` isn't what stock Lean prints for the program at `program` (from the
@@ -640,5 +723,18 @@ mod tests {
         std::fs::write(dir.join("engines/a/lib.rs"), "2").unwrap();
         assert!(check(&tc).is_err());
         std::fs::remove_dir_all(&dir).unwrap();
+    }
+    /// spec 004 FR86: a run of stock Lean's that died is made again, and told; one that dies each time is the answer.
+    #[test]
+    fn a_run_of_stock_leans_that_died_is_made_again() {
+        let of = |ends: &[i32]| {
+            let mut ends = ends.iter().copied();
+            let ask = || ends.next().ok_or("asked once too often");
+            super::again_after_a_crash(3, ask, |code| *code < 0)
+        };
+        assert_eq!(of(&[1, 0]), Ok((1, 0)));
+        assert_eq!(of(&[-11, -11, 0]), Ok((0, 2)));
+        assert_eq!(of(&[-11, -6, -11, 0]), Ok((-11, 3)));
+        assert_eq!(of(&[-11]), Err("asked once too often"));
     }
 }

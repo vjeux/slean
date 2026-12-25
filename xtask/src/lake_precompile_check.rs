@@ -4,6 +4,7 @@
 
 use crate::lake_precompile_c as in_c;
 use crate::util::{Args, repo_root};
+use slean_oracle::toolchain::users_command;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
@@ -60,7 +61,7 @@ pub(crate) fn run_in(
 }
 
 pub(crate) fn command_in(dir: &Path, exe: &Path, args: &[&str], env: &[(&str, &Path)]) -> Command {
-    let mut c = Command::new(exe);
+    let mut c = users_command(exe);
     c.args(args)
         .current_dir(dir)
         // No CDN (spec 035 FR16: on by default): these checks build everything themselves; and no
@@ -68,9 +69,6 @@ pub(crate) fn command_in(dir: &Path, exe: &Path, args: &[&str], env: &[(&str, &P
         // differ (spec 040 FR54's parity defaults).
         .env("SLEAN_CDN", "0")
         .env("SLEAN_PROOF_CACHE", "0")
-        .env_remove("SLEAN_TUNE")
-        .env_remove("SLEAN_OFF")
-        .env_remove("SLEAN_LOG")
         .envs(env.iter().copied());
     c
 }

@@ -2,8 +2,6 @@
 //! processors too where it is asked for the stack, and says nothing where a sandbox refuses it those.
 #![cfg(target_os = "linux")]
 
-use std::process::Command;
-
 /// From now on the calling thread, and every thread and process that it starts, is refused `sched_getaffinity` (EPERM),
 /// as in a sandbox whose list of allowed calls doesn't have it.
 fn refuse_affinity() {
@@ -67,8 +65,8 @@ fn a_file_is_checked_where_the_system_does_not_say_how_large_a_stack_is() {
     std::fs::write(&file, "theorem t : 2 + 2 = 4 := rfl\n#eval 6 * 7\n").expect("the file");
     refuse_affinity();
     for kib in [None, Some("8192")] {
-        let mut lean = Command::new(toolchain.join("bin/lean"));
-        lean.arg(&file).env_remove("LEAN_STACK_SIZE_KB");
+        let mut lean = slean_test_env::slean_tool(&toolchain, "lean");
+        lean.arg(&file);
         if let Some(kib) = kib {
             lean.env("LEAN_STACK_SIZE_KB", kib);
         }

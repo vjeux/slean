@@ -27,19 +27,19 @@ use crate::synth::SynthHost;
 use crate::terms::{is_app_of, is_app_of_arity, is_raw_nat_lit, mk_const, name};
 use crate::trace::{self, Class, Piece};
 use crate::{ArenaCtx, Config, Transparency, decline, inst};
-use slean_base::hash::table::{FxHashMap, by_key};
+use slean_base::hash::table::FxHashMap;
 use slean_base::name;
 use slean_base::names::NameLit;
 use slean_kernel::walk::{self, Walk};
 use slean_term::{ExprId, ExprView, LevelId, NameId, Natural, Terms as _, TermsMut as _};
 
 /// `Simp.Config`'s fields (`src/Init/MetaTypes.lean`).
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Debug)]
 pub struct SimpConfig {
     /// `maxSteps`
-    pub max_steps: u64,
-    /// `maxDischargeDepth`
-    pub max_discharge_depth: u64,
+    pub max_steps: Natural,
+    /// `Simp.Context.maxDischargeDepth`: the configuration's in 32 bits (`UInt32.ofNatClamp`).
+    pub max_discharge_depth: u32,
     /// `contextual`
     pub contextual: bool,
     /// `memoize`
@@ -349,23 +349,26 @@ pub trait SimpHost: SynthHost + crate::simp_arith::ArithHost {
     /// The result that this `dsimpCache` has for `e`.
     fn dsimp_cached(chk: &mut Checker<'_, Self>, e: ExprId) -> Option<ExprId>;
 
-    /// What Lean's code the closures ran wrote into the call's `Simp.State` since the last call
-    /// ([`Imported`]), if anything.
-    fn simp_imported(chk: &mut Checker<'_, Self>) -> Option<Imported>;
+    /// Files `found` in Lean's `Simp.State`, with `numSteps`, the theorems used since the last time and what `diagnostics` counted:
+    /// code of Lean's finds there what the run has found and used before. For each of [`Found::before`] `withPreservedCache`
+    /// begins there, too, and [`SimpHost::simp_preserved_end`] ends it.
+    fn simp_tell(chk: &mut Checker<'_, Self>, s: &Simp, found: Found) -> R<()>;
 
-    /// What [`SimpHost::simp_cache_mark`] saves.
-    type CacheMark;
+    /// The `numSteps` of Lean's `Simp.State`.
+    fn simp_steps(chk: &mut Checker<'_, Self>) -> Option<Natural>;
 
-    /// The cache of the `Simp.State` Lean's code the closures run in shares with the engine, to
-    /// be put back with [`SimpHost::simp_cache_restore`].
-    fn simp_cache_mark(chk: &mut Checker<'_, Self>) -> Self::CacheMark;
+    /// The innermost `withPreservedCache` of Lean's `Simp.State` ends ([`SimpHost::simp_tell`]), where the run has added `added` since
+    /// it told the last time.
+    fn simp_preserved_end(chk: &mut Checker<'_, Self>, added: Found);
 
-    /// [`SimpHost::simp_cache_mark`], with an empty cache in its place from here on (`withFreshCache`).
-    fn simp_cache_fresh(chk: &mut Checker<'_, Self>) -> Self::CacheMark;
+    /// The cache of Lean's `Simp.State`.
+    type SavedCache;
 
-    /// `withPreservedCache`'s restore: that cache as it was at `mark`, and what the closures
-    /// added there since dropped for the engine too.
-    fn simp_cache_restore(chk: &mut Checker<'_, Self>, mark: Self::CacheMark);
+    /// `withFreshCache`'s begin: that cache, with an empty one in its place.
+    fn simp_cache_fresh(chk: &mut Checker<'_, Self>) -> Self::SavedCache;
+
+    /// Its end.
+    fn simp_cache_restore(chk: &mut Checker<'_, Self>, saved: Self::SavedCache);
 
     /// What [`SimpHost::simp_used_mark`] saves.
     type UsedMark;
@@ -506,19 +509,47 @@ pub struct CallCtx {
     pub discharge_depth: u32,
     /// `inDSimp`
     pub in_dsimp: bool,
-    /// The state's `numSteps`, which Lean's code the call runs counts on from.
-    pub num_steps: u64,
 }
 
-/// What Lean's code a closure ran wrote into the `Simp.State` the engine shares with it
-/// ([`SimpHost::simp_imported`]): the cache entries the calls answered there added, and
-/// `numSteps`.
+/// What a run has found that Lean's `Simp.State` doesn't have yet, each table's in the order in which it was found.
 #[derive(Default)]
-pub struct Imported {
-    /// `(e, r)` entries (`Simp.State.cache`), in the order they were added.
+pub struct Found {
+    /// `cache`
     pub cache: Vec<(ExprId, Res)>,
-    /// `numSteps` after the closure.
-    pub num_steps: Option<u64>,
+    /// How many of these there were when a discharger began that's running still, for each that Lean's `Simp.State` doesn't know
+    /// of, the outermost first (`withPreservedCache`).
+    pub before: Vec<usize>,
+    /// `dsimpCache`
+    pub dsimp: Vec<(ExprId, ExprId)>,
+    /// `congrCache`
+    pub congr: Vec<(ExprId, Option<std::rc::Rc<CongrTheorem>>)>,
+}
+
+impl Found {
+    /// All terms in it.
+    pub fn terms(&self) -> impl Iterator<Item = ExprId> {
+        let cache = self
+            .cache
+            .iter()
+            .flat_map(|(e, r)| [Some(*e), Some(r.expr), r.proof]);
+        let dsimp = self.dsimp.iter().flat_map(|&(e, r)| [e, r]);
+        let congr = self.congr.iter().flat_map(|(f, t)| {
+            let t = t.as_ref();
+            [Some(*f), t.map(|t| t.ty), t.map(|t| t.proof)]
+        });
+        cache.chain(congr).flatten().chain(dsimp)
+    }
+
+    /// Leaves the entries of whose terms `keep` says so.
+    pub fn retain(&mut self, keep: impl Fn(&[ExprId]) -> bool) {
+        self.cache
+            .retain(|(e, r)| keep(&[*e, r.expr, r.proof.unwrap_or(*e)]));
+        self.dsimp.retain(|&(e, r)| keep(&[e, r]));
+        self.congr.retain(|(f, t)| {
+            let terms = t.as_ref().map_or([*f; 3], |t| [*f, t.ty, t.proof]);
+            keep(&terms)
+        });
+    }
 }
 
 /// `Simp.Step`: a pre or post step's answer (`.done` comes from simprocs and `simpUsingDecide`).
@@ -539,7 +570,7 @@ pub struct CongrThm {
     /// `theoremName`
     pub name: NameId,
     /// `hypothesesPos`
-    pub hypotheses_pos: Vec<u32>,
+    pub hypotheses_pos: Vec<usize>,
 }
 
 /// One `simp` call's state (`Simp.State`) and context.
@@ -550,17 +581,17 @@ pub struct Simp {
     pub meta_cfg: Config,
     /// `ctx.indexConfig` (`withSimpIndexConfig`).
     pub index_cfg: Config,
-    /// What this run added to `Simp.State.cache`, keyed by [`eqv_key`] (an `SExprMap`: `BEq Expr` is `Expr.eqv`). What was
-    /// there before is asked for ([`SimpHost::simp_cached`]).
-    pub cache: FxHashMap<ExprId, Res>,
-    /// The cache's keys in insertion order.
-    pub cache_order: Vec<ExprId>,
+    /// `Simp.State.cache`, `dsimpCache` and `congrCache` as far as Lean's `Simp.State` doesn't have them: what this run has found
+    /// since code of Lean's ran last ([`Simp::tell`]). The rest is asked for there ([`SimpHost::simp_cached`]).
+    cache: Cache,
+    dsimp_cache: DsimpCache,
+    /// With what was asked for since then, too.
+    congr_cache: FxHashMap<ExprId, Option<std::rc::Rc<CongrTheorem>>>,
+    congr_new: Vec<(ExprId, Option<std::rc::Rc<CongrTheorem>>)>,
     /// `numSteps`
-    pub num_steps: u64,
-    /// `Simp.State.dsimpCache`: each term the call's `dsimp`s visited, and its result.
-    dsimp_cache: FxHashMap<ExprId, ExprId>,
+    pub num_steps: Natural,
     /// The caches the running `dsimp`s work on (`withInDSimpWithCache`), the innermost last.
-    dsimp_work: Vec<FxHashMap<ExprId, ExprId>>,
+    dsimp_work: Vec<DsimpCache>,
     /// The theorems of the local hypotheses `simp +contextual` added (`withNewLemmas`), in the order they were added; those
     /// of the binders the engine is under ([`SimpHost::simp_add_hyp`]).
     local_thms: Vec<SimpThm>,
@@ -590,10 +621,70 @@ pub struct Simp {
     /// `inDSimp` of the call's context (a call made where `withInDSimp` holds: Lean's simprocs
     /// then see `dsimp` mode throughout).
     in_dsimp_ctx: bool,
-    /// `Simp.State.congrCache`: the congruence theorem of each function that was asked for one, or none.
-    congr_cache: FxHashMap<ExprId, Option<std::rc::Rc<CongrTheorem>>>,
-    /// Those that this call made, in their order.
-    pub congr_made: Vec<(ExprId, Option<std::rc::Rc<CongrTheorem>>)>,
+}
+
+/// The terms that `simp` visited, each with its result.
+#[derive(Default)]
+struct Cache {
+    /// By [`eqv_key`](crate::eqv_key_of) (an `SExprMap`: `BEq Expr` is `Expr.eqv`).
+    results: FxHashMap<ExprId, Res>,
+    /// In the order in which they were found.
+    order: Vec<ExprId>,
+    /// For each discharger that's running (`withPreservedCache`), the innermost last: how many entries there were when it began.
+    /// `None` once it has begun on Lean's `Simp.State`, too, which has those then ([`Found::before`]).
+    preserved: Vec<Option<usize>>,
+}
+
+impl Cache {
+    fn insert<C: ArenaCtx>(&mut self, chk: &mut Checker<'_, C>, e: ExprId, r: Res) {
+        if self.results.insert(crate::eqv_key_of(chk, e), r).is_none() {
+            self.order.push(e);
+        }
+    }
+
+    /// All entries, which go from here, and [`Found::before`].
+    fn take<C: ArenaCtx>(&mut self, chk: &mut Checker<'_, C>) -> (Vec<(ExprId, Res)>, Vec<usize>) {
+        let order = std::mem::take(&mut self.order).into_iter();
+        let all = order.map(|e| {
+            let r = self.results.remove(&crate::eqv_key_of(chk, e));
+            (e, r.expect("an entry for each"))
+        });
+        let all = all.collect();
+        let before = self.preserved.iter_mut().filter_map(Option::take);
+        (all, before.collect())
+    }
+
+    /// `withPreservedCache`'s begin.
+    fn preserve(&mut self) {
+        self.preserved.push(Some(self.order.len()));
+    }
+
+    /// Its end: what was added goes, and is given back where it ends on Lean's `Simp.State`, too. (An entry is added once: it's
+    /// looked for before a term is simplified.)
+    fn restore<C: ArenaCtx>(&mut self, chk: &mut Checker<'_, C>) -> Option<Vec<(ExprId, Res)>> {
+        let before = self.preserved.pop().expect("its begin");
+        let added = self.order.split_off(before.unwrap_or(0)).into_iter();
+        let added = added.map(|e| {
+            let r = self.results.remove(&crate::eqv_key_of(chk, e));
+            (e, r.expect("an entry for each"))
+        });
+        let added = added.collect();
+        before.is_none().then_some(added)
+    }
+}
+
+/// The terms that `dsimp` visited, each with its result, and these in their order.
+#[derive(Default)]
+struct DsimpCache {
+    results: FxHashMap<ExprId, ExprId>,
+    order: Vec<(ExprId, ExprId)>,
+}
+
+impl DsimpCache {
+    fn insert(&mut self, e: ExprId, r: ExprId) {
+        self.results.insert(e, r);
+        self.order.push((e, r));
+    }
 }
 
 impl Simp {
@@ -603,24 +694,26 @@ impl Simp {
             parent: self.parent,
             discharge_depth: self.discharge_depth,
             in_dsimp: in_dsimp || self.in_dsimp_ctx,
-            num_steps: self.num_steps,
         }
     }
 
-    /// Takes in what Lean's code a closure ran wrote into the shared `Simp.State` ([`Imported`]):
-    /// a later visit of a term a call answered there finds its entry, as in Lean's one state.
-    fn import<C: SimpHost>(&mut self, chk: &mut Checker<'_, C>, imp: Imported) {
-        if self.cfg.memoize {
-            for (e, r) in imp.cache {
-                let k = crate::eqv_key_of(chk, e);
-                if self.cache.insert(k, r).is_none() {
-                    self.cache_order.push(e);
-                }
-            }
+    /// What the run has found that Lean's `Simp.State` doesn't have: it's Lean's from here on.
+    pub fn take_found<C: ArenaCtx>(&mut self, chk: &mut Checker<'_, C>) -> Found {
+        let (cache, before) = self.cache.take(chk);
+        self.congr_cache.clear();
+        Found {
+            cache,
+            before,
+            dsimp: std::mem::take(&mut self.dsimp_cache).order,
+            congr: std::mem::take(&mut self.congr_new),
         }
-        if let Some(n) = imp.num_steps {
-            self.num_steps = n;
-        }
+    }
+
+    /// Gives Lean's `Simp.State` what the run has found ([`SimpHost::simp_tell`]): code of Lean's may read it there, change it and
+    /// take it away.
+    pub fn tell<C: SimpHost>(&mut self, chk: &mut Checker<'_, C>) -> R<()> {
+        let found = self.take_found(chk);
+        C::simp_tell(chk, self, found)
     }
 
     /// The call's `Simp.Context` where its caller had moved it ([`CallCtx`]'s fields: a call
@@ -648,23 +741,23 @@ impl Simp {
         self.local_origins.get(k).map(|&(_, x)| x)
     }
 
-    /// The entries the call's `dsimp`s added to `Simp.State.dsimpCache`, by their terms.
-    pub fn dsimp_cached(&self) -> Vec<(ExprId, ExprId)> {
-        let all = by_key(&self.dsimp_cache).into_iter();
-        all.map(|(&k, &v)| (k, v)).collect()
-    }
-
     /// A call with `cfg`, its metavariable and index configurations, and the state's step count.
-    pub fn new(cfg: SimpConfig, meta_cfg: Config, mut index_cfg: Config, num_steps: u64) -> Simp {
+    pub fn new(
+        cfg: SimpConfig,
+        meta_cfg: Config,
+        mut index_cfg: Config,
+        num_steps: Natural,
+    ) -> Simp {
         index_cfg.transparency = Transparency::Reducible;
         Simp {
             cfg,
             meta_cfg,
             index_cfg,
-            cache: FxHashMap::default(),
-            cache_order: Vec::new(),
+            cache: Cache::default(),
+            dsimp_cache: DsimpCache::default(),
+            congr_cache: FxHashMap::default(),
+            congr_new: Vec::new(),
             num_steps,
-            dsimp_cache: FxHashMap::default(),
             dsimp_work: Vec::new(),
             local_thms: Vec::new(),
             local_origins: Vec::new(),
@@ -677,10 +770,25 @@ impl Simp {
             discharge_depth: 0,
             parent: None,
             in_dsimp_ctx: false,
-            congr_cache: FxHashMap::default(),
-            congr_made: Vec::new(),
         }
     }
+}
+
+/// `f`, which hands a term to code of Lean's in the `Simp.Context` where the engine has moved it. There's one `Simp.State`: that
+/// code finds what the run has found so far, and the run goes on with what that code left, whatever it ends with.
+fn with_lean<C: SimpHost, T>(
+    chk: &mut Checker<'_, C>,
+    s: &mut Simp,
+    in_dsimp: bool,
+    f: impl FnOnce(&mut Checker<'_, C>, CallCtx) -> R<T>,
+) -> R<T> {
+    s.tell(chk)?;
+    let ctx = s.call_ctx(in_dsimp);
+    let r = f(chk, ctx);
+    if let Some(n) = C::simp_steps(chk) {
+        s.num_steps = n;
+    }
+    r
 }
 
 /// Runs `f` with Meta's configuration `cfg`.
@@ -951,23 +1059,16 @@ fn with_new_lemmas<C: SimpHost, T>(
     with_fresh_cache(chk, s, f)
 }
 
-/// `withFreshCache f`: `f` with an empty cache, and the old one back after. Lean has one cache; here the engine has
-/// one, and Lean's code that it runs another, whose new entries the engine takes over ([`Simp::import`]): those from
-/// before go into the engine's old one first, those from `f` go with `f`.
+/// `withFreshCache f`: `f` with an empty cache, and the old one back after, the engine's and Lean's.
 fn with_fresh_cache<C: SimpHost, T>(
     chk: &mut Checker<'_, C>,
     s: &mut Simp,
     f: impl FnOnce(&mut Checker<'_, C>, &mut Simp) -> R<T>,
 ) -> R<T> {
-    if let Some(imp) = C::simp_imported(chk) {
-        s.import(chk, imp);
-    }
     let lean = C::simp_cache_fresh(chk);
     let cache = std::mem::take(&mut s.cache);
-    let order = std::mem::take(&mut s.cache_order);
     let r = f(chk, s);
     s.cache = cache;
-    s.cache_order = order;
     C::simp_cache_restore(chk, lean);
     r
 }
@@ -1329,14 +1430,18 @@ fn dsimp<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId) -> R<Ex
     let work = std::mem::take(&mut s.dsimp_cache);
     s.dsimp_work.push(work);
     let r = C::with_dsimp_cache(chk, |chk| dsimp_visit(chk, s, e));
-    s.dsimp_cache = s.dsimp_work.pop().unwrap_or_default();
+    let work = s.dsimp_work.pop().expect("pushed above");
+    // (An exception passes `withInDSimpWithCache`, which doesn't put it back then.)
+    if r.is_ok() {
+        s.dsimp_cache = work;
+    }
     r
 }
 
 /// `transformWithCache`'s `visit` (Lean/Meta/Transform.lean): the cache, `withIncRecDepth`,
 /// `checkSystem`, `pre`, the term's parts (`skipInstances := !cfg.instances`), `post`.
 fn dsimp_visit<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId) -> R<ExprId> {
-    if let Some(&r) = s.dsimp_work.last().and_then(|c| c.get(&e)) {
+    if let Some(&r) = s.dsimp_work.last().and_then(|c| c.results.get(&e)) {
         return Ok(r);
     }
     if let Some(r) = C::dsimp_cached(chk, e) {
@@ -1539,11 +1644,10 @@ fn dsimp_dpre_post<C: SimpHost>(
     post: bool,
 ) -> R<DStep> {
     if s.custom_methods {
-        let ctx = s.call_ctx(true);
-        return handed(
-            C::simp_methods_dstep(chk, post, e, ctx)?,
-            "simp: the methods' dpre or dpost",
-        );
+        let step = with_lean(chk, s, true, |chk, ctx| {
+            C::simp_methods_dstep(chk, post, e, ctx)
+        });
+        return handed(step?, "simp: the methods' dpre or dpost");
     }
     dsimp_dpre_post_default(chk, s, e, post)
 }
@@ -1594,10 +1698,7 @@ fn dsimp_do_not_visit<C: SimpHost>(
 /// `cacheResult e cfg r`
 fn cache_result<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId, r: Res) -> Res {
     if s.cfg.memoize && r.cache {
-        let k = crate::eqv_key_of(chk, e);
-        if s.cache.insert(k, r).is_none() {
-            s.cache_order.push(e);
-        }
+        s.cache.insert(chk, e, r);
     }
     r
 }
@@ -1605,12 +1706,9 @@ fn cache_result<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId, 
 /// `simpLoop e`
 fn simp_loop<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId) -> R<Res> {
     chk.with_inc_rec_depth(|chk| {
-        if let Some(imp) = C::simp_imported(chk) {
-            s.import(chk, imp);
-        }
         if s.cfg.memoize {
             let k = crate::eqv_key_of(chk, e);
-            if let Some(&r) = s.cache.get(&k) {
+            if let Some(&r) = s.cache.results.get(&k) {
                 return Ok(r);
             }
             if let Some(r) = C::simp_cached(chk, e) {
@@ -1621,7 +1719,7 @@ fn simp_loop<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId) -> 
             return Err(C::simp_throw(chk, SimpThrow::MaxSteps));
         }
         C::check_system_at(chk, crate::beats::SIMP_TERM, "simp")?;
-        s.num_steps += 1;
+        s.num_steps = &s.num_steps + Natural::ONE;
         match pre(chk, s, e)? {
             Step::Done(r) => Ok(cache_result(chk, s, e, r)),
             Step::Visit(r) => {
@@ -1917,7 +2015,7 @@ fn try_simp_congr_theorem<C: SimpHost>(
         // `thmType.hasBinderNameHint`: each hypothesis's type is resolved before it is processed.
         let hint = has_binder_name_hint(chk, thm_ty);
         let (xs, bis, ty) = forall_meta_telescope_reducing(chk, thm_ty)?;
-        if c.hypotheses_pos.iter().any(|&p| p as usize >= xs.len()) {
+        if c.hypotheses_pos.iter().any(|&p| p >= xs.len()) {
             return Ok(None);
         }
         let is_iff = is_app_of(chk, ty, name!("Iff"));
@@ -1938,7 +2036,7 @@ fn try_simp_congr_theorem<C: SimpHost>(
         }
         let mut modified = false;
         for &i in &c.hypotheses_pos {
-            let h = xs[i as usize];
+            let h = xs[i];
             let h_ty = crate::infer::infer_type(chk, h)?;
             let h_ty = inst(chk, h_ty);
             // `hType.resolveBinderNameHint`
@@ -2092,7 +2190,10 @@ fn trace_app<C: SimpHost>(
     trace::line(chk, Class::SimpDebug, || {
         let texts = ["app [", "] ", " ", " hasFwdDeps: "];
         let [app, at, of, deps] = texts.map(Piece::Text);
-        let (i, n) = (Piece::Number(i), Piece::Number(infos.params.len()));
+        let (i, n) = (
+            Piece::Number(i.into()),
+            Piece::Number(infos.params.len().into()),
+        );
         let has = Piece::Text(if info.has_fwd_deps { "true" } else { "false" });
         [app, i, at, n, of, Piece::Term(a), deps, has]
     });
@@ -2184,7 +2285,7 @@ fn mk_congr_simp<C: SimpHost>(
         Some(t) => t.map(std::rc::Rc::new),
         None => {
             let t = new_congr_simp(chk, s, f)?.map(std::rc::Rc::new);
-            s.congr_made.push((f, t.clone()));
+            s.congr_new.push((f, t.clone()));
             t
         }
     };
@@ -2515,10 +2616,10 @@ fn reduce_proj_fn<C: SimpHost>(
             return Ok(e2);
         }
         let (_, args) = chk.spine(e);
-        if args.len() <= pi.num_params as usize {
+        if args.len() <= pi.num_params {
             return Ok(None);
         }
-        if crate::ctor::constructor_app(chk, args[pi.num_params as usize])?.is_none() {
+        if crate::ctor::constructor_app(chk, args[pi.num_params])?.is_none() {
             return Ok(None);
         }
         // With `backward.whnf.reducibleClassField` the unfolding already reduced the projection.
@@ -2540,7 +2641,7 @@ fn reduce_step<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId) -
     if let ExprView::MVar(_) = chk.st.expr_view(f) {
         return Ok(inst(chk, e));
     }
-    let cfg = s.cfg;
+    let cfg = s.cfg.clone();
     let meta_cfg = s.meta_cfg;
     with_cfg(chk, meta_cfg, |chk| {
         if cfg.beta && crate::assign::is_head_beta_target_fn(chk, f) {
@@ -2776,9 +2877,7 @@ fn simp_match<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId) ->
     else {
         return decline("simp: simpMatch without the matcher's information");
     };
-    if let Some(r) =
-        simp_match_discrs(chk, s, e, prefix as usize, ndiscrs as usize, arity as usize)?
-    {
+    if let Some(r) = simp_match_discrs(chk, s, e, prefix, ndiscrs, arity)? {
         return Ok(Some(Step::Visit(r)));
     }
     Ok(simp_match_core(chk, s, e, c)?.map(Step::Visit))
@@ -2890,11 +2989,10 @@ fn handed<T>(r: Option<T>, why: &'static str) -> R<T> {
 /// `simpUsingDecide`), other methods' `pre` run by Lean.
 fn pre<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId) -> R<Step> {
     if s.custom_methods {
-        let ctx = s.call_ctx(false);
-        return handed(
-            C::simp_methods_step(chk, false, e, ctx)?,
-            "simp: the methods' pre",
-        );
+        let step = with_lean(chk, s, false, |chk, ctx| {
+            C::simp_methods_step(chk, false, e, ctx)
+        });
+        return handed(step?, "simp: the methods' pre");
     }
     pre_default(chk, s, e)
 }
@@ -2943,11 +3041,10 @@ fn and_then<C: SimpHost>(
 /// `simpArith` and `simpUsingDecide`), other methods' `post` run by Lean.
 fn post<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId) -> R<Step> {
     if s.custom_methods {
-        let ctx = s.call_ctx(false);
-        return handed(
-            C::simp_methods_step(chk, true, e, ctx)?,
-            "simp: the methods' post",
-        );
+        let step = with_lean(chk, s, false, |chk, ctx| {
+            C::simp_methods_step(chk, true, e, ctx)
+        });
+        return handed(step?, "simp: the methods' post");
     }
     post_default(chk, s, e)
 }
@@ -2978,8 +3075,8 @@ fn simp_ground_step<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: Expr
     if !s.cfg.ground {
         return Ok(Step::Continue(None));
     }
-    let ctx = s.call_ctx(false);
-    handed(C::simp_ground(chk, e, ctx)?, "simp: simpGround")
+    let step = with_lean(chk, s, false, |chk, ctx| C::simp_ground(chk, e, ctx));
+    handed(step?, "simp: simpGround")
 }
 
 /// `sevalGround e`: a ground application of a constant neither erased nor a matcher, rewritten
@@ -3317,10 +3414,13 @@ fn forall_meta_telescope_reducing<C: SimpHost>(
                 crate::MVarKind::Natural
             };
             let scope = chk.ctx.mctx().current_lctx();
-            let m = chk
-                .ctx
-                .mctx_mut()
-                .mk_fresh_expr_mvar_in(&mut chk.st, d, kind, scope, 0);
+            let m = chk.ctx.mctx_mut().mk_fresh_expr_mvar_in(
+                &mut chk.st,
+                d,
+                kind,
+                scope,
+                Natural::ZERO,
+            );
             chk.ctx.mctx_mut().name_last_mvar(n);
             chk.ctx.charge_heartbeats(crate::beats::SIMP_MVAR);
             xs.push(m);
@@ -3612,15 +3712,12 @@ fn discharge_prime_core<C: SimpHost>(
     x: ExprId,
     ty: ExprId,
 ) -> R<DischargeOutcome> {
-    // `UInt32.ofNatClamp config.maxDischargeDepth`
-    let max = u32::try_from(s.cfg.max_discharge_depth).unwrap_or(u32::MAX);
-    if s.discharge_depth >= max {
+    if s.discharge_depth >= s.cfg.max_discharge_depth {
         return Ok(DischargeOutcome::MaxDepth);
     }
     chk.ctx.charge_heartbeats(crate::beats::SIMP_DISCHARGE);
     let used = C::simp_used_mark(chk);
-    let cache_mark = C::simp_cache_mark(chk);
-    let mark = s.cache_order.len();
+    s.cache.preserve();
     s.discharge_depth += 1;
     // Another discharger (`simp (disch := tac)`, a tactic's own) is Lean's to run.
     let r = if s.seval {
@@ -3628,17 +3725,19 @@ fn discharge_prime_core<C: SimpHost>(
     } else if s.default_discharge {
         discharge_default(chk, s, ty)
     } else {
-        let ctx = s.call_ctx(false);
-        C::simp_methods_discharge(chk, ty, ctx).and_then(|r| handed(r, "simp: a custom discharger"))
+        with_lean(chk, s, false, |chk, ctx| {
+            C::simp_methods_discharge(chk, ty, ctx)
+        })
+        .and_then(|r| handed(r, "simp: a custom discharger"))
     };
     s.discharge_depth -= 1;
-    // `withPreservedCache`: the entries the discharger added go (an entry is inserted once: the
-    // cache is read before a term is simplified).
-    for e in s.cache_order.split_off(mark) {
-        let k = crate::eqv_key_of(chk, e);
-        s.cache.remove(&k);
+    if let Some(cache) = s.cache.restore(chk) {
+        let added = Found {
+            cache,
+            ..Found::default()
+        };
+        C::simp_preserved_end(chk, added);
     }
-    C::simp_cache_restore(chk, cache_mark);
     match r? {
         Some(proof) => {
             if crate::defeq::is_def_eq(chk, x, proof)? {
@@ -3686,8 +3785,10 @@ fn discharge_default<C: SimpHost>(
 ) -> R<Option<ExprId>> {
     let e = chk.cleanup_annotations(e);
     if is_eqn_thm_hypothesis(chk, e) {
-        let ctx = s.call_ctx(false);
-        match C::simp_discharge_eqn_thm_hypothesis(chk, e, ctx)? {
+        let by_lean = with_lean(chk, s, false, |chk, ctx| {
+            C::simp_discharge_eqn_thm_hypothesis(chk, e, ctx)
+        });
+        match by_lean? {
             Some(Some(p)) => return Ok(Some(p)),
             Some(None) => {}
             None => return decline("simp: discharging an equation theorem's hypothesis"),

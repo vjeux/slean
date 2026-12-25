@@ -353,24 +353,13 @@ impl<'a> MetaOps<'a> for MetaM<'a> {
         f: impl FnOnce(&mut MetaM<'_>) -> MetaResult<R>,
     ) -> MetaResult<R> {
         let ctx = self.inner().ctx();
-        let curr = ctx.curr_rec_depth().to_small().unwrap_or(usize::MAX);
-        let max = ctx
-            .to_cold()
-            .max_rec_depth()
-            .to_small()
-            .unwrap_or(usize::MAX);
-        // a maximum of `0` is no limit (Lean/Exception.lean's `withIncRecDepth`)
-        if max != 0 && curr == max {
-            return Err(crate::core::rt::core_m::max_rec_depth_error(
-                self.inner().ref_(),
-            ));
-        }
+        crate::core::rt::core_m::check_rec_depth(ctx)?;
         // The derived Core context, memoized by the context's identity (crate::meta::derived_ctx): the
         // same `currRecDepth + 1`, and the cold part shared as before.
         let inner_ctx = crate::meta::derived_ctx::derived_core_ctx(
             ctx,
             crate::meta::derived_ctx::Site::IncRecDepth,
-            |ctx| crate::core::rt::core_m::copy_of(ctx).with_curr_rec_depth(Nat::small(curr + 1)),
+            crate::core::rt::core_m::deeper,
         );
         self.with_inner(|c| c.rebind(&inner_ctx), f)
     }

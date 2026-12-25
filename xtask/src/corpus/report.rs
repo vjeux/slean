@@ -453,6 +453,15 @@ impl Report {
                 .join(", "),
         );
         s.push('\n');
+        // spec 040 FR122: agreement says nothing of these, or only of a part of them.
+        let in_part = |p: &&PackageResult| p.verdict == Verdict::NotAllTested;
+        let in_part: Vec<&str> = (self.packages.iter().filter(in_part))
+            .map(|p| p.name.as_str())
+            .collect();
+        if !in_part.is_empty() {
+            let (n, names) = (in_part.len(), in_part.join(", "));
+            s.push_str(&format!("\nNot tested whole, for lack of something on this machine or in the project: {n}, {names}\n"));
+        }
         if let Some(g) = geomean(&speedups) {
             s.push_str(&format!(
                 "\nGeometric mean speedup over the {} agreeing packages (reference wall / slean wall, best run per side): {g:.3}x\n",
@@ -684,6 +693,7 @@ mod tests {
             packs: None,
             noop: None,
             probes: None,
+            programs: vec![],
             tree: None,
             work_resolved: None,
             stdout: "o".into(),
@@ -998,6 +1008,57 @@ mod tests {
         assert_eq!(secs(125.0), "2m05s");
     }
 
+    /// spec 040 FR122: the packages that lacked something are counted and named, and none otherwise.
+    #[test]
+    fn what_wasn_t_tested_is_named_in_the_summary() {
+        let p = |name: &str, verdict| PackageResult {
+            name: name.into(),
+            key: String::new(),
+            rev: "0".repeat(40),
+            category: String::new(),
+            targets: vec![],
+            verdict,
+            modules: None,
+            problems: vec!["not tested, no `cargo` on this machine: e/lib.static".into()],
+            prepared: None,
+            reference: vec![run(1.0, 0)],
+            reference_cached: false,
+            slean: vec![run(1.0, 0)],
+            olean_diffs: vec![],
+            slean_ab: vec![],
+            ab_verdict: None,
+            notes: vec![],
+        };
+        let summary = |packages| {
+            let rep = Report {
+                tier: String::new(),
+                manifest: String::new(),
+                reference: String::new(),
+                slean: None,
+                jobs: 1,
+                rounds: 1,
+                cpus: None,
+                machine: String::new(),
+                started_utc: String::new(),
+                out_of_the_box: true,
+                ab_env: vec![],
+                packages,
+            };
+            rep.markdown()
+        };
+        let md = summary(vec![
+            p("x/whole", Verdict::LeanMatch),
+            p("x/egg", Verdict::NotAllTested),
+            p("x/smt", Verdict::NotAllTested),
+        ]);
+        assert!(
+            md.contains("Verdicts: 1 lean-results-match, 2 not-all-tested"),
+            "{md}"
+        );
+        assert!(md.contains("in the project: 2, x/egg, x/smt\n"), "{md}");
+        assert!(!summary(vec![p("x/whole", Verdict::LeanMatch)]).contains("Not tested whole"));
+    }
+
     /// spec 040 FR69: the report shows the cores each side kept busy (CPU ÷ wall) next to the
     /// wall times, and their averages over the agreeing packages, so a speedup earned by keeping
     /// more cores busy is not read as a per-core one (lean-us-law, Dec 15: 17.5x in wall with
@@ -1147,6 +1208,7 @@ mod noop_tests {
                     usage: usage(w * 2.0),
                 },
             }),
+            programs: vec![],
             tree: None,
             work_resolved: None,
             stdout: "o".into(),

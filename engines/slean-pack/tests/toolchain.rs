@@ -60,6 +60,43 @@ fn module_packs_give_back_the_module_files() {
     }
 }
 
+/// spec 017 FR57: who asks for one of a module's files is given that one as it is among all of them, and nothing where the
+/// module has none of that kind.
+#[test]
+fn a_file_asked_for_alone_is_the_one_among_all() {
+    use slean_base::part::Part;
+    let lib = lib_lean();
+    let dir = std::env::temp_dir().join(format!("slean-pack-one-file-{}", std::process::id()));
+    // `Lean/Expr` has its five files, `Init/Control` an `.olean.server` with nothing in it; `Leanc` isn't in the module
+    // system: its data is one file, without code.
+    let modules = [
+        ("Lean/Expr", true),
+        ("Lean/Expr", false),
+        ("Init/Control", true),
+        ("Leanc", false),
+    ];
+    for (m, with_code) in modules {
+        let olean = lib.join(format!("{m}.olean"));
+        let img = Image::open_module(&olean).unwrap();
+        let of_code = Part::CODE.map(|part| part.beside(&olean));
+        let ir = with_code.then(|| Image::open_chain(&of_code).unwrap());
+        let name = modname::of_path(m.as_ref()).unwrap();
+        let pack = adapter::module_pack(&name, &img, ir.as_ref(), Vec::new()).unwrap();
+        let own = Part::Slean.at(dir.join(m));
+        std::fs::create_dir_all(own.parent().unwrap()).unwrap();
+        std::fs::write(&own, &pack).unwrap();
+        let mut all = adapter::module_files(&Pack::of_bytes(pack).unwrap()).unwrap();
+        for (level, part) in (0u8..).zip(Part::LEVELS) {
+            let among_all = all.iter().position(|(info, _)| info.level == level);
+            let among_all = among_all.map(|i| all.remove(i).1);
+            let alone = adapter::held_part_file(&part.beside(&own));
+            assert!(alone == among_all, "{m}, its .{}", part.ext());
+        }
+        assert!(all.is_empty(), "{m}");
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// spec 017 FR46: a module's code alone, as `leanir` writes it: its `.ir` is a pack that gives back both files that Lean
 /// writes, byte for byte, its `.ir.sig` one that gives back the first. Who reads the file at its path is given the bytes
 /// of Lean's.

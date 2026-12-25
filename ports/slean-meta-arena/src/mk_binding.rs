@@ -6,7 +6,7 @@ use crate::assign::{head_beta, lctx_code, local_decl_depends_on, of_lctx_code};
 use crate::{ArenaCtx, Checker, DelayedAssign, MVarKind, beta_rev, decline, ensure_mvar};
 use slean_kernel::error::LocalDecl;
 use slean_kernel::walk::Memo;
-use slean_term::{BinderInfo, ExprId, ExprView, NameId, Terms as _, TermsMut as _};
+use slean_term::{BinderInfo, ExprId, ExprView, NameId, Natural, Terms as _, TermsMut as _};
 
 /// One of the variables bound, as its declaration has it.
 #[derive(Clone, Copy, Debug)]
@@ -370,7 +370,7 @@ impl Elim {
             ty,
             kind,
             lctx,
-            d.num_scope_args + applied.len() as u32,
+            d.num_scope_args + Natural::from(applied.len()),
         );
         let r = chk.st.mk_apps(n, &applied);
         if opaque {

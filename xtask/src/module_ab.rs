@@ -9,6 +9,7 @@
 use crate::util::{self, Args};
 use slean_oracle::perf::Best;
 use slean_oracle::process::{self as oproc, Usage};
+use slean_oracle::toolchain::users_command;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
@@ -244,7 +245,7 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
     let lean_path = match args.value("lean-path") {
         Some(p) => p.to_string(),
         None => {
-            let o = std::process::Command::new("lake")
+            let o = users_command("lake")
                 .args(["env", "printenv", "LEAN_PATH"])
                 .current_dir(&project)
                 .output()
@@ -278,7 +279,8 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
             pairs.push((index(a)?, index(b)?, only));
         }
     }
-    let jobs = util::jobs(&args);
+    // (a module of Mathlib's holds its imports)
+    let jobs = util::jobs(&args, 512 * slean_oracle::room::MIB);
     // Every configuration on every module, in parallel.
     let work: Vec<(usize, &String)> = (0..tcs.len())
         .flat_map(|t| modules.iter().map(move |m| (t, m)))

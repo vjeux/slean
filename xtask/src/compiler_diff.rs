@@ -1,18 +1,19 @@
 //! `cargo xtask compiler-diff`: the compiler's output bar (spec 023 FR69). Compiles Lean modules
 //! of the reference toolchain's sources with the reference `lean` and with slean, from the same
-//! sources and the same dependency `.olean` files, and compares every file the two runs write
+//! sources and each with the library of its own toolchain (which `cargo xtask oracle library` compares), and compares every file
+//! the two runs write
 //! (`.olean`, `.olean.server`, `.olean.private`, `.ilean`, `.ir`, `.c`) byte for byte, but for a
 //! theorem's proof (spec 001 DEC-7) and what the numbers of free variables decide (DEC-9). Where
 //! the reference writes another module than it ships in its `lib/lean`, the shipped one counts, too.
 
 use crate::util::{self, Args};
+use slean_oracle::toolchain::users_command;
 use std::path::{Path, PathBuf};
-use std::process::Command;
 
 pub const USAGE: &str = "  compiler-diff [--slean <lean>] [--reference <lean>] [--module M]... [--file F.lean]... [--sample N] [--jobs N] [--out DIR]
       The compiler's output bar (spec 023 FR69): compiles Lean modules with the reference `lean`
       (default: stock Lean) and with slean (default target/slean-toolchain/bin/lean), each
-      with the reference's lib/lean as LEAN_PATH, and compares every file the two runs write
+      with its own toolchain's library, and compares every file the two runs write
       (.olean, .olean.server, .olean.private, .ilean, .ir, .ir.sig, .c) byte for byte; of files that
       differ, it names those that are the same module (spec 001 DEC-7) or the same code (DEC-9,
       as the oracle compares them), which are no differences. A module that differs from what
@@ -83,17 +84,9 @@ fn sample(all: &[String], n: usize) -> Vec<String> {
 
 /// Compiles `file` (module `module` under the root `src`) with `lean` into `dir`; the
 /// compiler's stderr on failure.
-fn compile(
-    lean: &Path,
-    src: &Path,
-    lib: &Path,
-    module: &str,
-    file: &Path,
-    dir: &Path,
-) -> Result<(), String> {
+fn compile(lean: &Path, src: &Path, module: &str, file: &Path, dir: &Path) -> Result<(), String> {
     std::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
-    let output = Command::new(lean)
-        .env("LEAN_PATH", lib)
+    let output = users_command(lean)
         .arg("-R")
         .arg(src)
         .arg("-o")
@@ -324,7 +317,8 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         .map(PathBuf::from)
         .unwrap_or_else(|| root.join("target/compiler-diff"));
     let _ = std::fs::remove_dir_all(&out);
-    let jobs = util::jobs(&args);
+    // (2,424 modules, 176 at once: 24 GiB)
+    let jobs = util::jobs(&args, 256 * slean_oracle::room::MIB);
     eprintln!(
         "compiler-diff: {} modules, {} vs {}, {jobs} jobs",
         items.len(),
@@ -336,8 +330,8 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         jobs,
         |(m, root, file)| -> Result<(Vec<String>, Vec<String>), String> {
             let (a, b) = (out.join("reference").join(m), out.join("slean").join(m));
-            compile(&reference, root, &lib, m, file, &a)?;
-            compile(&slean, root, &lib, m, file, &b)?;
+            compile(&reference, root, m, file, &a)?;
+            compile(&slean, root, m, file, &b)?;
             let (diffs, mut notes) = compare(&a, &b, m)?;
             let shipped = out.join("shipped").join(m);
             if diffs.is_empty() || *root != src || !is_as_shipped(&lib, &b, m, &shipped)? {

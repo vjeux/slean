@@ -1,18 +1,20 @@
 //! `cargo xtask export-diff` (spec 014 FR11): slean's `leanexport` against the reference's,
 //! byte for byte. Each case (modules, flags, constants) runs through both binaries, each with its
-//! own toolchain first on `PATH` (`leanexport` finds its sysroot through `lean`); their stdout
-//! (the export) and stderr (panics) are compared, and each side's wall time and peak memory are
-//! reported.
+//! own toolchain first on `PATH`, and both on the reference's library (`LEAN_SYSROOT`): it's the programs that are compared.
+//! (slean's own library has other proofs of some theorems, which `oracle library` leaves out: with it on slean's side every whole
+//! module differs from the first of them on.) Their stdout (the export) and stderr (panics) are compared, and each side's wall
+//! time and peak memory are reported.
 
 use crate::util::Args;
+use slean_oracle::toolchain::users_command;
 use std::io::Read;
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
+use std::process::Stdio;
 use std::time::{Duration, Instant};
 
 pub const USAGE: &str = "  export-diff [--slean <leanexport>] [--reference <leanexport>] [--case 'ARGS…']... [--mathlib] [--out DIR]
       spec 014 FR11: runs slean's leanexport (default target/slean-toolchain/bin/leanexport) and
-      the reference's (default stock Lean's) on each case and compares their outputs byte for
+      the reference's (default stock Lean's) on each case, both on the reference's library, and compares their outputs byte for
       byte (stdout, the export, and stderr, its panics), with each side's wall time and peak
       memory. A case is leanexport's arguments (`--case '--export-mdata Init'`); without --case,
       the default cases: Init, Std and Lean, each flag, chosen constants, missing constants with
@@ -58,26 +60,20 @@ fn status_kib(pid: u32, field: &str) -> Option<u64> {
     l.split_whitespace().nth(1)?.parse().ok()
 }
 
-/// Runs `bin` with `args`, its directory first on `PATH`, stdout to `out`.
-fn run(bin: &Path, args: &[&str], out: &Path) -> Result<Run, String> {
-    let dir = bin.parent().ok_or("a binary has a directory")?;
-    let path = format!(
-        "{}:{}",
-        dir.display(),
-        std::env::var("PATH").unwrap_or_default()
-    );
+/// Runs `bin` with `args` on the library of the toolchain `sysroot`, stdout to `out`.
+fn run(bin: &Path, sysroot: &Path, args: &[&str], out: &Path) -> Result<Run, String> {
     let stdout = std::fs::File::create(out).map_err(|e| format!("{}: {e}", out.display()))?;
     let start = Instant::now();
-    let mut child = Command::new(bin)
+    let mut child = users_command(bin)
         .args(args)
-        .env("PATH", path)
+        .env("LEAN_SYSROOT", sysroot)
         .env("LEAN_BACKTRACE", "0")
         .stdout(stdout)
         .stderr(Stdio::piped())
         .spawn()
         .map_err(|e| format!("{}: {e}", bin.display()))?;
     let mut err_pipe = child.stderr.take().ok_or("stderr is piped")?;
-    let err_reader = std::thread::spawn(move || {
+    let err_reader = slean_base::thread::spawn(move || {
         let mut v = Vec::new();
         let _ = err_pipe.read_to_end(&mut v);
         v
@@ -156,6 +152,8 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
             reference.display()
         ));
     }
+    let library = reference.parent().and_then(Path::parent);
+    let library = library.ok_or("the reference's `leanexport` is in no toolchain")?;
     let out = args.value("out").map(PathBuf::from).unwrap_or_else(|| {
         std::env::temp_dir().join(format!("slean-export-diff-{}", std::process::id()))
     });
@@ -183,8 +181,10 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
     let mut differ = 0;
     for (i, case) in cases.iter().enumerate() {
         let a: Vec<&str> = case.split_whitespace().collect();
-        let r = run(&reference, &a, &out.join(format!("{i}.reference.ndjson")))?;
-        let s = run(&slean, &a, &out.join(format!("{i}.slean.ndjson")))?;
+        let export =
+            |bin: &Path, side: &str| run(bin, library, &a, &out.join(format!("{i}.{side}.ndjson")));
+        let r = export(&reference, "reference")?;
+        let s = export(&slean, "slean")?;
         let mut problems = Vec::new();
         if r.status.code() != s.status.code() {
             problems.push(format!(

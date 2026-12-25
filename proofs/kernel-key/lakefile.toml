@@ -1,0 +1,11 @@
+name = "kernelkey"
+defaultTargets = ["KernelKey", "tie"]
+
+# The key of a value (spec 014 FR87): the kernel's steps, and the proof that they're right.
+[[lean_lib]]
+name = "KernelKey"
+
+# Whether what the kernel did is what the proof is about.
+[[lean_exe]]
+name = "tie"
+root = "Tie"

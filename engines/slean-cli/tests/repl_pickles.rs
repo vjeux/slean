@@ -4,13 +4,12 @@
 use serde_json::{Value, json};
 use std::io::Write;
 use std::path::Path;
-use std::process::{Command, Stdio};
+use std::process::Stdio;
 
 /// The answers of a REPL in `dir` to `requests`, which it must all give, ending with exit code 0.
 fn session(toolchain: &Path, dir: &Path, requests: &[Value]) -> Vec<Value> {
-    let mut child = Command::new(toolchain.join("bin/repl"))
+    let mut child = slean_test_env::slean_tool(toolchain, "repl")
         .current_dir(dir)
-        .env_remove("SLEAN_REPL_SERVER")
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())

@@ -140,7 +140,7 @@ impl Then {
 pub(crate) struct Traced {
     steps: Vec<(Then, Step)>,
     mvars: Vec<TraceMVar>,
-    lmvars: Vec<(LevelMVarId, u64)>,
+    lmvars: Vec<(LevelMVarId, lean_obj::Nat)>,
 }
 
 impl Traced {
@@ -368,7 +368,7 @@ fn shown(on: &mut impl Shows, says: Vec<Piece>) -> Vec<Shown> {
                 let ids = xs.into_iter().map(|x| on.id(x).to_message_data());
                 list(ids.collect())
             }
-            Piece::Number(n) => n.to_message_data(),
+            Piece::Number(n) => lean_obj::Nat::from(&n).to_message_data(),
             Piece::Transparency(t) => {
                 shown.push(Shown::Transparency(t.text()));
                 continue;

@@ -2384,7 +2384,7 @@ mod tests {
             assert_eq!(unrecorded(reader), 0);
             let frame = current_frame().expect("inside a frame");
             let (outside, inside) =
-                std::thread::spawn(move || (reader(), with_frame(frame, reader)))
+                slean_base::thread::spawn(move || (reader(), with_frame(frame, reader)))
                     .join()
                     .unwrap();
             assert_eq!(inside, mine);
@@ -2449,9 +2449,11 @@ mod tests {
         let ((), rec) = recording(|| {
             record(Read::Option { name: 1 }, 7);
             let frame = current_frame().expect("inside a frame");
-            std::thread::spawn(move || with_frame(frame, || record(Read::Option { name: 2 }, 8)))
-                .join()
-                .unwrap();
+            slean_base::thread::spawn(move || {
+                with_frame(frame, || record(Read::Option { name: 2 }, 8))
+            })
+            .join()
+            .unwrap();
         });
         assert_eq!(
             rec.reads,
@@ -2487,7 +2489,7 @@ mod tests {
             let token = capture();
             assert_ne!(token, 0);
             assert_eq!(unrecorded(capture), 0);
-            std::thread::spawn(move || {
+            slean_base::thread::spawn(move || {
                 for (name, fp) in [(2, 8), (3, 9)] {
                     enter(token);
                     record(Read::Option { name }, fp);
@@ -2526,7 +2528,7 @@ mod tests {
         assert_eq!(cmds.len(), 1);
         assert_eq!((cmds[0].pos, cmds[0].syntax), (42, 9));
         assert!(!cmds[0].settled(), "a task still holds the frame");
-        std::thread::spawn(move || {
+        slean_base::thread::spawn(move || {
             enter(token);
             record(Read::Option { name: 2 }, 8);
             exit(token);
@@ -2622,7 +2624,7 @@ mod tests {
                 record(option(2), 8);
                 let frame = current_frame().expect("the linters'");
                 let task = move || with_frame(frame, || cells::written(theirs, false));
-                std::thread::spawn(task).join().unwrap();
+                slean_base::thread::spawn(task).join().unwrap();
             };
             in_linters(lint);
             record(option(3), 9);

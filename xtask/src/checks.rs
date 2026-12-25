@@ -80,7 +80,15 @@ const PRE_PUSH: Runs = In("prepush.rs");
 /// that no run had before.
 pub(crate) const TABLE: Table = &[
     // Lean.
-    ("oracle soundness-corpus", Full(Lean, 8, Every)),
+    // (The corpus's own files and packages, and, on `main`, the files of slean's tests that it runs once more.)
+    (
+        "oracle soundness-corpus --exclude tests/lean/adversarial",
+        Full(Lean, 5, Every),
+    ),
+    (
+        "oracle soundness-corpus --filter tests/lean/adversarial",
+        Full(Lean, 4, OnMain),
+    ),
     (
         "oracle lean-tests --strict --costs --no-latest --slean {lean}",
         Full(Lean, 6, Of(&[Elaborator, Compiler, Runtime])),
@@ -111,10 +119,11 @@ pub(crate) const TABLE: Table = &[
         "oracle edits --strict --no-latest --slean {lean}",
         Full(Lean, 5, OnMain),
     ),
-    // Lean's tests for compiled code, all of it interpreted, and all of it compiled at its first run.
+    // Lean's tests for compiled code, all of it interpreted, and all of it compiled at its first run. (Of 77 mistakes put back one at
+    // a time these four rows noticed the same three.)
     (
         "oracle lean-tests --strict --no-latest --slean {lean} --filter tests/compile --slean-env SLEAN_JIT=0",
-        Full(Lean, 1, Of(&[Compiler])),
+        Full(Lean, 1, OnMain),
     ),
     (
         "oracle lean-tests --strict --no-latest --slean {lean} --filter tests/compile \
@@ -128,12 +137,12 @@ pub(crate) const TABLE: Table = &[
     (
         "oracle lean-tests --strict --no-latest --slean {lean} --filter tests/compile/ \
          --slean-env SLEAN_TUNE=jit-threshold=1,jit-rc-inline-max=0 --slean-env SLEAN_DEBUG=cranelift-verify",
-        Full(Lean, 1, Of(&[Compiler])),
+        Full(Lean, 1, OnMain),
     ),
     (
         "oracle lean-tests --strict --no-latest --slean {lean} --filter tests/compile/ \
          --slean-env SLEAN_TUNE=jit-threshold=3,jit-rc-inline-max=1000000000",
-        Full(Lean, 1, Of(&[Compiler])),
+        Full(Lean, 1, OnMain),
     ),
     (
         "mathlib-edit-check --toolchain {toolchain}",
@@ -145,17 +154,18 @@ pub(crate) const TABLE: Table = &[
     ),
     // The files, and the workspaces that are built, edited and built again: these are one in nine, and take four times as long
     // as all the files. Each is run three times over: with modules as slean keeps them, as `.olean` files, and with all that
-    // slean can keep of a build kept.
+    // slean can keep of a build kept (`(.slean, every proof …)`), which noticed whatever any of the three did when mistakes were put back
+    // one at a time, and stands before a landing alone.
     (
         "oracle slean-tests --strict --no-latest --slean {lean} --exclude .scenario",
         Full(Lean, 3, Every),
     ),
     (
-        "oracle slean-tests --strict --no-latest --slean {lean} --filter (.slean)",
+        "oracle slean-tests --strict --no-latest --slean {lean} --filter (.slean,",
         Full(Lean, 5, Of(&[LakeItself, Packs])),
     ),
     (
-        "oracle slean-tests --strict --no-latest --slean {lean} --filter .scenario --exclude (.slean)",
+        "oracle slean-tests --strict --no-latest --slean {lean} --filter .scenario --exclude (.slean,",
         Full(Lean, 7, OnMain),
     ),
     // What slean keeps, or answers a quicker way than Lean, is looked at once more, and another answer ends the
@@ -208,7 +218,6 @@ pub(crate) const TABLE: Table = &[
         Release(Lean, 30),
     ),
     // Lake, the editor, and what modules and packs hold.
-    ("lake-smoke --toolchain {toolchain}", Full(Lake, 1, OnMain)),
     ("lake-slean-check", Full(Lake, 8, Of(&[LakeItself]))),
     // (Lean's test files as modules of one `lake build`, which run in one process.)
     (
@@ -239,29 +248,28 @@ pub(crate) const TABLE: Table = &[
         "lsp-replay --versions --root tests/lsp-edits --reference {stock}/bin/lean .",
         Full(Lake, 4, Of(&[Editor])),
     ),
-    // The edits below `#print axioms`, with the caches that could keep an earlier answer off.
     (
-        "lsp-replay --versions --root tests/lsp-edits --compare --env SLEAN_PROOF_CACHE=0 \
-         axioms_of_a_proof.lean axioms_variants.lean axioms_import_lean.lean",
-        Full(Lake, 1, Of(&[Editor])),
-    ),
-    (
-        "lsp-replay --versions --root tests/lsp-edits --compare --env SLEAN_PACK=0 \
-         axioms_of_a_proof.lean axioms_variants.lean axioms_import_lean.lean",
-        Full(Lake, 1, Of(&[Editor])),
+        "edit-plans --toolchain {toolchain} --stock {stock} --seed {seed}",
+        Full(Lake, 4, Of(&[Editor])),
     ),
     ("snapshot test", Full(Lake, 1, Of(&[Editor]))),
-    ("lake-archive-check", Full(Lake, 1, OnMain)),
-    ("lake-custom-check", Full(Lake, 1, OnMain)),
+    ("lake-archive-check", Full(Lake, 1, Of(&[LakeItself]))),
+    ("lake-custom-check", Full(Lake, 1, Of(&[LakeItself]))),
     ("lake-precompile-check", Full(Lake, 2, Of(&[Compiler]))),
     ("lake-cdn-check", Full(Lake, 2, OnMain)),
-    ("lake-catalog-check", Full(Lake, 1, OnMain)),
+    (
+        "lake-catalog-check --lean-tests {lean4}/tests/lake/tests",
+        Full(Lake, 1, Of(&[LakeItself])),
+    ),
     ("lake-ram-check", Full(Lake, 1, OnMain)),
     (
         "lake-plan-check --toolchain {toolchain} --stock {stock} --fuzz 60 --seed {seed} --strace",
         Full(Lake, 8, OnMain),
     ),
-    ("lake-repeats --lean-src {lean4}", Full(Lake, 7, OnMain)),
+    (
+        "lake-repeats --lean-src {lean4}",
+        Full(Lake, 7, Of(&[LakeItself])),
+    ),
     (
         "import-plans --toolchain {toolchain} --stock {stock} --seed {seed}",
         Full(Lake, 3, Of(&[Packs])),
@@ -272,7 +280,7 @@ pub(crate) const TABLE: Table = &[
         Full(Lake, 1, OnMain),
     ),
     ("stale-code-check", Full(Lake, 6, Of(&[Packs]))),
-    ("own-files-check", Full(Lake, 1, OnMain)),
+    ("own-files-check", Full(Lake, 1, Of(&[Packs, LakeItself]))),
     (
         "stale-native-check --toolchain {toolchain}",
         Full(Lake, 2, OnMain),
@@ -301,7 +309,7 @@ pub(crate) const TABLE: Table = &[
     ("lints", Full(Code, 3, Every)),
     ("other-systems", Full(Code, 6, Every)),
     ("crate-tests", Full(Code, 8, Every)),
-    ("selftests", Full(Code, 1, OnMain)),
+    ("selftests", Full(Code, 1, Of(&[Elaborator]))),
     (
         "aot-bench --lean-src {lean4} --runs 1",
         Full(Code, 7, OnMain),
@@ -317,19 +325,20 @@ pub(crate) const TABLE: Table = &[
         "oracle lean-tests-smoke --strict --no-latest --slean {memcheck}",
         Full(Code, 9, OnMain),
     ),
-    ("alloc-stress --sanitizer none", Full(Code, 1, OnMain)),
+    (
+        "alloc-stress --sanitizer none",
+        Full(Code, 1, Of(&[Runtime])),
+    ),
     ("alloc-stress --sanitizer address", Full(Code, 2, OnMain)),
     (
         "compiler-diff --slean {lean} --sample 3000",
         Full(Code, 3, OnMain),
     ),
-    ("rt-tests --lean-src {lean4}", Full(Code, 1, OnMain)),
     (
         "rt-tests --lean-src {lean4} --dir engines/slean-rt/tests/lean",
         Full(Code, 1, OnMain),
     ),
     ("grammar-gen --check", Full(Code, 1, Of(&[Elaborator]))),
-    ("ir-heartbeats --slean {lean}", Full(Code, 1, OnMain)),
     ("proof-check", Full(Code, 1, Of(&[Compiler]))),
     ("stock-names --check --stock {stock}", Full(Code, 1, OnMain)),
     ("c-functions --check --stock {stock}", Full(Code, 1, OnMain)),
@@ -429,6 +438,7 @@ pub(crate) const TABLE: Table = &[
     ("full-check", Tool),
     ("kbench", Tool),
     ("kbench-build", Tool),
+    ("lake-smoke", Tool),
     ("land", Tool),
     ("lean-src", Tool),
     ("lowering-diff", Tool),
@@ -472,6 +482,11 @@ const ASKED_FOR: &[(&str, &str)] = &[
     ("crate-tests", " --exact "),
     // The lines that the oracle's own test writes, which go on to whoever asks for such (spec 040 FR34).
     ("crate-tests", "a test of the oracle: ended"),
+    // The snapshot that official Lean itself saved, which slean is given and refuses (spec 043 FR8).
+    (
+        "crate-tests",
+        " --incr-load=stock A.lean: runs on another toolchain: ",
+    ),
     // A block without a type, given to the kernel whose rule that a block has one is broken on purpose (spec 040 FR108): its first
     // type isn't there. With no rule broken that check asks for every answer, and `oracle kernel-fuzz` for a whole kernel's.
     (
@@ -495,6 +510,16 @@ const ASKED_FOR: &[(&str, &str)] = &[
     (
         "oracle soundness-corpus",
         " names_past_every_array.lean: INTERNAL PANIC: out of memory",
+    ),
+    // Both once more where all files are one batch of `verify-batch --strict` (spec 040 FR124): the process that has the file ends, and
+    // what the batch says of each file is compared.
+    (
+        "oracle soundness-corpus",
+        " verify-batch --worker - --forbid-axioms --kernel-replay: INTERNAL PANIC: Nat.shiftl exponent is too big",
+    ),
+    (
+        "oracle soundness-corpus",
+        " verify-batch --worker - --forbid-axioms --kernel-replay: INTERNAL PANIC: out of memory",
     ),
     // The recursion without an end that issue_44_frames_past_a_page.lean has its own `lean` run.
     ("oracle soundness-corpus", "/Boom.lean: stack overflow: "),
@@ -532,6 +557,10 @@ const ASKED_FOR: &[(&str, &str)] = &[
     ("lake-slean-check", "/unsafe-code/"),
     // (stock Lean v4.33.1 ends there by an assertion of its interpreter's, `ir_interpreter.cpp`.)
     ("lake-slean-check", ": 'unreachable' code was reached"),
+    // The builds that are told by variables to take stock Lean's toolchain.
+    ("lake-slean-check", "/which-lean/"),
+    // It compares the programs, on one library.
+    ("export-diff", "/leanexport "),
     // The package with the modules that end in the middle, and the files that call a function nobody wrote.
     ("errors-alone", "/errors-alone/build-slean: "),
     (
@@ -555,6 +584,9 @@ struct Found {
     /// Its last line, or why it's wrong.
     said: String,
     secs: u64,
+    /// What all its processes held at most, in GiB (spec 040 FR118).
+    #[serde(default)]
+    gib: f64,
     /// Beside the others it was wrong, and why.
     beside: Option<String>,
     /// Of a check that goes by random numbers, its seed: one that was wrong is asked again with the same.
@@ -566,6 +598,9 @@ struct Found {
 #[derive(Default, Serialize, Deserialize)]
 struct Record {
     commit: String,
+    /// Git's name for all of the commit's files: another commit that has them is the same question.
+    #[serde(default)]
+    tree: String,
     lean: String,
     /// Whether it's of the checks that a landing waits for, with a toolchain that isn't built as a release is: a file of its
     /// own, `<commit>.landing.json`.
@@ -577,6 +612,11 @@ struct Record {
 
 fn dir(root: &Path) -> PathBuf {
     root.join("target/full-check")
+}
+
+/// Git's name for all the files of `commit`, its tree's.
+fn files_of(root: &Path, commit: &str) -> Option<String> {
+    crate::git::out(root, &["rev-parse", &format!("{commit}^{{tree}}")]).ok()
 }
 
 impl Record {
@@ -598,18 +638,22 @@ impl Record {
             .filter(|r| r.landing == landing)
             .unwrap_or_else(|| Record {
                 commit: commit.to_string(),
+                tree: files_of(root, commit).unwrap_or_default(),
                 lean: slean_base::lean_release::VERSION.to_string(),
                 landing,
                 found: BTreeMap::new(),
             })
     }
 
-    /// Those of `commit` that lie here, other machines' among them.
+    /// Those of `commit` that lie here, other machines' among them, and those of a commit with the very same files: its message alone says
+    /// something else, as where a reader was named after the checks had run.
     fn all(root: &Path, commit: &str) -> Vec<Record> {
+        let files = files_of(root, commit);
+        let is_its = |r: &Record| r.commit == commit || Some(&r.tree) == files.as_ref();
         let there = std::fs::read_dir(dir(root)).into_iter().flatten().flatten();
-        let of = there.filter(|e| e.file_name().to_string_lossy().starts_with(commit));
-        of.filter_map(|e| Record::of_file(&e.path(), commit))
-            .collect()
+        let all = there.filter_map(|e| std::fs::read(e.path()).ok());
+        let all = all.filter_map(|text| serde_json::from_slice::<Record>(&text).ok());
+        all.filter(is_its).collect()
     }
 
     fn write(&self, root: &Path) -> Result<(), String> {
@@ -811,13 +855,15 @@ const CHECKED: [(&str, &str, &str); 2] = [
 ];
 
 /// Builds what [`CHECKED`] has for `row`. (`slean` knows what is there already, and of which commit.)
-fn checked(row: &str, root: &Path, logs: &Path) -> Result<(), String> {
+fn checked(row: &str, root: &Path, logs: &Path, gib: u64) -> Result<(), String> {
     for (_, flag, _) in CHECKED.iter().filter(|(place, ..)| row.contains(place)) {
         let log = logs.join(format!("slean{flag}.log"));
         let failed = |e: std::io::Error| format!("{}: {e}", log.display());
         let out = std::fs::File::create(&log).map_err(failed)?;
         let own = std::env::current_exe().map_err(|e| e.to_string())?;
-        let built = Command::new(own)
+        let mut slean = Command::new(own);
+        slean_oracle::room::give(&mut slean, gib);
+        let built = slean
             .args(["slean", flag])
             .current_dir(root)
             .stderr(out.try_clone().map_err(failed)?)
@@ -884,7 +930,7 @@ impl Places {
     }
 }
 
-/// The variable by which the full check hears of a process that crashed, as this process has it: for one that a check
+/// The variable by which the full check hears of a process that crashed or ran on another toolchain, as this process has it: for one that a check
 /// starts with an environment of its own (FR86).
 pub(crate) fn crashes_noted() -> Option<(&'static str, std::ffi::OsString)> {
     let name = slean_oracle::toolchain::CRASHES;
@@ -898,7 +944,8 @@ fn file_name(row: &str) -> String {
     words.join("-").chars().take(200).collect()
 }
 
-/// The lines left by processes that crashed ([`slean_base::crash`]) but for those that `row` asks for.
+/// The lines left by processes that crashed ([`slean_base::crash`]), or ran on another toolchain
+/// ([`slean_base::toolchain::note_another_s_module`]), but for those that `row` asks for.
 fn crashes(row: &str, left: &str) -> Vec<String> {
     let asked = |line: &str| {
         ASKED_FOR
@@ -921,7 +968,6 @@ fn check(
     cpus: Option<&(String, usize)>,
     logs: &Path,
 ) -> Found {
-    let start = Instant::now();
     let same = was.filter(|f| !f.right).and_then(|f| f.seed);
     let seed = same.unwrap_or(places.seed);
     let name = file_name(row);
@@ -934,11 +980,19 @@ fn check(
     if was.is_some_and(|f| !f.right) && log.is_file() {
         let _ = std::fs::rename(&log, logs.join(format!("{name}.wrong.log")));
     }
+    // (it waits here where another check, or another run on this machine, holds what it needs)
+    let room = slean_oracle::room::hold(holds(row), |free| {
+        println!(
+            "(waits for memory: {row} holds {} GiB, and {free} are free)",
+            holds(row)
+        );
+    });
+    let (start, held) = (Instant::now(), std::cell::Cell::new(0));
     let run = || -> Result<String, String> {
         if row.contains("{repl}") {
             community_repl(&places.repl, &places.stock, logs)?;
         }
-        checked(row, root, logs)?;
+        checked(row, root, logs, room.gib)?;
         let failed = |e: std::io::Error| format!("{}: {e}", log.display());
         let out = std::fs::File::create(&log).map_err(failed)?;
         let own = std::env::current_exe().map_err(|e| e.to_string())?;
@@ -962,9 +1016,8 @@ fn check(
             .stdin(std::process::Stdio::null())
             .stderr(out.try_clone().map_err(failed)?)
             .stdout(out);
-        // (The half hour: the first run on a machine makes what the others find, stock Lean's Mathlib for one.)
-        let limit = Duration::from_secs(60 * (4 * minutes + 30));
-        let ended = crate::util::wait_with_budget(&mut c, limit);
+        slean_oracle::room::give(&mut c, room.gib);
+        let ended = crate::util::wait_and_weigh(&mut c, limit(minutes), &held);
         let text = String::from_utf8_lossy(&std::fs::read(&log).map_err(failed)?).into_owned();
         let last = text.lines().rev().find(|l| !l.trim().is_empty());
         let last = slean_oracle::slean::truncate(last.unwrap_or("").trim(), 200);
@@ -982,7 +1035,7 @@ fn check(
             Err(why) => why.clone(),
         };
         found = Err(format!(
-            "{} process(es) crashed, the first: {first} ({said})",
+            "{} process(es) crashed, or ran on another toolchain, the first: {first} ({said})",
             left.len()
         ));
     }
@@ -990,18 +1043,37 @@ fn check(
         right: found.is_ok(),
         said: found.unwrap_or_else(|why| why),
         secs: start.elapsed().as_secs(),
+        gib: held.get() as f64 / slean_oracle::room::GIB as f64,
         beside: None,
         seed: row.contains("{seed}").then_some(seed),
     }
 }
 
+/// How long a check may take that takes `minutes`. (The half hour: the first run on a machine makes what the others find, stock
+/// Lean's Mathlib for one.)
+fn limit(minutes: u64) -> Duration {
+    Duration::from_secs(60 * (4 * minutes + 30))
+}
+
+/// Those of `ran` that took more than three quarters of their time ([`limit`]), each as a line: right by now, and the next that a
+/// slower machine makes wrong.
+fn near_their_limits(ran: &[(&str, u64)], found: &BTreeMap<String, Found>) -> Vec<String> {
+    let near = |(row, minutes): &(&str, u64)| {
+        let (secs, may) = (found.get(*row)?.secs, limit(*minutes).as_secs());
+        let line = format!("{row} took {} min of {}", secs / 60, may / 60);
+        (4 * secs > 3 * may).then_some(line)
+    };
+    ran.iter().filter_map(near).collect()
+}
+
 /// `what` was found of the check `row`, as a line.
 fn line(row: &str, what: &Found) -> String {
     let mut line = format!(
-        "{} {:>3}:{:02}  {row}: {}",
+        "{} {:>3}:{:02} {:>5.1} GiB  {row}: {}",
         if what.right { "right" } else { "WRONG" },
         what.secs / 60,
         what.secs % 60,
+        what.gib,
         what.said
     );
     if let Some(why) = &what.beside {
@@ -1078,6 +1150,61 @@ pub(crate) fn no_cores() {
     }
 }
 
+/// spec 040 FR118: what the checks hold at most, in GiB, all of a check's processes together, on 176 processors: the first line whose text
+/// is in the check's own holds for it, and a check without one holds [`LITTLE`]. Each check says at its end what it held ([`Found::gib`]).
+const HOLD: [(&str, u64); 30] = [
+    (
+        "oracle slean-tests --strict --no-latest --slean {lean} --slean-env SLEAN_DEBUG=recheck",
+        64,
+    ),
+    ("--filter .scenario", 180),
+    ("--filter (.slean,", 130),
+    ("oracle lean-tests-smoke", 130),
+    (
+        "oracle lean-tests --strict --no-latest --slean {lean} --slean-env SLEAN_DEBUG=recheck",
+        64,
+    ),
+    ("oracle lean-tests --strict --costs", 48),
+    ("oracle lean-tests", 8),
+    ("oracle mathlib-modules", 42),
+    ("oracle heartbeats", 42),
+    ("oracle depths", 36),
+    ("oracle edits", 20),
+    ("oracle calls", 100),
+    ("oracle lean-bench", 24),
+    ("corpus run", 150),
+    ("mathlib-edit-check", 48),
+    ("sessions-shuffled", 80),
+    ("crate-tests", 72),
+    ("lake-slean-check", 62),
+    ("compiler-diff", 26),
+    ("lake-tests-check", 22),
+    ("other-systems", 16),
+    ("rt-tests", 16),
+    ("import-plans", 100),
+    ("edit-plans", 37),
+    ("kernel-exports", 16),
+    ("canary", 24),
+    ("lake-cdn-check", 10),
+    ("lake-repeats", 10),
+    ("abi-verify", 8),
+    ("lints", 8),
+];
+
+/// What a check holds that has no line in [`HOLD`], in GiB.
+const LITTLE: u64 = 6;
+
+/// What a build of slean holds that a check asks for ([`CHECKED`]), in GiB.
+const BUILD: u64 = 26;
+
+/// What the check `row` holds at most, in GiB.
+fn holds(row: &str) -> u64 {
+    let of = HOLD.iter().find(|(text, _)| row.contains(text));
+    let build = CHECKED.iter().any(|(place, ..)| row.contains(place));
+    let build = if build { BUILD } else { 0 };
+    of.map_or(LITTLE, |(_, gib)| *gib).max(build)
+}
+
 /// Which build of slean a check needs.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Needs {
@@ -1112,12 +1239,11 @@ const WITHOUT: [&str; 17] = [
 
 /// The checks that go by what a release's build alone has: its time and instructions ([`counts`]), its own core library, how a
 /// process of it ends (it can't unwind), how deep its stack is and what it counts as heartbeats.
-const AS_RELEASED: [&str; 12] = [
+const AS_RELEASED: [&str; 11] = [
     "oracle lean-tests",
     "oracle library",
     "oracle heartbeats",
     "oracle growth",
-    "ir-heartbeats",
     "compiler-diff",
     "determinism",
     "own-files-check",
@@ -1330,7 +1456,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             "(the lanes share this machine's processors: it has few, or `taskset` does nothing on it. A check that's wrong beside the others may be so for that.)"
         );
     }
-    let beside = std::thread::scope(|s| {
+    let beside = slean_base::sync::scope(|s| {
         let lanes: Vec<_> = SIDE_BY_SIDE
             .iter()
             .enumerate()
@@ -1376,13 +1502,10 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     all?;
     aside.transpose()?;
     let record = record.into_inner().unwrap();
-    let ran: Vec<&str> = [Lean, Lake, Code, Alone]
-        .into_iter()
-        .flat_map(|l| of(l).into_iter().map(|(row, _)| row))
-        .collect();
+    let ran: Vec<(&str, u64)> = [Lean, Lake, Code, Alone].into_iter().flat_map(of).collect();
     let wrong: Vec<String> = ran
         .iter()
-        .filter_map(|row| Some((row, record.found.get(*row)?)))
+        .filter_map(|(row, _)| Some((row, record.found.get(*row)?)))
         .filter(|(_, f)| !f.right)
         .map(|(row, f)| line(row, f))
         .collect();
@@ -1409,6 +1532,9 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     }
     if others > 0 {
         println!("not run: {others} others, by --only, --part or --without-toolchain");
+    }
+    for near in near_their_limits(&ran, &record.found) {
+        println!("near its limit: {near}");
     }
     println!(
         "full-check of {commit}: {} check(s) in {} min, {} right, {} WRONG",
@@ -1503,6 +1629,58 @@ mod tests {
         }
     }
 
+    /// spec 040 FR118: what a check holds is said once, by the first line of [`HOLD`] that is in the check's own, and each line there is
+    /// some check's.
+    #[test]
+    fn what_a_check_holds_is_listed() {
+        let first = |row: &str| HOLD.iter().position(|(text, _)| row.contains(text));
+        let used: BTreeSet<usize> = TABLE.iter().filter_map(|(row, _)| first(row)).collect();
+        let idle: Vec<_> = (0..HOLD.len()).filter(|i| !used.contains(i)).collect();
+        assert!(
+            idle.is_empty(),
+            "no check has {:?}",
+            idle.iter().map(|i| HOLD[*i].0).collect::<Vec<_>>()
+        );
+        let of = |start: &str| {
+            let row = TABLE.iter().find(|(row, _)| row.starts_with(start));
+            holds(row.unwrap().0)
+        };
+        assert_eq!(
+            of("oracle slean-tests --strict --no-latest --slean {lean} --filter .scenario"),
+            180
+        );
+        assert_eq!(
+            of("oracle slean-tests --strict --no-latest --slean {lean} --slean-env"),
+            64
+        );
+        assert_eq!(of("oracle mathlib-modules"), 42);
+        assert_eq!(of("spec-check"), LITTLE);
+        // (a build that checks memory comes first)
+        assert_eq!(of("canary --memcheck"), BUILD);
+    }
+
+    /// spec 004 FR82: a check that took more than three quarters of the time it may take is named, right or wrong; one that didn't
+    /// run isn't.
+    #[test]
+    fn a_check_near_its_limit_is_named() {
+        let took = |secs: u64| Found {
+            right: true,
+            said: "ok".into(),
+            secs,
+            gib: 0.5,
+            beside: None,
+            seed: None,
+        };
+        // (each may take four times its ten minutes, and half an hour)
+        let found = [("a", 70 * 60), ("b", 52 * 60), ("c", 53 * 60)];
+        let found = found.map(|(row, secs)| (row.to_string(), took(secs)));
+        let ran = [("a", 10), ("b", 10), ("c", 10), ("d", 10)];
+        assert_eq!(
+            near_their_limits(&ran, &found.into()),
+            ["a took 70 min of 70", "c took 53 min of 70"]
+        );
+    }
+
     /// spec 004 FR82: a check's arguments, with this run's paths and a seed of its own.
     #[test]
     fn a_rows_places_are_filled_in() {
@@ -1531,13 +1709,9 @@ mod tests {
         );
         let memcheck = places.args("canary --slean {memcheck}", 1).pop().unwrap();
         assert!(memcheck.ends_with("/target/slean-memcheck-toolchain/bin/lean"));
-        let edits = crate::util::repo_root().join("tests/lsp-edits");
         for (row, _) in TABLE {
             let args = places.args(row, 1);
             assert!(!args.iter().any(|a| a.contains('{')), "{row}");
-            // The files that it names are there, below its `--root`.
-            let mut files = args.iter().filter(|a| a.ends_with(".lean"));
-            assert!(files.all(|f| edits.join(f).is_file()), "{row}");
         }
     }
 
@@ -1596,14 +1770,15 @@ mod tests {
             right: true,
             said: "ok".into(),
             secs: 61,
+            gib: 0.5,
             beside: None,
             seed: None,
         };
-        assert_eq!(line("a", &alone), "right   1:01  a: ok");
+        assert_eq!(line("a", &alone), "right   1:01   0.5 GiB  a: ok");
         alone.beside = Some("a timeout".into());
         assert_eq!(
             line("a", &alone),
-            "right   1:01  a: ok (alone; beside the others: a timeout)"
+            "right   1:01   0.5 GiB  a: ok (alone; beside the others: a timeout)"
         );
     }
 
@@ -1622,6 +1797,7 @@ mod tests {
             right,
             said: "3 differ".into(),
             secs: 1,
+            gib: 0.5,
             beside: None,
             seed: None,
         };
@@ -1662,6 +1838,7 @@ mod tests {
                     right,
                     said,
                     secs: 1,
+                    gib: 0.5,
                     beside: None,
                     seed,
                 },
@@ -1710,12 +1887,14 @@ mod tests {
             right,
             said: if right { "ok" } else { "too many" }.to_string(),
             secs: 1,
+            gib: 0.5,
             beside: None,
             seed: None,
         };
         let found = rows.iter().map(|(r, right)| (r.to_string(), found(*right)));
         let record = Record {
             commit: commit.into(),
+            tree: files_of(w, commit).unwrap(),
             lean: "4.0.0".into(),
             landing,
             found: found.collect(),
@@ -1875,6 +2054,40 @@ mod tests {
         assert!(e.contains("it did not run") && e.contains(&asked), "{e}");
     }
 
+    /// spec 004 FR79, spec 035 FR34: what was right on a commit is right on one with the same files and another message, for a landing and for
+    /// a release; not on one with another file, whatever its record's name says.
+    #[test]
+    fn a_commit_with_the_same_files_was_checked() {
+        let r = of_this_lean("same-files");
+        let (w, git) = (r.dir(), crate::commits::tests::git);
+        let base = head(&w);
+        r.commit("ports/a/src/lib.rs", "a\n", "a program");
+        let checked = head(&w);
+        write_record(
+            &w,
+            &format!("{checked}.json"),
+            &checked,
+            false,
+            &every_right(),
+        );
+        assert_eq!(releasable(&w, &checked), Ok(vec![]));
+        assert_eq!(right(&w, &base, &checked), Ok(()));
+
+        git(&w, &["commit", "-q", "--amend", "-m", "a program, read"]);
+        let read = head(&w);
+        assert_ne!(read, checked);
+        assert_eq!(releasable(&w, &read), Ok(vec![]));
+        assert_eq!(right(&w, &base, &read), Ok(()));
+
+        std::fs::write(w.join("ports/a/src/lib.rs"), "b\n").unwrap();
+        git(
+            &w,
+            &["commit", "-q", "-a", "--amend", "-m", "a program, read"],
+        );
+        assert!(releasable(&w, &head(&w)).is_err());
+        assert!(right(&w, &base, &head(&w)).is_err());
+    }
+
     /// spec 035 FR34: what a release's archive is built with, by its path; and none of this tree's crates is built with what isn't: no
     /// `Cargo.toml` depends on such a crate but for tests, and what a source takes a file from there for is a test.
     #[test]
@@ -2026,6 +2239,7 @@ mod tests {
             right: false,
             said: "1 process(es) crashed".into(),
             secs: 1,
+            gib: 0.5,
             beside: None,
             seed: None,
         };

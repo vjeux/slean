@@ -291,7 +291,8 @@ pub fn check(slean: &Path, stock: &Path, scratch: &Path) -> Vec<String> {
         }
     }
     let states: Vec<(usize, Files)> = states.into_iter().enumerate().collect();
-    let jobs = std::thread::available_parallelism().map_or(4, |n| n.get().div_ceil(4).min(16));
+    let most = slean_oracle::machine::cpus().div_ceil(4).min(16);
+    let jobs = slean_oracle::room::at_once(slean_oracle::room::GIB, most);
     let fresh = par_map(&states, jobs, |(i, files)| {
         let dir = scratch.join(format!("fresh-{i}"));
         let values = write(&dir.join("ws"), files).and_then(|()| lakes.build(&dir, Stock, "U"));

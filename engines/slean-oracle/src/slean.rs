@@ -17,26 +17,23 @@
 //! runs as declined, grouped by reason, instead of as failures. Today's `slean` declines
 //! everything (it prints that it implements nothing and exits with code 2).
 
-use crate::hash::{self, H};
+use crate::hash::{self, H, KeyBuilder};
 use crate::toolchain::CRASHES;
+use slean_base::toolchain::Toolchain;
 use std::path::{Path, PathBuf};
 
 #[derive(Clone, Debug)]
 pub struct Slean {
     pub bin: PathBuf,
-    /// Hash of the binary, of its sibling `lake` if any, and of `env`: results cached for one
-    /// binary and environment are reused only for them.
+    /// Hash of its toolchain, every file, and of `env`: results cached for one toolchain and environment are reused only for
+    /// them.
     pub id: H,
-    /// Hash of the binary and its `lake` alone: what a toolchain directory holding them depends on
-    /// (one per binary, whatever the environment, so programs that key caches on their own path
+    /// Hash of its toolchain alone: what a toolchain directory with links to it depends on
+    /// (one per toolchain, whatever the environment, so programs that key caches on their own path
     /// see the same binary in every pass).
-    pub bin_id: H,
+    pub toolchain_id: H,
     /// Extra environment of every slean process (`--slean-env`, e.g. a mode switch).
     pub env: Vec<(String, String)>,
-    /// slean's own `lake`, when the binary has one next to it (`cargo xtask slean` puts both
-    /// in `target/slean-toolchain/bin`): tests that run Lake then run it instead of the
-    /// reference's.
-    pub lake: Option<PathBuf>,
     /// Whether the binary is slean (it knows `--slean-version`) and so records its runs in
     /// `SLEAN_INTERNAL_TRACE`. Another binary under test (a patched Lean build) does not: its tests
     /// count as running it.
@@ -59,8 +56,115 @@ pub fn inherited_slean_vars() -> Vec<(String, String)> {
     v
 }
 
-/// The core library of a toolchain of slean's, as a path from its directory.
-const CORE_PACK: &str = "lib/lean/core.slean";
+/// The toolchain that `bin` is in the `bin` of, if it's in one.
+fn toolchain_of(bin: &Path) -> Option<Toolchain> {
+    let at = Toolchain::at(bin.ancestors().nth(2)?);
+    at.lib_dir().is_dir().then_some(at)
+}
+
+/// The directory of the toolchain of `bin`, a program that's compared with stock Lean's.
+pub(crate) fn toolchain_root(bin: &Path) -> Result<PathBuf, String> {
+    let toolchain = toolchain_of(bin).ok_or_else(|| format!("{}: in no toolchain", bin.display()));
+    toolchain.map(|t| t.root().to_path_buf())
+}
+
+/// spec 040 FR117: the toolchain that slean's program `bin` is of, with everything in it that Lean's tests, Lake and a program that
+/// they link go by; else an error that names what it lacks. Nobody puts stock Lean's in the place of a part that's missing: what's
+/// compared then is stock Lean with itself.
+pub fn whole_toolchain(bin: &Path) -> Result<Toolchain, String> {
+    let toolchain = toolchain_of(bin).ok_or_else(|| {
+        format!(
+            "{}: a program of slean's in no toolchain (`cargo xtask slean` makes one)",
+            bin.display()
+        )
+    })?;
+    let lib = toolchain.lib_dir();
+    // (Lean's core is one file, or in a toolchain that a release is made of a file for each module)
+    let core = ["core.slean", "Init.slean"].map(|name| lib.join(name));
+    let core = core.iter().find(|p| p.is_file()).unwrap_or(&core[0]);
+    let tools = [
+        "lean",
+        "lake",
+        "leanc",
+        "leanchecker",
+        "leanexport",
+        "leanir",
+        "leanmake",
+        "repl",
+    ];
+    let libraries = ["leanshared", "Lake_shared"].map(|name| toolchain.library(name));
+    let archives = ["libslean_rt_static.a", "libInit.a", "libStd.a"].map(|name| lib.join(name));
+    let read =
+        ["include/lean/lean.h", "share/lean/lean.mk"].map(|name| toolchain.root().join(name));
+    let parts = tools.iter().map(|name| toolchain.program(name));
+    let parts = parts
+        .chain(libraries)
+        .chain(archives)
+        .chain(read)
+        .chain([core.clone()]);
+    let lacks: Vec<String> = parts
+        .filter(|p| !p.is_file())
+        .map(|p| {
+            p.strip_prefix(toolchain.root())
+                .unwrap_or(&p)
+                .display()
+                .to_string()
+        })
+        .collect();
+    match lacks.is_empty() {
+        true => Ok(toolchain),
+        false => Err(format!(
+            "slean's toolchain {} lacks {} (`cargo xtask slean` makes a whole one)",
+            toolchain.root().display(),
+            lacks.join(", ")
+        )),
+    }
+}
+
+/// The key of the toolchain that the program `bin` is of: of what's in every file of it that a run reads, wherever it lies. (Not its
+/// sources, nor when it was built.) A program that's of none, as a test's, has its own.
+///
+/// Until Dec 24 2026 it went by `lean`, `lake` and Lean's core alone: with another `libleanshared.so`, runtime or `lean.h` a run
+/// got the results of the one before.
+fn toolchain_id(bin: &Path) -> Result<H, String> {
+    let mut k = KeyBuilder::new("slean-toolchain");
+    let Some(toolchain) = toolchain_of(bin) else {
+        return Ok(k.str("lean").hash(hash::file(bin)?).finish());
+    };
+    for part in ["bin", "include", "lib", "share"] {
+        if toolchain.root().join(part).is_dir() {
+            hash_tree(&mut k, toolchain.root(), Path::new(part))?;
+        }
+    }
+    Ok(k.finish())
+}
+
+/// Adds the files of the directory `dir` of `root` to the key `k`, by their names there and what's in them. A link to a program beside
+/// it is that (most of slean's tools are links to one program); any other, as a toolchain has that was laid out by links, is what it leads
+/// to: a directory's files, too.
+fn hash_tree(k: &mut KeyBuilder, root: &Path, dir: &Path) -> Result<(), String> {
+    let at = root.join(dir);
+    let failed = |e: std::io::Error| format!("{}: {e}", at.display());
+    let entries: Result<Vec<_>, _> = std::fs::read_dir(&at).map_err(failed)?.collect();
+    let mut entries = entries.map_err(failed)?;
+    entries.sort_by_key(|e| e.file_name());
+    for e in entries {
+        let (file, name) = (e.path(), dir.join(e.file_name()));
+        let beside = |to: &PathBuf| to.components().count() == 1;
+        if let Some(to) = std::fs::read_link(&file).ok().filter(beside) {
+            k.str(&name.to_string_lossy())
+                .str("link")
+                .str(&to.to_string_lossy());
+        } else if file.is_dir() {
+            hash_tree(k, root, &name)?;
+        } else {
+            k.str(&name.to_string_lossy())
+                .str("file")
+                .hash(hash::file(&file)?);
+        }
+    }
+    Ok(())
+}
 
 impl Slean {
     pub fn new(bin: &Path) -> Result<Slean, String> {
@@ -71,7 +175,6 @@ impl Slean {
         let bin = bin
             .canonicalize()
             .map_err(|e| format!("{}: {e}", bin.display()))?;
-        let lake = bin.parent().map(|d| d.join("lake")).filter(|p| p.is_file());
         // Every SLEAN_* variable of the oracle's own environment goes to slean explicitly,
         // and so into the key of its results (`toolchain::clean_env` removes the inherited
         // ones): a switch set in the shell must never reuse results computed without it.
@@ -87,61 +190,33 @@ impl Slean {
             }
         }
         env.sort();
-        let mut parts = vec![("lean", hash::file(&bin)?)];
-        if let Some(l) = &lake {
-            parts.push(("lake", hash::file(l)?));
-        }
-        // Its library too: the same `lean` without one fails every test (Dec 22, a toolchain that had none), and with it
-        // those failures were given back.
-        let library = bin.ancestors().nth(2).map(|tc| tc.join(CORE_PACK));
-        if let Some(l) = library.filter(|p| p.is_file()) {
-            parts.push(("library", hash::file(&l)?));
-        }
-        let of = |what: &str| {
-            let mut k = hash::KeyBuilder::new(what);
-            for (part, h) in &parts {
-                k.str(part).hash(*h);
-            }
-            k
-        };
-        let bin_id = of("slean-binary").finish();
-        let mut k = of("slean");
+        let toolchain_id = toolchain_id(&bin)?;
+        let mut k = KeyBuilder::new("slean");
+        k.hash(toolchain_id);
         for (key, v) in &env {
             k.str(key).str(v);
         }
+        // (`slean 1.12.0`, or `slean dev (<commit>)`)
+        let asked = std::process::Command::new(&bin)
+            .arg("--slean-version")
+            .output();
+        let traces = asked.is_ok_and(|o| o.status.success() && o.stdout.starts_with(b"slean "));
+        if traces {
+            whole_toolchain(&bin)?;
+        }
         Ok(Slean {
-            traces: std::process::Command::new(&bin)
-                .arg("--slean-version")
-                .stdout(std::process::Stdio::null())
-                .stderr(std::process::Stdio::null())
-                .status()
-                .is_ok_and(|s| s.success()),
+            traces,
             bin,
             id: k.finish(),
-            bin_id,
+            toolchain_id,
             env,
-            lake,
         })
     }
 
     /// What the results' cache key is made of, for reports.
     pub fn key_description(&self) -> String {
-        let mut s = format!(
-            "binary {} ({})",
-            self.bin.display(),
-            hash::file(&self.bin)
-                .map(|h| h.hex()[..12].to_string())
-                .unwrap_or_default()
-        );
-        if let Some(l) = &self.lake {
-            s.push_str(&format!(
-                ", lake {} ({})",
-                l.display(),
-                hash::file(l)
-                    .map(|h| h.hex()[..12].to_string())
-                    .unwrap_or_default()
-            ));
-        }
+        let id = self.toolchain_id.hex();
+        let mut s = format!("toolchain of {} ({})", self.bin.display(), &id[..12]);
         if self.env.is_empty() {
             s.push_str(", no extra environment");
         } else {
@@ -384,6 +459,89 @@ mod tests {
             .count();
         assert_eq!(own, ENV_SLOTS, "{:?}", spec.env);
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// spec 040 FR117: a toolchain of slean's that lacks a part is an error that names it: nobody puts stock Lean's there.
+    /// spec 040 FR7: the results' key goes by every file of the toolchain, and by none beside it, nor where it lies.
+    #[cfg(unix)]
+    #[test]
+    fn a_toolchain_that_lacks_a_part_is_refused_and_another_one_is_told() {
+        let root = std::env::temp_dir().join(format!("slean-whole-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let one = root.join("one");
+        let library = Toolchain::at(&one).library("leanshared");
+        let library = library.strip_prefix(&one).unwrap().to_path_buf();
+        let shared = Toolchain::at(&one).library("Lake_shared");
+        let parts = [
+            "lib/lean/core.slean",
+            "lib/lean/libslean_rt_static.a",
+            "lib/lean/libInit.a",
+            "lib/lean/libStd.a",
+            "include/lean/lean.h",
+            "share/lean/lean.mk",
+            "slean-build.json",
+        ];
+        let write = |at: PathBuf, text: &str| {
+            std::fs::create_dir_all(at.parent().unwrap()).unwrap();
+            std::fs::write(at, text).unwrap();
+        };
+        write(one.join("bin/lean"), "lean");
+        for tool in [
+            "lake",
+            "leanc",
+            "leanchecker",
+            "leanexport",
+            "leanir",
+            "leanmake",
+            "repl",
+        ] {
+            std::os::unix::fs::symlink("lean", one.join("bin").join(tool)).unwrap();
+        }
+        parts.iter().for_each(|p| write(one.join(p), p));
+        write(one.join(&library), "library");
+        std::os::unix::fs::symlink(library.file_name().unwrap(), &shared).unwrap();
+        let lean = one.join("bin/lean");
+        assert_eq!(whole_toolchain(&lean).unwrap(), Toolchain::at(&one));
+        let id = |root: &Path| toolchain_id(&root.join("bin/lean")).unwrap();
+        let was = id(&one);
+        write(one.join("slean-build.json"), "another time");
+        assert_eq!(id(&one), was);
+        // the same one elsewhere
+        crate::fetch::link_tree(&one, &root.join("two")).unwrap();
+        assert_eq!(id(&root.join("two")), was);
+        for part in [
+            "include/lean/lean.h",
+            "lib/lean/libslean_rt_static.a",
+            library.to_str().unwrap(),
+        ] {
+            let text = std::fs::read_to_string(one.join(part)).unwrap();
+            write(one.join(part), "another");
+            assert_ne!(id(&one), was, "{part}");
+            std::fs::remove_file(one.join(part)).unwrap();
+            assert_ne!(id(&one), was, "{part}");
+            let why = whole_toolchain(&lean).unwrap_err();
+            assert!(why.contains(part), "{part}: {why}");
+            write(one.join(part), &text);
+            assert_eq!(id(&one), was, "{part}");
+        }
+        // one whose library is a link: what lies behind the link counts
+        let three = root.join("three");
+        crate::fetch::link_tree(&one.join("bin"), &three.join("bin")).unwrap();
+        crate::fetch::link_tree(&one.join("include"), &three.join("include")).unwrap();
+        crate::fetch::link_tree(&one.join("share"), &three.join("share")).unwrap();
+        std::fs::create_dir_all(three.join("lib")).unwrap();
+        std::os::unix::fs::symlink(one.join("lib/lean"), three.join("lib/lean")).unwrap();
+        assert_eq!(id(&three), was);
+        write(one.join("lib/lean/core.slean"), "another core");
+        assert_ne!(id(&three), was);
+        assert_eq!(id(&three), id(&one));
+        std::fs::remove_file(one.join("bin/leanir")).unwrap();
+        assert!(whole_toolchain(&lean).unwrap_err().contains("bin/leanir"));
+        // a program that's in no toolchain
+        write(root.join("alone/lean"), "lean");
+        assert!(whole_toolchain(&root.join("alone/lean")).is_err());
+        assert!(toolchain_id(&root.join("alone/lean")).is_ok());
+        std::fs::remove_dir_all(&root).unwrap();
     }
 
     #[test]

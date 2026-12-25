@@ -10,8 +10,8 @@
 //! snapshot. A file of `-- reads:` lines (tests/incr-reads) holds what its commands' recordings
 //! must hold, and must not, instead: what the cut-off decides by.
 use crate::util::{Args, par_map, repo_root};
+use slean_oracle::toolchain::users_command;
 use std::path::{Path, PathBuf};
-use std::process::Command;
 
 pub const USAGE: &str = "  incr-check [--slean BIN] [--keep] [--lake] <file or dir>...
       spec 043's cut-off against a run without a snapshot, over the scenario files given (each
@@ -258,7 +258,7 @@ fn reads_pass(bin: &Path, dir: &Path, text: &str, claims: &[ReadClaim]) -> Resul
     std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
     std::fs::write(dir.join("Scenario.lean"), text).map_err(|e| e.to_string())?;
     let log = dir.join("record.jsonl");
-    let out = Command::new(bin)
+    let out = users_command(bin)
         .current_dir(dir)
         .arg("./Scenario.lean")
         .env("XDG_CACHE_HOME", dir.join("cache"))
@@ -306,7 +306,7 @@ fn reads_pass(bin: &Path, dir: &Path, text: &str, claims: &[ReadClaim]) -> Resul
 
 /// One `lean` run in `dir` on `Scenario.lean`: its standard output (the messages).
 fn lean(bin: &Path, dir: &Path, args: &[String], log: bool) -> Result<(String, String), String> {
-    let mut cmd = Command::new(bin);
+    let mut cmd = users_command(bin);
     // `./`: the file's directory known to Lean (`include_str` reads a path relative to it).
     cmd.current_dir(dir).args(args).arg("./Scenario.lean");
     // A cache of the run's own, so that one run's caches do not serve another's.
@@ -440,7 +440,7 @@ fn modules_pass(bin: &Path, dir: &Path) -> Result<usize, String> {
         ];
         let compile = |text: &str| -> Result<(), String> {
             std::fs::write(dir.join("Dep.lean"), text).map_err(io)?;
-            let out = Command::new(bin)
+            let out = users_command(bin)
                 .current_dir(&dir)
                 .env("XDG_CACHE_HOME", dir.join("cache"))
                 .args(["-o", &module.display().to_string(), "Dep.lean"])
@@ -796,7 +796,7 @@ mod tests {
 /// One fresh `lean` run in `cwd` with `args` (the file among them), the proof-term cache off (a
 /// run filling it changes what a later one writes): its standard output then its exit code.
 fn plain_run(bin: &Path, cwd: &Path, args: &[String]) -> Result<String, String> {
-    let out = Command::new(bin)
+    let out = users_command(bin)
         .current_dir(cwd)
         .args(args)
         .env("LEAN_PATH", cwd)
@@ -844,7 +844,7 @@ fn sessions_pass(bin: &Path, dir: &Path, scenarios: &[(String, String)]) -> Resu
         expected.push((name.clone(), d, clean));
     }
     let n = expected.len();
-    let mut child = Command::new(bin)
+    let mut child = users_command(bin)
         .arg("--lake-worker")
         .arg("65536")
         .arg(n.max(1).to_string())

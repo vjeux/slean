@@ -35,6 +35,11 @@ def numbers (a b : List (Nat × String)) : Bool × Bool :=
 
 @[noinline] def same (n : Nat) : Nat := n
 
+#print axioms direct_eq'
+#print axioms asDecidable_eq
+#print axioms fromElsewhere_eq
+#print axioms inside_eq
+
 def main : IO Unit := do
   IO.println s!"{direct} {asDecidable} {fromElsewhere} {inside}"
   let l := [(same 1, "x")]

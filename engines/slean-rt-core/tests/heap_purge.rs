@@ -4,7 +4,7 @@
 //! Not in a `memcheck` build, whose quarantine keeps freed blocks off their pages.
 #![cfg(all(target_os = "linux", not(feature = "memcheck")))]
 
-use slean_rt_core::alloc::{FRAGMENT_DELAYS, alloc_small, collect, free_small, purge_delay_ms};
+use slean_rt_core::alloc::{alloc_small, collect, free_small, purge_delay_ms};
 use slean_rt_core::lean::lean_object;
 
 /// The process's resident memory in bytes (`/proc/self/statm`'s second field, in 4 KiB pages).
@@ -30,20 +30,12 @@ fn after_the_purge_delay() {
     ));
 }
 
-/// Past the delay after which free pages sharing a 2 MiB range with live ones go back too.
-fn after_the_fragment_delay() {
-    std::thread::sleep(std::time::Duration::from_millis(
-        (purge_delay_ms() * FRAGMENT_DELAYS) as u64 + 200,
-    ));
-}
-
 /// spec 010 FR18: a thread that allocated 128 MiB of small blocks and freed them keeps that memory
 /// when it collects at once (a daemon's next request reuses it) and gives it back to the system
 /// when it collects later, as an idle worker does: first the free pages of segments that keep one
-/// live block per MiB of blocks (15 of every 16 pages free, every 2 MiB range partly used), which go
-/// back only after `FRAGMENT_DELAYS` purge delays (not after one), then the whole empty segments
-/// once those go too. The positive control, `collect` without purging: the resident set
-/// stayed at its peak.
+/// live block per MiB of blocks (15 of every 16 pages free, every 2 MiB range partly used), after
+/// one purge delay as whole ranges do, then the whole empty segments once those go too. The
+/// positive control, `collect` without purging: the resident set stayed at its peak.
 #[test]
 fn idle_heaps_give_free_pages_back() {
     short_purge_delay();
@@ -82,15 +74,6 @@ fn idle_heaps_give_free_pages_back() {
             grown >> 20
         );
         after_the_purge_delay();
-        assert!(collect(), "partly used ranges: kept for the fragment delay");
-        let kept_later = resident();
-        assert!(
-            kept_later > base + grown / 2,
-            "free pages of partly used ranges went back after one purge delay ({} MiB of {} MiB left)",
-            (kept_later - base) >> 20,
-            grown >> 20
-        );
-        after_the_fragment_delay();
         assert!(!collect(), "nothing younger than the delay is left");
         let partly = resident();
         assert!(

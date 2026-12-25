@@ -29,17 +29,21 @@ pub(crate) enum Part {
     Lake,
     Editor,
     Runtime,
+    /// What writes a module for another kernel to check.
+    Exporter,
 }
-use Part::{Compiler, Editor, Elaborator, Kernel, Lake, Packs, Runtime};
+use Part::{Compiler, Editor, Elaborator, Exporter, Kernel, Lake, Packs, Runtime};
 
-const EVERYTHING: &[Part] = &[Elaborator, Kernel, Compiler, Packs, Lake, Editor, Runtime];
+const EVERYTHING: &[Part] = &[
+    Elaborator, Kernel, Compiler, Packs, Lake, Editor, Runtime, Exporter,
+];
 
 /// What the files whose names begin so belong to: the first that fits. A file that none of these names belongs to everything:
 /// what every program stands on (`slean-base`, `lean-obj`, `lean-types`, `Cargo.toml`), and what nobody thought of.
 const FILES: &[(&str, &[Part])] = &[
     ("engines/slean-kernel/", &[Kernel]),
     ("ports/slean-kernel-lean/", &[Kernel, Elaborator]),
-    ("ports/slean-leanexport/", &[Kernel]),
+    ("ports/slean-leanexport/", &[Kernel, Exporter]),
     ("engines/slean-term/", &[Kernel, Elaborator]),
     ("ports/slean-meta-arena/", &[Elaborator]),
     ("engines/slean-sat/", &[Elaborator]),
@@ -87,7 +91,6 @@ const FILES: &[(&str, &[Part])] = &[
     ("fuzz/", &[]),
     ("perf/", &[]),
     ("corpus/", &[]),
-    ("assets/", &[]),
     (".github/", &[]),
     ("NOTICE", &[]),
 ];
@@ -203,7 +206,7 @@ mod tests {
     #[test]
     fn a_landing_waits_for_what_its_files_can_break() {
         let always = [
-            "oracle soundness-corpus",
+            "oracle soundness-corpus --exclude tests/lean/adversarial",
             "oracle slean-tests --strict --no-latest --slean {lean} --exclude .scenario",
             "spec-check",
             "lints",
@@ -240,9 +243,10 @@ mod tests {
             }
         }
         assert_eq!(rows(&["notes.md", "specs/001-a/spec.md"]), [""; 0]);
+        assert_eq!(rows(&["README.md", "assets/a.svg"]), [""; 0]);
         // What's placed at no part waits for what every landing does.
         let none = rows(&["NOTICE"]);
-        assert_eq!(none, rows(&["assets/a.svg"]));
+        assert_eq!(none, rows(&["NOTICE", "assets/a.svg"]));
         assert!(none.len() < lake.len() && lake.len() < all.len());
         let objects = rows(&["ports/slean-leanobj/src/form.rs"]);
         assert!(objects.iter().any(|r| r.contains("kernel-fuzz")));
@@ -264,10 +268,10 @@ mod tests {
     #[test]
     fn a_changed_check_has_to_be_right() {
         let of = |file: &str, row: &str| rows(&[file]).iter().any(|r| r.starts_with(row));
-        assert!(!of("xtask/src/util.rs", "lake-repeats"));
-        assert!(of("xtask/src/lake_repeats.rs", "lake-repeats"));
+        assert!(!of("xtask/src/util.rs", "lake-ram-check"));
+        assert!(of("xtask/src/lake_ram_check.rs", "lake-ram-check"));
         assert!(of("xtask/src/lake_slean_check/a.rs", "lake-slean-check"));
-        assert!(!of("xtask/src/lake_slean_check.rs", "lake-smoke"));
+        assert!(!of("xtask/src/lake_slean_check.rs", "lake-repeats"));
         assert!(of("xtask/src/kernel_fuzz.rs", "oracle kernel-fuzz"));
         assert!(!of("xtask/src/startup.rs", "startup"));
         for w in waits_for(&["Cargo.toml", "xtask/src/perf.rs"]) {

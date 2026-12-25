@@ -183,7 +183,8 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
                 .drain()
                 .map(|(n, k)| (k, n))
                 .collect();
-            counts.sort_unstable_by(|a, b| b.cmp(a));
+            // (what a debugging run prints)
+            counts.sort_unstable_by_key(|&(k, n)| (std::cmp::Reverse(k), n.any_order()));
             slean_base::eprintln!("unfolds in {}:", self.name_str(c.cval().name));
             for (k, n) in counts.iter().take(25) {
                 slean_base::eprintln!("  {k:>9}  {}", self.name_str(*n));
@@ -1303,7 +1304,7 @@ mod tests {
     #[test]
     fn an_export_s_block_checker_starts_a_new_session_past_its_limit() {
         // On a thread with the stack room a check takes.
-        std::thread::Builder::new()
+        slean_base::thread::Builder::new()
             .stack_size(256 << 20)
             .spawn(|| {
                 let text = include_str!("../../tests/data/closed-values.ndjson");

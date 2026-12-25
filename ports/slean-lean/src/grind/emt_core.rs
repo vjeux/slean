@@ -131,11 +131,9 @@ pub(crate) fn check_coverage(
         let pattern_vars: Vec<Name> = found
             .iter()
             .map(|b| {
-                let bidx = b.to_u64().unwrap_or(0) as usize;
-                match n.checked_sub(bidx + 1).and_then(|i| xs.get(i)) {
-                    Some(x) => fvar_name(x),
-                    None => Name::anonymous(),
-                }
+                let none = crate::data::vocab::expr_consts::inst_inhabited_expr;
+                let x = crate::data::panic::elem_from_the_end(xs, b, none);
+                crate::sym::sym_m::fvar_id_bang(&x).name().clone()
             })
             .collect();
         let thm_vars: HashSet<Name> = xs.iter().map(fvar_name).collect();

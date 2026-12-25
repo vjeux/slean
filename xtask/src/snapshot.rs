@@ -3,6 +3,7 @@
 
 use serde_json::{Value, json};
 use slean_oracle::process::{Spec, run};
+use slean_oracle::toolchain::users_command;
 use slean_snapshot::holes::{Hole, find_sorries, hole_text, splice};
 use slean_snapshot::lsp::LspError;
 use slean_snapshot::session::{BranchArgs, SnapshotSession};
@@ -273,11 +274,9 @@ fn repl_session(
     character: u64,
 ) -> Result<(Value, Value, bool), String> {
     use std::io::{BufRead, Write};
-    let mut child = std::process::Command::new(slean)
+    let mut child = users_command(slean)
         .args(["snapshot", "repl"])
         .arg(file)
-        .env_remove("LEAN_SYSROOT")
-        .env_remove("LEAN_WORKER_PATH")
         .stdin(std::process::Stdio::piped())
         .stdout(std::process::Stdio::piped())
         .stderr(std::process::Stdio::null())
@@ -1137,7 +1136,7 @@ fn run_test(
     s2.close();
 
     // FR11: the command line, `slean snapshot holes` and `search`.
-    let holes_out = std::process::Command::new(&slean)
+    let holes_out = users_command(&slean)
         .args(["snapshot", "holes"])
         .arg(&file)
         .output()
@@ -1149,11 +1148,10 @@ fn run_test(
             && listed[0]["line"] == holes[0].line,
         || String::from_utf8_lossy(&holes_out.stdout).to_string(),
     );
-    let search_out = std::process::Command::new(&slean)
+    let search_out = users_command(&slean)
         .args(["snapshot", "search"])
         .arg(&file)
         .args(["--hole", "0", "--candidate", "omega", "--candidate", "rfl"])
-        .env_remove("LEAN_SYSROOT")
         .output()
         .map_err(|e| format!("{}: {e}", slean.display()))?;
     let found: Value = serde_json::from_slice(&search_out.stdout).unwrap_or(Value::Null);
@@ -1492,7 +1490,7 @@ fn bench(a: &crate::util::Args) -> Result<(), String> {
         let t = Instant::now();
         let results = std::sync::Mutex::new(vec![None; pairs.len()]);
         let next = std::sync::atomic::AtomicUsize::new(0);
-        std::thread::scope(|sc| {
+        slean_base::sync::scope(|sc| {
             for _ in 0..par.max(1) {
                 sc.spawn(|| {
                     loop {

@@ -146,7 +146,7 @@ mod tests {
         CURRENT.with(|c| c.borrow_mut().push(7));
         created(0x2000);
         CURRENT.with(|c| c.borrow_mut().pop());
-        let seen = std::thread::spawn(|| {
+        let seen = slean_base::thread::spawn(|| {
             let mut seen = Vec::new();
             for _ in 0..2 {
                 let ctx = enter(0x2000);

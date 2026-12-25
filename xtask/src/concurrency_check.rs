@@ -6,6 +6,9 @@
 //! (`budget().min(…)`, `budget().clamp(…)`), and a literal count of helpers asked
 //! (`acquire_for_work(8, …)`). Pre-push runs it.
 //!
+//! xtask and slean-oracle, which start processes and no threads of slean's, go by the memory, too (spec 040 FR118): how many run at once
+//! comes from slean-oracle's `room`. The processor count is refused there but for the places in [`BY_PROCESSORS`], each with its reason.
+//!
 //! Read from the crates' sources, comments left out, without their `tests/` and `benches/`
 //! directories (a test may start the threads it tests with). Allowed: slean-os, which asks the
 //! system for slean-base; and slean-oracle, which measures the machine rather than spreading work.
@@ -14,6 +17,9 @@
 //! `RwLock`, `OnceLock`, `LazyLock`, `Once` or `thread::scope`: slean-base's `sync` has them, noting
 //! who waits for them and what a scope lends. Nor does what a session runs use std's `eprintln!` or its
 //! backtraces, whose locks a thread that stops for good would keep: slean-base has both.
+//!
+//! And (spec 010 FR95) no crate starts a thread by std's `spawn` or `Builder`: slean-base's `thread` has them, whose threads let go of
+//! themselves.
 
 use std::path::{Path, PathBuf};
 
@@ -27,6 +33,80 @@ const ALLOWED_STD_LOCKS: &[&str] = &[
     "engines/slean-base/src/sync.rs",
     "engines/slean-rt-core/src/alloc.rs",
 ];
+
+/// The crates that start threads by std: slean-base's `thread` is made of it, and slean-os is below that.
+const STD_THREADS: &[&str] = &["engines/slean-base/src/thread.rs", "engines/slean-os/src/"];
+
+/// spec 040 FR118: the files of xtask and slean-oracle that ask how many processors there are, how often, and why that's enough there.
+const BY_PROCESSORS: &[(&str, usize, &str)] = &[
+    (
+        "engines/slean-oracle/src/corpus.rs",
+        1,
+        "how busy the machine is, by its processors",
+    ),
+    ("engines/slean-oracle/src/machine.rs", 1, "the count itself"),
+    (
+        "engines/slean-oracle/src/perf.rs",
+        1,
+        "a report says which machine it is of",
+    ),
+    ("xtask/src/catch_check.rs", 1, "threads that read sources"),
+    (
+        "xtask/src/checks.rs",
+        1,
+        "the lanes' shares of the processors; their memory is `HOLD`",
+    ),
+    ("xtask/src/global_state.rs", 1, "threads that read sources"),
+    (
+        "xtask/src/lake_slean_check/directories.rs",
+        1,
+        "how many builds' places the check takes, which hold nothing",
+    ),
+    (
+        "xtask/src/lake_slean_check/left_tasks.rs",
+        1,
+        "as many tasks as one `lean` runs at once",
+    ),
+    (
+        "xtask/src/release.rs",
+        1,
+        "a verdict says which machine it was reached on",
+    ),
+    ("xtask/src/tcb.rs", 1, "threads of one `slean-kcheck`"),
+    (
+        "xtask/src/training.rs",
+        1,
+        "a floor on small runners, below `room`'s number elsewhere",
+    ),
+];
+
+/// The places of xtask and slean-oracle that ask for the processors and aren't in [`BY_PROCESSORS`], or that it has and that are gone.
+fn by_processors(root: &Path) -> Vec<String> {
+    let mut files = vec![];
+    for of in ["xtask", "engines/slean-oracle"] {
+        crate::util::walk(&root.join(of).join("src"), &mut files);
+    }
+    let own = Path::new(file!()).file_name();
+    let mut wrong = vec![];
+    for f in files
+        .iter()
+        .filter(|f| f.extension().is_some_and(|x| x == "rs"))
+    {
+        let rel = f.strip_prefix(root).unwrap_or(f).display().to_string();
+        let text = std::fs::read_to_string(f).unwrap_or_default();
+        let code =
+            |l: &&str| !l.trim_start().starts_with("//") && l.contains("available_parallelism");
+        let there = text.lines().filter(code).count();
+        let listed = BY_PROCESSORS.iter().find(|(file, ..)| *file == rel);
+        if f.file_name() != own && there != listed.map_or(0, |(_, n, _)| *n) {
+            wrong.push(format!(
+                "{rel}: {there} place(s) go by the number of processors alone: how many run at once is `slean_oracle::room`'s to say, or \
+                 BY_PROCESSORS has the file, how often, and why (spec 040 FR118)"
+            ));
+        }
+    }
+    wrong
+}
 
 /// The crates no session runs the code of: tools, and what runs in the Rust compiler.
 const NO_SESSION_CRATES: &[&str] = &[
@@ -66,6 +146,36 @@ fn std_unseen(text: &str) -> Vec<(usize, &'static str)> {
         if code.contains("Backtrace::force_capture") || code.contains("Backtrace::capture") {
             let why = "std's backtrace: use slean_base::panic::backtrace";
             out.push((i + 1, why));
+        }
+    }
+    out
+}
+
+/// Each use of std's threads in `text`'s code, but for what asks about the calling one: its line and its name.
+fn std_threads(text: &str) -> Vec<(usize, &'static str)> {
+    const STARTS: &[&str] = &[
+        "spawn",
+        "Builder",
+        "JoinHandle",
+        "ScopedJoinHandle",
+        "Scope",
+    ];
+    let mut out = Vec::new();
+    for (i, line) in text.lines().enumerate() {
+        let code = line.split("//").next().unwrap_or("");
+        for (at, path) in code.match_indices("std::thread::") {
+            // one name, or the names of an import's group
+            let rest = code[at + path.len()..]
+                .split([';', '}'])
+                .next()
+                .unwrap_or("");
+            let mut names = rest.split(|c: char| !c.is_alphanumeric() && c != '_');
+            let named: Vec<&str> = match rest.starts_with('{') {
+                true => names.collect(),
+                false => names.next().into_iter().collect(),
+            };
+            let started = STARTS.iter().filter(|s| named.contains(s));
+            out.extend(started.map(|&name| (i + 1, name)));
         }
     }
     out
@@ -213,7 +323,7 @@ fn refused(text: &str) -> Vec<(usize, String)> {
 pub fn run(_args: impl Iterator<Item = String>) -> Result<(), String> {
     let n = check(&crate::util::repo_root())?;
     eprintln!(
-        "concurrency-check: {n} files, every thread count from slean-base's budget, every lock its own"
+        "concurrency-check: {n} files, every thread and thread count from slean-base, every lock its own"
     );
     Ok(())
 }
@@ -246,6 +356,22 @@ pub fn check(root: &Path) -> Result<usize, String> {
     }
     files.clear();
     for r in crate::util::crate_roots(root) {
+        collect(&r, &[], &mut files);
+    }
+    files.sort();
+    for f in &files {
+        let rel = f.strip_prefix(root).unwrap_or(f).display().to_string();
+        if STD_THREADS.iter().any(|allowed| rel.starts_with(allowed)) {
+            continue;
+        }
+        for (line, name) in std_threads(&std::fs::read_to_string(f).unwrap_or_default()) {
+            errors.push(format!(
+                "{rel}:{line}: std's thread::{name}: use slean_base::thread::{name} (spec 010 FR95)"
+            ));
+        }
+    }
+    files.clear();
+    for r in crate::util::crate_roots(root) {
         collect(&r, LEFT_OUT_CRATES, &mut files);
     }
     files.sort();
@@ -258,11 +384,12 @@ pub fn check(root: &Path) -> Result<usize, String> {
             errors.push(format!("{rel}:{line}: {why}"));
         }
     }
+    errors.extend(by_processors(root));
     if errors.is_empty() {
         Ok(files.len())
     } else {
         Err(format!(
-            "concurrency-check (spec 010 FR58, spec 044 FR38): thread counts and locks outside slean-base:\n  {}",
+            "concurrency-check (spec 010 FR58, FR95, spec 044 FR38): threads, their number and locks outside slean-base:\n  {}",
             errors.join("\n  ")
         ))
     }
@@ -324,6 +451,35 @@ mod tests {
         assert!(refused(fine).is_empty(), "{:?}", refused(fine));
     }
 
+    /// spec 040 FR118: a command of xtask's or of the oracle's that starts as many as there are processors is refused, and a place that was
+    /// allowed to and is gone, too.
+    #[test]
+    fn a_command_goes_by_the_memory() {
+        let dir = std::env::temp_dir().join(format!("slean-by-processors-{}", std::process::id()));
+        let src = dir.join("xtask/src");
+        std::fs::create_dir_all(&src).unwrap();
+        let write = |name: &str, text: &str| std::fs::write(src.join(name), text).unwrap();
+        let count = "let n = std::thread::available_parallelism();\n";
+        write("training.rs", count);
+        write("a.rs", "// available_parallelism in prose\n");
+        assert_eq!(by_processors(&dir), Vec::<String>::new());
+        write("a.rs", count);
+        write("training.rs", "");
+        let wrong = by_processors(&dir);
+        assert_eq!(wrong.len(), 2, "{wrong:?}");
+        assert!(
+            wrong
+                .iter()
+                .any(|w| w.starts_with("xtask/src/a.rs: 1 place"))
+        );
+        assert!(
+            wrong
+                .iter()
+                .any(|w| w.starts_with("xtask/src/training.rs: 0 place"))
+        );
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
     /// spec 044 FR38: std's locks and one-time initializers are refused, named in full or
     /// imported, on one line or several; what goes with them, slean-base's own and a comment are
     /// not.
@@ -347,6 +503,26 @@ mod tests {
         let found = std_locks(text);
         let found: Vec<(usize, &str)> = found.iter().map(|(l, n)| (*l, n.as_str())).collect();
         assert_eq!(found, named);
+    }
+
+    /// spec 010 FR95: threads that std starts are refused, and the types of their handles, named in full or imported; what asks about
+    /// the calling thread, slean-base's own and a comment are not.
+    #[test]
+    fn std_s_threads_are_refused() {
+        let text = "std::thread::spawn(|| ()); // std::thread::Builder\n\
+                    let b = std::thread::Builder::new();\n\
+                    use std::thread::{JoinHandle, LocalKey, sleep};\n\
+                    slean_base::thread::spawn(|| std::thread::yield_now());\n\
+                    // std::thread::spawn\n\
+                    use std::thread::LocalKey;\n\
+                    h: std::thread::ScopedJoinHandle<'_, ()>, t: std::thread::Thread,\n";
+        let named = [
+            (1, "spawn"),
+            (2, "Builder"),
+            (3, "JoinHandle"),
+            (7, "ScopedJoinHandle"),
+        ];
+        assert_eq!(std_threads(text), named);
     }
 
     /// spec 044 FR10: std's `eprintln!` and backtraces are refused, slean-base's and a comment are not.

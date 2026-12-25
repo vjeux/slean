@@ -83,6 +83,10 @@ def isLeafA (b : Bool) (y : Leaf) : Nat :=
 theorem isLeafA_eq : (isLeafA true (.b 5), isLeafA false (.b 5), isLeafA false .a) = (100, 200, 100) := by decide
 theorem isLeafA_eq' : (isLeafA true (.b 5), isLeafA false (.b 5), isLeafA false .a) = (100, 200, 100) := by native_decide
 
+#print axioms totals_eq'
+#print axioms orders_eq'
+#print axioms isLeafA_eq'
+
 def main : IO Unit := do
   IO.println s!"{totals (same 5)}"
   IO.println s!"{orders (same 1) (same 0)}"

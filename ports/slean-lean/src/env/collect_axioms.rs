@@ -36,8 +36,8 @@ struct M<'a> {
     ext_find: &'a Closure,
     env: &'a LeanEnvironment,
     kenv: &'a KernelEnvironment,
-    /// What the kernel took into `kenv`.
-    taken: TakenIn,
+    /// What the kernel took into `kenv`, for whoever reports (spec 014 FR99); `None` for Lean's own functions.
+    taken: Option<TakenIn>,
     seen: Seen,
     axioms: NameSet,
 }
@@ -77,8 +77,8 @@ impl M<'_> {
         let info: Option<ConstantInfo> =
             crate::env::environment::kernel_find(self.kenv, c, slean_record::ConstPart::Body)
                 .cloned();
-        // spec 014 FR99: one that isn't what the kernel took in is an axiom of its own
-        if !self.taken.has(c, info.as_ref()) {
+        // spec 014 FR99: in a report, one that isn't what the kernel took in is an axiom of its own
+        if (self.taken.as_ref()).is_some_and(|taken| !taken.has(c, info.as_ref())) {
             self.axioms =
                 std::mem::replace(&mut self.axioms, NameSet::empty()).insert(quick_cmp, c.clone());
         }
@@ -133,10 +133,12 @@ impl M<'_> {
     }
 }
 
+/// Runs `f` as Lean's functions are defined, or, for a `report`, with what the kernel didn't take in among the axioms.
 fn run<R>(
     ext_find: Obj,
     env: &LeanEnvironment,
     s: State,
+    report: bool,
     f: impl FnOnce(&mut M<'_>) -> R,
 ) -> (R, State) {
     let ext_find = Closure::from_obj(ext_find);
@@ -145,7 +147,7 @@ fn run<R>(
         ext_find: &ext_find,
         env,
         kenv: &kenv,
-        taken: TakenIn::of(&kenv),
+        taken: report.then(|| TakenIn::of(&kenv)),
         seen: Seen::from_obj(s.seen().clone()),
         axioms: s.axioms().clone(),
     };
@@ -167,7 +169,7 @@ pub fn axioms_of(
         ext_find: &ext_find,
         env: &env,
         kenv,
-        taken: TakenIn::of(kenv),
+        taken: Some(TakenIn::of(kenv)),
         seen: Seen::empty(),
         axioms: NameSet::empty(),
     };
@@ -180,9 +182,23 @@ pub fn axioms_of(
     })
 }
 
+/// What `c` rests on in `env`, for whoever tells it: `collectAxioms`, with what the kernel didn't take in, or nobody checked, among
+/// the axioms (spec 014 FR99, FR103). `collectAxioms` itself is a pure function of an environment, which anyone can put together:
+/// it has to say what its definition does.
+pub fn reported(env: &LeanEnvironment, c: &Name) -> LArray<Name> {
+    let find = generic::imported_find(env.clone()).into_obj();
+    let env = crate::env::environment::set_exporting(env.clone(), false);
+    let init = State::mk(Seen::empty().into_obj(), NameSet::empty());
+    let (axs, _) = run(find, &env, init, true, |m| {
+        m.collect(c);
+        m.seen.get(quick_cmp, c).cloned()
+    });
+    axs.unwrap_or_default()
+}
+
 /// `CollectAxioms.collect extFind? c` (in `ReaderT Environment (StateM State)`).
 pub fn collect(ext_find: Obj, c: Name, env: &LeanEnvironment, s: State) -> Obj {
-    let ((), s) = run(ext_find, env, s, |m| m.collect(&c));
+    let ((), s) = run(ext_find, env, s, false, |m| m.collect(&c));
     Prod::new(Obj::boxed(0), s).into_obj()
 }
 /// `CollectAxioms.collectAndGet extFind? c`; a name missing from `seen` afterwards is the source's
@@ -192,7 +208,7 @@ pub fn collect(ext_find: Obj, c: Name, env: &LeanEnvironment, s: State) -> Obj {
     boxed
 )]
 pub fn collect_and_get(ext_find: Obj, c: Name, env: &LeanEnvironment, s: State) -> Obj {
-    let (axs, s) = run(ext_find, env, s, |m| {
+    let (axs, s) = run(ext_find, env, s, false, |m| {
         m.collect(&c);
         m.seen.get(quick_cmp, &c).cloned()
     });
@@ -464,7 +480,7 @@ pub fn eae_export_entries_ex_l(_capacity: Obj, env: Obj, s: Obj) -> Obj {
     });
     let find = eae_find_q_pap(s);
     let init = State::mk(Seen::empty().into_obj(), NameSet::empty());
-    let (mut entries, _) = run(find.into_obj(), &private_env, init, |m| {
+    let (mut entries, _) = run(find.into_obj(), &private_env, init, true, |m| {
         all_names
             .iter()
             .map(|n| {

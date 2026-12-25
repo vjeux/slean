@@ -75,7 +75,7 @@ impl Session {
         let stdin = child.stdin.take().ok_or("no stdin")?;
         let stdout = child.stdout.take().ok_or("no stdout")?;
         let (tx, lines) = mpsc::channel();
-        std::thread::spawn(move || {
+        slean_base::thread::spawn(move || {
             for line in BufReader::new(stdout).lines() {
                 let Ok(line) = line else { break };
                 if tx.send(line).is_err() {
@@ -312,7 +312,7 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
                 results.clone(),
                 requests.clone(),
             );
-            std::thread::spawn(move || {
+            slean_base::thread::spawn(move || {
                 let mut session: Option<Session> = None;
                 loop {
                     let Some((id, code)) = queue.lock().unwrap().pop_front() else {

@@ -532,7 +532,7 @@ pub fn assert_managed_egraph_marks_mt_and_cows_across_threads() {
     assert!(e1.as_obj().rc() < 0, "EGraphSlot.exprs[0] marked MT");
     assert!(k1.as_obj().rc() < 0, "EGraphSlot.unint marked MT");
     let remote = shared.clone();
-    std::thread::spawn(move || {
+    slean_base::thread::spawn(move || {
         let mut local = remote.into_inner();
         let orig = local.addr();
         assert_eq!(egraph_class().get(&local).unwrap().exprs.len(), 1);

@@ -8,7 +8,10 @@ comes by very often. Until Dec 24, 2026, each of these counted more, and a proof
 - a term that goes to a `post` of the caller's in `simp` was made for that call, and counted: Lean has it;
 - under a trace option each question asked for every trace class, and that counted;
 - `simp` with a rule that permutes compares two terms (`acLt`), and a step on two terms with bound variables, which Lean
-  doesn't reduce first, was charged like one on two that it does.
+  doesn't reduce first, was charged like one on two that it does;
+- what ends at a limit was charged for one more step than Lean comes to, whose steps count more: a type class search at its own
+  limit, and code that runs with a budget. One step can take many times what all before it took together, and an elaboration
+  that goes on after it ran out of heartbeats by that. (Until Dec 25, 2026.)
 
 The number after a name is its count in stock Lean v4.36.0; v4.33 and v4.34 take up to 7% more. -/
 open Lean Meta Elab Command
@@ -114,3 +117,125 @@ run_meta do
   let ty := (← getConstInfo ``Array.getElem_set_ne).type
   cost "many small questions under a trace option" 13726 <| forallTelescope ty fun xs _ => do
     for x in xs do for y in xs do discard <| isDefEq x y
+
+/-! A search that ends at its limit, and whose answers are each eight times as large as the one before -/
+axiom Leaf : Nat → Nat
+axiom Eight : Nat → Nat → Nat → Nat → Nat → Nat → Nat → Nat → Nat
+class Q (n : Nat) : Prop where q : True
+class Never (n : Nat) : Prop where q : True
+class Goal : Prop where q : True
+instance (n : Nat) : Q (Leaf n) := ⟨trivial⟩
+instance [Q n] : Q (Eight n n n n n n n n) := ⟨trivial⟩
+set_option synthInstance.checkSynthOrder false in
+instance [Q n] [Never n] : Goal := ⟨trivial⟩
+run_meta do
+  let search (max : Nat) : MetaM Unit := withOptions (synthInstance.maxHeartbeats.set · max) do
+    tryCatchRuntimeEx (discard <| synthInstance (mkConst ``Goal)) fun _ => pure ()
+  cost "a search with a limit of 12,000" 14233 <| search 12
+  cost "a search with a limit of 80,000" 85753 <| search 80
+  cost "a search with a limit of 600,000" 656433 <| search 600
+  cost "a search with a limit of 4,800,000" 5218378 <| search 4800
+
+set_option synthInstance.maxHeartbeats 4800 in
+set_option maxHeartbeats 12000 in
+/-- What the search takes, 5.2 million in Lean, is less than half of what the proof may. -/
+theorem goesOn : True := by
+  first
+  | exact (inferInstance : Goal).q
+  | trivial
+
+/-! The same where the answers are sums, which `evalNat` goes over as trees -/
+class IsSum (n : Nat) : Prop where q : True
+class NoSum (n : Nat) : Prop where q : True
+class SumGoal : Prop where q : True
+instance : IsSum 1 := ⟨trivial⟩
+instance [IsSum n] : IsSum (n + n + n + n + n + n + n + n) := ⟨trivial⟩
+instance (n : Nat) : NoSum (n * 0 + 7) := ⟨trivial⟩
+set_option synthInstance.checkSynthOrder false in
+instance [IsSum n] [NoSum n] : SumGoal := ⟨trivial⟩
+run_meta do
+  -- (v4.33 and v4.34 take 14% more here.)
+  let count := if version.minor < 35 then 2333500 else 2195657
+  cost "a search over sums" count <| withOptions (synthInstance.maxHeartbeats.set · 1500) do
+    tryCatchRuntimeEx (discard <| synthInstance (mkConst ``SumGoal)) fun _ => pure ()
+
+/-! Comparisons with a budget of their own, after which the caller goes on -/
+/-- A tree of `8 ^ k` ones, the equal parts of each sum one object. -/
+def sum : Nat → Expr
+  | 0 => mkNatLit 1
+  | k + 1 => let e := sum k; (List.range 7).foldl (fun a _ => mkNatAdd a e) e
+run_meta do
+  for (budget, count) in [(10, 10070), (33, 36112), (250, 250040)] do
+    cost s!"comparisons with a budget of {budget},000" count <| withCurrHeartbeats <|
+      withTheReader Core.Context ({ · with maxHeartbeats := budget * 1000 }) do
+        tryCatchRuntimeEx (do
+          for k in [1:9] do
+            let m ← mkFreshExprMVar (mkConst ``Nat)
+            discard <| isDefEq (sum k) (mkNatAdd (mkNatMul m (mkNatLit 0)) (mkNatLit 7))) fun _ => pure ()
+
+/-! A search whose last step never ends, past the search's own limit: the elaboration's ends it. Where nothing counted past a
+search's limit this went on, four times as long for each two sizes. -/
+axiom Pair : Nat → Nat → Nat
+axiom Left : Nat → Nat
+axiom Right : Nat → Nat
+axiom start : Nat
+class Long (n : Nat) : Prop where q : True
+noncomputable abbrev t0 (n : Nat) : Nat := n
+noncomputable abbrev u0 (n : Nat) : Nat := n
+run_cmd for k in [0:40] do
+  for x in ["t", "u"] do
+    let (f, g) := (mkIdent (.mkSimple s!"{x}{k}"), mkIdent (.mkSimple s!"{x}{k + 1}"))
+    elabCommand (← `(noncomputable abbrev $g (n : Nat) : Nat := Pair ($f (Left n)) ($f (Right n))))
+instance (n : Nat) : Long (no_index (u40 n)) := ⟨trivial⟩
+run_meta do
+  let goal := mkApp (mkConst ``Long) (mkApp (mkConst ``t40) (mkConst ``start))
+  let says ← withCurrHeartbeats <| withTheReader Core.Context ({ · with maxHeartbeats := 3000 * 1000 }) do
+    tryCatchRuntimeEx
+      (do let r ← withOptions (synthInstance.maxHeartbeats.set · 100) <| synthInstance? goal; pure s!"found: {r.isSome}")
+      (fun e => do return (((← e.toMessageData.toString).replace "\n" " ").take 100).toString)
+  IO.println s!"a step that never ends: {says}"
+
+/-! Searches whose steps grow, each a longer unification that fails: Lean's ends before the last one, slean's in it -/
+opaque a : Nat → Nat
+opaque p : Nat
+opaque q : Nat
+@[reducible] def f0 (s : Nat) : Nat := a s
+@[reducible] def f1 (s : Nat) : Nat := f0 (f0 (a s))
+@[reducible] def f2 (s : Nat) : Nat := f1 (f1 (a s))
+@[reducible] def f3 (s : Nat) : Nat := f2 (f2 (a s))
+@[reducible] def f4 (s : Nat) : Nat := f3 (f3 (a s))
+@[reducible] def f5 (s : Nat) : Nat := f4 (f4 (a s))
+@[reducible] def f6 (s : Nat) : Nat := f5 (f5 (a s))
+@[reducible] def f7 (s : Nat) : Nat := f6 (f6 (a s))
+@[reducible] def f8 (s : Nat) : Nat := f7 (f7 (a s))
+@[reducible] def f9 (s : Nat) : Nat := f8 (f8 (a s))
+@[reducible] def f10 (s : Nat) : Nat := f9 (f9 (a s))
+@[reducible] def f11 (s : Nat) : Nat := f10 (f10 (a s))
+@[reducible] def f12 (s : Nat) : Nat := f11 (f11 (a s))
+class D (x0 y0 x1 y1 x2 y2 : Nat) : Prop
+instance (priority := 1000) (x1 y1 x2 y2 z : Nat) : D z z x1 y1 x2 y2 := ⟨⟩
+instance (priority := 999) (x0 y0 x2 y2 z : Nat) : D x0 y0 z z x2 y2 := ⟨⟩
+instance (priority := 998) (x0 y0 x1 y1 z : Nat) : D x0 y0 x1 y1 z z := ⟨⟩
+set_option synthInstance.maxHeartbeats 100
+set_option maxHeartbeats 800 in
+example : True := by
+  try (have : D (f4 p) (f4 q) (f7 p) (f7 q) (f12 p) (f12 q) := inferInstance)
+  try (have : D (f4 p) (f4 q) (f7 p) (f7 q) (f12 p) (f12 q) := inferInstance)
+  trivial
+
+/-! Searches whose first step is long and whose second one the limit refuses, again and again in code with a budget: that first step
+counts whole, since Lean's search is in it, too, and the budget ends. (Before that step slean's search counts 2,509, to look up the
+instances. That's less than an eighth of the limit.) -/
+run_meta do
+  let of (f x : Name) := mkApp (mkConst f) (mkConst x)
+  let long := #[of ``f9 ``p, of ``f9 ``q]
+  let goal := mkAppN (mkConst ``D) (long ++ long ++ long)
+  let says ← withCurrHeartbeats <| withTheReader Core.Context ({ · with maxHeartbeats := 4000 * 1000 }) do
+    tryCatchRuntimeEx (do
+      for _ in [0:50] do
+        modifyThe Meta.State fun s => { s with cache := {} }
+        tryCatchRuntimeEx (discard <| withOptions (synthInstance.maxHeartbeats.set · 40) <| synthInstance goal) fun _ => pure ()
+        checkSystem "a loop"
+      return "went through")
+      fun _ => return "stopped by the budget"
+  IO.println s!"searches with a long first step: {says}"

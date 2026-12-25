@@ -4,6 +4,7 @@
 //! code loading one while modules run; and the files that one `verify-batch` and one REPL server
 //! check.
 
+use slean_oracle::toolchain::users_command;
 use std::path::Path;
 use std::process::Command;
 
@@ -172,7 +173,7 @@ fn build(
     lake: &Path,
     env: &[(&str, &str)],
 ) -> Result<Vec<String>, String> {
-    let out = Command::new(lake)
+    let out = users_command(lake)
         .arg("build")
         .args(workspace.targets)
         .current_dir(dir)
@@ -238,7 +239,7 @@ fn for_many_wrong(dir: &Path, lean: &Path) -> Result<Vec<String>, String> {
         }
     };
     let run = |mut command: Command, input: String| -> Result<String, String> {
-        let command = command.current_dir(dir).env_remove("LEAN_SYSROOT");
+        let command = command.current_dir(dir);
         let piped = command.stdin(Stdio::piped()).stdout(Stdio::piped());
         let mut child = piped.stderr(Stdio::null()).spawn().map_err(at)?;
         let mut stdin = child.stdin.take().ok_or("no input")?;
@@ -248,14 +249,14 @@ fn for_many_wrong(dir: &Path, lean: &Path) -> Result<Vec<String>, String> {
         Ok(String::from_utf8_lossy(&out.stdout).into_owned())
     };
     let line = |code: &String| serde_json::json!({"id": 0, "code": code}).to_string() + "\n";
-    let mut batch = Command::new(lean);
+    let mut batch = users_command(lean);
     batch.args(["verify-batch", "-", "--jobs", "1"]);
     let said = run(batch, files.iter().map(line).collect())?;
     for i in 0..files.len() {
         look("verify-batch", i, said.lines().nth(i).unwrap_or_default());
     }
     let socket = dir.join("repl.sock");
-    let mut server = Command::new(lean);
+    let mut server = users_command(lean);
     server
         .args(["repl", "--serve"])
         .arg(&socket)
@@ -270,7 +271,7 @@ fn for_many_wrong(dir: &Path, lean: &Path) -> Result<Vec<String>, String> {
         std::thread::sleep(std::time::Duration::from_millis(50));
     }
     let answers = files.each_ref().map(|code| {
-        let mut client = Command::new(lean);
+        let mut client = users_command(lean);
         client.arg("repl").env("SLEAN_REPL_SERVER", &socket);
         run(
             client,

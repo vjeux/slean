@@ -307,7 +307,6 @@ fn mk_congr_arg(u: Level, v: Level, args: [Expr; 6]) -> Expr {
 
 /// The trace node message of `handleProj`.
 fn proj_msg(ty: &Name, idx: &Nat, e: &Expr, r: &Result<SResult, Exception>) -> MessageData {
-    let idx = idx.to_small().unwrap_or(0);
     match r {
         Ok(res) => match res.view() {
             ResultView::Step { e_prime, .. } => m!(

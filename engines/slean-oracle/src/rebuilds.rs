@@ -526,7 +526,7 @@ impl Seen {
     ) -> Result<(), String> {
         let looks = std::sync::Mutex::new(looks.into_iter());
         let next = || looks.lock().unwrap().next();
-        let all = std::thread::scope(|s| {
+        let all = slean_base::sync::scope(|s| {
             let threads: Vec<_> = (0..AT_ONCE)
                 .map(|_| {
                     s.spawn(|| {
@@ -1002,13 +1002,9 @@ impl Side<'_> {
                 let log = format!("{n}-stock-leanchecker-{module}");
                 // (It crashes on stock Lean's own files too, one run in three of some: only a crash
                 // each time is an answer.)
-                let mut answer = stock.run(&log, &spec)?;
-                for _ in 0..CHECKER_RETRIES {
-                    if !matches!(answer.0, Exit::Signal(_)) {
-                        break;
-                    }
-                    answer = stock.run(&log, &spec)?;
-                }
+                let died = |answer: &(Exit, String)| matches!(answer.0, Exit::Signal(_));
+                let ask = || stock.run(&log, &spec);
+                let (answer, _) = slean_test_env::again_after_a_crash(8, ask, died)?;
                 shown.push((format!("{STOCKS_CHECKER} {of}"), Some(answer.0), answer.1));
             }
             Ok(shown)
@@ -1315,7 +1311,7 @@ impl Editor {
         let to = child.stdin.take().ok_or("the server has no input")?;
         let out = child.stdout.take().ok_or("the server has no output")?;
         let (tx, from) = std::sync::mpsc::channel();
-        std::thread::spawn(move || {
+        slean_base::thread::spawn(move || {
             let mut out = std::io::BufReader::new(out);
             while let Some(m) = read_message(&mut out) {
                 if tx.send(m).is_err() {
@@ -1727,9 +1723,6 @@ fn import_refused(answer: &str) -> bool {
         .iter()
         .any(|e| first.starts_with(e))
 }
-
-/// How often stock Lean's `leanchecker` is asked again after it was killed by a signal.
-const CHECKER_RETRIES: usize = 7;
 
 /// The messages of the build that `answer`, slean's editor's of a file, says went wrong before it.
 fn failed_before(answer: &str) -> Option<impl Iterator<Item = &str>> {

@@ -63,9 +63,12 @@ fn field(i: u32) -> Name {
 /// The number of [`decls`]' function that reads field 3 under a `case`.
 const MATCHED: u32 = 100;
 
+/// The same with the alternatives the other way round: they share one block (spec 046 FR12).
+const MATCHED_BACK: u32 = 101;
+
 /// `Test.field<i> (x_1 : @& obj) : tobj := proj[i] x_1`, for fields that hold scalars; and
 /// `Test.field100`, `proj[3] x_1` in each alternative of a `case` on `x_1`, whose constructors have 8
-/// fields and a byte.
+/// fields and a byte; `Test.field101`, the same with the alternatives the other way round.
 fn decls() -> Arc<Decls> {
     let read = |i, x| FnBody {
         instrs: vec![Instr::Vdecl(x, IrType::TObject, Expr::Proj(i, 1))],
@@ -81,19 +84,23 @@ fn decls() -> Arc<Decls> {
         };
         Alt::Ctor(i, read(3, 2 + cidx))
     };
-    let matched = FnBody {
+    let matched = |alts| FnBody {
         instrs: vec![],
         term: Terminal::Case {
             tid: Name::from_dotted("Test.T").into(),
             x: 1,
             x_ty: IrType::Object,
-            alts: vec![alt(0), alt(1)],
+            alts,
         },
     };
     let bodies = (0..8).map(|i| (i, read(i, 2)));
+    let matched = [
+        (MATCHED, matched(vec![alt(0), alt(1)])),
+        (MATCHED_BACK, matched(vec![alt(1), alt(0)])),
+    ];
     Arc::new(Decls(
         bodies
-            .chain([(MATCHED, matched)])
+            .chain(matched)
             .map(|(i, body)| {
                 let d = Decl::Fdecl {
                     name: field(i),
@@ -173,7 +180,7 @@ fn reads_of_a_watched_field_are_told() {
     assert_eq!(told(), []);
 
     // Just-in-time code and the interpreter alike.
-    let compiled = [0, 1, 3, 6, MATCHED].map(|i| (i, compile(i)));
+    let compiled = [0, 1, 3, 6, MATCHED, MATCHED_BACK].map(|i| (i, compile(i)));
     let runs: [&dyn Fn(u32, Obj) -> Obj; 2] = [
         &|i, o| {
             let (_, f) = compiled.iter().find(|(j, _)| *j == i).expect("compiled");
@@ -195,10 +202,12 @@ fn reads_of_a_watched_field_are_told() {
             }
         }
         // Where the code knows the constructor: told of the watched one's, and not of the other's, which
-        // differs in its tag.
-        for (o, expected) in [(eight, vec![(eight as usize, 3)]), (others[0], vec![])] {
-            assert_eq!(abi::lean_unbox(run(MATCHED, o)), 103);
-            assert_eq!(told(), expected, "under a case");
+        // differs in its tag. Two alternatives that share a block know no header there, whichever comes first.
+        for f in [MATCHED, MATCHED_BACK] {
+            for (o, expected) in [(eight, vec![(eight as usize, 3)]), (others[0], vec![])] {
+                assert_eq!(abi::lean_unbox(run(f, o)), 103);
+                assert_eq!(told(), expected, "under a case ({f})");
+            }
         }
     }
 
