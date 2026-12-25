@@ -527,22 +527,11 @@ fn get_entries_with_keys_aux(keys: &LArray<Key>, i: usize, t: &Trie<Obj>) -> LAr
             _ => LArray::new(),
         },
         TrieCase::Node { vs, children } => match keys.get(i) {
-            Some(k) => {
-                // `cs.binSearch (k, default) (fun a b => a.1 < b.1)`
-                let (mut lo, mut hi) = (0usize, children.len());
-                while lo < hi {
-                    let mid = (lo + hi) / 2;
-                    let p = children.get(mid).unwrap_or_else(|| unreachable!());
-                    if key_lt(p.fst(), k) {
-                        lo = mid + 1;
-                    } else if key_lt(k, p.fst()) {
-                        hi = mid;
-                    } else {
-                        return get_entries_with_keys_aux(keys, i + 1, p.snd());
-                    }
-                }
-                LArray::new()
-            }
+            // `cs.binSearch (k, default) (fun a b => a.1 < b.1)`
+            Some(k) => match crate::compiler_ir::bin_search_by(children, k, |c| c.fst(), key_lt) {
+                Some(p) => get_entries_with_keys_aux(keys, i + 1, p.snd()),
+                None => LArray::new(),
+            },
             None => vs.clone(),
         },
         _ => unreachable!("a forced trie is a chain or a node"),

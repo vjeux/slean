@@ -1119,7 +1119,7 @@ pub fn semantic_token_modifiers_inst_from_json() -> Obj {
 pub fn semantic_token_modifiers_repr(
     s: &SemanticTokenModifiers,
 ) -> lean_types::init::data::format::basic::Format {
-    use lean_types::init::data::format::basic::{Format, FormatApi as _};
+    use lean_types::init::data::format::basic::{FlattenBehavior, Format, FormatApi as _};
     use slean_init::core_data::init::data::format::basic::{bracket, nest_d};
     let names = semantic_token_modifier_names();
     // `.joinSep (s.toArray.toList.map repr) ("," ++ .line)`: `as.foldl (· ++ sep ++ format ·) a`.
@@ -1133,6 +1133,8 @@ pub fn semantic_token_modifiers_repr(
             "Lean.Lsp.SemanticTokenModifier.{}",
             names.get(i).unwrap().as_str()
         )));
+        // `Repr.addAppParen (Format.group (nest 2 …)) 0`, as `deriving Repr` writes each constructor
+        let item = Format::group(nest_d(item), FlattenBehavior::AllOrNone);
         body = Some(match body {
             None => item,
             Some(acc) => Format::append(Format::append(acc, sep()), item),
