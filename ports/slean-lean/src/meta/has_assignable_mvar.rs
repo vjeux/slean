@@ -24,9 +24,10 @@ fn is_level_mvar_assignable(m: &mut MetaM<'_>, id: &lean_types::lean::level::Lev
 }
 
 /// `mvarId.isAssignable`.
-fn is_assignable(m: &mut MetaM<'_>, id: &MVarId) -> R<bool> {
-    let decl = m.get_mvar_decl(id)?;
-    Ok(decl.depth() == m.mctx().depth())
+fn is_assignable(m: &mut MetaM<'_>, id: &MVarId) -> bool {
+    let mctx = m.mctx();
+    let decl = crate::data::vocab::metavar_context::mctx_get_decl(&mctx, id.clone());
+    decl.depth() == mctx.depth()
 }
 
 /// `hasAssignableLevelMVar l`.
@@ -94,7 +95,7 @@ impl Visitor {
             }
             ExprView::Mdata { expr, .. } => self.visit(m, expr),
             ExprView::Proj { r#struct, .. } => self.visit(m, r#struct),
-            ExprView::Mvar { mvar_id } => is_assignable(m, mvar_id),
+            ExprView::Mvar { mvar_id } => Ok(is_assignable(m, mvar_id)),
             _ => Ok(false),
         }
     }

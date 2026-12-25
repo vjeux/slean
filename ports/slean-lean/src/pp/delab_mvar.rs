@@ -422,7 +422,7 @@ pub fn describe_mvar(
             msg.push_str(DELAYED_EXPL);
             msg.push_str(&collect_awaiting(m, e)?);
         }
-    } else if !is_assignable(m, mvar)? {
+    } else if decl.depth() != mctx(m).depth() {
         msg.push_str("\n\nThis metavariable cannot be assigned due to the current metavariable context depth.");
     } else if from_delayed {
         msg.push_str("\n\nThis metavariable appears here via a *delayed assignment*. ");
@@ -440,13 +440,6 @@ pub fn describe_mvar(
         msg.push_str(&absent_lctx_vars(m, &decl, init_indices));
     }
     Ok(msg)
-}
-
-/// `MVarId.isAssignable mvarId`: its depth is the context's.
-fn is_assignable(m: &mut MetaM<'_>, mvar: &MVarId) -> R<bool> {
-    use lean_types::lean::metavar_context::MetavarContextApi;
-    let d = crate::meta::meta_basic::exports::mvar_id_get_decl(m, mvar.clone())?;
-    Ok(*d.depth() == *mctx(m).depth())
 }
 
 lean_obj::import! {

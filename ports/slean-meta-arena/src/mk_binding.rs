@@ -320,6 +320,8 @@ impl Elim {
     /// `elimMVar xs m` for the unassigned `m` (its arguments visited): what stands for it.
     fn mvar<C: ArenaCtx>(&mut self, chk: &mut Checker<'_, C>, m: ExprId) -> R<ExprId> {
         let Some(d) = chk.ctx.mctx().decl(m) else {
+            // (The default's local context has no variable.)
+            C::undeclared_mvar(chk, m);
             return Ok(m);
         };
         if !self.xs.iter().any(|k| d.lctx.contains(k)) {
