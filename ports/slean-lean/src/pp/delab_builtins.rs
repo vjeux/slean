@@ -5135,10 +5135,15 @@ fn skipping_binders<T: lean_obj::Value>(
         .inner_mut()
         .forall_telescope_reducing(ty, false, false, |mm, xs, _| {
             let xs_arr = LArray::from_vec(xs.to_vec());
-            let unit_thunk = xs.len() == 1 && {
-                let t = crate::meta::infer_type::exports::infer_type_imp(mm, xs[0].clone())?;
-                crate::data::vocab::expr::is_const_of(&t, &name(&["Unit"]))
-            };
+            // `xs.size == 1 && (← inferType xs[0]!).isConstOf ``Unit`: the type is asked for first, also of what isn't a function
+            let x = crate::data::panic::elem(
+                xs,
+                0,
+                crate::data::vocab::expr_consts::inst_inhabited_expr,
+            );
+            let t = crate::meta::infer_type::exports::infer_type_imp(mm, x)?;
+            let unit_thunk =
+                xs.len() == 1 && crate::data::vocab::expr::is_const_of(&t, &name(&["Unit"]));
             let body = if unit_thunk {
                 Expr::app(
                     e.clone(),
@@ -5180,10 +5185,7 @@ fn skipping_visit_lambda<T: lean_obj::Value>(
     );
     if num_params.saturating_sub(h_names.len()) <= i {
         // an `h :` annotation: the name already chosen
-        let v = h_names
-            .get(i + h_names.len() - num_params)
-            .cloned()
-            .unwrap_or_else(Name::anonymous);
+        let v = crate::data::panic::elem(h_names, i + h_names.len() - num_params, Name::anonymous);
         var_names.push(v.clone());
         return with_binding_body(m, v, move |m| {
             skipping_binders(m, num_params, h_names, i + 1, var_names, x)

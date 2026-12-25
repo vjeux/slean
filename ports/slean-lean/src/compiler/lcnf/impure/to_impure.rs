@@ -51,6 +51,21 @@ fn ty(n: &Name) -> Expr {
     Expr::r#const(n.clone(), List::nil())
 }
 
+/// `panic! msg` at `line:col` of the private `decl` of ToImpure.lean, in `ToImpureM`: Lean's panic report, then the monad's default. It
+/// has a state, so it goes on, with the default code.
+fn panic_code(decl: &str, line: u32, col: u32, msg: &str) -> Code {
+    crate::compiler_ir::panic_at(
+        crate::compiler::lcnf::basic_ports::entries::default_code(
+            lean_types::lean::compiler::lcnf::basic::Purity::from_repr(IMPURE),
+        ),
+        &format!("_private.Lean.Compiler.LCNF.ToImpure.0.Lean.Compiler.LCNF.{decl}"),
+        "Lean.Compiler.LCNF.ToImpure",
+        line,
+        col,
+        msg,
+    )
+}
+
 /// `ToImpureM`'s `BuilderState`.
 #[derive(Default)]
 struct Builder {
@@ -410,15 +425,12 @@ fn lower_let(
                             _ => None,
                         };
                     let Some(ctor_name) = ctor_name else {
-                        crate::compiler_ir::panic_at(
-                            Obj::boxed(0),
-                            "_private.Lean.Compiler.LCNF.ToImpure.0.Lean.Compiler.LCNF.lowerLet",
-                            "Lean.Compiler.LCNF.ToImpure",
+                        return Ok(Step::Done(panic_code(
+                            "lowerLet",
                             148,
                             12,
                             "projection of non-structure type",
-                        );
-                        return Ok(Step::Done(Code::unreach(ty(TOBJ_N.get()))));
+                        )));
                     };
                     let layout = get_ctor_layout(m.inner_mut(), &ctor_name)?;
                     let i = idx.to_u64().unwrap_or(u64::MAX) as usize;
@@ -588,17 +600,12 @@ fn lower_let(
                         )
                     }
                 },
-                None => {
-                    crate::compiler_ir::panic_at(
-                        Obj::boxed(0),
-                        "_private.Lean.Compiler.LCNF.ToImpure.0.Lean.Compiler.LCNF.lowerLet",
-                        "Lean.Compiler.LCNF.ToImpure",
-                        219,
-                        14,
-                        "reference to unbound name",
-                    );
-                    Ok(Step::Done(Code::unreach(ty(TOBJ_N.get()))))
-                }
+                None => Ok(Step::Done(panic_code(
+                    "lowerLet",
+                    219,
+                    14,
+                    "reference to unbound name",
+                ))),
             }
         }
         LetValueView::Fvar { fvar_id, args } => {
@@ -766,15 +773,28 @@ fn code_to_impure(m: &mut CompilerM<'_>, b: &mut Builder, c: &Code) -> Res<Code>
                         .get()
                         .cloned()
                 {
+                    if cv.alts.len() != 1 {
+                        let what = "assertion violation: c.alts.size == 1\n      ";
+                        break panic_code("Code.toImpure", 285, 6, what);
+                    }
                     let Some(AltView::Alt {
+                        ctor_name,
                         params: ps,
                         code: k,
-                        ..
                     }) = cv.alts.get(0).map(|a| a.view())
                     else {
-                        break Code::unreach(ty(TOBJ_N.get()));
+                        let what = "unreachable code has been reached";
+                        break panic_code("Code.toImpure", 286, 45, what);
                     };
+                    if ctor_name != info.ctor_name() {
+                        let what = "assertion violation: ctorName == info.ctorName\n      ";
+                        break panic_code("Code.toImpure", 287, 6, what);
+                    }
                     let field_idx = info.field_idx().to_u64().unwrap_or(u64::MAX) as usize;
+                    if field_idx >= ps.len() {
+                        let what = "assertion violation: info.fieldIdx < ps.size\n      ";
+                        break panic_code("Code.toImpure", 288, 6, what);
+                    }
                     for (idx, p) in ps.iter().enumerate() {
                         if idx == field_idx {
                             b.add_subst(p.fvar_id(), Arg::fvar(cv.discr.clone()));
@@ -812,15 +832,12 @@ fn code_to_impure(m: &mut CompilerM<'_>, b: &mut Builder, c: &Code) -> Res<Code>
                 break Code::unreach(to_impure_type(m.inner_mut(), r#type)?);
             }
             _ => {
-                crate::compiler_ir::panic_at(
-                    Obj::boxed(0),
-                    "_private.Lean.Compiler.LCNF.ToImpure.0.Lean.Compiler.LCNF.Code.toImpure",
-                    "Lean.Compiler.LCNF.ToImpure",
+                break panic_code(
+                    "Code.toImpure",
                     306,
                     15,
                     "all local functions should be λ-lifted",
                 );
-                break Code::unreach(ty(TOBJ_N.get()));
             }
         }
     };
@@ -864,7 +881,6 @@ fn alt_to_impure(m: &mut CompilerM<'_>, b: &mut Builder, discr: &FVarId, alt: &A
             let ctor_info = layout.ctor_info();
             // `lowerParams`.
             let mut decls = Vec::new();
-            let mut ok = params.len() == fields.len();
             for (p, f) in params.iter().zip(fields.iter()) {
                 let (result, t) = lower_proj(discr, &spills, ctor_info, f);
                 if matches!(result.view(), LetValueView::Erased) {
@@ -875,21 +891,11 @@ fn alt_to_impure(m: &mut CompilerM<'_>, b: &mut Builder, discr: &FVarId, alt: &A
                     decls.push(d);
                 }
             }
-            let body = if ok {
+            let body = if params.len() == fields.len() {
                 code_to_impure(m, b, code)?
             } else {
-                ok = false;
-                crate::compiler_ir::panic_at(
-                    Obj::boxed(0),
-                    "_private.Lean.Compiler.LCNF.ToImpure.0.Lean.Compiler.LCNF.Alt.toImpure.loop",
-                    "Lean.Compiler.LCNF.ToImpure",
-                    328,
-                    18,
-                    "mismatched fields and params",
-                );
-                Code::unreach(ty(TOBJ_N.get()))
+                panic_code("Alt.toImpure.loop", 328, 18, "mismatched fields and params")
             };
-            let _ = ok;
             let body = attach_let_decls(&decls, body);
             Ok(Alt::ctor_alt(
                 ctor_info.clone(),
