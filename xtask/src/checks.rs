@@ -129,7 +129,7 @@ pub(crate) const TABLE: Table = &[
         Full(Lean, 1, Merge),
     ),
     (
-        "oracle ir-fuzz --slean {toolchain} --stock {stock} --seed {seed} --cases 540 --jobs 20",
+        "oracle ir-fuzz --slean {toolchain} --stock {stock} --seed {seed} --cases 540 --jobs 64",
         Full(Lean, 12, Merge),
     ),
     ("oracle ir-ownership", Full(Lean, 3, Cycle)),

@@ -2586,7 +2586,7 @@ pub fn run_ir_fuzz(
 }
 
 /// How many programs a package holds: Lake reads it whole, and builds it in one directory.
-const ROUND: usize = 500;
+const ROUND: usize = 600;
 
 /// Programs 0 to `cases`, in packages of [`ROUND`].
 fn rounds(cases: usize) -> impl Iterator<Item = std::ops::Range<usize>> {
@@ -2705,17 +2705,18 @@ fn run_round(
         slean_dir.join("bin").display(),
         std::env::var("PATH").unwrap_or_default()
     );
-    let aot_xdg = tmp_root.join(".xdg-aot");
-    std::fs::create_dir_all(&aot_xdg).map_err(|e| e.to_string())?;
     let lake_build = |dir: &Path, targets: &[String]| -> Result<(bool, String), String> {
+        // (each package's own: what one finds that the other has compiled it doesn't say of its own)
+        let cache = dir.join(".xdg-aot");
+        std::fs::create_dir_all(&cache).map_err(|e| e.to_string())?;
         let mut cmd = Command::new(&slean_lake);
         cmd.args(["build", "-v"])
             .args(targets)
             .current_dir(dir)
             .env("PATH", &path_env)
-            .env("XDG_CACHE_HOME", &aot_xdg)
-            // An executable is linked for every program: one linker for each core of a big machine is
-            // more processes and threads than it may have.
+            .env("XDG_CACHE_HOME", &cache)
+            // An executable is linked for every program, and a library beside it: one linker for each core of
+            // a big machine is more processes and threads than it may have.
             .env("LEAN_NUM_THREADS", "32")
             .env_remove("LEAN_SYSROOT")
             .env_remove("LEAN_PATH");
@@ -2764,7 +2765,13 @@ fn run_round(
         }
         Ok((log, unbuilt))
     };
-    let (lake_log, mut unbuilt) = build_each(tmp_root, &exe_names)?;
+    // (The programs' libraries beside them, in a package and a directory of their own: linking takes the longest of all this.)
+    let (programs, libraries) = slean_base::sync::scope(|s| {
+        let libraries = s.spawn(|| build_each(&library_root, &library_targets));
+        (build_each(tmp_root, &exe_names), libraries.join())
+    });
+    let (lake_log, mut unbuilt) = programs?;
+    let (_, no_library) = libraries.map_err(|_| "the libraries' build panicked")??;
     for (idx, mod_name) in case_names.iter().enumerate() {
         if unbuilt.contains_key(&idx) {
             continue;
@@ -2776,17 +2783,10 @@ fn run_round(
         }
     }
 
-    let (left, targets): (Vec<usize>, Vec<String>) = library_targets
-        .into_iter()
-        .enumerate()
-        .filter(|(idx, _)| !unbuilt.contains_key(idx))
-        .unzip();
-    let (_, no_library) = build_each(&library_root, &targets)?;
-    unbuilt.extend(
-        no_library
-            .into_iter()
-            .map(|(k, why)| (left[k], format!("its library: {why}"))),
-    );
+    for (idx, why) in no_library {
+        let why = format!("its library: {why}");
+        unbuilt.entry(idx).or_insert(why);
+    }
     let library_dir = library_root.join(".lake/build/lib");
 
     // 2. Where stock Lean compiles the helpers each program imports, for its `lean --run`.
