@@ -517,15 +517,15 @@ pub fn should_keep(g: &mut GrindM<'_>, thm: EMatchTheorem) -> Res<bool> {
 )]
 pub fn filter_thms(g: &mut GrindM<'_>, thms: &Obj) -> Res<Obj> {
     let thms = PersistentArray::<EMatchTheorem>::from_obj(thms.clone());
-    let mut result = PersistentArray::<EMatchTheorem>::empty();
-    for i in 0..PersistentArrayExt::size(&thms) {
-        if let Some(thm) = thms.get(i).cloned() {
-            if should_keep(g, thm.clone())? {
-                result = result.push(thm);
-            }
-        }
-    }
-    Ok(result.into_obj())
+    let result = PersistentArray::<EMatchTheorem>::empty();
+    let result = thms.foldl(Ok(result), |kept, thm| {
+        let kept = kept?;
+        Ok(match should_keep(g, thm.clone())? {
+            true => kept.push(thm.clone()),
+            false => kept,
+        })
+    });
+    result.map(Value::into_obj)
 }
 
 /// `warnRedundantEMatchArg s declName`: the parameter is already an E-matching theorem with the

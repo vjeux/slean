@@ -231,12 +231,9 @@ fn check_vars(m: &mut LinearM<'_>) -> Res<()> {
     );
     let mut num = 0usize;
     for (expr, var) in entries {
-        match var
-            .to_small()
-            .filter(|&i| i < PersistentArrayExt::size(vars))
-        {
-            Some(i) => {
-                let expr2 = vars.get(i).cloned().unwrap_or_else(|| expr.clone());
+        let default = crate::data::vocab::expr_consts::inst_inhabited_expr;
+        match crate::data::data::persistent_array::get_elem_q(vars, &var, default) {
+            Some(expr2) => {
                 check(
                     m,
                     expr.as_obj().ptr_eq(expr2.as_obj()),

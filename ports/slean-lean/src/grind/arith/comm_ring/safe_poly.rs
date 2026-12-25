@@ -416,7 +416,9 @@ pub fn poly_simp_m_q(m: &mut RingM<'_>, p1: &Poly, p2: &Poly) -> Res<LOption<Sim
         return Ok(LOption::none());
     };
     let (k2p, m2, rest2) = (k2p.clone(), m2.clone(), rest2.clone());
-    let check_coeff = check_coeff_dvd(m)? && !no_zero_divisors(m)?;
+    // (Lean asks for both before it looks at either)
+    let has_no_zero_divisors = no_zero_divisors(m)?;
+    let check_coeff = check_coeff_dvd(m)? && !has_no_zero_divisors;
     Ok(LOption::from_option(simp_go(
         m,
         p1,

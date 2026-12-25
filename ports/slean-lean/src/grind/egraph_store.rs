@@ -12,6 +12,7 @@ use crate::grind::goal_types::{gs_field, modify_goal_state};
 use crate::sym::expr_match::safe::app_args;
 use lean_obj::external::{ManagedClass, ManagedValue};
 use lean_obj::{LArray, Nat, Obj, Value};
+use lean_types::lean::data::persistent_array::PersistentArray;
 use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
 use lean_types::lean::expr::{Expr, ExprApi as _, ExprView};
 use lean_types::lean::head_index::HeadIndex;
@@ -27,7 +28,7 @@ use slean_base::sync::OnceLock;
 use slean_meta_arena::grind::NodeId;
 use slean_meta_arena::grind::egraph::{CongrArg, CongrKind, EGraphCore, ENodeData, node_flag};
 use slean_meta_arena::grind::shared::{Pages, Table};
-use slean_rt::containers::PersistentHashMapExt as _;
+use slean_rt::containers::{PersistentArrayExt as _, PersistentHashMapExt as _};
 use smallvec::SmallVec;
 use std::hash::{Hash, Hasher};
 
@@ -374,11 +375,6 @@ impl PreInstanceKey {
 
 /// The parts Lean keeps in maps of their own: added to here, by `grind` and from the Lean fields.
 impl EGraphSlot {
-    /// `GoalState.exprs`: the terms that have a node, the first one first.
-    pub(crate) fn terms(&self) -> impl Iterator<Item = &Expr> {
-        self.core.listed().map(|id| &self.exprs[id.0 as usize])
-    }
-
     /// The term `t`.
     pub(super) fn term<'a>(&'a self, t: &'a Term) -> &'a Expr {
         match t {
@@ -838,9 +834,25 @@ impl NodeMeta {
     }
 }
 
-/// `goal.exprs`: the goal's terms in the order they were internalized.
+/// `goal.exprs`: the goal's terms in the order they were internalized. What its field holds, where Lean's code may have put a term without a
+/// node, or one twice, and then the terms that `grind` added since the field was filled.
 pub(crate) fn goal_exprs(goal: &Goal) -> Vec<Expr> {
-    with_egraph_ref(goal, |eg| eg.terms().cloned().collect())
+    let field = PersistentArray::<Expr>::cast_ref(goal.to_goal_state().exprs());
+    let mut all = field.elems();
+    with_egraph_ref(goal, |eg| {
+        let new = eg.core.listed_since_filled();
+        all.extend(new.map(|id| eg.exprs[id.0 as usize].clone()));
+    });
+    all
+}
+
+/// `goal.exprs` as the array that Lean has, for what asks it by index: its field, and what [`goal_exprs`] has beyond it pushed on.
+pub(crate) fn goal_exprs_array(goal: &Goal) -> PersistentArray<Expr> {
+    let field = PersistentArray::<Expr>::cast_ref(goal.to_goal_state().exprs()).clone();
+    with_egraph_ref(goal, |eg| {
+        let new = eg.core.listed_since_filled();
+        new.fold(field, |a, id| a.push(eg.exprs[id.0 as usize].clone()))
+    })
 }
 
 /// Whether `e` has a node in `goal`.

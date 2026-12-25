@@ -255,11 +255,13 @@ fn reorder_var_map<T: Value>(
     default: impl Fn() -> T,
 ) -> PersistentArray<T> {
     new2old.iter().fold(PersistentArray::empty(), |r, &j| {
-        r.push(
-            PersistentArrayExt::get(m, j)
-                .cloned()
-                .unwrap_or_else(&default),
-        )
+        // `m.get! j`: `size` isn't asked
+        let inst = lean_types::init::prelude::Inhabited::mk(default());
+        r.push(crate::data::data::persistent_array::get_bang(
+            &inst,
+            m,
+            &Nat::small(j),
+        ))
     })
 }
 

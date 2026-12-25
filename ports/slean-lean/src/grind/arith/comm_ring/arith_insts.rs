@@ -89,13 +89,11 @@ pub(crate) fn goal_synth_instance_q(g: &mut GoalM<'_>, ty: Expr) -> Res<Option<E
 
 /// `vars[x]!` (Lean's out-of-bounds panic, then `default`).
 pub(crate) fn vars_get_bang(vars: &PersistentArray<Expr>, x: &Nat) -> Expr {
-    match x.to_small().and_then(|i| vars.get(i)) {
-        Some(v) => v.clone(),
-        None => ::lean_obj::retype(slean_init::core_data::init::prelude::panic(
-            ::lean_obj::retype_ref(crate::lean_globals::lean::expr::INST_INHABITED_EXPR.get()),
-            lean_obj::LString::new("PANIC at outOfBounds Init.GetElem:18:2: index out of bounds"),
-        )),
-    }
+    crate::data::panic::persistent_elem(
+        vars,
+        x,
+        crate::data::vocab::expr_consts::inst_inhabited_expr,
+    )
 }
 
 /// `RingM`'s instances: `MonadCanon`, `MonadCommRing` (and `MonadRing` from it),
