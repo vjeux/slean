@@ -5,3 +5,14 @@
 # read that a compare-and-swap then validates, which ThreadSanitizer reads as a race with the
 # owner's write of the slot.
 race:crossbeam_deque::deque::Buffer
+#
+# spec 044 FR53: a build that is done waits for its tasks and its modules, and not until the threads that
+# ran them have freed what they hold, nor joins them: ThreadSanitizer calls each a "thread leak". These are
+# the task manager's workers and the threads that run Lake's modules, each by the function that starts it
+# and nothing else, whole (`^`, `$`; the second line is its name where LLVM has given it a number): a thread
+# that one of them starts has that function in its closures' names, and stays an error if nobody joins it.
+# Such a line silences that one kind of report, and never a race.
+thread:^<slean_rt_core::task::TaskManager>::spawn_worker$
+thread:^<slean_rt_core::task::TaskManager>::spawn_worker (.llvm.*)$
+thread:^slean_rt_core::init::spawn_lean_thread_unbound::<(), slean_lake::build::lake_workers::lean_runner::worker_loop>$
+thread:^slean_rt_core::init::spawn_lean_thread_unbound::<(), slean_lake::build::lake_workers::lean_runner::worker_loop> (.llvm.*)$
