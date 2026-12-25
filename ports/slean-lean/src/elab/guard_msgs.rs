@@ -14,7 +14,8 @@ use slean_base::chars::is_whitespace;
 #[lean_obj::lean_export(
     "_private.Lean.Elab.GuardMsgs.0.Lean.Elab.Tactic.GuardMsgs.messageToString",
     world,
-    boxed
+    boxed,
+    reads = line
 )]
 pub fn message_to_string(msg: BaseMessage<MessageData>, report_pos_q: &LOption<Nat>) -> LString {
     let mut s = crate::data::vocab::message_format::message_to_string(msg.data().clone())

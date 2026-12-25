@@ -226,9 +226,8 @@ pub fn lookahead_unordered_list_indicator(
 }
 
 /// `BlockCtxt.forDocString text startPos endPos`.
-#[lean_obj::lean_export("Lean.Doc.Parser.BlockCtxt.forDocString")]
+#[lean_obj::lean_export("Lean.Doc.Parser.BlockCtxt.forDocString", reads = file)]
 pub fn block_ctxt_for_doc_string(text: FileMap, start: PosRaw, end: PosRaw) -> BlockCtxt {
-    crate::env::raw_fields::read_the_file();
     d::block_ctxt_for_doc_string(&text, &start, &end)
 }
 

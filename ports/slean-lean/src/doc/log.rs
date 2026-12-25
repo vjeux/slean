@@ -46,6 +46,7 @@ pub fn nested_exception_to_message_data<'a, H: TraceM<'a>>(
             ex_msg
         }
         Some(ex_pos) => {
+            crate::env::raw_fields::wrote_its_line();
             let file_map = ctx.to_cold().file_map().clone();
             let p = crate::data::data::position::to_position(file_map, ex_pos);
             let s = |t: String| {

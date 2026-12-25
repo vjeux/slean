@@ -1257,6 +1257,7 @@ slean-lean	reuse::batch	MINIMAL	atomic	session-scoped	a SessionLocal: whether ea
 slean-lean	reuse::batch	STASH	lock	session-scoped	a SessionLocal: each run's collected commands (spec 031 FR88)
 slean-lean	reuse::batch::begin_recording	ON	atomic	process	whether the recording hooks are installed, once a process; each run's collection is its session's (slean-record's COLLECTING)
 slean-lean	reuse::batch::install_read_hooks	ON	once	immutable	installs the hooks of effects and of task values once (spec 043 FR3, FR5), which record into the bound session's own tables and the current frame only
+slean-lean	reuse::kept::is_moved	MOVED	once	immutable	the fingerprints of two names compiled in (spec 043 FR30): the same whatever ran before
 slean-lean	server::derive_rpc_rt	TYPE_NAME_CONTEXT_INFO	static	immutable	global! reader of l_Lean_Widget_instImpl_00___x40_Lean_Widget_Basic_2318528980____hygCtx___hyg_3_: a builtin global its module initializer stores once, in the pristine phase
 slean-lean	server::derive_rpc_rt	TYPE_NAME_INFO_WITH_CTX	static	immutable	global! reader of l_Lean_Widget_instImpl_00___x40_Lean_Widget_Basic_2038268869____hygCtx___hyg_3_: a builtin global its module initializer stores once, in the pristine phase
 slean-lean	server::derive_rpc_rt	TYPE_NAME_LAZY_TRACE_CHILDREN	static	immutable	global! reader of l_Lean_Widget_instImpl_00___x40_Lean_Widget_InteractiveDiagnostic_72002168____hygCtx___hyg_14_: a builtin global its module initializer stores once, in the pristine phase
@@ -2600,6 +2601,7 @@ slean-rt-core	object::frame_line	OWN	lock	process	what the C library says of add
 slean-rt-core	object::frame_line	OWN_FILE	once	immutable	the path of slean's own file as a backtrace says it: the same whatever ran before
 slean-rt-core	observe	EFFECT_HOOK	once	immutable	registered once at start-up, before any session: the same whatever ran before
 slean-rt-core	observe	OWN	thread-local	thread	the state of the call running on this thread, set on entry and restored when it returns (a call slean's own code makes of a function of the runtime, own)
+slean-rt-core	observe	READS_HOOK	once	immutable	registered once at start-up, before any session: the same whatever ran before
 slean-rt-core	own_pid	IDLE	once	session-scoped	a SessionLocal: the idle process whose id a run that shares its process has (FR49)
 slean-rt-core	own_pid	STARTS	once	immutable	how this process starts an idle one, set once before it runs a session (FR49)
 slean-rt-core	process	environ	static-mut	process	the C library's environment, the process's; a session's environment overrides stand in for it (spec 044 FR8)
@@ -2724,6 +2726,7 @@ slean-lean	env::fs_view::pack	PACKS	static	process	spec 044 FR22: the packs that
 slean-lean	env::parallel_import	PRISTINE_EXTS	atomic	immutable	the number of extensions when the pristine phase ended (spec 044 FR3), set once
 slean-lean	env::raw_fields	ALWAYS	static	immutable	a table of fields and functions, constant (spec 017 FR72)
 slean-lean	env::raw_fields	RECORDING	static	immutable	a table of fields and functions, constant (spec 043 FR20)
+slean-lean	env::raw_fields	RECORDS	atomic	immutable	whether the process records what commands read, set once before any session (`SLEAN_LOG=record`, the first run that saves or loads a snapshot): then the interpreter watches the fields that say so (spec 043 FR20)
 slean-lean	env::raw_fields	WATCH_RECORDING	once	immutable	registered once by the interpreter's crate, before any session: the same whatever ran before (spec 043 FR20)
 slean-lean	meta::level_def_eq	LEVEL_OVERLAY	thread-local	immutable	spec 003 FR22: the overlay of names and well-known terms the last level checker interned over the process-wide frozen base (content, not a session's objects): the same answers whatever ran before
 slean-lean	meta::arena	NATIVE_EFFECTS	thread-local	thread	the state of the call running on this thread, set on entry and restored or cleared when it returns (the side effects of the last promoted native answer, which its caller files)

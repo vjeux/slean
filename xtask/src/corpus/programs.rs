@@ -6,7 +6,7 @@ use super::compare::{NormalizedLog, lean_result, normalize_log, only};
 use super::untested;
 use serde::{Deserialize, Serialize};
 use slean_oracle::process::{self, Exit, Spec};
-use std::collections::HashMap;
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::path::Path;
 use std::time::{Duration, Instant};
 
@@ -59,6 +59,21 @@ pub struct ProgramRun {
     /// Further runs (the reference's side alone), where the second wasn't as the first: the time, a random number, an order of threads.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub again: Vec<Again>,
+    /// The targets that couldn't be made for it, for want of something that isn't there, each with what it was ([`untested::of`]).
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub lacked: BTreeMap<String, String>,
+}
+
+impl ProgramRun {
+    /// Why the run says nothing of the program, a line for each reason: it was stopped, or something wasn't there.
+    fn unsaid(&self) -> Vec<String> {
+        let line = |why: &dyn std::fmt::Display| format!("not tested, {why}: {}", self.name);
+        let lacked: BTreeSet<&String> = self.lacked.values().collect();
+        match self.exit.limit() {
+            true => vec![line(&self.exit)],
+            false => lacked.iter().map(|what| line(what)).collect(),
+        }
+    }
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
@@ -116,12 +131,12 @@ pub fn run(
         let first = once(0)?;
         // (one that isn't built has its say in the build's own log)
         let unbuilt = "target is out-of-date and needs to be rebuilt";
-        let unbuilt = first.said.blocks.iter().any(|b| b.contains(unbuilt));
-        if unbuilt || !untested::of(&first.said).is_empty() {
+        if first.said.blocks.iter().any(|b| b.contains(unbuilt)) {
             return Ok(None);
         }
+        let lacked = untested::of(&first.said);
         let mut more = Vec::new();
-        if again && !first.exit.limit() {
+        if again && !first.exit.limit() && lacked.is_empty() {
             more.push(once(1)?);
             if more[0] == first {
                 more.clear();
@@ -136,6 +151,7 @@ pub fn run(
             exit,
             said,
             again: more,
+            lacked,
         }))
     };
     let program = |p: &Named| {
@@ -231,11 +247,18 @@ fn apart(runs: &[Vec<String>], got: &[String]) -> Option<(Vec<String>, Vec<Strin
     (want != got).then(|| (only(&want, &got), only(&got, &want)))
 }
 
+/// How slean's run of a program ends, where none of the reference's ends so.
+fn ends_otherwise(r: &ProgramRun, s: &ProgramRun) -> Option<String> {
+    let so = |exit| exit == s.exit;
+    let some = so(r.exit) || r.again.iter().any(|a| so(a.exit));
+    (!some).then(|| format!("ends with {}, slean's with {}", r.exit, s.exit))
+}
+
 /// How slean's run of a program differs from the reference's, None where it doesn't: line by line, and, where the reference says something
 /// else each time, once more without the numbers.
 fn difference(r: &ProgramRun, s: &ProgramRun) -> Option<String> {
-    if r.exit != s.exit && !r.again.iter().any(|a| a.exit == s.exit) {
-        return Some(format!("ends with {}, slean's with {}", r.exit, s.exit));
+    if let Some(ends) = ends_otherwise(r, s) {
+        return Some(ends);
     }
     let all = std::iter::once(&r.said).chain(r.again.iter().map(|a| &a.said));
     let (runs, got) = (all.map(lines).collect::<Vec<_>>(), lines(&s.said));
@@ -254,22 +277,35 @@ fn difference(r: &ProgramRun, s: &ProgramRun) -> Option<String> {
     })
 }
 
-/// Slean's runs held against the reference's: what differs, and what says nothing (a program that runs until it's stopped).
+/// Slean's runs held against the reference's: what differs, and what says nothing (a program that runs until it's stopped, or that lacks
+/// something). One that ends by a signal with slean says enough: whatever the reference's lacked, that's not it.
 pub fn compare(r: &[ProgramRun], s: &[ProgramRun]) -> (Vec<String>, Vec<String>) {
     let (mut differ, mut untested) = (vec![], vec![]);
     for a in r {
-        let name = &a.name;
+        let (name, unsaid) = (&a.name, a.unsaid());
+        let of = |d| format!("the program {name}: the reference's {d}");
         match s.iter().find(|b| b.name == *name) {
-            _ if a.exit.limit() => untested.push(format!("not tested, {}: {name}", a.exit)),
-            None => differ.push(format!("the program {name}: slean's side has none")),
-            Some(b) => {
-                let of = |d| format!("the program {name}: the reference's {d}");
-                differ.extend(difference(a, b).map(of));
+            Some(b) if unsaid.is_empty() => differ.extend(difference(a, b).map(of)),
+            Some(b) if matches!(b.exit, Exit::Signal(_)) => {
+                differ.extend(ends_otherwise(a, b).map(of));
             }
+            None if unsaid.is_empty() => {
+                differ.push(format!("the program {name}: slean's side has none"));
+            }
+            _ => (),
+        }
+        untested.extend(unsaid);
+    }
+    for b in s.iter().filter(|b| !r.iter().any(|a| a.name == b.name)) {
+        // (a run of the reference's that was kept before Dec 25 is none where something was lacking)
+        match b.lacked.is_empty() {
+            true => differ.push(format!(
+                "the program {}: the reference's side has none",
+                b.name
+            )),
+            false => untested.extend(b.unsaid()),
         }
     }
-    let more = s.iter().filter(|b| !r.iter().any(|a| a.name == b.name));
-    differ.extend(more.map(|b| format!("the program {}: the reference's side has none", b.name)));
     (differ, untested)
 }
 
@@ -304,6 +340,7 @@ mod tests {
             exit,
             said: run(&said).said,
             again: again.iter().map(run).collect(),
+            lacked: BTreeMap::new(),
         }
     }
 
@@ -419,14 +456,15 @@ mod tests {
                     "echo 'error: target is out-of-date and needs to be rebuilt'; exit 3"
                 }
                 Some("random") => "echo $$ sum 5; echo $$ $$ $$ | tr 0-9 a-j",
-                // (its tests need something that isn't here: the build says that already)
+                // (its tests need something that isn't here)
                 _ => "printf '✖ [1/2] Running p/lib\\ncurl: (7) Failed to connect to x\\n'; exit 1",
             };
             Spec::new("sh", &dir).args(["-c", does])
         };
         let runs = run(&declared, &lake, &dir, "reference", &[], true).unwrap();
         let names: Vec<_> = runs.iter().map(|r| (r.name.as_str(), r.exit)).collect();
-        assert_eq!(names, [("talks", Exit::Code(0)), ("random", Exit::Code(0))]);
+        let (ok, tests) = (Exit::Code(0), ("lake test", Exit::Code(1)));
+        assert_eq!(names, [("talks", ok), ("random", ok), tests]);
         assert!(runs[0].again.is_empty());
         for time in 0..2 {
             let kept = std::fs::metadata(dir.join(format!("reference.talks.{time}.stdout")));
@@ -435,7 +473,14 @@ mod tests {
         assert_eq!(runs[1].again.len(), RUNS - 1);
         let slean = run(&declared, &lake, &dir, "slean", &[], false).unwrap();
         assert!(slean.iter().all(|r| r.again.is_empty()));
-        assert_eq!(compare(&runs, &slean), (vec![], vec![]));
+        let lacks = "not tested, curl: (7) Failed to connect to x: lake test";
+        assert_eq!(compare(&runs, &slean), (vec![], vec![lacks.to_string()]));
+        assert!(runs[2].again.is_empty() && runs[2].lacked.contains_key("p/lib"));
+        // (as it was kept before: without that run)
+        assert_eq!(compare(&runs[..2], &slean).1, [lacks]);
+        let mut crashes = slean.clone();
+        crashes[2].exit = Exit::Signal(11);
+        assert_eq!(compare(&runs, &crashes).0.len(), 1);
         let _ = std::fs::remove_dir_all(&dir);
     }
 
@@ -446,7 +491,9 @@ mod tests {
         let (differ, untested) = compare(&[served(Exit::Timeout)], &[served(Exit::Timeout)]);
         assert_eq!((differ.len(), untested.len()), (0, 1), "{untested:?}");
         assert!(untested[0].starts_with("not tested, ") && untested[0].ends_with(": server"));
-        // one that slean alone doesn't end is a difference
+        // one that crashes with slean is a difference, and one that slean alone doesn't end
+        let (differ, _) = compare(&[served(Exit::Timeout)], &[served(Exit::Signal(6))]);
+        assert_eq!(differ.len(), 1, "{differ:?}");
         assert_eq!(
             compare(&[served(Exit::Code(0))], &[served(Exit::Timeout)])
                 .0

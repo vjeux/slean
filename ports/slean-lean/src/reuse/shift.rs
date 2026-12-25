@@ -5,7 +5,7 @@
 //!
 //! A line is a number of any size (spec 002 FR35): a program can name whatever line it likes.
 
-use super::fast::Edit;
+use super::fast::{Edit, Moved};
 use lean_obj::{Nat, Obj, Value};
 use lean_types::lean::data::declaration_range::{
     DeclarationRange, DeclarationRangeApi as _, DeclarationRanges, DeclarationRangesApi as _,
@@ -81,6 +81,13 @@ impl Shift {
     /// Whether every line stays where it is.
     pub fn is_none(self) -> bool {
         self.by == 0
+    }
+
+    /// Where the commands below stand, in a text of `new` bytes made of one of `old`.
+    pub fn moved(self, old: usize, new: usize) -> Moved {
+        let lines = !self.is_none();
+        let bytes = lines || old != new;
+        Moved { lines, bytes }
     }
 
     /// Whether the place on the line `line`, from 0, at `column` is above the edited commands, whose column on their

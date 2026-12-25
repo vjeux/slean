@@ -1484,8 +1484,6 @@ pub fn wp_simp_state_args_q(
     goal: &MVarId,
     info: &WPApp,
 ) -> MetaResult<Option<Vec<MVarId>>> {
-    use lean_obj::Value;
-    use lean_types::ProdApi;
     use lean_types::lean::elab::tactic::vc_gen::context::{
         ContextApi as VContextApi, StateApi as VStateApi,
     };
@@ -1505,42 +1503,21 @@ pub fn wp_simp_state_args_q(
             ExprView::App { r#fn, arg } => (r#fn.clone(), arg.clone()),
             _ => return Ok(None),
         };
-        let target2 = target.clone();
-        let x = lean_obj::closure::Closure::from_monadic_fn_local::<lean_types::monad::SimpFamily>(
-            0,
-            move |d, _| {
-                let ar = crate::sym::simp::app::simp_app_arg_range(d, &rhs, start, stop)
-                    .map_err(Value::into_obj)?;
-                let s = d.inner_mut().inner_mut();
-                crate::sym::simp::app::mk_congr(
-                    s,
-                    &target2,
-                    &f,
-                    &rhs,
-                    &SResult::rfl(false, false),
-                    &ar,
-                )
-                .map(Value::into_obj)
-                .map_err(Value::into_obj)
-            },
-        );
         let simp_state = v.state().simp_state().clone();
-        let p = crate::sym::simp::simp_m::entry_simp_m_run(
+        let (result, simp_state2) = crate::sym::simp::simp_m::simp_m_run(
             sym_v(v),
-            x.into_obj(),
-            methods,
+            &methods,
             crate::lean_globals::lean::meta::sym::simp::simp_m::INST_INHABITED_CONFIG_DEFAULT
                 .get()
                 .clone(),
             simp_state,
-        )
-        .map(
-            lean_obj::retype::<
-                _,
-                lean_types::Prod<SResult, lean_types::lean::meta::sym::simp::simp_m::State>,
-            >,
+            |d| {
+                let ar = crate::sym::simp::app::simp_app_arg_range(d, &rhs, start, stop)?;
+                let s = d.inner_mut().inner_mut();
+                let rfl = SResult::rfl(false, false);
+                crate::sym::simp::app::mk_congr(s, &target, &f, &rhs, &rfl, &ar)
+            },
         )?;
-        let (result, simp_state2) = (p.fst().clone(), p.snd().clone());
         v.state().update(|st| st.with_simp_state(simp_state2));
         let r = crate::sym::simp::goal::result_to_simp_goal_result(sym_v(v), &result, goal)?;
         Ok(match r.view() {
@@ -1558,9 +1535,11 @@ pub fn split_lattice_op_callback(v: &mut VCGenM<'_>) -> lean_obj::closure::Closu
     use lean_obj::monad::MonadHandle as _;
     let ctx = v.ctx().clone();
     let st = v.state_ref();
-    lean_obj::closure::Closure::from_monadic_fn_local::<lean_types::monad::GrindFamily>(
+    lean_obj::closure::Closure::monadic_over::<lean_types::monad::GrindFamily, _>(
+        (ctx, st.as_obj().clone()),
         1,
-        move |g, args| {
+        |g, (ctx, st), args| {
+            let st = lean_obj::monad::LeanRef::new(st).expect("the state's reference");
             let m = <MVarId as Value>::from_obj(args[0].clone());
             lean_obj::monad::Layer::with_state_ref(&ctx, &st, g.reborrow(), |v| {
                 let ty = crate::tactic::meta::tactic::util::get_type(meta_v(v), &m)?;
@@ -1656,17 +1635,19 @@ pub fn apply_spec(
             crate::data::vocab::expr::app_arg_bang(&crate::data::vocab::expr::app_fn_bang(&target));
         let mk_op_app_m = <lean_obj::closure::Closure as Value>::from_obj(fp.mk_op_app_m().clone());
         let info2 = info.clone();
-        let mk_op_app = lean_obj::closure::Closure::from_monadic_fn_local::<
-            lean_types::monad::SymFamily,
-        >(0, move |s, _| {
-            let e = mk_op_app_m.clone().into_call(
-                super::handles::meta_s(s),
-                vec![Value::into_obj(info2.clone())],
-            )?;
-            share_common(s, <Expr as Value>::from_obj(e))
-                .map(Value::into_obj)
-                .map_err(Value::into_obj)
-        });
+        let mk_op_app = lean_obj::closure::Closure::monadic_over::<lean_types::monad::SymFamily, _>(
+            (mk_op_app_m, info2),
+            0,
+            move |s, (mk_op_app_m, info2), _| {
+                let e = mk_op_app_m.clone().into_call(
+                    super::handles::meta_s(s),
+                    vec![Value::into_obj(info2.clone())],
+                )?;
+                share_common(s, <Expr as Value>::from_obj(e))
+                    .map(Value::into_obj)
+                    .map_err(Value::into_obj)
+            },
+        );
         let infer_info = FrameInferenceInfo::mk(
             pre,
             le.clone(),

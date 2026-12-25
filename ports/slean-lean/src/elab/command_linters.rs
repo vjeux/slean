@@ -670,7 +670,8 @@ pub fn run_stateful_linters(
                         },
                     )?;
                     // spec 043 FR28: the next command's linters are given it.
-                    crate::reuse::kept::look(&v, || prev.get(i).cloned());
+                    use crate::reuse::kept::{Whom, look};
+                    look(Whom::Linters, &v, || prev.get(i).cloned());
                     post_st[i] = v;
                 }
                 produced.resolve(m, itp.as_ref(), cqp.as_ref());

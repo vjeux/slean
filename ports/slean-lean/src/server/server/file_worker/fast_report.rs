@@ -458,7 +458,7 @@ fn decide(
         &nc.state_before(k),
         Some(&old_rec),
         Some(&new_rec),
-        !shift.is_none(),
+        shift.moved(old_text.len(), new_text.len()),
     )?;
     let changed = &effects.changed;
     if let Some(name) = &effects.definition {
@@ -497,12 +497,12 @@ fn decide(
     }
     // The later commands' messages, for what the checks look for in them.
     // (what's beside the text doesn't go out with this report: an editor asks for that when the full run is done)
-    let moved = rl::Moved {
-        lines: !shift.is_none(),
-        bytes: false,
-        to_an_editor: true,
+    let looked = rl::Looked {
+        moved: changed.moved,
+        silent: true,
+        beside: false,
     };
-    let printed = rl::printed(&rl::command_tree(&oc.cmds[j]), opts, moved)?;
+    let printed = rl::printed(&rl::command_tree(&oc.cmds[j]), opts, looked)?;
     if let Some(why) = fast::conflict(&printed.read, changed) {
         return Err(format!("a later message's printing {why}"));
     }

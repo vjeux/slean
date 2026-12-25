@@ -357,7 +357,7 @@ pub fn log_filter(f: Obj, log: Obj) -> Obj {
 /// the caption first when it has one), at the level of its severity. A `SerialMessage` holds its
 /// `BaseMessage String` (`fileName`, `pos`, `endPos`, `caption`, `data`, then the bytes
 /// `keepFullRange`, `severity` and `isSilent`) and its kind.
-#[lean_obj::lean_export("Lake.LogEntry.ofSerialMessage")]
+#[lean_obj::lean_export("Lake.LogEntry.ofSerialMessage", reads = line)]
 pub fn entry_of_serial_message(msg: lean_types::lean::message::SerialMessage) -> Obj {
     let base = msg
         .as_obj()
@@ -386,7 +386,7 @@ pub fn entry_of_serial_message(msg: lean_types::lean::message::SerialMessage) ->
 }
 
 /// `Lake.LogEntry.ofMessage msg`: the entry of the serialized message.
-#[lean_obj::lean_export("Lake.LogEntry.ofMessage", world, boxed)]
+#[lean_obj::lean_export("Lake.LogEntry.ofMessage", world, boxed, reads = line)]
 pub fn entry_of_message(
     msg: lean_types::lean::message::BaseMessage<lean_types::lean::message::MessageData>,
 ) -> Obj {
@@ -953,7 +953,7 @@ pub fn log_error(logger: Obj, message: LString) -> Obj {
 }
 
 /// `Lake.logSerialMessage msg`: `logEntry (.ofSerialMessage msg)` unless the message is silent.
-#[lean_obj::lean_export("Lake.logSerialMessage", erased = [0], red_arg(x1, x2, x3))]
+#[lean_obj::lean_export("Lake.logSerialMessage", erased = [0], reads = line, red_arg(x1, x2, x3))]
 pub fn log_serial_message(
     msg: lean_types::lean::message::SerialMessage,
     monad: lean_types::init::prelude::Monad<Obj>,
@@ -975,7 +975,7 @@ pub fn log_serial_message(
 }
 
 /// `Lake.logMessage msg`: `logEntry (← LogEntry.ofMessage msg)` unless the message is silent.
-#[lean_obj::lean_export("Lake.logMessage", erased = [0], red_arg(x1, x2, x3, x4))]
+#[lean_obj::lean_export("Lake.logMessage", erased = [0], reads = line, red_arg(x1, x2, x3, x4))]
 pub fn log_message(
     msg: lean_types::lean::message::BaseMessage<lean_types::lean::message::MessageData>,
     monad: lean_types::init::prelude::Monad<Obj>,

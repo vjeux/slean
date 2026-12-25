@@ -32,6 +32,35 @@ fn effect(e: Effect<'_>) {
     }
 }
 
+/// What one of Lean's functions, which slean has in Rust, reads for the Lean code that calls it: the port says so in its
+/// `#[lean_export]` (`reads = place`), and its C entries tell ([`reads`]).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Reads {
+    /// The text of the file being elaborated, or where its lines begin.
+    File,
+    /// A place in it, by its byte.
+    Place,
+    /// A place in it, by its line.
+    Line,
+}
+
+/// spec 043 FR23, FR24: called whenever Lean code asks one of Lean's functions for something of the file ([`Reads`]): a
+/// function of Lean's own would load a field, which the interpreter tells of. Set once at startup.
+static READS_HOOK: slean_base::sync::OnceLock<fn(Reads)> = slean_base::sync::OnceLock::new();
+
+/// Sets the hook called with each [`Reads`] of Lean code.
+pub fn set_reads_hook(hook: fn(Reads)) {
+    let _ = READS_HOOK.set(hook);
+}
+
+/// Lean code asks for `what`.
+#[inline]
+pub fn reads(what: Reads) {
+    if let Some(hook) = READS_HOOK.get() {
+        hook(what);
+    }
+}
+
 /// spec 031 FR106: what a function of the runtime reached outside Lean for the Lean code that called
 /// it ([`outside`], [`open_read`], [`spawn`]), until the function says what it was. `lake build`'s plan
 /// gives a run's answer again while all the run saw is as it was, so it has to know all of it. A

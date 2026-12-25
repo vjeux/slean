@@ -130,7 +130,7 @@ fn line0(p: &lean_types::lean::data::position::Position) -> Nat {
     p.line().sub(&Nat::small(1))
 }
 /// `DeclInfo.ofDeclarationRanges r`: 0-based lines, UTF-16 characters.
-#[lean_obj::lean_export("Lean.Lsp.DeclInfo.ofDeclarationRanges", boxed)]
+#[lean_obj::lean_export("Lean.Lsp.DeclInfo.ofDeclarationRanges", boxed, reads = line)]
 pub fn decl_info_of_declaration_ranges(r: &DeclarationRanges) -> DeclInfo {
     let (a, b): (&DeclarationRange, &DeclarationRange) = (r.range(), r.selection_range());
     DeclInfo::mk(

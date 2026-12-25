@@ -5,7 +5,7 @@
 //! constants it added), and the report of a run whose later commands come from the previous run.
 
 use crate::data::data::name_map::basic::name_map_find_q_as as name_map_find_q;
-use crate::reuse::fast::Changed;
+use crate::reuse::fast::{Changed, Moved};
 use lean_obj::graph::Walk;
 use lean_obj::{LArray, LString, Nat, Obj, Value};
 use lean_types::Boxed;
@@ -285,7 +285,7 @@ fn changed_part(old: &Obj, new: &Obj) -> Option<ConstPart> {
 
 /// What the edited command changed against the previous run: the constants it added (by part),
 /// the extension states it left, with the keys of extensions it wrote key by key only (from the
-/// two runs' recordings of it), and whether the later commands stand on other lines (`lines`). `Err`
+/// two runs' recordings of it), and whether the later commands stand elsewhere (`moved`). `Err`
 /// names a difference outside the environment (scopes, options, name generators, linter states),
 /// which no recording covers.
 pub fn changes(
@@ -294,7 +294,7 @@ pub fn changes(
     new: &CmdState,
     old_rec: Option<&Recording>,
     new_rec: Option<&Recording>,
-    lines: bool,
+    moved: Moved,
 ) -> Result<Effects, String> {
     if !same_scopes(old.scopes(), new.scopes()) {
         return Err("scopes changed".into());
@@ -331,7 +331,8 @@ pub fn changes(
     }
     let mut changed = Changed {
         foreign: slean_base::natives::foreign_code(),
-        lines,
+        moved,
+        given_back: false,
         ..Changed::default()
     };
     let mut dedup_changed = false;
@@ -1054,18 +1055,18 @@ pub struct Report<'a> {
     /// `maxErrors` was passed: the process exits with code 1 after the message saying so.
     pub exited: bool,
     /// [`printed`]'s, and what it found.
-    moved: Moved,
+    looked: Looked,
     names_a_place: bool,
 }
 
-/// Where the messages that [`printed`] prints go, and what an edit moved of the lines that they are about.
+/// What [`printed`] looks for places in, of messages whose commands stand elsewhere now, beside the text that it prints.
 #[derive(Clone, Copy, Default)]
-pub struct Moved {
-    pub lines: bool,
-    /// The bytes behind it, on the same lines too; what an editor gets beside the text is looked through then.
-    pub bytes: bool,
-    /// An editor gets the silent ones too.
-    pub to_an_editor: bool,
+pub struct Looked {
+    pub moved: Moved,
+    /// The silent ones, which an editor gets too.
+    pub silent: bool,
+    /// What a message holds beside its text, which an editor asks for: a widget, what a name leads to.
+    pub beside: bool,
 }
 
 /// What the messages of a tree say as they're printed now ([`printed`]).
@@ -1080,12 +1081,12 @@ pub struct Printed {
 /// The messages of the later commands of the tree `t` as printed now, and what printing them read
 /// (spec 043 FR5): a message may look what it shows up when it is printed (`MessageData.lazy`, a
 /// constant's signature, a term's notation), after its command's own recording ended.
-pub fn printed(t: &SnapshotTree, opts: &Options, moved: Moved) -> Result<Printed, String> {
+pub fn printed(t: &SnapshotTree, opts: &Options, looked: Looked) -> Result<Printed, String> {
     use slean_rt::containers::tree_map::TreeMapExt as _;
     let overrides =
         lean_types::lean_std::data::tree_map::basic::TreeMap::<Name, Obj>::empty().into_obj();
     let mut report = Report::new(opts, false, &overrides);
-    report.moved = moved;
+    report.looked = looked;
     let ((), read) = slean_record::recording(|| report.tree(t));
     if report.exited {
         return Err("a later message is past `maxErrors`".into());
@@ -1109,7 +1110,7 @@ impl<'a> Report<'a> {
             out: String::new(),
             num_errors: Nat::small(0),
             exited: false,
-            moved: Moved::default(),
+            looked: Looked::default(),
             names_a_place: false,
         }
     }
@@ -1150,7 +1151,7 @@ impl<'a> Report<'a> {
                     .with_severity(MessageSeverity::Error);
             }
             // (an editor gets the silent ones too: they're looked through for places, and are no part of the report)
-            if !is_silent || self.moved.to_an_editor {
+            if !is_silent || self.looked.silent {
                 if self.json {
                     self.out.push_str(
                         crate::data::data::json::compress(
@@ -1163,9 +1164,9 @@ impl<'a> Report<'a> {
                     use crate::data::vocab::message_format::{
                         message_serialize, serial_message_to_string,
                     };
-                    let Moved { lines, bytes, .. } = self.moved;
-                    self.names_a_place |=
-                        self.moved.to_an_editor && bytes && has_a_place_beside(msg.data(), lines);
+                    let Looked { moved, beside, .. } = self.looked;
+                    let Moved { lines, bytes } = moved;
+                    self.names_a_place |= beside && bytes && has_a_place_beside(msg.data(), lines);
                     let msg = message_serialize(msg);
                     self.names_a_place |=
                         lines && names_a_place(msg.to_base_message().data().as_str());

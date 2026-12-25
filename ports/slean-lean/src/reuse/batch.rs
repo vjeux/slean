@@ -48,7 +48,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 /// The recordings file's first bytes: `<snapshot>.rec` holds the text the snapshot's run
 /// processed, then each command's recording by the byte where the command starts.
-const MAGIC: &[u8; 8] = b"SLINCR02";
+const MAGIC: &[u8; 8] = b"SLINCR03";
 
 pub(super) fn log(what: &str) {
     slean_base::logln!("incr", "slean incr: {what}");
@@ -62,6 +62,7 @@ pub fn install_read_hooks() {
     static ON: crate::sync::Once = crate::sync::Once::new();
     ON.call_once(|| {
         slean_rt::observe::set_effect_hook(record_effect);
+        slean_rt::observe::set_reads_hook(crate::env::raw_fields::read_of_the_file);
         slean_rt::cell_reads::set_hooks(slean_rt::cell_reads::Hooks {
             read: slean_record::cells::read,
             written: slean_record::cells::written,
@@ -616,8 +617,8 @@ fn changed_by_its_place(
     // asynchronous linter's) the position of that task's syntax, read with the new text's file
     // map: the loaded syntax's positions, moved by the edit, would give it another. Only a batch
     // run writing an `.olean` records lints; the language server's spliced syntax is moved.
-    let moved = a.old_len != a.new_len || !shift.is_none();
-    if a.lsp.is_none() && moved && has_linter_message(tree) {
+    let moved = shift.moved(a.old_len, a.new_len);
+    if a.lsp.is_none() && moved.bytes && has_linter_message(tree) {
         return Some("has a linter message and the edit moved its text");
     }
     if printed.names_a_place {
@@ -629,26 +630,9 @@ fn changed_by_its_place(
     if shift.said_by(&a.old_text, at).tree(tree).is_none() {
         return Some("has a message outside its own lines and lines moved");
     }
-    let text = &a.old_text[at.0..at.1];
-    // What its messages show that moved lines would change: a name carrying a position (a
-    // `sorry`'s tag, also in the declaration it is in), a line count. Its text holding `sorry` or `admit`, or its message saying a declaration uses one (a macro's
-    // expansion, `warn.sorry` aside) too. (A `sorry` that a message shows leads to its place.)
-    let has_word = |text: &str, w: &str| {
-        text.match_indices(w).any(|(i, _)| {
-            let before = text[..i].chars().next_back();
-            let after = text[i + w.len()..].chars().next();
-            let ident = |c: Option<char>| c.is_some_and(|c| c.is_alphanumeric() || c == '_');
-            !ident(before) && !ident(after)
-        })
-    };
-    if rl::shows_positions(shown)
-        || shown.contains("declaration uses `sorry`")
-        || shown.contains("declaration uses 'sorry'")
-        || has_word(shown, "sorry")
-        || has_word(text, "sorry")
-        || has_word(text, "admit")
-    {
-        return Some("shows or holds a sorry and lines moved");
+    // (a name that carries lines: a `sorry`'s tag, also in the declaration it is in)
+    if rl::shows_positions(shown) {
+        return Some("shows a name with a position and lines moved");
     }
     // Their own positions apart (a short file's line numbers are near its line count).
     if rl::shows_line_count(&strip_positions(shown), &a.old_text) {
@@ -721,7 +705,7 @@ fn splice(
         new_state,
         Some(&old_rec),
         Some(&new_rec),
-        !shift.is_none(),
+        shift.moved(a.old_len, a.new_len),
     )?;
     // The later commands' states hold the edited commands' `variable` binders and attributes as the
     // earlier version elaborated them: moved ones would reach the next version's commands.
@@ -729,6 +713,7 @@ fn splice(
         return Err("a variable or attribute of the edited commands moved".into());
     }
     effects.changed.loaded = a.lsp.is_none();
+    effects.changed.given_back = true;
     let changed = &effects.changed;
     if effects.names_moved {
         return Err("a name generator moved (later auxiliary names would differ)".into());
@@ -751,10 +736,10 @@ fn splice(
         }
         _ => fast::conflict_of_part(r, changed),
     };
-    let moved = rl::Moved {
-        lines: !shift.is_none(),
-        bytes: a.old_len != a.new_len || !shift.is_none(),
-        to_an_editor: a.lsp.is_some(),
+    let looked = rl::Looked {
+        moved: changed.moved,
+        silent: a.lsp.is_some(),
+        beside: a.lsp.is_some(),
     };
     let given_back = |at: usize, again: &HashSet<Read>| -> Result<_, String> {
         let rec = a.recs.get(&(spans[at].0 as u64));
@@ -774,7 +759,7 @@ fn splice(
         }
         let alone = oc.cmds[at].clone().with_next_cmd_snap_q(LOption::none());
         let tree = rl::command_tree(&alone);
-        let printed = rl::printed(&tree, &opts, moved)?;
+        let printed = rl::printed(&tree, &opts, looked)?;
         if let Some(why) = fast::conflict(&printed.read, changed) {
             return Err(format!("has a message whose printing {why}"));
         }
