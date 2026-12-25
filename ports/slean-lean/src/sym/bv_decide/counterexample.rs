@@ -343,15 +343,16 @@ fn transform_equation(m: &mut MetaM<'_>, var: &Expr, value: &PackedBitVec) -> Re
             let info = crate::core::rt::monad_env::get_const_info(m, p.clone())?;
             use lean_types::lean::declaration::ConstantInfoView;
             let ConstantInfoView::InductInfo { val } = info.view() else {
-                crate::sym::sym_m::lean_panic(
-                    "PANIC at _private.Lean.Meta.Tactic.BVDecide.Counterexample.0.Lean.Meta.Tactic.BVDecide.DiagnosisM.diagnose.transformEquation Lean.Meta.Tactic.BVDecide.Counterexample:221:61: unreachable code has been reached",
+                // (an `unreachable!` whose value is `DiagnosisM`'s default: the pair of `Expr`'s)
+                crate::data::panic::unreachable_at(
+                    lean_obj::Obj::boxed(0),
+                    "Lean.Meta.Tactic.BVDecide.Counterexample",
+                    "_private.Lean.Meta.Tactic.BVDecide.Counterexample.0.Lean.Meta.Tactic.BVDecide.DiagnosisM.diagnose.transformEquation",
+                    221,
+                    61,
                 );
-                return Err(
-                    crate::lean_globals::lean::exception::INST_INHABITED_EXCEPTION
-                        .get()
-                        .default()
-                        .clone(),
-                );
+                let e = crate::data::vocab::expr_consts::inst_inhabited_expr();
+                return Ok((e.clone(), e));
             };
             let ctors: Vec<Name> = val.ctors().iter().cloned().collect();
             let i = n.to_u64().map_or(usize::MAX, |v| v as usize);

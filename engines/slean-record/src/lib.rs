@@ -140,7 +140,7 @@ pub enum Read {
     TcCache { key: Fp },
     /// The source text outside the command's own text.
     Source,
-    /// The command's absolute position.
+    /// The line that the command stands on, which it wrote into what it leaves (`panic!`'s). Its columns stay.
     Position,
     /// The fresh-name counter at the command start.
     FreshIdBase,

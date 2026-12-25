@@ -11,7 +11,7 @@ use lean_obj::Nat;
 use lean_types::Option as LOption;
 use lean_types::lean::expr::Expr;
 use lean_types::lean::meta::tactic::grind::types::{
-    ENode, SolverExtension, SolverTerms, SolverTermsView,
+    ENode, Goal, SolverExtension, SolverTerms, SolverTermsView,
 };
 
 use lean_types::monad::GoalM;
@@ -182,20 +182,20 @@ pub fn entry_has_term_at_root(
     solver_extension_has_term_at_root(g, ext, &e)
 }
 
+/// `goal.sstates[ext.id]!`: the solver's state in `goal`; past the end, Lean's report, and `()`, which is every state's default.
+fn state_in(ext: &SolverExtension<lean_obj::Obj>, goal: &Goal) -> lean_obj::Obj {
+    use lean_types::lean::meta::tactic::grind::types::{GoalApi, GoalStateApi, SolverExtensionApi};
+    let i = ext.id().to_small().unwrap_or(usize::MAX);
+    let states = goal.to_goal_state().sstates().as_slice();
+    crate::data::panic::elem(states, i, || lean_obj::Obj::boxed(0))
+}
+
 /// `SolverExtension.getState ext` (`ext.getStateCore (← get)`): the solver's state in the goal.
 pub fn solver_extension_get_state(
     g: &mut GoalM<'_>,
     ext: &SolverExtension<lean_obj::Obj>,
 ) -> Res<lean_obj::Obj> {
-    use lean_types::lean::meta::tactic::grind::types::{GoalApi, GoalStateApi, SolverExtensionApi};
-    let id = ext.id().to_small();
-    let s = g.with_state(|goal| id.and_then(|i| goal.to_goal_state().sstates().get(i).cloned()));
-    match s {
-        Some(s) => Ok(s),
-        None => crate::grind::handles::panic_m(
-            "PANIC at outOfBounds Init.GetElem:18:2: index out of bounds",
-        ),
-    }
+    Ok(g.with_state(|goal| state_in(ext, goal)))
 }
 
 /// `SolverExtension.modifyState ext f` (`modifyStateImpl`): the solver's state in the goal updated
@@ -210,25 +210,10 @@ pub fn solver_extension_modify_state(
     crate::grind::goal_types::modify_solver_state(g, i, f);
 }
 
-/// `SolverExtension.getStateCoreImpl ext goal` (`IO`): `goal.sstates[ext.id]!` (out of range,
-/// Lean's panic and the default state).
+/// `SolverExtension.getStateCoreImpl ext goal` (`IO`).
 pub fn entry_solver_extension_get_state_core(
     ext: &SolverExtension<lean_obj::Obj>,
-    goal: &lean_types::lean::meta::tactic::grind::types::Goal,
+    goal: &Goal,
 ) -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
-    use lean_types::lean::meta::tactic::grind::types::{GoalApi, GoalStateApi, SolverExtensionApi};
-    match ext
-        .id()
-        .to_small()
-        .and_then(|i| goal.to_goal_state().sstates().get(i).cloned())
-    {
-        Some(s) => Ok(s),
-        None => {
-            // not a Lean exception: `panic_m`'s default, after its message.
-            let _ = crate::grind::handles::panic_m::<()>(
-                "PANIC at outOfBounds Init.GetElem:18:2: index out of bounds",
-            );
-            Ok(lean_obj::Obj::boxed(0))
-        }
-    }
+    Ok(state_in(ext, goal))
 }

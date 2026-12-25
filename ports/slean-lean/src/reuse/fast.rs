@@ -97,6 +97,8 @@ pub struct Changed {
     /// `Position.getDeclsAfter`): a change to the keys of the edited command's declarations,
     /// which all come before the later commands, is invisible to their whole reads.
     pub positional: HashSet<Fp>,
+    /// Whether the later commands stand on other lines now.
+    pub lines: bool,
     /// Whether the later commands' recordings are another process's (a loaded snapshot's).
     pub loaded: bool,
     /// Whether the process has loaded code that slean does not compile, or did not for it
@@ -176,8 +178,9 @@ pub fn conflicts(r: &Read, changed: &Changed) -> bool {
         Read::Option { .. } | Read::FreshIdBase | Read::IoEnv { .. } | Read::TcCache { .. } => {
             false
         }
-        // The text and the positions moved; files and the clock are not tracked.
-        Read::Source | Read::Position | Read::IoFile { .. } | Read::Volatile => true,
+        Read::Position => changed.lines,
+        // The text is another; files and the clock are not tracked.
+        Read::Source | Read::IoFile { .. } | Read::Volatile => true,
         // [`slean_record::cells::moved`] looks at the cells.
         Read::Global { .. } => false,
     }

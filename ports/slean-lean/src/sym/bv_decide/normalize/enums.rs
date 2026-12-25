@@ -618,12 +618,6 @@ fn matcher_shape(
     use lean_types::lean::level::{Level, LevelApi};
     let match_const_info = crate::core::rt::monad_env::get_const_info(m, decl_name.clone())?;
     let level_param_names = crate::data::vocab::declaration::level_params(&match_const_info);
-    let u = Level::param(::lean_obj::retype(
-        slean_init::core_data::init::data::list::basic_aux::list_get_last_bang(
-            ::lean_obj::retype_ref(&inhabited_name()),
-            ::lean_obj::retype_ref(&level_param_names),
-        ),
-    ));
     let ty = crate::data::vocab::declaration::ci_type(&match_const_info);
     let discr_type = match ty.view() {
         ExprView::ForallE { binder_type, .. } => match binder_type.view() {
@@ -642,6 +636,13 @@ fn matcher_shape(
             UNREACHABLE,
         );
     };
+    // (compiled Lean asks for the last name where it's used: not of a matcher that isn't of this shape)
+    let u = Level::param(::lean_obj::retype(
+        slean_init::core_data::init::data::list::basic_aux::list_get_last_bang(
+            ::lean_obj::retype_ref(&inhabited_name()),
+            ::lean_obj::retype_ref(&level_param_names),
+        ),
+    ));
     Ok((level_param_names, u, discr_type))
 }
 
@@ -1111,7 +1112,7 @@ pub fn postprocess(m: &mut MetaM<'_>, goal: MVarId) -> Res<MVarId> {
             let ty = m.instantiate_mvars(ty);
             crate::data::util::for_each_expr_where::for_each_where(
                 &ty,
-                is_enum_to_bit_vec_app,
+                |e| enum_to_bit_vec_app(e).is_some(),
                 |e| {
                     // It is important that we maintain our own cache here in addition to the one
                     // of `forEachWhere`: two hypotheses could contain the same term, and its
@@ -1119,9 +1120,12 @@ pub fn postprocess(m: &mut MetaM<'_>, goal: MVarId) -> Res<MVarId> {
                     if seen.contains(e) {
                         return Ok(());
                     }
-                    let (enum_type, val) = enum_to_bit_vec_arg(m, e)?;
-                    let le = get_enum_to_bit_vec_le_for(m, &enum_type)?;
-                    let value = mk_app_m(m, &le, vec![val])?;
+                    // (what the filter lets through)
+                    let Some((enum_type, val)) = enum_to_bit_vec_app(e) else {
+                        return Ok(());
+                    };
+                    let le = get_enum_to_bit_vec_le_for(m, enum_type)?;
+                    let value = mk_app_m(m, &le, vec![val.clone()])?;
                     let ty = m.infer_type(value.clone())?;
                     hyps.push(crate::meta::meta_tactic::assert::Hypothesis {
                         user_name: Name::anonymous(),
@@ -1145,43 +1149,20 @@ pub fn postprocess(m: &mut MetaM<'_>, goal: MVarId) -> Res<MVarId> {
     })
 }
 
-/// `postprocess`' `filter e`: `e` is `T.enumToBitVec _` without loose bound variables.
-fn is_enum_to_bit_vec_app(e: &Expr) -> bool {
-    let ExprView::App { r#fn, .. } = e.view() else {
-        return false;
+/// `postprocess`'s `filter e`: `e` is `T.enumToBitVec v` without loose bound variables; the enumeration `T`, and `v`.
+fn enum_to_bit_vec_app(e: &Expr) -> Option<(&Name, &Expr)> {
+    let ExprView::App { r#fn, arg } = e.view() else {
+        return None;
     };
     let ExprView::Const { decl_name, .. } = r#fn.view() else {
-        return false;
+        return None;
     };
-    let NameView::Str { str: s, .. } = decl_name.view() else {
-        return false;
+    let NameView::Str { pre, str: s } = decl_name.view() else {
+        return None;
     };
-    s.as_str() == ENUM_TO_BIT_VEC_SUFFIX && !crate::data::vocab::expr::has_loose_bvars(e)
-}
-
-/// `postprocess`' `let .app (.const (.str enumType _) ..) val := e | unreachable!`.
-fn enum_to_bit_vec_arg(m: &mut MetaM<'_>, e: &Expr) -> Res<(Name, Expr)> {
-    let parts = match e.view() {
-        ExprView::App { r#fn, arg } => match r#fn.view() {
-            ExprView::Const { decl_name, .. } => match decl_name.view() {
-                NameView::Str { pre, .. } => Some((pre.clone(), arg.clone())),
-                _ => None,
-            },
-            _ => None,
-        },
-        _ => None,
-    };
-    match parts {
-        Some(parts) => Ok(parts),
-        None => crate::meta::imports::panic_meta(
-            m,
-            &format!("{PRIVATE}.enumsPass.postprocess"),
-            MODULE,
-            481,
-            58,
-            UNREACHABLE,
-        ),
-    }
+    let wanted =
+        s.as_str() == ENUM_TO_BIT_VEC_SUFFIX && !crate::data::vocab::expr::has_loose_bvars(e);
+    wanted.then_some((pre, arg))
 }
 
 // ----- C entries (the compiled signatures' argument forms)
