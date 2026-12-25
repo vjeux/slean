@@ -21,6 +21,7 @@ use lean_types::init::prelude::Name;
 use lean_types::lean::expr::Expr;
 use lean_types::lean::level::Level;
 use lean_types::prelude::*;
+use slean_init::arith::init::data::int::basic::pow as int_pow;
 use slean_init::tactics::init::grind::ring::comm_solver as cs;
 use std::collections::HashMap;
 
@@ -136,16 +137,6 @@ pub fn len(p: &Poly) -> u64 {
 /// `.num 0` matches.
 fn is_zero_num(p: &Poly) -> bool {
     matches!(p.view(), PolyView::Num { k } if *k == Int::from_i64(0))
-}
-
-/// `k ^ n` of an integer.
-fn int_pow(k: &Int, n: &Nat) -> Int {
-    let m = k.nat_abs().pow(n).to_int();
-    if *k < Int::from_i64(0) && n.modulo(&Nat::small(2)) == Nat::small(1) {
-        m.neg()
-    } else {
-        m
-    }
 }
 
 /// `summands e`: the number of summands of the sum or difference `e`, and the largest such number

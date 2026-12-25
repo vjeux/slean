@@ -6,6 +6,7 @@
 //! (`topDownAnalyze` and the `AnalyzeM` functions it runs) follows below.
 
 use crate::core::rt::names::name;
+use crate::data::vocab::sub_expr::pow4;
 use lean_obj::Nat;
 use lean_types::init::prelude::Name;
 use lean_types::lean::exception::Exception;
@@ -386,14 +387,6 @@ fn nat_cmp(a: &Nat, b: &Nat) -> std::cmp::Ordering {
     a.cmp(b)
 }
 
-fn pow4(n: usize) -> Nat {
-    let mut r = Nat::small(1);
-    for _ in 0..n {
-        r = r.mul(&Nat::small(4));
-    }
-    r
-}
-
 /// `e.getAppFn` and `e.getAppArgs`.
 fn app_fn_args(e: &Expr) -> (Expr, Vec<Expr>) {
     let mut args = Vec::new();
@@ -451,7 +444,7 @@ impl ACtx {
     fn nary_fn(&self) -> ACtx {
         let (f, args) = app_fn_args(&self.expr);
         let mut c = self.clone();
-        c.pos = self.pos.mul(&pow4(args.len()));
+        c.pos = self.pos.mul(&pow4(&Nat::small(args.len())));
         c.expr = f;
         c
     }
@@ -461,7 +454,7 @@ impl ACtx {
         let mut c = self.clone();
         c.pos = self
             .pos
-            .mul(&pow4(args.len().saturating_sub(idx)))
+            .mul(&pow4(&Nat::small(args.len().saturating_sub(idx))))
             .add(&Nat::small(1));
         c.expr = get_bang(&args, idx);
         c

@@ -6,6 +6,7 @@
 #![forbid(unsafe_code)]
 
 use crate::core::rt::names::name;
+use crate::data::vocab::sub_expr::pow4;
 use lean_obj::{LString, Nat, Obj, Value};
 use lean_types::init::prelude::{
     Name, NameApi, SourceInfo, SourceInfoApi, Syntax, TSyntax, TSyntaxApi,
@@ -1028,10 +1029,6 @@ pub mod entries5 {
 // ---------------------------------------------------------------------------------------------
 // SubExpr navigation (Delaborator/SubExpr.lean) and per-mdata options (Builtins.lean)
 
-fn pow4(n: usize) -> Nat {
-    (0..n).fold(Nat::small(1), |a, _| a.mul(&Nat::small(4)))
-}
-
 /// Runs `x` with the subexpression replaced by `e` at `pos`.
 pub fn with_sub_expr_at<T>(
     m: &mut DelabM<'_>,
@@ -1070,7 +1067,7 @@ pub fn with_bounded_app_fn<T>(
 ) -> R<T> {
     let e = get_expr(m);
     let n = max_args.min(num_args(&e));
-    let pos = get_pos(m).mul(&pow4(n));
+    let pos = get_pos(m).mul(&pow4(&Nat::small(n)));
     let f = crate::data::vocab::expr::get_bounded_app_fn(Nat::small(n), &e);
     with_sub_expr_at(m, f, pos, x)
 }
@@ -1078,7 +1075,7 @@ pub fn with_bounded_app_fn<T>(
 /// `withNaryFn x`.
 pub fn with_nary_fn<T>(m: &mut DelabM<'_>, x: impl FnOnce(&mut DelabM<'_>) -> R<T>) -> R<T> {
     let e = get_expr(m);
-    let pos = get_pos(m).mul(&pow4(num_args(&e)));
+    let pos = get_pos(m).mul(&pow4(&Nat::small(num_args(&e))));
     with_sub_expr_at(m, crate::data::vocab::expr::get_app_fn(&e), pos, x)
 }
 
@@ -1093,7 +1090,7 @@ pub fn with_nary_arg<T>(
     let args = crate::data::vocab::expr::get_app_args(e);
     let n = args.len();
     let pos = get_pos(m)
-        .mul(&pow4(n.saturating_sub(idx)))
+        .mul(&pow4(&Nat::small(n.saturating_sub(idx))))
         .add(&Nat::small(1));
     // callers pass an index below the argument count
     let arg = match args.get(idx) {
