@@ -1,0 +1,16 @@
+# Two constants of one name, where a file sees only one of them (spec 014 FR102): `import A` without `public` keeps `A` to a module, but
+# what the module hands on can name what `A` declares.
+name = "constants_of_one_name"
+defaultTargets = ["Of"]
+
+[[lean_lib]]
+name = "Of"
+
+# (its modules declare what `Init` does, so none that has `Init` can import them)
+[[lean_lib]]
+name = "Text"
+roots = ["Of.Text.Says"]
+
+[[lean_lib]]
+name = "Checks"
+roots = ["CheckHidden", "CheckRealized", "RefusedAlike", "RefusedAsked", "RefusedByHeader", "RefusedImported", "RefusedLiteral", "RefusedMatcher", "RefusedNeither", "RefusedNested", "RefusedOther", "RefusedRecursor", "RefusedStated", "RefusedText", "RefusedTwice"]

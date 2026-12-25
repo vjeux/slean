@@ -720,6 +720,10 @@ pub(crate) fn build_and_install(
     let key = toolchain_key(toolchain)?;
     let key_file = out.join(KEY_FILE);
     let build = out.join("build");
+    let lib = toolchain.join("lib/lean");
+    // (first: by that its `lean` knows that the modules it reads are the library's, spec 014 FR102)
+    without_core_pack(&lib)?;
+    crate::dev_core::without_module_files(&lib)?;
     start_over_unless(out, &key);
     std::fs::write(
         out.join("lakefile.toml"),
@@ -737,8 +741,6 @@ pub(crate) fn build_and_install(
     lake(toolchain, out, ARCHIVES, "static.log", &[])?;
     std::fs::write(&key_file, &key).map_err(|e| io(&key_file, e))?;
     let built = build.join("lib/lean");
-    let lib = toolchain.join("lib/lean");
-    without_core_pack(&lib)?;
     let mut files = Vec::new();
     crate::util::walk(&built, &mut files);
     let mut modules = 0;

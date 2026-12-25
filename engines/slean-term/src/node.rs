@@ -19,6 +19,7 @@ pub(crate) const NAME_ANON: u8 = 1;
 pub(crate) const NAME_STR: u8 = 2;
 pub(crate) const NAME_NUM: u8 = 3;
 pub(crate) const NAME_BIG: u8 = 4;
+pub(crate) const NAME_OF: u8 = 5;
 
 /// A name node: `anonymous`, `str prefix s` or `num prefix n`.
 #[derive(Clone, Copy, Debug, Default)]
@@ -45,6 +46,10 @@ pub enum NameNumber {
     /// From 2^64 on: its decimal digits. A string and no [`NatId`]: an overlay that drops its terms drops
     /// its big numbers with them, and keeps its names and strings ([`crate::Local::clear_terms`]).
     Big(StrId),
+    /// No number, and in no name of Lean's: the name before it as this module of the import means it, whose constant of
+    /// that name the file being checked hasn't got (spec 014 FR102). [`crate::TermsMut::mk_name_of`] alone makes one, and no
+    /// file's row is one.
+    Of(u32),
 }
 
 impl NameNumber {
@@ -52,7 +57,7 @@ impl NameNumber {
     pub fn small(self) -> Option<u64> {
         match self {
             NameNumber::Small(n) => Some(n),
-            NameNumber::Big(_) => None,
+            NameNumber::Big(_) | NameNumber::Of(_) => None,
         }
     }
 
@@ -66,6 +71,7 @@ impl NameNumber {
                 let n = Natural::from_decimal(digits(s).as_bytes()).expect("a number in decimal");
                 n.limbs().to_vec()
             }
+            NameNumber::Of(_) => unreachable!("a module is no number"),
         }
     }
 }
@@ -103,6 +109,7 @@ impl NameNode {
                 let digits = StrId(self.payload as u32);
                 NameView::Num(NameId(self.prefix), NameNumber::Big(digits))
             }
+            NAME_OF => NameView::Num(NameId(self.prefix), NameNumber::Of(self.payload as u32)),
             _ => NameView::Anonymous,
         }
     }
@@ -143,6 +150,12 @@ impl NameNode {
                 prefix: p.0,
                 payload: u64::from(digits.0),
                 hash: lean_mix_hash(prefix_hash(p), BIG_NUMBER_HASH),
+            },
+            NameView::Num(p, NameNumber::Of(module)) => NameNode {
+                kind: NAME_OF,
+                prefix: p.0,
+                payload: u64::from(module),
+                hash: lean_mix_hash(u64::from(module), prefix_hash(p)),
             },
         }
     }

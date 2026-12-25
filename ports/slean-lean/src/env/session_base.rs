@@ -93,7 +93,9 @@ impl Start {
         let state = lean_types::lean::environment::ImportState::from_obj(self.state.get().clone());
         let level = lean_types::lean::environment::OLeanLevel::from_repr(self.level);
         let says = crate::env::module_data::read_by_walk(&state, level);
-        says.is_ok_and(|(modules, files)| modules == self.read.modules && files == self.read.files)
+        says.is_ok_and(|(modules, files, _)| {
+            modules == self.read.modules && files == self.read.files
+        })
     }
 
     /// Whether the import `s`, walked from this start with the artifacts `arts`, is the cold
