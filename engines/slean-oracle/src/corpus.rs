@@ -1536,6 +1536,14 @@ fn this_machine(k: &mut KeyBuilder) {
     k.u64(nix::unistd::getuid().as_raw().into());
 }
 
+/// What's the same for every script that `side` runs. The directory that its tests lie in is part of it: the files that a test writes hold
+/// its path, so what another corpus kept of the same test (`lean-tests` for `lean-tests-smoke`) isn't what this one's side would write.
+fn side_key(side: &ScriptSide) -> KeyBuilder {
+    let mut k = harness_key("script", SCRIPT_KEY_VERSION, side.id);
+    k.str(&side.tree.to_string_lossy());
+    k
+}
+
 fn script_key(
     ctx: &Ctx,
     side: &ScriptSide,
@@ -1543,7 +1551,7 @@ fn script_key(
     src_tree: &Path,
     item_env: &[(&str, &str)],
 ) -> Result<String, String> {
-    let mut k = harness_key("script", SCRIPT_KEY_VERSION, side.id);
+    let mut k = side_key(side);
     if !side.is_slean {
         // The reference side's padding variables (see `reference_padding`).
         k.u64(reference_padding_count(ctx));
@@ -3365,6 +3373,23 @@ mod tests {
             );
         }
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// spec 040 FR7: what a corpus keeps of a test is its own: the same test run in another corpus's directory writes other paths.
+    #[test]
+    fn a_kept_answer_is_of_the_directory_it_ran_in() {
+        let side = |corpus: &str| ScriptSide {
+            vars: vec![],
+            tree: Path::new("/work/runs").join(corpus).join(REFERENCE_TREE),
+            bin: "/tc/bin".into(),
+            tools_bin: "/tools".into(),
+            shim_bin: None,
+            id: H(1),
+            is_slean: false,
+        };
+        let key = |corpus: &str| side_key(&side(corpus)).finish();
+        assert_ne!(key("lean-tests"), key("lean-tests-smoke"));
+        assert_eq!(key("lean-tests"), key("lean-tests"));
     }
 
     /// spec 040 FR4: build outputs are compared with the slean tree's path replaced by the
