@@ -15,15 +15,18 @@ pub const USAGE: &str = "  c-functions [--check] [--stock DIR]
 
 const FILE: &str = "engines/slean-ir/data/c_functions.txt";
 
-/// What the C compiler of the toolchain at `stock` says of `lean.h` followed by `text`, with the
-/// arguments `args`.
-fn compile(stock: &Path, text: &str, args: &[&str]) -> Result<Output, String> {
+/// What the C compiler of the toolchain at `stock` says of the `lean.h` of the headers `include` followed by `text`, with
+/// the arguments `args`.
+fn compile(stock: &Path, include: &Path, text: &str, args: &[&str]) -> Result<Output, String> {
     static FILES: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
     let n = FILES.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
     let name = format!("slean-c-functions-{}-{n}.c", std::process::id());
     let file = std::env::temp_dir().join(name);
     let err = |e: std::io::Error| format!("{}: {e}", file.display());
-    std::fs::write(&file, format!("#include <lean/lean.h>\n{text}")).map_err(err)?;
+    // (by its path: what a `-I` names comes behind the toolchain's own headers)
+    let header = include.join("lean").join("lean.h");
+    let header = format!("#include \"{}\"\n{text}", header.display());
+    std::fs::write(&file, header).map_err(err)?;
     let mut leanc = Command::new(stock.join("bin").join("leanc"));
     let out = leanc.args(["-c", "-fsyntax-only"]).args(args).arg(&file);
     let out = out.output().map_err(|e| format!("leanc: {e}"));
@@ -44,11 +47,12 @@ fn result(ty: &str) -> &str {
     ty
 }
 
-/// The functions of `lean.h` of the toolchain at `stock`, each with the rest of its line: `inline` or
-/// `declared`, and its type as `slean_ir::c_types::declared` writes one.
-fn functions(stock: &Path) -> Result<BTreeMap<String, String>, String> {
+/// The functions of the `lean.h` of the headers `include`, as the C compiler of the toolchain at `stock` reads it, each with the
+/// rest of its line: `inline` or `declared`, and its type as `slean_ir::c_types::declared` writes one.
+fn functions(stock: &Path, include: &Path) -> Result<BTreeMap<String, String>, String> {
     let ast = ["-Xclang", "-ast-dump=json", "-Xclang"];
-    let ast = compile(stock, "", &[&ast[..], &["-ast-dump-filter=lean_"]].concat())?;
+    let ast = [&ast[..], &["-ast-dump-filter=lean_"]].concat();
+    let ast = compile(stock, include, "", &ast)?;
     // the names `lean.h` gives `lean_object *` (`b_lean_obj_arg`)
     let mut objects = BTreeSet::from(["lean_object *".to_string()]);
     let c = |t: &str, objects: &BTreeSet<String>| match t {
@@ -93,8 +97,8 @@ fn functions(stock: &Path) -> Result<BTreeMap<String, String>, String> {
     match all.contains_key("lean_nat_add") {
         true => Ok(all),
         false => Err(format!(
-            "{}: no lean.h that its leanc reads: {}",
-            stock.display(),
+            "{}: no lean.h that stock Lean's leanc reads: {}",
+            include.display(),
             String::from_utf8_lossy(&ast.stderr)
         )),
     }
@@ -112,7 +116,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     }
     let stock = crate::util::stock_dir(stock.as_deref())?;
     let file = crate::util::repo_root().join(FILE);
-    let functions = functions(&stock)?;
+    let functions = functions(&stock, &stock.join("include"))?;
     let new: String = functions
         .iter()
         .map(|(f, rest)| format!("{f} {rest}\n"))
@@ -130,6 +134,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
 
 #[cfg(test)]
 mod tests {
+    use super::{compile, functions};
     use slean_ir::Name;
     use slean_ir::c_types;
     use slean_ir::types::{Decl, DeclInfo, ExternEntry, FnBody, IrType, Param, Terminal};
@@ -144,6 +149,30 @@ mod tests {
         };
         let args = ["--check", "--stock", &stock.display().to_string()].map(String::from);
         super::run(args.into_iter()).unwrap();
+    }
+
+    /// spec 003 FR36: slean's `lean.h` has every function of stock Lean's, with its types, so that C code which was written for that one
+    /// compiles.
+    #[test]
+    fn sleans_header_has_every_function_of_the_stock_header() {
+        let Some(stock) = slean_test_env::stock_lean() else {
+            return;
+        };
+        let ours = crate::util::repo_root().join("engines/slean-rt/include");
+        let ours = functions(&stock, &ours).unwrap();
+        let theirs = functions(&stock, &stock.join("include")).unwrap();
+        assert!(theirs.len() > 700, "{}", theirs.len());
+        // (it's slean's that was read: functions of its own are in it)
+        assert!(
+            ours.contains_key("lean_name_eq_fast") && !theirs.contains_key("lean_name_eq_fast")
+        );
+        let ty = |line: &str| line.split_once(' ').map(|(_, ty)| ty.to_string());
+        let missing: Vec<String> = theirs
+            .iter()
+            .filter(|(f, line)| ours.get(*f).and_then(|l| ty(l)) != ty(line))
+            .map(|(f, line)| format!("{f} {line}, ours: {:?}", ours.get(f)))
+            .collect();
+        assert!(missing.is_empty(), "{missing:#?}");
     }
 
     /// The types of C that a parameter or a result of a declaration can have.
@@ -210,7 +239,8 @@ mod tests {
     /// Checks that slean refuses the declarations `all`, whose C is `lines`, as stock Lean's C compiler
     /// does after `lean.h`; how many both refuse.
     fn compare(stock: &Path, all: &[(&String, Decl)], lines: &[String]) -> usize {
-        let out = super::compile(stock, &lines.join("\n"), &["-ferror-limit=0"]).unwrap();
+        let headers = stock.join("include");
+        let out = compile(stock, &headers, &lines.join("\n"), &["-ferror-limit=0"]).unwrap();
         let text = String::from_utf8(out.stderr).unwrap();
         let line = |l: &str| {
             let (at, _) = l.split_once(": error: ")?;
