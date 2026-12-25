@@ -1,0 +1,66 @@
+# Lean 4.33.1, 4.34.1, 4.35.0, 4.36.0
+no parameter, 0: accept, with 0
+no parameter, 1: refuse (invalid occurrence of datatype 'T' being declared: it must be applied to the parameters and universe levels of the mutual declaration)
+no parameter, 4294967295: refuse (invalid occurrence of datatype 'T' being declared: it must be applied to the parameters and universe levels of the mutual declaration)
+no parameter, 4294967296: accept, with 0
+no parameter, 4294967297: refuse (invalid occurrence of datatype 'T' being declared: it must be applied to the parameters and universe levels of the mutual declaration)
+no parameter, 9223372036854775807: refuse (invalid occurrence of datatype 'T' being declared: it must be applied to the parameters and universe levels of the mutual declaration)
+no parameter, 9223372036854775808: refuse (invalid inductive datatype, number of parameters is too big)
+no parameter, 18446744073709551617: refuse (invalid inductive datatype, number of parameters is too big)
+no parameter, no constructor, 0: accept, with 0
+no parameter, no constructor, 1: refuse (invalid inductive datatype declaration, incorrect number of parameters)
+no parameter, no constructor, 4294967295: refuse (invalid inductive datatype declaration, incorrect number of parameters)
+no parameter, no constructor, 4294967296: accept, with 0
+no parameter, no constructor, 4294967297: refuse (invalid inductive datatype declaration, incorrect number of parameters)
+no parameter, no constructor, 9223372036854775807: refuse (invalid inductive datatype declaration, incorrect number of parameters)
+no parameter, no constructor, 9223372036854775808: refuse (invalid inductive datatype, number of parameters is too big)
+no parameter, no constructor, 18446744073709551617: refuse (invalid inductive datatype, number of parameters is too big)
+one parameter, 0: accept, with 0
+one parameter, 1: accept, with 1
+one parameter, 4294967295: refuse (invalid occurrence of datatype 'T' being declared: it must be applied to the parameters and universe levels of the mutual declaration)
+one parameter, 4294967296: accept, with 0
+one parameter, 4294967297: accept, with 1
+one parameter, 9223372036854775807: refuse (invalid occurrence of datatype 'T' being declared: it must be applied to the parameters and universe levels of the mutual declaration)
+one parameter, 9223372036854775808: refuse (invalid inductive datatype, number of parameters is too big)
+one parameter, 18446744073709551617: refuse (invalid inductive datatype, number of parameters is too big)
+a nested occurrence, 0: accept, with 0
+a nested occurrence, 1: refuse (invalid occurrence of datatype 'T' being declared: it must be applied to the parameters and universe levels of the mutual declaration)
+a nested occurrence, 4294967295: refuse (invalid occurrence of datatype 'T' being declared: it must be applied to the parameters and universe levels of the mutual declaration)
+a nested occurrence, 4294967296: accept, with 0
+a nested occurrence, 4294967297: refuse (invalid occurrence of datatype 'T' being declared: it must be applied to the parameters and universe levels of the mutual declaration)
+a nested occurrence, 9223372036854775807: refuse (invalid occurrence of datatype 'T' being declared: it must be applied to the parameters and universe levels of the mutual declaration)
+a nested occurrence, 9223372036854775808: refuse (invalid inductive datatype, number of parameters is too big)
+a nested occurrence, 18446744073709551617: refuse (invalid inductive datatype, number of parameters is too big)
+# Lean 4.37.0
+no parameter, 0: accept, with 0
+no parameter, 1: refuse (invalid occurrence of datatype 'T' being declared: it must be applied to the parameters and universe levels of the mutual declaration)
+no parameter, 4294967295: refuse (invalid occurrence of datatype 'T' being declared: it must be applied to the parameters and universe levels of the mutual declaration)
+no parameter, 4294967296: refuse (invalid occurrence of datatype 'T' being declared: it must be applied to the parameters and universe levels of the mutual declaration)
+no parameter, 4294967297: refuse (invalid occurrence of datatype 'T' being declared: it must be applied to the parameters and universe levels of the mutual declaration)
+no parameter, 9223372036854775807: refuse (invalid occurrence of datatype 'T' being declared: it must be applied to the parameters and universe levels of the mutual declaration)
+no parameter, 9223372036854775808: refuse (invalid inductive datatype, number of parameters is too big)
+no parameter, 18446744073709551617: refuse (invalid inductive datatype, number of parameters is too big)
+no parameter, no constructor, 0: accept, with 0
+no parameter, no constructor, 1: refuse (invalid inductive datatype declaration, incorrect number of parameters)
+no parameter, no constructor, 4294967295: refuse (invalid inductive datatype declaration, incorrect number of parameters)
+no parameter, no constructor, 4294967296: refuse (invalid inductive datatype declaration, incorrect number of parameters)
+no parameter, no constructor, 4294967297: refuse (invalid inductive datatype declaration, incorrect number of parameters)
+no parameter, no constructor, 9223372036854775807: refuse (invalid inductive datatype declaration, incorrect number of parameters)
+no parameter, no constructor, 9223372036854775808: refuse (invalid inductive datatype, number of parameters is too big)
+no parameter, no constructor, 18446744073709551617: refuse (invalid inductive datatype, number of parameters is too big)
+one parameter, 0: accept, with 0
+one parameter, 1: accept, with 1
+one parameter, 4294967295: refuse (invalid occurrence of datatype 'T' being declared: it must be applied to the parameters and universe levels of the mutual declaration)
+one parameter, 4294967296: refuse (invalid occurrence of datatype 'T' being declared: it must be applied to the parameters and universe levels of the mutual declaration)
+one parameter, 4294967297: refuse (invalid occurrence of datatype 'T' being declared: it must be applied to the parameters and universe levels of the mutual declaration)
+one parameter, 9223372036854775807: refuse (invalid occurrence of datatype 'T' being declared: it must be applied to the parameters and universe levels of the mutual declaration)
+one parameter, 9223372036854775808: refuse (invalid inductive datatype, number of parameters is too big)
+one parameter, 18446744073709551617: refuse (invalid inductive datatype, number of parameters is too big)
+a nested occurrence, 0: accept, with 0
+a nested occurrence, 1: refuse (invalid occurrence of datatype 'T' being declared: it must be applied to the parameters and universe levels of the mutual declaration)
+a nested occurrence, 4294967295: refuse (invalid occurrence of datatype 'T' being declared: it must be applied to the parameters and universe levels of the mutual declaration)
+a nested occurrence, 4294967296: refuse (invalid occurrence of datatype 'T' being declared: it must be applied to the parameters and universe levels of the mutual declaration)
+a nested occurrence, 4294967297: refuse (invalid occurrence of datatype 'T' being declared: it must be applied to the parameters and universe levels of the mutual declaration)
+a nested occurrence, 9223372036854775807: refuse (invalid occurrence of datatype 'T' being declared: it must be applied to the parameters and universe levels of the mutual declaration)
+a nested occurrence, 9223372036854775808: refuse (invalid inductive datatype, number of parameters is too big)
+a nested occurrence, 18446744073709551617: refuse (invalid inductive datatype, number of parameters is too big)
