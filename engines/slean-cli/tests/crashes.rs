@@ -109,8 +109,8 @@ fn what_a_command_says_comes_before_the_end_of_the_process() {
          #eval 1\n#eval 2\n#eval (IO.Process.exit 3 : IO Unit)\n#eval 4\n";
     let two = "#eval 1\n#eval show IO Unit from do\n  for _ in [0, 1] do\n    let _ ← IO.asTask (IO.Process.exit 3 : IO Unit)\n  \
          IO.sleep 60000\n#eval 4\n";
-    let proof =
-        "#eval 1\ntheorem t : 1 <<< 1000000000000 = 0 := by decide\n#check Nat\n#check Int\n";
+    // (by compiled code: since v4.37 `decide` stops at a threshold, which is an error)
+    let proof = "#eval 1\ntheorem t : 1 <<< 1000000000000 = 0 := by native_decide\n#check Nat\n#check Int\n";
     for (name, text, code, said) in [
         ("L.lean", linter, 3, "linted\n1\nlinted\n2\nlinted\n"),
         ("T.lean", two, 3, "1\n"),
