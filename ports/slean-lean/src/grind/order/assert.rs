@@ -12,14 +12,17 @@ use super::order_m::{
     targets, weight_add, weight_is_neg, weight_is_zero, weight_le, weight_lt,
 };
 use crate::core::rt::message::of_text;
+use crate::data::data::assoc_list::{insert_number, number_entries};
+use crate::data::data::persistent_array::modify;
 use crate::data::panic::persistent_elem;
 use crate::grind::goal_types::already_internalized;
 use crate::grind::handles::{Res, meta, sym, trace};
 use crate::grind::meta_calls::infer_type;
 use crate::grind::order::order_m::{cnstr_pp, to_propagate_pp};
 use crate::m;
-use lean_obj::{Int, Nat, Value};
+use lean_obj::{Int, Nat, Obj, Value};
 use lean_types::init::prelude::Name;
+use lean_types::lean::data::assoc_list::AssocList;
 use lean_types::lean::data::persistent_array::PersistentArray;
 use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
 use lean_types::lean::expr::Expr;
@@ -31,7 +34,7 @@ use lean_types::lean::meta::tactic::grind::order::types::{
 use lean_types::monad::{GoalM, OrderM};
 use lean_types::prelude::*;
 use lean_types::{List, Option as LOption, Prod};
-use slean_rt::containers::{PersistentArrayExt, PersistentHashMapExt};
+use slean_rt::containers::PersistentHashMapExt;
 
 names! {
     EQ_TRANS_TRUE = "Lean.Grind.Order.eq_trans_true";
@@ -134,39 +137,26 @@ pub fn set_unsat(
     Ok(())
 }
 
-/// `PersistentArray.modify a i f`: unchanged when `i` is out of range.
-fn parr_modify<T: Value>(
-    a: &PersistentArray<T>,
-    i: &Nat,
-    f: impl FnOnce(T) -> T,
-) -> PersistentArray<T> {
-    match i.to_small().and_then(|i| a.get(i).cloned().map(|x| (i, x))) {
-        Some((_, x)) => crate::data::data::persistent_array::set(a.clone(), i, f(x)),
-        None => a.clone(),
-    }
-}
-
 /// `setDist u v k`.
 pub fn set_dist(m: &mut OrderM<'_>, u: Nat, v: Nat, k: Weight) -> Res<()> {
+    type Tables = PersistentArray<AssocList<Nat, Weight>>;
+    let put = |t: Obj, at: &Nat, to: &Nat| {
+        let one = |es| insert_number(es, to.clone(), k.clone());
+        modify(Tables::from_obj(t), at, one).into_obj()
+    };
     modify_struct_with(m, |s: Struct| {
-        let t = parr_modify(targets(&s), &u, |es| {
-            super::omap::insert(es, v.clone(), k.clone())
-        });
-        let src = parr_modify(sources(&s), &v, |es| {
-            super::omap::insert(es, u.clone(), k.clone())
-        });
-        s.with_targets(t.into_obj()).with_sources(src.into_obj())
+        s.update_targets(|t| put(t, &u, &v))
+            .update_sources(|t| put(t, &v, &u))
     });
     Ok(())
 }
 
 /// `setProof u v p`.
 pub fn set_proof(m: &mut OrderM<'_>, u: Nat, v: Nat, p: ProofInfo) -> Res<()> {
+    type Tables = PersistentArray<AssocList<Nat, ProofInfo>>;
     modify_struct_with(m, |s: Struct| {
-        let ps = parr_modify(super::order_m::proofs(&s), &u, |es| {
-            super::omap::insert(es, v, p)
-        });
-        s.with_proofs(ps.into_obj())
+        let put = |t| modify(Tables::from_obj(t), &u, |es| insert_number(es, v, p)).into_obj();
+        s.update_proofs(put)
     });
     Ok(())
 }
@@ -174,15 +164,15 @@ pub fn set_proof(m: &mut OrderM<'_>, u: Nat, v: Nat, p: ProofInfo) -> Res<()> {
 /// The edges out of `u` (`(← getStruct).targets[u]!`), read once.
 fn targets_of(m: &mut OrderM<'_>, u: &Nat) -> Res<Vec<(Nat, Weight)>> {
     let s = get_struct(m)?;
-    let es = persistent_elem(targets(&s), u, super::omap::empty::<Weight>);
-    Ok(super::omap::entries::<Weight>(&es))
+    let es = persistent_elem(targets(&s), u, AssocList::nil);
+    Ok(number_entries(&es))
 }
 
 /// The edges into `u` (`(← getStruct).sources[u]!`), read once.
 fn sources_of(m: &mut OrderM<'_>, u: &Nat) -> Res<Vec<(Nat, Weight)>> {
     let s = get_struct(m)?;
-    let es = persistent_elem(sources(&s), u, super::omap::empty::<Weight>);
-    Ok(super::omap::entries::<Weight>(&es))
+    let es = persistent_elem(sources(&s), u, AssocList::nil);
+    Ok(number_entries(&es))
 }
 
 /// `isShorter u v k`: no known path from `u` to `v`, or a longer one.
