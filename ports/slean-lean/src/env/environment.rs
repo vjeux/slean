@@ -1904,14 +1904,8 @@ fn max_height(env: &LeanEnvironment, e: &Expr) -> u32 {
                 stack.push(arg);
                 stack.push(r#fn);
             }
-            ExprView::Proj {
-                type_name,
-                r#struct,
-                ..
-            } => {
-                visit_const(type_name, &mut max);
-                stack.push(r#struct);
-            }
+            // (spec 036 FR5: `Expr.foldConsts` of Lean v4.33 doesn't come to a projection's structure name)
+            ExprView::Proj { r#struct, .. } => stack.push(r#struct),
             ExprView::Const { decl_name, .. } => visit_const(decl_name, &mut max),
             _ => {}
         }

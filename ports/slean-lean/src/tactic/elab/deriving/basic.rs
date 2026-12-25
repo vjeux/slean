@@ -1193,70 +1193,6 @@ mod process {
         x(&mut m2)
     }
 
-    /// The distinct constants of `e` in `Expr.foldConsts`'s visiting order.
-    fn used_constants(e: &Expr) -> Vec<Name> {
-        fn visit(
-            e: &Expr,
-            seen: &mut std::collections::HashSet<usize>,
-            consts: &mut std::collections::HashSet<Name>,
-            out: &mut Vec<Name>,
-        ) {
-            if !seen.insert(lean_obj::Value::as_obj(e).addr()) {
-                return;
-            }
-            let c =
-                |n: &Name, consts: &mut std::collections::HashSet<Name>, out: &mut Vec<Name>| {
-                    if consts.insert(n.clone()) {
-                        out.push(n.clone());
-                    }
-                };
-            match e.view() {
-                ExprView::ForallE {
-                    binder_type, body, ..
-                }
-                | ExprView::Lam {
-                    binder_type, body, ..
-                } => {
-                    visit(binder_type, seen, consts, out);
-                    visit(body, seen, consts, out);
-                }
-                ExprView::Mdata { expr, .. } => visit(expr, seen, consts, out),
-                ExprView::LetE {
-                    r#type,
-                    value,
-                    body,
-                    ..
-                } => {
-                    visit(r#type, seen, consts, out);
-                    visit(value, seen, consts, out);
-                    visit(body, seen, consts, out);
-                }
-                ExprView::App { r#fn, arg } => {
-                    visit(r#fn, seen, consts, out);
-                    visit(arg, seen, consts, out);
-                }
-                ExprView::Proj {
-                    type_name,
-                    r#struct,
-                    ..
-                } => {
-                    c(type_name, consts, out);
-                    visit(r#struct, seen, consts, out);
-                }
-                ExprView::Const { decl_name, .. } => c(decl_name, consts, out),
-                _ => {}
-            }
-        }
-        let mut out = Vec::new();
-        visit(
-            e,
-            &mut Default::default(),
-            &mut Default::default(),
-            &mut out,
-        );
-        out
-    }
-
     /// `mkUnusedBaseName baseName` through `liftMacroM` (`Macro.hasDecl` the environment's
     /// `contains`, the current namespace the core context's).
     fn mk_unused_base_name(m: &mut TermM<'_>, ns: &Name, base: Name) -> Name {
@@ -1498,10 +1434,12 @@ mod process {
                 if !(is_noncomputable || noncomputable_section) {
                     use lean_types::lean::environment::{AsyncMode, AsyncModeApi as _};
                     let local = AsyncMode::local();
-                    let noncomp = used_constants(&pre_norm_value).into_iter().find(|n| {
+                    let used =
+                        crate::data::util::fold_consts::get_used_constants(pre_norm_value.clone());
+                    let noncomp = used.iter().find(|n| {
                         crate::compiler_ir::compiler::noncomputable_attr::is_noncomputable(
                             env.clone(),
-                            n.clone(),
+                            (*n).clone(),
                             &local,
                         )
                     });
@@ -1524,7 +1462,7 @@ mod process {
                         }
                         let msg = m!(
                             "failed to derive instance because it depends on `",
-                            of_const_name(&noncomp_ref),
+                            of_const_name(noncomp_ref),
                             "`, which is noncomputable"
                         );
                         return throw(m, msg);
