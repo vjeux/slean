@@ -1365,15 +1365,16 @@ fn record_task_value(v: &Obj) {
         record_info(n);
     }
 }
-/// Whether the object `v` is a `Kernel.Environment`.
-pub(crate) fn is_kernel_env(v: &Obj) -> bool {
+/// Whether the object `v` is a `Kernel.Environment`: its first field has two maps, and their constructor's number. (A name has their shape, too,
+/// but another number. Were any number enough, each object of an environment's shape that begins with a name would be one, and whoever reads
+/// its fourth field would have all built that the imports left: 3 s and 1 GB for Lean's `delayed_lift.lean`, Dec 25.)
+pub fn is_kernel_env(v: &Obj) -> bool {
     use lean_types::lean::data::s_map::kinds::SMap;
     use lean_types::lean::environment::kinds::KernelEnvironment;
+    let (objects, scalars) = <SMap<Obj, Obj> as lean_obj::Kind>::STRUCTURE;
     v.downcast::<KernelEnvironment>().is_some_and(|k| {
-        k.constants_unrecorded()
-            .as_obj()
-            .downcast::<SMap<Obj, Obj>>()
-            .is_some()
+        let constants = k.constants_unrecorded().as_obj();
+        constants.ctor_of(0, objects, scalars).is_some()
     })
 }
 /// Whether the object `v` is an `Environment`: its first field has two kernel environments. (Its shape says little: up to
