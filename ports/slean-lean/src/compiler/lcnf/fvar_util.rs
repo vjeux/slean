@@ -520,10 +520,10 @@ fn let_value_map(g: &Gen, e: &Obj) -> Obj {
         V::Fvar { fvar_id: x, args } => steps!(g [e, x, args]
             y <- g.var(&x);
             args2 <- g.map_m(&args, arg_map);
-            g.give(lcnf::let_value_update_fvar_imp(g.pu, get(&e), get(&y), get(&args2)))),
+            g.give(lcnf::let_value_update_fvar_imp(g.pu, &get(&e), get(&y), get(&args2)))),
         V::Reset { n, var: x } => steps!(g [e, n, x]
             y <- g.var(&x);
-            g.give(lcnf::let_value_update_reset_imp(g.pu, get(&e), get(&n), get(&y)))),
+            g.give(lcnf::let_value_update_reset_imp(g.pu, &get(&e), get(&n), get(&y)))),
         V::Reuse {
             var: x, i, args, ..
         } => steps!(g [e, x, i, args]
@@ -536,7 +536,7 @@ fn let_value_map(g: &Gen, e: &Obj) -> Obj {
         }),
         V::Box { ty, fvar_id: x } => steps!(g [e, ty, x]
             y <- g.var(&x);
-            g.give(lcnf::let_value_update_box_imp(g.pu, get(&e), get(&ty), get(&y)))),
+            g.give(lcnf::let_value_update_box_imp(g.pu, &get(&e), get(&ty), get(&y)))),
         V::Unbox { fvar_id: x } => steps!(g [e, x]
             y <- g.var(&x);
             g.give(lcnf::let_value_update_unbox_imp(g.pu, get(&e), get(&y)))),
@@ -631,7 +631,7 @@ fn code_map(g: &Gen, c: &Obj) -> Obj {
         V::Let { decl, k } => steps!(g [c, decl, k]
             decl2 <- let_decl_map(g, &decl);
             k2 <- code_map(g, &k);
-            g.give(lcnf::update_let_imp(g.pu, get(&c), get(&decl2), get(&k2)))),
+            g.give(lcnf::update_let_imp(g.pu, &get(&c), get(&decl2), get(&k2)))),
         V::Fun { decl, k } | V::Jp { decl, k } => {
             let (params, ty, value) = (decl.params(), decl.r#type(), decl.value());
             steps!(g [c, decl, params, ty, value, k]
@@ -640,7 +640,7 @@ fn code_map(g: &Gen, c: &Obj) -> Obj {
                 value2 <- code_map(g, &value);
                 decl2 <- g.lift(update_fun_decl_imp_pap(box_pu(g.pu), decl.hold(), ty2.hold(), params2.hold(), value2.hold()));
                 k2 <- code_map(g, &k);
-                g.give(lcnf::update_fun_imp(g.pu, get(&c), get(&decl2), get(&k2))))
+                g.give(lcnf::update_fun_imp(g.pu, &get(&c), get(&decl2), get(&k2))))
         }
         V::Cases { cases } => {
             let (ty, x, alts) = (cases.result_type(), cases.discr(), cases.alts());
@@ -653,7 +653,7 @@ fn code_map(g: &Gen, c: &Obj) -> Obj {
         V::Jmp { fvar_id: x, args } => steps!(g [c, x, args]
             y <- g.var(&x);
             args2 <- g.map_m(&args, arg_map);
-            g.give(lcnf::update_jmp_imp(g.pu, get(&c), get(&y), get(&args2)))),
+            g.give(lcnf::update_jmp_imp(g.pu, &get(&c), get(&y), get(&args2)))),
         V::Return { fvar_id: x } => steps!(g [c, x]
             y <- g.var(&x);
             g.give(lcnf::update_return_imp(g.pu, get(&c), get(&y)))),
@@ -728,7 +728,7 @@ fn code_map(g: &Gen, c: &Obj) -> Obj {
         V::Del { fvar_id: x, k } => steps!(g [c, x, k]
             y <- g.var(&x);
             k2 <- code_map(g, &k);
-            g.give(lcnf::update_del_imp(g.pu, get(&c), get(&y), get(&k2)))),
+            g.give(lcnf::update_del_imp(g.pu, &get(&c), get(&y), get(&k2)))),
     }
 }
 
