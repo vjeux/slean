@@ -496,6 +496,20 @@ pub fn add_import(
     Obj::new_ctor(0, f, 0).finish()
 }
 
+/// spec 031 FR138: `info` with `its`, the trace of files that an import reads and nothing builds, in each of its traces.
+pub(crate) fn add_files(info: Obj, its: Obj) -> Obj {
+    let mix = crate::build::trace::build_trace_mix;
+    let wo = crate::build::trace::without_inputs;
+    let mut info = info;
+    let mut m = info.make_mut().expect("a ModuleImportInfo");
+    for i in 1..6 {
+        let t = mix(m.take(i), its.clone());
+        // (as [`add_import`] keeps them)
+        m.set(i, if i == 1 { t } else { wo(t) });
+    }
+    info
+}
+
 /// `Lake.Module.clearOutputArtifacts mod`: every output file removed (the archive, oleans,
 /// ilean, IR, C and bitcode), else "failed to remove output artifacts: <error>". Also the module's
 /// own `.slean`, which a native build writes in place of its `.olean` files (spec 017 FR45): a
