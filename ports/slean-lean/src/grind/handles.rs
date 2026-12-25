@@ -252,10 +252,7 @@ pub fn profileit_goal<T: lean_obj::Value>(
     use lean_obj::closure::Closure;
     use lean_types::monad::GoalFamily;
     let opts = meta(g).inner().ctx().to_cold().options().clone();
-    if !crate::data::data::options::get(
-        &opts,
-        crate::lean_globals::lean::util::profile::PROFILER.get(),
-    ) {
+    if !crate::data::util::profile::is_on(&opts) {
         return x(g);
     }
     let depth = PROFILE_BODIES.with(|s| {
@@ -327,10 +324,7 @@ pub fn profileit_grind<T: lean_obj::Value>(
         .to_cold()
         .options()
         .clone();
-    if !crate::data::data::options::get(
-        &opts,
-        crate::lean_globals::lean::util::profile::PROFILER.get(),
-    ) {
+    if !crate::data::util::profile::is_on(&opts) {
         return x(m);
     }
     let depth = PROFILE_BODIES_GRIND.with(|s| {

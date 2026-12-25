@@ -3087,11 +3087,7 @@ pub fn import_modules_own(
             arts,
         );
     }
-    let profiler = crate::data::data::options::get(
-        &opts,
-        crate::lean_globals::lean::util::profile::PROFILER.get(),
-    );
-    if !profiler {
+    if !crate::data::util::profile::is_on(&opts) {
         return import_modules_body(
             imports,
             opts,

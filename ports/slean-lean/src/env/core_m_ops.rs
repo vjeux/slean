@@ -735,10 +735,7 @@ pub fn trace_block(
         |_, _| Ok(crate::data::vocab::message_format::string_to_message_data_port(tag.clone())),
         |m| {
             let opts = checked_options(m.ctx());
-            if !crate::data::data::options::get(
-                &opts,
-                crate::lean_globals::lean::util::profile::PROFILER.get(),
-            ) {
+            if !crate::data::util::profile::is_on(&opts) {
                 return Ok(t.get().clone());
             }
             // `profileitM Exception "blocked" opts (IO.wait t)`

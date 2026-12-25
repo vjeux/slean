@@ -351,11 +351,15 @@ slean-kernel	nbe::decl::heavy_log	S	once	immutable	slean's own debug, log or tun
 slean-kernel	nbe::decl::per_decl_stats	S	once	immutable	slean's own debug, log or tuning switch (slean_base::log("nbe-stats-decl""): read once from the process environment
 slean-kernel	nbe::tuned_session	S	once	immutable	a tuning value read once from the process environment or configuration, before any session
 slean-kernel	trace_delta	T	once	immutable	slean's own debug, log or tuning switch (slean_base::debug("trace-delta""): read once from the process environment
+slean-kernel-lean	ahead	AHEAD	thread-local	thread	the state of the call running on this thread, set on entry and cleared when it returns (the theorem that is checked here ahead of its turn, spec 014 FR107)
+slean-kernel-lean	ahead	THEOREMS	static	session-scoped	a SessionLocal: the theorems of each session that wait for their check, and what was found of them ahead of it (spec 014 FR107)
+slean-kernel-lean	ahead::most_ahead	MOST	once	immutable	slean's own debug, log or tuning switch (`SLEAN_TUNE=theorems-ahead`): read once from the process environment
 slean-kernel-lean	cases_on	CNSTR_FRESH	lazy	immutable	LeanLazy closed term: built once from constants, persistent (lean-obj statics.rs)
 slean-kernel-lean	cases_on	PUNIT	lazy	immutable	LeanLazy closed term: built once from constants, persistent (lean-obj statics.rs)
 slean-kernel-lean	cases_on	PUNIT_UNIT	lazy	immutable	LeanLazy closed term: built once from constants, persistent (lean-obj statics.rs)
 slean-kernel-lean	initialize	INIT	once	immutable	the kernel's setup, run once at start-up
 slean-kernel-lean	interrupt	CANCEL_TK	thread-local	thread	the running check's cancellation token for the check running on this thread, as Lean's C++ kernel keeps it thread_local: set by each checking entry point (and reset when a task starts, lean-patches/0060)
+slean-kernel-lean	interrupt	GIVES_UP	thread-local	thread	the state of the call running on this thread, set by a check that is made ahead of its turn and cleared when that ends (it can't be made yet, spec 014 FR107)
 slean-kernel-lean	interrupt	HEARTBEAT	thread-local	thread	the kernel's heartbeat count for the check running on this thread, as Lean's C++ kernel keeps it thread_local: set by each checking entry point (and reset when a task starts, lean-patches/0060)
 slean-kernel-lean	interrupt	LAST_TK	thread-local	thread	the cancellation token of the last checking entry on this thread, which only decides whether the next entry resets the heartbeat count (without lean-patches/0060), as Lean's C++ does per thread
 slean-kernel-lean	interrupt	MAX_HEARTBEAT	thread-local	thread	the kernel's heartbeat limit for the check running on this thread, as Lean's C++ kernel keeps it thread_local: set by each checking entry point (and reset when a task starts, lean-patches/0060)
@@ -372,6 +376,7 @@ slean-kernel-lean	nbe_bridge	KEPT	thread-local	thread	a statistic of this thread
 slean-kernel-lean	nbe_bridge	KNOWNS	lock	session-scoped	a SessionLocal: each session's fast-kernel stores (spec 044 FR3), a store holding one set of imports' constants
 slean-kernel-lean	open	GOING	thread-local	thread	what the constants that this thread frees have yet to free (spec 014 FR103): nothing once the first of these calls returns
 slean-kernel-lean	open	TEXTS	lock	session-scoped	a SessionLocal: how many texts each session elaborates now, and how many of them ask for constants without a check (spec 014 FR103)
+slean-kernel-lean	nbe_bridge	KNOWNS_AHEAD	lock	session-scoped	a SessionLocal: each session's stores of the checks that are made ahead of their turns (spec 014 FR107)
 slean-kernel-lean	nbe_bridge	KNOWNS_THEOREMS	lock	session-scoped	a SessionLocal: each session's stores of the checks that load theorems' values (spec 044 FR3)
 slean-kernel-lean	nbe_bridge	LOADED	thread-local	thread	a statistic of this thread's calls, read only for a log (SLEAN_LOG=fast-kernel-all, the last check's)
 slean-kernel-lean	nbe_bridge	PHASES	thread-local	thread	a statistic of this thread's calls, read only for a log (SLEAN_LOG=fast-kernel-all, the last check's)

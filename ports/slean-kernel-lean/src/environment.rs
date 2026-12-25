@@ -1,7 +1,8 @@
 //! The kernel environment over `Lean.Kernel.Environment` objects (`kernel/environment.cpp`
 //! and `kernel/quot.cpp`'s `add_quot` of Lean v4.36.0).
 
-use crate::exception::{KernelError, R, exception, other};
+use crate::ahead::Asked;
+use crate::exception::{R, exception, other};
 use crate::headers::ImportRead;
 use crate::meaning::Loaded;
 use crate::open::{self, Open};
@@ -74,21 +75,7 @@ impl Imports {
         constants.imported_obj().clone()
     }
 
-    /// The constant that Lean's maps have for `n`, one of the environment's own as it is now: for what the kernel checks
-    /// after it was made of it.
-    pub(crate) fn as_lean_has(&self, n: &Name) -> R<ConstantInfo> {
-        let found = self.object().constants_unrecorded().find_prime(n);
-        found
-            .cloned()
-            .ok_or_else(|| KernelError::unknown_constant(self, n.obj()))
-    }
-
-    /// All its constants, as Lean has them.
-    pub(crate) fn constants(&self) -> Obj {
-        self.object().constants_unrecorded().clone().into_obj()
-    }
-
-    /// This environment with `constants` (another one's [`Imports::constants`]) instead of its own.
+    /// This environment with `constants` (another one's [`Environment::constants`]) instead of its own.
     pub(crate) fn with_constants(&self, constants: Obj) -> Imports {
         let env = KernelEnvironment::from_obj(self.0.clone());
         let env = env.update_constants_unrecorded(|_| lean_obj::Value::from_obj(constants));
@@ -115,6 +102,8 @@ impl Imports {
 pub struct Environment {
     imports: Imports,
     own: Records,
+    /// Where it's noted which constants of its own it's asked for, and what they were: for a check that's made ahead of its turn.
+    asked: Option<Arc<Asked>>,
 }
 
 impl std::ops::Deref for Environment {
@@ -145,16 +134,50 @@ impl Environment {
     pub(crate) fn of(o: Obj) -> R<Environment> {
         let imports = Imports(o);
         let own = records::of(&imports).map_err(|n| exception(&records::never_got_in(&n)))?;
-        Ok(Environment { imports, own })
+        Ok(Environment::of_records(imports, own))
     }
     /// The one with the constants `own`, as it was once.
     pub(crate) fn of_records(imports: Imports, own: Records) -> Environment {
-        Environment { imports, own }
+        let asked = None;
+        Environment {
+            imports,
+            own,
+            asked,
+        }
+    }
+    /// This one, which notes in `asked` what it's asked for.
+    pub(crate) fn asking(&self, asked: Arc<Asked>) -> Environment {
+        Environment {
+            asked: Some(asked),
+            ..self.clone()
+        }
+    }
+    /// Where that's noted.
+    pub(crate) fn asked(&self) -> Option<&Asked> {
+        self.asked.as_deref()
     }
     pub(crate) fn into_obj(self) -> Obj {
         self.imports.0
     }
+    /// Lean's object of it. Where it's noted what it's asked for, that's all of it then: whoever has the object can go by anything in it.
+    pub(crate) fn obj(&self) -> &Obj {
+        if let Some(asked) = &self.asked {
+            asked.all();
+        }
+        self.imports.obj()
+    }
+
+    /// All its constants, as Lean has them.
+    pub(crate) fn constants(&self) -> Obj {
+        let env = KernelEnvironment::cast_ref(self.obj());
+        env.constants_unrecorded().clone().into_obj()
+    }
+
+    /// All constants of its own. Where it's noted what it's asked for, that's all of them then.
     pub(crate) fn own(&self) -> &Records {
+        if let Some(asked) = &self.asked {
+            asked.all();
+        }
         &self.own
     }
 
@@ -165,10 +188,7 @@ impl Environment {
 
     /// This environment as the object `o`, whose constants are the same.
     fn but(&self, o: Obj) -> Environment {
-        Environment {
-            imports: Imports(o),
-            own: self.own.clone(),
-        }
+        Environment::of_records(Imports(o), self.own.clone())
     }
 
     pub(crate) fn mark_quot_initialized(&self) -> Environment {
@@ -181,7 +201,18 @@ impl Environment {
     /// Lean's object `n` finds imported constants alone.
     pub(crate) fn find(&self, n: &Name, name: impl FnOnce() -> Digest) -> Option<Found<'_>> {
         let imported = self.imported(n).map(Found::Imported);
-        imported.or_else(|| self.own.get(&name()).map(Found::Own))
+        imported.or_else(|| self.own_of(&name()).map(Found::Own))
+    }
+
+    /// The constant of its own whose name has this fingerprint. A check comes by them here, by [`Environment::own`] and by [`Environment::obj`]
+    /// alone, and each notes it: that's what makes an answer hold in another environment (`proofs/kernel-beside`). ([`Imports::object`] has
+    /// them, too: whoever asks that one asks of the imports.)
+    pub(crate) fn own_of(&self, name: &Digest) -> Option<&Arc<Record>> {
+        let found = self.own.get(name);
+        if let Some(asked) = &self.asked {
+            asked.note(*name, found);
+        }
+        found
     }
 
     /// `add(constant_info)` for each of `constants`, with what was read of it, and what is to be asked of them yet (`open`). The
@@ -198,10 +229,7 @@ impl Environment {
             own = own.with(Record::new(info, read, open.clone()));
         }
         records::note(&o, own.clone());
-        Environment {
-            imports: Imports(o.into_obj()),
-            own,
-        }
+        Environment::of_records(Imports(o.into_obj()), own)
     }
 
     /// This environment and `constants`, for an exception to show: the kernel takes in none of them.
@@ -430,7 +458,7 @@ fn taken_into(env: &KernelEnvironment) -> Result<Environment, String> {
     crate::initialize();
     let imports = Imports(env.obj().clone());
     let own = records::of(&imports).map_err(|n| records::never_got_in(&n))?;
-    Ok(Environment { imports, own })
+    Ok(Environment::of_records(imports, own))
 }
 
 /// An error for each of the constants `otherwise`, if there are any.
@@ -526,7 +554,7 @@ pub fn add_constant(
                 // (what was checked over other imported constants isn't checked here)
                 let is_same = imports.imports_identity().ptr_eq(&e.imports_identity());
                 let own = is_same.then(|| records::of(&imports).ok()).flatten()?;
-                crate::nbe_bridge::got_in(&Environment { imports, own }, n)
+                crate::nbe_bridge::got_in(&Environment::of_records(imports, own), n)
             });
             let (read, open) = match there {
                 Some(r) => (r.read(), r.open.clone()),

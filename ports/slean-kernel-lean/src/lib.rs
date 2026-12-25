@@ -10,6 +10,7 @@
 
 #![forbid(unsafe_code)]
 
+pub mod ahead;
 pub mod cases_on;
 pub mod codec;
 pub mod environment;

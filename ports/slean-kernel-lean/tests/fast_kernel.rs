@@ -54,6 +54,7 @@ const OTHER_HEADERS: &str = "other_headers.lean";
 const AXIOMS_SAID: &str = "axioms_said.lean";
 const GOES_ON: &str = "goes_on.lean";
 const SWAPS: &str = "swaps.lean";
+const THEOREMS_AHEAD: &str = "theorems_ahead.lean";
 
 /// spec 014 FR15: a numeral of some 2 M bits in a declaration's terms is decoded for the fast
 /// kernel from its limbs: both kernels accept the two theorems over it, and the fast kernel's
@@ -192,6 +193,110 @@ fn a_module_says_what_its_constants_rest_on() {
             assert_eq!(says, told, "{name}, {}, after:\n{written}", lean.display());
         }
     }
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// spec 014 FR107: theorems that wait for the kernel are checked beside one another, and only a clock tells. A file of right and wrong ones says
+/// what stock Lean says of it in the same run, in the same order; and with what the kernel refuses put away its module has the same bytes,
+/// whether none is checked ahead or one, 4 or 16 at once, on one thread or on many. (The log says which were.)
+#[test]
+fn theorems_are_checked_beside_one_another_and_nothing_tells() {
+    let (Some(lean), Some(stock)) = (lean(), slean_test_env::stock_lean()) else {
+        return;
+    };
+    let dir = std::env::temp_dir().join(format!("slean-ahead-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).expect("a directory");
+    let text = std::fs::read_to_string(data(THEOREMS_AHEAD)).expect("the file");
+    let put_away = "#guard_msgs (drop error) in\n";
+    let of = |name: &str| dir.join(name);
+    std::fs::write(of("Wrong.lean"), &text).expect("the file");
+    std::fs::write(of("Right.lean"), text.replace("-- (refused)\n", put_away)).expect("the file");
+    // What it says of `file`, and its module; and how many theorems were found ahead of their turns.
+    let run = |lean: &std::path::Path, file: &str, ahead: Option<u32>, threads: &str| {
+        let (module, log) = (of("Module.olean"), of("log"));
+        let _ = (std::fs::remove_file(&module), std::fs::remove_file(&log));
+        let mut c = users_command(lean);
+        c.env("SLEAN_PROOF_CACHE", "0");
+        c.env("SLEAN_LOG", format!("fast-kernel-all={}", log.display()));
+        if let Some(n) = ahead {
+            c.env("SLEAN_TUNE", format!("theorems-ahead={n}"));
+        }
+        c.current_dir(&dir)
+            .args([file, "-o", "Module.olean", threads]);
+        let o = c.output().expect("run lean");
+        let out = String::from_utf8_lossy(&[o.stdout, o.stderr].concat()).into_owned();
+        let log = std::fs::read_to_string(&log).unwrap_or_default();
+        let found = log
+            .lines()
+            .filter(|l| l.starts_with("slean-kernel ahead: "));
+        (out, std::fs::read(&module).ok(), found.count())
+    };
+    let (wrong, none, _) = run(&stock.join("bin/lean"), "Wrong.lean", None, "-j8");
+    assert!(none.is_none() && wrong.contains("(kernel) unknown constant 'never'"));
+    let (right, module, found) = run(&lean, "Right.lean", Some(0), "-j8");
+    assert!(module.is_some() && found == 0, "{right}");
+    let ways = [(0, "-j1"), (1, "-j8"), (4, "-j8"), (16, "-j32"), (4, "-j1")];
+    let ways = ways.map(|(n, j)| (Some(n), j)).into_iter();
+    for (ahead, threads) in ways.chain([(None, "-j8"), (None, "-j1")]) {
+        let how = format!("{ahead:?} ahead, {threads}");
+        let (out, none, of_wrong) = run(&lean, "Wrong.lean", ahead, threads);
+        assert_eq!(out, wrong, "{how}");
+        let (out, its, of_right) = run(&lean, "Right.lean", ahead, threads);
+        assert_eq!(out, right, "{how}");
+        assert!(none.is_none() && its == module, "{how}: another module");
+        if ahead.is_some_and(|n| n > 0) && threads != "-j1" {
+            assert!(
+                of_wrong > 5 && of_right > 5,
+                "{how}: {of_wrong}, {of_right}"
+            );
+        }
+        if ahead == Some(0) {
+            assert_eq!((of_wrong, of_right), (0, 0), "{how}");
+        }
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// spec 014 FR107: where the process has a limit on its address space, checks are made one after another, and what fits so is done: 32 theorems
+/// that a program adds, each with a few hundred MiB for its check. (Checked beside one another, by as many as there were processors, they
+/// ended the process where the limit is 6 GiB: found by a table that a tactic checks in parts.) And with none they're checked beside one another.
+#[cfg(target_os = "linux")]
+#[test]
+fn checks_beside_one_another_keep_to_a_limit_of_addresses() {
+    let Some(lean) = lean() else { return };
+    let dir = std::env::temp_dir().join(format!("slean-limited-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).expect("a directory");
+    let text = r#"import Lean
+open Lean
+def work (seed : Nat) : Nat → Bool
+  | 0 => true
+  | n + 1 => ((seed + n) * (seed + n) % 7 != 9) && work seed n
+set_option maxRecDepth 100000
+run_meta do
+  for k in [0:32] do
+    let e := mkApp2 (mkConst ``work) (mkNatLit k) (mkNatLit 8000)
+    let type := mkApp3 (mkConst ``Eq [1]) (mkConst ``Bool) e (mkConst ``Bool.true)
+    let value := mkApp2 (mkConst ``Eq.refl [1]) (mkConst ``Bool) (mkConst ``Bool.true)
+    addDecl (.thmDecl { name := .num `t k, levelParams := [], type, value })
+"#;
+    std::fs::write(dir.join("Many.lean"), text).expect("the file");
+    let found = |how: &str| {
+        let log = dir.join("log");
+        let _ = std::fs::remove_file(&log);
+        let mut c = users_command(std::path::Path::new("/bin/sh"));
+        c.args(["-c", &format!("{how} exec \"$0\" -j16 Many.lean")])
+            .arg(&lean)
+            .env("SLEAN_PROOF_CACHE", "0")
+            .env("SLEAN_LOG", format!("fast-kernel-all={}", log.display()));
+        let o = c.current_dir(&dir).output().expect("run lean");
+        let said = String::from_utf8_lossy(&[o.stdout, o.stderr].concat()).into_owned();
+        assert_eq!((o.status.code(), &*said), (Some(0), ""), "{how}");
+        let log = std::fs::read_to_string(&log).expect("the log");
+        log.matches("slean-kernel ahead: ").count()
+    };
+    assert_eq!(found("ulimit -v 6291456;"), 0);
+    // (of as many as there are, whatever else the machine does)
+    assert!(found("export SLEAN_TUNE=theorems-ahead=16;") > 5);
     let _ = std::fs::remove_dir_all(&dir);
 }
 

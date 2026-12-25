@@ -63,7 +63,15 @@ pub fn profileit_io_unsafe(
     slot
 )]
 pub fn get_profiler(o: Options) -> bool {
-    crate::data::data::options::get(&o, crate::lean_globals::lean::util::profile::PROFILER.get())
+    is_on(&o)
+}
+
+/// `profiler.get opts`.
+pub fn is_on(opts: &Options) -> bool {
+    crate::data::data::options::get(
+        opts,
+        crate::lean_globals::lean::util::profile::PROFILER.get(),
+    )
 }
 
 /// `profiler.threshold.getSecs o` (`@[export lean_get_profiler_threshold]`): the

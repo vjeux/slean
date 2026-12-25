@@ -384,7 +384,7 @@ pub const LOG_AREAS: &[Entry] = &[
     ),
     e(
         "fast-kernel-all",
-        "A line for every declaration slean-kernel decides (its verdict, times and what it loaded), and the census of what it could not decide as Lean does (spec 014 FR15).",
+        "A line for every declaration slean-kernel decides (its verdict, times and what it loaded), and before it one for each theorem whose check was made ahead of its turn (spec 014 FR107), and the census of what it could not decide as Lean does (spec 014 FR15).",
     ),
     e(
         "env-loader",
@@ -460,6 +460,10 @@ pub const TUNE_KEYS: &[Entry] = &[
     e(
         "nbe-session-log2",
         "log2 of the values a fast-kernel session keeps before it is reset (default 18).",
+    ),
+    e(
+        "theorems-ahead",
+        "How many theorems of a file are checked ahead of their turn at once at most, beside the one whose turn it is, whatever else the machine does (spec 014 FR107; default 16, and no more than there are processors that have nothing to do; 0: none).",
     ),
     e(
         "nbe-heavy-mib",

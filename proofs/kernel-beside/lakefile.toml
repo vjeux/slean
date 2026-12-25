@@ -1,0 +1,11 @@
+name = "kernelbeside"
+defaultTargets = ["KernelBeside", "tie"]
+
+# Theorems checked beside one another (spec 014 FR107): the proof that no answer changes by it.
+[[lean_lib]]
+name = "KernelBeside"
+
+# Whether what the kernel did is what the proof is about.
+[[lean_exe]]
+name = "tie"
+root = "Tie"
