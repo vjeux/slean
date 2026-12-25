@@ -90,7 +90,7 @@ const MAX_BUDGET_MIB: u64 = 6144;
 /// each worker getting at least [`MIN_BUDGET_MIB`] (fewer workers than `jobs` when it cannot) and
 /// at most [`MAX_BUDGET_MIB`].
 pub fn plan(jobs: usize) -> (usize, u64) {
-    plan_for(jobs, slean_base::mem::available() >> 20)
+    plan_for(jobs, crate::room::all() / crate::room::MIB)
 }
 
 /// [`plan`] for `avail_mib` of available memory.
@@ -275,7 +275,7 @@ fn start(spec: &Spec, budget_mib: u64, log: &Path) -> Option<Worker> {
     };
     // The `ready` line, within READY_TIMEOUT (a watchdog kills the worker otherwise).
     let (tx, rx) = mpsc::channel::<()>();
-    let watchdog = std::thread::spawn(move || {
+    let watchdog = slean_base::thread::spawn(move || {
         if rx.recv_timeout(READY_TIMEOUT).is_err() {
             crate::process::kill_group(pid);
         }
@@ -396,7 +396,7 @@ fn exchange(mut w: Worker, req: &str, id: u64, timeout: Duration, max_rss_kb: u6
     let start = Instant::now();
     let (done_tx, done_rx) = mpsc::channel::<()>();
     let (fired_tx, fired_rx) = mpsc::channel::<()>();
-    let watchdog = std::thread::spawn(move || {
+    let watchdog = slean_base::thread::spawn(move || {
         let started = Instant::now();
         loop {
             let left = timeout.saturating_sub(started.elapsed());

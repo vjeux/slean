@@ -29,6 +29,7 @@ mod damage_check;
 mod dead_code;
 mod determinism;
 mod dev_core;
+mod edit_plans;
 mod edit_replay;
 mod elab_prof;
 mod elab_smoke;
@@ -50,7 +51,6 @@ mod ide_smoke;
 mod import_plans;
 mod incr_check;
 mod incr_lake;
-mod ir;
 mod ir_fuzz;
 mod ir_ownership;
 mod ir_skeleton;
@@ -216,6 +216,7 @@ fn usage() -> String {
         lake_custom_check::USAGE,
         lowering_diff::USAGE,
         lsp_replay::USAGE,
+        edit_plans::USAGE,
         incr_check::USAGE,
         ide_smoke::USAGE,
         module_ab::USAGE,
@@ -253,7 +254,6 @@ fn usage() -> String {
         abi_gen::USAGE,
         kbench::USAGE,
         kbench::BUILD_USAGE,
-        ir::USAGE,
         elab_prof::USAGE,
         tactic_prof::USAGE,
         rt::USAGE,
@@ -449,6 +449,7 @@ fn main() {
         Some("lake-archive-check") => lake_archive_check::run(args),
         Some("grammar-gen") => grammar_gen::run(args),
         Some("lsp-replay") => lsp_replay::run_cmd(args),
+        Some("edit-plans") => edit_plans::run_cmd(args),
         Some("incr-check") => incr_check::run_cmd(args),
         Some("module-ab") => module_ab::run_cmd(args),
         Some("lsp-open") => lsp_replay::open_cmd(args),
@@ -492,7 +493,6 @@ fn main() {
         Some("tactic-prof") => tactic_prof::run(args),
         Some("kbench") => kbench::run(args),
         Some("kbench-build") => kbench::build(args),
-        Some("ir-heartbeats") => ir::heartbeats(args),
         Some("rt-tests") => rt::run(args),
         Some("rt-bench") => rt::bench(args),
         Some("aot-bench") => aot_bench::run(args),

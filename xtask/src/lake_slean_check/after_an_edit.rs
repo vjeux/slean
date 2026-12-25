@@ -8,6 +8,7 @@
 //! successfully` from then on.
 
 use super::{Outcome, comparable, write};
+use slean_oracle::toolchain::users_command;
 use std::path::Path;
 use std::process::Command;
 
@@ -758,13 +759,12 @@ fn builds(
         }
         // (a build keeps nothing it knows of a file changed just before it)
         std::thread::sleep(std::time::Duration::from_millis(2_100));
-        let o = Command::new(lake)
+        let o = users_command(lake)
             .arg("build")
             .args(of.targets)
             .current_dir(&w)
             .env("SLEAN_CDN", "0")
             .env("XDG_CACHE_HOME", dir.join("cache"))
-            .env_remove("SLEAN_PACK")
             .envs(of.env.iter().map(|(name, values)| (*name, values[i])))
             .envs(sysroot)
             .output()
@@ -811,7 +811,7 @@ pub(super) fn wrong(
     let of = |workspace: &Workspace| -> Result<Vec<String>, String> {
         let name = workspace.name;
         let dir = root.join(name.replace([' ', '\'', ','], "-"));
-        let (right, ours) = std::thread::scope(|s| {
+        let (right, ours) = slean_base::sync::scope(|s| {
             let right = s.spawn(|| builds(&stock, &dir.join("stock"), workspace, None));
             let ours = builds(lake, &dir.join("slean"), workspace, Some(sysroot));
             (right.join().expect("stock Lake's builds"), ours)
@@ -838,8 +838,9 @@ pub(super) fn wrong(
     };
     let next = std::sync::atomic::AtomicUsize::new(0);
     let wrong = std::sync::Mutex::new(Vec::new());
-    let threads = std::thread::available_parallelism().map_or(2, |n| n.get().div_ceil(4));
-    std::thread::scope(|s| {
+    // (one of the check's steps that run beside each other, each within its own room)
+    let threads = slean_oracle::machine::cpus().div_ceil(4);
+    slean_base::sync::scope(|s| {
         for _ in 0..threads.min(16) {
             s.spawn(|| {
                 while let Some(w) =

@@ -179,7 +179,7 @@ pub const SAMPLE: Duration = Duration::from_millis(100);
 /// A thread sampling a run's tree every [`SAMPLE`] until [`Watch::finish`].
 pub struct Watch {
     stop: Arc<AtomicBool>,
-    handle: std::thread::JoinHandle<(u64, BTreeSet<i32>)>,
+    handle: slean_base::thread::JoinHandle<(u64, BTreeSet<i32>)>,
     root: i32,
 }
 
@@ -187,7 +187,7 @@ impl Watch {
     pub fn start(root: i32) -> Watch {
         let stop = Arc::new(AtomicBool::new(false));
         let flag = stop.clone();
-        let handle = std::thread::spawn(move || {
+        let handle = slean_base::thread::spawn(move || {
             let (mut peak, mut groups) = (0u64, BTreeSet::new());
             loop {
                 let sum: u64 = members(&scan(), root, &mut groups)

@@ -2,6 +2,7 @@
 //! more by `land` of what goes to GitHub. (vjeux, Dec 21, on the names in old commit messages: "Yeah leave there but fix them
 //! going forward".)
 
+use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
@@ -325,6 +326,54 @@ fn asked(dir: &Path, args: &[&str]) -> Result<String, String> {
     }
 }
 
+/// How far apart the parts of a rule may stand, in bytes.
+const APART: usize = 80;
+
+/// Whether `text` goes on with `parts` in their order, each within [`APART`] of the end of the one before it, with no full stop and no `|`
+/// between them: at any of the places where a part stands, not at the first alone.
+fn in_reach(text: &str, parts: &[&str]) -> bool {
+    let [part, others @ ..] = parts else {
+        return true;
+    };
+    let near = text.match_indices(part).take_while(|(at, _)| {
+        *at <= APART && !text.as_bytes()[..*at].iter().any(|b| b".|".contains(b))
+    });
+    near.into_iter()
+        .any(|(at, _)| in_reach(&text[at + part.len()..], others))
+}
+
+/// spec 004 FR32: which of the lines `lines`, that follow each other, match a rule of `terms`: each that holds one; and of a rule
+/// in parts (`a .. b`), the line in which its first part stands, where each other part comes within [`APART`] of the one before it with
+/// no full stop and no `|` between them, on whatever line it is (a sentence goes over several lines of a comment or a message).
+fn matching(terms: &[String], lines: &[&str]) -> BTreeSet<usize> {
+    let lines: Vec<String> = lines.iter().map(|l| l.to_lowercase()).collect();
+    let (mut text, mut begins) = (String::new(), Vec::new());
+    for l in &lines {
+        begins.push(text.len());
+        // (without what makes it a comment's line, or a list's)
+        text.push_str(l.trim_start_matches([' ', '\t', '/', '!', '#', '*', '-', '>']));
+        text.push(' ');
+    }
+    let mut found = BTreeSet::new();
+    for term in terms {
+        let parts: Vec<&str> = term.split(" .. ").collect();
+        let [first, others @ ..] = &parts[..] else {
+            continue;
+        };
+        if others.is_empty() {
+            let holds = lines.iter().enumerate().filter(|(_, l)| l.contains(first));
+            found.extend(holds.map(|(i, _)| i));
+            continue;
+        }
+        for (at, _) in text.match_indices(first) {
+            if in_reach(&text[at + first.len()..], others) {
+                found.insert(begins.partition_point(|b| *b <= at) - 1);
+            }
+        }
+    }
+    found
+}
+
 /// spec 004 FR32: the places where a submission matches a local deny rule: an added line of
 /// `diff` (`git diff -U0`) as `file:line`, an added or changed file name (`names`, one per line),
 /// the branch names and a commit message line. Places only: never the rule, nor a name that
@@ -339,10 +388,7 @@ pub fn deny_hits(
     if terms.is_empty() {
         return vec![];
     }
-    let hit = |s: &str| {
-        let l = s.to_lowercase();
-        terms.iter().any(|t| l.contains(t.as_str()))
-    };
+    let hit = |s: &str| !matching(terms, &[s]).is_empty();
     let names: Vec<&str> = names.lines().filter(|n| !n.is_empty()).collect();
     let shown = |f: &str| -> String {
         if hit(f) {
@@ -356,17 +402,25 @@ pub fn deny_hits(
     };
     let mut out = vec![];
     let (mut file, mut line) = (String::new(), 0usize);
+    // The added lines that follow each other, and where the first of them is.
+    let mut added: Vec<&str> = Vec::new();
     // (Behind a file's first `@@` a line that begins so is one of the file's.)
     let mut header = true;
-    for l in diff.lines() {
-        if l.starts_with("diff --git ") {
-            header = true;
-        }
-        if header && let Some(f) = l.strip_prefix("+++ ") {
-            file = f.strip_prefix("b/").unwrap_or(f).to_string();
+    for l in diff.lines().chain(["diff --git "]) {
+        if !header && let Some(l) = l.strip_prefix('+') {
+            added.push(l);
             continue;
         }
-        if let Some(h) = l.strip_prefix("@@ ") {
+        for at in matching(terms, &added) {
+            out.push(format!("{}:{}", shown(&file), line + at));
+        }
+        line += added.len();
+        added.clear();
+        if l.starts_with("diff --git ") {
+            header = true;
+        } else if header && let Some(f) = l.strip_prefix("+++ ") {
+            file = f.strip_prefix("b/").unwrap_or(f).to_string();
+        } else if let Some(h) = l.strip_prefix("@@ ") {
             header = false;
             line = h
                 .split_whitespace()
@@ -374,13 +428,6 @@ pub fn deny_hits(
                 .and_then(|p| p.split(',').next())
                 .and_then(|n| n.parse().ok())
                 .unwrap_or(0);
-            continue;
-        }
-        if let Some(added) = l.strip_prefix('+') {
-            if hit(added) {
-                out.push(format!("{}:{line}", shown(&file)));
-            }
-            line += 1;
         } else if l.starts_with(' ') {
             line += 1;
         }
@@ -393,10 +440,9 @@ pub fn deny_hits(
     if branches.iter().any(|b| hit(b)) {
         out.push("the branch name".to_string());
     }
-    for (i, l) in messages.lines().enumerate() {
-        if hit(l) {
-            out.push(format!("a commit message (line {} of the log)", i + 1));
-        }
+    let messages: Vec<&str> = messages.lines().collect();
+    for at in matching(terms, &messages) {
+        out.push(format!("a commit message (line {} of the log)", at + 1));
     }
     out
 }
@@ -578,13 +624,14 @@ pub(crate) fn unapproved(dir: &Path, base: &str, tip: &str) -> Option<String> {
 }
 
 /// A path of documentation (spec 004 FR1): a Markdown file, but for one that a test
-/// or a check may read, SAFETY.md's table of the crates and Lean's own files, whose digest is known. A gate's numbers
+/// or a check may read, SAFETY.md's table of the crates and Lean's own files, whose digest is known; and what the pages show
+/// (`assets/`: the logo and the release's image), from which nothing is built. A gate's numbers
 /// (`perf/startup-gate.txt`) and a check's lists (`specs/*/*.tsv`) are no documentation.
 pub fn is_doc_path(p: &str) -> bool {
     let p = p.trim();
     let read = p.starts_with("tests/") || p.contains("/tests/") || p == "SAFETY.md";
     let vendored = p.split('/').next() == Some(crate::lean_src::STDLIB);
-    p.ends_with(".md") && !read && !vendored
+    p.starts_with("assets/") || p.ends_with(".md") && !read && !vendored
 }
 
 #[cfg(test)]
@@ -1019,6 +1066,36 @@ pub(crate) mod tests {
         );
         assert!(super::deny_hits(&[], diff, names, &["land/x"], "secret_codename_xyz").is_empty());
         std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// spec 004 FR32: a rule in parts refuses a sentence that has them in order, close together, whatever line breaks lie between
+    /// them, in an added comment and in a message; one that ends between them, or has them far apart or the other way round, isn't one.
+    #[test]
+    fn a_rule_in_parts_refuses_a_sentence_over_several_lines() {
+        let terms = ["the wug .. gorps .. a blicket".to_string()];
+        let diff = "diff --git a/a.rs b/a.rs\n--- a/a.rs\n+++ b/a.rs\n@@ -3 +4,3 @@\n-old\n+    /// Beside it the Wug, as of today,\n+    /// gorps\n+    /// a blicket.\n@@ -9,0 +12,2 @@\n+// the wug\n+fn f() {}\n";
+        let at = |diff: &str, message: &str| super::deny_hits(&terms, diff, "a.rs\n", &[], message);
+        assert_eq!(at(diff, ""), ["a.rs:4"]);
+        let message =
+            "xtask: a subject\n\nA line before. The\nwug gorps, now and then, a\nblicket\n";
+        assert_eq!(at("", message), ["a commit message (line 3 of the log)"]);
+        let far = "x".repeat(81);
+        for right in [
+            "the wug is here. it gorps a blicket",
+            "| the wug | gorps a blicket |",
+            "a blicket gorps the wug",
+            "the wug gorps",
+            &format!("the wug {far} gorps a blicket"),
+        ] {
+            assert!(at("", right).is_empty(), "{right}");
+        }
+        // (its second `gorps` is near enough to both)
+        let sixty = "x".repeat(60);
+        let twice = format!("the wug gorps {sixty} gorps {sixty} a blicket");
+        assert_eq!(at("", &twice).len(), 1);
+        // (two in one line are one place)
+        let twice = "the wug gorps a blicket, the wug gorps a blicket";
+        assert_eq!(at("", twice).len(), 1);
     }
 
     /// spec 035 FR35: `pre-push` refuses a bug-fix commit of the kernel crates (engines/slean-kernel,

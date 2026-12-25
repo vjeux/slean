@@ -69,6 +69,7 @@ pub fn data(s: LString) -> lean_types::List<lean_types::Boxed<u32>> {
 }
 
 /// `String.push s c` (`lean_string_push`), where `c` may be a number that is no character.
+#[inline]
 pub fn push(s: LString, c: u32) -> LString {
     match char::from_u32(c) {
         Some(c) => s.push(c),
@@ -80,6 +81,7 @@ pub fn push(s: LString, c: u32) -> LString {
 }
 
 /// `String.append s t` (`lean_string_append`).
+#[inline]
 pub fn append(s: LString, t: &LString) -> LString {
     s.append_string(t)
 }
@@ -89,6 +91,7 @@ pub fn append(s: LString, t: &LString) -> LString {
 /// a `bcmp` call, since the strings compared are mostly short (name components: `Name.beq` of two
 /// equal names, from different modules' regions, compares every component, 400,000 times in an
 /// image-less `import Lean`).
+#[inline]
 pub fn eq(s: &LString, t: &LString) -> bool {
     let (a, b) = (s.as_bytes(), t.as_bytes());
     let n = a.len();
@@ -115,16 +118,19 @@ pub fn eq(s: &LString, t: &LString) -> bool {
 }
 
 /// `s < t` (`lean_string_lt`): bytewise, which is the order of the scalar values.
+#[inline]
 pub fn lt(s: &LString, t: &LString) -> bool {
     s.as_bytes() < t.as_bytes()
 }
 
 /// `compare s t` (`lean_string_compare`): the constructor index of `Ordering` (lt 0, eq 1, gt 2).
+#[inline]
 pub fn compare(s: &LString, t: &LString) -> u8 {
     (s.as_bytes().cmp(t.as_bytes()) as i8 + 1) as u8
 }
 
 /// `hash s` (`lean_string_hash`).
+#[inline]
 pub fn hash(s: &LString) -> u64 {
     slean_rt_core::hash::hash_str(s.as_bytes(), 11)
 }
@@ -281,6 +287,7 @@ pub fn is_valid_pos(s: &LString, i: &Nat) -> bool {
 /// `String.Pos.Raw.extract s b e` (`lean_string_utf8_extract`): empty unless `b` starts a
 /// character before `e` and the end; an `e` inside a character or past the end extracts to the
 /// end.
+#[inline]
 pub fn utf8_extract(s: &LString, b: &Nat, e: &Nat) -> LString {
     match extracted(s, b, e) {
         Some((b, e)) => s.part(b, e),
@@ -291,6 +298,7 @@ pub fn utf8_extract(s: &LString, b: &Nat, e: &Nat) -> LString {
 /// `String.extract s b e` (`lean_string_utf8_extract_fast`): the bytes between two positions, which a proof says are
 /// valid. Where they are inside a character the cut goes through it, as in Lean's runtime; what is past the end, which
 /// that one reads too, isn't there.
+#[inline]
 pub fn utf8_extract_fast(s: &LString, b: &Nat, e: &Nat) -> LString {
     let n = s.as_bytes().len();
     let at = |p: &Nat| small(p).unwrap_or(usize::MAX).min(n);
@@ -351,6 +359,7 @@ fn bytes_at<'a>(s: &'a LString, start: &Nat, len: &Nat) -> &'a [u8] {
 
 /// `String.memcmp`-style comparison of `len` bytes at `lstart` in `s1` and `rstart` in `s2`
 /// (`lean_string_memcmp`).
+#[inline]
 pub fn memcmp(s1: &LString, s2: &LString, lstart: &Nat, rstart: &Nat, len: &Nat) -> bool {
     bytes_at(s1, lstart, len) == bytes_at(s2, rstart, len)
 }

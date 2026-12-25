@@ -7,6 +7,7 @@
 //! fails. Each run of a test goes through `corpus golden`'s runner (spec 040 FR73).
 
 use crate::corpus::golden::{Side, run_one, tests_in};
+use slean_oracle::toolchain::users_command;
 use std::path::{Path, PathBuf};
 
 /// The environment both sides run in, on top of `HOME` and `PATH`: no backtraces after a
@@ -97,6 +98,17 @@ pub fn generated_inputs() -> Vec<(String, String)> {
                 r##"{"cmd": "import Lean.Elab.Command\ntheorem r3 : True := trivial"}"##,
                 r##"{"cmd": "import Lean\nopen Lean in\n#eval show CoreM Bool from do return (← getEnv).contains ``List.replicate.eq_2"}"##,
                 r##"{"cmd": "theorem r4 : (2 : Nat) + 2 = 4 := rfl", "env": 2}"##,
+            ]),
+        ),
+        // spec 034 FR2: what a command leaves in its state (a value of a package's own in an info tree and in a message; and in a
+        // snapshot task's tree) is held as in the reference REPL: whoever waits for its end writes a file.
+        (
+            "what-a-command-leaves-is-held".into(),
+            q(&[
+                r##"{"cmd": "import Lean\nopen Lean Elab Command\nstructure Held where\n  promise : IO.Promise Unit\nderiving TypeName\ndef waited (at_ : String) : BaseIO Held := do\n  let p ← IO.Promise.new\n  BaseIO.chainTask p.result? fun r => do\n    if r.isNone then discard (IO.FS.writeFile at_ \"let go\").toBaseIO\n  return ⟨p⟩\ndef gone (at_ : String) : IO String := do\n  IO.sleep 100\n  return s!\"{at_}: {if ← System.FilePath.pathExists at_ then \"let go\" else \"held\"}\""}"##,
+                r##"{"cmd": "run_cmd\n  let h ← waited \"tree\"\n  modifyInfoState fun st => { st with trees := st.trees.push (.node (.ofCustomInfo { stx := .missing, value := .mk h }) {}) }\nrun_cmd\n  let h ← waited \"message\"\n  logInfo (.ofLazy (fun _ => return .mk (MessageData.ofFormat (if ← h.promise.isResolved then \"a\" else \"b\"))) (fun _ => false))\nrun_cmd\n  let h ← waited \"task\"\n  let info : Info := .ofCustomInfo { stx := .missing, value := .mk h }\n  let snap : Language.Snapshot := { diagnostics := .empty, infoTree? := some (.node info {}) }\n  logSnapshotTask { stx? := none, cancelTk? := none, task := .pure ⟨snap, #[]⟩ }", "env": 0}"##,
+                r##"{"cmd": "#eval gone \"tree\"\n#eval gone \"message\"\n#eval gone \"task\"", "env": 1}"##,
+                r##"{"cmd": "#eval gone \"tree\"\n#eval gone \"message\"\n#eval gone \"task\"", "env": 0}"##,
             ]),
         ),
         // A request that ends the process: the session ends there, with its exit code.
@@ -1311,7 +1323,7 @@ fn served_suite(sides: &Sides, out: &Path, timeout_s: u64) -> Result<Vec<Row>, S
         bin.display(),
         std::env::var("PATH").unwrap_or_default()
     );
-    let mut server = std::process::Command::new(&cc[0])
+    let mut server = users_command(&cc[0])
         .args(["repl", "--serve"])
         .arg(&sock)
         .current_dir(&dir)
@@ -1365,11 +1377,11 @@ fn served_race(side: &Side, cmd: &[String], dir: &Path) -> Result<Row, String> {
         bin.display(),
         std::env::var("PATH").unwrap_or_default()
     );
-    let outputs: Vec<Result<String, String>> = std::thread::scope(|s| {
+    let outputs: Vec<Result<String, String>> = slean_base::sync::scope(|s| {
         let hs: Vec<_> = (0..8)
             .map(|_| {
                 s.spawn(|| -> Result<String, String> {
-                    let mut child = std::process::Command::new(&cmd[0])
+                    let mut child = users_command(&cmd[0])
                         .args(&cmd[1..])
                         .current_dir(dir)
                         .env("PATH", &path)

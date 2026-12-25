@@ -318,9 +318,7 @@ pub struct ProjInfo {
     /// The structure's constructor.
     pub ctor: NameId,
     /// Its number of parameters.
-    pub num_params: u32,
-    /// The field's index.
-    pub i: u32,
+    pub num_params: usize,
     /// The structure is a class.
     pub from_class: bool,
 }
@@ -420,14 +418,9 @@ pub fn with_new_mctx_depth<C: ArenaCtx, T>(
     k: impl FnOnce(&mut Checker<'_, C>) -> R<T>,
 ) -> R<T> {
     let cp = chk.ctx.mctx().checkpoint();
-    let (depth, level_depth) = {
-        let m = chk.ctx.mctx();
-        (m.depth, m.level_assign_depth)
-    };
+    let depths = chk.ctx.mctx_mut().enter_depth();
     let postponed = {
         let m = chk.ctx.mctx_mut();
-        m.depth = depth + 1;
-        m.level_assign_depth = depth + 1;
         (m.take_postponed(), m.waiting_lost)
     };
     chk.ctx.enter_mctx_depth();
@@ -436,8 +429,7 @@ pub fn with_new_mctx_depth<C: ArenaCtx, T>(
     let m = chk.ctx.mctx_mut();
     m.rollback(cp);
     (m.postponed, m.waiting_lost) = postponed;
-    m.depth = depth;
-    m.level_assign_depth = level_depth;
+    (m.depth, m.level_assign_depth) = depths;
     r
 }
 
@@ -862,9 +854,9 @@ pub struct MVarDecl {
     /// Its kind.
     pub kind: MVarKind,
     /// Its depth (`MetavarDecl.depth`): read-only unless the context's ([`MCtx::depth`]).
-    pub depth: u32,
+    pub depth: Natural,
     /// `numScopeArgs`
-    pub num_scope_args: u32,
+    pub num_scope_args: Natural,
     /// Its type is a class (`MVarId.isInstanceTyped`).
     pub instance_typed: bool,
     /// Its name for the user (`MetavarDecl.userName`), anonymous for the engine's own.
@@ -883,13 +875,13 @@ pub struct DelayedAssign {
 }
 
 /// An unassigned universe metavariable of a question.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Debug)]
 pub struct LMVarDecl {
     /// The metavariable as a level of the checker's overlay.
     pub level: LevelId,
     /// Its depth (`LMVarId.getLevel`): read-only below [`MCtx::level_assign_depth`]. `None` for one that the
     /// question's metavariable context doesn't declare: a program made it up, or its context is gone.
-    pub depth: Option<u32>,
+    pub depth: Option<Natural>,
 }
 
 /// A metavariable context's number, its own among every context the process makes (each
@@ -906,12 +898,12 @@ impl Default for MCtxId {
 }
 
 /// A metavariable the engine made, as a message shows it, whatever became of it.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Debug)]
 pub struct Made {
     /// The metavariable.
     pub term: ExprId,
     /// `MetavarDecl.index`: its number.
-    pub index: u64,
+    pub index: Natural,
     /// Its type.
     pub ty: ExprId,
     /// `MetavarDecl.userName`: its telescope's binder's, or none.
@@ -991,9 +983,9 @@ impl DefEqCache {
 #[derive(Default, Debug)]
 pub struct MCtx {
     /// `MetavarContext.depth`
-    pub depth: u32,
+    pub depth: Natural,
     /// `MetavarContext.levelAssignDepth`
-    pub level_assign_depth: u32,
+    pub level_assign_depth: Natural,
     mvars: Vec<MVarDecl>,
     lmvars: Vec<LMVarDecl>,
     by_term: FxHashMap<ExprId, usize>,
@@ -1006,7 +998,7 @@ pub struct MCtx {
     /// after rollback).
     created_indices: Vec<Made>,
     /// `(level, lmvarCounter)` of every universe metavariable that the engine made, kept the same way.
-    created_level_indices: Vec<(LevelId, u64)>,
+    created_level_indices: Vec<(LevelId, Natural)>,
     /// When true, Meta's base `MetavarContext` may hold undecoded expression/delayed assignments
     /// or universe level assignments, so `nothing_assigned()` / `no_level_assigned()` stay false.
     pub has_lazy_expr_assigns: bool,
@@ -1312,12 +1304,12 @@ pub struct Frozen {
 
 /// `MetavarContext`'s `mvarCounter` and `lmvarCounter`: the numbers of the next metavariable and of the next universe
 /// metavariable, which a message shows (`?m.5`, `?u.5`).
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Counters {
     /// `mvarCounter`
-    pub mvars: u64,
+    pub mvars: Natural,
     /// `lmvarCounter`
-    pub levels: u64,
+    pub levels: Natural,
 }
 
 /// What a universe metavariable that's made later has already ([`MCtx::reserve_levels`]).
@@ -1327,9 +1319,9 @@ pub struct ReservedLevel {
     prefix: NameId,
     name: Natural,
     /// Its number (`LevelMetavarDecl.index`).
-    number: u64,
+    number: Natural,
     /// The depth it's made at.
-    depth: u32,
+    depth: Natural,
 }
 
 impl ReservedLevel {
@@ -1338,8 +1330,8 @@ impl ReservedLevel {
         ReservedLevel {
             prefix: self.prefix,
             name: &self.name + Natural::from(i),
-            number: self.number + u64::from(i),
-            depth: self.depth,
+            number: &self.number + Natural::from(i),
+            depth: self.depth.clone(),
         }
     }
 }
@@ -1356,7 +1348,7 @@ pub struct Created {
 }
 
 /// A point [`MCtx::rollback`] goes back to.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Debug)]
 pub struct Checkpoint {
     etrail: usize,
     ltrail: usize,
@@ -1371,8 +1363,8 @@ impl MCtx {
     /// A context at `depth` and `level_assign_depth` of the given metavariables and their base
     /// assignments (what was assigned before the engine ran: never rolled back).
     pub fn new(
-        depth: u32,
-        level_assign_depth: u32,
+        depth: Natural,
+        level_assign_depth: Natural,
         mvars: Vec<MVarDecl>,
         lmvars: Vec<LMVarDecl>,
         evalue: impl IntoIterator<Item = (ExprId, ExprId)>,
@@ -1406,8 +1398,8 @@ impl MCtx {
     /// huge question never pins excess memory) and issuing a brand-new `MCtxId`.
     pub fn reset_for_question(
         &mut self,
-        depth: u32,
-        level_assign_depth: u32,
+        (depth, level_assign_depth): (Natural, Natural),
+        counters: Counters,
         base_lctx: Lctx,
         ngen: Option<NameGen>,
     ) {
@@ -1457,7 +1449,7 @@ impl MCtx {
         clear_vec!(self.lprev);
         clear_vec!(self.lnext);
         self.ngen = ngen.unwrap_or_default();
-        self.counters = Counters::default();
+        self.counters = counters;
         for cache in [&mut self.def_eq_perm, &mut self.def_eq_trans] {
             clear_map!(cache.own);
             cache.before = None;
@@ -1540,13 +1532,25 @@ impl MCtx {
         self.created.iter().map(|&i| &self.mvars[i as usize])
     }
 
+    /// Whether the engine made the metavariable `m` and has it still: a `withNewMCtxDepth` that ends takes its own along.
+    pub fn is_made(&self, m: ExprId) -> bool {
+        let made = |&i: &usize| self.created.binary_search(&(i as u32)).is_ok();
+        self.by_term.get(&m).is_some_and(made)
+    }
+
+    /// The same of a universe metavariable.
+    pub fn is_level_made(&self, l: LevelId) -> bool {
+        let made = |&i: &usize| self.created_levels.binary_search(&(i as u32)).is_ok();
+        self.by_level.get(&l).is_some_and(made)
+    }
+
     /// Every expression metavariable created on this `MCtx` (append-only).
     pub fn created_mvar_indices(&self) -> &[Made] {
         &self.created_indices
     }
 
     /// `(level, lmvarCounter)` of every universe metavariable created on this `MCtx` (append-only).
-    pub fn created_level_indices(&self) -> &[(LevelId, u64)] {
+    pub fn created_level_indices(&self) -> &[(LevelId, Natural)] {
         &self.created_level_indices
     }
 
@@ -1690,6 +1694,13 @@ impl MCtx {
         *self.current.get_mut() = outer.current;
     }
 
+    /// `incDepth`: one deeper, every metavariable so far read-only, universe ones too. The depths before, to be put back.
+    pub(crate) fn enter_depth(&mut self) -> (Natural, Natural) {
+        let next = &self.depth + Natural::ONE;
+        let level = std::mem::replace(&mut self.level_assign_depth, next.clone());
+        (std::mem::replace(&mut self.depth, next), level)
+    }
+
     /// `MVarId.isReadOnly`: its depth is not the context's.
     pub fn read_only(&self, d: &MVarDecl) -> bool {
         d.depth != self.depth
@@ -1828,7 +1839,7 @@ impl MCtx {
             lnext: self.lnext[self.snap_ltrail..].into(),
             itrail: self.itrail[self.snap_itrail..].into(),
             postponed: self.postponed.as_slice().into(),
-            counters: self.counters,
+            counters: self.counters.clone(),
             created,
         });
         self.snap_etrail = self.etrail.len();
@@ -1974,7 +1985,7 @@ impl MCtx {
         let _ = changed;
         self.postponed.clear();
         self.postponed.extend_from_slice(&target.0.postponed);
-        self.counters = target.0.counters;
+        self.counters = target.0.counters.clone();
         if forget_created {
             self.forget_created(target.0.created);
         }
@@ -1997,7 +2008,7 @@ impl MCtx {
         {
             self.postponed.clear();
             self.postponed.extend_from_slice(&snap.0.postponed);
-            self.counters = snap.0.counters;
+            self.counters = snap.0.counters.clone();
             return;
         }
         self.checkout(snap, false);
@@ -2021,7 +2032,7 @@ impl MCtx {
     /// context goes on from nothing assigned over it (the counter and the made metavariables
     /// carry on).
     pub fn freeze(&mut self) -> Frozen {
-        let (counters, created) = (self.counters, self.created_mark());
+        let (counters, created) = (self.counters.clone(), self.created_mark());
         let below = self.frozen.take();
         let (below_expr, below_level) = below
             .as_deref()
@@ -2185,7 +2196,7 @@ impl MCtx {
     pub(crate) fn pass_mvars(&mut self, n: u32) {
         if self.silent == 0 {
             self.take_names(n);
-            self.counters.mvars += u64::from(n);
+            self.counters.mvars = &self.counters.mvars + Natural::from(n);
         }
     }
 
@@ -2207,7 +2218,7 @@ impl MCtx {
         st: &mut slean_term::Local<'_>,
         ty: ExprId,
         lctx: Lctx,
-        num_scope_args: u32,
+        num_scope_args: Natural,
     ) -> ExprId {
         self.mk_fresh_expr_mvar_in(st, ty, MVarKind::Natural, lctx, num_scope_args)
     }
@@ -2220,7 +2231,7 @@ impl MCtx {
         ty: ExprId,
         kind: MVarKind,
         lctx: Lctx,
-        num_scope_args: u32,
+        num_scope_args: Natural,
     ) -> ExprId {
         self.mk_fresh_expr_mvar_in(&mut chk.st, ty, kind, lctx, num_scope_args)
     }
@@ -2231,15 +2242,15 @@ impl MCtx {
         ty: ExprId,
         kind: MVarKind,
         lctx: Lctx,
-        num_scope_args: u32,
+        num_scope_args: Natural,
     ) -> ExprId {
         let n = self.fresh_name(st);
         let term = st.mk_mvar(n);
-        let mvar_index = self.counters.mvars;
-        self.counters.mvars += 1;
+        let next = &self.counters.mvars + Natural::ONE;
+        let index = std::mem::replace(&mut self.counters.mvars, next);
         self.created_indices.push(Made {
             term,
-            index: mvar_index,
+            index,
             ty,
             user_name: NameId::ANONYMOUS,
             place: self.created.len(),
@@ -2251,7 +2262,7 @@ impl MCtx {
             ty,
             lctx,
             kind,
-            depth: self.depth,
+            depth: self.depth.clone(),
             num_scope_args,
             instance_typed: false,
             user_name: NameId::ANONYMOUS,
@@ -2280,14 +2291,13 @@ impl MCtx {
     /// ([`MCtx::mk_reserved_level_mvar_in`]): what's made after them has what it has in Meta, as if they were made
     /// now. Answers the first one's.
     pub fn reserve_levels(&mut self, n: u32) -> ReservedLevel {
-        let first = ReservedLevel {
+        let next = &self.counters.levels + Natural::from(n);
+        ReservedLevel {
             prefix: self.ngen.prefix,
             name: self.take_names(n),
-            number: self.counters.levels,
-            depth: self.depth,
-        };
-        self.counters.levels += u64::from(n);
-        first
+            number: std::mem::replace(&mut self.counters.levels, next),
+            depth: self.depth.clone(),
+        }
     }
 
     /// `mkFreshLevelMVar` with what [`MCtx::reserve_levels`] took.
@@ -2312,7 +2322,8 @@ impl MCtx {
     pub fn engine_instance_typed(&self) -> impl Iterator<Item = ExprId> + '_ {
         debug_assert!(self.frozen.is_none(), "read at a frozen depth");
         let mut all: Vec<ExprId> = self.instance_typed.iter().copied().collect();
-        all.sort_unstable();
+        // (each of them is marked over there, in whatever order)
+        all.sort_unstable_by_key(|m| m.any_order());
         all.into_iter()
     }
 
@@ -2348,7 +2359,7 @@ impl MCtx {
             ltrail: self.ltrail.len(),
             itrail: self.itrail.len(),
             postponed: self.postponed.len(),
-            counters: self.counters,
+            counters: self.counters.clone(),
             created: self.created_mark(),
             snap_depth: self.snap_head.as_deref().map_or(0, |s| s.depth),
         }
@@ -2437,8 +2448,8 @@ impl MCtx {
     }
 
     /// The depth of the universe metavariable `l`, `None` where the context doesn't declare it.
-    pub fn level_depth(&self, l: LevelId) -> Option<u32> {
-        self.lmvars[*self.by_level.get(&l)?].depth
+    pub fn level_depth(&self, l: LevelId) -> Option<&Natural> {
+        self.lmvars[*self.by_level.get(&l)?].depth.as_ref()
     }
 }
 
@@ -2596,8 +2607,8 @@ pub trait ArenaCtx: ReduceCtx {
 
     /// `(mctx.getLevelDecl l).depth` of the universe metavariable `l`, which the question's metavariable context doesn't
     /// declare: Lean's `panic!` is reported, and it goes on with a declaration at depth 0.
-    fn undeclared_level(_chk: &mut Checker<'_, Self>, _l: LevelId) -> u32 {
-        0
+    fn undeclared_level(_chk: &mut Checker<'_, Self>, _l: LevelId) -> Natural {
+        Natural::ZERO
     }
 
     /// `getConstVal c` for a theorem: Meta's `findConstVal?` answers an asynchronous theorem's
@@ -2631,21 +2642,27 @@ pub trait ArenaCtx: ReduceCtx {
         Ok(n)
     }
 
+    /// `a[i]!` of an array of terms without an `i`th: Lean's panic is reported, and it goes on with the default term.
+    fn out_of_bounds(chk: &mut Checker<'_, Self>) -> ExprId {
+        let c = Self::static_name(chk, slean_base::name!("_inhabitedExprDummy"));
+        chk.st.mk_const(c, slean_term::LevelsId::EMPTY)
+    }
+
     /// `getOutParamPositions? env c`
-    fn out_param_positions(chk: &mut Checker<'_, Self>, c: NameId) -> Option<Vec<u32>>;
+    fn out_param_positions(chk: &mut Checker<'_, Self>, c: NameId) -> Option<Vec<usize>>;
 
     /// `isMatcherCore env c`
     fn is_matcher(chk: &mut Checker<'_, Self>, c: NameId) -> bool;
 
     /// A matcher's discriminants: `(getFirstDiscrPos, numDiscrs)` of its `MatcherInfo` (`None`
     /// when unknown).
-    fn matcher_discrs(_chk: &mut Checker<'_, Self>, _c: NameId) -> Option<(u32, u32)> {
+    fn matcher_discrs(_chk: &mut Checker<'_, Self>, _c: NameId) -> Option<(usize, usize)> {
         None
     }
 
     /// A matcher's `MatcherInfo.arity` (`numParams + 1 + numDiscrs + numAlts`; `None` when
     /// unknown).
-    fn matcher_arity(_chk: &mut Checker<'_, Self>, _c: NameId) -> Option<u32> {
+    fn matcher_arity(_chk: &mut Checker<'_, Self>, _c: NameId) -> Option<usize> {
         None
     }
 
@@ -2737,8 +2754,8 @@ pub trait ArenaCtx: ReduceCtx {
 
     /// The index (`LocalDecl.index`) of the declaration of the question's variable `x`; Lean's panic, and 0,
     /// for one without a declaration.
-    fn decl_index(_chk: &mut Checker<'_, Self>, _x: slean_term::FVarId) -> u64 {
-        0
+    fn decl_index(_chk: &mut Checker<'_, Self>, _x: slean_term::FVarId) -> Natural {
+        Natural::ZERO
     }
 
     /// A `try … catch _` of Lean's caught the Lean exception ([`lean_exception`]) the host keeps:
@@ -2862,7 +2879,7 @@ pub trait ArenaCtx: ReduceCtx {
 
     /// `getAuxParentProjectionInfo? c`: the child structure's number of parameters, and whether
     /// it is a class.
-    fn aux_parent_projection_info(chk: &mut Checker<'_, Self>, c: NameId) -> Option<(u32, bool)>;
+    fn aux_parent_projection_info(chk: &mut Checker<'_, Self>, c: NameId) -> Option<(usize, bool)>;
 
     /// `f` at default transparency (`checkTypesAndAssign` compares types there).
     fn at_default<T>(
@@ -3153,7 +3170,7 @@ mod tests {
     /// these would take a quarter of an hour.)
     #[test]
     fn names_are_taken_again_at_once() {
-        let mut m = MCtx::new(2, 2, Vec::new(), Vec::new(), [], []);
+        let mut m = MCtx::new(2u64.into(), 2u64.into(), Vec::new(), Vec::new(), [], []);
         for _ in 0..1000 {
             m.replay_names(1 << 30);
         }
@@ -3199,7 +3216,7 @@ mod tests {
         // (the generator's number has no limit: the second name of the last is `2^64`'s)
         for start in [7, u64::MAX] {
             let ctx = || {
-                let mut a = MCtx::new(2, 2, Vec::new(), Vec::new(), [], []);
+                let mut a = MCtx::new(2u64.into(), 2u64.into(), Vec::new(), Vec::new(), [], []);
                 let idx = start.into();
                 a.ngen = NameGen { prefix, idx };
                 a
@@ -3215,7 +3232,10 @@ mod tests {
                 (&first.name, &lazy.ngen.idx),
                 (&start.into(), &eager.ngen.idx)
             );
-            assert_eq!((first.number, lazy.counters), (0, eager.counters));
+            assert_eq!(
+                (&first.number, &lazy.counters),
+                (&Natural::ZERO, &eager.counters)
+            );
             // The second candidate level only, made after the names were taken.
             let l = lazy.mk_reserved_level_mvar_in(&mut st, first.after(1));
             assert_eq!(l, made[1]);
@@ -3223,7 +3243,7 @@ mod tests {
                 lazy.created_level_indices(),
                 &eager.created_level_indices()[1..2]
             );
-            assert_eq!(lazy.level_depth(l), Some(2));
+            assert_eq!(lazy.level_depth(l), Some(&2u64.into()));
             assert!(lazy.level_value(l).is_none());
             assert_eq!(lazy.created_lmvars().count(), 1);
         }
@@ -3291,15 +3311,16 @@ mod tests {
         let base = slean_term::Store::new().freeze();
         let mut st = base.local();
         let prefix = st.mk_name_from_dotted("_uniq");
-        let mut a = MCtx::new(0, 0, Vec::new(), Vec::new(), [], []);
+        let mut a = MCtx::new(Natural::ZERO, Natural::ZERO, Vec::new(), Vec::new(), [], []);
         a.ngen = NameGen {
             prefix,
             idx: 1u64.into(),
         };
         let ty = st.mk_sort(LevelId::ZERO);
         let lctx = Lctx::default();
-        let m1 = a.mk_fresh_expr_mvar_in(&mut st, ty, MVarKind::Natural, lctx.clone(), 0);
-        let m2 = a.mk_fresh_expr_mvar_in(&mut st, ty, MVarKind::Natural, lctx, 0);
+        let m1 =
+            a.mk_fresh_expr_mvar_in(&mut st, ty, MVarKind::Natural, lctx.clone(), Natural::ZERO);
+        let m2 = a.mk_fresh_expr_mvar_in(&mut st, ty, MVarKind::Natural, lctx, Natural::ZERO);
         a.mark_instance_typed(m1);
         let cp = a.checkpoint();
         a.mark_instance_typed(m2);
@@ -3322,7 +3343,7 @@ mod tests {
             let base = slean_term::Store::new().freeze();
             let mut st = base.local();
             let prefix = st.mk_name_from_dotted("_uniq");
-            let mut a = MCtx::new(0, 0, Vec::new(), Vec::new(), [], []);
+            let mut a = MCtx::new(Natural::ZERO, Natural::ZERO, Vec::new(), Vec::new(), [], []);
             a.ngen = NameGen {
                 prefix,
                 idx: 1u64.into(),
@@ -3330,7 +3351,7 @@ mod tests {
             let ty = st.mk_sort(LevelId::ZERO);
             let lctx = Lctx::default();
             let mut mk = |a: &mut MCtx| {
-                a.mk_fresh_expr_mvar_in(&mut st, ty, MVarKind::Natural, lctx.clone(), 0)
+                a.mk_fresh_expr_mvar_in(&mut st, ty, MVarKind::Natural, lctx.clone(), Natural::ZERO)
             };
             let outer: Vec<ExprId> = (0..before).map(|_| mk(&mut a)).collect();
             let m2 = mk(&mut a);
@@ -3338,7 +3359,7 @@ mod tests {
                 a.assign(m, ty);
             }
             a.mark_instance_typed(outer[0]);
-            let counters = a.counters;
+            let counters = a.counters.clone();
             let frozen = a.freeze();
             assert_eq!(a.value(outer[0]), Some(ty));
             assert!(!a.nothing_assigned());
@@ -3374,7 +3395,7 @@ mod tests {
         let base = slean_term::Store::new().freeze();
         let mut st = base.local();
         let prefix = st.mk_name_from_dotted("_uniq");
-        let mut a = MCtx::new(0, 0, Vec::new(), Vec::new(), [], []);
+        let mut a = MCtx::new(Natural::ZERO, Natural::ZERO, Vec::new(), Vec::new(), [], []);
         a.ngen = NameGen {
             prefix,
             idx: 1u64.into(),
@@ -3386,7 +3407,13 @@ mod tests {
         let mut snaps = Vec::with_capacity(4_000);
         let mut mvars = Vec::with_capacity(4_000);
         for _ in 0..4_000 {
-            let m = a.mk_fresh_expr_mvar_in(&mut st, ty, MVarKind::Natural, lctx.clone(), 0);
+            let m = a.mk_fresh_expr_mvar_in(
+                &mut st,
+                ty,
+                MVarKind::Natural,
+                lctx.clone(),
+                Natural::ZERO,
+            );
             a.assign(m, ty);
             mvars.push(m);
             snaps.push(a.snapshot());
@@ -3397,7 +3424,8 @@ mod tests {
         assert_eq!(a.value(mvars[mid]), Some(ty));
         assert_eq!(a.value(mvars[mid + 1]), None);
         assert_eq!(a.engine_assigned().len(), mid + 1);
-        let alt = a.mk_fresh_expr_mvar_in(&mut st, ty, MVarKind::Natural, lctx.clone(), 0);
+        let alt =
+            a.mk_fresh_expr_mvar_in(&mut st, ty, MVarKind::Natural, lctx.clone(), Natural::ZERO);
         a.mark_instance_typed(alt);
         a.assign(alt, mvars[0]);
         let alt_snap = a.snapshot();
@@ -3415,7 +3443,7 @@ mod tests {
         assert!(a.decl(alt).unwrap().instance_typed);
         // Checkpoint + snapshot + rollback inside the branch.
         let cp = a.checkpoint();
-        let tmp = a.mk_fresh_expr_mvar_in(&mut st, ty, MVarKind::Natural, lctx, 0);
+        let tmp = a.mk_fresh_expr_mvar_in(&mut st, ty, MVarKind::Natural, lctx, Natural::ZERO);
         a.assign(tmp, ty);
         let _nested = a.snapshot();
         a.rollback(cp);
@@ -3438,13 +3466,14 @@ mod tests {
         let prefix = st.mk_name_from_dotted("_uniq");
         let ty = st.mk_sort(LevelId::ZERO);
         let lctx = Lctx::default();
-        let mut a = MCtx::new(0, 0, Vec::new(), Vec::new(), [], []);
+        let mut a = MCtx::new(Natural::ZERO, Natural::ZERO, Vec::new(), Vec::new(), [], []);
         a.ngen = NameGen {
             prefix,
             idx: 1u64.into(),
         };
-        let mut mk =
-            |a: &mut MCtx| a.mk_fresh_expr_mvar_in(&mut st, ty, MVarKind::Natural, lctx.clone(), 0);
+        let mut mk = |a: &mut MCtx| {
+            a.mk_fresh_expr_mvar_in(&mut st, ty, MVarKind::Natural, lctx.clone(), Natural::ZERO)
+        };
         let (m, n, k) = (mk(&mut a), mk(&mut a), mk(&mut a));
         // `?m := ?n`, then `?n := Sort 0`: instantiating `?m` saves `Sort 0` as its value.
         a.assign(m, n);
@@ -3457,7 +3486,14 @@ mod tests {
         assert_eq!((a.value(m), a.value(n)), (Some(n), None));
         assert_eq!(a.engine_assigned(), &[m][..]);
         // A base value replaced at a frozen depth: read there, gone when the depth ends.
-        let mut b = MCtx::new(0, 0, Vec::new(), Vec::new(), [(k, n)], []);
+        let mut b = MCtx::new(
+            Natural::ZERO,
+            Natural::ZERO,
+            Vec::new(),
+            Vec::new(),
+            [(k, n)],
+            [],
+        );
         let frozen = b.freeze();
         b.compress(k, ty);
         assert_eq!(b.value(k), Some(ty));
@@ -3478,8 +3514,8 @@ mod tests {
         let prefix = st.mk_name_from_dotted("_uniq");
         let ty = st.mk_sort(LevelId::ZERO);
         let lctx = Lctx::default();
-        let mut a = MCtx::new(0, 0, Vec::new(), Vec::new(), [], []);
-        let b = MCtx::new(0, 0, Vec::new(), Vec::new(), [], []);
+        let mut a = MCtx::new(Natural::ZERO, Natural::ZERO, Vec::new(), Vec::new(), [], []);
+        let b = MCtx::new(Natural::ZERO, Natural::ZERO, Vec::new(), Vec::new(), [], []);
         assert_ne!(
             a.reduction_generation(),
             b.reduction_generation(),
@@ -3489,8 +3525,9 @@ mod tests {
             prefix,
             idx: 1u64.into(),
         };
-        let mut mk =
-            |a: &mut MCtx| a.mk_fresh_expr_mvar_in(&mut st, ty, MVarKind::Natural, lctx.clone(), 0);
+        let mut mk = |a: &mut MCtx| {
+            a.mk_fresh_expr_mvar_in(&mut st, ty, MVarKind::Natural, lctx.clone(), Natural::ZERO)
+        };
         let (m, n, k) = (mk(&mut a), mk(&mut a), mk(&mut a));
         let mut last = a.reduction_generation();
         let mut moved = |a: &MCtx, moves: bool, what: &str| {
@@ -3536,13 +3573,14 @@ mod tests {
         let lctx = Lctx::default();
         let found = st.mk_name_from_dotted("_uniq.99");
         let found = st.mk_mvar(found);
-        let mut a = MCtx::new(0, 0, Vec::new(), Vec::new(), [], []);
+        let mut a = MCtx::new(Natural::ZERO, Natural::ZERO, Vec::new(), Vec::new(), [], []);
         a.ngen = NameGen {
             prefix,
             idx: 1u64.into(),
         };
-        let mut mk =
-            |a: &mut MCtx| a.mk_fresh_expr_mvar_in(&mut st, ty, MVarKind::Natural, lctx.clone(), 0);
+        let mut mk = |a: &mut MCtx| {
+            a.mk_fresh_expr_mvar_in(&mut st, ty, MVarKind::Natural, lctx.clone(), Natural::ZERO)
+        };
         let (m, n, k) = (mk(&mut a), mk(&mut a), mk(&mut a));
         let mut seen = vec![a.assign_gen];
         let mut moved = |a: &MCtx, moves: bool, what: &str| {
@@ -3587,15 +3625,21 @@ mod tests {
         let prefix = st.mk_name_from_dotted("_uniq");
         let ty = st.mk_sort(LevelId::ZERO);
         let lctx = Lctx::default();
-        let mut a = MCtx::new(0, 0, Vec::new(), Vec::new(), [], []);
+        let mut a = MCtx::new(Natural::ZERO, Natural::ZERO, Vec::new(), Vec::new(), [], []);
         a.ngen = NameGen {
             prefix,
             idx: 1u64.into(),
         };
-        let outer =
-            a.mk_fresh_expr_mvar_in(&mut st, ty, MVarKind::SyntheticOpaque, lctx.clone(), 0);
-        a.depth = 1;
-        let inner = a.mk_fresh_expr_mvar_in(&mut st, ty, MVarKind::SyntheticOpaque, lctx, 0);
+        let outer = a.mk_fresh_expr_mvar_in(
+            &mut st,
+            ty,
+            MVarKind::SyntheticOpaque,
+            lctx.clone(),
+            Natural::ZERO,
+        );
+        a.depth = Natural::ONE;
+        let inner =
+            a.mk_fresh_expr_mvar_in(&mut st, ty, MVarKind::SyntheticOpaque, lctx, Natural::ZERO);
         let d_outer = a.decl(outer).expect("outer decl").clone();
         let d_inner = a.decl(inner).expect("inner decl").clone();
         assert!(a.read_only_or_synthetic_opaque(&d_outer, false));

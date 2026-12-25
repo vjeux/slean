@@ -1,3 +1,7 @@
 exit 0
+'direct_eq'' depends on axioms: [propext, direct_eq'._native.native_decide.ax_1_1]
+'asDecidable_eq' depends on axioms: [propext, asDecidable_eq._native.native_decide.ax_1_1]
+'fromElsewhere_eq' depends on axioms: [propext, fromElsewhere_eq._native.native_decide.ax_1_1]
+'inside_eq' depends on axioms: [propext, inside_eq._native.native_decide.ax_1_1]
 false false [false, false] [false, false]
 (true, true) (true, true) (false, false)

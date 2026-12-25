@@ -102,7 +102,7 @@ fn on_a_thread_of_its_own(
     let joined = sizes.iter().find_map(|&size| {
         slean_base::sync::scope(|s| {
             let run = lean_obj::session::carry(&run);
-            let thread = std::thread::Builder::new()
+            let thread = slean_base::thread::Builder::new()
                 .name("slean-kernel-deep".into())
                 .stack_size(size)
                 .spawn_scoped(s, move || {
@@ -129,7 +129,7 @@ mod tests {
     /// `f` on a thread that has at most `mib` MiB of stack left, or nearly that.
     fn on<T: Send>(mib: usize, f: impl FnOnce() -> T + Send) -> T {
         slean_base::sync::scope(|s| {
-            let thread = std::thread::Builder::new().stack_size(mib.max(8) << 20);
+            let thread = slean_base::thread::Builder::new().stack_size(mib.max(8) << 20);
             let thread = thread.spawn_scoped(s, || below(mib << 20, f));
             thread.expect("a thread").join().expect("no panic")
         })

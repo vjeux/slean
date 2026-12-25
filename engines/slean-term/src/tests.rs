@@ -275,7 +275,7 @@ fn concurrent_interning_agrees() {
     let threads: Vec<_> = (0..8)
         .map(|t| {
             let store = store.clone();
-            std::thread::spawn(move || {
+            slean_base::thread::spawn(move || {
                 let mut b = store.builder();
                 let mut out = Vec::new();
                 for i in 0..2000u32 {

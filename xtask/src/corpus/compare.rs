@@ -1,7 +1,9 @@
 //! Comparing two builds of one prepared tree (spec 040 FR66–FR68): the files each wrote, their
 //! messages as Lake prints them, and the verdict.
 
+use super::untested;
 use serde::{Deserialize, Serialize};
+use slean_oracle::normalize::without_backtraces;
 use std::collections::{BTreeMap, HashMap};
 use std::path::Path;
 
@@ -299,6 +301,9 @@ pub enum Verdict {
     NotPrepared,
     /// Only the reference was built (`--reference-only`).
     ReferenceOnly,
+    /// FR122: the two builds agree, but the reference's own says nothing of some of the package, or of any: something that it
+    /// needs isn't there (a download, a program, a library), or there was nothing to build.
+    NotAllTested,
     /// `--out-of-the-box` (FR18): both succeeded and Lean's results match (exit status, failing
     /// targets, every module's messages, and every module the reference built built on slean,
     /// FR94); outputs are not compared.
@@ -323,6 +328,7 @@ impl Verdict {
             Verdict::Timeout => "timeout",
             Verdict::NotPrepared => "not-prepared",
             Verdict::ReferenceOnly => "reference-only",
+            Verdict::NotAllTested => "not-all-tested",
             Verdict::LeanMatch => "lean-results-match",
             Verdict::LeanDiffers => "lean-results-differ",
             Verdict::HeartbeatTimeouts => "lean-results-differ-heartbeat-timeouts",
@@ -341,9 +347,10 @@ impl Verdict {
 }
 
 /// A job block as Lean's result (FR18): its status mark and target without Lake's verb (`⚠ Built
-/// M` and `⚠ Replayed M` are both `⚠ M`), and its message lines without Lake's command traces;
-/// none for a block that succeeded without messages (a build step, a fetch, a facet).
+/// M` and `⚠ Replayed M` are both `⚠ M`), and its message lines without Lake's command traces and without the native stack below a
+/// panic's message; none for a block that succeeded without messages (a build step, a fetch, a facet).
 pub fn lean_result(block: &str) -> Option<String> {
+    let block = without_backtraces(block);
     let mut lines = block.lines();
     let head = lines.next()?;
     let mark = head.chars().next()?;
@@ -361,8 +368,13 @@ pub fn lean_result(block: &str) -> Option<String> {
     let mut out = format!("{mark} {target}");
     // A package's own target (`pkg/target`: a custom target, an external library, a C object)
     // logs what its tools print (cmake, make, a C compiler), in whatever order a parallel tool
-    // prints it: not Lean's result. Its status stays compared, its output does not.
-    if target.contains('/') {
+    // prints it: not Lean's result. Its status stays compared, its output does not. A program and a shared library are
+    // linked, with Lean by the linker that it brings, with slean by the machine's, whose words are others.
+    if target.contains('/')
+        || [":exe", ":shared", ":dynlib"]
+            .iter()
+            .any(|f| target.ends_with(f))
+    {
         return (mark != '✔').then_some(out);
     }
     for m in messages {
@@ -373,7 +385,7 @@ pub fn lean_result(block: &str) -> Option<String> {
 }
 
 /// The items of `a` that `b` does not hold, each as often as it is missing there.
-fn only<T: std::hash::Hash + Eq + Clone>(a: &[T], b: &[T]) -> Vec<T> {
+pub fn only<T: std::hash::Hash + Eq + Clone>(a: &[T], b: &[T]) -> Vec<T> {
     let mut left: HashMap<&T, usize> = HashMap::new();
     for x in b {
         *left.entry(x).or_default() += 1;
@@ -439,19 +451,57 @@ fn one_sided(
         .collect()
 }
 
+/// The verdict on two builds, which `rest` compares: those that ended by themselves, and of them, FR122, what the reference's build says
+/// something of. A target that it lacked something for isn't compared, but one that only slean's lacks something for is.
+fn of_what_was_built(
+    r: &Side,
+    s: &Side,
+    rest: impl Fn(&Side, &Side) -> (Verdict, Vec<String>),
+) -> (Verdict, Vec<String>) {
+    if r.exit.limit() || s.exit.limit() {
+        let ends = format!("reference: {}, slean: {}", r.exit, s.exit);
+        return (Verdict::Timeout, vec![ends]);
+    }
+    if untested::nothing(r) && untested::nothing(s) {
+        let why = "not tested, nothing to build: the package has no default target";
+        return (Verdict::NotAllTested, vec![why.into()]);
+    }
+    let lacked = untested::of(r.log);
+    if lacked.is_empty() {
+        return rest(r, s);
+    }
+    let [(r_exit, r_log), (s_exit, s_log)] = [r, s].map(|side| untested::without(side, &lacked));
+    let r = Side {
+        exit: r_exit,
+        log: &r_log,
+        ..*r
+    };
+    let s = Side {
+        exit: s_exit,
+        log: &s_log,
+        ..*s
+    };
+    let (verdict, mut problems) = rest(&r, &s);
+    let verdict = if problems.is_empty() {
+        Verdict::NotAllTested
+    } else {
+        verdict
+    };
+    problems.extend(untested::lines(&lacked));
+    (verdict, problems)
+}
+
 /// FR18 (`--out-of-the-box`): the builds compared on Lean's results only: exit status, the failing
 /// targets, every module's messages (heartbeat counts masked), and that every module the reference
 /// built was built on slean too (FR94). Job counts, Lake's verbs and command traces, and outputs'
 /// contents are slean's own business there (native `.slean` files, the CDN, the proof-term cache)
 /// and are not compared. Every difference is listed.
 pub fn compare_lean_results(r: &Side, s: &Side) -> (Verdict, Vec<String>) {
+    of_what_was_built(r, s, lean_results)
+}
+
+fn lean_results(r: &Side, s: &Side) -> (Verdict, Vec<String>) {
     use slean_oracle::process::Exit;
-    if r.exit.limit() || s.exit.limit() {
-        return (
-            Verdict::Timeout,
-            vec![format!("reference: {}, slean: {}", r.exit, s.exit)],
-        );
-    }
     let mut problems = vec![];
     if r.exit != s.exit {
         problems.push(format!(
@@ -665,13 +715,11 @@ pub fn output_differences(
 /// The verdict and the problems, each one line: every message difference, and each list of output
 /// files cut at `max_files` with its length (the runs' outputs are in the JSON report).
 pub fn compare(r: &Side, s: &Side, max_files: usize) -> (Verdict, Vec<String>) {
+    of_what_was_built(r, s, |r, s| all_results(r, s, max_files))
+}
+
+fn all_results(r: &Side, s: &Side, max_files: usize) -> (Verdict, Vec<String>) {
     use slean_oracle::process::Exit;
-    if r.exit.limit() || s.exit.limit() {
-        return (
-            Verdict::Timeout,
-            vec![format!("reference: {}, slean: {}", r.exit, s.exit)],
-        );
-    }
     let mut problems = vec![];
     if r.exit != s.exit {
         problems.push(format!(
@@ -959,6 +1007,29 @@ mod tests {
             )),
             "{p:?}"
         );
+        // The native stack below a panic's message is of the program that ran, another one on each side; the message isn't.
+        let panics = |says: &str, frame: &str| {
+            let log = format!(
+                "ℹ [1/1] Built B\ninfo: stderr:\nPANIC at f M:3:2: {says}\nbacktrace:\n/tc/{frame} [0x14bb7]\nBuild completed successfully (1 job).\n"
+            );
+            normalize_log(&log, &[])
+        };
+        let (stock, ours) = (
+            panics("no value", "lib/libleanshared.so(f+0x2)"),
+            panics("no value", "bin/lean()"),
+        );
+        let r_panics = side(Exit::Code(0), &stock, &ro);
+        assert!(
+            compare_lean_results(&r_panics, &side(Exit::Code(0), &ours, &so))
+                .0
+                .agrees()
+        );
+        let ours = panics("another", "bin/lean()");
+        assert!(
+            !compare_lean_results(&r_panics, &side(Exit::Code(0), &ours, &so))
+                .0
+                .agrees()
+        );
         let fail = normalize_log(
             "✖ [1/1] Building B\ntrace: .> lean B.lean -o B.slean\nerror: B.lean:2:0: unknown identifier\nSome required targets logged failures:\n- B\nerror: build failed\n",
             &[],
@@ -1062,6 +1133,38 @@ mod tests {
         assert_eq!(heartbeat_only_blocks(&h1, &h1), 0);
     }
 
+    /// spec 040 FR67: the time that a `#time` command says isn't compared, and what it says of anything else is.
+    #[test]
+    fn the_time_a_command_took_is_not_compared() {
+        let same = |a: &str, b: &str| {
+            let done = "Build completed successfully (2 jobs).";
+            let log = |line| normalize_log(&format!("ℹ [1/2] Built A\n{line}\n{done}\n"), &[]);
+            let (a, b, none) = (log(a), log(b), BTreeMap::new());
+            let side = |log| Side {
+                exit: Exit::Code(0),
+                log,
+                outputs: &none,
+                packs: None,
+            };
+            let whole = compare(&side(&a), &side(&b), 5).0 == Verdict::Identical;
+            let lean = compare_lean_results(&side(&a), &side(&b)).0 == Verdict::LeanMatch;
+            assert_eq!(whole, lean);
+            whole
+        };
+        let time = "info: A.lean:3:0: time: 7ms";
+        assert!(same(time, "info: A.lean:3:0: time: 7546ms"));
+        for other in [
+            "info: A.lean:4:0: time: 7ms",
+            "info: A.lean:3:0: time: ms",
+            "info: A.lean:3:0: 7ms",
+            "error: A.lean:3:0: time: 7ms",
+        ] {
+            assert!(!same(time, other), "{other}");
+        }
+        assert!(!same("info: A.lean:3:0: 7ms", "info: A.lean:3:0: 8ms"));
+        assert!(!same("error: A: time: 7ms", "error: A: time: 8ms"));
+    }
+
     /// spec 040 FR66: outputs are the files a build created, restamped or deleted; only traces
     /// and JSON files are compared with the toolchain path replaced.
     #[test]
@@ -1106,11 +1209,14 @@ mod tests {
 }
 
 /// spec 001 FR5 (DEC-4): heartbeat counts are not compared until the heartbeat phase, so the
-/// numbers of a line that mentions heartbeats are masked.
+/// numbers of a line that mentions heartbeats are masked. So is the time that Lean's `#time` says.
 pub fn mask_heartbeats(block: &str) -> String {
     block
         .lines()
         .map(|l| {
+            if let Some(before) = before_a_time(l) {
+                return format!("{before}#ms");
+            }
             if !l.to_ascii_lowercase().contains("heartbeat") {
                 return l.to_string();
             }
@@ -1131,6 +1237,16 @@ pub fn mask_heartbeats(block: &str) -> String {
         })
         .collect::<Vec<_>>()
         .join("\n")
+}
+
+/// spec 040 FR67: `line` up to its number, where it's the message of a `#time` command (`info: A.lean:3:0: time: 12ms`): how long that
+/// command took, which no two runs of one Lean say alike.
+fn before_a_time(line: &str) -> Option<&str> {
+    let before = line
+        .strip_suffix("ms")?
+        .trim_end_matches(|c: char| c.is_ascii_digit());
+    let said = before.len() < line.len() - 2 && line.starts_with("info: ");
+    (said && before.ends_with(": time: ")).then_some(before)
 }
 
 /// The job blocks that differ between the logs only in heartbeat counts.

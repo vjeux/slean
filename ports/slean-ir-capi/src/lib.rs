@@ -465,8 +465,10 @@ fn name_obj_eq(o: &LObj, n: &Name) -> bool {
         let same = match (ctor.tag(), part) {
             // (spec 003 FR31: a module's file can have something else there, which no name has)
             (1, part) => v.is_string() && part.as_bytes() == Some(str_bytes(v)),
-            (2, Part::Num(n)) => Nat::cast_ref(v).to_u64() == Some(n),
-            (2, Part::Big(digits)) => lean_types::names::digits(Nat::cast_ref(v)) == digits,
+            (2, Part::Num(n)) => is_number(v) && Nat::cast_ref(v).to_u64() == Some(n),
+            (2, Part::Big(digits)) => {
+                is_number(v) && lean_types::names::digits(Nat::cast_ref(v)) == digits
+            }
             _ => false,
         };
         if !same {
@@ -475,6 +477,12 @@ fn name_obj_eq(o: &LObj, n: &Name) -> bool {
         o = ctor.field(0);
     }
     o.is_scalar()
+}
+
+/// Whether `v` is a number: a small one, or a big number's object. (spec 003 FR31: what a module's file has as a name's number
+/// may be anything.)
+fn is_number(v: &LObj) -> bool {
+    v.is_scalar() || v.tag() == Some(slean_rt::lean::LeanMPZ)
 }
 
 /// The function id of the (borrowed) Lean `Name` object `o`, which is decoded only when its name is seen for the first time.
@@ -2897,7 +2905,7 @@ mod seen_versions_tests {
         let (done, finished) = mpsc::channel();
         for _ in 0..8 {
             let (read, reading, done) = (read.clone(), reading.clone(), done.clone());
-            std::thread::spawn(move || {
+            slean_base::thread::spawn(move || {
                 let mut last = false;
                 while !last {
                     last = !reading.load(Ordering::Acquire);
@@ -2911,7 +2919,7 @@ mod seen_versions_tests {
             });
         }
         let n = names.len();
-        std::thread::spawn(move || {
+        slean_base::thread::spawn(move || {
             let ext = lean_types::names::of(CodeExt::Functions.name());
             for m in names {
                 let Ok(Some(Found::Held(held))) = module_in(&Now, &dir, &m) else {
@@ -2960,6 +2968,31 @@ mod names_from_files_tests {
         ];
         for part in none {
             assert!(!name_obj_eq(&name(part), &known));
+        }
+    }
+
+    /// spec 003 FR31: a name whose number is no number, as a module's file can have one, isn't a name that's known. (Red
+    /// first: whatever it was, it was read as a number, which ends the process: "Int: not a number".)
+    #[test]
+    fn a_number_that_is_no_number_is_no_known_names() {
+        let name = |last: LObj| {
+            let name = LObj::new_ctor(2, [LObj::boxed(0), last], 8);
+            name.u64(0, 7).finish()
+        };
+        // (7 and 3 times 2^64)
+        let long = Name::default().with(Part::Big("55340232221128654855"));
+        let small = Name::default().with(Part::Num(5));
+        assert!(name_obj_eq(&name(LObj::boxed(5)), &small));
+        let big = Nat::from_limbs(&[7, 3]).into_obj();
+        assert!(name_obj_eq(&name(big), &long));
+        let none = [
+            LString::new("5").into_obj(),
+            LArray::<LObj>::new().into_obj(),
+            name(LObj::boxed(5)),
+        ];
+        for part in none {
+            assert!(!name_obj_eq(&name(part.clone()), &small));
+            assert!(!name_obj_eq(&name(part), &long));
         }
     }
 }

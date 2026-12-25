@@ -469,10 +469,10 @@ fn heartbeats_spent() -> bool {
     crate::interrupt::heartbeat_budget().is_some_and(|max| crate::interrupt::ticks() >= max)
 }
 
-/// Unfolding counts by constant of `st`, with Lean's names, in the order of the names.
+/// Unfolding counts by constant of `st`, with Lean's names. (They go into a map.)
 fn named_counts(st: &impl TermsMut, counts: &[(NameId, u64)]) -> Vec<(Name, u64)> {
     let mut counts = counts.to_vec();
-    counts.sort_unstable();
+    counts.sort_unstable_by_key(|&(n, _)| n.any_order());
     let mut enc = Enc::new(st);
     counts.into_iter().map(|(n, k)| (enc.name(n), k)).collect()
 }

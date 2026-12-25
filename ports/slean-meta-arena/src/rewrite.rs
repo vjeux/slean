@@ -15,7 +15,9 @@ use crate::{ArenaCtx, Checker, MVarKind, Transparency, decline};
 use slean_base::hash::table::FxHashSet;
 use slean_base::name;
 use slean_kernel::walk;
-use slean_term::{BinderInfo, ExprId, ExprView, NameId, NatValue, Terms as _, TermsMut as _};
+use slean_term::{
+    BinderInfo, ExprId, ExprView, NameId, NatValue, Natural, Terms as _, TermsMut as _,
+};
 
 /// `Occurrences`: which instances of the pattern `kabstract` abstracts, counted from 1.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -342,10 +344,13 @@ pub fn rewrite<C: SynthHost>(
                     MVarKind::Natural
                 };
                 let st = &mut chk.st;
-                let m = chk
-                    .ctx
-                    .mctx_mut()
-                    .mk_fresh_expr_mvar_in(st, d, kind, lctx.clone(), 0);
+                let m = chk.ctx.mctx_mut().mk_fresh_expr_mvar_in(
+                    st,
+                    d,
+                    kind,
+                    lctx.clone(),
+                    Natural::ZERO,
+                );
                 chk.ctx.mctx_mut().name_last_mvar(n);
                 mvars.push(m);
                 bis.push(bi);

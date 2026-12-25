@@ -2,7 +2,7 @@
 #![cfg(target_os = "linux")] // the peak is read from `/proc`
 
 use std::path::Path;
-use std::process::{Command, Stdio};
+use std::process::Stdio;
 use std::time::{Duration, Instant};
 
 /// Past it a `lean` is taken to never end: each of the files here takes a few seconds.
@@ -11,7 +11,7 @@ const LIMIT: Duration = Duration::from_secs(90);
 /// The most memory `lean` on four threads held while it compiled `file`, in MiB.
 fn peak_mib(lean: &Path, file: &Path) -> u64 {
     let start = Instant::now();
-    let mut child = Command::new(lean)
+    let mut child = slean_test_env::tools::users_command(lean)
         .args(["-j", "4"])
         .arg(file)
         .env("SLEAN_PROOF_CACHE", "0")

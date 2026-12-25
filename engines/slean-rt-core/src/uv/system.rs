@@ -346,7 +346,7 @@ fn set_priority_of(pid: u64, priority: i32) -> Result<(), i32> {
     // spec 044 FR8: the session's process is this one, whose other sessions keep theirs: the system is asked
     // on a thread that ends here (a thread's priority is its own on Linux), and the session keeps the answer
     let own = crate::session::priority(id);
-    std::thread::spawn(move || {
+    slean_base::thread::spawn(move || {
         if let Some(p) = own {
             sys::setpriority(0, p)?;
         }

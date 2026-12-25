@@ -137,9 +137,10 @@ fn curl(ctx: &Ctx, dir: &Path, bin: &Path, notes: &mut Vec<String>) -> Result<()
             &logs.join("curl-configure.log"),
             "configuring curl",
         )?;
+        let room = crate::room::take(256 * crate::room::MIB, usize::MAX);
         process::run_checked(
             &Spec::new("make", &src)
-                .arg(format!("-j{}", ctx.jobs))
+                .arg(format!("-j{}", room.at_once))
                 .timeout(long),
             &logs.join("curl-make.log"),
             "building curl",

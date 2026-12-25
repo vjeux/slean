@@ -59,7 +59,7 @@ pub fn fill_root(ws: Workspace, release: &Release) -> Filling {
     }
     let gate = slean_base::fsgate::close(dirs);
     let release = release.clone();
-    Filling(Some(std::thread::spawn(move || {
+    Filling(Some(slean_base::thread::spawn(move || {
         let _gate = gate;
         // The install's own reads never wait for it.
         let installed = slean_base::fsgate::exempt(|| {
@@ -180,7 +180,7 @@ fn decide(d: Decision) {
 
 /// spec 035 FR21: an install [`fill_root`] runs while the build goes on; dropping it waits for
 /// the install.
-pub struct Filling(Option<std::thread::JoinHandle<bool>>);
+pub struct Filling(Option<slean_base::thread::JoinHandle<bool>>);
 
 impl Drop for Filling {
     fn drop(&mut self) {
@@ -348,7 +348,7 @@ fn record_check(ws: &Workspace, toolchain: &str, check: Check) {
 static DISABLED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
 /// The prefetch [`prefetch`] started, until [`join_prefetch`] waits for it.
-static PREFETCH: slean_base::sync::Mutex<Option<std::thread::JoinHandle<()>>> =
+static PREFETCH: slean_base::sync::Mutex<Option<slean_base::thread::JoinHandle<()>>> =
     slean_base::sync::Mutex::new(None);
 
 /// spec 035 FR21, FR39: what the prefetch got for the revisions it then read, until [`fill_from`] takes
@@ -390,7 +390,7 @@ pub fn prefetch(dir: &Path) -> Prefetching {
     // spec 031 FR106: a download is in no plan.
     crate::plan::unrecordable("the CDN prefetch");
     decide(Decision::Pending);
-    let h = std::thread::spawn(move || {
+    let h = slean_base::thread::spawn(move || {
         // Nothing decided when the prefetch ends (nothing served, or a failure, a panic included,
         // before the decision): nothing installed behind the build.
         struct Undecided;

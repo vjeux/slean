@@ -23,6 +23,7 @@ use lean_types::lean_std::data::d_tree_map::internal::def::{Impl, ImplView};
 use lean_types::lean_std::data::hash_map::basic::HashMap;
 use lean_types::lean_std::data::tree_map::basic::TreeMap;
 use slean_rt::containers::name::quick_cmp;
+use slean_rt::containers::tree_map::raw;
 use slean_rt::containers::{
     HashMapExt as _, PersistentArrayExt, PersistentHashMapExt as _, RBMapExt as _, SMapExt,
     TreeMapExt as _,
@@ -37,16 +38,19 @@ pub extern "C" fn lean_io_eprintln(
     slean_rt_core::lean::lean_box(0)
 }
 
-/// What stock Lean prints for `container`: its texts' hashes, or the text of one line.
+/// What stock Lean prints for `container`: its texts' hashes, or the text of one line. (Where Lean panics, over a tree that
+/// isn't balanced, it says so on standard error.)
 fn stock(container: &str, line: Option<usize>) -> Option<String> {
     let lean = slean_test_env::stock_lean()?;
     let mut run = std::process::Command::new(lean.join("bin").join("lean"));
     run.args(["--run", "containers_stock.lean", container])
         .args(line.map(|l| l.to_string()))
+        .env("LEAN_BACKTRACE", "0")
         .current_dir(slean_test_env::root().join("engines/slean-rt/tests"));
     let out = run.output().expect("stock Lean runs");
     let err = String::from_utf8_lossy(&out.stderr);
-    assert!(out.status.success() && err.is_empty(), "stock Lean: {err}");
+    let other = err.lines().find(|l| !l.ends_with("input was not balanced"));
+    assert!(out.status.success() && other.is_none(), "stock Lean: {err}");
     Some(String::from_utf8(out.stdout).expect("text"))
 }
 
@@ -190,6 +194,77 @@ fn tree_maps_are_built_as_lean_builds_them() {
                 m = m.erase(quick_cmp, k);
                 out.put(shape(&m));
             }
+        }
+    });
+}
+
+/// `anyShape` of the Lean side.
+fn any_shape(t: &Obj) -> String {
+    match t.ctor() {
+        None => ".".to_string(),
+        Some(c) => format!(
+            "({} {}={} {} {})",
+            text(c.field(0)),
+            text(c.field(1)),
+            text(c.field(2)),
+            any_shape(c.field(3)),
+            any_shape(c.field(4))
+        ),
+    }
+}
+
+/// `anyTree` of the Lean side.
+fn any_tree(depth: usize, x: &mut u64) -> Obj {
+    let mut next = || {
+        *x = lcg(*x);
+        *x
+    };
+    if depth == 0 || next() / 16 % 5 == 0 {
+        return raw::empty();
+    }
+    let (l, r) = (any_tree(depth - 1, x), any_tree(depth - 1, x));
+    *x = lcg(*x);
+    let y = *x;
+    let more = |n: u64| Nat::from_u64(n);
+    let word = Nat::small(2).pow(&Nat::small(63));
+    let size_of = |t: &Obj| match t.ctor() {
+        None => Nat::small(0),
+        Some(c) => Nat::cast_ref(c.field(0)).clone(),
+    };
+    let size = match y / 16 % 6 {
+        0 => more(y / 64 % 9),
+        1 => word.add(&more(y / 64 % 3)).sub(&Nat::small(1)),
+        2 => word.add(&word).add(&more(y / 64 % 5)),
+        3 => more(((1 << 63) - 1) / 3 + y / 64 % 3),
+        _ => Nat::small(1).add(&size_of(&l)).add(&size_of(&r)),
+    };
+    let key = nat((y / 256 % 12) as usize);
+    let fields = [size.into_obj(), key, nat(depth - 1), l, r];
+    Obj::new_ctor(0, fields, 0).finish()
+}
+
+/// spec 002 FR36: trees that no operation makes, in no order and with any sizes, some past a machine word: changed as Lean's
+/// `insert!`, `erase!` and `filter!` change them, a tree that someone else holds left as it is.
+#[test]
+fn trees_of_any_size_are_changed_as_lean_changes_them() {
+    // (Lean's panic over a tree that isn't balanced, some hundred times here, isn't to fill the log: what it leaves is compared)
+    slean_rt_core::object::lean_set_panic_messages(false);
+    let by_value = |a: &Obj, b: &Obj| Nat::cast_ref(a).cmp(Nat::cast_ref(b));
+    as_lean("trees of any size", 9000, |out| {
+        for seed in 0..3000 {
+            let mut x = seed as u64;
+            let t = any_tree(5, &mut x);
+            let before = any_shape(&t);
+            let k = nat((x / 16 % 12) as usize);
+            let v = nat(77 + usize::from(out.wrong == Some(seed)));
+            out.put(any_shape(&raw::insert(&by_value, t.clone(), k.clone(), v)));
+            out.put(any_shape(&raw::erase(&by_value, t.clone(), &k)));
+            assert_eq!(any_shape(&t), before, "a tree that is held changed");
+            let kept = |k: &Obj, v: &Obj| {
+                let small = |n: &Obj| n.unbox().unwrap() as u64;
+                !(small(k) + small(v) + x / 1024).is_multiple_of(3)
+            };
+            out.put(any_shape(&raw::filter(t, kept)));
         }
     });
 }

@@ -77,7 +77,7 @@ impl LevelBridge {
                     let depth = find_level_depth_q(mctx, a0);
                     self.ldecls.push(LMVarDecl {
                         level: lid,
-                        depth: depth.get().map(|d| d.to_u64().unwrap_or(0) as u32),
+                        depth: depth.get().map(Natural::from),
                     });
                     if let Some(val) = mctx.l_assignment().find(a0) {
                         let v_id = self.dec_level(st, mctx, val)?;
@@ -122,8 +122,6 @@ pub fn is_level_def_eq_aux_impl(m: &mut MetaM<'_>, lhs: Level, rhs: Level) -> Me
     };
     let mut chk = new_level_checker(st, seed, env, univ_approx, is_def_eq_stuck_ex);
     let mctx_obj = m.mctx();
-    let depth = mctx_obj.depth().to_u64().unwrap_or(0) as u32;
-    let level_assign_depth = mctx_obj.level_assign_depth().to_u64().unwrap_or(0) as u32;
     let mut bridge = LevelBridge {
         ldecls: Vec::new(),
         lassigned: Vec::new(),
@@ -144,8 +142,8 @@ pub fn is_level_def_eq_aux_impl(m: &mut MetaM<'_>, lhs: Level, rhs: Level) -> Me
     };
     let ngen_start = Natural::from(ngen_before.idx());
     chk.ctx.mctx = MCtx::new(
-        depth,
-        level_assign_depth,
+        mctx_obj.depth().into(),
+        mctx_obj.level_assign_depth().into(),
         Vec::new(),
         bridge.ldecls.clone(),
         std::iter::empty(),

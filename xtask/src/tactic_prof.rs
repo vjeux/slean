@@ -47,7 +47,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         .map(|t| t.parse().map_err(|e| format!("--unmapped: {e}")))
         .transpose()?
         .unwrap_or(0);
-    let jobs = util::jobs(&args);
+    let jobs = util::jobs(&args, 256 * slean_oracle::room::MIB);
     let mut outs = Vec::new();
     let mut perfs = Vec::new();
     for d in &args.positional {

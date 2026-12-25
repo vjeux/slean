@@ -85,19 +85,14 @@ pub fn olean_decode(bytes: &[u8]) -> Outcome {
 /// its data parts, then its IR parts, built from the pack's rows, with each part's constants and
 /// extension entries read; and the pack's tables, its `.ilean` section and Lake's trace records as
 /// their readers read them (spec 017 DEC-10, FR62). The input is written to a file of its own in
-/// `dir`, with a content id of its own (the reader keeps what it built by the pack's id).
+/// `dir` (the reader keeps what it built by the file), with its ids made right again: one whose contents are others isn't opened
+/// (spec 017 FR74).
 pub fn slean_pack(bytes: &[u8], dir: &Path) -> Outcome {
     use lean_types::ProdApi as _;
     use slean_lean::env::pack_read;
     use std::sync::atomic::{AtomicU64, Ordering};
     static CASE: AtomicU64 = AtomicU64::new(0);
-    let mut b = bytes.to_vec();
-    if b.len() >= 80 {
-        let h = slean_base::hash::fnv1a(slean_base::hash::FNV1A_OFFSET, &b);
-        let n = CASE.fetch_add(1, Ordering::Relaxed);
-        b[48..56].copy_from_slice(&h.to_le_bytes());
-        b[56..64].copy_from_slice(&n.to_le_bytes());
-    }
+    let b = slean_pack::write::sealed_again(bytes.to_vec());
     let _ = std::fs::create_dir_all(dir);
     let path = dir.join(format!(
         "Fuzz{}.slean",

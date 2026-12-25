@@ -318,7 +318,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     crate::specs::run(std::iter::empty())?;
     crate::stage5_ratchet::pre_push(base)?;
     crate::rebuilds::pre_push(base)?;
-    std::thread::scope(|s| {
+    slean_base::sync::scope(|s| {
         let sources = s.spawn(|| sources(base, &changed));
         let built = cargo(&["check", "--workspace", "--all-targets"]);
         let sources = sources

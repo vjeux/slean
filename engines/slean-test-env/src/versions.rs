@@ -5,7 +5,6 @@
 
 use slean_base::lean_release::VERSION;
 use std::path::{Path, PathBuf};
-use std::process::Command;
 
 /// The rules' files at `dir`, by name.
 fn rules(dir: &Path) -> Vec<PathBuf> {
@@ -28,7 +27,7 @@ fn sections(text: &str) -> impl Iterator<Item = (&str, &str)> {
 
 /// What `lean` prints on the rule's file.
 fn asked(lean: &Path, file: &Path) -> String {
-    let out = Command::new(lean)
+    let out = crate::tools::users_command(lean)
         .arg(file.file_name().expect("a name"))
         .current_dir(file.parent().expect("a directory"))
         .output()

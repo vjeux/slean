@@ -21,6 +21,7 @@ use crate::core::rt::message::{MessageData, indent_expr};
 use crate::core::rt::trace::TraceM;
 use crate::core::rt::views::*;
 use crate::m;
+use slean_base::number::Natural;
 
 names! {
     pub(crate) C_SYNTH = "Meta.synthInstance";
@@ -49,7 +50,7 @@ pub fn synth_instance_core(
     ty: Expr,
     max_result_size: Option<Nat>,
 ) -> MetaResult<Option<Expr>> {
-    let max_result_size = max_result_size.map(|n| n.saturating_usize());
+    let max_result_size = max_result_size.as_ref().map(Natural::from);
     with_trace_node(
         m,
         C_SYNTH.get(),

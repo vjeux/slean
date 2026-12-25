@@ -649,8 +649,7 @@ pub fn core_decl_ngen_set_l(ngen: Obj, _ctx: &Obj, st: &Obj) -> Obj {
 /// `withRecDepth d x := withReader (fun ctx => { ctx with currRecDepth := d }) x`.
 #[lean_obj::lean_export("Lean.Core.instMonadRecDepthCoreM._lam_0", erased = [0], world, boxed)]
 pub fn core_rec_depth_with_l(d: Obj, x: Obj, ctx: &Obj, st: &Obj) -> Obj {
-    use lean_types::lean::core_m::ContextApi;
-    let ctx = core_ctx(ctx).clone().with_curr_rec_depth(Nat::from_obj(d));
+    let ctx = crate::core::rt::core_m::at_depth(core_ctx(ctx), Nat::from_obj(d));
     core_run_with(x, ctx.into_obj(), st)
 }
 /// `getRecDepth := return (← read).currRecDepth`.

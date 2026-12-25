@@ -488,6 +488,18 @@ const QUESTIONS: &[Question] = &[
             Starts("type of theorem '"),
         ],
     },
+    Question {
+        name: "recursion-depth",
+        asks: "may Lean's code recurse once more?",
+        // `withIncRecDepth`, whatever monad it is: who sets the depth. Twelve places did, four of them cut to 64 bits.
+        // `CommandElabM` and the macros have contexts of their own.
+        owner: &[
+            "ports/slean-lean/src/core/rt/core_m.rs",
+            "ports/slean-lean/src/elab/command.rs",
+            "ports/slean-init/src/core_data/init/meta/defs.rs",
+        ],
+        words: &[Dot("with_curr_rec_depth")],
+    },
 ];
 
 /// What compares slean with stock Lean or measures it: a second way is its job.

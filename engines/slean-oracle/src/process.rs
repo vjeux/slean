@@ -68,7 +68,7 @@ pub fn install_signal_handlers() {
         let Ok(mut signals) = signal_hook::iterator::Signals::new([SIGINT, SIGTERM, SIGHUP]) else {
             return;
         };
-        std::thread::spawn(move || {
+        slean_base::thread::spawn(move || {
             if let Some(sig) = signals.forever().next() {
                 if let Ok(groups) = RUNNING.lock() {
                     for &pgid in groups.iter() {
@@ -841,7 +841,7 @@ fn run_with(
         .map(|files| Progress::new(pid, files, spec.stall_after));
     // Three samples at least within the stall limit.
     let sample_every = STALL_SAMPLE.min(spec.stall_after / 3);
-    let watchdog = std::thread::spawn(move || {
+    let watchdog = slean_base::thread::spawn(move || {
         let started = Instant::now();
         let mut sampled = Instant::now();
         loop {
@@ -1118,6 +1118,42 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
+    /// spec 040 FR62: every place that a process's threads stand at is told, once, whatever the number of threads that wait at
+    /// another: the first 80 lines that `eu-stack` said of a stuck `lake build` were threads that wait for work (Dec 23).
+    #[test]
+    fn every_place_a_thread_stands_at_is_told() {
+        let thread = |n: usize, at: &[&str]| {
+            let frames = at.iter().enumerate();
+            let frames = frames.map(|(i, f)| format!("#{i:<2} 0x{:016x} {f}\n", 4096 * n + i));
+            format!("TID {n}:\n{}", frames.collect::<String>())
+        };
+        let waits = ["syscall", "park_idle", "worker_main", "start_thread"];
+        let mut said = "PID 1 - process\n".to_string();
+        said += &thread(1, &["join", "main"]);
+        for n in 2..90 {
+            said += &thread(n, &waits);
+        }
+        said += &thread(90, &["the_one_that_matters", "start_thread"]);
+        let deep: Vec<String> = (0..500).map(|i| format!("deep_{i}")).collect();
+        said += &thread(91, &deep.iter().map(String::as_str).collect::<Vec<_>>());
+        let told = super::threads_told_once(&said);
+        assert!(told.starts_with("PID 1 - process\nTID 1:\n"), "{told}");
+        assert!(told.contains("the_one_that_matters"), "{told}");
+        assert!(
+            told.contains("TID 2: and 87 more thread(s) at the same place\n"),
+            "{told}"
+        );
+        assert_eq!(told.matches("park_idle").count(), 1, "{told}");
+        assert!(
+            told.contains(" deep_0\n") && told.contains(" deep_499\n"),
+            "{told}"
+        );
+        assert!(
+            told.contains("… [420 frames]") && told.lines().count() < 110,
+            "{told}"
+        );
+    }
+
     /// spec 040 FR62: reading a killed program's stacks waits for no symbol server.
     #[cfg(target_os = "linux")]
     #[test]
@@ -1377,8 +1413,8 @@ fn eu_stack(pid: i32) -> Command {
 }
 
 /// spec 040 FR62: the stacks of the processes of group `pgid` (`eu-stack -p`, at most four
-/// processes, shells last, 80 lines each; empty without eu-stack or off Linux), so that a hang
-/// names its spinning frame (runtime, Dec 15: a rare 99%-CPU hang of a test could not be
+/// processes, shells last, every thread of each, those that stand at the same place once; empty without eu-stack or off
+/// Linux), so that a hang names its spinning frame (runtime, Dec 15: a rare 99%-CPU hang of a test could not be
 /// reproduced afterwards).
 pub fn group_stacks(pgid: i32) -> String {
     if !cfg!(target_os = "linux") {
@@ -1417,9 +1453,59 @@ pub fn group_stacks(pgid: i32) -> String {
         let Ok(o) = child.wait_with_output() else {
             continue;
         };
-        let text = String::from_utf8_lossy(&o.stdout);
-        out.push_str(&text.lines().take(80).collect::<Vec<_>>().join("\n"));
-        out.push('\n');
+        out.push_str(&threads_told_once(&String::from_utf8_lossy(&o.stdout)));
     }
     out
 }
+
+/// What `eu-stack` said of a process, each stack once, with how many more threads have it: a build has a hundred
+/// that wait for work, and the one that matters stands behind them. (Its first 80 lines were taken until Dec 23: of a
+/// `lake build` that stood still they showed seven threads, all of them waiting for work.)
+fn threads_told_once(said: &str) -> String {
+    let mut told: Vec<(String, Vec<&str>, usize)> = Vec::new();
+    let mut head = String::new();
+    for l in said.lines() {
+        if l.starts_with("TID ") {
+            told.push((l.to_string(), Vec::new(), 0));
+        } else {
+            match told.last_mut() {
+                // (deep in an elaborator a stack has thousands of frames, which say little beside its two ends)
+                Some((_, frames, _)) => frames.push(l),
+                None => head += &format!("{l}\n"),
+            }
+        }
+    }
+    // (the same places: a frame without its address)
+    let places = |frames: &[&str]| -> Vec<String> {
+        let place = |f: &&str| f.split_whitespace().skip(2).collect::<Vec<_>>().join(" ");
+        frames.iter().map(place).collect()
+    };
+    let mut once: Vec<(String, Vec<&str>, usize)> = Vec::new();
+    for (thread, frames, _) in told {
+        let at = places(&frames);
+        match once.iter_mut().find(|(_, f, _)| places(f) == at) {
+            Some((_, _, more)) => *more += 1,
+            None => once.push((thread, frames, 0)),
+        }
+    }
+    let mut out = head;
+    for (thread, frames, more) in once {
+        out += &thread;
+        if more > 0 {
+            out += &format!(" and {more} more thread(s) at the same place");
+        }
+        out.push('\n');
+        let ends = MOST_FRAMES / 2;
+        for (i, f) in frames.iter().enumerate() {
+            if i < ends || i + ends >= frames.len() {
+                out += &format!("{f}\n");
+            } else if i == ends {
+                out += &format!("… [{} frames]\n", frames.len() - MOST_FRAMES);
+            }
+        }
+    }
+    out
+}
+
+/// How many frames of a stack are told: as many from each end.
+const MOST_FRAMES: usize = 80;

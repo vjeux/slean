@@ -167,6 +167,38 @@ pub fn content_id_of<'a>(
     *hasher.finalize().as_bytes()
 }
 
+/// For tests and checks alone (the feature `testing`): the bytes of a raw pack that was changed on purpose, with its ids made right again, each section's in the directory
+/// and then the content id, so that what reads a pack is asked and not only the door (spec 017 FR74). A pack whose header or directory
+/// doesn't read any more is left as it is: it's refused at the door either way.
+#[cfg(feature = "testing")]
+pub fn sealed_again(bytes: Vec<u8>) -> Vec<u8> {
+    use crate::format::{DIR_ENTRY_LEN, HEADER_LEN};
+    let Ok(pack) = crate::raw::Pack::of_bytes(bytes.clone()) else {
+        return bytes;
+    };
+    let mut b = bytes;
+    let hashes: Vec<[u8; 32]> = pack
+        .sections
+        .iter()
+        .map(|s| slean_base::hash::digest(&b[s.range.clone()]))
+        .collect();
+    for (i, h) in hashes.iter().enumerate() {
+        // (a directory entry's id is its section's digest's first 16 bytes, at its byte 40)
+        let at = HEADER_LEN + i * DIR_ENTRY_LEN + 40;
+        b[at..at + 16].copy_from_slice(&h[..16]);
+    }
+    let mut toolchain = [0u8; 32];
+    toolchain.copy_from_slice(&b[16..48]);
+    let sections = pack.sections.iter().zip(&hashes);
+    let id = content_id_of(
+        b[12],
+        &toolchain,
+        sections.map(|(s, h)| (s.kind, s.level, s.rows, s.logical, h)),
+    );
+    b[48..80].copy_from_slice(&id);
+    b
+}
+
 /// The digest of each section, on a thread each (the process's kept ones, spec 044 FR28).
 pub fn section_hashes<'a>(sections: impl IntoIterator<Item = &'a [u8]>) -> Vec<[u8; 32]> {
     let sections: Vec<&[u8]> = sections.into_iter().collect();

@@ -921,16 +921,7 @@ pub(crate) fn with_inc_rec_depth<T>(
     m: &mut TermM<'_>,
     x: impl FnOnce(&mut TermM<'_>) -> TermResult<T>,
 ) -> TermResult<T> {
-    use lean_types::lean::core_m::{ColdApi as _, ContextApi as CoreContextApi};
-    let core = m.inner().inner().ctx().clone();
-    let curr = core.curr_rec_depth().clone();
-    // a maximum of `0` is no limit (Lean/Exception.lean's `withIncRecDepth`)
-    if !core.to_cold().max_rec_depth().is_zero() && &curr == core.to_cold().max_rec_depth() {
-        let r = core.r#ref().clone();
-        return Err(crate::core::rt::core_m::max_rec_depth_error(r));
-    }
-    let next = curr.add(&lean_obj::Nat::from_u64(1));
-    let core = CoreContextApi::with_curr_rec_depth(core, next);
+    let core = crate::core::rt::core_m::one_deeper(m.inner().inner().ctx())?;
     with_core_ctx(m, &core, x)
 }
 

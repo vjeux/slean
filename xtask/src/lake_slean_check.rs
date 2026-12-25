@@ -209,14 +209,11 @@ fn run_in(dir: &Path, exe: &Path, args: &[&str], env: &[(&str, &str)]) -> Result
         exe
     };
     let env: Vec<(&str, &str)> = env.iter().copied().filter(|&kv| kv != REFERENCE).collect();
-    let o = Command::new(exe)
+    let o = users_command(exe)
         .args(args)
         .current_dir(dir)
         // No CDN (spec 035 FR16: on by default): these checks build everything themselves.
         .env("SLEAN_CDN", "0")
-        .env_remove("SLEAN_PROOF_CACHE")
-        .env_remove("SLEAN_PACK")
-        .env_remove("SLEAN_OFF")
         .envs(env.iter().copied())
         .output()
         .map_err(|e| format!("{}: {e}", exe.display()))?;
@@ -8391,7 +8388,10 @@ pub fn run(args: &Args) -> Result<(), String> {
     let asked = asked.filter(|(_, (k, _))| only.is_none_or(|o| o == *k));
     let (timed, beside): (Vec<_>, Vec<_>) = asked.partition(|(_, (k, _))| TIMED.contains(k));
     // (Each step's Lake has threads for every processor, and few of them have much to do.)
-    let at_once = (std::thread::available_parallelism().map_or(16, |n| n.get()) / 16).clamp(1, 12);
+    let most = (slean_oracle::machine::cpus() / 16).clamp(1, 12);
+    // (measured: 95 of the 100 hold under 5.5 GiB, and few of them most of that at once. One that builds many workspaces side by side takes
+    // room for these itself.)
+    let at_once = slean_oracle::room::at_once(2 * slean_oracle::room::GIB, most);
     let found = crate::util::par_map(&beside, at_once, one);
     let mut failures = Vec::new();
     for (step, wrong) in beside.iter().zip(found) {
@@ -8601,10 +8601,9 @@ impl OpenRepl {
     /// The `repl` beside `lake`, reading the modules of the workspace `ws`, with `env`.
     pub(crate) fn start(lake: &Path, ws: &Path, env: &[(&str, &str)]) -> Result<OpenRepl, String> {
         let repl = lake.with_file_name("repl");
-        let mut child = Command::new(&repl)
+        let mut child = users_command(&repl)
             .current_dir(ws)
             .env("LEAN_PATH", ws.join(".lake/build/lib/lean"))
-            .env_remove("SLEAN_PACK")
             .envs(env.iter().copied())
             .stdin(std::process::Stdio::piped())
             .stdout(std::process::Stdio::piped())
@@ -8999,14 +8998,10 @@ fn a_dot_in_a_module_name(
     write(&ws.join("Main.lean"), main)?;
     let mut wrong = Vec::new();
     let mut run = |args: &[&str], env: (&str, &str), wants: &str| -> Result<(), String> {
-        let mut r = run_in(ws, lake, args, &[env])?;
-        // (stock Lean's `leanchecker` crashes now and then on modules of which one imports the other,
-        // leanprover/lean4#17082: it is asked again)
-        for _ in 0..5 {
-            if env == REFERENCE && args.contains(&"leanchecker") && r.code == 128 + 11 {
-                r = run_in(ws, lake, args, &[env])?;
-            }
-        }
+        let stocks_checker = env == REFERENCE && args.contains(&"leanchecker");
+        let died = |r: &Outcome| stocks_checker && r.code == 128 + 11;
+        let ask = || run_in(ws, lake, args, &[env]);
+        let (r, _) = slean_test_env::again_after_a_crash(6, ask, died)?;
         if r.code != 0 || !r.out.trim_end().ends_with(wants) {
             let what = args.join(" ");
             wrong.push(format!(
@@ -9204,7 +9199,7 @@ def main : IO Unit :=
             )
         }))
     };
-    let found: Vec<Result<Option<String>, String>> = std::thread::scope(|s| {
+    let found: Vec<Result<Option<String>, String>> = slean_base::sync::scope(|s| {
         let runs: Vec<_> = (0..programs.len())
             .map(|k| s.spawn(move || one(k)))
             .collect();
@@ -10928,7 +10923,7 @@ fn entries_of_their_builds(
     let _ = std::fs::remove_dir_all(&both);
     let cache = both.join("cache").to_string_lossy().into_owned();
     let (build, cache, both) = (&build, cache.as_str(), &both);
-    std::thread::scope(|s| {
+    slean_base::sync::scope(|s| {
         let sides = [
             ("stock Lake", "stock", REFERENCE),
             ("slean", "slean", sysroot),
@@ -11562,7 +11557,7 @@ fn mock_reservoir(routes: Vec<(String, String)>) -> Result<String, String> {
     use std::io::{Read, Write};
     let l = std::net::TcpListener::bind("127.0.0.1:0").map_err(|e| e.to_string())?;
     let port = l.local_addr().map_err(|e| e.to_string())?.port();
-    std::thread::spawn(move || {
+    slean_base::thread::spawn(move || {
         for stream in l.incoming() {
             let Ok(mut s) = stream else { continue };
             let mut req = Vec::new();
@@ -11595,7 +11590,7 @@ fn mock_files(routes: Vec<(String, Vec<u8>)>) -> Result<String, String> {
     use std::io::{Read, Write};
     let l = std::net::TcpListener::bind("127.0.0.1:0").map_err(|e| e.to_string())?;
     let port = l.local_addr().map_err(|e| e.to_string())?.port();
-    std::thread::spawn(move || {
+    slean_base::thread::spawn(move || {
         for stream in l.incoming() {
             let Ok(mut s) = stream else { continue };
             let mut req = Vec::new();

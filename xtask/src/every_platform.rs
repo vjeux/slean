@@ -126,8 +126,9 @@ struct Ran<'a> {
 }
 
 impl Ran<'_> {
-    /// Runs xtask with `args` as `name`, its output into a log of that name; the log's end where it goes wrong.
-    fn command(&self, name: &str, args: &[String]) -> Result<(), String> {
+    /// Runs xtask with `args` as `name`, its output into a log of that name; the log's end where it goes wrong. It may hold as many GiB of what
+    /// this command has taken as `gives` says, or takes its own.
+    fn command(&self, name: &str, args: &[String], gives: Option<u64>) -> Result<(), String> {
         let logs = self.root.join(OUT).join("logs");
         let log = logs.join(format!("{name}.log"));
         let why = |e: std::io::Error| format!("{}: {e}", log.display());
@@ -137,6 +138,9 @@ impl Ran<'_> {
         let this = std::env::current_exe().map_err(|e| format!("current executable: {e}"))?;
         let mut xtask = Command::new(this);
         xtask.args(args).current_dir(self.root);
+        if let Some(gib) = gives {
+            slean_oracle::room::give(&mut xtask, gib);
+        }
         crate::release::names_no_path_here(&mut xtask, self.root);
         let status = xtask
             .stderr(file.try_clone().map_err(why)?)
@@ -206,7 +210,7 @@ pub fn run(args: &Args) -> Result<(), String> {
             crate::kit::wine(&root)?;
         }
     }
-    let processors = std::thread::available_parallelism().map_or(1, usize::from);
+    let processors = slean_oracle::machine::cpus();
     let counts = Path::new(OUT).join("darwin_aarch64/counts");
     let how = How {
         tag,
@@ -223,22 +227,26 @@ pub fn run(args: &Args) -> Result<(), String> {
     let ordinary = root.join(ORDINARY);
     if !is_ordinary(&ordinary, &util::source_key(&root)?) {
         let made = words("slean --library-from-source --every-platform".into());
-        ran.command("ordinary", &made)?;
+        ran.command("ordinary", &made, None)?;
         crate::corpus::prepare::remove(&ordinary)?;
         crate::corpus::prepare::cow_copy(&root.join("target/slean-toolchain"), &ordinary)?;
     }
+    // (measured: five side by side take up to 95 GB, and 28 minutes on 174 processors)
+    let room = slean_oracle::room::take(19 * slean_oracle::room::GIB, 5);
+    let beside = processors >= 96 && room.at_once == 5;
+    // (one after the other, each takes its own. Beside the others each may have its two links at once: the five don't come to theirs together)
+    let _room = beside.then_some(room);
+    let gives = beside.then_some(48);
     let make = |platform: Platform| {
         for (what, its) in commands(platform, &how) {
-            ran.command(&format!("{}-{what}", platform.informal()), &its)?;
+            ran.command(&format!("{}-{what}", platform.informal()), &its, gives)?;
         }
         Ok(())
     };
-    // (measured: five side by side take up to 95 GB, and 28 minutes on 174 processors)
-    let beside = processors >= 96 && slean_base::mem::available() >= 160 << 30;
     let made: Vec<Result<(), String>> = if beside {
-        std::thread::scope(|s| {
+        slean_base::sync::scope(|s| {
             let all: Vec<_> = platforms.iter().map(|p| s.spawn(|| make(*p))).collect();
-            let ended = |t: std::thread::ScopedJoinHandle<_>| {
+            let ended = |t: slean_base::thread::ScopedJoinHandle<_>| {
                 t.join().unwrap_or(Err("a thread of it panicked".into()))
             };
             all.into_iter().map(ended).collect()

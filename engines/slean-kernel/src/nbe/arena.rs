@@ -17,13 +17,13 @@ use super::value::{EnvNode, Memo, Node};
 /// (a plain field read; a method call in its place cost 0.4% of a check's instructions, from the
 /// inlining it changed), but only this module can make one, as nothing outside it can make a
 /// `Sealed`.
-#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, PartialOrd, Ord)]
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub(crate) struct Sealed(());
 
 const SEALED: Sealed = Sealed(());
 
 /// A value id (an index into the worker's value arena).
-#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, PartialOrd, Ord)]
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub(crate) struct V(pub(crate) u32, Sealed);
 
 impl Default for V {

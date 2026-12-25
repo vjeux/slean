@@ -3,8 +3,9 @@
 //! slean-lake, the one Lake).
 
 use crate::util::{Args, repo_root};
+use slean_oracle::toolchain::users_command;
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
+use std::process::Stdio;
 
 pub const USAGE: &str = "  lake-custom-check [--slean BIN] [--reference LAKE]
       Checks slean's `lake build` against Lean's (--reference, default $LEAN_SYSROOT/bin/lake)
@@ -108,12 +109,9 @@ pub(crate) fn generate_custom(dir: &Path) -> Result<(), String> {
 
 /// Runs `lake <args>` (`lake` at `exe`) in `dir`: its outcome.
 fn run_lake(exe: &Path, dir: &Path, args: &[&str]) -> Result<Outcome, String> {
-    let o = Command::new(exe)
+    let o = users_command(exe)
         .args(args)
         .current_dir(dir)
-        .env_remove("SLEAN_OFF")
-        // Each `lake` with its own toolchain (`LEAN_SYSROOT` would point both at one `lean`).
-        .env_remove("LEAN_SYSROOT")
         .stdin(Stdio::null())
         .output()
         .map_err(|e| format!("{}: {e}", exe.display()))?;

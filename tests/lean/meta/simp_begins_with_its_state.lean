@@ -18,15 +18,12 @@ def run (s : Simp.State) (e : Expr) (cfg : Simp.Config := {}) : MetaM (Simp.Resu
 
 def size (s : Simp.State) : Nat := s.cache.fold (fun n _ _ => n + 1) 0
 
-/-- `hide`: a variable whose name is a number. `under`: there's a binder, whose entries slean doesn't keep: no other call has
-its variable. -/
-def say (what : String) (s : Simp.State) (e : Expr) (cfg : Simp.Config := {}) (hide? : Option Expr := none) (under := false) :
-    MetaM Simp.State := do
+/-- `hide`: a variable whose name is a number. -/
+def say (what : String) (s : Simp.State) (e : Expr) (cfg : Simp.Config := {}) (hide? : Option Expr := none) : MetaM Simp.State := do
   try
     let (r, s') ← run s e cfg
     let shown := if let some x := hide? then r.expr.replaceFVar x (mkConst `it) else r.expr
-    let kept := if under then m!"" else m!" {size s'} in the cache,"
-    logInfo m!"{what}: {e} ⇒ {shown}{if r.proof?.isSome then ", with a proof" else ""};{kept} {s'.numSteps} steps"
+    logInfo m!"{what}: {e} ⇒ {shown}{if r.proof?.isSome then ", with a proof" else ""}; {size s'} in the cache, {s'.numSteps} steps"
     return s'
   catch ex =>
     logInfo m!"{what}: {if hide?.isSome then m!"an exception" else ex.toMessageData}"
@@ -55,8 +52,8 @@ run_meta do
     -- the names of bound variables don't count, a bound variable's term isn't there
     let lam (n : Name) (b : Expr) := mkLambda n .default nat b
     discard <| say "another binder's name" (own (lam `a (add (.bvar 0) zero)) (lam `b (.bvar 0))) (lam `c (add (.bvar 0) zero))
-    discard <| say "under a binder" wrong (lam `a (add (add x zero) (.bvar 0))) (under := true)
-    discard <| say "a variable of its own" wrong (lam `x (add (.bvar 0) zero)) (under := true)
+    discard <| say "under a binder" wrong (lam `a (add (add x zero) (.bvar 0)))
+    discard <| say "a variable of its own" wrong (lam `x (add (.bvar 0) zero))
     -- an entry of a hypothesis that's gone
     let gone ← withLocalDeclD `z nat fun z => return own (add z zero) x
     discard <| say "a variable that's gone" gone (add y zero)
@@ -88,8 +85,7 @@ run_meta do
       s := s'
     logInfo m!"{size s} in the cache, {s.numSteps} steps"
 
-/-- `e` by `simp` or by `dsimp` from the state `s`, where `act` runs before each term is visited. (How many entries there are
-isn't said: slean gives those of the running call to Lean's code only at its end.) -/
+/-- `e` by `simp` or by `dsimp` from the state `s`, where `act` runs before each term is visited. -/
 def runWith (act : Expr → SimpM Unit) (e : Expr) (s : Simp.State := {}) (dsimp := false) : MetaM Unit := do
   let mut thms : SimpTheorems := {}
   thms ← thms.addConst ``Nat.add_zero
@@ -98,10 +94,10 @@ def runWith (act : Expr → SimpM Unit) (e : Expr) (s : Simp.State := {}) (dsimp
   let m := { m with pre := fun e => do act e; m.pre e, dpre := fun e => do act e; m.dpre e }
   if dsimp then
     let (r, s) ← Simp.dsimpMainCore e ctx s m
-    logInfo m!"{e} ⇒ {r}; {s.dsimpCache.contains ⟨e⟩}"
+    logInfo m!"{e} ⇒ {r}; {s.dsimpCache.contains ⟨e⟩}, {s.dsimpCache.size} in the cache"
   else
     let (r, s) ← Simp.mainCore e ctx s m
-    logInfo m!"{e} ⇒ {r.expr}; {s.cache.contains e}"
+    logInfo m!"{e} ⇒ {r.expr}; {s.cache.contains e}, {size s} in the cache"
 
 -- what a simproc files in the state itself is found from there on
 run_meta do
