@@ -157,6 +157,58 @@ pub fn stock_toolchain() -> Result<PathBuf, String> {
     found.clone()
 }
 
+/// What ties the proof in `proofs/<name>` to the code that it's about (spec 006 FR19): stock Lean builds it from its sources, and its
+/// program `tie` does again what the code did, which `trace` tells. Gives the axioms that each of its theorems rests on, a line each, as
+/// Lean prints them, and what `tie` says, which has to end well.
+pub fn tied(name: &str, trace: &str) -> (Vec<String>, String) {
+    let lean = stock_toolchain().expect("stock Lean's toolchain");
+    let dir = std::env::temp_dir().join(format!("slean-{name}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    copy_sources(&root().join("proofs").join(name), &dir).expect("the proof's sources");
+    std::fs::write(dir.join("trace"), trace).expect("the trace");
+    let run = |program: &Path, args: &[&str]| {
+        let mut path = vec![lean.join("bin")];
+        path.extend(
+            std::env::var_os("PATH")
+                .iter()
+                .flat_map(std::env::split_paths),
+        );
+        let path = std::env::join_paths(path).expect("a path");
+        let mut cmd = Command::new(program);
+        cmd.args(args).current_dir(&dir).env("PATH", path);
+        let out = cmd.env_remove("LEAN_PATH").output().expect("run");
+        let said = [out.stdout, out.stderr].map(|o| String::from_utf8_lossy(&o).into_owned());
+        let said = said.concat();
+        assert!(out.status.success(), "{}: {said}", program.display());
+        said
+    };
+    let built = run(&lean.join("bin/lake"), &["build"]);
+    let theorems = built
+        .lines()
+        .filter(|l| l.contains("' depends on axioms: "));
+    let theorems = theorems.map(str::to_owned).collect();
+    let said = run(&dir.join(".lake/build/bin/tie"), &["trace"]);
+    let _ = std::fs::remove_dir_all(&dir);
+    (theorems, said)
+}
+
+/// The files of `from` in the new directory `to`, without what a build left there (`.lake`).
+fn copy_sources(from: &Path, to: &Path) -> std::io::Result<()> {
+    std::fs::create_dir_all(to)?;
+    for f in std::fs::read_dir(from)? {
+        let (name, f) = f.map(|f| (f.file_name(), f.path()))?;
+        if f.is_file() {
+            std::fs::copy(&f, to.join(&name))?;
+        } else if name != ".lake" {
+            copy_sources(&f, &to.join(&name))?;
+        }
+    }
+    Ok(())
+}
+
+/// Stock Lean's three axioms, as it lists those of a theorem that rests on them all.
+pub const STANDARD_AXIOMS: &str = ": [propext, Classical.choice, Quot.sound]";
+
 /// An error where the toolchain at `dir` is not stock Lean's of the version slean targets: what another one
 /// says is no reference, and a check that takes it for one compares with it and says nothing of it.
 pub fn is_stock(dir: &Path) -> Result<(), String> {
