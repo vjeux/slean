@@ -289,7 +289,8 @@ pub fn wall_time_inst_hsub_duration_1_lam_0(x: &Obj, y: &Obj) -> Obj {
 /// y.toTimestamp` (Zoned/DateTime.lean).
 #[lean_obj::lean_export("Std.Time.DateTime.instHSubDuration._lam_0", boxed)]
 pub fn date_time_inst_hsub_duration_lam_0(x: &Obj, y: &Obj) -> Obj {
-    duration_sub(&field(x, 0), &field(y, 0))
+    // (field 0 is the date, a thunk)
+    duration_sub(&field(x, 1), &field(y, 1))
 }
 
 /// `instance : HSub PlainDate PlainDate Duration`'s `hSub x y := x.toWallTime - y.toWallTime`
