@@ -841,12 +841,8 @@ def main : IO Unit := do
         let of = |lean: &Path, args: &[&str]| ran(lean, &own, &own.join(case), "leanchecker", args);
         let (code, out) = of(lean, &["G"])?;
         let (fresh, fresh_out) = of(lean, &["--fresh", "G"])?;
-        // (a name of one of its imports: v4.37.0's import, and `--fresh` with it, takes the import's constant and looks at
-        // no other, in stock Lean too)
-        let not_taken = case == "altered-quotient";
-        for (code, out, not_taken) in [(code, &out, false), (fresh, &fresh_out, not_taken)] {
-            let refused = code != 0 && out.contains(names);
-            if refused == not_taken || not_taken && code != 0 {
+        for (code, out) in [(code, &out), (fresh, &fresh_out)] {
+            if code == 0 || !out.contains(names) {
                 return Err(format!(
                     "{case}: leanchecker G, or --fresh G: {code}\n{out}"
                 ));
@@ -864,8 +860,10 @@ def main : IO Unit := do
     }
     std::fs::write(own.join("User.lean"), "import G\n#check @Quot\n").map_err(|e| e.to_string())?;
     let altered = own.join("altered-quotient");
+    // (stock Lean v4.37.0 takes the two for compared when G was compiled, and finds its import's: spec 017 FR20)
     let (code, out) = ran(lean, &own, &altered, "lean", &["User.lean"])?;
-    if code != 0 || !out.contains("(α → α → Prop) → Sort") {
+    if code == 0 || !out.contains("import G failed, environment already contains 'Quot' from Init")
+    {
         return Err(format!("import G with a `Quot` of its own: {code}\n{out}"));
     }
     println!(
