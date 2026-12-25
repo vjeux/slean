@@ -268,8 +268,11 @@ slean-rt-core	session	THREAD_TRACKING	thread-local	apart	set around slean's own 
 slean-rt-core	stack_overflow	STACK	thread-local	undone	a second stack's own, put back by `second_stack::evaluate`
 slean-rt-core	stop	HERE	thread-local	refused	what the thread holds or lends: compared with where the evaluation began
 slean-rt-core	stop	MAIN	thread-local	thread	a count, a statistic, or what holds for the whole thread
+slean-rt-core	task	AT_THE_END	thread-local	thread	its worker's task runs whenever an evaluation is under way, and that's what it says then, before and after
 slean-rt-core	task	BIND_CONT	thread-local	noted	put back
 slean-rt-core	task	CURRENT_TASK	thread-local	noted	put back
+slean-rt-core	task	KEPT	thread-local	thread	empty whenever an evaluation is under way: a worker keeps tasks only after its own has ended
+slean-rt-core	task	TAKEN	thread-local	thread	the task that the worker runs, set and cleared by its loop, which is outside of every evaluation
 slean-rt-core	task	WORKER	thread-local	thread	the thread's place among the task manager's workers, set once
 slean-rt-core	task::one_at_a_time	thread_local!	thread-local	apart	the task manager's own work: no Lean code runs under a lock (spec 010 FR86)
 slean-rt-core	task_reads	BY_PORTS	thread-local	noted	put back

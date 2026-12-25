@@ -2678,13 +2678,16 @@ slean-rt-core	startup	INITIALIZED	atomic	immutable	set once when the runtime is 
 slean-rt-core	startup	INIT_TIME	once	immutable	how long the process's initialization took, set once
 slean-rt-core	startup	SHIM	once	immutable	the shim that the program has within it (spec 035 FR10), registered as the program starts
 slean-rt-core	startup	SET_UP	atomic	immutable	set once when init_runtime succeeded, before any session
+slean-rt-core	task	AT_THE_END	thread-local	thread	whether the task that this standard worker took off the queue has ended and it hands on what waited for that one, set by its loop and by what hands on: the runtime's machinery (spec 010 FR96)
 slean-rt-core	task	BIND_CONT	thread-local	thread	the continuation a Task.bind closure running on this thread left for its unfinished nested task, taken by run_task under the manager's lock when the closure returns (spec 010 FR54)
 slean-rt-core	task	COLLECT_EPOCH	atomic	process	the task manager's collection epoch, below sessions
 slean-rt-core	task	CURRENT_TASK	thread-local	thread	the task running on this thread, set and cleared around its run: the runtime's machinery
 slean-rt-core	task::one_at_a_time	thread_local!	thread-local	thread	whether this thread holds one of the task manager's locks, asked in debug builds (spec 010 FR86): the runtime's machinery
 slean-rt-core	task	IDLE_HOOKS	once	immutable	idle hooks, each registered once
 slean-rt-core	task	IDLE_HOOKS_ADDED	lock	process	serializes the idle hooks' registrations
+slean-rt-core	task	KEPT	thread-local	thread	the tasks that this standard worker hands on at the end of its own, each with its session, until it queues them right after: the runtime's machinery (spec 010 FR96)
 slean-rt-core	task	LOCKS	static	process	the tasks' locks, each for some of all tasks by their addresses, with the threads that wait for one of those (spec 010 FR86): the runtime's machinery
+slean-rt-core	task	TAKEN	thread-local	thread	the task that this standard worker took off the queue, set and cleared around its run and only compared with another: the runtime's machinery (spec 010 FR96)
 slean-rt-core	task	TASK_MANAGER	atomic	process	the task manager, the process's (a session keeps it as it is)
 slean-rt-core	task	WORKER	thread-local	thread	the place of this thread among the task manager's standard workers, set once when it starts: the runtime's machinery (spec 010 FR77)
 slean-rt-core	open_files	COUNT	atomic	process	how many descriptors sessions have open (spec 044 FR46), the process's machinery

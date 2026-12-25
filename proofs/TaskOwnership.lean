@@ -34,7 +34,7 @@ A reference count is 0 exactly when nobody holds a reference: that's taken as gi
 | `add_dep`, where `t1` has no value; where it has one | `link`; `linkLate` |
 | the same from `run_task`, with the rest of a `bind` | `linkNested`; `linkNestedLate` |
 | `hand_on`: alive; dead; abandoned | `handOn`; `handOnDead`; `handOnAbandoned` |
-| `start`, `take`, `leave_over`, `run_beside_the_loop` | none: the task is `ready` |
+| `start`, which may keep it for the end of the worker's own task (`KEPT`, FR96), `take`, `leave_over`, `run_beside_the_loop` | none: the task is `ready` |
 | `run_task`: takes the closure; finds it dead; `free_dead` after its lock is given back | `run`; `runDead`; `freeRan` |
 | `take_value` (`task_map_fn`, `task_bind_fn1`, `task_bind_fn2`) | `consume` |
 | `run_task`: what `m_keep_alive` held | `letGo` |
@@ -67,7 +67,7 @@ inductive Place where
   | creating (p : Id)
   /-- Some thread is about to `hand_on` it: new, or out of the list of a task that ended. -/
   | hand
-  /-- It is in a queue, or a thread is about to `run_task` it. -/
+  /-- It is in a queue, a worker keeps it to queue it at once (`KEPT`), or a thread is about to `run_task` it. -/
   | ready
   /-- Its closure runs. -/
   | runs
