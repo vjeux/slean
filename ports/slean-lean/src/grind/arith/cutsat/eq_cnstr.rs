@@ -20,7 +20,7 @@ use super::util::{
 use super::var::{mk_var, to_poly};
 use crate::core::rt::message::{indent_expr, of_text};
 use crate::grind::handles::{
-    Res, config, meta, panic_m, sym, throw_error, trace, with_inc_rec_depth,
+    Res, config, meta, panic_goal, sym, throw_error, trace, with_inc_rec_depth,
 };
 use crate::m;
 use crate::meta::inst_testers;
@@ -546,7 +546,8 @@ fn propagate_nonlinear_mul(g: &mut GoalM<'_>, x: &Nat) -> Res<bool> {
         return Ok(false);
     }
     let Some(a) = a else {
-        return panic_m(
+        return panic_goal(
+            g,
             "PANIC at _private.Lean.Meta.Tactic.Grind.Arith.Cutsat.EqCnstr.0.Lean.Meta.Grind.Arith.Cutsat.propagateNonlinearMul Lean.Meta.Tactic.Grind.Arith.Cutsat.EqCnstr:205:23: unreachable code has been reached",
         );
     };
@@ -755,7 +756,8 @@ fn update_elim_eqs(g: &mut GoalM<'_>, a: &Int, x: &Nat, c: &EqCnstr, y: &Nat) ->
         return Ok(());
     }
     if x == y {
-        return panic_m(
+        return panic_goal(
+            g,
             "PANIC at _private.Lean.Meta.Tactic.Grind.Arith.Cutsat.EqCnstr.0.Lean.Meta.Grind.Arith.Cutsat.updateElimEqs Lean.Meta.Tactic.Grind.Arith.Cutsat.EqCnstr:298:2: assertion violation: x != y\n  ",
         );
     }
@@ -1161,7 +1163,12 @@ fn is_forbidden_parent(parent: Option<&Expr>, k: Kind) -> bool {
         Kind::Add => false,
         Kind::Mul => decl_name == HMUL.get(),
         Kind::Num => decl_name == HMUL.get() || decl_name == HPOW.get(),
-        _ => unreachable!("isForbiddenParent"),
+        _ => {
+            crate::grind::handles::report_panic(
+                "PANIC at _private.Lean.Meta.Tactic.Grind.Arith.Cutsat.EqCnstr.0.Lean.Meta.Grind.Arith.Cutsat.isForbiddenParent Lean.Meta.Tactic.Grind.Arith.Cutsat.EqCnstr:515:9: unreachable code has been reached",
+            );
+            false
+        }
     }
 }
 

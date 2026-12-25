@@ -4,7 +4,7 @@
 //!
 //! Safe code over lean-types handles; entries from export!.
 
-use crate::grind::handles::{Res, core, meta, panic_m, sym};
+use crate::grind::handles::{Res, core, meta, panic_goal, sym};
 use crate::grind::meta_calls::infer_type;
 use crate::grind::meta_calls::{mk_eq, mk_expected_prop_hint};
 use lean_obj::Nat;
@@ -81,9 +81,10 @@ pub fn propagate_ctor_idx_up(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
         let ind_name = ind_info.to_constant_val().name().clone();
         let k = arity.to_small().unwrap_or(usize::MAX);
         if !is_app_of_arity(&a_type, &ind_name, k) {
-            panic_m::<()>(
+            return panic_goal(
+                g,
                 "PANIC at Lean.Meta.Grind.propagateCtorIdxUp Lean.Meta.Tactic.Grind.CtorIdx:37:6: assertion violation: aType.isAppOfArity indInfo.name (indInfo.numParams + indInfo.numIndices)\n      -- both types should be headed by the same type former\n      ",
-            )?;
+            );
         }
         if !is_app_of_arity(&b_type, &ind_name, k) {
             return Ok(());

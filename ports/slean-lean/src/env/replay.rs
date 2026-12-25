@@ -153,6 +153,9 @@ impl Replay<'_> {
             return Ok(());
         }
         let Some(ci) = self.lookup(name) else {
+            crate::core::rt::monad_env::report_panic(LString::new(
+                "PANIC at _private.Lean.Replay.0.Lean.Kernel.Environment.Replay.replayConstant Lean.Replay:76:50: unreachable code has been reached",
+            ));
             return Ok(());
         };
         self.replay_constants(used_constants(&ci))?;

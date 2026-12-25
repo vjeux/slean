@@ -1650,24 +1650,16 @@ fn one_fvar(args: &LArray<Arg>) -> Option<FVarId> {
     }
 }
 
-/// `assert! c` (the module's `panic!` message), then on.
-/// `assert! zero64.toUInt32 == zero32` at line `line` (column 2) of `Folder.<decl>`: on failure,
-/// Lean's panic report, then `FolderM`'s `Inhabited` default (`throw default`).
-fn assert_zero_usize(decl: &str, line: u64, zero64: u64, zero32: u32) -> Res<()> {
+/// `assert! zero64.toUInt32 == zero32; mkUSizeLit zero64` in `Folder.<of>`. (`FolderM` has a state: without the first it's `none`.)
+fn zero_usize(of: &str, line: u32, zero64: u64, zero32: u32) -> FOpt {
     if zero64 as u32 == zero32 {
-        return Ok(());
+        return fsome(mk_usize_lit(zero64));
     }
-    crate::core::rt::monad_env::panic_throw_default(
-        slean_init::system::init::util::mk_panic_message_with_decl(
-            &LString::new("Lean.Compiler.LCNF.Simp.ConstantFold"),
-            &LString::new(&format!(
-                "Lean.Compiler.LCNF.Simp.ConstantFold.Folder.{decl}"
-            )),
-            Nat::from_u64(line),
-            Nat::small(2),
-            &LString::new("assertion violation: zero64.toUInt32 == zero32\n  "),
-        ),
-    )
+    let module = "Lean.Compiler.LCNF.Simp.ConstantFold";
+    let what = "assertion violation: zero64.toUInt32 == zero32\n  ";
+    let report = format!("PANIC at {module}.Folder.{of} {module}:{line}:2: {what}");
+    crate::core::rt::monad_env::report_panic(LString::new(&report));
+    fnone()
 }
 
 fn boxed_u64(x: u64) -> Obj {
@@ -1884,8 +1876,7 @@ pub fn folder_left_annihilator_usize(
     if !(a == a64 && a as u32 == a32) {
         return fnone();
     }
-    assert_zero_usize("leftAnnihilatorUSize", 289, zero64, zero32)?;
-    fsome(mk_usize_lit(zero64))
+    zero_usize("leftAnnihilatorUSize", 289, zero64, zero32)
 }
 
 /// `Folder.rightAnnihilatorUSize a64 a32 zero64 zero32 args`.
@@ -1909,8 +1900,7 @@ pub fn folder_right_annihilator_usize(
     if !(a == a64 && a as u32 == a32) {
         return fnone();
     }
-    assert_zero_usize("rightAnnihilatorUSize", 297, zero64, zero32)?;
-    fsome(mk_usize_lit(zero64))
+    zero_usize("rightAnnihilatorUSize", 297, zero64, zero32)
 }
 
 /// `Folder.leftNeutral neutral op args`.

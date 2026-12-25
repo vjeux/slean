@@ -289,26 +289,14 @@ pub fn share_common_without_checks(s: &mut SymM<'_>, e: Expr, cache: Cache) -> R
     let ctx = unchecked_share_ctx(s);
     match run_share_common(s, |st| share_common_alpha(e, cache, &ctx, st)) {
         Ok(e) => Ok(e),
-        // `unreachable!`: no check fails when they are disabled.
-        Err(_) => crate::sym::sym_m::panic_unreachable(),
+        // No check fails when they are disabled. (`SymM`'s own default, an error, is declared after this function in Lean.)
+        Err(_) => {
+            lean_panic(
+                "PANIC at Lean.Meta.Sym.shareCommonWithoutChecks Lean.Meta.Sym.SymM:396:16: unreachable code has been reached",
+            );
+            Ok(crate::data::vocab::expr_consts::inst_inhabited_expr())
+        }
     }
-}
-
-/// `unreachable!` in `SymM`: Lean's panic message, then `default` (an error).
-fn panic_unreachable<T>() -> Res<T> {
-    let none = lean_types::init::prelude::Inhabited::mk(lean_obj::Obj::boxed(0));
-    let _ = slean_init::core_data::init::prelude::panic(
-        &none,
-        lean_obj::LString::new(
-            "PANIC at Lean.Meta.Sym.shareCommonWithoutChecks Lean.Meta.Sym.SymM:396:16: unreachable code has been reached",
-        ),
-    );
-    Err(
-        crate::lean_globals::lean::exception::INST_INHABITED_EXCEPTION
-            .get()
-            .default()
-            .clone(),
-    )
 }
 
 /// `repairAndShare e cache` (private): after a check violation, repairs `e` and hash-conses it

@@ -52,22 +52,12 @@ fn reduce_method(m: &mut SimpM<'_>, op_name: &str, e: &Expr) -> R<Step> {
         )?;
         if simp_thms.len() != 1 {
             // `assert! simpThms.size = 1`.
-            lean_types::externs::init::prelude::panic_core(
-                &lean_types::init::prelude::Inhabited::mk(
-                    lean_types::lean::meta::tactic::simp::types::Step::r#continue(
-                        lean_types::Option::none(),
-                    ),
-                ),
-                lean_obj::LString::new(
-                    "PANIC at _private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.MethodSpecs.0.reduceMethod Lean.Meta.Tactic.Simp.BuiltinSimprocs.MethodSpecs:28:4: assertion violation: simpThms.size = 1\n    ",
-                ),
-            );
+            return crate::core::rt::monad_env::panic_throw_default(LString::new(
+                "PANIC at _private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.MethodSpecs.0.reduceMethod Lean.Meta.Tactic.Simp.BuiltinSimprocs.MethodSpecs:28:4: assertion violation: simpThms.size = 1\n    ",
+            ));
         }
-        let Some(first) = simp_thms.first() else {
-            continue;
-        };
         // `tryTheorem?`, the native engine's step.
-        let r = crate::simp::rewrite::exports::try_theorem_q(m, e.clone(), first.clone())?;
+        let r = crate::simp::rewrite::exports::try_theorem_q(m, e.clone(), simp_thms[0].clone())?;
         if let Some(r) = r.get() {
             return Ok(Step::visit(r.clone()));
         }

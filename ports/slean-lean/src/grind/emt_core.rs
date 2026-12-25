@@ -120,13 +120,9 @@ pub(crate) fn check_coverage(
     let ty = crate::grind::meta_calls::infer_type(m, thm_proof.clone())?;
     m.forall_telescope_reducing_aux(ty, Some(n), false, false, |m, xs, _| {
         if n != xs.len() {
-            let none = lean_types::init::prelude::Inhabited::mk(lean_obj::Obj::boxed(0));
-            let _ = slean_init::core_data::init::prelude::panic(
-                &none,
-                lean_obj::LString::new(
-                    "PANIC at _private.Lean.Meta.Tactic.Grind.EMatchTheorem.0.Lean.Meta.Grind.checkCoverage Lean.Meta.Tactic.Grind.EMatchTheorem:761:4: assertion violation: numParams == xs.size\n    ",
-                ),
-            );
+            return crate::core::rt::monad_env::panic_throw_default(lean_obj::LString::new(
+                "PANIC at _private.Lean.Meta.Tactic.Grind.EMatchTheorem.0.Lean.Meta.Grind.checkCoverage Lean.Meta.Tactic.Grind.EMatchTheorem:761:4: assertion violation: numParams == xs.size\n    ",
+            ));
         }
         let pattern_vars: Vec<Name> = found
             .iter()

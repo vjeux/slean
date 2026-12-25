@@ -290,7 +290,12 @@ fn nonneg_thm(m: &mut lean_types::monad::MetaM<'_>, e: &Expr) -> Res<Expr> {
     let (head, args) = spine(&e);
     match app_of(&head, &args, NAT_CAST.get(), 3) {
         Some([_, _, a]) => Ok(Expr::app(konst(NONNEG_NAT_CAST.get()), a.clone())),
-        _ => unreachable!("mkNonnegThm?.go: isNonneg admitted the term"),
+        _ => crate::meta::imports::unreachable_core(
+            "_private.Lean.Meta.Tactic.Grind.Arith.Cutsat.Nat.0.Lean.Meta.Grind.Arith.Cutsat.mkNonnegThm?.go",
+            "Lean.Meta.Tactic.Grind.Arith.Cutsat.Nat",
+            150,
+            43,
+        ),
     }
 }
 
