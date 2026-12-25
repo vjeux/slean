@@ -337,24 +337,31 @@ pub fn run_linters(
                 // spec 023 FR8: when tracing is off and the command is not wrapped in
                 // `set_option ... in` (and no unknown `linter.*` set option is enabled), skip
                 // built-in linters whose option is `false` without state save/restore or closure
-                // dispatch.
-                let cmd_opts = options(m)?;
-                let can_fast_skip = !cmd_opts.has_trace()
-                    && !crate::elab::info_tree::batch::stx_is_set_option_in(&stx)
-                    && !crate::elab::info_tree::batch::has_unknown_true_linter_opt(&cmd_opts);
-                let main_mod = can_fast_skip.then(|| {
+                // dispatch. (Not in a state without scopes: there each linter's question for its options has
+                // Lean's report that there's none.)
+                let cmd_opts = m.with_state(|s| {
+                    let innermost = s.scopes().iter().next();
+                    innermost.map(|scope| scope.opts().clone())
+                });
+                let has_trace = cmd_opts.as_ref().is_some_and(|opts| opts.has_trace());
+                let skip_by = cmd_opts.filter(|opts| {
+                    !has_trace
+                        && !crate::elab::info_tree::batch::stx_is_set_option_in(&stx)
+                        && !crate::elab::info_tree::batch::has_unknown_true_linter_opt(opts)
+                });
+                let main_mod = skip_by.is_some().then(|| {
                     crate::env::environment::main_module(&m.with_state(|s| s.env().clone()))
                 });
                 for linter in linters.iter() {
                     let n = linter.name().clone();
-                    if let Some(ref mm) = main_mod
-                        && crate::elab::info_tree::batch::builtin_linter_enabled(&n, &cmd_opts, mm)
+                    if let (Some(opts), Some(mm)) = (&skip_by, &main_mod)
+                        && crate::elab::info_tree::batch::builtin_linter_enabled(&n, opts, mm)
                             == Some(false)
                     {
                         continue;
                     }
                     // built only when a trace option is set: the node reads it only then
-                    let tag = cmd_opts.has_trace().then(|| {
+                    let tag = has_trace.then(|| {
                         slean_init::core_data::init::data::to_string::name::name_to_string(
                             n.clone(),
                             true,
