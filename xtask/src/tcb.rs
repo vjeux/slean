@@ -741,6 +741,22 @@ fn rust_libraries(root: &Path) -> Result<PathBuf, String> {
     Ok(String::from_utf8_lossy(&out.stdout).trim().into())
 }
 
+/// Where the test that `line` of `output` says failed ended, and with which words: its thread, which has its name, says so. (A program that
+/// was right alone has no other record of it: the second run writes over the first one's output.)
+fn why_failed(output: &str, line: &str) -> Option<String> {
+    let name = line.strip_prefix("test ")?.split(' ').next()?;
+    let mut lines = output.lines();
+    let at = lines.find_map(|l| {
+        let (thread, at) = l.split_once(" panicked at ")?;
+        let is_its = thread.strip_prefix("thread '")?.split('\'').next() == Some(name);
+        is_its.then(|| at.trim_end_matches(':').to_string())
+    })?;
+    let is_of_it = |l: &&str| !l.is_empty() && !l.starts_with("note: ") && !l.starts_with("stack ");
+    let words: Vec<&str> = lines.take_while(is_of_it).take(3).collect();
+    let words = slean_oracle::slean::truncate(&words.join(" "), 300);
+    Some(format!("{at}: {words}"))
+}
+
 /// What a run of [`tests`] says (`output` with `--nocapture`, `succeeded` cargo's status): how many
 /// tests passed, which must be some but for the crates that have none (`none`). A test program that
 /// ends before its last test says nothing of the rest, whatever its status.
@@ -751,9 +767,14 @@ fn verdict(output: &str, succeeded: bool, none: bool) -> Result<u64, String> {
             .filter(|l| l.starts_with("test ") && l.ends_with("FAILED"))
             .collect();
         failed.sort_unstable();
+        let why = |line: &&str| match why_failed(output, line) {
+            Some(why) => format!("{line} ({why})"),
+            None => line.to_string(),
+        };
         return Err(if failed.is_empty() {
             "the tests did not build or run".into()
         } else {
+            let failed: Vec<String> = failed.iter().map(why).collect();
             format!("tests failed:\n  {}", failed.join("\n  "))
         });
     }
@@ -1150,6 +1171,15 @@ mod tests {
         )
         .unwrap_err();
         assert!(e.contains("test a ... FAILED"), "{e}");
+        // (where it ended, and why, of the test that failed and not of one that ends on purpose)
+        let said = "thread 'b' (7) panicked at x.rs:1:1:\non purpose\nnote: run with\n\
+                    thread 'a::c' (8) panicked at y.rs:2:3:\nassertion failed\n  left: 1\nnote: run with\n\
+                    test b ... ok\ntest a::c ... FAILED\n";
+        let e = verdict(said, false, false).unwrap_err();
+        assert!(
+            e.ends_with("test a::c ... FAILED (y.rs:2:3: assertion failed   left: 1)"),
+            "{e}"
+        );
         assert!(verdict("error: could not compile", false, false).is_err());
         let ended = format!("{first}running 40 tests\ntest c ... ok\n");
         assert!(
