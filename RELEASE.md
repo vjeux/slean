@@ -146,12 +146,12 @@ GitHub runs the release workflows and nothing else (`FR37`): `release cut` dispa
    for VER in 4.33.1 4.34.1 4.35.0 4.36.0 4.37.0; do elan toolchain install "vjeux/slean:v${VER}-slean.${REL}"; done
    ```
 4. **Publish the benchmarks (Track C).** `README.md` gets the four numbers and what is slower than stock, and names the new release in its install commands. `lean-bench`'s result files go to `vjeux/lean-bench` as `results/v4.36.0-slean.${REL}/`, as its `results/README.md` says. Lift the soft refactor freeze on `main`.
-5. **Make the release image** (`spec 035 FR40`) from `assets/release-card/card.html`, which holds the last one. Change the version, the times, the speedups and the length of each bar (`--ratio`: slean's seconds / stock's), put the fastest row first, and make sure that the line at the bottom is true of this release. All four benchmarks are on it, also one that got slower. With the font Red Hat Text installed:
+5. **Make the release image** (`spec 035 FR40`) from `assets/release-card/card.html`, which holds the last one. Change the version, the times, the speedups and the length of each bar (`--ratio`: slean's seconds / stock's), and put the fastest row first. All four benchmarks are on it, also one that got slower. Nothing on it says what every release does anyway. Draw it in a checkout, with the font Red Hat Text installed (the logo is `assets/logo.svg`; a picture that lacks a file says so, and nothing else):
    ```bash
    chrome-headless-shell --window-size=800,450 --force-device-scale-factor=2 \
      --screenshot="slean-${REL}.png" "file://$PWD/assets/release-card/card.html"       # 1600x900
    chrome-headless-shell --window-size=800,450 --force-device-scale-factor=4 \
      --screenshot="slean-${REL}@2x.png" "file://$PWD/assets/release-card/card.html"    # 3200x1800
    ```
-   Look at both pictures, then commit the changed card.
+   Look at both pictures beside the last release's, then commit the changed card.
 6. **A release is finished** when its pages are public with all five platforms and none says any more that something follows, installing it was tried from outside, the README has its numbers, the image is made, and the issues it fixes are answered. Until then it stays on the list of open work.
