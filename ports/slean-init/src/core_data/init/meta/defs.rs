@@ -424,13 +424,13 @@ fn source_info_get_trailing_q(info: &SourceInfo) -> LOption<SubstringRaw> {
 }
 
 /// `Lean.Syntax.getTrailing?`.
-#[lean_obj::lean_export("Lean.Syntax.getTrailing?", boxed)]
+#[lean_obj::lean_export("Lean.Syntax.getTrailing?", boxed, reads = place)]
 pub fn syntax_get_trailing_q(stx: &Syntax) -> LOption<SubstringRaw> {
     source_info_get_trailing_q(&syntax_get_tail_info(stx))
 }
 
 /// `Lean.Syntax.getTrailingTailPos? stx canonicalOnly`.
-#[lean_obj::lean_export("Lean.Syntax.getTrailingTailPos?", boxed)]
+#[lean_obj::lean_export("Lean.Syntax.getTrailingTailPos?", boxed, reads = place)]
 pub fn syntax_get_trailing_tail_pos_q(stx: &Syntax, canonical_only: bool) -> LOption<PosRaw> {
     let info = syntax_get_tail_info(stx);
     match source_info_get_trailing_q(&info).get() {
@@ -440,7 +440,7 @@ pub fn syntax_get_trailing_tail_pos_q(stx: &Syntax, canonical_only: bool) -> LOp
 }
 
 /// `Lean.Syntax.getSubstring? stx withLeading withTrailing`: the source text of `stx`.
-#[lean_obj::lean_export("Lean.Syntax.getSubstring?", boxed)]
+#[lean_obj::lean_export("Lean.Syntax.getSubstring?", boxed, reads = place)]
 pub fn syntax_get_substring_q(
     stx: &Syntax,
     with_leading: bool,

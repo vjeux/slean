@@ -121,7 +121,7 @@ pub mod entries {
     use super::*;
 
     /// `recordLints fileMap env commandLints` (`BaseIO`).
-    #[lean_obj::lean_export("Lean.Linter.recordLints", world, boxed)]
+    #[lean_obj::lean_export("Lean.Linter.recordLints", world, boxed, reads = file)]
     pub fn record_lints(
         file_map: &lean_types::lean::data::position::FileMap,
         env: LeanEnvironment,
@@ -132,7 +132,6 @@ pub mod entries {
             >,
         >,
     ) -> LeanEnvironment {
-        crate::env::raw_fields::read_the_file();
         super::record_lints(file_map, env, command_lints)
     }
 

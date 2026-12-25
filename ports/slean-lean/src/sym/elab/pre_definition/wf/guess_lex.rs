@@ -604,6 +604,7 @@ pub fn pos_string(
     else {
         return Ok(String::new());
     };
+    crate::env::raw_fields::wrote_its_line();
     let position = crate::data::data::position::to_position(file_map.clone(), &pos);
     let end = match slean_init::core_data::init::prelude::syntax_get_tail_pos_q(r, false)
         .get()

@@ -1524,6 +1524,7 @@ pub(crate) fn args_from_block(
         ir: base.ir,
         pending: base.pending.clone(),
         slot: base.slot,
+        reads: base.reads.clone(),
         ..Default::default()
     };
     if sk.symbol != lean_abi::mangle(&a.lean) {

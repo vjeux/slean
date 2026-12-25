@@ -5,10 +5,12 @@
 //! comes back as artifacts of the run.
 
 use crate::platform::Platform;
-use crate::release::{DEFAULT_REPO, Tag, bootstrapper_name, gh, sha256_file};
+use crate::release::{
+    DEFAULT_REPO, RemoteRelease, Tag, body_sums, bootstrapper_name, gh, releases, sha256_file,
+};
 use crate::release_cut::{jobs, platforms_arg, platforms_json, utc_now};
 use crate::util::Args;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
@@ -20,8 +22,10 @@ pub const USAGE: &str = "  release elsewhere c-libraries --out DIR [--ref BRANCH
       `release pack-training` wrote into DIR; they lie in DIR/counts afterwards, for `release profile`. verify: `release
       verify` of each platform's archive in DIR (`release build --platform P --out DIR`), and on Windows `release user-check`: the
       verdicts lie beside the archives afterwards, as `release publish` wants them. The files that a machine needs go there in a
-      draft release, which is deleted when all was right; called again, it uploads only what isn't there. What was right is
-      fetched also when another platform wasn't: then `--platforms` names that one the next time.
+      draft release, which is deleted when all was right; called again, it uploads only what isn't there. Archives and installers
+      go into the release's own draft if `release publish --draft` has made it: `--attach` has nothing to upload then, and until it
+      has seen the verdict, `--finalize` refuses them. What was right is fetched also when another platform wasn't: then
+      `--platforms` names that one the next time.
 ";
 
 /// The workflow's file.
@@ -118,17 +122,49 @@ pub fn training_name(platform: Platform) -> String {
     format!("train-{}.tar.zst", platform.informal())
 }
 
+/// Whether the release `tag` has the file `name` as an asset: an archive or an installer.
+fn is_its_asset(tag: &Tag, name: &str) -> bool {
+    Platform::ALL
+        .iter()
+        .any(|p| tag.archive(*p) == name || bootstrapper_name(*p) == name)
+}
+
+/// The names in `names` that go into the release's own draft `own`, and those that don't: all, where it has none. One that
+/// `release publish --attach` has seen the verdict of stays the file that it is.
+fn shared_out(
+    own: Option<&RemoteRelease>,
+    tag: &Tag,
+    names: Vec<(String, String)>,
+) -> Result<[Vec<(String, String)>; 2], String> {
+    let Some(own) = own.filter(|r| r.draft) else {
+        return Ok([Vec::new(), names]);
+    };
+    let attached = body_sums(&own.body);
+    let (its, others): (Vec<_>, Vec<_>) =
+        (names.into_iter()).partition(|(name, _)| is_its_asset(tag, name));
+    for (name, sha) in &its {
+        if attached.iter().any(|(of, n)| n == name && of != sha) {
+            return Err(format!(
+                "{} has another {name} attached: assets are never replaced (spec 035 FR2)",
+                tag.name()
+            ));
+        }
+    }
+    Ok([its, others])
+}
+
 /// The draft release that has the files of a run.
 fn files_tag(what: What, tag: &Tag) -> String {
     format!("files-{}-{}", what.name(), tag.name())
 }
 
-/// The `gh` call that starts a run at `branch`, for the files of the draft `files`.
+/// The `gh` call that starts a run at `branch`, for the files of the draft `files` and of the release's own, `release`.
 fn dispatch(
     repo: &str,
     branch: &str,
     what: What,
     files: &str,
+    release: Option<&Tag>,
     platforms: &[Platform],
 ) -> Vec<String> {
     let mut argv = ["workflow", "run", WORKFLOW, "--repo", repo, "--ref", branch].map(String::from);
@@ -137,6 +173,9 @@ fn dispatch(
     input("what", what.name());
     if what != What::CLibraries {
         input("files", files);
+        if let Some(release) = release {
+            input("release", &release.name());
+        }
         input("platforms", &platforms_json(platforms));
     }
     argv
@@ -154,6 +193,7 @@ pub fn run(args: &Args) -> Result<(), String> {
         args.value(flag)
             .ok_or(format!("release elsewhere {}: --{flag}", what.name()))
     };
+    let mut release = None;
     let (dir, files) = match what {
         What::CLibraries => (PathBuf::from(need("out")?), String::new()),
         _ => {
@@ -161,18 +201,30 @@ pub fn run(args: &Args) -> Result<(), String> {
             let files = files_tag(what, &tag);
             let of = |p: &Platform| what.files(&tag, *p);
             let names: Vec<String> = platforms.iter().flat_map(of).collect();
+            let mut summed = Vec::new();
+            for name in names {
+                let sha = sha256_file(&dir.join(&name))?;
+                summed.push((name, sha));
+            }
+            let mut own = None;
             if what == What::Verify {
                 // (a run that goes wrong brings no verdict: none of an earlier one stays)
-                for name in &names {
+                for (name, _) in &summed {
                     crate::release::forget_verdict(&dir.join(name))?;
                 }
+                own = releases(repo)?.into_iter().find(|r| r.tag == tag.name());
             }
-            hand_over(repo, &files, &dir, &names)?;
+            let [its, others] = shared_out(own.as_ref(), &tag, summed)?;
+            if !its.is_empty() {
+                hand_over(repo, &tag.name(), &dir, &its)?;
+                release = Some(tag);
+            }
+            hand_over(repo, &files, &dir, &others)?;
             (dir, files)
         }
     };
     let started = utc_now();
-    let argv = dispatch(repo, branch, what, &files, &platforms);
+    let argv = dispatch(repo, branch, what, &files, release.as_ref(), &platforms);
     gh(&argv.iter().map(String::as_str).collect::<Vec<_>>())?;
     let (run, url) = started_run(repo, &format!("{} {files}", what.name()), &started)?;
     println!("release elsewhere: {url}");
@@ -198,25 +250,13 @@ pub fn run(args: &Args) -> Result<(), String> {
 
 /// The files of the release `tag`, a draft too, with their SHA-256; `None`: GitHub lists no such release.
 fn assets(repo: &str, tag: &str) -> Result<Option<BTreeMap<String, String>>, String> {
-    let all = format!("repos/{repo}/releases?per_page=100");
-    let what = ".[] | {tag_name, assets: [.assets[] | {name, digest}]}";
-    for line in gh(&["api", "--paginate", &all, "--jq", what])?.lines() {
-        let release: serde_json::Value =
-            serde_json::from_str(line).map_err(|e| format!("GitHub's releases: {e}"))?;
-        if release["tag_name"] == tag {
-            let its = release["assets"].as_array().into_iter().flatten();
-            let text = |v: &serde_json::Value| v.as_str().unwrap_or_default().to_string();
-            return Ok(Some(
-                its.map(|a| (text(&a["name"]), text(&a["digest"])))
-                    .collect(),
-            ));
-        }
-    }
-    Ok(None)
+    let its = releases(repo)?.into_iter().find(|r| r.tag == tag);
+    let sum = |digest: Option<String>| digest.unwrap_or_default().replace("sha256:", "");
+    Ok(its.map(|r| (r.assets.into_iter().map(|a| (a.name, sum(a.digest)))).collect()))
 }
 
-/// Puts the files `names` of `dir` into the draft release `tag`, but for the ones that are there already.
-fn hand_over(repo: &str, tag: &str, dir: &Path, names: &[String]) -> Result<(), String> {
+/// Puts the files `names` of `dir`, each with its SHA-256, into the draft release `tag`, but for the ones that are there already.
+fn hand_over(repo: &str, tag: &str, dir: &Path, names: &[(String, String)]) -> Result<(), String> {
     let mut there = assets(repo, tag)?;
     if there.is_none() {
         let notes = "Files for a run of release-check.yml. Not a release.";
@@ -233,16 +273,28 @@ fn hand_over(repo: &str, tag: &str, dir: &Path, names: &[String]) -> Result<(), 
         }
     }
     let there = there.ok_or_else(|| format!("GitHub doesn't list the draft {tag} made for it"))?;
-    for name in names {
-        let file = dir.join(name);
-        let digest = format!("sha256:{}", sha256_file(&file)?);
-        if there.get(name) != Some(&digest) {
-            let file = file.display().to_string();
-            gh(&["release", "upload", tag, &file, "--repo", repo, "--clobber"])?;
-            println!("release elsewhere: {tag}: {name}");
-        }
+    let missing = missing(&there, names);
+    if missing.is_empty() {
+        return Ok(());
     }
+    // (in one call: `gh` uploads several at once, and a connection to GitHub is slower than a machine's line)
+    let files = missing
+        .iter()
+        .map(|name| dir.join(name).display().to_string());
+    let mut argv: Vec<String> = ["release", "upload", tag].map(String::from).to_vec();
+    argv.extend(files);
+    argv.extend(["--repo", repo, "--clobber"].map(String::from));
+    gh(&argv.iter().map(String::as_str).collect::<Vec<_>>())?;
+    println!("release elsewhere: {tag}: {}", missing.join(", "));
     Ok(())
+}
+
+/// Of `names`, each with its SHA-256, those that `there`, a release's files, doesn't have or has another file for; each once.
+fn missing<'a>(there: &BTreeMap<String, String>, names: &'a [(String, String)]) -> Vec<&'a str> {
+    let mut all = BTreeSet::new();
+    let wanted = |(name, sha): &&(String, String)| there.get(name) != Some(sha);
+    let new = names.iter().filter(wanted).map(|(name, _)| name.as_str());
+    new.filter(|name| all.insert(*name)).collect()
 }
 
 /// The run with the name `name` that was started at `since` or later: its number and its page.
@@ -433,16 +485,70 @@ mod tests {
             What::CLibraries.artifact(Platform::Darwin)
         )));
         assert!(yml.contains("\nrun-name: ${{ inputs.what }} ${{ inputs.files }}\n"));
-        let call = dispatch("a/b", "main", What::Verify, "files-x", &[Platform::Windows]).join(" ");
+        let call = |what, files: &str, release: Option<&Tag>, of: &[Platform]| {
+            dispatch("a/b", "main", what, files, release, of).join(" ")
+        };
+        let windows = [Platform::Windows];
         assert_eq!(
-            call,
+            call(What::Verify, "files-x", None, &windows),
             "workflow run release-check.yml --repo a/b --ref main -f what=verify -f files=files-x -f platforms=[\"windows\"]"
         );
-        for input in ["what", "files", "platforms"] {
+        let own = call(What::Verify, "files-x", Some(&tag), &windows);
+        assert!(
+            own.contains(" -f files=files-x -f release=v4.36.0-slean.1.13.0 -f platforms="),
+            "{own}"
+        );
+        for input in ["what", "files", "release", "platforms"] {
             assert!(yml.contains(&format!("\n      {input}:\n")), "{input}");
         }
-        let call = dispatch("a/b", "main", What::CLibraries, "", &[]).join(" ");
+        let call = call(What::CLibraries, "", None, &[]);
         assert!(call.ends_with("--ref main -f what=c-libraries"), "{call}");
+    }
+
+    /// spec 035 FR42: a release's archives and installers go into its own draft for their check, the rest into the draft of the run's
+    /// files; all of them there while the release has no draft or is public; and what is attached is never replaced. A file that is there
+    /// isn't uploaded again, and another one of its name is.
+    #[test]
+    fn a_check_s_archives_are_the_release_s_own() {
+        let tag = Tag::parse("v4.36.0-slean.1.13.0").unwrap();
+        let sum = |c: &str| c.repeat(64);
+        let names: Vec<_> = (What::Verify.files(&tag, Platform::Windows).into_iter())
+            .map(|name| (name, sum("a")))
+            .collect();
+        let archive = tag.archive(Platform::Windows);
+        let release = |draft: bool, attached: &str| RemoteRelease {
+            tag: tag.name(),
+            draft,
+            target: sum("c"),
+            body: crate::release::with_sums("words", &[(sum(attached), archive.clone())]),
+            assets: Vec::new(),
+        };
+        let shared = |own: Option<RemoteRelease>| shared_out(own.as_ref(), &tag, names.clone());
+        let only = |all: &[(String, String)]| -> Vec<String> {
+            all.iter().map(|(name, _)| name.clone()).collect()
+        };
+        for own in [None, Some(release(false, "b"))] {
+            assert_eq!(shared(own).unwrap(), [Vec::new(), names.clone()]);
+        }
+        let [its, others] = shared(Some(release(true, "a"))).unwrap();
+        assert_eq!(only(&its), [&*archive, "slean-install-windows-x86_64.exe"]);
+        assert_eq!(others.len(), names.len() - its.len());
+        assert!(others.iter().all(|(name, _)| !is_its_asset(&tag, name)));
+        let refused = shared(Some(release(true, "b"))).unwrap_err();
+        assert!(refused.contains("never replaced"), "{refused}");
+
+        let there = [(archive.clone(), sum("a")), ("another".into(), sum("a"))];
+        let there = BTreeMap::from(there);
+        assert_eq!(missing(&there, &its), ["slean-install-windows-x86_64.exe"]);
+        let twice = [&its[..], &its[..]].concat();
+        assert_eq!(missing(&BTreeMap::new(), &twice), only(&its));
+        assert_eq!(missing(&there, &[(archive.clone(), sum("b"))]), [&*archive]);
+
+        let yml = include_str!("../../.github/workflows/release-check.yml");
+        // (an earlier run's draft of files may have an archive of that name)
+        let own = "gh release download \"$RELEASE\" --repo \"$GITHUB_REPOSITORY\" --dir files --clobber \
+                   --pattern \"slean-install-$PLATFORM*\" --pattern \"slean-*-$PLATFORM.tar.zst\"";
+        assert!(yml.contains(own), "the release's own files");
     }
 
     /// spec 035 FR42: of a run in which one platform's archive is wrong, the others' verdicts are brought, and it isn't right; a verdict

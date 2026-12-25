@@ -387,6 +387,9 @@ pub(crate) struct Port {
     /// Whether the port has a slot entry (spec 016 FR8): every `export!` block's port; a
     /// `#[lean_export]` one only with `slot`, which a `#[slot]` import of its symbol needs.
     pub(crate) has_slot: bool,
+    /// What the function reads for the Lean code that calls it (`reads = place`, `lean_abi::ExportArgs`), as the variant of
+    /// `slean_rt_core::observe::Reads`.
+    pub(crate) reads: Option<Ident>,
 }
 
 fn kw(input: ParseStream, word: &str) -> syn::Result<()> {
@@ -471,6 +474,7 @@ impl Parse for Port {
             boxed,
             red_arg,
             has_slot: true,
+            reads: None,
         })
     }
 }
@@ -939,6 +943,10 @@ fn entry(port: &Port, symbol: &Ident, cps: &[(Ident, CTy)], body: Tokens) -> syn
             quote!(#n: #t)
         })
         .collect();
+    let reads = port
+        .reads
+        .iter()
+        .map(|r| quote!(::lean_obj::reads(::lean_obj::Reads::#r);));
     // PLAN Phase 1 #4: the port switch and the check modes are gone (spec 002 FR28), so the entry
     // is its Rust call alone: no original to fall back to, no comparison wrapper.
     // Arguments the Rust call does not take (erased types, `void`) are unused.
@@ -946,6 +954,7 @@ fn entry(port: &Port, symbol: &Ident, cps: &[(Ident, CTy)], body: Tokens) -> syn
         #[unsafe(no_mangle)]
         #[allow(unused_variables)]
         pub unsafe extern "C" fn #symbol(#(#decl),*) -> #c_ret_t {
+            #(#reads)*
             // SAFETY: each argument is what the IR declares (owned or borrowed per its flags); the
             // handle borrows the trailing arguments for the call.
             #body

@@ -263,6 +263,7 @@ pub fn print_warning(
     use lean_types::lean::data::position::PositionApi as _;
     if use_error_format {
         if let Some(range) = find_declaration_ranges_q(m, decl) {
+            crate::env::raw_fields::wrote_its_line();
             let pos = range.range().pos().clone();
             let e = crate::core::rt::monad_env::mk_const_with_level_params(m, decl)?;
             let fp = crate::data::vocab::message::message_of_format(Format::text(

@@ -107,7 +107,7 @@ pub fn orelse_formatter(m: &mut FormatterM<'_>, p1: Obj, p2: Obj) -> FResult<Obj
     f::orelse_formatter(m, p1, p2)
 }
 /// `getExprPos?`.
-#[lean_obj::lean_export("Lean.PrettyPrinter.Formatter.getExprPos?", boxed)]
+#[lean_obj::lean_export("Lean.PrettyPrinter.Formatter.getExprPos?", boxed, reads = place)]
 pub fn get_expr_pos(stx: &Syntax) -> lean_types::Option<PosRaw> {
     lean_types::Option::from_option(f::get_expr_pos(stx))
 }

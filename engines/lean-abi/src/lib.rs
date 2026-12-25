@@ -80,6 +80,10 @@ pub struct ExportArgs {
     /// `slot`: the port's slot entry (spec 016 FR8), which a `#[slot]` import of its symbol calls
     /// in place of the C entry; only such a port has one (abi-verify checks it).
     pub slot: bool,
+    /// `reads = file`, `reads = place` or `reads = line`: what the function reads for the Lean code that calls it, which
+    /// no load of a field tells of: the file's text or where its lines begin; a place in it, by its byte; one by its line
+    /// (spec 043 FR23, FR24). Its C entries tell, and slean's own calls, which are Rust's, don't.
+    pub reads: Option<String>,
     /// `ir`: typed from the declaration's IR (the derived pass's entries, ports.txt's `(ir)`).
     pub ir: bool,
 }
@@ -168,6 +172,14 @@ impl Parse for ExportArgs {
                 }
                 "red_arg_boxed" => a.red_arg_boxed = true,
                 "slot" => a.slot = true,
+                "reads" => {
+                    input.parse::<Token![=]>()?;
+                    let what: Ident = input.parse()?;
+                    if !["file", "place", "line"].iter().any(|w| what == w) {
+                        return Err(syn::Error::new(what.span(), "`file`, `place` or `line`"));
+                    }
+                    a.reads = Some(what.to_string());
+                }
                 "repr" => {
                     let content;
                     parenthesized!(content in input);
@@ -284,6 +296,9 @@ impl ExportArgs {
         }
         if self.slot {
             s.push_str(", slot");
+        }
+        if let Some(what) = &self.reads {
+            let _ = write!(s, ", reads = {what}");
         }
         if !self.reprs.is_empty() {
             let items: Vec<String> = self

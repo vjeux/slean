@@ -19,7 +19,10 @@ use std::sync::atomic::{AtomicU32, Ordering};
 
 /// The shapes whose field `i` is watched, by the second half of their objects' header: 0 for none, and
 /// after the last.
-static HEADERS: [[AtomicU32; 4]; 16] = [const { [const { AtomicU32::new(0) }; 4] }; 16];
+static HEADERS: [[AtomicU32; SHAPES]; 16] = [const { [const { AtomicU32::new(0) }; SHAPES] }; 16];
+
+/// How many shapes of a field can be watched.
+const SHAPES: usize = 8;
 
 /// The fields, a bit each, that code compiled so far reads.
 static COMPILED: AtomicU32 = AtomicU32::new(0);
@@ -27,11 +30,11 @@ static COMPILED: AtomicU32 = AtomicU32::new(0);
 /// Who is told: the object, borrowed, and the field.
 static TOLD: OnceLock<fn(Obj, u32)> = OnceLock::new();
 
-/// The second half of the header of a structure's object with `objs` object fields and `scalars` bytes
-/// of others.
-pub fn header(objs: u8, scalars: usize) -> u32 {
+/// The second half of the header of an object of the constructor `cidx` of its type (a structure's is 0), with `objs` object
+/// fields and `scalars` bytes of others.
+pub fn header(cidx: u8, objs: u8, scalars: usize) -> u32 {
     let size = 8 + 8 * objs as usize + scalars.next_multiple_of(8);
-    constructor_header_rest(0, u32::from(objs), size)
+    constructor_header_rest(u32::from(cidx), u32::from(objs), size)
 }
 
 /// The second half of the header of an object of the constructor `i`.
@@ -41,7 +44,7 @@ pub(crate) fn header_of(i: &CtorInfo) -> u32 {
 }
 
 /// Tells `told`, the same at each call, from now on of the reads of each field of `reads` (one of the first
-/// 16, of four shapes at most) of the objects with the header beside it ([`header`]). Whether all of
+/// 16, of [`SHAPES`] at most) of the objects with the header beside it ([`header`]). Whether all of
 /// them are: not when code compiled before reads such a field.
 pub fn watch(reads: &[(u32, u32)], told: fn(Obj, u32)) -> bool {
     let _ = TOLD.set(told);
@@ -52,7 +55,10 @@ pub fn watch(reads: &[(u32, u32)], told: fn(Obj, u32)) -> bool {
             continue;
         }
         let set = |s: &AtomicU32| s.compare_exchange(0, header, Ordering::SeqCst, Ordering::SeqCst);
-        assert!(shapes.iter().any(|s| set(s).is_ok()), "four shapes a field");
+        assert!(
+            shapes.iter().any(|s| set(s).is_ok()),
+            "{SHAPES} shapes a field"
+        );
         all &= COMPILED.load(Ordering::SeqCst) & (1 << i) == 0;
     }
     all

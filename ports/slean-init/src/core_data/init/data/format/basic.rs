@@ -681,7 +681,7 @@ pub fn space_upto_line_prime(gs: List<WorkGroup>, col: Nat, w: Nat) -> SpaceResu
 
 /// `Std.Format.prettyM f w indent` (`_redArg`): `be w` over one group, not flattened, holding `f`
 /// at indentation `indent`.
-#[lean_obj::lean_export("Std.Format.prettyM", erased = [0], red_arg(x1, x2, x3, x4, x5))]
+#[lean_obj::lean_export("Std.Format.prettyM", erased = [0], reads = place, red_arg(x1, x2, x3, x4, x5))]
 pub fn pretty_m(
     f: Format,
     w: Nat,
@@ -701,7 +701,7 @@ pub fn pretty_m(
 }
 
 /// `be w gs` (private): renders the head item of the head group, its effects bound to the rest.
-#[lean_obj::lean_export("_private.Init.Data.Format.Basic.0.Std.Format.be", erased = [0], red_arg(x1, x2, x3, x4))]
+#[lean_obj::lean_export("_private.Init.Data.Format.Basic.0.Std.Format.be", erased = [0], reads = place, red_arg(x1, x2, x3, x4))]
 pub fn be_m(w: Nat, inst: Monad<Obj>, mpf: MonadPrettyFormat<Obj>, gs: List<WorkGroup>) -> Obj {
     be_obj(w.into_obj(), inst.into_obj(), mpf.into_obj(), gs.into_obj())
 }

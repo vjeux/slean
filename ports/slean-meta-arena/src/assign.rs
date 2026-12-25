@@ -127,10 +127,29 @@ fn mvars_of<C: ArenaCtx>(chk: &Checker<'_, C>, e: ExprId) -> Vec<ExprId> {
     out
 }
 
-/// The outcome of `checkAssignment`.
-enum Checked {
-    Ok(ExprId),
-    Fail,
+/// The value of a metavariable.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Value {
+    pub(crate) e: ExprId,
+    /// `CheckAssignment.check` made it, which `checkAssignment` runs where its quick look at the value isn't enough: each
+    /// application in it that has a variable or a metavariable is a new object of Lean's, and equal ones are one. A value that
+    /// passes the quick look stays the object that it is, with its copies of equal terms.
+    pub(crate) made_anew: bool,
+}
+
+impl Value {
+    pub(crate) fn as_it_is(e: ExprId) -> Value {
+        Value {
+            e,
+            made_anew: false,
+        }
+    }
+
+    /// `fun xs => self`, by [`mk_lambda_fvars_with_let_deps`].
+    fn under<C: ArenaCtx>(self, chk: &mut Checker<'_, C>, xs: &[ExprId]) -> R<Value> {
+        let e = mk_lambda_fvars_with_let_deps(chk, xs, self.e)?;
+        Ok(Value { e, ..self })
+    }
 }
 
 /// Why `CheckAssignment.check` failed: `outOfScopeExceptionId` (a free variable out of the
@@ -185,35 +204,35 @@ fn check_assignment<C: ArenaCtx>(
     mvar: ExprId,
     xs: &[ExprId],
     v: ExprId,
-) -> R<Checked> {
+) -> R<Option<Value>> {
     for &x in xs {
         let ty = crate::infer::infer_type(chk, x)?;
         if !occurs_check(chk, mvar, ty) {
-            return Ok(Checked::Fail);
+            return Ok(None);
         }
     }
     if !chk.st.expr(v).has_expr_mvar() && !chk.st.expr(v).has_fvar() {
-        return Ok(Checked::Ok(v));
+        return Ok(Some(Value::as_it_is(v)));
     }
     let has_ctx_locals = xs.iter().any(|&x| in_mvar_lctx(chk, idx, x));
     let v = if check_assignment_quick(chk, idx, mvar, xs, has_ctx_locals, v) {
-        v
+        Value::as_it_is(v)
     } else {
         let vi = inst(chk, v);
         match check_assignment_aux(chk, idx, mvar, xs, has_ctx_locals, vi)? {
             Some(w) => w,
-            None => return Ok(Checked::Fail),
+            None => return Ok(None),
         }
     };
     // `typeOccursCheck`: `?m` in the type of none of `v`'s metavariables, each of them declared.
-    for m in mvars_of(chk, v) {
+    for m in mvars_of(chk, v.e) {
         crate::ensure_mvar(chk, m);
         let ty = chk.ctx.mctx().decl(m).map(|d| d.ty);
         if !ty.is_some_and(|ty| occurs_check(chk, mvar, ty)) {
-            return Ok(Checked::Fail);
+            return Ok(None);
         }
     }
-    Ok(Checked::Ok(v))
+    Ok(Some(v))
 }
 
 /// The local-context codes of the free variables `xs` ([`lctx_code`]).
@@ -298,7 +317,7 @@ fn check_assignment_aux<C: ArenaCtx>(
     xs: &[ExprId],
     has_ctx_locals: bool,
     v: ExprId,
-) -> R<Option<ExprId>> {
+) -> R<Option<Value>> {
     let mut cc = CheckCtx {
         idx,
         mvar,
@@ -309,7 +328,8 @@ fn check_assignment_aux<C: ArenaCtx>(
     };
     let r = check(chk, &mut cc, v);
     charge_visited(chk, cc.cache.len());
-    Ok(r?.ok())
+    let made = |e| Value { e, made_anew: true };
+    Ok(r?.ok().map(made))
 }
 
 /// `CheckAssignment.check e`
@@ -714,13 +734,13 @@ pub(crate) fn is_head_beta_target_fn<C: ArenaCtx>(chk: &Checker<'_, C>, f: ExprI
 fn check_types_and_assign<C: ArenaCtx>(
     chk: &mut Checker<'_, C>,
     mvar: ExprId,
-    v: ExprId,
+    v: Value,
 ) -> R<bool> {
     if !C::traces(chk, Class::CheckTypes) {
         return check_types_and_assign_inner(chk, mvar, v);
     }
     // (What the node says is made first.)
-    let types = [mvar, v].map(|e| crate::infer::infer_type(chk, e));
+    let types = [mvar, v.e].map(|e| crate::infer::infer_type(chk, e));
     let [mty, vty] = match types {
         [Ok(mty), Ok(vty)] => [mty, vty],
         [Err(stop), _] | [_, Err(stop)] => {
@@ -735,7 +755,7 @@ fn check_types_and_assign<C: ArenaCtx>(
             Piece::Text(" : "),
             Piece::Term(mty),
             Piece::Text(") := ("),
-            Piece::Term(v),
+            Piece::Term(v.e),
             Piece::Text(" : "),
             Piece::Term(vty),
             Piece::Text(")"),
@@ -749,8 +769,9 @@ fn check_types_and_assign<C: ArenaCtx>(
 fn check_types_and_assign_inner<C: ArenaCtx>(
     chk: &mut Checker<'_, C>,
     mvar: ExprId,
-    v: ExprId,
+    value: Value,
 ) -> R<bool> {
+    let v = value.e;
     if crate::tracing() {
         let (a, b) = (chk.pp(mvar), chk.pp(v));
         crate::trace(|| format!("  assign? {a} := {b}"));
@@ -767,7 +788,9 @@ fn check_types_and_assign_inner<C: ArenaCtx>(
             let mty = d.ty;
             let vty = crate::infer::infer_type(chk, v)?;
             if check_types_for_instance_typed(chk, mty, vty, v)? {
-                chk.ctx.mctx_mut().assign(mvar, v);
+                chk.ctx
+                    .mctx_mut()
+                    .assign_value(mvar, Value { e: v, ..value });
                 return Ok(true);
             }
         }
@@ -822,7 +845,7 @@ fn check_types_and_assign_inner<C: ArenaCtx>(
         C::with_config(chk, cfg, |chk| is_expr_def_eq_aux(chk, mty, vty))?
     };
     if ok {
-        chk.ctx.mctx_mut().assign(mvar, v);
+        chk.ctx.mctx_mut().assign_value(mvar, value);
     }
     Ok(ok)
 }
@@ -1091,16 +1114,15 @@ fn instantiate_forall<C: ArenaCtx>(
 pub fn checked_assign<C: ArenaCtx>(chk: &mut Checker<'_, C>, mvar: ExprId, v: ExprId) -> R<bool> {
     let n = chk.st.expr(v);
     // (`checkAssignment` takes such a value before it asks for the declaration.)
-    let v = if !n.has_expr_mvar() && !n.has_fvar() {
-        v
-    } else {
-        let idx = crate::decl_index(chk, mvar)?;
-        match check_assignment(chk, idx, mvar, &[], v)? {
-            Checked::Ok(v) => v,
-            Checked::Fail => return Ok(false),
-        }
+    if !n.has_expr_mvar() && !n.has_fvar() {
+        chk.ctx.mctx_mut().assign(mvar, v);
+        return Ok(true);
+    }
+    let idx = crate::decl_index(chk, mvar)?;
+    let Some(v) = check_assignment(chk, idx, mvar, &[], v)? else {
+        return Ok(false);
     };
-    chk.ctx.mctx_mut().assign(mvar, v);
+    chk.ctx.mctx_mut().assign_value(mvar, v);
     Ok(true)
 }
 
@@ -1119,13 +1141,11 @@ fn assign_const<C: ArenaCtx>(
             return Ok(false);
         }
         let v = mk_lambda_fvars_with_let_deps(chk, xs, v)?;
-        match check_assignment(chk, idx, mvar, &[], v)? {
-            Checked::Fail => Ok(false),
-            Checked::Ok(v) => {
-                trace_value(chk, Class::ConstApprox, mvar, v);
-                check_types_and_assign(chk, mvar, v)
-            }
-        }
+        let Some(v) = check_assignment(chk, idx, mvar, &[], v)? else {
+            return Ok(false);
+        };
+        trace_value(chk, Class::ConstApprox, mvar, v.e);
+        check_types_and_assign(chk, mvar, v)
     })
 }
 
@@ -1169,10 +1189,10 @@ fn process_const_approx<C: ArenaCtx>(
                 &prefix,
                 w,
             );
-            if let Checked::Ok(w_new) = check_assignment(chk, idx, mvar, &prefix, w)? {
-                let w_new = mk_lambda_fvars_with_let_deps(chk, &prefix, w_new)?;
+            if let Some(w_new) = check_assignment(chk, idx, mvar, &prefix, w)? {
+                let w_new = w_new.under(chk, &prefix)?;
                 let ok = if prefix.iter().any(|&a| in_mvar_lctx(chk, idx, a)) {
-                    crate::check::is_type_correct(chk, w_new)?
+                    crate::check::is_type_correct(chk, w_new.e)?
                 } else {
                     true
                 };
@@ -1236,12 +1256,12 @@ fn process_assignment_inner<C: ArenaCtx>(
         return use_fo_approx(chk, idx, mvar, &args, args.len(), v0);
     }
     match check_assignment(chk, idx, mvar, &args, v)? {
-        Checked::Fail => use_fo_approx(chk, idx, mvar, &args, args.len(), v0),
-        Checked::Ok(v) => {
-            trace_assigned(chk, Class::BeforeMkLambda, "", mvar, &args, v);
-            let v = mk_lambda_fvars_with_let_deps(chk, &args, v)?;
-            if use_quasi && !crate::check::is_type_correct(chk, v)? {
-                trace_value(chk, Class::TypeError, mvar, v);
+        None => use_fo_approx(chk, idx, mvar, &args, args.len(), v0),
+        Some(v) => {
+            trace_assigned(chk, Class::BeforeMkLambda, "", mvar, &args, v.e);
+            let v = v.under(chk, &args)?;
+            if use_quasi && !crate::check::is_type_correct(chk, v.e)? {
+                trace_value(chk, Class::TypeError, mvar, v.e);
                 return use_fo_approx(chk, idx, mvar, &args, args.len(), v0);
             }
             check_types_and_assign(chk, mvar, v)

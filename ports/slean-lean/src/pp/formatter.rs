@@ -1674,8 +1674,9 @@ pub mod entries_or_else {
     /// `SourceInfo.getExprPos? info` (private).
     #[lean_obj::lean_export(
         "_private.Lean.PrettyPrinter.Formatter.0.Lean.PrettyPrinter.Formatter.SourceInfo.getExprPos?",
-        boxed
-    )]
+        boxed,
+    reads = place
+)]
     pub fn source_info_get_expr_pos(
         info: &lean_types::init::prelude::SourceInfo,
     ) -> lean_types::Option<PosRaw> {

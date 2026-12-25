@@ -126,7 +126,7 @@ pub fn mk_message_string_core(
 
 /// `Lake.mkMessageString msg includeEndPos infoWithPos`: the printed message, its data rendered
 /// (with its end position only when `includeEndPos`).
-#[lean_obj::lean_export("Lake.mkMessageString", world, boxed)]
+#[lean_obj::lean_export("Lake.mkMessageString", reads = line, world, boxed)]
 pub fn mk_message_string(msg: Message, include_end_pos: bool, info_with_pos: bool) -> LString {
     let end_pos = if include_end_pos {
         msg.end_pos().clone()
@@ -147,7 +147,7 @@ pub fn mk_message_string(msg: Message, include_end_pos: bool, info_with_pos: boo
 
 /// `Lake.mkMessageLogString log`: the log's messages printed one after the other (information
 /// with its position).
-#[lean_obj::lean_export("Lake.mkMessageLogString", world, boxed)]
+#[lean_obj::lean_export("Lake.mkMessageLogString", reads = line, world, boxed)]
 pub fn mk_message_log_string(log: &MessageLog) -> LString {
     use lean_types::containers::ListApi;
     let mut out = String::new();

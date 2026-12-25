@@ -321,7 +321,11 @@ pub fn add_local_entry_obj(ext: Ext, env: LeanEnvironment, b: Obj) -> LeanEnviro
     let pext = ext.ext().clone();
     drop(ext);
     // (`f` doesn't show it)
-    crate::reuse::kept::look(&b, || None);
+    if slean_record::active() {
+        use crate::reuse::kept::{Whom, look};
+        let of = crate::env::env_extension::ext_fp(&pext);
+        look(Whom::Extension(of), &b, || None);
+    }
     let f = Closure::from_fn_local(1, move |mut args| {
         let s = Stack::from_obj(args.pop().expect("one argument"));
         let (s, stack): (Stack, List<State<Obj>>) = take_field(s, 0);

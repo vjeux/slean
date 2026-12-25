@@ -165,15 +165,17 @@ fn reads_of_a_watched_field_are_told() {
         // SAFETY: the function takes a borrowed object and returns a scalar; the JIT outlives it.
         unsafe { std::mem::transmute(addr) }
     };
-    let (eight, seven) = (object(0, 8, 1), object(0, 7, 2));
+    let (eight, seven, second) = (object(0, 8, 1), object(0, 7, 2), object(1, 6, 0));
     // Others that differ from the first in the tag alone, in the number of fields, in the size.
     let others = [object(1, 8, 1), object(0, 9, 1), object(0, 8, 0)];
 
     // Compiled before anyone watched, and run after.
     let before = compile(5);
-    let (h8, h7) = (header(8, 1), header(7, 2));
+    let (h8, h7) = (header(0, 8, 1), header(0, 7, 2));
+    // (of the second constructor of a type)
+    let h6 = header(1, 6, 0);
     assert!(
-        watch(&[(0, h8), (3, h8), (3, h7)], tell),
+        watch(&[(0, h8), (3, h8), (3, h7), (3, h6)], tell),
         "no code reads fields 0 and 3"
     );
     assert_eq!(abi::lean_unbox(before(eight)), 105);
@@ -208,6 +210,15 @@ fn reads_of_a_watched_field_are_told() {
                 assert_eq!(abi::lean_unbox(run(f, o)), 103);
                 assert_eq!(told(), expected, "under a case ({f})");
             }
+        }
+    }
+
+    // One that's watched of a type's second constructor, and not where the first has the same fields.
+    let first = object(0, 6, 0);
+    for run in runs {
+        for (o, expected) in [(second, vec![(second as usize, 3)]), (first, vec![])] {
+            assert_eq!(abi::lean_unbox(run(3, o)), 103);
+            assert_eq!(told(), expected, "by its constructor");
         }
     }
 

@@ -66,7 +66,7 @@ pub fn of_option_inheriting(range: LOption<Range>) -> ReportingRange {
 
 /// `SnapshotTask.defaultReportingRange stx? := .ofOptionInheriting <| stx?.bind
 /// (·.getRange? (canonicalOnly := true))`
-#[lean_obj::lean_export("Lean.Language.SnapshotTask.defaultReportingRange", boxed)]
+#[lean_obj::lean_export("Lean.Language.SnapshotTask.defaultReportingRange", boxed, reads = place)]
 pub fn default_reporting_range(stx: &LOption<Syntax>) -> ReportingRange {
     match stx.get() {
         Some(stx) => of_option_inheriting(crate::data::vocab::syntax::get_range_q(stx, true)),

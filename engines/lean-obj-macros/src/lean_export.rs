@@ -44,6 +44,16 @@ pub(crate) fn expand(args: Tokens, item: Tokens) -> syn::Result<Tokens> {
     // spec 016 FR8: a slot entry only for a port a `#[slot]` import calls (`slot`): the other
     // 27,000 of slean-lean's would be bodies to check and link that nothing reads.
     port.has_slot = a.slot;
+    port.reads = match a.reads.as_deref() {
+        None => None,
+        // (a `#[slot]` import calls the function past its C entry, which is what tells)
+        Some(_) if a.slot => {
+            return Err(syn::Error::new_spanned(&f.sig, "`reads` with `slot`"));
+        }
+        Some("file") => Some(format_ident!("File")),
+        Some("place") => Some(format_ident!("Place")),
+        Some(_) => Some(format_ident!("Line")),
+    };
     let glue = if a.pending.is_some() {
         expand_pending_named(&port, &format_ident!("__lean_export_pending_{}", ident))?
     } else {

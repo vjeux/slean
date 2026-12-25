@@ -508,7 +508,7 @@ fn unreachable<T: Value>(line: u64, col: u64, d: T) -> T {
 }
 
 /// `HeaderSyntax.startPos header := header.raw.getPos?.getD 0`
-#[lean_obj::lean_export("Lean.Elab.HeaderSyntax.startPos", boxed)]
+#[lean_obj::lean_export("Lean.Elab.HeaderSyntax.startPos", boxed, reads = place)]
 pub fn header_start_pos(header: &TSyntax) -> PosRaw {
     match slean_init::core_data::init::prelude::syntax_get_pos_q(header.raw(), false).get() {
         Some(p) => p.clone(),

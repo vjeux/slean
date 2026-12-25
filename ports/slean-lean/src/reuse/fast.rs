@@ -78,6 +78,15 @@ pub fn mentions(text: &str, name: &Name) -> bool {
     })
 }
 
+/// Where the commands below an edit stand, beside where they stood.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Moved {
+    /// On other lines.
+    pub lines: bool,
+    /// At other bytes: on other lines, or on the same below a line that got longer or shorter.
+    pub bytes: bool,
+}
+
 /// What the edited command changed, against the previous run, as recording keys.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Changed {
@@ -97,8 +106,10 @@ pub struct Changed {
     /// `Position.getDeclsAfter`): a change to the keys of the edited command's declarations,
     /// which all come before the later commands, is invisible to their whole reads.
     pub positional: HashSet<Fp>,
-    /// Whether the later commands stand on other lines now.
-    pub lines: bool,
+    /// Where the later commands stand now.
+    pub moved: Moved,
+    /// Whether what the later commands leave stays, too: their constants, states and info trees, not their messages alone.
+    pub given_back: bool,
     /// Whether the later commands' recordings are another process's (a loaded snapshot's).
     pub loaded: bool,
     /// Whether the process has loaded code that slean does not compile, or did not for it
@@ -178,7 +189,9 @@ pub fn conflicts(r: &Read, changed: &Changed) -> bool {
         Read::Option { .. } | Read::FreshIdBase | Read::IoEnv { .. } | Read::TcCache { .. } => {
             false
         }
-        Read::Position => changed.lines,
+        Read::Position => changed.moved.lines,
+        Read::Byte => changed.moved.bytes,
+        Read::Label => changed.moved.lines && changed.given_back,
         // The text is another; files and the clock are not tracked.
         Read::Source | Read::IoFile { .. } | Read::Volatile => true,
         // [`slean_record::cells::moved`] looks at the cells.
