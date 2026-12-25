@@ -1181,6 +1181,8 @@ pub(crate) fn run_frontend_with_c(
     if !slean_rt::session::writes_result() {
         return Ok(LOption::none());
     }
+    // (first the copy, then what the source says: from here on, the module is written with these imports or not at all)
+    let says = crate::env::module_data::header_of(&env);
     check_imports(&snap, &input_ctx, &setup_q)?;
     let ilean_json = if let Some(ilean_file_name) = ilean_file_name_q.get() {
         // spec 043 FR2: the info trees a run without the snapshot reports (`ilean_info_trees`);
@@ -1292,7 +1294,7 @@ pub(crate) fn run_frontend_with_c(
                 snaps.clone().into_obj(),
             ],
             1,
-            |caps, _| {
+            move |caps, _| {
                 let env = Value::from_obj(caps[2].take());
                 let command_lints =
                     LArray::<Prod<LOption<Syntax>, MessageLog>>::cast_ref(&caps[0]).clone();
@@ -1307,10 +1309,11 @@ pub(crate) fn run_frontend_with_c(
                 );
                 // `SLEAN_LOG=import-census`: the heap the elaboration's results hold (olean/db).
                 crate::env::import_census::report_module(&env, &caps[5]);
-                let r = crate::env::module_data::write_module(
+                let r = crate::env::module_data::write_module_as(
                     env,
                     FilePath::cast_ref(&caps[4]).clone(),
                     write_ir,
+                    &says,
                 );
                 lean_obj::closure::est_out(r.map_err(|e| e.into_obj()))
             },

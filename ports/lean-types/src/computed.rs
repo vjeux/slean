@@ -309,7 +309,7 @@ mod tests {
             ),
             (
                 expr_lit(Literal::nat_val(large)),
-                term_data::expr_lit(term_data::nat_literal(&[5, 1])),
+                term_data::expr_lit(term_data::nat_hash(&[5, 1])),
             ),
             (
                 expr_mdata(KVMap::from_obj(Obj::boxed(0)), x.clone()),

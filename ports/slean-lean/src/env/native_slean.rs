@@ -141,15 +141,9 @@ pub fn save_object(path: &Path, key: &Name, data: lean_obj::Obj) -> Result<(), I
     let fail = |m: String| {
         crate::env::module_data::user_error(&format!("failed to write '{}': {m}", path.display()))
     };
-    // The region's bytes, saved to memory (slean-olean-abi's `capture_saves`): no file beside it.
-    let olean = Part::Olean.beside(path);
-    let fname = FilePath::mk(lean_obj::LString::new(&olean.to_string_lossy()));
-    let (saved, captured) = slean_olean_abi::externs::capture_saves(|| {
-        crate::env::module_data::save_module_data_own(&fname, key, &data)
-    });
-    saved?;
-    let files = captured.iter().map(|(p, b)| (p.clone(), b));
-    let img = crate::env::module_data::image_of(files).map_err(|e| fail(e.to_string()))?;
+    // (no file beside it)
+    let olean = Part::Olean.beside(path).to_string_lossy().into_owned();
+    let img = crate::env::module_data::image_of(olean, key, &data).map_err(fail)?;
     let module = lean_types::names::kept(key);
     let pack = slean_pack::adapter::module_pack(&module, &img, None, vec![])
         .map_err(|e| fail(e.to_string()))?;

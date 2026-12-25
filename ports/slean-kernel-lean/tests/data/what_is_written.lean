@@ -263,3 +263,42 @@ theorem fine : True := trivial
 -- says: the value of 'minus' could not be loaded: a natural number literal holding a negative number))
 -- says: 'fine' does not depend on any axioms
 -- ends: well
+
+-- case: a number beside a term
+/-! The number that Lean keeps beside a term, and that it believes when it reads a module, says that the term has no
+universe parameter. (Nobody reads it in a run that writes none.) -/
+def N.{u} : Prop := ∀ (α : Sort u) (a b : α), a = b
+theorem n0 : N.{0} := fun _ _ _ => rfl
+#eval! show MetaM Unit from do
+  let e := (← info ``N).value!
+  unless e.hasLevelParam do throwError "no parameter"
+  -- (three objects, then the number)
+  poke (ptrAddrUnsafe e + 32) ((show UInt64 from e.data) &&& ~~~((1 : UInt64) <<< 43))
+-- writes: (kernel) the module isn't what was checked: corrupt olean: the expression at
+
+-- case: one pattern in two places
+/-! Nothing is changed here. A pattern's metadata has its syntax, with its places in the source, and two that differ in
+those alone are one to the kernel. -/
+theorem twice : (fun ((a, b) : Nat × Nat) => a + b) = (fun ((a, b) : Nat × Nat) => a + b) := rfl
+theorem again : (fun ((a, b) : Nat × Nat) => a + b) = (fun ((a, b) : Nat × Nat) => a + b) := twice
+#print axioms again
+-- says: 'again' does not depend on any axioms
+-- ends: well
+
+-- case: terms that only a metaprogram writes
+/-! Nothing is changed here either. No check has seen these constants, and what they are when they got in is what is written: fields
+that no structure has, however long their numbers are, and variables of nobody's. -/
+run_meta
+  let pair := mkApp4 (mkConst ``Prod.mk [0, 0]) (mkConst ``Nat) (mkConst ``Nat) (mkNatLit 1) (mkNatLit 2)
+  let odd : List (Name × Expr) := [
+    (`last31, .proj ``Prod (2 ^ 31 - 1) pair), (`first32, .proj ``Prod (2 ^ 31) pair), (`last32, .proj ``Prod (2 ^ 32 - 1) pair),
+    (`first33, .proj ``Prod (2 ^ 32) pair), (`last64, .proj ``Prod (2 ^ 64 - 1) pair), (`first65, .proj ``Prod (2 ^ 64) pair),
+    (`long, .proj ``Prod (2 ^ 200 + 1) pair), (`loose, .bvar 7), (`free, .fvar ⟨`f⟩), (`hole, .mvar ⟨`m⟩),
+    (`numeral, mkRawNatLit (2 ^ 200)), (`name, mkConst (.num (.num .anonymous (2 ^ 70)) 5)),
+    (`level, .sort (.succ (.max (.param `u) (.imax .zero (.mvar ⟨`l⟩)))))]
+  for (name, value) in odd do
+    let d := .defnDecl { name, levelParams := [], type := mkConst ``Nat, value, hints := .abbrev, safety := .safe }
+    match (← getEnv).addDeclCore 0 0 d none (doCheck := false) with
+    | .ok env => setEnv env
+    | .error e => throwError e.toMessageData {}
+-- ends: well

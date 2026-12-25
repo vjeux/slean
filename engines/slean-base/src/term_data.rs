@@ -294,9 +294,9 @@ pub fn expr_proj(structure: u64, index: u64, e: u64) -> u64 {
     expr_word(h, expr_range(e), depth, e)
 }
 
-/// The hash of a natural number literal with these 64-bit digits, the lowest first: `UInt64.ofNat`, the lowest one.
+/// The hash of the natural number with these 64-bit digits, the lowest first: `UInt64.ofNat`, the lowest one.
 #[inline]
-pub fn nat_literal(digits: &[u64]) -> u64 {
+pub fn nat_hash(digits: &[u64]) -> u64 {
     digits.first().copied().unwrap_or(0)
 }
 
@@ -349,10 +349,10 @@ mod tests {
             ("lam y x", expr_lam(y, x), 53887155832401),
             ("forallE y x", expr_forall(y, x), 53887155832401),
             ("letE y g x", expr_let(y, g, x), 53887405227132),
-            ("lit 7", expr_lit(nat_literal(&[7])), 2256147412),
+            ("lit 7", expr_lit(nat_hash(&[7])), 2256147412),
             (
                 "lit (2^130 + 5*2^64 + 3)",
-                expr_lit(nat_literal(&[3, 5, 4])),
+                expr_lit(nat_hash(&[3, 5, 4])),
                 3333531866,
             ),
             ("lit \"Lean\"", expr_lit(LEAN), 238523086),
