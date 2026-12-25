@@ -44,6 +44,7 @@ use convention::{Convention, Target};
 use small::NatDef;
 
 pub mod aot;
+mod choices;
 mod convention;
 mod damage;
 pub(crate) mod escape;
@@ -1285,6 +1286,13 @@ fn define_code(
     ctx: &mut cranelift_codegen::Context,
     what: impl std::fmt::Display,
 ) -> Result<(), String> {
+    // (quick code is compiled again once it's hot, spec 015 FR12: its branches do until then)
+    let algorithm = module.isa().flags().regalloc_algorithm();
+    if algorithm != settings::RegallocAlgorithm::SinglePass
+        && let Err(why) = choices::make(&mut ctx.func)
+    {
+        slean_base::logln!("jit", "{what}: its choices keep their branches: {why}");
+    }
     let mut compiles = || {
         let made = module.define_function(func, ctx);
         made.map_err(|e| not_compiled(&what, e))
