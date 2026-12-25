@@ -62,14 +62,19 @@ pub fn held(m: &Obj) -> Option<(Held, Name)> {
 /// spec 017 DEC-12: module `m`, whose outputs were removed, out of the package pack holding it, if one
 /// does (`slean_pack::held::hide`).
 pub fn hide(m: &Obj) -> std::io::Result<()> {
+    built_into(m);
     let lib = path(&crate::config::package::lean_lib_dir(md::module_pkg(m)));
-    let hidden = match module_at(&lib, &path(&md::olean_file(m.clone()))) {
+    match module_at(&lib, &path(&md::olean_file(m.clone()))) {
         Some(name) => slean_files::hide(&lib, &name),
         None => Ok(()),
-    };
+    }
+}
+
+/// This process builds module `m`, or puts it there from Lake's artifact cache ([`ended_well`]).
+pub fn built_into(m: &Obj) {
+    let lib = path(&crate::config::package::lean_lib_dir(md::module_pkg(m)));
     let mut into = BUILT_INTO.lock().unwrap_or_else(|e| e.into_inner());
     into.insert(lib);
-    hidden
 }
 
 /// The packages' directories of modules that this process builds modules into ([`ended_well`]).
@@ -130,8 +135,7 @@ pub fn say_where_the_setup_is(m: &Obj) -> std::io::Result<()> {
 /// records them itself (the trace may be that of the build before: Lake writes the new one after this). For a module of
 /// its package's pack they are in the trace that the install wrote with it. Where neither says them, or the build believes
 /// no record (`trust` is false: `lake build --rehash`), the parts are made from the pack, and hashed. (Of a package's
-/// pack a module's record is believed by `--rehash` too: its modules are one file with one content id, and making the
-/// files of one takes as long as thawing them all.)
+/// pack a module's record is believed by `--rehash` too: its modules are one file with one content id.)
 pub fn part_hashes(m: &Obj, held: &Held, trust: bool) -> Result<HashMap<Part, PartHash>, String> {
     let recorded = match held {
         Held::Own(_) if !trust => None,

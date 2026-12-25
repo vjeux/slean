@@ -312,7 +312,7 @@ fn check_modules(
     let files = files_of(regions);
     let now = slean_base::concurrency::par_map(files.len(), |i| {
         let (file, root) = &files[i];
-        let id = reader::identity_of(file, *root).flatten().map(|(id, _)| id);
+        let id = reader::file_of(file, *root);
         let by_id = id.map(|id| id.to_string()).filter(|id| its.contains(&**id));
         // (whether it was replaced since it was read, if its bytes aren't known)
         by_id.map(Ok).unwrap_or_else(|| {

@@ -3257,7 +3257,7 @@ pub fn seatbelt_profile(hide: &[PathBuf], keep: &Path) -> String {
 }
 
 /// Mounts an empty file system in memory at `dir`, which takes `size` at most, for this process and those that it starts.
-fn mount_memory(dir: &Path, size: &str) -> Result<(), String> {
+pub(crate) fn mount_memory(dir: &Path, size: &str) -> Result<(), String> {
     let st = Command::new("mount")
         .args(["-t", "tmpfs", "-o", &format!("size={size}"), "tmpfs"])
         .arg(dir)

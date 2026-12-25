@@ -6,7 +6,7 @@
 //! timer object exactly while it is running with a non-null `promise`.
 
 use super::ev::{Handle, Timer};
-use super::event_loop::Guard;
+use super::event_loop::{Guard, here};
 use super::{mk_mt_promise, promise_resolve};
 use crate::abi;
 use crate::frame::{AsObj, Borrowed, Owned};
@@ -43,12 +43,19 @@ unsafe extern "C-unwind" fn finalize(p: *mut c_void) {
             // A repeating timer without a pending promise may still be running, so the handle is
             // closed under the loop lock its callback runs under.
             let g = Guard::new();
+            promise = (*t).promise;
             // The Lean object is being freed: the close callback gets the struct instead.
             (*t).uv.handle.data = t as *mut c_void;
             let h = t as *mut Handle;
-            g.lp()
-                .close(h, Some(free_on_close), |lp| lp.timer_stop(t as *mut Timer));
-            promise = (*t).promise;
+            if here() {
+                // (it may be this timer's own callback that runs)
+                g.lp()
+                    .close(h, Some(free_on_close), |lp| lp.timer_stop(t as *mut Timer));
+            } else {
+                // spec 010 FR98: the loop's thread is in no callback now, and nobody else has the timer
+                g.lp().timer_stop(t as *mut Timer);
+                free_on_close(h);
+            }
         }
         if !promise.is_null() {
             lean_dec(promise);
@@ -57,7 +64,7 @@ unsafe extern "C-unwind" fn finalize(p: *mut c_void) {
 }
 
 /// # Safety
-/// `h` is a closed timer handle whose `data` is its boxed `TimerObj` (set by `finalize`), freed
+/// `h` is a timer handle that the loop has no more, whose `data` is its boxed `TimerObj` (set by `finalize`), freed
 /// here once.
 unsafe fn free_on_close(h: *mut Handle) {
     unsafe { drop(Box::from_raw((*h).data as *mut TimerObj)) }

@@ -302,7 +302,7 @@ dependencies = [
  "hashbrown 0.17.2",
  "libm",
  "log",
- "regalloc2",
+ "regalloc2 0.15.5",
  "rustc-hash",
  "serde",
  "smallvec",
@@ -897,6 +897,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "regalloc2"
+version = "0.15.5"
+dependencies = [
+ "regalloc2 0.15.4",
+]
+
+[[package]]
 name = "region"
 version = "3.0.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1166,6 +1173,7 @@ dependencies = [
  "cranelift-object",
  "hashbrown 0.17.2",
  "object",
+ "regalloc2 0.15.5",
  "slean-base",
  "slean-olean",
  "slean-os",

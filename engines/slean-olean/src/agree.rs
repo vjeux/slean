@@ -702,7 +702,7 @@ mod tests {
                 .map(|c| enc.constant(c).unwrap())
                 .collect();
             let list = |enc: &mut Encoder<'_, _>, ns: &[&str]| -> Vec<_> {
-                ns.iter().map(|n| enc.name(id(n))).collect()
+                ns.iter().map(|n| enc.name(id(n)).unwrap()).collect()
             };
             let names = list(&mut enc, &h.names);
             let imports = list(&mut enc, &h.imports);
@@ -724,11 +724,11 @@ mod tests {
                 order(&mut leaves);
                 let nodes = leaves.split(|(n, _)| *n == NEXT_X).map(|leaves| {
                     let leaves = leaves.iter().map(|&(n, i)| {
-                        let key = enc.name(id(n));
+                        let key = enc.name(id(n)).unwrap();
                         enc.ctor(0, vec![key, consts[i]], vec![])
                     });
                     let leaves = leaves.collect();
-                    let (key, leaves) = (enc.name(id("X")), enc.array(leaves));
+                    let (key, leaves) = (enc.name(id("X")).unwrap(), enc.array(leaves));
                     enc.ctor(1, vec![key, leaves], vec![])
                 });
                 let nodes = nodes.collect();

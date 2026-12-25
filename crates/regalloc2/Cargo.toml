@@ -1,0 +1,27 @@
+[package]
+# Cranelift's register allocator under its own name, for `[patch.crates-io]` in the workspace's Cargo.toml: the published crate as it is
+# (`allocator`), and what it makes of a function shown to whoever compiles it (spec 048 FR11). Its version is the one after the
+# published crate's, so that the two are told apart.
+name = "regalloc2"
+description = "Cranelift's register allocator, which shows what it made of a function (spec 048 FR11)"
+version = "0.15.5"
+edition = "2024"
+license = "Apache-2.0"
+repository = "https://github.com/vjeux/slean"
+
+# (a workspace of its own: it has the name of a package that the workspace depends on)
+[workspace]
+
+[lib]
+doctest = false
+
+[dependencies]
+allocator = { package = "regalloc2", version = "=0.15.4", default-features = false }
+
+# The features that Cranelift asks for by name.
+[features]
+default = ["std"]
+checker = ["allocator/checker"]
+enable-serde = ["allocator/enable-serde"]
+std = ["allocator/std"]
+trace-log = ["allocator/trace-log"]

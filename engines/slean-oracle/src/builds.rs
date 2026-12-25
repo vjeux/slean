@@ -248,9 +248,7 @@ impl Build {
             return Ok(None);
         };
         if is_pack(&bytes) {
-            return Ok(Some(hash::bytes(&lake_traces::without_lake_records(
-                &bytes,
-            ))));
+            return Ok(Some(hash::bytes(&lake_traces::without_lake_records(bytes))));
         }
         if !name.ends_with(".setup.json") {
             return Ok(Some(hash::bytes(&bytes)));

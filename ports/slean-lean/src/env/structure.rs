@@ -469,16 +469,8 @@ pub fn register_structure(
     let fields: Vec<StructureFieldInfo> = e.fields().iter().cloned().collect();
     let field_names: Vec<Name> = fields.iter().map(|f| f.field_name().clone()).collect();
     let mut sorted = fields;
-    // Field names are distinct, so any sort by `lt` is `qsort`'s order.
-    sorted.sort_by(|a, b| {
-        if field_info_lt(a, b) {
-            Ordering::Less
-        } else if field_info_lt(b, a) {
-            Ordering::Greater
-        } else {
-            Ordering::Equal
-        }
-    });
+    // (by Lean's own steps: a program may describe a structure with two fields of one name)
+    slean_base::sort::qsort(&mut sorted, field_info_lt);
     let info = StructureInfo::mk(
         name.clone(),
         LArray::from_vec(field_names),

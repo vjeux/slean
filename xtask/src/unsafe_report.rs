@@ -262,6 +262,8 @@ pub(crate) const FORBID: &[&str] = &[
     // The shared hash functions (Lean's mixHash and String.hash, FNV-1a): a leaf crate.
     // Step 3: the native Meta engines (isDefEq, SynthInstance, DiscrTree) on the kernel's arena.
     "slean-meta-arena",
+    // The published register allocator as it is, shown to whoever compiles (spec 048 FR11).
+    "regalloc2",
     // perf-kernel: the slean pack, the pointer-free storage format (spec 017 DEC-9): every
     // reference checked where it is read, no unsafe code.
     "slean-pack",

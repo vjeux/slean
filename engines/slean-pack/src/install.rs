@@ -18,12 +18,12 @@ use crate::compact;
 use crate::format::{DIR_ENTRY_LEN, HEADER_LEN};
 use crate::raw::{self, Backing, Pack};
 use slean_base::Cache;
-use slean_base::file::{FileId, Place};
+use slean_base::file::Place;
 use slean_base::open_cache::OpenCache;
 use slean_base::part::Part;
 use slean_base::replace::New;
 use slean_olean::archive::WritableMap;
-use slean_olean::file::{self, Opened};
+use slean_olean::file::{self, Opened, Version};
 use slean_olean::seal::{self, Key};
 use std::fmt;
 use std::io;
@@ -116,9 +116,9 @@ impl Raw {
     }
 
     /// The pack, its header and directory checked, and that it holds what its content id names: the one that the process has
-    /// of this file as it is now ([`now`]), while somebody has it or it's among the [`KEPT`] asked for last.
+    /// of this version of the file, while somebody has it or it's among the [`KEPT`] asked for last.
     fn pack(&self, path: &Path) -> Result<Arc<Pack>, Arc<Error>> {
-        PACKS.get_or_open((self.at, now(&self.raw)), (), || {
+        PACKS.get_or_open((self.at, self.raw.number()), (), || {
             let map = self.raw.mapped();
             let map = map.map_err(|e| Error::Io(path.to_path_buf(), e))?;
             let bad = |e| Error::Pack(path.to_path_buf(), e);
@@ -136,7 +136,7 @@ impl Raw {
 /// tells of later changes. (Reading all of it takes 0.3 s a gigabyte on one thread.)
 fn is_whole(file: &Opened, pack: &Pack) -> bool {
     use slean_olean::valid_cache::{NO_DIGEST, Policy, known, note};
-    let lasting = file.told() != file::Told::None;
+    let lasting = file.told().lasts();
     let id = file.id();
     if lasting && known(&id, Policy::WHOLE) {
         return true;
@@ -160,22 +160,21 @@ thread_local! {
 /// it.
 const KEPT: usize = 8;
 
-/// The packs that the process has open, by which file each is and what that was then.
-static PACKS: OpenCache<(Place, Now), (), Pack, Arc<Error>> = OpenCache::new(KEPT);
+/// The packs that the process has open, by which file and version each is.
+static PACKS: OpenCache<(Place, Version), (), Pack, Arc<Error>> = OpenCache::new(KEPT);
 
-/// What a pack's file is known by while the process has the pack: its place, its identity, and the content id that it says it has.
-type Now = (Place, FileId, [u8; 32]);
-
-/// [`Now`] of the raw pack `file`. (Its number wouldn't do ([`file::Version`]): one that was written a moment ago has another each
-/// time that it's opened, where the system can't say that nobody writes it any more, as on a Mac. Until Dec 25, 2026 a `lean` that had
-/// just unpacked Lean's library there mapped it anew, and read all of it, at each of the many times that it opened it in the
-/// three seconds after. While the pack is open no other file gets its place, and one that is written over in place, in the same
-/// moment even, says another content id.)
-fn now(file: &Opened) -> Now {
-    let mut says = [0; 32];
-    // (one that's too short for it doesn't open)
-    let _ = file.read_whole_at(&mut says, 48);
-    (file.place(), file.id(), says)
+/// The pack that this process has just put at `path`, once the kernel, where it can, says that nobody changes it any more: it
+/// changed in the present step of the clock, which is over in some milliseconds.
+fn settled(path: &Path) -> Result<(Opened, Option<Claims>), Error> {
+    let mut found = look(path)?;
+    for _ in 0..20 {
+        if found.0.told() != file::Told::Changing {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(2));
+        found = look(path)?;
+    }
+    Ok(found)
 }
 
 /// spec 017 FR77: from now on the pack in the file at `path` is open for those alone who have it. Whoever removes the file, or
@@ -346,9 +345,9 @@ fn find(path: &Path, homes: Homes<'_>) -> Result<Result<Raw, (Opened, Claims)>, 
     }
 }
 
-/// The raw copies that this process knows to be right, each by what it was then ([`now`]), and what they were unpacked from.
-fn found() -> slean_base::sync::MutexGuard<'static, Vec<(Now, Source)>> {
-    static FOUND: slean_base::sync::Mutex<Vec<(Now, Source)>> =
+/// The raw copies that this process knows to be right, each by its version, and what they were unpacked from.
+fn found() -> slean_base::sync::MutexGuard<'static, Vec<(Version, Source)>> {
+    static FOUND: slean_base::sync::Mutex<Vec<(Version, Source)>> =
         slean_base::sync::Mutex::new(Vec::new());
     FOUND.lock().unwrap_or_else(|e| e.into_inner())
 }
@@ -359,7 +358,7 @@ fn found() -> slean_base::sync::MutexGuard<'static, Vec<(Now, Source)>> {
 fn kept(home: &Home, claims: &Claims) -> Option<Opened> {
     let copy = home.dir.join(claims.name());
     let file = file::open(&copy).ok()?;
-    let this = (now(&file), claims.source());
+    let this = (file.number(), claims.source());
     if !found().contains(&this) {
         let key = (home.key)(&home.dir).ok()?;
         seal::known(&key, &copy, &file, std::slice::from_ref(&this.1.0)).ok()?;
@@ -411,8 +410,10 @@ fn unpack(path: &Path, file: &Opened, claims: &Claims, homes: Homes<'_>) -> Resu
         Err(Unpack::Io(e)) => (None, Some(e)),
     };
     // (where it couldn't be, another first read may have renamed its own raw pack over it meanwhile)
-    if let Ok((now, None)) = look(path) {
-        let sealed = made == Some(now.place());
+    if let Ok((now, None)) = settled(path) {
+        // What came out was compared with its content id. That's enough for this process where nobody can say what becomes of the file. Where the
+        // kernel can, it's read once more, and recorded for the user's other processes: of what came before, nobody would have told.
+        let sealed = made == Some(now.place()) && now.told() == file::Told::None;
         return Ok(Raw {
             sealed,
             ..Raw::itself(now)
@@ -486,13 +487,17 @@ pub(crate) fn decode_into(
 /// Seals the raw copy at `copy` of the compact pack `claims`, the file `made` that this process has just unpacked from it,
 /// for whoever asks next ([`kept`]); `None` when another file is there by now.
 fn keep(key: &Key, copy: &Path, claims: &Claims, made: Place) -> Option<Opened> {
-    let file = file::open(copy).ok().filter(|f| f.place() == made)?;
+    // (settled: its seal names this version for the next process only where the kernel tells of later changes)
+    let (file, _) = settled(copy).ok()?;
+    if file.place() != made {
+        return None;
+    }
     let source = claims.source();
     if let Ok(digest) = file.digest() {
         seal::note(key, copy, &file, &digest, std::slice::from_ref(&source.0));
     }
     // (this process knows it without the seal, should that not be written)
-    found().push((now(&file), source));
+    found().push((file.number(), source));
     Some(file)
 }
 
@@ -704,46 +709,159 @@ mod tests {
         let _ = std::fs::remove_dir_all(&d);
     }
 
-    /// spec 017 FR74: a pack that was written a moment ago, or that somebody may be writing still, is one pack however often it's opened, mapped once
-    /// and read whole once, and stays that one when nobody can be writing it any more. Written over in place it's another, by its content id where
-    /// nothing else tells. One that this process unpacks itself is read whole by nobody, nor is the raw copy of one whose
-    /// directory can't be written.
+    /// The directories whose files the tests of a pack that was just written go through: the temporary one, and one in memory where
+    /// there's one (Linux), whose files nobody can say of whether somebody writes them.
+    fn directories(name: &str) -> Vec<PathBuf> {
+        let mut all = vec![scratch(name)];
+        let memory = Path::new("/dev/shm");
+        if cfg!(target_os = "linux") && memory.is_dir() {
+            let d = memory.join(format!("slean-pack-install-{name}-{}", std::process::id()));
+            let _ = std::fs::remove_dir_all(&d);
+            std::fs::create_dir_all(&d).unwrap();
+            all.push(d);
+        }
+        all
+    }
+
+    /// How often this thread has read a pack whole since it was asked last.
+    fn reads() -> usize {
+        READS.with(|n| n.replace(0))
+    }
+
+    /// spec 017 FR74: where nobody can say whether a pack's file is still written, one that was written a moment ago is one pack however often it's
+    /// opened, mapped once and read whole once. Where the kernel says that somebody has it open for writing it's read whole each time, and
+    /// once more when nobody has. Written over in place it's another, by its content id where nothing else tells.
     #[test]
     fn a_pack_that_was_just_written_is_read_whole_once() {
-        let d = scratch("fresh");
-        let reads = || READS.with(|n| n.replace(0));
+        let mut says = Vec::new();
+        for d in directories("fresh") {
+            let file = d.join("P.slean");
+            std::fs::write(&file, sample()).unwrap();
+            let writer = || std::fs::File::options().append(true).open(&file).unwrap();
+            let writes = writer();
+            let told = file::open(&file).unwrap().told();
+            reads();
+            let first = open(&file).unwrap();
+            for _ in 0..5 {
+                let again = open(&file).unwrap();
+                assert_eq!(Arc::ptr_eq(&first, &again), told == file::Told::None);
+            }
+            let each = match told {
+                file::Told::None => 1,
+                file::Told::Changing => 6,
+                told => panic!("{told:?}, though it's open for writing"),
+            };
+            assert_eq!(reads(), each, "{told:?}");
+            drop(writes);
+            // (a child that another test starts may have it open a moment longer)
+            let (settled, _) = settled(&file).unwrap();
+            assert_ne!(settled.told(), file::Told::Changing);
+            let last = open(&file).unwrap();
+            assert!(Arc::ptr_eq(&last, &open(&file).unwrap()));
+            assert_eq!(reads(), each / 6, "{told:?}, once nobody writes it");
+
+            // Another one of the same length in its place, whatever time the file says it was written at.
+            let when = std::fs::metadata(&file).unwrap().modified().unwrap();
+            std::fs::write(&file, sample_of(3)).unwrap();
+            writer().set_modified(when).unwrap();
+            assert_ne!(open(&file).unwrap().content_id, first.content_id);
+            says.push(told);
+            let _ = std::fs::remove_dir_all(&d);
+        }
+        assert!(says.contains(&file::Told::None) || !Path::new("/dev/shm").is_dir());
+    }
+
+    /// spec 017 FR74: a byte stored into a pack through a mapping of its file, whose page isn't written back yet, leaves the file the identity
+    /// that it had. Where the kernel says that somebody has it mapped so, the pack is refused at the next time that it's opened, also when it was
+    /// stored after the pack was read last and nobody has the mapping any more. (perf-snapshot, Dec 25, 2026: the pack that the process had was given.)
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn a_byte_stored_through_a_mapping_is_seen() {
+        let d = scratch("stored");
+        let raw = sample();
+        let at = Pack::of_bytes(raw.clone()).unwrap().sections;
+        let at = at.iter().rfind(|s| !s.range.is_empty()).unwrap().range.end - 1;
         let file = d.join("P.slean");
-        std::fs::write(&file, sample()).unwrap();
-        // (where the kernel says whether somebody can write it, somebody can)
-        let writer = || std::fs::File::options().append(true).open(&file).unwrap();
-        let writes = writer();
-        reads();
-        let first = open(&file).unwrap();
-        assert_eq!(file::open(&file).unwrap().told(), file::Told::None);
-        for _ in 0..5 {
-            assert!(Arc::ptr_eq(&first, &open(&file).unwrap()));
+        std::fs::write(&file, &raw).unwrap();
+        let writes = std::fs::File::options()
+            .read(true)
+            .write(true)
+            .open(&file)
+            .unwrap();
+        let mut map = slean_olean::archive::map_writable(&writes).unwrap();
+        // (past the clock's step)
+        std::thread::sleep(std::time::Duration::from_millis(25));
+        let id = || slean_base::file::FileId::at(&file, true).unwrap();
+        let says = file::open(&file).unwrap().told() == file::Told::Changing;
+        for held in [true, false] {
+            // (a store is dated where the page was written back before it, which the system does when it likes: then it's tried again)
+            let unseen = (0..100).find_map(|_| {
+                map[at] = raw[at];
+                let (was, right) = (id(), open(&file).unwrap());
+                map[at] = raw[at] ^ 1;
+                (id() == was).then_some(right)
+            });
+            let right = unseen.expect("each store was dated");
+            if held {
+                assert_eq!(open(&file).is_err(), says);
+                assert!(!right.is_what_it_says(), "its mapping shows the file");
+            }
         }
-        drop(writes);
-        assert!(Arc::ptr_eq(&first, &open(&file).unwrap()));
-        assert_eq!(reads(), 1);
+        drop((map, writes));
+        let _ = settled(&file).unwrap();
+        assert_eq!(open(&file).is_err(), says);
+        let _ = std::fs::remove_dir_all(&d);
+    }
 
-        // Another one of the same length in its place, whatever time the file says it was written at.
-        let when = std::fs::metadata(&file).unwrap().modified().unwrap();
-        std::fs::write(&file, sample_of(3)).unwrap();
-        writer().set_modified(when).unwrap();
-        let second = open(&file).unwrap();
-        assert_ne!(second.content_id, first.content_id);
-        assert_eq!(reads(), 1);
-
-        // Unpacked in its place, and into the cache where that can't be written.
-        let packed = d.join("C.slean");
-        std::fs::write(&packed, compact_of(&sample_of(5))).unwrap();
-        let unpacked = open(&packed).unwrap();
-        for _ in 0..5 {
-            assert!(Arc::ptr_eq(&unpacked, &open(&packed).unwrap()));
+    /// spec 017 FR74: a compact pack that this process unpacks in its place is one pack from then on. Where the file's identity will tell of later
+    /// changes it's read whole once, and that's recorded for the user's other processes; elsewhere it isn't read. The raw copy of one whose
+    /// directory can't be written isn't read whole either: its seal says what it holds.
+    #[test]
+    fn what_a_process_unpacks_it_reads_whole_once_at_most() {
+        // (often: whether the file changed in the present step of the clock is chance)
+        let each = directories("unpacked").into_iter();
+        for (d, n) in each.flat_map(|d| (0..20).map(move |n| (d.clone(), n))) {
+            std::fs::create_dir_all(&d).unwrap();
+            let packed = d.join("C.slean");
+            std::fs::write(&packed, compact_of(&sample_of(500 + n))).unwrap();
+            reads();
+            let unpacked = open(&packed).unwrap();
+            for _ in 0..5 {
+                assert!(Arc::ptr_eq(&unpacked, &open(&packed).unwrap()));
+            }
+            assert!(!is_compact_file(&packed).unwrap());
+            let now = file::open(&packed).unwrap();
+            let lasts = now.told().lasts();
+            assert_eq!(reads(), usize::from(lasts), "{:?}", now.told());
+            use slean_olean::valid_cache::{Policy, known};
+            assert_eq!(known(&now.id(), Policy::WHOLE), lasts);
+            let _ = std::fs::remove_dir_all(&d);
         }
-        assert!(!is_compact_file(&packed).unwrap());
-        assert_eq!(reads(), 0);
+    }
+
+    /// See [`what_a_process_unpacks_it_reads_whole_once_at_most`].
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn a_raw_copy_is_not_read_whole_for_its_content_id() {
+        use std::os::fd::AsRawFd as _;
+        // (often: whether the copy changed in the present step of the clock is chance)
+        let d = scratch("copied");
+        let cache = d.join("cache");
+        let homes: Homes<'_> = &[&|| home::<1>(&cache)];
+        for n in 0..20 {
+            // (in a directory where nobody can make a file, so that it's never unpacked in place)
+            let packed = d.join(format!("{n}.slean"));
+            std::fs::write(&packed, compact_of(&sample_of(700 + n))).unwrap();
+            let held = std::fs::File::open(&packed).unwrap();
+            let path = PathBuf::from(format!("/proc/self/fd/{}", held.as_raw_fd()));
+            reads();
+            let first = open_with(&path, homes).unwrap();
+            for _ in 0..5 {
+                assert!(Arc::ptr_eq(&first, &open_with(&path, homes).unwrap()));
+            }
+            assert!(is_compact_file(&path).unwrap(), "left as it is");
+            assert_eq!(reads(), 0);
+        }
         let _ = std::fs::remove_dir_all(&d);
     }
 

@@ -914,13 +914,13 @@ fn check_places(root: &Path, tree: &Tree) -> Result<(Vec<String>, usize, usize),
 }
 
 /// A token of a file's code, with its line.
-struct Tok {
-    kind: Kind,
+pub(crate) struct Tok {
+    pub(crate) kind: Kind,
     line: usize,
 }
 
 #[derive(PartialEq)]
-enum Kind {
+pub(crate) enum Kind {
     Name(String),
     Mark(char),
     Open(Delimiter),
@@ -934,7 +934,7 @@ enum Kind {
 }
 
 /// The tokens of `code` in a row, but for documentation and what's only there for tests.
-fn flat(code: TokenStream, out: &mut Vec<Tok>) {
+pub(crate) fn flat(code: TokenStream, out: &mut Vec<Tok>) {
     let all: Vec<TokenTree> = code.into_iter().collect();
     let mut i = 0;
     while i < all.len() {
@@ -1317,7 +1317,7 @@ fn said(attrs: &[syn::Attribute]) -> Vec<String> {
         .collect()
 }
 
-fn only_for_tests(attrs: &[syn::Attribute]) -> bool {
+pub(crate) fn only_for_tests(attrs: &[syn::Attribute]) -> bool {
     attrs.iter().any(|a| for_tests(a.meta.to_token_stream()))
 }
 

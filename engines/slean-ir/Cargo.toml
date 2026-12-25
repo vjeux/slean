@@ -24,6 +24,8 @@ cranelift-module = { workspace = true }
 cranelift-jit = { workspace = true }
 cranelift-native = { workspace = true }
 cranelift-object = { workspace = true }
+# spec 048 FR11: what the register allocator made of a function, for the check of it.
+regalloc2 = { workspace = true }
 # The running executable's Mach-O UUID on macOS (exe_build_id), read from its file: no unsafe;
 # spec 035 FR10/FR11: the symbols of an executable's objects and archives (exe_link.rs).
 object = { workspace = true, features = ["read_core", "macho", "elf", "coff", "pe", "archive", "std"] }
