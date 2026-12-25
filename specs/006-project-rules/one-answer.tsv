@@ -234,7 +234,7 @@ number-cut	ports/slean-lean/src/meta_match/match_/simp_h.rs	2
 number-cut	ports/slean-lean/src/meta_match/size_of.rs	26
 number-cut	ports/slean-lean/src/meta_match/util.rs	1
 number-cut	ports/slean-lean/src/meta_match/with_ptr_eq.rs	4
-number-cut	ports/slean-lean/src/parser/safe/basic.rs	33
+number-cut	ports/slean-lean/src/parser/safe/basic.rs	32
 number-cut	ports/slean-lean/src/parser/safe/doc.rs	53
 number-cut	ports/slean-lean/src/parser/safe/doc_formatter.rs	2
 number-cut	ports/slean-lean/src/parser/safe/doc_quot.rs	4

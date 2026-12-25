@@ -512,31 +512,6 @@ pub fn inductive_ctors(m: &mut MetaM<'_>, c: &Name) -> Option<Vec<Name>> {
     }
 }
 
-/// `matchConstStructure f`: the constructor, the universe levels, the number of parameters and
-/// the number of fields, when `f` is an inductive type with exactly one constructor.
-pub fn match_const_structure(
-    m: &mut MetaM<'_>,
-    f: &Expr,
-) -> Option<(Name, List<lean_types::lean::level::Level>, usize, usize)> {
-    use lean_types::lean::declaration::{ConstantInfoView, ConstructorValApi};
-    let lean_types::lean::expr::ExprView::Const { decl_name, us } = f.view() else {
-        return None;
-    };
-    let ctors = inductive_ctors(m, decl_name)?;
-    let [ctor] = ctors.as_slice() else {
-        return None;
-    };
-    match env_find(m, ctor)?.view() {
-        ConstantInfoView::CtorInfo { val } => Some((
-            ctor.clone(),
-            us.clone(),
-            val.num_params().to_small()?,
-            val.num_fields().to_small()?,
-        )),
-        _ => None,
-    }
-}
-
 /// `checkApp f a`.
 pub fn check_app(m: &mut MetaM<'_>, f: Expr, a: Expr) -> MetaResult<()> {
     crate::meta::check::exports::check_app(m, f, a).map(|_| ())
@@ -625,13 +600,6 @@ pub fn mvar_counter(m: &MetaM<'_>) -> Nat {
 
 /// `stx.toNat`: a numeral's value, 0 otherwise.
 pub use slean_init::core_data::init::meta::defs::syntax_to_nat;
-
-/// `stx.isStrLit?`.
-pub fn is_str_lit_q(stx: &lean_types::init::prelude::Syntax) -> Option<String> {
-    slean_init::core_data::init::meta::defs::syntax_is_str_lit_q(stx)
-        .get()
-        .map(|s| s.as_str().to_owned())
-}
 
 /// `withAssignableSyntheticOpaque x` in `MetaM`.
 pub fn with_assignable_synthetic_opaque<R>(

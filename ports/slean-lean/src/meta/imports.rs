@@ -368,11 +368,6 @@ pub fn environment_tracked_gen(env: &Environment) -> Nat {
     crate::env::environment::tracked_gen(env)
 }
 
-/// `Lean.Environment.markRecordingStart env`.
-pub fn environment_mark_recording_start(env: Environment) -> Environment {
-    crate::env::environment::mark_recording_start(env)
-}
-
 pub use crate::core::rt::imports::environment_set_recording_deps;
 
 /// `Lean.MetavarContext`'s `assign`: `mctx` with `id := val` (`lean_assign_mvar`).

@@ -430,13 +430,6 @@ pub fn check_interrupted(m: &mut CoreM<'_>) -> CoreResult<Obj> {
     crate::core::rt::imports::core_check_interrupted(m).map(|()| unit())
 }
 
-/// `Core.checkMaxHeartbeats moduleName`: against the context's `maxHeartbeats`.
-pub fn check_max_heartbeats(m: &mut CoreM<'_>, module_name: lean_obj::LString) -> CoreResult<Obj> {
-    let max = m.ctx().to_cold().max_heartbeats().clone();
-    let opt = Name::str(Name::anonymous(), lean_obj::LString::new("maxHeartbeats"));
-    check_max_heartbeats_core(m, module_name, opt, &max)
-}
-
 /// `Core.checkSystem moduleName`: cancellation, then heartbeats.
 #[lean_obj::lean_export("Lean.Core.checkSystem", boxed, types(ret = "()"))]
 pub fn check_system(m: &mut CoreM<'_>, module_name: lean_obj::LString) -> CoreResult<Obj> {

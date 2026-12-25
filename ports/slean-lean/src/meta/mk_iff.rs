@@ -1008,9 +1008,6 @@ pub mod exports {
     pub fn select(m: &mut MetaM<'_>, i: Nat, n: Nat, goal: MVarId) -> R<MVarId> {
         super::select(m, usize_of(&i), usize_of(&n), &goal)
     }
-    pub fn update_lambda_binder_info_d_bang(e: Expr) -> Expr {
-        super::update_lambda_binder_info_d(&e)
-    }
     pub fn init(l: List<Obj>) -> List<Obj> {
         let v: Vec<Obj> = l.iter().cloned().collect();
         List::from_vec(super::init(&v))

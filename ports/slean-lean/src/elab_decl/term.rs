@@ -482,32 +482,6 @@ pub(crate) fn without_sorry_warning<T>(
     )
 }
 
-/// `{}`: the empty metavariable context (Lean/MetavarContext.lean, every field at its default).
-pub(crate) fn empty_mctx() -> lean_types::lean::metavar_context::MetavarContext {
-    use lean_types::lean::metavar_context::{MetavarContext, MetavarContextApi};
-    use slean_rt::containers::phash_map::PersistentHashMapExt;
-    let zero = || lean_obj::Nat::from_u64(0);
-    // v4.36 alone has the `synthNormMemo` slot; v4.37 dropped it.
-
-    {
-        use lean_types::lean::metavar_context::{SynthNormMemoSlot, SynthNormMemoSlotApi};
-        MetavarContext::mk(
-            zero(),
-            zero(),
-            zero(),
-            zero(),
-            PersistentHashMapExt::empty(),
-            PersistentHashMapExt::empty(),
-            PersistentHashMapExt::empty(),
-            PersistentHashMapExt::empty(),
-            PersistentHashMapExt::empty(),
-            PersistentHashMapExt::empty(),
-            PersistentHashMapExt::empty(),
-            SynthNormMemoSlot::mk(lean_types::Option::none()),
-        )
-    }
-}
-
 /// The default `Term.Context` (`{}`, as `TermElabM.run'` takes it): every field at its default
 /// (Lean/Elab/Term/TermElabM.lean, `structure Context`).
 pub(crate) fn default_term_context() -> lean_types::lean::elab::term::term_elab_m::Context {
