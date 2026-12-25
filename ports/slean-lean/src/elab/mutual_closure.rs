@@ -706,7 +706,7 @@ fn is_applicable_r(r: &Replacement, e: &Expr) -> bool {
 pub fn replacement_apply(r: lean_obj::Obj, e: &Expr) -> Expr {
     use slean_rt::containers::tree_map::TreeMapExt;
     let r = Replacement::from_obj(r);
-    if r.size() == 1 && !is_applicable_r(&r, e) {
+    if r.size() == Nat::small(1) && !is_applicable_r(&r, e) {
         return e.clone();
     }
     let (f, _scope_f) = crate::elab::scoped::scoped_fn(1, move |args| {

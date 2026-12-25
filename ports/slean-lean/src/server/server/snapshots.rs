@@ -56,7 +56,7 @@ fn snapshot_info_tree_raw(s: Snapshot) -> InfoTree {
     );
     let info_state = st.get().clone();
     let trees = info_state.trees();
-    if PersistentArrayExt::size(trees) != 1 {
+    if *PersistentArrayExt::size(trees) != Nat::small(1) {
         // `assert! infoState.trees.size == 1`.
         let msg = slean_init::system::init::util::mk_panic_message_with_decl(
             &LString::new("Lean.Server.Snapshots"),

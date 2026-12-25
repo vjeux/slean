@@ -113,7 +113,7 @@ fn get_curr_vars(m: &mut PM<'_>) -> Res<Vars> {
     {
         let epoch = m.ctx().epoch().clone();
         let history = PersistentArray::<Prod<Vars, VarMap>>::cast_ref(s.vars_history()).clone();
-        if epoch == Nat::small(PersistentArrayExt::size(&history)) {
+        if epoch == PersistentArrayExt::size(&history).clone() {
             Ok(Vars::cast_ref(s.vars()).clone())
         } else {
             Ok(at(&history, idx(&epoch)).fst().clone())
@@ -128,7 +128,7 @@ fn get_var_map(m: &mut PM<'_>) -> Res<VarMap> {
     {
         let epoch = m.ctx().epoch().clone();
         let history = PersistentArray::<Prod<Vars, VarMap>>::cast_ref(s.vars_history()).clone();
-        if epoch == Nat::small(PersistentArrayExt::size(&history)) {
+        if epoch == PersistentArrayExt::size(&history).clone() {
             Ok(VarMap::cast_ref(s.var_map()).clone())
         } else {
             Ok(at(&history, idx(&epoch)).snd().clone())
@@ -2114,18 +2114,25 @@ pub fn with_proof_context(
     {
         let num_epochs = PersistentArrayExt::size(PersistentArray::<Prod<Vars, VarMap>>::cast_ref(
             get(g)?.vars_history(),
-        )) + 1;
-        let mut ctxs = Vec::with_capacity(num_epochs);
-        for _ in 0..num_epochs {
+        ))
+        .add(&Nat::small(1));
+        let mut ctxs = Vec::new();
+        let mut decls = Vec::new();
+        for _ in 0..num_epochs.saturating_usize() {
             ctxs.push(Expr::fvar(crate::meta::basic::MetaOps::mk_fresh_fvar_id(
                 meta(g),
             )));
+            decls.push(empty_decls());
         }
         let ring_ctx = Expr::fvar(crate::meta::basic::MetaOps::mk_fresh_fvar_id(meta(g)));
-        let pctx = PCtx::mk(LArray::from_vec(ctxs), Nat::small(num_epochs - 1), ring_ctx);
+        let pctx = PCtx::mk(
+            LArray::from_vec(ctxs),
+            num_epochs.sub(&Nat::small(1)),
+            ring_ctx,
+        );
         let init = PState::mk(
             HashMap::from_obj(e8()),
-            LArray::from_vec((0..num_epochs).map(|_| empty_decls()).collect()),
+            LArray::from_vec(decls),
             HashMap::from_obj(e8()),
             HashMap::from_obj(e8()),
         );
@@ -2138,7 +2145,7 @@ pub fn with_proof_context(
             let history =
                 PersistentArray::<Prod<Vars, VarMap>>::cast_ref(get(goal(m))?.vars_history())
                     .clone();
-            let n = PersistentArrayExt::size(&history);
+            let n = PersistentArrayExt::size(&history).saturating_usize();
             for i in 0..n {
                 let c = elem(ctxs.as_slice(), i, inst_inhabited_expr);
                 let vars = at(&history, i).fst().clone();

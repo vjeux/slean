@@ -88,7 +88,7 @@ pub mod entries {
     }
     /// `VersoModuleDocs.isEmpty`.
     pub fn is_empty(docs: &VersoModuleDocs) -> bool {
-        PersistentArrayExt::size(docs.snippets()) == 0
+        PersistentArrayExt::size(docs.snippets()).is_zero()
     }
     /// `VersoModuleDocs.add`.
     #[lean_obj::lean_export("Lean.VersoModuleDocs.add")]

@@ -552,7 +552,7 @@ pub fn mk_snapshot_q(
     }
     let traces = st.trace_state().traces();
     if !crate::data::vocab::message::has_unreported(&msgs)
-        && PersistentArrayExt::size(traces) == 0
+        && PersistentArrayExt::size(traces).is_zero()
         && st.snapshot_tasks().is_empty()
     {
         return lean_types::Option::none();

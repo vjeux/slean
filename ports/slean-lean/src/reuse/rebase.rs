@@ -576,7 +576,7 @@ impl<'a> Rebase<'a> {
         // cell for the interactive diagnostics that the reporter memorizes (the fast report of the next version reads them,
         // spec 031 FR99): the old one holds the old places.
         let log = s.diagnostics().msg_log();
-        let none = |a: &Messages| PersistentArrayExt::size(a) == 0;
+        let none = |a: &Messages| PersistentArrayExt::size(a).is_zero();
         if none(log.reported()) && none(log.unreported()) {
             return Ok(s.clone().with_info_tree_q(t));
         }
@@ -662,7 +662,7 @@ impl<'a> Rebase<'a> {
         use lean_types::lean::util::trace::TraceStateApi as _;
         use slean_rt::containers::persistent_array::PersistentArrayExt;
         // Traces hold syntax too; a command leaves none (its traces became messages).
-        if PersistentArrayExt::size(s.trace_state().traces()) != 0 {
+        if !PersistentArrayExt::size(s.trace_state().traces()).is_zero() {
             return Err("a later command's state holds traces".into());
         }
         let info = self.info_state(s.info_state())?;

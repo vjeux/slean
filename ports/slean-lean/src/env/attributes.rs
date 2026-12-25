@@ -1062,7 +1062,7 @@ static RTA_STATS_PREFIX: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| {
 #[lean_obj::lean_export("Lean.registerTagAttribute._lam_2")]
 pub fn rta_stats_lam(s: Obj) -> Obj {
     use lean_types::init::data::format::basic::{Format, FormatApi};
-    let n = lean_obj::Nat::from_u64(TagSet::from_obj(s).size() as u64);
+    let n = TagSet::from_obj(s).size();
     let text = Format::text(slean_init::core_data::init::data::repr::nat_repr_fast(n));
     Format::append(Format::from_obj(RTA_STATS_PREFIX.get().clone()), text).into_obj()
 }
@@ -1330,7 +1330,7 @@ static RPAE_STATS_PREFIX: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| {
 pub fn rpae_stats_lam(s: Obj) -> Obj {
     use lean_types::init::data::format::basic::{Format, FormatApi};
     let s = ParamState::from_obj(s);
-    let n = lean_obj::Nat::from_u64(ParamMap::cast_ref(s.snd()).size() as u64);
+    let n = ParamMap::cast_ref(s.snd()).size();
     let text = Format::text(slean_init::core_data::init::data::repr::nat_repr_fast(n));
     Format::append(Format::from_obj(RPAE_STATS_PREFIX.get().clone()), text).into_obj()
 }
@@ -1593,7 +1593,7 @@ static REA_STATS_PREFIX: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| {
 #[lean_obj::lean_export("Lean.registerEnumAttributes._redArg._lam_2")]
 pub fn rea_stats_lam(s: Obj) -> Obj {
     use lean_types::init::data::format::basic::{Format, FormatApi};
-    let n = lean_obj::Nat::from_u64(ParamMap::from_obj(s).size() as u64);
+    let n = ParamMap::from_obj(s).size();
     let text = Format::text(slean_init::core_data::init::data::repr::nat_repr_fast(n));
     Format::append(Format::from_obj(REA_STATS_PREFIX.get().clone()), text).into_obj()
 }

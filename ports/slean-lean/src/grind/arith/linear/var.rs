@@ -43,9 +43,7 @@ pub fn mk_var(m: &mut LinearM<'_>, e: Expr, mark: bool) -> Res<Nat> {
     {
         return Ok(v.clone());
     }
-    let var = Nat::small(PersistentArrayExt::size(PersistentArray::<Expr>::cast_ref(
-        s.vars(),
-    )));
+    let var = PersistentArrayExt::size(PersistentArray::<Expr>::cast_ref(s.vars())).clone();
     let (e2, var2) = (e.clone(), var.clone());
     modify_struct_with(m, move |s: Struct| {
         let vars = PersistentArray::<Expr>::cast_ref(s.vars())

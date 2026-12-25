@@ -172,8 +172,7 @@ fn is_simple_fvar(m: &mut MetaM<'_>, e: &Expr) -> Res<bool> {
     let decl = crate::meta::meta_basic::exports::fvar_id_get_decl(m, fvar_id.clone())?;
     // `LocalContext.numIndices` is `decls.size`; Nat subtraction saturates.
     let num_indices = slean_rt::containers::PersistentArrayExt::size(m.lctx().decls());
-    if crate::data::vocab::local_context::index(&decl) == Nat::small(num_indices.saturating_sub(1))
-    {
+    if crate::data::vocab::local_context::index(&decl) == num_indices.sub(&Nat::small(1)) {
         return Ok(true);
     }
     is_prop(m, crate::data::vocab::local_context::ty(&decl))

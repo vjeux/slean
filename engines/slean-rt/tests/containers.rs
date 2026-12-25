@@ -2,7 +2,7 @@
 //! model, with a key whose hash forces collision nodes and deep tries; persistence (a shared map
 //! is copied, never changed) and in-place updates of exclusive maps.
 
-use lean_obj::{HashEq, Kind, LString, Lean, Obj, Value};
+use lean_obj::{HashEq, Kind, LString, Lean, Nat, Obj, Value};
 use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
 use lean_types::lean::data::persistent_hash_set::PersistentHashSet;
 use lean_types::lean_std::data::hash_map::basic::HashMap;
@@ -315,7 +315,7 @@ fn tree_map_matches_a_model() {
             s = s.erase(by_value, &key(k));
             model.remove(&k);
         }
-        assert_eq!(m.size(), model.len());
+        assert_eq!(m.size(), Nat::small(model.len()));
     }
     check_balanced(m.obj());
     check_balanced(s.obj());
@@ -334,7 +334,10 @@ fn tree_map_matches_a_model() {
     let shared = m.clone();
     let n = shared.size();
     let m2 = m.insert(by_value, key(100_000), val(0));
-    assert_eq!((shared.size(), m2.size()), (n, n + 1));
+    assert_eq!(
+        (shared.size(), m2.size()),
+        (n.clone(), n.add(&Nat::small(1)))
+    );
 }
 
 /// spec 003 FR8: an update of a multi-threaded tree map through its only reference (an
@@ -377,7 +380,6 @@ fn tree_map_updates_a_multi_threaded_map_held_once_in_place() {
 /// included) and compare by value.
 #[test]
 fn nat_keys() {
-    use lean_obj::Nat;
     use slean_rt::containers::Key;
     let big = Nat::from_limbs(&[5, 1]);
     assert_eq!(big.key_hash(), 5);
@@ -443,7 +445,7 @@ fn persistent_array_push_get_fold() {
     for i in 0..n {
         a = a.push(Obj::boxed(i));
     }
-    assert_eq!(a.size(), n);
+    assert_eq!(*a.size(), Nat::small(n));
     for i in [0, 1, 31, 32, 33, 1023, 1024, 1025, 32767, 32768, n - 1] {
         assert_eq!(a.get(i).and_then(|o| o.unbox()), Some(i), "element {i}");
     }
@@ -456,7 +458,10 @@ fn persistent_array_push_get_fold() {
     assert_eq!(next, n);
     let shared = a.clone();
     let b = a.push(Obj::boxed(n));
-    assert_eq!((shared.size(), b.size()), (n, n + 1));
+    assert_eq!(
+        (shared.size(), b.size()),
+        (&Nat::small(n), &Nat::small(n + 1))
+    );
 }
 
 /// The red-black invariants: no red node has a red child, every path has the same number of
@@ -628,7 +633,7 @@ fn the_empty_tree_map_is_box_1() {
     use slean_rt::containers::TreeMapExt;
     let m = TreeMap::<K, LString>::empty();
     assert_eq!(m.obj().unbox(), Some(1));
-    assert_eq!(m.size(), 0);
+    assert_eq!(m.size(), Nat::small(0));
     let bad = std::panic::catch_unwind(|| TreeMap::<K, LString>::from_obj(Obj::boxed(0)).size());
     assert!(bad.is_err(), "box(0) read as a tree");
 }
@@ -693,7 +698,7 @@ fn tree_map_filter_links_as_lean() {
     assert_eq!(filter(|k| k == 10), "(1 10 . .)");
     assert_eq!(filter(|_| false), ".");
     // The map itself is shared, so unchanged.
-    assert_eq!(raw::size(&m), 20);
+    assert_eq!(raw::size(&m), Nat::small(20));
 }
 
 /// spec 002 FR36: a tree made by hand, its sizes any numbers, is rebalanced as by Lean's `insert!`,

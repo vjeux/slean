@@ -5534,7 +5534,8 @@ impl<'a> LaterContexts<'a> {
         let mut names = consts.chain(std::iter::once_with(every).flatten());
         let (mut met, mut left) = (Vec::new(), Vec::new());
         while now.is_none() {
-            let is_last = |(before, ..): &(Contexts, _, _)| before.size() + 1 == at.size();
+            let is_last =
+                |(before, ..): &(Contexts, _, _)| before.size().add(&Nat::small(1)) == at.size();
             let Some(i) = met.iter().position(is_last) else {
                 let Some(name) = names.next() else { break };
                 if let Some(ctx) = at
@@ -7500,11 +7501,15 @@ pub(crate) fn map_later_list_entries(
     }
     // The array: the entries past `before`'s, mapped.
     let mut arr = fpair.snd().clone();
-    for i in PersistentArrayExt::size(bpair.snd())..PersistentArrayExt::size(&arr) {
-        let mapped = arr.get(i).map(f);
-        if let Some(x) = mapped {
-            arr = arr.set(i, x);
-        }
+    // (an array made by hand can say any size)
+    let of = |a: &PersistentArray<Obj>| PersistentArrayExt::size(a).to_small();
+    let none = "the extension's array hasn't all the entries that it says";
+    let (Some(from), Some(to)) = (of(bpair.snd()), of(&arr)) else {
+        return Err(none.into());
+    };
+    for i in from..to {
+        let x = arr.get(i).map(f).ok_or(none)?;
+        arr = arr.set(i, x);
     }
     let patched = fs
         .with_state(lean_types::Prod::new(list, arr).into_obj())
