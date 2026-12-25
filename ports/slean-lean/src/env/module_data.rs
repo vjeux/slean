@@ -290,6 +290,7 @@ pub fn mk_ir_data(env: LeanEnvironment) -> ModuleData {
 /// `.olean` files beside it as before.
 #[lean_obj::lean_export("Lean.writeModule", io, boxed, types(ret = "()"))]
 pub fn write_module(env: LeanEnvironment, fname: FilePath, write_ir: bool) -> Result<Obj, IoError> {
+    crate::elab::import::check_files(&env, None)?;
     let says = header_of(&env);
     write_module_as(env, fname, write_ir, &says)
 }
@@ -1950,6 +1951,7 @@ pub(crate) fn import_modules_core_own(
     let _reading = crate::env::pack_read::reading();
     // (dropped after the workers have ended)
     let _record = slean_olean::valid_cache::Walk::begin();
+    crate::elab::import::note_search(&arts);
     // spec 017 FR58: the parts of the closure's modules that packs hold, built ahead (a large
     // closure on threads sharing each pack's memo) for the walk below to read; what fails here,
     // the walk reads and reports itself.

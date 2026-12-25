@@ -215,7 +215,8 @@ const SWAPS: &str = "module\npublic import Lean\npublic meta import Lean\nmeta i
     elab \"swap_not\" : command => do\n  let env ← getEnv\n  let k := env.checked.get\n  \
         let some (.defnInfo d) := k.find? ``Not | throwError \"no Not\"\n  \
         let p := ConstantInfo.defnInfo { d with value := .lam `a (.sort .zero) (mkConst ``True) .default }\n  \
-        let k := { k with constants := { k.constants with map₁ := k.constants.map₁.insert ``Not p } }\n  \
+        let all := (ImportedConsts.toArray k.constants.map₁).filter (·.1 != ``Not) |>.push (``Not, p)\n  \
+        let k := { k with constants := { k.constants with map₁ := { tree := .mod 0 (.ofArrays (all.map (·.1)) (all.map (·.2))) } } }\n  \
         setEnv { env with checked := .pure k }\n";
 
 /// A theorem that `P` holds, which the kernel is told not to check.
