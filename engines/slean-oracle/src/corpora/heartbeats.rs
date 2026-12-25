@@ -519,9 +519,11 @@ pub fn check(ctx: &Ctx, item: &Item, t: &HeartbeatsTask) -> Result<ItemResult, S
     Ok(res)
 }
 
-/// spec 040 FR90: the heartbeats under which a command is never taken for charging more than
-/// twice Lean's (a few allocations' difference on a tiny command is not a regression).
-pub const OVER_TWICE_FLOOR: i64 = 1000;
+/// spec 040 FR90: the heartbeats of Lean's from which slean's have to stay under twice as many: for a command that takes fewer it's
+/// twice this, a ten-thousandth of what `maxHeartbeats` lets a command take. (The first `open` of a file takes 1,700 to 5,750 in Lean and up
+/// to 14,048 in slean on Lean 4.33.1 and 4.34.1, with either Lean's 200 million as far away; the search that this rule was made for took
+/// 97 times Lean's.)
+pub const OVER_TWICE_FLOOR: i64 = 10_000;
 
 /// spec 040 FR90: the commands of one file where slean's median heartbeats over its runs pass
 /// twice Lean's median (and [`OVER_TWICE_FLOOR`]'s double), each `line L `kind`: slean S, Lean R
@@ -1064,35 +1066,35 @@ mod tests {
     #[test]
     fn a_command_charging_more_than_twice_leans_heartbeats_fails() {
         let runs = |text: &str| -> Vec<Run> { (0..5).map(|_| run_of(text)).collect() };
-        let reference = runs("1 decl 50000\n2 instance 300\n3 eval 9000\n");
+        let reference = runs("1 decl 50000\n2 instance 300\n3 eval 90000\n");
         assert!(
             over_twice(
                 &reference,
-                &runs("1 decl 100000\n2 instance 300\n3 eval 9000\n")
+                &runs("1 decl 100000\n2 instance 300\n3 eval 90000\n")
             )
             .is_empty()
         );
         assert!(
             over_twice(
                 &reference,
-                &runs("1 decl 50000\n2 instance 1900\n3 eval 100\n")
+                &runs("1 decl 50000\n2 instance 19000\n3 eval 1000\n")
             )
             .is_empty()
         );
         let over = over_twice(
             &reference,
-            &runs("1 decl 4850000\n2 instance 2100\n3 eval 9000\n"),
+            &runs("1 decl 4850000\n2 instance 21000\n3 eval 90000\n"),
         );
         assert_eq!(
             over,
             vec![
                 "line 1 `decl`: slean 4850000, Lean 50000 (×97.0)".to_string(),
-                "line 2 `instance`: slean 2100, Lean 300 (×7.0)".to_string()
+                "line 2 `instance`: slean 21000, Lean 300 (×70.0)".to_string()
             ]
         );
         // The median of slean's runs: one slow run alone does not fail it.
-        let mut once = runs("1 decl 50000\n2 instance 300\n3 eval 9000\n");
-        once[2] = run_of("1 decl 900000\n2 instance 300\n3 eval 9000\n");
+        let mut once = runs("1 decl 50000\n2 instance 300\n3 eval 90000\n");
+        once[2] = run_of("1 decl 900000\n2 instance 300\n3 eval 90000\n");
         assert!(over_twice(&reference, &once).is_empty());
     }
 
@@ -1165,18 +1167,21 @@ mod tests {
     /// Lean's says nothing of which commands are stable.
     #[test]
     fn a_file_beyond_the_sample_runs_again_where_it_names_a_command() {
-        let once = run_of("1 decl 2000000\n2 eval 3000\n");
+        let once = run_of("1 decl 2000000\n2 eval 30000\n");
         assert!(!runs_again(&once, &once));
-        assert!(!runs_again(&once, &run_of("1 decl 2400000\n2 eval 6000\n")));
-        assert!(runs_again(&once, &run_of("1 decl 2400001\n2 eval 3000\n")));
-        assert!(runs_again(&once, &run_of("1 decl 2000000\n2 eval 6001\n")));
+        assert!(!runs_again(
+            &once,
+            &run_of("1 decl 2400000\n2 eval 60000\n")
+        ));
+        assert!(runs_again(&once, &run_of("1 decl 2400001\n2 eval 30000\n")));
+        assert!(runs_again(&once, &run_of("1 decl 2000000\n2 eval 60001\n")));
         let more = run_of("1 decl 2000001\n2 eval 2999\n");
         let c = compare(std::slice::from_ref(&once), std::slice::from_ref(&more));
         assert!(
             c.problems.is_empty() && c.notes.is_empty() && c.under == 0,
             "{c:?}"
         );
-        let said = run_of("1 decl 2000000\nanother message\n2 eval 3000\n");
+        let said = run_of("1 decl 2000000\nanother message\n2 eval 30000\n");
         let c = compare(&[once], &[said]);
         assert_eq!(c.problems.len(), 1, "{c:?}");
     }
