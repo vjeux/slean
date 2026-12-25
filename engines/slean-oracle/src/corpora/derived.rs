@@ -470,6 +470,33 @@ mod tests {
         let _ = std::fs::remove_dir_all(&tmp);
     }
 
+    /// spec 040 FR106: Lean reads each file of `tests/lean` past its beginning: behind a module's comment an `import` ends the file with an
+    /// error, on both sides, and then the test asks nothing. (`errors_recovered.lean` has such an `import` among its errors.)
+    #[test]
+    fn the_imports_of_a_test_come_first() {
+        let mut files = vec![];
+        lean_files(&repo_root().join("tests").join("lean"), &mut files).unwrap();
+        assert!(files.len() > 1000, "{} files", files.len());
+        let late = |f: &PathBuf| {
+            let text = std::fs::read_to_string(f).unwrap();
+            let of_the_head =
+                |w: &str| matches!(w, "module" | "prelude" | "public" | "meta" | "import");
+            // (the tokens that begin a line, and those behind them that are words of an `import`)
+            let mut behind = false;
+            slean_base::lean_text::tokens(&text).any(|t| {
+                let line = &text[text[..t.start].rfind('\n').map_or(0, |n| n + 1)..t.start];
+                let import = t.is("import") && line.split_whitespace().all(of_the_head);
+                behind |= line.is_empty() && !of_the_head(t.text);
+                import && behind
+            })
+        };
+        let late: Vec<_> = files.iter().filter(|f| late(f)).collect();
+        assert!(
+            matches!(&late[..], [f] if f.ends_with("elab/errors_recovered.lean")),
+            "{late:?}"
+        );
+    }
+
     /// spec 040 FR92: every file of the executables' directory has a `main` to run.
     #[test]
     fn every_adversarial_ir_file_has_a_main() {
