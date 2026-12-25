@@ -23,7 +23,6 @@ const ALLOWED_AXIOMS: &[&str] = &["propext", "Classical.choice", "Quot.sound"];
 const UNTIED: &[&str] = &[
     "AbiFrameProtocol.lean",
     "AllocPackedProtocol.lean",
-    "AllocProtocol.lean",
     "CompactedRegion.lean",
     "DeclIncrCutoff.lean",
     "IrClosureAbi.lean",
@@ -592,21 +591,23 @@ mod tests {
     /// `Quot.sound`) and rejects `sorryAx`, custom axioms, warnings, errors, and empty reports.
     #[test]
     fn axiom_check_accepts_standard_axioms_and_rejects_sorry_or_custom() {
-        let ok = "'AllocProtocol.no_page_uaf' depends on axioms: [propext, Classical.choice, Quot.sound]\n\
+        let ok = "'AllocPackedProtocol.packed_no_page_uaf' depends on axioms: [propext, Classical.choice, Quot.sound]\n\
                   'AllocPackedProtocol.bug_packed_without_claim_guard_cross_heap' depends on axioms: [propext,\n\
                    Classical.choice,\n\
                    Quot.sound]\n\
-                  'AllocProtocol.blockAddr_aligned' depends on axioms: [propext]\n";
+                  'AllocPackedProtocol.SizeClasses.blockAddr_aligned' depends on axioms: [propext]\n";
         assert_eq!(check_axioms_output(ok), Ok(3));
 
-        let with_sorry = "'AllocProtocol.no_page_uaf' depends on axioms: [propext, sorryAx]\n";
+        let with_sorry =
+            "'AllocPackedProtocol.packed_no_page_uaf' depends on axioms: [propext, sorryAx]\n";
         assert!(check_axioms_output(with_sorry).is_err());
 
-        let with_custom = "'AllocProtocol.no_page_uaf' depends on axioms: [propext, MyAxiom]\n";
+        let with_custom =
+            "'AllocPackedProtocol.packed_no_page_uaf' depends on axioms: [propext, MyAxiom]\n";
         assert!(check_axioms_output(with_custom).is_err());
 
-        let with_warning = "proofs/AllocProtocol.lean:1:1: warning: declaration uses `sorry`\n\
-                            'AllocProtocol.no_page_uaf' depends on axioms: [propext]\n";
+        let with_warning = "proofs/AllocPackedProtocol.lean:1:1: warning: declaration uses `sorry`\n\
+                            'AllocPackedProtocol.packed_no_page_uaf' depends on axioms: [propext]\n";
         assert!(check_axioms_output(with_warning).is_err());
 
         assert!(check_axioms_output("").is_err());
