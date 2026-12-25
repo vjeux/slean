@@ -5,7 +5,9 @@ import Std.Data.HashSet
 
 `Vk::same_term` and what it calls (`engines/slean-kernel/src/nbe/same.rs`), step by step: names and order are the code's. What isn't in
 the code is said where it stands. A step limit takes the place of the code's guard for its stack: a run that ends has an answer, and
-nothing is said of one that doesn't. `Tie.lean` runs these functions beside the kernel, on what the kernel compared.
+nothing is said of one that doesn't. The code can go on after such an end with the hashes and keys that it had found by then: it keeps each
+once it's finished, so those are what other calls would have found. `Tie.lean` runs these functions beside the kernel, on what the kernel
+compared.
 -/
 
 namespace KernelKey

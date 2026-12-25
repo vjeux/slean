@@ -702,6 +702,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
             } else {
                 return Ok(x);
             };
+            // (one binder binds it: the checker makes a variable for each binder that it goes under, and binds it once)
             if self.tag(v) == Tag::FVar
                 && let Some(&(_, outside, _)) = s.b.vars.iter().rev().find(|&&(x, ..)| x == v)
             {
@@ -1336,7 +1337,10 @@ mod tests {
         u: NameId,
         levels: Vec<LevelsId>,
         leaves: Vec<ExprId>,
-        open: Vec<ExprId>,
+        /// Each with one that differs from it in one place.
+        open: Vec<[ExprId; 2]>,
+        /// Two that differ in one thing, for each thing there is.
+        pairs: Vec<[ExprId; 2]>,
         lam: ExprId,
         dependent: ExprId,
         data: [MDataId; 2],
@@ -1408,6 +1412,72 @@ mod tests {
         }
     }
 
+    /// `e` with one place in it made another one.
+    fn with_one_other(b: &mut slean_term::Builder<'_>, r: &mut Random, e: ExprId) -> ExprId {
+        let at = r.below(4u32);
+        let mut other = |b: &mut _, e| with_one_other(b, r, e);
+        match b.expr_view(e) {
+            ExprView::BVar(i) => b.mk_bvar(if i == 0 { 1 } else { i - 1 }),
+            ExprView::Sort(l) => {
+                let l = b.mk_succ(l);
+                b.mk_sort(l)
+            }
+            ExprView::Const(c, _) => b.mk_const(c, LevelsId::EMPTY),
+            ExprView::App(f, a) => match at {
+                0 | 1 => {
+                    let f = other(b, f);
+                    b.mk_app(f, a)
+                }
+                2 => {
+                    let a = other(b, a);
+                    b.mk_app(f, a)
+                }
+                _ => b.mk_app(a, f),
+            },
+            ExprView::Lam(n, t, x, i) | ExprView::Pi(n, t, x, i) => {
+                let is_lam = matches!(b.expr_view(e), ExprView::Lam(..));
+                let (t, x) = match at {
+                    0 => (other(b, t), x),
+                    1 | 2 => (t, other(b, x)),
+                    _ => (t, x),
+                };
+                match is_lam == (at < 3) {
+                    true => b.mk_lam(n, t, x, i),
+                    false => b.mk_pi(n, t, x, i),
+                }
+            }
+            ExprView::Let(n, t, v, x, dependent) => match at {
+                0 => {
+                    let t = other(b, t);
+                    b.mk_let(n, t, v, x, dependent)
+                }
+                1 => {
+                    let v = other(b, v);
+                    b.mk_let(n, t, v, x, dependent)
+                }
+                2 => {
+                    let x = other(b, x);
+                    b.mk_let(n, t, v, x, dependent)
+                }
+                _ => b.mk_let(n, t, v, x, !dependent),
+            },
+            ExprView::Proj(s, i, x) if at == 0 => b.mk_proj(s, i ^ 1, x),
+            ExprView::Proj(s, i, x) => {
+                let x = other(b, x);
+                b.mk_proj(s, i, x)
+            }
+            ExprView::MData(m, x) if at == 0 => {
+                let of = metadata(b);
+                b.mk_mdata(of[usize::from(m == of[0])], x)
+            }
+            ExprView::MData(m, x) => {
+                let x = other(b, x);
+                b.mk_mdata(m, x)
+            }
+            _ => unreachable!("random_term makes no other"),
+        }
+    }
+
     /// A value made at random, in the ways the checker makes them, that may name the variables `scope`.
     fn random_value(
         w: &mut Vk<'_, true>,
@@ -1435,7 +1505,13 @@ mod tests {
                     Some(&of) => w.mk_sub(NameId::ANONYMOUS, &[p.u], of)?,
                     None => Sub::ID,
                 };
-                w.eval(p.open[r.below(p.open.len())], env, sub)
+                let [e, other] = p.open[r.below(p.open.len())];
+                let v = w.eval(e, env, sub)?;
+                if r.below(4u32) > 0 {
+                    return Ok(v);
+                }
+                let other = w.eval(other, env, sub)?;
+                Ok(w.mk_app(v, other))
             }
             3 | 4 => {
                 let f = random_value(w, p, r, size, scope)?;
@@ -1525,6 +1601,34 @@ mod tests {
             let both = b.mk_app(both, e);
             (e, b.mk_pi(n, prop, both, BinderInfo::Default))
         });
+        let open: Vec<[ExprId; 2]> = (0..8)
+            .map(|k| {
+                let e = random_term(b, r, if k < 6 { 4 } else { large }, 0);
+                [e, with_one_other(b, r, e)]
+            })
+            .collect();
+        let ([s, t], [x, y], d) = ([f, c], [open[0][0], open[1][0]], BinderInfo::Default);
+        let (data, text) = (metadata(b), ["a", "b"].map(|s| b.mk_str_lit(s)));
+        let pairs = [
+            [0, 1].map(|i| b.mk_proj(s, i, x)),
+            [s, t].map(|s| b.mk_proj(s, 0, x)),
+            data.map(|m| b.mk_mdata(m, x)),
+            [b.mk_lam(n, x, y, d), b.mk_pi(n, x, y, d)],
+            [false, true].map(|dependent| b.mk_let(n, x, y, x, dependent)),
+            [s, t].map(|c| b.mk_const(c, levels[0])),
+            [0, 1].map(|i| b.mk_const(c, levels[i])),
+            [of[0], of[2]].map(|l| b.mk_sort(l)),
+            [b.mk_app(x, y), b.mk_app(y, x)],
+            [7, 8].map(|k| b.mk_nat_small(k)),
+            [1, 2].map(|k| b.mk_nat_lit(&big(k))),
+            text,
+        ];
+        // (under a binder: elsewhere an application's key is that of its parts' keys, and nothing is compared)
+        let mut under = |e| {
+            let e = b.mk_app(c0, e);
+            b.mk_pi(n, prop, e, d)
+        };
+        let pairs = pairs.map(|pair| pair.map(&mut under));
         Parts {
             u,
             levels: levels.to_vec(),
@@ -1538,12 +1642,11 @@ mod tests {
                 b.mk_nat_lit(&big(2)),
                 b.mk_str_lit("a text"),
             ],
-            open: (0..8)
-                .map(|k| random_term(b, r, if k < 6 { 4 } else { large }, 0))
-                .collect(),
+            open,
+            pairs: pairs.to_vec(),
             lam: b.mk_lam(n, prop, prop, BinderInfo::Default),
             dependent: b.mk_let(n, prop, prop, prop, false),
-            data: metadata(b),
+            data,
             orders: Default::default(),
             twice: twice.to_vec(),
         }
@@ -1728,10 +1831,46 @@ mod tests {
                         }
                     }
                     made.iter().for_each(|&v| ask(w, v));
+                    // applications in several parts under a binder that their arguments name, each with two others that have one
+                    // argument less or another one
+                    let prop = w.eval(p.leaves[0], EnvId::EMPTY, Sub::ID).expect("a value");
+                    for i in 0..4 {
+                        let r = &mut Random::of_case(case, 200 + i);
+                        let (seed, n) = (r.bits(), 20 + r.below(60usize));
+                        // (a part has 32 of them)
+                        let at = [0, 31, 32, 63, 64, n - 1, r.below(n)][r.below(7usize)];
+                        for how in [0, 0, 1, 2] {
+                            let bound = w.with_local(prop, V::NONE, |w, x| {
+                                let (r, scope) = (&mut Random::new(seed), &mut vec![x]);
+                                let f = random_value(w, &p, r, 1, scope)?;
+                                let args = (0..n).map(|k| match k % 3 {
+                                    0 => Ok(x),
+                                    _ => random_value(w, &p, r, 1, scope),
+                                });
+                                let mut args = args.collect::<R<Vec<V>>>()?;
+                                match how {
+                                    1 if at < n => drop(args.remove(at)),
+                                    2 if at < n => args[at] = if args[at] == x { f } else { x },
+                                    _ => {}
+                                }
+                                let t = w.mk_apps(f, &args);
+                                w.bind_pi(&[(p.lam, x, prop)], t)
+                            });
+                            ask(w, bound.expect("a value"));
+                        }
+                    }
+                    // two terms that differ in one thing, in one environment
+                    let around: Vec<V> = made.iter().step_by(5).take(ENV).copied().collect();
+                    let env = w.push_all(EnvId::EMPTY, &around).expect("room");
+                    for &pair in p.pairs.iter().chain(&p.open) {
+                        for e in pair {
+                            let v = w.eval(e, env, Sub::ID).expect("a value");
+                            ask(w, v);
+                        }
+                    }
                     // `∀ x, c (∀ y, e x) (e x)`, made of one value at both places, beside `∀ x, c (∀ y, e y) (e x)`, whose term is
                     // one at both: they agree under one binder, and not under two
                     for &(e, both) in &p.twice {
-                        let prop = w.eval(p.leaves[0], EnvId::EMPTY, Sub::ID).expect("a value");
                         let c = w.eval(p.leaves[3], EnvId::EMPTY, Sub::ID).expect("a value");
                         let x_only = w.with_local(prop, V::NONE, |w, x| {
                             let env = w.push(EnvId::EMPTY, x)?;
