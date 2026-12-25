@@ -775,9 +775,9 @@ pub fn eval_rename(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
                 let lctx = meta(t).lctx().clone();
                 let decls = crate::tactic::calls::lctx_decls(&lctx);
                 for d in decls.iter().rev() {
-                    if !d.is_implementation_detail()
-                        && meta(t).is_def_eq(ty.clone(), d.type_().clone())?
-                    {
+                    // Lean compares the type with that of each declaration, also of one that the user doesn't see, and what that assigns stays.
+                    let same = meta(t).is_def_eq(ty.clone(), d.type_().clone())?;
+                    if same && !d.is_implementation_detail() {
                         return Ok(d.fvar_id().clone());
                     }
                 }

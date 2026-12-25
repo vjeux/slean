@@ -26,7 +26,7 @@ use crate::tactic_meta::grind_elab::runtime::{
     throw_abort_tactic, throw_error, with_info_context, with_ref, with_term_ctx,
 };
 use lean_obj::closure::Closure;
-use lean_obj::{Nat, Obj, Value};
+use lean_obj::{LArray, Nat, Obj, Value};
 use lean_types::List;
 use lean_types::containers::ListView;
 use lean_types::init::prelude::{Name, Syntax};
@@ -1048,6 +1048,26 @@ pub fn show_state_at(
     }
 }
 
+/// The parts of `(grind| finish $[$configItems]* $[only%$only]? $[[$params?,*]]?)`, for `finish` and `finish?` (a node of kind `kind`): the items,
+/// whether `only` is there, and `params?.getD {}` as an array of syntax. Anything else doesn't match the pattern.
+pub(super) fn finish_args(stx: &Syntax, kind: &Name) -> Res<(LArray<Syntax>, bool, Obj)> {
+    let (only, params) = (
+        match_optional(&arg(stx, 2), 1),
+        match_optional(&arg(stx, 3), 3),
+    );
+    let (true, Some(only), Some(params)) = (is_of_kind(stx, kind), only, params) else {
+        return throw_unsupported_syntax();
+    };
+    // (`[`, the parameters with the commas between them, `]`)
+    let params = params.map_or_else(LArray::new, |p| args(&arg(&p, 1)));
+    let params: Vec<Syntax> = params.iter().step_by(2).cloned().collect();
+    Ok((
+        args(&arg(stx, 1)),
+        only.is_some(),
+        LArray::from_vec(params).into_obj(),
+    ))
+}
+
 /// `evalFinish`: `finish items* only? [params,*]?`, the goal closed by `grind`'s search with
 /// the configuration items and parameters.
 #[lean_obj::builtin_grind_tactic(
@@ -1062,17 +1082,7 @@ pub fn show_state_at(
 pub fn eval_finish(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
     use lean_types::lean::elab::tactic::grind::basic::ContextApi;
     crate::tactic_meta::grind_elab::basic::with_main_context(t, move |t| {
-        // `(grind| finish $[$configItems]* $[only%$only]? $[[$params?,*]]?)`
-        let config_items = args(&arg(&stx, 1));
-        let only = num_args(&arg(&stx, 2)) != 0;
-        let opt = arg(&stx, 3);
-        // `params?.getD {}`, seen as `TSyntaxArray`: the elements at even positions.
-        let ps: Vec<Syntax> = if num_args(&opt) == 0 {
-            Vec::new()
-        } else {
-            args(&arg(&opt, 1)).iter().step_by(2).cloned().collect()
-        };
-        let ps = lean_obj::LArray::from_vec(ps).into_obj();
+        let (config_items, only, ps) = finish_args(&stx, K_FINISH.get())?;
         crate::tactic_meta::grind_elab::config::with_config_items(t, config_items, move |t| {
             let params = t.ctx().params().clone();
             crate::tactic_meta::grind_elab::param::with_params(t, params, &ps, only, |t| {
@@ -1104,6 +1114,7 @@ pub fn eval_finish(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
 names! {
     K_CASES = "Lean.Parser.Tactic.Grind.cases";
     K_CASES_TRACE = "Lean.Parser.Tactic.Grind.casesTrace";
+    K_FINISH = "Lean.Parser.Tactic.Grind.finish";
     K_GRIND_REF = "Lean.Parser.Tactic.Grind.grind_ref_";
     K_GRIND_REF_ORD = "Lean.Parser.Tactic.Grind.«grind_ref__/__»";
     K_ANCHOR = "Lean.Parser.Tactic.anchor";
@@ -1360,18 +1371,7 @@ pub fn mk_cases_suggestions(
 )]
 pub fn eval_cases_trace(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
     use lean_types::lean::meta::tactic::grind::split::SplitCandidateAnchorsApi;
-    if !is_of_kind(&stx, K_CASES_TRACE.get()) {
-        return throw_unsupported_syntax();
-    }
-    // `grindFilter := (colGt grind_filter)?`
-    let opt = arg(&arg(&stx, 1), 0);
-    let filter_q = if num_args(&opt) == 0 {
-        lean_types::Option::none()
-    } else {
-        lean_types::Option::some(lean_types::init::prelude::TSyntax::from_obj(
-            arg(&opt, 0).into_obj(),
-        ))
-    };
+    let filter_q = super::show_state::filter_arg(&stx, K_CASES_TRACE.get())?;
     if drain_raw_facts(t)? {
         return Ok(());
     }

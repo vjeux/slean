@@ -56,7 +56,7 @@ fn snapshot_info_tree_raw(s: Snapshot) -> InfoTree {
     );
     let info_state = st.get().clone();
     let trees = info_state.trees();
-    if PersistentArrayExt::size(trees) != 1 {
+    if *PersistentArrayExt::size(trees) != Nat::small(1) {
         // `assert! infoState.trees.size == 1`.
         let msg = slean_init::system::init::util::mk_panic_message_with_decl(
             &LString::new("Lean.Server.Snapshots"),
@@ -75,15 +75,9 @@ fn snapshot_info_tree_raw(s: Snapshot) -> InfoTree {
             msg,
         );
     }
-    match trees.get(0) {
-        Some(t) => t.clone(),
-        None => {
-            let default =
-                crate::lean_globals::lean::elab::info_tree::types::INST_INHABITED_INFO_TREE_DEFAULT
-                    .get();
-            crate::data::panic::out_of_bounds(default.clone())
-        }
-    }
+    let default =
+        crate::lean_globals::lean::elab::info_tree::types::INST_INHABITED_INFO_TREE_DEFAULT.get();
+    crate::data::panic::persistent_elem(trees, &Nat::small(0), || default.clone())
 }
 
 /// `Lean.Server.Snapshots.Snapshot.isAtEnd s`: `Parser.isTerminalCommand s.stx`.

@@ -178,7 +178,7 @@ pub fn editable_document_core_append_sticky_diagnostic(
 
 /// `t₁ ++ t₂` of persistent arrays (`PersistentArray.append`).
 fn pa_append<T: Value>(t1: PersistentArray<T>, t2: &PersistentArray<T>) -> PersistentArray<T> {
-    if PersistentArrayExt::size(&t1) == 0 {
+    if PersistentArrayExt::size(&t1).is_zero() {
         t2.clone()
     } else {
         t2.foldl(t1, |t, a| t.push(a.clone()))
@@ -240,9 +240,9 @@ pub fn editable_document_core_publish_diagnostics(
                 .get();
         let diags = ds.diags().clone();
         let published = ds.published_diags_amount().clone();
-        let size = PersistentArrayExt::size(&diags);
+        let size = PersistentArrayExt::size(&diags).clone();
         r.set(
-            ds.with_published_diags_amount(Nat::small(size))
+            ds.with_published_diags_amount(size)
                 .with_is_incremental(true),
         );
         let (to_send, is_incremental) = if use_incremental {

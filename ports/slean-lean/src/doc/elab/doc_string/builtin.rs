@@ -2547,7 +2547,7 @@ pub fn lean_role(m: &mut DocM<'_>, r#type: LOption<TSyntax>, xs: &Obj) -> R<Inl>
         })?;
         Ok(())
     })?;
-    if slean_rt::containers::persistent_array::PersistentArrayExt::size(&trees) > 0 {
+    if !slean_rt::containers::persistent_array::PersistentArrayExt::size(&trees).is_zero() {
         let tm = lean_term_data(m, trees, stx)?;
         let inst =
             crate::lean_globals::lean::elab::doc_string::builtin::INST_TYPE_NAME_LEAN_TERM.get();
@@ -2578,7 +2578,7 @@ pub fn lean_term(m: &mut DocM<'_>, code: &TSyntax) -> R<Blk> {
         })?;
         Ok(())
     })?;
-    if slean_rt::containers::persistent_array::PersistentArrayExt::size(&trees) > 0 {
+    if !slean_rt::containers::persistent_array::PersistentArrayExt::size(&trees).is_zero() {
         let tm = lean_term_data(m, trees, stx)?;
         let inst =
             crate::lean_globals::lean::elab::doc_string::builtin::INST_TYPE_NAME_LEAN_TERM.get();
@@ -3062,7 +3062,7 @@ pub fn assert(m: &mut DocM<'_>, xs: &Obj) -> R<Inl> {
             None => ds::throw_error_at(m, &stx, msg::of_str("Expected equality type")),
         }
     })?;
-    if slean_rt::containers::persistent_array::PersistentArrayExt::size(&trees) > 0 {
+    if !slean_rt::containers::persistent_array::PersistentArrayExt::size(&trees).is_zero() {
         let tm = lean_term_data(m, trees, stx)?;
         let inst =
             crate::lean_globals::lean::elab::doc_string::builtin::INST_TYPE_NAME_LEAN_TERM.get();
@@ -3210,7 +3210,7 @@ pub fn assert_prime(m: &mut DocM<'_>, xs: &Obj) -> R<Inl> {
         rhs_text.as_str(),
         ty_text
     ));
-    if slean_rt::containers::persistent_array::PersistentArrayExt::size(&trees) > 0 {
+    if !slean_rt::containers::persistent_array::PersistentArrayExt::size(&trees).is_zero() {
         let hl = highlight::highlight_syntax(m, trees.clone(), lhs_stx)?;
         let hr = highlight::highlight_syntax(m, trees.clone(), rhs_stx)?;
         let mut code = doc_code_append(doc_code_append_str(hl, " = "), &hr);
@@ -3612,7 +3612,7 @@ pub fn lean(
     }
     let block = get_string(code);
     if show {
-        if slean_rt::containers::persistent_array::PersistentArrayExt::size(&trees) > 0 {
+        if !slean_rt::containers::persistent_array::PersistentArrayExt::size(&trees).is_zero() {
             let null = slean_init::core_data::init::prelude::mk_null_node(LArray::from_vec(cmds));
             let hl = LeanBlock::mk(highlight::highlight_syntax(m, trees, null)?);
             let inst =

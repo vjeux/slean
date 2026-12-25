@@ -8,6 +8,7 @@ use crate::compiler::lcnf::basic::{
     code_update_let,
 };
 
+use crate::compiler::lcnf::basic_ports::entries::{default_alt, default_code, default_let_value};
 use crate::compiler::lcnf::mono_types::{name_is1, to_mono_type};
 use crate::core::rt::core_m::CoreOps;
 use lean_obj::{LArray, LString, Nat};
@@ -17,6 +18,7 @@ use lean_types::lean::compiler::lcnf::basic::{
     Alt, AltView, Arg, ArgView, Cases, Code, CodeView, Decl, DeclValue, DeclValueView, FunDecl,
     LetDecl, LetValue, LetValueView, LitValue, Param, Purity,
 };
+use lean_types::lean::compiler::lcnf::irrelevant::TrivialStructureInfo;
 use lean_types::lean::declaration::{ConstantInfoView, ConstructorVal};
 use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::{Expr, ExprView};
@@ -136,6 +138,25 @@ fn name_is2(n: &Name, a: &str, b: &str) -> bool {
 
 fn nat_usize(n: &Nat) -> usize {
     n.to_u64().map_or(usize::MAX, |x| x as usize)
+}
+
+/// Lean's `panic!`, `unreachable!` or `assert!` in the function `decl` of this module, at `line:col`: the report, then `default`, with which the
+/// function goes on or ends (`instInhabitedOfMonad`: `pure default`).
+fn panic<T: lean_obj::Value>(default: T, decl: &str, (line, col): (u32, u32), msg: &str) -> T {
+    let decl = format!("Lean.Compiler.LCNF.{decl}");
+    crate::compiler::panic_at(default, &decl, "Lean.Compiler.LCNF.ToMono", line, col, msg)
+}
+
+const UNREACHABLE: &str = "unreachable code has been reached";
+
+/// `ps[i]!`.
+fn param_at(ps: &LArray<Param>, i: usize) -> Param {
+    crate::data::panic::elem(ps.as_slice(), i, || {
+        lean_types::lean::compiler::lcnf::basic::lean_compiler_lcnf_inst_inhabited_param_default::<
+            crate::data::derive_rt::Rt,
+            _,
+        >(Purity::Pure)
+    })
 }
 
 /// `ToMonoM`'s state.
@@ -258,7 +279,12 @@ impl ToMono {
                     return Ok(lit_nat0());
                 }
                 if name_is2(decl_name, "Nat", "succ") {
-                    unreachable!("LetValue.toMono: Nat.succ is handled by Code.toMono");
+                    return Ok(panic(
+                        default_let_value(Purity::Pure),
+                        "LetValue.toMono",
+                        (83, 6),
+                        UNREACHABLE,
+                    ));
                 }
                 let info =
                     crate::env::environment::find_q(m.inner().env(), decl_name.clone(), false);
@@ -350,7 +376,13 @@ impl ToMono {
         let mut ty = ctor_type.clone();
         for _ in 0..num_params {
             let ExprView::ForallE { body, .. } = ty.view() else {
-                unreachable!("mkFieldParamsForComputedFields: a parameter beyond the arrows");
+                let _: lean_obj::Obj = panic(
+                    lean_obj::Obj::boxed(0),
+                    "mkFieldParamsForComputedFields",
+                    (124, 11),
+                    UNREACHABLE,
+                );
+                continue;
             };
             let body = body.clone();
             ty = body;
@@ -364,7 +396,13 @@ impl ToMono {
                 ..
             } = ty.view()
             else {
-                unreachable!("mkFieldParamsForComputedFields: a field beyond the arrows");
+                let _: lean_obj::Obj = panic(
+                    lean_obj::Obj::boxed(0),
+                    "mkFieldParamsForComputedFields",
+                    (132, 11),
+                    UNREACHABLE,
+                );
+                continue;
             };
             let (name, field_ty, body) = (binder_name.clone(), binder_type.clone(), body.clone());
             let mono = to_mono_type(m.inner_mut(), &field_ty)?;
@@ -450,7 +488,7 @@ impl ToMono {
                         ps,
                     )?;
                     if name_is2(ctor_name, "Nat", "succ") {
-                        let p = ps.get(0).expect("Nat.succ's field").clone();
+                        let p = param_at(ps, 0);
                         let one_decl = Self::mk_let_decl(m, one_name(), nat_type(), lit_nat1())?;
                         let sub_args = LArray::from_vec(vec![
                             Arg::fvar(c.discr().clone()),
@@ -525,7 +563,7 @@ impl ToMono {
                         lean_types::lean::compiler::lcnf::basic::Purity::from_repr(PURE),
                         ps,
                     )?;
-                    let p = ps.get(0).expect("the Int constructor's field").clone();
+                    let p = param_at(ps, 0);
                     let abs_args = || LArray::from_vec(vec![Arg::fvar(c.discr().clone())]);
                     if name_is2(ctor_name, "Int", "negSucc") {
                         let abs_decl = Self::mk_let_decl(
@@ -577,34 +615,48 @@ impl ToMono {
         ))
     }
 
-    /// The single alternative of a builtin type's `cases` (`assert! c.alts.size == 1`).
-    fn single_alt(c: &Cases) -> (LArray<Param>, Code) {
-        let alt = c
-            .alts()
-            .get(0)
-            .expect("a builtin type's single alternative");
+    /// `assert! c.alts.size == 1` and `let .alt ctorName ps k := c.alts[0]! | unreachable!`, in `decl` at `line` and at the next one's `col`. Where
+    /// either fails, `Err` has the code that the function ends with.
+    fn single_alt(
+        c: &Cases,
+        decl: &str,
+        line: u32,
+        col: u32,
+    ) -> Result<(Name, LArray<Param>, Code), Code> {
+        let end = |at, msg| panic(default_code(Purity::Pure), decl, at, msg);
+        let [alt] = c.alts().as_slice() else {
+            return Err(end((line, 2), "assertion violation: c.alts.size == 1\n  "));
+        };
         match alt.view() {
-            AltView::Alt { params, code, .. } => (params.clone(), code.clone()),
-            _ => unreachable!("ToMono: a builtin type's alternative is a constructor alternative"),
+            AltView::Alt {
+                ctor_name,
+                params,
+                code,
+            } => Ok((ctor_name.clone(), params.clone(), code.clone())),
+            _ => Err(end((line + 1, col), UNREACHABLE)),
         }
     }
 
     /// `casesUIntToMono`, `casesArrayToMono` and the other builtin types: the field is bound to
-    /// `f discr`, of type `anyExpr`.
+    /// `f discr`, of type `anyExpr`. `at` is Lean's function for the type and the line of its assertion.
     fn cases_builtin(
         &mut self,
         m: &mut CompilerM<'_>,
         c: &Cases,
         f: Name,
         erased_first: bool,
+        at: (&str, u32),
     ) -> Res<Code> {
-        let (ps, k) = Self::single_alt(c);
+        let (_, ps, k) = match Self::single_alt(c, at.0, at.1, 34) {
+            Ok(alt) => alt,
+            Err(end) => return Ok(end),
+        };
         crate::compiler::lcnf::compiler_m_ports::entries::erase_params(
             m,
             lean_types::lean::compiler::lcnf::basic::Purity::from_repr(PURE),
             &ps,
         )?;
-        let p = ps.get(0).expect("the builtin type's field").clone();
+        let p = param_at(&ps, 0);
         let args = if erased_first {
             vec![Arg::erased(), Arg::fvar(c.discr().clone())]
         } else {
@@ -625,13 +677,16 @@ impl ToMono {
 
     /// `casesThunkToMono`.
     fn cases_thunk(&mut self, m: &mut CompilerM<'_>, c: &Cases) -> Res<Code> {
-        let (ps, k) = Self::single_alt(c);
+        let (_, ps, k) = match Self::single_alt(c, "casesThunkToMono", 271, 34) {
+            Ok(alt) => alt,
+            Err(end) => return Ok(end),
+        };
         crate::compiler::lcnf::compiler_m_ports::entries::erase_params(
             m,
             lean_types::lean::compiler::lcnf::basic::Purity::from_repr(PURE),
             &ps,
         )?;
-        let p = ps.get(0).expect("Thunk's field").clone();
+        let p = param_at(&ps, 0);
         let let_value = LetValue::r#const(
             thunk_get_name(),
             List::nil(),
@@ -676,12 +731,26 @@ impl ToMono {
     }
 
     /// `trivialStructToMono`.
-    fn trivial_struct(&mut self, m: &mut CompilerM<'_>, field_idx: usize, c: &Cases) -> Res<Code> {
-        let (ps, k) = Self::single_alt(c);
-        let p = ps
-            .get(field_idx)
-            .expect("the trivial structure's field")
-            .clone();
+    fn trivial_struct(
+        &mut self,
+        m: &mut CompilerM<'_>,
+        info: &TrivialStructureInfo,
+        c: &Cases,
+    ) -> Res<Code> {
+        const DECL: &str = "trivialStructToMono";
+        let (ctor_name, ps, k) = match Self::single_alt(c, DECL, 302, 41) {
+            Ok(alt) => alt,
+            Err(end) => return Ok(end),
+        };
+        let end = |line, msg| Ok(panic(default_code(Purity::Pure), DECL, (line, 2), msg));
+        if ctor_name != *info.ctor_name() {
+            return end(304, "assertion violation: ctorName == info.ctorName\n  ");
+        }
+        let field_idx = nat_usize(info.field_idx());
+        if field_idx >= ps.len() {
+            return end(305, "assertion violation: info.fieldIdx < ps.size\n  ");
+        }
+        let p = param_at(&ps, field_idx);
         crate::compiler::lcnf::compiler_m_ports::entries::erase_params(
             m,
             lean_types::lean::compiler::lcnf::basic::Purity::from_repr(PURE),
@@ -713,39 +782,69 @@ impl ToMono {
         ] {
             if name_is1(t, s) {
                 let f = Name::str(n(), LString::new("toBitVec"));
-                return self.cases_builtin(m, c, f, false);
+                return self.cases_builtin(m, c, f, false, ("casesUIntToMono", 192));
             }
         }
         if name_is1(t, "Array") {
-            return self.cases_builtin(m, c, array_to_list_name(), true);
+            return self.cases_builtin(m, c, array_to_list_name(), true, ("casesArrayToMono", 203));
         }
         if name_is1(t, "ByteArray") {
-            return self.cases_builtin(m, c, byte_array_data_name(), false);
+            return self.cases_builtin(
+                m,
+                c,
+                byte_array_data_name(),
+                false,
+                ("casesByteArrayToMono", 215),
+            );
         }
         if name_is1(t, "FloatArray") {
-            return self.cases_builtin(m, c, float_array_data_name(), false);
+            return self.cases_builtin(
+                m,
+                c,
+                float_array_data_name(),
+                false,
+                ("casesFloatArrayToMono", 227),
+            );
         }
         if name_is1(t, "String") {
-            return self.cases_builtin(m, c, string_to_byte_array_name(), false);
+            return self.cases_builtin(
+                m,
+                c,
+                string_to_byte_array_name(),
+                false,
+                ("casesStringToMono", 238),
+            );
         }
         if name_is1(t, "Float") {
-            return self.cases_builtin(m, c, float_to_model_name(), false);
+            return self.cases_builtin(
+                m,
+                c,
+                float_to_model_name(),
+                false,
+                ("casesFloatToMono", 249),
+            );
         }
         if name_is1(t, "Float32") {
-            return self.cases_builtin(m, c, float32_to_model_name(), false);
+            return self.cases_builtin(
+                m,
+                c,
+                float32_to_model_name(),
+                false,
+                ("casesFloat32ToMono", 260),
+            );
         }
         if name_is1(t, "Thunk") {
             return self.cases_thunk(m, c);
         }
         if name_is1(t, "Task") {
-            return self.cases_builtin(m, c, task_get_name(), true);
+            return self.cases_builtin(m, c, task_get_name(), true, ("casesTaskToMono", 291));
         }
         if let Some(info) =
             crate::compiler::lcnf::mono_types::has_trivial_structure_q(m.inner_mut(), t.clone())?
                 .get()
                 .cloned()
         {
-            return self.trivial_struct(m, nat_usize(info.field_idx()), c);
+            return self.trivial_struct(m, &info, c);
         }
         let result_type = to_mono_type(m.inner_mut(), c.result_type())?;
         let env = m.inner().env().clone();
@@ -753,7 +852,12 @@ impl ToMono {
         let Some(ConstantInfoView::InductInfo { val: induct }) =
             induct_info.get().map(|i| i.view())
         else {
-            panic!("expected inductive type");
+            return Ok(panic(
+                default_code(Purity::Pure),
+                "Code.toMono",
+                (363, 66),
+                "expected inductive type",
+            ));
         };
         let cases_on =
             crate::core::aux_recursor::mk_cases_on_name(induct.to_constant_val().name().clone());
@@ -784,7 +888,14 @@ impl ToMono {
                         let Some(ConstantInfoView::CtorInfo { val: ctor }) =
                             impl_info.get().map(|i| i.view())
                         else {
-                            panic!("expected constructor");
+                            // (this alternative is Lean's default one, and the next is looked at)
+                            alts.push(panic(
+                                default_alt(Purity::Pure),
+                                "Code.toMono",
+                                (373, 70),
+                                "expected constructor",
+                            ));
+                            continue;
                         };
                         let ctor = ctor.clone();
                         let num_new = nat_usize(ctor.num_fields()).saturating_sub(ps.len());
@@ -850,12 +961,15 @@ impl ToMono {
                     } = decl.value().view()
                     {
                         if name_is2(decl_name, "Nat", "succ") {
-                            let arg = match args.len() {
-                                1 => args.get(0).expect("Nat.succ's argument").clone(),
-                                _ => unreachable!(
-                                    "Code.toMono: Nat.succ with other than one argument"
-                                ),
+                            let [arg] = args.as_slice() else {
+                                break panic(
+                                    default_code(Purity::Pure),
+                                    "Code.toMono",
+                                    (319, 27),
+                                    UNREACHABLE,
+                                );
                             };
+                            let arg = arg.clone();
                             let one_decl =
                                 crate::compiler::lcnf::infer_type::entries::mk_aux_let_decl(
                                     m,

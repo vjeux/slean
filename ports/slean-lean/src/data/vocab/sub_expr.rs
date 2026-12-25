@@ -158,20 +158,9 @@ pushes! {
 pub fn push_type(p: &Nat) -> Nat {
     push_u(p, MAX_CHILDREN - 1)
 }
-fn pow4(n: &Nat) -> Nat {
-    // `maxChildren ^ n` by squaring.
-    let mut result = Nat::small(1);
-    let mut base = four();
-    let mut e = n.clone();
-    let two = Nat::small(2);
-    while !e.is_zero() {
-        if !e.modulo(&two).is_zero() {
-            result = result.mul(&base);
-        }
-        base = base.mul(&base);
-        e = e.div(&two);
-    }
-    result
+/// `maxChildren ^ n`.
+pub(crate) fn pow4(n: &Nat) -> Nat {
+    slean_rt::nat::pow(&four(), n)
 }
 /// `SubExpr.Pos.pushNaryFn numArgs p`.
 #[lean_obj::lean_export("Lean.SubExpr.Pos.pushNaryFn", boxed)]

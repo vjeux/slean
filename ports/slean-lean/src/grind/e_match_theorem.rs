@@ -642,11 +642,8 @@ pub fn extension_get_e_match_theorems_for_namespace(
             entries,
         );
     let mut out = Vec::new();
-    for i in 0..slean_rt::containers::PersistentArrayExt::size(&entries) {
-        let Some(e) = slean_rt::containers::PersistentArrayExt::get(&entries, i) else {
-            break;
-        };
-        let e = Entry::from_obj(e.clone());
+    for e in slean_rt::containers::PersistentArrayExt::elems(&entries) {
+        let e = Entry::from_obj(e);
         if let EntryView::Ematch { thm } = e.view() {
             out.push(thm.clone());
         }

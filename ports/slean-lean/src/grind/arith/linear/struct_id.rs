@@ -202,14 +202,8 @@ pub fn add_zero_lt_one(m: &mut LinearM<'_>, one: Nat) -> Res<()> {
     let p = Poly::add(lean_obj::Int::from_i64(-1), one.clone(), Poly::nil());
     modify_struct_with(m, move |s: Struct| {
         let arr = PersistentArray::<PersistentArray<IneqCnstr>>::cast_ref(s.lowers()).clone();
-        let arr = match one.to_small().and_then(|i| arr.get(i).cloned()) {
-            Some(cs) => crate::data::data::persistent_array::set(
-                arr,
-                &one,
-                cs.push(IneqCnstr::mk(p, true, IneqCnstrProof::one_gt_zero())),
-            ),
-            None => arr,
-        };
+        let c = IneqCnstr::mk(p, true, IneqCnstrProof::one_gt_zero());
+        let arr = crate::data::data::persistent_array::modify(arr, &one, |cs| cs.push(c));
         s.with_lowers(arr.into_obj())
     });
     Ok(())
@@ -221,14 +215,8 @@ pub fn add_zero_ne_one(m: &mut LinearM<'_>, one: Nat) -> Res<()> {
     let p = Poly::add(lean_obj::Int::from_i64(1), one.clone(), Poly::nil());
     modify_struct_with(m, move |s: Struct| {
         let arr = PersistentArray::<PersistentArray<DiseqCnstr>>::cast_ref(s.diseqs()).clone();
-        let arr = match one.to_small().and_then(|i| arr.get(i).cloned()) {
-            Some(cs) => crate::data::data::persistent_array::set(
-                arr,
-                &one,
-                cs.push(DiseqCnstr::mk(p, DiseqCnstrProof::one_ne_zero())),
-            ),
-            None => arr,
-        };
+        let c = DiseqCnstr::mk(p, DiseqCnstrProof::one_ne_zero());
+        let arr = crate::data::data::persistent_array::modify(arr, &one, |cs| cs.push(c));
         s.with_diseqs(arr.into_obj())
     });
     Ok(())

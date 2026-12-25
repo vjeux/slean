@@ -9,7 +9,7 @@ use super::util::{K_DECL_VAL_SIMPLE, K_EXPLICIT, K_EXPLICIT_BINDER, K_TERMINATIO
 use super::util::{K_MATCH_DISCR, K_TYPE_SPEC};
 use crate::meta::basic::MetaOps;
 use crate::meta::imports::MetaResult;
-use crate::tactic::quote::{Q, decl, mk_c_ident, mk_ident};
+use crate::tactic::quote::{Q, decl, mk_c_ident, mk_ident, separated};
 use lean_obj::{LArray, LeanStatic, Nat};
 use lean_types::init::prelude::{Name, Preresolved, PreresolvedApi, Syntax};
 use lean_types::lean::declaration::{
@@ -81,17 +81,6 @@ fn mkq(m: &MetaM<'_>) -> Q {
     Q::new(m.inner().ctx())
 }
 
-fn sep_by(q: &Q, xs: Vec<Syntax>, sep: &str) -> Vec<Syntax> {
-    let mut out = Vec::with_capacity(xs.len() * 2);
-    for (i, x) in xs.into_iter().enumerate() {
-        if i > 0 {
-            out.push(q.atom(sep));
-        }
-        out.push(x);
-    }
-    out
-}
-
 fn hole(m: &MetaM<'_>) -> Syntax {
     let q = mkq(m);
     q.node(&K_HOLE, vec![q.atom("_")])
@@ -154,7 +143,7 @@ fn then_chain(m: &MetaM<'_>, pairs: &[(Syntax, Syntax)]) -> Syntax {
 
 fn match_alt(m: &MetaM<'_>, patterns: Vec<Syntax>, rhs: Syntax) -> Syntax {
     let q = mkq(m);
-    let pats = sep_by(&q, patterns, ",");
+    let pats = separated(patterns, ",");
     q.node(
         &K_MATCH_ALT,
         vec![q.atom("|"), q.null(vec![q.null(pats)]), q.atom("=>"), rhs],
@@ -173,7 +162,7 @@ fn ctor_pattern(m: &MetaM<'_>, ctor_name: &Name, args: Vec<Syntax>) -> Syntax {
 }
 
 fn match_term(q: &Q, discrs: Vec<Syntax>, alts: Vec<Syntax>) -> Syntax {
-    let discrs = sep_by(q, discrs, ",");
+    let discrs = separated(discrs, ",");
     q.node(
         &K_MATCH,
         vec![

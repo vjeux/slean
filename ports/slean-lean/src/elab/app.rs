@@ -3910,7 +3910,7 @@ fn ambiguous_candidate_info(
         let msg = crate::elab::term::term_elab_m::add_message_context_full(m.inner_mut(), msg);
         // `if let some tree := s.meta.core.infoState.trees[0]? then … s.meta.core.infoState.trees`
         let trees = s.meta().core().to_state().info_state().trees().clone();
-        if slean_rt::containers::persistent_array::PersistentArrayExt::size(&trees) == 0 {
+        if slean_rt::containers::persistent_array::PersistentArrayExt::size(&trees).is_zero() {
             return Ok((None, msg));
         }
         let cold = m.inner().inner().ctx().to_cold().clone();

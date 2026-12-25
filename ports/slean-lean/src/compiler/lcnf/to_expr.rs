@@ -767,10 +767,10 @@ pub mod monadic_entries {
     pub fn run_prime(x: lean_obj::Obj, xs: LArray<FVarId>) -> lean_obj::Obj {
         use slean_rt::containers::TreeMapExt;
         let mut m = LevelMap::empty().into_obj();
-        let mut size = 0u64;
+        let mut size = Nat::small(0);
         for f in xs.iter() {
-            m = level_insert(m, f.clone(), Nat::from_u64(size));
-            size = LevelMap::cast_ref(&m).size() as u64;
+            m = level_insert(m, f.clone(), size);
+            size = LevelMap::cast_ref(&m).size();
         }
         run(x, Nat::from_u64(xs.len() as u64), m)
     }
