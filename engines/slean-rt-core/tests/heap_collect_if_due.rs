@@ -19,9 +19,9 @@ fn resident() -> usize {
 }
 
 /// spec 010 FR18: a thread that freed 128 MiB of small blocks but one per 4 MiB (so that most
-/// segments stay, partly used) keeps that memory when it calls `collect_if_due` before a second
-/// has passed since its heap's last sweep (the positive control: nothing is swept), and gives it
-/// back when it calls it after the second and the purge delays, as Lake's build monitor does
+/// segments stay, partly used) keeps that memory when it calls `collect_if_due` just after (the
+/// positive control: nothing old enough to go), and gives it back when it calls it after half a
+/// second and the purge delay, as Lake's build monitor does
 /// between its checks: without it, Lake's main thread kept the free pages its lakefile's import
 /// left for a whole build.
 #[test]
@@ -60,9 +60,9 @@ fn collect_if_due_gives_free_pages_back_once_due() {
             (kept_now - base) >> 20,
             grown >> 20
         );
-        // past the second between sweeps, and past the fragment delays of the partly used ranges
+        // past the half second between sweeps, and past the purge delay
         std::thread::sleep(std::time::Duration::from_millis(
-            1100 + 6 * purge_delay_ms() as u64,
+            700 + purge_delay_ms() as u64,
         ));
         collect_if_due();
         let after = resident();

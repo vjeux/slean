@@ -268,12 +268,6 @@ const fn empty_page() -> *mut Page {
 /// ([`purge_delay_ms`]).
 pub const PURGE_DELAY_MS: u32 = 5000;
 
-/// spec 010 FR18: free pages in a 2 MiB range that also holds live ones (or segment headers) go back
-/// only after this many purge delays: giving them back splits the range's transparent huge page,
-/// which then faults back 4 KiB at a time, so only memory that stays unused much longer is worth it
-/// (an LSP file worker's free pages, spread over partly used segments).
-pub const FRAGMENT_DELAYS: u32 = 6;
-
 /// Reads the allocator's settings, which it otherwise reads as it first needs each.
 #[cfg(feature = "runtime")]
 pub(crate) fn read_settings() {
@@ -1766,9 +1760,9 @@ unsafe fn for_each_segment(heap: *mut Heap, mut f: impl FnMut(*mut Segment)) {
 /// and its empty segments, which any thread's heap takes before mapping new ones. For threads that
 /// stay (a worker pool) between bursts of work whose results other threads free: without it, each
 /// such thread kept the memory of the heaviest work it had ever done. The memory of its wholly free
-/// 2 MiB ranges and of the pool's segments, empty for at least the purge delay
-/// ([`purge_delay_ms`]), and of its other free pages, free for [`FRAGMENT_DELAYS`] of them, goes
-/// back to the system (spec 010 FR18): a thread calls it when it goes idle. Returns whether free memory younger
+/// 2 MiB ranges, of its other free pages and of the pool's segments, free or empty for at least the
+/// purge delay ([`purge_delay_ms`]), goes back to the system (spec 010 FR18): a thread calls it when
+/// it goes idle. Returns whether free memory younger
 /// than that stays, for a later call (an idle worker collects again after the delay). Does nothing
 /// on a thread that has not allocated.
 pub fn collect() -> bool {
@@ -1794,14 +1788,21 @@ pub fn collect_all_free() -> bool {
     sweep_own(Purge::All)
 }
 
-/// spec 010 FR18: the least time between two sweeps of [`collect_if_due`].
-const SWEEP_EVERY_MS: u32 = 1000;
+/// spec 010 FR18: the least time between two sweeps of [`collect_if_due`]. What a busy thread freed goes
+/// back, once the purge delay is over, at the first end of a declaration or a task that comes this long
+/// after its last sweep: a thread at work on one proof for a minute keeps it for that minute.
+const SWEEP_EVERY_MS: u32 = 500;
 
 /// spec 010 FR18: [`collect`], when the calling thread's heap was last swept [`SWEEP_EVERY_MS`]
-/// ago or more: for a thread that never goes idle as a worker does, but waits in a loop (Lake's
-/// build monitor, which wakes every update period for a whole build). Without it, that thread's
-/// heap kept the free pages loading the lakefile left (140 MiB, resident for the whole build of
-/// Mathlib's modules), as no sweep with a purge ever ran on it.
+/// ago or more: for a thread that never goes idle as a worker does. One that waits in a loop
+/// (Lake's build monitor, which wakes every update period for a whole build) calls it there; a busy
+/// one between two pieces of its work: the frontend after each declaration ([`after_declaration`]),
+/// a task manager's worker after each task. Whoever calls it has no allocation and no free of its own
+/// half done: that's what the sweep's proof rests on (proofs/AllocPackedProtocol.lean). Without it, such a thread's heap kept what it had freed
+/// until it went idle, if ever: Lake's main thread the free pages loading the lakefile left (140 MiB,
+/// resident for the whole build of Mathlib's modules), and the threads that elaborate and check a
+/// build's modules their peaks' free pages (Mathlib cold, 16 threads: 19.1 GiB on average, 16.1 GiB
+/// with it and the single free pages of [`Purge::Old`]).
 pub fn collect_if_due() {
     let heap = TLS.with(|t| t.heap.get());
     if heap == empty_heap() {
@@ -1958,8 +1959,8 @@ pub const LANGUAGE_SERVER_MMAP_THRESHOLD_KIB: u32 = 256;
 enum Purge {
     /// Nothing: a heap that grows, or a thread that adopts a heap, is about to use its pages.
     No,
-    /// Wholly free 2 MiB ranges (and the pool's segments) empty for at least the purge delay
-    /// ([`purge_delay_ms`]), other free pages for [`FRAGMENT_DELAYS`] of them.
+    /// Free pages, and the pool's segments, free or empty for at least the purge delay
+    /// ([`purge_delay_ms`]).
     Old,
     /// Every free page: a thread that exits.
     All,
@@ -2159,7 +2160,7 @@ pub fn burst_segments() -> usize {
 /// and segments go to the pool and every pooled segment past the reserve
 /// ([`pool_reserve_segments`]) gives its memory back to the system at once, so a long-lived
 /// process (an LSP worker, a REPL, a big build) does not keep a peak's memory until it goes idle.
-/// Any other declaration costs a thread-local read and a comparison.
+/// After any other declaration the heap is swept when it's due ([`collect_if_due`]).
 pub fn after_declaration() {
     let heap = TLS.with(|t| t.heap.get());
     if heap == empty_heap() {
@@ -2169,6 +2170,7 @@ pub fn after_declaration() {
     unsafe {
         let grown = core::mem::take(&mut (*heap).grown_since_declaration);
         if grown < burst_segments() {
+            collect_if_due();
             return;
         }
         sweep_heap(heap, Purge::Old);
@@ -2211,14 +2213,12 @@ unsafe fn sweep_heap(heap: *mut Heap, purge: Purge) -> bool {
         if purge != Purge::No {
             (*heap).swept_at = now;
         }
-        // whether memory free since `since` may go back: a wholly free 2 MiB range or a pooled
-        // segment after the purge delay (`old`), other free pages after `FRAGMENT_DELAYS` of them
-        let old_by = |since: u32, delays: u32| match purge {
+        // whether memory free since `since` may go back: after the purge delay
+        let old = |since: u32| match purge {
             Purge::No => false,
-            Purge::Old => age(since, now) >= delay.saturating_mul(delays),
+            Purge::Old => age(since, now) >= delay,
             Purge::All => true,
         };
-        let old = |since: u32| old_by(since, 1);
         let mut pending = false;
         drain_remote_pages(heap);
         let segs = (*heap).segments;
@@ -2309,15 +2309,17 @@ unsafe fn sweep_heap(heap: *mut Heap, purge: Purge) -> bool {
                         pending = true;
                     }
                 }
-                // the other free pages (page 0's blocks start after the segment header) after
-                // `FRAGMENT_DELAYS` purge delays, one call per run of adjacent ones
+                // the other free pages (page 0's blocks start after the segment header), one call per
+                // run of adjacent ones: a range's huge page splits, and its pages fault back 4 KiB at a
+                // time (Mathlib cold, busy threads' sweeps included: 0.2% of its processor time more in
+                // the system)
                 let mut run: Option<usize> = None;
                 for i in 0..=PAGES_PER_SEG {
                     let mut take = false;
                     if i < PAGES_PER_SEG {
                         let pg = &raw mut (*seg).pages[i];
                         if !(*pg).assigned && !(*pg).purged {
-                            take = old_by((*pg).free_since, FRAGMENT_DELAYS);
+                            take = old((*pg).free_since);
                             pending |= !take;
                         }
                     }

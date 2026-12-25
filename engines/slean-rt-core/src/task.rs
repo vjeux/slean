@@ -1233,6 +1233,8 @@ impl TaskManager {
                 self.keep_watch();
                 lock.unlock();
                 self.run_task(t, crate::session::of_task(t as usize));
+                // spec 010 FR18: a worker that's never idle gives back what it freed, too
+                crate::alloc::collect_if_due();
                 lock.lock();
                 self.st().ends(me);
                 if !self.shutting_down.load(Ordering::Relaxed)
