@@ -52,6 +52,7 @@ slean-lake	build::lake_workers::machine	MACHINE	once	immutable	the machine's lan
 slean-lake	build::lake_workers::muxed	POOL	lock	process	lake's own orchestration of its one build, outside the module sessions it runs (spec 044 DEC-8)
 slean-lake	build::lake_workers::muxed	ROOM	lock	process	lake's own orchestration of its one build, outside the module sessions it runs (spec 044 DEC-8)
 slean-lake	build::lake_workers::schedule	GRAPH	lock	process	lake's own orchestration of its one build, outside the module sessions it runs (spec 044 DEC-8)
+slean-lake	build::module_imports::modules_of_objects	MODULES	lock	process	lake's own orchestration of its builds' objects, outside the module sessions it runs (spec 044 DEC-8): the modules that the objects at work are made of, gone with the last of them (spec 015 FR107)
 slean-lake	build::native_slean	BUILT_INTO	lock	process	lake's own orchestration of its one build, outside the module sessions it runs (spec 044 DEC-8)
 slean-lake	cdn	DECIDED	lock	process	lake's own orchestration of its one build, outside the module sessions it runs (spec 044 DEC-8)
 slean-lake	cdn	DECIDED_CV	lock	process	lake's own orchestration of its one build, outside the module sessions it runs (spec 044 DEC-8)

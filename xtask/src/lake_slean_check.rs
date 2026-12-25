@@ -48,6 +48,7 @@ mod one_limit;
 mod own_directories;
 mod own_libraries;
 mod own_process;
+mod read_together;
 #[cfg(target_os = "linux")]
 mod reads_of_the_world;
 mod rehash;
@@ -7839,6 +7840,20 @@ fn step_151(check: &Check) -> Result<(), String> {
     Ok(())
 }
 
+/// Step 153 of [`run`].
+fn step_153(check: &Check) -> Result<(), String> {
+    // 153. Objects that are made of modules read once for all of them (spec 015 FR107): see [`read_together`].
+    let dir = check.scratch.join("read-together");
+    let wrong = read_together::wrong(&dir, &check.lake, check.native_env()[0])?;
+    check.step(
+        153,
+        "an object is the same whatever else is made in the process, before it or beside it (spec 015 FR107)",
+        wrong.is_empty(),
+        wrong.join("\n"),
+    );
+    Ok(())
+}
+
 /// Step 98 of [`run`].
 fn step_98(check: &Check) -> Result<(), String> {
     let scratch = &check.scratch;
@@ -8375,6 +8390,7 @@ const STEPS: &[Step] = &[
     (150, step_150),
     #[cfg(target_os = "linux")]
     (151, step_151),
+    (153, step_153),
     (131, step_131),
     (139, step_139),
     (98, step_98),

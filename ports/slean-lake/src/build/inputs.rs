@@ -769,6 +769,8 @@ pub(crate) struct ModuleObject {
     pub of_imports: Shared<Obj>,
     /// The workspace's packages: a module that none of them has is looked for in the directories of all, and of Lean.
     pub packages: Shared<LArray<Obj>>,
+    /// The modules that other objects were made of.
+    pub modules: std::sync::Arc<slean_ir::fileenv::Modules>,
     pub args: Args,
     pub lean: Lean,
 }
@@ -784,6 +786,7 @@ impl Inputs for ModuleObject {
             imports,
             of_imports,
             packages,
+            modules,
             args,
             lean,
         } = self;
@@ -803,6 +806,7 @@ impl Inputs for ModuleObject {
             packages,
             "`fetchImportInfo`, for a module that no package has",
         );
+        t.left_out(modules, "the trace has what the imports hold");
         Ok(())
     }
 
@@ -812,7 +816,7 @@ impl Inputs for ModuleObject {
             .io(crate::util::io::create_parent_dirs(file.clone()))?;
         let dirs = mi::LibDirs::of(m, self.imports.get(), self.packages.get(), self.lean.lib());
         let out = std::path::PathBuf::from(text(file));
-        let made = mi::object_from_ir(m, &self.c, &dirs, &out);
+        let made = mi::object_from_ir(m, &self.c, &dirs, &self.modules, &out);
         let name = mi::mod_name_str(m);
         let Err(refused) = made else {
             // As Lake logs the commands it runs (`compileO`'s cc).
