@@ -79,25 +79,26 @@ fn atom_entry(atoms: &AtomsAssignment, k: &Nat) -> (Nat, Expr, bool) {
 /// `reconstructCounterExample var2Cnf assignment aigSize atomsAssignment`: the value of each
 /// non-synthetic atom, its bits read from the assignment at their CNF variable past the AIG's
 /// nodes (a bit past the assignment's end true, as CaDiCaL sets it). `var2Cnf` is the
-/// `Std.HashMap BVBit Nat` of `relabelNat'`, read in its fold order (`filter`, then `toArray`).
+/// `Std.HashMap BVBit Nat` of `relabelNat'`: `filter`, which turns each bucket's entries around, then
+/// `toArray`.
 pub fn reconstruct_counter_example(
-    var2cnf: &Obj,
+    var2cnf: Obj,
     assignment: &LArray<Prod<Boxed<bool>, Nat>>,
     aig_size: &Nat,
     atoms: &AtomsAssignment,
 ) -> LArray<Prod<Expr, PackedBitVec>> {
     type BitMap = TreeMap<Nat, Boxed<bool>>;
     let cmp = |a: &Nat, b: &Nat| a.cmp(b);
-    let bits: Vec<(BVBit, Nat)> = hraw::fold(var2cnf, Vec::new(), |mut v, k, n| {
+    let own = hraw::filter(var2cnf, |bit, _| {
+        let (_, _, synthetic) = atom_entry(atoms, BVBit::cast_ref(bit).var());
+        !synthetic
+    });
+    let bits: Vec<(BVBit, Nat)> = hraw::fold(&own, Vec::new(), |mut v, k, n| {
         v.push((BVBit::cast_ref(k).clone(), Nat::cast_ref(n).clone()));
         v
     });
     let mut sparse: HashMap<Nat, BitMap> = HashMap::empty();
     for (bit, cnf_var) in bits {
-        let (_, _, synthetic) = atom_entry(atoms, bit.var());
-        if synthetic {
-            continue;
-        }
         let idx = cnf_var.add(aig_size);
         let var_set = idx
             .to_u64()
@@ -530,7 +531,7 @@ pub fn entry_reconstruct_counter_example(
     aig_size: &Nat,
     atoms: &AtomsAssignment,
 ) -> LArray<Prod<Expr, PackedBitVec>> {
-    reconstruct_counter_example(&var2cnf, assignment, aig_size, atoms)
+    reconstruct_counter_example(var2cnf, assignment, aig_size, atoms)
 }
 
 /// `explainCounterExampleQuality counterExample`.
