@@ -849,6 +849,30 @@ fn is_in(row: &str, right: &BTreeSet<String>) -> bool {
     right.iter().any(|r| without_counting(r) == row)
 }
 
+/// Refuses a text of `--only` for which nothing would run, which would say that all of that is right: it's in none of `lines`, the checks
+/// asked, or in none that runs `without` a build of slean. (Dec 25: a check of the release's was asked without `--release`, and "0 check(s),
+/// 0 WRONG" was the answer.)
+fn in_no_line(only: &[&str], lines: &[&str], without: bool) -> Result<(), String> {
+    for only in only {
+        let mut with = lines.iter().filter(|line| line.contains(only)).peekable();
+        let why = match TABLE.iter().find(|(row, _)| row.contains(only)) {
+            _ if with.peek().is_some() => {
+                if !without || with.any(|line| needs(line) == Needs::None) {
+                    continue;
+                }
+                "needs a build of slean, and --without-toolchain has none".to_string()
+            }
+            Some((_, No(why))) => format!("isn't a check of the full check's: {why}"),
+            Some((_, Full(_, _, Release))) => "is asked before a release alone: --release".into(),
+            Some((_, Full(..))) => "is nothing that a landing waits for".into(),
+            Some(_) => "is no check of the full check's".into(),
+            None => "is in no line of the table".into(),
+        };
+        return Err(format!("full-check: `{only}` {why}"));
+    }
+    Ok(())
+}
+
 /// Whether nothing but documentation is another in `commit` than in `base`.
 fn differs_in_words_alone(root: &Path, base: &str, commit: &str) -> Result<bool, String> {
     // (of a file that moved, the place where it was, too)
@@ -1534,6 +1558,8 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             .map(|(l, row, m, _)| (*l, row.as_str(), *m))
             .collect(),
     };
+    let lines: Vec<&str> = rows.iter().map(|(_, row, _)| *row).collect();
+    in_no_line(&only, &lines, without)?;
     let of = |lane: Lane| -> Vec<(&str, u64)> {
         let mut of = Vec::new();
         for (l, row, minutes) in &rows {
@@ -2192,6 +2218,27 @@ mod tests {
         assert!(right(&w, &commit, &head(&w)).is_err());
     }
 
+    /// spec 004 FR82: a text of `--only` that no check asked has in its line is an error, which says why.
+    #[test]
+    fn a_text_that_names_no_check_is_an_error() {
+        let asked = ["lints", "crate-tests"];
+        let run = |only: &[&str], without| super::in_no_line(only, &asked, without);
+        assert_eq!(run(&["lints", "crate"], false), Ok(()));
+        assert_eq!(run(&[], true), Ok(()));
+        assert_eq!(run(&["lints"], true), Ok(()));
+        let said = |only: &str, without| run(&["lints", only], without).unwrap_err();
+        for (only, why) in [
+            ("corpus run --tier papers", "--release"),
+            ("oracle calls Init,Std,Lean", "85 minutes"),
+            ("ide-smoke", "a landing"),
+            ("abi-gen", "no check"),
+            ("crate-test s", "no line"),
+        ] {
+            assert!(said(only, false).contains(why), "{}", said(only, false));
+        }
+        assert!(said("crate-tests", true).contains("--without-toolchain"));
+    }
+
     /// spec 004 FR79: what ran on several machines counts together, and what the whole full check found counts too.
     #[test]
     fn what_was_right_is_found_by_its_line() {
@@ -2541,7 +2588,7 @@ mod tests {
                 continue;
             }
             let text = std::fs::read_to_string(f).unwrap();
-            for with in ["include_str!(", "include_bytes!(", "include!("] {
+            for with in ["include_str!(", "include_bytes!(", "include!(", "#[path ="] {
                 for (at, _) in text.match_indices(with) {
                     let name = text[at + with.len()..].trim_start().strip_prefix('"');
                     let Some(name) = name.and_then(|n| n.split('"').next()) else {
