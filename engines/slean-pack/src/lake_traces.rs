@@ -299,76 +299,47 @@ fn slot_of(
     })
 }
 
-/// The byte offset in `bytes` where a raw pack's module output sections end and its trailing
-/// [`SectionKind::LakeTraces`] slot begins, or `bytes.len()` when `bytes` is not a raw pack with a
-/// `LakeTraces` slot (`spec 017 FR60`): what two builds of one module are compared by. Lake's own build
-/// trace in that slot (whose `cmd_log` holds a `LEAN_PATH` naming the workspace), and any stale tail past
-/// it, are left out, as stock Lake's separate `<Mod>.trace` file is.
-pub fn module_payload_end(bytes: &[u8]) -> usize {
+/// Where the module's sections end in the raw pack `bytes`, and where the entry of its `LakeTraces` slot stands in the
+/// directory: none in what isn't a raw pack with such a slot (spec 017 FR60). Lake's own build trace in that slot (whose `cmd_log`
+/// holds a `LEAN_PATH` naming the workspace), and any stale tail past it, are behind that end.
+fn payload_of(bytes: &[u8]) -> Option<(usize, usize)> {
     if bytes.len() < HEADER_LEN
         || bytes[..8] != PACK_MAGIC
         || u32_at(bytes, 8) != REVISION
         || bytes[13] != Codec::Raw as u8
         || u32_at(bytes, 80) != 0
     {
-        return bytes.len();
+        return None;
     }
-    let n = u32_at(bytes, 84) as usize;
-    let Some(dir_end) = n
-        .checked_mul(DIR_ENTRY_LEN)
-        .and_then(|d| HEADER_LEN.checked_add(d))
-    else {
-        return bytes.len();
-    };
-    if dir_end > bytes.len() {
-        return bytes.len();
-    }
-    let dir = &bytes[HEADER_LEN..dir_end];
-    let mut has_traces = false;
-    let mut traces_offset = 0u64;
+    let sections = u32_at(bytes, 84) as usize;
+    let dir_end = HEADER_LEN.checked_add(sections.checked_mul(DIR_ENTRY_LEN)?)?;
+    let dir = bytes.get(HEADER_LEN..dir_end)?;
+    let mut slot = None;
     let mut before_end = dir_end as u64;
-    for i in 0..n {
-        let e = &dir[i * DIR_ENTRY_LEN..(i + 1) * DIR_ENTRY_LEN];
-        let k = u16::from_le_bytes([e[0], e[1]]);
+    for (i, e) in dir.chunks_exact(DIR_ENTRY_LEN).enumerate() {
         let (offset, stored) = (u64_at(e, 24), u64_at(e, 32));
-        if k == SectionKind::LakeTraces as u16 {
-            has_traces = true;
-            traces_offset = offset;
-        } else {
-            before_end = before_end.max(offset.saturating_add(stored));
+        match u16::from_le_bytes([e[0], e[1]]) == SectionKind::LakeTraces as u16 {
+            true => slot = Some((HEADER_LEN + i * DIR_ENTRY_LEN, offset)),
+            false => before_end = before_end.max(offset.saturating_add(stored)),
         }
     }
-    if !has_traces {
-        return bytes.len();
-    }
+    let (entry, traces_offset) = slot?;
     let aligned = before_end
         .div_ceil(SECTION_ALIGN as u64)
         .saturating_mul(SECTION_ALIGN as u64);
-    if traces_offset < aligned {
-        return bytes.len();
-    }
-    usize::try_from(aligned)
-        .map(|end| end.min(bytes.len()))
-        .unwrap_or(bytes.len())
+    let end = usize::try_from(aligned).map_or(bytes.len(), |end| end.min(bytes.len()));
+    (traces_offset >= aligned).then_some((end, entry))
 }
 
 /// `bytes` without what Lake keeps in a module's raw pack, its times above all: the pack up to its
 /// [`SectionKind::LakeTraces`] slot, the slot's entry in the directory zeroed. Two builds of one module
-/// have the same (spec 040 FR9).
-pub fn without_lake_records(bytes: &[u8]) -> Vec<u8> {
-    let end = module_payload_end(bytes);
-    let mut out = bytes[..end].to_vec();
-    if end < bytes.len() {
-        for entry in out[HEADER_LEN..]
-            .chunks_exact_mut(DIR_ENTRY_LEN)
-            .take(u32_at(bytes, 84) as usize)
-        {
-            if u16::from_le_bytes([entry[0], entry[1]]) == SectionKind::LakeTraces as u16 {
-                entry.fill(0);
-            }
-        }
+/// have the same (spec 040 FR9), and so has one whose slot nobody has filled yet.
+pub fn without_lake_records(mut bytes: Vec<u8>) -> Vec<u8> {
+    if let Some((end, entry)) = payload_of(&bytes) {
+        bytes.truncate(end);
+        bytes[entry..entry + DIR_ENTRY_LEN].fill(0);
     }
-    out
+    bytes
 }
 
 /// The section of [`TRAILING`] kind `kind` of the pack at `path`, mapped (the whole file that is read for it,
@@ -810,6 +781,73 @@ fn write(path: &Path, record: Option<Record>) -> bool {
     }
 }
 
+/// The key of the record at `path` in the pack that is its module, if it's one that such a pack has ([`is_own`]): none in a
+/// package with directories of its own, whose records are Lake's files ([`slean_base::layout::in_build`]).
+pub fn own_key(path: &Path) -> Option<String> {
+    let (_, _, rel) = split(path)?;
+    (module_of(&rel).is_some() && is_own(&rel)).then_some(rel)
+}
+
+/// spec 031 FR139: the module's pack `from` copied to the new file `to`, which is to take the place of the module's own. From the start it has
+/// `records` as Lake's, each by its path ([`own_key`]) and what it says, and none of those at `without`.
+pub fn copy_with(
+    from: &Path,
+    to: &Path,
+    records: &[(PathBuf, String)],
+    without: &[PathBuf],
+) -> std::io::Result<()> {
+    // (the bytes alone: a file of a cache that nobody may write is one that nobody could fill)
+    let mut copy = std::fs::File::create_new(to)?;
+    std::io::copy(&mut slean_base::observe::open(from)?, &mut copy)?;
+    drop(copy);
+    let Some(mut now) = read_pack(to) else {
+        return Ok(());
+    };
+    for key in without.iter().filter_map(|path| own_key(path)) {
+        now.remove(&key);
+    }
+    let mtime = time_of(std::time::SystemTime::now());
+    for (path, says) in records {
+        let data = says.clone().into_bytes();
+        now.extend(own_key(path).map(|key| (key, Record { data, mtime })));
+    }
+    fill_pack(to, &now).map_err(std::io::Error::other)
+}
+
+/// spec 031 FR139: whether the module's own pack `own` is what [`copy_with`] makes of `from` with `records`: the same bytes but for Lake's
+/// records, and each of these there, as `same` tells it of what it says and what it is to say. One read of the file answers all of it.
+pub fn is_copy_with(
+    from: &Path,
+    own: &Path,
+    records: &[(PathBuf, String)],
+    same: impl Fn(&str, &str) -> bool,
+) -> bool {
+    let Ok(there) = slean_base::observe::read(own) else {
+        return false;
+    };
+    let held = records_in(&there);
+    let has = |(path, says): &(PathBuf, String)| {
+        let record = held
+            .as_ref()
+            .zip(own_key(path))
+            .and_then(|(held, key)| held.get(&key));
+        let said = record.and_then(|r| std::str::from_utf8(&r.data).ok());
+        said.is_some_and(|said| same(said, says))
+    };
+    records.iter().all(has)
+        && slean_base::observe::read(from)
+            .is_ok_and(|from| without_lake_records(from) == without_lake_records(there))
+}
+
+/// The records in the raw pack `bytes`: none in one without a slot, or whose slot is being filled.
+fn records_in(bytes: &[u8]) -> Option<Records> {
+    let (_, entry) = payload_of(bytes)?;
+    let entry = bytes.get(entry..entry + DIR_ENTRY_LEN)?;
+    let at = |field| usize::try_from(u64_at(entry, field)).ok();
+    let (offset, stored) = (at(24)?, at(32)?);
+    decode(bytes.get(offset..offset.checked_add(stored)?)?)
+}
+
 /// Every record the packs under `dir` hold, at the path Lake would have written it as a file:
 /// each package pack's records of its own package, and each module pack's, which stand for all of
 /// its module's (spec 031 FR117); for tools comparing builds (`xtask lake-slean-check`).
@@ -1084,12 +1122,18 @@ mod tests {
         let first = built(b"{\"log\": []}", (5, 6));
         let second = built(b"{\"log\": [], \"took\": 21}", (7, 8));
         assert_ne!(first, second);
-        assert_eq!(without_lake_records(&first), without_lake_records(&second));
+        let without = |pack: &[u8]| without_lake_records(pack.to_vec());
+        assert_eq!(without(&first), without(&second));
+        assert_eq!(
+            without(&module_pack_bytes()),
+            without(&first),
+            "nothing in the slot yet"
+        );
         let mut other = second.clone();
         let at = other.windows(100).position(|w| w == [7u8; 100]).unwrap();
         other[at] = 8;
-        assert_ne!(without_lake_records(&other), without_lake_records(&second));
-        assert_eq!(without_lake_records(b"no pack"), b"no pack");
+        assert_ne!(without(&other), without(&second));
+        assert_eq!(without(b"no pack"), b"no pack");
         std::fs::remove_dir_all(&d).unwrap();
     }
 
@@ -1247,6 +1291,77 @@ mod tests {
         let _ = std::fs::remove_dir_all(d);
     }
 
+    /// spec 031 FR139: a module's pack out of Lake's artifact cache is copied with the records of the build that puts it there: those
+    /// replace what the cached one says, what is to be without is, the others and every other section stay; the cached one stays
+    /// as it was. A file that's there already isn't written over, and a pack without a slot is copied as it is.
+    #[test]
+    fn a_pack_is_copied_with_other_records() {
+        let d = std::env::temp_dir().join(format!("slean-pack-copied-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        let lib = d.join("ws/.lake/build/lib/lean");
+        std::fs::create_dir_all(&lib).unwrap();
+        let (cached, copy) = (d.join("cached.slean"), lib.join("M.slean.part"));
+        std::fs::write(&cached, module_pack_bytes()).unwrap();
+        let mut first = Records::new();
+        first.insert("lib/lean/M.trace".into(), rec(b"the first build's", (1, 0)));
+        first.insert("lib/lean/M.olean.hash".into(), rec(b"old", (1, 0)));
+        first.insert("lib/lean/M.ilean.hash".into(), rec(b"kept", (1, 0)));
+        fill_pack(&cached, &first).unwrap();
+        let before = std::fs::read(&cached).unwrap();
+        let trace = (lib.join("M.trace"), "this build's".to_string());
+        // (a record that no pack has: Lake's file)
+        let apart = (d.join("elsewhere/M.trace"), "no record".to_string());
+        assert_eq!(
+            (own_key(&trace.0).as_deref(), own_key(&apart.0)),
+            (Some("lib/lean/M.trace"), None)
+        );
+        copy_with(&cached, &copy, &[trace, apart], &[lib.join("M.olean.hash")]).unwrap();
+        let now = read_pack(&copy).unwrap();
+        let says: Vec<_> = (now.iter())
+            .map(|(key, r)| (key.as_str(), r.data.as_slice()))
+            .collect();
+        let kept: &[u8] = b"kept";
+        assert_eq!(
+            says,
+            [
+                ("lib/lean/M.ilean.hash", kept),
+                ("lib/lean/M.trace", b"this build's")
+            ]
+        );
+        assert!(
+            now["lib/lean/M.trace"].mtime > (1, 0),
+            "when it was put there"
+        );
+        let own = lib.join("M.slean");
+        std::fs::copy(&copy, &own).unwrap();
+        let is = |says: &str| {
+            let records = [(lib.join("M.trace"), says.to_string())];
+            is_copy_with(&cached, &own, &records, |said, says| said == says)
+        };
+        assert!(is("this build's") && !is("another's"));
+        let of_none = [(d.join("elsewhere/M.trace"), "no record".to_string())];
+        assert!(!is_copy_with(&cached, &own, &of_none, |_, _| true));
+        let mut other = std::fs::read(&own).unwrap();
+        let at = other.windows(100).position(|w| w == [7u8; 100]).unwrap();
+        other[at] = 8;
+        std::fs::write(&own, other).unwrap();
+        assert!(!is("this build's"), "another module's bytes");
+        assert!(!is_copy_with(&cached, &lib.join("N.slean"), &[], |_, _| {
+            true
+        }));
+        assert_eq!(std::fs::read(&cached).unwrap(), before);
+        assert_eq!(
+            without_lake_records(std::fs::read(&copy).unwrap()),
+            without_lake_records(before)
+        );
+        assert!(copy_with(&cached, &copy, &[], &[]).is_err(), "it's there");
+        let (bare, there) = (d.join("bare.slean"), lib.join("N.slean.part"));
+        std::fs::write(&bare, "no pack").unwrap();
+        copy_with(&bare, &there, &[], &[]).unwrap();
+        assert_eq!(std::fs::read(&there).unwrap(), b"no pack");
+        std::fs::remove_dir_all(&d).unwrap();
+    }
+
     /// spec 017 FR60: what Lake knows of a module's files lies beside them, as stock Lake's, whatever the module's own pack
     /// says of them: that may have been true of others. Of what the pack holds, it has the records itself.
     #[test]
@@ -1387,11 +1502,12 @@ mod tests {
         let _ = std::fs::remove_dir_all(d);
     }
 
-    /// spec 017 FR60: `module_payload_end` excludes a raw module pack's trailing
+    /// spec 017 FR60: `without_lake_records` leaves out a raw module pack's trailing
     /// `LakeTraces` slot (and any un-truncated tail past a shorter refill) while keeping every
-    /// compiled section and `SectionKind::Ilean` inside the scanned prefix.
+    /// compiled section and `SectionKind::Ilean`.
     #[test]
-    fn lake_traces_slot_lies_past_module_payload_end() {
+    fn lake_traces_slot_lies_past_the_modules_sections() {
+        let end_of = |bytes: &[u8]| without_lake_records(bytes.to_vec()).len();
         let d = std::env::temp_dir().join(format!("slean-payload-end-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&d);
         std::fs::create_dir_all(&d).unwrap();
@@ -1435,10 +1551,10 @@ mod tests {
         );
         fill_pack(&pack, &trace_rec).unwrap();
         let bytes = std::fs::read(&pack).unwrap();
-        let end = module_payload_end(&bytes);
+        let end = end_of(&bytes);
         assert!(
             end < bytes.len(),
-            "LakeTraces must lie past module_payload_end"
+            "LakeTraces must lie past the module's sections"
         );
         assert!(
             !bytes[..end].windows(ws.len()).any(|w| w == ws),
@@ -1458,16 +1574,16 @@ mod tests {
         trace_rec.get_mut("lib/lean/A.trace").unwrap().data = b"{}".to_vec();
         fill_pack(&pack, &trace_rec).unwrap();
         let bytes2 = std::fs::read(&pack).unwrap();
-        let end2 = module_payload_end(&bytes2);
+        let end2 = end_of(&bytes2);
         assert_eq!(end2, end);
         assert!(!bytes2[..end2].windows(ws.len()).any(|w| w == ws));
         // A path embedded in `Ilean` (a real module output) IS caught inside `..end`.
         fill_slot(&pack, SectionKind::Ilean, ws, 1).unwrap();
         let bytes3 = std::fs::read(&pack).unwrap();
-        let end3 = module_payload_end(&bytes3);
+        let end3 = end_of(&bytes3);
         assert!(bytes3[..end3].windows(ws.len()).any(|w| w == ws));
         // Non-pack bytes scan whole.
-        assert_eq!(module_payload_end(ws), ws.len());
+        assert_eq!(end_of(ws), ws.len());
         let _ = std::fs::remove_dir_all(&d);
     }
 }

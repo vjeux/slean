@@ -8,6 +8,7 @@
 //! in the same directory.
 
 use slean_oracle::toolchain::users_command;
+use slean_pack::lake_traces;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
@@ -149,8 +150,9 @@ fn outputs(ws: &Path) -> Result<BTreeMap<String, Vec<u8>>, String> {
                 continue;
             }
             if rel.ends_with(".slean") {
-                out.insert(rel.clone(), payload(&bytes));
-                for (k, r) in slean_pack::lake_traces::read_pack(&p).unwrap_or_default() {
+                // (its Lake records one by one, whose times move)
+                out.insert(rel.clone(), lake_traces::without_lake_records(bytes));
+                for (k, r) in lake_traces::read_pack(&p).unwrap_or_default() {
                     out.insert(format!("{rel}#{k}"), r.data);
                 }
             } else {
@@ -159,29 +161,6 @@ fn outputs(ws: &Path) -> Result<BTreeMap<String, Vec<u8>>, String> {
         }
     }
     Ok(out)
-}
-
-/// A pack's bytes without its Lake records (spec 017 FR60): cut at its payload's end, the records
-/// section's directory entry (its size and digest, which the records' modification times move)
-/// cleared.
-fn payload(bytes: &[u8]) -> Vec<u8> {
-    use slean_pack::format::{DIR_ENTRY_LEN, HEADER_LEN, SectionKind};
-    let end = slean_pack::lake_traces::module_payload_end(bytes);
-    let mut out = bytes[..end].to_vec();
-    if out.len() >= HEADER_LEN {
-        let n = u32::from_le_bytes(out[84..88].try_into().expect("4 bytes")) as usize;
-        for i in 0..n {
-            let at = HEADER_LEN + i * DIR_ENTRY_LEN;
-            if at + DIR_ENTRY_LEN > out.len() {
-                break;
-            }
-            let kind = u16::from_le_bytes([out[at], out[at + 1]]);
-            if kind == SectionKind::LakeTraces as u16 {
-                out[at + 2..at + DIR_ENTRY_LEN].fill(0);
-            }
-        }
-    }
-    out
 }
 
 /// The workspace's lakefile: one library of every module under `Ws`.

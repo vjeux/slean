@@ -47,6 +47,7 @@ mod own_process;
 #[cfg(target_os = "linux")]
 mod reads_of_the_world;
 mod rehash;
+mod restored_at_once;
 mod said_once;
 mod stock_goes_on;
 mod taken_back;
@@ -54,6 +55,17 @@ mod taken_over;
 mod traces;
 mod unsafe_code;
 mod which_lean;
+
+/// How many characters the name of a module may have that isn't a `module`, for stock Lake to build it on a disk whose names have up to
+/// 255 bytes (steps 119 and 150). Before v4.36.0 Lake looks for the module's `.olean.private.hash` once the module is built, so that the
+/// disk has to take that name too. On Windows it's the whole path that may not be longer than 260 characters.
+const LONGEST_NAME: usize = if cfg!(windows) {
+    100
+} else if slean_base::lean_release::MINOR < 36 {
+    236
+} else {
+    237
+};
 
 /// `cargo xtask lake-slean-check [--slean BIN] [--step N]`.
 pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
@@ -7779,6 +7791,20 @@ fn step_149(check: &Check) -> Result<(), String> {
     Ok(())
 }
 
+/// Step 150 of [`run`].
+fn step_150(check: &Check) -> Result<(), String> {
+    // 150. What comes out of the artifact cache is there at every moment (spec 031 FR139): see [`restored_at_once`].
+    let dir = check.scratch.join("restored-at-once");
+    let wrong = restored_at_once::wrong(&dir, &check.lake, &check.sysroot)?;
+    check.step(
+        150,
+        "what Lake's artifact cache has is put back whole, with its trace, and only where it isn't there (spec 031 FR139)",
+        wrong.is_empty(),
+        wrong.join("\n"),
+    );
+    Ok(())
+}
+
 /// Step 98 of [`run`].
 fn step_98(check: &Check) -> Result<(), String> {
     let scratch = &check.scratch;
@@ -8310,6 +8336,7 @@ const STEPS: &[Step] = &[
     (147, step_147),
     (148, step_148),
     (149, step_149),
+    (150, step_150),
     (131, step_131),
     (139, step_139),
     (98, step_98),

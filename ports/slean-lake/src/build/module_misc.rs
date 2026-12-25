@@ -216,7 +216,8 @@ fn clear_hashes_of(files: Vec<FilePath>, built_before: bool) -> Result<(), IoErr
     Ok(())
 }
 
-fn all_outputs(m: &Obj) -> Vec<FilePath> {
+/// The files that a build of the module `m` by stock Lake makes, but for its records.
+pub(crate) fn all_outputs(m: &Obj) -> Vec<FilePath> {
     vec![
         md::module_ltar_file(m.clone()),
         md::olean_file(m.clone()),
