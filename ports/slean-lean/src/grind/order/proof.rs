@@ -8,7 +8,7 @@
 use super::order_m::{get_order, get_struct, is_ring, nodes};
 use crate::data::panic::option_expr;
 use crate::data::panic::persistent_elem;
-use crate::grind::handles::{Res, panic_m};
+use crate::grind::handles::{Res, panic_goal};
 use crate::sym::arith::to_expr::int_to_expr;
 use lean_obj::{Int, Nat};
 use lean_types::List;
@@ -305,9 +305,10 @@ pub fn mk_propagate_eq_true_proof_core(
         );
     }
     if !(k.strict() && !k2.strict()) {
-        return panic_m(&format!(
+        let report = format!(
             "PANIC at {PRIV}mkPropagateEqTrueProofCore {MOD}:133:4: assertion violation: k.strict && !k'.strict\n    "
-        ));
+        );
+        return panic_goal(m.inner_mut(), &report);
     }
     let h = mk_le_lt_prefix(m, LE_EQ_TRUE_OF_LT.get().clone())?;
     Ok(app_n(h, [u, v, huv]))
@@ -399,9 +400,10 @@ pub fn mk_propagate_self_eq_true_proof(m: &mut OrderM<'_>, u: Expr, k: &Weight) 
         return mk_propagate_self_eq_true_proof_offset(m, u, k);
     }
     if k.strict() {
-        return panic_m(&format!(
+        let report = format!(
             "PANIC at Lean.Meta.Grind.Order.mkPropagateSelfEqTrueProof {MOD}:175:4: assertion violation: !k.strict\n    "
-        ));
+        );
+        return panic_goal(m.inner_mut(), &report);
     }
     mk_propagate_self_eq_true_proof_core(m, u)
 }
@@ -531,9 +533,10 @@ pub fn mk_propagate_self_eq_false_proof(m: &mut OrderM<'_>, u: Expr, k: &Weight)
         return mk_propagate_self_eq_false_proof_offset(m, u, k);
     }
     if !k.strict() {
-        return panic_m(&format!(
+        let report = format!(
             "PANIC at Lean.Meta.Grind.Order.mkPropagateSelfEqFalseProof {MOD}:228:4: assertion violation: k.strict\n    "
-        ));
+        );
+        return panic_goal(m.inner_mut(), &report);
     }
     mk_propagate_self_eq_false_proof_core(m, u)
 }
@@ -592,9 +595,10 @@ pub fn mk_unsat_proof_core(
 ) -> Res<Expr> {
     let h = mk_trans_core_proof(m, u.clone(), v, u.clone(), k1.strict(), k2.strict(), h1, h2)?;
     if !(k1.strict() || k2.strict()) {
-        return panic_m(&format!(
+        let report = format!(
             "PANIC at {PRIV}mkUnsatProofCore {MOD}:255:2: assertion violation: k₁.strict || k₂.strict\n  "
-        ));
+        );
+        return panic_goal(m.inner_mut(), &report);
     }
     let hf = mk_le_lt_preorder_prefix(m, LT_UNSAT.get().clone())?;
     Ok(app_n(hf, [u, h]))

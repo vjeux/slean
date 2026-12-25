@@ -411,15 +411,9 @@ pub fn init_fn_sparse_cases_on_eq_reserved_name_action()
             crate::meta_match::constructions::sparse_cases_on_eq::get_sparse_cases_on_eq(m, &prefix)
         })?;
         if name != name2 {
-            let inst = lean_types::init::prelude::Inhabited::<lean_obj::Obj>::from_obj(
-                lean_obj::Obj::boxed(0),
-            );
-            let _: lean_obj::Obj = lean_types::externs::init::prelude::panic_core(
-                &inst,
-                lean_obj::LString::new(
-                    "PANIC at _private.Lean.Meta.Constructions.SparseCasesOnEq.0.Lean.Meta.initFn._@.Lean.Meta.Constructions.SparseCasesOnEq.1213293720._hygCtx._hyg.2 Lean.Meta.Constructions.SparseCasesOnEq:97:4: assertion violation: name = name'\n    ",
-                ),
-            );
+            return crate::core::rt::monad_env::panic_throw_default(lean_obj::LString::new(
+                "PANIC at _private.Lean.Meta.Constructions.SparseCasesOnEq.0.Lean.Meta.initFn._@.Lean.Meta.Constructions.SparseCasesOnEq.1213293720._hygCtx._hyg.2 Lean.Meta.Constructions.SparseCasesOnEq:97:4: assertion violation: name = name'\n    ",
+            ));
         }
         Ok(true)
     })

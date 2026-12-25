@@ -343,7 +343,7 @@ pub fn mvar_id_instantiate_goal_mvars(m: &mut MetaM<'_>, mvar_id: MVarId) -> Res
     use lean_types::lean::metavar_context::MetavarDeclApi as _;
     crate::meta::tactic_util::exports::check_not_assigned(m, mvar_id.clone(), GRIND.get().clone())?;
     let decl = crate::meta::meta_basic::exports::mvar_id_get_decl(m, mvar_id.clone())?;
-    let lctx = instantiate_lctx_mvars(m, decl.lctx())?;
+    let lctx = crate::meta::instantiate_mvar_decl::instantiate_lctx_mvars(m, decl.lctx());
     let ty = m.instantiate_mvars(decl.r#type().clone());
     let mvar_new = crate::meta::meta_basic::exports::mk_fresh_expr_mvar_at(
         m,
@@ -356,93 +356,4 @@ pub fn mvar_id_instantiate_goal_mvars(m: &mut MetaM<'_>, mvar_id: MVarId) -> Res
     )?;
     assign(m, &mvar_id, mvar_new.clone());
     Ok(new_mvar_id(&mvar_new))
-}
-
-/// `instantiateLCtxMVars lctx` (`Lean/MetavarContext.lean`) at `MetaM`: the local context rebuilt
-/// declaration by declaration with its types and values instantiated (an auxiliary declaration
-/// keeps its full name; one without is Lean's panic).
-pub fn instantiate_lctx_mvars(
-    m: &mut MetaM<'_>,
-    lctx: &lean_types::lean::local_context::LocalContext,
-) -> Res<lean_types::lean::local_context::LocalContext> {
-    use crate::meta::basic::MetaOps;
-    use lean_types::lean::local_context::{LocalContextApi, LocalDeclKind, LocalDeclView};
-    use slean_rt::containers::tree_map::TreeMapExt;
-    let aux = lean_types::lean_std::data::tree_map::basic::TreeMap::<
-        lean_types::lean::expr::FVarId,
-        Name,
-    >::from_obj(lctx.aux_decl_to_full_name().clone());
-    let fvar_cmp = |a: &lean_types::lean::expr::FVarId, b: &lean_types::lean::expr::FVarId| {
-        slean_rt::containers::name::quick_cmp(a.name(), b.name())
-    };
-    let mut out = crate::lean_globals::lean::local_context::INST_INHABITED_LOCAL_CONTEXT_DEFAULT
-        .get()
-        .clone();
-    let decls = crate::data::data::persistent_array::to_array(lctx.decls());
-    for d in decls.iter().filter_map(|d| d.get().cloned()) {
-        match d.view() {
-            LocalDeclView::Cdecl {
-                fvar_id,
-                user_name,
-                r#type,
-                bi,
-                kind,
-                ..
-            } => {
-                let ty = m.instantiate_mvars(r#type.clone());
-                if kind as u8 == LocalDeclKind::AuxDecl as u8 {
-                    let Some(full_name) = aux.get(fvar_cmp, fvar_id).cloned() else {
-                        let user =
-                            slean_init::core_data::init::data::to_string::name::name_to_string(
-                                user_name.clone(),
-                                true,
-                            );
-                        return crate::grind::handles::panic_m(&format!(
-                            "PANIC at Lean.instantiateLCtxMVars Lean.MetavarContext:673:12: Invalid auxiliary declaration found in local context: {} does not have an associated full name.",
-                            user.as_str()
-                        ));
-                    };
-                    out = crate::data::vocab::local_context::mk_aux_decl(
-                        out,
-                        fvar_id.clone(),
-                        user_name.clone(),
-                        ty,
-                        full_name,
-                    );
-                } else {
-                    out = crate::data::vocab::local_context::mk_local_decl(
-                        out,
-                        fvar_id.clone(),
-                        user_name.clone(),
-                        ty,
-                        lean_types::lean::expr::BinderInfo::from_repr(bi as u8),
-                        lean_types::lean::local_context::LocalDeclKind::from_repr(kind as u8),
-                    );
-                }
-            }
-            LocalDeclView::Ldecl {
-                fvar_id,
-                user_name,
-                r#type,
-                value,
-                nondep,
-                kind,
-                ..
-            } => {
-                let ty = m.instantiate_mvars(r#type.clone());
-                let v = m.instantiate_mvars(value.clone());
-                out = crate::data::vocab::local_context::mk_let_decl(
-                    out,
-                    fvar_id.clone(),
-                    user_name.clone(),
-                    ty,
-                    v,
-                    nondep,
-                    lean_types::lean::local_context::LocalDeclKind::from_repr(kind as u8),
-                );
-            }
-            _ => unreachable!(),
-        }
-    }
-    Ok(out)
 }

@@ -1121,7 +1121,13 @@ fn pd_process_alias(
                 ],
             )
         }
-        _ => panic!("unreachable code has been reached"),
+        _ => {
+            // (the monad has a state: it goes on with the default term)
+            crate::core::rt::monad_env::report_panic(lean_obj::LString::new(
+                "PANIC at _private.Lean.Elab.Syntax.0.Lean.Elab.Term.toParserDescr.processAlias Lean.Elab.Syntax:209:21: unreachable code has been reached",
+            ));
+            Syntax::missing()
+        }
     };
     Ok((stx, stack_sz))
 }

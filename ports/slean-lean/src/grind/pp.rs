@@ -499,9 +499,7 @@ fn rat_to_string(v: &Rat) -> String {
 pub fn cutsat_pp_q(m: &mut MetaM<'_>, goal: &Goal) -> Res<LOption<MessageData>> {
     use lean_types::lean::meta::tactic::grind::arith::cutsat::types::StateApi;
     let Some(s) = cutsat_state(goal) else {
-        return crate::grind::handles::panic_m(
-            "PANIC at outOfBounds Init.GetElem:18:2: index out of bounds",
-        );
+        return crate::grind::handles::no_solver_state();
     };
     let nodes = PersistentHashMap::<ExprPtr, Nat>::cast_ref(s.var_map());
     if nodes.is_empty() {
@@ -614,9 +612,7 @@ pub fn get_thresholds_reached(
     }
     use lean_types::lean::meta::tactic::grind::arith::cutsat::types::StateApi;
     let Some(cs) = cutsat_state(goal) else {
-        return crate::grind::handles::panic_m(
-            "PANIC at outOfBounds Init.GetElem:18:2: index out of bounds",
-        );
+        return crate::grind::handles::no_solver_state();
     };
     if cs.steps() >= c.lia_steps() {
         ts.push(ThresholdReached {

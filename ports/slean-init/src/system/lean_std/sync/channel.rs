@@ -19,6 +19,7 @@ use lean_obj::{LArray, LTask, Nat, Obj, Value as _};
 use lean_types::init::prelude::Inhabited;
 use lean_types::init::system::st::Ref;
 use lean_types::lean_std::sync::channel::{Channel, ChannelApi as _};
+use lean_types::prelude::*;
 
 lean_obj::import! {
     /// `Task.map f t prio sync`.
@@ -578,25 +579,38 @@ pub fn new(capacity: lean_types::Option<Nat>) -> Channel<Obj> {
     Channel::mk(new_flavor(cap))
 }
 
-/// `Std.Channel.send ch v` (BaseIO): a task of `()` once `v` is sent (`CloseableChannel.send`'s
-/// error unreachable: a `Channel` is never closed).
+/// Lean's report where a `Channel` turns out to be closed, which only code that makes one by its hidden constructor can do. Both
+/// callers go on with a task of the default.
+fn closed(of: &str, line: u32, col: u32) {
+    let report = format!(
+        "PANIC at Std.Channel.{of} Std.Sync.Channel:{line}:{col}: unreachable code has been reached"
+    );
+    let unit = Inhabited::mk(Obj::boxed(0));
+    lean_types::externs::init::prelude::panic_core(&unit, lean_obj::LString::new(&report));
+}
+
+/// `Std.Channel.send ch v` (BaseIO): a task of `()` once `v` is sent.
 #[lean_obj::lean_export("Std.Channel.send", erased = [0], world, boxed, red_arg(x1, x2, void), red_arg_boxed)]
 pub fn send(ch: Channel<Obj>, v: Obj) -> lean_types::Task<Obj> {
     let t = closeable_send(ch.inner().clone(), v);
     lean_types::Task::from_obj(bind_task(t, Nat::small(0), true, Vec::new(), |_, res| {
-        let c = res.ctor().expect("an Except");
-        assert_eq!(c.tag(), 1, "unreachable: a Channel is never closed");
+        if res.ctor().expect("an Except").tag() != 1 {
+            closed("send", 872, 21);
+        }
         task_pure(Obj::boxed(0))
     }))
 }
 
-/// `Std.Channel.recv ch` (BaseIO): a task of the next value (`none` unreachable: a `Channel` is
-/// never closed).
+/// `Std.Channel.recv ch` (BaseIO): a task of the next value.
 #[lean_obj::lean_export("Std.Channel.recv", erased = [0], world, boxed, red_arg(x1, x2, void), red_arg_boxed)]
-pub fn recv(_inst: Inhabited<Obj>, ch: Channel<Obj>) -> lean_types::Task<Obj> {
+pub fn recv(inst: Inhabited<Obj>, ch: Channel<Obj>) -> lean_types::Task<Obj> {
     let t = closeable_recv(ch.inner().clone());
-    lean_types::Task::from_obj(bind_task(t, Nat::small(0), true, Vec::new(), |_, res| {
-        task_pure(option(&res).expect("unreachable: a Channel is never closed"))
+    let caps = vec![inst.into_obj()];
+    lean_types::Task::from_obj(bind_task(t, Nat::small(0), true, caps, |caps, res| {
+        task_pure(option(&res).unwrap_or_else(|| {
+            closed("recv", 883, 16);
+            caps[0].clone()
+        }))
     }))
 }
 

@@ -292,15 +292,9 @@ pub fn eval_bv_push(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
                 gm.state().set(goal);
                 Ok(())
             }
-            _ => crate::grind::handles::panic_m::<()>(
-                slean_init::system::init::util::mk_panic_message_with_decl(
-                    &lean_obj::LString::new("Lean.Elab.Tactic.Grind.BVDecide"),
-                    &lean_obj::LString::new("_private.Lean.Elab.Tactic.Grind.BVDecide.0.Lean.Elab.Tactic.Grind.evalBVPush"),
-                    lean_obj::Nat::small(113),
-                    lean_obj::Nat::small(46),
-                    &lean_obj::LString::new("unreachable code has been reached"),
-                )
-                .as_str(),
+            _ => crate::grind::handles::panic_goal(
+                gm,
+                "PANIC at _private.Lean.Elab.Tactic.Grind.BVDecide.0.Lean.Elab.Tactic.Grind.evalBVPush Lean.Elab.Tactic.Grind.BVDecide:113:46: unreachable code has been reached",
             ),
         }
     })

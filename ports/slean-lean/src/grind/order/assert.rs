@@ -256,9 +256,21 @@ pub fn propagate_eq_true(
     Ok(())
 }
 
+/// `assert! c.u == c.v` of `propagateSelfEqTrue` and `propagateSelfEqFalse`.
+fn check_self(m: &mut OrderM<'_>, c: &Cnstr<Nat>, what: &str, line: u32) -> Res<()> {
+    if c.u() == c.v() {
+        return Ok(());
+    }
+    let report = format!(
+        "PANIC at Lean.Meta.Grind.Order.{what} Lean.Meta.Tactic.Grind.Order.Assert:{line}:2: assertion violation: c.u == c.v\n  "
+    );
+    crate::grind::handles::panic_goal(m.inner_mut(), &report)
+}
+
 /// `propagateSelfEqTrue c e`.
 pub fn propagate_self_eq_true(m: &mut OrderM<'_>, c: Cnstr<Nat>, e: Expr) -> Res<()> {
     let u = get_expr(m, c.u())?;
+    check_self(m, &c, "propagateSelfEqTrue", 86)?;
     let h =
         crate::grind::order::proof::mk_propagate_self_eq_true_proof(m, u, &cnstr_get_weight(&c))?;
     let (t, h) = adjust_proof(m, &c, &e, h, EQ_TRANS_TRUE.get())?;
@@ -288,6 +300,7 @@ pub fn propagate_eq_false(
 /// `propagateSelfEqFalse c e`.
 pub fn propagate_self_eq_false(m: &mut OrderM<'_>, c: Cnstr<Nat>, e: Expr) -> Res<()> {
     let u = get_expr(m, c.u())?;
+    check_self(m, &c, "propagateSelfEqFalse", 111)?;
     let h =
         crate::grind::order::proof::mk_propagate_self_eq_false_proof(m, u, &cnstr_get_weight(&c))?;
     let (t, h) = adjust_proof(m, &c, &e, h, EQ_TRANS_FALSE.get())?;

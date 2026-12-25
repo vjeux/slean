@@ -21,8 +21,9 @@ use super::ring_m::{get_comm_ring, get_comm_ring_state, no_zero_divisors_inst_q}
 use super::semiring_m::{get_comm_semiring, get_semiring_state};
 use super::types::{poly_derivation_p, semiring_m_run};
 use crate::core::rt::message::indent_expr;
+use crate::data::vocab::expr_consts::inst_inhabited_expr;
 use crate::grind::arith::linear::proof::vars_at;
-use crate::grind::handles::{Res, meta, throw_error};
+use crate::grind::handles::{Res, meta, report_panic, throw_error};
 use crate::grind::var_rename::{found_vars_to_array, mk_var_rename};
 use crate::m;
 use crate::sym::arith::to_expr::{int_to_expr, nat_to_expr, of_mon, of_ring_expr};
@@ -1713,13 +1714,12 @@ pub fn deriv_to_expr_proof(pm: &mut PM<'_>, d: PolyDerivation) -> Res<(Int, Poly
             let a = match c.p().view() {
                 PolyView::Num { k } => k.clone(),
                 _ => {
-                    return super::eq_cnstr::unreachable_at(
-                        goal_of(pm),
-                        MODULE,
-                        "_private.Lean.Meta.Tactic.Grind.Arith.CommRing.Proof.0.Lean.Meta.Grind.Arith.CommRing.derivToExprProof",
-                        605,
-                        24,
-                    );
+                    // (`ProofM` has a state: the triple's default)
+                    report_panic(&format!(
+                        "PANIC at _private.{MODULE}.0.Lean.Meta.Grind.Arith.CommRing.derivToExprProof {MODULE}:605:24: unreachable code has been reached"
+                    ));
+                    let p0 = <Poly as lean_types::derive::Inhabited>::default_value();
+                    return Ok((Int::from_i64(0), p0, inst_inhabited_expr()));
                 }
             };
             let h = mk_step_basic_prefix(pm, D_NORM_EQ0.get().clone())?;
@@ -1873,12 +1873,11 @@ pub fn mk_imp_eq_expr_proof(
 ) -> Res<Expr> {
     let dp = poly_derivation_p(&d);
     if !matches!(dp.view(), PolyView::Num { k } if *k == Int::from_i64(0)) {
-        return super::eq_cnstr::panic_goal(
-            goal_of(pm),
-            &format!(
-                "PANIC at _private.{MODULE}.0.Lean.Meta.Grind.Arith.CommRing.mkImpEqExprProof {MODULE}:668:2: assertion violation: d.p matches .num 0\n  "
-            ),
-        );
+        // (`ProofM` has a state: the default term)
+        report_panic(&format!(
+            "PANIC at _private.{MODULE}.0.Lean.Meta.Grind.Arith.CommRing.mkImpEqExprProof {MODULE}:668:2: assertion violation: d.p matches .num 0\n  "
+        ));
+        return Ok(inst_inhabited_expr());
     }
     let (k, p0, h1) = deriv_to_expr_proof(pm, d.clone())?;
     if let Some(h) = mk_kron_imp_q(pm, &lhs, &rhs, &d, &k, &p0, &h1)? {

@@ -316,21 +316,30 @@ fn counter_msgs(counters: &Counters) -> MessageData {
     use lean_types::lean::expr::FVarId;
     use slean_rt::containers::phash_map::PersistentHashMapExt;
     let names = PersistentHashMap::<FVarId, Name>::cast_ref(counters.fvar_user_names());
-    let data: Vec<(bool, Name, Nat)> =
-        slean_rt::containers::phash_map::raw::foldl(counters.thm(), Vec::new(), |mut acc, k, v| {
+    let data: Vec<(bool, Name, Nat)> = slean_rt::containers::phash_map::raw::foldl(
+        counters.thm(),
+        Vec::new(),
+        |mut acc, k, v| {
             let origin = lean_types::lean::meta::tactic::grind::theorems::Origin::cast_ref(k);
             let c = Nat::cast_ref(v).clone();
             match origin.view() {
-                OriginView::Fvar { fvar_id } => {
-                    let n = names.find(fvar_id).cloned().unwrap_or_else(Name::anonymous);
-                    acc.push((false, n, c));
-                }
+                OriginView::Fvar { fvar_id } => match names.find(fvar_id) {
+                    Some(n) => acc.push((false, n.clone(), c)),
+                    None => {
+                        crate::grind::handles::report_panic(
+                            "PANIC at _private.Lean.Meta.Tactic.Grind.EMatchDiagnostics.0.Lean.Meta.Grind.counterMsgs Lean.Meta.Tactic.Grind.EMatchDiagnostics:106:65: unreachable code has been reached",
+                        );
+                        // (the triple's default: `.decl .anonymous` and no name)
+                        acc.push((true, Name::anonymous(), Nat::small(0)));
+                    }
+                },
                 OriginView::Decl { decl_name } => acc.push((true, decl_name.clone(), c)),
                 OriginView::Local { id } => acc.push((false, id.clone(), c)),
                 OriginView::Stx { id, .. } => acc.push((false, id.clone(), c)),
             }
             acc
-        });
+        },
+    );
     counters_with_origin_to_message_data("Theorem Instance Count", CLS_THM.get(), data)
 }
 

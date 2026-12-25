@@ -7,7 +7,7 @@
 //! export!.
 
 use crate::data::panic::persistent_elem;
-use crate::grind::handles::{Res, panic_m, sym, throw_error};
+use crate::grind::handles::{Res, no_solver_state, sym, throw_error};
 use lean_obj::closure::Closure;
 use lean_obj::monad::MonadHandle;
 use lean_obj::{Int, LArray, Nat, Obj, Value};
@@ -29,10 +29,6 @@ use lean_types::monad::{GoalM, OrderM};
 use lean_types::prelude::*;
 use lean_types::{List, Option as LOption};
 
-/// `PersistentArray.get!`'s out-of-range panic (`outOfBounds`, Init.GetElem:18:2). Node ids are
-/// dense, so it is unreachable; Lean would continue with the default element.
-const OUT_OF_BOUNDS: &str = "PANIC at outOfBounds Init.GetElem:18:2: index out of bounds";
-
 fn ext_id() -> usize {
     crate::lean_globals::lean::meta::tactic::grind::order::types::ORDER_EXT
         .get()
@@ -47,7 +43,7 @@ pub fn get_prime(g: &mut GoalM<'_>) -> Res<State> {
     let s = g.with_state(|goal| goal.to_goal_state().sstates().get(id).cloned());
     match s {
         Some(s) => Ok(State::from_obj(s)),
-        None => panic_m(OUT_OF_BOUNDS),
+        None => no_solver_state(),
     }
 }
 
@@ -457,7 +453,7 @@ pub fn to_propagate_pp(
             let ev = get_expr(m, v)?;
             Ok(crate::m!("eq: ", eu, ", ", ev))
         }
-        _ => crate::grind::handles::panic_m("ToPropagate: no other constructor"),
+        _ => unreachable!(),
     }
 }
 

@@ -231,9 +231,7 @@ pub fn assign_terms(
     model: HashMap<Expr, Rat>,
 ) -> Res<HashMap<Expr, Rat>> {
     let Some(s) = state_of_goal(goal) else {
-        return crate::grind::handles::panic_m(
-            "PANIC at outOfBounds Init.GetElem:18:2: index out of bounds",
-        );
+        return crate::grind::handles::no_solver_state();
     };
     let st = struct_at(&s, struct_id);
     let entries = PersistentArray::<Prod<Expr, Nat>>::cast_ref(s.expr_to_struct_id_entries());
@@ -375,9 +373,7 @@ pub fn mk_model(
     use lean_types::lean::meta::tactic::grind::arith::linear::types::StructApi;
     use lean_types::lean::meta::tactic::grind::types::ENodeApi;
     let Some(s) = state_of_goal(goal) else {
-        return crate::grind::handles::panic_m(
-            "PANIC at outOfBounds Init.GetElem:18:2: index out of bounds",
-        );
+        return crate::grind::handles::no_solver_state();
     };
     let s = struct_at(&s, struct_id);
     let exprs = crate::grind::egraph_store::goal_exprs(goal);
