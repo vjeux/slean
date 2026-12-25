@@ -5,7 +5,7 @@
 # 3554.lean:6 and isDefEqProjIssue.lean:53 end by `maxHeartbeats`, which slean counts otherwise, and get deeper until then.
 #
 # `~`: not compared. The command takes the task that is done first (`first_par`), and needs 13 or 14 with it, in stock Lean too.
-3554.lean:6 355 551
+3554.lean:6 355 726
 grind_13773.lean:19 37 38
 grind_constProp.lean:354 33 34
 isDefEqProjIssue.lean:53 89 97
