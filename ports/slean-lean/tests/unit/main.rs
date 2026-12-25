@@ -15,6 +15,7 @@ mod compiler_ir_compiler_two_of_a_name;
 mod compiler_lcnf_lctx_store;
 mod core_rt_defaults;
 mod data_big_numbers;
+mod data_data_json;
 mod data_data_json_pretty;
 mod data_data_options;
 mod data_monad_traversals;

@@ -32,9 +32,6 @@ fn shown(j: &Json) -> String {
         .as_str()
         .to_owned()
 }
-fn str_cmp(a: &LString, b: &LString) -> std::cmp::Ordering {
-    a.as_bytes().cmp(b.as_bytes())
-}
 /// `fromJson? j` by the instance's method.
 fn from_json(inst: &Closure, j: Json) -> Result<Obj, Obj> {
     let r: Ex<Obj> = Except::from_obj(inst.apply1(j.into_obj()));
@@ -215,7 +212,7 @@ pub fn name_map_to_json(inst: ToJson<Obj>, m: Obj) -> Json {
     let o = m.foldl(TreeMap::<LString, Json>::empty(), |o, k, v| {
         let key =
             slean_init::core_data::init::data::to_string::name::name_to_string(k.clone(), true);
-        o.insert(str_cmp, key, to_json(inst, v.clone()))
+        o.insert(super::json::cmp, key, to_json(inst, v.clone()))
     });
     Json::obj_(Raw::from_obj(o.into_obj()))
 }

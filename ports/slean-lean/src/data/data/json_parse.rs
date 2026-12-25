@@ -1,7 +1,7 @@
 //! Lean/Data/Json/Parser.lean: `Json.parse`, and the steps it is made of. What they take, and what they say where it
 //! is wrong, is [`slean_base::json`]'s; here it becomes Lean's objects.
 
-use super::json::{from_int, shiftl, shiftr};
+use super::json::{cmp, from_int, shiftl, shiftr};
 use lean_obj::{LArray, LString, Nat};
 use lean_types::init::prelude::{Except, ExceptApi};
 use lean_types::lean::data::json::basic::{Json, JsonApi, JsonNumber, JsonNumberApi};
@@ -99,10 +99,6 @@ pub fn value(p: &mut P<'_>) -> JResult<Json> {
 
 fn object(entries: Map) -> Json {
     Json::obj_(Raw::from_obj(entries.into_obj()))
-}
-
-fn cmp(a: &LString, b: &LString) -> std::cmp::Ordering {
-    a.as_bytes().cmp(b.as_bytes())
 }
 /// The value of a run of decimal digits, 0 without one.
 fn decimal(ds: &str) -> Nat {
