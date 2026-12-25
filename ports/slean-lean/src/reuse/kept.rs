@@ -19,7 +19,6 @@
 use crate::env::raw_fields;
 use lean_obj::graph::{Node, node};
 use lean_obj::{Obj, Reads};
-use lean_types::lean::environment::kinds;
 use slean_base::hash::table::FxHashSet;
 use slean_base::name;
 use slean_record::{Fp, Read};
@@ -161,7 +160,8 @@ const LEAN_PROMISE: u8 = LeanPromise as u8;
 const LEAN_EXTERNAL: u8 = LeanExternal as u8;
 
 fn is_environment(o: &Obj) -> bool {
-    o.downcast::<kinds::LeanEnvironment>().is_some() || crate::env::environment::is_kernel_env(o)
+    use crate::env::environment::{is_env, is_kernel_env};
+    is_env(o) || is_kernel_env(o)
 }
 
 /// The objects that `o`, a constructor, an array or a function, is made of; of a function that the interpreter runs those
