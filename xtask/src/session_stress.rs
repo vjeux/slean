@@ -200,6 +200,7 @@ fn tsan_reports(dir: &Path) -> Vec<(String, String)> {
                 continue;
             };
             let cut = match summary.starts_with("thread leak") && is_cut_off(report) {
+                true if is_left_to_run(report) => continue,
                 true => {
                     ", whose stack is cut off: ThreadSanitizer keeps its outer 255 frames, and what started the thread is an inner one"
                 }
@@ -213,14 +214,25 @@ fn tsan_reports(dir: &Path) -> Vec<(String, String)> {
 }
 
 /// Whether the stack of `report`, of a thread that nobody joined, lacks its innermost frames: it says where the thread was started, and
-/// that's `pthread_create`. (So no suppression can name the function either: on Dec 25 one of 1.18.0's reports was of this kind, where a
-/// tactic deep in others had started a thread.)
+/// that's `pthread_create`. (So no suppression can name the function either: on Dec 25 a report on 1.18.0 was of this kind, and one on
+/// 1.19.0, where a tactic deep in others had started a worker.)
 fn is_cut_off(report: &str) -> bool {
     let frames = report.lines().map(str::trim_start);
     let mut innermost = frames.filter_map(|l| l.strip_prefix("#0 "));
     innermost
         .next()
         .is_some_and(|f| !f.starts_with("pthread_create "))
+}
+
+/// Whether the thread of `report` is one of the two kinds that a build's end doesn't wait for (spec 044 FR53), by its name (spec 010 FR104):
+/// for a report whose stack doesn't say who started it, which [`TSAN_SUPPRESSIONS`] goes by.
+fn is_left_to_run(report: &str) -> bool {
+    let mut lines = report.lines().map(str::trim_start);
+    let named = lines.find_map(|l| l.strip_prefix("Thread T")?.split_once(" '"));
+    named.is_some_and(|(_, rest)| {
+        let name = rest.split('\'').next().unwrap_or_default();
+        name == "lean-worker" || name.starts_with("lake-lean-")
+    })
 }
 
 /// [`USAGE`]'s check with `lake`, in `root`'s target directory.
@@ -761,21 +773,36 @@ mod tests {
         );
         assert!(r[0].1.contains("  Write of size 8\n"), "{r:?}");
         // (two threads that nobody joined: of the second one the stack doesn't say what started it)
-        let leak = |innermost: &str| {
+        let leak = |name: &str, innermost: &str| {
             format!(
-                "==================\nWARNING: ThreadSanitizer: thread leak (pid=123)\n  Thread T4 (tid=5, finished) \
+                "==================\nWARNING: ThreadSanitizer: thread leak (pid=123)\n  Thread T4{name} (tid=5, finished) \
                  created by thread T3 at:\n    #0 {innermost}\n    #1 outer <null>\n\n\
                  SUMMARY: ThreadSanitizer: thread leak in x\n==================\n"
             )
         };
-        let both =
-            leak("pthread_create <null> (lean+0x1)") + &leak("eval_tactic a.rs:1:2 (lean+0x2)");
-        std::fs::write(dir.join("report.123"), both).unwrap();
+        let (whole, cut) = (
+            "pthread_create <null> (lean+0x1)",
+            "eval_tactic a.rs:1:2 (lean+0x2)",
+        );
+        std::fs::write(dir.join("report.123"), leak("", whole) + &leak("", cut)).unwrap();
         let r = tsan_reports(&dir);
         assert_eq!(r.len(), 2, "{r:?}");
         assert!(r[0].0.starts_with("tsan: thread leak in x ("), "{r:?}");
-        let cut = "tsan: thread leak in x, whose stack is cut off: ";
-        assert!(r[1].0.starts_with(cut), "{r:?}");
+        let said = "tsan: thread leak in x, whose stack is cut off: ";
+        assert!(r[1].0.starts_with(said), "{r:?}");
+        // (of a worker or a thread for Lake's modules it's no error. A whole stack goes by the suppressions, whatever the name, and one that's
+        // cut off stays an error where the thread has another name, as a thread that a worker started.)
+        for (name, innermost, reports) in [
+            (" 'lean-worker'", cut, 0),
+            (" 'lake-lean-12'", cut, 0),
+            (" 'lean-worker'", whole, 1),
+            (" 'slean-helper'", cut, 1),
+            (" 'lean-worker-2'", cut, 1),
+        ] {
+            std::fs::write(dir.join("report.123"), leak(name, innermost)).unwrap();
+            let r = tsan_reports(&dir);
+            assert_eq!(r.len(), reports, "{name}, {innermost}: {r:?}");
+        }
         let _ = std::fs::remove_dir_all(&dir);
     }
 
