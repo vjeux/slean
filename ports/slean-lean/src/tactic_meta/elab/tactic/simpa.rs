@@ -26,7 +26,7 @@ use lean_types::lean::meta::try_this::{
 use lean_types::monad::{MetaM, TacticFamily, TacticM};
 use lean_types::prelude::*;
 
-use crate::tactic_meta::quote::{atom, info, node, null_node, tsyntax};
+use crate::tactic_meta::quote::{atom, info, node, null_node, token, tsyntax};
 
 names! {
     SIMPA = "Lean.Parser.Tactic.simpa";
@@ -183,7 +183,7 @@ fn opt_node(i: &lean_types::init::prelude::SourceInfo, x: &Option<Syntax>) -> Sy
 
 /// `$[only%$only]?`: the `only` atom at the user's token.
 fn only_node(i: &lean_types::init::prelude::SourceInfo, only: &Option<Syntax>) -> Syntax {
-    null_node(i, only.iter().map(|tok| atom(&info(tok), "only")).collect())
+    null_node(i, only.iter().map(|tok| token("only", tok)).collect())
 }
 
 /// `[$args,*]` inline (as `simp`'s own syntax has it): `[`, the arguments with their
@@ -803,9 +803,9 @@ pub fn eval_simpa_using_bang(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<
         &i,
         SIMPA.get(),
         vec![
-            atom(&info(&tk), "simpa"),
-            null_node(&i, squeeze.iter().map(|q| atom(&info(q), "?")).collect()),
-            null_node(&i, unfold.iter().map(|u| atom(&info(u), "!")).collect()),
+            token("simpa", &tk),
+            null_node(&i, squeeze.iter().map(|q| token("?", q)).collect()),
+            null_node(&i, unfold.iter().map(|u| token("!", u)).collect()),
             node(
                 &i,
                 SIMPA_ARGS_REST.get(),

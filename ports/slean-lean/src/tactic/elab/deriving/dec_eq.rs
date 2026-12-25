@@ -10,7 +10,7 @@ use super::util::{K_LET_ID_DECL, K_MATCH_DISCR, K_TERMINATION_SUFFIX, K_TYPE_SPE
 use crate::core::rt::views::ExprExt;
 use crate::meta::basic::MetaOps;
 use crate::meta::imports::MetaResult;
-use crate::tactic::quote::{Q, decl, mk_c_ident, mk_ident, with_fresh_macro_scope};
+use crate::tactic::quote::{Q, decl, mk_c_ident, mk_ident, separated, with_fresh_macro_scope};
 use lean_obj::{LArray, LeanStatic, Nat, Value};
 use lean_types::init::prelude::{Name, Preresolved, PreresolvedApi, Syntax};
 use lean_types::lean::declaration::{
@@ -104,23 +104,14 @@ names! {
     N_MATCH_ON_SAME_CTOR = ["match_on_same_ctor"];
     NS_DEC_EQ = ["Lean", "Elab", "Deriving", "DecEq"];
     NS_META = ["Lean", "Meta"];
+    NS_META_COMMAND = ["Lean", "Meta", "Command"];
+    NS_ELAB_COMMAND = ["Lean", "Elab", "Command"];
     NS_PARSER_TERM = ["Lean", "Parser", "Term"];
     N_TRACE_DEC_EQ = ["Elab", "Deriving", "decEq"];
 }
 
 fn mkq(m: &MetaM<'_>) -> Q {
     Q::new(m.inner().ctx())
-}
-
-fn sep_by(q: &Q, xs: Vec<Syntax>, sep: &str) -> Vec<Syntax> {
-    let mut out = Vec::with_capacity(xs.len() * 2);
-    for (i, x) in xs.into_iter().enumerate() {
-        if i > 0 {
-            out.push(q.atom(sep));
-        }
-        out.push(x);
-    }
-    out
 }
 
 fn hole_q(q: &Q) -> Syntax {
@@ -131,21 +122,16 @@ fn hole(m: &MetaM<'_>) -> Syntax {
     hole_q(&mkq(m))
 }
 
-fn lparen(q: &Q) -> Syntax {
+fn lparen_with(q: &Q, open: &[&LeanStatic<Name>]) -> Syntax {
+    let open: Vec<Name> = open.iter().map(|n| n.get().clone()).collect();
     q.node(
         &K_HYGIENIC_LPAREN,
-        vec![
-            q.atom("("),
-            q.hygiene_info(
-                &K_HYGIENE_INFO,
-                &[
-                    NS_DEC_EQ.get().clone(),
-                    NS_META.get().clone(),
-                    NS_PARSER_TERM.get().clone(),
-                ],
-            ),
-        ],
+        vec![q.atom("("), q.hygiene_info(&K_HYGIENE_INFO, &open)],
     )
+}
+
+fn lparen(q: &Q) -> Syntax {
+    lparen_with(q, &[&NS_DEC_EQ, &NS_META, &NS_PARSER_TERM])
 }
 
 fn paren(q: &Q, inner: Syntax) -> Syntax {
@@ -161,7 +147,7 @@ fn by(q: &Q, tactics: Vec<Syntax>) -> Syntax {
                 &K_TACTIC_SEQ,
                 vec![q.node(
                     &K_TACTIC_SEQ1_INDENTED,
-                    vec![q.null(sep_by(q, tactics, ";"))],
+                    vec![q.null(q.written_between(tactics, ";"))],
                 )],
             ),
         ],
@@ -386,7 +372,7 @@ fn ctor_pattern(m: &MetaM<'_>, ctor_name: &Name, args: Vec<Syntax>) -> Syntax {
 
 fn match_alt(m: &MetaM<'_>, patterns: Vec<Syntax>, rhs: Syntax) -> Syntax {
     let q = mkq(m);
-    let pats = sep_by(&q, patterns, ",");
+    let pats = separated(patterns, ",");
     q.node(
         &K_MATCH_ALT,
         vec![q.atom("|"), q.null(vec![q.null(pats)]), q.atom("=>"), rhs],
@@ -394,7 +380,7 @@ fn match_alt(m: &MetaM<'_>, patterns: Vec<Syntax>, rhs: Syntax) -> Syntax {
 }
 
 fn match_term(q: &Q, discrs: Vec<Syntax>, alts: Vec<Syntax>) -> Syntax {
-    let discrs = sep_by(q, discrs, ",");
+    let discrs = separated(discrs, ",");
     q.node(
         &K_MATCH,
         vec![
@@ -1054,7 +1040,10 @@ fn dec_eq_enum_instance(q: &Q, decl_name: &Name, of_nat: &Syntax, aux_thm: &Synt
     let tseq = |tacs: Vec<Syntax>| {
         q.node(
             &K_TACTIC_SEQ,
-            vec![q.node(&K_TACTIC_SEQ1_INDENTED, vec![q.null(sep_by(q, tacs, ";"))])],
+            vec![q.node(
+                &K_TACTIC_SEQ1_INDENTED,
+                vec![q.null(q.written_between(tacs, ";"))],
+            )],
         )
     };
     let have = q.node(
@@ -1145,7 +1134,24 @@ fn dec_eq_enum_instance(q: &Q, decl_name: &Name, of_nat: &Syntax, aux_thm: &Synt
                 N_IS_TRUE.get(),
                 vec![decl(N_DECIDABLE_IS_TRUE.get())],
             ),
-            q.null(vec![paren(q, by_first)]),
+            // (This quotation stands below the file's `open Command`, which opens two namespaces.)
+            q.null(vec![q.node(
+                &K_PAREN,
+                vec![
+                    lparen_with(
+                        q,
+                        &[
+                            &NS_DEC_EQ,
+                            &NS_META_COMMAND,
+                            &NS_ELAB_COMMAND,
+                            &NS_META,
+                            &NS_PARSER_TERM,
+                        ],
+                    ),
+                    by_first,
+                    q.atom(")"),
+                ],
+            )]),
         ],
     );
     let by_contra = q.node(
