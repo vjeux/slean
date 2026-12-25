@@ -6,7 +6,7 @@
 use super::linear_m::{
     eliminated, get_occurs_of, get_prime, get_struct, get_struct_id, inconsistent, run,
 };
-use crate::grind::handles::{Res, panic_m};
+use crate::grind::handles::{Res, panic_goal};
 use lean_obj::{Int, Nat, Value};
 use lean_types::init::grind::ordered::linarith::{Poly, PolyView};
 use lean_types::lean::data::persistent_array::PersistentArray;
@@ -24,20 +24,18 @@ const MODULE: &str = "Lean.Meta.Tactic.Grind.Arith.Linear.Inv";
 const PRIV: &str = "_private.Lean.Meta.Tactic.Grind.Arith.Linear.Inv.0.";
 
 /// `assert! c` in `decl` at `line:col`, with the assertion's reprinted source `msg`.
-fn check(c: bool, decl: &str, line: u32, col: u32, msg: &str) -> Res<()> {
+fn check(m: &mut LinearM<'_>, c: bool, decl: &str, line: u32, col: u32, msg: &str) -> Res<()> {
     if c {
-        Ok(())
-    } else {
-        panic_m(&format!(
-            "PANIC at {decl} {MODULE}:{line}:{col}: assertion violation: {msg}"
-        ))
+        return Ok(());
     }
+    let report = format!("PANIC at {decl} {MODULE}:{line}:{col}: assertion violation: {msg}");
+    panic_goal(m.inner_mut(), &report)
 }
 
-fn unreachable<T>(decl: &str, line: u32, col: u32) -> Res<T> {
-    panic_m(&format!(
-        "PANIC at {decl} {MODULE}:{line}:{col}: unreachable code has been reached"
-    ))
+fn unreachable<T>(m: &mut LinearM<'_>, decl: &str, line: u32, col: u32) -> Res<T> {
+    let report =
+        format!("PANIC at {decl} {MODULE}:{line}:{col}: unreachable code has been reached");
+    panic_goal(m.inner_mut(), &report)
 }
 
 fn priv_decl(name: &str) -> String {
@@ -83,6 +81,7 @@ fn poly_check_occs(m: &mut LinearM<'_>, p: &Poly) -> Res<()> {
     while let PolyView::Add { v: x, p: rest, .. } = p.view() {
         let occs: TreeSet<Nat> = get_occurs_of(m, x)?;
         check(
+            m,
             occs.contains(|a, b| a.cmp(b), y),
             &decl,
             32,
@@ -101,6 +100,7 @@ fn poly_check_no_elim_vars(m: &mut LinearM<'_>, p: &Poly) -> Res<()> {
     while let PolyView::Add { v: x, p: rest, .. } = p.view() {
         let elim = eliminated(m, x)?;
         check(
+            m,
             !elim,
             &decl,
             38,
@@ -115,16 +115,16 @@ fn poly_check_no_elim_vars(m: &mut LinearM<'_>, p: &Poly) -> Res<()> {
 /// `Poly.checkCnstrOf p x`: a constraint of `x` is normalized with leading variable `x`.
 fn poly_check_cnstr_of(m: &mut LinearM<'_>, p: &Poly, x: &Nat) -> Res<()> {
     let decl = priv_decl("Lean.Grind.Linarith.Poly.checkCnstrOf");
-    check(poly_is_sorted(p), &decl, 42, 2, "p.isSorted\n  ")?;
-    check(poly_check_coeffs(p), &decl, 43, 2, "p.checkCoeffs\n  ")?;
+    check(m, poly_is_sorted(p), &decl, 42, 2, "p.isSorted\n  ")?;
+    check(m, poly_check_coeffs(p), &decl, 43, 2, "p.checkCoeffs\n  ")?;
     if !inconsistent(m)? {
         poly_check_no_elim_vars(m, p)?;
         poly_check_occs(m, p)?;
     }
     let PolyView::Add { v: y, .. } = p.view() else {
-        return unreachable(&decl, 48, 24);
+        return unreachable(m, &decl, 48, 24);
     };
-    check(x == y, &decl, 49, 2, "x == y\n\n")
+    check(m, x == y, &decl, 49, 2, "x == y\n\n")
 }
 
 fn parray_items<T: Value + Clone>(a: &PersistentArray<T>) -> Vec<T> {
@@ -146,9 +146,10 @@ fn check_le_cnstrs(
         for c in parray_items(cs) {
             poly_check_cnstr_of(m, c.p(), &x)?;
             let PolyView::Add { k: a, .. } = c.p().view() else {
-                return unreachable(&decl, 56, 30);
+                return unreachable(m, &decl, 56, 30);
             };
             check(
+                m,
                 is_lower == (*a < Int::from_i64(0)),
                 &decl,
                 57,
@@ -168,6 +169,7 @@ fn check_lowers(m: &mut LinearM<'_>) -> Res<()> {
     let lowers = Bounds::cast_ref(s.lowers());
     let vars = PersistentArray::<Expr>::cast_ref(s.vars());
     check(
+        m,
         PersistentArrayExt::size(lowers) == PersistentArrayExt::size(vars),
         &priv_decl("Lean.Meta.Grind.Arith.Linear.checkLowers"),
         63,
@@ -183,6 +185,7 @@ fn check_uppers(m: &mut LinearM<'_>) -> Res<()> {
     let uppers = Bounds::cast_ref(s.uppers());
     let vars = PersistentArray::<Expr>::cast_ref(s.vars());
     check(
+        m,
         PersistentArrayExt::size(uppers) == PersistentArrayExt::size(vars),
         &priv_decl("Lean.Meta.Grind.Arith.Linear.checkUppers"),
         68,
@@ -198,6 +201,7 @@ fn check_diseq_cnstrs(m: &mut LinearM<'_>) -> Res<()> {
     let diseqs = PersistentArray::<PersistentArray<DiseqCnstr>>::cast_ref(s.diseqs());
     let vars = PersistentArray::<Expr>::cast_ref(s.vars());
     check(
+        m,
         PersistentArrayExt::size(vars) == PersistentArrayExt::size(diseqs),
         &priv_decl("Lean.Meta.Grind.Arith.Linear.checkDiseqCnstrs"),
         73,
@@ -234,6 +238,7 @@ fn check_vars(m: &mut LinearM<'_>) -> Res<()> {
             Some(i) => {
                 let expr2 = vars.get(i).cloned().unwrap_or_else(|| expr.clone());
                 check(
+                    m,
                     expr.as_obj().ptr_eq(expr2.as_obj()),
                     &decl,
                     87,
@@ -241,11 +246,12 @@ fn check_vars(m: &mut LinearM<'_>) -> Res<()> {
                     "isSameExpr expr expr'\n    ",
                 )?;
             }
-            None => return unreachable(&decl, 89, 6),
+            None => return unreachable(m, &decl, 89, 6),
         }
         num += 1;
     }
     check(
+        m,
         PersistentArrayExt::size(vars) == num,
         &decl,
         91,
@@ -273,6 +279,7 @@ pub fn check_invariants(g: &mut GoalM<'_>) -> Res<()> {
         run(g, Nat::small(struct_id), |m| {
             let id = get_struct_id(m)?;
             check(
+                m,
                 id == Nat::small(struct_id),
                 "Lean.Meta.Grind.Arith.Linear.checkInvariants",
                 103,

@@ -5,7 +5,7 @@
 //! Safe code over lean-types handles; entries from export!.
 
 use crate::grind::ac::eq::struct_var;
-use crate::grind::handles::{Res, panic_m};
+use crate::grind::handles::{Res, no_solver_state};
 use crate::grind::main_result::trace_node;
 use crate::m;
 use lean_obj::Value;
@@ -62,7 +62,7 @@ fn seq_denote(s: &Struct, q: &Seq) -> Res<Expr> {
             let r = seq_denote(s, rest)?;
             Ok(Expr::app(Expr::app(s.op().clone(), v), r))
         }
-        _ => panic_m("Seq: no other constructor"),
+        _ => unreachable!(),
     }
 }
 
@@ -134,7 +134,7 @@ pub fn pp_q(_m: &mut MetaM<'_>, goal: &Goal) -> Res<Option<MessageData>> {
         .to_small()
         .and_then(|i| goal.to_goal_state().sstates().get(i).cloned())
     else {
-        return panic_m("PANIC at outOfBounds Init.GetElem:18:2: index out of bounds");
+        return no_solver_state();
     };
     let st = State::from_obj(st);
     let structs: Vec<Struct> = st.structs().iter().cloned().collect();

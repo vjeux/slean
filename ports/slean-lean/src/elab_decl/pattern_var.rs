@@ -982,8 +982,9 @@ fn process_ctor_app(m: &mut M<'_>, stx: Syntax) -> R<Syntax> {
                 named_new.push(s);
             }
             _ => {
+                // (the monad's default is `pure default` here and below)
                 let msg = unreachable_msg("Lean.Elab.PatternVar", decl, 332, 15);
-                named_new.push(panic_meta_msg(msg)?);
+                named_new.push(panic_with(msg, Syntax::missing()));
             }
         }
     }
@@ -993,7 +994,7 @@ fn process_ctor_app(m: &mut M<'_>, stx: Syntax) -> R<Syntax> {
             ArgView::Stx { val } => args_new.push(collect(m, val.clone())?),
             _ => {
                 let msg = unreachable_msg("Lean.Elab.PatternVar", decl, 333, 74);
-                args_new.push(panic_meta_msg(msg)?);
+                args_new.push(panic_with(msg, Syntax::missing()));
             }
         }
     }

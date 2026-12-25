@@ -9,7 +9,7 @@ use super::util::{
     at, elim_eqs, eliminated, get, get_occurs_of, idx, inconsistent, nat_cmp, poly_is_sorted,
     var_map, vars,
 };
-use crate::grind::handles::{Res, panic_m};
+use crate::grind::handles::{Res, panic_goal};
 use lean_obj::{Int, Nat, Value};
 use lean_types::Option as LOption;
 use lean_types::init::data::int::linear::{Poly, PolyView};
@@ -24,20 +24,18 @@ use slean_rt::containers::{PersistentArrayExt, PersistentHashMapExt, TreeSetExt}
 const MODULE: &str = "Lean.Meta.Tactic.Grind.Arith.Cutsat.Inv";
 
 /// `assert! c` at `decl`'s `line:col`, with the assertion's reprinted source `msg`.
-fn check(c: bool, decl: &str, line: u32, col: u32, msg: &str) -> Res<()> {
+fn check(g: &mut GoalM<'_>, c: bool, decl: &str, line: u32, col: u32, msg: &str) -> Res<()> {
     if c {
-        Ok(())
-    } else {
-        panic_m(&format!(
-            "PANIC at {decl} {MODULE}:{line}:{col}: assertion violation: {msg}"
-        ))
+        return Ok(());
     }
+    let report = format!("PANIC at {decl} {MODULE}:{line}:{col}: assertion violation: {msg}");
+    panic_goal(g, &report)
 }
 
-fn unreachable<T>(decl: &str, line: u32, col: u32) -> Res<T> {
-    panic_m(&format!(
-        "PANIC at {decl} {MODULE}:{line}:{col}: unreachable code has been reached"
-    ))
+fn unreachable<T>(g: &mut GoalM<'_>, decl: &str, line: u32, col: u32) -> Res<T> {
+    let report =
+        format!("PANIC at {decl} {MODULE}:{line}:{col}: unreachable code has been reached");
+    panic_goal(g, &report)
 }
 
 fn int(n: i64) -> Int {
@@ -67,6 +65,7 @@ pub fn poly_check_no_elim_vars(g: &mut GoalM<'_>, p: &Poly) -> Res<()> {
     while let PolyView::Add { v: x, p: rest, .. } = p.view() {
         let elim = eliminated(g, x)?;
         check(
+            g,
             !elim,
             "Int.Internal.Linear.Poly.checkNoElimVars",
             23,
@@ -87,6 +86,7 @@ pub fn poly_check_occs(g: &mut GoalM<'_>, p: &Poly) -> Res<()> {
     while let PolyView::Add { v: x, p: rest, .. } = q.view() {
         let occs = get_occurs_of(g, x)?;
         check(
+            g,
             occs.contains(nat_cmp, y),
             "_private.Lean.Meta.Tactic.Grind.Arith.Cutsat.Inv.0.Int.Internal.Linear.Poly.checkOccs.go",
             30,
@@ -102,16 +102,16 @@ pub fn poly_check_occs(g: &mut GoalM<'_>, p: &Poly) -> Res<()> {
 #[lean_obj::lean_export("Int.Internal.Linear.Poly.checkCnstrOf", boxed)]
 pub fn poly_check_cnstr_of(g: &mut GoalM<'_>, p: &Poly, x: &Nat) -> Res<()> {
     const DECL: &str = "Int.Internal.Linear.Poly.checkCnstrOf";
-    check(poly_is_sorted(p), DECL, 35, 2, "p.isSorted\n  ")?;
-    check(poly_check_coeffs(p), DECL, 36, 2, "p.checkCoeffs\n  ")?;
+    check(g, poly_is_sorted(p), DECL, 35, 2, "p.isSorted\n  ")?;
+    check(g, poly_check_coeffs(p), DECL, 36, 2, "p.checkCoeffs\n  ")?;
     if !inconsistent(g)? {
         poly_check_no_elim_vars(g, p)?;
         poly_check_occs(g, p)?;
     }
     let PolyView::Add { v: y, .. } = p.view() else {
-        return unreachable(DECL, 40, 24);
+        return unreachable(g, DECL, 40, 24);
     };
-    check(x == y, DECL, 41, 2, "x == y\n\n")
+    check(g, x == y, DECL, 41, 2, "x == y\n\n")
 }
 
 /// `checkLeCnstrs css isLower`.
@@ -134,9 +134,10 @@ pub fn check_le_cnstrs(
         for c in cs {
             poly_check_cnstr_of(g, c.p(), &x)?;
             let PolyView::Add { k: a, .. } = c.p().view() else {
-                return unreachable(DECL, 48, 30);
+                return unreachable(g, DECL, 48, 30);
             };
             check(
+                g,
                 is_lower == (*a < int(0)),
                 DECL,
                 49,
@@ -156,6 +157,7 @@ pub fn check_lowers(g: &mut GoalM<'_>) -> Res<()> {
     let s = get(g)?;
     let lowers = Bounds::cast_ref(s.lowers()).clone();
     check(
+        g,
         PersistentArrayExt::size(&lowers) == PersistentArrayExt::size(vars(&s)),
         "Lean.Meta.Grind.Arith.Cutsat.checkLowers",
         55,
@@ -171,6 +173,7 @@ pub fn check_uppers(g: &mut GoalM<'_>) -> Res<()> {
     let s = get(g)?;
     let uppers = Bounds::cast_ref(s.uppers()).clone();
     check(
+        g,
         PersistentArrayExt::size(&uppers) == PersistentArrayExt::size(vars(&s)),
         "Lean.Meta.Grind.Arith.Cutsat.checkUppers",
         60,
@@ -187,6 +190,7 @@ pub fn check_dvds(g: &mut GoalM<'_>) -> Res<()> {
     let s = get(g)?;
     let dvds = PersistentArray::<LOption<DvdCnstr>>::cast_ref(s.dvds()).clone();
     check(
+        g,
         PersistentArrayExt::size(vars(&s)) == PersistentArrayExt::size(&dvds),
         DECL,
         65,
@@ -200,7 +204,7 @@ pub fn check_dvds(g: &mut GoalM<'_>) -> Res<()> {
     for (x, c) in all.iter().enumerate() {
         if let Some(c) = c.get() {
             poly_check_cnstr_of(g, c.p(), &Nat::small(x))?;
-            check(*c.d() > int(1), DECL, 70, 6, "c.d > 1\n    ")?;
+            check(g, *c.d() > int(1), DECL, 70, 6, "c.d > 1\n    ")?;
         }
     }
     Ok(())
@@ -222,6 +226,7 @@ pub fn check_vars(g: &mut GoalM<'_>) -> Res<()> {
         if var < Nat::small(PersistentArrayExt::size(vs)) {
             let expr2 = at(&vs, idx(&var));
             check(
+                g,
                 expr.ptr_eq(&expr2),
                 DECL,
                 79,
@@ -229,11 +234,12 @@ pub fn check_vars(g: &mut GoalM<'_>) -> Res<()> {
                 "isSameExpr expr expr'\n    ",
             )?;
         } else {
-            return unreachable(DECL, 81, 6);
+            return unreachable(g, DECL, 81, 6);
         }
         num += 1;
     }
     check(
+        g,
         PersistentArrayExt::size(vs) == num,
         DECL,
         83,
@@ -241,6 +247,7 @@ pub fn check_vars(g: &mut GoalM<'_>) -> Res<()> {
         "s.vars.size == num\n  ",
     )?;
     check(
+        g,
         PersistentArrayExt::size(PersistentArray::<lean_types::Boxed<bool>>::cast_ref(
             s.active(),
         )) == PersistentArrayExt::size(vs),
@@ -258,6 +265,7 @@ pub fn check_elim_eqs(g: &mut GoalM<'_>) -> Res<()> {
     let s = get(g)?;
     let eqs = elim_eqs(&s).clone();
     check(
+        g,
         PersistentArrayExt::size(&eqs) == PersistentArrayExt::size(vars(&s)),
         DECL,
         88,
@@ -273,8 +281,16 @@ pub fn check_elim_eqs(g: &mut GoalM<'_>) -> Res<()> {
     for (x, c) in all.iter().enumerate() {
         if let Some(c) = c.get() {
             let x = Nat::small(x);
-            check(poly_is_sorted(c.p()), DECL, 92, 6, "c.p.isSorted\n      ")?;
             check(
+                g,
+                poly_is_sorted(c.p()),
+                DECL,
+                92,
+                6,
+                "c.p.isSorted\n      ",
+            )?;
+            check(
+                g,
                 poly_check_coeffs(c.p()),
                 DECL,
                 93,
@@ -282,6 +298,7 @@ pub fn check_elim_eqs(g: &mut GoalM<'_>) -> Res<()> {
                 "c.p.checkCoeffs\n      ",
             )?;
             check(
+                g,
                 stack.iter().any(|y| *y == x),
                 DECL,
                 94,
@@ -289,6 +306,7 @@ pub fn check_elim_eqs(g: &mut GoalM<'_>) -> Res<()> {
                 "s.elimStack.contains x\n      ",
             )?;
             check(
+                g,
                 poly_ops::coeff(c.p(), &x) != int(0),
                 DECL,
                 95,
@@ -307,6 +325,7 @@ pub fn check_elim_stack(g: &mut GoalM<'_>) -> Res<()> {
     for x in stack.iter() {
         let elim = eliminated(g, x)?;
         check(
+            g,
             elim,
             "Lean.Meta.Grind.Arith.Cutsat.checkElimStack",
             100,
@@ -323,6 +342,7 @@ pub fn check_diseq_cnstrs(g: &mut GoalM<'_>) -> Res<()> {
     let s = get(g)?;
     let diseqs = PersistentArray::<PersistentArray<DiseqCnstr>>::cast_ref(s.diseqs()).clone();
     check(
+        g,
         PersistentArrayExt::size(vars(&s)) == PersistentArrayExt::size(&diseqs),
         "Lean.Meta.Grind.Arith.Cutsat.checkDiseqCnstrs",
         104,

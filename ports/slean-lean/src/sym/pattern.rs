@@ -615,12 +615,18 @@ fn process(s: &mut SymM<'_>, u: &mut Unify<'_>, p: &Expr, e: &Expr) -> Res<bool>
             || check_let(s, u, p, e)?
             || check_let_var(s, u, p, e)?
             || check_mvar(s, u, p, e)?),
-        ExprView::LetE { .. } => crate::sym::sym_m::panic_default(
-            s,
-            "PANIC at _private.Lean.Meta.Sym.Pattern.0.Lean.Meta.Sym.process Lean.Meta.Sym.Pattern:631:16: unreachable code has been reached",
-        ),
+        ExprView::LetE { .. } => Ok(unreachable_in_unify("", 631, 16)),
         ExprView::_Phantom(..) => unreachable!(),
     }
+}
+
+/// `unreachable!` in `process`: `UnifyM` has a state, so its default is `pure false`.
+fn unreachable_in_unify(of: &str, line: u32, col: u32) -> bool {
+    let module = "Lean.Meta.Sym.Pattern";
+    lean_panic(&format!(
+        "PANIC at _private.{module}.0.Lean.Meta.Sym.process{of} {module}:{line}:{col}: unreachable code has been reached"
+    ));
+    false
 }
 
 /// `process.checkMVar p e`.
@@ -685,10 +691,7 @@ fn offset_parts(o: &Offset) -> (Option<Expr>, Nat) {
 /// `process.processOffset p e`.
 fn process_offset(s: &mut SymM<'_>, u: &mut Unify<'_>, p: &Offset, e: &Offset) -> Res<bool> {
     match (offset_parts(p), offset_parts(e)) {
-        ((None, _), (None, _)) => crate::sym::sym_m::panic_default(
-            s,
-            "PANIC at _private.Lean.Meta.Sym.Pattern.0.Lean.Meta.Sym.process.processOffset Lean.Meta.Sym.Pattern:656:24: unreachable code has been reached",
-        ),
+        ((None, _), (None, _)) => Ok(unreachable_in_unify(".processOffset", 656, 24)),
         ((None, k1), (Some(e), k2)) => {
             if k1 < k2 {
                 return Ok(false);

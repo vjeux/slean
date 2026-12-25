@@ -115,18 +115,27 @@ pub fn with_inc_rec_depth<R>(
     with_core_ctx(g, &deeper, x)
 }
 
-/// `panic! msg` (`assert!`, `unreachable!`) in a monadic do-block: Lean's panic message
-/// (`PANIC at <decl> <module>:<line>:<col>: <msg>`, the compiled code's literal), then the
-/// monad's `default`, which for the `EIO`-based monads throws `default : Exception`.
-pub fn panic_m<T>(msg: &str) -> Res<T> {
-    let none = lean_types::init::prelude::Inhabited::mk(lean_obj::Obj::boxed(0));
-    let _ = slean_init::core_data::init::prelude::panic(&none, lean_obj::LString::new(msg));
-    Err(
-        crate::lean_globals::lean::exception::INST_INHABITED_EXCEPTION
-            .get()
-            .default()
-            .clone(),
-    )
+/// The report of a `panic!`, `assert!` or `unreachable!` (`PANIC at <decl> <module>:<line>:<col>: <msg>`, the compiled code's
+/// literal). What the action gives then follows from the instance that Lean finds: a monad with a state over `GoalM` (`ProofM`,
+/// `SearchM`, `EMatch.M`) has `instInhabitedOfMonad` before it asks for the inner one, and goes on with the type's default.
+pub fn report_panic(msg: &str) {
+    crate::core::rt::monad_env::report_panic(lean_obj::LString::new(msg));
+}
+
+/// `panic! msg` at `GoalM`, or at a monad of readers over it (`ACM`, `RingM`, `LinearM`, `OrderM`): `GoalM`'s own default, an error.
+pub fn panic_goal<T>(g: &mut GoalM<'_>, msg: &str) -> Res<T> {
+    report_panic(msg);
+    throw_error(g, crate::m!("<GoalM action default value>"))
+}
+
+/// The report of a goal that has no state for a solver.
+pub(crate) const NO_SOLVER_STATE: &str =
+    "PANIC at outOfBounds Init.GetElem:18:2: index out of bounds";
+
+/// A solver's state in a goal that has none. Lean casts the default of `goal.sstates[id]!` to the solver's own type and ends at the
+/// first field that it reads.
+pub fn no_solver_state<T>() -> Res<T> {
+    crate::core::rt::monad_env::panic_throw_default(lean_obj::LString::new(NO_SOLVER_STATE))
 }
 
 /// `get` of `GoalM`: the goal.

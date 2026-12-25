@@ -17,7 +17,7 @@ use crate::grind::ac::util::{
     check_max_steps, get_struct, get_term_op_ids, has_neutral, inc_steps, is_commutative,
     is_idempotent, modify_struct_with, run as acm_run,
 };
-use crate::grind::handles::{Res, panic_m};
+use crate::grind::handles::{Res, panic_goal};
 use crate::m;
 use lean_obj::{Nat, Obj, Value};
 use lean_types::List;
@@ -94,7 +94,7 @@ pub fn seq_denote_expr(m: &mut ACM<'_>, s: &Seq) -> Res<Expr> {
             let rest = seq_denote_expr(m, s)?;
             Ok(Expr::app(Expr::app(st.op().clone(), v), rest))
         }
-        _ => panic_m("Seq: no other constructor"),
+        _ => unreachable!(),
     }
 }
 
@@ -218,7 +218,7 @@ fn find_simp_ac(m: &mut ACM<'_>, s: &Seq) -> Res<Option<(EqCnstr, SubsetResult)>
     Ok(None)
 }
 
-fn seq_eq(a: &Seq, b: &Seq) -> bool {
+fn seq_beq(a: &Seq, b: &Seq) -> bool {
     ::lean_types::init::grind::ac::lean_grind_ac_inst_beq_seq_beq::<crate::data::derive_rt::Rt>(
         a, b,
     )
@@ -226,6 +226,18 @@ fn seq_eq(a: &Seq, b: &Seq) -> bool {
 
 fn append(a: &Seq, b: &Seq) -> Seq {
     lac::concat(a.clone(), b.clone())
+}
+
+/// An `assert!` of `EqCnstr.superposeWithAC` and `EqCnstr.superposeA`.
+fn check_same(m: &mut ACM<'_>, of: &str, line: u32, col: u32, text: &str, ok: bool) -> Res<()> {
+    if ok {
+        return Ok(());
+    }
+    let module = "Lean.Meta.Tactic.Grind.AC.Eq";
+    let report = format!(
+        "PANIC at _private.{module}.0.Lean.Meta.Grind.AC.EqCnstr.superpose{of} {module}:{line}:{col}: assertion violation: {text}"
+    );
+    crate::grind::handles::panic_goal(goal(m), &report)
 }
 
 /// The operations `gen_cnstr_fns` instantiates for `EqCnstr` and for `DiseqCnstr`.
@@ -339,7 +351,7 @@ fn erase_dup<C: Cnstr>(m: &mut ACM<'_>, c: C) -> Res<C> {
     }
     let lhs = lac::erase_dup(c.c_lhs().clone());
     let rhs = lac::erase_dup(c.c_rhs().clone());
-    if seq_eq(c.c_lhs(), &lhs) && seq_eq(c.c_rhs(), &rhs) {
+    if seq_beq(c.c_lhs(), &lhs) && seq_beq(c.c_rhs(), &rhs) {
         return Ok(c);
     }
     let h = C::erase_dup_h(c.clone());
@@ -353,7 +365,7 @@ fn erase0<C: Cnstr>(m: &mut ACM<'_>, c: C) -> Res<C> {
     }
     let lhs = lac::erase0(c.c_lhs().clone());
     let rhs = lac::erase0(c.c_rhs().clone());
-    if seq_eq(c.c_lhs(), &lhs) && seq_eq(c.c_rhs(), &rhs) {
+    if seq_beq(c.c_lhs(), &lhs) && seq_beq(c.c_rhs(), &rhs) {
         return Ok(c);
     }
     let h = C::erase0_h(c.clone());
@@ -535,7 +547,7 @@ pub fn diseq_cnstr_assert(m: &mut ACM<'_>, c: DiseqCnstr) -> Res<()> {
         let d = diseq_cnstr_denote_expr(m, &c)?;
         trace_m(m, CLS_AC_ASSERT.get(), m!(d))?;
     }
-    if seq_eq(c.c_lhs(), c.c_rhs()) {
+    if seq_beq(c.c_lhs(), c.c_rhs()) {
         crate::grind::ac::proof::diseq_cnstr_set_unsat(m, &c)?;
         return Ok(());
     }
@@ -619,8 +631,11 @@ fn superpose_with_ac(m: &mut ACM<'_>, c1: &EqCnstr) -> Res<()> {
             )?;
         }
         if shares_var(&lhs1, &lhs2) {
+            let other = !seq_beq(&lhs1, &lhs2);
+            check_same(m, "WithAC", 230, 6, "lhs₁ != lhs₂\n      ", other)?;
             let Some(t) = crate::grind::ac::seq::superpose_ac(&lhs1, &lhs2) else {
-                return panic_m(
+                return panic_goal(
+                    goal(m),
                     "PANIC at _private.Lean.Meta.Tactic.Grind.AC.Eq.0.Lean.Meta.Grind.AC.EqCnstr.superposeWithAC Lean.Meta.Tactic.Grind.AC.Eq:231:55: unreachable code has been reached",
                 );
             };
@@ -629,6 +644,13 @@ fn superpose_with_ac(m: &mut ACM<'_>, c1: &EqCnstr) -> Res<()> {
                 t.snd().fst().clone(),
                 t.snd().snd().clone(),
             );
+            if crate::grind::types_misc::is_debug_enabled(goal(m).inner_mut())? {
+                let same = seq_beq(&lhs1, &lac::union(r1.clone(), c.clone()));
+                let what = "lhs₁ == r₁.union c\n        ";
+                check_same(m, "WithAC", 233, 8, what, same)?;
+                let same = seq_beq(&lhs2, &lac::union(r2.clone(), c.clone()));
+                check_same(m, "WithAC", 234, 8, "lhs₂ == r₂.union c\n      ", same)?;
+            }
             let lhs = lac::union(c1.rhs().clone(), r2.clone());
             let rhs = lac::union(c2.rhs().clone(), r1.clone());
             let h = EqCnstrProof::superpose_ac(r1, c, r2, c1.clone(), c2.clone());
@@ -642,12 +664,20 @@ fn superpose_with_ac(m: &mut ACM<'_>, c1: &EqCnstr) -> Res<()> {
 /// `EqCnstr.superposeA c₁ c₂` (private).
 fn superpose_a(m: &mut ACM<'_>, c1: &EqCnstr, c2: &EqCnstr) -> Res<()> {
     let (lhs1, lhs2) = (c1.lhs(), c2.lhs());
+    let other = !seq_beq(lhs1, lhs2);
+    check_same(m, "A", 241, 2, "lhs₁ != lhs₂\n  ", other)?;
     if let Some(t) = crate::grind::ac::seq::superpose(lhs1, lhs2) {
         let (p, c, s) = (
             t.fst().clone(),
             t.snd().fst().clone(),
             t.snd().snd().clone(),
         );
+        if crate::grind::types_misc::is_debug_enabled(goal(m).inner_mut())? {
+            let same = seq_beq(lhs1, &append(&p, &c));
+            check_same(m, "A", 244, 6, "lhs₁ == p ++ c\n      ", same)?;
+            let same = seq_beq(lhs2, &append(&c, &s));
+            check_same(m, "A", 245, 6, "lhs₂ == c ++ s\n    ", same)?;
+        }
         let lhs = append(c1.rhs(), &s);
         let rhs = append(&p, c2.rhs());
         let h = EqCnstrProof::superpose(p, c, s, c1.clone(), c2.clone());
@@ -804,7 +834,7 @@ fn add_to_basis_after_simp(m: &mut ACM<'_>, c: EqCnstr) -> Res<()> {
 /// `EqCnstr.addToBasis c` (private).
 fn add_to_basis(m: &mut ACM<'_>, c: EqCnstr) -> Res<()> {
     let c = simplify(m, c)?;
-    if seq_eq(c.c_lhs(), c.c_rhs()) {
+    if seq_beq(c.c_lhs(), c.c_rhs()) {
         return Ok(());
     }
     let c = orient(c);
@@ -814,7 +844,7 @@ fn add_to_basis(m: &mut ACM<'_>, c: EqCnstr) -> Res<()> {
 /// `EqCnstr.assert c` (private).
 pub fn eq_cnstr_assert(m: &mut ACM<'_>, c: EqCnstr) -> Res<()> {
     let c = simplify(m, c)?;
-    if seq_eq(c.c_lhs(), c.c_rhs()) {
+    if seq_beq(c.c_lhs(), c.c_rhs()) {
         return Ok(());
     }
     let c = orient(c);
@@ -925,7 +955,7 @@ pub fn simplify_rhs(m: &mut ACM<'_>, c: EqCnstr) -> Res<EqCnstr> {
         }
         if neutral && contains(c.c_rhs(), &Nat::small(0)) {
             let rhs = lac::erase0(c.c_rhs().clone());
-            if !seq_eq(&rhs, c.c_rhs()) {
+            if !seq_beq(&rhs, c.c_rhs()) {
                 let h = EqCnstrProof::erase0_rhs(c.clone());
                 c = c.with_rhs(rhs).with_h(h);
                 progress = true;
@@ -933,7 +963,7 @@ pub fn simplify_rhs(m: &mut ACM<'_>, c: EqCnstr) -> Res<EqCnstr> {
         }
         if idempotent {
             let rhs = lac::erase_dup(c.c_rhs().clone());
-            if !seq_eq(&rhs, c.c_rhs()) {
+            if !seq_beq(&rhs, c.c_rhs()) {
                 let h = EqCnstrProof::erase_dup_rhs(c.clone());
                 c = c.with_rhs(rhs).with_h(h);
                 progress = true;

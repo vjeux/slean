@@ -2004,15 +2004,16 @@ fn one_fvar(args: &LArray<Arg>) -> Option<FVarId> {
     }
 }
 
-/// `assert! c` (the module's `panic!` message), then on.
-fn folder_assert(c: bool, what: &str) {
-    if !c {
-        let none = lean_types::init::prelude::Inhabited::mk(Obj::boxed(0));
-        let _ = slean_init::core_data::init::prelude::panic(
-            &none,
-            LString::new(&format!("assertion violation: {what}\n  ")),
-        );
+/// `assert! zero64.toUInt32 == zero32; mkUSizeLit zero64` in `Folder.<of>`. (`FolderM` has a state: without the first it's `none`.)
+fn zero_usize(of: &str, line: u32, zero64: u64, zero32: u32) -> FOpt {
+    if zero64 as u32 == zero32 {
+        return fsome(mk_usize_lit(zero64));
     }
+    let module = "Lean.Compiler.LCNF.Simp.ConstantFold";
+    let what = "assertion violation: zero64.toUInt32 == zero32\n  ";
+    let report = format!("PANIC at {module}.Folder.{of} {module}:{line}:2: {what}");
+    crate::core::rt::monad_env::report_panic(LString::new(&report));
+    fnone()
 }
 
 fn boxed_u64(x: u64) -> Obj {
@@ -2291,8 +2292,7 @@ pub fn folder_left_annihilator_usize(
     if !(a == a64 && a as u32 == a32) {
         return fnone();
     }
-    folder_assert(zero64 as u32 == zero32, "zero64.toUInt32 == zero32");
-    fsome(mk_usize_lit(zero64))
+    zero_usize("leftAnnihilatorUSize", 326, zero64, zero32)
 }
 
 /// `Folder.rightAnnihilatorUSize a64 a32 zero64 zero32 args`.
@@ -2316,8 +2316,7 @@ pub fn folder_right_annihilator_usize(
     if !(a == a64 && a as u32 == a32) {
         return fnone();
     }
-    folder_assert(zero64 as u32 == zero32, "zero64.toUInt32 == zero32");
-    fsome(mk_usize_lit(zero64))
+    zero_usize("rightAnnihilatorUSize", 334, zero64, zero32)
 }
 
 /// `Folder.leftNeutral neutral op args`.
@@ -2449,8 +2448,7 @@ pub fn folder_same_arg_usize(
     if f1 != f2 {
         return fnone();
     }
-    folder_assert(zero64 as u32 == zero32, "zero64.toUInt32 == zero32");
-    fsome(mk_usize_lit(zero64))
+    zero_usize("sameArgUSize", 387, zero64, zero32)
 }
 
 /// `Folder.idempotent op args`.

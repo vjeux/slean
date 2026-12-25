@@ -8,7 +8,7 @@
 
 use crate::core::rt::message::indent_expr;
 use crate::grind::handles::{
-    Res, get_enode, grind, meta, panic_m, throw_error, with_inc_rec_depth,
+    Res, get_enode, grind, meta, panic_goal, throw_error, with_inc_rec_depth,
 };
 use crate::grind::meta_calls::get_level;
 use crate::grind::meta_calls::infer_type;
@@ -79,10 +79,10 @@ fn is_const_of(e: &Expr, n: &Name) -> bool {
 /// panic positions after it, one further down.
 const DL: u32 = 1;
 
-fn unreachable_at<T>(decl: &str, line: u32, col: u32) -> Res<T> {
-    panic_m(&format!(
-        "PANIC at {decl} {MODULE}:{line}:{col}: unreachable code has been reached"
-    ))
+fn unreachable_at<T>(g: &mut GoalM<'_>, decl: &str, line: u32, col: u32) -> Res<T> {
+    let report =
+        format!("PANIC at {decl} {MODULE}:{line}:{col}: unreachable code has been reached");
+    panic_goal(g, &report)
 }
 
 /// `isEqProof h` (private).
@@ -172,11 +172,11 @@ fn find_common(g: &mut GoalM<'_>, lhs: &Expr, rhs: &Expr) -> Res<Expr> {
     });
     match found {
         Some(Some(common)) => Ok(common),
-        Some(None) => unreachable_at(DECL, 87, 35),
+        Some(None) => unreachable_at(g, DECL, 87, 35),
         None => {
             get_enode(g, lhs.clone())?;
             get_enode(g, rhs.clone())?;
-            unreachable_at(DECL, 87, 35)
+            unreachable_at(g, DECL, 87, 35)
         }
     }
 }
@@ -263,10 +263,10 @@ fn mk_eq_congr_proof_core(g: &mut GoalM<'_>, lhs: &Expr, rhs: &Expr, symm: bool)
     };
     let (line1, line2) = if symm { (153, 154) } else { (143, 144) };
     let Some((us, a1t, a1, b1)) = eq_parts(lhs) else {
-        return unreachable_at(decl, line1, 36);
+        return unreachable_at(g, decl, line1, 36);
     };
     let Some((_, a2t, a2, b2)) = eq_parts(rhs) else {
-        return unreachable_at(decl, line2, 34);
+        return unreachable_at(g, decl, line2, 34);
     };
     let (x, y) = if symm { (&b2, &a2) } else { (&a2, &b2) };
     let ok = crate::grind::goal_types::is_eqv(g, &a1, x)?
@@ -277,10 +277,9 @@ fn mk_eq_congr_proof_core(g: &mut GoalM<'_>, lhs: &Expr, rhs: &Expr, symm: bool)
         } else {
             "( __do_lift._@.Lean.Meta.Tactic.Grind.Proof.1529172837._hygCtx._hyg.502.0 ).hasSameRoot a₁ a₂ && ( __do_lift._@.Lean.Meta.Tactic.Grind.Proof.1529172837._hygCtx._hyg.502.1 ).hasSameRoot b₁ b₂\n    "
         };
-        panic_m::<()>(&format!(
-            "PANIC at {decl} {MODULE}:{}:4: assertion violation: {msg}",
-            line2 + 1
-        ))?;
+        let line = line2 + 1;
+        let report = format!("PANIC at {decl} {MODULE}:{line}:4: assertion violation: {msg}");
+        return panic_goal(g, &report);
     }
     let (x1, x2) = if symm {
         (b2.clone(), a2.clone())
@@ -393,9 +392,10 @@ fn mk_hcongr_proof_prime(
     let thm =
         crate::grind::types_misc::mk_hcongr_with_arity(grind(g), f.clone(), Nat::small(num_args))?;
     if thm.arg_kinds().len() != num_args {
-        panic_m::<()>(&format!(
-            "PANIC at _private.Lean.Meta.Tactic.Grind.Proof.0.Lean.Meta.Grind.mkHCongrProof' {MODULE}:198:4: assertion violation: thm.argKinds.size == numArgs\n    "
-        ))?;
+        let report = format!(
+            "PANIC at _private.{MODULE}.0.Lean.Meta.Grind.mkHCongrProof' {MODULE}:198:4: assertion violation: thm.argKinds.size == numArgs\n    "
+        );
+        return panic_goal(g, &report);
     }
     let proof = mk_hcongr_proof_helper(g, &thm, lhs, rhs, num_args)?;
     if f.ptr_eq(gf) {
@@ -436,9 +436,10 @@ fn mk_hcongr_proof(g: &mut GoalM<'_>, lhs: &Expr, rhs: &Expr, heq: bool) -> Res<
     let (f, num_args) = app_fn_num_args(lhs);
     let (gf, rhs_args) = app_fn_num_args(rhs);
     if rhs_args != num_args {
-        panic_m::<()>(&format!(
-            "PANIC at _private.Lean.Meta.Tactic.Grind.Proof.0.Lean.Meta.Grind.mkHCongrProof {MODULE}:219:4: assertion violation: rhs.getAppNumArgs == numArgs\n    "
-        ))?;
+        let report = format!(
+            "PANIC at _private.{MODULE}.0.Lean.Meta.Grind.mkHCongrProof {MODULE}:219:4: assertion violation: rhs.getAppNumArgs == numArgs\n    "
+        );
+        return panic_goal(g, &report);
     }
     let info = crate::meta::fun_info::exports::get_fun_info(meta(g), f.clone(), LOption::none())?;
     if crate::meta::fun_info::exports::get_arity(&info) < Nat::small(num_args) {
@@ -480,10 +481,10 @@ fn mk_congr_proof_fun_cc(g: &mut GoalM<'_>, lhs: &Expr, rhs: &Expr, heq: bool) -
     let (mut e1, mut e2, mut num_args) = (lhs.clone(), rhs.clone(), 0usize);
     loop {
         let Some((f, _)) = app_parts(&e1) else {
-            return unreachable_at(DECL, 236, 27);
+            return unreachable_at(g, DECL, 236, 27);
         };
         let Some((gf, _)) = app_parts(&e2) else {
-            return unreachable_at(DECL, 237, 27);
+            return unreachable_at(g, DECL, 237, 27);
         };
         let (f, gf) = (f.clone(), gf.clone());
         num_args += 1;
@@ -512,6 +513,7 @@ fn mk_congr_proof(g: &mut GoalM<'_>, lhs: &Expr, rhs: &Expr, heq: bool) -> Res<E
         } = rhs.view()
         else {
             return unreachable_at(
+                g,
                 "_private.Lean.Meta.Tactic.Grind.Proof.0.Lean.Meta.Grind.mkCongrProof",
                 250 + DL,
                 38,
@@ -533,10 +535,11 @@ fn mk_congr_proof(g: &mut GoalM<'_>, lhs: &Expr, rhs: &Expr, heq: bool) -> Res<E
     let (f, num_args) = app_fn_num_args(lhs);
     let (gf, rhs_args) = app_fn_num_args(rhs);
     if rhs_args != num_args {
-        panic_m::<()>(&format!(
-            "PANIC at _private.Lean.Meta.Tactic.Grind.Proof.0.Lean.Meta.Grind.mkCongrProof {MODULE}:{}:6: assertion violation: rhs.getAppNumArgs == numArgs\n      ",
-            260 + DL
-        ))?;
+        let line = 260 + DL;
+        let report = format!(
+            "PANIC at _private.{MODULE}.0.Lean.Meta.Grind.mkCongrProof {MODULE}:{line}:6: assertion violation: rhs.getAppNumArgs == numArgs\n      "
+        );
+        return panic_goal(g, &report);
     }
     if num_args == 2 && is_const_of(&f, NESTED_PROOF.get()) && is_const_of(&gf, NESTED_PROOF.get())
     {
@@ -616,10 +619,10 @@ fn mk_proof_to(
         }
         let (target_opt, proof_opt, flipped) = proof_edge(g, &lhs)?;
         let Some(target) = target_opt else {
-            return unreachable_at(DECL, 287 + DL, 35);
+            return unreachable_at(g, DECL, 287 + DL, 35);
         };
         let Some(h) = proof_opt else {
-            return unreachable_at(DECL, 288 + DL, 29);
+            return unreachable_at(g, DECL, 288 + DL, 29);
         };
         let h = realize_eq_proof(g, &lhs, &target, h, flipped, heq)?;
         acc = Some(mk_trans_opt(g, acc, h, heq)?);
@@ -641,10 +644,10 @@ fn mk_proof_from(
     }
     let (target_opt, proof_opt, flipped) = proof_edge(g, rhs)?;
     let Some(target) = target_opt else {
-        return unreachable_at(DECL, 299 + DL, 35);
+        return unreachable_at(g, DECL, 299 + DL, 35);
     };
     let Some(h) = proof_opt else {
-        return unreachable_at(DECL, 300 + DL, 29);
+        return unreachable_at(g, DECL, 300 + DL, 29);
     };
     let h = realize_eq_proof(g, &target, rhs, h, !flipped, heq)?;
     let h2 = mk_proof_from(g, &target, common, lhs_eq_common, heq)?;
@@ -667,15 +670,17 @@ fn mk_eq_proof_core(g: &mut GoalM<'_>, lhs: &Expr, rhs: &Expr, heq: bool) -> Res
         return get_enode(g, rhs.clone()).map(|_| rhs.clone());
     };
     if !same_root {
-        panic_m::<()>(&format!(
-            "PANIC at _private.Lean.Meta.Tactic.Grind.Proof.0.Lean.Meta.Grind.mkEqProofCore {MODULE}:{}:4: assertion violation: isSameExpr n₁.root n₂.root\n    ",
-            318 + DL
-        ))?;
+        let line = 318 + DL;
+        let report = format!(
+            "PANIC at _private.{MODULE}.0.Lean.Meta.Grind.mkEqProofCore {MODULE}:{line}:4: assertion violation: isSameExpr n₁.root n₂.root\n    "
+        );
+        return panic_goal(g, &report);
     }
     let common = find_common(g, lhs, rhs)?;
     let lhs_eq_common = mk_proof_to(g, lhs, &common, None, heq_proofs)?;
     let Some(lhs_eq_rhs) = mk_proof_from(g, rhs, &common, lhs_eq_common, heq_proofs)? else {
         return unreachable_at(
+            g,
             "_private.Lean.Meta.Tactic.Grind.Proof.0.Lean.Meta.Grind.mkEqProofCore",
             321 + DL,
             72,

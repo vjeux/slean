@@ -279,9 +279,7 @@ fn get_state(g: &mut GoalM<'_>) -> Res<State> {
     let s = g.with_state(|goal| goal.to_goal_state().sstates().get(id).cloned());
     match s {
         Some(s) => Ok(State::from_obj(s)),
-        None => crate::grind::handles::panic_m(
-            "PANIC at outOfBounds Init.GetElem:18:2: index out of bounds",
-        ),
+        None => crate::grind::handles::no_solver_state(),
     }
 }
 
@@ -854,7 +852,12 @@ pub fn add_homo_pred_attr(
         };
         let f = crate::sym::expr_match::safe::spine(&found).0;
         let ExprView::Const { decl_name: key, .. } = f.view() else {
-            unreachable!("addHomoPredAttr: the found application's head is a constant")
+            return crate::meta::imports::unreachable_core(
+                "Lean.Meta.Grind.addHomoPredAttr",
+                "Lean.Meta.Tactic.Grind.Homo",
+                169,
+                41,
+            );
         };
         let thm = lean_types::lean::meta::tactic::grind::homo::HomoPredTheorem::mk(
             decl_name.clone(),

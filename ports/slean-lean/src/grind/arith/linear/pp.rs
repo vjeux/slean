@@ -65,9 +65,7 @@ pub fn pp_q(m: &mut MetaM<'_>, goal: &Goal) -> Res<Option<MessageData>> {
         .to_small()
         .and_then(|i| goal.to_goal_state().sstates().get(i).cloned())
     else {
-        return crate::grind::handles::panic_m(
-            "PANIC at outOfBounds Init.GetElem:18:2: index out of bounds",
-        );
+        return crate::grind::handles::no_solver_state();
     };
     let st = State::from_obj(st);
     let structs: Vec<Struct> = st.structs().iter().cloned().collect();
