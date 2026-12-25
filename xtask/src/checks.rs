@@ -538,6 +538,8 @@ const ASKED_FOR: &[(&str, &str)] = &[
     // A module's file damaged under the mapping that its readers have (its `stored`): an error or a crash will do, a proof won't.
     ("stale-code-check", " Stored.lean: "),
     ("stale-code-check", " repl --worker: ended by a signal"),
+    // (with nothing asked, a `repl` ends as its worker did)
+    ("stale-code-check", "/bin/repl: ended by a signal"),
     // The file that brings its worker down, which the others don't notice.
     (
         "verify-batch test",

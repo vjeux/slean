@@ -531,6 +531,26 @@ pub fn besides_known(wrong: Vec<Wrong>, measured: &[&str]) -> (Vec<Wrong>, Vec<&
     (others, right)
 }
 
+/// How many times more than once a file is measured, by itself, as long as it's one of [`to_measure_again`].
+pub const AGAIN: usize = 4;
+
+/// The files of `results` to be measured again, by themselves: those that look wrong and aren't in [`KNOWN`], and those in it that don't
+/// look wrong any more. (What else ran beside a file's imports alone makes them take longer, and what the file takes beyond them less. And a
+/// known one that's as slow as before has nothing to tell: two of them take minutes.)
+pub fn to_measure_again(results: &[ItemResult]) -> Vec<String> {
+    let wrong: Vec<String> = (verdict(results).1.into_iter())
+        .flat_map(|w| w.files)
+        .collect();
+    let known = |f: &str| KNOWN.iter().any(|(known, _)| *known == f);
+    let looks_right = |f: &str| {
+        let there = results.iter().any(|r| r.id == f);
+        there && !wrong.iter().any(|w| w == f) && !is_nearly_wrong(results, f)
+    };
+    let right = KNOWN.iter().map(|&(f, _)| f).filter(|f| looks_right(f));
+    let others = wrong.iter().filter(|f| !known(f)).cloned();
+    others.chain(right.map(String::from)).collect()
+}
+
 /// What `results` say: a line for each kind of file and each benchmark that takes long, and what's wrong.
 pub fn verdict(results: &[ItemResult]) -> (Vec<String>, Vec<Wrong>) {
     let of = |id: &str| results.iter().find(|r| r.id == id).and_then(took);
@@ -896,6 +916,42 @@ mod tests {
         assert_eq!(unanswered(&results), [kind]);
         results.pop();
         assert_eq!(unanswered(&results), [kind, "tests/a.lean"]);
+    }
+
+    /// spec 040 FR121: what's measured again is what looks wrong and isn't known to be, and a known file that looks right; not one that's as
+    /// slow as it's known to be, or nearly. (Dec 25: a file was "right now" since other work ran beside its imports' run, which was never
+    /// repeated.)
+    #[test]
+    fn a_known_file_that_looks_right_is_measured_again() {
+        let usage = |s: f64| {
+            Some(Usage {
+                user_s: s / 3.0,
+                ..Usage::wall(Duration::ZERO)
+            })
+        };
+        let result = |id: &str, theirs: f64, ours: f64| ItemResult {
+            reference_usage: usage(theirs),
+            slean_usage: usage(ours),
+            ..ItemResult::new(id, Mode::Elab)
+        };
+        let (known, _) = KNOWN[0];
+        let again = |id: &str, ours: f64, imports: f64| {
+            to_measure_again(&[
+                result(id, 5.0, ours),
+                result(&imports_of(id), 1.0, imports),
+                result("tests/b.lean", 5.0, 5.0),
+                result(&imports_of("tests/b.lean"), 1.0, 1.0),
+            ])
+        };
+        let none = Vec::<String>::new();
+        // (four beyond its imports are the reference's, 13 are wrong, 7.5 nearly, 2 right)
+        assert_eq!(again(known, 14.0, 1.0), none);
+        assert_eq!(again(known, 8.5, 1.0), none);
+        assert_eq!(again(known, 14.0, 12.0), [known]);
+        assert_eq!(again("tests/a.lean", 14.0, 1.0), ["tests/a.lean"]);
+        assert_eq!(again("tests/a.lean", 14.0, 12.0), none);
+        // (one that wasn't asked for isn't measured, either)
+        assert_eq!(to_measure_again(&[result("tests/b.lean", 5.0, 5.0)]), none);
     }
 
     /// spec 040 FR121: a file that is known to be wrong doesn't make the check red, another one beside it does, and so does the known one

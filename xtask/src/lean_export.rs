@@ -1165,6 +1165,56 @@ fn sources(src: &Path) -> Vec<PathBuf> {
     files
 }
 
+/// spec 016: the source files of the crates under `root` that nothing compiles: no file of their crate names them. Such a file is dead code,
+/// and its ports are read like any other's: a merge brought one to a version's branch that ported what a file of that version's did, too.
+pub(crate) fn not_compiled(root: &Path) -> Vec<PathBuf> {
+    let crates = crate::util::read_crate_dirs(root).into_iter().flatten();
+    let mut files: Vec<PathBuf> = (crates.flatten())
+        .flat_map(|dir| not_compiled_in(&dir.path().join("src")))
+        .collect();
+    files.sort();
+    files
+}
+
+/// Those of the crate whose sources are at `src`. (Cargo itself takes `lib.rs`, `main.rs`, what is in `bin/`, and what `Cargo.toml` names.)
+fn not_compiled_in(src: &Path) -> Vec<PathBuf> {
+    let mut files = sources(src);
+    let by_cargo = src.with_file_name("Cargo.toml");
+    let texts = files.iter().chain([&by_cargo]);
+    let texts = texts.filter_map(|f| std::fs::read_to_string(f).ok());
+    let named: std::collections::HashSet<String> =
+        texts.flat_map(|text| names_a_file(&text)).collect();
+    files.retain(|f| {
+        let own = match f.file_name().and_then(|n| n.to_str()) {
+            Some("lib.rs" | "main.rs" | "mod.rs") if f.parent() == Some(src) => return false,
+            Some("mod.rs") => f.parent().and_then(Path::file_name),
+            _ => f.file_stem(),
+        };
+        let own = own.map(|n| n.to_string_lossy().into_owned());
+        !f.starts_with(src.join("bin")) && own.is_some_and(|own| !named.contains(&own))
+    });
+    files
+}
+
+/// The names of the files that `text`, one of a crate's, may have compiled with it: each `mod name;`, wherever it stands, and each text that
+/// ends in `.rs`, which is what a `#[path]`, an `include!` or a program's `path` names.
+fn names_a_file(text: &str) -> Vec<String> {
+    let words: Vec<&str> = text.split_whitespace().collect();
+    let module = |w: &[&str]| match w {
+        ["mod", name] => name
+            .strip_suffix(';')
+            .map(|n| n.trim_start_matches("r#").to_string()),
+        _ => None,
+    };
+    let mut names: Vec<String> = words.windows(2).filter_map(module).collect();
+    for (end, _) in text.match_indices(".rs\"") {
+        let path = text[..end].rsplit('"').next().unwrap_or_default();
+        let name = Path::new(path).file_name();
+        names.extend(name.map(|n| n.to_string_lossy().into_owned()));
+    }
+    names
+}
+
 /// Every function of crate `dir` (with its `#[lean_export]`, if any) and its port table.
 pub(crate) fn scan(dir: &Path) -> Result<CrateSource, String> {
     let src = dir.join("src");
@@ -2473,6 +2523,46 @@ pub fn verify_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// spec 016: a source file that no other one names is found, and none of this tree's is one.
+    #[test]
+    fn each_source_file_is_compiled() {
+        let root = std::env::temp_dir().join(format!("slean-not-compiled-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let write = |file: &str, text: &str| {
+            let at = root.join("ports/x/src").join(file);
+            std::fs::create_dir_all(at.parent().unwrap()).unwrap();
+            std::fs::write(at, text).unwrap();
+        };
+        write(
+            "lib.rs",
+            "pub mod a; // its\nmod within {\n    pub(crate) mod b;\n}\n#[path = \"d/for_.rs\"]\nmod other;\n\
+             include!(\n    \"e.rs\"\n);\nmod f;\n#[cfg_attr(unix, path = \"h.rs\")]\nmod r#for;\n",
+        );
+        for file in [
+            "a.rs",
+            "within/b.rs",
+            "a/c.rs",
+            "d/for_.rs",
+            "e.rs",
+            "f/mod.rs",
+            "for.rs",
+            "h.rs",
+            "bin/g.rs",
+        ] {
+            write(file, "");
+        }
+        assert_eq!(not_compiled(&root), [root.join("ports/x/src/a/c.rs")]);
+        // (positive control: named, it's none)
+        write("a.rs", "    pub mod c;\n");
+        assert!(not_compiled(&root).is_empty());
+        std::fs::remove_dir_all(&root).unwrap();
+
+        assert_eq!(
+            not_compiled(&crate::util::repo_root()),
+            Vec::<PathBuf>::new()
+        );
+    }
 
     /// spec 016 FR8: a `#[slot]` import of a symbol whose `#[lean_export]` has no `slot` is an
     /// error naming both sites; one whose export has it, or whose symbol no export defines (a
