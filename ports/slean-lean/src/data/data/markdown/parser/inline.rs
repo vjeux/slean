@@ -320,7 +320,8 @@ fn shortcut_form(
     ))
 }
 
-/// `parseLinkSuffix?.inlineForm`: the `(url)` / `(url "title")` form.
+/// `parseLinkSuffix?.inlineForm`: the `(url)` / `(url "title")` form. Of `after_close_rest` it asks its character alone, which is the
+/// text's, whatever lines the cursor is in.
 fn inline_form(ctx: &Ctx, after_close_rest: Cur) -> Option<(LinkTarget, usize)> {
     let src = &ctx.src;
     let (pa, pb) = after_close_rest.char_subslice_q(src)?;
@@ -338,9 +339,11 @@ fn inline_form(ctx: &Ctx, after_close_rest: Cur) -> Option<(LinkTarget, usize)> 
 
 /// `parseLinkSuffix?.referenceForm`: the full `[label]` and collapsed `[]` forms after the link
 /// text, `after_close_rest` at the `[`. A link label or `[]` commits to the reference form (an
-/// unresolved label fails); a `[` that does not begin a label leaves the shortcut form.
+/// unresolved label fails); a `[` that does not begin a label leaves the shortcut form. `here`: the source that `after_close_rest` is in,
+/// whose lines the label has.
 fn reference_form(
     ctx: &Ctx,
+    here: &Src,
     open_bracket: (usize, usize),
     close_bracket: (usize, usize),
     after_close: usize,
@@ -350,23 +353,22 @@ fn reference_form(
     if ctx.refs.is_empty() {
         return None;
     }
-    let src = &ctx.src;
-    let (la, lb) = after_close_rest.char_subslice_q(src)?;
-    let after_open = after_close_rest.drop1(src);
-    if after_open.front_q(src) == Some(']') {
+    let (la, lb) = after_close_rest.char_subslice_q(here)?;
+    let after_open = after_close_rest.drop1(here);
+    if after_open.front_q(here) == Some(']') {
         // In the collapsed form, the link text serves as the label.
-        let (ca, cb) = after_open.char_subslice_q(src)?;
+        let (ca, cb) = after_open.char_subslice_q(here)?;
         let label = interior_label(ctx, open_bracket, close_bracket)?;
         let target = link_ref(ctx, &label)?;
-        let form = ReferenceLinkForm::collapsed(src.subslice(la, lb), src.subslice(ca, cb));
+        let form = ReferenceLinkForm::collapsed(here.subslice(la, lb), here.subslice(ca, cb));
         Some((LinkTarget::reference(target, label, form), cb))
     } else {
-        match parse_link_label(src, after_open) {
+        match parse_link_label(here, after_open) {
             None => shortcut_form(ctx, open_bracket, close_bracket, after_close),
             Some((label, at_close)) => {
-                let (ca, cb) = at_close.char_subslice_q(src)?;
+                let (ca, cb) = at_close.char_subslice_q(here)?;
                 let target = link_ref(ctx, &label)?;
-                let form = ReferenceLinkForm::full(src.subslice(la, lb), src.subslice(ca, cb));
+                let form = ReferenceLinkForm::full(here.subslice(la, lb), here.subslice(ca, cb));
                 Some((LinkTarget::reference(target, label, form), cb))
             }
         }
@@ -389,6 +391,7 @@ fn parse_link_suffix(
             .or_else(|| shortcut_form(ctx, open_bracket, close_bracket, after_close)),
         Some('[') => reference_form(
             ctx,
+            src,
             open_bracket,
             close_bracket,
             after_close,
@@ -460,6 +463,10 @@ fn deactivate_from(brackets: &mut [Bracket], i: usize) {
 /// pending plain text, the character before the input (for the flanking rules), the bracket
 /// openers (innermost last), and the memos of the searches for backtick sequences and HTML
 /// closers that reached the end of the input.
+///
+/// The input is a cursor into a source of its own, `rest_src`. What steps on from it goes by that source's lines; the input behind a
+/// finished inline is a cursor into the context's (`src.cursor after stop`). The parser gives both the same one, a program that makes a
+/// state itself needn't.
 struct TState {
     out: Vec<Tok>,
     rest: Cur,
@@ -541,6 +548,18 @@ impl TState {
             self.backticks_scanned,
             self.html_scans.to_lean(),
         )
+    }
+
+    /// Whether the input is a cursor into the source `src` itself.
+    fn is_in(&self, src: &Src) -> bool {
+        self.rest_src.as_obj().ptr_eq(src.src.as_obj())
+    }
+
+    /// The input is a cursor into the source `src` from now on.
+    fn goes_on_in(&mut self, src: &Src) {
+        if !self.is_in(src) {
+            self.rest_src = src.src.clone();
+        }
     }
 
     /// `recognize tok matchStart resumeRest newPrev`: the pending text before `matchStart` and
@@ -664,16 +683,16 @@ impl TState {
     /// `closeBracket closeBracket`: a `]` (the *look for link or image* procedure). With an active
     /// opener and a link target or reference after the `]`, the tokens since the opener become the
     /// text of a link or image that replaces them, and a link deactivates every earlier `[`;
-    /// otherwise the `]` is text. The opener is popped in either case.
-    fn close_bracket(&mut self, ctx: &Ctx, close: (usize, usize)) {
+    /// otherwise the `]` is text. The opener is popped in either case. `here`: the source that the input is in.
+    fn close_bracket(&mut self, ctx: &Ctx, here: &Src, close: (usize, usize)) {
         let src = &ctx.src;
         let Some(opener) = self.brackets.last().cloned() else {
-            self.skip_char(src);
+            self.skip_char(here);
             return;
         };
         if !opener.active {
             self.brackets.pop();
-            self.skip_char(src);
+            self.skip_char(here);
             return;
         }
         let after_close = close.1;
@@ -703,12 +722,13 @@ impl TState {
                     deactivate_from(&mut self.brackets, n);
                 }
                 self.rest = src.cursor(after, src.stop_pos());
+                self.goes_on_in(src);
                 self.text_start = after;
                 self.prev_char = src.char_before(after).unwrap_or(')');
             }
             None => {
                 self.brackets.pop();
-                self.skip_char(src);
+                self.skip_char(here);
             }
         }
     }
@@ -718,77 +738,84 @@ impl TState {
     fn tokenize(&mut self, ctx: &Ctx) -> Vec<Tok> {
         let src = &ctx.src;
         let stop = src.stop_pos();
+        let own = self.rest_src.clone();
+        let own = Src::new(src.s, &own);
         loop {
+            let here = if self.is_in(src) { src } else { &own };
             // The subslice of the current character, which exists exactly when input remains.
-            let Some(char_sub) = self.rest.char_subslice_q(src) else {
+            let Some(char_sub) = self.rest.char_subslice_q(here) else {
                 break;
             };
             let rest = self.rest;
-            let c = rest.front(src);
+            let c = rest.front(here);
             let cursor = rest.start;
-            let rest_next = rest.drop1(src);
+            let rest_next = rest.drop1(here);
             if c == '\\' && !rest_next.is_empty() {
-                let next_c = rest_next.front(src);
-                let rest_after_esc = rest_next.drop1(src);
-                if let Some(((ea, eb), after_ending)) = rest_next.parse_line_ending_q(src) {
+                let next_c = rest_next.front(here);
+                let rest_after_esc = rest_next.drop1(here);
+                if let Some(((ea, eb), after_ending)) = rest_next.parse_line_ending_q(here) {
                     // A backslash before a line ending is a hard line break (§6.7).
                     let br = Inline::hard_break(subslice(char_sub), src.subslice(ea, eb));
                     self.recognize(Tok::Inline(br), cursor, after_ending, ' ');
                 } else if is_ascii_punctuation(next_c) {
-                    let escaped = match rest_next.char_subslice_q(src) {
+                    let escaped = match rest_next.char_subslice_q(here) {
                         Some(e) => subslice(e),
                         None => src.clamped(rest_next.start, rest_after_esc.start),
                     };
                     let esc = Inline::escape(subslice(char_sub), escaped);
                     self.recognize(Tok::Inline(esc), cursor, rest_after_esc, next_c);
                 } else {
-                    self.skip_char(src);
+                    self.skip_char(here);
                 }
             } else if c == '`' {
-                match self.parse_code(src, rest) {
+                match self.parse_code(here, rest) {
                     Some((code, after)) => {
-                        self.recognize(Tok::Inline(code), cursor, src.cursor(after, stop), '`')
+                        self.recognize(Tok::Inline(code), cursor, src.cursor(after, stop), '`');
+                        self.goes_on_in(src)
                     }
                     None => {
-                        let (_, seq_end) = count_sequence(src, rest, '`');
+                        let (_, seq_end) = count_sequence(here, rest, '`');
                         self.skip_past(src.cursor(seq_end, stop), '`');
+                        self.goes_on_in(src)
                     }
                 }
-            } else if c == '!' && rest_next.front_q(src) == Some('[') {
-                match rest_next.char_subslice_q(src) {
+            } else if c == '!' && rest_next.front_q(here) == Some('[') {
+                match rest_next.char_subslice_q(here) {
                     Some(bracket) => {
-                        self.open_bracket(Some(char_sub), bracket, rest_next.drop1(src))
+                        self.open_bracket(Some(char_sub), bracket, rest_next.drop1(here))
                     }
-                    None => self.skip_char(src),
+                    None => self.skip_char(here),
                 }
             } else if c == '[' {
                 self.open_bracket(None, char_sub, rest_next);
             } else if c == ']' {
-                self.close_bracket(ctx, char_sub);
+                self.close_bracket(ctx, here, char_sub);
             } else if c == '<' {
-                let html = match parse_autolink(src, rest) {
+                let html = match parse_autolink(here, rest) {
                     Some(autolink) => Some(autolink),
                     None => {
                         let mut memo = self.html_scans;
-                        let html = parse_raw_html(src, rest, &mut memo);
+                        let html = parse_raw_html(here, rest, &mut memo);
                         self.html_scans = memo;
                         html
                     }
                 };
                 match html {
                     Some((inl, after)) => {
-                        self.recognize(Tok::Inline(inl), cursor, src.cursor(after, stop), '>')
+                        self.recognize(Tok::Inline(inl), cursor, src.cursor(after, stop), '>');
+                        self.goes_on_in(src)
                     }
-                    None => self.skip_char(src),
+                    None => self.skip_char(here),
                 }
             } else if c == '&' {
-                match parse_character_reference(src, rest) {
+                match parse_character_reference(here, rest) {
                     Some((entity, after)) => {
-                        self.recognize(Tok::Inline(entity), cursor, src.cursor(after, stop), ';')
+                        self.recognize(Tok::Inline(entity), cursor, src.cursor(after, stop), ';');
+                        self.goes_on_in(src)
                     }
-                    None => self.skip_char(src),
+                    None => self.skip_char(here),
                 }
-            } else if let Some(((ea, eb), after_ending)) = rest.parse_line_ending_q(src) {
+            } else if let Some(((ea, eb), after_ending)) = rest.parse_line_ending_q(here) {
                 // A line ending is a soft break, or with two or more trailing spaces a hard break
                 // (§6.7); the trailing spaces are dropped in either case (§4.8).
                 let mut q = cursor;
@@ -818,7 +845,7 @@ impl TState {
                 // One or two dollar signs are a math delimiter (md4c's rules), which may open after
                 // whitespace or punctuation and close before them or the end of the input. Longer
                 // sequences are text.
-                let (n, seq_end) = count_sequence(src, rest, c);
+                let (n, seq_end) = count_sequence(here, rest, c);
                 let seq_end_rest = src.cursor(seq_end, stop);
                 if n <= 2 {
                     let can_open = is_unicode_whitespace(self.prev_char)
@@ -835,11 +862,13 @@ impl TState {
                         can_close,
                     };
                     self.recognize(Tok::Delim(seq), cursor, seq_end_rest, c);
+                    self.goes_on_in(src)
                 } else {
                     self.skip_past(seq_end_rest, c);
+                    self.goes_on_in(src);
                 }
             } else if c == '*' || c == '_' {
-                let (n, seq_end) = count_sequence(src, rest, c);
+                let (n, seq_end) = count_sequence(here, rest, c);
                 let seq_end_rest = src.cursor(seq_end, stop);
                 let next_c = seq_end_rest.front_q(src).unwrap_or(' ');
                 let (can_open, can_close) = classify_delim(c, self.prev_char, next_c);
@@ -851,8 +880,9 @@ impl TState {
                     can_close,
                 };
                 self.recognize(Tok::Delim(seq), cursor, seq_end_rest, c);
+                self.goes_on_in(src)
             } else {
-                self.skip_text(src, ctx.latex_math);
+                self.skip_text(here, ctx.latex_math);
             }
         }
         self.finalize_tokens()
@@ -1068,6 +1098,7 @@ fn parse_link_suffix_q_reference_form(
     let ctx = Ctx::of(s, ctx);
     let r = reference_form(
         &ctx,
+        &Src::new(s, after_close_rest.source()),
         bounds(&open_bracket),
         bounds(&close_bracket),
         pos_offset(&after_close),
@@ -1323,7 +1354,8 @@ fn close_bracket_export(
 ) -> Prod<Obj, InlineTokenizerState> {
     let ctx = Ctx::of(s, ctx);
     let mut t = TState::of(&st);
-    t.close_bracket(&ctx, bounds(&close_bracket));
+    let here = Src::new(s, st.rest().source());
+    t.close_bracket(&ctx, &here, bounds(&close_bracket));
     tokenize_m(unit(), &t)
 }
 
