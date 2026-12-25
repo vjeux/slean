@@ -17,5 +17,9 @@ serde = { workspace = true, features = ["derive"] }
 serde_json = { workspace = true }
 tar = { workspace = true }
 
+[features]
+# What only tests and checks ask for (`write::sealed_again`); nothing that ships is built with it.
+testing = []
+
 [dev-dependencies]
 slean-test-env = { path = "../slean-test-env" }

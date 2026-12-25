@@ -167,9 +167,10 @@ pub fn content_id_of<'a>(
     *hasher.finalize().as_bytes()
 }
 
-/// For tests and checks: the bytes of a raw pack that was changed on purpose, with its ids made right again, each section's in the directory
+/// For tests and checks alone (the feature `testing`): the bytes of a raw pack that was changed on purpose, with its ids made right again, each section's in the directory
 /// and then the content id, so that what reads a pack is asked and not only the door (spec 017 FR74). A pack whose header or directory
 /// doesn't read any more is left as it is: it's refused at the door either way.
+#[cfg(feature = "testing")]
 pub fn sealed_again(bytes: Vec<u8>) -> Vec<u8> {
     use crate::format::{DIR_ENTRY_LEN, HEADER_LEN};
     let Ok(pack) = crate::raw::Pack::of_bytes(bytes.clone()) else {

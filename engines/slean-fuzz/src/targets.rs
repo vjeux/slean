@@ -85,8 +85,8 @@ pub fn olean_decode(bytes: &[u8]) -> Outcome {
 /// its data parts, then its IR parts, built from the pack's rows, with each part's constants and
 /// extension entries read; and the pack's tables, its `.ilean` section and Lake's trace records as
 /// their readers read them (spec 017 DEC-10, FR62). The input is written to a file of its own in
-/// `dir`, with its ids made right again, the content id among them: a file whose contents are others isn't opened (spec 017 FR74), and
-/// the reader keeps what it built by that id.
+/// `dir` (the reader keeps what it built by the file), with its ids made right again: one whose contents are others isn't opened
+/// (spec 017 FR74).
 pub fn slean_pack(bytes: &[u8], dir: &Path) -> Outcome {
     use lean_types::ProdApi as _;
     use slean_lean::env::pack_read;

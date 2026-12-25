@@ -21,7 +21,7 @@ slean-test-env = { path = "../engines/slean-test-env" }
 # `cargo xtask snapshot`: the proof-state snapshot RPC's client (spec 032).
 slean-snapshot = { path = "../engines/slean-snapshot" }
 # `cargo xtask cdn` (spec 035): the CDN index and its entries.
-slean-pack = { path = "../engines/slean-pack" }
+slean-pack = { path = "../engines/slean-pack", features = ["testing"] }
 slean-ir = { path = "../engines/slean-ir" }
 serde = { workspace = true, features = ["derive"] }
 serde_json = { workspace = true }

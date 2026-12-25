@@ -1814,6 +1814,33 @@ fn cc_lib_dir(cc: &str, file: &str) -> Option<PathBuf> {
 
 #[cfg(test)]
 mod tests {
+    /// spec 003 FR18: what slean-pack has for tests alone (its feature `testing`) is in none of the packages that a toolchain is built from. (A
+    /// build of the whole workspace would have it in all: a toolchain's is one of these packages alone.)
+    #[test]
+    fn a_toolchain_has_nothing_that_is_for_tests() {
+        let root = crate::util::repo_root();
+        for package in super::TOOLCHAIN_LIBRARIES
+            .into_iter()
+            .chain(["slean-cli", "slean-shared"])
+        {
+            let mut tree = std::process::Command::new(env!("CARGO"));
+            tree.args(["tree", "-e", "features,normal,build", "-p", package])
+                .current_dir(&root);
+            let out = tree.output().unwrap();
+            let said = String::from_utf8_lossy(&out.stdout);
+            let err = String::from_utf8_lossy(&out.stderr);
+            assert!(out.status.success(), "{package}: {err}");
+            let mut of_tests = said.lines().filter(|l| l.contains("\"testing\""));
+            assert_eq!(of_tests.next(), None, "{package}");
+        }
+        let mut with = std::process::Command::new(env!("CARGO"));
+        with.args(["tree", "-e", "features", "-p", "slean-fuzz"])
+            .current_dir(&root);
+        let said = with.output().unwrap().stdout;
+        let said = String::from_utf8_lossy(&said);
+        assert!(said.contains("slean-pack feature \"testing\""), "{said}");
+    }
+
     /// spec 035 FR1: the toolchain's libraries are distinct workspace packages: listed twice,
     /// `slean-frontend` failed the Windows release build's check that every one is a workspace
     /// member (a count of roots against the members found, Dec 18).
