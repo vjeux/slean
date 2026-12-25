@@ -629,7 +629,7 @@ fn asked_of_a_release(row: &str) -> Option<String> {
 
 /// The files in which `above` is another commit than `commit`, where it comes after it and both make the same programs
 /// ([`crate::util::is_built_with`]).
-fn same_programs(root: &Path, commit: &str, above: &str) -> Option<Vec<String>> {
+pub(crate) fn same_programs(root: &Path, commit: &str, above: &str) -> Option<Vec<String>> {
     let git = |args: &[&str]| crate::git::out(root, args).ok();
     git(&["merge-base", "--is-ancestor", commit, above])?;
     // (of a file that moved, the place where it was, too)
