@@ -416,7 +416,7 @@ impl Fetcher {
         // spec 035 FR39: a second try for a connection that dropped or stalled, or another file in the
         // index's place.
         once().or_else(|e| {
-            if next_try(&e, false) == Try::No {
+            if next_try(&e, false, asks_several()) == Try::No {
                 return Err(e);
             }
             log(&format!("slean-cdn: {e}; asking for it again"));
@@ -470,6 +470,29 @@ fn hold(lock: &Path, part: &Path, patience: Duration) -> Option<File> {
         }
         std::thread::sleep(Duration::from_millis(50));
     }
+}
+
+/// What glibc's resolver goes by beside `/etc/resolv.conf`, a user's own words for it.
+const RESOLVER: &str = "RES_OPTIONS";
+
+/// spec 035 FR17: each of several name servers is asked for 2 seconds, and all of them twice. By itself glibc asks each for 5 seconds, all that a
+/// connection has: where the first server is silent, the second would never be asked. And curl 7.81 (Ubuntu 22.04's) waits for the resolver's
+/// end, whatever its own limit is: 28 s where three are silent.
+const ASKS_NAMES: &str = "timeout:2 attempts:2";
+
+/// Whether `conf`, the text of `/etc/resolv.conf`, names several servers. (One alone is often a program of this machine that asks others itself,
+/// systemd's by 127.0.0.53: it can need all of a connection's time once, and answer at once when it's asked again.)
+fn names_several(conf: &str) -> bool {
+    let is_one = |l: &&str| {
+        l.strip_prefix("nameserver")
+            .is_some_and(|rest| rest.starts_with([' ', '\t']))
+    };
+    conf.lines().filter(is_one).nth(1).is_some()
+}
+
+/// [`names_several`] of this machine.
+fn asks_several() -> bool {
+    std::fs::read_to_string("/etc/resolv.conf").is_ok_and(|conf| names_several(&conf))
 }
 
 /// spec 035 FR39: a transfer of fewer than [`STALL_BYTES`] bytes a second for this long has stalled.
@@ -526,7 +549,7 @@ pub fn download(
                 let more = len().saturating_sub(had);
                 got += more;
                 idle = if more < FURTHER { idle + 1 } else { 0 };
-                let next = next_try(&e, got > 0);
+                let next = next_try(&e, got > 0, asks_several());
                 (e, if idle == TRIES { Try::No } else { next })
             }
         };
@@ -557,8 +580,8 @@ enum Try {
 }
 
 /// [`Try`] after the error `err` (any that is not curl's is about what came), `some` of the file
-/// having come.
-fn next_try(err: &str, some: bool) -> Try {
+/// having come, on a machine that asks one name server or `several`.
+fn next_try(err: &str, some: bool, several: bool) -> Try {
     let Some(code) = exit_code(err) else {
         return Try::Anew;
     };
@@ -569,6 +592,8 @@ fn next_try(err: &str, some: bool) -> Try {
         22 if status(&["416"]) => Try::Anew,
         // An error of the moment.
         22 if status(&["408", "425", "429", "5"]) => Try::On,
+        // No name server answers, of several that were asked twice ([`ASKS_NAMES`]): as no address, below.
+        28 if !some && several && err.contains("Resolving timed out") => Try::No,
         // The transfer cut off, stalled or broken: a stream of HTTP/2 or 3 (16, 92, 95), too little
         // sent (18), a timeout (28), TLS (35), the connection (52, 55, 56).
         16 | 18 | 28 | 35 | 52 | 55 | 56 | 92 | 95 => Try::On,
@@ -618,6 +643,9 @@ fn is_loopback_http(url: &str) -> bool {
 /// on one that has stalled ([`STALL_SECS`], FR39).
 fn curl_command(curl: &Path, url: &str) -> Command {
     let mut cmd = Command::new(curl);
+    if slean_base::env::of_the_process(RESOLVER.as_ref()).is_none() && asks_several() {
+        cmd.env(RESOLVER, ASKS_NAMES);
+    }
     cmd.args(["-fsSL", "--connect-timeout", "5", "--proto", protocols(url)])
         .args(["--proto-redir", "=https,file"])
         .args(["--speed-limit", &STALL_BYTES.to_string()])
@@ -899,6 +927,29 @@ mod tests {
             assert!(big.windows(2).any(|p| p == w), "{big:?}");
         }
         assert!(!big.iter().any(|a| a == "--max-time"), "{big:?}");
+        // (one of several name servers that doesn't answer leaves time to ask the next, unless the user says otherwise)
+        let resolver = |c: &Command| {
+            let its = c.get_envs().find(|(k, _)| *k == RESOLVER);
+            its.and_then(|(_, v)| Some(v?.to_string_lossy().into_owned()))
+        };
+        let its = std::env::var_os(RESOLVER).is_none() && asks_several();
+        assert_eq!(
+            resolver(&curl_command(curl, "https://cdn.invalid/")).as_deref(),
+            its.then_some("timeout:2 attempts:2")
+        );
+        for (conf, several) in [
+            (
+                "# nameserver 1.1.1.1\nnameserver 127.0.0.53\noptions edns0 trust-ad\nsearch lan\n",
+                false,
+            ),
+            (
+                "nameserver 10.0.0.1\n;nameserver 10.0.0.2\nnameserver\t10.0.0.3\n",
+                true,
+            ),
+            ("", false),
+        ] {
+            assert_eq!(names_several(conf), several, "{conf}");
+        }
         // A loopback port nothing listens on: refused at once.
         let port = std::net::TcpListener::bind("127.0.0.1:0")
             .unwrap()
@@ -1237,6 +1288,17 @@ mod tests {
                 Try::On,
             ),
             (of(28, "Operation too slow"), false, Try::On),
+            (of(28, "Connection timed out"), false, Try::On),
+            (
+                of(28, "Resolving timed out after 5000 milliseconds"),
+                false,
+                Try::No,
+            ),
+            (
+                of(28, "Resolving timed out after 5000 milliseconds"),
+                true,
+                Try::On,
+            ),
             (of(52, "Empty reply from server"), false, Try::On),
             (
                 of(56, "Recv failure: Connection reset by peer"),
@@ -1260,11 +1322,14 @@ mod tests {
             ("index.json: not an index".to_string(), false, Try::Anew),
         ] {
             assert_eq!(
-                next_try(&err, some),
+                next_try(&err, some, true),
                 next,
                 "{err}, some of it there: {some}"
             );
         }
+        // (the one name server that was silent may know the address now)
+        let silent = of(28, "Resolving timed out after 5000 milliseconds");
+        assert_eq!(next_try(&silent, false, false), Try::On);
     }
 
     /// spec 035 FR39: a download waits for another of the same file as long as that one gets further, and
