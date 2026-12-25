@@ -1275,11 +1275,7 @@ pub fn visit_proj_fn(
         return Ok(unreachable("visitProjFn", 812, 45));
     };
     let (decl_name, us) = (decl_name.clone(), us.clone());
-    let env = m.inner().inner().env();
-    let info = crate::env::environment::find_q(env, decl_name, false);
-    let Some(info) = info.get().cloned() else {
-        unreachable!("visitProjFn: getProjectionFnInfo? found the constant");
-    };
+    let info = crate::core::rt::monad_env::get_const_info(m.inner_mut().inner_mut(), decl_name)?;
     let f = crate::env::core_m_ops::instantiate_value_level_params(
         m.inner_mut().inner_mut(),
         &info,
