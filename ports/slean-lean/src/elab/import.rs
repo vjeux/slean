@@ -22,6 +22,7 @@ use lean_types::prelude::*;
 use lean_types::{Boxed, Option as LOption, Prod};
 use slean_base::part::Part;
 use slean_init::core_data::init::prelude::syntax_get_arg as get_arg;
+use slean_kernel_lean::headers::ImportRead;
 use slean_rt::string as rstr;
 
 /// spec 011, spec 031 FR61: `importModules (loadExts := true)` of a persistent environment
@@ -173,18 +174,16 @@ fn import_modules_kept_core(
                 .then(|| crate::env::session_base::start_for(&imports, level))
                 .flatten();
             let walk = |from: Option<&crate::env::session_base::Start>| {
-                let st = crate::env::module_data::walk_imports(
+                crate::env::module_data::walk_imports(
                     &imports,
                     lean_types::lean::environment::OLeanLevel::from_repr(level),
                     &arts,
                     from.map(|start| start.state.get()),
-                )?;
-                let s = lean_types::externs::init::system::st::r_ref_get_(&st);
-                Ok::<_, IoError>((st, s))
+                )
             };
-            let (mut st, mut s) = walk(start.as_ref())?;
+            let mut walked = walk(start.as_ref())?;
             if let Some(start) = &start {
-                match start.holds(&s, &arts) {
+                match start.holds(walked.read(), &arts) {
                     Ok(()) => {
                         slean_base::logln!(
                             "env-loader",
@@ -200,12 +199,13 @@ fn import_modules_kept_core(
                             start.modules,
                             crate::env::session_base::importer()
                         );
-                        (st, s) = walk(None)?;
+                        walked = walk(None)?;
                     }
                 }
             }
+            let s = walked.read();
             // spec 044 FR26: where the walk ended, for the base this import may make
-            crate::env::session_base::note_start(&s, &imports, level, &arts);
+            crate::env::session_base::note_start(s, walked.by_kernel(), level, &arts);
             let t_read = t0.elapsed();
             let modules = {
                 use lean_types::lean::environment::ImportStateApi as _;
@@ -218,23 +218,21 @@ fn import_modules_kept_core(
             // spec 044 FR21: in a session, a base of an earlier session's import, its modules'
             // initializers run in this session first (FR18)
             let session_prefix = if in_session {
-                crate::env::session_base::prefix(&s)
+                crate::env::session_base::prefix(s)
             } else {
                 None
             };
             let kept = match &session_prefix {
                 Some(p) => Some((p.env.clone(), p.modules, p.tables.clone())),
                 None if in_session => None,
-                None => in_memory_base(&s),
+                None => in_memory_base(s),
             };
             let why = if let Some((base_env, n, began_with)) = kept {
                 crate::env::keyed_decls_attribute::flush_all_pending();
                 let plan = crate::env::module_data::plan_extend(
                     &base_env,
                     began_with,
-                    &s,
-                    level != 2,
-                    false,
+                    &walked,
                     !in_session,
                 )?;
                 let t_plan = t0.elapsed();
@@ -250,13 +248,10 @@ fn import_modules_kept_core(
                             // spec 044 OQ2: a session's environment is freed with the session
                             let env = crate::env::module_data::extend_planned(
                                 plan,
-                                imports.clone(),
                                 opts.clone(),
                                 trust_level,
                                 !in_session,
                                 true,
-                                lean_types::lean::environment::OLeanLevel::from_repr(level),
-                                level != 2,
                                 &began,
                                 &mut tables.borrow_mut(),
                             )?;
@@ -285,9 +280,7 @@ fn import_modules_kept_core(
                         ms(t0.elapsed() - t_init),
                         crate::env::session_base::importer()
                     );
-                    // `Runtime.forget`: never freed, or freed with the session (spec 044 OQ2)
-                    let _ = lean_types::externs::init::system::io::forget(s);
-                    let _ = lean_types::externs::init::system::io::forget(st);
+                    walked.let_be();
                     release_packs();
                     return Ok(env);
                 }
@@ -303,16 +296,11 @@ fn import_modules_kept_core(
             };
             // why the import is finalized cold, and its time (`SLEAN_LOG=env-loader`)
             crate::env::keyed_decls_attribute::flush_all_pending();
-            let env = crate::env::module_data::finalize_import_begun(
-                &s,
-                imports.clone(),
+            let env = walked.finalize(
                 opts.clone(),
                 trust_level,
                 true,
                 true,
-                lean_types::lean::environment::OLeanLevel::from_repr(level),
-                level != 2,
-                false,
                 Some(&began),
                 &mut tables.borrow_mut(),
             );
@@ -325,10 +313,7 @@ fn import_modules_kept_core(
                 t_read.as_millis(),
                 crate::env::session_base::importer()
             );
-            // `Runtime.forget`: the import state is never freed, or freed with the session that
-            // imported (spec 044 OQ2)
-            let _ = lean_types::externs::init::system::io::forget(s);
-            let _ = lean_types::externs::init::system::io::forget(st);
+            walked.let_be();
             release_packs();
             Ok(env)
         })();
@@ -1168,11 +1153,13 @@ impl FilesRead {
         let mut read = FilesRead::default();
         for (path, root, pack) in regions_of(env) {
             let path = std::sync::Arc::from(path);
+            // (a pack has more than one region; else each path that a header has for one is that one's alone, whatever it is)
             let known = read.by_path.get(&path).copied();
+            let known = known.filter(|&at| pack.is_some() && read.files[at as usize].2 == pack);
             let at = known.unwrap_or_else(|| {
                 read.files.push((std::sync::Arc::clone(&path), root, pack));
                 let at = read.files.len() as u32 - 1;
-                read.by_path.insert(path, at);
+                read.by_path.entry(path).or_insert(at);
                 at
             });
             read.by_root.insert(root, at);
@@ -1184,6 +1171,19 @@ impl FilesRead {
     pub fn of_data(&self, root: usize) -> Option<&std::path::Path> {
         let at = *self.by_root.get(&root)?;
         Some(std::path::Path::new(&*self.files[at as usize].0))
+    }
+
+    /// The same, with what it was read from ([`ReadFrom`]), if that is known still.
+    fn data_from(&self, root: usize) -> Option<(&str, Option<ReadFrom>)> {
+        let (path, root, pack) = &self.files[*self.by_root.get(&root)? as usize];
+        let from = match pack {
+            Some(id) => Some(ReadFrom::Pack(*id)),
+            None => {
+                let pack = slean_olean_abi::reader::pack_of(*root).map(ReadFrom::Pack);
+                pack.or_else(|| slean_olean_abi::reader::file_of(path, *root).map(ReadFrom::File))
+            }
+        };
+        Some((path, from))
     }
 
     /// Whether `file`, which is the pack `pack` now, if it's one, is what the import read there. (It may have read nothing
@@ -1284,6 +1284,115 @@ pub(crate) fn stale_file(
         let same = now.is_some_and(|now| read.contains(&now));
         (!same).then(|| (m.to_string(), true))
     })
+}
+
+/// How the imports of this process found their modules' files ([`note_search`]).
+struct Searched {
+    /// The search path of the first.
+    path: Option<Vec<String>>,
+    /// Whether one of them had another, or was given the files of a module.
+    otherwise: bool,
+}
+
+static SEARCHED: slean_base::sync::Mutex<Searched> = slean_base::sync::Mutex::new(Searched {
+    path: None,
+    otherwise: false,
+});
+
+/// Notes for [`check_files`] what an import goes by to find its modules' files: the search path, and those that `arts` names.
+pub(crate) fn note_search(arts: &Obj) {
+    let mut searched = SEARCHED.lock().unwrap_or_else(|e| e.into_inner());
+    if !searched.otherwise {
+        let path = crate::data::util::path::search_path_dirs();
+        let is_first = searched.path.get_or_insert_with(|| path.clone()) == &path;
+        searched.otherwise = !is_first || arts.unbox().is_none();
+    }
+}
+
+/// Whether every import of this process found its modules' files by the search path that there is now.
+fn all_by_name() -> bool {
+    let searched = SEARCHED.lock().unwrap_or_else(|e| e.into_inner());
+    let path = crate::data::util::path::search_path_dirs;
+    !searched.otherwise && searched.path.as_ref().is_none_or(|first| *first == path())
+}
+
+/// spec 014 FR104: an error if a module that `env` imports was read from another file than its name leads to: than the one that `given`
+/// has it from, the environment that the run was given for its header; or where that hasn't the module, or none is given, than an import
+/// would find by the search path now. A name that leads nowhere leads to no other file, and one that holds the same bytes is no other.
+///
+/// `read`: what the import of `env` read, and that of `given` ([`crate::env::module_data::import_of`]): which data is which module's goes
+/// by that, and which file the data is of by what the reader noted.
+pub fn check_files(
+    env: &LeanEnvironment,
+    read: &ImportRead,
+    given: Option<(&LeanEnvironment, &ImportRead)>,
+) -> Result<(), IoError> {
+    // (what a run writes whose own code imports nothing: the same data of each module)
+    if given.map_or_else(all_by_name, |(_, given)| given.modules == read.modules) {
+        return Ok(());
+    }
+    let given = given.map(|(given, read)| {
+        let files = FilesRead::of(given);
+        let of = |m: &slean_kernel_lean::headers::Module| {
+            let (path, from) = files.data_from(m.data)?;
+            Some((m.name.clone(), (path.to_owned(), from)))
+        };
+        let modules = read.modules.iter().filter_map(of);
+        modules.collect::<slean_base::hash::table::FxHashMap<_, _>>()
+    });
+    let mut at = ReadNow::default();
+    let mut now = |path: &str| at.at(path, Part::Slean.is(path.as_ref()));
+    let files = FilesRead::of(env);
+    for m in &read.modules {
+        let (name, data) = (&m.name, m.data);
+        let m = &lean_types::names::object(name);
+        let Some((path, from)) = files.data_from(data) else {
+            return Err(slean_init::system::init::system::io_error::user_error(
+                LString::new(&format!(
+                    "import failed: nothing says which file the module '{m}' was read from"
+                )),
+            ));
+        };
+        let (other, leads_to) = match given.as_ref().and_then(|given| given.get(name)) {
+            Some((path, from)) => (path.clone(), *from),
+            None => {
+                let Ok(olean) = crate::data::util::path::find_olean_own(m.clone()) else {
+                    continue;
+                };
+                let file = crate::env::native_slean::deps_file(m, &olean);
+                // (the same file of the module's as the one that was read, which can be the one with its code)
+                let part = Part::split(path).map_or(Part::Olean, |(_, part)| part);
+                let file = match Part::Slean.is(file.to_string().as_str().as_ref()) {
+                    true => file,
+                    false => crate::data::util::path::part_beside(&file, part),
+                };
+                let file = file.to_string().as_str().to_owned();
+                let from = now(&file);
+                if from.is_none() {
+                    continue;
+                }
+                (file, from)
+            }
+        };
+        if from.is_some() && from == leads_to {
+            continue;
+        }
+        // (what isn't there any more as it was read can't be compared)
+        let are_there = from.is_some() && from == now(path) && leads_to == now(&other);
+        let bytes = |path: &str| std::fs::read(path).ok();
+        if !are_there || bytes(path).is_none_or(|b| Some(b) != bytes(&other)) {
+            let leads = match other == path {
+                true => "which was replaced since".to_owned(),
+                false => format!("and its name leads to '{other}'"),
+            };
+            return Err(slean_init::system::init::system::io_error::user_error(
+                LString::new(&format!(
+                    "import failed: the module '{m}' was read from '{path}', {leads}"
+                )),
+            ));
+        }
+    }
+    Ok(())
 }
 
 /// The frozen import of these arguments, unless a module's file changed since (then dropped):

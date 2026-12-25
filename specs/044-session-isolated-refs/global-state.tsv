@@ -373,7 +373,6 @@ slean-kernel-lean	nbe_bridge	VALUES	thread-local	thread	a statistic of this thre
 slean-kernel-lean	nbe_bridge::log_all	A	once	immutable	slean's own debug, log or tuning switch (slean_base::log("fast-kernel-all""): read once from the process environment
 slean-kernel-lean	records	AT_END	static	session-scoped	a SessionLocal that holds nothing: when a session's locals are freed, the environments that nobody else has are let go of (spec 014 FR98)
 slean-kernel-lean	records	ENVIRONMENTS	lock	process	what the kernel took into each environment (spec 014 FR98), by the environment's own objects, which are kept alive with it: the same whichever session asks, and an environment does go from one to another (the REPL's)
-slean-kernel-lean	records	SNAPSHOTS	lock	process	where the snapshots lie that this process read (spec 043 FR25): addresses, of regions that stay for its life (spec 003 FR17)
 slean-kernel-lean	stack	NO_OTHER	thread-local	thread	the state of the call running on this thread, set on entry and cleared when it returns (a check that has to do with the stack left here, the system having given no thread for it)
 slean-kernel-lean	unfit::made_of	OTHERS	atomic	process	a counter that tells objects apart which no constant has (spec 014 FR98): it only needs to be unique
 slean-lake	build::common::as_clang	CLANG	lock	process	which C compilers are clang, by path, each asked once: lake's own orchestration of its one build, outside the module sessions it runs (spec 044 DEC-8)
@@ -919,6 +918,7 @@ slean-lean	env::session_base	SEEN	lock	immutable	spec 044 FR17: how many session
 slean-lean	env::session_base	IN_FLIGHT	lock	immutable	spec 044 FR17: the imports sessions are making now, by key, which a session making the same import waits for and then takes as a base: every observable result the same whatever ran before (the import a session takes is the one it would make, FR18)
 slean-lean	elab::import	FROZEN	lock	immutable	the process's kept imports (spec 011 FR32 tier 1), each found by its import key and its files' identities: the same environment whatever ran before
 slean-lean	elab::import	IMPORT_BODY	thread-local	thread	the state of the call running on this thread, set on entry and restored or cleared when it returns (the body of import_modules_kept_core under the profiler)
+slean-lean	elab::import	SEARCHED	lock	process	the search path that the process's first import went by, and whether a later one had another or was given files (spec 014 FR104): where that is so, whoever writes an environment's module compares its files, whichever session asks
 slean-lean	elab::info_tree::batch	BUILTIN_LINTER_KINDS	static	immutable	a constant table
 slean-lean	elab::info_tree::batch	LINTER_EPOCH	thread-local	thread	a monotonic count of this thread's run_linters entries, keying its own summary cache (never reused)
 slean-lean	elab::language::basic	DIAGNOSTICS_DEFAULT	static	immutable	global! reader of l_Lean_Language_Snapshot_instInhabitedDiagnostics_default: a builtin global its module initializer stores once, in the pristine phase
@@ -2427,6 +2427,8 @@ slean-olean-abi	live	CLOSURE_HOOK	once	immutable	registered once at start-up, be
 slean-olean-abi	reader	PACK_PREBUILD_HOOK	once	immutable	registered once, before any snapshot is read: the same whatever ran before
 slean-olean-abi	reader	PACK_RESOLVE_HOOK	once	immutable	registered once, before any snapshot is read: the same whatever ran before
 slean-olean-abi	reader	DEP_VIEWS_BUILT	atomic	process	a statistic, read only for a log
+slean-olean-abi	reader	EARLIER	lock	immutable	the files that regions were read from of whose paths there are later ones, by the regions' roots, which stay: the same file whatever ran before
+slean-olean-abi	reader	FROM_PACKS	lock	immutable	the packs that regions were made from whose paths name no file, by the regions' roots, which stay: the same pack whatever ran before
 slean-olean-abi	reader	READS	atomic	process	statistics, read only for a log
 slean-olean-abi	reader	SHARED_READS	atomic	process	a statistic, read only for a log
 slean-olean-abi	reader	SHARING	atomic	immutable	set once before a process's first import (spec 011 FR32)

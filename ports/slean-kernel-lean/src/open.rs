@@ -366,6 +366,16 @@ pub(crate) fn said(env: &Environment, words: &dyn Fn(&Exception) -> String) -> V
     wrong.iter().filter_map(says).collect()
 }
 
+/// Whether all constants of `env`'s own that got in without a check are right.
+pub(crate) fn is_right(env: &Environment) -> bool {
+    let mut is_right = true;
+    if env.own().any_open() {
+        env.own()
+            .each(&mut |r| is_right = is_right && settle(r, env).is_ok());
+    }
+    is_right
+}
+
 /// What the kernel has to say of the constant `r`, or of the one among those that it rests on that isn't right.
 pub(crate) fn said_of(
     r: &Record,
