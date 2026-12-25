@@ -41,8 +41,13 @@ use lean_types::lean::language::lean::types::{
     CommandElaboratingSnapshot, CommandElaboratingSnapshotApi, CommandParsedSnapshot,
     CommandParsedSnapshotApi, CommandResultSnapshot, CommandResultSnapshotApi,
 };
+use lean_types::lean::message::{
+    BaseMessage, BaseMessageApi as _, MessageData, MessageDataContextApi as _, MessageDataView,
+    MessageLog, MessageLogApi as _,
+};
 use lean_types::prelude::*;
 use slean_base::names::NameLit;
+use slean_rt::containers::PersistentArrayExt;
 use std::collections::HashMap;
 use std::ops::Range;
 
@@ -63,6 +68,8 @@ const POSITION_FREE_CUSTOM_INFO: &[NameLit] = &[
 /// range is a language-server range, whose lines move ([`Rebase::try_this`]); the suggestion it
 /// came from is kept (the code action applies the edit).
 const TRY_THIS_INFO: NameLit = name!("Lean.Meta.Tactic.TryThis.TryThisInfo");
+
+type Messages = lean_types::lean::data::persistent_array::PersistentArray<BaseMessage<MessageData>>;
 
 /// The move of an earlier version's commands onto the new text.
 pub struct Rebase<'a> {
@@ -502,19 +509,81 @@ impl<'a> Rebase<'a> {
             .with_lazy_assignment(lazy))
     }
 
-    fn snapshot(&mut self, s: &Snapshot) -> Result<Snapshot, String> {
-        let t = self.opt_tree(s.info_tree_q())?;
-        // When lines moved, its messages move too, with a fresh cell for the interactive
-        // diagnostics the reporter memorizes (the fast report of the next version reads them, spec
-        // 031 FR99); the old cell holds the old lines.
-        let s = if !self.shift.is_none() {
-            use lean_types::lean::language::basic::{DiagnosticsApi as _, SnapshotApi as _};
-            let log = self.said.log(s.diagnostics().msg_log()).ok_or(LOST)?;
-            s.clone()
-                .with_diagnostics(crate::elab::language::basic::of_message_log(log))
-        } else {
-            s.clone()
+    /// `log` with [`Rebase::message`]'s messages.
+    fn messages(&mut self, log: MessageLog) -> Result<MessageLog, String> {
+        let mut led = |a: &Messages| {
+            a.foldl(Ok(Messages::empty()), |acc: Result<Messages, String>, m| {
+                let data = self.message(m.data())?;
+                Ok(acc?.push(m.clone().with_data(data)))
+            })
         };
+        let (reported, unreported) = (led(log.reported())?, led(log.unreported())?);
+        Ok(log.with_reported(reported).with_unreported(unreported))
+    }
+
+    /// The message `m`, the environments in it as the info contexts' are ([`Rebase::env`]): a name that it shows leads to
+    /// where the environment that it's shown in has its declaration. (What it makes when it's shown gets that environment.)
+    fn message(&mut self, m: &MessageData) -> Result<MessageData, String> {
+        Ok(match m.view() {
+            MessageDataView::WithContext { a0: ctx, a1: m } => {
+                let env = self.env(ctx.env())?;
+                MessageData::with_context(ctx.clone().with_env(env), self.message(m)?)
+            }
+            MessageDataView::WithNamingContext { a0, a1 } => {
+                MessageData::with_naming_context(a0.clone(), self.message(a1)?)
+            }
+            MessageDataView::Nest { a0, a1 } => MessageData::nest(a0.clone(), self.message(a1)?),
+            MessageDataView::Group { a0 } => MessageData::group(self.message(a0)?),
+            MessageDataView::Compose { a0, a1 } => {
+                let a0 = self.message(a0)?;
+                MessageData::compose(a0, self.message(a1)?)
+            }
+            MessageDataView::Tagged { a0, a1 } => {
+                MessageData::tagged(a0.clone(), self.message(a1)?)
+            }
+            MessageDataView::Trace {
+                data,
+                msg,
+                children,
+            } => {
+                let msg = self.message(msg)?;
+                let children: Result<Vec<_>, _> =
+                    children.iter().map(|m| self.message(m)).collect();
+                MessageData::trace(data.clone(), msg, LArray::from_vec(children?))
+            }
+            MessageDataView::OfWidget { a0, a1 } => {
+                MessageData::of_widget(a0.clone(), self.message(a1)?)
+            }
+            MessageDataView::OfOriginatingSyntax { a0, a1 } => {
+                let stx = self.syntax(a0);
+                MessageData::of_originating_syntax(stx, self.message(a1)?)
+            }
+            MessageDataView::OfFormatWithInfos { .. }
+            | MessageDataView::OfGoal { .. }
+            | MessageDataView::OfLazy { .. } => m.clone(),
+            MessageDataView::_Phantom(never, _) => match never {},
+        })
+    }
+
+    fn snapshot(&mut self, s: &Snapshot) -> Result<Snapshot, String> {
+        use lean_types::lean::language::basic::DiagnosticsApi as _;
+        let t = self.opt_tree(s.info_tree_q())?;
+        // Its messages move with the lines, and the names in them lead where the patched environments say. They get a fresh
+        // cell for the interactive diagnostics that the reporter memorizes (the fast report of the next version reads them,
+        // spec 031 FR99): the old one holds the old places.
+        let log = s.diagnostics().msg_log();
+        let none = |a: &Messages| PersistentArrayExt::size(a) == 0;
+        if none(log.reported()) && none(log.unreported()) {
+            return Ok(s.clone().with_info_tree_q(t));
+        }
+        let log = match self.shift.is_none() {
+            true => log.clone(),
+            false => self.said.log(log).ok_or(LOST)?,
+        };
+        let log = self.messages(log)?;
+        let s = s
+            .clone()
+            .with_diagnostics(crate::elab::language::basic::of_message_log(log));
         Ok(s.with_info_tree_q(t))
     }
 
