@@ -24,6 +24,10 @@ and matching stock Lean v4.36.0.
      `free_local_slow`/`sweep_heap` unfull, `mark_full`, and `free_remote` push/claim CAS)
      to the abstract transitions modeled in Part 2.
 
+   **Part 1b — What Goes Back to the System (`section GivenBack`):** `taken_is_meant`: what the system may take when a range
+   is given back to it lies in that range, whatever the size of the system's pages; and `bug_the_header_goes_back`, the
+   control: rounded to 4 KiB, an empty segment's range takes its header with it where they have 16 KiB.
+
 2. **Part 2 — Parametric Concurrent Transition System (`section Model`):**
    Models arbitrary unbounded threads, heaps, segments, pages, and block capacities across:
    - `free_remote` (L967–1011): pre-CAS retry loop (`frPreCas`), atomic push CAS (`frCasNoClaim`
@@ -110,6 +114,9 @@ and matching stock Lean v4.36.0.
      wakeups**, bin-queue coherence, and zero leaked segments across `SEGMENT_POOL` / `abandon` /
      `adopt`);
    - `packed_purge_safety` (Theorem 4: purged pages are unassigned, empty, and quiescent).
+   - `packed_purged_page_untouched` (Theorem 5: and no thread's step touches one, but its owner's `alloc_page`, whose
+     blocks begin at its start). When the owner gives memory back is no part of the step: an idle worker, a declaration's
+     end, a busy thread between two tasks, a thread's exit.
 -/
 
 namespace AllocPackedProtocol
@@ -470,6 +477,47 @@ theorem packWord_free_remote_push {oldOff newOff count : Nat} {full claimed : Bo
   rw [Nat.or_assoc, hfl_or]
 
 end PackedWordArithmetic
+
+/-!
+## Part 1b: What Goes Back to the System (`give_back`)
+-/
+
+section GivenBack
+
+/-- Where the first page of the system's begins that lies at or behind `a`, its pages being of `page` bytes. -/
+def nextPage (page a : Nat) : Nat := (a + page - 1) / page * page
+
+/-- Exact model of `whole_pages`. -/
+def wholePages (page start stop : Nat) : Nat × Nat := (nextPage page start, stop / page * page)
+
+/-- Whether the system may take byte `b` when `[start, stop)` is given back to it: each page of its own that the range
+    touches, as a whole. (Linux refuses a range that begins inside a page. That is less.) -/
+def Taken (page start stop b : Nat) : Prop :=
+  start < stop ∧ start / page * page ≤ b ∧ b < nextPage page stop
+
+/-- **What the system takes lies in the range that was meant,** whatever the size of its pages: no page header beside it,
+    and no page that has a bin. -/
+theorem taken_is_meant {page start stop b : Nat} (h : 0 < page)
+    (ht : Taken page (wholePages page start stop).1 (wholePages page start stop).2 b) : start ≤ b ∧ b < stop := by
+  obtain ⟨hlt, hlo, hhi⟩ := ht
+  simp only [wholePages, nextPage] at *
+  have r1 := Nat.div_add_mod (start + page - 1) page
+  have r2 := Nat.mod_lt (start + page - 1) h
+  rw [Nat.mul_comm] at r1
+  have r3 := Nat.div_mul_le_self stop page
+  rw [Nat.mul_div_cancel _ h] at hlo
+  have r4 : (stop / page * page + page - 1) / page = stop / page := by
+    rw [show stop / page * page + page - 1 = (page - 1) + page * (stop / page) by
+      rw [Nat.mul_comm page]; omega, Nat.add_mul_div_left _ _ h, Nat.div_eq_of_lt (by omega), Nat.zero_add]
+  rw [r4] at hhi
+  omega
+
+/-- Positive control: the range of an empty segment, whose header has 5,888 bytes, rounded to 4 KiB as it was before
+    Dec 25 2026. A system with pages of 16 KiB may take the segment's first byte, which is the header's. -/
+theorem bug_the_header_goes_back : Taken 16384 (nextPage 4096 5888) (4 * 1024 * 1024) 0 := by
+  refine ⟨?_, ?_, ?_⟩ <;> decide
+
+end GivenBack
 
 /-!
 ## Part 2: List Helpers & Parametric Concurrent Transition System (`75cce172b`)
@@ -4086,6 +4134,86 @@ theorem packed_purge_safety {cfg : Config} {s : State} (hr : Reachable cfg .fixe
   have hq := page_unassigned_quiescent I hna
   exact ⟨hna, hu.2.2.1, hu.2.2.2.2.2.1, hu.2.2.2.2.1, hq.1⟩
 
+/-- **Theorem 5 (what is given back is nobody's until `alloc_page`):**
+    In every reachable state, no block of a purged page is anywhere: none is handed out, on one of its lists, or in the
+    hands of a thread that frees it, and the page is on no heap's remote page stack, nor on one that a thread is taking
+    apart. And whatever step any thread takes, the page stays as it is, unless its heap's owner, between two operations,
+    gives it a bin again (`alloc_page`), and then its blocks come from its start.
+
+    So nothing reads or writes the memory from the purge until `alloc_page`: when the system takes it, and whether it
+    comes back zeroed (`MADV_DONTNEED`) or perhaps as it was (`MADV_FREE`), can't be told. -/
+theorem packed_purged_page_untouched {cfg : Config} {s : State} (hr : Reachable cfg .fixed s)
+    {p : PageId} (hpurged : (s.pages p).purged = true) :
+    ((s.pages p).carved = [] ∧ (∀ t, ¬pcInFreeRemote (s.pc t) p) ∧
+      (∀ h, p ∉ (s.heaps h).remotePages) ∧ ∀ t h, p ∉ pcDrainTodo (s.pc t) h) ∧
+    ∀ s', Step cfg .fixed s s' → s'.pages p = s.pages p ∨
+      ∃ t h bin, s.pc t = .idle ∧ s.threadHeap t = some h ∧
+        (s.segs (cfg.segOf p)).heap = some h ∧ s' = stAllocPage cfg p bin s ∧
+        (s'.pages p).bump = 0 ∧ (s'.pages p).carved = [] := by
+  have I := inv_reachable hr
+  have hna := (packed_purge_safety hr hpurged).1
+  have hu := I.page.unassigned_zero p hna
+  have hq := page_unassigned_quiescent I hna
+  have other : ∀ q, (s.pages q).assigned = true → ∀ v, upd s.pages q v p = s.pages p := by
+    intro q hass v
+    exact upd_other _ _ _ _ (fun h => by rw [h, hass] at hna; cases hna)
+  have same : ({ (s.pages p) with purged := true } : PageState) = s.pages p := by
+    rw [← hpurged]
+  refine ⟨⟨by simp [PageState.carved, hu.2.2.2.1, hu.2.2.2.2.1, hu.2.2.2.2.2.1, hu.2.2.2.2.2.2.1],
+    hq.1, hq.2.1, hq.2.2⟩, fun s' hstep => ?_⟩
+  cases hstep with
+  | allocPage t h q bin _ ht hidle hown hseg hunassigned =>
+    by_cases hqp : p = q
+    · subst hqp
+      exact .inr ⟨t, h, bin, hidle, hown, hseg, rfl, by simp [stAllocPage], by simp [stAllocPage, PageState.carved]⟩
+    · exact .inl (upd_other _ _ _ _ hqp)
+  | purgePage t h q _ ht hidle hown hseg hunassigned =>
+    refine .inl ?_
+    by_cases hqp : p = q
+    · subst hqp; simp only [stPurgePage, upd_same]; exact same
+    · exact upd_other _ _ _ _ hqp
+  | purgePooledSegment t seg _ ht hidle hpool =>
+    refine .inl ?_
+    simp only [stPurgePooledSegment]
+    split
+    · exact same
+    · rfl
+  | createHeap => exact .inl rfl
+  | abandonHeap => exact .inl rfl
+  | adoptHeap => exact .inl rfl
+  | allocFreshSegment => exact .inl rfl
+  | takeSegmentFromPool => exact .inl rfl
+  | poolEmptySegment => exact .inl rfl
+  | drainStart => exact .inl rfl
+  | drainDone => exact .inl rfl
+  | frReadHeap => exact .inl rfl
+  | frReadHeapNull => exact .inl rfl
+  | frPushRemote => exact .inl rfl
+  | extendFree t h q k _ ht hidle hown hseg hass => exact .inl (other q hass _)
+  | allocFast t h q b bs _ ht hidle hown hseg hass => exact .inl (other q hass _)
+  | takeRemote t h q _ ht hidle hown hseg hass => exact .inl (other q hass _)
+  | markFullWin t h q _ ht hidle hown hseg hass => exact .inl (other q hass _)
+  | freeLocalNotFull t h q b _ ht hidle hown hseg hsegOwn hass => exact .inl (other q hass _)
+  | freeLocalFullStart t h q b _ ht hidle hown hseg hsegOwn hass => exact .inl (other q hass _)
+  | sweepUnfullWin t h q _ ht hidle hown hseg hass => exact .inl (other q hass _)
+  | sweepUnfullClaimed t h q _ ht hidle hown hseg hass => exact .inl (other q hass _)
+  | reclaimPage t h q _ ht hidle hown hseg hass => exact .inl (other q hass _)
+  | frStart t q b oh _ ht hidle hseg hnotOwn hass => exact .inl (other q hass _)
+  | unfullClearWin t h q _ hpc =>
+    have := I.pc.owner_pc t
+    simp only [pcOwnerProp, hpc] at this
+    exact .inl (other q this.2.2.1 _)
+  | unfullAlreadyClaimed t h q _ hpc =>
+    have := I.pc.owner_pc t
+    simp only [pcOwnerProp, hpc] at this
+    exact .inl (other q this.2.2.1 _)
+  | drainStep t h q rest _ hpc =>
+    exact .inl (other q ((I.claim.drainLoop_props t h _ hpc).2 q (by simp)).1 _)
+  | frCasNoClaim t q b oh _ hpc =>
+    exact .inl (other q (I.pc.fr_props t q oh (by simp [pcFreeRemoteOrigHeap, hpc])).2.2.2 _)
+  | frCasClaim t q b oh _ hpc =>
+    exact .inl (other q (I.pc.fr_props t q oh (by simp [pcFreeRemoteOrigHeap, hpc])).2.2.2 _)
+
 end SafetyTheorems
 
 /-!
@@ -4104,11 +4232,14 @@ end SafetyTheorems
 #print axioms packWord_clear_full
 #print axioms packWord_mark_full
 #print axioms packWord_free_remote_push
+#print axioms taken_is_meant
+#print axioms bug_the_header_goes_back
 #print axioms bug_packed_without_claim_guard_uaf
 #print axioms bug_packed_without_claim_guard_cross_heap
 #print axioms packed_no_page_uaf
 #print axioms packed_block_partition_and_conservation
 #print axioms packed_queue_and_handoff_safety
 #print axioms packed_purge_safety
+#print axioms packed_purged_page_untouched
 
 end AllocPackedProtocol
