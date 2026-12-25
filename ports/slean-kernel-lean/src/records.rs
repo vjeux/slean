@@ -12,7 +12,7 @@
 //! Lean's objects as before.
 
 use crate::environment::Imports;
-use crate::headers::Headers;
+use crate::headers::ImportRead;
 use crate::open::Open;
 use lean_obj::session::SessionLocal;
 use lean_obj::{Nat, Obj, Shared};
@@ -257,8 +257,8 @@ struct Own {
 
 /// An import's constants.
 struct Import {
-    /// Which import that was.
-    headers: Headers,
+    /// What it read; and what the others did that gave the same constants, since they add modules without any, or none.
+    read: Vec<Arc<ImportRead>>,
     /// Which of its modules each constant is of (`const2ModIdx`), kept as well.
     modules: Shared<HashMap<Name, Nat>>,
     /// Where it was read from a snapshot, the environments of that which the run that saved it says are right ([`taken_over`]).
@@ -334,36 +334,66 @@ impl Table {
     }
 }
 
-/// The imported constants that `env` has are what the import gave that its header is of (spec 014 FR105). Where it's a snapshot's,
+/// The imported constants that `env` has are what the import gave that `read` this (spec 014 FR105). Where it's a snapshot's,
 /// `saved` has what that says of the environments over them.
-pub(crate) fn note_import(env: &KernelEnvironment, saved: Arc<FxHashSet<Digest>>) {
+pub(crate) fn note_import(
+    env: &KernelEnvironment,
+    read: Arc<ImportRead>,
+    saved: Arc<FxHashSet<Digest>>,
+) {
     AT_END.with(|_| ());
     // (the constants of an import are many: those of the one before go now, if it's over)
     let_go();
-    let (constants, header) = (env.constants_unrecorded(), env.header());
+    let constants = env.constants_unrecorded();
     let map = constants.imported_obj();
     let mut table = ENVIRONMENTS.lock().unwrap_or_else(|e| e.into_inner());
     let imports = &mut table.get_or_insert_default().imports;
     let import = imports.entry(map.addr()).or_insert_with(|| {
         let import = Import {
-            headers: Headers::of(header),
+            read: Vec::new(),
             modules: Shared::new(env.const2_mod_idx().clone()),
             saved,
         };
         Noted::new(map.clone(), import)
     });
-    import.of.headers.add(header);
+    if !import.of.read.contains(&read) {
+        import.of.read.push(read);
+    }
 }
 
-/// Whether the imported constants that `env` has are what the import gave that `header` is of, or there are none and it says that nothing
-/// was imported (an environment that nobody made by an import: `mkEmptyEnvironment`).
-pub(crate) fn has_its_imports(env: &Imports, header: &EnvironmentHeader) -> bool {
-    let constants = env.object().constants_unrecorded();
-    let map = constants.imported_obj().addr();
-    let mut table = ENVIRONMENTS.lock().unwrap_or_else(|e| e.into_inner());
-    let import = table.as_mut().and_then(|t| t.imports.get_mut(&map));
-    import.is_some_and(|i| i.of.headers.have(header))
-        || constants.imports_nothing() && Headers::is_of_none(header)
+/// What the import read, if one gave the imported constants that `env` has, whose header `header` is by what it says now; or that nothing
+/// was read, if there are none and it says so (an environment that nobody made by an import: `mkEmptyEnvironment`).
+pub(crate) fn import_of(env: &Imports, header: &EnvironmentHeader) -> Option<Arc<ImportRead>> {
+    let says_it = |i: &Import| i.read.iter().find(|r| r.is_said_by(header)).cloned();
+    of_import(env, says_it).unwrap_or_else(|| {
+        let nothing = Arc::new(ImportRead::by(header));
+        let is_so = nothing.is_nothing()
+            && nothing.is_said_by(header)
+            && env.object().constants_unrecorded().imports_nothing();
+        is_so.then_some(nothing)
+    })
+}
+
+/// Whether the imported constants that `env` has are what the import gave that `read` this ([`import_of`]).
+pub(crate) fn is_given_by(env: &Imports, read: &Arc<ImportRead>) -> bool {
+    let is_it = |i: &Import| i.read.iter().any(|r| Arc::ptr_eq(r, read));
+    of_import(env, is_it).unwrap_or_else(|| {
+        read.is_nothing() && env.object().constants_unrecorded().imports_nothing()
+    })
+}
+
+/// Whether the imported constants that `env` has are what some import gave, or there are none.
+pub(crate) fn is_an_import_s(env: &Imports) -> bool {
+    of_import(env, |_| true)
+        .unwrap_or_else(|| env.object().constants_unrecorded().imports_nothing())
+}
+
+/// `f` of the import that gave the imported constants of `env`.
+fn of_import<R>(env: &Imports, f: impl FnOnce(&Import) -> R) -> Option<R> {
+    let map = env.imports_identity().addr();
+    let table = ENVIRONMENTS.lock().unwrap_or_else(|e| e.into_inner());
+    let import = table.as_ref().and_then(|t| t.imports.get(&map))?;
+    Some(f(&import.of))
 }
 
 /// The constants of each environment here that has the map `imports` of imported ones, of those that somebody else has still.
@@ -376,14 +406,14 @@ pub(crate) fn over(imports: &Obj) -> Vec<Records> {
         .collect()
 }
 
-/// Which of its import's modules the imported constant `n` of `env` is of, by what the import said. (Of two that have it the first, as in
-/// Lean.)
-pub(crate) fn module_of(env: &Imports, n: &Name) -> Option<usize> {
-    let map = env.imports_identity().addr();
-    let table = ENVIRONMENTS.lock().unwrap_or_else(|e| e.into_inner());
-    let import = table.as_ref().and_then(|t| t.imports.get(&map))?;
-    let at = import.of.modules.get().get(n)?;
-    usize::try_from(at.to_u64()?).ok()
+/// Which of its import's modules the imported constant `n` of `env` is of, by what the import said, and where that one's data lies. (Of
+/// two that have it the first, as in Lean. The imports that gave one map have the same modules first.)
+pub(crate) fn module_of(env: &Imports, n: &Name) -> Option<(usize, usize)> {
+    of_import(env, |i| {
+        let at = i.modules.get().get(n)?;
+        let at = usize::try_from(at.to_u64()?).ok()?;
+        Some((at, i.read.first()?.modules.get(at)?.data))
+    })?
 }
 
 /// The records of `env`'s own constants; or the name of one that is there and that the kernel never took in.
@@ -485,16 +515,8 @@ impl Drop for AtEnd {
     }
 }
 
-/// A program is about to free a region, in which what is held here may lie ([`regions::at_free`]): lets go of what nobody else has,
-/// and doesn't look at any header of before again.
-pub(crate) fn before_a_free() {
-    let_go();
-    let mut table = ENVIRONMENTS.lock().unwrap_or_else(|e| e.into_inner());
-    let imports = table.iter_mut().flat_map(|t| t.imports.values_mut());
-    imports.for_each(|i| i.of.headers.put_by());
-}
-
-/// Lets go of the environments that nobody else has.
+/// Lets go of the environments that nobody else has. (Also when a program is about to free a region, in which what is held here may lie:
+/// [`regions::at_free`].)
 pub(crate) fn let_go() {
     let sweep = || {
         let mut table = ENVIRONMENTS.lock().unwrap_or_else(|e| e.into_inner());
@@ -627,7 +649,7 @@ pub(crate) mod tests {
         let mut table = Table::default();
         let (map, own) = (object(0), object(1));
         let import = Import {
-            headers: Headers::of(&crate::headers::tests::header(false, &[], &[])),
+            read: Vec::new(),
             modules: Shared::new(HashMap::empty()),
             saved: Default::default(),
         };

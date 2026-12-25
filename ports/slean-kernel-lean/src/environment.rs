@@ -2,6 +2,7 @@
 //! and `kernel/quot.cpp`'s `add_quot` of Lean v4.36.0).
 
 use crate::exception::{KernelError, R, exception, other};
+use crate::headers::ImportRead;
 use crate::open::{self, Open};
 use crate::records::{self, Record, Records};
 use lean_obj::{Obj, Value as _};
@@ -248,25 +249,22 @@ pub(crate) fn constants_of(env: &Environment, d: &Declaration) -> R<Vec<Constant
 pub struct TakenIn(Result<Environment, String>);
 
 impl TakenIn {
-    /// `header`: the one that whoever asks goes by, which has to be of the import that the constants of `env` are from (spec 014
-    /// FR105). (Lean's environment has several of the kernel's, each with a header.)
-    pub fn of(env: &KernelEnvironment, header: &EnvironmentHeader) -> TakenIn {
-        TakenIn(has_the_imports_of_header(env, header).and_then(|()| taken_into(env)))
+    /// Over the constants that an import gave, whichever that was (spec 014 FR105).
+    pub fn of(env: &KernelEnvironment) -> TakenIn {
+        let is_so = records::is_an_import_s(&Imports(env.obj().clone()));
+        TakenIn(is_of_imports(is_so).and_then(|()| taken_into(env)))
+    }
+
+    /// The same for who goes by what the import `read` ([`import_of`]): it has to be the one that gave these constants.
+    pub fn of_import(env: &KernelEnvironment, read: &Arc<ImportRead>) -> TakenIn {
+        let is_so = records::is_given_by(&Imports(env.obj().clone()), read);
+        TakenIn(is_of_imports(is_so).and_then(|()| taken_into(env)))
     }
 
     /// The same of an environment that a file or a command makes of `from`, which it was given: it has to have that one's imported
     /// constants.
     pub fn over(env: &KernelEnvironment, from: &KernelEnvironment) -> TakenIn {
-        TakenIn(has_the_imports_of(env, from).and_then(|()| taken_into(env)))
-    }
-
-    /// The same for who reads what the modules of `header` say besides: the environment's imported constants have to be those of that
-    /// import, too.
-    pub fn by(self, env: &KernelEnvironment, header: &EnvironmentHeader) -> TakenIn {
-        TakenIn(
-            self.0
-                .and_then(|taken| has_the_imports_of_header(env, header).map(|()| taken)),
-        )
+        TakenIn(has_the_imports_of(env, from).and_then(|()| TakenIn::of(env).0))
     }
 
     /// Whether the environment is one that the kernel made, over the constants that its imports have. In any other nothing is known of a
@@ -275,8 +273,8 @@ impl TakenIn {
         self.0.is_ok()
     }
 
-    /// Where the constant `n` is an import's: which of its modules it's of, as the header has them.
-    pub fn module_of(&self, n: &Name) -> Option<usize> {
+    /// Where the constant `n` is an import's: which of the import's modules it's of, and where the data of that one lies.
+    pub fn module_of(&self, n: &Name) -> Option<(usize, usize)> {
         let env = self.0.as_ref().ok()?;
         let is_there = env.imported(n).is_some_and(|c| records::name_of(c) == n);
         is_there.then(|| records::module_of(env, n)).flatten()
@@ -418,9 +416,9 @@ fn none_said(otherwise: Vec<Name>) -> Result<(), Vec<String>> {
     }
 }
 
-/// The imported constants that `env` has are what the import gave that its header is of (spec 014 FR105): said by who made that import.
-pub fn note_import(env: &KernelEnvironment) {
-    records::note_import(env, Arc::default());
+/// The imported constants that `env` has are what the import gave that `read` this (spec 014 FR105): said by who made that import.
+pub fn note_import(env: &KernelEnvironment, read: Arc<ImportRead>) {
+    records::note_import(env, read, Arc::default());
 }
 
 /// What a snapshot has to say of the environments that lie in it (spec 014 FR98), whose header's are `headers`, one for each scope: of each
@@ -444,31 +442,34 @@ pub fn taken_over(headers: &[&KernelEnvironment]) -> Option<Vec<u8>> {
 }
 
 /// The environments whose header's are `headers`, read from a snapshot whose seal is right (spec 043 FR25), were saved by a run that
-/// `said` this of them ([`taken_over`]): the kernel believes no other one.
-pub fn note_snapshot(headers: &[&KernelEnvironment], said: &[u8]) {
+/// `said` this of them ([`taken_over`]): the kernel believes no other one. `read`: what the snapshot's import read.
+pub fn note_snapshot(headers: &[&KernelEnvironment], read: &Arc<ImportRead>, said: &[u8]) {
     let digests = said.as_chunks::<32>().0.iter().copied();
     let said: Arc<FxHashSet<Digest>> = Arc::new(digests.collect());
     for header in headers {
-        records::note_import(header, said.clone());
+        records::note_import(header, read.clone(), said.clone());
     }
 }
 
-/// An error unless the imported constants that `env` has are what the import gave that `header` is of (spec 014 FR105).
-pub fn has_the_imports_of_header(
+/// What the import read that gave the imported constants that `env` has (spec 014 FR105). An error unless `header` says just that now. (Who
+/// goes by a header goes by this from then on: the header can say something else a moment later.)
+pub fn import_of(
     env: &KernelEnvironment,
     header: &EnvironmentHeader,
-) -> Result<(), String> {
-    match records::has_its_imports(&Imports(env.obj().clone()), header) {
-        true => Ok(()),
-        false => Err(records::OTHER_IMPORTS.to_owned()),
-    }
+) -> Result<Arc<ImportRead>, String> {
+    let read = records::import_of(&Imports(env.obj().clone()), header);
+    read.ok_or_else(|| records::OTHER_IMPORTS.to_owned())
 }
 
 /// An error unless `env` has the imported constants that `from` has (spec 014 FR105).
 pub fn has_the_imports_of(env: &KernelEnvironment, from: &KernelEnvironment) -> Result<(), String> {
     let map = |env: &KernelEnvironment| Imports(env.obj().clone()).imports_identity();
-    let is_same = map(env).ptr_eq(&map(from));
-    is_same
+    is_of_imports(map(env).ptr_eq(&map(from)))
+}
+
+/// An error unless the imported constants of an environment are its imports'.
+fn is_of_imports(is_so: bool) -> Result<(), String> {
+    is_so
         .then_some(())
         .ok_or_else(|| records::OTHER_IMPORTS.to_owned())
 }

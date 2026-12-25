@@ -1917,7 +1917,7 @@ pub(crate) fn let_go() {
         let stores = std::mem::take(&mut *pool.lock().unwrap_or_else(|e| e.into_inner()));
         drop(stores);
     }
-    crate::records::before_a_free();
+    crate::records::let_go();
 }
 
 thread_local! {

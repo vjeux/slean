@@ -152,7 +152,7 @@ fn an_environment_has_the_constants_of_its_imports() {
 fn an_environment_s_header_is_its_import_s() {
     let [one, other] = TWO_OF_A_NAME;
     let beside = [one, other, KEPT, ("Swaps", &swaps())];
-    each_case_ends_as_it_says(OTHER_HEADERS, 10, &beside);
+    each_case_ends_as_it_says(OTHER_HEADERS, 12, &beside);
 }
 
 /// spec 014 FR99: a module says of each constant what it rests on, and a report in the file does, whatever the file's own code made of the
@@ -203,6 +203,59 @@ const KEPT: (&str, &str) = (
 
 fn swaps() -> String {
     std::fs::read_to_string(data(SWAPS)).expect("the module")
+}
+
+/// spec 014 FR105, spec 043 FR25: a snapshot says which files it was saved over by what the run's import read, whatever a command made of
+/// the header since: a run doesn't go on from it once one of them is another file. And none is saved where the header that a load goes by
+/// says something else by then. (Worked out by hand: with the file replaced, `one` is 2 to whoever imports the module, and `is_one` was
+/// checked with 1.)
+#[test]
+fn a_snapshot_is_of_the_files_that_its_import_read() {
+    let Some(lean) = lean() else { return };
+    let dir = std::env::temp_dir().join(format!("slean-of-files-{}", std::process::id()));
+    let one = ("One", "def one : Nat := 1");
+    let other = ("other/One", "def one : Nat := 2");
+    std::fs::create_dir_all(dir.join("other")).expect("a directory");
+    write_modules(&lean, &dir, &[one, other, KEPT, ("Swaps", &swaps())]);
+    let run = |after: &str, args: &[&str]| {
+        let text = format!("import One\nimport Swaps\ntheorem is_one : one = 1 := rfl\n{after}");
+        std::fs::write(dir.join("Case.lean"), text).expect("the file");
+        let mut c = users_command(&lean);
+        c.env("SLEAN_PROOF_CACHE", "0").env("LEAN_PATH", &dir);
+        let o = c.current_dir(&dir).arg("Case.lean").args(args).output();
+        let o = o.expect("run lean");
+        let out = String::from_utf8_lossy(&[o.stdout, o.stderr].concat()).into_owned();
+        (o.status.success(), out)
+    };
+    let (snapshot, first) = (dir.join("Case.incr"), dir.join("One.olean"));
+    let (saves, goes_on) = ("--incr-save=Case.incr", "--incr-load=Case.incr");
+    let (well, out) = run("put \"this one without its files\"", &[saves]);
+    assert!(well && snapshot.exists(), "{out}");
+    let (well, out) = run("", &[goes_on]);
+    assert!(well, "with the same files: {out}");
+    std::fs::copy(dir.join("other/One.olean"), &first).expect("another file");
+    let (well, out) = run("", &[goes_on]);
+    assert!(!well && out.contains("failed to read 'Case.incr'"), "{out}");
+    let (well, out) = run("", &[]);
+    assert!(!well, "is 2 for who reads it: {out}");
+
+    std::fs::remove_file(&snapshot).expect("the snapshot");
+    write_modules(&lean, &dir, &[one]);
+    // (a run that writes nothing goes by the file's header as well)
+    let other = "import failed: the environment found for the module is one of other imports";
+    let unknown = "the imported constants aren't known to be those that the imports have";
+    let module = dir.join("Case.olean");
+    let ways: [(&[&str], &str); 3] = [
+        (&[saves], unknown),
+        (&["-o", "Case.olean"], other),
+        (&[], other),
+    ];
+    for (args, why) in ways {
+        let (well, out) = run("rename_one", args);
+        assert!(!well && out.contains(why), "{args:?}: {out}");
+        assert!(!snapshot.exists() && !module.exists(), "{args:?}");
+    }
+    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// spec 014 FR105: the REPL has no environment and no proof state over other imported constants than those of the one that a command or
