@@ -9,7 +9,7 @@
 //! generated (by its `#[lean_export]` attributes).
 
 use crate::meta::inst_testers;
-use crate::sym::arith::eval_num::{eval_nat_q, is_offset_q};
+use crate::sym::arith::eval_num::{eval_nat_alone, is_offset_q};
 use crate::sym::eta::eta_reduce;
 use crate::sym::expr_match::safe::{app_of, spine, spine_m};
 use crate::sym::expr_ptr::is_same_expr;
@@ -805,7 +805,7 @@ fn canon_cond(
 /// `canon.postReduce e`.
 fn post_reduce(s: &mut SymM<'_>, it: bool, e: Expr) -> Res<Expr> {
     if is_nat_arith_app(&e) {
-        if let Some(v) = eval_nat_q(s, &e)? {
+        if let Some(v) = eval_nat_alone(meta(s), &e)? {
             return Ok(crate::data::vocab::expr::mk_nat_lit(v));
         } else if let Some((t, k)) = is_offset_q(s, &e)? {
             return Ok(mk_offset(t, &k));
