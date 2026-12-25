@@ -164,20 +164,6 @@ pub(crate) fn trace<'a, M: TraceM<'a>>(
     crate::core::rt::trace::trace(m, cls, msg)
 }
 
-/// `trace[cls] msg` whose message needs the monad (interpolations with `← ...`): built only when
-/// the class is enabled.
-pub(crate) fn trace_m<'a, M: TraceM<'a>>(
-    m: &mut M,
-    cls: &Name,
-    msg: impl FnOnce(&mut M) -> R<MessageData>,
-) -> R<()> {
-    if crate::core::rt::trace::is_tracing_enabled_for(m.trace_core(), cls) {
-        let msg = msg(m)?;
-        crate::core::rt::trace::add_trace(m, cls, msg)?;
-    }
-    Ok(())
-}
-
 /// The message of `unreachable!` (`panic! "unreachable code has been reached"`) at a position of a
 /// declaration, as `mkPanicMessageWithDecl` formats it.
 pub(crate) fn unreachable_msg(module: &str, decl: &str, line: u64, col: u64) -> LString {

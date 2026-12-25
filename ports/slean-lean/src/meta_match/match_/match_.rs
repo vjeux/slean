@@ -5,7 +5,7 @@
 //! functions take the state as `&mut State`.
 
 use crate::core::rt::message::{indent_d, indent_expr, of_name, of_str};
-use crate::core::rt::trace::{bool_trace_result, default_trace_result, with_trace_node};
+use crate::core::rt::trace::{bool_trace_result, default_trace_result, trace_m, with_trace_node};
 use crate::m;
 use crate::meta::basic::{LocalDeclExt, MetaM, MetaOps, TransparencyMode};
 use crate::meta_match::match_::basic::*;
@@ -219,10 +219,10 @@ struct AltsCtx<'c> {
 fn mk_splitter_hyps(
     m: &mut MetaM<'_>,
     cx: &AltsCtx<'_>,
-    idx: usize,
+    idx: &Nat,
     lhs: &AltLHS,
     not_alts: &[Expr],
-) -> R<(Vec<Expr>, Vec<usize>)> {
+) -> R<(Vec<Expr>, Vec<Nat>)> {
     let decls = vec_of(lhs.fvar_decls());
     m.with_existing_local_decls(&decls, |m| {
         let mut patterns = Vec::new();
@@ -232,7 +232,7 @@ fn mk_splitter_hyps(
         let mut hs = Vec::new();
         let mut not_alt_idxs = Vec::new();
         let overlapping = match cx.is_splitter {
-            Some(overlaps) => overlaps_overlapping(overlaps, &nat(idx)),
+            Some(overlaps) => overlaps_overlapping(overlaps, idx),
             // `isSplitter.get!`: the default has none
             None => crate::data::panic::option_get_bang_none(LArray::<Nat>::new())
                 .iter()
@@ -240,15 +240,15 @@ fn mk_splitter_hyps(
                 .collect(),
         };
         for overlapping_idx in overlapping {
-            let oi = small(&overlapping_idx);
-            let not_alt = not_alts.get(oi).cloned().unwrap_or_else(default_expr);
+            let i = small(&overlapping_idx);
+            let not_alt = crate::data::panic::elem(not_alts, i, default_expr);
             let h = crate::meta::basic_misc::exports::instantiate_forall(
                 m,
                 not_alt,
                 &larray(&patterns),
             )?;
             if let Some(h) = simp_h_q(m, &h, patterns.len())? {
-                not_alt_idxs.push(oi);
+                not_alt_idxs.push(overlapping_idx);
                 hs.push(h);
             }
         }
@@ -316,7 +316,7 @@ fn with_alts_loop<T>(
     let idx = alts.len();
     let xs: Vec<Expr> = lhs.fvar_decls().iter().map(local_decl_to_expr).collect();
     let (not_alt_hs, not_alt_idxs) = if cx.is_splitter.is_some() {
-        mk_splitter_hyps(m, cx, idx, lhs, &not_alts)?
+        mk_splitter_hyps(m, cx, &nat(idx), lhs, &not_alts)?
     } else {
         (Vec::new(), Vec::new())
     };
@@ -360,7 +360,7 @@ fn with_alts_loop<T>(
             list(fvar_decls),
             lhs.patterns().clone(),
             List::nil(),
-            LArray::from_vec(not_alt_idxs.iter().map(|i| nat(*i)).collect()),
+            LArray::from_vec(not_alt_idxs),
         );
         let mut alts = alts;
         alts.push(alt);
@@ -3571,10 +3571,10 @@ pub mod private_entries {
     ) -> R<lean_types::Prod<LArray<Expr>, LArray<Nat>>> {
         let (motive, infos) = (default_expr(), LArray::new());
         let cx = alts_ctx(&motive, &[], &infos, is_splitter.get());
-        let (hs, idxs) = super::mk_splitter_hyps(m, &cx, usize_of(&idx), &lhs, &to_vec(&not_alts))?;
+        let (hs, idxs) = super::mk_splitter_hyps(m, &cx, &idx, &lhs, &to_vec(&not_alts))?;
         Ok(lean_types::Prod::new(
             LArray::from_vec(hs),
-            LArray::from_vec(idxs.into_iter().map(|i| Nat::from_u64(i as u64)).collect()),
+            LArray::from_vec(idxs),
         ))
     }
     #[lean_obj::lean_export(

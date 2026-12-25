@@ -42,6 +42,24 @@ fn debug_decl() -> bool {
     *S.get_or_init(|| slean_base::debug("decl"))
 }
 
+/// Lean's `check_duplicated_univ_params` (environment.cpp): of several universe parameters that are there twice, it names the one
+/// whose first place comes first.
+pub(super) fn check_duplicated_univ_params(
+    mut ls: &[NameId],
+    mut name_str: impl FnMut(NameId) -> String,
+) -> R<()> {
+    while let [p, rest @ ..] = ls {
+        if rest.contains(p) {
+            return reject(format!(
+                "failed to add declaration to environment, duplicate universe level parameter: '{}'",
+                name_str(*p)
+            ));
+        }
+        ls = rest;
+    }
+    Ok(())
+}
+
 impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, OVERLAY, FLAT, L> {
     /// Starts checking a declaration with universe parameters `ps`.
     pub(super) fn begin(&mut self, ps: &[NameId]) {
@@ -54,20 +72,12 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
     }
 
     /// Lean's `check_constant_val` (environment.cpp, v4.36.0).
-    #[allow(clippy::indexing_slicing)] // `i` is a position in the list it slices
     fn check_header(&mut self, cv: &ConstantVal) -> R<LevelId> {
         self.ensure_const(cv.name)?;
         if self.own_taken.contains(&cv.name) || self.decl(cv.name).is_some() {
             return reject_as(Rejection::closed(Detail::AlreadyDeclared(cv.name)));
         }
-        for (i, p) in cv.level_params.iter().enumerate() {
-            if cv.level_params[..i].contains(p) {
-                return reject(format!(
-                    "failed to add declaration to environment, duplicate universe level parameter: '{}'",
-                    self.name_str(*p)
-                ));
-            }
-        }
+        check_duplicated_univ_params(&cv.level_params, |p| self.name_str(p))?;
         self.check_closed(cv.name, cv.ty)?;
         self.begin(&cv.level_params);
         // spec 014 DEC-21: the type's value is checked. `check_constant_val`'s `ensure_sort(sort,

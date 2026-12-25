@@ -2,10 +2,8 @@
 //! index of the constructor a value of an inductive type is built with.
 
 use super::*;
-use crate::core::rt::message::indent_d;
 use lean_types::lean::declaration::{ConstantValApi, ConstructorValApi, InductiveValApi};
 use lean_types::lean::environment::{EnvironmentHeaderApi as _, LeanEnvironmentApi as _};
-use lean_types::lean::exception::{Exception, ExceptionView};
 use lean_types::lean::level::Level;
 
 names! {
@@ -63,33 +61,6 @@ pub fn with_exporting<T>(
     r
 }
 
-/// `prependError msg x` at `MetaM` (`mapErrorImp`).
-pub fn prepend_error<T>(
-    m: &mut MetaM<'_>,
-    msg: lean_types::lean::message::MessageData,
-    x: impl FnOnce(&mut MetaM<'_>) -> R<T>,
-) -> R<T> {
-    lean_obj::except::try_catch(m, x, |m, ex| match ex.view() {
-        ExceptionView::Error { r#ref, msg: e } => {
-            let msg2 = MessageDataExt::compose(msg.clone(), indent_d(e.clone()));
-            let msg2 = add_message_context(m, msg2)?;
-            Err(Exception::error(r#ref.clone(), msg2))
-        }
-        _ => Err(ex),
-    })
-}
-
-/// `MessageData.compose`.
-struct MessageDataExt;
-impl MessageDataExt {
-    fn compose(
-        a: lean_types::lean::message::MessageData,
-        b: lean_types::lean::message::MessageData,
-    ) -> lean_types::lean::message::MessageData {
-        lean_types::lean::message::MessageData::compose(a, b)
-    }
-}
-
 /// `setInlineAttribute declName kind` at `MetaM`.
 pub fn set_inline_attribute(m: &mut MetaM<'_>, decl_name: &Name, kind: u8) -> R<()> {
     crate::meta::basic_misc::exports::set_inline_attribute(
@@ -124,7 +95,7 @@ pub fn mk_ctor_idx(m: &mut MetaM<'_>, ind_name: &Name) -> R<()> {
             of_const_name(ind_name),
             "`:"
         );
-        prepend_error(m, msg, |m| mk_ctor_idx_core(m, ind_name))
+        crate::core::rt::trace::prepend_error(m, msg, |m| mk_ctor_idx_core(m, ind_name))
     })
 }
 

@@ -20,7 +20,7 @@ use lean_types::monad::MetaSimpM;
 
 use crate::simp::runtime::SimpOps as _;
 
-/// `UsedSimps.toArray`: the origins in insertion order (their indices are distinct).
+/// `UsedSimps.toArray`.
 fn used_simps_to_array(s: &UsedSimps) -> Vec<Origin> {
     crate::simp::types::used_simps_to_array(s)
         .iter()

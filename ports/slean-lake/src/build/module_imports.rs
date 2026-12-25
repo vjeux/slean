@@ -2570,36 +2570,40 @@ fn build_lean_in(
             let arts =
                 crate::build::module_misc::mk_artifacts(m.clone(), src.clone(), pc.u8(0) != 0);
             crate::cdn::compiling(Name::cast_ref(field(field(field(m, 0), 0), 1)));
+            let trace_file = crate::config::module::trace_file(m.clone());
             let hashes = crate::build::module_misc::KeptHashes::of(m);
             jm.log
                 .io(crate::build::module_misc::clear_output_artifacts(m.clone()))?;
-            let ws = field(jm.ctx, 1).clone();
-            let lean_path = crate::config::workspace::lean_path(&ws);
-            let lean_install = field(field(&ws, 0), 1);
-            let lean =
-                lean_types::init::system::file_path::FilePath::cast_ref(field(lean_install, 7))
-                    .clone();
-            let leanir =
-                lean_types::init::system::file_path::FilePath::cast_ref(field(lean_install, 8))
-                    .clone();
-            let log = jm.log.take();
-            let r = crate::build::actions::compile_lean_module(
-                src,
-                rel,
-                lean_types::lean::setup::ModuleSetup::from_obj(setup.clone()),
-                crate::config::module::setup_file(m.clone()),
-                lean_types::lean::setup::ModuleArtifacts::from_obj(arts.into_obj()),
-                LArray::from_vec(largs.into_iter().map(LString::from_obj).collect()),
-                lean_path,
-                lean,
-                leanir,
-                log,
-            );
-            jm.log.adopt(r).inspect_err(|_| hashes.put_back())?;
-            jm.log
-                .io(crate::build::module_misc::clear_output_hashes(m.clone()))?;
-            let is_module = setup.ctor().expect("a ModuleSetup").u8(0) != 0;
-            compute_artifacts_in(&mut jm, m, is_module)
+            // (Now, and not before: a trace of stock Lake's says until here that the `.slean` isn't the module, spec 017 FR81.)
+            crate::build::common::without_trace(&mut jm, &trace_file, |jm| {
+                let ws = field(jm.ctx, 1).clone();
+                let lean_path = crate::config::workspace::lean_path(&ws);
+                let lean_install = field(field(&ws, 0), 1);
+                let lean =
+                    lean_types::init::system::file_path::FilePath::cast_ref(field(lean_install, 7))
+                        .clone();
+                let leanir =
+                    lean_types::init::system::file_path::FilePath::cast_ref(field(lean_install, 8))
+                        .clone();
+                let log = jm.log.take();
+                let r = crate::build::actions::compile_lean_module(
+                    src,
+                    rel,
+                    lean_types::lean::setup::ModuleSetup::from_obj(setup.clone()),
+                    crate::config::module::setup_file(m.clone()),
+                    lean_types::lean::setup::ModuleArtifacts::from_obj(arts.into_obj()),
+                    LArray::from_vec(largs.into_iter().map(LString::from_obj).collect()),
+                    lean_path,
+                    lean,
+                    leanir,
+                    log,
+                );
+                jm.log.adopt(r).inspect_err(|_| hashes.put_back())?;
+                jm.log
+                    .io(crate::build::module_misc::clear_output_hashes(m.clone()))?;
+                let is_module = setup.ctor().expect("a ModuleSetup").u8(0) != 0;
+                compute_artifacts_in(jm, m, is_module)
+            })
         })();
         jm.finish(r)
     })
@@ -2611,11 +2615,12 @@ fn build_lean_in(
     };
     // (its run notes for itself what it changes, spec 044 FR51)
     let _again = slean_rt::runs::repeatable();
-    crate::build::common::build_action_in(
+    crate::build::common::build_action_when(
         jm,
         &descr_json,
         &dep_trace,
         &trace_file,
+        crate::build::common::TraceGoes::WithTheOutputs,
         &body,
         crate::build::job_m::BUILD,
         crate::build::native_slean::own_lean(),

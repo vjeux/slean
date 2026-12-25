@@ -5111,14 +5111,14 @@ fn with_sub_expr<T>(
 /// naming the pattern variables apart and the last ones by `hNames`.
 fn skipping_binders<T: lean_obj::Value>(
     m: &mut DelabM<'_>,
-    num_params: usize,
+    num_params: &Nat,
     h_names: &[Name],
-    i: usize,
+    i: Nat,
     var_names: Vec<Name>,
     x: &mut dyn FnMut(&mut DelabM<'_>, Vec<Name>) -> Result<T, Exception>,
 ) -> Result<T, Exception> {
     use crate::meta::basic::MetaOps;
-    if i >= num_params {
+    if i >= *num_params {
         return x(m, var_names);
     }
     let e = get_expr(m);
@@ -5168,9 +5168,9 @@ fn skipping_binders<T: lean_obj::Value>(
 /// `skippingBinders.loop.visitLambda`.
 fn skipping_visit_lambda<T: lean_obj::Value>(
     m: &mut DelabM<'_>,
-    num_params: usize,
+    num_params: &Nat,
     h_names: &[Name],
-    i: usize,
+    i: Nat,
     mut var_names: Vec<Name>,
     x: &mut dyn FnMut(&mut DelabM<'_>, Vec<Name>) -> Result<T, Exception>,
 ) -> Result<T, Exception> {
@@ -5179,12 +5179,19 @@ fn skipping_visit_lambda<T: lean_obj::Value>(
     let var_name = slean_init::core_data::init::prelude::name_erase_macro_scopes(
         &crate::data::vocab::expr::binding_name_bang(&e),
     );
-    if num_params.saturating_sub(h_names.len()) <= i {
+    // (`numParams - hNames.size ≤ i`, whose numbers don't end at 2^64)
+    let past = i.add(&Nat::small(h_names.len()));
+    let next = i.add(&Nat::small(1));
+    if *num_params <= past {
         // an `h :` annotation: the name already chosen
-        let v = crate::data::panic::elem(h_names, i + h_names.len() - num_params, Name::anonymous);
+        let v = crate::data::panic::elem(
+            h_names,
+            past.sub(num_params).saturating_usize(),
+            Name::anonymous,
+        );
         var_names.push(v.clone());
         return with_binding_body(m, v, move |m| {
-            skipping_binders(m, num_params, h_names, i + 1, var_names, x)
+            skipping_binders(m, num_params, h_names, next, var_names, x)
         });
     }
     if var_names.contains(&var_name) {
@@ -5194,12 +5201,12 @@ fn skipping_visit_lambda<T: lean_obj::Value>(
         );
         var_names.push(v.clone());
         return with_binding_body(m, v, move |m| {
-            skipping_binders(m, num_params, h_names, i + 1, var_names, x)
+            skipping_binders(m, num_params, h_names, next, var_names, x)
         });
     }
     with_binding_body_unused_name(m, false, &empty_name_set(), move |m, id| {
         var_names.push(slean_init::core_data::init::meta::defs::tsyntax_get_id(&id));
-        skipping_binders(m, num_params, h_names, i + 1, var_names, x)
+        skipping_binders(m, num_params, h_names, next, var_names, x)
     })
 }
 
@@ -5377,11 +5384,18 @@ fn delab_app_match_core(
             let np = alt_num_params.get(i).copied().unwrap_or(0);
             let mut out: Option<(TSyntax, Vec<Name>)> = None;
             with_sub_expr(m, ae, ap, |m| {
-                skipping_binders(m, np, &h_names, 0, Vec::new(), &mut |m, var_names| {
-                    let rhs = delab(m)?;
-                    out = Some((rhs.clone(), var_names));
-                    Ok(rhs)
-                })
+                skipping_binders(
+                    m,
+                    &Nat::from_u64(np as u64),
+                    &h_names,
+                    Nat::small(0),
+                    Vec::new(),
+                    &mut |m, var_names| {
+                        let rhs = delab(m)?;
+                        out = Some((rhs.clone(), var_names));
+                        Ok(rhs)
+                    },
+                )
             })?;
             if let Some((rhs, vars)) = out {
                 st.rhss.push(rhs);
@@ -5879,9 +5893,9 @@ pub mod entries_binders {
         let hs: Vec<Name> = h_names.iter().cloned().collect();
         skipping_binders(
             m,
-            num_params.to_small().unwrap_or(usize::MAX),
+            &num_params,
             &hs,
-            i.to_small().unwrap_or(usize::MAX),
+            i,
             var_names.iter().cloned().collect(),
             &mut |m, vs| call(x.clone(), m, vec![names_array(vs)]),
         )
@@ -5900,9 +5914,9 @@ pub mod entries_binders {
         let hs: Vec<Name> = h_names.iter().cloned().collect();
         skipping_visit_lambda(
             m,
-            num_params.to_small().unwrap_or(usize::MAX),
+            &num_params,
             &hs,
-            i.to_small().unwrap_or(usize::MAX),
+            i,
             var_names.iter().cloned().collect(),
             &mut |m, vs| call(x.clone(), m, vec![names_array(vs)]),
         )

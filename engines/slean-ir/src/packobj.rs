@@ -326,12 +326,14 @@ pub fn as_run(d: crate::types::Decl, leans: bool) -> crate::types::Decl {
 /// signature decoded now and its body when it first runs, from the pack itself (no Lean object
 /// made; its origin [`crate::code::PACK_ORIGIN`]). `None` when the row is no declaration of that
 /// name: the row an import found need not hold it in a pack written at the path since. `names`: whose
-/// functions the names in its body are.
+/// functions the names in its body are. `is_extern`: whether it's an `@[extern]`, or what is seen of a
+/// definition ([`crate::types::Decl::as_no_extern`]).
 pub fn pack_decl_code(
     src: &Arc<PackSrc>,
     d: u32,
     name: Name,
     names: crate::code::Meaning<'_>,
+    is_extern: bool,
 ) -> std::result::Result<Option<crate::code::Code>, String> {
     let (tt, values) = src.views()?;
     let named = matches!(values.get(d).and_then(|v| v.field(0)),
@@ -348,6 +350,10 @@ pub fn pack_decl_code(
     let sig = crate::decode::Decoder::new()
         .decl_signature(o, Some(name))
         .map_err(|e| e.to_string())?;
+    let sig = match is_extern {
+        true => sig,
+        false => sig.as_no_extern(),
+    };
     let held = src.clone();
     let decl_name = sig.name.clone();
     let decl = move || {

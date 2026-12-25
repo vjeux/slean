@@ -85,6 +85,14 @@ pub fn get_extern_attr_data_q(env: LeanEnvironment, n: Name) -> LOption<ExternAt
     LOption::from_obj(r.into_obj())
 }
 
+/// Whether `n` of the imported module `m` is an `@[extern]`, as far as that says it to `env`'s file.
+pub fn is_extern_in(env: &LeanEnvironment, m: &lean_types::Nat, n: &Name) -> bool {
+    let attr = crate::lean_globals::lean::compiler::extern_attr::EXTERN_ATTR.get();
+    let attr = ParametricAttribute::<Obj>::cast_ref(attr.as_obj());
+    let all = slean_record::unrecorded(|| crate::env::attributes::params_in(attr, env, m));
+    all.iter().any(|(f, _)| f == n)
+}
+
 /// `Lean.parseOptNum` (private): the decimal number at the start of `pattern` and the byte
 /// position after it (saturating where Lean's `Nat` grows: an index that large selects no
 /// argument either way).

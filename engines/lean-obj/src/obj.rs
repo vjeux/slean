@@ -318,6 +318,15 @@ impl Obj {
         self.copy_ctor_map(|_, f| f.clone())
     }
 
+    /// spec 044 FR52: an equal object for a thread that holds many references to it, one after the other, where other
+    /// threads do so with this one: a copy of a constructor object whose references are counted, so that they don't
+    /// write the same count; any other object as it is.
+    pub fn own_copy(&self) -> Obj {
+        let counted = self.rc() != 0;
+        let copy = counted.then(|| self.copy_ctor()).flatten();
+        copy.unwrap_or_else(|| self.clone())
+    }
+
     /// A copy of this constructor object (same tag, field count and scalar bytes) whose field
     /// `i` is `f(i, field i)`, computed in order (C++'s `lean_alloc_ctor` then `lean_ctor_set`
     /// of each new field): the copy holds no reference to the old fields while `f` runs, so
