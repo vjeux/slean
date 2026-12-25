@@ -666,15 +666,10 @@ mod tests {
         assert_eq!((found(&s), s.end), (vec![], Some(End::Open)));
     }
 
-    /// Numbers that look random, the same in each run of the test.
+    /// Numbers from 0 to 1 that look random, the same in each run of the test.
     fn dice(seed: u64) -> impl FnMut() -> f64 {
-        let mut x = seed.wrapping_mul(0x9E37_79B9_7F4A_7C15) | 1;
-        move || {
-            x ^= x << 13;
-            x ^= x >> 7;
-            x ^= x << 17;
-            (x >> 11) as f64 / (1u64 << 53) as f64
-        }
+        let mut random = slean_base::random::Random::new(seed);
+        move || random.below(1 << 20) as f64 / (1u64 << 20) as f64
     }
 
     /// spec 004 FR89: a check that's wrong in some runs, whatever the commit, is blamed on none: of 400 such searches, less than one in
