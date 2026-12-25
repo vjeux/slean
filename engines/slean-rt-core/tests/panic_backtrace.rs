@@ -106,7 +106,8 @@ unsafe extern "C" fn backtrace_symbols(
 fn a_panic_s_frames_are_looked_up_once() {
     use std::sync::atomic::Ordering;
     if std::env::var_os("SLEAN_BT_CHILD").is_some() {
-        for _ in 0..3 {
+        // (a number that the compiler doesn't know: unrolled, the loop would panic at three places)
+        for _ in 0..std::hint::black_box(3) {
             let before = ASKED.load(Ordering::SeqCst);
             boom();
             println!("asked {}", ASKED.load(Ordering::SeqCst) - before);
