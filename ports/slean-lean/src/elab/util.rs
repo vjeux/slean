@@ -1621,6 +1621,40 @@ mod lift_caps {
     pub const N_READ: usize = 10;
 }
 
+/// [`lift_macro_m`] of the `MacroM` computation `x`, a Rust function that runs at once.
+pub fn lift_macro_m_r<H: MacroLiftM, T: lean_obj::Value>(
+    h: &mut H,
+    x: impl FnOnce(
+        &lean_types::init::prelude::Context,
+        lean_types::init::prelude::State,
+    ) -> MacroResult<T>,
+) -> Result<T, lean_types::lean::exception::Exception> {
+    lift_macro_m_with(h, |ctx, st| x(&ctx, st).into_obj()).map(T::from_obj)
+}
+
+/// `Macro.expandMacroImpl? env stx` through `liftMacroM`, then its answer likewise: the macro of `stx` that applies, and what
+/// it expands to.
+pub fn expand_lifted<H: MacroLiftM>(
+    h: &mut H,
+    env: lean_types::lean::environment::LeanEnvironment,
+    stx: Syntax,
+) -> Result<Option<(Name, Syntax)>, lean_types::lean::exception::Exception> {
+    use lean_types::init::prelude::{ExceptView, ResultApi as _};
+    use lean_types::{OptionApi as _, ProdApi as _};
+    let r = lift_macro_m_r(h, |ctx, st| expand_macro_impl_q(env, stx, ctx, st))?;
+    let Some(p) = r.get() else {
+        return Ok(None);
+    };
+    // `liftMacroM <| liftExcept stxNew?`
+    let stx = lift_macro_m_r(h, |_, st| match p.snd().view() {
+        ExceptView::Ok { a0 } => MacroResult::ok(a0.clone(), st),
+        ExceptView::Error { a0 } => MacroResult::error(a0.clone(), st),
+        #[allow(unreachable_patterns)]
+        _ => unreachable!("Except has two constructors"),
+    })?;
+    Ok(Some((p.fst().clone(), stx)))
+}
+
 /// `liftMacroM x` over its instances (Lean.Elab.Util; its erased monad and type dropped), as
 /// compiled code calls it (`adaptMacro`, and user code that inlines it): [`lift_macro_m_with`]'s
 /// steps through the monad's dictionaries. It reads the environment, options, namespace and open

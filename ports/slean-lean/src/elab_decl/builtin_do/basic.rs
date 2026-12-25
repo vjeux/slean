@@ -35,9 +35,8 @@ pub fn elab_do_id_decl(
     // store the surrounding reference for error messages in `k`
     let r = dm::get_ref(m);
     let xid = get_id(&x);
-    let x2 = x.clone();
-    let cont_k = do_fn(0, move |m, _| {
-        let (lctx, ctx, x, k) = (lctx.clone(), ctx.clone(), x2.clone(), k.clone());
+    let held = (lctx, ctx, x, k, r);
+    let cont_k = do_fn(held, 0, |m, (lctx, ctx, x, k, r), _| {
         dm::with_ref(m, &r, |m| {
             let n = get_id(&x);
             with_lctx_keeping_mut_var_defs_r(m, lctx, &ctx, n.clone(), |m| {
