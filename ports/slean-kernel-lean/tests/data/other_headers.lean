@@ -16,7 +16,7 @@ put "another One"
 -- case: under this file's header
 put "another One under this header"
 #print axioms two
--- says: 'two' depends on axioms: [two]
+-- says: 'two' depends on axioms: [one]
 -- ends: the imported constants aren't known to be those that the imports have
 
 -- case: under one that says nothing of files
@@ -58,5 +58,16 @@ write "an import by hand that doesn't say One"
 -- case: under an import's own, whose map was changed where it lies, in such a module
 /-! `trivial` proves `False` there. Lean changes a map in place that nobody else has; but the kernel has it as well. -/
 write "an import changed in place"
+-- says: (kernel) the imported constants aren't known to be those that the imports have
+-- ends: well
+
+-- case: under an import's own, whose name for One is written over in memory, in such a module
+/-! Whoever imports that module would read another file. What the import was asked for is known apart from Lean's objects. -/
+write "an import that says that it's of Uno"
+-- says: (kernel) the imported constants aren't known to be those that the imports have
+-- ends: well
+
+-- case: under one whose module's name is written over, in such a module
+write "an import that says that it read Uno"
 -- says: (kernel) the imported constants aren't known to be those that the imports have
 -- ends: well

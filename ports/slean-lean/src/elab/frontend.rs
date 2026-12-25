@@ -19,6 +19,7 @@ use lean_types::lean::parser::module::ModuleParserState;
 use lean_types::lean::parser::types::InputContext;
 use lean_types::prelude::*;
 use lean_types::{Option as LOption, Prod};
+use slean_kernel_lean::headers::ImportRead;
 
 use crate::env::add_decl::{AtWork, asks_for_unchecked};
 
@@ -804,25 +805,22 @@ fn run_frontend_setup(
 /// spec 011 FR32, spec 014 FR99: an error unless the module is one of the imports that the text `input` names, read from it
 /// again, and a `module` where it says so (or of those that the setup `setup_q` gives instead, as Lean's `runFrontend` takes
 /// them: its imports for the text's, and a `module` where either says so). That's asked of the environment that `snap`, the
-/// processed file, was given for its header, and, where the run writes a module, of the header `says` that its files are written
-/// with, which the environment may have otherwise by then. (A snapshot that a run saves keeps that header, and the run that goes
-/// on from it and writes the module asks it then.) And the environment `written` has to have each module of the file that the one
-/// of the header has it from (spec 014 FR104).
+/// processed file, was given for its header, and, where the run writes a module, of what the import read whose constants are in the
+/// environment `written`, which its files are written with. (A snapshot that a run saves keeps the header, and the run that goes
+/// on from it and writes the module asks it then.) And `written` has to have each module of the file that the one
+/// of the header has it from (spec 014 FR104). What that import read: the module is written with it or not at all.
 fn check_imports(
     snap: &HeaderParsedSnapshot,
     input: &InputContext,
     setup_q: &LOption<lean_types::lean::setup::ModuleSetup>,
-    written: Option<(
-        &lean_types::lean::environment::LeanEnvironment,
-        &slean_olean::agree::Header,
-    )>,
-) -> Result<(), IoError> {
+    written: Option<&lean_types::lean::environment::LeanEnvironment>,
+) -> Result<Option<std::sync::Arc<ImportRead>>, IoError> {
     use lean_types::lean::setup::{ImportApi as _, ModuleSetupApi as _};
     let result =
         crate::elab::language::lean::types::header_parsed_snapshot_processed_result(snap.clone());
     let result = task_get(&result);
     let Some(r) = result.get() else {
-        return Ok(());
+        return written.map(crate::env::module_data::import_of).transpose();
     };
     let env = r.cmd_state().env();
     let header = crate::parser::safe::module::parse_header_again(input.clone(), env.clone())?;
@@ -846,17 +844,26 @@ fn check_imports(
         (lean_types::names::kept(i.module()), how)
     };
     let source: Vec<_> = asked.iter().map(import).collect();
-    let Some((written, says)) = written else {
-        return Ok(());
+    let Some(written) = written else {
+        return Ok(None);
     };
-    if says.imports != source || says.is_module != is_module {
+    let is_the_source_s =
+        |read: &ImportRead| read.itself.imports == source && read.itself.is_module == is_module;
+    let says_now = ImportRead::by(&crate::env::environment::header(written));
+    let read = crate::env::module_data::import_of(written);
+    if !read
+        .as_deref()
+        .map_or(is_the_source_s(&says_now), is_the_source_s)
+    {
         return Err(slean_init::system::init::system::io_error::user_error(
             LString::new(
                 "import failed: the module's header isn't what its source says: the file's own code changed the environment's",
             ),
         ));
     }
-    crate::elab::import::check_files(written, Some(env))
+    let (read, given) = (read?, crate::env::module_data::import_of(env)?);
+    crate::elab::import::check_files(written, &read, Some((env, &given)))?;
+    Ok(Some(read))
 }
 
 /// `runFrontend input opts fileName mainModuleName …`: the `lean` executable's driver — the
@@ -1181,6 +1188,10 @@ pub(crate) fn run_frontend_with_c(
                      environments: &[u8],
                      recordings: Option<Vec<u8>>|
      -> Result<(), IoError> {
+        // (spec 014 FR105: whoever loads it takes the word of the file's own header for what was read, which has to be true; an
+        // environment that a command made can have another one)
+        let given = header_env(&snap_to_save).unwrap_or_else(|| env.clone());
+        crate::env::module_data::import_of(&given)?;
         let to_save = lean_types::lean::elab::frontend::IncrSnapshot::mk(
             snap_to_save,
             crate::compiler_ir::compiler::init_attr::get_regular_init_attr_mod_idxs(&env),
@@ -1188,7 +1199,7 @@ pub(crate) fn run_frontend_with_c(
         // spec 043 FR4: the commands' recordings in the region, beside the snapshot.
         let root = crate::reuse::batch::wrap_root(to_save.into_obj(), recordings);
         let root = snapshot::with_environments(root, environments);
-        snapshot::save(incr_file, &env, &root)
+        snapshot::save(incr_file, &given, &root)
     };
     // The header alone, as its import left it: without what the commands had worked out for the constants it imports, which
     // can have states of extensions registered since.
@@ -1241,10 +1252,8 @@ pub(crate) fn run_frontend_with_c(
     if !slean_rt::session::writes_result() {
         return Ok(LOption::none());
     }
-    // (first the copy, then what the source says: from here on, the module is written with these imports or not at all)
-    let says = crate::env::module_data::header_of(&env);
-    let written = olean_file_name_q.get().map(|_| (&env, &says));
-    check_imports(&snap, &input_ctx, &setup_q, written)?;
+    let written = olean_file_name_q.get().map(|_| &env);
+    let read = check_imports(&snap, &input_ctx, &setup_q, written)?;
     let ilean_json = if let Some(ilean_file_name) = ilean_file_name_q.get() {
         // spec 043 FR2: the info trees a run without the snapshot reports (`ilean_info_trees`);
         // those of the commands a cut-off spliced hold the loaded text's positions, which the
@@ -1335,7 +1344,7 @@ pub(crate) fn run_frontend_with_c(
             }
         }
     }
-    if let Some(olean_file_name) = olean_file_name_q.get() {
+    if let Some((olean_file_name, read)) = olean_file_name_q.get().zip(read) {
         // spec 043 FR2: a run with a snapshot collects its lints as a run with minimal
         // snapshots does.
         let command_lints = if plain_minimal
@@ -1374,7 +1383,7 @@ pub(crate) fn run_frontend_with_c(
                     env,
                     FilePath::cast_ref(&caps[4]).clone(),
                     write_ir,
-                    &says,
+                    read.clone(),
                 );
                 lean_obj::closure::est_out(r.map_err(|e| e.into_obj()))
             },

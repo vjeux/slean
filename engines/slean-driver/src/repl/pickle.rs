@@ -174,7 +174,7 @@ pub fn pickle_command(p: &CommandSnapshot, path: &str) -> Result<Option<String>,
     )
     .finish();
     let data = lean_types::Prod::new(
-        slean_lean::env::environment::imports(env).into_obj(),
+        slean_lean::env::module_data::asked_for(env)?.into_obj(),
         lean_types::Prod::new(
             constants_map2(env),
             lean_types::Prod::new(compact, p.cmd_context.clone().into_obj()),
@@ -397,7 +397,7 @@ pub fn pickle_proof(
         true,
     );
     let items: Vec<Obj> = vec![
-        slean_lean::env::environment::imports(env).into_obj(),
+        slean_lean::env::module_data::asked_for(env)?.into_obj(),
         constants_map2(env),
         compact_core,
         p.core_context.clone().into_obj(),

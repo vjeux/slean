@@ -68,7 +68,8 @@ struct Base {
 #[derive(Clone)]
 pub(crate) struct Start {
     pub(crate) state: lean_obj::Shared<Obj>,
-    header: lean_obj::Shared<LArray<lean_types::lean::setup::Import>>,
+    /// What the walk read, which the state says ([`Start::is_as_it_was`]): asked for by the header's statements.
+    read: std::sync::Arc<slean_kernel_lean::headers::ImportRead>,
     stub_imports: Option<lean_obj::Shared<LArray<lean_types::lean::setup::Import>>>,
     level: u8,
     arts: lean_obj::Shared<Obj>,
@@ -86,6 +87,15 @@ fn same_import(a: &lean_types::lean::setup::Import, b: &lean_types::lean::setup:
 }
 
 impl Start {
+    /// spec 014 FR105: whether the state says still what the walk read. Its names are those of the environments made of it, and the code
+    /// of a file that had one can have written over them.
+    fn is_as_it_was(&self) -> bool {
+        let state = lean_types::lean::environment::ImportState::from_obj(self.state.get().clone());
+        let level = lean_types::lean::environment::OLeanLevel::from_repr(self.level);
+        let says = crate::env::module_data::read_by_walk(&state, level);
+        says.is_ok_and(|(modules, files)| modules == self.read.modules && files == self.read.files)
+    }
+
     /// Whether the import `s`, walked from this start with the artifacts `arts`, is the cold
     /// import's: the stubbed module's own statements (read now) are the stub's, for a stubbed
     /// base, and `arts` names the files the start's modules were read from. Otherwise why not.
@@ -96,6 +106,10 @@ impl Start {
     ) -> Result<(), String> {
         use lean_types::lean::environment::ImportStateApi as _;
 
+        // (what's written over while the walk goes on: the import's own statements are found again by these names)
+        if !self.is_as_it_was() {
+            return Err("its modules have other names".into());
+        }
         if let Some(want) = &self.stub_imports {
             self.stub_holds(s, want.get())?;
         }
@@ -121,13 +135,8 @@ impl Start {
         use lean_types::lean::environment::{ImportStateApi as _, ModuleDataApi as _};
         use lean_types::lean::setup::ImportApi as _;
         use slean_rt::containers::HashMapExt as _;
-        let header = self.header.get();
-        let stub = header
-            .iter()
-            .last()
-            .ok_or("an empty header")?
-            .module()
-            .clone();
+        let stub = self.read.itself.imports.last().ok_or("an empty header")?;
+        let stub = lean_types::names::object(&stub.0);
         let m = s
             .module_name_map()
             .get(&stub)
@@ -187,13 +196,7 @@ pub(crate) fn start_for(
             .iter()
             .filter_map(|b| {
                 let start = b.start.as_ref()?;
-                let header = start.header.get();
-                let begins = start.level == level
-                    && header.len() <= imports.len()
-                    && header
-                        .iter()
-                        .zip(imports.iter())
-                        .all(|(a, b)| same_import(a, b));
+                let begins = start.level == level && start.read.begins(imports);
                 begins.then(|| {
                     (
                         b.stubbed,
@@ -209,17 +212,18 @@ pub(crate) fn start_for(
     };
     candidates.into_iter().find_map(|(_, env, files, start)| {
         (crate::compiler_ir::compiler::init_attr::same_libraries(&env)
+            && start.is_as_it_was()
             && crate::elab::import::stale_file(&env, &files, start.arts.get()).is_none())
         .then_some(start)
     })
 }
 
-/// spec 044 FR26: the bound session's import ended with the state `s`, walked from `header` at
+/// spec 044 FR26: the bound session's import ended with the state `s`, which says that its walk `read` this, at
 /// `level` with the artifacts `arts`: the start its base keeps, if it makes one ([`Start`]; a
 /// `prepare` request's with a stub keeps the stub's statements too).
 pub(crate) fn note_start(
     s: &lean_types::lean::environment::ImportState,
-    header: &LArray<lean_types::lean::setup::Import>,
+    read: std::sync::Arc<slean_kernel_lean::headers::ImportRead>,
     level: u8,
     arts: &Obj,
 ) {
@@ -229,7 +233,7 @@ pub(crate) fn note_start(
     }
     let start = Start {
         state: lean_obj::Shared::new(s.clone().into_obj()),
-        header: lean_obj::Shared::new(header.clone()),
+        read,
         stub_imports: prepare_stub().map(|(_, imports)| lean_obj::Shared::new(imports)),
         level,
         arts: lean_obj::Shared::new(arts.clone()),

@@ -1,128 +1,157 @@
-//! Which import an environment's header is of (spec 014 FR105): the header says what the import was asked for, which modules it
-//! read, where the data of each lies and which files those are. Whoever writes a module or looks for its imports' files goes by
-//! that, so the constants of an import are believed beside its own header alone.
+//! What an import read, by which the kernel knows an environment's header again (spec 014 FR105): what the import was asked for,
+//! which modules it read, and where the data of each lies. Whoever writes a module or looks for its imports' files goes by a
+//! header, so the constants of an import are believed beside its own alone.
+//!
+//! It's kept in slean's own memory, from before the code of any module that was read has run. A header is made of Lean's objects, which
+//! code can write over (spec 014 FR98): so what one says is asked each time that somebody goes by it.
 
-use crate::unfit::made_of;
-use lean_obj::{LArray, Shared, Value};
+use lean_obj::{LArray, Value};
+use lean_types::init::system::file_path::FilePathApi as _;
 use lean_types::lean::compacted_region::{CompactedRegion, CompactedRegionApi as _};
-use lean_types::lean::environment::{EnvironmentHeader, EnvironmentHeaderApi as _};
+use lean_types::lean::environment::{
+    EffectiveImport, EffectiveImportApi as _, EnvironmentHeader, EnvironmentHeaderApi as _,
+    ModuleData,
+};
+use lean_types::lean::setup::{Import, ImportApi as _};
+use lean_types::names::{is_kept as is, kept};
 use slean_base::hash::{Digest, digest};
+use slean_base::names::Name;
+use slean_olean::agree;
 
-/// The headers of the imports that gave one map of constants. (There are several where an import adds modules without constants to
-/// another one, or none.)
-pub(crate) struct Headers {
-    /// The one that was asked for last, unless a region was freed since, in which some of it may lie.
-    last: Option<Shared<EnvironmentHeader>>,
-    /// What stands for each of the others ([`stands_for`]).
-    others: Vec<Digest>,
+/// What an import read.
+#[derive(PartialEq, Eq)]
+pub struct ImportRead {
+    /// What a module says of itself that is made with it.
+    pub itself: agree::Header,
+    /// The modules, in their order.
+    pub modules: Vec<Module>,
+    /// What stands for the files: the path of each and where its data lies, in their order ([`files`]).
+    pub files: Digest,
 }
 
-impl Headers {
-    /// `header` alone.
-    pub(crate) fn of(header: &EnvironmentHeader) -> Headers {
-        Headers {
-            last: Some(Shared::new(header.clone())),
-            others: Vec::new(),
-        }
-    }
-
-    /// Whether `header` says that nothing was imported.
-    pub(crate) fn is_of_none(header: &EnvironmentHeader) -> bool {
-        header.imports().is_empty()
-            && header.module_names().is_empty()
-            && header.module_data().is_empty()
-            && header.regions().is_empty()
-    }
-
-    /// Whether `header` says what one of them does.
-    pub(crate) fn have(&mut self, header: &EnvironmentHeader) -> bool {
-        if self.last.as_ref().is_some_and(|l| same(l.get(), header)) {
-            return true;
-        }
-        let is_one = !self.others.is_empty() && self.others.contains(&stands_for(header));
-        if is_one {
-            self.ask_first(header);
-        }
-        is_one
-    }
-
-    /// `header` is one of them from now on.
-    pub(crate) fn add(&mut self, header: &EnvironmentHeader) {
-        if !self.have(header) {
-            self.ask_first(header);
-        }
-    }
-
-    fn ask_first(&mut self, header: &EnvironmentHeader) {
-        self.put_by();
-        self.last = Some(Shared::new(header.clone()));
-    }
-
-    /// Keeps of the last one what stands for it alone.
-    pub(crate) fn put_by(&mut self) {
-        if let Some(last) = self.last.take() {
-            let last = stands_for(last.get());
-            if !self.others.contains(&last) {
-                self.others.push(last);
-            }
-        }
-    }
+/// One of the modules that an import read.
+#[derive(PartialEq, Eq)]
+pub struct Module {
+    pub name: Name,
+    /// Whether it's imported by `import all`, `public import` and `meta import`, all the ways to it taken together.
+    pub how: [bool; 3],
+    /// Which of its code is imported (`IRPhases`).
+    pub ir_phases: u8,
+    pub has_data: bool,
+    /// Where its data lies. (Nothing else ever comes to lie there: spec 003 FR17.)
+    pub data: usize,
 }
 
-/// Whether two headers say the same of what an import read.
-fn same(a: &EnvironmentHeader, b: &EnvironmentHeader) -> bool {
-    a.is_module() == b.is_module()
-        && each(a.imports(), b.imports(), |a, b| {
-            made_of(a.as_obj()) == made_of(b.as_obj())
-        })
-        && each(a.module_names(), b.module_names(), |a, b| a == b)
-        && each(a.module_data(), b.module_data(), |_, _| false)
-        && each(a.regions(), b.regions(), |a, b| region(a) == region(b))
-}
-
-/// Whether two arrays have the same elements: the same objects, or what `same` says of two.
-fn each<T: Value>(a: &LArray<T>, b: &LArray<T>, same: impl Fn(&T, &T) -> bool) -> bool {
-    let is = |(a, b): (&T, &T)| a.as_obj().ptr_eq(b.as_obj()) || same(a, b);
-    a.as_obj().ptr_eq(b.as_obj()) || a.len() == b.len() && a.iter().zip(b.iter()).all(is)
-}
-
-/// Where a region's data lies, and what stands for its file's path. (Nothing else ever comes to lie there: spec 003 FR17.)
-fn region(r: &CompactedRegion) -> (usize, Digest) {
-    (r.root().as_obj().addr(), made_of(r.file_path().as_obj()))
-}
-
-/// What stands for all that `header` says of what an import read: the same for another one exactly if that says the same.
-fn stands_for(header: &EnvironmentHeader) -> Digest {
+/// What stands for the files that `regions` were read of.
+pub fn files<'a>(regions: impl Iterator<Item = &'a CompactedRegion>) -> Digest {
+    let mut all = Vec::new();
     let number = |n: usize| (n as u64).to_le_bytes();
-    let mut all = vec![u8::from(header.is_module())];
-    all.extend(made_of(header.imports().as_obj()));
-    all.extend(made_of(header.module_names().as_obj()));
-    all.extend(number(header.module_data().len()));
-    let data = header.module_data().iter();
-    all.extend(data.flat_map(|d| number(d.as_obj().addr())));
-    for (at, file) in header.regions().iter().map(region) {
-        all.extend(number(at));
-        all.extend(file);
+    for r in regions {
+        let path = r.file_path().to_string();
+        all.extend(number(r.root().as_obj().addr()));
+        all.extend(number(path.as_bytes().len()));
+        all.extend_from_slice(path.as_bytes());
     }
     digest(&all)
 }
 
+fn how(i: &Import) -> [bool; 3] {
+    [i.import_all(), i.is_exported(), i.is_meta()]
+}
+
+impl Module {
+    /// The module that `e` says, whose data `d` is.
+    pub fn of((e, d): (&EffectiveImport, &ModuleData)) -> Module {
+        Module {
+            name: kept(e.to_import().module()),
+            how: how(e.to_import()),
+            ir_phases: e.ir_phases() as u8,
+            has_data: e.has_data(),
+            data: d.as_obj().addr(),
+        }
+    }
+}
+
+impl ImportRead {
+    /// What `header` says now that was read.
+    pub fn by(header: &EnvironmentHeader) -> ImportRead {
+        let modules = header.modules().iter().zip(header.module_data().iter());
+        ImportRead {
+            itself: asked(header.is_module(), header.imports()),
+            modules: modules.map(Module::of).collect(),
+            files: files(header.regions().iter()),
+        }
+    }
+
+    /// Whether `imports` begin with what was asked for.
+    pub fn begins(&self, imports: &LArray<Import>) -> bool {
+        let own = &self.itself.imports;
+        let mut both = imports.iter().zip(own);
+        own.len() <= imports.len()
+            && both.all(|(i, (name, by))| is(i.module(), name) && how(i) == *by)
+    }
+
+    /// Whether `header` says just this now, wherever it says it: it has the modules' names a second time, and those that are
+    /// `import all`, and some of Lean's code goes by these. (No copy is made of it: who asks for an environment asks for this.)
+    pub(crate) fn is_said_by(&self, header: &EnvironmentHeader) -> bool {
+        let (itself, modules) = (&self.itself, header.modules());
+        let names = lean_types::compat::env_header_module_names(header);
+        let of_all: Vec<&Module> = self.modules.iter().filter(|m| m.how[0]).collect();
+        header.is_module() == itself.is_module
+            && each(header.imports(), &itself.imports, |i, (name, by)| {
+                is(i.module(), name) && how(i) == *by
+            })
+            && each(modules, &self.modules, |e, m| {
+                is(e.to_import().module(), &m.name)
+                    && how(e.to_import()) == m.how
+                    && e.ir_phases() as u8 == m.ir_phases
+                    && e.has_data() == m.has_data
+            })
+            && each(header.module_data(), &self.modules, |d, m| {
+                d.as_obj().addr() == m.data
+            })
+            && each(&names, &self.modules, |n, m| is(n, &m.name))
+            && each(header.import_all_modules(), &of_all, |e, m| {
+                is(e.to_import().module(), &m.name)
+            })
+            && files(header.regions().iter()) == self.files
+    }
+
+    /// Whether nothing was imported.
+    pub(crate) fn is_nothing(&self) -> bool {
+        self.itself.imports.is_empty() && self.modules.is_empty()
+    }
+}
+
+/// What a module says of itself that is, or isn't, a `module`, and imports `imports`.
+pub fn asked(is_module: bool, imports: &LArray<Import>) -> agree::Header {
+    let imports = imports.iter().map(|i| (kept(i.module()), how(i)));
+    agree::Header {
+        is_module,
+        imports: imports.collect(),
+    }
+}
+
+/// Whether there are as many of the one as of the other, and `same` says that each two are.
+fn each<T: Value, U>(theirs: &LArray<T>, ours: &[U], same: impl Fn(&T, &U) -> bool) -> bool {
+    theirs.len() == ours.len() && theirs.iter().zip(ours).all(|(t, u)| same(t, u))
+}
+
 #[cfg(test)]
-pub(crate) mod tests {
+mod tests {
     use super::*;
     use lean_obj::LString;
     use lean_types::compat::{env_header_mk, module_data_mk};
     use lean_types::init::core::NonScalar;
     use lean_types::init::prelude::Name;
     use lean_types::init::system::file_path::FilePath;
-    use lean_types::lean::environment::ModuleData;
-    use lean_types::lean::setup::Import;
+    use lean_types::lean::setup::IRPhases;
     use lean_types::lean_std::data::hash_map::basic::HashMap;
     use lean_types::prelude::*;
     use slean_rt::containers::HashMapExt as _;
 
     /// The data of a module without anything: another one at each call.
-    pub(crate) fn data() -> ModuleData {
+    fn data() -> ModuleData {
         let names = LArray::new;
         module_data_mk(
             false,
@@ -134,72 +163,108 @@ pub(crate) mod tests {
         )
     }
 
-    /// The header of an import that was asked for `imports` (each with whether it's `import all`) and read `modules`, each from its
-    /// file, where it says that.
-    pub(crate) fn header(
+    fn name(n: &str) -> Name {
+        Name::str(Name::anonymous(), LString::new(n))
+    }
+
+    /// The header of an import that was asked for `imports` (each with whether it's `import all`) and read `modules`.
+    fn header(
         is_module: bool,
         imports: &[(&str, bool)],
-        modules: &[(&str, &ModuleData, Option<&str>)],
+        modules: &[(&str, &ModuleData)],
     ) -> EnvironmentHeader {
-        let name = |n: &str| Name::str(Name::anonymous(), LString::new(n));
         let import = |(n, all): &(&str, bool)| Import::mk(name(n), *all, true, false);
-        let region = |(_, data, file): &(&str, &ModuleData, Option<&str>)| {
-            let file = FilePath::mk(LString::new((*file)?));
-            let root = NonScalar::from_obj(data.as_obj().clone());
-            Some(CompactedRegion::mk(file, 1, true, 0, 0, root))
-        };
+        let module = |n: &str| EffectiveImport::mk(import(&(n, false)), IRPhases::All, true);
         env_header_mk(
             0,
             Name::anonymous(),
             is_module,
             LArray::from_vec(imports.iter().map(import).collect()),
-            LArray::from_vec(modules.iter().filter_map(region).collect()),
             LArray::new(),
-            LArray::from_vec(modules.iter().map(|(n, ..)| name(n)).collect()),
+            LArray::from_vec(modules.iter().map(|(n, _)| module(n)).collect()),
+            LArray::from_vec(modules.iter().map(|(n, _)| name(n)).collect()),
             HashMap::empty(),
             LArray::new(),
-            LArray::from_vec(modules.iter().map(|(_, d, _)| (*d).clone()).collect()),
+            LArray::from_vec(modules.iter().map(|(_, d)| (*d).clone()).collect()),
         )
     }
 
     /// spec 014 FR105: a header is of an import exactly if it says that the same was asked for and the same read, whichever objects say
-    /// so, and whether a region was freed since or not.
+    /// so; and of none if it says two things of what was read.
     #[test]
     fn a_header_is_of_an_import_that_read_the_same() {
         let (a, b) = (data(), data());
         let asked: &[_] = &[("A", false)];
-        let read: &[_] = &[("A", &a, Some("A.olean"))];
+        let read: &[_] = &[("A", &a)];
         let one = || header(false, asked, read);
         let others = [
             header(true, asked, read),
             header(false, &[("B", false)], read),
             header(false, &[("A", true)], read),
             header(false, &[], read),
-            header(false, asked, &[("B", &a, Some("A.olean"))]),
-            header(false, asked, &[("A", &b, Some("A.olean"))]),
-            header(false, asked, &[("A", &a, Some("B.olean"))]),
-            header(false, asked, &[("A", &a, None)]),
-            header(false, asked, &[read[0], ("B", &b, Some("B.olean"))]),
+            header(false, asked, &[("B", &a)]),
+            header(false, asked, &[("A", &b)]),
+            header(false, asked, &[read[0], ("B", &b)]),
             header(false, asked, &[]),
         ];
-        let mut of = Headers::of(&one());
-        for freed in [false, true] {
-            if freed {
-                of.put_by();
+        let says = ImportRead::by;
+        assert!(says(&one()) == says(&one()));
+        for (i, a) in others.iter().enumerate() {
+            assert!(says(a) != says(&one()), "{i}");
+            for (j, b) in others.iter().enumerate() {
+                assert_eq!(says(a) == says(b), i == j, "{i}, {j}");
             }
-            assert!(!others.iter().any(|o| of.have(o)) && of.have(&one()));
         }
-        // each of them, once it's one of the imports with these constants, and none before
-        for (i, o) in others.iter().enumerate() {
-            of.add(o);
-            if i % 2 == 1 {
-                of.put_by();
-            }
-            for (j, o) in others.iter().enumerate() {
-                assert_eq!(of.have(o), j <= i, "{j} after {i}");
-            }
-            assert!(of.have(&one()));
+        // How each module is imported, which only the list of modules says.
+        let module = |all, exported, meta, phases, data| {
+            let i = Import::mk(name("A"), all, exported, meta);
+            let e = EffectiveImport::mk(i, phases, data);
+            let all = LArray::from_vec(vec![e.clone(); usize::from(all)]);
+            one()
+                .with_modules(LArray::from_vec(vec![e]))
+                .with_import_all_modules(all)
+        };
+        let ways = [
+            module(false, true, false, IRPhases::All, true),
+            module(true, true, false, IRPhases::All, true),
+            module(false, false, false, IRPhases::All, true),
+            module(false, true, true, IRPhases::All, true),
+            module(false, true, false, IRPhases::Runtime, true),
+            module(false, true, false, IRPhases::All, false),
+        ];
+        for (i, a) in ways.iter().enumerate() {
+            assert_eq!(says(a) == says(&one()), i == 0, "{i}");
         }
-        assert_eq!(of.others.len(), others.len() + 1);
+        // Which file each part of a module was read from: the path, and where its data lies.
+        let of_files = |all: &[(&str, &ModuleData)]| {
+            let region = |(path, data): &(&str, &ModuleData)| {
+                let root = NonScalar::from_obj(data.as_obj().clone());
+                CompactedRegion::mk(FilePath::mk(LString::new(path)), 1, true, 0, 0, root)
+            };
+            one().with_regions(LArray::from_vec(all.iter().map(region).collect()))
+        };
+        let files = [
+            of_files(&[("A.olean", &a), ("A.ir", &b)]),
+            of_files(&[("B.olean", &a), ("A.ir", &b)]),
+            of_files(&[("A.olean", &b), ("A.ir", &a)]),
+            of_files(&[("A.ir", &b), ("A.olean", &a)]),
+            of_files(&[("A.olean", &a)]),
+            of_files(&[]),
+        ];
+        for (i, a) in files.iter().enumerate() {
+            assert!(says(a).is_said_by(a), "{i}");
+            for (j, b) in files.iter().enumerate() {
+                assert_eq!(says(a) == says(b), i == j, "{i}, {j}");
+            }
+        }
+        // What it says a second time.
+        let two = [
+            one().with_module_names(others[4].module_names().clone()),
+            one().with_module_names(LArray::new()),
+            one().with_module_data(LArray::new()),
+            one().with_import_all_modules(one().modules().clone()),
+            ways[1].clone().with_import_all_modules(LArray::new()),
+        ];
+        assert!(!two.iter().any(|h| says(h).is_said_by(h)));
     }
 }
