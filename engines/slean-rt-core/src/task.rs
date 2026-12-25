@@ -981,9 +981,9 @@ impl TaskManager {
         started
     }
 
-    /// The unfinished task `t`, whose lock `its` holds, is dead: it gives up its closure and its dependents, and is marked
-    /// for the thread that runs it, or whoever has the list or the queue it is in.
-    unsafe fn deactivate_task_core(its: TaskLock, t: *mut lean_task_object) {
+    /// The unfinished task `t`, whose lock `its` holds, is dead: it gives up its closure, the caller's to release, and its
+    /// dependents, and is marked for the thread that runs it, or whoever has the list or the queue it is in.
+    unsafe fn deactivate_task_core(its: TaskLock, t: *mut lean_task_object) -> *mut lean_object {
         // SAFETY: T3: the imp is read and written with the lock held; the closure and the list are this thread's then. `t`
         // isn't touched once the lock is given back, unless nobody else has it (`UNLINKED`). Each dependent is
         // looked at with its own lock held.
@@ -1012,9 +1012,7 @@ impl TaskManager {
             if unlinked {
                 free_task(t);
             }
-            if !c.is_null() {
-                lean_dec_ref(c);
-            }
+            c
         }
     }
 
@@ -1795,7 +1793,7 @@ impl TaskManager {
         }
     }
 
-    unsafe fn deactivate_task(t: *mut lean_task_object) {
+    unsafe fn deactivate_task(t: *mut lean_task_object) -> *mut lean_object {
         // SAFETY: T3: the dead task (its last reference gone) with a value is freed without its
         // lock (its resolution writes nothing to it after the value); one without is checked
         // again under the lock, then deactivated there.
@@ -1808,12 +1806,11 @@ impl TaskManager {
                 let its = lock_of(t);
                 v = (*t).m_value.load(Ordering::Acquire);
                 if v.is_null() {
-                    Self::deactivate_task_core(its, t);
-                    return;
+                    return Self::deactivate_task_core(its, t);
                 }
             }
-            lean_dec(v);
             free_task(t);
+            v
         }
     }
 
@@ -2083,18 +2080,20 @@ pub(crate) fn abandon_tasks(s: &Arc<Session>) -> bool {
     true
 }
 
-pub(crate) unsafe fn deactivate_task(t: *mut lean_task_object) {
+/// The dead task `t` is freed, or whoever has it frees it. What it alone kept, its value or the closure that it hasn't run, is
+/// the caller's to release, null if there's none: freed from here, each task of a chain would be freed by the one before it,
+/// a call deeper (spec 010 FR102).
+#[must_use]
+pub(crate) unsafe fn deactivate_task(t: *mut lean_task_object) -> *mut lean_object {
     // SAFETY: T3: the dead task (its last reference gone) goes to the manager, or, without one
-    // (no task ever ran on a worker), is freed with its value.
+    // (no task ever ran on a worker), is freed.
     unsafe {
         match tm() {
             Some(_) => TaskManager::deactivate_task(t),
             None => {
                 let v = (*t).m_value.load(Ordering::Acquire);
-                if !v.is_null() {
-                    lean_dec(v);
-                }
                 free_dead(t);
+                v
             }
         }
     }
@@ -2358,15 +2357,18 @@ unsafe fn io_promise_new_raw() -> lean_obj_res {
     }
 }
 
-pub(crate) unsafe fn deactivate_promise(p: *mut lean_promise_object) {
+/// The dead promise `p` is freed. Its reference to its task is the caller's to release, as what [`deactivate_task`] gives.
+#[must_use]
+pub(crate) unsafe fn deactivate_promise(p: *mut lean_promise_object) -> *mut lean_object {
     // SAFETY: O4, T4: the dead promise resolves its task with `none` (a no-op when resolved
-    // already), releases its reference to it and is freed once.
+    // already), gives up its reference to it and is freed once.
     unsafe {
+        let t = (*p).m_result;
         if let Some(m) = tm() {
-            m.resolve((*p).m_result, lean_box(0));
+            m.resolve(t, lean_box(0));
         }
-        lean_dec_ref((*p).m_result as lean_obj_res);
         lean_free_small_object(p as *mut lean_object);
+        t as *mut lean_object
     }
 }
 
