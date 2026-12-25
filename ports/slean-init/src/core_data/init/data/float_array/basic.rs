@@ -7,10 +7,10 @@ use lean_types::{Boxed, BoxedApi as _, List, ListApi as _};
 /// `instance : GetElem FloatArray Nat Float _`'s `getElem xs i _` (`_lam_0`): `xs.get i`.
 #[lean_obj::lean_export("FloatArray.instGetElemNatFloatLtSize._lam_0", erased = [2], boxed)]
 pub fn float_array_get_elem_nat_lam(xs: &Obj, i: &Obj) -> f64 {
-    let i = Nat::cast_ref(i)
-        .to_small()
-        .expect("an index below the size");
-    LFloatArray::cast_ref(xs).as_slice()[i]
+    let x = Nat::cast_ref(i)
+        .cut()
+        .of(LFloatArray::cast_ref(xs).as_slice());
+    *x.expect("an index below the size")
 }
 
 /// `instance : GetElem FloatArray USize Float _`'s `getElem xs i _` (`_lam_0`): `xs.uget i`.

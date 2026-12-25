@@ -10,6 +10,7 @@ use crate::meta::imports::{self as lean, MetaConfig, MetaContext, MetaResult, Me
 use lean_obj::except::try_catch;
 use lean_obj::monad::MonadHandle;
 use lean_types::lean::data::l_option::LOptionView as LeanLOptionView;
+use slean_base::number::Cut;
 
 pub use lean_types::init::meta_types::TransparencyMode;
 pub use lean_types::lean::meta::basic::State as MetaState;
@@ -178,7 +179,7 @@ pub trait MetaOps<'a> {
     fn forall_telescope_aux_aux<R>(
         &mut self,
         reducing: bool,
-        max_fvars: Option<usize>,
+        max_fvars: Option<impl Into<Cut>>,
         ty: Expr,
         cleanup: bool,
         whnf_type_if_reducing: bool,
@@ -188,7 +189,7 @@ pub trait MetaOps<'a> {
     fn forall_telescope_reducing_aux<R>(
         &mut self,
         ty: Expr,
-        max_fvars: Option<usize>,
+        max_fvars: Option<impl Into<Cut>>,
         cleanup: bool,
         whnf_type: bool,
         k: impl FnOnce(&mut MetaM<'_>, &[Expr], Expr) -> MetaResult<R>,
@@ -572,7 +573,7 @@ impl<'a> MetaOps<'a> for MetaM<'a> {
     fn forall_telescope_aux_aux<R>(
         &mut self,
         reducing: bool,
-        max_fvars: Option<usize>,
+        max_fvars: Option<impl Into<Cut>>,
         ty: Expr,
         cleanup: bool,
         whnf_type_if_reducing: bool,
@@ -580,7 +581,7 @@ impl<'a> MetaOps<'a> for MetaM<'a> {
     ) -> MetaResult<R> {
         let t = Telescope {
             reducing,
-            max_fvars,
+            max_fvars: max_fvars.map(Into::into),
             cleanup,
             whnf_type_if_reducing,
         };
@@ -590,12 +591,13 @@ impl<'a> MetaOps<'a> for MetaM<'a> {
     fn forall_telescope_reducing_aux<R>(
         &mut self,
         ty: Expr,
-        max_fvars: Option<usize>,
+        max_fvars: Option<impl Into<Cut>>,
         cleanup: bool,
         whnf_type: bool,
         k: impl FnOnce(&mut MetaM<'_>, &[Expr], Expr) -> MetaResult<R>,
     ) -> MetaResult<R> {
-        if max_fvars == Some(0) {
+        let max_fvars = max_fvars.map(Into::into);
+        if max_fvars.is_some_and(|n| n == 0) {
             let t = if whnf_type { self.whnf(ty)? } else { ty };
             return k(&mut self.reborrow(), &[], t);
         }
@@ -615,7 +617,7 @@ impl<'a> MetaOps<'a> for MetaM<'a> {
         whnf_type: bool,
         k: impl FnOnce(&mut MetaM<'_>, &[Expr], Expr) -> MetaResult<R>,
     ) -> MetaResult<R> {
-        self.forall_telescope_reducing_aux(ty, None, cleanup, whnf_type, k)
+        self.forall_telescope_reducing_aux(ty, None::<Cut>, cleanup, whnf_type, k)
     }
     fn forall_telescope<R>(
         &mut self,
@@ -623,7 +625,7 @@ impl<'a> MetaOps<'a> for MetaM<'a> {
         cleanup: bool,
         k: impl FnOnce(&mut MetaM<'_>, &[Expr], Expr) -> MetaResult<R>,
     ) -> MetaResult<R> {
-        self.forall_telescope_aux_aux(false, None, ty, cleanup, false, k)
+        self.forall_telescope_aux_aux(false, None::<Cut>, ty, cleanup, false, k)
     }
     fn is_class_app(&self, ty: &Expr) -> Option<Name> {
         match ty.get_app_fn().view() {
@@ -635,7 +637,7 @@ impl<'a> MetaOps<'a> for MetaM<'a> {
     }
     fn is_class_expensive(&mut self, ty: Expr) -> MetaResult<Option<Name>> {
         self.with_reducible(|m| {
-            m.forall_telescope_reducing_aux(ty, None, false, true, |m, _, t| Ok(m.is_class_app(&t)))
+            m.forall_telescope_reducing(ty, false, true, |m, _, t| Ok(m.is_class_app(&t)))
         })
     }
     fn is_class_imp(&mut self, ty: Expr) -> MetaResult<Option<Name>> {
@@ -755,7 +757,7 @@ pub fn expr_array(xs: &[Expr]) -> LArray<Expr> {
 /// The parameters of `forallTelescopeReducingAuxAux`.
 struct Telescope {
     reducing: bool,
-    max_fvars: Option<usize>,
+    max_fvars: Option<Cut>,
     cleanup: bool,
     whnf_type_if_reducing: bool,
 }
@@ -764,7 +766,7 @@ type TelescopeK<'k, R> = Box<dyn FnOnce(&mut MetaM<'_>, &[Expr], Expr) -> MetaRe
 
 impl Telescope {
     fn lt_max(&self, n: usize) -> bool {
-        self.max_fvars.is_none_or(|m| n < m)
+        self.max_fvars.is_none_or(|m| m > n)
     }
 
     /// `process lctx fvars j type`: the telescope's binders become free variables in `lctx`; a

@@ -288,7 +288,7 @@ fn fun_info_under<C: ArenaCtx>(
             {
                 let (_, args) = crate::app_spine_small(&chk.st, dom);
                 for (i, &a) in args.iter().enumerate() {
-                    if !pos.contains(&i) {
+                    if !pos.iter().any(|p| *p == i) {
                         continue;
                     }
                     if let Some(idx) = fvars.iter().position(|&v| v == a) {

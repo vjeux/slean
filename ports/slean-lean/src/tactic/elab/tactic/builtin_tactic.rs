@@ -110,7 +110,7 @@ fn get_opt_rotation(stx: &Syntax) -> Nat {
 
 /// `n % len` for a length.
 fn modulo_len(n: &Nat, len: usize) -> usize {
-    n.modulo(&Nat::small(len)).saturating_usize()
+    n.modulo(&Nat::small(len)).cut().min(len)
 }
 
 /// `List.rotateLeft xs n`.

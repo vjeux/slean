@@ -16,6 +16,7 @@ use lean_types::lean::meta::r#match::matcher_info::{
 use lean_types::lean_std::data::hash_map::basic::HashMap;
 use lean_types::lean_std::data::tree_set::basic::TreeSet;
 use lean_types::prelude::*;
+use slean_base::number::Cut;
 use slean_rt::containers::{HashMapExt, SMapExt, TreeSetExt};
 use std::cmp::Ordering;
 
@@ -62,7 +63,7 @@ pub fn overlaps_empty() -> Overlaps {
 //
 // Nothing keeps the numbers of a `MatcherInfo` small: a program may make one of any numbers. The
 // compiled entries ([`exports`]) compute with them as they are; the functions here give a count or a
-// position among a term's arguments, past them all when the number is ([`small`]).
+// position among a term's arguments.
 
 /// `info.numAlts`.
 pub fn num_alts(info: &MatcherInfo) -> usize {
@@ -70,23 +71,23 @@ pub fn num_alts(info: &MatcherInfo) -> usize {
 }
 
 /// `info.arity`.
-pub fn arity(info: &MatcherInfo) -> usize {
-    small(&exports::arity(info))
+pub fn arity(info: &MatcherInfo) -> Cut {
+    exports::arity(info).cut()
 }
 
 /// `info.getFirstDiscrPos`.
-pub fn get_first_discr_pos(info: &MatcherInfo) -> usize {
-    small(&exports::get_first_discr_pos(info))
+pub fn get_first_discr_pos(info: &MatcherInfo) -> Cut {
+    exports::get_first_discr_pos(info).cut()
 }
 
 /// `info.getFirstAltPos`.
-pub fn get_first_alt_pos(info: &MatcherInfo) -> usize {
-    small(&exports::get_first_alt_pos(info))
+pub fn get_first_alt_pos(info: &MatcherInfo) -> Cut {
+    exports::get_first_alt_pos(info).cut()
 }
 
 /// `info.getMotivePos`.
-pub fn get_motive_pos(info: &MatcherInfo) -> usize {
-    small(info.num_params())
+pub fn get_motive_pos(info: &MatcherInfo) -> Cut {
+    info.num_params().cut()
 }
 
 /// `getNumEqsFromDiscrInfos infos`.
@@ -222,7 +223,7 @@ pub fn is_matcher_app_core_q(env: &Environment, e: &Expr) -> Option<MatcherInfo>
     let f = get_app_fn(e);
     let c = const_name(f)?;
     let info = get_matcher_info_core_q(env, c)?;
-    if get_app_num_args(e) >= arity(&info) {
+    if arity(&info) <= get_app_num_args(e) {
         Some(info)
     } else {
         None

@@ -55,7 +55,7 @@ fn lambda_bounded_telescope<T>(
         false,
         true,
         false,
-        Some(max_fvars),
+        Some(max_fvars.into()),
         false,
         k,
     )

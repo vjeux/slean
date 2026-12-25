@@ -3,6 +3,7 @@
 
 use lean_obj::{LString, Nat, Value};
 use lean_types::init::prelude::{Inhabited, InhabitedApi};
+use slean_base::number::Cut;
 
 /// `panic! msg` in declaration `decl` of module `module` at `line:col` (1-based line, 0-based
 /// column, as the compiled code passes them): the message `mkPanicMessageWithDecl` builds, through
@@ -74,8 +75,8 @@ pub fn option_expr(
 }
 
 /// `xs[i]!`: the element, or the report compiled Lean makes (`lean_array_get_panic`) and `default`.
-pub fn elem<T: Clone>(xs: &[T], i: usize, default: impl FnOnce() -> T) -> T {
-    match xs.get(i) {
+pub fn elem<T: Clone>(xs: &[T], i: impl Into<Cut>, default: impl FnOnce() -> T) -> T {
+    match i.into().of(xs) {
         Some(x) => x.clone(),
         None => crate::compiler_ir::array_get_bang_out_of_bounds(default()),
     }
@@ -84,8 +85,7 @@ pub fn elem<T: Clone>(xs: &[T], i: usize, default: impl FnOnce() -> T) -> T {
 /// `xs[xs.size - i - 1]!`, the free variable of the bound variable `i`: past the first one Lean's subtraction stops at 0, and it's the
 /// first one still.
 pub fn elem_from_the_end<T: Clone>(xs: &[T], i: &Nat, default: impl FnOnce() -> T) -> T {
-    let i = i.to_small().unwrap_or(usize::MAX);
-    elem(xs, xs.len().saturating_sub(i).saturating_sub(1), default)
+    elem(xs, (xs.len() - i.cut()).saturating_sub(1), default)
 }
 
 /// `xs[i]!` of a persistent array: the element, or `outOfBounds`' report and `default`.

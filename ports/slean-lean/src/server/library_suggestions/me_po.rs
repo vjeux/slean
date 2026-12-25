@@ -12,6 +12,7 @@ use lean_types::lean_std::data::tree_map::basic::TreeMap;
 use lean_types::lean_std::data::tree_set::basic::TreeSet;
 use lean_types::monad::{CoreM, MetaM};
 use lean_types::prelude::*;
+use slean_init::core_data::init::data::of_scientific::float_of_nat;
 use slean_rt::containers::{TreeMapExt as _, TreeSetExt as _};
 
 type R<T> = Result<T, Exception>;
@@ -35,27 +36,14 @@ pub fn weighted_score_with(
         }
         v
     });
-    let r_prime = candidate
-        .size()
-        .sub(&Nat::small(r.len()))
-        .saturating_usize() as f64;
+    let r_prime = float_of_nat(candidate.size().sub(&Nat::small(r.len())));
     let m = r.iter().fold(0.0f64, |acc, n| acc + weight(n));
     m / (m + r_prime)
 }
 
-/// `Nat.log2 n`.
-fn log2(n: &Nat) -> u64 {
-    let v = n.to_u64().unwrap_or(u64::MAX);
-    if v == 0 {
-        0
-    } else {
-        63 - v.leading_zeros() as u64
-    }
-}
-
 /// `Lean.LibrarySuggestions.MePo.weightFunction n`: `1 + 2 / (log2 n + 1)`.
 pub fn weight_function(n: &Nat) -> f64 {
-    1.0 + 2.0 / (log2(n) as f64 + 1.0)
+    1.0 + 2.0 / (float_of_nat(n.log2()) + 1.0)
 }
 
 /// `frequencyScore frequency relevant candidate`: weighted by the symbols' rarity.

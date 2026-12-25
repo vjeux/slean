@@ -1346,7 +1346,7 @@ fn name_lit(ss: &SubstringRaw) -> Option<Vec<SubstringRaw>> {
     let (from, stop) = (ss.start_pos().byte_idx(), ss.stop_pos().byte_idx());
     match from.to_small() {
         Some(from) if from < s.as_str().len() => {
-            let text = Text::up_to(s.as_str(), stop.to_small().unwrap_or(usize::MAX));
+            let text = Text::up_to(s.as_str(), stop.cut());
             let at = |i| PosRaw::mk(Nat::small(i));
             let part = |(from, stop)| SubstringRaw::mk(s.clone(), at(from), at(stop));
             Some(text.name_lit(from)?.into_iter().map(part).collect())
@@ -1765,7 +1765,7 @@ pub fn eval_opt_prio(p: LOption<TSyntax>, ctx: &MacroContext, s: MacroState) -> 
 /// position they come to.
 fn place(s: &LString, p: &PosRaw) -> usize {
     let end = s.as_bytes().len();
-    p.byte_idx().to_small().map_or(end, |i| i.min(end))
+    p.byte_idx().cut().min(end)
 }
 
 /// `p` moved on as a decoder moved from `at` to `to`.

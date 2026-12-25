@@ -10,7 +10,7 @@ use lean_obj::{LArray, Nat, Obj, Value};
 pub fn array_compare_lex_go_red_arg(cmp: Obj, a1: &Obj, a2: &Obj, i: Obj) -> u8 {
     let (a1, a2) = (LArray::<Obj>::cast_ref(a1), LArray::<Obj>::cast_ref(a2));
     let cmp = Closure::from_obj(cmp);
-    let mut i = Nat::from_obj(i).to_small().unwrap_or(usize::MAX);
+    let mut i = Nat::from_obj(i).cut().min(a1.len().max(a2.len()));
     loop {
         match (a1.get(i), a2.get(i)) {
             (None, None) => return 1,

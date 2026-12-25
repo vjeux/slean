@@ -4,7 +4,7 @@
 
 use crate::obj::{Obj, Value, sealed};
 use slean_base::mag::{bit_length, from_decimal, to_decimal, word_from_decimal};
-use slean_base::number::{Integer, Natural};
+use slean_base::number::{Cut, Integer, Natural};
 use slean_rt::lean::*;
 use std::cmp::Ordering;
 
@@ -91,12 +91,10 @@ impl Nat {
         Nat::from_obj(unsafe { Obj::from_raw(lean_nat_log2(self.as_obj().as_raw())) })
     }
 
-    /// The number, or the largest `usize` for one that does not fit: a limit no count of Rust's reaches, or a place
-    /// past the end of every array.
+    /// The number for what only compares it with counts of what is in memory.
     #[inline]
-    pub fn saturating_usize(&self) -> usize {
-        let n = self.to_u64().and_then(|n| usize::try_from(n).ok());
-        n.unwrap_or(usize::MAX)
+    pub fn cut(&self) -> Cut {
+        Cut::new(self.to_small())
     }
 
     /// The number, or the largest `u64` for one that does not fit: a limit no count reaches.

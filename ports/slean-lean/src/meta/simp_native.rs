@@ -501,11 +501,7 @@ impl SimpHost for MetaCtx<'_> {
         thms.into_iter()
             .map(|t| slean_meta_arena::simp::CongrThm {
                 name: chk.ctx.name_id(&mut chk.st, t.theorem_name()),
-                hypotheses_pos: t
-                    .hypotheses_pos()
-                    .iter()
-                    .map(|p| p.saturating_usize())
-                    .collect(),
+                hypotheses_pos: t.hypotheses_pos().iter().map(Nat::cut).collect(),
             })
             .collect()
     }
@@ -1087,9 +1083,9 @@ pub(crate) enum Op {
     /// `Simp.simpMatchDiscrs? info e`: the matcher's prefix (its parameters and motive), its
     /// discriminants and its arity.
     SimpMatchDiscrs {
-        prefix: usize,
-        ndiscrs: usize,
-        arity: usize,
+        prefix: Cut,
+        ndiscrs: Cut,
+        arity: Cut,
     },
     /// `Simp.dischargeRfl e`
     DischargeRfl,

@@ -19,6 +19,7 @@ use lean_types::lean::parser::types::{
 };
 use lean_types::prelude::*;
 use slean_base::chars::is_whitespace;
+use slean_base::number::Cut;
 use slean_init::core_data::init::data::string::substring::slice_text;
 
 fn ls(s: &str) -> LString {
@@ -586,9 +587,9 @@ pub fn with_no_position(p: &Closure, c: &ParserContext, s: ParserState) -> Parse
 // ---------------------------------------------------------------------------------------------
 // Part 2: errors for unterminated constructs, block starts, list markers (lines 470-690)
 
-/// How many bytes lie between two places of the text.
-fn byte_distance(p: &PosRaw, q: &PosRaw) -> usize {
-    q.byte_idx().sub(p.byte_idx()).saturating_usize()
+/// `p.byteDistance q`.
+fn byte_distance(p: &PosRaw, q: &PosRaw) -> Nat {
+    q.byte_idx().sub(p.byte_idx())
 }
 
 fn line_of(c: &ParserContext, p: &PosRaw) -> usize {
@@ -1468,10 +1469,7 @@ pub fn recover_here_with(
     let rec = Closure::over(stxs, 3, move |stxs, args| {
         let rctx = RecoveryContext::from_obj(args[0].clone());
         let s = ParserState::from_obj(args[2].clone());
-        let (sz, p0) = (
-            rctx.initial_size().saturating_usize(),
-            rctx.initial_pos().clone(),
-        );
+        let (sz, p0) = (rctx.initial_size().cut(), rctx.initial_pos().clone());
         stxs.iter()
             .fold(restore(s, sz, p0), |s, x| push_syntax(s, x.clone()))
             .into_obj()
@@ -2084,8 +2082,8 @@ impl Emph {
             Emph::Bold => ctxt.bold_depth(),
         }
     }
-    fn set(self, ctxt: &InlineCtxt, v: usize) -> InlineCtxt {
-        let v = lean_types::Option::some(Nat::small(v));
+    fn set(self, ctxt: &InlineCtxt, v: Nat) -> InlineCtxt {
+        let v = lean_types::Option::some(v);
         match self {
             Emph::Emph => ctxt.clone().with_emph_depth(v),
             Emph::Bold => ctxt.clone().with_bold_depth(v),
@@ -2189,7 +2187,7 @@ fn emph_like(
                 let open_stop = s.pos().clone();
                 let count = byte_distance(&open_pos, &open_stop);
                 let delimiter = input_extract(input(c), &open_pos, &open_stop);
-                let inner = inline_ctxt_inner(&which.set(&ctxt, count));
+                let inner = inline_ctxt_inner(&which.set(&ctxt, count.clone()));
                 let p = rs_over(inner, move |inner, c, s| inline_fn(&inner, c, s));
                 let s = b::many_fn(&p, c, s);
                 let s = ok_then(s, |s| {
@@ -2201,12 +2199,12 @@ fn emph_like(
                     let msg = format!("'{}' to close {noun_s}", delimiter.as_str());
                     let s = as_token_with(
                         move |c, s| {
-                            let closer = rs(move |c, s| {
+                            let closer = rs_over(count, move |count, c, s| {
                                 let s = no_space_before(chu, c, s);
                                 ok_then(s, |s| {
                                     let m = msg.clone();
                                     let p = rs(move |c, s| expect_char(chu, &m, c, s));
-                                    rep_fn(&Nat::small(count), &p, c, s)
+                                    rep_fn(&count, &p, c, s)
                                 })
                             });
                             atomic_fn_prime(&closer, c, s)
@@ -2384,7 +2382,7 @@ fn code_line(
 
 /// `codeFn.restOfLine rctx`.
 fn code_rest_of_line(
-    ini_sz: usize,
+    ini_sz: Cut,
     ini_pos: PosRaw,
     c: &ParserContext,
     s: ParserState,
@@ -2432,7 +2430,9 @@ pub fn code_fn(ctxt: &InlineCtxt, c: &ParserContext, s: ParserState) -> ParserSt
         let ctxt = ctxt.clone();
         let rest = rs_over((open_pos, ctxt), move |(open_pos, ctxt), c, s| {
             let open_stop = s.pos().clone();
-            let count = byte_distance(&open_pos, &open_stop);
+            // (backticks that were read: both places are in the text)
+            let text = input(c).input_string().as_bytes();
+            let count = byte_distance(&open_pos, &open_stop).cut().min(text.len());
             let (ctxt, open_pos) = (ctxt.clone(), open_pos.clone());
             let main = rs_over(
                 (open_pos, open_stop, ctxt),
@@ -2500,7 +2500,7 @@ pub fn code_fn(ctxt: &InlineCtxt, c: &ParserContext, s: ParserState) -> ParserSt
                 let rctx = RecoveryContext::from_obj(args[0].clone());
                 let c = ParserContext::from_obj(args[1].clone());
                 let s = ParserState::from_obj(args[2].clone());
-                let sz = rctx.initial_size().saturating_usize();
+                let sz = rctx.initial_size().cut();
                 code_rest_of_line(sz, rctx.initial_pos().clone(), &c, s).into_obj()
             });
             b::recover_fn(&main, &rec, c, s)

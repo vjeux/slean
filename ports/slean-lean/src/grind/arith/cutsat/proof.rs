@@ -2102,7 +2102,7 @@ pub fn with_proof_context(
         .add(&Nat::small(1));
         let mut ctxs = Vec::new();
         let mut decls = Vec::new();
-        for _ in 0..num_epochs.saturating_usize() {
+        for () in num_epochs.cut().times() {
             ctxs.push(Expr::fvar(crate::meta::basic::MetaOps::mk_fresh_fvar_id(
                 meta(g),
             )));
@@ -2129,8 +2129,7 @@ pub fn with_proof_context(
             let history =
                 PersistentArray::<Prod<Vars, VarMap>>::cast_ref(get(goal(m))?.vars_history())
                     .clone();
-            let n = PersistentArrayExt::size(&history).saturating_usize();
-            for i in 0..n {
+            for (i, ()) in PersistentArrayExt::size(&history).cut().times().enumerate() {
                 let c = elem(ctxs.as_slice(), i, inst_inhabited_expr);
                 let vars = at(&history, i).fst().clone();
                 let ds = elem(proof_st(m).decls().as_slice(), i, empty_decls);

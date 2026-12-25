@@ -450,18 +450,14 @@ struct MatchDeclParts {
 }
 
 fn split_matcher_args(xs: &[Expr], info: &MatcherInfo) -> MatchDeclParts {
-    let num_params = small(info.num_params());
-    let params = xs[..num_params.min(xs.len())].to_vec();
-    let motive = xs
-        .get(crate::meta_match::match_::matcher_info::get_motive_pos(
-            info,
-        ))
-        .cloned()
-        .unwrap_or_else(default_expr);
-    let num_alts = crate::meta_match::match_::matcher_info::num_alts(info);
-    let alts = xs[xs.len().saturating_sub(num_alts)..].to_vec();
-    let first = crate::meta_match::match_::matcher_info::get_first_discr_pos(info);
-    let end = crate::meta_match::match_::matcher_info::get_first_alt_pos(info);
+    use crate::meta_match::match_::matcher_info::{
+        get_first_alt_pos, get_first_discr_pos, get_motive_pos, num_alts,
+    };
+    let params = xs[..info.num_params().cut().min(xs.len())].to_vec();
+    let motive = get_motive_pos(info).of(xs).cloned();
+    let motive = motive.unwrap_or_else(default_expr);
+    let alts = xs[xs.len().saturating_sub(num_alts(info))..].to_vec();
+    let [first, end] = [get_first_discr_pos(info), get_first_alt_pos(info)];
     let discrs = xs[first.min(xs.len())..end.min(xs.len())].to_vec();
     MatchDeclParts {
         params,

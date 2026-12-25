@@ -623,8 +623,7 @@ macro_rules! pm_instance {
             goal_tag: &Name,
             try_trivial: bool,
         ) -> MetaResult<Expr> {
-            let n =
-                crate::data::vocab::expr2::get_num_head_lambdas(goal.target()).saturating_usize();
+            let n = crate::data::vocab::expr2::num_head_lambdas(goal.target());
             m_intro_forall_n(v, goal, n, |v, goal| {
                 let tt = consume_mdata(goal.target());
                 let head_name = match get_app_fn(&tt).view() {

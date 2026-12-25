@@ -61,10 +61,9 @@ impl Repr for PosRaw {
 }
 
 /// `(n : Nat)` as a pattern on `Json` (`Json.num ⟨Int.ofNat n, 0⟩`), and `Json.getNat?`.
-fn json_nat(j: &Json) -> Option<u64> {
+fn json_nat(j: &Json) -> Option<Nat> {
     let m = crate::derive::integral(j)?;
-    (m.cmp(&Int::from_i64(0)) != std::cmp::Ordering::Less)
-        .then(|| m.to_nat().to_u64().unwrap_or(u64::MAX))
+    (m.cmp(&Int::from_i64(0)) != std::cmp::Ordering::Less).then(|| m.to_nat())
 }
 /// `toJson (n : Nat)`, the literal `(n : Json)`.
 fn nat_json(n: u64) -> Json {
@@ -88,7 +87,7 @@ macro_rules! lsp_enum_json {
         lsp_enum_json!($t, $n, $base);
         impl FromJson for $t {
             fn from_json<R: JsonRt>($j: &Json) -> Result<Self, LString> {
-                match json_nat($j) {
+                match json_nat($j).and_then(|k| k.to_u64()) {
                     Some(k) if ($base..$base + $n).contains(&k) => {
                         Ok(<$t>::from_repr((k - $base) as u8))
                     }
@@ -117,7 +116,7 @@ impl ToJson for SymbolTag {
 /// `| 1 => .ok .deprecated` `| j => .error s!"unknown symbol tag {j}"`.
 impl FromJson for SymbolTag {
     fn from_json<R: JsonRt>(j: &Json) -> Result<Self, LString> {
-        match json_nat(j) {
+        match json_nat(j).and_then(|k| k.to_u64()) {
             Some(1) => Ok(SymbolTag::deprecated()),
             _ => err(format!("unknown symbol tag {}", R::to_string(j))),
         }
@@ -162,9 +161,9 @@ impl ToJson for FileChangeType {
 /// `match (← fromJson? j : Nat) with | 1 => … | _ => throw s!"expected 1, 2, or 3, got {j}"`.
 impl FromJson for FileChangeType {
     fn from_json<R: JsonRt>(j: &Json) -> Result<Self, LString> {
-        match json_nat(j) {
+        match json_nat(j).map(|k| k.to_u64()) {
             None => err("Natural number expected".to_owned()),
-            Some(k @ 1..=3) => Ok(FileChangeType::from_repr((k - 1) as u8)),
+            Some(Some(k @ 1..=3)) => Ok(FileChangeType::from_repr((k - 1) as u8)),
             Some(_) => err(format!("expected 1, 2, or 3, got {}", R::to_string(j))),
         }
     }
@@ -208,8 +207,7 @@ macro_rules! ctor_idx_json {
         impl FromJson for $t {
             fn from_json<R: JsonRt>(j: &Json) -> Result<Self, LString> {
                 let i = <Nat as FromJson>::from_json::<R>(j)?;
-                let k = i.to_u64().unwrap_or(u64::MAX).saturating_sub(1);
-                Ok(<$t>::from_repr(k.min($n - 1) as u8))
+                Ok(<$t>::from_repr((i.cut() - 1).min($n - 1) as u8))
             }
         }
     };
@@ -299,26 +297,15 @@ use crate::init::prelude::{
     Preresolved, SubstringRaw, SubstringRawApi, Syntax, SyntaxView, TSyntax, TSyntaxApi,
 };
 
-/// A `String.Pos.Raw`'s byte index, saturated (an index past any string is invalid anyway).
-fn byte_idx(p: &PosRaw) -> usize {
-    p.byte_idx().to_u64().map_or(usize::MAX, |n| n as usize)
-}
 /// `Substring.Raw.repair` (Init/Data/String/Substring.lean): an endpoint that is not a valid
 /// position of the string (`Pos.Raw.isValid`) becomes its end.
 fn repaired(ss: &SubstringRaw) -> (&str, usize, usize) {
     let s = ss.str().as_str();
-    let fix = |p: usize| {
-        if p <= s.len() && s.is_char_boundary(p) {
-            p
-        } else {
-            s.len()
-        }
+    let fix = |p: &PosRaw| {
+        let p = p.byte_idx().cut().min(s.len());
+        if s.is_char_boundary(p) { p } else { s.len() }
     };
-    (
-        s,
-        fix(byte_idx(ss.start_pos())),
-        fix(byte_idx(ss.stop_pos())),
-    )
+    (s, fix(ss.start_pos()), fix(ss.stop_pos()))
 }
 /// `instance hasBeq : BEq Substring.Raw := ⟨beq⟩` (Init/Data/String/Substring.lean): both repaired,
 /// then equal byte sizes and `Pos.Raw.substrEq`, which from valid positions compares the bytes.
@@ -335,11 +322,12 @@ impl BEq for SubstringRaw {
 }
 /// `String.Pos.Raw.extract s b e` (Init/Data/String/Basic.lean, C's `lean_string_utf8_extract`):
 /// empty unless `b < e` and `b` starts a character; an `e` that is not a position is the end.
-fn raw_extract(s: &str, b: usize, e: usize) -> &str {
-    if b >= e || b >= s.len() || !s.is_char_boundary(b) {
+fn raw_extract<'a>(s: &'a str, b: &PosRaw, e: &PosRaw) -> &'a str {
+    let [b, e] = [b, e].map(|p| p.byte_idx().cut().min(s.len()));
+    if b >= e || !s.is_char_boundary(b) {
         return "";
     }
-    if e <= s.len() && s.is_char_boundary(e) {
+    if s.is_char_boundary(e) {
         &s[b..e]
     } else {
         &s[b..]
@@ -349,11 +337,7 @@ fn raw_extract(s: &str, b: usize, e: usize) -> &str {
 /// (Substring.Raw.Internal.toString s) ++ ".toRawSubstring"` (Init/Data/Repr.lean).
 impl Repr for SubstringRaw {
     fn repr_prec<R: ReprRt>(&self, _: u64) -> Format {
-        let s = raw_extract(
-            self.str().as_str(),
-            byte_idx(self.start_pos()),
-            byte_idx(self.stop_pos()),
-        );
+        let s = raw_extract(self.str().as_str(), self.start_pos(), self.stop_pos());
         text(&format!("{}.toRawSubstring", slean_base::quote::string(s)))
     }
 }

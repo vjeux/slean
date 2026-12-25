@@ -25,7 +25,7 @@ pub fn environment_import_path(env: &LeanEnvironment, imported: Name) -> LArray<
         .collect();
     if let Some(idx) = crate::env::environment::get_module_idx_q(env, &imported).get() {
         let mut target = imported.clone();
-        let start = idx.add(&lean_obj::Nat::small(1)).saturating_usize();
+        let start = (idx.cut() + 1).min(mod_data.len());
         for i in start..mod_data.len() {
             if mod_data[i]
                 .imports()
