@@ -789,18 +789,18 @@ pub fn get_impure_decl_indices(
         lean_types::lean_std::data::tree_set::basic::TreeSet::<Name>::cast_ref(st.field(1)).size();
     // `Std.HashSet.ofArray targets`: only its membership is read.
     let target_set: slean_base::hash::table::FxHashSet<Name> = targets.iter().cloned().collect();
-    let mut map = Indices::with_capacity(size);
+    let mut map = Indices::with_capacity(size.saturating_usize());
     let mut i = size;
     for name in names.iter() {
         if target_set.contains(name) {
-            map = map.insert(name.clone(), lean_obj::Nat::small(i));
+            map = map.insert(name.clone(), i.clone());
         }
-        if i == 0 {
+        if i.is_zero() {
             impure_decl_indices_panic(238, 4, "assertion violation: i != 0\n    ");
             map = Indices::empty();
             break;
         }
-        i -= 1;
+        i = i.sub(&lean_obj::Nat::small(1));
     }
     if map.size() != targets.len() {
         impure_decl_indices_panic(240, 2, "assertion violation: map.size == targets.size\n  ");

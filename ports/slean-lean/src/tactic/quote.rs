@@ -24,6 +24,19 @@ pub struct Q {
     scope: Nat,
 }
 
+/// `$xs,*` in a quotation (`Syntax.SepArray.ofElems`): `xs` with `sep` between each two. These separators stand in no source, so they have no position,
+/// where one that's written in the quotation has the quotation's.
+pub fn separated(xs: Vec<Syntax>, sep: &str) -> Vec<Syntax> {
+    let mut out = Vec::with_capacity(xs.len() * 2);
+    for x in xs {
+        if !out.is_empty() {
+            out.push(Syntax::atom(SourceInfo::none(), LString::new(sep)));
+        }
+        out.push(x);
+    }
+    out
+}
+
 impl Q {
     /// The quotation's source info and macro scope, read from the core context.
     pub fn new(core: &CoreContext) -> Q {
@@ -53,6 +66,18 @@ impl Q {
     /// `Syntax.atom info s`.
     pub fn atom(&self, s: &str) -> Syntax {
         Syntax::atom(self.info.clone(), LString::new(s))
+    }
+
+    /// `x; y; …`: `xs` with the separator that stands between each two in the quotation (for the spliced ones, see [`separated`]).
+    pub fn written_between(&self, xs: Vec<Syntax>, sep: &str) -> Vec<Syntax> {
+        let mut out = Vec::with_capacity(xs.len() * 2);
+        for x in xs {
+            if !out.is_empty() {
+                out.push(self.atom(sep));
+            }
+            out.push(x);
+        }
+        out
     }
 
     /// A token antiquotation `"tok"%$r`: the atom `tok` with `SourceInfo.fromRef r (canonical :=

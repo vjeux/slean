@@ -1306,7 +1306,7 @@ impl RangeShift {
             let mut later = later.ok_or(LOST)?;
             later.sort_by_key(|e| e.0);
             views.push(RangeView {
-                base_size: base.size(),
+                base_size: base.size().saturating_usize(),
                 later: later.into_iter().map(|(_, k, x)| (k, x)).collect(),
                 prefixes: vec![base],
             });
@@ -1347,7 +1347,7 @@ impl RangeView {
     > {
         use slean_rt::containers::TreeMapExt as _;
         let cmp = slean_rt::containers::name::quick_cmp;
-        let p = m.size().checked_sub(self.base_size)?;
+        let p = m.size().to_small()?.checked_sub(self.base_size)?;
         if p > self.later.len() || !self.later[..p].iter().all(|(k, _)| m.contains(cmp, k)) {
             return None;
         }

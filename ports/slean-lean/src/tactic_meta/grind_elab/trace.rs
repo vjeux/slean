@@ -112,6 +112,7 @@ pub fn sym_init(
 
 names! {
     K_GRIND_SEQ = "Lean.Parser.Tactic.Grind.grindSeq";
+    K_FINISH_TRACE = "Lean.Parser.Tactic.Grind.finishTrace";
     CAT_GRIND = "grind";
 }
 
@@ -149,25 +150,11 @@ pub fn eval_finish_trace(
     t: &mut GrindTacticM<'_>,
     stx: lean_types::init::prelude::Syntax,
 ) -> Res<()> {
-    use crate::tactic::syntax::{arg, args, num_args};
     use lean_types::init::prelude::TSyntax;
     use lean_types::lean::elab::tactic::grind::basic::ContextApi as _;
     use lean_types::lean::meta::tactic::grind::types::ActionResultView;
-    // `(grind| finish? $[$configItems]* $[only%$only]? $[[$params?,*]]?)`
-    let config_items = args(&arg(&stx, 1));
-    let only = num_args(&arg(&stx, 2)) != 0;
-    let opt = arg(&stx, 3);
-    // `params?.getD {}` seen as `TSyntaxArray`: the elements at even positions.
-    let ps: Vec<TSyntax> = if num_args(&opt) == 0 {
-        Vec::new()
-    } else {
-        args(&arg(&opt, 1))
-            .iter()
-            .step_by(2)
-            .map(|s| TSyntax::from_obj(s.clone().into_obj()))
-            .collect()
-    };
-    let ps = lean_obj::LArray::from_vec(ps);
+    let (config_items, only, ps) = super::builtin_tactic::finish_args(&stx, K_FINISH_TRACE.get())?;
+    let ps = lean_obj::LArray::<TSyntax>::from_obj(ps);
     crate::tactic_meta::grind_elab::config::with_config_items(t, config_items, move |t| {
         let params = t.ctx().params().clone();
         let ps_obj = ps.clone().into_obj();

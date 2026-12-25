@@ -851,11 +851,8 @@ pub fn add_verso_mod_doc_string_core_term(
         ));
         return crate::doc::log::throw_error(t, msg);
     }
-    let n = Nat::small(
-        crate::parser::safe::doc_extension::rest::get_main_verso_module_docs(env.clone())
-            .snippets()
-            .size(),
-    );
+    let its = crate::parser::safe::doc_extension::rest::get_main_verso_module_docs(env.clone());
+    let n = its.snippets().size().clone();
     // (each part of the text goes with its range)
     crate::env::raw_fields::wrote_its_line();
     match crate::parser::safe::doc_extension::rest::add_verso_module_doc_snippet(env, docs).view() {

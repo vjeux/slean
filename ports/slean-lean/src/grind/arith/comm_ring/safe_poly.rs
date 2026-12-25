@@ -210,7 +210,7 @@ fn to_poly(m: &mut RingM<'_>, e: &RingExpr) -> Res<Option<Poly>> {
                         {
                             return Ok(None);
                         }
-                        let v = crate::grind::arith::eval_num::int_pow(n, k);
+                        let v = slean_init::arith::init::data::int::basic::pow(n, k);
                         Poly::num(apply_char(m, v)?)
                     }
                     ExprView::Var { i } => {
@@ -416,7 +416,9 @@ pub fn poly_simp_m_q(m: &mut RingM<'_>, p1: &Poly, p2: &Poly) -> Res<LOption<Sim
         return Ok(LOption::none());
     };
     let (k2p, m2, rest2) = (k2p.clone(), m2.clone(), rest2.clone());
-    let check_coeff = check_coeff_dvd(m)? && !no_zero_divisors(m)?;
+    // (Lean asks for both before it looks at either)
+    let has_no_zero_divisors = no_zero_divisors(m)?;
+    let check_coeff = check_coeff_dvd(m)? && !has_no_zero_divisors;
     Ok(LOption::from_option(simp_go(
         m,
         p1,

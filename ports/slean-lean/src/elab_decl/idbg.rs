@@ -585,14 +585,9 @@ pub fn elab_idbg_core(
     let mut local_decls: Vec<lean_types::lean::local_context::LocalDecl> = Vec::new();
     {
         use slean_rt::containers::persistent_array::PersistentArrayExt;
-        let decls = lctx.decls();
-        for i in 0..PersistentArrayExt::size(decls) {
-            if let Some(d) = PersistentArrayExt::get(decls, i).and_then(|o| o.get().cloned()) {
-                if !crate::data::vocab::local_context::is_aux_decl(&d) {
-                    local_decls.push(d);
-                }
-            }
-        }
+        let decls = lctx.decls().elems();
+        local_decls.extend(decls.iter().filter_map(|d| d.get().cloned()));
+        local_decls.retain(|d| !crate::data::vocab::local_context::is_aux_decl(d));
     }
     let local_fvars: Vec<Expr> = local_decls
         .iter()
