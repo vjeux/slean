@@ -357,6 +357,17 @@ fn compute_step_data(
     }
     let sorries = compute_sorries(rec, &trees, None, Some(p.root_goals.clone()))?;
     rec.push(p.clone());
+    // spec 014 FR105: no proof state over other imports gets an id
+    if let Some(from) = old {
+        let goes_on = |p: &ProofSnapshot| {
+            slean_lean::env::module_data::check_goes_on(p.core_state.env(), from.core_state.env())
+        };
+        if let Err(e) = rec.iter().try_for_each(goes_on) {
+            rec.clear();
+            let e = slean_init::system::init::system::io_error::to_string(e);
+            return Err(Uncaught(e.as_str().to_string()));
+        }
+    }
     let main = rec.len() - 1;
     let goals = p.pp_goals().map_err(Uncaught)?;
     let status = proof_status(&p).map_err(Uncaught)?;

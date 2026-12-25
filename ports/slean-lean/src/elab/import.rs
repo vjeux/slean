@@ -173,18 +173,16 @@ fn import_modules_kept_core(
                 .then(|| crate::env::session_base::start_for(&imports, level))
                 .flatten();
             let walk = |from: Option<&crate::env::session_base::Start>| {
-                let st = crate::env::module_data::walk_imports(
+                crate::env::module_data::walk_imports(
                     &imports,
                     lean_types::lean::environment::OLeanLevel::from_repr(level),
                     &arts,
                     from.map(|start| start.state.get()),
-                )?;
-                let s = lean_types::externs::init::system::st::r_ref_get_(&st);
-                Ok::<_, IoError>((st, s))
+                )
             };
-            let (mut st, mut s) = walk(start.as_ref())?;
+            let mut walked = walk(start.as_ref())?;
             if let Some(start) = &start {
-                match start.holds(&s, &arts) {
+                match start.holds(walked.read(), &arts) {
                     Ok(()) => {
                         slean_base::logln!(
                             "env-loader",
@@ -200,12 +198,13 @@ fn import_modules_kept_core(
                             start.modules,
                             crate::env::session_base::importer()
                         );
-                        (st, s) = walk(None)?;
+                        walked = walk(None)?;
                     }
                 }
             }
+            let s = walked.read();
             // spec 044 FR26: where the walk ended, for the base this import may make
-            crate::env::session_base::note_start(&s, &imports, level, &arts);
+            crate::env::session_base::note_start(s, &imports, level, &arts);
             let t_read = t0.elapsed();
             let modules = {
                 use lean_types::lean::environment::ImportStateApi as _;
@@ -218,23 +217,21 @@ fn import_modules_kept_core(
             // spec 044 FR21: in a session, a base of an earlier session's import, its modules'
             // initializers run in this session first (FR18)
             let session_prefix = if in_session {
-                crate::env::session_base::prefix(&s)
+                crate::env::session_base::prefix(s)
             } else {
                 None
             };
             let kept = match &session_prefix {
                 Some(p) => Some((p.env.clone(), p.modules, p.tables.clone())),
                 None if in_session => None,
-                None => in_memory_base(&s),
+                None => in_memory_base(s),
             };
             let why = if let Some((base_env, n, began_with)) = kept {
                 crate::env::keyed_decls_attribute::flush_all_pending();
                 let plan = crate::env::module_data::plan_extend(
                     &base_env,
                     began_with,
-                    &s,
-                    level != 2,
-                    false,
+                    &walked,
                     !in_session,
                 )?;
                 let t_plan = t0.elapsed();
@@ -250,13 +247,10 @@ fn import_modules_kept_core(
                             // spec 044 OQ2: a session's environment is freed with the session
                             let env = crate::env::module_data::extend_planned(
                                 plan,
-                                imports.clone(),
                                 opts.clone(),
                                 trust_level,
                                 !in_session,
                                 true,
-                                lean_types::lean::environment::OLeanLevel::from_repr(level),
-                                level != 2,
                                 &began,
                                 &mut tables.borrow_mut(),
                             )?;
@@ -285,9 +279,7 @@ fn import_modules_kept_core(
                         ms(t0.elapsed() - t_init),
                         crate::env::session_base::importer()
                     );
-                    // `Runtime.forget`: never freed, or freed with the session (spec 044 OQ2)
-                    let _ = lean_types::externs::init::system::io::forget(s);
-                    let _ = lean_types::externs::init::system::io::forget(st);
+                    walked.let_be();
                     release_packs();
                     return Ok(env);
                 }
@@ -303,16 +295,11 @@ fn import_modules_kept_core(
             };
             // why the import is finalized cold, and its time (`SLEAN_LOG=env-loader`)
             crate::env::keyed_decls_attribute::flush_all_pending();
-            let env = crate::env::module_data::finalize_import_begun(
-                &s,
-                imports.clone(),
+            let env = walked.finalize(
                 opts.clone(),
                 trust_level,
                 true,
                 true,
-                lean_types::lean::environment::OLeanLevel::from_repr(level),
-                level != 2,
-                false,
                 Some(&began),
                 &mut tables.borrow_mut(),
             );
@@ -325,10 +312,7 @@ fn import_modules_kept_core(
                 t_read.as_millis(),
                 crate::env::session_base::importer()
             );
-            // `Runtime.forget`: the import state is never freed, or freed with the session that
-            // imported (spec 044 OQ2)
-            let _ = lean_types::externs::init::system::io::forget(s);
-            let _ = lean_types::externs::init::system::io::forget(st);
+            walked.let_be();
             release_packs();
             Ok(env)
         })();
@@ -1348,6 +1332,8 @@ pub fn check_files(env: &LeanEnvironment, given: Option<&LeanEnvironment>) -> Re
     if given.map_or_else(all_by_name, is_of) {
         return Ok(());
     }
+    // (what follows goes by the header)
+    crate::env::module_data::check_header(env)?;
     let given = given.map(|given| {
         let (header, read) = (crate::env::environment::header(given), FilesRead::of(given));
         let of = |(m, data): (&Name, &lean_types::lean::environment::ModuleData)| {
