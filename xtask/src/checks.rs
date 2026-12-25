@@ -198,8 +198,14 @@ pub(crate) const TABLE: Table = &[
         "oracle kernel-rules --stock {stock}",
         Full(Lean, 8, Release),
     ),
+    // The library's functions, by the machine code that slean has for them, and once more with whatever runs in the interpreter compiled at
+    // its first call.
     (
         "oracle calls Init,Std --slean {lean}",
+        Full(Lean, 15, Cycle),
+    ),
+    (
+        "oracle calls Init,Std --slean {lean} --slean-env SLEAN_JIT=1 --slean-env SLEAN_TUNE=jit-threshold=1",
         Full(Lean, 15, Cycle),
     ),
     // slean's own `unsafe` code, and the C code in it, under AddressSanitizer. (Of the first one left out the list of
