@@ -692,8 +692,21 @@ impl LString {
         }
     }
 
+    /// The bytes `t` of `chars` characters after the string's own, `text` if they are UTF-8: in the string itself where nobody
+    /// else holds it and it has room for `room` bytes more, else in what [`LString::reserve`] makes with room for `grow`.
+    #[inline(always)]
+    fn with(self, t: &[u8], chars: usize, text: bool, room: usize, grow: usize) -> LString {
+        self.check();
+        let (size, cap) = self.size_cap();
+        let s = match self.obj.is_exclusive() && size + room <= cap {
+            true => self,
+            false => self.reserve(grow),
+        };
+        s.append_in_place(t, chars, text)
+    }
+
     /// Appends bytes known to have room in an exclusive string (after `reserve`), `text` if they are UTF-8.
-    #[inline]
+    #[inline(always)]
     fn append_in_place(self, t: &[u8], chars: usize, text: bool) -> LString {
         let p = self.obj.as_raw();
         // SAFETY: the only reference (checked), with room for the new bytes and the NUL after
@@ -726,37 +739,21 @@ impl LString {
     /// gives Lean's runtime bytes that are none (spec 010 FR84).
     #[inline]
     pub fn push_bytes(self, t: &[u8], text: bool) -> LString {
-        self.check();
-        let (size, cap) = self.size_cap();
-        let s = if self.obj.is_exclusive() && size + 4 <= cap {
-            self
-        } else {
-            self.reserve(5)
-        };
-        s.append_in_place(t, 1, text)
+        self.with(t, 1, text, 4, 5)
     }
 
     /// `s ++ t`: `reserve` for the new bytes, then in place.
     #[inline]
     pub fn append(self, t: &str) -> LString {
-        self.append_counted(t.as_bytes(), char_len(t), true)
+        self.with(t.as_bytes(), char_len(t), true, t.len(), t.len())
     }
 
     /// `s ++ t` (`lean_string_append`), whose characters `t` has counted.
     #[inline]
     pub fn append_string(self, t: &LString) -> LString {
-        self.append_counted(t.as_bytes(), t.utf8_len(), !t.may_be_no_text())
-    }
-
-    #[inline]
-    fn append_counted(self, t: &[u8], chars: usize, text: bool) -> LString {
-        self.check();
-        let (size, cap) = self.size_cap();
-        if self.obj.is_exclusive() && size + t.len() <= cap {
-            self.append_in_place(t, chars, text)
-        } else {
-            self.reserve(t.len()).append_in_place(t, chars, text)
-        }
+        let bytes = t.as_bytes();
+        let (chars, text) = (t.utf8_len(), !t.may_be_no_text());
+        self.with(bytes, chars, text, bytes.len(), bytes.len())
     }
 
     /// `String.set` of a character of the bytes `new`, `text` if they are UTF-8, over the one that starts at byte `i` (as
