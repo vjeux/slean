@@ -463,10 +463,15 @@ unsafe fn read_region(
             // spec 017 FR57: a part file a pack holds, the file system none (a program compiled
             // against slean's runtime reading a pack-only build: its `.olean` paths, or a module
             // pack named as its `.slean`), made from the pack's rows in memory.
-            Err(m) => match slean_pack::adapter::held_part_file(std::path::Path::new(&path)) {
-                Some(b) => {
+            Err(m) => match slean_pack::adapter::held_part(std::path::Path::new(&path)) {
+                Some((b, pack)) => {
                     let b: std::sync::Arc<[u8]> = b.into();
-                    crate::reader::read_bytes_with(&path, &b, deps, crate::validate::Policy::DATA)
+                    let policy = crate::validate::Policy::DATA;
+                    let read = crate::reader::read_bytes_with(&path, &b, deps, policy);
+                    if let Ok(l) = &read {
+                        crate::reader::note_pack(l.root as usize, pack);
+                    }
+                    read
                 }
                 None => Err(m),
             },

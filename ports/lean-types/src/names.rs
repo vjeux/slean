@@ -105,6 +105,11 @@ pub fn is(n: &Name, lit: NameLit) -> bool {
     parts(n, |parts| lit.is(parts.iter().copied()))
 }
 
+/// Whether `n` is the name `own` that slean keeps, with the hash by which Lean finds it.
+pub fn is_kept(n: &Name, own: &names::Name) -> bool {
+    n.hash() == own.lean_hash() && parts(n, |parts| names::same(parts.iter().copied(), own.parts()))
+}
+
 /// The last part of `n` that is a string, as it reads ([`names::last_text`]).
 pub fn last_text(n: &Name) -> Option<&str> {
     ends(n).find_map(|n| match n.view() {
