@@ -12,9 +12,10 @@ transparency its seed gives. Nothing is instantiated for the output, which is wh
 These seeds are where slean differed from stock Lean: the 27 of the first 20,000, and the 2 of 600,000 larger cases
 that were left after them (an answer, and a value `simp` saved too far). None of 1,800,000 differs now.
 
-Then questions of the same kind in random order in one process, most of them more than once, each in one of eight environments in
-which four names mean something else, and under other options (spec 027 FR71): what was read or found for one question can't
-answer another. `cargo xtask oracle meta-fuzz` asks as many as one wants.
+Then questions of the same kind in random order in one process, most of them more than once, each in one of sixteen environments and
+under other options (spec 027 FR71): what was read or found for one question can't answer another. Four names mean something else in
+eight of the environments; the other eight have the constants of these, and attributes that differ.
+`cargo xtask oracle meta-fuzz` asks as many as one wants.
 -/
 set_option linter.unusedVariables false
 set_option linter.constructorNameAsVariable false
@@ -462,12 +463,12 @@ def world (k : Nat) : CoreM Environment := do
     | 1 => mkNatSucc (.bvar 0)
     | 2 => mkNatAdd (.bvar 0) (mkConst `MF.vc)
     | _ => mkApp (mkConst ``dbl) (.bvar 0)
-  define `MF.vf Ty.fn.expr (.lam `n nat body .default) 3
+  define `MF.vf Ty.fn.expr (.lam `n nat body .default) (1 + k.toUInt32 % 5)
   let body := match k % 3 with
     | 0 => mkApp (mkConst ``P) (.bvar 0)
     | 1 => mkApp2 (mkConst ``And) (mkApp (mkConst ``P) (.bvar 0)) (mkApp (mkConst ``P) (mkApp (mkConst `MF.vf) (.bvar 0)))
     | _ => mkConst ``True
-  define `MF.vp Ty.pred.expr (.lam `n nat body .default) 4
+  define `MF.vp Ty.pred.expr (.lam `n nat body .default) (5 - k.toUInt32 % 4)
   let eq := mkApp3 (mkConst ``Eq [1]) nat (mkConst `MF.vc) lit
   addDecl <| .thmDecl { name := `MF.vt, levelParams := [], type := eq, value := mkApp2 (mkConst ``Eq.refl [1]) nat lit }
   setReducibilityStatus `MF.vf (#[.reducible, .semireducible, .irreducible][k % 3]!)
@@ -484,6 +485,19 @@ def world (k : Nat) : CoreM Environment := do
   setEnv before
   return after
 
+/-- The environment `env`, number `k`, with the constants that it has, of which `vf` is of another reducibility, `vt` no `simp` theorem
+and `vi` no instance: as below `attribute [reducible] vf`, `attribute [-simp] vt` and `attribute [-instance] vi`. -/
+def changed (k : Nat) (env : Environment) : CoreM Environment := do
+  let before ← getEnv
+  setEnv env
+  setReducibilityStatus `MF.vf (#[.irreducible, .reducible, .semireducible][k % 3]!)
+  if k ≥ 4 then
+    Attribute.erase `MF.vt `simp
+    Attribute.erase `MF.vi `instance
+  let after ← getEnv
+  setEnv before
+  return after
+
 def options (r : Nat) (o : Options) : Options :=
   match r % 7 with
   | 0 => o.set `smartUnfolding false
@@ -496,16 +510,17 @@ def options (r : Nat) (o : Options) : Options :=
 def inAnyOrder (seed n most size : Nat) (whole : Option Nat := none) : CoreM Unit := do
   let base ← getEnv
   let mut worlds ← (Array.range 8).mapM world
+  worlds := worlds ++ (← worlds.mapIdxM changed)
   let mut s : UInt64 := seed.toUInt64 * 2654435761 + 88172645463325252
   for i in [0:n] do
     s := s ^^^ (s <<< 13)
     s := s ^^^ (s >>> 7)
     s := s ^^^ (s <<< 17)
     let r := (s >>> 11).toNat
-    let (k, o, q) := (r % 8, r / 320, r / 2240 % most)
+    let (k, o, q) := (r % 16, r / 640, r / 4480 % most)
     -- Now and then an environment is made anew: the same one as another object, where the one before may have been.
-    if r / 8 % 40 == 0 then
-      let w ← world k
+    if r / 16 % 40 == 0 then
+      let w ← if k < 8 then world k else changed (k - 8) (worlds[k - 8]?.getD base)
       worlds := worlds.modify k fun _ => w
     setEnv (worlds[k]?.getD base)
     let (says, _) ← IO.FS.withIsolatedStreams do

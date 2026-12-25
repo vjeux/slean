@@ -1,5 +1,5 @@
 //! `meta-fuzz` (spec 027 FR71): random questions to `Meta` in random order, thousands in one process, most of them more than once, each in
-//! one of eight environments in which the same names mean something else, and under other options. The questions are those of a test of
+//! one of sixteen environments in which the same names mean something else, and under other options. The questions are those of a test of
 //! ours, whose last command this file writes with numbers of its own.
 
 use super::{Corpus, Options, Prepared};
