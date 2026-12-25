@@ -18,7 +18,7 @@ use crate::meta::discr_tree::lookup;
 use crate::meta::form::MetaObjects;
 use crate::meta::heads::{self, CoreStep, DeltaStep};
 use crate::meta_match::match_::matcher_info;
-use lean_obj::{LArray, Obj, Value};
+use lean_obj::{LArray, Nat, Obj, Value};
 use lean_types::lean::declaration::ConstantInfoView;
 use lean_types::lean::environment::ConstantKind;
 use lean_types::lean::expr::Expr;
@@ -30,6 +30,7 @@ use lean_types::lean::meta::congr_theorems::{
 use lean_types::lean::meta::synth_instance::Instance;
 use slean_base::hash::table::{FxHashMap, FxHashSet};
 use slean_base::names::NameLit;
+use slean_base::number::Cut;
 use slean_kernel::error::LocalDecl;
 use slean_kernel::walk::{self, Walk};
 use slean_leanobj::form::{Kept, Term, binder_info_obj};
@@ -1528,11 +1529,10 @@ impl slean_meta_arena::ArenaCtx for MetaCtx<'_> {
     fn out_param_positions(
         chk: &mut slean_meta_arena::Checker<'_, Self>,
         c: NameId,
-    ) -> Option<Vec<usize>> {
+    ) -> Option<Vec<Cut>> {
         let n = chk.ctx.name_obj(&chk.st, c);
         let pos = crate::env::class::get_out_param_positions_q(chk.ctx.env.clone(), &n);
-        pos.get()
-            .map(|a| a.iter().map(|k| k.saturating_usize()).collect())
+        pos.get().map(|a| a.iter().map(Nat::cut).collect())
     }
 
     fn is_matcher(chk: &mut slean_meta_arena::Checker<'_, Self>, c: NameId) -> bool {
@@ -1544,14 +1544,14 @@ impl slean_meta_arena::ArenaCtx for MetaCtx<'_> {
     fn matcher_discrs(
         chk: &mut slean_meta_arena::Checker<'_, Self>,
         c: NameId,
-    ) -> Option<(usize, usize)> {
+    ) -> Option<(Cut, Cut)> {
         let n = chk.ctx.name_obj(&chk.st, c);
         let i = crate::meta::imports::get_matcher_info_q(&chk.ctx.env, &n)?;
         let first = matcher_info::get_first_discr_pos(&i);
-        Some((first, i.num_discrs().saturating_usize()))
+        Some((first, i.num_discrs().cut()))
     }
 
-    fn matcher_arity(chk: &mut slean_meta_arena::Checker<'_, Self>, c: NameId) -> Option<usize> {
+    fn matcher_arity(chk: &mut slean_meta_arena::Checker<'_, Self>, c: NameId) -> Option<Cut> {
         let n = chk.ctx.name_obj(&chk.st, c);
         let i = crate::meta::imports::get_matcher_info_q(&chk.ctx.env, &n)?;
         Some(matcher_info::arity(&i))
@@ -1967,13 +1967,13 @@ impl slean_meta_arena::ArenaCtx for MetaCtx<'_> {
     fn aux_parent_projection_info(
         chk: &mut slean_meta_arena::Checker<'_, Self>,
         c: NameId,
-    ) -> Option<(usize, bool)> {
+    ) -> Option<(Cut, bool)> {
         use lean_types::lean::proj_fns::AuxParentProjectionInfoApi as _;
         let n = chk.ctx.name_obj(&chk.st, c);
         let i = crate::core::proj_fns::get_aux_parent_projection_info_q(chk.ctx.env.clone(), n)
             .get()
             .cloned()?;
-        Some((i.num_params().saturating_usize(), i.from_class()))
+        Some((i.num_params().cut(), i.from_class()))
     }
 
     fn decode_mvar(chk: &mut slean_meta_arena::Checker<'_, Self>, m: ExprId) -> bool {
@@ -3123,7 +3123,7 @@ impl ReduceCtx for MetaCtx<'_> {
             chk.count(Counted::Unfold, c);
             return Ok(Delta::To(r));
         };
-        let Some(&rec_arg) = args.get(pos) else {
+        let Some(&rec_arg) = pos.of(&args) else {
             return Ok(Delta::Stop);
         };
         use TransparencyMode as T;
@@ -3638,7 +3638,7 @@ impl ConstFacts {
                 .cloned()
                 .map(|p| slean_meta_arena::ProjInfo {
                     ctor: chk.ctx.name_id(&mut chk.st, p.ctor_name()),
-                    num_params: p.num_params().saturating_usize(),
+                    num_params: p.num_params().cut(),
                     from_class: p.from_class(),
                 })
         })
@@ -4089,11 +4089,11 @@ fn reduce_matcher_core(
     faithful: bool,
 ) -> slean_meta_arena::R<Matched> {
     use TransparencyMode as T;
-    if args.len() < matcher_info::arity(info) {
+    if matcher_info::arity(info) > args.len() {
         return Ok(Matched::Partial);
     }
     let num_alts = matcher_info::num_alts(info);
-    let prefix = matcher_info::get_first_alt_pos(info);
+    let prefix = matcher_info::get_first_alt_pos(info).min(args.len());
     // The matcher's value at its universe levels (a closed term, kept for the session).
     let TExprView::Const(c, us_id) = chk.st.expr_view(f) else {
         return Ok(Matched::Not);
@@ -4297,7 +4297,7 @@ fn unfold_nested_dite(chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>, e: E
 fn structural_rec_arg_pos(
     env: &lean_types::lean::environment::LeanEnvironment,
     c: &Name,
-) -> Option<usize> {
+) -> Option<Cut> {
     use lean_types::lean::elab::pre_definition::structural::eqns::EqnInfoApi as _;
     use lean_types::lean::environment::{EnvExtensionApi as _, PersistentEnvExtensionApi as _};
     use slean_base::session_cache::Fresh as _;
@@ -4340,7 +4340,7 @@ fn structural_rec_arg_pos(
             v.map(|info| {
                 <lean_types::lean::elab::pre_definition::structural::eqns::EqnInfo as Value>::cast_ref(info)
                     .rec_arg_pos()
-                    .saturating_usize()
+                    .cut()
             })
         },
     )
@@ -5321,11 +5321,11 @@ pub fn get_instances(
 /// `getInstances`' instances as Lean's: each term with the order of its subgoals.
 fn encode_instances(
     chk: &slean_meta_arena::Checker<'_, MetaCtx<'_>>,
-    r: &[(ExprId, std::rc::Rc<[usize]>)],
+    r: &[(ExprId, std::rc::Rc<[Natural]>)],
 ) -> Option<LArray<Instance>> {
     let mut memo = FxHashMap::default();
     let r = r.iter().map(|(e, order)| {
-        let order = order.iter().map(|&i| lean_obj::Nat::small(i));
+        let order = order.iter().map(Nat::from);
         let order = LArray::from_vec(order.collect());
         Some(Instance::mk(encode(chk, *e, &mut memo)?, order))
     });

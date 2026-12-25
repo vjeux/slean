@@ -850,7 +850,7 @@ fn a_number_below_zero_is_no_u64() {
     let below = |digits: &[u64]| Nat::from_obj(Int::from_parts(true, digits).into_obj());
     let word = below(&[u64::MAX]);
     assert_eq!((word.low_u64(), word.to_u64()), (1, None));
-    assert_eq!(word.saturating_usize(), usize::MAX);
+    assert!(word.cut() == usize::MAX);
     assert!(word.is_below_zero() && word != Nat::from_u64(u64::MAX));
     let long = below(&[0, 64]);
     let digits = Nat::from_limbs(&[0, 64]);

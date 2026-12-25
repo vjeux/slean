@@ -3,20 +3,12 @@
 //! `ForwardPattern` instance of a character predicate, with the lambdas that instance closes over
 //! (spec 002 FR29, FR7).
 
+use super::slice::bytes;
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, Nat, Obj, Value as _};
-use lean_types::init::data::string::defs::{Slice, SliceApi as _};
+use lean_types::init::data::string::defs::Slice;
 use lean_types::init::data::string::pattern::basic::{ForwardPattern, ForwardPatternApi as _};
 use lean_types::init::data::vector::basic::Vector;
-
-/// The slice's bytes.
-fn bytes(s: &Slice) -> &[u8] {
-    let b = s.start_inclusive().as_obj().unbox().unwrap_or(0);
-    let e = s.end_exclusive().as_obj().unbox().unwrap_or(0);
-    let all = s.str().as_bytes();
-    let b = b.min(all.len());
-    &all[b..e.min(all.len()).max(b)]
-}
 
 /// `ForwardSliceSearcher.buildTable pat`: for each byte index `i`, the length of the longest
 /// proper prefix of `pat[..=i]` that is also its suffix (`go` pushes `computeDistance` of each

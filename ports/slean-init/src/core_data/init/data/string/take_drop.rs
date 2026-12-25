@@ -6,18 +6,11 @@ use lean_obj::{LString, Nat, Obj, Value};
 use lean_types::init::prelude::{PosRaw, PosRawApi};
 use slean_rt::string as rt;
 
-/// `n` as a character count (counts past `usize` drop everything).
-fn count(n: &Nat) -> usize {
-    n.to_u64()
-        .and_then(|v| usize::try_from(v).ok())
-        .unwrap_or(usize::MAX)
-}
-
 /// `String.Internal.dropImpl s n` (`lean_string_drop`): `s` without its first `n` characters.
 #[lean_obj::lean_export("String.Internal.dropImpl", symbol = "lean_string_drop")]
 pub fn string_drop_impl(s: LString, n: Nat) -> LString {
     let t = s.as_str();
-    let start = t.char_indices().nth(count(&n)).map_or(t.len(), |(i, _)| i);
+    let start = n.cut().nth(t.char_indices()).map_or(t.len(), |(i, _)| i);
     s.part(start, t.len())
 }
 
@@ -25,7 +18,7 @@ pub fn string_drop_impl(s: LString, n: Nat) -> LString {
 #[lean_obj::lean_export("String.Internal.dropRightImpl", symbol = "lean_string_dropright")]
 pub fn string_drop_right_impl(s: LString, n: Nat) -> LString {
     let t = s.as_str();
-    let keep = t.chars().count().saturating_sub(count(&n));
+    let keep = t.chars().count() - n.cut();
     let end = t.char_indices().nth(keep).map_or(t.len(), |(i, _)| i);
     s.part(0, end)
 }

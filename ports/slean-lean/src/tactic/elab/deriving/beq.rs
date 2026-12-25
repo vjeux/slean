@@ -633,7 +633,7 @@ pub fn mk_match(
         crate::lean_globals::lean::elab::deriving::b_eq::DERIVING_BEQ_LINEAR_CONSTRUCTION_THRESHOLD
             .get(),
     );
-    if num_ctors >= threshold.saturating_usize() {
+    if threshold.cut() <= num_ctors {
         mk_match_new(m, header, ind_val, aux_fun_name)
     } else {
         mk_match_old(m, header, ind_val, aux_fun_name)

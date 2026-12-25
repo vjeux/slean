@@ -23,6 +23,7 @@ use lean_types::lean::expr::{Expr, ExprView, MVarId};
 use lean_types::lean::meta::congr_theorems::{CongrTheorem, CongrTheoremApi};
 use lean_types::monad::MetaM;
 use lean_types::prelude::*;
+use slean_base::number::Cut;
 
 static NAME_CONGR: LeanStatic<Name> = LeanStatic::new();
 static NAME_H_CONGR_THM: LeanStatic<Name> = LeanStatic::new();
@@ -199,7 +200,7 @@ pub fn congr_core(m: &mut MetaM<'_>, mvar_id: &MVarId) -> MetaResult<List<MVarId
 pub fn congr_n(
     m: &mut MetaM<'_>,
     mvar_id: &MVarId,
-    depth: usize,
+    depth: Cut,
     close_pre: bool,
     close_post: bool,
 ) -> MetaResult<List<MVarId>> {
@@ -227,7 +228,7 @@ fn congr_n_post(
 
 fn congr_n_go(
     m: &mut MetaM<'_>,
-    n: usize,
+    n: Cut,
     g: &MVarId,
     close_pre: bool,
     close_post: bool,

@@ -9,11 +9,12 @@ use lean_obj::{Int, Nat};
 use lean_types::init::grind::ring::comm_solver::{
     Expr, ExprView, Mon, MonApi as _, MonView, Poly, PolyApi as _, PolyView, Power, PowerApi as _,
 };
+use slean_base::number::Cut;
 use std::cmp::Ordering;
 
 /// `hugeFuel`: the recursion budget of `Mon.mul`, `Mon.revlex` and `Poly.combine` (never reached in
 /// practice; past it they fall back to concatenation or the well-founded comparison).
-const HUGE_FUEL: u64 = 1_000_000;
+const HUGE_FUEL: usize = 1_000_000;
 
 fn int(n: i64) -> Int {
     Int::from_i64(n)
@@ -133,7 +134,7 @@ pub fn mon_length(m: &Mon) -> Nat {
 }
 
 /// `Mon.mul.go fuel m₁ m₂`: the merge of two sorted monomials.
-fn mon_mul_go(fuel: u64, m1: Mon, m2: Mon) -> Mon {
+fn mon_mul_go(fuel: Cut, m1: Mon, m2: Mon) -> Mon {
     if fuel == 0 {
         return mon_concat(m1, &m2);
     }
@@ -158,13 +159,13 @@ fn mon_mul_go(fuel: u64, m1: Mon, m2: Mon) -> Mon {
 /// `Mon.mul.go fuel m₁ m₂`'s C entry signature.
 #[lean_obj::lean_export("Lean.Grind.CommRing.Mon.mul.go", boxed)]
 pub fn mon_mul_go_entry(fuel: &Nat, m1: Mon, m2: Mon) -> Mon {
-    mon_mul_go(fuel.to_u64().unwrap_or(u64::MAX), m1, m2)
+    mon_mul_go(fuel.cut(), m1, m2)
 }
 
 /// `Mon.mul m₁ m₂`: `go hugeFuel m₁ m₂`.
 #[lean_obj::lean_export("Lean.Grind.CommRing.Mon.mul")]
 pub fn mon_mul(m1: Mon, m2: Mon) -> Mon {
-    mon_mul_go(HUGE_FUEL, m1, m2)
+    mon_mul_go(HUGE_FUEL.into(), m1, m2)
 }
 
 /// `Mon.mul_nc m₁ m₂`: the non-commutative product (the last power of `m₁` merged with the first
@@ -508,14 +509,14 @@ pub fn mul_mon_nc(k: &Int, m: Mon, p: Poly) -> Poly {
 }
 
 /// `Poly.combine.go fuel p₁ p₂`: the sum of two sorted polynomials.
-fn combine_go(fuel: u64, p1: Poly, p2: Poly) -> Poly {
+fn combine_go(fuel: Cut, p1: Poly, p2: Poly) -> Poly {
     let mut out: Vec<(Int, Mon)> = Vec::new();
     let (mut fuel, mut p1, mut p2) = (fuel, p1, p2);
     let tail = loop {
         if fuel == 0 {
             break poly_concat(p1, p2);
         }
-        fuel -= 1;
+        fuel = fuel - 1;
         match (p1.view(), p2.view()) {
             (PolyView::Num { k: k1 }, PolyView::Num { k: k2 }) => break Poly::num(k1.add(k2)),
             (PolyView::Num { k: k1 }, PolyView::Add { .. }) => {
@@ -566,13 +567,13 @@ fn combine_go(fuel: u64, p1: Poly, p2: Poly) -> Poly {
 /// `Poly.combine.go`'s C entry signature.
 #[lean_obj::lean_export("Lean.Grind.CommRing.Poly.combine.go")]
 pub fn poly_combine_go(fuel: Nat, p1: Poly, p2: Poly) -> Poly {
-    combine_go(fuel.to_u64().unwrap_or(u64::MAX), p1, p2)
+    combine_go(fuel.cut(), p1, p2)
 }
 
 /// `Poly.combine p₁ p₂`: `go hugeFuel p₁ p₂`.
 #[lean_obj::lean_export("Lean.Grind.CommRing.Poly.combine")]
 pub fn combine(p1: Poly, p2: Poly) -> Poly {
-    combine_go(HUGE_FUEL, p1, p2)
+    combine_go(HUGE_FUEL.into(), p1, p2)
 }
 
 /// `Poly.mul.go p₂ p₁ acc`.

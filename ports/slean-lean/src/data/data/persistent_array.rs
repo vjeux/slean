@@ -12,6 +12,7 @@ use lean_types::lean::data::persistent_array::{
 };
 use lean_types::prelude::*;
 use lean_types::{List, Prod};
+use slean_base::number::Cut;
 use slean_init::core_data::init::data::array::basic::{
     array_any_m, array_find_some_m_q, array_find_some_rev_m_q, array_foldl_m, array_foldr_m,
     array_for_in_prime_unsafe, array_map_m_unsafe,
@@ -27,13 +28,6 @@ const BRANCHING: usize = 32;
 
 fn nat(n: usize) -> Nat {
     Nat::from_u64(n as u64)
-}
-
-/// A natural number as an index: `usize::MAX` when it does not fit, which no array reaches.
-fn index(n: &Nat) -> usize {
-    n.to_u64()
-        .and_then(|n| usize::try_from(n).ok())
-        .unwrap_or(usize::MAX)
 }
 
 fn shl(i: usize, s: usize) -> usize {
@@ -53,7 +47,8 @@ fn out_of_bounds<T: Value>(default: &Inhabited<T>) -> T {
 }
 
 /// `a.set! i v`: unchanged, after Lean's panic message, when `i` is out of bounds.
-fn set_bang(a: LArray<Obj>, i: usize, v: Obj) -> LArray<Obj> {
+fn set_bang(a: LArray<Obj>, i: impl Into<Cut>, v: Obj) -> LArray<Obj> {
+    let i = i.into().min(a.len());
     if i < a.len() {
         a.set(i, v)
     } else {
@@ -64,8 +59,9 @@ fn set_bang(a: LArray<Obj>, i: usize, v: Obj) -> LArray<Obj> {
 
 /// `a.modify i f`: unchanged when `i` is out of bounds; the element is taken out first, so an
 /// exclusive array and element are updated in place.
-fn with_element(mut a: LArray<Obj>, i: usize, f: impl FnOnce(Obj) -> Obj) -> LArray<Obj> {
-    if i >= a.len() {
+fn with_element(mut a: LArray<Obj>, i: impl Into<Cut>, f: impl FnOnce(Obj) -> Obj) -> LArray<Obj> {
+    let i = i.into().min(a.len());
+    if i == a.len() {
         return a;
     }
     let mut m = a.make_mut();
@@ -245,7 +241,7 @@ pub fn get_aux(inst: &Inhabited<Obj>, n: &PNode, i: usize, shift: usize) -> Obj 
 /// `get! t i`.
 fn get_bang_obj(inst: &Inhabited<Obj>, t: &PArr, i: &Nat) -> Obj {
     if i >= t.tail_off() {
-        match t.tail().get(index(&i.sub(t.tail_off()))) {
+        match i.sub(t.tail_off()).cut().of(t.tail().as_slice()) {
             Some(v) => v.clone(),
             None => out_of_bounds(inst),
         }
@@ -275,7 +271,7 @@ pub fn set_aux(n: PNode, i: usize, shift: usize, a: Obj) -> PNode {
 fn set_obj(t: PArr, i: &Nat, a: Obj) -> PArr {
     let mut p = parts(t);
     if i >= &p.tail_off {
-        let j = index(&i.sub(&p.tail_off));
+        let j = i.sub(&p.tail_off).cut();
         p.tail = set_bang(p.tail, j, a);
     } else {
         p.root = set_aux_obj(p.root, i.low_u64() as usize, p.shift, a);
@@ -307,7 +303,7 @@ pub fn modify_(_inst: &Inhabited<Obj>, t: PArr, i: &Nat, f: Obj) -> PArr {
     let f = Closure::from_obj(f);
     let mut p = parts(t);
     if i >= &p.tail_off {
-        let j = index(&i.sub(&p.tail_off));
+        let j = i.sub(&p.tail_off).cut();
         p.tail = with_element(p.tail, j, |v| f.into_apply1(v));
     } else {
         p.root = modify_aux_obj(&f, p.root, i.low_u64() as usize, p.shift);
@@ -506,8 +502,8 @@ fn for_each(t: &PArr, start: &Nat, f: &mut impl FnMut(&Obj)) {
         for_each_node(t.root().as_obj(), f);
         t.tail().iter().for_each(f);
     } else if start >= t.tail_off() {
-        let from = index(&start.sub(t.tail_off()));
-        t.tail().iter().skip(from).for_each(f);
+        let from = start.sub(t.tail_off()).cut();
+        from.skip(t.tail().iter()).for_each(f);
     } else {
         for_each_from(t.root().as_obj(), start.low_u64() as usize, t.shift(), f);
         t.tail().iter().for_each(f);
@@ -847,7 +843,7 @@ pub fn stats_to_string(s: Stats) -> LString {
 #[lean_obj::lean_export("Lean.mkPersistentArray", erased = [0], red_arg(x1, x2))]
 pub fn mk_persistent_array(n: Nat, v: Obj) -> Obj {
     let mut p = parts(empty());
-    for _ in 0..index(&n) {
+    for () in n.cut().times() {
         p = push_parts(p, v.clone());
     }
     build(p).into_obj()
@@ -1240,7 +1236,7 @@ pub fn modify<T: Value>(
     let f = |x: Obj| f(T::from_obj(x)).into_obj();
     let mut p = parts(lean_obj::retype(t));
     if i >= &p.tail_off {
-        let j = index(&i.sub(&p.tail_off));
+        let j = i.sub(&p.tail_off).cut();
         p.tail = with_element(p.tail, j, f);
     } else {
         p.root = at(p.root, i.low_u64() as usize, p.shift, f);

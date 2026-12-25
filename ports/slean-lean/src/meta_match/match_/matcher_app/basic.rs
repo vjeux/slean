@@ -52,7 +52,7 @@ pub fn match_matcher_app_q(
     };
     if let Some(info) = get_matcher_info_core_q(&m.env(), decl_name) {
         let args = get_app_args(e);
-        if args.len() < arity(&info) {
+        if arity(&info) > args.len() {
             return Ok(None);
         }
         let np = small(info.num_params());
@@ -191,7 +191,7 @@ pub mod generic {
         info: MatcherInfo,
         args: &[Expr],
     ) -> Option<MatcherApp> {
-        if args.len() < arity(&info) {
+        if arity(&info) > args.len() {
             return None;
         }
         let np = small(info.num_params());

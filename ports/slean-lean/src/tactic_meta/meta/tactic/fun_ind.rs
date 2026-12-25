@@ -289,7 +289,7 @@ pub fn lambda_telescope1<R>(
         false,
         true,
         false,
-        Some(1),
+        Some(1.into()),
         false,
         |m, xs, body| {
             if xs.len() != 1 {

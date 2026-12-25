@@ -759,9 +759,9 @@ impl<T: Repr + ?Sized> Repr for &T {
         (**self).repr_tuple::<R>(xs)
     }
 }
-/// A `Nat` precedence as the instances compare it.
+/// A `Nat` precedence as the instances compare it, for which all from `max_prec` on are alike.
 pub fn prec_of(n: &Nat) -> u64 {
-    n.to_u64().unwrap_or(u64::MAX)
+    n.cut().min(MAX_PREC as usize) as u64
 }
 /// `Format.text s` (a string literal coerced to `Format`).
 pub fn text(s: &str) -> Format {

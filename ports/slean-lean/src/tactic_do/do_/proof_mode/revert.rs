@@ -114,9 +114,9 @@ pub fn m_revert_forall_n(
     let f = get_app_fn(&tt).clone();
     let mut args = crate::tactic_do::util::get_app_args(&tt);
     args.reverse(); // `T.getAppRevArgs`
-    let (revert_args, others) = args.split_at(n.saturating_usize().min(args.len()));
+    let (revert_args, others) = args.split_at(n.cut().min(args.len()));
     let revert_args: Vec<Expr> = revert_args.iter().rev().cloned().collect();
-    if *n != Nat::small(revert_args.len()) {
+    if n.cut() > revert_args.len() {
         return throw_error(
             m,
             m!(

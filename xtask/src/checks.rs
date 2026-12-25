@@ -994,10 +994,10 @@ fn checked(row: &str, root: &Path, logs: &Path, gib: u64) -> Result<(), String> 
     Ok(())
 }
 
-/// The community's REPL for Lean v4.36.0, which `repl diff` compares slean's with.
+/// The community's REPL for Lean v4.33.1, which `repl diff` compares slean's with. (It has no tag for it: this is v4.33.0's.)
 const REPL: (&str, &str) = (
     "https://github.com/leanprover-community/repl",
-    "1b9fdf8ab81e52ba8651207c07e405129de2ffbe",
+    "bbeedf38e0898869fc3b7c009e1ea877b46204e4",
 );
 
 /// [`REPL`] in `dir`, built once by stock Lean's toolchain `stock`.

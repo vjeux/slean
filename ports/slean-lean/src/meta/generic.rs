@@ -26,6 +26,7 @@ use lean_types::lean::expr::{BinderInfo, Expr};
 use lean_types::lean::local_context::{LocalContext, LocalDecl, LocalDeclKind};
 use lean_types::lean::metavar_context::{LocalInstance, MetavarContext};
 use lean_types::monad::MetaFamily;
+use slean_base::number::Cut;
 use std::sync::Arc;
 
 // The action or the continuation a wrapper runs inside: it runs once and is given up as it starts, so
@@ -521,8 +522,8 @@ pub fn map2_meta_m(
 }
 
 /// An `Option Nat` bound as Rust's.
-fn max_fvars_of(o: &lean_types::Option<Nat>) -> Option<usize> {
-    o.get().map(|n| n.to_small().unwrap_or(usize::MAX))
+fn max_fvars_of(o: &lean_types::Option<Nat>) -> Option<Cut> {
+    o.get().map(Nat::cut)
 }
 
 /// `forallTelescope type k cleanupAnnotations`.
@@ -606,7 +607,7 @@ fn lambda_telescope_with(
     consume_let: bool,
     preserve_nondep_let: bool,
     nondep_let_only: bool,
-    max_fvars: Option<usize>,
+    max_fvars: Option<Cut>,
     cleanup: bool,
 ) -> Obj {
     map2_meta_m(

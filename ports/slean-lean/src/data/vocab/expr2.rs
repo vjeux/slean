@@ -297,10 +297,14 @@ pub fn beta(f: Expr, args: LArray<Expr>) -> Expr {
     v.reverse();
     beta_rev_u(&f, &LArray::from_vec(v), false, false)
 }
-/// `Expr.getNumHeadLambdas e`: through metadata.
+/// `Expr.getNumHeadLambdas e`.
 #[lean_obj::lean_export("Lean.Expr.getNumHeadLambdas", boxed)]
 pub fn get_num_head_lambdas(e: &Expr) -> Nat {
-    let mut n = 0u64;
+    Nat::small(num_head_lambdas(e))
+}
+/// How many lambdas `e` begins with, through metadata.
+pub fn num_head_lambdas(e: &Expr) -> usize {
+    let mut n = 0;
     let mut e = e;
     loop {
         match e.view() {
@@ -309,7 +313,7 @@ pub fn get_num_head_lambdas(e: &Expr) -> Nat {
                 e = body;
             }
             ExprView::Mdata { expr, .. } => e = expr,
-            _ => return nat(n),
+            _ => return n,
         }
     }
 }

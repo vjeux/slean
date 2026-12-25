@@ -512,7 +512,7 @@ fn is_constructor_transition(m: &mut MetaM<'_>, p: &Problem, st: &State) -> R<bo
             m.options(),
             crate::lean_globals::lean::meta::r#match::r#match::MAX_COUNTER_EXAMPLES.get(),
         );
-        Ok(st.counter_examples.len() < max_cex.saturating_usize())
+        Ok(max_cex.cut() > st.counter_examples.len())
     } else {
         Ok(has_ctor_pattern(p)
             && p.alts().iter().all(|a| {

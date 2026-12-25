@@ -743,7 +743,7 @@ pub fn is_sub_prefix_of_aux(
     fn decl(o: &Obj) -> Option<&LocalDecl> {
         LOption::<LocalDecl>::cast_ref(o).get()
     }
-    let (mut i, mut j) = (i.saturating_usize(), j.saturating_usize());
+    let (mut i, mut j) = (i.cut().min(e1.len()), j.cut().min(e2.len()));
     loop {
         let Some(o1) = e1.get(i) else {
             return true;

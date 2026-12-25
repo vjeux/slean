@@ -80,6 +80,20 @@ enum Word {
     AtDot(&'static str),
     /// A string that is this, as a file's ending: `with_extension("x")`, `p.extension()… == "x"`, `ext: "x"`.
     Ending(&'static str),
+    /// A number of Lean's that's read as a machine word, and is this where it doesn't fit one ([`instead`]): there, or by a
+    /// function that does nothing else ([`Reader`]).
+    Else(Instead),
+}
+
+/// What a number of Lean's that doesn't fit a machine word is taken for.
+#[derive(Clone, Copy, PartialEq, Debug)]
+enum Instead {
+    /// The largest word, or another end: `n.to_u64().unwrap_or(u64::MAX)`, `n.to_small().map_or(bytes.len(), f)`.
+    Largest,
+    /// 0: `n.to_u64().unwrap_or(0)`, `n.to_small().unwrap_or_default()`.
+    Zero,
+    /// Nothing, the process ends: `n.to_u64().expect("…")`.
+    End,
 }
 
 struct Question {
@@ -91,7 +105,7 @@ struct Question {
     words: &'static [Word],
 }
 
-use Word::{AtDot, Call, Dot, Ending, Ends, Impl, Is, Number, Path as In, Starts};
+use Word::{AtDot, Call, Dot, Else, Ending, Ends, Impl, Is, Number, Path as In, Starts};
 
 const QUESTIONS: &[Question] = &[
     Question {
@@ -500,6 +514,37 @@ const QUESTIONS: &[Question] = &[
         ],
         words: &[Dot("with_curr_rec_depth")],
     },
+    // spec 002 FR35. A number that's only compared with counts of what is in memory is a `Cut`, whose type can do nothing
+    // else. Any other is taken whole, or has a branch of its own where it doesn't fit. In three questions, so that a place
+    // can't go from one kind to another unseen.
+    Question {
+        name: "number-cut",
+        asks: "which word stands for a number of Lean's that's past every count?",
+        owner: &["engines/lean-obj/src/num.rs"],
+        words: &[
+            Else(Instead::Largest),
+            Call("saturating_usize"),
+            Call("saturating_u64"),
+            Call("saturating_u32"),
+        ],
+    },
+    Question {
+        name: "number-zero",
+        asks: "may a number of Lean's that's too large be 0?",
+        owner: &["engines/lean-obj/src/num.rs"],
+        words: &[Else(Instead::Zero)],
+    },
+    Question {
+        name: "number-end",
+        asks: "may the process end at a number of Lean's that's too large?",
+        owner: &["engines/lean-obj/src/num.rs"],
+        words: &[Else(Instead::End)],
+    },
+];
+
+/// The reads of a number of Lean's that give a word if it fits one.
+const READS: &[&str] = &[
+    "to_u64", "to_u32", "to_usize", "to_i64", "to_small", "unbox",
 ];
 
 /// What compares slean with stock Lean or measures it: a second way is its job.
@@ -617,7 +662,9 @@ type Listed = BTreeMap<(String, String), usize>;
 /// Every place of [`QUESTIONS`]' words outside their owners, by question and file.
 fn places(tree: &Tree) -> BTreeMap<(usize, &str), Vec<Found>> {
     let mut out: BTreeMap<(usize, &str), Vec<Found>> = BTreeMap::new();
-    for ((file, _), found) in tree.0.iter().zip(tree.map(|_, text| words_in(text))) {
+    let readers = readers(tree);
+    let found = tree.map(|file, text| words_in(file, text, &readers));
+    for ((file, _), found) in tree.0.iter().zip(found) {
         for f in found {
             let owned = |o: &&str| file == *o || file.starts_with(&format!("{o}/"));
             if !QUESTIONS[f.0].owner.iter().any(owned) {
@@ -1070,8 +1117,8 @@ fn number(literal: &str) -> Option<u128> {
         .flatten()
 }
 
-/// The words of [`QUESTIONS`] in a file's `text`.
-fn words_in(text: &str) -> Vec<Found> {
+/// The words of [`QUESTIONS`] in the `text` of `file`.
+fn words_in(file: &str, text: &str, readers: &[Reader]) -> Vec<Found> {
     let Ok(code) = text.parse::<TokenStream>() else {
         return Vec::new();
     };
@@ -1080,8 +1127,9 @@ fn words_in(text: &str) -> Vec<Found> {
     // what each name here is short for: a `use` may stand below what uses it, and in another module of the file the name
     // may be another's, so all of them count
     let mut names: HashMap<&str, BTreeSet<&str>> = HashMap::new();
-    // each place where a path stands, with all that it may be, and whether it's a trait that a type gets there
-    let mut paths: Vec<(usize, Vec<String>, bool)> = Vec::new();
+    // each place where a path stands, with all that it may be, and what's there: a trait that a type gets, a function that's
+    // called, or neither
+    let mut paths: Vec<(usize, Vec<String>, As)> = Vec::new();
     // the modules that are imported whole: any name may be one of theirs
     let mut whole: BTreeSet<&str> = BTreeSet::new();
     for t in &toks {
@@ -1090,7 +1138,7 @@ fn words_in(text: &str) -> Vec<Found> {
                 Some(module) => drop(whole.insert(module)),
                 None => {
                     names.entry(name).or_default().insert(path);
-                    paths.push((t.line, vec![path.clone()], false));
+                    paths.push((t.line, vec![path.clone()], As::Other));
                 }
             }
         }
@@ -1117,6 +1165,17 @@ fn words_in(text: &str) -> Vec<Found> {
                     Call(d) => d == n && called,
                     _ => false,
                 });
+                // (what's no number at all in Rust's types, `args[0].unbox().unwrap_or(0)`, is a truth value or one of an
+                // enumeration's; a number has a type, and `.as_obj()` before this)
+                let typed = i > 3 && toks[i - 4].kind == Kind::Name("as_obj".into());
+                if called
+                    && READS.contains(&n.as_str())
+                    && let Some((e, by, _)) = instead(n, &toks[i + 3..])
+                    && (n != "unbox" || typed || e == Instead::Largest)
+                {
+                    let shown = format!(".{n}() … .{by}");
+                    hit(line, &shown, &|w| matches!(w, Else(w) if *w == e));
+                }
                 let dot = |k: &Kind| {
                     matches!(k, Kind::Text(t) if t == ".")
                         || matches!(k, Kind::Literal(l) if l == "'.'")
@@ -1133,16 +1192,9 @@ fn words_in(text: &str) -> Vec<Found> {
                 i += 1;
             }
             Kind::Name(n) => {
-                let mut below = String::new();
-                i += 1;
-                while mark(i, ':') && mark(i + 1, ':') {
-                    let Some(Kind::Name(n)) = toks.get(i + 2).map(|t| &t.kind) else {
-                        break;
-                    };
-                    below.push_str("::");
-                    below.push_str(n);
-                    i += 3;
-                }
+                let begin = i;
+                let below;
+                (below, i) = path_below(&toks, i + 1);
                 let may_be = match names.get(n.as_str()) {
                     Some(known) => known.iter().map(|k| format!("{k}{below}")).collect(),
                     None => {
@@ -1150,8 +1202,20 @@ fn words_in(text: &str) -> Vec<Found> {
                         of.map(|m| format!("{m}{n}{below}")).collect()
                     }
                 };
-                let given = toks.get(i).map(|t| &t.kind) == Some(&Kind::Name("for".into()));
-                paths.push((line, may_be, given));
+                let kind = |j: usize| toks.get(j).map(|t| &t.kind);
+                let named = |j: usize, n: &str| matches!(kind(j), Some(Kind::Name(k)) if k == n);
+                let is = if named(i, "for") {
+                    As::Trait
+                } else if !named(begin.wrapping_sub(1), "fn")
+                    && (kind(i) == Some(&Kind::Open(Delimiter::Parenthesis))
+                        || named(begin.wrapping_sub(2), "map")
+                            && matches!(kind(i), Some(Kind::Close(_))))
+                {
+                    As::Function
+                } else {
+                    As::Other
+                };
+                paths.push((line, may_be, is));
             }
             Kind::Text(t) => {
                 // (in the same statement, shortly after a name that speaks of a file's ending)
@@ -1180,7 +1244,12 @@ fn words_in(text: &str) -> Vec<Found> {
             _ => i += 1,
         }
     }
-    for (line, mut may_be, given) in paths {
+    for (line, mut may_be, there) in paths {
+        if there == As::Function
+            && let Some((r, path)) = reader(file, &may_be, readers)
+        {
+            hit(line, path, &|w| matches!(w, Else(w) if *w == r.instead));
+        }
         for path in &mut may_be {
             if let Some(p) = path.strip_prefix("core::") {
                 *path = format!("std::{p}");
@@ -1189,7 +1258,7 @@ fn words_in(text: &str) -> Vec<Found> {
         let is = |path: &String, w: &Word| {
             let below = |p: &str| path.strip_prefix(p).is_some_and(|r| r.starts_with("::"));
             matches!(w, In(p) if path == p || below(p))
-                || given && matches!(w, Impl(p) if path == p)
+                || there == As::Trait && matches!(w, Impl(p) if path == p)
         };
         // (shown as the first that a question goes by)
         let words = || QUESTIONS.iter().flat_map(|q| q.words);
@@ -1200,6 +1269,270 @@ fn words_in(text: &str) -> Vec<Found> {
     }
     out.sort();
     out
+}
+
+/// What stands in a path below the name before `i`, and where it ends: `::fs::rename`.
+fn path_below(toks: &[Tok], mut i: usize) -> (String, usize) {
+    let mark = |i: usize| toks.get(i).is_some_and(|t| t.kind == Kind::Mark(':'));
+    let mut below = String::new();
+    while mark(i) && mark(i + 1) {
+        let Some(Kind::Name(n)) = toks.get(i + 2).map(|t| &t.kind) else {
+            break;
+        };
+        below.push_str("::");
+        below.push_str(n);
+        i += 3;
+    }
+    (below, i)
+}
+
+/// What a path stands for.
+#[derive(PartialEq)]
+enum As {
+    Trait,
+    Function,
+    Other,
+}
+
+/// The tokens in the parenthesis that `toks` begins with, and those behind it.
+fn arguments(toks: &[Tok]) -> Option<(&[Tok], &[Tok])> {
+    let mut depth = 0;
+    let end = toks.iter().position(|t| {
+        depth += match t.kind {
+            Kind::Open(_) => 1,
+            Kind::Close(_) => -1,
+            _ => 0,
+        };
+        depth == 0
+    })?;
+    Some((toks.get(1..end)?, &toks[end + 1..]))
+}
+
+/// What a number that was `read` as a word is where it doesn't fit, by the calls in `toks` behind that; the call that says
+/// so, and what comes behind it: `.and_then(|n| usize::try_from(n).ok()).unwrap_or(usize::MAX)`. `None` where a branch of
+/// its own says it, or where it's no longer the number that has a default: `.and_then(|i| xs.get(i)).unwrap_or(&nil)`.
+fn instead<'a>(read: &str, mut toks: &'a [Tok]) -> Option<(Instead, &'a str, &'a [Tok])> {
+    loop {
+        let [
+            Tok {
+                kind: Kind::Mark('.'),
+                ..
+            },
+            Tok {
+                kind: Kind::Name(call),
+                ..
+            },
+            rest @ ..,
+        ] = toks
+        else {
+            return None;
+        };
+        let (args, after) = arguments(rest)?;
+        let names = |n: &str| {
+            args.iter()
+                .any(|t| matches!(&t.kind, Kind::Name(k) if k == n))
+        };
+        let calls = || {
+            args.iter()
+                .any(|t| t.kind == Kind::Open(Delimiter::Parenthesis))
+        };
+        let is = match call.as_str() {
+            "unwrap_or_default" => Instead::Zero,
+            // (an enumeration is a boxed scalar, too, and never anything else)
+            "expect" | "unwrap" if read == "unbox" => return None,
+            "expect" | "unwrap" => Instead::End,
+            "unwrap_or" | "map_or" => match args {
+                [
+                    Tok {
+                        kind: Kind::Literal(l),
+                        ..
+                    },
+                    ..,
+                ] if number(l) == Some(0) => Instead::Zero,
+                _ => Instead::Largest,
+            },
+            // still the number, in another type or below a bound
+            "and_then" if names("try_from") || names("try_into") => {
+                toks = after;
+                continue;
+            }
+            "map" if !calls() => {
+                toks = after;
+                continue;
+            }
+            "filter" => {
+                toks = after;
+                continue;
+            }
+            _ => return None,
+        };
+        return Some((is, call, after));
+    }
+}
+
+/// A function that reads a number of Lean's as a word and does nothing else, so that every call of it is a place that does.
+struct Reader {
+    file: String,
+    name: String,
+    instead: Instead,
+}
+
+/// The functions of the tree that are [`Reader`]s, those that only call another one too.
+fn readers(tree: &Tree) -> Vec<Reader> {
+    let words = ["usize", "u64", "u32"];
+    // (whether nothing comes behind it, or only `as usize`)
+    let ends = |toks: &[Tok]| match toks {
+        [] => true,
+        [
+            Tok {
+                kind: Kind::Name(a),
+                ..
+            },
+            Tok {
+                kind: Kind::Name(word),
+                ..
+            },
+        ] => a == "as" && words.contains(&word.as_str()),
+        _ => false,
+    };
+    // of each function that takes one thing and gives a word: its file and name, and what it reads or which other one it is
+    let all = tree.map(|file, text| {
+        let mut toks = Vec::new();
+        if words.iter().any(|w| text.contains(&format!("-> {w} {{")))
+            && let Ok(code) = text.parse()
+        {
+            flat(code, &mut toks);
+        }
+        let mut out = Vec::new();
+        for i in 0..toks.len() {
+            let [
+                Tok {
+                    kind: Kind::Name(f),
+                    ..
+                },
+                Tok {
+                    kind: Kind::Name(name),
+                    ..
+                },
+                rest @ ..,
+            ] = &toks[i..]
+            else {
+                continue;
+            };
+            let Some((of, rest)) = arguments(rest).filter(|_| f == "fn") else {
+                continue;
+            };
+            let [
+                Tok {
+                    kind: Kind::Mark('-'),
+                    ..
+                },
+                Tok {
+                    kind: Kind::Mark('>'),
+                    ..
+                },
+                Tok {
+                    kind: Kind::Name(word),
+                    ..
+                },
+                rest @ ..,
+            ] = rest
+            else {
+                continue;
+            };
+            let several = of.iter().rev().skip(1).any(|t| t.kind == Kind::Mark(','));
+            let Some((body, _)) =
+                arguments(rest).filter(|_| !several && words.contains(&word.as_str()))
+            else {
+                continue;
+            };
+            if body.iter().any(|t| t.kind == Kind::Mark(';')) {
+                continue;
+            }
+            let read = body.iter().enumerate().find_map(|(j, t)| match &t.kind {
+                Kind::Name(n) if READS.contains(&n.as_str()) => instead(n, body.get(j + 3..)?),
+                _ => None,
+            });
+            let calls = match body.first().map(|t| &t.kind) {
+                Some(Kind::Name(n)) => {
+                    let (below, end) = path_below(body, 1);
+                    let after = arguments(&body[end..]).filter(|(_, after)| ends(after));
+                    after.map(|_| format!("{n}{below}"))
+                }
+                _ => None,
+            };
+            let read = read.filter(|(_, _, after)| ends(after)).map(|r| r.0);
+            out.push((file.to_string(), name.clone(), read, calls));
+        }
+        out
+    });
+    let mut left: Vec<_> = all.into_iter().flatten().collect();
+    let mut out: Vec<Reader> = Vec::new();
+    loop {
+        let before = out.len();
+        left.retain(|(file, name, read, calls)| {
+            let by = || reader(file, calls.as_slice(), &out).map(|(r, _)| r.instead);
+            let Some(instead) = read.or_else(by) else {
+                return true;
+            };
+            let (file, name) = (file.clone(), name.clone());
+            out.push(Reader {
+                file,
+                name,
+                instead,
+            });
+            false
+        });
+        if out.len() == before {
+            return out;
+        }
+    }
+}
+
+/// The module that a file is, with its crate's name first: `ports/slean-lean/src/meta/arena.rs` is `slean_lean`, `meta`,
+/// `arena`.
+fn module(file: &str) -> Vec<String> {
+    let file = file.trim_end_matches(".rs").replace("/src/", "/");
+    let names = file
+        .split('/')
+        .skip(1)
+        .filter(|n| !matches!(*n, "mod" | "lib" | "main"));
+    names.map(|n| n.replace('-', "_")).collect()
+}
+
+/// The [`Reader`] that a path in `file` is which may be any of `paths`, and that path.
+fn reader<'a, 'p>(
+    file: &str,
+    paths: &'p [String],
+    readers: &'a [Reader],
+) -> Option<(&'a Reader, &'p str)> {
+    paths.iter().find_map(|path| {
+        let mut parts = path.split("::").map(String::from).collect::<Vec<_>>();
+        let name = parts.pop()?;
+        let mut named = readers.iter().filter(|r| r.name == name).peekable();
+        named.peek()?;
+        let own = module(file);
+        let below = |to: usize, parts: &[String]| [&own[..to.min(own.len())], parts].concat();
+        let may_be = match parts.first().map(String::as_str) {
+            Some("crate") => vec![below(1, &parts[1..])],
+            // (from a module within the file, `super` is the file's own)
+            Some("super") => {
+                let up = parts.iter().take_while(|p| *p == "super").count();
+                let to = |up: usize| below(own.len().saturating_sub(up), &parts[up.max(1)..]);
+                vec![to(up), below(own.len() + 1 - up, &parts[up..])]
+            }
+            Some("self") => vec![below(own.len(), &parts[1..])],
+            _ => vec![below(own.len(), &parts), parts],
+        };
+        // (it may stand in a module within its file)
+        let is = |r: &&Reader| {
+            let of = module(&r.file);
+            may_be
+                .iter()
+                .any(|m| m.starts_with(&of) && m.len() <= of.len() + 1)
+        };
+        Some((named.find(is)?, path.as_str()))
+    })
 }
 
 // ── 2. A new function isn't one that's there already ──
@@ -1656,7 +1989,7 @@ mod tests {
 
     /// What `text` contains of the question `name`, as it stands there.
     fn asked(name: &str, text: &str) -> Vec<(usize, String)> {
-        let found = words_in(text).into_iter();
+        let found = words_in("", text, &[]).into_iter();
         found
             .filter(|(q, ..)| QUESTIONS[*q].name == name)
             .map(|(_, line, word)| (line, word))
@@ -1823,7 +2156,8 @@ mod tests {
                     fn rename() { fs::rename(a, b); rename(); } // std::fs::rename(a, b)\n\
                     #[cfg(test)]\nmod tests {\n use std::fs;\n fn t() { fs::rename(a, b); }\n}\n\
                     #[cfg(all(test, unix))]\nfn t() { std::fs::rename(a, b) }\n";
-        assert!(words_in(text).is_empty(), "{:?}", words_in(text));
+        let found = words_in("", text, &[]);
+        assert!(found.is_empty(), "{found:?}");
         // a word that's also a file's ending, where it isn't one
         let text = "#[lean_obj::lean_export(\"Lake.Module.olean\", boxed)] fn f() { let context = extend(\"slean\"); facet(&[\"module\", \"olean\"]); dir.join(\"ir\") }";
         assert_eq!(lines("module-files", text), [0usize; 0]);
@@ -1834,6 +2168,92 @@ mod tests {
                 "#[cfg(not(test))]\nfn f() { std::process::exit(1) }"
             ),
             [2]
+        );
+    }
+
+    /// spec 002 FR35: a number of Lean's that's read as a word is found, by what it is where it doesn't fit one, also where the
+    /// default stands behind a conversion, and at each call of a function that does nothing else. One that has a branch of its
+    /// own there isn't.
+    #[test]
+    fn a_number_read_as_a_word_is_found_by_what_it_is_past_one() {
+        let kinds = |text: &str| -> Vec<(&str, usize)> {
+            let readers = readers(&Tree(vec![("a/src/b.rs".into(), text.into())]));
+            let found = words_in("a/src/b.rs", text, &readers);
+            let named = found.iter().map(|(q, line, _)| (QUESTIONS[*q].name, *line));
+            named.filter(|(q, _)| q.starts_with("number-")).collect()
+        };
+        let one = |read: &str| {
+            kinds(&format!(
+                "fn f(n: &Nat, xs: &[u8], ys: &Obj) {{\n let i = {read}; }}"
+            ))
+        };
+        for largest in [
+            "n.to_u64().unwrap_or(u64::MAX)",
+            "n.to_small().map_or(xs.len(), |n| n.min(xs.len()))",
+            "n.to_u64().and_then(|n| usize::try_from(n).ok()).unwrap_or(usize::MAX)",
+            "n.to_u64().map(|n| n as usize).unwrap_or(xs.len())",
+            "n.to_small().filter(|n| *n < 9).unwrap_or(9)",
+            "ys.as_obj().unbox().unwrap_or(usize::MAX)",
+            "n.saturating_u32()",
+        ] {
+            assert_eq!(one(largest), [("number-cut", 2)], "{largest}");
+        }
+        for zero in [
+            "n.to_u64().unwrap_or(0) as usize",
+            "n.to_small().unwrap_or_default()",
+            "ys.as_obj().unbox().unwrap_or(0)",
+        ] {
+            assert_eq!(one(zero), [("number-zero", 2)], "{zero}");
+        }
+        assert_eq!(
+            one("n.to_u64().expect(\"a small one\")"),
+            [("number-end", 2)]
+        );
+        for other in [
+            "n.to_u64()",
+            "n.to_small().is_some_and(|n| n < 7)",
+            "n.to_u64().map(|n| g(n))",
+            "n.to_small().and_then(|i| xs.get(i)).unwrap_or(&b)",
+            "n.cut().min(xs.len())",
+            // a truth value or an enumeration's
+            "p.apply1(n).unbox().unwrap_or(0) != 0",
+            "ys.unbox().expect(\"a Bool\")",
+        ] {
+            assert_eq!(one(other), [], "{other}");
+        }
+        // through a function of the file's own, one that calls it, and another module's
+        let own = "fn small(n: &Nat) -> usize { n.to_small().unwrap_or(usize::MAX) }\n\
+                   fn arity(i: &Info) -> usize {\n small(i.num()) }\n\
+                   mod x { fn g(i: &Info) -> bool {\n arity(i) > super::small(i.b()) } }\n\
+                   fn twice(n: &Nat) -> usize {\n small(n) * 2 }";
+        assert_eq!(kinds(own), [1, 3, 5, 5, 7].map(|l| ("number-cut", l)));
+        let tree = Tree(vec![
+            (
+                "p/a-b/src/m/util.rs".into(),
+                "pub fn small(n: &Nat) -> usize { n.to_small().unwrap_or(0) }".into(),
+            ),
+            ("p/a-b/src/m/x.rs".into(), String::new()),
+        ]);
+        let readers = readers(&tree);
+        let in_x = |text: &str| words_in("p/a-b/src/m/x.rs", text, &readers).len();
+        for call in [
+            "crate::m::util::small(n)",
+            "super::util::small(n)",
+            "a_b::m::util::small(n)",
+        ] {
+            assert_eq!(in_x(&format!("fn f(n: &Nat) {{ {call}; }}")), 1, "{call}");
+        }
+        assert_eq!(
+            in_x("use super::util::small;\nfn f(n: &Nat, m: &Nat) { small(n); small(m); }"),
+            2
+        );
+        assert_eq!(
+            in_x("use super::util::*;\nfn f(ns: &[Nat]) { ns.iter().map(small); }"),
+            1
+        );
+        assert_eq!(
+            in_x("fn small(n: u8) -> u8 { n }\nfn f() { crate::other::small(3); }"),
+            0
         );
     }
 

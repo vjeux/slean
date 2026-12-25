@@ -467,9 +467,9 @@ pub fn inline_matchers(m: &mut CoreM<'_>, e: Expr) -> Res<Expr> {
             if let Some(info) = mi::get_matcher_info_core_q(&env, &decl_name) {
                 let arity = mi::arity(&info);
                 let num_args = e.get_app_num_args();
-                if num_args > arity {
+                if arity < num_args {
                     return Ok(Step::Continue(None));
-                } else if num_args < arity {
+                } else if arity > num_args {
                     let ty = crate::meta::imports::infer_type(mm, e.clone())?;
                     let e0 = e.clone();
                     let expanded = mm.forall_telescope_reducing_aux(
@@ -489,7 +489,7 @@ pub fn inline_matchers(m: &mut CoreM<'_>, e: Expr) -> Res<Expr> {
                 } else {
                     let args = e.get_app_args();
                     let alt_num_params = mi::alt_num_params(&info);
-                    let first_alt = mi::get_first_alt_pos(&info);
+                    let first_alt = mi::get_first_alt_pos(&info).min(args.len());
                     let inlined = inline_matcher_aux(
                         mm,
                         &decl_name,
