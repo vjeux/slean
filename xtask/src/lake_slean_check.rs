@@ -38,6 +38,7 @@ mod many_waits;
 mod names_like_files;
 mod names_of_lake;
 mod native_reads;
+mod nobodys;
 mod one_ends;
 mod one_limit;
 mod own_directories;
@@ -7784,6 +7785,20 @@ fn step_148(check: &Check) -> Result<(), String> {
     Ok(())
 }
 
+/// Step 149 of [`run`].
+fn step_149(check: &Check) -> Result<(), String> {
+    // 149. Imports of modules that no library has (spec 031 FR138): see [`nobodys`].
+    let dir = check.scratch.join("nobodys");
+    let wrong = nobodys::wrong(&dir, &check.lake, check.native_env()[0])?;
+    check.step(
+        149,
+        "an import that no library has is built, an input, or an error (spec 031 FR138)",
+        wrong.is_empty(),
+        wrong.join("\n"),
+    );
+    Ok(())
+}
+
 /// Step 98 of [`run`].
 fn step_98(check: &Check) -> Result<(), String> {
     let scratch = &check.scratch;
@@ -8314,6 +8329,7 @@ const STEPS: &[Step] = &[
     #[cfg(target_os = "linux")]
     (147, step_147),
     (148, step_148),
+    (149, step_149),
     (131, step_131),
     (139, step_139),
     (98, step_98),
