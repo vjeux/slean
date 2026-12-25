@@ -150,6 +150,8 @@ pub fn run_lean_main_with_args(
         }
         Err(e) => crate::closure::est_out(Err(e)),
     };
+    // spec 044 FR53: the process ends with this function's caller
+    slean_rt::ending::work_is_done();
     // SAFETY: the task manager was started (or never started, which finalizing allows).
     unsafe { lean_finalize_task_manager() };
     match crate::closure::decode_est_out(res) {

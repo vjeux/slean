@@ -255,8 +255,8 @@ fn a_task_that_waits_for_a_forgotten_promise_never_runs() {
     let (_, freed, tasks) = session::census();
     assert_eq!(tasks, 3);
     end(s);
+    until("the tasks' functions are freed", || refs(o) == 1);
     assert_eq!(ran.load(Ordering::SeqCst), 0, "a task that waited ran");
-    assert_eq!(refs(o), 1, "the tasks' functions are freed");
     assert_eq!(session::census().1, freed + 1, "the session is freed");
     assert_eq!(session::census().2, 0, "no task carries it");
 }
@@ -291,8 +291,8 @@ fn tasks_that_wait_for_each_other_s_promise_are_freed() {
     assert_eq!(refs(o), 3);
     let freed = session::census().1;
     end(s);
+    until("the tasks and their promises are freed", || refs(o) == 1);
     assert_eq!(ran.load(Ordering::SeqCst), 0, "a task that waited ran");
-    assert_eq!(refs(o), 1, "the tasks and their promises are freed");
     assert_eq!(session::census().1, freed + 1, "the session is freed");
 }
 
@@ -472,6 +472,50 @@ fn waiting_for_a_session_s_tasks_leaves_out_those_that_wait() {
     assert_eq!(ran.load(Ordering::SeqCst), 3, "the tasks that run end");
     end(s);
     until("the tasks are freed", || refs(o) == 1);
+}
+
+/// spec 044 FR47: the thread that ends a session doesn't free what the session held, nor what its tasks did that never ran:
+/// a module's answer waits for that thread, which freed the module's whole environment first.
+#[test]
+fn what_a_session_held_is_freed_by_another_thread() {
+    let _turn = turn();
+    /// The threads that freed one of them.
+    static BY: Mutex<Vec<std::thread::ThreadId>> = Mutex::new(Vec::new());
+    unsafe extern "C-unwind" fn finalize(_: *mut c_void) {
+        std::thread::sleep(Duration::from_secs(1));
+        BY.lock().unwrap().push(std::thread::current().id());
+    }
+    unsafe extern "C-unwind" fn nothing(_: *mut c_void, _: *mut lean_object) {}
+    let class = lean_register_external_class(Some(finalize), Some(nothing));
+    // SAFETY: a fresh external object without data.
+    let slow = || unsafe { lean_alloc_external(class, core::ptr::null_mut()) };
+    let (p, never) = promise();
+    let s = Session::new();
+    s.run(|| {
+        let held = slow();
+        // SAFETY: the object's one reference is the session's from here on; the closure has one of its own to the other.
+        unsafe {
+            lean_mark_mt(held);
+            session::hold(held as usize);
+            let waits = slow();
+            lean_dec(map(never, waits, true, || {
+                unreachable!("its promise is never kept")
+            }));
+            lean_dec(waits);
+        }
+    })
+    .unwrap();
+    let start = Instant::now();
+    end(s);
+    assert!(
+        start.elapsed() < Duration::from_millis(900),
+        "it freed them"
+    );
+    let by = || BY.lock().unwrap().clone();
+    until("both were freed", || by().len() == 2);
+    assert!(!by().contains(&std::thread::current().id()));
+    // SAFETY: the promise, this test's.
+    unsafe { lean_dec(p) };
 }
 
 /// spec 044 FR47: what a session leaves isn't freed where its last task ends, under the task manager's

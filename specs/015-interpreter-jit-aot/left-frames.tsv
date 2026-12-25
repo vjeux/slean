@@ -99,6 +99,7 @@ slean-kernel-lean	stack	NO_OTHER	thread-local	noted	put back
 slean-lake	build::creating::Creating::find_or_create	Done	drop	apart	Lake's own work around a build's jobs, in none of which stock Lean catches an error of the interpreter's
 slean-lake	build::lake_workers	ModuleProcess	drop	apart	Lake's own work around a build's jobs, in none of which stock Lean catches an error of the interpreter's
 slean-lake	build::lake_workers	Slot	drop	apart	Lake's own work around a build's jobs, in none of which stock Lean catches an error of the interpreter's
+slean-lake	build::lake_workers::lean_runner::worker_loop	AtWork	drop	apart	Lake's own work around a build's jobs, in none of which stock Lean catches an error of the interpreter's
 slean-lake	build::lake_workers::lean_runner::worker_loop	RunnerGuard	drop	apart	Lake's own work around a build's jobs, in none of which stock Lean catches an error of the interpreter's
 slean-lake	build::lake_workers::machine_lanes	Lane	drop	apart	Lake's own work around a build's jobs, in none of which stock Lean catches an error of the interpreter's
 slean-lake	build::lake_workers::muxed	Place	drop	apart	Lake's own work around a build's jobs, in none of which stock Lean catches an error of the interpreter's
