@@ -239,6 +239,8 @@ pub fn process_input_from(
     }
     let (mut after, messages, trees) =
         process_commands_with_info_trees(input_ctx, parser_state, from, publish)?;
+    // spec 014 FR105: no environment with other imports gets an id, for the commands after it to believe
+    slean_lean::env::module_data::check_goes_on(after.env(), initial.env())?;
     if !hits {
         after = with_scope_opts(after, |o| options::erase(o, off));
     }

@@ -1850,7 +1850,7 @@ pub fn constants_up_to(env: &LeanEnvironment, part: ConstPart) -> &ConstMap {
 pub fn names_taken(
     env: &LeanEnvironment,
 ) -> slean_base::sync::Arc<[crate::env::const_trie::Taken]> {
-    crate::env::module_data::taken_in(made_by_import(env)).unwrap_or_default()
+    crate::env::module_data::names_taken_in(made_by_import(env)).unwrap_or_default()
 }
 
 /// Notes `taken` as the names that [`names_taken`] gives for `env`, which no import of this process made.

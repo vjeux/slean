@@ -4,10 +4,13 @@
 //! own code does, which saving a module runs. So the objects are made again of the bytes, for nobody else, and what these say is what
 //! an importer reads.
 
+use crate::environment::AxiomsSaid;
+use crate::unfit::made_of;
 use lean_obj::{LArray, LString, Nat, Obj, Value as _};
 use lean_types::lean::declaration::ConstantInfo;
 use slean_base::hash::table::{FxHashMap, FxHashSet};
 use slean_base::number::{Integer, Natural};
+use slean_olean::equiv::EXPORTED_AXIOMS;
 use slean_olean::image::{Image, Ptr, check_child};
 use slean_olean::image::{TAG_ARRAY, TAG_MAX_CTOR, TAG_MPZ, TAG_STRING};
 use slean_olean::module::ModuleData;
@@ -38,6 +41,27 @@ pub(crate) fn constants(img: &Image) -> Result<(Constants, Constants)> {
         at.into_iter().map(one).collect()
     };
     Ok((all(whole)?, all(shown)?))
+}
+
+/// Whether the list of axioms of each part of the module in `img` is there once and says what `axioms` does, or isn't there where that says
+/// nothing.
+pub(crate) fn says_axioms(img: &Image, axioms: &AxiomsSaid) -> Result<bool> {
+    let mut objects = Objects {
+        img,
+        made: FxHashMap::default(),
+    };
+    for part in img.parts() {
+        let mut said = Vec::new();
+        for (name, entries) in ModuleData::read(img, part.root())?.entries {
+            if img.name_is(name, EXPORTED_AXIOMS)? {
+                said.push(made_of(&objects.at(entries)?));
+            }
+        }
+        if said != Vec::from_iter(axioms.0) {
+            return Ok(false);
+        }
+    }
+    Ok(true)
 }
 
 /// The objects made of an image's bytes, each once.

@@ -423,6 +423,11 @@ pub(crate) mod raw_ops {
 pub mod raw {
     use super::*;
 
+    /// Whether no bucket of `m` has an entry, whatever the map says of its size.
+    pub fn holds_nothing(m: &Obj) -> bool {
+        buckets_of(m).iter().all(|b| cell(b).is_none())
+    }
+
     /// The stored key equal to `k` and its value.
     pub fn find_entry<'a>(ops: &impl KeyOps, m: &'a Obj, k: &Obj) -> Option<(&'a Obj, &'a Obj)> {
         if buckets_of(m).is_empty() {

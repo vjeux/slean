@@ -273,6 +273,10 @@ fn read(
     let incr: IncrSnapshot = Value::from_obj(crate::reuse::batch::unwrap_root(root));
     // Its environment's modules were read from those packs: a snapshot saved after it names them.
     if let Some(env) = header_env(incr.snap()) {
+        // (spec 014 FR105: what its import gave, an environment after a later command can have otherwise)
+        for base in [env.base().private(), env.base().public()] {
+            slean_kernel_lean::environment::note_import(base);
+        }
         crate::env::environment::note_names_taken(&env, taken);
         let header = crate::env::environment::header(&env);
         crate::env::pack_read::note_packs_read(header.regions(), &packs);
