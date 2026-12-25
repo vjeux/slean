@@ -250,8 +250,10 @@ stands what the kernel's own terms can't hold, and its value changes. -/
 -- ends: (kernel) 'always' was changed after it was added to the environment
 
 -- case: names below zero
-/-! Nothing is wrong here: of the constants that got in without a check, two have names that the kernel's own terms can't
-hold, and one a number. Each is itself, and stays what it was. -/
+/-! Nothing is wrong here: of the constants that got in without a check, as the file asks for, two have names that the kernel's own
+terms can't hold, and one a number. Each is itself, and stays what it was. -/
+set_option debug.skipKernelTC true in
+example : 1 = 1 := rfl
 #eval! show MetaM Unit from do
   for k in [5, 6] do
     define (.num `odd (← belowZero k)) (mkConst ``Nat) (mkRawNatLit k) (doCheck := false)
@@ -286,8 +288,10 @@ theorem again : (fun ((a, b) : Nat × Nat) => a + b) = (fun ((a, b) : Nat × Nat
 -- ends: well
 
 -- case: terms that only a metaprogram writes
-/-! Nothing is changed here either. No check has seen these constants, and what they are when they got in is what is written: fields
-that no structure has, however long their numbers are, and variables of nobody's. -/
+/-! Nothing is changed here either. No check has seen these constants, as the file asks for, and what they are when they got in is what
+is written: fields that no structure has, however long their numbers are, and variables of nobody's. -/
+set_option debug.skipKernelTC true in
+example : 1 = 1 := rfl
 run_meta
   let pair := mkApp4 (mkConst ``Prod.mk [0, 0]) (mkConst ``Nat) (mkConst ``Nat) (mkNatLit 1) (mkNatLit 2)
   let odd : List (Name × Expr) := [

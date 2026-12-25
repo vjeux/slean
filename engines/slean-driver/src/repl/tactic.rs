@@ -298,6 +298,12 @@ pub fn proof_status(p: &ProofSnapshot) -> Result<String, String> {
             if slean_lean::data::util::sorry::has_sorry(&pf) {
                 return Ok("Incomplete: contains sorry".to_string());
             }
+            // (spec 014 FR103: a constant that a tactic added without a check is checked now)
+            let env = slean_lean::core::rt::CoreOps::env(m.inner_mut());
+            if let Err(e) = slean_lean::env::module_data::check_one(&env, &Name::anonymous()) {
+                let e = slean_init::system::init::system::io_error::to_string(e);
+                return Ok(format!("Error: kernel type check failed: {}", e.as_str()));
+            }
             Ok("Completed".to_string())
         })
     });

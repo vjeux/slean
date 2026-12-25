@@ -13,9 +13,12 @@ fn upper_more(n: u32, more: &str) -> String {
     format!("import Base.Data\n\ndef Upper.n : Nat := Base.n + {n}\n{more}")
 }
 
-/// A theorem that states `False` and has no proof of it, put into the module without a check.
+/// A theorem that states `False` and has no proof of it, put into the module without a check, as the file asks for.
 const FORGED: &str = "import Lean
 open Lean Elab Command
+
+set_option debug.skipKernelTC true in
+example : 1 = 1 := rfl
 
 run_cmd liftCoreM do
   let decl : Declaration := .thmDecl

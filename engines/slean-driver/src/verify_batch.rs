@@ -14,6 +14,7 @@ use lean_types::init::prelude::{Name, PosRaw};
 use lean_types::prelude::*;
 use serde_json::{Value as Json, json};
 use slean_base::sync::{Arc, Mutex, OnceLock};
+use slean_lean::env::add_decl::{AtWork, asks_for_unchecked};
 use std::io::{BufRead, Write};
 use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 use std::time::Instant;
@@ -874,6 +875,11 @@ impl Work {
         };
         let line_offset = s.code[..split.body_start].matches('\n').count();
         let body = &s.code[split.body_start..];
+        // spec 014 FR103: the text is at work until the answer is there, whose axioms go by what it asks for: each constant that
+        // nobody checked is one. (With `--kernel-replay` the kernel checks them all.)
+        let text = AtWork::file(|| asks_for_unchecked(&s.code, self.opts.get()));
+        let replay = KERNEL_REPLAY.load(Ordering::Relaxed);
+        let asks = text.as_ref().is_some_and(AtWork::asks);
         // spec 033 FR12: what the file declares, also what its last environment lacks
         let claims = slean_lean::env::claims::Recording::of_process();
         let r = slean_lean::elab::frontend::process(
@@ -890,15 +896,20 @@ impl Work {
             }
         };
         let mut messages = messages_of(&msgs, line_offset);
+        // spec 014 FR99, FR103: what `lean` asks at the end of a run
+        if let Err(e) = slean_lean::env::module_data::check_declared(&env_after, asks) {
+            let e = slean_init::system::init::system::io_error::to_string(e);
+            messages.push(json!({
+                "severity": "error", "line": 1, "column": 0,
+                "text": e.as_str(),
+            }));
+        }
+        let _text = text.filter(|_| !replay);
         // `--kernel-replay`: what the file declared checked again by the kernel, from the imported
         // environment (`Lean.Kernel.Environment.replay`, as `leanchecker` does), whatever options
         // or metaprograms added it (`debug.skipKernelTC`, `addDecl` from `run_cmd`).
-        let judged = slean_lean::env::claims::judge(
-            self.env.get(),
-            &env_after,
-            &claims.finish(),
-            KERNEL_REPLAY.load(Ordering::Relaxed),
-        );
+        let judged =
+            slean_lean::env::claims::judge(self.env.get(), &env_after, &claims.finish(), replay);
         if let Some(e) = judged.kernel {
             messages.push(json!({
                 "severity": "error", "line": 1, "column": 0,

@@ -47,6 +47,7 @@ const WHAT_IS_WRITTEN: &str = "what_is_written.lean";
 const WHAT_SAVING_RUNS: &str = "what_saving_runs.lean";
 const WHAT_THE_LIBRARY_SHOWS: &str = "what_the_library_shows.lean";
 const WHAT_IS_SHOWN: &str = "what_is_shown.lean";
+const WITHOUT_A_CHECK: &str = "without_a_check.lean";
 
 /// spec 014 FR15: a numeral of some 2 M bits in a declaration's terms is decoded for the fast
 /// kernel from its limbs: both kernels accept the two theorems over it, and the fast kernel's
@@ -106,13 +107,55 @@ fn a_constant_changed_after_it_got_in_is_refused() {
 /// by hand.
 #[test]
 fn what_a_module_says_is_what_got_in() {
+    each_case_ends_as_it_says(WHAT_IS_WRITTEN, 21);
+}
+
+/// spec 014 FR103: a constant that got in without a check, whoever put it there, is checked when a run ends or a report on axioms asks,
+/// and where it's wrong, the run fails and leaves neither module nor snapshot; so it does where only something that was built on it is
+/// left. Where the user asks for constants without a check, they are let in, and are axioms. What each case has to say stands in the
+/// file, worked out by hand.
+#[test]
+fn what_got_in_without_a_check_is_checked_at_the_end() {
+    each_case_ends_as_it_says(WITHOUT_A_CHECK, 15);
+}
+
+/// The REPL's answers to `asks`, one after the other, in the directory `dir`, whose modules it finds.
+fn repl(lean: &std::path::Path, dir: &std::path::Path, asks: &[&str]) -> Vec<String> {
+    let mut repl = Command::new(lean.with_file_name("repl"))
+        .env("SLEAN_PROOF_CACHE", "0")
+        .env("LEAN_PATH", dir)
+        .current_dir(dir)
+        .stdin(std::process::Stdio::piped())
+        .stdout(std::process::Stdio::piped())
+        .spawn()
+        .expect("run repl");
+    let mut to = repl.stdin.take().expect("its input");
+    let all: String = asks.iter().map(|ask| format!("{ask}\n\n")).collect();
+    std::io::Write::write_all(&mut to, all.as_bytes()).expect("the requests");
+    drop(to);
+    let out = repl.wait_with_output().expect("its answers");
+    let out = String::from_utf8_lossy(&out.stdout);
+    let answers: Vec<String> = out.trim().split("\n\n").map(str::to_owned).collect();
+    assert_eq!(answers.len(), asks.len(), "{out}");
+    answers
+}
+
+/// `text` as JSON has it.
+fn quoted(text: &str) -> String {
+    let text = text.replace('\\', "\\\\").replace('"', "\\\"");
+    format!("\"{}\"", text.replace('\n', "\\n"))
+}
+
+/// Runs `lean` on each of the `count` cases of `file`: with a module to write, without one, and with a snapshot to save. It has to say
+/// the lines that end as those after `-- says: ` do, and end as `-- ends: ` says, or, where it writes a module, as `-- writes: ` does.
+fn each_case_ends_as_it_says(file: &str, count: usize) {
     let Some(lean) = lean() else { return };
-    let dir = std::env::temp_dir().join(format!("slean-written-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("slean-{file}-{}", std::process::id()));
     std::fs::create_dir_all(&dir).expect("a directory");
+    let cases = cases(file);
+    assert_eq!(cases.len(), count);
     let of = |name: &str| dir.join(name);
     let (file, module, snapshot) = (of("Case.lean"), of("Case.olean"), of("Case.incr"));
-    let cases = cases(WHAT_IS_WRITTEN);
-    assert_eq!(cases.len(), 21);
     for (name, text) in cases {
         std::fs::write(&file, &text).expect("the case");
         let said = |what: &'static str| text.lines().filter_map(move |l| l.strip_prefix(what));
@@ -154,6 +197,144 @@ fn what_a_module_says_is_what_got_in() {
             }
         }
     }
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// spec 014 FR103: whoever imports a module is told which constants nobody checked, in what the module says of axioms: by slean, and by
+/// Lean itself.
+#[test]
+fn an_importer_is_told_which_constants_nobody_checked() {
+    let (Some(lean), Some(stock)) = (lean(), slean_test_env::stock_lean()) else {
+        return;
+    };
+    let stock = stock.join("bin/lean");
+    let dir = std::env::temp_dir().join(format!("slean-told-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).expect("a directory");
+    let cases = cases(WITHOUT_A_CHECK);
+    let of = |name: &str| cases.iter().find(|(n, _)| n == name).expect("the case");
+    let (_, asks) = of("a file that asks for it");
+    let uses = "import Asks\ntheorem of : False := on\ntheorem also : True := both.2\n\
+                #print axioms wrong\n#print axioms of\n#print axioms also\n#print axioms fine";
+    let told = "'wrong' depends on axioms: [wrong]\n'of' depends on axioms: [wrong]\n\
+                'also' depends on axioms: [mine, right]\n'fine' does not depend on any axioms\n";
+    std::fs::write(dir.join("Asks.lean"), asks).expect("the module");
+    std::fs::write(dir.join("Uses.lean"), uses).expect("its importer");
+    let run = |lean: &std::path::Path, args: &[&str]| {
+        let mut c = Command::new(lean);
+        c.env("SLEAN_PROOF_CACHE", "0").env("LEAN_PATH", &dir);
+        let o = c.current_dir(&dir).args(args).output().expect("run lean");
+        let said = String::from_utf8_lossy(&o.stdout) + String::from_utf8_lossy(&o.stderr);
+        said.into_owned()
+    };
+    let written = run(&lean, &["Asks.lean", "-o", "Asks.olean"]);
+    for lean in [&lean, &stock] {
+        let says = run(lean, &["Uses.lean"]);
+        assert_eq!(says, told, "{}, after:\n{written}", lean.display());
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// spec 014 FR103: a run doesn't go on from the snapshot of one whose file asked for constants without a check, which doesn't say which of
+/// them those are: what it says of axioms is what a run without a snapshot does.
+#[test]
+fn a_snapshot_with_constants_that_nobody_checked_is_not_used() {
+    let Some(lean) = lean() else { return };
+    let dir = std::env::temp_dir().join(format!("slean-saved-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).expect("a directory");
+    let cases = cases(WITHOUT_A_CHECK);
+    let of = |name: &str| cases.iter().find(|(n, _)| n == name).expect("the case");
+    let (_, asks) = of("a file that asks for it");
+    let run = |text: &str, args: &[&str]| {
+        std::fs::write(dir.join("Case.lean"), text).expect("the case");
+        let mut c = Command::new(&lean);
+        c.env("SLEAN_PROOF_CACHE", "0").current_dir(&dir);
+        let o = c.arg("Case.lean").args(args).output().expect("run lean");
+        let out = String::from_utf8_lossy(&o.stdout) + String::from_utf8_lossy(&o.stderr);
+        (o.status.success(), out.into_owned())
+    };
+    let more = "\ntheorem of : False := wrong\n#print axioms of";
+    let (well, _) = run(asks, &["--incr-save=Case.incr"]);
+    assert!(well && dir.join("Case.incr").exists());
+    // The next version asks as well; and one that doesn't any more, though the constants are still the same.
+    let (well, out) = run(&format!("{asks}{more}"), &["--incr-load=Case.incr"]);
+    assert!(
+        well && out.contains("'of' depends on axioms: [wrong]"),
+        "{out}"
+    );
+    let silent = asks.replace("set_option debug.skipKernelTC true in\n", "");
+    let (well, out) = run(&format!("{silent}{more}"), &["--incr-load=Case.incr"]);
+    assert!(
+        !well && out.contains("'wrong' was added without a check, and the kernel refuses it"),
+        "{out}"
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// spec 014 FR103: the REPL says after each command what of its environment is wrong for having got in without a check, but for the
+/// commands that go on from one that asks for it; it pickles nothing that the kernel refuses, and a proof that a tactic made of such a
+/// constant isn't completed.
+#[test]
+fn the_repl_checks_what_got_in_without_a_check() {
+    let Some(lean) = lean() else { return };
+    let text = std::fs::read_to_string(data(WITHOUT_A_CHECK)).expect("the file");
+    let (head, _) = text.split_once("\n-- case: ").expect("what its cases use");
+    let dir = std::env::temp_dir().join(format!("slean-unchecked-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).expect("a directory");
+    let on = |env: usize, text: &str| format!("{{\"cmd\": {}, \"env\": {env}}}", quoted(text));
+    let pickle = |env: usize, to: &str| format!("{{\"pickleTo\": \"{to}\", \"env\": {env}}}");
+    let assume =
+        |name: &str, says: &str| format!("assume `{name} (mkConst ``{says}) (mkConst ``trivial)");
+    let (a_wrong, a_right) = (assume("wrong", "False"), assume("right", "True"));
+    let asks_for_it = "set_option debug.skipKernelTC true in\nexample : 1 = 1 := rfl";
+    let by_wrong = format!("(\n  run_tac liftMetaM ({a_wrong})\n  exact False.elim wrong)");
+    let refused = "(kernel) 'wrong' was added without a check, and the kernel refuses it";
+    // Each request, a text that its answer has besides, and whether it has that error.
+    let asks = [
+        (
+            format!("{{\"cmd\": {}}}", quoted(head)),
+            "\"env\": 0",
+            false,
+        ),
+        (on(0, &format!("run_meta {a_wrong}")), "\"env\": 1", true),
+        (on(1, "theorem on : False := wrong"), "\"env\": 2", true),
+        (on(0, asks_for_it), "\"env\": 3", false),
+        (on(3, &format!("run_meta {a_wrong}")), "\"env\": 4", false),
+        (
+            on(4, "theorem on : False := wrong\n#print axioms on"),
+            "'on' depends on axioms: [wrong]",
+            false,
+        ),
+        (pickle(5, "wrong.olean"), "\"message\"", true),
+        (on(0, &format!("run_meta {a_right}")), "\"env\": 6", false),
+        (pickle(6, "right.olean"), "\"env\": 6", false),
+        (
+            "{\"unpickleEnvFrom\": \"right.olean\"}".into(),
+            "\"env\": 7",
+            false,
+        ),
+        (
+            on(7, "theorem on : True := right\n#print axioms on"),
+            "'on' does not depend on any axioms",
+            false,
+        ),
+        (
+            on(0, "theorem t : 1 = 2 := by sorry"),
+            "\"proofState\": 0",
+            false,
+        ),
+        (
+            format!("{{\"tactic\": {}, \"proofState\": 0}}", quoted(&by_wrong)),
+            "\"Error: kernel type check failed: (kernel) 'wrong'",
+            true,
+        ),
+    ];
+    let asked: Vec<&str> = asks.iter().map(|(ask, ..)| &**ask).collect();
+    for ((ask, says, is_refused), answer) in asks.iter().zip(repl(&lean, &dir, &asked)) {
+        assert!(answer.contains(says), "{ask}: no {says}\n{answer}");
+        assert_eq!(answer.contains(refused), *is_refused, "{ask}\n{answer}");
+    }
+    let is_there = ["wrong.olean", "right.olean"].map(|f| dir.join(f).exists());
+    assert_eq!(is_there, [false, true], "the pickles");
     let _ = std::fs::remove_dir_all(&dir);
 }
 
@@ -248,17 +429,10 @@ fn the_repls_environments_keep_what_got_in() {
     let Some(lean) = lean() else { return };
     let text = std::fs::read_to_string(data(WHAT_GOT_IN)).expect("the file");
     let (head, _) = text.split_once("/-! 1. ").expect("what its parts use");
-    let command = |text: &str, env: &str| {
-        let text = text.replace('\\', "\\\\").replace('"', "\\\"");
-        format!("{{\"cmd\": \"{}\"{env}}}\n\n", text.replace('\n', "\\n"))
-    };
-    let at = |what: &str| {
-        std::env::temp_dir().join(format!("slean-got-in-{}-{what}.olean", std::process::id()))
-    };
-    let (state, proof) = (at("state"), at("proof"));
-    let pickle = |to: &std::path::Path, of: &str| {
-        format!("{{\"pickleTo\": \"{}\", {of}}}\n\n", to.display())
-    };
+    let dir = std::env::temp_dir().join(format!("slean-got-in-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).expect("a directory");
+    let command = |text: &str, env: &str| format!("{{\"cmd\": {}{env}}}", quoted(text));
+    let pickle = |to: &str, of: &str| format!("{{\"pickleTo\": \"{to}\", {of}}}");
     let asks = [
         command(&format!("{head}\ndef two : Nat := 2"), ""),
         command("theorem later : two = 2 := by sorry", ", \"env\": 0"),
@@ -267,26 +441,16 @@ fn the_repls_environments_keep_what_got_in() {
             ", \"env\": 0",
         ),
         command("theorem three : two = 3 := rfl", ", \"env\": 1"),
-        pickle(&state, "\"env\": 1"),
-        pickle(&proof, "\"proofState\": 0"),
+        pickle("state.olean", "\"env\": 1"),
+        pickle("proof.olean", "\"proofState\": 0"),
     ];
-    let mut repl = Command::new(lean.with_file_name("repl"))
-        .env("SLEAN_PROOF_CACHE", "0")
-        .stdin(std::process::Stdio::piped())
-        .stdout(std::process::Stdio::piped())
-        .spawn()
-        .expect("run repl");
-    let mut to = repl.stdin.take().expect("its input");
-    std::io::Write::write_all(&mut to, asks.concat().as_bytes()).expect("the commands");
-    drop(to);
-    let out = repl.wait_with_output().expect("its answers");
-    let out = String::from_utf8_lossy(&out.stdout);
+    let answers = repl(&lean, &dir, &asks.each_ref().map(|ask| &**ask));
     let changed = "(kernel) 'two' was changed after it was added to the environment";
-    assert_eq!(out.matches(changed).count(), 3, "{out}");
-    assert!(
-        !state.exists() && !proof.exists(),
-        "a pickle of a changed constant"
-    );
+    let refused = answers.iter().filter(|a| a.contains(changed)).count();
+    assert_eq!(refused, 3, "{}", answers.join("\n"));
+    let left = std::fs::read_dir(&dir).expect("the directory").count();
+    assert_eq!(left, 0, "a pickle of a changed constant");
+    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// spec 014 FR15 (DIFFERENCES.md, terms slean's kernel cannot hold): a natural number literal
