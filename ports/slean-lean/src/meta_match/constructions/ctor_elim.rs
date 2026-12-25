@@ -3,6 +3,7 @@
 //! per-constructor eliminators `T.ctor.elim`.
 
 use super::*;
+use crate::data::panic::elem;
 use crate::m;
 use lean_obj::LString;
 use lean_types::lean::declaration::{ConstantValApi, InductiveValApi};
@@ -19,6 +20,11 @@ names! {
     K = "k";
 }
 
+const MODULE: &str = "Lean.Meta.Constructions.CtorElim";
+const MK_IND_CTOR_ELIM: &str = "_private.Lean.Meta.Constructions.CtorElim.0.Lean.mkIndCtorElim";
+const MK_CONSTRUCTOR_ELIM: &str =
+    "_private.Lean.Meta.Constructions.CtorElim.0.Lean.mkConstructorElim";
+
 /// `reassocMax l`: a right-nested `max`.
 pub fn reassoc_max(l: &Level) -> Level {
     fn max_args(l: &Level, lvls: &mut Vec<Level>) {
@@ -32,7 +38,8 @@ pub fn reassoc_max(l: &Level) -> Level {
     }
     let mut lvls = Vec::new();
     max_args(l, &mut lvls);
-    let last = lvls.pop().expect("back!");
+    // `lvls.back!` (there's always one)
+    let last = lvls.pop().unwrap_or_else(Level::zero);
     lvls.into_iter()
         .rev()
         .fold(last, |acc, u| Level::max(u, acc))
@@ -44,7 +51,7 @@ pub fn max_levels(m: &mut MetaM<'_>, es: &[Expr]) -> R<Level> {
         return crate::meta::imports::panic_meta(
             m,
             "_private.Lean.Meta.Constructions.CtorElim.0.Lean.maxLevels",
-            "Lean.Meta.Constructions.CtorElim",
+            MODULE,
             32,
             2,
             "assertion violation: es.size > 0\n  ",
@@ -143,7 +150,7 @@ fn mk_ctor_elim_type(m: &mut MetaM<'_>, ind_name: &Name) -> R<()> {
         return crate::meta::imports::unreachable_meta(
             m,
             "_private.Lean.Meta.Constructions.CtorElim.0.Lean.mkCtorElimType",
-            "Lean.Meta.Constructions.CtorElim",
+            MODULE,
             81,
             60,
         );
@@ -157,7 +164,7 @@ fn mk_ctor_elim_type(m: &mut MetaM<'_>, ind_name: &Name) -> R<()> {
     let ni = small(info.num_indices());
     let e = m.forall_telescope(cases_on_info.r#type().clone(), false, |m, xs, _| {
         let params = xs[..np.min(xs.len())].to_vec();
-        let motive = xs.get(np).cloned().unwrap_or_else(default_expr);
+        let motive = elem(xs, np, default_expr);
         let alts = xs[(np + 1 + ni + 1).min(xs.len())..].to_vec();
         with_local_decl_d(
             m,
@@ -199,25 +206,12 @@ fn mk_ctor_elim_type(m: &mut MetaM<'_>, ind_name: &Name) -> R<()> {
 fn mk_ind_ctor_elim(m: &mut MetaM<'_>, ind_name: &Name) -> R<()> {
     let c = crate::core::rt::monad_env::get_const_info(m, (ind_name).clone())?;
     let ConstantInfoView::InductInfo { val: info } = c.view() else {
-        return crate::meta::imports::unreachable_meta(
-            m,
-            "_private.Lean.Meta.Constructions.CtorElim.0.Lean.mkIndCtorElim",
-            "Lean.Meta.Constructions.CtorElim",
-            109,
-            60,
-        );
+        return crate::meta::imports::unreachable_meta(m, MK_IND_CTOR_ELIM, MODULE, 109, 60);
     };
     let ctor_elim_type_name = mk_ctor_elim_type_name(ind_name);
     let cases_on_name = crate::core::aux_recursor::mk_cases_on_name(ind_name.clone());
     let cases_on_info = get_const_val(m, &cases_on_name)?;
-    let lv: Vec<Level> = vec_of(cases_on_info.level_params())
-        .into_iter()
-        .map(Level::param)
-        .collect();
-    let Some((v, us)) = lv.split_first() else {
-        panic!("unexpected universe levels on `casesOn`")
-    };
-    let (v, us) = (v.clone(), us.to_vec());
+    let (v, us) = levels_of_cases_on(m, &cases_on_info, MK_IND_CTOR_ELIM, MODULE, 113)?;
     let vus = |v: &Level| {
         let mut l = vec![v.clone()];
         l.extend(us.iter().cloned());
@@ -228,9 +222,9 @@ fn mk_ind_ctor_elim(m: &mut MetaM<'_>, ind_name: &Name) -> R<()> {
     let ctors = vec_of(info.ctors());
     let e = m.forall_telescope(cases_on_info.r#type().clone(), false, |m, xs, _| {
         let params = xs[..np.min(xs.len())].to_vec();
-        let motive = xs.get(np).cloned().unwrap_or_else(default_expr);
+        let motive = elem(xs, np, default_expr);
         let indices = xs[(np + 1).min(xs.len())..(np + 1 + ni).min(xs.len())].to_vec();
-        let major_arg = xs.get(np + 1 + ni).cloned().unwrap_or_else(default_expr);
+        let major_arg = elem(xs, np + 1 + ni, default_expr);
         let mut ism = indices.clone();
         ism.push(major_arg);
         with_local_decl_d(
@@ -346,18 +340,11 @@ pub fn mk_ctor_elim(m: &mut MetaM<'_>, ind_name: &Name) -> R<()> {
 fn mk_constructor_elim(m: &mut MetaM<'_>, ind_name: &Name) -> R<()> {
     let c = crate::core::rt::monad_env::get_const_info(m, (ind_name).clone())?;
     let ConstantInfoView::InductInfo { val: info } = c.view() else {
-        unreachable!()
+        return crate::meta::imports::unreachable_meta(m, MK_CONSTRUCTOR_ELIM, MODULE, 166, 60);
     };
     let cases_on_name = crate::core::aux_recursor::mk_cases_on_name(ind_name.clone());
     let cases_on_info = get_const_val(m, &cases_on_name)?;
-    let lv: Vec<Level> = vec_of(cases_on_info.level_params())
-        .into_iter()
-        .map(Level::param)
-        .collect();
-    let Some((v, us)) = lv.split_first() else {
-        panic!("unexpected universe levels on `casesOn`")
-    };
-    let (v, us) = (v.clone(), us.to_vec());
+    let (v, us) = levels_of_cases_on(m, &cases_on_info, MK_CONSTRUCTOR_ELIM, MODULE, 169)?;
     let vus = || {
         let mut l = vec![v.clone()];
         l.extend(us.iter().cloned());
@@ -373,13 +360,14 @@ fn mk_constructor_elim(m: &mut MetaM<'_>, ind_name: &Name) -> R<()> {
         let decl_name = constructor_elim_name(ind_name, &ctors[i]);
         let e = m.forall_telescope(cases_on_info.r#type().clone(), false, |m, xs, _| {
             let params = xs[..np.min(xs.len())].to_vec();
-            let motive = xs.get(np).cloned().unwrap_or_else(default_expr);
+            let motive = elem(xs, np, default_expr);
             let indices = xs[(np + 1).min(xs.len())..(np + 1 + ni).min(xs.len())].to_vec();
-            let major_arg = xs.get(np + 1 + ni).cloned().unwrap_or_else(default_expr);
+            let major_arg = elem(xs, np + 1 + ni, default_expr);
             let mut ism = indices.clone();
             ism.push(major_arg);
-            let alts = xs[(np + 1 + ni + 1).min(xs.len())..].to_vec();
-            let alt = alts.get(i).cloned().unwrap_or_else(default_expr);
+            // (`xs[…:]` is a subarray, and what's past its end is asked of a list's instance.)
+            let alt = xs.get(np + 1 + ni + 1 + i).cloned();
+            let alt = alt.unwrap_or_else(|| crate::data::panic::out_of_bounds(default_expr()));
             let mut pi = params.clone();
             pi.extend(ism.iter().cloned());
             let ctor_app = mk_app_n(mk_const(ctor_idx_name(ind_name), list(us.clone())), &pi);

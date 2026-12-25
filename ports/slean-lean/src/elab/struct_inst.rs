@@ -1241,6 +1241,16 @@ pub fn normalize_field(
             Some(FieldLHSView::FieldName { ident }) => {
                 let ident = ident.clone();
                 let name = slean_init::core_data::init::prelude::syntax_get_id(&ident);
+                if !crate::data::data::name::is_atomic(&name) {
+                    return crate::meta::imports::panic_meta(
+                        m,
+                        "_private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.normalizeField",
+                        "Lean.Elab.StructInst",
+                        472,
+                        4,
+                        "assertion violation: name.isAtomic\n    ",
+                    );
+                }
                 let lctx = m.ctx().lctx().clone();
                 let info = CompletionInfo::field_id(
                     ident.clone(),
