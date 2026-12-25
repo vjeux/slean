@@ -119,7 +119,7 @@ theorem nth_length : ∀ {es : List Entry} {n e}, nth es n = some e → 0 < n �
 theorem nth_cons {es : List Entry} {e f : Entry} {n} (h : nth es n = some f) : nth (e :: es) n = some f := by
   have := (nth_length h).2
   unfold nth
-  rwa [ite_eq_right (Nat.ne_of_lt (Nat.lt_succ_of_le this))]
+  rwa [if_neg (Nat.ne_of_lt (Nat.lt_succ_of_le this))]
 
 theorem Text.of_push (t : Text) (e : Entry) (k l : Kind) : (t.push e k).of l = if l = k then e :: t.of l else t.of l := by
   cases k <;> cases l <;> rfl
@@ -147,9 +147,9 @@ theorem Text.before_push (t : Text) (e : Entry) (k : Kind) : t.Before (t.push e 
 
 theorem Text.at_push (t : Text) (e : Entry) (k : Kind) : (t.push e k).at (k, (t.of k).length + 1) = some e := by
   apply Text.at_written
-  rw [Text.of_push, ite_eq_left rfl]
+  rw [Text.of_push, if_pos rfl]
   unfold nth
-  exact ite_eq_left rfl
+  exact if_pos rfl
 
 /-- An entry says the same whatever is written after it. -/
 theorem Stands.later {s t : Text} (h : s.Before t) {n u} (k : Stands s.at n u) : Stands t.at n u := by

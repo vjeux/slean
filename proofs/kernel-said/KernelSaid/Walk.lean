@@ -140,7 +140,7 @@ theorem hold_of_same {p : P} {a : At} (h : Same text heap p a) :
       refine ⟨e, o, he, ?_, fun c hc => ?_⟩
       · unfold hold
         rw [he, ho]
-        exact ite_eq_left ⟨label, len⟩
+        exact if_pos ⟨label, len⟩
       · obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hc
         have hi' : i < e.parts.length := Nat.lt_of_lt_of_le (List.length_zip ▸ hi) (Nat.min_le_left ..)
         rw [List.getElem_zip]
