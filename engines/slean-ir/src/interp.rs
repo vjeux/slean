@@ -666,19 +666,24 @@ mod reuse_tests {
     /// environment makes a new interpreter.
     #[test]
     fn releasing_the_threads_interpreter_drops_its_environment() {
-        let made = Arc::new(AtomicUsize::new(0));
-        let env = |i| Arc::new(Numbered(i, made.clone())) as Arc<dyn Env>;
-        let first = env(21);
-        let held = Arc::downgrade(&first);
-        with_interpreter(first, None, |_| ());
-        assert!(
-            held.upgrade().is_some(),
-            "the cached interpreter holds its environment"
-        );
-        release_thread_interpreter();
-        assert!(held.upgrade().is_none(), "released with it");
-        with_interpreter(env(21), None, |_| ());
-        assert_eq!(made.load(SeqCst), 2);
+        let run = || {
+            let made = Arc::new(AtomicUsize::new(0));
+            let env = |i| Arc::new(Numbered(i, made.clone())) as Arc<dyn Env>;
+            let first = env(21);
+            let held = Arc::downgrade(&first);
+            with_interpreter(first, None, |_| ());
+            let kept = held.upgrade().is_some();
+            release_thread_interpreter();
+            let released = held.upgrade().is_none();
+            with_interpreter(env(21), None, |_| ());
+            (kept, released, made.load(SeqCst))
+        };
+        // (a region that another test frees meanwhile has every cache begin anew, and what this one had is then forgotten, not dropped)
+        let freed = slean_base::regions::generation;
+        let (_, found) = std::iter::repeat_with(|| (freed(), run()))
+            .find(|(before, _)| freed() == *before)
+            .expect("some run without one");
+        assert_eq!(found, (true, true, 2), "held, released, made");
     }
 
     /// spec 015 FR10: compiled code's calls back into the interpreter run on the interpreter
