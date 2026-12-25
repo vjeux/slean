@@ -25,7 +25,7 @@ two proofs, compared by their types: 122 at 8, 2042 at 128
 types inside one another: 124 at 8, 2044 at 128
 propositions and their proofs: 62 at 8, 1022 at 128
 projections of a variable: 62 at 8, 1022 at 128
-recursors on a variable: 123 at 8, 2043 at 128
+recursors on a variable: 122 at 8, 2042 at 128
 a partial definition that unfolds itself without end: deep recursion
 a partial definition with shared parts: accept
 a unsafe definition that unfolds itself without end: deep recursion
