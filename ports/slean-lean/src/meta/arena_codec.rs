@@ -352,6 +352,8 @@ enum Of<'c, 'm> {
     Question,
     /// That of the term which this one is made of, place by place.
     Made(&'m mut Own<'c>),
+    /// A new one for the term given and for each that [`Out::is_made`] in it, the question's for the others.
+    Anew(ExprId),
     /// Anybody's: it's only compared with others, or printed.
     Anybody,
 }
@@ -897,6 +899,10 @@ pub(super) fn encode_value(
     v: ExprId,
     memo: &mut FxHashMap<ExprId, Expr>,
 ) -> Option<Expr> {
+    if chk.ctx.arena.is_made_anew(m) {
+        // (Of its own: what's made for another value can hold copies of equal terms.)
+        return out(chk, v, &mut Default::default(), Fresh::Named, Of::Anew(v));
+    }
     // (The question's own, and only one was met: that's what stands there.)
     if chk.ctx.dec.twice.contains(v) {
         let out = Out {
@@ -985,7 +991,36 @@ impl Out<'_, '_, '_> {
             return before(chk, e, Expr::clone).or_else(|| self.memo.get(&e).cloned());
         }
         let made = self.memo.get(&e).cloned();
+        if made.is_none() && self.is_made(e) {
+            return None;
+        }
         made.or_else(|| chk.ctx.dec.asked.borrow_mut().object(chk, e))
+    }
+
+    /// Whether `e`, a part of a value of [`Of::Anew`], is a new term of `CheckAssignment.check`'s: it makes each application anew
+    /// that has a variable or a metavariable, and what holds one. (A variable that the value binds is a loose one here. `check`
+    /// leaves a part alone that has only variables bound within what it was given; once the value binds more, nothing tells the
+    /// two apart, and both count as made.) Every other term stays as it is. One that takes long to go through counts as made.
+    fn is_made(&self, e: ExprId) -> bool {
+        let Of::Anew(value) = self.of else {
+            return false;
+        };
+        let st = &self.chk.st;
+        if e == value && parts_of_term(st.expr_view(e))[0].is_some() {
+            return true;
+        }
+        let open = |n: &slean_term::ExprNode| {
+            n.has_expr_mvar() || n.has_fvar() || n.loose_bvar_range() != 0
+        };
+        let mut walk: Walk = Walk::new(e);
+        let mut looked_at = 0;
+        while let Some(x) = walk.next(st, |_, n| open(n)) {
+            looked_at += 1;
+            if matches!(st.expr_view(x), TExprView::App(..)) || looked_at > PARTS_OF_A_TERM {
+                return true;
+            }
+        }
+        false
     }
 }
 
@@ -1015,12 +1050,18 @@ impl<'o, 'c: 'o> Carry<Local<'_>, Objects<'o>> for Out<'c, '_, '_> {
         if let Of::Made(own) = &mut self.of {
             own.leave(e, x.0);
         }
-        if let Of::Question = self.of {
-            self.chk.ctx.dec.asked.borrow_mut().keep(e, x.0);
+        let made = self.is_made(e);
+        if matches!(self.of, Of::Question | Of::Anew(_)) {
+            let mut asked = self.chk.ctx.dec.asked.borrow_mut();
+            // (What's made anew is what another value has that names this one, unless the question has the term itself.)
+            if !made || asked.own(self.chk, e, PARTS_OF_A_TERM).is_none() {
+                asked.keep(e, x.0);
+            }
         }
         // (In one table: they are as many as the terms that a long evaluation goes through. And a trace's may be without metadata
-        // that the term has.)
-        if self.fresh != Fresh::Traced && is_closed(&self.chk.st, e) {
+        // that the term has. What's made anew is this value's alone, also where a variable of the value's own is all that it names:
+        // that's a term without a free one.)
+        if !made && self.fresh != Fresh::Traced && is_closed(&self.chk.st, e) {
             let mut imported = self.chk.ctx.imported.borrow_mut();
             imported.encoded.insert(e, x.0.clone());
         } else {
