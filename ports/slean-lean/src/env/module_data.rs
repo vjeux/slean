@@ -5,6 +5,7 @@
 
 use crate::data::util::path::part_beside;
 use crate::data::vocab::declaration::to_constant_val;
+use crate::data::vocab::message_format::{kernel_says, kernel_words};
 use crate::env::parallel_import::Tables;
 use lean_obj::closure::Closure;
 use lean_obj::monad::LeanRef;
@@ -25,6 +26,7 @@ use lean_types::{Prod, ProdApi};
 use slean_base::code_exts::CodeExt;
 use slean_base::part::Part;
 use slean_kernel_lean::environment::TakenIn;
+use slean_kernel_lean::open;
 use slean_olean::agree::Header;
 use slean_olean::image::Image;
 use slean_olean_abi::reader::{Imported, WentBy};
@@ -532,6 +534,7 @@ impl Saved {
         let wrong = |e: slean_olean::Error| user_error(&e.to_string());
         let data = Image::of_saved(data).map_err(wrong)?;
         taken.check_saved(&data, says).map_err(kernel_error)?;
+        check_open(&taken, open::asked_for())?;
         let code = code.map(code_image).transpose()?;
         Ok(Saved { data, code })
     }
@@ -556,23 +559,34 @@ fn write_module_files(
 
 /// The error of each of `said`, which the kernel says of constants, in the words that its exceptions have.
 fn kernel_error(said: Vec<String>) -> IoError {
-    use crate::data::{data::options, vocab::message_format as words};
-    let text = |why: &String| {
-        let e = lean_types::lean::environment::Exception::other(lean_obj::LString::new(why));
-        words::message_to_string(words::kernel_exception_to_message_data(e, options::empty()))
-    };
-    let said: Vec<String> = said
+    use lean_types::lean::environment::Exception;
+    let said = said
         .iter()
-        .map(|why| text(why).as_str().to_owned())
-        .collect();
+        .map(|why| Exception::other(lean_obj::LString::new(why)));
+    let said: Vec<String> = said.map(|e| kernel_words(&e)).collect();
     user_error(&said.join("\n"))
 }
 
-/// spec 014 FR99: an error unless `env`'s own constants say now what the kernel took in, at the end of a run that writes no
-/// module and before somebody saves them otherwise.
-pub fn check_declared(env: &LeanEnvironment) -> Result<(), IoError> {
+/// spec 014 FR99, FR103: an error unless `env`'s own constants say now what the kernel took in, and those that got in without a check
+/// are right (but for who `asks` for constants without one), at the end of a run that writes no module and before somebody saves them
+/// otherwise.
+pub fn check_declared(env: &LeanEnvironment, asks: bool) -> Result<(), IoError> {
     let kenv = env.checked().get();
-    check_own(&TakenIn::of(kenv), kenv)
+    let taken = TakenIn::of(kenv);
+    check_own(&taken, kenv)?;
+    check_open(&taken, asks)
+}
+
+/// spec 014 FR103: the same of those alone that got in without a check, after a command of a session that goes on.
+pub fn check_unchecked(env: &LeanEnvironment, asks: bool) -> Result<(), IoError> {
+    check_open(&TakenIn::of(env.checked().get()), asks)
+}
+
+/// spec 014 FR103: what the kernel has to say of the constant `n` of `env`'s own, unless it's right with all that it rests on,
+/// whether somebody asked for constants without a check or not.
+pub fn check_one(env: &LeanEnvironment, n: &Name) -> Result<(), IoError> {
+    let taken = TakenIn::of(env.checked().get());
+    (taken.check_one(n, &kernel_says)).map_err(|why| kernel_error(vec![why]))
 }
 
 /// An error unless the constants of `kenv`'s own say now what the kernel took in, as `taken` has it.
@@ -582,6 +596,11 @@ fn check_own(taken: &TakenIn, kenv: &KernelEnvironment) -> Result<(), IoError> {
         own
     });
     taken.check_declared(&own).map_err(kernel_error)
+}
+
+/// An error unless those of `taken` that got in without a check are right, or somebody `asks` for constants without one.
+fn check_open(taken: &TakenIn, asks: bool) -> Result<(), IoError> {
+    (taken.check_open(asks, &kernel_says)).map_err(kernel_error)
 }
 
 /// `saveModuleDataParts mod parts`: each part saved after the previous ones (`Compactor` chain).

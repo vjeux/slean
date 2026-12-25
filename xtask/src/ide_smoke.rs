@@ -9,6 +9,8 @@
 //!   hypothesis' type and in its value sent back to an RPC method, which reads and returns them;
 //! - what the server knows of modules that aren't open: which of two with one name it has, those behind a link,
 //!   and what a build and a deletion change while it runs (spec 031 FR118, spec 042 FR5);
+//! - what `#print axioms` says of constants that got in without a check, as the text of the file asks for it and doesn't
+//!   any more (spec 014 FR103);
 //! - the proof-term cache in the language server and the REPL (spec 017 FR48): a file whose proofs
 //!   a batch build stored opens with them served from the cache, and its diagnostics, a goal and a
 //!   hover inside those proofs are the uncached session's; the REPL serves the same theorems, and
@@ -559,6 +561,61 @@ fn handshake_session(bin: &Path, dir: &Path, timeout: Duration) -> Vec<Step> {
             return Err(format!("the handshake initialized the frontend:\n{text}"));
         }
         Ok(format!("{deferred} modules deferred, none initialized"))
+    });
+    steps
+}
+
+/// A file with a constant that no check would let in, and one that would be right, both added without a check, and what each version of
+/// its text has `#print axioms` say (spec 014 FR103): what nobody checked, as the text asks for, and then the wrong one alone.
+const UNCHECKED: &str = "import Lean
+open Lean Meta
+
+run_meta withOptions (debug.skipKernelTC.set · true) do
+  addDecl (.thmDecl { name := `wrong, levelParams := [], type := mkConst ``False, value := mkConst ``trivial })
+  addDecl (.thmDecl { name := `right, levelParams := [], type := mkConst ``True, value := mkConst ``trivial })
+
+theorem both : False ∧ True := ⟨wrong, right⟩
+#print axioms both
+";
+const UNCHECKED_SAYS: [(&str, &str); 2] = [
+    (
+        "\nset_option debug.skipKernelTC true in\nexample : 1 = 1 := rfl\n",
+        "'both' depends on axioms: [right, wrong]",
+    ),
+    ("", "'both' depends on axioms: [wrong]"),
+];
+
+fn axioms_session(bin: &Path, dir: &Path, timeout: Duration) -> Vec<Step> {
+    let mut steps = Vec::new();
+    step(&mut steps, "lsp: axioms that nobody checked", || {
+        std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
+        let mut lsp = Lsp::start(bin, &[], dir, &[], Some(&dir.join("server.log")))?;
+        let uri = format!("file://{}", dir.join("Unchecked.lean").display());
+        let mut diags = Vec::new();
+        let client = json!({"processId": null, "rootUri": null, "capabilities": {}});
+        let id = lsp.request("initialize", client)?;
+        answer(&mut lsp, id, &uri, Instant::now() + timeout, &mut diags)?;
+        lsp.notify("initialized", json!({}))?;
+        for (version, (asks, says)) in (1..).zip(UNCHECKED_SAYS) {
+            let text = format!("{UNCHECKED}{asks}");
+            if version == 1 {
+                let file =
+                    json!({"uri": uri, "languageId": "lean4", "version": version, "text": text});
+                lsp.notify("textDocument/didOpen", json!({"textDocument": file}))?;
+            } else {
+                let file = json!({"uri": uri, "version": version});
+                let change = json!({"textDocument": file, "contentChanges": [{"text": text}]});
+                lsp.notify("textDocument/didChange", change)?;
+            }
+            let d = wait_version(&mut lsp, &uri, version, timeout, &mut diags)?;
+            let all = d.as_array().into_iter().flatten();
+            let all: Vec<_> = all.filter_map(|d| d["message"].as_str()).collect();
+            if all != [says] {
+                return Err(format!("version {version} says {d}, and not {says}"));
+            }
+        }
+        lsp.shutdown(timeout)?;
+        Ok("the wrong one, and each where the text asks for no check".into())
     });
     steps
 }
@@ -2164,6 +2221,7 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
             &lsp_dir.join("selection"),
             timeout,
         ));
+        steps.extend(axioms_session(&lsp_bin, &lsp_dir.join("axioms"), timeout));
         #[cfg(unix)]
         steps.extend(references_session(
             &lsp_bin,

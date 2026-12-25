@@ -37,6 +37,8 @@ pub struct Fingerprints {
     names: FxHashMap<NameId, u32>,
     fvars: FxHashMap<FVarId, u32>,
     walk: Vec<(ExprId, bool)>,
+    /// The constants that the terms written name, where that is asked for ([`Fingerprints::naming`]).
+    named: Option<Vec<NameId>>,
 }
 
 /// Which field a projection names by the number that a store has for it, where that isn't the field itself (spec 014 FR78): its
@@ -60,6 +62,18 @@ impl Fingerprints {
         }
     }
 
+    /// The fingerprint of `c`, and the constants that its terms name, by themselves or as a projection's structure.
+    pub fn naming(
+        &mut self,
+        t: &impl Terms,
+        fields: Fields<'_>,
+        c: &ConstantInfo,
+    ) -> (Fingerprint, Vec<NameId>) {
+        self.named = Some(Vec::new());
+        let f = self.of(t, fields, c);
+        (f, self.named.take().unwrap_or_default())
+    }
+
     /// The fingerprint of the name `n` alone ([`Fingerprint::name`]).
     pub fn name_of(&mut self, t: &impl Terms, n: NameId) -> Digest {
         self.name(t, n);
@@ -81,7 +95,10 @@ impl Fingerprints {
         self.names.clear();
         self.fvars.clear();
         if self.out.capacity().max(self.exprs.capacity()) > ROOM {
-            *self = Fingerprints::default();
+            *self = Fingerprints {
+                named: self.named.take(),
+                ..Fingerprints::default()
+            };
         }
         d
     }
@@ -380,7 +397,7 @@ impl Fingerprints {
             }
             ExprView::Const(n, ls) => {
                 self.byte(5);
-                self.name(t, n);
+                self.constant(t, n);
                 let ls = t.levels(ls);
                 self.count(ls.len());
                 ls.iter().for_each(|&l| self.level(t, l));
@@ -411,17 +428,23 @@ impl Fingerprints {
             ExprView::Proj(s, i, e) => match fields(i) {
                 None => {
                     self.parts(14, &[e]);
-                    self.name(t, s);
+                    self.constant(t, s);
                     self.number(i);
                 }
                 Some((is_below_zero, n)) => {
                     self.parts(15, &[e]);
-                    self.name(t, s);
+                    self.constant(t, s);
                     self.flags(&[is_below_zero]);
                     self.limbs(n.limbs());
                 }
             },
         }
+    }
+
+    /// Writes the name `n` of a constant that a term has.
+    fn constant(&mut self, t: &impl Terms, n: NameId) {
+        self.name(t, n);
+        self.named.iter_mut().for_each(|all| all.push(n));
     }
 
     fn parts(&mut self, tag: u8, parts: &[ExprId]) {

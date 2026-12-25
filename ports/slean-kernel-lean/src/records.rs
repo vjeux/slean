@@ -12,6 +12,7 @@
 //! Lean's objects as before.
 
 use crate::environment::Imports;
+use crate::open::Open;
 use lean_obj::session::SessionLocal;
 use lean_obj::{Obj, Shared};
 use lean_types::init::prelude::Name;
@@ -35,13 +36,20 @@ pub(crate) struct Record {
     info: Shared<ConstantInfo>,
     /// What the kernel read when it got in.
     pub(crate) fingerprint: Fingerprint,
+    /// Where it got in without a check, or names one that did: what is to be asked yet (spec 014 FR103).
+    pub(crate) open: Option<Arc<Open>>,
 }
 
 impl Record {
-    pub(crate) fn new(info: ConstantInfo, fingerprint: Fingerprint) -> Arc<Record> {
+    pub(crate) fn new(
+        info: ConstantInfo,
+        fingerprint: Fingerprint,
+        open: Option<Arc<Open>>,
+    ) -> Arc<Record> {
         Arc::new(Record {
             info: Shared::new(info),
             fingerprint,
+            open,
         })
     }
 
@@ -53,7 +61,11 @@ impl Record {
 /// What to say of the constant `n` when it isn't what got into the environment any more. (The same in a run that found it
 /// in a snapshot, spec 043.)
 pub(crate) fn changed(n: &Name) -> String {
-    let n = crate::name::name_to_string(n);
+    changed_name(&crate::name::name_to_string(n))
+}
+
+/// [`changed`] of the constant whose name is written `n`.
+pub(crate) fn changed_name(n: &str) -> String {
     format!("'{n}' was changed after it was added to the environment")
 }
 
@@ -80,7 +92,11 @@ pub(crate) fn name_of(info: &ConstantInfo) -> &Name {
 
 /// The records of an environment's own constants, by name. One with a constant more shares the rest with the one before.
 #[derive(Clone, Default)]
-pub(crate) struct Records(Option<Arc<Node>>);
+pub(crate) struct Records {
+    all: Option<Arc<Node>>,
+    /// Whether one of them got in open ([`Record::open`]).
+    any_open: bool,
+}
 
 /// Names go by their fingerprints ([`Fingerprint::name`]), 5 bits a level.
 enum Node {
@@ -95,7 +111,7 @@ enum Node {
 impl Records {
     /// The constant whose name has the fingerprint `name`.
     pub(crate) fn get(&self, name: &Digest) -> Option<&Arc<Record>> {
-        let mut at = self.0.as_ref()?;
+        let mut at = self.all.as_ref()?;
         for level in 0.. {
             match &**at {
                 Node::One(r) => return (r.fingerprint.name == *name).then_some(r),
@@ -107,10 +123,18 @@ impl Records {
 
     /// These and `r`, in place of one of its name.
     pub(crate) fn with(&self, r: Arc<Record>) -> Records {
-        Records(Some(match &self.0 {
-            Some(n) => n.with(r, 0),
-            None => Arc::new(Node::One(r)),
-        }))
+        Records {
+            any_open: self.any_open || r.open.is_some(),
+            all: Some(match &self.all {
+                Some(n) => n.with(r, 0),
+                None => Arc::new(Node::One(r)),
+            }),
+        }
+    }
+
+    /// Whether one of them may be open.
+    pub(crate) fn any_open(&self) -> bool {
+        self.any_open
     }
 
     /// Each of them.
@@ -121,7 +145,7 @@ impl Records {
                 Node::More { below, .. } => below.iter().for_each(|n| walk(n, f)),
             }
         }
-        if let Some(n) = &self.0 {
+        if let Some(n) = &self.all {
             walk(n, f);
         }
     }
@@ -298,7 +322,8 @@ fn in_a_snapshot(
     })?;
     let read = crate::nbe_bridge::fingerprints(env, &constants);
     let each = constants.into_iter().zip(read);
-    Ok(each.fold(Records::default(), |rs, (c, f)| rs.with(Record::new(c, f))))
+    let one = |rs: Records, (c, f)| rs.with(Record::new(c, f, None));
+    Ok(each.fold(Records::default(), one))
 }
 
 /// `env`'s own constants are those of `records` from now on.
@@ -354,6 +379,15 @@ pub(crate) mod tests {
 
     /// An axiom, by the name of the fingerprint of `name`, that says `says`.
     pub(crate) fn a_record(name: u64, says: u8) -> Arc<Record> {
+        a_record_with(name, says, None)
+    }
+
+    /// One that waits for `open`.
+    pub(crate) fn an_open_record(name: u64, open: Arc<Open>) -> Arc<Record> {
+        a_record_with(name, 0, Some(open))
+    }
+
+    fn a_record_with(name: u64, says: u8, open: Option<Arc<Open>>) -> Arc<Record> {
         let n = Name::str(Name::anonymous(), LString::new("c"));
         let val = ConstantVal::mk(n, List::from_vec(Vec::new()), Expr::sort(Level::zero()));
         let fingerprint = Fingerprint {
@@ -362,7 +396,7 @@ pub(crate) mod tests {
             value: None,
         };
         let info = ConstantInfo::axiom_info(AxiomVal::mk(val, false));
-        Record::new(info, fingerprint)
+        Record::new(info, fingerprint, open)
     }
 
     /// The fingerprints of names: some that part late, too.

@@ -2678,6 +2678,14 @@ pub fn lake_add(env: LeanEnvironment, cinfo: ConstantInfo) -> LeanEnvironment {
     add_sync_async_const(set_checked_sync(env, kenv), cinfo)
 }
 
+/// [`lake_add`] of a constant that the kernel checked in another process, before a pickle was made of it (spec 034): it's as good here
+/// (spec 014 FR103).
+pub fn add_checked_before(env: LeanEnvironment, cinfo: ConstantInfo) -> LeanEnvironment {
+    let kenv = env.checked().get().clone();
+    let kenv = slean_kernel_lean::environment::add_checked_before(kenv, cinfo.clone());
+    add_sync_async_const(set_checked_sync(env, kenv), cinfo)
+}
+
 // ---- Environment extension registration (`registerEnvExtension`, the initial states). ----
 
 type ExtIoError = lean_types::init::system::io_error::Error;

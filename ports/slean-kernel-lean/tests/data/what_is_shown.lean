@@ -11,6 +11,8 @@ unsafe def belowZeroUnsafe (n : Nat) : Nat := unsafeCast (-(Int.ofNat (2 ^ 64 + 
 @[implemented_by belowZeroUnsafe] meta opaque belowZero (n : Nat) : Nat
 
 public section
+set_option debug.skipKernelTC true in
+example : 1 = 1 := rfl
 run_meta do
   let nat := mkConst ``Nat
   let n := Expr.lit (.natVal (belowZero 5))
