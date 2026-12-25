@@ -28,6 +28,7 @@ use lean_types::lean::syntax::Range;
 use lean_types::lean::util::trace::TraceState;
 use lean_types::prelude::*;
 use lean_types::{Boxed, List, Option as LOption};
+use slean_rt::reporting::Reporting;
 
 lean_obj::import! {
     /// `SnapshotTask.bindIO`'s `fun a => (·.task) <$> act a`, over `act`.
@@ -329,6 +330,76 @@ pub fn report_messages(
     Ok(num_errors)
 }
 
+/// What `runAndReport` says of a tree of snapshots, in its order.
+struct Report<'a> {
+    tree: &'a SnapshotTree,
+    opts: &'a Options,
+    json: bool,
+    severity_overrides: &'a Obj,
+    num_errors: Nat,
+    reporting: Reporting,
+    /// Where in the tree it is: which child, and of that one which.
+    place: Vec<usize>,
+    /// Once the process, or its session, is to end: the last place in the tree with something there. What stands before it is still
+    /// said, and nothing behind it (spec 010 FR101).
+    last: Option<Vec<usize>>,
+}
+
+impl<'a> Report<'a> {
+    /// Says what `s` has to say, and those below it: whether it goes on behind them.
+    fn say(&mut self, s: &'a SnapshotTree) -> Result<bool, IoError> {
+        let msg_log = s.element().diagnostics().msg_log().clone();
+        let before = std::mem::replace(&mut self.num_errors, Nat::small(0));
+        self.num_errors = report_messages(
+            msg_log,
+            self.opts,
+            self.json,
+            self.severity_overrides,
+            before,
+        )?;
+        for (i, child) in s.children().iter().enumerate() {
+            self.place.push(i);
+            let Some(child) = self.waits_for(child.task()) else {
+                return Ok(false);
+            };
+            if !self.say(child)? {
+                return Ok(false);
+            }
+            self.place.pop();
+        }
+        Ok(true)
+    }
+
+    /// The snapshot at this place: none where the end comes before.
+    fn waits_for(&mut self, task: &'a LTask<SnapshotTree>) -> Option<&'a SnapshotTree> {
+        if self.last.is_none() {
+            if let Some(there) = task.get_to_report(&self.reporting) {
+                return Some(there);
+            }
+            self.last = Some(last_there(self.tree));
+        }
+        let is_before_it = self.last.as_ref().is_some_and(|last| self.place <= *last);
+        is_before_it.then(|| task.get_before_the_end(&self.reporting))?
+    }
+}
+
+/// The place of the last snapshot of `tree`, in its order, that is there.
+fn last_there(tree: &SnapshotTree) -> Vec<usize> {
+    let (mut place, mut s) = (Vec::new(), tree);
+    while let Some((i, child)) = last_child_there(s) {
+        place.push(i);
+        s = child;
+    }
+    place
+}
+
+fn last_child_there(s: &SnapshotTree) -> Option<(usize, &SnapshotTree)> {
+    let children = s.children().iter().enumerate();
+    children
+        .filter_map(|(i, c)| Some((i, c.task().try_get()?)))
+        .last()
+}
+
 /// `SnapshotTree.runAndReport s opts json severityOverrides`: reports every snapshot's messages in
 /// preorder, waiting on the children; whether any error was reported.
 #[lean_obj::lean_export("Lean.Language.SnapshotTree.runAndReport", io, boxed)]
@@ -338,22 +409,23 @@ pub fn run_and_report(
     json: bool,
     severity_overrides: &Obj,
 ) -> Result<bool, IoError> {
-    fn go(
-        s: &SnapshotTree,
-        opts: &Options,
-        json: bool,
-        severity_overrides: &Obj,
-        e: Nat,
-    ) -> Result<Nat, IoError> {
-        let msg_log = s.element().diagnostics().msg_log().clone();
-        let mut e = report_messages(msg_log, opts, json, severity_overrides, e)?;
-        for c in s.children().iter() {
-            e = go(c.task().get(), opts, json, severity_overrides, e)?;
-        }
-        Ok(e)
+    let mut report = Report {
+        tree: &s,
+        opts,
+        json,
+        severity_overrides,
+        num_errors: Nat::small(0),
+        reporting: Reporting::begins(),
+        place: Vec::new(),
+        last: None,
+    };
+    if report.say(&s)? {
+        return Ok(!report.num_errors.is_zero());
     }
-    let num_errors = go(&s, opts, json, severity_overrides, Nat::small(0))?;
-    Ok(!num_errors.is_zero())
+    report.reporting.the_end_comes();
+    Err(slean_init::system::init::system::io_error::user_error(
+        LString::new("the session exited"),
+    ))
 }
 
 /// `Snapshot.Diagnostics.ofMessageLog msgLog`: with a fresh cell for the server's interactive

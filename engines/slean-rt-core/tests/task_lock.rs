@@ -12,11 +12,51 @@ use slean_rt_core::lean::*;
 
 type Object = *mut lean_object;
 
+const WORKERS: usize = 64;
+
+/// The variable by which this test asks a process of its own, whose task manager nobody has used.
+const CHILD: &str = "SLEAN_TASK_LOCK_CHILD";
+
 /// spec 010 FR100: 64 chains of small tasks run beside each other, and something is queued all the time. The workers that are at the
 /// manager's lock anyway take it, so few of the 64 are ever started. (Before, all were, and stood at the lock.)
+///
+/// Another worker is right to start where one loses its processor in the middle of a task, since that one isn't on its way to the queue. On a
+/// machine that runs thousands of threads beside this that happens to many at once, now and then (41 threads, once in 4,000 runs), so a process
+/// that started more is asked again. Without the rule, all 64 are started each time.
 #[test]
 fn many_small_tasks_do_not_bring_every_worker_to_the_lock() {
-    const WORKERS: usize = 64;
+    if std::env::var_os(CHILD).is_some() {
+        println!("{} threads", threads_after_small_tasks());
+        return;
+    }
+    let threads = || {
+        let test = "many_small_tasks_do_not_bring_every_worker_to_the_lock";
+        let out = std::process::Command::new(std::env::current_exe().unwrap())
+            .args(["--exact", test, "--nocapture", "--test-threads=1"])
+            .env(CHILD, "1")
+            .output()
+            .unwrap();
+        let said = String::from_utf8_lossy(&out.stdout).into_owned();
+        assert!(
+            out.status.success(),
+            "{said}{}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+        let of = |l: &str| l.split_once(" threads")?.0.rsplit(' ').next()?.parse().ok();
+        said.lines().find_map(of).expect("how many threads")
+    };
+    let mut all: Vec<usize> = Vec::new();
+    for _ in 0..3 {
+        all.push(threads());
+        if all.last() < Some(&(WORKERS / 2)) {
+            return;
+        }
+    }
+    panic!("{all:?} threads");
+}
+
+/// How many threads this process has once 64 chains of 3,000 small tasks have run.
+fn threads_after_small_tasks() -> usize {
     const LINKS: usize = 3000;
     extern "C" fn next(x: Object) -> Object {
         lean_box(if lean_is_scalar(x) {
@@ -50,6 +90,5 @@ fn many_small_tasks_do_not_bring_every_worker_to_the_lock() {
         }
     }
     // (they stay as long as the process)
-    let threads = std::fs::read_dir("/proc/self/task").unwrap().count();
-    assert!(threads < WORKERS / 2, "{threads} threads");
+    std::fs::read_dir("/proc/self/task").unwrap().count()
 }

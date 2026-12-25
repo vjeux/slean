@@ -34,6 +34,8 @@ mod killed_compiler;
 #[cfg(unix)]
 mod leanc_commands;
 mod left_tasks;
+#[cfg(unix)]
+mod linked_code;
 mod links;
 mod loaded_later;
 #[cfg(unix)]
@@ -52,6 +54,8 @@ mod read_together;
 #[cfg(target_os = "linux")]
 mod reads_of_the_world;
 mod rehash;
+#[cfg(unix)]
+mod release_changed;
 mod restored_at_once;
 mod said_once;
 mod stock_goes_on;
@@ -1816,8 +1820,8 @@ fn step_35(check: &Check) -> Result<(), String> {
     }
     // A dependency whose library precompiles its modules, its release built by Lake's own build
     // (per-module `.so` files and their hashes, no library-level one): fetched, stripped and
-    // marked natively too, its modules replayed (their traces Lake's, the recorded hashes standing
-    // for the stripped libraries, spec 015 FR21), the root's built natively.
+    // marked natively too. `Dep2.A` is the release's; `Dep2`, which loads its code, is built here once
+    // (spec 031 FR18), as is the root's, and then nothing is.
     let pc_dep = bc.join("dep2");
     self::write(
         &pc_dep.join("lakefile.toml"),
@@ -1858,6 +1862,7 @@ fn step_35(check: &Check) -> Result<(), String> {
     self::write(&pc_root.join("R.lean"), "import Dep2\ndef r := d2\n")?;
     run_in(&pc_root, &lake, &["update"], &native_env)?;
     let pc = run_in(&pc_root, &lake, &["build"], &[native_env[0]])?;
+    let pc_again = run_in(&pc_root, &lake, &["build"], &[native_env[0]])?;
     let pc_build = pc_root.join(".lake/packages/dep2/.lake/build");
     let pc_stripped = pc_build.join(".slean-archive").is_file()
         && pc_build.join("lib/lean").read_dir().is_ok_and(|rd| {
@@ -1870,13 +1875,16 @@ fn step_35(check: &Check) -> Result<(), String> {
         });
     if pc_own_build.code != 0
         || pc.code != 0
-        || count(&pc, "Built Dep2") != 0
+        || count(&pc, "Built Dep2 (") != 1
+        || count(&pc, "Built Dep2.A") != 0
         || count(&pc, "Built R") != 1
+        || pc_again.code != 0
+        || count(&pc_again, "Built ") != 0
         || !pc_stripped
     {
         bc_wrong.push(format!(
-            "precompiled release (its own build exit {}): stripped and marked {pc_stripped}\nslean exit {}:\n{}{}",
-            pc_own_build.code, pc.code, pc.out, pc.err
+            "precompiled release (its own build exit {}): stripped and marked {pc_stripped}\nslean exit {}:\n{}{}\nand again exit {}:\n{}{}",
+            pc_own_build.code, pc.code, pc.out, pc.err, pc_again.code, pc_again.out, pc_again.err
         ));
     }
     step(
@@ -7874,6 +7882,36 @@ fn step_153(check: &Check) -> Result<(), String> {
     Ok(())
 }
 
+/// Step 154 of [`run`].
+#[cfg(unix)]
+fn step_154(check: &Check) -> Result<(), String> {
+    // 154. A fetched release of which a part is built again (spec 031 FR18): see [`release_changed`].
+    let dir = check.scratch.join("release-changed");
+    let wrong = release_changed::wrong(&dir, &check.lake, check.native_env()[0])?;
+    check.step(
+        154,
+        "no proof by a release's precompiled code stays once that code is another (spec 031 FR18)",
+        wrong.is_empty(),
+        wrong.join("\n"),
+    );
+    Ok(())
+}
+
+/// Step 156 of [`run`].
+#[cfg(unix)]
+fn step_156(check: &Check) -> Result<(), String> {
+    // 156. Another code below a precompiled library, whose own file stays the same (spec 031 FR140): see [`linked_code`].
+    let dir = check.scratch.join("linked-code");
+    let wrong = linked_code::wrong(&dir, &check.lake, check.native_env()[0])?;
+    check.step(
+        156,
+        "no proof by a precompiled library stays once code that it's linked with is another (spec 031 FR140)",
+        wrong.is_empty(),
+        wrong.join("\n"),
+    );
+    Ok(())
+}
+
 /// Step 98 of [`run`].
 fn step_98(check: &Check) -> Result<(), String> {
     let scratch = &check.scratch;
@@ -8411,6 +8449,10 @@ const STEPS: &[Step] = &[
     #[cfg(target_os = "linux")]
     (151, step_151),
     (153, step_153),
+    #[cfg(unix)]
+    (154, step_154),
+    #[cfg(unix)]
+    (156, step_156),
     (131, step_131),
     (139, step_139),
     (98, step_98),

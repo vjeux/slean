@@ -65,7 +65,7 @@ slean-runtime = ["slean-rt/lean-lib", "slean-lake/slean-runtime", "slean-leanexp
 memcheck = ["slean-runtime", "slean-rt/memcheck", "slean-ir/memcheck", "slean-lake/memcheck", "slean-leanexport/memcheck", "slean-frontend/memcheck"]
 # memcheck with AddressSanitizer (`cargo xtask slean --asan`): quarantined blocks are poisoned in ASan's
 # shadow memory too.
-asan = ["memcheck", "slean-rt/asan", "slean-lake/asan", "slean-leanexport/asan", "slean-frontend/asan"]
+asan = ["memcheck", "slean-rt/asan", "slean-ir/asan", "slean-lake/asan", "slean-leanexport/asan", "slean-frontend/asan"]
 # `cargo xtask slean --every-platform`'s.
 every-platform = ["slean-ir/every-platform"]
 

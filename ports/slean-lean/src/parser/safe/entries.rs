@@ -776,7 +776,37 @@ pub fn recover_prime(x0: Parser, x1: Obj) -> Parser {
 /// `Lean.Parser.recoverFn`.
 #[lean_obj::lean_export("Lean.Parser.recoverFn")]
 pub fn recover_fn(x0: Obj, x1: Obj, x2: ParserContext, x3: ParserState) -> ParserState {
-    b::recover_fn(&cl(x0), &cl(x1), &x2, x3)
+    let recover = |context: Obj| {
+        if !ignores_its_context(&x1) {
+            // (spec 043 FR30: whoever wrote it is told where the parser began)
+            lean_obj::reads(lean_obj::Reads::Place);
+        }
+        cl(cl(x1.clone()).apply1(context))
+    };
+    b::recover_fn_by(&cl(x0), recover, &x2, x3)
+}
+
+/// Whether the parser that goes on is one whatever it's given: `recover`'s (`recover' parser fun _ => handler`), as Lean's own
+/// commands have it.
+fn ignores_its_context(recover: &Obj) -> bool {
+    use lean_obj::graph::{Node, node};
+    let code = |o: &Obj| match node(o) {
+        Node::Closure { fun, .. } => Some(fun),
+        _ => None,
+    };
+    let of = |any: Closure| code(any.as_obj());
+    let nothing = || Obj::boxed(0);
+    match node(recover) {
+        Node::Closure {
+            fun,
+            fixed: [handler],
+            ..
+        } => {
+            Some(fun) == of(imp::recover_prime_lam_0_pap(nothing()))
+                && code(handler) == of(imp::recover_lam_0_pap(nothing()))
+        }
+        _ => false,
+    }
 }
 
 /// `Lean.Parser.satisfyFn`.

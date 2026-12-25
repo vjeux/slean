@@ -1,9 +1,10 @@
-//! `cargo xtask oracle registers` (spec 048 FR11, FR12): the check of the registers that a function's variables were given.
+//! `cargo xtask oracle registers` (spec 048 FR11 to FR14): the checks that slean makes of code it has finished, beside the proved ones: of
+//! the registers that a function's variables were given, and of the choices that were written into it without a branch.
 //!
-//! The check is proved (`proofs/registers/Registers.lean`, built here by stock Lean) and slean has it in Rust. Here slean compiles `Init` for
-//! each platform that has a release, and just in time with both of Cranelift's allocators, and writes down each function as the allocator
-//! left it and copies with a fault planted, each with what paths taken at random say of it. The check has to say yes to what was compiled
-//! and no to each copy that such a path went astray in, and Rust's answer has to be the proved one's on all of them.
+//! Each check is proved (`proofs/registers`, `proofs/choices`, built here by stock Lean) and slean has it in Rust. Here slean compiles `Init`,
+//! for each platform that has a release or just in time, and writes down each function that a check is about, and copies with a fault
+//! planted, each with what runs at random say of it. The check has to say yes to what was compiled and no to each copy that such a run went
+//! astray in, and Rust's answer has to be the proved one's on all of them.
 
 use rayon::prelude::*;
 use std::collections::BTreeMap;
@@ -14,18 +15,68 @@ use std::time::{Duration, Instant};
 
 use crate::rt::run_capture;
 
-/// What is compiled: a name, how (`slean-ir lower`), and the platform of an object file (`None`: this one's).
-const RUNS: [(&str, &str, Option<&str>); 6] = [
-    ("Linux x86-64", "exe", Some("x86_64-unknown-linux-gnu")),
-    ("Linux ARM64", "exe", Some("aarch64-unknown-linux-gnu")),
-    ("macOS ARM64", "exe", Some("aarch64-apple-darwin")),
-    ("Windows x86-64", "exe", Some("x86_64-pc-windows-gnu")),
-    ("just in time", "jit", None),
-    ("just in time, quick", "quick", None),
-];
+/// A check and its proof.
+struct Checked {
+    /// The directory of its proof in `proofs`, and the area of `SLEAN_LOG` that has its functions.
+    name: &'static str,
+    /// How many theorems the proof ends in, each printed with the axioms it rests on.
+    theorems: usize,
+    /// What is compiled: a name, how (`slean-ir lower`), and the platform of an object file (`None`: this one's).
+    runs: &'static [(&'static str, &'static str, Option<&'static str>)],
+    /// The kinds of faults that must be in each run and be refused; those of an x86-64 processor's.
+    faults: (&'static [&'static str], &'static [&'static str]),
+}
 
-/// How many theorems the proof ends in, each printed with the axioms it rests on.
-const THEOREMS: usize = 2;
+const CHECKS: [Checked; 2] = [
+    Checked {
+        name: "registers",
+        theorems: 2,
+        runs: &[
+            ("Linux x86-64", "exe", Some("x86_64-unknown-linux-gnu")),
+            ("Linux ARM64", "exe", Some("aarch64-unknown-linux-gnu")),
+            ("macOS ARM64", "exe", Some("aarch64-apple-darwin")),
+            ("Windows x86-64", "exe", Some("x86_64-pc-windows-gnu")),
+            ("just in time", "jit", None),
+            ("just in time, quick", "quick", None),
+        ],
+        // (an instruction that works in the register of what it reads: x86-64's have that, the few of ARM64 that `Init` needs are other ones)
+        faults: (
+            &[
+                "dropped",
+                "turned",
+                "swapped",
+                "elsewhere",
+                "later",
+                "over",
+                "slot",
+            ],
+            &["apart"],
+        ),
+    },
+    Checked {
+        name: "choices",
+        theorems: 2,
+        runs: &[
+            ("Linux x86-64", "exe", Some("x86_64-unknown-linux-gnu")),
+            ("Linux ARM64", "exe", Some("aarch64-unknown-linux-gnu")),
+            ("just in time", "jit", None),
+        ],
+        faults: (
+            &[
+                "swapped",
+                "condition",
+                "chosen",
+                "dropped",
+                "read",
+                "early",
+                "given",
+                "elsewhere",
+                "written",
+            ],
+            &[],
+        ),
+    },
+];
 
 const LIMIT: Duration = Duration::from_secs(600);
 
@@ -91,23 +142,10 @@ fn agreed(out: &str) -> Result<usize, String> {
     }
 }
 
-/// The kinds of faults that must be in each run and be refused. (An instruction that works in the register of what it reads: x86-64's have
-/// that, the few of ARM64 that `Init` needs are other ones.)
-const FAULTS: [&str; 7] = [
-    "dropped",
-    "turned",
-    "swapped",
-    "elsewhere",
-    "later",
-    "over",
-    "slot",
-];
-
-fn has_faults(name: &str, c: &Counted) -> Result<(), String> {
-    let none = FAULTS
-        .iter()
-        .chain(name.contains("x86").then_some(&"apart"))
-        .find(|k| !c.refused.contains_key(**k));
+fn has_faults(check: &Checked, run: &str, c: &Counted) -> Result<(), String> {
+    let (any, x86) = check.faults;
+    let of = any.iter().chain(x86.iter().filter(|_| run.contains("x86")));
+    let none = { of }.find(|k| !c.refused.contains_key(**k));
     none.map_or(Ok(()), |k| {
         Err(format!(
             "no copy with the fault `{k}` went astray: the test tests less than it says"
@@ -122,19 +160,7 @@ pub fn run(stock: &Path) -> Result<(), String> {
     let root = crate::util::repo_root();
     let dir = std::env::temp_dir().join(format!("slean-registers-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
-    let out =
-        crate::ir_ownership::build_proofs(&root.join("proofs").join("registers"), stock, &dir)?;
-    let proved = crate::proof_check::check_axioms_output(&out)?;
-    if proved != THEOREMS {
-        return Err(format!(
-            "{proved} theorems with their axioms, not {THEOREMS}:\n{out}"
-        ));
-    }
-    println!(
-        "registers: the proof holds, on Lean's three axioms ({:.0} s)",
-        t0.elapsed().as_secs_f64()
-    );
-    let tie = dir.join(".lake").join("build").join("bin").join("tie");
+    std::fs::create_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
     // (a build of its own: no other knows every platform's processor)
     let target = root.join("target").join("registers");
     let mut build = Command::new("cargo");
@@ -160,66 +186,92 @@ pub fn run(stock: &Path) -> Result<(), String> {
         return Err(format!("building slean-ir failed:\n{said}"));
     }
     let slean_ir = target.join("release").join("slean-ir");
-    for (name, how, platform) in RUNS {
-        let log = dir.join("registers.log");
-        let _ = std::fs::remove_file(&log);
-        let mut cmd = Command::new(&slean_ir);
-        cmd.args(["lower", how, "Init"])
-            .env("LEAN_SYSROOT", stock)
-            .env("SLEAN_LOG", format!("registers={}", log.display()));
-        cmd.env_remove(slean_base::env::SLEAN_INTERNAL_OBJECTS_FOR.name);
-        if let Some(p) = platform {
-            cmd.env(slean_base::env::SLEAN_INTERNAL_OBJECTS_FOR.name, p);
-        }
-        let failed = |e: String| format!("registers: {name}: FAILED ({} kept): {e}", dir.display());
-        let (code, said) = run_capture(cmd, &dir.join("lower.log"), LIMIT, false)?;
-        if code != 0 {
-            return Err(failed(format!("slean-ir lower ended with {code}:\n{said}")));
-        }
-        let file = |k: usize| dir.join(format!("part-{k}"));
-        let made = (0..PARTS).map(|k| std::fs::File::create(file(k)).map(BufWriter::new));
-        let mut parts = made
-            .collect::<Result<Vec<_>, _>>()
-            .map_err(|e| e.to_string())?;
-        let read =
-            std::fs::File::open(&log).map_err(|e| failed(format!("{}: {e}", log.display())))?;
-        let counted = count(BufReader::new(read), &mut parts).map_err(failed)?;
-        drop(parts);
-        has_faults(name, &counted).map_err(failed)?;
-        let one = |k: usize| -> Result<usize, String> {
-            let mut cmd = Command::new(&tie);
-            cmd.arg(file(k));
-            let log: PathBuf = file(k).with_extension("log");
-            let (_, said) = run_capture(cmd, &log, LIMIT, true)?;
-            agreed(&said)
-        };
-        let asked = (0..PARTS)
-            .into_par_iter()
-            .map(one)
-            .collect::<Result<Vec<_>, _>>();
-        let asked: usize = asked.map_err(failed)?.iter().sum();
-        println!(
-            "registers: {name}: {} functions right; {} copies that go wrong refused; the proved check says the same of {asked}",
-            counted.compiled,
-            counted.refused.values().sum::<usize>()
-        );
+    for check in &CHECKS {
+        check.run(stock, &slean_ir, &root, &dir.join(check.name))?;
     }
     let _ = std::fs::remove_dir_all(&dir);
     println!("registers: OK in {:.0} s", t0.elapsed().as_secs_f64());
     Ok(())
 }
 
+impl Checked {
+    /// Holds the check of `slean_ir` to the proved one, in the directory `dir`.
+    fn run(&self, stock: &Path, slean_ir: &Path, root: &Path, dir: &Path) -> Result<(), String> {
+        let t0 = Instant::now();
+        let check = self.name;
+        let out = crate::ir_ownership::build_proofs(&root.join("proofs").join(check), stock, dir)?;
+        let proved = crate::proof_check::check_axioms_output(&out)?;
+        if proved != self.theorems {
+            let all = self.theorems;
+            return Err(format!(
+                "{check}: {proved} theorems with their axioms, not {all}:\n{out}"
+            ));
+        }
+        println!(
+            "{check}: the proof holds, on Lean's three axioms ({:.0} s)",
+            t0.elapsed().as_secs_f64()
+        );
+        let tie = dir.join(".lake").join("build").join("bin").join("tie");
+        for &(name, how, platform) in self.runs {
+            let log = dir.join("functions.log");
+            let _ = std::fs::remove_file(&log);
+            let mut cmd = Command::new(slean_ir);
+            cmd.args(["lower", how, "Init"])
+                .env("LEAN_SYSROOT", stock)
+                .env("SLEAN_LOG", format!("{check}={}", log.display()));
+            cmd.env_remove(slean_base::env::SLEAN_INTERNAL_OBJECTS_FOR.name);
+            if let Some(p) = platform {
+                cmd.env(slean_base::env::SLEAN_INTERNAL_OBJECTS_FOR.name, p);
+            }
+            let failed =
+                |e: String| format!("{check}: {name}: FAILED ({} kept): {e}", dir.display());
+            let (code, said) = run_capture(cmd, &dir.join("lower.log"), LIMIT, false)?;
+            if code != 0 {
+                return Err(failed(format!("slean-ir lower ended with {code}:\n{said}")));
+            }
+            let file = |k: usize| dir.join(format!("part-{k}"));
+            let made = (0..PARTS).map(|k| std::fs::File::create(file(k)).map(BufWriter::new));
+            let mut parts = made
+                .collect::<Result<Vec<_>, _>>()
+                .map_err(|e| e.to_string())?;
+            let read =
+                std::fs::File::open(&log).map_err(|e| failed(format!("{}: {e}", log.display())))?;
+            let counted = count(BufReader::new(read), &mut parts).map_err(failed)?;
+            drop(parts);
+            has_faults(self, name, &counted).map_err(failed)?;
+            let one = |k: usize| -> Result<usize, String> {
+                let mut cmd = Command::new(&tie);
+                cmd.arg(file(k));
+                let log: PathBuf = file(k).with_extension("log");
+                let (_, said) = run_capture(cmd, &log, LIMIT, true)?;
+                agreed(&said)
+            };
+            let asked = (0..PARTS)
+                .into_par_iter()
+                .map(one)
+                .collect::<Result<Vec<_>, _>>();
+            let asked: usize = asked.map_err(failed)?.iter().sum();
+            println!(
+                "{check}: {name}: {} functions right; {} copies that go wrong refused; the proved check says the same of {asked}",
+                counted.compiled,
+                counted.refused.values().sum::<usize>()
+            );
+        }
+        Ok(())
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    /// spec 048 FR12: the comparison fails at a function that was compiled wrong, at a fault that the check lets through, at an answer other
+    /// spec 048 FR12, FR14: the comparison fails at a function that was compiled wrong, at a fault that the check lets through, at an answer other
     /// than the proved check's, and where nothing was checked or a kind of fault isn't there.
     #[test]
     fn what_the_check_of_registers_lets_through_fails() {
         let of = |log: &str| count(log.as_bytes(), &mut [Vec::new(), Vec::new()]);
-        let every: String = FAULTS
-            .iter()
+        let [registers, choices] = &CHECKS;
+        let every: String = (registers.faults.0.iter())
             .map(|k| format!("{k} stray no 1 2\n"))
             .collect();
         let right =
@@ -227,13 +279,15 @@ mod tests {
         let c = of(right).unwrap();
         assert_eq!((c.compiled, c.refused.len()), (1, 1));
         assert!(
-            has_faults("Linux ARM64", &c)
+            has_faults(registers, "Linux ARM64", &c)
                 .unwrap_err()
                 .contains("dropped")
         );
-        assert!(has_faults("Linux ARM64", &of(&(right.to_string() + &every)).unwrap()).is_ok());
-        let x86 = has_faults("Linux x86-64", &of(&(right.to_string() + &every)).unwrap());
+        let c = of(&(right.to_string() + &every)).unwrap();
+        assert!(has_faults(registers, "Linux ARM64", &c).is_ok());
+        let x86 = has_faults(registers, "Linux x86-64", &c);
         assert!(x86.unwrap_err().contains("apart"));
+        assert!(has_faults(choices, "just in time", &c).is_err());
         for wrong in [
             "",
             "none stray yes 1\n",

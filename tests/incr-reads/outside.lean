@@ -99,3 +99,14 @@ example (xs : List Nat) : (xs ++ []).length = xs.length := by simp
 
 -- reads: nothing outside
 #print axioms t
+
+/-! What a command gives an extension for its section alone. -/
+
+-- reads: nothing outside
+local notation "of_this_section" => 42
+
+-- reads: nothing outside
+local macro_rules | `(of_this_section) => `(43)
+
+-- reads: nothing outside
+attribute [local simp] Nat.add_comm

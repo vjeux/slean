@@ -66,6 +66,9 @@ Building a Lean project runs its code, as with Lean itself: `lakefile.lean`, met
 project is running untrusted code; the protections above are about files loaded as data (`.olean`,
 `.slean`, caches and downloads), not about Lean programs.
 
+A proof by `native_decide` rests on the machine that ran it: `Float.sin`, `Float.exp` and the like can differ in the last bit
+between processors, so modules checked on two kinds of processor can contradict each other.
+
 What an import read of module files, the constants of Lean's own library among them, lies in memory that can't be
 written: `unsafe` or foreign code that writes there by mistake ends the process
 ([spec 003](specs/003-memory-safety/spec.md) FR32, FR33). That holds for these objects alone. The environment's own can be
