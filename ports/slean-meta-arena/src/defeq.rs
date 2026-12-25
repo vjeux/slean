@@ -381,18 +381,14 @@ fn consume_let_if_zeta<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> Expr
         return e;
     }
     let consume_nondep = cfg.zeta_unused || cfg.zeta_have;
-    // `consumeUnusedLet`: `let`s whose variable the body does not use.
+    // `consumeUnusedLet`: `let`s whose body has no loose bound variable at all.
     let mut e = e;
     loop {
         match chk.st.expr_view(e) {
-            ExprView::Let(_, _, _, b, nondep) if !chk.has_loose_bvar(b, 0) => {
-                if nondep && !consume_nondep {
-                    return e;
-                }
-                e = chk.lower_loose_bvars(b, 1, 1);
-            }
-            ExprView::MData(_, x) if matches!(chk.st.expr_view(x), ExprView::Let(..)) => {
-                return e;
+            ExprView::Let(_, _, _, b, nondep)
+                if chk.st.expr(b).loose_bvar_range() == 0 && (!nondep || consume_nondep) =>
+            {
+                e = b
             }
             _ => return e,
         }
