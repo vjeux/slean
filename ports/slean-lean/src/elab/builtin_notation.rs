@@ -770,6 +770,7 @@ pub fn elab_panic(
     }
     let arg = slean_init::core_data::init::prelude::syntax_get_arg(&stx, &Nat::from_u64(1));
     // `getRefPosition`: the file map's position of the reference's start (0 without one).
+    crate::env::raw_fields::wrote_its_line();
     let pos = {
         use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
         let ctx = m.inner().inner().ctx();

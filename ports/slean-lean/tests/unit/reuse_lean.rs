@@ -43,4 +43,33 @@ mod tests {
         assert!(!shows_line_count("x14 lines", text));
         assert!(!shows_line_count("no numbers here", text));
     }
+
+    /// spec 043 FR24: a message's text that says where something stands, as Lean writes it, declines an edit that moves lines;
+    /// other numbers don't.
+    #[test]
+    fn a_place_in_a_message_s_text_is_seen() {
+        for s in [
+            "Call from foo to bar at 19:2-21:",
+            "7:2 Application type mismatch",
+            "• [Term] n : Nat @ ⟨3, 17⟩-⟨3, 18⟩",
+            "closing '```' for the code block opened on line 12",
+            "{ line := 5, column := 2 }",
+            "F.lean:18446744073709551616:0: error",
+        ] {
+            assert!(names_a_place(s), "{s}");
+        }
+        for s in [
+            "Nat.succ 3 : Nat",
+            "f 1 = 2, 3 or 4",
+            "(5, 2)",
+            "⟨5⟩",
+            "at most 12: too many",
+            "line1 and line2",
+            "no numbers on this line",
+            "_uniq.557:1000, Nat.add_comm._proof_1.2:7",
+            "",
+        ] {
+            assert!(!names_a_place(s), "{s}");
+        }
+    }
 }

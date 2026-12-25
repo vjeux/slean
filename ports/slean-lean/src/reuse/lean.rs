@@ -19,7 +19,7 @@ use lean_types::lean::elab::command::State as CmdState;
 use lean_types::lean::environment::{EnvExtension, LeanEnvironment};
 use lean_types::lean::language::basic::SnapshotTree;
 use lean_types::lean::language::lean::types::{CommandParsedSnapshot, HeaderParsedSnapshot};
-use lean_types::lean::message::{MessageLog, MessageSeverity};
+use lean_types::lean::message::{MessageData, MessageLog, MessageSeverity};
 use lean_types::prelude::*;
 use slean_base::names::{self, NameLit, Part};
 use slean_record::{ConstPart, Fp, Recording, keyed};
@@ -285,14 +285,16 @@ fn changed_part(old: &Obj, new: &Obj) -> Option<ConstPart> {
 
 /// What the edited command changed against the previous run: the constants it added (by part),
 /// the extension states it left, with the keys of extensions it wrote key by key only (from the
-/// two runs' recordings of it). `Err` names a difference outside the environment (scopes,
-/// options, name generators, linter states), which no recording covers.
+/// two runs' recordings of it), and whether the later commands stand on other lines (`lines`). `Err`
+/// names a difference outside the environment (scopes, options, name generators, linter states),
+/// which no recording covers.
 pub fn changes(
     before: &CmdState,
     old: &CmdState,
     new: &CmdState,
     old_rec: Option<&Recording>,
     new_rec: Option<&Recording>,
+    lines: bool,
 ) -> Result<Effects, String> {
     if !same_scopes(old.scopes(), new.scopes()) {
         return Err("scopes changed".into());
@@ -329,6 +331,7 @@ pub fn changes(
     }
     let mut changed = Changed {
         foreign: slean_base::natives::foreign_code(),
+        lines,
         ..Changed::default()
     };
     let mut dedup_changed = false;
@@ -612,6 +615,85 @@ pub fn shows_line_count(s: &str, text: &str) -> bool {
         .filter(|t| !t.is_empty() && t.len() <= 19)
         .filter_map(|t| t.parse::<u64>().ok())
         .any(|v| near.contains(&v))
+}
+
+/// spec 043 FR24: whether a message's text says where something stands in the file, as Lean writes it: `5:2` (a recursive call
+/// that no measure decreases at, an alternative of an overloaded name that failed), `⟨5, 2⟩` (an info tree's node), `line 5`
+/// (what a docstring opens and doesn't close), `line := 5`. The number behind a dot isn't one, but the end of a name
+/// (`_uniq.557:1000`, a lemma and its priority). Any other text with such numbers only costs a decline.
+pub fn names_a_place(s: &str) -> bool {
+    let digit = |c: char| c.is_ascii_digit();
+    let mut rest = s;
+    while let Some(at) = rest.find(digit) {
+        let (before, after) = (&rest[..at], rest[at..].trim_start_matches(digit));
+        let and_another = |by: &str| after.strip_prefix(by).is_some_and(|s| s.starts_with(digit));
+        let said = before.trim_end_matches(|c: char| !c.is_alphanumeric());
+        if (and_another(":") && !before.ends_with('.'))
+            || (before.ends_with('⟨') && and_another(", "))
+            || (said.len() < before.len() && said.ends_with("line"))
+        {
+            return true;
+        }
+        rest = after;
+    }
+    false
+}
+
+/// spec 043 FR24: whether an editor gets a place in the file with the message `m`, beside its text, that an edit above may
+/// have moved, lines (`lines`) or only the bytes behind it: in a widget's properties, where nobody can tell a place from other
+/// numbers (a suggestion's range, whose text a click replaces), or as the one that a name leads to by itself, a `sorry`'s. It's
+/// looked for in what the editor gets, so parts that are made then are made now, and those that it asks for later, a trace's
+/// children, are looked through too.
+fn has_a_place_beside(m: &MessageData, lines: bool) -> bool {
+    use crate::meta::hint::{TEXT_INSERTION_WIDGET, TRY_THIS_DIFF_WIDGET};
+    use crate::server::widget::interactive_diagnostic::msg_to_interactive_aux;
+    use lean_types::lean::elab::info_tree::types::{DelabTermInfoApi as _, Info, InfoView};
+    use lean_types::lean::widget::interactive_diagnostic::{
+        EmbedFmt, EmbedFmtView, StrictOrLazyView,
+    };
+    use lean_types::lean::widget::types::{Module, ModuleApi as _, WidgetInstanceApi as _};
+    use slean_rt::containers::tree_map::TreeMapExt as _;
+    let leads_there = |i: &Info| match i.view() {
+        InfoView::OfDelabTermInfo { i } => lines && i.location_q().get().is_some(),
+        InfoView::OfUserWidgetInfo { .. } | InfoView::OfCustomInfo { .. } => true,
+        _ => false,
+    };
+    // (Lean's own, by the code that they run: a suggestion's range is lines and columns; a named error's has its name alone)
+    let runs = |w: &Obj| Module::cast_ref(w).javascript_hash();
+    let suggestions = [TEXT_INSERTION_WIDGET.get(), TRY_THIS_DIFF_WIDGET.get()].map(runs);
+    let named_error = runs(&crate::env::log::lean_consts::c_l_lean_errordescriptionwidget());
+    // (a list, not a recursion: "3 more entries" is a node below the 50 before it)
+    let mut todo = vec![m.clone()];
+    while let Some(m) = todo.pop() {
+        let Ok(shown) = msg_to_interactive_aux(m) else {
+            return true;
+        };
+        for part in lean_types::Prod::<Format, LArray<EmbedFmt>>::from_obj(shown)
+            .snd()
+            .iter()
+        {
+            let is_one = match part.view() {
+                EmbedFmtView::Widget { wi, .. } => match wi.javascript_hash() {
+                    hash if hash == named_error => false,
+                    hash => lines || !suggestions.contains(&hash),
+                },
+                EmbedFmtView::Code { infos, .. } => {
+                    infos.foldl(false, |any, _, i| any || leads_there(i))
+                }
+                EmbedFmtView::Trace { children, .. } => {
+                    if let StrictOrLazyView::Lazy { a0 } = children.view() {
+                        todo.extend(a0.iter().cloned());
+                    }
+                    false
+                }
+                _ => false,
+            };
+            if is_one {
+                return true;
+            }
+        }
+    }
+    false
 }
 
 /// Whether report text shows names that carry source positions: a `sorry`'s unique tag
@@ -971,21 +1053,48 @@ pub struct Report<'a> {
     pub num_errors: Nat,
     /// `maxErrors` was passed: the process exits with code 1 after the message saying so.
     pub exited: bool,
+    /// [`printed`]'s, and what it found.
+    moved: Moved,
+    names_a_place: bool,
+}
+
+/// Where the messages that [`printed`] prints go, and what an edit moved of the lines that they are about.
+#[derive(Clone, Copy, Default)]
+pub struct Moved {
+    pub lines: bool,
+    /// The bytes behind it, on the same lines too; what an editor gets beside the text is looked through then.
+    pub bytes: bool,
+    /// An editor gets the silent ones too.
+    pub to_an_editor: bool,
+}
+
+/// What the messages of a tree say as they're printed now ([`printed`]).
+pub struct Printed {
+    pub text: String,
+    /// What printing them read.
+    pub read: Recording,
+    /// One of them says where something stands in the file, which may have moved ([`names_a_place`], [`has_a_place_beside`]).
+    pub names_a_place: bool,
 }
 
 /// The messages of the later commands of the tree `t` as printed now, and what printing them read
 /// (spec 043 FR5): a message may look what it shows up when it is printed (`MessageData.lazy`, a
 /// constant's signature, a term's notation), after its command's own recording ended.
-pub fn printed(t: &SnapshotTree, opts: &Options) -> Result<(String, Recording), String> {
+pub fn printed(t: &SnapshotTree, opts: &Options, moved: Moved) -> Result<Printed, String> {
     use slean_rt::containers::tree_map::TreeMapExt as _;
     let overrides =
         lean_types::lean_std::data::tree_map::basic::TreeMap::<Name, Obj>::empty().into_obj();
     let mut report = Report::new(opts, false, &overrides);
+    report.moved = moved;
     let ((), read) = slean_record::recording(|| report.tree(t));
     if report.exited {
         return Err("a later message is past `maxErrors`".into());
     }
-    Ok((report.out, read))
+    Ok(Printed {
+        text: report.out,
+        read,
+        names_a_place: report.names_a_place,
+    })
 }
 
 impl<'a> Report<'a> {
@@ -1000,6 +1109,8 @@ impl<'a> Report<'a> {
             out: String::new(),
             num_errors: Nat::small(0),
             exited: false,
+            moved: Moved::default(),
+            names_a_place: false,
         }
     }
 
@@ -1038,7 +1149,8 @@ impl<'a> Report<'a> {
                     ))
                     .with_severity(MessageSeverity::Error);
             }
-            if !is_silent {
+            // (an editor gets the silent ones too: they're looked through for places, and are no part of the report)
+            if !is_silent || self.moved.to_an_editor {
                 if self.json {
                     self.out.push_str(
                         crate::data::data::json::compress(
@@ -1048,13 +1160,19 @@ impl<'a> Report<'a> {
                     );
                     self.out.push('\n');
                 } else {
-                    self.out.push_str(
-                        crate::data::vocab::message_format::message_to_string_full(
-                            msg,
-                            self.include_end_pos,
-                        )
-                        .as_str(),
-                    );
+                    use crate::data::vocab::message_format::{
+                        message_serialize, serial_message_to_string,
+                    };
+                    let Moved { lines, bytes, .. } = self.moved;
+                    self.names_a_place |=
+                        self.moved.to_an_editor && bytes && has_a_place_beside(msg.data(), lines);
+                    let msg = message_serialize(msg);
+                    self.names_a_place |=
+                        lines && names_a_place(msg.to_base_message().data().as_str());
+                    if !is_silent {
+                        let text = serial_message_to_string(msg, self.include_end_pos);
+                        self.out.push_str(text.as_str());
+                    }
                 }
             }
             if reached {

@@ -458,6 +458,7 @@ fn decide(
         &nc.state_before(k),
         Some(&old_rec),
         Some(&new_rec),
+        !shift.is_none(),
     )?;
     let changed = &effects.changed;
     if let Some(name) = &effects.definition {
@@ -495,10 +496,17 @@ fn decide(
         }
     }
     // The later commands' messages, for what the checks look for in them.
-    let (later_text, printing) = rl::printed(&rl::command_tree(&oc.cmds[j]), opts)?;
-    if let Some(why) = fast::conflict(&printing, changed) {
+    // (what's beside the text doesn't go out with this report: an editor asks for that when the full run is done)
+    let moved = rl::Moved {
+        lines: !shift.is_none(),
+        bytes: false,
+        to_an_editor: true,
+    };
+    let printed = rl::printed(&rl::command_tree(&oc.cmds[j]), opts, moved)?;
+    if let Some(why) = fast::conflict(&printed.read, changed) {
         return Err(format!("a later message's printing {why}"));
     }
+    let later_text = printed.text;
     if !later_text.is_empty()
         && let Some(name) = changed
             .exts
@@ -519,6 +527,9 @@ fn decide(
     }
     if effects.names_moved && rl::shows_fresh_names(&later_text) {
         return Err("fresh names moved and a later message shows one".into());
+    }
+    if printed.names_a_place {
+        return Err("lines moved and a later message names a place".into());
     }
     if !shift.is_none() && rl::shows_positions(&later_text) {
         return Err("lines moved and a later message shows a name with a position".into());
