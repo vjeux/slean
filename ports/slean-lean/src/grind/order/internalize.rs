@@ -254,7 +254,7 @@ pub fn mk_node(m: &mut OrderM<'_>, e: Expr) -> Res<Nat> {
     if let Some(id) = node_map(&s).find(&ExprPtr::mk(e.clone())) {
         return Ok(id.clone());
     }
-    let node_id = Nat::small(PersistentArrayExt::size(nodes(&s)));
+    let node_id = PersistentArrayExt::size(nodes(&s)).clone();
     let (e2, id2) = (e.clone(), node_id.clone());
     trace(m.inner_mut(), CLS_TERM.get(), |_| {
         Ok(m!(

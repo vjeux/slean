@@ -316,9 +316,7 @@ fn get_to_int_id_go(g: &mut GoalM<'_>, ty: &Expr) -> Res<Option<Nat>> {
         trace(g, CLS_TO_INT.get(), |_| {
             Ok(m!("registered toInt: ", ty.clone()))
         })?;
-        let id = Nat::small(PersistentArrayExt::size(ToIntInfos::cast_ref(
-            get(g)?.to_int_infos(),
-        )));
+        let id = PersistentArrayExt::size(ToIntInfos::cast_ref(get(g)?.to_int_infos())).clone();
         let none2 = || LOption::<LOption<Expr>>::none();
         let info = ToIntInfo::mk(
             id.clone(),

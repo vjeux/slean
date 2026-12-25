@@ -48,9 +48,7 @@ pub fn check_max_ematch_exceeded(g: &mut GoalM<'_>) -> Res<bool> {
 
 fn lctx_size(m: &mut MetaM<'_>, goal: &Goal) -> Res<Nat> {
     let decl = crate::meta::meta_basic::exports::mvar_id_get_decl(m, goal.mvar_id().clone())?;
-    Ok(Nat::small(slean_rt::containers::PersistentArrayExt::size(
-        decl.lctx().decls(),
-    )))
+    Ok(slean_rt::containers::PersistentArrayExt::size(decl.lctx().decls()).clone())
 }
 
 /// `setNextDeclToEnd`.

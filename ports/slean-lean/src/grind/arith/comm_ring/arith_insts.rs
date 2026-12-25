@@ -338,9 +338,10 @@ pub fn mk_var_core<'a, M: RingOps<'a>>(m: &mut M, e: &Expr) -> Res<Nat> {
     if let Some(var) = find_var(s.var_map(), e) {
         return Ok(var);
     }
-    let var = Nat::from_u64(PersistentArrayExt::size(
-        <PersistentArray<Expr> as lean_obj::Value>::cast_ref(s.vars()),
-    ) as u64);
+    let var = PersistentArrayExt::size(<PersistentArray<Expr> as lean_obj::Value>::cast_ref(
+        s.vars(),
+    ))
+    .clone();
     m.modify_ring(|rs| {
         let (vars, var_map) = push_var(rs.vars(), rs.var_map(), e, &var);
         rs.with_vars(vars).with_var_map(var_map)
@@ -356,9 +357,10 @@ pub fn mk_s_var_core<'a, M: RingOps<'a>>(m: &mut M, e: &Expr) -> Res<Nat> {
     if let Some(var) = find_var(s.var_map(), e) {
         return Ok(var);
     }
-    let var = Nat::from_u64(PersistentArrayExt::size(
-        <PersistentArray<Expr> as lean_obj::Value>::cast_ref(s.vars()),
-    ) as u64);
+    let var = PersistentArrayExt::size(<PersistentArray<Expr> as lean_obj::Value>::cast_ref(
+        s.vars(),
+    ))
+    .clone();
     m.modify_semiring(|ss| {
         let (vars, var_map) = push_var(ss.vars(), ss.var_map(), e, &var);
         ss.with_vars(vars).with_var_map(var_map)

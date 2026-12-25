@@ -80,7 +80,7 @@ pub fn check_vars(m: &mut RingM<'_>) -> Res<()> {
     }
     assert_at(
         m,
-        PersistentArrayExt::size(&vars) == num,
+        *PersistentArrayExt::size(&vars) == Nat::small(num),
         &private("checkVars"),
         23,
         2,

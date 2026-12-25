@@ -528,15 +528,16 @@ struct LintersFrom {
     aux_decl_ngen: Shared<lean_types::lean::core_m::DeclNameGenerator>,
     next_macro_scope: Shared<Nat>,
     tasks: usize,
-    messages: usize,
+    messages: Shared<Nat>,
 }
 
 /// How many messages `s` holds.
-fn messages_in(s: &State) -> usize {
+fn messages_in(s: &State) -> Nat {
+    use lean_types::lean::data::persistent_array::PersistentArrayApi as _;
     use lean_types::lean::message::MessageLogApi as _;
-    use slean_rt::containers::persistent_array::PersistentArrayExt;
     let log = s.messages();
-    PersistentArrayExt::size(log.reported()) + PersistentArrayExt::size(log.unreported())
+    let (reported, unreported) = (log.reported().size(), log.unreported().size());
+    reported.add(unreported)
 }
 
 impl LintersFrom {
@@ -546,7 +547,7 @@ impl LintersFrom {
             aux_decl_ngen: Shared::new(s.aux_decl_n_gen().clone()),
             next_macro_scope: Shared::new(s.next_macro_scope().clone()),
             tasks: s.snapshot_tasks().len(),
-            messages: messages_in(s),
+            messages: Shared::new(messages_in(s)),
         }
     }
 }
@@ -557,7 +558,7 @@ impl LintersFrom {
 pub(crate) fn before_linters(s: &State, from: &(dyn std::any::Any + Send + Sync)) -> Option<State> {
     let from = from.downcast_ref::<LintersFrom>()?;
     let tasks = s.snapshot_tasks();
-    if tasks.len() != from.tasks + 1 || messages_in(s) != from.messages {
+    if tasks.len() != from.tasks + 1 || messages_in(s) != *from.messages.get() {
         return None;
     }
     let tasks = LArray::from_vec(tasks.iter().take(from.tasks).cloned().collect());
