@@ -1,8 +1,8 @@
+import Lean
 /-!
 How many fresh names a tactic takes from the generator, for the ones after it to go on from: as many as Lean's, since the names of what comes after it, and messages with them,
 follow from that.
 -/
-import Lean
 open Lean Elab Tactic Meta
 elab "names " t:tactic : tactic => do
   let a ← getNGen

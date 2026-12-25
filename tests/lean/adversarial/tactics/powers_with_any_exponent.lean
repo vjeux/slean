@@ -1,3 +1,4 @@
+-- min-lean: 4.35.0 (before it an exponent of more than 32 bits ends official Lean's process, whatever the base)
 import Lean
 /-!
 `(-1) ^ n`, `0 ^ n` and `1 ^ n` have a value for every exponent, and official Lean gives it at once, however many digits `n` has. Every other base ends the
