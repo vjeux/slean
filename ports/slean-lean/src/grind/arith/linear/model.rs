@@ -20,7 +20,7 @@ use crate::sym::expr_match::safe::{app_of, spine};
 use lean_obj::{Int, Nat, Value};
 use lean_types::init::data::rat::basic::Rat;
 use lean_types::init::meta_types::TransparencyMode;
-use lean_types::lean::data::persistent_array::PersistentArray;
+use lean_types::lean::data::persistent_array::{PersistentArray, PersistentArrayApi};
 use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
 use lean_types::lean::expr::{Expr, ExprView, LiteralView};
 use lean_types::lean::meta::sym::expr_ptr::{ExprPtr, ExprPtrApi};
@@ -55,8 +55,15 @@ pub fn get_assignment_q(s: &Struct, e: &Expr) -> LOption<Rat> {
     let Some(x) = map.find(&ExprPtr::mk(e.clone())) else {
         return LOption::none();
     };
+    // `if h : x < s.assignment.size then some s.assignment[x]`: by the size that the array says
     let a = PersistentArray::<Rat>::cast_ref(s.assignment());
-    LOption::from_option(x.to_small().and_then(|i| a.get(i)).cloned())
+    if x >= PersistentArrayApi::size(a) {
+        return LOption::none();
+    }
+    let default = lean_types::init::prelude::Inhabited::mk(rat::of_int(lean_obj::Int::from_i64(0)));
+    LOption::some(crate::data::data::persistent_array::get_elem_bang(
+        &default, a, x,
+    ))
 }
 
 /// `getAssignment?`'s C entry signature.
