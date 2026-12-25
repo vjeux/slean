@@ -6,6 +6,7 @@
 
 use crate::format::*;
 use slean_base::hash::table::{FxHashMap, FxHashSet};
+use slean_olean::file::Opened;
 use std::fmt;
 use std::ops::Range;
 use std::sync::Arc;
@@ -233,6 +234,8 @@ pub struct Pack {
     pub toolchain: [u8; 32],
     pub sections: Vec<SectionEntry>,
     below: slean_base::sync::OnceLock<Result<Arc<Below>, Error>>,
+    /// [`Pack::file`].
+    file: Option<Arc<Opened>>,
 }
 
 /// See [`Pack::below`], by the package.
@@ -359,9 +362,34 @@ impl Pack {
         let id = crate::write::content_id_of(
             self.profile,
             &self.toolchain,
-            sections.map(|(s, h)| (s.kind, s.level, s.rows, s.logical, h)),
+            sections.map(|(s, h)| (s.kind, s.level, s.rows, s.logical, *h)),
         );
         id == self.content_id
+    }
+
+    /// [`Pack::is_what_it_says`], asked by a signal handler: on the calling thread alone, with nothing from the heap.
+    pub fn is_still_what_it_says(&self) -> bool {
+        let b = self.bytes();
+        let sections = self.sections.iter().map(|s| {
+            let hash = match s.kind.in_content_id() {
+                true => slean_base::hash::digest_alone(&b[s.range.clone()]),
+                false => [0; 32],
+            };
+            (s.kind, s.level, s.rows, s.logical, hash)
+        });
+        let id = crate::write::content_id_of(self.profile, &self.toolchain, sections);
+        id == self.content_id
+    }
+
+    /// The file that the pack was read from, open, if it's a package's and was read from one ([`crate::install::open`]).
+    pub fn file(&self) -> Option<&Arc<Opened>> {
+        self.file.as_ref()
+    }
+
+    /// The pack, read from the file `file`.
+    pub(crate) fn from_file(mut self, file: &Arc<Opened>) -> Pack {
+        self.file = (self.profile == Profile::Package as u8).then(|| file.clone());
+        self
     }
 
     /// [`Pack::open`] for a pack in the compact encoding ([`crate::compact`]): its sections are
@@ -467,6 +495,7 @@ impl Pack {
         let of = Of::Memory(MADE.fetch_add(1, std::sync::atomic::Ordering::Relaxed));
         Ok(Pack {
             below: Default::default(),
+            file: None,
             bytes,
             of,
             profile,

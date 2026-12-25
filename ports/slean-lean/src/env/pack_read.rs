@@ -21,20 +21,23 @@ use lean_types::init::system::file_path::{FilePath, FilePathApi};
 use lean_types::init::system::io_error::Error as IoError;
 use lean_types::lean::compacted_region::{CompactedRegion, CompactedRegionApi};
 use lean_types::lean::data::kv_map::{DataValue, DataValueApi, KVMap, KVMapApi};
-use lean_types::lean::declaration::ConstantInfo;
+use lean_types::lean::declaration::{ConstantInfo, ConstantInfoView, TheoremValApi as _};
 use lean_types::lean::environment::ModuleData;
-use lean_types::lean::expr::{Expr, FVarId, FVarIdApi, Literal, LiteralApi, MVarId, MVarIdApi};
-use lean_types::lean::level::{Level, LevelMVarId, LevelMVarIdApi};
+use lean_types::lean::expr::{Expr, ExprApi as _};
+use lean_types::lean::level::Level;
 use lean_types::{List, ListApi, Prod, ProdApi};
 use slean_base::code_exts::CodeExt;
 use slean_base::hash::table::{FxHashMap as HashMap, FxHashSet as HashSet};
 use slean_base::names::{self, NameLit};
+use slean_base::term_data::{Levels, TooBig};
+use slean_base::term_objects::Ctor;
 use slean_olean_abi::reader::Imported;
 use slean_pack::format::{Profile, Ref, value_kind};
 use slean_pack::held::{Found, Held, Is, Now, module_in, packages};
 use slean_pack::raw::{Consts, Error, Key, Lists, Pack, ValueView, Values};
 use slean_pack::terms::TermTables;
-use slean_term::decl;
+use slean_term::objects::{self, MakesExprs, MakesLevels, MakesNames, Number};
+use slean_term::{ExprId, LevelId, LevelsId, MDataId, NameId, NameNumber, NatId, StrId, decl};
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::sync::Arc;
@@ -51,6 +54,83 @@ pub struct PackMat {
     memo: std::cell::RefCell<Memo>,
     /// spec 017 FR58, FR65: its part rows and each module's chains, the process's ([`part_index`]).
     index: std::cell::OnceCell<Result<std::sync::Arc<PartIndex>, String>>,
+    /// spec 017 FR83: where its theorems' proofs are, which are made when somebody reads them ([`region_of`]): asked for with the first
+    /// one, so that an import that has none (a `module`'s, mostly) opens nothing.
+    region: std::cell::OnceCell<Option<&'static slean_pages::Region>>,
+}
+
+/// spec 017 FR83: the region of the pack at `path`, the process's one. `None`: its terms are all made at the import, and the log says why.
+fn region_of(path: &Path, pack: &Arc<Pack>) -> Option<&'static slean_pages::Region> {
+    type Regions = HashMap<Key, Option<&'static slean_pages::Region>>;
+    static ALL: crate::sync::Mutex<Option<Regions>> = crate::sync::Mutex::new(None);
+    if pack.profile != Profile::Package as u8 {
+        return None;
+    }
+    let mut all = ALL.lock().unwrap_or_else(|e| e.into_inner());
+    if let Some(known) = all.as_ref().and_then(|all| all.get(&pack.key())) {
+        return *known;
+    }
+    let region = open_region(path, pack);
+    slean_base::logln!(
+        "env-loader",
+        "theorems' proofs of {}: {}",
+        path.display(),
+        when_made(&region)
+    );
+    let region = region.ok();
+    all.get_or_insert_default().insert(pack.key(), region);
+    region
+}
+
+fn open_region(
+    path: &Path,
+    pack: &Arc<Pack>,
+) -> Result<&'static slean_pages::Region, &'static str> {
+    match slean_base::debug("terms-now") {
+        true => Err("SLEAN_DEBUG=terms-now says so"),
+        false => slean_pages::Region::open(pack, path, || beside(path, pack)),
+    }
+}
+
+fn when_made(region: &Result<&'static slean_pages::Region, &'static str>) -> String {
+    match region {
+        Ok(_) => "made when they're read".to_string(),
+        Err(why) => format!("made at the import: {why}"),
+    }
+}
+
+/// spec 017 FR83: when the proofs of Lean's own library are made in this process, and why not later, for `lean --slean-version`; `None`
+/// where that library is no pack that can be read.
+pub fn when_proofs_are_made() -> Option<String> {
+    let path = slean_base::toolchain::Toolchain::own()?
+        .root()
+        .join(slean_base::layout::LEAN_LIB)
+        .join(slean_pack::install::CORE);
+    let pack = open_pack(&path).ok()?;
+    Some(when_made(&open_region(&path, &pack)))
+}
+
+/// The objects that the terms of the region of `pack` refer to and that aren't in it ([`slean_pages::Beside`]).
+fn beside(path: &Path, pack: &Arc<Pack>) -> Option<slean_pages::Beside> {
+    // (none is asked for while one is opened)
+    let all = PackMat::with_region(path, pack.clone(), false, None.into()).ok()?;
+    let [_, _, nats, mdatas, _] = TermTables::of(pack).ok()?.side_counts();
+    // (each is kept for good, and nothing it holds is in the region)
+    let kept = |o: Obj| {
+        o.mark_persistent();
+        o.addr()
+    };
+    let made = all.with(|b| {
+        Ok(slean_pages::Beside {
+            nats: (0..nats)
+                .map(|i| Ok(kept(b.big_nat(i)?.into_obj())))
+                .collect::<Result<_, Error>>()?,
+            mdatas: (0..mdatas)
+                .map(|i| Ok(kept(b.mdata(i)?.into_obj())))
+                .collect::<Result<_, Error>>()?,
+        })
+    });
+    made.ok()
 }
 
 /// A pack's part rows (its parts' headers) and each module's data and IR chain among them: scanned
@@ -1097,6 +1177,16 @@ impl PackMat {
     /// multi-GiB memo tables; module packs use a short-lived local [`Lazy`] memo. Without `allow_shared`, its memo is this
     /// thread's (cold deferred entry reads in `DEFERRED_OPEN` must not pin a process-wide [`SharedMemo`]).
     fn of(path: &Path, pack: Arc<Pack>, allow_shared: bool) -> Result<PackMat, IoError> {
+        Self::with_region(path, pack, allow_shared, Default::default())
+    }
+
+    /// [`PackMat::of`], `region` having its theorems' proofs, if that's known.
+    fn with_region(
+        path: &Path,
+        pack: Arc<Pack>,
+        allow_shared: bool,
+        region: std::cell::OnceCell<Option<&'static slean_pages::Region>>,
+    ) -> Result<PackMat, IoError> {
         let tt = TermTables::of(&pack).map_err(|e| fail(path, &e))?;
         let [n_strs, n_lists, n_nats, n_mdatas, n_syntax] = tt.side_counts();
         let n_values = pack.values().map_err(|e| fail(path, &e))?.len();
@@ -1124,6 +1214,7 @@ impl PackMat {
             pack,
             memo: std::cell::RefCell::new(memo),
             index: std::cell::OnceCell::new(),
+            region,
         })
     }
 
@@ -1134,10 +1225,19 @@ impl PackMat {
             tt: TermTables::of(&self.pack)?,
             tables: (self.pack.values()?, self.pack.consts()?, self.pack.lists()?),
             m: &mut memo,
+            of: self,
             scratch: Default::default(),
+            built: Vec::new(),
             vscratch: Default::default(),
         };
         slean_rt::alloc::persistent(|| f(&mut b))
+    }
+
+    /// Where the proofs of its theorems are, if they are made when they're read.
+    fn region(&self) -> Option<&'static slean_pages::Region> {
+        *self
+            .region
+            .get_or_init(|| region_of(&self.path, &self.pack))
     }
 
     /// The pack's [`PartIndex`].
@@ -1403,16 +1503,17 @@ fn le<const N: usize, T>(b: &[u8], f: fn([u8; N]) -> T) -> Vec<T> {
     b.as_chunks::<N>().0.iter().map(|&c| f(c)).collect()
 }
 
-/// The widest loose bound variable range a Lean term has (`Expr.mkData`'s bound).
-const MAX_LOOSE_BVAR_RANGE: u64 = (1 << 20) - 1;
-
 /// Builds the objects of a pack's rows into its memo, each once, children first.
 struct Builder<'a> {
     tt: TermTables<'a>,
     tables: (Values<'a>, Consts<'a>, Lists<'a>),
     m: &'a mut Memo,
-    /// [`Builder::expr`]'s steps and results, [`Builder::name`]'s chain: kept across rows.
-    scratch: ((Vec<ExprJob>, Vec<Expr>), Vec<(u32, slean_term::NameView)>),
+    /// The pack that it reads.
+    of: &'a PackMat,
+    /// [`Builder::expr`]'s steps, [`Builder::name`]'s chain: kept across rows.
+    scratch: (Vec<ExprJob>, Vec<(u32, slean_term::NameView)>),
+    /// The results of [`Builder::expr`]'s steps that no step has taken yet, each with its row.
+    built: Vec<(u32, Expr)>,
     /// [`Builder::value`]'s rows to visit or build, their references, and a row's objects.
     vscratch: (
         Vec<(u32, Option<(usize, ValueView<'a>)>)>,
@@ -1426,6 +1527,101 @@ struct Builder<'a> {
 enum ExprJob {
     Visit(u32),
     Build(u32, slean_term::ExprView),
+}
+
+/// The object of the row `row` in the heap (spec 017 FR54), made of its parts' objects. Those of an expression's subterms are the last ones
+/// of [`Builder::built`], each with its row.
+struct Heap<'b, 'a> {
+    b: &'b mut Builder<'a>,
+    row: u32,
+}
+
+impl Heap<'_, '_> {
+    #[cold]
+    fn not_built(&self) -> Error {
+        bad(format!("row {}: a subterm not built", self.row))
+    }
+}
+
+impl MakesLevels for Heap<'_, '_> {
+    type Field = Obj;
+    type Made = Obj;
+    type Error = Error;
+
+    #[inline(always)]
+    fn hashed_name(&mut self, n: NameId) -> Result<(Obj, u64), Error> {
+        let n = self.b.name(n.0)?;
+        let hash = c::name_hash(n.as_obj());
+        Ok((n.into_obj(), hash))
+    }
+    #[inline(always)]
+    fn level(&mut self, l: LevelId) -> Result<(Obj, u64), Error> {
+        let l = self.b.level(l.0)?;
+        let word = c::level_data(&l);
+        Ok((l.into_obj(), word))
+    }
+    #[inline(always)]
+    fn make<const N: usize>(&mut self, made: Ctor<Obj, N>) -> Obj {
+        Obj::of_ctor(made)
+    }
+    /// (Lean's own constructor ends the process: a pack's row is refused instead.)
+    #[cold]
+    fn too_big(&mut self, TooBig(why): TooBig) -> Error {
+        bad(format!("row {}: {why}", self.row))
+    }
+}
+
+impl MakesNames for Heap<'_, '_> {
+    #[inline(always)]
+    fn text(&mut self, s: StrId) -> Result<(Obj, u64), Error> {
+        let s = self.b.str(s.0)?;
+        let hash = slean_base::hash::string_hash(s.as_bytes());
+        Ok((s.into_obj(), hash))
+    }
+    #[inline(always)]
+    fn number(&mut self, n: Number) -> Result<Obj, Error> {
+        let n = match n {
+            Number::Index(i) => Nat::from_u64(i.into()),
+            Number::Name(NameNumber::Small(n)) => Nat::imported(&[n]),
+            Number::Name(n) => Nat::imported(&self.b.tt.name_number_limbs(n)?),
+            Number::Nat(n) => self.b.nat_value(n)?,
+        };
+        Ok(n.into_obj())
+    }
+}
+
+impl MakesExprs for Heap<'_, '_> {
+    #[inline(always)]
+    fn name(&mut self, n: NameId) -> Result<Obj, Error> {
+        Ok(self.b.name(n.0)?.into_obj())
+    }
+    #[inline(always)]
+    fn levels(&mut self, ls: LevelsId) -> Result<(Obj, Levels), Error> {
+        let ls = self.b.level_list(ls.0)?;
+        let words = ls.iter().map(c::level_data);
+        let words = words.fold(Levels::NONE, Levels::and);
+        Ok((ls.into_obj(), words))
+    }
+    #[inline(always)]
+    fn expr(&mut self, e: ExprId) -> Result<(Obj, u64), Error> {
+        match self.b.built.pop() {
+            Some((row, made)) if row == e.0 => {
+                let word = made.data();
+                Ok((made.into_obj(), word))
+            }
+            _ => Err(self.not_built()),
+        }
+    }
+    fn lowest_digit(&mut self, n: NatId) -> Result<u64, Error> {
+        Ok(self.b.big_nat(n.0)?.low_u64())
+    }
+    fn mdata(&mut self, m: MDataId) -> Result<Obj, Error> {
+        Ok(self.b.mdata(m.0)?.into_obj())
+    }
+    #[inline(always)]
+    fn literal(&mut self, made: Ctor<Obj, 1>) -> Obj {
+        Obj::of_ctor(made)
+    }
 }
 
 impl Builder<'_> {
@@ -1546,11 +1742,11 @@ impl Builder<'_> {
 
     /// Name `id`, not built yet ([`Builder::name`]).
     fn build_name(&mut self, id: u32) -> Result<Name, Error> {
-        use slean_term::{NameNumber, NameView as V};
+        use slean_term::NameView as V;
         // The unbuilt rows up from `id`, each decoded once, to the first prefix built (or the
         // anonymous name); then each built on the one before it.
         let (mut chain, mut n) = (std::mem::take(&mut self.scratch.1), id);
-        let mut prefix = loop {
+        let mut last = loop {
             match self.tt.name(n)?.view() {
                 V::Anonymous => break self.m.names.set(n as usize, c::name_anonymous()),
                 v @ (V::Str(p, _) | V::Num(p, _)) => {
@@ -1563,19 +1759,13 @@ impl Builder<'_> {
             }
         };
         while let Some((n, v)) = chain.pop() {
-            let built = match v {
-                V::Str(_, s) => {
-                    let s = self.str(s.0)?;
-                    c::name_str(prefix, s)
-                }
-                V::Num(_, NameNumber::Small(k)) => c::name_num(prefix, Nat::imported(&[k])),
-                V::Num(_, k) => c::name_num(prefix, Nat::imported(&self.tt.name_number_limbs(k)?)),
-                V::Anonymous => unreachable!("a prefix chain holds no anonymous row"),
-            };
-            prefix = self.m.names.set(n as usize, built);
+            // (its prefix is built by now)
+            let made = objects::name(&mut Heap { b: self, row: n }, v)?;
+            let made = made.map_or_else(c::name_anonymous, Name::from_obj);
+            last = self.m.names.set(n as usize, made);
         }
         self.scratch.1 = chain;
-        Ok(prefix)
+        Ok(last)
     }
 
     /// Level `id`, its unbuilt children first.
@@ -1604,22 +1794,9 @@ impl Builder<'_> {
                 }
                 continue;
             }
-            let get = |m: &Memo, k: slean_term::LevelId| m.levels.get(k.0 as usize);
-            let built = match v {
-                V::Zero => c::level_zero(),
-                V::Succ(a) => c::level_succ(get(self.m, a).ok_or_else(|| bad("level".into()))?),
-                V::Max(a, b) => c::level_max(
-                    get(self.m, a).ok_or_else(|| bad("level".into()))?,
-                    get(self.m, b).ok_or_else(|| bad("level".into()))?,
-                ),
-                V::IMax(a, b) => c::level_imax(
-                    get(self.m, a).ok_or_else(|| bad("level".into()))?,
-                    get(self.m, b).ok_or_else(|| bad("level".into()))?,
-                ),
-                V::Param(n) => c::level_param(self.name(n.0)?),
-                V::MVar(n) => c::level_mvar(LevelMVarId::mk(self.name(n.0)?)),
-            };
-            self.m.levels.set(l as usize, built);
+            let made = objects::level(&mut Heap { b: self, row: l }, v)?;
+            let made = made.map_or_else(c::level_zero, Level::from_obj);
+            self.m.levels.set(l as usize, made);
         }
         self.m
             .levels
@@ -1752,13 +1929,13 @@ impl Builder<'_> {
         if let Some(e) = self.m.exprs.get(id as usize) {
             return Ok(e);
         }
-        let (mut jobs, mut out) = std::mem::take(&mut self.scratch.0);
+        let mut jobs = std::mem::take(&mut self.scratch.0);
         jobs.push(ExprJob::Visit(id));
         'jobs: while let Some(job) = jobs.pop() {
             let (e, v) = match job {
                 ExprJob::Visit(e) => 'leaf: {
                     if let Some(x) = self.m.exprs.get(e as usize) {
-                        out.push(x);
+                        self.built.push((e, x));
                         continue 'jobs;
                     }
                     let v = self.tt.expr(e)?;
@@ -1779,85 +1956,14 @@ impl Builder<'_> {
                 }
                 ExprJob::Build(e, v) => (e, v),
             };
-            let x = self.build_expr_node(e, v, &mut out)?;
-            out.push(self.m.exprs.set(e as usize, x));
+            let made = Expr::from_obj(objects::expr(&mut Heap { b: self, row: e }, v)?);
+            let made = self.m.exprs.set(e as usize, made);
+            self.built.push((e, made));
         }
-        let r = out.pop();
-        self.scratch.0 = (jobs, out);
-        r.ok_or_else(|| bad(format!("expression {id} not built")))
-    }
-
-    /// Node `e` of view `v` built from its subterms' objects, the last ones on `out`.
-    fn build_expr_node(
-        &mut self,
-        e: u32,
-        v: slean_term::ExprView,
-        out: &mut Vec<Expr>,
-    ) -> Result<Expr, Error> {
-        use slean_term::ExprView as V;
-        let bi = slean_leanobj::form::binder_info_obj;
-        let mut take = || {
-            out.pop()
-                .ok_or_else(|| bad(format!("expression {e}: a subterm not built")))
-        };
-        Ok(match v {
-            // A loose range past `Expr.mkData`'s 2^20 - 1 is its internal panic: a pack's row
-            // is refused instead.
-            V::BVar(i) if u64::from(i) >= MAX_LOOSE_BVAR_RANGE => {
-                return Err(bad(format!(
-                    "expression {e}: bound variable {i} past Lean's range"
-                )));
-            }
-            V::BVar(i) => c::expr_bvar(Nat::from_u64(i as u64)),
-            V::FVar(f) => c::expr_fvar(FVarId::mk(self.name(f.0)?)),
-            V::MVar(n) => c::expr_mvar(MVarId::mk(self.name(n.0)?)),
-            V::Sort(l) => c::expr_sort(self.level(l.0)?),
-            V::Const(n, ls) => {
-                let ls = self.level_list(ls.0)?;
-                c::expr_const(self.name(n.0)?, ls)
-            }
-            V::App(..) => {
-                let a = take()?;
-                let f = take()?;
-                c::expr_app(f, a)
-            }
-            V::Lam(n, _, _, i) => {
-                let b = take()?;
-                let t = take()?;
-                c::expr_lam(self.name(n.0)?, t, b, bi(i))
-            }
-            V::Pi(n, _, _, i) => {
-                let b = take()?;
-                let t = take()?;
-                c::expr_forall_e(self.name(n.0)?, t, b, bi(i))
-            }
-            V::Let(n, _, _, _, nondep) => {
-                let b = take()?;
-                let val = take()?;
-                let t = take()?;
-                c::expr_let_e(self.name(n.0)?, t, val, b, nondep)
-            }
-            V::Nat(slean_term::NatValue::Small(n)) => {
-                c::expr_lit(Literal::nat_val(Nat::imported(&[n])))
-            }
-            V::Nat(slean_term::NatValue::Big(n)) => {
-                let n = self.big_nat(n.0)?;
-                c::expr_lit(Literal::nat_val(n))
-            }
-            V::Str(s) => {
-                let s = self.str(s.0)?;
-                c::expr_lit(Literal::str_val(s))
-            }
-            V::MData(m, _) => {
-                let x = take()?;
-                let m = self.mdata(m.0)?;
-                c::expr_mdata(m, x)
-            }
-            V::Proj(n, i, _) => {
-                let x = take()?;
-                c::expr_proj(self.name(n.0)?, Nat::from_u64(i as u64), x)
-            }
-        })
+        self.scratch.0 = jobs;
+        let made = self.built.pop().filter(|(row, _)| *row == id);
+        made.map(|(_, e)| e)
+            .ok_or_else(|| bad(format!("expression {id} not built")))
     }
 
     /// The object of a reference (its row built first).
@@ -1956,22 +2062,41 @@ impl Builder<'_> {
         }
         let ci = slean_pack::adapter::const_info(&row, &self.tables.2, &self.tables.0)
             .map_err(|e| bad(e.to_string()))?;
-        let built = slean_leanobj::decl::constant_obj(ci.map(self)?);
+        let built = slean_leanobj::decl::constant_obj(ci.map(&mut OfConstant(self))?);
+        // (a proof that nobody has read is no object yet: what holds it is marked without a look at it)
+        if let ConstantInfoView::ThmInfo { val } = built.view()
+            && slean_os::late::is_late(val.value().as_obj().addr())
+        {
+            const PROOF: usize = 1;
+            val.as_obj().mark_persistent_over(PROOF);
+        }
         Ok((name, self.m.consts.set(id as usize, built)))
     }
 }
 
-/// A constant of the pack as Lean's objects.
-impl decl::Parts<slean_term::NameId, slean_term::ExprId, u64> for Builder<'_> {
+/// What makes a constant of the pack as Lean's objects.
+struct OfConstant<'b, 'a>(&'b mut Builder<'a>);
+
+impl decl::Parts<NameId, ExprId, u64> for OfConstant<'_, '_> {
     type Name = Name;
     type Expr = Expr;
     type Count = Nat;
     type Error = Error;
-    fn name(&mut self, n: slean_term::NameId) -> Result<Name, Error> {
-        self.name(n.0)
+    fn name(&mut self, n: NameId) -> Result<Name, Error> {
+        self.0.name(n.0)
     }
-    fn expr(&mut self, e: slean_term::ExprId) -> Result<Expr, Error> {
-        self.expr(e.0)
+    fn expr(&mut self, e: ExprId) -> Result<Expr, Error> {
+        self.0.expr(e.0)
+    }
+    /// spec 017 FR83: a theorem's proof is left to be made when somebody reads it.
+    fn value(&mut self, e: ExprId, of: decl::Valued) -> Result<Expr, Error> {
+        if of == decl::Valued::Theorem
+            && let Some(region) = self.0.of.region()
+            && let Some(proof) = region.proof(e.0)?
+        {
+            return Ok(Expr::from_obj(proof));
+        }
+        self.0.expr(e.0)
     }
     fn count(&mut self, c: u64, _: &'static str) -> Result<Nat, Error> {
         Ok(Nat::from_u64(c))

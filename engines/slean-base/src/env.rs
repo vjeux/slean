@@ -522,6 +522,18 @@ pub const TUNE_KEYS: &[Entry] = &[
 /// spec 007 FR6: the flags of `SLEAN_DEBUG`.
 pub const DEBUG_FLAGS: &[Entry] = &[
     e(
+        "terms-late",
+        "Theorems' proofs are made when they're first read (spec 017 FR83) also where the file system doesn't tell of every change to a file: for tests, whose machines have such disks.",
+    ),
+    e(
+        "terms-now",
+        "Theorems' proofs are made at the import everywhere: what spec 017 FR83 is compared with.",
+    ),
+    e(
+        "terms-together",
+        "The pages of theorems' proofs are made 256 at a time from the first one on, as in a process that's near the system's limit of mappings.",
+    ),
+    e(
         "lake-catalog-check",
         "`lake` loads its workspace both natively (spec 031 FR113) and with Lake's own load, returns Lake's, and prints one line on standard error: `slean lake-catalog-check: matched: <n> packages, <m> modules`, `differs: …` (the first line of the two catalogs that differs, or the two logs) or `fell back (<kind>): <why>` (spec 031 FR114).",
     ),

@@ -149,7 +149,7 @@ pub const fn expr_has_level_param(e: u64) -> bool {
 }
 
 /// The word of these parts: `range` is one that fits, and only the four flags are taken of `flags`.
-#[inline]
+#[inline(always)]
 fn expr_word(hash: u64, range: u64, depth: u64, flags: u64) -> u64 {
     hash as u32 as u64 | depth.min(255) << EXPR_DEPTH | flags & EXPR_FLAGS | range << EXPR_RANGE
 }
@@ -257,7 +257,7 @@ pub fn expr_forall(t: u64, b: u64) -> u64 {
     expr_binder(t, b)
 }
 
-#[inline]
+#[inline(always)]
 fn expr_binder(t: u64, b: u64) -> u64 {
     let depth = expr_depth(t).max(expr_depth(b)) + 1;
     let h = mix_hash(depth, mix_hash(hash(t), hash(b)));

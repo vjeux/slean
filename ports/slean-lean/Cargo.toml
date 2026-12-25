@@ -30,6 +30,9 @@ slean-meta-arena = { path = "../slean-meta-arena" }
 slean-olean = { path = "../../engines/slean-olean" }
 # spec 017 DEC-9: `lean -o M.slean` writes a module pack.
 slean-pack = { path = "../../engines/slean-pack" }
+# spec 017 FR83: a theorem's proof made when it's first read.
+slean-pages = { path = "../../engines/slean-pages" }
+slean-os = { path = "../../engines/slean-os" }
 # CompactedRegion.save's capture (a `.slean` writer's regions) and the held-part reader's hook.
 slean-olean-abi = { path = "../../engines/slean-olean-abi" }
 slean-record = { path = "../../engines/slean-record", features = ["keyed"] }
@@ -44,6 +47,7 @@ nix = { workspace = true, features = ["signal"] }
 
 [dev-dependencies]
 slean-test-env = { path = "../../engines/slean-test-env" }
+slean-pack = { path = "../../engines/slean-pack", features = ["testing"] }
 slean-rt = { path = "../../engines/slean-rt", features = ["abi"] }
 slean-rt-core = { path = "../../engines/slean-rt-core", features = ["abi"] }
 # The C entries the crate's ports import and the binary links from the crates above this one

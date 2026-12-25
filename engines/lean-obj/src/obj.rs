@@ -246,6 +246,53 @@ impl Obj {
         }
     }
 
+    /// The object that `made` is: its fields, the word behind them, and behind that the byte with seven zeros.
+    #[inline(always)]
+    pub fn of_ctor<const N: usize>(made: slean_base::term_objects::Ctor<Obj, N>) -> Obj {
+        const { assert!(N < 256) };
+        assert!(made.tag <= LeanMaxCtorTag);
+        let words = usize::from(made.word.is_some());
+        let scalars = 8 * words + usize::from(made.byte.is_some());
+        // (moved into the object, not dropped)
+        let owned = std::mem::ManuallyDrop::new(made.fields);
+        // SAFETY: the allocation has room for the fields and the scalars, rounded up to whole words; an `Obj` is its pointer, and each
+        // field takes over the reference of one that nothing drops; each word that's behind them is written.
+        unsafe {
+            // fits: fewer than 256 fields and at most 9 scalar bytes
+            let o = lean_alloc_ctor(made.tag.into(), N as u32, scalars as u32);
+            let fields = lean_ctor_obj_cptr(o);
+            std::ptr::copy_nonoverlapping(owned.as_ptr().cast(), fields, N);
+            let behind = fields.add(N).cast::<u64>();
+            if let Some(word) = made.word {
+                behind.write(word);
+            }
+            if let Some(byte) = made.byte {
+                behind.add(words).write(u64::from(byte).to_le());
+            }
+            Obj::from_raw(o)
+        }
+    }
+
+    /// spec 017 FR83: marks the new constructor object `self` persistent, whose field `late` is no object until somebody reads it. This
+    /// doesn't, nor does whoever marks what holds `self`: such a walk ends at what's persistent. The other fields are marked as
+    /// [`Obj::mark_persistent`] marks them.
+    pub fn mark_persistent_over(&self, late: usize) {
+        let made = self.ctor().expect("a constructor object");
+        for (i, f) in made.fields().iter().enumerate() {
+            match i == late {
+                true => assert!(
+                    slean_os::late::is_late(f.addr()),
+                    "an object that isn't made yet"
+                ),
+                false => f.mark_persistent(),
+            }
+        }
+        assert!(self.is_exclusive(), "an object that only its maker has");
+        // SAFETY: a live object with a count of one, which is this thread's to write. All that it holds is never freed: the fields
+        // just marked, and one whose count is 0 from the moment on when it can be read.
+        unsafe { lean_internal_set_rc(self.ptr, 0) }
+    }
+
     /// Marks the object and everything it reaches persistent (`lean_mark_persistent`, spec 010 FR26):
     /// its count is never updated again and it is never freed, so any thread may share it as is
     /// (spec 017 DEC-9: a pack's objects, built once a process and kept). Other threads may hold it,

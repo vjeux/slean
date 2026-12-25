@@ -209,11 +209,11 @@ engines/slean-rt-core/src/second_stack.rs	switching::page	libc::sysconf	process	
 engines/slean-rt-core/src/second_stack.rs	switching::reservations_count	libc::getrlimit	process	whether address space is limited: the process's
 engines/slean-rt-core/src/second_stack.rs	switching::reservations_count	std::fs::read	process	whether the system promises more memory than it has: the system's
 engines/slean-rt-core/src/stack_overflow.rs	stack_that_ends_at	libc::sysconf	process	the stack overflow guard: signal handlers and each thread's alternate stack, the process's (spec 010)
-engines/slean-rt-core/src/stack_overflow.rs	segv_handler	libc::abort	process	a stack overflow ends the process, as Lean's runtime does
+engines/slean-rt-core/src/stack_overflow.rs	crashed	libc::abort	process	a stack overflow ends the process, as Lean's runtime does
 engines/slean-rt-core/src/stack_overflow.rs	give_back_stack	libc::madvise	process	threads are the process's: the calling thread's own stack (FR10)
 engines/slean-rt-core/src/stack_overflow.rs	give_back_stack	libc::sysconf	process	the size of a page: a constant
 engines/slean-rt-core/src/stack_overflow.rs	install	libc::sigaction	process	the stack overflow guard: signal handlers and each thread's alternate stack, the process's (spec 010)
-engines/slean-rt-core/src/stack_overflow.rs	segv_handler	libc::sigaction	process	the stack overflow guard: signal handlers and each thread's alternate stack, the process's (spec 010)
+engines/slean-rt-core/src/stack_overflow.rs	crashed	libc::sigaction	process	the stack overflow guard: signal handlers and each thread's alternate stack, the process's (spec 010)
 engines/slean-rt-core/src/stack_overflow.rs	say	libc::write	process	a stack overflow ends the process, as Lean's runtime does
 engines/slean-rt-core/src/stack_overflow.rs	end_main	libc::alarm	process	a deep recursion in what `lean --run` runs ends the process: its streams are written, and nobody waits longer than two seconds for one (spec 010 FR103)
 engines/slean-rt-core/src/stack_overflow.rs	end_main	libc::fflush	process	a deep recursion in what `lean --run` runs ends the process: its streams are written, and nobody waits longer than two seconds for one (spec 010 FR103)
@@ -412,3 +412,17 @@ engines/slean-rt-core/src/ending.rs	after_streams	std::io::stdout	session	exit: 
 engines/slean-rt-core/src/ending.rs	after_streams	std::process::exit	session	exit: the process's, reached with no session bound or for its process's own command (a session's exit ends the session: `session::end_by_exit`, FR10)
 engines/slean-rt-core/src/ending.rs	force_exit	libc::_exit	session	exit: the process's, reached with no session bound or for its process's own command (a session's exit ends the session: `session::end_by_exit`, FR10)
 engines/slean-rt-core/src/ending.rs	force_exit	std::process::abort	session	exit: the process's, reached with no session bound or for its process's own command (a session's exit ends the session: `session::end_by_exit`, FR10)
+engines/slean-os/src/late.rs	reserve	libc::mmap	process	addresses for memory that's made when it's read (spec 017 FR83): the process's memory
+engines/slean-rt-core/src/stack_overflow.rs	all_but_a_cut_file	libc::sigfillset	process	a set of signals of the caller's own: no state
+engines/slean-rt-core/src/stack_overflow.rs	all_but_a_cut_file	libc::sigdelset	process	a set of signals of the caller's own: no state
+engines/slean-rt-core/src/stack_overflow.rs	others::now	libc::sigaction	process	whose signal handler is in place: the process's (spec 017 FR83)
+engines/slean-rt-core/src/stack_overflow.rs	others::is_blocked	libc::pthread_sigmask	process	asks which signals the calling thread has blocked, and changes none
+engines/slean-rt-core/src/stack_overflow.rs	others::is_blocked	libc::sigismember	process	a set of signals of the caller's own: no state
+engines/slean-rt-core/src/stack_overflow.rs	others::take_back	libc::sigaction	process	slean's handler in front of a library's: the process's (spec 017 FR83)
+engines/slean-rt-core/src/stack_overflow.rs	others::pass_on	libc::pthread_sigmask	process	the signals that the kernel would block for a library's handler, which is called for it: the thread's, until its handler returns
+engines/slean-rt-core/src/stack_overflow.rs	others::pass_on	libc::sigaddset	process	a set of signals of the caller's own: no state
+engines/slean-rt-core/src/stack_overflow.rs	others::pass_on	libc::sigismember	process	a set of signals of the caller's own: no state
+engines/slean-rt-core/src/stack_overflow.rs	made_now	libc::write	process	a proof that can't be made ends the process, or its session (spec 017 FR83), and says why first
+engines/slean-os/src/late.rs	room	libc::munmap	process	addresses that another thread had reserved first, given back (spec 017 FR83): the process's memory
+engines/slean-os/src/late.rs	reserve	libc::madvise	process	those addresses are left out of a dump of the process (spec 017 FR83): the process's memory
+engines/slean-os/src/objects.rs	elf::names_in	std::fs::File::open	process	a library that the process loads, read to see whether it has signal handlers (spec 017 FR83): the process's, whichever run asked for it

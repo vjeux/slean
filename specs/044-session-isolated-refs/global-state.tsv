@@ -2691,3 +2691,16 @@ slean-lean	simp::simproc::own_simproc	OWN	once	immutable	which functions are Lea
 slean-test-env	slean_toolchain	FOUND	once	subprocess-only	the toolchain a test runs, found once, in the test's own process (no session runs there)
 slean-test-env	stock_toolchain	FOUND	once	subprocess-only	the stock Lean a test compares with, found once, in the test's own process (no session runs there)
 slean-test-env	tools::users_command	SAID	once	process	whether this process, a check or a test, has said which of slean's switches it doesn't pass on (spec 004 FR88)
+slean-lean	env::pack_read::region_of	ALL	lock	process	the process's memory for the proofs of each version of a pack's file, or that they're made at the import (spec 017 FR83): what's read there is the pack's, whoever asks
+slean-os	late	ROOM	atomic	process	where the process's memory lies that's made when it's read, and how much it has (spec 017 FR83): written once, addresses alone
+slean-os	late	HANDLER	static	immutable	the runtime's signal handler for such reads, registered once at start-up: the same whatever ran before
+slean-os	late	MAKER	static	immutable	who makes the bytes that are read there, registered once: the same whatever ran before
+slean-os	late	ALL_MADE	atomic	process	whether all that had been left for later is made (spec 017 FR83): an import's result is the same either way
+slean-os	late	NO_MORE	atomic	process	whether nothing may be left for later any more, as a library with signal handlers is in the process (spec 017 FR83): an import's result is the same either way
+slean-os	late	OURS	atomic	immutable	whether this is one of slean's own programs, said as it starts
+slean-os	late::room	LIMITED	static	immutable	whether the process has a limit of addresses, asked once: the same whatever ran before
+slean-pages	region	OPENED	atomic	process	how many pages were made by now, which says how many are made at once: the same bytes either way
+slean-pages	region	REGIONS	once	process	the memory of each pack's proofs (spec 017 FR83), the same bytes for every session: the pack's
+slean-pages	region	TAKEN	atomic	process	how many of them there are
+slean-pages	memory::Memory::new	TAKEN	atomic	process	how much of the process's addresses for them is given out
+slean-rt-core	stack_overflow::others	THEIRS	once	process	the signal handler of a library that was loaded, which slean's hands on to: the process's, as the library is

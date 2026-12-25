@@ -124,7 +124,7 @@ impl Raw {
             let bad = |e| Error::Pack(path.to_path_buf(), e);
             let pack = Pack::of_file(map, self.at).map_err(bad)?;
             match self.sealed || is_whole(&self.raw, &pack) {
-                true => Ok(pack),
+                true => Ok(pack.from_file(&self.raw)),
                 false => Err(bad(raw::Error::Altered))?,
             }
         })

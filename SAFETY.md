@@ -72,6 +72,7 @@ These are the only crates that may hold `unsafe` code. Every other crate says `#
 | `slean-kernel` | the NbE kernel's arenas (`nbe::arena`): the unchecked reads of its value, memo and environment arenas, whose ids only the arenas make |
 | `slean-olean` | files' leases and mappings, and on Windows the call that tells one file from another; the NDJSON reader's SSE4.1 number reads (`digits`) |
 | `slean-os` | what only the operating system can say, as plain numbers, for the crates that hold no `unsafe`: the bounds of the calling thread's stack, whether there is room for one more, and whether a variable is set; and the objects that the loader has (`objects`): where each lies, what it defines and calls, read in its own tables while it is held, and the loader's own calls |
+| `slean-pages` | the memory of what's made when it's first read (spec 017 FR83): addresses that nobody can read, the file in memory below them, and the room where a page is made |
 | `slean-start` | the tools of a Windows toolchain, which start its `lean.exe` (spec 035 FR38): Win32's process, console and job calls |
 <!-- tier1-crates:end -->
 

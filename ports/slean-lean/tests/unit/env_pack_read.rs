@@ -32,8 +32,18 @@ fn held_in(dir: &Path, m: &str) -> Option<Held> {
     }
 }
 
+/// All data parts of the module `m` of the directory `dir`, or why they can't be read.
+pub(crate) fn read_or_not(dir: &Path, m: &str) -> Result<Parts, String> {
+    let held = match module_in(&Import, dir, &module(m)) {
+        Ok(Some(Found::Held(held))) => held,
+        Ok(_) => return Err("no pack has it".into()),
+        Err(e) => return Err(format!("{e:?}")),
+    };
+    read(&held, false, usize::MAX).map_err(|_| "an error of the import's".into())
+}
+
 /// The first `n` parts of the module `m` of the directory `dir`, or with `ir` of its IR, as an import reads them.
-fn read_in(dir: &Path, m: &str, ir: bool, n: usize) -> Parts {
+pub(crate) fn read_in(dir: &Path, m: &str, ir: bool, n: usize) -> Parts {
     let held = held_in(dir, m).expect("a pack has it");
     read(&held, ir, n).expect("its parts")
 }
@@ -1185,7 +1195,7 @@ fn a_closure_walked_before_is_not_read_again() {
 /// Where `a` and `b` first differ as values (scalars, strings, and the constructors and arrays of
 /// them), `None` when they are the same value. `same` keeps the pairs of objects already found to be
 /// (a value's subterms are shared).
-fn difference(
+pub(crate) fn difference(
     a: &lean_obj::Obj,
     b: &lean_obj::Obj,
     same: &mut std::collections::HashSet<(usize, usize)>,
@@ -1209,7 +1219,9 @@ fn difference(
         lengths.or_else(|| within("element", &a, &b))
     } else if a.is_string() && b.is_string() {
         let (a, b) = (LString::cast_ref(a), LString::cast_ref(b));
-        (a.as_bytes() != b.as_bytes()).then(|| format!("{:?}, {:?}", a.as_str(), b.as_str()))
+        // (how many characters it has stands beside the bytes, for `String.length`)
+        let whole = |s: &LString| (s.as_bytes().to_vec(), s.utf8_len());
+        (whole(a) != whole(b)).then(|| format!("{:?}, {:?}", whole(a), whole(b)))
     } else if let (Some(x), Some(y)) = (a.ctor(), b.ctor()) {
         let shape = |c: &lean_obj::Ctor<'_>| {
             let scalars: Vec<u8> = (0..c.scalar_size()).map(|i| c.u8(i)).collect();

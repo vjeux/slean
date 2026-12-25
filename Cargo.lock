@@ -1087,6 +1087,7 @@ dependencies = [
  "slean-leanobj",
  "slean-olean",
  "slean-olean-abi",
+ "slean-os",
  "slean-pack",
  "slean-record",
  "slean-rt",
@@ -1286,7 +1287,9 @@ dependencies = [
  "slean-meta-arena",
  "slean-olean",
  "slean-olean-abi",
+ "slean-os",
  "slean-pack",
+ "slean-pages",
  "slean-record",
  "slean-rt",
  "slean-rt-core",
@@ -1422,6 +1425,20 @@ dependencies = [
  "slean-test-env",
  "tar",
  "zstd",
+]
+
+[[package]]
+name = "slean-pages"
+version = "0.0.0"
+dependencies = [
+ "lean-obj",
+ "libc",
+ "slean-base",
+ "slean-olean",
+ "slean-os",
+ "slean-pack",
+ "slean-term",
+ "slean-test-env",
 ]
 
 [[package]]

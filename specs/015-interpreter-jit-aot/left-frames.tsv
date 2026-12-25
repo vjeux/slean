@@ -289,3 +289,5 @@ slean-term	chunked	Table	drop	memory	a store of terms, or a part of one
 slean-term	local	Local	drop	memory	a store of terms, or a part of one
 slean-term	local	LocalParts	drop	memory	a store of terms, or a part of one
 slean-term	store	Data	drop	memory	a store of terms, or a part of one
+slean-pages	memory	Room	drop	apart	around slean's own work: making the objects of a page, which runs nothing of a user's
+slean-pages	memory	Zeros	drop	memory	plain memory, given back

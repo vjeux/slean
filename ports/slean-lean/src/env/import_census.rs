@@ -107,9 +107,11 @@ impl Census {
             let n = node(&o);
             bytes += byte_size(&n);
             objects += 1;
+            // (spec 017 FR83: a proof that nobody has read is no object yet)
+            let there = |f: &&Obj| !slean_os::late::is_late(f.addr());
             match n {
                 Node::Ctor { fields, .. } | Node::Array(fields) => {
-                    todo.extend(fields.iter().cloned())
+                    todo.extend(fields.iter().filter(there).cloned())
                 }
                 Node::Closure { fixed, .. } => todo.extend(fixed.iter().cloned()),
                 Node::Thunk(Some(v)) | Node::Ref(v) => todo.push(v.clone()),
@@ -160,7 +162,12 @@ fn declaration_parts(
     use lean_types::lean::environment::{EnvironmentHeaderApi as _, ModuleDataApi as _};
     let field = |o: &Obj, i: usize| -> Option<Obj> {
         match node(o) {
-            Node::Ctor { fields, .. } => fields.get(i).cloned(),
+            Node::Ctor { fields, .. } => {
+                let field = fields.get(i);
+                field
+                    .filter(|f| !slean_os::late::is_late(f.addr()))
+                    .cloned()
+            }
             _ => None,
         }
     };
@@ -246,6 +253,11 @@ pub fn census(env: &LeanEnvironment) -> String {
             mb(r.private)
         );
     }
+    let _ = writeln!(
+        out,
+        "  theorems' proofs made when they were read (spec 017 FR83): {}",
+        mb(slean_pages::made() as u64)
+    );
     let kenv = env.base().private();
     let mut c = Census {
         files,
