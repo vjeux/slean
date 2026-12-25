@@ -829,6 +829,13 @@ pub fn find_const_val_info(
 pub fn contains_name(env: &LeanEnvironment, n: &Name, skip_realize: bool) -> bool {
     find_async_with(env, n, skip_realize, |c| c.is_some())
 }
+/// The `ConstantVal` of `env.find? n skipRealize`, for a caller of Lean's `getConstInfo` that reads the level parameters or the type
+/// alone: waits for a theorem's proof, as Lean does, since one that ended without a theorem leaves other ones than it stated.
+pub fn find_info_val(env: &LeanEnvironment, n: &Name, skip_realize: bool) -> Option<ConstantVal> {
+    record_local(env, n, ConstPart::Interface);
+    let info = find_info(env, n, skip_realize)?;
+    Some(crate::data::vocab::declaration::to_constant_val(&info))
+}
 fn find_const_val(env: &LeanEnvironment, n: &Name, skip_realize: bool) -> Option<ConstantVal> {
     if let Some(c) = map1_find_memo(env, n) {
         return Some(crate::data::vocab::declaration::to_constant_val(&c));

@@ -118,6 +118,14 @@ theorem Waits.mono {α α' wait wait' H H'} (h : Waits α wait H H')
     · exact .inl h5
     · exact .inr (hw r i a h5 h6)
 
+theorem tagOf_waits {α : Nat → V} {Hv H' : Heap} {wait v} (h : Waits α wait Hv H') : tagOf H' v = tagOf Hv v := by
+  cases v with
+  | imm n => rfl
+  | ptr a =>
+    rcases h a with ⟨h1, h2⟩ | ⟨c, fs, h1, h2, _⟩
+    · simp only [tagOf, h1, h2]
+    · simp only [tagOf, h1, h2, Option.map_some]
+
 /-! ## Counts that are due -/
 
 theorem dueAt_add {α s k l a} : dueAt α (addDue s k l) a = dueAt α l a + (if α s = .ptr a then k else 0) := by
@@ -190,6 +198,16 @@ theorem dueAt_zero {α l a} (h : ∀ r n, (r, n) ∈ l → α r = .ptr a → n =
     · rename_i e; simp [h r n (List.mem_cons_self ..) e]
     · rfl
 
+theorem dueAt_ge {α l r n a} (hm : (r, n) ∈ l) (ha : α r = .ptr a) : n ≤ dueAt α l a := by
+  induction l with
+  | nil => cases hm
+  | cons x l ih =>
+    obtain ⟨r', n'⟩ := x
+    simp only [dueAt]
+    rcases List.mem_cons.1 hm with h | h
+    · cases h; simp only [ha, ite_true]; omega
+    · have := ih h; omega
+
 theorem dueAt_congr {α α' l} (h : ∀ r n, (r, n) ∈ l → α' r = α r) : dueAt α' l = dueAt α l := by
   funext a
   induction l with
@@ -220,24 +238,57 @@ theorem immediate_num (h : Sat P H F top W gv α e s.p) {r n} (hs : r < s.p.objs
   obtain ⟨m, h3, h4⟩ := (h.objs r hs).imm h1
   have := h4 _ h2; cases this; exact h3
 
+theorem numOf_ok (h : Sat P H F top W gv α e s.p) {w n v} (hw : numOf s.p w = some n) (hv : VRel H α s.p.objs.length w v) : v = .imm n := by
+  unfold numOf at hw
+  split at hw
+  · subst hw; exact hv
+  · split at hw
+    · rename_i h1
+      split at hw
+      · rename_i h2; cases hw; rw [hv.2]; exact immediate_num h hv.1 h1 h2
+      · cases hw
+    · cases hw
+  · cases hw
+
+theorem isNum_ok (h : Sat P H F top W gv α e s.p) (hn : Names α e e' s.p s.names) {k u n} (hm : (k, u) ∈ s.names) (hk : s.isNum n k = true) :
+    e' u = .imm n := by
+  obtain ⟨h1, h2⟩ := hn k u hm
+  rw [h1]
+  cases k with
+  | num m => simp only [Two.isNum, beq_iff_eq] at hk; subst hk; rfl
+  | obj r => simp only [Two.isNum, beq_iff_eq] at hk; exact numOf_ok h hk ⟨h2 r rfl, rfl⟩
+  | old x =>
+    obtain ⟨w, h3, h4⟩ := Option.any_eq_true _ _ |>.1 hk
+    exact numOf_ok h (by simpa using h4) (h.env x w h3)
+
+theorem isRef_ok (h : Sat P H F top W gv α e s.p) (hn : Names α e e' s.p s.names) {k u r} (hm : (k, u) ∈ s.names) (hk : s.isRef r k = true) :
+    e' u = α r := by
+  obtain ⟨h1, _⟩ := hn k u hm
+  rw [h1]
+  cases k with
+  | num m => cases hk
+  | obj r => simp only [Two.isRef, beq_iff_eq] at hk; subst hk; rfl
+  | old x => simp only [Two.isRef, beq_iff_eq] at hk; exact (h.env x _ hk).2
+
+theorem numIs_ok (h : Sat P H F top W gv α e s.p) (hn : Names α e e' s.p s.names) {u n} (hu : s.numIs u n = true) : e' u = .imm n := by
+  simp only [Two.numIs, List.any_eq_true, Bool.and_eq_true, beq_iff_eq, Prod.exists] at hu
+  obtain ⟨k, v, hm, hv, h3⟩ := hu
+  subst hv
+  exact isNum_ok h hn hm h3
+
 theorem valIs_ok (h : Sat P H F top W gv α e s.p) (hn : Names α e e' s.p s.names) {u w v}
     (hw : s.valIs u w = true) (hv : VRel H α s.p.objs.length w v) : e' u = v := by
-  cases w with
-  | imm k =>
-    cases k with
-    | none => simp [Two.valIs] at hw
-    | some n => rw [named_ok hn hw]; exact hv.symm
-  | ref r =>
-    obtain ⟨h1, h2⟩ := hv
-    simp only [Two.valIs, Bool.or_eq_true] at hw
-    rcases hw with hw | hw
-    · rw [named_ok hn hw]; exact h2.symm
-    · split at hw
-      · rename_i n h3 h4
-        rw [named_ok hn hw, h2, immediate_num h h1 h3 h4]; rfl
-      · cases hw
-  | flag r => simp [Two.valIs] at hw
-  | gone => simp [Two.valIs] at hw
+  simp only [Two.valIs, Bool.or_eq_true] at hw
+  rcases hw with hw | hw
+  · split at hw
+    · rename_i r
+      simp only [List.any_eq_true, Bool.and_eq_true, beq_iff_eq, Prod.exists] at hw
+      obtain ⟨k, v', hm, hv', h3⟩ := hw
+      subst hv'
+      rw [isRef_ok h hn hm h3]; exact hv.2.symm
+    · cases hw
+  · obtain ⟨n, h1, h2⟩ := Option.any_eq_true _ _ |>.1 hw
+    rw [numIs_ok h hn h2, numOf_ok h h1 hv]
 
 theorem isIt_ok (h : Sat P H F top W gv α e s.p) (hn : Names α e e' s.p s.names) {x u} (hw : s.isIt x u = true) : e' u = e x := by
   simp only [Two.isIt, Bool.and_eq_true, Bool.or_eq_true] at hw
@@ -319,6 +370,92 @@ theorem Names.new {names p u v k} (h : Names α e e' p names) (hk : den α e k =
   · simp only [List.mem_filter, bne_iff_ne, ne_eq] at hm
     obtain ⟨h1, h2⟩ := h k' u' hm.1
     exact ⟨by rw [upd_ne _ _ hm.2]; exact h1, h2⟩
+
+/-- The old `x` is bound to what `y` holds. -/
+theorem Names.renameOld {t : Two} {p x y} (h : Names α e e' p t.names) (hl : p.objs.length ≤ (t.renameOld x y).p.objs.length) :
+    Names α (upd e x (e y)) e' (t.renameOld x y).p (t.renameOld x y).names := by
+  intro k u hm
+  simp only [Two.renameOld, List.mem_append, List.mem_filterMap, Prod.exists] at hm
+  rcases hm with ⟨k', u', hm, h1⟩ | hm
+  · split at h1
+    · rename_i e1; cases h1
+      obtain ⟨h2, _⟩ := h k' u hm
+      simp only [beq_iff_eq] at e1; subst e1
+      exact ⟨by rw [h2]; simp [den], fun _ h => by cases h⟩
+    · cases h1
+  · obtain ⟨h1, h2⟩ := (h.old (x := x) (v := e y)) k u hm
+    exact ⟨h1, fun r hr => Nat.lt_of_lt_of_le (h2 r hr) hl⟩
+
+/-- The new `v` is bound to what `u` holds. -/
+theorem Names.renameNew {t : Two} {p v u} (h : Names α e e' p t.names) : Names α e (upd e' v (e' u)) p (t.renameNew v u).names := by
+  intro k w hm
+  simp only [Two.renameNew, List.mem_append, List.mem_filterMap, Prod.exists, List.mem_filter, bne_iff_ne, ne_eq] at hm
+  rcases hm with ⟨k', w', hm, h1⟩ | ⟨hm, h1⟩
+  · split at h1
+    · rename_i e1; cases h1
+      simp only [beq_iff_eq] at e1; subst e1
+      obtain ⟨h2, h3⟩ := h k w' hm
+      exact ⟨by simp [h2], h3⟩
+    · cases h1
+  · obtain ⟨h2, h3⟩ := h k w hm
+    exact ⟨by rw [upd_ne _ _ h1]; exact h2, h3⟩
+
+theorem bindAll_not {ps : List Param} : ∀ {vs e} {x}, (∀ p, p ∈ ps → p.x ≠ x) → bindAll e ps vs x = e x := by
+  induction ps with
+  | nil => intro vs e x _; cases vs <;> rfl
+  | cons p ps ih =>
+    intro vs e x h
+    cases vs with
+    | nil => rfl
+    | cons v vs =>
+      simp only [bindAll]
+      rw [ih fun q hq => h q (List.mem_cons_of_mem _ hq)]
+      exact upd_ne _ _ fun e => h p (List.mem_cons_self ..) e.symm
+
+theorem bindAll_mem {ps : List Param} : ∀ {vs e} {p : Param} {v}, (ps.map (·.x)).Nodup → (p, v) ∈ ps.zip vs → bindAll e ps vs p.x = v := by
+  induction ps with
+  | nil => intro vs e p v _ h; simp at h
+  | cons q ps ih =>
+    intro vs e p v hn h
+    cases vs with
+    | nil => simp at h
+    | cons u vs =>
+      simp only [List.map_cons, List.nodup_cons, List.mem_map, not_exists, not_and] at hn
+      simp only [List.zip_cons_cons, List.mem_cons, Prod.mk.injEq] at h
+      simp only [bindAll]
+      rcases h with ⟨h1, h2⟩ | h
+      · subst h1; subst h2
+        rw [bindAll_not fun q hq => hn.1 q hq]; simp
+      · exact ih hn.2 h
+
+theorem bindAll_arg {ps : List Param} {zs : List Arg} {e0 : Env} {q : Param} {z} (hn : (ps.map (·.x)).Nodup) (h : (q, z) ∈ ps.zip zs) :
+    bindAll e0 ps (zs.map e.arg) q.x = e.arg z :=
+  bindAll_mem hn (by rw [List.zip_map_right]; exact List.mem_map.2 ⟨(q, z), h, rfl⟩)
+
+/-- The new code jumps: a parameter holds what it is given. -/
+theorem Names.given {t : Two} {p} {ps : List Param} {zs : List Arg} (h : Names α e e' p t.names) (hn : (ps.map (·.x)).Nodup) :
+    Names α e (bindAll e' ps (zs.map e'.arg)) p (t.given ps zs) := by
+  intro k w hm
+  simp only [Two.given, List.mem_append, List.mem_flatten, List.mem_map, Prod.exists] at hm
+  rcases hm with ⟨l, ⟨q, z, hz, h1⟩, hm⟩ | hm
+  · have hv := bindAll_arg (e := e') (e0 := e') hn hz
+    subst h1
+    split at hm
+    · rename_i z
+      simp only [List.mem_filterMap, Prod.exists] at hm
+      obtain ⟨k', w', hm, h1⟩ := hm
+      split at h1
+      · rename_i e1; cases h1
+        simp only [Bool.and_eq_true, beq_iff_eq] at e1
+        obtain ⟨h2, h3⟩ := h k w' hm
+        exact ⟨by rw [hv, ← h2, e1.1]; rfl, h3⟩
+      · cases h1
+    · simp only [List.mem_singleton, Prod.mk.injEq] at hm
+      obtain ⟨rfl, rfl⟩ := hm
+      exact ⟨by rw [hv]; rfl, fun _ h => by cases h⟩
+  · simp only [List.mem_filter, Bool.not_eq_true', List.any_eq_false, beq_iff_eq] at hm
+    obtain ⟨h2, h3⟩ := h k w hm.1
+    exact ⟨by rw [bindAll_not fun q hq e1 => hm.2 q hq e1.symm]; exact h2, h3⟩
 
 end
 

@@ -598,32 +598,6 @@ impl<'a> TermTables<'a> {
         Self::check_row(SectionKind::Name, id, self.n_names)
     }
 
-    /// Checks that `id` is a valid row of the `Level` table.
-    pub fn check_level(&self, id: u32) -> Result<(), Error> {
-        Self::check_row(SectionKind::Level, id, self.n_levels)
-    }
-
-    /// Checks that `id` is a valid row of the `Expr` table.
-    pub fn check_expr(&self, id: u32) -> Result<(), Error> {
-        Self::check_row(SectionKind::Expr, id, self.n_exprs)
-    }
-
-    /// Checks that `id` is a valid row of the `Str` table.
-    pub fn check_str(&self, id: u32) -> Result<(), Error> {
-        Self::check_row(SectionKind::Str, id, self.strs.len)
-    }
-
-    /// Checks that any term-table index carried by `r` lies within its table.
-    pub fn check_ref(&self, r: crate::format::Ref) -> Result<(), Error> {
-        match r {
-            crate::format::Ref::Name(n) => self.check_name(n),
-            crate::format::Ref::Level(l) => self.check_level(l),
-            crate::format::Ref::Expr(e) => self.check_expr(e),
-            crate::format::Ref::Str(s) => self.check_str(s),
-            _ => Ok(()),
-        }
-    }
-
     /// Name `id`'s node: its prefix an earlier name, its string a string of the table.
     pub fn name(&self, id: u32) -> Result<NameNode, Error> {
         let t = SectionKind::Name;
@@ -922,33 +896,6 @@ impl<'a> TermTables<'a> {
         };
         r.done()?;
         Ok(node)
-    }
-
-    /// Interns every table into `b`, a store that holds only what a fresh store holds, kind by
-    /// kind in id order; every row must get its own id back (a pack's tables are one store's,
-    /// deduplicated and children first), else the pack is refused.
-    pub fn thaw(&self, b: &mut impl TermsMut) -> Result<(), Error> {
-        let m = self.thaw_into(b)?;
-        let same = |table: SectionKind, ids: &mut dyn Iterator<Item = u32>| {
-            for (want, got) in ids.enumerate() {
-                if want as u32 != got {
-                    return Err(Error::Ref {
-                        table,
-                        id: want as u64,
-                        word: got as u64,
-                    });
-                }
-            }
-            Ok(())
-        };
-        same(SectionKind::Str, &mut m.strs.iter().map(|x| x.0))?;
-        same(SectionKind::Name, &mut m.names.iter().map(|x| x.0))?;
-        same(SectionKind::Level, &mut m.levels.iter().map(|x| x.0))?;
-        same(SectionKind::Levels, &mut m.lists.iter().map(|x| x.0))?;
-        same(SectionKind::Nat, &mut m.nats.iter().map(|x| x.0))?;
-        same(SectionKind::Syntax, &mut m.syntaxes.iter().map(|x| x.0))?;
-        same(SectionKind::MData, &mut m.mdatas.iter().map(|x| x.0))?;
-        same(SectionKind::Expr, &mut m.exprs.iter().map(|x| x.0))
     }
 
     /// Interns every table into `b` (any store: a package pack's merge interns one module

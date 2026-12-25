@@ -2430,7 +2430,6 @@ slean-olean-abi	live	CLOSURE_HOOK	once	immutable	registered once at start-up, be
 slean-olean-abi	reader	PACK_PREBUILD_HOOK	once	immutable	registered once, before any snapshot is read: the same whatever ran before
 slean-olean-abi	reader	PACK_RESOLVE_HOOK	once	immutable	registered once, before any snapshot is read: the same whatever ran before
 slean-olean-abi	reader	DEP_VIEWS_BUILT	atomic	process	a statistic, read only for a log
-slean-olean-abi	reader	EARLIER	lock	immutable	the files that regions were read from of whose paths there are later ones, by the regions' roots, which stay: the same file whatever ran before
 slean-olean-abi	reader	FROM_PACKS	lock	immutable	the packs that regions were made from whose paths name no file, by the regions' roots, which stay: the same pack whatever ran before
 slean-olean-abi	reader	READS	atomic	process	statistics, read only for a log
 slean-olean-abi	reader	SHARED_READS	atomic	process	a statistic, read only for a log
@@ -2616,13 +2615,16 @@ slean-rt-core	startup	INITIALIZED	atomic	immutable	set once when the runtime is 
 slean-rt-core	startup	INIT_TIME	once	immutable	how long the process's initialization took, set once
 slean-rt-core	startup	SHIM	once	immutable	the shim that the program has within it (spec 035 FR10), registered as the program starts
 slean-rt-core	startup	SET_UP	atomic	immutable	set once when init_runtime succeeded, before any session
+slean-rt-core	task	AT_THE_END	thread-local	thread	whether the task that this standard worker took off the queue has ended and it hands on what waited for that one, set by its loop and by what hands on: the runtime's machinery (spec 010 FR96)
 slean-rt-core	task	BIND_CONT	thread-local	thread	the continuation a Task.bind closure running on this thread left for its unfinished nested task, taken by run_task under the manager's lock when the closure returns (spec 010 FR54)
 slean-rt-core	task	COLLECT_EPOCH	atomic	process	the task manager's collection epoch, below sessions
 slean-rt-core	task	CURRENT_TASK	thread-local	thread	the task running on this thread, set and cleared around its run: the runtime's machinery
 slean-rt-core	task::one_at_a_time	thread_local!	thread-local	thread	whether this thread holds one of the task manager's locks, asked in debug builds (spec 010 FR86): the runtime's machinery
 slean-rt-core	task	IDLE_HOOKS	once	immutable	idle hooks, each registered once
 slean-rt-core	task	IDLE_HOOKS_ADDED	lock	process	serializes the idle hooks' registrations
+slean-rt-core	task	KEPT	thread-local	thread	the tasks that this standard worker hands on at the end of its own, each with its session, until it queues them right after: the runtime's machinery (spec 010 FR96)
 slean-rt-core	task	LOCKS	static	process	the tasks' locks, each for some of all tasks by their addresses, with the threads that wait for one of those (spec 010 FR86): the runtime's machinery
+slean-rt-core	task	TAKEN	thread-local	thread	the task that this standard worker took off the queue, set and cleared around its run and only compared with another: the runtime's machinery (spec 010 FR96)
 slean-rt-core	task	TASK_MANAGER	atomic	process	the task manager, the process's (a session keeps it as it is)
 slean-rt-core	task	WORKER	thread-local	thread	the place of this thread among the task manager's standard workers, set once when it starts: the runtime's machinery (spec 010 FR77)
 slean-rt-core	open_files	COUNT	atomic	process	how many descriptors sessions have open (spec 044 FR46), the process's machinery
@@ -2669,6 +2671,7 @@ slean-rt-core	uv::signal_ev::imp	LOOP_SIGNALS	static-mut	process	the event loop'
 slean-rt-core	uv::signal_ev::imp	STATE	lock	process	the event loop's signal handling (Windows), the process's machinery
 slean-rt-core	uv::signal_ev::imp	TABLE	static-mut	process	the event loop's signal table, the process's machinery
 slean-rt-core	uv::signal_ev::imp	TABLE_LOCK	atomic	process	the signal table's lock
+slean-rt-core	uv::stream::at_once	thread_local!	thread-local	thread	where in its stack this thread first did at once what it asked the event loop for: an address of its own stack (spec 010 FR98)
 slean-rt-core	uv::sys::unix_imp	PROCESS_TITLE	lock	process	the process's title, which is the process's
 slean-rt-core	uv::sys::unix_imp	environ	static	process	the C library's environment, the process's; a session's environment overrides stand in for it (spec 044 FR8)
 slean-rt-core	uv::sys::win_imp	WIN_TITLE	lock	process	the process's title (Windows), which is the process's
@@ -2756,6 +2759,7 @@ slean-ir	name::Owner::of	OWNERS	once	process	a number for each build of a module
 lean-obj	ffi	UNSET_HOOK	once	immutable	registered once at start-up, before any session, by a program that deferred some modules' initializers (spec 031 FR85): the same whatever ran before
 lean-obj	monad::LeanRef::unsettled::of	BUILTIN_ENTRIES	once	immutable	registered once, the same function whatever ran before (spec 017 FR72)
 lean-obj	monad::LeanRef::unsettled::of	REALIZED_VALUES	once	immutable	registered once, the same function whatever ran before (spec 017 FR72)
+regalloc2	crate	SEES	thread-local	thread	who is shown the places that a function's variables get while this thread compiles it (spec 048 FR11), put back when that call returns: no Lean object
 slean-driver	deferred_init	DEFERRED	atomic	process	a deferring process's own start-up (the watchdog, spec 031 FR124; a program, spec 035 FR33), outside any session
 slean-driver	deferred_init::ensure_frontend	DONE	atomic	process	a deferring process's own start-up (the watchdog, spec 031 FR124; a program, spec 035 FR33), outside any session
 slean-driver	deferred_init::ensure_frontend	LOCK	lock	process	a deferring process's own start-up (the watchdog, spec 031 FR124; a program, spec 035 FR33), outside any session

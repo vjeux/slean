@@ -5,7 +5,6 @@ open IrOwnership in
 def main (args : List String) : IO UInt32 := do
   let mut fns : Array Fn := #[]
   let mut bad := 0
-  let mut claims : Std.HashMap String Claims := {}
   let verbose := args.contains "-v"
   for f in args.filter (· != "-v") do
     let h ← IO.FS.Handle.mk f .read
@@ -16,11 +15,6 @@ def main (args : List String) : IO UInt32 := do
       -- (what slean's own checker says of the function before: `Tie.lean`)
       if line.startsWith "own " then continue
       let toks := line.splitOn " "
-      if toks.head? == some "claim" then
-        match pClaims.run toks with
-        | .ok ((n, c), _) => claims := claims.insert n c
-        | .error e => bad := bad + 1; IO.println s!"UNREADABLE {e}: {(line.take 80)}"
-        continue
       match pFn.run toks with
       | .ok (fn, _) =>
         if wFn fn != toks then
@@ -28,8 +22,6 @@ def main (args : List String) : IO UInt32 := do
           IO.println s!"MISREAD {fn.name}"
         else fns := fns.push fn
       | .error e => bad := bad + 1; IO.println s!"UNREADABLE {e}: {(line.take 80)}"
-  let all := claims
-  fns := fns.map fun fn => { fn with claims := (fn.name :: fn.callees.map (·.1)).filterMap fun n => all[n]?.map ((n, ·)) }
   -- a function compiled twice the same way is checked once
   let mut seen : Std.HashSet String := {}
   let mut todo : Array (Fn × List Nat) := #[]

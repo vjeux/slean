@@ -97,6 +97,51 @@ fn a_file_asked_for_alone_is_the_one_among_all() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// spec 017 FR57: the files of one module of a package's pack are made of the rows that it needs. A row that can't be read which only another
+/// module has is that one's error, and not this one's: nothing goes through all of the pack for the files of one module.
+#[test]
+fn a_modules_files_need_its_own_rows_alone() {
+    let lib = lib_lean();
+    let of = |m: &str| {
+        let img = Image::open_module(&lib.join(format!("{m}.olean"))).unwrap();
+        let name = modname::of_path(m.as_ref()).unwrap();
+        Pack::of_bytes(adapter::module_pack(&name, &img, None, Vec::new()).unwrap()).unwrap()
+    };
+    let (coe, core) = (of("Init/Coe"), of("Init/Core"));
+    let both = slean_pack::merge::package(&[&coe, &core]).unwrap();
+    let whole = Pack::of_bytes(both.clone()).unwrap();
+    let files = |pack: &Pack, row| {
+        let files = adapter::module_files_of(pack, row)?;
+        Ok::<_, adapter::Error>(
+            files
+                .into_iter()
+                .map(|(_, bytes)| bytes)
+                .collect::<Vec<_>>(),
+        )
+    };
+    let first = files(&whole, 0).unwrap();
+    assert!(
+        first
+            == adapter::module_files(&coe)
+                .unwrap()
+                .into_iter()
+                .map(|f| f.1)
+                .collect::<Vec<_>>()
+    );
+    assert!(files(&whole, 1).is_ok());
+    // (the merge writes the second module's terms after the first's: the last one is its own)
+    let exprs = whole
+        .sections
+        .iter()
+        .find(|s| s.kind == slean_pack::format::SectionKind::Expr)
+        .unwrap();
+    let mut broken = both;
+    broken[exprs.range.start + (exprs.rows as usize - 1) * 16] = 0xff;
+    let broken = Pack::of_bytes(broken).unwrap();
+    assert!(files(&broken, 0).unwrap() == first);
+    assert!(files(&broken, 1).is_err());
+}
+
 /// spec 017 FR46: a module's code alone, as `leanir` writes it: its `.ir` is a pack that gives back both files that Lean
 /// writes, byte for byte, its `.ir.sig` one that gives back the first. Who reads the file at its path is given the bytes
 /// of Lean's.
@@ -186,7 +231,10 @@ fn a_module_packs_rows_check_and_thaw() {
         tt.expr(e).unwrap();
     }
     let store = slean_term::Store::new();
-    tt.thaw(&mut store.builder()).unwrap();
+    let ids = tt.thaw_into(&mut store.builder()).unwrap();
+    assert!((ids.exprs.iter().map(|e| e.0)).eq(0..tt.n_exprs));
+    assert!((ids.names.iter().map(|n| n.0)).eq(0..tt.n_names));
+    assert!((ids.levels.iter().map(|l| l.0)).eq(0..tt.n_levels));
 }
 
 /// A module's objects as a Lean without the small allocator makes them: a binder's expression ends with its flag, and a

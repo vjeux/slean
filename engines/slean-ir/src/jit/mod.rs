@@ -36,6 +36,7 @@ use crate::interp::{self, Env, Named, SharedEnv};
 use crate::name::Name;
 use crate::native::{self, Kind};
 use crate::opt::judged::Judged;
+use crate::opt::own::Granted;
 use crate::opt::{loops, reuse};
 use crate::types::*;
 pub(crate) use convention::takes_as_passed;
@@ -51,6 +52,7 @@ mod ir_dump;
 pub(crate) mod ops;
 mod perf_map;
 pub mod plugin;
+mod registers;
 pub mod shim;
 mod small;
 mod stack_alloc;
@@ -1220,9 +1222,6 @@ pub struct Jit {
     /// spec 015 FR23: the placeholders of the constructors scalar replacement removed, where the
     /// allocation's heartbeat is still charged (as `lean_alloc_small` counts one per object).
     alloc_charges: crate::code::FxSet<VarId>,
-    /// The variables of the function in hand made in a cell it had emptied, where it allocated
-    /// (spec 048 FR5).
-    cells: crate::code::FxSet<VarId>,
     /// spec 015 FR80: the C functions this object names, and whether each is one a declaration of the
     /// user's is exported as, or one of Lean's ([`Jit::means`]).
     meant: FxMap<String, bool>,
@@ -1260,6 +1259,48 @@ fn not_compiled(what: impl std::fmt::Display, e: ModuleError) -> String {
         slean_base::eprintln!("slean-ir: Cranelift's verifier: {why}");
     }
     why
+}
+
+/// spec 048 FR11: whether the registers and stack slots that each function's variables were given are held against what the function means
+/// ([`registers::right`]): in debug builds, and with `SLEAN_DEBUG=registers`, which `cargo xtask slean` sets where it compiles Lean's
+/// library. It checks the code without changing it, so object files do not depend on it.
+fn check_registers() -> bool {
+    cfg!(debug_assertions) || slean_base::debug("registers")
+}
+
+/// Compiles `ctx`'s function, `what`, as `func` of `module`, its registers checked if [`check_registers`]: one whose registers are wrong is
+/// an error, like one that Cranelift doesn't compile, and so is one that the check wasn't shown.
+fn define_code(
+    module: &mut dyn Module,
+    func: FuncId,
+    ctx: &mut cranelift_codegen::Context,
+    what: impl std::fmt::Display,
+) -> Result<(), String> {
+    let mut compiles = || {
+        let made = module.define_function(func, ctx);
+        made.map_err(|e| not_compiled(&what, e))
+    };
+    let log = slean_base::log("registers");
+    if !check_registers() && log.is_none() {
+        return compiles();
+    }
+    let said = std::rc::Rc::new(std::cell::Cell::new(None));
+    let to = said.clone();
+    let sees = move |f: &regalloc2::Shown<'_>| {
+        let before = to.take().unwrap_or(Ok(()));
+        to.set(Some(before.and(registers::right(f))));
+        if let Some(log) = &log {
+            log.write(&registers::faults::lines(f));
+        }
+    };
+    regalloc2::shown(std::rc::Rc::new(sees), &mut compiles)?;
+    let said = said.take();
+    said.unwrap_or(Err("nobody showed them".into()))
+        .map_err(|why| {
+            let why = format!("{what}: its registers are wrong: {why}");
+            slean_base::eprintln!("slean-ir: {why}");
+            why
+        })
 }
 
 fn of_the_verifier(e: &ModuleError) -> bool {
@@ -1513,9 +1554,7 @@ fn build_rc_helpers() -> Result<RcHelpers, String> {
         b.seal_all_blocks();
         b.finalize(module.target_config());
         far_references(&mut ctx.func);
-        module
-            .define_function(slow, &mut ctx)
-            .map_err(|e| not_compiled("dec_slow", e))?;
+        define_code(&mut module, slow, &mut ctx, "dec_slow")?;
         module.clear_context(&mut ctx);
     }
     let mut ids = Vec::new();
@@ -1546,9 +1585,7 @@ fn build_rc_helpers() -> Result<RcHelpers, String> {
         b.seal_all_blocks();
         b.finalize(module.target_config());
         far_references(&mut ctx.func);
-        module
-            .define_function(id, &mut ctx)
-            .map_err(|e| not_compiled(name, e))?;
+        define_code(&mut module, id, &mut ctx, name)?;
         module.clear_context(&mut ctx);
         ids.push(id);
     }
@@ -1637,7 +1674,6 @@ impl Jit {
             meant: Default::default(),
             two_meanings: None,
             agreed: Default::default(),
-            cells: Default::default(),
         };
         jit.declare_runtime()?;
         Ok(jit)
@@ -2263,8 +2299,13 @@ impl Jit {
         self.define_as(d, func, how)
     }
 
-    /// spec 048 FR1: `d`, about to be defined, as `SLEAN_LOG=ir-dump` writes it.
-    fn ir_dump(&self, d: &Decl, mut jumps: Vec<VarId>) -> String {
+    /// `d`, about to be defined, as `SLEAN_LOG=ir-dump` writes it (spec 048 FR1), and with promises put in on purpose, as
+    /// `ir-promises` does (FR4).
+    fn log_ir(&self, d: &Decl, mut jumps: Vec<VarId>) {
+        let logs = ["ir-dump", "ir-promises"].map(slean_base::log);
+        if logs.iter().all(Option::is_none) {
+            return;
+        }
         let sorted = |xs: &crate::code::FxSet<VarId>| {
             let mut v: Vec<VarId> = xs.iter().copied().collect();
             v.sort_unstable();
@@ -2285,7 +2326,21 @@ impl Jit {
         } else {
             ir_dump::Path::Library
         };
-        ir_dump::lines(d, path, &notes, &*self.env, &|f| self.called(f))
+        let [dump, promises] = logs;
+        let sigs = |f: &Name| self.called(f);
+        if let Some(log) = dump {
+            log.write(&ir_dump::lines(d, path, &notes, &*self.env, &sigs));
+        }
+        if let Some(log) = promises {
+            log.write(&ir_dump::promised(d, path, &notes, &*self.env, &sigs));
+        }
+    }
+
+    /// What the comparison of two codes takes for granted of `f`, a function of C's.
+    fn granted(&self, f: &Name) -> Granted {
+        let s = self.env.signature(f);
+        let c = s.as_ref().and_then(|s| Some((s, s.c_fn()?)));
+        c.map_or(Granted::default(), |(s, c)| Granted::of(c, s))
     }
 
     /// What the ownership checker knows of `f`: its signature, and what it promises.
@@ -2295,6 +2350,28 @@ impl Jit {
         // ([`rt::load`], [`interp::session_constant`]: held, and not made persistent)
         s.counted = !self.is_aot();
         Some(s)
+    }
+
+    /// `d` with fewer counts ([`crate::opt::rc_opt`]), in an executable: none of the constants `persistent`, which are the unit's
+    /// own (spec 046 FR13). `d` as it is where the comparison of the two refuses it (spec 048 FR9).
+    fn fewer_counts(&self, d: &Judged, persistent: &dyn Fn(&Name) -> bool) -> Option<Judged> {
+        let new = crate::opt::rc_opt::optimize_rc(d.decl(), &|f| c_fn(&*self.env, f));
+        let new = Arc::new(crate::conv::persistent::drop_rc(&new, persistent).unwrap_or(new));
+        if new == *d.decl() {
+            return None;
+        }
+        let (sigs, granted) = (|f: &Name| self.called(f), |f: &Name| self.granted(f));
+        if let Some(log) = slean_base::log("ir-damage") {
+            let (old, env) = (d.decl(), &*self.env);
+            log.write(&ir_dump::damaged_change(
+                old, &new, None, env, &sigs, &granted,
+            ));
+        }
+        let judged = d.same(new, &sigs, &granted);
+        if let Err(why) = &judged {
+            slean_base::logln!("jit", "counts: {} refused: {why}", d.decl().name());
+        }
+        judged.ok()
     }
 
     /// `d` with its loop's state in variables, in an executable, unless it has objects in its frame (the check
@@ -2308,24 +2385,21 @@ impl Jit {
             return None;
         }
         let new = loops::propose(d.decl())?;
-        let sigs = |f: &Name| self.called(f);
-        let c_alone = |f: &Name| {
-            let s = self.env.signature(f);
-            s.is_some_and(|s| s.c_fn().is_some_and(|c| loops::runs_alone(c, &s)))
-        };
+        let (sigs, granted) = (|f: &Name| self.called(f), |f: &Name| self.granted(f));
         let name = d.decl().name();
-        let judged = d.unpacked(&new, &sigs, &c_alone);
+        let judged = d.unpacked(&new, &sigs, &granted);
         match &judged {
             Ok(_) => slean_base::logln!("jit", "loop: {name}: {}", new.state().text()),
             Err(why) => slean_base::logln!("jit", "loop: {name} refused: {why}"),
         }
         if let Some(log) = slean_base::log("ir-damage") {
-            log.write(&ir_dump::damaged_loop(
+            log.write(&ir_dump::damaged_change(
                 d.decl(),
-                &new,
+                new.decl(),
+                Some(&new),
                 &*self.env,
                 &sigs,
-                &c_alone,
+                &granted,
             ));
         }
         judged.ok()
@@ -2334,7 +2408,6 @@ impl Jit {
     /// `d` with new objects written into the cells it frees, in an executable, unless it has objects
     /// in its frame or returns one in registers.
     fn reuse_cells(&mut self, d: &Judged) -> Option<Judged> {
-        self.cells.clear();
         if !self.executable() || !d.frame().is_empty() || self.mv_returns.is_some() {
             return None;
         }
@@ -2345,9 +2418,10 @@ impl Jit {
             Ok(judged) => {
                 slean_base::logln!("jit", "reuse: {name}: {} cells", new.cells().len());
                 if let Some(log) = slean_base::log("ir-damage") {
-                    log.write(&ir_dump::damaged(d.decl(), &new, &*self.env, &sigs));
+                    let (old, waiting) = (d.decl(), new.waiting());
+                    let damaged = ir_dump::damaged(old, judged.decl(), waiting, &*self.env, &sigs);
+                    log.write(&damaged);
                 }
-                self.cells = new.cells().clone();
                 Some(judged)
             }
             Err(why) => {
@@ -2408,7 +2482,6 @@ impl Jit {
                 defs: FxMap::default(),
                 facts: Facts::default(),
                 hb: 0,
-                in_cell: false,
                 versioned: 0,
                 slow_counts: Vec::new(),
                 virt,
@@ -2421,9 +2494,7 @@ impl Jit {
             t.function(body, &how)?;
             t.define_incomplete_case()?;
             let Translator { mut b, jumps, .. } = t;
-            if let Some(log) = slean_base::log("ir-dump") {
-                log.write(&self.ir_dump(d, jumps));
-            }
+            self.log_ir(d, jumps);
             b.seal_all_blocks();
             b.finalize(target);
         }
@@ -2433,9 +2504,7 @@ impl Jit {
         if let Some(log) = slean_base::log("code") {
             log.write(&ir_dump::code(&name.to_string(), &ctx.func));
         }
-        self.m()
-            .define_function(func, &mut ctx)
-            .map_err(|e| not_compiled(name, e))?;
+        define_code(self.m(), func, &mut ctx, name)?;
         self.record_unwind(func, &ctx)
             .map_err(|e| format!("{name}: {e}"))?;
         if perf_map::enabled() {
@@ -2727,8 +2796,6 @@ struct Translator<'a, 'b> {
     /// spec 015 FR2: the heartbeats counted in the current straight-line run and not charged yet, or taken back
     /// ([`Translator::flush_heartbeats`]).
     hb: i64,
-    /// The object to be made next is one of [`Jit::cells`].
-    in_cell: bool,
     /// spec 047 FR17: the counts behind the operation on numbers that is emitted next, of its operands, for its slow path
     /// to take: in its fast path they are small.
     slow_counts: Vec<Instr>,
@@ -3359,7 +3426,6 @@ impl Translator<'_, '_> {
                         self.note_boxed(*x, v);
                         continue;
                     }
-                    self.in_cell = self.jit.cells.contains(x);
                     let behind = &b.instrs[k + 1..][..self.counts_behind(b, k, e)];
                     self.slow_counts = behind.to_vec();
                     let v = self.expr(e, t)?;
@@ -3971,6 +4037,24 @@ impl Translator<'_, '_> {
         o
     }
 
+    /// spec 048 FR5: constructor `i` written into the cell `o`, which is this function's alone, but for what is `left` there as
+    /// it is.
+    fn write_cell(&mut self, o: ir::Value, i: &CtorInfo, left: &Left, ys: &[Arg]) {
+        if !left.tag {
+            // `m_other`, the number of objects, with `m_tag`: what a release goes by. (The count is 1, and `m_cs_sz` stays
+            // the cell's own, for the allocator.)
+            let rest = constructor_header_rest(i.cidx, i.size, 0) >> 16;
+            let rest = self.b.ins().iconst(types::I16, i64::from(rest));
+            self.b.ins().store(NOTRAP, rest, o, 6);
+        }
+        for (k, a) in (0..).zip(ys) {
+            if !left.fields.contains(&k) {
+                let v = self.arg(a);
+                self.b.ins().store(NOTRAP, v, o, 8 + 8 * k as i32);
+            }
+        }
+    }
+
     /// spec 015 FR25: constructor `i` in this function's stack frame, persistent (`m_rc` 0: `inc`/`dec`
     /// skip it, no callee takes it as exclusive), for the calls that never let it escape.
     fn stack_ctor(&mut self, i: &CtorInfo, ys: &[Arg]) -> ir::Value {
@@ -4522,7 +4606,12 @@ impl Translator<'_, '_> {
                 self.b.switch_to_block(join);
                 r
             }
-            Expr::Reuse(x, i, upd, ys) => {
+            Expr::Reuse(x, i, left, ys) if left.cell => {
+                let o = self.get(*x);
+                self.write_cell(o, i, left, ys);
+                o
+            }
+            Expr::Reuse(x, i, left, ys) => {
                 let o = self.get(*x);
                 let scalar = self.b.ins().band_imm_u(o, 1);
                 let fresh = self.b.create_block();
@@ -4534,23 +4623,7 @@ impl Translator<'_, '_> {
                 let n = self.ctor(i, ys);
                 self.b.ins().jump(join, &[n.into()]);
                 self.b.switch_to_block(reuse);
-                if self.in_cell {
-                    // spec 048 FR5: the heartbeat the allocation it replaces charged (a program may ask
-                    // for them; a reuse of Lean's own compiler charges none, as in its C); and
-                    // `m_other`, the number of objects, with `m_tag`: what a release goes by. (The
-                    // count is 1, and `m_cs_sz` stays the cell's own, for the allocator.)
-                    self.c_call("lean_inc_heartbeat", &[], types::INVALID, &[]);
-                    let rest = constructor_header_rest(i.cidx, i.size, 0) >> 16;
-                    let rest = self.b.ins().iconst(types::I16, i64::from(rest));
-                    self.b.ins().store(NOTRAP, rest, o, 6);
-                } else if *upd {
-                    let tv = self.b.ins().iconst(types::I8, i.cidx as i64);
-                    self.b.ins().store(NOTRAP, tv, o, 7);
-                }
-                for (k, a) in ys.iter().enumerate() {
-                    let v = self.arg(a);
-                    self.b.ins().store(NOTRAP, v, o, (8 + 8 * k) as i32);
-                }
+                self.write_cell(o, i, left, ys);
                 self.b.ins().jump(join, &[o.into()]);
                 self.b.switch_to_block(join);
                 r

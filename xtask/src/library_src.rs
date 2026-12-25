@@ -524,6 +524,9 @@ fn build_env(
     // omega does (each use its own bignum objects, spec 017 FR1), where by default it shares the
     // cached proof; the library is then byte for byte the release's.
     env.push(("SLEAN_TUNE", "omega-fresh-big-literals=1".into()));
+    // spec 048 FR11: the library's own objects, for this platform and every other, go into users' programs: the registers of each function
+    // are checked, and one whose are wrong ends the build.
+    env.push(("SLEAN_DEBUG", "registers".into()));
     env
 }
 
@@ -917,7 +920,7 @@ mod tests {
     /// when set, `SLEAN_LOG` (the bootstrap closure's cold-tail trace), and nothing else of the
     /// caller's; the proof-term cache is off (a strict-parity build); its caches are its own, in its
     /// directory (`XDG_CACHE_HOME`), not the user's (the Windows runner's system drive filled up on
-    /// Dec 17 with the user's cache on it).
+    /// Dec 17 with the user's cache on it). spec 048 FR11: its objects have their registers checked.
     #[test]
     fn the_library_build_passes_on_slean_log_and_nothing_else() {
         let names = |e: Vec<(&'static str, std::ffi::OsString)>| -> Vec<&'static str> {
@@ -930,7 +933,13 @@ mod tests {
                 None,
                 "/o/cache".into()
             )),
-            ["PATH", "XDG_CACHE_HOME", "SLEAN_PROOF_CACHE", "SLEAN_TUNE"]
+            [
+                "PATH",
+                "XDG_CACHE_HOME",
+                "SLEAN_PROOF_CACHE",
+                "SLEAN_TUNE",
+                "SLEAN_DEBUG"
+            ]
         );
         let env = super::build_env(
             "/t/bin".into(),
@@ -964,7 +973,8 @@ mod tests {
                 "SLEAN_LOG",
                 "XDG_CACHE_HOME",
                 "SLEAN_PROOF_CACHE",
-                "SLEAN_TUNE"
+                "SLEAN_TUNE",
+                "SLEAN_DEBUG"
             ]
         );
     }

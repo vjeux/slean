@@ -9,6 +9,12 @@ and matching stock Lean v4.36.0.
 
 ## Scope
 
+0. **Part 0 — Size classes, alignment and the addresses of blocks (`namespace SizeClasses`):** `bin_of`, `bin_size`, `segment_of`,
+   `page_of`, `RustAlloc::from_heap` and `heap_size`, and where a block lies: coverage, minimality, alignment to 8 and 16, that a
+   block's segment and page are found from its address, and that blocks and pages don't overlap. (In `AllocProtocol.lean` until
+   Dec 25 2026, whose model of the page's protocol before the packed word is gone with it: `alloc.rs` has no `remote_busy` since
+   `46e4d4c0a3`.)
+
 1. **Part 1 — Bit-Packing & Word-Encoding Arithmetic (`section PackedWordArithmetic`):**
    Exact Lean definitions of `TF_FULL`, `TF_CLAIMED`, `TF_FLAGS`, `TF_COUNT_SHIFT`,
    `TF_OFF_SHIFT`, `packWord`, `tfCount`, `tfOff`, `tfFull`, `tfClaimed`, `tfHead`,
@@ -120,6 +126,493 @@ and matching stock Lean v4.36.0.
 -/
 
 namespace AllocPackedProtocol
+
+/-!
+## Part 0: Size-Class, Alignment, and Pointer-Bitmask Arithmetic (from `AllocProtocol.lean`, Dec 25 2026)
+
+Exact translations of `alloc.rs:L21-50, L411-421, L538-550, L588-597, L1960-1972`.
+-/
+
+namespace SizeClasses
+
+section Arithmetic
+
+def SEG_SHIFT : Nat := 22
+def SEG_SIZE : Nat := 2 ^ SEG_SHIFT        -- 4 MiB = 4,194,304
+def PAGE_SHIFT : Nat := 16
+def PAGE_SIZE : Nat := 2 ^ PAGE_SHIFT      -- 64 KiB = 65,536
+def PAGES_PER_SEG : Nat := SEG_SIZE / PAGE_SIZE  -- 64
+def MEDIUM_MAX : Nat := 32 * 1024          -- 32,768
+def NBINS : Nat := 128 + 8 * 5             -- 168
+
+/-- Floor log2 for `n ≥ 1`, equal to `usize::BITS - 1 - n.leading_zeros()` (`alloc.rs:L37`). -/
+def floorLog2 (n : Nat) : Nat :=
+  if _ : n ≤ 1 then 0 else floorLog2 (n / 2) + 1
+termination_by n
+decreasing_by omega
+
+/-- Exact Lean specification of `bin_of(sz)` (`alloc.rs:L32-40`). -/
+def binOf (sz : Nat) : Nat :=
+  if sz ≤ 1024 then
+    (max sz 1 - 1) / 8
+  else
+    let k := floorLog2 (sz - 1)
+    128 + (k - 10) * 8 + (((sz - 1) / (2 ^ (k - 3))) % 8)
+
+/-- Exact Lean specification of `bin_size(bin)` (`alloc.rs:L42-50`). -/
+def binSize (bin : Nat) : Nat :=
+  if bin < 128 then
+    (bin + 1) * 8
+  else
+    let k := (bin - 128) / 8 + 10
+    let j := (bin - 128) % 8
+    2 ^ k + (j + 1) * 2 ^ (k - 3)
+
+/-- Exact Lean specification of `RustAlloc::from_heap` (`alloc.rs:L1961-1963`). -/
+def fromHeap (size align : Nat) : Bool :=
+  decide (align ≤ 16 ∧ size ≤ MEDIUM_MAX)
+
+/-- Exact Lean specification of `RustAlloc::heap_size` (`alloc.rs:L1970-1972`).
+    Note `(size + 15) & !15 = ((size + 15) / 16) * 16`. -/
+def heapSize (size align : Nat) : Nat :=
+  if align > 8 then ((size + 15) / 16) * 16 else size
+
+/-- Exact Lean specification of `segment_of(p)` (`alloc.rs:L412-414`):
+    `p & !(SEG_SIZE - 1) = (p / SEG_SIZE) * SEG_SIZE`. -/
+def segmentOf (addr : Nat) : Nat :=
+  (addr / SEG_SIZE) * SEG_SIZE
+
+/-- Exact Lean specification of `page_of(seg, p)` index (`alloc.rs:L417-421`):
+    `(p - seg) >> PAGE_SHIFT = (p - seg) / PAGE_SIZE`. -/
+def pageIdxOf (seg addr : Nat) : Nat :=
+  (addr - seg) / PAGE_SIZE
+
+/-- Start address of page `idx` in segment `seg` (`alloc.rs:L541-545`). -/
+def pageStart (seg idx segHeader : Nat) : Nat :=
+  if idx = 0 then seg + segHeader else seg + idx * PAGE_SIZE
+
+/-- End address of page `idx` in segment `seg` (`alloc.rs:L589-590`). -/
+def pageEnd (seg idx : Nat) : Nat :=
+  seg + (idx + 1) * PAGE_SIZE
+
+/-- Number of blocks of size `bsize` fitting in page `idx` (`alloc.rs:L591`). -/
+def pageBlockCount (seg idx segHeader bsize : Nat) : Nat :=
+  (pageEnd seg idx - pageStart seg idx segHeader) / bsize
+
+/-- Address of block `j` in page `idx` (`alloc.rs:L595-596, L735`). -/
+def blockAddr (seg idx segHeader bsize j : Nat) : Nat :=
+  pageStart seg idx segHeader + j * bsize
+
+/-! ### Helper lemmas for `floorLog2` and power-of-two bounds -/
+
+private theorem floorLog2_spec {n : Nat} (hn : 1 ≤ n) :
+    2 ^ floorLog2 n ≤ n ∧ n < 2 ^ (floorLog2 n + 1) := by
+  induction n using Nat.strongRecOn with
+  | ind n ih =>
+    unfold floorLog2
+    by_cases h1 : n ≤ 1
+    · have : n = 1 := by omega
+      subst this; simp
+    · simp only [h1, ↓reduceDIte]
+      have hhalf : 1 ≤ n / 2 := by omega
+      have hlt : n / 2 < n := by omega
+      have ⟨hlo, hhi⟩ := ih (n / 2) hlt hhalf
+      constructor
+      · rw [Nat.pow_succ]
+        have : 2 ^ floorLog2 (n / 2) * 2 ≤ (n / 2) * 2 := Nat.mul_le_mul_right 2 hlo
+        omega
+      · rw [Nat.pow_succ, Nat.pow_succ]
+        have : 2 ^ (floorLog2 (n / 2) + 1) = 2 ^ floorLog2 (n / 2) * 2 := Nat.pow_succ ..
+        omega
+
+private theorem floorLog2_range {n : Nat} (hlo : 1024 ≤ n) (hhi : n < 32768) :
+    10 ≤ floorLog2 n ∧ floorLog2 n ≤ 14 := by
+  have ⟨hl, hr⟩ := floorLog2_spec (by omega : 1 ≤ n)
+  constructor
+  · cases Nat.lt_or_ge (floorLog2 n) 10 with
+    | inl hlt =>
+      have hk : floorLog2 n + 1 ≤ 10 := by omega
+      have hp : 2 ^ (floorLog2 n + 1) ≤ 2 ^ 10 := Nat.pow_le_pow_right (by omega) hk
+      have h10 : 2 ^ 10 = 1024 := by decide
+      omega
+    | inr hge => exact hge
+  · cases Nat.lt_or_ge 14 (floorLog2 n) with
+    | inr hle => exact hle
+    | inl hgt =>
+      have hk : 15 ≤ floorLog2 n := by omega
+      have hp : 2 ^ 15 ≤ 2 ^ floorLog2 n := Nat.pow_le_pow_right (by omega) hk
+      have h15 : 2 ^ 15 = 32768 := by decide
+      omega
+
+/-! ### Main Arithmetic Theorems (Part 1) -/
+
+/-- `bin_of(sz) < NBINS` for every valid small/medium allocation size `1 ≤ sz ≤ MEDIUM_MAX`. -/
+theorem binOf_lt_nbins {sz : Nat} (h1 : 1 ≤ sz) (h2 : sz ≤ MEDIUM_MAX) :
+    binOf sz < NBINS := by
+  unfold binOf NBINS MEDIUM_MAX at *
+  split
+  · omega
+  · next hgt =>
+    dsimp only
+    have ⟨hklo, hkhi⟩ := floorLog2_range (n := sz - 1) (by omega) (by omega)
+    have hmod : (sz - 1) / 2 ^ (floorLog2 (sz - 1) - 3) % 8 < 8 := Nat.mod_lt _ (by omega)
+    omega
+
+/-- `bin_size(bin_of(sz)) ≥ sz` for every `1 ≤ sz ≤ MEDIUM_MAX`. -/
+theorem binOf_covers {sz : Nat} (h1 : 1 ≤ sz) (h2 : sz ≤ MEDIUM_MAX) :
+    sz ≤ binSize (binOf sz) := by
+  unfold binOf MEDIUM_MAX at *
+  split
+  · next hle =>
+    have hlt : (max sz 1 - 1) / 8 < 128 := by omega
+    unfold binSize
+    simp only [hlt, ↓reduceIte]
+    omega
+  · next hgt =>
+    dsimp only
+    generalize hm : sz - 1 = m
+    generalize hk : floorLog2 m = k
+    have ⟨hklo, hkhi⟩ := floorLog2_range (n := m) (by omega) (by omega)
+    have ⟨hlo, hhi⟩ := floorLog2_spec (n := m) (by omega)
+    rw [hk] at hklo hkhi hlo hhi
+    generalize hstep : 2 ^ (k - 3) = step
+    have hstep_pos : 0 < step := by rw [← hstep]; exact Nat.pow_pos (by omega)
+    have hpow : 2 ^ k = 8 * step := by
+      rw [← hstep]
+      have : k = (k - 3) + 3 := by omega
+      conv => lhs; rw [this, Nat.pow_add]
+      have : 2 ^ 3 = 8 := by decide
+      rw [this, Nat.mul_comm]
+    have hq_lo : 8 ≤ m / step := (Nat.le_div_iff_mul_le hstep_pos).mpr (by omega)
+    have hq_hi : m / step < 16 := by
+      have h2k : 2 ^ (k + 1) = 16 * step := by rw [Nat.pow_succ, hpow]; omega
+      exact (Nat.div_lt_iff_lt_mul hstep_pos).mpr (by omega)
+    generalize hj : (m / step) % 8 = j
+    have hj_eq : m / step = 8 + j := by omega
+    have hbin_ge : ¬ (128 + (k - 10) * 8 + j < 128) := by omega
+    unfold binSize
+    simp only [hbin_ge, ↓reduceIte]
+    have hdiv8 : ((128 + (k - 10) * 8 + j) - 128) / 8 + 10 = k := by omega
+    have hmod8 : ((128 + (k - 10) * 8 + j) - 128) % 8 = j := by omega
+    rw [hdiv8, hmod8, hstep]
+    have hrem : m < (m / step + 1) * step := by
+      have := Nat.div_add_mod m step
+      have := Nat.mod_lt m hstep_pos
+      have : (m / step + 1) * step = step * (m / step) + step := by
+        rw [Nat.add_mul, Nat.one_mul, Nat.mul_comm]
+      omega
+    have hcalc : 2 ^ k + (j + 1) * step = (m / step + 1) * step := by
+      rw [hpow, hj_eq]
+      have : (8 + j + 1) * step = 8 * step + (j + 1) * step := by
+        rw [Nat.add_assoc, Nat.add_mul]
+      omega
+    omega
+
+/-- Minimality: `bin_size(bin_of(sz) - 1) < sz` whenever `bin_of(sz) > 0`. -/
+theorem binOf_minimal {sz : Nat} (h1 : 1 ≤ sz) (h2 : sz ≤ MEDIUM_MAX) (hpos : 0 < binOf sz) :
+    binSize (binOf sz - 1) < sz := by
+  unfold MEDIUM_MAX at h2
+  unfold binOf at hpos ⊢
+  by_cases hle : sz ≤ 1024
+  · simp only [hle, ↓reduceIte] at hpos ⊢
+    have hlt : (max sz 1 - 1) / 8 - 1 < 128 := by omega
+    unfold binSize
+    simp only [hlt, ↓reduceIte]
+    omega
+  · simp only [hle, ↓reduceIte] at hpos ⊢
+    generalize hm : sz - 1 = m
+    generalize hk : floorLog2 m = k
+    have ⟨hklo, hkhi⟩ := floorLog2_range (n := m) (by omega) (by omega)
+    have ⟨hlo, hhi⟩ := floorLog2_spec (n := m) (by omega)
+    rw [hk] at hklo hkhi hlo hhi
+    generalize hstep : 2 ^ (k - 3) = step
+    have hstep_pos : 0 < step := by rw [← hstep]; exact Nat.pow_pos (by omega)
+    have hpow : 2 ^ k = 8 * step := by
+      rw [← hstep]
+      have : k = (k - 3) + 3 := by omega
+      conv => lhs; rw [this, Nat.pow_add]
+      have : 2 ^ 3 = 8 := by decide
+      rw [this, Nat.mul_comm]
+    have hq_lo : 8 ≤ m / step := (Nat.le_div_iff_mul_le hstep_pos).mpr (by omega)
+    have hq_hi : m / step < 16 := by
+      have h2k : 2 ^ (k + 1) = 16 * step := by rw [Nat.pow_succ, hpow]; omega
+      exact (Nat.div_lt_iff_lt_mul hstep_pos).mpr (by omega)
+    generalize hj : (m / step) % 8 = j
+    have hj_eq : m / step = 8 + j := by omega
+    have hmul_le : (m / step) * step ≤ m := by
+      rw [Nat.mul_comm]; exact Nat.mul_div_le m step
+    by_cases hj0 : j = 0
+    · by_cases hk10 : k = 10
+      · have hbin : 128 + (k - 10) * 8 + j - 1 = 127 := by omega
+        rw [hbin]
+        have : binSize 127 = 1024 := by decide
+        omega
+      · have hge : ¬ (128 + (k - 10) * 8 + j - 1 < 128) := by omega
+        unfold binSize
+        simp only [hge, ↓reduceIte]
+        have hd : (128 + (k - 10) * 8 + j - 1 - 128) / 8 + 10 = k - 1 := by omega
+        have hm' : (128 + (k - 10) * 8 + j - 1 - 128) % 8 = 7 := by omega
+        rw [hd, hm']
+        have hpow_prev : 2 ^ (k - 1) + (7 + 1) * 2 ^ (k - 1 - 3) = 2 ^ k := by
+          have hk1 : k - 1 = (k - 4) + 3 := by omega
+          have hk4 : k - 1 - 3 = k - 4 := by omega
+          have hk0 : k = (k - 1) + 1 := by omega
+          rw [hk4]
+          have h23 : 2 ^ (k - 1) = 8 * 2 ^ (k - 4) := by
+            conv => lhs; rw [hk1, Nat.pow_add]
+            have : 2 ^ 3 = 8 := by decide
+            rw [this, Nat.mul_comm]
+          conv => rhs; rw [hk0, Nat.pow_succ]
+          omega
+        rw [hpow_prev]
+        omega
+    · have hge : ¬ (128 + (k - 10) * 8 + j - 1 < 128) := by omega
+      unfold binSize
+      simp only [hge, ↓reduceIte]
+      have hd : (128 + (k - 10) * 8 + j - 1 - 128) / 8 + 10 = k := by omega
+      have hm' : (128 + (k - 10) * 8 + j - 1 - 128) % 8 = j - 1 := by omega
+      rw [hd, hm', hstep]
+      have hcalc : 2 ^ k + (j - 1 + 1) * step = (m / step) * step := by
+        have hjp : j - 1 + 1 = j := by omega
+        rw [hjp, hpow, hj_eq, Nat.add_mul]
+      omega
+
+/-- The top bin equals `MEDIUM_MAX` (`alloc.rs:L2180`). -/
+theorem binSize_last : binSize (NBINS - 1) = MEDIUM_MAX := by decide
+
+/-- Every bin size is a positive multiple of 8. -/
+theorem binSize_dvd_8 {bin : Nat} : 8 ∣ binSize bin ∧ 0 < binSize bin := by
+  unfold binSize
+  split
+  · constructor
+    · exact ⟨bin + 1, by omega⟩
+    · omega
+  · dsimp only
+    generalize hk : (bin - 128) / 8 + 10 = k
+    have hklo : 10 ≤ k := by omega
+    have hpow8 : 8 ∣ 2 ^ (k - 3) := by
+      have : k - 3 = 3 + (k - 6) := by omega
+      rw [this, Nat.pow_add]
+      exact ⟨2 ^ (k - 6), rfl⟩
+    have hpowk : 8 ∣ 2 ^ k := by
+      have : k = 3 + (k - 3) := by omega
+      rw [this, Nat.pow_add]
+      exact ⟨2 ^ (k - 3), rfl⟩
+    constructor
+    · exact Nat.dvd_add hpowk (Nat.dvd_trans hpow8 (Nat.dvd_mul_left _ _))
+    · have : 0 < 2 ^ k := Nat.pow_pos (by omega)
+      omega
+
+/-- For any 16-byte aligned size `1 ≤ sz ≤ MEDIUM_MAX`, `binSize (binOf sz)` is a multiple of 16
+    (`alloc.rs:L1965-1972`: 16-aligned blocks stay 16-aligned in their size class). -/
+theorem binSize_binOf_dvd_16 {sz : Nat} (h1 : 1 ≤ sz) (h2 : sz ≤ MEDIUM_MAX) (h16 : 16 ∣ sz) :
+    16 ∣ binSize (binOf sz) := by
+  obtain ⟨m, rfl⟩ := h16
+  have hm1 : 1 ≤ m := by omega
+  unfold binOf
+  split
+  · next hle =>
+    have hlt : (max (16 * m) 1 - 1) / 8 < 128 := by omega
+    unfold binSize
+    simp only [hlt, ↓reduceIte]
+    have hbin : (max (16 * m) 1 - 1) / 8 + 1 = 2 * m := by omega
+    rw [hbin]
+    exact ⟨m, by omega⟩
+  · next hgt =>
+    dsimp only
+    have ⟨hklo, _⟩ := floorLog2_range (n := 16 * m - 1) (by omega) (by unfold MEDIUM_MAX at h2; omega)
+    generalize hk : floorLog2 (16 * m - 1) = k at hklo ⊢
+    generalize hj : (16 * m - 1) / 2 ^ (k - 3) % 8 = j
+    have hge : ¬ (128 + (k - 10) * 8 + j < 128) := by omega
+    unfold binSize
+    simp only [hge, ↓reduceIte]
+    have hd : (128 + (k - 10) * 8 + j - 128) / 8 + 10 = k := by omega
+    have hm' : (128 + (k - 10) * 8 + j - 128) % 8 = j := by omega
+    rw [hd, hm']
+    have h16_step : 16 ∣ 2 ^ (k - 3) := by
+      have : k - 3 = 4 + (k - 7) := by omega
+      rw [this, Nat.pow_add]
+      exact ⟨2 ^ (k - 7), rfl⟩
+    have h16_k : 16 ∣ 2 ^ k := by
+      have : k = 4 + (k - 4) := by omega
+      rw [this, Nat.pow_add]
+      exact ⟨2 ^ (k - 4), rfl⟩
+    exact Nat.dvd_add h16_k (Nat.dvd_trans h16_step (Nat.dvd_mul_left _ _))
+
+/-- `RustAlloc::from_heap` + `heap_size` properties:
+    1. `heapSize` covers `size` and stays `≤ MEDIUM_MAX`.
+    2. When `align > 8`, `heapSize` is a multiple of 16, so `binSize (binOf (heapSize ...))` is
+       a multiple of 16 (when `size ≥ 1`).
+    3. `alloc`, `dealloc`, and `realloc` agree on routing because `fromHeap` depends only on
+       `(size, align)`. -/
+theorem rustAlloc_routing_and_alignment {size align : Nat}
+    (hfh : fromHeap size align = true) :
+    size ≤ heapSize size align ∧
+    heapSize size align ≤ MEDIUM_MAX ∧
+    (align > 8 → 16 ∣ heapSize size align) ∧
+    (1 ≤ size → align > 8 → 16 ∣ binSize (binOf (heapSize size align))) := by
+  unfold fromHeap MEDIUM_MAX at hfh
+  simp only [decide_eq_true_eq] at hfh
+  obtain ⟨halign, hsz⟩ := hfh
+  unfold heapSize MEDIUM_MAX
+  split
+  · next hgt =>
+    have hle : ((size + 15) / 16) * 16 ≤ 32768 := by omega
+    have hge : size ≤ ((size + 15) / 16) * 16 := by omega
+    have hdvd : 16 ∣ ((size + 15) / 16) * 16 := ⟨(size + 15) / 16, Nat.mul_comm ..⟩
+    refine ⟨hge, hle, fun _ => hdvd, fun h1 _ => ?_⟩
+    exact binSize_binOf_dvd_16 (by omega) hle hdvd
+  · next hle =>
+    exact ⟨Nat.le_refl _, hsz, fun hgt => absurd hgt hle, fun _ hgt => absurd hgt hle⟩
+
+/-- Block address lies strictly inside its page `[pageStart, pageEnd)` and inside its segment
+    `[seg + segHeader, seg + SEG_SIZE)`. -/
+theorem blockAddr_bounds {seg idx segHeader bsize j : Nat}
+    (hidx : idx < PAGES_PER_SEG)
+    (hhdr : segHeader ≤ PAGE_SIZE)
+    (hbpos : 0 < bsize)
+    (hj : j < pageBlockCount seg idx segHeader bsize) :
+    pageStart seg idx segHeader ≤ blockAddr seg idx segHeader bsize j ∧
+    blockAddr seg idx segHeader bsize j + bsize ≤ pageEnd seg idx ∧
+    seg ≤ blockAddr seg idx segHeader bsize j ∧
+    blockAddr seg idx segHeader bsize j + bsize ≤ seg + SEG_SIZE := by
+  have hcnt : (j + 1) * bsize ≤ pageEnd seg idx - pageStart seg idx segHeader := by
+    unfold pageBlockCount at hj
+    have h1 : j + 1 ≤ (pageEnd seg idx - pageStart seg idx segHeader) / bsize := by omega
+    calc (j + 1) * bsize
+        ≤ ((pageEnd seg idx - pageStart seg idx segHeader) / bsize) * bsize :=
+          Nat.mul_le_mul_right bsize h1
+      _ ≤ _ := by rw [Nat.mul_comm]; exact Nat.mul_div_le _ _
+  have hmul : (j + 1) * bsize = j * bsize + bsize := by rw [Nat.add_mul, Nat.one_mul]
+  have hidx64 : idx < 64 := by
+    have : PAGES_PER_SEG = 64 := by decide
+    omega
+  have hseg : (idx + 1) * PAGE_SIZE ≤ SEG_SIZE := by
+    have hps : PAGE_SIZE = 65536 := by decide
+    have hss : SEG_SIZE = 4194304 := by decide
+    rw [hps, hss]
+    omega
+  unfold blockAddr pageStart pageEnd at hcnt ⊢
+  by_cases h0 : idx = 0
+  · subst h0
+    simp only [↓reduceIte] at hcnt ⊢
+    omega
+  · simp only [h0, ↓reduceIte] at hcnt ⊢
+    have : idx * PAGE_SIZE ≤ (idx + 1) * PAGE_SIZE := by rw [Nat.add_mul, Nat.one_mul]; omega
+    omega
+
+/-- Exact pointer-to-segment inversion: `segment_of(blockAddr) = seg` for every block in a
+    `SEG_SIZE`-aligned segment (`alloc.rs:L412-414`). -/
+theorem segmentOf_blockAddr {seg idx segHeader bsize j : Nat}
+    (halign : SEG_SIZE ∣ seg)
+    (hidx : idx < PAGES_PER_SEG)
+    (hhdr : segHeader ≤ PAGE_SIZE)
+    (hbpos : 0 < bsize)
+    (hj : j < pageBlockCount seg idx segHeader bsize) :
+    segmentOf (blockAddr seg idx segHeader bsize j) = seg := by
+  have ⟨_, _, hlo, hhi⟩ := blockAddr_bounds hidx hhdr hbpos hj
+  obtain ⟨q, rfl⟩ := halign
+  unfold segmentOf
+  have hpos : 0 < SEG_SIZE := by decide
+  have haddr_lt : blockAddr (SEG_SIZE * q) idx segHeader bsize j < (q + 1) * SEG_SIZE := by
+    rw [Nat.add_mul, Nat.one_mul, Nat.mul_comm q SEG_SIZE]; omega
+  have hdiv : blockAddr (SEG_SIZE * q) idx segHeader bsize j / SEG_SIZE = q := by
+    have h1 : q ≤ blockAddr (SEG_SIZE * q) idx segHeader bsize j / SEG_SIZE :=
+      (Nat.le_div_iff_mul_le hpos).mpr (by rw [Nat.mul_comm]; exact hlo)
+    have h2 : blockAddr (SEG_SIZE * q) idx segHeader bsize j / SEG_SIZE < q + 1 :=
+      (Nat.div_lt_iff_lt_mul hpos).mpr haddr_lt
+    omega
+  rw [hdiv, Nat.mul_comm]
+
+/-- Exact pointer-to-page inversion: `page_of(seg, blockAddr) = idx` (`alloc.rs:L417-421`). -/
+theorem pageIdxOf_blockAddr {seg idx segHeader bsize j : Nat}
+    (hidx : idx < PAGES_PER_SEG)
+    (hhdr : segHeader ≤ PAGE_SIZE)
+    (hbpos : 0 < bsize)
+    (hj : j < pageBlockCount seg idx segHeader bsize) :
+    pageIdxOf seg (blockAddr seg idx segHeader bsize j) = idx := by
+  have ⟨hlo, hhi, _, _⟩ := blockAddr_bounds hidx hhdr hbpos hj
+  unfold pageIdxOf pageStart pageEnd at *
+  have hpos : 0 < PAGE_SIZE := by decide
+  split at hlo
+  · next h0 =>
+    subst h0
+    have hlt : blockAddr seg 0 segHeader bsize j - seg < PAGE_SIZE := by omega
+    exact Nat.div_eq_of_lt hlt
+  · next hne =>
+    have hge : idx * PAGE_SIZE ≤ blockAddr seg idx segHeader bsize j - seg := by omega
+    have hlt : blockAddr seg idx segHeader bsize j - seg < (idx + 1) * PAGE_SIZE := by omega
+    have h1 : idx ≤ (blockAddr seg idx segHeader bsize j - seg) / PAGE_SIZE :=
+      (Nat.le_div_iff_mul_le hpos).mpr hge
+    have h2 : (blockAddr seg idx segHeader bsize j - seg) / PAGE_SIZE < idx + 1 :=
+      (Nat.div_lt_iff_lt_mul hpos).mpr hlt
+    omega
+
+/-- Block alignment: with `SEG_SIZE`-aligned segment and 256-aligned `segHeader` (`alloc.rs:L110`),
+    every block is aligned to `a` whenever `a ∣ 256` and `a ∣ bsize` (covering both 8-byte and
+    16-byte alignment!). -/
+theorem blockAddr_aligned {seg idx segHeader bsize j a : Nat}
+    (hseg : SEG_SIZE ∣ seg)
+    (hhdr : 256 ∣ segHeader)
+    (ha256 : a ∣ 256)
+    (hab : a ∣ bsize) :
+    a ∣ blockAddr seg idx segHeader bsize j := by
+  have h256_seg : 256 ∣ SEG_SIZE := ⟨16384, by decide⟩
+  have h256_pg : 256 ∣ PAGE_SIZE := ⟨256, by decide⟩
+  have ha_seg : a ∣ seg := Nat.dvd_trans ha256 (Nat.dvd_trans h256_seg hseg)
+  have ha_hdr : a ∣ segHeader := Nat.dvd_trans ha256 hhdr
+  have ha_pg : a ∣ PAGE_SIZE := Nat.dvd_trans ha256 h256_pg
+  unfold blockAddr pageStart
+  split
+  · exact Nat.dvd_add (Nat.dvd_add ha_seg ha_hdr) (Nat.dvd_trans hab (Nat.dvd_mul_left _ _))
+  · exact Nat.dvd_add (Nat.dvd_add ha_seg (Nat.dvd_trans ha_pg (Nat.dvd_mul_left _ _)))
+      (Nat.dvd_trans hab (Nat.dvd_mul_left _ _))
+
+/-- Non-overlap of distinct blocks within the same page: `[addr(j1), addr(j1)+bsize)` and
+    `[addr(j2), addr(j2)+bsize)` are disjoint whenever `j1 ≠ j2`. -/
+theorem blocks_in_page_disjoint {seg idx segHeader bsize j1 j2 : Nat}
+    (hne : j1 ≠ j2) :
+    blockAddr seg idx segHeader bsize j1 + bsize ≤ blockAddr seg idx segHeader bsize j2 ∨
+    blockAddr seg idx segHeader bsize j2 + bsize ≤ blockAddr seg idx segHeader bsize j1 := by
+  unfold blockAddr
+  by_cases hlt : j1 < j2
+  · left
+    have : (j1 + 1) * bsize ≤ j2 * bsize := Nat.mul_le_mul_right bsize (by omega)
+    rw [Nat.add_mul, Nat.one_mul] at this
+    omega
+  · right
+    have : (j2 + 1) * bsize ≤ j1 * bsize := Nat.mul_le_mul_right bsize (by omega)
+    rw [Nat.add_mul, Nat.one_mul] at this
+    omega
+
+/-- Non-overlap of distinct pages within the same segment. -/
+theorem pages_in_seg_disjoint {seg idx1 idx2 segHeader bsize1 bsize2 j1 j2 : Nat}
+    (hidx1 : idx1 < PAGES_PER_SEG) (hidx2 : idx2 < PAGES_PER_SEG)
+    (hhdr : segHeader ≤ PAGE_SIZE)
+    (hb1 : 0 < bsize1) (hb2 : 0 < bsize2)
+    (hj1 : j1 < pageBlockCount seg idx1 segHeader bsize1)
+    (hj2 : j2 < pageBlockCount seg idx2 segHeader bsize2)
+    (hne : idx1 ≠ idx2) :
+    blockAddr seg idx1 segHeader bsize1 j1 + bsize1 ≤ blockAddr seg idx2 segHeader bsize2 j2 ∨
+    blockAddr seg idx2 segHeader bsize2 j2 + bsize2 ≤ blockAddr seg idx1 segHeader bsize1 j1 := by
+  have ⟨hlo1, hhi1, _, _⟩ := blockAddr_bounds hidx1 hhdr hb1 hj1
+  have ⟨hlo2, hhi2, _, _⟩ := blockAddr_bounds hidx2 hhdr hb2 hj2
+  unfold pageStart pageEnd at *
+  by_cases hlt : idx1 < idx2
+  · left
+    have hne2 : idx2 ≠ 0 := by omega
+    simp only [hne2, ↓reduceIte] at hlo2
+    have : (idx1 + 1) * PAGE_SIZE ≤ idx2 * PAGE_SIZE := Nat.mul_le_mul_right _ (by omega)
+    omega
+  · right
+    have hne1 : idx1 ≠ 0 := by omega
+    simp only [hne1, ↓reduceIte] at hlo1
+    have : (idx2 + 1) * PAGE_SIZE ≤ idx1 * PAGE_SIZE := Nat.mul_le_mul_right _ (by omega)
+    omega
+
+end Arithmetic
+
+end SizeClasses
 
 /-!
 ## Part 1: Bit-Packing & Word-Encoding Arithmetic (`alloc.rs` L90–129)
@@ -4241,5 +4734,18 @@ end SafetyTheorems
 #print axioms packed_queue_and_handoff_safety
 #print axioms packed_purge_safety
 #print axioms packed_purged_page_untouched
+#print axioms SizeClasses.binOf_lt_nbins
+#print axioms SizeClasses.binOf_covers
+#print axioms SizeClasses.binOf_minimal
+#print axioms SizeClasses.binSize_last
+#print axioms SizeClasses.binSize_dvd_8
+#print axioms SizeClasses.binSize_binOf_dvd_16
+#print axioms SizeClasses.rustAlloc_routing_and_alignment
+#print axioms SizeClasses.blockAddr_bounds
+#print axioms SizeClasses.segmentOf_blockAddr
+#print axioms SizeClasses.pageIdxOf_blockAddr
+#print axioms SizeClasses.blockAddr_aligned
+#print axioms SizeClasses.blocks_in_page_disjoint
+#print axioms SizeClasses.pages_in_seg_disjoint
 
 end AllocPackedProtocol

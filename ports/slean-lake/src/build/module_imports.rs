@@ -2845,7 +2845,7 @@ fn cache_native_artifacts_in(
     let module =
         ModuleHash::of_outputs(&descrs_json(&arts)).expect("a module's outputs name all its parts");
     let cached = crate::build::native_slean::cached_file(&dir, &module);
-    if !is_whole(&cached) {
+    if whole(&cached).is_none() {
         crate::plan::obs::mutate("write", &cached);
         slean_base::replace::replace_with(&cached, |part| std::fs::copy(&own, part).map(|_| ()))
             .map_err(|e| {
@@ -2866,10 +2866,13 @@ fn code_apart(pack: &std::path::Path) -> bool {
     })
 }
 
-/// spec 017 FR77: whether the cached module's pack `file` is there, all of it: a part, which a slean of before left there when
+/// spec 017 FR77: the cached module's pack `file`, if it's there, all of it: a part, which a slean of before left there when
 /// it was stopped, or a disk that lost its power, isn't the module.
-fn is_whole(file: &std::path::Path) -> bool {
-    crate::plan::obs::is_file(file) && slean_pack::install::open(file).is_ok()
+fn whole(file: &std::path::Path) -> Option<std::sync::Arc<slean_pack::raw::Pack>> {
+    let there = crate::plan::obs::is_file(file);
+    there
+        .then(|| slean_pack::install::open(file).ok())
+        .flatten()
 }
 
 /// The artifact directory of the Lake cache `cache`.
@@ -2881,42 +2884,101 @@ fn artifact_dir_of(cache: Obj) -> std::path::PathBuf {
     )
 }
 
-/// spec 031 FR60, spec 017 FR77: the cached artifact `src` put at `dst`, with `hash`, its content's, in the hash file
-/// beside it as Lake's `restoreArtifact` writes it. The hash of the file before goes first: a build that ends in between
-/// leaves none, never the one of another file. Without one (the module's `.slean`, cached under its parts') none is left
-/// to be read, in its pack neither (spec 031 FR117, spec 017 FR60).
-fn put_restored(
-    src: &std::path::Path,
-    dst: &std::path::Path,
-    hash: Option<u64>,
-) -> std::io::Result<()> {
-    let hash_file = std::path::PathBuf::from(format!("{}.hash", dst.display()));
-    let forget = || match slean_pack::lake_traces::clear(&hash_file) {
-        true => Ok(()),
-        false => std::fs::remove_file(&hash_file).or_else(|e| match e.kind() {
-            std::io::ErrorKind::NotFound => Ok(()),
-            _ => Err(e),
-        }),
-    };
-    forget()?;
-    slean_pack::install::let_go(dst);
-    slean_base::replace::replace_with(dst, |part| std::fs::copy(src, part).map(|_| ()))?;
-    let Some(hash) = hash else {
-        return forget();
-    };
-    let text = crate::util::string::lower_hex_u64(hash);
-    match slean_pack::lake_traces::put(&hash_file, text.as_bytes()) {
-        true => Ok(()),
-        false => slean_base::replace::replace_file(&hash_file, text.as_bytes()),
+/// Lake's file with the hash of the file `dst`.
+fn hash_beside(dst: &std::path::Path) -> std::path::PathBuf {
+    std::path::PathBuf::from(format!("{}.hash", dst.display()))
+}
+
+/// spec 031 FR60, FR139, spec 017 FR77: the cached artifact `src` put at `dst`, with `hash`, its content's, in the hash file beside it, as
+/// Lake's `restoreArtifact` writes it; or left as it is, where it's that already, byte for byte. A hash left by the
+/// workspace's earlier build made the jobs reading the artifact (its `.c`'s object, then the executable) take the earlier content for
+/// this one (Lean's tests/lake/tests/inputFile, run twice with one artifact cache). The hash of the file before goes first: a build
+/// that ends in between leaves none, never the one of another file.
+fn put_restored(src: &std::path::Path, dst: &std::path::Path, hash: u64) -> std::io::Result<()> {
+    let hash_file = hash_beside(dst);
+    let says = crate::util::string::lower_hex_u64(hash);
+    let read = |file: &std::path::Path| crate::plan::obs::read(file).ok();
+    let is_it = |there: Vec<u8>| read(src) == Some(there);
+    if read(&hash_file).is_some_and(|said| said == says.as_bytes()) && read(dst).is_some_and(is_it)
+    {
+        return Ok(());
     }
+    clear_away(&hash_file)?;
+    crate::plan::obs::mutate("write", dst);
+    slean_base::replace::replace_with(dst, |part| std::fs::copy(src, part).map(|_| ()))?;
+    slean_base::replace::replace_file(&hash_file, says.as_bytes())
+}
+
+/// Removes the file at `path`, if there's one. (There's none with a name that's longer than a disk takes: a module's name may be so long that
+/// its hash's file has no place, spec 031 FR131.)
+fn clear_away(path: &std::path::Path) -> std::io::Result<()> {
+    use std::io::ErrorKind::{InvalidFilename, NotFound};
+    let none = |e: &std::io::Error| matches!(e.kind(), NotFound | InvalidFilename);
+    if crate::plan::obs::symlink_metadata(path).is_err_and(|e| none(&e)) {
+        return Ok(());
+    }
+    crate::plan::obs::mutate("remove", path);
+    std::fs::remove_file(path).or_else(|e| none(&e).then_some(()).ok_or(e))
+}
+
+/// spec 031 FR139: puts `cached`, the pack of a module in the artifact cache, in the place `own` of the module's own, with `records` as Lake's, each
+/// by its path and what it says, the trace of its build among them: in one step, so that whoever looks meanwhile finds the module as it was,
+/// or as it is now, and never one without its trace. `left` is what an earlier build may have left there
+/// ([`crate::build::native_slean::left_of_before`]).
+///
+/// A pack that's the same already stays, whoever reads it, and so does a trace of the same inputs. That's asked of the pack's bytes: the trace alone
+/// would say it of any file that somebody put there with it.
+fn put_module(
+    cached: &std::path::Path,
+    own: &std::path::Path,
+    records: &[(std::path::PathBuf, String)],
+    left: &[std::path::PathBuf],
+) -> std::io::Result<()> {
+    use crate::build::common::inputs_of;
+    use slean_base::made::{numbered, signed};
+    use slean_pack::lake_traces::{self, own_key};
+    // (in a package with directories of its own they are files: spec 017 FR60)
+    let (in_pack, beside): (Vec<_>, Vec<_>) =
+        (records.iter().cloned()).partition(|(file, _)| own_key(file).is_some());
+    let beside: Vec<_> = (beside.iter().map(|(file, says)| (file, signed(says)))).collect();
+    let same = |said: &str, says: &str| {
+        let inputs = inputs_of(says).filter(|_| numbered(said) == numbered(says));
+        said == says || inputs.is_some() && inputs_of(said) == inputs
+    };
+    let said = |file: &std::path::Path| crate::plan::obs::read_to_string(file).ok();
+    let stays = (beside.iter())
+        .all(|(file, says)| said(file).is_some_and(|said| same(&said, says)))
+        && lake_traces::is_copy_with(cached, own, &in_pack, same);
+    if !stays {
+        for (file, _) in &beside {
+            clear_away(file)?;
+        }
+        crate::plan::obs::mutate("write", own);
+        slean_pack::install::let_go(own);
+        slean_base::replace::replace_with(own, |part| {
+            lake_traces::copy_with(cached, part, &in_pack, left)
+        })?;
+        for (file, _) in &in_pack {
+            lake_traces::written_elsewhere(file);
+        }
+        for (file, says) in &beside {
+            slean_base::replace::replace_file(file, says.as_bytes())?;
+        }
+    }
+    // (while one of these is there, the `.slean` isn't the module: `slean_pack::held::own_by`)
+    let of_before = in_pack.iter().map(|(file, _)| file).chain(left);
+    for file in of_before.filter(|file| !beside.iter().any(|(now, _)| now == file)) {
+        clear_away(file)?;
+    }
+    Ok(())
 }
 
 /// spec 017 FR45: [`fetch_from_cache`] for a module whose cache entry holds its `.slean`
 /// ([`cache_native_artifacts_in`]): the outputs this input recorded (the saved trace's, else the
 /// cache's), whose parts' hashes name the cached `.slean`; the log replayed or the fetch trace
-/// written, as Lake restores; then the `.slean` and the other recorded files copied into the
-/// build directory (a native module is read where its library directory holds it, so restored in
-/// full) and the artifacts computed. `None` when the entry holds no `.slean` (stock Lake's `.olean`
+/// written, as Lake restores; the `.slean` and the other recorded files put into the build
+/// directory where they aren't there already (a native module is read where its library directory
+/// holds it, so restored in full; [`put_module`]), and the artifacts computed. `None` when the entry holds no `.slean` (stock Lake's `.olean`
 /// files, which Lake's own restore copies and native mode reads) or a recorded file is missing.
 fn restore_native_in(
     jm: &mut crate::build::job_m::JobM<'_>,
@@ -2962,17 +3024,16 @@ fn restore_native_in(
     };
     let Some(cached) = ModuleHash::of_outputs(&out)
         .map(|module| crate::build::native_slean::cached_file(&dir, &module))
-        .filter(|f| is_whole(f))
     else {
         return Ok(None);
     };
-    let olean = md::olean_file(m.clone());
-    // The module's own `.slean`, cached under its parts' hashes, none of which is its own.
-    let copies_pack = fp(crate::build::native_slean::output_file(&olean));
+    let Some(pack) = whole(&cached) else {
+        return Ok(None);
+    };
     let apart = code_apart(&cached);
-    let mut copies = vec![(cached, copies_pack.clone())];
     // (without its code where that's generated later: `leanir` writes files, which stay with a module that stays as it was)
     let mut parts = &Part::DATA[..];
+    let mut files = Vec::new();
     for (key, val) in slean_lean::data::data::json::entries(&out) {
         if key == "o" || key == "m" {
             continue;
@@ -2980,79 +3041,74 @@ fn restore_native_in(
         let Some(name) = slean_lean::data::data::json::as_text(&val) else {
             return Ok(None);
         };
-        let dest = match Part::split(name).map(|(_, part)| part) {
+        let part = match Part::split(name).map(|(_, part)| part) {
             // spec 017 FR63 (DEC-10): native builds record a zero-hash placeholder when no C was emitted.
             Some(Part::C) if name == "0000000000000000.c" => continue,
-            Some(part @ (Part::Ilean | Part::C | Part::Bitcode | Part::Ltar)) => md::file(m, part),
+            Some(part @ (Part::Ilean | Part::C | Part::Bitcode | Part::Ltar)) => part,
             // The IR and its signature are parts of the `.slean`, but for code generated later. (Until 1.11.0 an entry
             // had that `.slean` alone, and what imported the module found no code: one without is none.)
-            Some(part @ (Part::Ir | Part::IrSig)) if apart => md::file(m, part),
+            Some(part @ (Part::Ir | Part::IrSig)) if apart => part,
             Some(Part::Ir | Part::IrSig) => {
                 parts = &Part::LEVELS;
                 continue;
             }
             _ => return Ok(None),
         };
+        // (named by its content's hash)
+        let hash = name.split_once('.').map(|(hash, _)| hash.as_bytes());
+        let hash = hash.and_then(crate::build::trace::of_hex_opt);
         let src = dir.join(name);
-        if !crate::plan::obs::is_file(&src) {
-            return Ok(None);
+        match hash.filter(|_| crate::plan::obs::is_file(&src)) {
+            Some(hash) => files.push((part, src, fp(md::file(m, part)), hash)),
+            None => return Ok(None),
         }
-        copies.push((src, fp(dest)));
     }
-    let need_fetch_trace = !crate::build::common::replay_cached_in(jm, input_hash, saved);
-    if need_fetch_trace {
-        jm.log
-            .io(crate::build::module_misc::clear_output_artifacts(m.clone()))?;
-    }
+    let up_to_date = crate::build::common::replay_cached_in(jm, input_hash, saved);
+    let data = match saved.ctor().filter(|_| up_to_date) {
+        Some(saved) => saved.field(0).clone(),
+        None => crate::build::common::of_fetch(input_hash, out),
+    };
+    let trace = crate::build::common::metadata_text(data);
+    let mut records = vec![(fp(md::trace_file(m.clone())), trace)];
+    let olean = md::olean_file(m.clone());
+    let own = fp(crate::build::native_slean::output_file(&olean));
     let setup = md::setup_file(m.clone());
-    for f in crate::build::native_slean::left_of_before(&olean, &setup, parts) {
-        // spec 031 FR117: a part's hash its module's pack holds (spec 017 FR60) is cleared there.
-        if slean_pack::lake_traces::clear(&f) {
-            continue;
-        }
-        crate::plan::obs::mutate("remove", std::path::Path::new(&f));
-        let _ = std::fs::remove_file(f);
-    }
-    let restored: Vec<std::path::PathBuf> = copies.iter().map(|(_, dst)| dst.clone()).collect();
-    for (src, dst) in copies {
-        crate::plan::obs::mutate("write", &dst);
-        // spec 031 FR60: a cached artifact is named after its content's hash, which goes in the
-        // hash file beside the restored one, as Lake's `restoreArtifact` writes it: a hash file
-        // left by the workspace's earlier build made the jobs reading the artifact (its `.c`'s
-        // object, then the executable) take the earlier content for this one (Lean's
-        // tests/lake/tests/inputFile, run twice with one artifact cache: the executable kept the
-        // input file's earlier content).
-        let hash = src
-            .file_name()
-            .and_then(|n| n.to_str())
-            .and_then(|n| n.split_once('.'))
-            .filter(|(h, _)| h.len() == 16)
-            .and_then(|(h, _)| u64::from_str_radix(h, 16).ok());
-        let r = put_restored(&src, &dst, hash.filter(|_| dst != copies_pack));
-        if let Err(e) = r {
-            return Err(jm.log.error(&format!(
-                "failed to restore artifact {}: {e}",
-                src.display()
-            )));
+    let mut left = crate::build::native_slean::left_of_before(&olean, &setup, parts);
+    // (a setup file of slean's Lake says nothing of the module's files, and a `lean` may be about to read it)
+    let ours = |file: &std::path::Path| {
+        let says = crate::plan::obs::read(file).ok();
+        says.is_some_and(|says| slean_base::made::after_the_number(&says).is_some())
+    };
+    let setup = fp(setup);
+    left.retain(|file| *file != setup || !ours(file));
+    // (spec 031 FR118: an `.ilean` that the pack has is no file)
+    if slean_pack::ilean::is_in(&pack) {
+        for (_, _, file, hash) in files.extract_if(.., |(part, ..)| *part == Part::Ilean) {
+            let says = crate::util::string::lower_hex_u64(hash);
+            records.push((hash_beside(&file), says));
+            left.push(file);
         }
     }
-    // spec 031 FR118: a restored `.slean` holding the module's `.ilean` leaves no file of it.
-    for dst in &restored {
-        if Part::Ilean.is(dst) && slean_pack::ilean::held(dst) {
-            crate::plan::obs::mutate("remove", dst);
-            let _ = std::fs::remove_file(dst);
+    let restore = || -> std::io::Result<()> {
+        // As Lake's `clearOutputArtifacts`, but for what is replaced here.
+        let outputs = crate::build::module_misc::all_outputs(m)
+            .into_iter()
+            .map(fp);
+        let restored = |file: &std::path::PathBuf| files.iter().any(|(_, _, dst, _)| dst == file);
+        for file in outputs.filter(|file| !up_to_date && !left.contains(file) && !restored(file)) {
+            clear_away(&file)?;
         }
-    }
-    // spec 031 FR117: the module's trace after its `.slean`, so that it lands inside the restored
-    // pack's `LakeTraces` slot, over that of the build that saved the pack (of other inputs, it may
-    // be). One that says already that the module is up to date stays as it was, log and all.
-    let trace_file = md::trace_file(m.clone());
-    let up_to_date = saved.ctor().filter(|_| !need_fetch_trace);
-    jm.log
-        .io(match up_to_date.map(|saved| saved.field(0).clone()) {
-            Some(data) => crate::build::common::write_metadata_by(trace_file, data, true),
-            None => crate::build::common::write_fetch_trace_by(trace_file, input_hash, out, true),
-        })?;
+        for (_, src, dst, hash) in &files {
+            put_restored(src, dst, *hash)?;
+        }
+        put_module(&cached, &own, &records, &left)
+    };
+    crate::build::native_slean::built_into(m);
+    restore().map_err(|e| {
+        let what = cached.display();
+        jm.log
+            .error(&format!("failed to restore artifact {what}: {e}"))
+    })?;
     let is_module = presetup.ctor().expect("a ModulePreSetup").u8(0) != 0;
     let arts = compute_artifacts_in(jm, m, is_module)?;
     Ok(Some(FetchState::Complete(arts)))
@@ -5782,6 +5838,78 @@ mod tests {
         std::fs::remove_dir_all(&dir).unwrap();
     }
 
+    /// spec 031 FR139: a module out of the artifact cache stays the file that it is where it's there already, also with the trace of a
+    /// build of its own; another file goes, whatever trace it has, and with it what an earlier build left. Its records are there with it.
+    #[test]
+    fn a_restored_module_is_left_or_replaced_whole() {
+        use slean_base::file::FileId;
+        use slean_pack::format::{Profile, SectionKind};
+        use slean_pack::lake_traces::{get_now, put, slot_section};
+        use slean_pack::write::{Section, to_bytes};
+        let d = std::env::temp_dir().join(format!("slean-lake-put-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        let pack = |text: u8| {
+            let kind = SectionKind::Str;
+            let table = Section {
+                kind,
+                level: 0,
+                rows: 1,
+                bytes: vec![text; 100],
+            };
+            to_bytes(Profile::Module, "t", &[table, slot_section()]).0
+        };
+        let trace_of = |inputs: u64, log: &str| {
+            format!(
+                r#"{{"synthetic": false, "schemaVersion": "2025-09-10", "outputs": null, "log": [{log}], "inputs": [], "depHash": "{inputs:016x}"}}"#
+            )
+        };
+        let cached = d.join("cached.slean");
+        std::fs::create_dir_all(&d).unwrap();
+        std::fs::write(&cached, pack(1)).unwrap();
+        // The records in the module's pack, and beside it (a package with directories of its own).
+        for lib in ["ws/.lake/build/lib/lean", "ws/.lake/build/library"] {
+            let lib = d.join(lib);
+            std::fs::create_dir_all(&lib).unwrap();
+            let (own, trace) = (lib.join("M.slean"), lib.join("M.trace"));
+            let left = [trace.clone(), lib.join("M.olean"), lib.join("M.olean.hash")];
+            let says = |trace: &std::path::Path| match get_now(trace) {
+                Some(record) => String::from_utf8(record.data).unwrap(),
+                None => std::fs::read_to_string(trace).unwrap(),
+            };
+            let place = |text: &str| {
+                let records = [(trace.clone(), text.to_string())];
+                put_module(&cached, &own, &records, &left).unwrap();
+                assert_eq!(
+                    std::fs::read(&own).unwrap()[..200],
+                    std::fs::read(&cached).unwrap()[..200]
+                );
+                assert!(!left[1..].iter().any(|file| file.exists()));
+                FileId::at(&own, false).unwrap()
+            };
+            std::fs::write(&left[1], "of a build by stock Lake").unwrap();
+            let of_7 = trace_of(7, "");
+            let first = place(&of_7);
+            assert_eq!(crate::build::common::inputs_of(&says(&trace)), Some(7));
+            // The same once more, with another log: the file stays, and what the build that is there said.
+            let again = place(&trace_of(7, r#"{"message": "another", "level": "info"}"#));
+            assert_eq!(again, first);
+            assert!(!says(&trace).contains("another"));
+            // Of other inputs: the module with its new trace, in one step.
+            let of_8 = place(&trace_of(8, ""));
+            assert_ne!(of_8, first);
+            assert_eq!(crate::build::common::inputs_of(&says(&trace)), Some(8));
+            // Another module's file, with a trace that says the right thing.
+            let text = says(&trace);
+            std::fs::write(&own, pack(2)).unwrap();
+            if !put(&trace, text.as_bytes()) {
+                std::fs::write(&trace, &text).unwrap();
+            }
+            assert_eq!(says(&trace), text);
+            place(&trace_of(8, ""));
+        }
+        std::fs::remove_dir_all(&d).unwrap();
+    }
+
     /// spec 017 FR77: Lake believes the hash beside an artifact without looking at the file. While a restored one takes
     /// the place of the file before there's none, so that a build stopped then leaves none; after that it's the new
     /// file's. Red first: the earlier file's stayed until the new one was there.
@@ -5795,17 +5923,15 @@ mod tests {
         std::fs::write(&dst, "one").unwrap();
         std::fs::write(&hash_file, format!("{one:016x}")).unwrap();
         // (nothing to copy: it ends in between)
-        assert!(put_restored(&d.join("gone"), &dst, Some(1)).is_err());
+        assert!(put_restored(&d.join("gone"), &dst, 1).is_err());
         assert_eq!(std::fs::read_to_string(&dst).unwrap(), "one");
         assert_eq!(hash(), None);
         let two = crate::build::trace::of_bytes(b"two");
         let cached = d.join(format!("{two:016x}.o"));
         std::fs::write(&cached, "two").unwrap();
-        put_restored(&cached, &dst, Some(two)).unwrap();
+        put_restored(&cached, &dst, two).unwrap();
         assert_eq!(std::fs::read_to_string(&dst).unwrap(), "two");
         assert_eq!(hash(), Some(format!("{two:016x}")));
-        put_restored(&cached, &dst, None).unwrap();
-        assert_eq!(hash(), None);
         std::fs::remove_dir_all(&d).unwrap();
     }
 

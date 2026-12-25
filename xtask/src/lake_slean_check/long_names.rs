@@ -16,13 +16,7 @@ pub(super) fn wrong(
     sysroot: (&str, &str),
 ) -> Result<Vec<String>, String> {
     let _ = std::fs::remove_dir_all(scratch);
-    // (Before v4.36.0 stock Lake looks for the plain module's `.olean.private.hash` at its first build too.)
-    let longest = if slean_base::lean_release::MINOR < 36 {
-        236
-    } else {
-        237
-    };
-    let (plain, of_a_module) = ("A".repeat(longest), "B".repeat(229));
+    let (plain, of_a_module) = ("A".repeat(super::LONGEST_NAME), "B".repeat(229));
     let files = [
         ("lean-toolchain", crate::util::TOOLCHAIN_FILE.to_string()),
         (

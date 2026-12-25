@@ -1621,13 +1621,13 @@ impl Compiler<'_> {
                 }
             }
             Expr::Reset(n, x) => Ex::Reset(*n, self.slot(*x)?),
-            Expr::Reuse(x, i, u, ys) => Ex::Reuse {
+            Expr::Reuse(x, i, left, ys) => Ex::Reuse {
                 x: self.slot(*x)?,
                 ctor_tag: i.cidx,
                 ctor_is_ref: i.is_ref(),
                 objs: i.size,
                 scalar_sz: i.usize * 8 + i.ssize,
-                update_header: *u,
+                update_header: !left.tag,
                 args: self.args(ys)?,
             },
             Expr::Proj(i, x) => Ex::Proj(*i, self.slot(*x)?),

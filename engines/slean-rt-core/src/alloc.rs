@@ -1821,14 +1821,16 @@ const SWEEP_EVERY_MS: u32 = 500;
 /// build's modules their peaks' free pages (Mathlib cold, 16 threads: 19.1 GiB on average, 16.1 GiB
 /// with it and the single free pages of [`Purge::Old`]).
 pub fn collect_if_due() {
-    let heap = TLS.with(|t| t.heap.get());
-    if heap == empty_heap() {
-        return;
-    }
-    // SAFETY: I3: the calling thread's own live heap, which only it sweeps (I2).
-    if age(unsafe { (*heap).swept_at }, now_ms()) >= SWEEP_EVERY_MS {
+    if collect_is_due() {
         sweep_own(Purge::Old);
     }
+}
+
+/// Whether [`collect_if_due`] would sweep now.
+pub fn collect_is_due() -> bool {
+    let heap = TLS.with(|t| t.heap.get());
+    // SAFETY: I3: the calling thread's own live heap, which only it sweeps (I2).
+    heap != empty_heap() && age(unsafe { (*heap).swept_at }, now_ms()) >= SWEEP_EVERY_MS
 }
 
 /// spec 010 FR19: gives the free memory of the C library's heap back to the system: glibc's

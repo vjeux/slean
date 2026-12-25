@@ -208,10 +208,9 @@ mod imp {
                 watcher: IoWatcher::new(signal_event),
             });
             s.watcher.fd = s.rd;
-            s.watcher.events = super::super::ev::POLLIN;
             let w: *mut IoWatcher = &mut s.watcher;
             *slot = Some(s);
-            lp.io_update(w);
+            lp.io_start(w, super::super::ev::POLLIN);
             Ok(fds[1])
         }
     }

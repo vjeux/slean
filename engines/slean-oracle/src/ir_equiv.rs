@@ -157,7 +157,9 @@ impl Side {
         Some(match e {
             Expr::Ctor(c, xs) => Expr::Ctor(c.clone(), args(xs)?),
             Expr::Reset(n, x) => Expr::Reset(*n, self.value(*x)?),
-            Expr::Reuse(x, c, u, xs) => Expr::Reuse(self.value(*x)?, c.clone(), *u, args(xs)?),
+            Expr::Reuse(x, c, left, xs) => {
+                Expr::Reuse(self.value(*x)?, c.clone(), left.clone(), args(xs)?)
+            }
             Expr::Proj(i, x) => Expr::Proj(*i, self.value(*x)?),
             Expr::UProj(i, x) => Expr::UProj(*i, self.value(*x)?),
             Expr::SProj(n, o, x) => Expr::SProj(*n, *o, self.value(*x)?),

@@ -111,6 +111,7 @@ pub(crate) const TABLE: Table = &[
         Full(Lean, 12, Of(&[Compiler])),
     ),
     ("oracle ir-ownership", Full(Lean, 3, Of(&[Compiler]))),
+    ("oracle registers", Full(Lean, 3, Of(&[Compiler]))),
     (
         "oracle library --slean {lean}",
         Full(Lean, 1, Of(&[Elaborator, Compiler, Packs])),
@@ -281,6 +282,10 @@ pub(crate) const TABLE: Table = &[
     ),
     ("stale-code-check", Full(Lake, 6, Of(&[Packs]))),
     ("own-files-check", Full(Lake, 1, Of(&[Packs, LakeItself]))),
+    (
+        "new-toolchain-check --toolchain {toolchain}",
+        Full(Lake, 1, Of(&[Packs])),
+    ),
     (
         "stale-native-check --toolchain {toolchain}",
         Full(Lake, 2, OnMain),
@@ -1219,8 +1224,9 @@ enum Needs {
 }
 
 /// The checks that need none.
-const WITHOUT: [&str; 17] = [
+const WITHOUT: [&str; 18] = [
     "oracle ir-ownership",
+    "oracle registers",
     "spec-check",
     "unsafe-report",
     "byname-check",

@@ -23,7 +23,7 @@ thread_local! {
 
 /// An address on the calling thread's stack, near its end that is in use.
 #[inline(always)]
-fn here() -> usize {
+pub fn here() -> usize {
     let x = 0u8;
     std::hint::black_box(&raw const x).addr()
 }
