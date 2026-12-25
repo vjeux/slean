@@ -462,9 +462,9 @@ pub fn project(ws: &Obj) -> WorkspaceCatalog {
             path_str(field(pkg, 9)),
             str_of(field(pkg, 10)),
             str_of(field(pkg, 11)),
-            str_of(field(pkg, 21)),
             str_of(field(pkg, 22)),
             str_of(field(pkg, 23)),
+            str_of(field(pkg, 24)),
         ));
         let config = PackageConfig::cast_ref(field(pkg, 6));
         package_config(i, config, &mut out);
@@ -481,11 +481,13 @@ pub fn project(ws: &Obj) -> WorkspaceCatalog {
             dep_pkgs.join(",")
         ));
         out.push(format!(
-            "pkg {i} default-targets={} scripts={} default-scripts={} post-update-hooks={}",
+            "pkg {i} default-targets={} cache-services={} scripts={} default-scripts={} post-update-hooks={}",
             dump(field(pkg, 17)),
+            // (new in v4.37: every field after it is one further than in v4.36)
             dump(field(pkg, 18)),
             dump(field(pkg, 19)),
-            array(field(pkg, 20)).len()
+            dump(field(pkg, 20)),
+            array(field(pkg, 21)).len()
         ));
         let pkg_src = join_rel(
             &path_str(field(pkg, 4)),
