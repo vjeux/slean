@@ -97,6 +97,13 @@ fn panic_at<T>(m: &mut MetaM<'_>, decl: &str, line: usize, col: usize, msg: &str
     crate::meta::imports::panic_meta(m, &format!("{PRIVATE}.{decl}"), MODULE, line, col, msg)
 }
 
+/// `panic! msg` in `M` and `M2`, which have a state: they go on with the default term.
+fn default_expr_at(decl: &str, line: usize, col: usize, msg: &str) -> Expr {
+    let report = format!("PANIC at {PRIVATE}.{decl} {MODULE}:{line}:{col}: {msg}");
+    crate::core::rt::monad_env::report_panic(lean_obj::LString::new(&report));
+    crate::tactic::calls::default_expr()
+}
+
 /// `e.containsFVar fvarId`.
 fn contains_fvar(e: &Expr, fvar: &FVarId) -> bool {
     crate::data::vocab::expr2::contains_fvar(e, fvar)
@@ -799,24 +806,16 @@ fn fold_and_collect_core(
             if !::lean_types::lean::expr::lean_inst_beq_fvar_id_beq::<crate::data::derive_rt::Rt>(
                 fvar_id, old_ih,
             ) {
-                return panic_at(
-                    m,
-                    "foldAndCollect",
-                    398,
-                    6,
-                    "assertion violation: fvar == oldIH\n      ",
-                );
+                let what = "assertion violation: fvar == oldIH\n      ";
+                return Ok(default_expr_at("foldAndCollect", 398, 6, what));
             }
             Ok(Expr::fvar(new_ih.clone()))
         }
         // Cannot contain free variables, so the early exit above kicks in.
-        _ => panic_at(
-            m,
-            "foldAndCollect",
-            395,
-            6,
-            "unreachable code has been reached",
-        ),
+        _ => {
+            let what = "unreachable code has been reached";
+            Ok(default_expr_at("foldAndCollect", 395, 6, what))
+        }
     }
 }
 
@@ -1499,13 +1498,8 @@ fn build_induction_body_core(
                     lambda_telescope1(m, &alt, |m, old_ih2, alt| {
                         forall_bounded_telescope(m, exp_alt_type, Some(1), |m, new_ih2, goal2| {
                             let [new_ih2] = new_ih2 else {
-                                return panic_at(
-                                    m,
-                                    "buildInductionBody",
-                                    699,
-                                    40,
-                                    "unreachable code has been reached",
-                                );
+                                let what = "unreachable code has been reached";
+                                return Ok(default_expr_at("buildInductionBody", 699, 40, what));
                             };
                             let new_ih2_id = fvar_id_bang(new_ih2);
                             let mut to_erase2 = te.clone();

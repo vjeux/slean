@@ -2,7 +2,7 @@
 //! Corporation, Apache 2.0): the E-graph's invariant checks run under `grind.debug`
 //! (`checkEqc`, `checkParents`, `checkPtrEqImpliesStructEq`, `checkProofs`, `checkInvariants`).
 //!
-//! A failed `assert!` prints Lean's panic message and goes on, as the compiled code does.
+//! A failed `assert!` prints Lean's panic message and gives `GoalM`'s default, an error.
 //!
 //! Safe code over lean-types handles; entries from export!.
 
@@ -10,10 +10,10 @@ use crate::grind::goal_types::{
     get_congr_root, get_next, get_parents, get_root, get_root_q, has_same_type, is_congr_root,
     is_root, use_fun_cc,
 };
-use crate::grind::handles::{Res, meta, throw_error, trace_goal};
+use crate::grind::handles::{Res, meta, panic_goal, throw_error, trace_goal};
 use crate::m;
 use crate::sym::expr_match::safe::{app_of, spine};
-use lean_obj::{Nat, Obj};
+use lean_obj::Nat;
 use lean_types::lean::expr::{Expr, ExprView};
 use lean_types::lean::meta::tactic::grind::types::{ENode, ENodeApi};
 use lean_types::monad::GoalM;
@@ -26,16 +26,16 @@ names! {
     CLS_DEBUG_PROOFS = "grind.debug.proofs";
 }
 
-/// `assert! cond` in `decl` at `line:col` of `Inv.lean`: Lean's panic message when it fails.
-fn check(cond: bool, decl: &str, line: u32, col: u32, text: &str) {
+/// `assert! cond` in the private `decl` at `line:col` of `Inv.lean`, `text` as Lean's compiler has it.
+fn check(g: &mut GoalM<'_>, cond: bool, decl: &str, line: u32, col: u32, text: &str) -> Res<()> {
     if cond {
-        return;
+        return Ok(());
     }
-    let unit = lean_types::init::prelude::Inhabited::mk(Obj::boxed(0));
-    let msg = format!(
-        "PANIC at {decl} Lean.Meta.Tactic.Grind.Inv:{line}:{col}: assertion violation: {text}"
+    let module = "Lean.Meta.Tactic.Grind.Inv";
+    let report = format!(
+        "PANIC at _private.{module}.0.Lean.Meta.Grind.{decl} {module}:{line}:{col}: assertion violation: {text}"
     );
-    let _ = slean_init::core_data::init::prelude::panic(&unit, lean_obj::LString::new(&msg));
+    panic_goal(g, &report)
 }
 
 fn is_app(e: &Expr) -> bool {
@@ -66,41 +66,56 @@ fn app_args(e: &Expr) -> Vec<Expr> {
 /// has heterogeneous proofs, reaches it through the proof forest, and the class has `root.size`
 /// members.
 pub fn check_eqc(g: &mut GoalM<'_>, root: &ENode) -> Res<()> {
-    const D: &str = "Lean.Meta.Grind.checkEqc";
+    const D: &str = "checkEqc";
     let mut size: u64 = 0;
     let mut curr = root.self_().clone();
     loop {
         size += 1;
         let r = get_root(g, &curr)?;
         check(
+            g,
             r.ptr_eq(root.self_()),
             D,
             22,
             4,
-            "isSameExpr (← getRoot curr) root.self\n    ",
-        );
-        // Check congruence root
+            "isSameExpr ( __do_lift._@.Lean.Meta.Tactic.Grind.Inv.684779629._hygCtx._hyg.53.0 ) root.self\n    -- Check congruence root\n    ",
+        )?;
         if is_app(&curr) {
             if let Some(e) = crate::grind::core::congr_table_find(g, &curr) {
                 let same = has_same_type(meta(g), app_fn(&e).clone(), app_fn(&curr).clone())?;
                 if same {
                     let cr = get_congr_root(g, &curr)?;
                     check(
+                        g,
                         e.ptr_eq(&cr),
                         D,
                         27,
                         10,
-                        "isSameExpr e (← getCongrRoot curr)\n      ",
-                    );
+                        "isSameExpr e ( __do_lift._@.Lean.Meta.Tactic.Grind.Inv.684779629._hygCtx._hyg.172.0 )\n      ",
+                    )?;
                 }
             } else {
                 let c = is_congr_root(g, &curr)?;
-                check(c, D, 29, 8, "(← isCongrRoot curr)\n    ");
+                check(
+                    g,
+                    c,
+                    D,
+                    29,
+                    8,
+                    "( __do_lift._@.Lean.Meta.Tactic.Grind.Inv.684779629._hygCtx._hyg.219.0 )\n    -- If the equivalence class does not have HEq proofs, then the types must be definitionally equal.\n    ",
+                )?;
             }
         }
         if !root.heq_proofs() {
             let same = has_same_type(meta(g), curr.clone(), root.self_().clone())?;
-            check(same, D, 32, 6, "(← hasSameType curr root.self)\n    ");
+            check(
+                g,
+                same,
+                D,
+                32,
+                6,
+                "( __do_lift._@.Lean.Meta.Tactic.Grind.Inv.684779629._hygCtx._hyg.282.0 )\n    -- Starting at `curr`, following the `target?` field leads to `root`.\n    ",
+            )?;
         }
         let mut n = curr.clone();
         while let Some(t) = crate::grind::types_misc::get_target_q(g, &n)?
@@ -110,25 +125,26 @@ pub fn check_eqc(g: &mut GoalM<'_>, root: &ENode) -> Res<()> {
             n = t;
         }
         check(
+            g,
             n.ptr_eq(root.self_()),
             D,
             40,
             4,
-            "isSameExpr n root.self\n    ",
-        );
+            "isSameExpr n root.self\n    -- Go to next element\n    ",
+        )?;
         curr = get_next(g, &curr)?;
         if root.self_().ptr_eq(&curr) {
             break;
         }
     }
     check(
+        g,
         *root.size() == Nat::from_u64(size),
         D,
         46,
         2,
         "root.size == size\n\n",
-    );
-    Ok(())
+    )
 }
 
 /// `checkChild e child`: `child` is internalized with root `e`.
@@ -182,7 +198,7 @@ pub fn check_match_cond_parent(g: &mut GoalM<'_>, e: &Expr, parent: &Expr) -> Re
 /// non-dependent body, match-condition equation, or function) in `e`'s class; a non-root has no
 /// parents.
 pub fn check_parents(g: &mut GoalM<'_>, e: &Expr) -> Res<()> {
-    const D: &str = "Lean.Meta.Grind.checkParents";
+    const D: &str = "checkParents";
     if is_root(g, e)? {
         let parents: Vec<Expr> = get_parents(g, e)?.parents().iter().cloned().collect();
         for parent in parents {
@@ -194,7 +210,14 @@ pub fn check_parents(g: &mut GoalM<'_>, e: &Expr) -> Res<()> {
                     return throw_error(g, m!("e: ", e2, ", parent: ", p2));
                 }
                 let ok = check_match_cond_parent(g, e, &parent)?;
-                check(ok, D, 75, 8, "(← checkMatchCondParent e parent)\n      ");
+                check(
+                    g,
+                    ok,
+                    D,
+                    75,
+                    8,
+                    "( __do_lift._@.Lean.Meta.Tactic.Grind.Inv.3145645808._hygCtx._hyg.193.0 )\n      ",
+                )?;
             } else {
                 let mut found = false;
                 for arg in app_args(&parent) {
@@ -224,13 +247,27 @@ pub fn check_parents(g: &mut GoalM<'_>, e: &Expr) -> Res<()> {
                         return throw_error(g, m!("e: ", e2, ", parent: ", p2));
                     }
                     let ok = check_child(g, e, &f)?;
-                    check(ok, D, 93, 10, "(← checkChild e parent.getAppFn)\n    ");
+                    check(
+                        g,
+                        ok,
+                        D,
+                        93,
+                        10,
+                        "( __do_lift._@.Lean.Meta.Tactic.Grind.Inv.3145645808._hygCtx._hyg.488.0 )\n    ",
+                    )?;
                 }
             }
         }
     } else {
         let empty = get_parents(g, e)?.parents().is_nil();
-        check(empty, D, 96, 6, "(← getParents e).isEmpty\n\n");
+        check(
+            g,
+            empty,
+            D,
+            96,
+            6,
+            "( __do_lift._@.Lean.Meta.Tactic.Grind.Inv.3145645808._hygCtx._hyg.532.0 ).isEmpty\n\n",
+        )?;
     }
     Ok(())
 }
@@ -238,7 +275,7 @@ pub fn check_parents(g: &mut GoalM<'_>, e: &Expr) -> Res<()> {
 /// `checkPtrEqImpliesStructEq`: the internalized terms are pairwise distinct, by pointer and
 /// structurally.
 pub fn check_ptr_eq_implies_struct_eq(g: &mut GoalM<'_>) -> Res<()> {
-    const D: &str = "Lean.Meta.Grind.checkPtrEqImpliesStructEq";
+    const D: &str = "checkPtrEqImpliesStructEq";
     use slean_rt::containers::PersistentArrayExt;
     let exprs: Vec<Expr> = crate::grind::goal_types::get_exprs(g)?.foldl(Vec::new(), |mut v, e| {
         v.push(e.clone());
@@ -247,14 +284,17 @@ pub fn check_ptr_eq_implies_struct_eq(g: &mut GoalM<'_>) -> Res<()> {
     for i in 0..exprs.len() {
         for j in (i + 1)..exprs.len() {
             let (e1, e2) = (&exprs[i], &exprs[j]);
-            check(!e1.ptr_eq(e2), D, 105, 6, "!isSameExpr e₁ e₂\n      ");
+            let same = e1.ptr_eq(e2);
             check(
-                !slean_leanobj::expr_eq::expr_equal(e1, e2),
+                g,
+                !same,
                 D,
-                107,
+                105,
                 6,
-                "!Expr.equal e₁ e₂\n\n",
-            );
+                "!isSameExpr e₁ e₂\n      -- and the two expressions must not be structurally equal\n      ",
+            )?;
+            let equal = slean_leanobj::expr_eq::expr_equal(e1, e2);
+            check(g, !equal, D, 107, 6, "!Expr.equal e₁ e₂\n\n")?;
         }
     }
     Ok(())
@@ -290,9 +330,9 @@ pub fn check_proofs(g: &mut GoalM<'_>) -> Res<()> {
     Ok(())
 }
 
-/// `checkInvariants expensive`: with `grind.debug`, every term's parents, interpreted terms'
-/// numerals and every class (all pairs of terms distinct and the solvers' invariants when
-/// `expensive`); with `grind.debug.proofs` too, the class proofs.
+/// `checkInvariants expensive`: with `grind.debug`, every term's parents and every class (all pairs
+/// of terms distinct and the solvers' invariants when `expensive`); with `grind.debug.proofs` too,
+/// the class proofs.
 pub fn check_invariants(g: &mut GoalM<'_>, expensive: bool) -> Res<()> {
     use slean_rt::containers::PersistentArrayExt;
     if crate::grind::types_misc::is_debug_enabled(g.inner_mut())? {

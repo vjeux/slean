@@ -20,7 +20,7 @@ use crate::grind::arith::cutsat::proof::{
     set_inconsistent_safe as set_inconsistent,
     unsat_proof_to_expr_proof_safe as unsat_proof_to_expr_proof,
 };
-use crate::grind::handles::{Res, config, core, panic_m, throw_error, trace};
+use crate::grind::handles::{Res, config, core, report_panic, throw_error, trace};
 use crate::m;
 use lean_obj::{Int, LArray, LString, Nat, Value};
 use lean_types::init::data::int::linear::{Poly, PolyView};
@@ -801,9 +801,9 @@ pub fn resolve_rat_diseq(m: &mut SearchM<'_>, c1: LeCnstr, c: DiseqCnstr) -> Res
     let c2 = diseq_split(m, c)?;
     let b = resolve_real_lower_upper_conflict(goal(m), c1, c2)?;
     if !b {
-        panic_m::<()>(&format!(
+        report_panic(&format!(
             "PANIC at Lean.Meta.Grind.Arith.Cutsat.resolveRatDiseq {MODULE}:383:2: assertion violation: b\n\n"
-        ))?;
+        ));
     }
     Ok(())
 }
@@ -939,9 +939,12 @@ pub fn process_var(m: &mut SearchM<'_>, x: &Nat) -> Res<()> {
                 FindIntValResultView::Diseq { c } => {
                     resolve_cooper_diseq(m, c.clone(), c2, dvd.clone())
                 }
-                _ => panic_m(&format!(
-                    "PANIC at Lean.Meta.Grind.Arith.Cutsat.processVar {MODULE}:452:13: unreachable code has been reached"
-                )),
+                _ => {
+                    report_panic(&format!(
+                        "PANIC at Lean.Meta.Grind.Arith.Cutsat.processVar {MODULE}:452:13: unreachable code has been reached"
+                    ));
+                    Ok(())
+                }
             }
         }
     }
@@ -962,13 +965,20 @@ pub fn find_case(m: &mut SearchM<'_>, dec_vars: &FVarIdSet) -> Res<Case> {
             .inner_mut()
             .with_state(|s| Cases::cast_ref(s.cases()).clone());
         let n = PersistentArrayExt::size(&cases);
-        if n == 0 {
-            panic_m::<()>(&format!(
-                "PANIC at _private.Lean.Meta.Tactic.Grind.Arith.Cutsat.Search.0.Lean.Meta.Grind.Arith.Cutsat.findCase {MODULE}:461:4: assertion violation: numCases > 0\n    "
-            ))?;
-        }
-        let last = Nat::small(n.saturating_sub(1));
         let default = <Case as lean_types::derive::Inhabited>::default_value;
+        if n == 0 {
+            // The step's default is `.done` of nothing: the loop ends, and what stands after it is `unreachable!`.
+            for what in [
+                "461:4: assertion violation: numCases > 0\n    ",
+                "468:2: unreachable code has been reached",
+            ] {
+                report_panic(&format!(
+                    "PANIC at _private.{MODULE}.0.Lean.Meta.Grind.Arith.Cutsat.findCase {MODULE}:{what}"
+                ));
+            }
+            return Ok(default());
+        }
+        let last = Nat::small(n - 1);
         let case = crate::data::panic::persistent_elem(&cases, &last, default);
         m.inner_mut().state().update(|s| {
             let c = crate::data::data::persistent_array::pop(::lean_obj::Value::from_obj(

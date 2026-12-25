@@ -1178,7 +1178,15 @@ fn rewrite(m: &mut OmegaM<'_>, lhs: &Expr, rw: Expr) -> MetaResult<LcResult> {
     let (head, targs) = app_parts(&ty);
     let rhs = (is(&head, &N_EQ) && targs.len() == 3).then(|| targs[2].clone());
     let Some(rhs) = rhs else {
-        panic!("Invalid rewrite rule in 'asLinearCombo'");
+        let module = "Lean.Elab.Tactic.Omega.Frontend";
+        let report = format!(
+            "PANIC at _private.{module}.0.Lean.Elab.Tactic.Omega.asLinearComboImpl.rewrite {module}:254:14: Invalid rewrite rule in 'asLinearCombo'"
+        );
+        crate::core::rt::monad_env::report_panic(lean_obj::LString::new(&report));
+        // (`OmegaM` has a state: the three parts' defaults)
+        let one = Lc::mk(lean_obj::Int::from_i64(1), List::nil());
+        let proof = proof_fn_with(vec![], |_, _| Ok(calls::default_expr()));
+        return Ok((one, proof, vec![]));
     };
     let (lc, prf, facts) = as_linear_combo(m, &rhs)?;
     let prf2 = proof_fn_with(vec![prf, rw.into_obj()], |m, c| {

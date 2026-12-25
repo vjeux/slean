@@ -278,23 +278,16 @@ fn core<'a, 'b>(m: &'b mut CompilerM<'a>) -> &'b mut CoreM<'a> {
 
 use crate::core::rt::monad_env::throw_error;
 
-/// The exception `unreachable!` produces in `EmitM` (after its panic).
-fn unreachable_err<T>(decl: &str, line: u32, col: u32) -> Res<T> {
-    crate::compiler_ir::panic_at(
-        Obj::boxed(0),
-        decl,
-        "Lean.Compiler.LCNF.EmitC",
-        line,
-        col,
-        "unreachable code has been reached",
-    );
-    Err(
-        crate::lean_globals::lean::exception::INST_INHABITED_EXCEPTION
-            .get()
-            .default()
-            .clone(),
-    )
+/// `panic! what` in `EmitM Unit`: the report, and the function that it stands in is through. (`EmitM` has a state, so its default is
+/// `pure ()`.)
+fn panicked(decl: &str, line: u32, col: u32, what: &str) -> Res<()> {
+    let module = "Lean.Compiler.LCNF.EmitC";
+    let decl = format!("_private.{module}.0.Lean.Compiler.LCNF.{decl}");
+    crate::compiler_ir::panic_at(Obj::boxed(0), &decl, module, line, col, what);
+    Ok(())
 }
+
+const UNREACHABLE: &str = "unreachable code has been reached";
 
 impl Emit {
     fn emit(&mut self, s: &str) {
@@ -471,11 +464,7 @@ impl Emit {
     ) -> Res<()> {
         let env = env_of(m);
         let Some(ground) = get_simple_ground_expr_ref(&env, decl_name(decl)) else {
-            return unreachable_err(
-                "_private.Lean.Compiler.LCNF.EmitC.0.Lean.Compiler.LCNF.emitGroundDecl",
-                310,
-                64,
-            );
+            return panicked("emitGroundDecl", 310, 64, UNREACHABLE);
         };
         let mut g = Ground {
             aux_counter: 0,
@@ -622,14 +611,9 @@ impl Emit {
         args: &[(Name, u64)],
     ) -> Res<String> {
         if args.is_empty() {
-            crate::compiler_ir::panic_at(
-                Obj::boxed(0),
-                "_private.Lean.Compiler.LCNF.EmitC.0.Lean.Compiler.LCNF.emitGroundDecl.groundNameMkStrToCLit",
-                "Lean.Compiler.LCNF.EmitC",
-                383,
-                4,
-                "assertion violation: args.size > 0\n    ",
-            );
+            let what = "assertion violation: args.size > 0\n    ";
+            panicked("emitGroundDecl.groundNameMkStrToCLit", 383, 4, what)?;
+            return Ok(String::new());
         }
         if args.len() == 1 {
             let (r, hash) = &args[0];
@@ -645,12 +629,8 @@ impl Emit {
                 &hash,
             )
         } else {
-            let (r, hash) = args
-                .last()
-                .cloned()
-                .unwrap_or_else(|| (Name::anonymous(), 0));
-            let lit =
-                self.ground_name_mk_str_to_c_lit(m, g, &args[..args.len().saturating_sub(1)])?;
+            let (r, hash) = args[args.len() - 1].clone();
+            let lit = self.ground_name_mk_str_to_c_lit(m, g, &args[..args.len() - 1])?;
             let aux_name = self.mk_aux_decl(g, "lean_ctor_object", &lit);
             let hash = uint64_to_byte_array_le_rs(hash);
             self.compile_ctor(
@@ -706,14 +686,9 @@ impl Emit {
             parts.push(format!("(lean_object*)(size_t)({v}ULL)"));
         }
         if scalar_args.len() % 8 != 0 {
-            crate::compiler_ir::panic_at(
-                Obj::boxed(0),
-                "_private.Lean.Compiler.LCNF.EmitC.0.Lean.Compiler.LCNF.emitGroundDecl.compileCtor",
-                "Lean.Compiler.LCNF.EmitC",
-                416,
-                4,
-                "assertion violation: scalarArgs.size % 8 == 0\n    ",
-            );
+            let what = "assertion violation: scalarArgs.size % 8 == 0\n    ";
+            panicked("emitGroundDecl.compileCtor", 416, 4, what)?;
+            return Ok(String::new());
         }
         for c in scalar_args.chunks_exact(8) {
             parts.push(format!(
@@ -1078,11 +1053,7 @@ impl Emit {
                         .get()
                         .cloned()
                 else {
-                    return unreachable_err(
-                        "_private.Lean.Compiler.LCNF.EmitC.0.Lean.Compiler.LCNF.emitLetDecl.emitPap",
-                        666,
-                        44,
-                    );
+                    return panicked("emitLetDecl.emitPap", 666, 44, UNREACHABLE);
                 };
                 let arity = sig.view().params.len();
                 self.emit_lhs(decl);
@@ -1103,14 +1074,8 @@ impl Emit {
             }
             LetValueView::Fvar { fvar_id, args } => {
                 if args.is_empty() {
-                    crate::compiler_ir::panic_at(
-                        Obj::boxed(0),
-                        "_private.Lean.Compiler.LCNF.EmitC.0.Lean.Compiler.LCNF.emitLetDecl.emitAp",
-                        "Lean.Compiler.LCNF.EmitC",
-                        675,
-                        4,
-                        "assertion violation: !args.isEmpty\n    ",
-                    );
+                    let what = "assertion violation: !args.isEmpty\n    ";
+                    return panicked("emitLetDecl.emitAp", 675, 4, what);
                 }
                 let args: Vec<Arg> = args.iter().cloned().collect();
                 if args.len() > closure_max_args() {
@@ -1210,11 +1175,7 @@ impl Emit {
             .get()
             .cloned()
         else {
-            return unreachable_err(
-                "_private.Lean.Compiler.LCNF.EmitC.0.Lean.Compiler.LCNF.emitLetDecl.emitFap",
-                639,
-                44,
-            );
+            return panicked("emitLetDecl.emitFap", 639, 44, UNREACHABLE);
         };
         let ps = sig.view().params;
         self.emit_lhs(decl);
@@ -1301,22 +1262,12 @@ impl Emit {
     /// `emitTailCall`.
     fn emit_tail_call(&mut self, m: &mut CompilerM<'_>, decl: &LetDecl) -> Res<()> {
         let LetValueView::Fap { args, .. } = decl.value().view() else {
-            return unreachable_err(
-                "_private.Lean.Compiler.LCNF.EmitC.0.Lean.Compiler.LCNF.emitTailCall",
-                726,
-                34,
-            );
+            return panicked("emitTailCall", 726, 34, UNREACHABLE);
         };
         let ps = self.curr_params.clone();
         if ps.len() != args.len() {
-            crate::compiler_ir::panic_at(
-                Obj::boxed(0),
-                "_private.Lean.Compiler.LCNF.EmitC.0.Lean.Compiler.LCNF.emitTailCall",
-                "Lean.Compiler.LCNF.EmitC",
-                728,
-                2,
-                "assertion violation: ps.size == args.size\n  ",
-            );
+            let what = "assertion violation: ps.size == args.size\n  ";
+            return panicked("emitTailCall", 728, 2, what);
         }
         let (ps, args): (Vec<Param>, Vec<Arg>) = ps
             .iter()
@@ -1417,14 +1368,10 @@ impl Emit {
                 } => {
                     if !persistent {
                         if *n != Nat::small(1) {
-                            crate::compiler_ir::panic_at(
-                                Obj::boxed(0),
-                                "_private.Lean.Compiler.LCNF.EmitC.0.Lean.Compiler.LCNF.emitBasicBlock.emitDec",
-                                "Lean.Compiler.LCNF.EmitC",
-                                826,
-                                4,
-                                "assertion violation: n == 1\n    ",
-                            );
+                            let what = "assertion violation: n == 1\n    ";
+                            panicked("emitBasicBlock.emitDec", 826, 4, what)?;
+                            code = k;
+                            continue;
                         }
                         let x = self.fvar(m, fvar_id)?;
                         let s = match objs_q.get() {
@@ -1576,11 +1523,7 @@ impl Emit {
     /// `emitBasicBlock.emitJmp`.
     fn emit_jmp(&mut self, m: &mut CompilerM<'_>, fvar_id: &FVarId, args: &LArray<Arg>) -> Res<()> {
         let Some(jp) = find_fun_decl(m, Purity::Impure, fvar_id) else {
-            return unreachable_err(
-                "_private.Lean.Compiler.LCNF.EmitC.0.Lean.Compiler.LCNF.emitBasicBlock.emitJmp",
-                895,
-                60,
-            );
+            return panicked("emitBasicBlock.emitJmp", 895, 60, UNREACHABLE);
         };
         let ps = jp.view().params;
         if args.len() != ps.len() {

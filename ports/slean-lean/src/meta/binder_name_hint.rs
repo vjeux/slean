@@ -19,13 +19,11 @@ pub fn has_binder_name_hint(e: &Expr) -> bool {
 
 /// `assert! c` in a pure helper: Lean's panic message (the value stays as it was).
 fn assert_fail(decl: &str, line: usize, col: usize, cond: &str) {
-    let text = format!(
-        "PANIC at {decl} Lean.Meta.BinderNameHint:{line}:{col}: assertion violation: {cond}\n  "
+    let module = "Lean.Meta.BinderNameHint";
+    let report = format!(
+        "PANIC at _private.{module}.0.Lean.{decl} {module}:{line}:{col}: assertion violation: {cond}"
     );
-    let _: Nat = lean_types::externs::init::prelude::panic_core(
-        &lean_types::init::prelude::Inhabited::mk(Nat::small(0)),
-        lean_obj::LString::new(&text),
-    );
+    crate::core::rt::monad_env::report_panic(lean_obj::LString::new(&report));
 }
 
 struct Resolver {
@@ -42,12 +40,9 @@ impl Resolver {
             let i = self.xs.len() - bidx - 1;
             self.xs[i] = name;
         } else {
-            assert_fail(
-                "_private.Lean.Meta.BinderNameHint.0.Lean.rememberName",
-                30,
-                4,
-                "xs.size > bidx",
-            );
+            assert_fail("rememberName", 30, 4, "xs.size > bidx\n    ");
+            // (the array's default)
+            self.xs.clear();
         }
     }
 
@@ -56,12 +51,7 @@ impl Resolver {
         match self.xs.pop() {
             Some(n) => n,
             None => {
-                assert_fail(
-                    "_private.Lean.Meta.BinderNameHint.0.Lean.exitScope",
-                    26,
-                    4,
-                    "xs.size > 0",
-                );
+                assert_fail("exitScope", 26, 4, "xs.size > 0\n    ");
                 Name::anonymous()
             }
         }
@@ -92,22 +82,15 @@ impl Resolver {
                         self.remember_name(bidx, binder_name.clone());
                     }
                     _ => {
-                        if self.xs.len() > bidx {
-                            let n = self.xs[self.xs.len() - bidx - 1].clone();
-                            let n2 = crate::env::core_m_ops::mk_fresh_user_name(m, n)?;
-                            self.remember_name(bidx, n2);
-                        } else {
-                            assert_fail(
-                                "Lean.Expr.resolveBinderNameHint.go",
-                                72,
-                                10,
-                                "xs.size > bidx",
-                            );
-                            // `xs[…]!` out of bounds is `default`.
-                            let n2 =
-                                crate::env::core_m_ops::mk_fresh_user_name(m, Name::anonymous())?;
-                            self.remember_name(bidx, n2);
+                        if self.xs.len() <= bidx {
+                            let what = "xs.size > bidx\n          ";
+                            assert_fail("Expr.resolveBinderNameHint.go", 72, 10, what);
+                            // (the monad has a state: the answer is the default term)
+                            return Ok(crate::data::vocab::expr_consts::inst_inhabited_expr());
                         }
+                        let n = self.xs[self.xs.len() - bidx - 1].clone();
+                        let n2 = crate::env::core_m_ops::mk_fresh_user_name(m, n)?;
+                        self.remember_name(bidx, n2);
                     }
                 }
             }
