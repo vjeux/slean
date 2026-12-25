@@ -7,7 +7,7 @@ mod plan;
 mod search;
 
 use crate::checks::{file_name, found_in, needs_a_build, needs_a_release};
-use plan::{BUILDS, Given, Has, Job, State, Tell};
+use plan::{BUILDS, Given, Has, Job, State};
 pub(crate) use plan::{Row, Said};
 pub(crate) use search::Ended;
 use slean_oracle::slean::truncate;
@@ -24,7 +24,8 @@ pub const USAGE: &str = "  cycle work --store DIR --clone URL [--by COMMAND] [--
       for itself, and says what came of it. A job is some of the checks that `main`'s newest commit lacks, by `full-check`; or one check on an older commit, to
       find since when it's wrong; or, when nothing is lacking, those that go by random numbers again, with new ones. The store is the
       directory DIR, here or where COMMAND, with a program and its arguments behind it, runs that; `main` is that of the clone at URL, one for all machines.
-      What it has to say goes to `--tell`, a program that gets the commits it's about as its arguments and the text on its input. A
+      What it has to say goes to `--tell`, a program that gets the commits it's about as its arguments and the text on its input: each wrong
+      answer at once, whatever has landed since, and later the commit that made it so. What that program fails to send is tried again. A
       file `stop` in the store ends every machine after its job, `stop.NAME` one.
   cycle now --store DIR [--by COMMAND]
       What the cycle knows: `main`'s newest commit and what it lacks, who does what, what's looked for, and what was found.
@@ -457,20 +458,25 @@ impl Worker<'_> {
         Ok((there, found))
     }
 
-    /// Sends what nobody has sent. (It's taken out of the state first: a line that's sent twice is worse than one that's lost with its machine.)
+    /// Sends what nobody has sent. A line is the store's until it's gone out: a machine that's lost with it, or whose program fails, leaves it to
+    /// the next one. (That one may send it twice, so the program should give what it sends a name that goes by the text.)
     fn send(&self) -> Result<(), String> {
-        for Tell { about, text } in self.store.change(|s| Ok(std::mem::take(&mut s.to_tell)))? {
-            self.say(&text);
-            let Some(program) = &self.tell else {
-                continue;
-            };
-            let mut words = program.split(' ');
-            let mut c = Command::new(words.next().unwrap_or_default());
-            c.args(words).args(&about).current_dir(&self.root);
-            let sent = c.stdin(as_input(text.as_bytes())?).status();
-            if !sent.is_ok_and(|s| s.success()) {
-                self.say("nobody was told of that");
+        while let Some(tell) = self.store.change(|s| Ok(s.to_send(clock())))? {
+            self.say(&tell.text);
+            if let Some(program) = &self.tell {
+                let mut words = program.split(' ');
+                let mut c = Command::new(words.next().unwrap_or_default());
+                c.args(words).args(&tell.about).current_dir(&self.root);
+                let sent = c.stdin(as_input(tell.text.as_bytes())?).status();
+                if !sent.is_ok_and(|s| s.success()) {
+                    self.say("nobody was told of that: it's tried again in a while");
+                    continue;
+                }
             }
+            self.store.change(|s| {
+                s.sent(&tell);
+                Ok(())
+            })?;
         }
         Ok(())
     }
@@ -804,9 +810,14 @@ mod tests {
             panic!("no end: {}", state.shown(clock()));
         }
 
-        /// What was to be told of, the commits first. (There's no program to tell it to, and so it's in the state no more.)
+        /// What was to be told of. (There's no program to tell it to, and so it's in the state no more.)
         fn told(&self, name: &str) -> BTreeSet<String> {
             self.at(name).store.read().unwrap().told
+        }
+
+        /// That `row` is wrong since `commit`, and on `on`, where it was asked first.
+        fn wrong(row: &str, commit: &str, on: &str) -> [String; 2] {
+            [format!("{row} {commit}"), format!("{row} is wrong on {on}")]
         }
     }
 
@@ -839,8 +850,12 @@ mod tests {
         }
         m.work(&all);
         let told = m.told("m1");
-        let expected = [format!("lints {lint}"), format!("{DEPTHS} {depth}")];
-        assert_eq!(told, BTreeSet::from(expected));
+        let last = m.repo.at("main");
+        let expected = [
+            Machines::wrong("lints", &lint, &last),
+            Machines::wrong(DEPTHS, &depth, &last),
+        ];
+        assert_eq!(told, BTreeSet::from_iter(expected.concat()));
         let state = m.at("m2").store.read().unwrap();
         let of = |row: &str| state.searches.iter().find(|s| s.row == row).unwrap();
         assert_eq!(
@@ -881,13 +896,13 @@ mod tests {
         m.work(&["m1", "m2"]);
         let ran = std::mem::take(&mut *m.files.ran.lock().unwrap());
         assert!(!ran.iter().any(|(row, _)| row == DEPTHS), "{ran:?}");
-        assert_eq!(m.told("m1").len(), 1);
+        assert_eq!(m.told("m1").len(), 2);
         crate::commits::tests::git(&m.repo.dir(), &["revert", "--no-edit", "HEAD"]);
         crate::commits::tests::git(&m.repo.dir(), &["push", "-q", "origin", "HEAD:main"]);
         m.work(&["m1", "m2"]);
         let state = m.at("m1").store.read().unwrap();
         assert!(state.searches.is_empty(), "{:?}", state.searches);
-        assert_eq!(m.told("m1").len(), 1);
+        assert_eq!(m.told("m1").len(), 2);
     }
 
     /// spec 004 FR89: a commit that `main` loses is forgotten, and told once, whether another one comes in its place or none; what's known of those
@@ -909,10 +924,9 @@ mod tests {
         assert_ne!(old, new);
         m.work(&all);
         let state = || m.at("m1").store.read().unwrap();
-        let of = |c: &String| format!("lints {c}");
-        let lost = |c: &String| format!("{c} is lost");
-        let told = BTreeSet::from([of(&old), lost(&old), of(&new)]);
-        assert_eq!(m.told("m1"), told);
+        let of = |c: &String| Machines::wrong("lints", c, c);
+        let told = [&of(&old)[..], &of(&new), &[format!("{old} is lost")]].concat();
+        assert_eq!(m.told("m1"), BTreeSet::from_iter(told));
         assert_eq!(state().main.last(), Some(&new));
         assert!(!state().main.contains(&old) && !state().said.contains_key(&old));
         assert!(state().said.contains_key(&before));
@@ -976,6 +990,28 @@ mod tests {
         let mut left: Vec<_> = left.map(|e| e.unwrap().file_name()).collect();
         left.sort();
         assert_eq!(left, ["state.json", "state.lock"]);
+    }
+
+    /// spec 004 FR89: what went wrong goes to the program, and is there still where that failed.
+    #[test]
+    #[cfg(unix)]
+    fn what_no_program_sent_is_there_still() {
+        let m = Machines::new("cycle-unsent");
+        m.lands("bad-lint");
+        let out = m.dir.join("sent");
+        let mut worker = m.at("m1");
+        worker.tell = Some("false".into());
+        assert_eq!(worker.one_job(), Ok(Asked::Worked));
+        let there = || m.at("m1").store.read().unwrap().to_tell;
+        let text = there().first().expect("a line").text.clone();
+        assert!(text.contains("`lints` is wrong on"), "{text}");
+        // (ten minutes later)
+        let later = |s: &mut State| Ok(s.to_tell.iter_mut().for_each(|t| t.free()));
+        worker.store.change(later).unwrap();
+        worker.tell = Some(format!("tee {}", out.display()));
+        worker.send().unwrap();
+        assert_eq!(std::fs::read_to_string(out).unwrap(), text);
+        assert_eq!(there(), []);
     }
 
     /// `stop` ends each machine, `stop.NAME` one.
