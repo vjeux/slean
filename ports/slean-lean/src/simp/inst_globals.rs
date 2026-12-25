@@ -60,8 +60,8 @@ pub mod lams {
 
     type R = Result<Obj, lean_types::lean::exception::Exception>;
 
-    /// `instToFormatSimpTheorem._lam_0`: `format s.origin.key ++ f!":{s.priority}" ++ perm`, the
-    /// last `":perm"` for a permutation theorem.
+    /// `instToFormatSimpTheorem._lam_0`: `name ++ prio ++ perm` with `prio := format ":" ++ format s.priority`, the last `":perm"` for a
+    /// permutation theorem.
     #[lean_obj::lean_export("Lean.Meta.instToFormatSimpTheorem._lam_0")]
     pub fn to_format_simp_theorem(s: Obj) -> Obj {
         use lean_types::lean::meta::tactic::simp::simp_theorems::{
@@ -70,15 +70,8 @@ pub mod lams {
         let s = SimpTheorem::from_obj(s);
         let perm = Format::text(LString::new(if s.perm() { ":perm" } else { "" }));
         let name = name_format(&crate::simp::simp_theorems::origin_key(s.origin()));
-        let prio = Format::append(
-            Format::append(
-                Format::text(LString::new(":")),
-                Format::text(slean_init::core_data::init::data::repr::nat_repr_fast(
-                    s.priority().clone(),
-                )),
-            ),
-            Format::text(LString::new("")),
-        );
+        let digits = slean_init::core_data::init::data::repr::nat_repr_fast(s.priority().clone());
+        let prio = Format::append(Format::text(LString::new(":")), Format::text(digits));
         Format::append(Format::append(name, prio), perm).into_obj()
     }
 

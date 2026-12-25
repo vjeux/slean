@@ -349,13 +349,19 @@ pub fn inst_repr_wall_time_1_lam_0(s: Obj, prec: &Obj) -> Obj {
     of_nanoseconds_repr("WallTime.ofNanoseconds ", &s, prec).into_obj()
 }
 
+/// `Repr.addAppParen (name ++ s ++ "\")")`: three texts in Lean, and a proof can count them.
+fn quoted_repr(name: &str, s: LString, prec: &Obj) -> Obj {
+    let start = Format::append(Format::text(LString::new(name)), Format::text(s));
+    let whole = Format::append(start, Format::text(LString::new("\")")));
+    add_app_paren(whole, prec).into_obj()
+}
+
 /// `instance : Repr PlainDate`'s `reprPrec data := Repr.addAppParen ("date(\"" ++
 /// toLeanDateString data ++ "\")")` (Format.lean).
 #[lean_obj::lean_export("Std.Time.PlainDate.instRepr._lam_0", boxed)]
 pub fn plain_date_inst_repr_lam_0(data: Obj, prec: &Obj) -> Obj {
     let s = super::format::to_lean_date_string(PlainDate::from_obj(data));
-    let text = Format::text(LString::new(&format!("date(\"{}\")", s.as_str())));
-    add_app_paren(text, prec).into_obj()
+    quoted_repr("date(\"", s, prec)
 }
 
 /// The `Repr` of the units over an `Int` (Std/Time/Date/Unit, Std/Time/Time/Unit): the lambda of each
@@ -506,8 +512,7 @@ bounded_compares! {
 pub fn plain_time_inst_repr_lam_0(data: Obj, prec: &Obj) -> Obj {
     use lean_types::lean_std::time::time::plain_time::PlainTime;
     let s = super::format::to_lean_time24_hour(PlainTime::from_obj(data));
-    let text = Format::text(LString::new(&format!("time(\"{}\")", s.as_str())));
-    add_app_paren(text, prec).into_obj()
+    quoted_repr("time(\"", s, prec)
 }
 
 /// `instance : Repr PlainDateTime`'s `reprPrec data := Repr.addAppParen ("datetime(\"" ++
@@ -516,8 +521,7 @@ pub fn plain_time_inst_repr_lam_0(data: Obj, prec: &Obj) -> Obj {
 pub fn plain_date_time_inst_repr_lam_0(data: Obj, prec: &Obj) -> Obj {
     use lean_types::lean_std::time::date_time::plain_date_time::PlainDateTime;
     let s = super::format::to_lean_date_time_string(PlainDateTime::from_obj(data));
-    let text = Format::text(LString::new(&format!("datetime(\"{}\")", s.as_str())));
-    add_app_paren(text, prec).into_obj()
+    quoted_repr("datetime(\"", s, prec)
 }
 
 /// `instance : Repr DateTime`'s `reprPrec data := Repr.addAppParen ("zoned(\"" ++
@@ -526,8 +530,7 @@ pub fn plain_date_time_inst_repr_lam_0(data: Obj, prec: &Obj) -> Obj {
 pub fn date_time_inst_repr_lam_0(data: Obj, prec: &Obj) -> Obj {
     use lean_types::lean_std::time::date_time::DateTime;
     let s = super::format::to_lean_date_time_with_zone_string(DateTime::from_obj(data));
-    let text = Format::text(LString::new(&format!("zoned(\"{}\")", s.as_str())));
-    add_app_paren(text, prec).into_obj()
+    quoted_repr("zoned(\"", s, prec)
 }
 
 /// `instance : Inhabited DateTime`'s date thunk (`Thunk.mk Inhabited.default`, DateTime.lean;
