@@ -993,19 +993,38 @@ impl<T: Value> LTask<T> {
         self.value(true).expect("a task waited for has its value")
     }
 
+    /// [`LTask::get`], by a thread that reports what a `lean` has to say: none when that one's end comes before (spec 010 FR101).
+    pub fn get_to_report(&self, reporting: &slean_rt::reporting::Reporting) -> Option<&T> {
+        // SAFETY: a task object, which lives as long as `self`.
+        let has_one = unsafe { reporting.has_more(self.task()) };
+        has_one.then(|| self.get())
+    }
+
+    /// The same once the end comes, of a task that stands before something that was there by then: none when nobody works on it.
+    pub fn get_before_the_end(&self, reporting: &slean_rt::reporting::Reporting) -> Option<&T> {
+        // SAFETY: as above.
+        let has_one = unsafe { reporting.has_this_yet(self.task()) };
+        has_one.then(|| self.get())
+    }
+
     /// The task's value if it has finished (`IO.hasFinished`), without waiting for it.
     pub fn try_get(&self) -> Option<&T> {
         self.value(false)
     }
 
-    /// The task's value, waited for (`wait`) or only if it is there.
-    fn value(&self, wait: bool) -> Option<&T> {
-        let p = self.obj.as_raw();
+    /// The task object: whoever made this said that it's one.
+    fn task(&self) -> *mut slean_rt::lean::lean_object {
         assert!(
             !self.obj.is_scalar() && self.obj.tag() == Some(slean_rt::lean::LeanTask as u8),
             "not a task: {:?}",
             self.obj
         );
+        self.obj.as_raw()
+    }
+
+    /// The task's value, waited for (`wait`) or only if it is there.
+    fn value(&self, wait: bool) -> Option<&T> {
+        let p = self.task();
         // SAFETY: a task object (checked); `task_value` returns once its value is set, and
         // `lean_io_get_task_state_core` reads its state (2: finished, its value set); a finished task's
         // `m_value` slot is never written again while the task lives, which `&self` ensures.

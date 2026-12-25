@@ -36,18 +36,24 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     /// [`Vk::whnf_core`], or (`cheap`) [`Vk::whnf_core_cheap`].
     #[inline(always)]
     fn whnf_core_in(&mut self, v: V, cheap: bool) -> R<V> {
-        let v = self.bare(v);
-        if !self.may_reduce_at_head(v) {
-            return Ok(v);
-        }
-        if self.may_be_kept(v) {
-            let k = self.key(v)?;
-            let m = self.memo(k).whnf_core;
-            if !m.is_none() {
-                return Ok(m);
+        self.one_more()?;
+        // (metadata around a term is a step to go inside of)
+        if self.tag(v) != Tag::MData {
+            if !self.may_reduce_at_head(v) {
+                return Ok(v);
+            }
+            if self.may_be_kept(v) {
+                let k = self.key(v)?;
+                let m = self.memo(k).whnf_core;
+                if !m.is_none() {
+                    return Ok(m);
+                }
             }
         }
-        self.whnf_core_steps(v, cheap)
+        let before = self.deep;
+        let r = self.whnf_core_steps(v, cheap);
+        self.deep = before;
+        r
     }
 
     /// Whether `v`'s head may reduce without delta: an application, a projection, a `let`, or a
@@ -81,6 +87,8 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     /// head was a lambda, a `let` or a projection, or became something else, and nothing more (spec 014
     /// FR85): kept for another term, or not kept for one of these, a form would answer where Lean's kernel
     /// reduces again, or the other way round, and what it finds then may be something else.
+    ///
+    /// Each step is a call of `whnf_core` in Lean, inside the one before ([`Vk::nested`]): the caller has the count put back.
     #[inline(never)]
     #[allow(clippy::indexing_slicing)] // a local's index is one this checker opened
     fn whnf_core_steps(&mut self, mut v: V, cheap: bool) -> R<V> {
@@ -88,7 +96,12 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         // The terms on the way whose form Lean keeps, by their keys: the form is the last one's.
         let mut on_the_way: smallvec::SmallVec<[V; 8]> = smallvec::SmallVec::new();
         let form = loop {
-            v = self.bare(v);
+            self.one_more()?;
+            self.deep += 1;
+            if self.tag(v) == Tag::MData {
+                v = V::of_field(self.node(v).c);
+                continue;
+            }
             if !self.may_reduce_at_head(v) {
                 break v;
             }
@@ -106,6 +119,10 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             self.tick()?;
             let (h, n) = self.head(v);
             let hn = self.node(h);
+            if n > 0 {
+                // (Lean asks for the head's form, whatever the head is)
+                self.one_more()?;
+            }
             v = match hn.tag {
                 Tag::Lam => {
                     let args = self.args(v);
@@ -174,24 +191,31 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     }
 
     /// The lambda `f` applied to `args`: as many of its binders filled as there are arguments, and its body on
-    /// the rest of them.
+    /// the rest of them. As in Lean, one step fills the binders of a lambda that is written right under another's, and it is where the body
+    /// is a variable of the environment that stands for one. (A lambda that this step puts in a variable's place is for the next.)
     #[allow(clippy::indexing_slicing)] // `i` counts the arguments taken
-    fn beta(&mut self, f: V, args: &[V]) -> R<V> {
-        let n = self.node(f);
-        let (sub, env) = (Sub(n.c), EnvId::of_field(n.b));
-        let mut body = ExprId(n.a);
-        let mut i = 0;
-        while i < args.len()
-            && let Shape::Lam(_, b) = self.ex(body).shape()
-        {
-            i += 1;
-            body = b;
+    fn beta(&mut self, mut f: V, mut args: &[V]) -> R<V> {
+        loop {
+            let n = self.node(f);
+            let (sub, env) = (Sub(n.c), EnvId::of_field(n.b));
+            let mut body = ExprId(n.a);
+            let mut i = 0;
+            while i < args.len()
+                && let Shape::Lam(_, b) = self.ex(body).shape()
+            {
+                i += 1;
+                body = b;
+            }
+            let env = self.push_all(env, &args[..i])?;
+            // Beta reduction is where a runaway evaluation spends itself.
+            self.count_step()?;
+            let written = matches!(self.ex(body).shape(), Shape::BVar(x) if x as usize >= i);
+            f = self.eval(body, env, sub)?;
+            args = &args[i..];
+            if args.is_empty() || !written || self.tag(f) != Tag::Lam {
+                return Ok(self.mk_apps(f, args));
+            }
         }
-        let env = self.push_all(env, &args[..i])?;
-        // Beta reduction is where a runaway evaluation spends itself.
-        self.count_step()?;
-        let r = self.eval(body, env, sub)?;
-        Ok(self.mk_apps(r, &args[i..]))
     }
 
     /// The field of a structure value in weak head normal form (Lean's

@@ -93,6 +93,14 @@ fn join(p: &str, sub: &str) -> String {
     format!("{p}{}{sub}", std::path::MAIN_SEPARATOR)
 }
 
+/// spec 003 FR10: what `--print-cflags` prints of `cflags`. A stock Lean that's built with a sanitizer has its flag there, and Lean's own
+/// tests ask for it (4.37.0's `tests/misc/thread_stack_size_env.sh`), so slean's build with AddressSanitizer (`sanitizer`) says that it's
+/// one, too. No C code is compiled with the flag: only the program that rustc links has the sanitizer.
+fn printed(cflags: &[String], sanitizer: bool) -> String {
+    let says = if sanitizer { " -fsanitize=address" } else { "" };
+    format!("{}{says}\n", cflags.join(" "))
+}
+
 /// What `main` does: print `stdout` and exit with `code`, or run the C compiler `cc` with `args`
 /// and the extra environment `env`, first printing the command to stderr when `verbose`.
 #[derive(Debug, PartialEq)]
@@ -274,7 +282,7 @@ Interesting options:
         match arg.as_str() {
             "--print-cflags" => {
                 return Plan::Print {
-                    stdout: format!("{}\n", cflags.join(" ")),
+                    stdout: printed(&cflags, cfg!(feature = "asan")),
                     code: 0,
                 };
             }
@@ -662,6 +670,15 @@ mod tests {
                 code: 0
             }
         );
+    }
+
+    /// spec 003 FR10: a build with AddressSanitizer says so in the C flags that it prints, no other does.
+    #[test]
+    fn a_build_with_a_sanitizer_says_so() {
+        let flags = s(&["-I", "/t/include", "-fPIC"]);
+        assert_eq!(printed(&flags, false), "-I /t/include -fPIC\n");
+        let said = printed(&flags, true);
+        assert_eq!(said, "-I /t/include -fPIC -fsanitize=address\n");
     }
 
     /// Positive control: the release's `leanc` (`$LEAN_SYSROOT/bin/leanc`) prints the same

@@ -1,0 +1,214 @@
+//! What the commands of a `lean` have to say is said before one below them ends the process, or the session (spec 010 FR101).
+#![cfg(feature = "abi")]
+
+// (the Init functions that the runtime calls)
+use slean_init as _;
+
+use slean_rt_core::lean::*;
+use slean_rt_core::reporting::Reporting;
+use slean_rt_core::session::Session;
+use slean_rt_core::task::{
+    lean_init_task_manager_using, lean_io_promise_new, lean_task_spawn_core, resolve_promise,
+};
+use std::time::{Duration, Instant};
+
+#[global_allocator]
+static GLOBAL: slean_rt_core::alloc::RustAlloc = slean_rt_core::alloc::RustAlloc;
+
+/// The runtime with three workers.
+fn start() {
+    // SAFETY: once per process: the runtime's handle class and default streams.
+    unsafe { slean_rt_core::init::lean_initialize_runtime_module() };
+    lean_init_task_manager_using(3);
+}
+
+/// A command's promise of what it has to say, as an address that another thread may have.
+fn promise() -> usize {
+    // SAFETY: a fresh promise, which nothing frees: any thread may resolve it.
+    unsafe {
+        let p = lean_io_promise_new();
+        lean_mark_mt(p);
+        p as usize
+    }
+}
+
+fn keep(promise: usize) {
+    // SAFETY: a live promise, a scalar for its value.
+    unsafe { resolve_promise(lean_box(0), promise as *mut lean_object) };
+}
+
+/// A task that calls `f` with `n` and is kept.
+fn by_a_task(f: fn(usize), n: usize) {
+    unsafe extern "C-unwind" fn run(
+        f: *mut lean_object,
+        n: *mut lean_object,
+        _: *mut lean_object,
+    ) -> *mut lean_object {
+        // SAFETY: the address of a `fn(usize)`, put there below.
+        unsafe { std::mem::transmute::<usize, fn(usize)>(lean_unbox(f))(lean_unbox(n)) };
+        lean_box(0)
+    }
+    // SAFETY: a closure of arity 3 with its first two arguments, scalars; the task takes it, and is kept.
+    unsafe {
+        let c = lean_alloc_closure(run as *mut std::ffi::c_void, 3, 2);
+        lean_closure_set(c, 0, lean_box(f as usize));
+        lean_closure_set(c, 1, lean_box(n));
+        lean_task_spawn_core(c, 0, false);
+    }
+}
+
+/// The task of `promise`, as long as that one lives.
+fn task(promise: usize) -> *mut lean_object {
+    // SAFETY: a live promise.
+    unsafe { (*lean_to_promise(promise as *mut lean_object)).m_result as *mut lean_object }
+}
+
+fn sleep(ms: u64) {
+    std::thread::sleep(Duration::from_millis(ms));
+}
+
+/// Prints `s` on the standard output, as `IO.print` does.
+fn print(s: &std::ffi::CStr) {
+    // SAFETY: an owned stream's `putStr` applied to a fresh string and the world.
+    unsafe {
+        let out = slean_rt_core::io::lean_get_stdout();
+        let put = lean_ctor_get(out, 4);
+        lean_inc(put);
+        lean_dec(out);
+        let s = slean_rt_core::string::lean_mk_string(s.as_ptr());
+        lean_dec(slean_rt_core::apply::lean_apply_2(put, s, lean_box(0)));
+    }
+}
+
+/// Reports for two commands. The first is done as this thread waits for it, and this thread takes `takes` ms to say what it says; in the
+/// next instant the second one, which is never done, ends the process or the session by `end`. Before them stand a command whose linter
+/// has 50 ms to go by then, and one whose linter never comes to its end, on which nobody works.
+fn two_commands(takes: u64, end: impl FnOnce() + Send + 'static) {
+    let [linted, never, first, second] = [(); 4].map(|()| promise());
+    let reporting = Reporting::begins();
+    let session = slean_rt_core::session::current();
+    std::thread::spawn(move || {
+        let _bound = session.map(slean_rt_core::session::bind);
+        sleep(20);
+        keep(first);
+        let lints = |promise| {
+            sleep(50);
+            keep(promise);
+        };
+        by_a_task(lints, linted);
+        end()
+    });
+    // SAFETY: tasks of live promises.
+    let waits = |promise| unsafe { reporting.has_more(task(promise)) };
+    // SAFETY: as above.
+    let still_waits = |promise| unsafe { reporting.has_this_yet(task(promise)) };
+    assert!(waits(first));
+    // (what a report takes on a busy machine)
+    sleep(takes);
+    print(c"said");
+    assert!(!waits(second));
+    if still_waits(linted) {
+        print(c", linted");
+    }
+    if still_waits(never) {
+        print(c", and what nobody says");
+    }
+    reporting.the_end_comes();
+}
+
+/// The case that this process is to run, when it is a child.
+fn case() -> Option<String> {
+    std::env::var("SLEAN_REPORTING_CASE").ok()
+}
+
+/// spec 010 FR101: by its exit, a task's, two tasks' at once, or an internal panic, a process ends once the thread that reports says that all
+/// is said: what's done, and what a linter of a command further up still has to say. It waits for nothing that nobody works on, and a report
+/// that never comes to its end holds it up for a second.
+#[test]
+fn what_is_done_is_said_before_the_end() {
+    let test = "what_is_done_is_said_before_the_end";
+    let Some(how) = case() else {
+        for (how, code, said) in [
+            ("exit", 3, true),
+            ("task", 3, true),
+            ("two tasks", 3, true),
+            ("panic", 1, true),
+            ("busy", 3, false),
+        ] {
+            for round in 0..if said { 10 } else { 1 } {
+                let begun = Instant::now();
+                let out = std::process::Command::new(std::env::current_exe().unwrap())
+                    .args(["--exact", test, "--nocapture"])
+                    .env("SLEAN_REPORTING_CASE", how)
+                    .env_remove("LEAN_ABORT_ON_PANIC")
+                    .output()
+                    .unwrap();
+                let text = String::from_utf8_lossy(&out.stdout);
+                assert_eq!(out.status.code(), Some(code), "{how} {round}: {out:?}");
+                assert_eq!(
+                    text.contains("said, linted"),
+                    said,
+                    "{how} {round}: {out:?}"
+                );
+                assert!(!text.contains("nobody"), "{how} {round}: {out:?}");
+                let at_most = if said { 900 } else { 20_000 };
+                let took = begun.elapsed();
+                assert!(
+                    took < Duration::from_millis(at_most),
+                    "{how} {round}: {took:?}"
+                );
+            }
+        }
+        return;
+    };
+    start();
+    let exits: fn(usize) = |code| {
+        // fits: it's 3
+        let _ = slean_rt_core::io::lean_io_exit(code as u8);
+    };
+    let takes = if how == "busy" { 60_000 } else { 20 };
+    two_commands(takes, move || match &how[..] {
+        "panic" => slean_rt_core::object::internal_panic(b"boom"),
+        "task" => by_a_task(exits, 3),
+        "two tasks" => [exits, exits]
+            .into_iter()
+            .for_each(|exits| by_a_task(exits, 3)),
+        _ => exits(3),
+    });
+    unreachable!("the last command ends the process");
+}
+
+/// spec 010 FR101: so it is with the exit of a session. It waits for its own reports: the process's, which says nothing here for
+/// as long as the test runs, holds up none. What's said behind the end is lost, and the thread that reports goes on then.
+#[cfg(unix)]
+#[test]
+fn what_is_done_is_said_before_its_session_ends() {
+    use std::io::{Read as _, Seek as _};
+    start();
+    let _of_the_process = Reporting::begins();
+    for round in 0..50 {
+        let s = Session::new();
+        let path = std::env::temp_dir().join(format!("slean-said-{}-{round}", std::process::id()));
+        let new = std::fs::File::options()
+            .read(true)
+            .write(true)
+            .create_new(true)
+            .open(&path);
+        let mut out = new.unwrap();
+        std::fs::remove_file(&path).unwrap();
+        s.capture(1, out.try_clone().unwrap().into()).unwrap();
+        let end = || assert!(slean_rt_core::session::end_by_exit(3));
+        let begun = Instant::now();
+        s.run(|| {
+            two_commands(20, end);
+            print(c"behind the end");
+        })
+        .unwrap();
+        assert!(begun.elapsed() < Duration::from_millis(900), "{round}");
+        let mut text = String::new();
+        out.rewind().unwrap();
+        out.read_to_string(&mut text).unwrap();
+        assert_eq!(text, "said, linted", "{round}");
+        s.end();
+    }
+}

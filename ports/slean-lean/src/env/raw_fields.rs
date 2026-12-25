@@ -74,6 +74,13 @@ const TAG: Shape = Shape {
     scalars: 0,
 };
 
+/// `Expr.mdata data e`, with the word of `Expr.Data`.
+const METADATA: Shape = Shape {
+    constructor: 10,
+    objects: 2,
+    scalars: 8,
+};
+
 /// The object field `field` of a constructor of `SourceInfo`'s.
 const fn of_source_info(shape: Shape, field: u32) -> Field {
     Field {
@@ -97,7 +104,7 @@ pub static ALWAYS: [Field; 5] = [
 ];
 
 /// The fields told of besides in a process that records what commands read.
-pub static RECORDING: [Field; 19] = [
+pub static RECORDING: [Field; 28] = [
     // `constants`
     of::<kinds::KernelEnvironment>(0, kernel_environment_constants),
     // `source` and `positions`
@@ -129,6 +136,26 @@ pub static RECORDING: [Field; 19] = [
     of::<lean_types::lean::message::kinds::BaseMessage<Obj>>(2, message),
     of::<lean_types::lean::data::declaration_range::kinds::DeclarationRange>(0, declaration_range),
     of::<lean_types::lean::data::declaration_range::kinds::DeclarationRange>(2, declaration_range),
+    // `props`: what a widget is given, a suggestion's range among it
+    of::<lean_types::lean::widget::types::kinds::WidgetInstance>(1, widget),
+    // `savedPos?`: where a parser noted that it was
+    of::<lean_types::lean::parser::types::kinds::CacheableParserContext>(2, parser_context),
+    // `startPos` and `stopPos`: the token that a parser read last
+    of::<lean_types::lean::parser::types::kinds::TokenCacheEntry>(0, token),
+    of::<lean_types::lean::parser::types::kinds::TokenCacheEntry>(1, token),
+    // `pos` and `newPos`: from where to where a parser that keeps its answers read
+    of::<lean_types::lean::parser::types::kinds::ParserCacheKey>(2, kept_question),
+    of::<lean_types::lean::parser::types::kinds::ParserCacheEntry>(2, kept_answer),
+    // `recoveredErrors`: each with its byte
+    of::<lean_types::lean::parser::types::kinds::ParserState>(5, recovered_errors),
+    // `reportingRange`: where the editor shows that a task still runs
+    of::<lean_types::lean::language::basic::kinds::SnapshotTask<Obj>>(1, snapshot_task),
+    // `data`: a term's metadata, a syntax or a recursive call's byte in it
+    Field {
+        shape: METADATA,
+        field: 0,
+        before_read: metadata,
+    },
 ];
 
 /// An extension's state may be read from the array: every deferred entry is built, and nothing says
@@ -314,6 +341,158 @@ pub(crate) fn is_declaration_range(o: &Obj) -> bool {
     })
 }
 
+/// Whether `o` is a name.
+fn is_name(o: &Obj) -> bool {
+    let mut at = o;
+    while let Some(c) = at.ctor() {
+        match (c.tag(), c.fields()) {
+            (1, [above, last]) if last.is_string() => at = above,
+            (2, [above, last]) if is_number(last) => at = above,
+            _ => return false,
+        }
+    }
+    at.unbox() == Some(0)
+}
+
+/// Whether `o` can be a syntax: a node, an atom, an identifier, or `missing`.
+fn is_syntax(o: &Obj) -> bool {
+    let nodes =
+        |c: lean_obj::Ctor<'_>| matches!((c.tag(), c.fields().len()), (1, 3) | (2, 2) | (3, 4));
+    o.unbox() == Some(0) || o.ctor().is_some_and(nodes)
+}
+
+/// How a widget's properties say where something stands in the file, if `o` is a widget (`WidgetInstance`: its module's name, a
+/// function that gives them, the hash of its code): Lean's suggestions by their range's lines, a named error not at all, and
+/// anybody else's in a way that nobody knows.
+pub(crate) fn place_in_widget(o: &Obj) -> Option<Reads> {
+    use crate::meta::hint::{TEXT_INSERTION_WIDGET, TRY_THIS_DIFF_WIDGET};
+    use lean_types::lean::widget::types::{Module, ModuleApi as _};
+    let is_function = |o: &Obj| o.tag() == Some(slean_rt::lean::LeanClosure as u8);
+    let code = o.ctor().and_then(|c| match c.fields() {
+        [id, props] if c.tag() == 0 && c.has_shape(2, 8) && is_name(id) && is_function(props) => {
+            Some(c.u64(0))
+        }
+        _ => None,
+    })?;
+    let runs = |w: &Obj| Module::cast_ref(w).javascript_hash();
+    let suggestions = [TEXT_INSERTION_WIDGET.get(), TRY_THIS_DIFF_WIDGET.get()].map(runs);
+    let named_error = runs(&crate::env::log::lean_consts::c_l_lean_errordescriptionwidget());
+    match code {
+        _ if suggestions.contains(&code) => Some(Reads::Line),
+        _ if code == named_error => None,
+        _ => Some(Reads::Place),
+    }
+}
+
+/// How `o` says where something stands in the file, if it is a value with its type's name (`Dynamic`), as an info tree's node of
+/// its own kind has it.
+pub(crate) fn place_in_dynamic(o: &Obj) -> Option<Reads> {
+    let name = o.ctor().and_then(|c| match c.fields() {
+        [name, _] if c.has_shape(2, 0) && c.tag() == 0 && !name.is_scalar() && is_name(name) => {
+            Some(name)
+        }
+        _ => None,
+    })?;
+    slean_init::system::init::dynamic::place_in(lean_types::init::prelude::Name::cast_ref(name))
+}
+
+fn widget(o: &Obj) {
+    if let Some(place) = place_in_widget(o) {
+        read_of_the_file(place);
+    }
+}
+
+/// `CacheableParserContext`: a precedence, a depth, the byte that a parser noted, if one did, and the tokens it doesn't take.
+fn parser_context(o: &Obj) {
+    let is = o.ctor().is_some_and(|c| match c.fields() {
+        [precedence, depth, noted, forbidden] => {
+            let noted = noted
+                .ctor()
+                .is_some_and(|c| matches!(c.fields(), [at] if is_byte(at)));
+            noted && is_number(precedence) && is_number(depth) && forbidden.is_array()
+        }
+        _ => false,
+    });
+    if is {
+        read_of_the_file(Reads::Place);
+    }
+}
+
+/// `TokenCacheEntry`: where a token begins and ends, and the token. (With no token it's what a parser begins with, and looks like a
+/// macro's state, `Macro.State`, a number and two empty lists.)
+fn token(o: &Obj) {
+    let is = o.ctor().is_some_and(|c| match c.fields() {
+        [start, end, token] => {
+            is_byte(start) && is_byte(end) && !token.is_scalar() && is_syntax(token)
+        }
+        _ => false,
+    });
+    if is {
+        read_of_the_file(Reads::Place);
+    }
+}
+
+/// `ParserCacheKey`: a parser's context, its name, and the byte that it began at.
+fn kept_question(o: &Obj) {
+    let is = o.ctor().is_some_and(|c| match c.fields() {
+        [context, name, at] => {
+            let of_context = context.ctor().is_some_and(|c| c.has_shape(4, 1));
+            of_context && is_name(name) && is_byte(at)
+        }
+        _ => false,
+    });
+    if is {
+        read_of_the_file(Reads::Place);
+    }
+}
+
+/// `ParserCacheEntry`: a syntax, a precedence, the byte behind it, and an error, if there was one.
+fn kept_answer(o: &Obj) {
+    let is = o.ctor().is_some_and(|c| match c.fields() {
+        [stx, precedence, at, error] => {
+            let an_error = |c: lean_obj::Ctor<'_>| c.fields().len() == 1;
+            let error = error.unbox() == Some(0) || error.ctor().is_some_and(an_error);
+            is_syntax(stx) && is_number(precedence) && is_byte(at) && error
+        }
+        _ => false,
+    });
+    if is {
+        read_of_the_file(Reads::Place);
+    }
+}
+
+/// `SnapshotTask`: a syntax, if it has one, the range, what cancels it, and the task.
+fn snapshot_task(o: &Obj) {
+    let is = o.ctor().is_some_and(|c| match c.fields() {
+        [_, range, _, task] => {
+            let has_one = range.ctor().is_some_and(|c| c.fields().len() == 1);
+            has_one && task.tag() == Some(slean_rt::lean::LeanTask as u8)
+        }
+        _ => false,
+    });
+    if is {
+        read_of_the_file(Reads::Place);
+    }
+}
+
+/// Whether the term `o` has where something stands in the file in its metadata: a syntax, or the byte of a recursive call, which
+/// Lean's elaborator notes there (`mkRecAppWithSyntax`).
+fn metadata(o: &Obj) {
+    use lean_types::lean::expr::{Expr, ExprView};
+    let has = o.downcast::<lean_types::lean::expr::kinds::Expr>().is_some_and(|e| {
+        matches!(Expr::cast_ref(e.as_obj()).view(), ExprView::Mdata { data_0, .. } if holds_a_place(data_0))
+    });
+    if has {
+        read_of_the_file(Reads::Place);
+    }
+}
+
+/// Whether a term's metadata `data` has a place in the file ([`metadata`]).
+pub(crate) fn holds_a_place(data: &lean_types::lean::data::kv_map::KVMap) -> bool {
+    crate::data::data::kv_map::holds_a_syntax(data)
+        || crate::elab::rec_app_syntax::mdata_is_rec_app(data)
+}
+
 fn message(o: &Obj) {
     if is_message(o) {
         read_of_the_file(Reads::Line);
@@ -326,20 +505,31 @@ fn declaration_range(o: &Obj) {
     }
 }
 
-/// `ParserState`: the syntax parsed so far, a precedence, the byte, a cache, an error, and those recovered from.
-fn parser_state(o: &Obj) {
-    let is = o.ctor().is_some_and(|c| match c.fields() {
+/// The errors that a parser recovered from, if `o` is its state (`ParserState`): the syntax parsed so far, a precedence, the byte,
+/// a cache, an error, and those.
+fn errors_of_parser(o: &Obj) -> Option<&Obj> {
+    o.ctor().and_then(|c| match c.fields() {
         [stack, precedence, at, _, _, recovered] => {
-            stack
+            let is = stack
                 .ctor()
                 .is_some_and(|s| s.has_shape(2, 0) && s.field(0).is_array())
                 && is_number(precedence)
                 && is_byte(at)
-                && recovered.is_array()
+                && recovered.is_array();
+            is.then_some(recovered)
         }
-        _ => false,
-    });
-    if is {
+        _ => None,
+    })
+}
+
+fn parser_state(o: &Obj) {
+    if errors_of_parser(o).is_some() {
+        read_of_the_file(Reads::Place);
+    }
+}
+
+fn recovered_errors(o: &Obj) {
+    if errors_of_parser(o).is_some_and(|errors| !LArray::<Obj>::cast_ref(errors).is_empty()) {
         read_of_the_file(Reads::Place);
     }
 }
@@ -362,7 +552,7 @@ fn command_context(o: &Obj) {
 pub(crate) fn read_of_the_file(what: Reads) {
     if slean_record::active() {
         let read = match what {
-            Reads::File => slean_record::Read::Volatile,
+            Reads::File | Reads::Unseen => slean_record::Read::Volatile,
             Reads::Place => slean_record::Read::Byte,
             Reads::Line => slean_record::Read::Position,
         };

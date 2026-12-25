@@ -44,6 +44,7 @@ use convention::{Convention, Target};
 use small::NatDef;
 
 pub mod aot;
+mod choices;
 mod convention;
 mod damage;
 pub(crate) mod escape;
@@ -56,6 +57,8 @@ mod registers;
 pub mod shim;
 mod small;
 mod stack_alloc;
+#[cfg(test)]
+mod written;
 pub(crate) use stack_alloc::fits_frame;
 
 /// What the compiler needs to know about the declarations it compiles and calls.
@@ -142,6 +145,10 @@ pub const JIT_RUNTIME_IMPORTS: &[&str] = &[
     "lean_inc_heartbeat",
     "lean_initialize",
     "lean_initialize_runtime_module",
+    "lean_int16_of_big_int",
+    "lean_int32_of_big_int",
+    "lean_int64_of_big_int",
+    "lean_int8_of_big_int",
     "lean_int_big_add",
     "lean_int_big_eq",
     "lean_int_big_le",
@@ -150,6 +157,7 @@ pub const JIT_RUNTIME_IMPORTS: &[&str] = &[
     "lean_int_big_neg",
     "lean_int_big_sub",
     "lean_internal_panic",
+    "lean_isize_of_big_int",
     "lean_mark_persistent",
     "lean_mk_string_unchecked",
     "lean_nat_big_add",
@@ -1194,6 +1202,8 @@ pub struct Jit {
     /// Whether reference counting is compiled inline, as in object code, rather than as calls
     /// of the shared helpers (JIT batches above [`RC_INLINE_MAX`]).
     inline_rc: bool,
+    /// spec 015 FR66: whether the machine can choose by a subtraction's borrow ([`chooses_by_borrow`]).
+    by_borrow: bool,
     /// Whether each function counts its runs, and has its batch compiled again thoroughly once it
     /// ran [`tier2_runs`] times (spec 015 FR12's first tier, compiled quickly).
     counts_runs: bool,
@@ -1276,6 +1286,13 @@ fn define_code(
     ctx: &mut cranelift_codegen::Context,
     what: impl std::fmt::Display,
 ) -> Result<(), String> {
+    // (quick code is compiled again once it's hot, spec 015 FR12: its branches do until then)
+    let algorithm = module.isa().flags().regalloc_algorithm();
+    if algorithm != settings::RegallocAlgorithm::SinglePass
+        && let Err(why) = choices::make(&mut ctx.func)
+    {
+        slean_base::logln!("jit", "{what}: its choices keep their branches: {why}");
+    }
     let mut compiles = || {
         let made = module.define_function(func, ctx);
         made.map_err(|e| not_compiled(&what, e))
@@ -1385,6 +1402,12 @@ fn isa_for(
     builder
         .finish(settings::Flags::new(flags))
         .map_err(|e| e.to_string())
+}
+
+/// spec 015 FR66: whether a choice by a subtraction's borrow is one instruction behind it. (Cranelift makes a number of the borrow first for
+/// any machine but x86-64.)
+fn chooses_by_borrow(isa: &dyn cranelift_codegen::isa::TargetIsa) -> bool {
+    isa.name() == "x64"
 }
 
 /// spec 015 FR12: the runs (calls and loop iterations) of a function compiled with the quick
@@ -1641,6 +1664,7 @@ impl Jit {
             env: rt::HandleEnv::of(interp_env),
             consts: Default::default(),
         }));
+        let by_borrow = chooses_by_borrow(module.isa());
         let mut jit = Jit {
             ctx: module.make_context(),
             backend: Backend::Jit {
@@ -1657,6 +1681,7 @@ impl Jit {
             named: FxMap::default(),
             caller: None,
             inline_rc: true,
+            by_borrow,
             counts_runs: quick,
             counter: None,
             hb_helper: None,
@@ -2352,7 +2377,10 @@ impl Jit {
     /// own (spec 046 FR13). `d` as it is where the comparison of the two refuses it (spec 048 FR9).
     fn fewer_counts(&self, d: &Judged, persistent: &dyn Fn(&Name) -> bool) -> Option<Judged> {
         let new = crate::opt::rc_opt::optimize_rc(d.decl(), &|f| c_fn(&*self.env, f));
-        let new = Arc::new(crate::conv::persistent::drop_rc(&new, persistent).unwrap_or(new));
+        let new = crate::conv::persistent::drop_rc(&new, persistent).unwrap_or(new);
+        // spec 046 FR16: what a `case` has found out isn't made as a number (frontend's pass, which the comparison judges with the counts)
+        let gives_a_bit = |f: &Name| c_fn(&*self.env, f).is_some_and(ops::gives_a_bit);
+        let new = Arc::new(crate::opt::known::known(&new, &gives_a_bit).unwrap_or(new));
         if new == *d.decl() {
             return None;
         }

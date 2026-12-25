@@ -32,7 +32,7 @@ pub fn to_custom_info(i: InlayHint) -> CustomInfo {
 
 /// `InlayHint.ofCustomInfo? c := c.value.get? InlayHint`: the value when the dynamic's type name is
 /// `InlayHint`'s (`Dynamic.get?`'s implementation compares the names with `Name.beq`).
-#[lean_obj::lean_export("Lean.Elab.InlayHint.ofCustomInfo?", boxed)]
+#[lean_obj::lean_export("Lean.Elab.InlayHint.ofCustomInfo?", boxed, reads = place)]
 pub fn of_custom_info_q(c: &CustomInfo) -> LOption<InlayHint> {
     let dynamic = Prod::<Name, Obj>::cast_ref(c.value());
     if dynamic.fst() == Name::cast_ref(type_name()) {

@@ -1,0 +1,11 @@
+name = "choices"
+defaultTargets = ["Choices", "tie"]
+
+# The check of a choice that is made without a branch, and its proof.
+[[lean_lib]]
+name = "Choices"
+
+# slean's check compared with the proved one.
+[[lean_exe]]
+name = "tie"
+root = "Tie"

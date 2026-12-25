@@ -1729,12 +1729,13 @@ impl TaskManager {
         }
     }
 
-    unsafe fn wait_for(&'static self, t: *mut lean_task_object) {
+    /// Waits until `t` has its value, or `told` says to go on without it, whose thread is unparked then: whether it has one.
+    unsafe fn wait_for(&'static self, t: *mut lean_task_object, told: Option<&AtomicBool>) -> bool {
         // SAFETY: T1, T3, T5: the value is read atomically; the state (worker count) is touched with the manager's lock
         // held, the waiters with the task's; the current task's imp is live while it runs.
         unsafe {
             if !(*t).m_value.load(Ordering::Acquire).is_null() {
-                return;
+                return true;
             }
             // see `Task.get`
             let cur = CURRENT_TASK.with(|c| c.get());
@@ -1768,13 +1769,40 @@ impl TaskManager {
                 } else {
                     drop(its);
                     self.wake(vec![me]);
-                    return;
+                    return true;
                 }
             }
             while !me.over.load(Ordering::Acquire) {
+                let is_told = told.is_some_and(|told| told.load(Ordering::Acquire));
+                if is_told && self.waits_no_longer(t, &me) {
+                    return false;
+                }
                 std::thread::park();
             }
+            true
         }
+    }
+
+    /// The thread of `me` doesn't wait for the live task `t` any more, and goes on as it ran before. `false` where `t` has just ended,
+    /// and whoever ended it is about to say so.
+    fn waits_no_longer(&self, t: *mut lean_task_object, me: &Arc<Waiter>) -> bool {
+        let mut its = lock_of(t);
+        let mut waits = false;
+        if let Some(all) = its.0.get_mut(&(t as usize)) {
+            all.retain(|w| {
+                let is_it = Arc::ptr_eq(w, me);
+                waits |= is_it;
+                !is_it
+            });
+            if all.is_empty() {
+                its.0.remove(&(t as usize));
+            }
+        }
+        drop(its);
+        if waits {
+            self.wake(vec![me.clone()]);
+        }
+        waits
     }
 
     unsafe fn wait_any(&'static self, task_list: lean_obj_arg) -> *mut lean_object {
@@ -2190,6 +2218,23 @@ pub unsafe fn task_value(t: b_lean_obj_arg) -> b_lean_obj_res {
         .obj()
 }
 
+/// Whether this thread is one that runs the queued tasks.
+pub(crate) fn on_a_worker() -> bool {
+    WORKER.with(Cell::get) != usize::MAX
+}
+
+/// How many tasks of the session `session` (0: of none) are queued, or run and don't wait for another one. (A task's worker counts until
+/// those that waited for the task are queued or go on.)
+pub(crate) fn at_work(session: u64) -> usize {
+    let Some(m) = tm() else { return 0 };
+    let mut lock = Lock::new(m);
+    let st = m.locked(&mut lock);
+    let run = st.of_sessions.get(&session).map_or(0, |its| its.workers);
+    let lines = st.queues.iter().flatten();
+    let lines = lines.filter(|l| l.whose.session == session);
+    lines.map(|l| l.tasks.len()).sum::<usize>() + run as usize
+}
+
 /// The value of the finished task `t` (owned, released), with a reference of its own, for the
 /// closure of a map or bind; told ([`crate::task_reads`]) when that closure is compiled code's.
 ///
@@ -2485,8 +2530,7 @@ pub fn sleep(ms: u32) {
 /// Whether the calling thread is a standard worker of a manager that a `lean` runs on: its task may give up its seat
 /// for a wait ([`waiting`]).
 pub(crate) fn may_lend() -> bool {
-    WORKER.with(Cell::get) != usize::MAX
-        && tm().is_some_and(|m| m.lean_runs.load(Ordering::Relaxed))
+    on_a_worker() && tm().is_some_and(|m| m.lean_runs.load(Ordering::Relaxed))
 }
 
 /// Which tasks give up their seats for a wait.
@@ -2745,6 +2789,37 @@ impl Owned {
 }
 
 impl<'a> Borrowed<'a> {
+    /// Whether the task has its value.
+    pub(crate) fn has_its_value(self) -> bool {
+        // SAFETY: O1, T3: a live task's value, read atomically.
+        let value = unsafe { &(*lean_to_task(self.obj())).m_value };
+        !value.load(Ordering::Acquire).is_null()
+    }
+
+    /// Waits until the task has its value, or `told` says to go on without it ([`TaskManager::wait_for`]): whether it has one.
+    pub(crate) fn has_a_value_unless(self, told: Option<&AtomicBool>) -> bool {
+        // SAFETY: O1, T3: a live task, borrowed for the call.
+        unsafe {
+            let t = lean_to_task(self.obj());
+            match tm() {
+                Some(m)
+                    if crate::time_task::PROFILING
+                        .with(|p| p.report_blocked.load(Ordering::Relaxed)) =>
+                {
+                    let start = Instant::now();
+                    let has_one = m.wait_for(t, told);
+                    crate::time_task::report_task_get_blocked_time(start.elapsed());
+                    has_one
+                }
+                Some(m) => m.wait_for(t, told),
+                None if self.has_its_value() => true,
+                None => crate::object::internal_panic(
+                    b"Task.get on an unfinished task without a task manager",
+                ),
+            }
+        }
+    }
+
     /// [`lean_task_get`] (spec 003 FR19).
     #[inline(always)]
     pub(crate) fn task_get(self) -> Borrowed<'a> {
@@ -2758,20 +2833,7 @@ impl<'a> Borrowed<'a> {
                 if !v.is_null() {
                     break 'raw v;
                 }
-                match tm() {
-                    Some(m)
-                        if crate::time_task::PROFILING
-                            .with(|p| p.report_blocked.load(Ordering::Relaxed)) =>
-                    {
-                        let start = Instant::now();
-                        m.wait_for(lean_to_task(t));
-                        crate::time_task::report_task_get_blocked_time(start.elapsed());
-                    }
-                    Some(m) => m.wait_for(lean_to_task(t)),
-                    None => crate::object::internal_panic(
-                        b"Task.get on an unfinished task without a task manager",
-                    ),
-                }
+                self.has_a_value_unless(None);
                 (*lean_to_task(t)).m_value.load(Ordering::Acquire)
             })
         }

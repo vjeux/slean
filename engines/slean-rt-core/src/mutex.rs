@@ -176,7 +176,7 @@ impl External for Made<BaseCondvar> {
 }
 
 /// The calling thread's token (never 0), naming a recursive mutex's owner.
-fn thread_token() -> u64 {
+pub(crate) fn thread_token() -> u64 {
     static NEXT: AtomicU64 = AtomicU64::new(1);
     thread_local! {
         static TOKEN: core::cell::Cell<u64> = const { core::cell::Cell::new(0) };

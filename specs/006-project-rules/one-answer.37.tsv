@@ -28,7 +28,6 @@ number-cut	ports/slean-lean/src/meta/arena.rs	1
 number-cut	ports/slean-lean/src/meta/basic_state.rs	1
 number-cut	ports/slean-lean/src/meta/discr_tree/lookup.rs	1
 number-cut	ports/slean-lean/src/meta_match/match_/match_eqs.rs	8
-number-cut	ports/slean-lean/src/pp/delab_builtins.rs	1
 number-cut	ports/slean-lean/src/pp/pp_hand.rs	1
 number-cut	ports/slean-lean/src/server/server/file_worker/semantic_highlighting.rs	2
 number-cut	ports/slean-lean/src/sym/arith/norm.rs	20
@@ -37,8 +36,6 @@ number-cut	ports/slean-lean/src/sym/bv_decide/epr/pass.rs	1
 number-cut	ports/slean-lean/src/sym/pattern.rs	2
 number-cut	ports/slean-lean/src/sym/proof_inst_info.rs	1
 number-cut	ports/slean-lean/src/sym/simp/discr_tree.rs	1
-number-cut	ports/slean-lean/src/tactic/elab/tactic/builtin_tactic.rs	1
-number-cut	ports/slean-lean/src/tactic_do/do_/vc_gen.rs	1
 number-cut	ports/slean-lean/src/tactic_do/vc_gen/entails.rs	2
 number-zero	ports/slean-lean/src/env/add_decl.rs	1
 number-zero	ports/slean-lean/src/grind/intro.rs	2

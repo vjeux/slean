@@ -2482,12 +2482,16 @@ mod tests {
         std::fs::remove_dir_all(&dir).unwrap();
     }
 
-    /// spec 011 FR32: two regions of a file that was changed between their reads, and kept its identity (a store through a mapping, whose page
-    /// isn't written back yet): what each was read from is what its own read found.
+    /// spec 011 FR32: two regions of a file that was changed between their reads, and kept its identity (a store through a mapping, which
+    /// tmpfs doesn't date, and a disk only if it has written the page back since the last one, whenever that is): what each was read from is
+    /// what its own read found.
     #[test]
     #[cfg(target_os = "linux")]
     fn two_regions_of_one_identity_have_their_own_bytes() {
-        let dir = std::env::temp_dir().join(format!("slean-one-identity-{}", std::process::id()));
+        let shm = std::path::Path::new("/dev/shm");
+        let temp = std::env::temp_dir();
+        let dir = if shm.is_dir() { shm } else { &temp };
+        let dir = dir.join(format!("slean-one-identity-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.join("M.olean").to_str().unwrap().to_string();
         let (x, y) = (region_of(b"x", 0x2700_0000), region_of(b"y", 0x2700_0000));

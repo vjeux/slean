@@ -13,8 +13,9 @@ pub const USAGE: &str = "  lake-archive-check [--toolchain DIR]
       library are plugins of the root module's lean run); then, with the dependency's build
       directory as an unpacked downloaded archive leaves it (its native binaries removed as slean
       removes them, the marker written), with slean's lake: no library of it is loaded, nor
-      `Root.A`'s, linked with it, the interpreter runs their IR, and the dependency's modules
-      replay, their traces Lake's; and unmarked again, with stock Lake (the plugins are back).
+      `Root.A`'s, linked with it, the interpreter runs their IR, and of the
+      dependency's modules the one that loads no library replays and the one that loads the
+      other's is built again; and unmarked again, with stock Lake (the plugins are back).
       Each run must exit 0 and print the root module's #eval. --toolchain defaults to
       target/slean-toolchain.";
 
@@ -149,25 +150,37 @@ fn check(lake: &Path, dir: &Path) -> Result<(), String> {
             "built from sources, the root module loads no {lib} or no {root_a}:\n{setup}"
         ));
     }
-    // As an unpacked downloaded archive leaves it: nothing of it is loaded, and its modules are
-    // replayed (their traces are Lake's: an import library's recorded hash stands for it).
+    // As an unpacked downloaded archive leaves it: nothing of it is loaded.
     let marker = dep.join(".lake/build/.slean-archive");
     let removed = strip_native(&dep.join(".lake/build"))?;
     if removed == 0 {
         return Err("the dependency's build left no native binary to remove".into());
     }
     write(&marker, "https://example.invalid/dep.tgz\n")?;
-    // slean's build replays them: the importers' traces mixing in the hashes Lake recorded beside
-    // the archive's libraries (spec 015 FR21).
+    // `Dep.A` loads no library: it stays the archive's. `Dep` loads its code: it's built again, once.
     let (out, setup) = build(lake, &root, 3, false)?;
     if setup.contains(lib) || setup.contains(".so\"") || setup.contains(".dylib\"") {
         return Err(format!(
             "natively, with the dependency's build directory from an archive, the root module loads a library:\n{setup}"
         ));
     }
-    if let Some(l) = out.lines().find(|l| l.contains("Built Dep")) {
+    let built = |out: &str| {
+        let lines = out.lines().filter(|l| l.contains("Built Dep"));
+        let modules =
+            lines.filter_map(|l| Some(l.split("Built ").nth(1)?.split(' ').next()?.to_string()));
+        modules.collect::<Vec<_>>()
+    };
+    if built(&out) != ["Dep"] {
         return Err(format!(
-            "natively, with the dependency's build directory from an archive, its modules are built again ({l}):\n{out}"
+            "natively, with the dependency's build directory from an archive, not `Dep` alone is built again, but {:?}:\n{out}",
+            built(&out)
+        ));
+    }
+    let (out, _) = build(lake, &root, 5, false)?;
+    if !built(&out).is_empty() {
+        return Err(format!(
+            "natively, a second time, {:?} is built once more:\n{out}",
+            built(&out)
         ));
     }
     // Unmarked again, by stock Lake: loaded again (the control).
@@ -179,7 +192,7 @@ fn check(lake: &Path, dir: &Path) -> Result<(), String> {
         ));
     }
     println!(
-        "lake-archive-check: ok (the archive-marked package's precompiled library is neither a plugin nor a dynlib, and its modules replay; built from sources, it is)"
+        "lake-archive-check: ok (the archive-marked package's precompiled library is neither a plugin nor a dynlib, and only the module that loads it is built again, once; built from sources, it is)"
     );
     Ok(())
 }

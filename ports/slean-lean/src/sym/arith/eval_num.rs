@@ -15,7 +15,7 @@ use lean_types::Option as LOption;
 use lean_types::ProdApi;
 use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::Expr;
-use lean_types::monad::SymM;
+use lean_types::monad::{MetaM, SymM};
 use lean_types::prelude::*;
 use slean_init::arith::init::data::int::basic::pow as int_pow;
 
@@ -215,6 +215,13 @@ fn is_inst_nat_cast_int(s: &mut SymM<'_>, i: &Expr) -> bool {
 /// `evalNat? e`.
 pub fn eval_nat_q(s: &mut SymM<'_>, e: &Expr) -> Res<Option<Nat>> {
     eval_nat_core(s, e)
+}
+
+/// `evalNat? e |>.run` in an action of `SymM`'s or above: `evalNat?` is no `OptionT`, so that this is [`SymM.run`](sym_m_run), a run with a
+/// state of its own (spec 023 FR125). The threshold for exponents is Lean's default there, whatever the caller has set, and an issue
+/// that it reports goes with it.
+pub fn eval_nat_alone(m: &mut MetaM<'_>, e: &Expr) -> Res<Option<Nat>> {
+    crate::sym::sym_m::sym_m_run(m, |s| eval_nat_q(s, e))
 }
 
 /// `evalInt? e`.

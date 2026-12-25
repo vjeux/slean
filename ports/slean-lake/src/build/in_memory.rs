@@ -16,10 +16,10 @@
 //! ([`Unit::in_c`]), never their sources, where a macro may write an `@[extern]`. So which are shared is decided in
 //! a job that waits for the modules, as whatever is loaded waits for them.
 
-use crate::build::fetch::{build_info_fetch, fetch_beside};
+use crate::build::fetch::{build_info_fetch, fetch_beside, fetch_content};
 use crate::build::infos;
 use crate::build::job_m::{JobM, Store};
-use crate::build::module_imports::{ModKey, archived_lib_job, ir_name, steps_c_file};
+use crate::build::module_imports::{ModKey, ir_name, steps_c_file};
 use crate::build::trace::{build_trace_mix, build_trace_nil, of_hash, without_inputs};
 use crate::config::{config_target, lean_lib, module as md, package};
 use crate::util::elog::{Failed, parts};
@@ -68,6 +68,15 @@ impl Cx<'_> {
         let (job, log) = self.job(info, log)?;
         let (all, log) = parts(crate::build::job_monad::job_await(job, log))?;
         Ok((LArray::from_obj(all), log))
+    }
+
+    /// The job of the content of `file` ([`fetch_content`]).
+    pub(crate) fn content(
+        &self,
+        file: &lean_types::init::system::file_path::FilePath,
+        log: Obj,
+    ) -> Fetched<Obj> {
+        parts(fetch_content(file, self.stack, self.store, self.ctx, log))
     }
 
     /// The job of what `body` makes of the value of `job`.
@@ -243,30 +252,9 @@ impl Unit {
         parts(fetch_beside(&info, what, cx.stack, cx.store, log, run))
     }
 
-    /// The job of its shared library, as stock Lake fetches it; of an archive's, which is never built, its
-    /// recorded trace, if it has one.
-    fn shared(&self, cx: &Cx<'_>, log: Obj) -> Fetched<Option<Obj>> {
-        if self.is_archived() {
-            return Ok((self.recorded(), log));
-        }
-        let (job, log) = cx.job(self.shared_info(), log)?;
-        Ok((Some(job), log))
-    }
-
-    fn recorded(&self) -> Option<Obj> {
-        let (file, plugin) = match self {
-            Unit::Library(lib) => (
-                lean_lib::shared_lib_file(lib.get().clone()),
-                lean_lib::is_plugin(lib.get().clone()),
-            ),
-            Unit::Module(m) => (md::module_dynlib_file(m.get().clone()), true),
-        };
-        archived_lib_job(
-            crate::build::module_imports::dynlib_kind(),
-            self.name(),
-            file,
-            plugin,
-        )
+    /// The job of its shared library, as stock Lake fetches it. (Not of an archive's, which is never built.)
+    fn shared(&self, cx: &Cx<'_>, log: Obj) -> Fetched<Obj> {
+        cx.job(self.shared_info(), log)
     }
 
     /// The job of what `lean` loads it by: a `Dynlib` whose file lists its modules; those of a shared library
@@ -634,7 +622,7 @@ impl Loads {
         for unit in (0..self.imported).filter(own).map(|i| &self.units[i]) {
             let (job, l) = unit.shared(cx, log)?;
             log = l;
-            jobs.extend(job);
+            jobs.push(job);
         }
         // Else in the same order, each as itself or by the list of its modules, and the shared ones by both.
         let names = self.units.iter().map(|u| u.name().as_str().to_string());
@@ -642,24 +630,18 @@ impl Loads {
         for (i, unit) in self.units.iter().enumerate().filter(|_| !all) {
             let mut file = None;
             if shared[i] {
-                (file, log) = unit.shared(cx, log)?;
+                let (job, l) = unit.shared(cx, log)?;
+                log = l;
                 let names = names.clone();
                 let alone = move |lib| without(lib, &names);
-                let job = file.clone();
-                jobs.extend(job.map(|job| changed(job.clone(), alone, Some(job), cx)));
+                jobs.push(changed(job.clone(), alone, job.clone(), cx));
+                file = Some(job);
             }
+            // spec 031 FR18: an importer's trace has the code that the run loads, of an archive's library, too, and not the hash that
+            // Lake recorded of that library where the archive was packed: a module of it may have been built again since.
             let (job, l) = unit.list(file, cx, log)?;
             log = l;
-            // spec 031 FR18: with an archive's library an importer's trace has what Lake recorded of it, so
-            // that the archive's own modules are up to date.
-            jobs.push(match self.archived[i] {
-                true => retraced(
-                    job,
-                    unit.recorded().filter(|_| self.wanted.contains(&i)),
-                    cx,
-                ),
-                false => job,
-            });
+            jobs.push(job);
         }
         let caption = LString::new("import dynlibs");
         let jobs = crate::build::job_monad::collect_array(&LArray::from_vec(jobs), caption);
@@ -828,27 +810,12 @@ fn reversed(edges: &[Vec<usize>]) -> Vec<Vec<usize>> {
     all
 }
 
-/// The job `job` with the trace of the job `of`, or an empty one.
-fn retraced(job: Obj, of: Option<Obj>, cx: &Cx<'_>) -> Obj {
-    changed(job, |lib| lib, of, cx)
-}
-
-/// The job of what `to` makes of the job `job`'s value, with the trace of the job `of`, or an empty one.
-fn changed(
-    job: Obj,
-    to: impl Fn(Obj) -> Obj + Send + Sync + 'static,
-    of: Option<Obj>,
-    cx: &Cx<'_>,
-) -> Obj {
-    let of = of.map(Shared::new);
+/// The job of what `to` makes of the job `job`'s value, with the trace of the job `of`.
+fn changed(job: Obj, to: impl Fn(Obj) -> Obj + Send + Sync + 'static, of: Obj, cx: &Cx<'_>) -> Obj {
+    let of = Shared::new(of);
     let body = move |jm: &mut JobM<'_>, value: Obj| {
-        jm.set_trace(match &of {
-            Some(of) => {
-                let done = crate::build::job_monad::wait(of.get().clone());
-                field(field(&done, 1), 1).clone()
-            }
-            None => build_trace_nil(LString::new("<nil>")),
-        });
+        let done = crate::build::job_monad::wait(of.get().clone());
+        jm.set_trace(field(field(&done, 1), 1).clone());
         Ok(to(value))
     };
     cx.map(job, body)

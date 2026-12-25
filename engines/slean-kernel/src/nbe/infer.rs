@@ -26,7 +26,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         if !infer_only {
             let partial =
                 matches!(d, ConstantInfo::Defn(x) if x.safety == DefinitionSafety::Partial);
-            if d.is_unsafe() || partial || !self.block_defs.is_empty() {
+            if d.is_unsafe() || partial {
                 self.restricted_use(c, d.is_unsafe(), partial)?;
             }
             let levels: smallvec::SmallVec<[LevelId; 4]> =
@@ -38,10 +38,8 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         Ok(())
     }
 
-    /// [`Vk::const_use`] of an unsafe or partial constant `c`, or of any while an unsafe or partial
-    /// definition's block is visible. Lean's `infer_constant`: an unsafe constant only in an unsafe
-    /// declaration, a partial one in an unsafe or partial one. A use only the declaration's safety
-    /// mode or block allows is counted ([`Vk::infer_slow`] keeps what it made for inference alone).
+    /// [`Vk::const_use`] of an unsafe or partial constant `c`. Lean's `infer_constant`: an unsafe
+    /// constant only in an unsafe declaration, a partial one in an unsafe or partial one.
     #[cold]
     #[inline(never)]
     fn restricted_use(&mut self, c: NameId, is_unsafe: bool, partial: bool) -> R<()> {
@@ -56,9 +54,6 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
                 "invalid declaration, safe declaration must not contain partial declaration '{}'",
                 self.name_str(c)
             ));
-        }
-        if is_unsafe || partial || self.block_defs.contains(&c) {
-            self.mode_uses += 1;
         }
         Ok(())
     }
@@ -139,6 +134,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
     /// The type of a value.
     #[allow(clippy::indexing_slicing)] // a local's index is one this checker opened
     pub(super) fn type_of(&mut self, v: V) -> R<V> {
+        self.one_more()?;
         let k = self.key(v)?;
         let m = self.memo(k).ty;
         if !m.is_none() {
@@ -146,8 +142,15 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         }
         self.guard()?;
         self.refuse_loose(v)?;
+        let t = self.nested(|k| k.type_of_miss(v))?;
+        self.memo_mut(k).ty = t;
+        Ok(t)
+    }
+
+    #[inline(always)]
+    fn type_of_miss(&mut self, v: V) -> R<V> {
         let n = self.node(v);
-        let t = match n.tag {
+        Ok(match n.tag {
             Tag::Sort => {
                 let l = self.st.mk_succ(LevelId(n.a));
                 self.mk_sort(l)
@@ -168,7 +171,9 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
             }
             Tag::MData => self.type_of(V::of_field(n.c))?,
             Tag::App => {
-                let t = self.type_of(V::of_field(n.a))?;
+                // (Lean has the type of one that [`Vk::proof_irrel`] left out: it makes no call for the head.)
+                let known = self.deep >= self.deepest && self.statically_not_proof(v);
+                let t = self.in_the_same_call(known, |k| k.type_of(V::of_field(n.a)))?;
                 let args = self.args(v);
                 // `infer_app` (inferring only): Lean's `funExpected` names the application.
                 match self.inst_args(t, &args)? {
@@ -176,9 +181,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
                     None => return self.fun_expected(v),
                 }
             }
-        };
-        self.memo_mut(k).ty = t;
-        Ok(t)
+        })
     }
 
     /// The function type `ft` instantiated with the values `xs`, one after another (the type

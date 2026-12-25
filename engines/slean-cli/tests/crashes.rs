@@ -60,6 +60,72 @@ fn a_process_that_crashes_leaves_a_line() {
     assert_eq!(run("#eval (#[] : Array Nat)[1]!\n"), (Some(0), vec![]));
 }
 
+/// spec 010 FR101: a command that ends the process does so once what those above it say is printed, however busy the machine is:
+/// by an exit, and by a number that no machine holds; also where a linter still works on a command further up, whose word comes first.
+/// It waits for nothing that stands behind itself, nor for what never comes: two tasks that end the process at once don't wait for each
+/// other, and of what stands behind a proof that ends it nothing is said.
+#[test]
+fn what_a_command_says_comes_before_the_end_of_the_process() {
+    let Some(toolchain) = slean_test_env::slean_toolchain() else {
+        return;
+    };
+    let dir = std::env::temp_dir().join(format!("slean-last-lines-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let dir = Dir(dir);
+    let run = |name: &str| {
+        let mut lean = slean_test_env::slean_tool(&toolchain, "lean");
+        // (a crash that is meant: the line that says so goes into a file of this test's, and not into the full check's)
+        lean.env("SLEAN_INTERNAL_CRASHES", dir.0.join("crashes"));
+        let ran = lean.arg(name).current_dir(&dir.0).output();
+        let ran = ran.unwrap();
+        (ran.status.code(), String::from_utf8(ran.stdout).unwrap())
+    };
+    let above = "#eval (1, 2)\ndef f := bad\n#check Nat\n";
+    let said =
+        "(1, 2)\nA.lean:2:9: error(lean.unknownIdentifier): Unknown identifier `bad`\nNat : Type\n";
+    for (end, code) in [
+        ("IO.Process.exit 3 : IO Unit", 3),
+        ("1 <<< 1000000000000 : Nat", 1),
+    ] {
+        std::fs::write(dir.0.join("A.lean"), format!("{above}#eval ({end})\n")).unwrap();
+        // more processes than processors, so that a thread waits for one when it wakes up
+        let at_once = 2 * std::thread::available_parallelism()
+            .map_or(8, |n| n.get())
+            .min(100);
+        std::thread::scope(|s| {
+            for _ in 0..at_once {
+                s.spawn(|| {
+                    for _ in 0..4 {
+                        assert_eq!(run("A.lean"), (Some(code), said.to_string()));
+                    }
+                });
+            }
+        });
+    }
+
+    let linter = "import Lean\nopen Lean Elab Command\n\
+         #eval show IO Unit from lintersRef.modify (·.push { run := fun _ => do IO.sleep 100; logInfo \"linted\" })\n\
+         #eval 1\n#eval 2\n#eval (IO.Process.exit 3 : IO Unit)\n#eval 4\n";
+    let two = "#eval 1\n#eval show IO Unit from do\n  for _ in [0, 1] do\n    let _ ← IO.asTask (IO.Process.exit 3 : IO Unit)\n  \
+         IO.sleep 60000\n#eval 4\n";
+    let proof =
+        "#eval 1\ntheorem t : 1 <<< 1000000000000 = 0 := by decide\n#check Nat\n#check Int\n";
+    for (name, text, code, said) in [
+        ("L.lean", linter, 3, "linted\n1\nlinted\n2\nlinted\n"),
+        ("T.lean", two, 3, "1\n"),
+        ("P.lean", proof, 1, "1\n"),
+    ] {
+        std::fs::write(dir.0.join(name), text).unwrap();
+        for _ in 0..10 {
+            let begun = std::time::Instant::now();
+            assert_eq!(run(name), (Some(code), said.to_string()), "{name}");
+            let took = begun.elapsed();
+            assert!(took.as_secs() < 30, "{name}: {took:?}");
+        }
+    }
+}
+
 /// spec 003 FR33: what an import built of Lean's library can't be written, a constant and its parts (on Lean v4.37.0 the maps
 /// that have their names are tries built when first asked for, which stay open): a file that writes there ends its process, though it writes only what was there, and on Linux it says why. One that
 /// writes so into a constant of its own goes on. (Each step is noted in a file: what `#eval` prints is held until it's over.)

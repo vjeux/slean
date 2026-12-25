@@ -1268,6 +1268,18 @@ impl SnapNode {
     }
 }
 
+impl Drop for SnapNode {
+    /// Gives up those that it alone kept, one after another: each inside the one before, a search's would need a stack as deep as
+    /// the search was long.
+    fn drop(&mut self) {
+        let mut parent = self.parent.take();
+        while let Some(mut at) = parent {
+            // (one that a branch or a handle keeps too ends it)
+            parent = std::rc::Rc::get_mut(&mut at).and_then(|node| node.parent.take());
+        }
+    }
+}
+
 /// What [`MCtx::snapshot`] saves: an `O(1)`-cloneable handle into the metavariable context's
 /// persistent version tree (the name generator and append-only declarations stay shared).
 #[derive(Clone, Debug)]
@@ -3498,6 +3510,38 @@ mod tests {
         a.restore(&root_snap);
         assert!(a.engine_assigned().is_empty());
         assert_eq!(a.value(mvars[0]), None);
+    }
+
+    /// spec 023 FR83: a search leaves a chain of snapshots as long as it was, each the next one's only owner. Freeing it takes no
+    /// deeper stack for a longer one, and those that a branch or a handle still keeps stay.
+    #[test]
+    fn a_long_chain_of_snapshots_is_freed_on_a_small_stack() {
+        const LONG: u32 = 200_000;
+        let freed = || {
+            let mut a = MCtx::new(Natural::ZERO, Natural::ZERO, vec![], vec![], [], []);
+            let mut middle = None;
+            for n in 1..=LONG {
+                // (what makes a snapshot of its own)
+                a.counters.mvars = u64::from(n).into();
+                let snap = a.snapshot();
+                if n == LONG / 2 {
+                    middle = Some(snap);
+                }
+            }
+            let middle = middle.expect("taken");
+            drop(a);
+            // What the handle keeps is its half, all of it.
+            let mut depth = 0;
+            let mut node = Some(&middle.0);
+            while let Some(at) = node {
+                assert_eq!(std::rc::Rc::strong_count(at), 1);
+                node = at.parent.as_ref();
+                depth += 1;
+            }
+            assert_eq!(depth, LONG / 2 + 1);
+        };
+        let thread = slean_base::thread::Builder::new().stack_size(64 << 10);
+        thread.spawn(freed).unwrap().join().unwrap();
     }
 
     /// spec 027 FR20: `instantiateMVars` saves an assigned metavariable's instantiated value as

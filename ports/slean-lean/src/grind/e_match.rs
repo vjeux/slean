@@ -513,15 +513,12 @@ pub fn process_offset(
                     }
                 }
             }
-        } else if let Some(k2) = crate::sym::arith::eval_num::entry_eval_nat_q(
-            crate::grind::handles::sym(goal(m)),
-            curr.clone(),
-        )?
-        .get()
-        .cloned()
-            && let Some(c1) = assign_gen_info_q(goal(m), gen_info, c.clone(), e)?
-                .get()
-                .cloned()
+        } else if let Some(k2) = crate::sym::arith::eval_num::eval_nat_alone(
+            crate::grind::handles::meta(goal(m)),
+            &curr,
+        )? && let Some(c1) = assign_gen_info_q(goal(m), gen_info, c.clone(), e)?
+            .get()
+            .cloned()
             && k2 >= *k
         {
             let e2 = crate::data::vocab::expr::mk_nat_lit(k2.sub(k));

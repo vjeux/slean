@@ -700,7 +700,7 @@ pub mod entries {
         super::has_sorry(&stx)
     }
     /// `UnusedVariables.collectReferences` (`state`: the `StateRefT References IO` reference).
-    #[lean_obj::lean_export("Lean.Linter.UnusedVariables.collectReferences", io, boxed)]
+    #[lean_obj::lean_export("Lean.Linter.UnusedVariables.collectReferences", io, boxed, reads = place)]
     pub fn collect_references(
         info_trees: &LArray<InfoTree>,
         cmd_stx_range: Range,
