@@ -341,11 +341,11 @@ pub fn process_pow_identity_vars(m: &mut RingM<'_>) -> Res<()> {
     let r = ring.to_ring();
     let ps = p.to_string();
     for i in start.to_small().unwrap_or(size)..size {
-        let x = vars.get(i).cloned().unwrap_or_else(|| {
-            // not a Lean exception: `panic_m`'s default, after its message.
-            let _ = crate::grind::handles::panic_m::<()>("Error: index out of bounds");
-            crate::data::vocab::expr_consts::inst_inhabited_expr()
-        });
+        let x = crate::data::panic::persistent_elem(
+            &vars,
+            &Nat::small(i),
+            crate::data::vocab::expr_consts::inst_inhabited_expr,
+        );
         let x2 = x.clone();
         let ps2 = ps.clone();
         trace_goal(goal(m), CLS_RING.get(), move |_| {

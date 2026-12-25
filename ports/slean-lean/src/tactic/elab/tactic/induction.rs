@@ -1483,7 +1483,7 @@ pub fn get_user_generalizing_fvar_ids(
             crate::data::panic::panic_with_pos(
                 lean_types::init::prelude::SyntaxApi::missing(),
                 "Lean.Elab.Tactic.Induction",
-                "Lean.Elab.Tactic.getUserGeneralizingFVarIds",
+                "_private.Lean.Elab.Tactic.Induction.0.Lean.Elab.Tactic.getUserGeneralizingFVarIds",
                 595,
                 6,
                 "getUserGeneralizingFVarIds: Unexpected syntax kind {stx.getKind}",

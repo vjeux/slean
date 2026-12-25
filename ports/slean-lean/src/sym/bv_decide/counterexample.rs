@@ -505,7 +505,7 @@ fn transform_bit_vec_equation(
             use lean_types::lean::declaration::ConstantInfoView;
             let ConstantInfoView::InductInfo { val } = info.view() else {
                 crate::sym::sym_m::lean_panic(
-                    "PANIC at _private.Lean.Meta.Tactic.BVDecide.Counterexample.0.Lean.Meta.Tactic.BVDecide.DiagnosisM.diagnose.transformEquation Lean.Meta.Tactic.BVDecide.Counterexample:257:61: unreachable code has been reached",
+                    "PANIC at _private.Lean.Meta.Tactic.BVDecide.Counterexample.0.Lean.Meta.Tactic.BVDecide.DiagnosisM.diagnose.transformBitVecEquation Lean.Meta.Tactic.BVDecide.Counterexample:257:61: unreachable code has been reached",
                 );
                 return Err(
                     crate::lean_globals::lean::exception::INST_INHABITED_EXCEPTION

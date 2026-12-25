@@ -6,6 +6,7 @@
 //! The `builtin_cbv_simproc` registrations stay the module's compiled initializer.
 
 use crate::core::rt::views::ExprExt;
+use crate::data::vocab::expr::const_levels_bang;
 use crate::m;
 use crate::meta::basic::MetaOps;
 use crate::meta::expr_match::safe::{app_args, app_args_m};
@@ -98,22 +99,9 @@ fn app_n(f: Expr, args: &[Expr]) -> Expr {
     args.iter().fold(f, |f, a| Expr::app(f, a.clone()))
 }
 
-/// `f.constLevels!` (Lean's panic gives `[]`).
-fn const_levels(f: &Expr) -> List<Level> {
-    match f.view() {
-        ExprView::Const { us, .. } => us.clone(),
-        _ => {
-            crate::sym::sym_m::lean_panic(
-                "PANIC at Lean.Expr.constLevels! Lean.Expr:1048:18: constant expected",
-            );
-            List::nil()
-        }
-    }
-}
-
 /// `mkConst n f.constLevels!`.
 fn cst_at(n: &lean_types::init::prelude::Name, f: &Expr) -> Expr {
-    Expr::r#const(n.clone(), const_levels(f))
+    Expr::r#const(n.clone(), const_levels_bang(f))
 }
 
 fn rfl() -> SResult {
@@ -337,9 +325,10 @@ fn reduce_instance(d: &mut SimpM<'_>, inst: &Expr) -> Res<Option<Expr>> {
 }
 
 /// The `decide c inst` reduction both `ite` cases share: `reduced` simplified, and the equation
-/// `decide c inst = bool` with its proof.
+/// `decide c inst = bool` with its proof. `at` is the function of Lean's and its line where that `unreachable!` stands.
 fn decide_result(
     d: &mut SimpM<'_>,
+    at: (&str, u32),
     c: &Expr,
     inst: &Expr,
     reduced: Expr,
@@ -365,9 +354,10 @@ fn decide_result(
         } => Ok((e_prime.clone(), proof.clone(), context_dependent)),
         _ => {
             // `let .step bool hbool _ cd := result | unreachable!`
-            crate::sym::sym_m::lean_panic(
-                "PANIC at Lean.Meta.Sym.Simp.simpAndMatchIteDecidable Lean.Meta.Tactic.Cbv.ControlFlow:124:42: unreachable code has been reached",
-            );
+            let (name, line) = at;
+            crate::sym::sym_m::lean_panic(&format!(
+                "PANIC at _private.Lean.Meta.Tactic.Cbv.ControlFlow.0.Lean.Meta.Sym.Simp.{name} Lean.Meta.Tactic.Cbv.ControlFlow:{line}:42: unreachable code has been reached"
+            ));
             crate::sym::simp::simp_m::throw_error(d, m!("<default>"))
         }
     }
@@ -397,7 +387,8 @@ pub fn simp_and_match_ite_decidable(
 ) -> Res<SResult> {
     match reduce_instance(d, inst)? {
         Some(reduced) => {
-            let (bool_, hbool, cd) = decide_result(d, c, inst, reduced)?;
+            let (bool_, hbool, cd) =
+                decide_result(d, ("simpAndMatchIteDecidable", 124), c, inst, reduced)?;
             let args = [
                 alpha.clone(),
                 c.clone(),
@@ -460,7 +451,13 @@ pub fn simp_and_match_ite_decidable_congr(
 ) -> Res<SResult> {
     match reduce_instance(d, inst2)? {
         Some(reduced) => {
-            let (bool_, hbool, cd) = decide_result(d, c2, inst2, reduced)?;
+            let (bool_, hbool, cd) = decide_result(
+                d,
+                ("simpAndMatchIteDecidableCongr", 151),
+                c2,
+                inst2,
+                reduced,
+            )?;
             let args = [
                 alpha.clone(),
                 c.clone(),
@@ -760,7 +757,8 @@ pub fn simp_and_match_d_ite_decidable(
 ) -> Res<SResult> {
     match reduce_instance(d, inst)? {
         Some(reduced) => {
-            let (bool_, hbool, cd) = decide_result(d, c, inst, reduced)?;
+            let (bool_, hbool, cd) =
+                decide_result(d, ("simpAndMatchDIteDecidable", 240), c, inst, reduced)?;
             match match_bool(meta(d), &bool_) {
                 Some(true) => {
                     let h = app_n(
@@ -845,7 +843,13 @@ pub fn simp_and_match_d_ite_decidable_congr(
 ) -> Res<SResult> {
     match reduce_instance(d, inst2)? {
         Some(reduced) => {
-            let (bool_, hbool, cd) = decide_result(d, c2, inst2, reduced)?;
+            let (bool_, hbool, cd) = decide_result(
+                d,
+                ("simpAndMatchDIteDecidableCongr", 270),
+                c2,
+                inst2,
+                reduced,
+            )?;
             match match_bool(meta(d), &bool_) {
                 Some(true) => {
                     let hc2 = app_n(

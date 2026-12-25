@@ -63,7 +63,9 @@ names! {
 fn unreachable_str(decl: &str, line: u32) -> &'static str {
     crate::compiler_ir::panic_at(
         Obj::boxed(0),
-        &format!("Lean.Compiler.LCNF.ImpureType.Lean.Expr.{decl}"),
+        &format!(
+            "_private.Lean.Compiler.LCNF.EmitC.0.Lean.Compiler.LCNF.ImpureType.Lean.Expr.{decl}"
+        ),
         "Lean.Compiler.LCNF.EmitC",
         line,
         9,
@@ -627,7 +629,7 @@ impl Emit {
         if args.is_empty() {
             crate::compiler_ir::panic_at(
                 Obj::boxed(0),
-                "Lean.Compiler.LCNF.emitGroundDecl.groundNameMkStrToCLit",
+                "_private.Lean.Compiler.LCNF.EmitC.0.Lean.Compiler.LCNF.emitGroundDecl.groundNameMkStrToCLit",
                 "Lean.Compiler.LCNF.EmitC",
                 383,
                 4,
@@ -711,7 +713,7 @@ impl Emit {
         if scalar_args.len() % 8 != 0 {
             crate::compiler_ir::panic_at(
                 Obj::boxed(0),
-                "Lean.Compiler.LCNF.emitGroundDecl.compileCtor",
+                "_private.Lean.Compiler.LCNF.EmitC.0.Lean.Compiler.LCNF.emitGroundDecl.compileCtor",
                 "Lean.Compiler.LCNF.EmitC",
                 416,
                 4,
@@ -1104,7 +1106,7 @@ impl Emit {
                 if args.is_empty() {
                     crate::compiler_ir::panic_at(
                         Obj::boxed(0),
-                        "Lean.Compiler.LCNF.emitLetDecl.emitAp",
+                        "_private.Lean.Compiler.LCNF.EmitC.0.Lean.Compiler.LCNF.emitLetDecl.emitAp",
                         "Lean.Compiler.LCNF.EmitC",
                         675,
                         4,
@@ -1305,7 +1307,7 @@ impl Emit {
         if ps.len() != args.len() {
             crate::compiler_ir::panic_at(
                 Obj::boxed(0),
-                "Lean.Compiler.LCNF.emitTailCall",
+                "_private.Lean.Compiler.LCNF.EmitC.0.Lean.Compiler.LCNF.emitTailCall",
                 "Lean.Compiler.LCNF.EmitC",
                 730,
                 2,
@@ -1413,7 +1415,7 @@ impl Emit {
                         if *n != Nat::small(1) {
                             crate::compiler_ir::panic_at(
                                 Obj::boxed(0),
-                                "Lean.Compiler.LCNF.emitBasicBlock.emitDec",
+                                "_private.Lean.Compiler.LCNF.EmitC.0.Lean.Compiler.LCNF.emitBasicBlock.emitDec",
                                 "Lean.Compiler.LCNF.EmitC",
                                 828,
                                 4,

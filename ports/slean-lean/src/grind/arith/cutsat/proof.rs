@@ -40,6 +40,7 @@ use slean_rt::containers::{HashMapExt, PersistentArrayExt, PersistentHashMapExt}
 use lean_types::lean::meta::tactic::grind::arith::cutsat::proof::EpochDecls;
 
 use crate::core::rt::message::indent_expr;
+use crate::data::panic::elem;
 use crate::m;
 use crate::sym::arith::to_expr::{int_to_expr, nat_to_expr};
 use crate::sym::expr_match::safe::{app_of, spine};
@@ -172,17 +173,17 @@ fn get_curr_vars(m: &mut PM<'_>) -> Res<Vars> {
 
 /// `getContext` (private): the auxiliary free variable for the variable context of the current
 /// split depth and epoch (see `mkProof`), allocated on first use.
-fn get_context(m: &mut PM<'_>) -> Res<Expr> {
+fn get_context(m: &mut PM<'_>) -> Expr {
     let key = CtxKey::mk(m.ctx().depth().clone(), m.ctx().epoch().clone());
     if let Some(ctx) = m.inner_mut().with_state(|s| s.ctxs().get(&key).cloned()) {
-        return Ok(ctx.fvar().clone());
+        return ctx.fvar().clone();
     }
     let fvar = fresh_fvar(m);
     let v = CtxVar::mk(fvar.clone());
     m.inner_mut()
         .state()
         .update(move |s| s.clone().with_ctxs(s.ctxs().clone().insert(key, v)));
-    Ok(fvar)
+    fvar
 }
 
 /// `getRingContext` (private): the auxiliary free variable for the `CommRing` variable context of
@@ -349,6 +350,16 @@ fn fresh_fvar(m: &mut PM<'_>) -> Expr {
     Expr::fvar(id)
 }
 
+/// An epoch without a declaration, which is `EpochDecls`'s default too.
+fn empty_decls() -> EpochDecls {
+    let none = || slean_rt::containers::hash_map::raw::empty(8);
+    EpochDecls::mk(
+        HashMap::from_obj(none()),
+        HashMap::from_obj(none()),
+        HashMap::from_obj(none()),
+    )
+}
+
 /// The epoch's declarations, the decl map projected by `proj` holding `a` (by `ops`), or a fresh
 /// free variable declared for it (`declareInEpoch proj upd a`).
 fn declare_in_epoch(
@@ -359,10 +370,9 @@ fn declare_in_epoch(
 ) -> Res<Expr> {
     {
         let epoch = idx(m.ctx().epoch());
-        let ds = m.inner_mut().with_state(|s| s.decls().get(epoch).cloned());
-        let Some(ds) = ds else {
-            return panic_m("Error: index out of bounds");
-        };
+        let ds = m
+            .inner_mut()
+            .with_state(|s| elem(s.decls().as_slice(), epoch, empty_decls));
         if let Some(x) = find(&ds) {
             return Ok(x);
         }
@@ -614,7 +624,7 @@ fn mk_or_hull_alt_proof(m: &mut PM<'_>, q: &Expr, d: Expr, h: Expr, alt: &OrHull
         alt.lhs().clone(),
         alt.rhs().clone(),
     ));
-    let ctx = get_context(m)?;
+    let ctx = get_context(m);
     let lhs = mk_expr_decl(m, alt.lhs())?;
     let rhs = mk_expr_decl(m, alt.rhs())?;
     let p_decl = mk_poly_decl(m, &p)?;
@@ -716,7 +726,7 @@ fn mk_mul_eq_proof(
     match h.view() {
         MulEqProofView::Const { k, h } => {
             let (k, h) = (k.clone(), h.clone());
-            let ctx = get_context(m)?;
+            let ctx = get_context(m);
             let xv = mk_var_decl(m, x)?;
             let pd = mk_poly_decl(m, c2.p())?;
             Ok(apps(lin("of_var_eq"), [ctx, xv, i(&k), pd, refl_true(), h]))
@@ -730,7 +740,7 @@ fn mk_mul_eq_proof(
                 ))?;
             }
             let y = get_var_of(m, &av)?;
-            let ctx = get_context(m)?;
+            let ctx = get_context(m);
             let xv = mk_var_decl(m, x)?;
             let yv = mk_var_decl(m, &y)?;
             let pd = mk_poly_decl(m, c2.p())?;
@@ -766,7 +776,7 @@ fn mul_go_var(
         return Ok(MulEqProof::none());
     };
     let x = get_var_of(m, e)?;
-    let ctx = get_context(m)?;
+    let ctx = get_context(m);
     let xv = mk_var_decl(m, &x)?;
     let pd = mk_poly_decl(m, c.p())?;
     let hc = eq_to_expr_proof(m, c)?;
@@ -906,7 +916,7 @@ fn mk_div_mod_eq_proof(
         return Ok(refl_true());
     };
     let b_var = get_var_of(m, &b)?;
-    let ctx = get_context(m)?;
+    let ctx = get_context(m);
     let bv = mk_var_decl(m, &b_var)?;
     let pd = mk_poly_decl(m, c.p())?;
     let hc = eq_to_expr_proof(m, c.clone())?;
@@ -921,7 +931,7 @@ fn mk_div_mod_eq_proof(
     };
     if let Some(y) = y.get() {
         let h = apps(lin(name1), [a, b, ek, h]);
-        let ctx = get_context(m)?;
+        let ctx = get_context(m);
         let xv = mk_var_decl(m, &x)?;
         let yv = mk_var_decl(m, y)?;
         let pd = mk_poly_decl(m, c2.p())?;
@@ -953,7 +963,7 @@ fn mk_div_mod_eq_proof(
     // `of_var_eq` as in the compiled code; `toExpr b'` is a fresh one there too.
     let ekk = i(&kk);
     let h = apps(lin(name2), [a, b, i(&b2), ekk.clone(), h, refl_true()]);
-    let ctx = get_context(m)?;
+    let ctx = get_context(m);
     let xv = mk_var_decl(m, &x)?;
     let pd = mk_poly_decl(m, c2.p())?;
     Ok(apps(lin("of_var_eq"), [ctx, xv, ekk, pd, refl_true(), h]))
@@ -987,7 +997,7 @@ fn mk_pow_eq_proof(
     )]);
     let h1 = match ca.get() {
         Some(ca) => {
-            let ctx = get_context(m)?;
+            let ctx = get_context(m);
             let av = get_var_of(m, &a)?;
             let avd = mk_var_decl(m, &av)?;
             let pd = mk_poly_decl(m, ca.p())?;
@@ -1004,7 +1014,7 @@ fn mk_pow_eq_proof(
         Some(cb) => {
             let r = super::nat::mk_nat_var(goal(m), b.clone())?;
             let b2 = r.fst().clone();
-            let ctx = get_context(m)?;
+            let ctx = get_context(m);
             let bv = get_var_of(m, &b2)?;
             let bvd = mk_var_decl(m, &bv)?;
             let pd = mk_poly_decl(m, cb.p())?;
@@ -1023,7 +1033,7 @@ fn mk_pow_eq_proof(
         lin("pow_eq"),
         [a, b, i(ka), i(&kb_int), ek.clone(), h1, h2, refl_true()],
     );
-    let ctx = get_context(m)?;
+    let ctx = get_context(m);
     let xv = mk_var_decl(m, &x)?;
     let pd = mk_poly_decl(m, c2.p())?;
     Ok(apps(lin("of_var_eq"), [ctx, xv, ek, pd, refl_true(), h]))
@@ -1055,7 +1065,7 @@ fn eq_to_expr_proof_core(m: &mut PM<'_>, c2: EqCnstr) -> Res<Expr> {
             }
             EqCnstrProofView::Core { a, b, p1, p2: q2 } => {
                 let h = crate::grind::proof::mk_eq_proof(goal(m), a.clone(), b.clone())?;
-                let ctx = get_context(m)?;
+                let ctx = get_context(m);
                 let d1 = mk_poly_decl(m, p1)?;
                 let d2 = mk_poly_decl(m, q2)?;
                 let d3 = mk_poly_decl(m, &p2)?;
@@ -1071,7 +1081,7 @@ fn eq_to_expr_proof_core(m: &mut PM<'_>, c2: EqCnstr) -> Res<Expr> {
             } => {
                 let he = crate::grind::proof::mk_eq_proof(goal(m), a.clone(), b.clone())?;
                 let h = Expr::app(to_int_thm.clone(), he);
-                let ctx = get_context(m)?;
+                let ctx = get_context(m);
                 let el = mk_expr_decl(m, lhs)?;
                 let er = mk_expr_decl(m, rhs)?;
                 let d = mk_poly_decl(m, &p2)?;
@@ -1079,7 +1089,7 @@ fn eq_to_expr_proof_core(m: &mut PM<'_>, c2: EqCnstr) -> Res<Expr> {
                 Ok(apps(lin("eq_norm_expr_rfl"), [ctx, el, er, d, r, h]))
             }
             EqCnstrProofView::Hyp { h, lhs, rhs } => {
-                let ctx = get_context(m)?;
+                let ctx = get_context(m);
                 let el = mk_expr_decl(m, lhs)?;
                 let er = mk_expr_decl(m, rhs)?;
                 let d = mk_poly_decl(m, &p2)?;
@@ -1091,7 +1101,7 @@ fn eq_to_expr_proof_core(m: &mut PM<'_>, c2: EqCnstr) -> Res<Expr> {
             }
             EqCnstrProofView::Defn { e, p } => {
                 let x = get_var_of(m, e)?;
-                let ctx = get_context(m)?;
+                let ctx = get_context(m);
                 let xv = mk_var_decl(m, &x)?;
                 let pd = mk_poly_decl(m, p)?;
                 let d = mk_poly_decl(m, &p2)?;
@@ -1100,7 +1110,7 @@ fn eq_to_expr_proof_core(m: &mut PM<'_>, c2: EqCnstr) -> Res<Expr> {
                 Ok(apps(lin("eq_def_rfl"), [ctx, xv, pd, d, r, er]))
             }
             EqCnstrProofView::DefnExpr { h, x, e_prime } => {
-                let ctx = get_context(m)?;
+                let ctx = get_context(m);
                 let xv = mk_var_decl(m, x)?;
                 let ed = mk_expr_decl(m, e_prime)?;
                 let d = mk_poly_decl(m, &p2)?;
@@ -1108,7 +1118,7 @@ fn eq_to_expr_proof_core(m: &mut PM<'_>, c2: EqCnstr) -> Res<Expr> {
                 Ok(apps(lin("eq_def'_rfl"), [ctx, xv, ed, d, r, h.clone()]))
             }
             EqCnstrProofView::Norm { c } => {
-                let ctx = get_context(m)?;
+                let ctx = get_context(m);
                 let d1 = mk_poly_decl(m, c.p())?;
                 let d2 = mk_poly_decl(m, &p2)?;
                 let r = mk_poly_refl(m, &p2)?;
@@ -1117,7 +1127,7 @@ fn eq_to_expr_proof_core(m: &mut PM<'_>, c2: EqCnstr) -> Res<Expr> {
             }
             EqCnstrProofView::DivCoeffs { c } => {
                 let k = poly_ops::gcd_coeffs(c.p(), poly_ops::get_const(c.p()));
-                let ctx = get_context(m)?;
+                let ctx = get_context(m);
                 let d1 = mk_poly_decl(m, c.p())?;
                 let d2 = mk_poly_decl(m, &p2)?;
                 let hc = eq_to_expr_proof(m, c.clone())?;
@@ -1126,7 +1136,7 @@ fn eq_to_expr_proof_core(m: &mut PM<'_>, c2: EqCnstr) -> Res<Expr> {
             EqCnstrProofView::Subst { x, c1, c2: c22 } => {
                 let a = poly_ops::coeff(c1.p(), x);
                 let b = poly_ops::coeff(c22.p(), x);
-                let ctx = get_context(m)?;
+                let ctx = get_context(m);
                 let d1 = mk_poly_decl(m, c1.p())?;
                 let d2 = mk_poly_decl(m, c22.p())?;
                 let d3 = mk_poly_decl(m, &p2)?;
@@ -1139,7 +1149,7 @@ fn eq_to_expr_proof_core(m: &mut PM<'_>, c2: EqCnstr) -> Res<Expr> {
                 ))
             }
             EqCnstrProofView::OfLeGe { c1, c2: c22 } => {
-                let ctx = get_context(m)?;
+                let ctx = get_context(m);
                 let d1 = mk_poly_decl(m, c1.p())?;
                 let d2 = mk_poly_decl(m, c22.p())?;
                 let h1 = le_to_expr_proof(m, c1.clone())?;
@@ -1147,13 +1157,13 @@ fn eq_to_expr_proof_core(m: &mut PM<'_>, c2: EqCnstr) -> Res<Expr> {
                 Ok(apps(lin("eq_of_le_ge"), [ctx, d1, d2, refl_true(), h1, h2]))
             }
             EqCnstrProofView::OfZeroDvd { c } => {
-                let ctx = get_context(m)?;
+                let ctx = get_context(m);
                 let d = mk_poly_decl(m, c.p())?;
                 let h = dvd_to_expr_proof(m, c.clone())?;
                 Ok(apps(lin("eq_of_zero_dvd"), [ctx, d, h]))
             }
             EqCnstrProofView::OfDvdDiv { c, e, x, t } => {
-                let ctx = get_context(m)?;
+                let ctx = get_context(m);
                 let ed = mk_expr_decl(m, e)?;
                 let d1 = mk_poly_decl(m, c.p())?;
                 let d2 = mk_poly_decl(m, &p2)?;
@@ -1171,7 +1181,7 @@ fn eq_to_expr_proof_core(m: &mut PM<'_>, c2: EqCnstr) -> Res<Expr> {
             }
             EqCnstrProofView::CommRingNorm { c, e, p } => {
                 let h = ring_norm(m, e, p)?;
-                let ctx = get_context(m)?;
+                let ctx = get_context(m);
                 let d1 = mk_poly_decl(m, c.p())?;
                 let d2 = mk_poly_decl(m, &p2)?;
                 let hc = eq_to_expr_proof(m, c.clone())?;
@@ -1186,7 +1196,7 @@ fn eq_to_expr_proof_core(m: &mut PM<'_>, c2: EqCnstr) -> Res<Expr> {
             } => {
                 let h = ring_norm(m, re, rp)?;
                 let x = get_var_of(m, e)?;
-                let ctx = get_context(m)?;
+                let ctx = get_context(m);
                 let xv = mk_var_decl(m, &x)?;
                 let d1 = mk_poly_decl(m, p)?;
                 let d2 = mk_poly_decl(m, p_prime)?;
@@ -1207,7 +1217,7 @@ fn eq_to_expr_proof_core(m: &mut PM<'_>, c2: EqCnstr) -> Res<Expr> {
                 p_prime,
             } => {
                 let h2 = ring_norm(m, re, rp)?;
-                let ctx = get_context(m)?;
+                let ctx = get_context(m);
                 let xv = mk_var_decl(m, x)?;
                 let ed = mk_expr_decl(m, e_prime)?;
                 let d1 = mk_poly_decl(m, p)?;
@@ -1274,7 +1284,7 @@ fn dvd_to_expr_proof_core(m: &mut PM<'_>, c2: DvdCnstr) -> Res<Expr> {
                 let he = crate::grind::goal_types::mk_eq_true_proof(goal(m), e.clone())?;
                 let he = crate::meta::app_builder::exports::mk_of_eq_true(meta(goal(m)), he)?;
                 let h = Expr::app(thm.clone(), he);
-                let ctx = get_context(m)?;
+                let ctx = get_context(m);
                 let ad = mk_expr_decl(m, a)?;
                 let pd = mk_poly_decl(m, &p2)?;
                 Ok(apps(
@@ -1283,7 +1293,7 @@ fn dvd_to_expr_proof_core(m: &mut PM<'_>, c2: DvdCnstr) -> Res<Expr> {
                 ))
             }
             DvdCnstrProofView::Norm { c } => {
-                let ctx = get_context(m)?;
+                let ctx = get_context(m);
                 let d1 = mk_poly_decl(m, c.p())?;
                 let d3 = mk_poly_decl(m, &p2)?;
                 let hc = dvd_to_expr_proof(m, c.clone())?;
@@ -1293,7 +1303,7 @@ fn dvd_to_expr_proof_core(m: &mut PM<'_>, c2: DvdCnstr) -> Res<Expr> {
                 ))
             }
             DvdCnstrProofView::Elim { c } => {
-                let ctx = get_context(m)?;
+                let ctx = get_context(m);
                 let d1 = mk_poly_decl(m, c.p())?;
                 let d3 = mk_poly_decl(m, &p2)?;
                 let hc = dvd_to_expr_proof(m, c.clone())?;
@@ -1309,7 +1319,7 @@ fn dvd_to_expr_proof_core(m: &mut PM<'_>, c2: DvdCnstr) -> Res<Expr> {
                 } else {
                     g
                 };
-                let ctx = get_context(m)?;
+                let ctx = get_context(m);
                 let d1 = mk_poly_decl(m, c.p())?;
                 let d3 = mk_poly_decl(m, &p2)?;
                 let hc = dvd_to_expr_proof(m, c.clone())?;
@@ -1319,7 +1329,7 @@ fn dvd_to_expr_proof_core(m: &mut PM<'_>, c2: DvdCnstr) -> Res<Expr> {
                 ))
             }
             DvdCnstrProofView::BmodCoeffs { c, a } => {
-                let ctx = get_context(m)?;
+                let ctx = get_context(m);
                 let d1 = mk_poly_decl(m, c.p())?;
                 let d3 = mk_poly_decl(m, &p2)?;
                 let hc = dvd_to_expr_proof(m, c.clone())?;
@@ -1337,7 +1347,7 @@ fn dvd_to_expr_proof_core(m: &mut PM<'_>, c2: DvdCnstr) -> Res<Expr> {
                     r.snd().fst().clone(),
                     r.snd().snd().clone(),
                 );
-                let ctx = get_context(m)?;
+                let ctx = get_context(m);
                 let p1d = mk_poly_decl(m, c1.p())?;
                 let p2d = mk_poly_decl(m, c22.p())?;
                 let p3d = mk_poly_decl(m, &p2)?;
@@ -1361,7 +1371,7 @@ fn dvd_to_expr_proof_core(m: &mut PM<'_>, c2: DvdCnstr) -> Res<Expr> {
                 Ok(apps(rr, [refl_true(), h1, h2]))
             }
             DvdCnstrProofView::SolveElim { c1, c2: c22 } => {
-                let ctx = get_context(m)?;
+                let ctx = get_context(m);
                 let p1d = mk_poly_decl(m, c1.p())?;
                 let p2d = mk_poly_decl(m, c22.p())?;
                 let p3d = mk_poly_decl(m, &p2)?;
@@ -1384,13 +1394,13 @@ fn dvd_to_expr_proof_core(m: &mut PM<'_>, c2: DvdCnstr) -> Res<Expr> {
                 ))
             }
             DvdCnstrProofView::OfEqZero { c } => {
-                let ctx = get_context(m)?;
+                let ctx = get_context(m);
                 let d3 = mk_poly_decl(m, &p2)?;
                 let hc = eq_to_expr_proof(m, c.clone())?;
                 Ok(apps(lin("dvd_of_eq_zero"), [ctx, i(&d2), d3, hc]))
             }
             DvdCnstrProofView::Subst { x, c1, c2: c22 } => {
-                let ctx = get_context(m)?;
+                let ctx = get_context(m);
                 let xv = mk_var_decl(m, x)?;
                 let d1 = mk_poly_decl(m, c1.p())?;
                 let dd = mk_poly_decl(m, c22.p())?;
@@ -1413,7 +1423,7 @@ fn dvd_to_expr_proof_core(m: &mut PM<'_>, c2: DvdCnstr) -> Res<Expr> {
                         } else {
                             "cooper_right_split_dvd"
                         };
-                        let ctx = get_context(m)?;
+                        let ctx = get_context(m);
                         let d1 = mk_poly_decl(m, c1.p())?;
                         let dd2 = mk_poly_decl(m, c22.p())?;
                         let d3 = mk_poly_decl(m, &p2)?;
@@ -1429,7 +1439,7 @@ fn dvd_to_expr_proof_core(m: &mut PM<'_>, c2: DvdCnstr) -> Res<Expr> {
                         } else {
                             "cooper_dvd_right_split_dvd1"
                         };
-                        let ctx = get_context(m)?;
+                        let ctx = get_context(m);
                         let d1 = mk_poly_decl(m, c1.p())?;
                         let dd2 = mk_poly_decl(m, c22.p())?;
                         let dc3 = mk_poly_decl(m, c3.p())?;
@@ -1468,7 +1478,7 @@ fn dvd_to_expr_proof_core(m: &mut PM<'_>, c2: DvdCnstr) -> Res<Expr> {
                 } else {
                     "cooper_dvd_right_split_dvd2"
                 };
-                let ctx = get_context(m)?;
+                let ctx = get_context(m);
                 let d1 = mk_poly_decl(m, c1.p())?;
                 let dd2 = mk_poly_decl(m, c22.p())?;
                 let dc3 = mk_poly_decl(m, c3.p())?;
@@ -1496,7 +1506,7 @@ fn dvd_to_expr_proof_core(m: &mut PM<'_>, c2: DvdCnstr) -> Res<Expr> {
             }
             DvdCnstrProofView::CommRingNorm { c, e, p } => {
                 let h = ring_norm(m, e, p)?;
-                let ctx = get_context(m)?;
+                let ctx = get_context(m);
                 let d1 = mk_poly_decl(m, c.p())?;
                 let d3 = mk_poly_decl(m, &p2)?;
                 let hc = dvd_to_expr_proof(m, c.clone())?;
@@ -1533,7 +1543,7 @@ fn le_to_expr_proof_core(m: &mut PM<'_>, c2: LeCnstr) -> Res<Expr> {
             LeCnstrProofView::CoreNeg { e, p } => {
                 let he = crate::grind::goal_types::mk_eq_false_proof(goal(m), e.clone())?;
                 let h = crate::meta::app_builder::exports::mk_of_eq_false(meta(goal(m)), he)?;
-                let ctx = get_context(m)?;
+                let ctx = get_context(m);
                 let d1 = mk_poly_decl(m, p)?;
                 let d2 = mk_poly_decl(m, &p2)?;
                 Ok(apps(lin("le_neg"), [ctx, d1, d2, refl_true(), h]))
@@ -1553,7 +1563,7 @@ fn le_to_expr_proof_core(m: &mut PM<'_>, c2: LeCnstr) -> Res<Expr> {
                     crate::meta::app_builder::exports::mk_of_eq_false_core_e(e.clone(), he)
                 };
                 let h = Expr::app(to_int_thm.clone(), h);
-                let ctx = get_context(m)?;
+                let ctx = get_context(m);
                 let el = mk_expr_decl(m, lhs)?;
                 let er = mk_expr_decl(m, rhs)?;
                 let d = mk_poly_decl(m, &p2)?;
@@ -1564,7 +1574,7 @@ fn le_to_expr_proof_core(m: &mut PM<'_>, c2: LeCnstr) -> Res<Expr> {
                 if pos {
                     let he = crate::grind::goal_types::mk_eq_true_proof(goal(m), e.clone())?;
                     let h = crate::meta::app_builder::exports::mk_of_eq_true(meta(goal(m)), he)?;
-                    let ctx = get_context(m)?;
+                    let ctx = get_context(m);
                     let el = mk_expr_decl(m, lhs)?;
                     let er = mk_expr_decl(m, rhs)?;
                     let d = mk_poly_decl(m, &p2)?;
@@ -1573,7 +1583,7 @@ fn le_to_expr_proof_core(m: &mut PM<'_>, c2: LeCnstr) -> Res<Expr> {
                 } else {
                     let he = crate::grind::goal_types::mk_eq_false_proof(goal(m), e.clone())?;
                     let h = crate::meta::app_builder::exports::mk_of_eq_false(meta(goal(m)), he)?;
-                    let ctx = get_context(m)?;
+                    let ctx = get_context(m);
                     let el = mk_expr_decl(m, lhs)?;
                     let er = mk_expr_decl(m, rhs)?;
                     let d = mk_poly_decl(m, &p2)?;
@@ -1588,7 +1598,7 @@ fn le_to_expr_proof_core(m: &mut PM<'_>, c2: LeCnstr) -> Res<Expr> {
                 a.clone(),
             )),
             LeCnstrProofView::Hyp { h, lhs, rhs } => {
-                let ctx = get_context(m)?;
+                let ctx = get_context(m);
                 let el = mk_expr_decl(m, lhs)?;
                 let er = mk_expr_decl(m, rhs)?;
                 let d = mk_poly_decl(m, &p2)?;
@@ -1601,7 +1611,7 @@ fn le_to_expr_proof_core(m: &mut PM<'_>, c2: LeCnstr) -> Res<Expr> {
             LeCnstrProofView::Bound { h } => Ok(h.clone()),
             LeCnstrProofView::Dec { h } => Ok(Expr::fvar(h.clone())),
             LeCnstrProofView::Norm { c } => {
-                let ctx = get_context(m)?;
+                let ctx = get_context(m);
                 let d1 = mk_poly_decl(m, c.p())?;
                 let d2 = mk_poly_decl(m, &p2)?;
                 let r = mk_poly_refl(m, &p2)?;
@@ -1610,7 +1620,7 @@ fn le_to_expr_proof_core(m: &mut PM<'_>, c2: LeCnstr) -> Res<Expr> {
             }
             LeCnstrProofView::DivCoeffs { c } => {
                 let k = gcd_coeffs_prime(c.p());
-                let ctx = get_context(m)?;
+                let ctx = get_context(m);
                 let d1 = mk_poly_decl(m, c.p())?;
                 let d2 = mk_poly_decl(m, &p2)?;
                 let hc = le_to_expr_proof(m, c.clone())?;
@@ -1620,7 +1630,7 @@ fn le_to_expr_proof_core(m: &mut PM<'_>, c2: LeCnstr) -> Res<Expr> {
                 ))
             }
             LeCnstrProofView::Combine { c1, c2: c22 } => {
-                let ctx = get_context(m)?;
+                let ctx = get_context(m);
                 let d1 = mk_poly_decl(m, c1.p())?;
                 let d2 = mk_poly_decl(m, c22.p())?;
                 let d3 = mk_poly_decl(m, &p2)?;
@@ -1640,7 +1650,7 @@ fn le_to_expr_proof_core(m: &mut PM<'_>, c2: LeCnstr) -> Res<Expr> {
                         &poly_ops::lead_coeff(c1.p()).nat_abs().to_int(),
                     ),
                 );
-                let ctx = get_context(m)?;
+                let ctx = get_context(m);
                 let d1 = mk_poly_decl(m, c1.p())?;
                 let d2 = mk_poly_decl(m, c22.p())?;
                 let dp = mk_poly_decl(m, &p)?;
@@ -1661,7 +1671,7 @@ fn le_to_expr_proof_core(m: &mut PM<'_>, c2: LeCnstr) -> Res<Expr> {
                 } else {
                     "eq_le_subst_nonpos_rfl"
                 };
-                let ctx = get_context(m)?;
+                let ctx = get_context(m);
                 let xv = mk_var_decl(m, x)?;
                 let d1 = mk_poly_decl(m, c1.p())?;
                 let d2 = mk_poly_decl(m, c22.p())?;
@@ -1675,7 +1685,7 @@ fn le_to_expr_proof_core(m: &mut PM<'_>, c2: LeCnstr) -> Res<Expr> {
                 ))
             }
             LeCnstrProofView::OfLeDiseq { c1, c2: c22 } => {
-                let ctx = get_context(m)?;
+                let ctx = get_context(m);
                 let d1 = mk_poly_decl(m, c1.p())?;
                 let d2 = mk_poly_decl(m, c22.p())?;
                 let d3 = mk_poly_decl(m, &p2)?;
@@ -1687,7 +1697,7 @@ fn le_to_expr_proof_core(m: &mut PM<'_>, c2: LeCnstr) -> Res<Expr> {
                 ))
             }
             LeCnstrProofView::DvdTightMod { c1, c2: c22, t, g } => {
-                let ctx = get_context(m)?;
+                let ctx = get_context(m);
                 let d1 = mk_poly_decl(m, c1.p())?;
                 let d2 = mk_poly_decl(m, c22.p())?;
                 let d3 = mk_poly_decl(m, &p2)?;
@@ -1711,7 +1721,7 @@ fn le_to_expr_proof_core(m: &mut PM<'_>, c2: LeCnstr) -> Res<Expr> {
                     &LArray::from_vec(vec![Expr::fvar(dec_var.clone())]),
                 );
                 let h_not = Expr::lam(H.get().clone(), ty, body, BinderInfo::Default);
-                let ctx = get_context(m)?;
+                let ctx = get_context(m);
                 let d1 = mk_poly_decl(m, c1.p())?;
                 let d2 = mk_poly_decl(m, &q2)?;
                 let d3 = mk_poly_decl(m, &p2)?;
@@ -1737,7 +1747,7 @@ fn le_to_expr_proof_core(m: &mut PM<'_>, c2: LeCnstr) -> Res<Expr> {
                         } else {
                             "cooper_right_split_ineq"
                         };
-                        let ctx = get_context(m)?;
+                        let ctx = get_context(m);
                         let d1 = mk_poly_decl(m, c1.p())?;
                         let d2 = mk_poly_decl(m, c22.p())?;
                         let d3 = mk_poly_decl(m, &p2)?;
@@ -1753,7 +1763,7 @@ fn le_to_expr_proof_core(m: &mut PM<'_>, c2: LeCnstr) -> Res<Expr> {
                         } else {
                             "cooper_dvd_right_split_ineq"
                         };
-                        let ctx = get_context(m)?;
+                        let ctx = get_context(m);
                         let d1 = mk_poly_decl(m, c1.p())?;
                         let d2 = mk_poly_decl(m, c22.p())?;
                         let dc3 = mk_poly_decl(m, c3.p())?;
@@ -1779,7 +1789,7 @@ fn le_to_expr_proof_core(m: &mut PM<'_>, c2: LeCnstr) -> Res<Expr> {
             }
             LeCnstrProofView::OrHull { e, alts } => {
                 let q = mk_poly_decl(m, &p2)?;
-                let ctx = get_context(m)?;
+                let ctx = get_context(m);
                 let motive = crate::data::vocab::expr3::mk_int_le(
                     apps(cnst0(POLY_DENOTE_PRIME.get()), [ctx, q.clone()]),
                     mk_int_lit(&Int::from_i64(0)),
@@ -1795,7 +1805,7 @@ fn le_to_expr_proof_core(m: &mut PM<'_>, c2: LeCnstr) -> Res<Expr> {
             }
             LeCnstrProofView::CommRingNorm { c, e, p } => {
                 let h = ring_norm(m, e, p)?;
-                let ctx = get_context(m)?;
+                let ctx = get_context(m);
                 let d1 = mk_poly_decl(m, c.p())?;
                 let d2 = mk_poly_decl(m, &p2)?;
                 let hc = le_to_expr_proof(m, c.clone())?;
@@ -1838,7 +1848,7 @@ fn diseq_to_expr_proof_core(m: &mut PM<'_>, c2: DiseqCnstr) -> Res<Expr> {
             }
             DiseqCnstrProofView::Core { a, b, p1, p2: q2 } => {
                 let h = crate::grind::diseq::mk_diseq_proof(goal(m), a.clone(), b.clone())?;
-                let ctx = get_context(m)?;
+                let ctx = get_context(m);
                 let d1 = mk_poly_decl(m, p1)?;
                 let d2 = mk_poly_decl(m, q2)?;
                 let d3 = mk_poly_decl(m, &p2)?;
@@ -1856,7 +1866,7 @@ fn diseq_to_expr_proof_core(m: &mut PM<'_>, c2: DiseqCnstr) -> Res<Expr> {
             } => {
                 let he = crate::grind::diseq::mk_diseq_proof(goal(m), a.clone(), b.clone())?;
                 let h = Expr::app(to_int_thm.clone(), he);
-                let ctx = get_context(m)?;
+                let ctx = get_context(m);
                 let el = mk_expr_decl(m, lhs)?;
                 let er = mk_expr_decl(m, rhs)?;
                 let d = mk_poly_decl(m, &p2)?;
@@ -1866,7 +1876,7 @@ fn diseq_to_expr_proof_core(m: &mut PM<'_>, c2: DiseqCnstr) -> Res<Expr> {
                 ))
             }
             DiseqCnstrProofView::Norm { c } => {
-                let ctx = get_context(m)?;
+                let ctx = get_context(m);
                 let d1 = mk_poly_decl(m, c.p())?;
                 let d2 = mk_poly_decl(m, &p2)?;
                 let r = mk_poly_refl(m, &p2)?;
@@ -1874,7 +1884,7 @@ fn diseq_to_expr_proof_core(m: &mut PM<'_>, c2: DiseqCnstr) -> Res<Expr> {
                 Ok(apps(lin("diseq_norm_rfl"), [ctx, d1, d2, r, hc]))
             }
             DiseqCnstrProofView::Neg { c } => {
-                let ctx = get_context(m)?;
+                let ctx = get_context(m);
                 let d1 = mk_poly_decl(m, c.p())?;
                 let d2 = mk_poly_decl(m, &p2)?;
                 let hc = diseq_to_expr_proof(m, c.clone())?;
@@ -1882,7 +1892,7 @@ fn diseq_to_expr_proof_core(m: &mut PM<'_>, c2: DiseqCnstr) -> Res<Expr> {
             }
             DiseqCnstrProofView::DivCoeffs { c } => {
                 let k = poly_ops::gcd_coeffs(c.p(), poly_ops::get_const(c.p()));
-                let ctx = get_context(m)?;
+                let ctx = get_context(m);
                 let d1 = mk_poly_decl(m, c.p())?;
                 let d2 = mk_poly_decl(m, &p2)?;
                 let hc = diseq_to_expr_proof(m, c.clone())?;
@@ -1892,7 +1902,7 @@ fn diseq_to_expr_proof_core(m: &mut PM<'_>, c2: DiseqCnstr) -> Res<Expr> {
                 ))
             }
             DiseqCnstrProofView::Subst { x, c1, c2: c22 } => {
-                let ctx = get_context(m)?;
+                let ctx = get_context(m);
                 let xv = mk_var_decl(m, x)?;
                 let d1 = mk_poly_decl(m, c1.p())?;
                 let d2 = mk_poly_decl(m, c22.p())?;
@@ -1911,7 +1921,7 @@ fn diseq_to_expr_proof_core(m: &mut PM<'_>, c2: DiseqCnstr) -> Res<Expr> {
             }
             DiseqCnstrProofView::CommRingNorm { c, e, p } => {
                 let h = ring_norm(m, e, p)?;
-                let ctx = get_context(m)?;
+                let ctx = get_context(m);
                 let d1 = mk_poly_decl(m, c.p())?;
                 let d2 = mk_poly_decl(m, &p2)?;
                 let hc = diseq_to_expr_proof(m, c.clone())?;
@@ -1962,7 +1972,7 @@ fn cooper_to_expr_proof(m: &mut PM<'_>, s: CooperSplit) -> Res<Expr> {
                     } else {
                         ("cooper_right", "cooper_right_split")
                     };
-                    let ctx = get_context(m)?;
+                    let ctx = get_context(m);
                     let d1 = mk_poly_decl(m, c1.p())?;
                     let d2 = mk_poly_decl(m, c22.p())?;
                     let h1 = le_to_expr_proof(m, c1.clone())?;
@@ -1971,7 +1981,7 @@ fn cooper_to_expr_proof(m: &mut PM<'_>, s: CooperSplit) -> Res<Expr> {
                         lin(thm),
                         [ctx, d1, d2, nat_to_expr(&n), refl_true(), h1, h2],
                     );
-                    let ctx = get_context(m)?;
+                    let ctx = get_context(m);
                     let d1 = mk_poly_decl(m, c1.p())?;
                     let d2 = mk_poly_decl(m, c22.p())?;
                     (base, apps(lin(pn), [ctx, d1, d2]))
@@ -1982,7 +1992,7 @@ fn cooper_to_expr_proof(m: &mut PM<'_>, s: CooperSplit) -> Res<Expr> {
                     } else {
                         ("cooper_dvd_right", "cooper_dvd_right_split")
                     };
-                    let ctx = get_context(m)?;
+                    let ctx = get_context(m);
                     let d1 = mk_poly_decl(m, c1.p())?;
                     let d2 = mk_poly_decl(m, c22.p())?;
                     let d3 = mk_poly_decl(m, c3.p())?;
@@ -2004,7 +2014,7 @@ fn cooper_to_expr_proof(m: &mut PM<'_>, s: CooperSplit) -> Res<Expr> {
                             h3,
                         ],
                     );
-                    let ctx = get_context(m)?;
+                    let ctx = get_context(m);
                     let d1 = mk_poly_decl(m, c1.p())?;
                     let d2 = mk_poly_decl(m, c22.p())?;
                     let d3 = mk_poly_decl(m, c3.p())?;
@@ -2037,26 +2047,26 @@ fn cooper_to_expr_proof(m: &mut PM<'_>, s: CooperSplit) -> Res<Expr> {
 fn unsat_to_expr_proof_core(m: &mut PM<'_>, h: UnsatProof) -> Res<Expr> {
     match h.view() {
         UnsatProofView::Le { c } => {
-            let ctx = get_context(m)?;
+            let ctx = get_context(m);
             let d = mk_poly_decl(m, c.p())?;
             let hc = le_to_expr_proof(m, c.clone())?;
             Ok(apps(lin("le_unsat"), [ctx, d, refl_true(), hc]))
         }
         UnsatProofView::Dvd { c } => {
-            let ctx = get_context(m)?;
+            let ctx = get_context(m);
             let d = mk_poly_decl(m, c.p())?;
             let hc = dvd_to_expr_proof(m, c.clone())?;
             Ok(apps(lin("dvd_unsat"), [ctx, i(c.d()), d, refl_true(), hc]))
         }
         UnsatProofView::Eq { c } => {
             if poly_ops::is_unsat_eq(c.p()) {
-                let ctx = get_context(m)?;
+                let ctx = get_context(m);
                 let d = mk_poly_decl(m, c.p())?;
                 let hc = eq_to_expr_proof(m, c.clone())?;
                 Ok(apps(lin("eq_unsat"), [ctx, d, refl_true(), hc]))
             } else {
                 let k = gcd_coeffs_prime(c.p());
-                let ctx = get_context(m)?;
+                let ctx = get_context(m);
                 let d = mk_poly_decl(m, c.p())?;
                 let hc = eq_to_expr_proof(m, c.clone())?;
                 Ok(apps(
@@ -2066,7 +2076,7 @@ fn unsat_to_expr_proof_core(m: &mut PM<'_>, h: UnsatProof) -> Res<Expr> {
             }
         }
         UnsatProofView::Diseq { c } => {
-            let ctx = get_context(m)?;
+            let ctx = get_context(m);
             let d = mk_poly_decl(m, c.p())?;
             let hc = diseq_to_expr_proof(m, c.clone())?;
             Ok(apps(lin("diseq_unsat"), [ctx, d, refl_true(), hc]))
@@ -2079,7 +2089,7 @@ fn unsat_to_expr_proof_core(m: &mut PM<'_>, h: UnsatProof) -> Res<Expr> {
             let d = c3.d().clone();
             let r = crate::grind::arith::util::gcd_ext(cc, &d);
             let (alpha, beta) = (r.snd().fst().clone(), r.snd().snd().clone());
-            let ctx = get_context(m)?;
+            let ctx = get_context(m);
             let d1 = mk_poly_decl(m, c1.p())?;
             let d2 = mk_poly_decl(m, c2.p())?;
             let d3 = mk_poly_decl(m, c3.p())?;

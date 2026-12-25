@@ -51,19 +51,11 @@ fn extensions() -> LArray<SolverExtension<Obj>> {
 /// `exts[id]!`: out of range, Lean's panic and the default extension.
 fn extension_of(exts: &LArray<SolverExtension<Obj>>, id: &Nat) -> SolverExtension<Obj> {
     let i = id.to_u64().map_or(usize::MAX, |v| v as usize);
-    match exts.get(i) {
-        Some(e) => e.clone(),
-        None => {
-            let none = lean_types::init::prelude::Inhabited::mk(Obj::boxed(0));
-            let _ = slean_init::core_data::init::prelude::panic(
-                &none,
-                lean_obj::LString::new("Error: index out of bounds"),
-            );
-            lean_obj::Value::from_obj(
-                crate::grind::goal_types::derived::lean_meta_grind_inst_inhabited_solver_extension_default(),
-            )
-        }
-    }
+    crate::data::panic::elem(exts.as_slice(), i, || {
+        lean_obj::Value::from_obj(
+            crate::grind::goal_types::derived::lean_meta_grind_inst_inhabited_solver_extension_default(),
+        )
+    })
 }
 
 /// `(← solverExtensionsRef.get)[id]!`.

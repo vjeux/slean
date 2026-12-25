@@ -439,9 +439,9 @@ pub fn to_attribute(k: &EMatchTheoremKind, min_indexable: bool) -> String {
 }
 
 /// `EMatchTheoremKind.explainFailure k` (private).
-fn explain_failure(k: &EMatchTheoremKind) -> Res<&'static str> {
+fn explain_failure(k: &EMatchTheoremKind) -> String {
     use EMatchTheoremKindView as V;
-    Ok(match k.view() {
+    let why = match k.view() {
         V::EqLhs { .. } => {
             "failed to find pattern in the left-hand side of the theorem's conclusion"
         }
@@ -454,18 +454,24 @@ fn explain_failure(k: &EMatchTheoremKind) -> Res<&'static str> {
         V::LeftRight => "failed to find patterns searching from left to right",
         V::RightLeft => "failed to find patterns searching from right to left",
         V::Default { .. } => "failed to find patterns",
-        // `.eqBoth _ => unreachable!` (a macro), then `.user => unreachable!`: two positions
-        V::EqBoth { .. } => {
-            return crate::grind::handles::panic_m(
-                "PANIC at Lean.Meta.Grind.EMatchTheoremKind.explainFailure Lean.Meta.Tactic.Grind.EMatchTheorem:329:18: unreachable code has been reached",
-            );
+        kind => {
+            let line = if matches!(kind, V::EqBoth { .. }) {
+                329
+            } else {
+                336
+            };
+            return crate::data::panic::unreachable_at(
+                lean_obj::LString::new(""),
+                "Lean.Meta.Tactic.Grind.EMatchTheorem",
+                "_private.Lean.Meta.Tactic.Grind.EMatchTheorem.0.Lean.Meta.Grind.EMatchTheoremKind.explainFailure",
+                line,
+                18,
+            )
+            .as_str()
+            .to_string();
         }
-        _ => {
-            return crate::grind::handles::panic_m(
-                "PANIC at Lean.Meta.Grind.EMatchTheoremKind.explainFailure Lean.Meta.Tactic.Grind.EMatchTheorem:336:18: unreachable code has been reached",
-            );
-        }
-    })
+    };
+    why.to_string()
 }
 
 /// `EMatchTheoremKind.isDefault k`.
@@ -498,7 +504,7 @@ pub fn mk_ematch_theorem_for_decl(
         Some(t) => Ok(t.clone()),
         None => {
             let attr = to_attribute(&thm_kind, min_indexable);
-            let why = explain_failure(&thm_kind)?;
+            let why = explain_failure(&thm_kind);
             crate::meta::synth_instance::throw_error(
                 m,
                 m!(

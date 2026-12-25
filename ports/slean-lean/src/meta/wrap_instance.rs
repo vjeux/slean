@@ -480,17 +480,7 @@ fn go_core(
                 }
             }
             let i2 = go(m, flags, &arg, &arg_expected_type, false)?;
-            let Some(i2) = i2 else {
-                // `(← go …).get!` on `none`.
-                return crate::meta::imports::panic_meta(
-                    m,
-                    "_private.Lean.Meta.WrapInstance.0.Lean.Meta.wrapInstance.go",
-                    "Init.Data.Option.BasicAux",
-                    22,
-                    14,
-                    "value is none",
-                );
-            };
+            let i2 = crate::data::panic::option_expr(&lean_types::Option::from_option(i2));
             crate::meta::imports::mvar_id_assign(m, mvar_id, i2)?;
             continue;
         }
@@ -618,17 +608,10 @@ pub fn wrap_instance(
         expose_aux,
     };
     m.with_transparency(TransparencyMode::Instances, |m| {
-        match go(m, &flags, inst, expected_type, false)? {
-            Some(e) => Ok(e),
-            None => crate::meta::imports::panic_meta(
-                m,
-                "Lean.Meta.wrapInstance",
-                "Init.Data.Option.BasicAux",
-                22,
-                14,
-                "value is none",
-            ),
-        }
+        let i = go(m, &flags, inst, expected_type, false)?;
+        Ok(crate::data::panic::option_expr(
+            &lean_types::Option::from_option(i),
+        ))
     })
 }
 

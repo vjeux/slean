@@ -79,17 +79,49 @@ pub fn assignment(s: &State) -> &PersistentArray<Rat> {
     PersistentArray::cast_ref(s.assignment())
 }
 
-/// A variable index (`Var := Nat`) as an array position.
+/// A variable index (`Var := Nat`) as an array position; one past a machine word is past every array.
 pub fn idx(x: &Nat) -> usize {
-    x.to_u64().expect("a variable index fits in a machine word") as usize
+    x.to_small().unwrap_or(usize::MAX)
 }
 
-/// `a[i]!` of a persistent array: a clone of the element (Lean's panic value never arises for
-/// cutsat's dense arrays).
-pub fn at<T: Value>(a: &PersistentArray<T>, i: usize) -> T {
-    a.get(i)
-        .unwrap_or_else(|| panic!("cutsat: index {i} out of bounds"))
-        .clone()
+/// An element of the arrays in cutsat's state, and its type's default.
+pub trait Element: Value {
+    fn default_element() -> Self;
+}
+impl Element for Expr {
+    fn default_element() -> Expr {
+        crate::data::vocab::expr_consts::inst_inhabited_expr()
+    }
+}
+impl<T: Value> Element for LOption<T> {
+    fn default_element() -> Self {
+        LOption::none()
+    }
+}
+impl<T: Value> Element for PersistentArray<T> {
+    fn default_element() -> Self {
+        PersistentArray::empty()
+    }
+}
+impl Element for VarSet {
+    fn default_element() -> VarSet {
+        TreeSet::empty()
+    }
+}
+impl Element for lean_types::Boxed<bool> {
+    fn default_element() -> Self {
+        lean_types::Boxed::new(false)
+    }
+}
+impl Element for Prod<Vars, VarMap> {
+    fn default_element() -> Self {
+        Prod::new(PersistentArray::empty(), PersistentHashMap::empty())
+    }
+}
+
+/// `a[i]!` of a persistent array: the element, or Lean's report and the type's default.
+pub fn at<T: Element>(a: &PersistentArray<T>, i: usize) -> T {
+    crate::data::panic::persistent_elem(a, &Nat::small(i), T::default_element)
 }
 
 pub(crate) fn ext_id() -> usize {

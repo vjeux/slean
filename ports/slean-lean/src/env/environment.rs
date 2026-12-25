@@ -3717,7 +3717,7 @@ pub fn enable_realizations_for_const(
     };
     if !contains(set_exporting(env.clone(), false), c.clone(), false) {
         panic(
-            1018,
+            1041,
             4,
             format!("declaration {} not found in environment", c),
         );
@@ -3726,7 +3726,7 @@ pub fn enable_realizations_for_const(
     if let Some(ctx) = env.async_ctx_q().get() {
         if !async_context_may_contain(ctx, &c) {
             panic(
-                1022,
+                1045,
                 6,
                 format!("{} is outside current context {}", c, ctx.decl_prefix()),
             );

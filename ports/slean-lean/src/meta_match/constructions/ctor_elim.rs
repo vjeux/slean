@@ -142,7 +142,7 @@ fn mk_ctor_elim_type(m: &mut MetaM<'_>, ind_name: &Name) -> R<()> {
     let ConstantInfoView::InductInfo { val: info } = c.view() else {
         return crate::meta::imports::unreachable_meta(
             m,
-            "Lean.mkCtorElimType",
+            "_private.Lean.Meta.Constructions.CtorElim.0.Lean.mkCtorElimType",
             "Lean.Meta.Constructions.CtorElim",
             81,
             60,
@@ -201,7 +201,7 @@ fn mk_ind_ctor_elim(m: &mut MetaM<'_>, ind_name: &Name) -> R<()> {
     let ConstantInfoView::InductInfo { val: info } = c.view() else {
         return crate::meta::imports::unreachable_meta(
             m,
-            "Lean.mkIndCtorElim",
+            "_private.Lean.Meta.Constructions.CtorElim.0.Lean.mkIndCtorElim",
             "Lean.Meta.Constructions.CtorElim",
             109,
             60,

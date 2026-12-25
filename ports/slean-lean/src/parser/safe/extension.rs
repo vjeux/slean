@@ -293,18 +293,18 @@ pub fn add_entry_impl(s: State, e: &Entry) -> State {
         EntryView::_Phantom(never, _) => match never {},
     };
     let Some(why) = refused else { return s };
+    let (line, column) = match e.view() {
+        EntryView::Token { .. } => (175, 26),
+        _ => (185, 30),
+    };
     crate::data::panic::panic_with_pos(
         crate::lean_globals::lean::parser::extension::INST_INHABITED_STATE_DEFAULT
             .get()
             .clone(),
         "Lean.Parser.Extension",
         "Lean.Parser.ParserExtension.addEntryImpl",
-        if matches!(e.view(), EntryView::Token { .. }) {
-            166
-        } else {
-            176
-        },
-        29,
+        line,
+        column,
         &format!("ParserExtension.addEntryImpl: {}", why.as_str()),
     )
 }

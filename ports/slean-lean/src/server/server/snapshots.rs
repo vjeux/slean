@@ -78,22 +78,10 @@ fn snapshot_info_tree_raw(s: Snapshot) -> InfoTree {
     match trees.get(0) {
         Some(t) => t.clone(),
         None => {
-            let msg = slean_init::system::init::util::mk_panic_message_with_decl(
-                &LString::new("Init.GetElem"),
-                &LString::new("getElem!"),
-                Nat::small(0),
-                Nat::small(0),
-                &LString::new("index out of bounds"),
-            );
-            lean_types::externs::init::prelude::panic_core::<InfoTree>(
-                &lean_types::init::prelude::Inhabited::from_obj(
-                    crate::lean_globals::lean::elab::info_tree::types::INST_INHABITED_INFO_TREE_DEFAULT
-                        .get()
-                        .clone()
-                        .into_obj(),
-                ),
-                msg,
-            )
+            let default =
+                crate::lean_globals::lean::elab::info_tree::types::INST_INHABITED_INFO_TREE_DEFAULT
+                    .get();
+            crate::data::panic::out_of_bounds(default.clone())
         }
     }
 }

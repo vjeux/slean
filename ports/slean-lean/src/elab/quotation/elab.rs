@@ -65,14 +65,6 @@ fn panic_string(msg: LString) -> LString {
     )
 }
 
-/// `panic msg` at `SyntaxNodeKind` (Lean's panic, its default the anonymous name).
-fn panic_name(msg: LString) -> Name {
-    lean_types::externs::init::prelude::panic_core(
-        &lean_types::init::prelude::Inhabited::mk(Name::anonymous()),
-        msg,
-    )
-}
-
 /// `quote elems` for an array of terms (`quoteArray`, `Init/Meta/Defs.lean`, its elements quoted as
 /// themselves): `Array.mkArrayN e₁ … eₙ` up to eight, else `List.toArray [e₁, …]`.
 fn quote_array(elems: LArray<TSyntax>) -> TSyntax {
@@ -288,17 +280,7 @@ pub fn get_quot_kind(m: &mut TermM<'_>, stx: &Syntax) -> R<Name> {
                 };
                 match k.get() {
                     Some(k) => Ok(k.clone()),
-                    // `(…).get!`: `Option.get!`'s panic (Init/Data/Option/BasicAux.lean), then
-                    // `default`
-                    None => Ok(panic_name(
-                        slean_init::system::init::util::mk_panic_message_with_decl(
-                            &LString::new("Init.Data.Option.BasicAux"),
-                            &LString::new("Option.get!"),
-                            Nat::from_u64(22),
-                            Nat::from_u64(14),
-                            &LString::new("value is none"),
-                        ),
-                    )),
+                    None => Ok(crate::data::panic::option_get_bang_none(Name::anonymous())),
                 }
             }
             _ => unreachable!("ParserResolution has three constructors"),

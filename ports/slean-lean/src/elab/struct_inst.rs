@@ -1760,7 +1760,7 @@ fn reduce_field_projs_in(
                     _ => {
                         panic_unit(
                             "reduceFieldProjs",
-                            686,
+                            701,
                             79,
                             "unreachable code has been reached",
                         );
@@ -2181,7 +2181,7 @@ pub fn get_parent_struct_type_q(
                         // (`Expr`'s, the action's value).
                         panic_unit(
                             "getParentStructType?",
-                            1010,
+                            1025,
                             39,
                             "unreachable code has been reached",
                         );

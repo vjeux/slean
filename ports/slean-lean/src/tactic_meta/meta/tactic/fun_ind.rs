@@ -1502,7 +1502,7 @@ fn build_induction_body_core(
                                 return panic_at(
                                     m,
                                     "buildInductionBody",
-                                    699,
+                                    712,
                                     40,
                                     "unreachable code has been reached",
                                 );
@@ -2217,7 +2217,7 @@ pub fn set_nary_fun_ind_info(
         return panic_at(
             m,
             "setNaryFunIndInfo",
-            932,
+            946,
             2,
             "assertion violation: fixedParamPerms.perms.size = 1 -- only non-mutual for now\n  ",
         );
@@ -2253,7 +2253,7 @@ pub fn set_nary_fun_ind_info(
                 return panic_at(
                     m,
                     "setNaryFunIndInfo",
-                    942,
+                    956,
                     8,
                     "assertion violation: j + 1 < unaryFunIndInfo.params.size\n        ",
                 );
@@ -2273,7 +2273,7 @@ pub fn set_nary_fun_ind_info(
         return panic_at(
             m,
             "setNaryFunIndInfo",
-            947,
+            961,
             4,
             "assertion violation: j + 1 = unaryFunIndInfo.params.size\n\n    ",
         );
@@ -2576,7 +2576,7 @@ pub fn with_let_decls<R>(
         return panic_at(
             m,
             "withLetDecls",
-            1086,
+            1100,
             2,
             "assertion violation: es.size = ts.size\n  ",
         );
@@ -2712,7 +2712,7 @@ fn derive_induction_structural_do_realize(
         return panic_at(
             m,
             "deriveInductionStructural.doRealize",
-            1111,
+            1125,
             2,
             "assertion violation: infos.size > 0\n  -- First open up the fixed parameters everywhere\n  ",
         );
@@ -2815,7 +2815,7 @@ fn derive_induction_structural_body(
                 return panic_at(
                     m,
                     "deriveInductionStructural.doRealize",
-                    1133,
+                    1147,
                     41,
                     "unreachable code has been reached",
                 );
@@ -2986,7 +2986,7 @@ fn derive_induction_structural_body(
             return panic_at(
                 m,
                 "deriveInductionStructural.doRealize",
-                1182,
+                1196,
                 6,
                 "assertion violation: brecMotiveTypes.size = positions.size\n\n      -- Remove the varying parameters from the environment\n      ",
             );
@@ -3280,7 +3280,7 @@ fn derive_induction_structural_body(
                                 return panic_at(
                                     m,
                                     "deriveInductionStructural.doRealize",
-                                    1278,
+                                    1292,
                                     73,
                                     "invalid positions",
                                 );
@@ -3290,7 +3290,7 @@ fn derive_induction_structural_body(
                                 return panic_at(
                                     m,
                                     "deriveInductionStructural.doRealize",
-                                    1280,
+                                    1294,
                                     62,
                                     "invalid positions",
                                 );
@@ -3392,7 +3392,7 @@ pub fn refined_arguments(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<Vec<bool>> {
         return panic_at(
             m,
             "refinedArguments",
-            1347,
+            1361,
             2,
             "assertion violation: revDeps.size = mask.size\n  ",
         );
@@ -3663,7 +3663,7 @@ fn derive_cases_do_realize(
                 return panic_at(
                     m,
                     "deriveCases",
-                    1462,
+                    1476,
                     8,
                     "assertion violation: j < paramsMask.size\n        ",
                 );

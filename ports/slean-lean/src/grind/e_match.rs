@@ -8,6 +8,7 @@
 //!
 //! Safe code over lean-types handles; entries from export!.
 
+use crate::data::vocab::expr::{app_arg_bang, app_fn_bang};
 use crate::grind::e_match_theorem::{
     ground_pattern_q, is_eq_bwd_pattern, is_gen_pattern_q, is_offset_pattern_q,
     is_pattern_dont_care,
@@ -345,27 +346,19 @@ pub fn match_args_q(
     g: &mut GoalM<'_>,
     mut c: Choice,
     mut p: &Expr,
-    mut e: &Expr,
+    e: &Expr,
 ) -> Res<LOption<Choice>> {
+    let mut e = e.clone();
     loop {
         let ExprView::App { r#fn: pf, arg: pa } = p.view() else {
             return Ok(LOption::some(c));
         };
-        let (ef, ea) = match e.view() {
-            ExprView::App { r#fn, arg } => (r#fn, arg),
-            // `e.appArg!` on a non-application: Lean's panic, then the default `Expr`.
-            _ => {
-                return panic_m(
-                    "PANIC at Lean.Expr.appArg! Lean.Expr:978:15: application expected",
-                );
-            }
-        };
-        let Some(c2) = match_arg_q(g, c, pa, ea)?.get().cloned() else {
+        let Some(c2) = match_arg_q(g, c, pa, &app_arg_bang(&e))?.get().cloned() else {
             return Ok(LOption::none());
         };
         c = c2;
         p = pf;
-        e = ef;
+        e = app_fn_bang(&e);
     }
 }
 

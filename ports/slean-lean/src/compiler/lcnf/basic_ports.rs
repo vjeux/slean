@@ -424,7 +424,7 @@ pub mod entries {
                     Code::jp(decl2, k2)
                 }
             }
-            _ => unreachable(default_code(pu), "updateFunImp", 650),
+            _ => unreachable(default_code(pu), "updateFunImp", 658),
         }
     }
 

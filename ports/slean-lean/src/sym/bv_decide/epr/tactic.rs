@@ -254,7 +254,7 @@ fn skolem_step(s: &mut SymM<'_>, g: &MVarId, hyp: &Hyp) -> Res<Option<(MVarId, H
             crate::sym::sym_m::lean_panic(
                 "PANIC at _private.Lean.Meta.Tactic.Epr.0.Lean.Meta.Tactic.Epr.skolemize.skolemStep Lean.Meta.Tactic.Epr:126:30: unreachable code has been reached",
             );
-            return Ok(None);
+            return Err(crate::core::rt::monad_env::default_exception());
         };
         let r = crate::sym::intro::intro_n(s, g2.clone(), 2, true)?;
         use lean_types::lean::meta::sym::intro::IntrosResultView;
@@ -266,7 +266,7 @@ fn skolem_step(s: &mut SymM<'_>, g: &MVarId, hyp: &Hyp) -> Res<Option<(MVarId, H
                 crate::sym::sym_m::lean_panic(
                     "PANIC at _private.Lean.Meta.Tactic.Epr.0.Lean.Meta.Tactic.Epr.skolemize.skolemStep Lean.Meta.Tactic.Epr:127:54: unreachable code has been reached",
                 );
-                return Ok(None);
+                return Err(crate::core::rt::monad_env::default_exception());
             }
         };
         let g3c = g3.clone();

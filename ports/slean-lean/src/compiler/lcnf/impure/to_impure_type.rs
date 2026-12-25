@@ -152,7 +152,7 @@ pub fn compute_impure_type(m: &mut CoreM<'_>, name: Name) -> Res<Expr> {
         let found = crate::env::environment::find_q(env.clone(), ctor_name, false);
         let Some(ConstantInfoView::CtorInfo { val: ctor_info }) = found.get().map(|ci| ci.view())
         else {
-            // `unreachable!` at ToImpureType.lean 93:61: the panic, then `CoreM`'s `default`
+            // `unreachable!` at ToImpureType.lean 93:58: the panic, then `CoreM`'s `default`
             // (throwing the default exception).
             let e = crate::compiler_ir::panic_at(
                 crate::lean_globals::lean::exception::INST_INHABITED_EXCEPTION

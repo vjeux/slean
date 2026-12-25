@@ -6,6 +6,7 @@
 //! Safe code over lean-types handles and slean-meta's `MetaOps`;
 //! entries from export!.
 
+use crate::data::vocab::expr_consts::inst_inhabited_expr;
 use crate::grind::handles::{Res, get_enode, meta, sym};
 use crate::grind::meta_calls::{mk_eq, mk_eq_refl};
 use crate::sym::expr_match::safe::{app_of, spine};
@@ -708,11 +709,10 @@ pub fn propagate_beq_down(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
             return Ok(());
         };
         // `u.head!.succ`
-        let Some(u0) = u.iter().next().cloned() else {
-            return crate::grind::handles::panic_m(
-                "PANIC at List.head! Init.Data.List.BasicAux:80:12: empty list",
-            );
-        };
+        let u0 = crate::data::panic::head(
+            &u,
+            crate::data::vocab::level::derived::lean_inst_inhabited_level_default,
+        );
         let eq = apps(
             cu(EQ.get(), List::from_vec(vec![Level::succ(u0)])),
             [alpha.clone(), a.clone(), b.clone()],
@@ -844,11 +844,9 @@ fn app_range(f: Expr, i: usize, j: usize, args: &[Expr]) -> Expr {
     apps(f, args[i..j].iter().cloned())
 }
 
-fn arg_bang(args: &[Expr], i: usize) -> Res<Expr> {
-    match args.get(i) {
-        Some(a) => Ok(a.clone()),
-        None => crate::grind::handles::panic_m("Error: index out of bounds"),
-    }
+/// `args[i]!`.
+fn arg_bang(args: &[Expr], i: usize) -> Expr {
+    crate::data::panic::elem(args, i, inst_inhabited_expr)
 }
 
 /// `propagateIte` (`↑ite`).
@@ -867,7 +865,7 @@ pub fn propagate_ite(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
     let cond = args[1].clone();
     let f = app_fn(&e).clone();
     if crate::grind::goal_types::entry_is_eq_true(g, cond.clone())? {
-        let rhs = arg_bang(&args, 3)?;
+        let rhs = arg_bang(&args, 3);
         let hc = crate::grind::goal_types::mk_eq_true_proof(g, cond)?;
         let h = Expr::app(
             app_range(
@@ -880,7 +878,7 @@ pub fn propagate_ite(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
         );
         apply_congr_fun(g, &e, rhs, h, 5, &args, true)?;
     } else if crate::grind::goal_types::entry_is_eq_false(g, cond.clone())? {
-        let rhs = arg_bang(&args, 4)?;
+        let rhs = arg_bang(&args, 4);
         let hc = crate::grind::goal_types::mk_eq_false_proof(g, cond)?;
         let h = Expr::app(
             app_range(
@@ -927,7 +925,7 @@ pub fn propagate_dite(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
     if crate::grind::goal_types::entry_is_eq_true(g, cond.clone())? {
         let h1 = crate::grind::goal_types::mk_eq_true_proof(g, cond.clone())?;
         let ah1 = Expr::app(
-            arg_bang(&args, 3)?,
+            arg_bang(&args, 3),
             crate::meta::app_builder::exports::mk_of_eq_true_core_e(cond, h1.clone()),
         );
         let p = crate::grind::simp::preprocess_impl(g, ah1)?;
@@ -940,7 +938,7 @@ pub fn propagate_dite(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
     } else if crate::grind::goal_types::entry_is_eq_false(g, cond.clone())? {
         let h1 = crate::grind::goal_types::mk_eq_false_proof(g, cond.clone())?;
         let bh1 = Expr::app(
-            arg_bang(&args, 4)?,
+            arg_bang(&args, 4),
             crate::meta::app_builder::exports::mk_of_eq_false_core_e(cond, h1.clone()),
         );
         let p = crate::grind::simp::preprocess_impl(g, bh1)?;
