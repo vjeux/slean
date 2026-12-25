@@ -6,7 +6,7 @@
 use slean_base::names::{self, Part};
 use slean_olean_abi::externs::{
     lean_compacted_region_free, lean_compacted_region_read, lean_compacted_region_save,
-    slean_module_part_save,
+    module_files,
 };
 // Lean's Init ports: what the runtime takes from Init.
 use slean_init as _;
@@ -321,17 +321,25 @@ fn a_module_s_part_holds_equal_big_numbers_once() {
     init();
     let file = temp_dir("big-once").join("Big.olean");
     let saved = |numbers: &[*mut lean_object], own: bool| {
-        // SAFETY: fresh objects, passed through the externs.
+        // SAFETY: fresh objects, passed through the extern, or on loan to slean's own code.
         unsafe {
             let (key, data, deps) = (mk_name("Big"), mk_array(numbers), mk_array(&[]));
-            let name = mk_str(file.to_str().unwrap());
-            io_value(match own {
-                true => slean_module_part_save(name, key, data, lean_box(0)),
-                false => lean_compacted_region_save(name, key, data, deps, lean_box(0), 0),
-            })
-            .unwrap();
+            let path = file.to_str().unwrap();
+            if own {
+                let part = (path.to_string(), lean_obj::ffi::borrow(&data));
+                let files = module_files(lean_obj::ffi::borrow(&key), std::iter::once(part));
+                let [(of, bytes)] = <[_; 1]>::try_from(files.unwrap()).unwrap();
+                assert_eq!(of, path);
+                assert!(!file.exists(), "nothing is written");
+                return bytes;
+            }
+            let name = mk_str(path);
+            let r = lean_compacted_region_save(name, key, data, deps, lean_box(0), 0);
+            io_value(r).unwrap();
         }
-        std::fs::read(&file).unwrap()
+        let bytes = std::fs::read(&file).unwrap();
+        std::fs::remove_file(&file).unwrap();
+        bytes
     };
     // SAFETY: a string of digits.
     let big = || unsafe { lean_cstr_to_nat(c"123456789012345678901234567890".as_ptr()) };

@@ -1,0 +1,12 @@
+# What an action is given, a `Void IO.RealWorld`, can be kept as a value by `initialize`. With it a proof runs a `BaseIO` action whose
+# result `rfl` knows. The port of `MonadFileMap (ReaderT FileMap BaseIO)` had an `EIO`'s box around the result.
+# (specs/002-port-structure/spec.md, FR36)
+name = "a_world_kept_as_a_value"
+defaultTargets = ["World"]
+
+[[lean_lib]]
+name = "World"
+
+[[lean_lib]]
+name = "Checks"
+roots = ["CheckWorld"]

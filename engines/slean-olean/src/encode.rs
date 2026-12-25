@@ -306,11 +306,11 @@ impl<'t, T: Terms> Encoder<'t, T> {
             }
             ExprView::Nat(NatValue::Small(x)) => {
                 let cn = self.nat_small(x);
-                let d = term_data::expr_lit(term_data::nat_literal(&[x]));
+                let d = term_data::expr_lit(term_data::nat_hash(&[x]));
                 (9, vec![self.ctor(0, vec![cn], vec![])], d, None)
             }
             ExprView::Nat(NatValue::Big(id)) => {
-                let d = term_data::expr_lit(term_data::nat_literal(self.t.nat(id).limbs()));
+                let d = term_data::expr_lit(term_data::nat_hash(self.t.nat(id).limbs()));
                 let cn = self.nat_value(NatValue::Big(id));
                 (9, vec![self.ctor(0, vec![cn], vec![])], d, None)
             }

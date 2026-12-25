@@ -3,10 +3,9 @@
 //!
 //! The info trees of a command are the ones Lean makes, whatever command it is: a tactic, a term
 //! elaborator, an attribute or a linter of the file or of a package reads them while the command
-//! runs, and what a program writes from them must be what it writes under Lean. What is left out is
-//! what no Lean code can read: once a command is done and its linters have run, its trees are
-//! dropped (without `-i`, whose `.ilean` is made of all of them), and a built-in linter that its
-//! option turns off is not run.
+//! runs, and what a program writes from them must be what it writes under Lean. They live to the end
+//! of the file, too: a package may have put a token or a promise into one, which says when nobody
+//! holds it any more. What is left out is a built-in linter that its option turns off.
 //!
 //! [`FullInfoGuard`] is held where Lean's own code reads the info trees as it runs (`#info_trees`,
 //! `#eval`, `try?`, `autoTry`, Verso's highlighting): a proof served from the proof cache has none
@@ -15,7 +14,7 @@
 #![forbid(unsafe_code)]
 
 use std::cell::Cell;
-use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
+use std::sync::atomic::{AtomicU32, Ordering};
 
 use lean_obj::{LArray, LeanLazy, Value as _};
 use lean_types::Boxed;
@@ -34,8 +33,6 @@ use crate::lean_globals::lean::linter as o;
 struct Flags {
     /// Number of active non-LSP batch `run_frontend` invocations.
     active: AtomicU32,
-    /// Whether the active batch invocation writes an `.ilean` file (`-i`).
-    writes_ilean: AtomicBool,
     /// Re-entrant depth of [`FullInfoGuard`]. Atomic (not thread-local): parallel sub-tactics such
     /// as `first_par` inside `try?` are under it on their worker threads.
     full_info_depth: AtomicU32,
@@ -71,43 +68,25 @@ pub fn current_linter_epoch() -> u64 {
 }
 
 /// RAII guard active for the duration of a batch `run_frontend` call.
-pub struct BatchFrontendGuard(Option<InBatch>);
-
-struct InBatch {
+pub struct BatchFrontendGuard {
     flags: std::sync::Arc<Flags>,
-    prev_ilean: bool,
     _if_left: slean_base::scoped::IfLeft,
 }
 
-/// The batch run ends: as `prev_ilean` said before it.
-fn leave_batch(f: &Flags, prev_ilean: bool) {
-    f.writes_ilean.store(prev_ilean, Ordering::Release);
-    f.active.fetch_sub(1, Ordering::Release);
+/// `run_frontend` runs for no editor until the guard is dropped.
+pub fn enter_batch() -> BatchFrontendGuard {
+    let flags = flags();
+    flags.active.fetch_add(1, Ordering::AcqRel);
+    let its = flags.clone();
+    let end = move || _ = its.active.fetch_sub(1, Ordering::Release);
+    let _if_left = slean_base::scoped::if_left(end);
+    BatchFrontendGuard { flags, _if_left }
 }
 
 impl Drop for BatchFrontendGuard {
     fn drop(&mut self) {
-        if let Some(b) = &self.0 {
-            leave_batch(&b.flags, b.prev_ilean);
-        }
+        self.flags.active.fetch_sub(1, Ordering::Release);
     }
-}
-
-/// `run_frontend` runs for no editor until the guard is dropped. Not when it saves an incremental
-/// snapshot (`--save-incremental`: `drop_trees` false), which keeps every command's trees.
-pub fn enter_batch(writes_ilean: bool, drop_trees: bool) -> BatchFrontendGuard {
-    let flags = flags();
-    if !drop_trees {
-        return BatchFrontendGuard(None);
-    }
-    let prev_ilean = flags.writes_ilean.swap(writes_ilean, Ordering::AcqRel);
-    flags.active.fetch_add(1, Ordering::AcqRel);
-    let its = flags.clone();
-    BatchFrontendGuard(Some(InBatch {
-        flags,
-        prev_ilean,
-        _if_left: slean_base::scoped::if_left(move || leave_batch(&its, prev_ilean)),
-    }))
 }
 
 /// Held while Lean's own code reads the info trees of what it elaborates (`#info_trees`, `#eval`,
@@ -142,12 +121,6 @@ pub fn in_full_info() -> bool {
 #[inline]
 pub fn is_batch() -> bool {
     FLAGS.with(|f| f.active.load(Ordering::Acquire) > 0)
-}
-
-/// Whether the active batch `run_frontend` call writes an `.ilean` file (`-i`).
-#[inline]
-pub fn writes_ilean() -> bool {
-    FLAGS.with(|f| f.writes_ilean.load(Ordering::Acquire))
 }
 
 /// Metadata for each of Lean 4.36's 20 built-in command linters.
