@@ -11,6 +11,7 @@
 //! (`Closure::from_fn_with`, spec 003 FR13). Safe code over lean-types handles; its C entries are
 //! generated (by its `#[lean_export]` attributes).
 
+use crate::elab::command::head_scope;
 use crate::elab::language::basic::{
     diagnostics_empty, diagnostics_of_header_error, finished, get as snapshot_task_get, get_q,
 };
@@ -25,6 +26,7 @@ use lean_types::lean::core_m::StateApi as _;
 use lean_types::lean::data::kv_map::{DataValue, DataValueView};
 use lean_types::lean::data::options::{OptionDecl, Options};
 use lean_types::lean::elab::command::ContextApi as _;
+use lean_types::lean::elab::command::scope::Scope;
 use lean_types::lean::language::basic::{ProcessingContext, Snapshot, SnapshotTask, SnapshotTree};
 use lean_types::lean::language::lean::LeanProcessingContext;
 use lean_types::lean::language::lean::types::{
@@ -441,33 +443,19 @@ mod record_imports {
     }
 }
 
-/// `scopes.head!` of a command state.
-pub(crate) fn scope_head(
-    cmd_state: &lean_types::lean::elab::command::State,
-) -> lean_types::lean::elab::command::scope::Scope {
-    ::lean_obj::retype(
-        slean_init::core_data::init::data::list::basic_aux::list_head_bang(
-            ::lean_obj::retype_ref(
-                crate::lean_globals::lean::elab::command::scope::INST_INHABITED_SCOPE.get(),
-            ),
-            ::lean_obj::retype_ref(cmd_state.scopes()),
-        ),
-    )
-}
-
 /// What `parseCommand` returns: the command, the parser state after it and its messages.
 type Parsed = Prod<Syntax, Prod<ModuleParserState, MessageLog>>;
 
-/// `profileitM "parsing"` of `parseCommand` at `ps` in the module context of `st`'s scope, after `log`. A
+/// `profileitM "parsing"` of `parseCommand` at `ps` in the module context of `scope`, `st`'s own, after `log`. A
 /// parser of a program can read all of the environment and any state, so a command is parsed when the one
 /// before it has ended, never before (spec 045 FR12).
 pub(crate) fn parse(
     ictx: &InputContext,
     ps: &ModuleParserState,
     st: &lean_types::lean::elab::command::State,
+    scope: &Scope,
     log: MessageLog,
 ) -> Parsed {
-    let scope = scope_head(st);
     let pmctx = lean_types::lean::parser::types::ParserModuleContext::mk(
         st.env().clone(),
         scope.opts().clone(),
@@ -542,7 +530,7 @@ fn do_elab(
         let env = cmd_state.env().clone();
         cmd_state = cmd_state.with_env(crate::env::environment::states_for_next_command(env));
     }
-    let scope = scope_head(&cmd_state);
+    let scope = head_scope(cmd_state.scopes());
     let stx = record_imports::slean_record_command_begin(begin_pos.byte_idx(), stx);
     let given = given.map(|g| {
         slean_record::given_back(g.rec);
@@ -865,7 +853,8 @@ pub fn process_parse_cmd(
     }
     let begin_pos = parser_state.pos().clone();
     let log = crate::lean_globals::lean::message::EMPTY.get().clone();
-    let (r, frame) = slean_record::parsing(|| parse(&ictx, &parser_state, &cmd_state, log));
+    let scope = head_scope(cmd_state.scopes());
+    let (r, frame) = slean_record::parsing(|| parse(&ictx, &parser_state, &cmd_state, &scope, log));
     let stx = r.fst().clone();
     let parser_state = r.snd().fst().clone();
     let msg_log = r.snd().snd().clone();
@@ -934,6 +923,7 @@ pub fn process_parse_cmd(
         stx,
         msg_log,
         begin_pos,
+        scope,
     };
     if sync {
         let act = Closure::from_fn_with(args.to_captures(ctx), 1, |caps, _| {
@@ -962,6 +952,8 @@ struct ParseCmdElab {
     stx: Syntax,
     msg_log: lean_types::lean::message::MessageLog,
     begin_pos: PosRaw,
+    /// `cmd_state`'s, as it was parsed with.
+    scope: Scope,
 }
 
 impl ParseCmdElab {
@@ -981,6 +973,7 @@ impl ParseCmdElab {
             self.stx.clone().into_obj(),
             self.msg_log.clone().into_obj(),
             self.begin_pos.clone().into_obj(),
+            self.scope.clone().into_obj(),
             ctx.clone().into_obj(),
         ]
     }
@@ -1001,8 +994,9 @@ impl ParseCmdElab {
                 stx: Value::from_obj(caps[6].clone()),
                 msg_log: Value::from_obj(caps[7].clone()),
                 begin_pos: Value::from_obj(caps[8].clone()),
+                scope: Value::from_obj(caps[9].clone()),
             },
-            Value::from_obj(caps[9].clone()),
+            Value::from_obj(caps[10].clone()),
         )
     }
 }
@@ -1044,9 +1038,8 @@ fn parse_cmd_elab(a: ParseCmdElab, ctx: &LeanProcessingContext) {
     let ictx = ctx.to_processing_context().to_input_context().clone();
     // definitely resolved in `doElab` task
     let to = Reports::new();
-    let scope = scope_head(&a.cmd_state);
     let cmdline_snapshots = crate::data::data::options::get(
-        scope.opts(),
+        a.scope.opts(),
         crate::lean_globals::lean::core_m::CMDLINE_SNAPSHOTS.get(),
     ) || crate::reuse::batch::minimal_snapshots();
     let is_terminal = crate::parser::safe::entries2::is_terminal_command(a.stx.clone());
@@ -1143,6 +1136,7 @@ fn parse_cmd_elab(a: ParseCmdElab, ctx: &LeanProcessingContext) {
             kept_stx: stx2,
             begin_pos: a.begin_pos.clone(),
             before: a.cmd_state.clone(),
+            scope: a.scope.clone(),
             cmds: a.cmds.clone(),
             old: old_bundle,
             cancel_tk: elab_cmd_cancel_tk.clone(),
@@ -1173,7 +1167,6 @@ fn elab_and_report(
     e: Elaboration<'_>,
     ctx: &LeanProcessingContext,
 ) -> lean_types::lean::elab::command::State {
-    let scope = scope_head(&e.before);
     let cmd_state = do_elab(
         e.stx.clone(),
         e.cmds,
@@ -1186,7 +1179,7 @@ fn elab_and_report(
     );
     let mut reported_cmd_state = cmd_state.clone();
     let cmdline = (crate::data::data::options::get(
-        scope.opts(),
+        e.scope.opts(),
         crate::lean_globals::lean::core_m::CMDLINE_SNAPSHOTS.get(),
     ) || crate::reuse::batch::minimal_snapshots())
         && !crate::parser::safe::entries2::is_terminal_command(e.stx.clone());
@@ -1218,7 +1211,7 @@ fn elab_and_report(
             vec![
                 ctx.clone().into_obj(),
                 e.begin_pos.clone().into_obj(),
-                scope_head(&cmd_state).opts().clone().into_obj(),
+                head_scope(cmd_state.scopes()).opts().clone().into_obj(),
                 to.finished.clone().into_obj(),
             ],
             2,
@@ -1303,7 +1296,7 @@ fn elab_and_report(
     // report traces when *all* tasks are finished
     let trace_task = if crate::data::util::trace::check_trace_option(
         &inherited_trace_options(),
-        scope_head(&cmd_state).opts(),
+        head_scope(cmd_state.scopes()).opts(),
         mk_name(&["Elab", "snapshotTree"]),
     ) {
         parse_cmd_trace_task(
@@ -1365,6 +1358,8 @@ struct Elaboration<'a> {
     kept_stx: Syntax,
     begin_pos: PosRaw,
     before: lean_types::lean::elab::command::State,
+    /// `before`'s.
+    scope: Scope,
     /// The commands before it.
     cmds: LArray<Syntax>,
     old: LOption<
@@ -1399,6 +1394,7 @@ pub(crate) fn lint_again(
         stx: cmd.stx().clone(),
         kept_stx: cmd.stx().clone(),
         begin_pos,
+        scope: head_scope(before.scopes()),
         before,
         cmds,
         old: LOption::none(),
@@ -1535,7 +1531,7 @@ fn parse_cmd_trace_task(
     ];
     snaps.extend(cmd_state.snapshot_tasks().iter().cloned());
     let tree = SnapshotTree::mk(empty_snapshot(&PARSE_CMD_DESC), LArray::from_vec(snaps));
-    let opts = scope_head(cmd_state).opts().clone();
+    let opts = head_scope(cmd_state.scopes()).opts().clone();
     let k = Closure::from_fn_with(
         vec![
             tree.clone().into_obj(),

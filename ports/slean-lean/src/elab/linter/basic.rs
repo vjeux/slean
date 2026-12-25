@@ -67,13 +67,8 @@ pub fn with_set_option_scope(
                     Ok(options.into_obj())
                 },
                 |m, _| {
-                    Ok(m.with_state(|s| {
-                        s.scopes()
-                            .iter()
-                            .next()
-                            .map(|sc| sc.opts().clone().into_obj())
-                            .unwrap_or_else(|| Obj::boxed(0))
-                    }))
+                    let scope = crate::elab::command::get_scope(m)?;
+                    Ok(scope.opts().clone().into_obj())
                 },
             )
         },
