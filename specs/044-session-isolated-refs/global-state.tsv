@@ -2667,6 +2667,7 @@ slean-rt-core	shell_args	optarg	static-mut	process	the C library's option parser
 slean-rt-core	shell_args	optind	static-mut	process	the C library's option parser state, which shells use one at a time under their lock
 slean-rt-core	startup	INITIALIZED	atomic	immutable	set once when the runtime is initialized, before any session
 slean-rt-core	startup	INIT_TIME	once	immutable	how long the process's initialization took, set once
+slean-rt-core	startup	SHIM	once	immutable	the shim that the program has within it (spec 035 FR10), registered as the program starts
 slean-rt-core	startup	SET_UP	atomic	immutable	set once when init_runtime succeeded, before any session
 slean-rt-core	task	BIND_CONT	thread-local	thread	the continuation a Task.bind closure running on this thread left for its unfinished nested task, taken by run_task under the manager's lock when the closure returns (spec 010 FR54)
 slean-rt-core	task	COLLECT_EPOCH	atomic	process	the task manager's collection epoch, below sessions
@@ -2776,8 +2777,11 @@ slean-leanobj	port	CURRENT_INIT_MODULE	thread-local	thread	the state of the call
 slean-meta-arena	crate	TRACE	thread-local	thread	this thread's debug trace lines, while a trace is asked for
 slean-rt-core	init_watch	WATCH	thread-local	thread	the state of the call running on this thread, set on entry and restored or cleared when it returns (the thread's watch while watching_writes runs)
 slean-base	mem::footprints_registry	R	lock	immutable	the import census's registry of process-wide structures' footprints: their names and functions (function pointers, each registered once), no value of any session
+slean-base	natives	AFTER	lock	immutable	what runs once the first of slean's initializers has returned, in a program with a shim (spec 035 FR10): registered as the program starts, taken before any session
 slean-base	natives	BEFORE_FOREIGN	once	immutable	registered once at the start, the same function whatever ran before (spec 017 FR72)
 slean-base	natives	FOREIGN	atomic	process	a library loaded is the whole process's, its code run by any session: set once one is, never cleared (spec 043 FR20)
+slean-base	natives	RUNNING	atomic	immutable	how many of slean's initializers run, one within another, as a program with a shim starts (spec 035 FR10): counted before any session
+slean-base	natives	WAITS	atomic	immutable	whether something waits for slean's initializers (spec 035 FR10): set as a program starts, cleared before any session
 slean-base	natives::note_foreign_code	ONCE	once	process	a library loaded is the whole process's: what waited for its code is made once, for every session (spec 017 FR72)
 slean-base	session_cache	CACHE_CLEARERS	thread-local	immutable	spec 003 FR22's bookkeeping: the reset functions of the session caches this thread used (function pointers, no value of any session)
 slean-base	session_cache	CACHE_OWNER	thread-local	immutable	spec 003 FR22's bookkeeping: the session whose work this thread's session caches hold values of, and how often it changed; a cache read gives the bound session's value whatever ran before

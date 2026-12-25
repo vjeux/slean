@@ -30,7 +30,7 @@ use cranelift_module::{
 };
 
 use crate::abi::{self, Obj};
-use crate::c_fn::{ArrayOp, CFn};
+use crate::c_fn::CFn;
 use crate::code::{FnId, intern, name_of};
 use crate::interp::{self, Env, Named, SharedEnv};
 use crate::name::Name;
@@ -2770,9 +2770,6 @@ struct Facts {
     small: FxMap<VarId, u64>,
     /// spec 015 FR46: here runs a version for numbers that aren't all small, as they hardly ever are.
     general: bool,
-    /// spec 015 FR48: the variables bound to a constant this object computes once (its once cell
-    /// and initializer), read where they are used rather than where they are bound.
-    consts: FxMap<VarId, Name>,
     /// spec 015 FR49: the small numbers this code boxed, each with the value it boxed, which their
     /// unboxing ([`Translator::unbox_small`]) gives back rather than shifting the box.
     unboxed: FxMap<ir::Value, ir::Value>,
@@ -2844,11 +2841,6 @@ impl Translator<'_, '_> {
     }
 
     fn get(&mut self, x: VarId) -> ir::Value {
-        if let Some(c) = self.facts.consts.get(&x).cloned()
-            && let Some(v) = self.once_constant_value(&c)
-        {
-            return v;
-        }
         let (v, _) = self.vars[&x];
         let r = self.b.use_var(v);
         if let Some(&n) = self.facts.boxed_vars.get(&x) {
@@ -3359,16 +3351,6 @@ impl Translator<'_, '_> {
                     {
                         let v = self.stack_ctor(i, ys);
                         self.set(*x, v);
-                        continue;
-                    }
-                    if let Expr::Fap(c, ys) = e
-                        && ys.is_empty()
-                        && self.once_constant(c)
-                    {
-                        // spec 015 FR48: read where it is used, so that a value only a cold path
-                        // uses (`a[i]!`'s default, read when the index is out of bounds) costs the
-                        // other paths nothing.
-                        self.facts.consts.insert(*x, c.clone());
                         continue;
                     }
                     if let Some(v) = self.small_sum(*x, e) {
@@ -4251,48 +4233,22 @@ impl Translator<'_, '_> {
             Callee::Inline { f, decl } => {
                 let mut args = Vec::new();
                 let mut known = Vec::new();
-                let array_get = matches!(f, CFn::Array(ArrayOp::Get | ArrayOp::GetBorrowed));
-                let mut default = None;
                 for (p, a) in decl.params().iter().zip(ys) {
                     if matches!(p.ty, IrType::Void | IrType::Erased) {
                         continue;
                     }
-                    match a {
-                        // spec 015 FR48: `a[i]!`'s default, a constant computed once, read in the
-                        // out-of-bounds path alone.
-                        Arg::Var(v)
-                            if array_get
-                                && args.is_empty()
-                                && self.facts.consts.contains_key(v) =>
-                        {
-                            default = Some(*v);
-                            args.push(self.b.ins().iconst(types::I64, 0));
-                        }
-                        _ => args.push(self.arg(a)),
-                    }
+                    args.push(self.arg(a));
                     known.push(self.known(a));
                 }
-                let r = match default {
-                    Some(v) => self.array_get(
-                        ops::ArrayDefault::Var(v),
-                        args[1],
-                        args[2],
-                        f == CFn::Array(ArrayOp::Get),
-                        known[2].small,
-                    ),
-                    None => {
-                        let code = ops::code(f)
-                            .ok_or_else(|| format!("no machine code for `{}`", f.symbol()))?;
-                        self.run(
-                            code,
-                            &ops::Args {
-                                values: &args,
-                                known: &known,
-                            },
-                        )
-                    }
-                };
-                Ok(r)
+                let code =
+                    ops::code(f).ok_or_else(|| format!("no machine code for `{}`", f.symbol()))?;
+                Ok(self.run(
+                    code,
+                    &ops::Args {
+                        values: &args,
+                        known: &known,
+                    },
+                ))
             }
             Callee::Absolute {
                 addr,
@@ -4897,7 +4853,8 @@ mod runtime_import_tests {
 
     /// The C names only an executable's object imports (spec 017 DEC-10): its `main`'s and the
     /// runtime's panics for `unreachable` and an incomplete case, which its static link binds, as for
-    /// Lean's C backend's objects; no process running compiled code looks them up.
+    /// Lean's C backend's objects, and what its shim starts with ([`aot::compile_modules`]); no process running compiled code
+    /// looks them up.
     const EXECUTABLE_ONLY: &[&str] = &[
         "lean_finalize_task_manager",
         "lean_init_task_manager",
@@ -4908,6 +4865,7 @@ mod runtime_import_tests {
         "lean_mk_string",
         "lean_run_main",
         "lean_setup_args",
+        "slean_note_shim",
     ];
 
     /// spec 015 FR15: every C name the JIT and AOT sources spell out is either in

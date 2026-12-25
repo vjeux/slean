@@ -236,6 +236,15 @@ impl<'a> Command<'a> {
         self.has(writes_more)
     }
 
+    /// Whether a file named after its arguments is read as a source, in the language that the last `-x` says, whatever its name.
+    pub fn ends_in_a_language(&self) -> bool {
+        let languages = self.parts.iter().filter_map(|(_, part)| match part {
+            Part::Language(l) => Some(*l),
+            _ => None,
+        });
+        languages.last().is_some_and(|l| l != "none")
+    }
+
     fn has(&self, is: impl Fn(&str) -> bool) -> bool {
         let is = |(_, part): &(_, Part)| matches!(part, Part::Option(o) if is(o));
         self.parts.iter().any(is)

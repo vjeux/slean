@@ -1,0 +1,40 @@
+Closed terms that say something as they're computed, in a module of a library and in the program's own: in the program that
+`lake build` makes, and evaluated by a module that imports them. Whether its value is used or not, each is computed where the
+code comes by.
+
+--! file Adv/Say.lean
+namespace Adv
+@[noinline] def say (what : String) (n : Nat) : Nat := dbgTrace what fun _ => n
+@[noinline] def positive (n : Nat) : Nat := if n = 0 then panic! "not positive" else n
+@[noinline] def dropped : IO Nat := pure (say "a library's, not used" 1)
+@[noinline] def used : IO Nat := pure (say "a library's, used" 2)
+/-- Computed by whoever inlines it. -/
+@[inline] def inlined (b : Bool) : Nat := if b then say "a library's, inlined" 3 else 4
+@[noinline] def panics : IO Nat := pure (positive 0)
+@[noinline] def both : List Nat := [say "one" 1, say "two" 2]
+end Adv
+--! file Main.lean
+import Adv.Say
+open Adv
+@[noinline] def own : IO Nat := pure (say "the program's, not used" 5)
+@[noinline] def inlines (n : Nat) : Nat :=
+  let x := inlined true
+  if n == 0 then x else 7
+@[noinline] def order (n : Nat) : List Nat := both ++ [say "three" 3, say "four" 4, n]
+def all : IO Unit := do
+  let _ ← Adv.dropped
+  let _ ← own
+  let n ← used
+  IO.eprintln s!"{n} {inlines 1} {inlines 0}"
+  IO.eprintln s!"{order 5}"
+  let _ ← panics
+  IO.eprintln "the end"
+def main : IO Unit := all
+--! probe
+#eval Adv.dropped
+#eval (Adv.both, order 5)
+#eval inlines 1
+--! step a value that was used isn't any more
+--! edit Main.lean: IO.eprintln s!"{n} {inlines 1} {inlines 0}" ==> IO.eprintln s!"{inlines 1}"
+--! step the library says something else
+--! edit Adv/Say.lean: "a library's, not used" ==> "a library's, still not used"

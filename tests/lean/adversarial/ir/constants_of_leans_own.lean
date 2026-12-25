@@ -1,7 +1,7 @@
 import Lean
 /-!
 Constants of Lean's own library in a program (spec 035 FR10, FR33). The ones slean's `libleanshared`
-doesn't have are computed as the program starts, by a library linked beside it, and read constants of
+doesn't have are computed as the program starts, by code that the link gives it, and read constants of
 other modules: `«json{_}»` the syntax `jsonField` of its own, `builtinLatticeOps` eleven of theirs.
 In 1.9.0 the program ended with a segmentation fault before `main` ran.
 -/

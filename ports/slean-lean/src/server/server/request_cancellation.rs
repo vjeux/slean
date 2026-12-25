@@ -9,7 +9,7 @@ use crate::server::server::server_task::{PRIO_DEFAULT, task_map};
 use crate::server::support;
 use lean_obj::closure::Closure;
 use lean_obj::{Obj, Value};
-use lean_types::init::prelude::{Except, ExceptApi};
+use lean_types::init::prelude::{Except, ExceptApi, ExceptView};
 use lean_types::init::system::io_error::Error as IoError;
 use lean_types::init::system::promise::Promise;
 use lean_types::lean::server::request_cancellation::RequestCancellationToken;
@@ -166,12 +166,12 @@ pub fn cancellable_m_run_red_arg(tk: Obj, x: Obj) -> Obj {
 
 // The monad-generic definitions (plain Rust over the caller's `Monad` dictionary).
 
-/// `tk.wasCancelledByCancelRequest`, a `BaseIO Bool` action (a closure of the world).
+/// `tk.wasCancelledByCancelRequest`, a `BaseIO Bool` action (a closure of the world). It can't fail, so what it returns is the
+/// `Bool` itself.
 fn was_cancelled_by_cancel_request_action(tk: RequestCancellationToken) -> Closure {
     Closure::from_fn_with(vec![tk.into_obj()], 1, |c, _| {
         let tk = RequestCancellationToken::cast_ref(&c[0]);
-        let b = request_cancellation_token_was_cancelled_by_cancel_request(tk);
-        lean_obj::closure::est_out(Ok(Obj::boxed(b as usize)))
+        Obj::boxed(request_cancellation_token_was_cancelled_by_cancel_request(tk) as usize)
     })
 }
 
@@ -189,28 +189,59 @@ pub fn cancellable_t_run_red_arg(tk: Obj, x: Obj) -> Obj {
 
 /// `Lean.Server.CancellableT.checkCancelled tk`: in `m`, `.error .requestCancelled` once the
 /// token was cancelled by a cancel request (asked through the `MonadLiftT BaseIO m` lift), else
-/// `.ok ()`.
+/// `.ok ()`. `CancellableT m` is a `ReaderT` over an `ExceptT`: `read` is a `pure` that the rest is bound to, and what's asked goes
+/// into `ExceptT` by a `map`. Both are the caller's, so a monad that keeps no law sees them.
 #[lean_obj::lean_export("Lean.Server.CancellableT.checkCancelled", erased = [0], boxed, red_arg(x1, x2, x3 borrowed), red_arg_boxed)]
 pub fn cancellable_t_check_cancelled(
     inst_monad: lean_types::init::prelude::Monad<Obj>,
     inst_lift: lean_types::init::prelude::MonadLiftT<Obj, Obj>,
     tk: &RequestCancellationToken,
 ) -> Obj {
-    let d = crate::data::monad::Dict::new(&inst_monad);
-    let lifted = Closure::from_obj(inst_lift.into_obj()).into_apply2(
-        Obj::boxed(0),
-        was_cancelled_by_cancel_request_action(tk.clone()).into_obj(),
-    );
-    // The instance is the continuation's capture (spec 003 FR13).
-    d.bind_with(lifted, vec![d.inst()], |c, cancelled| {
-        let d = crate::data::monad::Dict::of(&c[0]);
-        if support::to_bool(&cancelled) {
-            // `RequestCancellation.requestCancelled`: the empty structure.
-            d.pure(Except::<Obj, Obj>::error(Obj::boxed(0)).into_obj())
-        } else {
-            d.pure(Except::<Obj, Obj>::ok(Obj::boxed(0)).into_obj())
-        }
-    })
+    use crate::data::monad::Dict;
+    // The instances are the continuations' captures (spec 003 FR13).
+    let d = Dict::new(&inst_monad);
+    d.bind_with(
+        d.pure(ok(tk.clone().into_obj())),
+        vec![d.inst(), inst_lift.into_obj()],
+        |c, read| {
+            let d = Dict::of(&c[0]);
+            let tk = match value_of(read) {
+                Ok(tk) => RequestCancellationToken::from_obj(tk),
+                Err(e) => return d.pure(error(e)),
+            };
+            let asked = Closure::from_obj(c[1].take()).into_apply2(
+                Obj::boxed(0),
+                was_cancelled_by_cancel_request_action(tk).into_obj(),
+            );
+            d.bind_with(d.map(ok, asked), vec![d.inst()], |c, cancelled| {
+                let d = Dict::of(&c[0]);
+                match value_of(cancelled) {
+                    // `RequestCancellation.requestCancelled`: the empty structure.
+                    Ok(b) if support::to_bool(&b) => d.pure(error(Obj::boxed(0))),
+                    Ok(_) => d.pure(ok(Obj::boxed(0))),
+                    Err(e) => d.pure(error(e)),
+                }
+            })
+        },
+    )
+}
+
+/// `Except.ok a`.
+fn ok(a: Obj) -> Obj {
+    Except::<Obj, Obj>::ok(a).into_obj()
+}
+/// `Except.error e`.
+fn error(e: Obj) -> Obj {
+    Except::<Obj, Obj>::error(e).into_obj()
+}
+/// What an `Except` holds.
+fn value_of(x: Obj) -> Result<Obj, Obj> {
+    let x = Except::<Obj, Obj>::from_obj(x);
+    match x.view() {
+        ExceptView::Ok { a0 } => Ok(a0.clone()),
+        ExceptView::Error { a0 } => Err(a0.clone()),
+        ExceptView::_Phantom(..) => unreachable!(),
+    }
 }
 
 /// `Lean.Server.instMonadCancellableCancellableTOfMonadOfMonadLiftTBaseIO`:

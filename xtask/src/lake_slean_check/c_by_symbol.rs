@@ -7,8 +7,9 @@ use std::path::Path;
 use std::process::Command;
 
 /// Functions of Lean's modules: a name for each, what C declares and what it calls. slean's `libleanshared` has the
-/// first; the second is one that only Lean's compiler makes code for.
-const FUNCTIONS: [(&str, &str, &str); 2] = [
+/// first; the second is one that only Lean's compiler makes code for. The C of the last initializes Lean as the program or the library
+/// is loaded, before `main`, and reads two constants that only Lean's compiler makes, there and later.
+const FUNCTIONS: [(&str, &str, &str); 3] = [
     (
         "has",
         "uint8_t l_Lean_Json_isNull(lean_object*);",
@@ -19,7 +20,23 @@ const FUNCTIONS: [(&str, &str, &str); 2] = [
         "lean_object* l_Lean_instOfNatLeanOptionValue(lean_object*);",
         "lean_object* v = l_Lean_instOfNatLeanOptionValue(lean_box(5));\n  uint32_t n = lean_unbox(lean_ctor_get(v, 0));\n  lean_dec(v);\n  return n;",
     ),
+    (
+        "loads",
+        "void lean_initialize(void); void lean_initialize_runtime_module(void);\n\
+         extern lean_object* l_Lean_Grind_instCommRingUInt8; extern lean_object* l_Lean_Core_instMonadLiftIOCoreM;\n\
+         static uint32_t both(void) { return 10 * !!l_Lean_Grind_instCommRingUInt8 + !!l_Lean_Core_instMonadLiftIOCoreM; }\n\
+         static uint32_t then;\n\
+         __attribute__((constructor)) static void loaded(void) {\n  \
+           lean_initialize_runtime_module();\n  lean_initialize();\n  then = both();\n}",
+        "return 100 * then + both();",
+    ),
 ];
+
+/// What each program reads itself: an instance of `Init`'s that slean's library doesn't have, a constant. (A program that imports
+/// nothing of `Lean` never has all of it initialized. On macOS and Windows nobody computes the constant there: it isn't asked, nor is
+/// what a library reads as it's loaded.)
+const SUM: &str = "@[noinline] def rings (n : Nat) : List (Lean.Grind.CommRing UInt8) := if n = 5 then [] else [inferInstance]
+@[noinline] def sum : List (Lean.Grind.CommRing UInt8) → UInt8\n  | r :: _ => r.toSemiring.toAdd.add 3 254\n  | [] => 0\n";
 
 /// Where the C is: how it gets into a program.
 const PLACES: [(&str, &str); 3] = [
@@ -42,7 +59,8 @@ const ARCHIVES: [&str; 4] = [
 fn package(ws: &Path) -> Result<Vec<String>, String> {
     let mut lakefile = String::from("import Lake\nopen System Lake DSL\npackage w\n");
     let mut programs = Vec::new();
-    for (f, declaration, body) in FUNCTIONS {
+    let asked = |(f, _, _): &(&str, &str, &str)| cfg!(target_os = "linux") || *f != "loads";
+    for (f, declaration, body) in FUNCTIONS.into_iter().filter(asked) {
         write(
             &ws.join(format!("{f}.c")),
             &format!(
@@ -66,7 +84,16 @@ fn package(ws: &Path) -> Result<Vec<String>, String> {
             );
         }
         for (place, gets) in PLACES {
-            for (suffix, import) in [("", ""), ("_lean", "import Lean\n")] {
+            // (stock Lean 4.33.1 ends a program that initializes all of Lean twice)
+            let imports = [("", ""), ("_lean", "import Lean\n")];
+            let imports = imports.into_iter().take(if f == "loads" { 1 } else { 2 });
+            for (suffix, import) in imports {
+                let reads = cfg!(target_os = "linux") || !import.is_empty();
+                let sum = if reads {
+                    "sum (rings args.length)"
+                } else {
+                    "1"
+                };
                 let program = format!("{place}_{f}{suffix}");
                 lakefile += &format!(
                     "\n@[default_target]\nlean_exe {program} where\n  root := `Root_{program}\n  {}\n",
@@ -75,7 +102,7 @@ fn package(ws: &Path) -> Result<Vec<String>, String> {
                 write(
                     &ws.join(format!("Root_{program}.lean")),
                     &format!(
-                        "{import}@[extern \"{f}_answer\"] opaque answer : Unit → UInt32\ndef main : IO Unit := IO.println s!\"{program} {{answer ()}}\"\n"
+                        "{import}@[extern \"{f}_answer\"] opaque answer : Unit → UInt32\n{SUM}def main (args : List String) : IO Unit := IO.println s!\"{program} {{answer ()}} {{{sum}}}\"\n"
                     ),
                 )?;
                 programs.push(program);
