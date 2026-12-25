@@ -19,6 +19,7 @@ pub fn at_exit(f: fn()) {
 /// spec 035 FR11).
 #[cfg(feature = "runtime")]
 pub fn process_exit(code: i32) -> ! {
+    crate::reporting::before_the_end();
     work_is_done();
     let hooks = std::mem::take(&mut *EXIT_HOOKS.lock().unwrap_or_else(|e| e.into_inner()));
     for f in hooks.into_iter().rev() {
@@ -47,8 +48,10 @@ pub fn is_work_done() -> bool {
 
 /// Whether the calling thread is the first of the process to say why it ends, and ends it: threads that fail at the same
 /// time said it twice. A later one waits here for that end first, and then ends the process itself: the first may
-/// wait for a lock that this one holds.
+/// wait for a lock that this one holds. (What the commands above have to say comes first, spec 010 FR101.)
 pub(crate) fn first_to_say() -> bool {
+    #[cfg(feature = "runtime")]
+    crate::reporting::before_the_end();
     static SAID: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
     let first = !SAID.swap(true, std::sync::atomic::Ordering::AcqRel);
     if !first {

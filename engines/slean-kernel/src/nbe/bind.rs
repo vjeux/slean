@@ -405,11 +405,13 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
             e = b;
         }
         let body = self.eval(e, env, sub)?;
-        if infer_only {
-            self.type_of(body)
-        } else {
-            self.check_v(body)
-        }
+        self.one_more()?;
+        // (a lambda that the environment has there: Lean's loop goes on, and then makes that call)
+        let same = matches!(self.tag(body), Tag::Lam | Tag::Expansion);
+        self.in_the_same_call(same, |k| match infer_only {
+            true => k.type_of(body),
+            false => k.check_v(body),
+        })
     }
 
     /// The type of the Pi value `v` (Lean's `infer_pi`): each domain a type under the variables of the
@@ -544,11 +546,12 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
             e = self.st.let_body(e);
         }
         let body = self.eval(e, env, sub)?;
-        if infer_only {
-            self.type_of(body)
-        } else {
-            self.check_v(body)
-        }
+        self.one_more()?;
+        let same = matches!(self.tag(body), Tag::Let | Tag::LetTyped);
+        self.in_the_same_call(same, |k| match infer_only {
+            true => k.type_of(body),
+            false => k.check_v(body),
+        })
     }
 
     /// The type of the type of a `let` ([`Tag::LetTyped`]): Lean's `infer_let` again.
@@ -562,7 +565,10 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
             let mut b = Bound::default();
             b.bind(V::of_field(n.b), x);
             let t = k.replace(V::of_field(n.c), &mut b)?;
-            Ok::<_, Box<crate::error::KernelError>>((k.type_of(t)?, x))
+            k.one_more()?;
+            let same = matches!(k.tag(t), Tag::Let | Tag::LetTyped);
+            let t = k.in_the_same_call(same, |k| k.type_of(t))?;
+            Ok::<_, Box<crate::error::KernelError>>((t, x))
         })?;
         let t = self.cheap_beta(t)?;
         self.bind_lets(&[(ExprId(n.a), x)], t)

@@ -17,6 +17,14 @@ fn entries(m: &KVMap) -> &Entries {
     Entries::cast_ref(m.as_obj())
 }
 
+/// Whether an entry is a syntax, which has its places in the file with it.
+pub(crate) fn holds_a_syntax(m: &KVMap) -> bool {
+    entries(m).iter().any(|entry| is_syntax(entry.snd()))
+}
+pub(crate) fn is_syntax(v: &DataValue) -> bool {
+    matches!(v.view(), DataValueView::OfSyntax { .. })
+}
+
 fn find_in<'a>(m: &'a Entries, k: &Name) -> Option<&'a DataValue> {
     m.iter().find(|p| p.fst().key_eq(k)).map(|p| p.snd())
 }

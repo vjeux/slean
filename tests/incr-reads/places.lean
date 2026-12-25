@@ -366,6 +366,151 @@ def ofATask (w : Syntax) : CommandElabM String := do
 -- reads: a place
 ask ofATask abc
 
+/-! What holds a place by itself, without a syntax: an inlay hint, a suggestion, a widget, what a parser notes, a task's range.
+(Each field is read in a function of its own, or the compiler would take the value from where it's made.) -/
+
+@[noinline] def dynamicOf (h : InlayHint) : Dynamic := h.toCustomInfo.value
+def ofAHint (_ : Syntax) : CommandElabM String := do
+  let h : InlayHint := { position := ⟨5⟩, label := .name "x", lctx := {} }
+  return s!"{((dynamicOf h).get? InlayHint).map (·.position.byteIdx)}"
+-- reads: a place
+ask ofAHint abc
+
+def ofAHintsNode (_ : Syntax) : CommandElabM String := do
+  let h : InlayHint := { position := ⟨5⟩, label := .name "x", lctx := {} }
+  return s!"{(InlayHint.ofCustomInfo? h.toCustomInfo).map (·.position.byteIdx)}"
+-- reads: a place
+ask ofAHintsNode abc
+
+@[noinline] def dynamicOfSuggestion (i : Tactic.TryThis.TryThisInfo) : Dynamic := .mk i
+def ofASuggestion (_ : Syntax) : CommandElabM String := do
+  let i : Tactic.TryThis.TryThisInfo := { edit := { range := ⟨⟨1, 2⟩, ⟨1, 3⟩⟩, newText := "x" }, codeActionTitle := "", suggestion := "x" }
+  return s!"{((dynamicOfSuggestion i).get? Tactic.TryThis.TryThisInfo).map (·.edit.range.start.line)}"
+-- reads: a place
+ask ofASuggestion abc
+
+def ofAnotherDynamic (_ : Syntax) : CommandElabM String := do
+  return s!"{((Dynamic.mk ({} : LocalContext)).get? LocalContext).map (·.decls.size)}"
+-- reads: no place
+ask ofAnotherDynamic abc
+
+@[noinline] def propsOf (w : Widget.WidgetInstance) : Json := (w.props.run {}).1
+def ofAWidget (_ : Syntax) : CommandElabM String := do return (propsOf { id := `x, javascriptHash := 5, props := pure .null }).compress
+-- reads: a place
+ask ofAWidget abc
+
+def ofASuggestionsWidget (_ : Syntax) : CommandElabM String := do
+  return (propsOf { id := `x, javascriptHash := Hint.textInsertionWidget.javascriptHash, props := pure .null }).compress
+-- reads: a place
+ask ofASuggestionsWidget abc
+
+@[noinline] def savedPlace (c : Parser.CacheableParserContext) : Option String.Pos.Raw := c.savedPos?
+def ofAParsersNote (_ : Syntax) : CommandElabM String := do return s!"{(savedPlace { prec := 0, savedPos? := some ⟨5⟩ }).map (·.byteIdx)}"
+-- reads: a place
+ask ofAParsersNote abc
+def ofNoNote (_ : Syntax) : CommandElabM String := do return s!"{(savedPlace { prec := 0 }).map (·.byteIdx)}"
+-- reads: no place
+ask ofNoNote abc
+
+@[noinline] def tokenStart (t : Parser.TokenCacheEntry) : Nat := t.startPos.byteIdx
+def ofAToken (w : Syntax) : CommandElabM String := do return s!"{tokenStart { startPos := ⟨5⟩, stopPos := ⟨6⟩, token := w }}"
+-- reads: a place
+ask ofAToken abc
+
+@[noinline] def tokenEnd (t : Parser.TokenCacheEntry) : Nat := t.stopPos.byteIdx
+def ofATokensEnd (w : Syntax) : CommandElabM String := do return s!"{tokenEnd { startPos := ⟨5⟩, stopPos := ⟨6⟩, token := w }}"
+-- reads: a place
+ask ofATokensEnd abc
+
+@[noinline] def messagesOf (s : Macro.State) : Nat := s.traceMsgs.length
+def ofAMacrosState (_ : Syntax) : CommandElabM String := do return s!"{messagesOf default}"
+-- reads: no place
+ask ofAMacrosState abc
+
+@[noinline] def askedAt (k : Parser.ParserCacheKey) : Nat := k.pos.byteIdx
+def ofAKeptQuestion (_ : Syntax) : CommandElabM String := do return s!"{askedAt { prec := 0, parserName := `x, pos := ⟨5⟩ }}"
+-- reads: a place
+ask ofAKeptQuestion abc
+
+@[noinline] def answeredAt (e : Parser.ParserCacheEntry) : Nat := e.newPos.byteIdx
+def ofAKeptAnswer (_ : Syntax) : CommandElabM String := do
+  return s!"{answeredAt { stx := .missing, lhsPrec := 0, newPos := ⟨5⟩, errorMsg := none }}"
+-- reads: a place
+ask ofAKeptAnswer abc
+
+@[noinline] def errorsOf (s : Parser.ParserState) : Nat := s.recoveredErrors.size
+def ofARecoveredError (_ : Syntax) : CommandElabM String := do
+  let s := Parser.mkParserState "abc"
+  return s!"{errorsOf { s with recoveredErrors := #[(⟨5⟩, s.stxStack, {})] }}"
+-- reads: a place
+ask ofARecoveredError abc
+def ofNoError (_ : Syntax) : CommandElabM String := do return s!"{errorsOf (Parser.mkParserState "abc")}"
+-- reads: no place
+ask ofNoError abc
+
+@[noinline] def taskRange (t : Language.SnapshotTask Nat) : String := match t.reportingRange with
+  | .some r => s!"{r.start.byteIdx}"
+  | .inherit => "inherit"
+  | .skip => "skip"
+def ofATasksRange (_ : Syntax) : CommandElabM String := do
+  return taskRange { stx? := none, reportingRange := .some ⟨⟨5⟩, ⟨6⟩⟩, cancelTk? := none, task := .pure 1 }
+-- reads: a place
+ask ofATasksRange abc
+def ofATaskWithout (_ : Syntax) : CommandElabM String := do
+  return taskRange { stx? := none, reportingRange := .skip, cancelTk? := none, task := .pure 1 }
+-- reads: no place
+ask ofATaskWithout abc
+
+def ofReferences (_ : Syntax) : CommandElabM String := do
+  let (_, r) ← (Linter.UnusedVariables.collectReferences #[] ⟨⟨0⟩, ⟨9⟩⟩ {} |>.run {} : IO _)
+  return s!"{r.fvarDefs.size}"
+-- reads: a place
+ask ofReferences abc
+
+def ofTactics (w : Syntax) : CommandElabM String := do
+  let (_, m) ← (Linter.Extra.UnreachableTactic.getTactics {} (fun _ => true) (mkNullNode #[w]) |>.run {} : IO _)
+  return s!"{m.size}"
+-- reads: a place
+ask ofTactics abc
+
+/-! What Lean's own elaborator notes in a term: a recursive call's syntax and its byte, a pattern's syntax. -/
+
+@[noinline] def dataOf : Expr → MData
+  | .mdata d _ => d
+  | _ => {}
+def ofARecursiveCall (w : Syntax) : CommandElabM String := do return s!"{(dataOf (mkRecAppWithSyntax (mkNatLit 1) w)).size}"
+-- reads: a place
+ask ofARecursiveCall abc
+
+def shownRecursiveCall (w : Syntax) : CommandElabM String := do return toString (mkRecAppWithSyntax (mkNatLit 1) w)
+-- reads: a place
+ask shownRecursiveCall abc
+
+def ofAPattern (w : Syntax) : CommandElabM String := do return s!"{(dataOf (mkPatternWithRef (mkNatLit 1) w)).size}"
+-- reads: a place
+ask ofAPattern abc
+
+def ofAnAnnotation (_ : Syntax) : CommandElabM String := do return s!"{(dataOf (mkAnnotation `x (mkNatLit 1))).size}"
+-- reads: no place
+ask ofAnAnnotation abc
+
+-- reads: a place
+def halves (n : Nat) : Nat := if h : n = 0 then 0 else 1 + halves (n / 2)
+termination_by n
+
+-- reads: no place
+def ups (n m : Nat) : Nat := match n with
+  | 0 => m
+  | n + 1 => ups n (m + 1)
+
+elab "adds " t:term : command => liftTermElabM do
+  let v ← Term.elabTermEnsuringType t (mkConst ``Nat)
+  addDecl <| .defnDecl { name := `added, levelParams := [], type := mkConst ``Nat, value := v, hints := .opaque, safety := .safe }
+elab tk:"call_here" : term => return mkRecAppWithSyntax (mkNatLit 1) tk
+-- reads: a place
+set_option Elab.async false in
+adds call_here
+
 /-! What a term elaborator, a macro and `panic!` make of it. -/
 
 elab tk:"my_pos" : term => return mkNatLit (tk.getPos?.get!.byteIdx)
@@ -393,3 +538,18 @@ def nothing (n : Nat) : Nat := n + 1
 
 -- reads: no place
 #check nothing
+
+/-! What a command leaves in an option, which the commands below it get; and one that something can be worked out for later has
+the options with it. -/
+
+elab "keeps_an_option " w:ident : command => modifyScope fun s => { s with opts := s.opts.set `x (DataValue.ofSyntax w) }
+section
+-- reads: a place
+keeps_an_option abc
+-- reads: a place
+def withTheOption : Nat := 1
+-- reads: no place
+#check withTheOption
+end
+-- reads: no place
+set_option maxRecDepth 1000

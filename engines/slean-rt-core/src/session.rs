@@ -240,6 +240,8 @@ pub struct Session {
     workers: AtomicI64,
     /// spec 010 FR58: how many threads its `lean` was told to use (`-j`), 0 where it wasn't.
     threads: AtomicUsize,
+    /// spec 010 FR101: who says what it has to say.
+    reports: crate::reporting::Reports,
     /// What others are to be told should it be stopped ([`Session::if_stopped`]).
     if_stopped: Mutex<Vec<Box<dyn FnOnce() + Send>>>,
     /// spec 044 FR48: whether other runs share the process ([`Session::shares_process`]).
@@ -313,6 +315,7 @@ impl Session {
             stop: crate::stop::State::new(),
             workers: AtomicI64::new(-1),
             threads: AtomicUsize::new(0),
+            reports: crate::reporting::Reports::default(),
             if_stopped: Mutex::default(),
             shares: AtomicBool::new(false),
             place: AtomicU8::new(STAYS),
@@ -715,6 +718,10 @@ impl Session {
         &self.own_files
     }
 
+    pub(crate) fn reports(&self) -> &crate::reporting::Reports {
+        &self.reports
+    }
+
     /// spec 044 FR10: the last a stopped session prints: `message` to its standard error, then, when
     /// its process would have exited, what its standard output buffers (an abort loses it). No
     /// lock is waited for and nothing allocated: a buffer another thread holds is left alone.
@@ -982,6 +989,7 @@ pub fn end_by_exit(code: i32) -> bool {
     if s.pass_through_exit.load(Ordering::Relaxed) {
         return false;
     }
+    crate::reporting::before_the_end();
     lock(&s.exit).get_or_insert(code);
     s.close();
     s.interrupt();

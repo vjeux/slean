@@ -26,6 +26,7 @@ enum Of {
     Elems,
     ByteElems,
     Chars,
+    Bools,
 }
 
 impl Of {
@@ -49,6 +50,7 @@ impl Of {
             Of::UAt => list("USize", "(at'.map Nat.toUSize)"),
             Of::Elems => list("Nat", "#[0, 2 ^ 63 - 1, 2 ^ 63]"),
             Of::ByteElems => list("UInt8", "#[0, 255]"),
+            Of::Bools => list("Bool", "#[false, true]"),
             Of::Chars => list("Char", "#['a', 'é', '∈', '😀', '\\x00']"),
         }
     }
@@ -67,6 +69,11 @@ fn word(w: Word) -> (&'static str, &'static str) {
         Word::U32 => ("UInt32", "32"),
         Word::U64 => ("UInt64", "64"),
         Word::Usize => ("USize", "System.Platform.numBits"),
+        Word::I8 => ("Int8", "8"),
+        Word::I16 => ("Int16", "16"),
+        Word::I32 => ("Int32", "32"),
+        Word::I64 => ("Int64", "64"),
+        Word::Isize => ("ISize", "System.Platform.numBits"),
     }
 }
 
@@ -88,7 +95,7 @@ fn to_float(f: slean_ir::c_fn::Float) -> &'static str {
 /// function that no declaration of Lean's names.
 fn call(f: CFn) -> Option<(String, Vec<Of>)> {
     use Of::{
-        Arrays, At, ByteElems, Bytes, Chars, Elems, FloatArrays, Floats, Ints, Nats, Places,
+        Arrays, At, Bools, ByteElems, Bytes, Chars, Elems, FloatArrays, Floats, Ints, Nats, Places,
         Strings, UAt, Words,
     };
     // (a proof of being in bounds is asked for where C does not look)
@@ -115,18 +122,23 @@ fn call(f: CFn) -> Option<(String, Vec<Of>)> {
                 WordOp::Shr => (format!("{t}.shiftRight x y"), two),
                 WordOp::Complement => (format!("{t}.complement x"), one),
                 WordOp::Neg => (format!("{t}.neg x"), one),
+                WordOp::Abs => (format!("{t}.abs x"), one),
                 WordOp::Log2 => (format!("{t}.log2 x"), one),
                 WordOp::DecEq => (format!("@decide _ ({t}.decEq x y)"), two),
                 WordOp::DecLt => (format!("@decide _ ({t}.decLt x y)"), two),
                 WordOp::DecLe => (format!("@decide _ ({t}.decLe x y)"), two),
                 WordOp::OfNat => (format!("{t}.ofNat x"), vec![Nats]),
                 WordOp::ToNat => (format!("{t}.toNat x"), one),
+                WordOp::OfInt => (format!("{t}.ofInt x"), vec![Ints]),
+                WordOp::ToInt => (format!("{t}.toInt x"), one),
             }
         }
         CFn::Convert(from, to) => (
             format!("{}.to{} x", word(from).0, word(to).0),
             vec![Words(from)],
         ),
+        CFn::OfBool(w) => (format!("Bool.to{} x", word(w).0), vec![Bools]),
+        CFn::MixHash => (is("mixHash x y"), vec![Words(Word::U64); 2]),
         CFn::Float(f, op) => {
             let t = float(f);
             let (two, one) = (vec![Floats(f), Floats(f)], vec![Floats(f)]);

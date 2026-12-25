@@ -557,10 +557,20 @@ pub fn recover_fn(
     c: &ParserContext,
     s: ParserState,
 ) -> ParserState {
+    recover_fn_by(p, |rc| Closure::from_obj(recover.apply1(rc)), c, s)
+}
+
+/// [`recover_fn`], `recover` what gives the parser that goes on, for a `RecoveryContext`.
+pub fn recover_fn_by(
+    p: &Closure,
+    recover: impl FnOnce(Obj) -> Closure,
+    c: &ParserContext,
+    s: ParserState,
+) -> ParserState {
     use lean_types::lean::parser::basic::{RecoveryContext, RecoveryContextApi};
     let recover = |ini_sz, ini_pos: PosRaw, s| {
         let rc = RecoveryContext::mk(ini_pos, Nat::small(ini_sz));
-        let r = Closure::from_obj(recover.apply1(rc.into_obj()));
+        let r = recover(rc.into_obj());
         run(&r, c, s)
     };
     recover_by(p, recover, c, s)

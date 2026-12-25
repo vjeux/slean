@@ -2001,6 +2001,21 @@ mod tests {
             assert_eq!(of("P.M", dir), prelude, "{dir:?}");
             assert_eq!(of("P.N", dir), core, "{dir:?}");
         }
+        // (each constructor of both by its name alone, as its type lists it, and nothing for any other constant)
+        let src = PackSrc::open(&package.join(slean_pack::cdn::install::PACK_FILE)).unwrap();
+        let mut seen = 0;
+        for row in 0..src.module_count() {
+            let part = src.whole_part(row).unwrap();
+            let listed: FxMap<Name, Constructor> =
+                src.constructors(part).unwrap().into_iter().collect();
+            for c in src.constants(part).unwrap() {
+                let named = src.constructors_named(&c).unwrap().unwrap();
+                let is = listed.get(&c).map(|is| (row, *is));
+                assert_eq!(named, is.into_iter().collect::<Vec<_>>(), "{c}");
+            }
+            seen += listed.len();
+        }
+        assert!(seen > 100, "{seen}");
         let _ = std::fs::remove_dir_all(&tmp);
     }
 

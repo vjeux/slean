@@ -15,10 +15,14 @@ use slean_base::sync::OnceLock;
 /// writes of an array say that an index is out of bounds.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum CFn {
-    /// `lean_uint8_add`: on unsigned numbers of a fixed width.
+    /// `lean_uint8_add`, `lean_int8_add`: on numbers of a fixed width ([`Word::has`]).
     Word(Word, WordOp),
-    /// `lean_uint8_to_uint16`.
+    /// `lean_uint8_to_uint16`, `lean_int8_to_int16`.
     Convert(Word, Word),
+    /// `lean_bool_to_uint8`.
+    OfBool(Word),
+    /// `lean_uint64_mix_hash`.
+    MixHash,
     /// `lean_float_add`, `lean_float32_add`.
     Float(Float, FloatOp),
     /// `fabs`, `fabsf`: of the C library's, those that stock Lean's C compiler computes in place, whatever a module of
@@ -49,7 +53,54 @@ macro_rules! named {
     };
 }
 
-named! { Word { U8 "uint8", U16 "uint16", U32 "uint32", U64 "uint64", Usize "usize", } }
+named! {
+    /// A signed number is held as the word that has its bits.
+    Word {
+        U8 "uint8",
+        U16 "uint16",
+        U32 "uint32",
+        U64 "uint64",
+        Usize "usize",
+        I8 "int8",
+        I16 "int16",
+        I32 "int32",
+        I64 "int64",
+        Isize "isize",
+    }
+}
+
+impl Word {
+    pub const fn is_signed(self) -> bool {
+        match self {
+            Word::U8 | Word::U16 | Word::U32 | Word::U64 | Word::Usize => false,
+            Word::I8 | Word::I16 | Word::I32 | Word::I64 | Word::Isize => true,
+        }
+    }
+
+    /// Whether `lean.h` has `op` for it.
+    pub const fn has(self, op: WordOp) -> bool {
+        match op {
+            WordOp::Log2 | WordOp::ToNat => !self.is_signed(),
+            WordOp::Abs | WordOp::OfInt | WordOp::ToInt => self.is_signed(),
+            WordOp::Add
+            | WordOp::Sub
+            | WordOp::Mul
+            | WordOp::Div
+            | WordOp::Mod
+            | WordOp::Land
+            | WordOp::Lor
+            | WordOp::Xor
+            | WordOp::Shl
+            | WordOp::Shr
+            | WordOp::Complement
+            | WordOp::Neg
+            | WordOp::DecEq
+            | WordOp::DecLt
+            | WordOp::DecLe
+            | WordOp::OfNat => true,
+        }
+    }
+}
 
 named! { Float { F64 "float", F32 "float32", } }
 
@@ -67,12 +118,15 @@ named! {
         Shr "shift_right",
         Complement "complement",
         Neg "neg",
+        Abs "abs",
         Log2 "log2",
         DecEq "dec_eq",
         DecLt "dec_lt",
         DecLe "dec_le",
         OfNat "of_nat",
         ToNat "to_nat",
+        OfInt "of_int",
+        ToInt "to_int",
     }
 }
 
@@ -239,7 +293,11 @@ impl CFn {
     /// Its name in C.
     pub fn symbol(self) -> String {
         match self {
+            // (`lean_int64_to_int` is another function there)
+            CFn::Word(Word::I64, WordOp::ToInt) => "lean_int64_to_int_sint".to_string(),
             CFn::Word(w, op) => format!("lean_{}_{}", w.name(), op.name()),
+            CFn::OfBool(w) => format!("lean_bool_to_{}", w.name()),
+            CFn::MixHash => "lean_uint64_mix_hash".to_string(),
             CFn::Convert(from, to) => format!("lean_{}_to_{}", from.name(), to.name()),
             CFn::Float(f, op) => format!("lean_{}_{}", f.name(), op.name()),
             CFn::Math(Float::F64, op) => op.name().to_string(),
@@ -258,15 +316,19 @@ impl CFn {
             ops.iter().map(move |op| f(*op))
         }
         let words = Word::ALL.iter().flat_map(|w| {
-            let conversions = Word::ALL.iter().filter(move |to| *to != w);
-            each(WordOp::ALL, |op| CFn::Word(*w, op))
+            let ops = WordOp::ALL.iter().filter(move |op| w.has(**op));
+            let other = move |to: &&Word| *to != w && to.is_signed() == w.is_signed();
+            let conversions = Word::ALL.iter().filter(other);
+            (ops.map(|op| CFn::Word(*w, *op)))
                 .chain(conversions.map(|to| CFn::Convert(*w, *to)))
+                .chain([CFn::OfBool(*w)])
         });
         let floats = Float::ALL.iter().flat_map(|f| {
             each(FloatOp::ALL, |op| CFn::Float(*f, op))
                 .chain(each(MathOp::ALL, |op| CFn::Math(*f, op)))
         });
         words
+            .chain([CFn::MixHash])
             .chain(floats)
             .chain(each(NatOp::ALL, CFn::Nat))
             .chain(each(IntOp::ALL, CFn::Int))
@@ -278,8 +340,9 @@ impl CFn {
     /// Whether it takes numbers alone and gives one, so that nothing in the heap makes a difference to it.
     pub fn on_numbers(self) -> bool {
         match self {
-            CFn::Word(_, op) => !matches!(op, WordOp::OfNat | WordOp::ToNat),
-            CFn::Convert(..) | CFn::Float(..) | CFn::Math(..) => true,
+            CFn::Word(_, WordOp::OfNat | WordOp::ToNat | WordOp::OfInt | WordOp::ToInt) => false,
+            CFn::Word(..) | CFn::Convert(..) | CFn::OfBool(_) | CFn::MixHash => true,
+            CFn::Float(..) | CFn::Math(..) => true,
             CFn::Nat(_) | CFn::Int(_) | CFn::Array(_) | CFn::Scalars(_) | CFn::String(_) => false,
         }
     }
@@ -295,7 +358,7 @@ impl CFn {
         let lends = |array, default| Counts::Lends(Element { array, default });
         match self {
             CFn::Word(_, op) => match op {
-                WordOp::ToNat => number,
+                WordOp::ToNat | WordOp::ToInt => number,
                 WordOp::Add
                 | WordOp::Sub
                 | WordOp::Mul
@@ -308,13 +371,16 @@ impl CFn {
                 | WordOp::Shr
                 | WordOp::Complement
                 | WordOp::Neg
+                | WordOp::Abs
                 | WordOp::Log2
                 | WordOp::DecEq
                 | WordOp::DecLt
                 | WordOp::DecLe
-                | WordOp::OfNat => scalar,
+                | WordOp::OfNat
+                | WordOp::OfInt => scalar,
             },
-            CFn::Convert(..) | CFn::Float(..) | CFn::Math(..) => scalar,
+            CFn::Convert(..) | CFn::OfBool(_) | CFn::MixHash => scalar,
+            CFn::Float(..) | CFn::Math(..) => scalar,
             CFn::Nat(op) => match op {
                 NatOp::DecEq | NatOp::DecLt | NatOp::DecLe => scalar,
                 NatOp::Add

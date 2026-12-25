@@ -11,7 +11,18 @@ use super::Vk;
 use super::eval::Reads;
 use super::terms::FnType;
 use super::value::*;
-use crate::error::{Detail, Kind, R};
+use crate::error::{Detail, Kind, Limit, R, at_limit};
+use slean_base::hash::table::FxHashMap;
+
+/// What the applications of a session begin with ([`Vk::ask_beginnings`]).
+#[derive(Default)]
+pub(super) struct Beginnings {
+    /// How many of the session's values were looked at.
+    values: u32,
+    /// Each beginning, a head and some arguments, by the number of the one without its last part (0: of a head) and that part: its own
+    /// number, and how many terms have it.
+    all: FxHashMap<(usize, V), (usize, u32)>,
+}
 
 impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, OVERLAY, FLAT, L> {
     /// The type of the lazy value `v`, which is checked: its constants are declared and safe for
@@ -20,11 +31,19 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
     /// its memo when that check holds for the declaration being checked (spec 014 DEC-21,
     /// invariant (b)): its universe parameters, if it used them, are the declaration's.
     pub(super) fn check_v(&mut self, v: V) -> R<V> {
+        self.one_more()?;
+        self.check_inside(v, 0)
+    }
+
+    /// [`Vk::check_v`] of a part of an application that is being checked, inside `more` other calls of Lean's
+    /// ([`Vk::check_app_v`]).
+    #[inline(always)]
+    fn check_inside(&mut self, v: V, more: u32) -> R<V> {
         stat!(self.infers);
         let k = self.key(v)?;
         match self.checked_before(k) {
             Some(t) => Ok(t),
-            None => self.check_v_miss(v, k),
+            None => self.inside(more, |me| me.check_v_miss(v, k)),
         }
     }
 
@@ -45,27 +64,24 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         self.count_step()?;
         self.guard()?;
         self.refuse_loose(v)?;
-        let marks = (self.scoped, self.mode_uses);
-        let t = self.check_node(v)?;
-        self.keep_check(k, t, marks);
+        let mark = self.scoped;
+        let t = self.nested(|k| k.check_node(v))?;
+        self.keep_check(k, t, mark);
         Ok(t)
     }
 
-    /// Keeps `t`, the type a check found for the term of the key `k`, begun when [`Vk::scoped`] and
-    /// [`Vk::mode_uses`] were `mark` and `mode_mark`.
+    /// Keeps `t`, the type a check found for the term of the key `k`, begun when [`Vk::scoped`] was `mark`.
     #[inline(always)]
-    fn keep_check(&mut self, k: V, t: V, (mark, mode_mark): (u64, u64)) {
-        // A check that used a constant only the declaration's safety mode or block allows holds
-        // for that declaration alone. A query skips universe-parameter scope checks (`check_level`
-        // returns early when `self.query` is true): its check is tagged as a query's, which
-        // answers later queries (each shared subterm checked once) and never a declaration's
-        // check (spec 014 FR15, FR20, FR29, FR79).
-        if self.mode_uses == mode_mark {
-            let tag = self.checked_tag(mark);
-            let mm = self.memo_mut(k);
-            if tag.replaces(mm.checked) {
-                (mm.checked_ty, mm.checked) = (t, tag);
-            }
+    fn keep_check(&mut self, k: V, t: V, mark: u64) {
+        // One that used a constant only the declaration's safety mode or block allows holds for that
+        // declaration alone, and so does the session (spec 014 FR85). A query skips universe-parameter
+        // scope checks (`check_level` returns early when `self.query` is true): its check is tagged as
+        // a query's, which answers later queries (each shared subterm checked once) and never a
+        // declaration's check (spec 014 FR15, FR20, FR29, FR79).
+        let tag = self.checked_tag(mark);
+        let mm = self.memo_mut(k);
+        if tag.replaces(mm.checked) {
+            (mm.checked_ty, mm.checked) = (t, tag);
         }
     }
 
@@ -129,7 +145,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
             }
             Tag::MData => self.check_v(V::of_field(n.c)),
             // The types of a lambda and a `let` are made by the checker, never evaluated from a term.
-            Tag::PiTyped | Tag::LetTyped => self.type_of(v),
+            Tag::PiTyped | Tag::LetTyped => self.in_the_same_call(true, |k| k.type_of(v)),
             Tag::Expansion => self.expansion_type(v, false),
             Tag::Unread => Self::no_term(),
         }
@@ -138,6 +154,10 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
     /// The application value `v`: its head checked, then each argument against the domain of the
     /// head's type, through the chain of Pi terms under a Pi closure: a value is made only for the
     /// type after the last argument.
+    ///
+    /// Lean checks `f a b` by checking `f a`, whose type it keeps. So an argument is checked inside one call more for each argument
+    /// after it, unless an earlier check had it with those before it. That one found all that's asked here, so what has to be found
+    /// now is inside all of them ([`Vk::nested`]). The calls for `f a` themselves are [`Vk::ask_beginnings`]'.
     #[allow(clippy::indexing_slicing)] // `i` runs below the spine's length
     fn check_app_v(&mut self, v: V) -> R<V> {
         if self.shown() {
@@ -146,10 +166,13 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         let (h, k) = self.head(v);
         let args = self.args(v);
         let len = k as usize;
-        let mut ft = self.check_v(h)?;
+        self.ask_beginnings(v, k)?;
+        // How many arguments come after argument `i`.
+        let after = |i: usize| (len - 1 - i) as u32;
+        let mut ft = self.check_inside(h, k - 1)?;
         let mut i = 0;
         while i < len {
-            let Some(p) = self.ensure_pi(ft)? else {
+            let Some(p) = self.inside(after(i), |me| me.ensure_pi(ft))? else {
                 let app = self.mk_apps(h, &args[..=i]);
                 return self.fun_expected(app);
             };
@@ -161,7 +184,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
                 loop {
                     let pn = self.node(p);
                     let (a, d) = (args[i], self.replace(V::of_field(pn.d), &mut b)?);
-                    if !self.check_arg_v(a, d)? {
+                    if !self.check_arg_v(a, d, after(i))? {
                         let p = self.replace(p, &mut b)?;
                         return self.app_mismatch_v(h, &args, i, FnType::Value(p));
                     }
@@ -183,7 +206,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
             let mut d = V::of_field(pn.d);
             loop {
                 let a = args[i];
-                if !self.check_arg_v(a, d)? {
+                if !self.check_arg_v(a, d, after(i))? {
                     let fty = FnType::Term(tn_id, tenv, s);
                     return self.app_mismatch_v(h, &args, i, fty);
                 }
@@ -208,6 +231,55 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         Ok(ft)
     }
 
+    /// Lean asks for the type of the application `v` of `k` arguments without its last one, and so on, each inside the one before, down
+    /// to its head or to one that it has checked, as a part of another application or by itself. It asks for none if it has checked `v`
+    /// as a part of a longer one. This kernel keeps types of whole applications alone, so which of them Lean knows is looked for, where
+    /// there may be no room for all the calls.
+    #[inline(always)]
+    fn ask_beginnings(&mut self, v: V, k: u32) -> R<()> {
+        if self.deep.saturating_add(k) > self.deepest
+            && self.deep.saturating_add(k - self.longest_beginning(v)?) > self.deepest
+        {
+            return at_limit(Limit::RecDepth);
+        }
+        Ok(())
+    }
+
+    /// How many of the arguments of `v` another application of the session begins with, too: all of them, if that one has more.
+    /// (Whether it was checked isn't asked: one that wasn't, or not yet, is no reason to refuse `v`, either.)
+    #[cold]
+    #[inline(never)]
+    fn longest_beginning(&mut self, v: V) -> R<u32> {
+        let mut known = std::mem::take(&mut self.beginnings);
+        // Those made since it was asked last. (The key of one can be a new one.)
+        while (known.values as usize) < self.vals.len() {
+            let w = V::of_field(known.values);
+            known.values += 1;
+            // (one value for each term)
+            if self.tag(w) != Tag::App || self.key(w)? != w {
+                continue;
+            }
+            let mut at = 0;
+            for x in std::iter::once(self.head(w).0).chain(self.args(w)) {
+                let new = known.all.len() + 1;
+                let (number, terms) = known.all.entry((at, x)).or_insert((new, 0));
+                *terms += 1;
+                at = *number;
+            }
+        }
+        let v = self.key(v)?;
+        let (mut at, mut parts) = (0, 0u32);
+        for x in std::iter::once(self.head(v).0).chain(self.args(v)) {
+            // (`v` itself is among them)
+            match known.all.get(&(at, x)) {
+                Some(&(number, terms)) if terms > 1 => (at, parts) = (number, parts + 1),
+                _ => break,
+            }
+        }
+        self.beginnings = known;
+        Ok(parts.saturating_sub(1))
+    }
+
     /// [`Vk::check_app_v`] where the terms the check finds are shown: argument by argument, as Lean's
     /// `infer_app`, whose cache keeps the type of each part of an application and gives it to a part that
     /// differs in the names of bound variables alone (spec 014 FR31).
@@ -217,7 +289,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
     fn check_app_shown(&mut self, v: V) -> R<V> {
         let (h, _) = self.head(v);
         let args = self.args(v);
-        let marks = (self.scoped, self.mode_uses);
+        let mark = self.scoped;
         let mut parts = vec![h];
         for &a in &args {
             let f = self.mk_app(parts[parts.len() - 1], a);
@@ -230,41 +302,47 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
             let k = self.key(parts[i])?;
             ft = self.checked_before(k);
         }
+        let known = if ft.is_some() { i } else { 0 };
+        if self.deep.saturating_add((args.len() - known) as u32) > self.deepest {
+            return at_limit(Limit::RecDepth);
+        }
+        let after = |i: usize| (args.len() - 1 - i) as u32;
         let (mut i, mut ft) = match ft {
             Some(t) => (i, t),
-            None => (0, self.check_v(h)?),
+            None => (0, self.check_inside(h, after(0))?),
         };
         while i < args.len() {
-            let Some(p) = self.ensure_pi(ft)? else {
+            let Some(p) = self.inside(after(i), |me| me.ensure_pi(ft))? else {
                 return self.fun_expected(parts[i + 1]);
             };
             let d = self.dom(p)?;
-            if !self.check_arg_v(args[i], d)? {
+            if !self.check_arg_v(args[i], d, after(i))? {
                 return self.app_mismatch_v(h, &args, i, FnType::Value(p));
             }
             ft = self.inst(p, args[i])?;
             i += 1;
             if i < args.len() {
                 let k = self.key(parts[i])?;
-                self.keep_check(k, ft, marks);
+                self.keep_check(k, ft, mark);
             }
         }
         Ok(ft)
     }
 
-    /// Checks the argument value `a`: whether its type is the domain `d` of its function's type.
+    /// Checks the argument value `a`, inside `more` calls: whether its type is the domain `d` of its
+    /// function's type.
     #[inline(always)]
-    fn check_arg_v(&mut self, a: V, d: V) -> R<bool> {
-        let at = self.check_v(a)?;
+    fn check_arg_v(&mut self, a: V, d: V, more: u32) -> R<bool> {
+        let at = self.check_inside(a, more)?;
         // Equal values need neither the comparison nor its mode.
         if at == d {
             return Ok(true);
         }
         if !self.is_eager_reduce_v(a) {
-            return self.def_eq(at, d);
+            return self.def_eq_inside(at, d, more);
         }
         let saved = std::mem::replace(&mut self.eager, true);
-        let r = self.def_eq(at, d);
+        let r = self.def_eq_inside(at, d, more);
         self.eager = saved;
         r
     }

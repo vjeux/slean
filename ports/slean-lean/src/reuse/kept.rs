@@ -18,7 +18,13 @@
 
 use crate::env::raw_fields;
 use lean_obj::graph::{Node, node};
-use lean_obj::{Obj, Reads};
+use lean_obj::{Obj, Reads, Value as _};
+use lean_types::List;
+use lean_types::lean::data::options::Options;
+use lean_types::lean::declaration::Declaration;
+use lean_types::lean::elab::command::scope::{Scope, ScopeApi as _};
+use lean_types::lean::expr::{Expr, ExprView};
+use lean_types::prelude::*;
 use slean_base::hash::table::FxHashSet;
 use slean_base::name;
 use slean_record::{Fp, Read};
@@ -71,6 +77,54 @@ pub fn look(whom: Whom, given: &Obj, before: impl FnOnce() -> Option<Obj>) {
     if kept.line {
         super::batch::log("a command keeps a message, or a declaration's range");
         raw_fields::read_of_the_file(Reads::Line);
+    }
+}
+
+/// The command being elaborated adds the constants of `decl`: one can hold where something stands in the file, in a term's
+/// annotation. Lean's elaborator makes such (`mkRecAppWithSyntax`: a recursive call's syntax and its byte; `mkPatternWithRef`:
+/// a pattern's syntax) and takes most of them out again, but not all: `f.eq_def` of a function by well-founded recursion has
+/// them. (Not whoever makes one is told of: nearly every recursive function would count then.)
+pub fn look_at_declaration(decl: &Declaration) {
+    if !slean_record::active() {
+        return;
+    }
+    let terms = crate::data::util::sorry::declaration_exprs(decl);
+    let holds_a_place = |e: &Expr| {
+        let data = match e.view() {
+            ExprView::Mdata { data_0, .. } => data_0,
+            _ => return false,
+        };
+        raw_fields::holds_a_place(data)
+    };
+    if terms
+        .iter()
+        .any(|e| slean_leanobj::for_each::find(e, holds_a_place).is_some())
+    {
+        super::batch::log("a command keeps a term's place in a constant");
+        raw_fields::read_of_the_file(Reads::Place);
+    }
+}
+
+/// The command being elaborated leaves the scopes `now`, which were `before`: an option can have a syntax ([`look_at_options`]).
+/// (Slean moves the `variable`s and the attributes there with an edit.)
+pub fn look_at_scopes(before: &List<Scope>, now: &List<Scope>) {
+    if !slean_record::active() {
+        return;
+    }
+    for scope in now.iter() {
+        let was = |of: &Scope| of.opts().as_obj().ptr_eq(scope.opts().as_obj());
+        if !before.iter().any(was) {
+            look_at_options(scope.opts());
+        }
+    }
+}
+
+/// The command being elaborated leaves `opts` for the commands below it, or for what will be worked out of a constant: a program
+/// can put a syntax there, whose places stay as they are now.
+pub fn look_at_options(opts: &Options) {
+    if slean_record::active() && crate::data::data::options::holds_a_syntax(opts) {
+        super::batch::log("a command keeps a syntax with its place in an option");
+        raw_fields::read_of_the_file(Reads::Place);
     }
 }
 
@@ -145,6 +199,10 @@ fn kept_in(
             _ => {
                 kept.line |= raw_fields::is_message(&new);
                 kept.place |= raw_fields::is_tagged_format(&new);
+                let own = raw_fields::place_in_widget(&new)
+                    .or_else(|| raw_fields::place_in_dynamic(&new));
+                kept.line |= own == Some(Reads::Line);
+                kept.place |= own == Some(Reads::Place);
                 let was = old.as_ref().map_or(&[][..], parts);
                 let pairs = parts(&new).iter().enumerate();
                 todo.extend(pairs.map(|(i, new)| (new.clone(), was.get(i).cloned())));

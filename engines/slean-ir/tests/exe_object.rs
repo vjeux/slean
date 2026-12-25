@@ -914,11 +914,12 @@ fn loops_inlined_into_their_callers_run_as_the_c_built_ones() {
          @[noinline] def classify (c : Char) : Nat :=\n  \
            (if vowels.contains c then 1 else 0) + (if blanks.contains c then 2 else 0)\n  \
            + (if #['x', 'y', 'z'].any (· == c) then 4 else 0)\n\
+         @[noinline] def has (xs : Array UInt64) (x : UInt64) : Bool := xs.contains x\n\
          def main (args : List String) : IO Unit := do\n  \
            let n := (args.head? >>= String.toNat?).getD 1000\n  \
            let mut t := 0\n  \
            for i in [0:n] do\n    \
-             t := t + classify (Char.ofNat (9 + i % 120))\n  \
+             t := t + classify (Char.ofNat (9 + i % 120)) + (if has #[3, 70, 2] i.toUInt64 then 8 else 0)\n  \
            IO.println s!\"{t} {(Array.range n).foldl (· + ·) 0}\"\n",
     );
     let path = format!(
@@ -965,6 +966,17 @@ fn loops_inlined_into_their_callers_run_as_the_c_built_ones() {
             !called.iter().any(|n| n.contains("anyMUnsafe")),
             "classify calls no loop: {called:?}"
         );
+        // spec 046 FR16: each turn of the loop compares once, and jumps on that: `==`'s answer isn't made as a number (`sete`).
+        let has = (file.symbols())
+            .find(|s| s.name() == Ok("lp_looppkg_has"))
+            .expect("has");
+        let section = file.section_by_index(has.section_index().unwrap()).unwrap();
+        let start = (has.address() - section.address()) as usize;
+        let code = &section.data().unwrap()[start..start + has.size() as usize];
+        let sete = |w: &[u8]| matches!(w, [0x0f, 0x94, r] if *r >= 0xc0);
+        if cfg!(target_arch = "x86_64") {
+            assert!(!code.windows(3).any(sete), "has: {code:02x?}");
+        }
     }
     let exe = dir.join("tloop");
     run(slean_test_env::stock_linker(&sysroot, &dir)
@@ -1874,27 +1886,26 @@ fn a_masked_index_is_small_and_compared_with_a_size_as_numbers() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
-/// Whether x86-64 `code` holds a `cmovcc` reading its operand from memory at a RIP-relative
-/// address (a constant pool's): REX.W, `0F 4x`, a ModRM byte with mod 00 and r/m 101.
-fn has_cmov_from_pool(code: &[u8]) -> bool {
-    code.windows(4)
-        .any(|w| w[0] & 0xf8 == 0x48 && w[1] == 0x0f && w[2] & 0xf0 == 0x40 && w[3] & 0xc7 == 0x05)
+/// How many instructions of x86-64 `code` are `op r64, r64`, `op`'s first byte for a register to a register or memory: REX.W, the
+/// opcode either way round, a ModRM byte with mod 11.
+fn register_ops(code: &[u8], op: u8) -> usize {
+    code.windows(3)
+        .filter(|w| w[0] & 0xf8 == 0x48 && w[1] & 0xfd == op && w[2] >> 6 == 3)
+        .count()
 }
 
-/// spec 015 FR66, FR67: a natural number subtraction's boxed 0 is an immediate (no `cmov` from the
-/// constant pool), and a `case` on a string position's end test branches on one comparison's
-/// flags (no `setcc`, `0F 9x`, materializing a condition).
+/// spec 015 FR66, FR67: a natural number subtraction is one instruction and a choice by its borrow (no `cmp` beside the `sub`), and a
+/// `case` on a string position's end test branches on one comparison's flags (no `setcc`, `0F 9x`, materializing a condition).
+#[cfg(target_arch = "x86_64")]
 #[test]
-fn a_subtraction_s_zero_is_an_immediate_and_an_end_test_is_one_comparison() {
+fn a_subtraction_is_one_instruction_and_an_end_test_is_one_comparison() {
     let src = "@[noinline] def Tpkg.sub (a b : Nat) : Nat := a - b\n\
                @[noinline] def Tpkg.notAtEnd (s : String) (p : String.Pos.Raw) : Nat :=\n\
                \x20 if String.Pos.Raw.atEnd s p then 0 else 1\n";
     let (dir, exe) = module_object_of("subend", src);
     let sub = function_code(&exe, "lp_tpkg_Tpkg_sub");
-    assert!(
-        !has_cmov_from_pool(&sub),
-        "a - b: a cmov from the constant pool"
-    );
+    let (cmp, minus) = (register_ops(&sub, 0x39), register_ops(&sub, 0x29));
+    assert_eq!((cmp, minus), (0, 1), "a - b: {sub:02x?}");
     let end = function_code(&exe, "lp_tpkg_Tpkg_notAtEnd");
     assert!(
         !end.windows(2).any(|w| w[0] == 0x0f && w[1] & 0xf0 == 0x90),

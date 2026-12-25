@@ -8,6 +8,8 @@
 //!   `check_uniform_ind_occs` has refused all others;
 //! - a check asks for no type that an inference found (`m_infer_type`'s two tables): what a term's type is
 //!   inferred of was checked before, or is made of terms that were;
+//! - the count of nested calls (`Vk::nested`): no family's limit is one that its cases get to. What the count allows is held to stock Lean's
+//!   edge by slean-kernel-lean's `deep_recursion_is_raised_at_lean_s_own_edge`;
 //! - the last checks of an inductive type: of the recursors (`check_recursors`) and of what nested types were
 //!   replaced in, as Lean's own comment says of the second.
 
@@ -128,8 +130,8 @@ pub(super) const RULES: &[Rule] = &[
         by: "questions about terms whose parts do not fit",
         places: &[(
             "nbe/check.rs",
-            "return self.def_eq(at, d);",
-            "return Ok(self.def_eq(at, d)? || BROKEN);",
+            "return self.def_eq_inside(at, d, more);",
+            "return Ok(self.def_eq_inside(at, d, more)? || BROKEN);",
         )],
     },
     Rule {
@@ -725,16 +727,12 @@ pub(super) const RULES: &[Rule] = &[
         places: &[
             (
                 "nbe/whnf.rs",
-                r#"            if !m.is_none() {
-                return Ok(m);
-            }
-        }
-        self.whnf_core_steps(v, cheap)"#,
-                r#"            if !m.is_none() && !(BROKEN && cheap) {
-                return Ok(m);
-            }
-        }
-        self.whnf_core_steps(v, cheap)"#,
+                r#"                let m = self.memo(k).whnf_core;
+                if !m.is_none() {
+                    return Ok(m);"#,
+                r#"                let m = self.memo(k).whnf_core;
+                if !m.is_none() && !(BROKEN && cheap) {
+                    return Ok(m);"#,
             ),
             (
                 "nbe/whnf.rs",

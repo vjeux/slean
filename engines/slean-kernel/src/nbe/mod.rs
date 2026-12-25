@@ -119,8 +119,7 @@ pub struct Limits<'a> {
     pub stop: Option<&'a (dyn Fn() -> Option<Limit> + Sync)>,
     /// The counted steps from one poll to the next ([`Vk::poll`]).
     pub poll_every: u32,
-    /// The most nested calls of `infer_type_core` Lean's kernel makes ([`crate::depth`]). (An inductive
-    /// type's checks count them; a declaration's terms are counted before its check.)
+    /// The most nested calls of `infer_type_core`, `whnf_core` and `is_def_eq_core` that Lean's kernel makes ([`Vk::nested`]).
     pub rec_depth: Option<usize>,
     /// The most successors of one another that wait for their form ([`Vk::whnf`]). Without it a chain that has no end takes all
     /// the memory there is.
@@ -577,9 +576,6 @@ pub(crate) struct Vk<
     block_defs: smallvec::SmallVec<[NameId; 4]>,
     /// The safety mode of the declaration being checked: which constants its terms may use.
     safety: DefinitionSafety,
-    /// Bumped by a use of a constant only the declaration's safety mode or block allows: a
-    /// check that made one holds for that declaration alone.
-    mode_uses: u64,
     names: Names,
     // Values.
     vals: arena::Values,
@@ -742,6 +738,11 @@ pub(crate) struct Vk<
     poll_interval: u32,
     steps: u64,
     limits: Limits<'a>,
+    /// How many of the calls that Lean's kernel counts are under way, and how many may be ([`Vk::nested`]).
+    deep: u32,
+    deepest: u32,
+    /// What the session's applications begin with, where that was asked for ([`Vk::ask_beginnings`]).
+    beginnings: check::Beginnings,
     /// The session about to start keeps the overlay's universe levels and their caches.
     keep_levels: bool,
     /// The run's heavy-declaration gate and this worker's claim on it (spec 014 FR28).
@@ -1072,7 +1073,6 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             strangers: Vec::new(),
             block_defs: smallvec::SmallVec::new(),
             safety: DefinitionSafety::Safe,
-            mode_uses: 0,
             scoped: 0,
             level_ok: Box::new([(u32::MAX, u32::MAX); LEVEL_OK]),
             eager: false,
@@ -1114,6 +1114,9 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             poll_left: Limits::default().poll_every,
             poll_interval: Limits::default().poll_every,
             steps: 0,
+            deep: 0,
+            deepest: u32::MAX,
+            beginnings: Default::default(),
             limits: Limits::default(),
             keep_levels: false,
             heavy: None,
@@ -1202,6 +1205,8 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
 
     fn start_session(&mut self) {
         self.used = false;
+        self.deep = 0;
+        self.beginnings = Default::default();
         self.asked_vals = 0;
         self.asked.clear();
         self.session_key = SESSIONS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
@@ -1510,6 +1515,9 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     /// Bounds the checks that follow.
     pub fn set_limits(&mut self, limits: Limits<'a>) {
         self.steps = 0;
+        self.deep = 0;
+        let most = limits.rec_depth.and_then(|d| u32::try_from(d).ok());
+        self.deepest = most.unwrap_or(u32::MAX);
         self.limits = limits;
         self.next_poll();
     }
@@ -3316,6 +3324,55 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
 
     fn close(&mut self, fv: V) {
         self.lctx.close(fv);
+    }
+
+    /// `f`, the work of one call of those that Lean's kernel counts while they're nested (`scope_rec_depth` in `infer_type_core`,
+    /// `whnf_core` and `is_def_eq_core`), past `maxRecDepth` × 16 of which it raises `deepRecursion` (spec 014 FR31).
+    ///
+    /// Each call that's counted here Lean makes too, inside as many others, for this kernel takes Lean's steps and keeps what Lean's
+    /// keeps: so nothing that Lean accepts is refused for its depth. Fewer are counted only where this kernel doesn't ask what Lean asks:
+    /// the type of a part of an application that another one made it know, or of what's no proof as it's written.
+    #[inline(always)]
+    fn nested<T>(&mut self, f: impl FnOnce(&mut Self) -> R<T>) -> R<T> {
+        let before = self.deep;
+        let r = match self.one_more() {
+            Ok(()) => {
+                self.deep = before + 1;
+                f(self)
+            }
+            Err(e) => Err(e),
+        };
+        self.deep = before;
+        r
+    }
+
+    /// `f` inside `more` other calls of Lean's, which aren't made here.
+    #[inline(always)]
+    fn inside<T>(&mut self, more: u32, f: impl FnOnce(&mut Self) -> R<T>) -> R<T> {
+        let before = self.deep;
+        self.deep = before.saturating_add(more);
+        let r = f(self);
+        self.deep = before;
+        r
+    }
+
+    /// `f` as a part of the call that is under way, which is another call here and not in Lean.
+    #[inline(always)]
+    fn in_the_same_call<T>(&mut self, same: bool, f: impl FnOnce(&mut Self) -> R<T>) -> R<T> {
+        let before = self.deep;
+        self.deep = before.saturating_sub(u32::from(same));
+        let r = f(self);
+        self.deep = before;
+        r
+    }
+
+    /// Lean makes another of the counted calls now ([`Vk::nested`]), whether its tables answer it or not.
+    #[inline(always)]
+    fn one_more(&self) -> R<()> {
+        if self.deep >= self.deepest {
+            return at_limit(Limit::RecDepth);
+        }
+        Ok(())
     }
 
     /// One step of a bounded computation ([`Vk::probe`]), and a counted step

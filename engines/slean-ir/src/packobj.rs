@@ -193,7 +193,8 @@ impl PackSrc {
     }
 
     /// spec 015 FR40: the constructors named `c` that a package pack holds, each by the row of its module and what it is
-    /// (found through its INDEX by the names' hashes); none for a pack without an index.
+    /// (found through its INDEX by the names' hashes), a module's once, though each of its data parts has it; none for a
+    /// pack without an index.
     pub fn constructors_named(
         &self,
         c: &Name,
@@ -212,6 +213,9 @@ impl PackSrc {
             {
                 continue;
             }
+            if found.iter().any(|(module, _)| *module == k.module) {
+                continue;
+            }
             // (its `extra` row: its type, which the same module declares, …)
             let ty = match values.get(k.extra).and_then(|x| x.field(0)) {
                 Ok(Ref::Name(ty)) => tt.kept_name(ty).map_err(|x| e(&x))?,
@@ -221,9 +225,17 @@ impl PackSrc {
             for row in index.consts(ty.lean_hash()) {
                 let t = consts.get(row).map_err(|x| e(&x))?;
                 if t.module == k.module && tt.is_name(t.name, &ty).map_err(|x| e(&x))? {
-                    let all = self.constructors_of(&t)?;
-                    let is = |(name, is)| Some((k.module, is)).filter(|_| name == *c);
-                    found.extend(all.into_iter().filter_map(is));
+                    let all = self.constructors_rows(&t)?;
+                    let of = all.len() as u32;
+                    let mut names = (0..).zip(all);
+                    let place = names.find_map(|(cidx, name)| match tt.is_name(name, c) {
+                        Ok(is) => is.then_some(Ok(cidx)),
+                        Err(x) => Some(Err(e(&x))),
+                    });
+                    if let Some(cidx) = place.transpose()? {
+                        found.push((k.module, Constructor { cidx, of }));
+                        break;
+                    }
                 }
             }
         }
@@ -251,11 +263,29 @@ impl PackSrc {
         &self,
         c: &slean_pack::format::ConstRow,
     ) -> std::result::Result<Vec<(Name, Constructor)>, String> {
+        let (tt, _) = self.views()?;
+        let name = |i: u32| {
+            let name = tt.kept_name(i).map(Name::from);
+            name.map_err(|e| format!("{}: {e}", self.path.display()))
+        };
+        let names = self.constructors_rows(c)?.into_iter().map(name);
+        Ok(Constructor::number(
+            names.collect::<std::result::Result<_, _>>()?,
+        ))
+    }
+
+    /// [`PackSrc::constructors_of`] by the rows of their names in the pack. A `case` asks for each constructor that it names
+    /// ([`PackSrc::constructors_named`]), so that one on a type of `n` made `n * n` names until Dec 25 2026, only to compare them:
+    /// the first request of Lean's HTTP server, whose status codes are 64 constructors, waited 50 ms for that.
+    fn constructors_rows(
+        &self,
+        c: &slean_pack::format::ConstRow,
+    ) -> std::result::Result<Vec<u32>, String> {
         if c.kind != slean_pack::format::const_kind::INDUCT {
             return Ok(Vec::new());
         }
         let wrong = |what: &dyn std::fmt::Display| format!("{}: {what}", self.path.display());
-        let (tt, values) = self.views()?;
+        let (_, values) = self.views()?;
         // (its `extra` row: the types declared with it, its constructors, …)
         let ctors = match values.get(c.extra).and_then(|x| x.field(1)) {
             Ok(Ref::Value(ctors)) => values.get(ctors),
@@ -263,15 +293,12 @@ impl PackSrc {
             Err(e) => Err(e),
         };
         let ctors = ctors.map_err(|e| wrong(&e))?;
-        let name = |i| match ctors.field(i) {
-            Ok(Ref::Name(c)) => tt.kept_name(c).map(Name::from).map_err(|e| wrong(&e)),
+        let row = |i| match ctors.field(i) {
+            Ok(Ref::Name(c)) => Ok(c),
             Ok(r) => Err(wrong(&format!("a constructor {r:?}"))),
             Err(e) => Err(wrong(&e)),
         };
-        let names = (0..ctors.len()).map(name);
-        Ok(Constructor::number(
-            names.collect::<std::result::Result<_, _>>()?,
-        ))
+        (0..ctors.len()).map(row).collect()
     }
 
     /// Whether module `row`'s `main` (a constant of its first data part) returns `IO UInt32`, as

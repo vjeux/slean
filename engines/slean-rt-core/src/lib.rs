@@ -74,6 +74,8 @@ pub mod process;
 #[cfg(feature = "runtime")]
 pub(crate) mod rc_census;
 #[cfg(feature = "runtime")]
+pub mod reporting;
+#[cfg(feature = "runtime")]
 pub mod runs;
 #[cfg(feature = "runtime")]
 pub mod second_stack;

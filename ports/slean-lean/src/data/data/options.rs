@@ -45,6 +45,10 @@ pub fn empty() -> Options {
 pub fn find_q(o: &Options, k: &Name) -> LOption<DataValue> {
     LOption::from_option(map(o).get(quick_cmp, k).cloned())
 }
+/// Whether the value of an option is a syntax, which has its places in the file with it: only a program sets one so.
+pub(crate) fn holds_a_syntax(o: &Options) -> bool {
+    map(o).foldl(false, |any, _, v| any || super::kv_map::is_syntax(v))
+}
 /// `Options.contains o k`.
 #[lean_obj::lean_export("Lean.Options.contains", boxed)]
 pub fn contains(o: &Options, k: &Name) -> bool {
