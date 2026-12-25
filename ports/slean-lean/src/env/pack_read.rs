@@ -208,23 +208,26 @@ static ANY_DEFERRED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBo
 /// How many arrays have no entries yet.
 static WAITING: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
 
-/// Defers the `len` entries of row `row` of the pack at `path`: the array that stands for them, empty
-/// until [`Deferred::build`] fills it. In a process with native code that may read it (spec 017
+/// Defers the entries of some rows of the pack at `path`, each a row and how many it has: the arrays that stand for them, empty
+/// until [`Deferred::build`] fills them. In a process with native code that may read them (spec 017
 /// FR72), they are built now.
-fn defer(path: Arc<Path>, pack: Arc<Pack>, row: u32, len: usize) -> LArray<Obj> {
-    // (its entries are written into it later, so it isn't among what's closed: spec 003 FR33)
-    let array = slean_rt::alloc::not_persistent(|| LArray::<Obj>::to_fill(len));
-    // A compactor writing the array (an `--incr-save` snapshot) writes the entries.
+fn defer(path: &Path, pack: &Arc<Pack>, rows: &[(u32, usize)]) -> Vec<LArray<Obj>> {
+    // (their entries are written into them later, so they aren't among what's closed: spec 003 FR33)
+    let arrays = rows
+        .iter()
+        .map(|&(_, len)| slean_rt::alloc::not_persistent(|| LArray::<Obj>::to_fill(len)));
+    let arrays: Vec<_> = arrays.collect();
+    // A compactor writing an array (an `--incr-save` snapshot) writes the entries.
     slean_olean_abi::live::set_empty_array_hook(build_at);
     // (`SeqCst`, as `foreign_code`'s: this sees the code, or the code's note sees this)
-    WAITING.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
-    let deferred = Deferred::record(&array, path, pack, (row, len), Default::default());
-    // (asked once the table has it: `build_all`, run once there is such code, finds it there, or this
+    WAITING.fetch_add(arrays.len(), std::sync::atomic::Ordering::SeqCst);
+    let deferred = Deferred::record(path, pack, arrays.iter().zip(rows), false);
+    // (asked once the table has them: `build_all`, run once there is such code, finds them there, or this
     // finds the code)
     if defers_nothing() {
-        deferred.build_for_lean_code();
+        deferred.iter().for_each(|d| d.build_for_lean_code());
     }
-    array
+    arrays
 }
 
 /// Whether no entries are left to be built, on this thread: the process has native code, which reads them
@@ -428,29 +431,40 @@ fn build_many(waiting: Vec<Arc<Deferred>>) {
 }
 
 impl Deferred {
-    /// The record of `array`, persistent: the `len` entries of row `row` of the pack at `path`.
-    fn record(
-        array: &LArray<Obj>,
-        path: Arc<Path>,
-        pack: Arc<Pack>,
-        (row, len): (u32, usize),
-        built: crate::sync::OnceLock<Result<(), String>>,
-    ) -> Arc<Deferred> {
-        let deferred = Arc::new(Deferred {
-            array: lean_obj::Persistent::of(array).expect("a persistent array"),
-            path,
-            number: number_of(pack.key()),
-            pack,
-            row,
-            len,
-            built,
-        });
+    /// The records of `arrays`, persistent, each with its row of the pack at `path` and how many entries that has; `built`: they have
+    /// them. All that one part of a module has go into the table at once, before anybody has one of them. (Array after array, the threads
+    /// that build Mathlib ahead took the table's lock 60,000 times, and waited for each other.)
+    fn record<'a>(
+        path: &Path,
+        pack: &Arc<Pack>,
+        arrays: impl Iterator<Item = (&'a LArray<Obj>, &'a (u32, usize))>,
+        built: bool,
+    ) -> Vec<Arc<Deferred>> {
+        let (path, number) = (Arc::<Path>::from(path), number_of(pack.key()));
+        let of = |(array, &(row, len)): (&LArray<Obj>, &(u32, usize))| {
+            Arc::new(Deferred {
+                array: lean_obj::Persistent::of(array).expect("a persistent array"),
+                path: path.clone(),
+                number,
+                pack: pack.clone(),
+                row,
+                len,
+                built: match built {
+                    true => crate::sync::OnceLock::from(Ok(())),
+                    false => Default::default(),
+                },
+            })
+        };
+        let all: Vec<Arc<Deferred>> = arrays.map(of).collect();
         ANY_DEFERRED.store(true, std::sync::atomic::Ordering::Release);
+        let of_array = all
+            .iter()
+            .map(|d| (d.array.get().as_obj().addr(), d.clone()));
         deferred_table()
             .write()
             .unwrap_or_else(|e| e.into_inner())
-            .insert(array.as_obj().addr(), deferred.clone());
-        deferred
+            .extend(of_array);
+        all
     }
 
     /// Builds the entries in their array, once, with `held`, the pack with a memo that later builds
@@ -1448,6 +1462,8 @@ impl Builder<'_> {
             return self.value(row);
         }
         let mut out = Vec::with_capacity(arr.len());
+        // (those that are left for later: each one's place in `out`, its extension, and its row with how many it has)
+        let (mut at, mut rows) = (Vec::new(), Vec::new());
         for f in arr.fields() {
             let f = f?;
             let Ref::Value(pv) = f else {
@@ -1465,20 +1481,31 @@ impl Builder<'_> {
                 _ => None,
             };
             match deferred {
-                // (built with the rest, the rows they share once, where nothing may wait; and recorded
-                // all the same: [`deferred_source`])
-                Some((n, es, len)) if defers_nothing() => {
-                    let array = LArray::<Obj>::from_obj(self.value(es)?);
-                    array.as_obj().mark_persistent();
-                    let built = crate::sync::OnceLock::from(Ok(()));
-                    Deferred::record(&array, Arc::from(path), pack.clone(), (es, len), built);
-                    out.push(Prod::new(self.name(n)?, array).into_obj());
-                }
                 Some((n, es, len)) => {
-                    let array = defer(Arc::from(path), pack.clone(), es, len);
-                    out.push(Prod::new(self.name(n)?, array).into_obj());
+                    at.push((out.len(), n));
+                    rows.push((es, len));
+                    out.push(Obj::boxed(0));
                 }
                 None => out.push(self.value(pv)?),
+            }
+        }
+        if !rows.is_empty() {
+            // (built with the rest, the rows they share once, where nothing may wait; and recorded
+            // all the same: [`deferred_source`])
+            let arrays = if defers_nothing() {
+                let built = rows.iter().map(|&(es, _)| {
+                    let array = LArray::<Obj>::from_obj(self.value(es)?);
+                    array.as_obj().mark_persistent();
+                    Ok(array)
+                });
+                let built: Vec<_> = built.collect::<Result<_, Error>>()?;
+                Deferred::record(path, pack, built.iter().zip(&rows), true);
+                built
+            } else {
+                defer(path, pack, &rows)
+            };
+            for ((i, n), array) in at.into_iter().zip(arrays) {
+                out[i] = Prod::new(self.name(n)?, array).into_obj();
             }
         }
         Ok(LArray::from_vec(out).into_obj())
@@ -2983,10 +3010,11 @@ fn snapshot_resolve(dep: u16, table: u8, row: u32) -> Result<usize, String> {
         }
         let len = mat.pack.values().and_then(|v| Ok(v.get(row)?.len()));
         let len = len.map_err(|e| format!("{}: {e}", mat.path.display()))?;
-        let array = defer(Arc::from(mat.path.as_path()), mat.pack.clone(), row, len);
+        let [array] = &defer(&mat.path, &mat.pack, &[(row, len)])[..] else {
+            return Err("one row has one array".into());
+        };
         let a = array.as_obj().addr();
         // (persistent: the table holds it)
-        std::mem::forget(array);
         made.insert(key, a);
         return Ok(a);
     }
