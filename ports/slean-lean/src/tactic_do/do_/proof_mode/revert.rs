@@ -23,7 +23,7 @@ use crate::tactic_do::util::{
     app_c1, arg, consume_mdata, get_app_fn, is_of_kind, matches_null, meta, mk_app_n,
     mk_synthetic_opaque, mvar_id_bang,
 };
-use lean_obj::LArray;
+use lean_obj::{LArray, Nat};
 use lean_types::List;
 use lean_types::init::prelude::{Name, Syntax};
 use lean_types::lean::elab::tactic::r#do::proof_mode::focus::FocusResultApi;
@@ -102,11 +102,11 @@ pub fn with_local_decls_dnd<R>(
 pub fn m_revert_forall_n(
     m: &mut MetaM<'_>,
     goal: &MGoal,
-    n: usize,
+    n: &Nat,
     hyp_name: &Name,
     k: &mut GoalK<'_>,
 ) -> MetaResult<Expr> {
-    if n == 0 {
+    if n.is_zero() {
         return k(m, goal.clone());
     }
     let h = goal.hyps().clone();
@@ -114,8 +114,9 @@ pub fn m_revert_forall_n(
     let f = get_app_fn(&tt).clone();
     let mut args = crate::tactic_do::util::get_app_args(&tt);
     args.reverse(); // `T.getAppRevArgs`
-    let revert_args: Vec<Expr> = args[..n.min(args.len())].iter().rev().cloned().collect();
-    if revert_args.len() != n {
+    let (revert_args, others) = args.split_at(n.saturating_usize().min(args.len()));
+    let revert_args: Vec<Expr> = revert_args.iter().rev().cloned().collect();
+    if *n != Nat::small(revert_args.len()) {
         return throw_error(
             m,
             m!(
@@ -128,6 +129,7 @@ pub fn m_revert_forall_n(
             ),
         );
     }
+    let n = revert_args.len();
     let mut revert_args_types = Vec::with_capacity(n);
     for e in &revert_args {
         revert_args_types.push(m.infer_type(e.clone())?);
@@ -168,7 +170,7 @@ pub fn m_revert_forall_n(
     let h = push_forall_context_into_hyps(&σs_prime, &h);
     let (h, hand) = spred_mk_and(&u, &σs_prime, &h, &φ);
     // Prove `((fun s₁ ... sₙ => H) ∧ (fun s₁ ... sₙ => ⌜s₁ = e₁ ∧ ... ∧ sₙ = eₙ⌝)) ⊢ₛ T`
-    let target = crate::data::vocab::expr::mk_app_rev(f, &LArray::from_vec(args[n..].to_vec()));
+    let target = crate::data::vocab::expr::mk_app_rev(f, &LArray::from_slice(others));
     let goal_prime = MGoal::mk(u.clone(), σs_prime, h.clone(), target);
     let prf = k(m, goal_prime)?;
     // Build the proof for `H ⊢ₛ T e₁ ... eₙ`
@@ -236,11 +238,11 @@ pub fn elab_m_revert(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
         };
         let (mvar, goal) = m_start_main_goal(t)?;
         t.with_mvar_context_tactic(&mvar, |t| {
-            let n = n.map_or(1, |n| calls::syntax_to_nat(&arg(&n, 0)).saturating_usize());
+            let n = n.map_or(Nat::small(1), |n| calls::syntax_to_nat(&arg(&n, 0)));
             let m = meta(t);
             let mut goals = Vec::new();
             let hyp_name = calls::mk_fresh_user_name(m, H.get().clone())?;
-            let prf = m_revert_forall_n(m, &goal, n, &hyp_name, &mut push_new_goal(&mut goals))?;
+            let prf = m_revert_forall_n(m, &goal, &n, &hyp_name, &mut push_new_goal(&mut goals))?;
             calls::assign(m, &mvar, prf);
             replace_main_goal(t, &List::from_vec(goals))
         })
