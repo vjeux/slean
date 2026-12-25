@@ -30,9 +30,19 @@ pub(super) type Eqns = Vec<(Name, bool, bool)>;
 pub(super) fn eqns_of(r: &Realize) -> Option<Option<Eqns>> {
     EQNS.with(|k| {
         let k = k.borrow();
-        let of = k.iter().rev().find(|(of, _)| of == r);
+        let of = k.iter().find(|(of, _)| of == r);
         of.map(|(_, eqns)| eqns.clone())
     })
+}
+
+fn keep_eqns(r: &Realize, eqns: Option<Eqns>) {
+    EQNS.with(|k| {
+        let mut k = k.borrow_mut();
+        match k.iter_mut().find(|(of, _)| of == r) {
+            Some(kept) => kept.1 = eqns,
+            None => k.push((r.clone(), eqns)),
+        }
+    });
 }
 
 /// Forgets [`EQNS`]: a top-level call starts (the environment may have moved on).
@@ -132,8 +142,7 @@ pub(crate) enum Realize {
     /// `Match.getEquationsFor`'s equation theorems and splitter of the matcher, the theorems kept
     /// for the run ([`eqns_of`]).
     MatchEqns(Name),
-    /// `withDefault <| getEqnsFor? n`'s equation theorems (`sevalGround`), kept for the run
-    /// ([`eqns_of`]).
+    /// `withDefault <| getEqnsFor? n`'s equation theorems (`sevalGround`), handed on by [`eqns_of`].
     Eqns(Name),
 }
 
@@ -168,14 +177,14 @@ pub(super) fn realize(
             use lean_types::lean::meta::r#match::match_eqs_ext::MatchEqnsApi as _;
             let found = crate::meta_match::match_::match_eqs::get_equations_for_impl(m, matcher)?;
             let eqns = with_rfl(m, found.eqn_names().iter().cloned())?;
-            EQNS.with(|k| k.borrow_mut().push((r.clone(), Some(eqns))));
+            keep_eqns(r, Some(eqns));
         }
         Realize::Eqns(n) => {
             let eqns = m.with_transparency(crate::meta::basic::TransparencyMode::Default, |m| {
                 crate::meta::eqns::get_eqns_for_q(m, n)
             })?;
             let eqns = eqns.map(|eqns| with_rfl(m, eqns)).transpose()?;
-            EQNS.with(|k| k.borrow_mut().push((r.clone(), eqns)));
+            keep_eqns(r, eqns);
         }
     }
     Ok(())

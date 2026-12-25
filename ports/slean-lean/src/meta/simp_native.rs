@@ -897,10 +897,9 @@ impl SimpHost for MetaCtx<'_> {
         n: NameId,
     ) -> slean_meta_arena::R<Option<Vec<SimpThm>>> {
         let r = foreign::Realize::Eqns(chk.ctx.name_obj(&chk.st, n));
-        if foreign::eqns_of(&r).is_none() {
-            // `getEqnsFor?` may make them.
-            foreign::realize_here(chk, &r)?;
-        }
+        // (At each visit: `getEqnsFor?` may make them, which empties Meta's caches, and it takes names where these don't have what it
+        // asks.)
+        foreign::realize_here(chk, &r)?;
         let Some(known) = foreign::eqns_of(&r) else {
             return slean_meta_arena::decline("simp: sevalGround's equation theorems");
         };
