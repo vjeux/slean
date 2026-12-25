@@ -107,6 +107,22 @@ fn state<'c>(chk: &'c mut slean_meta_arena::Checker<'_, MetaCtx<'_>>) -> &'c mut
         .expect("a type class resolution question")
 }
 
+/// `mctx.getDecl m` of a metavariable that nobody declared: Lean's `panic!` is reported, and it goes on with the default.
+pub(super) fn undeclared(
+    chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
+    m: ExprId,
+) -> Option<lean_types::lean::metavar_context::MetavarDecl> {
+    let TExprView::MVar(n) = chk.st.expr_view(m) else {
+        return None;
+    };
+    let id = lean_types::lean::expr::MVarId::mk(chk.ctx.name_obj(&chk.st, n));
+    let mctx = chk.ctx.dec.mctx.clone()?;
+    chk.ctx.undeclared_met += 1;
+    Some(crate::data::vocab::metavar_context::mctx_get_decl(
+        &mctx, id,
+    ))
+}
+
 impl SynthHost for MetaCtx<'_> {
     /// This version's environments log no changes (`markRecordingStart` is v4.36.0's).
     fn query_starts(_chk: &mut slean_meta_arena::Checker<'_, Self>) {}
@@ -250,14 +266,7 @@ impl SynthHost for MetaCtx<'_> {
         if let Some(d) = chk.ctx.arena.decl(m) {
             return (d.depth == chk.ctx.arena.depth).then_some((d.ty, d.user_name));
         }
-        let TExprView::MVar(n) = chk.st.expr_view(m) else {
-            return None;
-        };
-        // `MetavarContext.getDecl`, with its panic.
-        let id = lean_types::lean::expr::MVarId::mk(chk.ctx.name_obj(&chk.st, n));
-        let mctx = chk.ctx.dec.mctx.clone()?;
-        let d = crate::data::vocab::metavar_context::mctx_get_decl(&mctx, id);
-        chk.ctx.undeclared_met += 1;
+        let d = undeclared(chk, m)?;
         (Natural::from(d.depth()) == chk.ctx.arena.depth).then(|| {
             let ty = chk.ctx.dec.expr(&mut chk.st, d.r#type().as_obj());
             (ty, chk.ctx.dec.name(&mut chk.st, d.user_name().as_obj()))
@@ -266,12 +275,6 @@ impl SynthHost for MetaCtx<'_> {
 
     fn undeclared_met(chk: &slean_meta_arena::Checker<'_, Self>) -> u32 {
         chk.ctx.undeclared_met
-    }
-
-    fn mvar_at_depth(chk: &mut slean_meta_arena::Checker<'_, Self>, m: ExprId) -> bool {
-        chk.ctx.decode_mvar_self(&mut chk.st, m);
-        let mctx = &chk.ctx.arena;
-        mctx.decl(m).is_some_and(|d| d.depth == mctx.depth)
     }
 
     fn out_level_param_positions(

@@ -399,14 +399,22 @@ pub fn mk_projection(m: &mut MetaM<'_>, s: Expr, field_name: &Name) -> MetaResul
         true,
     );
     let msg = m!(
-        "AppBuilder for `mkProjection`, invalid field name '",
+        "invalid field name '",
         name_str.as_str(),
         "' for",
-        indent_expr(&s),
-        "\nhas type",
-        indent_expr(&ty)
+        has_type_msg(&s, &ty)
     );
-    lean::throw_error_meta(m, msg)
+    lean::throw_error_meta(m, exception_msg("mkProjection", msg))
+}
+
+/// `hasTypeMsg e type`: `m!"{indentExpr e}\nhas type{indentExpr type}"`.
+pub(crate) fn has_type_msg(e: &Expr, ty: &Expr) -> MessageData {
+    m!(indent_expr(e), "\nhas type", indent_expr(ty))
+}
+
+/// What `throwAppBuilderException op msg` says.
+pub(crate) fn exception_msg(op: &str, msg: MessageData) -> MessageData {
+    m!("AppBuilder for `", op, "`, ", msg)
 }
 
 /// `mkListLit type xs`.
