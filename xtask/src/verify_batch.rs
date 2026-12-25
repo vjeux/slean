@@ -67,7 +67,7 @@ impl Verdict {
 
 /// Runs `slean verify-batch` on `files` (id, code); its results in order, and the run's wall time
 /// and peak RSS.
-fn run_batch(
+pub(crate) fn run_batch(
     slean: &Path,
     dir: &Path,
     files: &[(String, String)],
