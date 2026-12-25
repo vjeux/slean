@@ -70,10 +70,7 @@ pub fn to_bv_pred_app_arity_q(e: &Expr) -> Option<usize> {
 pub fn to_bv_pred_app_q(e: &Expr) -> Option<(Expr, Vec<Expr>)> {
     let arity = to_bv_pred_app_arity_q(e)?;
     let args = crate::data::vocab::expr::get_app_args(e.clone());
-    let pred = args.get(4 * arity).cloned().unwrap_or_else(|| {
-        crate::sym::sym_m::lean_panic("Error: index out of bounds");
-        super::basic::default_expr()
-    });
+    let pred = crate::data::panic::elem(args.as_slice(), 4 * arity, super::basic::default_expr);
     Some((pred, args.iter().skip(4 * arity + 1).cloned().collect()))
 }
 
@@ -222,10 +219,8 @@ fn analyze_atom(
         let Term::Var(x) = classify(problem, var_map, arg) else {
             continue;
         };
-        let sort = sorts.get(i).cloned().unwrap_or_else(|| {
-            crate::sym::sym_m::lean_panic("Error: index out of bounds");
-            SortId::mk(Nat::small(0))
-        });
+        let no_sort = || SortId::mk(Nat::small(0));
+        let sort = crate::data::panic::elem(sorts.as_slice(), i, no_sort);
         let cls = b.pos_class(&pred, i, &sort);
         b.union(x, cls);
     }
@@ -285,22 +280,13 @@ fn freeze(b: &Builder) -> InstSets {
         roots.push(root);
     }
     let root_of = |cls: &Nat| -> Nat {
-        match roots.get(cls.saturating_usize()) {
-            Some(r) => r.clone(),
-            None => {
-                crate::sym::sym_m::lean_panic("Error: index out of bounds");
-                Nat::small(0)
-            }
-        }
+        crate::data::panic::elem(&roots, cls.saturating_usize(), || Nat::small(0))
     };
     let mut classes: HashMap<Nat, InstClass> = HashMap::empty();
     for root in &roots {
         if !classes.contains(root) {
-            let sort = b.class_sorts.get(root.saturating_usize()).cloned();
-            let sort = sort.unwrap_or_else(|| {
-                crate::sym::sym_m::lean_panic("Error: index out of bounds");
-                SortId::mk(Nat::small(0))
-            });
+            let no_sort = || SortId::mk(Nat::small(0));
+            let sort = crate::data::panic::elem(&b.class_sorts, root.saturating_usize(), no_sort);
             classes = classes.insert(root.clone(), new_inst_class(sort));
         }
     }

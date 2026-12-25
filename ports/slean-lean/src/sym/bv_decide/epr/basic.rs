@@ -22,13 +22,7 @@ pub fn sort_info_card(info: &SortInfo) -> usize {
 
 /// `SortInfo.default info`: the sort's first element (`elements[0]!`).
 pub fn sort_info_default(info: &SortInfo) -> Expr {
-    match info.elements().get(0) {
-        Some(e) => e.clone(),
-        None => {
-            crate::sym::sym_m::lean_panic("Error: index out of bounds");
-            default_expr()
-        }
-    }
+    crate::data::panic::elem(info.elements().as_slice(), 0, default_expr)
 }
 
 /// `(default : Expr)`.

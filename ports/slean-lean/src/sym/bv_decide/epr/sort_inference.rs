@@ -87,13 +87,9 @@ impl InferState {
 
 /// `classSorts[eqc]!`.
 fn class_sort(class_sorts: &[SortId], eqc: &Nat) -> SortId {
-    match class_sorts.get(eqc.saturating_usize()) {
-        Some(s) => s.clone(),
-        None => {
-            crate::sym::sym_m::lean_panic("Error: index out of bounds");
-            SortId::mk(Nat::small(0))
-        }
-    }
+    crate::data::panic::elem(class_sorts, eqc.saturating_usize(), || {
+        SortId::mk(Nat::small(0))
+    })
 }
 
 /// `m[k]!` on a map that holds `k` (the panic and `default` otherwise).
@@ -183,13 +179,8 @@ fn analyze_quantified_fact(
         false,
         |m, vars, body| {
             for (var_idx, var) in vars.iter().enumerate() {
-                let sort = match bound.get(var_idx) {
-                    Some(s) => s.clone(),
-                    None => {
-                        crate::sym::sym_m::lean_panic("Error: index out of bounds");
-                        SortId::mk(Nat::small(0))
-                    }
-                };
+                let no_sort = || SortId::mk(Nat::small(0));
+                let sort = crate::data::panic::elem(bound.as_slice(), var_idx, no_sort);
                 let eqc = st.fresh_class(&sort);
                 let qm = std::mem::replace(&mut st.quant_map, HashMap::empty());
                 st.quant_map = qm.insert(var.clone(), eqc.clone());

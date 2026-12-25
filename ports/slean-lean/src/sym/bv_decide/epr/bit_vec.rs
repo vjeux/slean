@@ -617,10 +617,7 @@ fn translate_sorts(
         let card_expr = nat_lit(card);
         let mut elem_list_mem_proofs: HashMap<Expr, Expr> = HashMap::empty();
         for idx in 0..card {
-            let element = elements.get(idx).cloned().unwrap_or_else(|| {
-                crate::sym::sym_m::lean_panic("Error: index out of bounds");
-                default_expr()
-            });
+            let element = crate::data::panic::elem(&elements, idx, default_expr);
             let idx_e = nat_lit(idx);
             let idx_lt0 = ab::mk_lt(sym_meta(s), idx_e.clone(), card_expr.clone())?;
             let idx_lt = ab::mk_decide_proof(sym_meta(s), idx_lt0)?;
@@ -678,10 +675,7 @@ fn translate_sorts(
                 );
                 let premise = ab::mk_lt(sym_meta(s), to_bv_elem.clone(), bv_lit(width, idx))?;
                 for k in (idx + 1)..card {
-                    let later = elements.get(k).cloned().unwrap_or_else(|| {
-                        crate::sym::sym_m::lean_panic("Error: index out of bounds");
-                        default_expr()
-                    });
+                    let later = crate::data::panic::elem(&elements, k, default_expr);
                     let conclusion = crate::data::vocab::expr3::mk_not(app(
                         c(EQ.get(), vec![Level::succ(Level::zero())]),
                         &[
