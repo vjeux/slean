@@ -462,6 +462,15 @@ const ASKED_FOR: &[(&str, &str)] = &[
     ("crate-tests", " --exact "),
     // The lines that the oracle's own test writes, which go on to whoever asks for such (spec 040 FR34).
     ("crate-tests", "a test of the oracle: ended"),
+    // A block without a type, given to the kernel whose rule that a block has one is broken on purpose (spec 040 FR108): its first
+    // type isn't there. With no rule broken that check asks for every answer, and `oracle kernel-fuzz` for a whole kernel's.
+    (
+        "oracle kernel-rules",
+        "/tests/kernel-fuzz/inductive.lean: Rust panic: panicked at engines/slean-kernel/src/nbe/inductive.rs:",
+    ),
+    // The calls that this check makes with numbers no memory holds, on both sides. Where stock Lean answers one that ends slean, the
+    // check itself says that the function differs.
+    ("oracle calls", "/calls/program-"),
     // Lean's own tests of `Array.markLinear` and the like.
     ("oracle lean-tests", " was used non-linearly"),
     (

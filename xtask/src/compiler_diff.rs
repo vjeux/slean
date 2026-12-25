@@ -2,7 +2,8 @@
 //! of the reference toolchain's sources with the reference `lean` and with slean, from the same
 //! sources and the same dependency `.olean` files, and compares every file the two runs write
 //! (`.olean`, `.olean.server`, `.olean.private`, `.ilean`, `.ir`, `.c`) byte for byte, but for a
-//! theorem's proof (spec 001 DEC-7) and what the numbers of free variables decide (DEC-9).
+//! theorem's proof (spec 001 DEC-7) and what the numbers of free variables decide (DEC-9). Where
+//! the reference writes another module than it ships in its `lib/lean`, the shipped one counts, too.
 
 use crate::util::{self, Args};
 use std::path::{Path, PathBuf};
@@ -14,7 +15,8 @@ pub const USAGE: &str = "  compiler-diff [--slean <lean>] [--reference <lean>] [
       with the reference's lib/lean as LEAN_PATH, and compares every file the two runs write
       (.olean, .olean.server, .olean.private, .ilean, .ir, .ir.sig, .c) byte for byte; of files that
       differ, it names those that are the same module (spec 001 DEC-7) or the same code (DEC-9,
-      as the oracle compares them), which are no differences. --module
+      as the oracle compares them), which are no differences. A module that differs from what
+      the reference writes, but is the one it ships in lib/lean, is right, too, and named. --module
       names a module of the reference toolchain's sources (src/lean) and --file a Lean file
       (compiled as a module of its own directory); both repeatable. With neither: a deterministic
       sample of N (default 40) modules spread over Init, Std and Lean, some of the compiler's own
@@ -211,6 +213,47 @@ fn compare(
     Ok((diffs, notes))
 }
 
+/// What a note says of a module that is right by the shipped one.
+const AS_SHIPPED: &str = "(spec 023 FR69)";
+
+/// What is shipped of a module of the toolchain's library, by extension: all but its C.
+const SHIPPED: [&str; 6] = [
+    "olean",
+    "olean.server",
+    "olean.private",
+    "ilean",
+    "ir",
+    "ir.sig",
+];
+
+/// Whether slean's files for `module` are those that the reference ships in `lib`, as [`compare`] compares them; `dir` is where
+/// these are put under the names it goes by.
+///
+/// The reference's library was built by its stage 0, and where that takes something otherwise than the finished compiler does, the
+/// reference writes another module now than it ships: of v4.33 to v4.35's `Lean.Elab.App`, which gives an attribute the name of a
+/// constant that is no syntax kind (`stage0_kind` in slean's parser). What it ships is what everybody imports. The C isn't shipped:
+/// it's written from the IR, which is.
+fn is_as_shipped(lib: &Path, slean: &Path, module: &str, dir: &Path) -> Result<bool, String> {
+    let shipped = lib.join(module.replace('.', "/"));
+    let copy = |from: PathBuf, ext: &str| {
+        let to = dir.join(format!("{module}.{ext}"));
+        std::fs::copy(&from, to).map_err(|e| format!("{}: {e}", from.display()))
+    };
+    if !shipped.with_extension(SHIPPED[0]).is_file() {
+        return Ok(false);
+    }
+    std::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+    for ext in SHIPPED {
+        let from = shipped.with_extension(ext);
+        if from.is_file() {
+            copy(from, ext)?;
+        }
+    }
+    copy(slean.join(format!("{module}.c")), "c")?;
+    let (diffs, _) = compare(dir, slean, module)?;
+    Ok(diffs.is_empty())
+}
+
 pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     let flags = [
         "slean",
@@ -295,11 +338,19 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             let (a, b) = (out.join("reference").join(m), out.join("slean").join(m));
             compile(&reference, root, &lib, m, file, &a)?;
             compile(&slean, root, &lib, m, file, &b)?;
-            compare(&a, &b, m)
+            let (diffs, mut notes) = compare(&a, &b, m)?;
+            let shipped = out.join("shipped").join(m);
+            if diffs.is_empty() || *root != src || !is_as_shipped(&lib, &b, m, &shipped)? {
+                return Ok((diffs, notes));
+            }
+            notes.push(format!(
+                "the module that the reference ships, which it writes otherwise itself {AS_SHIPPED}"
+            ));
+            Ok((vec![], notes))
         },
     );
     let (mut same, mut failed) = (0, 0);
-    let (mut differ, mut proofs, mut numbers) = (0, 0, 0);
+    let (mut differ, mut proofs, mut numbers, mut shipped) = (0, 0, 0, 0);
     for ((m, _, _), r) in items.iter().zip(results) {
         if let Ok((_, notes)) = &r {
             for line in notes {
@@ -308,6 +359,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             let noted = |what: &str| usize::from(notes.iter().any(|n| n.contains(what)));
             proofs += noted("(spec 001 DEC-7)");
             numbers += noted("(spec 001 DEC-9)");
+            shipped += noted(AS_SHIPPED);
         }
         match r.map(|(d, _)| d) {
             Ok(d) if d.is_empty() => same += 1,
@@ -324,7 +376,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         }
     }
     println!(
-        "compiler-diff: {} modules, {same} the reference's, {differ} differ, {failed} failed ({proofs} with other proofs of theorems, {numbers} with other numbers of free variables)",
+        "compiler-diff: {} modules, {same} the reference's, {differ} differ, {failed} failed ({proofs} with other proofs of theorems, {numbers} with other numbers of free variables, {shipped} as shipped and not as written again)",
         items.len()
     );
     if differ + failed > 0 {
@@ -335,7 +387,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
 
 #[cfg(test)]
 mod tests {
-    use super::sample;
+    use super::{SHIPPED, is_as_shipped, sample};
 
     /// spec 023 FR69: the default corpus spreads over the sources and keeps the compiler's own
     /// modules.
@@ -349,5 +401,37 @@ mod tests {
         assert_eq!(s.len(), 11);
         assert_eq!(s[1], "Init.M010");
         assert!(s.iter().any(|m| m == "Lean.Compiler.LCNF.Basic"));
+    }
+
+    /// spec 023 FR69: a module is as shipped if each of the shipped files is slean's, whatever its C says; one that is another, one
+    /// that slean doesn't write, and a module that isn't shipped are not.
+    #[test]
+    fn a_module_is_as_shipped_by_every_file_of_it() {
+        let dir =
+            std::env::temp_dir().join(format!("compiler-diff-shipped-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let (lib, slean, of) = (dir.join("lib"), dir.join("slean"), dir.join("of"));
+        let write = |file: std::path::PathBuf, text: &str| {
+            std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+            std::fs::write(file, text).unwrap();
+        };
+        for ext in SHIPPED {
+            write(lib.join("Lean/Elab/App").with_extension(ext), ext);
+            write(slean.join(format!("Lean.Elab.App.{ext}")), ext);
+        }
+        write(slean.join("Lean.Elab.App.c"), "its C");
+        let shipped = |module: &str| is_as_shipped(&lib, &slean, module, &of).unwrap();
+        assert!(shipped("Lean.Elab.App"));
+        assert!(!shipped("Lean.Elab.Other"));
+        for ext in SHIPPED {
+            let file = slean.join(format!("Lean.Elab.App.{ext}"));
+            write(file.clone(), "another");
+            assert!(!shipped("Lean.Elab.App"), "{ext}");
+            std::fs::remove_file(&file).unwrap();
+            assert!(!shipped("Lean.Elab.App"), "without {ext}");
+            write(file, ext);
+        }
+        assert!(shipped("Lean.Elab.App"));
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 }
