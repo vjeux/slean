@@ -324,7 +324,8 @@ fn with_below_dict(
         trace(m, cls(), || of_str("not type correct!"))?;
     }
     let (f, args) = get_app(&below_type);
-    if num_ind_params + num_type_formers >= args.len() {
+    // (`numIndParams` can be past any machine number.)
+    if num_ind_params.saturating_add(num_type_formers) >= args.len() {
         trace(m, cls(), || {
             c(of_str("unexpected 'below' type"), indent_expr(&below_type))
         })?;

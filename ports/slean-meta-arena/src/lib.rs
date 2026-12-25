@@ -2508,13 +2508,17 @@ impl DefEqStop {
     }
 }
 
-/// A part of an application ([`ArenaCtx::app_panic`]).
+/// A part of a term ([`ArenaCtx::part_panic`]).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum AppPart {
+pub enum Part {
     /// `e.appFn!`
     Fn,
     /// `e.appArg!`
     Arg,
+    /// `e.bindingDomain!`
+    Domain,
+    /// `e.bindingBody!`
+    Body,
 }
 
 /// Host callbacks required by `slean-meta-arena` (`defeq`, `assign`, `infer`, `synth`, `simp`, `elab`).
@@ -2615,9 +2619,9 @@ pub trait ArenaCtx: ReduceCtx {
         false
     }
 
-    /// `e.appFn!` or `e.appArg!` of an `e` that is no application: Lean's `panic!` is reported, and it goes on with the
-    /// default term, this one.
-    fn app_panic(chk: &mut Checker<'_, Self>, _part: AppPart) -> ExprId {
+    /// `e.appFn!` or `e.appArg!` of an `e` that is no application, `e.bindingDomain!` or `e.bindingBody!` of one that is
+    /// no `∀` or `fun`: Lean's `panic!` is reported, and it goes on with the default term, this one.
+    fn part_panic(chk: &mut Checker<'_, Self>, _part: Part) -> ExprId {
         let c = chk.st.mk_name_from_dotted("_inhabitedExprDummy");
         chk.st.mk_const(c, slean_term::LevelsId::EMPTY)
     }

@@ -1957,16 +1957,20 @@ impl slean_meta_arena::ArenaCtx for MetaCtx<'_> {
         chk.ctx.decode_level_mvar_self(&mut chk.st, l)
     }
 
-    fn app_panic(
+    fn part_panic(
         chk: &mut slean_meta_arena::Checker<'_, Self>,
-        part: slean_meta_arena::AppPart,
+        part: slean_meta_arena::Part,
     ) -> ExprId {
-        use crate::data::vocab::expr::{app_arg_bang, app_fn_bang};
+        use crate::data::vocab::expr::{
+            app_arg_bang, app_fn_bang, binding_body_bang, binding_domain_bang,
+        };
         let none = Expr::bvar(Nat::small(0));
         // They report the panic.
         let e = match part {
-            slean_meta_arena::AppPart::Fn => app_fn_bang(&none),
-            slean_meta_arena::AppPart::Arg => app_arg_bang(&none),
+            slean_meta_arena::Part::Fn => app_fn_bang(&none),
+            slean_meta_arena::Part::Arg => app_arg_bang(&none),
+            slean_meta_arena::Part::Domain => binding_domain_bang(&none),
+            slean_meta_arena::Part::Body => binding_body_bang(&none),
         };
         chk.ctx.dec.expr(&mut chk.st, e.as_obj())
     }

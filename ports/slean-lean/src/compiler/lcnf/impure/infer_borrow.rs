@@ -993,9 +993,11 @@ impl Flat {
         for i in 0..len {
             let a = self.args[(start + i) as usize];
             if i >= kl {
-                let p = crate::compiler_ir::array_get_bang_out_of_bounds(Param::from_obj(
-                    Obj::boxed(0),
-                ));
+                let default =
+                    crate::compiler::lcnf::basic_ports::derived::lean_compiler_lcnf_inst_inhabited_param(
+                        lean_types::lean::compiler::lcnf::basic::Purity::Impure as u8,
+                    );
+                let p = crate::compiler_ir::array_get_bang_out_of_bounds(Param::from_obj(default));
                 if a != NO_VAR && self.owned[a as usize] {
                     let pv = self.var(p.fvar_id());
                     self.own(m, op, pv, r)?;
