@@ -117,6 +117,23 @@ pub fn link_tree(src: &Path, dest: &Path) -> Result<(), String> {
     Ok(())
 }
 
+/// Lets the owner of the directories in the tree at `p` read and change them, as far as they're the user's.
+fn open_directories(p: &Path) {
+    let Ok(is) = p.symlink_metadata() else { return };
+    if !is.is_dir() {
+        return;
+    }
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt as _;
+        let mode = is.permissions().mode() | 0o700;
+        let _ = std::fs::set_permissions(p, std::fs::Permissions::from_mode(mode));
+    }
+    for e in std::fs::read_dir(p).into_iter().flatten().flatten() {
+        open_directories(&e.path());
+    }
+}
+
 /// Removes a directory tree if it exists: again for a second where a program that is about to end still wrote
 /// a file there.
 pub fn remove_tree(p: &Path) -> Result<(), String> {
@@ -124,11 +141,16 @@ pub fn remove_tree(p: &Path) -> Result<(), String> {
         if p.is_dir() && !p.symlink_metadata().unwrap().file_type().is_symlink() {
             let mut left = 10;
             while let Err(e) = std::fs::remove_dir_all(p) {
-                if e.kind() != std::io::ErrorKind::DirectoryNotEmpty || left == 0 {
-                    return Err(format!("{}: {e}", p.display()));
+                match e.kind() {
+                    _ if left == 0 => return Err(format!("{}: {e}", p.display())),
+                    // (a test that was stopped leaves a directory that nobody may read)
+                    std::io::ErrorKind::PermissionDenied => open_directories(p),
+                    std::io::ErrorKind::DirectoryNotEmpty => {
+                        std::thread::sleep(std::time::Duration::from_millis(100));
+                    }
+                    _ => return Err(format!("{}: {e}", p.display())),
                 }
                 left -= 1;
-                std::thread::sleep(std::time::Duration::from_millis(100));
             }
         } else {
             std::fs::remove_file(p).map_err(|e| format!("{}: {e}", p.display()))?;
@@ -171,6 +193,32 @@ pub fn files_under(
 mod tests {
     use super::*;
     use std::os::unix::fs::MetadataExt;
+
+    /// spec 040 FR92: a test's directory goes, too, where a run that was stopped left one in it that nobody may read; what a link in it leads
+    /// to stays as it is.
+    #[cfg(unix)]
+    #[test]
+    fn a_closed_directory_is_removed() {
+        use std::os::unix::fs::PermissionsExt as _;
+        let root = std::env::temp_dir().join(format!("slean-closed-dir-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let (closed, outside) = (root.join("test/a/closed"), root.join("outside"));
+        std::fs::create_dir_all(closed.join("in")).unwrap();
+        std::fs::create_dir_all(&outside).unwrap();
+        std::fs::write(closed.join("in/file"), "x").unwrap();
+        std::os::unix::fs::symlink(&outside, root.join("test/link")).unwrap();
+        let mode = |p: &Path, mode| {
+            std::fs::set_permissions(p, std::fs::Permissions::from_mode(mode)).unwrap();
+        };
+        mode(&closed.join("in"), 0o500);
+        mode(&closed, 0);
+        mode(&outside, 0o500);
+        remove_tree(&root.join("test")).unwrap();
+        assert!(!root.join("test").exists());
+        assert_eq!(outside.metadata().unwrap().mode() & 0o777, 0o500);
+        mode(&outside, 0o700);
+        std::fs::remove_dir_all(&root).unwrap();
+    }
 
     /// spec 040 FR53: a tree made again of hard links holds real directories and the same files
     /// (one inode each), and its relative links still point inside it, so that a copy of it is
