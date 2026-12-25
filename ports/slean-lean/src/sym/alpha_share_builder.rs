@@ -53,6 +53,16 @@ impl ShareCommon for SymM<'_> {
     }
 }
 
+/// `panic! msg` at `m Expr` in a function for any monad: the default is `instInhabitedOfMonad`'s, `pure default`. So after the message
+/// Lean goes on with the default term, where `panic_default`'s types have a default of their own that throws.
+pub fn panic_expr<E>(msg: &str) -> Result<Expr, E> {
+    crate::sym::sym_m::lean_panic(msg);
+    Ok(crate::lean_globals::lean::expr::INST_INHABITED_EXPR
+        .get()
+        .default()
+        .clone())
+}
+
 /// `Sym.share1 e` (protected): `e`'s representative in the hash-consing table, added when new.
 #[lean_obj::lean_export("Lean.Meta.Sym.Internal.Sym.share1", boxed, red_arg(x0, x2 borrowed, void), red_arg_boxed)]
 pub fn sym_share1(s: &mut SymM<'_>, e: Expr) -> Res<Expr> {
@@ -254,7 +264,9 @@ pub fn update_app_s<M: ShareCommon>(
     new_arg: Expr,
 ) -> Result<Expr, M::Error> {
     let ExprView::App { r#fn, arg } = e.view() else {
-        return m.panic_default("PANIC at Lean.Expr.updateAppS! Lean.Meta.Sym.AlphaShareBuilder:148:25: application expected");
+        return panic_expr(
+            "PANIC at Lean.Expr.updateAppS! Lean.Meta.Sym.AlphaShareBuilder:148:25: application expected",
+        );
     };
     if is_same_expr(r#fn, &new_fn) && is_same_expr(arg, &new_arg) {
         Ok(e.clone())
@@ -270,7 +282,9 @@ pub fn update_mdata_s<M: ShareCommon>(
     new_expr: Expr,
 ) -> Result<Expr, M::Error> {
     let ExprView::Mdata { data_0: data, expr } = e.view() else {
-        return m.panic_default("PANIC at Lean.Expr.updateMDataS! Lean.Meta.Sym.AlphaShareBuilder:152:24: mdata expected");
+        return panic_expr(
+            "PANIC at Lean.Expr.updateMDataS! Lean.Meta.Sym.AlphaShareBuilder:152:24: mdata expected",
+        );
     };
     if is_same_expr(expr, &new_expr) {
         Ok(e.clone())
@@ -291,7 +305,7 @@ pub fn update_proj_s<M: ShareCommon>(
         r#struct,
     } = e.view()
     else {
-        return m.panic_default(
+        return panic_expr(
             "PANIC at Lean.Expr.updateProjS! Lean.Meta.Sym.AlphaShareBuilder:156:25: proj expected",
         );
     };
@@ -316,7 +330,9 @@ pub fn update_forall_s<M: ShareCommon>(
         binder_info,
     } = e.view()
     else {
-        return m.panic_default("PANIC at Lean.Expr.updateForallS! Lean.Meta.Sym.AlphaShareBuilder:160:31: forall expected");
+        return panic_expr(
+            "PANIC at Lean.Expr.updateForallS! Lean.Meta.Sym.AlphaShareBuilder:160:31: forall expected",
+        );
     };
     if is_same_expr(binder_type, &new_domain) && is_same_expr(body, &new_body) {
         Ok(e.clone())
@@ -339,7 +355,9 @@ pub fn update_lambda_s<M: ShareCommon>(
         binder_info,
     } = e.view()
     else {
-        return m.panic_default("PANIC at Lean.Expr.updateLambdaS! Lean.Meta.Sym.AlphaShareBuilder:167:27: lambda expected");
+        return panic_expr(
+            "PANIC at Lean.Expr.updateLambdaS! Lean.Meta.Sym.AlphaShareBuilder:167:27: lambda expected",
+        );
     };
     if is_same_expr(binder_type, &new_domain) && is_same_expr(body, &new_body) {
         Ok(e.clone())
@@ -364,7 +382,9 @@ pub fn update_let_s<M: ShareCommon>(
         nondep,
     } = e.view()
     else {
-        return m.panic_default("PANIC at Lean.Expr.updateLetS! Lean.Meta.Sym.AlphaShareBuilder:174:34: let expression expected");
+        return panic_expr(
+            "PANIC at Lean.Expr.updateLetS! Lean.Meta.Sym.AlphaShareBuilder:174:34: let expression expected",
+        );
     };
     if is_same_expr(r#type, &new_type)
         && is_same_expr(value, &new_val)

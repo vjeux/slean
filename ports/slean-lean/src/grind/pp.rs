@@ -11,7 +11,7 @@
 //!
 //! Safe code over MetaM and lean-types views; entries from export!.
 
-use crate::core::rt::message::{of_expr, of_str};
+use crate::core::rt::message::{of_expr, of_str, of_text};
 use crate::grind::handles::Res;
 use crate::m;
 use crate::meta::basic::MetaOps;
@@ -242,7 +242,7 @@ pub fn pp_expr_array(
     collapsed: bool,
 ) -> MessageData {
     let children = es.iter().map(|e| to_trace_elem(e, cls_elem)).collect();
-    trace_node(cls, collapsed, of_str(header), children)
+    trace_node(cls, collapsed, of_text(header), children)
 }
 
 /// The `Result` of `isArithOfCastLike.go`.
@@ -734,7 +734,7 @@ pub fn goal_diag_to_message_data(
     pp_comm_ring(m, goal, rings, &mut out)?;
     pp_ac(m, goal, &mut out)?;
     pp_thresholds(m, goal, config, num_branches, &mut out)?;
-    Ok(trace_node(CLS_GRIND.get(), false, of_str(header), out))
+    Ok(trace_node(CLS_GRIND.get(), false, of_text(header), out))
 }
 
 /// `goalToMessageData goal config rings numBranches`: the goal, with the diagnostics report in

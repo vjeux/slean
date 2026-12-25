@@ -307,7 +307,7 @@ impl RevBeta<'_> {
                     return Ok(e.clone());
                 }
                 _ => {
-                    return b.panic_default(
+                    return crate::sym::alpha_share_builder::panic_expr(
                         "PANIC at _private.Lean.Meta.Sym.InstantiateS.0.Lean.Meta.Sym.instantiateRevBetaS'.visitAppBeta Lean.Meta.Sym.InstantiateS:166:11: unreachable code has been reached",
                     );
                 }
@@ -369,14 +369,17 @@ impl RevBeta<'_> {
                 update_lambda_s(b, e, d, bd)
             }
             ExprView::LetE {
-                r#type, value, body, ..
+                r#type,
+                value,
+                body,
+                ..
             } => {
                 let t = self.visit_child(b, r#type, offset)?;
                 let v = self.visit_child(b, value, offset)?;
                 let bd = self.visit_child(b, body, offset + 1)?;
                 update_let_s(b, e, t, v, bd)
             }
-            _ => b.panic_default(
+            _ => crate::sym::alpha_share_builder::panic_expr(
                 "PANIC at _private.Lean.Meta.Sym.InstantiateS.0.Lean.Meta.Sym.instantiateRevBetaS'.visit Lean.Meta.Sym.InstantiateS:177:59: unreachable code has been reached",
             ),
         }
