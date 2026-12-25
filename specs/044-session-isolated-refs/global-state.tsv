@@ -315,6 +315,7 @@ slean-ir	jit::objects_for	TARGET	once	immutable	the target that a release's `lea
 slean-ir	jit::perf_map::enabled	E	once	immutable	slean's own debug, log or tuning switch (slean_base::debug("perf-map""): read once from the process environment
 slean-ir	jit::perf_map::record	FILE	lock	process	the perf map file, for profilers
 slean-ir	jit::users	LAST	atomic	process	where the just-in-time code of users' functions lies (spec 010 FR103): code that no session frees, looked at where a stack has run over
+slean-ir	jit::users	PAGES	atomic	process	a bit for each page that such code is in (spec 010 FR103)
 slean-ir	jit::plugin	GIVEN	lock	process	the addresses that names of Lean's have got for the process's libraries, which stay as long as it (no session loads native code: FR12)
 slean-ir	jit::plugin	LED	lock	process	what the process's libraries run by the names of functions of Lake's, in a tool that hides those: their definitions, which stay as long as the process (no session loads native code: FR12)
 slean-ir	jit::quick_batches	B	lock	process	batches compiled quickly, by function, each compiling again in its own environment (another environment's function only misses its upgrade)
