@@ -485,6 +485,17 @@ fn wrong_time([theirs, ours]: Took) -> Option<String> {
     long.then(|| format!("{:.1} times the reference's", ours / theirs.max(0.01)))
 }
 
+/// Whether a benchmark that isn't wrong nearly is: a quarter more of slean's time and it would be. One at the limit is wrong by turns,
+/// so a known file ([`KNOWN`]) is right again only once it's further from it than that.
+pub fn is_nearly_wrong(results: &[ItemResult], id: &str) -> bool {
+    let of = |id: &str| results.iter().find(|r| r.id == id).and_then(took);
+    let (Some(at), Some(base)) = (of(id), of(&imports_of(id))) else {
+        return false;
+    };
+    let [theirs, ours] = [0, 1].map(|side| (at[side] - base[side]).max(0.0));
+    wrong_time([theirs, 1.25 * ours]).is_some()
+}
+
 /// What's wrong with a kind of file or a benchmark, and the files that say so.
 pub struct Wrong {
     pub what: String,
@@ -795,6 +806,18 @@ mod tests {
         least(&mut results, again);
         assert_eq!(what(&results), [["tests/b.lean".to_string()]]);
         assert_eq!(verdict(&results).0.len(), 3);
+        // (a known one is right again only where it's well under the limit)
+        let nearly = |ours: f64| {
+            let of = [
+                result("tests/c.lean", 11.0, ours),
+                result(&imports_of("tests/c.lean"), 1.0, 1.0),
+            ];
+            (what(&of).len(), is_nearly_wrong(&of, "tests/c.lean"))
+        };
+        assert_eq!(nearly(21.1), (1, true));
+        assert_eq!(nearly(20.9), (0, true));
+        assert_eq!(nearly(16.9), (0, false));
+        assert!(!is_nearly_wrong(&[], "tests/c.lean"));
         assert_eq!(
             header(
                 "/- a\nimport no -/\nmodule -- x\n\npublic import A.B\nimport C\n\n/-- d -/\ndef x := 1\nimport D\n"
