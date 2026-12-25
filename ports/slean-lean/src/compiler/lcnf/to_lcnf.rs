@@ -722,6 +722,42 @@ fn visit_app_args(m: &mut ToLcnfM<'_>, args: LArray<Expr>) -> Res<LArray<Arg>> {
     Ok(LArray::from_vec(v))
 }
 
+/// spec 023 FR120: how many arguments `withPtrEq a b k h` or `withPtrEqDecEq a b k` has, if `n` is one of the two. (In `Init.Util`
+/// itself, where neither is imported, the code is Lean's: every call of it comes by here.)
+fn compares_objects(
+    env: &lean_types::lean::environment::LeanEnvironment,
+    n: &Name,
+) -> Option<usize> {
+    let arity = [("withPtrEq", 5), ("withPtrEqDecEq", 4)]
+        .into_iter()
+        .find(|(name, _)| *n == Name::str(Name::anonymous(), LString::new(name)))?
+        .1;
+    let of = crate::env::environment::get_module_idx_for_q(env, n);
+    let of = of.get()?.to_small()?;
+    let names = crate::env::environment::all_imported_module_names(env);
+    (*names.get(of)? == n2("Init", "Util")).then_some(arity)
+}
+
+/// spec 023 FR120: the call `e` of `withPtrEq` or `withPtrEqDecEq`, with `arity` arguments, for a type with two values that can be one
+/// object and not equal: `k ()`, as both are defined. For any other type `None`, and the call stays Lean's. (Lean 4.36 checks the type,
+/// 4.33 to 4.35 don't: lean4#15252, lean4#16939.)
+fn without_comparing_objects(m: &mut ToLcnfM<'_>, e: &Expr, arity: usize) -> Res<Option<Arg>> {
+    let args = LArray::from_vec(e.get_app_args());
+    if let Some(ty) = args.get(0).cloned() {
+        let equal = lift_meta(m, move |meta| {
+            crate::compiler::lcnf::one_object::is_one_value(meta, &ty).map(lean_types::Boxed::new)
+        })?;
+        if equal.get() {
+            return Ok(None);
+        }
+    }
+    let r = eta_or(m, e, arity, |m| {
+        let unit = Expr::r#const(n2("Unit", "unit"), lean_types::List::nil());
+        crate::compiler::lcnf::to_lcnf::visit_core(m, Expr::app(at(&args, 3), unit))
+    });
+    r.map(Some)
+}
+
 /// `toLCNF.visitApp`: an application by its head (with `CSimp.replaceConstant`, v4.34.1).
 #[lean_obj::lean_export(
     "_private.Lean.Compiler.LCNF.ToLCNF.0.Lean.Compiler.LCNF.ToLCNF.toLCNF.visitApp",
@@ -774,6 +810,11 @@ pub fn visit_app(m: &mut ToLcnfM<'_>, e: Expr) -> Res<Arg> {
             Name::str(Name::anonymous(), LString::new("lcUnreachable"))
         )) {
             return crate::compiler::lcnf::to_lcnf::visit_lc_unreachable(m, e);
+        }
+        if let Some(arity) = compares_objects(&m.inner_mut().inner_mut().env(), &decl_name)
+            && let Some(arg) = without_comparing_objects(m, &e, arity)?
+        {
+            return Ok(arg);
         }
         let ci = crate::meta::cases_info::exports::get_cases_info_q(
             m.inner_mut().inner_mut(),

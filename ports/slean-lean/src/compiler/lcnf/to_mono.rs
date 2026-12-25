@@ -67,6 +67,7 @@ name1!(uint8_name, "UInt8");
 name1!(uint16_name, "UInt16");
 name1!(uint32_name, "UInt32");
 name1!(uint64_name, "UInt64");
+name1!(usize_name, "USize");
 name1!(impl_name, "_impl");
 name2!(nat_dec_eq_name, "Nat", "decEq");
 name2!(nat_sub_name, "Nat", "sub");
@@ -815,6 +816,8 @@ impl ToMono {
             ("UInt16", uint16_name),
             ("UInt32", uint32_name),
             ("UInt64", uint64_name),
+            // spec 023 FR120: Lean's `toMono` hasn't got it before 4.37 (lean4#16205).
+            ("USize", usize_name),
         ] {
             if name_is1(t, s) {
                 let f = Name::str(n(), LString::new("toBitVec"));
