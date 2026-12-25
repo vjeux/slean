@@ -5704,8 +5704,14 @@ pub fn realize_const(
     // `res.get? RealizeConstResult`
     let d = Prod::<Name, Obj>::from_obj(dyn_res);
     if d.fst() != Name::cast_ref(&tn_result) {
-        // `unreachable!`: the key's result has the result type
-        panic!("realizeConst: a realization result of another type");
+        // (A program with this module's private names can have realized something else under the key.)
+        use lean_types::init::prelude::InhabitedApi as _;
+        let error = slean_init::lean_globals::init::system::io_error::INST_INHABITED_ERROR.get();
+        let (module, decl) = ("Lean.Environment", "Lean.Environment.realizeConst");
+        let error = error.default().clone();
+        return Err(crate::data::panic::unreachable_at(
+            error, module, decl, 2757, 48,
+        ));
     }
     let res = RealizeConstResult::from_obj(d.snd().clone());
     let ex_promise: lean_types::init::system::promise::Promise<Obj> =

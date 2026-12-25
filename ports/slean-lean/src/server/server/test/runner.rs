@@ -918,7 +918,15 @@ fn process_edit_(s: &mut St, child: &Child) -> R<()> {
             };
             (d.to_string(), i.to_string())
         }
-        _ => unreachable!(),
+        _ => {
+            let (module, decl) = (
+                "Lean.Server.Test.Runner",
+                "Lean.Server.Test.Runner.processEdit",
+            );
+            let none = LString::new("");
+            let none = crate::data::panic::unreachable_at(none, module, decl, 445, 11);
+            (none.as_str().to_string(), none.as_str().to_string())
+        }
     };
     let Some(delete) =
         slean_init::core_data::init::meta::defs::decode_str_lit(LString::new(&delete))
