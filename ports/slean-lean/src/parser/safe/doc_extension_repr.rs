@@ -100,7 +100,7 @@ pub fn inst_repr_verso_module_docs() -> Obj {
 }
 
 /// `instReprVersoModuleDocs._lam_0 instReprSnippet v prec`.
-#[lean_obj::lean_export("Lean.instReprVersoModuleDocs._lam_0", boxed)]
+#[lean_obj::lean_export("Lean.instReprVersoModuleDocs._lam_0", boxed, reads = line)]
 pub fn repr_verso_module_docs(snippet: Obj, v: &Obj, _prec: &Obj) -> Format {
     let v = VersoModuleDocs::cast_ref(v);
     {

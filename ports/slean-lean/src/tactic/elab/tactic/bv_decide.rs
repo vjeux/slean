@@ -677,6 +677,7 @@ pub fn get_lrat_file_name(m: &mut TermM<'_>) -> TacticResult<FilePath> {
             use lean_types::init::prelude::PosRawApi;
             lean_types::init::prelude::PosRaw::mk(lean_obj::Nat::small(0))
         });
+    crate::env::raw_fields::wrote_its_line();
     let p = crate::data::data::position::to_position(cold.file_map().clone(), &pos);
     let s = format!(
         "{}-{}-{}-{}.lrat",

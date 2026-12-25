@@ -9,6 +9,7 @@ pub struct AddMessageContext<T0> {
 
 #[lean_obj::lean_struct("Lean.BaseMessage")]
 #[derive(LeanToJson, LeanFromJson)]
+#[lean(reads(line))]
 pub struct BaseMessage<T0> {
     file_name: lean_obj::LString,
     pos: crate::lean::data::position::Position,
@@ -80,6 +81,7 @@ pub struct NamingContext {
 
 #[lean_obj::lean_struct("Lean.SerialMessage")]
 #[derive(LeanToJson, LeanFromJson)]
+#[lean(reads(line))]
 #[lean(field = "fileName", get = to_base_message.file_name, ty = lean_obj::LString)]
 #[lean(field = "pos", get = to_base_message.pos, ty = crate::lean::data::position::Position)]
 #[lean(field = "endPos", get = to_base_message.end_pos, ty = crate::Option<crate::lean::data::position::Position>)]

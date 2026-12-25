@@ -1020,7 +1020,7 @@ pub struct MCtx {
     /// Delayed metavariable assignments (`mctx.dAssignment`) decoded for the question.
     delayed: FxHashMap<ExprId, DelayedAssign>,
     /// What the engine assigned.
-    evalue: FxHashMap<ExprId, ExprId>,
+    evalue: FxHashMap<ExprId, assign::Value>,
     lvalue: FxHashMap<LevelId, LevelId>,
     /// Postponed universe level constraints (`Meta.State.postponed`) added by the engine, in order.
     postponed: Vec<Postponed>,
@@ -1037,8 +1037,8 @@ pub struct MCtx {
     /// value so [`MCtx::restore`] / [`MCtx::exchange`] can replay deltas across the snapshot
     /// version tree in O(delta) without cloning hash maps.
     etrail: Vec<ExprId>,
-    eprev: Vec<Option<ExprId>>,
-    enext: Vec<ExprId>,
+    eprev: Vec<Option<assign::Value>>,
+    enext: Vec<assign::Value>,
     ltrail: Vec<LevelId>,
     lprev: Vec<Option<LevelId>>,
     lnext: Vec<LevelId>,
@@ -1231,8 +1231,8 @@ struct SnapNode {
     depth: u32,
     layers: u32,
     etrail: Box<[ExprId]>,
-    eprev: Box<[Option<ExprId>]>,
-    enext: Box<[ExprId]>,
+    eprev: Box<[Option<assign::Value>]>,
+    enext: Box<[assign::Value]>,
     ltrail: Box<[LevelId]>,
     lprev: Box<[Option<LevelId>]>,
     lnext: Box<[LevelId]>,
@@ -1280,11 +1280,11 @@ struct ITrail {
 /// when a new depth began, and the layers below it.
 #[derive(Debug)]
 struct Layer {
-    evalue: FxHashMap<ExprId, ExprId>,
+    evalue: FxHashMap<ExprId, assign::Value>,
     lvalue: FxHashMap<LevelId, LevelId>,
     etrail: Vec<ExprId>,
-    eprev: Vec<Option<ExprId>>,
-    enext: Vec<ExprId>,
+    eprev: Vec<Option<assign::Value>>,
+    enext: Vec<assign::Value>,
     ltrail: Vec<LevelId>,
     lprev: Vec<Option<LevelId>>,
     lnext: Vec<LevelId>,
@@ -1742,15 +1742,15 @@ impl MCtx {
 
     /// Metavariable `e`'s value: what the engine assigned, or the base.
     pub fn value(&self, e: ExprId) -> Option<ExprId> {
-        if let Some(&v) = self.evalue.get(&e) {
-            return Some(v);
+        if let Some(v) = self.evalue.get(&e) {
+            return Some(v.e);
         }
         let mut l = self.frozen.as_deref();
         while let Some(f) = l
             && f.any_expr
         {
-            if let Some(&v) = f.evalue.get(&e) {
-                return Some(v);
+            if let Some(v) = f.evalue.get(&e) {
+                return Some(v.e);
             }
             l = f.below.as_deref();
         }
@@ -2415,11 +2415,25 @@ impl MCtx {
     /// `MVarId.assign`: the value `m` had, if any, comes back with a checkpoint
     /// (`isDefEqMVarSelf` assigns a constant function over one its arguments gave).
     fn assign(&mut self, m: ExprId, v: ExprId) {
+        self.assign_value(m, assign::Value::as_it_is(v));
+    }
+
+    /// [`MCtx::assign`] of what `checkAssignment` gave.
+    fn assign_value(&mut self, m: ExprId, v: assign::Value) {
         self.assign_gen += 1;
+        self.set_value(m, v);
+    }
+
+    fn set_value(&mut self, m: ExprId, v: assign::Value) {
         let prev = self.evalue.insert(m, v);
         self.etrail.push(m);
         self.eprev.push(prev);
         self.enext.push(v);
+    }
+
+    /// Whether the engine gave the metavariable `m` a value that `checkAssignment` made anew ([`assign::Value`]).
+    pub fn is_made_anew(&self, m: ExprId) -> bool {
+        self.evalue.get(&m).is_some_and(|v| v.made_anew)
     }
 
     fn assign_level(&mut self, m: LevelId, v: LevelId) {
@@ -2436,10 +2450,8 @@ impl MCtx {
     /// the depth or the snapshot it was made at, and written back with the assignments.
     fn compress(&mut self, m: ExprId, v: ExprId) {
         self.side_gen += 1;
-        let prev = self.evalue.insert(m, v);
-        self.etrail.push(m);
-        self.eprev.push(prev);
-        self.enext.push(v);
+        // (What the instantiation puts into a value that was made anew is other values' own.)
+        self.set_value(m, assign::Value::as_it_is(v));
     }
 
     /// [`MCtx::compress`] for the universe metavariable `l`.

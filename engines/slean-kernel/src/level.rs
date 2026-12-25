@@ -1,6 +1,7 @@
 //! Universe levels: normalization, equivalence and the `≥` test.
 //!
-//! Ported from Lean 4's `src/kernel/level.cpp` (v4.36.0).
+//! Ported from Lean 4's `src/kernel/level.cpp` (v4.36.0). `proofs/kernel-levels` proves these functions right, step by step as they are
+//! here (spec 014 FR106): whoever changes one changes its model there, and `the_levels_are_the_proved_ones` holds the two together.
 
 use slean_term::*;
 use smallvec::SmallVec;
@@ -427,6 +428,7 @@ impl<T: TermsMut> LevelOps for T {}
 #[cfg(test)]
 mod tests {
     use super::*;
+    use slean_base::random::Random;
 
     #[test]
     fn normalization() {
@@ -481,6 +483,140 @@ mod tests {
             let (max, imax) = (s.mk_max(a, b1), s.mk_imax(a, b1));
             assert!(s.level_equiv(max, imax), "{first}");
         }
+    }
+
+    /// `ids`, each after a space.
+    fn list(ids: impl IntoIterator<Item = u32>) -> String {
+        ids.into_iter().map(|i| format!(" {i}")).collect()
+    }
+
+    /// spec 014 FR106, spec 006 FR19: the functions of this file are those that `proofs/kernel-levels` proves right: `normalize`,
+    /// `instantiate_level` and the `mk_…` keep the universe that a level is, and `level_equiv` and `level_geq` say yes only of levels that
+    /// are so whatever their parameters are. The proof holds in stock Lean, on its three axioms. Its model gives the answer that this code
+    /// gives to each question here, about levels made at random, with names that the store met in another order than Lean's; and the store
+    /// has each level once.
+    #[test]
+    fn the_levels_are_the_proved_ones() {
+        let store = Store::new();
+        let frozen = store.freeze();
+        let mut s = frozen.local();
+        // `[anonymous].7`, `u`, `u.2`, `u.10`, `u.a`, `u_1`, `v`: in the order that Lean's `name::cmp_core` has, by hand. (A number is less
+        // than a string, and a name less than one that goes on where it ends.)
+        let v = s.mk_name_from_dotted("v");
+        let u = s.mk_name_from_dotted("u");
+        let [u10, u2] = [10, 2].map(|i| s.mk_name_num(u, i));
+        let [ua, u1] = ["u.a", "u_1"].map(|n| s.mk_name_from_dotted(n));
+        let names = [s.mk_name_num(NameId::ANONYMOUS, 7), u, u2, u10, ua, u1, v];
+        let place = |n: NameId| names.iter().position(|&m| m == n).expect("one of these");
+        let place = |n: NameId| u32::try_from(place(n)).expect("few");
+        let mut trace = String::new();
+        // how often each question that has two answers has which
+        let mut answers = [[0; 2]; 6];
+        for case in 0..600 {
+            let r = &mut Random::of_case(106, case);
+            let mut made = vec![LevelId::ZERO];
+            for _ in 0..1 + r.below(4) {
+                made.push(s.mk_param(*r.pick(&names)));
+            }
+            if r.chance(1, 3) {
+                made.extend([0; 2].map(|_| s.mk_level_mvar(*r.pick(&names))));
+            }
+            for _ in 0..24 {
+                // (of the last ones more often than of those before)
+                let recent = made.len() - made.len().min(12);
+                let from = |r: &mut Random| if r.chance(1, 3) { 0 } else { recent };
+                let (a, b) = (from(r), from(r));
+                let (a, b) = (*r.pick(&made[a..]), *r.pick(&made[b..]));
+                made.push(match r.below(8) {
+                    0..=1 => s.mk_succ(a),
+                    2..=4 => s.mk_max(a, b),
+                    5..=6 => s.mk_imax(a, b),
+                    _ => s.mk_succ_n(a, 1 + r.below(3)),
+                });
+            }
+            for i in 0..40 {
+                let (a, b) = (*r.pick(&made), *r.pick(&made));
+                let ps: Vec<NameId> = names.into_iter().filter(|_| r.chance(1, 2)).collect();
+                // (a parameter's value is often the parameter itself, and now and then there are too few of them)
+                let value = |&p: &NameId| match r.chance(1, 3) {
+                    true => s.mk_param(p),
+                    false => *r.pick(&made),
+                };
+                let mut ls: Vec<LevelId> = ps.iter().map(value).collect();
+                ls.truncate(ps.len() - usize::from(i % 8 == 0 && !ps.is_empty()));
+                let (one, two) = (list([a.0]), list([a.0, b.0]));
+                let of_names = one.clone() + &list(ps.iter().map(|&p| place(p)));
+                let by = of_names.clone() + " by" + &list(ls.iter().map(|l| l.0));
+
+                let says = [
+                    ("level_equiv", &two, s.level_equiv(a, b)),
+                    ("level_geq", &two, s.level_geq(a, b)),
+                    ("is_norm_lt", &two, s.is_norm_lt(a, b)),
+                    ("is_not_zero", &one, s.is_not_zero(a)),
+                    ("normalizes_to_zero", &one, s.normalizes_to_zero(a)),
+                    ("names_one_of", &of_names, s.names_one_of(a, &ps)),
+                ];
+                for (i, (what, of, says)) in says.into_iter().enumerate() {
+                    answers[i][usize::from(says)] += 1;
+                    trace += &format!("{what} {}{of}\n", u8::from(says));
+                }
+                let makes = [
+                    ("normalize", &one, s.normalize(a)),
+                    ("mk_max_simp", &two, s.mk_max_simp(a, b)),
+                    ("mk_imax_simp", &two, s.mk_imax_simp(a, b)),
+                    ("mk_level_max_prime", &two, s.mk_level_max_prime(a, b)),
+                    ("mk_level_imax_prime", &two, s.mk_level_imax_prime(a, b)),
+                    (
+                        "instantiate_level",
+                        &by,
+                        s.instantiate_level(a, &ps, &ls, false),
+                    ),
+                    (
+                        "instantiate_level'",
+                        &by,
+                        s.instantiate_level(a, &ps, &ls, true),
+                    ),
+                ];
+                for (what, of, makes) in makes {
+                    trace += &format!("{what} {}{of}\n", makes.0);
+                }
+                let undef = s
+                    .undef_param(a, &ps)
+                    .map_or("none".into(), |p| place(p).to_string());
+                trace += &format!("undef_param {undef}{of_names}\n");
+            }
+        }
+        // each level of the store, its parts first
+        let mut levels = String::new();
+        let local = |i: usize| LevelId(LOCAL_BIT | u32::try_from(i).expect("an id"));
+        for l in std::iter::once(LevelId::ZERO).chain((0..s.num_local_levels()).map(local)) {
+            let node = match s.level_view(l) {
+                LevelView::Zero => "zero".into(),
+                LevelView::Succ(a) => format!("succ {}", a.0),
+                LevelView::Max(a, b) => format!("max {} {}", a.0, b.0),
+                LevelView::IMax(a, b) => format!("imax {} {}", a.0, b.0),
+                LevelView::Param(n) => format!("param {}", place(n)),
+                LevelView::MVar(n) => format!("mvar {}", place(n)),
+            };
+            let has_param = u8::from(s.level(l).has_param());
+            levels += &format!("level {} {has_param} {node}\n", l.0);
+        }
+        let (theorems, said) = slean_test_env::tied("kernel-levels", &(levels + &trace));
+        // (some rest on two of the three)
+        let of_lean = |l: &str| ["propext", "Classical.choice", "Quot.sound"].contains(&l);
+        let right = |l: &String| {
+            let (_, axioms) = l
+                .rsplit_once("' depends on axioms: [")
+                .expect("a theorem's");
+            axioms.trim_end_matches(']').split(", ").all(of_lean)
+        };
+        assert!(
+            theorems.len() == 9 && theorems.iter().all(right),
+            "{theorems:?}"
+        );
+        println!("{said}{answers:?}");
+        assert!(said.ends_with("; 0 differ\n"), "{said}");
+        assert!(answers.iter().flatten().all(|&n| n > 500), "{answers:?}");
     }
 
     /// spec 027 FR20: Meta instantiates universe parameters with `mkLevelMax'`, the kernel with

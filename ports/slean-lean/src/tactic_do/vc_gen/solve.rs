@@ -1332,17 +1332,19 @@ pub fn apply_spec(
         let provided_frame_q = match_frame_q(v, &fp, info)?;
         let mk_op_app_m = <lean_obj::closure::Closure as Value>::from_obj(fp.mk_op_app_m().clone());
         let info2 = info.clone();
-        let mk_op_app = lean_obj::closure::Closure::from_monadic_fn_local::<
-            lean_types::monad::SymFamily,
-        >(0, move |s, _| {
-            let e = mk_op_app_m.clone().into_call(
-                super::handles::meta_s(s),
-                vec![Value::into_obj(info2.clone())],
-            )?;
-            share_common(s, <Expr as Value>::from_obj(e))
-                .map(Value::into_obj)
-                .map_err(Value::into_obj)
-        });
+        let mk_op_app = lean_obj::closure::Closure::monadic_over::<lean_types::monad::SymFamily, _>(
+            (mk_op_app_m, info2),
+            0,
+            move |s, (mk_op_app_m, info2), _| {
+                let e = mk_op_app_m.clone().into_call(
+                    super::handles::meta_s(s),
+                    vec![Value::into_obj(info2.clone())],
+                )?;
+                share_common(s, <Expr as Value>::from_obj(e))
+                    .map(Value::into_obj)
+                    .map_err(Value::into_obj)
+            },
+        );
         let infer_info = FrameInferenceInfo::mk(
             info.clone(),
             goal.clone(),

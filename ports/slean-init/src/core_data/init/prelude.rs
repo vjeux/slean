@@ -520,13 +520,13 @@ fn info_pos(info: &SourceInfo, canonical_only: bool) -> Option<&PosRaw> {
 }
 
 /// `Lean.SourceInfo.getPos? info canonicalOnly`.
-#[lean_obj::lean_export("Lean.SourceInfo.getPos?", boxed)]
+#[lean_obj::lean_export("Lean.SourceInfo.getPos?", boxed, reads = place)]
 pub fn source_info_get_pos_q(info: &SourceInfo, canonical_only: bool) -> LOption<PosRaw> {
     LOption::from_option(info_pos(info, canonical_only).cloned())
 }
 
 /// `Lean.SourceInfo.getTailPos? info canonicalOnly`.
-#[lean_obj::lean_export("Lean.SourceInfo.getTailPos?", boxed)]
+#[lean_obj::lean_export("Lean.SourceInfo.getTailPos?", boxed, reads = place)]
 pub fn source_info_get_tail_pos_q(info: &SourceInfo, canonical_only: bool) -> LOption<PosRaw> {
     match info.view() {
         SourceInfoView::Original { end_pos, .. } => LOption::some(end_pos.clone()),
@@ -772,14 +772,14 @@ pub fn syntax_pos(stx: &Syntax, canonical_only: bool) -> Option<&PosRaw> {
 }
 
 /// `Lean.Syntax.getPos? stx canonicalOnly`.
-#[lean_obj::lean_export("Lean.Syntax.getPos?", boxed)]
+#[lean_obj::lean_export("Lean.Syntax.getPos?", boxed, reads = place)]
 pub fn syntax_get_pos_q(stx: &Syntax, canonical_only: bool) -> LOption<PosRaw> {
     LOption::from_option(syntax_pos(stx, canonical_only).cloned())
 }
 
 /// `Lean.Syntax.getTailPos? stx canonicalOnly`: the end of the last token, or of the last node
 /// that has one.
-#[lean_obj::lean_export("Lean.Syntax.getTailPos?", boxed)]
+#[lean_obj::lean_export("Lean.Syntax.getTailPos?", boxed, reads = place)]
 pub fn syntax_get_tail_pos_q(stx: &Syntax, canonical_only: bool) -> LOption<PosRaw> {
     let info = match stx.view() {
         SyntaxView::Atom { info, .. }
@@ -1187,7 +1187,7 @@ pub fn inst_min_nat_lam(a: &lean_obj::Obj, b: &lean_obj::Obj) -> lean_obj::Obj {
 }
 
 /// `Lean.SourceInfo.getTrailing? info`: an original's trailing whitespace.
-#[lean_obj::lean_export("Lean.SourceInfo.getTrailing?", boxed)]
+#[lean_obj::lean_export("Lean.SourceInfo.getTrailing?", boxed, reads = place)]
 pub fn source_info_get_trailing_q(info: &SourceInfo) -> LOption<SubstringRaw> {
     match info.view() {
         SourceInfoView::Original { trailing, .. } => LOption::some(trailing.clone()),
@@ -1221,7 +1221,7 @@ pub fn syntax_get_head_info_q_loop(args: &LArray<Syntax>, i: Nat) -> LOption<Sou
 
 /// `getTailPos?.loop canonicalOnly args i` (private): the first tail position of `args`, read
 /// from the end, skipping its last `i`.
-#[lean_obj::lean_export("_private.Init.Prelude.0.Lean.Syntax.getTailPos?.loop", boxed)]
+#[lean_obj::lean_export("_private.Init.Prelude.0.Lean.Syntax.getTailPos?.loop", boxed, reads = place)]
 pub fn syntax_get_tail_pos_q_loop(
     canonical_only: bool,
     args: &LArray<Syntax>,

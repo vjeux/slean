@@ -1,0 +1,11 @@
+name = "kernellevels"
+defaultTargets = ["KernelLevels", "tie"]
+
+# The kernel's universe levels (spec 014 FR106): its steps, and the proof that they're right.
+[[lean_lib]]
+name = "KernelLevels"
+
+# Whether what the kernel did is what the proof is about.
+[[lean_exe]]
+name = "tie"
+root = "Tie"

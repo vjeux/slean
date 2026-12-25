@@ -6103,6 +6103,7 @@ pub fn nested_exception_to_message_data(m: &mut TermM<'_>, ex: &Exception) -> Me
     let msg = crate::env::exception::to_message_data(ex.clone());
     match ex_pos.get() {
         Some(p) if *p.byte_idx() != pos => {
+            crate::env::raw_fields::wrote_its_line();
             let fm = core_ctx.to_cold().file_map().clone();
             let position = crate::data::data::position::to_position(fm, p);
             let text = |s: &str| {

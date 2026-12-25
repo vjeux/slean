@@ -841,10 +841,10 @@ pub mod verso {
     /// `splitStr text stx`.
     #[lean_obj::lean_export(
         "_private.Lean.Server.FileWorker.SemanticHighlighting.0.Lean.Server.FileWorker.splitStr",
-        boxed
+        boxed,
+        reads = file
     )]
     pub fn split_str_entry(text: FileMap, stx: &Syntax) -> LArray<Syntax> {
-        crate::env::raw_fields::read_the_file();
         LArray::from_vec(split_str(&text, stx))
     }
 }

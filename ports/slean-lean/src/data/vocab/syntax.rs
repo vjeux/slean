@@ -550,7 +550,7 @@ fn mk_range(start: &PosRaw, stop: &PosRaw) -> Range {
     Range::mk(start.clone(), stop.clone())
 }
 /// `SourceInfo.getRange? canonicalOnly info`.
-#[lean_obj::lean_export("Lean.SourceInfo.getRange?", boxed)]
+#[lean_obj::lean_export("Lean.SourceInfo.getRange?", boxed, reads = place)]
 pub fn source_info_get_range_q(canonical_only: bool, info: &SourceInfo) -> LOption<Range> {
     LOption::from_option(
         info_pos(info, canonical_only)
@@ -559,7 +559,7 @@ pub fn source_info_get_range_q(canonical_only: bool, info: &SourceInfo) -> LOpti
     )
 }
 /// `SourceInfo.getRangeWithTrailing? canonicalOnly info`.
-#[lean_obj::lean_export("Lean.SourceInfo.getRangeWithTrailing?", boxed)]
+#[lean_obj::lean_export("Lean.SourceInfo.getRangeWithTrailing?", boxed, reads = place)]
 pub fn source_info_get_range_with_trailing_q(
     canonical_only: bool,
     info: &SourceInfo,
@@ -645,7 +645,7 @@ fn preresolved_eq(a: &List<Preresolved>, b: &List<Preresolved>) -> bool {
             })
 }
 /// `Syntax.structRangeEq a b`: the same trees and position ranges, whitespace aside.
-#[lean_obj::lean_export("Lean.Syntax.structRangeEq", boxed)]
+#[lean_obj::lean_export("Lean.Syntax.structRangeEq", reads = place, boxed)]
 pub fn struct_range_eq(a: Syntax, b: Syntax) -> bool {
     struct_range_eq_u(&a, &b)
 }
@@ -695,7 +695,7 @@ fn struct_range_eq_u(a: &Syntax, b: &Syntax) -> bool {
     }
 }
 /// `Syntax.eqWithInfo a b`: the same trees and source infos.
-#[lean_obj::lean_export("Lean.Syntax.eqWithInfo", boxed)]
+#[lean_obj::lean_export("Lean.Syntax.eqWithInfo", reads = place, boxed)]
 pub fn eq_with_info(a: Syntax, b: Syntax) -> bool {
     eq_with_info_u(&a, &b)
 }
@@ -880,7 +880,7 @@ fn empty_sub() -> SubstringRaw {
     )
 }
 /// `Syntax.getRange? stx canonicalOnly`.
-#[lean_obj::lean_export("Lean.Syntax.getRange?", boxed)]
+#[lean_obj::lean_export("Lean.Syntax.getRange?", boxed, reads = place)]
 pub fn get_range_q(stx: &Syntax, canonical_only: bool) -> LOption<Range> {
     match (
         slean_init::core_data::init::prelude::syntax_get_pos_q(stx, canonical_only).get(),
@@ -891,7 +891,7 @@ pub fn get_range_q(stx: &Syntax, canonical_only: bool) -> LOption<Range> {
     }
 }
 /// `Syntax.getRangeWithTrailing? stx canonicalOnly`.
-#[lean_obj::lean_export("Lean.Syntax.getRangeWithTrailing?", boxed)]
+#[lean_obj::lean_export("Lean.Syntax.getRangeWithTrailing?", boxed, reads = place)]
 pub fn get_range_with_trailing_q(stx: &Syntax, canonical_only: bool) -> LOption<Range> {
     match (
         slean_init::core_data::init::prelude::syntax_get_pos_q(stx, canonical_only).get(),
@@ -1057,7 +1057,7 @@ pub fn find_stack_q(root: Syntax, visit: Obj, accept: Obj) -> LOption<Stack> {
 }
 /// `chooseNiceTrailStop trail` (private): the position of the trailing text's first newline, else
 /// its end (`(trail.posOf '\n').offsetBy trail.startPos`).
-#[lean_obj::lean_export("_private.Lean.Syntax.0.Lean.Syntax.chooseNiceTrailStop")]
+#[lean_obj::lean_export("_private.Lean.Syntax.0.Lean.Syntax.chooseNiceTrailStop", reads = place)]
 pub fn choose_nice_trail_stop(trailing: SubstringRaw) -> PosRaw {
     let (start, stop) = (
         byte_idx(trailing.start_pos()),
@@ -1135,7 +1135,7 @@ fn update_leading_go(stx: &Syntax, prev: &mut PosRaw) -> Syntax {
     }
 }
 /// `Syntax.updateLeading stx`.
-#[lean_obj::lean_export("Lean.Syntax.updateLeading")]
+#[lean_obj::lean_export("Lean.Syntax.updateLeading", reads = place)]
 pub fn update_leading(stx: Syntax) -> Syntax {
     let mut prev = pos(Nat::small(0));
     update_leading_go(&stx, &mut prev)
@@ -1185,7 +1185,7 @@ fn trace_reuse_stopped(a: &Syntax, b: &Syntax) {
     let _: Obj = lean_types::externs::init::util::dbg_trace(msg, k.into_obj());
 }
 /// `Syntax.eqWithInfoAndTraceReuse opts stx₁ stx₂`.
-#[lean_obj::lean_export("Lean.Syntax.eqWithInfoAndTraceReuse", boxed)]
+#[lean_obj::lean_export("Lean.Syntax.eqWithInfoAndTraceReuse", reads = place, boxed)]
 pub fn eq_with_info_and_trace_reuse(
     opts: &lean_types::lean::data::options::Options,
     a: Syntax,
@@ -1201,7 +1201,7 @@ pub fn eq_with_info_and_trace_reuse(
     false
 }
 /// `Syntax.structRangeEqWithTraceReuse opts stx₁ stx₂`.
-#[lean_obj::lean_export("Lean.Syntax.structRangeEqWithTraceReuse", boxed)]
+#[lean_obj::lean_export("Lean.Syntax.structRangeEqWithTraceReuse", reads = place, boxed)]
 pub fn struct_range_eq_with_trace_reuse(
     opts: &lean_types::lean::data::options::Options,
     a: Syntax,

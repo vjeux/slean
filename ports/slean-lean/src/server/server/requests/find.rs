@@ -68,16 +68,7 @@ fn raw_end_pos(text: &FileMap) -> Nat {
 
 /// `FileMap.rangeContainsHoverPos text r hoverPos includeStop`: whether `r` contains `hoverPos`,
 /// its end included when `r` ends at the end of the file.
-#[lean_obj::lean_export("Lean.FileMap.rangeContainsHoverPos", boxed)]
-pub fn file_map_range_contains_hover_pos_entry(
-    text: &FileMap,
-    r: &Range,
-    hover_pos: &PosRaw,
-    include_stop: bool,
-) -> bool {
-    crate::env::raw_fields::read_the_file();
-    file_map_range_contains_hover_pos(text, r, hover_pos, include_stop)
-}
+#[lean_obj::lean_export("Lean.FileMap.rangeContainsHoverPos", boxed, reads = file)]
 pub fn file_map_range_contains_hover_pos(
     text: &FileMap,
     r: &Range,
@@ -90,23 +81,7 @@ pub fn file_map_range_contains_hover_pos(
 
 /// `FileMap.rangeOverlapsRequestedRange text documentRange requestedRange
 /// includeDocumentRangeStop includeRequestedRangeStop`.
-#[lean_obj::lean_export("Lean.FileMap.rangeOverlapsRequestedRange", boxed)]
-pub fn file_map_range_overlaps_requested_range_entry(
-    text: &FileMap,
-    document_range: &Range,
-    requested_range: &Range,
-    include_document_range_stop: bool,
-    include_requested_range_stop: bool,
-) -> bool {
-    crate::env::raw_fields::read_the_file();
-    file_map_range_overlaps_requested_range(
-        text,
-        document_range,
-        requested_range,
-        include_document_range_stop,
-        include_requested_range_stop,
-    )
-}
+#[lean_obj::lean_export("Lean.FileMap.rangeOverlapsRequestedRange", boxed, reads = file)]
 pub fn file_map_range_overlaps_requested_range(
     text: &FileMap,
     document_range: &Range,
@@ -125,23 +100,7 @@ pub fn file_map_range_overlaps_requested_range(
 
 /// `FileMap.rangeIncludesRequestedRange text documentRange requestedRange
 /// includeDocumentRangeStop includeRequestedRangeStop`.
-#[lean_obj::lean_export("Lean.FileMap.rangeIncludesRequestedRange", boxed)]
-pub fn file_map_range_includes_requested_range_entry(
-    text: &FileMap,
-    document_range: &Range,
-    requested_range: &Range,
-    include_document_range_stop: bool,
-    include_requested_range_stop: bool,
-) -> bool {
-    crate::env::raw_fields::read_the_file();
-    file_map_range_includes_requested_range(
-        text,
-        document_range,
-        requested_range,
-        include_document_range_stop,
-        include_requested_range_stop,
-    )
-}
+#[lean_obj::lean_export("Lean.FileMap.rangeIncludesRequestedRange", boxed, reads = file)]
 pub fn file_map_range_includes_requested_range(
     text: &FileMap,
     document_range: &Range,
@@ -277,16 +236,7 @@ fn snap_range(snap: &SnapshotTask<SnapshotTree>, no_stx: bool) -> Result<Range, 
 /// `SnapshotTree.findInfoTreeAtPos text tree hoverPos includeStop`: the info tree of the first
 /// snapshot task (in pre-order) whose syntax contains `hoverPos` and that has one, waiting on the
 /// tasks on the way; subtrees that do not contain the position are skipped unforced.
-#[lean_obj::lean_export("Lean.Language.SnapshotTree.findInfoTreeAtPos", boxed)]
-pub fn snapshot_tree_find_info_tree_at_pos_entry(
-    text: FileMap,
-    tree: SnapshotTree,
-    hover_pos: PosRaw,
-    include_stop: bool,
-) -> ServerTask<LOption<InfoTree>> {
-    crate::env::raw_fields::read_the_file();
-    snapshot_tree_find_info_tree_at_pos(text, tree, hover_pos, include_stop)
-}
+#[lean_obj::lean_export("Lean.Language.SnapshotTree.findInfoTreeAtPos", boxed, reads = file)]
 pub fn snapshot_tree_find_info_tree_at_pos(
     text: FileMap,
     tree: SnapshotTree,
@@ -348,7 +298,7 @@ fn find_info_tree_in(
 /// `SnapshotTree.foldInfosInRange tree requestedRange init f`: `f` folded over the infos with a
 /// range overlapping `requestedRange` in the info trees of the snapshot tasks whose syntax
 /// overlaps it.
-#[lean_obj::lean_export("Lean.Language.SnapshotTree.foldInfosInRange", erased = [0], red_arg(x1, x2, x3, x4))]
+#[lean_obj::lean_export("Lean.Language.SnapshotTree.foldInfosInRange", erased = [0], red_arg(x1, x2, x3, x4), reads = place)]
 pub fn snapshot_tree_fold_infos_in_range(
     tree: SnapshotTree,
     requested_range: Range,
@@ -419,7 +369,7 @@ pub fn snapshot_tree_fold_infos_in_range(
 
 /// `SnapshotTree.collectMessagesInRange tree requestedRange`: the messages of the snapshot
 /// tasks whose syntax overlaps `requestedRange` (and of those without syntax or range).
-#[lean_obj::lean_export("Lean.Language.SnapshotTree.collectMessagesInRange")]
+#[lean_obj::lean_export("Lean.Language.SnapshotTree.collectMessagesInRange", reads = place)]
 pub fn snapshot_tree_collect_messages_in_range(
     tree: SnapshotTree,
     requested_range: Range,
@@ -467,7 +417,8 @@ fn doc_text(doc: &EditableDocument) -> FileMap {
 /// `findCmdParsedSnap.containsHoverPos cmdParsed` (over `doc.meta.text`).
 #[lean_obj::lean_export(
     "_private.Lean.Server.Requests.0.Lean.Server.RequestM.findCmdParsedSnap.containsHoverPos",
-    boxed
+    boxed,
+    reads = file
 )]
 pub fn find_cmd_parsed_snap_contains_hover_pos_export(
     doc: &EditableDocument,
@@ -492,7 +443,8 @@ fn find_cmd_parsed_snap_contains_hover_pos(
 /// `findCmdParsedSnap.isAfterHoverPos cmdParsed`.
 #[lean_obj::lean_export(
     "_private.Lean.Server.Requests.0.Lean.Server.RequestM.findCmdParsedSnap.isAfterHoverPos",
-    boxed
+    boxed,
+    reads = place
 )]
 pub fn find_cmd_parsed_snap_is_after_hover_pos(
     hover_pos: &PosRaw,
@@ -507,7 +459,8 @@ pub fn find_cmd_parsed_snap_is_after_hover_pos(
 /// `findCmdParsedSnap.go cmdParsed`: this command's snapshot when it contains the position,
 /// nothing once past it, else the next command's (waiting on its task).
 #[lean_obj::lean_export(
-    "_private.Lean.Server.Requests.0.Lean.Server.RequestM.findCmdParsedSnap.go"
+    "_private.Lean.Server.Requests.0.Lean.Server.RequestM.findCmdParsedSnap.go",
+    reads = file
 )]
 pub fn find_cmd_parsed_snap_go(
     doc: EditableDocument,
@@ -548,7 +501,7 @@ fn go_closure(text: &FileMap, hover_pos: &PosRaw) -> Closure {
 
 /// `RequestM.findCmdParsedSnap doc hoverPos`: the first command snapshot containing `hoverPos`,
 /// asynchronously.
-#[lean_obj::lean_export("Lean.Server.RequestM.findCmdParsedSnap")]
+#[lean_obj::lean_export("Lean.Server.RequestM.findCmdParsedSnap", reads = file)]
 pub fn find_cmd_parsed_snap(
     doc: EditableDocument,
     hover_pos: PosRaw,
@@ -597,7 +550,7 @@ fn cmd_parsed_snap(init_snap: &HeaderParsedSnapshot, text: &FileMap, hover_pos: 
 /// `RequestM.findCmdDataAtPos doc hoverPos includeStop`: the syntax and info tree of the first
 /// command snapshot task containing `hoverPos` (the info tree possibly of a nested snapshot,
 /// else the command's own), asynchronously.
-#[lean_obj::lean_export("Lean.Server.RequestM.findCmdDataAtPos", boxed)]
+#[lean_obj::lean_export("Lean.Server.RequestM.findCmdDataAtPos", boxed, reads = file)]
 pub fn find_cmd_data_at_pos(
     doc: EditableDocument,
     hover_pos: PosRaw,
@@ -719,7 +672,7 @@ fn find_cmd_data_at_pos_info_tree(
 
 /// `RequestM.findInfoTreeAtPos doc hoverPos includeStop`: the info tree of
 /// [`find_cmd_data_at_pos`], asynchronously.
-#[lean_obj::lean_export("Lean.Server.RequestM.findInfoTreeAtPos", boxed)]
+#[lean_obj::lean_export("Lean.Server.RequestM.findInfoTreeAtPos", boxed, reads = file)]
 pub fn find_info_tree_at_pos(
     doc: EditableDocument,
     hover_pos: PosRaw,

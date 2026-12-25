@@ -195,6 +195,7 @@ pub fn mk_labeled_sorry(
     let stop = slean_init::core_data::init::prelude::syntax_get_tail_pos_q(&r, false);
     let view = match (start.get(), stop.get()) {
         (Some(s), Some(e)) => {
+            crate::env::raw_fields::labeled_a_sorry();
             let fm = m.inner().ctx().to_cold().file_map().clone();
             let range = DeclarationRange::mk(
                 crate::data::data::position::to_position(fm.clone(), s),

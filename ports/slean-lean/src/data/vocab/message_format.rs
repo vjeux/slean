@@ -691,7 +691,7 @@ pub fn mk_error_string_with_pos(
 }
 /// `SerialMessage.toString msg includeEndPos`: the caption, the position and the severity as a
 /// label, ending in a newline.
-#[lean_obj::lean_export("Lean.SerialMessage.toString", boxed)]
+#[lean_obj::lean_export("Lean.SerialMessage.toString", reads = line, boxed)]
 pub fn serial_message_to_string(msg: SerialMessage, include_end_pos: bool) -> LString {
     let msg = &msg;
     let b = msg.to_base_message();
@@ -753,7 +753,7 @@ pub fn message_serialize(msg: BaseMessage<MessageData>) -> SerialMessage {
     )
 }
 /// `Message.toString msg includeEndPos`.
-#[lean_obj::lean_export("Lean.Message.toString", world, boxed)]
+#[lean_obj::lean_export("Lean.Message.toString", reads = line, world, boxed)]
 pub fn message_to_string_full(msg: BaseMessage<MessageData>, include_end_pos: bool) -> LString {
     serial_message_to_string(message_serialize(msg), include_end_pos)
 }

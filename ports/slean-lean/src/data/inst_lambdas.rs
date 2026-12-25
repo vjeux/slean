@@ -115,14 +115,14 @@ fn name_of_parts(parts: &[&str]) -> lean_types::init::prelude::Name {
 }
 
 /// `instance : ToExpr DeclarationRange`'s `toExpr` (its `_lam_0`).
-#[lean_obj::lean_export("Lean.instToExprDeclarationRange._lam_0")]
+#[lean_obj::lean_export("Lean.instToExprDeclarationRange._lam_0", reads = line)]
 pub fn inst_to_expr_declaration_range_lam_0(r: Obj) -> Obj {
     decl_range_to_expr(&r).into_obj()
 }
 
 /// `instance : ToExpr DeclarationRanges`'s `toExpr` (its `_lam_0`, src/Lean/Data/DeclarationRange.lean:43):
 /// `DeclarationRanges.mk (toExpr range) (toExpr selectionRange)`.
-#[lean_obj::lean_export("Lean.instToExprDeclarationRanges._lam_0")]
+#[lean_obj::lean_export("Lean.instToExprDeclarationRanges._lam_0", reads = line)]
 pub fn inst_to_expr_declaration_ranges_lam_0(r: Obj) -> Obj {
     use crate::data::vocab::expr::mk_app_n;
     use lean_obj::LArray;

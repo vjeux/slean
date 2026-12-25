@@ -248,25 +248,25 @@ pub fn lctx(i: &Info) -> LocalContext {
 }
 
 /// `Info.pos? i := i.stx.getPos? (canonicalOnly := true)`.
-#[lean_obj::lean_export("Lean.Elab.Info.pos?", boxed)]
+#[lean_obj::lean_export("Lean.Elab.Info.pos?", boxed, reads = place)]
 pub fn pos_q(i: &Info) -> LOption<PosRaw> {
     slean_init::core_data::init::prelude::syntax_get_pos_q(&info_stx(i), true)
 }
 
 /// `Info.tailPos? i := i.stx.getTailPos? (canonicalOnly := true)`.
-#[lean_obj::lean_export("Lean.Elab.Info.tailPos?", boxed)]
+#[lean_obj::lean_export("Lean.Elab.Info.tailPos?", boxed, reads = place)]
 pub fn tail_pos_q(i: &Info) -> LOption<PosRaw> {
     slean_init::core_data::init::prelude::syntax_get_tail_pos_q(&info_stx(i), true)
 }
 
 /// `Info.range? i := i.stx.getRange? (canonicalOnly := true)`.
-#[lean_obj::lean_export("Lean.Elab.Info.range?", boxed)]
+#[lean_obj::lean_export("Lean.Elab.Info.range?", boxed, reads = place)]
 pub fn range_q(i: &Info) -> LOption<Range> {
     crate::data::vocab::syntax::get_range_q(&info_stx(i), true)
 }
 
 /// `Info.contains i pos includeStop`.
-#[lean_obj::lean_export("Lean.Elab.Info.contains", boxed)]
+#[lean_obj::lean_export("Lean.Elab.Info.contains", boxed, reads = place)]
 pub fn contains(i: &Info, pos: &PosRaw, include_stop: bool) -> bool {
     range_q(i)
         .get()
@@ -283,7 +283,7 @@ fn unoffset_by(p: &PosRaw, q: &PosRaw) -> PosRaw {
 }
 
 /// `Info.size? i`: the byte length of the node's range.
-#[lean_obj::lean_export("Lean.Elab.Info.size?", boxed)]
+#[lean_obj::lean_export("Lean.Elab.Info.size?", reads = place, boxed)]
 pub fn size_q(i: &Info) -> LOption<PosRaw> {
     let Some(pos) = pos_q(i).get().cloned() else {
         return LOption::none();
@@ -295,7 +295,7 @@ pub fn size_q(i: &Info) -> LOption<PosRaw> {
 }
 
 /// `Info.isSmaller i₁ i₂`: infos without a position are infinitely big.
-#[lean_obj::lean_export("Lean.Elab.Info.isSmaller", boxed)]
+#[lean_obj::lean_export("Lean.Elab.Info.isSmaller", reads = place, boxed)]
 pub fn is_smaller(i1: &Info, i2: &Info) -> bool {
     match (size_q(i1).get(), size_q(i2).get()) {
         (Some(s1), Some(s2)) => byte_idx(s1) < byte_idx(s2),
@@ -305,7 +305,7 @@ pub fn is_smaller(i1: &Info, i2: &Info) -> bool {
 }
 
 /// `Info.occursInside? i hoverPos`: the offset of `hoverPos` in the node's range.
-#[lean_obj::lean_export("Lean.Elab.Info.occursInside?", boxed)]
+#[lean_obj::lean_export("Lean.Elab.Info.occursInside?", boxed, reads = place)]
 pub fn occurs_inside_q(i: &Info, hover_pos: &PosRaw) -> LOption<PosRaw> {
     let Some(head_pos) = pos_q(i).get().cloned() else {
         return LOption::none();
@@ -321,7 +321,7 @@ pub fn occurs_inside_q(i: &Info, hover_pos: &PosRaw) -> LOption<PosRaw> {
 }
 
 /// `Info.occursInOrOnBoundary i hoverPos`.
-#[lean_obj::lean_export("Lean.Elab.Info.occursInOrOnBoundary", boxed)]
+#[lean_obj::lean_export("Lean.Elab.Info.occursInOrOnBoundary", boxed, reads = place)]
 pub fn occurs_in_or_on_boundary(i: &Info, hover_pos: &PosRaw) -> bool {
     let Some(head_pos) = pos_q(i).get().cloned() else {
         return false;
@@ -492,7 +492,7 @@ fn hover_node(
 
 /// `InfoTree.termGoalAt? t hoverPos`: the hoverable info at `hoverPos` (stop included), where in
 /// `f a b` the identifier `f` gives the goal of the whole application.
-#[lean_obj::lean_export("Lean.Elab.InfoTree.termGoalAt?")]
+#[lean_obj::lean_export("Lean.Elab.InfoTree.termGoalAt?", reads = place)]
 pub fn term_goal_at_q(t: InfoTree, hover_pos: PosRaw) -> LOption<InfoWithCtx> {
     let filter = |info: &Info, results: Vec<Hover>| {
         let stx = info_stx(info);
@@ -579,11 +579,7 @@ pub fn has_nested_tactic(
 /// `InfoTree.goalsAt? text t hoverPos`: the tactic infos whose range (with trailing whitespace)
 /// contains `hoverPos`, innermost first unless the position is after a tactic that the nested
 /// results are indented relative to, keeping those of the highest priority.
-#[lean_obj::lean_export("Lean.Elab.InfoTree.goalsAt?")]
-pub fn goals_at_q_entry(text: FileMap, t: InfoTree, hover_pos: PosRaw) -> List<GoalsAtResult> {
-    crate::env::raw_fields::read_the_file();
-    goals_at_q(text, t, hover_pos)
-}
+#[lean_obj::lean_export("Lean.Elab.InfoTree.goalsAt?", reads = file)]
 pub fn goals_at_q(text: FileMap, t: InfoTree, hover_pos: PosRaw) -> List<GoalsAtResult> {
     let hover_col = crate::data::data::position::to_position(text.clone(), &hover_pos)
         .column()
@@ -1458,7 +1454,7 @@ pub fn collect_term_info_m(
 }
 
 /// `InfoTree.hoverableInfoAtM? t hoverPos includeStop filter` at any monad.
-#[lean_obj::lean_export("Lean.Elab.InfoTree.hoverableInfoAtM?", erased = [0], boxed, red_arg(x1, x2, x3, x4, x5), red_arg_boxed)]
+#[lean_obj::lean_export("Lean.Elab.InfoTree.hoverableInfoAtM?", erased = [0], boxed, red_arg(x1, x2, x3, x4, x5), red_arg_boxed, reads = place)]
 pub fn hoverable_info_at_m_q(
     inst: lean_types::init::prelude::Monad<Obj>,
     t: InfoTree,
