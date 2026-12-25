@@ -1,0 +1,59 @@
+A package that comes prebuilt, and whose modules are edited in the workspace's clone until some of them fail: what's built of it before
+stays no module, whether a package's file has it or not; `lean`, the REPL, the editor and `leanchecker` refuse it in stock Lean's words, and
+once the edit is undone all is as it was. (No module's name begins with another one's: `leanchecker` checks all below the name that it's
+given, and which of them it names is up to the order of a directory's files.)
+
+--! file lakefile.toml
+name = "adversarial"
+defaultTargets = ["Adv"]
+
+[[lean_lib]]
+name = "Adv"
+globs = ["Adv.+"]
+
+[[require]]
+name = "Dep"
+git = "<dir>/Dep"
+--! package Dep
+--! file Dep/lakefile.toml
+name = "Dep"
+defaultTargets = ["Dep"]
+
+[[lean_lib]]
+name = "Dep"
+globs = ["Dep.+"]
+--! file Dep/Dep/Ten.lean
+def Dep.ten : Nat := 10
+#eval Dep.ten
+--! file Dep/Dep/Above.lean
+import Dep.Ten
+theorem Dep.above_eq : Dep.ten = 10 := rfl
+def Dep.above : Nat := Dep.ten + 1
+--! file Dep/Dep/Top.lean
+import Dep.Above
+#eval Dep.above
+--! file Adv/Uses.lean
+import Dep.Top
+def Adv.uses : Nat := Dep.above * 2
+#eval Adv.uses
+--! refused
+#eval Adv.uses
+#eval Dep.ten
+theorem two_versions : False := by have h := Dep.above_eq; exact absurd h (by decide)
+#print axioms two_versions
+--! step nothing changed
+--! step the package's module has another value, and one above it fails
+--! fails
+--! edit Dep/Dep/Ten.lean: : Nat := 10 ==> : Nat := 20
+--! step the same again
+--! fails
+--! step undone
+--! edit Dep/Dep/Ten.lean: : Nat := 20 ==> : Nat := 10
+--! step the package's lowest module fails
+--! fails
+--! edit Dep/Dep/Ten.lean: : Nat := 10 ==> : Nat := ten
+--! step undone once more
+--! edit Dep/Dep/Ten.lean: : Nat := ten ==> : Nat := 10
+--! step a new value that all above are right for
+--! edit Dep/Dep/Ten.lean: : Nat := 10 ==> : Nat := 20
+--! edit Dep/Dep/Above.lean: Dep.ten = 10 := rfl ==> Dep.ten = 20 := rfl

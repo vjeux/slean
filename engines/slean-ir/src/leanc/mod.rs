@@ -383,23 +383,23 @@ pub fn main() -> i32 {
             };
             // spec 035 FR43: whether `lld` links it
             let by_lld = |planned: &Planned, line: &[String]| {
-                let told = exe_link::by_lld(&cc, &planned.args, &getenv);
+                let told = exe_link::by_lld(&cc, &planned.args, &getenv)?;
                 let mut command = std::process::Command::new(&cc);
                 command.args(told).args(line).envs(env.iter().cloned());
                 let done = (!told.is_empty()).then(|| command.output().ok()).flatten();
                 let Some(done) = done.filter(|done| done.status.success()) else {
-                    return false;
+                    return Ok(false);
                 };
                 if verbose {
                     eprintln!("{cc} {} {}", told.join(" "), line.join(" "));
                 }
                 print!("{}", String::from_utf8_lossy(&done.stdout));
                 eprint!("{}", String::from_utf8_lossy(&done.stderr));
-                true
+                Ok::<_, String>(true)
             };
             let run_planned = |planned: Planned| {
                 let args = planned.command_line()?;
-                if !by_lld(&planned, &args) {
+                if !by_lld(&planned, &args)? {
                     if verbose {
                         eprintln!("{cc} {}", args.join(" "));
                     }
@@ -415,10 +415,14 @@ pub fn main() -> i32 {
             match planned(&cc, &args, &mut { run }).and_then(run_planned) {
                 Ok(()) => 0,
                 Err(Stopped::Compiling(code)) => code,
-                Err(Stopped::Why(why)) => {
-                    eprintln!("leanc: {why}");
-                    1
-                }
+                // (a compiler that isn't there answers nothing, and that's what to say)
+                Err(Stopped::Why(why)) => match std::process::Command::new(&cc).output() {
+                    Err(e) => not_run(&cc, &root, &e),
+                    Ok(_) => {
+                        eprintln!("leanc: {why}");
+                        1
+                    }
+                },
             }
         }
     };

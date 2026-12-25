@@ -454,12 +454,12 @@ impl Planned {
 /// `LEAN_CC` names the compiler, be it the host's; where `cc` is the toolchain's own; where the host's ([`crate::leanc::host_cc`])
 /// finds no `lld` or an old one, or has a script for its own linker ([`own_linker_is_a_script`]); and where the command has a source
 /// left to read, which is read once. Whoever runs it so runs it as it was where it doesn't end well: an `lld` can refuse what the
-/// compiler's own linker takes.
+/// compiler's own linker takes. An error where the compiler can't be asked.
 pub fn by_lld(
     cc: &str,
     args: &[String],
     getenv: &dyn Fn(&str) -> Option<String>,
-) -> &'static [&'static str] {
+) -> Result<&'static [&'static str], String> {
     const LLD: &[&str] = &["-fuse-ld=lld"];
     /// The oldest that slean's objects were linked by.
     const FROM: u32 = 17;
@@ -473,31 +473,39 @@ pub fn by_lld(
         || !command.sources().is_empty()
         || command.names_a_linker()
     {
-        return &[];
+        return Ok(&[]);
     }
     let mut versions = VERSIONS.lock().unwrap();
     let versions = versions.get_or_insert_with(FxMap::default);
-    let version = versions.entry(cc.to_string()).or_insert_with(|| {
-        let mut asked = std::process::Command::new(cc);
-        let says = asked.args(LLD).arg("-Wl,--version").output().ok()?;
-        let version = lld_version(&String::from_utf8_lossy(&says.stdout))?;
-        (!own_linker_is_a_script(cc, getenv)).then_some(version)
-    });
-    match version.is_some_and(|v| v >= FROM) {
+    let version = match versions.get(cc) {
+        Some(version) => *version,
+        None => {
+            let mut asked = std::process::Command::new(cc);
+            let says = slean_base::asked::answer(asked.args(LLD).arg("-Wl,--version"))?;
+            let version = match lld_version(&String::from_utf8_lossy(&says.stdout)) {
+                Some(version) if !own_linker_is_a_script(cc, getenv)? => Some(version),
+                _ => None,
+            };
+            versions.insert(cc.to_string(), version);
+            version
+        }
+    };
+    Ok(match version.is_some_and(|v| v >= FROM) {
         true => LLD,
         false => &[],
-    }
+    })
 }
 
 /// Whether the compiler `cc` runs a script where others have their linker: NixOS's tells the linker where the libraries are that a
 /// program needs as it starts, and would tell `lld` nothing.
-fn own_linker_is_a_script(cc: &str, getenv: &dyn Fn(&str) -> Option<String>) -> bool {
+fn own_linker_is_a_script(
+    cc: &str,
+    getenv: &dyn Fn(&str) -> Option<String>,
+) -> Result<bool, String> {
     use std::io::Read as _;
     let mut asked = std::process::Command::new(cc);
-    let says = asked.arg("-print-prog-name=ld").output();
-    let own = says.map_or(String::new(), |s| {
-        String::from_utf8_lossy(&s.stdout).trim().to_string()
-    });
+    let says = slean_base::asked::answer(asked.arg("-print-prog-name=ld"))?;
+    let own = String::from_utf8_lossy(&says.stdout).trim().to_string();
     // (a compiler with none of its own says the name alone)
     let own = match own.contains('/') {
         true => Some(PathBuf::from(own)),
@@ -505,7 +513,7 @@ fn own_linker_is_a_script(cc: &str, getenv: &dyn Fn(&str) -> Option<String>) -> 
     };
     let mut begins = [0; 2];
     let file = own.and_then(|own| std::fs::File::open(own).ok());
-    file.is_some_and(|mut f| f.read_exact(&mut begins).is_ok() && &begins == b"#!")
+    Ok(file.is_some_and(|mut f| f.read_exact(&mut begins).is_ok() && &begins == b"#!"))
 }
 
 /// The first number of the version that `lld` says it has: `LLD 21.1.8 (compatible with GNU linkers)`, where a distributor may have
@@ -1881,14 +1889,14 @@ mod tests {
     #[test]
     fn a_link_asks_for_lld_unless_somebody_says_otherwise() {
         let none = |_: &str| None;
-        let told = |cc: &str, args: &[&str]| by_lld(cc, &strs(args), &none);
+        let told = |cc: &str, args: &[&str]| by_lld(cc, &strs(args), &none).unwrap();
         for its_own in [&["a.o", "-fuse-ld=bfd"][..], &["a.o", "-c"], &["a.c"]] {
             assert!(told("cc", its_own).is_empty(), "{its_own:?}");
         }
         // (a toolchain's own, and one that `LEAN_CC` names, be it the host's)
         assert!(told("/a/toolchain/bin/clang", &["a.o"]).is_empty());
         let lean_cc = |v: &str| (v == "LEAN_CC").then(|| "cc".to_string());
-        assert!(by_lld("cc", &strs(&["a.o"]), &lean_cc).is_empty());
+        assert_eq!(by_lld("cc", &strs(&["a.o"]), &lean_cc), Ok(&[][..]));
         let of = lld_version;
         assert_eq!(of("LLD 21.1.8 (compatible with GNU linkers)\n"), Some(21));
         assert_eq!(
