@@ -2488,7 +2488,7 @@ fn inductive_with_loose_bvar_is_rejected() {
     let cases = [
         IndDecl {
             lparams: vec![],
-            nparams: 0,
+            nparams: Some(0),
             types: vec![IndType {
                 name: n_bad,
                 ty: bad_ty,
@@ -2498,7 +2498,7 @@ fn inductive_with_loose_bvar_is_rejected() {
         },
         IndDecl {
             lparams: vec![],
-            nparams: 0,
+            nparams: Some(0),
             types: vec![IndType {
                 name: n_bad,
                 ty: good_ty,

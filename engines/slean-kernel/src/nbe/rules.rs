@@ -9,7 +9,7 @@ use slean_term::decl::{ConstructorVal, RecursorVal};
 use super::Vk;
 use super::block::BlockTc;
 use super::value::V;
-use crate::error::R;
+use crate::error::{R, reject};
 use crate::loader::EnvLoader;
 
 impl<const OVERLAY: bool, const FLAT: bool, L: EnvLoader> Vk<'_, OVERLAY, FLAT, L> {
@@ -67,4 +67,14 @@ pub(super) fn check_block_type<const FLAT: bool, L: EnvLoader>(
     _ty: ExprId,
 ) -> R<()> {
     Ok(())
+}
+
+/// `check_uniform_ind_occs`, `elim_nested_inductive_fn` and `add_inductive_fn` (src/kernel/inductive.cpp): the number of parameters that
+/// the kernel goes by, for the `nparams` of a declaration. One that is no scalar is refused, and any other is read as an `unsigned`:
+/// a declaration with 2^32 parameters is one with none.
+pub(super) fn parameter_count(nparams: Option<usize>) -> R<usize> {
+    match nparams {
+        Some(n) => Ok(n & u32::MAX as usize),
+        None => reject("invalid inductive datatype, number of parameters is too big"),
+    }
 }
