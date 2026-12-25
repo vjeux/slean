@@ -6,7 +6,7 @@ it, a walk through the extensions' states looks for what no session may share: a
 ended, an external object. A state that reaches one is made anew for each session.
 
 Three quarters of the objects that the walk went through were made by the reader of a pack (`PackMat`): expressions, names,
-entries. (So are the maps that lead to the constants, where an import stays for the process's life.) They lie in memory that
+entries. They lie in memory that
 holds nothing else (`alloc::persistent`), and the walk passes over them by their address, without reading them. This file proves
 for any objects, cycles included, that it finds the same states as if it went through them: what the reader makes holds only
 what it made before, or a number, and it makes no cell, promise, waiting task or external object. (Entries that are built later
@@ -18,19 +18,23 @@ walks both ways and compares, and looks at every object of that memory for its k
 
 | here | in the code | as read |
 |---|---|---|
-| `its`, `next` | `ports/slean-lean/src/env/session_base.rs` `step` | `b79e3d50` |
+| `its`, `next` | `ports/slean-lean/src/env/session_base.rs` `step` | `7f462684` |
 | `Reaches`: the walk | `ports/slean-lean/src/env/session_base.rs` `mutable_in` | `2dd6ccbc` |
-| `past`: which are passed over | `ports/slean-lean/src/env/session_base.rs` `facts` | `b7c48245` |
+| `past`: which are passed over | `ports/slean-lean/src/env/session_base.rs` `facts` | `2376829c` |
 | `past`: by the address | `engines/slean-rt-core/src/alloc.rs` `was_made_persistent` | `16eabecf` |
 | `past`: that memory has only what `f` made | `engines/slean-rt-core/src/alloc.rs` `objects_from` | `8c40866a` |
 | the same: a segment says whose it is | `engines/slean-rt-core/src/alloc.rs` `new_region` | `7213e934` |
 | `Made`: the reader runs in it | `ports/slean-lean/src/env/pack_read.rs` `PackMat::with` | `c73eb957` |
 | `Made`: each kind of value | `ports/slean-lean/src/env/pack_read.rs` `Builder::value` | `b9253a88` |
 | `Made`: what a value holds | `ports/slean-lean/src/env/pack_read.rs` `Builder::obj` | `420e7805` |
-| `Made`: a module's parts | `ports/slean-lean/src/env/pack_read.rs` `PackMat::parts_of_range` | `1a03e304` |
+| `Made`: a module's parts | `ports/slean-lean/src/env/pack_read.rs` `PackMat::parts_of_range` | `4bf67208` |
 | `Made`: a constant | `ports/slean-lean/src/env/pack_read.rs` `Builder::constant` | `24ada3af` |
 | `Made`: the list of a module's parts | `ports/slean-lean/src/env/pack_read.rs` `extend_kept` | `9b45ef6e` |
-| `Made`: the maps of constants, where they stay | `engines/slean-olean-abi/src/import.rs` `build_maps` | `aab5c913` |
+| `Made`: a module's trees of names | `ports/slean-lean/src/env/module_data.rs` `setup_tries` | `1acd531f` |
+| `Made`: a module's trees of names | `ports/slean-lean/src/env/const_trie.rs` `of_arrays` | `6c5debbd` |
+| `Made`: a module's trees of names | `ports/slean-lean/src/env/const_trie.rs` `of_names` | `792ea16f` |
+| `Made`: a module's trees of names | `ports/slean-lean/src/env/const_trie.rs` `Builder::to_trie` | `8fb0ac6f` |
+| `Made`: a module's trees of names | `ports/slean-lean/src/env/const_trie.rs` `trie_mk` | `3a636cd5` |
 | `Made`: a text | `ports/slean-lean/src/env/pack_read.rs` `Builder::str` | `192e8dfd` |
 | `Made`: a large number | `ports/slean-lean/src/env/pack_read.rs` `Builder::big_nat` | `2559b6ba` |
 | `Made`: a name | `ports/slean-lean/src/env/pack_read.rs` `Builder::build_name` | `8413cd77` |
