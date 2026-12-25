@@ -331,7 +331,18 @@ pub fn to_bytes(profile: Profile, toolchain: &str, sections: &[Section]) -> (Vec
 }
 
 /// [`to_bytes`], with the profile and the toolchain as a pack's header has them.
+#[cfg(not(feature = "testing"))]
 pub(crate) fn bytes_as(profile: u8, tc: &[u8; 32], sections: &[Section]) -> (Vec<u8>, [u8; 32]) {
+    bytes_of(profile, tc, sections)
+}
+
+/// For tests and checks (the feature `testing`): a pack of sections that were changed on purpose, its content id right.
+#[cfg(feature = "testing")]
+pub fn bytes_as(profile: u8, tc: &[u8; 32], sections: &[Section]) -> (Vec<u8>, [u8; 32]) {
+    bytes_of(profile, tc, sections)
+}
+
+fn bytes_of(profile: u8, tc: &[u8; 32], sections: &[Section]) -> (Vec<u8>, [u8; 32]) {
     let hashes = section_hashes(sections.iter().map(|s| s.bytes.as_slice()));
     let id = content_id_of(
         profile,
