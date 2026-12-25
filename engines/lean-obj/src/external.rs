@@ -16,7 +16,8 @@
 //! - Compaction: a compactor (slean-olean-abi's, for `.olean` files, incremental snapshots and
 //!   import images) writes an external only as the Lean object its value's
 //!   [`ExternalValue::compact_as`] gives, in the external's place ([`compact_as_raw`]); a value
-//!   without one cannot be compacted, as any external.
+//!   without one cannot be compacted, as any external. A value that slean keeps behind the fields of an object's type
+//!   ([`ManagedValue::IS_BEHIND`]) isn't written at all.
 
 use crate::obj::Obj;
 use slean_base::sync::{Mutex, PoisonError};
@@ -200,6 +201,10 @@ pub fn compact_as(o: &Obj) -> Option<Obj> {
 ///   external is strictly immutable forever.
 /// - `Drop` MUST NOT panic (finalizers run inside Lean's free path, spec 003 FR15).
 pub trait ManagedValue: Clone + 'static {
+    /// Whether slean keeps such a value behind the fields that an object's type has (spec 016 FR18): it's no part of the object where that
+    /// is written to a file, copied or compared ([`slean_rt::object::own_fields`]).
+    const IS_BEHIND: bool = false;
+
     /// Visits every Lean [`Obj`] held inside `self` for Lean's `m_foreach` traversal.
     fn visit_objs(&self, f: &mut dyn FnMut(&Obj));
 
@@ -281,7 +286,11 @@ impl<T: ManagedValue> ManagedClass<T> {
                 let class = lean_register_external_class(
                     Some(finalize_managed::<T>),
                     Some(foreach_managed::<T>),
-                ) as usize;
+                );
+                if T::IS_BEHIND {
+                    slean_rt::object::keep_behind(class);
+                }
+                let class = class as usize;
                 classes.push(Registered {
                     type_id: id,
                     class,

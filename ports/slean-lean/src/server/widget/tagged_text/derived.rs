@@ -133,9 +133,7 @@ pub fn lean_widget_inst_from_json_tagged_text_from_json_red_arg<A1: lean_obj::Va
         match x_67 as usize { 0 => { let mut x_66 = x_66.clone(); x_66.make_mut().expect("a constructor").set(0,
         x_68.clone()); jp_14(x_66.clone()) } 1 => { let x_70: lean_obj::Obj = lean_obj::Obj::new_ctor(1, [x_68.clone()],
         0).finish(); jp_14(x_70.clone()) } _ => unreachable!("a constructor the case lists") } };
-        match x_7 as usize { 0 => { let mut x_6 = x_6.clone(); { let c = x_6.ctor().expect("a constructor"); let shape = (
-        c.num_objs(), c.scalar_size()); assert!([(0, 0), (1, 0)].contains(&shape), "a reused cell of another layout");
-        x_6.make_mut().expect("a constructor").set_tag(0, shape.0, shape.1); } x_6.make_mut().expect("a constructor").set(
+        match x_7 as usize { 0 => { let mut x_6 = x_6.clone(); x_6.make_mut().expect("a constructor").set_tag(0, 1, 0); x_6.make_mut().expect("a constructor").set(
         0, x_65.clone()); jp_13(x_6.clone()) } 1 => { let x_71: lean_obj::Obj = lean_obj::Obj::new_ctor(0, [x_65.clone()],
         0).finish(); jp_13(x_71.clone()) } _ => unreachable!("a constructor the case lists") } }; let x_72: u8 = u8::from(
         !x_58.is_exclusive()); match x_72 as usize { 0 => {  jp_12(x_58.clone(), x_72) } 1 => {  jp_12(
@@ -269,9 +267,7 @@ pub fn lean_widget_inst_to_json_tagged_text_to_json_red_arg<A1: lean_obj::Value,
         let jp_4 = |x_34: lean_obj::Obj| { let x_35: lean_obj::Obj = lean_obj::Obj::boxed(0);
         let x_36: lean_obj::Obj = lean_obj::Obj::new_ctor(1, [x_34.clone(), x_35.clone()], 0).finish();
         let x_37: lean_obj::Obj = call_l_lean_json_mkobj(&x_36); x_37 };
-        match x_25 as usize { 0 => { { let c = x_24.ctor().expect("a constructor"); let shape = (c.num_objs(),
-        c.scalar_size()); assert!([(0, 0), (2, 0)].contains(&shape), "a reused cell of another layout");
-        x_24.make_mut().expect("a constructor").set_tag(0, shape.0, shape.1); } x_24.make_mut().expect(
+        match x_25 as usize { 0 => { x_24.make_mut().expect("a constructor").set_tag(0, 2, 0); x_24.make_mut().expect(
         "a constructor").set(1, x_33.clone()); x_24.make_mut().expect("a constructor").set(0, x_26.clone()); jp_4(
         x_24.clone()) } 1 => { let x_38: lean_obj::Obj = lean_obj::Obj::new_ctor(0, [x_26.clone(), x_33.clone()],
         0).finish(); jp_4(x_38.clone()) } _ => unreachable!("a constructor the case lists") } }; let x_39: u8 = u8::from(

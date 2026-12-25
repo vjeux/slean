@@ -21,7 +21,8 @@ fn key<const N: usize>(tag: u8, fields: [Obj; N]) -> Obj {
 /// A key's constructor index and fields.
 fn parts(k: &Obj) -> (u8, &Obj, Option<&Obj>) {
     let c = k.ctor().expect("a BuildKey is a constructor");
-    let second = (c.num_objs() > 1).then(|| c.field(1));
+    // `module` and `package` have one field, the others two
+    let second = (c.tag() > 1).then(|| c.field(1));
     (c.tag(), c.field(0), second)
 }
 

@@ -173,7 +173,8 @@ impl ObjGraph for LiveGraph<'_> {
             Ok(match tag {
                 0..=LeanMaxCtorTag => {
                     let n = lean_ctor_num_objs(o);
-                    let fields = (0..n).map(|i| self.child(lean_ctor_get(o, i))).collect();
+                    let own = slean_rt::object::own_fields(o);
+                    let fields = (0..own).map(|i| self.child(lean_ctor_get(o, i))).collect();
                     let size = lean_object_byte_size(o);
                     let start = 8 + 8 * n as usize;
                     if size < start {
