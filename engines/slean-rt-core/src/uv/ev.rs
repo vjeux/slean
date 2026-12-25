@@ -3,8 +3,10 @@
 //! license, see `LICENSE-libuv`): handles with active/ref/closing flags, `uv_run(UV_RUN_ONCE)`,
 //! timers ordered by due time then start order, an async wakeup on an eventfd (a pipe on
 //! Darwin), IO watchers on epoll (kqueue on Darwin), the pending queue, and close callbacks.
-//! Every function here runs under the event-loop lock of `event_loop.rs`, so the state is
-//! unsynchronized.
+//! Every function of the loop runs under the event-loop lock of `event_loop.rs`, so the state is
+//! unsynchronized. Only the wait for events ([`Wait::wait`]) runs without it: other threads start and stop what the loop
+//! watches meanwhile, which epoll and kqueue take up at once, and wake it only for what it would come to too late
+//! ([`Loop::wake`]).
 
 use super::net_os::{INVALID_SOCK, RawSock, is_valid_sock};
 use core::ffi::{c_int, c_void};
@@ -85,6 +87,11 @@ pub struct IoWatcher {
     /// The events wanted ([`POLLIN`], [`POLLOUT`]).
     pub events: u32,
     registered: u32,
+    /// The number that the poller says with each event ([`Loop::asks`]), and the number since which [`POLLIN`] is wanted, and
+    /// [`POLLOUT`]. An event that says an earlier one is of a file that was closed since and had the same descriptor, or of a read
+    /// or write that was stopped since: whoever asks now waits for its own.
+    number: u32,
+    asked: [u32; 2],
     /// Queued for the pending phase (`uv__io_feed`).
     pending: bool,
     pub cb: unsafe fn(*mut IoWatcher, u32),
@@ -97,10 +104,21 @@ impl IoWatcher {
             fd: INVALID_SOCK,
             events: 0,
             registered: 0,
+            number: 0,
+            asked: [0; 2],
             pending: false,
             cb,
             data: null_mut(),
         }
+    }
+
+    /// Which of the wanted events were asked for after the poller had found one that says `number`.
+    fn asked_after(&self, number: u32) -> u32 {
+        // (the numbers begin again at 0 some time: one is after another if it's less than half a round ahead)
+        let after = |asked: u32| asked.wrapping_sub(number).wrapping_sub(1) < u32::MAX / 2;
+        let bits = [POLLIN, POLLOUT].into_iter().zip(self.asked);
+        let bits = bits.filter(|&(bit, asked)| self.events & bit != 0 && after(asked));
+        bits.fold(0, |bits, (bit, _)| bits | bit)
     }
 }
 
@@ -181,7 +199,14 @@ pub struct Loop {
     #[cfg(unix)]
     pub spare_fd: c_int,
     /// Signals blocked while polling (`UV_LOOP_BLOCK_SIGNAL`).
-    pub block_sigprof: bool,
+    block_sigprof: bool,
+    /// Until when the loop's thread waits, without the event-loop lock ([`Wait`]): a time of the loop's, 0 for not at all,
+    /// `u64::MAX` for until something happens; none while it doesn't wait.
+    waits_until: Option<u64>,
+    /// Something that it waits for changed in a way that the wait under way doesn't see.
+    changed: bool,
+    /// How many times an event was asked for that wasn't wanted before ([`IoWatcher::number`]).
+    asks: u32,
 }
 
 // SAFETY: the loop is used only under the event-loop lock (`event_loop.rs`), on whichever thread holds
@@ -230,16 +255,23 @@ fn now_ms() -> u64 {
     }
 }
 
-/// A kqueue change or event slot for `fd`.
+/// What epoll says with an event of `fd`, whose watcher has the number `number`.
+#[cfg(target_os = "linux")]
+fn event_data(fd: c_int, number: u32) -> u64 {
+    // fits: an open descriptor is no negative number
+    u64::from(number) << 32 | u64::from(fd as u32)
+}
+
+/// A kqueue change or event slot for `fd`, whose watcher has the number `number`.
 #[cfg(target_os = "macos")]
-const fn kevent_of(fd: c_int, filter: i16, flags: u16) -> libc::kevent {
+const fn kevent_of(fd: c_int, filter: i16, flags: u16, number: u32) -> libc::kevent {
     libc::kevent {
         ident: fd as usize,
         filter,
         flags,
         fflags: 0,
         data: 0,
-        udata: null_mut(),
+        udata: core::ptr::without_provenance_mut(number as usize),
     }
 }
 
@@ -294,11 +326,13 @@ impl Loop {
                 #[cfg(unix)]
                 spare_fd: -1,
                 block_sigprof: false,
+                waits_until: None,
+                changed: false,
+                asks: 0,
             };
             let w: *mut IoWatcher = &mut *l.async_watcher;
             (*w).fd = async_rd;
-            (*w).events = POLLIN;
-            l.io_update(w);
+            l.io_start(w, POLLIN);
             l
         }
     }
@@ -615,6 +649,12 @@ impl Loop {
         self.async_fd
     }
 
+    /// `uv_loop_configure(loop, UV_LOOP_BLOCK_SIGNAL, SIGPROF)`
+    pub fn block_signal(&mut self) {
+        self.block_sigprof = true;
+        self.changed = true;
+    }
+
     // -----------------------------------------------------------------------------------------
     // IO watchers
 
@@ -623,7 +663,7 @@ impl Loop {
     /// # Safety
     /// `w` is a live watcher whose fd is open; while it has events it stays at its address (the
     /// loop keeps a pointer to it).
-    pub unsafe fn io_update(&mut self, w: *mut IoWatcher) {
+    unsafe fn io_update(&mut self, w: *mut IoWatcher) {
         unsafe {
             let fd = (*w).fd;
             if (*w).events == (*w).registered {
@@ -633,7 +673,7 @@ impl Loop {
             {
                 let mut ev = libc::epoll_event {
                     events: (*w).events,
-                    u64: fd as u64,
+                    u64: event_data(fd, (*w).number),
                 };
                 let op = if (*w).registered == 0 {
                     libc::EPOLL_CTL_ADD
@@ -653,7 +693,7 @@ impl Loop {
             #[cfg(target_os = "macos")]
             {
                 let (old, new) = ((*w).registered, (*w).events);
-                let mut changes = [kevent_of(fd, 0, 0); 2];
+                let mut changes = [kevent_of(fd, 0, 0, 0); 2];
                 let mut n = 0;
                 for (bit, filter) in [(POLLIN, libc::EVFILT_READ), (POLLOUT, libc::EVFILT_WRITE)] {
                     let flags = match (old & bit != 0, new & bit != 0) {
@@ -661,7 +701,7 @@ impl Loop {
                         (true, false) => libc::EV_DELETE,
                         _ => continue,
                     };
-                    changes[n] = kevent_of(fd, filter, flags);
+                    changes[n] = kevent_of(fd, filter, flags, (*w).number);
                     n += 1;
                 }
                 let r = libc::kevent(
@@ -679,9 +719,11 @@ impl Loop {
                     (*w).registered = new;
                 }
             }
+            // (`WSAPoll` watches what it was given when it began)
             #[cfg(windows)]
             {
                 (*w).registered = (*w).events;
+                self.changed = true;
             }
             if (*w).events == 0 {
                 self.watchers.remove(&fd);
@@ -698,7 +740,17 @@ impl Loop {
     /// loop keeps a pointer to it).
     pub unsafe fn io_start(&mut self, w: *mut IoWatcher, events: u32) {
         unsafe {
-            (*w).events |= events;
+            let new = events & !(*w).events;
+            if new != 0 {
+                self.asks = self.asks.wrapping_add(1);
+                (*w).number = self.asks;
+                for (bit, asked) in [POLLIN, POLLOUT].into_iter().zip(&mut (*w).asked) {
+                    if new & bit != 0 {
+                        *asked = self.asks;
+                    }
+                }
+                (*w).events |= new;
+            }
             self.io_update(w);
         }
     }
@@ -769,76 +821,50 @@ impl Loop {
         }
     }
 
+    /// What `uv_run(loop, UV_RUN_ONCE)` does before it waits: the pending phase. `wait` is what it waits for then, without the
+    /// event-loop lock.
+    ///
     /// # Safety
-    /// The registered watchers are live (see `io_update`).
-    unsafe fn io_poll(&mut self, timeout: c_int) {
-        #[cfg(unix)]
+    /// The caller holds the event-loop lock, and the loop's handles and watchers are live (see
+    /// `timer_start`, `io_update`, `io_feed` and `make_close_pending`).
+    pub unsafe fn before_wait(&mut self, wait: &mut Wait) {
+        // SAFETY: the function's contract.
         unsafe {
-            let mut sigset: libc::sigset_t = core::mem::zeroed();
-            libc::sigemptyset(&mut sigset);
-            if self.block_sigprof {
-                libc::sigaddset(&mut sigset, libc::SIGPROF);
+            let can_sleep = self.pending.is_empty();
+            self.run_pending();
+            // (the wait is reckoned from now, not from before callbacks that took long)
+            self.update_time();
+            wait.timeout = if can_sleep { self.backend_timeout() } else { 0 };
+            wait.backend_fd = self.backend_fd;
+            wait.block_sigprof = self.block_sigprof;
+            #[cfg(windows)]
+            {
+                let watchers = self.watchers.iter();
+                wait.watched = watchers
+                    .map(|(&fd, &w)| watched(fd, (*w).events, (*w).number))
+                    .collect();
             }
-            #[cfg(target_os = "linux")]
-            let mut events: [libc::epoll_event; 1024] = core::mem::zeroed();
-            #[cfg(target_os = "linux")]
-            let n = if self.block_sigprof {
-                libc::epoll_pwait(self.backend_fd, events.as_mut_ptr(), 1024, timeout, &sigset)
-            } else {
-                libc::epoll_wait(self.backend_fd, events.as_mut_ptr(), 1024, timeout)
-            };
-            // kqueue has no signal mask of its own: libuv blocks `SIGPROF` around `kevent`
-            #[cfg(target_os = "macos")]
-            let mut events = [kevent_of(0, 0, 0); 1024];
-            #[cfg(target_os = "macos")]
-            let n = {
-                let ts = libc::timespec {
-                    tv_sec: (timeout / 1000) as libc::time_t,
-                    tv_nsec: ((timeout % 1000) * 1_000_000) as libc::c_long,
-                };
-                let mut saved: libc::sigset_t = core::mem::zeroed();
-                if self.block_sigprof {
-                    libc::pthread_sigmask(libc::SIG_BLOCK, &sigset, &mut saved);
-                }
-                let n = libc::kevent(
-                    self.backend_fd,
-                    core::ptr::null(),
-                    0,
-                    events.as_mut_ptr(),
-                    1024,
-                    if timeout < 0 { core::ptr::null() } else { &ts },
-                );
-                if self.block_sigprof {
-                    libc::pthread_sigmask(libc::SIG_SETMASK, &saved, null_mut());
-                }
-                n
-            };
-            // EINTR: a signal may have woken us before a timer is due; update the time
-            let n = if n == -1 && crate::io::errno() == libc::EINTR {
-                0
-            } else {
-                n
-            };
-            self.time = now_ms();
-            for ev in events.iter().take(n.max(0) as usize) {
-                #[cfg(target_os = "linux")]
-                let (fd, mut e) = (ev.u64 as c_int, ev.events);
-                // libuv's kqueue reading: the filter's event, errors as `POLLERR` (end of file
-                // is left to the read or write that follows)
-                #[cfg(target_os = "macos")]
-                let (fd, mut e) = (
-                    ev.ident as c_int,
-                    match ev.filter {
-                        libc::EVFILT_READ => POLLIN,
-                        libc::EVFILT_WRITE => POLLOUT,
-                        _ => 0,
-                    } | if ev.flags & libc::EV_ERROR != 0 {
-                        POLLERR
-                    } else {
-                        0
-                    },
-                );
-                // a callback may have stopped watching this fd
+        }
+        self.changed = false;
+        self.waits_until = Some(match wait.timeout {
+            0 => 0,
+            // (none is negative but "until something happens")
+            ms => u64::try_from(ms).map_or(u64::MAX, |ms| self.time.saturating_add(ms)),
+        });
+    }
+
+    /// What `uv_run(loop, UV_RUN_ONCE)` does once it has waited: the callbacks of what `wait` found, the pending phase, the
+    /// closing phase and the timers.
+    ///
+    /// # Safety
+    /// As [`Loop::before_wait`]'s, which `wait` had been given to.
+    pub unsafe fn after_wait(&mut self, wait: &Wait) {
+        self.waits_until = None;
+        self.time = now_ms();
+        // SAFETY: the function's contract; a watcher is looked up when its event's turn comes.
+        unsafe {
+            for (fd, number, mut e) in wait.events() {
+                // a callback may have stopped watching this fd, or another thread while nobody held the lock
                 let Some(&w) = self.watchers.get(&fd) else {
                     continue;
                 };
@@ -847,111 +873,46 @@ impl Loop {
                     e |= (*w).events & (POLLIN | POLLOUT);
                 }
                 e &= (*w).events | (POLLERR | POLLHUP);
+                // what was asked for since the poller found this isn't told of it, and hears of what is still so from the next wait
+                let later = (*w).asked_after(number);
+                if e & later != 0 {
+                    e &= (*w).events & !later;
+                }
                 if e != 0 {
                     ((*w).cb)(w, e);
                 }
             }
-        }
-        #[cfg(windows)]
-        // SAFETY: polls every registered socket watcher via `WSAPoll` and dispatches callbacks.
-        unsafe {
-            use windows_sys::Win32::Networking::WinSock::{
-                POLLERR as W_POLLERR, POLLHUP as W_POLLHUP, POLLNVAL as W_POLLNVAL,
-                POLLRDNORM as W_POLLRDNORM, POLLWRNORM as W_POLLWRNORM, WSAPOLLFD, WSAPoll,
-            };
-            let mut pfds: Vec<WSAPOLLFD> = self
-                .watchers
-                .iter()
-                .map(|(&fd, &w)| {
-                    let ev = (*w).events;
-                    let mut events: i16 = 0;
-                    if ev & POLLIN != 0 {
-                        events |= W_POLLRDNORM as i16;
-                    }
-                    if ev & POLLOUT != 0 {
-                        events |= W_POLLWRNORM as i16;
-                    }
-                    WSAPOLLFD {
-                        fd,
-                        events,
-                        revents: 0,
-                    }
-                })
-                .collect();
-            let n = if pfds.is_empty() {
-                if timeout > 0 {
-                    std::thread::sleep(std::time::Duration::from_millis(timeout as u64));
+            for _ in 0..8 {
+                if self.pending.is_empty() {
+                    break;
                 }
-                0
-            } else {
-                // fits: the process's open sockets
-                WSAPoll(pfds.as_mut_ptr(), pfds.len() as u32, timeout)
-            };
+                self.run_pending();
+            }
+            self.run_closing_handles();
             self.time = now_ms();
-            if n <= 0 {
-                return;
-            }
-            for pfd in &pfds {
-                if pfd.revents == 0 {
-                    continue;
-                }
-                let Some(&w) = self.watchers.get(&pfd.fd) else {
-                    continue;
-                };
-                let r = pfd.revents as u32;
-                let mut e = 0u32;
-                if r & (W_POLLRDNORM as u32) != 0 {
-                    e |= POLLIN;
-                }
-                if r & (W_POLLWRNORM as u32) != 0 {
-                    e |= POLLOUT;
-                }
-                if r & ((W_POLLERR | W_POLLNVAL) as u32) != 0 {
-                    e |= POLLERR;
-                }
-                if r & (W_POLLHUP as u32) != 0 {
-                    e |= POLLHUP;
-                }
-                if e & (POLLERR | POLLHUP) != 0 {
-                    e |= (*w).events & (POLLIN | POLLOUT);
-                }
-                e &= (*w).events | (POLLERR | POLLHUP);
-                if e != 0 {
-                    ((*w).cb)(w, e);
-                }
-            }
+            self.run_timers();
         }
     }
 
-    /// `uv_run(loop, UV_RUN_ONCE)`
-    ///
-    /// # Safety
-    /// The caller holds the event-loop lock, and the loop's handles and watchers are live (see
-    /// `timer_start`, `io_update`, `io_feed` and `make_close_pending`).
-    pub unsafe fn run_once(&mut self) -> bool {
-        unsafe {
-            let mut r = self.alive();
-            if !r {
-                self.time = now_ms();
-            }
-            if r {
-                let can_sleep = self.pending.is_empty();
-                self.run_pending();
-                let timeout = if can_sleep { self.backend_timeout() } else { 0 };
-                self.io_poll(timeout);
-                for _ in 0..8 {
-                    if self.pending.is_empty() {
-                        break;
-                    }
-                    self.run_pending();
-                }
-                self.run_closing_handles();
-                self.time = now_ms();
-                self.run_timers();
-                r = self.alive();
-            }
-            r
+    /// Whether the loop's thread has to be woken now ([`Loop::async_send_fd`]): it waits, and would come too late to what the
+    /// calling thread, which holds the event-loop lock, has just given it: a timer that's due before all others, something
+    /// pending, a handle to close, or anything that the wait under way doesn't see.
+    pub fn wake(&mut self) -> bool {
+        let Some(until) = self.waits_until else {
+            return false;
+        };
+        let now = self.changed || !self.pending.is_empty() || !self.closing.is_null();
+        let next = match self.timers.keys().next() {
+            _ if now => 0,
+            Some(&(due, _)) => due,
+            None => u64::MAX,
+        };
+        let wake = next < until;
+        if wake {
+            // (once)
+            self.waits_until = Some(0);
         }
+        wake
     }
 
     fn backend_timeout(&self) -> c_int {
@@ -964,6 +925,175 @@ impl Loop {
             0
         }
     }
+}
+
+/// How many events one wait finds at most.
+#[cfg(unix)]
+const EVENTS: usize = 1024;
+
+/// What the loop's thread waits for ([`Loop::before_wait`]), and what came ([`Loop::after_wait`]). It has all that the wait needs, so
+/// that nobody holds the event-loop lock meanwhile.
+pub struct Wait {
+    /// In milliseconds; negative: until something happens.
+    timeout: c_int,
+    #[cfg_attr(windows, allow(dead_code))]
+    backend_fd: c_int,
+    #[cfg_attr(windows, allow(dead_code))]
+    block_sigprof: bool,
+    #[cfg(target_os = "linux")]
+    came: Vec<libc::epoll_event>,
+    #[cfg(target_os = "macos")]
+    came: Vec<libc::kevent>,
+    /// `WSAPoll`'s descriptors, with their watchers' numbers.
+    #[cfg(windows)]
+    watched: Vec<(windows_sys::Win32::Networking::WinSock::WSAPOLLFD, u32)>,
+}
+
+impl Wait {
+    pub fn new() -> Wait {
+        Wait {
+            timeout: 0,
+            backend_fd: -1,
+            block_sigprof: false,
+            #[cfg(unix)]
+            came: Vec::with_capacity(EVENTS),
+            #[cfg(windows)]
+            watched: Vec::new(),
+        }
+    }
+
+    /// Waits. The calling thread doesn't hold the event-loop lock.
+    #[cfg(unix)]
+    pub fn wait(&mut self) {
+        self.came.clear();
+        // fits: 1024
+        let room = EVENTS as c_int;
+        // SAFETY: the poller is open for the process, `came` has room for `EVENTS` events, of which the system writes the `n`
+        // first, and the signal sets are written before they are read.
+        unsafe {
+            let mut sigset: libc::sigset_t = core::mem::zeroed();
+            libc::sigemptyset(&mut sigset);
+            if self.block_sigprof {
+                libc::sigaddset(&mut sigset, libc::SIGPROF);
+            }
+            let came = self.came.as_mut_ptr();
+            #[cfg(target_os = "linux")]
+            let n = if self.block_sigprof {
+                libc::epoll_pwait(self.backend_fd, came, room, self.timeout, &sigset)
+            } else {
+                libc::epoll_wait(self.backend_fd, came, room, self.timeout)
+            };
+            // kqueue has no signal mask of its own: libuv blocks `SIGPROF` around `kevent`
+            #[cfg(target_os = "macos")]
+            let n = {
+                let ts = libc::timespec {
+                    tv_sec: (self.timeout / 1000) as libc::time_t,
+                    tv_nsec: ((self.timeout % 1000) * 1_000_000) as libc::c_long,
+                };
+                let forever = self.timeout < 0;
+                let mut saved: libc::sigset_t = core::mem::zeroed();
+                if self.block_sigprof {
+                    libc::pthread_sigmask(libc::SIG_BLOCK, &sigset, &mut saved);
+                }
+                let n = libc::kevent(
+                    self.backend_fd,
+                    core::ptr::null(),
+                    0,
+                    came,
+                    room,
+                    if forever { core::ptr::null() } else { &ts },
+                );
+                if self.block_sigprof {
+                    libc::pthread_sigmask(libc::SIG_SETMASK, &saved, null_mut());
+                }
+                n
+            };
+            // (none where a signal ended the wait before a timer is due: the loop asks the clock and goes on)
+            self.came.set_len(usize::try_from(n).unwrap_or(0));
+        }
+    }
+
+    /// Waits. The calling thread doesn't hold the event-loop lock.
+    #[cfg(windows)]
+    pub fn wait(&mut self) {
+        use windows_sys::Win32::Networking::WinSock::{WSAPOLLFD, WSAPoll};
+        let mut fds: Vec<WSAPOLLFD> = self.watched.iter().map(|(p, _)| *p).collect();
+        // (the loop's own waker is always among them)
+        // fits: the process's open sockets
+        // SAFETY: `fds` is an array of that many descriptors to poll.
+        let n = unsafe { WSAPoll(fds.as_mut_ptr(), fds.len() as u32, self.timeout) };
+        for (watched, p) in self.watched.iter_mut().zip(fds) {
+            watched.0.revents = if n > 0 { p.revents } else { 0 };
+        }
+    }
+
+    /// What came: descriptor, number of its watcher then, and events.
+    #[cfg(target_os = "linux")]
+    fn events(&self) -> impl Iterator<Item = (c_int, u32, u32)> {
+        let came = self.came.iter();
+        came.map(|ev| {
+            let data = ev.u64;
+            // as `event_data` made it
+            (data as u32 as c_int, (data >> 32) as u32, ev.events)
+        })
+    }
+
+    /// What came: descriptor, number of its watcher then, and events, as libuv reads kqueue's: the filter's event, errors as
+    /// `POLLERR` (end of file is left to the read or write that follows).
+    #[cfg(target_os = "macos")]
+    fn events(&self) -> impl Iterator<Item = (c_int, u32, u32)> {
+        let came = self.came.iter();
+        came.map(|ev| {
+            let e = match ev.filter {
+                libc::EVFILT_READ => POLLIN,
+                libc::EVFILT_WRITE => POLLOUT,
+                _ => 0,
+            };
+            let error = if ev.flags & libc::EV_ERROR != 0 {
+                POLLERR
+            } else {
+                0
+            };
+            // as `kevent_of` made it
+            (ev.ident as c_int, ev.udata.addr() as u32, e | error)
+        })
+    }
+
+    /// What came: descriptor, number of its watcher then, and events.
+    #[cfg(windows)]
+    fn events(&self) -> impl Iterator<Item = (RawSock, u32, u32)> {
+        use windows_sys::Win32::Networking::WinSock::{
+            POLLERR as W_POLLERR, POLLHUP as W_POLLHUP, POLLNVAL as W_POLLNVAL,
+            POLLRDNORM as W_POLLRDNORM, POLLWRNORM as W_POLLWRNORM,
+        };
+        let came = self.watched.iter().filter(|(p, _)| p.revents != 0);
+        came.map(|(p, number)| {
+            let has = |bits: i16, e: u32| if p.revents & bits != 0 { e } else { 0 };
+            let e = has(W_POLLRDNORM, POLLIN)
+                | has(W_POLLWRNORM, POLLOUT)
+                | has(W_POLLERR | W_POLLNVAL, POLLERR)
+                | has(W_POLLHUP, POLLHUP);
+            (p.fd, *number, e)
+        })
+    }
+}
+
+/// `WSAPoll`'s descriptor of a watcher.
+#[cfg(windows)]
+fn watched(
+    fd: RawSock,
+    wanted: u32,
+    number: u32,
+) -> (windows_sys::Win32::Networking::WinSock::WSAPOLLFD, u32) {
+    use windows_sys::Win32::Networking::WinSock::{POLLRDNORM, POLLWRNORM, WSAPOLLFD};
+    let has = |e: u32, bits: i16| if wanted & e != 0 { bits } else { 0 };
+    let events = has(POLLIN, POLLRDNORM) | has(POLLOUT, POLLWRNORM);
+    let p = WSAPOLLFD {
+        fd,
+        events,
+        revents: 0,
+    };
+    (p, number)
 }
 
 impl Default for Loop {
@@ -981,7 +1111,12 @@ unsafe fn async_io(w: *mut IoWatcher, _events: u32) {
         #[cfg(unix)]
         {
             let mut buf = [0u8; 8];
-            while libc::read((*w).fd, buf.as_mut_ptr() as *mut c_void, 8) == 8 {}
+            // (one read empties an eventfd; a pipe has eight bytes for each time)
+            while libc::read((*w).fd, buf.as_mut_ptr() as *mut c_void, 8) == 8 {
+                if cfg!(target_os = "linux") {
+                    break;
+                }
+            }
         }
         #[cfg(windows)]
         {
@@ -1003,6 +1138,173 @@ unsafe fn async_io(w: *mut IoWatcher, _events: u32) {
             if let Some(cb) = (*a).cb {
                 cb(a);
             }
+        }
+    }
+}
+
+#[cfg(all(test, unix))]
+mod tests {
+    use super::*;
+
+    unsafe fn on_time(_: *mut Timer) {}
+    unsafe fn on_close(_: *mut Handle) {}
+    unsafe fn on_time_and_takes_long(_: *mut Timer) {
+        std::thread::sleep(std::time::Duration::from_millis(50));
+    }
+    /// Counts the times it's called, in the watcher's `data`.
+    unsafe fn on_event(w: *mut IoWatcher, _: u32) {
+        // SAFETY: the test's own counter.
+        unsafe { *(*w).data.cast::<u32>() += 1 };
+    }
+    /// Notes what it's told, in the watcher's `data`.
+    unsafe fn is_told(w: *mut IoWatcher, events: u32) {
+        // SAFETY: the test's own note.
+        unsafe { *(*w).data.cast::<u32>() |= events };
+    }
+
+    /// A pipe's ends, the one to read from and the one to write to.
+    fn pipe() -> [c_int; 2] {
+        let mut ends = [-1; 2];
+        // SAFETY: room for two descriptors.
+        assert_eq!(unsafe { libc::pipe(ends.as_mut_ptr()) }, 0);
+        ends
+    }
+
+    /// spec 010 FR97: while the loop's thread waits, another one wakes it for a timer that is due before the wait is over, for
+    /// something pending, for a handle to close and for its signals' change, and only once; not for a timer that is due
+    /// later, nor for a descriptor to watch, which the system shows the wait.
+    #[test]
+    fn the_loop_is_woken_only_for_what_it_would_come_to_too_late() {
+        // SAFETY: this thread alone uses the loop, whose handles and watchers live to the end.
+        unsafe {
+            let mut lp = Loop::new();
+            let mut wait = Wait::new();
+            let mut timers = [Timer::new(), Timer::new(), Timer::new(), Timer::new()];
+            let mut watcher = IoWatcher::new(on_event);
+            let mut events = 0u32;
+            watcher.data = (&raw mut events).cast();
+            watcher.fd = pipe()[0];
+            assert!(!lp.wake(), "it doesn't wait");
+            lp.timer_start(&mut timers[0], on_time, 60_000, 0);
+            lp.before_wait(&mut wait);
+            assert!((1..=60_000).contains(&wait.timeout), "{}", wait.timeout);
+            assert!(!lp.wake(), "nothing changed");
+            lp.timer_start(&mut timers[1], on_time, 90_000, 0);
+            assert!(!lp.wake(), "a timer that is due later");
+            lp.io_start(&mut watcher, POLLIN);
+            assert!(!lp.wake(), "a descriptor to watch");
+            lp.timer_start(&mut timers[2], on_time, 30_000, 0);
+            assert!(lp.wake(), "a timer that is due before");
+            lp.timer_start(&mut timers[3], on_time, 10, 0);
+            assert!(!lp.wake(), "it's being woken already");
+            lp.after_wait(&wait);
+            assert!(!lp.wake(), "it doesn't wait any more");
+            lp.before_wait(&mut wait);
+            lp.io_feed(&mut watcher);
+            assert!(lp.wake(), "something pending");
+            lp.after_wait(&wait);
+            assert_eq!(events, 1);
+            lp.before_wait(&mut wait);
+            let closed: *mut Timer = &mut timers[3];
+            lp.close(closed.cast(), Some(on_close), |lp| lp.timer_stop(closed));
+            assert!(lp.wake(), "a handle to close");
+            lp.after_wait(&wait);
+            lp.before_wait(&mut wait);
+            lp.block_signal();
+            assert!(lp.wake(), "a signal to block");
+            lp.after_wait(&wait);
+            lp.before_wait(&mut wait);
+            assert!(wait.block_sigprof && !lp.wake());
+        }
+    }
+
+    /// spec 010 FR97: the loop's wait is reckoned from when it begins: a callback that took 50 ms before it makes no timer late, and
+    /// one that is due before the wait is over wakes the loop.
+    #[test]
+    fn a_callback_that_took_long_makes_no_timer_late() {
+        // SAFETY: as above.
+        unsafe {
+            let mut lp = Loop::new();
+            let mut wait = Wait::new();
+            let mut timers = [Timer::new(), Timer::new(), Timer::new()];
+            lp.timer_start(&mut timers[0], on_time_and_takes_long, 0, 0);
+            lp.timer_start(&mut timers[1], on_time, 500, 0);
+            lp.before_wait(&mut wait);
+            lp.after_wait(&wait);
+            lp.before_wait(&mut wait);
+            assert!(wait.timeout <= 450, "{} ms from now on", wait.timeout);
+            lp.update_time();
+            lp.timer_start(&mut timers[2], on_time, 200, 0);
+            assert!(lp.wake(), "a timer that is due before");
+        }
+    }
+
+    /// spec 010 FR97: what the poller found is told to who had asked for it by then. Here a read is stopped before the loop's thread
+    /// comes to it, what was there is read, and another read is asked for, while the socket waits to write all along: that one is told
+    /// of what comes later, not that there's something now.
+    #[test]
+    fn what_came_before_is_not_told_to_who_asks_after() {
+        // SAFETY: as above.
+        unsafe {
+            let mut lp = Loop::new();
+            let mut wait = Wait::new();
+            let mut ends = [-1; 2];
+            let pair = libc::socketpair(libc::AF_UNIX, libc::SOCK_STREAM, 0, ends.as_mut_ptr());
+            assert_eq!(pair, 0);
+            let mut told = 0u32;
+            let mut watcher = IoWatcher::new(is_told);
+            (watcher.fd, watcher.data) = (ends[0], (&raw mut told).cast());
+            lp.io_start(&mut watcher, POLLIN | POLLOUT);
+            let send = || assert_eq!(libc::write(ends[1], c"x".as_ptr().cast(), 1), 1);
+            send();
+            lp.before_wait(&mut wait);
+            wait.wait();
+            let mut byte = 0u8;
+            lp.io_stop(&mut watcher, POLLIN);
+            assert_eq!(libc::read(ends[0], (&raw mut byte).cast(), 1), 1);
+            lp.io_start(&mut watcher, POLLIN);
+            lp.after_wait(&wait);
+            assert_eq!(told, POLLOUT);
+            send();
+            lp.before_wait(&mut wait);
+            wait.wait();
+            lp.after_wait(&wait);
+            assert_eq!(told, POLLIN | POLLOUT);
+        }
+    }
+
+    /// spec 010 FR97: what came for a descriptor is nobody's once that was closed, though another file has its number now, is
+    /// watched, and has nothing to read.
+    #[test]
+    fn what_came_for_a_closed_descriptor_is_nobodys() {
+        // SAFETY: as above; the descriptors are this test's own.
+        unsafe {
+            let mut lp = Loop::new();
+            let mut wait = Wait::new();
+            let ([first, to_first], [second, to_second]) = (pipe(), pipe());
+            let mut events = [0u32; 2];
+            let mut watchers = [IoWatcher::new(on_event), IoWatcher::new(on_event)];
+            for (w, n) in watchers.iter_mut().zip(&mut events) {
+                (w.fd, w.data) = (first, (&raw mut *n).cast());
+            }
+            lp.io_start(&mut watchers[0], POLLIN);
+            assert_eq!(libc::write(to_first, c"x".as_ptr().cast(), 1), 1);
+            lp.before_wait(&mut wait);
+            wait.wait();
+            assert_eq!(wait.events().count(), 1);
+            // another thread, before the loop's has the lock again
+            lp.io_close(&mut watchers[0]);
+            assert_eq!(libc::close(first), 0);
+            assert_eq!(libc::dup2(second, first), first);
+            lp.io_start(&mut watchers[1], POLLIN);
+            lp.after_wait(&wait);
+            assert_eq!(events, [0, 0]);
+            // and what comes for the other file is its own
+            assert_eq!(libc::write(to_second, c"x".as_ptr().cast(), 1), 1);
+            lp.before_wait(&mut wait);
+            wait.wait();
+            lp.after_wait(&wait);
+            assert_eq!(events, [0, 1]);
         }
     }
 }

@@ -2,41 +2,34 @@
 //! `src/runtime/uv/event_loop.cpp` (Lean 4, Apache 2.0). The loop is not thread-safe, so the loop
 //! thread and every other thread take turns holding a recursive mutex:
 //!
-//! - the loop thread holds it while it runs one iteration, so callbacks run with it held;
-//! - a thread that finds it taken counts itself as a waiter and wakes the loop (async send), which
-//!   makes the iteration return; the loop thread then waits on the condition variable before its
-//!   next iteration until no waiter is left;
+//! - the loop thread holds it while it runs callbacks, but not while it waits for something to happen. (Lean's holds it then, so
+//!   whoever wants to start a read or a timer interrupts the wait, and has the loop wait for it in turn.) Whoever waits for the
+//!   mutex gets it at the latest when the loop has run what came;
+//! - a thread that changed what the loop waits for wakes it (async send) only if the loop would come too late to that;
 //! - the mutex is recursive, since callbacks call back into the bindings.
 
-use super::ev::{Async, Loop};
+use super::ev::{Async, Loop, Wait};
 use super::net_os::{INVALID_SOCK, RawSock};
 use crate::abi;
 use crate::frame::{Borrowed, Owned};
 use core::cell::UnsafeCell;
-use core::sync::atomic::{AtomicI32, Ordering};
 use slean_base::sync::OnceLock;
 
 #[cfg(unix)]
 type RawRecMutex = libc::pthread_mutex_t;
-#[cfg(unix)]
-type RawCond = libc::pthread_cond_t;
 
 #[cfg(windows)]
 type RawRecMutex = windows_sys::Win32::System::Threading::CRITICAL_SECTION;
-#[cfg(windows)]
-type RawCond = windows_sys::Win32::System::Threading::CONDITION_VARIABLE;
 
 struct EventLoop {
     lp: UnsafeCell<Loop>,
     mutex: UnsafeCell<RawRecMutex>,
-    cond: UnsafeCell<RawCond>,
     waker: UnsafeCell<Async>,
-    waiters: AtomicI32,
     async_fd: RawSock,
 }
 
 // SAFETY: the cells are used only with the mutex held (the loop and its waker) or through the OS's
-// own synchronization (the recursive mutex and condition variable); `waiters` is atomic.
+// own synchronization (the recursive mutex).
 unsafe impl Sync for EventLoop {}
 // SAFETY: as for `Sync`; the loop owns no thread-bound state.
 unsafe impl Send for EventLoop {}
@@ -61,20 +54,6 @@ unsafe fn mutex_lock(m: *mut RawRecMutex) {
 }
 
 #[inline]
-unsafe fn mutex_trylock(m: *mut RawRecMutex) -> bool {
-    #[cfg(unix)]
-    // SAFETY: initialized by `global`, lives for the process.
-    unsafe {
-        libc::pthread_mutex_trylock(m) == 0
-    }
-    #[cfg(windows)]
-    // SAFETY: initialized by `global`, lives for the process.
-    unsafe {
-        windows_sys::Win32::System::Threading::TryEnterCriticalSection(m) != 0
-    }
-}
-
-#[inline]
 unsafe fn mutex_unlock(m: *mut RawRecMutex) {
     #[cfg(unix)]
     // SAFETY: caller holds `m`.
@@ -88,49 +67,15 @@ unsafe fn mutex_unlock(m: *mut RawRecMutex) {
     }
 }
 
-#[inline]
-unsafe fn cond_signal(c: *mut RawCond) {
-    #[cfg(unix)]
-    // SAFETY: initialized by `global`, lives for the process.
-    unsafe {
-        libc::pthread_cond_signal(c);
-    }
-    #[cfg(windows)]
-    // SAFETY: initialized by `global`, lives for the process.
-    unsafe {
-        windows_sys::Win32::System::Threading::WakeConditionVariable(c);
-    }
-}
-
-#[inline]
-unsafe fn cond_wait(c: *mut RawCond, m: *mut RawRecMutex) {
-    #[cfg(unix)]
-    // SAFETY: caller holds `m`.
-    unsafe {
-        libc::pthread_cond_wait(c, m);
-    }
-    #[cfg(windows)]
-    // SAFETY: caller holds `m`.
-    unsafe {
-        windows_sys::Win32::System::Threading::SleepConditionVariableCS(
-            c,
-            m,
-            windows_sys::Win32::System::Threading::INFINITE,
-        );
-    }
-}
-
 fn global() -> &'static EventLoop {
-    // SAFETY: run once: the recursive mutex and condition variable are initialized before any use,
+    // SAFETY: run once: the recursive mutex is initialized before any use,
     // the async waker with its loop, and the loop thread borrows the boxed loop, which `GLOBAL`
     // keeps for the whole process.
     GLOBAL.get_or_init(|| unsafe {
         let ev = Box::new(EventLoop {
             lp: UnsafeCell::new(Loop::new()),
             mutex: UnsafeCell::new(core::mem::zeroed()),
-            cond: UnsafeCell::new(core::mem::zeroed()),
             waker: UnsafeCell::new(Async::new()),
-            waiters: AtomicI32::new(0),
             async_fd: INVALID_SOCK,
         });
         #[cfg(unix)]
@@ -139,12 +84,10 @@ fn global() -> &'static EventLoop {
             libc::pthread_mutexattr_init(&mut attr);
             libc::pthread_mutexattr_settype(&mut attr, libc::PTHREAD_MUTEX_RECURSIVE);
             libc::pthread_mutex_init(ev.mutex.get(), &attr);
-            libc::pthread_cond_init(ev.cond.get(), core::ptr::null());
         }
         #[cfg(windows)]
         {
             windows_sys::Win32::System::Threading::InitializeCriticalSection(ev.mutex.get());
-            windows_sys::Win32::System::Threading::InitializeConditionVariable(ev.cond.get());
         }
         let ev_ptr = Box::into_raw(ev);
         (*ev_ptr).async_fd = (*(*ev_ptr).lp.get()).async_fd();
@@ -168,23 +111,18 @@ pub(crate) fn loop_ptr() -> *mut Loop {
 
 fn lock(ev: &EventLoop) {
     // SAFETY: `global` initialized the mutex, which lives for the process.
-    unsafe {
-        if !mutex_trylock(ev.mutex.get()) {
-            ev.waiters.fetch_add(1, Ordering::SeqCst);
-            Loop::async_send_fd(ev.async_fd);
-            mutex_lock(ev.mutex.get());
-            ev.waiters.fetch_sub(1, Ordering::SeqCst);
-        }
-    }
+    unsafe { mutex_lock(ev.mutex.get()) }
 }
 
 fn unlock(ev: &EventLoop) {
-    // SAFETY: as in `lock`; the caller holds the mutex.
+    // SAFETY: as in `lock`; the caller holds the mutex, and with it the loop.
     unsafe {
-        if ev.waiters.load(Ordering::SeqCst) == 0 {
-            cond_signal(ev.cond.get());
-        }
+        // (the loop's own thread, in a callback, doesn't wait)
+        let wake = !here() && (*ev.lp.get()).wake();
         mutex_unlock(ev.mutex.get());
+        if wake {
+            Loop::async_send_fd(ev.async_fd);
+        }
     }
 }
 
@@ -232,23 +170,19 @@ fn run(ev: &EventLoop) {
     HERE.with(|h| h.set(true));
     // a session's code that stops this thread stops every session's timers, sockets and signals
     let _held = slean_base::sync::unseen();
-    loop {
-        // SAFETY: the mutex, the condition variable and the loop live for the process; the loop is
-        // used only with the mutex held.
-        unsafe {
-            mutex_lock(ev.mutex.get());
-            while ev.waiters.load(Ordering::SeqCst) != 0 {
-                cond_wait(ev.cond.get(), ev.mutex.get());
-            }
-            let lp = &mut *ev.lp.get();
-            if !lp.alive() {
-                mutex_unlock(ev.mutex.get());
-                break;
-            }
-            // the waker is always active, so the loop never runs out of things to wait on
-            lp.run_once();
+    let mut wait = Wait::new();
+    // SAFETY: the mutex and the loop live for the process; the loop is used only with the mutex held.
+    unsafe {
+        mutex_lock(ev.mutex.get());
+        // the waker is always active, so the loop never runs out of things to wait on
+        while (*ev.lp.get()).alive() {
+            (*ev.lp.get()).before_wait(&mut wait);
             mutex_unlock(ev.mutex.get());
+            wait.wait();
+            mutex_lock(ev.mutex.get());
+            (*ev.lp.get()).after_wait(&wait);
         }
+        mutex_unlock(ev.mutex.get());
     }
 }
 
@@ -263,7 +197,7 @@ pub fn lean_uv_event_loop_configure(options: Borrowed<'_>) -> Owned {
         let g = Guard::new();
         // UV_METRICS_IDLE_TIME only enables idle-time accounting, which nothing reads
         if block {
-            g.lp().block_sigprof = true;
+            g.lp().block_signal();
         }
     }
     Owned::io_unit()
