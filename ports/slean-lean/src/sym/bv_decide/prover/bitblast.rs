@@ -390,7 +390,7 @@ pub fn lrat_bitblaster(
                     })?;
                     let equations =
                         crate::sym::bv_decide::counterexample::reconstruct_counter_example(
-                            &map,
+                            map,
                             assignment,
                             &Nat::from_u64(aig.size() as u64),
                             atoms,
