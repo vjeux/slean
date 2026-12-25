@@ -106,6 +106,8 @@ pub fn declare_builtin_doc_string_and_ranges(
     if let Some(ranges) =
         crate::env::declaration_range::find_declaration_ranges_env(env, &decl_name)
     {
+        // (into a term, and most often its own)
+        crate::env::raw_fields::wrote_its_line();
         let inst =
             crate::lean_globals::lean::data::declaration_range::INST_TO_EXPR_DECLARATION_RANGES
                 .get()

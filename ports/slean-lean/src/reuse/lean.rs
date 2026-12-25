@@ -285,14 +285,16 @@ fn changed_part(old: &Obj, new: &Obj) -> Option<ConstPart> {
 
 /// What the edited command changed against the previous run: the constants it added (by part),
 /// the extension states it left, with the keys of extensions it wrote key by key only (from the
-/// two runs' recordings of it). `Err` names a difference outside the environment (scopes,
-/// options, name generators, linter states), which no recording covers.
+/// two runs' recordings of it), and whether the later commands stand on other lines (`lines`). `Err`
+/// names a difference outside the environment (scopes, options, name generators, linter states),
+/// which no recording covers.
 pub fn changes(
     before: &CmdState,
     old: &CmdState,
     new: &CmdState,
     old_rec: Option<&Recording>,
     new_rec: Option<&Recording>,
+    lines: bool,
 ) -> Result<Effects, String> {
     if !same_scopes(old.scopes(), new.scopes()) {
         return Err("scopes changed".into());
@@ -319,6 +321,7 @@ pub fn changes(
         );
     let mut changed = Changed {
         foreign: slean_base::natives::foreign_code(),
+        lines,
         ..Changed::default()
     };
     let mut dedup_changed = false;
