@@ -663,7 +663,6 @@ pub fn hint_auto_implicit_failure(
     use lean_types::lean::elab::auto_bound::AutoBoundImplicitContextApi as _;
     use lean_types::lean::elab::term::term_elab_m::ContextApi as _;
     use lean_types::lean::expr::ExprView;
-    use slean_rt::containers::persistent_array::PersistentArrayExt as _;
     let nil = crate::lean_globals::lean::message::NIL.get().clone();
     let auto_bound = m.ctx().auto_bound_implicit_context().clone();
     let Some(ab) = auto_bound.get() else {
@@ -675,9 +674,10 @@ pub fn hint_auto_implicit_failure(
     let vars = lean_types::lean::data::persistent_array::PersistentArray::<
         lean_types::lean::expr::Expr,
     >::cast_ref(ab.bound_variables());
-    if !(0..vars.size())
-        .any(|i| slean_leanobj::expr_eq::expr_eqv(vars.get(i).expect("in bounds"), exp))
-    {
+    let same = &mut |x: &lean_types::lean::expr::Expr| {
+        slean_leanobj::expr_eq::expr_eqv(x, exp).then_some(())
+    };
+    if crate::data::data::persistent_array::find_map_ref(vars, same).is_none() {
         return Ok(nil);
     }
     let name =

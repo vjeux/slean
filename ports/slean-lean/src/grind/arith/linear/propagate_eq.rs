@@ -474,10 +474,7 @@ fn diseq_assert(m: &mut LinearM<'_>, c: DiseqCnstr) -> Res<()> {
     let (x2, c2) = (x.clone(), c.clone());
     modify_struct_with(m, move |s: Struct| {
         let arr = PersistentArray::<PersistentArray<DiseqCnstr>>::cast_ref(s.diseqs()).clone();
-        let arr = match x2.to_small().and_then(|i| arr.get(i).cloned()) {
-            Some(cs) => crate::data::data::persistent_array::set(arr, &x2, cs.push(c2)),
-            None => arr,
-        };
+        let arr = crate::data::data::persistent_array::modify(arr, &x2, |cs| cs.push(c2));
         s.with_diseqs(arr.into_obj())
     });
     if diseq_cnstr_satisfied(m, &c)? == LBool::False {

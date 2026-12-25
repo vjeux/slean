@@ -37,11 +37,14 @@ fn go(g: &mut GoalM<'_>, goal: &Goal, num: &Option<Nat>) -> Res<()> {
     )?;
     let decls: PersistentArray<LOption<LocalDecl>> = decl.lctx().decls().clone();
     let next = goal.to_goal_state().next_decl_idx().clone();
-    let start = next.to_u64().unwrap_or(u64::MAX) as usize;
-    for i in start..PersistentArrayExt::size(&decls) {
-        let Some(local_decl) = decls.get(i).and_then(|o| o.get().cloned()) else {
-            continue;
-        };
+    // `mvarDecl.lctx.forM (start := next)`
+    let mut later = Vec::new();
+    crate::data::data::persistent_array::for_each_ref(&decls, &next, &mut |d: &LOption<
+        LocalDecl,
+    >| {
+        later.extend(d.get().cloned());
+    });
+    for local_decl in later {
         if crate::grind::goal_types::is_inconsistent(g)? {
             crate::grind::goal_limits::set_next_decl_to_end(g)?;
             return Ok(());
@@ -113,10 +116,7 @@ pub fn assert_extra(
         T: lean_obj::Value,
     {
         use lean_obj::Value;
-        let a = PersistentArray::<T>::cast_ref(o);
-        (0..PersistentArrayExt::size(a))
-            .filter_map(|i| a.get(i).cloned())
-            .collect()
+        PersistentArray::<T>::cast_ref(o).elems()
     }
     for proof in items::<Expr>(params.extra_facts()) {
         let prop =
@@ -207,12 +207,11 @@ pub fn mk_clean_state(
         use lean_types::lean::local_context::LocalContextApi;
         ctx.lctx().decls().clone()
     };
-    let mut used = PersistentHashSet::<lean_types::init::prelude::Name>::empty();
-    for i in 0..PersistentArrayExt::size(&decls) {
-        if let Some(d) = decls.get(i).and_then(|o| o.get().cloned()) {
-            used = used.insert(crate::data::vocab::local_context::user_name(&d));
-        }
-    }
+    let used = PersistentHashSet::<lean_types::init::prelude::Name>::empty();
+    let used = decls.foldl(used, |used, d| match d.get() {
+        Some(d) => used.insert(crate::data::vocab::local_context::user_name(d)),
+        None => used,
+    });
     Ok(CleanState::mk(used.into_obj(), empty_next()))
 }
 

@@ -651,8 +651,7 @@ pub fn guard_msgs_code_action(
     // the first child `.node (.ofCustomInfo { stx, value }) _` holding a `GuardMsgFailure`
     let tn = guard_msg_failure_type_name();
     let mut found: Option<(lean_types::init::prelude::Syntax, LString)> = None;
-    for k in 0..children.size() {
-        let t = children.get(k).expect("a child");
+    for t in children.elems() {
         if let InfoTreeView::Node { i: info, .. } = t.view() {
             if let InfoView::OfCustomInfo { i } = info.view() {
                 if let Some(res) = slean_init::system::init::dynamic::get_q_impl(

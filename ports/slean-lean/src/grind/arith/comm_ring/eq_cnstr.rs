@@ -1338,14 +1338,11 @@ pub fn need_check(m: &mut RingM<'_>) -> Res<bool> {
 
 /// `checkDiseqs` (private): the stored disequalities simplified again by the new basis.
 pub fn check_diseqs(m: &mut RingM<'_>) -> Res<()> {
-    let diseqs = PersistentArray::<DiseqCnstr>::cast_ref(get_comm_ring_state(m)?.diseqs()).clone();
+    let diseqs = PersistentArray::<DiseqCnstr>::cast_ref(get_comm_ring_state(m)?.diseqs()).elems();
     modify_comm_ring_state(m, |s| {
         s.with_diseqs(PersistentArray::<DiseqCnstr>::empty().into_obj())
     });
-    for i in 0..PersistentArrayExt::size(&diseqs) {
-        let Some(d) = diseqs.get(i).cloned() else {
-            break;
-        };
+    for d in diseqs {
         add_new_diseq(m, d)?;
         if crate::grind::goal_types::is_inconsistent(goal(m))? {
             return Ok(());
@@ -1413,11 +1410,8 @@ fn propagate_eqs_go(m: &mut RingM<'_>, st: &mut PropState) -> Res<()> {
     let vars = PersistentArray::<Expr>::cast_ref(
         crate::grind::arith::comm_ring::types::comm_ring_state_vars(&get_comm_ring_state(m)?),
     )
-    .clone();
-    for i in 0..PersistentArrayExt::size(&vars) {
-        let Some(a) = vars.get(i).cloned() else {
-            break;
-        };
+    .elems();
+    for a in vars {
         if check_max_steps(goal(m))? {
             return Ok(());
         }
@@ -1432,11 +1426,8 @@ fn propagate_eqs_go(m: &mut RingM<'_>, st: &mut PropState) -> Res<()> {
     }
     let entries =
         PersistentArray::<Prod<Expr, RingExpr>>::cast_ref(get_comm_ring_state(m)?.denote_entries())
-            .clone();
-    for i in 0..PersistentArrayExt::size(&entries) {
-        let Some(e) = entries.get(i).cloned() else {
-            break;
-        };
+            .elems();
+    for e in entries {
         if check_max_steps(goal(m))? {
             return Ok(());
         }

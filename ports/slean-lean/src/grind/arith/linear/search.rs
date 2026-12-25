@@ -668,7 +668,8 @@ fn find_case(m: &mut LinearSearchM<'_>, dec_vars: &TreeSet<FVarId>) -> Res<Case>
                 m!("`grind linarith` internal cases, cases stack is empty"),
             );
         }
-        let case = cases_pa(&s).get(n - 1).cloned().expect("in bounds");
+        let default = <Case as lean_types::derive::Inhabited>::default_value;
+        let case = persistent_elem(cases_pa(&s), &Nat::small(n - 1), default);
         m.state().update(|s| {
             let cases = crate::data::data::persistent_array::pop(::lean_obj::Value::from_obj(
                 ::lean_obj::Value::into_obj(cases_pa(&s).clone()),
@@ -700,10 +701,8 @@ fn collect_dec_vars(h: &UnsatProof, _dec_vars: &TreeSet<FVarId>) -> TreeSet<FVar
 pub fn resolve_conflict(m: &mut LinearSearchM<'_>, h: UnsatProof) -> Res<()> {
     trace_s(m, CLS_BACKTRACK.get(), |m| {
         let s = m.with_state(|s| s.clone());
-        let pa = cases_pa(&s);
-        let ids: Vec<FVarId> = (0..PersistentArrayExt::size(pa))
-            .filter_map(|i| pa.get(i).map(|c| c.fvar_id().clone()))
-            .collect();
+        let cases = cases_pa(&s).elems();
+        let ids: Vec<FVarId> = cases.iter().map(|c| c.fvar_id().clone()).collect();
         Ok(m!("resolve conflict, decision stack: ", names_msg(&ids)))
     })?;
     let cur = m.with_state(|s| s.dec_vars().clone());
@@ -747,9 +746,12 @@ pub fn resolve_conflict(m: &mut LinearSearchM<'_>, h: UnsatProof) -> Res<()> {
 /// kept.
 fn reset_decision_stack(m: &mut LinearSearchM<'_>) -> Res<()> {
     let s = m.with_state(|s| s.clone());
-    let Some(first) = cases_pa(&s).get(0).cloned() else {
+    let cases = cases_pa(&s);
+    if PersistentArrayExt::size(cases) == 0 {
         return Ok(());
-    };
+    }
+    let default = <Case as lean_types::derive::Inhabited>::default_value;
+    let first = persistent_elem(cases, &Nat::small(0), default);
     modify_struct_with(m.inner_mut(), move |s: Struct| {
         let a = s.assignment().clone();
         first.saved().clone().with_assignment(a)
@@ -770,11 +772,10 @@ fn assign_elim_vars(m: &mut LinearSearchM<'_>) -> Res<()> {
     for x in xs {
         let s = get_struct(m.inner_mut())?;
         let elim = PersistentArray::<lean_types::Option<EqCnstr>>::cast_ref(s.elim_eqs());
-        let c = x
-            .to_u64()
-            .and_then(|i| elim.get(i as usize))
-            .and_then(|o| o.get().cloned());
-        let Some(c) = c else {
+        let Some(c) = persistent_elem(elim, &x, lean_types::Option::none)
+            .get()
+            .cloned()
+        else {
             return throw_error(
                 m.inner_mut().inner_mut(),
                 m!(
@@ -832,10 +833,7 @@ fn search_assignment_main(m: &mut LinearSearchM<'_>) -> Res<()> {
             trace_s(m, CLS_SEARCH.get(), |m| {
                 let v = get_var(m.inner_mut(), &xx)?;
                 let s = get_struct(m.inner_mut())?;
-                let a = PersistentArray::<Rat>::cast_ref(s.assignment());
-                let vals: Vec<Rat> = (0..PersistentArrayExt::size(a))
-                    .filter_map(|i| a.get(i).cloned())
-                    .collect();
+                let vals = PersistentArray::<Rat>::cast_ref(s.assignment()).elems();
                 Ok(m!(
                     "next var: ",
                     v,

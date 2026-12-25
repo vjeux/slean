@@ -200,12 +200,10 @@ pub fn goal_get_active_match_eq_theorems(
     let em = goal.to_goal_state().ematch().clone();
     let mut out = Vec::new();
     for arr in [em.new_thms(), em.thms()] {
-        let a = PersistentArray::<EMatchTheorem>::cast_ref(arr);
-        for i in 0..PersistentArrayExt::size(a) {
-            let Some(thm) = a.get(i) else { continue };
+        for thm in PersistentArray::<EMatchTheorem>::cast_ref(arr).elems() {
             let k = crate::grind::theorems::key(thm.origin());
             if is_match_eq_like_decl_name(m, k)? {
-                out.push(thm.clone());
+                out.push(thm);
             }
         }
     }

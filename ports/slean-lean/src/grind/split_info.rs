@@ -273,8 +273,10 @@ pub fn get_eqc(g: &mut GoalM<'_>, e: &Expr, sort: bool) -> Res<List<Expr>> {
 /// `Goal.getEqcs goal sort`: every class, from its root, in `exprs` order (by generation and
 /// `Expr.lt` of its first element when sorted).
 pub fn goal_get_eqcs(goal: &Goal, sort: bool) -> List<List<Expr>> {
+    let exprs = crate::grind::egraph_store::goal_exprs(goal);
     with_egraph_ref(goal, |eg| {
-        let roots = eg.core.listed().filter(|&id| eg.core.is_root(id));
+        let nodes = exprs.iter().filter_map(|e| eg.core.find(e.as_obj().addr()));
+        let roots = nodes.filter(|&id| eg.core.is_root(id));
         let mut classes: Vec<_> = roots.map(|id| class_from(eg, id, sort)).collect();
         if sort {
             classes.sort_by(|a, b| by_generation(&a[0], &b[0]));

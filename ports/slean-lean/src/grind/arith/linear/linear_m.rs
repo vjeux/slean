@@ -322,10 +322,12 @@ pub fn poly_eval_q(m: &mut LinearM<'_>, p: &Poly) -> Res<LOption<Rat>> {
         match p.view() {
             PolyView::Nil => return Ok(LOption::some(v)),
             PolyView::Add { k, v: x, p: q } => {
-                let Some(ax) = x.to_small().and_then(|i| a.get(i)) else {
+                let default = || rat::of_int(Int::from_i64(0));
+                let Some(ax) = crate::data::data::persistent_array::get_elem_q(a, x, default)
+                else {
                     return Ok(LOption::none());
                 };
-                let kx = rat::mul(&rat::of_int(k.clone()), ax.clone());
+                let kx = rat::mul(&rat::of_int(k.clone()), ax);
                 v = rat::add(v, kx);
                 p = q;
             }
@@ -423,10 +425,7 @@ pub fn add_occ(m: &mut LinearM<'_>, x: &Nat, y: &Nat) -> Res<()> {
     let (x, y) = (x.clone(), y.clone());
     modify_struct_with(m, move |s| {
         let occ = PersistentArray::<TreeSet<Nat>>::cast_ref(s.occurs()).clone();
-        let occ = match x.to_small().and_then(|i| occ.get(i).cloned()) {
-            Some(ys) => crate::data::data::persistent_array::set(occ, &x, ys.insert(nat_cmp, y)),
-            None => occ,
-        };
+        let occ = crate::data::data::persistent_array::modify(occ, &x, |ys| ys.insert(nat_cmp, y));
         s.with_occurs(occ.into_obj())
     });
     Ok(())
@@ -456,23 +455,22 @@ pub fn poly_find_var_to_subst(
     m: &mut LinearM<'_>,
     p: &Poly,
 ) -> Res<LOption<Prod<Int, Prod<Nat, EqCnstr>>>> {
+    if matches!(p.view(), PolyView::Nil) {
+        return Ok(LOption::none()); // (no structure asked for)
+    }
     let s = get_struct(m)?;
     let elim = PersistentArray::<LOption<EqCnstr>>::cast_ref(s.elim_eqs());
     let mut p = p;
-    loop {
-        match p.view() {
-            PolyView::Add { k, v: x, p: q } => {
-                if let Some(c) = persistent_elem(elim, x, LOption::none).get() {
-                    return Ok(LOption::some(Prod::new(
-                        k.clone(),
-                        Prod::new(x.clone(), c.clone()),
-                    )));
-                }
-                p = q;
-            }
-            _ => return Ok(LOption::none()),
+    while let PolyView::Add { k, v: x, p: q } = p.view() {
+        if let Some(c) = persistent_elem(elim, x, LOption::none).get() {
+            return Ok(LOption::some(Prod::new(
+                k.clone(),
+                Prod::new(x.clone(), c.clone()),
+            )));
         }
+        p = q;
     }
+    Ok(LOption::none())
 }
 
 /// `Poly.gcdCoeffsAux p k`.

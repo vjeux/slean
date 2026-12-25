@@ -495,10 +495,7 @@ fn process_cast<'a>(d: &mut impl CastM<'a>, e: &Expr) -> Res<()> {
         });
         let ring = d.get_ring()?;
         let int_cast_fn = crate::sym::arith::functions::get_int_cast_fn(d)?;
-        for i in 0..PersistentArrayExt::size(&nat_casts) {
-            let Some(e) = nat_casts.get(i).cloned() else {
-                break;
-            };
+        for e in nat_casts.elems() {
             push_nat_cast_fact(d.goal_m(), &ring, &int_cast_fn, &e)?;
         }
         Ok(())

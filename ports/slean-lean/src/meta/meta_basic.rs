@@ -312,11 +312,7 @@ pub(crate) fn caught(ex: &lean_types::lean::exception::Exception) -> bool {
 /// `processPostponedStep exceptionOnFailure`.
 fn process_postponed_step(m: &mut MetaM<'_>, exception_on_failure: bool) -> MetaResult<bool> {
     use slean_rt::containers::PersistentArrayExt;
-    let ps = get_reset_postponed(m);
-    for i in 0..PersistentArrayExt::size(&ps) {
-        let p = PersistentArrayExt::get(&ps, i)
-            .expect("index in range")
-            .clone();
+    for p in get_reset_postponed(m).elems() {
         let ctx =
             crate::core::rt::core_m::copy_of(m.context()).with_def_eq_ctx_q(p.ctx_q().clone());
         let ok = m.with_meta_ctx(&ctx, |m| {
