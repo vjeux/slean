@@ -2493,7 +2493,6 @@ slean-olean-abi	live	CLOSURE_HOOK	once	immutable	registered once at start-up, be
 slean-olean-abi	reader	PACK_PREBUILD_HOOK	once	immutable	registered once, before any snapshot is read: the same whatever ran before
 slean-olean-abi	reader	PACK_RESOLVE_HOOK	once	immutable	registered once, before any snapshot is read: the same whatever ran before
 slean-olean-abi	reader	DEP_VIEWS_BUILT	atomic	process	a statistic, read only for a log
-slean-olean-abi	reader	EARLIER	lock	immutable	the files that regions were read from of whose paths there are later ones, by the regions' roots, which stay: the same file whatever ran before
 slean-olean-abi	reader	FROM_PACKS	lock	immutable	the packs that regions were made from whose paths name no file, by the regions' roots, which stay: the same pack whatever ran before
 slean-olean-abi	reader	READS	atomic	process	statistics, read only for a log
 slean-olean-abi	reader	SHARED_READS	atomic	process	a statistic, read only for a log

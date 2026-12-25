@@ -102,6 +102,14 @@ struct SharedRegion {
     base_addr: usize,
     is_mmap: bool,
     sealed: Option<std::sync::Arc<str>>,
+    /// The regions that earlier reads of the path made of a file, whose bytes stay, too ([`identity_of`]).
+    earlier: Vec<Earlier>,
+}
+
+/// A region that isn't the latest of its path any more: its root, and what was read into it.
+struct Earlier {
+    root: usize,
+    read: Read,
 }
 
 /// What a read read, for a later one to ask whether the file still holds it ([`same_identity`],
@@ -379,6 +387,15 @@ impl SharedRegion {
         since != 0 && self.same_at.load(std::sync::atomic::Ordering::Acquire) >= since
     }
 
+    /// What was read into the region of the path that has the root `root`: this one, or an earlier one.
+    fn read_into(&self, root: usize) -> Option<&Read> {
+        if self.root == root {
+            return Some(&self.read);
+        }
+        let earlier = self.earlier.iter().find(|e| e.root == root);
+        earlier.map(|e| &e.read)
+    }
+
     /// Whether it was read with the dependency regions `deps`, in order.
     fn is_of(&self, deps: &[RegionView]) -> bool {
         self.deps.len() == deps.len() && self.deps.iter().zip(deps).all(|(a, d)| *a == d.begin)
@@ -578,28 +595,24 @@ pub fn first_changed(
 /// The identity of the file that the region of root `root`, of the path `path`, was read from (that of
 /// the file opened), and what that told of later changes to the file, where it was asked, before its bytes were read
 /// ([`told_if_needed`]): only of [`Told::All`] may what is found out of them be recorded by it.
-/// `Some(None)` when a later read of the path made another region (which file this one is of, [`file_of`] still says).
-/// `None`: no read of this process loaded a region of it from a file of its own (a part
-/// built from a pack's rows, or decoded from one).
+/// `Some(None)` when the path has a region, and none of this root. `None`: no read of this process loaded a region of it from
+/// a file of its own (a part built from a pack's rows, or decoded from one).
 ///
 /// (By the path alone, one of two imports at once was given the identity of the version that the other
-/// had read since: what was found out of the old bytes was kept, and recorded, as of the new.)
+/// had read since: what was found out of the old bytes was kept, and recorded, as of the new. And an import's region was of no
+/// known file any more once the process had read the same file again: a file that nobody had touched counted as changed.)
 pub fn identity_of(path: &str, root: usize) -> Option<Option<(FileId, Option<Told>)>> {
     let key = slean_olean::archive::path_key(path.as_bytes());
     let t = shared().read().unwrap_or_else(|e| e.into_inner());
     let r = t.get(&key)?;
-    let id = match r.read.source {
-        Source::File(id) => id,
-        Source::Bytes(_) => return None,
+    let Some(read) = r.read_into(root) else {
+        return matches!(r.read.source, Source::File(_)).then_some(None);
     };
-    Some((r.root == root).then_some((id, r.read.told)))
+    match read.source {
+        Source::File(id) => Some(Some((id, read.told))),
+        Source::Bytes(_) => None,
+    }
 }
-
-/// The files that regions were read from whose paths a later read made another region of ([`file_of`]), by the regions' roots.
-static EARLIER: slean_base::sync::Mutex<slean_base::hash::table::FxHashMap<usize, FileId>> =
-    slean_base::sync::Mutex::new(slean_base::hash::table::FxHashMap::with_hasher(
-        slean_base::hash::table::FxBuildHasher,
-    ));
 
 /// The packs that regions were made from whose paths name no file ([`pack_of`]), by the regions' roots.
 static FROM_PACKS: slean_base::sync::Mutex<
@@ -621,16 +634,11 @@ pub fn pack_of(root: usize) -> Option<slean_pack::raw::Key> {
     packs.get(&root).copied()
 }
 
-/// spec 014 FR104: the file that the region of root `root`, of the path `path`, was read from, whatever was read of the path since. `None`
-/// as [`identity_of`] says it.
+/// The file that the region of root `root`, of the path `path`, was read from, whatever was read of the path since ([`identity_of`]);
+/// `None` where nobody knows, or it was none of its own.
 pub fn file_of(path: &str, root: usize) -> Option<FileId> {
-    match identity_of(path, root) {
-        Some(Some((id, _))) => Some(id),
-        _ => {
-            let earlier = EARLIER.lock().unwrap_or_else(|e| e.into_inner());
-            earlier.get(&root).copied()
-        }
-    }
+    let (id, _) = identity_of(path, root)??;
+    Some(id)
 }
 
 /// spec 011 FR32: the identity of the file that the region of root `root`, of the path `path`, was read from
@@ -646,11 +654,11 @@ pub fn told_identity(path: &str, root: usize) -> Option<FileId> {
 /// region isn't of a file of its own ([`identity_of`]). (Not of the region: its pointers were fixed there, if it isn't at
 /// its base address.)
 pub fn bytes_of(path: &str, root: usize) -> Option<[u8; 32]> {
-    let (id, _) = identity_of(path, root)??;
+    let id = file_of(path, root)?;
     let read = {
         let t = shared().read().unwrap_or_else(|e| e.into_inner());
         let r = t.get(&slean_olean::archive::path_key(path.as_bytes()))?;
-        (r.root == root).then(|| r.read.clone())?
+        r.read_into(root)?.clone()
     };
     let taken = read.digest.is_some().then(|| read.take_digest()).flatten();
     taken.or_else(|| crate::valid_cache::digest_file(path, &id))
@@ -748,13 +756,19 @@ fn shared_note(key: u128, at: u64, read: Read, deps: &[RegionView], loaded: &Loa
         base_addr: loaded.base_addr,
         is_mmap: loaded.is_mmap,
         sealed: loaded.sealed.clone(),
+        earlier: Vec::new(),
     };
     let mut t = shared().write().unwrap_or_else(|e| e.into_inner());
-    if let Some(old) = t.insert(key, region)
-        && let Source::File(id) = old.read.source
-    {
-        let mut earlier = EARLIER.lock().unwrap_or_else(|e| e.into_inner());
-        earlier.insert(old.root, id);
+    let Some(was) = t.insert(key, region) else {
+        return;
+    };
+    let mut earlier = was.earlier;
+    if matches!(was.read.source, Source::File(_)) {
+        let (root, read) = (was.root, was.read);
+        earlier.push(Earlier { root, read });
+    }
+    if let Some(now) = t.get_mut(&key) {
+        now.earlier = earlier;
     }
 }
 
@@ -2344,6 +2358,97 @@ mod tests {
         let e = read().unwrap_err();
         assert!(e.contains(REFUSED), "{e}");
         assert_eq!(text(&third), "y", "the earlier ones stay");
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// spec 011 FR32: a region is known by the file that it was read from, and its bytes by their digest, whatever later reads of the
+    /// path made: of the same file (the table made to say what `lean` finds of its import's: nothing that would know the file
+    /// again), and of another version. Its bytes are asked of the file only while that's the same.
+    #[test]
+    #[cfg(unix)]
+    fn an_earlier_region_is_known_by_the_file_it_was_read_from() {
+        let region = |text| region_of(text, 0x2700_0000);
+        let dir = std::env::temp_dir().join(format!("slean-earlier-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("M.olean").to_str().unwrap().to_string();
+        let key = slean_olean::archive::path_key(path.as_bytes());
+        let read = || {
+            // SAFETY: regions of the test's own.
+            let l = unsafe { read_file_with(&path, vec![], Policy::DATA) };
+            let root = l.unwrap().root as usize;
+            let mut t = shared().write().unwrap();
+            let r = &mut t.get_mut(&key).expect("just read").read;
+            (r.told, r.digest) = (None, None);
+            root
+        };
+        let now = || slean_base::observe::file_id(&path).unwrap();
+        let known = |root: usize| identity_of(&path, root).unwrap().map(|(id, _)| id);
+        let digest = |b: &[u8]| Some(slean_base::hash::digest(b));
+
+        let (x, y) = (region(b"x"), region(b"y"));
+        std::fs::write(&path, &x).unwrap();
+        let of_x = now();
+        let (first, second) = (read(), read());
+        assert_ne!(first, second, "two regions of one file");
+        assert_eq!([known(first), known(second)], [Some(of_x); 2]);
+        assert_eq!(
+            [bytes_of(&path, first), bytes_of(&path, second)],
+            [digest(&x); 2]
+        );
+
+        // (another file, whatever the clock says)
+        let next = dir.join("next");
+        std::fs::write(&next, &y).unwrap();
+        std::fs::rename(&next, &path).unwrap();
+        let third = read();
+        assert_ne!(now(), of_x);
+        assert_eq!([known(first), known(second)], [Some(of_x); 2]);
+        assert_eq!(known(third), Some(now()));
+        assert_eq!([bytes_of(&path, first), bytes_of(&path, second)], [None; 2]);
+        assert_eq!(bytes_of(&path, third), digest(&y));
+        assert_eq!([known(0), told_identity(&path, first)], [None; 2]);
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// spec 011 FR32: two regions of a file that was changed between their reads, and kept its identity (a store through a mapping, whose page
+    /// isn't written back yet): what each was read from is what its own read found.
+    #[test]
+    #[cfg(target_os = "linux")]
+    fn two_regions_of_one_identity_have_their_own_bytes() {
+        let dir = std::env::temp_dir().join(format!("slean-one-identity-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("M.olean").to_str().unwrap().to_string();
+        let (x, y) = (region_of(b"x", 0x2700_0000), region_of(b"y", 0x2700_0000));
+        std::fs::write(&path, &x).unwrap();
+        let file = std::fs::File::options()
+            .read(true)
+            .write(true)
+            .open(&path)
+            .unwrap();
+        let mut map = slean_olean::archive::map_writable(&file).unwrap();
+        // (the first store to the page is dated)
+        map[0] = x[0];
+        std::thread::sleep(std::time::Duration::from_millis(1100));
+        let read = || {
+            // SAFETY: regions of the test's own.
+            let l = unsafe { read_file_with(&path, vec![], Policy::DATA) };
+            l.unwrap().root as usize
+        };
+        let was = slean_base::observe::file_id(&path);
+        let first = reading_for(an_import(), read);
+        map.copy_from_slice(&y);
+        assert_eq!(
+            slean_base::observe::file_id(&path),
+            was,
+            "the store is dated by now: change this test"
+        );
+        let second = reading_for(an_import(), read);
+        assert_ne!(first, second);
+        let digest = |b: &[u8]| Some(slean_base::hash::digest(b));
+        assert_eq!(
+            [bytes_of(&path, first), bytes_of(&path, second)],
+            [digest(&x), digest(&y)]
+        );
         std::fs::remove_dir_all(&dir).unwrap();
     }
 
