@@ -40,13 +40,13 @@ struct Held {
     /// The hash of how the file begins, where its identity doesn't tell all.
     start: Option<slean_base::hash::Digest>,
     number: Version,
-    /// The process's mapping of it, while somebody has it.
-    map: Mutex<Weak<ReadOnlyMap>>,
+    /// The process's mapping of this version, while somebody has it.
+    map: Arc<Mutex<Weak<ReadOnlyMap>>>,
 }
 
 /// How much of a file's start is compared where its identity doesn't tell all: a pack's whole header, whose content id
-/// is a hash of the rest.
-const START: usize = 4096;
+/// is a hash of the rest, and its directory, with a hash of each section (slean-pack opens none whose directory ends later).
+pub const START: usize = 4096;
 
 /// The versions that [`open`] gave last, by their files: at most [`FILES`], whatever a process that stays opens. One
 /// that's forgotten gets another number, and what was made of it is made again.
@@ -59,23 +59,27 @@ const FILES: usize = 1 << 17;
 /// it was opened before, by this path or another one that leads to it, for as long as it's the same version:
 ///
 /// - where the kernel can say it, always ([`Told::All`]: the user's own files on ext4, XFS and btrfs);
-/// - elsewhere (a Docker image's overlay, tmpfs, another user's file), unless its identity or its first 4 KiB are
-///   others. That leaves out a program that stores into the file through a mapping and keeps its start.
+/// - elsewhere (a Mac, a Docker image's overlay, tmpfs, another user's file), unless its identity or its first 4 KiB are
+///   others, also in the seconds after it was written. That leaves out a program that stores into the file through a mapping, or
+///   writes it in the same step of the clock that dates its changes, and keeps its start.
 ///
-/// One that may be being written has another number each time.
+/// One of which the kernel says that it may be changing ([`Told::Changing`]) is another each time that it's opened, and none of those is kept.
+/// (Until Dec 25, 2026 every file had another number each time in its first three seconds where the kernel says nothing: a `lean`
+/// that had just unpacked Lean's library there mapped it anew, and read all of it, at each of the many times that it opened it.)
 pub fn open(path: &Path) -> io::Result<Opened> {
     let file = slean_base::observe::open(path)?;
     let md = file.metadata()?;
     let (id, place) = (FileId::of(&md), place_of(&file, &md)?);
     let known = |opened: &Option<HashMap<Place, Arc<Held>>>| {
         let held = opened.as_ref()?.get(&place)?;
-        (held.id == id && held.told != Told::None).then(|| held.clone())
+        (held.id == id).then(|| held.clone())
     };
     let same = |held: Arc<Held>| {
         let start = held.start.as_ref().map(|_| start_of(&file)).transpose()?;
         io::Result::Ok((start == held.start).then_some(held))
     };
-    let held = known(&OPENED.read().unwrap_or_else(|e| e.into_inner()));
+    // (what is told of a file that was just written may be more by now)
+    let held = known(&OPENED.read().unwrap_or_else(|e| e.into_inner())).filter(|h| h.told.lasts());
     if let Some(held) = held.map(same).transpose()?.flatten() {
         return Ok(Opened { file, held });
     }
@@ -83,21 +87,34 @@ pub fn open(path: &Path) -> io::Result<Opened> {
     // Asked before anything of the file is read, so that it holds for what is.
     let told = told(path, &id);
     let start = (told != Told::All).then(|| start_of(&file)).transpose()?;
+    let version = |before: Option<Arc<Held>>| {
+        static NUMBERS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+        let (number, map) = match before {
+            Some(held) => (held.number, held.map.clone()),
+            None => {
+                let nth = NUMBERS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                (Version(nth), Arc::default())
+            }
+        };
+        Arc::new(Held {
+            id,
+            told,
+            place,
+            start,
+            number,
+            map,
+        })
+    };
+    if told == Told::Changing {
+        let held = version(None);
+        return Ok(Opened { file, held });
+    }
     let mut opened = OPENED.write().unwrap_or_else(|e| e.into_inner());
-    // (another thread may have opened the same version meanwhile)
-    let held = match known(&opened).filter(|h| h.told == told && h.start == start) {
-        Some(held) => held,
-        None => {
-            static NUMBERS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
-            let nth = NUMBERS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-            let held = Arc::new(Held {
-                id,
-                told,
-                place,
-                start,
-                number: Version(nth),
-                map: Mutex::new(Weak::new()),
-            });
+    // (opened before: what is told of it may be more by now, or another thread has just opened it)
+    let held = match known(&opened).filter(|h| h.start == start) {
+        Some(held) if held.told == told => held,
+        before => {
+            let held = version(before);
             let opened = opened.get_or_insert_default();
             if opened.len() >= FILES {
                 opened.clear();
@@ -264,8 +281,18 @@ pub enum Told {
     /// dated. Enough for what is recorded of the file for other processes, which have nothing else to go
     /// by; what this process knows of its bytes goes by the bytes.
     Most,
-    /// It may be changing, or change again and keep it.
+    /// Nothing: it changed a moment ago, and nobody can say whether that was all.
     None,
+    /// It may be changing. The kernel says so: somebody has it open for writing, or mapped so, or it changed in the present
+    /// step of the clock that dates its changes. Or it couldn't be asked. The next change may leave the identity as it is.
+    Changing,
+}
+
+impl Told {
+    /// Whether the identity will stand for the file as it is now, in this process and for others.
+    pub fn lasts(self) -> bool {
+        matches!(self, Told::All | Told::Most)
+    }
 }
 
 /// spec 011 FR32: what the identity `id` of the file `path` tells of its later changes. Asked before
@@ -284,7 +311,8 @@ pub enum Told {
 pub fn told(path: &Path, id: &FileId) -> Told {
     match std::fs::File::open(path).and_then(|file| told_of(&file)) {
         Ok((now, told)) if now == *id => told,
-        _ => Told::None,
+        // (another file by now, or nobody was asked: there may be no descriptor left for it)
+        _ => Told::Changing,
     }
 }
 
@@ -298,7 +326,7 @@ pub fn told_of(file: &std::fs::File) -> io::Result<(FileId, Told)> {
     if leases_tell(file.as_raw_fd()) {
         match lease(file) {
             Some(true) if id.changed_before(step) => return Ok((id, Told::All)),
-            Some(_) => return Ok((id, Told::None)),
+            Some(_) => return Ok((id, Told::Changing)),
             None => {}
         }
     }
@@ -417,7 +445,7 @@ mod tests {
         // past the clock's step, and settled where the kernel says nothing
         std::thread::sleep(Duration::from_millis(3200));
         let one = open(&path).unwrap();
-        assert_ne!(one.told(), Told::None);
+        assert!(one.told().lasts());
         let again = open(&path).unwrap();
         assert_eq!((again.number(), again.id()), (one.number(), one.id()));
         let map = one.mapped().unwrap();
@@ -478,11 +506,107 @@ mod tests {
         if leases_tell(std::fs::File::open(&path).unwrap().as_raw_fd()) {
             std::thread::sleep(Duration::from_millis(1100));
             let (a, b) = (open(&path).unwrap(), open(&path).unwrap());
-            assert_eq!((a.told(), a.id()), (Told::None, b.id()));
+            assert_eq!((a.told(), a.id()), (Told::Changing, b.id()));
             assert_ne!(a.number(), b.number());
         }
         drop(writer);
         std::fs::remove_file(&path).unwrap();
+    }
+
+    /// spec 011 FR33: where nobody can say whether a file is still written it's one version from the start, mapped once, and what is
+    /// told of it is more once some seconds have passed. Written anew in its place it's another at once, if its start is.
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn a_new_file_is_one_version_where_nobody_can_say() {
+        let dir = Path::new("/dev/shm");
+        if !dir.is_dir() || leases_tell(std::fs::File::open(dir).unwrap().as_raw_fd()) {
+            return;
+        }
+        let path = dir.join(format!("slean-new-{}", std::process::id()));
+        std::fs::write(&path, [7; 9000]).unwrap();
+        let one = open(&path).unwrap();
+        assert_eq!(one.told(), Told::None);
+        let map = one.mapped().unwrap();
+        let two = open(&path).unwrap();
+        assert_eq!((two.number(), two.told()), (one.number(), Told::None));
+        assert!(Arc::ptr_eq(&two.mapped().unwrap(), &map));
+        std::thread::sleep(Duration::from_millis(3200));
+        let three = open(&path).unwrap();
+        assert_eq!((three.number(), three.told()), (one.number(), Told::Most));
+        assert!(Arc::ptr_eq(&three.mapped().unwrap(), &map));
+        // (whatever its times say)
+        let when = std::fs::metadata(&path).unwrap().modified().unwrap();
+        std::fs::write(&path, [8; 9000]).unwrap();
+        std::fs::File::options()
+            .write(true)
+            .open(&path)
+            .unwrap()
+            .set_modified(when)
+            .unwrap();
+        assert_ne!(open(&path).unwrap().number(), one.number());
+        std::fs::remove_file(&path).unwrap();
+    }
+
+    /// spec 011 FR33: a file that the kernel couldn't be asked about, since the process has no descriptor left to ask with, may be changing:
+    /// with a byte stored into it through a mapping in between, two versions, though its identity and its start stay. (perf-snapshot,
+    /// Dec 25, 2026.) It's asked in a process of its own, which gives its descriptors away.
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn a_file_that_nobody_was_asked_about_is_no_version_twice() {
+        let name = "file::tests::a_file_that_nobody_was_asked_about_is_no_version_twice";
+        // (the process of its own is told by its name for the file, a second filter that no test's name has)
+        let of = |arg: String| arg.strip_prefix("file=").map(str::to_owned);
+        let Some(path) = std::env::args().find_map(of) else {
+            let path = file("asked");
+            std::fs::write(&path, [7; 9000]).unwrap();
+            let own = std::process::Command::new(std::env::current_exe().unwrap())
+                .args(["--exact", name])
+                .arg(format!("file={}", path.display()))
+                .output()
+                .unwrap();
+            std::fs::remove_file(&path).unwrap();
+            let said = String::from_utf8_lossy(&own.stdout);
+            assert!(own.status.success() && said.contains("1 passed"), "{said}");
+            return;
+        };
+        let path = Path::new(&path);
+        let writes = std::fs::File::options()
+            .read(true)
+            .write(true)
+            .open(path)
+            .unwrap();
+        // SAFETY: a file of this test's own.
+        let mut map = unsafe { memmap2::MmapMut::map_mut(&writes) }.unwrap();
+        let few = libc::rlimit {
+            rlim_cur: 64,
+            rlim_max: 64,
+        };
+        // SAFETY: lowers this process's own limit.
+        assert_eq!(unsafe { libc::setrlimit(libc::RLIMIT_NOFILE, &few) }, 0);
+        // (one is left: enough to open the file, and not to ask about it)
+        let mut taken = Vec::new();
+        while let Ok(another) = writes.try_clone() {
+            taken.push(another);
+        }
+        taken.pop();
+        let read = |opened: &Opened| {
+            let mut byte = [0];
+            opened.read_whole_at(&mut byte, 8000).unwrap();
+            byte[0]
+        };
+        // (a store is dated where the page was written back before it, which the system does when it likes: then it's tried again)
+        let mut tries = (0..100).map(|_| {
+            [7, 8].map(|byte| {
+                map[8000] = byte;
+                let opened = open(path).unwrap();
+                (opened.id(), read(&opened), opened.number())
+            })
+        });
+        let [one, two] = tries
+            .find(|[one, two]| one.0 == two.0)
+            .expect("each store was dated");
+        assert_eq!((one.1, two.1), (7, 8));
+        assert_ne!(one.2, two.2);
     }
 
     /// spec 011 FR32: where a file's identity doesn't tell all, its start does: on tmpfs, a store through a mapping that
@@ -559,7 +683,7 @@ mod tests {
         let (told, id) = told_now();
         assert_eq!(told, Told::All);
         let mut writer = std::fs::File::options().write(true).open(&path).unwrap();
-        assert_eq!(told_now(), (Told::None, id), "open for writing");
+        assert_eq!(told_now(), (Told::Changing, id), "open for writing");
         writer.write_all(&[8]).unwrap();
         drop(writer);
         assert_ne!(told_now().1, id, "written: another identity");
@@ -568,7 +692,7 @@ mod tests {
         assert_eq!(told, Told::All);
         assert_eq!(
             super::told(&path, &FileId::default()),
-            Told::None,
+            Told::Changing,
             "another"
         );
         // nothing is left of the lease: a writer that would not wait is let in
@@ -591,7 +715,7 @@ mod tests {
         assert_ne!(told_now().1, id, "stored: another identity");
         // which keeps the file open for writing, though the program closed it
         std::thread::sleep(std::time::Duration::from_millis(1100));
-        assert_eq!(told_now().0, Told::None, "mapped for writing");
+        assert_eq!(told_now().0, Told::Changing, "mapped for writing");
         drop(map);
         super::until_closed(&path);
         assert_eq!(told_now().0, Told::All);

@@ -994,7 +994,7 @@ pub unsafe fn read_file_with(
         let later = wanted
             && at_base
             && LATER.with_borrow(Option::is_some)
-            && told != Some(Told::None)
+            && told.is_none_or(Told::lasts)
             && crate::valid_cache::known(&file_id, Policy::DATA)
             && !shared()
                 .read()
@@ -1017,7 +1017,7 @@ pub unsafe fn read_file_with(
         // (at the last try, one that changed under each read is known by no identity: it's walked, spec 017
         // FR22, and nothing is recorded of it)
         let id = (digest != Some(None)).then_some(file_id);
-        let lasting = told != Some(Told::None);
+        let lasting = told.is_none_or(Told::lasts);
         // SAFETY: the buffer holds the file's `size` bytes.
         let finished = unsafe {
             finish(
@@ -1128,7 +1128,7 @@ pub fn parts_validate(parts: &[&str]) -> Result<(), String> {
         let failed = |e: std::io::Error| format!("failed to read '{path}': {e}");
         let file = std::fs::File::open(path).map_err(failed)?;
         let (id, told) = slean_olean::file::told_of(&file).map_err(failed)?;
-        let lasting = told != Told::None;
+        let lasting = told.lasts();
         let header = Header::of(&file, id.size()).map_err(failed)?;
         let header = header.map_err(|w| w.at(path))?;
         let refused = |r: String| format!("failed to read '{path}': {REFUSED}: {r}");

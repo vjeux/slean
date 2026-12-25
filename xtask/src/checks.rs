@@ -295,6 +295,10 @@ pub(crate) const TABLE: Table = &[
     ("stale-code-check", Full(Lake, 6, Of(&[Packs]))),
     ("own-files-check", Full(Lake, 1, Of(&[Packs, LakeItself]))),
     (
+        "new-toolchain-check --toolchain {toolchain}",
+        Full(Lake, 1, Of(&[Packs])),
+    ),
+    (
         "stale-native-check --toolchain {toolchain}",
         Full(Lake, 2, OnMain),
     ),

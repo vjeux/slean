@@ -403,6 +403,13 @@ impl Pack {
             .and_then(|d| d.checked_add(HEADER_LEN))
             .filter(|&e| e <= b.len())
             .ok_or(Error::Truncated("directory"))?;
+        // (spec 011 FR33: where nobody tells of a file's changes, a version of it is known by that much, with a hash of each section)
+        let start = slean_olean::file::START;
+        if dir_end > start {
+            return Err(Error::Directory(format!(
+                "{n} sections: it ends past the first {start} bytes"
+            )));
+        }
         let mut sections = Vec::with_capacity(n);
         let mut prev_end = dir_end;
         for i in 0..n {
@@ -1135,6 +1142,15 @@ mod tests {
         let mut b = good.clone();
         b[off..off + 8].copy_from_slice(&0u64.to_le_bytes());
         assert!(matches!(open(b), Err(Error::Directory(_))));
+        // Two sections more in the directory than fit into the part of the file that's compared.
+        let mut b = good.clone();
+        b.resize(1 << 16, 0);
+        let most = (slean_olean::file::START - HEADER_LEN) / DIR_ENTRY_LEN;
+        for (n, fits) in [(most as u32, true), (most as u32 + 1, false)] {
+            b[84..88].copy_from_slice(&n.to_le_bytes());
+            let too_long = |e: &Error| e.to_string().contains("past the first");
+            assert_eq!(open(b.clone()).is_err_and(|e| too_long(&e)), !fits, "{n}");
+        }
         // Rows past their tables.
         let p = open(good.clone()).unwrap();
         assert!(matches!(p.values().unwrap().get(3), Err(Error::Row { .. })));
