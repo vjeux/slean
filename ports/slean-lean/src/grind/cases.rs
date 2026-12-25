@@ -74,18 +74,6 @@ pub fn cases_types_is_split(s: &CasesTypes, decl_name: &Name) -> bool {
     cases_map(s).find(decl_name).is_some() || is_builtin_eager_cases(decl_name)
 }
 
-/// `isInductive? declName` (`Lean.MonadEnv`).
-fn is_inductive_q(m: &mut CoreM<'_>, decl_name: &Name) -> Option<InductiveVal> {
-    let env = crate::core::rt::core_m::CoreOps::env(m);
-    match crate::env::environment::find_q(env, decl_name.clone(), false)
-        .get()
-        .map(|c| c.view())
-    {
-        Some(ConstantInfoView::InductInfo { val }) => Some(val.clone()),
-        _ => None,
-    }
-}
-
 /// `isCasesAttrCandidate? declName eager`: `declName` when it is an inductive type, non-recursive
 /// for an eager split.
 pub fn is_cases_attr_candidate_q(
@@ -93,7 +81,10 @@ pub fn is_cases_attr_candidate_q(
     decl_name: Name,
     eager: bool,
 ) -> Res<LOption<Name>> {
-    Ok(match is_inductive_q(m, &decl_name) {
+    // (by its kind: a theorem's proof isn't waited for)
+    let env = crate::core::rt::core_m::CoreOps::env(m);
+    let info = crate::env::monad_env::is_inductive_core_q(env, decl_name.clone());
+    Ok(match info.get() {
         Some(info) if !info.is_rec() || !eager => LOption::some(decl_name),
         _ => LOption::none(),
     })
