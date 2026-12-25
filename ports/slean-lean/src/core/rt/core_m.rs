@@ -33,6 +33,11 @@ pub trait CoreOps<'a> {
     fn is_diagnostics_enabled(&self) -> bool;
     /// `modifyEnv f`: also resets `Core.State.cache`.
     fn modify_env(&mut self, f: impl FnOnce(Environment) -> Environment);
+    /// The name generator, for [`CoreOps::give_names_back`].
+    fn names(&self) -> lean_types::init::meta_types::NameGenerator;
+    /// Gives back every name made since `names` was asked for, all of them for work that Lean doesn't do and none of them kept: what
+    /// follows gets the names that it gets in Lean. (The compiler orders variables by them.)
+    fn give_names_back(&mut self, names: lean_types::init::meta_types::NameGenerator);
     /// `Core.checkSystem module`: interrupts and the heartbeat limit.
     fn check_system(&mut self, module: &str) -> CoreResult<()>;
     /// `Core.checkInterrupted`.
@@ -94,6 +99,14 @@ impl<'a> CoreOps<'a> for CoreM<'a> {
             }
             lean_types::lean::core_m::State::from_obj(o).with_cache(cache)
         });
+    }
+
+    fn names(&self) -> lean_types::init::meta_types::NameGenerator {
+        self.with_state(|s| s.ngen().clone())
+    }
+
+    fn give_names_back(&mut self, names: lean_types::init::meta_types::NameGenerator) {
+        self.state().update(|s| s.with_ngen(names));
     }
 
     fn check_system(&mut self, module: &str) -> CoreResult<()> {
