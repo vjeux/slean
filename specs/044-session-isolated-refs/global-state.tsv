@@ -2659,6 +2659,7 @@ slean-rt-core	rc_census	RELEASED_BY	lock	process	the reference-count census (SLE
 slean-rt-core	rc_census	SHAPES	lock	process	the reference-count census (SLEAN_LOG=rc-census), statistics read only for a log
 slean-rt-core	rc_census	SITES	lock	process	the reference-count census (SLEAN_LOG=rc-census), statistics read only for a log
 slean-rt-core	rc_census	TOTALS	static	process	the reference-count census's totals, read only for a log
+slean-rt-core	reporting	OF_THE_PROCESS	static	process	spec 010 FR101: which threads report what the process, but for its sessions, has to say, for whoever ends it: a session has its own (`Session::reports`)
 slean-rt-core	rc_census::Symbols::shared	S	once	process	the executable's function symbols, loaded once for the censuses' reports (SLEAN_LOG=rc-census, heap-sites), read only for a log
 slean-rt-core	session	CARRY	atomic	process	whether tasks carry the session bound where they were made: set once, by enable or a first Session::run (spec 033 FR7), the same for every session
 slean-rt-core	session	ENABLED	atomic	immutable	whether the process runs sessions, set once before them (enable)

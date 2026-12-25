@@ -208,6 +208,9 @@ pub(crate) fn stop(how: Stop, message: &[u8]) {
     let Some(runner) = state.runner.get() else {
         return;
     };
+    if matches!(how, Stop::Exit(_)) && !state.gone() {
+        crate::reporting::before_the_end();
+    }
     // Before the session ends, so that whoever ends it lets go of nothing.
     state.stuck.store(true, Ordering::Release);
     crate::runs::stopped(s.effects_at());

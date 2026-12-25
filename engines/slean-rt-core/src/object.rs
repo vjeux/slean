@@ -119,6 +119,7 @@ pub fn set_shell_catches() {
 /// (a task, such as an `#eval`; a compiled program's `main`) nothing does: the release's libc++
 /// reports it and aborts (`SIGABRT`). slean-compiler-ir's natives for the bindings call it.
 pub fn llvm_unavailable(line: u32) -> ! {
+    crate::reporting::before_the_end();
     cerr(
         format!(
             "LEAN ASSERTION VIOLATION\nFile: {RELEASE_LLVM_CPP}\nLine: {line}\nfalse && (\"Please build a version of Lean4 with -DLLVM=ON to invoke \" \"the LLVM backend function.\")\n"
@@ -344,6 +345,9 @@ fn print_backtrace(force_stderr: bool) {
 }
 
 fn lean_panic_impl(msg: &[u8], force_stderr: bool) {
+    if should_abort_on_panic() || EXIT_ON_PANIC.load(Ordering::Relaxed) {
+        crate::reporting::before_the_end();
+    }
     if PANIC_MESSAGES.load(Ordering::Relaxed) {
         crate::observe::outside();
         panic_eprintln(msg, force_stderr);

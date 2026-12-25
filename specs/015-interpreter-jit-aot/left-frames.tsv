@@ -229,6 +229,7 @@ slean-rt-core	observe	Outside	drop	apart	what a function of the runtime's says i
 slean-rt-core	observe::own	Restore	drop	noted	the thread-local it puts back is
 slean-rt-core	own_pid	Idle	drop	apart	around slean's own work with files
 slean-rt-core	rc_census	Local	drop	thread	given back when the thread ends
+slean-rt-core	reporting	Reporting	drop	undone	it says itself what is to be done (`if_left`)
 slean-rt-core	runs::imp	OfLakes	drop	apart	around slean's own work with files
 slean-rt-core	runs::imp	Run	drop	apart	around a whole run, or a wait
 slean-rt-core	runs::imp	Starting	drop	apart	around slean's own work with files
