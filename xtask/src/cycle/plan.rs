@@ -206,6 +206,28 @@ impl State {
         self.said_of(commit, row).map(|s| s.ended)
     }
 
+    /// Forgets `commits`, which `main` hasn't got any more, and what was looked for among them.
+    pub(crate) fn lost(&mut self, commits: &[String]) {
+        let is_lost = |c: &String| commits.contains(c);
+        let lost: Vec<String> = self.main.iter().filter(|c| is_lost(c)).cloned().collect();
+        self.main.retain(|c| !is_lost(c));
+        self.said.retain(|c, _| !is_lost(c));
+        self.searches.retain(|s| !s.commits.iter().any(is_lost));
+        if !lost.is_empty() {
+            // (they count for the newest, which is another now)
+            self.silent.clear();
+        }
+        for c in lost {
+            let last = self.newest().map_or("", |c| short(c));
+            let text = format!(
+                "**`main` no longer has `{}`.** The cycle has forgotten it and goes on from `{last}`.",
+                short(&c)
+            );
+            let about = vec![];
+            self.say(format!("{c} is lost"), Tell { about, text });
+        }
+    }
+
     /// Takes `main` as it is now, the newest last, with the checks of its table. An error where it isn't what it was with more on top.
     pub(crate) fn main_is(&mut self, commits: &[String], rows: Vec<Row>) -> Result<(), String> {
         let from = match self.newest() {

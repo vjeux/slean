@@ -11,7 +11,7 @@ use plan::{BUILDS, Given, Has, Job, State, Tell};
 pub(crate) use plan::{Row, Said};
 pub(crate) use search::Ended;
 use slean_oracle::slean::truncate;
-use std::collections::BTreeSet;
+use std::collections::{BTreeSet, HashMap};
 use std::io::Write as _;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
@@ -23,7 +23,7 @@ pub const USAGE: &str = "  cycle work --store DIR --clone URL [--by COMMAND] [--
       One machine of the cycle (spec 004 FR89), without an end: asks the store for its next job, does it in this worktree, which it needs
       for itself, and says what came of it. A job is some of the checks that `main`'s newest commit lacks, by `full-check`; or one check on an older commit, to
       find since when it's wrong; or, when nothing is lacking, those that go by random numbers again, with new ones. The store is the
-      directory DIR, here or where COMMAND, with a program and its arguments behind it, runs that; `main` is that of the clone at URL.
+      directory DIR, here or where COMMAND, with a program and its arguments behind it, runs that; `main` is that of the clone at URL, one for all machines.
       What it has to say goes to `--tell`, a program that gets the commits it's about as its arguments and the text on its input. A
       file `stop` in the store ends every machine after its job, `stop.NAME` one.
   cycle now --store DIR [--by COMMAND]
@@ -358,23 +358,31 @@ impl Worker<'_> {
         crate::git::out(&self.root, args)
     }
 
-    /// `main` as it is, the newest last, from the newest that the cycle knows.
-    fn main(&self, known: Option<&String>) -> Result<Vec<String>, String> {
+    /// Those of the commits `known` that `main` hasn't got any more, and `main` as it is, the newest last, from the last of the others on. (One
+    /// that nobody else has yet may get another text. On Dec 25, 2026 the cycle asked for such a one's old hash every half minute, for an hour.)
+    fn main(&self, known: &[String]) -> Result<(Vec<String>, Vec<String>), String> {
         let to = "+refs/heads/main:refs/cycle/main";
         // (a clone that a command of the machine's reaches)
         let allow = "protocol.ext.allow=always";
         self.git(&["-c", allow, "fetch", "-q", "--no-tags", &self.clone, to])?;
-        let newest = self.git(&["rev-parse", "refs/cycle/main"])?;
-        let Some(known) = known else {
-            return Ok(vec![newest]);
+        // (one question for all of them: a git that fails is an error, and no answer about any)
+        let there = self.git(&["rev-list", "--first-parent", "refs/cycle/main"])?;
+        let there: Vec<&str> = there.lines().collect();
+        let newest = there.first().ok_or("cycle: there's no `main`")?.to_string();
+        let Some(oldest) = known.first() else {
+            return Ok((vec![], vec![newest]));
         };
-        if self.git(&["merge-base", known, &newest])? != *known {
-            return Err(format!("cycle: `main` no longer has {known}"));
-        }
-        let since = format!("{known}..{newest}");
-        let new = self.git(&["rev-list", "--reverse", "--first-parent", &since])?;
-        let known = std::iter::once(known.clone());
-        Ok(known.chain(new.lines().map(str::to_string)).collect())
+        let places: HashMap<&str, usize> = there.iter().enumerate().map(|(i, c)| (*c, i)).collect();
+        let is_there = |c: &String| places.contains_key(c.as_str());
+        let Some(last) = known.iter().rposition(is_there) else {
+            // Nothing that the cycle knows is there: it begins anew, if this is the same repository.
+            self.git(&["merge-base", oldest, &newest])
+                .map_err(|e| format!("cycle: `main` has no commit that the cycle knows: {e}"))?;
+            return Ok((known.to_vec(), vec![newest]));
+        };
+        let since = &there[..=places[known[last].as_str()]];
+        let main = since.iter().rev().map(|c| c.to_string());
+        Ok((known[last + 1..].to_vec(), main.collect()))
     }
 
     /// Asks for a job, and does it.
@@ -387,7 +395,7 @@ impl Worker<'_> {
             return Ok(Asked::Stop);
         }
         let known = self.store.read()?;
-        let main = self.main(known.newest())?;
+        let (gone, main) = self.main(&known.main)?;
         let newest = main.last().ok_or("cycle: there's no `main`")?;
         let rows = match known.newest() == Some(newest) {
             true => known.rows,
@@ -396,6 +404,7 @@ impl Worker<'_> {
         let machines = known.machines.into_keys().collect();
         let (names, records) = self.records(&main, &known.read, &machines)?;
         let given = self.store.change(|s| {
+            s.lost(&gone);
             s.main_is(&main, rows.clone())?;
             for (commit, row, said) in &records {
                 s.heard_of(commit, row, said.clone());
@@ -879,6 +888,71 @@ mod tests {
         let state = m.at("m1").store.read().unwrap();
         assert!(state.searches.is_empty(), "{:?}", state.searches);
         assert_eq!(m.told("m1").len(), 1);
+    }
+
+    /// spec 004 FR89: a commit that `main` loses is forgotten, and told once, whether another one comes in its place or none; what's known of those
+    /// before it stays. A `main` that has nothing the cycle knows changes nothing.
+    #[test]
+    fn a_commit_that_main_loses_is_forgotten() {
+        let m = Machines::new("cycle-lost");
+        let all = ["m1", "m2"];
+        m.lands("a-file");
+        m.work(&all);
+        let git = |args: &[&str]| crate::git::out(&m.repo.dir(), args).unwrap();
+        let before = m.repo.at("main");
+        let old = m.lands("bad-lint");
+        m.work(&all);
+        m.files.ran.lock().unwrap().clear();
+        git(&["commit", "-q", "--amend", "-m", "says it better"]);
+        git(&["push", "-q", "--force", "origin", "HEAD:main"]);
+        let new = m.repo.at("main");
+        assert_ne!(old, new);
+        m.work(&all);
+        let state = || m.at("m1").store.read().unwrap();
+        let of = |c: &String| format!("lints {c}");
+        let lost = |c: &String| format!("{c} is lost");
+        let told = BTreeSet::from([of(&old), lost(&old), of(&new)]);
+        assert_eq!(m.told("m1"), told);
+        assert_eq!(state().main.last(), Some(&new));
+        assert!(!state().main.contains(&old) && !state().said.contains_key(&old));
+        assert!(state().said.contains_key(&before));
+
+        // main as it was before both
+        m.files.ran.lock().unwrap().clear();
+        git(&["reset", "-q", "--hard", &before]);
+        git(&["push", "-q", "--force", "origin", "HEAD:main"]);
+        m.work(&all);
+        assert_eq!(state().main.last(), Some(&before));
+        assert!(state().searches.is_empty());
+        let once = |(_, h): &(String, How)| h.again;
+        assert!(
+            m.files.ran.lock().unwrap().iter().all(once),
+            "what's known of it stays"
+        );
+
+        let known = state();
+        git(&["checkout", "-q", "--orphan", "another"]);
+        git(&["commit", "-q", "--allow-empty", "-m", "nothing of ours"]);
+        git(&["push", "-q", "--force", "origin", "HEAD:main"]);
+        let why = m.at("m1").one_job().unwrap_err();
+        assert!(why.contains("no commit that the cycle knows"), "{why}");
+        assert_eq!(state().main, known.main);
+    }
+
+    /// spec 004 FR89: a cycle that knows one commit alone, which gets another text, begins anew with it.
+    #[test]
+    fn the_only_commit_it_knows_is_lost() {
+        let m = Machines::new("cycle-lost-first");
+        let old = m.lands("a-file");
+        m.work(&["m1"]);
+        assert_eq!(m.at("m1").store.read().unwrap().main, [old]);
+        let git = |args: &[&str]| crate::git::out(&m.repo.dir(), args).unwrap();
+        git(&["commit", "-q", "--amend", "-m", "says it better"]);
+        git(&["push", "-q", "--force", "origin", "HEAD:main"]);
+        m.work(&["m1", "m2"]);
+        let state = m.at("m1").store.read().unwrap();
+        assert_eq!(state.main, [m.repo.at("main")]);
+        assert_eq!(state.said.len(), 1);
     }
 
     /// spec 004 FR89: what machines say at once is all there afterwards.
