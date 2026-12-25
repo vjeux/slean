@@ -15,6 +15,7 @@
 
 use crate::util::{self, Args};
 use slean_base::random::Random;
+use slean_pack::write::sealed_again;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
@@ -215,36 +216,6 @@ impl Harm {
         }
         b
     }
-}
-
-/// A raw pack's ids made right again after a change: each section's in the directory, then the content id, as slean-pack
-/// computes them. A pack whose header or directory no longer reads is left as it is: it is refused at the door either way.
-pub(crate) fn sealed_again(bytes: Vec<u8>) -> Vec<u8> {
-    use slean_pack::format::{DIR_ENTRY_LEN, HEADER_LEN};
-    let Ok(pack) = slean_pack::raw::Pack::of_bytes(bytes.clone()) else {
-        return bytes;
-    };
-    let mut b = bytes;
-    let hashes: Vec<[u8; 32]> = pack
-        .sections
-        .iter()
-        .map(|s| slean_base::hash::digest(&b[s.range.clone()]))
-        .collect();
-    for (i, h) in hashes.iter().enumerate() {
-        // (a directory entry's id is its section's digest's first 16 bytes, at its byte 40)
-        let at = HEADER_LEN + i * DIR_ENTRY_LEN + 40;
-        b[at..at + 16].copy_from_slice(&h[..16]);
-    }
-    let mut toolchain = [0u8; 32];
-    toolchain.copy_from_slice(&b[16..48]);
-    let sections = pack.sections.iter().zip(&hashes);
-    let id = slean_pack::write::content_id_of(
-        b[12],
-        &toolchain,
-        sections.map(|(s, h)| (s.kind, s.level, s.rows, s.logical, h)),
-    );
-    b[48..80].copy_from_slice(&id);
-    b
 }
 
 /// The group `single`'s changes to a file of `len` bytes: `n` of them, one place each, the places of every other one spread

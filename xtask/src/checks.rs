@@ -470,6 +470,11 @@ const ASKED_FOR: &[(&str, &str)] = &[
     ("crate-tests", " --exact "),
     // The lines that the oracle's own test writes, which go on to whoever asks for such (spec 040 FR34).
     ("crate-tests", "a test of the oracle: ended"),
+    // The snapshot that official Lean itself saved, which slean is given and refuses (spec 043 FR8).
+    (
+        "crate-tests",
+        " --incr-load=stock A.lean: runs on another toolchain: ",
+    ),
     // A block without a type, given to the kernel whose rule that a block has one is broken on purpose (spec 040 FR108): its first
     // type isn't there. With no rule broken that check asks for every answer, and `oracle kernel-fuzz` for a whole kernel's.
     (
