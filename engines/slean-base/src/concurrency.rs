@@ -1018,20 +1018,36 @@ mod tests {
     #[test]
     fn a_burst_of_few_items_for_its_threads_starts_them_all() {
         let b = Budget::new(16);
-        let high_water = |n: usize| {
+        // How many of `n` items have begun when the first of them ends. Each waits until `all` have, for as long as a busy machine takes to
+        // run a thread, so what's counted is the threads that the burst started, not those that the system had run by then.
+        let begun = |n: usize, all: usize, wait: std::time::Duration| {
             let running = AtomicUsize::new(0);
-            let high = AtomicUsize::new(0);
+            let when_one_ends = crate::sync::OnceLock::new();
             par_map_on(&b, n, 0, None, |_| {
-                let r = running.fetch_add(1, Ordering::SeqCst) + 1;
-                high.fetch_max(r, Ordering::SeqCst);
-                std::thread::sleep(std::time::Duration::from_millis(50));
-                running.fetch_sub(1, Ordering::SeqCst);
+                running.fetch_add(1, Ordering::SeqCst);
+                let start = std::time::Instant::now();
+                while running.load(Ordering::SeqCst) < all && start.elapsed() < wait {
+                    std::thread::sleep(std::time::Duration::from_millis(1));
+                }
+                when_one_ends.get_or_init(|| running.load(Ordering::SeqCst));
             });
-            high.load(Ordering::SeqCst)
+            when_one_ends.into_inner().unwrap()
         };
-        assert_eq!(high_water(16), 16, "an item for each thread: all at once");
-        assert_eq!(high_water(32), 16, "two items for each thread: all at once");
-        assert!(high_water(33) < 16, "more: the square root first");
+        let (minute, moment) = (
+            std::time::Duration::from_secs(60),
+            std::time::Duration::from_millis(100),
+        );
+        assert_eq!(
+            begun(16, 16, minute),
+            16,
+            "an item for each thread: all at once"
+        );
+        assert_eq!(
+            begun(32, 16, minute),
+            16,
+            "two items for each thread: all at once"
+        );
+        assert!(begun(33, 16, moment) <= 4, "more: the square root first");
         assert_eq!(b.taken(), 0);
     }
 

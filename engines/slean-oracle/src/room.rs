@@ -401,12 +401,43 @@ mod tests {
         std::fs::remove_dir_all(&words.0).unwrap();
     }
 
-    /// spec 040 FR118: what's held by a process and by all that it started, one after another down.
+    /// spec 040 FR118: what's held by a process and by all that it started, one after another down. (Of processes that wait: what this one
+    /// holds is another number at each look, by the tests beside.)
     #[cfg(target_os = "linux")]
     #[test]
     fn what_a_family_holds_is_counted() {
-        let me = held_by_all_of(std::process::id());
-        assert!(me >= own(std::process::id() as i32) / 2 && me > 0);
+        use std::process::{Command, Stdio};
+        // a shell that waits for a shell that waits for `cat`, which ends with its input
+        let mut first = Command::new("sh")
+            .args(["-c", "sh -c 'cat; :'; :"])
+            .stdin(Stdio::piped())
+            .stdout(Stdio::null())
+            .spawn()
+            .unwrap();
+        let only_child = |pid: i32| {
+            loop {
+                if let Some([one]) = crate::tree::children_by_parent().get(&pid).map(|c| &c[..]) {
+                    return *one;
+                }
+                std::thread::sleep(std::time::Duration::from_millis(5));
+            }
+        };
+        let pid = first.id() as i32;
+        let second = only_child(pid);
+        let family = [pid, second, only_child(second)];
+        let each = || family.map(own);
+        // (they take memory while they start: what's counted between two looks that say the same is counted at rest)
+        let (held, all) = loop {
+            let before = each();
+            let all = held_by_all_of(first.id());
+            if before == each() {
+                break (before, all);
+            }
+        };
+        assert!(held.iter().all(|held| *held > 0), "{held:?}");
+        assert_eq!(all, held.iter().sum::<u64>(), "{held:?}");
+        drop(first.stdin.take());
+        first.wait().unwrap();
         assert_eq!(held_by_all_of(u32::MAX), 0);
     }
 }
