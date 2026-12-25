@@ -8,9 +8,4 @@
 # One item per line: `<corpus> <item id>  # why`, for example
 #   lean-tests tests/elab/someTest.lean  # times out at 199,996 heartbeats instead of 200,000
 lean-tests tests/elab/try_heartbeats.lean  # only heartbeat counts and timing change the outcome: slean's first exact? charges ~690,000 heartbeats where the reference charges ~1,336,000 (ports allocate less), and with the lazy discrimination tree growing in place (spec 027 FR8) its import tree is built and cached before try? at 100 heartbeats gives up, so try? at 500 finds exact customGoalHolds through the cached tree first; the reference's exact? exceeds 500 there and falls through to the user suggestions
-heartbeats tests/elab/grind_ematch1.lean  # line 60, `grind` under a trace option, as DIFFERENCES.md says of this version: 254,087 heartbeats for Lean's 112,366 of the 200,000,000 that a command may take; without the option fewer than Lean's
-heartbeats tests/elab/grind_ematch2.lean  # four theorems, `grind` under a trace option, as DIFFERENCES.md says of this version: up to 1,880,760 for Lean's 854,524; without the option 381,598
-heartbeats tests/elab/grind_eq.lean  # line 95, `grind` under a trace option, as DIFFERENCES.md says of this version: 117,742 for Lean's 50,875
-heartbeats tests/elab/grind_nochrono.lean  # line 5, an answer that's known is charged as a step beside what working it out takes: 530,299 for Lean's 260,494
 heartbeats tests/elab/grind_question_mark_suggestions.lean  # line 6, the file's first `grind? +suggestions`: 3,710,733 for Lean's 1,319,521; slean 1.12.0 3,738,719
-heartbeats tests/elab/inductive_pred.lean  # line 51, a definition under two trace options: 481,162 for Lean's 227,528
