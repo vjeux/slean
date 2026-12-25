@@ -56,6 +56,13 @@ pub enum Error {
     Cut { table: SectionKind },
 }
 
+impl Error {
+    /// Of a file that doesn't begin as a pack ([`is_pack`]).
+    pub(crate) fn no_pack() -> Error {
+        Error::Header("not a slean pack".into())
+    }
+}
+
 impl fmt::Display for Error {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
@@ -370,7 +377,7 @@ impl Pack {
             return Err(Error::Truncated("header"));
         }
         if b[..8] != MAGIC {
-            return Err(Error::Header("not a slean pack".into()));
+            return Err(Error::no_pack());
         }
         let rev = u32_at(b, 8);
         if rev != REVISION {
