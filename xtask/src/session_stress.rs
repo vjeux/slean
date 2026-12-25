@@ -735,6 +735,24 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
+    /// spec 044 FR31, FR53: what's suppressed is one race, and leaks of the two threads that a build's end doesn't wait for, each by the
+    /// whole name of the function that starts it. (A part of a name silences the leak of every thread that such a thread starts, too:
+    /// the names of its closures have the function in them.)
+    #[test]
+    fn suppressions_name_one_race_and_two_threads() {
+        let text = include_str!("../session-stress.tsan.supp");
+        let lines: Vec<&str> = text.lines().filter(|l| !l.starts_with('#')).collect();
+        let (race, threads) = lines.split_first().unwrap();
+        assert_eq!(*race, "race:crossbeam_deque::deque::Buffer");
+        assert_eq!(threads.len(), 4, "{threads:?}");
+        for pair in threads.chunks(2) {
+            let whole = |l: &str| Some(l.strip_prefix("thread:^")?.strip_suffix('$')?.to_string());
+            let name = whole(pair[0]).unwrap();
+            assert!(name.contains("::spawn_") && !name.contains('*'), "{name}");
+            assert_eq!(whole(pair[1]).unwrap(), format!("{name} (.llvm.*)"));
+        }
+    }
+
     /// spec 044 FR31: a failed module is reported with its first error, and an output that differs
     /// between builds or is missing fails the check (positive controls).
     #[test]
