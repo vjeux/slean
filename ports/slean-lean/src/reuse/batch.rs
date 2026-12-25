@@ -721,6 +721,7 @@ fn splice(
         new_state,
         Some(&old_rec),
         Some(&new_rec),
+        !shift.is_none(),
     )?;
     // The later commands' states hold the edited commands' `variable` binders and attributes as the
     // earlier version elaborated them: moved ones would reach the next version's commands.
