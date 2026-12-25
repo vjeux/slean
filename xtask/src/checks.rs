@@ -176,14 +176,6 @@ pub(crate) const TABLE: Table = &[
     ("oracle depths --slean {lean}", Full(Lean, 6, Cycle)),
     // (Stock Lean's kernel does not end on the one left out, and either answer would do.)
     (
-        "oracle arena --strict --no-latest --exclude eta-struct-major --slean {lean}",
-        Full(Lean, 3, Release),
-    ),
-    (
-        "oracle lean-core --strict --no-latest --slean {lean}",
-        Full(Lean, 3, Release),
-    ),
-    (
         "oracle kernel-rules --stock {stock}",
         Full(Lean, 8, Release),
     ),
@@ -385,6 +377,16 @@ pub(crate) const TABLE: Table = &[
         ),
     ),
     (
+        "oracle arena",
+        No(
+            "this version's stock `leanchecker` reads no export, which is what the arena's files are",
+        ),
+    ),
+    (
+        "oracle lean-core",
+        No("this version's stock Lean ships no `leanexport` to write its own library with"),
+    ),
+    (
         "oracle export-fuzz",
         No(
             "this version's stock Lean ships no `leanexport`, and its `leanchecker` reads no export",
@@ -535,8 +537,6 @@ const ASKED_FOR: &[(&str, &str)] = &[
     ("lake-slean-check", "/which-lean/"),
     // It compares the programs, on one library.
     ("export-diff", "/leanexport "),
-    // What it's for: slean's checker and exporter on stock Lean's own library.
-    ("oracle lean-core", ": runs on another toolchain: "),
     // The package with the modules that end in the middle, and the files that call a function nobody wrote.
     ("errors-alone", "/errors-alone/build-slean: "),
     (
