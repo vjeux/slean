@@ -69,6 +69,23 @@ const fn bin_size(bin: usize) -> usize {
     }
 }
 
+/// spec 010 FR38: what the C library is asked for where a block of `size` bytes is needed: glibc's arenas get one of eight sizes to
+/// each power of two above [`MEDIUM_MAX`], as this allocator's own classes there go on ([`bin_size`]), so at most an eighth more.
+///
+/// An arena keeps what's freed in lists by size, and those of a kilobyte and more in one with an entry for each different size,
+/// which it walks to file a freed block and to find a new one, with its lock held. Rust's vectors, tables and buffers are of every
+/// size there is: with 150 threads at Lean modules, 98% of the time that a thread held one of the two arenas' locks it walked
+/// such a list, and 74 threads waited for that. By classes, 11 did.
+#[inline]
+const fn asked_of_c(size: usize) -> usize {
+    let glibc = cfg!(all(target_os = "linux", target_env = "gnu"));
+    // (an arena never holds larger ones: glibc's own threshold, where it grows, never passes 32 MiB)
+    if !glibc || size <= MEDIUM_MAX || size > (MMAP_THRESHOLD_KIB as usize) << 10 {
+        return size;
+    }
+    bin_size(bin_of(size))
+}
+
 #[repr(C)]
 struct Block {
     next: *mut Block,
@@ -2518,7 +2535,7 @@ fn raw_alloc(sz: usize) -> *mut lean_object {
         if sz <= MEDIUM_MAX {
             alloc_block(sz, For::Objects) as *mut lean_object
         } else {
-            let p = libc::malloc(sz) as *mut lean_object;
+            let p = libc::malloc(asked_of_c(sz)) as *mut lean_object;
             if p.is_null() {
                 out_of_memory(sz, last_error());
             }
@@ -3217,7 +3234,7 @@ unsafe fn rust_alloc_other(l: core::alloc::Layout) -> *mut u8 {
                 let mut p = null_mut();
                 // spec 010 FR14: out of memory ends the process here, never through Rust's
                 // allocation error handler (whose report takes std's backtrace lock)
-                let error = libc::posix_memalign(&mut p, l.align().max(8), l.size());
+                let error = libc::posix_memalign(&mut p, l.align().max(8), asked_of_c(l.size()));
                 if error != 0 {
                     out_of_memory(l.size(), error);
                 }
@@ -3323,7 +3340,7 @@ unsafe impl core::alloc::GlobalAlloc for RustAlloc {
                 // spec 010 FR23: the C library skips clearing fresh mmapped memory, so a large
                 // zeroed block's untouched pages stay out of the resident set (the default
                 // `alloc` plus a memset made every page resident at once)
-                let p = libc::calloc(1, l.size().max(1)) as *mut u8;
+                let p = libc::calloc(1, asked_of_c(l.size().max(1))) as *mut u8;
                 if p.is_null() {
                     out_of_memory(l.size(), last_error());
                 }
@@ -3366,7 +3383,7 @@ unsafe impl core::alloc::GlobalAlloc for RustAlloc {
                 && !from_heap(new_size, l.align())
                 && l.align() <= 16
             {
-                let q = libc::realloc(p as *mut libc::c_void, new_size) as *mut u8;
+                let q = libc::realloc(p as *mut libc::c_void, asked_of_c(new_size)) as *mut u8;
                 if q.is_null() {
                     out_of_memory(new_size, last_error());
                 }
@@ -3472,6 +3489,65 @@ mod tests {
     /// Whether `p` lies in one of this allocator's segments.
     fn in_segment(p: *mut u8) -> bool {
         in_a_segment(p.addr())
+    }
+
+    /// spec 010 FR38: of all sizes that an arena of glibc's may be asked for, each gives one that's no smaller and at most an eighth
+    /// larger, and together they give eight for each doubling. (All of them are asked, so nothing is left to prove.) A size that
+    /// is never asked of it, or that it maps by itself, stays.
+    #[cfg(all(target_os = "linux", target_env = "gnu"))]
+    #[test]
+    fn the_c_library_is_asked_for_few_sizes() {
+        let most = (MMAP_THRESHOLD_KIB as usize) << 10;
+        let (mut sizes, mut last) = (0, 0);
+        for size in MEDIUM_MAX + 1..=most {
+            let asked = asked_of_c(size);
+            assert!(
+                size <= asked && asked - size <= size / 8 && asked <= most,
+                "{size}: {asked}"
+            );
+            if asked != last {
+                assert!(asked > last, "{size}: {asked} after {last}");
+                (sizes, last) = (sizes + 1, asked);
+            }
+        }
+        assert_eq!(sizes, 80, "from 32 KiB to 32 MiB");
+        for size in [0, 1, MEDIUM_MAX, most + 1, usize::MAX] {
+            assert_eq!(asked_of_c(size), size);
+        }
+    }
+
+    /// spec 010 FR38: whoever asks, the C library gets it by classes: Rust's blocks, cleared ones, those that grow or shrink, and
+    /// Lean's large objects.
+    #[cfg(all(target_os = "linux", target_env = "gnu", not(feature = "memcheck")))]
+    #[test]
+    fn blocks_of_one_class_have_its_room() {
+        use core::alloc::GlobalAlloc as _;
+        // SAFETY: each block is of the C library, asked for its room and freed once.
+        unsafe {
+            let layout = |size| core::alloc::Layout::from_size_align(size, 8).unwrap();
+            let room = |p: *mut u8, size: usize| {
+                let room = libc::malloc_usable_size(p.cast());
+                RustAlloc.dealloc(p, layout(size));
+                room
+            };
+            let sizes = [100_000, 106_000];
+            for size in sizes {
+                let least = 104 * 1024;
+                assert!(room(RustAlloc.alloc(layout(size)), size) >= least);
+                assert!(room(RustAlloc.alloc_zeroed(layout(size)), size) >= least);
+                for from in [40_000, 300_000] {
+                    let p = RustAlloc.alloc(layout(from));
+                    let p = RustAlloc.realloc(p, layout(from), size);
+                    assert!(room(p, size) >= least);
+                }
+                #[cfg(feature = "runtime")]
+                {
+                    let o = raw_alloc(size);
+                    assert!(libc::malloc_usable_size(o.cast()) >= least);
+                    libc::free(o.cast());
+                }
+            }
+        }
     }
 
     /// spec 010 FR52: Rust's 16-aligned blocks (hash tables', 128-bit integers') of up to

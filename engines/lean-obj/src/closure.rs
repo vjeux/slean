@@ -38,6 +38,59 @@ impl Value for Closure {
     }
 }
 
+/// Lean values that a closure holds (spec 003 FR13): they are its one fixed argument, where whoever gives the closure to another
+/// thread, or makes it persistent, finds them. (Plain data is no such value: the Rust function has that itself.)
+pub trait Held: 'static {
+    fn into_held(self) -> Obj;
+    fn from_held(o: Obj) -> Self;
+}
+
+impl<T: Value> Held for T {
+    fn into_held(self) -> Obj {
+        self.into_obj()
+    }
+    fn from_held(o: Obj) -> Self {
+        T::from_obj(o)
+    }
+}
+
+macro_rules! held_tuples {
+    ($(($($t:ident $i:tt)*))*) => {$(
+        impl<$($t: Held),*> Held for ($($t,)*) {
+            fn into_held(self) -> Obj {
+                Obj::new_ctor(0, [$(self.$i.into_held()),*], 0).finish()
+            }
+            #[allow(unused_mut, unused_variables)]
+            fn from_held(mut o: Obj) -> Self {
+                ($($t::from_held(taken(&mut o, $i)),)*)
+            }
+        }
+    )*};
+}
+held_tuples! {
+    ()
+    (A 0 B 1)
+    (A 0 B 1 C 2)
+    (A 0 B 1 C 2 D 3)
+    (A 0 B 1 C 2 D 3 E 4)
+    (A 0 B 1 C 2 D 3 E 4 F 5)
+    (A 0 B 1 C 2 D 3 E 4 F 5 G 6)
+    (A 0 B 1 C 2 D 3 E 4 F 5 G 6 H 7)
+    (A 0 B 1 C 2 D 3 E 4 F 5 G 6 H 7 I 8)
+    (A 0 B 1 C 2 D 3 E 4 F 5 G 6 H 7 I 8 J 9)
+    (A 0 B 1 C 2 D 3 E 4 F 5 G 6 H 7 I 8 J 9 K 10)
+    (A 0 B 1 C 2 D 3 E 4 F 5 G 6 H 7 I 8 J 9 K 10 L 11)
+}
+
+/// Field `i` of what a tuple is held as: taken out where nobody else has it.
+fn taken(o: &mut Obj, i: usize) -> Obj {
+    match o.is_exclusive() {
+        true => o.make_mut().map(|mut c| c.take(i)),
+        false => o.ctor().map(|c| c.field(i).clone()),
+    }
+    .unwrap_or_else(|| not_a("closure's values", o))
+}
+
 /// A family of monad handles over all lifetimes (`MetaM<'a>` for every `'a`), so that a closure
 /// trampoline can build one from its arguments.
 pub trait MonadFamily: 'static {
@@ -439,6 +492,38 @@ impl Closure {
                 f(&mut args, own)
             }),
         )
+    }
+
+    /// A function of `arity` arguments that holds `held`, which `f` gets anew each time, with the arguments. The compiler refuses one
+    /// that holds a Lean value beside those: wherever the closure goes, and whoever keeps it, they go with it.
+    ///
+    /// ```compile_fail
+    /// use lean_obj::closure::Closure;
+    /// let (a, b) = (lean_obj::LString::new("held"), lean_obj::LString::new("not said"));
+    /// let _ = Closure::over(a, 1, move |a, _| {
+    ///     let _ = &b;
+    ///     a.into_obj()
+    /// });
+    /// ```
+    pub fn over<H: Held>(
+        held: H,
+        arity: usize,
+        f: impl Fn(H, Vec<Obj>) -> Obj + Send + Sync + 'static,
+    ) -> Closure {
+        let f = move |held: &mut [Obj], args| f(H::from_held(held[0].take()), args);
+        Closure::from_fn_with([held.into_held()], arity, f)
+    }
+
+    /// [`Closure::over`], in the monad `M` ([`Closure::from_monadic_fn`]).
+    pub fn monadic_over<M: MonadFamily, H: Held>(
+        held: H,
+        arity: usize,
+        f: impl Fn(&mut M::Handle<'_>, H, Vec<Obj>) -> Result<Obj, Obj> + Send + Sync + 'static,
+    ) -> Closure {
+        let f = move |m: &mut M::Handle<'_>, held: &mut [Obj], args| {
+            f(m, H::from_held(held[0].take()), args)
+        };
+        Closure::from_monadic_fn_with::<M>([held.into_held()], arity, f)
     }
 
     /// [`Closure::from_monadic_fn`] over captured Lean values, as [`Closure::from_fn_with`]: the

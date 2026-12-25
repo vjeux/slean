@@ -692,6 +692,53 @@ mod tests {
         assert_eq!(r.as_slice()[0].addr(), at, "over-applied: copied");
     }
 
+    /// spec 003 FR13: what a closure is over ([`crate::closure::Closure::over`]) is its own fixed argument: applied by eight threads at once each
+    /// gets it whole, it's counted atomically then, and it goes with the closure. Values in a tuple of a closure that nobody else
+    /// holds are updated in place.
+    #[test]
+    fn what_a_closure_is_over_goes_where_it_goes() {
+        use crate::LArray;
+        use crate::closure::Closure;
+        type Held = (LString, (LArray<Obj>, Obj), LString);
+        let held = || -> Held {
+            let array = LArray::<Obj>::with_capacity(4).push(Obj::boxed(7));
+            (LString::new("a"), (array, Obj::boxed(3)), LString::new("b"))
+        };
+        let run = |(a, (array, n), b): Held, args: Vec<Obj>| {
+            assert_eq!((a.as_str(), n.unbox(), b.as_str()), ("a", Some(3), "b"));
+            array.push(args[0].clone()).into_obj()
+        };
+        let of = |o: Obj| -> Vec<_> {
+            let all = LArray::<Obj>::from_obj(o);
+            all.iter().map(|o| o.unbox()).collect()
+        };
+        let probe = held();
+        let c = Shared::new(Closure::over(probe.clone(), 1, run));
+        slean_base::sync::scope(|s| {
+            for _ in 0..8 {
+                let c = c.clone();
+                s.spawn(move || {
+                    for i in 0..20_000usize {
+                        assert_eq!(of(c.get().apply1(Obj::boxed(i))), [Some(7), Some(i)]);
+                    }
+                });
+            }
+        });
+        drop(c);
+        // the closure is gone: only `probe` still holds what it was over, multi-threaded values
+        assert_eq!((rc(probe.0.as_obj()), rc(probe.1.0.as_obj())), (-1, -1));
+        // held by nothing else: the array that comes back is the one that went in
+        let mine = held();
+        let at = mine.1.0.as_obj().addr();
+        let r = Closure::over(mine, 1, run).into_apply(vec![Obj::boxed(1)]);
+        assert_eq!((r.addr(), of(r)), (at, vec![Some(7), Some(1)]));
+        assert_eq!(
+            of(Closure::over((), 1, |(), args| args[0].clone())
+                .apply1(LArray::<Obj>::new().into_obj())),
+            []
+        );
+    }
+
     /// spec 003 FR13: a thread-local closure may hold Lean values of its own and is applied on its
     /// thread as any closure (the positive control of the death test below).
     #[test]

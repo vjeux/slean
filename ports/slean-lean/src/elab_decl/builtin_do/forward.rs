@@ -97,15 +97,13 @@ pub fn try_elab_forward_app_q(
         a.push(Syntax::from_obj(b.clone().into_obj()))
     });
     let ctx = dm::ctx(m).clone();
-    let (fw, body) = (forwarder.clone(), fwd_arg.body().clone());
-    let k = dm::term_fn(ctx, 2, move |m, args| {
+    let held = (forwarder.clone(), fwd_arg.body().clone());
+    let k = dm::term_fn(ctx, held, 2, |m, (forwarder, body), args| {
         let bs_expr = LArray::<Expr>::from_obj(args[0].clone());
-        let b = body.clone();
-        let lifted = crate::elab_decl::do_::control::effect_forwarder_lift_r(
-            m,
-            fw.clone(),
-            move |m, dec| crate::elab_decl::do_::basic::elab_do_seq(m, b, dec, true),
-        )?;
+        let lifted =
+            crate::elab_decl::do_::control::effect_forwarder_lift_r(m, forwarder, |m, dec| {
+                crate::elab_decl::do_::basic::elab_do_seq(m, body, dec, true)
+            })?;
         Ok(crate::elab_decl::do_::basic::mk_lambda_fvars(m, &bs_expr, lifted)?.into_obj())
     });
     let lifted_body: Expr = ::lean_obj::retype(crate::elab::binders::elab_fun_binders(

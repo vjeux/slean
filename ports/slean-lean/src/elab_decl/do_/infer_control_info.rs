@@ -280,42 +280,7 @@ fn match_alt_rhs(alt: &Syntax) -> Option<Syntax> {
 pub fn of_elem(m: &mut TermM<'_>, stx: TSyntax) -> R<ControlInfo> {
     let s = Syntax::from_obj(stx.clone().into_obj());
     let env = term_env(m);
-    let (env2, s2) = (env.clone(), s.clone());
-    let x = lean_obj::closure::Closure::from_fn_local(2, move |args| {
-        crate::elab::util::expand_macro_impl_q(
-            env2.clone(),
-            s2.clone(),
-            lean_types::init::prelude::Context::cast_ref(&args[0]),
-            lean_types::init::prelude::State::from_obj(args[1].clone()),
-        )
-        .into_obj()
-    });
-    let r = LOption::<
-        lean_types::Prod<
-            Name,
-            lean_types::init::prelude::Except<lean_types::init::prelude::Exception, Syntax>,
-        >,
-    >::from_obj(crate::elab::util::lift_macro_m(m, &x.into_obj())?);
-    if let Some(p) = r.get() {
-        let stx_new_q = p.view().1.clone();
-        let y = lean_obj::closure::Closure::from_fn_local(2, move |args| {
-            use lean_types::init::prelude::ResultApi;
-            type MR = lean_types::init::prelude::Result<
-                lean_types::init::prelude::Exception,
-                lean_types::init::prelude::State,
-                Syntax,
-            >;
-            let st = lean_types::init::prelude::State::from_obj(args[1].clone());
-            match stx_new_q.view() {
-                lean_types::init::prelude::ExceptView::Error { a0: e } => {
-                    MR::error(e.clone(), st).into_obj()
-                }
-                lean_types::init::prelude::ExceptView::Ok { a0: v } => {
-                    MR::ok(v.clone(), st).into_obj()
-                }
-            }
-        });
-        let stx_new = Syntax::from_obj(crate::elab::util::lift_macro_m(m, &y.into_obj())?);
+    if let Some((_, stx_new)) = crate::elab::util::expand_lifted(m, env, s.clone())? {
         return of_elem(m, ts(stx_new));
     }
     if let Some(info) = of_elem_match(m, &s)? {

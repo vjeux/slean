@@ -129,20 +129,13 @@ pub fn elab_do_repeat(m: &mut DoElabM<'_>, stx: TSyntax, dec: DoElemCont) -> R<E
             expanded = q.node(K_DO_NESTED.get(), vec![q.atom("do"), seq]);
         }
     }
-    let e2 = expanded.clone();
-    let k = dm::do_fn(0, move |m, _| {
-        let e3 = e2.clone();
-        let d = dec.clone();
-        Ok(dm::with_ref(m, &e2, move |m| {
-            crate::elab_decl::do_::basic::elab_do_elem(m, TSyntax::from_obj(e3.into_obj()), d, true)
-        })?
-        .into_obj())
-    });
-    Ok(Expr::from_obj(
-        crate::elab::term::term_elab_m::with_macro_expansion_in_do(m, s, expanded, |m| {
-            crate::elab_decl::dm::run(m, k.as_obj().clone(), vec![])
-        })?,
-    ))
+    let after = expanded.clone();
+    crate::elab::term::term_elab_m::with_macro_expansion_in_do(m, s, after, |m| {
+        dm::with_ref(m, &expanded.clone(), |m| {
+            let stx = TSyntax::from_obj(expanded.into_obj());
+            crate::elab_decl::do_::basic::elab_do_elem(m, stx, dec, true)
+        })
+    })
 }
 
 /// `expandDoWhile`: `while cond do seq` is `repeat if cond then seq else break`.
