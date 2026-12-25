@@ -611,42 +611,108 @@ pub(crate) fn right(root: &Path, base: &str, commit: &str) -> Result<(), String>
     all_right(commit, what, &missing)
 }
 
-/// spec 035 FR34: an error unless each check there is was right on `commit`, of which a release is made, or on one below it from
-/// which it differs only in what its landing's checks were right on.
-pub(crate) fn releasable(root: &Path, commit: &str) -> Result<(), String> {
-    let whole = |commit: &str| {
-        let all = Record::all(root, commit).into_iter().filter(|r| !r.landing);
-        let found: Vec<(String, Found)> = all.flat_map(|r| r.found).collect();
-        let right = were_right(&found);
-        let of = |(row, runs): &(&str, Runs)| {
-            (matches!(runs, Full(..)) && !right.contains(*row)).then(|| said_of(row, &found))
-        };
-        all_right(
-            commit,
-            "a release waits for (`full-check`)",
-            &TABLE.iter().filter_map(of).collect::<Vec<_>>(),
-        )
-    };
-    let own = match whole(commit) {
-        Ok(()) => return Ok(()),
+/// spec 035 FR34: `row`, a check of the full check's, as a release waits for it: whether slean's answers are right, not how fast they come.
+/// So one that counts instructions beside is asked without that, as a landing's is, and one that only measures isn't asked.
+fn asked_of_a_release(row: &str) -> Option<String> {
+    Some(crate::landing::without_counting(row)).filter(|row| !counts(row))
+}
+
+/// The files in which `above` is another commit than `commit`, where it comes after it and both make the same programs
+/// ([`crate::util::is_built_with`]).
+fn same_programs(root: &Path, commit: &str, above: &str) -> Option<Vec<String>> {
+    let git = |args: &[&str]| crate::git::out(root, args).ok();
+    git(&["merge-base", "--is-ancestor", commit, above])?;
+    // (of a file that moved, the place where it was, too)
+    let files = git(&["diff", "--name-only", "--no-renames", commit, above])?;
+    let files: Vec<String> = files.lines().map(str::to_string).collect();
+    let same = !files.iter().any(|f| crate::util::is_built_with(f));
+    (above != commit && same).then_some(files)
+}
+
+/// spec 035 FR34: an error unless each check that a release waits for was right on `commit`, of which it's made, or on one below it from
+/// which it differs only in what its landing's checks were right on. A line for each that was right only on a commit above it that has the
+/// same programs.
+pub(crate) fn releasable(root: &Path, commit: &str) -> Result<Vec<String>, String> {
+    let lean = slean_base::lean_release::VERSION;
+    let says = format!("{commit}:engines/slean-base/src/lean_release.rs");
+    let says = crate::git::out(root, &["show", &says])?;
+    let own = format!("pub const VERSION: &str = \"{lean}\";");
+    if !says.lines().any(|l| l == own) {
+        return Err(format!(
+            "{} isn't of Lean {lean}: this xtask knows that version's checks alone, its own branch's knows what it waits for",
+            &commit[..commit.len().min(12)]
+        ));
+    }
+    let there = std::fs::read_dir(dir(root)).into_iter().flatten().flatten();
+    let there = there.filter_map(|e| Some(e.file_name().to_str()?.get(..40)?.to_string()));
+    let there: BTreeSet<String> = there.collect();
+    let mut why = match whole(root, commit, &there) {
+        Ok(said) => return Ok(said),
         Err(why) => why,
     };
-    let there = std::fs::read_dir(dir(root)).into_iter().flatten().flatten();
-    let named = there.filter_map(|e| Some(e.file_name().to_str()?.get(..40)?.to_string()));
-    let below: BTreeSet<String> = named
-        .filter(|c| {
-            c != commit
-                && crate::git::out(root, &["merge-base", "--is-ancestor", c, commit]).is_ok()
-        })
-        .collect();
-    let mut why = own;
-    for c in below.iter().filter(|c| whole(c).is_ok()) {
+    let is_below = |c: &&String| {
+        *c != commit && crate::git::out(root, &["merge-base", "--is-ancestor", c, commit]).is_ok()
+    };
+    for c in there.iter().filter(is_below) {
+        let Ok(said) = whole(root, c, &there) else {
+            continue;
+        };
         match right(root, c, commit) {
-            Ok(()) => return Ok(()),
+            Ok(()) => return Ok(said),
             Err(e) => why = format!("all of it was right on {}, and since then {e}", &c[..12]),
         }
     }
     Err(why)
+}
+
+/// An error unless each check that a release waits for was right on `commit`, or on one of `there`, the commits that have records, that
+/// comes after it and has the same programs. A line for each that was right there alone: a check's own number, list or code
+/// can be corrected above a release, and the check run again.
+fn whole(root: &Path, commit: &str, there: &BTreeSet<String>) -> Result<Vec<String>, String> {
+    let above = |c: &String| Some((c.clone(), same_programs(root, commit, c)?));
+    let above: Vec<(String, Vec<String>)> = there.iter().filter_map(above).collect();
+    // (A landing's record says nothing of a release's build, but for the checks whose cost isn't asked: Mathlib's needs no such build, and
+    // Lean's own tests run on the archive itself in the release gate.)
+    let of = |commit: &str, landings: bool| -> Vec<(String, Found)> {
+        let all = Record::all(root, commit).into_iter();
+        let all = all.filter(|r| landings || !r.landing);
+        all.flat_map(|r| r.found).collect()
+    };
+    let seen = |landings: bool| {
+        let own = of(commit, landings);
+        let more = above.iter().flat_map(|(c, _)| of(c, landings));
+        let all: Vec<(String, Found)> = own.iter().cloned().chain(more).collect();
+        (were_right(&own), were_right(&all), all)
+    };
+    let (full, any) = (seen(false), seen(true));
+    let (mut said, mut missing) = (vec![], vec![]);
+    for (listed, _) in TABLE.iter().filter(|(_, runs)| matches!(runs, Full(..))) {
+        let Some(row) = asked_of_a_release(listed) else {
+            continue;
+        };
+        let landings = row != *listed;
+        let (own, all, found) = if landings { &any } else { &full };
+        if crate::landing::is_in(&row, own) {
+            continue;
+        }
+        if !crate::landing::is_in(&row, all) {
+            missing.push(said_of(&row, found));
+            continue;
+        }
+        let is_there = |(c, _): &&(String, Vec<String>)| {
+            let right = of(c, landings).into_iter().filter(|(_, f)| f.right);
+            crate::landing::is_in(&row, &right.map(|(r, _)| r).collect())
+        };
+        if let Some((c, files)) = above.iter().find(is_there) {
+            // (each file: what could make this another question than the release's own is one of them)
+            said.push(format!(
+                "{row}: right on {}, which has the same programs and other files: {}",
+                &c[..12],
+                files.join(", ")
+            ));
+        }
+    }
+    all_right(commit, "a release waits for (`full-check`)", &missing).map(|()| said)
 }
 
 /// The lines of the checks that were right, by the records of every machine: one that was wrong is right once it was right. But
@@ -1595,38 +1661,60 @@ mod tests {
         assert!(seeded >= 5, "{seeded}");
     }
 
-    /// spec 035 FR34: a release is made of a commit that the whole full check was right on, or of one above it whose own landing's
-    /// checks were right; the records of landings, whose build isn't a release's, don't stand for it.
-    #[test]
-    fn a_release_waits_for_every_check() {
-        let r = crate::commits::tests::Repo::new("releasable");
-        let (w, git) = (r.dir(), crate::commits::tests::git);
+    /// A repository whose first commit is of this Lean version, with a place for the records.
+    fn of_this_lean(name: &str) -> crate::commits::tests::Repo {
+        let r = crate::commits::tests::Repo::new(name);
+        let w = r.dir();
         std::fs::write(w.join(".git/info/exclude"), "target/\n").unwrap();
         std::fs::create_dir_all(dir(&w)).unwrap();
-        let head = || git(&w, &["rev-parse", "HEAD"]);
-        let every: Vec<String> = TABLE
-            .iter()
-            .filter(|(_, runs)| matches!(runs, Full(..)))
-            .map(|(row, _)| row.to_string())
-            .collect();
-        let write = |name: &str, commit: &str, landing: bool, rows: &[String]| {
-            let said = "ok".to_string();
-            let right = Found {
-                right: true,
-                said,
-                secs: 1,
-                beside: None,
-                seed: None,
-            };
-            let record = Record {
-                commit: commit.into(),
-                lean: "4.0.0".into(),
-                landing,
-                found: rows.iter().map(|r| (r.clone(), right.clone())).collect(),
-            };
-            std::fs::write(dir(&w).join(name), serde_json::to_vec(&record).unwrap()).unwrap();
+        let lean = slean_base::lean_release::VERSION;
+        let says = format!("//! The release.\npub const VERSION: &str = \"{lean}\";\n");
+        r.commit("engines/slean-base/src/lean_release.rs", &says, "first");
+        r
+    }
+
+    fn head(w: &Path) -> String {
+        crate::commits::tests::git(w, &["rev-parse", "HEAD"])
+    }
+
+    /// Writes a record of `commit`: how each of `rows` ended.
+    fn write_record(w: &Path, name: &str, commit: &str, landing: bool, rows: &[(&str, bool)]) {
+        let found = |right: bool| Found {
+            right,
+            said: if right { "ok" } else { "too many" }.to_string(),
+            secs: 1,
+            beside: None,
+            seed: None,
         };
-        let checked = head();
+        let found = rows.iter().map(|(r, right)| (r.to_string(), found(*right)));
+        let record = Record {
+            commit: commit.into(),
+            lean: "4.0.0".into(),
+            landing,
+            found: found.collect(),
+        };
+        std::fs::write(dir(w).join(name), serde_json::to_vec(&record).unwrap()).unwrap();
+    }
+
+    /// The full check's lines, all of them right, but for those that only measure.
+    fn every_right() -> Vec<(&'static str, bool)> {
+        let full = TABLE.iter().filter(|(_, runs)| matches!(runs, Full(..)));
+        let asked = full.filter(|(row, _)| asked_of_a_release(row).is_some());
+        asked.map(|(row, _)| (*row, true)).collect()
+    }
+
+    /// spec 035 FR34: a release is made of a commit that the whole full check was right on, or of one above it whose own landing's
+    /// checks were right; the records of landings, whose build isn't a release's, don't stand for it. What only measures isn't
+    /// asked. A release of another Lean version is its own branch's.
+    #[test]
+    fn a_release_waits_for_every_check() {
+        let r = of_this_lean("releasable");
+        let w = r.dir();
+        let every = every_right();
+        let write = |name: &str, commit: &str, landing: bool, rows: &[(&str, bool)]| {
+            write_record(&w, name, commit, landing, rows)
+        };
+        let checked = head(&w);
         write(&format!("{checked}.landing.json"), &checked, true, &every);
         assert!(
             releasable(&w, &checked)
@@ -1636,20 +1724,221 @@ mod tests {
         // (in two parts)
         write(&format!("{checked}.json"), &checked, false, &every[1..]);
         let e = releasable(&w, &checked).unwrap_err();
-        assert!(e.contains("1 place(s)") && e.contains(&every[0]), "{e}");
+        assert!(e.contains("1 place(s)") && e.contains(every[0].0), "{e}");
         write(&format!("{checked}.2.json"), &checked, false, &every[..1]);
-        assert_eq!(releasable(&w, &checked), Ok(()));
+        assert_eq!(releasable(&w, &checked), Ok(vec![]));
 
         r.commit("notes.md", "a word\n", "a word");
-        assert_eq!(releasable(&w, &head()), Ok(()));
+        assert_eq!(releasable(&w, &head(&w)), Ok(vec![]));
         r.commit("ports/slean-lake/src/a.rs", "a\n", "a change");
-        let above = head();
+        let above = head(&w);
         let e = releasable(&w, &above).unwrap_err();
         assert!(e.contains("since then"), "{e}");
         let waits = crate::landing::waits_for(&["ports/slean-lake/src/a.rs"]);
-        let waits: Vec<String> = waits.into_iter().map(|w| w.row).collect();
+        let waits: Vec<(&str, bool)> = waits.iter().map(|w| (w.row.as_str(), true)).collect();
         write(&format!("{above}.landing.json"), &above, true, &waits);
-        assert_eq!(releasable(&w, &above), Ok(()));
+        assert_eq!(releasable(&w, &above), Ok(vec![]));
+
+        let another = "pub const VERSION: &str = \"4.0.0\";\n";
+        r.commit("engines/slean-base/src/lean_release.rs", another, "another");
+        let e = releasable(&w, &head(&w)).unwrap_err();
+        assert!(e.contains("isn't of Lean"), "{e}");
+    }
+
+    /// spec 035 FR34: whether an answer is right is asked with the question of what it costs or without, on any machine; what counts
+    /// nothing else isn't asked.
+    #[test]
+    fn a_release_waits_for_answers_not_for_speed() {
+        let measured = |(row, runs): &(&'static str, Runs)| {
+            (matches!(runs, Full(..)) && counts(row)).then_some(*row)
+        };
+        let measured: Vec<&str> = TABLE.iter().filter_map(measured).collect();
+        let (asked, not): (Vec<&str>, Vec<&str>) = measured
+            .into_iter()
+            .partition(|row| asked_of_a_release(row).is_some());
+        let first = |row: &&str| row.split(' ').next().unwrap().to_string();
+        assert_eq!(
+            not.iter().map(first).collect::<Vec<_>>(),
+            ["startup", "perf", "op-bench"]
+        );
+        assert_eq!(asked.len(), 2, "{asked:?}");
+        assert!(asked.iter().all(|row| row.contains(" --strict --costs ")));
+
+        let r = of_this_lean("answers");
+        let (w, commit) = (r.dir(), head(&r.dir()));
+        let others = every_right().into_iter().filter(|(row, _)| !counts(row));
+        let others: Vec<(&str, bool)> = others.collect();
+        write_record(&w, &format!("{commit}.json"), &commit, false, &others);
+        assert!(releasable(&w, &commit).unwrap_err().contains("2 place(s)"));
+        // one with its costs, wrong by them; the other without, by a landing
+        let plain: Vec<String> = asked.iter().filter_map(|r| asked_of_a_release(r)).collect();
+        write_record(
+            &w,
+            &format!("{commit}.2.json"),
+            &commit,
+            false,
+            &[(asked[0], false), (asked[1], true)],
+        );
+        assert!(releasable(&w, &commit).unwrap_err().contains("1 place(s)"));
+        write_record(
+            &w,
+            &format!("{commit}.landing.json"),
+            &commit,
+            true,
+            &[(&plain[0], true)],
+        );
+        assert_eq!(releasable(&w, &commit), Ok(vec![]));
+    }
+
+    /// spec 035 FR34: a check that is wrong by what it holds itself is right for the release where it was right on a commit above that has
+    /// the same programs, which is named. Where a program's file changed too, or the commit isn't above, or it's wrong there as
+    /// well, it stays wrong, and one that ran nowhere is missing.
+    #[test]
+    fn a_check_is_corrected_above_a_release() {
+        let r = of_this_lean("corrected");
+        let (w, git) = (r.dir(), crate::commits::tests::git);
+        r.commit("engines/slean-oracle/data/a.txt", "1\n", "a list");
+        let beside = head(&w);
+        r.commit("ports/a/src/lib.rs", "a\n", "a program");
+        let release = head(&w);
+        let every = every_right();
+        let red = every[0].0;
+        let on = |commit: &str, landing: bool, right: bool| {
+            let name = format!("{commit}.{landing}.json");
+            write_record(&w, &name, commit, landing, &[(red, right)]);
+        };
+        let mut rows = every.clone();
+        rows[0].1 = false;
+        write_record(&w, &format!("{release}.json"), &release, false, &rows);
+        assert!(releasable(&w, &release).unwrap_err().contains("too many"));
+
+        r.commit(
+            "engines/slean-oracle/data/a.txt",
+            "2\n",
+            "the list corrected",
+        );
+        let corrected = head(&w);
+        r.commit("ports/a/src/lib.rs", "b\n", "another program");
+        on(&head(&w), false, true);
+        assert!(releasable(&w, &release).is_err());
+        // the same list beside the release
+        git(&w, &["checkout", "-q", "-b", "beside", &beside]);
+        r.commit(
+            "engines/slean-oracle/data/a.txt",
+            "2\n",
+            "the list corrected",
+        );
+        on(&head(&w), false, true);
+        assert!(releasable(&w, &release).is_err());
+        // wrong there too, or right by a landing's record alone
+        on(&corrected, false, false);
+        on(&corrected, true, true);
+        assert!(releasable(&w, &release).unwrap_err().contains("too many"));
+
+        on(&corrected, false, true);
+        let line = format!(
+            "{red}: right on {}, which has the same programs and other files: engines/slean-oracle/data/a.txt",
+            &corrected[..12]
+        );
+        assert_eq!(releasable(&w, &release), Ok(vec![line]));
+
+        write_record(&w, &format!("{release}.json"), &release, false, &every[2..]);
+        let asked = asked_of_a_release(every[1].0).unwrap();
+        let e = releasable(&w, &release).unwrap_err();
+        assert!(e.contains("it did not run") && e.contains(&asked), "{e}");
+    }
+
+    /// spec 035 FR34: what a release's archive is built with, by its path; and none of this tree's crates is built with what isn't: no
+    /// `Cargo.toml` depends on such a crate but for tests, and what a source takes a file from there for is a test.
+    #[test]
+    fn what_a_release_is_built_with_is_known() {
+        use crate::util::is_built_with;
+        for file in [
+            "crates/a/src/lib.rs",
+            "engines/slean-rt/src/tests.rs",
+            "engines/slean-rt/Cargo.toml",
+            "engines/slean-oracle-of-another/src/lib.rs",
+            "ports/lean-types/src/lake/tests/a.rs",
+            "ports/a/tests",
+            "Cargo.toml",
+            "Cargo.lock",
+            ".cargo/config.toml",
+            "rust-toolchain.toml",
+            "stdlib/src/Init/Prelude.lean",
+        ] {
+            assert!(is_built_with(file), "{file}");
+        }
+        for file in [
+            "engines/slean-oracle/data/depths.txt",
+            "engines/slean-oracle/src/lib.rs",
+            "engines/slean-test-env/src/lib.rs",
+            "engines/slean-rt/tests/lean/process.lean.out.expected",
+            "xtask/src/checks.rs",
+            "perf/instructions.tsv",
+            "tests/lean/a.lean",
+            "specs/a.md",
+            "Cargo.toml.md",
+        ] {
+            assert!(!is_built_with(file), "{file}");
+        }
+
+        let root = crate::util::repo_root();
+        let root = root.canonicalize().unwrap();
+        let mut files = vec![];
+        for of in ["crates", "engines", "ports"] {
+            crate::util::walk(&root.join(of), &mut files);
+        }
+        let (mut crates, mut taken) = (0, 0);
+        for f in &files {
+            let rel = |f: &Path| {
+                f.strip_prefix(&root)
+                    .unwrap()
+                    .to_string_lossy()
+                    .replace('\\', "/")
+            };
+            let file = rel(f);
+            if !is_built_with(&file) {
+                continue;
+            }
+            if file.ends_with("/Cargo.toml") {
+                crates += 1;
+                let text = std::fs::read_to_string(f).unwrap();
+                for part in text
+                    .split("\n[")
+                    .filter(|p| !p.starts_with("dev-dependencies"))
+                {
+                    let names = ["slean-oracle", "slean-test-env"]
+                        .iter()
+                        .any(|n| part.contains(n));
+                    assert!(!names, "{file}: [{part}");
+                }
+            }
+            if !file.ends_with(".rs") {
+                continue;
+            }
+            let text = std::fs::read_to_string(f).unwrap();
+            for with in ["include_str!(", "include_bytes!(", "include!("] {
+                for (at, _) in text.match_indices(with) {
+                    let name = text[at + with.len()..].trim_start().strip_prefix('"');
+                    let Some(name) = name.and_then(|n| n.split('"').next()) else {
+                        continue;
+                    };
+                    let Ok(is) = f.parent().unwrap().join(name).canonicalize() else {
+                        continue;
+                    };
+                    taken += 1;
+                    // (a crate's own unit tests are at its end, in a module for them)
+                    let before = text[..at].rsplit("#[cfg(test)]").next().unwrap();
+                    let in_a_test =
+                        before.len() < at && before.lines().take(3).any(|l| l.starts_with("mod "));
+                    assert!(is_built_with(&rel(&is)) || in_a_test, "{file}: {name}");
+                }
+            }
+        }
+        assert!(
+            crates > 30 && taken > 5,
+            "{crates} crates, {taken} files taken"
+        );
     }
 
     /// spec 004 FR82: every check is in one part of N, whatever N is, in its lane's order; what goes by counted instructions is in the
