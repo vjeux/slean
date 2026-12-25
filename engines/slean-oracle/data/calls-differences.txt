@@ -926,7 +926,6 @@ Lean.Meta.MetaM.parFirst
 
 = a value of `Unit` printed as `()` or as `PUnit.unit`
 Lean.Core.instMonadNameGeneratorCoreM
-Lean.MonadNameGenerator.setNGen
 Lean.instMonadBacktrackExceptTOfMonad
 
 ~ the number of processors, which slean counts otherwise

@@ -538,6 +538,23 @@ pub fn besides_known(wrong: Vec<Wrong>, measured: &[&str]) -> (Vec<Wrong>, Vec<&
     (others, right)
 }
 
+/// The files of `results` to be measured again, by themselves: those that look wrong, and those of [`KNOWN`] that don't any more. (What
+/// else ran beside a file's imports alone makes them take longer, and what the file takes beyond them less.)
+pub fn to_measure_again(results: &[ItemResult]) -> Vec<String> {
+    let mut files: Vec<String> = verdict(results)
+        .1
+        .into_iter()
+        .flat_map(|w| w.files)
+        .collect();
+    for (known, _) in KNOWN {
+        let there = results.iter().any(|r| r.id == *known);
+        if there && !files.iter().any(|f| f == known) && !is_nearly_wrong(results, known) {
+            files.push(known.to_string());
+        }
+    }
+    files
+}
+
 /// What `results` say: a line for each kind of file and each benchmark that takes long, and what's wrong.
 pub fn verdict(results: &[ItemResult]) -> (Vec<String>, Vec<Wrong>) {
     let of = |id: &str| results.iter().find(|r| r.id == id).and_then(took);
@@ -903,6 +920,38 @@ mod tests {
         assert_eq!(unanswered(&results), [kind]);
         results.pop();
         assert_eq!(unanswered(&results), [kind, "tests/a.lean"]);
+    }
+
+    /// spec 040 FR121: a known file that looks right is measured again, as one that looks wrong is, and one that's nearly wrong isn't. (Dec 25:
+    /// one was "right now" since other work ran beside its imports' run, which was never repeated.)
+    #[test]
+    fn a_known_file_that_looks_right_is_measured_again() {
+        let usage = |s: f64| {
+            Some(Usage {
+                user_s: s / 3.0,
+                ..Usage::wall(Duration::ZERO)
+            })
+        };
+        let result = |id: &str, theirs: f64, ours: f64| ItemResult {
+            reference_usage: usage(theirs),
+            slean_usage: usage(ours),
+            ..ItemResult::new(id, Mode::Elab)
+        };
+        let (known, _) = KNOWN[0];
+        let again = |ours: f64, imports: f64| {
+            to_measure_again(&[
+                result(known, 5.0, ours),
+                result(&imports_of(known), 1.0, imports),
+                result("tests/b.lean", 5.0, 5.0),
+                result(&imports_of("tests/b.lean"), 1.0, 1.0),
+            ])
+        };
+        assert_eq!(again(14.0, 1.0), [known]);
+        assert_eq!(again(14.0, 12.0), [known]);
+        assert_eq!(again(8.5, 1.0), [""; 0]);
+        // (positive control: one that wasn't asked for isn't measured, either)
+        let other = [result("tests/b.lean", 5.0, 5.0)];
+        assert!(to_measure_again(&other).is_empty());
     }
 
     /// spec 040 FR121: a file that is known to be wrong doesn't make the check red, another one beside it does, and so does the known one
