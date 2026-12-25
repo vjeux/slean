@@ -28,6 +28,7 @@ mod core_selftest;
 mod corpus;
 mod costs;
 mod coverage;
+mod cycle;
 mod damage_check;
 mod dead_code;
 mod determinism;
@@ -80,7 +81,6 @@ mod lake_smoke;
 mod lake_tests;
 mod lake_upgrade;
 mod land;
-mod landing;
 mod lean_export;
 mod lean_scan;
 mod lean_src;
@@ -135,7 +135,6 @@ mod rt;
 mod scoreboard;
 mod send_sync_check;
 mod session_stress;
-mod sessions_shuffled;
 mod shared_lib;
 mod slean_format;
 mod snapshot;
@@ -220,7 +219,6 @@ fn usage() -> String {
         perf_tests::USAGE,
         global_state::USAGE,
         lints::USAGE,
-        sessions_shuffled::USAGE,
         lake_archive_check::USAGE,
         grammar_gen::USAGE,
         lake_custom_check::USAGE,
@@ -253,6 +251,7 @@ fn usage() -> String {
         import_plans::USAGE,
         lake_ram_check::USAGE,
         coverage::USAGE,
+        cycle::USAGE,
         dead_code::USAGE,
         alloc_stress::USAGE,
         proof_check::USAGE,
@@ -297,7 +296,6 @@ const ACTING: &[&str] = &[
     "pre-push",
     "undone",
     "session-stress",
-    "sessions-shuffled",
     "stage5-ratchet",
 ];
 
@@ -455,7 +453,6 @@ fn main() {
         Some("one-answer") => one_answer::run(args),
         Some("lowering-diff") => lowering_diff::run(args),
         Some("global-state") => global_state::run(args),
-        Some("sessions-shuffled") => sessions_shuffled::run(args),
         Some("core-modules") => core_modules::run(args),
         Some("lake-archive-check") => lake_archive_check::run(args),
         Some("grammar-gen") => grammar_gen::run(args),
@@ -487,6 +484,7 @@ fn main() {
         Some("lake-smoke") => lake_smoke::cli(args),
         Some("session-stress") => session_stress::run_cmd(args),
         Some("coverage") => coverage::run(args),
+        Some("cycle") => cycle::run(args),
         Some("dead-code") => dead_code::run_cmd(args),
         Some("alloc-stress") => alloc_stress::run_cmd(args),
         Some("proof-check") => proof_check::run_cmd(args),
@@ -566,7 +564,7 @@ mod tests {
         for (task, known) in [
             ("pre-push", &["--no-fetch", "--base", "x", "--tests"][..]),
             ("full-check", &["--release", "--only", "a", "--again"]),
-            ("full-check", &["--landing", "--since", "a"]),
+            ("full-check", &["--landing", "--part", "1/2"]),
             ("land", &["--branch", "lean-4.0.0", "--checked", "a"]),
             ("session-stress", &["--tsan"]),
         ] {

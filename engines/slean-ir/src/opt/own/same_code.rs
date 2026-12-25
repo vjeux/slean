@@ -1851,7 +1851,7 @@ fn compare(
 mod tests {
     use super::*;
     use crate::types::{DeclInfo, LitObj, Nat};
-    use IrType::{Object, TObject, Tagged, UInt8, UInt32, UInt64, USize};
+    use IrType::{Object, TObject, Tagged, UInt8, UInt16, UInt32, UInt64, USize};
 
     fn param(x: VarId, borrow: bool, ty: IrType) -> Param {
         Param { x, borrow, ty }
@@ -2336,6 +2336,44 @@ mod tests {
         ] {
             assert_eq!(check(&params, TObject, &old, &new, &[]), says, "{what}");
         }
+    }
+
+    /// spec 048 FR8, GitHub #61: a number that the old code writes is written, though the same number was read from there before: a wider one
+    /// has been written over it since. (The pass that left it out went by the place alone.)
+    #[test]
+    fn a_number_that_a_wider_one_lies_over_is_written_again() {
+        let made = |cidx| CtorInfo {
+            ssize: 2,
+            ..ctor(cidx, 0)
+        };
+        let params = [param(1, false, Object), param(2, false, UInt16)];
+        let first = [
+            Instr::Vdecl(3, UInt8, Expr::SProj(0, 1, 1)),
+            Instr::Vdecl(4, UInt8, Expr::IsShared(1)),
+        ];
+        let over = [
+            Instr::SetTag(1, 1),
+            Instr::SSet(1, 0, 0, 2, UInt16),
+            number(5, UInt8, 0),
+            Instr::SetTag(1, 0),
+            Instr::SSet(1, 0, 0, 5, UInt8),
+        ];
+        let again = Instr::SSet(1, 0, 1, 3, UInt8);
+        let roundtrip = |is: &[Instr]| {
+            let of_bytes = case(&first, 4, UInt8, [ret(is, 1), ret(&[], 1)]);
+            let alts = vec![Alt::Ctor(made(0), of_bytes), Alt::Default(ret(&[], 1))];
+            let on = Terminal::Case {
+                tid: Name::from_dotted("T").into(),
+                x: 1,
+                x_ty: Object,
+                alts,
+            };
+            body(&[], on)
+        };
+        let old = roundtrip(&[&over[..], &[again]].concat());
+        assert_eq!(check(&params, Object, &old, &old, &[]), Ok(()));
+        let without = check(&params, Object, &old, &roundtrip(&over), &[]);
+        assert_eq!(without, Err("one code ends first".to_string()));
     }
 
     /// spec 048 FR8: a cell that the old code makes, reads back and gives up needn't be made. It has to be given up, to be read in the

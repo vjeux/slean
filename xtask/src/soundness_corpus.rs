@@ -1041,18 +1041,11 @@ pub fn run_corpus(
         .map_err(|e| format!("read tests/soundness/lean: {e}"))?
         .filter_map(|e| e.ok().map(|e| e.path()))
         .filter(|p| p.extension().and_then(|s| s.to_str()) == Some("lean"))
-        .filter(|p| {
-            let n = p.file_name().and_then(|s| s.to_str()).unwrap_or("");
-            of.selects(n)
-        })
         .collect();
     // spec 040 FR92: and slean-tests' adversarial suite (tests/lean/adversarial/<subsystem>/),
     // so official stock `leanchecker` replays slean's `.olean` of each file stock Lean accepts.
-    lean_files.extend(
-        adversarial_files(&root)?
-            .into_iter()
-            .filter(|p| of.selects(&p.strip_prefix(&root).unwrap_or(p).display().to_string())),
-    );
+    lean_files.extend(adversarial_files(&root)?);
+    lean_files.retain(|p| of.selects(&p.strip_prefix(&root).unwrap_or(p).display().to_string()));
     lean_files.sort();
 
     let lean_results: Vec<Result<Option<StocksAnswer>, CaseFailure>> = pool.install(|| {
@@ -1193,6 +1186,9 @@ pub fn run_corpus(
     }
 
     let elapsed = t0.elapsed().as_secs_f64();
+    if failures.is_empty() && lean_ran + ndjson_ok + packages_ok == 0 {
+        return Err("soundness-corpus: nothing ran: no file, export or package is selected".into());
+    }
     if failures.is_empty() {
         println!(
             "soundness-corpus: OK — {lean_ran} .lean (skipped {lean_skipped} for version {}.{}.{}), {ndjson_ok} .ndjson, {packages_ok} packages passed in {elapsed:.1}s",

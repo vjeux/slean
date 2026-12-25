@@ -16,10 +16,15 @@ def kind (c : IrOwnership.Ctor) : Kind :=
   (c.cidx, if c.isRef then (c.size * 2 ^ 16 + c.usize) * 2 ^ 16 + c.ssize + 1 else 0)
 /-- The layout of the cell that a number of type `t` has to itself. -/
 def cellOf (t : String) : Nat := (if t == "usize" then 2 ^ 16 else if t == "float32" then 4 else 8) + 1
-/-- A number's place in a cell: after `n` words, `o` bytes on, and its type (a place is never read at another type
-than it is written at). Never 0, a small number's. -/
+/-- A number's place in a cell (`Own.place`): after `n` words, `o` bytes on, and its type. -/
 def place (n o : Nat) (t : String) : Nat :=
-  ((n * 2 ^ 16 + o) * 8 + ["usize", "u8", "u16", "u32", "u64", "float", "float32"].idxOf t) + 1
+  Own.place n o (["usize", "u8", "u16", "u32", "u64", "float", "float32"].idxOf t)
+
+/-! What the numbers of a cell have in common: a `UInt16` lies over the two `UInt8`s where it is, and over nothing beside it; a `USize` is a
+word before the other numbers. -/
+example : meets (place 0 0 "u16") (place 0 0 "u8") ∧ meets (place 0 0 "u16") (place 0 1 "u8") ∧ ¬ meets (place 0 0 "u16") (place 0 2 "u8") ∧
+    meets (place 2 4 "float32") (place 2 0 "u64") ∧ meets (place 2 7 "u8") (place 2 0 "float") ∧ ¬ meets (place 2 4 "u32") (place 2 0 "u32") ∧
+    ¬ meets (place 1 0 "usize") (place 2 0 "u64") ∧ meets (place 1 0 "usize") (place 1 0 "u8") := by decide
 
 /-- What the code around an expression says of it: whether a function is compiled from C; whether this code is compiled
 just in time, which reads a constant as the interpreter's own object, counted as any other (in an object file a constant is

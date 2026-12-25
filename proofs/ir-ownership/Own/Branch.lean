@@ -166,7 +166,7 @@ theorem bothA_ok {c : Both} {x w names} (t : Nat) : ∀ {n} {as as' : List Alt},
 theorem ret_typed {n c r} (h : Run P n c r) : ∀ {g H e is t H1 v}, c = .code g H e is t → r = .ok H1 v → isPtr v = true → g.sig.ret = true := by
   induction h with
   | ret h => intro g H e is t H1 v h1 h2 h3; cases h1; cases h2; exact h h3
-  | bind _ _ _ ih | jdecl _ ih | set _ _ _ _ _ ih | setTag _ _ _ _ ih | sset _ _ _ _ _ ih | incImm _ _ ih | incPers _ _ _ _ ih
+  | bind _ _ _ ih | jdecl _ ih | set _ _ _ _ _ ih | setTag _ _ _ _ ih | sset _ _ _ _ _ _ ih | incImm _ _ ih | incPers _ _ _ _ ih
   | inc _ _ _ _ ih | dec _ _ ih | delImm _ _ ih | del _ _ _ _ ih | jmp _ _ _ ih | caseCtor _ _ _ ih | caseDefault _ _ _ ih
   | apply _ _ _ ih | call _ _ _ _ ih =>
     intro g H e is t H1 v h1 h2 h3; cases h1; exact ih rfl h2 h3

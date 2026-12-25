@@ -250,12 +250,12 @@ theorem unchanged_does {of : String → String} (hR : Replaced P Q of) {N} (hcal
     obtain ⟨m, h3, h4⟩ := ih hle hnm cert F1 top W α q hg s1 hq
     exact ⟨m, h3, .setTag hx hc h0 h4⟩
   | setTagBad hx hc => intro _ _ _ _ _ _ _ _ _ _ _; exact ⟨0, Nat.le_refl _, .setTagBad hx hc⟩
-  | sset hx hc h0 hy _ ih =>
+  | sset hx hc h0 hy hw _ ih =>
     intro hle hnm cert F top W α p hg h hq
     obtain ⟨q, h1, hq⟩ := chk_step hq
     obtain ⟨F1, s1, _⟩ := sset_ok h h1 hx hc
     obtain ⟨m, h3, h4⟩ := ih hle hnm cert F1 top W α q hg s1 hq
-    exact ⟨m, h3, .sset hx hc h0 hy h4⟩
+    exact ⟨m, h3, .sset hx hc h0 hy hw h4⟩
   | ssetBad hx hc => intro _ _ _ _ _ _ _ _ _ _ _; exact ⟨0, Nat.le_refl _, .ssetBad hx hc⟩
   | ssetConfused hx => intro _ _ _ _ _ _ _ _ _ _ _; exact ⟨0, Nat.le_refl _, .ssetConfused hx⟩
   | setTagImm hx => intro _ _ _ _ _ _ _ _ _ _ _; exact ⟨0, Nat.le_refl _, .setTagImm hx⟩
