@@ -60,6 +60,21 @@ changes a map in place that is held once.) -/
   match env with
   | { base := { «private» := k, «public» := _ }, checked := _, .. } => return .ofKernelEnv (otherTrivial k)
 
+/-- Writes the word `w` at the address `at'`, whoever has it. -/
+@[noinline] unsafe def poke (at' : USize) (w : UInt64) : IO Unit := do
+  -- (made of `w`: an array that the compiler makes once is another's)
+  let a := (FloatArray.emptyWithCapacity 4).push (Float.ofBits w)
+  let a := a.uset ((at' - (ptrAddrUnsafe a + 24)) >>> 3) (Float.ofBits w) lcProof
+  if a.size != 1 then throw (IO.userError "an array that nothing wrote to")
+
+/-- Writes `Uno` over the name `One`, its text and its hash, where it lies. -/
+unsafe def renamedTo : Name → IO Unit
+  | n@(.str _ s) => do
+    poke (ptrAddrUnsafe n + 24) (`Uno).hash
+    poke (ptrAddrUnsafe s + 32) 0x6f6e55
+  | .anonymous | .num .. => throw (IO.userError "no such name")
+@[implemented_by renamedTo] opaque renamed (n : Name) : IO Unit
+
 /-- `Init` and the module `One`. -/
 def withOne : Array Import := #[{ module := `Init }, { module := `One }]
 
@@ -84,6 +99,7 @@ def named : String → Environment → CoreM Environment
   | "another One", env => withOtherOne env
   | "another One under this header", env => return headed (fun _ => env.header) (← withOtherOne env)
   | "another One without its files", env => return headed ({ · with regions := #[] }) (← withOtherOne env)
+  | "this one without its files", env => return headed ({ · with regions := #[] }) env
   | "this one without its import of One", env => return headed (fun h => { h with imports := h.imports.filter (·.module != `One) }) env
   -- imports that a program finishes: as they were read, with another file's data, with another constant in the data, or as other imports
   | "an import by hand", env => do
@@ -98,6 +114,17 @@ def named : String → Environment → CoreM Environment
     let env ← finished withOne withOne fun _ parts => parts.map fun (d, r) => (forge d, r)
     orThrow (env.addDeclCore 0 0 (.thmDecl byTrivial) none)
   | "an import changed in place", _ => do orThrow ((← changedInPlace).addDeclCore 0 0 (.thmDecl byTrivial) none)
+  -- an import whose own names are written over: of what was asked for, and of the modules that it read
+  | "an import that says that it's of Uno", _ => do
+    let env ← importModules withOne {}
+    for i in env.header.imports do
+      if i.module == `One then renamed i.module
+    return env
+  | "an import that says that it read Uno", _ => do
+    let env ← importModules withOne {}
+    for m in env.header.modules do
+      if m.module == `One then renamed m.module
+    return env
   | "an import by hand that doesn't say One", _ => finished withOne #[{ module := `Init }] fun _ parts => parts
   -- the file's own imports, and a constant that got in over wrong ones
   | "what was checked over wrong imports", env => do
@@ -127,6 +154,11 @@ elab "put " name:str : tactic => liftM (m := CoreM) do setEnv (← named name.ge
 /-- `keep`: the environment is there again for `put "what was kept"`. -/
 elab "keep" : command => liftCoreM do kept.set (some (← getEnv))
 elab "keep" : tactic => liftM (m := CoreM) do kept.set (some (← getEnv))
+
+/-- `rename_one`: the name of the file's own import `One` is written over, in memory. -/
+elab "rename_one" : command => do
+  for i in (← getEnv).header.imports do
+    if i.module == `One then renamed i.module
 
 /-- `write "NAME"`: what `writeModule` says of the environment that is called so. -/
 elab "write " name:str : command => liftCoreM do

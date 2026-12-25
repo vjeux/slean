@@ -58,12 +58,15 @@ impl Report {
     /// What the module says that the imported constant `n` is from. `None` where it says nothing (then what `n` is made of tells), or
     /// where `n` isn't imported.
     fn axioms(&mut self, n: &Name) -> Option<LArray<Name>> {
-        let from = self.taken.module_of(n)?;
+        let (from, at) = self.taken.module_of(n)?;
         let modules = crate::env::environment::header_ref(&self.env).module_data();
+        let Some(data) = modules.get(from).filter(|d| d.as_obj().addr() == at) else {
+            // (the list of the modules' data was written over a moment ago: nothing is known of any)
+            return Some(LArray::from_vec(vec![n.clone()]));
+        };
         let said = self.said.entry(from).or_insert_with(|| {
             let is_it = |n: &Name| lean_types::names::is(n, EXPORTED_AXIOMS);
-            let all = modules.get(from)?.entries().iter();
-            let last = all.filter(|e| is_it(e.fst())).last()?;
+            let last = data.entries().iter().filter(|e| is_it(e.fst())).last()?;
             Some(LArray::cast_ref(last.snd().as_obj()).clone())
         });
         let entry = crate::compiler_ir::bin_search_named(said.as_ref()?, n);
@@ -208,10 +211,8 @@ pub fn axioms_of(
     kenv: &KernelEnvironment,
     roots: &[Name],
 ) -> Vec<Name> {
-    let given = imported.checked().get();
-    let header = crate::env::environment::header_ref(imported);
     let mut m = M {
-        by: report(imported, TakenIn::over(kenv, given).by(given, header)),
+        by: report(imported, TakenIn::over(kenv, imported.checked().get())),
         env: imported,
         kenv,
         seen: Seen::empty(),
