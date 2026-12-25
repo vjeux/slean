@@ -45,7 +45,7 @@ A reference count is 0 exactly when nobody holds a reference: that's taken as gi
 | the last `lean_dec_ref`: `deactivate_task` begins | `dies` |
 | `deactivate_task`, where there is a value | `dieDone` |
 | `deactivate_task_core`; of an `UNLINKED` one | `dieDead`; `dieUnlinked` |
-| `deactivate_task_core`, `abandon_tasks`: `lean_dec_ref` of the closure | `release` |
+| the closure that `deactivate_task_core` or `abandon_tasks` took out is released: by `del` (FR102), by the latter | `release` |
 | `deactivate_task_core`: each dependent; an `ABANDONED` one | `bury`; `buryAbandoned` |
 | `abandon_tasks`, never while a task of the session's is being made: the session has ended, none of its tasks is at work, and its own thread is done (`Session::all_over`, `end_without_its_thread`) | `abandon` |
 
