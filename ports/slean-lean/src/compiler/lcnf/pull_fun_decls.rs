@@ -186,7 +186,11 @@ fn attach_visit(ps: &[ToPull], visited: &mut [bool], k: &mut Code, i: usize) {
         }
     };
     for j in 0..ps.len() {
-        if !visited[j] && ps[j].used.contains(pi.decl.fvar_id()) {
+        // (`visited` can be another state's, with fewer.)
+        let visited_j = visited.get(j).copied();
+        if !visited_j.unwrap_or_else(|| out_of_bounds(false))
+            && ps[j].used.contains(pi.decl.fvar_id())
+        {
             attach_visit(ps, visited, k, j);
         }
     }
@@ -408,13 +412,14 @@ pub mod entries {
         unit_result(k, visited)
     }
 
-    /// `attach.visited i`: `(← get).2[i]!` (an index past the end reads `false`).
+    /// `attach.visited i`: `(← get).2[i]!`.
     #[lean_obj::lean_export(
         "_private.Lean.Compiler.LCNF.PullFunDecls.0.Lean.Compiler.LCNF.PullFunDecls.attach.visited",
         boxed
     )]
     pub fn attach_visited(i: &lean_obj::Nat, s: AttachState) -> Obj {
-        let v = s.snd().get(index(i)).map(|b| b.get()).unwrap_or(false);
+        let v = s.snd().get(index(i)).map(|b| b.get());
+        let v = v.unwrap_or_else(|| super::out_of_bounds(false));
         Prod::<Boxed<bool>, AttachState>::new(Boxed::new(v), s).into_obj()
     }
 }

@@ -453,7 +453,13 @@ pub fn congr_arg_forall(
         binder_info: bi,
     } = lhs.view()
     else {
-        unreachable!("a forall");
+        return crate::meta::imports::unreachable_meta(
+            m,
+            "Lean.Elab.Tactic.Conv.congrArgForall",
+            "Lean.Elab.Tactic.Conv.Congr",
+            158,
+            33,
+        );
     };
     let (n, t, b) = (n.clone(), t.clone(), b.clone());
     if domain {
