@@ -157,9 +157,7 @@ fn is_closed_imported(env: &lean_types::lean::environment::LeanEnvironment, e: &
     if has_fvar(e) || has_mvar(e) || has_level_param(e) {
         return false;
     }
-    let env = env.clone();
-    // consumed by the traversal: never stored or shared across threads
-    let p = lean_obj::closure::Closure::from_fn_local(1, move |a| {
+    let p = lean_obj::closure::Closure::over(env.clone(), 1, |env, a| {
         let s = Expr::cast_ref(&a[0]);
         let local = matches!(s.view(), ExprView::Const { decl_name, .. }
             if !crate::env::environment::is_imported_const(&env, decl_name));

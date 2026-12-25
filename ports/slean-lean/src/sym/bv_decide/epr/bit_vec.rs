@@ -307,12 +307,15 @@ fn translate_prop(
     ty: &Expr,
     value: &Expr,
 ) -> Res<(Expr, Expr)> {
-    let ctx2 = ctx.clone();
-    let pre = Closure::from_monadic_fn_local::<SimpFamily>(1, move |d, mut args| {
+    let ctx = ctx.clone();
+    let held = (ctx.pred_info, ctx.sort_info, ctx.sort_map, ctx.var_map);
+    let pre = Closure::monadic_over::<SimpFamily, _>(held, 1, |d, held, mut args| {
         let e = Expr::from_obj(args.pop().expect("one argument"));
-        translate_atom(d, &ctx2, &e)
-            .map(Value::into_obj)
-            .map_err(Value::into_obj)
+        let (pred_info, sort_info, sort_map, var_map) = held;
+        #[rustfmt::skip]
+        let ctx = TranslateCtx { pred_info, sort_info, sort_map, var_map };
+        let r = translate_atom(d, &ctx, &e).map(Value::into_obj);
+        r.map_err(Value::into_obj)
     });
     let methods = Methods::mk(pre.into_obj(), rfl_simproc());
     // `takeSimpCache`
@@ -399,11 +402,10 @@ fn mk_mem_hyp(
         &[info.elem_list().clone(), expr.clone()],
     )?;
     let mem = crate::sym::sym_m::share(s, mem)?;
-    let thms2 = thms.clone();
-    let pre = Closure::from_monadic_fn_local::<SimpFamily>(1, move |d, mut args| {
+    let pre = Closure::monadic_over::<SimpFamily, _>(thms, 1, |d, thms, mut args| {
         let e = Expr::from_obj(args.pop().expect("one argument"));
         let dis = crate::sym::simp::debug::discharge_none_pap().into_obj();
-        crate::sym::simp::rewrite::theorems_rewrite(d, &thms2, &dis, &e)
+        crate::sym::simp::rewrite::theorems_rewrite(d, &thms, &dis, &e)
             .map(Value::into_obj)
             .map_err(Value::into_obj)
     });

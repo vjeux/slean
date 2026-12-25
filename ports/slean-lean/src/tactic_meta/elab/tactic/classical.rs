@@ -9,7 +9,7 @@ use lean_obj::closure::Closure;
 use lean_obj::{Nat, Obj, Value};
 use lean_types::init::prelude::Syntax;
 use lean_types::lean::exception::Exception;
-use lean_types::monad::{TacticFamily, TacticM};
+use lean_types::monad::TacticM;
 
 type Res<T> = Result<T, Exception>;
 
@@ -18,19 +18,8 @@ type Res<T> = Result<T, Exception>;
 pub fn eval_classical(t: &mut TacticM<'_>, stx: &Syntax) -> Res<()> {
     classical_tactic(t, |t| {
         crate::tactic::elab::tactic::basic::with_save_info_context(t, |t| {
-            let eval = Closure::from_monadic_fn::<TacticFamily>(1, |t, mut args| {
-                crate::tactic::elab::tactic::basic::exports::eval_tactic_obj(
-                    t,
-                    Syntax::from_obj(args[0].take()),
-                )
-                .map_err(Value::into_obj)
-            });
-            crate::tactic::elab::tactic::builtin_tactic::with_narrowed_arg_tactic_reuse(
-                t,
-                1,
-                eval.into_obj(),
-                stx,
-            )
+            use crate::tactic::elab::tactic::builtin_tactic as b;
+            b::with_narrowed_arg_tactic_reuse(t, 1, b::eval_narrowed, stx)
         })
     })
 }

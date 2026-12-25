@@ -418,7 +418,7 @@ fn upward_and_elim(
     use lean_types::lean::meta::tactic::simp::simp_theorems::SimpTheoremsApi as _;
     use lean_types::lean::meta::tactic::simp::types::{MethodsApi as _, StepApi as _};
     let prove_closure =
-        Closure::from_monadic_fn_local::<lean_types::monad::MetaSimpFamily>(1, |sm, mut args| {
+        Closure::monadic_over::<lean_types::monad::MetaSimpFamily, _>((), 1, |sm, (), mut args| {
             let e = Expr::from_obj(args.pop().expect("one argument"));
             prove(sm, &e)
                 .map(|r| lean_types::Option::from_option(r).into_obj())
@@ -529,9 +529,10 @@ pub fn derive(
             // step 1: pre-processing of numerals
             let (c1, g1, o1) = (config.clone(), congr.clone(), no_opts.clone());
             let r = with_phase(m, "pre-processing numerals", move |m| {
-                let post = Closure::from_monadic_fn_local::<lean_types::monad::MetaSimpFamily>(
+                let post = Closure::monadic_over::<lean_types::monad::MetaSimpFamily, _>(
+                    (),
                     1,
-                    |sm, mut args| {
+                    |sm, (), mut args| {
                         let e = Expr::from_obj(args.pop().expect("one argument"));
                         let m = sm.inner_mut().inner_mut();
                         let r = lean_obj::except::try_catch(
@@ -555,9 +556,10 @@ pub fn derive(
                     use crate::core::rt::core_m::CoreOps as _;
                     m.inner().env()
                 });
-                let post = Closure::from_monadic_fn_local::<lean_types::monad::MetaSimpFamily>(
+                let post = Closure::monadic_over::<lean_types::monad::MetaSimpFamily, _>(
+                    up,
                     1,
-                    move |sm, mut args| {
+                    |sm, up, mut args| {
                         let e = Expr::from_obj(args.pop().expect("one argument"));
                         upward_and_elim(sm, &up, &e)
                             .map(Value::into_obj)

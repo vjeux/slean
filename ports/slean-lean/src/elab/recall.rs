@@ -30,17 +30,9 @@ static K_IDENT: LeanLazy<Name> = LeanLazy::new(|| crate::elab::quot::name(&["ide
 /// `liftTermElabM x` for a Rust `x` run at the term level.
 fn lift_term_elab_m<T: Value>(
     m: &mut CommandM<'_>,
-    x: impl FnOnce(&mut lean_types::monad::TermM<'_>) -> R<T> + 'static,
+    x: impl FnOnce(&mut lean_types::monad::TermM<'_>) -> R<T>,
 ) -> R<T> {
-    let x = std::cell::Cell::new(Some(x));
-    let c = Closure::from_monadic_fn_local::<lean_types::monad::TermFamily>(0, move |tm, _| {
-        let x = x.take().expect("liftTermElabM runs its action once");
-        x(tm).map(Value::into_obj).map_err(Value::into_obj)
-    });
-    Ok(T::from_obj(crate::elab::command::lift_term_elab_m(
-        m,
-        c.into_obj(),
-    )?))
+    crate::elab::command::lift_term_elab_m_with(m, x)
 }
 
 /// `mkRecallSuggestion declName` (private): `recall <signature>`, the constant delaborated with
@@ -507,9 +499,12 @@ fn elab_recall_core(m: &mut CommandM<'_>, id: Syntax, sig: Syntax, val_q: Option
             match type_q {
                 Some(type_stx) => {
                     let binder_args = lean_obj::LArray::from_vec(crate::elab::quot::args(&binders));
-                    let body = Closure::from_monadic_fn_local::<lean_types::monad::TermFamily>(
+                    let body = Closure::monadic_over::<lean_types::monad::TermFamily, _>(
+                        (type_stx, info, decl_name, decl_const, stx_ref, binder_args),
                         1,
-                        move |tm, args| {
+                        move |tm,
+                              (type_stx, info, decl_name, decl_const, stx_ref, binder_args),
+                              args| {
                             let vars = lean_obj::LArray::<Expr>::from_obj(args[0].clone());
                             let (type_stx, info, decl_name, decl_const, stx_ref) = (
                                 type_stx.clone(),
@@ -518,9 +513,12 @@ fn elab_recall_core(m: &mut CommandM<'_>, id: Syntax, sig: Syntax, val_q: Option
                                 decl_const.clone(),
                                 stx_ref.clone(),
                             );
-                            let k = Closure::from_monadic_fn_local::<lean_types::monad::TermFamily>(
+                            let k = Closure::monadic_over::<lean_types::monad::TermFamily, _>(
+                                (vars, type_stx, info, decl_name, decl_const, stx_ref),
                                 1,
-                                move |tm, args| {
+                                move |tm,
+                                      (vars, type_stx, info, decl_name, decl_const, stx_ref),
+                                      args| {
                                     let xs = lean_obj::LArray::<Expr>::cast_ref(&args[0]);
                                     check_recalled_type(
                                         tm,
@@ -537,16 +535,18 @@ fn elab_recall_core(m: &mut CommandM<'_>, id: Syntax, sig: Syntax, val_q: Option
                                 },
                             );
                             let binder_args = binder_args.clone();
-                            let elab = Closure::from_monadic_fn_local::<
-                                lean_types::monad::TermFamily,
-                            >(0, move |tm, _| {
-                                crate::elab::binders::elab_binders(
-                                    tm,
-                                    binder_args.clone(),
-                                    k.clone().into_obj(),
-                                )
-                                .map_err(Value::into_obj)
-                            });
+                            let elab = Closure::monadic_over::<lean_types::monad::TermFamily, _>(
+                                (binder_args, k),
+                                0,
+                                move |tm, (binder_args, k), _| {
+                                    crate::elab::binders::elab_binders(
+                                        tm,
+                                        binder_args.clone(),
+                                        k.clone().into_obj(),
+                                    )
+                                    .map_err(Value::into_obj)
+                                },
+                            );
                             crate::elab::term::term_elab_m::with_auto_bound_implicit(
                                 tm,
                                 elab.into_obj(),

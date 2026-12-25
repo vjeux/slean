@@ -166,9 +166,10 @@ pub fn run(m: &mut CommandM<'_>, cmd_stx: &Syntax) -> R<()> {
                         }
                     };
                     // `instantiateMVars ty >>= whnf` in `MetaM`.
-                    let x = lean_obj::closure::Closure::from_monadic_fn_local::<
+                    let x = lean_obj::closure::Closure::monadic_over::<
                         lean_types::monad::MetaFamily,
-                    >(0, move |m, _| {
+                        _,
+                    >(ty, 0, move |m, ty, _| {
                         use crate::meta::basic::MetaOps as _;
                         let ty = m.instantiate_mvars(ty.clone());
                         crate::meta::imports::whnf(m, ty)

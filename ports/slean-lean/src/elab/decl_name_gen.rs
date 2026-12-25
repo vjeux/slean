@@ -585,7 +585,7 @@ pub fn mk_instance_name_of_type(
         avoid,
     );
     let refers_private = {
-        let p = lean_obj::closure::Closure::from_fn_local(1, |a| {
+        let p = lean_obj::closure::Closure::from_fn(1, |a| {
             let e = <Expr as lean_obj::Value>::from_obj(a[0].clone());
             let private = matches!(e.view(), ExprView::Const { decl_name, .. }
                 if crate::core::private_name::is_private_name(decl_name));

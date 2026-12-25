@@ -243,23 +243,22 @@ pub mod entries {
         ]);
         let lifted = Closure::cast_ref(&lift).apply(vec![erased(), action]);
         let evicted = raw::erase_aux(&ops, c.into_obj(), h, &key);
-        let mon2 = mon.clone();
-        let k = Closure::from_fn_local(1, move |mut args: Vec<Obj>| {
+        let held = (mon.clone(), value, on_evict, evicted);
+        let k = Closure::over(held, 1, |(mon, value, on_evict, evicted), mut args| {
             let r = args.pop().expect("one argument");
-            let pure = |a: Obj| {
-                Closure::cast_ref(mon2.to_applicative().to_pure().pure()).apply(vec![erased(), a])
-            };
+            fn pure(mon: &Monad<Obj>, a: lean_types::Option<Obj>) -> Obj {
+                Closure::cast_ref(mon.to_applicative().to_pure().pure())
+                    .apply(vec![erased(), a.into_obj()])
+            }
             match r.unbox() {
-                Some(1) => pure(lean_types::Option::some(value.clone()).into_obj()),
-                Some(0) => pure(lean_types::Option::<Obj>::none().into_obj()),
+                Some(1) => pure(&mon, lean_types::Option::some(value)),
+                Some(0) => pure(&mon, lean_types::Option::none()),
                 _ => {
-                    let evict = Closure::cast_ref(&on_evict).apply(vec![evicted.clone()]);
-                    let mon3 = mon2.clone();
-                    let then = Closure::from_fn_local(1, move |_| {
-                        Closure::cast_ref(mon3.to_applicative().to_pure().pure())
-                            .apply(vec![erased(), lean_types::Option::<Obj>::none().into_obj()])
+                    let evict = Closure::cast_ref(&on_evict).apply(vec![evicted]);
+                    let then = Closure::over(mon.clone(), 1, |mon, _| {
+                        pure(&mon, lean_types::Option::none())
                     });
-                    Closure::cast_ref(mon2.to_bind().bind()).apply(vec![
+                    Closure::cast_ref(mon.to_bind().bind()).apply(vec![
                         erased(),
                         erased(),
                         evict,

@@ -5,12 +5,11 @@
 use crate::meta::basic::MetaOps;
 use crate::tactic::runtime::{TacticCtxOps, TacticResult};
 use crate::tactic::syntax;
-use lean_obj::closure::Closure;
-use lean_obj::{LArray, Obj, Value};
+use lean_obj::{LArray, Obj};
 use lean_types::init::prelude::{Name, Syntax, TSyntax};
 use lean_types::lean::elab::calc::CalcStepView;
 use lean_types::lean::expr::Expr;
-use lean_types::monad::{MetaM, TacticFamily, TacticM, TermM};
+use lean_types::monad::{MetaM, TacticM, TermM};
 use lean_types::prelude::*;
 
 names! {
@@ -114,20 +113,10 @@ fn elab_calc_body(
 fn with_tactic_info_context_expr(
     t: &mut TacticM<'_>,
     stx: Syntax,
-    x: impl FnOnce(&mut TacticM<'_>) -> TacticResult<Expr> + 'static,
+    x: impl FnOnce(&mut TacticM<'_>) -> TacticResult<Expr>,
 ) -> TacticResult<Expr> {
-    let x = std::cell::RefCell::new(Some(x));
-    let act = Closure::from_monadic_fn_local::<TacticFamily>(0, move |t, _| {
-        let x = x.borrow_mut().take().expect("run once");
-        x(t).map(|e| e.into_obj()).map_err(|e| e.into_obj())
-    });
-    ::lean_obj::retype_result(
-        crate::tactic::elab::tactic::basic::exports::with_tactic_info_context(
-            t,
-            stx,
-            act.into_obj(),
-        ),
-    )
+    crate::tactic::init_ports();
+    crate::tactic::elab::tactic::basic::with_tactic_info_context(t, &stx, x)
 }
 
 /// `evalCalc stx`: `calc%tk steps`.

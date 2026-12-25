@@ -148,18 +148,17 @@ fn the_imported_constants_are_not_walked() {
     assert!(!left_out.contains(&imported.addr()));
 }
 
-/// spec 044 FR19: an external object (a thread-local Rust closure's here, as a mutex's or a
-/// channel's would be) makes the slot reaching it refreshed; the function of a closure over a
-/// shared Rust function does not.
+/// spec 044 FR19: an external object (a mutex's here) makes the slot reaching it refreshed; the
+/// function of a Rust closure does not.
 #[test]
 fn an_external_object_is_each_sessions_own() {
-    let local = Closure::from_fn_local(1, |_| Obj::boxed(0));
+    let mutex = lean_types::externs::lean_std::sync::mutex::base_mutex_new();
     let k = 5usize;
     let shared = Closure::from_fn_with(vec![Obj::boxed(1)], 1, move |caps, _| {
         let _ = k;
         caps[0].clone()
     });
-    let states = [arr(vec![local.into_obj()]), arr(vec![shared.into_obj()])];
+    let states = [arr(vec![mutex]), arr(vec![shared.into_obj()])];
     assert_eq!(refreshed(&states), [(0, "an external object")]);
 }
 

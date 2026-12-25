@@ -10,7 +10,6 @@
 //! module's compiled initializer.
 
 use crate::data::vocab::expr::fvar_id_bang;
-use std::rc::Rc;
 
 use crate::core::rt::message::indent_expr;
 use crate::core::rt::trace::{default_trace_result, prepend_error, trace, with_trace_node};
@@ -19,7 +18,7 @@ use crate::m;
 use crate::meta::basic::{LocalDeclExt, MetaOps};
 use crate::meta::expr_match::safe::app_args_m;
 use crate::meta::imports::MetaResult;
-use lean_obj::closure::Closure;
+use lean_obj::closure::{Closure, Held};
 use lean_obj::{LArray, Nat, Obj, Value};
 use lean_types::init::prelude::Name;
 use lean_types::lean::expr::{BinderInfo, Expr, ExprView, FVarId, MVarId};
@@ -75,8 +74,15 @@ crate::const_exprs! {
 const MODULE: &str = "Lean.Meta.Tactic.FunInd";
 const PRIVATE: &str = "_private.Lean.Meta.Tactic.FunInd.0.Lean.Tactic.FunInd";
 
-/// `isRecCall`: recognizes a motive application and gives the corresponding recursive call.
-pub type IsRecCall = Rc<dyn Fn(&Expr) -> Option<Expr>>;
+/// `isRecCall : Expr → Option Expr`: recognizes a motive application and gives the corresponding recursive call.
+pub type IsRecCall = Closure;
+
+/// `isRecCall` over the Lean values `held`.
+fn is_rec_call_over<H: Held>(held: H, f: fn(&H, &Expr) -> Option<Expr>) -> IsRecCall {
+    Closure::over(held, 1, move |held, args| {
+        lean_types::Option::from_option(f(&held, Expr::cast_ref(&args[0]))).into_obj()
+    })
+}
 
 /// The state of `M2`: the cases (outer) and the induction hypotheses (`M`'s state).
 #[derive(Default)]
@@ -405,31 +411,33 @@ fn m2_run<R>(
     Ok((r, st.cases))
 }
 
-/// A Rust closure as a Lean `MetaM` action of `n` arguments.
-fn meta_closure(
+/// A Rust function over the Lean values `held` as a Lean `MetaM` action of `n` arguments.
+fn meta_closure<H: Held>(
+    held: H,
     n: usize,
-    f: impl Fn(&mut MetaM<'_>, Vec<Obj>) -> MetaResult<Obj> + 'static,
+    f: fn(&mut MetaM<'_>, H, Vec<Obj>) -> MetaResult<Obj>,
 ) -> Obj {
-    Closure::from_monadic_fn_local::<MetaFamily>(n, move |m, args| {
-        f(m, args).map_err(Value::into_obj)
+    Closure::monadic_over::<MetaFamily, _>(held, n, move |m, held, args| {
+        f(m, held, args).map_err(Value::into_obj)
     })
     .into_obj()
 }
 
-/// A Rust closure as a Lean `M2` action of `n` arguments: the state arguments (cases, then
-/// hypotheses) come last, and the result is `((a, cases), ihs)`.
-fn m2_closure(
+/// A Rust function over the Lean values `held` as a Lean `M2` action of `n` arguments: the state arguments
+/// (cases, then hypotheses) come last, and the result is `((a, cases), ihs)`.
+fn m2_closure<H: Held>(
+    held: H,
     n: usize,
-    f: impl Fn(&mut MetaM<'_>, &mut St, Vec<Obj>) -> MetaResult<Obj> + 'static,
+    f: fn(&mut MetaM<'_>, &mut St, H, Vec<Obj>) -> MetaResult<Obj>,
 ) -> Obj {
-    Closure::from_monadic_fn_local::<MetaFamily>(n + 2, move |m, mut args| {
+    Closure::monadic_over::<MetaFamily, _>(held, n + 2, move |m, held, mut args| {
         let ihs = LArray::<Expr>::from_obj(args.pop().expect("the hypotheses"));
         let cases = LArray::<MVarId>::from_obj(args.pop().expect("the cases"));
         let mut st = St {
             cases: cases.iter().cloned().collect(),
             ihs: ihs.iter().cloned().collect(),
         };
-        let a = f(m, &mut st, args).map_err(Value::into_obj)?;
+        let a = f(m, &mut st, held, args).map_err(Value::into_obj)?;
         let inner = Prod::new(a, LArray::from_vec(st.cases).into_obj());
         Ok(Prod::new(inner.into_obj(), LArray::from_vec(st.ihs).into_obj()).into_obj())
     })
@@ -439,11 +447,6 @@ fn m2_closure(
 /// `matchMatcherApp? e (alsoCasesOn := true)`.
 fn match_matcher_app_q(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<Option<MatcherApp>> {
     crate::meta_match::match_::matcher_app::basic::match_matcher_app_q(m, e, true)
-}
-
-/// The arguments and the eliminated hypothesis of an alternative, for the `transform` closures.
-fn shared_is_rec_call(f: &IsRecCall) -> IsRecCall {
-    f.clone()
 }
 
 /// `foldAndCollect oldIH newIH isRecCall e`: the recursive calls (applications of `oldIH`) folded
@@ -490,7 +493,8 @@ pub fn fold_and_collect(
                 }
                 let ety = m.infer_type(e2.clone())?;
                 let ety = m.whnf(ety)?;
-                if let Some(call) = is_rec_call(&ety) {
+                let call = is_rec_call.apply1(ety.clone().into_obj());
+                if let Some(call) = LOption::<Expr>::from_obj(call).get().cloned() {
                     let h = crate::tactic::calls::mk_expected_type_hint(m, e2, ety)?;
                     ihs.push(h);
                     return Ok(call);
@@ -505,12 +509,8 @@ pub fn fold_and_collect(
 
 /// The `transform` closures folding recursive calls in the parameters (`onParams`).
 fn fold_params_closure(old_ih: &FVarId, new_ih: &FVarId, is_rec_call: &IsRecCall) -> Obj {
-    let (o, n, r) = (
-        old_ih.clone(),
-        new_ih.clone(),
-        shared_is_rec_call(is_rec_call),
-    );
-    meta_closure(1, move |m, mut args| {
+    let held = (old_ih.clone(), new_ih.clone(), is_rec_call.clone());
+    meta_closure(held, 1, |m, (o, n, r), mut args| {
         let e = Expr::from_obj(args.pop().expect("one argument"));
         m_eval(m, |m, ihs| fold_and_collect(m, ihs, &o, &n, &r, &e)).map(Value::into_obj)
     })
@@ -536,13 +536,12 @@ fn fold_and_collect_core(
             // To collect the IHs, collect them in each branch and combine them into a type-level
             // match.
             let discrs: Vec<Expr> = matcher_app.discrs().iter().cloned().collect();
-            let new_ih2 = new_ih.clone();
-            let on_motive = meta_closure(2, move |m, mut args| {
+            let held = (new_ih.clone(), LArray::from_vec(discrs));
+            let on_motive = meta_closure(held, 2, |m, (new_ih2, discrs), mut args| {
                 let _body = args.pop();
                 let xs = LArray::<Expr>::from_obj(args.pop().expect("two arguments"));
                 // Remove the old IH that was added in mkFix.
-                let e_type =
-                    crate::meta::meta_basic::exports::fvar_id_get_type(m, new_ih2.clone())?;
+                let e_type = crate::meta::meta_basic::exports::fvar_id_get_type(m, new_ih2)?;
                 let mut abst = e_type;
                 for i in (0..discrs.len()).rev() {
                     let motive_arg = match xs.get(i) {
@@ -552,7 +551,7 @@ fn fold_and_collect_core(
                     let a = crate::meta::kabstract::exports::kabstract(
                         m,
                         abst,
-                        discrs[i].clone(),
+                        discrs.as_slice()[i].clone(),
                         occurrences_all(),
                     )?;
                     abst = slean_leanobj::instantiate::instantiate1(&a, &motive_arg);
@@ -562,12 +561,10 @@ fn fold_and_collect_core(
                 crate::env::core_m_ops::mk_arrow(m.inner_mut(), abst, dummy_goal)
                     .map(Value::into_obj)
             });
-            let r = shared_is_rec_call(is_rec_call);
-            let on_alt = meta_closure(4, move |m, mut args| {
+            let on_alt = meta_closure(is_rec_call.clone(), 4, |m, r, mut args| {
                 let alt = Expr::from_obj(args.pop().expect("four arguments"));
                 let _alt_fvars = args.pop();
                 let alt_type = Expr::from_obj(args.pop().expect("four arguments"));
-                let r = r.clone();
                 lambda_telescope1(m, &alt, |m, old_ih2, alt| {
                     forall_bounded_telescope(m, alt_type, Some(1), |m, new_ih2, _goal2| {
                         let [new_ih2] = new_ih2 else {
@@ -592,9 +589,8 @@ fn fold_and_collect_core(
                 })
                 .map(Value::into_obj)
             });
-            let new_ih3 = new_ih.clone();
-            let on_remaining = meta_closure(1, move |_, _| {
-                Ok(LArray::from_vec(vec![Expr::fvar(new_ih3.clone())]).into_obj())
+            let on_remaining = meta_closure(new_ih.clone(), 1, |_, new_ih, _| {
+                Ok(LArray::from_vec(vec![Expr::fvar(new_ih)]).into_obj())
             });
             let ih_matcher_app = matcher_app_transform_meta(
                 m,
@@ -616,22 +612,16 @@ fn fold_and_collect_core(
             );
 
             // When folding the calls, keep the extra argument the translation added to the matcher.
-            let (o, n, r) = (
-                old_ih.clone(),
-                new_ih.clone(),
-                shared_is_rec_call(is_rec_call),
-            );
-            let on_motive = meta_closure(2, move |m, mut args| {
+            let held = (old_ih.clone(), new_ih.clone(), is_rec_call.clone());
+            let on_motive = meta_closure(held, 2, |m, (o, n, r), mut args| {
                 let motive_body = Expr::from_obj(args.pop().expect("two arguments"));
                 let Some((_extra, body)) = crate::tactic::calls::expr_arrow_q(&motive_body) else {
                     return throw(m, m!("motive not an arrow"));
                 };
                 m_eval(m, |m, ihs| fold_and_collect(m, ihs, &o, &n, &r, &body)).map(Value::into_obj)
             });
-            let r = shared_is_rec_call(is_rec_call);
-            let on_alt = meta_closure(4, move |m, mut args| {
+            let on_alt = meta_closure(is_rec_call.clone(), 4, |m, r, mut args| {
                 let alt = Expr::from_obj(args.pop().expect("four arguments"));
-                let r = r.clone();
                 lambda_telescope1(m, &alt, |m, old_ih2, alt| {
                     // No suitable newIH here, but only the calls are folded: a fake one does
                     // (not oldIH, which would run into the checks that all were replaced).
@@ -644,7 +634,7 @@ fn fold_and_collect_core(
                 })
                 .map(Value::into_obj)
             });
-            let on_remaining = meta_closure(1, |_, _| Ok(LArray::<Expr>::new().into_obj()));
+            let on_remaining = meta_closure((), 1, |_, (), _| Ok(LArray::<Expr>::new().into_obj()));
             let matcher_app2 = matcher_app_transform_meta(
                 m,
                 &matcher_app,
@@ -1210,8 +1200,8 @@ fn rw_matcher(m: &mut MetaM<'_>, alt_idx: &Nat, e: &Expr) -> MetaResult<SimpResu
 
 /// The `onParams` closure of the `M2` transforms: `(foldAndCollect oldIH newIH isRecCall ·)`.
 fn m2_fold_params_closure(old_ih: &FVarId, new_ih: &FVarId, is_rec_call: &IsRecCall) -> Obj {
-    let (o, n, r) = (old_ih.clone(), new_ih.clone(), is_rec_call.clone());
-    m2_closure(1, move |m, st, mut args| {
+    let held = (old_ih.clone(), new_ih.clone(), is_rec_call.clone());
+    m2_closure(held, 1, |m, st, (o, n, r), mut args| {
         let e = Expr::from_obj(args.pop().expect("one argument"));
         fold_and_collect(m, &mut st.ihs, &o, &n, &r, &e).map(Value::into_obj)
     })
@@ -1220,16 +1210,18 @@ fn m2_fold_params_closure(old_ih: &FVarId, new_ih: &FVarId, is_rec_call: &IsRecC
 /// The `onMotive` closure of the `M2` transforms: `fun xs _body => pure (absMotiveBody.beta
 /// (Array.mask mask xs))`.
 fn m2_motive_closure(mask: Vec<bool>, abs_motive_body: Expr) -> Obj {
-    m2_closure(2, move |_, _, mut args| {
+    let mask = mask.into_iter().map(lean_types::Boxed::new).collect();
+    let held = (LArray::from_vec(mask), abs_motive_body);
+    m2_closure(held, 2, |_, _, (mask, abs_motive_body), mut args| {
         let _body = args.pop();
         let xs = LArray::<Expr>::from_obj(args.pop().expect("two arguments"));
         let masked: Vec<Expr> = mask
             .iter()
             .zip(xs.iter())
-            .filter(|(b, _)| **b)
+            .filter(|(b, _)| b.get())
             .map(|(_, x)| x.clone())
             .collect();
-        Ok(crate::tactic::calls::beta(abs_motive_body.clone(), &masked).into_obj())
+        Ok(crate::tactic::calls::beta(abs_motive_body, &masked).into_obj())
     })
 }
 
@@ -1486,14 +1478,17 @@ fn build_induction_body_core(
             // `(checkTypeCorrect := true)` from v4.37 (spec 036 FR4).
             let (mask, abs_motive_body) =
                 mk_lambda_fvars_masked_with(m, &discrs, &motive_body, true)?;
-            let (te, tc, r) = (to_erase.to_vec(), to_clear.to_vec(), is_rec_call.clone());
-            let ds = discrs.clone();
-            let on_alt = m2_closure(4, move |m, st, mut args| {
+            let held = (
+                larray(to_erase),
+                larray(to_clear),
+                is_rec_call.clone(),
+                larray(&discrs),
+            );
+            let on_alt = m2_closure(held, 4, |m, st, (te, tc, r, ds), mut args| {
                 let alt = Expr::from_obj(args.pop().expect("four arguments"));
                 let _alt_fvars = args.pop();
                 let exp_alt_type = Expr::from_obj(args.pop().expect("four arguments"));
                 let alt_idx = Nat::from_obj(args.pop().expect("four arguments"));
-                let (te, tc, r, ds) = (&te, &tc, &r, &ds);
                 m2_branch(m, st, |m, st| {
                     lambda_telescope1(m, &alt, |m, old_ih2, alt| {
                         forall_bounded_telescope(m, exp_alt_type, Some(1), |m, new_ih2, goal2| {
@@ -1502,10 +1497,10 @@ fn build_induction_body_core(
                                 return Ok(default_expr_at("buildInductionBody", 712, 40, what));
                             };
                             let new_ih2_id = fvar_id_bang(new_ih2);
-                            let mut to_erase2 = te.clone();
+                            let mut to_erase2 = te.as_slice().to_vec();
                             to_erase2.push(old_ih2.clone());
                             to_erase2.push(new_ih2_id.clone());
-                            let mut to_clear2 = tc.clone();
+                            let mut to_clear2 = tc.as_slice().to_vec();
                             to_clear2.extend(ds.iter().filter_map(|d| match d.view() {
                                 ExprView::Fvar { fvar_id } => Some(fvar_id.clone()),
                                 _ => None,
@@ -1524,7 +1519,7 @@ fn build_induction_body_core(
                                         &goal3,
                                         &old_ih2,
                                         &new_ih2_id,
-                                        r,
+                                        &r,
                                         &alt,
                                     )
                                 },
@@ -1535,9 +1530,8 @@ fn build_induction_body_core(
                 })
                 .map(Value::into_obj)
             });
-            let n = new_ih.clone();
-            let on_remaining = m2_closure(1, move |_, _, _| {
-                Ok(LArray::from_vec(vec![Expr::fvar(n.clone())]).into_obj())
+            let on_remaining = m2_closure(new_ih.clone(), 1, |_, _, n, _| {
+                Ok(LArray::from_vec(vec![Expr::fvar(n)]).into_obj())
             });
             let r = matcher_app_transform_m2(
                 m,
@@ -1557,9 +1551,10 @@ fn build_induction_body_core(
         if remaining.is_empty() {
             // `(checkTypeCorrect := true)` from v4.37 (spec 036 FR4).
             let (mask, abs_motive_body) = mk_lambda_fvars_masked_with(m, &discrs, goal, true)?;
-            let (te, tc, r) = (to_erase.to_vec(), to_clear.to_vec(), is_rec_call.clone());
-            let (o, n) = (old_ih.clone(), new_ih.clone());
-            let on_alt = m2_closure(4, move |m, st, mut args| {
+            let ihs = (old_ih.clone(), new_ih.clone());
+            let held = (larray(to_erase), larray(to_clear), is_rec_call.clone(), ihs);
+            let on_alt = m2_closure(held, 4, |m, st, (te, tc, r, (o, n)), mut args| {
+                let (te, tc) = (te.as_slice(), tc.as_slice());
                 let alt = Expr::from_obj(args.pop().expect("four arguments"));
                 let _alt_fvars = args.pop();
                 let exp_alt_type = Expr::from_obj(args.pop().expect("four arguments"));
@@ -1571,14 +1566,15 @@ fn build_induction_body_core(
                         &exp_alt_type,
                         &|m, g| rw_matcher(m, &alt_idx, g),
                         |m, st, exp_alt_type2| {
-                            build_induction_body(m, st, &te, &tc, &exp_alt_type2, &o, &n, &r, &alt)
+                            build_induction_body(m, st, te, tc, &exp_alt_type2, &o, &n, &r, &alt)
                         },
                     )
                 })
                 .map(Value::into_obj)
             });
-            let on_remaining =
-                m2_closure(1, |_, _, mut args| Ok(args.pop().expect("one argument")));
+            let on_remaining = m2_closure((), 1, |_, _, (), mut args| {
+                Ok(args.pop().expect("one argument"))
+            });
             let r = matcher_app_transform_m2(
                 m,
                 st,
@@ -1756,14 +1752,22 @@ fn mk_const_level_params(n: &Name, lps: &List<Name>) -> Expr {
     Expr::r#const(n.clone(), List::from_vec(us))
 }
 
-/// `realizeConst forConst constName realize`, `realize` a Rust function.
-fn realize_const(
+/// `realizeConst forConst constName realize`, `realize` a Rust function over the Lean values `held` (`unfolding`, which
+/// every one of them is given, too).
+fn realize_const<H: Held>(
     m: &mut MetaM<'_>,
     for_const: &Name,
     const_name: &Name,
-    realize: impl Fn(&mut MetaM<'_>) -> MetaResult<()> + 'static,
+    unfolding: bool,
+    held: H,
+    realize: fn(&mut MetaM<'_>, bool, H) -> MetaResult<()>,
 ) -> MetaResult<()> {
-    let c = meta_closure(0, move |m, _| realize(m).map(|()| Obj::boxed(0)));
+    let c = Closure::monadic_over::<MetaFamily, _>(held, 0, move |m, held, _| {
+        realize(m, unfolding, held)
+            .map(|()| Obj::boxed(0))
+            .map_err(Value::into_obj)
+    })
+    .into_obj();
     crate::meta::realize::exports::realize_const(m, for_const.clone(), const_name.clone(), c)
         .map(|_| ())
 }
@@ -1840,10 +1844,15 @@ pub fn derive_unary_induction(m: &mut MetaM<'_>, unfolding: bool, name: &Name) -
         name.clone(),
         unfolding,
     );
-    let (n, i) = (name.clone(), induct_name.clone());
-    realize_const(m, name, &induct_name, move |m| {
-        derive_unary_induction_do_realize(m, unfolding, &n, &i)
-    })?;
+    let held = (name.clone(), induct_name.clone());
+    realize_const(
+        m,
+        name,
+        &induct_name,
+        unfolding,
+        held,
+        |m, unfolding, (n, i)| derive_unary_induction_do_realize(m, unfolding, &n, &i),
+    )?;
     Ok(induct_name)
 }
 
@@ -1936,10 +1945,10 @@ fn derive_unary_induction_do_realize(
                     .iter()
                     .fold(f0, |a, x| Expr::app(a, x.clone()));
                 let motive_id = fvar_id_bang(&motive);
-                let is_rec_call: IsRecCall = Rc::new(move |e: &Expr| {
+                let is_rec_call = is_rec_call_over((motive_id, fn_), |(motive_id, fn_), e| {
                     let f = e.get_app_fn();
                     let xs = e.get_app_args();
-                    if is_fvar_of(f, &motive_id) && !xs.is_empty() {
+                    if is_fvar_of(f, motive_id) && !xs.is_empty() {
                         Some(Expr::app(fn_.clone(), xs[0].clone()))
                     } else {
                         None
@@ -2132,47 +2141,45 @@ fn with_user_names<R>(
 }
 
 /// `projectMutualInduct unfolding names mutualInduct finalizeFirstInd`: `foo.induct`, `bar.induct`
-/// ... from the realizer of `foo.mutual_induct`.
+/// ... from the realizer of `foo.mutual_induct`, the two actions Lean closures.
 pub fn project_mutual_induct(
     m: &mut MetaM<'_>,
     unfolding: bool,
     names: &[Name],
-    mutual_induct: Rc<dyn Fn(&mut MetaM<'_>) -> MetaResult<Name>>,
-    finalize_first_ind: Rc<dyn Fn(&mut MetaM<'_>) -> MetaResult<()>>,
+    mutual_induct: Closure,
+    finalize_first_ind: Closure,
 ) -> MetaResult<()> {
     for (idx, name) in names.iter().enumerate() {
         let induct_name = crate::tactic::meta::tactic::fun_ind_info::exports::get_fun_induct_name(
             name.clone(),
             unfolding,
         );
-        let (mi, fi, i, n) = (
+        let held = (
             mutual_induct.clone(),
             finalize_first_ind.clone(),
             induct_name.clone(),
-            names.len(),
+            (Nat::small(names.len()), Nat::small(idx)),
         );
-        realize_const(m, &names[0], &induct_name, move |m| {
-            let mutual = mi(m)?;
-            let ci = get_const_info(m, mutual.clone())?;
+        realize_const(m, &names[0], &induct_name, unfolding, held, |m, _, held| {
+            let (mutual_induct, finalize_first_ind, i, (n, idx)) = held;
+            let mutual = mutual_induct.into_call(m, Vec::new());
+            let mutual = Name::from_obj(mutual.map_err(Value::from_obj)?);
+            let ci = get_const_info(m, mutual)?;
             let level_params = crate::data::vocab::declaration::level_params(&ci);
             let ci_name = crate::data::vocab::declaration::ci_name(&ci);
             let ci_type = crate::data::vocab::declaration::ci_type(&ci);
             let value = forall_telescope(m, ci_type, |m, xs, _body| {
                 let value = mk_const_level_params(&ci_name, &level_params);
                 let value = xs.iter().fold(value, |a, x| Expr::app(a, x.clone()));
-                let value = crate::meta::prod_n::exports::proj_m(
-                    m,
-                    &Nat::small(n),
-                    &Nat::small(idx),
-                    value,
-                )?;
+                let value = crate::meta::prod_n::exports::proj_m(m, &n, &idx, value)?;
                 mk_lambda_fvars(m, xs, value)
             })?;
             let ty = m.infer_type(value.clone())?;
             let ty = crate::tactic::calls::let_to_have(m, ty)?;
             add_thm_decl(m, &i, level_params.clone(), ty, value)?;
-            if idx == 0 {
-                fi(m)?;
+            if idx.is_zero() {
+                let done = finalize_first_ind.into_call(m, Vec::new());
+                done.map_err(Value::from_obj)?;
             }
             Ok(())
         })?;
@@ -2417,10 +2424,15 @@ pub fn unpack_mutual_induction(
             unfolding,
         )
     };
-    let (ei, i) = (eqn_info.clone(), induct_name.clone());
-    realize_const(m, &first, &induct_name, move |m| {
-        unpack_mutual_induction_do_realize(m, unfolding, &ei, &i)
-    })?;
+    let held = (eqn_info.clone(), induct_name.clone());
+    realize_const(
+        m,
+        &first,
+        &induct_name,
+        unfolding,
+        held,
+        |m, unfolding, (ei, i)| unpack_mutual_induction_do_realize(m, unfolding, &ei, &i),
+    )?;
     Ok(induct_name)
 }
 
@@ -2487,26 +2499,28 @@ fn unpack_mutual_induction_do_realize(
             let value = params
                 .iter()
                 .fold(value0.clone(), |a, x| Expr::app(a, x.clone()));
-            let params = params.to_vec();
-            let ei2 = ei.clone();
-            let k = meta_closure(3, move |m, mut args| {
-                let ty = Expr::from_obj(args.pop().expect("three arguments"));
-                let value = Expr::from_obj(args.pop().expect("three arguments"));
-                let motives = LArray::<Expr>::from_obj(args.pop().expect("three arguments"));
-                let motives: Vec<Expr> = motives.iter().cloned().collect();
-                // Bring the rest into scope.
-                forall_telescope(m, ty, |m, xs, _concl| {
-                    let alts = &xs[..xs.len().saturating_sub(1)];
-                    let value = alts.iter().fold(value, |a, x| Expr::app(a, x.clone()));
-                    let value =
-                        crate::meta::args_packer::exports::curry(m, ei2.args_packer(), value)?;
-                    let value = mk_lambda_fvars(m, alts, value)?;
-                    let value = mk_lambda_fvars(m, &motives, value)?;
-                    let value = mk_lambda_fvars(m, &params, value)?;
-                    clean_packed_args(m, &ei2, &value)
-                })
-                .map(Value::into_obj)
-            });
+            let k = meta_closure(
+                (larray(params), ei.clone()),
+                3,
+                |m, (params, ei2), mut args| {
+                    let ty = Expr::from_obj(args.pop().expect("three arguments"));
+                    let value = Expr::from_obj(args.pop().expect("three arguments"));
+                    let motives = LArray::<Expr>::from_obj(args.pop().expect("three arguments"));
+                    let motives: Vec<Expr> = motives.iter().cloned().collect();
+                    // Bring the rest into scope.
+                    forall_telescope(m, ty, |m, xs, _concl| {
+                        let alts = &xs[..xs.len().saturating_sub(1)];
+                        let value = alts.iter().fold(value, |a, x| Expr::app(a, x.clone()));
+                        let value =
+                            crate::meta::args_packer::exports::curry(m, ei2.args_packer(), value)?;
+                        let value = mk_lambda_fvars(m, alts, value)?;
+                        let value = mk_lambda_fvars(m, &motives, value)?;
+                        let value = mk_lambda_fvars(m, params.as_slice(), value)?;
+                        clean_packed_args(m, &ei2, &value)
+                    })
+                    .map(Value::into_obj)
+                },
+            );
             crate::meta::args_packer::exports::curry_param(
                 m,
                 ei.args_packer().clone(),
@@ -2610,35 +2624,6 @@ fn positions_map_m_with_pack_lambdas(
         .collect()
 }
 
-/// `FixedParamPerm.forallTelescope perm type k` (the compiled `forallTelescopeImpl`), `k` a Rust
-/// function whose result is handed back through a cell.
-fn fixed_param_perm_forall_telescope<R: 'static>(
-    m: &mut MetaM<'_>,
-    perm: &LArray<LOption<Nat>>,
-    ty: &Expr,
-    k: impl Fn(&mut MetaM<'_>, Vec<Expr>) -> MetaResult<R> + 'static,
-) -> MetaResult<R> {
-    let cell: Rc<std::cell::RefCell<Option<R>>> = Rc::new(std::cell::RefCell::new(None));
-    let c2 = cell.clone();
-    let clo = meta_closure(1, move |m, mut args| {
-        let xs = LArray::<Expr>::from_obj(args.pop().expect("one argument"));
-        let r = k(m, xs.iter().cloned().collect())?;
-        *c2.borrow_mut() = Some(r);
-        Ok(Obj::boxed(0))
-    });
-    let _: Obj = crate::elab::pre_definition::fixed_params::perm_forall_telescope_impl(
-        m,
-        perm.clone(),
-        ty.clone(),
-        clo,
-    )?;
-    let r = cell
-        .borrow_mut()
-        .take()
-        .expect("the telescope ran its continuation");
-    Ok(r)
-}
-
 /// `deriveInductionStructural unfolding names fixedParamPerms`: `foo.mutual_induct` (or
 /// `foo.induct` for a single function) for a structurally recursive group.
 pub fn derive_induction_structural(
@@ -2662,14 +2647,21 @@ pub fn derive_induction_structural(
             unfolding,
         )
     };
-    let (ns, fpp, i) = (
-        names.to_vec(),
+    let held = (
+        larray(names),
         fixed_param_perms.clone(),
         induct_name.clone(),
     );
-    realize_const(m, &first, &induct_name, move |m| {
-        derive_induction_structural_do_realize(m, unfolding, &ns, &fpp, &i)
-    })?;
+    realize_const(
+        m,
+        &first,
+        &induct_name,
+        unfolding,
+        held,
+        |m, unfolding, (ns, fpp, i)| {
+            derive_induction_structural_do_realize(m, unfolding, ns.as_slice(), &fpp, &i)
+        },
+    )?;
     Ok(induct_name)
 }
 
@@ -2696,12 +2688,11 @@ fn derive_induction_structural_do_realize(
     let perms: Vec<LArray<LOption<Nat>>> = fixed_param_perms.perms().iter().cloned().collect();
     let perm0 = perms.first().cloned().unwrap_or_else(LArray::new);
     let info0 = infos[0].clone();
-    let (infos2, perms2, names2) = (infos.clone(), perms.clone(), names.to_vec());
-    let (e2, param_mask, _motive_arities) = fixed_param_perm_forall_telescope(
+    let (e2, param_mask, _motive_arities) = crate::meta::fixed_params::perm_forall_telescope(
         m,
-        &perm0,
-        &info0.to_constant_val().r#type().clone(),
-        move |m, xs| derive_induction_structural_body(m, unfolding, &names2, &infos2, &perms2, &xs),
+        perm0.clone(),
+        info0.to_constant_val().r#type().clone(),
+        |m, xs| derive_induction_structural_body(m, unfolding, names, &infos, &perms, xs),
     )?;
     let e_typ = m.infer_type(e2.clone())?;
     let e_typ = elim_type_annotations(m.inner_mut(), &e_typ)?;
@@ -2726,6 +2717,41 @@ fn derive_induction_structural_do_realize(
         set_fun_ind_info(m, &names[0], induct_name, &us_mask, &params)?;
     }
     Ok(())
+}
+
+/// What the structural `isRecCall` is over: the motives, the numbers of their arguments, the functions, their fixed
+/// parameters' places and the fixed parameters.
+type StructuralCalls = (
+    LArray<Expr>,
+    LArray<Nat>,
+    LArray<DefinitionVal>,
+    LArray<LArray<LOption<Nat>>>,
+    LArray<Expr>,
+);
+
+/// `isRecCall` of a structurally recursive group.
+fn structural_rec_call(held: &StructuralCalls, unfolding: bool, e: &Expr) -> Option<Expr> {
+    let (motives, arities, infos, perms, xs) = held;
+    let f = e.get_app_fn();
+    let fun_idx = motives
+        .iter()
+        .position(|x| crate::tactic::calls::expr_eqv(x, f))?;
+    let arity = arities.get(fun_idx).and_then(|n| n.to_small()).unwrap_or(0);
+    if e.get_app_num_args() != arity {
+        return None;
+    }
+    let info = infos.get(fun_idx)?;
+    let mut args = e.get_app_args();
+    if unfolding {
+        args.pop();
+    }
+    let p = perms.get(fun_idx).cloned().unwrap_or_else(LArray::new);
+    let args = crate::meta::fixed_params::perm_build_args_as(p, xs, LArray::from_vec(args));
+    let c = mk_const_level_params(
+        info.to_constant_val().name(),
+        info.to_constant_val().level_params(),
+    );
+    Some(args.iter().fold(c, |a, x| Expr::app(a, x.clone())))
 }
 
 /// The body of `deriveInductionStructural.doRealize` under the fixed parameters `xs`.
@@ -3017,38 +3043,19 @@ fn derive_induction_structural_body(
                 .collect();
             with_local_decls_dnd(m, &decls, |m, motives| {
                 // The `isRecCall` recognizing recursive calls.
-                let (mv, ar, ifs, pm, xv) = (
-                    motives.to_vec(),
-                    motive_arities.clone(),
-                    infos.to_vec(),
-                    perms.to_vec(),
-                    xs.to_vec(),
+                let arities = motive_arities.iter().map(|&n| Nat::small(n)).collect();
+                let held = (
+                    larray(motives),
+                    LArray::from_vec(arities),
+                    larray(infos),
+                    larray(perms),
+                    larray(xs),
                 );
-                let is_rec_call: IsRecCall = Rc::new(move |e: &Expr| {
-                    let f = e.get_app_fn();
-                    let fun_idx = mv
-                        .iter()
-                        .position(|x| crate::tactic::calls::expr_eqv(x, f))?;
-                    if e.get_app_num_args() != ar.get(fun_idx).copied().unwrap_or(0) {
-                        return None;
-                    }
-                    let info = ifs.get(fun_idx)?;
-                    let mut args = e.get_app_args();
-                    if unfolding {
-                        args.pop();
-                    }
-                    let p = pm.get(fun_idx).cloned().unwrap_or_else(LArray::new);
-                    let args = crate::meta::fixed_params::perm_build_args_as(
-                        p,
-                        &larray(&xv),
-                        LArray::from_vec(args),
-                    );
-                    let c = mk_const_level_params(
-                        info.to_constant_val().name(),
-                        info.to_constant_val().level_params(),
-                    );
-                    Some(args.iter().fold(c, |a, x| Expr::app(a, x.clone())))
-                });
+                // (when unfolding, a call has the function's value behind its arguments)
+                let is_rec_call = match unfolding {
+                    true => is_rec_call_over(held, |held, e| structural_rec_call(held, true, e)),
+                    false => is_rec_call_over(held, |held, e| structural_rec_call(held, false, e)),
+                };
                 // The motives with their parameters reordered (indices and major first), and the
                 // result instantiated when unfolding.
                 let mut brec_motives = Vec::new();
@@ -3456,14 +3463,21 @@ pub fn derive_cases(m: &mut MetaM<'_>, unfolding: bool, name: &Name) -> MetaResu
         name.clone(),
         unfolding,
     );
-    let (n, cn) = (name.clone(), cases_name.clone());
-    realize_const(m, name, &cases_name, move |m| {
-        prepend_error(
-            m,
-            m!("Cannot derive functional cases principle (please report this issue)"),
-            |m| derive_cases_do_realize(m, unfolding, &n, &cn),
-        )
-    })
+    let held = (name.clone(), cases_name.clone());
+    realize_const(
+        m,
+        name,
+        &cases_name,
+        unfolding,
+        held,
+        |m, unfolding, (n, cn)| {
+            prepend_error(
+                m,
+                m!("Cannot derive functional cases principle (please report this issue)"),
+                |m| derive_cases_do_realize(m, unfolding, &n, &cn),
+            )
+        },
+    )
 }
 
 fn derive_cases_do_realize(
@@ -3589,7 +3603,7 @@ fn derive_cases_do_realize(
                                             N_FAKE_IH.get().clone(),
                                             UNIT.get().clone(),
                                             |m, fake_ih| {
-                                                let is_rec_call: IsRecCall = Rc::new(|_| None);
+                                                let is_rec_call = is_rec_call_over((), |_, _| None);
                                                 let f = fvar_id_bang(&fake_ih);
                                                 build_induction_body(
                                                     m,
@@ -3676,38 +3690,37 @@ pub fn derive_induction(m: &mut MetaM<'_>, unfolding: bool, name: &Name) -> Meta
                     derive_unary_induction(m, unfolding, eqn_info.decl_name_non_rec())?;
                 let decl_names: Vec<Name> = eqn_info.decl_names().iter().cloned().collect();
                 if decl_names.len() > 1 {
-                    let (ei, ei2, un) = (
+                    let mutual = Closure::monadic_over::<MetaFamily, _>(
                         eqn_info.clone(),
-                        eqn_info.clone(),
-                        unary_induct_name.clone(),
+                        0,
+                        move |m, ei, _| {
+                            unpack_mutual_induction(m, unfolding, &ei)
+                                .map(Value::into_obj)
+                                .map_err(Value::into_obj)
+                        },
                     );
-                    project_mutual_induct(
-                        m,
-                        unfolding,
-                        &decl_names,
-                        Rc::new(move |m| unpack_mutual_induction(m, unfolding, &ei)),
-                        // The FunIndInfo of the first induction principle, set in its realization.
-                        Rc::new(move |m| {
-                            if crate::meta::args_packer::exports::num_funcs(ei2.args_packer())
+                    // The FunIndInfo of the first induction principle, set in its realization.
+                    let finalize = Closure::monadic_over::<MetaFamily, _>(
+                        (eqn_info.clone(), unary_induct_name),
+                        0,
+                        move |m, (ei, un), _| {
+                            if crate::meta::args_packer::exports::num_funcs(ei.args_packer())
                                 .to_small()
                                 == Some(1)
                             {
-                                let first = ei2
+                                let first = ei
                                     .decl_names()
                                     .get(0)
                                     .cloned()
                                     .unwrap_or_else(crate::tactic_meta::ext::anonymous);
-                                set_nary_fun_ind_info(
-                                    m,
-                                    unfolding,
-                                    ei2.fixed_param_perms(),
-                                    &first,
-                                    &un,
-                                )?;
+                                let perms = ei.fixed_param_perms();
+                                set_nary_fun_ind_info(m, unfolding, perms, &first, &un)
+                                    .map_err(Value::into_obj)?;
                             }
-                            Ok(())
-                        }),
-                    )
+                            Ok(Obj::boxed(0))
+                        },
+                    );
+                    project_mutual_induct(m, unfolding, &decl_names, mutual, finalize)
                 } else {
                     // (`unpackMutualInduction` does `setNaryFunIndInfo` here.)
                     unpack_mutual_induction(m, unfolding, &eqn_info).map(|_| ())
@@ -3723,14 +3736,18 @@ pub fn derive_induction(m: &mut MetaM<'_>, unfolding: bool, name: &Name) -> Meta
                 let decl_names: Vec<Name> = eqn_info.decl_names().iter().cloned().collect();
                 let fpp = eqn_info.fixed_param_perms().clone();
                 if decl_names.len() > 1 {
-                    let (dn, fp) = (decl_names.clone(), fpp.clone());
-                    project_mutual_induct(
-                        m,
-                        unfolding,
-                        &decl_names,
-                        Rc::new(move |m| derive_induction_structural(m, unfolding, &dn, &fp)),
-                        Rc::new(|_| Ok(())),
-                    )
+                    let mutual = Closure::monadic_over::<MetaFamily, _>(
+                        (larray(&decl_names), fpp),
+                        0,
+                        move |m, (dn, fp), _| {
+                            derive_induction_structural(m, unfolding, dn.as_slice(), &fp)
+                                .map(Value::into_obj)
+                                .map_err(Value::into_obj)
+                        },
+                    );
+                    let nothing =
+                        Closure::from_monadic_fn::<MetaFamily>(0, |_, _| Ok(Obj::boxed(0)));
+                    project_mutual_induct(m, unfolding, &decl_names, mutual, nothing)
                 } else {
                     derive_induction_structural(m, unfolding, &decl_names, &fpp).map(|_| ())
                 }

@@ -2389,8 +2389,11 @@ fn expand_user_tactic(
     };
     use slean_rt::containers::persistent_array::PersistentArrayExt;
     let (tac, goal) = (tac.clone(), goal.clone());
-    let body = Closure::from_monadic_fn_local::<lean_types::monad::TermFamily>(0, move |t, _| {
-        (|| -> MetaResult<LArray<TSyntax>> {
+    let body = Closure::monadic_over::<lean_types::monad::TermFamily, _>(
+        (tac, goal),
+        0,
+        move |t, (tac, goal), _| {
+            (|| -> MetaResult<LArray<TSyntax>> {
             // spec 023 FR8: `try?` extracts tactic suggestions from `infoState.trees`.
             let _full = crate::elab::info_tree::batch::enter_full_info();
             let initial_state = crate::elab::term::term_elab_m::save_state(t)?;
@@ -2403,7 +2406,7 @@ fn expand_user_tactic(
                 // `withSaveInfoContext (Term.withoutErrToSorry? run goal (evalTactic tac))` at TermElabM
                 // through slean-tactic's Rust withSaveInfoContext.
                 crate::tactic::elab::tactic::basic::with_save_info_context_term(t, |t| {
-                    let k = Closure::from_monadic_fn_local::<lean_types::monad::TacticFamily>(0, move |t, _| {
+                    let k = Closure::monadic_over::<lean_types::monad::TacticFamily, _>(tac, 0, move |t, tac, _| {
                         crate::tactic::elab::tactic::basic::exports::eval_tactic_obj(t, raw(&tac).clone())
                             .map_err(Value::into_obj)
                     });
@@ -2465,7 +2468,8 @@ fn expand_user_tactic(
         })()
         .map(Value::into_obj)
         .map_err(Value::into_obj)
-    });
+        },
+    );
     let st = crate::lean_globals::lean::elab::term::term_elab_m::INST_INHABITED_STATE_DEFAULT
         .get()
         .clone();
@@ -2785,27 +2789,13 @@ pub fn eval_and_collect_suggestions(
         config.clone(),
         original_max_heartbeats.clone(),
     );
-    let (tac2, config2) = (tac.clone(), config.clone());
-    let action = std::cell::RefCell::new(Some(move |t: &mut TacticM<'_>| {
+    crate::tactic::init_ports();
+    let tac_q: TSyntax = crate::tactic::elab::tactic::basic::with_suppressed_messages(t, |t| {
         t.try_catch_restore(
-            |t| eval_suggest(t, &ctx, &tac2),
-            |t, _| throw_eval_and_suggest_failed(t, &config2),
+            |t| eval_suggest(t, &ctx, tac),
+            |t, _| throw_eval_and_suggest_failed(t, config),
         )
-    }));
-    let k = lean_obj::closure::Closure::from_monadic_fn_local::<lean_types::monad::TacticFamily>(
-        0,
-        move |t, _| {
-            let f = action.borrow_mut().take().expect("run once");
-            f(t).map(lean_obj::Value::into_obj)
-                .map_err(lean_obj::Value::into_obj)
-        },
-    );
-    let tac_q: TSyntax = ::lean_obj::retype(
-        crate::tactic::elab::tactic::basic::exports::with_suppressed_messages(
-            t,
-            lean_obj::Value::into_obj(k),
-        )?,
-    );
+    })?;
     let max = config.max().to_small().unwrap_or(usize::MAX);
     let s: Vec<Suggestion> = get_suggestions(&tac_q).into_iter().take(max).collect();
     if s.is_empty() {

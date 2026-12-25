@@ -188,11 +188,11 @@ pub fn run_sat_solver(b: &mut BvSolverM<'_>) -> Res<lean_types::lean::cadical::b
 /// polls: `true` once the work of the context's `cold` is to stop, or once `budgetMs` passed since
 /// `startMs`.
 fn mk_terminator(cold: lean_types::lean::core_m::Cold, start_ms: Nat, budget_ms: Nat) -> Closure {
-    Closure::from_fn_local(1, move |_world| {
+    let held = (cold, start_ms, budget_ms);
+    Closure::over(held, 1, |(cold, start_ms, budget_ms), _world| {
         if crate::core::rt::imports::cancelled(&cold) {
             return Obj::boxed(1);
         }
-
         let now = lean_types::externs::init::system::io::mono_ms_now();
         Obj::boxed((now.sub(&start_ms) >= budget_ms) as usize)
     })

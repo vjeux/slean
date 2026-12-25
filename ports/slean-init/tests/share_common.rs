@@ -2,10 +2,9 @@
 //! `StateFactory.mkImpl` builds from a builder, and `withShareCommon`.
 
 use lean_obj::closure::Closure;
-use lean_obj::{Nat, Obj, Value as _};
+use lean_obj::monad::LeanRef;
+use lean_obj::{LArray, Nat, Obj, Value as _};
 use slean_init::system::init::share_common;
-use std::cell::RefCell;
-use std::rc::Rc;
 
 fn init() {
     static INIT: std::sync::Once = std::sync::Once::new();
@@ -29,12 +28,14 @@ fn as_bool(o: Obj) -> bool {
     o.unbox() == Some(1)
 }
 
-/// A builder operation that records its arguments and returns a tagged result.
-fn recorder(name: &'static str, arity: usize, log: &Rc<RefCell<Vec<(String, Vec<Obj>)>>>) -> Obj {
-    let log = log.clone();
-    Closure::from_fn_local(arity, move |args| {
-        log.borrow_mut().push((name.to_string(), args));
-        ctor(0, vec![lean_obj::LString::new(name).into_obj()])
+/// A builder operation that records its arguments in `log` and returns a tagged result.
+fn recorder(name: &'static str, arity: usize, log: &LeanRef<LArray<Obj>>) -> Obj {
+    Closure::over(log.as_obj().clone(), arity, move |log, args| {
+        let log = LeanRef::<LArray<Obj>>::new(log).expect("a reference");
+        let name = lean_obj::LString::new(name).into_obj();
+        let call = ctor(0, vec![name.clone(), LArray::from_vec(args).into_obj()]);
+        log.modify(|all| all.push(call));
+        ctor(0, vec![name])
     })
     .into_obj()
 }
@@ -46,7 +47,7 @@ fn recorder(name: &'static str, arity: usize, log: &Rc<RefCell<Vec<(String, Vec<
 #[test]
 fn share_common_factories_key_maps_by_pointer_and_sets_by_structure() {
     init();
-    let log = Rc::new(RefCell::new(Vec::new()));
+    let log = LeanRef::alloc(LArray::new());
     // `StateFactoryBuilder`: mkMap, mapFind?, mapInsert, mkSet, setFind?, setInsert
     let ops = [
         recorder("mkMap", 5, &log),
@@ -77,14 +78,11 @@ fn share_common_factories_key_maps_by_pointer_and_sets_by_structure() {
     let state = share_common::mk_state_impl(factory);
     assert_eq!(name(&field(&state, 0)).as_deref(), Some("mkMap"));
     assert_eq!(name(&field(&state, 1)).as_deref(), Some("mkSet"));
-    let calls = log.borrow().clone();
+    let calls = log.get();
     let args = |op: &str| {
-        calls
-            .iter()
-            .find(|(n, _)| n == op)
-            .unwrap_or_else(|| panic!("{op} not called"))
-            .1
-            .clone()
+        let call = calls.iter().find(|c| name(c).as_deref() == Some(op));
+        let call = call.unwrap_or_else(|| panic!("{op} not called"));
+        LArray::<Obj>::from_obj(field(call, 1)).as_slice().to_vec()
     };
     let (a, b) = (
         ctor(0, vec![Nat::small(7).into_obj()]),

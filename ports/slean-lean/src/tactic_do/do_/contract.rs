@@ -201,9 +201,7 @@ pub fn elab_contract_e_posts(
     expected_type_q: Option<&Expr>,
 ) -> Result<Expr, Exception> {
     use crate::meta::basic::MetaOps;
-    use lean_obj::Value;
-    use lean_obj::closure::Closure;
-    use lean_types::monad::TermFamily;
+
     crate::elab::term::term_elab_m::try_postpone_if_none_or_mvar(
         m,
         lean_types::Option::from_option(expected_type_q.cloned()),
@@ -214,23 +212,11 @@ pub fn elab_contract_e_posts(
             crate::elab::term::term_elab_m::try_postpone(m)?;
         }
     }
-    let (arg1, exp) = (arg(stx, 1), expected_type_q.cloned());
-    let k = Closure::from_monadic_fn_local::<TermFamily>(0, move |m, _| {
-        crate::elab::term::term_elab_m::elab_term(
-            m,
-            arg1.clone(),
-            lean_types::Option::from_option(exp.clone()),
-            true,
-            true,
-        )
-        .map(Value::into_obj)
-        .map_err(Value::into_obj)
-    });
-    let e: Expr = ::lean_obj::retype(crate::elab::synthetic_m_vars::with_synthesize_imp(
-        m,
-        k.into_obj(),
-        lean_types::lean::elab::synthetic_m_vars::PostponeBehavior::from_repr(1),
-    )?);
+    let elab = |m: &mut lean_types::monad::TermM<'_>| {
+        let expected = lean_types::Option::from_option(expected_type_q.cloned());
+        crate::elab::term::term_elab_m::elab_term(m, arg(stx, 1), expected, true, true)
+    };
+    let e = crate::elab::synthetic_m_vars::with_synthesize(m, elab, 1)?;
     let e = m.inner_mut().instantiate_mvars(e);
     // `Meta.transform e (post := …)`: MetaM's transform (the post step reads only MetaM).
     let e2 = crate::meta::transform::transform(

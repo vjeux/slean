@@ -13,7 +13,7 @@
     clippy::redundant_closure
 )]
 
-use lean_obj::closure::Closure;
+use lean_obj::closure::{Closure, Held};
 use lean_obj::{LString, Nat, Obj, Value};
 use lean_types::init::prelude::Name;
 use lean_types::lean::exception::Exception;
@@ -22,11 +22,10 @@ use lean_types::prelude::*;
 
 use slean_lean::core::rt::names::name;
 
-/// A formatter: a closure running `f` (boxed: one instantiation of the closure machinery),
-/// thread-local: built and run within one formatting call, never shared across threads.
-fn fclo(f: Box<dyn Fn(&mut FormatterM<'_>) -> Result<(), Exception>>) -> Obj {
-    Closure::from_monadic_fn_local::<FormatterFamily>(0, move |m, _| {
-        f(m).map(|()| Obj::boxed(0)).map_err(Value::into_obj)
+/// A formatter over the Lean values `held`.
+fn fclo<H: Held>(held: H, f: fn(&mut FormatterM<'_>, H) -> Result<(), Exception>) -> Obj {
+    Closure::monadic_over::<FormatterFamily, _>(held, 0, move |m, held, _| {
+        f(m, held).map(|()| Obj::boxed(0)).map_err(Value::into_obj)
     })
     .into_obj()
 }
@@ -42,10 +41,10 @@ fn frun(m: &mut FormatterM<'_>, p: &Obj) -> Result<(), Exception> {
         .map_err(Exception::from_obj)
 }
 
-/// A parenthesizer: a closure running `f` (boxed), thread-local as a formatter.
-fn pclo(f: Box<dyn Fn(&mut ParenthesizerM<'_>) -> Result<(), Exception>>) -> Obj {
-    Closure::from_monadic_fn_local::<ParenthesizerFamily>(0, move |m, _| {
-        f(m).map(|()| Obj::boxed(0)).map_err(Value::into_obj)
+/// A parenthesizer over the Lean values `held`.
+fn pclo<H: Held>(held: H, f: fn(&mut ParenthesizerM<'_>, H) -> Result<(), Exception>) -> Obj {
+    Closure::monadic_over::<ParenthesizerFamily, _>(held, 0, move |m, held, _| {
+        f(m, held).map(|()| Obj::boxed(0)).map_err(Value::into_obj)
     })
     .into_obj()
 }

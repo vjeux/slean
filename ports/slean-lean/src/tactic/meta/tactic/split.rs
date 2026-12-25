@@ -1276,17 +1276,17 @@ fn simp_match_core(
     let (post, dpre, dpost) = (default_post(), default_dpre(), default_dpost());
     let discharge = crate::tactic::meta::tactic::split_if::mk_discharge_q(m, false)?;
     let ctx = get_simp_match_context(m)?;
-    let pre =
-        lean_obj::closure::Closure::from_monadic_fn_local::<lean_types::monad::MetaSimpFamily>(
-            1,
-            move |s, mut args| {
-                let e = Expr::from_obj(args.pop().expect("one argument"));
-                simp_match_core_pre(s, &match_decl_name, match_eq_decl_name.clone(), e)
-                    .map(|r| r.into_obj())
-                    .map_err(|ex| ex.into_obj())
-            },
-        )
-        .into_obj();
+    let pre = lean_obj::closure::Closure::monadic_over::<lean_types::monad::MetaSimpFamily, _>(
+        (match_decl_name, match_eq_decl_name),
+        1,
+        move |s, (match_decl_name, match_eq_decl_name), mut args| {
+            let e = Expr::from_obj(args.pop().expect("one argument"));
+            simp_match_core_pre(s, &match_decl_name, match_eq_decl_name.clone(), e)
+                .map(|r| r.into_obj())
+                .map_err(|ex| ex.into_obj())
+        },
+    )
+    .into_obj();
     let methods = Methods::mk(pre, post, dpre, dpost, discharge, true);
     let r = crate::simp::main::exports::main(
         m,

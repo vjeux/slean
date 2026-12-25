@@ -459,9 +459,9 @@ pub fn elab_proof_arg(
     use lean_obj::Value;
     use lean_obj::closure::Closure;
     use lean_types::ProdApi;
-    let term2 = term.clone();
-    let k = Closure::from_monadic_fn_local::<lean_types::monad::TermFamily>(0, move |m, _| {
-        with_ref_term(m, &term2, |m| elab_spec_term(m, &term2))
+    let term = term.clone();
+    let k = Closure::monadic_over::<lean_types::monad::TermFamily, _>(term, 0, |m, term, _| {
+        with_ref_term(m, &term, |m| elab_spec_term(m, &term))
             .map(Value::into_obj)
             .map_err(Value::into_obj)
     });

@@ -337,9 +337,10 @@ pub fn binders_rs(
             return Ok(acc);
         }
         let e = ti.expr().clone();
-        let x = lean_obj::closure::Closure::from_monadic_fn_local::<lean_types::monad::MetaFamily>(
+        let x = lean_obj::closure::Closure::monadic_over::<lean_types::monad::MetaFamily, _>(
+            e,
             0,
-            move |m, _| {
+            move |m, e, _| {
                 use crate::meta::basic::MetaOps as _;
                 use lean_obj::except::LeanException as _;
                 let ty = match m.infer_type(e.clone()) {
