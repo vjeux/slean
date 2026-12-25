@@ -162,12 +162,16 @@ impl Found {
 
 /// What the program says of `file`, run as `spec` does, with more `args`; and written to `to`, unless something else than
 /// the program or a limit ended it.
+///
+/// Where stock Lean itself crashes, which is `is_stock`'s, what it said until then counts, as where its time is over (its 4.37.0 ends so
+/// by `#eval (unsafe firstBorrowed xs, xs)` of interp_prims.lean, 11 times in 12). A crash of slean's is an error.
 fn run(
     spec: Spec,
     program: &Path,
     file: &Path,
     args: &[&Path],
     to: &Path,
+    is_stock: bool,
 ) -> Result<String, String> {
     let spec = spec.arg("--run").arg(program).arg(file).args(args);
     // (thousands of these run, some hundred at once)
@@ -176,10 +180,11 @@ fn run(
     let ended = process::run_split(&spec, &part, &to.with_extension("err"))?.exit;
     let failed = |e| format!("{}: {e}", to.display());
     let mut said = String::from_utf8_lossy(&std::fs::read(&part).map_err(failed)?).into_owned();
-    if let Exit::Signal(_) = ended {
+    let crashed = matches!(ended, Exit::Signal(_));
+    if crashed && !is_stock {
         return Err(format!("{}: {ended}", file.display()));
     }
-    if ended.limit() {
+    if crashed || ended.limit() {
         said += CUT;
     }
     std::fs::write(&part, &said).map_err(failed)?;
@@ -228,11 +233,18 @@ pub fn check(
         let (file, to) = (tests.join(name), kept.join(name).with_extension("txt"));
         let stock = match std::fs::read_to_string(&to) {
             Ok(said) if !opts.rerun => said,
-            _ => run(reference.spec("lean", &tests), &program, &file, &[], &to)?,
+            _ => run(
+                reference.spec("lean", &tests),
+                &program,
+                &file,
+                &[],
+                &to,
+                true,
+            )?,
         };
         let spec = slean.apply(toolchain::clean_env(Spec::new(&slean.bin, &tests)));
         let said = ours.join(name).with_extension("txt");
-        Ok((stock, run(spec, &program, &file, &[&to], &said)?))
+        Ok((stock, run(spec, &program, &file, &[&to], &said, false)?))
     };
     let said = pool::run(
         "depths",
@@ -321,6 +333,31 @@ mod tests {
         assert!(wrong(STOCK, list, false).is_empty());
         assert!(parse_list("f.lean:3 17 17\n").is_err() && parse_list("f.lean:3 17\n").is_err());
         assert!(!parse_list(LIST).unwrap().is_empty());
+    }
+
+    /// spec 040 FR114: where stock Lean crashes in a file, what it said until then is compared and the rest left out, as where its time is
+    /// over; where slean does, the check fails (the positive control), and nothing is kept.
+    #[cfg(unix)]
+    #[test]
+    fn stock_lean_s_own_crash_ends_a_file() {
+        let dir = std::env::temp_dir().join(format!("slean-depths-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let (file, to) = (dir.join("a.lean"), dir.join("a.txt"));
+        let says = |is_stock: bool, ends: &str| {
+            let _ = std::fs::remove_file(&to);
+            let script = format!("echo 'depth of 1 a.def: 9'; {ends}");
+            let spec = Spec::new(Path::new("/bin/sh"), &dir).arg("-c").arg(script);
+            run(spec, &file, &file, &[], &to, is_stock)
+        };
+        let crash = "kill -s SEGV $$";
+        let said = says(true, crash).unwrap();
+        assert_eq!(said, format!("depth of 1 a.def: 9\n{CUT}"));
+        assert_eq!(std::fs::read_to_string(&to).unwrap(), said);
+        assert_eq!(parse(&said).len(), 1);
+        assert_eq!(says(true, "exit 1").unwrap(), "depth of 1 a.def: 9\n");
+        assert!(says(false, crash).unwrap_err().contains("signal 11"));
+        assert!(!to.exists());
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     /// spec 040 FR114: a command that varies in stock Lean is right whatever it needs, and isn't missed.
