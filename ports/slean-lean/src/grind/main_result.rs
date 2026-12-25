@@ -210,11 +210,8 @@ pub(crate) fn mk_global_diag(
             thms,
         ));
     }
-    let sa = PersistentArray::<SplitDiagInfo>::cast_ref(ss);
-    let splits: Vec<SplitDiagInfo> = (0..PersistentArrayExt::size(sa))
-        .filter_map(|i| sa.get(i).cloned())
-        .filter(|s| *s.num_cases() > Nat::small(1))
-        .collect();
+    let mut splits: Vec<SplitDiagInfo> = PersistentArray::<SplitDiagInfo>::cast_ref(ss).elems();
+    splits.retain(|s| *s.num_cases() > Nat::small(1));
     if !splits.is_empty() {
         msgs.push(split_diag_info_to_message_data(m, &splits));
     }

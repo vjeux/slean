@@ -3413,7 +3413,6 @@ pub fn with_info_hole_restore(
     s: lean_obj::Obj,
 ) -> lean_obj::Obj {
     use lean_types::lean::elab::info_tree::types::{InfoState, InfoStateApi as _, InfoTree};
-    use slean_rt::containers::persistent_array::PersistentArrayExt as _;
     let (beq, hash) = mvar_id_instances();
     let s = InfoState::from_obj(s);
     let n = slean_rt::containers::persistent_array::PersistentArrayExt::size(s.trees());
@@ -3422,7 +3421,12 @@ pub fn with_info_hole_restore(
             .with_trees(lean_obj::Value::from_obj(trees_saved))
             .into_obj();
     }
-    let last: InfoTree = s.trees().get(n - 1).expect("index below the size").clone();
+    let default =
+        crate::lean_globals::lean::elab::info_tree::types::INST_INHABITED_INFO_TREE_DEFAULT.get();
+    let last: InfoTree =
+        crate::data::panic::persistent_elem(s.trees(), &lean_obj::Nat::small(n - 1), || {
+            default.clone()
+        });
     let a = crate::data::data::persistent_hash_map::insert(
         lean_obj::Value::from_obj(beq),
         lean_obj::Value::from_obj(hash),

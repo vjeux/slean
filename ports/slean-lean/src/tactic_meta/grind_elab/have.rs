@@ -7,7 +7,7 @@
 //! Safe code over lean-types handles; entries from export!.
 
 use crate::m;
-use crate::tactic::syntax::{arg, get_id, num_args};
+use crate::tactic::syntax::{arg, get_id, is_of_kind, match_optional_kind};
 use crate::tactic_meta::grind_elab::basic::{
     get_goals, lift_action_core, lift_grind_m, set_goals, throw_no_goals_to_be_solved,
     with_main_context,
@@ -29,7 +29,11 @@ use lean_types::lean::metavar_context::MetavarKind;
 use lean_types::monad::GrindTacticM;
 use lean_types::prelude::*;
 
-names! { THIS = "this"; }
+names! {
+    THIS = "this";
+    IDENT = "ident";
+    K_HAVE_SILENT = "Lean.Parser.Tactic.Grind.haveSilent";
+}
 
 /// `elabTerm stx expectedType? mayPostpone`: `stx` elaborated in the main goal's context (errors
 /// become `sorry` only with recovery), its synthetic metavariables synthesized.
@@ -94,14 +98,13 @@ fn intros0() -> Closure {
 pub fn eval_have_silent(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
     let stx = &stx;
     with_main_context(t, |t| {
-        // `have $[$id?:ident]? : $prop:term`
-        let id_opt = arg(stx, 1);
-        let prop_stx = arg(stx, 3);
-        let id = if num_args(&id_opt) == 0 {
-            THIS.get().clone()
-        } else {
-            get_id(&arg(&id_opt, 0))
+        // `(grind| have $[$id?:ident]? : $prop:term)`
+        let id = match_optional_kind(&arg(stx, 1), IDENT.get());
+        let Some(id) = id.filter(|_| is_of_kind(stx, K_HAVE_SILENT.get())) else {
+            return crate::tactic::elab::tactic::elab_term::throw_unsupported_syntax();
         };
+        let prop_stx = arg(stx, 3);
+        let id = id.map_or_else(|| THIS.get().clone(), |id| get_id(&id));
         let id = if slean_init::core_data::init::prelude::name_has_macro_scopes(&id) {
             id
         } else {

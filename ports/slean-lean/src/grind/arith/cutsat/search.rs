@@ -1180,9 +1180,11 @@ pub fn reset_decision_stack(m: &mut SearchM<'_>) -> Res<()> {
     let cases = m
         .inner_mut()
         .with_state(|s| Cases::cast_ref(s.cases()).clone());
-    let Some(first) = PersistentArrayExt::get(&cases, 0).cloned() else {
+    if PersistentArrayExt::size(&cases) == 0 {
         return Ok(());
-    };
+    }
+    let default = <Case as lean_types::derive::Inhabited>::default_value;
+    let first = crate::data::panic::persistent_elem(&cases, &Nat::small(0), default);
     let saved = first.saved().clone();
     modify(goal(m), move |s| {
         saved.with_assignment(s.assignment().clone())
