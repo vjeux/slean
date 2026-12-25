@@ -136,8 +136,7 @@ pub fn say_where_the_setup_is(m: &Obj) -> std::io::Result<()> {
 /// records them itself (the trace may be that of the build before: Lake writes the new one after this). For a module of
 /// its package's pack they are in the trace that the install wrote with it. Where neither says them, or the build believes
 /// no record (`trust` is false: `lake build --rehash`), the parts are made from the pack, and hashed. (Of a package's
-/// pack a module's record is believed by `--rehash` too: its modules are one file with one content id, and making the
-/// files of one takes as long as thawing them all.)
+/// pack a module's record is believed by `--rehash` too: its modules are one file with one content id.)
 pub fn part_hashes(m: &Obj, held: &Held, trust: bool) -> Result<HashMap<Part, PartHash>, String> {
     let recorded = match held {
         Held::Own(_) if !trust => None,
