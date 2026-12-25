@@ -266,8 +266,7 @@ impl State {
                 update_proj_s(s, e, b)
             }
             ExprView::ForallE { .. } | ExprView::Lam { .. } => self.subst_env(s, env, e),
-            _ => crate::sym::sym_m::panic_default(
-                s,
+            _ => crate::sym::alpha_share_builder::panic_expr(
                 "PANIC at _private.Lean.Meta.Sym.LiftLet.0.Lean.Meta.Sym.LiftLet.go.visit Lean.Meta.Sym.LiftLet:213:73: unreachable code has been reached",
             ),
         }

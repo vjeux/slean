@@ -12,7 +12,7 @@
 //! Safe code over MetaM and lean-types views; entries from export!.
 
 // v4.37 builds leave out this module's functions that only held ports reach (spec 036 FR4).
-use crate::core::rt::message::{of_expr, of_str};
+use crate::core::rt::message::{of_expr, of_str, of_text};
 use crate::grind::handles::Res;
 use crate::m;
 use crate::meta::basic::MetaOps;
@@ -240,7 +240,7 @@ pub fn pp_expr_array(
     collapsed: bool,
 ) -> MessageData {
     let children = es.iter().map(|e| to_trace_elem(e, cls_elem)).collect();
-    trace_node(cls, collapsed, of_str(header), children)
+    trace_node(cls, collapsed, of_text(header), children)
 }
 
 /// The `Result` of `isArithOfCastLike.go`.
@@ -693,7 +693,7 @@ pub fn goal_diag_to_message_data(
     pp_comm_ring(m, goal, &mut out)?;
     pp_ac(m, goal, &mut out)?;
     pp_thresholds(m, goal, config, &mut out)?;
-    Ok(trace_node(CLS_GRIND.get(), false, of_str(header), out))
+    Ok(trace_node(CLS_GRIND.get(), false, of_text(header), out))
 }
 
 /// `goalToMessageData goal config`: the goal, with the diagnostics report in verbose mode.
