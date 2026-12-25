@@ -150,7 +150,7 @@ fn kernel_environment_ir_states(o: &Obj) {
 }
 
 fn environment_server_states(o: &Obj) {
-    if o.downcast::<kinds::LeanEnvironment>().is_some() {
+    if crate::env::environment::is_env(o) {
         crate::env::pack_read::build_all();
     }
 }

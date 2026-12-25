@@ -18,7 +18,8 @@ use slean_base::number::{Integer, Natural};
 use slean_term::BinderInfo;
 use slean_term::decl::{
     self, AxiomVal, ConstantVal, ConstructorVal, DefinitionSafety, DefinitionVal, InductiveVal,
-    OpaqueVal, QuotKind, QuotVal, RecursorRule, RecursorVal, ReducibilityHints, TheoremVal,
+    OpaqueVal, Parts, QuotKind, QuotVal, RecursorRule, RecursorVal, ReducibilityHints, TheoremVal,
+    Valued,
 };
 
 /// `Lean.ConstantInfo` as a file has it: its counts are numbers of any size there, of which one past 64 bits is a
@@ -197,6 +198,188 @@ pub struct Decoder<'a, S: TermSink> {
 
 /// Maximum nesting of `Syntax` inside `mdata` values (decoded recursively).
 const MAX_SYNTAX_DEPTH: usize = 4096;
+
+/// The constant whose `ConstantInfo` is at `p`, its names, terms and counts where they lie.
+pub fn constant_at(img: &Image, p: Ptr) -> Result<decl::ConstantInfo<Ptr, Ptr, Ptr>> {
+    let ci = img.ctor(p, "a ConstantInfo")?;
+    if ci.num_objs() != 1 {
+        return Err(corrupt(format!("expected a ConstantInfo at {p:?}")));
+    }
+    let vp = ci.field(0)?;
+    let v = img.ctor(vp, "a ConstantInfo value")?;
+    let expect = |n: usize| -> Result<()> {
+        if v.tag() != 0 || v.num_objs() != n {
+            return Err(corrupt(format!(
+                "ConstantInfo value at {vp:?} (kind {}) has {} fields, expected {n}",
+                ci.tag(),
+                v.num_objs()
+            )));
+        }
+        Ok(())
+    };
+    let cval = || {
+        let p = v.field(0)?;
+        let o = img.ctor(p, "a ConstantVal")?;
+        if o.tag() != 0 || o.num_objs() != 3 {
+            return Err(corrupt(format!("expected a ConstantVal at {p:?}")));
+        }
+        Ok(ConstantVal {
+            name: o.field(0)?,
+            level_params: img.list(o.field(1)?)?,
+            ty: o.field(2)?,
+        })
+    };
+    Ok(match ci.tag() {
+        tag::AXIOM => {
+            expect(1)?;
+            decl::ConstantInfo::Axiom(AxiomVal {
+                cval: cval()?,
+                is_unsafe: v.scalar_bool(0)?,
+            })
+        }
+        tag::DEFN => {
+            expect(4)?;
+            let hp = v.field(2)?;
+            let hints = match hp.unbox() {
+                Some(0) => ReducibilityHints::Opaque,
+                Some(1) => ReducibilityHints::Abbrev,
+                Some(n) => return Err(corrupt(format!("ReducibilityHints box({n})"))),
+                None => {
+                    let h = img.ctor(hp, "ReducibilityHints")?;
+                    if h.tag() != 2 || h.num_objs() != 0 {
+                        return Err(corrupt(format!("expected ReducibilityHints at {hp:?}")));
+                    }
+                    ReducibilityHints::Regular(h.scalar_u32(0)?)
+                }
+            };
+            let safety = v.scalar_u8(0)?;
+            let safety = DefinitionSafety::from_u8(safety)
+                .ok_or_else(|| corrupt(format!("DefinitionSafety {safety} at {vp:?}")))?;
+            decl::ConstantInfo::Defn(DefinitionVal {
+                cval: cval()?,
+                value: v.field(1)?,
+                hints,
+                safety,
+                all: img.list(v.field(3)?)?,
+            })
+        }
+        tag::THM => {
+            expect(3)?;
+            decl::ConstantInfo::Thm(TheoremVal {
+                cval: cval()?,
+                value: v.field(1)?,
+                all: img.list(v.field(2)?)?,
+            })
+        }
+        tag::OPAQUE => {
+            expect(3)?;
+            decl::ConstantInfo::Opaque(OpaqueVal {
+                cval: cval()?,
+                value: v.field(1)?,
+                is_unsafe: v.scalar_bool(0)?,
+                all: img.list(v.field(2)?)?,
+            })
+        }
+        tag::QUOT => {
+            expect(1)?;
+            let kind = v.scalar_u8(0)?;
+            let kind = QuotKind::from_u8(kind)
+                .ok_or_else(|| corrupt(format!("QuotKind {kind} at {vp:?}")))?;
+            decl::ConstantInfo::Quot(QuotVal {
+                cval: cval()?,
+                kind,
+            })
+        }
+        tag::INDUCT => {
+            expect(6)?;
+            decl::ConstantInfo::Induct(InductiveVal {
+                cval: cval()?,
+                num_params: v.field(1)?,
+                num_indices: v.field(2)?,
+                all: img.list(v.field(3)?)?,
+                ctors: img.list(v.field(4)?)?,
+                num_nested: v.field(5)?,
+                is_rec: v.scalar_bool(0)?,
+                is_unsafe: v.scalar_bool(1)?,
+                is_reflexive: v.scalar_bool(2)?,
+            })
+        }
+        tag::CTOR => {
+            expect(5)?;
+            decl::ConstantInfo::Ctor(ConstructorVal {
+                cval: cval()?,
+                induct: v.field(1)?,
+                cidx: v.field(2)?,
+                num_params: v.field(3)?,
+                num_fields: v.field(4)?,
+                is_unsafe: v.scalar_bool(0)?,
+            })
+        }
+        tag::REC => {
+            expect(7)?;
+            let rule = |r: Ptr| {
+                let o = img.ctor(r, "a RecursorRule")?;
+                if o.tag() != 0 || o.num_objs() != 3 {
+                    return Err(corrupt(format!("expected a RecursorRule at {r:?}")));
+                }
+                Ok(RecursorRule {
+                    ctor: o.field(0)?,
+                    nfields: o.field(1)?,
+                    rhs: o.field(2)?,
+                })
+            };
+            let rules = img.list(v.field(6)?)?.into_iter().map(rule);
+            decl::ConstantInfo::Rec(RecursorVal {
+                cval: cval()?,
+                all: img.list(v.field(1)?)?,
+                num_params: v.field(2)?,
+                num_indices: v.field(3)?,
+                num_motives: v.field(4)?,
+                num_minors: v.field(5)?,
+                rules: rules.collect::<Result<_>>()?,
+                k: v.scalar_bool(0)?,
+                is_unsafe: v.scalar_bool(1)?,
+            })
+        }
+        t => return Err(corrupt(format!("ConstantInfo tag {t} at {p:?}"))),
+    })
+}
+
+/// Decodes the parts of a constant ([`Decoder::constant_opts`]).
+struct Decoding<'d, 'a, S: TermSink> {
+    dec: &'d mut Decoder<'a, S>,
+    thm_value: bool,
+    /// The constant's type, which comes before its value.
+    ty: Option<S::Expr>,
+    proof: Option<Ptr>,
+}
+
+impl<S: TermSink> Parts<Ptr, Ptr, Ptr> for Decoding<'_, '_, S> {
+    type Name = S::Name;
+    type Expr = S::Expr;
+    type Count = u64;
+    type Error = crate::error::Error;
+    fn name(&mut self, p: Ptr) -> Result<S::Name> {
+        self.dec.name(p)
+    }
+    fn expr(&mut self, p: Ptr) -> Result<S::Expr> {
+        let e = self.dec.expr(p)?;
+        self.ty = Some(e);
+        Ok(e)
+    }
+    fn value(&mut self, p: Ptr, of: Valued) -> Result<S::Expr> {
+        match self.ty {
+            Some(ty) if of == Valued::Theorem && !self.thm_value => {
+                self.proof = Some(p);
+                Ok(ty)
+            }
+            _ => self.dec.expr(p),
+        }
+    }
+    fn count(&mut self, p: Ptr, _: &'static str) -> Result<u64> {
+        self.dec.img.small_nat(p)
+    }
+}
 
 impl<'a, S: TermSink> Decoder<'a, S> {
     pub fn new(img: &'a Image, sink: &'a mut S) -> Self {
@@ -713,22 +896,6 @@ impl<'a, S: TermSink> Decoder<'a, S> {
         })
     }
 
-    fn constant_val(&mut self, p: Ptr) -> Result<ConstantVal<S::Name, S::Expr>> {
-        let o = self.img.ctor(p, "a ConstantVal")?;
-        if o.tag() != 0 || o.num_objs() != 3 {
-            return Err(corrupt(format!("expected a ConstantVal at {p:?}")));
-        }
-        Ok(ConstantVal {
-            name: self.name(o.field(0)?)?,
-            level_params: self.names_list(o.field(1)?)?,
-            ty: self.expr(o.field(2)?)?,
-        })
-    }
-
-    fn small_nat_field(&self, o: &crate::image::Obj<'_>, i: usize) -> Result<u64> {
-        self.img.small_nat(o.field(i)?)
-    }
-
     /// A `ConstantInfo`.
     pub fn constant(&mut self, p: Ptr) -> Result<ConstantInfo<S::Name, S::Expr>> {
         Ok(self.constant_opts(p, true)?.0)
@@ -742,145 +909,14 @@ impl<'a, S: TermSink> Decoder<'a, S> {
         p: Ptr,
         thm_value: bool,
     ) -> Result<ConstantWithProof<S::Name, S::Expr>> {
-        let mut proof = None;
-        let ci = self.img.ctor(p, "a ConstantInfo")?;
-        if ci.num_objs() != 1 {
-            return Err(corrupt(format!("expected a ConstantInfo at {p:?}")));
-        }
-        let vp = ci.field(0)?;
-        let v = self.img.ctor(vp, "a ConstantInfo value")?;
-        let expect = |n: usize| -> Result<()> {
-            if v.tag() != 0 || v.num_objs() != n {
-                return Err(corrupt(format!(
-                    "ConstantInfo value at {vp:?} (kind {}) has {} fields, expected {n}",
-                    ci.tag(),
-                    v.num_objs()
-                )));
-            }
-            Ok(())
+        let mut parts = Decoding {
+            dec: self,
+            thm_value,
+            ty: None,
+            proof: None,
         };
-        let c = match ci.tag() {
-            tag::AXIOM => {
-                expect(1)?;
-                ConstantInfo::Axiom(AxiomVal {
-                    cval: self.constant_val(v.field(0)?)?,
-                    is_unsafe: v.scalar_bool(0)?,
-                })
-            }
-            tag::DEFN => {
-                expect(4)?;
-                let hp = v.field(2)?;
-                let hints = match hp.unbox() {
-                    Some(0) => ReducibilityHints::Opaque,
-                    Some(1) => ReducibilityHints::Abbrev,
-                    Some(n) => return Err(corrupt(format!("ReducibilityHints box({n})"))),
-                    None => {
-                        let h = self.img.ctor(hp, "ReducibilityHints")?;
-                        if h.tag() != 2 || h.num_objs() != 0 {
-                            return Err(corrupt(format!("expected ReducibilityHints at {hp:?}")));
-                        }
-                        ReducibilityHints::Regular(h.scalar_u32(0)?)
-                    }
-                };
-                let safety = v.scalar_u8(0)?;
-                let safety = DefinitionSafety::from_u8(safety)
-                    .ok_or_else(|| corrupt(format!("DefinitionSafety {safety} at {vp:?}")))?;
-                ConstantInfo::Defn(DefinitionVal {
-                    cval: self.constant_val(v.field(0)?)?,
-                    value: self.expr(v.field(1)?)?,
-                    hints,
-                    safety,
-                    all: self.names_list(v.field(3)?)?,
-                })
-            }
-            tag::THM => {
-                expect(3)?;
-                let cv = self.constant_val(v.field(0)?)?;
-                let value = if thm_value {
-                    self.expr(v.field(1)?)?
-                } else {
-                    proof = Some(v.field(1)?);
-                    cv.ty
-                };
-                ConstantInfo::Thm(TheoremVal {
-                    cval: cv,
-                    value,
-                    all: self.names_list(v.field(2)?)?,
-                })
-            }
-            tag::OPAQUE => {
-                expect(3)?;
-                ConstantInfo::Opaque(OpaqueVal {
-                    cval: self.constant_val(v.field(0)?)?,
-                    value: self.expr(v.field(1)?)?,
-                    is_unsafe: v.scalar_bool(0)?,
-                    all: self.names_list(v.field(2)?)?,
-                })
-            }
-            tag::QUOT => {
-                expect(1)?;
-                let kind = v.scalar_u8(0)?;
-                let kind = QuotKind::from_u8(kind)
-                    .ok_or_else(|| corrupt(format!("QuotKind {kind} at {vp:?}")))?;
-                ConstantInfo::Quot(QuotVal {
-                    cval: self.constant_val(v.field(0)?)?,
-                    kind,
-                })
-            }
-            tag::INDUCT => {
-                expect(6)?;
-                ConstantInfo::Induct(InductiveVal {
-                    cval: self.constant_val(v.field(0)?)?,
-                    num_params: self.small_nat_field(&v, 1)?,
-                    num_indices: self.small_nat_field(&v, 2)?,
-                    all: self.names_list(v.field(3)?)?,
-                    ctors: self.names_list(v.field(4)?)?,
-                    num_nested: self.small_nat_field(&v, 5)?,
-                    is_rec: v.scalar_bool(0)?,
-                    is_unsafe: v.scalar_bool(1)?,
-                    is_reflexive: v.scalar_bool(2)?,
-                })
-            }
-            tag::CTOR => {
-                expect(5)?;
-                ConstantInfo::Ctor(ConstructorVal {
-                    cval: self.constant_val(v.field(0)?)?,
-                    induct: self.name(v.field(1)?)?,
-                    cidx: self.small_nat_field(&v, 2)?,
-                    num_params: self.small_nat_field(&v, 3)?,
-                    num_fields: self.small_nat_field(&v, 4)?,
-                    is_unsafe: v.scalar_bool(0)?,
-                })
-            }
-            tag::REC => {
-                expect(7)?;
-                let mut rules = Vec::new();
-                for r in self.img.list(v.field(6)?)? {
-                    let ro = self.img.ctor(r, "a RecursorRule")?;
-                    if ro.tag() != 0 || ro.num_objs() != 3 {
-                        return Err(corrupt(format!("expected a RecursorRule at {r:?}")));
-                    }
-                    rules.push(RecursorRule {
-                        ctor: self.name(ro.field(0)?)?,
-                        nfields: self.small_nat_field(&ro, 1)?,
-                        rhs: self.expr(ro.field(2)?)?,
-                    });
-                }
-                ConstantInfo::Rec(RecursorVal {
-                    cval: self.constant_val(v.field(0)?)?,
-                    all: self.names_list(v.field(1)?)?,
-                    num_params: self.small_nat_field(&v, 2)?,
-                    num_indices: self.small_nat_field(&v, 3)?,
-                    num_motives: self.small_nat_field(&v, 4)?,
-                    num_minors: self.small_nat_field(&v, 5)?,
-                    rules,
-                    k: v.scalar_bool(0)?,
-                    is_unsafe: v.scalar_bool(1)?,
-                })
-            }
-            t => return Err(corrupt(format!("ConstantInfo tag {t} at {p:?}"))),
-        };
-        Ok((c, proof))
+        let c = constant_at(parts.dec.img, p)?.map(&mut parts)?;
+        Ok((c, parts.proof))
     }
 
     /// Whether `p` is a `String` object (for heuristics in generic dumps).

@@ -51,7 +51,7 @@ The functions that this is about, as they were when it was last read against the
 | `Step.queue`, `queueTold` | `engines/slean-rt-core/src/task.rs` `TaskManager::queue_and_wake` | `795cda6c` |
 | `Step.queue`: what was kept | `engines/slean-rt-core/src/task.rs` `TaskManager::comes_later` | `f22e5606` |
 | `HasLock.ends`: what is kept | `engines/slean-rt-core/src/task.rs` `TaskManager::start` | `695634e0` |
-| `HasLock`, `take`, `waits`, and the steps of a worker | `engines/slean-rt-core/src/task.rs` `TaskManager::worker_main` | `8d932947` |
+| `HasLock`, `take`, `waits`, and the steps of a worker | `engines/slean-rt-core/src/task.rs` `TaskManager::worker_main` | `421a0735` |
 | `waits`, `HasLock.parked` | `engines/slean-rt-core/src/task.rs` `TaskManager::park_idle` | `e233c267` |
 | `HasLock.arrives` | `engines/slean-rt-core/src/task.rs` `Lock::woken` | `87d73cf6` |
 | `Step.lean`, `leanTold` | `engines/slean-rt-core/src/task.rs` `keep_or_init_task_manager` | `8d31367e` |

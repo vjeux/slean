@@ -209,6 +209,14 @@ impl Obj {
         }
     }
 
+    /// spec 044 FR54: whether it was made where nothing but objects that are never freed is made (`alloc::persistent`: what a pack's
+    /// reader builds). Asked by its address alone: nothing of it is read. A scalar wasn't.
+    #[inline]
+    pub fn was_made_persistent(&self) -> bool {
+        // SAFETY: a live object, which `self` holds meanwhile.
+        !self.is_scalar() && unsafe { slean_rt::alloc::was_made_persistent(self.addr()) }
+    }
+
     /// spec 044 FR5: waits for the tasks in the object's graph, as [`Obj::mark_persistent`] does, and leaves
     /// every object as it is.
     pub fn wait_for_tasks(&self) {

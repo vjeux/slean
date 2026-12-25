@@ -51,9 +51,10 @@ const MODULES: [(&str, &[&str]); 7] = [
     ("D", &["C1", "C2"]),
 ];
 
-/// How many objects may be read of a kept import of `Lean`: it's 3.7 million (Lean v4.36), and was several times that when
-/// the constants were read too, through a map that had them (v4.37: over Mathlib, `lake build` stood).
-const READ: u64 = 5_000_000;
+/// How many objects may be read of a kept import of `Lean`: it's 0.9 million (Lean v4.36), was 3.7 million when what a pack's
+/// reader made was read too (spec 044 FR54), and several times that with the constants, through a map that had them (v4.37: over
+/// Mathlib, `lake build` stood).
+const READ: u64 = 2_000_000;
 
 /// What the modules say under slean's `lake build` and not under stock Lake's, or the other way round.
 pub(super) fn wrong(

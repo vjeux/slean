@@ -540,6 +540,51 @@ fn without_core_pack(lib: &Path) -> Result<(), String> {
     Ok(())
 }
 
+/// The lock beside `toolchain` that [`being_made`] holds.
+fn lock_beside(toolchain: &Path) -> PathBuf {
+    toolchain.with_extension("being-made")
+}
+
+/// spec 035 FR42: says that `toolchain` is being made, until what comes back is dropped or this process ends, however it does: another
+/// process that takes its library waits for that ([`wait_for`]). What was there goes, so that nothing is taken after a build that went wrong:
+/// by its name first, since a removal that is cut short leaves what says that it's a toolchain.
+pub(crate) fn being_made(toolchain: &Path) -> Result<std::fs::File, String> {
+    let lock = lock_beside(toolchain);
+    let io = |e: std::io::Error| format!("{}: {e}", lock.display());
+    let file = std::fs::File::create(&lock).map_err(io)?;
+    file.lock().map_err(io)?;
+    let old = toolchain.with_extension("old");
+    crate::corpus::prepare::remove(&old)?;
+    match std::fs::rename(toolchain, &old) {
+        Err(e) if e.kind() != std::io::ErrorKind::NotFound => {
+            return Err(format!("{}: {e}", toolchain.display()));
+        }
+        _ => {}
+    }
+    crate::corpus::prepare::remove(&old)?;
+    Ok(file)
+}
+
+/// spec 035 FR42: the toolchain `made` at `toolchain`, whole or not at all: the copy has another name until all of it is there. (A copy that is
+/// cut short, by a full disk or because its process ends, has what says that it's a toolchain, but not every module.)
+pub(crate) fn put(made: &Path, toolchain: &Path) -> Result<(), String> {
+    let part = toolchain.with_extension("part");
+    crate::corpus::prepare::remove(&part)?;
+    crate::corpus::prepare::cow_copy(made, &part)?;
+    std::fs::rename(&part, toolchain).map_err(|e| format!("{}: {e}", toolchain.display()))
+}
+
+/// Waits until `toolchain` isn't being made any more ([`being_made`]).
+pub(crate) fn wait_for(toolchain: &Path) -> Result<(), String> {
+    let lock = lock_beside(toolchain);
+    let waited = match std::fs::File::open(&lock) {
+        Ok(file) => file.lock_shared(),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
+        Err(e) => Err(e),
+    };
+    waited.map_err(|e| format!("{}: {e}", lock.display()))
+}
+
 /// spec 004 FR31: the library another toolchain of the same sources built and installed (`from`,
 /// its `lib/lean`) installed in `to` (this toolchain's `lib/lean`): each module's `.slean` and
 /// `.ilean`, the static archives and the from-source marker, nothing of that toolchain's own (its
@@ -768,6 +813,41 @@ pub(crate) fn build_and_install(
 
 #[cfg(test)]
 mod tests {
+    /// spec 035 FR42: whoever takes the library of a toolchain that's being made waits until it is, or isn't going to be; nothing of an
+    /// earlier one is there meanwhile, and a half of this one never.
+    #[test]
+    fn a_library_is_taken_once_its_toolchain_is_made() {
+        let dir = std::env::temp_dir().join(format!("slean-being-made-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let toolchain = dir.join("ordinary");
+        std::fs::create_dir_all(toolchain.join("lib/lean")).unwrap();
+        // (nobody makes it)
+        super::wait_for(&toolchain).unwrap();
+        let making = super::being_made(&toolchain).unwrap();
+        assert!(!toolchain.exists());
+        let other = std::fs::File::open(super::lock_beside(&toolchain)).unwrap();
+        assert!(other.try_lock_shared().is_err());
+        // (a copy that doesn't get to its end leaves nothing at the toolchain's name, and what it left is no part of the next)
+        let made = dir.join("made");
+        std::fs::create_dir_all(made.join("lib/lean")).unwrap();
+        std::fs::write(made.join("lib/lean/A.slean"), "all of it").unwrap();
+        assert!(super::put(&dir.join("nothing"), &toolchain).is_err());
+        assert!(!toolchain.exists());
+        let part = toolchain.with_extension("part").join("lib/lean");
+        std::fs::create_dir_all(&part).unwrap();
+        std::fs::write(part.join("B.slean"), "half").unwrap();
+        super::put(&made, &toolchain).unwrap();
+        let its = |file: &str| std::fs::read_to_string(toolchain.join("lib/lean").join(file)).ok();
+        assert_eq!(
+            [its("A.slean"), its("B.slean")],
+            [Some("all of it".to_string()), None]
+        );
+        drop(making);
+        super::wait_for(&toolchain).unwrap();
+        other.try_lock_shared().unwrap();
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
     /// spec 040 FR97: a toolchain whose core library another `lean` built, or one of unknown origin,
     /// is refused; one built from the sources by its own `lean`, or by one of the same sources, is not,
     /// nor is a release.

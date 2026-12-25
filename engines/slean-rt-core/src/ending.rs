@@ -19,11 +19,30 @@ pub fn at_exit(f: fn()) {
 /// spec 035 FR11).
 #[cfg(feature = "runtime")]
 pub fn process_exit(code: i32) -> ! {
+    work_is_done();
     let hooks = std::mem::take(&mut *EXIT_HOOKS.lock().unwrap_or_else(|e| e.into_inner()));
     for f in hooks.into_iter().rev() {
         f();
     }
     after_streams(code)
+}
+
+/// Whether the process has nothing to do any more but to exit ([`work_is_done`]).
+#[cfg(feature = "runtime")]
+static DONE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// spec 044 FR53: the process's program has returned, and the process exits once its tasks and what [`at_exit`] noted have run.
+/// What its threads hold goes with it, as a `lean` process's: nobody waits until they have freed it.
+#[cfg(feature = "runtime")]
+pub fn work_is_done() {
+    DONE.store(true, std::sync::atomic::Ordering::Relaxed);
+}
+
+/// Whether nobody waits for a thread that only frees: [`work_is_done`] was called, and there's no code in the process but slean's
+/// and Lean's. (Another library's functions that run at the exit may not run beside a thread that frees an object of its.)
+#[cfg(feature = "runtime")]
+pub fn is_work_done() -> bool {
+    DONE.load(std::sync::atomic::Ordering::Relaxed) && !slean_base::natives::foreign_code()
 }
 
 /// Whether the calling thread is the first of the process to say why it ends, and ends it: threads that fail at the same

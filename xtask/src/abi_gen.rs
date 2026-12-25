@@ -887,8 +887,18 @@ fn module_tables(args: &[String], sysroot: &std::path::Path) -> Result<(), Strin
     // spec 002 FR29: the release's objects of Init and Std, read once a crate swaps one of their
     // modules.
     let mut init_std_objs: Option<InitStdObjects> = None;
-    // spec 016: every import!'s ownership annotations against the IR.
     if !module_init {
+        // spec 016: a file that nothing compiles has no port, but it reads as if it had.
+        let dead = crate::lean_export::not_compiled(std::path::Path::new("."));
+        if !dead.is_empty() {
+            let dead: Vec<String> = dead.iter().map(|f| f.display().to_string()).collect();
+            return Err(format!(
+                "abi-verify: {} source file(s) that nothing compiles, since no other file names them (spec 016): {}",
+                dead.len(),
+                dead.join(", ")
+            ));
+        }
+        // spec 016: every import!'s ownership annotations against the IR.
         let (n, errors) =
             crate::lean_export::check_imports(std::path::Path::new("."), &env, &search)?;
         if !errors.is_empty() {

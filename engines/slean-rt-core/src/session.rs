@@ -558,10 +558,16 @@ impl Session {
 
     /// spec 044 FR39: the session ended and nothing of it runs any more: its tasks that wait never run
     /// ([`crate::task::abandon_tasks`]), and it lets go of what it holds, with them the promises they
-    /// wait for. Called without the task manager's lock.
+    /// wait for. Called without the task manager's lock. That's a module's whole environment, and freed by others
+    /// (FR47): the module's answer waits for this.
     pub(crate) fn release(self: &Arc<Self>) {
-        if crate::task::abandon_tasks(self) {
-            crate::ended::release(self.let_go());
+        if let Some(mut objects) = crate::task::abandon_tasks(self) {
+            objects.extend(self.let_go());
+            crate::ended::keep(crate::ended::Left {
+                id: None,
+                objects,
+                locals: HashMap::new(),
+            });
         }
     }
 
@@ -821,7 +827,7 @@ impl Drop for Session {
         // spec 044 OQ2, FR47: nothing runs its work any more (its last task ended), whatever its runner
         // waited for: what it holds goes, and what other crates keep for it
         crate::ended::keep(crate::ended::Left {
-            id: self.id,
+            id: Some(self.id),
             objects: self.let_go(),
             locals: std::mem::take(&mut *lock(&self.locals)),
         });

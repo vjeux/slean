@@ -1,26 +1,28 @@
 //! What a constant says, in 32 bytes (spec 014 FR98): the same in every store, and another once any of it is changed.
 //!
-//! A store holds each term once, so a term is written down once too: its parts before it, each by its place in what is
-//! written so far. A store numbers them in the order they came; here it is the order of the walk, which is the same
-//! everywhere. What is written is hashed whole, with BLAKE3: whoever looks for another constant with the same
-//! fingerprint finds none.
+//! A store holds each term once, so a term is written down once too: its parts before it, each by its number in what is
+//! written so far ([`crate::said::Text`]). A store numbers them in the order they came; here it is the order of the walk, which
+//! is the same everywhere. What is written is hashed whole, with BLAKE3: whoever looks for another constant with the same
+//! fingerprint finds none. And it can be kept, for whoever has Lean's objects of the constant and asks whether they say it still.
 
+use crate::said::{Listed, Said, Shape, Text, Writer, tag};
 use slean_base::hash::table::FxHashMap;
-use slean_base::hash::{Digest, digest};
+use slean_base::hash::{Digest, digest_parts};
+use slean_base::names::Part;
 use slean_term::decl::{
     AxiomVal, ConstantInfo, ConstantVal, ConstructorVal, DefinitionVal, InductiveVal, OpaqueVal,
-    QuotVal, RecursorRule, RecursorVal, ReducibilityHints, TheoremVal,
+    Parts, QuotVal, RecursorVal, ReducibilityHints, TheoremVal, Valued,
 };
 use slean_term::{
     BinderInfo, ExprId, ExprView, FVarId, LevelId, LevelView, NameId, NameNumber, NameView,
     NatValue, Natural, Terms,
 };
-use std::hash::Hash;
+use std::convert::Infallible;
 
 /// What a constant says: all but its value, and its value, which a check asks for by itself.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct Fingerprint {
-    /// Its name alone ([`Fingerprints::name_of`]).
+    /// Its name alone ([`name_of`]).
     pub name: Digest,
     /// Its name, kind, universe parameters and type, and what else its kind has.
     pub statement: Digest,
@@ -31,12 +33,17 @@ pub struct Fingerprint {
 /// Takes fingerprints, one after the other.
 #[derive(Default, Debug)]
 pub struct Fingerprints {
-    out: Vec<u8>,
-    exprs: FxHashMap<ExprId, u32>,
-    levels: FxHashMap<LevelId, u32>,
-    names: FxHashMap<NameId, u32>,
+    names: Writer,
+    levels: Writer,
+    exprs: Writer,
+    name_no: FxHashMap<NameId, u32>,
+    level_no: FxHashMap<LevelId, u32>,
+    expr_no: FxHashMap<ExprId, u32>,
     fvars: FxHashMap<FVarId, u32>,
     walk: Vec<(ExprId, bool)>,
+    /// Whether something was written that no object is compared with ([`Text`]): a free variable, by which of the constant's it is, or a
+    /// field from 2^31 on.
+    odd: bool,
     /// The constants that the terms written name, where that is asked for ([`Fingerprints::naming`]).
     named: Option<Vec<NameId>>,
 }
@@ -45,259 +52,284 @@ pub struct Fingerprints {
 /// digits, and whether it's below zero.
 pub type Fields<'a> = &'a dyn Fn(u32) -> Option<(bool, Natural)>;
 
-/// The most bytes and entries whose room is kept for the next one.
+/// The most entries whose room is kept for the next one.
 const ROOM: usize = 1 << 16;
+
+/// What the digests of names and of values begin with. Those of statements begin with the constant's kind.
+const NAME: u8 = 8;
+const VALUE: u8 = 9;
+
+/// The fingerprint of the name with these parts alone, the first one first ([`Fingerprint::name`]).
+pub fn name_of(parts: &[Part<'_>]) -> Digest {
+    let mut all = vec![NAME];
+    let mut one = |tag: u8, bytes: &[u8]| {
+        all.push(tag);
+        all.extend((bytes.len() as u64).to_le_bytes());
+        all.extend_from_slice(bytes);
+    };
+    for part in parts {
+        match part {
+            Part::Num(n) => one(tag::NUM, &n.to_le_bytes()),
+            Part::Big(digits) => one(tag::BIG, digits.as_bytes()),
+            Part::Str(s) => one(tag::STR, s.as_bytes()),
+            Part::NoText(_) => one(tag::NO_TEXT, part.as_bytes().unwrap_or_default()),
+        }
+    }
+    digest_parts(&[&all])
+}
+
+/// What a constant is without its parts: its kind and its flags, and how long its lists are, that of the universe parameters first. Two of
+/// one shape have these the same, and no others do.
+pub(crate) fn flags(shape: &Shape) -> (Vec<u8>, [usize; 4]) {
+    // (Every field by its name: one more has to be put here.)
+    let (cval, flags, [all, ctors, rules]): (&ConstantVal<(), ()>, _, _) = match shape {
+        ConstantInfo::Axiom(AxiomVal { cval, is_unsafe }) => {
+            (cval, vec![0, u8::from(*is_unsafe)], [0; 3])
+        }
+        ConstantInfo::Defn(DefinitionVal {
+            cval,
+            value: (),
+            hints,
+            safety,
+            all,
+        }) => {
+            let mut flags = vec![1, *safety as u8];
+            match hints {
+                ReducibilityHints::Opaque => flags.push(0),
+                ReducibilityHints::Abbrev => flags.push(1),
+                ReducibilityHints::Regular(h) => {
+                    flags.push(2);
+                    flags.extend(h.to_le_bytes());
+                }
+            }
+            (cval, flags, [all.len(), 0, 0])
+        }
+        ConstantInfo::Thm(TheoremVal {
+            cval,
+            value: (),
+            all,
+        }) => (cval, vec![2], [all.len(), 0, 0]),
+        ConstantInfo::Opaque(OpaqueVal {
+            cval,
+            value: (),
+            is_unsafe,
+            all,
+        }) => (cval, vec![3, u8::from(*is_unsafe)], [all.len(), 0, 0]),
+        ConstantInfo::Quot(QuotVal { cval, kind }) => (cval, vec![4, *kind as u8], [0; 3]),
+        ConstantInfo::Induct(InductiveVal {
+            cval,
+            num_params: (),
+            num_indices: (),
+            all,
+            ctors,
+            num_nested: (),
+            is_rec,
+            is_unsafe,
+            is_reflexive,
+        }) => {
+            let flags = [*is_rec, *is_unsafe, *is_reflexive].map(u8::from);
+            (
+                cval,
+                [&[5], &flags[..]].concat(),
+                [all.len(), ctors.len(), 0],
+            )
+        }
+        ConstantInfo::Ctor(ConstructorVal {
+            cval,
+            induct: (),
+            cidx: (),
+            num_params: (),
+            num_fields: (),
+            is_unsafe,
+        }) => (cval, vec![6, u8::from(*is_unsafe)], [0; 3]),
+        ConstantInfo::Rec(RecursorVal {
+            cval,
+            all,
+            num_params: (),
+            num_indices: (),
+            num_motives: (),
+            num_minors: (),
+            rules,
+            k,
+            is_unsafe,
+        }) => (
+            cval,
+            vec![7, u8::from(*k), u8::from(*is_unsafe)],
+            [all.len(), 0, rules.len()],
+        ),
+    };
+    (flags, [cval.level_params.len(), all, ctors, rules])
+}
+
+/// What a constant is but for its value, its names and terms by their numbers: the same bytes for two of them exactly if they are one.
+fn head(shape: &Shape, parts: &Listed<u32, u32, u32>) -> Vec<u8> {
+    let (mut all, lists) = flags(shape);
+    lists
+        .iter()
+        .for_each(|&n| all.extend((n as u64).to_le_bytes()));
+    for numbers in [&parts.names, &parts.exprs, &parts.counts] {
+        all.extend((numbers.len() as u64).to_le_bytes());
+        numbers.iter().for_each(|n| all.extend(n.to_le_bytes()));
+    }
+    all
+}
 
 impl Fingerprints {
     /// The fingerprint of `c`, whose terms are `t`'s.
     pub fn of(&mut self, t: &impl Terms, fields: Fields<'_>, c: &ConstantInfo) -> Fingerprint {
-        let name = self.name_of(t, c.name());
-        self.statement(t, fields, c);
-        let statement = self.finish();
-        let value = c.value().filter(|&v| v != ExprId::NONE);
-        Fingerprint {
-            name,
-            statement,
-            value: value.map(|v| self.value(t, fields, v)),
-        }
+        self.take(t, fields, c, false).0
     }
 
-    /// The fingerprint of `c`, and the constants that its terms name, by themselves or as a projection's structure.
+    /// The fingerprint of `c`; and what it's of, where objects can be compared with that.
+    pub fn keeping(
+        &mut self,
+        t: &impl Terms,
+        fields: Fields<'_>,
+        c: &ConstantInfo,
+    ) -> (Fingerprint, Option<Said>) {
+        self.take(t, fields, c, true)
+    }
+
+    /// [`Fingerprints::keeping`]; and the constants that `c`'s terms name, by themselves or as a projection's structure.
     pub fn naming(
         &mut self,
         t: &impl Terms,
         fields: Fields<'_>,
         c: &ConstantInfo,
-    ) -> (Fingerprint, Vec<NameId>) {
+    ) -> (Fingerprint, Option<Said>, Vec<NameId>) {
         self.named = Some(Vec::new());
-        let f = self.of(t, fields, c);
-        (f, self.named.take().unwrap_or_default())
+        let (f, said) = self.take(t, fields, c, true);
+        (f, said, self.named.take().unwrap_or_default())
     }
 
-    /// The fingerprint of the name `n` alone ([`Fingerprint::name`]).
-    pub fn name_of(&mut self, t: &impl Terms, n: NameId) -> Digest {
-        self.name(t, n);
-        self.finish()
+    fn take(
+        &mut self,
+        t: &impl Terms,
+        fields: Fields<'_>,
+        c: &ConstantInfo,
+        keep: bool,
+    ) -> (Fingerprint, Option<Said>) {
+        let mut writing = Writing {
+            to: &mut *self,
+            t,
+            fields,
+        };
+        let Ok(numbers) = c.clone().map(&mut writing);
+        let (shape, parts) = Listed::of(numbers);
+        let (statement, text) = self.finish(&head(&shape, &parts), keep);
+        let value = c.value().filter(|&v| v != ExprId::NONE);
+        let value = value.map(|v| self.value_of(t, fields, v, keep));
+        let fingerprint = Fingerprint {
+            name: t.name_parts(c.name(), name_of),
+            statement,
+            value: value.as_ref().map(|(d, _)| *d),
+        };
+        // (both texts are kept, or none)
+        let value = match value {
+            Some((_, text)) => text.map(Some),
+            None => Some(None),
+        };
+        let said = text.zip(value).map(|(statement, value)| Said {
+            shape,
+            parts,
+            statement,
+            value,
+        });
+        (fingerprint, said)
     }
 
     /// The fingerprint of the value `v` alone ([`Fingerprint::value`]).
     pub fn value(&mut self, t: &impl Terms, fields: Fields<'_>, v: ExprId) -> Digest {
-        self.expr(t, fields, v);
-        self.finish()
+        self.value_of(t, fields, v, false).0
     }
 
-    /// The digest of what is written, and nothing is written any more.
-    fn finish(&mut self) -> Digest {
-        let d = digest(&self.out);
-        self.out.clear();
-        self.exprs.clear();
-        self.levels.clear();
-        self.names.clear();
-        self.fvars.clear();
-        if self.out.capacity().max(self.exprs.capacity()) > ROOM {
+    fn value_of(
+        &mut self,
+        t: &impl Terms,
+        fields: Fields<'_>,
+        v: ExprId,
+        keep: bool,
+    ) -> (Digest, Option<Text>) {
+        // (it's written last)
+        self.expr(t, fields, v);
+        self.finish(&[VALUE], keep)
+    }
+
+    /// The digest of `head` and of all that is written; and that itself, where it's to be kept and isn't odd. Nothing is written any more.
+    fn finish(&mut self, head: &[u8], keep: bool) -> (Digest, Option<Text>) {
+        let all = [&self.names, &self.levels, &self.exprs];
+        let [names, levels, exprs] = all.map(|w| &w.bytes[..]);
+        // (how long each is comes first but for the kind, so that it's seen where one ends and the next begins)
+        let mut begins = Vec::from(head);
+        begins.truncate(1);
+        for part in [head, names, levels, exprs] {
+            begins.extend((part.len() as u64).to_le_bytes());
+        }
+        begins.extend_from_slice(head);
+        let d = digest_parts(&[&begins, names, levels, exprs]);
+        let text = (keep && !self.odd).then(|| Text::of(all));
+        if self.expr_no.capacity().max(self.exprs.bytes.capacity() / 8) > ROOM {
             *self = Fingerprints {
                 named: self.named.take(),
                 ..Fingerprints::default()
             };
+        } else {
+            for all in [&mut self.names, &mut self.levels, &mut self.exprs] {
+                all.clear();
+            }
+            self.name_no.clear();
+            self.level_no.clear();
+            self.expr_no.clear();
+            self.fvars.clear();
+            self.odd = false;
         }
-        d
+        (d, text)
     }
 
-    fn byte(&mut self, b: u8) {
-        self.out.push(b);
-    }
-
-    fn number(&mut self, n: u32) {
-        self.out.extend_from_slice(&n.to_le_bytes());
-    }
-
-    fn numbers(&mut self, ns: &[u32]) {
-        ns.iter().for_each(|&n| self.number(n));
-    }
-
-    fn flags(&mut self, bs: &[bool]) {
-        bs.iter().for_each(|&b| self.byte(u8::from(b)));
-    }
-
-    fn long(&mut self, n: u64) {
-        self.out.extend_from_slice(&n.to_le_bytes());
-    }
-
-    fn count(&mut self, n: usize) {
-        self.long(n as u64);
-    }
-
-    fn text(&mut self, s: &str) {
-        self.count(s.len());
-        self.out.extend_from_slice(s.as_bytes());
-    }
-
-    fn limbs(&mut self, limbs: &[u64]) {
-        self.count(limbs.len());
-        limbs.iter().for_each(|&l| self.long(l));
-    }
-
-    fn statement(&mut self, t: &impl Terms, fields: Fields<'_>, c: &ConstantInfo) {
-        // (Every field by its name: one more has to be put here.)
-        match c {
-            ConstantInfo::Axiom(AxiomVal { cval, is_unsafe }) => {
-                self.cval(t, fields, 0, cval);
-                self.flags(&[*is_unsafe]);
-            }
-            ConstantInfo::Defn(DefinitionVal {
-                cval,
-                value: _,
-                hints,
-                safety,
-                all,
-            }) => {
-                self.cval(t, fields, 1, cval);
-                match hints {
-                    ReducibilityHints::Opaque => self.byte(0),
-                    ReducibilityHints::Abbrev => self.byte(1),
-                    ReducibilityHints::Regular(h) => {
-                        self.byte(2);
-                        self.number(*h);
-                    }
-                }
-                self.byte(*safety as u8);
-                self.names(t, all);
-            }
-            ConstantInfo::Thm(TheoremVal {
-                cval,
-                value: _,
-                all,
-            }) => {
-                self.cval(t, fields, 2, cval);
-                self.names(t, all);
-            }
-            ConstantInfo::Opaque(OpaqueVal {
-                cval,
-                value: _,
-                is_unsafe,
-                all,
-            }) => {
-                self.cval(t, fields, 3, cval);
-                self.flags(&[*is_unsafe]);
-                self.names(t, all);
-            }
-            ConstantInfo::Quot(QuotVal { cval, kind }) => {
-                self.cval(t, fields, 4, cval);
-                self.byte(*kind as u8);
-            }
-            ConstantInfo::Induct(InductiveVal {
-                cval,
-                num_params,
-                num_indices,
-                all,
-                ctors,
-                num_nested,
-                is_rec,
-                is_unsafe,
-                is_reflexive,
-            }) => {
-                self.cval(t, fields, 5, cval);
-                self.numbers(&[*num_params, *num_indices, *num_nested]);
-                self.names(t, all);
-                self.names(t, ctors);
-                self.flags(&[*is_rec, *is_unsafe, *is_reflexive]);
-            }
-            ConstantInfo::Ctor(ConstructorVal {
-                cval,
-                induct,
-                cidx,
-                num_params,
-                num_fields,
-                is_unsafe,
-            }) => {
-                self.cval(t, fields, 6, cval);
-                self.name(t, *induct);
-                self.numbers(&[*cidx, *num_params, *num_fields]);
-                self.flags(&[*is_unsafe]);
-            }
-            ConstantInfo::Rec(RecursorVal {
-                cval,
-                all,
-                num_params,
-                num_indices,
-                num_motives,
-                num_minors,
-                rules,
-                k,
-                is_unsafe,
-            }) => {
-                self.cval(t, fields, 7, cval);
-                self.names(t, all);
-                self.numbers(&[*num_params, *num_indices, *num_motives, *num_minors]);
-                self.count(rules.len());
-                for RecursorRule { ctor, nfields, rhs } in rules {
-                    self.name(t, *ctor);
-                    self.number(*nfields);
-                    self.expr(t, fields, *rhs);
-                }
-                self.flags(&[*k, *is_unsafe]);
-            }
-        }
-    }
-
-    fn cval(&mut self, t: &impl Terms, fields: Fields<'_>, kind: u8, v: &ConstantVal) {
-        let ConstantVal {
-            name,
-            level_params,
-            ty,
-        } = v;
-        self.byte(kind);
-        self.name(t, *name);
-        self.names(t, level_params);
-        self.expr(t, fields, *ty);
-    }
-
-    fn names(&mut self, t: &impl Terms, ns: &[NameId]) {
-        self.count(ns.len());
-        ns.iter().for_each(|&n| self.name(t, n));
-    }
-
-    /// Writes the name `n`: its place, or its parts where it is met first, the first one first.
-    fn name(&mut self, t: &impl Terms, n: NameId) {
-        let mut new = vec![];
+    /// The number of the name `n`, written if it isn't yet.
+    fn name(&mut self, t: &impl Terms, n: NameId) -> u32 {
+        let mut new = Vec::new();
         let mut at = n;
-        let known = loop {
-            if let Some(&k) = self.names.get(&at) {
+        let mut before = loop {
+            if let Some(&k) = self.name_no.get(&at) {
                 break k;
             }
-            new.push(at);
             match t.name_view(at) {
-                NameView::Anonymous => break u32::MAX,
-                NameView::Str(p, _) | NameView::Num(p, _) => at = p,
+                NameView::Anonymous => break 0,
+                NameView::Str(p, _) | NameView::Num(p, _) => {
+                    new.push(at);
+                    at = p;
+                }
             }
         };
-        self.count(new.len());
-        self.number(known);
         for n in new.into_iter().rev() {
-            next(&mut self.names, n);
-            match t.name_view(n) {
-                NameView::Anonymous => self.byte(0),
+            let hash = t.name_hash(n);
+            let tag = match t.name_view(n) {
+                NameView::Anonymous => unreachable!("a name with a prefix"),
                 NameView::Str(_, s) => {
-                    self.byte(1);
-                    self.text(t.str(s));
+                    self.names.text(t.str(s).as_bytes());
+                    tag::STR
                 }
                 NameView::Num(_, NameNumber::Small(k)) => {
-                    self.byte(2);
-                    self.long(k);
+                    self.names.long(k);
+                    tag::NUM
                 }
                 NameView::Num(_, k @ NameNumber::Big(_)) => {
-                    self.byte(3);
-                    self.limbs(&t.name_number_limbs(k));
+                    self.names.limbs(&t.name_number_limbs(k));
+                    tag::BIG
                 }
-            }
+            };
+            before = self.names.long(hash).number(before).end(tag);
+            self.name_no.insert(n, before);
         }
+        before
     }
 
-    /// Writes the level `l`, its parts first: each is there once.
-    fn level(&mut self, t: &impl Terms, l: LevelId) {
+    /// The number of the level `l`, written if it isn't yet, its parts first.
+    fn level(&mut self, t: &impl Terms, l: LevelId) -> u32 {
         let mut walk = vec![(l, false)];
         while let Some((l, done)) = walk.pop() {
-            if self.levels.contains_key(&l) {
+            if self.level_no.contains_key(&l) {
                 continue;
             }
             let v = t.level_view(l);
@@ -313,166 +345,195 @@ impl Fingerprints {
                 }
                 continue;
             }
-            match v {
-                LevelView::Zero => self.byte(20),
-                LevelView::Succ(a) => {
-                    self.byte(21);
-                    self.number(self.levels[&a]);
+            let of = |all: &Self, l: LevelId| all.level_no[&l];
+            let (first, last, tag) = match v {
+                LevelView::Zero => {
+                    self.level_no.insert(l, 0);
+                    continue;
                 }
-                LevelView::Max(a, b) => {
-                    self.byte(22);
-                    self.numbers(&[self.levels[&a], self.levels[&b]]);
-                }
-                LevelView::IMax(a, b) => {
-                    self.byte(23);
-                    self.numbers(&[self.levels[&a], self.levels[&b]]);
-                }
-                LevelView::Param(n) => {
-                    self.byte(24);
-                    self.name(t, n);
-                }
-                LevelView::MVar(n) => {
-                    self.byte(25);
-                    self.name(t, n);
-                }
+                LevelView::Succ(a) => (None, of(self, a), tag::SUCC),
+                LevelView::Max(a, b) => (Some(of(self, a)), of(self, b), tag::MAX),
+                LevelView::IMax(a, b) => (Some(of(self, a)), of(self, b), tag::IMAX),
+                LevelView::Param(n) => (None, self.name(t, n), tag::PARAM),
+                LevelView::MVar(n) => (None, self.name(t, n), tag::LEVEL_MVAR),
+            };
+            for n in first.into_iter().chain([last]) {
+                self.levels.number(n);
             }
-            next(&mut self.levels, l);
+            let no = self.levels.end(tag);
+            self.level_no.insert(l, no);
         }
-        self.byte(26);
-        self.number(self.levels[&l]);
+        self.level_no[&l]
     }
 
-    /// Writes the term `e`, its parts first: each is there once.
-    fn expr(&mut self, t: &impl Terms, fields: Fields<'_>, e: ExprId) {
+    /// The number of the term `e`, written if it isn't yet, its parts first.
+    fn expr(&mut self, t: &impl Terms, fields: Fields<'_>, e: ExprId) -> u32 {
         let mut walk = std::mem::take(&mut self.walk);
         walk.push((e, false));
         while let Some((e, done)) = walk.pop() {
-            if self.exprs.contains_key(&e) {
+            if self.expr_no.contains_key(&e) {
                 continue;
             }
             let v = t.expr_view(e);
             if !done {
-                let parts: [Option<ExprId>; 3] = match v {
-                    ExprView::App(a, b) | ExprView::Lam(_, a, b, _) | ExprView::Pi(_, a, b, _) => {
-                        [Some(a), Some(b), None]
-                    }
-                    ExprView::Let(_, a, b, c, _) => [Some(a), Some(b), Some(c)],
-                    ExprView::MData(_, a) | ExprView::Proj(_, _, a) => [Some(a), None, None],
-                    _ => [None; 3],
-                };
                 walk.push((e, true));
                 // (the first part is written first)
-                walk.extend(parts.into_iter().rev().flatten().map(|p| (p, false)));
+                let parts = v.subterms().into_iter().rev().flatten();
+                walk.extend(parts.map(|p| (p, false)));
                 continue;
             }
-            self.node(t, fields, v);
-            next(&mut self.exprs, e);
+            let tag = self.node(t, fields, v);
+            let no = self.exprs.end(tag);
+            self.expr_no.insert(e, no);
         }
         self.walk = walk;
-        self.byte(27);
-        self.number(self.exprs[&e]);
+        self.expr_no[&e]
     }
 
-    /// Writes the node `v`, whose parts are written.
-    fn node(&mut self, t: &impl Terms, fields: Fields<'_>, v: ExprView) {
+    /// Writes the node `v`, whose parts are written, but for its tag, which this is.
+    fn node(&mut self, t: &impl Terms, fields: Fields<'_>, v: ExprView) -> u8 {
         match v {
             ExprView::BVar(i) => {
-                self.byte(1);
-                self.number(i);
+                self.exprs.number(i);
+                tag::BVAR
             }
             // (a constant's terms have neither; one that got in without a check may)
             ExprView::FVar(x) => {
-                self.byte(2);
-                let next = number_of(self.fvars.len());
-                let k = *self.fvars.entry(x).or_insert(next);
-                self.number(k);
+                let next = self.fvars.len();
+                let k = self.fvars.entry(x).or_insert_with(|| {
+                    u32::try_from(next).expect("a store numbers its terms with 32 bits")
+                });
+                self.exprs.number(*k);
+                self.odd = true;
+                tag::FVAR
             }
             ExprView::MVar(n) => {
-                self.byte(3);
-                self.name(t, n);
+                let n = self.name(t, n);
+                self.exprs.number(n);
+                tag::MVAR
             }
             ExprView::Sort(l) => {
-                self.byte(4);
-                self.level(t, l);
+                let l = self.level(t, l);
+                self.exprs.number(l);
+                tag::SORT
             }
             ExprView::Const(n, ls) => {
-                self.byte(5);
-                self.constant(t, n);
+                let n = self.constant(t, n);
                 let ls = t.levels(ls);
-                self.count(ls.len());
-                ls.iter().for_each(|&l| self.level(t, l));
+                for &l in ls {
+                    let l = self.level(t, l);
+                    self.exprs.number(l);
+                }
+                let len = u32::try_from(ls.len()).expect("a store numbers its levels with 32 bits");
+                self.exprs.number(len).number(n);
+                tag::CONST
             }
-            ExprView::App(f, a) => self.parts(6, &[f, a]),
-            ExprView::Lam(n, ty, b, i) => self.binder(t, 7, n, i, &[ty, b]),
-            ExprView::Pi(n, ty, b, i) => self.binder(t, 8, n, i, &[ty, b]),
+            ExprView::App(f, a) => {
+                self.parts(&[f, a]);
+                tag::APP
+            }
+            ExprView::Lam(n, ty, b, i) => {
+                self.binder(t, n, i, &[ty, b]);
+                tag::LAM
+            }
+            ExprView::Pi(n, ty, b, i) => {
+                self.binder(t, n, i, &[ty, b]);
+                tag::PI
+            }
             ExprView::Let(n, ty, v, b, nondep) => {
-                self.parts(9, &[ty, v, b]);
-                self.name(t, n);
-                self.byte(u8::from(nondep));
+                self.parts(&[ty, v, b]);
+                let n = self.name(t, n);
+                self.exprs.number(n).byte(u8::from(nondep));
+                tag::LET
             }
             ExprView::Nat(NatValue::Small(n)) => {
-                self.byte(10);
-                self.long(n);
+                self.exprs.long(n);
+                tag::NAT
             }
             ExprView::Nat(NatValue::Big(n)) => {
-                self.byte(11);
-                self.limbs(t.nat(n).limbs());
+                self.exprs.limbs(t.nat(n).limbs());
+                tag::BIG_NAT
             }
             ExprView::Str(s) => {
-                self.byte(12);
-                self.text(t.str(s));
+                self.exprs.text(t.str(s).as_bytes());
+                tag::TEXT
             }
             // (that it is there: the kernel doesn't read what it says, only that two of another content are two, which
             // every store tells in the same way, spec 014 FR84)
-            ExprView::MData(_, e) => self.parts(13, &[e]),
-            ExprView::Proj(s, i, e) => match fields(i) {
-                None => {
-                    self.parts(14, &[e]);
-                    self.constant(t, s);
-                    self.number(i);
+            ExprView::MData(_, e) => {
+                self.parts(&[e]);
+                tag::MDATA
+            }
+            ExprView::Proj(s, i, e) => {
+                self.parts(&[e]);
+                let s = self.constant(t, s);
+                match fields(i) {
+                    None => {
+                        self.exprs.number(s).number(i);
+                        tag::PROJ
+                    }
+                    Some((is_below_zero, n)) => {
+                        self.exprs
+                            .limbs(n.limbs())
+                            .number(s)
+                            .byte(u8::from(is_below_zero));
+                        self.odd = true;
+                        tag::BIG_PROJ
+                    }
                 }
-                Some((is_below_zero, n)) => {
-                    self.parts(15, &[e]);
-                    self.constant(t, s);
-                    self.flags(&[is_below_zero]);
-                    self.limbs(n.limbs());
-                }
-            },
+            }
         }
     }
 
-    /// Writes the name `n` of a constant that a term has.
-    fn constant(&mut self, t: &impl Terms, n: NameId) {
-        self.name(t, n);
+    /// The number of the name `n` of a constant that a term has.
+    fn constant(&mut self, t: &impl Terms, n: NameId) -> u32 {
         self.named.iter_mut().for_each(|all| all.push(n));
+        self.name(t, n)
     }
 
-    fn parts(&mut self, tag: u8, parts: &[ExprId]) {
-        self.byte(tag);
-        parts.iter().for_each(|e| self.number(self.exprs[e]));
+    fn parts(&mut self, parts: &[ExprId]) {
+        for e in parts {
+            self.exprs.number(self.expr_no[e]);
+        }
     }
 
-    fn binder(&mut self, t: &impl Terms, tag: u8, n: NameId, i: BinderInfo, parts: &[ExprId]) {
-        self.parts(tag, parts);
-        self.name(t, n);
-        self.byte(i as u8);
+    fn binder(&mut self, t: &impl Terms, n: NameId, i: BinderInfo, parts: &[ExprId]) {
+        self.parts(parts);
+        let n = self.name(t, n);
+        self.exprs.number(n).byte(i as u8);
     }
 }
 
-/// `x` is what is written next.
-fn next<X: Eq + Hash>(written: &mut FxHashMap<X, u32>, x: X) {
-    let n = number_of(written.len());
-    written.insert(x, n);
+/// Writes a constant's names and terms, and has their numbers for them; its value is left out.
+struct Writing<'a, 'f, T: Terms> {
+    to: &'a mut Fingerprints,
+    t: &'a T,
+    fields: Fields<'f>,
 }
 
-/// The place `n`: a store has fewer than 2^32 of a kind.
-fn number_of(n: usize) -> u32 {
-    u32::try_from(n).expect("a store numbers its terms with 32 bits")
+impl<T: Terms> Parts<NameId, ExprId, u32> for Writing<'_, '_, T> {
+    type Name = u32;
+    type Expr = u32;
+    type Count = u32;
+    type Error = Infallible;
+    fn name(&mut self, n: NameId) -> Result<u32, Infallible> {
+        Ok(self.to.name(self.t, n))
+    }
+    fn expr(&mut self, e: ExprId) -> Result<u32, Infallible> {
+        Ok(self.to.expr(self.t, self.fields, e))
+    }
+    fn value(&mut self, _: ExprId, _: Valued) -> Result<u32, Infallible> {
+        Ok(0)
+    }
+    fn count(&mut self, c: u32, _: &'static str) -> Result<u32, Infallible> {
+        Ok(c)
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use slean_term::decl::RecursorRule;
     use slean_term::decl::{DefinitionSafety, QuotKind};
     use slean_term::{KVMap, LevelsId, Local, Store, TermsMut};
 

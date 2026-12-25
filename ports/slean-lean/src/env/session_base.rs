@@ -519,7 +519,7 @@ pub struct Facts {
 }
 
 /// FR19: the slots of `env`'s extension states a taking session refreshes ([`slots_to_refresh`]),
-/// its objects in mapped module files not walked (a region holds no cell).
+/// its objects in mapped module files not walked (a region holds no cell), nor what a pack's reader made (FR54).
 pub fn facts(
     env: &LeanEnvironment,
     registries: &Registries,
@@ -531,10 +531,13 @@ pub fn facts(
     let (names, persistent) = (&registries.names, &registries.persistent);
     let mut files = crate::env::import_census::mapped_file_ranges();
     files.sort_unstable();
-    let mapped = |a: usize| {
+    let mapped = |o: &Obj| {
+        let a = o.addr();
         let i = files.partition_point(|&(lo, _)| lo <= a);
         i > 0 && a < files[i - 1].1
     };
+    // FR54: (nor does what a pack's reader made, proofs/WalkOfABase.lean)
+    let past = |o: &Obj| mapped(o) || o.was_made_persistent();
     // The constant maps and the header hold no cell: an environment a state captured shares them
     // with this one, and is not walked through them again (most of the walk's objects otherwise).
     let mut shared = Vec::new();
@@ -544,13 +547,12 @@ pub fn facts(
         shared.push(kenv.header().as_obj().addr());
     }
     let states: Vec<Obj> = env.base().private().extensions().iter().cloned().collect();
-    let (found, read) = slots_to_refresh(
-        &states,
-        inherited,
-        &shared,
-        &mapped,
-        slean_base::debug("base-paths"),
-    );
+    let paths = slean_base::debug("base-paths");
+    let walk = |past| slots_to_refresh(&states, inherited, &shared, past, paths);
+    let (found, read) = walk(&past);
+    if slean_base::env::rechecking() {
+        assert_eq!(found, walk(&mapped).0, "what a base's walk passed over");
+    }
     for &(idx, what) in &found {
         let name = names.get(idx).cloned().unwrap_or_else(|| format!("#{idx}"));
         // a persistent extension's state is made again from its imported entries, by the taking
@@ -580,14 +582,14 @@ pub fn facts(
 /// `inherited`, the slot cells of the bases this environment extends; an unfinished task, a
 /// promise, an external object), by any path the Lean code reading it can follow: an interpreter
 /// stub's context is not one ([`received`]). Objects in `shared` (which hold none: the constant
-/// maps, the header) and those `mapped` are not walked. With `paths`, the path to each such object
+/// maps, the header) and those that are `past` are not walked. With `paths`, the path to each such object
 /// is logged (`SLEAN_DEBUG=base-paths`). The walk borrows what it reads: no reference count moves. How many objects it
 /// read comes with them.
 pub fn slots_to_refresh(
     states: &[Obj],
     inherited: &HashSet<usize>,
     shared: &[usize],
-    mapped: &dyn Fn(usize) -> bool,
+    past: &dyn Fn(&Obj) -> bool,
     paths: bool,
 ) -> (Vec<(usize, &'static str)>, usize) {
     let mut walk = Walk::default();
@@ -606,8 +608,7 @@ pub fn slots_to_refresh(
         if slot_cells.contains(&state.addr()) {
             continue;
         }
-        if let Some(what) = mutable_in(state, mapped, &mut walk, &slot_cells, paths.then_some(idx))
-        {
+        if let Some(what) = mutable_in(state, past, &mut walk, &slot_cells, paths.then_some(idx)) {
             found.push((idx, what));
         }
     }
@@ -708,12 +709,12 @@ fn step<'a>(o: &'a Obj, slot_cells: &HashSet<usize>) -> (Option<&'static str>, N
 
 /// What [`facts`]'s walk of one slot's state finds that no other session may share ([`step`]),
 /// through any object it reaches, also one an earlier slot's walk read ([`Walk`]). Scalars and
-/// objects in mapped regions are not walked. It borrows what
+/// objects that are `past` aren't walked. It borrows what
 /// it reads: no reference count moves. With `paths` (a slot's index: `SLEAN_DEBUG=base-paths`), it
 /// logs the path to each such object.
 fn mutable_in<'a>(
     root: &'a Obj,
-    mapped: &dyn Fn(usize) -> bool,
+    past: &dyn Fn(&Obj) -> bool,
     walk: &mut Walk,
     slot_cells: &HashSet<usize>,
     paths: Option<usize>,
@@ -727,7 +728,7 @@ fn mutable_in<'a>(
     while let Some(v) = todo.pop() {
         match v {
             Visit::Enter(o, path) => {
-                if o.tag().is_none() || mapped(o.addr()) || !walk.seen.insert(o.addr()) {
+                if o.is_scalar() || past(o) || !walk.seen.insert(o.addr()) {
                     continue;
                 }
                 let (what, next) = step(o, slot_cells);
@@ -1016,20 +1017,10 @@ pub fn take(
         .unwrap_or_else(|e| e.into_inner())
         .entry(key)
         .or_insert(0) += 1;
-    let deadline = std::time::Instant::now() + MAKER_WAIT;
-    let mut done = maker.done.lock().unwrap_or_else(|e| e.into_inner());
-    while !*done {
-        let left = deadline.saturating_duration_since(std::time::Instant::now());
-        if left.is_zero() {
-            break;
-        }
-        done = maker
-            .woken
-            .wait_timeout(done, left)
-            .unwrap_or_else(|e| e.into_inner())
-            .0;
-    }
-    drop(done);
+    slean_base::concurrency::resting(|| {
+        let done = maker.done.lock().unwrap_or_else(|e| e.into_inner());
+        drop((maker.woken).wait_timeout_while(done, MAKER_WAIT, |done| !*done));
+    });
     Ok(match take_base(key, opts, arts)? {
         Took::Env(env) => Ok(env),
         Took::NoBase | Took::Declined => Err(Making(None)),

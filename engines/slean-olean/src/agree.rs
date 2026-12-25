@@ -2,7 +2,7 @@
 //! parts) is the same both times, as Lean writes it. Whoever reads a module's constants asks [`listed`];
 //! `leanchecker` asks [`check`] for all of it.
 
-use crate::decode::{Decoder, tag};
+use crate::decode::{Decoder, constant_at, tag};
 use crate::error::{Result, corrupt};
 use crate::image::{Image, Obj, Ptr, check_child};
 use crate::module::ModuleData;
@@ -11,7 +11,9 @@ use slean_base::hash::table::{FxHashMap, FxHashSet};
 use slean_base::names::{ANONYMOUS_HASH, BIG_NUMBER_HASH, Name, Part};
 use slean_base::number::Natural;
 use slean_base::term_data::{self, Levels};
-use slean_term::decl::DefinitionSafety;
+use slean_term::BinderInfo;
+use slean_term::decl::{DefinitionSafety, Parts};
+use slean_term::form::{LevelView, NameView, View};
 use slean_term::hash::{lean_mix_hash as mix_hash, lean_string_hash};
 
 /// Checks the module in the chain `img`: every part's names, numbers, computed fields and constants, and each
@@ -21,15 +23,14 @@ pub fn check(img: &Image) -> Result<()> {
 }
 
 /// What [`check`] asks of each part of `img` by itself: that it lists its constants once and by their names, and that what Lean keeps
-/// beside its names, numbers, levels and expressions is what these are. The parts' data. `but`: the constants that aren't looked at.
-pub fn each_part(img: &Image, but: &FxHashSet<Ptr>) -> Result<Vec<ModuleData>> {
+/// beside its names, numbers, levels and expressions is what these are. The parts' data. `look`: how each constant is looked at.
+pub fn each_part(img: &Image, look: impl Fn(Ptr) -> Look) -> Result<Vec<ModuleData>> {
     let mut fields = Fields::new(img);
     let one = |part: &crate::image::Part| {
         let data = ModuleData::read(img, part.root())?;
         listed(img, &data)?;
-        let looked_at = |c: &Ptr| !but.contains(c);
         let names = data.const_names.iter().zip(&data.constants);
-        let names = names.filter(|(_, c)| looked_at(c));
+        let names = names.filter(|(_, c)| look(**c) != Look::Away);
         let names = names.map(|(&n, _)| Ok((fields.name(n)?, n)));
         once(img, names.collect::<Result<_>>()?)?;
         let names = data.extra_const_names.iter();
@@ -37,22 +38,33 @@ pub fn each_part(img: &Image, but: &FxHashSet<Ptr>) -> Result<Vec<ModuleData>> {
             fields.name(n)?;
         }
         let constants = data.constants.iter().copied();
-        fields.constants(constants.filter(looked_at))?;
+        fields.constants(constants.filter(|&c| look(c) == Look::AtAll))?;
         if let Some((constants, extra)) = data.const_tries {
             let names = data.const_names.iter().copied();
             let names = names.zip(data.constants.iter().map(|&c| Some(c)));
-            in_tree(&mut fields, constants, names.collect(), but)?;
+            in_tree(&mut fields, constants, names.collect(), &look)?;
             let extras = data.extra_const_names.iter().map(|&n| (n, None));
-            in_tree(&mut fields, extra, extras.collect(), but)?;
+            in_tree(&mut fields, extra, extras.collect(), &look)?;
         }
         Ok(data)
     };
     img.parts().iter().map(one).collect()
 }
 
+/// How [`each_part`] looks at a constant.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum Look {
+    /// At its name in the list, and at all that it's made of.
+    AtAll,
+    /// At its name in the list alone: each node of the rest was asked of [`Nodes`] already.
+    AtItsName,
+    /// Not at all.
+    Away,
+}
+
 /// [`check`] of a module of Lean's version 4.`minor`.
 fn check_as(img: &Image, minor: usize) -> Result<()> {
-    let parts = each_part(img, &FxHashSet::default())?;
+    let parts = each_part(img, |_| Look::AtAll)?;
     let Some(whole) = parts.last() else {
         return Ok(());
     };
@@ -221,14 +233,14 @@ impl Header {
 /// the lists, holds the names of `listed` and no other, each with its value (none in the tree of extra names),
 /// where a search for it finds it: its node's key is its parent's with one component more, and the children of
 /// a node are in the order of their keys' hashes, which are what these names' are, and no two of them have one key: a search goes on in
-/// one alone. (A constant of `but` can have a name that isn't looked at, [`each_part`].)
+/// one alone. (A constant that isn't looked at can have a name that isn't either, [`each_part`].)
 fn in_tree(
     fields: &mut Fields<'_>,
     p: Ptr,
     listed: Vec<(Ptr, Option<Ptr>)>,
-    but: &FxHashSet<Ptr>,
+    look: impl Fn(Ptr) -> Look,
 ) -> Result<()> {
-    let img = fields.img;
+    let img = fields.nodes.0;
     if p.is_scalar() {
         // (an import takes that for a tree without any)
         let Some(&(n, _)) = listed.first() else {
@@ -242,7 +254,7 @@ fn in_tree(
     let mut unread: FxHashSet<Ptr> = FxHashSet::default();
     for &(mut n, c) in &listed {
         left.insert(components(img, n)?, c);
-        let is_unread = c.is_some_and(|c| but.contains(&c));
+        let is_unread = c.is_some_and(|c| look(c) == Look::Away);
         while is_unread && !n.is_scalar() && unread.insert(n) {
             n = img.ctor(n, "a Name")?.field(0)?;
         }
@@ -350,27 +362,31 @@ fn components(img: &Image, mut p: Ptr) -> Result<Vec<Component<'_>>> {
     Ok(all)
 }
 
-/// The computed fields of a chain's names, levels and expressions, each object looked at once as each of these: its
-/// field against what its children's fields make it, which are looked at too, so all are right or one is found that
-/// isn't.
-struct Fields<'a> {
-    img: &'a Image,
-    seen_names: FxHashSet<u64>,
-    seen_levels: FxHashSet<u64>,
-    seen_exprs: FxHashSet<u64>,
-}
+/// What the objects of a chain say that are names, levels and expressions, one node at a time: an error where the number that Lean keeps
+/// beside one isn't what its parts' numbers make it. So where each part of an object is asked for as well, all of these numbers are right.
+#[derive(Clone, Copy)]
+pub struct Nodes<'a>(pub &'a Image);
 
-impl<'a> Fields<'a> {
-    fn new(img: &'a Image) -> Self {
-        Fields {
-            img,
-            seen_names: FxHashSet::default(),
-            seen_levels: FxHashSet::default(),
-            seen_exprs: FxHashSet::default(),
+/// A name's node: its prefix, and its last part.
+pub type NameNode<'a> = NameView<Ptr, &'a str, Natural>;
+/// A level's node.
+pub type LevelNode = LevelView<Ptr, Ptr>;
+/// An expression's node: its indices and numbers are read, and so are its strings; its metadata isn't.
+pub type ExprNode<'a> = View<Ptr, Ptr, Vec<Ptr>, Ptr, Ptr, Natural, Natural, &'a str, Ptr>;
+
+impl<'a> Nodes<'a> {
+    /// The object at `p`, one of the constructors of its type, which has as many fields as `fields` says of that one. (Lean finds the
+    /// number beside them by how many there have to be.)
+    fn ctor(self, p: Ptr, what: &str, fields: impl Fn(u8) -> Option<usize>) -> Result<Obj<'a>> {
+        let o = self.0.ctor(p, what)?;
+        if fields(o.tag()) != Some(o.num_objs()) {
+            let found = format!("the constructor {} with {} fields", o.tag(), o.num_objs());
+            return Err(corrupt(format!("expected {what} at {p:?}, found {found}")));
         }
+        Ok(o)
     }
 
-    fn found(&self, what: &str, at: Ptr, holds: u64, is: u64) -> Result<()> {
+    fn found(self, what: &str, at: Ptr, holds: u64, is: u64) -> Result<()> {
         if holds == is {
             return Ok(());
         }
@@ -380,10 +396,10 @@ impl<'a> Fields<'a> {
 
     /// The natural number at `p`, which has to be written as Lean writes it: boxed below 2^63, else its digits
     /// up to the last that isn't 0.
-    fn nat(&self, p: Ptr) -> Result<Natural> {
-        let n = self.img.nat(p)?;
+    fn nat(self, p: Ptr) -> Result<Natural> {
+        let n = self.0.nat(p)?;
         if !p.is_scalar() {
-            let (_, limbs) = self.img.obj(p)?.mpz_limbs()?;
+            let (_, limbs) = self.0.obj(p)?.mpz_limbs()?;
             let small = matches!(limbs[..], [] | [..0x8000_0000_0000_0000]);
             if small || limbs.last() == Some(&0) {
                 return Err(corrupt(format!(
@@ -395,48 +411,241 @@ impl<'a> Fields<'a> {
     }
 
     /// The string at `p`, its length checked.
-    fn str(&self, p: Ptr) -> Result<&'a str> {
-        let s = self.img.str(p)?;
+    fn str(self, p: Ptr) -> Result<&'a str> {
+        let s = self.0.str(p)?;
         let chars = s.chars().count() as u64;
-        let holds = self.img.obj(p)?.str_char_len()?;
+        let holds = self.0.obj(p)?.str_char_len()?;
         self.found("string", p, holds, chars)?;
         Ok(s)
     }
 
-    /// The name at `p` checked; its hash.
-    fn name(&mut self, p: Ptr) -> Result<u64> {
-        let hash = |p: Ptr| -> Result<u64> {
-            if p.is_scalar() {
-                return Ok(ANONYMOUS_HASH);
-            }
-            self.img.ctor(p, "a Name")?.scalar_u64(0)
-        };
-        let first = hash(p)?;
-        let mut q = p;
-        while !q.is_scalar() && self.seen_names.insert(q.0) {
-            let o = self.img.ctor(q, "a Name")?;
-            let pre = o.field(0)?;
-            check_child(q, pre)?;
-            let of = match o.tag() {
-                1 => lean_string_hash(self.str(o.field(1)?)?),
-                _ => self.nat(o.field(1)?)?.to_u64().unwrap_or(BIG_NUMBER_HASH),
-            };
-            self.found("name", q, hash(q)?, mix_hash(hash(pre)?, of))?;
-            q = pre;
+    /// Whether the word `p` is a constructor without a part, the first of its type: any other word is an error.
+    fn is_first(self, p: Ptr) -> Result<bool> {
+        match p.unbox() {
+            None => Ok(false),
+            Some(0) => Ok(true),
+            Some(n) => Err(corrupt(format!(
+                "expected a Name or a Level, found box({n})"
+            ))),
         }
-        Ok(first)
+    }
+
+    /// The hash that the name at `p` keeps.
+    fn hash(self, p: Ptr) -> Result<u64> {
+        if self.is_first(p)? {
+            return Ok(ANONYMOUS_HASH);
+        }
+        self.0.ctor(p, "a Name")?.scalar_u64(0)
+    }
+
+    /// The name at `p`, and its hash.
+    pub fn name(self, p: Ptr) -> Result<(NameNode<'a>, u64)> {
+        let holds = self.hash(p)?;
+        if p.is_scalar() {
+            return Ok((NameView::Anonymous, holds));
+        }
+        let o = self.ctor(p, "a Name", |tag| matches!(tag, 1 | 2).then_some(2))?;
+        let pre = o.field(0)?;
+        check_child(p, pre)?;
+        let (node, of) = match o.tag() {
+            1 => {
+                let s = self.str(o.field(1)?)?;
+                (NameView::Str(pre, s), lean_string_hash(s))
+            }
+            _ => {
+                let n = self.nat(o.field(1)?)?;
+                let of = n.to_u64().unwrap_or(BIG_NUMBER_HASH);
+                (NameView::Num(pre, n), of)
+            }
+        };
+        self.found("name", p, holds, mix_hash(self.hash(pre)?, of))?;
+        Ok((node, holds))
+    }
+
+    fn level_data(self, p: Ptr) -> Result<u64> {
+        if self.is_first(p)? {
+            return Ok(term_data::LEVEL_ZERO);
+        }
+        self.0.ctor(p, "a Level")?.scalar_u64(0)
+    }
+
+    /// The level at `p`.
+    pub fn level(self, p: Ptr) -> Result<LevelNode> {
+        if self.is_first(p)? {
+            return Ok(LevelView::Zero);
+        }
+        let o = self.ctor(p, "a Level", |tag| match tag {
+            tag::LEVEL_ZERO => Some(0),
+            tag::LEVEL_SUCC | tag::LEVEL_PARAM | tag::LEVEL_MVAR => Some(1),
+            tag::LEVEL_MAX | tag::LEVEL_IMAX => Some(2),
+            _ => None,
+        })?;
+        let part = |i: usize| -> Result<(Ptr, u64)> {
+            let c = o.field(i)?;
+            check_child(p, c)?;
+            Ok((c, self.level_data(c)?))
+        };
+        let (node, is) = match o.tag() {
+            tag::LEVEL_ZERO => (LevelView::Zero, term_data::LEVEL_ZERO),
+            tag::LEVEL_SUCC => {
+                let (a, d) = part(0)?;
+                (LevelView::Succ(a), term_data::level_succ(d)?)
+            }
+            tag::LEVEL_MAX => {
+                let ((a, d), (b, e)) = (part(0)?, part(1)?);
+                (LevelView::Max(a, b), term_data::level_max(d, e)?)
+            }
+            tag::LEVEL_IMAX => {
+                let ((a, d), (b, e)) = (part(0)?, part(1)?);
+                (LevelView::IMax(a, b), term_data::level_imax(d, e)?)
+            }
+            tag => {
+                let n = o.field(0)?;
+                let hash = self.hash(n)?;
+                match tag {
+                    tag::LEVEL_PARAM => (LevelView::Param(n), term_data::level_param(hash)),
+                    _ => (LevelView::MVar(n), term_data::level_mvar(hash)),
+                }
+            }
+        };
+        self.found("level", p, o.scalar_u64(0)?, is)?;
+        Ok(node)
+    }
+
+    /// The expression at `p`.
+    pub fn expr(self, p: Ptr) -> Result<ExprNode<'a>> {
+        let img = self.0;
+        let o = self.ctor(p, "an Expr", |tag| match tag {
+            tag::EXPR_BVAR | tag::EXPR_FVAR | tag::EXPR_MVAR | tag::EXPR_SORT | tag::EXPR_LIT => {
+                Some(1)
+            }
+            tag::EXPR_CONST | tag::EXPR_APP | tag::EXPR_MDATA => Some(2),
+            tag::EXPR_LAM | tag::EXPR_FORALL | tag::EXPR_PROJ => Some(3),
+            tag::EXPR_LET => Some(4),
+            _ => None,
+        })?;
+        let part = |i: usize| -> Result<(Ptr, u64)> {
+            let c = o.field(i)?;
+            check_child(p, c)?;
+            Ok((c, img.ctor(c, "an Expr")?.scalar_u64(0)?))
+        };
+        let name = |i: usize| -> Result<(Ptr, u64)> {
+            let n = o.field(i)?;
+            Ok((n, self.hash(n)?))
+        };
+        let info = || -> Result<BinderInfo> {
+            let info = o.scalar_u8(8)?;
+            let what = || corrupt(format!("BinderInfo {info} at {p:?}"));
+            BinderInfo::from_u8(info).ok_or_else(what)
+        };
+        let (node, is) = match o.tag() {
+            tag::EXPR_BVAR => {
+                let i = self.nat(o.field(0)?)?;
+                let past = || corrupt("an index past 64 bits");
+                let is = term_data::expr_bvar(i.to_u64().ok_or_else(past)?)?;
+                (View::BVar(i), is)
+            }
+            tag::EXPR_FVAR => {
+                let (n, h) = name(0)?;
+                (View::FVar(n), term_data::expr_fvar(h))
+            }
+            tag::EXPR_MVAR => {
+                let (n, h) = name(0)?;
+                (View::MVar(n), term_data::expr_mvar(h))
+            }
+            tag::EXPR_SORT => {
+                let l = o.field(0)?;
+                (View::Sort(l), term_data::expr_sort(self.level_data(l)?))
+            }
+            tag::EXPR_CONST => {
+                let ((n, h), ls) = (name(0)?, img.list(o.field(1)?)?);
+                let mut us = Levels::NONE;
+                for &l in &ls {
+                    us = us.and(self.level_data(l)?);
+                }
+                (View::Const(n, ls), term_data::expr_const(h, us))
+            }
+            tag::EXPR_APP => {
+                let ((f, d), (a, e)) = (part(0)?, part(1)?);
+                (View::App(f, a), term_data::expr_app(d, e))
+            }
+            tag::EXPR_LAM => {
+                let ((t, d), (b, e)) = (part(1)?, part(2)?);
+                let node = View::Lam(o.field(0)?, t, b, info()?);
+                (node, term_data::expr_lam(d, e))
+            }
+            tag::EXPR_FORALL => {
+                let ((t, d), (b, e)) = (part(1)?, part(2)?);
+                let node = View::Pi(o.field(0)?, t, b, info()?);
+                (node, term_data::expr_forall(d, e))
+            }
+            tag::EXPR_LET => {
+                let ((t, d), (v, e), (b, f)) = (part(1)?, part(2)?, part(3)?);
+                let node = View::Let(o.field(0)?, t, v, b, o.scalar_bool(8)?);
+                (node, term_data::expr_let(d, e, f))
+            }
+            tag::EXPR_LIT => {
+                let l = o.field(0)?;
+                let l = self.ctor(l, "a Literal", |tag| (tag < 2).then_some(1))?;
+                let (node, of) = match l.tag() {
+                    0 => {
+                        let n = self.nat(l.field(0)?)?;
+                        let of = term_data::nat_hash(n.limbs());
+                        (View::Nat(n), of)
+                    }
+                    _ => {
+                        let s = self.str(l.field(0)?)?;
+                        (View::Str(s), lean_string_hash(s))
+                    }
+                };
+                (node, term_data::expr_lit(of))
+            }
+            tag::EXPR_MDATA => {
+                let (e, d) = part(1)?;
+                (View::MData(o.field(0)?, e), term_data::expr_mdata(d))
+            }
+            tag::EXPR_PROJ => {
+                let ((s, h), i, (e, d)) = (name(0)?, self.nat(o.field(1)?)?, part(2)?);
+                let of = term_data::nat_hash(i.limbs());
+                (View::Proj(s, i, e), term_data::expr_proj(h, of, d))
+            }
+            t => return Err(corrupt(format!("expected an Expr at {p:?}, found tag {t}"))),
+        };
+        self.found("expression", p, o.scalar_u64(0)?, is)?;
+        Ok(node)
+    }
+}
+
+/// The computed fields of a chain's names, levels and expressions ([`Nodes`]), each object looked at once as each of these, and its parts
+/// too: so all are right or one is found that isn't.
+struct Fields<'a> {
+    nodes: Nodes<'a>,
+    seen_names: FxHashSet<u64>,
+    seen_levels: FxHashSet<u64>,
+    seen_exprs: FxHashSet<u64>,
+}
+
+impl<'a> Fields<'a> {
+    fn new(img: &'a Image) -> Self {
+        Fields {
+            nodes: Nodes(img),
+            seen_names: FxHashSet::default(),
+            seen_levels: FxHashSet::default(),
+            seen_exprs: FxHashSet::default(),
+        }
     }
 
     /// The name at `p` checked, a tree's key. Where it's one of `unread`, what no store can hold in it isn't looked at, a number below
     /// zero or a string that is no text, nor what comes after that.
     fn key(&mut self, p: Ptr, unread: &FxHashSet<Ptr>) -> Result<()> {
+        let img = self.nodes.0;
         let (mut q, mut from) = (p, p);
         while !q.is_scalar() && unread.contains(&q) {
-            let name = self.img.ctor(q, "a Name")?;
+            let name = img.ctor(q, "a Name")?;
             let (above, last) = (name.field(0)?, name.field(1)?);
             let can_be_read = match name.tag() {
-                1 => self.img.str(last).is_ok(),
-                _ => self.img.nat(last).is_ok(),
+                1 => img.str(last).is_ok(),
+                _ => img.nat(last).is_ok(),
             };
             if !can_be_read {
                 from = above;
@@ -446,152 +655,85 @@ impl<'a> Fields<'a> {
         self.name(from).map(drop)
     }
 
-    fn level_data(&self, p: Ptr) -> Result<u64> {
-        if p.is_scalar() {
-            return Ok(term_data::LEVEL_ZERO);
+    /// The name at `p` checked; its hash.
+    fn name(&mut self, p: Ptr) -> Result<u64> {
+        let mut q = p;
+        while !q.is_scalar() && self.seen_names.insert(q.0) {
+            q = match self.nodes.name(q)?.0 {
+                NameView::Str(pre, _) | NameView::Num(pre, _) => pre,
+                NameView::Anonymous => break,
+            };
         }
-        self.img.ctor(p, "a Level")?.scalar_u64(0)
+        self.nodes.hash(p)
     }
 
-    /// The level at `p` checked; its `data`.
-    fn level(&mut self, p: Ptr) -> Result<u64> {
+    /// The level at `p` checked.
+    fn level(&mut self, p: Ptr) -> Result<()> {
         let mut todo = vec![p];
         while let Some(q) = todo.pop() {
-            if q.is_scalar() || !self.seen_levels.insert(q.0) {
+            if !self.seen_levels.insert(q.0) {
                 continue;
             }
-            let o = self.img.ctor(q, "a Level")?;
-            let mut kid = |s: &Self, i: usize| {
-                let c = o.field(i)?;
-                check_child(q, c)?;
-                todo.push(c);
-                s.level_data(c)
-            };
-            let is = match o.tag() {
-                tag::LEVEL_ZERO => term_data::LEVEL_ZERO,
-                tag::LEVEL_SUCC => term_data::level_succ(kid(self, 0)?)?,
-                tag::LEVEL_MAX => term_data::level_max(kid(self, 0)?, kid(self, 1)?)?,
-                tag::LEVEL_IMAX => term_data::level_imax(kid(self, 0)?, kid(self, 1)?)?,
-                tag::LEVEL_PARAM => term_data::level_param(self.name(o.field(0)?)?),
-                _ => term_data::level_mvar(self.name(o.field(0)?)?),
-            };
-            self.found("level", q, o.scalar_u64(0)?, is)?;
-        }
-        self.level_data(p)
-    }
-
-    /// The constants' names, universe parameters and terms checked.
-    fn constants(&mut self, constants: impl Iterator<Item = Ptr>) -> Result<()> {
-        let img = self.img;
-        for c in constants {
-            let info = img.ctor(c, "a ConstantInfo")?;
-            let v = img.ctor(info.field(0)?, "a ConstantInfo value")?;
-            let val = constant_val(img, c)?;
-            self.names(val.field(1)?)?;
-            self.name(val.field(0)?)?;
-            self.expr(val.field(2)?)?;
-            match info.tag() {
-                tag::DEFN => {
-                    self.expr(v.field(1)?)?;
-                    self.names(v.field(3)?)?;
-                }
-                tag::THM | tag::OPAQUE => {
-                    self.expr(v.field(1)?)?;
-                    self.names(v.field(2)?)?;
-                }
-                tag::INDUCT => {
-                    self.names(v.field(3)?)?;
-                    self.names(v.field(4)?)?;
-                }
-                tag::CTOR => {
-                    self.name(v.field(1)?)?;
-                }
-                tag::REC => {
-                    self.names(v.field(1)?)?;
-                    for r in img.list(v.field(6)?)? {
-                        let rule = img.ctor(r, "a RecursorRule")?;
-                        self.name(rule.field(0)?)?;
-                        self.expr(rule.field(2)?)?;
-                    }
-                }
-                _ => {}
+            match self.nodes.level(q)? {
+                LevelView::Zero => {}
+                LevelView::Succ(a) => todo.push(a),
+                LevelView::Max(a, b) | LevelView::IMax(a, b) => todo.extend([a, b]),
+                LevelView::Param(n) | LevelView::MVar(n) => drop(self.name(n)?),
             }
         }
         Ok(())
     }
 
-    fn names(&mut self, list: Ptr) -> Result<()> {
-        for n in self.img.list(list)? {
-            self.name(n)?;
+    /// The constants' names, universe parameters and terms checked.
+    fn constants(&mut self, constants: impl Iterator<Item = Ptr>) -> Result<()> {
+        for c in constants {
+            constant_at(self.nodes.0, c)?.map(&mut &mut *self)?;
         }
         Ok(())
     }
 
     /// The expression at `p` checked.
     fn expr(&mut self, p: Ptr) -> Result<()> {
-        let img = self.img;
         let mut todo = vec![p];
         while let Some(q) = todo.pop() {
             if !self.seen_exprs.insert(q.0) {
                 continue;
             }
-            let o = img.ctor(q, "an Expr")?;
-            let mut kid = |i: usize| {
-                let c = o.field(i)?;
-                check_child(q, c)?;
-                todo.push(c);
-                img.ctor(c, "an Expr")?.scalar_u64(0)
-            };
-            let is = match o.tag() {
-                tag::EXPR_BVAR => term_data::expr_bvar(small(self.nat(o.field(0)?)?)?)?,
-                tag::EXPR_FVAR => term_data::expr_fvar(self.name(o.field(0)?)?),
-                tag::EXPR_MVAR => term_data::expr_mvar(self.name(o.field(0)?)?),
-                tag::EXPR_SORT => term_data::expr_sort(self.level(o.field(0)?)?),
-                tag::EXPR_CONST => {
-                    let n = self.name(o.field(0)?)?;
-                    let mut us = Levels::NONE;
-                    for l in img.list(o.field(1)?)? {
-                        us = us.and(self.level(l)?);
-                    }
-                    term_data::expr_const(n, us)
+            let node = self.nodes.expr(q)?;
+            todo.extend(node.clone().subterms().into_iter().flatten());
+            match node {
+                View::FVar(n)
+                | View::MVar(n)
+                | View::Lam(n, ..)
+                | View::Pi(n, ..)
+                | View::Let(n, ..)
+                | View::Proj(n, ..) => drop(self.name(n)?),
+                View::Const(n, ls) => {
+                    self.name(n)?;
+                    ls.into_iter().try_for_each(|l| self.level(l))?;
                 }
-                tag::EXPR_APP => term_data::expr_app(kid(0)?, kid(1)?),
-                tag::EXPR_LAM => {
-                    self.name(o.field(0)?)?;
-                    term_data::expr_lam(kid(1)?, kid(2)?)
-                }
-                tag::EXPR_FORALL => {
-                    self.name(o.field(0)?)?;
-                    term_data::expr_forall(kid(1)?, kid(2)?)
-                }
-                tag::EXPR_LET => {
-                    self.name(o.field(0)?)?;
-                    term_data::expr_let(kid(1)?, kid(2)?, kid(3)?)
-                }
-                tag::EXPR_LIT => {
-                    let l = img.ctor(o.field(0)?, "a Literal")?;
-                    term_data::expr_lit(match l.tag() {
-                        0 => term_data::nat_hash(self.nat(l.field(0)?)?.limbs()),
-                        _ => lean_string_hash(self.str(l.field(0)?)?),
-                    })
-                }
-                tag::EXPR_MDATA => term_data::expr_mdata(kid(1)?),
-                tag::EXPR_PROJ => {
-                    let s = self.name(o.field(0)?)?;
-                    let i = term_data::nat_hash(self.nat(o.field(1)?)?.limbs());
-                    term_data::expr_proj(s, i, kid(2)?)
-                }
-                t => return Err(corrupt(format!("expected an Expr at {q:?}, found tag {t}"))),
-            };
-            self.found("expression", q, o.scalar_u64(0)?, is)?;
+                View::Sort(l) => self.level(l)?,
+                View::App(..) | View::BVar(_) | View::Nat(_) | View::Str(_) | View::MData(..) => {}
+            }
         }
         Ok(())
     }
 }
 
-/// `n`, an index in a term: below 2^64.
-fn small(n: Natural) -> Result<u64> {
-    n.to_u64().ok_or_else(|| corrupt("an index past 64 bits"))
+impl Parts<Ptr, Ptr, Ptr> for &mut Fields<'_> {
+    type Name = ();
+    type Expr = ();
+    type Count = ();
+    type Error = crate::error::Error;
+    fn name(&mut self, n: Ptr) -> Result<()> {
+        Fields::name(self, n).map(drop)
+    }
+    fn expr(&mut self, e: Ptr) -> Result<()> {
+        Fields::expr(self, e)
+    }
+    fn count(&mut self, _: Ptr, _: &'static str) -> Result<()> {
+        Ok(())
+    }
 }
 
 #[cfg(test)]
@@ -602,7 +744,7 @@ mod tests {
     use crate::image::Part;
     use crate::writer::{Child, Compactor};
     use slean_term::decl::{AxiomVal, ConstantVal, DefinitionVal, ReducibilityHints, TheoremVal};
-    use slean_term::{ExprId, NameId, Store, Terms as _, TermsMut as _};
+    use slean_term::{ExprId, LevelId, LevelsId, NameId, Store, Terms as _, TermsMut as _};
 
     type Constant = ConstantInfo<NameId, ExprId>;
 
@@ -973,8 +1115,11 @@ mod tests {
                 let i = (at - 0x1000_0000) as usize + offset + bit / 8;
                 files[0][i] ^= 1 << (bit % 8);
                 let e = said(files);
+                // (or what has it for a part, whose own field is made of this one)
+                let all = ["string", "number", "name", "level", "expression"];
+                let above = all.iter().skip_while(|k| **k != what);
                 assert!(
-                    e.contains(&format!("the {what} ")),
+                    above.clone().any(|k| e.contains(&format!("the {k} "))),
                     "{what} at {at:#x}: {e}"
                 );
                 *changed.entry(what).or_default() += 1;
@@ -1042,13 +1187,17 @@ mod tests {
         let img = opened(files.clone());
         let data = ModuleData::read(&img, img.root()).unwrap();
         let (tree, _) = data.const_tries.expect("the tree");
-        let listed = |but: &FxHashSet<Ptr>| {
+        let listed = |look: Look| {
             let names = data.const_names.iter().zip(&data.constants);
             let names = names.map(|(&n, &c)| (n, Some(c))).collect();
-            in_tree(&mut Fields::new(&img), tree, names, but)
+            in_tree(&mut Fields::new(&img), tree, names, |_| look)
         };
-        assert!(listed(&FxHashSet::default()).is_ok());
-        assert!(listed(&data.constants.iter().copied().collect()).is_ok());
+        assert!(
+            [Look::AtAll, Look::AtItsName, Look::Away]
+                .map(listed)
+                .iter()
+                .all(Result::is_ok)
+        );
         let mut files = files;
         let at = (data.const_names[0].0 - 0x1000_0000) as usize + 24;
         files[0][at] ^= 1;
@@ -1116,17 +1265,97 @@ mod tests {
         let all: Vec<Ptr> = img.array(img.root()).unwrap().collect();
         let (trees, rest) = all.split_at(trees.len());
         let listed = vec![(rest[0], Some(rest[2])), (rest[1], Some(rest[3]))];
-        let but = FxHashSet::from_iter([rest[2]]);
-        let said = |tree: Ptr, but: &FxHashSet<Ptr>| {
-            let r = in_tree(&mut Fields::new(&img), tree, listed.clone(), but);
+        let said = |tree: Ptr, unfit: Look| {
+            let look = |c| if c == rest[2] { unfit } else { Look::AtAll };
+            let r = in_tree(&mut Fields::new(&img), tree, listed.clone(), look);
             r.map_or_else(|e| e.to_string(), |()| "right".into())
         };
         // Both keys have one hash, so either may come first.
-        assert_eq!([0, 1].map(|i| said(trees[i], &but)), ["right", "right"]);
+        assert_eq!(
+            [0, 1].map(|i| said(trees[i], Look::Away)),
+            ["right", "right"]
+        );
         for (i, why) in [(2, "without 5"), (3, "without -5"), (4, "-5 twice")] {
-            assert_ne!(said(trees[i], &but), "right", "{why}");
+            assert_ne!(said(trees[i], Look::Away), "right", "{why}");
         }
-        let e = said(trees[0], &FxHashSet::default());
-        assert!(e.contains("negative Nat"), "{e}");
+        for look in [Look::AtAll, Look::AtItsName] {
+            let e = said(trees[0], look);
+            assert!(e.contains("negative Nat"), "{e}");
+        }
+    }
+
+    /// spec 014 FR90, FR98: Lean's code finds the number that it keeps beside a name, a level or a term by how many fields its constructor
+    /// has to have. One that has another count of them is refused, though it's right by its own count: Lean would read a field for that
+    /// number. `unsafe` code can make one, and a module of official Lean's keeps it.
+    #[test]
+    fn an_object_with_other_fields_than_its_constructor_is_refused() {
+        let store = Store::new();
+        let mut b = store.builder();
+        let (u, x) = (b.mk_name_from_dotted("u"), b.mk_name_from_dotted("X.x"));
+        let zero = LevelId::ZERO;
+        let nat = b.mk_const(x, LevelsId::EMPTY);
+        let bvar = b.mk_bvar(0);
+        let mut enc = Encoder::new(&b);
+        // Each with the number that it keeps beside it, as it should be: only a field more or less makes it wrong.
+        let hash = |n: u64| n.to_le_bytes().to_vec();
+        let (name, text) = (enc.name(u).unwrap(), enc.string("s"));
+        let of_name = mix_hash(b.name_hash(u), lean_string_hash("s"));
+        let (level, beside) = enc.level(zero).unwrap();
+        let of_level = term_data::level_succ(beside).unwrap();
+        let [(f, of_f), (a, of_a)] = [nat, bvar].map(|e| enc.expr(e).unwrap());
+        let of_app = term_data::expr_app(of_f, of_a);
+        let of_lit = term_data::expr_lit(term_data::nat_hash(&[7]));
+        // (these are the words, twice the number and one)
+        let seven = Child::Scalar(15);
+        let odd = Child::Scalar(3);
+        let mut all = Vec::new();
+        for more in [None, Some(odd)] {
+            let objects = [
+                (1, vec![name, text], of_name),
+                (1, vec![level], of_level),
+                (5, vec![f, a], of_app),
+            ];
+            for (tag, mut fields, number) in objects {
+                fields.extend(more);
+                all.push(enc.ctor(tag, fields, hash(number)));
+            }
+            let literal = enc.ctor(
+                0,
+                [Some(seven), more].into_iter().flatten().collect(),
+                vec![],
+            );
+            all.push(enc.ctor(9, vec![literal], hash(of_lit)));
+        }
+        let root = enc.array(all);
+        let empty = Image::from_parts(vec![]).unwrap();
+        let graph = HybridGraph::new(&empty, &enc);
+        let (version, commit) = (
+            slean_base::lean_release::VERSION,
+            slean_base::lean_release::GITHASH,
+        );
+        let mut c = Compactor::new(0x1000_0000);
+        let format = crate::header::FORMATS[0];
+        let file = c.write_part(&graph, root, version, commit, 1, format);
+        let img = opened(vec![file.unwrap()]);
+        let all: Vec<Ptr> = img.array(img.root()).unwrap().collect();
+        let nodes = Nodes(&img);
+        let said = |of: &[Ptr]| {
+            let each = [
+                nodes.name(of[0]).map(drop),
+                nodes.level(of[1]).map(drop),
+                nodes.expr(of[2]).map(drop),
+                nodes.expr(of[3]).map(drop),
+            ];
+            each.map(|r| r.map_or_else(|e| e.to_string(), |()| "right".into()))
+        };
+        let (right, odd) = all.split_at(4);
+        assert_eq!(said(right), ["right"; 4]);
+        let found = ["1 with 3", "1 with 2", "5 with 3", "0 with 2"];
+        for (e, found) in said(odd).iter().zip(found) {
+            assert!(
+                e.contains(&format!("found the constructor {found} fields")),
+                "{e}"
+            );
+        }
     }
 }

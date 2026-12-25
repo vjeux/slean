@@ -22,7 +22,7 @@ A release MUST NEVER be the moment broken stdlib builds, broken Windows compiles
 
 1. **Each version's commit is fixed,** and nothing gets on it afterwards. A commit that changes costs its version everything that has been made of it. Record the **full 40-character SHA** of each: `git rev-parse`.
 2. **What has to hold at these commits:**
-   - The full check (Track E). For a release, `cargo xtask full-check --release` also runs memcheck, ThreadSanitizer, and every call of `Init`, `Std` and `Lean`.
+   - The full check (Track E). For a release, `cargo xtask full-check --release` also runs fifteen checks that no landing and no round on `main` asks: memcheck and ThreadSanitizer among them, the kernel's rules broken one by one, and the papers.
    - **What users built before is built again (spec 017 FR73):** the commit that is cut has `release X.Y.Z` as the last line of `engines/slean-base/rebuilds.txt` (`release cut` refuses another). A release after any `Soundness-Fix:` or `Correctness-Fix:` has another number than the last one, and so reads another CDN channel, as it does after a bump of `cdn::REVISION`.
    - **An upgrade needs no cleaning (spec 031 FR134):** on each version's branch, with its toolchain and the release before unpacked in `$OLDER`, `cargo xtask lake-upgrade --older "$OLDER" --lean-src <Lean's sources>` finds no difference between a project built by the release before and one built from nothing. What it does find is repaired, or the notes ask for it.
    - They are on GitHub: `main` and `lean-<version>` hold them before a draft can name them.

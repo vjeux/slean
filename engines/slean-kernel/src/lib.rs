@@ -33,6 +33,7 @@ pub mod limits;
 pub mod loader;
 pub mod names;
 pub mod nbe;
+pub mod said;
 pub mod walk;
 
 pub use env::Env;
