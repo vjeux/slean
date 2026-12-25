@@ -4,8 +4,8 @@
 use lean_obj::{LArray, LString, LThunk, Nat, Obj, Value};
 use lean_types::init::prelude::{Name, NameApi};
 use slean_lean::env::const_trie::{
-    Taken, collect_duplicates, first_entry, merge_module_trees_lazy, of_arrays, of_names,
-    taken_names,
+    Taken, another_s, collect_duplicates, first_entry, merge_module_trees_lazy, of_arrays,
+    of_names, taken_names,
 };
 use slean_rt::containers::const_trie as rt;
 
@@ -85,6 +85,67 @@ fn of_arrays_builds_leans_tree() {
         Some(0)
     );
     assert!(rt::trie_find(&units, &name("A")).is_none());
+}
+
+/// spec 014 FR90: a tree says what the lists do, with a name listed twice too, or the name of which it doesn't is told: one that it lacks,
+/// or has beside them, or with another object, or under another node than a search goes to.
+#[test]
+fn a_tree_that_says_another_thing_is_told() {
+    let object = |s: &str| LString::new(s).into_obj();
+    let (vals, all) = ([object("1"), object("2"), object("3")], ["A.x", "A.y", "B"]);
+    let of = |n: &[&str], v: &[Obj]| of_arrays(&names(n), v);
+    let said = |t: &Obj, n: &[&str], v: &[Obj]| {
+        another_s(t, &names(n), Some(v)).map(|n| Name::cast_ref(&n).to_string())
+    };
+    let t = of(&all, &vals);
+    assert_eq!(said(&t, &all, &vals), None);
+    let other = [vals[0].clone(), object("2"), vals[2].clone()];
+    assert_eq!(
+        said(&t, &all, &other).as_deref(),
+        Some("A.y"),
+        "equal, not the same"
+    );
+    assert_eq!(
+        said(&t, &all[..2], &vals[..2]).as_deref(),
+        Some("B"),
+        "one more"
+    );
+    let twice = [vals[2].clone(), vals[1].clone(), vals[2].clone()];
+    assert_eq!(said(&t, &["B", "A.y", "B"], &twice).as_deref(), Some("A.x"));
+    let less = of(&all[1..], &vals[1..]);
+    assert_eq!(said(&less, &all, &vals).as_deref(), Some("A.x"), "one less");
+    // (`B`'s leaf below `A`)
+    let leaf = |n: &str, v: &Obj| Obj::new_ctor(0, [name(n).into_obj(), v.clone()], 0).finish();
+    let inner =
+        |n: Obj, cs: Vec<Obj>| Obj::new_ctor(1, [n, LArray::from_vec(cs).into_obj()], 0).finish();
+    let below = inner(name("A").into_obj(), vec![leaf("B", &vals[2])]);
+    let moved = inner(Obj::boxed(0), vec![below]);
+    assert_eq!(said(&moved, &["B"], &vals[2..]).as_deref(), Some("B"));
+    // (nodes that are below one another twice, 60 deep: 2^60 ways)
+    let mut shared = leaf("B", &vals[2]);
+    for _ in 0..60 {
+        shared = inner(name("A").into_obj(), vec![shared.clone(), shared]);
+    }
+    let root = inner(Obj::boxed(0), vec![leaf("B", &vals[2]), shared]);
+    assert!(said(&root, &["B"], &vals[2..]).is_some());
+    let extra = of_names(&names(&["A", "A", "B"]));
+    assert!(another_s(&extra, &names(&["A", "B", "A"]), None).is_none());
+    assert!(another_s(&extra, &names(&["A"]), None).is_some());
+}
+
+/// spec 017 FR2: a name of 100,000 parts is built, looked through and searched on a small stack.
+#[test]
+fn a_long_name_takes_no_stack() {
+    let long = (0..100_000).fold(name("Deep"), |n, _| Name::str(n, LString::new("a")));
+    let names = lean_obj::Shared::new(LArray::from_vec(vec![long.into_obj()]).into_obj());
+    let run = move || {
+        let names = LArray::<Obj>::cast_ref(names.get()).as_slice();
+        let t = of_arrays(names, &[val(7)]);
+        assert!(another_s(&t, names, Some(&[val(7)])).is_none());
+        rt::trie_find(&t, Name::cast_ref(&names[0])).and_then(Obj::unbox)
+    };
+    let small = std::thread::Builder::new().stack_size(128 << 10);
+    assert_eq!(small.spawn(run).unwrap().join().unwrap(), Some(7));
 }
 
 /// spec 017 FR2: the modules' trees merged lazily find every constant with the first module

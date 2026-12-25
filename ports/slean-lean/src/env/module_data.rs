@@ -1259,6 +1259,30 @@ fn listed(file: &str, d: &ModuleData) -> Result<(), IoError> {
                 "failed to read file '{file}': the constant {own} is listed as {n}"
             )))
         }
+        None => in_tree(file, d),
+    }
+}
+
+/// spec 014 FR90, from Lean v4.37 on, whose import goes by the part's trees and not by its lists: refuses the part `d`, read from
+/// `file`, when a tree of it doesn't say what its list does. (A part without trees is Lean's own error.)
+fn in_tree(file: &str, d: &ModuleData) -> Result<(), IoError> {
+    use crate::env::const_trie::another_s;
+    let named = |names: &LArray<Name>| LArray::<Obj>::cast_ref(names.as_obj()).clone();
+    let constants = LArray::<Obj>::cast_ref(d.constants().as_obj()).as_slice();
+    let tree = d.const_trie_q().get();
+    let extra = d.extra_const_trie_q().get();
+    let (names, extras) = (named(d.const_names()), named(d.extra_const_names()));
+    let of_constants =
+        || tree.and_then(|t| another_s(t.as_obj(), names.as_slice(), Some(constants)));
+    let of_extra = || extra.and_then(|t| another_s(t.as_obj(), extras.as_slice(), None));
+    match of_constants().or_else(of_extra) {
+        Some(n) => {
+            let n = Name::cast_ref(&n);
+            let what = "is another in the tree of the module's names";
+            Err(user_error(&format!(
+                "failed to read file '{file}': {n} {what}"
+            )))
+        }
         None => Ok(()),
     }
 }

@@ -1350,15 +1350,16 @@ unsafe fn finish(
     // before its tables are read: the libraries they name are loaded below.
     let mut policy = policy;
     let mut sealed = None;
-    // (v4.37 writes one format, so what a region holds tells: closures, or references to a pack's objects, spec 017 FR54)
-    if (sections.code || header.pack_refs()) && !policy.allow_code {
+    // (v4.37 writes one format, so what a region holds tells: closures, or references to a pack's objects, spec 017 FR54.
+    // One with neither has a seal where it was saved with `allowClosures := true`: a reference may be in it, or a thunk.)
+    if !policy.allow_code {
         let its = slean_olean::seal::split_end(bytes).and_then(|(region, seal)| {
             let key = slean_olean::seal::key().ok()?;
             let said = slean_olean::seal::said_at_end(&key, seal).ok()?;
             let of = slean_olean::seal::holds(&slean_base::hash::digest(region));
             (said.first() == Some(&of)).then(|| seal.into())
         });
-        if its.is_none() {
+        if its.is_none() && (sections.code || header.pack_refs()) {
             let what = if sections.code {
                 "closures"
             } else {
@@ -1368,8 +1369,10 @@ unsafe fn finish(
                 "{REFUSED}: a region with {what} that this user's slean did not save, or changed since"
             ));
         }
-        sealed = its;
-        policy = Policy::SEALED;
+        if its.is_some() {
+            sealed = its;
+            policy = Policy::SEALED;
+        }
     }
     // The closure table (8-byte offsets), read in place: one entry per closure.
     let closure_table = &bytes[sections.closures.clone()];

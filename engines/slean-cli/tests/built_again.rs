@@ -1,5 +1,5 @@
 //! spec 017 FR20: modules that were built again, by hand, since the one that imports them was. `lake build` would build that
-//! one again. What each import has to say is worked out by hand.
+//! one again. What each import has to say is worked out by hand. And modules whose names have many parts.
 
 use std::path::Path;
 use std::process::Command;
@@ -10,10 +10,15 @@ type Module = (&'static str, &'static str);
 
 /// Compiles `text` as the module `name` of `dir`, which it's written into, or without one only runs it; whether it's right, and
 /// what `lean` printed.
-fn lean(toolchain: &Path, dir: &Path, name: Option<&str>, text: &str) -> (bool, String) {
+fn lean(
+    (toolchain, kind): (&Path, &str),
+    dir: &Path,
+    name: Option<&str>,
+    text: &str,
+) -> (bool, String) {
     let source = format!("{}.lean", name.unwrap_or("Last"));
     std::fs::write(dir.join(&source), text).unwrap();
-    let to = name.map(|name| format!("{name}.olean"));
+    let to = name.map(|name| format!("{name}.{kind}"));
     let out = Command::new(toolchain.join("bin/lean"))
         .args(to.iter().flat_map(|to| ["-o", to]))
         .arg(&source)
@@ -27,6 +32,17 @@ fn lean(toolchain: &Path, dir: &Path, name: Option<&str>, text: &str) -> (bool, 
 
 /// Builds the modules `first`, then `again`, in their order, and runs `last`, in a directory of its own.
 fn after(toolchain: &Path, first: &[Module], again: &[Module], last: &str) -> (bool, String) {
+    after_as("olean", toolchain, first, again, last)
+}
+
+/// [`after`], the modules built as files of this `kind`.
+fn after_as(
+    kind: &str,
+    toolchain: &Path,
+    first: &[Module],
+    again: &[Module],
+    last: &str,
+) -> (bool, String) {
     static NTH: AtomicUsize = AtomicUsize::new(0);
     let nth = NTH.fetch_add(1, Relaxed);
     let name = format!("slean-built-again-{}-{nth}", std::process::id());
@@ -34,10 +50,10 @@ fn after(toolchain: &Path, first: &[Module], again: &[Module], last: &str) -> (b
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     for (name, text) in first.iter().chain(again) {
-        let built = lean(toolchain, &dir, Some(name), text);
+        let built = lean((toolchain, kind), &dir, Some(name), text);
         assert!(built.0, "{name}: {}", built.1);
     }
-    let said = lean(toolchain, &dir, None, last);
+    let said = lean((toolchain, kind), &dir, None, last);
     let _ = std::fs::remove_dir_all(&dir);
     said
 }
@@ -132,5 +148,28 @@ fn modules_that_agree_are_imported() {
         let first = [theorem("A", says, of_a), OTHER, BOTH];
         let again = [theorem("B", says, of_b)];
         taken(&first, &again, "module\nimport C\n#check t\n", shown);
+    }
+}
+
+/// spec 036 FR5, Lean v4.37.0: a module's constants are found in a tree that is as deep as its longest name has parts. A name of
+/// 20,000 parts is imported on a stack of any size, from an `.olean` file and from a pack, whose modules are built on helpers'
+/// small stacks (stock Lean v4.37.0 imports it from its file); and two modules that both have it are refused.
+#[test]
+fn a_name_of_many_parts_is_imported() {
+    let Some(toolchain) = slean_test_env::slean_toolchain() else {
+        return;
+    };
+    let text = "import Lean\nopen Lean\nrun_cmd do\n  let name := (List.range 20000).foldl (fun n _ => .str n \"a\") `Deep\n  \
+                Elab.Command.liftCoreM <| addDecl <| .axiomDecl { name, levelParams := [], type := .const ``Nat [], isUnsafe := false }\n";
+    let deep: [Module; 2] = [("A", text), ("B", text)];
+    for kind in ["olean", "slean"] {
+        let last = |text| after_as(kind, &toolchain, &deep, &[], text);
+        let one = "import Lean\nimport A\nrun_cmd do\n  let n := (← Lean.getEnv).constants.map₁.foldl (fun (n : Nat) c _ => max n c.getNumParts) 0\n  \
+                   Lean.logInfo (toString n)\n";
+        let (right, said) = last(one);
+        assert!(right && said.contains("20001"), "{kind}: {said}");
+        let (right, said) = last("import A\nimport B\n");
+        let clash = "import B failed, environment already contains 'Deep.a.a";
+        assert!(!right && said.contains(clash), "{kind}: {}", said.len());
     }
 }

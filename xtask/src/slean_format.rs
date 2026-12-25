@@ -945,8 +945,8 @@ fn a_file_that_says_two_things_is_refused(lean: &Path, dir: &Path) -> Result<(),
                 }
             }),
             "the constant n is listed twice",
-            // (`lean` of v4.37.0, stock Lean's too, finds the constants by the tree beside the lists)
-            None,
+            // (stock Lean's import of v4.37.0 finds the constants by the tree beside the lists, and takes it)
+            Some("t is another in the tree of the module's names"),
         ),
         (
             "two names changed places in the list",

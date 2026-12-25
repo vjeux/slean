@@ -51,7 +51,7 @@ pub struct Policy {
     /// region this user's slean sealed when it wrote it ([`crate::seal`]: Lean's
     /// `--incr-save` snapshots), unchanged since.
     pub allow_code: bool,
-    /// Whether a module's constants were found listed under their own names too (spec 014 FR90), which slean-lean asks
+    /// Whether a module's constants were found listed under their own names too, and in its trees as in its lists (spec 014 FR90), which slean-lean asks
     /// of its data once that is valid.
     pub listed: bool,
     /// Not of a region: whether a pack's contents were found to be those that its content id names (spec 017 FR74).
@@ -126,8 +126,9 @@ type Words = [u64; 8];
 fn words(id: &FileId, policy: Policy) -> Words {
     let mut w = id.words();
     // (every region is a regular file: its kind says nothing)
+    // (bit 1 said of v4.37's files until Dec 25, 2026 that they're listed right, and nothing of their trees)
     w[7] =
-        u64::from(policy.allow_code) | u64::from(policy.listed) << 1 | u64::from(policy.whole) << 2;
+        u64::from(policy.allow_code) | u64::from(policy.whole) << 2 | u64::from(policy.listed) << 3;
     w
 }
 
