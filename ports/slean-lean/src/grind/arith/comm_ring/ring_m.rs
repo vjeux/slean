@@ -37,9 +37,7 @@ pub fn get_prime(g: &mut GoalM<'_>) -> Res<State> {
     let s = g.with_state(|goal| goal.to_goal_state().sstates().get(id).cloned());
     match s {
         Some(s) => Ok(State::from_obj(s)),
-        None => crate::grind::handles::panic_m(
-            "PANIC at outOfBounds Init.GetElem:18:2: index out of bounds",
-        ),
+        None => crate::grind::handles::no_solver_state(),
     }
 }
 
