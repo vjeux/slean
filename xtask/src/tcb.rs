@@ -311,7 +311,8 @@ struct Program {
 /// The tests of `crates`, each to end within `limit` (after [`toolchain`]): how many passed, or why not: one that
 /// failed (one that does not find what it needs does, spec 004 FR71), tests that did not build, or a crate that has none.
 pub(crate) fn tests(root: &Path, crates: &[&str], limit: Duration) -> Result<u64, String> {
-    let programs = all_built(root, crates)?;
+    let mut programs = all_built(root, crates)?;
+    programs.sort_by_key(|p| !is_long(p));
     let logs = root.join("target/crate-tests");
     std::fs::create_dir_all(&logs).map_err(|e| format!("{}: {e}", logs.display()))?;
     let own = std::env::var_os("LD_LIBRARY_PATH").unwrap_or_default();
@@ -460,6 +461,28 @@ fn test_features(crates: &[&str]) -> String {
     let of = TEST_FEATURES.iter().filter(|(c, _)| crates.contains(c));
     let of: Vec<String> = of.map(|(c, f)| format!("{c}/{f}")).collect();
     of.join(",")
+}
+
+/// The programs that take the longest, half a minute and more of the two that all of them take: they begin first, or the last of them would
+/// be all that's left to wait for. (Dec 25: slean-lean's began among the last, and ran 50 s after nine tenths of the others were through.)
+const LONG: &[(&str, &str)] = &[
+    ("slean-lean", "unit"),
+    ("slean-cli", "checks_alone"),
+    ("slean-kernel-lean", "fast_kernel"),
+    ("slean-oracle", "slean_oracle"),
+    ("slean-sat", "slean_sat"),
+    ("xtask", "xtask"),
+    ("slean-kernel", "slean_kernel"),
+    ("slean-cli", "imports_again"),
+    ("slean-olean", "slean_olean"),
+    ("slean-kernel", "recheck"),
+];
+
+/// Whether `p` is one of [`LONG`]: cargo names a program for its target, and what follows the last `-` for the build.
+fn is_long(p: &Program) -> bool {
+    let name = p.path.file_name().unwrap_or_default().to_string_lossy();
+    let target = name.rsplit_once('-').map_or(&*name, |(target, _)| target);
+    LONG.contains(&(p.of.as_str(), target))
 }
 
 /// All the tests of `crates`, built: those that a second feature has, too.
@@ -1013,6 +1036,27 @@ mod tests {
             found.extend(finds(&text).iter().map(|l| format!("{rel}:{l}")));
         }
         assert!(found.is_empty(), "not asked of slean-test-env: {found:#?}");
+    }
+
+    /// spec 004 FR74: the programs that begin first are there: a crate's own tests by its name, or a file or directory of its `tests/`.
+    #[test]
+    fn the_longest_programs_are_there() {
+        use super::{LONG, Program, is_long};
+        let root = crate::util::repo_root();
+        for (of, target) in LONG {
+            let dir = crate::util::crate_dir(&root, of).join("tests");
+            let there = of.replace('-', "_") == *target
+                || dir.join(format!("{target}.rs")).is_file()
+                || dir.join(target).join("main.rs").is_file();
+            assert!(there, "{of}: {target}");
+            let path = format!("target/debug/build/{of}/{target}-0123456789abcdef").into();
+            let p = |of: &str| Program {
+                of: of.into(),
+                dir: "x".into(),
+                path,
+            };
+            assert!(is_long(&p(of)), "{of}: {target}");
+        }
     }
 
     /// spec 004 FR71: no test skips itself: in every crate's sources, one that lacks what it needs
