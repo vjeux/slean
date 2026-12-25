@@ -692,20 +692,9 @@ pub(crate) mod cmd {
         }
         let scopes = c.with_state(|s| s.scopes().clone());
         if !crate::core::private_name::is_private_name(type_name) {
-            // `getScope`: `scopes.head!`
-            // (The default scope of an empty list has no attributes.)
-            let has_expose = match scopes.iter().next() {
-                Some(sc) => sc
-                    .attrs()
-                    .iter()
-                    .any(|a| is_expose_attr(&Syntax::from_obj(a.clone().into_obj()))),
-                None => {
-                    crate::tactic::calls::lean_panic(
-                        "PANIC at List.head! Init.Data.List.BasicAux:80:12: empty list",
-                    );
-                    false
-                }
-            };
+            let scope = crate::elab::command::head_scope(&scopes);
+            let has_expose = (scope.attrs().iter())
+                .any(|a| is_expose_attr(&Syntax::from_obj(a.clone().into_obj())));
             if has_expose {
                 return crate::core::rt::monad_env::throw_error(
                     c,

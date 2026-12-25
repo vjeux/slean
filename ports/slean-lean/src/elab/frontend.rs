@@ -49,8 +49,10 @@ pub fn io_process_commands_incrementally(
         None => LOption::none(),
     };
     let _text = AtWork::file(|| {
-        let opts = crate::elab::language::lean::main::scope_head(&command_state);
-        asks_for_unchecked(input_ctx.input_string().as_str(), opts.opts())
+        asks_for_unchecked(
+            input_ctx.input_string().as_str(),
+            &crate::elab::command::options_of(&command_state),
+        )
     });
     let task = crate::elab::language::lean::main::process_commands(
         &input_ctx,
@@ -861,10 +863,9 @@ fn check_imports(
 fn asked_for_unchecked(snap: &HeaderParsedSnapshot) -> bool {
     let processed =
         crate::elab::language::lean::types::header_parsed_snapshot_processed_result(snap.clone());
-    let opts = task_get(&processed).get().map(|r| {
-        let scope = crate::elab::language::lean::main::scope_head(r.cmd_state());
-        scope.opts().clone()
-    });
+    let opts = task_get(&processed)
+        .get()
+        .map(|r| crate::elab::command::options_of(r.cmd_state()));
     let opts = opts.unwrap_or_else(crate::data::data::options::empty);
     asks_for_unchecked(snap.ictx().input_string().as_str(), &opts)
 }
@@ -1128,9 +1129,18 @@ pub(crate) fn run_frontend_with_c(
         let asks = slean_kernel_lean::open::asked_for();
         crate::env::module_data::check_declared(&env, asks)?;
     }
-    let final_opts = crate::elab::language::lean::main::scope_head(&cmd_state)
-        .opts()
-        .clone();
+    // `cmdState.scopes[0]!`, which says something else of an empty list than `head!`
+    let final_opts = lean_types::lean::elab::command::scope::Scope::from_obj(
+        slean_init::core_data::init::get_elem::list_get_bang_internal_red_arg(
+            crate::lean_globals::lean::elab::command::scope::INST_INHABITED_SCOPE
+                .get()
+                .as_obj(),
+            cmd_state.scopes().as_obj(),
+            Nat::small(0).into_obj(),
+        ),
+    )
+    .opts()
+    .clone();
     let tasks: LArray<Obj> = {
         // the accumulator taken by value, so that each push extends it in place
         let collect = lean_obj::closure::Closure::from_fn_with(Vec::new(), 2, |_, args| {
@@ -1584,7 +1594,8 @@ pub fn frontend_process_command(m: &mut FrontendM<'_>) -> Result<bool, IoError> 
     let ictx = frontend_get_input_context(m)?;
     let pstate = frontend_get_parser_state(m)?;
     let log = cmd_state.messages().clone();
-    let r = crate::elab::language::lean::main::parse(&ictx, &pstate, &cmd_state, log);
+    let scope = crate::elab::command::head_scope(cmd_state.scopes());
+    let r = crate::elab::language::lean::main::parse(&ictx, &pstate, &cmd_state, &scope, log);
     let (cmd, ps, messages) = (
         r.fst().clone(),
         r.snd().fst().clone(),

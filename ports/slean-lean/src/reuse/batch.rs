@@ -744,7 +744,7 @@ fn splice(
     // changed, or whose reads are not known, or that its new place in the text changes; and the end
     // of the input at the latest, whose module linters are given every command's syntax. A command
     // whose linters alone did is given back, and they run again (FR21).
-    let opts = new_state_opts(new_state);
+    let opts = crate::elab::command::options_of(new_state);
     let conflict = |r: &Recording, again: &HashSet<Read>| match r {
         _ if r.is_volatile() => Some("made a volatile read".into()),
         _ if r.reads.iter().any(|(read, _)| again.contains(read)) => {
@@ -1225,18 +1225,6 @@ fn any_message(t: &SnapshotTree, is: &dyn Fn(&BaseMessage<MessageData>) -> bool)
         || t.children()
             .iter()
             .any(|c| any_message(&c.task().get(), is))
-}
-
-/// The options of the edited commands' last scope.
-fn new_state_opts(s: &CmdState) -> lean_types::lean::data::options::Options {
-    use lean_types::{List, ListApi as _};
-    let _ = List::<Obj>::nil;
-    match s.scopes().view() {
-        lean_types::containers::ListView::Cons { head, .. } => head.opts().clone(),
-        lean_types::containers::ListView::Nil => crate::lean_globals::lean::data::options::EMPTY
-            .get()
-            .clone(),
-    }
 }
 
 /// An extension's index in the environments' extension arrays.

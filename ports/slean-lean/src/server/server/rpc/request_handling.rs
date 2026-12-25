@@ -12,7 +12,7 @@ use crate::server::server::snapshots::{snapshot_end_pos, snapshot_env};
 use crate::server::support;
 use lean_obj::closure::{Closure, est_out};
 use lean_obj::monad::LeanRef;
-use lean_obj::{LString, Nat, Obj, Shared, Value};
+use lean_obj::{LString, Obj, Shared, Value};
 use lean_types::init::prelude::{Except, ExceptView, Name};
 use lean_types::init::system::io_error::Error as IoError;
 use lean_types::lean::data::json::basic::Json;
@@ -149,25 +149,8 @@ pub fn handle_rpc_call(p: RpcCallParams, rc: &RequestContext) -> Result<Obj, Req
         let p = p.get();
         let r = match find_user(snapshot_env(&snap), p.method()) {
             Some(proc_name) => {
-                let options = match snap.cmd_state().scopes().iter().next() {
-                    Some(scope) => scope.opts().clone(),
-                    None => {
-                        let msg = slean_init::system::init::util::mk_panic_message_with_decl(
-                            &LString::new("Init.Data.List.BasicAux"),
-                            &LString::new("List.head!"),
-                            Nat::small(80),
-                            Nat::small(12),
-                            &LString::new("empty list"),
-                        );
-                        let _ = lean_types::externs::init::prelude::panic_core::<Obj>(
-                            &lean_types::init::prelude::Inhabited::from_obj(Obj::boxed(0)),
-                            msg,
-                        );
-                        crate::lean_globals::lean::data::options::EMPTY
-                            .get()
-                            .clone()
-                    }
-                };
+                let scope = crate::elab::command::head_scope(snap.cmd_state().scopes());
+                let options = scope.opts().clone();
                 match eval_rpc_procedure_unsafe(snapshot_env(&snap), &options, proc_name.clone())
                     .view()
                 {
