@@ -137,11 +137,11 @@ impl AtOnce {
 pub struct Room {
     pub at_once: usize,
     bytes: u64,
-    _word: Option<File>,
+    _word: Option<Word>,
 }
 
 impl Room {
-    fn of(at_once: usize, bytes: u64, word: Option<File>) -> Room {
+    fn of(at_once: usize, bytes: u64, word: Option<Word>) -> Room {
         TAKEN.fetch_add(bytes, SeqCst);
         Room {
             at_once,
@@ -189,7 +189,7 @@ fn fits(bytes: u64, each: u64, most: usize) -> usize {
 pub struct Held {
     /// In GiB, for [`give`].
     pub gib: u64,
-    _word: Option<File>,
+    _word: Option<Word>,
 }
 
 /// Room for a check that comes to hold `gib` GiB: that where it's free, else what is, once that's half of it or nobody else holds any.
@@ -213,6 +213,16 @@ pub fn hold(gib: u64, waits: impl FnOnce(u64)) -> Held {
 /// bytes it may come to hold. (One that ended left its file, and not its lock.)
 struct Words(PathBuf);
 
+/// A file that's locked until this is dropped. The lock is let go of by itself then: closed alone, the file stays locked for as long as a process has
+/// it that another thread is just starting, which has all files of this one until it runs its own program.
+struct Word(File);
+
+impl Drop for Word {
+    fn drop(&mut self) {
+        let _ = self.0.unlock();
+    }
+}
+
 impl Words {
     /// How many words there are at once; one more is left out.
     const MOST: usize = 64;
@@ -223,20 +233,20 @@ impl Words {
     }
 
     /// The lock of whoever reads and writes the words, held until it's dropped.
-    fn turn(&self) -> Option<File> {
+    fn turn(&self) -> Option<Word> {
         std::fs::create_dir_all(&self.0).ok()?;
         let turn = open(&self.0.join("turn"))?;
         turn.lock().ok()?;
-        Some(turn)
+        Some(Word(turn))
     }
 
     /// The files, each with its lock if nobody has it.
-    fn all(&self) -> impl Iterator<Item = (PathBuf, Option<File>)> {
+    fn all(&self) -> impl Iterator<Item = (PathBuf, Option<Word>)> {
         let paths = (0..Self::MOST).map(|k| self.0.join(format!("run-{k}")));
         paths.filter_map(|path| {
             let file = open(&path)?;
             let free = file.try_lock().is_ok();
-            Some((path, free.then_some(file)))
+            Some((path, free.then(|| Word(file))))
         })
     }
 
@@ -258,12 +268,12 @@ impl Words {
     }
 
     /// Leaves the word that `bytes` are taken, in a file that nobody has.
-    fn leave(&self, bytes: u64) -> Option<File> {
-        let mut file = self.all().find_map(|(_, free)| free)?;
-        file.set_len(0).ok()?;
-        file.rewind().ok()?;
-        write!(file, "{bytes}").ok()?;
-        Some(file)
+    fn leave(&self, bytes: u64) -> Option<Word> {
+        let mut word = self.all().find_map(|(_, free)| free)?;
+        word.0.set_len(0).ok()?;
+        word.0.rewind().ok()?;
+        write!(word.0, "{bytes}").ok()?;
+        Some(word)
     }
 
     /// [`hold`], where that's possible now.
@@ -340,6 +350,36 @@ mod tests {
         // what others hold who leave no word: 40 GiB are left now
         assert_eq!(words.free(all, 40 * GIB, 0), 36 * GIB);
         assert_eq!(fits(free(), 200 * GIB, 176), 1);
+        std::fs::remove_dir_all(&words.0).unwrap();
+    }
+
+    /// spec 040 FR118: the memory that a command took is free as soon as it has let go of it, whatever processes other threads start then: each has
+    /// this process's files, and their locks, until it runs its own program.
+    #[test]
+    fn what_a_command_took_is_free_at_once() {
+        use std::sync::atomic::AtomicBool;
+        let words = words("at-once");
+        let ended = AtomicBool::new(false);
+        let start = || {
+            while !ended.load(SeqCst) {
+                let lean = std::process::Command::new(std::env::current_exe().unwrap())
+                    .arg("--list")
+                    .output();
+                assert!(lean.unwrap().status.success());
+            }
+        };
+        slean_base::sync::scope(|s| {
+            let starting: Vec<_> = (0..8).map(|_| s.spawn(start)).collect();
+            // (counted, and said once the threads are done: they'd never end after a panic here)
+            let still = (0..2000).filter(|_| {
+                drop(words.leave(60 * GIB));
+                words.taken() > 0
+            });
+            let still = still.count();
+            ended.store(true, SeqCst);
+            starting.into_iter().for_each(|t| t.join().unwrap());
+            assert_eq!(still, 0, "of 2000 times");
+        });
         std::fs::remove_dir_all(&words.0).unwrap();
     }
 
