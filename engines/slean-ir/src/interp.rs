@@ -5025,7 +5025,10 @@ mod session_const_tests {
         assert_eq!(session_const_under(&[n, other], || unreachable!()), 1);
         let here = move || (known_session_const(n), known_session_const(other));
         assert_eq!(here(), (Some(1), Some(2)));
-        assert_eq!(std::thread::spawn(here).join().unwrap(), (Some(1), Some(2)));
+        assert_eq!(
+            slean_base::thread::spawn(here).join().unwrap(),
+            (Some(1), Some(2))
+        );
         forget_session_consts(abi::session_id());
     }
 }

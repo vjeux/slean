@@ -766,7 +766,7 @@ mod tests {
         let server = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
         let at = format!("http://{}", server.local_addr().unwrap());
         let to = page.clone();
-        let answers = std::thread::spawn(move || {
+        let answers = slean_base::thread::spawn(move || {
             for status in ["302 Found", "404 Not Found"] {
                 let (mut asked, _) = server.accept().unwrap();
                 let lines = std::io::BufReader::new(asked.try_clone().unwrap()).lines();

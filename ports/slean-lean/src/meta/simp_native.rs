@@ -43,7 +43,7 @@ pub(crate) struct Before {
     tiers: Box<meta_tiers::MetaTiers>,
     /// Meta's resolution cache, for the engine's `synthPending`s.
     lean: Box<synth_shadow::LeanTiers>,
-    num_steps: u64,
+    num_steps: Natural,
 }
 
 impl Before {
@@ -56,7 +56,7 @@ impl Before {
         let ngen = m.inner().with_state(|s| s.ngen().clone());
         let tiers = meta_tiers::MetaTiers::of(m);
         let lean = synth_shadow::LeanTiers::of(m);
-        let num_steps = sm.with_simp_state(|s| s.num_steps().to_u64().unwrap_or(u64::MAX));
+        let num_steps = sm.with_simp_state(|s| s.num_steps().into());
         Before {
             mctx,
             ngen,
@@ -128,9 +128,11 @@ pub(crate) struct SimpSeed {
     asked: foreign::Asked,
     /// The `dsimpCache`s that the running `dsimp`s took out of Lean's `Simp.State` ([`foreign::with_lean_dsimp_cache`]).
     dsimp_caches: Vec<Obj>,
-    /// What the closures wrote into the `Simp.State` the engine shares with them, for the engine
-    /// to take in ([`slean_meta_arena::simp::SimpHost::simp_imported`]).
-    imported: Option<slean_meta_arena::simp::Imported>,
+    /// How many of `used` Lean's `Simp.State` has ([`SimpHost::simp_tell`]).
+    used_told: usize,
+    /// `map₂` and `stage₁` of the cache of Lean's `Simp.State` when each `withPreservedCache` that it knows of began
+    /// ([`SimpHost::simp_preserved_end`]).
+    preserved: Vec<(Obj, bool)>,
     /// The `withNewMCtxDepth`s the engine is under, outermost first: what each puts back in Lean's
     /// state when it ends, where code of Lean's ran in it.
     mctx_scopes: Vec<Option<foreign::MCtxScope>>,
@@ -502,7 +504,7 @@ impl SimpHost for MetaCtx<'_> {
                 hypotheses_pos: t
                     .hypotheses_pos()
                     .iter()
-                    .map(|p| p.to_u64().unwrap_or(u64::MAX) as u32)
+                    .map(|p| p.saturating_usize())
                     .collect(),
             })
             .collect()
@@ -581,46 +583,58 @@ impl SimpHost for MetaCtx<'_> {
         foreign::lean_dsimp_cached(chk, e)
     }
 
-    fn simp_imported(
+    fn simp_tell(
         chk: &mut slean_meta_arena::Checker<'_, Self>,
-    ) -> Option<slean_meta_arena::simp::Imported> {
-        seed(chk).imported.take()
+        s: &slean_meta_arena::simp::Simp,
+        found: slean_meta_arena::simp::Found,
+    ) -> slean_meta_arena::R<()> {
+        foreign::tell(chk, s, found)
     }
 
-    type CacheMark = Option<Obj>;
-
-    fn simp_cache_mark(chk: &mut slean_meta_arena::Checker<'_, Self>) -> Self::CacheMark {
-        foreign::lean_cache(chk)
+    fn simp_steps(chk: &mut slean_meta_arena::Checker<'_, Self>) -> Option<Natural> {
+        foreign::lean_steps(chk)
     }
 
-    fn simp_cache_fresh(chk: &mut slean_meta_arena::Checker<'_, Self>) -> Self::CacheMark {
-        let cache = foreign::lean_cache(chk)?;
-        foreign::set_lean_cache(chk, crate::simp::main::empty_cache());
-        Some(cache)
+    fn simp_preserved_end(
+        chk: &mut slean_meta_arena::Checker<'_, Self>,
+        added: slean_meta_arena::simp::Found,
+    ) {
+        foreign::restore_preserved(chk, &added);
     }
 
-    fn simp_cache_restore(chk: &mut slean_meta_arena::Checker<'_, Self>, mark: Self::CacheMark) {
-        if let Some(imp) = &mut seed(chk).imported {
-            imp.cache.clear();
+    type SavedCache = Option<Obj>;
+
+    fn simp_cache_fresh(chk: &mut slean_meta_arena::Checker<'_, Self>) -> Self::SavedCache {
+        foreign::change_lean_cache(chk, |c| {
+            let fresh = Value::from_obj(crate::simp::main::empty_cache());
+            (fresh, c.into_obj())
+        })
+    }
+
+    fn simp_cache_restore(chk: &mut slean_meta_arena::Checker<'_, Self>, saved: Self::SavedCache) {
+        if let Some(cache) = saved {
+            foreign::change_lean_cache(chk, |_| (Value::from_obj(cache), ()));
         }
-        if let Some(cache) = mark {
-            foreign::set_lean_cache(chk, cache);
-        }
     }
 
+    /// How many the engine has, how many of them Lean's state has, and that state's.
     type UsedMark = (
+        usize,
         usize,
         Option<lean_types::lean::meta::tactic::simp::types::UsedSimps>,
     );
 
     fn simp_used_mark(chk: &mut slean_meta_arena::Checker<'_, Self>) -> Self::UsedMark {
         let lean = foreign::lean_used(chk);
-        (seed(chk).used.len(), lean)
+        let s = seed(chk);
+        (s.used.len(), s.used_told, lean)
     }
 
     fn simp_used_rollback(chk: &mut slean_meta_arena::Checker<'_, Self>, mark: Self::UsedMark) {
-        seed(chk).used.truncate(mark.0);
-        if let Some(used) = mark.1 {
+        let s = seed(chk);
+        s.used.truncate(mark.0);
+        s.used_told = mark.1;
+        if let Some(used) = mark.2 {
             foreign::set_lean_used(chk, used);
         }
     }
@@ -882,10 +896,9 @@ impl SimpHost for MetaCtx<'_> {
         n: NameId,
     ) -> slean_meta_arena::R<Option<Vec<SimpThm>>> {
         let r = foreign::Realize::Eqns(chk.ctx.name_obj(&chk.st, n));
-        if foreign::eqns_of(&r).is_none() {
-            // `getEqnsFor?` may make them.
-            foreign::realize_here(chk, &r)?;
-        }
+        // (At each visit: `getEqnsFor?` may make them, which empties Meta's caches, and it takes names where these don't have what it
+        // asks.)
+        foreign::realize_here(chk, &r)?;
         let Some(known) = foreign::eqns_of(&r) else {
             return slean_meta_arena::decline("simp: sevalGround's equation theorems");
         };
@@ -971,8 +984,8 @@ impl SimpHost for MetaCtx<'_> {
 fn simp_config(c: &lean_types::init::meta_types::SimpConfig) -> SimpConfig {
     use lean_types::init::meta_types::SimpConfigApi as _;
     SimpConfig {
-        max_steps: c.max_steps().to_u64().unwrap_or(u64::MAX),
-        max_discharge_depth: c.max_discharge_depth().to_u64().unwrap_or(u64::MAX),
+        max_steps: c.max_steps().into(),
+        max_discharge_depth: c.max_discharge_depth().saturating_u32(),
         contextual: c.contextual(),
         memoize: c.memoize(),
         single_pass: c.single_pass(),
@@ -1100,18 +1113,12 @@ pub(crate) struct Promoted {
     /// The answer: a `Simp.Result`, or a step's `Simp.Step`.
     answer: Obj,
     write_back: WriteBack,
-    /// The entries the call added to `Simp.State.cache`, in Lean's order (those under a binder of
-    /// the call left out: their variables are never made again, so no later call finds them).
-    cache: Vec<(Expr, SimpResult)>,
-    /// The entries the call's `dsimp`s added to `Simp.State.dsimpCache`, likewise.
-    dsimp: Vec<(Expr, Expr)>,
-    /// And those of `Simp.State.congrCache`.
-    congr: Vec<(Expr, lean_types::Option<LeanCongrTheorem>)>,
-    /// The theorems and declarations used, in Lean's order (`recordSimpTheorem`).
+    found: Found,
+    /// The theorems and declarations used, in Lean's order (`recordSimpTheorem`), less those that Lean's state has.
     used: Vec<Origin>,
     /// Under `diagnostics`, what the call adds to Meta's and the simp state's counters.
     diag: Option<Box<Diag>>,
-    num_steps: u64,
+    num_steps: Natural,
     /// The reads the engine noted for an enclosing type class search's cache entry.
     reads: u8,
     /// The `let` variables of the call's local context its reductions unfolded under
@@ -1123,13 +1130,94 @@ pub(crate) struct Promoted {
 }
 
 /// What a run that threw had recorded, as Lean's state holds it when its run throws there (a
-/// `StateRefT` keeps what was written before the exception): the theorems it used, its
+/// `StateRefT` keeps what was written before the exception): what it found, the theorems it used, its
 /// diagnostics and its step count. `checkLoops` reads the used theorems after the
 /// exception it catches, `Simp.main`'s `reportDiag` the diagnostics.
 struct Thrown {
+    found: Found,
     used: Vec<Origin>,
     diag: Option<Box<Diag>>,
-    num_steps: u64,
+    num_steps: Natural,
+}
+
+/// What a run found that Lean's `Simp.State` doesn't have yet ([`slean_meta_arena::simp::Found`]), on Lean's terms: its entries of
+/// `cache`, `dsimpCache` and `congrCache`, each in Lean's order.
+#[derive(Default)]
+struct Found {
+    cache: Vec<(Expr, SimpResult)>,
+    dsimp: Vec<(Expr, Expr)>,
+    congr: Vec<(Expr, lean_types::Option<LeanCongrTheorem>)>,
+}
+
+impl Found {
+    /// (An entry with a variable that has no name of Lean's isn't there: `simp` opens none such.)
+    fn of(
+        chk: &slean_meta_arena::Checker<'_, MetaCtx<'_>>,
+        found: &slean_meta_arena::simp::Found,
+        memo: &mut FxHashMap<ExprId, Expr>,
+    ) -> Found {
+        let mut on_lean_s = Found::default();
+        for (e, r) in &found.cache {
+            let proof = r.proof.map(|p| encode(chk, p, memo));
+            if let (Some(e), Some(x)) = (encode(chk, *e, memo), encode(chk, r.expr, memo))
+                && proof != Some(None)
+            {
+                let r = crate::simp::types::mk_result(x, proof.flatten(), r.cache);
+                on_lean_s.cache.push((e, r));
+            }
+        }
+        for &(e, r) in &found.dsimp {
+            if let (Some(e), Some(r)) = (encode(chk, e, memo), encode(chk, r, memo)) {
+                on_lean_s.dsimp.push((e, r));
+            }
+        }
+        for (f, t) in &found.congr {
+            let t = t.as_ref().map(|t| super::encode_congr(chk, t));
+            if let Some(f) = encode(chk, *f, memo)
+                && !matches!(t, Some(None))
+            {
+                let t = lean_types::Option::from_option(t.flatten());
+                on_lean_s.congr.push((f, t));
+            }
+        }
+        on_lean_s
+    }
+
+    fn is_empty(&self) -> bool {
+        self.cache.is_empty() && self.dsimp.is_empty() && self.congr.is_empty()
+    }
+
+    /// `st` with the entries.
+    fn file(
+        self,
+        st: lean_types::lean::meta::tactic::simp::types::State,
+    ) -> lean_types::lean::meta::tactic::simp::types::State {
+        use lean_types::lean::meta::tactic::simp::types::StateApi as _;
+        use slean_rt::containers::hash_map::HashMapExt as _;
+        use slean_rt::containers::smap::SMapExt as _;
+        // (Each table is taken out of the state first, so that it's added to in place. `grind` begins thousands of calls
+        // with one state: a copy at each would go through all of it.)
+        let mut st = st;
+        if !self.cache.is_empty() {
+            let c = foreign::LeanCache::cast_ref(st.cache()).clone();
+            st = st.with_cache(crate::simp::main::empty_cache());
+            let c = self.cache.into_iter().fold(c, |c, (k, r)| c.insert(k, r));
+            st = st.with_cache(c.into_obj());
+        }
+        if !self.dsimp.is_empty() {
+            let d = st.dsimp_cache().clone();
+            st = st.with_dsimp_cache(slean_rt::containers::hash_map::raw::empty(8));
+            let add = |d, (k, v): &(Expr, Expr)| crate::simp::dsimp::dsimp_cache_insert(d, k, v);
+            st = st.with_dsimp_cache(self.dsimp.iter().fold(d, add));
+        }
+        if !self.congr.is_empty() {
+            let c = foreign::CongrCache::cast_ref(st.congr_cache()).clone();
+            st = st.with_congr_cache(foreign::CongrCache::empty().into_obj());
+            let c = self.congr.into_iter().fold(c, |c, (f, t)| c.insert(f, t));
+            st = st.with_congr_cache(c.into_obj());
+        }
+        st
+    }
 }
 
 /// What a promoted call under `diagnostics` adds to the counters (`modifyDiag`, `recordInstance`), each
@@ -1266,11 +1354,13 @@ fn promote_at(
             flush_kept(sm.meta_m())?;
             if let Some(t) = record {
                 let Thrown {
+                    found,
                     used,
                     diag,
                     num_steps,
                 } = *t;
                 apply_records(sm, used, diag, num_steps)?;
+                sm.modify_simp_state(|st| found.file(st));
             }
             if let Some(ex) = foreign::take_thrown() {
                 return Err(ex);
@@ -1347,9 +1437,7 @@ fn apply_answer(
     let Promoted {
         answer,
         write_back,
-        cache,
-        dsimp,
-        congr,
+        found,
         used,
         diag,
         num_steps,
@@ -1372,41 +1460,7 @@ fn apply_answer(
         }
     }
     apply_records(sm, used, diag, num_steps)?;
-    // A call answered in the `Simp.State` a native run shares with the closure it runs (a step
-    // of its methods, `Simp.simp` from Lean's code): that run takes the entries in.
-    foreign::note_nested_cache(sm, &cache);
-    sm.modify_simp_state(|st| {
-        use lean_types::lean::meta::tactic::simp::types::StateApi as _;
-        use slean_rt::containers::hash_map::HashMapExt as _;
-        use slean_rt::containers::smap::SMapExt as _;
-        // (Each table is taken out of the state first, so that it's added to in place. `grind` begins thousands of calls
-        // with one state: a copy at each would go through all of it.)
-        let mut c =
-            <lean_types::lean::data::s_map::SMap<Expr, SimpResult> as Value>::cast_ref(st.cache())
-                .clone();
-        let st = st.with_cache(crate::simp::main::empty_cache());
-        for (k, r) in cache {
-            c = c.insert(k, r);
-        }
-        let mut st = st.with_cache(c.into_obj());
-        if !dsimp.is_empty() {
-            let mut d = st.dsimp_cache().clone();
-            st = st.with_dsimp_cache(slean_rt::containers::hash_map::raw::empty(8));
-            for (k, v) in &dsimp {
-                d = crate::simp::dsimp::dsimp_cache_insert(d, k, v);
-            }
-            st = st.with_dsimp_cache(d);
-        }
-        if !congr.is_empty() {
-            let mut c = foreign::CongrCache::cast_ref(st.congr_cache()).clone();
-            st = st.with_congr_cache(foreign::CongrCache::empty().into_obj());
-            for (f, t) in congr {
-                c = c.insert(f, t);
-            }
-            st = st.with_congr_cache(c.into_obj());
-        }
-        st
-    });
+    sm.modify_simp_state(|st| found.file(st));
     Ok(answer)
 }
 
@@ -1416,7 +1470,7 @@ fn apply_records(
     sm: &mut crate::simp::runtime::SimpM<'_>,
     used: Vec<Origin>,
     diag: Option<Box<Diag>>,
-    num_steps: u64,
+    num_steps: Natural,
 ) -> crate::meta::imports::MetaResult<()> {
     use crate::simp::runtime::SimpOps as _;
     if let Some(d) = diag {
@@ -1451,7 +1505,7 @@ fn apply_records(
     }
     sm.modify_simp_state(|st| {
         use lean_types::lean::meta::tactic::simp::types::StateApi as _;
-        st.with_num_steps(lean_obj::Nat::from_u64(num_steps))
+        st.with_num_steps((&num_steps).into())
     });
     Ok(())
 }
@@ -1499,7 +1553,7 @@ fn run(sm: &mut crate::simp::runtime::SimpM<'_>, e: &Expr, before: Before, entry
     // `discharge?'` reads the context's own `maxDischargeDepth`.
     let (discharge_depth, parent, in_dsimp) = {
         use lean_types::lean::meta::tactic::simp::types::ContextApi as _;
-        cfg.max_discharge_depth = u64::from(ctx.max_discharge_depth());
+        cfg.max_discharge_depth = ctx.max_discharge_depth();
         (
             ctx.discharge_depth(),
             ctx.parent_q().get().cloned(),
@@ -1580,7 +1634,8 @@ fn run(sm: &mut crate::simp::runtime::SimpM<'_>, e: &Expr, before: Before, entry
         procs: Procs::default(),
         asked: Default::default(),
         dsimp_caches: Vec::new(),
-        imported: None,
+        used_told: 0,
+        preserved: Vec::new(),
         mctx_scopes: Vec::new(),
     }));
     let fallback = mctx_new.constants();
@@ -1620,10 +1675,8 @@ fn run(sm: &mut crate::simp::runtime::SimpM<'_>, e: &Expr, before: Before, entry
                 let ldecls = std::mem::take(&mut chk.ctx.dec.lmvars);
                 let (depth, level_assign_depth) = {
                     use lean_types::lean::metavar_context::MetavarContextApi as _;
-                    (
-                        before.mctx.depth().to_u64().unwrap_or(0) as u32,
-                        before.mctx.level_assign_depth().to_u64().unwrap_or(0) as u32,
-                    )
+                    let mctx = &before.mctx;
+                    (mctx.depth().into(), mctx.level_assign_depth().into())
                 };
                 chk.ctx.dec.sync_fvar_decls_len();
                 *chk.ctx.arena = slean_meta_arena::MCtx::new(
@@ -1761,10 +1814,15 @@ fn thrown_record(
     s: &mut slean_meta_arena::simp::Simp,
 ) -> Option<Box<Thrown>> {
     let (used, diag) = records(chk, s).ok()?;
+    // (After an exception nothing writes the metavariables that the run made.)
+    let mut found = s.take_found(chk);
+    found.retain(|terms| !terms.iter().any(|&e| foreign::names_made(chk, e)));
+    let mut memo = std::mem::take(&mut seed(chk).asked).terms;
     Some(Box::new(Thrown {
+        found: Found::of(chk, &found, &mut memo),
         used,
         diag,
-        num_steps: s.num_steps,
+        num_steps: s.num_steps.clone(),
     }))
 }
 
@@ -1808,11 +1866,11 @@ fn promoted(
 ) -> Result<Box<Promoted>, &'static str> {
     use lean_types::lean::meta::tactic::simp::types::{Step as LStep, StepApi as _};
     use slean_meta_arena::simp::Step;
-    // What is written besides the metavariables: the answer, the kept cache and dsimp entries. (No entry that has a
-    // free variable of the checker's own, a binder's that the engine opened.)
-    let own = |chk: &slean_meta_arena::Checker<'_, MetaCtx<'_>>, e| chk.st.expr(e).has_own_fvar();
+    // What is written besides the metavariables: the answer, and what the run found.
     let foreign::Asked {
-        terms: mut memo, ..
+        terms: mut memo,
+        named,
+        ..
     } = std::mem::take(&mut seed(chk).asked);
     let answered: Option<slean_meta_arena::simp::Res> = match &answer {
         Answer::Result(r) | Answer::OptResult(Some(r)) => Some(*r),
@@ -1838,30 +1896,20 @@ fn promoted(
     {
         reach.push(x);
     }
-    for i in 0..s.cache_order.len() {
-        let k = s.cache_order[i];
-        if own(chk, k) {
-            continue;
-        }
-        let key = slean_meta_arena::eqv_key_of(chk, k);
-        if let Some(&r) = s.cache.get(&key) {
-            reach.push(k);
-            reach.push(r.expr);
-            reach.extend(r.proof);
-        }
-    }
-    for (k, v) in s.dsimp_cached() {
-        if !own(chk, k) && !own(chk, v) {
-            reach.push(k);
-            reach.push(v);
-        }
-    }
-    for (f, t) in &s.congr_made {
-        if !own(chk, *f) {
-            reach.push(*f);
-            reach.extend(t.iter().flat_map(|t| [t.ty, t.proof]));
-        }
-    }
+    // (An entry under a binder that the engine opened asks for no metavariable to be written: one that names such is left out.)
+    let mut found = s.take_found(chk);
+    found.retain(|terms| {
+        let under_binders = terms.iter().any(|&e| chk.st.expr(e).has_own_fvar());
+        !under_binders || !terms.iter().any(|&e| foreign::names_made(chk, e))
+    });
+    reach.extend(found.terms().filter(|&e| chk.st.expr(e).has_mvar()));
+    // What Lean's `Simp.State` got while the run went on names metavariables, too.
+    reach.extend(named.into_iter().filter(|&m| {
+        let of_the_question = |d: &slean_meta_arena::MVarDecl| {
+            d.lctx.iter().all(|k| k & slean_meta_arena::LOCAL_FVAR == 0)
+        };
+        foreign::is_made(chk, m) && chk.ctx.arena.decl(m).is_none_or(of_the_question)
+    }));
     // The values as the run left them. Where one names a metavariable at a binder's local
     // context, which the write-back can't declare to Lean, the assigned ones are instantiated
     // first: such a metavariable is assigned through them, and its value names them no more.
@@ -1944,56 +1992,14 @@ fn promoted(
             .into_obj()
         }
     };
-    let mut cache = Vec::new();
-    for i in 0..s.cache_order.len() {
-        let k = s.cache_order[i];
-        if own(chk, k) {
-            continue;
-        }
-        let key = slean_meta_arena::eqv_key_of(chk, k);
-        let Some(&r) = s.cache.get(&key) else {
-            return Err("promotion: a cache entry");
-        };
-        let ke = enc(chk, k, &mut memo, "promotion: a cache key")?;
-        let re = enc(chk, r.expr, &mut memo, "promotion: a cached result")?;
-        let rp = match r.proof {
-            Some(p) => Some(enc(chk, p, &mut memo, "promotion: a cached proof")?),
-            None => None,
-        };
-        cache.push((ke, crate::simp::types::mk_result(re, rp, r.cache)));
-    }
-    let mut dsimp = Vec::new();
-    for (k, v) in s.dsimp_cached() {
-        if own(chk, k) || own(chk, v) {
-            continue;
-        }
-        let ke = enc(chk, k, &mut memo, "promotion: a dsimp cache entry")?;
-        let ve = enc(chk, v, &mut memo, "promotion: a dsimp cache result")?;
-        dsimp.push((ke, ve));
-    }
-    let mut congr = Vec::new();
-    for (f, t) in &s.congr_made {
-        if own(chk, *f) {
-            continue;
-        }
-        let what = "promotion: a congruence theorem";
-        let f = enc(chk, *f, &mut memo, what)?;
-        let t = match t {
-            Some(t) => Some(super::encode_congr(chk, t).ok_or(what)?),
-            None => None,
-        };
-        congr.push((f, lean_types::Option::from_option(t)));
-    }
     let (used, diag) = records(chk, s)?;
     Ok(Box::new(Promoted {
         answer,
         write_back,
-        cache,
-        dsimp,
-        congr,
+        found: Found::of(chk, &found, &mut memo),
         used,
         diag,
-        num_steps: s.num_steps,
+        num_steps: s.num_steps.clone(),
         reads: {
             use slean_meta_arena::ArenaCtx as _;
             chk.ctx.recorded_reads()
@@ -2003,15 +2009,25 @@ fn promoted(
     }))
 }
 
-/// The run's records as Lean's: the theorems it used and its diagnostics.
+/// The theorems that the run has used and that Lean's `Simp.State` doesn't have.
+fn used_since(
+    chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
+    s: &slean_meta_arena::simp::Simp,
+) -> Result<Vec<Origin>, &'static str> {
+    let sd = seed(chk);
+    let refs = sd.used[sd.used_told..].to_vec();
+    sd.used_told = sd.used.len();
+    origins_of(chk, s, &refs)
+}
+
+/// The run's records as Lean's, as far as Lean's state doesn't have them: the theorems it used and its diagnostics.
 #[allow(clippy::type_complexity)]
 fn records(
     chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
-    s: &mut slean_meta_arena::simp::Simp,
+    s: &slean_meta_arena::simp::Simp,
 ) -> Result<(Vec<Origin>, Option<Box<Diag>>), &'static str> {
-    let refs = seed(chk).used.clone();
-    let used = origins_of(chk, s, &refs)?;
-    let diag = match seed(chk).diag.take() {
+    let used = used_since(chk, s)?;
+    let diag = match seed(chk).diag.as_mut().map(std::mem::take) {
         None => None,
         Some(d) => {
             let bad_keys: Vec<SimpTheorem> = {
@@ -2031,7 +2047,7 @@ fn records(
                     .map(|&n| chk.ctx.name_obj(&chk.st, n))
                     .collect(),
                 counts: {
-                    let counts = chk.counts.take();
+                    let counts = chk.counts.as_mut().map(std::mem::take);
                     counts_of(chk, counts)
                 },
                 instances: std::mem::take(&mut *chk.ctx.diag_instances.borrow_mut())

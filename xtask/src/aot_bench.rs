@@ -94,15 +94,9 @@ fn lakefile(programs: &[(Program, Init)]) -> String {
 /// Builds `exe` in `b`'s package; for slean's, checks that its module was compiled from its IR, which it isn't where
 /// Cranelift's verifier refuses the code.
 pub(crate) fn build_exe(b: &Build, exe: &str) -> Result<PathBuf, String> {
-    let path = format!(
-        "{}:{}",
-        b.toolchain.join("bin").display(),
-        std::env::var("PATH").unwrap_or_default()
-    );
     let out = users_command(b.toolchain.join("bin").join("lake"))
         .args(["build", "-v", exe])
         .current_dir(&b.dir)
-        .env("PATH", path)
         .env("SLEAN_DEBUG", "cranelift-verify")
         .env("XDG_CACHE_HOME", b.dir.join(".xdg"))
         .output()
@@ -150,12 +144,12 @@ fn run_exe(
 ) -> Result<(Took, String), String> {
     let count = b.dir.join("instructions.txt");
     let mut cmd = if counted {
-        let mut cmd = Command::new("perf");
+        let mut cmd = users_command("perf");
         cmd.args(["stat", "-x,", "-e", "instructions:u", "-o"]);
         cmd.arg(&count).arg("--").arg(exe);
         cmd
     } else {
-        Command::new(exe)
+        users_command(exe)
     };
     // As the pile's runner does: its toolchain's `lean` first on `PATH`, for programs that run it.
     let path = format!(

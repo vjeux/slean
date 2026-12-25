@@ -873,14 +873,11 @@ pub fn stock_leanchecker(tc: &Path, stock: &Path, work: &Path) -> Result<String,
     // One module a process, a few side by side: stock Lean's leanchecker given two modules one of
     // which imports the other crashes (`leanchecker Lake.All Lake.Build.Actions`, SIGSEGV with
     // stock Lean's own core too, Dec 21).
-    let parallel = std::thread::available_parallelism()
-        .map(|n| n.get())
-        .unwrap_or(4)
-        .clamp(1, 16);
+    let parallel = slean_oracle::room::at_once(2 * slean_oracle::room::GIB, 16);
     let batches: Vec<Vec<String>> = targets.iter().map(|t| vec![t.clone()]).collect();
     let next = std::sync::atomic::AtomicUsize::new(0);
     let failed = std::sync::Mutex::new(Vec::new());
-    std::thread::scope(|scope| {
+    slean_base::sync::scope(|scope| {
         for _ in 0..parallel {
             scope.spawn(|| {
                 loop {

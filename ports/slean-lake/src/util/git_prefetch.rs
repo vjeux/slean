@@ -9,10 +9,10 @@
 
 use slean_base::chars::trim_ascii;
 use slean_base::sync::Mutex;
+use slean_base::thread::JoinHandle;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
-use std::thread::JoinHandle;
 
 /// `GitRepo.getRemoteUrl? "origin"`'s arguments (`captureGit?`).
 pub const REMOTE_URL: &[&str] = &["remote", "get-url", "origin"];
@@ -80,7 +80,7 @@ pub fn start(repos: impl IntoIterator<Item = PathBuf>) {
             let started = Started {
                 generation,
                 epoch,
-                answer: std::thread::spawn(move || run(&dir, args)),
+                answer: slean_base::thread::spawn(move || run(&dir, args)),
             };
             with_state(|s| s.started.insert((k.clone(), args[0]), started));
         }

@@ -98,7 +98,7 @@ pub struct Options {
     pub calls: usize,
     /// Which arguments the calls take.
     pub seed: u64,
-    pub jobs: usize,
+    pub jobs: crate::room::AtOnce,
     /// Stock Lean's side made again.
     pub rerun: bool,
     /// The standard run: every function, its usual calls. Only it can say that a listed function no
@@ -264,7 +264,7 @@ fn call(
         let mut child = process::spawn_piped(&spec)?;
         let out = child.stdout.take().ok_or("no standard output")?;
         let (tx, rx) = std::sync::mpsc::channel::<String>();
-        let reading = std::thread::spawn(move || {
+        let reading = slean_base::thread::spawn(move || {
             // What a function prints itself need not be text.
             for l in std::io::BufReader::new(out).split(b'\n') {
                 let Ok(l) = l else { break };
@@ -1152,9 +1152,8 @@ mod tests {
         let slean = |traces| Slean {
             bin: PathBuf::from("/no/such/bin/lean"),
             id: key(),
-            bin_id: key(),
+            toolchain_id: key(),
             env: vec![],
-            lake: None,
             traces,
         };
         let reference = Reference {
@@ -1169,7 +1168,7 @@ mod tests {
             types: vec!["Nat".into()],
             calls: 1,
             seed: 0,
-            jobs: 1,
+            jobs: crate::room::AtOnce::Asked(1),
             rerun: false,
             whole: false,
         };
@@ -1202,7 +1201,7 @@ printf '= 2\th\n> 0\th\n< 0\tok\n.\n'"#;
             types: vec![],
             calls: 5,
             seed: 0,
-            jobs: 1,
+            jobs: crate::room::AtOnce::Asked(1),
             rerun: false,
             whole: false,
         };

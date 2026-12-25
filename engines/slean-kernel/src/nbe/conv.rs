@@ -797,7 +797,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         let ConstantInfo::Ctor(cv) = self.get(c)? else {
             return Ok(false);
         };
-        let all = cv.num_params as usize + cv.num_fields as usize;
+        let all = cv.arity();
         if k as usize > all || self.structure_ctor(cv.induct).is_none() {
             return Ok(false);
         }

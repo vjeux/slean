@@ -32,7 +32,7 @@ pub(crate) fn work_submit<T: Send + 'static>(
     let of = crate::session::bound_session_id();
     lp.req_register(of);
     let fd = lp.async_fd();
-    std::thread::Builder::new()
+    slean_base::thread::Builder::new()
         .name("lean-uv-work".into())
         .spawn(move || {
             let r = work();

@@ -41,7 +41,7 @@ fn stand_in(own: &Path, other: &Path) -> Result<(), String> {
     bytes[place..place + its.len()].copy_from_slice(&its);
     let records = lake_traces::read_pack(own).ok_or("a pack without Lake's records")?;
     std::fs::remove_file(own).map_err(|e| at(&e))?;
-    std::fs::write(own, crate::damage_check::sealed_again(bytes)).map_err(|e| at(&e))?;
+    std::fs::write(own, slean_pack::write::sealed_again(bytes)).map_err(|e| at(&e))?;
     of(own)?;
     lake_traces::fill_pack(own, &records).map_err(|e| at(&e))?;
     Ok(())

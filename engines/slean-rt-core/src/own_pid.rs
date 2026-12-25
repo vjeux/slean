@@ -94,7 +94,7 @@ fn start(s: &Arc<Session>) -> std::io::Result<Idle> {
         #[cfg(not(unix))]
         drop((idle.wait(), s));
     };
-    let _ = std::thread::Builder::new()
+    let _ = slean_base::thread::Builder::new()
         .name("own-pid".into())
         .spawn(watch);
     Ok(Idle { id, input })

@@ -296,14 +296,12 @@ fn wrong_with(
                 &["env", "leanchecker", "Consumer"],
             ];
             for args in commands.into_iter().filter(|args| !args.is_empty()) {
-                let mut ran = run_in(ws, exe, args, env)?;
-                // (stock Lean's `leanchecker` crashes on modules of which one imports the other, as `Upper` stands for,
-                // leanprover/lean4#17082; half the times where one has a forged proof. It is asked again, slean's never.)
-                let mut again = 40;
-                while !own && args.contains(&"leanchecker") && ran.code == 128 + 11 && again > 0 {
-                    ran = run_in(ws, exe, args, env)?;
-                    again -= 1;
-                }
+                // (stock Lean's `leanchecker` crashes on more than one module, as `Upper` stands for: half the times where one has a
+                // forged proof)
+                let stocks_checker = !own && args.contains(&"leanchecker");
+                let died = |ran: &Outcome| stocks_checker && ran.code == 128 + 11;
+                let ask = || run_in(ws, exe, args, env);
+                let (ran, _) = slean_test_env::again_after_a_crash(41, ask, died)?;
                 said.push((args.join(" "), ran));
             }
             seen.push(said);

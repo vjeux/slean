@@ -91,11 +91,26 @@ impl Nat {
         Nat::from_obj(unsafe { Obj::from_raw(lean_nat_log2(self.as_obj().as_raw())) })
     }
 
-    /// The number, or the largest `usize` for one that does not fit: a limit no count of Rust's reaches.
+    /// The number, or the largest `usize` for one that does not fit: a limit no count of Rust's reaches, or a place
+    /// past the end of every array.
     #[inline]
     pub fn saturating_usize(&self) -> usize {
         let n = self.to_u64().and_then(|n| usize::try_from(n).ok());
         n.unwrap_or(usize::MAX)
+    }
+
+    /// The number, or the largest `u64` for one that does not fit: a limit no count reaches.
+    #[inline]
+    pub fn saturating_u64(&self) -> u64 {
+        let n = self.to_u64();
+        n.unwrap_or(u64::MAX)
+    }
+
+    /// The number, or the largest `u32` for one that does not fit (`UInt32.ofNatClamp`).
+    #[inline]
+    pub fn saturating_u32(&self) -> u32 {
+        let n = self.to_u64().and_then(|n| u32::try_from(n).ok());
+        n.unwrap_or(u32::MAX)
     }
 
     binop!(Nat: add => lean_nat_add, sub => lean_nat_sub, mul => lean_nat_mul, div => lean_nat_div, modulo => lean_nat_mod, gcd => lean_nat_gcd, land => lean_nat_land, lor => lean_nat_lor, lxor => lean_nat_lxor, shiftl => lean_nat_shiftl, shiftr => lean_nat_shiftr, pow => lean_nat_pow);

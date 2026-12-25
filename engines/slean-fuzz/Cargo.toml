@@ -13,7 +13,7 @@ slean-olean-abi = { path = "../slean-olean-abi" }
 slean-lean = { path = "../../ports/slean-lean" }
 slean-driver = { path = "../slean-driver" }
 slean-term = { path = "../slean-term" }
-slean-pack = { path = "../slean-pack" }
+slean-pack = { path = "../slean-pack", features = ["testing"] }
 lean-obj = { path = "../lean-obj" }
 lean-types = { path = "../../ports/lean-types" }
 

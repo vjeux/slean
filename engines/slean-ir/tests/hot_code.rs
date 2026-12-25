@@ -2,7 +2,6 @@
 //! tests/lean/adversarial/ir, run by slean's own `lean`. `oracle slean-tests` holds what they print against stock Lean.
 
 use std::path::{Path, PathBuf};
-use std::process::Command;
 
 /// A run of `tests/lean/adversarial/ir/<name>.lean`: the output, the log, and where the process wrote its perf map.
 struct Run {
@@ -19,7 +18,7 @@ fn run(name: &str, tune: &str, env: &[(&str, &str)]) -> Option<Run> {
     static RUNS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
     let nth = RUNS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
     let log = std::env::temp_dir().join(format!("slean-ir-hot-{}-{nth}.log", std::process::id()));
-    let child = Command::new(toolchain.join("bin/lean"))
+    let child = slean_test_env::slean_tool(&toolchain, "lean")
         .arg(programs.join(format!("{name}.lean")))
         .env("SLEAN_TUNE", tune)
         .env("SLEAN_LOG", format!("jit={}", log.display()))

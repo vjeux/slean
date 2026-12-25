@@ -6,6 +6,7 @@
 //! toolchain, four kernel landings ran them against an older one, and 06036c912's kernel never
 //! finished `Nat.Internal.Linear.ExprCnstr.denote_toNormPoly` of Lean's core, which no test checked.
 
+use slean_oracle::toolchain::users_command;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -343,8 +344,9 @@ pub(crate) fn tests(root: &Path, crates: &[&str], limit: Duration) -> Result<u64
         }
     };
     // (Each program has a thread for each processor.)
-    let at_once = (std::thread::available_parallelism().map_or(16, |n| n.get()) / 16).clamp(1, 10);
-    let (ran, documented) = std::thread::scope(|s| {
+    let most = (slean_oracle::machine::cpus() / 16).clamp(1, 10);
+    let at_once = slean_oracle::room::at_once(6 * slean_oracle::room::GIB, most);
+    let (ran, documented) = slean_base::sync::scope(|s| {
         let documented = s.spawn(|| documentation(root, crates, &logs, limit));
         let ran = crate::util::par_map(&programs, at_once, &run);
         (ran, documented.join())
@@ -673,12 +675,11 @@ fn export(library: &str) -> Result<PathBuf, String> {
     let mut path = std::ffi::OsString::from(&bin);
     path.push(":");
     path.push(std::env::var_os("PATH").unwrap_or_default());
-    let mut leanexport = Command::new(bin.join("leanexport"));
+    let mut leanexport = users_command(bin.join("leanexport"));
     leanexport.arg(library).env("PATH", path).stdout(file);
-    match lean_path {
-        Some(p) => leanexport.env("LEAN_PATH", p),
-        None => leanexport.env_remove("LEAN_PATH"),
-    };
+    if let Some(p) = lean_path {
+        leanexport.env("LEAN_PATH", p);
+    }
     let made = leanexport.status();
     match made {
         Ok(s) if s.success() => std::fs::rename(&part, &at)

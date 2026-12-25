@@ -1101,7 +1101,8 @@ fn build(args: &Args) -> Result<(), String> {
     let mtime = git(&root, &["show", "-s", "--format=%ct", &commit])?
         .parse()
         .unwrap_or(0);
-    let jobs = util::jobs(args).min(24);
+    // (threads of one `zstd -19`)
+    let jobs = util::jobs(args, 128 * slean_oracle::room::MIB).min(24);
     let part = sidecar(&archive, ".part");
     let mut zstd = Command::new("zstd")
         .args(["-19", &format!("-T{jobs}"), "-q", "-f", "-o"])
@@ -2949,7 +2950,7 @@ fn smoke(tc: &Path, work: &Path, emulated: bool) -> Result<Vec<String>, String> 
             .spawn()
             .map_err(|e| format!("{label}: {}: {e}", program.display()))?;
         let (mut so, mut se) = (child.stdout.take().unwrap(), child.stderr.take().unwrap());
-        let reader = std::thread::spawn(move || {
+        let reader = slean_base::thread::spawn(move || {
             let mut s = String::new();
             let _ = se.read_to_string(&mut s);
             s
@@ -2959,7 +2960,7 @@ fn smoke(tc: &Path, work: &Path, emulated: bool) -> Result<Vec<String>, String> 
         // held the smoke until it was killed by hand).
         let pid = child.id() as i32;
         let (done, wait_done) = std::sync::mpsc::channel::<()>();
-        let watchdog = std::thread::spawn(move || {
+        let watchdog = slean_base::thread::spawn(move || {
             let expired = matches!(
                 wait_done.recv_timeout(Duration::from_secs(900)),
                 Err(std::sync::mpsc::RecvTimeoutError::Timeout)
@@ -4529,7 +4530,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
                 Path::new(toolchain),
                 Path::new(need("elab-tests")?),
                 &out.join(crate::elsewhere::training_name(platform)),
-                util::jobs(&args),
+                util::jobs(&args, 256 * slean_oracle::room::MIB),
             )?;
             crate::platform::make_for(platform.informal())?;
             build_xtask(&util::repo_root(), out, platform).map(|_| ())
@@ -4541,7 +4542,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
                 args.value("elab-tests").map(Path::new),
                 Path::new(args.value("out").ok_or("release train: --out DIR")?),
                 args.value("run-with"),
-                util::jobs(&args),
+                util::jobs(&args, 256 * slean_oracle::room::MIB),
             )
         }
         "profile" => {
@@ -4620,7 +4621,6 @@ mod tests {
             "every-platform",
             "gate",
             "publish",
-            "ship",
             "train",
             "verify",
         ] {

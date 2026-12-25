@@ -186,7 +186,7 @@ fn run_files(args: impl Iterator<Item = String>) -> Result<(), String> {
         return Err("no files".into());
     }
     let root_canon = root.as_ref().and_then(|r| std::fs::canonicalize(r).ok());
-    let jobs = util::jobs(&args);
+    let jobs = util::jobs(&args, 512 * slean_oracle::room::MIB);
     process::install_signal_handlers();
     let results = util::par_map(&files, jobs, |file| {
         let name = slug(file, root_canon.as_deref());
@@ -1251,7 +1251,7 @@ fn report(args: impl Iterator<Item = String>) -> Result<(), String> {
         writeln!(so, "  {:>9.2} s {:>5.1}%  {k}", v, 100.0 * **v / cat_total).unwrap();
     }
     // perf
-    let jobs = util::jobs(&args).min(datas.len().max(1));
+    let jobs = util::jobs(&args, 256 * slean_oracle::room::MIB).min(datas.len().max(1));
     let parts = util::par_map(&datas, jobs, |d| {
         let mut a = Agg::default();
         let r = read_perf(&mut a, d, &callers, &callees);

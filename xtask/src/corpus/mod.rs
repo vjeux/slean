@@ -22,7 +22,9 @@ pub mod manifest;
 pub mod modules;
 pub mod oleandiff;
 pub mod prepare;
+pub mod programs;
 pub mod report;
+pub mod untested;
 
 use crate::util::repo_root;
 use clap::Parser;
@@ -177,6 +179,10 @@ struct CorpusArgs {
     /// Remove each package's prepared tree and build trees after its builds (large tiers).
     #[arg(long)]
     prune: bool,
+    /// Build all that a package declares, not its default targets alone, run each of its programs without
+    /// arguments, and its tests (`lake test`), and compare how they end and what they say (FR123).
+    #[arg(long)]
+    everything: bool,
     /// Reuse the results of an earlier report's packages (same slean toolchain), building only
     /// the others: resumes an interrupted run.
     #[arg(long)]
@@ -614,12 +620,13 @@ fn run_corpus(a: &CorpusArgs) -> Result<(), String> {
     let prep_cache = cache.clone();
     let prep_ref = reference.clone();
     let prep_out = out.clone();
+    let everything = a.everything;
     let local = local::Local::of(&a.sources, a.mathlib.as_deref())?;
     let fetch_jobs = a.fetch_jobs.max(1);
-    let preparer = std::thread::spawn(move || {
+    let preparer = slean_base::thread::spawn(move || {
         let next = std::sync::atomic::AtomicUsize::new(0);
         let ahead = fetch_jobs + 1;
-        std::thread::scope(|s| {
+        slean_base::sync::scope(|s| {
             for _ in 0..fetch_jobs {
                 s.spawn(|| {
                     loop {
@@ -636,7 +643,14 @@ fn run_corpus(a: &CorpusArgs) -> Result<(), String> {
                         }
                         let p = &pkgs[i];
                         let logs = prep_out.join(p.key());
-                        let r = prepare::prepare(p, &prep_cache, &prep_ref, &logs, local.as_ref());
+                        let r = prepare::prepare(
+                            p,
+                            &prep_cache,
+                            &prep_ref,
+                            &logs,
+                            local.as_ref(),
+                            everything,
+                        );
                         if tx.send((i, r)).is_err() {
                             break;
                         }
@@ -824,6 +838,9 @@ fn reference_key(a: &CorpusArgs, pkg: &Package, reference: &Reference) -> String
         .str(&serde_json::to_string(pkg).unwrap_or_default())
         .u64(a.jobs as u64)
         .str(a.cpus.as_deref().unwrap_or(""));
+    if a.everything {
+        k.str("everything");
+    }
     k.finish().hex()
 }
 
@@ -1266,7 +1283,15 @@ pub fn judge(
     } else {
         compare::compare(&sides.0, &sides.1, 8)
     };
+    // FR123: what the package's programs and tests do.
+    let (differ, untested) = programs::compare(&r0.programs, &s0.programs);
+    let verdict = match verdict.agrees() && !untested.is_empty() {
+        true => Verdict::NotAllTested,
+        false => verdict,
+    };
+    problems.extend(untested);
     let compared = problems.len();
+    problems.extend(differ);
     if let Some(a) = &accepted {
         for (module, why) in &a.not_equivalent {
             problems.push(format!("{module}.olean is not equivalent: {why}"));
@@ -1307,12 +1332,14 @@ pub fn judge(
             }
         }
     }
-    // A difference only in heartbeat timeouts or metavariable numbers stays one, unless the no-op
-    // or later rounds add a problem of their own.
+    // A difference only in heartbeat timeouts or metavariable numbers stays one, and so does what wasn't tested, unless
+    // the no-op or later rounds add a problem of their own.
     let verdict = if problems.is_empty()
         || verdict == Verdict::Timeout
-        || (matches!(verdict, Verdict::HeartbeatTimeouts | Verdict::MvarNumbers)
-            && problems.len() == compared)
+        || (matches!(
+            verdict,
+            Verdict::HeartbeatTimeouts | Verdict::MvarNumbers | Verdict::NotAllTested
+        ) && problems.len() == compared)
     {
         verdict
     } else if lean_results {
@@ -1337,7 +1364,13 @@ mod verdict_tests {
         };
         let good = ["identical", "same-failure", "lean-match", "reference-only"];
         assert_eq!(verdicts(&good.map(package)), Ok(()));
-        for bad in ["differs", "lean-differs", "timeout", "not-prepared"] {
+        for bad in [
+            "differs",
+            "lean-differs",
+            "timeout",
+            "not-prepared",
+            "not-all-tested",
+        ] {
             let e = verdicts(&[package("identical"), package(bad)]).unwrap_err();
             assert!(e.starts_with("corpus: 1 of 2 packages: a/b "), "{e}");
         }

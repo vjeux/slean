@@ -1444,18 +1444,7 @@ fn tcb_with_inc_rec_depth<T>(
     m: &mut ToCodeBlockM<'_>,
     x: impl FnOnce(&mut ToCodeBlockM<'_>) -> R<T>,
 ) -> R<T> {
-    use lean_types::lean::core_m::{ColdApi, ContextApi};
-    let c = m.inner().inner().inner().ctx();
-    let curr = c.curr_rec_depth().clone();
-    let max = c.to_cold().max_rec_depth().clone();
-    // a maximum of `0` is no limit (Lean/Exception.lean's `withIncRecDepth`)
-    if !max.is_zero() && curr == max {
-        return Err(crate::core::rt::core_m::max_rec_depth_error(
-            c.r#ref().clone(),
-        ));
-    }
-    let ctx = crate::core::rt::core_m::copy_of(c)
-        .with_curr_rec_depth(lean_obj::Nat::add(&curr, &lean_obj::Nat::small(1)));
+    let ctx = crate::core::rt::core_m::one_deeper(m.inner().inner().inner().ctx())?;
     let mut t = m.map_inner(|t| t.map_inner(|meta| meta.map_inner(|core| core.rebind(&ctx))));
     x(&mut t)
 }

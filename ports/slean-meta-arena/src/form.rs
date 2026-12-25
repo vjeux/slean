@@ -490,7 +490,7 @@ impl<C: ArenaCtx> MetaForm for Checker<'_, C> {
     /// The binders the engine opened come after the question's variables, in the order it opened them.
     fn declared_before(&mut self, x: FVarId, y: FVarId) -> bool {
         let mut index = |x: FVarId| match x.0 & FOREIGN_FVAR {
-            0 => (true, u64::from(x.0)),
+            0 => (true, x.0.into()),
             _ => (false, C::decl_index(self, x)),
         };
         index(x) < index(y)
@@ -677,9 +677,9 @@ impl<C: ArenaCtx> MetaForm for Checker<'_, C> {
     }
 
     fn matcher_discrs(&mut self, c: NameId, n: usize) -> Option<Range<usize>> {
-        let arity = C::matcher_arity(self, c)? as usize;
+        let arity = C::matcher_arity(self, c)?;
         let (first, k) = C::matcher_discrs(self, c)?;
-        (arity <= n).then_some(first as usize..(first + k) as usize)
+        (arity <= n).then(|| first..first + k)
     }
 
     fn is_annotation(&mut self, d: MDataId, kind: NameLit) -> bool {

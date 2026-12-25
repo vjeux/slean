@@ -174,15 +174,7 @@ pub fn with_inc_rec_depth<T>(
     m: &mut DoElabM<'_>,
     k: impl FnOnce(&mut DoElabM<'_>) -> R<T>,
 ) -> R<T> {
-    let c = core_ctx(m);
-    let curr = c.curr_rec_depth().clone();
-    let max = c.to_cold().max_rec_depth().clone();
-    // a maximum of `0` is no limit (Lean/Exception.lean's `withIncRecDepth`)
-    if !max.is_zero() && curr == max {
-        return Err(crate::core::rt::core_m::max_rec_depth_error(get_ref(m)));
-    }
-    let ctx =
-        crate::core::rt::core_m::copy_of(c).with_curr_rec_depth(Nat::add(&curr, &Nat::small(1)));
+    let ctx = crate::core::rt::core_m::one_deeper(core_ctx(m))?;
     with_core_ctx(m, &ctx, k)
 }
 

@@ -648,15 +648,7 @@ pub(crate) fn with_inc_rec_depth_sym<R>(
     s: &mut SymM<'_>,
     x: impl FnOnce(&mut SymM<'_>) -> Res<R>,
 ) -> Res<R> {
-    let ctx = s.inner().inner().ctx();
-    let curr = ctx.curr_rec_depth().clone();
-    let max = ctx.to_cold().max_rec_depth();
-    if !max.is_zero() && curr == *max {
-        return Err(crate::core::rt::core_m::max_rec_depth_error(
-            ctx.r#ref().clone(),
-        ));
-    }
-    let deeper = ctx.clone().with_curr_rec_depth(curr.add(&Nat::small(1)));
+    let deeper = crate::core::rt::core_m::one_deeper(s.inner().inner().ctx())?;
     let mut s2 = s.map_inner(|m| m.map_inner(|c| c.rebind(&deeper)));
     x(&mut s2)
 }
@@ -1942,7 +1934,8 @@ fn mk_proof_inst_info_map_for(
     pattern: &Expr,
 ) -> Res<AssocList<Name, ProofInstInfo>> {
     let mut fn_infos = AssocList::<Name, ProofInstInfo>::nil();
-    for decl_name in get_used_constants(pattern) {
+    let used = crate::data::util::fold_consts::get_used_constants(pattern.clone());
+    for decl_name in used.iter().cloned() {
         if let Some(info) =
             crate::sym::proof_inst_info::mk_proof_inst_info_q(m, decl_name.clone())?.get()
         {
@@ -1950,51 +1943,6 @@ fn mk_proof_inst_info_map_for(
         }
     }
     Ok(fn_infos)
-}
-
-/// `e.getUsedConstants`: the constants of `e`, each once.
-fn get_used_constants(e: &Expr) -> Vec<Name> {
-    fn visit(e: &Expr, seen: &mut std::collections::HashSet<usize>, out: &mut Vec<Name>) {
-        if !seen.insert(e.obj().addr()) {
-            return;
-        }
-        match e.view() {
-            ExprView::Const { decl_name, .. } => {
-                if !out.contains(decl_name) {
-                    out.push(decl_name.clone());
-                }
-            }
-            ExprView::App { r#fn, arg } => {
-                visit(r#fn, seen, out);
-                visit(arg, seen, out);
-            }
-            ExprView::Lam {
-                binder_type, body, ..
-            }
-            | ExprView::ForallE {
-                binder_type, body, ..
-            } => {
-                visit(binder_type, seen, out);
-                visit(body, seen, out);
-            }
-            ExprView::LetE {
-                r#type,
-                value,
-                body,
-                ..
-            } => {
-                visit(r#type, seen, out);
-                visit(value, seen, out);
-                visit(body, seen, out);
-            }
-            ExprView::Mdata { expr, .. } => visit(expr, seen, out),
-            ExprView::Proj { r#struct, .. } => visit(r#struct, seen, out),
-            _ => {}
-        }
-    }
-    let mut out = Vec::new();
-    visit(e, &mut std::collections::HashSet::new(), &mut out);
-    out
 }
 
 /// `mkPatternCore type levelParams varTypes pattern`.

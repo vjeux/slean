@@ -3,8 +3,9 @@
 //! job once and waits for whoever makes it, but for a job that waits for the one who asks.
 
 use super::{Outcome, comparable, reference_lake, write};
+use slean_oracle::toolchain::users_command;
 use std::path::Path;
-use std::process::{Command, Stdio};
+use std::process::Stdio;
 use std::time::{Duration, Instant};
 
 /// What each workspace's `lakefile.lean` begins with. `after` is a job that takes some time; what follows it runs in a job of
@@ -99,7 +100,7 @@ fn build(ws: &Path, lake: &Path, args: &[&str], env: &[(&str, &str)]) -> Result<
     let at = |e: std::io::Error| format!("{}: {e}", ws.display());
     let said = ws.with_extension("said");
     let file = std::fs::File::create(&said).map_err(at)?;
-    let mut child = Command::new(lake)
+    let mut child = users_command(lake)
         .args(args)
         .current_dir(ws)
         .env("SLEAN_CDN", "0")

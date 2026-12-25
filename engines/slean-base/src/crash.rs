@@ -2,6 +2,7 @@
 //! one for that. So a process of slean's that crashes leaves a line in the file that `SLEAN_INTERNAL_CRASHES` names, which
 //! `cargo xtask full-check` reads after each check: a Rust panic, Lean's internal panic, a check of slean's own that
 //! failed, a stack that's overflown, a signal that ends it. A run that ends so in a process that it shares counts too.
+//! So does one that goes to its end, but with another toolchain's library ([`crate::toolchain::note_another_s_module`]).
 
 #![forbid(unsafe_code)]
 
@@ -48,6 +49,11 @@ pub fn note(how: &str, said: &[u8]) {
     line[len] = b'\n';
     let mut file = file;
     let _ = file.write(&line[..=len]);
+}
+
+/// Whether anybody reads such lines.
+pub(crate) fn is_read() -> bool {
+    matches!(TO.get(), Some(Some(_)))
 }
 
 /// [`note`], of a signal that ends the process.

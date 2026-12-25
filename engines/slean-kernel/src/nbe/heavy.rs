@@ -222,7 +222,7 @@ mod tests {
             decl: 3,
             held: 0,
         };
-        let worker = std::thread::spawn(move || {
+        let worker = slean_base::thread::spawn(move || {
             assert!(claim.gate.grow(3, 80));
             claim.held = 80;
             assert_eq!(claim.gate.held(), (80, 1));
