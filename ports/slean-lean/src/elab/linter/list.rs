@@ -175,11 +175,7 @@ pub fn index_linter(m: &mut CommandM<'_>) -> R<()> {
     use lean_types::lean::elab::command::StateApi as _;
     use lean_types::lean::elab::command::scope::ScopeApi as _;
     use lean_types::lean::elab::info_tree::types::InfoStateApi as _;
-    let opts = m
-        .with_state(|st| st.scopes().iter().next().cloned())
-        .expect("scopes")
-        .opts()
-        .clone();
+    let opts = m.with_state(|st| crate::elab::command::head_scope(st.scopes()).opts().clone());
     if !crate::data::data::options::get(
         &opts,
         crate::lean_globals::lean::linter::list::LINTER_INDEX_VARIABLES.get(),
@@ -405,11 +401,7 @@ pub fn list_variables_linter(m: &mut CommandM<'_>) -> R<()> {
     use lean_types::lean::elab::command::scope::ScopeApi as _;
     use lean_types::lean::elab::command::{ContextApi as _, StateApi as _};
     use lean_types::lean::elab::info_tree::types::InfoStateApi as _;
-    let opts = m
-        .with_state(|st| st.scopes().iter().next().cloned())
-        .expect("scopes")
-        .opts()
-        .clone();
+    let opts = m.with_state(|st| crate::elab::command::head_scope(st.scopes()).opts().clone());
     if !crate::data::data::options::get(
         &opts,
         crate::lean_globals::lean::linter::list::LINTER_LIST_VARIABLES.get(),

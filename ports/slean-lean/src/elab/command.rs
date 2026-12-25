@@ -65,6 +65,17 @@ pub fn head_scope(scopes: &List<Scope>) -> Scope {
     })
 }
 
+/// The options of `state`'s innermost scope, none in a state without scopes: for what slean asks for itself, where Lean has no
+/// [`head_scope`] and so no report.
+pub(crate) fn options_of(
+    state: &lean_types::lean::elab::command::State,
+) -> lean_types::lean::data::options::Options {
+    let innermost = state.scopes().iter().next();
+    innermost.map_or_else(crate::data::data::options::empty, |scope| {
+        scope.opts().clone()
+    })
+}
+
 /// `getScope`: the current (innermost) scope.
 #[lean_obj::lean_export("Lean.Elab.Command.getScope", boxed, red_arg(x1 borrowed, void), red_arg_boxed)]
 pub fn get_scope(m: &mut CommandM<'_>) -> CommandResult<Scope> {
@@ -1429,6 +1440,8 @@ pub fn profileit_m(
 /// `addTraceAsMessages` at `CommandElabM` (the compiled `wrapAsyncAsSnapshot`'s specialization):
 /// slean-data's port of the generic declaration over `CommandElabM`'s instances.
 pub fn add_trace_as_messages(m: &mut CommandM<'_>) -> CommandResult<()> {
+    // Lean asks for the options first: in a state without scopes that's a report.
+    get_scope(m)?;
     // No traces: nothing to log, and `getResetTraces`' reset leaves them empty as they are
     // (whether or not the profile is exported).
     if m.with_state(|s| {
@@ -1599,13 +1612,18 @@ fn elab_command_go_core(m: &mut CommandM<'_>, stx: &Syntax) -> CommandResult<()>
         stx.clone()
     };
     // built only when a trace option is set: the node reads it only then
-    let tag =
-        lean_types::lean::data::options::OptionsApi::has_trace(get_scope(m)?.opts()).then(|| {
-            slean_init::core_data::init::data::to_string::name::name_to_string(
-                slean_init::core_data::init::prelude::syntax_get_kind(tag_stx),
-                true,
-            )
-        });
+    // (Lean asks for no option here, so a state without scopes has no report for it)
+    let has_trace = m.with_state(|s| {
+        use lean_types::lean::data::options::OptionsApi as _;
+        let innermost = s.scopes().iter().next();
+        innermost.is_some_and(|scope| scope.opts().has_trace())
+    });
+    let tag = has_trace.then(|| {
+        slean_init::core_data::init::data::to_string::name::name_to_string(
+            slean_init::core_data::init::prelude::syntax_get_kind(tag_stx),
+            true,
+        )
+    });
     let st = stx.clone();
     with_trace_node_cmd(
         m,
