@@ -409,6 +409,49 @@ fn failures_at_the_same_time_are_said_once() {
     end();
 }
 
+/// spec 044 FR10: once a task has ended its session, with a message, the session prints nothing more: neither does the thread that runs it,
+/// which goes on as soon as it's told (`slean_rt_core::reporting`) and says that its run failed.
+#[test]
+fn nothing_is_said_after_a_stopped_session_s_last_words() {
+    let test = "nothing_is_said_after_a_stopped_session_s_last_words";
+    if case().is_none() {
+        let out = child(test, "last words");
+        let is_well = out.contains("all well") && out.ends_with("exit status: 0");
+        assert!(is_well, "{out}");
+        return;
+    }
+    start();
+    fn ends() {
+        slean_rt_core::ending::run_exit(3, b"the last words\n")
+    }
+    for round in 0..20 {
+        let mut c = captured();
+        // (whoever ends the session tells others of it first, who may take their time)
+        let slowly = || std::thread::sleep(Duration::from_millis(10));
+        c.session.if_stopped(slowly);
+        let r = run_apart(&c.session, || {
+            let reporting = slean_rt_core::reporting::Reporting::begins();
+            // SAFETY: an owned closure at the default priority, for a task that nobody waits for.
+            unsafe { slean_rt_core::task::lean_task_spawn_core(closure(ends), 0, false) };
+            reporting.the_end_comes();
+            let failed = Owned::io_user_error("the run failed");
+            // SAFETY: an owned result, which nothing else uses, lent for the call and released.
+            unsafe {
+                let failed = failed.into_raw();
+                slean_rt_core::io::lean_io_result_show_error(failed);
+                slean_rt_core::lean::lean_dec(failed);
+            }
+            print("behind the end");
+        });
+        let ended = Err(Ended::Stopped(Stop::Exit(3)));
+        assert_eq!(r.unwrap(), ended, "{round}");
+        c.session.flush_streams();
+        let said = (text(&mut c.out), text(&mut c.err));
+        assert_eq!(said, (String::new(), "the last words\n".into()), "{round}");
+    }
+    end();
+}
+
 /// Whoever waits for what a session makes is told when the session is stopped, before its end is known; a
 /// session that ends otherwise tells nobody.
 #[test]

@@ -40,6 +40,9 @@ use crate::native::{self, Entry, Kind, Native};
 pub enum ErrorKind {
     Exception,
     Throwable,
+    /// spec 031 FR18: an exception as well, of a call of C code that isn't there for a known reason, which its message says. Where
+    /// nothing catches it the run ends with that message as a command that failed, and not by an abort.
+    Lacks,
 }
 
 /// An interpreter error: returned through the interpreter's frames ([`IResult`]), or carried by a
@@ -136,9 +139,12 @@ fn raise(msg: String, kind: ErrorKind) -> ! {
         (evaluations.end_main)(&msg);
     }
     if CATCHES.with(|c| c.get()) == 0 || cfg!(panic = "abort") && kind == ErrorKind::Throwable {
+        if kind == ErrorKind::Lacks {
+            slean_rt_core::ending::run_exit(1, format!("error: {msg}\n").as_bytes())
+        }
         cxx::throw(kind, &msg)
     }
-    if kind == ErrorKind::Exception
+    if kind != ErrorKind::Throwable
         && EVALUATION.get() == CATCHES.get()
         && let Some(evaluations) = EVALUATIONS.get()
     {
@@ -260,11 +266,11 @@ pub fn catch<R>(f: impl FnOnce() -> IResult<R>) -> Result<R, String> {
     };
     match r {
         Ok(Ok(r)) => Ok(r),
-        Ok(Err(e)) if e.1 == ErrorKind::Exception => Err(e.0),
+        Ok(Err(e)) if e.1 != ErrorKind::Throwable => Err(e.0),
         // Not caught here: on to an enclosing `catch`, or into C++.
         Ok(Err(e)) => reraise(e),
         Err(e) => match e.downcast::<InterpError>() {
-            Ok(ie) if ie.1 == ErrorKind::Exception => Err(ie.0),
+            Ok(ie) if ie.1 != ErrorKind::Throwable => Err(ie.0),
             Ok(ie) => raise(ie.0, ie.1),
             Err(e) => std::panic::resume_unwind(e),
         },
@@ -339,7 +345,7 @@ pub mod cxx {
     /// Throws `lean::exception(msg)` or `lean::throwable(msg)`.
     pub fn throw(kind: ErrorKind, msg: &str) -> ! {
         let class = match kind {
-            ErrorKind::Exception => "lean::exception",
+            ErrorKind::Exception | ErrorKind::Lacks => "lean::exception",
             ErrorKind::Throwable => "lean::throwable",
         };
         let Some(abi) = abi() else {
@@ -355,7 +361,7 @@ pub mod cxx {
             (abi.throwable_new)(obj, c.as_ptr());
             drop(c);
             let typeinfo = match kind {
-                ErrorKind::Exception => {
+                ErrorKind::Exception | ErrorKind::Lacks => {
                     *(obj as *mut *const *const c_void) = abi.exception_vtable.add(2);
                     abi.exception_typeinfo
                 }
@@ -393,6 +399,11 @@ pub trait Env {
     /// that waits for the very thread that asks.
     fn waits_for(&self, _f: FnId) -> bool {
         false
+    }
+
+    /// spec 031 FR18: why the native code of the extern `f` isn't there, where that's known ([`crate::library::LoadList::lacks`]).
+    fn lacks_code(&self, _f: &Name) -> Option<String> {
+        None
     }
 
     /// Why it gives no function `f`, where that is more than that none has the name.
@@ -2943,6 +2954,9 @@ impl Interp {
             with_library(code.library, |i| i.call_slots(code.id, &vals))
         } else {
             if code.is_extern {
+                if let Some(why) = self.env.lacks_code(&code.name) {
+                    return Err(Box::new(InterpError(why, ErrorKind::Lacks)));
+                }
                 // The message names the boxed symbol as Lean's does, whatever the arity.
                 let (mangled, boxed) = native::names(&*self.env, code, true);
                 let boxed = boxed.unwrap_or_default();

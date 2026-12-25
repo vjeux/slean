@@ -7,7 +7,8 @@ mod archive;
 use archive::*;
 
 /// spec 031 FR18: an unpacked archive's shared libraries (versioned too), static libraries,
-/// object files and programs (of any system, whatever their names) are removed, nothing else is (the text files Lake
+/// object files (a module's too, whose name ends otherwise) and programs (of any system, whatever their names) are removed, and so
+/// is the trace by which slean would take the C of a module for its own; nothing else is (the text files Lake
 /// writes beside a library, its `.hash`, `.trace` and `.rsp`, included), a
 /// symbolic link is removed without following it, and the marker records the URL.
 #[cfg(unix)]
@@ -27,6 +28,7 @@ fn unpacked_archives_lose_their_native_binaries() {
         "lib/libfoo.a",
         "lib/libfoo.so.1",
         "ir/Foo.o",
+        "ir/Foo.c.o.export",
         "lib/foo.dll",
     ];
     let kept = [
@@ -39,8 +41,10 @@ fn unpacked_archives_lose_their_native_binaries() {
         "lib/lean/libFoo.so.trace",
         "lib/libfoo.so.rsp",
         "ir/Foo.o.hash",
+        "ir/Foo.c.hash",
     ];
-    for f in native.iter().chain(kept.iter()) {
+    let own = "ir/Foo.c.trace";
+    for f in native.iter().chain(kept.iter()).chain([&own]) {
         write(&dir.join(f));
     }
     // Programs: Linux's, macOS's (one architecture, two) and Windows'; not a script, nor an empty file.
@@ -68,7 +72,8 @@ fn unpacked_archives_lose_their_native_binaries() {
         mark_archive(&dir, "https://example/x.tgz").unwrap(),
         native.len() + programs.len() + 1
     );
-    for f in native.into_iter().chain(programs.map(|(f, _)| f)) {
+    let gone = programs.map(|(f, _)| f).into_iter().chain([own]);
+    for f in native.into_iter().chain(gone) {
         assert!(!dir.join(f).exists(), "{f}");
     }
     for f in kept.into_iter().chain(texts.map(|(f, _)| f)) {
@@ -76,10 +81,22 @@ fn unpacked_archives_lose_their_native_binaries() {
     }
     assert!(std::fs::symlink_metadata(dir.join("lib/libsys.so")).is_err());
     assert!(outside.join("libsystem.so").exists());
-    assert_eq!(
-        std::fs::read_to_string(dir.join(ARCHIVE_MARKER)).unwrap(),
-        "https://example/x.tgz\n"
-    );
+    let marker = || std::fs::read_to_string(dir.join(ARCHIVE_MARKER)).unwrap();
+    let whole = marker();
+    assert_eq!(whole.lines().next(), Some("https://example/x.tgz"));
+    // What is made here stays; but in a directory that an older slean unpacked, whose marker is the URL alone, a module's object is
+    // still the archive's, and goes.
+    let made = dir.join("lib/lean/libFoo.so");
+    write(&made);
+    bring_up_to_date(&dir).unwrap();
+    assert!(made.exists() && marker() == whole);
+    std::fs::write(dir.join(ARCHIVE_MARKER), "https://example/x.tgz\n").unwrap();
+    write(&dir.join("ir/Foo.c.o.export"));
+    bring_up_to_date(&dir).unwrap();
+    assert!(!made.exists() && !dir.join("ir/Foo.c.o.export").exists() && marker() == whole);
+    // (nobody's archive)
+    bring_up_to_date(&outside).unwrap();
+    assert_eq!(std::fs::read_dir(&outside).unwrap().count(), 1);
     let _ = std::fs::remove_dir_all(&root);
 }
 

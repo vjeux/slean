@@ -412,66 +412,38 @@ fn lib_name(m: &Obj) -> Name {
     Name::cast_ref(field(lib_of(m), 1)).clone()
 }
 
-/// spec 031 FR18: the libraries built from local sources whose native code needs an archive's,
-/// which is never loaded: a module's library one of whose imports' libraries it was linked without
-/// ([`module_rec_build_dynlib`]), a library's shared library some module of which imports an
-/// archive's module ([`crate::build::library::lean_lib_rec_build_shared`]). By path.
-static NEEDS_ARCHIVED: slean_base::sync::LazyLock<Mutex<std::collections::HashSet<String>>> =
-    slean_base::sync::LazyLock::new(|| Mutex::new(std::collections::HashSet::new()));
-
-/// spec 031 FR18: notes that the library at `file`, built from local sources, needs native code of
-/// a package whose build directory came from a downloaded archive ([`Archived`]).
-pub(crate) fn note_needs_archived(file: &lean_types::init::system::file_path::FilePath) {
-    NEEDS_ARCHIVED
-        .lock()
-        .unwrap_or_else(|e| e.into_inner())
-        .insert(file.to_string().as_str().to_string());
-}
-
-/// spec 031 FR18: which `Dynlib`s are never loaded (`--load-dynlib`, `--plugin`), by path, as they
-/// are asked for ([`Archived::has`]).
+/// spec 031 FR18: which `Dynlib`s of downloaded archives' packages aren't there, by path, as they are asked for
+/// ([`Archived::lacks`]).
 #[derive(Default)]
-struct Archived(std::collections::HashMap<String, bool>);
+pub(crate) struct Archived(std::collections::HashMap<String, Option<String>>);
 
 impl Archived {
-    /// Whether `lib` is never loaded: a library of a package whose build directory came from a
-    /// downloaded archive, or one whose native code needs such a library's (its initializers call the
-    /// archive's, which are not there: Duper's `Duper_Duper_Interface.so` failed on
-    /// `initialize_auto_Auto_Tactic`), noted or through a library it was linked with; their modules'
-    /// IR runs in the interpreter, as the archive's does. A library is looked at once, however many
-    /// others were linked with it: 30 modules each importing the two before it reach the first in a
-    /// million ways.
-    fn has(&mut self, lib: &Obj) -> bool {
+    /// The file for want of which `lib` can't be loaded, if so: it, or a library that it's linked with, was a downloaded archive's,
+    /// whose binaries were removed, and hasn't been made here since. (What is in an archive's directory was made here.) A library is
+    /// looked at once, however many others were linked with it: 30 modules each importing the two before it reach
+    /// the first in a million ways.
+    pub(crate) fn lacks(&mut self, lib: &Obj) -> Option<String> {
         let path = lean_types::init::system::file_path::FilePath::cast_ref(field(lib, 0));
         let path = path.to_string().as_str().to_string();
-        if let Some(&known) = self.0.get(&path) {
-            return known;
+        if let Some(known) = self.0.get(&path) {
+            return known.clone();
         }
-        let archived = crate::build::archive::in_archive(std::path::Path::new(&path))
-            || NEEDS_ARCHIVED
-                .lock()
-                .unwrap_or_else(|e| e.into_inner())
-                .contains(&path)
-            || LArray::<Obj>::cast_ref(field(lib, 2))
-                .iter()
-                .any(|d| self.has(d));
-        self.0.insert(path, archived);
-        archived
+        let file = std::path::Path::new(&path);
+        let is_gone = crate::build::archive::in_archive(file) && !slean_base::observe::exists(file);
+        let linked = LArray::<Obj>::cast_ref(field(lib, 2));
+        let lacks = match is_gone {
+            true => Some(path.clone()),
+            false => linked.iter().find_map(|d| self.lacks(d)),
+        };
+        self.0.insert(path, lacks.clone());
+        lacks
     }
-}
-
-/// spec 031 FR18: whether one of `imps` belongs to a package whose build directory came from a
-/// downloaded archive.
-pub(crate) fn imports_archived(imps: &LArray<Obj>) -> bool {
-    imps.iter()
-        .any(|imp| crate::build::package::from_archive(&crate::config::module::module_pkg(imp)))
 }
 
 /// `Module.fetchImportLibs self imps precompileModules precompileImports`: for each other library
 /// imported, once, its shared library when it (or every import) precompiles; for modules of the module's
 /// own library, their dynlibs when its modules precompile. What a shared library is linked with: a
-/// `lean` loads [`crate::build::in_memory::import_libs`]. An archive's are left out: they are not there
-/// (spec 031 FR18).
+/// `lean` loads [`crate::build::in_memory::import_libs`].
 #[allow(clippy::too_many_arguments)]
 #[lean_obj::lean_export(
     "_private.Lake.Build.Module.0.Lake.Module.fetchImportLibs",
@@ -500,10 +472,7 @@ pub fn module_fetch_import_libs(
             continue;
         }
         let is_own = lean_types::externs::init::prelude::name_beq(&own, &n);
-        let archived = crate::build::package::from_archive(&crate::config::module::module_pkg(imp));
-        let info = if archived {
-            None
-        } else if is_own {
+        let info = if is_own {
             precompile_modules.then(|| infos::module_dynlib(imp.clone()))
         } else {
             (precompile_imports || crate::config::lean_lib::should_precompile(lib_of(imp)))
@@ -1192,9 +1161,9 @@ fn module_deps(
     let mut ds: Vec<Obj> = extern_libs.iter().cloned().collect();
     ds.extend(dynlibs.iter().cloned());
     let mut ps: Vec<Obj> = plugins.iter().cloned().collect();
-    // spec 031 FR18: an archive's libraries are in importers' traces, never loaded.
+    // spec 031 FR18: a library that the lakefile names, but that was only in a downloaded archive
     let mut archived = Archived::default();
-    for lib in order.into_iter().filter(|l| !archived.has(l)) {
+    for lib in order.into_iter().filter(|l| archived.lacks(l).is_none()) {
         if lib.ctor().expect("a Dynlib").u8(0) != 0 {
             ps.push(lib);
         } else {
@@ -1377,18 +1346,8 @@ pub fn module_rec_fetch_pre_setup(
             let pre_imps = LArray::<Obj>::cast_ref(&pre_imps);
             let r = crate::build::in_memory::import_libs(Some(&m), pre_imps, sp, spi, &cx, log);
             let (imp_libs_job, mut log) = r?;
-            let mut ext_jobs = Vec::new();
-            if spi {
-                for el in crate::config::config_target::extern_libs(p.clone()).iter() {
-                    let (j, l) = fetch_j(infos::extern_lib_dynlib(el.clone()), log)?;
-                    ext_jobs.push(j);
-                    log = l;
-                }
-            }
-            let ext_job = crate::build::job_monad::collect_array(
-                &LArray::from_vec(ext_jobs),
-                LString::new("package external libraries"),
-            );
+            let (ext_job, l) = loaded_extern_libs(&lib, spi, &cx, log)?;
+            log = l;
             let dk = DATA_KIND_DYNLIB_M.get().clone();
             let fetch_in = |targets: Obj, caption: &str, log: Obj| {
                 parts(crate::build::target_fetch::target_array_fetch_in(
@@ -1433,6 +1392,22 @@ pub fn module_rec_fetch_pre_setup(
         };
         run().unwrap_or_else(|r| r)
     })
+}
+
+/// The job of the extern libraries of its package that the `lean` of a module of `lib` loads: all of them where it loads native code of its
+/// imports (`loads`).
+fn loaded_extern_libs(
+    lib: &Obj,
+    loads: bool,
+    cx: &crate::build::in_memory::Cx<'_>,
+    log: Obj,
+) -> Result<(Obj, Obj), Obj> {
+    if loads {
+        return crate::build::in_memory::extern_libs(lib, cx, log);
+    }
+    let caption = LString::new("package external libraries");
+    let none = crate::build::job_monad::collect_array(&LArray::new(), caption);
+    Ok((none, log))
 }
 
 /// The `bindM` chain of `recFetchPreSetup` over the input, import information, import
@@ -4309,7 +4284,11 @@ pub(crate) fn compile_c(
 ) -> Result<Obj, crate::util::elog::Failed> {
     use crate::config::module as md;
     let c_file = md::c_file(m.clone());
+    // spec 031 FR18: a downloaded archive's C is nobody's here, and it would become machine code: it's made of the module's
+    // source
+    let archived = crate::build::package::from_archive(&md::module_pkg(m));
     match HeldC::of(&arts) {
+        _ if archived => {}
         HeldC::File(c) => return Ok(c.into_inner()),
         HeldC::Pack(pack, _) => {
             if let Some(text) = slean_pack::c_text::of(&pack) {
@@ -5116,10 +5095,6 @@ pub fn module_rec_build_dynlib(
                     log,
                 ))?;
                 let (imps, log) = parts(crate::build::job_monad::job_await(ij, log))?;
-                // spec 031 FR18: linked without an archive's libraries, it is never loaded.
-                if imports_archived(LArray::<Obj>::cast_ref(&imps)) {
-                    note_needs_archived(&md::module_dynlib_file(m.clone()));
-                }
                 let r = module_fetch_import_libs(
                     &m,
                     LArray::<Obj>::cast_ref(&imps),
@@ -5494,18 +5469,8 @@ pub fn setup_edited_module(
             &cx,
             log,
         )?;
-        let mut ext = Vec::new();
-        if spi {
-            for el in crate::config::config_target::extern_libs(p.clone()).iter() {
-                let (j, l) = fetch_j(infos::extern_lib_dynlib(el.clone()), log)?;
-                ext.push(j);
-                log = l;
-            }
-        }
-        let ext_job = crate::build::job_monad::collect_array(
-            &LArray::from_vec(ext),
-            LString::new("package external libraries"),
-        );
+        let (ext_job, l) = loaded_extern_libs(field(&m, 0), spi, &cx, log)?;
+        log = l;
         let dk = DATA_KIND_DYNLIB_M.get().clone();
         let fetch_in = |t: Obj, caption: &str, log: Obj| {
             parts(crate::build::target_fetch::target_array_fetch_in(
@@ -6284,30 +6249,37 @@ mod tests {
 
     /// spec 031 FR18: a library linked with others is asked about once for each of them, not once for
     /// each way to reach it (64 libraries, each linked with the two before it), and is never loaded
-    /// when one of them, however far below, needs an archive's.
+    /// when one of them, however far below, was only in a downloaded archive.
     #[test]
     fn each_library_below_a_module_is_looked_at_once() {
+        let dir = std::env::temp_dir().join(format!("slean-lake-lacks-{}", std::process::id()));
+        std::fs::create_dir_all(dir.join("lib")).unwrap();
+        std::fs::write(dir.join(crate::build::archive::ARCHIVE_MARKER), "url\n").unwrap();
+        std::fs::write(dir.join("lib/made0.so"), "").unwrap();
         let of = |tag: &str| {
             let mut libs: Vec<Obj> = Vec::new();
             for i in 0..64usize {
                 let deps: Vec<Obj> = libs[i.saturating_sub(2)..].to_vec();
                 libs.push(crate::build::common::dynlib(
                     LString::new(&format!("{tag}{i}")),
-                    LString::new(&format!("/no/such/{tag}{i}.so")).into_obj(),
+                    LString::new(&match i {
+                        0 => dir.join(format!("lib/{tag}0.so")).display().to_string(),
+                        _ => format!("/no/such/{tag}{i}.so"),
+                    })
+                    .into_obj(),
                     LArray::from_vec(deps).into_obj(),
                     true,
                 ));
             }
             libs
         };
-        let (kept, needing) = (of("kept"), of("needing"));
-        note_needs_archived(&lean_types::init::system::file_path::FilePath::mk(
-            LString::new("/no/such/needing0.so"),
-        ));
+        // (the first of these is there, the first of those isn't)
+        let (made, gone) = (of("made"), of("gone"));
         let mut archived = Archived::default();
-        assert!(!archived.has(&kept[63]));
+        assert_eq!(archived.lacks(&made[63]), None);
         assert_eq!(archived.0.len(), 64);
-        assert!(needing.iter().rev().all(|l| archived.has(l)));
+        assert!(gone.iter().rev().all(|l| archived.lacks(l).is_some()));
         assert_eq!(archived.0.len(), 128);
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 }

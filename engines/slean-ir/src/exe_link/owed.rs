@@ -358,11 +358,11 @@ impl Owed {
                 self.more.extend(it.map(|a| a.to_string()));
             }
             None if of_llvms.is_some() => {
+                use slean_base::install::{Tool, how};
+                let how = how(&[Tool::Libcxx]);
                 self.no_library = Some(format!(
                     "C++ code of this link was compiled with LLVM's C++ library (`-stdlib=libc++`): it calls `{needed}`, and `{cc}` \
-                     finds no such library here. Stock Lean's toolchain brings one, slean's uses the system's. Install it: \
-                     `libc++-dev` and `libc++abi-dev` on Debian and Ubuntu, `libcxx-devel` and `libcxxabi-devel` on Fedora, `libc++` \
-                     on Arch Linux."
+                     finds no such library here. Stock Lean's toolchain brings one, slean's uses the system's. Install it: {how}."
                 ));
             }
             None => {}
