@@ -439,12 +439,8 @@ fn translate_quantified(
                 crate::sym::sym_m::lean_panic(
                     "PANIC at _private.Lean.Meta.Tactic.BVDecide.EPR.BitVec.0.Lean.Meta.Tactic.BVDecide.EPR.translateQuantified Lean.Meta.Tactic.BVDecide.EPR.BitVec:176:4: assertion violation: args.size == hyp.boundSorts.size\n    ",
                 );
-                return Err(
-                    crate::lean_globals::lean::exception::INST_INHABITED_EXCEPTION
-                        .get()
-                        .default()
-                        .clone(),
-                );
+                // `TranslateExprM` has a state, so its default is a fact with nothing in it.
+                return Ok(<QuantifiedFact as lean_types::derive::Inhabited>::default_value());
             }
             let mut mem_hyp_disjs = Vec::with_capacity(args.len());
             let mut mem_hyp_ofs = Vec::with_capacity(args.len());

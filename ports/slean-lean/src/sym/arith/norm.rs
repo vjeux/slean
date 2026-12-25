@@ -5344,12 +5344,17 @@ struct Node {
     kept: bool,
 }
 
-/// `unreachable!` in `visitCore`, at `line` and `column`: `default`, a node of the numeral 0, which the visit goes on with. A term
-/// whose head is an assigned metavariable gets there: `match_expr` sees its value, the match on the term doesn't.
-fn node_default(line: u32, column: u32) -> Res<Node> {
+/// The report of `unreachable!` in `visitCore`.
+fn unreachable_in_visit_core(line: u32, column: u32) {
     lean_panic(&format!(
         "PANIC at _private.Lean.Meta.Sym.Arith.Norm.0.Lean.Meta.Sym.Arith.visitCore Lean.Meta.Sym.Arith.Norm:{line}:{column}: unreachable code has been reached"
     ));
+}
+
+/// `unreachable!` in `visitCore`, at `line` and `column`: `default`, a node of the numeral 0, which the visit goes on with. A term
+/// whose head is an assigned metavariable gets there: `match_expr` sees its value, the match on the term doesn't.
+fn node_default(line: u32, column: u32) -> Res<Node> {
+    unreachable_in_visit_core(line, column);
     Ok(Node {
         r: rfl0(),
         re: RingExpr::num(Int::from_i64(0)),
@@ -6089,19 +6094,26 @@ impl Visit<'_> {
                 let Some(kv) = crate::sym::lit_values::get_int_value(k) else {
                     return self.visit_atom(d, e);
                 };
-                let Some((fa, f, a, k)) = bin_parts(e) else {
-                    return node_default(1567, 13);
-                };
-                let zpow_fn = self.norm(d, |n| crate::sym::arith::functions::get_zpow_fn(n))?;
-                if !self.is_inst(d, &zpow_fn, &f)? {
-                    self.unexpected(d, e)?;
-                    let na = self.visit(d, &a)?;
-                    let ra = self.normalize_node(d, &a, &na)?;
-                    return self.keep(d, e, &fa, &f, &a, &k, &ra, &rfl0());
+                if let Some((fa, f, a, k)) = bin_parts(e) {
+                    let zpow_fn = self.norm(d, |n| crate::sym::arith::functions::get_zpow_fn(n))?;
+                    if !self.is_inst(d, &zpow_fn, &f)? {
+                        self.unexpected(d, e)?;
+                        let na = self.visit(d, &a)?;
+                        let ra = self.normalize_node(d, &a, &na)?;
+                        return self.keep(d, e, &fa, &f, &a, &k, &ra, &rfl0());
+                    }
+                    let (e2, h2) = self.norm(d, |n| mk_zpow_step(n, e, &a, &kv))?;
+                    let n = self.visit(d, &e2)?;
+                    return self.chain_node(
+                        d,
+                        e,
+                        e2.clone(),
+                        &SResult::step(e2, h2, false, false),
+                        n,
+                    );
                 }
-                let (e2, h2) = self.norm(d, |n| mk_zpow_step(n, e, &a, &kv))?;
-                let n = self.visit(d, &e2)?;
-                return self.chain_node(d, e, e2.clone(), &SResult::step(e2, h2, false, false), n);
+                // (`unreachable!` where Lean's `do` wants `Unit`: it goes on with what follows.)
+                unreachable_in_visit_core(1567, 13);
             }
             let Some(kv) = crate::sym::lit_values::get_nat_value(k) else {
                 return self.visit_atom(d, e);
