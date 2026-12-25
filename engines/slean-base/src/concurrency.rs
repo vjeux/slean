@@ -16,6 +16,8 @@
 //!
 //! The counts here only bound how many threads work at once: no other memory is published through
 //! them, so their atomics are relaxed (the threads' joins order the work's own data).
+//! What they say, and that a list worked on by several has each index once, is proved in
+//! proofs/ThreadBudget.lean.
 
 use crate::fsgate::lent;
 use crate::sync::{Mutex, OnceLock};
