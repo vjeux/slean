@@ -566,6 +566,9 @@ struct Found {
 #[derive(Default, Serialize, Deserialize)]
 struct Record {
     commit: String,
+    /// Git's name for all of the commit's files: another commit that has them is the same question.
+    #[serde(default)]
+    tree: String,
     lean: String,
     /// Whether it's of the checks that a landing waits for, with a toolchain that isn't built as a release is: a file of its
     /// own, `<commit>.landing.json`.
@@ -577,6 +580,11 @@ struct Record {
 
 fn dir(root: &Path) -> PathBuf {
     root.join("target/full-check")
+}
+
+/// Git's name for all the files of `commit`, its tree's.
+fn files_of(root: &Path, commit: &str) -> Option<String> {
+    crate::git::out(root, &["rev-parse", &format!("{commit}^{{tree}}")]).ok()
 }
 
 impl Record {
@@ -598,18 +606,22 @@ impl Record {
             .filter(|r| r.landing == landing)
             .unwrap_or_else(|| Record {
                 commit: commit.to_string(),
+                tree: files_of(root, commit).unwrap_or_default(),
                 lean: slean_base::lean_release::VERSION.to_string(),
                 landing,
                 found: BTreeMap::new(),
             })
     }
 
-    /// Those of `commit` that lie here, other machines' among them.
+    /// Those of `commit` that lie here, other machines' among them, and those of a commit with the very same files: its message alone says
+    /// something else, as where a reader was named after the checks had run.
     fn all(root: &Path, commit: &str) -> Vec<Record> {
+        let files = files_of(root, commit);
+        let is_its = |r: &Record| r.commit == commit || Some(&r.tree) == files.as_ref();
         let there = std::fs::read_dir(dir(root)).into_iter().flatten().flatten();
-        let of = there.filter(|e| e.file_name().to_string_lossy().starts_with(commit));
-        of.filter_map(|e| Record::of_file(&e.path(), commit))
-            .collect()
+        let all = there.filter_map(|e| std::fs::read(e.path()).ok());
+        let all = all.filter_map(|text| serde_json::from_slice::<Record>(&text).ok());
+        all.filter(is_its).collect()
     }
 
     fn write(&self, root: &Path) -> Result<(), String> {
@@ -1850,6 +1862,7 @@ mod tests {
         let found = rows.iter().map(|(r, right)| (r.to_string(), found(*right)));
         let record = Record {
             commit: commit.into(),
+            tree: files_of(w, commit).unwrap(),
             lean: "4.0.0".into(),
             landing,
             found: found.collect(),
@@ -2007,6 +2020,40 @@ mod tests {
         let asked = asked_of_a_release(every[1].0).unwrap();
         let e = releasable(&w, &release).unwrap_err();
         assert!(e.contains("it did not run") && e.contains(&asked), "{e}");
+    }
+
+    /// spec 004 FR79, spec 035 FR34: what was right on a commit is right on one with the same files and another message, for a landing and for
+    /// a release; not on one with another file, whatever its record's name says.
+    #[test]
+    fn a_commit_with_the_same_files_was_checked() {
+        let r = of_this_lean("same-files");
+        let (w, git) = (r.dir(), crate::commits::tests::git);
+        let base = head(&w);
+        r.commit("ports/a/src/lib.rs", "a\n", "a program");
+        let checked = head(&w);
+        write_record(
+            &w,
+            &format!("{checked}.json"),
+            &checked,
+            false,
+            &every_right(),
+        );
+        assert_eq!(releasable(&w, &checked), Ok(vec![]));
+        assert_eq!(right(&w, &base, &checked), Ok(()));
+
+        git(&w, &["commit", "-q", "--amend", "-m", "a program, read"]);
+        let read = head(&w);
+        assert_ne!(read, checked);
+        assert_eq!(releasable(&w, &read), Ok(vec![]));
+        assert_eq!(right(&w, &base, &read), Ok(()));
+
+        std::fs::write(w.join("ports/a/src/lib.rs"), "b\n").unwrap();
+        git(
+            &w,
+            &["commit", "-q", "-a", "--amend", "-m", "a program, read"],
+        );
+        assert!(releasable(&w, &head(&w)).is_err());
+        assert!(right(&w, &base, &head(&w)).is_err());
     }
 
     /// spec 035 FR34: what a release's archive is built with, by its path; and none of this tree's crates is built with what isn't: no
