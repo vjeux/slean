@@ -65,7 +65,7 @@ const SLACK: Limits = Limits {
 /// How often a program's memory is looked at.
 const LOOK: Duration = Duration::from_millis(50);
 
-/// How many functions a process calls.
+/// How many functions a process calls at most ([`processes`]).
 const CHUNK: usize = 10;
 
 /// After how many calls that end the process, or never come back, a function's other calls are not made.
@@ -640,6 +640,15 @@ fn listed_reasons(
     format!("listed as different:{}", lines.collect::<String>())
 }
 
+/// The functions of `names` in their order, those together that one process calls. One that's listed as different has a process of its own: a fault that
+/// isn't slean's may have harmed the process that had it, whose later answers are nobody's then. (On Dec 25, 2026 the function behind such a one, whose
+/// whole work is to give its argument back, gave another text, and the same when it was asked again.)
+fn processes<'a>(names: &'a [String], listed: &BTreeMap<&str, Reason<'_>>) -> Vec<&'a [String]> {
+    let is_listed = |n: &String| listed.contains_key(n.as_str());
+    let together = names.chunk_by(|a, b| !is_listed(a) && !is_listed(b));
+    together.flat_map(|c| c.chunks(CHUNK)).collect()
+}
+
 /// Calls the library's functions on both sides and compares the answers: a summary, or the
 /// differences. Stock Lean's side is kept under `work` for the next run (`rerun`: made again).
 pub fn check(
@@ -690,12 +699,13 @@ pub fn check(
     let listed = std::fs::read_to_string(&list).map_err(|e| format!("{}: {e}", list.display()))?;
     let (names, not_called) = parse_names(&listed, &opts.filter);
 
+    let processes = processes(&names, allowed);
     let jobs: Vec<Job<(&str, &[String])>> = opts
         .types
         .iter()
         .flat_map(|ty| {
-            names.chunks(CHUNK).map(move |c| Job {
-                item: (ty.as_str(), c),
+            processes.iter().map(move |c| Job {
+                item: (ty.as_str(), *c),
                 cost: 1.0,
                 serial: false,
                 long: false,
@@ -1114,6 +1124,17 @@ mod tests {
             more_left_out(&known, &left_out(&[]), &[("unsafe".to_string(), 6)].into()).len(),
             1
         );
+    }
+
+    /// spec 040 FR105: what a function that's listed as different does to stock Lean's process counts for no other function.
+    #[test]
+    fn a_listed_function_has_a_process_of_its_own() {
+        let names: Vec<String> = (0..25).map(|i| format!("f{i:02}")).collect();
+        let list = parse_list("= a fault\nf03\nf04\n~ at times\nf20\n").unwrap();
+        let all = processes(&names, &list.differ);
+        assert_eq!(all.concat(), names);
+        let sizes: Vec<usize> = all.iter().map(|c| c.len()).collect();
+        assert_eq!(sizes, [3, 1, 1, 10, 5, 1, 4]);
     }
 
     /// spec 040 FR105: the tracked list parses; a name needs a reason above it, and has one place.
