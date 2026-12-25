@@ -458,10 +458,12 @@ fn generalize_match_discrs(
         let info = crate::meta_match::match_::matcher_info::env_entries::get_matcher_info_core_q(
             m.env().clone(),
             matcher_decl_name.clone(),
-        )
-        .get()
-        .cloned()
-        .expect("unreachable code: a matcher's info");
+        );
+        let Some(info) = info.get().cloned() else {
+            let decl = "_private.Lean.Meta.Tactic.Split.0.Lean.Meta.Split.generalizeMatchDiscrs";
+            let module = "Lean.Meta.Tactic.Split";
+            return crate::meta::imports::unreachable_meta(m, decl, module, 154, 59);
+        };
         let num_discr_eqs = crate::meta_match::match_::matcher_info::exports::get_num_discr_eqs(&info)
             .to_small()
             .unwrap_or(usize::MAX);
