@@ -16,7 +16,7 @@ pub(super) fn wrong(
     sysroot: (&str, &str),
 ) -> Result<Vec<String>, String> {
     let _ = std::fs::remove_dir_all(scratch);
-    let (plain, of_a_module) = ("A".repeat(237), "B".repeat(229));
+    let (plain, of_a_module) = ("A".repeat(super::LONGEST_NAME), "B".repeat(229));
     let files = [
         ("lean-toolchain", crate::util::TOOLCHAIN_FILE.to_string()),
         (

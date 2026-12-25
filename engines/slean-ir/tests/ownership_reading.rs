@@ -14,8 +14,8 @@ use slean_ir::interp::Env;
 use slean_ir::jit::{Jit, JitEnv};
 use slean_ir::name::Name;
 use slean_ir::types::{
-    Alt, Arg, CtorInfo, Decl, DeclInfo, Expr, ExternEntry, FnBody, Instr, IrType, LitObj, LitVal,
-    Nat, Param, Terminal,
+    Alt, Arg, CtorInfo, Decl, DeclInfo, Expr, ExternEntry, FnBody, Instr, IrType, Left, LitObj,
+    LitVal, Nat, Param, Terminal,
 };
 
 struct Decls(HashMap<Name, Arc<Decl>>);
@@ -311,7 +311,7 @@ fn a_reuse_writes_the_cell_and_releases_nothing() {
     let (a, b, c) = (leaf(1), leaf(2), leaf(4));
     let x = cell(1, &[a, b], 8, 1);
     let kept = number(x, 16);
-    let e = Expr::Reuse(1, info(3, 2, 0, 8), true, vars(&[2, 2]));
+    let e = Expr::Reuse(1, info(3, 2, 0, 8), Left::default(), vars(&[2, 2]));
     let y = run(
         [false; 2],
         ret(vec![set(3, TObject, e.clone())], v(3)),
@@ -331,6 +331,43 @@ fn a_reuse_writes_the_cell_and_releases_nothing() {
         (rc(y), tag_and_size(y), field(y, 0), rc(c)),
         (1, (3, 2), c, 4)
     );
+}
+
+/// `Own.Left`: what a reuse leaves in the cell as it is, isn't written: its tag and number of objects, and the fields that it names.
+/// The rest is. (Where it isn't the same, as here, the proofs' rule is `Eval.reuseOther`, which goes bad, and the check refuses the
+/// function.) With a tagged scalar, all is written into a new cell.
+#[test]
+fn a_reuse_writes_nothing_that_it_leaves() {
+    let (a, b, c) = (leaf(1), leaf(2), leaf(4));
+    let left = |cell, tag, fields: &[u32]| Left {
+        cell,
+        tag,
+        fields: fields.to_vec(),
+    };
+    for (left, want) in [
+        (left(false, false, &[]), ((3, 2), c, c)),
+        (left(true, false, &[]), ((3, 2), c, c)),
+        (left(true, true, &[]), ((1, 2), c, c)),
+        (left(true, false, &[0]), ((3, 2), a, c)),
+        (left(true, true, &[0, 1]), ((1, 2), a, b)),
+        (left(false, true, &[1]), ((1, 2), c, b)),
+    ] {
+        let x = cell(1, &[a, b], 8, 1);
+        let e = Expr::Reuse(1, info(3, 2, 0, 8), left.clone(), vars(&[2, 2]));
+        let written = || ret(vec![set(3, TObject, e.clone())], v(3));
+        let y = run([false; 2], written(), [x, c]);
+        assert_eq!((y, rc(y)), (x, 1), "{left:?}");
+        assert_eq!(
+            (tag_and_size(y), field(y, 0), field(y, 1)),
+            want,
+            "{left:?}"
+        );
+        if !left.cell {
+            let y = run([false; 2], written(), [lean_box(0), c]);
+            let made = (rc(y), tag_and_size(y), field(y, 0), field(y, 1));
+            assert_eq!(made, (1, (3, 2), c, c), "{left:?}");
+        }
+    }
 }
 
 /// `Eval.proj`, `Eval.elem`, `Eval.elemElse`: a field read, or an array's element, is the object's still: no count

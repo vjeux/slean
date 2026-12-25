@@ -567,11 +567,11 @@ impl<'a> SocketRef<'a> {
                 lean_inc(promise);
                 lean_inc(socket);
                 let r = {
-                    let _g = Guard::new();
+                    let g = Guard::new();
                     if (*s).closed {
                         stream::UV_EBADF
                     } else {
-                        stream::write(req, s as *mut Tcp, bufs)
+                        stream::write(g, req, s as *mut Tcp, bufs)
                     }
                 };
                 if r < 0 {

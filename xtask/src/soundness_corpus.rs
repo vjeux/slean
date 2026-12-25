@@ -966,12 +966,19 @@ pub(crate) fn resolve_pair(
 /// `oracle ir-ownership` ([`crate::ir_ownership`]) with the reference toolchain, given or elan's, which
 /// must be this branch's release of Lean.
 pub fn run_ir_ownership(stock: Option<&Path>, allow_other: bool) -> Result<(), String> {
+    crate::ir_ownership::run(&reference(stock, allow_other)?)
+}
+
+/// `oracle registers` ([`crate::registers`]), the same.
+pub fn run_registers(stock: Option<&Path>, allow_other: bool) -> Result<(), String> {
+    crate::registers::run(&reference(stock, allow_other)?)
+}
+
+fn reference(stock: Option<&Path>, allow_other: bool) -> Result<PathBuf, String> {
     let logs = std::env::temp_dir().join("slean-soundness-ref-logs");
     let dir = slean_oracle::toolchain::Reference::locate(stock, allow_other, &logs)?.dir;
-    let dir = dir
-        .canonicalize()
-        .map_err(|e| format!("{}: {e}", dir.display()))?;
-    crate::ir_ownership::run(&dir)
+    dir.canonicalize()
+        .map_err(|e| format!("{}: {e}", dir.display()))
 }
 
 /// spec 040 FR92: the `.lean` files of slean-tests' adversarial suite, `tests/lean/adversarial/`

@@ -656,6 +656,16 @@ impl SimpHost for MetaCtx<'_> {
         }
     }
 
+    fn simp_universes_of_whole(
+        chk: &mut slean_meta_arena::Checker<'_, Self>,
+        n: NameId,
+    ) -> Option<usize> {
+        use lean_types::lean::declaration::ConstantValApi as _;
+        let name = chk.ctx.name_obj(&chk.st, n);
+        let c = crate::env::environment::find_info_val(&chk.ctx.env, &name, false)?;
+        Some(c.level_params().iter().count())
+    }
+
     fn simp_record_congr(chk: &mut slean_meta_arena::Checker<'_, Self>, n: NameId) {
         if let Some(d) = &mut seed(chk).diag {
             d.congr.push(n);

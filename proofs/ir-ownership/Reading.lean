@@ -8,43 +8,53 @@ open Own
 namespace Dump
 def isObj (t : String) : Bool := t == "obj" || t == "tobj"
 def arg : IrOwnership.Arg → Arg | .var x => .var x | .erased => .erased
-def param (p : IrOwnership.Param) : Param := ⟨p.x, p.borrow, isObj p.ty, p.untouched⟩
+def param (p : IrOwnership.Param) : Param := ⟨p.x, p.borrow, isObj p.ty, p.untouched, p.held⟩
 /-- The constructor's index, and its cell's layout: how many objects, `USize`s and other bytes, as one
 number (0 for a tagged scalar). Two cells of as many bytes may hold another number of objects, which their
 header says and a release goes by. -/
 def kind (c : IrOwnership.Ctor) : Kind :=
   (c.cidx, if c.isRef then (c.size * 2 ^ 16 + c.usize) * 2 ^ 16 + c.ssize + 1 else 0)
+/-- The layout of the cell that a number of type `t` has to itself. -/
+def cellOf (t : String) : Nat := (if t == "usize" then 2 ^ 16 else if t == "float32" then 4 else 8) + 1
 /-- A number's place in a cell: after `n` words, `o` bytes on, and its type (a place is never read at another type
-than it is written at). Never 0, a boxed number's. -/
+than it is written at). Never 0, a small number's. -/
 def place (n o : Nat) (t : String) : Nat :=
   ((n * 2 ^ 16 + o) * 8 + ["usize", "u8", "u16", "u32", "u64", "float", "float32"].idxOf t) + 1
 
-/-- What the code around an expression says of it: whether a function is compiled from C; and whether this code is compiled
-just in time, which reads a constant as the interpreter's own object, counted as any other. In an object file a constant is
-persistent. -/
+/-- What the code around an expression says of it: whether a function is compiled from C; whether this code is compiled
+just in time, which reads a constant as the interpreter's own object, counted as any other (in an object file a constant is
+persistent); and which parameters of a function are erased. -/
 structure Around where
   c : String → Bool
   jit : Bool
+  erased : String → Nat → Bool
+
+/-- What a call gives `f`. For an erased parameter that is nothing: the function doesn't look at it (`fn` refuses one that does),
+and the boxed version of a function may give an object there. -/
+def given (r : Around) (f : String) (ys : List IrOwnership.Arg) : List Arg :=
+  ys.mapIdx fun i y => if r.erased f i then .erased else arg y
 
 def expr (r : Around) (t : String) : IrOwnership.Expr → Option Expr
   | .ctor c ys => some (.ctor (kind c) c.isRef (ys.map arg))
   | .reset .. => none
-  | .reuse x tag c ys => if tag = 0 then none else some (.reuse x (kind c) (ys.map arg))
+  | .reuse x tag c left ys =>
+    let (cell, fields) := left.getD (0, [])
+    some (.reuse x (kind c) (ys.map arg) { cell := cell != 0, tag := tag == 0, fields })
   | .proj i x => some (.proj i x)
   | .uproj n x => some (.scalar (place n 0 "usize") x)
   | .sproj n o x => some (.scalar (place n o t) x)
-  | .unbox x => some (.scalar 0 x)
+  | .unbox x => some (if t == "u8" || t == "u16" || t == "u32" then .scalar 0 x else .unbox (cellOf t) (place 0 0 t) x)
   -- (what a constant of C's is, only C knows: no signature is given for it)
   | .fap f [] => some (if r.c f then .call f [] else if r.jit then .interp f else .const f)
   -- a read of an array's element, which it does not count, or of what stands for one the array has not: Lean's, a C
   -- function, and none of the user's of that name
   | .fap f ys => match (if r.c f then f else ""), ys with
-    | "Array.getInternalBorrowed", [_, .var x, _, _] | "Array.ugetBorrowed", [_, .var x, _, _] => some (.elem .erased x)
-    | "Array.get!InternalBorrowed", [_, d, .var x, _] => some (.elem (arg d) x)
-    | _, _ => some (.call f (ys.map arg))
+    | "Array.getInternalBorrowed", [_, .var x, i, _] | "Array.ugetBorrowed", [_, .var x, i, _] => some (.elem .erased x (arg i))
+    | "Array.get!InternalBorrowed", [_, d, .var x, i] => some (.elem (arg d) x (arg i))
+    | _, _ => some (.call f (given r f ys))
   | .pap f ys => some (.pap f (ys.map arg))
   | .ap f ys => some (.ap f (ys.map arg))
-  | .box u x => some (if u == "u8" || u == "u16" || u == "u32" then .small x else .boxed x)
+  | .box u x => some (if u == "u8" || u == "u16" || u == "u32" then .small x else .boxed (cellOf u) (place 0 0 u) x)
   | .num n => some (if isObj t && n ≥ 2 ^ 63 then .leaf s!"{n}" else .num n)
   | .str s => some (.leaf s)
   | .isShared x => some (.isShared x)
@@ -72,15 +82,52 @@ partial def term (r : Around) (st : List Nat) : IrOwnership.Term → Option Term
   | .jmp j ys => some (.jmp j (ys.map arg))
   | .unreachable => some .unreachable
 end
+mutual
+/-- The variables that code reads or changes. -/
+partial def used : Body → List Nat | .mk is t => is.flatMap usedI ++ usedT t
+partial def usedI : Instr → List Nat
+  | .vdecl _ _ e => usedE e | .jdecl _ _ b => used b
+  | .set x _ y => x :: usedA [y] | .setTag x _ => [x] | .sset x _ y => [x, y] | .inc x _ => [x] | .dec x _ => [x] | .del x => [x]
+partial def usedE : Expr → List Nat
+  | .ctor _ _ ys | .frame _ _ ys | .call _ ys | .pap _ ys => usedA ys
+  | .reuse x _ ys _ | .ap x ys => x :: usedA ys
+  | .proj _ x | .scalar _ x | .unbox _ _ x | .boxed _ _ x | .small x | .isShared x => [x]
+  | .elem d x i => x :: usedA [d, i]
+  | .const _ | .interp _ | .leaf _ | .num _ => []
+partial def usedT : Term → List Nat
+  | .case x as => x :: as.flatMap fun | .ctor _ _ b | .default b => used b
+  | .ret a => usedA [a] | .jmp _ ys => usedA ys | .unreachable => []
+partial def usedA (ys : List Arg) : List Nat := ys.filterMap fun | .var x => some x | .erased => none
+end
 def fn (f : IrOwnership.Fn) : Option Fn := do
   let c g := match f.callees.lookup g with | some (.extern _ _ sym) => sym != "" | _ => false
+  let erased g i := match f.callees.lookup g with
+    | some (.code ps ..) | some (.extern ps ..) => ps[i]?.any (·.ty == "◾")
+    | _ => false
+  let b ← body ⟨c, f.path == "jit", erased⟩ f.stack f.body
+  -- (its callers don't say what they give there)
+  guard <| (f.params.filter (·.ty == "◾")).all fun p => !(used b).contains p.x
   return {
-    sig := ⟨f.params.map param, isObj f.ret⟩
+    sig := ⟨f.params.map param, isObj f.ret, f.retHeld⟩
     callees := f.callees.filterMap fun (g, c) => match c with
-      | .code ps r _ | .extern ps r _ =>
-        if (IrOwnership.borrowedResult g).isSome || c matches .extern [] _ _ then none else some (g, ⟨ps.map param, isObj r⟩)
+      | .code ps r h _ => if (IrOwnership.borrowedResult g).isSome then none else some (g, ⟨ps.map param, isObj r, h⟩)
+      -- (what C's code returns is held as it may be)
+      | .extern ps r _ => if (IrOwnership.borrowedResult g).isSome || ps.isEmpty then none else some (g, ⟨ps.map param, isObj r, false⟩)
       | .unknown => none
-    body := ← body ⟨c, f.path == "jit"⟩ f.stack f.body }
+    body := b }
+
+/-! What was erased isn't looked at: `f (x_1 : ◾) (x_2 : obj)`, and `g`, which takes the same, may be given anything for its first
+parameter. -/
+def read (body : String) : Option Fn :=
+  let head := "fn exe f 2 1 o ◾ 2 o obj obj notes 0 0 0 0 0 0 0 whole calls 1 g code 2 1 o ◾ 2 o obj obj 0 body "
+  match IrOwnership.pFn.run ((head ++ body).splitOn " ") with | .ok (g, []) => fn g | _ => none
+/-- What the call of `g` in `f` is given. -/
+def readCall (y : String) : Option (List Arg) := (read s!"1 let 3 obj fap g 2 {y} 2 ret 3").bind fun f =>
+  match f.body.is with | [.vdecl _ _ (.call _ ys)] => some ys | _ => none
+#guard readCall "_" == some [.erased, .var 2] && readCall "2" == some [.erased, .var 2]
+#guard readCall "1" == some [.erased, .var 2] && (read "0 ret 2").isSome
+#guard (read "0 ret 1").isNone && (read "1 let 3 obj pap g 1 1 ret 3").isNone && (read "1 let 3 obj fap g 2 _ 1 ret 3").isNone
+#guard (read "1 dec 1 1 1 0 ret 2").isNone && (read "1 block 1 1 4 o obj 0 ret 4 jmp 1 1 1").isNone
 end Dump
 
 namespace Cert
@@ -104,8 +151,9 @@ def obj : P Obj := do
   let tag ← list (do return (← nat, ← nat))
   let slots ← list (do return (← nat, ← val))
   let place ← list nat
+  let boxed ← list nat
   return { own, lenders, masked, slots, outer := is.contains 'o', persistent := is.contains 'p', immediate := is.contains 'i',
-           opened := is.contains 'u', untouched := is.contains 'n', tag := tag.head?, place := place.head? }
+           opened := is.contains 'u', untouched := is.contains 'n', asked := is.contains 'a', tag := tag.head?, place := place.head?, boxed := boxed.head? }
 
 /-- The states slean found a function's blocks to be entered in. -/
 def states : P (List (Nat × St)) := list (do return (← nat, { env := ← list (do return (← nat, ← val)), objs := ← list obj }))
@@ -162,7 +210,7 @@ partial def words : IrOwnership.Body → List String
 partial def wordsI : List IrOwnership.Instr → List String
   | [] => []
   | i :: is => (match i with
-    | .vdecl x t (.reuse _ _ c ys) => [s!"let {x} {t} {repr (IrOwnership.Expr.ctor c ys)}"]
+    | .vdecl x t (.reuse _ _ c _ ys) => [s!"let {x} {t} {repr (IrOwnership.Expr.ctor c ys)}"]
     | .vdecl x t e => [s!"let {x} {t} {repr e}"]
     | .jdecl j ps b => s!"join {j} {repr ps}" :: words b
     | .set x i y => [s!"set {x} {i} {repr y}"]
@@ -188,7 +236,7 @@ partial def numbers (J : Joins) : IrOwnership.Body → Bool
     | .case _ _ as => as.all fun | .ctor _ b | .default b => numbers J b
     | _ => true)
 partial def numbersI (J : Joins) : List IrOwnership.Instr → IrOwnership.Term → Bool
-  | .vdecl x _ (.reuse _ _ c _) :: is, t => numbersWritten J c 3 (List.range (8 * c.usize + c.ssize)) x is t && numbersI J is t
+  | .vdecl x _ (.reuse _ _ c _ _) :: is, t => numbersWritten J c 3 (List.range (8 * c.usize + c.ssize)) x is t && numbersI J is t
   | .jdecl _ _ b :: is, t => numbers J b && numbersI J is t
   | _ :: is, t => numbersI J is t
   | [], _ => true

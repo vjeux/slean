@@ -15,4 +15,6 @@ import Own.Jump
 import Own.Sound
 import Own.Same
 import Own.Loop
+import Own.Replace
+import Own.Total
 import Own.LoopProg

@@ -314,11 +314,11 @@ fn opt_of_kind(stx: &Syntax, k: &Name) -> Option<Option<Syntax>> {
     }
 }
 
-/// `$[$tk $x:ident]?` (`: $cat` or `<= $expty`): `Some(None)` for an empty optional.
-fn opt_ident(stx: &Syntax) -> Option<Option<Syntax>> {
+/// `$[$tk $x]?` (`: $cat` or `<= $expty`): `Some(None)` for an empty optional.
+fn opt_second(stx: &Syntax) -> Option<Option<Syntax>> {
     if is_none(stx) {
         Some(None)
-    } else if matches_null(stx, 2) && is_of_kind(&arg(stx, 1), &name(&["ident"])) {
+    } else if matches_null(stx, 2) {
         Some(Some(arg(stx, 1)))
     } else {
         None
@@ -348,8 +348,8 @@ fn parts(stx: &Syntax) -> Option<Parts> {
         return None;
     }
     let kind_opt = arg(stx, 4);
-    let cat = opt_ident(&arg(stx, 5))?;
-    let expty = opt_ident(&arg(stx, 6))?;
+    let cat = opt_second(&arg(stx, 5))?;
+    let expty = opt_second(&arg(stx, 6))?;
     let alts_node = arg(stx, 7);
     if !is_of_kind(&alts_node, &term("matchAlts")) {
         return None;
@@ -414,7 +414,7 @@ pub fn expand_elab_rules(m: &mut CommandM<'_>, stx: &Syntax) -> R<(Option<Name>,
             .map(|c| (None, c));
     }
     // `(kind := $kind)`
-    if !(matches_null(&kind_opt, 5) && is_of_kind(&arg(&kind_opt, 3), &name(&["ident"]))) {
+    if !matches_null(&kind_opt, 5) {
         return unsupported();
     }
     let kind = arg(&kind_opt, 3);
@@ -514,11 +514,12 @@ pub fn elab_elab(m: &mut CommandM<'_>, stx: &Syntax) -> R<()> {
     let prio_q = prio_q.map(|n| arg(&n, 3));
     let margs = args(&arg(stx, 7));
     let tail = arg(stx, 8);
-    let cat = arg(&tail, 1);
-    if !is_of_kind(&tail, &cmd("elabTail")) || !is_of_kind(&cat, &name(&["ident"])) {
+    if !is_of_kind(&tail, &cmd("elabTail")) {
         return unsupported();
     }
-    let Some(expected_type) = opt_ident(&arg(&tail, 2)) else {
+    // `$cat` names no kind: a command that ends before its category has `missing` there.
+    let cat = arg(&tail, 1);
+    let Some(expected_type) = opt_second(&arg(&tail, 2)) else {
         return unsupported();
     };
     let rhs = arg(&tail, 4);

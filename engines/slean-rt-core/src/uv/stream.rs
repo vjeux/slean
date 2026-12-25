@@ -6,7 +6,8 @@
 //! (pending requests complete with `ECANCELED`).
 
 use super::UV_EINVAL;
-use super::ev::{Handle, IoWatcher, Kind, Loop};
+use super::ev::{Handle, IN_USE, IoWatcher, Kind, Loop};
+use super::event_loop::Guard;
 #[cfg(unix)]
 use super::net_os::SO_REUSEADDR;
 use super::net_os::{
@@ -15,6 +16,7 @@ use super::net_os::{
     bind_raw, close_sock, connect_raw, getsockopt_so_error, is_valid_sock, listen_raw,
     setsockopt_raw, shutdown_wr_raw, sock_errno, sockname_raw, uv_sock_errno,
 };
+use core::cell::Cell;
 use core::ffi::{c_int, c_void};
 use core::mem::offset_of;
 use core::ptr::null_mut;
@@ -545,7 +547,7 @@ pub unsafe fn accept(server: *mut Tcp, client: *mut Tcp) -> c_int {
     }
 }
 
-/// `uv_read_start`
+/// `uv_read_start`. What is there to read already is read here and now, where [`at_once`] says so.
 ///
 /// # Safety
 /// `t` is a live `Tcp` at a stable address until closed, whose `alloc_cb` returns writable buffers
@@ -566,9 +568,57 @@ pub unsafe fn read_start(t: *mut Tcp, alloc_cb: AllocCb, read_cb: ReadCb) -> c_i
         (*t).read_cb = Some(read_cb);
         (*t).alloc_cb = Some(alloc_cb);
         let l = lp();
-        l.io_start(&mut (*t).io, super::ev::POLLIN);
         l.handle_start(t as *mut Handle);
+        if at_once() {
+            // (which waits for more where there's nothing yet)
+            do_read(t, false);
+        } else {
+            l.io_start(&mut (*t).io, super::ev::POLLIN);
+        }
         0
+    }
+}
+
+/// How much deeper in its stack than where it first did so a thread still does at once what it asks the loop for ([`at_once`]).
+const AT_ONCE_WITHIN: usize = 64 << 10;
+
+/// spec 010 FR98: whether the calling thread does what it asks the loop for itself, if that can be done now: reads what is there, or
+/// writes what the system takes. The loop's thread would do the same as soon as it has the lock, before this one goes on if it's
+/// quick, so a program can't tell.
+///
+/// Not from any depth: a program may read on and on, each time in a `sync` task that waits for the read before. Such a task runs where
+/// it's made if what it waits for is done, so each read would be made within the last until the stack is full. The loop's thread,
+/// which would hold up all others meanwhile, leaves it for its next round.
+fn at_once() -> bool {
+    thread_local!(static FIRST: Cell<usize> = const { Cell::new(0) });
+    let at = slean_base::stack::here();
+    let first = FIRST.get().max(at);
+    FIRST.set(first);
+    first - at < AT_ONCE_WITHIN && !super::event_loop::here()
+}
+
+/// Whether a read of the socket `fd` finds something now: bytes, their end or an error.
+fn is_readable(fd: RawSock) -> bool {
+    #[cfg(unix)]
+    {
+        let mut p = libc::pollfd {
+            fd,
+            events: libc::POLLIN,
+            revents: 0,
+        };
+        // SAFETY: one descriptor to look at, for no time.
+        unsafe { libc::poll(&mut p, 1, 0) > 0 }
+    }
+    #[cfg(windows)]
+    {
+        use windows_sys::Win32::Networking::WinSock::{POLLRDNORM, WSAPOLLFD, WSAPoll};
+        let mut p = WSAPOLLFD {
+            fd,
+            events: POLLRDNORM,
+            revents: 0,
+        };
+        // SAFETY: one descriptor to look at, for no time.
+        unsafe { WSAPoll(&mut p, 1, 0) > 0 }
     }
 }
 
@@ -605,10 +655,12 @@ unsafe fn stream_eof(t: *mut Tcp) {
     }
 }
 
+/// Reads what is there: `told` says that the poller has found something.
+///
 /// # Safety
 /// `t` is a live `Tcp` whose `alloc_cb` returns writable buffers of the length it reports; the
 /// caller holds the event-loop lock.
-unsafe fn do_read(t: *mut Tcp) {
+unsafe fn do_read(t: *mut Tcp, told: bool) {
     unsafe {
         (*t).flags &= !READ_PARTIAL;
         let mut count = 32;
@@ -617,7 +669,12 @@ unsafe fn do_read(t: *mut Tcp) {
             let (base, len) = ((*t).alloc_cb.unwrap())(t, 64 * 1024);
             let read_cb = (*t).read_cb.unwrap();
             if base.is_null() || len == 0 {
-                read_cb(t, UV_ENOBUFS);
+                // (whoever gives no buffer asks only whether there's something)
+                if told || is_readable((*t).io.fd) {
+                    read_cb(t, UV_ENOBUFS);
+                } else {
+                    lp().io_start(&mut (*t).io, super::ev::POLLIN);
+                }
                 return;
             }
             let n: isize = loop {
@@ -666,13 +723,25 @@ unsafe fn do_read(t: *mut Tcp) {
     }
 }
 
-/// `uv_write`: `bufs` must stay valid until the callback.
+/// `uv_write`: `bufs` must stay valid until the callback, which is called here and now if the system takes all of it, or refuses,
+/// and [`at_once`] says so.
+///
+/// spec 010 FR99: `g`, the event-loop lock, is given back while the system is at it: it sends what it takes there and then, and may do
+/// the receiver's part as well, which is long for a lock that every socket needs. Meanwhile the handle is [`IN_USE`], and `req` stays the
+/// first of the write queue: nobody else writes to the socket or calls `req` back, and nobody closes the descriptor. What others ask
+/// for waits behind it, or is left to this thread ([`is_back`]).
 ///
 /// # Safety
 /// `req` stays at its address and `bufs` (pointer and length pairs) stay readable until the
-/// request's callback ran, and `t` is a live `Tcp` at a stable address until closed; the caller
-/// holds the event-loop lock.
-pub unsafe fn write(req: *mut WriteReq, t: *mut Tcp, bufs: Vec<(*const u8, usize)>) -> c_int {
+/// request's callback ran, and `t` is a live `Tcp` at a stable address until closed.
+pub(crate) unsafe fn write(
+    g: Guard,
+    req: *mut WriteReq,
+    t: *mut Tcp,
+    bufs: Vec<(*const u8, usize)>,
+) -> c_int {
+    // SAFETY: the function's contract, with the lock held but for `give`, which gets what stays as it is meanwhile: the
+    // descriptor, and the buffers of a request that nobody frees.
     unsafe {
         if !is_valid_sock((*t).io.fd) {
             return UV_EBADF;
@@ -680,23 +749,70 @@ pub unsafe fn write(req: *mut WriteReq, t: *mut Tcp, bufs: Vec<(*const u8, usize
         if (*t).flags & WRITABLE == 0 {
             return UV_EPIPE;
         }
-        let empty_queue = (*t).write_queue_size == 0;
-        let l = lp();
-        l.req_register((*t).handle.of);
+        let first = (*t).write_queue.is_empty();
+        lp().req_register((*t).handle.of);
         (*t).write_queue_size += bufs.iter().map(|b| b.1).sum::<usize>();
         (*req).bufs = bufs;
         (*req).index = 0;
         (*req).error = 0;
         (*req).done = false;
         (*t).write_queue.push_back(req);
-        if !(*t).connect_req.is_null() {
-            // still connecting
-        } else if empty_queue {
-            do_write(t);
+        if !(*t).connect_req.is_null() || (*t).handle.flags & IN_USE != 0 {
+            // still connecting, or whoever writes just now goes on with it
+        } else if !first {
+            lp().io_start(&mut (*t).io, super::ev::POLLOUT);
+        } else if at_once() && (*t).write_completed.is_empty() {
+            // (none before it is waiting for its callback)
+            (*t).handle.flags |= IN_USE;
+            let (fd, bufs) = ((*t).io.fd, &(&(*req).bufs)[..]);
+            // (a thread that is stopped here would leave the socket so, as one that holds the lock)
+            let _held = slean_base::sync::unseen();
+            drop(g);
+            let took = give(fd, bufs);
+            let _g = Guard::new();
+            (*t).handle.flags &= !IN_USE;
+            is_back(t, req, took);
         } else {
-            l.io_start(&mut (*t).io, super::ev::POLLOUT);
+            do_write(t);
         }
         0
+    }
+}
+
+/// spec 010 FR99: the calling thread gave the system `req`, the first of `t`'s write queue, without the event-loop lock, and has that
+/// again: it calls `req` back if it's finished, and goes on with what others left to it.
+///
+/// # Safety
+/// `t` is a live `Tcp` whose requests are live; the caller holds the event-loop lock.
+unsafe fn is_back(t: *mut Tcp, req: *mut WriteReq, took: Result<usize, c_int>) {
+    unsafe {
+        let ended = wrote(t, req, took);
+        if (*t).handle.is_closing() {
+            // (the loop cancels what is left, and calls all of them back, `destroy`)
+            close_descriptors(t);
+            lp().make_close_pending(t as *mut Handle);
+            return;
+        }
+        if !ended {
+            return;
+        }
+        write_callbacks(t);
+        // those that were cancelled meanwhile ([`flush_write_queue`]) are the loop's to call back, or whose connection ends first
+        while let Some(&req) = (*t).write_queue.front()
+            && (*req).error != 0
+        {
+            write_req_finish(t, req);
+        }
+        if !(*t).connect_req.is_null() {
+            return;
+        }
+        // (`shutdown` waits for the queue)
+        if !(*t).write_completed.is_empty() || !(*t).shutdown_req.is_null() {
+            lp().io_feed(&mut (*t).io);
+        }
+        if !(*t).write_queue.is_empty() {
+            do_write(t);
+        }
     }
 }
 
@@ -714,73 +830,82 @@ unsafe fn write_req_finish(t: *mut Tcp, req: *mut WriteReq) {
             (*req).done = true;
         }
         (*t).write_completed.push_back(req);
-        lp().io_feed(&mut (*t).io);
     }
 }
 
+/// Gives the system the bytes of `left`: how many it took of them, or why it took none (`errno`).
+///
 /// # Safety
-/// `t` is a live `Tcp` whose queued requests are live with readable buffers (see `write`); the
-/// caller holds the event-loop lock.
-unsafe fn do_write(t: *mut Tcp) {
-    unsafe {
-        let mut count = 32;
+/// `fd` is an open socket, and each of `left` that many readable bytes.
+unsafe fn give(fd: RawSock, left: &[(*const u8, usize)]) -> Result<usize, c_int> {
+    #[cfg(unix)]
+    let n: isize = {
+        let iov: Vec<libc::iovec> = left
+            .iter()
+            .map(|&(p, n)| libc::iovec {
+                iov_base: p as *mut c_void,
+                iov_len: n,
+            })
+            .collect();
+        let iovcnt = iov.len().min(1024);
         loop {
-            let Some(&req) = (*t).write_queue.front() else {
-                return;
-            };
-            let r = &mut *req;
-            #[cfg(unix)]
-            let n: isize = {
-                let iov: Vec<libc::iovec> = r.bufs[r.index..]
-                    .iter()
-                    .map(|&(p, n)| libc::iovec {
-                        iov_base: p as *mut c_void,
-                        iov_len: n,
-                    })
-                    .collect();
-                let iovcnt = iov.len().min(1024);
-                loop {
-                    let n = if iovcnt == 1 {
-                        libc::write((*t).io.fd, iov[0].iov_base, iov[0].iov_len)
-                    } else {
-                        libc::writev((*t).io.fd, iov.as_ptr(), iovcnt as c_int)
-                    };
-                    if !(n == -1 && sock_errno() == libc::EINTR) {
-                        break n;
-                    }
-                }
-            };
-            #[cfg(windows)]
-            let n: isize = {
-                use windows_sys::Win32::Networking::WinSock::{WSABUF, WSASend};
-                let wbufs: Vec<WSABUF> = r.bufs[r.index..]
-                    .iter()
-                    .take(1024)
-                    .map(|&(p, n)| WSABUF {
-                        len: n.min(u32::MAX as usize) as u32,
-                        buf: p as *mut u8,
-                    })
-                    .collect();
-                let mut sent: u32 = 0;
-                if wbufs.is_empty() {
-                    0
+            // SAFETY: the function's contract.
+            let n = unsafe {
+                if iovcnt == 1 {
+                    libc::write(fd, iov[0].iov_base, iov[0].iov_len)
                 } else {
-                    let rc = WSASend(
-                        (*t).io.fd,
-                        wbufs.as_ptr(),
-                        // fits: at most 1,024 buffers (`take` above)
-                        wbufs.len() as u32,
-                        &mut sent,
-                        0,
-                        null_mut(),
-                        None,
-                    );
-                    if rc == 0 { sent as isize } else { -1 }
+                    libc::writev(fd, iov.as_ptr(), iovcnt as c_int)
                 }
             };
-            if n >= 0 {
-                // update the request
-                let mut left = n as usize;
+            if !(n == -1 && sock_errno() == libc::EINTR) {
+                break n;
+            }
+        }
+    };
+    #[cfg(windows)]
+    let n: isize = {
+        use windows_sys::Win32::Networking::WinSock::{WSABUF, WSASend};
+        let wbufs: Vec<WSABUF> = left
+            .iter()
+            .take(1024)
+            .map(|&(p, n)| WSABUF {
+                len: n.min(u32::MAX as usize) as u32,
+                buf: p as *mut u8,
+            })
+            .collect();
+        let mut sent: u32 = 0;
+        if wbufs.is_empty() {
+            0
+        } else {
+            // SAFETY: the function's contract.
+            let rc = unsafe {
+                WSASend(
+                    fd,
+                    wbufs.as_ptr(),
+                    // fits: at most 1,024 buffers (`take` above)
+                    wbufs.len() as u32,
+                    &mut sent,
+                    0,
+                    null_mut(),
+                    None,
+                )
+            };
+            if rc == 0 { sent as isize } else { -1 }
+        }
+    };
+    usize::try_from(n).map_err(|_| sock_errno())
+}
+
+/// The system `took` so many bytes of `req`, the first of `t`'s write queue, or refused it ([`give`]): whether it's finished. If not,
+/// the poller says when the system takes more.
+///
+/// # Safety
+/// `t` is a live `Tcp` whose requests are live; the caller holds the event-loop lock.
+unsafe fn wrote(t: *mut Tcp, req: *mut WriteReq, took: Result<usize, c_int>) -> bool {
+    unsafe {
+        let r = &mut *req;
+        let ended = match took {
+            Ok(mut left) => {
                 (*t).write_queue_size -= left;
                 while left > 0 {
                     let b = &mut r.bufs[r.index];
@@ -795,26 +920,46 @@ unsafe fn do_write(t: *mut Tcp) {
                 while r.index < r.bufs.len() && r.bufs[r.index].1 == 0 {
                     r.index += 1;
                 }
-                if r.index == r.bufs.len() {
-                    write_req_finish(t, req);
-                    if count > 0 {
-                        count -= 1;
-                        continue;
-                    }
-                    return;
-                }
-            } else {
-                let errno = sock_errno();
-                if !(errno == libc::EAGAIN || errno == libc::EWOULDBLOCK || errno == libc::ENOBUFS)
-                {
-                    (*req).error = -errno;
-                    write_req_finish(t, req);
+                (r.index == r.bufs.len()).then_some(0)
+            }
+            Err(e) if e == libc::EAGAIN || e == libc::EWOULDBLOCK || e == libc::ENOBUFS => None,
+            Err(e) => Some(-e),
+        };
+        // (cancelled while it was with the system, [`flush_write_queue`])
+        let ended = ended.or((r.error != 0).then_some(r.error));
+        let watched = !(*t).handle.is_closing();
+        match ended {
+            Some(error) => {
+                r.error = error;
+                write_req_finish(t, req);
+                if error != 0 && watched && (*t).connect_req.is_null() {
                     lp().io_stop(&mut (*t).io, super::ev::POLLOUT);
-                    return;
                 }
             }
-            lp().io_start(&mut (*t).io, super::ev::POLLOUT);
-            return;
+            None if watched => lp().io_start(&mut (*t).io, super::ev::POLLOUT),
+            None => {}
+        }
+        ended.is_some()
+    }
+}
+
+/// # Safety
+/// `t` is a live `Tcp` whose queued requests are live with readable buffers (see `write`); the
+/// caller holds the event-loop lock.
+unsafe fn do_write(t: *mut Tcp) {
+    unsafe {
+        for _ in 0..=32 {
+            let Some(&req) = (*t).write_queue.front() else {
+                return;
+            };
+            let took = give((*t).io.fd, &(&(*req).bufs)[(*req).index..]);
+            if !wrote(t, req, took) {
+                return;
+            }
+            lp().io_feed(&mut (*t).io);
+            if took.is_err() {
+                return;
+            }
         }
     }
 }
@@ -834,13 +979,18 @@ unsafe fn write_callbacks(t: *mut Tcp) {
     }
 }
 
+/// Whatever is in the write queue ends with `error`: now, or once the thread is back that gives the first one to the system
+/// ([`is_back`]).
+///
 /// # Safety
-/// `t` is a live `Tcp` whose queued requests are live.
+/// `t` is a live `Tcp` whose queued requests are live; the caller holds the event-loop lock.
 unsafe fn flush_write_queue(t: *mut Tcp, error: c_int) {
     unsafe {
-        while let Some(req) = (*t).write_queue.pop_front() {
+        for &req in &(*t).write_queue {
             (*req).error = error;
-            (*t).write_completed.push_back(req);
+        }
+        if (*t).handle.flags & IN_USE == 0 {
+            (*t).write_completed.extend((*t).write_queue.drain(..));
         }
     }
 }
@@ -925,8 +1075,9 @@ unsafe fn stream_connect(t: *mut Tcp) {
         }
         if error < 0 {
             flush_write_queue(t, UV_ECANCELED);
-            write_callbacks(t);
         }
+        // (those too that a connection before this one cancelled, [`is_back`])
+        write_callbacks(t);
     }
 }
 
@@ -946,7 +1097,7 @@ unsafe fn stream_io(w: *mut IoWatcher, events: u32) {
             super::ev::POLLHUP,
         );
         if events & (pin | perr | phup) != 0 {
-            do_read(t);
+            do_read(t, true);
         }
         if !is_valid_sock((*t).io.fd) {
             return;
@@ -961,7 +1112,8 @@ unsafe fn stream_io(w: *mut IoWatcher, events: u32) {
         if !is_valid_sock((*t).io.fd) {
             return;
         }
-        if events & (pout | perr | phup) != 0 {
+        // (whoever writes just now goes on with what is queued behind)
+        if events & (pout | perr | phup) != 0 && (*t).handle.flags & IN_USE == 0 {
             do_write(t);
             write_callbacks(t);
             if (*t).write_queue.is_empty() {
@@ -971,7 +1123,8 @@ unsafe fn stream_io(w: *mut IoWatcher, events: u32) {
     }
 }
 
-/// The kind-specific part of `uv_close` (`uv__stream_close`).
+/// The kind-specific part of `uv_close` (`uv__stream_close`), but for what is left to a thread that writes to the socket just now
+/// ([`is_back`]).
 ///
 /// # Safety
 /// `t` is a live `Tcp` of the loop `l`, whose lock the caller holds.
@@ -981,6 +1134,16 @@ pub unsafe fn close(l: &mut Loop, t: *mut Tcp) {
         read_stop(t);
         l.handle_stop(t as *mut Handle);
         (*t).flags &= !(READABLE | WRITABLE);
+        if (*t).handle.flags & IN_USE == 0 {
+            close_descriptors(t);
+        }
+    }
+}
+
+/// # Safety
+/// `t` is a live `Tcp` that nobody uses any more; the caller holds the event-loop lock.
+unsafe fn close_descriptors(t: *mut Tcp) {
+    unsafe {
         if is_valid_sock((*t).io.fd) {
             #[cfg(unix)]
             if (*t).io.fd > 2 {
@@ -1086,5 +1249,120 @@ pub unsafe fn keepalive(t: *mut Tcp, on: bool, delay: u32) -> c_int {
             (*t).flags &= !KEEPALIVE;
         }
         0
+    }
+}
+
+#[cfg(all(test, unix))]
+mod tests {
+    use super::*;
+    use core::ptr::without_provenance_mut;
+    use slean_base::sync::Mutex;
+
+    /// Who was called back, by the number in `data`, and with what.
+    static CALLED: Mutex<Vec<(usize, c_int)>> = Mutex::new(Vec::new());
+
+    unsafe fn write_ends(req: *mut WriteReq, status: c_int) {
+        // SAFETY: a live request.
+        let who = unsafe { (*req).data }.addr();
+        CALLED.lock().unwrap().push((who, status));
+    }
+    unsafe fn connect_ends(req: *mut ConnectReq, status: c_int) {
+        // SAFETY: as above.
+        let who = unsafe { (*req).data }.addr();
+        CALLED.lock().unwrap().push((who, status));
+    }
+    unsafe fn is_closed(h: *mut Handle) {
+        // SAFETY: a live handle.
+        let who = unsafe { (*h).data }.addr();
+        CALLED.lock().unwrap().push((who, 0));
+    }
+    fn called() -> Vec<(usize, c_int)> {
+        core::mem::take(&mut CALLED.lock().unwrap())
+    }
+
+    /// spec 010 FR99: while a thread gives the system a write, another connection of the socket fails, or the socket is closed: that write
+    /// isn't called back and the descriptor stays open until the thread is back, whatever the system said, and what was asked for after
+    /// it is called back after it. Here step by step, with the event loop's lock held all along.
+    #[test]
+    fn a_write_that_is_out_is_left_to_who_writes() {
+        const FIRST: usize = 1;
+        const SECOND: usize = 2;
+        const CONNECTION: usize = 3;
+        const SOCKET: usize = 4;
+        let bytes = b"abc";
+        for closes in [false, true] {
+            for (took, told) in [
+                (Ok(3), 0),
+                (Ok(1), UV_ECANCELED),
+                (Err(libc::EAGAIN), UV_ECANCELED),
+                (Err(libc::EPIPE), UV_EPIPE),
+            ] {
+                // SAFETY: the test's own socket, handle and requests, which live to its end; it alone uses the loop meanwhile.
+                unsafe {
+                    let g = Guard::new();
+                    let mut ends = [-1; 2];
+                    let pair =
+                        libc::socketpair(libc::AF_UNIX, libc::SOCK_STREAM, 0, ends.as_mut_ptr());
+                    assert_eq!(pair, 0);
+                    let is_open = || libc::fcntl(ends[0], libc::F_GETFD) != -1;
+                    let t = Box::into_raw(Box::new(Tcp::new()));
+                    assert_eq!(stream_open(t, ends[0], READABLE | WRITABLE), 0);
+                    (*t).handle.data = without_provenance_mut(SOCKET);
+                    let writes = [FIRST, SECOND].map(|who| {
+                        let mut req = WriteReq::new(write_ends, without_provenance_mut(who));
+                        req.bufs = vec![(bytes.as_ptr(), bytes.len())];
+                        Box::into_raw(Box::new(req))
+                    });
+                    for req in writes {
+                        lp().req_register((*t).handle.of);
+                        (*t).write_queue_size += bytes.len();
+                        (*t).write_queue.push_back(req);
+                    }
+                    (*t).handle.flags |= IN_USE;
+                    let mut connection = ConnectReq {
+                        cb: connect_ends,
+                        data: without_provenance_mut(CONNECTION),
+                    };
+                    if closes {
+                        g.lp().close(t.cast(), Some(is_closed), |lp| close(lp, t));
+                        assert_eq!(called(), []);
+                    } else {
+                        lp().req_register((*t).handle.of);
+                        (*t).connect_req = &mut connection;
+                        (*t).delayed_error = -libc::ECONNREFUSED;
+                        stream_connect(t);
+                        assert_eq!(called(), [(CONNECTION, -libc::ECONNREFUSED)]);
+                    }
+                    assert_eq!((*t).write_queue.front(), Some(&writes[0]));
+                    assert!(is_open());
+                    // the thread is back
+                    (*t).handle.flags &= !IN_USE;
+                    is_back(t, writes[0], took);
+                    if closes {
+                        assert!(!is_open());
+                        assert_eq!(called(), []);
+                    } else {
+                        assert!(is_open());
+                        assert_eq!(called(), [(FIRST, told)]);
+                        g.lp().close(t.cast(), Some(is_closed), |lp| close(lp, t));
+                    }
+                    drop(g);
+                    // and the loop's thread does the rest
+                    let mut all = Vec::new();
+                    while all.last().is_none_or(|&(who, _)| who != SOCKET) {
+                        std::thread::sleep(std::time::Duration::from_millis(1));
+                        all.extend(called());
+                    }
+                    let first = closes.then_some((FIRST, told));
+                    let rest = [(SECOND, UV_ECANCELED), (SOCKET, 0)];
+                    let rest: Vec<_> = first.into_iter().chain(rest).collect();
+                    assert_eq!(all, rest, "closes: {closes}, took {took:?}");
+                    assert_eq!((*t).write_queue_size, 0);
+                    assert_eq!(libc::close(ends[1]), 0);
+                    drop(Box::from_raw(t));
+                    writes.iter().for_each(|&req| drop(Box::from_raw(req)));
+                }
+            }
+        }
     }
 }

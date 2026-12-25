@@ -50,6 +50,13 @@ theorem St.untouched_setObj (p : St) {s} {o : Obj} (h : o.untouched = (p.get s).
   rw [St.get_setObj]; split
   · rename_i h1; rw [h1.1]; exact h
   · rfl
+
+/-- Nothing makes one forget that something is an object, or a number's cell. -/
+theorem St.asked_setObj (p : St) {s} {o : Obj} (h : o.asked = (p.get s).asked ∧ o.boxed = (p.get s).boxed) (t) :
+    ((p.setObj s o).get t).asked = (p.get t).asked ∧ ((p.setObj s o).get t).boxed = (p.get t).boxed := by
+  rw [St.get_setObj]; split
+  · rename_i h1; rw [h1.1]; exact h
+  · exact ⟨rfl, rfl⟩
 end
 
 /-! ## What is there -/
@@ -131,12 +138,15 @@ structure ObjOk (H : Heap) (F : Nat → List V) (rest : Nat → Nat) (α : Nat �
   pers : o.persistent = true → ∀ a, α s = .ptr a → ∃ c, H a = some c ∧ c.count = 0
   outer : o.outer = true → ∀ a, α s = .ptr a → Prot H F rest a
   lend : ∀ l, l ∈ o.lenders → l < p.objs.length ∧ (Alive p l → ∀ a, α s = .ptr a → Kept H F rest α l a)
+  /-- If it is an object at all: it may be a tagged scalar that no `case` has told apart from one. -/
   opened : o.opened = true → 0 < o.own ∧
-    ∃ a c, α s = .ptr a ∧ H a = some c ∧ c.count = 1 ∧ F a = Lent o.masked c.fields
+    ∀ a, α s = .ptr a → ∃ c, H a = some c ∧ c.count = 1 ∧ F a = Lent o.masked c.fields
   tag : Alive p s → o.immediate = false → ∀ t, o.tag = some t → ∃ a c, α s = .ptr a ∧ H a = some c ∧ c.tag = t
   slot : Alive p s → ∀ i w, lookup i o.slots = some w →
     ∃ a c v, α s = .ptr a ∧ H a = some c ∧ c.fields[i]? = some v ∧ VRel H α p.objs.length w v ∧
       ∀ t, w ≠ .flag t
+  asked : o.asked = true → ∃ a, α s = .ptr a
+  boxed : Alive p s → ∀ k, o.boxed = some k → ∃ a c, α s = .ptr a ∧ H a = some c ∧ c.tag = (0, k) ∧ c.fields = []
 
 /-- What is outside a function's run: `rest`, the references everything else holds, and `priv`, objects
 that nothing in the heap refers to. The function does not know of them, but for those it was given and has
@@ -266,11 +276,15 @@ theorem one (h : Sat P H F top W gv α e p) {s a c} (hs : s < p.objs.length) (ha
   rw [hc] at hd; cases hd; omega
 
 /-- An opened object is held once, by the function. -/
-theorem opened_one (h : Sat P H F top W gv α e p) {s} (hs : (p.get s).opened = true) :
-    ∃ a c, α s = .ptr a ∧ H a = some c ∧ c.count = 1 ∧ F a = Lent (p.get s).masked c.fields ∧
+theorem opened_one (h : Sat P H F top W gv α e p) {s} (hs : (p.get s).opened = true) {a} (ha : α s = .ptr a) :
+    ∃ c, H a = some c ∧ c.count = 1 ∧ F a = Lent (p.get s).masked c.fields ∧
       (p.get s).own = 1 ∧ refs F top a = 0 ∧ W.rest a = 0 ∧ held p α a = 1 ∧ cnt a gv = 0 := by
-  obtain ⟨h1, a, c, ha, hc, hn, hF⟩ := (h.objs s (h.opened_lt hs)).opened hs
-  exact ⟨a, c, ha, hc, hn, hF, h.one (h.opened_lt hs) ha hc hn h1⟩
+  obtain ⟨h1, h2⟩ := (h.objs s (h.opened_lt hs)).opened hs
+  obtain ⟨c, hc, hn, hF⟩ := h2 a ha
+  exact ⟨c, hc, hn, hF, h.one (h.opened_lt hs) ha hc hn h1⟩
+
+theorem opened_own (h : Sat P H F top W gv α e p) {s} (hs : (p.get s).opened = true) : 0 < (p.get s).own :=
+  ((h.objs s (h.opened_lt hs)).opened hs).1
 
 theorem reach_zero (h : Sat P H F top W gv α e p) {a b} (hz : refs F top a = 0) (hr : Reach F b a) : b = a := by
   cases hr with

@@ -86,11 +86,11 @@ impl Display for Expr {
         match self {
             Expr::Ctor(i, ys) => write!(f, "{i}{}", Args(ys)),
             Expr::Reset(n, x) => write!(f, "reset[{n}] x_{x}"),
-            Expr::Reuse(x, i, u, ys) => {
+            Expr::Reuse(x, i, left, ys) => {
                 write!(
                     f,
                     "reuse{} x_{x} in {i}{}",
-                    if *u { "!" } else { "" },
+                    if left.tag { "" } else { "!" },
                     Args(ys)
                 )
             }

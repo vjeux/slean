@@ -1,6 +1,7 @@
 # spec 006 FR18: what each library that slean ships with decides for it, and what says that the answer is right. Two
 # lines that say "nothing yet" are owed.
 # library	the crates that use it	its features	what it decides	what says that it is right
+allocator	regalloc2	-	which register, or place in the frame, each variable of a compiled function is in (the published regalloc2)	spec 048 FR11, FR12: whatever slean's own build compiles for users is held to a proved check
 blake3	slean-base slean-kernel slean-lake slean-lean slean-olean slean-pack	-	the names of what we keep: a pack's content, a cache's key, a seal	spec 007 FR3, spec 017 FR2: its test vectors are the library's own
 cadical-sys	slean-cadical	-	the solver behind `bv_decide`, and how it's built	spec 028 DEC-3; each proof of its is checked
 cranelift-codegen	slean-ir	-	the machine code of a function	spec 015 FR11 for its settings; `oracle ir-fuzz` against stock Lean

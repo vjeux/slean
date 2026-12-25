@@ -1121,6 +1121,12 @@ pub fn holder(path: &std::path::Path) -> Option<std::path::PathBuf> {
     has.then_some(pack)
 }
 
+/// Whether the module's pack `pack` has its `.ilean`.
+pub fn is_in(pack: &crate::raw::Pack) -> bool {
+    let ilean = crate::format::SectionKind::Ilean;
+    pack.sections.iter().any(|s| s.kind == ilean && s.rows > 0)
+}
+
 /// The `.ilean` the module pack at `pack` holds (its own), as `lean` wrote it.
 pub fn of_module_pack(pack: &std::path::Path) -> Option<Vec<u8>> {
     let section = held_of(pack)?;

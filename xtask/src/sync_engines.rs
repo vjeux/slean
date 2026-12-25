@@ -37,6 +37,7 @@ pub const ENGINE_CRATES: &[&str] = &[
     "slean-olean-abi",
     "slean-pack",
     "slean-snapshot",
+    "regalloc2",
 ];
 
 /// spec 036 FR3, FR4, FR8: Lean-version-pinned port and bridge crates edited in place on each

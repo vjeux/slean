@@ -423,7 +423,10 @@ impl Decoder {
             2 => Expr::Reuse(
                 self.var(f(0)?)?,
                 self.ctor_info(f(1)?)?,
-                o.ctor_u8(3 * 8)? != 0,
+                Left {
+                    tag: o.ctor_u8(3 * 8)? == 0,
+                    ..Left::default()
+                },
                 self.args(f(2)?)?,
             ),
             3 => Expr::Proj(self.small(f(0)?, "proj index")?, self.var(f(1)?)?),

@@ -224,6 +224,10 @@ pub(crate) const OWN_CORPORA: &[(&str, &str)] = &[
         "The ownership checkers on the IR slean lowers for Init, and on known bugs",
     ),
     (
+        "registers",
+        "The check of the registers that functions' variables were given, on Init for each platform, beside the proved one",
+    ),
+    (
         "kernel-fuzz",
         "Random declarations and questions for the kernel, against stock Lean's (spec 040 FR100)",
     ),
@@ -406,6 +410,12 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     }
     if a.corpus == "ir-ownership" {
         return crate::soundness_corpus::run_ir_ownership(
+            a.reference.as_deref(),
+            a.allow_other_reference,
+        );
+    }
+    if a.corpus == "registers" {
+        return crate::soundness_corpus::run_registers(
             a.reference.as_deref(),
             a.allow_other_reference,
         );

@@ -30,7 +30,7 @@ theorem set_live {a} {c : Cell} : ∀ b, Hv b ≠ none → Hv.set a (some c) b �
   · rw [Heap.set_ne _ _ e1]; exact hb
 
 theorem sameSet (hr : RelX P s H H' e e') {c : Both} {x i y v i' z s2}
-    (h : sameStep c s (.set x i y) (.set v i' z) = .ok s2) : i' = i ∧ ∃ a d fs, e x = .ptr a ∧ e' v = .ptr a ∧ H a = some d ∧ d.count = 1 ∧
+    (h : sameStep c s (.set x i y) (.set v i' z) = .ok s2) : i' = i ∧ e' v = e x ∧ ∀ a, e x = .ptr a → ∃ d fs, H a = some d ∧ d.count = 1 ∧
       H' a = some { d with fields := fs } ∧ fs.length = d.fields.length ∧ (i < d.fields.length →
         RelX P s2 (H.set a (some { d with fields := d.fields.set i (e.arg y) })) (H'.set a (some { d with fields := fs.set i (e'.arg z) })) e e') := by
   obtain ⟨Hv, F, top, W, α, hr⟩ := hr
@@ -48,11 +48,11 @@ theorem sameSet (hr : RelX P s H H' e e') {c : Both} {x i y v i' z s2}
       have hap : s.settled.apart r = true := by simpa using hap
       obtain ⟨q, h5, h⟩ := bind_ok h
       rw [settled_p] at h4 h5
-      obtain ⟨hop, a, d, hx, ha, hd, hc1⟩ := own1_ok hr.sat h4
+      refine ⟨rfl, isIt_ok hr.sat hr.names h2, fun a hx => ?_⟩
+      obtain ⟨hop, ha, d, hd, hc1⟩ := own1_ok hr.sat h4 hx
       obtain ⟨hH, hz, fs, hH', hl⟩ := three_cells hr hop ha hap hd hc1
-      have hv := isIt_ok hr.sat hr.names h2
       have hz' := argIs_ok hr.sat hr.names h3
-      refine ⟨rfl, a, d, fs, hx, by rw [hv, hx], hH, hc1, hH', hl, fun hi => ?_⟩
+      refine ⟨d, fs, hH, hc1, hH', hl, fun hi => ?_⟩
       obtain ⟨e1, ho⟩ := after_ok' h
       subst e1
       obtain ⟨F1, t1, _⟩ := set_ok hr.sat h5 hx hd hi
@@ -104,7 +104,7 @@ theorem sset_len {sigs find} {p q : St} {x k y} (h : step sigs find p (.sset x k
   cases h; rfl
 
 theorem sameTag (hr : RelX P s H H' e e') {c : Both} {x k v k' s2}
-    (h : sameStep c s (.setTag x k) (.setTag v k') = .ok s2) : k' = k ∧ ∃ a d fs, e x = .ptr a ∧ e' v = .ptr a ∧ H a = some d ∧ d.count = 1 ∧
+    (h : sameStep c s (.setTag x k) (.setTag v k') = .ok s2) : k' = k ∧ e' v = e x ∧ ∀ a, e x = .ptr a → ∃ d fs, H a = some d ∧ d.count = 1 ∧
       H' a = some { d with fields := fs } ∧
         RelX P s2 (H.set a (some { d with tag := (k, d.tag.2) })) (H'.set a (some { d with tag := (k, d.tag.2), fields := fs })) e e' := by
   obtain ⟨Hv, F, top, W, α, hr⟩ := hr
@@ -122,10 +122,10 @@ theorem sameTag (hr : RelX P s H H' e e') {c : Both} {x k v k' s2}
       have hap : s.settled.apart r = true := by simpa using hap
       obtain ⟨q, h5, h⟩ := bind_ok h
       rw [settled_p] at h4 h5
-      obtain ⟨hop, a, d, hx, ha, hd, hc1⟩ := own1_ok hr.sat h4
+      refine ⟨rfl, isIt_ok hr.sat hr.names h2, fun a hx => ?_⟩
+      obtain ⟨hop, ha, d, hd, hc1⟩ := own1_ok hr.sat h4 hx
       obtain ⟨hH, hz, fs, hH', hl⟩ := three_cells hr hop ha hap hd hc1
-      have hv := isIt_ok hr.sat hr.names h2
-      refine ⟨rfl, a, d, fs, hx, by rw [hv, hx], hH, hc1, hH', ?_⟩
+      refine ⟨d, fs, hH, hc1, hH', ?_⟩
       obtain ⟨e1, ho⟩ := after_ok' h
       subst e1
       obtain ⟨F1, t1, _⟩ := setTag_ok hr.sat h5 hx hd
@@ -138,7 +138,7 @@ theorem sameTag (hr : RelX P s H H' e e') {c : Both} {x k v k' s2}
       exact hr.waits.cell (d' := { d with tag := (k, d.tag.2) }) hd hH' rfl
 
 theorem sameNum (hr : RelX P s H H' e e') {c : Both} {x k y v k' z s2}
-    (h : sameStep c s (.sset x k y) (.sset v k' z) = .ok s2) : k' = k ∧ e' z = e y ∧ ∃ a d fs, e x = .ptr a ∧ e' v = .ptr a ∧ H a = some d ∧ d.count = 1 ∧
+    (h : sameStep c s (.sset x k y) (.sset v k' z) = .ok s2) : k' = k ∧ e' z = e y ∧ e' v = e x ∧ ∀ a, e x = .ptr a → ∃ d fs, H a = some d ∧ d.count = 1 ∧
       H' a = some { d with fields := fs } ∧ ∀ n, e y = .imm n →
         RelX P s2 (H.set a (some { d with nums := upd d.nums k n })) (H'.set a (some { d with nums := upd d.nums k n, fields := fs })) e e' := by
   obtain ⟨Hv, F, top, W, α, hr⟩ := hr
@@ -156,10 +156,10 @@ theorem sameNum (hr : RelX P s H H' e e') {c : Both} {x k y v k' z s2}
       have hap : s.settled.apart r = true := by simpa using hap
       obtain ⟨q, h5, h⟩ := bind_ok h
       rw [settled_p] at h4 h5
-      obtain ⟨hop, a, d, hx, ha, hd, hc1⟩ := own1_ok hr.sat h4
+      refine ⟨rfl, isIt_ok hr.sat hr.names h3, isIt_ok hr.sat hr.names h2, fun a hx => ?_⟩
+      obtain ⟨hop, ha, d, hd, hc1⟩ := own1_ok hr.sat h4 hx
       obtain ⟨hH, hz, fs, hH', hl⟩ := three_cells hr hop ha hap hd hc1
-      have hv := isIt_ok hr.sat hr.names h2
-      refine ⟨rfl, isIt_ok hr.sat hr.names h3, a, d, fs, hx, by rw [hv, hx], hH, hc1, hH', fun n _ => ?_⟩
+      refine ⟨d, fs, hH, hc1, hH', fun n _ => ?_⟩
       obtain ⟨e1, ho⟩ := after_ok' h
       subst e1
       obtain ⟨F1, t1, _⟩ := sset_ok hr.sat h5 (n := n) hx hd
@@ -225,6 +225,44 @@ theorem drop_waits {wait} {O : Nat → Prop} {vs r'} (hd : Drop H' vs r') : ∀ 
     · exact .inl ⟨h4, .free hc.symm hk h5⟩
     · exact .inr ⟨H1, Hv1, h4, .free hc.symm hk h5, h6⟩
 
+/-- What a release frees stays free. -/
+theorem drop_dead {H : Heap} {vs r} (hd : Drop H vs r) : ∀ {H1}, r = some H1 → ∀ {a}, H a = none → H1 a = none := by
+  have set : ∀ {H : Heap} {b c x}, H b = some c → ∀ {a}, H a = none → H.set b x a = none := by
+    intro H b c x hb a ha
+    rw [Heap.set_ne _ _ (fun e => by subst e; rw [hb] at ha; cases ha)]; exact ha
+  induction hd with
+  | nil H => intro H1 h a ha; cases h; exact ha
+  | imm _ ih => intro H1 h a ha; exact ih h ha
+  | dead _ => intro H1 h; cases h
+  | pers _ _ _ ih => intro H1 h a ha; exact ih h ha
+  | dec hc _ _ ih => intro H1 h a ha; exact ih h (set hc ha)
+  | free hc _ _ ih => intro H1 h a ha; exact ih h (set hc ha)
+
+/-- A release does the same where more is counted, of nothing that it frees. -/
+theorem drop_raise {d : Nat → Nat} {H : Heap} {vs r} (hd : Drop H vs r) : ∀ {H1}, r = some H1 → (∀ a, H1 a = none → d a = 0) →
+    Drop (raise d H) vs (some (raise d H1)) := by
+  induction hd with
+  | nil H => intro H1 h _; cases h; exact .nil _
+  | imm _ ih => intro H1 h hz; exact .imm (ih h hz)
+  | dead _ => intro H1 h; cases h
+  | pers hc h0 _ ih => intro H1 h hz; exact .pers (raise_some hc) (by simp [h0]) (ih h hz)
+  | @dec H a vs c k r hc hk _ ih =>
+    intro H1 h hz
+    refine .dec (k := k + d a) (raise_some hc) (by simp only [hk]; rw [ite_eq_right (by omega)]; omega) ?_
+    have := ih h hz
+    have e1 : raise d (H.set a (some { c with count := k + 1 })) = (raise d H).set a (some { c with count := k + d a + 1 }) := by
+      funext b
+      by_cases e : b = a
+      · subst e; simp only [raise, Heap.set_same, Option.map_some]; rw [ite_eq_right (by omega)]; congr 2; omega
+      · simp [raise, Heap.set_ne _ _ e]
+    rw [e1] at this; exact this
+  | @free H a vs c r hc hk hd ih =>
+    intro H1 h hz
+    have h0 : d a = 0 := hz a (drop_dead hd h (by simp))
+    refine .free (raise_some hc) (by simp [hk, h0]) ?_
+    have := ih h hz
+    rw [raise_set_none] at this; exact this
+
 theorem sameDec (hr : RelX P s H H' e e') {c : Both} {x k v k' s2 r'}
     (h : sameStep c s (.dec x k) (.dec v k') = .ok s2) (hd : Drop H' (List.replicate k' (e' v)) r') :
     ∃ H1 H1', r' = some H1' ∧ Drop H (List.replicate k (e x)) (some H1) ∧ RelX P s2 H1 H1' e e' := by
@@ -234,13 +272,14 @@ theorem sameDec (hr : RelX P s H H' e e') {c : Both} {x k v k' s2 r'}
   · cases h
   · rename_i hs
     simp only [sameInstr, Bool.not_eq_true', Bool.not_eq_false, Bool.and_eq_true, beq_iff_eq] at hs
-    obtain ⟨⟨h1, h2⟩, h3⟩ := hs
+    obtain ⟨h1, h2⟩ := hs
     subst h1
     obtain ⟨q, h5, h⟩ := bind_ok h
     rw [settled_p] at h5
-    obtain ⟨hHv, _⟩ := noDue_ok hr h3
-    have hdue : s.settled.due = [] := by unfold Two.settled; rw [ite_eq_left h3]
-    subst hHv
+    split at h
+    · cases h
+    rename_i hlive
+    simp only [Bool.not_eq_true', Bool.not_eq_false, List.all_eq_true, Bool.or_eq_true, beq_iff_eq] at hlive
     obtain ⟨e1, ho⟩ := after_ok' h
     subst e1
     rw [isIt_ok hr.sat hr.names h2] at hd
@@ -256,8 +295,7 @@ theorem sameDec (hr : RelX P s H H' e e') {c : Both} {x k v k' s2 r'}
       intro a ha
       rcases ha with ha | ⟨t, ht, ha⟩
       · obtain ⟨h8, _, _, h9, _⟩ := t1.priv a ha; exact ⟨h8, fun h => h9 (List.mem_append_left _ h)⟩
-      · obtain ⟨a', _, ha', _, _, _, _, h8, _, _, h9⟩ := t1.opened_one ht
-        rw [ha] at ha'; cases ha'
+      · obtain ⟨_, _, _, _, _, h8, _, _, h9⟩ := t1.opened_one ht ha
         refine ⟨h8, fun h => ?_⟩
         have := cnt_pos.2 (List.mem_append_left [] h); omega
     have hlen : p1.objs.length = s.p.objs.length := by rw [m1.len, o0]
@@ -271,10 +309,17 @@ theorem sameDec (hr : RelX P s H H' e e') {c : Both} {x k v k' s2 r'}
     · obtain ⟨_, _, h11, _⟩ := dec_step hr.sat h5 h9; cases h11
     · obtain ⟨H2, F2, h11, t2, _⟩ := dec_step hr.sat h5 h9
       cases h11
-      refine ⟨H1, H1', h8, h9, _, F2, top, W, α, Rel.next t2 ?_ ho (by rw [settled_wait]; exact h10) ?_ ?_⟩
+      have hl : ∀ r n, (r, n) ∈ s.settled.due → n ≠ 0 → ∀ a, α r = .ptr a → H1 a ≠ none := fun r n hm hn a ha => by
+        have := (hlive _ hm).resolve_left hn
+        obtain ⟨d, hd⟩ := t2.live (alive_sound this) ha
+        rw [hd]; simp
+      refine ⟨_, H1', h8, by rw [(settled_ok hr).due]; exact drop_raise h9 rfl fun a ha => dueAt_zero fun r n hm hra =>
+        Classical.byContradiction fun hn => hl r n hm hn a hra ha, H1, F2, top, W, α,
+        Rel.next t2 ?_ ho (by rw [settled_wait]; exact h10) rfl fun r n hm => ?_⟩
       · rw [settled_names]; exact hr.names.sub (by simp [hlen]) fun _ h => h
-      · rw [hdue]; exact (raise_zero fun _ _ _ _ => rfl).symm
-      · rw [hdue]; intro _ _ h; cases h
+      · obtain ⟨h12, _⟩ := (settled_ok hr).dueOk r n hm
+        rw [settled_p] at h12
+        exact ⟨by simp [hlen]; omega, fun hn a ha => hl r n hm hn a ha⟩
 
 theorem due_none {l : List (Nat × Nat)} {a} (h : dueAt α l a = 0) : ∀ r n, (r, n) ∈ l → α r = .ptr a → n = 0 := by
   induction l with

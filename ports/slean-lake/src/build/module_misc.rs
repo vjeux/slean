@@ -248,7 +248,8 @@ fn core_outputs(m: &Obj) -> Vec<FilePath> {
     ]
 }
 
-fn all_outputs(m: &Obj) -> Vec<FilePath> {
+/// The files that a build of the module `m` by stock Lake makes, but for its records.
+pub(crate) fn all_outputs(m: &Obj) -> Vec<FilePath> {
     let mut files = vec![md::module_ltar_file(m.clone())];
     files.extend(core_outputs(m));
     files

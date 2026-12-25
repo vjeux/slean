@@ -2,7 +2,7 @@
 //!
 //! - `slean-tests`: slean's own dedicated Lean tests (`tests/lean/**/*.lean` of the slean
 //!   checkout, e.g. environment branching and realizations, restore rules, parser recovery),
-//!   each run as `lean -o F.olean F.lean` in a fresh copy of its directory
+//!   each run as `lean -DmaxErrors=0 -o F.olean F.lean` in a fresh copy of its directory
 //!   on both sides; exit status, output and the .olean's bytes compared. A test's modules of its
 //!   own (`import M` where `M.lean` is in the test's directory, `M.N` in `M/N.lean`) are compiled
 //!   first, each after its own such imports, with the copy on `LEAN_PATH` (spec 040 FR119); they
@@ -212,7 +212,13 @@ impl Corpus for SleanTests {
                     setup,
                     step: Step {
                         program: Program::Tool(Tool::Lean),
-                        args: vec!["-o".into(), format!("{stem}.olean"), file],
+                        // (All that a test says is compared: Lean leaves out what comes after the hundredth error.)
+                        args: vec![
+                            "-DmaxErrors=0".into(),
+                            "-o".into(),
+                            format!("{stem}.olean"),
+                            file,
+                        ],
                     },
                     expect: vec![],
                     output: OutputMode::Exact,
@@ -256,7 +262,7 @@ impl Corpus for SleanTests {
             }
         }
         let mut notes = vec![format!(
-            "the files of {}: each run as `lean -o F.olean F.lean` in a fresh copy of its directory, output and .olean bytes compared; those of {EXECUTABLES} also built with `lake build` and run as executables",
+            "the files of {}: each run as `lean -DmaxErrors=0 -o F.olean F.lean` in a fresh copy of its directory, output and .olean bytes compared; those of {EXECUTABLES} also built with `lake build` and run as executables",
             root.join("tests").join("lean").display()
         )];
         notes.extend(left_out);

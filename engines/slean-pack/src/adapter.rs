@@ -10,8 +10,8 @@
 //!   to its exact scalar bytes (its `Expr.Data` and binder or `let` flag). Anything else stays
 //!   generic, so nothing is guessed.
 //!
-//! [`module_files`] writes the files back from a pack: the term tables thawed into a slean-term
-//! store, every object re-encoded (slean-olean's encoder recomputing every computed field) and
+//! [`module_files`] writes the files back from a pack: every object encoded from the pack's rows (slean-olean's
+//! encoder, which reads each term's row where an object needs it, and computes every computed field) and
 //! compacted as Lean's `saveModuleDataParts` does.
 
 use crate::format::*;
@@ -24,7 +24,7 @@ use slean_base::hash::table::FxHashMap;
 use slean_base::names::{self, Name};
 use slean_base::part::Part;
 use slean_olean::decode::{ConstantInfo, Decoder};
-use slean_olean::encode::{EncNode, Encoder, Hid};
+use slean_olean::encode::{EncNode, Encoder, Hid, TermRows};
 use slean_olean::image::{
     Image, Ptr, TAG_ARRAY, TAG_MPZ, TAG_REF, TAG_SCALAR_ARRAY, TAG_STRING, TAG_TASK, TAG_THUNK,
     check_child,
@@ -36,7 +36,10 @@ use slean_term::decl::{
     AxiomVal, ConstantVal, ConstructorVal, DefinitionSafety, DefinitionVal, InductiveVal,
     OpaqueVal, QuotKind, QuotVal, RecursorRule, RecursorVal, ReducibilityHints, TheoremVal,
 };
-use slean_term::{Builder, ExprId, NameId, Store, Terms, TermsMut};
+use slean_term::{
+    Builder, ExprId, ExprView, KVMap, LevelId, LevelView, LevelsId, MDataId, NameId, NameView,
+    NatId, Store, StrId, SyntaxId, SyntaxNode, Terms, TermsMut,
+};
 use std::fmt;
 
 /// Why a module's files could not become a pack, or a pack its files.
@@ -760,10 +763,43 @@ fn pack_of(
 
 // ----- Back to the files -----
 
+/// A pack's term rows as slean-olean's encoder reads them.
+impl TermRows for TermTables<'_> {
+    fn read_str(&self, s: StrId) -> slean_olean::Result<&str> {
+        self.str(s.0).map_err(unreadable)
+    }
+    fn read_name(&self, n: NameId) -> slean_olean::Result<NameView> {
+        Ok(self.name(n.0).map_err(unreadable)?.view())
+    }
+    fn read_level(&self, l: LevelId) -> slean_olean::Result<LevelView> {
+        self.level(l.0).map_err(unreadable)
+    }
+    fn read_levels(&self, ls: LevelsId) -> slean_olean::Result<Vec<LevelId>> {
+        self.levels(ls.0).map_err(unreadable)
+    }
+    fn read_nat(&self, n: NatId) -> slean_olean::Result<Vec<u64>> {
+        Ok(self.nat(n.0).map_err(unreadable)?.limbs().to_vec())
+    }
+    fn read_mdata(&self, m: MDataId) -> slean_olean::Result<KVMap> {
+        self.mdata(m.0).map_err(unreadable)
+    }
+    fn read_syntax(&self, s: SyntaxId) -> slean_olean::Result<SyntaxNode> {
+        self.syntax(s.0).map_err(unreadable)
+    }
+    fn read_expr(&self, e: ExprId) -> slean_olean::Result<ExprView> {
+        self.expr(e.0).map_err(unreadable)
+    }
+}
+
+/// A row that can't be read, as slean-olean says it.
+fn unreadable(e: PackError) -> slean_olean::error::Error {
+    slean_olean::error::Error::Corrupt(e.to_string())
+}
+
 /// The objects of a pack as one graph for slean-olean's compactor: typed terms through the
 /// encoder, value rows as they are, the module data and constants rebuilt from their rows.
 struct PackGraph<'a> {
-    enc: &'a Encoder<'a, Builder<'a>>,
+    enc: &'a Encoder<'a, TermTables<'a>>,
     values: crate::raw::Values<'a>,
     /// Typed references, encoded ahead.
     typed: FxHashMap<u64, Child<Hid>>,
@@ -799,7 +835,6 @@ impl PackGraph<'_> {
 impl ObjGraph for PackGraph<'_> {
     type Id = PId;
     fn node(&self, id: PId) -> slean_olean::error::Result<Node<'_, PId>> {
-        let bad = |e: PackError| slean_olean::error::Error::Corrupt(e.to_string());
         Ok(match id {
             PId::Enc(i) => match &self.enc.nodes[i as usize] {
                 EncNode::Ctor {
@@ -816,12 +851,12 @@ impl ObjGraph for PackGraph<'_> {
                 EncNode::Mpz(neg, limbs) => Node::Mpz(*neg, limbs.clone()),
             },
             PId::Val(v) => {
-                let row = self.values.get(v).map_err(bad)?;
+                let row = self.values.get(v).map_err(unreadable)?;
                 let refs = row
                     .fields()
                     .map(|r| r.map(|r| self.child(r)))
                     .collect::<std::result::Result<Vec<_>, _>>()
-                    .map_err(bad)?;
+                    .map_err(unreadable)?;
                 match row.kind {
                     value_kind::CTOR => Node::Ctor {
                         tag: row.tag,
@@ -1075,14 +1110,16 @@ pub fn module_files_of(pack: &Pack, module: u32) -> Result<Vec<(PartInfo, Vec<u8
 /// values (`Unit`'s for the extra names); `node` builds an object. Built from the deepest names up,
 /// so a long name takes no stack.
 fn const_trie(
-    t: &impl Terms,
+    t: &TermTables<'_>,
     names: &[(NameId, Child<PId>)],
-    mut key: impl FnMut(NameId) -> Child<PId>,
+    mut key: impl FnMut(NameId) -> Result<Child<PId>>,
     mut node: impl FnMut(Node<'static, PId>) -> Child<PId>,
-) -> Child<PId> {
-    let parent = |n: NameId| match t.name(n).view() {
-        slean_term::NameView::Anonymous => NameId::ANONYMOUS,
-        slean_term::NameView::Str(p, _) | slean_term::NameView::Num(p, _) => p,
+) -> Result<Child<PId>> {
+    let parent = |n: NameId| -> Result<NameId> {
+        Ok(match t.read_name(n)? {
+            slean_term::NameView::Anonymous => NameId::ANONYMOUS,
+            slean_term::NameView::Str(p, _) | slean_term::NameView::Num(p, _) => p,
+        })
     };
     let mut values: FxHashMap<NameId, Child<PId>> = FxHashMap::default();
     // Each prefix with its number of components, once.
@@ -1095,7 +1132,7 @@ fn const_trie(
         let mut cur = n;
         while !depth.contains_key(&cur) {
             path.push(cur);
-            cur = parent(cur);
+            cur = parent(cur)?;
         }
         let mut d = depth[&cur];
         while let Some(p) = path.pop() {
@@ -1111,7 +1148,7 @@ fn const_trie(
         // (names of one hash are where Lean's sort leaves them, which isn't where they were)
         slean_base::sort::qsort(&mut cs, |a, b| a.0 < b.0);
         let cs: Vec<Child<PId>> = cs.into_iter().map(|(_, c)| c).collect();
-        let k = key(n);
+        let k = key(n)?;
         let (tag, fields) = match values.get(&n) {
             Some(&v) if cs.is_empty() => (0, vec![k, v]),
             Some(&v) => (2, vec![k, v, node(Node::Array(cs))]),
@@ -1123,12 +1160,10 @@ fn const_trie(
             scalars: &[],
         });
         if n == NameId::ANONYMOUS {
-            return c;
+            return Ok(c);
         }
-        children
-            .entry(parent(n))
-            .or_default()
-            .push((t.name_hash(n), c));
+        let of = children.entry(parent(n)?).or_default();
+        of.push((t.name(n.0)?.hash(), c));
     }
     unreachable!("the anonymous name comes last")
 }
@@ -1166,10 +1201,8 @@ fn files_of(
     select: &dyn Fn(&PartInfo) -> bool,
     give: &mut dyn FnMut(&PartInfo, Vec<u8>) -> Result<()>,
 ) -> Result<()> {
+    // (the rows themselves, and no copy of them all: a package's pack has those of all its modules)
     let tt = TermTables::of(pack)?;
-    let store = Store::new();
-    let mut b = store.builder();
-    tt.thaw(&mut b)?;
     let parts: Vec<PartInfo> = part_infos(pack)?
         .into_iter()
         .filter(|p| select(p))
@@ -1189,7 +1222,7 @@ fn files_of(
     // are written (one encoder of every part's objects held a Mathlib object's: 19 GB).
     for chain in chains {
         let values = pack.values()?;
-        let mut enc = Encoder::new(&b);
+        let mut enc = Encoder::new(&tt);
         // Every typed reference the value rows the chain's parts reach hold, encoded ahead: the
         // graph is read-only.
         let mut typed: FxHashMap<u64, Child<Hid>> = FxHashMap::default();
@@ -1209,12 +1242,11 @@ fn files_of(
                 if typed.contains_key(&w) {
                     continue;
                 }
-                tt.check_ref(r)?;
                 let c = match r {
-                    Ref::Name(n) => enc.name(NameId(n)),
+                    Ref::Name(n) => enc.name(NameId(n))?,
                     Ref::Expr(e) => enc.expr(ExprId(e))?.0,
-                    Ref::Level(l) => enc.level(slean_term::LevelId(l))?.0,
-                    Ref::Str(s) => enc.str_id(slean_term::StrId(s)),
+                    Ref::Level(l) => enc.level(LevelId(l))?.0,
+                    Ref::Str(s) => enc.str_id(StrId(s))?,
                     _ => continue,
                 };
                 typed.insert(w, c);
@@ -1234,19 +1266,15 @@ fn files_of(
             for id in p.consts.0..p.consts.1 {
                 let row = consts.get(id)?;
                 let ci = const_info(&row, &lists, &values)?;
-                ci.names().try_for_each(|n| tt.check_name(n.0))?;
-                ci.exprs().try_for_each(|x| tt.check_expr(x.0))?;
-                tt.check_name(row.name)?;
                 let c = lift(enc.constant(&ci)?);
                 consts_named.push((NameId(row.name), c));
                 cs.push(c);
-                ns.push(lift(enc.name(NameId(row.name))));
+                ns.push(lift(enc.name(NameId(row.name))?));
             }
             let mut extra = Vec::new();
             for n in lists.get(p.extra)? {
-                tt.check_name(n)?;
                 extra_named.push(NameId(n));
-                extra.push(lift(enc.name(NameId(n))));
+                extra.push(lift(enc.name(NameId(n))?));
             }
             let row_or_empty = |built: &mut Vec<Node<'static, PId>>, v: u32| {
                 if v == NONE {
@@ -1274,7 +1302,12 @@ fn files_of(
                     consts_named,
                     extra_named.iter().map(|&n| (n, unit)).collect(),
                 ] {
-                    let t = const_trie(&b, &named, |n| lift(enc.name(n)), |n| push(&mut built, n));
+                    let t = const_trie(
+                        &tt,
+                        &named,
+                        |n| Ok(lift(enc.name(n)?)),
+                        |n| push(&mut built, n),
+                    )?;
                     fields.push(push(
                         &mut built,
                         Node::Ctor {

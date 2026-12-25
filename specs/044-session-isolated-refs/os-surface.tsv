@@ -208,29 +208,25 @@ engines/slean-rt-core/src/string.rs	lean_mk_ascii_string_unchecked	libc::strlen	
 engines/slean-rt-core/src/string.rs	lean_mk_string	libc::strlen	process	the length of a C string: no state
 engines/slean-rt-core/src/uv/dns.rs	translate_eai	std::process::abort	process	a broken invariant of the runtime ends the process, as Lean's does
 engines/slean-rt-core/src/uv/ev.rs	Loop::async_send_fd	libc::write	process	the event loop, the process's: every session's IO events and timers go through it
-engines/slean-rt-core/src/uv/ev.rs	Loop::io_poll	libc::epoll_pwait	process	the event loop, the process's: every session's IO events and timers go through it
-engines/slean-rt-core/src/uv/ev.rs	Loop::io_poll	libc::epoll_wait	process	the event loop, the process's: every session's IO events and timers go through it
-engines/slean-rt-core/src/uv/ev.rs	Loop::io_poll	libc::kevent	process	the event loop, the process's: every session's IO events and timers go through it
-engines/slean-rt-core/src/uv/ev.rs	Loop::io_poll	libc::pthread_sigmask	process	the event loop, the process's: every session's IO events and timers go through it
-engines/slean-rt-core/src/uv/ev.rs	Loop::io_poll	libc::sigaddset	process	the event loop, the process's: every session's IO events and timers go through it
-engines/slean-rt-core/src/uv/ev.rs	Loop::io_poll	libc::sigemptyset	process	the event loop, the process's: every session's IO events and timers go through it
 engines/slean-rt-core/src/uv/ev.rs	Loop::io_update	libc::epoll_ctl	process	the event loop, the process's: every session's IO events and timers go through it
 engines/slean-rt-core/src/uv/ev.rs	Loop::io_update	libc::kevent	process	the event loop, the process's: every session's IO events and timers go through it
 engines/slean-rt-core/src/uv/ev.rs	Loop::new	libc::epoll_create1	process	the event loop, the process's: every session's IO events and timers go through it
 engines/slean-rt-core/src/uv/ev.rs	Loop::new	libc::eventfd	process	the event loop, the process's: every session's IO events and timers go through it
 engines/slean-rt-core/src/uv/ev.rs	Loop::new	libc::kqueue	process	the event loop, the process's: every session's IO events and timers go through it
+engines/slean-rt-core/src/uv/ev.rs	Wait::wait	libc::epoll_pwait	process	the event loop, the process's: every session's IO events and timers go through it
+engines/slean-rt-core/src/uv/ev.rs	Wait::wait	libc::epoll_wait	process	the event loop, the process's: every session's IO events and timers go through it
+engines/slean-rt-core/src/uv/ev.rs	Wait::wait	libc::kevent	process	the event loop, the process's: every session's IO events and timers go through it
+engines/slean-rt-core/src/uv/ev.rs	Wait::wait	libc::pthread_sigmask	process	the event loop, the process's: every session's IO events and timers go through it
+engines/slean-rt-core/src/uv/ev.rs	Wait::wait	libc::sigaddset	process	the event loop, the process's: every session's IO events and timers go through it
+engines/slean-rt-core/src/uv/ev.rs	Wait::wait	libc::sigemptyset	process	the event loop, the process's: every session's IO events and timers go through it
 engines/slean-rt-core/src/uv/ev.rs	async_io	libc::read	process	the event loop, the process's: every session's IO events and timers go through it
 engines/slean-rt-core/src/uv/ev.rs	now_ms	libc::clock_getres	process	the event loop, the process's: every session's IO events and timers go through it
 engines/slean-rt-core/src/uv/ev.rs	now_ms	libc::clock_gettime	process	the event loop, the process's: every session's IO events and timers go through it
 engines/slean-rt-core/src/uv/ev.rs	now_ms	std::process::abort	process	a broken invariant of the runtime ends the process, as Lean's does
-engines/slean-rt-core/src/uv/event_loop.rs	cond_signal	libc::pthread_cond_signal	process	the event loop, the process's: every session's IO events and timers go through it
-engines/slean-rt-core/src/uv/event_loop.rs	cond_wait	libc::pthread_cond_wait	process	the event loop, the process's: every session's IO events and timers go through it
-engines/slean-rt-core/src/uv/event_loop.rs	global	libc::pthread_cond_init	process	the event loop, the process's: every session's IO events and timers go through it
 engines/slean-rt-core/src/uv/event_loop.rs	global	libc::pthread_mutex_init	process	the event loop, the process's: every session's IO events and timers go through it
 engines/slean-rt-core/src/uv/event_loop.rs	global	libc::pthread_mutexattr_init	process	the event loop, the process's: every session's IO events and timers go through it
 engines/slean-rt-core/src/uv/event_loop.rs	global	libc::pthread_mutexattr_settype	process	the event loop, the process's: every session's IO events and timers go through it
 engines/slean-rt-core/src/uv/event_loop.rs	mutex_lock	libc::pthread_mutex_lock	process	the event loop, the process's: every session's IO events and timers go through it
-engines/slean-rt-core/src/uv/event_loop.rs	mutex_trylock	libc::pthread_mutex_trylock	process	the event loop, the process's: every session's IO events and timers go through it
 engines/slean-rt-core/src/uv/event_loop.rs	mutex_unlock	libc::pthread_mutex_unlock	process	the event loop, the process's: every session's IO events and timers go through it
 engines/slean-rt-core/src/uv/net_os.rs	bind_raw	libc::bind	process	a socket or pipe the run holds (its own descriptor): no state of the process's
 engines/slean-rt-core/src/uv/net_os.rs	close_sock	libc::close	process	a socket or pipe the run holds (its own descriptor): no state of the process's
@@ -258,8 +254,9 @@ engines/slean-rt-core/src/uv/stream.rs	accept_from	libc::accept	process	a socket
 engines/slean-rt-core/src/uv/stream.rs	accept_from	libc::accept4	process	a socket or pipe the run holds (its own descriptor): no state of the process's
 engines/slean-rt-core/src/uv/stream.rs	accept_from	libc::close	process	a socket or pipe the run holds (its own descriptor): no state of the process's
 engines/slean-rt-core/src/uv/stream.rs	do_read	libc::read	process	a socket or pipe the run holds (its own descriptor): no state of the process's
-engines/slean-rt-core/src/uv/stream.rs	do_write	libc::write	process	a socket or pipe the run holds (its own descriptor): no state of the process's
-engines/slean-rt-core/src/uv/stream.rs	do_write	libc::writev	process	a socket or pipe the run holds (its own descriptor): no state of the process's
+engines/slean-rt-core/src/uv/stream.rs	give	libc::write	process	a socket or pipe the run holds (its own descriptor): no state of the process's
+engines/slean-rt-core/src/uv/stream.rs	give	libc::writev	process	a socket or pipe the run holds (its own descriptor): no state of the process's
+engines/slean-rt-core/src/uv/stream.rs	is_readable	libc::poll	process	a socket or pipe the run holds (its own descriptor): no state of the process's
 engines/slean-rt-core/src/uv/stream.rs	new_socket_fd	libc::close	process	a socket or pipe the run holds (its own descriptor): no state of the process's
 engines/slean-rt-core/src/uv/stream.rs	new_socket_fd	libc::socket	process	a socket or pipe the run holds (its own descriptor): no state of the process's
 engines/slean-rt-core/src/uv/stream.rs	shed_load	libc::close	process	the event loop's spare descriptor, and connections that nobody can take (spec 010 FR90): the process's

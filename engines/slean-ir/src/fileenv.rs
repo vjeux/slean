@@ -1032,9 +1032,13 @@ fn shared_image(
     type Id = Vec<Option<slean_olean::file::Version>>;
     static IMAGES: slean_base::open_cache::OpenCache<Vec<PathBuf>, Id, Image> =
         slean_base::open_cache::OpenCache::new(0);
-    let version = |p: &PathBuf| slean_olean::file::open(p).ok().map(|f| f.number());
+    // (in the seconds after such a file was written its start tells nothing of the rest, as a pack's does)
+    let version = |p: &PathBuf| {
+        let file = slean_olean::file::open(p).ok()?;
+        file.told().lasts().then(|| file.number())
+    };
     let id: Id = paths.iter().map(version).collect();
-    // A part that is no file (read out of an archive) has no identity to check: not shared.
+    // A part that is no file (read out of an archive) has no identity to check, nor has one that was just written: not shared.
     if id.iter().any(Option::is_none) {
         return open().map(Arc::new);
     }
@@ -1702,6 +1706,34 @@ impl Env for FileEnv {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// spec 011 FR33: a loose file that was written a moment ago is opened anew for each that asks, where nobody can say whether it's still
+    /// written; some seconds later it's one image, for as long as somebody has it.
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn a_new_loose_file_is_not_shared() {
+        let dir = Path::new("/dev/shm");
+        if !dir.is_dir() {
+            return;
+        }
+        let path = dir.join(format!("slean-loose-{}.ir", std::process::id()));
+        std::fs::write(&path, [7; 9000]).unwrap();
+        let opened = std::cell::Cell::new(0);
+        let get = || {
+            let open = || {
+                opened.set(opened.get() + 1);
+                Image::from_parts(vec![]).map_err(|e| e.to_string())
+            };
+            shared_image(std::slice::from_ref(&path), open).unwrap()
+        };
+        let new = [get(), get()];
+        assert_eq!(opened.get(), 2);
+        std::thread::sleep(slean_base::file::SETTLED + std::time::Duration::from_millis(200));
+        let later = [get(), get()];
+        assert_eq!(opened.get(), 3);
+        assert!(Arc::ptr_eq(&later[0], &later[1]) && !Arc::ptr_eq(&new[0], &later[0]));
+        std::fs::remove_file(&path).unwrap();
+    }
 
     /// spec 017 FR64: a module whose directory the caller knows is read there and nowhere else, whatever
     /// else the other directories have under its name: two packages' `Main`, and one that is gone.

@@ -8,8 +8,8 @@
 
 use std::sync::Arc;
 
-use super::loops::Unpacked;
-use super::own::{self, Sigs};
+use super::loops::{self, Unpacked};
+use super::own::{self, Granted, Meets, Sigs};
 use super::reuse::{Reused, second_check};
 use crate::code::FxSet;
 use crate::jit::JitEnv;
@@ -22,7 +22,8 @@ pub struct Judged {
     decl: Arc<Decl>,
     /// The constructors that are made in the function's stack frame.
     frame: FxSet<VarId>,
-    /// Whether the check said yes to it. It isn't asked about what an environment gives.
+    /// Whether the first check said yes to it, as it is. It isn't asked about what an environment gives, nor about code that
+    /// does what checked code did.
     checked: bool,
 }
 
@@ -77,20 +78,48 @@ impl Judged {
         })
     }
 
-    /// `new`, which is this function with its loop's state in variables: this one is right, and `new` does what
-    /// it does. `c_alone`: whether a function is one of C's that [`super::loops::runs_alone`].
+    /// `new`, which a pass made of this function: this one is right, and `new` does what it does. `granted`: what is taken for
+    /// granted of the functions of C's that it calls.
+    pub fn same(
+        &self,
+        new: Arc<Decl>,
+        sigs: &Sigs,
+        granted: &dyn Fn(&Name) -> Granted,
+    ) -> Result<Judged, String> {
+        self.no_frame()?;
+        self.same_signature(&new)?;
+        self.right(sigs)?;
+        own::same_code(&self.decl, &new, &[], sigs, granted)?;
+        own::fit(&new, sigs)?;
+        Ok(Judged {
+            decl: new,
+            frame: FxSet::default(),
+            checked: false,
+        })
+    }
+
+    /// What compares two codes says something of the new one where the check says yes to the old one.
+    fn right(&self, sigs: &Sigs) -> Result<(), String> {
+        match self.checked {
+            true => Ok(()),
+            false => own::certify(&self.decl, &self.frame, sigs).map(drop),
+        }
+    }
+
+    /// `new`, which is this function with its loop's state in variables: as [`Judged::same`], and it is on the stack only
+    /// once at a time, since its frame may be larger.
     pub fn unpacked(
         &self,
         new: &Unpacked,
         sigs: &Sigs,
-        c_alone: &dyn Fn(&Name) -> bool,
+        granted: &dyn Fn(&Name) -> Granted,
     ) -> Result<Judged, String> {
         self.no_frame()?;
         self.same_signature(new.decl())?;
-        if !self.checked {
-            own::certify(&self.decl, &self.frame, sigs)?;
-        }
-        new.verdict(&self.decl, new.decl(), new.state(), sigs, c_alone)?;
+        loops::alone(&self.decl, sigs, granted)?;
+        self.right(sigs)?;
+        new.verdict(&self.decl, new.decl(), new.state(), sigs, granted)
+            .said?;
         own::fit(new.decl(), sigs)?;
         Ok(Judged {
             decl: Arc::new(new.decl().clone()),
@@ -100,10 +129,11 @@ impl Judged {
     }
 
     /// `new`, which is this function writing into cells it empties: the same code otherwise, and a cell written
-    /// is the function's alone.
+    /// is the function's alone. What the new object has in common with what is there is not written.
     pub fn reused(&self, new: &Reused, sigs: &Sigs) -> Result<Judged, String> {
         self.no_frame()?;
-        let same = match (&*self.decl, new.decl()) {
+        let decl = own::leaving(new.decl(), new.cells(), sigs)?;
+        let same = match (&*self.decl, &decl) {
             (Decl::Fdecl { body: was, .. }, Decl::Fdecl { body: is, .. }) => {
                 second_check(new.waiting(), was, is)
             }
@@ -112,7 +142,7 @@ impl Judged {
         if !same {
             return Err("not the same code, or a number kept from the last object".into());
         }
-        self.changed(Arc::new(new.decl().clone()), FxSet::default(), sigs)
+        self.changed(Arc::new(decl), FxSet::default(), sigs)
     }
 
     /// What compares two codes says nothing of objects in the frame.
@@ -139,6 +169,33 @@ impl Judged {
 
     pub fn frame(&self) -> &FxSet<VarId> {
         &self.frame
+    }
+}
+
+/// What the comparison of two codes says, and the pairs of blocks where it stopped, as Lean's version reads them: for the two to
+/// say the same (spec 048 FR8).
+pub struct Verdict {
+    pub said: Result<(), String>,
+    meets: Meets,
+}
+
+impl Verdict {
+    pub(super) fn of((said, meets): (Result<(), String>, Meets)) -> Verdict {
+        Verdict { said, meets }
+    }
+
+    pub fn meets(&self) -> String {
+        self.meets.to_string()
+    }
+
+    /// Of `new` in the place of `old`.
+    pub fn changed(
+        old: &Decl,
+        new: &Decl,
+        sigs: &Sigs,
+        granted: &dyn Fn(&Name) -> Granted,
+    ) -> Verdict {
+        Verdict::of(own::compared(old, new, &[], sigs, granted))
     }
 }
 
@@ -248,6 +305,8 @@ mod tests {
                 untouched: vec![f == "M.read"],
                 c: false,
                 ret,
+                held: Vec::new(),
+                held_ret: false,
                 element: (f == "M.element").then_some(Element { array, default }),
                 counted: false,
             })
@@ -658,6 +717,78 @@ mod tests {
         ] {
             let said = said.unwrap_err();
             assert!(said.contains(why), "{said}");
+        }
+    }
+
+    /// spec 048 FR9: a caller may give an object for a parameter that was erased, and tells nobody: neither what the call
+    /// takes nor its proof knows of it. So a function may do anything with such a parameter but look at it.
+    #[test]
+    fn a_parameter_that_was_erased_is_not_looked_at() {
+        let name = |f: &str| Name::from_dotted(f);
+        let erased = |x| Param {
+            ty: IrType::Erased,
+            ..param(x, false)
+        };
+        // `M.f (x_1 : ◾) (x_2 : Object)`; `M.none` and `M.two` take the same
+        let sigs = |_: &Name| {
+            Some(own::Sig {
+                params: vec![erased(1), param(2, false)],
+                untouched: vec![],
+                held: vec![],
+                held_ret: false,
+                c: false,
+                ret: IrType::Object,
+                element: None,
+                counted: false,
+            })
+        };
+        let with = |instrs: Vec<Instr>, term: Terminal| {
+            let body = FnBody { instrs, term };
+            let d = Decl::Fdecl {
+                name: name("M.f"),
+                params: vec![erased(1), param(2, false)],
+                ty: IrType::Object,
+                body,
+                info: DeclInfo::default(),
+            };
+            Judged::made(Arc::new(d), &sigs).map(drop)
+        };
+        let ret = |x| Terminal::Ret(Arg::Var(x));
+        let given = |ys: Vec<Arg>| set(9, Expr::Fap(name("M.none"), ys));
+        let (x1, x2) = (Arg::Var(1), Arg::Var(2));
+        assert_eq!(with(vec![], ret(2)), Ok(()));
+        for first in [Arg::Erased, x1, x2] {
+            let said = with(vec![given(vec![first, x2])], ret(9));
+            assert_eq!(said, Ok(()), "{first:?}");
+            // (and what comes after that call is looked at)
+            let after = with(vec![given(vec![first, x2]), count(2, false)], ret(9));
+            assert!(after.unwrap_err().contains("given away"), "{first:?}");
+        }
+        let number = Instr::Vdecl(6, IrType::UInt8, Expr::Unbox(2));
+        let said = with(vec![number, given(vec![Arg::Var(6), x2])], ret(9)).unwrap_err();
+        assert!(said.contains("x_6 is used as ◾"), "{said}");
+        let block = Instr::Jdecl(
+            1,
+            vec![param(5, false)],
+            FnBody {
+                instrs: vec![],
+                term: ret(5),
+            },
+        );
+        for (wrong, end) in [
+            (vec![], ret(1)),
+            (vec![set(9, Expr::Pap(name("M.two"), vec![x1]))], ret(9)),
+            (vec![set(9, Expr::Ctor(pair(), vec![x1, x2]))], ret(9)),
+            (vec![given(vec![Arg::Erased, x1])], ret(9)),
+            (vec![count(1, false)], ret(2)),
+            (vec![Instr::Set(2, 0, x1)], ret(2)),
+            (vec![block], Terminal::Jmp(1, vec![x1])),
+        ] {
+            let said = with(wrong.clone(), end).unwrap_err();
+            assert!(
+                said.contains("x_1 is used, and what it holds was erased"),
+                "{wrong:?}: {said}"
+            );
         }
     }
 

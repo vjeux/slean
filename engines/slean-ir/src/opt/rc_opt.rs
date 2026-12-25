@@ -4,6 +4,11 @@
 //! trips, and writes a boxed 64-bit scalar's new value in the box of the old one where the box is
 //! not shared, asked at run time.
 //!
+//! Nothing here is believed: what it makes is compiled only where the comparison of the two codes says that it does what the
+//! function did (`own::same_code`, proved as `Own.code_ok`, spec 048 FR8), and otherwise the function is compiled as it was. So it
+//! does only what that check can follow: a dead read of a field stays, and a number's cell goes only where nothing but numbers is
+//! computed until it's freed. A rule that the check can't follow refuses the function, so it costs speed, never an answer.
+//!
 //! No pass concludes that an object has one reference (spec 015 FR68): code that updates or frees
 //! one in place asks `isShared` first, as Lean's IR does.
 
@@ -33,7 +38,8 @@ pub type Symbols<'a> = dyn Fn(&Name) -> Option<CFn> + 'a;
 /// 3. known-scalar `inc`/`dec` deletion, `box`/`unbox` round trips, adjacent `inc`/`dec`
 ///    cancellation,
 /// 4. boxed 64-bit scalars written in place where they are not shared, asked at run time.
-/// `symbols` says which C function a callee is.
+/// `symbols` says which C function a callee is. What it gives is a proposal, which the comparison of the two codes judges
+/// (`Judged::same`, spec 048 FR8).
 pub fn optimize_rc(decl: &Decl, symbols: &Symbols) -> Decl {
     let Decl::Fdecl {
         name,
@@ -87,14 +93,12 @@ pub fn optimize_rc(decl: &Decl, symbols: &Symbols) -> Decl {
     cur_body = sink_inc_and_cancel_pairs(cur_body, &calls);
 
     // Round C: known-scalar counts, `Box`/`Unbox` round trips, adjacent `inc`/`dec`.
-    cur_body = clean_rc_body(cur_body, &mut CleanCtx::default());
+    cur_body = clean_rc_body(cur_body, &mut CleanCtx::default(), &calls);
 
-    // Round D: In-place `Box(UInt64|USize|Float|Float32)` reuse (`Unbox(old); ...; Box + Dec(old, 1)`
-    // -> `if !isShared(old) { SSet(old, 0, 0, new_val, ty) } else { Dec(old); Box(ty, new_val) }`).
+    // Round D: a larger number is boxed into the cell that is given up right before.
     cur_body = fuse_scalar_box_reuse(cur_body, &mut FxMap::default(), &mut numbers, &calls);
 
-    // Cleanup any dead `Vdecl` of unused literals or unused `SProj`/`Proj` left behind (safe only
-    // for pure expressions).
+    // What nobody asks for any more.
     cur_body = elim_dead_pure(cur_body);
 
     let new_info = Numbers::after(params, &cur_body).note(info);
@@ -983,57 +987,21 @@ fn thread_jps_go(
 /// What [`clean_rc_body`] knows of a function's variables.
 #[derive(Clone, Default)]
 struct CleanCtx {
-    /// Variables bound to tagged scalars, whose counts do nothing, or to boxes it dropped.
+    /// Variables bound to tagged scalars, whose counts do nothing.
     scalars: FxSet<VarId>,
     /// Variables bound to heap objects made here, whose counts need no test for a scalar.
     heap: FxSet<VarId>,
-    /// `boxed_var -> (type, unboxed_src_var)` for `let b := Box(t, src)`.
+    /// The small numbers boxed here: of which type, and the variable that holds the number.
     boxed_from: FxMap<VarId, (IrType, VarId)>,
-    /// `(obj, n, off) -> s` where `obj` holds `s` at scalar field `(n, off)`: read from it, or set.
-    sfields: FxMap<(VarId, u32, u32), VarId>,
 }
 
-/// Checks whether every occurrence of `target` in `b` is strictly `Unbox(target)` (of matching type
-/// `bt`) or `Dec { x: target, .. }` — safe to delete `Box(bt, src)` and substitute `src`.
-fn only_unboxed_or_dec(b: &FnBody, target: VarId, bt: &IrType) -> bool {
-    let has_arg = |args: &[Arg]| args.iter().any(|a| *a == Arg::Var(target));
-    for i in &b.instrs {
-        let ok = match i {
-            Instr::Vdecl(_, ty, Expr::Unbox(y)) if *y == target => ty == bt,
-            Instr::Vdecl(_, _, e) => match e {
-                Expr::Ctor(_, a) | Expr::Fap(_, a) | Expr::Pap(_, a) => !has_arg(a),
-                Expr::Reuse(y, _, _, a) | Expr::Ap(y, a) => *y != target && !has_arg(a),
-                Expr::Reset(_, y)
-                | Expr::Proj(_, y)
-                | Expr::UProj(_, y)
-                | Expr::SProj(_, _, y)
-                | Expr::Box(_, y)
-                | Expr::Unbox(y)
-                | Expr::IsShared(y) => *y != target,
-                Expr::Lit(..) => true,
-            },
-            Instr::Jdecl(_, _, jb) => only_unboxed_or_dec(jb, target, bt),
-            Instr::Dec { x, .. } if *x == target => true,
-            Instr::Set(x, _, a) => *x != target && *a != Arg::Var(target),
-            Instr::SetTag(x, _) | Instr::Del(x) | Instr::Inc { x, .. } => *x != target,
-            Instr::USet(x, _, y) | Instr::SSet(x, _, _, y, _) => *x != target && *y != target,
-            Instr::Dec { .. } => true,
-        };
-        if !ok {
-            return false;
-        }
-    }
-    match &b.term {
-        Terminal::Case { x, alts, .. } => {
-            *x != target
-                && alts
-                    .iter()
-                    .all(|a| only_unboxed_or_dec(a.body(), target, bt))
-        }
-        Terminal::Ret(a) => *a != Arg::Var(target),
-        Terminal::Jmp(_, a) => !has_arg(a),
-        Terminal::Unreachable => true,
-    }
+/// Whether nobody needs `x`, the cell just made for a number of type `t`: before its release, `is` only compute numbers from numbers or
+/// read that one back. (The check follows no others: `Own.unneeded`, spec 048 FR8.)
+fn is_unneeded(x: VarId, t: &IrType, is: &[Instr], calls: &Calls) -> bool {
+    let reads = |i: &Instr| matches!(i, Instr::Vdecl(_, u, Expr::Unbox(y)) if *y == x && u == t);
+    let mut is = is.iter();
+    let next = is.find(|i| !reads(i) && !is_on_numbers(i, x, calls));
+    matches!(next, Some(Instr::Dec { x: y, n: 1, .. }) if *y == x)
 }
 
 /// What is known of the functions a body calls, by the C function each is
@@ -1045,6 +1013,8 @@ struct Calls {
     /// Those of `pure` that return a number which may be an object: it holds no other, so that a later `Dec` of it can
     /// never reach one.
     leaf: FxSet<Name>,
+    /// Those that compute a number from numbers ([`CFn::on_numbers`]).
+    on_numbers: FxSet<Name>,
 }
 
 impl Calls {
@@ -1060,9 +1030,13 @@ impl Calls {
                 Instr::Vdecl(_, _, Expr::Fap(f, ys))
                     if !ys.is_empty() && !self.pure.contains(f) =>
                 {
+                    let c = symbols(f);
+                    if c.is_some_and(CFn::on_numbers) {
+                        self.on_numbers.insert(f.clone());
+                    }
                     if let Some(Counts::Nothing {
                         result_is_an_object,
-                    }) = symbols(f).map(CFn::counts)
+                    }) = c.map(CFn::counts)
                     {
                         self.pure.insert(f.clone());
                         if result_is_an_object {
@@ -1389,9 +1363,11 @@ fn sink_inc_and_cancel_pairs(mut b: FnBody, calls: &Calls) -> FnBody {
     FnBody { instrs, term }
 }
 
-fn clean_rc_body(b: FnBody, ctx: &mut CleanCtx) -> FnBody {
+fn clean_rc_body(b: FnBody, ctx: &mut CleanCtx, calls: &Calls) -> FnBody {
     let mut out: Vec<Instr> = Vec::with_capacity(b.instrs.len());
     let mut unboxed = Rename::in_place([]);
+    // The cells that aren't made, each with the variable that holds its number.
+    let mut unneeded: FxMap<VarId, VarId> = FxMap::default();
 
     let mut it = b.instrs.into_iter();
     while let Some(instr) = it.next() {
@@ -1405,13 +1381,11 @@ fn clean_rc_body(b: FnBody, ctx: &mut CleanCtx) -> FnBody {
         match instr {
             Instr::Jdecl(j, ps, jb) => {
                 let mut jctx = ctx.clone();
-                // What follows sets fields before it jumps here.
-                jctx.sfields.clear();
                 for p in &ps {
                     jctx.scalars.remove(&p.x);
                     jctx.heap.remove(&p.x);
                 }
-                out.push(Instr::Jdecl(j, ps, clean_rc_body(jb, &mut jctx)));
+                out.push(Instr::Jdecl(j, ps, clean_rc_body(jb, &mut jctx, calls)));
             }
             Instr::Inc {
                 x,
@@ -1436,7 +1410,7 @@ fn clean_rc_body(b: FnBody, ctx: &mut CleanCtx) -> FnBody {
                 check,
                 persistent,
             } => {
-                if ctx.scalars.contains(&x) || n == 0 {
+                if ctx.scalars.contains(&x) || unneeded.contains_key(&x) || n == 0 {
                     continue;
                 }
                 // Adjacent `inc[k] x; dec[m] x`.
@@ -1475,45 +1449,27 @@ fn clean_rc_body(b: FnBody, ctx: &mut CleanCtx) -> FnBody {
                             ctx.scalars.insert(x);
                         }
                     }
-                    Expr::Box(bt, src) => {
-                        ctx.boxed_from.insert(x, (bt.clone(), *src));
-                        if is_heap_boxed_scalar_ty(bt) {
-                            ctx.heap.insert(x);
-                            // Check if every remaining use of `x` is strictly `Unbox(x)` (same
-                            // type) or `Dec(x)` — if so, eliminate the heap `Box` allocation!
-                            let rest_check = FnBody {
-                                instrs: it.as_slice().to_vec(),
-                                term: b.term.clone(),
-                            };
-                            if only_unboxed_or_dec(&rest_check, x, bt) {
-                                ctx.scalars.insert(x);
-                                continue;
-                            }
-                        } else if matches!(bt, IrType::UInt8 | IrType::UInt16 | IrType::UInt32) {
-                            ctx.scalars.insert(x);
-                        }
-                    }
-                    Expr::Unbox(bvar) => {
-                        if let Some((bt, src)) = ctx.boxed_from.get(bvar)
-                            && *bt == ty
-                        {
-                            // Direct scalar forwarding: skip the `Unbox` load!
-                            unboxed.replace(x, *src);
+                    Expr::Box(bt, src) if is_heap_boxed_scalar_ty(bt) => {
+                        if is_unneeded(x, bt, it.as_slice(), calls) {
+                            unneeded.insert(x, *src);
                             continue;
                         }
+                        ctx.heap.insert(x);
                     }
-                    Expr::SProj(n, off, p) => {
-                        ctx.sfields.insert((*p, *n, *off), x);
+                    Expr::Box(bt, src) => {
+                        ctx.boxed_from.insert(x, (bt.clone(), *src));
+                        ctx.scalars.insert(x);
+                    }
+                    Expr::Unbox(y) => {
+                        let small = ctx.boxed_from.get(y).filter(|(bt, _)| *bt == ty);
+                        if let Some(src) = small.map(|b| b.1).or_else(|| unneeded.get(y).copied()) {
+                            unboxed.replace(x, src);
+                            continue;
+                        }
                     }
                     _ => {}
                 }
                 out.push(Instr::Vdecl(x, ty, e));
-            }
-            Instr::SSet(x, n, off, y, ty) => {
-                // Skip redundant `sset` if `x` already holds `y` at `(n, off)`!
-                if ctx.sfields.insert((x, n, off), y) != Some(y) {
-                    out.push(Instr::SSet(x, n, off, y, ty));
-                }
             }
             other => out.push(other),
         }
@@ -1539,8 +1495,8 @@ fn clean_rc_body(b: FnBody, ctx: &mut CleanCtx) -> FnBody {
                         child.scalars.insert(x);
                     }
                     match a {
-                        Alt::Ctor(c, ab) => Alt::Ctor(c, clean_rc_body(ab, &mut child)),
-                        Alt::Default(ab) => Alt::Default(clean_rc_body(ab, &mut child)),
+                        Alt::Ctor(c, ab) => Alt::Ctor(c, clean_rc_body(ab, &mut child, calls)),
+                        Alt::Default(ab) => Alt::Default(clean_rc_body(ab, &mut child, calls)),
                     }
                 })
                 .collect();
@@ -1592,255 +1548,129 @@ fn update_unboxed_types(i: &Instr, unboxed_types: &mut FxMap<VarId, IrType>) {
     }
 }
 
-fn body_has_matching_box(b: &FnBody, bty: &IrType, old_box: VarId, calls: &Calls) -> bool {
-    for i in &b.instrs {
-        if let Instr::Vdecl(new_box, _, Expr::Box(ebty, new_val)) = i
-            && ebty == bty
-            && *new_box != old_box
-            && *new_val != old_box
-        {
-            return true;
+/// Whether a number of type `bty` is boxed in `b`, with nothing before it that the release of `old_box` can't come after.
+fn boxes_after_numbers(b: &FnBody, bty: &IrType, old_box: VarId, calls: &Calls) -> bool {
+    let (at, i) = after_numbers(&b.instrs, old_box, calls);
+    let other = |x: VarId| x != old_box;
+    match (i, &b.term) {
+        (Some(Instr::Vdecl(new_box, _, Expr::Box(t, v))), _) => {
+            t == bty && other(*new_box) && other(*v)
         }
-        if !is_pure_box_reuse_between(i, &[old_box], calls) {
-            return false;
-        }
-    }
-    if let Terminal::Case { x, alts, .. } = &b.term
-        && *x != old_box
-    {
-        return alts
-            .iter()
-            .any(|a| body_has_matching_box(a.body(), bty, old_box, calls));
-    }
-    false
-}
-
-/// Pure, non-aliasing step allowed between `Box(bty, new_val)` and `Dec(old_box, 1)` (either order)
-/// during [`fuse_scalar_box_reuse`]: never mutates RC, never calls arbitrary functions, never
-/// creates a `Jdecl`, and never mentions any variable in `forbid`.
-fn is_pure_box_reuse_between(i: &Instr, forbid: &[VarId], calls: &Calls) -> bool {
-    let mentions_forbid = |v: VarId| forbid.contains(&v);
-    let args_ok = |args: &[Arg]| {
-        args.iter()
-            .all(|a| !matches!(a, Arg::Var(v) if mentions_forbid(*v)))
-    };
-    match i {
-        Instr::Vdecl(x, _, e) => {
-            if mentions_forbid(*x) {
-                return false;
-            }
-            match e {
-                Expr::Lit(..) => true,
-                Expr::Proj(_, y) | Expr::SProj(_, _, y) | Expr::UProj(_, y) | Expr::Unbox(y) => {
-                    !mentions_forbid(*y)
-                }
-                Expr::Fap(f, a) => calls.pure.contains(f) && args_ok(a),
-                _ => false,
-            }
+        (None, Terminal::Case { x, x_ty, alts, .. }) if at == b.instrs.len() => {
+            let boxes = |a: &Alt| boxes_after_numbers(a.body(), bty, old_box, calls);
+            other(*x) && x_ty.is_scalar() && alts.iter().any(boxes)
         }
         _ => false,
     }
 }
 
-/// Round D2 (spec 015 FR23): In-place `Box(UInt64 | USize | Float | Float32)` reuse.
+/// How many of `is`, from the first on, compute a number from numbers, so that the release of `old_box`, which they don't name, may
+/// as well come after them, and what comes next. (The check follows no others: `Own.plain`, spec 048 FR8.)
+fn after_numbers<'a>(is: &'a [Instr], old_box: VarId, calls: &Calls) -> (usize, Option<&'a Instr>) {
+    let on_numbers = |i: &&Instr| is_on_numbers(i, old_box, calls);
+    let n = is.iter().take_while(on_numbers).count();
+    (n, is.get(n))
+}
+
+/// Whether `i` computes a number from numbers, and isn't the declaration of `cell`: nothing in the heap makes a difference to it.
+fn is_on_numbers(i: &Instr, cell: VarId, calls: &Calls) -> bool {
+    match i {
+        Instr::Vdecl(x, t, e) if *x != cell => match e {
+            Expr::Lit(LitVal::Num(_), _) => t.is_scalar(),
+            Expr::Fap(f, _) => calls.on_numbers.contains(f),
+            _ => false,
+        },
+        _ => false,
+    }
+}
+
+/// Round D2 (spec 015 FR23): a larger number is boxed into the cell that is given up right before.
 ///
-/// When `old_box` was already unboxed on the dominating path via `Expr::Unbox(old_box) : ty`
-/// (proving `old_box` is a live aligned heap-boxed scalar of type `ty`, `tag=0, objs=0, ssize=8|4`)
-/// and is consumed by `Instr::Dec { x: old_box, n: 1, .. }` paired in the same block (either order)
-/// with `Vdecl(new_box, new_ty, Expr::Box(ty, new_val))` across only pure, non-aliasing scalar steps,
-/// rewrites the pair to:
+/// Where `old_box` has been read as a number of type `bty` on the way here (`Expr::Unbox`), it is the cell of one. Where it is
+/// released, and a number of the same type is boxed next, but for numbers' arithmetic, that number is written into the cell if
+/// nothing else has it:
 /// ```text
 /// if !isShared(old_box) {
-///     sset old_box[0, 0] := new_val;   // 1 store, 0 alloc, 0 free
+///     sset old_box[0, 0] := new_val;
 ///     continue with old_box
 /// } else {
 ///     dec old_box;
-///     new_box := box ty new_val;       // exact original fallback (e.g. persistent m_rc == 0)
+///     new_box := box bty new_val;
 ///     continue with new_box
 /// }
 /// ```
+/// Where a `case` on a number comes between the two, the release goes into its alternatives. A changed function is compared with
+/// what it was (spec 048 FR8, `Own.rewritten`).
 fn fuse_scalar_box_reuse(
     b: FnBody,
     unboxed_types: &mut FxMap<VarId, IrType>,
     numbers: &mut Numbers,
     calls: &Calls,
 ) -> FnBody {
-    let mut out: Vec<Instr> = Vec::with_capacity(b.instrs.len());
-    let instrs = b.instrs;
-    let term = b.term;
-    let mut idx = 0usize;
-
-    while idx < instrs.len() {
-        // Check Order A: `instrs[idx]` is `Vdecl(new_box, new_ty, Box(bty, new_val))` followed by
-        // `Dec { x: old_box, n: 1 }` at `j > idx` with `unboxed_types[old_box] == bty`.
-        if let Instr::Vdecl(new_box, new_ty, Expr::Box(bty, new_val)) = &instrs[idx]
-            && is_heap_boxed_scalar_ty(bty)
-        {
-            let (new_box, new_ty, bty, new_val) = (*new_box, new_ty.clone(), bty.clone(), *new_val);
-            let mut found_j = None;
-            for j in (idx + 1)..instrs.len() {
-                if let Instr::Dec {
-                    x: old_box,
-                    n: 1,
-                    check,
-                    persistent,
-                } = instrs[j]
-                    && old_box != new_box
-                    && old_box != new_val
-                    && unboxed_types.get(&old_box) == Some(&bty)
-                {
-                    let between_ok = instrs[idx + 1..j].iter().all(|ins| {
-                        is_pure_box_reuse_between(ins, &[old_box, new_box, new_val], calls)
-                    });
-                    if between_ok {
-                        let tail_check = FnBody {
-                            instrs: instrs[j + 1..].to_vec(),
-                            term: term.clone(),
-                        };
-                        if !var_mentioned(&tail_check, old_box) {
-                            found_j = Some((j, old_box, check, persistent));
-                            break;
-                        }
-                    }
-                }
-                if !is_pure_box_reuse_between(&instrs[j], &[new_box, new_val], calls) {
-                    break;
-                }
-            }
-            if let Some((j, old_box, check, persistent)) = found_j {
-                for ins in &instrs[idx + 1..j] {
-                    update_unboxed_types(ins, unboxed_types);
-                    out.push(ins.clone());
-                }
-                unboxed_types.remove(&old_box);
-                let mut tail_types = unboxed_types.clone();
-                tail_types.insert(new_box, bty.clone());
-                let tail = fuse_scalar_box_reuse(
-                    FnBody {
-                        instrs: instrs[j + 1..].to_vec(),
-                        term,
-                    },
-                    &mut tail_types,
-                    numbers,
-                    calls,
-                );
-                return emit_scalar_box_reuse_split(
-                    out, old_box, check, persistent, new_box, new_ty, bty, new_val, tail, numbers,
-                );
-            }
-        }
-
-        // Check Order B: `instrs[idx]` is `Dec { x: old_box, n: 1 }` with `unboxed_types[old_box] == bty`
-        // followed by `Vdecl(new_box, new_ty, Box(bty, new_val))` at `j > idx`.
+    let FnBody { instrs, term } = b;
+    let mut out: Vec<Instr> = Vec::with_capacity(instrs.len());
+    for (idx, i) in instrs.iter().enumerate() {
         if let Instr::Dec {
             x: old_box,
             n: 1,
             check,
             persistent,
-        } = instrs[idx]
+        } = *i
             && let Some(bty) = unboxed_types.get(&old_box).cloned()
-            && is_heap_boxed_scalar_ty(&bty)
         {
-            let mut found_j = None;
-            for j in (idx + 1)..instrs.len() {
-                if let Instr::Vdecl(new_box, new_ty, Expr::Box(ebty, new_val)) = &instrs[j]
-                    && *ebty == bty
-                    && *new_box != old_box
-                    && *new_val != old_box
+            let rest = &instrs[idx + 1..];
+            let (n, next) = after_numbers(rest, old_box, calls);
+            let pass = |out: &mut Vec<Instr>, types: &mut FxMap<VarId, IrType>| {
+                for i in &rest[..n] {
+                    update_unboxed_types(i, types);
+                    out.push(i.clone());
+                }
+            };
+            match (next, &term) {
+                (Some(Instr::Vdecl(new_box, new_ty, Expr::Box(t, new_val))), _)
+                    if *t == bty && *new_box != old_box && *new_val != old_box =>
                 {
-                    let tail_check = FnBody {
-                        instrs: instrs[j + 1..].to_vec(),
+                    let tail = FnBody {
+                        instrs: rest[n + 1..].to_vec(),
                         term: term.clone(),
                     };
-                    if !var_mentioned(&tail_check, old_box) {
-                        found_j = Some((j, *new_box, new_ty.clone(), *new_val));
-                        break;
+                    if !var_mentioned(&tail, old_box) {
+                        pass(&mut out, unboxed_types);
+                        unboxed_types.remove(&old_box);
+                        unboxed_types.insert(*new_box, bty.clone());
+                        let tail = fuse_scalar_box_reuse(tail, unboxed_types, numbers, calls);
+                        return emit_scalar_box_reuse_split(
+                            out,
+                            old_box,
+                            check,
+                            persistent,
+                            *new_box,
+                            new_ty.clone(),
+                            bty,
+                            *new_val,
+                            tail,
+                            numbers,
+                        );
                     }
                 }
-                if !is_pure_box_reuse_between(&instrs[j], &[old_box], calls) {
-                    break;
+                (None, Terminal::Case { x, x_ty, alts, .. })
+                    if *x != old_box
+                        && x_ty.is_scalar()
+                        && !alts.iter().any(|a| var_mentioned(a.body(), old_box))
+                        && (alts.iter())
+                            .any(|a| boxes_after_numbers(a.body(), &bty, old_box, calls)) =>
+                {
+                    pass(&mut out, unboxed_types);
+                    let term = in_alternatives(term, &mut |mut b| {
+                        b.instrs.insert(0, i.clone());
+                        fuse_scalar_box_reuse(b, &mut unboxed_types.clone(), numbers, calls)
+                    });
+                    return FnBody { instrs: out, term };
                 }
-            }
-            if let Some((j, new_box, new_ty, new_val)) = found_j {
-                for ins in &instrs[idx + 1..j] {
-                    update_unboxed_types(ins, unboxed_types);
-                    out.push(ins.clone());
-                }
-                unboxed_types.remove(&old_box);
-                let mut tail_types = unboxed_types.clone();
-                tail_types.insert(new_box, bty.clone());
-                let tail = fuse_scalar_box_reuse(
-                    FnBody {
-                        instrs: instrs[j + 1..].to_vec(),
-                        term,
-                    },
-                    &mut tail_types,
-                    numbers,
-                    calls,
-                );
-                return emit_scalar_box_reuse_split(
-                    out, old_box, check, persistent, new_box, new_ty, bty, new_val, tail, numbers,
-                );
-            }
-            // Also check if `Dec(old_box, 1)` sits right before a `Terminal::Case` across pure
-            // non-aliasing steps, where at least one `Case` arm allocates a matching `Expr::Box(bty, _)`
-            // (e.g. `if sum == 0 then throw else Box(sum')` in `Array.foldlMUnsafe.fold`!): sink
-            // `Dec(old_box, 1)` to the start of every `Case` arm so the hot arm fuses immediately!
-            if let Terminal::Case {
-                tid,
-                x: cx,
-                x_ty,
-                alts,
-            } = &term
-                && *cx != old_box
-                && !alts.is_empty()
-                && instrs[idx + 1..]
-                    .iter()
-                    .all(|ins| is_pure_box_reuse_between(ins, &[old_box], calls))
-                && !alts.iter().any(|a| var_mentioned(a.body(), old_box))
-                && alts
-                    .iter()
-                    .any(|a| body_has_matching_box(a.body(), &bty, old_box, calls))
-            {
-                for ins in &instrs[idx + 1..] {
-                    update_unboxed_types(ins, unboxed_types);
-                    out.push(ins.clone());
-                }
-                let new_alts = alts
-                    .iter()
-                    .map(|a| {
-                        let mut arm = a.body().clone();
-                        arm.instrs.insert(
-                            0,
-                            Instr::Dec {
-                                x: old_box,
-                                n: 1,
-                                check,
-                                persistent,
-                            },
-                        );
-                        let mut child = unboxed_types.clone();
-                        let arm2 = fuse_scalar_box_reuse(arm, &mut child, numbers, calls);
-                        match a {
-                            Alt::Ctor(c, _) => Alt::Ctor(c.clone(), arm2),
-                            Alt::Default(_) => Alt::Default(arm2),
-                        }
-                    })
-                    .collect();
-                return FnBody {
-                    instrs: out,
-                    term: Terminal::Case {
-                        tid: tid.clone(),
-                        x: *cx,
-                        x_ty: x_ty.clone(),
-                        alts: new_alts,
-                    },
-                };
+                _ => {}
             }
         }
-
-        // Standard step: maintain `unboxed_types` and recurse into `Jdecl`.
-        match instrs[idx].clone() {
+        match i.clone() {
             Instr::Jdecl(j, ps, jb) => {
                 let mut jtypes = unboxed_types.clone();
                 for p in &ps {
@@ -1854,33 +1684,24 @@ fn fuse_scalar_box_reuse(
                 out.push(other);
             }
         }
-        idx += 1;
     }
-
-    let term = match term {
-        Terminal::Case { tid, x, x_ty, alts } => Terminal::Case {
-            tid,
-            x,
-            x_ty,
-            alts: alts
-                .into_iter()
-                .map(|a| {
-                    let mut child = unboxed_types.clone();
-                    match a {
-                        Alt::Ctor(c, ab) => {
-                            Alt::Ctor(c, fuse_scalar_box_reuse(ab, &mut child, numbers, calls))
-                        }
-                        Alt::Default(ab) => {
-                            Alt::Default(fuse_scalar_box_reuse(ab, &mut child, numbers, calls))
-                        }
-                    }
-                })
-                .collect(),
-        },
-        t => t,
-    };
-
+    let term = in_alternatives(term, &mut |b| {
+        fuse_scalar_box_reuse(b, &mut unboxed_types.clone(), numbers, calls)
+    });
     FnBody { instrs: out, term }
+}
+
+/// `t` with each alternative's code changed by `f`, if it is a `case`.
+fn in_alternatives(t: Terminal, f: &mut dyn FnMut(FnBody) -> FnBody) -> Terminal {
+    let Terminal::Case { tid, x, x_ty, alts } = t else {
+        return t;
+    };
+    let alts = alts.into_iter().map(|a| match a {
+        Alt::Ctor(c, b) => Alt::Ctor(c, f(b)),
+        Alt::Default(b) => Alt::Default(f(b)),
+    });
+    let alts = alts.collect();
+    Terminal::Case { tid, x, x_ty, alts }
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -2094,7 +1915,8 @@ fn used_vars(b: &FnBody, out: &mut FxSet<VarId>) {
     }
 }
 
-/// Removes dead pure `Vdecl`s (literals, projections, `IsShared`) whose result is never used.
+/// Removes the numbers and the questions whether something is shared that nobody asks for. A field that is read for nothing stays: the
+/// compiled code doesn't read it either, and the check can't tell that it's there where nothing else has read it (spec 048 FR8).
 fn elim_dead_pure(b: FnBody) -> FnBody {
     let mut used = FxSet::default();
     used_vars(&b, &mut used);
@@ -2105,15 +1927,7 @@ fn elim_dead_pure_go(b: FnBody, used: &FxSet<VarId>) -> FnBody {
     let mut instrs = Vec::with_capacity(b.instrs.len());
     for i in b.instrs {
         match i {
-            Instr::Vdecl(
-                x,
-                _,
-                Expr::Lit(..)
-                | Expr::Proj(..)
-                | Expr::UProj(..)
-                | Expr::SProj(..)
-                | Expr::IsShared(_),
-            ) if !used.contains(&x) => {}
+            Instr::Vdecl(x, _, Expr::Lit(..) | Expr::IsShared(_)) if !used.contains(&x) => {}
             Instr::Jdecl(j, ps, jb) => {
                 instrs.push(Instr::Jdecl(j, ps, elim_dead_pure_go(jb, used)));
             }
@@ -2524,149 +2338,108 @@ mod tests {
         }
     }
 
-    /// Round 7 (spec 015 FR23): `fuse_scalar_box_reuse` rewrites `Unbox(old : UInt64); ...; Dec(old, 1)`
-    /// paired with `Box(UInt64, new_val)` (in either order or across a `Case`) into an `IsShared(old)`
-    /// check with in-place `SSet(old, 0, 0, new_val, UInt64)` on the exclusive arm and the original
-    /// `Dec + Box` fallback on the shared/persistent arm, while rejecting mismatched types, non-heap
-    /// `UInt32` scalars, un-unboxed parameters, and live post-`Dec` uses of `old`.
+    /// spec 015 FR23, spec 048 FR8: a number is boxed into the cell that is given up right before it, a `case` on a number and
+    /// numbers' arithmetic between the two or not. It isn't where the check couldn't follow: another type, a cell that was
+    /// never read as a number (it may be a tagged scalar), one that is still used, or anything between the two that looks at
+    /// an object.
     #[test]
-    fn r7_scalar_box_reuse_fuses_both_orders_and_case_and_rejects_unsafe() {
-        let obj_p = |x| Param {
+    fn a_number_is_boxed_into_the_cell_given_up_before_it() {
+        let param = |x, ty| Param {
             x,
             borrow: false,
-            ty: IrType::Object,
+            ty,
         };
-        let u64_p = |x| Param {
-            x,
-            borrow: false,
-            ty: IrType::UInt64,
-        };
-        let u8_p = |x| Param {
-            x,
-            borrow: false,
-            ty: IrType::UInt8,
-        };
-        let bf = CtorInfo {
-            name: Name::from_dotted("Bool.false"),
-            cidx: 0,
+        let bool = |cidx| CtorInfo {
+            name: Name::from_dotted("Bool"),
+            cidx,
             size: 0,
             usize: 0,
             ssize: 0,
         };
-        let bt = CtorInfo {
-            name: Name::from_dotted("Bool.true"),
-            cidx: 1,
-            size: 0,
-            usize: 0,
-            ssize: 0,
+        let read = |ty| Instr::Vdecl(5, ty, Expr::Unbox(1));
+        let add = {
+            let ys = vec![Arg::Var(5), Arg::Var(3)];
+            Instr::Vdecl(
+                6,
+                IrType::UInt64,
+                Expr::Fap(Name::from_dotted("UInt64.add"), ys),
+            )
         };
-
-        // 1. Order B across Case (`Unbox(1) : UInt64; Dec(1, 1); Case cond { 0 => Box(UInt64, 3) | 1 => Ret(4) }`)
-        let f_case = mk_fdecl(
-            "Test.r7BoxReuseCase",
-            vec![obj_p(1), u8_p(2), u64_p(3), obj_p(4)],
-            IrType::Object,
-            FnBody {
-                instrs: vec![
-                    Instr::Vdecl(5, IrType::UInt64, Expr::Unbox(1)),
-                    Instr::Vdecl(
-                        6,
-                        IrType::UInt64,
-                        Expr::Fap(
-                            Name::from_dotted("UInt64.add"),
-                            vec![Arg::Var(5), Arg::Var(3)],
-                        ),
-                    ),
-                    Instr::Dec {
-                        x: 1,
-                        n: 1,
-                        check: true,
-                        persistent: true,
+        let give_up = Instr::Dec {
+            x: 1,
+            n: 1,
+            check: true,
+            persistent: false,
+        };
+        let boxed = |v| Instr::Vdecl(7, IrType::Object, Expr::Box(IrType::UInt64, v));
+        let of = |instrs: Vec<Instr>, term: Terminal| {
+            let params = vec![
+                param(1, IrType::Object),
+                param(2, IrType::UInt8),
+                param(3, IrType::UInt64),
+                param(4, IrType::Object),
+            ];
+            let f = mk_fdecl("Test.f", params, IrType::Object, FnBody { instrs, term });
+            format!("{:?}", optimize_rc(&f, &c))
+        };
+        let reuses = |said: &str| said.contains("IsShared(1)") && said.contains("SSet(1, 0, 0, ");
+        let ret = |x| Terminal::Ret(Arg::Var(x));
+        let by_case = |first: Vec<Instr>| Terminal::Case {
+            tid: Name::from_dotted("Bool").into(),
+            x: 2,
+            x_ty: IrType::UInt8,
+            alts: vec![
+                Alt::Ctor(
+                    bool(0),
+                    FnBody {
+                        instrs: first,
+                        term: ret(7),
                     },
-                ],
-                term: Terminal::Case {
-                    tid: Name::from_dotted("Bool").into(),
-                    x: 2,
-                    x_ty: IrType::UInt8,
-                    alts: vec![
-                        Alt::Ctor(
-                            bf,
-                            FnBody {
-                                instrs: vec![Instr::Vdecl(
-                                    7,
-                                    IrType::Object,
-                                    Expr::Box(IrType::UInt64, 6),
-                                )],
-                                term: Terminal::Ret(Arg::Var(7)),
-                            },
-                        ),
-                        Alt::Ctor(
-                            bt,
-                            FnBody {
-                                instrs: vec![],
-                                term: Terminal::Ret(Arg::Var(4)),
-                            },
-                        ),
-                    ],
-                },
-            },
-        );
-        let opt_case = optimize_rc(&f_case, &c);
-        let dbg_case = format!("{opt_case:?}");
-        assert!(
-            dbg_case.contains("IsShared(1)") && dbg_case.contains("SSet(1, 0, 0, 6, UInt64)"),
-            "expected IsShared(1) + SSet(1, 0, 0, 6, UInt64) in hot arm: {dbg_case}"
-        );
-
-        // 2. Negative control: mismatched scalar types (`Unbox(1) : Float` vs `Box(UInt64, 3)`)
-        let f_mismatch = mk_fdecl(
-            "Test.r7BoxMismatch",
-            vec![obj_p(1), u64_p(3)],
-            IrType::Object,
-            FnBody {
-                instrs: vec![
-                    Instr::Vdecl(5, IrType::Float, Expr::Unbox(1)),
-                    Instr::Vdecl(6, IrType::Object, Expr::Box(IrType::UInt64, 3)),
-                    Instr::Dec {
-                        x: 1,
-                        n: 1,
-                        check: true,
-                        persistent: true,
+                ),
+                Alt::Ctor(
+                    bool(1),
+                    FnBody {
+                        instrs: vec![],
+                        term: ret(4),
                     },
-                ],
-                term: Terminal::Ret(Arg::Var(6)),
-            },
-        );
-        let opt_mis = optimize_rc(&f_mismatch, &c);
-        assert!(
-            !format!("{opt_mis:?}").contains("SSet("),
-            "mismatched Float vs UInt64 box MUST NOT reuse in place: {opt_mis:?}"
-        );
-
-        // 3. Negative control: parameter never unboxed (`Dec(1, 1); Box(UInt64, 3)` — could be tagged scalar!)
-        let f_nounbox = mk_fdecl(
-            "Test.r7BoxNoUnbox",
-            vec![obj_p(1), u64_p(3)],
+                ),
+            ],
+        };
+        let given_up = || vec![read(IrType::UInt64), give_up.clone()];
+        for (what, instrs, term) in [
+            ("right before", vec![boxed(3)], ret(7)),
+            ("arithmetic between", vec![add.clone(), boxed(6)], ret(7)),
+            ("a case between", vec![], by_case(vec![boxed(3)])),
+            ("both", vec![], by_case(vec![add.clone(), boxed(6)])),
+        ] {
+            let said = of([given_up(), instrs].concat(), term);
+            assert!(reuses(&said), "{what}: {said}");
+        }
+        let field = Instr::Vdecl(8, IrType::Object, Expr::Proj(0, 4));
+        let kept = Instr::Vdecl(
+            9,
             IrType::Object,
-            FnBody {
-                instrs: vec![
-                    Instr::Dec {
-                        x: 1,
-                        n: 1,
-                        check: true,
-                        persistent: true,
-                    },
-                    Instr::Vdecl(6, IrType::Object, Expr::Box(IrType::UInt64, 3)),
-                ],
-                term: Terminal::Ret(Arg::Var(6)),
-            },
+            Expr::Pap(Name::from_dotted("T.g"), vec![Arg::Var(8)]),
         );
-        let opt_nu = optimize_rc(&f_nounbox, &c);
-        assert!(
-            !format!("{opt_nu:?}").contains("SSet("),
-            "un-unboxed object parameter MUST NOT assume heap UInt64 box: {opt_nu:?}"
-        );
+        for (what, instrs, term) in [
+            (
+                "a Float's cell",
+                vec![read(IrType::Float), give_up.clone(), boxed(3)],
+                ret(7),
+            ),
+            ("never read", vec![give_up.clone(), boxed(3)], ret(7)),
+            (
+                "a field read between",
+                [given_up(), vec![field, boxed(3), kept]].concat(),
+                ret(9),
+            ),
+            ("still used", [given_up(), vec![boxed(3)]].concat(), ret(1)),
+        ] {
+            let said = of(instrs, term);
+            assert!(!reuses(&said), "{what}: {said}");
+        }
     }
+
     /// spec 046 FR8: a small join point is copied to each of its jumps, one of which gives it an erased
     /// value: a variable holding `box(0)` there, since the body counts it. (That jump was kept, and the
     /// join point it jumped to was not.)

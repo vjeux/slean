@@ -275,6 +275,15 @@ impl CFn {
             .chain(each(StringOp::ALL, CFn::String))
     }
 
+    /// Whether it takes numbers alone and gives one, so that nothing in the heap makes a difference to it.
+    pub fn on_numbers(self) -> bool {
+        match self {
+            CFn::Word(_, op) => !matches!(op, WordOp::OfNat | WordOp::ToNat),
+            CFn::Convert(..) | CFn::Float(..) | CFn::Math(..) => true,
+            CFn::Nat(_) | CFn::Int(_) | CFn::Array(_) | CFn::Scalars(_) | CFn::String(_) => false,
+        }
+    }
+
     /// What a call of it does to reference counts.
     pub fn counts(self) -> Counts {
         let scalar = Counts::Nothing {

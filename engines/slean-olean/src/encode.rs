@@ -7,6 +7,7 @@ use crate::error::{Result, corrupt};
 use crate::image::{Image, Ptr};
 use crate::writer::{Child, Node, ObjGraph};
 use slean_base::hash::table::FxHashMap;
+use slean_base::names::{self, Part};
 use slean_base::term_data::{self, Levels};
 use slean_term::decl::{
     AxiomVal, ConstantVal, ConstructorVal, DefinitionVal, InductiveVal, OpaqueVal, QuotVal,
@@ -14,9 +15,50 @@ use slean_term::decl::{
 };
 use slean_term::hash::lean_string_hash;
 use slean_term::{
-    DataValue, ExprId, ExprView, LevelId, LevelView, MDataId, NameId, NameNumber, NameView,
-    NatValue, Preresolved, SourceInfo, StrId, Substring, SyntaxId, SyntaxNode, Terms,
+    DataValue, ExprId, ExprView, KVMap, LevelId, LevelView, LevelsId, MDataId, NameId, NameNumber,
+    NameView, NatId, NatValue, Preresolved, SourceInfo, StrId, Substring, SyntaxId, SyntaxNode,
+    Terms,
 };
+
+/// Terms by their ids, as [`Encoder`] reads them: a store's, or a pack's rows (slean-pack's `TermTables`), each checked as it's read.
+pub trait TermRows {
+    fn read_str(&self, s: StrId) -> Result<&str>;
+    fn read_name(&self, n: NameId) -> Result<NameView>;
+    fn read_level(&self, l: LevelId) -> Result<LevelView>;
+    fn read_levels(&self, ls: LevelsId) -> Result<Vec<LevelId>>;
+    /// The big natural `n` in 64-bit limbs, the lowest first, the last one not zero.
+    fn read_nat(&self, n: NatId) -> Result<Vec<u64>>;
+    fn read_mdata(&self, m: MDataId) -> Result<KVMap>;
+    fn read_syntax(&self, s: SyntaxId) -> Result<SyntaxNode>;
+    fn read_expr(&self, e: ExprId) -> Result<ExprView>;
+}
+
+impl<T: Terms> TermRows for T {
+    fn read_str(&self, s: StrId) -> Result<&str> {
+        Ok(self.str(s))
+    }
+    fn read_name(&self, n: NameId) -> Result<NameView> {
+        Ok(self.name_view(n))
+    }
+    fn read_level(&self, l: LevelId) -> Result<LevelView> {
+        Ok(self.level_view(l))
+    }
+    fn read_levels(&self, ls: LevelsId) -> Result<Vec<LevelId>> {
+        Ok(self.levels(ls).to_vec())
+    }
+    fn read_nat(&self, n: NatId) -> Result<Vec<u64>> {
+        Ok(self.nat(n).limbs().to_vec())
+    }
+    fn read_mdata(&self, m: MDataId) -> Result<KVMap> {
+        Ok(self.mdata(m).clone())
+    }
+    fn read_syntax(&self, s: SyntaxId) -> Result<SyntaxNode> {
+        Ok(self.syntax(s).clone())
+    }
+    fn read_expr(&self, e: ExprId) -> Result<ExprView> {
+        Ok(self.expr_view(e))
+    }
+}
 
 /// A node id in a graph mixing objects of an existing image with newly encoded ones.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
@@ -42,10 +84,11 @@ fn pad(mut bytes: Vec<u8>) -> Vec<u8> {
     bytes
 }
 
-pub struct Encoder<'t, T: Terms> {
+pub struct Encoder<'t, T: TermRows> {
     pub t: &'t T,
     pub nodes: Vec<EncNode>,
-    names: FxHashMap<NameId, Child<Hid>>,
+    /// Each name with Lean's `Name.hash` of it.
+    names: FxHashMap<NameId, (Child<Hid>, u64)>,
     strs: FxHashMap<StrId, Child<Hid>>,
     levels: FxHashMap<LevelId, (Child<Hid>, u64)>,
     exprs: FxHashMap<ExprId, (Child<Hid>, u64)>,
@@ -53,7 +96,7 @@ pub struct Encoder<'t, T: Terms> {
     syntaxes: FxHashMap<SyntaxId, Child<Hid>>,
 }
 
-impl<'t, T: Terms> Encoder<'t, T> {
+impl<'t, T: TermRows> Encoder<'t, T> {
     pub fn new(t: &'t T) -> Self {
         Encoder {
             t,
@@ -90,13 +133,13 @@ impl<'t, T: Terms> Encoder<'t, T> {
         self.push(EncNode::Mpz(below_zero, digits))
     }
 
-    pub fn str_id(&mut self, s: StrId) -> Child<Hid> {
+    pub fn str_id(&mut self, s: StrId) -> Result<Child<Hid>> {
         if let Some(&c) = self.strs.get(&s) {
-            return c;
+            return Ok(c);
         }
-        let c = self.string(self.t.str(s));
+        let c = self.string(self.t.read_str(s)?);
         self.strs.insert(s, c);
-        c
+        Ok(c)
     }
 
     /// A `Nat`: boxed below 2^63, else a bignum.
@@ -108,30 +151,30 @@ impl<'t, T: Terms> Encoder<'t, T> {
         }
     }
 
-    pub fn nat_value(&mut self, n: NatValue) -> Child<Hid> {
-        match n {
+    pub fn nat_value(&mut self, n: NatValue) -> Result<Child<Hid>> {
+        Ok(match n {
             NatValue::Small(v) => self.nat_small(v),
             NatValue::Big(id) => {
-                let limbs = self.t.nat(id).limbs().to_vec();
+                let limbs = self.t.read_nat(id)?;
                 self.push(EncNode::Mpz(false, limbs))
             }
-        }
+        })
     }
 
     /// An `Int` (`lean_int64_to_int` / `lean_big_*`): boxed when it fits in 32 bits.
-    pub fn int(&mut self, neg: bool, mag: NatValue) -> Child<Hid> {
+    pub fn int(&mut self, neg: bool, mag: NatValue) -> Result<Child<Hid>> {
         if let NatValue::Small(m) = mag {
             let v = if neg { -(m as i128) } else { m as i128 };
             if v >= i32::MIN as i128 && v <= i32::MAX as i128 {
                 let x = (v as i32) as i64 as u64;
-                return Child::Scalar(x.wrapping_shl(1) | 1);
+                return Ok(Child::Scalar(x.wrapping_shl(1) | 1));
             }
         }
         let limbs: Vec<u64> = match mag {
             NatValue::Small(m) => vec![m],
-            NatValue::Big(id) => self.t.nat(id).limbs().to_vec(),
+            NatValue::Big(id) => self.t.read_nat(id)?,
         };
-        self.push(EncNode::Mpz(neg, limbs))
+        Ok(self.push(EncNode::Mpz(neg, limbs)))
     }
 
     pub fn list(&mut self, items: Vec<Child<Hid>>) -> Child<Hid> {
@@ -146,38 +189,47 @@ impl<'t, T: Terms> Encoder<'t, T> {
         self.push(EncNode::Array(items))
     }
 
-    pub fn name(&mut self, n: NameId) -> Child<Hid> {
-        if let Some(&c) = self.names.get(&n) {
-            return c;
-        }
-        let c = match self.t.name_view(n) {
-            NameView::Anonymous => Child::Scalar(1),
-            NameView::Str(p, s) => {
-                let p = self.name(p);
-                let s = self.str_id(s);
-                let h = self.t.name_hash(n);
-                self.ctor(1, vec![p, s], h.to_le_bytes().to_vec())
-            }
-            NameView::Num(p, v) => {
-                let p = self.name(p);
-                let v = match v {
-                    NameNumber::Small(v) => self.nat_small(v),
-                    NameNumber::Big(_) => {
-                        let limbs = self.t.name_number_limbs(v);
-                        self.push(EncNode::Mpz(false, limbs))
-                    }
-                };
-                let h = self.t.name_hash(n);
-                self.ctor(2, vec![p, v], h.to_le_bytes().to_vec())
-            }
-        };
-        self.names.insert(n, c);
-        c
+    pub fn name(&mut self, n: NameId) -> Result<Child<Hid>> {
+        Ok(self.hashed_name(n)?.0)
     }
 
-    pub fn names(&mut self, ns: &[NameId]) -> Child<Hid> {
-        let items = ns.iter().map(|n| self.name(*n)).collect();
-        self.list(items)
+    /// A name and its `Name.hash`. (Its parts one after the other, and not by recursion: it has any number of them.)
+    fn hashed_name(&mut self, n: NameId) -> Result<(Child<Hid>, u64)> {
+        // What the name has after a part that's encoded, the last part first.
+        let (mut rest, mut at) = (Vec::new(), n);
+        let mut so_far = loop {
+            if let Some(&known) = self.names.get(&at) {
+                break known;
+            }
+            let view = self.t.read_name(at)?;
+            let (NameView::Str(prefix, _) | NameView::Num(prefix, _)) = view else {
+                break (Child::Scalar(1), names::ANONYMOUS_HASH);
+            };
+            rest.push((at, view));
+            at = prefix;
+        };
+        for (id, view) in rest.into_iter().rev() {
+            let (tag, last, part) = match view {
+                NameView::Anonymous => continue,
+                NameView::Str(_, s) => (1, self.str_id(s)?, Part::Str(self.t.read_str(s)?)),
+                NameView::Num(_, NameNumber::Small(v)) => (2, self.nat_small(v), Part::Num(v)),
+                NameView::Num(_, v @ NameNumber::Big(digits)) => {
+                    let digits = self.t.read_str(digits)?;
+                    let limbs = EncNode::Mpz(false, v.limbs(|_| digits));
+                    (2, self.push(limbs), Part::Big(digits))
+                }
+            };
+            let h = names::hash(so_far.1, part);
+            let fields = vec![so_far.0, last];
+            so_far = (self.ctor(tag, fields, h.to_le_bytes().to_vec()), h);
+            self.names.insert(id, so_far);
+        }
+        Ok(so_far)
+    }
+
+    pub fn names(&mut self, ns: &[NameId]) -> Result<Child<Hid>> {
+        let items = ns.iter().map(|n| self.name(*n)).collect::<Result<_>>()?;
+        Ok(self.list(items))
     }
 
     /// A level and its `data`.
@@ -185,7 +237,7 @@ impl<'t, T: Terms> Encoder<'t, T> {
         if let Some(&c) = self.levels.get(&l) {
             return Ok(c);
         }
-        let view = self.t.level_view(l);
+        let view = self.t.read_level(l)?;
         let (tag, fields, d) = match view {
             // A nullary constructor stays a boxed scalar; its computed field is computed on
             // access (`Level.data .zero`).
@@ -207,12 +259,12 @@ impl<'t, T: Terms> Encoder<'t, T> {
                 (3, vec![cu, cv], term_data::level_imax(du, dv)?)
             }
             LevelView::Param(n) => {
-                let d = term_data::level_param(self.t.name_hash(n));
-                (4, vec![self.name(n)], d)
+                let (n, h) = self.hashed_name(n)?;
+                (4, vec![n], term_data::level_param(h))
             }
             LevelView::MVar(n) => {
-                let d = term_data::level_mvar(self.t.name_hash(n));
-                (5, vec![self.name(n)], d)
+                let (n, h) = self.hashed_name(n)?;
+                (5, vec![n], term_data::level_mvar(h))
             }
         };
         let r = (self.ctor(tag, fields, d.to_le_bytes().to_vec()), d);
@@ -231,7 +283,7 @@ impl<'t, T: Terms> Encoder<'t, T> {
                 stack.pop();
                 continue;
             }
-            let v = self.t.expr_view(x);
+            let v = self.t.read_expr(x)?;
             if !expanded {
                 stack.last_mut().unwrap().1 = true;
                 let kids: Vec<ExprId> = match v {
@@ -265,27 +317,26 @@ impl<'t, T: Terms> Encoder<'t, T> {
                 (0, vec![self.nat_small(i)], d, None)
             }
             ExprView::FVar(f) => {
-                let n = NameId(f.0);
-                let d = term_data::expr_fvar(self.t.name_hash(n));
-                (1, vec![self.name(n)], d, None)
+                let (n, h) = self.hashed_name(NameId(f.0))?;
+                (1, vec![n], term_data::expr_fvar(h), None)
             }
             ExprView::MVar(n) => {
-                let d = term_data::expr_mvar(self.t.name_hash(n));
-                (2, vec![self.name(n)], d, None)
+                let (n, h) = self.hashed_name(n)?;
+                (2, vec![n], term_data::expr_mvar(h), None)
             }
             ExprView::Sort(l) => {
                 let (cl, dl) = self.level(l)?;
                 (3, vec![cl], term_data::expr_sort(dl), None)
             }
             ExprView::Const(n, ls) => {
-                let cn = self.name(n);
+                let (cn, h) = self.hashed_name(n)?;
                 let (mut items, mut data) = (Vec::new(), Levels::NONE);
-                for &l in self.t.levels(ls).to_vec().iter() {
+                for l in self.t.read_levels(ls)? {
                     let (cl, dl) = self.level(l)?;
                     items.push(cl);
                     data = data.and(dl);
                 }
-                let d = term_data::expr_const(self.t.name_hash(n), data);
+                let d = term_data::expr_const(h, data);
                 (4, vec![cn, self.list(items)], d, None)
             }
             ExprView::App(f, a) => {
@@ -293,19 +344,19 @@ impl<'t, T: Terms> Encoder<'t, T> {
                 (5, vec![cf, ca], term_data::expr_app(df, da), None)
             }
             ExprView::Lam(n, t, b, bi) => {
-                let cn = self.name(n);
+                let cn = self.name(n)?;
                 let ((ct, dt), (cb, db)) = (kid(self, t), kid(self, b));
                 let d = term_data::expr_lam(dt, db);
                 (6, vec![cn, ct, cb], d, Some(bi as u8))
             }
             ExprView::Pi(n, t, b, bi) => {
-                let cn = self.name(n);
+                let cn = self.name(n)?;
                 let ((ct, dt), (cb, db)) = (kid(self, t), kid(self, b));
                 let d = term_data::expr_forall(dt, db);
                 (7, vec![cn, ct, cb], d, Some(bi as u8))
             }
             ExprView::Let(n, t, val, b, nd) => {
-                let cn = self.name(n);
+                let cn = self.name(n)?;
                 let ((ct, dt), (cv, dv), (cb, db)) = (kid(self, t), kid(self, val), kid(self, b));
                 let d = term_data::expr_let(dt, dv, db, nd);
                 (8, vec![cn, ct, cv, cb], d, Some(nd as u8))
@@ -316,13 +367,14 @@ impl<'t, T: Terms> Encoder<'t, T> {
                 (9, vec![self.ctor(0, vec![cn], vec![])], d, None)
             }
             ExprView::Nat(NatValue::Big(id)) => {
-                let d = term_data::expr_lit(term_data::nat_literal(self.t.nat(id).limbs()));
-                let cn = self.nat_value(NatValue::Big(id));
+                let limbs = self.t.read_nat(id)?;
+                let d = term_data::expr_lit(term_data::nat_literal(&limbs));
+                let cn = self.push(EncNode::Mpz(false, limbs));
                 (9, vec![self.ctor(0, vec![cn], vec![])], d, None)
             }
             ExprView::Str(s) => {
-                let d = term_data::expr_lit(lean_string_hash(self.t.str(s)));
-                let cs = self.str_id(s);
+                let d = term_data::expr_lit(lean_string_hash(self.t.read_str(s)?));
+                let cs = self.str_id(s)?;
                 (9, vec![self.ctor(1, vec![cs], vec![])], d, None)
             }
             ExprView::MData(m, b) => {
@@ -331,10 +383,10 @@ impl<'t, T: Terms> Encoder<'t, T> {
                 (10, vec![cm, cb], term_data::expr_mdata(db), None)
             }
             ExprView::Proj(s, i, b) => {
-                let (cs, i) = (self.name(s), u64::from(i));
+                let ((cs, h), i) = (self.hashed_name(s)?, u64::from(i));
                 let ci = self.nat_small(i);
                 let (cb, db) = kid(self, b);
-                let d = term_data::expr_proj(self.t.name_hash(s), i, db);
+                let d = term_data::expr_proj(h, i, db);
                 (11, vec![cs, ci, cb], d, None)
             }
         };
@@ -347,30 +399,30 @@ impl<'t, T: Terms> Encoder<'t, T> {
         if let Some(&c) = self.mdatas.get(&m) {
             return Ok(c);
         }
-        let kvs = self.t.mdata(m).0.clone();
+        let KVMap(kvs) = self.t.read_mdata(m)?;
         let mut items = Vec::with_capacity(kvs.len());
         for (k, v) in kvs {
-            let ck = self.name(k);
+            let ck = self.name(k)?;
             let cv = match v {
                 DataValue::String(s) => {
-                    let cs = self.str_id(s);
+                    let cs = self.str_id(s)?;
                     self.ctor(0, vec![cs], vec![])
                 }
                 DataValue::Bool(b) => self.ctor(1, vec![], vec![b as u8]),
                 DataValue::Name(n) => {
-                    let cn = self.name(n);
+                    let cn = self.name(n)?;
                     self.ctor(2, vec![cn], vec![])
                 }
                 DataValue::Nat(n) => {
-                    let cn = self.nat_value(n);
+                    let cn = self.nat_value(n)?;
                     self.ctor(3, vec![cn], vec![])
                 }
                 DataValue::Int { neg, mag } => {
-                    let ci = self.int(neg, mag);
+                    let ci = self.int(neg, mag)?;
                     self.ctor(4, vec![ci], vec![])
                 }
                 DataValue::Syntax(s) => {
-                    let cs = self.syntax(s);
+                    let cs = self.syntax(s)?;
                     self.ctor(5, vec![cs], vec![])
                 }
                 DataValue::Kept(..) => {
@@ -384,23 +436,23 @@ impl<'t, T: Terms> Encoder<'t, T> {
         Ok(c)
     }
 
-    fn substring(&mut self, s: Substring) -> Child<Hid> {
-        let cs = self.str_id(s.str);
+    fn substring(&mut self, s: Substring) -> Result<Child<Hid>> {
+        let cs = self.str_id(s.str)?;
         let (a, b) = (self.nat_small(s.start), self.nat_small(s.stop));
-        self.ctor(0, vec![cs, a, b], vec![])
+        Ok(self.ctor(0, vec![cs, a, b], vec![]))
     }
 
-    fn source_info(&mut self, i: SourceInfo) -> Child<Hid> {
-        match i {
+    fn source_info(&mut self, i: SourceInfo) -> Result<Child<Hid>> {
+        Ok(match i {
             SourceInfo::Original {
                 leading,
                 pos,
                 trailing,
                 end_pos,
             } => {
-                let l = self.substring(leading);
+                let l = self.substring(leading)?;
                 let p = self.nat_small(pos);
-                let t = self.substring(trailing);
+                let t = self.substring(trailing)?;
                 let e = self.nat_small(end_pos);
                 self.ctor(0, vec![l, p, t, e], vec![])
             }
@@ -414,25 +466,28 @@ impl<'t, T: Terms> Encoder<'t, T> {
                 self.ctor(1, vec![p, e], vec![canonical as u8])
             }
             SourceInfo::None => Child::Scalar(2 << 1 | 1),
-        }
+        })
     }
 
-    pub fn syntax(&mut self, s: SyntaxId) -> Child<Hid> {
+    pub fn syntax(&mut self, s: SyntaxId) -> Result<Child<Hid>> {
         if let Some(&c) = self.syntaxes.get(&s) {
-            return c;
+            return Ok(c);
         }
-        let c = match self.t.syntax(s).clone() {
+        let c = match self.t.read_syntax(s)? {
             SyntaxNode::Missing => Child::Scalar(1),
             SyntaxNode::Node { info, kind, args } => {
-                let ci = self.source_info(info);
-                let ck = self.name(kind);
-                let items = args.iter().map(|a| self.syntax(*a)).collect();
+                let ci = self.source_info(info)?;
+                let ck = self.name(kind)?;
+                let items = args
+                    .iter()
+                    .map(|a| self.syntax(*a))
+                    .collect::<Result<_>>()?;
                 let ca = self.array(items);
                 self.ctor(1, vec![ci, ck, ca], vec![])
             }
             SyntaxNode::Atom { info, val } => {
-                let ci = self.source_info(info);
-                let cv = self.str_id(val);
+                let ci = self.source_info(info)?;
+                let cv = self.str_id(val)?;
                 self.ctor(2, vec![ci, cv], vec![])
             }
             SyntaxNode::Ident {
@@ -441,19 +496,20 @@ impl<'t, T: Terms> Encoder<'t, T> {
                 val,
                 preresolved,
             } => {
-                let ci = self.source_info(info);
-                let cr = self.substring(raw_val);
-                let cv = self.name(val);
+                let ci = self.source_info(info)?;
+                let cr = self.substring(raw_val)?;
+                let cv = self.name(val)?;
                 let mut items = Vec::new();
                 for p in preresolved {
                     items.push(match p {
                         Preresolved::Namespace(n) => {
-                            let cn = self.name(n);
+                            let cn = self.name(n)?;
                             self.ctor(0, vec![cn], vec![])
                         }
                         Preresolved::Decl(n, fields) => {
-                            let cn = self.name(n);
-                            let fs = fields.iter().map(|f| self.str_id(*f)).collect();
+                            let cn = self.name(n)?;
+                            let fs = fields.iter().map(|f| self.str_id(*f));
+                            let fs = fs.collect::<Result<_>>()?;
                             let cf = self.list(fs);
                             self.ctor(1, vec![cn, cf], vec![])
                         }
@@ -464,12 +520,12 @@ impl<'t, T: Terms> Encoder<'t, T> {
             }
         };
         self.syntaxes.insert(s, c);
-        c
+        Ok(c)
     }
 
     fn constant_val(&mut self, cv: &ConstantVal) -> Result<Child<Hid>> {
-        let n = self.name(cv.name);
-        let lps = self.names(&cv.level_params);
+        let n = self.name(cv.name)?;
+        let lps = self.names(&cv.level_params)?;
         let (t, _) = self.expr(cv.ty)?;
         Ok(self.ctor(0, vec![n, lps, t], vec![]))
     }
@@ -498,7 +554,7 @@ impl<'t, T: Terms> Encoder<'t, T> {
                     ReducibilityHints::Abbrev => Child::Scalar(3),
                     ReducibilityHints::Regular(x) => self.ctor(2, vec![], x.to_le_bytes().to_vec()),
                 };
-                let a = self.names(all);
+                let a = self.names(all)?;
                 (1, self.ctor(0, vec![c, v, h, a], vec![*safety as u8]))
             }
             ConstantInfo::Thm(TheoremVal {
@@ -508,7 +564,7 @@ impl<'t, T: Terms> Encoder<'t, T> {
             }) => {
                 let c = self.constant_val(cv)?;
                 let (v, _) = self.expr(*value)?;
-                let a = self.names(all);
+                let a = self.names(all)?;
                 (2, self.ctor(0, vec![c, v, a], vec![]))
             }
             ConstantInfo::Opaque(OpaqueVal {
@@ -519,7 +575,7 @@ impl<'t, T: Terms> Encoder<'t, T> {
             }) => {
                 let c = self.constant_val(cv)?;
                 let (v, _) = self.expr(*value)?;
-                let a = self.names(all);
+                let a = self.names(all)?;
                 (3, self.ctor(0, vec![c, v, a], vec![*is_unsafe as u8]))
             }
             ConstantInfo::Quot(QuotVal { cval: cv, kind }) => {
@@ -540,8 +596,8 @@ impl<'t, T: Terms> Encoder<'t, T> {
                 let c = self.constant_val(cv)?;
                 let np = self.nat_small(*num_params);
                 let ni = self.nat_small(*num_indices);
-                let a = self.names(all);
-                let cs = self.names(ctors);
+                let a = self.names(all)?;
+                let cs = self.names(ctors)?;
                 let nn = self.nat_small(*num_nested);
                 (
                     5,
@@ -561,7 +617,7 @@ impl<'t, T: Terms> Encoder<'t, T> {
                 is_unsafe,
             }) => {
                 let c = self.constant_val(cv)?;
-                let i = self.name(*induct);
+                let i = self.name(*induct)?;
                 let ci = self.nat_small(*cidx);
                 let np = self.nat_small(*num_params);
                 let nf = self.nat_small(*num_fields);
@@ -582,14 +638,14 @@ impl<'t, T: Terms> Encoder<'t, T> {
                 is_unsafe,
             }) => {
                 let c = self.constant_val(cv)?;
-                let a = self.names(all);
+                let a = self.names(all)?;
                 let np = self.nat_small(*num_params);
                 let ni = self.nat_small(*num_indices);
                 let nmo = self.nat_small(*num_motives);
                 let nmi = self.nat_small(*num_minors);
                 let mut rs = Vec::new();
                 for r in rules {
-                    let rc = self.name(r.ctor);
+                    let rc = self.name(r.ctor)?;
                     let rn = self.nat_small(r.nfields);
                     let (rr, _) = self.expr(r.rhs)?;
                     rs.push(self.ctor(0, vec![rc, rn, rr], vec![]));
@@ -610,12 +666,12 @@ impl<'t, T: Terms> Encoder<'t, T> {
 }
 
 /// An image plus encoded nodes, as one graph for the compactor.
-pub struct HybridGraph<'a, T: Terms> {
+pub struct HybridGraph<'a, T: TermRows> {
     pub src: crate::writer::ImageGraph<'a>,
     pub enc: &'a Encoder<'a, T>,
 }
 
-impl<'a, T: Terms> HybridGraph<'a, T> {
+impl<'a, T: TermRows> HybridGraph<'a, T> {
     pub fn new(img: &'a Image, enc: &'a Encoder<'a, T>) -> Self {
         HybridGraph {
             src: crate::writer::ImageGraph { img },
@@ -624,7 +680,7 @@ impl<'a, T: Terms> HybridGraph<'a, T> {
     }
 }
 
-impl<T: Terms> ObjGraph for HybridGraph<'_, T> {
+impl<T: TermRows> ObjGraph for HybridGraph<'_, T> {
     type Id = Hid;
     fn node(&self, id: Hid) -> Result<Node<'_, Hid>> {
         let lift = |c: Child<Ptr>| match c {
@@ -757,7 +813,7 @@ pub fn roundtrip_constants(img: &Image) -> Result<Vec<Vec<u8>>> {
 
 /// Debugging aid: the first difference between an original object graph and an encoded one,
 /// walking both in parallel.
-pub fn first_mismatch<T: Terms>(
+pub fn first_mismatch<T: TermRows>(
     img: &Image,
     enc: &Encoder<'_, T>,
     src: Ptr,
@@ -845,7 +901,7 @@ pub fn first_mismatch<T: Terms>(
 /// v4.37's `constTrie? : Option (ConstTrie ConstantInfo)` re-encoded with each node's value
 /// replaced by its constant's encoding in `vals`, so that the tree shares the encoded constants
 /// as the original shares the `constants` array's (lean4 src/Lean/ConstTrie.lean).
-fn reencode_trie_option<T: Terms>(
+fn reencode_trie_option<T: TermRows>(
     img: &Image,
     enc: &mut Encoder<'_, T>,
     p: Ptr,
@@ -864,7 +920,7 @@ fn reencode_trie_option<T: Terms>(
 /// A `ConstTrie ConstantInfo` node (`leaf key val` is constructor 0, `inner key children` 1,
 /// `node key val children` 2), re-encoded as [`reencode_trie_option`] says, each original node
 /// once.
-fn reencode_trie<T: Terms>(
+fn reencode_trie<T: TermRows>(
     img: &Image,
     enc: &mut Encoder<'_, T>,
     p: Ptr,
@@ -902,4 +958,54 @@ fn reencode_trie<T: Terms>(
     let r = enc.ctor(o.tag(), fields, o.scalars().to_vec());
     memo.insert(p, r);
     Ok(r)
+}
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use slean_term::{Store, TermsMut as _};
+
+    /// spec 017 FR50: a name has any number of parts, whatever stack the thread has: 100,000 of them on 128 KiB, each an object with the hash
+    /// that the store says (slean-term's own way to it), above the part before it.
+    #[test]
+    fn a_long_name_takes_no_stack() {
+        const PARTS: usize = 100_000;
+        let store = Store::new();
+        let mut b = store.builder();
+        let mut names = vec![NameId::ANONYMOUS];
+        for i in 0..PARTS as u64 {
+            let above = names[names.len() - 1];
+            names.push(b.intern_name(NameView::Num(above, NameNumber::Small(i))));
+        }
+        let encoded = |b: &slean_term::Builder<'_>| {
+            let mut enc = Encoder::new(b);
+            let top = enc.name(names[PARTS]).unwrap();
+            assert_eq!(top, Child::Obj(Hid::Enc(PARTS as u32 - 1)));
+            enc.nodes
+        };
+        let nodes = slean_base::sync::scope(|s| {
+            let small = slean_base::thread::Builder::new().stack_size(128 << 10);
+            small
+                .spawn_scoped(s, || encoded(&b))
+                .unwrap()
+                .join()
+                .unwrap()
+        });
+        assert_eq!(nodes.len(), PARTS);
+        for (i, node) in nodes.iter().enumerate() {
+            let EncNode::Ctor {
+                tag: 2,
+                fields,
+                scalars,
+            } = node
+            else {
+                panic!("part {i}");
+            };
+            let above = match i {
+                0 => Child::Scalar(1),
+                _ => Child::Obj(Hid::Enc(i as u32 - 1)),
+            };
+            assert_eq!(fields[..], [above, Child::Scalar((i as u64) << 1 | 1)]);
+            assert_eq!(scalars[..], b.name_hash(names[i + 1]).to_le_bytes());
+        }
+    }
 }

@@ -83,10 +83,11 @@ pub fn elab_macro(m: &mut CommandM<'_>, stx: &Syntax) -> R<()> {
     let prio_q = prio_q.map(|n| arg(&n, 3));
     let margs = args(&arg(stx, 7));
     let tail = arg(stx, 8);
-    let cat = arg(&tail, 1);
-    if !is_of_kind(&tail, &cmd("macroTail")) || !is_of_kind(&cat, &name(&["ident"])) {
+    if !is_of_kind(&tail, &cmd("macroTail")) {
         return unsupported();
     }
+    // `$cat` names no kind: a command that ends before its category has `missing` there.
+    let cat = arg(&tail, 1);
     let rhs = arg(&tail, 3);
     let r = slean_init::core_data::init::prelude::mk_null_node(LArray::from_vec(vec![
         tk.clone(),

@@ -259,6 +259,8 @@ mod tests {
             untouched,
             c: false,
             ret: IrType::Object,
+            held: Vec::new(),
+            held_ret: false,
             element: None,
             counted: false,
         };

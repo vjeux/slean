@@ -905,7 +905,6 @@ fn compile_module(
         meant: Default::default(),
         two_meanings: None,
         agreed: Default::default(),
-        cells: Default::default(),
     };
     let mut stats = Stats::default();
     // The declarations the module's initializers always set ([`init_fn`]).
@@ -1077,15 +1076,16 @@ fn compile_module(
     let all_funcs_map: FxMap<&Name, &Arc<Decl>> = (funcs.iter())
         .map(|d| (d.decl().name(), d.decl()))
         .collect();
-    struct PreparedFn<'a> {
-        was: &'a Judged,
-        decl: Arc<Decl>,
+    // spec 048 FR9: each pass goes on from what the checks have accepted; what they refuse stays as it was before it.
+    struct PreparedFn {
+        now: Judged,
         alloc_charges: crate::code::FxSet<VarId>,
-        frame: crate::code::FxSet<VarId>,
     }
+    // spec 046 FR13: in an executable, no counting of the unit's constants, persistent.
+    let constants: crate::code::FxSet<_> = jit.unit().consts.keys().copied().collect();
+    let persistent = |c: &Name| constants.contains(&intern(c));
     let mut prepared: Vec<PreparedFn> = Vec::with_capacity(funcs.len());
     for was in &funcs {
-        let d = was.decl();
         let callee = |f: &Name| -> Option<Arc<Decl>> {
             if let Some(a) = all_funcs_map.get(f) {
                 return Some((*a).clone());
@@ -1095,46 +1095,34 @@ fn compile_module(
             }
             env.body(f)
         };
-        let inlined = super::inline::inline_calls_charging(d, &callee);
-        let alloc_charges = inlined
-            .as_ref()
-            .map(|(_, charges)| charges.clone())
-            .unwrap_or_default();
-        let d_inlined: &Decl = inlined.as_ref().map_or(&**d, |(d, _)| d);
-        let counted = if executable {
-            crate::opt::rc_opt::optimize_rc(d_inlined, &|f| c_fn(&*jit.env, f))
-        } else {
-            d_inlined.clone()
+        let mut pf = PreparedFn {
+            now: was.clone(),
+            alloc_charges: Default::default(),
         };
+        if let Some((d, charges)) = super::inline::inline_calls_charging(was.decl(), &callee)
+            && let Some(new) = jit.judge(was, Arc::new(d), Default::default())
+        {
+            (pf.now, pf.alloc_charges) = (new, charges);
+        }
+        if executable && let Some(new) = jit.fewer_counts(&pf.now, &persistent) {
+            pf.now = new;
+        }
         // After it: it copies join points, and an object of a copy has a number of its own.
-        let (decl, frame) = super::stack_alloc::plan(&counted, &jit.promises)
-            .unwrap_or_else(|| (counted, Default::default()));
-        let decl = Arc::new(decl);
-        prepared.push(PreparedFn {
-            was,
-            decl,
-            alloc_charges,
-            frame,
-        });
+        if let Some((d, frame)) = super::stack_alloc::plan(pf.now.decl(), &jit.promises)
+            && let Some(new) = jit.judge(&pf.now, Arc::new(d), frame)
+        {
+            pf.now = new;
+        }
+        prepared.push(pf);
     }
 
-    // spec 046 FR13: in an executable, no counting of the unit's constants, persistent.
-    if executable {
-        let constants: crate::code::FxSet<_> = jit.unit().consts.keys().copied().collect();
-        let local = |c: &Name| constants.contains(&intern(c));
-        for pf in &mut prepared {
-            if let Some(d) = crate::conv::persistent::drop_rc(&pf.decl, &local) {
-                pf.decl = Arc::new(d);
-            }
-        }
-    }
     // spec 046 FR15: in an executable, the small loops calling nothing that the unit's functions
     // call, inlined as loops (after the reference-count passes, none of which takes a join point
     // jumping to itself).
     if executable {
         let at: FxMap<Name, Arc<Decl>> = prepared
             .iter()
-            .map(|pf| (pf.decl.name().clone(), pf.decl.clone()))
+            .map(|pf| (pf.now.decl().name().clone(), pf.now.decl().clone()))
             .collect();
         let inline = |g: &Name| c_fn(&*jit.env, g).is_some_and(ops::has_machine_code);
         let callee = |f: &Name| {
@@ -1146,33 +1134,24 @@ fn compile_module(
                 .then(|| d.clone())
         };
         for pf in &mut prepared {
-            if let Some(d) = super::inline::inline_loops(&pf.decl, &callee) {
-                pf.decl = Arc::new(d);
+            if let Some(d) = super::inline::inline_loops(pf.now.decl(), &callee)
+                && let Some(new) = jit.judge(&pf.now, Arc::new(d), pf.now.frame().clone())
+            {
+                pf.now = new;
             }
         }
     }
-    // spec 048 FR9: what the check refuses is compiled as it was.
-    let judge = |pf: PreparedFn| {
-        if pf.frame.is_empty() && pf.decl == *pf.was.decl() {
-            return (pf.was.clone(), pf.alloc_charges);
-        }
-        match jit.judge(pf.was, pf.decl, pf.frame) {
-            Some(new) => (new, pf.alloc_charges),
-            None => (pf.was.clone(), Default::default()),
-        }
-    };
-    let judged: Vec<_> = prepared.into_iter().map(judge).collect();
     // spec 046 FR3: in an executable, the functions returning a constructor in registers, from
     // the bodies as they are compiled.
     if executable {
-        let decls: Vec<&Decl> = judged.iter().map(|(d, _)| &**d.decl()).collect();
+        let decls: Vec<&Decl> = prepared.iter().map(|pf| &**pf.now.decl()).collect();
         let constant = |c: &Name| crate::conv::mv::constant_ctor(&*env.constant(c)?);
         let plans = crate::conv::mv::plans(&decls, &|d| jit.mv_eligible(d), &constant);
         jit.declare_mv(plans)?;
     }
-    for (d, charges) in &judged {
-        jit.alloc_charges.clone_from(charges);
-        let r = jit.define_planned(d);
+    for pf in &prepared {
+        jit.alloc_charges.clone_from(&pf.alloc_charges);
+        let r = jit.define_planned(&pf.now);
         jit.alloc_charges.clear();
         r?;
         stats.functions += 1;
@@ -1624,7 +1603,6 @@ pub(super) fn define_with(
             defs: FxMap::default(),
             facts: Facts::default(),
             hb: 0,
-            in_cell: false,
             versioned: 0,
             slow_counts: Vec::new(),
             virt: Default::default(),
@@ -1643,9 +1621,7 @@ pub(super) fn define_with(
     if let Some(log) = slean_base::log("code") {
         log.write(&super::ir_dump::code(&name.to_string(), &ctx.func));
     }
-    jit.m()
-        .define_function(func, &mut ctx)
-        .map_err(|e| super::not_compiled(name, e))?;
+    super::define_code(jit.m(), func, &mut ctx, name)?;
     jit.record_unwind(func, &ctx)?;
     jit.m().clear_context(&mut ctx);
     jit.ctx = ctx;
@@ -1952,7 +1928,6 @@ fn init_fn(
             defs: FxMap::default(),
             facts: Facts::default(),
             hb: 0,
-            in_cell: false,
             versioned: 0,
             slow_counts: Vec::new(),
             virt: Default::default(),
@@ -2031,9 +2006,7 @@ fn init_fn(
         b.seal_all_blocks();
         b.finalize(target);
     }
-    jit.m()
-        .define_function(func, &mut ctx)
-        .map_err(|e| super::not_compiled(sym, e))?;
+    super::define_code(jit.m(), func, &mut ctx, sym)?;
     jit.record_unwind(func, &ctx)?;
 
     jit.m().clear_context(&mut ctx);
@@ -2091,7 +2064,6 @@ fn legacy_init_fn(jit: &mut Jit, info: &ModuleInfo) -> Result<(), String> {
             defs: FxMap::default(),
             facts: Facts::default(),
             hb: 0,
-            in_cell: false,
             versioned: 0,
             slow_counts: Vec::new(),
             virt: Default::default(),
@@ -2127,9 +2099,7 @@ fn legacy_init_fn(jit: &mut Jit, info: &ModuleInfo) -> Result<(), String> {
         b.seal_all_blocks();
         b.finalize(target);
     }
-    jit.m()
-        .define_function(func, &mut ctx)
-        .map_err(|e| super::not_compiled(sym, e))?;
+    super::define_code(jit.m(), func, &mut ctx, sym)?;
     jit.record_unwind(func, &ctx)?;
 
     jit.m().clear_context(&mut ctx);
@@ -2169,7 +2139,6 @@ fn define_literal_init(jit: &mut Jit, info: &ModuleInfo) -> Result<(), String> {
             defs: FxMap::default(),
             facts: Facts::default(),
             hb: 0,
-            in_cell: false,
             versioned: 0,
             slow_counts: Vec::new(),
             virt: Default::default(),
@@ -2212,9 +2181,7 @@ fn define_literal_init(jit: &mut Jit, info: &ModuleInfo) -> Result<(), String> {
         b.seal_all_blocks();
         b.finalize(target);
     }
-    jit.m()
-        .define_function(func, &mut ctx)
-        .map_err(|e| super::not_compiled("_slean_literals_init", e))?;
+    super::define_code(jit.m(), func, &mut ctx, "_slean_literals_init")?;
     jit.record_unwind(func, &ctx)?;
     jit.m().clear_context(&mut ctx);
     jit.ctx = ctx;
@@ -2501,6 +2468,8 @@ mod tests {
                 untouched: Vec::new(),
                 c: false,
                 ret: IrType::Object,
+                held: Vec::new(),
+                held_ret: false,
                 element: None,
                 counted: false,
             })

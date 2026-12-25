@@ -595,7 +595,7 @@ pub(crate) fn with_outputs(text: &str, change: impl FnOnce(Json) -> Json) -> Str
         let outputs = LOption::some(change(outputs_of(c.field(1))?));
         let (inputs, log) = (c.field(0).clone(), c.field(2).clone());
         let data = metadata(inputs, outputs, log, c.u64(0), c.u8(8) != 0);
-        Some(pretty(&metadata_to_json(data)))
+        Some(metadata_text(data))
     };
     changed().unwrap_or_else(|| text.to_string())
 }
@@ -608,6 +608,17 @@ pub(crate) fn json_of(s: &str) -> Option<Json> {
     }
 }
 
+/// The hash of the inputs that the trace `text` is of; none where it's no trace.
+pub(crate) fn inputs_of(text: &str) -> std::option::Option<u64> {
+    let data = parse_metadata(LString::new(text)).ok()?;
+    Some(data.ctor().expect("a BuildMetadata").u64(0))
+}
+
+/// What the trace file of the build `data` says.
+pub(crate) fn metadata_text(data: Obj) -> String {
+    pretty(&metadata_to_json(data))
+}
+
 /// `Lake.BuildMetadata.writeFile path data`: the metadata's JSON, pretty-printed.
 #[lean_obj::lean_export("Lake.BuildMetadata.writeFile", io, boxed)]
 pub fn write_metadata(p: FilePath, data: Obj) -> Result<(), IoError> {
@@ -617,7 +628,7 @@ pub fn write_metadata(p: FilePath, data: Obj) -> Result<(), IoError> {
 /// [`write_metadata`]; for a module that slean's `lean` wrote as `.olean` files (`made`), with this slean's
 /// number (spec 017 FR73: a pack holds its own).
 pub(crate) fn write_metadata_by(p: FilePath, data: Obj, made: bool) -> Result<(), IoError> {
-    let text = pretty(&metadata_to_json(data));
+    let text = metadata_text(data);
     // spec 031 FR117: a module whose own pack holds its records (spec 017 FR60) writes them there.
     if slean_pack::lake_traces::put(
         std::path::Path::new(p.to_string().as_str()),
