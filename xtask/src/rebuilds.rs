@@ -11,6 +11,9 @@ const FILE: &str = "engines/slean-base/rebuilds.txt";
 /// The line of a commit's message that says why modules built before it stay right.
 const STAY_RIGHT: &str = "Old-Modules-Stay-Right:";
 
+/// Words by which such a line says that some of these modules aren't right: what it goes on to name would stay as it is.
+const AN_EXCEPTION: &[&str] = &["only where", "but where", "but for", "unless", "except"];
+
 /// The lines of `base` that `head` lacks, in their order.
 fn lost<'a>(base: &'a str, head: &str) -> Vec<&'a str> {
     let mut left = lines(head);
@@ -26,12 +29,38 @@ fn changed_since_release(text: &str) -> bool {
     changes(after).next().is_some()
 }
 
-/// Whether a commit's message has a line `key` that says something but `none`.
-fn says(message: &str, key: &str) -> bool {
+/// What a commit's message says on a line `key`, if it's something but `none`.
+fn says<'a>(message: &'a str, key: &str) -> Option<&'a str> {
     let said = message
         .lines()
         .filter_map(|l| l.trim_start().strip_prefix(key));
-    said.map(str::trim).any(|v| !v.is_empty() && v != "none")
+    said.map(str::trim).find(|v| !v.is_empty() && *v != "none")
+}
+
+/// The reason that a commit's message gives on its [`STAY_RIGHT`] line and those that go on with it: up to an empty line or the next `Key:`.
+fn reason(message: &str) -> String {
+    let is_a_key = |l: &str| {
+        let key = l.split_once(':').map_or("", |(key, _)| key);
+        key.starts_with(char::is_uppercase) && !key.contains(' ')
+    };
+    let mut lines = message.lines().map(str::trim);
+    let first = lines.find_map(|l| l.strip_prefix(STAY_RIGHT));
+    let rest = lines.take_while(|l| !l.is_empty() && !is_a_key(l));
+    first.into_iter().chain(rest).collect::<Vec<_>>().join(" ")
+}
+
+/// Whether a commit's message says why what was built before it stays right, all of it.
+fn stays_right(message: &str) -> bool {
+    let word = |c: char| !c.is_alphanumeric();
+    let has = |why: &str, but: &str| format!(" {why} ").contains(&format!(" {but} "));
+    says(message, STAY_RIGHT).is_some() && {
+        let why = reason(message)
+            .split(word)
+            .filter(|w| !w.is_empty())
+            .collect::<Vec<_>>()
+            .join(" ");
+        !AN_EXCEPTION.iter().any(|but| has(&why, but))
+    }
 }
 
 /// The commits (each one's short hash and message) that fix a wrong answer and leave open whether what was
@@ -42,7 +71,7 @@ fn open<'a>(commits: &'a [(String, String)], text: &str) -> Vec<&'a str> {
     }
     let fixes = |m: &str| {
         let keys = ["Soundness-Fix:", "Correctness-Fix:"];
-        keys.iter().any(|k| says(m, k)) && !says(m, STAY_RIGHT)
+        keys.iter().any(|k| says(m, k).is_some()) && !stays_right(m)
     };
     let of = commits.iter().filter(|(_, m)| fixes(m));
     of.map(|(hash, _)| hash.as_str()).collect()
@@ -92,9 +121,10 @@ fn check(root: &Path, base: &str) -> Result<(), String> {
     Err(format!(
         "pre-push: {} commit(s) that the last release hasn't got fix a wrong answer, {} the newest: what was built before is \
          built again when {FILE} has a date below that release's line (spec 017 FR73); if it stays right all the same, say \
-         why on a `{STAY_RIGHT}` line of the message",
+         why on a `{STAY_RIGHT}` line of the message, with no exception in it ({}): what's wrong there would stay",
         open.len(),
-        open[0]
+        open[0],
+        AN_EXCEPTION.join(", ")
     ))
 }
 
@@ -146,6 +176,20 @@ mod tests {
             assert!(open(&why, released).is_empty());
             let nothing = [commit(&format!("fix it\n\n{fix}\n{STAY_RIGHT}\n"))];
             assert_eq!(open(&nothing, released), ["abc"]);
+            let an_exception = [commit(&format!(
+                "fix it\n\n{fix}\n{STAY_RIGHT} a module has the wrong value only where it computed one\n"
+            ))];
+            assert_eq!(open(&an_exception, released), ["abc"]);
+            assert!(open(&an_exception, &since).is_empty());
+            let on_the_next_line = [commit(&format!(
+                "fix it\n\n{fix}\n{STAY_RIGHT} the same terms, but\nwhere it computed one\nRead by t.\n"
+            ))];
+            assert_eq!(open(&on_the_next_line, released), ["abc"]);
+            // (another line's words aren't the reason's, and a thrown exception is none)
+            let others = [commit(&format!(
+                "fix it\n\n{fix}\n{STAY_RIGHT} an exception ended it,\nand nothing was written\nSweep: every one but for two\n"
+            ))];
+            assert!(open(&others, released).is_empty());
         }
         let others = [commit("a word"), commit("fix it\n\nSoundness-Fix: none\n")];
         assert!(open(&others, released).is_empty());
