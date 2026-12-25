@@ -92,7 +92,6 @@ pub fn resolve_sync_promise(label: LString) -> Obj {
 // The elaborators without snapshots: `unblock`, `wait_for_test_task`, `wait_for_sync` and
 // `block_until_cancelled`.
 
-use lean_obj::closure::est_out;
 use lean_types::init::prelude::{Syntax, TSyntax};
 use lean_types::init::system::io_error::Error as IoError;
 use lean_types::lean::exception::{Exception, ExceptionApi};
@@ -115,12 +114,8 @@ fn unsupported_syntax<T>() -> TResult<T> {
 }
 
 /// An `IO` action run in `TacticM` (`liftIO`, its error as `Exception.error ref (toString e)`).
-fn lift_io(t: &mut TacticM<'_>, act: impl Fn() -> Result<(), IoError> + 'static) -> TResult<()> {
-    // Run now by `liftIOCore`, on this thread (spec 003 FR13).
-    let clo = Closure::from_fn_local(1, move |_| {
-        est_out(act().map(|()| Obj::boxed(0)).map_err(Value::into_obj))
-    });
-    crate::env::core_m_ops::lift_io_core(core(t), clo.into_obj()).map(drop)
+fn lift_io(t: &mut TacticM<'_>, act: impl FnOnce() -> Result<(), IoError>) -> TResult<()> {
+    act().map_err(|e| crate::env::core_m_ops::io_error_to_exception(core(t), e))
 }
 
 /// `IO.eprintln s` in `TacticM`.

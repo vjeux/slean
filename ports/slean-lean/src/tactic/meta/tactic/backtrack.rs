@@ -21,10 +21,8 @@ use lean_types::lean::message::{MessageData, MessageDataApi};
 use lean_types::lean::meta::tactic::backtrack::{BacktrackConfig, BacktrackConfigApi};
 use lean_types::monad::{MetaFamily, MetaM};
 use lean_types::prelude::*;
-use std::rc::Rc;
 
 /// The search's fixed parameters (`variable (cfg) (trace) (next)` in the Lean file).
-#[derive(Clone)]
 struct Search {
     cfg: BacktrackConfig,
     trace: Name,
@@ -73,7 +71,7 @@ fn node<T: 'static>(
 /// `Backtrack.run goals n curr acc`.
 fn run(
     m: &mut MetaM<'_>,
-    s: &Rc<Search>,
+    s: &Search,
     goals: &List<MVarId>,
     n: usize,
     curr: List<MVarId>,
@@ -135,24 +133,35 @@ fn run(
             });
         }
         // `next g (fun r => observing? do run goals n (r ++ gs) acc)`.
-        let (s2, goals2, gs2, acc2) = (s.clone(), goals.clone(), gs.clone(), acc.clone());
-        let f = Closure::from_monadic_fn_local::<MetaFamily>(1, move |m, mut args| {
-            let r = List::<MVarId>::from_obj(args.pop().expect("one argument"));
-            let saved = m.save_state().map_err(|e| e.into_obj())?;
-            match run(m, &s2, &goals2, n, append(&r, &gs2), acc2.clone()) {
-                Ok(l) => Ok(lean_types::Option::some(l).into_obj()),
-                Err(e)
-                    if lean_obj::except::LeanException::is_interrupt(&e)
-                        || lean_obj::except::LeanException::is_runtime(&e) =>
-                {
-                    Err(e.into_obj())
+        let search = (s.cfg.clone(), s.trace.clone(), s.next_iter.clone());
+        let held = (search, goals.clone(), gs.clone(), acc.clone());
+        let f = Closure::monadic_over::<MetaFamily, _>(
+            held,
+            1,
+            move |m, (search, goals, gs, acc), mut args| {
+                let (cfg, trace, next_iter) = search;
+                let s = Search {
+                    cfg,
+                    trace,
+                    next_iter,
+                };
+                let r = List::<MVarId>::from_obj(args.pop().expect("one argument"));
+                let saved = m.save_state().map_err(|e| e.into_obj())?;
+                match run(m, &s, &goals, n, append(&r, &gs), acc) {
+                    Ok(l) => Ok(lean_types::Option::some(l).into_obj()),
+                    Err(e)
+                        if lean_obj::except::LeanException::is_interrupt(&e)
+                            || lean_obj::except::LeanException::is_runtime(&e) =>
+                    {
+                        Err(e.into_obj())
+                    }
+                    Err(_) => {
+                        m.restore(&saved).map_err(|e| e.into_obj())?;
+                        Ok(lean_types::Option::<List<MVarId>>::none().into_obj())
+                    }
                 }
-                Err(_) => {
-                    m.restore(&saved).map_err(|e| e.into_obj())?;
-                    Ok(lean_types::Option::<List<MVarId>>::none().into_obj())
-                }
-            }
-        });
+            },
+        );
         let attempt = lean_obj::except::try_catch(
             m,
             |m| {
@@ -214,7 +223,7 @@ fn or_else<T>(
 /// `Backtrack.processIndependentGoals orig goals remaining`.
 fn process_independent_goals(
     m: &mut MetaM<'_>,
-    s: &Rc<Search>,
+    s: &Search,
     orig: &List<MVarId>,
     goals: &List<MVarId>,
     remaining: &List<MVarId>,
@@ -306,11 +315,11 @@ pub fn backtrack(
     next_iter: Obj,
     goals: List<MVarId>,
 ) -> MetaResult<List<MVarId>> {
-    let s = Rc::new(Search {
+    let s = Search {
         cfg,
         trace,
         next_iter,
-    });
+    };
     process_independent_goals(m, &s, &goals, &goals, &goals)
 }
 

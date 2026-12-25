@@ -2,7 +2,6 @@
 //! and (with `using e`) the type of `e`, then closes the goal with the result; with `?` or
 //! `trace.simp` it suggests the `simpa only [...]` call.
 
-use std::cell::RefCell;
 use std::rc::Rc;
 
 use crate::core::rt::core_m::CoreOps;
@@ -23,7 +22,7 @@ use lean_types::lean::meta::tactic::simp::types::{
 use lean_types::lean::meta::try_this::{
     Suggestion, SuggestionApi, SuggestionText, SuggestionTextApi,
 };
-use lean_types::monad::{MetaM, TacticFamily, TacticM};
+use lean_types::monad::{MetaM, TacticM};
 use lean_types::prelude::*;
 
 use crate::tactic_meta::quote::{atom, info, node, null_node, token, tsyntax};
@@ -228,17 +227,12 @@ fn args_wrapped(
 fn discharge_wrapper_with(
     t: &mut TacticM<'_>,
     w: &DischargeWrapper,
-    x: impl FnOnce(&mut TacticM<'_>, lean_types::Option<Obj>) -> TacticResult<Stats> + 'static,
+    x: impl FnOnce(&mut TacticM<'_>, lean_types::Option<Obj>) -> TacticResult<Stats>,
 ) -> TacticResult<Stats> {
-    let x = RefCell::new(Some(x));
-    let k = Closure::from_monadic_fn_local::<TacticFamily>(1, move |t, args| {
-        let x = x.borrow_mut().take().expect("run once");
-        let d = lean_types::Option::<Obj>::from_obj(args[0].clone());
-        x(t, d).map(|s| s.into_obj()).map_err(|e| e.into_obj())
-    });
-    ::lean_obj::retype_result(
-        crate::tactic::elab::tactic::simp::exports::discharge_wrapper_with(t, w, k.into_obj()),
-    )
+    crate::tactic::init_ports();
+    crate::tactic::elab::tactic::simp::discharge_wrapper_with(t, w, |t, d| {
+        x(t, lean_types::Option::from_option(d))
+    })
 }
 
 /// `withSimpDiagnostics x` with a Rust `x`.
@@ -246,15 +240,10 @@ fn with_simp_diagnostics(
     t: &mut TacticM<'_>,
     x: impl FnOnce(
         &mut TacticM<'_>,
-    ) -> TacticResult<lean_types::lean::meta::tactic::simp::types::Diagnostics>
-    + 'static,
+    ) -> TacticResult<lean_types::lean::meta::tactic::simp::types::Diagnostics>,
 ) -> TacticResult<()> {
-    let x = RefCell::new(Some(x));
-    let k = Closure::from_monadic_fn_local::<TacticFamily>(0, move |t, _| {
-        let x = x.borrow_mut().take().expect("run once");
-        x(t).map(|d| d.into_obj()).map_err(|e| e.into_obj())
-    });
-    crate::tactic::elab::tactic::simp::exports::with_simp_diagnostics(t, k.into_obj()).map(drop)
+    crate::tactic::init_ports();
+    crate::tactic::elab::tactic::simp::with_simp_diagnostics(t, x)
 }
 
 /// `{} : Simp.Stats`.

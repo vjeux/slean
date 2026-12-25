@@ -4,7 +4,7 @@
 //! `hasNonUnsolvedGoalError`, `autoTryHook`) and the `addLinter autoTryHook` initializer. The
 //! syntax and message helpers are in `auto_try.rs`.
 
-use lean_obj::closure::Closure;
+use lean_obj::closure::{Closure, Held};
 use lean_obj::{LArray, LString, Nat, Obj, Value};
 use lean_types::init::prelude::{Name, PosRaw, PosRawApi, Syntax};
 use lean_types::lean::data::options::Options;
@@ -125,7 +125,7 @@ fn range_includes(sup: &Range, sub: &Range) -> bool {
 /// `m.data.hasTag (· == `Tactic.unsolvedGoals)`.
 fn is_unsolved_goals(msg: &Message) -> bool {
     use lean_types::lean::message::BaseMessageApi as _;
-    let p = Closure::from_fn_local(1, |mut args| {
+    let p = Closure::over((), 1, |(), mut args| {
         let n = Name::from_obj(args.pop().expect("one argument"));
         Obj::boxed(usize::from(n == *TACTIC_UNSOLVED_GOALS.get()))
     });
@@ -174,14 +174,15 @@ fn lift_io<T>(
 /// context (the command's file name, file map and cancel token; `namingCtx`'s namespace and open
 /// declarations; `opts` through `withOptions`) and a fresh state on `env` (not exporting), its
 /// messages and traces appended to the command's.
-fn run_meta_m_in_scope<T: Value + 'static>(
+fn run_meta_m_in_scope<H: Held, T: Value + 'static>(
     m: &mut CommandM<'_>,
     env: &LeanEnvironment,
     mctx: &MetavarContext,
     lctx: &LocalContext,
     opts: &Options,
     naming_ctx: &NamingContext,
-    x: impl Fn(&mut MetaM<'_>) -> R<T> + 'static,
+    held: H,
+    x: fn(&mut MetaM<'_>, H) -> R<T>,
 ) -> R<T> {
     use lean_types::ProdApi as _;
     use lean_types::lean::core_m::{CacheApi as _, DeclNameGeneratorApi as _};
@@ -268,20 +269,26 @@ fn run_meta_m_in_scope<T: Value + 'static>(
             .clone()
             .with_mctx(mctx.clone())
     };
-    let core = Closure::from_monadic_fn_local::<lean_types::monad::CoreFamily>(0, move |c, _| {
-        use lean_obj::monad::MonadHandle as _;
-        let (r, _) = lean_obj::monad::Layer::run(&meta_ctx, meta_st.clone(), c.reborrow(), |mm| {
-            let mut mm = mm.reborrow();
-            x(&mut mm)
-        });
-        r.map(Value::into_obj).map_err(Value::into_obj)
-    });
+    let held = (meta_ctx, meta_st, held);
+    let core = Closure::monadic_over::<lean_types::monad::CoreFamily, _>(
+        held,
+        0,
+        move |c, (meta_ctx, meta_st, held), _| {
+            use lean_obj::monad::MonadHandle as _;
+            let (r, _) = lean_obj::monad::Layer::run(&meta_ctx, meta_st, c.reborrow(), |mm| {
+                let mut mm = mm.reborrow();
+                x(&mut mm, held)
+            });
+            r.map(Value::into_obj).map_err(Value::into_obj)
+        },
+    );
     // `withOptions (fun _ => opts) core` (v4.35.0's `MonadWithOptions CoreM`: the options, `diag`
     // and `maxRecDepth` replaced).
-    let opts = opts.clone();
-    let x = Closure::from_monadic_fn_local::<lean_types::monad::CoreFamily>(0, move |c, _| {
+    let held = (opts.clone(), core);
+    let x = Closure::monadic_over::<lean_types::monad::CoreFamily, _>(held, 0, |c, held, _| {
         use crate::core::rt::core_m::CoreOps;
-        c.with_options_unrestricted(|_| opts.clone(), |c| core.call(c, Vec::new()))
+        let (opts, core) = held;
+        c.with_options_unrestricted(|_| opts, |c| core.call(c, Vec::new()))
     });
     let r = core_imports::core_m_to_io(x.into_obj(), ctx.into_obj(), st.into_obj());
     let p = lift_io(m, r)?;
@@ -350,7 +357,7 @@ fn collect_trigger_points(
     let on_sorry = get(opts, auto_try::AUTO_TRY_ON_SORRY.get());
     let mut acc: Vec<Candidate> = Vec::new();
     if on_sorry {
-        let f = Closure::from_fn_local(3, |mut args| {
+        let f = Closure::over((), 3, |(), mut args| {
             use lean_types::lean::elab::info_tree::types::{
                 CommandContextInfoApi as _, ContextInfo, ContextInfoApi as _, ElabInfoApi as _,
                 Info, InfoView, TacticInfoApi as _,
@@ -512,7 +519,6 @@ fn collect_suggestions_for_goal(m: &mut CommandM<'_>, c: &Candidate) -> R<Vec<Sy
     let Some(lctx) = goal_lctx(c.mctx(), c.goal()) else {
         return Ok(Vec::new());
     };
-    let goal = c.goal().clone();
     let out: LArray<Syntax> = ::lean_obj::retype(run_meta_m_in_scope(
         m,
         c.env(),
@@ -520,28 +526,13 @@ fn collect_suggestions_for_goal(m: &mut CommandM<'_>, c: &Candidate) -> R<Vec<Sy
         &lctx,
         c.opts(),
         c.naming_ctx(),
-        move |mm| {
-            let goal = goal.clone();
-            let go =
-                Closure::from_monadic_fn_local::<lean_types::monad::TermFamily>(0, move |t, _| {
-                    let goal = goal.clone();
-                    let k = Closure::from_monadic_fn_local::<lean_types::monad::TermFamily>(
-                        0,
-                        move |t, _| {
-                            term_run_tactic_act(t, &goal)
-                                .map(Value::into_obj)
-                                .map_err(Value::into_obj)
-                        },
-                    );
-                    // `withSynthesize` (`postpone := .no`)
-                    crate::elab::synthetic_m_vars::with_synthesize_imp(
-                        t,
-                        k.into_obj(),
-                        lean_types::lean::elab::synthetic_m_vars::PostponeBehavior::from_repr(1),
-                    )
-                    .map(Value::into_obj)
-                    .map_err(Value::into_obj)
-                });
+        c.goal().clone(),
+        |mm, goal| {
+            // `withSynthesize` (`postpone := .no`)
+            let go = |t: &mut TermM<'_>| {
+                let act = |t: &mut TermM<'_>| term_run_tactic_act(t, &goal);
+                crate::elab::synthetic_m_vars::with_synthesize(t, act, 1)
+            };
             let ctx = default_term_context();
             let s =
                 crate::lean_globals::lean::elab::term::term_elab_m::INST_INHABITED_STATE_DEFAULT
@@ -550,22 +541,12 @@ fn collect_suggestions_for_goal(m: &mut CommandM<'_>, c: &Candidate) -> R<Vec<Sy
             match lean_obj::except::try_catch(
                 mm,
                 |mm| {
-                    crate::elab::term::term_elab_m::term_elab_m_run(mm, go.into_obj(), ctx, s).map(
-                        lean_obj::retype::<
-                            _,
-                            lean_types::Prod<
-                                LArray<Syntax>,
-                                lean_types::lean::elab::term::term_elab_m::TermState,
-                            >,
-                        >,
-                    )
+                    crate::elab::term::term_elab_m::term_elab_m_run_with(mm, ctx, s, go)
+                        .map(|p| p.0)
                 },
                 |_, e| Err(e),
             ) {
-                Ok(p) => {
-                    use lean_types::ProdApi as _;
-                    Ok(p.fst().clone())
-                }
+                Ok(p) => Ok(p),
                 Err(e) => {
                     if is_interrupt_or_max_rec_depth(&e) {
                         return Err(e);
@@ -726,7 +707,6 @@ fn run_replace_try_on_goal(m: &mut CommandM<'_>, c: &Candidate) -> R<()> {
     let Some(lctx) = goal_lctx(c.mctx(), c.goal()) else {
         return Ok(());
     };
-    let (goal, r) = (c.goal().clone(), c.r#ref().clone());
     let _: lean_types::Boxed<bool> = run_meta_m_in_scope(
         m,
         c.env(),
@@ -734,8 +714,8 @@ fn run_replace_try_on_goal(m: &mut CommandM<'_>, c: &Candidate) -> R<()> {
         &lctx,
         c.opts(),
         c.naming_ctx(),
-        move |mm| {
-            let (goal, r) = (goal.clone(), r.clone());
+        (c.goal().clone(), c.r#ref().clone()),
+        |mm, (goal, r)| {
             let res = lean_obj::except::try_catch(
                 mm,
                 move |mm| {
@@ -942,12 +922,9 @@ fn default_term_context() -> lean_types::lean::elab::term::term_elab_m::Context 
 /// `liftCoreM x` at `CommandElabM`.
 fn lift_core<T: Value>(
     m: &mut CommandM<'_>,
-    f: impl Fn(&mut lean_types::monad::CoreM<'_>) -> R<T> + 'static,
+    f: impl FnOnce(&mut lean_types::monad::CoreM<'_>) -> R<T>,
 ) -> R<T> {
-    let x = Closure::from_monadic_fn_local::<lean_types::monad::CoreFamily>(0, move |c, _| {
-        f(c).map(Value::into_obj).map_err(Value::into_obj)
-    });
-    crate::elab::command::lift_core_m(m, x.into_obj()).map(T::from_obj)
+    crate::elab::command::lift_core_m_with(m, f)
 }
 
 /// `withRef ref x` in `MetaM`: `x` with Core's reference at `ref` when it has a position.

@@ -1650,7 +1650,7 @@ pub fn context_info_run_core_m(
     );
     // `withOptions (fun _ => info.options) x`; the function is applied before `x` runs.
     let opts = cci.options().clone();
-    let f = lean_obj::closure::Closure::from_fn_local(1, move |_| opts.clone().into_obj());
+    let f = lean_obj::closure::Closure::over(opts, 1, |opts, _| opts.into_obj());
     let x = run_core_m_imports::with_options(f.into_obj(), x);
     let r = run_core_m_imports::core_m_to_io(x, ctx.into_obj(), st.into_obj());
     r.map(|p| {

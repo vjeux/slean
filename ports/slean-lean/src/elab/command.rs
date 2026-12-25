@@ -681,13 +681,24 @@ pub fn with_init_quot_context(
     hint_q: lean_types::Option<lean_types::Boxed<u64>>,
     act: Obj,
 ) -> CommandResult<()> {
+    with_init_quot_context_r(m, hint_q, |m| {
+        Closure::from_obj(act)
+            .into_call(m, vec![])
+            .map(drop)
+            .map_err(Exception::from_obj)
+    })
+}
+
+/// [`with_init_quot_context`] of a Rust function.
+fn with_init_quot_context_r(
+    m: &mut CommandM<'_>,
+    hint_q: lean_types::Option<lean_types::Boxed<u64>>,
+    act: impl FnOnce(&mut CommandM<'_>) -> CommandResult<()>,
+) -> CommandResult<()> {
     use lean_types::{BoxedApi as _, OptionApi as _};
     use slean_rt::containers::tree_set::TreeSetExt as _;
     let Some(hint) = hint_q.get().map(|h| h.get()) else {
-        Closure::from_obj(act)
-            .into_call(m, vec![])
-            .map_err(Exception::from_obj)?;
-        return Ok(());
+        return act(m);
     };
     let main = get_main_module(m)?;
     let ctx_name = |idx: u64| {
@@ -723,12 +734,7 @@ pub fn with_init_quot_context(
             .clone()
             .with_quot_context_q(lean_types::Option::some(quot_ctx))
             .with_curr_macro_scope(first);
-        m.with_ctx(&ctx, |m| {
-            Closure::from_obj(act)
-                .into_call(m, vec![])
-                .map(|_| ())
-                .map_err(Exception::from_obj)
-        })
+        m.with_ctx(&ctx, act)
     })();
     m.state()
         .update(move |s| s.with_next_macro_scope(next_macro_scope));
@@ -2705,6 +2711,7 @@ pub(crate) fn elab_command_top_level_with(
     cmds: lean_obj::LArray<Syntax>,
     given: Option<State>,
 ) -> CommandResult<()> {
+    use lean_types::OptionApi as _;
     use lean_types::init::prelude::NameApi as _;
     use lean_types::lean::elab::command::{ContextApi as _, scope::ScopeApi as _};
     use lean_types::monad::CommandFamily;
@@ -2713,10 +2720,9 @@ pub(crate) fn elab_command_top_level_with(
     let ctx = ctx.with_ref(r);
     m.with_ctx(&ctx, |m| {
         let opts = get_scope(m)?.opts().clone();
-        let stx2 = stx.clone();
-        let cmds2 = cmds.clone();
-        let act = Closure::from_monadic_fn_local::<CommandFamily>(0, move |m, _| {
-            elab_command_top_level_profiled(m, &stx2, &cmds2, &given)
+        let held = (stx, cmds, lean_types::Option::from_option(given));
+        let act = Closure::monadic_over::<CommandFamily, _>(held, 0, |m, (stx, cmds, given), _| {
+            elab_command_top_level_profiled(m, &stx, &cmds, given.get())
                 .map(|()| Obj::boxed(0))
                 .map_err(|e| e.into_obj())
         });
@@ -2730,10 +2736,9 @@ fn elab_command_top_level_profiled(
     m: &mut CommandM<'_>,
     stx: &Syntax,
     cmds: &lean_obj::LArray<Syntax>,
-    given: &Option<State>,
+    given: Option<&State>,
 ) -> CommandResult<()> {
     use lean_types::lean::elab::command::{ContextApi as _, scope::ScopeApi as _};
-    use lean_types::monad::CommandFamily;
     let opts = get_scope(m)?.opts().clone();
     let suppress = crate::data::vocab::syntax::has_missing(stx)
         && !crate::data::data::options::get(
@@ -2743,14 +2748,9 @@ fn elab_command_top_level_profiled(
     let ctx = m.ctx().clone().with_suppress_elab_errors(suppress);
     m.with_ctx(&ctx, |m| {
         let hint = top_level_quot_hint(stx);
-        let stx2 = stx.clone();
-        let (cmds2, given2) = (cmds.clone(), given.clone());
-        let act = Closure::from_monadic_fn_local::<CommandFamily>(0, move |m, _| {
-            elab_command_top_level_body(m, &stx2, &cmds2, &given2)
-                .map(|()| Obj::boxed(0))
-                .map_err(|e| e.into_obj())
-        });
-        with_init_quot_context(m, hint, act.into_obj())
+        with_init_quot_context_r(m, hint, |m| {
+            elab_command_top_level_body(m, stx, cmds, given)
+        })
     })
 }
 
@@ -2759,7 +2759,7 @@ fn elab_command_top_level_body(
     m: &mut CommandM<'_>,
     stx: &Syntax,
     cmds: &lean_obj::LArray<Syntax>,
-    given: &Option<State>,
+    given: Option<&State>,
 ) -> CommandResult<()> {
     use lean_types::OptionApi as _;
     use lean_types::lean::elab::command::{ContextApi as _, StateApi as _};
