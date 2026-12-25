@@ -25,6 +25,7 @@ mod core_selftest;
 mod corpus;
 mod costs;
 mod coverage;
+mod cycle;
 mod damage_check;
 mod dead_code;
 mod determinism;
@@ -241,6 +242,7 @@ fn usage() -> String {
         import_plans::USAGE,
         lake_ram_check::USAGE,
         coverage::USAGE,
+        cycle::USAGE,
         dead_code::USAGE,
         alloc_stress::USAGE,
         proof_check::USAGE,
@@ -473,6 +475,7 @@ fn main() {
         Some("lake-smoke") => lake_smoke::cli(args),
         Some("session-stress") => session_stress::run_cmd(args),
         Some("coverage") => coverage::run(args),
+        Some("cycle") => cycle::run(args),
         Some("dead-code") => dead_code::run_cmd(args),
         Some("alloc-stress") => alloc_stress::run_cmd(args),
         Some("proof-check") => proof_check::run_cmd(args),

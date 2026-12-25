@@ -11,15 +11,18 @@ use std::process::Command;
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
+use crate::cycle::{Ended, Row, Said};
+
 pub const USAGE: &str = "  full-check [--landing] [--release] [--only TEXT]... [--part K/N] [--again] [--list]
-             [--toolchain PATH] [--without-toolchain]
+             [--toolchain PATH] [--without-toolchain] [--alone] [--row LINE [--seed N]]...
       Whether the commit checked out is right (spec 004 FR82): builds its toolchain as a release is
       built, runs each check of the table (xtask/src/checks.rs) once, several side by side, and says of each by name
       whether it's right: it ends well, in its time, and no process of it crashed, whatever that exited with. One that
       isn't is run once more, alone. Last it names what it did not run. What was right stays right: started again on the
       same commit, it goes on where it stopped (--again: from the start). The record is
       target/full-check/<commit>.json, the logs lie beside it. --release: also the checks that a release alone waits for.
-      --only: the checks whose line has TEXT. --list: prints the table, with the build of slean that each check needs, and
+      --only: the checks whose line has TEXT. --row: this one line of the table, whenever else it's asked, or the line without its
+      ` --costs`, with the random numbers N if they're given. --alone: one check after another, each by itself and once. --list: prints the table, with the build of slean that each check needs, and
       runs nothing.
       --landing: what `land` waits for and no more (FR79): one short list, the same for every group of commits, with a
       toolchain built as `slean` builds it.
@@ -396,6 +399,7 @@ pub(crate) const TABLE: Table = &[
     ("cdn", Tool),
     ("canary", Tool),
     ("coverage", Tool),
+    ("cycle", Tool),
     ("dead-code", Tool),
     ("elab-prof", Tool),
     ("externs", Tool),
@@ -565,7 +569,7 @@ struct Record {
     found: BTreeMap<String, Found>,
 }
 
-fn dir(root: &Path) -> PathBuf {
+pub(crate) fn dir(root: &Path) -> PathBuf {
     root.join("target/full-check")
 }
 
@@ -646,6 +650,125 @@ fn rows(when: impl Fn(When) -> bool) -> impl Iterator<Item = (Lane, &'static str
         Full(lane, minutes, w) if when(*w) => Some((*lane, *row, *minutes)),
         _ => None,
     })
+}
+
+/// spec 004 FR89: the checks that `text`, a commit's checks.rs, has for the cycle: as a release asks them ([`asked_of_a_release`]), and those
+/// before a landing that go by random numbers, for the time that's left.
+pub(crate) fn of_the_cycle(text: &str) -> Result<Vec<Row>, String> {
+    use syn::{Expr, Item, Lit};
+    let file = syn::parse_file(text).map_err(|e| format!("checks.rs: {e}"))?;
+    let table = file.items.iter().find_map(|item| match item {
+        Item::Const(c) if c.ident == "TABLE" => match &*c.expr {
+            Expr::Reference(r) => Some(&*r.expr),
+            _ => None,
+        },
+        _ => None,
+    });
+    let Some(Expr::Array(table)) = table else {
+        return Err("checks.rs has no table that reads as one".into());
+    };
+    let literal = |e: &Expr| match e {
+        Expr::Lit(l) => Some(l.lit.clone()),
+        _ => None,
+    };
+    let word = |e: &Expr| match e {
+        Expr::Path(p) => p.path.get_ident().map(ToString::to_string),
+        _ => None,
+    };
+    let row = |e: &Expr| -> Option<Row> {
+        let Expr::Tuple(pair) = e else { return None };
+        let (Lit::Str(row), Expr::Call(runs)) = (literal(pair.elems.first()?)?, pair.elems.last()?)
+        else {
+            return None;
+        };
+        let given: Vec<&Expr> = runs.args.iter().collect();
+        let (Some("Full"), [lane, minutes, when]) = (word(&runs.func).as_deref(), &given[..])
+        else {
+            return None;
+        };
+        let Lit::Int(minutes) = literal(minutes)? else {
+            return None;
+        };
+        let name = asked_of_a_release(&row.value())?;
+        let round = match word(when)?.as_str() {
+            "Cycle" => true,
+            "Merge" if name.contains("{seed}") => false,
+            _ => return None,
+        };
+        Some(Row {
+            build: needs_a_build(&name),
+            name,
+            lane: word(lane)?,
+            minutes: minutes.base10_parse().ok()?,
+            round,
+        })
+    };
+    Ok(table.elems.iter().filter_map(row).collect())
+}
+
+/// Whether the check `row` runs on a build of slean.
+pub(crate) fn needs_a_build(row: &str) -> bool {
+    needs(row) != Needs::None
+}
+
+/// Whether the check `row` goes by what a release's build alone has.
+pub(crate) fn needs_a_release(row: &str) -> bool {
+    needs(row) == Needs::Release
+}
+
+/// spec 004 FR89: what `record`, a file that a full check wrote on the machine `by`, says of its commit: nothing where it's none, and of a
+/// landing's nothing that takes a release's build.
+pub(crate) fn found_in(record: &[u8], by: &str) -> Vec<(String, Said)> {
+    let Ok(record) = serde_json::from_slice::<Record>(record) else {
+        return vec![];
+    };
+    let counts = |row: &str| !record.landing || needs(row) != Needs::Release;
+    let found = record.found.iter().filter(|(row, _)| counts(row));
+    let said = |(row, f): (&String, &Found)| {
+        let said = Said {
+            ended: if f.right { Ended::Right } else { Ended::Wrong },
+            text: f.said.clone(),
+            seed: f.seed,
+            by: by.to_string(),
+            log: None,
+        };
+        (without_counting(row), said)
+    };
+    found.map(said).collect()
+}
+
+/// The checks that `flags` name one by one (`--row`), each with its random numbers if they're given (`--seed`, after it).
+fn named(
+    flags: &[(String, Option<String>)],
+) -> Result<Vec<(Lane, String, u64, Option<u64>)>, String> {
+    let mut named: Vec<(Lane, String, u64, Option<u64>)> = vec![];
+    for (flag, value) in flags {
+        let value = value.as_deref().unwrap_or_default();
+        match flag.as_str() {
+            "row" => {
+                let is = |(_, row, _): &(Lane, &str, u64)| {
+                    *row == value || without_counting(row) == value
+                };
+                let (lane, _, minutes) = rows(|_| true)
+                    .find(is)
+                    .ok_or_else(|| format!("full-check: no line of the table: {value}"))?;
+                named.push((lane, value.to_string(), minutes, None));
+            }
+            "seed" => {
+                let last = named
+                    .last_mut()
+                    .filter(|(_, row, ..)| row.contains("{seed}"));
+                let last =
+                    last.ok_or("full-check: --seed is of the --row before it, one that takes one")?;
+                let seed = value
+                    .parse()
+                    .map_err(|e| format!("full-check: --seed {value}: {e}"))?;
+                last.3 = Some(seed);
+            }
+            _ => {}
+        }
+    }
+    Ok(named)
 }
 
 /// `row` without its question of how many instructions its items took.
@@ -815,7 +938,10 @@ struct Places {
     stock: PathBuf,
     lean4: PathBuf,
     repl: PathBuf,
+    /// The numbers of a check that was given none, and wasn't wrong with others.
     seed: u64,
+    /// Those that were given, by the check's line.
+    seeds: BTreeMap<String, u64>,
 }
 
 /// The builds that check memory, as a row names each, `slean`'s flag for it and the toolchain it makes.
@@ -912,7 +1038,7 @@ pub(crate) fn crashes_noted() -> Option<(&'static str, std::ffi::OsString)> {
 }
 
 /// `row` as a file's name.
-fn file_name(row: &str) -> String {
+pub(crate) fn file_name(row: &str) -> String {
     let word = |c: char| c.is_ascii_alphanumeric();
     let words: Vec<&str> = row.split(|c| !word(c)).filter(|w| !w.is_empty()).collect();
     words.join("-").chars().take(200).collect()
@@ -943,7 +1069,8 @@ fn check(
     logs: &Path,
 ) -> Found {
     let same = was.filter(|f| !f.right).and_then(|f| f.seed);
-    let seed = same.unwrap_or(places.seed);
+    let given = places.seeds.get(row).copied();
+    let seed = given.or(same).unwrap_or(places.seed);
     let name = file_name(row);
     let (log, ends) = (
         logs.join(format!("{name}.log")),
@@ -1083,7 +1210,7 @@ fn shares() -> Option<Vec<(String, usize)>> {
 
 /// An error unless the toolchain at `dir` is one of `root`'s sources, built as a release is built, with a core library of its
 /// own.
-fn is_a_release_s(dir: &Path, root: &Path) -> Result<(), String> {
+pub(crate) fn is_a_release_s(dir: &Path, root: &Path) -> Result<(), String> {
     crate::tcb::made_of(dir, root, false)?;
     let profile = std::fs::read_to_string(dir.join("slean-profile.txt"));
     if !profile.is_ok_and(|p| p.trim() == "release") {
@@ -1284,12 +1411,16 @@ fn part_named(text: &str) -> Result<(usize, usize), String> {
 
 /// `cargo xtask full-check`.
 pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
-    let args = crate::util::Args::parse(args, &["only", "part", "toolchain"])?;
+    let values = ["only", "part", "toolchain", "row", "seed"];
+    let args = crate::util::Args::parse(args, &values)?;
     args.check(&[
         "landing",
         "release",
         "only",
+        "row",
+        "seed",
         "part",
+        "alone",
         "again",
         "list",
         "toolchain",
@@ -1310,12 +1441,19 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         ));
     }
     let root = crate::util::repo_root();
-    let rows: Vec<(Lane, &str, u64)> = rows(|when| match when {
+    let named = named(&args.flags)?;
+    let asked_for = |when| match when {
         Merge => true,
         Cycle => !landing,
         Release => release,
-    })
-    .collect();
+    };
+    let rows: Vec<(Lane, &str, u64)> = match &named[..] {
+        [] => rows(asked_for).collect(),
+        named => named
+            .iter()
+            .map(|(l, row, m, _)| (*l, row.as_str(), *m))
+            .collect(),
+    };
     let of = |lane: Lane| -> Vec<(&str, u64)> {
         let mut of = Vec::new();
         for (l, row, minutes) in &rows {
@@ -1408,7 +1546,12 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         stock: crate::util::lean_sysroot()?.into(),
         lean4: root.join("target/lean4"),
         repl: work.join("src").join("repl"),
-        seed: now.map_or(1, |n| n.as_secs()),
+        // (more than a second apart from the next run's: `kernel-fuzz` takes the 4,000 after it, too)
+        seed: now.map_or(1, |n| u64::try_from(n.as_micros()).unwrap_or(1)),
+        seeds: named
+            .iter()
+            .filter_map(|(_, row, _, seed)| Some((row.clone(), (*seed)?)))
+            .collect(),
     };
     let record = Mutex::new(record);
     let was = |row: &str| record.lock().unwrap().found.get(row).cloned();
@@ -1429,12 +1572,14 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             "(the lanes share this machine's processors: it has few, or `taskset` does nothing on it. A check that's wrong beside the others may be so for that.)"
         );
     }
+    let by_itself = args.has("alone");
     let beside = slean_base::sync::scope(|s| {
         let lanes: Vec<_> = SIDE_BY_SIDE
             .iter()
             .enumerate()
             .map(|(i, (lane, _))| {
-                let (rows, cpus) = (of(*lane), shares.as_ref().map(|s| &s[i]));
+                let rows = if by_itself { vec![] } else { of(*lane) };
+                let cpus = shares.as_ref().map(|s| &s[i]);
                 let (places, logs, was, tell, root) = (&places, &logs, &was, &tell, &root);
                 s.spawn(move || {
                     for row in rows {
@@ -1545,6 +1690,119 @@ mod tests {
     fn dispatched() -> BTreeMap<&'static str, &'static str> {
         let arm = |l: &'static str| l.trim().strip_prefix("Some(\"")?.split_once("\") => ");
         include_str!("main.rs").lines().filter_map(arm).collect()
+    }
+
+    /// spec 004 FR89: the cycle's checks are read off a commit's own checks.rs: of this one all that the table has for `main`, those that measure
+    /// aside, and what goes by random numbers before a landing; an entry that the table has in another form isn't taken for one.
+    #[test]
+    fn the_cycles_checks_are_read_off_the_table() {
+        let read = of_the_cycle(include_str!("checks.rs")).unwrap();
+        let measures = |row: &&str| counts(&without_counting(row));
+        let of_main: Vec<&str> = rows(|w| w == Cycle).map(|(_, row, _)| row).collect();
+        let expected: BTreeSet<String> = (of_main.iter())
+            .filter(|row| !measures(row))
+            .map(|row| without_counting(row))
+            .collect();
+        let round = read.iter().filter(|r| r.round);
+        let round: BTreeSet<String> = round.map(|r| r.name.clone()).collect();
+        assert_eq!(round, expected);
+        assert!(round.len() > 40, "{}", round.len());
+        let more: BTreeSet<&str> = (read.iter().filter(|r| !r.round))
+            .map(|r| r.name.split(" --").next().unwrap())
+            .collect();
+        assert_eq!(more, BTreeSet::from(["oracle elab-fuzz", "oracle ir-fuzz"]));
+        let edits = read
+            .iter()
+            .find(|r| r.name.starts_with("mathlib-edit-check"));
+        let edits = edits.map(|r| (r.lane.as_str(), r.minutes, r.build));
+        assert_eq!(edits, Some(("Lean", 23, true)));
+        assert!(
+            !read
+                .iter()
+                .find(|r| r.name == "oracle ir-ownership")
+                .unwrap()
+                .build
+        );
+        let other = r#"const TABLE: Table = &[("a", Full(Lean, 2, Cycle)), ("b", In("x.rs")), ("c \
+            --costs", Full(Lake, 3, Cycle)), ("startup", Full(Alone, 1, Cycle)), ("d", Full(Code, 1, Merge))];"#;
+        let names: Vec<String> = (of_the_cycle(other).unwrap().into_iter())
+            .map(|r| r.name)
+            .collect();
+        assert_eq!(names, ["a", "c"]);
+        assert!(of_the_cycle("const TABLE: u8 = 1;").is_err());
+        assert!(of_the_cycle("const TABLE").is_err());
+    }
+
+    /// spec 004 FR82, FR89: `--row` is one line of the table, `--seed` the numbers of the one before it.
+    #[test]
+    fn a_line_of_the_table_is_asked_by_itself() {
+        let ask = |words: &str| {
+            let words = words.split('|').map(str::to_string);
+            named(
+                &crate::util::Args::parse(words, &["row", "seed"])
+                    .unwrap()
+                    .flags,
+            )
+        };
+        let fuzz = "oracle kernel-fuzz --seed {seed} --cases 4000";
+        let modules = "oracle mathlib-modules --strict --no-latest --slean {lean}";
+        let asked = ask(&format!(
+            "--row|{fuzz}|--seed|17|--row|{modules}|--row|lints"
+        ));
+        let expected = vec![
+            (Lean, fuzz.to_string(), 4, Some(17)),
+            (Lean, modules.to_string(), 6, None),
+            (Code, "lints".to_string(), 3, None),
+        ];
+        assert_eq!(asked.unwrap(), expected);
+        assert!(
+            ask("--row|lint")
+                .unwrap_err()
+                .contains("no line of the table: lint")
+        );
+        assert!(ask("--row|lints|--seed|3").unwrap_err().contains("--seed"));
+        assert!(ask("--seed|3").is_err());
+        assert_eq!(ask("--again").unwrap(), vec![]);
+    }
+
+    /// spec 004 FR89: what a record says is what its machine found; a landing's says nothing of what takes a release's build.
+    #[test]
+    fn a_record_says_what_it_can_say() {
+        let found = |right| Found {
+            right,
+            said: "so".into(),
+            secs: 1,
+            gib: 0.0,
+            beside: None,
+            seed: (!right).then_some(5),
+        };
+        let tests = "oracle lean-tests --strict --costs --no-latest --slean {lean}";
+        let mut record = Record {
+            commit: "c".into(),
+            ..Record::default()
+        };
+        record.found.insert(tests.into(), found(true));
+        record
+            .found
+            .insert("oracle depths --slean {lean}".into(), found(false));
+        let said = |record: &Record| {
+            let text = serde_json::to_vec(record).unwrap();
+            let said = found_in(&text, "m");
+            said.into_iter()
+                .map(|(row, s)| (row, s.ended, s.seed, s.by))
+                .collect::<Vec<_>>()
+        };
+        let depths = (
+            "oracle depths --slean {lean}".to_string(),
+            Ended::Wrong,
+            Some(5),
+            "m".to_string(),
+        );
+        let own = (without_counting(tests), Ended::Right, None, "m".to_string());
+        assert_eq!(said(&record), [depths.clone(), own]);
+        record.landing = true;
+        assert_eq!(said(&record), [depths]);
+        assert!(found_in(b"{}", "m").is_empty() && found_in(b"no record", "m").is_empty());
     }
 
     /// spec 004 FR82: every task xtask dispatches and every corpus of the oracle's is in the table, and
@@ -1669,6 +1927,7 @@ mod tests {
             lean4: "/l".into(),
             repl: "/r".into(),
             seed: 1,
+            seeds: BTreeMap::new(),
         };
         assert_eq!(
             places.args(
