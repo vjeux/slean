@@ -1,0 +1,918 @@
+//! spec 004 FR89: `cargo xtask cycle`: what a merge doesn't wait for runs on `main` without an end, on as many machines as ask, and a check that's
+//! wrong there gets the commit named that made it so. There's no process in the middle that can stand still: what the cycle knows lies in a
+//! directory that all of them reach ([`Store`]), and each machine asks it for its next job ([`plan`]) and says what came of it.
+//! (Until Dec 23, 2026 one process did everything in turn: it stood for 5.5 hours at the 38 builds of a search, and `main` was wrong meanwhile.)
+
+mod plan;
+mod search;
+
+use crate::checks::{file_name, found_in, needs_a_build, needs_a_release};
+use plan::{BUILDS, Given, Has, Job, State, Tell};
+pub(crate) use plan::{Row, Said};
+pub(crate) use search::Ended;
+use slean_oracle::slean::truncate;
+use std::collections::BTreeSet;
+use std::io::Write as _;
+use std::path::{Path, PathBuf};
+use std::process::{Command, Stdio};
+use std::sync::Mutex;
+use std::sync::atomic::{AtomicBool, Ordering::SeqCst};
+use std::time::{Duration, Instant};
+
+pub const USAGE: &str = "  cycle work --store DIR --clone URL [--by COMMAND] [--tell COMMAND] [--name NAME]
+      One machine of the cycle (spec 004 FR89), without an end: asks the store for its next job, does it in this worktree, which it needs
+      for itself, and says what came of it. A job is some of the checks that `main`'s newest commit lacks, by `full-check`; or one check on an older commit, to
+      find since when it's wrong; or, when nothing is lacking, those that go by random numbers again, with new ones. The store is the
+      directory DIR, here or where COMMAND, with a program and its arguments behind it, runs that; `main` is that of the clone at URL.
+      What it has to say goes to `--tell`, a program that gets the commits it's about as its arguments and the text on its input. A
+      file `stop` in the store ends every machine after its job, `stop.NAME` one.
+  cycle now --store DIR [--by COMMAND]
+      What the cycle knows: `main`'s newest commit and what it lacks, who does what, what's looked for, and what was found.
+";
+
+/// How long a machine waits before it asks again, where there's nothing to do or the store isn't there.
+const PAUSE: Duration = Duration::from_secs(30);
+
+/// How often a machine says that it's at its job.
+const HEARD: Duration = Duration::from_secs(60);
+
+/// How many times in a row the store may not answer before a machine gives up: after an hour.
+const ASKS: u32 = 120;
+
+pub fn run(mut args: impl Iterator<Item = String>) -> Result<(), String> {
+    let what = args.next().unwrap_or_default();
+    let known = ["store", "clone", "by", "name", "tell"];
+    let args = crate::util::Args::parse(args, &known)?;
+    args.check(&known)?;
+    let given = |name: &str| args.value(name).map(str::to_string);
+    let lacks = |name: &str| format!("cycle: --{name} is missing\n{USAGE}");
+    let asked = |name: &str| given(name).ok_or_else(|| lacks(name));
+    let store = Store {
+        dir: asked("store")?,
+        by: given("by"),
+    };
+    match what.as_str() {
+        "now" => {
+            println!("{}", store.read()?.shown(clock()));
+            Ok(())
+        }
+        "work" => Worker {
+            name: given("name").map_or_else(own_name, Ok)?,
+            root: crate::util::repo_root(),
+            store,
+            clone: asked("clone")?,
+            tell: given("tell"),
+            has: has(),
+            checks: &FullCheck,
+            pause: PAUSE,
+        }
+        .work(),
+        _ => Err(format!("cycle: what?\n{USAGE}")),
+    }
+}
+
+/// What this machine is called: Linux's name for it.
+fn own_name() -> Result<String, String> {
+    let name = std::fs::read_to_string("/proc/sys/kernel/hostname");
+    let name = name.map_err(|e| format!("cycle: --name is missing: {e}"))?;
+    Ok(name.trim().to_string())
+}
+
+/// The seconds since 1970.
+fn clock() -> u64 {
+    let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH);
+    now.map_or(0, |n| n.as_secs())
+}
+
+/// What this machine has that not every one has: Mathlib, as the oracle keeps it.
+fn has() -> Has {
+    let src = crate::oracle::work_dir(None).join("src");
+    let there = src.join("mathlib4/.lake/build/lib").is_dir();
+    there.then(|| "mathlib".to_string()).into_iter().collect()
+}
+
+/// The directory that the cycle's machines share: `state.json`, `records/` with what `full-check` wrote of each commit, by whoever ran it, and
+/// `logs/` of what was wrong.
+struct Store {
+    dir: String,
+    /// The command that runs a shell line where the directory is, if that's another machine.
+    by: Option<String>,
+}
+
+const STATE: &str = "cat state.json 2>/dev/null || true";
+
+impl Store {
+    /// Runs `line` in the directory, with `input` as its standard input: what it prints.
+    fn sh(&self, line: &str, input: Stdio) -> Result<Vec<u8>, String> {
+        let line = format!("cd {} && {{ {line}; }}", quoted(&self.dir));
+        let there = self.by.iter().flat_map(|by| by.split(' '));
+        let words: Vec<&str> = there.chain(["sh", "-c", &line]).collect();
+        let mut c = Command::new(words[0]);
+        c.args(&words[1..]);
+        let ran = c.stdin(input).stderr(Stdio::piped()).output();
+        let ran = ran.map_err(|e| format!("cycle: the store: {e}"))?;
+        if !ran.status.success() {
+            let why = String::from_utf8_lossy(&ran.stderr);
+            return Err(format!("cycle: the store: {}", truncate(why.trim(), 600)));
+        }
+        Ok(ran.stdout)
+    }
+
+    fn text(&self, line: &str) -> Result<String, String> {
+        let said = self.sh(line, Stdio::null())?;
+        Ok(String::from_utf8_lossy(&said).into_owned())
+    }
+
+    fn read(&self) -> Result<State, String> {
+        state_of(&self.sh(STATE, Stdio::null())?)
+    }
+
+    /// Changes what the cycle knows by `f`. Two machines that do so at once do it one after the other: it goes back only where it still is what
+    /// was read, else `f` is asked again with what the other one left.
+    fn change<T>(&self, mut f: impl FnMut(&mut State) -> Result<T, String>) -> Result<T, String> {
+        for _ in 0..200 {
+            let was = self.sh(STATE, Stdio::null())?;
+            let mut state = state_of(&was)?;
+            let result = f(&mut state)?;
+            let new = serde_json::to_vec(&state).map_err(|e| e.to_string())?;
+            if new == was {
+                return Ok(result);
+            }
+            let part = format!("state.{}.part", std::process::id());
+            let is = "$(cat state.json 2>/dev/null | sha256sum | cut -c1-64)";
+            let line = format!(
+                "touch state.lock && p=$(mktemp {part}.XXXXXX) && cat > $p && exec 9<state.lock && flock 9 && \
+                 if [ \"{is}\" = {} ]; then mv $p state.json && echo changed; else rm $p; fi",
+                sha256(&was)
+            );
+            if self.sh(&line, as_input(&new)?)? == b"changed\n" {
+                return Ok(result);
+            }
+        }
+        Err("cycle: others change the state all the time".into())
+    }
+
+    /// Puts the file `from` there as `to`, whole or not at all.
+    fn put(&self, from: &Path, to: &str) -> Result<(), String> {
+        let file = std::fs::File::open(from).map_err(|e| format!("{}: {e}", from.display()))?;
+        let (dir, to) = (Path::new(to).parent(), quoted(to));
+        let dir = dir.map_or("".into(), |d| quoted(&d.to_string_lossy()));
+        let line = format!(
+            "mkdir -p ./{dir} && p=$(mktemp ./{dir}/part.XXXXXX) && cat > $p && chmod 644 $p && mv $p {to}"
+        );
+        self.sh(&line, file.into()).map(drop)
+    }
+}
+
+fn state_of(bytes: &[u8]) -> Result<State, String> {
+    if bytes.is_empty() {
+        return Ok(State::default());
+    }
+    serde_json::from_slice(bytes).map_err(|e| format!("cycle: state.json: {e}"))
+}
+
+/// SHA-256 as `sha256sum` prints it.
+fn sha256(bytes: &[u8]) -> String {
+    use sha2::Digest as _;
+    let sum = sha2::Sha256::digest(bytes);
+    sum.iter().map(|b| format!("{b:02x}")).collect()
+}
+
+/// `text` as one word of a shell.
+fn quoted(text: &str) -> String {
+    format!("'{}'", text.replace('\'', "'\\''"))
+}
+
+/// `bytes` as a program's input.
+fn as_input(bytes: &[u8]) -> Result<Stdio, String> {
+    let (read, mut write) = std::io::pipe().map_err(|e| e.to_string())?;
+    let bytes = bytes.to_vec();
+    // (a program that ends before it has read all of it says so itself)
+    slean_base::thread::spawn(move || drop(write.write_all(&bytes)));
+    Ok(read.into())
+}
+
+/// What builds and runs a commit's checks: its own `xtask`, or a test's.
+trait Checks: Sync {
+    /// The checks of `commit` that the cycle runs.
+    fn of(&self, root: &Path, commit: &str) -> Result<Vec<Row>, String>;
+
+    /// Builds what runs the checks of the commit that's checked out in `root`, and its toolchain where they need one.
+    fn build(&self, root: &Path, toolchain: Option<Built>) -> Result<(), String>;
+
+    /// Runs `rows` on that commit, which was `built` so, each with its random numbers if they're given. What they said is in the
+    /// commit's record then.
+    fn run(&self, root: &Path, rows: &[(String, Option<u64>)], how: How) -> Result<(), String>;
+}
+
+/// How a toolchain is built.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Built {
+    /// As a release's is.
+    Released,
+    /// Without optimization at link time, which takes half as long. The checks that go by what a release's build alone has need the other.
+    Quickly,
+}
+
+/// How checks run.
+#[derive(Clone, Copy, Debug)]
+struct How {
+    /// The toolchain that's there; none for the checks that need none.
+    built: Option<Built>,
+    /// Several side by side, and one that's wrong once more by itself; else one after another, each once.
+    side_by_side: bool,
+    /// Whether an answer that the commit's record has already is asked again.
+    again: bool,
+}
+
+/// The commit's own `xtask`.
+struct FullCheck;
+
+impl FullCheck {
+    /// Runs the program `name` with `args` in `root`, what it says in a log: the errors of that where it doesn't end well.
+    fn call(&self, root: &Path, name: &str, args: &[&str]) -> Result<(), String> {
+        let log = root.join(LOG);
+        let failed = |e: std::io::Error| format!("{}: {e}", log.display());
+        std::fs::create_dir_all(root.join("target")).map_err(failed)?;
+        let out = std::fs::File::create(&log).map_err(failed)?;
+        let mut c = Command::new(name);
+        c.args(args).current_dir(root).stdin(Stdio::null());
+        c.stderr(out.try_clone().map_err(failed)?).stdout(out);
+        let ended = c.status().map_err(|e| format!("{name}: {e}"))?;
+        if ended.success() {
+            return Ok(());
+        }
+        let said = std::fs::read(&log).map_err(failed)?;
+        let said = String::from_utf8_lossy(&said);
+        let from = said.find("\nerror").or_else(|| said.rfind("error"));
+        let said = said[from.unwrap_or(0)..].trim();
+        Err(format!("{name} {}: {}", args[0], truncate(said, 900)))
+    }
+
+    fn xtask(&self, root: &Path, args: &[&str]) -> Result<(), String> {
+        let xtask = root.join("target/xtask/xtask");
+        self.call(root, &xtask.to_string_lossy(), args)
+    }
+}
+
+/// What the last build said.
+const LOG: &str = "target/cycle.log";
+
+impl Checks for FullCheck {
+    fn of(&self, root: &Path, commit: &str) -> Result<Vec<Row>, String> {
+        let table = crate::git::out(root, &["show", &format!("{commit}:xtask/src/checks.rs")])?;
+        crate::checks::of_the_cycle(&table)
+    }
+
+    fn build(&self, root: &Path, toolchain: Option<Built>) -> Result<(), String> {
+        self.call(
+            root,
+            "cargo",
+            &["build", "--profile", "xtask", "-p", "xtask"],
+        )?;
+        let there = root.join("target/slean-toolchain");
+        match toolchain {
+            Some(Built::Released) if crate::checks::is_a_release_s(&there, root).is_err() => {
+                self.xtask(root, &["slean", "--lto"])
+            }
+            Some(Built::Quickly) if crate::tcb::made_of(&there, root, false).is_err() => {
+                self.xtask(root, &["slean"])
+            }
+            _ => Ok(()),
+        }
+    }
+
+    fn run(&self, root: &Path, rows: &[(String, Option<u64>)], how: How) -> Result<(), String> {
+        let mut args = vec!["full-check".to_string()];
+        let flags = [
+            (how.built.is_none(), "--without-toolchain"),
+            (how.built == Some(Built::Quickly), "--landing"),
+            (!how.side_by_side, "--alone"),
+            (how.again, "--again"),
+        ];
+        let flags = flags.iter().filter(|(is, _)| *is);
+        args.extend(flags.map(|(_, flag)| flag.to_string()));
+        for (row, seed) in rows {
+            args.extend(["--row".to_string(), row.clone()]);
+            args.extend(
+                seed.iter()
+                    .flat_map(|s| ["--seed".to_string(), s.to_string()]),
+            );
+        }
+        let args: Vec<&str> = args.iter().map(String::as_str).collect();
+        self.xtask(root, &args)
+    }
+}
+
+/// One machine of the cycle.
+struct Worker<'a> {
+    name: String,
+    root: PathBuf,
+    store: Store,
+    clone: String,
+    tell: Option<String>,
+    has: Has,
+    checks: &'a dyn Checks,
+    pause: Duration,
+}
+
+impl Worker<'_> {
+    /// Says `what` with the time before it.
+    fn say(&self, what: &str) {
+        println!("{} {}: {what}", clock(), self.name);
+        let _ = std::io::stdout().flush();
+    }
+
+    fn work(&self) -> Result<(), String> {
+        // (each job checks another commit out, over whatever is there)
+        let beside = self.git(&["status", "--porcelain", "--untracked-files=no"])?;
+        if let Some(first) = beside.lines().next() {
+            return Err(format!(
+                "cycle: this worktree has changes that no commit has ({first}), which the first job would take away"
+            ));
+        }
+        let mut unanswered = 0;
+        loop {
+            match self.one_job() {
+                Ok(Asked::Worked) => {
+                    unanswered = 0;
+                    continue;
+                }
+                Ok(Asked::Nothing) => unanswered = 0,
+                Ok(Asked::Stop) => {
+                    self.say("stopped");
+                    return Ok(());
+                }
+                // (the network, or the store's machine: it's there again in a while)
+                Err(e) if unanswered < ASKS => {
+                    self.say(&e);
+                    unanswered += 1;
+                }
+                Err(e) => return Err(e),
+            }
+            std::thread::sleep(self.pause);
+        }
+    }
+
+    fn git(&self, args: &[&str]) -> Result<String, String> {
+        crate::git::out(&self.root, args)
+    }
+
+    /// `main` as it is, the newest last, from the newest that the cycle knows.
+    fn main(&self, known: Option<&String>) -> Result<Vec<String>, String> {
+        let to = "+refs/heads/main:refs/cycle/main";
+        // (a clone that a command of the machine's reaches)
+        let allow = "protocol.ext.allow=always";
+        self.git(&["-c", allow, "fetch", "-q", "--no-tags", &self.clone, to])?;
+        let newest = self.git(&["rev-parse", "refs/cycle/main"])?;
+        let Some(known) = known else {
+            return Ok(vec![newest]);
+        };
+        if self.git(&["merge-base", known, &newest])? != *known {
+            return Err(format!("cycle: `main` no longer has {known}"));
+        }
+        let since = format!("{known}..{newest}");
+        let new = self.git(&["rev-list", "--reverse", "--first-parent", &since])?;
+        let known = std::iter::once(known.clone());
+        Ok(known.chain(new.lines().map(str::to_string)).collect())
+    }
+
+    /// Asks for a job, and does it.
+    fn one_job(&self) -> Result<Asked, String> {
+        let own = quoted(&format!("stop.{}", self.name));
+        let stop = self
+            .store
+            .text(&format!("ls stop {own} 2>/dev/null || true"))?;
+        if !stop.is_empty() {
+            return Ok(Asked::Stop);
+        }
+        let known = self.store.read()?;
+        let main = self.main(known.newest())?;
+        let newest = main.last().ok_or("cycle: there's no `main`")?;
+        let rows = match known.newest() == Some(newest) {
+            true => known.rows,
+            false => self.checks.of(&self.root, newest)?,
+        };
+        let machines = known.machines.into_keys().collect();
+        let (names, records) = self.records(&main, &known.read, &machines)?;
+        let given = self.store.change(|s| {
+            s.main_is(&main, rows.clone())?;
+            for (commit, row, said) in &records {
+                s.heard_of(commit, row, said.clone());
+            }
+            s.read = names.clone();
+            Ok(s.next_job(&self.name, &self.has, clock()))
+        })?;
+        self.send()?;
+        let Some(given) = given else {
+            return Ok(Asked::Nothing);
+        };
+        self.say(&format!("job {}: {:?}", given.id, given.job));
+        let found = self.found(&given);
+        self.store.change(|s| {
+            s.done(&given, found.clone(), clock());
+            Ok(())
+        })?;
+        self.send()?;
+        Ok(Asked::Worked)
+    }
+
+    /// What those files of the store's `records/` say of the commits `main` that nobody has `read`, from landings and releases; and the names of
+    /// all. (The cycle's own `machines` have said what theirs say.)
+    fn records(
+        &self,
+        main: &[String],
+        read: &BTreeSet<String>,
+        machines: &BTreeSet<String>,
+    ) -> Result<(BTreeSet<String>, Vec<(String, String, Said)>), String> {
+        // (one that's written again has another time or size)
+        let list = "mkdir -p records && find records -name '*.json' -printf '%f %T@ %s\\n'";
+        let there = self.store.text(list)?;
+        let there: BTreeSet<String> = there.lines().map(str::to_string).collect();
+        let mut found = vec![];
+        for new in there.difference(read) {
+            let name = new.split(' ').next().unwrap_or_default();
+            let Some(commit) = main.iter().find(|c| name.starts_with(c.as_str())) else {
+                continue;
+            };
+            let by = name[commit.len()..].trim_start_matches('.');
+            let by = by.trim_end_matches(".json");
+            if machines.contains(by) {
+                continue;
+            }
+            let cat = format!("cat records/{}", quoted(name));
+            let text = self.store.sh(&cat, Stdio::null())?;
+            let said = found_in(&text, by).into_iter();
+            found.extend(said.map(|(row, said)| (commit.clone(), row, said)));
+        }
+        Ok((there, found))
+    }
+
+    /// Sends what nobody has sent. (It's taken out of the state first: a line that's sent twice is worse than one that's lost with its machine.)
+    fn send(&self) -> Result<(), String> {
+        for Tell { about, text } in self.store.change(|s| Ok(std::mem::take(&mut s.to_tell)))? {
+            self.say(&text);
+            let Some(program) = &self.tell else {
+                continue;
+            };
+            let mut words = program.split(' ');
+            let mut c = Command::new(words.next().unwrap_or_default());
+            c.args(words).args(&about).current_dir(&self.root);
+            let sent = c.stdin(as_input(text.as_bytes())?).status();
+            if !sent.is_ok_and(|s| s.success()) {
+                self.say("nobody was told of that");
+            }
+        }
+        Ok(())
+    }
+
+    /// Does a job: each run's answer, none where something else went wrong. Every minute it says that it's at it, and what was right so far.
+    fn found(&self, given: &Given) -> Vec<(String, Said)> {
+        let (done, head) = (AtomicBool::new(false), Mutex::new(None::<String>));
+        let still = || {
+            let mut last = Instant::now();
+            while !done.load(SeqCst) {
+                std::thread::sleep(Duration::from_millis(200));
+                if last.elapsed() < HEARD {
+                    continue;
+                }
+                let head = head.lock().unwrap().clone();
+                let mut right = head.map_or(vec![], |head| self.said(&head));
+                right.retain(|(row, s)| given.has(row) && s.ended == Ended::Right);
+                if let Err(e) = (self.store).change(|s| Ok(s.still(given, right.clone(), clock())))
+                {
+                    self.say(&e);
+                }
+                last = Instant::now();
+            }
+        };
+        slean_base::sync::scope(|s| {
+            s.spawn(still);
+            let found = self.runs(given, &head);
+            done.store(true, SeqCst);
+            found.unwrap_or_else(|e| {
+                self.say(&e);
+                vec![]
+            })
+        })
+    }
+
+    /// What the records of `commit` say that lie here.
+    fn said(&self, commit: &str) -> Vec<(String, Said)> {
+        let dir = crate::checks::dir(&self.root);
+        let names = [format!("{commit}.landing.json"), format!("{commit}.json")];
+        let texts = names
+            .iter()
+            .filter_map(|name| std::fs::read(dir.join(name)).ok());
+        texts.flat_map(|text| found_in(&text, &self.name)).collect()
+    }
+
+    /// Checks a job's commit out, `head` from then on, and runs the checks on it: what each run said, and of `main` whether it builds.
+    fn runs(
+        &self,
+        given: &Given,
+        head: &Mutex<Option<String>>,
+    ) -> Result<Vec<(String, Said)>, String> {
+        let (point, rows, times) = given.job.runs();
+        self.git(&["checkout", "-q", "-f", "--detach", &point.commit])?;
+        for culprit in point.without.iter().rev() {
+            let who = ["-c", "user.name=cycle", "-c", "user.email=cycle@localhost"];
+            let revert = [&who[..], &["revert", "--no-edit", culprit]].concat();
+            if let Err(e) = self.git(&revert) {
+                let _ = self.git(&["revert", "--abort"]);
+                return Err(format!(
+                    "{culprit} can't be taken out of {}: {e}",
+                    point.commit
+                ));
+            }
+        }
+        let commit = self.git(&["rev-parse", "HEAD"])?;
+        *head.lock().unwrap() = Some(commit.clone());
+        let mut found = match &given.job {
+            Job::Rows { again, .. } => self.round(&commit, &rows, *again)?,
+            Job::Try { row, .. } => self.tries(&commit, &rows, row == BUILDS, times)?,
+        };
+        for (row, said) in &mut found {
+            if said.ended == Ended::Wrong {
+                self.say(&format!("WRONG on {commit}: {row}: {}", said.text));
+                said.log = self.keeps(&commit, given.id, row);
+            }
+        }
+        Ok(found)
+    }
+
+    /// Runs some of the checks on a commit of `main`'s, and says whether it builds.
+    fn round(
+        &self,
+        commit: &str,
+        rows: &[(String, Option<u64>)],
+        again: bool,
+    ) -> Result<Vec<(String, Said)>, String> {
+        // First those that no build has to be there for: a wrong one is known ten minutes sooner.
+        let (with, bare): (Vec<_>, Vec<_>) =
+            (rows.iter().cloned()).partition(|(row, _)| needs_a_build(row));
+        let mut found = vec![];
+        for (rows, built) in [(bare, None), (with, Some(Built::Released))] {
+            if rows.is_empty() {
+                continue;
+            }
+            if let Err(why) = self.checks.build(&self.root, built) {
+                found.push((BUILDS.to_string(), self.builds(Some(why))));
+                break;
+            }
+            let how = How {
+                built,
+                side_by_side: true,
+                again,
+            };
+            let ended = self.checks.run(&self.root, &rows, how);
+            // (one that's wrong makes it end so, too: then the record says it)
+            let said = self.said(commit).into_iter();
+            let said = said.filter(|(r, _)| rows.iter().any(|(row, _)| row == r));
+            found.extend(said);
+            if let Err(e) = ended {
+                self.say(&e);
+            }
+            if built.is_some() {
+                found.push((BUILDS.to_string(), self.builds(None)));
+            }
+        }
+        let record = crate::checks::dir(&self.root).join(format!("{commit}.json"));
+        let to = format!("records/{commit}.{}.json", self.name);
+        if record.is_file() {
+            self.store.put(&record, &to)?;
+        }
+        Ok(found)
+    }
+
+    /// Runs one check `times` times on a commit, by itself; or asks whether that `builds`.
+    fn tries(
+        &self,
+        commit: &str,
+        rows: &[(String, Option<u64>)],
+        builds: bool,
+        times: usize,
+    ) -> Result<Vec<(String, Said)>, String> {
+        let row = &rows[0].0;
+        let built = match () {
+            () if builds || needs_a_release(row) => Some(Built::Released),
+            () => needs_a_build(row).then_some(Built::Quickly),
+        };
+        let built_it = self.checks.build(&self.root, built);
+        if builds {
+            return Ok(vec![(row.clone(), self.builds(built_it.err()))]);
+        }
+        built_it?;
+        let mut found = vec![];
+        for _ in 0..times {
+            let how = How {
+                built,
+                side_by_side: false,
+                again: true,
+            };
+            let ended = self.checks.run(&self.root, rows, how);
+            let said = self.said(commit).into_iter().find(|(r, _)| r == row);
+            match said {
+                Some(said) => found.push(said),
+                None => ended?,
+            }
+        }
+        Ok(found)
+    }
+
+    /// That a commit builds, or `why` it doesn't.
+    fn builds(&self, why: Option<String>) -> Said {
+        Said {
+            ended: if why.is_none() {
+                Ended::Right
+            } else {
+                Ended::Wrong
+            },
+            text: why.unwrap_or_else(|| "it builds".into()),
+            seed: None,
+            by: self.name.clone(),
+            log: None,
+        }
+    }
+
+    /// Puts the log of `row`, which was wrong on `commit`, in the store: its name there.
+    fn keeps(&self, commit: &str, job: u64, row: &str) -> Option<String> {
+        let name = file_name(row);
+        let log = match row == BUILDS {
+            true => self.root.join(LOG),
+            false => {
+                let logs = crate::checks::dir(&self.root).join(commit);
+                logs.join(format!("{name}.log"))
+            }
+        };
+        let to = format!("logs/{}.{job}.{name}.log", &commit[..10]);
+        self.store.put(&log, &to).ok().map(|()| to)
+    }
+}
+
+/// What came of asking for a job.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Asked {
+    Worked,
+    /// There's nothing to do.
+    Nothing,
+    /// The machine has to stop.
+    Stop,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::commits::tests::Repo;
+
+    const DEPTHS: &str = "oracle depths --slean {lean}";
+    const EDITS: &str = "edit-plans --seed {seed}";
+
+    /// Checks that read the files of the commit that's checked out: `lints` is wrong with a file `bad-lint`, `oracle depths` with `bad-depth`, one
+    /// that goes by random numbers with a file named after them, and the commit doesn't build with `bad-build`.
+    struct Files {
+        ran: Mutex<Vec<(String, How)>>,
+    }
+
+    impl Checks for Files {
+        fn of(&self, _: &Path, _: &str) -> Result<Vec<Row>, String> {
+            let row = |name: &str, lane: &str, build| Row {
+                name: name.into(),
+                lane: lane.into(),
+                minutes: 2,
+                build,
+                round: true,
+            };
+            Ok(vec![
+                row("lints", "Code", false),
+                row(DEPTHS, "Lean", true),
+                row(EDITS, "Lake", true),
+            ])
+        }
+
+        fn build(&self, root: &Path, built: Option<Built>) -> Result<(), String> {
+            match built.is_some() && root.join("bad-build").exists() {
+                true => Err("a letter too many".into()),
+                false => Ok(()),
+            }
+        }
+
+        fn run(&self, root: &Path, rows: &[(String, Option<u64>)], how: How) -> Result<(), String> {
+            let commit = crate::git::out(root, &["rev-parse", "HEAD"])?;
+            let mut found = serde_json::Map::new();
+            for (row, seed) in rows {
+                self.ran.lock().unwrap().push((row.clone(), how));
+                let seed = row.contains("{seed}").then(|| seed.unwrap_or(7));
+                let bad = match row.as_str() {
+                    "lints" => "bad-lint".to_string(),
+                    DEPTHS => "bad-depth".into(),
+                    _ => format!("bad-{}", seed.unwrap_or_default()),
+                };
+                let right = !root.join(&bad).exists();
+                let said = if right {
+                    "ok".to_string()
+                } else {
+                    format!("{bad} is there")
+                };
+                let of = serde_json::json!({"right": right, "said": said, "secs": 1, "beside": null, "seed": seed});
+                found.insert(row.clone(), of);
+            }
+            let quick = how.built == Some(Built::Quickly);
+            let dir = crate::checks::dir(root);
+            std::fs::create_dir_all(&dir).unwrap();
+            let name = if quick { ".landing" } else { "" };
+            let record = serde_json::json!({"commit": commit, "lean": "4", "landing": quick, "found": found});
+            let at = dir.join(format!("{commit}{name}.json"));
+            std::fs::write(at, record.to_string()).unwrap();
+            Ok(())
+        }
+    }
+
+    /// A clone of the repository for each machine, a store, and what was told.
+    struct Machines {
+        repo: Repo,
+        dir: PathBuf,
+        files: Files,
+    }
+
+    impl Machines {
+        fn new(name: &str) -> Machines {
+            let repo = Repo::new(name);
+            let dir = repo.dir().parent().unwrap().to_path_buf();
+            std::fs::create_dir_all(dir.join("store")).unwrap();
+            let files = Files {
+                ran: Mutex::new(vec![]),
+            };
+            Machines { repo, dir, files }
+        }
+
+        /// The machine `name`.
+        fn at(&self, name: &str) -> Worker<'_> {
+            let root = self.dir.join(name);
+            let clone = self.dir.join("origin.git").to_string_lossy().into_owned();
+            if !root.exists() {
+                crate::git::out(&self.dir, &["clone", "-q", &clone, name]).unwrap();
+            }
+            Worker {
+                name: name.into(),
+                root,
+                store: Store {
+                    dir: self.dir.join("store").to_string_lossy().into_owned(),
+                    by: None,
+                },
+                clone,
+                tell: None,
+                has: Has::new(),
+                checks: &self.files,
+                pause: Duration::ZERO,
+            }
+        }
+
+        /// A commit on `main` that brings a file.
+        fn lands(&self, file: &str) -> String {
+            self.repo
+                .commit(file, "a line\n", &format!("brings {file}"));
+            crate::git::out(&self.repo.dir(), &["push", "-q", "origin", "HEAD:main"]).unwrap();
+            self.repo.at("main")
+        }
+
+        /// Lets the machines `names` work by turns until there's nothing to do but random numbers.
+        fn work(&self, names: &[&str]) {
+            for _ in 0..60 {
+                for name in names {
+                    self.at(name).one_job().unwrap();
+                }
+                let state = self.at(names[0]).store.read().unwrap();
+                let over = state.searches.iter().all(|s| s.end.is_some());
+                if over
+                    && state.missing().is_empty()
+                    && state.newest() == Some(&self.repo.at("main"))
+                {
+                    return;
+                }
+            }
+            let state = self.at(names[0]).store.read().unwrap();
+            panic!("no end: {}", state.shown(clock()));
+        }
+
+        /// What was to be told of, the commits first. (There's no program to tell it to, and so it's in the state no more.)
+        fn told(&self, name: &str) -> BTreeSet<String> {
+            self.at(name).store.read().unwrap().told
+        }
+    }
+
+    impl Drop for Machines {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_dir_all(&self.dir);
+        }
+    }
+
+    /// spec 004 FR89: three machines, each with a clone of its own and nothing in common but the store: they run what `main`'s newest commit lacks,
+    /// name the commits that made two checks wrong, one behind another that doesn't build, and leave a record that a landing reads.
+    #[test]
+    fn machines_find_what_made_checks_wrong() {
+        let m = Machines::new("cycle-culprits");
+        let all = ["m1", "m2", "m3"];
+        m.work(&all);
+        assert_eq!(m.told("m1"), BTreeSet::new());
+        let (mut lint, mut depth) = (String::new(), String::new());
+        for i in 0..12 {
+            match i {
+                3 => lint = m.lands("bad-lint"),
+                // (one that doesn't build, taken away by the next but one)
+                6 => drop(m.lands("bad-build")),
+                7 => {
+                    crate::commits::tests::git(&m.repo.dir(), &["rm", "-q", "bad-build"]);
+                    depth = m.lands("bad-depth");
+                }
+                i => drop(m.lands(&format!("file-{i}"))),
+            }
+        }
+        m.work(&all);
+        let told = m.told("m1");
+        let expected = [format!("lints {lint}"), format!("{DEPTHS} {depth}")];
+        assert_eq!(told, BTreeSet::from(expected));
+        let state = m.at("m2").store.read().unwrap();
+        let of = |row: &str| state.searches.iter().find(|s| s.row == row).unwrap();
+        assert_eq!(
+            of(DEPTHS).culprits[0].unknown.len(),
+            1,
+            "the one that doesn't build"
+        );
+        // On `main` several checks run side by side on what a release has; on older commits one by itself, on what's built quickly.
+        let ran = m.files.ran.lock().unwrap();
+        let quick = |h: &How| h.built == Some(Built::Quickly);
+        assert!(ran.iter().all(|(_, h)| h.side_by_side || h.again));
+        assert!(
+            ran.iter()
+                .any(|(row, h)| row == DEPTHS && quick(h) && !h.side_by_side)
+        );
+        assert!(ran.iter().all(|(row, h)| !quick(h) || row != "lints"));
+        let records = std::fs::read_dir(m.dir.join("store/records")).unwrap();
+        assert!(records.count() >= 2);
+        let logs = m.dir.join("store/logs");
+        assert!(!logs.exists(), "a check of the test's leaves no log");
+    }
+
+    /// spec 004 FR89: what a landing's record in the store says isn't run again, and a commit reverted on `main` makes its check right.
+    #[test]
+    fn what_a_landing_ran_does_not_run_again() {
+        let m = Machines::new("cycle-landing");
+        m.work(&["m1", "m2"]);
+        m.files.ran.lock().unwrap().clear();
+        let commit = m.lands("bad-lint");
+        let found =
+            serde_json::json!({DEPTHS: {"right": true, "said": "ok", "secs": 1, "beside": null}});
+        let record =
+            serde_json::json!({"commit": commit, "lean": "4", "landing": true, "found": found});
+        let at = m
+            .dir
+            .join(format!("store/records/{commit}.landing.another.json"));
+        std::fs::write(at, record.to_string()).unwrap();
+        m.work(&["m1", "m2"]);
+        let ran = std::mem::take(&mut *m.files.ran.lock().unwrap());
+        assert!(!ran.iter().any(|(row, _)| row == DEPTHS), "{ran:?}");
+        assert_eq!(m.told("m1").len(), 1);
+        crate::commits::tests::git(&m.repo.dir(), &["revert", "--no-edit", "HEAD"]);
+        crate::commits::tests::git(&m.repo.dir(), &["push", "-q", "origin", "HEAD:main"]);
+        m.work(&["m1", "m2"]);
+        let state = m.at("m1").store.read().unwrap();
+        assert!(state.searches.is_empty(), "{:?}", state.searches);
+        assert_eq!(m.told("m1").len(), 1);
+    }
+
+    /// spec 004 FR89: what machines say at once is all there afterwards.
+    #[test]
+    fn what_two_say_at_once_is_kept() {
+        let m = Machines::new("cycle-at-once");
+        let worker = m.at("m1");
+        slean_base::sync::scope(|s| {
+            for of in 0..6 {
+                let store = &worker.store;
+                s.spawn(move || {
+                    for i in 0..5 {
+                        let say = |s: &mut State| Ok(s.told.insert(format!("{of} {i}")));
+                        assert!(store.change(say).unwrap());
+                    }
+                });
+            }
+        });
+        assert_eq!(worker.store.read().unwrap().told.len(), 30);
+        let left = std::fs::read_dir(m.dir.join("store")).unwrap();
+        let mut left: Vec<_> = left.map(|e| e.unwrap().file_name()).collect();
+        left.sort();
+        assert_eq!(left, ["state.json", "state.lock"]);
+    }
+
+    /// `stop` ends each machine, `stop.NAME` one.
+    #[test]
+    fn a_file_stops_a_machine() {
+        let m = Machines::new("cycle-stop");
+        std::fs::write(m.dir.join("store/stop.m2"), "").unwrap();
+        assert_eq!(m.at("m2").one_job(), Ok(Asked::Stop));
+        assert_eq!(m.at("m1").one_job(), Ok(Asked::Worked));
+        std::fs::write(m.dir.join("store/stop"), "").unwrap();
+        assert_eq!(m.at("m1").one_job(), Ok(Asked::Stop));
+        m.at("m1").work().unwrap();
+    }
+}

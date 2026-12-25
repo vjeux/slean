@@ -111,8 +111,8 @@ const GIVES_TIME: [(&str, &str, usize, &str); 12] = [
         "        sleep 10000\n",
     ),
     // `bv_decide` gives its solver 10 s by the clock. These two need the longest of all the tests here, 1.0 to 1.5 s and 0.7 s of a
-    // processor, and where hundreds of processes share them they don't get that much: `sessions-shuffled`, which compiles the package's
-    // modules, was red by the first in 28 of 83 runs beside other checks (frontend, Dec 24 2026).
+    // processor, and where hundreds of processes share them they don't get that much: a check that
+    // compiled the package's modules hundreds at a time was red by the first in 28 of 83 runs beside others (frontend, Dec 24 2026).
     (
         "bv_bitblast_stress",
         "  bv_decide\n",

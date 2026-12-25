@@ -139,8 +139,8 @@ theorem sameTag (hr : RelX P s H H' e e') {c : Both} {x k v k' s2}
 
 theorem sameNum (hr : RelX P s H H' e e') {c : Both} {x k y v k' z s2}
     (h : sameStep c s (.sset x k y) (.sset v k' z) = .ok s2) : k' = k ∧ e' z = e y ∧ e' v = e x ∧ ∀ a, e x = .ptr a → ∃ d fs, H a = some d ∧ d.count = 1 ∧
-      H' a = some { d with fields := fs } ∧ ∀ n, e y = .imm n →
-        RelX P s2 (H.set a (some { d with nums := upd d.nums k n })) (H'.set a (some { d with nums := upd d.nums k n, fields := fs })) e e' := by
+      H' a = some { d with fields := fs } ∧ ∀ w,
+        RelX P s2 (H.set a (some { d with nums := w })) (H'.set a (some { d with nums := w, fields := fs })) e e' := by
   obtain ⟨Hv, F, top, W, α, hr⟩ := hr
   simp only [sameStep] at h
   split at h
@@ -159,17 +159,17 @@ theorem sameNum (hr : RelX P s H H' e e') {c : Both} {x k y v k' z s2}
       refine ⟨rfl, isIt_ok hr.sat hr.names h3, isIt_ok hr.sat hr.names h2, fun a hx => ?_⟩
       obtain ⟨hop, ha, d, hd, hc1⟩ := own1_ok hr.sat h4 hx
       obtain ⟨hH, hz, fs, hH', hl⟩ := three_cells hr hop ha hap hd hc1
-      refine ⟨d, fs, hH, hc1, hH', fun n _ => ?_⟩
+      refine ⟨d, fs, hH, hc1, hH', fun w => ?_⟩
       obtain ⟨e1, ho⟩ := after_ok' h
       subst e1
-      obtain ⟨F1, t1, _⟩ := sset_ok hr.sat h5 (n := n) hx hd
+      obtain ⟨F1, t1, _⟩ := sset_ok hr.sat h5 (w := w) hx hd
       have hlen : q.objs.length = s.p.objs.length := by rw [sset_len h5]
-      rw [show H.set a (some { d with nums := upd d.nums k n }) = raise (dueAt α s.settled.due) (Hv.set a (some { d with nums := upd d.nums k n })) by
+      rw [show H.set a (some { d with nums := w }) = raise (dueAt α s.settled.due) (Hv.set a (some { d with nums := w })) by
           rw [raise_set (.inl hz), ← (settled_ok hr).due]]
       refine ⟨_, F1, top, W, α, Rel.next t1 (by rw [settled_names]; exact hr.names.sub (Nat.le_of_eq hlen.symm) fun _ h => h) ho ?_ rfl
         (settled_dueOk hr hlen set_live)⟩
       rw [settled_wait]
-      exact hr.waits.cell (d' := { d with nums := upd d.nums k n }) hd hH' rfl
+      exact hr.waits.cell (d' := { d with nums := w }) hd hH' rfl
 
 /-! ## Releases -/
 
