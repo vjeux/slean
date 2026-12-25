@@ -745,7 +745,7 @@ pub fn with_init_quot_context(
                 .used_quot_ctxts()
                 .clone()
                 .insert(slean_rt::containers::name::quick_cmp, qc);
-            let next = Nat::from_u64(first1.to_u64().unwrap_or(1) + 1);
+            let next = first1.add(&Nat::small(1));
             s.with_used_quot_ctxts(used).with_next_macro_scope(next)
         });
         let ctx = m

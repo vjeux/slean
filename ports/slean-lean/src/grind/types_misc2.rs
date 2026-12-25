@@ -242,10 +242,7 @@ pub fn anchor_prefix_to_string(num_digits: &Nat, anchor_prefix: u64) -> lean_obj
 /// `anchorToString numDigits anchor`: the anchor's leading `numDigits` hexadecimal digits.
 pub fn anchor_to_string(num_digits: &Nat, anchor: u64) -> lean_obj::LString {
     // `numDigits.toUInt64` wraps, and `UInt64` shifts take their amount modulo 64.
-    let nd = num_digits.to_u64().unwrap_or_else(|| {
-        let m = Nat::from_u64(u64::MAX).add(&Nat::small(1));
-        num_digits.modulo(&m).to_u64().unwrap_or(0)
-    });
+    let nd = num_digits.low_u64();
     let shift = 64u64.wrapping_sub(nd.wrapping_mul(4)) % 64;
     anchor_prefix_to_string(num_digits, anchor >> shift)
 }

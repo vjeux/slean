@@ -324,9 +324,10 @@ fn ring_mk_var_core(m: &mut RingM<'_>, e: &Expr) -> Res<Nat> {
     if let Some(var) = find_var(s.var_map(), e) {
         return Ok(var);
     }
-    let var = Nat::from_u64(PersistentArrayExt::size(
-        <PersistentArray<Expr> as lean_obj::Value>::cast_ref(s.vars()),
-    ) as u64);
+    let var = PersistentArrayExt::size(<PersistentArray<Expr> as lean_obj::Value>::cast_ref(
+        s.vars(),
+    ))
+    .clone();
     super::types::modify_comm_ring_state(m, |cs| {
         let rs = comm_ring_state_to_ring(&cs).clone();
         let (vars, var_map) = push_var(rs.vars(), rs.var_map(), e, &var);
@@ -343,9 +344,10 @@ fn nc_ring_mk_var_core(m: &mut NonCommRingM<'_>, e: &Expr) -> Res<Nat> {
     if let Some(var) = find_var(s.var_map(), e) {
         return Ok(var);
     }
-    let var = Nat::from_u64(PersistentArrayExt::size(
-        <PersistentArray<Expr> as lean_obj::Value>::cast_ref(s.vars()),
-    ) as u64);
+    let var = PersistentArrayExt::size(<PersistentArray<Expr> as lean_obj::Value>::cast_ref(
+        s.vars(),
+    ))
+    .clone();
     super::types::modify_nc_ring_state(m, |rs| {
         let (vars, var_map) = push_var(rs.vars(), rs.var_map(), e, &var);
         rs.with_vars(vars).with_var_map(var_map)
@@ -365,9 +367,10 @@ fn semiring_mk_s_var_core(m: &mut SemiringM<'_>, e: &Expr) -> Res<Nat> {
     if let Some(var) = find_var(comm_semiring_state_var_map(&s), e) {
         return Ok(var);
     }
-    let var = Nat::from_u64(PersistentArrayExt::size(
-        <PersistentArray<Expr> as lean_obj::Value>::cast_ref(comm_semiring_state_vars(&s)),
-    ) as u64);
+    let var = PersistentArrayExt::size(<PersistentArray<Expr> as lean_obj::Value>::cast_ref(
+        comm_semiring_state_vars(&s),
+    ))
+    .clone();
     super::types::modify_semiring_state(m, |ss| {
         let (vars, var_map) = push_var(
             comm_semiring_state_vars(&ss),
@@ -388,9 +391,10 @@ fn nc_semiring_mk_s_var_core(m: &mut NonCommSemiringM<'_>, e: &Expr) -> Res<Nat>
     if let Some(var) = find_var(s.var_map(), e) {
         return Ok(var);
     }
-    let var = Nat::from_u64(PersistentArrayExt::size(
-        <PersistentArray<Expr> as lean_obj::Value>::cast_ref(s.vars()),
-    ) as u64);
+    let var = PersistentArrayExt::size(<PersistentArray<Expr> as lean_obj::Value>::cast_ref(
+        s.vars(),
+    ))
+    .clone();
     super::types::modify_nc_semiring_state(m, |ss| {
         let (vars, var_map) = push_var(ss.vars(), ss.var_map(), e, &var);
         ss.with_vars(vars).with_var_map(var_map)

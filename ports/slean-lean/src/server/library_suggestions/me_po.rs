@@ -35,7 +35,10 @@ pub fn weighted_score_with(
         }
         v
     });
-    let r_prime = (candidate.size() - r.len()) as f64;
+    let r_prime = candidate
+        .size()
+        .sub(&Nat::small(r.len()))
+        .saturating_usize() as f64;
     let m = r.iter().fold(0.0f64, |acc, n| acc + weight(n));
     m / (m + r_prime)
 }

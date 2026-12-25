@@ -445,9 +445,7 @@ pub fn ring_mk_var_core(
     {
         return Ok(var.clone());
     }
-    let var = lean_obj::Nat::from_u64(PersistentArrayExt::size(PersistentArray::<Expr>::cast_ref(
-        rs.vars(),
-    )) as u64);
+    let var = PersistentArrayExt::size(PersistentArray::<Expr>::cast_ref(rs.vars())).clone();
     let (e2, var2) = (e.clone(), var.clone());
     crate::grind::arith::comm_ring::types::modify_comm_ring_state(m, move |s| {
         let rs = comm_ring_state_to_ring(&s).clone();
@@ -537,11 +535,12 @@ fn var_core_step(
     {
         return Ok(var.clone());
     }
-    Err(lean_obj::Nat::from_u64(
+    Err(
         PersistentArrayExt::size(PersistentArray::<lean_types::lean::expr::Expr>::cast_ref(
             vars,
-        )) as u64,
-    ))
+        ))
+        .clone(),
+    )
 }
 
 /// `vars.push e`, `varMap.insert { expr := e } var` (as objects).

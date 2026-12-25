@@ -160,7 +160,7 @@ fn assignment(g: &mut GoalM<'_>) -> Res<Assignment> {
 
 /// `checkIsNextVar x` (private).
 fn check_is_next_var(g: &mut GoalM<'_>, x: &Nat) -> Res<()> {
-    if *x != Nat::small(PersistentArrayExt::size(&assignment(g)?)) {
+    if *x != PersistentArrayExt::size(&assignment(g)?).clone() {
         return throw_error(
             g,
             m!("`grind` internal error, assigning variable out of order"),
@@ -1084,7 +1084,7 @@ pub fn find_case(m: &mut SearchM<'_>, dec_vars: &FVarIdSet) -> Res<Case> {
             .with_state(|s| Cases::cast_ref(s.cases()).clone());
         let n = PersistentArrayExt::size(&cases);
         let default = <Case as lean_types::derive::Inhabited>::default_value;
-        if n == 0 {
+        if n.is_zero() {
             // The step's default is `.done` of nothing: the loop ends, and what stands after it is `unreachable!`.
             for what in [
                 "545:4: assertion violation: numCases > 0\n    ",
@@ -1096,7 +1096,7 @@ pub fn find_case(m: &mut SearchM<'_>, dec_vars: &FVarIdSet) -> Res<Case> {
             }
             return Ok(default());
         }
-        let last = Nat::small(n - 1);
+        let last = n.sub(&Nat::small(1));
         let case = crate::data::panic::persistent_elem(&cases, &last, default);
         m.inner_mut().state().update(|s| {
             let c = crate::data::data::persistent_array::pop(::lean_obj::Value::from_obj(
@@ -1273,7 +1273,7 @@ pub fn search_assignment_main(m: &mut SearchM<'_>) -> Res<()> {
             // a pending `conflict?` with the cases; at level zero the next iteration resolves it.
             let below = m
                 .inner_mut()
-                .with_state(|s| PersistentArrayExt::size(Cases::cast_ref(s.cases())) != 0);
+                .with_state(|s| !PersistentArrayExt::size(Cases::cast_ref(s.cases())).is_zero());
             if below && super::search_m::check_max_steps(m)? {
                 let g = goal(m);
                 trace(g, CLS_SEARCH.get(), |_| {
@@ -1291,7 +1291,7 @@ pub fn search_assignment_main(m: &mut SearchM<'_>) -> Res<()> {
             return Ok(());
         } else {
             let g = goal(m);
-            let x = Nat::small(PersistentArrayExt::size(&assignment(g)?));
+            let x = PersistentArrayExt::size(&assignment(g)?).clone();
             trace(g, CLS_SEARCH.get(), |g| {
                 let v = get_var(g, &x)?;
                 let a: Vec<Rat> = assignment(g)?.foldl(Vec::new(), |mut v, r| {
@@ -1318,7 +1318,7 @@ pub fn reset_decision_stack(m: &mut SearchM<'_>) -> Res<()> {
     let cases = m
         .inner_mut()
         .with_state(|s| Cases::cast_ref(s.cases()).clone());
-    if PersistentArrayExt::size(&cases) == 0 {
+    if PersistentArrayExt::size(&cases).is_zero() {
         return Ok(());
     }
     let assignment = get(goal(m))?.assignment().clone();
@@ -1335,7 +1335,7 @@ pub fn trace_active_cnstrs(g: &mut GoalM<'_>) -> Res<()> {
         return Ok(());
     }
     let s = get(g)?;
-    let n = PersistentArrayExt::size(vars(&s));
+    let n = PersistentArrayExt::size(vars(&s)).saturating_usize();
     for x in 0..n {
         let xn = Nat::small(x);
         if eliminated(g, &xn)? {

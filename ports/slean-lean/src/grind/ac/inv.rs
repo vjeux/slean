@@ -36,7 +36,7 @@ pub fn check_vars(m: &mut ACM<'_>) -> Res<()> {
     const D: &str = "_private.Lean.Meta.Tactic.Grind.AC.Inv.0.Lean.Meta.Grind.AC.checkVars";
     let s = get_struct(m)?;
     let vars = PersistentArray::<Expr>::cast_ref(s.vars()).clone();
-    let size = PersistentArrayExt::size(&vars);
+    let size = PersistentArrayExt::size(&vars).clone();
     let mut num: usize = 0;
     let entries: Vec<(Expr, Nat)> =
         slean_rt::containers::phash_map::raw::foldl(s.var_map(), Vec::new(), |mut v, k, x| {
@@ -64,7 +64,7 @@ pub fn check_vars(m: &mut ACM<'_>) -> Res<()> {
     }
     check(
         m,
-        size == num,
+        size == Nat::small(num),
         D,
         23,
         2,

@@ -162,7 +162,7 @@ fn get_path(i: &Info, c: &PersistentArray<InfoTree>, path: &[(usize, usize)]) ->
     let Some(((n, idx), rest)) = path.split_first() else {
         return Some(i.clone());
     };
-    if PersistentArrayExt::size(c) != *n {
+    if *PersistentArrayExt::size(c) != Nat::small(*n) {
         return None;
     }
     let default =

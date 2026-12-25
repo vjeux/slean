@@ -100,13 +100,13 @@ pub fn throw_unexpected_eq<T>(m: &mut LinearM<'_>, c: &EqCnstr) -> Res<T> {
     )
 }
 
-fn assignment_size(s: &Struct) -> usize {
+fn assignment_size(s: &Struct) -> &Nat {
     PersistentArrayExt::size(PersistentArray::<Rat>::cast_ref(s.assignment()))
 }
 
 /// `checkIsNextVar x` (private).
 fn check_is_next_var(m: &mut LinearM<'_>, x: &Nat) -> Res<()> {
-    if *x != Nat::small(assignment_size(&get_struct(m)?)) {
+    if x != assignment_size(&get_struct(m)?) {
         return throw_error(
             m.inner_mut(),
             m!("`grind linarith` internal error, assigning variable out of order"),
@@ -662,14 +662,14 @@ fn find_case(m: &mut LinearSearchM<'_>, dec_vars: &TreeSet<FVarId>) -> Res<Case>
     loop {
         let s = m.with_state(|s| s.clone());
         let n = PersistentArrayExt::size(cases_pa(&s));
-        if n == 0 {
+        if n.is_zero() {
             return throw_error(
                 m.inner_mut().inner_mut(),
                 m!("`grind linarith` internal cases, cases stack is empty"),
             );
         }
         let default = <Case as lean_types::derive::Inhabited>::default_value;
-        let case = persistent_elem(cases_pa(&s), &Nat::small(n - 1), default);
+        let case = persistent_elem(cases_pa(&s), &n.sub(&Nat::small(1)), default);
         m.state().update(|s| {
             let cases = crate::data::data::persistent_array::pop(::lean_obj::Value::from_obj(
                 ::lean_obj::Value::into_obj(cases_pa(&s).clone()),
@@ -747,7 +747,7 @@ pub fn resolve_conflict(m: &mut LinearSearchM<'_>, h: UnsatProof) -> Res<()> {
 fn reset_decision_stack(m: &mut LinearSearchM<'_>) -> Res<()> {
     let s = m.with_state(|s| s.clone());
     let cases = cases_pa(&s);
-    if PersistentArrayExt::size(cases) == 0 {
+    if PersistentArrayExt::size(cases).is_zero() {
         return Ok(());
     }
     let default = <Case as lean_types::derive::Inhabited>::default_value;
@@ -828,7 +828,7 @@ fn search_assignment_main(m: &mut LinearSearchM<'_>) -> Res<()> {
         if let Some(c) = s.conflict_q().get().cloned() {
             resolve_conflict(m, c)?;
         } else {
-            let x = Nat::small(assignment_size(&s));
+            let x = assignment_size(&s).clone();
             let xx = x.clone();
             trace_s(m, CLS_SEARCH.get(), |m| {
                 let v = get_var(m.inner_mut(), &xx)?;

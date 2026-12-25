@@ -469,7 +469,7 @@ pub fn test_parse_module_aux(
         if terminal {
             use slean_rt::containers::persistent_array::PersistentArrayExt;
             let unreported = m2.unreported().clone();
-            if PersistentArrayExt::size(&unreported) == 0 {
+            if PersistentArrayExt::size(&unreported).is_zero() {
                 return Ok(stxs);
             }
             // `msgs.forM fun msg => msg.toString >>= IO.println`

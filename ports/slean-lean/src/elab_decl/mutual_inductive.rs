@@ -856,7 +856,7 @@ pub fn process_resulting_universe_for_inference(m: &mut TermM<'_>, u: Level) -> 
         u.clone(),
         lean_types::lean_std::data::tree_set::basic::TreeSet::empty(),
     );
-    if mvars.size() != 1 {
+    if mvars.size() != Nat::small(1) {
         throw_cannot_infer_resulting_universe(
             m,
             u,

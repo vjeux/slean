@@ -334,13 +334,13 @@ pub fn process_pow_identity_vars(m: &mut RingM<'_>) -> Res<()> {
     )
     .clone();
     let size = PersistentArrayExt::size(&vars);
-    if start >= Nat::small(size) {
+    if &start >= size {
         return Ok(());
     }
     let ring = get_comm_ring(m)?;
     let r = ring.to_ring();
     let ps = p.to_string();
-    for i in start.to_small().unwrap_or(size)..size {
+    for i in start.saturating_usize()..size.saturating_usize() {
         let x = crate::data::panic::persistent_elem(
             &vars,
             &Nat::small(i),
@@ -368,7 +368,8 @@ pub fn process_pow_identity_vars(m: &mut RingM<'_>) -> Res<()> {
         );
         crate::grind::simp::push_new_fact(goal(m), proof, Nat::small(0))?;
     }
-    modify_comm_ring_state(m, move |s| s.with_pow_identity_var_count(Nat::small(size)));
+    let size = size.clone();
+    modify_comm_ring_state(m, move |s| s.with_pow_identity_var_count(size));
     Ok(())
 }
 

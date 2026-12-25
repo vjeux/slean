@@ -306,7 +306,7 @@ pub fn get_tag_q(j: Json) -> LOption<LString> {
         JsonView::Str { s } => LOption::some(s.clone()),
         JsonView::Obj { kv_pairs } => {
             let kvs = TreeMap::<LString, Json>::cast_ref(kv_pairs.as_obj());
-            if kvs.size() == 1 {
+            if kvs.size() == Nat::small(1) {
                 LOption::from_option(kvs.foldl(None, |acc, k, _| acc.or_else(|| Some(k.clone()))))
             } else {
                 LOption::none()

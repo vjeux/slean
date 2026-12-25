@@ -355,7 +355,7 @@ pub fn check_ptr_eq_implies_struct_eq(g: &mut GoalM<'_>) -> Res<()> {
     let default = crate::data::vocab::expr_consts::inst_inhabited_expr();
     let at =
         |i: usize| crate::data::panic::persistent_elem(&exprs, &Nat::small(i), || default.clone());
-    let size = slean_rt::containers::PersistentArrayExt::size(&exprs);
+    let size = slean_rt::containers::PersistentArrayExt::size(&exprs).saturating_usize();
     for i in 0..size {
         let e1 = &at(i);
         for j in (i + 1)..size {

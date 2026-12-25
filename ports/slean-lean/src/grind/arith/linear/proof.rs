@@ -550,16 +550,6 @@ fn field_char0(m: &mut LinearProofM<'_>, n: &Name) -> Res<Expr> {
     Ok(app_n(head(&s, n), &[s.r#type().clone(), f, ch]))
 }
 
-/// `val ^ n` on `Int`.
-fn int_pow(val: &Int, n: &Nat) -> Int {
-    let mut r = Int::from_i64(1);
-    let k = n.to_u64().unwrap_or(0);
-    for _ in 0..k {
-        r = r.mul(val);
-    }
-    r
-}
-
 /// `RingIneqCnstr.toExprProof c'`.
 pub fn ring_ineq_cnstr_to_expr_proof(m: &mut LinearProofM<'_>, c2: &RingIneqCnstr) -> Res<Expr> {
     let h = c2.h().clone();
@@ -618,7 +608,7 @@ pub fn ring_ineq_cnstr_to_expr_proof(m: &mut LinearProofM<'_>, c2: &RingIneqCnst
             } else {
                 comm_ring_pre_ord(m, CR_LE_MUL.get())?
             };
-            let vn = int_pow(&val, &n);
+            let vn = slean_init::arith::init::data::int::basic::pow(&val, &n);
             let p1 =
                 slean_init::tactics::init::grind::ring::comm_solver::mul_const(&vn, c.p().clone());
             let p1 = mk_ring_poly_decl(m, &p1)?;
@@ -667,7 +657,7 @@ pub fn ring_eq_cnstr_to_expr_proof(m: &mut LinearProofM<'_>, c2: &RingEqCnstr) -
         RingEqCnstrProofView::CancelDen { c, val, x, n } => {
             let (c, val, x, n) = (c.clone(), val.clone(), x.clone(), n.clone());
             let hp = comm_ring(m, CR_STEPWISE_EQ_MUL.get())?;
-            let vn = int_pow(&val, &n);
+            let vn = slean_init::arith::init::data::int::basic::pow(&val, &n);
             let p1 =
                 slean_init::tactics::init::grind::ring::comm_solver::mul_const(&vn, c.p().clone());
             let p1 = mk_ring_poly_decl(m, &p1)?;
@@ -704,7 +694,7 @@ pub fn ring_diseq_cnstr_to_expr_proof(m: &mut LinearProofM<'_>, c2: &RingDiseqCn
         RingDiseqCnstrProofView::CancelDen { c, val, x, n } => {
             let (c, val, x, n) = (c.clone(), val.clone(), x.clone(), n.clone());
             let hp = comm_ring_no_nat_div(m, CR_STEPWISE_DISEQ_MUL.get())?;
-            let vn = int_pow(&val, &n);
+            let vn = slean_init::arith::init::data::int::basic::pow(&val, &n);
             let p1 =
                 slean_init::tactics::init::grind::ring::comm_solver::mul_const(&vn, c.p().clone());
             let p1 = mk_ring_poly_decl(m, &p1)?;

@@ -249,7 +249,7 @@ fn check_vars(m: &mut LinearM<'_>) -> Res<()> {
     }
     check(
         m,
-        PersistentArrayExt::size(vars) == num,
+        *PersistentArrayExt::size(vars) == Nat::small(num),
         &decl,
         91,
         2,

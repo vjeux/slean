@@ -136,11 +136,11 @@ fn cutsat_state_of(goal: &Goal) -> CState {
 fn get_epoch_vars_q(s: &CState, epoch: &Nat) -> Option<Vars> {
     let history = PersistentArray::<Prod<Vars, VarMap>>::cast_ref(s.vars_history());
     let n = PersistentArrayExt::size(history);
-    if *epoch == Nat::small(n) {
+    if epoch == n {
         Some(Vars::cast_ref(s.vars()).clone())
     } else {
         idx_opt(epoch)
-            .filter(|&e| e < n)
+            .filter(|_| epoch < n)
             .map(|e| at(history, e).fst().clone())
     }
 }
@@ -213,7 +213,7 @@ fn get_var_map(m: &mut PM<'_>) -> Res<VarMap> {
     {
         let epoch = m.ctx().epoch().clone();
         let history = PersistentArray::<Prod<Vars, VarMap>>::cast_ref(s.vars_history()).clone();
-        if epoch == Nat::small(PersistentArrayExt::size(&history)) {
+        if epoch == PersistentArrayExt::size(&history).clone() {
             Ok(VarMap::cast_ref(s.var_map()).clone())
         } else {
             Ok(at(&history, idx(&epoch)).snd().clone())
@@ -2367,7 +2367,7 @@ fn get_ctx_depth(g: &mut GoalM<'_>, depth: &Nat, epoch: &Nat, vars: &[Nat]) -> R
     for (d, entry) in stack.iter().enumerate().take(n) {
         let gl = Goal::mk(entry.snd().clone(), entry.fst().clone());
         if let Some(vs) = get_epoch_vars_q(&cutsat_state_of(&gl), epoch)
-            && *max_var < Nat::small(PersistentArrayExt::size(&vs))
+            && max_var < PersistentArrayExt::size(&vs)
         {
             return Ok(Nat::small(d));
         }
@@ -2475,9 +2475,7 @@ fn mk_proof(
         let (depth, epoch) = (key.depth().clone(), key.epoch().clone());
         // The variables of the goal at `depth` are renamed to the first ones.
         let gl = crate::grind::hoist::get_goal_at_depth(g, &depth)?;
-        let num_vars = Nat::small(PersistentArrayExt::size(&get_epoch_vars_of(
-            g, &gl, &epoch,
-        )?));
+        let num_vars = PersistentArrayExt::size(&get_epoch_vars_of(g, &gl, &epoch)?).clone();
         let all = epoch_vars
             .get(idx(&epoch))
             .expect("`epochVars[epoch]!`: every epoch has declarations");
@@ -2565,12 +2563,12 @@ fn mk_proof(
             let gl = crate::grind::hoist::get_goal_at_depth(g, &depth)?;
             let rs = ring_state_of(&gl)?;
             let ring = crate::grind::arith::comm_ring::types::state_get_ring(&rs, &ring_id);
-            let num_vars = Nat::small(PersistentArrayExt::size(PersistentArray::<Expr>::cast_ref(
+            let num_vars = PersistentArrayExt::size(PersistentArray::<Expr>::cast_ref(
                 crate::grind::arith::comm_ring::types::comm_ring_state_vars(&ring),
-            )));
+            ));
             let atoms: Vec<Expr> = vars2
                 .iter()
-                .filter(|x| **x < num_vars)
+                .filter(|x| *x < num_vars)
                 .map(|x| at(&ring_vars, idx(x)))
                 .collect();
             if depth < goal_depth {
@@ -2626,9 +2624,10 @@ pub fn unsat_proof_to_expr_proof_safe(g: &mut GoalM<'_>, h: UnsatProof) -> Res<E
     };
     let num_epochs = PersistentArrayExt::size(PersistentArray::<Prod<Vars, VarMap>>::cast_ref(
         get(g)?.vars_history(),
-    )) + 1;
+    ))
+    .add(&Nat::small(1));
     let depth = crate::grind::hoist::get_goal_stack_depth(g)?;
-    let pctx = PCtx::mk(Nat::small(num_epochs - 1), depth, false);
+    let pctx = PCtx::mk(num_epochs.sub(&Nat::small(1)), depth, false);
     let e8 = || slean_rt::containers::hash_map::raw::empty(8);
     let empty_decls = || {
         EpochDecls::mk(
@@ -2637,9 +2636,12 @@ pub fn unsat_proof_to_expr_proof_safe(g: &mut GoalM<'_>, h: UnsatProof) -> Res<E
             HashMap::from_obj(e8()),
         )
     };
+    // (as many as Lean's `Array.replicate` makes)
+    let decls = (0..num_epochs.saturating_usize()).map(|_| empty_decls());
+    let decls = decls.collect();
     let init = PState::mk(
         HashMap::from_obj(e8()),
-        LArray::from_vec((0..num_epochs).map(|_| empty_decls()).collect()),
+        LArray::from_vec(decls),
         HashMap::from_obj(e8()),
         HashMap::from_obj(e8()),
         HashMap::from_obj(e8()),
