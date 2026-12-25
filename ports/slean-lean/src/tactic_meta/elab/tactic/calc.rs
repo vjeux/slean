@@ -10,7 +10,7 @@ use lean_obj::{LArray, Obj, Value};
 use lean_types::init::prelude::{Name, Syntax, TSyntax};
 use lean_types::lean::elab::calc::CalcStepView;
 use lean_types::lean::expr::Expr;
-use lean_types::monad::{MetaFamily, MetaM, TacticFamily, TacticM, TermM};
+use lean_types::monad::{MetaM, TacticFamily, TacticM, TermM};
 use lean_types::prelude::*;
 
 names! {
@@ -21,16 +21,6 @@ names! {
 
 fn meta<'a, 'b>(t: &'a mut TacticM<'b>) -> &'a mut MetaM<'b> {
     t.inner_mut().inner_mut()
-}
-
-/// `Term.throwCalcFailure steps` as the closure `fun _ expectedType e => ...` the error-message
-/// arguments of `ensureHasTypeWithErrorMsgs` take.
-fn throw_calc_failure_closure(steps: LArray<CalcStepView>) -> Closure {
-    Closure::from_monadic_fn_local::<MetaFamily>(3, move |m, args| {
-        let expected_type = Expr::from_obj(args[1].clone());
-        let e = Expr::from_obj(args[2].clone());
-        crate::elab::calc::throw_calc_failure(m, &steps, expected_type, e).map_err(|e| e.into_obj())
-    })
 }
 
 /// The `TermElabM` body of `evalCalc`: the steps elaborated, then extended or coerced to `target`.
@@ -115,8 +105,8 @@ fn elab_calc_body(
         term,
         lean_types::Option::some(target.clone()),
         val,
-        throw_calc_failure_closure(steps.clone()).into_obj(),
-        throw_calc_failure_closure(steps.clone()).into_obj(),
+        crate::elab::calc::failure_closure(steps.clone()),
+        crate::elab::calc::failure_closure(steps.clone()),
     )
 }
 

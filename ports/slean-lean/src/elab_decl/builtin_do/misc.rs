@@ -163,31 +163,26 @@ fn elab_do_term_prefix(
     let rt = dm::ctx(m).do_block_result_type().clone();
     let m_gamma = mk_monad_app(m, rt)?;
     let dec = do_elem_cont_ensure_unit_at(m, dec, &tk)?;
-    let dec2 = dec.clone();
-    let r = crate::elab_decl::do_::basic::do_elab_to_syntax_r(
+    crate::elab_decl::do_::basic::do_elab_to_syntax_r(
         m,
         dm::text(hint),
-        move |m| do_elem_cont_continue_with_unit(m, dec2.clone()),
-        move |m, body| {
+        dec,
+        do_elem_cont_continue_with_unit,
+        |m, body| {
             // `(kw $a; $body)`
             let q = Q::of_core(dm::core_ctx(m));
             let body = Syntax::from_obj(body.into_obj());
-            let t = q.node(
-                term_kind.get(),
-                vec![q.atom(kw), a.clone(), q.atom(";"), body],
-            );
-            Ok(crate::elab::term::term_elab_m::elab_term(
+            let t = q.node(term_kind.get(), vec![q.atom(kw), a, q.atom(";"), body]);
+            crate::elab::term::term_elab_m::elab_term(
                 dm::term(m),
                 t,
-                LOption::some(m_gamma.clone()),
+                LOption::some(m_gamma),
                 true,
                 true,
-            )?
-            .into_obj())
+            )
         },
         &Syntax::missing(),
-    )?;
-    Ok(Expr::from_obj(r))
+    )
 }
 
 /// `elabDoDbgTrace`: `dbg_trace msg` before the rest of the block.

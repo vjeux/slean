@@ -93,48 +93,54 @@ pub fn elab_do_catch(
     let binder = crate::elab::term::term_elab_m::mk_explicit_binder(t(x), ty);
     let has_type = e_type_q.is_some();
     let ctx = dm::ctx(m).clone();
-    let k = dm::term_fn(ctx, 1, move |m, args| {
-        let x = Expr::from_obj(args[0].clone());
-        let eps = infer_type(m, x.clone())?;
-        let u_eps = crate::meta::dec_level::exports::get_dec_level(dm::meta(m), eps.clone())?;
-        let us = vec![u_eps, mi.u().clone(), mi.v().clone()];
-        // First thing we do is try and resolve the instance. This might instantiate `ε` and
-        // enables use of dot notation in `catch | .error .. => ..`.
-        // `catcher` is `mkApp6 tryCatch… ε m inst β body`, still to be applied to the handler.
-        let (head, inst) = if has_type {
-            let ty = crate::data::vocab::expr::mk_app2(
-                c(&["MonadExceptOf"], us.clone()),
-                eps.clone(),
+    let held = (mi, catch_seq, lifter, body);
+    let k = dm::term_fn(
+        ctx,
+        held,
+        1,
+        move |m, (mi, catch_seq, lifter, body), args| {
+            let x = Expr::from_obj(args[0].clone());
+            let eps = infer_type(m, x.clone())?;
+            let u_eps = crate::meta::dec_level::exports::get_dec_level(dm::meta(m), eps.clone())?;
+            let us = vec![u_eps, mi.u().clone(), mi.v().clone()];
+            // First thing we do is try and resolve the instance. This might instantiate `ε` and
+            // enables use of dot notation in `catch | .error .. => ..`.
+            // `catcher` is `mkApp6 tryCatch… ε m inst β body`, still to be applied to the handler.
+            let (head, inst) = if has_type {
+                let ty = crate::data::vocab::expr::mk_app2(
+                    c(&["MonadExceptOf"], us.clone()),
+                    eps.clone(),
+                    mi.m().clone(),
+                );
+                let inst =
+                    crate::elab::term::term_elab_m::mk_inst_mvar(dm::term(m), ty, LOption::none())?;
+                (c(&["tryCatchThe"], us), inst)
+            } else {
+                let ty = crate::data::vocab::expr::mk_app2(
+                    c(&["MonadExcept"], us.clone()),
+                    eps.clone(),
+                    mi.m().clone(),
+                );
+                let inst =
+                    crate::elab::term::term_elab_m::mk_inst_mvar(dm::term(m), ty, LOption::none())?;
+                (c(&["MonadExcept", "tryCatch"], us), inst)
+            };
+            let catch_ = effect_forwarder_lift_r(m, lifter.clone(), |m, dec| {
+                elab_do_seq(m, catch_seq, dec, true)
+            })?;
+            let catch_ = mk_lambda_fvars(m, &LArray::new().push(x), catch_)?;
+            Ok(crate::data::vocab::expr::mk_app6(
+                head,
+                eps,
                 mi.m().clone(),
-            );
-            let inst =
-                crate::elab::term::term_elab_m::mk_inst_mvar(dm::term(m), ty, LOption::none())?;
-            (c(&["tryCatchThe"], us), inst)
-        } else {
-            let ty = crate::data::vocab::expr::mk_app2(
-                c(&["MonadExcept"], us.clone()),
-                eps.clone(),
-                mi.m().clone(),
-            );
-            let inst =
-                crate::elab::term::term_elab_m::mk_inst_mvar(dm::term(m), ty, LOption::none())?;
-            (c(&["MonadExcept", "tryCatch"], us), inst)
-        };
-        let cs = catch_seq.clone();
-        let catch_ =
-            effect_forwarder_lift_r(m, lifter.clone(), |m, dec| elab_do_seq(m, cs, dec, true))?;
-        let catch_ = mk_lambda_fvars(m, &LArray::new().push(x), catch_)?;
-        Ok(crate::data::vocab::expr::mk_app6(
-            head,
-            eps,
-            mi.m().clone(),
-            inst,
-            lifter.lifted_do_block_result_type().clone(),
-            body.clone(),
-            catch_,
-        )
-        .into_obj())
-    });
+                inst,
+                lifter.lifted_do_block_result_type().clone(),
+                body,
+                catch_,
+            )
+            .into_obj())
+        },
+    );
     ::lean_obj::retype_result(crate::elab::binders::elab_binder(
         dm::term(m),
         binder,

@@ -5,8 +5,8 @@
 use crate::elab_decl::builtin_do::basic::elab_do_id_decl;
 use crate::elab_decl::dm::{self, DoElabM, R, name_of, text};
 use crate::elab_decl::do_::basic::{
-    abstract_m, add_local_var_info, arg, check_mut_vars_for_shadowing, declare_mut_var_q,
-    declare_mut_vars_q, do_elem_cont_continue_with_unit, do_elem_cont_ensure_unit_at,
+    ExprK, abstract_m, add_local_var_info, arg, check_mut_vars_for_shadowing, declare_mut_var_q_r,
+    declare_mut_vars_q_r, do_elem_cont_continue_with_unit, do_elem_cont_ensure_unit_at,
     find_mut_var_q, get_id, mk_fresh_user_name, mk_lambda_fvars, mk_let_fvars, mk_monad_app,
     register_mut_var_alias, throw_error, throw_error_at, throw_unless_mut_vars_declared,
     throw_unsupported_syntax, with_erased_proj_r,
@@ -171,49 +171,33 @@ pub fn elab_with_reassignments(
 ) -> R<Expr> {
     // version-diff 4.34..4.35 (V4_35): v4.35 adds the experimental `erased` mutable variables; other
     // mutable variables elaborate the same (DIFFERENCES.md).
-    elab_with_reassignments_r(
-        m,
-        let_or_reassign,
-        vars,
-        std::rc::Rc::new(move |m: &mut DoElabM<'_>| {
-            Ok(Expr::from_obj(dm::run(m, k.clone(), vec![])?))
-        }),
-    )
+    elab_with_reassignments_r(m, let_or_reassign, vars, |m| {
+        Ok(Expr::from_obj(dm::run(m, k, vec![])?))
+    })
 }
 
 pub(crate) fn elab_with_reassignments_r(
     m: &mut DoElabM<'_>,
     let_or_reassign: LetOrReassign,
     vars: LArray<TSyntax>,
-    k: crate::elab_decl::do_::basic::ExprK,
+    k: impl FnOnce(&mut DoElabM<'_>) -> R<Expr>,
 ) -> R<Expr> {
     let mut_tk_q = let_or_reassign_get_let_mut_tk_q(&let_or_reassign);
     let erased_decl = let_or_reassign_is_erased_decl(&let_or_reassign);
-    let (l2, v2) = (let_or_reassign.clone(), vars.clone());
-    let body = dm::do_fn(0, move |m, _| {
-        let_or_reassign_register_reassign_alias_info(m, &l2, &v2)?;
-        if is_erased(m, &l2, &v2)? {
+    let v2 = vars.clone();
+    declare_mut_vars_q_r(m, &mut_tk_q, vars, erased_decl, |m| {
+        let_or_reassign_register_reassign_alias_info(m, &let_or_reassign, &v2)?;
+        if is_erased(m, &let_or_reassign, &v2)? {
             // `vars.foldr (init := k) withErasedProj`
             let vs: Vec<TSyntax> = v2.iter().cloned().collect();
-            Ok(erased_projs(m, &vs, &k)?.into_obj())
+            erased_projs(m, &vs, Box::new(k))
         } else {
-            Ok(k(m)?.into_obj())
+            k(m)
         }
-    });
-    Ok(Expr::from_obj(declare_mut_vars_q(
-        m,
-        &mut_tk_q,
-        vars,
-        erased_decl,
-        body.into_obj(),
-    )?))
+    })
 }
 
-fn erased_projs(
-    m: &mut DoElabM<'_>,
-    vs: &[TSyntax],
-    k: &crate::elab_decl::do_::basic::ExprK,
-) -> R<Expr> {
+fn erased_projs(m: &mut DoElabM<'_>, vs: &[TSyntax], k: ExprK<'_>) -> R<Expr> {
     match vs.split_first() {
         None => k(m),
         Some((v, rest)) => with_erased_proj_r(m, v.clone(), true, |m| erased_projs(m, rest, k)),
@@ -263,37 +247,19 @@ pub fn elab_do_let_or_reassign(
     // `(letDecl| $decl:letEqnsDecl)`
     if is_kind(&d, &K_LET_DECL) && is_kind(&arg(&d, 0), &K_LET_EQNS_DECL) {
         let inner = arg(&d, 0);
-        let i2 = inner.clone();
-        let x = lean_obj::closure::Closure::from_fn_local(2, move |args| {
-            crate::elab::binders::expand_let_eqns_decl(
-                &i2,
-                true,
-                lean_types::init::prelude::Context::cast_ref(&args[0]),
-                lean_types::init::prelude::State::from_obj(args[1].clone()),
-            )
-            .into_obj()
-        });
-        let expanded = Syntax::from_obj(crate::elab::util::lift_macro_m(m, &x.into_obj())?);
+        let expanded: Syntax = crate::elab::util::lift_macro_m_r(m, |ctx, st| {
+            crate::elab::binders::expand_let_eqns_decl(&inner, true, ctx, st)
+        })?;
         // `(letDecl| $(⟨…⟩):letIdDecl)`
         let q = Q::of_core(dm::core_ctx(m));
         let decl_new = q.node(K_LET_DECL.get(), vec![expanded]);
-        let dn = decl_new.clone();
-        let k = dm::do_fn(0, move |m, _| {
-            Ok(elab_do_let_or_reassign(
-                m,
-                config.clone(),
-                let_or_reassign.clone(),
-                t(dn.clone()),
-                tk.clone(),
-                dec.clone(),
-            )?
-            .into_obj())
-        });
-        return Ok(Expr::from_obj(
-            crate::elab::term::term_elab_m::with_macro_expansion_in_do(m, inner, decl_new, |m| {
-                crate::elab_decl::dm::run(m, k.as_obj().clone(), vec![])
-            })?,
-        ));
+        let decl = t(decl_new.clone());
+        return crate::elab::term::term_elab_m::with_macro_expansion_in_do(
+            m,
+            inner,
+            decl_new,
+            |m| elab_do_let_or_reassign(m, config, let_or_reassign, decl, tk, dec),
+        );
     }
     // `(letDecl| $pattern:term $[: $xType?]? := $rhs)`
     if let Some((pattern, x_type_q, rhs)) = match_let_pat_decl(&d) {
@@ -302,24 +268,16 @@ pub fn elab_do_let_or_reassign(
             None => rhs,
         };
         let (lr, vs, dec2) = (let_or_reassign.clone(), vars.clone(), dec.clone());
-        let cont_elab = move |m: &mut DoElabM<'_>| {
-            let dec3 = dec2.clone();
-            elab_with_reassignments_r(
-                m,
-                lr.clone(),
-                vs.clone(),
-                std::rc::Rc::new(move |m: &mut DoElabM<'_>| {
-                    do_elem_cont_continue_with_unit(m, dec3.clone())
-                }),
-            )
-        };
         let eq_q = config.eq_q().get().cloned();
         let p2 = pattern.clone();
-        let r = crate::elab_decl::do_::basic::do_elab_to_syntax_r(
+        return crate::elab_decl::do_::basic::do_elab_to_syntax_r(
             m,
             dm::msg(vec![text("let body of "), dm::of_syntax(&pattern)]),
-            cont_elab,
-            move |m, body| {
+            (lr, vs, dec2),
+            |m, (lr, vs, dec)| {
+                elab_with_reassignments_r(m, lr, vs, |m| do_elem_cont_continue_with_unit(m, dec))
+            },
+            |m, body| {
                 let body = Syntax::from_obj(body.into_obj());
                 // The infamous MVar postponement trick below popularized by `if` is necessary in
                 // Lake.CLI.Main.
@@ -426,25 +384,20 @@ pub fn elab_do_let_or_reassign(
                     ],
                 );
                 let r = dm::get_ref(m);
-                let (t2, mg) = (term.clone(), m_gamma.clone());
-                let k = dm::do_fn(0, move |m, _| {
-                    Ok(crate::elab::term::term_elab_m::elab_term_ensuring_type(
+                let after = term.clone();
+                crate::elab::term::term_elab_m::with_macro_expansion_in_do(m, r, after, |m| {
+                    crate::elab::term::term_elab_m::elab_term_ensuring_type(
                         dm::term(m),
-                        t2.clone(),
-                        LOption::some(mg.clone()),
+                        term,
+                        LOption::some(m_gamma),
                         true,
                         true,
                         LOption::none(),
-                    )?
-                    .into_obj())
-                });
-                crate::elab::term::term_elab_m::with_macro_expansion_in_do(m, r, term, |m| {
-                    crate::elab_decl::dm::run(m, k.as_obj().clone(), vec![])
+                    )
                 })
             },
             &Syntax::missing(),
-        )?;
-        return Ok(Expr::from_obj(r));
+        );
     }
     // `(letDecl| $decl:letIdDecl)`
     if !(is_kind(&d, &K_LET_DECL) && is_kind(&arg(&d, 0), &K_LET_ID_DECL)) {
@@ -462,22 +415,18 @@ pub fn elab_do_let_or_reassign(
     };
     let nondep = config.nondep() || matches!(let_or_reassign.view(), LetOrReassignView::Have);
     // Only non-`mut` lets will be elaborated as `let`s; `let mut` and reassigns behave as `have`s.
-    let (type_stx, value_stx) = (view.r#type().clone(), view.value().clone());
-    let k = dm::term_closure(1, move |m, args| {
+    let held = (view.r#type().clone(), view.value().clone());
+    let k = dm::term_closure(held, 1, move |m, (type_stx, value_stx), args| {
         let xs = LArray::<Prod<Syntax, Expr>>::from_obj(args[0].clone());
         // discard binders
         let fvars: LArray<Expr> = xs
             .iter()
             .fold(LArray::new(), |a, p| a.push(p.view().1.clone()));
-        let ts = type_stx.clone();
-        let ty = Expr::from_obj(crate::elab::synthetic_m_vars::with_synthesize_imp(
+        let ty = crate::elab::synthetic_m_vars::with_synthesize(
             m,
-            dm::term_closure(0, move |m, _| {
-                Ok(crate::elab::term::term_elab_m::elab_type(m, ts.clone())?.into_obj())
-            })
-            .into_obj(),
-            lean_types::lean::elab::synthetic_m_vars::PostponeBehavior::from_repr(2),
-        )?);
+            |m| crate::elab::term::term_elab_m::elab_type(m, type_stx.clone()),
+            2,
+        )?;
         let let_msg = if nondep { "have" } else { "let" };
         crate::elab::term::term_elab_m::register_custom_error_if_mvar(
             m,
@@ -565,11 +514,7 @@ pub fn elab_do_let_or_reassign(
             ])
         })?;
     }
-    let cont_k = {
-        let dec = dec.clone();
-        std::rc::Rc::new(move |m: &mut DoElabM<'_>| do_elem_cont_continue_with_unit(m, dec.clone()))
-            as crate::elab_decl::do_::basic::ExprK
-    };
+    let cont_k = |m: &mut DoElabM<'_>| do_elem_cont_continue_with_unit(m, dec.clone());
     dm::with_let_decl(m, id_name, ty, val.clone(), nondep, kind, |m, x| {
         add_local_var_info(m, id.clone(), x.clone())?;
         match config.eq_q().get() {
@@ -753,13 +698,10 @@ pub fn elab_do_let_arrow(m: &mut DoElabM<'_>, stx: TSyntax, dec: DoElemCont) -> 
         check_mut_vars_for_shadowing(m, &LArray::new().push(x.clone()))?;
         let dec = do_elem_cont_ensure_unit_at(m, dec, &tk)?;
         let kind = dec.kind();
-        let (x2, d2) = (x.clone(), dec.clone());
-        let k = dm::do_fn(0, move |m, _| {
-            let d3 = d2.clone();
-            let inner = dm::do_fn(0, move |m, _| {
-                Ok(do_elem_cont_continue_with_unit(m, d3.clone())?.into_obj())
-            });
-            declare_mut_var_q(m, &mut_tk_q, x2.clone(), false, inner.into_obj())
+        let held = (dec, mut_tk_q, x.clone());
+        let k = dm::do_fn(held, 0, |m, (dec, mut_tk_q, x), _| {
+            let k = |m: &mut DoElabM<'_>| do_elem_cont_continue_with_unit(m, dec);
+            Ok(declare_mut_var_q_r(m, &mut_tk_q, x, false, k)?.into_obj())
         });
         return elab_do_id_decl(
             m,
@@ -785,9 +727,8 @@ pub fn elab_do_let_arrow(m: &mut DoElabM<'_>, stx: TSyntax, dec: DoElemCont) -> 
         let x = slean_init::core_data::init::meta::defs::mk_ident_from(&pattern, n, false);
         let dec = do_elem_cont_ensure_unit_at(m, dec, &tk)?;
         let kind = dec.kind();
-        let d2 = dec.clone();
-        let k = dm::do_fn(0, move |m, _| {
-            Ok(do_elem_cont_continue_with_unit(m, d2.clone())?.into_obj())
+        let k = dm::do_fn(dec, 0, |m, dec, _| {
+            Ok(do_elem_cont_continue_with_unit(m, dec)?.into_obj())
         });
         return elab_do_id_decl(m, x, pat_type_q, rhs, k.into_obj(), kind);
     }
@@ -807,56 +748,68 @@ pub fn elab_do_let_arrow(m: &mut DoElabM<'_>, stx: TSyntax, dec: DoElemCont) -> 
     let n = mk_fresh_user_name(m, name_of(&["__x"]))?;
     let x = slean_init::core_data::init::meta::defs::mk_ident_from(&pattern, n, false);
     let x2 = raw(&x);
-    let k = dm::do_fn(0, move |m, _| {
-        let q = Q::of_core(dm::core_ctx(m));
-        let mut_node = q.null(
-            mut_tk_q
-                .get()
-                .map(|tk| vec![tk_atom(tk, "mut")])
-                .unwrap_or_default(),
-        );
-        let config = q.node(K_LET_CONFIG.get(), vec![q.null(vec![])]);
-        let elem = match &otherwise_q {
-            // `(doElem| let $[mut%$mutTk?]? $pattern:term := $x | $otherwise $(rest?)?)`
-            Some(otherwise) => q.node(
-                K_DO_LET_ELSE.get(),
-                vec![
-                    q.atom("let"),
-                    mut_node,
-                    config,
-                    pattern.clone(),
-                    q.atom(":="),
-                    x2.clone(),
-                    q.atom("|"),
-                    otherwise.clone(),
-                    q.null(rest_q.iter().cloned().collect()),
-                ],
-            ),
-            // `(doElem| let $[mut%$mutTk?]? $pattern:term := $x)`
-            None => q.node(
-                K_DO_LET.get(),
-                vec![
-                    q.atom("let"),
-                    mut_node,
-                    config,
-                    q.node(
-                        K_LET_DECL.get(),
-                        vec![q.node(
-                            K_LET_PAT_DECL.get(),
-                            vec![
-                                pattern.clone(),
-                                q.null(vec![]),
-                                q.null(vec![]),
-                                q.atom(":="),
-                                x2.clone(),
-                            ],
-                        )],
-                    ),
-                ],
-            ),
-        };
-        Ok(crate::elab_decl::do_::basic::elab_do_elem(m, t(elem), dec.clone(), true)?.into_obj())
-    });
+    let (otherwise_q, rest_q) = (
+        LOption::from_option(otherwise_q),
+        LOption::from_option(rest_q),
+    );
+    let held = (mut_tk_q, otherwise_q, pattern, x2, rest_q, dec);
+    let k = dm::do_fn(
+        held,
+        0,
+        |m, (mut_tk_q, otherwise_q, pattern, x2, rest_q, dec), _| {
+            let q = Q::of_core(dm::core_ctx(m));
+            let mut_node = q.null(
+                mut_tk_q
+                    .get()
+                    .map(|tk| vec![tk_atom(tk, "mut")])
+                    .unwrap_or_default(),
+            );
+            let config = q.node(K_LET_CONFIG.get(), vec![q.null(vec![])]);
+            let elem = match otherwise_q.get() {
+                // `(doElem| let $[mut%$mutTk?]? $pattern:term := $x | $otherwise $(rest?)?)`
+                Some(otherwise) => q.node(
+                    K_DO_LET_ELSE.get(),
+                    vec![
+                        q.atom("let"),
+                        mut_node,
+                        config,
+                        pattern.clone(),
+                        q.atom(":="),
+                        x2.clone(),
+                        q.atom("|"),
+                        otherwise.clone(),
+                        q.null(rest_q.get().into_iter().cloned().collect()),
+                    ],
+                ),
+                // `(doElem| let $[mut%$mutTk?]? $pattern:term := $x)`
+                None => q.node(
+                    K_DO_LET.get(),
+                    vec![
+                        q.atom("let"),
+                        mut_node,
+                        config,
+                        q.node(
+                            K_LET_DECL.get(),
+                            vec![q.node(
+                                K_LET_PAT_DECL.get(),
+                                vec![
+                                    pattern.clone(),
+                                    q.null(vec![]),
+                                    q.null(vec![]),
+                                    q.atom(":="),
+                                    x2.clone(),
+                                ],
+                            )],
+                        ),
+                    ],
+                ),
+            };
+            Ok(
+                crate::elab_decl::do_::basic::elab_do_elem(m, t(elem), dec.clone(), true)?
+                    .into_obj(),
+            )
+        },
+    );
     // Unlike the two forms above, this `elabDoIdDecl` call passes no `kind` (Let.lean:278), so
     // its continuation is `elabDoIdDecl`'s default `.nonDuplicable`: an `if` or `match` on the
     // right-hand side shares it through a `__do_jp` join point instead of copying it into each
@@ -1042,20 +995,10 @@ pub fn push_type_into_reassignment(
         // `Term.withoutErrToSorry` prevents a confusing secondary error message when elaborating
         // the `match` pattern, where the mut vars potentially get a different type.
         let p2 = pattern.clone();
-        let elab = dm::term_closure(0, move |m, _| {
-            Ok(crate::elab::term::term_elab_m::elab_term(
-                m,
-                p2.clone(),
-                LOption::none(),
-                true,
-                true,
-            )?
-            .into_obj())
-        });
-        let e: Expr = ::lean_obj::retype(crate::elab::term::term_elab_m::without_err_to_sorry_imp(
-            m,
-            elab.into_obj(),
-        )?);
+        let ctx = m.ctx().clone().with_err_to_sorry(false);
+        let e = m.with_ctx(&ctx, |m| {
+            crate::elab::term::term_elab_m::elab_term(m, p2, LOption::none(), true, true)
+        })?;
         let ty = crate::meta::infer_type::exports::infer_type_imp(m.inner_mut(), e)?;
         let pat_type =
             Syntax::from_obj(crate::elab::term::term_elab_m::expr_to_syntax(m, ty)?.into_obj());
@@ -1226,12 +1169,12 @@ pub fn elab_do_let_rec(m: &mut DoElabM<'_>, stx: TSyntax, dec: DoElemCont) -> R<
         crate::elab_decl::do_::pattern_var::get_let_rec_decls_vars(dm::term(m), t(decls.clone()))?;
     let rt = dm::ctx(m).do_block_result_type().clone();
     let m_gamma = mk_monad_app(m, rt)?;
-    let d2 = dec.clone();
-    let r = crate::elab_decl::do_::basic::do_elab_to_syntax_r(
+    crate::elab_decl::do_::basic::do_elab_to_syntax_r(
         m,
         dm::msg(vec![text("let rec body of group "), of_syntax_array(&vars)]),
-        move |m| do_elem_cont_continue_with_unit(m, d2.clone()),
-        move |m, body| {
+        dec,
+        do_elem_cont_continue_with_unit,
+        |m, body| {
             // Let recs may never have nested actions. We expand just for the sake of error messages.
             // `(let rec $decls:letRecDecls; $body)`
             let q = Q::of_core(dm::core_ctx(m));
@@ -1244,18 +1187,16 @@ pub fn elab_do_let_rec(m: &mut DoElabM<'_>, stx: TSyntax, dec: DoElemCont) -> R<
                     raw(&body),
                 ],
             );
-            Ok(crate::elab::term::term_elab_m::elab_term(
+            crate::elab::term::term_elab_m::elab_term(
                 dm::term(m),
                 term,
-                LOption::some(m_gamma.clone()),
+                LOption::some(m_gamma),
                 true,
                 true,
-            )?
-            .into_obj())
+            )
         },
         &Syntax::missing(),
-    )?;
-    Ok(Expr::from_obj(r))
+    )
 }
 
 /// `(doSeqIndent|pure PUnit.unit)`.
@@ -1429,11 +1370,8 @@ pub fn elab_do_reassign_arrow(m: &mut DoElabM<'_>, stx: TSyntax, dec: DoElemCont
             )],
         );
         let kind = dec.kind();
-        let k = dm::do_fn(0, move |m, _| {
-            Ok(
-                crate::elab_decl::do_::basic::elab_do_elem(m, t(elem.clone()), dec.clone(), true)?
-                    .into_obj(),
-            )
+        let k = dm::do_fn((elem, dec), 0, |m, (elem, dec), _| {
+            Ok(crate::elab_decl::do_::basic::elab_do_elem(m, t(elem), dec, true)?.into_obj())
         });
         return elab_do_id_decl(m, y, LOption::some(t(ty)), t(rhs), k.into_obj(), kind);
     }
@@ -1476,11 +1414,8 @@ pub fn elab_do_reassign_arrow(m: &mut DoElabM<'_>, stx: TSyntax, dec: DoElemCont
         )],
     );
     let kind = dec.kind();
-    let k = dm::do_fn(0, move |m, _| {
-        Ok(
-            crate::elab_decl::do_::basic::elab_do_elem(m, t(elem.clone()), dec.clone(), true)?
-                .into_obj(),
-        )
+    let k = dm::do_fn((elem, dec), 0, |m, (elem, dec), _| {
+        Ok(crate::elab_decl::do_::basic::elab_do_elem(m, t(elem), dec, true)?.into_obj())
     });
     elab_do_id_decl(
         m,

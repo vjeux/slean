@@ -7,6 +7,9 @@ use std::ffi::OsString;
 use std::io::{Read as _, Seek as _, Write as _};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
+use std::time::Duration;
+
+use slean_oracle::process::{Exit, Outcome, Spec};
 
 /// How many programs this machine runs at once.
 pub(crate) fn every_core() -> usize {
@@ -60,8 +63,41 @@ pub(crate) fn files(tests: &Path) -> Result<Vec<String>, String> {
     Ok(names.into_iter().step_by(8).collect())
 }
 
+/// How long a run of the training may take: one that hangs ends there. The slowest takes some seconds, and in an emulator, beside the
+/// builds of the other platforms, five minutes and more.
+fn longest(in_an_emulator: bool) -> Duration {
+    Duration::from_secs(if in_an_emulator { 3600 } else { 300 })
+}
+
+/// Refuses a training in which a run was killed, or didn't start: its counts are missing then, and if it was killed while it wrote
+/// them, the file that it shares with others can't be read.
+fn all_ended(runs: &[(&str, Result<Exit, String>)]) -> Result<(), String> {
+    let why = |run: &Result<Exit, String>| match run {
+        Err(e) => Some(e.clone()),
+        Ok(Exit::Timeout) => Some("too slow".to_string()),
+        Ok(Exit::Memory) => Some("too much memory".to_string()),
+        Ok(Exit::Deadlock) => Some("it stood still".to_string()),
+        // (the system's own kill, where memory runs out or the machine goes; a panic's end writes no counts and breaks none)
+        Ok(Exit::Signal(9)) => Some("killed".to_string()),
+        Ok(Exit::Code(_) | Exit::Signal(_)) => None,
+    };
+    let without: Vec<String> = runs
+        .iter()
+        .filter_map(|(file, run)| Some(format!("{file} ({})", why(run)?)))
+        .collect();
+    if without.is_empty() {
+        return Ok(());
+    }
+    Err(format!(
+        "pgo: no counts of {} of {} runs: {} (spec 004 FR21)",
+        without.len(),
+        runs.len(),
+        without.join(", ")
+    ))
+}
+
 /// Runs the instrumented `lean` (its path, the last of `lean`, with what runs it before) over the training files of `tests`, `jobs`
-/// at once: their counts are in `raw`.
+/// at once: their counts are in `raw`, those of every one ([`all_ended`]).
 pub(crate) fn train(
     lean: &[OsString],
     tests: &Path,
@@ -99,21 +135,23 @@ pub(crate) fn train(
             .file_name()
             .map(|f| f.to_string_lossy().into_owned())
             .unwrap_or_else(|| name.clone());
-        let mut spec = slean_oracle::process::Spec::new(Path::new(program), tests);
+        let mut spec = Spec::new(Path::new(program), tests);
         for arg in before {
             spec = spec.arg(arg);
         }
-        let spec = spec
+        let longest = longest(!before.is_empty());
+        let mut spec = spec
             .arg(name)
             .env("LLVM_PROFILE_FILE", &pattern)
-            .timeout(std::time::Duration::from_secs(300));
-        slean_oracle::process::run(&spec, &logs.join(format!("{log_name}.log")))
+            .timeout(longest);
+        // (a run stands still while others write their counts into the file that it waits for)
+        spec.stall_after = longest;
+        let run = slean_oracle::process::run(&spec, &logs.join(format!("{log_name}.log")));
+        run.map(|Outcome { exit, .. }| exit)
     });
-    let errors = outcomes.iter().filter(|o| o.is_err()).count();
-    eprintln!(
-        "pgo: trained in {:.0}s ({errors} runs could not start)",
-        started.elapsed().as_secs_f64()
-    );
+    let runs: Vec<_> = files.iter().map(String::as_str).zip(outcomes).collect();
+    all_ended(&runs)?;
+    eprintln!("pgo: trained in {:.0}s", started.elapsed().as_secs_f64());
     Ok(())
 }
 
@@ -361,6 +399,28 @@ mod tests {
             assert!(super::trained_counts(&shown(n), 425).is_err());
         }
         assert!(super::trained_counts("Total functions: 3\n", 1).is_err());
+    }
+
+    /// spec 004 FR21: a training is refused when a run of it was ended by a limit or didn't start, and says which; a run that ended by
+    /// itself counts, whatever Lean's test makes of it.
+    #[test]
+    fn a_training_without_the_counts_of_a_run_is_refused() {
+        use slean_oracle::process::Exit;
+        let ended = [("a.lean", Ok(Exit::Code(0))), ("b.lean", Ok(Exit::Code(1)))];
+        assert_eq!(super::all_ended(&ended), Ok(()));
+        assert_eq!(super::all_ended(&[("a.lean", Ok(Exit::Signal(6)))]), Ok(()));
+        for (run, why) in [
+            (Ok(Exit::Timeout), "too slow"),
+            (Ok(Exit::Memory), "too much memory"),
+            (Ok(Exit::Deadlock), "it stood still"),
+            (Ok(Exit::Signal(9)), "killed"),
+            (Err("sh: not found".to_string()), "sh: not found"),
+        ] {
+            let said = super::all_ended(&[ended[0].clone(), ("c.lean", run)]).unwrap_err();
+            let expected = format!("pgo: no counts of 1 of 2 runs: c.lean ({why}) (spec 004 FR21)");
+            assert_eq!(said, expected);
+        }
+        assert!(super::longest(true) > super::longest(false));
     }
 
     /// spec 035 FR42: what is packed for another machine is trained there: a toolchain whose `lean` counts nothing here, with links

@@ -110,16 +110,23 @@ pub fn elab_inaccessible(
 /// `withPatternElabConfig x`: `x` in pattern mode without error-to-`sorry`.
 #[lean_obj::lean_export("Lean.Elab.Term.withPatternElabConfig", erased = [0], boxed, red_arg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
 pub fn with_pattern_elab_config(m: &mut TermM<'_>, x: Obj) -> Result<Obj> {
+    with_pattern_elab_config_r(m, |m| {
+        Closure::from_obj(x)
+            .into_call(m, Vec::new())
+            .map_err(Exception::from_obj)
+    })
+}
+
+pub(crate) fn with_pattern_elab_config_r<T>(
+    m: &mut TermM<'_>,
+    x: impl FnOnce(&mut TermM<'_>) -> Result<T>,
+) -> Result<T> {
     let ctx = m
         .ctx()
         .clone()
         .with_err_to_sorry(false)
         .with_in_pattern(true);
-    m.with_ctx(&ctx, |m| {
-        Closure::from_obj(x)
-            .into_call(m, Vec::new())
-            .map_err(Exception::from_obj)
-    })
+    m.with_ctx(&ctx, x)
 }
 
 // ---------------------------------------------------------------------------------------------
