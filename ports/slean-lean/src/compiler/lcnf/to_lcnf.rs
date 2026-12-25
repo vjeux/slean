@@ -1006,6 +1006,42 @@ fn visit_app_args(m: &mut ToLcnfM<'_>, args: LArray<Expr>) -> Res<LArray<Arg>> {
     Ok(LArray::from_vec(v))
 }
 
+/// spec 023 FR120: how many arguments `withPtrEq a b k h` or `withPtrEqDecEq a b k` has, if `n` is one of the two. (In `Init.Util`
+/// itself, where neither is imported, the code is Lean's: every call of it comes by here.)
+fn compares_objects(
+    env: &lean_types::lean::environment::LeanEnvironment,
+    n: &Name,
+) -> Option<usize> {
+    let arity = [("withPtrEq", 5), ("withPtrEqDecEq", 4)]
+        .into_iter()
+        .find(|(name, _)| *n == Name::str(Name::anonymous(), LString::new(name)))?
+        .1;
+    let of = crate::env::environment::get_module_idx_for_q(env, n);
+    let of = of.get()?.to_small()?;
+    let names = crate::env::environment::all_imported_module_names(env);
+    (*names.get(of)? == n2("Init", "Util")).then_some(arity)
+}
+
+/// spec 023 FR120: the call `e` of `withPtrEq` or `withPtrEqDecEq`, with `arity` arguments, for a type with two values that can be one
+/// object and not equal: `k ()`, as both are defined. For any other type `None`, and the call stays Lean's. (Lean 4.36 checks the type,
+/// 4.33 to 4.35 don't: lean4#15252, lean4#16939.)
+fn without_comparing_objects(m: &mut ToLcnfM<'_>, e: &Expr, arity: usize) -> Res<Option<Arg>> {
+    let args = LArray::from_vec(e.get_app_args());
+    if let Some(ty) = args.get(0).cloned() {
+        let equal = lift_meta(m, move |meta| {
+            crate::compiler::lcnf::one_object::is_one_value(meta, &ty).map(lean_types::Boxed::new)
+        })?;
+        if equal.get() {
+            return Ok(None);
+        }
+    }
+    let r = eta_or(m, e, arity, |m| {
+        let unit = Expr::r#const(n2("Unit", "unit"), lean_types::List::nil());
+        crate::compiler::lcnf::to_lcnf::visit_core(m, Expr::app(at(&args, 3), unit))
+    });
+    r.map(Some)
+}
+
 /// `toLCNF.visitAppCore`: an application by its head: the recursors and constructs with their
 /// own translation (Lean's visitors), cases, constructors, `noConfusion`, projection functions,
 /// else a constant's application, or an application of a visited head.
@@ -1051,6 +1087,11 @@ pub fn visit_app_core(m: &mut ToLcnfM<'_>, e: Expr) -> Res<Arg> {
             Name::str(Name::anonymous(), LString::new("lcUnreachable"))
         )) {
             return crate::compiler::lcnf::to_lcnf::visit_lc_unreachable(m, e);
+        }
+        if let Some(arity) = compares_objects(&m.inner_mut().inner_mut().env(), &decl_name)
+            && let Some(arg) = without_comparing_objects(m, &e, arity)?
+        {
+            return Ok(arg);
         }
         let ci = crate::meta::cases_info::exports::get_cases_info_q(
             m.inner_mut().inner_mut(),
@@ -3039,18 +3080,15 @@ fn normalize_alt(
                 })?;
                 return lambda_fvars(m, xs[..num_params].to_vec(), body);
             }
-            let ty = crate::meta::imports::infer_type(m, e0.clone())?;
-            m.forall_telescope_reducing_aux(
-                ty,
-                Some(num_params - xs.len()),
-                false,
-                false,
-                |m, ys, _| {
-                    let all: Vec<Expr> = xs.iter().chain(ys.iter()).cloned().collect();
-                    let applied = mk_app_n(e0.clone(), &LArray::from_vec(ys.to_vec()));
-                    lambda_fvars(m, all, applied)
-                },
-            )
+            // spec 023 FR120: the body, under the lambdas that are there. (Lean eta-expands `e`, whose own lambdas take the
+            // new variables then, before 4.38: lean4#17004.)
+            let ty = crate::meta::imports::infer_type(m, body.clone())?;
+            let missing = Some(num_params - xs.len());
+            let body = m.forall_telescope_reducing_aux(ty, missing, false, false, |m, ys, _| {
+                let applied = mk_app_n(body.clone(), &LArray::from_vec(ys.to_vec()));
+                lambda_fvars(m, ys.to_vec(), applied)
+            })?;
+            lambda_fvars(m, xs.to_vec(), body)
         },
     )
 }
