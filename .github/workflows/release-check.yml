@@ -139,6 +139,8 @@ jobs:
           New-LocalUser standard -Password $password | Add-LocalGroupMember -Group Users
           $dir = (New-Item -ItemType Directory C:\standard).FullName
           Copy-Item slean-*, xtask-windows.exe $dir
+          # The user gets this step's environment with its own directory for temporary files, where only this step's user may write.
+          $env:TMP = $env:TEMP = (New-Item -ItemType Directory $dir\temp).FullName
           icacls $dir /grant "standard:(OI)(CI)F" | Out-Null
           $archive = (Get-ChildItem $dir\slean-*-windows.tar.zst | Select-Object -First 1).FullName
           # 1.9.0: the last release whose archives hold links.
