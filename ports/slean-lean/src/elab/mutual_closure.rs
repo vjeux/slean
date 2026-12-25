@@ -496,8 +496,7 @@ pub fn mk_let_rec_closure_for(
         to_lift.local_instances().clone(),
     );
     crate::elab::term::term_elab_m::with_meta_ctx(m, &ctx, move |m| {
-        let lambda_arity =
-            crate::data::vocab::expr2::get_num_head_lambdas(to_lift.val()).saturating_usize();
+        let lambda_arity = crate::data::vocab::expr2::num_head_lambdas(to_lift.val());
         let (tctx, xs, ty) = crate::elab::port_util::forall_bounded_telescope_ctx(
             m.inner_mut(),
             to_lift.r#type().clone(),

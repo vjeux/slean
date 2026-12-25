@@ -21,13 +21,10 @@ pub fn string_to_slice(s: LString) -> Slice {
 pub fn string_pushn_impl(s: LString, c: u32, n: Nat) -> LString {
     let Some(c) = char::from_u32(c) else {
         // (a number that is no character, spec 010 FR84: `push`, as often)
-        let mut n = n.to_small().unwrap_or(usize::MAX);
-        let mut s = s;
-        while n > 0 {
-            s = slean_rt::string::push(s, c);
-            n -= 1;
-        }
-        return s;
+        return n
+            .cut()
+            .times()
+            .fold(s, |s, ()| slean_rt::string::push(s, c));
     };
     let mut t = String::new();
     push_n(&mut t, c, &n);

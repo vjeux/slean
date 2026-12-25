@@ -653,10 +653,9 @@ pub mod exports {
         e: Expr,
     ) -> R<lean_types::Option<SimpResult>> {
         use lean_types::lean::meta::r#match::matcher_info::MatcherInfoApi as _;
-        let small = |n: &lean_obj::Nat| n.to_small().unwrap_or(usize::MAX);
         let op = crate::meta::arena::simp_native::Op::SimpMatchDiscrs {
-            prefix: small(info.num_params()).saturating_add(1),
-            ndiscrs: small(info.num_discrs()),
+            prefix: info.num_params().cut() + 1,
+            ndiscrs: info.num_discrs().cut(),
             arity: crate::meta_match::match_::matcher_info::arity(&info),
         };
         native_step(m, &e, op)

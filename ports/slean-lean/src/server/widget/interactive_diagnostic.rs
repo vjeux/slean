@@ -32,6 +32,7 @@ use lean_types::lean::widget::interactive_diagnostic::{
 use lean_types::lean::widget::tagged_text::{TaggedText, TaggedTextView};
 use lean_types::prelude::*;
 use lean_types::{Boxed, List, Option as LOption, Prod};
+use slean_base::number::Cut;
 use slean_init::core_data::init::data::to_string::name::name_to_string;
 
 type InteractiveMessage = TaggedText<MsgEmbed>;
@@ -314,7 +315,7 @@ fn msg_to_interactive_aux_go_trace(
                 Some(c) => crate::data::data::options::get(c.opts(), def),
                 None => def.def_value().clone(),
             };
-            let block_size = block_size.saturating_usize();
+            let block_size = block_size.cut();
             let chopped = msg_to_interactive_aux_chop_up_children(data.cls(), block_size, &wrapped);
             StrictOrLazy::lazy(LArray::from_vec(chopped))
         } else {
@@ -337,14 +338,15 @@ lean_obj::import! {
 /// the first `blockSize` moved into nested "more" nodes.
 fn msg_to_interactive_aux_chop_up_children(
     cls: &Name,
-    block_size: usize,
+    block_size: Cut,
     children: &[MessageData],
 ) -> Vec<MessageData> {
     // `+ 1` to make it idempotent.
-    if block_size > 0 && children.len() > block_size.saturating_add(1) {
-        let more =
-            msg_to_interactive_aux_chop_up_children(cls, block_size, &children[block_size..]);
-        let mut out: Vec<MessageData> = children[..block_size].to_vec();
+    if block_size > 0 && block_size + 1 < children.len() {
+        let (shown, more) = children.split_at(block_size.min(children.len()));
+        let rest = more.len().to_string();
+        let more = msg_to_interactive_aux_chop_up_children(cls, block_size, more);
+        let mut out: Vec<MessageData> = shown.to_vec();
         let data = TraceData::mk(
             cls.clone(),
             LOption::none(),
@@ -354,8 +356,7 @@ fn msg_to_interactive_aux_chop_up_children(
             LString::new(""),
         );
         // `f!"{children.size - blockSize} more entries..."`, as a message.
-        let n = (children.len() - block_size).to_string();
-        let f = Format::append(Format::text(LString::new(&n)), text(" more entries..."));
+        let f = Format::append(Format::text(LString::new(&rest)), text(" more entries..."));
         out.push(MessageData::trace(
             data,
             crate::data::vocab::message::message_of_format(f),

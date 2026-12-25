@@ -25,6 +25,7 @@ use lean_types::lean::parser::types::{
 };
 use lean_types::prelude::*;
 use slean_base::chars::is_whitespace;
+use slean_base::number::Cut;
 
 // ---------------------------------------------------------------------------------------------
 // Helpers
@@ -274,7 +275,7 @@ pub fn satisfy_fn_prime(
 }
 
 /// `atMostAux n p msg`.
-fn at_most_aux(n: usize, p: &Closure, msg: &str, c: &ParserContext, s: ParserState) -> ParserState {
+fn at_most_aux(n: Cut, p: &Closure, msg: &str, c: &ParserContext, s: ParserState) -> ParserState {
     let mut n = n;
     let mut s = s;
     loop {
@@ -304,20 +305,20 @@ fn at_most_aux(n: usize, p: &Closure, msg: &str, c: &ParserContext, s: ParserSta
         if state_stack_size(&s) > ini_sz + 1 {
             s = mk_node(s, b::null_kind(), ini_sz);
         }
-        n -= 1;
+        n = n - 1;
     }
 }
 
 /// `atMostFn n p msg`.
 pub fn at_most_fn(
-    n: usize,
+    n: impl Into<Cut>,
     p: impl PFn,
     msg: &str,
     c: &ParserContext,
     s: ParserState,
 ) -> ParserState {
     let ini_sz = state_stack_size(&s);
-    let s = at_most_aux(n, &rs(p), msg, c, s);
+    let s = at_most_aux(n.into(), &rs(p), msg, c, s);
     mk_node(s, b::null_kind(), ini_sz)
 }
 
@@ -1363,7 +1364,7 @@ fn emph_opener(e: Emph, ctxt: &InlineCtxt, c: &ParserContext, s: ParserState) ->
         ),
         Some(d) if *d <= Nat::small(1) => mk_error(s, &format!("Can't {} here", e.what())),
         Some(d) => at_most_fn(
-            d.sub(&Nat::small(1)).saturating_usize(),
+            d.sub(&Nat::small(1)).cut(),
             move |c, s| satisfy(|y| y == x as u32, &x.to_string(), c, s),
             &format!("at most {d} {}", e.plural()),
             c,
@@ -1430,7 +1431,8 @@ fn emph_like(e: Emph, ctxt: &InlineCtxt, c: &ParserContext, s: ParserState) -> P
                 recover_skip(
                     move |c, s| {
                         // (delimiters that were read: no more than the text has)
-                        let count = current_column(c, &s).sub(&col).saturating_usize();
+                        let text = input(c).input_string().as_bytes();
+                        let count = current_column(c, &s).sub(&col).cut().min(text.len());
                         let inner = e.set(&ctxt, count);
                         let s = many_fn(move |c, s| inline(&inner, c, s), c, s);
                         let x = e.char();
@@ -1677,7 +1679,8 @@ pub fn code(c: &ParserContext, s: ParserState) -> ParserState {
                 atomic_fn(
                     move |c, s| {
                         // (delimiters that were read: no more than the text has)
-                        let count = current_column(c, &s).sub(&col).saturating_usize();
+                        let text = input(c).input_string().as_bytes();
+                        let count = current_column(c, &s).sub(&col).cut().min(text.len());
                         recover_code(
                             move |c, s| {
                                 let s = node_fn(
@@ -2977,7 +2980,8 @@ pub fn code_block(ctxt: &BlockCtxt, c: &ParserContext, s: ParserState) -> Parser
                     col.clone(),
                     move |c, s| {
                         // (the backticks that were read: no more than the text has)
-                        let width = current_column(c, &s).sub(&col).saturating_usize();
+                        let text = input(c).input_string().as_bytes();
+                        let width = current_column(c, &s).sub(&col).cut().min(text.len());
                         let s = eat_spaces(c, s);
                         let s = ok(s, |s| optional_fn(|c, s| name_and_args(None, c, s), c, s));
                         let s = ok(s, |s| {
@@ -3005,7 +3009,8 @@ pub fn code_block(ctxt: &BlockCtxt, c: &ParserContext, s: ParserState) -> Parser
                                 str_lit_kind(),
                                 move |c, s| {
                                     // (no line has more letters than that)
-                                    let dropped = col1.saturating_usize();
+                                    let text = input(c).input_string().as_bytes();
+                                    let dropped = col1.cut().min(text.len());
                                     as_string_fn_with(
                                         move |c, s| {
                                             many_fn(

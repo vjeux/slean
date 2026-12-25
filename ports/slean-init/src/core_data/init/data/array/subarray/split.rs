@@ -8,8 +8,7 @@ use lean_obj::{Nat, Obj, Value};
 #[lean_obj::lean_export("Subarray.drop._redArg", boxed)]
 pub fn subarray_drop_red_arg(s: Obj, i: &Obj) -> Obj {
     let (array, start, stop) = parts(&s);
-    let i = Nat::cast_ref(i).to_small().unwrap_or(usize::MAX);
-    let start = start.saturating_add(i).min(stop);
+    let start = (Nat::cast_ref(i).cut() + start).min(stop);
     let array = array.clone();
     Obj::new_ctor(
         0,

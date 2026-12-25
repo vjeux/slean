@@ -2381,7 +2381,7 @@ fn expand_user_tactic(
             let trees_of = |t: &mut lean_types::monad::TermM<'_>| {
                 t.inner().inner().get_state().info_state().trees().clone()
             };
-            let initial_tree_size = PersistentArrayExt::size(&trees_of(t)).saturating_usize();
+            let initial_tree_size = PersistentArrayExt::size(&trees_of(t)).cut();
             let r = (|| -> MetaResult<Vec<TSyntax>> {
                 let (tac, goal) = (tac.clone(), goal.clone());
                 // `withSaveInfoContext (Term.withoutErrToSorry? run goal (evalTactic tac))` at TermElabM
@@ -2397,7 +2397,7 @@ fn expand_user_tactic(
                 let env = crate::core::rt::core_m::CoreOps::env(t.inner().inner());
                 let mut acc: Vec<TSyntax> = Vec::new();
                 // `trees.toArray.extract initialTreeSize`
-                for tree in PersistentArrayExt::elems(&trees).into_iter().skip(initial_tree_size) {
+                for tree in initial_tree_size.skip(PersistentArrayExt::elems(&trees)) {
                     let f = Closure::from_fn_with(vec![env.clone().into_obj()], 3, |caps, mut args| {
                         let env = lean_types::lean::environment::LeanEnvironment::cast_ref(&caps[0]);
                         let mut acc = LArray::<TSyntax>::from_obj(args[2].take());

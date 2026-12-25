@@ -713,7 +713,7 @@ pub fn mk_match(
 ) -> MetaResult<Syntax> {
     let num_ctors = ind_val.ctors().iter().count();
     let threshold = crate::data::data::options::get(m.options(), crate::lean_globals::lean::elab::deriving::dec_eq::DERIVING_DEC_EQ_LINEAR_CONSTRUCTION_THRESHOLD.get());
-    if num_ctors >= threshold.saturating_usize() {
+    if threshold.cut() <= num_ctors {
         mk_match_new(m, ctx, header, ind_val)
     } else {
         mk_match_old(m, ctx, header, ind_val)

@@ -9,10 +9,11 @@ use lean_types::prelude::*;
 use slean_base::chars::{trim_ascii_end, trim_ascii_start};
 use slean_base::utf8;
 
-/// Where the slice starts and ends in its string's bytes.
+/// Where the slice starts and ends in its string's bytes, which its type proves to be places in them.
 #[inline(always)]
 fn bounds(s: &Slice) -> (usize, usize) {
-    let at = |p: &StringPos| p.as_obj().unbox().unwrap_or(0);
+    let end = s.str().as_bytes().len();
+    let at = |p: &StringPos| Nat::cast_ref(p.as_obj()).cut().min(end);
     (at(s.start_inclusive()), at(s.end_exclusive()))
 }
 
@@ -68,7 +69,7 @@ pub fn slice_trim_ascii(s: Slice) -> Slice {
     let t = text(&s);
     let lead = t.len() - trim_ascii_start(t).len();
     let trail = t.len() - trim_ascii_end(t).len();
-    let b = s.start_inclusive().as_obj().unbox().unwrap_or(0);
+    let (b, _) = bounds(&s);
     let (nb, ne) = if lead == t.len() {
         (b + lead, b + lead)
     } else {
@@ -84,8 +85,8 @@ pub fn slice_trim_ascii(s: Slice) -> Slice {
 
 /// A position's offset in the slice (a position is its offset).
 #[inline(always)]
-fn offset(p: &lean_obj::Obj) -> usize {
-    p.unbox().unwrap_or(usize::MAX)
+fn offset(p: &SlicePos) -> &Nat {
+    Nat::cast_ref(p.as_obj())
 }
 
 #[inline(always)]
@@ -98,12 +99,9 @@ fn pos(i: usize) -> lean_obj::Obj {
 #[inline(always)]
 fn lead<'a>(s: &'a Slice, p: &SlicePos) -> Option<(u8, &'a [u8], usize)> {
     let (b, e) = bounds(s);
-    let i = b.saturating_add(offset(p.as_obj()));
-    if i >= e {
-        return None;
-    }
+    let i = (offset(p).cut() + b).min(e);
     let all = s.str().as_bytes();
-    Some((*all.get(i)?, all, i))
+    (i < e).then(|| (all[i], all, i))
 }
 
 /// The character whose first byte is `c`, at index `i` of `all`. spec 002 FR29: only its own bytes
@@ -129,11 +127,8 @@ fn multibyte(all: &[u8], i: usize) -> char {
 /// `String.Pos.Raw.isValidForSlice s p`: `p` starts a character of `s` or is its end.
 #[lean_obj::lean_export("String.Pos.Raw.isValidForSlice", boxed)]
 pub fn pos_raw_is_valid_for_slice(s: &Slice, p: &lean_types::init::prelude::PosRaw) -> bool {
-    let b = bytes(s);
-    match offset(p.as_obj()) {
-        i if i < b.len() => utf8::starts(b[i]),
-        i => i == b.len(),
-    }
+    let (b, i) = (bytes(s), Nat::cast_ref(p.as_obj()).cut());
+    i.of(b).map_or(i == b.len(), |&c| utf8::starts(c))
 }
 
 // The functions a loop over a slice's positions calls at each step are inlined into their C
@@ -152,7 +147,7 @@ pub fn slice_pos_get_q(s: &Slice, p: &SlicePos) -> lean_types::Option<lean_types
 /// The position after the character at `p`, whose first byte is `c`.
 #[inline(always)]
 fn after(p: &SlicePos, c: u8) -> SlicePos {
-    SlicePos::from_obj(pos(offset(p.as_obj()) + utf8::width(c)))
+    SlicePos::from_obj(offset(p).add(&Nat::small(utf8::width(c))).into_obj())
 }
 
 /// `String.Slice.Pos.next pos h`.
@@ -176,11 +171,12 @@ pub fn slice_pos_next_q(s: &Slice, p: &SlicePos) -> lean_types::Option<SlicePos>
 #[lean_obj::lean_export("String.Slice.Pos.nextn", boxed)]
 pub fn slice_pos_nextn(s: &Slice, p: SlicePos, n: Nat) -> SlicePos {
     let b = bytes(s);
-    let mut i = offset(p.as_obj());
-    let mut n = n.to_u64().unwrap_or(u64::MAX);
-    while n > 0 && i < b.len() {
-        i += utf8::width(b[i]);
-        n -= 1;
+    let mut i = offset(&p).cut().min(b.len());
+    for () in n.cut().times() {
+        let Some(&c) = b.get(i) else {
+            break;
+        };
+        i += utf8::width(c);
     }
     SlicePos::from_obj(pos(i))
 }
@@ -208,7 +204,7 @@ pub fn subslice_bang(
     new_end: SlicePos,
 ) -> lean_types::init::data::string::subslice::Subslice {
     use lean_types::init::data::string::subslice::Subslice;
-    if offset(new_start.as_obj()) <= offset(new_end.as_obj()) {
+    if offset(&new_start) <= offset(&new_end) {
         return Subslice::from_obj(
             lean_obj::Obj::new_ctor(0, [new_start.into_obj(), new_end.into_obj()], 0).finish(),
         );

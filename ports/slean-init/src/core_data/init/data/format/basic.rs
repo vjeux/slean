@@ -1067,8 +1067,7 @@ pub fn be_lam_9(
     _unit: Obj,
 ) -> Obj {
     let s = LString::cast_ref(s).as_str();
-    let p = nat(p).to_u64().unwrap_or(u64::MAX) as usize;
-    let stop = nat(stop).to_u64().unwrap_or(u64::MAX) as usize;
+    let [p, stop] = [p, stop].map(|at| nat(at).cut().min(s.len()));
     let next = p + s[p..].chars().next().map_or(1, char::len_utf8);
     let rest = text(s.get(next..stop).unwrap_or(""));
     let is = cons(work_item(rest.into_obj(), indent, tags), is);

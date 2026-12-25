@@ -31,7 +31,10 @@ pub(crate) fn ops<'a>(beq: &'a BEq<Obj>, hash: &'a Hashable<Obj>) -> Instances<'
 
 /// `emptyWithCapacity capacity`: more buckets than memory holds end the process, as in Lean.
 pub(crate) fn empty_with_capacity(capacity: &Nat) -> Obj {
-    raw::empty(capacity.to_small().unwrap_or(usize::MAX))
+    let Some(capacity) = capacity.to_small() else {
+        slean_rt::object::lean_internal_panic_out_of_memory()
+    };
+    raw::empty(capacity)
 }
 
 /// What `f` makes of each entry, in `fold`'s order (`toList` and `keys` build the same order with

@@ -179,12 +179,12 @@ pub fn unfold_pred_rel(
 /// `numberNames n base`: `base`, or `base_1` … `base_n`.
 pub fn number_names(n: &Nat, base: &str) -> LArray<Name> {
     let mut names = slean_rt::array::empty_with_capacity(n);
-    let count = n.saturating_usize();
-    for i in 1..=count {
-        let name = if count == 1 {
+    let n = n.cut();
+    for (i, ()) in n.times().enumerate() {
+        let name = if n == 1 {
             lean_obj::LString::new(base)
         } else {
-            lean_obj::LString::new(&format!("{base}_{i}"))
+            lean_obj::LString::new(&format!("{base}_{}", i + 1))
         };
         names = names.push(Name::str(Name::anonymous(), name));
     }
