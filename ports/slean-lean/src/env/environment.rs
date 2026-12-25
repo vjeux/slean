@@ -7128,14 +7128,18 @@ impl ReplacedLists {
 /// environments (private and public) and the checked one. The state a run whose later commands
 /// come from its snapshot ends with is the snapshot's, with the edited commands' constants (a
 /// theorem's new proof) in place of the snapshot's, those that were realized in the edited commands with them. `Err` when
-/// a constant is not held by the same maps in both, or the checked environment of either is not computed. `lists` is one
-/// for all states of a run.
+/// a constant is not held by the same maps in both, the checked environment of either is not computed, or the imported constants
+/// aren't the same, over which the new ones were checked (spec 014 FR105). `lists` is one for all states of a run.
 pub(crate) fn replace_local_constants(
     old: LeanEnvironment,
     new: &LeanEnvironment,
     names: &[Name],
     lists: &ReplacedLists,
 ) -> Result<LeanEnvironment, String> {
+    let (Some(ok), Some(nk)) = (old.checked().try_get(), new.checked().try_get()) else {
+        return Err("a checked environment is still being computed".into());
+    };
+    slean_kernel_lean::environment::has_the_imports_of(nk, ok)?;
     let mut env = old;
     for n in names {
         for public in [false, true] {
