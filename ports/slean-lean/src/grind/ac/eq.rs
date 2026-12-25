@@ -8,6 +8,7 @@
 //! Safe code over lean-types handles; entries from
 //! export!.
 
+use crate::data::panic::persistent_elem;
 use crate::grind::ac::seq::{
     compare as seq_compare, contains, first_var, is_var, last_var, length, shares_var, subseq,
     subset,
@@ -73,22 +74,23 @@ fn trace_goal_m(
 // ---------------------------------------------------------------------------------------------
 // AC/DenoteExpr.lean
 
-pub(crate) fn struct_var(s: &Struct, x: &Nat) -> Res<Expr> {
+/// `vars[x]!` of the structure.
+pub(crate) fn struct_var(s: &Struct, x: &Nat) -> Expr {
     let vars = PersistentArray::<Expr>::cast_ref(s.vars());
-    let i = x.to_u64().map_or(usize::MAX, |v| v as usize);
-    match vars.get(i) {
-        Some(v) => Ok(v.clone()),
-        None => panic_m("Error: index out of bounds"),
-    }
+    persistent_elem(
+        vars,
+        x,
+        crate::data::vocab::expr_consts::inst_inhabited_expr,
+    )
 }
 
 /// `Seq.denoteExpr s`: `s` as an application of the operator.
 pub fn seq_denote_expr(m: &mut ACM<'_>, s: &Seq) -> Res<Expr> {
     let st = get_struct(m)?;
     match s.view() {
-        SeqView::Var { x } => struct_var(&st, x),
+        SeqView::Var { x } => Ok(struct_var(&st, x)),
         SeqView::Cons { x, s } => {
-            let v = struct_var(&st, x)?;
+            let v = struct_var(&st, x);
             let rest = seq_denote_expr(m, s)?;
             Ok(Expr::app(Expr::app(st.op().clone(), v), rest))
         }

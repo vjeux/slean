@@ -203,6 +203,13 @@ fn state_of_goal(goal: &Goal) -> Option<State> {
         .map(|o| State::from_obj(o.clone()))
 }
 
+/// `s.structs[id]!`.
+fn struct_at(s: &State, id: &Nat) -> Struct {
+    let i = id.to_small().unwrap_or(usize::MAX);
+    let default = <Struct as lean_types::derive::Inhabited>::default_value;
+    crate::data::panic::elem(s.structs().as_slice(), i, default)
+}
+
 /// `assignTerms goal structId model` (private): the structure's other terms evaluated over the
 /// model.
 #[lean_obj::lean_export(
@@ -220,15 +227,7 @@ pub fn assign_terms(
             "PANIC at outOfBounds Init.GetElem:18:2: index out of bounds",
         );
     };
-    let Some(st) = struct_id
-        .to_small()
-        .and_then(|i| s.structs().get(i))
-        .cloned()
-    else {
-        return crate::grind::handles::panic_m(
-            "PANIC at outOfBounds Init.GetElem:18:2: index out of bounds",
-        );
-    };
+    let st = struct_at(&s, struct_id);
     let entries = PersistentArray::<Prod<Expr, Nat>>::cast_ref(s.expr_to_struct_id_entries());
     let entries: Vec<(Expr, Nat)> = entries.foldl(Vec::new(), |mut v, p| {
         v.push((p.fst().clone(), p.snd().clone()));
@@ -322,11 +321,7 @@ pub fn eq_assignment(g: &mut GoalM<'_>, a: Expr, b: Expr) -> Res<bool> {
         return Ok(false);
     };
     let st3 = get_prime(g)?;
-    let Some(s) = sid.to_small().and_then(|i| st3.structs().get(i)).cloned() else {
-        return crate::grind::handles::panic_m(
-            "PANIC at outOfBounds Init.GetElem:18:2: index out of bounds",
-        );
-    };
+    let s = struct_at(&st3, &sid);
     if s.is_linear_inst_q().get().is_none() {
         return Ok(false);
     }
@@ -369,16 +364,12 @@ pub fn mk_model(
 ) -> Res<lean_obj::LArray<Prod<Expr, Rat>>> {
     use lean_types::lean::meta::tactic::grind::arith::linear::types::StructApi;
     use lean_types::lean::meta::tactic::grind::types::ENodeApi;
-    let Some(s) = state_of_goal(goal).and_then(|st| {
-        struct_id
-            .to_small()
-            .and_then(|i| st.structs().get(i))
-            .cloned()
-    }) else {
+    let Some(s) = state_of_goal(goal) else {
         return crate::grind::handles::panic_m(
             "PANIC at outOfBounds Init.GetElem:18:2: index out of bounds",
         );
     };
+    let s = struct_at(&s, struct_id);
     let exprs = crate::grind::egraph_store::goal_exprs(goal);
     let mut model = HashMap::<Expr, Rat>::empty();
     for e in &exprs {

@@ -7,6 +7,8 @@
 //! entries from export!.
 
 use crate::core::rt::message::indent_expr;
+use crate::data::panic::elem;
+use crate::data::vocab::expr_consts::inst_inhabited_expr;
 use crate::grind::handles::{
     Res, forall_telescope_reducing_goal, meta, report_issue, sym, trace_goal, with_local_decl_goal,
     with_new_mctx_depth,
@@ -279,10 +281,8 @@ fn is_false(g: &mut GoalM<'_>, lhs: &Expr, rhs: &Expr, match_cond: Option<&Expr>
         let lhs_args = app_args(&rs);
         let rhs_args = app_args(rhs);
         for i in params..params + fields {
-            let (Some(a), Some(b)) = (lhs_args.get(i), rhs_args.get(i)) else {
-                return crate::grind::handles::panic_m("Error: index out of bounds");
-            };
-            if is_false(g, a, b, match_cond)? {
+            let [a, b] = [&lhs_args, &rhs_args].map(|args| elem(args, i, inst_inhabited_expr));
+            if is_false(g, &a, &b, match_cond)? {
                 return Ok(true);
             }
         }
@@ -495,12 +495,13 @@ fn prove_false_go(g: &mut GoalM<'_>, e: &Expr) -> Res<Expr> {
         let mut args = app_args(&ctor);
         let mut modified = false;
         for i in params..params + fields {
-            let Some(arg) = args.get(i).cloned() else {
-                return crate::grind::handles::panic_m("Error: index out of bounds");
-            };
+            let arg = elem(&args, i, inst_inhabited_expr);
             let arg2 = prove_false_go(g, &arg)?;
             if !arg.ptr_eq(&arg2) {
-                args[i] = arg2;
+                match args.get_mut(i) {
+                    Some(at) => *at = arg2,
+                    None => crate::compiler_ir::array_set_bang_out_of_bounds(),
+                }
                 modified = true;
             }
         }

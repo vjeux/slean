@@ -92,13 +92,8 @@ fn mk_ordered_ring_inst_q(
 }
 
 /// `ltInst?.get!`: the `LT` instance, present whenever a lawful `<` was found.
-fn lt_get_bang(lt_inst: &Option<Expr>) -> Res<Expr> {
-    match lt_inst {
-        Some(e) => Ok(e.clone()),
-        None => crate::grind::handles::panic_m(
-            "PANIC at Option.get! Init.Data.Option.BasicAux:22:14: value is none",
-        ),
-    }
+fn lt_get_bang(lt_inst: &Option<Expr>) -> Expr {
+    crate::data::panic::option_expr(&lean_types::Option::from_option(lt_inst.clone()))
 }
 
 /// `getStructId?.go? type` (private): the type's order structure, pushed to the state.
@@ -137,7 +132,7 @@ fn go_q(g: &mut GoalM<'_>, ty: &Expr) -> Res<Option<Nat>> {
         let semiring_inst = ring_m_run(g, ring_id.clone(), |m| {
             Ok(get_comm_ring(m)?.to_ring().semiring_inst().clone())
         })?;
-        let lt = lt_get_bang(&lt_inst)?;
+        let lt = lt_get_bang(&lt_inst);
         match mk_ordered_ring_inst_q(g, &u, ty, &semiring_inst, &le_inst, &lt, &is_preorder_inst)? {
             None => (None, None, None, true),
             Some(ord) => (Some(ring_id), Some(ring_inst), Some(ord), true),
@@ -149,7 +144,7 @@ fn go_q(g: &mut GoalM<'_>, ty: &Expr) -> Res<Option<Nat>> {
         let ring_inst = non_comm_ring_m_run(g, ring_id.clone(), |n| {
             Ok(nc_get_ring(n)?.ring_inst().clone())
         })?;
-        let lt = lt_get_bang(&lt_inst)?;
+        let lt = lt_get_bang(&lt_inst);
         match mk_ordered_ring_inst_q(g, &u, ty, &semiring_inst, &le_inst, &lt, &is_preorder_inst)? {
             None => (None, None, None, true),
             Some(ord) => (Some(ring_id), Some(ring_inst), Some(ord), false),

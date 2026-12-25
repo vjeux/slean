@@ -407,14 +407,12 @@ fn analyze_type(m: &mut PreProcessM<'_>, expr: Expr) -> Res<()> {
 /// constant's name.
 fn analyze_type_visit(m: &mut PreProcessM<'_>, e: Expr) -> Res<()> {
     let ExprView::Const { decl_name, .. } = e.view() else {
-        return crate::meta::imports::panic_meta(
-            m.meta_m_mut(),
-            &format!("{PRIVATE}.typeAnalysisPass.analyzeType"),
-            MODULE,
-            153,
-            36,
-            UNREACHABLE,
+        // (`PreProcessM` has a state: it goes on)
+        let report = format!(
+            "PANIC at {PRIVATE}.typeAnalysisPass.analyzeType {MODULE}:153:36: {UNREACHABLE}"
         );
+        crate::core::rt::monad_env::report_panic(lean_obj::LString::new(&report));
+        return Ok(());
     };
     analyze_const(m, decl_name).map(drop)
 }
