@@ -793,15 +793,19 @@ fn run_frontend_setup(
     )
 }
 
-/// spec 011 FR32: an error unless the environment that `snap`, the processed file, was given for its header is
-/// one of the imports that the text `input` names, read from it again (or of those that the setup `setup_q`
-/// gives instead). What the file's own code made of that environment is its own.
+/// spec 011 FR32, spec 014 FR99: an error unless the module is one of the imports that the text `input` names, read from it
+/// again, and a `module` where it says so (or of those that the setup `setup_q` gives instead, as Lean's `runFrontend` takes
+/// them: its imports for the text's, and a `module` where either says so). That's asked of the environment that `snap`, the
+/// processed file, was given for its header, and, where the run writes a module, of the header `says` that its files are written
+/// with, which the environment may have otherwise by then. (A snapshot that a run saves keeps that header, and the run that goes
+/// on from it and writes the module asks it then.)
 fn check_imports(
     snap: &HeaderParsedSnapshot,
     input: &InputContext,
     setup_q: &LOption<lean_types::lean::setup::ModuleSetup>,
+    says: Option<&slean_olean::agree::Header>,
 ) -> Result<(), IoError> {
-    use lean_types::lean::setup::ModuleSetupApi as _;
+    use lean_types::lean::setup::{ImportApi as _, ModuleSetupApi as _};
     let result =
         crate::elab::language::lean::types::header_parsed_snapshot_processed_result(snap.clone());
     let result = task_get(&result);
@@ -809,17 +813,37 @@ fn check_imports(
         return Ok(());
     };
     let env = r.cmd_state().env();
-    let given = setup_q.get().and_then(|s| s.imports_q().get().cloned());
-    let asked = match given {
-        Some(imports) => imports,
-        None => {
-            let header =
-                crate::parser::safe::module::parse_header_again(input.clone(), env.clone())?;
-            let header = lean_types::init::prelude::TSyntax::mk(header);
-            crate::elab::import::header_to_imports(header, true)
+    let header = crate::parser::safe::module::parse_header_again(input.clone(), env.clone())?;
+    let header = lean_types::init::prelude::TSyntax::mk(header);
+    let is_module = crate::elab::import::header_is_module(&header);
+    let (asked, is_module) = match setup_q.get() {
+        Some(s) => {
+            let imports = s.imports_q().get().cloned();
+            let imports =
+                imports.unwrap_or_else(|| crate::elab::import::header_to_imports(header, true));
+            (imports, s.is_module() || is_module)
         }
+        None => (
+            crate::elab::import::header_to_imports(header, true),
+            is_module,
+        ),
     };
-    crate::elab::import::check_is_of(env, &asked)
+    crate::elab::import::check_is_of(env, &asked)?;
+    let import = |i: &lean_types::lean::setup::Import| {
+        let how = [i.import_all(), i.is_exported(), i.is_meta()];
+        (lean_types::names::kept(i.module()), how)
+    };
+    let source: Vec<_> = asked.iter().map(import).collect();
+    if let Some(says) = says
+        && (says.imports != source || says.is_module != is_module)
+    {
+        return Err(slean_init::system::init::system::io_error::user_error(
+            LString::new(
+                "import failed: the module's header isn't what its source says: the file's own code changed the environment's",
+            ),
+        ));
+    }
+    Ok(())
 }
 
 /// `runFrontend input opts fileName mainModuleName …`: the `lean` executable's driver — the
@@ -1183,7 +1207,8 @@ pub(crate) fn run_frontend_with_c(
     }
     // (first the copy, then what the source says: from here on, the module is written with these imports or not at all)
     let says = crate::env::module_data::header_of(&env);
-    check_imports(&snap, &input_ctx, &setup_q)?;
+    let written = olean_file_name_q.get().map(|_| &says);
+    check_imports(&snap, &input_ctx, &setup_q, written)?;
     let ilean_json = if let Some(ilean_file_name) = ilean_file_name_q.get() {
         // spec 043 FR2: the info trees a run without the snapshot reports (`ilean_info_trees`);
         // those of the commands a cut-off spliced hold the loaded text's positions, which the

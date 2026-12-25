@@ -302,3 +302,57 @@ run_meta
     | .ok env => setEnv env
     | .error e => throwError e.toMessageData {}
 -- ends: well
+
+-- case: other imports
+/-! The header says `Lean.Elab` where the source says `Lean`. -/
+/-- `name`: the structure `s` with another field `f`, made through its constructor, which may be private. -/
+def mkSetter (s f name : Name) : MetaM Unit := do
+  let env ← getEnv
+  let some (.inductInfo iv) := env.toKernelEnv.find? s | throwError "no {s}"
+  let ctor := iv.ctors.head!
+  let some k := env.toKernelEnv.find? ctor | throwError "no {ctor}"
+  let some i := (getStructureFields env s).findIdx? (fun g => (privateToUserName g).eraseMacroScopes == f) | throwError "no field {f}"
+  forallTelescope k.type fun xs _ => do
+    withLocalDeclD `old (mkConst s) fun old => do
+    withLocalDeclD `new (← inferType xs[i]!) fun new => do
+      let alt ← mkLambdaFVars xs (mkAppN (mkConst ctor) (xs.set! i new))
+      let v := mkAppN (mkConst (mkCasesOnName s) [1]) #[← mkLambdaFVars #[old] (mkConst s), old, alt]
+      let value ← mkLambdaFVars #[old, new] v
+      addAndCompile (.defnDecl { name, levelParams := [], type := ← inferType value, value, hints := .abbrev, safety := .safe })
+
+run_meta mkSetter ``Lean.Kernel.Environment `header `setHeader
+run_meta do
+  let f := mkPrivateNameCore `Lean.Environment `Lean.Environment.modifyCheckedAsync
+  let some k := (← getEnv).toKernelEnv.find? f | throwError "no {f}"
+  addAndCompile (.defnDecl { name := `modifyAll, levelParams := [], type := k.type, value := mkConst f, hints := .abbrev, safety := .safe })
+run_meta mkSetter ``Lean.EnvironmentHeader `imports `setImports
+run_meta do
+  let is := (← getEnv).header.imports.map fun i => if i.module == `Lean then { i with module := `Lean.Elab } else i
+  modifyEnv fun env => modifyAll env fun k => setHeader k (setImports k.header is)
+-- writes: the module's header isn't what its source says
+
+-- case: a module
+/-! The header says that the file is a `module`, which its source doesn't. -/
+/-- `name`: the structure `s` with another field `f`, made through its constructor, which may be private. -/
+def mkSetter (s f name : Name) : MetaM Unit := do
+  let env ← getEnv
+  let some (.inductInfo iv) := env.toKernelEnv.find? s | throwError "no {s}"
+  let ctor := iv.ctors.head!
+  let some k := env.toKernelEnv.find? ctor | throwError "no {ctor}"
+  let some i := (getStructureFields env s).findIdx? (fun g => (privateToUserName g).eraseMacroScopes == f) | throwError "no field {f}"
+  forallTelescope k.type fun xs _ => do
+    withLocalDeclD `old (mkConst s) fun old => do
+    withLocalDeclD `new (← inferType xs[i]!) fun new => do
+      let alt ← mkLambdaFVars xs (mkAppN (mkConst ctor) (xs.set! i new))
+      let v := mkAppN (mkConst (mkCasesOnName s) [1]) #[← mkLambdaFVars #[old] (mkConst s), old, alt]
+      let value ← mkLambdaFVars #[old, new] v
+      addAndCompile (.defnDecl { name, levelParams := [], type := ← inferType value, value, hints := .abbrev, safety := .safe })
+
+run_meta mkSetter ``Lean.Kernel.Environment `header `setHeader
+run_meta do
+  let f := mkPrivateNameCore `Lean.Environment `Lean.Environment.modifyCheckedAsync
+  let some k := (← getEnv).toKernelEnv.find? f | throwError "no {f}"
+  addAndCompile (.defnDecl { name := `modifyAll, levelParams := [], type := k.type, value := mkConst f, hints := .abbrev, safety := .safe })
+run_meta mkSetter ``Lean.EnvironmentHeader `isModule `setIsModule
+run_meta modifyEnv fun env => modifyAll env fun k => setHeader k (setIsModule k.header true)
+-- writes: the module's header isn't what its source says

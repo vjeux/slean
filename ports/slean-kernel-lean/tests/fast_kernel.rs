@@ -100,8 +100,9 @@ fn a_constant_changed_after_it_got_in_is_refused() {
 }
 
 /// spec 014 FR99: a run fails, and leaves neither module nor snapshot, when a constant of its own says another thing at its
-/// end than what the kernel took in, and a report on axioms counts a constant that does as one of them. What each case has
-/// to say stands in the file, worked out by hand.
+/// end than what the kernel took in, and a report on axioms counts a constant that does as one of them; a module isn't written
+/// whose header the file's own code made other than its source says. What each case has to say stands in the file, worked out
+/// by hand.
 #[test]
 fn what_a_module_says_is_what_got_in() {
     let Some(lean) = lean() else { return };
@@ -110,7 +111,7 @@ fn what_a_module_says_is_what_got_in() {
     let of = |name: &str| dir.join(name);
     let (file, module, snapshot) = (of("Case.lean"), of("Case.olean"), of("Case.incr"));
     let cases = cases(WHAT_IS_WRITTEN);
-    assert_eq!(cases.len(), 19);
+    assert_eq!(cases.len(), 21);
     for (name, text) in cases {
         std::fs::write(&file, &text).expect("the case");
         let said = |what: &'static str| text.lines().filter_map(move |l| l.strip_prefix(what));
