@@ -1108,7 +1108,8 @@ fn const_trie(
     let mut children: FxHashMap<NameId, Vec<(u64, Child<PId>)>> = FxHashMap::default();
     for n in order {
         let mut cs = children.remove(&n).unwrap_or_default();
-        cs.sort_by_key(|&(h, _)| h);
+        // (names of one hash are where Lean's sort leaves them, which isn't where they were)
+        slean_base::sort::qsort(&mut cs, |a, b| a.0 < b.0);
         let cs: Vec<Child<PId>> = cs.into_iter().map(|(_, c)| c).collect();
         let k = key(n);
         let (tag, fields) = match values.get(&n) {

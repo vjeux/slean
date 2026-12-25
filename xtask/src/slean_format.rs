@@ -449,9 +449,10 @@ fn check(lean: &Path, dir: &Path) -> Result<(), String> {
     Ok(())
 }
 
-/// spec 017 FR74: two modules' packs, one of which says that it has the other's contents (its content id): an
-/// import of both reads each from its own file, whichever comes first, and `leanchecker` refuses the one whose
-/// contents are not those it names, whatever else it checks in the same run. The same in package packs.
+/// spec 017 FR74: two modules' packs, one of which says that it has the other's contents (its content id): `lean` and
+/// `leanchecker` refuse that one, whichever of the two is imported or checked first, and read the other one from its own
+/// file. The same in package packs, where nothing is read from the directory that has such a one: whatever isn't found
+/// there (`Init` here) may be in it.
 fn a_module_is_its_own_file_s(lean: &Path, dir: &Path) -> Result<(), String> {
     let own = dir.join("one-id");
     let _ = std::fs::remove_dir_all(&own);
@@ -490,29 +491,45 @@ fn a_module_is_its_own_file_s(lean: &Path, dir: &Path) -> Result<(), String> {
     put(&format!("packages/.lake/build/lib/lean/{CORE}"), one_s)?;
     put(&format!("packages/.lake/build/lib/lean/{PACK_FILE}"), two_s)?;
     let said = |dir: &Path, tool: &str, args: &[&str]| ran(lean, &own, dir, tool, args);
+    let altered = "its contents are not those that its content id names";
     for d in [own.join("modules"), library_of(&own, "packages")] {
         for (a, b) in [("One", "Two"), ("Two", "One")] {
             let user = format!("import {a}\nimport {b}\n#eval (One.n, Two.n)\n");
             put("User.lean", user.as_bytes())?;
-            let (code, out) = said(&d, "lean", &["User.lean"])?;
-            if code != 0 || out.trim() != "(1, 2)" {
-                return Err(format!("import {a}, {b} ({}): {code}\n{out}", d.display()));
+            // (twice: what is found right is recorded)
+            for _ in 0..2 {
+                let (code, out) = said(&d, "lean", &["User.lean"])?;
+                // (a package's pack: which one, and what gets it again)
+                let named = match out.contains(PACK_FILE) {
+                    true => out.contains(": `lake clean ") && out.contains("`, then `lake build`"),
+                    false => out.contains("Two"),
+                };
+                if code == 0 || !out.contains(altered) || !named {
+                    return Err(format!("import {a}, {b} ({}): {code}\n{out}", d.display()));
+                }
             }
             let (code, out) = said(&d, "leanchecker", &[a, b])?;
-            if code == 0 || !out.contains("its contents are not those that its content id names") {
+            if code == 0 || !out.contains(altered) {
                 return Err(format!(
                     "leanchecker {a} {b} ({}): {code}\n{out}",
                     d.display()
                 ));
             }
         }
-        let (code, out) = said(&d, "leanchecker", &["One"])?;
-        if code != 0 {
-            return Err(format!("leanchecker One ({}): {code}\n{out}", d.display()));
+        put("User.lean", b"import One\n#eval One.n\n")?;
+        for (tool, file, answer) in [("lean", "User.lean", "1"), ("leanchecker", "One", "")] {
+            let (code, out) = said(&d, tool, &[file])?;
+            let right = match d.ends_with("modules") {
+                true => code == 0 && out.trim() == answer,
+                false => code != 0 && out.contains(altered) && out.contains(PACK_FILE),
+            };
+            if !right {
+                return Err(format!("{tool} {file} ({}): {code}\n{out}", d.display()));
+            }
         }
     }
     println!(
-        "ok: two modules' packs of one content id: each module is its own file's, and leanchecker refuses"
+        "ok: two modules' packs of one content id: lean and leanchecker refuse the one that isn't what it says"
     );
     Ok(())
 }
@@ -824,12 +841,8 @@ def main : IO Unit := do
         let of = |lean: &Path, args: &[&str]| ran(lean, &own, &own.join(case), "leanchecker", args);
         let (code, out) = of(lean, &["G"])?;
         let (fresh, fresh_out) = of(lean, &["--fresh", "G"])?;
-        // (a name of one of its imports: v4.37.0's import, and `--fresh` with it, takes the import's constant and looks at
-        // no other, in stock Lean too)
-        let not_taken = case == "altered-quotient";
-        for (code, out, not_taken) in [(code, &out, false), (fresh, &fresh_out, not_taken)] {
-            let refused = code != 0 && out.contains(names);
-            if refused == not_taken || not_taken && code != 0 {
+        for (code, out) in [(code, &out), (fresh, &fresh_out)] {
+            if code == 0 || !out.contains(names) {
                 return Err(format!(
                     "{case}: leanchecker G, or --fresh G: {code}\n{out}"
                 ));
@@ -847,8 +860,10 @@ def main : IO Unit := do
     }
     std::fs::write(own.join("User.lean"), "import G\n#check @Quot\n").map_err(|e| e.to_string())?;
     let altered = own.join("altered-quotient");
+    // (stock Lean v4.37.0 takes the two for compared when G was compiled, and finds its import's: spec 017 FR20)
     let (code, out) = ran(lean, &own, &altered, "lean", &["User.lean"])?;
-    if code != 0 || !out.contains("(α → α → Prop) → Sort") {
+    if code == 0 || !out.contains("import G failed, environment already contains 'Quot' from Init")
+    {
         return Err(format!("import G with a `Quot` of its own: {code}\n{out}"));
     }
     println!(
@@ -930,8 +945,8 @@ fn a_file_that_says_two_things_is_refused(lean: &Path, dir: &Path) -> Result<(),
                 }
             }),
             "the constant n is listed twice",
-            // (`lean` of v4.37.0, stock Lean's too, finds the constants by the tree beside the lists)
-            None,
+            // (stock Lean's import of v4.37.0 finds the constants by the tree beside the lists, and takes it)
+            Some("t is another in the tree of the module's names"),
         ),
         (
             "two names changed places in the list",

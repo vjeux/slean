@@ -1259,6 +1259,30 @@ fn listed(file: &str, d: &ModuleData) -> Result<(), IoError> {
                 "failed to read file '{file}': the constant {own} is listed as {n}"
             )))
         }
+        None => in_tree(file, d),
+    }
+}
+
+/// spec 014 FR90, from Lean v4.37 on, whose import goes by the part's trees and not by its lists: refuses the part `d`, read from
+/// `file`, when a tree of it doesn't say what its list does. (A part without trees is Lean's own error.)
+fn in_tree(file: &str, d: &ModuleData) -> Result<(), IoError> {
+    use crate::env::const_trie::another_s;
+    let named = |names: &LArray<Name>| LArray::<Obj>::cast_ref(names.as_obj()).clone();
+    let constants = LArray::<Obj>::cast_ref(d.constants().as_obj()).as_slice();
+    let tree = d.const_trie_q().get();
+    let extra = d.extra_const_trie_q().get();
+    let (names, extras) = (named(d.const_names()), named(d.extra_const_names()));
+    let of_constants =
+        || tree.and_then(|t| another_s(t.as_obj(), names.as_slice(), Some(constants)));
+    let of_extra = || extra.and_then(|t| another_s(t.as_obj(), extras.as_slice(), None));
+    match of_constants().or_else(of_extra) {
+        Some(n) => {
+            let n = Name::cast_ref(&n);
+            let what = "is another in the tree of the module's names";
+            Err(user_error(&format!(
+                "failed to read file '{file}': {n} {what}"
+            )))
+        }
         None => Ok(()),
     }
 }
@@ -1924,6 +1948,8 @@ pub(crate) fn import_modules_core_own(
     st: &Ref<Obj, ImportState>,
 ) -> Result<Obj, IoError> {
     let _reading = crate::env::pack_read::reading();
+    // (dropped after the workers have ended)
+    let _record = slean_olean::valid_cache::Walk::begin();
     // spec 017 FR58: the parts of the closure's modules that packs hold, built ahead (a large
     // closure on threads sharing each pack's memo) for the walk below to read; what fails here,
     // the walk reads and reports itself.
@@ -1945,8 +1971,6 @@ pub(crate) fn import_modules_core_own(
             slean_olean_abi::reader::import_ended();
         }
     }
-    // (dropped after the workers have ended)
-    let _record = slean_olean::valid_cache::Walk::begin();
     let _ahead = Ahead;
     let core = Core {
         global_level,
@@ -2029,6 +2053,13 @@ fn is_prop_cheap(find: &dyn Fn(&Name) -> Option<ConstantInfo>, ty: &Expr) -> boo
     }
     crate::data::vocab::expr::is_prop(&p)
 }
+/// Whether the two have one name, one type and the same universe parameters.
+fn alike(cinfo1: &ConstantInfo, cinfo2: &ConstantInfo) -> bool {
+    let (v1, v2) = (to_constant_val(cinfo1), to_constant_val(cinfo2));
+    v1.name() == v2.name()
+        && slean_leanobj::expr_eq::expr_eqv(v1.r#type(), v2.r#type())
+        && names_eq(v1.level_params(), v2.level_params())
+}
 /// `subsumesInfo constMap cinfo₁ cinfo₂`: the same theorem or axiom, `cinfo₁` possibly richer (a
 /// theorem exported as an axiom).
 pub fn subsumes_info(
@@ -2036,11 +2067,7 @@ pub fn subsumes_info(
     cinfo1: &ConstantInfo,
     cinfo2: &ConstantInfo,
 ) -> bool {
-    let (v1, v2) = (to_constant_val(cinfo1), to_constant_val(cinfo2));
-    if !(v1.name() == v2.name()
-        && slean_leanobj::expr_eq::expr_eqv(v1.r#type(), v2.r#type())
-        && names_eq(v1.level_params(), v2.level_params()))
-    {
+    if !alike(cinfo1, cinfo2) {
         return false;
     }
     match (cinfo1.view(), cinfo2.view()) {
@@ -2402,8 +2429,8 @@ fn const_trees(data: &[ModuleData]) -> Vec<Obj> {
         .collect()
 }
 
-/// The constants of an import (`finalizeImport`'s, Lean v4.37): `checkImportConflicts`, then the
-/// modules' private trees merged lazily, a name several modules declare resolved by
+/// The constants of an import (`finalizeImport`'s, Lean v4.37): `checkImportConflicts`
+/// ([`check_import_conflicts`]), then the modules' private trees merged lazily, a name several modules declare resolved by
 /// `resolveImportedEntry`; the IR's extra constants merged (the first module's entry); when the
 /// importer is a `module`, the exported modules' public trees merged as the private ones. Each has
 /// a lookup cache of its own, freed with it, unless the environment is leaked (`withCache`).
@@ -2415,10 +2442,13 @@ fn import_const_maps(
     leak_env: bool,
 ) -> Result<ConstMaps, IoError> {
     use crate::env::const_trie as ct;
-    check_import_conflicts(s, imports, parts)?;
-    let with_cache = |t: Obj| if leak_env { t } else { ct::with_cache(&t) };
     let trees = const_trees(&parts.module_data);
-    let private = with_cache(merge_resolved(&trees));
+    let open = check_import_conflicts(s, imports, parts, &trees)?;
+    let with_cache = |t: Obj| if leak_env { t } else { ct::with_cache(&t) };
+    let private = ImportedConsts::from_obj(with_cache(merge_resolved(&trees)));
+    if let Some(clash) = open.iter().find(|c| !c.is_of_one_proposition(&private)) {
+        clash.throw(s)?;
+    }
     let extra_trees: Vec<Obj> = parts
         .ir_data
         .iter()
@@ -2447,10 +2477,20 @@ fn import_const_maps(
     }
     let public = with_cache(merge_resolved(&public_trees));
     Ok((
-        ImportedConsts::from_obj(private),
+        private,
         ImportedConsts::from_obj(public),
         ImportedConsts::from_obj(extra),
     ))
+}
+
+/// The constants `imported`, and none of a file's own.
+fn imported_only(imported: ImportedConsts<ConstantInfo>) -> lean_types::lean::const_map::ConstMap {
+    use lean_types::lean::{
+        const_map::ConstMapApi as _, data::persistent_hash_map::PersistentHashMap,
+    };
+    use slean_rt::containers::PersistentHashMapExt as _;
+    let own = PersistentHashMap::<Name, ConstantInfo>::empty();
+    lean_types::lean::const_map::ConstMap::mk(imported, own.into_obj())
 }
 
 /// The names taken in the constants an import made ([`crate::env::const_trie::Taken`]), by the
@@ -2521,19 +2561,127 @@ fn resolve_imported_entry(first: &Obj, entries: &[Obj]) -> Obj {
     Obj::new_ctor(1, [pair(winner, i0)], 0).finish()
 }
 
-/// `checkImportConflicts s imports modules moduleData` (Lean v4.37): an error for the first name
-/// two imported modules declare in ways neither subsumes (`throwAlreadyImported`). A pair of
-/// modules is exempt when one of the import's (first 64) direct imports loaded both modules' data,
-/// at least at this import's levels, when it was compiled: its compilation checked them. Each
-/// direct import's propagation of `importModulesFrom.go`'s levels is replayed bit-parallel over
-/// one reverse pass of the topologically sorted modules: whether it loaded each module's data
-/// (`needsData`) and at the `importAll` level (`allOf`).
+/// A name that two of an import's modules declare in ways neither of which subsumes the other (`subsumesInfo`).
+struct Clash {
+    name: Name,
+    /// The first module that declares it, and the one that declares it otherwise, by their indices.
+    first: Nat,
+    second: Nat,
+    /// The type of both, where each is a theorem or an axiom, as a theorem is one to whom its module doesn't show the proof:
+    /// they clash unless it's a proposition.
+    ty: Option<Expr>,
+}
+
+impl Clash {
+    fn throw(&self, s: &ImportState) -> Result<(), IoError> {
+        throw_already_imported(s, &self.first, &self.second, self.name.clone()).map(|_| ())
+    }
+
+    /// Whether both say that one proposition holds, by the kernel's word on their type. `constants` are the import's.
+    fn is_of_one_proposition(&self, constants: &ImportedConsts<ConstantInfo>) -> bool {
+        use crate::env::environment as env;
+        use lean_types::init::prelude::ExceptView;
+        use lean_types::lean::expr::BinderInfo;
+        use lean_types::lean::level::Level;
+        let Some(ty) = &self.ty else {
+            return false;
+        };
+        let constants = imported_only(constants.clone());
+        let env = env::of_kernel_env(env::kernel_env_of(constants, true, LArray::new(), 0));
+        // (what takes a proposition takes it)
+        let (prop, zeroth) = (Expr::sort(Level::zero()), Expr::bvar(Nat::small(0)));
+        let id = Expr::lam(Name::anonymous(), prop, zeroth, BinderInfo::Default);
+        let locals = crate::lean_globals::lean::local_context::EMPTY.get();
+        let e = Expr::app(id, ty.clone());
+        let said = lean_types::externs::lean::environment::check(env, locals.clone(), e);
+        matches!(said.view(), ExceptView::Ok { .. })
+    }
+}
+
+/// Whether `c` is a theorem, or an axiom that can be one.
+fn says_it_holds(c: &ConstantInfo) -> bool {
+    match c.view() {
+        ConstantInfoView::ThmInfo { .. } => true,
+        ConstantInfoView::AxiomInfo { val } => !val.is_unsafe(),
+        _ => false,
+    }
+}
+
+/// The names of `dups` (`ImportedConsts.collectDuplicates`' of the modules' trees `trees`) whose declarations clash, as
+/// `checkImportConflicts` compares them: a later one that subsumes the first takes its place.
+fn clashes(trees: &[Obj], dups: &[Obj]) -> Vec<Clash> {
+    use crate::env::const_trie as ct;
+    let mut clashes = Vec::new();
+    if dups.is_empty() {
+        return clashes;
+    }
+    let first = ct::merge_module_trees_lazy(trees, &ct::first_entry());
+    let find = |n: &Name| {
+        slean_rt::containers::const_trie::find_val(&first, n)
+            .map(|c| ConstantInfo::cast_ref(c).clone())
+    };
+    for dup in dups {
+        let d = dup.ctor().expect("a Duplicate");
+        let (name, entries) = (d.field(0), LArray::<Obj>::cast_ref(d.field(1)));
+        let mut entries = entries.iter().map(|e| {
+            let e = e.ctor().expect("a pair");
+            let (c, i) = (e.field(0).clone(), e.field(1).clone());
+            (ConstantInfo::from_obj(c), Nat::from_obj(i))
+        });
+        let Some((mut winner, i0)) = entries.next() else {
+            continue;
+        };
+        for (c, i) in entries {
+            if subsumes_info(&find, &c, &winner) {
+                winner = c;
+            } else if !subsumes_info(&find, &winner, &c) {
+                let same = says_it_holds(&winner) && says_it_holds(&c) && alike(&winner, &c);
+                clashes.push(Clash {
+                    name: Name::cast_ref(name).clone(),
+                    first: i0.clone(),
+                    second: i,
+                    ty: same.then(|| to_constant_val(&c).r#type().clone()),
+                });
+            }
+        }
+    }
+    clashes
+}
+
+/// `checkImportConflicts s imports modules moduleData` (Lean v4.37): an error for a name that two of an import's modules
+/// declare in ways neither of which subsumes the other (`throwAlreadyImported`). `trees` are the modules' constants.
+///
+/// spec 017 FR20: Lean takes two modules as compared that one of the import's direct imports had both of
+/// ([`compared_by_direct_imports`]). slean compares them again: that one compared the files that were there when it was
+/// compiled. What only slean compares is an error too, but where both say that one proposition holds. `subsumesInfo` goes
+/// by the look of the type there, and the kernel has to say it, which needs the import's constants: those clashes are
+/// returned.
 fn check_import_conflicts(
     s: &ImportState,
     imports: &LArray<Import>,
     parts: &ImportParts,
-) -> Result<(), IoError> {
+    trees: &[Obj],
+) -> Result<Vec<Clash>, IoError> {
     use crate::env::const_trie as ct;
+    let all = clashes(trees, &ct::collect_duplicates(trees, &[]));
+    if all.is_empty() {
+        return Ok(all);
+    }
+    // (Lean's error is the first of those that it compares)
+    let compared = compared_by_direct_imports(imports, parts);
+    let of_lean = clashes(trees, &ct::collect_duplicates(trees, &compared));
+    let wrong = all.iter().find(|c| c.ty.is_none());
+    if let Some(clash) = of_lean.first().or(wrong) {
+        clash.throw(s)?;
+    }
+    Ok(all)
+}
+
+/// For each module of an import, a bit for each of the import's (first 64) direct imports whose own import had it, at least
+/// at this import's levels: two modules with a bit in common are those that `checkImportConflicts` leaves out. Each direct
+/// import's propagation of `importModulesFrom.go`'s levels is replayed bit-parallel over one reverse pass of the
+/// topologically sorted modules: whether it loaded each module's data (`needsData`) and at the `importAll` level (`allOf`).
+fn compared_by_direct_imports(imports: &LArray<Import>, parts: &ImportParts) -> Vec<u64> {
     use slean_rt::containers::key::Key as _;
     let (modules, module_data) = (&parts.modules, &parts.module_data);
     let n = module_data.len();
@@ -2596,7 +2744,7 @@ fn check_import_conflicts(
     }
     // A certificate covers a module if it loaded its data, at the `importAll` level if this
     // import does.
-    let covered: Vec<u64> = (0..n)
+    (0..n)
         .map(|x| {
             let import_all = modules
                 .get(x)
@@ -2607,50 +2755,7 @@ fn check_import_conflicts(
                 needs_data[x]
             }
         })
-        .collect();
-    let trees = const_trees(module_data);
-    let dups = ct::collect_duplicates(&trees, &covered);
-    if dups.is_empty() {
-        return Ok(());
-    }
-    let first = ct::merge_module_trees_lazy(&trees, &ct::first_entry());
-    let find = |n: &Name| {
-        slean_rt::containers::const_trie::find_val(&first, n)
-            .map(|c| ConstantInfo::cast_ref(c).clone())
-    };
-    for dup in &dups {
-        let d = dup.ctor().expect("a Duplicate");
-        let (name, entries) = (d.field(0), LArray::<Obj>::cast_ref(d.field(1)));
-        let entries = entries.as_slice();
-        let Some(e0) = entries.first() else {
-            continue;
-        };
-        let e0 = e0.ctor().expect("a pair");
-        let (mut winner, i0) = (e0.field(0).clone(), e0.field(1).clone());
-        for e in &entries[1..] {
-            let e = e.ctor().expect("a pair");
-            let (c, i) = (e.field(0), e.field(1));
-            if subsumes_info(
-                &find,
-                ConstantInfo::cast_ref(c),
-                ConstantInfo::cast_ref(&winner),
-            ) {
-                winner = c.clone();
-            } else if !subsumes_info(
-                &find,
-                ConstantInfo::cast_ref(&winner),
-                ConstantInfo::cast_ref(c),
-            ) {
-                throw_already_imported(
-                    s,
-                    Nat::cast_ref(&i0),
-                    Nat::cast_ref(i),
-                    Name::cast_ref(name).clone(),
-                )?;
-            }
-        }
-    }
-    Ok(())
+        .collect()
 }
 
 /// spec 011 FR31: whether `base` extends to the import of `parts` ([`plan_extend`]): its modules
@@ -2737,7 +2842,6 @@ fn assemble_import(
     from: Option<&ExtendBase>,
     tables: &mut Tables,
 ) -> Result<LeanEnvironment, IoError> {
-    use lean_types::lean::const_map::{ConstMap, ConstMapApi as _};
     use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
     use lean_types::lean::environment::{
         Diagnostics, DiagnosticsApi, EffectiveImport, EffectiveImportApi, ImportedModuleApi,
@@ -2759,12 +2863,6 @@ fn assemble_import(
     let t0 = std::time::Instant::now();
     let exts = crate::env::environment::env_ext_mk_initial_ext_states()?;
     let t_initial = t0.elapsed();
-    let constants = |imported: ImportedConsts<ConstantInfo>| {
-        ConstMap::mk(
-            imported,
-            PersistentHashMap::<Name, ConstantInfo>::empty().into_obj(),
-        )
-    };
     let effective: Vec<EffectiveImport> = modules
         .iter()
         .map(|m| m.to_effective_import().clone())
@@ -2821,7 +2919,7 @@ fn assemble_import(
         )
     };
     let public_base = base(
-        constants(public_imported),
+        imported_only(public_imported),
         exts.clone(),
         exts.clone(),
         LArray::new(),
@@ -2852,7 +2950,7 @@ fn assemble_import(
         set_imported_entries_in(exts.clone(), &LArray::from_vec(server_data), 0, &outside)?
     };
     let private_base = base(
-        constants(private_imported),
+        imported_only(private_imported),
         extensions,
         ir_base_exts,
         LArray::from_vec(regions),

@@ -100,16 +100,6 @@ fn parent_of(n: &Obj) -> Obj {
     n.ctor().map_or_else(|| n.clone(), |c| c.field(0).clone())
 }
 
-/// `Name.getNumParts`.
-fn num_parts(mut n: &Obj) -> usize {
-    let mut k = 0;
-    while let Some(c) = n.ctor() {
-        k += 1;
-        n = c.field(0);
-    }
-    k
-}
-
 /// `ConstTrie.Builder`: each prefix's value, the prefixes whose edge from their parent is
 /// recorded, and each prefix's children in the order they were first seen.
 #[derive(Default)]
@@ -132,29 +122,38 @@ impl Builder {
         }
     }
 
-    /// `Builder.toTrie b key fuel`: the subtree for `key`, its children sorted by key hash (Lean's
-    /// `qsort`), no deeper than `fuel`.
-    fn to_trie(&self, key: &Obj, fuel: usize) -> Obj {
-        let val = self.values.get(&Key(key.clone())).cloned();
-        if fuel == 0 {
-            return trie_mk(key.clone(), val, Vec::new());
-        }
-        let mut cs: Vec<Obj> = self
-            .children
-            .get(&Key(key.clone()))
-            .map_or_else(Vec::new, |cs| {
-                cs.iter().map(|c| self.to_trie(c, fuel - 1)).collect()
+    /// `Builder.toTrie b key fuel`: the subtree for `key`, its children sorted by key hash (Lean's `qsort`), without its `fuel`:
+    /// a name is an object made after its prefix, so no edge leads back. As deep as the longest name has parts, whatever the
+    /// stack's size: a pack's modules are built on helpers' stacks.
+    fn to_trie(&self, key: Obj) -> Obj {
+        let children = |key: &Obj| {
+            let cs = self.children.get(&Key(key.clone()));
+            cs.map_or(&[][..], Vec::as_slice).iter()
+        };
+        // (the nodes on the way down, each with the children that are still to be built and those that are)
+        let mut open = vec![(children(&key), Vec::new(), key)];
+        loop {
+            let (left, _, _) = open.last_mut().expect("the root closes last");
+            if let Some(c) = left.next() {
+                open.push((children(c), Vec::new(), c.clone()));
+                continue;
+            }
+            let (_, mut cs, key) = open.pop().expect("looked at above");
+            slean_base::sort::qsort(&mut cs, |a: &Obj, b: &Obj| {
+                name_hash(rt::trie_key(a)) < name_hash(rt::trie_key(b))
             });
-        slean_base::sort::qsort(&mut cs, |a: &Obj, b: &Obj| {
-            name_hash(rt::trie_key(a)) < name_hash(rt::trie_key(b))
-        });
-        trie_mk(key.clone(), val, cs)
+            let val = self.values.get(&Key(key.clone())).cloned();
+            let node = trie_mk(key, val, cs);
+            match open.last_mut() {
+                Some((_, siblings, _)) => siblings.push(node),
+                None => return node,
+            }
+        }
     }
 
-    /// The tree from the anonymous root, deep enough for every name (`depthBound`).
-    fn finish(&self, names: &[Obj]) -> Obj {
-        let fuel = names.iter().map(num_parts).max().unwrap_or(0);
-        self.to_trie(&Obj::boxed(0), fuel)
+    /// The tree from the anonymous root.
+    fn finish(&self) -> Obj {
+        self.to_trie(Obj::boxed(0))
     }
 }
 
@@ -166,7 +165,7 @@ pub fn of_arrays(names: &[Obj], vals: &[Obj]) -> Obj {
         b.values.insert(Key(n.clone()), v.clone());
         b.add_name(n);
     }
-    b.finish(names)
+    b.finish()
 }
 
 /// `ConstTrie.ofNames names`: the tree holding `names` as keys (each value `()`).
@@ -176,7 +175,33 @@ pub fn of_names(names: &[Obj]) -> Obj {
         b.values.insert(Key(n.clone()), Obj::boxed(0));
         b.add_name(n);
     }
-    b.finish(names)
+    b.finish()
+}
+
+/// A name of which the module's tree `t` doesn't say what its lists do: one that a search doesn't find, or finds with another value than
+/// its object of `vals` (none given: of any), or one that the tree has and `names` hasn't, or that it has twice.
+pub fn another_s(t: &Obj, names: &[Obj], vals: Option<&[Obj]>) -> Option<Obj> {
+    let not_found = names.iter().enumerate().find(|(i, n)| {
+        let found = rt::trie_find(t, Name::cast_ref(n));
+        let is = |v: &Obj| vals.is_none_or(|vals| vals.get(*i).is_some_and(|c| c.ptr_eq(v)));
+        !found.is_some_and(is)
+    });
+    if let Some((_, n)) = not_found {
+        return Some(n.clone());
+    }
+    let listed: HashSet<Key> = names.iter().map(|n| Key(n.clone())).collect();
+    // (each name once: a file that no Lean wrote can have a node below several)
+    let mut seen = HashSet::new();
+    let mut left = vec![t];
+    while let Some(t) = left.pop() {
+        let key = Key(rt::trie_key(t).clone());
+        let is = trie_val(t).is_none() || listed.contains(&key);
+        if !seen.insert(key) || !is {
+            return Some(rt::trie_key(t).clone());
+        }
+        left.extend(trie_children(t));
+    }
+    None
 }
 
 /// A candidate of a merge: a module's index (a `Nat`) and its node for one name prefix.

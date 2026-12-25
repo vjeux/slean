@@ -1288,15 +1288,11 @@ fn a_pack_held_module_s_entry_is_built_alone_when_looked_up() {
     let Some(pack) = core_pack(&root) else {
         return;
     };
-    // The pack twice, each under a content id of its own (the header's bytes 48..80): a process
-    // shares what it built of a pack by its content id.
-    let bytes = std::fs::read(&pack).unwrap();
+    // The pack twice, each in a file of its own: a process shares what it built of a pack by the file (spec 017 FR74).
     let [whole, alone] = [1u8, 2].map(|n| {
         let dir = root.join(n.to_string());
         std::fs::create_dir_all(&dir).unwrap();
-        let mut bytes = bytes.clone();
-        bytes[48] ^= n;
-        std::fs::write(dir.join(slean_pack::install::CORE), bytes).unwrap();
+        std::fs::copy(&pack, dir.join(slean_pack::install::CORE)).unwrap();
         dir
     });
     let mut looked_up = std::collections::BTreeMap::new();

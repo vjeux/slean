@@ -29,6 +29,8 @@
 //!   the workspace requires by the name DIR (`<dir>/DIR` in its lakefile is the repository). slean's side
 //!   gets it prebuilt, from a mirror of its CDN made for the scenario (spec 035); a step's edits of
 //!   `DIR/…` are made in the workspace's clone of it;
+//! - `--! no-library MODULE`: no library of the workspace has the module since this step, whose file an earlier build
+//!   left: slean's editor MUST refuse an import of it by name in this step, where stock Lean's reads that file (spec 031 FR138);
 //! - `--! clean`: the step deletes the workspace's `.lake` before it builds;
 //! - `--! toolchain stock`, `slean` or `other`: from this step on, that toolchain builds and looks at
 //!   the workspace on slean's side (stock Lean's side is all stock), so that they take turns in one
@@ -100,6 +102,9 @@ const MORE_MODULES: usize = 70;
 /// The most files a workspace may have for the editor to show them all.
 const MOST_SHOWN: usize = 20;
 
+/// The root of a workspace's program, which no library has.
+const ROOT: &str = "Main";
+
 /// Where those modules lie, in the library `Adv`: they import nothing, and nothing imports them.
 const MORE: &str = "Adv/More";
 
@@ -166,6 +171,8 @@ pub struct Step {
     pub keep_times: bool,
     /// Whether the step's build fails.
     pub fails: bool,
+    /// The modules that no library has since this step, though an earlier build left their files.
+    pub no_library: Vec<String>,
     /// Seconds between the step's edits and its build.
     pub wait: u64,
     /// Whose turn it is on slean's side from this step on, when it changes.
@@ -386,6 +393,10 @@ pub fn parse(text: &str) -> Result<Scenario, String> {
             "keep-times" => {
                 let i = step(&mut s)?;
                 s.steps[i].keep_times = true;
+            }
+            "no-library" if !rest.is_empty() => {
+                let i = step(&mut s)?;
+                s.steps[i].no_library.push(rest.to_string());
             }
             "delete" => {
                 let i = step(&mut s)?;
@@ -1720,6 +1731,60 @@ fn import_refused(answer: &str) -> bool {
 /// How often stock Lean's `leanchecker` is asked again after it was killed by a signal.
 const CHECKER_RETRIES: usize = 7;
 
+/// The messages of the build that `answer`, slean's editor's of a file, says went wrong before it.
+fn failed_before(answer: &str) -> Option<impl Iterator<Item = &str>> {
+    let (first, rest) = answer.split_once('\n')?;
+    let own = first
+        .strip_prefix("0:0-1:0 error: `<toolchain>/bin/lake setup-file ")?
+        .strip_suffix(" -` failed:")?;
+    let said = rest.trim_end().strip_prefix("\nstderr:\n")?;
+    let said = said.strip_suffix("\nFailed to build module dependencies.")?;
+    // (a job's line has no number here, `setup_messages`; what's left of the file's own is that its import failed)
+    let job = |l: &str| ["✔ ", "⚠ ", "✖ ", "ℹ "].iter().any(|g| l.starts_with(g));
+    Some(said.lines().filter(move |l| !job(l) && !l.contains(own)))
+}
+
+/// spec 031 FR138: of a file that imports the root of a `lean_exe`, slean's editor builds the root first, as both sides do with a library's
+/// module. So after a build that failed it says what went wrong in that `build`, where stock Lean's editor, which builds nothing for such an
+/// import, says that a module's file isn't there, or reads the root's old one though its own build lists the root as failed (`theirs`).
+/// Whether `answer` is that, and has no line that stock Lean's build hasn't got, but for what it says of a circle of imports: that begins where
+/// a build came upon it, and the import that's called bad there is another one of the circle's.
+fn says_what_the_build_said(answer: &str, theirs: &str, build: &str) -> bool {
+    let refused = ["object file ", "unknown module prefix "]
+        .iter()
+        .any(|e| theirs.starts_with(&format!("0:0-0:0 error: {e}")));
+    let of_build: BTreeSet<&str> = build.lines().collect();
+    let circle = of_build.contains("error: build cycle detected:");
+    let failed = |module: &str| of_build.contains(format!("- {module}").as_str());
+    let around = |l: &str| {
+        let bad = l
+            .strip_prefix("error: ")
+            .and_then(|l| l.split_once(".lean: bad import '"));
+        circle
+            && match bad {
+                Some((file, module)) => {
+                    failed(&file.replace('/', ".")) && failed(module.trim_end_matches('\''))
+                }
+                None => l.starts_with("  ") && l.contains("/+"),
+            }
+    };
+    let Some(said) = failed_before(answer) else {
+        return false;
+    };
+    let said: Vec<&str> = said.collect();
+    (refused || failed(ROOT))
+        && said.iter().any(|l| l.starts_with("error: "))
+        && said.iter().all(|l| of_build.contains(l) || around(l))
+}
+
+/// spec 031 FR138: whether `answer`, slean's editor's, refuses an import of `module` since no library has it.
+fn refuses_what_no_library_has(answer: &str, module: &str) -> bool {
+    let line =
+        format!(": imports `{module}`, which no library or executable of the workspace has.");
+    let own = answer.lines().filter(|l| l.contains(&line)).count();
+    own == 1 && failed_before(answer).is_some_and(|mut others| others.all(|l| l.ends_with(':')))
+}
+
 /// Whether what a view shows is a crash: its command's own, or that of what `lake env` ran.
 fn crashed(view: &str) -> bool {
     view.starts_with("killed by signal ") || view.starts_with("exit code 139\n")
@@ -1739,6 +1804,9 @@ fn differences(
             0 => "the first build".to_string(),
             _ => format!("step {n} ({})", scenario.steps[n - 1].title),
         };
+        let step = n.checked_sub(1).map(|i| &scenario.steps[i]);
+        let fails = step.map_or(scenario.fails, |s| s.fails);
+        let mut no_library: BTreeSet<&String> = step.iter().flat_map(|s| &s.no_library).collect();
         for (view, text) in &s.views {
             // slean's second `lean` run and its REPL are held to stock Lean's one run, and stock
             // Lean's checker on slean's files to its run on its own.
@@ -1768,6 +1836,18 @@ fn differences(
                 continue;
             }
             if !crate::normalize::same_output(text, &theirs) {
+                let build = r.views.get("build").map_or("", String::as_str);
+                let root = fails && *view == format!("editor of `import {ROOT}`");
+                if root && says_what_the_build_said(text, &theirs, build) {
+                    continue;
+                }
+                let refused = |m: &&&String| refuses_what_no_library_has(text, m);
+                if view.starts_with("editor")
+                    && let Some(m) = no_library.iter().find(refused).copied()
+                {
+                    no_library.remove(m);
+                    continue;
+                }
                 out.push(format!(
                     "{title}: {view}{} (- reference, + slean):\n{}",
                     of.map_or(String::new(), |of| format!(" against stock Lean's {of}")),
@@ -1775,6 +1855,9 @@ fn differences(
                 ));
             }
         }
+        out.extend(no_library.iter().map(|m| {
+            format!("{title}: slean's editor doesn't refuse an import of `{m}`, against its `--! no-library`")
+        }));
         for view in r.views.keys().filter(|v| !s.views.contains_key(*v)) {
             out.push(format!("{title}: slean has no {view}"));
         }
@@ -2052,6 +2135,98 @@ mod tests {
             "exit code 1\n{said}error: x\n{refused}"
         )));
         assert!(!import_refused("exit code 0\n"));
+    }
+
+    /// spec 031 FR138, spec 040 FR93: of a file that imports a program's root, slean's editor may say what went wrong in the step's build, and
+    /// nothing else, where stock Lean's says that a file isn't there. That a module has no library is said where the scenario says so.
+    #[test]
+    fn an_editor_says_of_a_programs_root_what_the_build_said() {
+        let theirs = "0:0-0:0 error: object file '<dir>/A.olean' of module Adv.A does not exist\n";
+        let build = "exit code 1\n- Adv.A\n  hint\nSome required targets logged failures:\nerror: Adv/A.lean:1:0: x\nerror: build failed";
+        let says = |lines: &str| {
+            format!(
+                "0:0-1:0 error: `<toolchain>/bin/lake setup-file <dir>/Probe_Main.lean -` failed:\n\nstderr:\n{lines}\nFailed to build module dependencies.\n"
+            )
+        };
+        let good = says(
+            "✖ Building Adv.A\nerror: Adv/A.lean:1:0: x\n  hint\nSome required targets logged failures:\n- Adv.A",
+        );
+        assert!(says_what_the_build_said(&good, theirs, build));
+        for (answer, theirs) in [
+            // (a message that the build hasn't got; none at all; an answer of another kind; and stock Lean's that is no refusal)
+            (good.replace("1:0: x", "1:0: y"), theirs),
+            (says("✖ Building Adv.A"), theirs),
+            ("5:0-5:7 information: 10\n".to_string(), theirs),
+            (good.clone(), "5:0-5:7 information: 10\n"),
+        ] {
+            assert!(
+                !says_what_the_build_said(&answer, theirs, build),
+                "{answer}"
+            );
+        }
+        // Stock Lean's editor reads the root's old file, though its build says that the root failed.
+        let old = "5:0-5:7 information: 10\n";
+        let bad = says("✖ Running Main\nerror: Main.lean: bad import 'Adv.X'\n- Main");
+        let failed =
+            "exit code 1\n- Main\nerror: Main.lean: bad import 'Adv.X'\nerror: build failed";
+        assert!(says_what_the_build_said(&bad, old, failed));
+        assert!(!says_what_the_build_said(&good, old, failed));
+        assert!(!says_what_the_build_said(
+            &bad,
+            old,
+            &failed.replace("- Main", "- Adv.X")
+        ));
+        // What's said of a circle, which each build enters elsewhere; that there is one, both have to say.
+        let circle = says(
+            "✖ Running Adv.A\nerror: build cycle detected:\n  a/+Adv.B:importInfo\n✖ Running Adv.B\nerror: Adv/B.lean: bad import 'Adv.A'\n- Main",
+        );
+        let round = "exit code 1\n  a/+Adv.C:importInfo\n- Adv.A\n- Adv.B\n- Main\nerror: Adv/A.lean: bad import 'Adv.B'\nerror: build cycle detected:";
+        assert!(says_what_the_build_said(&circle, old, round));
+        assert!(!says_what_the_build_said(&circle, old, failed));
+        assert!(!says_what_the_build_said(
+            &circle,
+            old,
+            &round.replace("- Adv.B\n", "")
+        ));
+        let gone = says(
+            "✖ Running setup-file <dir>/Probe_Main.lean\nerror: <dir>/Probe_Main.lean: imports `Adv.B`, which no library or executable of the \
+             workspace has. The one that `<dir>/Adv/B.slean` holds is from an earlier build. Add `Adv.B` to a `lean_lib`, or take the import out\n\
+             Some required targets logged failures:\n- setup-file <dir>/Probe_Main.lean",
+        );
+        assert!(refuses_what_no_library_has(&gone, "Adv.B"));
+        assert!(!refuses_what_no_library_has(&gone, "Adv.A"));
+        assert!(!refuses_what_no_library_has(&good, "Adv.B"));
+
+        // Beside each other in one scenario: the root's in a step that fails, the other in the step that names it, and in no other.
+        let text = "About.\n--! file Adv/B.lean\ndef b := 1\n--! file Main.lean\nimport Adv.B\n--! step bad\n--! fails\n--! edit Adv/B.lean: 1 ==> x\n\
+                    --! step gone\n--! no-library Adv.B\n--! edit Adv/B.lean: x ==> 2\n";
+        let s = parse(text).unwrap();
+        assert_eq!(s.steps[1].no_library, ["Adv.B"]);
+        let run = |of: [(&str, &str); 3]| RebuildRun {
+            steps: of
+                .into_iter()
+                .map(|(view, text)| Seen {
+                    views: [("build", build), (view, text)]
+                        .into_iter()
+                        .map(|(k, t)| (k.to_string(), t.to_string()))
+                        .collect(),
+                    ..Seen::default()
+                })
+                .collect(),
+            usage: Usage::wall(Duration::ZERO),
+        };
+        let probe = "editor of `import Main`";
+        let stock = run([("editor", "a"), (probe, theirs), ("editor", "b")]);
+        let of = |ours| differences(&s, &stock, &run(ours), Path::new("/nonexistent"));
+        assert_eq!(
+            of([("editor", "a"), (probe, &good), ("editor", &gone)]),
+            Vec::<String>::new()
+        );
+        let d = of([("editor", &gone), (probe, &gone), ("editor", "b")]);
+        assert!(
+            d.len() == 3 && d[2].contains("doesn't refuse an import of `Adv.B`"),
+            "{d:?}"
+        );
     }
 
     /// spec 040 FR93: a wrong value in one view of one step is one difference, naming both.

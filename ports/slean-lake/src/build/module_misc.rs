@@ -35,7 +35,12 @@ use crate::util::io::on_disk as exists;
 #[lean_obj::lean_export("Lake.Module.checkArtifactsExist", world, boxed)]
 pub fn check_artifacts_exist(m: Obj, is_module: bool, skip_ir: bool) -> bool {
     // spec 017 FR45: a module held natively has its parts in its `.slean` (or a store).
-    if crate::build::native_slean::held(&m).is_some() {
+    if let Some((held, _)) = crate::build::native_slean::held(&m) {
+        // spec 017 FR74: its own file, which was damaged, is built again, as an `.olean` is that doesn't validate.
+        if matches!(&held, slean_pack::held::Held::Own(own) if slean_pack::install::open(own).is_err())
+        {
+            return false;
+        }
         // spec 031 FR118: its `.ilean` a pack may hold.
         let ilean = md::ilean_file(m.clone());
         let ilean_held = || {
@@ -523,6 +528,20 @@ pub fn add_import(
         f[7] = wo(mix(mix(take(&mut f[7]), e(8)), wo(e(2))));
     }
     Obj::new_ctor(0, f, 0).finish()
+}
+
+/// spec 031 FR138: `info` with `its`, the trace of files that an import reads and nothing builds, in each of its traces.
+pub(crate) fn add_files(info: Obj, its: Obj) -> Obj {
+    let mix = crate::build::trace::build_trace_mix;
+    let wo = crate::build::trace::without_inputs;
+    let mut info = info;
+    let mut m = info.make_mut().expect("a ModuleImportInfo");
+    for i in 1..8 {
+        let t = mix(m.take(i), its.clone());
+        // (as [`add_import`] keeps them)
+        m.set(i, if matches!(i, 1 | 6) { t } else { wo(t) });
+    }
+    info
 }
 
 /// `Lake.Module.clearOutputArtifacts mod`: every output file removed (the archive, oleans,

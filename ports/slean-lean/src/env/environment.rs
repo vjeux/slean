@@ -4558,19 +4558,15 @@ pub fn of_kernel_env(env: KernelEnvironment) -> LeanEnvironment {
     )
 }
 
-/// `mkEmptyEnvironment trustLevel`: an environment with only the initial extension states, its
-/// constant map switched to stage 2 (as `finalizeImport` leaves it), fails while initializing.
-#[lean_obj::lean_export("Lean.mkEmptyEnvironment", io, boxed)]
-pub fn mk_empty_environment(trust_level: u32) -> Result<LeanEnvironment, ExtIoError> {
-    use slean_rt::containers::HashMapExt;
-
+/// The `Kernel.Environment` of no module, with the constants `constants` and the extension states `exts`.
+pub(super) fn kernel_env_of(
+    constants: lean_types::lean::const_map::ConstMap,
+    quot_init: bool,
+    exts: LArray<Obj>,
+    trust_level: u32,
+) -> KernelEnvironment {
     use lean_types::lean::environment::{Diagnostics, DiagnosticsApi};
-    if lean_types::externs::init::system::io::initializing() {
-        return Err(ext_io_user_error(
-            "environment objects cannot be created during initialization",
-        ));
-    }
-    let exts = env_ext_mk_initial_ext_states()?;
+    use slean_rt::containers::HashMapExt;
     let header = lean_types::compat::env_header_mk(
         trust_level,
         Name::anonymous(),
@@ -4583,12 +4579,10 @@ pub fn mk_empty_environment(trust_level: u32) -> Result<LeanEnvironment, ExtIoEr
         LArray::new(),
         LArray::new(),
     );
-    // `SMap.empty.switch` up to v4.36, v4.37's `{}` (`ConstMap`).
-    let constants = slean_rt::containers::const_map::empty();
     let ext_gens = crate::env::environment::ensure_gens_array_size_port(LArray::new());
-    let kenv = lean_types::compat::kernel_env_mk(
+    lean_types::compat::kernel_env_mk(
         constants,
-        false,
+        quot_init,
         Diagnostics::mk(PersistentHashMap::<Name, Nat>::empty().into_obj(), false),
         slean_rt::containers::const_map::empty_const_mod_idx(),
         exts.clone(),
@@ -4596,7 +4590,22 @@ pub fn mk_empty_environment(trust_level: u32) -> Result<LeanEnvironment, ExtIoEr
         ext_gens,
         Nat::small(0),
         header,
-    );
+    )
+}
+
+/// `mkEmptyEnvironment trustLevel`: an environment with only the initial extension states, its
+/// constant map switched to stage 2 (as `finalizeImport` leaves it), fails while initializing.
+#[lean_obj::lean_export("Lean.mkEmptyEnvironment", io, boxed)]
+pub fn mk_empty_environment(trust_level: u32) -> Result<LeanEnvironment, ExtIoError> {
+    if lean_types::externs::init::system::io::initializing() {
+        return Err(ext_io_user_error(
+            "environment objects cannot be created during initialization",
+        ));
+    }
+    let exts = env_ext_mk_initial_ext_states()?;
+    // `SMap.empty.switch` up to v4.36, v4.37's `{}` (`ConstMap`).
+    let constants = slean_rt::containers::const_map::empty();
+    let kenv = kernel_env_of(constants, false, exts, trust_level);
     // `{ base := .const kenv, importRealizationCtx? := none }`
     Ok(of_kernel_env(kenv))
 }

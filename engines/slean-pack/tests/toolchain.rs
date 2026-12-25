@@ -60,6 +60,32 @@ fn module_packs_give_back_the_module_files() {
     }
 }
 
+/// spec 017 FR50: names of one hash (Lean's has one for all numbers from 2^64 on, and 17) are where Lean's sort leaves them in the tree of
+/// a v4.37 module's names, which isn't in the order that the module has them in. Stock Lean writes the module.
+#[test]
+fn names_of_one_hash_lie_as_lean_sorts_them() {
+    let stock = slean_test_env::stock_toolchain().unwrap_or_else(|e| panic!("{e}"));
+    let dir = std::env::temp_dir().join(format!("slean-pack-hash-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let text = "import Lean\nopen Lean\nrun_cmd do\n  for n in [44, 33, 2 ^ 64 + 50, 10, 2 ^ 64 + 7, 12, 2 ^ 64 + 26, 2 ^ 64 + 54, 5] do\n    \
+                Elab.Command.liftCoreM <| addDecl <| .axiomDecl\n      \
+                { name := .num `a n, levelParams := [], type := .const ``Nat [], isUnsafe := false }\n";
+    std::fs::write(dir.join("A.lean"), text).unwrap();
+    let made = std::process::Command::new(stock.join("bin/lean"))
+        .args(["-o", "A.olean", "A.lean"])
+        .current_dir(&dir)
+        .output()
+        .unwrap();
+    assert!(made.status.success(), "{made:?}");
+    let img = Image::open_module(&dir.join("A.olean")).unwrap();
+    let pack = adapter::module_pack(&name!("A").into(), &img, None, Vec::new()).unwrap();
+    let back = adapter::module_files(&Pack::of_bytes(pack).unwrap()).unwrap();
+    let of_lean = slean_olean::writer::recompact_with(&img, true).unwrap();
+    let _ = std::fs::remove_dir_all(&dir);
+    assert_eq!(back.len(), of_lean.len());
+    assert!(back[0].1 == of_lean[0], "the module's file differs");
+}
+
 /// spec 017 FR46: a module's code alone, as `leanir` writes it: its `.ir` is a pack that gives back both files that Lean
 /// writes, byte for byte, its `.ir.sig` one that gives back the first. Who reads the file at its path is given the bytes
 /// of Lean's.

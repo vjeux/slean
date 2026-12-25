@@ -1,7 +1,8 @@
 -- min-lean: 4.37.0 (stock Lean before it asks again of every two imported modules, and refuses `Adv.Above`)
 Two modules with a theorem of one name and one type. Who imports them for what they show has two axioms, and is refused where the
 type doesn't say that it's a proposition, unless a module it imports had both already, which was asked when that one was compiled
-(`checkImportConflicts`). `Adv.Both` takes them with all that they hold, two theorems, and may; so may whatever imports `Adv.Both`.
+(`checkImportConflicts`). `Adv.Both` takes them with all that they hold, two theorems, and may; so may whatever imports `Adv.Both`:
+slean compares the two there again, and its kernel finds that the type is a proposition (spec 017 FR20).
 slean's `lake build` compiles all of it in one process, where an import goes on from an earlier one (spec 011 FR31).
 
 --! file Adv/Base.lean
