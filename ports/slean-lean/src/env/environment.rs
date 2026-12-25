@@ -3,6 +3,7 @@
 //! additions, and every path of theirs, Lean's panics included, in Rust (the all-Rust binary has no
 //! compiled original to fall back on).
 
+use crate::reuse::kept::{Whom, look};
 use lean_obj::closure::Closure;
 use lean_obj::monad::Keeper;
 use lean_obj::{LArray, Nat, Obj, Value};
@@ -182,7 +183,7 @@ fn record_write(ext: &EnvExtension<Obj>, env: &LeanEnvironment, f: &Obj) {
                 return;
             }
         }
-        _ => crate::reuse::kept::look(f, || state_now(ext, env)),
+        _ => look(Whom::Extension(fp), f, || state_now(ext, env)),
     }
     match local_state(ext, env) {
         Some((idx, before)) => {
@@ -203,7 +204,7 @@ pub(crate) fn record_op_write(ext: &EnvExtension<Obj>, op: &Obj) {
         return;
     }
     let fp = ext_key(ext);
-    crate::reuse::kept::look(op, || None);
+    look(Whom::Extension(fp), op, || None);
     keyed::write_entry(fp, op);
     ENTRY_WRITE.set(Some((fp, true)));
 }
@@ -606,7 +607,7 @@ pub fn add_entry(
 ) -> LeanEnvironment {
     if slean_record::recording_enabled() {
         let fp = ext_key(ext.to_env_extension());
-        crate::reuse::kept::look(&b, || None);
+        look(Whom::Extension(fp), &b, || None);
         // Closures by contents: an attribute's entry holds its handler (`macro_rules`, `syntax`).
         let efp = slean_record::keyed::entry_digest(&b);
         slean_record::write_ext_entry(fp, efp);

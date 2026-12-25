@@ -6,8 +6,8 @@ name: release-check
 #                only where `cargo xtask release c-libraries` names a key that we don't have yet
 #   train        a Mac runs the instrumented `lean` over some of Lean's own tests, for Apple Silicon's profile
 #   verify       a machine of each platform runs `release verify` on its archive: the very file that is attached afterwards
-# The files for the last two are in a draft release of ours, which nobody else sees and which is deleted then. Nothing here
-# compiles slean, and nothing here publishes.
+# The files for the last two are in a draft release of ours, which nobody else sees and which is deleted then; an archive and its
+# installer may be in the release's own draft, where they stay. Nothing here compiles slean, and nothing here publishes.
 run-name: ${{ inputs.what }} ${{ inputs.files }}
 
 on:
@@ -18,6 +18,10 @@ on:
         required: true
       files:
         description: "train, verify: the tag of the draft release that has the files"
+        required: false
+        default: ""
+      release:
+        description: "verify: the tag of the release whose own draft has the archives and installers, if it has them"
         required: false
         default: ""
       platforms:
@@ -59,10 +63,13 @@ jobs:
         platform: ${{ fromJSON(inputs.platforms) }}
     env:
       FILES: ${{ inputs.files }}
+      RELEASE: ${{ inputs.release }}
       PLATFORM: ${{ matrix.platform }}
       GH_TOKEN: ${{ github.token }}
     steps:
       - run: gh release download "$FILES" --repo "$GITHUB_REPOSITORY" --dir files --pattern "xtask-$PLATFORM*" --pattern "slean-install-$PLATFORM*" --pattern "slean-start-test-$PLATFORM*" --pattern "*-$PLATFORM.tar.zst*"
+      - if: inputs.release != ''
+        run: gh release download "$RELEASE" --repo "$GITHUB_REPOSITORY" --dir files --clobber --pattern "slean-install-$PLATFORM*" --pattern "slean-*-$PLATFORM.tar.zst"
       - uses: actions/upload-artifact@v7
         with:
           name: files-${{ matrix.platform }}

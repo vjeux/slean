@@ -228,10 +228,15 @@ fn in_tree(
     listed: Vec<(Ptr, Option<Ptr>)>,
     but: &FxHashSet<Ptr>,
 ) -> Result<()> {
-    if p.is_scalar() {
-        return Ok(());
-    }
     let img = fields.img;
+    if p.is_scalar() {
+        // (an import takes that for a tree without any)
+        let Some(&(n, _)) = listed.first() else {
+            return Ok(());
+        };
+        let n = img.name_string(n)?;
+        return Err(corrupt(format!("{n} is listed, and there is no tree")));
+    }
     let mut left: FxHashMap<Vec<Component<'_>>, Option<Ptr>> = FxHashMap::default();
     // Such names, and what they begin with.
     let mut unread: FxHashSet<Ptr> = FxHashSet::default();
@@ -610,6 +615,8 @@ mod tests {
         imports: Vec<&'static str>,
         #[allow(clippy::type_complexity)]
         tree: Option<fn(&mut Vec<(&'static str, usize)>)>,
+        /// Whether the place of the tree says that there's none.
+        no_tree: bool,
     }
 
     /// What stands between two nodes of a tree with the key `X`.
@@ -730,7 +737,8 @@ mod tests {
                 let root = enc.ctor(1, vec![Child::Scalar(1), top], vec![]);
                 let none = enc.array(vec![]);
                 let extra = enc.ctor(1, vec![Child::Scalar(1), none], vec![]);
-                fields.push(enc.ctor(1, vec![root], vec![]));
+                let tree = enc.ctor(1, vec![root], vec![]);
+                fields.push(if h.no_tree { Child::Scalar(1) } else { tree });
                 fields.push(enc.ctor(1, vec![extra], vec![]));
             }
             roots.push(enc.ctor(0, fields, vec![1]));
@@ -742,7 +750,11 @@ mod tests {
             slean_base::lean_release::VERSION,
             slean_base::lean_release::GITHASH,
         );
-        let write = |root| c.write_part(&graph, root, version, commit, 1, 4).unwrap();
+        let format = crate::header::FORMATS[0];
+        let write = |root| {
+            c.write_part(&graph, root, version, commit, 1, format)
+                .unwrap()
+        };
         roots.into_iter().map(write).collect()
     }
 
@@ -761,6 +773,7 @@ mod tests {
             constants: vec![p, t],
             imports: vec!["Init"],
             tree: None,
+            no_tree: false,
         }
     }
 
@@ -864,6 +877,7 @@ mod tests {
             constants: vec![p],
             imports: vec!["Init"],
             tree: None,
+            no_tree: false,
         };
         let e = said(written(|p, t| vec![both(p.clone(), t), one(p)]));
         assert!(e.contains("X.t is another constant"), "{e}");
@@ -889,6 +903,7 @@ mod tests {
                 constants,
                 imports: vec!["Init"],
                 tree: None,
+                no_tree: false,
             };
             let files = written_of(|all| held(all).map(holds).into());
             check_as(&opened(files), minor).map_or_else(|e| e.to_string(), |()| "right".into())
@@ -1010,6 +1025,14 @@ mod tests {
         // (a search goes on in one of the two)
         let e = with(|leaves| leaves.insert(1, (NEXT_X, 0)));
         assert!(e.contains("X is another in the tree"), "two nodes: {e}");
+        let e = said(written(|p, t| {
+            vec![Holds {
+                tree: Some(|_| ()),
+                no_tree: true,
+                ..both(p, t)
+            }]
+        }));
+        assert!(e.contains("X.p is listed, and there is no tree"), "{e}");
         // A key that says another hash of itself than its name has: the order would be another one.
         let files = written(|p, t| {
             vec![Holds {
@@ -1087,7 +1110,9 @@ mod tests {
             slean_base::lean_release::GITHASH,
         );
         let mut c = Compactor::new(0x1000_0000);
-        let file = c.write_part(&graph, root, version, commit, 1, 2).unwrap();
+        let format = crate::header::FORMATS[0];
+        let file = c.write_part(&graph, root, version, commit, 1, format);
+        let file = file.unwrap();
         let img = opened(vec![file]);
         let all: Vec<Ptr> = img.array(img.root()).unwrap().collect();
         let (trees, rest) = all.split_at(trees.len());

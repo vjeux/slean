@@ -76,11 +76,7 @@ pub fn init_cache_for_input(x0: &LString) -> ParserCache {
 }
 
 /// `Lean.Parser.InputContext.atEnd`.
-#[lean_obj::lean_export("Lean.Parser.InputContext.atEnd", boxed)]
-pub fn input_context_at_end_entry(x0: &InputContext, x1: &PosRaw) -> bool {
-    crate::env::raw_fields::read_the_file();
-    input_context_at_end(x0, x1)
-}
+#[lean_obj::lean_export("Lean.Parser.InputContext.atEnd", boxed, reads = file)]
 pub fn input_context_at_end(x0: &InputContext, x1: &PosRaw) -> bool {
     match x1.byte_idx().to_small() {
         Some(i) => t::input_at_end(x0, i),
@@ -89,11 +85,7 @@ pub fn input_context_at_end(x0: &InputContext, x1: &PosRaw) -> bool {
 }
 
 /// `Lean.Parser.InputContext.input`: the input up to `endPos`.
-#[lean_obj::lean_export("Lean.Parser.InputContext.input", boxed)]
-pub fn input_context_input_entry(x0: &InputContext) -> LString {
-    crate::env::raw_fields::read_the_file();
-    input_context_input(x0)
-}
+#[lean_obj::lean_export("Lean.Parser.InputContext.input", boxed, reads = file)]
 pub fn input_context_input(x0: &InputContext) -> LString {
     slean_rt::string::utf8_extract(x0.input_string(), &Nat::small(0), x0.end_pos().byte_idx())
 }
@@ -167,7 +159,7 @@ pub fn parser_fn_run(
 }
 
 /// `Lean.Parser.ParserState.allErrors`.
-#[lean_obj::lean_export("Lean.Parser.ParserState.allErrors")]
+#[lean_obj::lean_export("Lean.Parser.ParserState.allErrors", reads = place)]
 pub fn parser_state_all_errors(x0: ParserState) -> LArray<Prod<PosRaw, Prod<SyntaxStack, Error>>> {
     let mut a = x0.recovered_errors().clone();
     if let Some(e) = x0.error_msg().get() {

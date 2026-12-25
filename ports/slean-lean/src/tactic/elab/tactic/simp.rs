@@ -408,9 +408,10 @@ pub fn tactic_to_discharge(t: &mut TacticM<'_>, tactic_code: &Syntax) -> TacticR
     let state_ref = lean_obj::monad::LeanRef::<Obj>::alloc(t.inner_mut().get_state().into_obj());
     let ctx = t.inner().ctx().clone();
     let r = state_ref.as_obj().clone();
-    let disch = Closure::from_monadic_fn_local::<lean_types::monad::MetaSimpFamily>(
+    let disch = Closure::monadic_over::<lean_types::monad::MetaSimpFamily, _>(
+        (r, tactic_code, ctx),
         1,
-        move |m, args| {
+        move |m, (r, tactic_code, ctx), args| {
             let e = lean_types::lean::expr::Expr::from_obj(args[0].clone());
             let r = (|| -> MetaResult<lean_types::Option<lean_types::lean::expr::Expr>> {
                 let m = m.inner_mut().inner_mut();
@@ -423,18 +424,20 @@ pub fn tactic_to_discharge(t: &mut TacticM<'_>, tactic_code: &Syntax) -> TacticR
                     lean_obj::monad::LeanRef::<Obj>::new(r.clone()).expect("IO.Ref Term.State");
                 let s = lean_types::lean::elab::term::term_elab_m::TermState::from_obj(cell.get());
                 let (code, mvar2) = (tactic_code.clone(), mvar.clone());
-                let run_tac = Closure::from_monadic_fn_local::<lean_types::monad::TermFamily>(
+                let run_tac = Closure::monadic_over::<lean_types::monad::TermFamily, _>(
+                    (code, mvar2),
                     0,
-                    move |m, _| {
+                    move |m, (code, mvar2), _| {
                         let r =
                             (|| -> MetaResult<lean_types::Option<lean_types::lean::expr::Expr>> {
                                 let (code, mvar3) = (code.clone(), mvar2.clone());
-                                let body = Closure::from_monadic_fn_local::<
-                                    lean_types::monad::TermFamily,
-                                >(0, move |m, _| {
-                                    let r = (|| -> MetaResult<lean_types::Option<lean_types::lean::expr::Expr>> {
+                                let body = Closure::monadic_over::<lean_types::monad::TermFamily, _>(
+                                    (code, mvar3),
+                                    0,
+                                    move |m, (code, mvar3), _| {
+                                        let r = (|| -> MetaResult<lean_types::Option<lean_types::lean::expr::Expr>> {
                             let (code, mvar4) = (code.clone(), mvar3.clone());
-                            let synth = Closure::from_monadic_fn_local::<lean_types::monad::TermFamily>(0, move |m, _| {
+                            let synth = Closure::monadic_over::<lean_types::monad::TermFamily, _>((mvar4, code), 0, move |m, (mvar4, code), _| {
                                 use lean_types::lean::elab::term::term_elab_m::{TacticMVarKind, TacticMVarKindApi as _};
                                 crate::elab::synthetic_m_vars::run_tactic(
                                     m,
@@ -454,8 +457,9 @@ pub fn tactic_to_discharge(t: &mut TacticM<'_>, tactic_code: &Syntax) -> TacticR
                                 Ok(lean_types::Option::some(result))
                             }
                         })();
-                                    r.map(|v| v.into_obj()).map_err(|e| e.into_obj())
-                                });
+                                        r.map(|v| v.into_obj()).map_err(|e| e.into_obj())
+                                    },
+                                );
                                 ::lean_obj::retype_result(crate::elab::term::term_elab_m::without_modifying_elab_meta_state_with_info(m, body.into_obj()))
                             })();
                         // `try ... catch _ => return none` (runtime exceptions propagate).
@@ -937,8 +941,11 @@ fn elab_simp_theorem(
     use lean_types::lean::elab::tactic::simp::ElabSimpArgResultApi as _;
     use lean_types::lean::meta::tactic::simp::simp_theorems::{SimpEntry, SimpEntryApi as _};
     let stx2 = stx.clone();
-    let body = Closure::from_monadic_fn_local::<lean_types::monad::TermFamily>(0, move |m, _| {
-        let r = (|| -> MetaResult<lean_types::Option<lean_types::Prod<LArray<Name>, lean_types::lean::expr::Expr>>> {
+    let body = Closure::monadic_over::<lean_types::monad::TermFamily, _>(
+        stx2,
+        0,
+        move |m, stx2, _| {
+            let r = (|| -> MetaResult<lean_types::Option<lean_types::Prod<LArray<Name>, lean_types::lean::expr::Expr>>> {
             crate::tactic::elab::tactic::rcases::with_ref_term_pub(m, &stx2, |m| {
                 let e = crate::elab::term::term_elab_m::elab_term(m, stx2.clone(), lean_types::Option::none(), true, true)?;
                 crate::elab::synthetic_m_vars::synthesize_synthetic_mvars(m, lean_types::lean::elab::synthetic_m_vars::PostponeBehavior::from_repr(1), true)?;
@@ -956,8 +963,9 @@ fn elab_simp_theorem(
                 }
             })
         })();
-        r.map(|v| v.into_obj()).map_err(|e| e.into_obj())
-    });
+            r.map(|v| v.into_obj()).map_err(|e| e.into_obj())
+        },
+    );
     let thm_q: lean_types::Option<lean_types::Prod<LArray<Name>, lean_types::lean::expr::Expr>> =
         ::lean_obj::retype(
             crate::elab::term::term_elab_m::without_modifying_elab_meta_state_with_info(

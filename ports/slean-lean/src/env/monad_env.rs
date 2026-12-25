@@ -154,7 +154,7 @@ fn with_env(
 }
 /// `setEnv env`: `modifyEnv fun _ => env`.
 pub fn set_env(menv: MonadEnv<Obj>, env: LeanEnvironment) -> Obj {
-    let f = Closure::from_fn_local(1, move |_| env.clone().into_obj());
+    let f = Closure::over(env, 1, move |env, _| env.clone().into_obj());
     Closure::cast_ref(menv.modify_env()).apply1(f.into_obj())
 }
 fn name_cap(c: &[Obj], i: usize) -> Name {

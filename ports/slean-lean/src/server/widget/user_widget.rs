@@ -516,9 +516,8 @@ pub mod exports {
     ) -> Result<(), Exception> {
         super::save_panel_widget_info(m, hash, props, stx)
     }
-    #[lean_obj::lean_export("Lean.Widget.widgetInfosAt?")]
+    #[lean_obj::lean_export("Lean.Widget.widgetInfosAt?", reads = file)]
     pub fn widget_infos_at_q(text: FileMap, t: InfoTree, hover_line: Nat) -> List<UserWidgetInfo> {
-        crate::env::raw_fields::read_the_file();
         super::widget_infos_at_q(text, t, hover_line)
     }
 }

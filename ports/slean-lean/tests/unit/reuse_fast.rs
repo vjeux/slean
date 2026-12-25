@@ -159,13 +159,32 @@ mod tests {
         assert!(conflict(&read(Read::Option { name: 3 }), &changed).is_some());
     }
 
-    /// spec 043 FR24: a command that wrote its line into what it declares stands while its lines do.
+    /// spec 043 FR24, FR30: a command that wrote its line into what it declares, or whose code asked for a line, stands while
+    /// its lines do; one whose code read a byte's place while its bytes do, which an edit on one line moves, too.
     #[test]
     fn a_command_with_its_line_in_it_stands_on_its_line_only() {
-        let mut changed = Changed::default();
-        assert_eq!(conflict(&read(Read::Position), &changed), None);
-        changed.lines = true;
-        assert!(conflict(&read(Read::Position), &changed).is_some());
+        let stands = |r: Read, lines: bool, bytes: bool| {
+            let moved = Moved { lines, bytes };
+            let changed = Changed {
+                moved,
+                ..Changed::default()
+            };
+            conflict(&read(r), &changed).is_none()
+        };
+        let of = |r| [(false, false), (false, true), (true, true)].map(|(l, b)| stands(r, l, b));
+        assert_eq!(of(Read::Position), [true, true, false]);
+        assert_eq!(of(Read::Byte), [true, false, false]);
+        // A labeled `sorry` is in what the command leaves, and its messages stand.
+        assert_eq!(of(Read::Label), [true, true, true]);
+        let changed = Changed {
+            moved: Moved {
+                lines: true,
+                bytes: true,
+            },
+            given_back: true,
+            ..Changed::default()
+        };
+        assert!(conflict(&read(Read::Label), &changed).is_some());
     }
 
     /// spec 031 FR99: a later command keeps its quotation context unless its text's hash is a

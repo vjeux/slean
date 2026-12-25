@@ -342,70 +342,35 @@ pub fn mk_until_pattern(
     ))
 }
 
-type SimprocFn = std::rc::Rc<
-    dyn Fn(
+/// The simproc `f` over the Lean values `held`, as the closure that the methods carry.
+fn simproc_closure<H: lean_obj::closure::Held>(
+    held: H,
+    f: fn(
         &mut lean_types::monad::SimpM<'_>,
+        H,
         Expr,
     )
         -> crate::meta::imports::MetaResult<lean_types::lean::meta::sym::simp::simp_m::Result>,
->;
-
-/// `f >> g` for simprocs (`Simproc.andThen`, `Lean/Meta/Sym/Simp/Simproc.lean`): `g` after `f`
-/// unless `f` is done, its context dependence carried over.
-fn simproc_and_then(f: SimprocFn, g: SimprocFn) -> SimprocFn {
-    use lean_types::lean::meta::sym::simp::simp_m::ResultView;
-    std::rc::Rc::new(move |d, e1| {
-        let r = f(d, e1.clone())?;
-        match r.view() {
-            ResultView::Step { done: true, .. } | ResultView::Rfl { done: true, .. } => Ok(r),
-            ResultView::Rfl {
-                done: false,
-                context_dependent: cd1,
-            } => {
-                let r2 = g(d, e1)?;
-                let r2_cd = match r2.view() {
-                    ResultView::Rfl {
-                        context_dependent, ..
-                    }
-                    | ResultView::Step {
-                        context_dependent, ..
-                    } => context_dependent,
-                    _ => false,
-                };
-                Ok(if cd1 && !r2_cd {
-                    crate::sym::simp::simp_m::result_with_context_dependent(r2)
-                } else {
-                    r2
-                })
-            }
-            ResultView::Step {
-                e_prime,
-                proof,
-                done: false,
-                context_dependent: cd1,
-            } => {
-                let (e2, h1) = (e_prime.clone(), proof.clone());
-                let r2 = g(d, e2.clone())?;
-                crate::sym::simp::result::mk_eq_trans_result(
-                    d.inner_mut().inner_mut(),
-                    &e1,
-                    e2,
-                    h1,
-                    &r2,
-                    cd1,
-                )
-            }
-            _ => Ok(r),
-        }
-    })
+) -> lean_obj::Obj {
+    use lean_obj::Value;
+    lean_obj::closure::Closure::monadic_over::<lean_types::monad::SimpFamily, _>(
+        held,
+        1,
+        move |d, held, mut args| {
+            f(d, held, <Expr as Value>::from_obj(args[0].take()))
+                .map(Value::into_obj)
+                .map_err(Value::into_obj)
+        },
+    )
+    .into_obj()
 }
 
 /// `thms.rewrite Sym.Simp.dischargeSimpSelf` as a simproc.
 fn theorems_rewrite_simproc(
     thms: lean_types::lean::meta::sym::simp::theorems::Theorems,
-) -> SimprocFn {
+) -> lean_obj::Obj {
     use lean_obj::Value;
-    std::rc::Rc::new(move |d, e| {
+    simproc_closure(thms, |d, thms, e| {
         let discharge = lean_obj::closure::Closure::from_monadic_fn::<lean_types::monad::SimpFamily>(
             1,
             |d, mut args| {
@@ -421,20 +386,6 @@ fn theorems_rewrite_simproc(
     })
 }
 
-/// A simproc as the `Sym.Simp.Simproc` closure the methods carry.
-fn simproc_closure(f: SimprocFn) -> lean_obj::Obj {
-    use lean_obj::Value;
-    lean_obj::closure::Closure::from_monadic_fn_local::<lean_types::monad::SimpFamily>(
-        1,
-        move |d, args| {
-            f(d, <Expr as Value>::from_obj(args[0].clone()))
-                .map(Value::into_obj)
-                .map_err(Value::into_obj)
-        },
-    )
-    .into_obj()
-}
-
 /// `vcgen`'s simp methods over the theorems `thms`: `pre := Sym.Simp.beta >> Sym.Simp.reduceProj >>
 /// Sym.Simp.reduceControl`, `post := Sym.Simp.evalGround >> thms.rewrite
 /// Sym.Simp.dischargeSimpSelf`.
@@ -443,18 +394,21 @@ fn vcgen_simp_methods(
 ) -> lean_types::lean::meta::sym::simp::simp_m::Methods {
     use lean_types::lean::meta::sym::simp::eval_ground::{EvalStepConfig, EvalStepConfigApi};
     use lean_types::lean::meta::sym::simp::simp_m::{Methods, MethodsApi};
-    let beta: SimprocFn = std::rc::Rc::new(|d, e| crate::sym::simp::reduce::beta(d, e));
-    let reduce_proj: SimprocFn =
-        std::rc::Rc::new(|d, e| crate::sym::simp::reduce::reduce_proj(d, e));
-    let reduce_control: SimprocFn =
-        std::rc::Rc::new(|d, e| crate::sym::simp::control_flow::reduce_control(d, e));
+    // (`f >> g`: `Simproc.andThen`, `Lean/Meta/Sym/Simp/Simproc.lean`)
+    use crate::tactic_meta::grind_elab::simproc_dsl_builtin::simproc_and_then;
+    let beta = simproc_closure((), |d, (), e| crate::sym::simp::reduce::beta(d, e));
+    let reduce_proj = simproc_closure((), |d, (), e| crate::sym::simp::reduce::reduce_proj(d, e));
+    let reduce_control = simproc_closure((), |d, (), e| {
+        crate::sym::simp::control_flow::reduce_control(d, e)
+    });
     let pre = simproc_and_then(simproc_and_then(beta, reduce_proj), reduce_control);
     // `evalGround`'s default configuration.
     let cfg = EvalStepConfig::mk(lean_obj::Nat::small(255), lean_obj::Nat::small(65536), true);
-    let eval_ground: SimprocFn =
-        std::rc::Rc::new(move |d, e| crate::sym::simp::eval_ground::eval_ground_core(d, &cfg, e));
+    let eval_ground = simproc_closure(cfg, |d, cfg, e| {
+        crate::sym::simp::eval_ground::eval_ground_core(d, &cfg, e)
+    });
     let post = simproc_and_then(eval_ground, theorems_rewrite_simproc(thms));
-    Methods::mk(simproc_closure(pre), simproc_closure(post))
+    Methods::mk(pre, post)
 }
 
 /// `Term.resolveId? term (withInfo := true) <|> Term.elabCDotFunctionAlias? ⟨term⟩`, the first under
@@ -694,7 +648,7 @@ pub fn with_pattern_elab(
     use lean_obj::closure::Closure;
     use lean_types::lean::elab::term::term_elab_m::ContextApi as TermContextApi;
     use lean_types::monad::TermFamily;
-    let outer = Closure::from_monadic_fn_local::<TermFamily>(0, move |m, _| {
+    let outer = Closure::monadic_over::<TermFamily, _>(k, 0, move |m, k, _| {
         let ctx = m.ctx().clone().with_ignore_tc_failures(true);
         let k2 = k.clone();
         m.with_ctx(&ctx, |m| {
@@ -764,7 +718,7 @@ pub fn elab_until_pattern(
     use lean_obj::closure::Closure;
     use lean_types::monad::TermFamily;
     let (prog_ty, p) = (prog_ty.clone(), p.clone());
-    let k = Closure::from_monadic_fn_local::<TermFamily>(0, move |m, _| {
+    let k = Closure::monadic_over::<TermFamily, _>((p, prog_ty), 0, move |m, (p, prog_ty), _| {
         with_ref_term(m, &p, |m| elab_prog_pattern(m, &prog_ty, &p))
             .map(|(_, pat)| lean_obj::Value::into_obj(pat))
             .map_err(lean_obj::Value::into_obj)
@@ -1139,12 +1093,16 @@ pub fn elab_frame_db(
 > {
     use lean_obj::Value;
     use lean_obj::closure::Closure;
-    let (prog_ty, alts) = (prog_ty.clone(), alts.to_vec());
-    let k = Closure::from_monadic_fn_local::<lean_types::monad::TermFamily>(0, move |m, _| {
-        elab_frame_db_body(m, &prog_ty, &alts)
-            .map(Value::into_obj)
-            .map_err(Value::into_obj)
-    });
+    let held = (prog_ty.clone(), lean_obj::LArray::from_vec(alts.to_vec()));
+    let k = Closure::monadic_over::<lean_types::monad::TermFamily, _>(
+        held,
+        0,
+        |m, (prog_ty, alts), _| {
+            elab_frame_db_body(m, &prog_ty, alts.as_slice())
+                .map(Value::into_obj)
+                .map_err(Value::into_obj)
+        },
+    );
     let r = with_pattern_elab(m, k)?;
     Ok(<lean_types::lean::elab::tactic::vc_gen::context::FrameDB as Value>::from_obj(r))
 }
@@ -1429,25 +1387,26 @@ pub fn eval_sym_vcgen(
     let goal = crate::tactic_meta::grind_elab::basic::get_main_goal(t)?;
     let args = parse_args(t.inner_mut(), stx, goal.mvar_id())?;
     let (goal2, args2) = (goal.clone(), args.clone());
-    let k = Closure::from_monadic_fn_local::<GrindFamily>(0, move |g, _| {
-        let res = crate::tactic_do::vc_gen::driver::run(
-            g,
-            &goal2,
-            args2.ctx(),
-            args2.scope(),
-            args2.config().step_limit().get(),
-            args2.frame_db(),
-        )
-        .map_err(Value::into_obj)?;
-        if let Some(alts) = args2.invariant_alts_q().get() {
-            let invs: Vec<lean_types::lean::expr::MVarId> =
-                res.invariants().iter().cloned().collect();
-            let sym = g.inner_mut().inner_mut();
-            elab_remaining_invariants(sym, alts, &invs, res.inline_handled_invariants())
-                .map_err(Value::into_obj)?;
-        }
-        Ok(Value::into_obj(res))
-    });
+    let k =
+        Closure::monadic_over::<GrindFamily, _>((goal2, args2), 0, move |g, (goal2, args2), _| {
+            let res = crate::tactic_do::vc_gen::driver::run(
+                g,
+                &goal2,
+                args2.ctx(),
+                args2.scope(),
+                args2.config().step_limit().get(),
+                args2.frame_db(),
+            )
+            .map_err(Value::into_obj)?;
+            if let Some(alts) = args2.invariant_alts_q().get() {
+                let invs: Vec<lean_types::lean::expr::MVarId> =
+                    res.invariants().iter().cloned().collect();
+                let sym = g.inner_mut().inner_mut();
+                elab_remaining_invariants(sym, alts, &invs, res.inline_handled_invariants())
+                    .map_err(Value::into_obj)?;
+            }
+            Ok(Value::into_obj(res))
+        });
     let result: DriverResult = ::lean_obj::retype(
         crate::tactic_meta::grind_elab::basic::exports::lift_grind_m(t, Value::into_obj(k))?,
     );
@@ -1465,7 +1424,11 @@ pub fn eval_sym_vcgen(
         .cloned()
         .collect();
     let vcs: Vec<Goal> = result.vcs().iter().cloned().collect();
-    let k2 = Closure::from_monadic_fn_local::<GrindFamily>(0, move |g, _| {
+    let held = (
+        lean_obj::LArray::from_vec(invariants),
+        lean_obj::LArray::from_vec(vcs),
+    );
+    let k2 = Closure::monadic_over::<GrindFamily, _>(held, 0, |g, (invariants, vcs), _| {
         let mut goals = Vec::with_capacity(invariants.len() + vcs.len());
         for mv in invariants.iter() {
             goals.push(
@@ -1728,17 +1691,19 @@ pub fn elab_vcgen(
             t.inner_mut().inner_mut(),
             grind_config_no_clean(),
         )?;
-        let k = lean_obj::closure::Closure::from_monadic_fn_local::<
-            lean_types::monad::GrindTacticFamily,
-        >(0, move |gt, _| {
-            let goals = crate::tactic_meta::grind_elab::basic::get_unsolved_goals(gt)
-                .map_err(Value::into_obj)?;
-            if goals.iter().next().is_some() {
-                crate::tactic_meta::grind_elab::basic::eval_grind_tactic(gt, step.clone())
+        let k = lean_obj::closure::Closure::monadic_over::<lean_types::monad::GrindTacticFamily, _>(
+            step,
+            0,
+            |gt, step, _| {
+                let goals = crate::tactic_meta::grind_elab::basic::get_unsolved_goals(gt)
                     .map_err(Value::into_obj)?;
-            }
-            Ok(lean_obj::Obj::boxed(0))
-        });
+                if goals.iter().next().is_some() {
+                    crate::tactic_meta::grind_elab::basic::eval_grind_tactic(gt, step)
+                        .map_err(Value::into_obj)?;
+                }
+                Ok(lean_obj::Obj::boxed(0))
+            },
+        );
         let p = crate::tactic_meta::grind_elab::basic::entry_grind_tactic_m_run_at_goal(
             t,
             goal,

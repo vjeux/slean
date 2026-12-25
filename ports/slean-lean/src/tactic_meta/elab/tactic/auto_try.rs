@@ -236,10 +236,10 @@ pub mod exports {
 
     #[lean_obj::lean_export(
         "_private.Lean.Elab.Tactic.AutoTry.0.Lean.Elab.Tactic.AutoTry.computeAppendSep",
-        boxed
+        boxed,
+        reads = file
     )]
     pub fn compute_append_sep(tactic_seq: &Syntax, file_map: FileMap) -> LString {
-        crate::env::raw_fields::read_the_file();
         crate::tactic_meta::init_ports();
         super::compute_append_sep(tactic_seq, &file_map)
     }

@@ -381,6 +381,7 @@ pub enum ParserDescr {
 
 #[lean_obj::lean_enum("Lean.SourceInfo")]
 #[derive(LeanBEq, LeanRepr)]
+#[lean(reads(place))]
 #[lean(skip(BEq), skip(Repr), skip(Elim))]
 pub enum SourceInfo {
     Original {

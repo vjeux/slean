@@ -778,7 +778,7 @@ mod nested_exception_paps {
 
 /// `nestedExceptionToMessageData`'s `m!"{exPosition.line}:{exPosition.column} {ex.toMessageData}"`
 /// (its `_lam_0`).
-#[lean_obj::lean_export("Lean.Elab.nestedExceptionToMessageData._redArg._lam_0", boxed)]
+#[lean_obj::lean_export("Lean.Elab.nestedExceptionToMessageData._redArg._lam_0", reads = file, boxed)]
 pub fn nested_exception_with_position(
     ex_pos: &lean_obj::Obj,
     ex: lean_obj::Obj,

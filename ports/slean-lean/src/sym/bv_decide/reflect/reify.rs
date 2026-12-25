@@ -15,7 +15,7 @@ use super::basic::{
 use crate::core::rt::trace::MetaStack;
 use crate::sym::expr_match::safe::{app_of, spine};
 use crate::sym::lit_values::{get_bitvec_value, get_nat_value};
-use lean_obj::closure::Closure;
+use lean_obj::closure::{Closure, Held};
 use lean_obj::{LArray, Nat, Obj, Value};
 use lean_types::init::prelude::Name;
 use lean_types::lean::exception::Exception;
@@ -193,20 +193,18 @@ fn opt(e: Option<Expr>) -> lean_types::Option<Expr> {
     }
 }
 
-/// A lazy proof: `f` as a `ReifyM (Option Expr)` action. Thread-local (spec 003 FR13): the
-/// reification runs it on its own thread, and the expressions it captures are not `Send`.
-fn proof_closure(f: impl Fn(&mut ReifyM<'_>) -> Res<Option<Expr>> + 'static) -> Obj {
-    Closure::from_monadic_fn_local::<ReifyFamily>(0, move |m, _| match f(m) {
+/// A lazy proof: `f` over the Lean values `held` as a `ReifyM (Option Expr)` action.
+fn proof_closure<H: Held>(held: H, f: fn(&mut ReifyM<'_>, H) -> Res<Option<Expr>>) -> Obj {
+    Closure::monadic_over::<ReifyFamily, _>(held, 0, move |m, held, _| match f(m, held) {
         Ok(v) => Ok(opt(v).into_obj()),
         Err(e) => Err(e.into_obj()),
     })
     .into_obj()
 }
 
-/// A lazy satisfiability proof: `f` as a `ReifyM Expr` action, thread-local as
-/// [`proof_closure`].
-fn sat_closure(f: impl Fn(&mut ReifyM<'_>) -> Res<Expr> + 'static) -> Obj {
-    Closure::from_monadic_fn_local::<ReifyFamily>(0, move |m, _| match f(m) {
+/// A lazy satisfiability proof: `f` over `held` as a `ReifyM Expr` action.
+fn sat_closure<H: Held>(held: H, f: fn(&mut ReifyM<'_>, H) -> Res<Expr>) -> Obj {
+    Closure::monadic_over::<ReifyFamily, _>(held, 0, move |m, held, _| match f(m, held) {
         Ok(v) => Ok(v.into_obj()),
         Err(e) => Err(e.into_obj()),
     })
@@ -215,7 +213,7 @@ fn sat_closure(f: impl Fn(&mut ReifyM<'_>) -> Res<Expr> + 'static) -> Obj {
 
 /// `pure none` as a lazy proof (the term holds definitionally).
 fn pure_none() -> Obj {
-    proof_closure(|_| Ok(None))
+    proof_closure((), |_, ()| Ok(None))
 }
 
 /// Runs a stored `ReifyM (Option Expr)` action.
@@ -369,9 +367,9 @@ pub fn mk_bin_pred(
             ],
         ),
     )?;
-    let (lhs2, rhs2, le2, re2) = (lhs.clone(), rhs.clone(), lhs_expr.clone(), rhs_expr.clone());
-    let congr_thm = congr_thm.clone();
-    let proof = proof_closure(move |m| {
+    let exprs = (lhs_expr.clone(), rhs_expr.clone());
+    let held = (lhs.clone(), rhs.clone(), congr_thm.clone(), exprs);
+    let proof = proof_closure(held, |m, (lhs2, rhs2, congr_thm, (le2, re2))| {
         let lhs_eval = bv_expr_mk_eval_expr(m, lhs2.width(), lhs2.expr())?;
         let rhs_eval = bv_expr_mk_eval_expr(m, rhs2.width(), rhs2.expr())?;
         let lhs_proof = bv_expr_evals_at_atoms(m, &lhs2)?;
@@ -424,8 +422,8 @@ pub fn mk_get_lsb_d(
             &[&nat(sub.width()), sub.expr(), &idx_expr],
         ),
     )?;
-    let (sub2, se2, ie2) = (sub.clone(), sub_expr.clone(), idx_expr.clone());
-    let proof = proof_closure(move |m| {
+    let held = (sub.clone(), sub_expr.clone(), idx_expr);
+    let proof = proof_closure(held, |m, (sub2, se2, ie2)| {
         let Some(sub_proof) = bv_expr_evals_at_atoms(m, &sub2)? else {
             return Ok(None);
         };
@@ -514,8 +512,9 @@ pub fn mk_gate(
             &[&super::basic::to_expr_gate(gate), lhs.expr(), rhs.expr()],
         ),
     )?;
-    let (l2, r2, le2, re2) = (lhs.clone(), rhs.clone(), lhs_expr.clone(), rhs_expr.clone());
-    let proof = proof_closure(move |m| {
+    let exprs = (lhs_expr.clone(), rhs_expr.clone());
+    let held = (lhs.clone(), rhs.clone(), congr_thm, exprs);
+    let proof = proof_closure(held, |m, (l2, r2, congr_thm, (le2, re2))| {
         let lhs_eval = logical_mk_eval_expr(m, l2.expr())?;
         let rhs_eval = logical_mk_eval_expr(m, r2.expr())?;
         let lhs_proof = bv_logical_evals_at_atoms(m, &l2)?;
@@ -547,8 +546,7 @@ pub fn mk_not(
 ) -> Res<ReifiedBVLogical> {
     let bool_expr = Logic::not(sub.bv_expr().clone());
     let expr = share(m, Expr::app(c(BVLOGICAL_NOT.get()), sub.expr().clone()))?;
-    let (s2, se2) = (sub.clone(), sub_expr.clone());
-    let proof = proof_closure(move |m| {
+    let proof = proof_closure((sub.clone(), sub_expr.clone()), |m, (s2, se2)| {
         let Some(sub_proof) = bv_logical_evals_at_atoms(m, &s2)? else {
             return Ok(None);
         };
@@ -590,9 +588,9 @@ pub fn mk_ite(
             &[discr.expr(), lhs.expr(), rhs.expr()],
         ),
     )?;
-    let (d2, l2, r2) = (discr.clone(), lhs.clone(), rhs.clone());
-    let (de2, le2, re2) = (discr_expr.clone(), lhs_expr.clone(), rhs_expr.clone());
-    let proof = proof_closure(move |m| {
+    let exprs = (discr_expr.clone(), lhs_expr.clone(), rhs_expr.clone());
+    let held = (discr.clone(), lhs.clone(), rhs.clone(), exprs);
+    let proof = proof_closure(held, |m, (d2, l2, r2, (de2, le2, re2))| {
         let d_eval = logical_mk_eval_expr(m, d2.expr())?;
         let l_eval = logical_mk_eval_expr(m, l2.expr())?;
         let r_eval = logical_mk_eval_expr(m, r2.expr())?;
@@ -627,8 +625,7 @@ pub fn mk_ite(
 pub fn of_pred(m: &mut ReifyM<'_>, bv_pred: &ReifiedBVPred) -> Res<ReifiedBVLogical> {
     let bool_expr = Logic::literal(bv_pred.bv_pred().clone());
     let expr = share(m, app(c(BVLOGICAL_LITERAL.get()), &[bv_pred.expr()]))?;
-    let p2 = bv_pred.clone();
-    let proof = proof_closure(move |m| bv_pred_evals_at_atoms(m, &p2));
+    let proof = proof_closure(bv_pred.clone(), |m, p2| bv_pred_evals_at_atoms(m, &p2));
     Ok(ReifiedBVLogical::mk(
         bool_expr,
         bv_pred.original_expr().clone(),
@@ -743,16 +740,11 @@ fn mk_cond_lemma(
         Gate::Or,
         &or_expr,
     )?;
-    let imp2 = imp.clone();
-    let width = res_val.width().clone();
-    let (de, le2, re2, lft, eqe) = (
-        discr_expr.clone(),
-        lhs_expr.clone(),
-        rhs_expr.clone(),
-        left_expr.clone(),
-        eq_bv_expr.clone(),
-    );
-    let proof = sat_closure(move |m| {
+    let lemma = (lemma_name, discr_expr.clone(), lhs_expr.clone());
+    let sides = (rhs_expr.clone(), left_expr, eq_bv_expr);
+    let held = (imp.clone(), res_val.width().clone(), lemma, sides);
+    let proof = sat_closure(held, |m, (imp2, width, lemma, (re2, lft, eqe))| {
+        let (lemma_name, de, le2) = lemma;
         let eval_expr = logical_mk_eval_expr(m, imp2.expr())?;
         let congr_proof =
             bv_logical_evals_at_atoms(m, &imp2)?.unwrap_or_else(|| logical_mk_refl(&eval_expr));
@@ -785,8 +777,8 @@ pub fn sat_of(m: &mut LemmaM<'_>, hyp: &Hyp) -> Res<Option<SatAtBVLogical>> {
     let Some(bv_logical) = logical_of(m, lhs_expr)? else {
         return Ok(None);
     };
-    let (bl, le2, value) = (bv_logical.clone(), lhs_expr.clone(), hyp.value().clone());
-    let proof = sat_closure(move |m| {
+    let held = (bv_logical.clone(), lhs_expr.clone(), hyp.value().clone());
+    let proof = sat_closure(held, |m, (bl, le2, value)| {
         let eval_logic = logical_mk_eval_expr(m, bl.expr())?;
         let eval_proof =
             bv_logical_evals_at_atoms(m, &bl)?.unwrap_or_else(|| logical_mk_refl(&eval_logic));
@@ -815,8 +807,7 @@ pub fn sat_and(m: &mut ReifyM<'_>, x: &SatAtBVLogical, y: &SatAtBVLogical) -> Re
             &[&c(GATE_AND.get()), x.expr(), y.expr()],
         ),
     )?;
-    let (x2, y2) = (x.clone(), y.clone());
-    let proof = sat_closure(move |m| {
+    let proof = sat_closure((x.clone(), y.clone()), |m, (x2, y2)| {
         let atoms = atoms_assignment_expr(m)?;
         let xs = run_sat(m, x2.sat_at_atoms())?;
         let ys = run_sat(m, y2.sat_at_atoms())?;
@@ -948,8 +939,7 @@ pub fn pred_bool_atom(m: &mut LemmaM<'_>, e: &Expr) -> Res<Option<ReifiedBVPred>
             &[&nat_u(1), atom.expr(), &nat_u(0)],
         ),
     )?;
-    let (a2, e2) = (atom.clone(), e.clone());
-    let proof = proof_closure(move |m| {
+    let proof = proof_closure((atom.clone(), e.clone()), |m, (a2, e2)| {
         let atom_eval = bv_expr_mk_eval_expr(m, a2.width(), a2.expr())?;
         let atom_proof =
             bv_expr_evals_at_atoms(m, &a2)?.unwrap_or_else(|| mk_bv_refl(a2.width(), &atom_eval));
@@ -1060,8 +1050,11 @@ fn binary_reflection(
         ),
     )?;
     let congr = Expr::app(c(congr_thm), nat(lhs.width()));
-    let (l2, r2, le2, re2) = (lhs.clone(), rhs.clone(), lhs_expr.clone(), rhs_expr.clone());
-    let proof = proof_closure(move |m| binary_congr_proof(m, &l2, &r2, &le2, &re2, &congr));
+    let exprs = (lhs_expr.clone(), rhs_expr.clone());
+    let held = (lhs.clone(), rhs.clone(), exprs, congr);
+    let proof = proof_closure(held, |m, (l, r, (le, re), congr)| {
+        binary_congr_proof(m, &l, &r, &le, &re, &congr)
+    });
     Ok(Some(ReifiedBVExpr::mk(
         lhs.width().clone(),
         bv_expr,
@@ -1095,8 +1088,10 @@ fn unary_reflection(
     )?;
     let bv_expr = BVExpr::un(inner.width().clone(), op, inner.bv_expr().clone());
     let congr = c(congr_thm);
-    let (i2, ie2) = (inner.clone(), inner_expr.clone());
-    let proof = proof_closure(move |m| unary_congr_proof(m, &i2, &ie2, &congr));
+    let held = (inner.clone(), inner_expr.clone(), congr);
+    let proof = proof_closure(held, |m, (i, ie, congr)| {
+        unary_congr_proof(m, &i, &ie, &congr)
+    });
     Ok(Some(ReifiedBVExpr::mk(
         inner.width().clone(),
         bv_expr,
@@ -1136,8 +1131,10 @@ fn shift_const_like_reflection(
         ),
     )?;
     let congr = Expr::app(c(congr_thm), nat(distance));
-    let (i2, ie2) = (inner.clone(), inner_expr.clone());
-    let proof = proof_closure(move |m| unary_congr_proof(m, &i2, &ie2, &congr));
+    let held = (inner.clone(), inner_expr.clone(), congr);
+    let proof = proof_closure(held, |m, (i, ie, congr)| {
+        unary_congr_proof(m, &i, &ie, &congr)
+    });
     Ok(Some(ReifiedBVExpr::mk(
         inner.width().clone(),
         bv_expr,
@@ -1182,13 +1179,11 @@ fn shift_reflection(
         ),
     )?;
     let congr = app(c(congr_thm), &[&nat(inner.width()), &nat(distance.width())]);
-    let (i2, d2, ie2, de2) = (
-        inner.clone(),
-        distance.clone(),
-        inner_expr.clone(),
-        distance_expr.clone(),
-    );
-    let proof = proof_closure(move |m| binary_congr_proof(m, &i2, &d2, &ie2, &de2, &congr));
+    let exprs = (inner_expr.clone(), distance_expr.clone());
+    let held = (inner.clone(), distance.clone(), exprs, congr);
+    let proof = proof_closure(held, |m, (i, d, (ie, de), congr)| {
+        binary_congr_proof(m, &i, &d, &ie, &de, &congr)
+    });
     Ok(Some(ReifiedBVExpr::mk(
         inner.width().clone(),
         bv_expr,
@@ -1363,8 +1358,8 @@ fn expr_go(m: &mut LemmaM<'_>, orig_expr: &Expr) -> Res<Option<ReifiedBVExpr>> {
                 ],
             ),
         )?;
-        let (l2, r2, le2, re2) = (lhs.clone(), rhs.clone(), lhs_expr.clone(), rhs_expr.clone());
-        let proof = proof_closure(move |m| {
+        let held = (lhs.clone(), rhs.clone(), lhs_expr.clone(), rhs_expr.clone());
+        let proof = proof_closure(held, |m, (l2, r2, le2, re2)| {
             let lhs_eval = bv_expr_mk_eval_expr(m, l2.width(), l2.expr())?;
             let rhs_eval = bv_expr_mk_eval_expr(m, r2.width(), r2.expr())?;
             let lp = bv_expr_evals_at_atoms(m, &l2)?;
@@ -1433,8 +1428,8 @@ fn expr_go(m: &mut LemmaM<'_>, orig_expr: &Expr) -> Res<Option<ReifiedBVExpr>> {
                 ],
             ),
         )?;
-        let (i2, ie2, n2) = (inner.clone(), inner_expr.clone(), n.clone());
-        let proof = proof_closure(move |m| {
+        let held = (inner.clone(), inner_expr.clone(), n.clone());
+        let proof = proof_closure(held, |m, (i2, ie2, n2)| {
             let inner_eval = bv_expr_mk_eval_expr(m, i2.width(), i2.expr())?;
             let Some(inner_proof) = bv_expr_evals_at_atoms(m, &i2)? else {
                 return Ok(None);
@@ -1476,13 +1471,9 @@ fn expr_go(m: &mut LemmaM<'_>, orig_expr: &Expr) -> Res<Option<ReifiedBVExpr>> {
                 &[&nat(inner.width()), start_expr, len_expr, inner.expr()],
             ),
         )?;
-        let (i2, ie2, se2, lne2) = (
-            inner.clone(),
-            inner_expr.clone(),
-            start_expr.clone(),
-            len_expr.clone(),
-        );
-        let proof = proof_closure(move |m| {
+        let bounds = (start_expr.clone(), len_expr.clone());
+        let held = (inner.clone(), inner_expr.clone(), bounds);
+        let proof = proof_closure(held, |m, (i2, ie2, (se2, lne2))| {
             let inner_eval = bv_expr_mk_eval_expr(m, i2.width(), i2.expr())?;
             let Some(inner_proof) = bv_expr_evals_at_atoms(m, &i2)? else {
                 return Ok(None);

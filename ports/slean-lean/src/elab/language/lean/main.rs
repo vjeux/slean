@@ -318,7 +318,7 @@ pub fn reparse_options_in(
 
 /// `getNiceCommandStartPos? stx` (private): the command's position, after its declaration
 /// modifiers (which are morally before the actual declaration).
-#[lean_obj::lean_export("_private.Lean.Language.Lean.0.Lean.Language.Lean.getNiceCommandStartPos?")]
+#[lean_obj::lean_export("_private.Lean.Language.Lean.0.Lean.Language.Lean.getNiceCommandStartPos?", reads = place)]
 pub fn get_nice_command_start_pos_q(stx: Syntax) -> LOption<PosRaw> {
     let mut stx = stx;
     let k = mk_name(&["Lean", "Parser", "Command", "declModifiers"]);

@@ -572,6 +572,8 @@ pub fn elab_idbg_core(
     .map_err(|e| io_err(m, e))?;
     let pos = match slean_init::core_data::init::prelude::syntax_get_pos_q(&r, false).get() {
         Some(p) => {
+            // (its place stays in the term, in what the site is known by)
+            lean_obj::reads(lean_obj::Reads::Place);
             use lean_types::init::prelude::PosRawApi;
             p.byte_idx().clone()
         }

@@ -16,7 +16,7 @@ use lean_types::{List, Option as LOption};
 use slean_rt::containers::persistent_array::PersistentArrayExt;
 
 /// `Lean.Server.Snapshots.Snapshot.endPos s`: `s.mpState.pos`.
-#[lean_obj::lean_export("Lean.Server.Snapshots.Snapshot.endPos", boxed)]
+#[lean_obj::lean_export("Lean.Server.Snapshots.Snapshot.endPos", boxed, reads = place)]
 pub fn snapshot_end_pos(s: &Snapshot) -> PosRaw {
     s.mp_state().pos().clone()
 }

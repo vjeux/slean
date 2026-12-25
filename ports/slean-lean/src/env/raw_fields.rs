@@ -2,7 +2,8 @@
 //! function of Lean's in between: [`ALWAYS`] and [`RECORDING`] name each, with its structure and what to
 //! do. A field's read is a load, so whoever keeps something else than Lean's value in a field, or needs
 //! to know that it was read, adds it here. Beside the environment, a command's file map: the text of the
-//! file and where its lines begin, which its elaborator can read whole.
+//! file and where its lines begin, which its elaborator can read whole; and what says where something stands
+//! in it: a syntax's bytes, a message's lines, a declaration's.
 //!
 //! **Who tells:** the interpreter and just-in-time code (slean-ir's `field_reads`), before the read. A
 //! field here costs a comparison at every read of a field at its position, in every process.
@@ -13,14 +14,22 @@
 //! field from the start; what a process has kept elsewhere before the first library's code runs, it
 //! puts there first ([`before_foreign_code`](slean_base::natives::before_foreign_code)).
 
-use lean_obj::{Kind, LArray, Obj, Value as _};
+use lean_obj::{Kind, LArray, Obj, Reads, Value as _};
 use lean_types::lean::environment::kinds;
 use slean_record::ConstPart;
 
+/// The constructor that an object is of: which of its type's (a structure has the one, 0), how many object fields it has, and
+/// how many bytes the others take.
+#[derive(Clone, Copy)]
+pub struct Shape {
+    pub constructor: u8,
+    pub objects: u8,
+    pub scalars: usize,
+}
+
 /// A field, and what to do before Lean code reads it itself.
 pub struct Field {
-    /// How many object fields its structure has, and how many bytes the others take.
-    structure: (u8, usize),
+    shape: Shape,
     /// Which of the object fields it is, in the structure's order.
     field: u32,
     /// Called with the object, on the thread that reads: once it returns, the field holds what Lean code
@@ -31,10 +40,46 @@ pub struct Field {
 
 /// The object field `field` of the structure `K`.
 const fn of<K: Kind>(field: u32, before_read: fn(&Obj)) -> Field {
+    let (objects, scalars) = K::STRUCTURE;
+    let shape = Shape {
+        constructor: 0,
+        objects,
+        scalars,
+    };
     Field {
-        structure: K::STRUCTURE,
+        shape,
         field,
         before_read,
+    }
+}
+
+/// `SourceInfo.original leading pos trailing endPos`.
+const ORIGINAL: Shape = Shape {
+    constructor: 0,
+    objects: 4,
+    scalars: 0,
+};
+
+/// `SourceInfo.synthetic pos endPos canonical`.
+const SYNTHETIC: Shape = Shape {
+    constructor: 1,
+    objects: 2,
+    scalars: 1,
+};
+
+/// `Format.tag n f`, the last of `Format`'s constructors.
+const TAG: Shape = Shape {
+    constructor: 7,
+    objects: 2,
+    scalars: 0,
+};
+
+/// The object field `field` of a constructor of `SourceInfo`'s.
+const fn of_source_info(shape: Shape, field: u32) -> Field {
+    Field {
+        shape,
+        field,
+        before_read: source_info,
     }
 }
 
@@ -52,7 +97,7 @@ pub static ALWAYS: [Field; 5] = [
 ];
 
 /// The fields told of besides in a process that records what commands read.
-pub static RECORDING: [Field; 5] = [
+pub static RECORDING: [Field; 19] = [
     // `constants`
     of::<kinds::KernelEnvironment>(0, kernel_environment_constants),
     // `source` and `positions`
@@ -61,6 +106,29 @@ pub static RECORDING: [Field; 5] = [
     // `inputString` and `endPos`: a parser has the whole text beside its file map
     of::<lean_types::lean::parser::types::kinds::InputContext>(0, input_context),
     of::<lean_types::lean::parser::types::kinds::InputContext>(3, input_context),
+    // Where a syntax stands (what's before and behind it is a piece of the text, looked at by the piece's own fields)
+    of_source_info(ORIGINAL, 1),
+    of_source_info(ORIGINAL, 3),
+    of_source_info(SYNTHETIC, 0),
+    of_source_info(SYNTHETIC, 1),
+    // What the pretty printer tags its output with: where the syntax that it was given stands
+    Field {
+        shape: TAG,
+        field: 0,
+        before_read: tagged_format,
+    },
+    // `str`, which is the whole text, `startPos` and `stopPos`
+    of::<lean_types::init::prelude::kinds::SubstringRaw>(0, whole_text),
+    of::<lean_types::init::prelude::kinds::SubstringRaw>(1, piece_of_text),
+    of::<lean_types::init::prelude::kinds::SubstringRaw>(2, piece_of_text),
+    // `pos`: where a parser is, and where the command begins (`cmdPos`)
+    of::<lean_types::lean::parser::types::kinds::ParserState>(2, parser_state),
+    of::<lean_types::lean::elab::command::kinds::Context>(3, command_context),
+    // `pos` and `endPos`: a message's, and a declaration's
+    of::<lean_types::lean::message::kinds::BaseMessage<Obj>>(1, message),
+    of::<lean_types::lean::message::kinds::BaseMessage<Obj>>(2, message),
+    of::<lean_types::lean::data::declaration_range::kinds::DeclarationRange>(0, declaration_range),
+    of::<lean_types::lean::data::declaration_range::kinds::DeclarationRange>(2, declaration_range),
 ];
 
 /// An extension's state may be read from the array: every deferred entry is built, and nothing says
@@ -129,7 +197,7 @@ fn is_file_map(o: &Obj) -> bool {
 
 fn file_map(o: &Obj) {
     if is_file_map(o) {
-        read_the_file();
+        read_of_the_file(Reads::File);
     }
 }
 
@@ -141,26 +209,177 @@ fn input_context(o: &Obj) {
         c.field(0).is_string() && c.field(1).is_string() && is_file_map(c.field(2))
     });
     if is {
-        read_the_file();
+        read_of_the_file(Reads::File);
     }
 }
 
-/// Lean code has read the file being elaborated, whether by a load of its own or through one of
-/// Lean's functions, which slean ports in Rust and whose reads no load tells of (spec 043 FR23).
-/// The ported functions' Lean-facing entries call this; slean's own calls don't, since
-/// elaboration itself asks where a message goes and counting that would make nearly every
-/// command volatile.
-pub(crate) fn read_the_file() {
+/// A place in a text by its byte, a number (`String.Pos.Raw`): none that a file has needs an object of its own.
+fn is_byte(o: &Obj) -> bool {
+    o.is_scalar()
+}
+
+/// Whether `o` is a piece of a text (`Substring.Raw`): the whole of it, and two places in it. Another structure of a text and
+/// two numbers counts as one, too.
+pub(crate) fn is_piece_of_text(o: &Obj) -> bool {
+    o.tag() == Some(0)
+        && o.ctor().is_some_and(|c| match c.fields() {
+            [text, start, stop] => text.is_string() && is_byte(start) && is_byte(stop),
+            _ => false,
+        })
+}
+
+/// Whether `o` says where in the file something stands (`SourceInfo`, but for `none`).
+pub(crate) fn is_place_of_syntax(o: &Obj) -> bool {
+    o.ctor().is_some_and(|c| match (c.tag(), c.fields()) {
+        (0, [before, start, behind, end]) => {
+            is_piece_of_text(before) && is_byte(start) && is_piece_of_text(behind) && is_byte(end)
+        }
+        (1, [start, end]) => c.scalar_size() > 0 && is_byte(start) && is_byte(end),
+        _ => false,
+    })
+}
+
+/// Whether `o` is a tagged format (`Format.tag n f`). (`MessageData.compose` has its constructor's number, and no number in it.)
+pub(crate) fn is_tagged_format(o: &Obj) -> bool {
+    o.ctor().is_some_and(|c| match c.fields() {
+        [tag, tagged] => {
+            c.tag() == TAG.constructor
+                && c.has_shape(2, 0)
+                && is_number(tag)
+                && (tagged.is_scalar() || tagged.tag().is_some_and(|t| t <= TAG.constructor))
+        }
+        _ => false,
+    })
+}
+
+fn tagged_format(o: &Obj) {
+    if is_tagged_format(o) {
+        read_of_the_file(Reads::Place);
+    }
+}
+
+fn source_info(o: &Obj) {
+    if is_place_of_syntax(o) {
+        read_of_the_file(Reads::Place);
+    }
+}
+
+/// Whoever takes the text of a piece can read all of it, not only the piece.
+fn whole_text(o: &Obj) {
+    if is_piece_of_text(o) {
+        read_of_the_file(Reads::File);
+    }
+}
+
+fn piece_of_text(o: &Obj) {
+    if is_piece_of_text(o) {
+        read_of_the_file(Reads::Place);
+    }
+}
+
+/// A number, of any size.
+fn is_number(o: &Obj) -> bool {
+    o.is_scalar() || o.tag() == Some(slean_rt::lean::LeanMPZ as u8)
+}
+
+/// A line and a column (`Position`), which a program can make of any numbers.
+fn is_line_and_column(o: &Obj) -> bool {
+    let two = |c: &[Obj]| matches!(c, [line, column] if is_number(line) && is_number(column));
+    o.ctor().is_some_and(|c| c.tag() == 0 && two(c.fields()))
+}
+
+/// `BaseMessage`: the file's name, where it stands, where that ends if it's known, its caption, and what it says.
+pub(crate) fn is_message(o: &Obj) -> bool {
+    o.ctor().is_some_and(|c| match c.fields() {
+        [file, start, _, caption, _] => {
+            c.has_shape(5, 3)
+                && file.is_string()
+                && is_line_and_column(start)
+                && caption.is_string()
+        }
+        _ => false,
+    })
+}
+
+/// `DeclarationRange`: two places, each with its column in UTF-16 beside it.
+pub(crate) fn is_declaration_range(o: &Obj) -> bool {
+    o.ctor().is_some_and(|c| match c.fields() {
+        [start, column, end, end_column] => {
+            is_line_and_column(start)
+                && is_number(column)
+                && is_line_and_column(end)
+                && is_number(end_column)
+        }
+        _ => false,
+    })
+}
+
+fn message(o: &Obj) {
+    if is_message(o) {
+        read_of_the_file(Reads::Line);
+    }
+}
+
+fn declaration_range(o: &Obj) {
+    if is_declaration_range(o) {
+        read_of_the_file(Reads::Line);
+    }
+}
+
+/// `ParserState`: the syntax parsed so far, a precedence, the byte, a cache, an error, and those recovered from.
+fn parser_state(o: &Obj) {
+    let is = o.ctor().is_some_and(|c| match c.fields() {
+        [stack, precedence, at, _, _, recovered] => {
+            stack
+                .ctor()
+                .is_some_and(|s| s.has_shape(2, 0) && s.field(0).is_array())
+                && is_number(precedence)
+                && is_byte(at)
+                && recovered.is_array()
+        }
+        _ => false,
+    });
+    if is {
+        read_of_the_file(Reads::Place);
+    }
+}
+
+/// `Command.Context`: the file's name, its map, a depth, and the byte that the command begins at.
+fn command_context(o: &Obj) {
+    let is = o.ctor().is_some_and(|c| match c.fields() {
+        [file, map, _, at, ..] => file.is_string() && is_file_map(map) && is_byte(at),
+        _ => false,
+    });
+    if is {
+        read_of_the_file(Reads::Place);
+    }
+}
+
+/// Lean code has read something of the file being elaborated (spec 043 FR23, FR30), by a load of its own or through one of Lean's
+/// functions, which slean has in Rust and whose reads no load tells of: those say so in their `#[lean_export]` (`reads = ..`),
+/// and their C entries tell. slean's own calls of them don't: elaboration itself asks where a message goes, and
+/// counting that would have every command elaborated again.
+pub(crate) fn read_of_the_file(what: Reads) {
     if slean_record::active() {
-        slean_record::record(slean_record::Read::Volatile, 0);
+        let read = match what {
+            Reads::File => slean_record::Read::Volatile,
+            Reads::Place => slean_record::Read::Byte,
+            Reads::Line => slean_record::Read::Position,
+        };
+        slean_record::record(read, 0);
     }
 }
 
 /// The command being elaborated writes the line that it stands on into what it declares, or into an extension's state that no
 /// edit moves with it (spec 043 FR24). Its columns stay as they are where only lines above it change.
 pub(crate) fn wrote_its_line() {
+    read_of_the_file(Reads::Line);
+}
+
+/// The command being elaborated makes a `sorry` that knows its lines (spec 043 FR24).
+pub(crate) fn labeled_a_sorry() {
     if slean_record::active() {
-        slean_record::record(slean_record::Read::Position, 0);
+        slean_record::record(slean_record::Read::Label, 0);
     }
 }
 
@@ -169,27 +388,40 @@ pub(crate) fn wrote_its_line() {
 pub fn before_read(o: &Obj, i: u32) {
     let Some(c) = o.ctor() else { return };
     for f in ALWAYS.iter().chain(&RECORDING) {
-        if f.field == i && c.has_shape(f.structure.0 as usize, f.structure.1) {
+        let Shape {
+            constructor,
+            objects,
+            scalars,
+        } = f.shape;
+        if f.field == i && c.tag() == constructor && c.has_shape(objects as usize, scalars) {
             (f.before_read)(o);
         }
     }
 }
 
-/// The position and the structure of each of `fields`: what the interpreter's crate has slean-ir watch.
-pub fn watched(fields: &'static [Field]) -> impl Iterator<Item = (u32, (u8, usize))> {
-    fields.iter().map(|f| (f.field, f.structure))
+/// The position and the shape of each of `fields`: what the interpreter's crate has slean-ir watch.
+pub fn watched(fields: &'static [Field]) -> impl Iterator<Item = (u32, Shape)> {
+    fields.iter().map(|f| (f.field, f.shape))
 }
 
 /// Has the interpreter and just-in-time code tell of [`RECORDING`] too: set by the interpreter's crate,
 /// which this one does not depend on.
 static WATCH_RECORDING: crate::sync::OnceLock<fn()> = crate::sync::OnceLock::new();
 
+/// Whether the process records what commands read ([`watch_recording`]).
+static RECORDS: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
 pub fn set_watch_recording(f: fn()) {
     let _ = WATCH_RECORDING.set(f);
+    // (`SLEAN_LOG=record` has the process record before the interpreter is there)
+    if RECORDS.load(std::sync::atomic::Ordering::SeqCst) {
+        f();
+    }
 }
 
 /// Before a process records its first read, and before it compiles any code.
 pub(crate) fn watch_recording() {
+    RECORDS.store(true, std::sync::atomic::Ordering::SeqCst);
     if let Some(f) = WATCH_RECORDING.get() {
         f();
     }

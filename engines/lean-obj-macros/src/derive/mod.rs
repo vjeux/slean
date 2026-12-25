@@ -111,6 +111,20 @@ struct Info {
     default: Option<Expr>,
     /// `LeanConfig`'s items (spec 002 FR20): projections, direct fields, constructor name.
     config: ConfigItems,
+    /// `reads(line)`: a value holds a line of the file being elaborated, or a byte of it.
+    reads: Option<Ident>,
+}
+
+impl Info {
+    /// What a method that takes a value apart says first: Lean's own, compiled, would load the field that has the place, and
+    /// Lean code that asks for it is told of by its loads (spec 043 FR30). A type around this one calls it, so it tells, too.
+    fn tells(&self) -> Tokens {
+        match self.reads.as_ref().map(|r| r.to_string()).as_deref() {
+            Some("line") => quote!(lean_obj::reads(lean_obj::Reads::Line);),
+            Some(_) => quote!(lean_obj::reads(lean_obj::Reads::Place);),
+            None => Tokens::new(),
+        }
+    }
 }
 
 /// The `#[lean(..)]` items only `LeanConfig` reads.
@@ -162,6 +176,8 @@ enum Item {
     DfltArg(Expr),
     /// `dflt_set = "f", value = <expr>` (LeanConfig).
     DfltSet(String, Expr),
+    /// `reads(line)`, `reads(place)`.
+    Reads(Ident),
 }
 
 fn key(input: ParseStream, k: &str) -> syn::Result<()> {
@@ -430,6 +446,16 @@ impl Parse for Item {
                 key(input, "value")?;
                 Ok(Item::DfltSet(f, input.parse()?))
             }
+            "reads" => {
+                let _: Ident = input.parse()?;
+                let content;
+                parenthesized!(content in input);
+                let what: Ident = content.parse()?;
+                if what != "line" && what != "place" {
+                    return Err(syn::Error::new(what.span(), "expected `line` or `place`"));
+                }
+                Ok(Item::Reads(what))
+            }
             _ => Err(syn::Error::new(
                 head.span(),
                 "unknown `lean` attribute item",
@@ -450,6 +476,7 @@ fn info(input: &DeriveInput) -> syn::Result<Info> {
     let mut repr_ctor = None;
     let mut default = None;
     let mut config = ConfigItems::default();
+    let mut reads = None;
     for a in input.attrs.iter().filter(|a| a.path().is_ident("lean")) {
         match a.parse_args::<Item>()? {
             Item::Type { name, rust, kind } => ty = Some((name, rust, kind)),
@@ -468,6 +495,7 @@ fn info(input: &DeriveInput) -> syn::Result<Info> {
             Item::ConfigUnsupported => config.unsupported = true,
             Item::DfltArg(e) => config.dflt_args.push(e),
             Item::DfltSet(f, e) => config.dflt_sets.push((f, e)),
+            Item::Reads(r) => reads = Some(r),
             Item::EnumCtor(..) => {
                 return Err(syn::Error::new_spanned(
                     a,
@@ -536,6 +564,7 @@ fn info(input: &DeriveInput) -> syn::Result<Info> {
         shape,
         default,
         config,
+        reads,
     })
 }
 
@@ -657,6 +686,7 @@ fn to_json(info: &Info) -> Tokens {
             }
         }
     };
+    let tells = info.tells();
     let gens = generics(&info.rust, quote!(crate::derive::ToJson));
     quote! {
         impl #gens #rt::ToJson for #rust {
@@ -665,6 +695,7 @@ fn to_json(info: &Info) -> Tokens {
                 use crate::prelude::*;
                 #[allow(unused_imports)]
                 use #rt::ToJson as _;
+                #tells
                 #body
             }
         }
@@ -890,6 +921,7 @@ fn repr(info: &Info) -> Tokens {
             }
         }
     };
+    let tells = info.tells();
     let gens = generics(&info.rust, quote!(crate::derive::Repr));
     quote! {
         impl #gens #rt::Repr for #rust {
@@ -898,6 +930,7 @@ fn repr(info: &Info) -> Tokens {
                 use crate::prelude::*;
                 #[allow(unused_imports)]
                 use crate::init::data::format::basic::{Format, FormatApi};
+                #tells
                 #body
             }
         }
@@ -990,12 +1023,14 @@ fn hashable(info: &Info) -> Tokens {
         }
         Shape::Enumeration { .. } => quote!(*self as u64),
     };
+    let tells = info.tells();
     let gens = generics(&info.rust, quote!(crate::derive::Hashable));
     quote! {
         impl #gens #rt::Hashable for #rust {
             fn hash(&self) -> u64 {
                 #[allow(unused_imports)]
                 use crate::prelude::*;
+                #tells
                 #body
             }
         }
@@ -1035,12 +1070,14 @@ fn beq(info: &Info) -> Tokens {
         }
         Shape::Enumeration { .. } => quote!(*self == *#other),
     };
+    let tells = info.tells();
     let gens = generics(&info.rust, quote!(crate::derive::BEq));
     quote! {
         impl #gens #rt::BEq for #rust {
             fn beq(&self, #other: &Self) -> bool {
                 #[allow(unused_imports)]
                 use crate::prelude::*;
+                #tells
                 #body
             }
         }
@@ -1500,12 +1537,14 @@ fn dec_eq(info: &Info) -> Tokens {
         }
         Shape::Enumeration { .. } => quote!(*self == *#other),
     };
+    let tells = info.tells();
     let gens = generics(&info.rust, quote!(crate::derive::DecEq));
     quote! {
         impl #gens #rt::DecEq for #rust {
             fn dec_eq(&self, #other: &Self) -> bool {
                 #[allow(unused_imports)]
                 use crate::prelude::*;
+                #tells
                 #body
             }
         }
@@ -1581,12 +1620,14 @@ fn ord(info: &Info) -> Tokens {
         }
         Shape::Enumeration { .. } => quote!((*self as u8).cmp(&(*#other as u8))),
     };
+    let tells = info.tells();
     let gens = generics(&info.rust, quote!(crate::derive::LeanOrd));
     quote! {
         impl #gens #rt::LeanOrd for #rust {
             fn ord(&self, #other: &Self) -> ::core::cmp::Ordering {
                 #[allow(unused_imports)]
                 use crate::prelude::*;
+                #tells
                 #body
             }
         }

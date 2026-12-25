@@ -51,9 +51,10 @@ pub fn frame_decision_of_frame(
     use lean_types::lean::elab::tactic::vc_gen::wp_app::WPAppApi;
     let excess = i.unframed_app().excess_args().clone();
     let (i, frame) = (i.clone(), frame.clone());
-    let k = lean_obj::closure::Closure::from_monadic_fn_local::<lean_types::monad::GrindFamily>(
+    let k = lean_obj::closure::Closure::monadic_over::<lean_types::monad::GrindFamily, _>(
+        (i, frame),
         1,
-        move |g, args| {
+        |g, (i, frame), args| {
             (|| -> MetaResult<FrameSplit> {
                 let goal = <FrameGoal as Value>::from_obj(args[0].clone());
                 let s = g.inner_mut().inner_mut();

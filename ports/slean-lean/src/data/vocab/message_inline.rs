@@ -921,7 +921,7 @@ pub mod to_json {
     }
 
     /// `Message.toJson msg`.
-    #[lean_obj::lean_export("Lean.Message.toJson", world, boxed)]
+    #[lean_obj::lean_export("Lean.Message.toJson", reads = line, world, boxed)]
     pub fn message_to_json(msg: Message) -> Json {
         let data = msg.data().clone();
         let s = super::super::message_format::message_to_string(data.clone());

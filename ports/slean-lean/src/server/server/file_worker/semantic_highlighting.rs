@@ -51,14 +51,13 @@ fn byte(p: &PosRaw) -> &Nat {
 
 /// `Lean.Server.FileWorker.computeAbsoluteLspSemanticTokens text beginPos endPos? tokens`: the
 /// non-empty tokens starting in `[beginPos, endPos?)`, with LSP positions.
-#[lean_obj::lean_export("Lean.Server.FileWorker.computeAbsoluteLspSemanticTokens", boxed)]
+#[lean_obj::lean_export("Lean.Server.FileWorker.computeAbsoluteLspSemanticTokens", boxed, reads = file)]
 pub fn compute_absolute_lsp_semantic_tokens(
     text: FileMap,
     begin_pos: &PosRaw,
     end_pos_q: &LOption<PosRaw>,
     tokens: &LArray<LeanSemanticToken>,
 ) -> LArray<Tok> {
-    crate::env::raw_fields::read_the_file();
     let mut out = Vec::new();
     for tok in tokens.iter() {
         let (pos, tail_pos) = (tok.range().start(), tok.range().stop());
@@ -546,12 +545,11 @@ pub fn emit_syntax_token_entry(
 
 /// `Lean.Server.FileWorker.collectSyntaxBasedSemanticTokens text stx`: the tokens that can be
 /// deduced from `Syntax` alone.
-#[lean_obj::lean_export("Lean.Server.FileWorker.collectSyntaxBasedSemanticTokens")]
+#[lean_obj::lean_export("Lean.Server.FileWorker.collectSyntaxBasedSemanticTokens", reads = file)]
 pub fn collect_syntax_based_semantic_tokens(
     text: FileMap,
     stx: Syntax,
 ) -> LArray<LeanSemanticToken> {
-    crate::env::raw_fields::read_the_file();
     let mut toks = Vec::new();
     collect_syntax_based(&text, &stx, &mut toks);
     LArray::from_vec(toks)
@@ -1221,14 +1219,13 @@ impl MarkdownTokens {
 /// code block contents `markupCodeBlock`, and text `markupText`, `markupHeading`, `markupQuote`
 /// or `markupList` by its block context, with `markupBold` and `markupItalic` for emphasis. Every
 /// token has the `documentation` modifier.
-#[lean_obj::lean_export("Lean.Server.FileWorker.collectMarkdownTokens", boxed)]
+#[lean_obj::lean_export("Lean.Server.FileWorker.collectMarkdownTokens", boxed, reads = file)]
 pub fn collect_markdown_tokens(
     text: &FileMap,
     start_pos: PosRaw,
     end_pos: PosRaw,
     indent: &Nat,
 ) -> LArray<LeanSemanticToken> {
-    crate::env::raw_fields::read_the_file();
     LArray::from_vec(markdown_tokens(text, start_pos, end_pos, indent))
 }
 
@@ -1674,9 +1671,8 @@ pub fn code_line(line: &Syntax, value: &lean_obj::LString) -> LOption<Syntax> {
 /// `Lean.Server.FileWorker.dbgShowTokens text toks`: the tokens by line (lines ascending, a line's
 /// tokens by start column, stably), one line `l:\t[(c1, (c2, (type, (priority, modifiers)))), ...]`
 /// each, as `toString` prints the tuples, the type and the modifiers as JSON.
-#[lean_obj::lean_export("Lean.Server.FileWorker.dbgShowTokens", boxed)]
+#[lean_obj::lean_export("Lean.Server.FileWorker.dbgShowTokens", boxed, reads = file)]
 pub fn dbg_show_tokens(text: FileMap, toks: &LArray<LeanSemanticToken>) -> lean_obj::LString {
-    crate::env::raw_fields::read_the_file();
     type Entry = (Nat, Nat, LeanSemanticToken);
     let json = |j| crate::data::data::json::pretty(j, &Nat::small(80));
     // `byLine`, its keys in first-seen order (sorted below, and keys are distinct).

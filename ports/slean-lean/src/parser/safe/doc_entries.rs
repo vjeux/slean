@@ -89,27 +89,24 @@ use lean_types::lean::data::position::FileMap;
 use lean_types::lean::doc_string::parser::BlockCtxt;
 
 /// `BlockCtxt.forDocString`.
-#[lean_obj::lean_export("Lean.Doc.Parser.BlockCtxt.forDocString", boxed)]
+#[lean_obj::lean_export("Lean.Doc.Parser.BlockCtxt.forDocString", boxed, reads = file)]
 pub fn block_ctxt_for_doc_string(
     text: FileMap,
     open_pos: &PosRaw,
     start: PosRaw,
     end: PosRaw,
 ) -> BlockCtxt {
-    crate::env::raw_fields::read_the_file();
     d::block_ctxt_for_doc_string(&text, open_pos, &start, &end)
 }
 /// `minContentIndent?`.
-#[lean_obj::lean_export("Lean.Doc.Parser.minContentIndent?")]
+#[lean_obj::lean_export("Lean.Doc.Parser.minContentIndent?", reads = file)]
 pub fn min_content_indent_q(text: FileMap, start: PosRaw, end: PosRaw) -> lean_types::Option<Nat> {
-    crate::env::raw_fields::read_the_file();
     use lean_types::OptionApi as _;
     lean_types::Option::from_option(d::min_content_indent(&text, &start, &end).map(Nat::small))
 }
 /// `docStringBaseColumn`.
-#[lean_obj::lean_export("Lean.Doc.Parser.docStringBaseColumn", boxed)]
+#[lean_obj::lean_export("Lean.Doc.Parser.docStringBaseColumn", boxed, reads = file)]
 pub fn doc_string_base_column(text: FileMap, open_pos: &PosRaw, start: PosRaw, end: PosRaw) -> Nat {
-    crate::env::raw_fields::read_the_file();
     d::doc_string_base_column(&text, open_pos, &start, &end)
 }
 

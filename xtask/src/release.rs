@@ -1742,6 +1742,12 @@ fn check_tree(dir: &Path, platform: Platform, bundled_cc: bool) -> Result<(), St
             return Err(format!("no {f} (spec 035 FR4)"));
         }
     }
+    if core && let Some(empty) = empty_directory(&lib) {
+        return Err(format!(
+            "{}: an empty directory, left where the core pack took the modules' files (spec 035 FR8)",
+            empty.display()
+        ));
+    }
     Ok(())
 }
 
@@ -1819,9 +1825,8 @@ fn core_pack_as(stage: &Path, reference: Option<&Path>, compact: bool) -> Result
         .keys()
         .map(|key| lib.join(key))
         .filter(|f| f.is_file());
-    for f in modules.iter().cloned().chain(its_ileans) {
-        std::fs::remove_file(&f).map_err(|e| format!("{}: {e}", f.display()))?;
-    }
+    let replaced: Vec<PathBuf> = modules.iter().cloned().chain(its_ileans).collect();
+    remove_files(&lib, &replaced)?;
     Ok(CorePack {
         modules: modules.len(),
         files,
@@ -1829,6 +1834,33 @@ fn core_pack_as(stage: &Path, reference: Option<&Path>, compact: bool) -> Result
         compact: written as u64,
         identical,
     })
+}
+
+/// A directory in `dir`, or `dir` itself, with nothing in it.
+fn empty_directory(dir: &Path) -> Option<PathBuf> {
+    let all: Vec<_> = std::fs::read_dir(dir).ok()?.flatten().collect();
+    if all.is_empty() {
+        return Some(dir.to_path_buf());
+    }
+    let dirs = all
+        .iter()
+        .filter(|e| e.file_type().is_ok_and(|t| t.is_dir()));
+    dirs.map(|e| e.path()).find_map(|d| empty_directory(&d))
+}
+
+/// Removes `files`, which are in `lib`, and the directories below it that have nothing else in them: `lake` looks into every directory of a
+/// library that it imports from, each time that it starts, and its plan of a build would have to list them (spec 031 FR109).
+fn remove_files(lib: &Path, files: &[PathBuf]) -> Result<(), String> {
+    for f in files {
+        std::fs::remove_file(f).map_err(|e| format!("{}: {e}", f.display()))?;
+        // (from the innermost out, up to the first that has something)
+        for dir in f.ancestors().skip(1).take_while(|d| *d != lib) {
+            if std::fs::remove_dir(dir).is_err() {
+                break;
+            }
+        }
+    }
+    Ok(())
 }
 
 /// Of the `modules` in `lib`, each in its own `.slean`: how many have every part (each of Lean's, present or absent) byte
@@ -3732,7 +3764,7 @@ pub fn body_sums(body: &str) -> Vec<(String, String)> {
         .collect()
 }
 
-fn with_sums(body: &str, sums: &[(String, String)]) -> String {
+pub(crate) fn with_sums(body: &str, sums: &[(String, String)]) -> String {
     let before = body
         .split_once(SUMS_BEGIN)
         .map_or(body, |(b, _)| b)
@@ -3863,30 +3895,38 @@ pub fn plan_attach(remote: &Remote, tag: &Tag, a: &Attachment) -> Result<Vec<Act
             a.name, a.commit, r.target
         ));
     }
-    let sums = body_sums(&r.body);
+    let mut sums = body_sums(&r.body);
     // A bootstrapper's name has no needle (FR9): it is refused only if attached already.
-    if r.assets
-        .iter()
-        .any(|x| x.name == a.name || (!a.bootstrapper && x.name.contains(&a.platform.needle())))
-        || sums.iter().any(|(_, n)| *n == a.name)
-    {
+    let another = |x: &RemoteAsset| {
+        x.name != a.name && !a.bootstrapper && x.name.contains(&a.platform.needle())
+    };
+    if r.assets.iter().any(another) || sums.iter().any(|(_, n)| *n == a.name) {
         return Err(format!(
             "{} already has {}: assets are never replaced (spec 035 FR2)",
             tag.name(),
             a.name
         ));
     }
-    let mut sums = sums;
+    // A file that the notes record no checksum of is there for its check (`release elsewhere verify`): it's attached by its verdict, if it's
+    // the very file that the verdict is of, by GitHub's own digest.
+    let there = r.assets.iter().find(|x| x.name == a.name);
+    if let Some(x) = there
+        && x.digest != Some(format!("sha256:{}", a.sha256))
+    {
+        return Err(format!(
+            "{} on GitHub is not the file that was verified ({:?}, verified sha256:{}): `release elsewhere verify` replaces it",
+            a.name, x.digest, a.sha256
+        ));
+    }
     sums.push((a.sha256.clone(), a.name.clone()));
     sums.sort_by(|x, y| x.1.cmp(&y.1));
-    Ok(vec![
-        Action::Upload {
-            file: a.path.clone(),
-        },
-        Action::SetNotes {
-            notes: with_sums(&r.body, &sums),
-        },
-    ])
+    let upload = there.is_none().then(|| Action::Upload {
+        file: a.path.clone(),
+    });
+    let notes = Action::SetNotes {
+        notes: with_sums(&r.body, &sums),
+    };
+    Ok(upload.into_iter().chain([notes]).collect())
 }
 
 /// spec 035 FR2, FR6: a published release gains a platform it lacks, an Intel Mac build that
@@ -4167,8 +4207,9 @@ pub(crate) fn gh(args: &[&str]) -> Result<String, String> {
     Ok(String::from_utf8_lossy(&o.stdout).to_string())
 }
 
-pub(crate) fn read_remote(repo: &str, tag: &Tag) -> Result<Remote, String> {
-    let mut remote = Remote::default();
+/// The releases of `repo`, drafts too.
+pub(crate) fn releases(repo: &str) -> Result<Vec<RemoteRelease>, String> {
+    let mut all = Vec::new();
     let jq =
         ".[] | {tag_name, draft, target_commitish, body, assets: [.assets[] | {name, digest}]}";
     for line in gh(&[
@@ -4182,7 +4223,7 @@ pub(crate) fn read_remote(repo: &str, tag: &Tag) -> Result<Remote, String> {
     {
         let v: serde_json::Value =
             serde_json::from_str(line).map_err(|e| format!("gh api releases: {e}"))?;
-        remote.releases.push(RemoteRelease {
+        all.push(RemoteRelease {
             tag: v["tag_name"].as_str().unwrap_or_default().into(),
             draft: v["draft"] == true,
             target: v["target_commitish"].as_str().unwrap_or_default().into(),
@@ -4198,18 +4239,24 @@ pub(crate) fn read_remote(repo: &str, tag: &Tag) -> Result<Remote, String> {
                 .collect(),
         });
     }
+    Ok(all)
+}
+
+pub(crate) fn read_remote(repo: &str, tag: &Tag) -> Result<Remote, String> {
     let refs = gh(&[
         "api",
         &format!("repos/{repo}/git/matching-refs/tags/{}", tag.name()),
         "--jq",
         ".[].ref",
     ])?;
-    remote.tags = refs
-        .lines()
-        .filter_map(|r| r.strip_prefix("refs/tags/"))
-        .map(String::from)
-        .collect();
-    Ok(remote)
+    Ok(Remote {
+        releases: releases(repo)?,
+        tags: refs
+            .lines()
+            .filter_map(|r| r.strip_prefix("refs/tags/"))
+            .map(String::from)
+            .collect(),
+    })
 }
 
 /// spec 035 FR34: the SHA-256 of the Linux archive that the draft `r` holds, by GitHub's own digest of
@@ -4586,12 +4633,20 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             let toolchain = args.positional.first();
             let toolchain = toolchain.ok_or("release pack-training: name the toolchain")?;
             let out = Path::new(need("out")?);
+            // (its library as an archive has it, one pack, is a tenth of the bytes of 2,600 files once packed; and it's what `lean` reads for
+            // whoever uses an archive, so it's what a profile has to count)
+            let as_released =
+                PathBuf::from(format!("{}-as-released", toolchain.trim_end_matches('/')));
+            let summary =
+                crate::pack_toolchain::pack_toolchain_into(Path::new(toolchain), &as_released)?;
+            println!("release pack-training: {summary}");
             crate::training::pack(
-                Path::new(toolchain),
+                &as_released,
                 Path::new(need("elab-tests")?),
                 &out.join(crate::elsewhere::training_name(platform)),
                 util::jobs(&args, 256 * slean_oracle::room::MIB),
             )?;
+            let _ = std::fs::remove_dir_all(&as_released);
             crate::platform::make_for(platform.informal())?;
             build_xtask(&util::repo_root(), out, platform).map(|_| ())
         }
@@ -5423,8 +5478,10 @@ mod tests {
             [false, true, false, false]
         );
         let files = job("files");
-        assert_eq!(files.matches("run: ").count(), 1, "{files}");
-        assert!(files.contains("run: gh release download ") && !files.contains("checkout"));
+        let runs: Vec<&str> = files.split("run: ").skip(1).collect();
+        assert_eq!(runs.len(), 2, "{files}");
+        assert!(runs.iter().all(|r| r.starts_with("gh release download ")));
+        assert!(!files.contains("checkout"));
         let verify = job("verify");
         for (platform, machine) in [
             (Platform::LinuxAarch64, "'ubuntu-22.04-arm'"),
@@ -6035,6 +6092,68 @@ mod tests {
         let acts = plan_attach(&remote, &t, &m).unwrap();
         apply(&mut remote, &t, &acts, &m.sha256);
         assert!(plan_finalize(&remote, &t, &[Platform::Linux], &sums_file).is_err());
+    }
+
+    /// spec 035 FR8: the files that a core pack stands for go with the directories that have nothing else in them, and `lib` itself stays.
+    #[test]
+    fn a_core_pack_leaves_no_empty_directory() {
+        let lib = std::env::temp_dir().join(format!("slean-emptied-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&lib);
+        let files = ["Init.slean", "Init/Data/Nat.slean", "Lean/Meta/Basic.slean"];
+        for f in files.iter().chain(&["Lean/Meta/kept.txt"]) {
+            let f = lib.join(f);
+            std::fs::create_dir_all(f.parent().unwrap()).unwrap();
+            std::fs::write(f, "").unwrap();
+        }
+        assert_eq!(empty_directory(&lib), None);
+        remove_files(&lib, &files.map(|f| lib.join(f))).unwrap();
+        assert!(!lib.join("Init").exists());
+        assert_eq!(empty_directory(&lib), None);
+        std::fs::create_dir(lib.join("Lean/Elab")).unwrap();
+        assert_eq!(empty_directory(&lib), Some(lib.join("Lean/Elab")));
+        std::fs::remove_dir(lib.join("Lean/Elab")).unwrap();
+        assert!(lib.join("Lean/Meta/kept.txt").exists());
+        std::fs::remove_file(lib.join("Lean/Meta/kept.txt")).unwrap();
+        std::fs::write(lib.join("Std.slean"), "").unwrap();
+        remove_files(&lib, &[lib.join("Std.slean")]).unwrap();
+        assert!(lib.is_dir());
+        let _ = std::fs::remove_dir_all(&lib);
+    }
+
+    /// spec 035 FR42, FR6: an archive that is in the draft for its check is attached by its verdict alone, with nothing uploaded; another
+    /// file of its name isn't, and one without a verdict is never published.
+    #[test]
+    fn an_archive_is_uploaded_once_for_its_check_and_the_release() {
+        let (t, c) = (tag1(), "c".repeat(40));
+        let sums_file = PathBuf::from("/tmp/x/SHA256SUMS");
+        let mut remote = Remote::default();
+        let acts = plan_draft(&remote, &t, DEFAULT_REPO, &c, Some("- a change")).unwrap();
+        apply(&mut remote, &t, &acts, "");
+        for a in [
+            attachment(Platform::Linux, &c),
+            boot_attachment(Platform::Linux, &c),
+        ] {
+            let asset = |digest: Option<String>| RemoteAsset {
+                name: a.name.clone(),
+                digest,
+            };
+            let at = remote.releases[0].assets.len();
+            for other in [None, Some(format!("sha256:{}", "f".repeat(64)))] {
+                remote.releases[0].assets.push(asset(other));
+                let refused = plan_attach(&remote, &t, &a).unwrap_err();
+                assert!(refused.contains("release elsewhere verify"), "{refused}");
+                remote.releases[0].assets.truncate(at);
+            }
+            let its = asset(Some(format!("sha256:{}", a.sha256)));
+            remote.releases[0].assets.push(its);
+            let early = plan_finalize(&remote, &t, &[Platform::Linux], &sums_file).unwrap_err();
+            assert!(early.contains("record no checksum"), "{early}");
+            let acts = plan_attach(&remote, &t, &a).unwrap();
+            assert!(matches!(acts[..], [Action::SetNotes { .. }]), "{acts:?}");
+            apply(&mut remote, &t, &acts, &a.sha256);
+            assert!(plan_attach(&remote, &t, &a).is_err(), "attached once");
+        }
+        assert!(plan_finalize(&remote, &t, &[Platform::Linux], &sums_file).is_ok());
     }
 
     /// spec 035 FR31: a release says what changed: the draft carries its release notes under

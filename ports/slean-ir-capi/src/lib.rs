@@ -2429,7 +2429,10 @@ fn watch_fields(fields: &'static [slean_lean::env::raw_fields::Field]) {
         before_read(unsafe { lean_obj::ffi::borrow::<LObj>(&p) }, i);
     };
     let reads: Vec<_> = watched(fields)
-        .map(|(i, (objs, scalars))| (i, slean_ir::field_reads::header(objs, scalars)))
+        .map(|(i, s)| {
+            let header = slean_ir::field_reads::header(s.constructor, s.objects, s.scalars);
+            (i, header)
+        })
         .collect();
     if !slean_ir::field_reads::watch(&reads, told) {
         slean_base::natives::note_foreign_code();

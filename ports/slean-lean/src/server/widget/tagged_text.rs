@@ -307,7 +307,7 @@ impl Output for Tagged {
 /// `(f.prettyM w indent : StateM TaggedState Unit).run {} |>.snd.out`. (Run on Lean's closures, each
 /// piece of a message copied all the text before it, and kept the copy: a file whose trace prints
 /// the simp set took the language server 69 GB.)
-#[lean_obj::lean_export("Lean.Widget.TaggedText.prettyTagged", boxed)]
+#[lean_obj::lean_export("Lean.Widget.TaggedText.prettyTagged", boxed, reads = place)]
 pub fn pretty_tagged(f: Format, indent: Nat, w: &Nat) -> TaggedText<Prod<Nat, Nat>> {
     let mut st = Tagged {
         out: Open::new(),
