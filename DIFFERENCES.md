@@ -129,6 +129,7 @@ Lean's compiler has faults, by which the code of a definition gives another valu
 - **A word's bits.** A `match` that takes the bits out of a `USize` which stands in a box, as in an `Option` (repaired in Lean 4.37).
 - **A matcher called by hand.** A call of a `match`'s own function (`f.match_1`), where an alternative is a function with fewer `fun`s than the `match` gives it variables (repaired in Lean 4.38).
 - **`withPtrEq` and `withPtrEqDecEq`.** `withPtrEq a b k h` is `k ()`, and its code answers without `k` where `a` and `b` are one object. Two propositions or types are always one object, since nothing of them is left when the program runs, and two functions can be one object and not equal, if all that they differ in is a proposition or a type that they were given. So where the values can hold any of these, slean's code calls `k`. (Lean 4.36 and later refuse `withPtrEq` at most of these types, 4.38 at all of them.)
+- **Computed fields.** A type with `@[computed_field]` has another form in compiled code. In some `match`es the compiler took a value of the one form for one of the other: where a copy was made of a computed field for its arguments, where a function was inlined with `inline (inline …)`, and for a type whose constructors hold nothing but proofs or types, which official Lean refuses to compile, or, with `@[macro_inline]`, compiles wrongly (in part repaired in Lean 4.38, which refuses `@[macro_inline]` and `@[specialize]` there).
 
 A module that stock Lean has compiled brings its code along, and slean runs that code as it is.
 
