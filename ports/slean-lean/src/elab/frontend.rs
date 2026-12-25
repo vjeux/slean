@@ -806,12 +806,16 @@ fn run_frontend_setup(
 /// them: its imports for the text's, and a `module` where either says so). That's asked of the environment that `snap`, the
 /// processed file, was given for its header, and, where the run writes a module, of the header `says` that its files are written
 /// with, which the environment may have otherwise by then. (A snapshot that a run saves keeps that header, and the run that goes
-/// on from it and writes the module asks it then.)
+/// on from it and writes the module asks it then.) And the environment `written` has to have each module of the file that the one
+/// of the header has it from (spec 014 FR104).
 fn check_imports(
     snap: &HeaderParsedSnapshot,
     input: &InputContext,
     setup_q: &LOption<lean_types::lean::setup::ModuleSetup>,
-    says: Option<&slean_olean::agree::Header>,
+    written: Option<(
+        &lean_types::lean::environment::LeanEnvironment,
+        &slean_olean::agree::Header,
+    )>,
 ) -> Result<(), IoError> {
     use lean_types::lean::setup::{ImportApi as _, ModuleSetupApi as _};
     let result =
@@ -842,16 +846,17 @@ fn check_imports(
         (lean_types::names::kept(i.module()), how)
     };
     let source: Vec<_> = asked.iter().map(import).collect();
-    if let Some(says) = says
-        && (says.imports != source || says.is_module != is_module)
-    {
+    let Some((written, says)) = written else {
+        return Ok(());
+    };
+    if says.imports != source || says.is_module != is_module {
         return Err(slean_init::system::init::system::io_error::user_error(
             LString::new(
                 "import failed: the module's header isn't what its source says: the file's own code changed the environment's",
             ),
         ));
     }
-    Ok(())
+    crate::elab::import::check_files(written, Some(env))
 }
 
 /// spec 014 FR103: whether the run that `snap` is of was asked for constants without a check. Nothing in the snapshot says which of its
@@ -1244,7 +1249,7 @@ pub(crate) fn run_frontend_with_c(
     }
     // (first the copy, then what the source says: from here on, the module is written with these imports or not at all)
     let says = crate::env::module_data::header_of(&env);
-    let written = olean_file_name_q.get().map(|_| &says);
+    let written = olean_file_name_q.get().map(|_| (&env, &says));
     check_imports(&snap, &input_ctx, &setup_q, written)?;
     let ilean_json = if let Some(ilean_file_name) = ilean_file_name_q.get() {
         // spec 043 FR2: the info trees a run without the snapshot reports (`ilean_info_trees`);

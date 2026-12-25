@@ -1186,6 +1186,19 @@ impl FilesRead {
         Some(std::path::Path::new(&*self.files[at as usize].0))
     }
 
+    /// The same, with what it was read from ([`ReadFrom`]), if that is known still.
+    fn data_from(&self, root: usize) -> Option<(&str, Option<ReadFrom>)> {
+        let (path, root, pack) = &self.files[*self.by_root.get(&root)? as usize];
+        let from = match pack {
+            Some(id) => Some(ReadFrom::Pack(*id)),
+            None => {
+                let pack = slean_olean_abi::reader::pack_of(*root).map(ReadFrom::Pack);
+                pack.or_else(|| slean_olean_abi::reader::file_of(path, *root).map(ReadFrom::File))
+            }
+        };
+        Some((path, from))
+    }
+
     /// Whether `file`, which is the pack `pack` now, if it's one, is what the import read there. (It may have read nothing
     /// there.)
     pub fn is_as_read(&self, file: &std::path::Path, pack: Option<slean_pack::raw::Key>) -> bool {
@@ -1282,6 +1295,129 @@ pub(crate) fn stale_file(
         let same = now.is_some_and(|now| read.contains(&now));
         (!same).then(|| (m.to_string(), true))
     })
+}
+
+/// How the imports of this process found their modules' files ([`note_search`]).
+struct Searched {
+    /// The search path of the first.
+    path: Option<Vec<String>>,
+    /// Whether one of them had another, or was given the files of a module.
+    otherwise: bool,
+}
+
+static SEARCHED: slean_base::sync::Mutex<Searched> = slean_base::sync::Mutex::new(Searched {
+    path: None,
+    otherwise: false,
+});
+
+/// Notes for [`check_files`] what an import goes by to find its modules' files: the search path, and those that `arts` names.
+pub(crate) fn note_search(arts: &Obj) {
+    let mut searched = SEARCHED.lock().unwrap_or_else(|e| e.into_inner());
+    if !searched.otherwise {
+        let path = crate::data::util::path::search_path_dirs();
+        let is_first = searched.path.get_or_insert_with(|| path.clone()) == &path;
+        searched.otherwise = !is_first || arts.unbox().is_none();
+    }
+}
+
+/// Whether every import of this process found its modules' files by the search path that there is now.
+fn all_by_name() -> bool {
+    let searched = SEARCHED.lock().unwrap_or_else(|e| e.into_inner());
+    let path = crate::data::util::path::search_path_dirs;
+    !searched.otherwise && searched.path.as_ref().is_none_or(|first| *first == path())
+}
+
+/// spec 014 FR104: an error if a module that `env` imports was read from another file than its name leads to: than the one that `given`
+/// has it from, the environment that the run was given for its header; or where that hasn't the module, or none is given, than an import
+/// would find by the search path now. A name that leads nowhere leads to no other file, and one that holds the same bytes is no other.
+pub fn check_files(env: &LeanEnvironment, given: Option<&LeanEnvironment>) -> Result<(), IoError> {
+    use lean_types::lean::environment::EnvironmentHeaderApi as _;
+    let header = crate::env::environment::header(env);
+    // (what a run writes whose own code imports nothing)
+    let is_of = |given: &LeanEnvironment| {
+        let given = crate::env::environment::header(given);
+        given.regions().as_obj().ptr_eq(header.regions().as_obj())
+            && given
+                .module_names()
+                .as_obj()
+                .ptr_eq(header.module_names().as_obj())
+            && given
+                .module_data()
+                .as_obj()
+                .ptr_eq(header.module_data().as_obj())
+    };
+    if given.map_or_else(all_by_name, is_of) {
+        return Ok(());
+    }
+    let given = given.map(|given| {
+        let (header, read) = (crate::env::environment::header(given), FilesRead::of(given));
+        let of = |(m, data): (&Name, &lean_types::lean::environment::ModuleData)| {
+            let (path, from) = read.data_from(data.as_obj().addr())?;
+            Some((m.clone(), (path.to_owned(), from)))
+        };
+        let modules = header
+            .module_names()
+            .iter()
+            .zip(header.module_data().iter());
+        modules
+            .filter_map(of)
+            .collect::<slean_base::hash::table::FxHashMap<_, _>>()
+    });
+    let mut at = ReadNow::default();
+    let mut now = |path: &str| at.at(path, Part::Slean.is(path.as_ref()));
+    let read = FilesRead::of(env);
+    for (m, data) in header
+        .module_names()
+        .iter()
+        .zip(header.module_data().iter())
+    {
+        let Some((path, from)) = read.data_from(data.as_obj().addr()) else {
+            return Err(slean_init::system::init::system::io_error::user_error(
+                LString::new(&format!(
+                    "import failed: nothing says which file the module '{m}' was read from"
+                )),
+            ));
+        };
+        let (other, leads_to) = match given.as_ref().and_then(|given| given.get(m)) {
+            Some((path, from)) => (path.clone(), *from),
+            None => {
+                let Ok(olean) = crate::data::util::path::find_olean_own(m.clone()) else {
+                    continue;
+                };
+                let file = crate::env::native_slean::deps_file(m, &olean);
+                // (the same file of the module's as the one that was read, which can be the one with its code)
+                let part = Part::split(path).map_or(Part::Olean, |(_, part)| part);
+                let file = match Part::Slean.is(file.to_string().as_str().as_ref()) {
+                    true => file,
+                    false => crate::data::util::path::part_beside(&file, part),
+                };
+                let file = file.to_string().as_str().to_owned();
+                let from = now(&file);
+                if from.is_none() {
+                    continue;
+                }
+                (file, from)
+            }
+        };
+        if from.is_some() && from == leads_to {
+            continue;
+        }
+        // (what isn't there any more as it was read can't be compared)
+        let are_there = from.is_some() && from == now(path) && leads_to == now(&other);
+        let bytes = |path: &str| std::fs::read(path).ok();
+        if !are_there || bytes(path).is_none_or(|b| Some(b) != bytes(&other)) {
+            let leads = match other == path {
+                true => "which was replaced since".to_owned(),
+                false => format!("and its name leads to '{other}'"),
+            };
+            return Err(slean_init::system::init::system::io_error::user_error(
+                LString::new(&format!(
+                    "import failed: the module '{m}' was read from '{path}', {leads}"
+                )),
+            ));
+        }
+    }
+    Ok(())
 }
 
 /// The frozen import of these arguments, unless a module's file changed since (then dropped):
