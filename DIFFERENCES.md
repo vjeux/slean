@@ -122,6 +122,14 @@ Without any handler (an action of `#eval`'s, a macro, a tactic, a task), both en
 
 Lean's compiler leaves out an alternative of a `match` that it believes never comes: one that a proof rules out, also a false one, and one that a constant can't be as it's declared, although an `[init]` attribute gives the constant another value. Where such a value comes, slean's compiled code stops with `incomplete case`, as Lean's interpreter does: in `lean` with the interpreter's error, in a program with `INTERNAL PANIC: incomplete case` and exit code 1. Lean's compiled C code goes on with the last alternative's code. A `match` whose alternatives name every constructor of the type goes on with the last one for any other value in both, which only C code can give.
 
+## Code that Lean's compiler gets wrong
+
+Lean's compiler has faults, by which the code of a definition gives another value than the definition has. Where one is known with its repair, slean's compiler has the repair for each Lean version that slean stands for, also where Lean made it in a later one. So `#eval`, `native_decide`, interpreted code and programs give the definition's value, where stock Lean's of the same version can give another. That concerns:
+
+- **A word's bits.** A `match` that takes the bits out of a `USize` which stands in a box, as in an `Option` (repaired in Lean 4.37).
+
+A module that stock Lean has compiled brings its code along, and slean runs that code as it is.
+
 ## Runtime
 
 - **Thread stacks that the system refuses.** A thread that runs Lean code gets Lean's stack size (1 GiB unless `LEAN_STACK_SIZE_KB` or `setThreadStackSize` says otherwise). Where a limit on the address space (`RLIMIT_AS`, `ulimit -v`) counts all of that, used or not, the thread of a program's `main` gets at most half of what is left there, and any other an eighth, so that the later ones and what all of them allocate have room too. Where the system refuses that as well, slean asks for half, down to 8 MiB, and a task that no thread is to be had for waits for one that is there. Stock Lean ends with "failed to create thread" in each of these cases that we tried. A thread that gets less stack reports a stack overflow sooner, as with a smaller `LEAN_STACK_SIZE_KB` (spec 010 FR21; `spawn_lean_thread` in `slean-rt-core/src/init.rs`). slean's kernel starts no check with less than 64 MiB of stack: one whose thread has too little is made on another with 2 GiB, or with less, down to 128 MiB, where the system refuses that; where the system gives no such thread, the check has to do with what its own has left, and may report `deep recursion` where stock Lean's needs less (spec 014 FR94).
