@@ -154,6 +154,75 @@ impl SaysSo {
     }
 }
 
+/// A test that gives something a time by the clock, which a full machine or a build with AddressSanitizer can need more of without
+/// anybody's fault: what its file has, how often, and what both sides run in its place.
+pub struct MoreTime {
+    file: &'static str,
+    pub has: &'static str,
+    times: usize,
+    pub given: &'static str,
+}
+
+const MORE_TIME: &[MoreTime] = &[
+    // Each request to its server has 2 s. With AddressSanitizer the first one takes 2.04 to 2.08 s; it takes 0.12 s with slean's release,
+    // and 0.01 with stock Lean (Dec 25 2026, 4.34.1).
+    MoreTime {
+        file: "tests/async/elab/async_http_hang_regressions.lean",
+        has: "  let ticks := (timeoutMs + 9) / 10\n",
+        times: 1,
+        given: "  let ticks := (10 * timeoutMs + 9) / 10\n",
+    },
+    // `bv_decide` gives its solver 10 s. With AddressSanitizer this file's second theorem needs more; the whole file takes 4 s with
+    // slean's release, and 4.5 with stock Lean (Dec 25 2026, 4.37.0).
+    MoreTime {
+        file: "tests/elab_bench/bv_decide_realworld.lean",
+        has: "  bv_decide\n",
+        times: 2,
+        given: "  bv_decide (timeout := 300)\n",
+    },
+];
+
+/// What [`MORE_TIME`] has for `file`, a path in the tests' tree.
+pub fn more_time(file: &Path) -> impl Iterator<Item = &'static MoreTime> {
+    MORE_TIME.iter().filter(move |m| Path::new(m.file) == file)
+}
+
+/// spec 040 FR2: writes the tests of [`MORE_TIME`] in `tree`, a side's copy of the tests, with their longer times. (Another version's tree
+/// may not have one of them. One that has other lines now is looked at again.)
+pub fn give_time(tree: &Path) -> Result<(), String> {
+    for m in MORE_TIME {
+        let path = tree.join(m.file);
+        let text = match std::fs::read_to_string(&path) {
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => continue,
+            text => text.map_err(|e| format!("{}: {e}", path.display()))?,
+        };
+        let there = text.matches(m.has).count();
+        if there != m.times {
+            return Err(format!(
+                "{}: {:?} is there {there} times, and not {}: look again at what this test waits for (MORE_TIME)",
+                path.display(),
+                m.has,
+                m.times
+            ));
+        }
+        std::fs::write(&path, text.replace(m.has, m.given))
+            .map_err(|e| format!("{}: {e}", path.display()))?;
+    }
+    Ok(())
+}
+
+/// The tests that no build with AddressSanitizer can pass, and why.
+const NOT_WITH_SANITIZER: &[(&str, &str)] = &[
+    (
+        "tests/elab/ProcessSpawn.lean",
+        "the sanitizer's own `posix_spawnp` calls the C library's old one, which starts a script without `#!` by the shell; today's refuses it, as the test expects",
+    ),
+    (
+        "tests/misc/thread_stack_size_env.sh",
+        "it allows 768 MB of address space, of which the sanitizer reserves terabytes; it leaves out a stock Lean that's built with one by itself",
+    ),
+];
+
 pub struct LeanTests;
 
 /// A quick subset of [`LeanTests`] for porters: every 15th test in id order (about 300, from
@@ -214,7 +283,8 @@ impl Corpus for LeanTests {
     }
 
     fn prepare(&self, ctx: &Ctx, opts: &Options) -> Result<Prepared, String> {
-        prepare_tree(checkout(ctx)?, opts)
+        let sanitizer = ctx.slean.as_ref().is_some_and(|s| s.sanitizer);
+        prepare_tree(checkout(ctx)?, opts, sanitizer)
     }
 }
 
@@ -225,8 +295,8 @@ pub fn checkout(ctx: &Ctx) -> Result<PathBuf, String> {
     Ok(root)
 }
 
-/// The items of the suite in the lean4 checkout `root`.
-fn prepare_tree(root: PathBuf, opts: &Options) -> Result<Prepared, String> {
+/// The items of the suite in the lean4 checkout `root`, for a slean with AddressSanitizer in it or one without.
+fn prepare_tree(root: PathBuf, opts: &Options, sanitizer: bool) -> Result<Prepared, String> {
     let cmake_path = root.join("tests").join("CMakeLists.txt");
     let cmake = std::fs::read_to_string(&cmake_path)
         .map_err(|e| format!("{}: {e}", cmake_path.display()))?;
@@ -273,6 +343,11 @@ fn prepare_tree(root: PathBuf, opts: &Options) -> Result<Prepared, String> {
                 continue;
             }
             if !opts.selects(&id) {
+                continue;
+            }
+            let why_not = NOT_WITH_SANITIZER.iter().find(|(test, _)| *test == id);
+            if let Some((_, why)) = why_not.filter(|_| sanitizer) {
+                notes.push(format!("left out with AddressSanitizer: {id}: {why}"));
                 continue;
             }
             // Inputs: the test, its companions (`<name>.*`), the pile's scripts and
@@ -790,6 +865,34 @@ mod tests {
         }
         std::fs::write(root.join("pkg/a/T/A.lean"), "open Lean Meta in\n").unwrap();
         assert!(says_so.write(&root).unwrap_err().contains("isn't one line"));
+        std::fs::remove_dir_all(&root).unwrap();
+    }
+
+    /// spec 040 FR2: a test that goes by the clock gets more of it, one that another version lacks is nobody's fault, and one whose lines are
+    /// others now fails. (These are the lines of Lean's own files: each run reads them there.)
+    #[test]
+    fn a_test_that_goes_by_the_clock_gets_more_of_it() {
+        let root = std::env::temp_dir().join(format!("slean-more-time-{}", std::process::id()));
+        give_time(&root).unwrap();
+        for m in MORE_TIME {
+            let file = root.join(m.file);
+            std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+            let of = |what: &str, times: usize| format!("one\n{}two\n", what.repeat(times));
+            std::fs::write(&file, of(m.has, m.times)).unwrap();
+            give_time(&root).unwrap();
+            assert_eq!(
+                std::fs::read_to_string(&file).unwrap(),
+                of(m.given, m.times)
+            );
+            for times in [0, m.times + 1] {
+                std::fs::write(&file, of(m.has, times)).unwrap();
+                let said = format!("is there {times} times, and not {}", m.times);
+                assert!(give_time(&root).unwrap_err().contains(&said), "{}", m.file);
+            }
+            std::fs::remove_file(&file).unwrap();
+            assert_eq!(more_time(Path::new(m.file)).count(), 1);
+        }
+        assert_eq!(more_time(Path::new("tests/elab/another.lean")).count(), 0);
         std::fs::remove_dir_all(&root).unwrap();
     }
 

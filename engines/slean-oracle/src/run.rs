@@ -22,6 +22,7 @@ fn make_tree(tree: &ScriptTree, dest: &Path) -> Result<(), String> {
         fetch::symlink_any(&tree.src.join(sub), &dest.join(sub))
             .map_err(|e| format!("{}: {e}", dest.join(sub).display()))?;
     }
+    lean_tests::give_time(dest)?;
     let template = dest.join("tests").join("with_env.sh.in");
     let text =
         std::fs::read_to_string(&template).map_err(|e| format!("{}: {e}", template.display()))?;
