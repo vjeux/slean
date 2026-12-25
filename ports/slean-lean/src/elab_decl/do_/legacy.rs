@@ -1678,13 +1678,7 @@ fn do_elem_to_code(
         );
         let expanded = q.node(
             K_DO_FOR.get(),
-            vec![
-                q.atom("for"),
-                q.null(vec![decl]),
-                q.null(vec![]),
-                q.atom("do"),
-                seq,
-            ],
+            vec![q.atom("for"), q.null(vec![decl]), q.atom("do"), seq],
         );
         do_seq_to_code(m, List::cons(expanded, do_elems))
     } else if name_is(&k, &K_DO_FOR) {
