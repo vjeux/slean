@@ -467,6 +467,7 @@ pub fn elab_register_error_explanation(
             .cloned()
             .unwrap_or_else(|| start.clone());
         let main = m.with_state(|s| crate::env::environment::main_module(s.env()));
+        crate::env::raw_fields::wrote_its_line();
         let range = crate::data::data::lsp_utf16::of_string_positions(file_map, &start, &fin);
         let loc = lean_obj::Obj::new_ctor(0, [main.into_obj(), range.into_obj()], 0).finish();
         let explanation = lean_obj::Obj::new_ctor(

@@ -137,15 +137,15 @@ pub fn counter_example_of_array(
             .get()
             .cloned()
         else {
-            crate::sym::sym_m::lean_panic(
-                "PANIC at Lean.Meta.Tactic.BVDecide.CegarM.CounterExample.ofArray Lean.Meta.Tactic.BVDecide.Prover.Cegar.Basic:370:48: unreachable code has been reached",
+            // (an `unreachable!` whose value is `ReifyM`'s default, which does nothing: the next one)
+            crate::data::panic::unreachable_at(
+                lean_obj::Obj::boxed(0),
+                "Lean.Meta.Tactic.BVDecide.Prover.Cegar.Basic",
+                "Lean.Meta.Tactic.BVDecide.CegarM.CounterExample.ofArray",
+                370,
+                48,
             );
-            return Err(
-                crate::lean_globals::lean::exception::INST_INHABITED_EXCEPTION
-                    .get()
-                    .default()
-                    .clone(),
-            );
+            continue;
         };
         atom_cex = atom_cex.insert(atom, val.clone());
         expr_cex = expr_cex.insert(expr.clone(), val.clone());

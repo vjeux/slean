@@ -159,6 +159,15 @@ mod tests {
         assert!(conflict(&read(Read::Option { name: 3 }), &changed).is_some());
     }
 
+    /// spec 043 FR24: a command that wrote its line into what it declares stands while its lines do.
+    #[test]
+    fn a_command_with_its_line_in_it_stands_on_its_line_only() {
+        let mut changed = Changed::default();
+        assert_eq!(conflict(&read(Read::Position), &changed), None);
+        changed.lines = true;
+        assert!(conflict(&read(Read::Position), &changed).is_some());
+    }
+
     /// spec 031 FR99: a later command keeps its quotation context unless its text's hash is a
     /// context the edit traded, or its search could run into one (the context below is taken).
     #[test]

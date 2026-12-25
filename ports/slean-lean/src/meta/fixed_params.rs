@@ -567,7 +567,7 @@ pub fn get_fixed_param_perms(
     let (ctx, xs, _) = telescopes::lambda_telescope_ctx(m, first.value().clone(), false)?;
     m.with_ctx(&ctx, |m| {
         let graph = graph_of(&info);
-        let param_infos = graph.first().cloned().unwrap_or_default();
+        let param_infos = elem(&graph, 0, Vec::new);
         if xs.len() != param_infos.len() {
             return panic_m(m, 275, 4, "assertion violation: xs.size = paramInfos.size\n\n    ");
         }

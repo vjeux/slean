@@ -230,6 +230,16 @@ pub(crate) const TABLE: Table = &[
         "lsp-replay --versions --root tests/lsp-edits --compare --hovers .",
         Full(Lake, 5, Of(&[Editor])),
     ),
+    // What a client that shows widgets is sent, of the files about it; on `main` of every file.
+    (
+        "lsp-replay --versions --root tests/lsp-edits --names what_a_click_writes.lean \
+         places_in_a_message_s_text.lean names_in_messages.lean code_actions_within_a_line.lean",
+        Full(Lake, 1, Of(&[Editor])),
+    ),
+    (
+        "lsp-replay --versions --root tests/lsp-edits --names .",
+        Full(Lake, 25, OnMain),
+    ),
     (
         "lsp-replay --versions --root tests/lsp-edits --reference {stock}/bin/lean .",
         Full(Lake, 4, Of(&[Editor])),

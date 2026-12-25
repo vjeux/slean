@@ -878,6 +878,8 @@ pub fn add_verso_mod_doc_string_core_term(
             .snippets()
             .size(),
     );
+    // (each part of the text goes with its range)
+    crate::env::raw_fields::wrote_its_line();
     match crate::parser::safe::doc_extension::rest::add_verso_module_doc_snippet(env, docs).view() {
         ExceptView::Error { a0: e } => {
             use lean_types::lean::message::MessageDataApi as _;

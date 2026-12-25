@@ -17,7 +17,8 @@ use std::time::{Duration, Instant};
 pub const USAGE: &str =
     "  lsp-replay [--slean BIN] [--root DIR] [--lean-path PATH] [--edits N] [--seed S]
                [--same-proof K] [--kinds K,K...] [--timeout SECS] [--arg ARG]... [--env K=V]...
-               [--compare] [--hovers] [--reference BIN] [--versions] [--rapid MS] [--maps]
+               [--compare] [--hovers] [--messages] [--names] [--reference BIN] [--versions]
+               [--rapid MS] [--maps]
                [--out FILE] <file or dir>...
       Editing sessions through the language server (spec 031 FR98, B4): each file is copied
       into a scratch tree at its path relative to --root, opened in `BIN --server` (no Lake:
@@ -29,7 +30,11 @@ pub const USAGE: &str =
       e.g. stock Lean's, implies --compare). With --hovers, each version's hovers, definitions, goals and
       expected types at the start of every identifier must also equal the fresh server's (spec 043 FR12:
       commands the server spliced from an earlier version answer requests at the new text's
-      positions and lines). The server's
+      positions and lines). With --messages, what else an editor shows must equal the fresh server's
+      (spec 043 FR24): each message in its panel with all that it holds, the parts that are sent when somebody opens
+      them too, so also what a click in it would write; the text's colours, folds and outline; on every line the code
+      actions; at every identifier the edits of a rename. With --names (three seconds and more for each version) also
+      the goals there, the inlay hints, and where each name in a message or a goal leads. The server's
       splices (spec 043 FR12) are counted from its log too. Each --arg goes to the server,
       each --env to its environment. The server's fast reports (spec 031 FR99) are counted from
       its log, and a full run that contradicted one fails the run.
@@ -65,6 +70,22 @@ const ASKED: [(&str, &str); 4] = [
     ("expected type", "$/lean/plainTermGoal"),
 ];
 
+/// The parts of a message that an answer only names, by a number that the server keeps them under (`WithRpcRef`).
+const KEPT: &str = "__rpcref";
+
+/// What `--messages` compares of one version, each with what it is.
+type Shown = Vec<(String, Value)>;
+
+/// What a message is called in [`Shown`].
+const MESSAGE: &str = "a message";
+
+/// What an editor draws in the whole text, and the request.
+const DRAWN: [(&str, &str); 3] = [
+    ("the colours", "textDocument/semanticTokens/full"),
+    ("the folds", "textDocument/foldingRange"),
+    ("the outline", "textDocument/documentSymbol"),
+];
+
 /// The address of `path` as an editor gives it: `file:///tmp/my%20package/A.lean`, `file:///c%3A/my%20package/A.lean`.
 pub(crate) fn file_uri(path: &Path) -> String {
     uri_of(&path.display().to_string(), cfg!(windows))
@@ -97,6 +118,8 @@ pub(crate) struct Lsp {
     stdin: ChildStdin,
     rx: Receiver<Value>,
     next_id: u64,
+    /// The address of the toolchain that the server is of.
+    toolchain: String,
 }
 
 impl Lsp {
@@ -127,6 +150,8 @@ impl Lsp {
             None => Stdio::null(),
         };
         cmd.stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(log);
+        let bin = Path::new(cmd.get_program());
+        let toolchain = file_uri(bin.ancestors().nth(2).unwrap_or(bin));
         let started = cmd.spawn();
         let mut child = started.map_err(|e| format!("{}: {e}", cmd.get_program().display()))?;
         let stdin = child.stdin.take().ok_or("no stdin")?;
@@ -167,6 +192,7 @@ impl Lsp {
             stdin,
             rx,
             next_id: 0,
+            toolchain,
         })
     }
 
@@ -234,14 +260,30 @@ impl Lsp {
     }
 
     pub(crate) fn initialize(&mut self, root: &Path, timeout: Duration) -> Result<(), String> {
-        let id = self.request(
-            "initialize",
-            json!({
-                "processId": null,
-                "rootUri": file_uri(root),
-                "capabilities": {},
-            }),
-        )?;
+        self.initialize_as(root, timeout, false)
+    }
+
+    /// [`Lsp::initialize`] of a client that shows widgets, as VS Code does, or of one that doesn't: to that the server
+    /// sends every message as text alone.
+    fn initialize_as(
+        &mut self,
+        root: &Path,
+        timeout: Duration,
+        widgets: bool,
+    ) -> Result<(), String> {
+        let capabilities = match widgets {
+            true => json!({"lean": {"silentDiagnosticSupport": true, "rpcWireFormat": "v1"}}),
+            false => json!({}),
+        };
+        let mut params = json!({
+            "processId": null,
+            "rootUri": file_uri(root),
+            "capabilities": capabilities,
+        });
+        if widgets {
+            params["initializationOptions"] = json!({"hasWidgets": true});
+        }
+        let id = self.request("initialize", params)?;
         let deadline = Instant::now() + timeout;
         loop {
             let v = self.next(deadline)?;
@@ -279,6 +321,185 @@ impl Lsp {
             if let Some(k) = v["id"].as_u64().and_then(|id| ids.remove(&id)) {
                 out[k] = v.get("result").cloned().unwrap_or(Value::Null);
             }
+        }
+        Ok(out)
+    }
+
+    /// The answers to `asked` (a method and its parameters each), in order: a result, or what the server says is wrong.
+    fn answers(
+        &mut self,
+        asked: Vec<(&str, Value)>,
+        timeout: Duration,
+    ) -> Result<Vec<Value>, String> {
+        let mut out = vec![Value::Null; asked.len()];
+        let mut ids = BTreeMap::new();
+        for (k, (method, params)) in asked.into_iter().enumerate() {
+            ids.insert(self.request(method, params)?, k);
+        }
+        let deadline = Instant::now() + timeout;
+        while !ids.is_empty() {
+            let v = self.next(deadline)?;
+            if let Some(k) = v["id"].as_u64().and_then(|id| ids.remove(&id)) {
+                out[k] = v
+                    .get("result")
+                    .or(v.get("error"))
+                    .cloned()
+                    .unwrap_or(Value::Null);
+            }
+        }
+        Ok(out)
+    }
+
+    /// Asks for the parts that `v`, the answer to a panel's question, only names ([`KEPT`]), and puts each in its place:
+    /// what a trace holds that nobody has opened yet, and, with `names`, where a name in a term leads. The answers to one
+    /// round's questions hold the next one's.
+    fn whole(
+        &mut self,
+        v: &mut Value,
+        call: &impl Fn(&str, Value) -> (&'static str, Value),
+        names: bool,
+        timeout: Duration,
+    ) -> Result<(), String> {
+        for _ in 0..20 {
+            let mut kept = Vec::new();
+            kept_parts(v, &mut Vec::new(), &mut kept);
+            if kept.is_empty() {
+                return Ok(());
+            }
+            let (mut places, mut asked) = (Vec::new(), Vec::new());
+            for (at, part) in kept {
+                let ask = match at.last() {
+                    Some(Step::Key(k)) if k == "lazy" => {
+                        call("Lean.Widget.lazyTraceChildrenToInteractive", part)
+                    }
+                    Some(Step::Key(k)) if k == "info" && names => {
+                        let info = json!({"kind": "definition", "info": part});
+                        call("Lean.Widget.getGoToLocation", info)
+                    }
+                    _ => {
+                        *place(v, &at) = Value::Null;
+                        continue;
+                    }
+                };
+                places.push(at);
+                asked.push(ask);
+            }
+            for (at, answer) in places.iter().zip(self.answers(asked, timeout)?) {
+                *place(v, at) = answer;
+            }
+        }
+        Err("a message whose parts have no end".into())
+    }
+
+    /// spec 043 FR24: what an editor shows of `uri` at `version`, whose text is `text`, beside what [`ASKED`] names: the
+    /// messages in its panel with all that they hold, what it draws in the text, and what a code action or a rename would
+    /// write. With `names` also the goals and the inlay hints, and where each name in a message or a goal leads.
+    fn shown(
+        &mut self,
+        (uri, version, text): (&str, u64, &str),
+        names: bool,
+        timeout: Duration,
+    ) -> Result<Shown, String> {
+        let document = json!({"uri": uri});
+        let connect = vec![("$/lean/rpc/connect", document.clone())];
+        let session = self.answers(connect, timeout)?.remove(0)["sessionId"].clone();
+        let position = |line: u64, character: u64| json!({"line": line, "character": character});
+        let call = |method: &str, params: Value| {
+            let at = json!({
+                "textDocument": document,
+                "position": params.get("position").cloned().unwrap_or(position(0, 0)),
+                "sessionId": session,
+                "method": method,
+                "params": params,
+            });
+            ("$/lean/rpc/call", at)
+        };
+        let all = vec![call("Lean.Widget.getInteractiveDiagnostics", json!({}))];
+        let mut messages = self.answers(all, timeout)?.remove(0);
+        self.whole(&mut messages, &call, names, timeout)?;
+        // (by their places: the reporter has them in the order that they were ready in)
+        let mut messages = messages.as_array().cloned().ok_or("no messages")?;
+        messages.sort_by_key(|m| {
+            let r = [&m["fullRange"]["start"], &m["fullRange"]["end"]];
+            let place = r.map(|p| ["line", "character"].map(|n| p[n].as_u64()));
+            (place, m.to_string())
+        });
+        let mut out: Shown = Vec::new();
+        out.extend(messages.into_iter().map(|m| (MESSAGE.to_string(), m)));
+        for (what, method) in DRAWN {
+            let answer =
+                self.answers(vec![(method, json!({"textDocument": document}))], timeout)?;
+            out.extend(answer.into_iter().map(|a| (what.to_string(), a)));
+        }
+        // (on a whole line, where a suggestion goes by the line alone, and at each word: Lean gives a hole's only where there
+        // is one in the range)
+        let within = |from: (u64, u64), to: (u64, u64)| {
+            let range = json!({"start": position(from.0, from.1), "end": position(to.0, to.1)});
+            json!({"textDocument": document, "range": range, "context": {"diagnostics": []}})
+        };
+        let action = |r: &((u64, u64), (u64, u64))| ("textDocument/codeAction", within(r.0, r.1));
+        let lines = text.lines().map(|s| s.encode_utf16().count() as u64);
+        let whole = (0..).zip(lines).map(|(l, end)| ((l, 0), (l, end)));
+        let words = words(text, |c| c.is_alphabetic() || c == '_');
+        let ranges: Vec<_> = whole.chain(words.into_iter().map(|p| (p, p))).collect();
+        for some in ranges.chunks(64) {
+            let mut actions = self.answers(some.iter().map(action).collect(), timeout)?;
+            // (an editor asks for the edit of one that came without, once it's chosen)
+            let mut later: Vec<_> = actions
+                .iter_mut()
+                .filter_map(Value::as_array_mut)
+                .flatten()
+                .collect();
+            later.retain(|a| a["edit"].is_null() && a["data"].is_object());
+            let resolve = later
+                .iter()
+                .map(|a| ("codeAction/resolve", Value::clone(a)));
+            let resolved = self.answers(resolve.collect(), timeout)?;
+            later.into_iter().zip(resolved).for_each(|(a, r)| *a = r);
+            for (((l, from), (_, to)), mut a) in some.iter().zip(actions) {
+                without_versions(&mut a);
+                let at = format!("the code actions at {}:{from}-{to}", l + 1);
+                out.push((at, a));
+            }
+        }
+        // (the watchdog answers a rename, by the references that the worker has sent it for this version by then)
+        let sent = json!({"uri": uri, "version": version});
+        self.answers(vec![("$/lean/waitForILeans", sent)], timeout)?;
+        let places = hover_positions(text);
+        let at =
+            |&(l, c): &(u64, u64)| json!({"textDocument": document, "position": position(l, c)});
+        let rename = |p: &(u64, u64)| {
+            let mut params = at(p);
+            params["newName"] = json!("renamed");
+            ("textDocument/rename", params)
+        };
+        // (some at a time: of a name of Lean's, an answer has every place in the library, too)
+        for some in places.chunks(16) {
+            let renames = self.answers(some.iter().map(rename).collect(), timeout)?;
+            for ((l, c), mut r) in some.iter().zip(renames) {
+                let here = r["changes"][uri].take();
+                out.push((format!("the edits of a rename at {}:{c}", l + 1), here));
+            }
+        }
+        if names {
+            let goals = |p: &(u64, u64)| call("Lean.Widget.getInteractiveGoals", at(p));
+            let goals = self.answers(places.iter().map(goals).collect(), timeout)?;
+            let mut goals = Value::Array(goals);
+            self.whole(&mut goals, &call, names, timeout)?;
+            for ((l, c), g) in places.iter().zip(goals.as_array().into_iter().flatten()) {
+                out.push((format!("the goals at {}:{c}", l + 1), g.clone()));
+            }
+            // (Lean's server answers the first such request after an edit with the hints from before it, and any other one
+            // no sooner than three seconds after the edit)
+            let end = (text.lines().count() as u64 + 1, 0);
+            let hints = || vec![("textDocument/inlayHint", within((0, 0), end))];
+            self.answers(hints(), timeout)?;
+            let hints = self.answers(hints(), timeout)?.remove(0);
+            out.push(("the inlay hints".into(), hints));
+        }
+        // (one server's library lies elsewhere than another's)
+        for (_, v) in &mut out {
+            in_any_toolchain(v, &self.toolchain);
         }
         Ok(out)
     }
@@ -499,6 +720,108 @@ fn same_answer(a: &Value, b: &Value) -> bool {
     }
 }
 
+/// A step into a JSON value.
+#[derive(Clone, Debug, PartialEq)]
+enum Step {
+    Key(String),
+    Item(usize),
+}
+
+/// The part of `v` that `at` leads to.
+fn place<'a>(v: &'a mut Value, at: &[Step]) -> &'a mut Value {
+    at.iter().fold(v, |v, step| match step {
+        Step::Key(k) => &mut v[k.as_str()],
+        Step::Item(i) => &mut v[*i],
+    })
+}
+
+/// The parts of `v` that it only names ([`KEPT`]), each with the way there; `at` leads to `v`.
+fn kept_parts(v: &Value, at: &mut Vec<Step>, out: &mut Vec<(Vec<Step>, Value)>) {
+    match v {
+        Value::Object(o) if o.contains_key(KEPT) => out.push((at.clone(), v.clone())),
+        Value::Object(o) => {
+            for (k, part) in o {
+                at.push(Step::Key(k.clone()));
+                kept_parts(part, at, out);
+                at.pop();
+            }
+        }
+        Value::Array(a) => {
+            for (i, part) in a.iter().enumerate() {
+                at.push(Step::Item(i));
+                kept_parts(part, at, out);
+                at.pop();
+            }
+        }
+        _ => {}
+    }
+}
+
+/// Leaves out of the addresses in `v` where the toolchain at `toolchain` lies.
+fn in_any_toolchain(v: &mut Value, toolchain: &str) {
+    match v {
+        Value::Object(o) => o.values_mut().for_each(|v| in_any_toolchain(v, toolchain)),
+        Value::Array(a) => a.iter_mut().for_each(|v| in_any_toolchain(v, toolchain)),
+        Value::String(s) => {
+            if let Some(rest) = s.strip_prefix(toolchain) {
+                *s = format!("the toolchain's {rest}");
+            }
+        }
+        _ => {}
+    }
+}
+
+/// Leaves out of code actions which version of the text they're for: a fresh server's is its first.
+fn without_versions(v: &mut Value) {
+    match v {
+        Value::Object(o) => {
+            o.remove("version");
+            o.values_mut().for_each(without_versions);
+        }
+        Value::Array(a) => a.iter_mut().for_each(without_versions),
+        _ => {}
+    }
+}
+
+/// The places where `a` and `b` differ, the way there from `at` before each.
+fn differences(a: &Value, b: &Value, at: &str, out: &mut Vec<String>) {
+    match (a, b) {
+        (Value::Object(x), Value::Object(y)) if x.keys().eq(y.keys()) => {
+            for ((k, x), y) in x.iter().zip(y.values()) {
+                differences(x, y, &format!("{at}.{k}"), out);
+            }
+        }
+        (Value::Array(x), Value::Array(y)) if x.len() == y.len() => {
+            for (i, (x, y)) in x.iter().zip(y).enumerate() {
+                differences(x, y, &format!("{at}[{i}]"), out);
+            }
+        }
+        _ if a == b => {}
+        _ => {
+            let cut = |v: &Value| v.to_string().chars().take(200).collect::<String>();
+            out.push(format!("{at} is {}, fresh {}", cut(a), cut(b)));
+        }
+    }
+}
+
+/// What `a` and `b` show otherwise, the first dozen places of it.
+fn shown_otherwise(a: &Shown, b: &Shown) -> Option<String> {
+    let messages = |s: &Shown| s.iter().filter(|(what, _)| what == MESSAGE).count();
+    if messages(a) != messages(b) {
+        return Some(format!("{} messages, {} fresh", messages(a), messages(b)));
+    }
+    let mut out = Vec::new();
+    for ((what, x), (_, y)) in a.iter().zip(b) {
+        differences(x, y, what, &mut out);
+    }
+    let more = out.len().saturating_sub(12);
+    out.truncate(12);
+    if more > 0 {
+        out.push(format!("and {more} more"));
+    }
+    (!out.is_empty()).then(|| out.join("\n  "))
+}
+
 /// Diagnostics in a canonical order (the server publishes them in processing order).
 pub(crate) fn sorted(d: &Value) -> Vec<String> {
     let mut v: Vec<String> = d
@@ -531,13 +854,18 @@ struct Version {
 /// identifier (a letter after a character that is no identifier's), as LSP positions (lines, and
 /// UTF-16 code units within them), at most 400, evenly spread over a file that has more.
 pub(crate) fn hover_positions(text: &str) -> Vec<(u64, u64)> {
+    words(text, char::is_alphabetic)
+}
+
+/// Where the words of `text` begin whose first letter is one of `first`'s, [`hover_positions`].
+fn words(text: &str, first: impl Fn(char) -> bool) -> Vec<(u64, u64)> {
     let ident = |c: char| c.is_alphanumeric() || c == '_' || c == '.' || c == '\'';
     let mut out = Vec::new();
     for (line, l) in text.lines().enumerate() {
         let mut prev: Option<char> = None;
         let mut col = 0u64;
         for c in l.chars() {
-            if c.is_alphabetic() && !prev.is_some_and(ident) {
+            if first(c) && !prev.is_some_and(ident) {
                 out.push((line as u64, col));
             }
             prev = Some(c);
@@ -695,6 +1023,8 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
         "rapid",
         "compare",
         "hovers",
+        "messages",
+        "names",
         "versions",
         "maps",
     ])?;
@@ -722,7 +1052,9 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
         false => bin.clone(),
     };
     let hovers = args.has("hovers");
-    let compare = hovers || args.has("compare") || args.has("reference");
+    let names = args.has("names");
+    let messages = names || args.has("messages");
+    let compare = hovers || messages || args.has("compare") || args.has("reference");
     let maps = args.has("maps");
     let rapid: Option<Duration> = match args.value("rapid") {
         Some(v) => Some(Duration::from_millis(
@@ -825,7 +1157,7 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
             .collect();
         session_env.push(("SLEAN_LOG".to_string(), logs.join(",")));
         let mut lsp = Lsp::start(&bin, &server_args, &scratch, &session_env, Some(&log))?;
-        lsp.initialize(&scratch, timeout)?;
+        lsp.initialize_as(&scratch, timeout, messages)?;
         let mut session_versions = Vec::new();
         // How long after a version the next one is sent, where nobody waits for the version.
         let overlap = |k: usize| {
@@ -851,14 +1183,18 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
                 Vec::new()
             };
             let hovers_ms = hovers.then(|| asked.elapsed().as_secs_f64() * 1000.0);
+            let shown = match messages {
+                true => lsp.shown((&uri, version, text), names, timeout)?,
+                false => Shown::new(),
+            };
             session_versions.push((
                 k,
                 *kind,
                 desc.clone(),
                 took,
                 diagnostics,
-                hovered,
-                hovers_ms,
+                (hovered, hovers_ms),
+                shown,
             ));
         }
         let (rss, peak, anon) = lsp.worker_memory();
@@ -934,7 +1270,7 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
         let same_edits = original.contains("\n-- lsp-edits: after the same edits\n");
         let mut edited: Option<Lsp> = None;
         let mut given = 0;
-        for (k, kind, desc, took, diagnostics, hovered, hovers_ms) in session_versions {
+        for (k, kind, desc, took, diagnostics, (hovered, hovers_ms), shown) in session_versions {
             let decision = fast_versions.get(&(k as u64 + 1)).cloned();
             if rapid.is_none()
                 && let Some(count) = marks.get(k).and_then(|m| m.spliced)
@@ -970,7 +1306,7 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
                     None => {
                         let mut server =
                             Lsp::start(&reference, &server_args, &scratch, &fresh_env, None)?;
-                        server.initialize(&scratch, timeout)?;
+                        server.initialize_as(&scratch, timeout, messages)?;
                         server
                     }
                 };
@@ -989,6 +1325,10 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
                     fresh.hovers(&uri, &positions, timeout)?
                 } else {
                     Vec::new()
+                };
+                let cold_shown = match messages {
+                    true => fresh.shown((&uri, version, &texts[k].2), names, timeout)?,
+                    false => Shown::new(),
                 };
                 if same_edits {
                     edited = Some(fresh);
@@ -1012,7 +1352,7 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
                         cold.as_array().map_or(0, Vec::len)
                     ))
                 } else {
-                    hover_diff
+                    hover_diff.or_else(|| shown_otherwise(&shown, &cold_shown))
                 }
             } else {
                 None
@@ -1110,7 +1450,7 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
         mismatches.len()
     );
     if !mismatches.is_empty() {
-        Err("lsp-replay: diagnostics or hovers after edits differ from a fresh server's".into())
+        Err("lsp-replay: after edits the server says other things than a fresh one".into())
     } else if !contradicted.is_empty() {
         Err("lsp-replay: a full run contradicted a fast report".into())
     } else if !expected_spliced.is_empty() {
@@ -1302,6 +1642,58 @@ mod tests {
     }
 
     /// spec 031 FR98: diagnostics compare in any order.
+    /// spec 043 FR24: the parts that an answer only names are found wherever they stand in it, and an answer goes where the
+    /// part stood.
+    #[test]
+    fn what_an_answer_only_names_is_found_in_it() {
+        let mut v = json!([{"tag": [{"trace": {"children": {"lazy": {"__rpcref": "3"}}}}, {"text": ""}]},
+            {"info": {"__rpcref": "7"}, "subexprPos": "/"}]);
+        let mut kept = Vec::new();
+        kept_parts(&v, &mut Vec::new(), &mut kept);
+        let key = |k: &str| Step::Key(k.into());
+        let to_the_lazy = vec![
+            Step::Item(0),
+            key("tag"),
+            Step::Item(0),
+            key("trace"),
+            key("children"),
+            key("lazy"),
+        ];
+        let to_the_info = vec![Step::Item(1), key("info")];
+        assert_eq!(
+            kept,
+            [
+                (to_the_lazy.clone(), json!({"__rpcref": "3"})),
+                (to_the_info, json!({"__rpcref": "7"}))
+            ]
+        );
+        *place(&mut v, &to_the_lazy) = json!(["opened"]);
+        assert_eq!(v[0]["tag"][0]["trace"]["children"]["lazy"][0], "opened");
+    }
+
+    /// spec 031 FR98: what one server shows otherwise than another is named with the way there, and where the toolchains lie
+    /// is no difference.
+    #[test]
+    fn each_place_that_differs_is_named() {
+        let message = |line: u64, at: &str| {
+            let text =
+                json!([{"range": {"start": {"line": line}}, "uri": format!("{at}/src/A.lean")}]);
+            let mut text = json!({"message": text});
+            in_any_toolchain(&mut text, at);
+            vec![(MESSAGE.to_string(), text)]
+        };
+        let one = message(3, "file:///one/toolchain");
+        assert_eq!(shown_otherwise(&one, &message(3, "file:///another")), None);
+        assert_eq!(
+            shown_otherwise(&one, &message(4, "file:///one/toolchain")).as_deref(),
+            Some("a message.message[0].range.start.line is 3, fresh 4")
+        );
+        assert_eq!(
+            shown_otherwise(&one, &Vec::new()).as_deref(),
+            Some("1 messages, 0 fresh")
+        );
+    }
+
     #[test]
     fn lsp_replay_diagnostics_compare_in_any_order() {
         let a = json!([{"message": "x"}, {"message": "y"}]);

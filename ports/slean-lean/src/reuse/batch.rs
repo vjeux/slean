@@ -602,15 +602,16 @@ pub(crate) fn settled_recordings(
 }
 
 /// Why the later command whose text is the bytes `at` of the loaded text and whose snapshots are `tree`, its messages
-/// printed as `shown`, changes with its place in the file, which the edit moved as `shift` says, so that it
+/// printed as `printed`, changes with its place in the file, which the edit moved as `shift` says, so that it
 /// must be elaborated again though it read nothing the edit changed.
 fn changed_by_its_place(
     a: &Armed,
     shift: Shift,
     tree: &SnapshotTree,
     at: (usize, usize),
-    shown: &str,
+    printed: &rl::Printed,
 ) -> Option<&'static str> {
+    let shown = printed.text.as_str();
     // `recordLints` gives a command's linter message from a task its elaboration opened (an
     // asynchronous linter's) the position of that task's syntax, read with the new text's file
     // map: the loaded syntax's positions, moved by the edit, would give it another. Only a batch
@@ -618,6 +619,9 @@ fn changed_by_its_place(
     let moved = a.old_len != a.new_len || !shift.is_none();
     if a.lsp.is_none() && moved && has_linter_message(tree) {
         return Some("has a linter message and the edit moved its text");
+    }
+    if printed.names_a_place {
+        return Some("has a message with a place in the file and the edit moved its text");
     }
     if shift.is_none() {
         return None;
@@ -628,8 +632,8 @@ fn changed_by_its_place(
     let text = &a.old_text[at.0..at.1];
     // What its messages show that moved lines would change: a name carrying a position (a
     // `sorry`'s tag, also in the declaration it is in), a line count. Its text holding `sorry` or `admit`, or its message saying a declaration uses one (a macro's
-    // expansion, `warn.sorry` aside) too.
-    let has_word = |w: &str| {
+    // expansion, `warn.sorry` aside) too. (A `sorry` that a message shows leads to its place.)
+    let has_word = |text: &str, w: &str| {
         text.match_indices(w).any(|(i, _)| {
             let before = text[..i].chars().next_back();
             let after = text[i + w.len()..].chars().next();
@@ -640,8 +644,9 @@ fn changed_by_its_place(
     if rl::shows_positions(shown)
         || shown.contains("declaration uses `sorry`")
         || shown.contains("declaration uses 'sorry'")
-        || has_word("sorry")
-        || has_word("admit")
+        || has_word(shown, "sorry")
+        || has_word(text, "sorry")
+        || has_word(text, "admit")
     {
         return Some("shows or holds a sorry and lines moved");
     }
@@ -717,6 +722,7 @@ fn splice(
         new_state,
         Some(&old_rec),
         Some(&new_rec),
+        !shift.is_none(),
     )?;
     // The later commands' states hold the edited commands' `variable` binders and attributes as the
     // earlier version elaborated them: moved ones would reach the next version's commands.
@@ -746,6 +752,11 @@ fn splice(
         }
         _ => fast::conflict_of_part(r, changed),
     };
+    let moved = rl::Moved {
+        lines: !shift.is_none(),
+        bytes: a.old_len != a.new_len || !shift.is_none(),
+        to_an_editor: a.lsp.is_some(),
+    };
     let given_back = |at: usize, again: &HashSet<Read>| -> Result<_, String> {
         let rec = a.recs.get(&(spans[at].0 as u64));
         let rec = rec.ok_or("was not recorded")?;
@@ -764,11 +775,11 @@ fn splice(
         }
         let alone = oc.cmds[at].clone().with_next_cmd_snap_q(LOption::none());
         let tree = rl::command_tree(&alone);
-        let (shown, printing) = rl::printed(&tree, &opts)?;
-        if let Some(why) = fast::conflict(&printing, changed) {
+        let printed = rl::printed(&tree, &opts, moved)?;
+        if let Some(why) = fast::conflict(&printed.read, changed) {
             return Err(format!("has a message whose printing {why}"));
         }
-        match changed_by_its_place(a, shift, &tree, spans[at], &shown) {
+        match changed_by_its_place(a, shift, &tree, spans[at], &printed) {
             Some(why) => Err(why.into()),
             None => Ok(lint.map(|(l, _)| (rec.clone(), l.rec.global_writes()))),
         }

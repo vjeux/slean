@@ -156,6 +156,14 @@ pub(crate) fn read_the_file() {
     }
 }
 
+/// The command being elaborated writes the line that it stands on into what it declares, or into an extension's state that no
+/// edit moves with it (spec 043 FR24). Its columns stay as they are where only lines above it change.
+pub(crate) fn wrote_its_line() {
+    if slean_record::active() {
+        slean_record::record(slean_record::Read::Position, 0);
+    }
+}
+
 /// Lean code is about to read the object field `i` of `o`, which has the shape of a structure here with
 /// that field.
 pub fn before_read(o: &Obj, i: u32) {
