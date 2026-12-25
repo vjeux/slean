@@ -1809,8 +1809,8 @@ fn step_35(check: &Check) -> Result<(), String> {
     }
     // A dependency whose library precompiles its modules, its release built by Lake's own build
     // (per-module `.so` files and their hashes, no library-level one): fetched, stripped and
-    // marked natively too, its modules replayed (their traces Lake's, the recorded hashes standing
-    // for the stripped libraries, spec 015 FR21), the root's built natively.
+    // marked natively too. `Dep2.A` is the release's; `Dep2`, which loads its code, is built here once
+    // (spec 031 FR18), as is the root's, and then nothing is.
     let pc_dep = bc.join("dep2");
     self::write(
         &pc_dep.join("lakefile.toml"),
@@ -1851,6 +1851,7 @@ fn step_35(check: &Check) -> Result<(), String> {
     self::write(&pc_root.join("R.lean"), "import Dep2\ndef r := d2\n")?;
     run_in(&pc_root, &lake, &["update"], &native_env)?;
     let pc = run_in(&pc_root, &lake, &["build"], &[native_env[0]])?;
+    let pc_again = run_in(&pc_root, &lake, &["build"], &[native_env[0]])?;
     let pc_build = pc_root.join(".lake/packages/dep2/.lake/build");
     let pc_stripped = pc_build.join(".slean-archive").is_file()
         && pc_build.join("lib/lean").read_dir().is_ok_and(|rd| {
@@ -1863,13 +1864,16 @@ fn step_35(check: &Check) -> Result<(), String> {
         });
     if pc_own_build.code != 0
         || pc.code != 0
-        || count(&pc, "Built Dep2") != 0
+        || count(&pc, "Built Dep2 (") != 1
+        || count(&pc, "Built Dep2.A") != 0
         || count(&pc, "Built R") != 1
+        || pc_again.code != 0
+        || count(&pc_again, "Built ") != 0
         || !pc_stripped
     {
         bc_wrong.push(format!(
-            "precompiled release (its own build exit {}): stripped and marked {pc_stripped}\nslean exit {}:\n{}{}",
-            pc_own_build.code, pc.code, pc.out, pc.err
+            "precompiled release (its own build exit {}): stripped and marked {pc_stripped}\nslean exit {}:\n{}{}\nand again exit {}:\n{}{}",
+            pc_own_build.code, pc.code, pc.out, pc.err, pc_again.code, pc_again.out, pc_again.err
         ));
     }
     step(
