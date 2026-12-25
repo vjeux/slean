@@ -4798,7 +4798,14 @@ pub fn elab_elim_finalize(m: &mut ElabElimM<'_>) -> Result<Expr> {
             };
             let mut f = est(m, |s| s.f().clone());
             if !xs_v.is_empty() {
-                // Under-application: specialize the expected type with `xs` (`args` is empty here).
+                // Under-application: specialize the expected type with `xs`.
+                if !est(m, |s| s.args().is_nil()) {
+                    // (`M` has a state: the answer is the default term)
+                    crate::core::rt::monad_env::report_panic(LString::new(
+                        "PANIC at Lean.Elab.Term.ElabElim.finalize Lean.Elab.App:1212:6: assertion violation: ( __do_lift._@.Lean.Elab.App.725447568._hygCtx._hyg.347.0 ).args.isEmpty\n      ",
+                    ));
+                    return Ok(crate::data::vocab::expr_consts::inst_inhabited_expr());
+                }
                 for x in &xs_v {
                     let et = crate::meta::whnf::exports::whnf_imp(
                         m.inner_mut().inner_mut(),

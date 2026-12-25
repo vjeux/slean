@@ -35,7 +35,7 @@ use crate::core::rt::core_m::CoreOps;
 use crate::core::rt::message::{indent_d, indent_expr, of_expr, of_text};
 use crate::grind::arith::util::gcd_ext;
 use crate::grind::check_result::join;
-use crate::grind::handles::{Res, core, meta, panic_m, report_issue, sym, trace, trace_goal};
+use crate::grind::handles::{Res, core, meta, panic_goal, report_issue, sym, trace, trace_goal};
 use crate::grind::meta_calls::mk_eq;
 use crate::m;
 use crate::sym::arith::poly::{
@@ -111,9 +111,7 @@ names! {
 
 const MODULE: &str = "Lean.Meta.Tactic.Grind.Arith.CommRing.EqCnstr";
 
-/// `unreachable!` at `decl` (line and 0-based column of the macro in the Lean file): Lean's panic
-/// message, then `GoalM`'s `default` (`throwError "<GoalM action default value>"`, the instance
-/// in Grind/Types.lean that `RingM`'s reader layer lifts).
+/// `unreachable!` at `decl` (line and 0-based column of the macro in the Lean file) in `RingM`: [`panic_goal`].
 pub(crate) fn unreachable_at<T>(
     g: &mut GoalM<'_>,
     module: &str,
@@ -125,12 +123,6 @@ pub(crate) fn unreachable_at<T>(
         g,
         &format!("PANIC at {decl} {module}:{line}:{col}: unreachable code has been reached"),
     )
-}
-
-/// `panic! msg` in a monad over `GoalM`: the message, then `GoalM`'s `default`.
-pub(crate) fn panic_goal<T>(g: &mut GoalM<'_>, msg: &str) -> Res<T> {
-    let _ = panic_m::<()>(msg); // not a Lean exception: `panic_m`'s default, after its message
-    crate::grind::handles::throw_error(g, m!("<GoalM action default value>"))
 }
 
 fn goal<'b, 'a>(m: &'b mut RingM<'a>) -> &'b mut GoalM<'a> {
@@ -1311,13 +1303,11 @@ fn propagate_eqs_go(m: &mut RingM<'_>, st: &mut PropState) -> Res<()> {
             return Ok(());
         }
         let Some(ra) = ring_to_ring_expr_q(m, &a)? else {
-            return unreachable_at(
-                goal(m),
-                MODULE,
-                "_private.Lean.Meta.Tactic.Grind.Arith.CommRing.EqCnstr.0.Lean.Meta.Grind.Arith.CommRing.propagateEqs",
-                551,
-                36,
-            );
+            // (`go` has a state over `RingM`: the loop goes on)
+            crate::grind::handles::report_panic(&format!(
+                "PANIC at _private.{MODULE}.0.Lean.Meta.Grind.Arith.CommRing.propagateEqs {MODULE}:551:36: unreachable code has been reached"
+            ));
+            continue;
         };
         propagate_eqs_process(m, st, a, ra)?;
     }

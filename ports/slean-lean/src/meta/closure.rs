@@ -532,6 +532,12 @@ fn sort_decls(
                 m!("cycle detected in sorting abstracted variables"),
             );
         }
+        if crate::data::vocab::local_context::is_let(decl, true) {
+            crate::core::rt::monad_env::report_panic(lean_obj::LString::new(
+                "PANIC at _private.Lean.Meta.Closure.0.Lean.Meta.Closure.sortDecls.visit Lean.Meta.Closure:384:4: assertion violation: !decl.isLet (allowNondep := true) -- should all be cdecls\n    ",
+            ));
+            return Ok(());
+        }
         t.temp.insert(decl.fvar_id().clone());
         // `type.forEach'`: the free variables in visiting order, each subterm once.
         let mut order = Vec::new();
@@ -664,6 +670,16 @@ pub fn mk_value_type_closure(
         &new_local_decls,
         &mk_binding(true, &new_let_decls, &value),
     );
+    if value.has_fvar() {
+        return crate::meta::imports::panic_meta(
+            m,
+            "Lean.Meta.Closure.mkValueTypeClosure",
+            "Lean.Meta.Closure",
+            417,
+            2,
+            "assertion violation: !value.hasFVar  -- In case https://github.com/leanprover/lean4/issues/10705 resurfaces in a new way\n  ",
+        );
+    }
     Ok(ValueTypeClosure {
         level_params: s.level_params,
         r#type: ty,

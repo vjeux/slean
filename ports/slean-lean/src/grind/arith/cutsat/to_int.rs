@@ -12,7 +12,7 @@ use super::to_int_info::{
 };
 use super::util::{CUTSAT_EXT, get, modify};
 use crate::core::rt::message::indent_expr;
-use crate::grind::handles::{Res, meta, panic_m, sym, throw_error, trace, with_new_mctx_depth};
+use crate::grind::handles::{Res, meta, panic_goal, sym, throw_error, trace, with_new_mctx_depth};
 use crate::m;
 use crate::sym::expr_match::safe::{app_of, spine};
 use lean_obj::{Int, Nat, Value};
@@ -1150,7 +1150,8 @@ pub fn assert_to_int_bounds(g: &mut GoalM<'_>, e: &Expr, x: &Nat) -> Res<()> {
         let i = info.range().clone();
         if let Some(lo) = interval_lo_q(&i) {
             let Some(thm) = info.lower_thm_q().get().cloned() else {
-                return panic_m(
+                return panic_goal(
+                    m.g,
                     "PANIC at Lean.Meta.Grind.Arith.Cutsat.assertToIntBounds Lean.Meta.Tactic.Grind.Arith.Cutsat.ToInt:510:37: unreachable code has been reached",
                 );
             };
@@ -1171,7 +1172,8 @@ pub fn assert_to_int_bounds(g: &mut GoalM<'_>, e: &Expr, x: &Nat) -> Res<()> {
         }
         if let Some(hi) = interval_hi_q(&i) {
             let Some(thm) = info.upper_thm_q().get().cloned() else {
-                return panic_m(
+                return panic_goal(
+                    m.g,
                     "PANIC at Lean.Meta.Grind.Arith.Cutsat.assertToIntBounds Lean.Meta.Tactic.Grind.Arith.Cutsat.ToInt:518:37: unreachable code has been reached",
                 );
             };

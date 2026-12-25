@@ -1130,95 +1130,6 @@ pub fn field_normalize_expr(
 
 names! { AUTO_PARAM = "autoParam"; }
 
-/// `instantiateLCtxMVars lctx` in `MetaM`: the local context with its types and values
-/// instantiated, declaration by declaration.
-fn instantiate_lctx_mvars(
-    m: &mut MetaM<'_>,
-    lctx: &lean_types::lean::local_context::LocalContext,
-) -> R<lean_types::lean::local_context::LocalContext> {
-    use lean_types::lean::local_context::{LocalContextApi, LocalDeclKind, LocalDeclView};
-    use slean_rt::containers::tree_map::TreeMapExt;
-    let aux = lean_types::lean_std::data::tree_map::basic::TreeMap::<
-        lean_types::lean::expr::FVarId,
-        Name,
-    >::from_obj(lctx.aux_decl_to_full_name().clone());
-    let mut out = crate::lean_globals::lean::local_context::INST_INHABITED_LOCAL_CONTEXT_DEFAULT
-        .get()
-        .clone();
-    let decls = crate::data::data::persistent_array::to_array(lctx.decls());
-    for d in decls.iter().filter_map(|d| d.get().cloned()) {
-        match d.view() {
-            LocalDeclView::Cdecl {
-                fvar_id,
-                user_name,
-                r#type,
-                bi,
-                kind,
-                ..
-            } => {
-                let ty = term::instantiate_mvars(m, r#type.clone());
-                if kind as u8 == LocalDeclKind::AuxDecl as u8 {
-                    let Some(full_name) = aux.get(fvar_qc, fvar_id).cloned() else {
-                        let text = LString::new(&format!(
-                            "Invalid auxiliary declaration found in local context: {} does not have an associated full name.",
-                            user_name
-                        ));
-                        let msg = slean_init::system::init::util::mk_panic_message_with_decl(
-                            &LString::new("Lean.MetavarContext"),
-                            &LString::new("Lean.instantiateLCtxMVars"),
-                            lean_obj::Nat::from_u64(635),
-                            lean_obj::Nat::from_u64(12),
-                            &text,
-                        );
-                        // `panic!` in the monad: the message reported, then its default action (an error).
-                        panic_meta_msg::<()>(msg)?;
-                        return Ok(out);
-                    };
-                    out = crate::data::vocab::local_context::mk_aux_decl(
-                        out,
-                        fvar_id.clone(),
-                        user_name.clone(),
-                        ty,
-                        full_name,
-                    );
-                } else {
-                    out = crate::data::vocab::local_context::mk_local_decl(
-                        out,
-                        fvar_id.clone(),
-                        user_name.clone(),
-                        ty,
-                        lean_types::lean::expr::BinderInfo::from_repr(bi as u8),
-                        lean_types::lean::local_context::LocalDeclKind::from_repr(kind as u8),
-                    );
-                }
-            }
-            LocalDeclView::Ldecl {
-                fvar_id,
-                user_name,
-                r#type,
-                value,
-                nondep,
-                kind,
-                ..
-            } => {
-                let ty = term::instantiate_mvars(m, r#type.clone());
-                let v = term::instantiate_mvars(m, value.clone());
-                out = crate::data::vocab::local_context::mk_let_decl(
-                    out,
-                    fvar_id.clone(),
-                    user_name.clone(),
-                    ty,
-                    v,
-                    nondep,
-                    lean_types::lean::local_context::LocalDeclKind::from_repr(kind as u8),
-                );
-            }
-            _ => unreachable!(),
-        }
-    }
-    Ok(out)
-}
-
 /// `mkCtorLCtx`: the local context of the constructor: non-constructor fields eliminated (their
 /// values substituted), subobject fields as assumptions, `autoParam` defaults on the types.
 #[lean_obj::lean_export(
@@ -1237,7 +1148,8 @@ pub fn mk_ctor_l_ctx(
     let field_infos = s.fields().clone();
     let mut fvar_map: ExprMap = ExprMap::empty();
     let lctx0 = m.inner().ctx().lctx().clone();
-    let mut lctx = instantiate_lctx_mvars(m.inner_mut(), &lctx0)?;
+    let mut lctx =
+        crate::meta::instantiate_mvar_decl::instantiate_lctx_mvars(m.inner_mut(), &lctx0);
     let replace = |fvar_map: &ExprMap, e: &Expr| -> Expr {
         let map = fvar_map.clone();
         let (f, _scope_f) = crate::elab::scoped::scoped_fn(1, move |args| {
@@ -1729,7 +1641,8 @@ pub fn add_defaults(
     use lean_types::lean::meta::basic::ContextApi as MetaContextApi;
     let field_infos = s.fields().clone();
     let lctx0 = m.inner().ctx().lctx().clone();
-    let mut lctx = instantiate_lctx_mvars(m.inner_mut(), &lctx0)?;
+    let mut lctx =
+        crate::meta::instantiate_mvar_decl::instantiate_lctx_mvars(m.inner_mut(), &lctx0);
     for p in params.iter() {
         lctx = crate::data::vocab::local_context::lctx_set_binder_info(
             lctx,
