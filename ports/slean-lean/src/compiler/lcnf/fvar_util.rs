@@ -230,98 +230,145 @@ pub(crate) fn alt_for_fvar<E>(
     }
 }
 
-// ---- The generic entries (`[Monad m]`): monadic values of the caller's monad, built through its
-// dictionaries. `forFVarM` sequences `f` over the variables the visitors above meet, in their
-// order; `mapFVarM` rebuilds with the `update!`s (CompilerM's `update`s lifted by `MonadLiftT`).
+// ---- The generic entries (`[Monad m]`): Lean's `do` blocks as they stand. A monad of the caller's own may count or show its steps, so each
+// `bind` and `pure` of Lean's is made here, in its place. The compiler itself calls none of this: compiled callers specialize the functions.
 
+use crate::compiler::lcnf::basic_ports::entries as lcnf;
+use crate::data::monad::Dict;
 use lean_obj::closure::Closure;
 use lean_obj::{Obj, Value};
-use std::rc::Rc;
+use lean_types::lean::compiler::lcnf::basic::Purity;
 
-/// `Monad m`, the function the traversal applies, and `MonadLiftT CompilerM m` (`mapFVarM`).
-#[derive(Clone)]
+/// `Monad m`, `MonadLiftT CompilerM m` (`mapFVarM`'s), the function that the traversal applies, and the code's purity (`mapFVarM`'s).
 struct Gen {
-    mon: lean_types::init::prelude::Monad<Obj>,
+    d: Dict,
     lift: Obj,
     f: Obj,
+    pu: Purity,
 }
 
-fn erased() -> Obj {
-    Obj::boxed(0)
-}
-
-fn dict_fn(f: &Obj) -> Closure {
-    Closure::from_obj(f.clone())
-}
-
-type Elem<T> = Rc<dyn Fn(&Gen, T) -> Obj>;
+/// What a step does with a value it is given: a computation in `m`.
+type Visit = fn(&Gen, &Obj) -> Obj;
 
 impl Gen {
-    fn pure(&self, a: Obj) -> Obj {
-        dict_fn(self.mon.to_applicative().to_pure().pure()).apply(vec![erased(), a])
+    fn new(d: Dict, lift: Obj, f: Obj, pu: Purity) -> Gen {
+        Gen { d, lift, f, pu }
     }
 
-    fn bind(&self, x: Obj, k: impl Fn(Obj) -> Obj + 'static) -> Obj {
-        // The continuation of a traversal's `bind`: it runs while the traversal runs, on its thread.
-        let k = Closure::from_fn_local(1, move |mut args: Vec<Obj>| {
-            k(args.pop().expect("one argument"))
-        });
-        dict_fn(self.mon.to_bind().bind()).apply(vec![erased(), erased(), x, k.into_obj()])
+    /// `pure a`.
+    fn give(&self, a: impl Value) -> Obj {
+        self.d.pure(a.into_obj())
     }
 
-    fn apply_f(&self, fvar_id: &FVarId) -> Obj {
-        Closure::from_obj(self.f.clone()).into_apply(vec![fvar_id.clone().into_obj()])
+    /// `x >>= k`: `k` gets the traversal again, the values `held` for it, and `x`'s.
+    fn bind(
+        &self,
+        x: Obj,
+        held: Vec<Obj>,
+        k: impl Fn(&Gen, &mut [Obj], Obj) -> Obj + Send + Sync + 'static,
+    ) -> Obj {
+        let mut all = vec![self.d.inst(), self.lift.clone(), self.f.clone()];
+        all.extend(held);
+        let pu = self.pu;
+        self.d.bind_with(x, all, move |c, v| {
+            let (own, held) = c.split_at_mut(3);
+            let g = Gen::new(Dict::of(&own[0]), own[1].clone(), own[2].clone(), pu);
+            k(&g, held, v)
+        })
+    }
+
+    /// `f fvarId`.
+    fn var(&self, fvar_id: &Obj) -> Obj {
+        Closure::cast_ref(&self.f).apply1(fvar_id.clone())
     }
 
     /// `liftM x` (`MonadLiftT` is a one-field class: its function).
-    fn lift(&self, x: Obj) -> Obj {
-        Closure::from_obj(self.lift.clone()).into_apply(vec![erased(), x])
+    fn lift(&self, x: Closure) -> Obj {
+        Closure::cast_ref(&self.lift).apply2(Obj::boxed(0), x.into_obj())
     }
 
-    /// `f v₁; …; f vₙ` (`pure ()` when there are none).
-    fn seq_f(&self, fvars: Vec<FVarId>) -> Obj {
-        fn go(g: Gen, fvars: Rc<Vec<FVarId>>, i: usize) -> Obj {
-            if i == fvars.len() {
-                return g.pure(Obj::boxed(0));
-            }
-            let x = g.apply_f(&fvars[i]);
-            if i + 1 == fvars.len() {
-                return x;
-            }
-            let g2 = g.clone();
-            g.bind(x, move |_| go(g2.clone(), fvars.clone(), i + 1))
-        }
-        go(self.clone(), Rc::new(fvars), 0)
+    /// `xs.mapM elem`: a step for each element, then `pure`. The result is another array wherever `xs` is held elsewhere, also with the same
+    /// elements, and a declaration with another array gets a place in the local context (`updateLetDeclImp`).
+    fn map_m(&self, xs: &Obj, elem: Visit) -> Obj {
+        self.map(xs, elem, false)
     }
 
-    /// `xs.mapM elem >>= k`.
-    fn map_array<T: Value + Clone + 'static>(
-        &self,
-        xs: Vec<T>,
-        elem: Elem<T>,
-        k: impl Fn(Vec<T>) -> Obj + 'static,
-    ) -> Obj {
-        fn go<T: Value + Clone + 'static>(
-            g: Gen,
-            xs: Rc<Vec<T>>,
-            i: usize,
-            acc: Vec<T>,
-            elem: Elem<T>,
-            k: Rc<dyn Fn(Vec<T>) -> Obj>,
-        ) -> Obj {
-            if i == xs.len() {
-                return k(acc);
-            }
-            let x = elem(&g, xs[i].clone());
-            let g2 = g.clone();
-            g.bind(x, move |y| {
-                let mut acc = acc.clone();
-                acc.push(T::from_obj(y));
-                go(g2.clone(), xs.clone(), i + 1, acc, elem.clone(), k.clone())
+    /// `xs.mapMonoM elem`, by its `implemented_by`: `mapM`, but `xs` itself where each element stays.
+    fn map_mono_m(&self, xs: &Obj, elem: Visit) -> Obj {
+        self.map(xs, elem, true)
+    }
+
+    fn map(&self, xs: &Obj, elem: Visit, mono: bool) -> Obj {
+        fn go(g: &Gen, xs: Obj, i: usize, elem: Visit, mono: bool) -> Obj {
+            let Some(x) = LArray::<Obj>::cast_ref(&xs).get(i) else {
+                return g.give(xs);
+            };
+            let x = elem(g, x);
+            g.bind(x, vec![xs], move |g, c, y| {
+                let xs = LArray::<Obj>::from_obj(c[0].take());
+                let same = mono && xs.get(i).is_some_and(|x| x.ptr_eq(&y));
+                let xs = if same { xs } else { xs.set(i, y) };
+                go(g, xs.into_obj(), i + 1, elem, mono)
             })
         }
-        go(self.clone(), Rc::new(xs), 0, Vec::new(), elem, Rc::new(k))
+        go(self, xs.clone(), 0, elem, mono)
     }
+
+    /// `xs.forM elem`, a `foldlM`: a step for each element, then `pure` of the last one's value.
+    fn for_m(&self, xs: &Obj, elem: Visit) -> Obj {
+        fn go(g: &Gen, xs: Obj, i: usize, last: Obj, elem: Visit) -> Obj {
+            let Some(x) = LArray::<Obj>::cast_ref(&xs).get(i) else {
+                return g.give(last);
+            };
+            let x = elem(g, x);
+            g.bind(x, vec![xs], move |g, c, v| {
+                go(g, c[0].take(), i + 1, v, elem)
+            })
+        }
+        go(self, xs.clone(), 0, Obj::boxed(0), elem)
+    }
+}
+
+/// A value to hold for a later step.
+trait Hold {
+    fn hold(&self) -> Obj;
+}
+impl<T: Value + Clone> Hold for T {
+    fn hold(&self) -> Obj {
+        self.clone().into_obj()
+    }
+}
+
+/// A value held, at its type.
+fn get<T: Value>(x: &Obj) -> T {
+    T::from_obj(x.clone())
+}
+
+/// A `do` block: `steps!(g [held, …] x <- a; b; …; e)` is `do let x ← a; b; …; e`. Each step is in the `bind` of the one before, and the last
+/// stands by itself. A later step sees the values named in the brackets and what the earlier ones gave, all as `Obj`; nothing else can be
+/// captured, so a monad may run or free the rest of the block on any thread.
+macro_rules! steps {
+    ($g:ident [$($h:ident),*] $($rest:tt)*) => {{
+        $(let $h = $h.hold();)*
+        steps!(@ $g [$($h),*] $($rest)*)
+    }};
+    (@ $g:ident [$($h:ident),*] $x:ident <- $a:expr; $($rest:tt)*) => {{
+        let x = $a;
+        $g.bind(x, vec![$($h.hold()),*], |$g, held, $x| {
+            #[allow(unused_variables)] // (not each step looks at all of them)
+            let [$($h),*] = held else { unreachable!() };
+            steps!(@ $g [$($h,)* $x] $($rest)*)
+        })
+    }};
+    (@ $g:ident [$($h:ident),*] $a:expr; $($rest:tt)*) => {{
+        let x = $a;
+        $g.bind(x, vec![$($h.hold()),*], |$g, held, _| {
+            #[allow(unused_variables)]
+            let [$($h),*] = held else { unreachable!() };
+            steps!(@ $g [$($h),*] $($rest)*)
+        })
+    }};
+    (@ $g:ident [$($h:ident),*] $e:expr) => { $e };
 }
 
 lean_obj::import! {
@@ -338,11 +385,11 @@ lean_obj::global! {
     pub static INST_INHABITED_EXPR: Obj = "l_Lean_instInhabitedExpr";
 }
 
-fn box_pu(pu: u8) -> Obj {
+fn box_pu(pu: Purity) -> Obj {
     Obj::boxed(pu as usize)
 }
 
-/// `unreachable!` in a generic `mapFVarM`: the panic message, then `pure default`.
+/// `unreachable!` in a function for any monad: the panic message, then `pure default`.
 fn unreachable_m(g: &Gen, decl: &str, line: u64, col: u64, dflt: Obj) -> Obj {
     let msg = slean_init::system::init::util::mk_panic_message_with_decl(
         &lean_obj::LString::new("Lean.Compiler.LCNF.FVarUtil"),
@@ -351,60 +398,46 @@ fn unreachable_m(g: &Gen, decl: &str, line: u64, col: u64, dflt: Obj) -> Obj {
         lean_obj::Nat::from_u64(col),
         &lean_obj::LString::new("unreachable code has been reached"),
     );
-    let inst = lean_types::init::prelude::Inhabited::<Obj>::from_obj(g.pure(dflt));
+    let inst = lean_types::init::prelude::Inhabited::<Obj>::from_obj(g.give(dflt));
     lean_types::externs::init::prelude::panic_core(&inst, msg)
 }
 
 /// `Expr.mapFVarM f e`.
-fn expr_map_fvar_m(g: &Gen, e: Expr) -> Obj {
+fn expr_map(g: &Gen, e: &Obj) -> Obj {
     use crate::core::rt::views::ExprUpdate;
-    if !e.has_fvar() {
-        return g.pure(e.into_obj());
+    let t = Expr::cast_ref(e);
+    if !t.has_fvar() {
+        return g.give(e.clone());
     }
-    match e.view() {
-        ExprView::App { r#fn, arg } => {
-            let (g2, e2, arg) = (g.clone(), e.clone(), arg.clone());
-            g.bind(expr_map_fvar_m(g, r#fn.clone()), move |fn2| {
-                let (g3, e3) = (g2.clone(), e2.clone());
-                g2.bind(expr_map_fvar_m(&g2, arg.clone()), move |arg2| {
-                    let r = e3.update_app(Expr::from_obj(fn2.clone()), Expr::from_obj(arg2));
-                    g3.pure(r.into_obj())
-                })
-            })
-        }
-        ExprView::Fvar { fvar_id } => {
-            let (g2, e2) = (g.clone(), e.clone());
-            g.bind(g.apply_f(fvar_id), move |id| {
-                let r = crate::data::vocab::expr3::update_fvar_bang(&e2, FVarId::from_obj(id));
-                g2.pure(r.into_obj())
-            })
-        }
+    match t.view() {
+        ExprView::App { r#fn: a, arg: b } => steps!(g [e, a, b]
+            a2 <- expr_map(g, &a);
+            b2 <- expr_map(g, &b);
+            g.give(get::<Expr>(&e).update_app(get(&a2), get(&b2)))),
+        ExprView::Fvar { fvar_id: x } => steps!(g [e, x]
+            y <- g.var(&x);
+            g.give(crate::data::vocab::expr3::update_fvar_bang(&get(&e), get(&y)))),
         ExprView::Lam {
-            binder_type, body, ..
-        }
-        | ExprView::ForallE {
-            binder_type, body, ..
-        } => {
-            let lam = matches!(e.view(), ExprView::Lam { .. });
-            let (g2, e2, body) = (g.clone(), e.clone(), body.clone());
-            g.bind(expr_map_fvar_m(g, binder_type.clone()), move |ty| {
-                let (g3, e3) = (g2.clone(), e2.clone());
-                g2.bind(expr_map_fvar_m(&g2, body.clone()), move |b| {
-                    let (ty, b) = (Expr::from_obj(ty.clone()), Expr::from_obj(b));
-                    let r = if lam {
-                        e3.update_lambda(ty, b)
-                    } else {
-                        e3.update_forall(ty, b)
-                    };
-                    g3.pure(r.into_obj())
-                })
-            })
-        }
+            binder_type: a,
+            body: b,
+            ..
+        } => steps!(g [e, a, b]
+            a2 <- expr_map(g, &a);
+            b2 <- expr_map(g, &b);
+            g.give(get::<Expr>(&e).update_lambda(get(&a2), get(&b2)))),
+        ExprView::ForallE {
+            binder_type: a,
+            body: b,
+            ..
+        } => steps!(g [e, a, b]
+            a2 <- expr_map(g, &a);
+            b2 <- expr_map(g, &b);
+            g.give(get::<Expr>(&e).update_forall(get(&a2), get(&b2)))),
         ExprView::Bvar { .. }
         | ExprView::Sort { .. }
         | ExprView::Mdata { .. }
         | ExprView::Const { .. }
-        | ExprView::Lit { .. } => g.pure(e.into_obj()),
+        | ExprView::Lit { .. } => g.give(e.clone()),
         _ => unreachable_m(
             g,
             "Lean.Compiler.LCNF.Expr.mapFVarM",
@@ -415,679 +448,479 @@ fn expr_map_fvar_m(g: &Gen, e: Expr) -> Obj {
     }
 }
 
-/// `Arg.mapFVarM f arg`.
-fn arg_map_fvar_m(g: &Gen, pu: u8, arg: Arg) -> Obj {
-    match arg.view() {
-        ArgView::Erased => g.pure(Arg::erased().into_obj()),
-        ArgView::Type { expr } => {
-            let (g2, a2) = (g.clone(), arg.clone());
-            g.bind(expr_map_fvar_m(g, expr.clone()), move |e| {
-                g2.pure(
-                    crate::compiler::lcnf::basic_ports::entries::arg_update_type_imp(
-                        lean_types::lean::compiler::lcnf::basic::Purity::from_repr(pu),
-                        a2.clone(),
-                        Expr::from_obj(e),
-                    )
-                    .into_obj(),
-                )
-            })
+/// `Expr.forFVarM f e`.
+fn expr_for(g: &Gen, e: &Obj) -> Obj {
+    let t = Expr::cast_ref(e);
+    if !t.has_fvar() {
+        return g.give(Obj::boxed(0));
+    }
+    match t.view() {
+        ExprView::App { r#fn: a, arg: b }
+        | ExprView::Lam {
+            binder_type: a,
+            body: b,
+            ..
         }
-        ArgView::Fvar { fvar_id } => {
-            let (g2, a2) = (g.clone(), arg.clone());
-            g.bind(g.apply_f(fvar_id), move |id| {
-                g2.pure(
-                    crate::compiler::lcnf::basic_ports::entries::arg_update_fvar_imp(
-                        lean_types::lean::compiler::lcnf::basic::Purity::from_repr(pu),
-                        a2.clone(),
-                        FVarId::from_obj(id),
-                    )
-                    .into_obj(),
-                )
-            })
-        }
+        | ExprView::ForallE {
+            binder_type: a,
+            body: b,
+            ..
+        } => steps!(g [a, b]
+            expr_for(g, &a);
+            expr_for(g, &b)),
+        ExprView::Fvar { fvar_id } => g.var(fvar_id.as_obj()),
+        ExprView::Bvar { .. }
+        | ExprView::Sort { .. }
+        | ExprView::Mdata { .. }
+        | ExprView::Const { .. }
+        | ExprView::Lit { .. } => g.give(Obj::boxed(0)),
+        _ => unreachable_m(g, "Lean.Compiler.LCNF.Expr.forFVarM", 49, 40, Obj::boxed(0)),
     }
 }
 
-/// `args.mapM (Arg.mapFVarM f) >>= k`.
-fn args_map(g: &Gen, pu: u8, args: &LArray<Arg>, k: impl Fn(LArray<Arg>) -> Obj + 'static) -> Obj {
-    g.map_array(
-        args.iter().cloned().collect(),
-        Rc::new(move |g: &Gen, a: Arg| arg_map_fvar_m(g, pu, a)),
-        move |v| k(LArray::from_vec(v)),
-    )
+/// `Arg.mapFVarM f arg`.
+fn arg_map(g: &Gen, a: &Obj) -> Obj {
+    match Arg::cast_ref(a).view() {
+        ArgView::Erased => g.give(Arg::erased()),
+        ArgView::Type { expr: e } => steps!(g [a, e]
+            e2 <- expr_map(g, &e);
+            g.give(lcnf::arg_update_type_imp(g.pu, get(&a), get(&e2)))),
+        ArgView::Fvar { fvar_id: x } => steps!(g [a, x]
+            y <- g.var(&x);
+            g.give(lcnf::arg_update_fvar_imp(g.pu, get(&a), get(&y)))),
+    }
 }
 
-/// `f fvarId >>= k`.
-fn with_f(g: &Gen, fvar_id: &FVarId, k: impl Fn(FVarId) -> Obj + 'static) -> Obj {
-    g.bind(g.apply_f(fvar_id), move |id| k(FVarId::from_obj(id)))
+/// `Arg.forFVarM f arg`.
+fn arg_for(g: &Gen, a: &Obj) -> Obj {
+    match Arg::cast_ref(a).view() {
+        ArgView::Erased => g.give(Obj::boxed(0)),
+        ArgView::Type { expr } => expr_for(g, expr.as_obj()),
+        ArgView::Fvar { fvar_id } => g.var(fvar_id.as_obj()),
+    }
 }
 
 /// `LetValue.mapFVarM f e`.
-fn let_value_map_fvar_m(g: &Gen, pu: u8, e: LetValue) -> Obj {
+fn let_value_map(g: &Gen, e: &Obj) -> Obj {
     use LetValueView as V;
-    let g2 = g.clone();
-    let e2 = e.clone();
-    match e.view() {
-        V::Lit { .. } | V::Erased => g.pure(e.into_obj()),
-        V::Proj { r#struct: f, .. }
-        | V::Oproj { var: f, .. }
-        | V::Sproj { var: f, .. }
-        | V::Uproj { var: f, .. } => with_f(g, f, move |id| {
-            g2.pure(
-                crate::compiler::lcnf::basic_ports::entries::let_value_update_proj_imp(
-                    lean_types::lean::compiler::lcnf::basic::Purity::from_repr(pu),
-                    e2.clone(),
-                    id,
-                )
-                .into_obj(),
-            )
-        }),
+    match LetValue::cast_ref(e).view() {
+        V::Lit { .. } | V::Erased => g.give(e.clone()),
+        V::Proj { r#struct: x, .. }
+        | V::Oproj { var: x, .. }
+        | V::Sproj { var: x, .. }
+        | V::Uproj { var: x, .. } => steps!(g [e, x]
+            y <- g.var(&x);
+            g.give(lcnf::let_value_update_proj_imp(g.pu, get(&e), get(&y)))),
         V::Const { args, .. }
         | V::Pap { args, .. }
         | V::Fap { args, .. }
-        | V::Ctor { args, .. } => args_map(g, pu, args, move |args| {
-            g2.pure(
-                crate::compiler::lcnf::basic_ports::entries::let_value_update_args_imp(
-                    lean_types::lean::compiler::lcnf::basic::Purity::from_repr(pu),
-                    e2.clone(),
-                    args,
-                )
-                .into_obj(),
-            )
-        }),
-        V::Fvar { fvar_id, args } => {
-            let args = args.clone();
-            with_f(g, fvar_id, move |id| {
-                let (g3, e3) = (g2.clone(), e2.clone());
-                args_map(&g2, pu, &args, move |args| {
-                    g3.pure(
-                        crate::compiler::lcnf::basic_ports::entries::let_value_update_fvar_imp(
-                            lean_types::lean::compiler::lcnf::basic::Purity::from_repr(pu),
-                            &e3,
-                            id.clone(),
-                            args,
-                        )
-                        .into_obj(),
-                    )
-                })
-            })
-        }
-        V::Reset { n, var } => {
-            let n = n.clone();
-            with_f(g, var, move |id| {
-                g2.pure(
-                    crate::compiler::lcnf::basic_ports::entries::let_value_update_reset_imp(
-                        lean_types::lean::compiler::lcnf::basic::Purity::from_repr(pu),
-                        &e2,
-                        n.clone(),
-                        id,
-                    )
-                    .into_obj(),
-                )
-            })
-        }
+        | V::Ctor { args, .. } => steps!(g [e, args]
+            args2 <- g.map_m(&args, arg_map);
+            g.give(lcnf::let_value_update_args_imp(g.pu, get(&e), get(&args2)))),
+        V::Fvar { fvar_id: x, args } => steps!(g [e, x, args]
+            y <- g.var(&x);
+            args2 <- g.map_m(&args, arg_map);
+            g.give(lcnf::let_value_update_fvar_imp(g.pu, get(&e), get(&y), get(&args2)))),
+        V::Reset { n, var: x } => steps!(g [e, n, x]
+            y <- g.var(&x);
+            g.give(lcnf::let_value_update_reset_imp(g.pu, get(&e), get(&n), get(&y)))),
         V::Reuse {
-            var,
-            i,
-            update_header,
-            args,
-        } => {
-            let (i, update_header, args) = (i.clone(), update_header, args.clone());
-            with_f(g, var, move |id| {
-                let (g3, e3, i) = (g2.clone(), e2.clone(), i.clone());
-                args_map(&g2, pu, &args, move |args| {
-                    let r = crate::compiler::lcnf::basic_ports::entries::let_value_update_reuse_imp(
-                        lean_types::lean::compiler::lcnf::basic::Purity::from_repr(pu),
-                        e3.clone(),
-                        id.clone(),
-                        i.clone(),
-                        update_header,
-                        args,
-                    );
-                    g3.pure(r.into_obj())
-                })
-            })
-        }
-        V::Box { ty, fvar_id } => {
-            let ty = ty.clone();
-            with_f(g, fvar_id, move |id| {
-                g2.pure(
-                    crate::compiler::lcnf::basic_ports::entries::let_value_update_box_imp(
-                        lean_types::lean::compiler::lcnf::basic::Purity::from_repr(pu),
-                        &e2,
-                        ty.clone(),
-                        id,
-                    )
-                    .into_obj(),
-                )
-            })
-        }
-        V::Unbox { fvar_id } => with_f(g, fvar_id, move |id| {
-            g2.pure(
-                crate::compiler::lcnf::basic_ports::entries::let_value_update_unbox_imp(
-                    lean_types::lean::compiler::lcnf::basic::Purity::from_repr(pu),
-                    e2.clone(),
-                    id,
-                )
-                .into_obj(),
-            )
+            var: x, i, args, ..
+        } => steps!(g [e, x, i, args]
+        y <- g.var(&x);
+        args2 <- g.map_m(&args, arg_map);
+        {
+            let e = get::<LetValue>(&e);
+            let V::Reuse { update_header, .. } = e.view() else { unreachable!() };
+            g.give(lcnf::let_value_update_reuse_imp(g.pu, e.clone(), get(&y), get(&i), update_header, get(&args2)))
         }),
-        V::IsShared { fvar_id } => with_f(g, fvar_id, move |id| {
-            g2.pure(
-                crate::compiler::lcnf::basic_ports::entries::let_value_update_is_shared_imp(
-                    lean_types::lean::compiler::lcnf::basic::Purity::from_repr(pu),
-                    e2.clone(),
-                    id,
-                )
-                .into_obj(),
-            )
-        }),
+        V::Box { ty, fvar_id: x } => steps!(g [e, ty, x]
+            y <- g.var(&x);
+            g.give(lcnf::let_value_update_box_imp(g.pu, get(&e), get(&ty), get(&y)))),
+        V::Unbox { fvar_id: x } => steps!(g [e, x]
+            y <- g.var(&x);
+            g.give(lcnf::let_value_update_unbox_imp(g.pu, get(&e), get(&y)))),
+        V::IsShared { fvar_id: x } => steps!(g [e, x]
+            y <- g.var(&x);
+            g.give(lcnf::let_value_update_is_shared_imp(g.pu, get(&e), get(&y)))),
     }
 }
 
-/// `LetDecl.mapFVarM f decl`: `decl.update (← Expr.mapFVarM f decl.type) (← LetValue.mapFVarM f decl.value)`.
-fn let_decl_map_fvar_m(g: &Gen, pu: u8, decl: LetDecl) -> Obj {
-    let (g2, d2, value) = (g.clone(), decl.clone(), decl.value().clone());
-    g.bind(expr_map_fvar_m(g, decl.r#type().clone()), move |ty| {
-        let (g3, d3) = (g2.clone(), d2.clone());
-        g2.bind(let_value_map_fvar_m(&g2, pu, value.clone()), move |v| {
-            let act = update_let_decl_imp_pap(box_pu(pu), d3.clone().into_obj(), ty.clone(), v);
-            g3.lift(act.into_obj())
-        })
-    })
+/// `LetValue.forFVarM f e`.
+fn let_value_for(g: &Gen, e: &Obj) -> Obj {
+    use LetValueView as V;
+    match LetValue::cast_ref(e).view() {
+        V::Lit { .. } | V::Erased => g.give(Obj::boxed(0)),
+        V::Proj {
+            r#struct: fvar_id, ..
+        }
+        | V::Oproj { var: fvar_id, .. }
+        | V::Sproj { var: fvar_id, .. }
+        | V::Uproj { var: fvar_id, .. }
+        | V::Reset { var: fvar_id, .. }
+        | V::Box { fvar_id, .. }
+        | V::Unbox { fvar_id }
+        | V::IsShared { fvar_id } => g.var(fvar_id.as_obj()),
+        V::Const { args, .. }
+        | V::Pap { args, .. }
+        | V::Fap { args, .. }
+        | V::Ctor { args, .. } => g.for_m(args.as_obj(), arg_for),
+        V::Fvar { fvar_id: x, args } | V::Reuse { var: x, args, .. } => steps!(g [x, args]
+            g.var(&x);
+            g.for_m(&args, arg_for)),
+    }
 }
 
-/// `Param.mapFVarM f param`: `param.update (← Expr.mapFVarM f param.type)`.
-fn param_map_fvar_m(g: &Gen, pu: u8, p: Param) -> Obj {
-    let (g2, p2) = (g.clone(), p.clone());
-    g.bind(expr_map_fvar_m(g, p.r#type().clone()), move |ty| {
-        g2.lift(update_param_imp_pap(box_pu(pu), p2.clone().into_obj(), ty).into_obj())
-    })
+/// `LetDecl.mapFVarM f decl`.
+fn let_decl_map(g: &Gen, decl: &Obj) -> Obj {
+    let d = LetDecl::cast_ref(decl);
+    let (ty, value) = (d.r#type(), d.value());
+    steps!(g [decl, ty, value]
+        ty2 <- expr_map(g, &ty);
+        value2 <- let_value_map(g, &value);
+        g.lift(update_let_decl_imp_pap(box_pu(g.pu), decl.hold(), ty2.hold(), value2.hold())))
 }
 
-/// `decl.params.mapM (Param.mapFVarM f) >>= k`.
-fn params_map(
-    g: &Gen,
-    pu: u8,
-    ps: &LArray<Param>,
-    k: impl Fn(LArray<Param>) -> Obj + 'static,
-) -> Obj {
-    g.map_array(
-        ps.iter().cloned().collect(),
-        Rc::new(move |g: &Gen, p: Param| param_map_fvar_m(g, pu, p)),
-        move |v| k(LArray::from_vec(v)),
-    )
+/// `LetDecl.forFVarM f decl`.
+fn let_decl_for(g: &Gen, decl: &Obj) -> Obj {
+    let d = LetDecl::cast_ref(decl);
+    let (ty, value) = (d.r#type(), d.value());
+    steps!(g [ty, value]
+        expr_for(g, &ty);
+        let_value_for(g, &value))
 }
 
-/// The `fun`/`jp` declaration step of `Code.mapFVarM` and `FunDecl.mapFVarM`: the parameters,
-/// then `decl.update (← Expr.mapFVarM f decl.type) params (← mapFVarM f decl.value)`, then `k`.
-fn fun_decl_map(g: &Gen, pu: u8, decl: FunDecl, k: impl Fn(Obj) -> Obj + 'static) -> Obj {
-    let (g2, d2) = (g.clone(), decl.clone());
-    let k = Rc::new(k);
-    params_map(g, pu, decl.params(), move |params| {
-        let (g3, d3, k) = (g2.clone(), d2.clone(), k.clone());
-        g2.bind(expr_map_fvar_m(&g2, d2.r#type().clone()), move |ty| {
-            let (g4, d4, params, k) = (g3.clone(), d3.clone(), params.clone(), k.clone());
-            g3.bind(code_map_fvar_m(&g3, pu, d3.value().clone()), move |value| {
-                let act = update_fun_decl_imp_pap(
-                    box_pu(pu),
-                    d4.clone().into_obj(),
-                    ty.clone(),
-                    params.clone().into_obj(),
-                    value,
-                );
-                let k = k.clone();
-                g4.bind(g4.lift(act.into_obj()), move |d| k(d))
-            })
-        })
-    })
+/// `Param.mapFVarM f param`.
+fn param_map(g: &Gen, param: &Obj) -> Obj {
+    let ty = Param::cast_ref(param).r#type();
+    steps!(g [param, ty]
+        ty2 <- expr_map(g, &ty);
+        g.lift(update_param_imp_pap(box_pu(g.pu), param.hold(), ty2.hold())))
+}
+
+/// `Param.forFVarM f param`.
+fn param_for(g: &Gen, param: &Obj) -> Obj {
+    expr_for(g, Param::cast_ref(param).r#type().as_obj())
+}
+
+/// `FunDecl.mapFVarM f decl`.
+fn fun_decl_map(g: &Gen, decl: &Obj) -> Obj {
+    let d = FunDecl::cast_ref(decl);
+    let (params, ty, value) = (d.params(), d.r#type(), d.value());
+    steps!(g [decl, params, ty, value]
+        params2 <- g.map_m(&params, param_map);
+        ty2 <- expr_map(g, &ty);
+        value2 <- code_map(g, &value);
+        g.lift(update_fun_decl_imp_pap(box_pu(g.pu), decl.hold(), ty2.hold(), params2.hold(), value2.hold())))
+}
+
+/// `FunDecl.forFVarM f decl`.
+fn fun_decl_for(g: &Gen, decl: &Obj) -> Obj {
+    let d = FunDecl::cast_ref(decl);
+    let (params, ty, value) = (d.params(), d.r#type(), d.value());
+    steps!(g [params, ty, value]
+        g.for_m(&params, param_for);
+        expr_for(g, &ty);
+        code_for(g, &value))
 }
 
 /// `Code.mapFVarM f c`.
-fn code_map_fvar_m(g: &Gen, pu: u8, c: Code) -> Obj {
-    let g2 = g.clone();
-    let c2 = c.clone();
-    match c.view() {
-        CodeView::Let { decl, k } => {
-            let k = k.clone();
-            g.bind(let_decl_map_fvar_m(g, pu, decl.clone()), move |d| {
-                let (g3, c3, d) = (g2.clone(), c2.clone(), LetDecl::from_obj(d));
-                g2.bind(code_map_fvar_m(&g2, pu, k.clone()), move |k2| {
-                    g3.pure(
-                        crate::compiler::lcnf::basic_ports::entries::update_let_imp(
-                            lean_types::lean::compiler::lcnf::basic::Purity::from_repr(pu),
-                            &c3,
-                            d.clone(),
-                            Code::from_obj(k2),
-                        )
-                        .into_obj(),
-                    )
-                })
-            })
+fn code_map(g: &Gen, c: &Obj) -> Obj {
+    use CodeView as V;
+    match Code::cast_ref(c).view() {
+        V::Let { decl, k } => steps!(g [c, decl, k]
+            decl2 <- let_decl_map(g, &decl);
+            k2 <- code_map(g, &k);
+            g.give(lcnf::update_let_imp(g.pu, get(&c), get(&decl2), get(&k2)))),
+        V::Fun { decl, k } | V::Jp { decl, k } => {
+            let (params, ty, value) = (decl.params(), decl.r#type(), decl.value());
+            steps!(g [c, decl, params, ty, value, k]
+                params2 <- g.map_m(&params, param_map);
+                ty2 <- expr_map(g, &ty);
+                value2 <- code_map(g, &value);
+                decl2 <- g.lift(update_fun_decl_imp_pap(box_pu(g.pu), decl.hold(), ty2.hold(), params2.hold(), value2.hold()));
+                k2 <- code_map(g, &k);
+                g.give(lcnf::update_fun_imp(g.pu, get(&c), get(&decl2), get(&k2))))
         }
-        CodeView::Fun { decl, k } | CodeView::Jp { decl, k } => {
-            let k = k.clone();
-            fun_decl_map(g, pu, decl.clone(), move |d| {
-                let (g3, c3, d) = (g2.clone(), c2.clone(), FunDecl::from_obj(d));
-                g2.bind(code_map_fvar_m(&g2, pu, k.clone()), move |k2| {
-                    g3.pure(
-                        crate::compiler::lcnf::basic_ports::entries::update_fun_imp(
-                            lean_types::lean::compiler::lcnf::basic::Purity::from_repr(pu),
-                            &c3,
-                            d.clone(),
-                            Code::from_obj(k2),
-                        )
-                        .into_obj(),
-                    )
-                })
-            })
+        V::Cases { cases } => {
+            let (ty, x, alts) = (cases.result_type(), cases.discr(), cases.alts());
+            steps!(g [c, ty, x, alts]
+                ty2 <- expr_map(g, &ty);
+                y <- g.var(&x);
+                alts2 <- g.map_mono_m(&alts, alt_map_code);
+                g.give(lcnf::update_cases_imp(g.pu, get(&c), get(&ty2), get(&y), get(&alts2))))
         }
-        CodeView::Cases { cases } => {
-            let cases = cases.clone();
-            g.bind(expr_map_fvar_m(g, cases.result_type().clone()), move |rt| {
-                let (g3, c3, cases) = (g2.clone(), c2.clone(), cases.clone());
-                let discr0 = cases.discr().clone();
-                with_f(&g2, &discr0, move |discr| {
-                    let (g4, c4, rt) = (g3.clone(), c3.clone(), rt.clone());
-                    let old: LArray<Alt> = cases.alts().clone();
-                    let old2 = old.clone();
-                    g3.map_array(
-                        old.iter().cloned().collect(),
-                        Rc::new(move |g: &Gen, alt: Alt| alt_map_code(g, pu, alt)),
-                        move |alts| {
-                            // `mapMonoM`: the same array when every alternative is unchanged.
-                            let same = alts.iter().zip(old2.iter()).all(|(a, b)| a.ptr_eq(b));
-                            let alts = if same {
-                                old2.clone()
-                            } else {
-                                LArray::from_vec(alts)
-                            };
-                            let r = crate::compiler::lcnf::basic_ports::entries::update_cases_imp(
-                                lean_types::lean::compiler::lcnf::basic::Purity::from_repr(pu),
-                                c4.clone(),
-                                Expr::from_obj(rt.clone()),
-                                discr.clone(),
-                                alts,
-                            );
-                            g4.pure(r.into_obj())
-                        },
-                    )
-                })
-            })
-        }
-        CodeView::Jmp { fvar_id, args } => {
-            let args = args.clone();
-            with_f(g, fvar_id, move |id| {
-                let (g3, c3) = (g2.clone(), c2.clone());
-                args_map(&g2, pu, &args, move |args| {
-                    g3.pure(
-                        crate::compiler::lcnf::basic_ports::entries::update_jmp_imp(
-                            lean_types::lean::compiler::lcnf::basic::Purity::from_repr(pu),
-                            &c3,
-                            id.clone(),
-                            args,
-                        )
-                        .into_obj(),
-                    )
-                })
-            })
-        }
-        CodeView::Return { fvar_id } => with_f(g, fvar_id, move |id| {
-            g2.pure(
-                crate::compiler::lcnf::basic_ports::entries::update_return_imp(
-                    lean_types::lean::compiler::lcnf::basic::Purity::from_repr(pu),
-                    c2.clone(),
-                    id,
-                )
-                .into_obj(),
-            )
-        }),
-        CodeView::Unreach { r#type } => g.bind(expr_map_fvar_m(g, r#type.clone()), move |ty| {
-            g2.pure(
-                crate::compiler::lcnf::basic_ports::entries::update_unreach_imp(
-                    lean_types::lean::compiler::lcnf::basic::Purity::from_repr(pu),
-                    c2.clone(),
-                    Expr::from_obj(ty),
-                )
-                .into_obj(),
-            )
-        }),
-        CodeView::Oset { fvar_id, i, y, k } => {
-            let (i, y, k) = (i.clone(), y.clone(), k.clone());
-            with_f(g, fvar_id, move |id| {
-                let (g3, c3, i, k) = (g2.clone(), c2.clone(), i.clone(), k.clone());
-                g2.bind(arg_map_fvar_m(&g2, pu, y.clone()), move |y2| {
-                    let (g4, c4, id, i) = (g3.clone(), c3.clone(), id.clone(), i.clone());
-                    let y2 = Arg::from_obj(y2);
-                    g3.bind(code_map_fvar_m(&g3, pu, k.clone()), move |k2| {
-                        let r = crate::compiler::lcnf::basic_ports::entries::update_oset_imp(
-                            lean_types::lean::compiler::lcnf::basic::Purity::from_repr(pu),
-                            c4.clone(),
-                            id.clone(),
-                            i.clone(),
-                            y2.clone(),
-                            Code::from_obj(k2),
-                        );
-                        g4.pure(r.into_obj())
-                    })
-                })
-            })
-        }
-        CodeView::Sset {
-            fvar_id,
+        V::Jmp { fvar_id: x, args } => steps!(g [c, x, args]
+            y <- g.var(&x);
+            args2 <- g.map_m(&args, arg_map);
+            g.give(lcnf::update_jmp_imp(g.pu, get(&c), get(&y), get(&args2)))),
+        V::Return { fvar_id: x } => steps!(g [c, x]
+            y <- g.var(&x);
+            g.give(lcnf::update_return_imp(g.pu, get(&c), get(&y)))),
+        V::Unreach { r#type: ty } => steps!(g [c, ty]
+            ty2 <- expr_map(g, &ty);
+            g.give(lcnf::update_unreach_imp(g.pu, get(&c), get(&ty2)))),
+        V::Oset {
+            fvar_id: x,
+            i,
+            y: a,
+            k,
+        } => steps!(g [c, x, i, a, k]
+            y <- g.var(&x);
+            a2 <- arg_map(g, &a);
+            k2 <- code_map(g, &k);
+            g.give(lcnf::update_oset_imp(g.pu, get(&c), get(&y), get(&i), get(&a2), get(&k2)))),
+        V::Sset {
+            fvar_id: x,
             i,
             offset,
-            y,
+            y: a,
             ty,
             k,
-        } => {
-            let (i, offset, y, ty, k) =
-                (i.clone(), offset.clone(), y.clone(), ty.clone(), k.clone());
-            with_f(g, fvar_id, move |id| {
-                let (g3, c3, i, offset, ty, k) = (
-                    g2.clone(),
-                    c2.clone(),
-                    i.clone(),
-                    offset.clone(),
-                    ty.clone(),
-                    k.clone(),
-                );
-                with_f(&g2, &y, move |y2| {
-                    let (g4, c4, id, i, offset, k) = (
-                        g3.clone(),
-                        c3.clone(),
-                        id.clone(),
-                        i.clone(),
-                        offset.clone(),
-                        k.clone(),
-                    );
-                    g3.bind(expr_map_fvar_m(&g3, ty.clone()), move |ty2| {
-                        let (g5, c5, id, i, offset, y2) = (
-                            g4.clone(),
-                            c4.clone(),
-                            id.clone(),
-                            i.clone(),
-                            offset.clone(),
-                            y2.clone(),
-                        );
-                        let ty2 = Expr::from_obj(ty2);
-                        g4.bind(code_map_fvar_m(&g4, pu, k.clone()), move |k2| {
-                            let r = crate::compiler::lcnf::basic_ports::entries::update_sset_imp(
-                                lean_types::lean::compiler::lcnf::basic::Purity::from_repr(pu),
-                                c5.clone(),
-                                id.clone(),
-                                i.clone(),
-                                offset.clone(),
-                                y2.clone(),
-                                ty2.clone(),
-                                Code::from_obj(k2),
-                            );
-                            g5.pure(r.into_obj())
-                        })
-                    })
-                })
-            })
-        }
-        CodeView::Uset { fvar_id, i, y, k } => {
-            let (i, y, k) = (i.clone(), y.clone(), k.clone());
-            with_f(g, fvar_id, move |id| {
-                let (g3, c3, i, k) = (g2.clone(), c2.clone(), i.clone(), k.clone());
-                with_f(&g2, &y, move |y2| {
-                    let (g4, c4, id, i) = (g3.clone(), c3.clone(), id.clone(), i.clone());
-                    g3.bind(code_map_fvar_m(&g3, pu, k.clone()), move |k2| {
-                        let r = crate::compiler::lcnf::basic_ports::entries::update_uset_imp(
-                            lean_types::lean::compiler::lcnf::basic::Purity::from_repr(pu),
-                            c4.clone(),
-                            id.clone(),
-                            i.clone(),
-                            y2.clone(),
-                            Code::from_obj(k2),
-                        );
-                        g4.pure(r.into_obj())
-                    })
-                })
-            })
-        }
-        CodeView::SetTag { fvar_id, cidx, k } => {
-            let (cidx, k) = (cidx.clone(), k.clone());
-            with_f(g, fvar_id, move |id| {
-                let (g3, c3, cidx) = (g2.clone(), c2.clone(), cidx.clone());
-                g2.bind(code_map_fvar_m(&g2, pu, k.clone()), move |k2| {
-                    let r = crate::compiler::lcnf::basic_ports::entries::update_set_tag_imp(
-                        lean_types::lean::compiler::lcnf::basic::Purity::from_repr(pu),
-                        c3.clone(),
-                        id.clone(),
-                        cidx.clone(),
-                        Code::from_obj(k2),
-                    );
-                    g3.pure(r.into_obj())
-                })
-            })
-        }
-        CodeView::Inc {
-            fvar_id,
-            n,
-            check,
-            persistent,
+        } => steps!(g [c, x, i, offset, a, ty, k]
+            y <- g.var(&x);
+            a2 <- g.var(&a);
+            ty2 <- expr_map(g, &ty);
+            k2 <- code_map(g, &k);
+            g.give(lcnf::update_sset_imp(g.pu, get(&c), get(&y), get(&i), get(&offset), get(&a2), get(&ty2), get(&k2)))),
+        V::Uset {
+            fvar_id: x,
+            i,
+            y: a,
             k,
-        } => {
-            let (n, check, persistent, k) = (n.clone(), check, persistent, k.clone());
-            with_f(g, fvar_id, move |id| {
-                let (g3, c3, n) = (g2.clone(), c2.clone(), n.clone());
-                g2.bind(code_map_fvar_m(&g2, pu, k.clone()), move |k2| {
-                    let r = crate::compiler::lcnf::basic_ports::entries::update_inc_imp(
-                        lean_types::lean::compiler::lcnf::basic::Purity::from_repr(pu),
-                        c3.clone(),
-                        id.clone(),
-                        n.clone(),
-                        check,
-                        persistent,
-                        Code::from_obj(k2),
-                    );
-                    g3.pure(r.into_obj())
-                })
-            })
-        }
-        CodeView::Dec {
-            fvar_id,
+        } => steps!(g [c, x, i, a, k]
+            y <- g.var(&x);
+            a2 <- g.var(&a);
+            k2 <- code_map(g, &k);
+            g.give(lcnf::update_uset_imp(g.pu, get(&c), get(&y), get(&i), get(&a2), get(&k2)))),
+        V::SetTag {
+            fvar_id: x,
+            cidx,
+            k,
+        } => steps!(g [c, x, cidx, k]
+            y <- g.var(&x);
+            k2 <- code_map(g, &k);
+            g.give(lcnf::update_set_tag_imp(g.pu, get(&c), get(&y), get(&cidx), get(&k2)))),
+        V::Inc {
+            fvar_id: x, n, k, ..
+        } => steps!(g [c, x, n, k]
+        y <- g.var(&x);
+        k2 <- code_map(g, &k);
+        {
+            let c = get::<Code>(&c);
+            let V::Inc { check, persistent, .. } = c.view() else { unreachable!() };
+            g.give(lcnf::update_inc_imp(g.pu, c.clone(), get(&y), get(&n), check, persistent, get(&k2)))
+        }),
+        V::Dec {
+            fvar_id: x,
             n,
-            check,
-            persistent,
             objs_q,
             k,
-        } => {
-            let (n, check, persistent, objs_q, k) =
-                (n.clone(), check, persistent, objs_q.clone(), k.clone());
-            with_f(g, fvar_id, move |id| {
-                let (g3, c3, n, objs_q) = (g2.clone(), c2.clone(), n.clone(), objs_q.clone());
-                g2.bind(code_map_fvar_m(&g2, pu, k.clone()), move |k2| {
-                    let r = crate::compiler::lcnf::basic_ports::entries::update_dec_imp(
-                        lean_types::lean::compiler::lcnf::basic::Purity::from_repr(pu),
-                        c3.clone(),
-                        id.clone(),
-                        n.clone(),
-                        check,
-                        persistent,
-                        objs_q.clone(),
-                        Code::from_obj(k2),
-                    );
-                    g3.pure(r.into_obj())
-                })
-            })
-        }
-        CodeView::Del { fvar_id, k } => {
-            let k = k.clone();
-            with_f(g, fvar_id, move |id| {
-                let (g3, c3) = (g2.clone(), c2.clone());
-                g2.bind(code_map_fvar_m(&g2, pu, k.clone()), move |k2| {
-                    g3.pure(
-                        crate::compiler::lcnf::basic_ports::entries::update_del_imp(
-                            lean_types::lean::compiler::lcnf::basic::Purity::from_repr(pu),
-                            &c3,
-                            id.clone(),
-                            Code::from_obj(k2),
-                        )
-                        .into_obj(),
-                    )
-                })
-            })
-        }
+            ..
+        } => steps!(g [c, x, n, objs_q, k]
+        y <- g.var(&x);
+        k2 <- code_map(g, &k);
+        {
+            let c = get::<Code>(&c);
+            let V::Dec { check, persistent, .. } = c.view() else { unreachable!() };
+            g.give(lcnf::update_dec_imp(g.pu, c.clone(), get(&y), get(&n), check, persistent, get(&objs_q), get(&k2)))
+        }),
+        V::Del { fvar_id: x, k } => steps!(g [c, x, k]
+            y <- g.var(&x);
+            k2 <- code_map(g, &k);
+            g.give(lcnf::update_del_imp(g.pu, get(&c), get(&y), get(&k2)))),
     }
 }
 
-/// `alt.mapCodeM (Code.mapFVarM f)` (`Code.mapFVarM`'s `cases` step).
-fn alt_map_code(g: &Gen, pu: u8, alt: Alt) -> Obj {
-    let (g2, a2) = (g.clone(), alt.clone());
-    g.bind(
-        code_map_fvar_m(g, pu, crate::compiler::lcnf::basic::alt_code(&alt).clone()),
-        move |k| {
-            let r = crate::compiler::lcnf::basic_ports::entries::update_alt_code_imp(
-                lean_types::lean::compiler::lcnf::basic::Purity::from_repr(pu),
-                a2.clone(),
-                Code::from_obj(k),
-            );
-            g2.pure(r.into_obj())
-        },
-    )
+/// `Code.forFVarM f c`.
+fn code_for(g: &Gen, c: &Obj) -> Obj {
+    use CodeView as V;
+    match Code::cast_ref(c).view() {
+        V::Let { decl, k } => steps!(g [decl, k]
+            let_decl_for(g, &decl);
+            code_for(g, &k)),
+        V::Fun { decl, k } | V::Jp { decl, k } => {
+            let (params, ty, value) = (decl.params(), decl.r#type(), decl.value());
+            steps!(g [params, ty, value, k]
+                g.for_m(&params, param_for);
+                expr_for(g, &ty);
+                code_for(g, &value);
+                code_for(g, &k))
+        }
+        V::Cases { cases } => {
+            let (ty, x, alts) = (cases.result_type(), cases.discr(), cases.alts());
+            steps!(g [ty, x, alts]
+                expr_for(g, &ty);
+                g.var(&x);
+                g.for_m(&alts, |g, alt| code_for(g, crate::compiler::lcnf::basic::alt_code(Alt::cast_ref(alt)).as_obj())))
+        }
+        V::Jmp { fvar_id: x, args } => steps!(g [x, args]
+            g.var(&x);
+            g.for_m(&args, arg_for)),
+        V::Return { fvar_id } => g.var(fvar_id.as_obj()),
+        V::Unreach { r#type } => expr_for(g, r#type.as_obj()),
+        V::Sset {
+            fvar_id: x,
+            y,
+            ty,
+            k,
+            ..
+        } => steps!(g [x, y, ty, k]
+            g.var(&x);
+            g.var(&y);
+            expr_for(g, &ty);
+            code_for(g, &k)),
+        V::Uset {
+            fvar_id: x, y, k, ..
+        } => steps!(g [x, y, k]
+            g.var(&x);
+            g.var(&y);
+            code_for(g, &k)),
+        V::Oset {
+            fvar_id: x, y, k, ..
+        } => steps!(g [x, y, k]
+            g.var(&x);
+            arg_for(g, &y);
+            code_for(g, &k)),
+        V::Inc { fvar_id: x, k, .. }
+        | V::Dec { fvar_id: x, k, .. }
+        | V::Del { fvar_id: x, k }
+        | V::SetTag { fvar_id: x, k, .. } => steps!(g [x, k]
+            g.var(&x);
+            code_for(g, &k)),
+    }
+}
+
+/// `alt.mapCodeM (Code.mapFVarM f)`.
+fn alt_map_code(g: &Gen, alt: &Obj) -> Obj {
+    let code = crate::compiler::lcnf::basic::alt_code(Alt::cast_ref(alt));
+    steps!(g [alt, code]
+        code2 <- code_map(g, &code);
+        g.give(lcnf::update_alt_code_imp(g.pu, get(&alt), get(&code2))))
 }
 
 /// `TraverseFVar (Alt pu)`'s `mapFVarM`.
-fn alt_map_fvar_m(g: &Gen, pu: u8, alt: Alt) -> Obj {
-    let g2 = g.clone();
-    match alt.view() {
+fn alt_map(g: &Gen, alt: &Obj) -> Obj {
+    match Alt::cast_ref(alt).view() {
         AltView::Alt {
             ctor_name,
             params,
             code,
             ..
-        } => {
-            let (ctor_name, code) = (ctor_name.clone(), code.clone());
-            params_map(g, pu, params, move |params| {
-                let (g3, ctor_name) = (g2.clone(), ctor_name.clone());
-                g2.bind(code_map_fvar_m(&g2, pu, code.clone()), move |k| {
-                    g3.pure(
-                        Alt::alt(ctor_name.clone(), params.clone(), Code::from_obj(k)).into_obj(),
-                    )
-                })
-            })
-        }
-        AltView::Default { code } => g.bind(code_map_fvar_m(g, pu, code.clone()), move |k| {
-            g2.pure(Alt::default(Code::from_obj(k)).into_obj())
-        }),
-        AltView::CtorAlt { info, code } => {
-            let info = info.clone();
-            g.bind(code_map_fvar_m(g, pu, code.clone()), move |k| {
-                g2.pure(Alt::ctor_alt(info.clone(), Code::from_obj(k)).into_obj())
-            })
-        }
+        } => steps!(g [ctor_name, params, code]
+            params2 <- g.map_m(&params, param_map);
+            code2 <- code_map(g, &code);
+            g.give(Alt::alt(get(&ctor_name), get(&params2), get(&code2)))),
+        AltView::Default { code } => steps!(g [code]
+            code2 <- code_map(g, &code);
+            g.give(Alt::default(get(&code2)))),
+        AltView::CtorAlt { info, code } => steps!(g [info, code]
+            code2 <- code_map(g, &code);
+            g.give(Alt::ctor_alt(get(&info), get(&code2)))),
+    }
+}
+
+/// `TraverseFVar (Alt pu)`'s `forFVarM`.
+fn alt_for(g: &Gen, alt: &Obj) -> Obj {
+    match Alt::cast_ref(alt).view() {
+        AltView::Alt { params, code, .. } => steps!(g [params, code]
+            g.for_m(&params, param_for);
+            code_for(g, &code)),
+        AltView::Default { code } | AltView::CtorAlt { code, .. } => code_for(g, code.as_obj()),
     }
 }
 
 /// `TraverseFVar (CodeDecl pu)`'s `mapFVarM`.
-fn code_decl_map_fvar_m(g: &Gen, pu: u8, decl: CodeDecl) -> Obj {
-    let g2 = g.clone();
-    match decl.view() {
-        CodeDeclView::Fun { decl } => fun_decl_map(g, pu, decl.clone(), move |d| {
-            g2.pure(CodeDecl::fun(FunDecl::from_obj(d)).into_obj())
-        }),
-        CodeDeclView::Jp { decl } => fun_decl_map(g, pu, decl.clone(), move |d| {
-            g2.pure(CodeDecl::jp(FunDecl::from_obj(d)).into_obj())
-        }),
-        CodeDeclView::Let { decl } => g.bind(let_decl_map_fvar_m(g, pu, decl.clone()), move |d| {
-            g2.pure(CodeDecl::r#let(LetDecl::from_obj(d)).into_obj())
-        }),
-        CodeDeclView::Uset { fvar_id, i, y } => {
-            let (i, y) = (i.clone(), y.clone());
-            with_f(g, fvar_id, move |id| {
-                let (g3, i) = (g2.clone(), i.clone());
-                with_f(&g2, &y, move |y2| {
-                    g3.pure(CodeDecl::uset(id.clone(), i.clone(), y2).into_obj())
-                })
-            })
-        }
-        CodeDeclView::Oset { fvar_id, i, y } => {
-            let (i, y) = (i.clone(), y.clone());
-            with_f(g, fvar_id, move |id| {
-                let (g3, i) = (g2.clone(), i.clone());
-                g2.bind(arg_map_fvar_m(&g2, pu, y.clone()), move |y2| {
-                    g3.pure(CodeDecl::oset(id.clone(), i.clone(), Arg::from_obj(y2)).into_obj())
-                })
-            })
-        }
-        CodeDeclView::Sset {
-            fvar_id,
+fn code_decl_map(g: &Gen, decl: &Obj) -> Obj {
+    use CodeDeclView as V;
+    match CodeDecl::cast_ref(decl).view() {
+        V::Fun { decl } => steps!(g [decl]
+            decl2 <- fun_decl_map(g, &decl);
+            g.give(CodeDecl::fun(get(&decl2)))),
+        V::Jp { decl } => steps!(g [decl]
+            decl2 <- fun_decl_map(g, &decl);
+            g.give(CodeDecl::jp(get(&decl2)))),
+        V::Let { decl } => steps!(g [decl]
+            decl2 <- let_decl_map(g, &decl);
+            g.give(CodeDecl::r#let(get(&decl2)))),
+        V::Uset {
+            fvar_id: x,
+            i,
+            y: a,
+        } => steps!(g [x, i, a]
+            y <- g.var(&x);
+            a2 <- g.var(&a);
+            g.give(CodeDecl::uset(get(&y), get(&i), get(&a2)))),
+        V::Oset {
+            fvar_id: x,
+            i,
+            y: a,
+        } => steps!(g [x, i, a]
+            y <- g.var(&x);
+            a2 <- arg_map(g, &a);
+            g.give(CodeDecl::oset(get(&y), get(&i), get(&a2)))),
+        V::Sset {
+            fvar_id: x,
             i,
             offset,
-            y,
+            y: a,
             ty,
-        } => {
-            let (i, offset, y, ty) = (i.clone(), offset.clone(), y.clone(), ty.clone());
-            with_f(g, fvar_id, move |id| {
-                let (g3, i, offset, ty) = (g2.clone(), i.clone(), offset.clone(), ty.clone());
-                with_f(&g2, &y, move |y2| {
-                    let (g4, id, i, offset) = (g3.clone(), id.clone(), i.clone(), offset.clone());
-                    g3.bind(expr_map_fvar_m(&g3, ty.clone()), move |ty2| {
-                        g4.pure(
-                            CodeDecl::sset(
-                                id.clone(),
-                                i.clone(),
-                                offset.clone(),
-                                y2.clone(),
-                                Expr::from_obj(ty2),
-                            )
-                            .into_obj(),
-                        )
-                    })
-                })
-            })
-        }
-        CodeDeclView::SetTag { fvar_id, cidx } => {
-            let cidx = cidx.clone();
-            with_f(g, fvar_id, move |id| {
-                g2.pure(CodeDecl::set_tag(id, cidx.clone()).into_obj())
-            })
-        }
-        CodeDeclView::Inc {
-            fvar_id,
+        } => steps!(g [x, i, offset, a, ty]
+            y <- g.var(&x);
+            a2 <- g.var(&a);
+            ty2 <- expr_map(g, &ty);
+            g.give(CodeDecl::sset(get(&y), get(&i), get(&offset), get(&a2), get(&ty2)))),
+        V::SetTag { fvar_id: x, cidx } => steps!(g [x, cidx]
+            y <- g.var(&x);
+            g.give(CodeDecl::set_tag(get(&y), get(&cidx)))),
+        V::Inc { fvar_id: x, n, .. } => steps!(g [decl, x, n]
+        y <- g.var(&x);
+        {
+            let decl = get::<CodeDecl>(&decl);
+            let V::Inc { check, persistent, .. } = decl.view() else { unreachable!() };
+            g.give(CodeDecl::inc(get(&y), get(&n), check, persistent))
+        }),
+        V::Dec {
+            fvar_id: x,
             n,
-            check,
-            persistent,
-        } => {
-            let n = n.clone();
-            with_f(g, fvar_id, move |id| {
-                g2.pure(CodeDecl::inc(id, n.clone(), check, persistent).into_obj())
-            })
-        }
-        CodeDeclView::Dec {
-            fvar_id,
-            n,
-            check,
-            persistent,
             objs_q,
-        } => {
-            let (n, objs_q) = (n.clone(), objs_q.clone());
-            with_f(g, fvar_id, move |id| {
-                g2.pure(CodeDecl::dec(id, n.clone(), check, persistent, objs_q.clone()).into_obj())
-            })
-        }
-        CodeDeclView::Del { fvar_id } => {
-            with_f(g, fvar_id, move |id| g2.pure(CodeDecl::del(id).into_obj()))
-        }
+            ..
+        } => steps!(g [decl, x, n, objs_q]
+        y <- g.var(&x);
+        {
+            let decl = get::<CodeDecl>(&decl);
+            let V::Dec { check, persistent, .. } = decl.view() else { unreachable!() };
+            g.give(CodeDecl::dec(get(&y), get(&n), check, persistent, get(&objs_q)))
+        }),
+        V::Del { fvar_id: x } => steps!(g [x]
+            y <- g.var(&x);
+            g.give(CodeDecl::del(get(&y)))),
     }
 }
 
-/// The variables a visitor meets, in order.
-fn collect(
-    visit: impl FnOnce(
-        &mut dyn FnMut(&FVarId) -> Result<(), std::convert::Infallible>,
-    ) -> Result<(), std::convert::Infallible>,
-) -> Vec<FVarId> {
-    let mut out = Vec::new();
-    let _ = visit(&mut |f: &FVarId| {
-        out.push(f.clone());
-        Ok(())
-    });
-    out
+/// `TraverseFVar (CodeDecl pu)`'s `forFVarM`.
+fn code_decl_for(g: &Gen, decl: &Obj) -> Obj {
+    use CodeDeclView as V;
+    match CodeDecl::cast_ref(decl).view() {
+        V::Fun { decl } | V::Jp { decl } => fun_decl_for(g, decl.as_obj()),
+        V::Let { decl } => let_decl_for(g, decl.as_obj()),
+        V::Uset { fvar_id: x, y, .. } => steps!(g [x, y]
+            g.var(&x);
+            g.var(&y)),
+        V::Oset { fvar_id: x, y, .. } => steps!(g [x, y]
+            g.var(&x);
+            arg_for(g, &y)),
+        V::Sset {
+            fvar_id: x, y, ty, ..
+        } => steps!(g [x, y, ty]
+            g.var(&x);
+            g.var(&y);
+            expr_for(g, &ty)),
+        V::Inc { fvar_id, .. }
+        | V::Dec { fvar_id, .. }
+        | V::Del { fvar_id }
+        | V::SetTag { fvar_id, .. } => g.var(fvar_id.as_obj()),
+    }
 }
 
 lean_obj::import! {
@@ -1120,21 +953,21 @@ pub mod entries {
     use lean_types::lean::compiler::lcnf::basic::Purity;
     use lean_types::lean::compiler::lcnf::f_var_util::{TraverseFVar, TraverseFVarApi};
 
-    fn mk_gen(lift: Obj, mon: Monad<Obj>, f: Obj) -> Gen {
-        Gen { mon, lift, f }
+    /// `mapFVarM` of a type, by its `visit`.
+    fn map(pu: u8, lift: &Obj, mon: Obj, f: Obj, val: Obj, visit: Visit) -> Obj {
+        let g = Gen::new(Dict::of(&mon), lift.clone(), f, Purity::from_repr(pu));
+        visit(&g, &val)
     }
 
-    fn for_all(mon: Monad<Obj>, f: Obj, fvars: Vec<FVarId>) -> Obj {
-        mk_gen(erased(), mon, f).seq_f(fvars)
+    /// `forFVarM` of a type, by its `visit` (which has nothing to lift and no purity to ask for).
+    fn each(mon: Obj, f: Obj, val: Obj, visit: Visit) -> Obj {
+        let g = Gen::new(Dict::of(&mon), Obj::boxed(0), f, Purity::from_repr(0));
+        visit(&g, &val)
     }
 
     #[lean_obj::lean_export("Lean.Compiler.LCNF.Expr.mapFVarM", erased = [0], boxed, red_arg(x2, x3, x4))]
     pub fn expr_map_fvar_m(_lift: &MonadLiftT<Obj, Obj>, mon: Monad<Obj>, f: Obj, e: Expr) -> Obj {
-        super::expr_map_fvar_m(&mk_gen(erased(), mon, f), e)
-    }
-
-    pub fn expr_for_fvar_m(mon: Monad<Obj>, f: Obj, e: Expr) -> Obj {
-        for_all(mon, f, collect(|v| super::expr_for_fvar(&e, &mut |x| v(x))))
+        each(mon.into_obj(), f, e.into_obj(), expr_map)
     }
 
     /// `instTraverseFVarAlt`.
@@ -1169,7 +1002,7 @@ pub mod entries {
     /// `instTraverseFVarExpr._lam_1`: the instance's `forFVarM`, `Expr.forFVarM`.
     #[lean_obj::lean_export("Lean.Compiler.LCNF.instTraverseFVarExpr._lam_1", erased = [0])]
     pub fn expr_for_lam(mon: Obj, f: Obj, val: Obj) -> Obj {
-        expr_for_fvar_m(Monad::from_obj(mon), f, Expr::from_obj(val))
+        each(mon, f, val, expr_for)
     }
 
     /// `instTraverseFVarArg`.
@@ -1238,139 +1071,96 @@ pub mod entries {
     /// `instTraverseFVarAlt._lam_4`: the instance's `mapFVarM`.
     #[lean_obj::lean_export("Lean.Compiler.LCNF.instTraverseFVarAlt._lam_4", erased = [1], boxed)]
     pub fn alt_map_lam(pu: u8, lift: Obj, mon: Obj, f: Obj, val: Obj) -> Obj {
-        let g = mk_gen(lift, Monad::from_obj(mon), f);
-        super::alt_map_fvar_m(&g, pu, Alt::from_obj(val))
+        map(pu, &lift, mon, f, val, alt_map)
     }
 
     /// `instTraverseFVarAlt._lam_7`: the instance's `forFVarM`.
     #[lean_obj::lean_export("Lean.Compiler.LCNF.instTraverseFVarAlt._lam_7", erased = [0])]
     pub fn alt_for_lam(mon: Obj, f: Obj, val: Obj) -> Obj {
-        for_all(
-            Monad::from_obj(mon),
-            f,
-            collect(|v| super::alt_for_fvar(&Alt::from_obj(val.clone()), &mut |x| v(x))),
-        )
+        each(mon, f, val, alt_for)
     }
 
     /// `instTraverseFVarArg._lam_0`: the instance's `mapFVarM`.
     #[lean_obj::lean_export("Lean.Compiler.LCNF.instTraverseFVarArg._lam_0", erased = [1], boxed)]
     pub fn arg_map_lam(pu: u8, lift: &Obj, mon: Obj, f: Obj, val: Obj) -> Obj {
-        let g = mk_gen(lift.clone(), Monad::from_obj(mon), f);
-        super::arg_map_fvar_m(&g, pu, Arg::from_obj(val))
+        map(pu, lift, mon, f, val, arg_map)
     }
 
     /// `instTraverseFVarArg._lam_1`: the instance's `forFVarM`.
     #[lean_obj::lean_export("Lean.Compiler.LCNF.instTraverseFVarArg._lam_1", erased = [0])]
     pub fn arg_for_lam(mon: Obj, f: Obj, val: Obj) -> Obj {
-        for_all(
-            Monad::from_obj(mon),
-            f,
-            collect(|v| super::arg_for_fvar(&Arg::from_obj(val.clone()), &mut |x| v(x))),
-        )
+        each(mon, f, val, arg_for)
     }
 
     /// `instTraverseFVarCode._lam_0`: the instance's `mapFVarM`.
     #[lean_obj::lean_export("Lean.Compiler.LCNF.instTraverseFVarCode._lam_0", erased = [1], boxed)]
     pub fn code_map_lam(pu: u8, lift: Obj, mon: Obj, f: Obj, val: Obj) -> Obj {
-        let g = mk_gen(lift, Monad::from_obj(mon), f);
-        super::code_map_fvar_m(&g, pu, Code::from_obj(val))
+        map(pu, &lift, mon, f, val, code_map)
     }
 
     /// `instTraverseFVarCode._lam_1`: the instance's `forFVarM`.
     #[lean_obj::lean_export("Lean.Compiler.LCNF.instTraverseFVarCode._lam_1", erased = [0])]
     pub fn code_for_lam(mon: Obj, f: Obj, val: Obj) -> Obj {
-        for_all(
-            Monad::from_obj(mon),
-            f,
-            collect(|v| super::code_for_fvar(&Code::from_obj(val.clone()), &mut |x| v(x))),
-        )
+        each(mon, f, val, code_for)
     }
 
     /// `instTraverseFVarCodeDecl._lam_14`: the instance's `mapFVarM`.
     #[lean_obj::lean_export("Lean.Compiler.LCNF.instTraverseFVarCodeDecl._lam_14", erased = [1], boxed)]
     pub fn code_decl_map_lam(pu: u8, lift: Obj, mon: Obj, f: Obj, val: Obj) -> Obj {
-        let g = mk_gen(lift, Monad::from_obj(mon), f);
-        super::code_decl_map_fvar_m(&g, pu, CodeDecl::from_obj(val))
+        map(pu, &lift, mon, f, val, code_decl_map)
     }
 
     /// `instTraverseFVarCodeDecl._lam_19`: the instance's `forFVarM`.
     #[lean_obj::lean_export("Lean.Compiler.LCNF.instTraverseFVarCodeDecl._lam_19", erased = [0])]
     pub fn code_decl_for_lam(mon: Obj, f: Obj, val: Obj) -> Obj {
-        for_all(
-            Monad::from_obj(mon),
-            f,
-            collect(|v| super::code_decl_for_fvar(&CodeDecl::from_obj(val.clone()), &mut |x| v(x))),
-        )
+        each(mon, f, val, code_decl_for)
     }
 
     /// `instTraverseFVarFunDecl._lam_0`: the instance's `mapFVarM`.
     #[lean_obj::lean_export("Lean.Compiler.LCNF.instTraverseFVarFunDecl._lam_0", erased = [1], boxed)]
     pub fn fun_decl_map_lam(pu: u8, lift: Obj, mon: Obj, f: Obj, val: Obj) -> Obj {
-        let g = mk_gen(lift, Monad::from_obj(mon), f);
-        {
-            let g2 = g.clone();
-            fun_decl_map(&g, pu, FunDecl::from_obj(val), move |d| g2.pure(d))
-        }
+        map(pu, &lift, mon, f, val, fun_decl_map)
     }
 
     /// `instTraverseFVarFunDecl._lam_1`: the instance's `forFVarM`.
     #[lean_obj::lean_export("Lean.Compiler.LCNF.instTraverseFVarFunDecl._lam_1", erased = [0])]
     pub fn fun_decl_for_lam(mon: Obj, f: Obj, val: Obj) -> Obj {
-        for_all(
-            Monad::from_obj(mon),
-            f,
-            collect(|v| super::fun_decl_for_fvar(&FunDecl::from_obj(val.clone()), &mut |x| v(x))),
-        )
+        each(mon, f, val, fun_decl_for)
     }
 
     /// `instTraverseFVarLetDecl._lam_0`: the instance's `mapFVarM`.
     #[lean_obj::lean_export("Lean.Compiler.LCNF.instTraverseFVarLetDecl._lam_0", erased = [1], boxed)]
     pub fn let_decl_map_lam(pu: u8, lift: Obj, mon: Obj, f: Obj, val: Obj) -> Obj {
-        let g = mk_gen(lift, Monad::from_obj(mon), f);
-        super::let_decl_map_fvar_m(&g, pu, LetDecl::from_obj(val))
+        map(pu, &lift, mon, f, val, let_decl_map)
     }
 
     /// `instTraverseFVarLetDecl._lam_1`: the instance's `forFVarM`.
     #[lean_obj::lean_export("Lean.Compiler.LCNF.instTraverseFVarLetDecl._lam_1", erased = [0])]
     pub fn let_decl_for_lam(mon: Obj, f: Obj, val: Obj) -> Obj {
-        for_all(
-            Monad::from_obj(mon),
-            f,
-            collect(|v| super::let_decl_for_fvar(&LetDecl::from_obj(val.clone()), &mut |x| v(x))),
-        )
+        each(mon, f, val, let_decl_for)
     }
 
     /// `instTraverseFVarLetValue._lam_0`: the instance's `mapFVarM`.
     #[lean_obj::lean_export("Lean.Compiler.LCNF.instTraverseFVarLetValue._lam_0", erased = [1], boxed)]
     pub fn let_value_map_lam(pu: u8, lift: &Obj, mon: Obj, f: Obj, val: Obj) -> Obj {
-        let g = mk_gen(lift.clone(), Monad::from_obj(mon), f);
-        super::let_value_map_fvar_m(&g, pu, LetValue::from_obj(val))
+        map(pu, lift, mon, f, val, let_value_map)
     }
 
     /// `instTraverseFVarLetValue._lam_1`: the instance's `forFVarM`.
     #[lean_obj::lean_export("Lean.Compiler.LCNF.instTraverseFVarLetValue._lam_1", erased = [0])]
     pub fn let_value_for_lam(mon: Obj, f: Obj, val: Obj) -> Obj {
-        for_all(
-            Monad::from_obj(mon),
-            f,
-            collect(|v| super::let_value_for_fvar(&LetValue::from_obj(val.clone()), &mut |x| v(x))),
-        )
+        each(mon, f, val, let_value_for)
     }
 
     /// `instTraverseFVarParam._lam_0`: the instance's `mapFVarM`.
     #[lean_obj::lean_export("Lean.Compiler.LCNF.instTraverseFVarParam._lam_0", erased = [1], boxed)]
     pub fn param_map_lam(pu: u8, lift: Obj, mon: Obj, f: Obj, val: Obj) -> Obj {
-        let g = mk_gen(lift, Monad::from_obj(mon), f);
-        super::param_map_fvar_m(&g, pu, Param::from_obj(val))
+        map(pu, &lift, mon, f, val, param_map)
     }
 
     /// `instTraverseFVarParam._lam_1`: the instance's `forFVarM`.
     #[lean_obj::lean_export("Lean.Compiler.LCNF.instTraverseFVarParam._lam_1", erased = [0])]
     pub fn param_for_lam(mon: Obj, f: Obj, val: Obj) -> Obj {
-        for_all(
-            Monad::from_obj(mon),
-            f,
-            collect(|v| super::param_for_fvar(&Param::from_obj(val.clone()), &mut |x| v(x))),
-        )
+        each(mon, f, val, param_for)
     }
 }

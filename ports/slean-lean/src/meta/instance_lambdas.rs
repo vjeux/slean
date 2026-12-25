@@ -81,6 +81,7 @@ pub fn recursor_info_to_string(
     info: Obj,
 ) -> Obj {
     let c = info.ctor().expect("a RecursorInfo");
+    let info = lean_types::lean::meta::recursor_info::RecursorInfo::cast_ref(&info);
     let name = |i: usize| lean_types::init::prelude::Name::cast_ref(c.field(i)).to_string();
     let nat = |i: usize| lean_obj::Nat::cast_ref(c.field(i)).to_string();
     let len = |i: usize| {
@@ -114,7 +115,8 @@ pub fn recursor_info_to_string(
     s.push_str(&nat(3));
     s.push_str(&format!("\n  numParams      := {num_params}"));
     s.push_str(&format!("\n  numIndices     := {}", len(6)));
-    s.push_str(&format!("\n  numMinors      := {}", len(7)));
+    let minors = super::recursor_info::num_minors(info);
+    s.push_str(&format!("\n  numMinors      := {minors}"));
     s.push_str("\n  major          := ");
     s.push_str(&nat(4));
     s.push_str(&format!("\n  motive         := {num_params}"));
