@@ -6,7 +6,7 @@ use slean_term::*;
 use smallvec::SmallVec;
 
 /// Universe level operations on a store.
-pub trait LevelOps: TermsMut {
+pub trait LevelOps: TermsMut + Sized {
     /// `succ^k l` decomposed as `(l, k)` with `l` not a successor.
     fn to_offset(&self, mut l: LevelId) -> (LevelId, u32) {
         let mut k = 0;
@@ -110,8 +110,8 @@ pub trait LevelOps: TermsMut {
         self.mk_imax(l1, l2)
     }
 
-    /// The order used to sort the arguments of `max` during normalization
-    /// (`is_norm_lt`). Any total order gives the same equivalence classes.
+    /// Lean's `is_norm_lt`, by which `normalize` sorts the arguments of a `max`. Which levels are equivalent depends on the order: what
+    /// `mk_max` leaves out of `max a (max b c)` depends on what stands beside what (spec 014 FR106).
     fn is_norm_lt(&self, a: LevelId, b: LevelId) -> bool {
         if a == b {
             return false;
@@ -125,7 +125,9 @@ pub trait LevelOps: TermsMut {
             }
             match (n1.view(), n2.view()) {
                 (LevelView::Param(x), LevelView::Param(y))
-                | (LevelView::MVar(x), LevelView::MVar(y)) => self.name_lt(x, y),
+                | (LevelView::MVar(x), LevelView::MVar(y)) => {
+                    slean_term::form::name_cmp_core(self, x, y).is_lt()
+                }
                 (LevelView::Max(a1, b1), LevelView::Max(a2, b2))
                 | (LevelView::IMax(a1, b1), LevelView::IMax(a2, b2)) => {
                     if a1 != a2 {
@@ -139,12 +141,6 @@ pub trait LevelOps: TermsMut {
         } else {
             k1 < k2
         }
-    }
-
-    /// A total order on names. Any fixed total order gives the same normal forms up to
-    /// equivalence, so ids (unique per name within a store) suffice.
-    fn name_lt(&self, x: NameId, y: NameId) -> bool {
-        x.raw() < y.raw()
     }
 
     /// Pushes the arguments of nested `max` applications.
@@ -463,6 +459,28 @@ mod tests {
         let m3 = s.mk_max(one, su);
         assert!(s.level_equiv(m3, su));
         assert!(!s.level_equiv(pu, pv));
+    }
+
+    /// spec 014 FR106: `normalize` puts the parameters in the order of their names, as Lean's kernel does, whichever the store met first.
+    /// By hand, with `a < b`: `max b (a+1)` is sorted to `max (a+1) b`, and `imax b (a+1)`, which only `mk_max` sees, stays
+    /// `max b (a+1)`: two, though they're the same universe. `max a (b+1)` is sorted already, so `imax a (b+1)` is the same.
+    #[test]
+    fn a_max_is_sorted_by_the_names() {
+        for first in ["a", "b"] {
+            let store = Store::new();
+            let frozen = store.freeze();
+            let mut s = frozen.local();
+            s.mk_name_from_dotted(first);
+            let [a, b] = ["a", "b"].map(|n| {
+                let n = s.mk_name_from_dotted(n);
+                s.mk_param(n)
+            });
+            let [a1, b1] = [a, b].map(|l| s.mk_succ(l));
+            let (max, imax) = (s.mk_max(b, a1), s.mk_imax(b, a1));
+            assert!(!s.level_equiv(max, imax), "{first}");
+            let (max, imax) = (s.mk_max(a, b1), s.mk_imax(a, b1));
+            assert!(s.level_equiv(max, imax), "{first}");
+        }
     }
 
     /// spec 027 FR20: Meta instantiates universe parameters with `mkLevelMax'`, the kernel with
