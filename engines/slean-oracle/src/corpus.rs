@@ -2164,7 +2164,8 @@ fn check_script(
                     _ => format!(
                         "the test fails ({}): {}",
                         s.exit,
-                        slean::truncate(s.log.trim(), 1500)
+                        // (enough of it for an entry of data/differences.txt to be held against: 4.37's tests/pkg/leanchecker says 4.7 KB)
+                        slean::truncate(s.log.trim(), 6000)
                     ),
                 };
                 Status::Fail
