@@ -79,7 +79,7 @@ fn checked_as(
 }
 
 /// The Lean version that the commit `rev` is for (spec 036 FR1).
-fn lean_of(dir: &Path, rev: &str) -> Option<String> {
+pub(crate) fn lean_of(dir: &Path, rev: &str) -> Option<String> {
     let file = format!("{rev}:engines/slean-base/src/lean_release.rs");
     let text = git(dir, &["show", &file]).ok()?;
     let line = text.lines().find(|l| l.contains("const VERSION: &str"))?;

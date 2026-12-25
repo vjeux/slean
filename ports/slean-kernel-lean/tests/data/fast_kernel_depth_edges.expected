@@ -1,0 +1,32 @@
+a recursor's steps, one after another: 41 at 8, 681 at 128
+a recursor's steps under a constructor: 122 at 8, 2042 at 128
+a recursor's major premise inside another's: 122 at 8, 2042 at 128
+beta steps, one after another: 124 at 8, 2044 at 128
+a function applied to many arguments: 123 at 8, 2043 at 128
+a function's body that stands for a function: 41 at 8, 681 at 128
+`let`s that name the one before: 124 at 8, 2044 at 128
+a function's heads inside one another: 41 at 8, 681 at 128
+projections inside one another: 62 at 8, 1022 at 128
+metadata around metadata: 124 at 8, 2044 at 128
+unfoldings, one after another: 124 at 8, 2044 at 128
+arguments inside one another: 122 at 8, 2042 at 128
+first arguments inside one another: 61 at 8, 1021 at 128
+successors and a literal: 125 at 8, 2045 at 128
+functions inside one another: 61 at 8, 1021 at 128
+a function's expansion inside another's: 31 at 8, 511 at 128
+domains inside one another: 123 at 8, 2043 at 128
+a structure and its fields: 62 at 8, 1022 at 128
+types of functions inside one another: 127 at 8, 2047 at 128
+an application's arguments: 125 at 8, 2045 at 128
+the first of many arguments: 88 at 8, 2008 at 128
+the last of many arguments: 127 at 8, 2047 at 128
+`let`s whose type is computed: 125 at 8, 2045 at 128
+two proofs, compared by their types: 122 at 8, 2042 at 128
+types inside one another: 124 at 8, 2044 at 128
+propositions and their proofs: 62 at 8, 1022 at 128
+projections of a variable: 62 at 8, 1022 at 128
+recursors on a variable: 123 at 8, 2043 at 128
+a partial definition that unfolds itself without end: deep recursion
+a partial definition with shared parts: accept
+a unsafe definition that unfolds itself without end: deep recursion
+a unsafe definition with shared parts: accept

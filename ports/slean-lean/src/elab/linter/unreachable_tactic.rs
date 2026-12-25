@@ -233,7 +233,7 @@ pub mod m_entries {
     }
 
     /// `UnreachableTactic.getTactics`.
-    #[lean_obj::lean_export("Lean.Linter.Extra.UnreachableTactic.getTactics", io, boxed)]
+    #[lean_obj::lean_export("Lean.Linter.Extra.UnreachableTactic.getTactics", io, boxed, reads = place)]
     pub fn get_tactics(
         ignore: HashSet<Name>,
         is_tac_kind: Obj,
@@ -247,14 +247,14 @@ pub mod m_entries {
         Ok(())
     }
     /// `UnreachableTactic.eraseUsedTactics`.
-    #[lean_obj::lean_export("Lean.Linter.Extra.UnreachableTactic.eraseUsedTactics", io, boxed)]
+    #[lean_obj::lean_export("Lean.Linter.Extra.UnreachableTactic.eraseUsedTactics", io, boxed, reads = place)]
     pub fn erase_used_tactics(t: InfoTree, r: &StateRef) -> IoResult<()> {
         let st = state(r)?;
         st.modify(|m| super::erase_used_tactics(&t, m));
         Ok(())
     }
     /// `UnreachableTactic.eraseUsedTacticsList`.
-    #[lean_obj::lean_export("Lean.Linter.Extra.UnreachableTactic.eraseUsedTacticsList", io, boxed)]
+    #[lean_obj::lean_export("Lean.Linter.Extra.UnreachableTactic.eraseUsedTacticsList", io, boxed, reads = place)]
     pub fn erase_used_tactics_list(trees: PersistentArray<InfoTree>, r: &StateRef) -> IoResult<()> {
         let st = state(r)?;
         st.modify(|m| super::erase_used_tactics_list(&trees, m));

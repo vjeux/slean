@@ -6,6 +6,7 @@
 //!   a function.
 
 pub mod judged;
+pub mod known;
 pub mod loops;
 pub mod own;
 pub mod rc_opt;

@@ -23,6 +23,9 @@ lean_obj::import! {
     fn lean_name_mk_numeral(p: ObjRef, n: ObjRef) -> ObjRef = "lean_name_mk_numeral";
 }
 
+/// `mkRecAppWithSyntax`'s key for the byte that a recursive call stands at.
+const REC_APP_POS: slean_base::names::NameLit = slean_base::name!("_recAppPos");
+
 /// Persistent atomic names, created on first use like the C++ creates them at initialization:
 /// the heartbeats of their allocation are not charged to the caller.
 static NAME_M: LeanLazy<ObjRef> =
@@ -383,6 +386,11 @@ impl Printer<'_> {
             write_name(self.out, kv.field(0));
             self.out.push(b':');
             let v = kv.field(1);
+            if v.ctor_tag() == 3 && lean_types::names::is(Name::cast_ref(kv.field(0)), REC_APP_POS)
+            {
+                // (spec 043 FR30: whoever gets this text gets where the call stands)
+                lean_obj::reads(lean_obj::Reads::Place);
+            }
             match v.ctor_tag() {
                 // `ostream << bool` without `boolalpha`.
                 1 => self.out.push(if lean_data_value_bool(v.clone()) {

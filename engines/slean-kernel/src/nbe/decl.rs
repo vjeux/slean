@@ -329,7 +329,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
                     }
                 }
                 // What the check learns from the block's visibility and the safety mode is kept
-                // for this declaration alone (`Vk::infer_slow`, spec 014 FR20).
+                // for this declaration alone, as its session is (spec 014 FR15, FR85).
                 let r = self.check_value(&d.cval, d.value);
                 self.block_defs.clear();
                 // `add_mutual` checks the value with the block added: the environment of its

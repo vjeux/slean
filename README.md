@@ -19,15 +19,15 @@ Pre-built toolchains for Linux (`x86_64`, `aarch64`), macOS (`darwin_aarch64`, `
 ### With `elan` (recommended)
 
 ```bash
-elan toolchain install vjeux/slean:v4.36.0-slean.1.17.0
+elan toolchain install vjeux/slean:v4.36.0-slean.1.18.0
 ```
 
 ### Standalone bootstrapper (without `elan`)
 
-Download `slean-install-<platform>` (~1.2 MB) from the [v4.36.0-slean.1.17.0 release](https://github.com/vjeux/slean/releases/tag/v4.36.0-slean.1.17.0) and run:
+Download `slean-install-<platform>` (~1.2 MB) from the [v4.36.0-slean.1.18.0 release](https://github.com/vjeux/slean/releases/tag/v4.36.0-slean.1.18.0) and run:
 
 ```bash
-./slean-install-linux --tag v4.36.0-slean.1.17.0
+./slean-install-linux --tag v4.36.0-slean.1.18.0
 ```
 
 It verifies the release archive against `SHA256SUMS` and installs the toolchain into your `elan` toolchain directory.
@@ -48,16 +48,16 @@ It verifies the release archive against `SHA256SUMS` and installs the toolchain 
 
 - **Run one command without touching your project:**
   ```bash
-  elan run vjeux/slean:v4.36.0-slean.1.17.0 lake build
+  elan run vjeux/slean:v4.36.0-slean.1.18.0 lake build
   ```
 - **Set a local directory override (does not edit `lean-toolchain`):**
   ```bash
-  elan override set vjeux/slean:v4.36.0-slean.1.17.0
+  elan override set vjeux/slean:v4.36.0-slean.1.18.0
   lake build
   ```
 - **Or pin directly in `lean-toolchain`:**
   ```text
-  vjeux/slean:v4.36.0-slean.1.17.0
+  vjeux/slean:v4.36.0-slean.1.18.0
   ```
 - **Verify `slean` is active:**
   ```bash
@@ -74,17 +74,19 @@ It verifies the release archive against `SHA256SUMS` and installs the toolchain 
 
 ## Benchmarks
 
-**slean 1.17.0** against stock Lean, one run each on Linux `x86_64` with `SLEAN_CDN=0`. The machines (AMD EPYC 9D64, `176` CPUs) were shared with other work, so go by the ratios.
+**slean 1.18.0** against stock Lean, one run each on Linux `x86_64` with `SLEAN_CDN=0`. The machines (AMD EPYC 9D64 with `174` CPUs, for lean-bench a 9D25 with `160`) were shared with other work, so go by the ratios.
 
-- **[`AxiomMath/lean-openssl`](https://github.com/AxiomMath/lean-openssl)** (`v4.35.0`, `226` modules, `-j 40`): **`2m 01s` vs `7m 06s` (`3.51×` faster)**. The build's processes together take `24.0 GiB` of memory at most, stock Lean's `37.8 GiB`.
-- **[`ImperialCollegeLondon/FLT`](https://github.com/ImperialCollegeLondon/FLT)** (`v4.36.0`, `261` modules, `-j 16`): **`1m 22s` vs `2m 59s` (`2.16×` faster)**, `11.6 GiB` vs `7.1 GiB`.
-- **[`lsernau/grh-lean`](https://github.com/lsernau/grh-lean)** (`v4.35.0`, `803` modules, `-j 64`): **`7m 14s` vs `15m 23s` (`2.13×` faster)**, `71.1 GiB` vs `24.9 GiB`.
-- **[`vjeux/lean-bench`](https://github.com/vjeux/lean-bench)** (`v4.36.0`, `67` benchmarks): **`5m 46s` vs `11m 53s` (`2.06×` faster sum / `1.65×` geomean)**, `1.82×` less CPU. [Every benchmark](https://github.com/vjeux/lean-bench/tree/main/results/v4.36.0-slean.1.17.0).
-- **Slower than stock Lean:** `9` of lean-bench's `67`, by up to `31%`:
-  - The very first `import Mathlib` from its `.olean` files, when slean checks each of them once: `3.3s` vs `2.8s` (medians of nine; in lean-bench's one run `3.9s` vs `3.0s`). Every later one takes `2.5s`.
-  - Six compiled programs, by `1%` to `10%`: one with a red-black tree, two with hash maps, a tree map, `select` and constant folding.
-  - `100` short proofs in a file that imports Mathlib, by `19%` when it's that first import.
-- **Slower than slean 1.12.0** (measured with 1.16.0, not again with 1.17.0): `big-proof` (3,200 large proofs that a program hands to the kernel) took `23.6s`, 1.12.0 `13.0s` (medians of five); 1.17.0 takes `23.9s` in its one run, stock Lean `53.1s`. Eight more that we know of took `2%` to `14%` longer than with 1.12.0, among them those for `simp`, `grind`, structures and recursive functions.
+- **[`AxiomMath/lean-openssl`](https://github.com/AxiomMath/lean-openssl)** (`v4.35.0`, `226` modules, `-j 40`): **`1m 56s` vs `6m 10s` (`3.19×` faster)**. The build's processes together take `25.4 GiB` of memory at most, stock Lean's `35.4 GiB`.
+- **[`vjeux/lean-bench`](https://github.com/vjeux/lean-bench)** (`v4.36.0`, `67` benchmarks): **`3m 58s` vs `8m 11s` (`2.07×` faster sum / `1.64×` geomean)**, `1.70×` less CPU. [Every benchmark](https://github.com/vjeux/lean-bench/tree/main/results/v4.36.0-slean.1.18.0).
+- **[`ImperialCollegeLondon/FLT`](https://github.com/ImperialCollegeLondon/FLT)** (`v4.36.0`, `261` modules, `-j 16`): **`1m 16s` vs `2m 35s` (`2.03×` faster)**, `11.6 GiB` vs `7.0 GiB`.
+- **[`lsernau/grh-lean`](https://github.com/lsernau/grh-lean)** (`v4.35.0`, `803` modules, `-j 64`): **`6m 59s` vs `12m 29s` (`1.79×` faster)**, `79.9 GiB` vs `27.3 GiB`.
+- **Projects that compile a program:** [`emberian/graphplay`](https://github.com/emberian/graphplay) `47.5s` vs `1m 42s` (`2.14×` faster), [`evengrey/canadian-tax-lean`](https://github.com/evengrey/canadian-tax-lean) `15.7s` vs `32.9s` (`2.10×`), [`knowsys/CertifyingDatalog`](https://github.com/knowsys/CertifyingDatalog) `14.3s` vs `23.9s` (`1.67×`). slean 1.17.0 took `3m 45s`, `42.6s` and `31.4s`: longer than stock Lean.
+- **Against slean 1.17.0,** each beside it on the same machine: lean-openssl, FLT and grh-lean take as long as with it (`1m 52s`, `1m 16s`, `6m 58s`), lean-bench `4m 08s`. `big-proof` (3,200 large proofs that a program hands to the kernel) takes `10.7s`, 1.17.0 `18.0s`, stock Lean `39.6s` (medians of three).
+- **Slower than stock Lean:** `7` of lean-bench's `67`, by up to `23%`:
+  - `import Mathlib` from its `.olean` files, the very first time, when slean checks each of them once: `2.6s` vs `2.4s` (medians of nine). Every later one takes `2.0s`, stock Lean's `2.4s`. (lean-bench has an empty home for each run, so both of its rows are first ones: `2.7s` vs `2.4s` and `2.9s` vs `2.4s`.)
+  - Four compiled programs, by `1%` to `17%`: one with a red-black tree, one with hash maps, `select` and constant folding.
+  - `100` short proofs in a file that imports Mathlib, by `15%` when it's that first import.
+- **Slower than slean 1.12.0** (measured with 1.16.0, not again since): eight that we know of took `2%` to `14%` longer, among them those for `simp`, `grind`, structures and recursive functions.
 - **How to run them:** the exact commits and commands are in [the report on 1.7.0](https://gist.github.com/vjeux/0243701854a690a087515732e89ea5a2).
 - **Full toolchain benchmark suite:** runner, benchmark definitions, and comparison tooling live in [vjeux/lean-bench](https://github.com/vjeux/lean-bench).
 - **Independent kernel verification:** live results for `slean` on the [Lean Kernel Arena](https://arena.lean-lang.org/).

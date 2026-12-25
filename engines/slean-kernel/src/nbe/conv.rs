@@ -82,6 +82,13 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     /// Definitional equality.
     #[inline(always)]
     pub(super) fn def_eq(&mut self, t: V, s: V) -> R<bool> {
+        self.one_more()?;
+        self.def_eq_inside(t, s, 0)
+    }
+
+    /// [`Vk::def_eq`], the comparison inside `more` other calls of Lean's ([`Vk::check_app_v`]).
+    #[inline(always)]
+    pub(super) fn def_eq_inside(&mut self, t: V, s: V, more: u32) -> R<bool> {
         if t == s {
             return Ok(true);
         }
@@ -93,7 +100,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         if self.equal_before(kt, ks) {
             return Ok(true);
         }
-        self.def_eq_miss(t, s, (kt, ks))
+        self.inside(more, |k| k.def_eq_miss(t, s, (kt, ks)))
     }
 
     /// Whether the terms of the keys `kt` and `ks` were found equal: Lean's `succeeded_before`
@@ -158,6 +165,8 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     /// as chains of terms (spec 014 DEC-6): a value is made only for the bodies the walk
     /// stops at.
     fn def_eq_binding(&mut self, t: V, s: V) -> R<bool> {
+        // (Lean's loop ends with a call: for two domains that differ, or for the bodies.)
+        self.one_more()?;
         let mut opened: smallvec::SmallVec<[V; 8]> = smallvec::SmallVec::new();
         let r = self.def_eq_binding_open(t, s, &mut opened);
         // Locals close in the reverse order of their opening (the scope is a stack), on an
@@ -202,7 +211,13 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             }
         }
         let (t, s) = (self.under_value(t)?, self.under_value(s)?);
-        self.def_eq(t, s)
+        // (two binders that the environment has there: Lean's loop goes on)
+        let same = [t, s].map(|v| match self.tag(v) {
+            Tag::Lam | Tag::Expansion => kind == ExprKind::Lam,
+            Tag::Pi | Tag::PiTyped => kind == ExprKind::Pi,
+            _ => false,
+        });
+        self.in_the_same_call(same == [true; 2], |k| k.def_eq(t, s))
     }
 
     /// The binder value `v` as a side of a comparison of binders.
@@ -313,6 +328,11 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     /// [`Vk::def_eq_core`]; `missed`: the two values are not identical and the memo of
     /// definitional equality was asked of them ([`Vk::def_eq_miss`]), which is not asked again.
     fn def_eq_core_in(&mut self, t: V, s: V, missed: bool) -> R<bool> {
+        self.nested(|k| k.def_eq_core_steps(t, s, missed))
+    }
+
+    #[inline(always)]
+    fn def_eq_core_steps(&mut self, t: V, s: V, missed: bool) -> R<bool> {
         let q = if missed {
             self.quick_shapes(t, s)?
         } else {
@@ -401,7 +421,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     /// `Prop` so written (data); or a local of such a type. (A Pi is not one: inferring its sort may
     /// reduce its domain's type, which a later comparison sees.)
     #[allow(clippy::indexing_slicing)] // a local's index is one this checker opened
-    fn statically_not_proof(&self, v: V) -> bool {
+    pub(super) fn statically_not_proof(&self, v: V) -> bool {
         match self.tag(v) {
             Tag::Sort | Tag::Nat | Tag::NatBig | Tag::Str => true,
             Tag::Const | Tag::App => {
@@ -487,7 +507,9 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
 
     pub(super) fn proof_irrel(&mut self, t: V, s: V) -> R<Option<bool>> {
         // A query's terms are checked by none before it is asked: Lean's kernel can refuse one here.
-        if !self.query && self.statically_not_proof(t) {
+        // (Lean infers the type here, by a call inside another: where there is no room for them, it's asked.)
+        let room = self.deep.saturating_add(2) <= self.deepest;
+        if !self.query && room && self.statically_not_proof(t) {
             return Ok(None);
         }
         let tt = super::dbg_scope!(self, "proof-irrel", self.type_of(t))?;

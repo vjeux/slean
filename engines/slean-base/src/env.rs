@@ -275,6 +275,10 @@ pub const LOG_AREAS: &[Entry] = &[
         "Each function slean-ir compiles, as Cranelift's register allocator left it, and copies of it with a fault planted there: whether a path taken at random reads a wrong value, what slean's check of registers says, and the function in numbers for the proved check (spec 048 FR12, `cargo xtask oracle registers`).",
     ),
     e(
+        "choices",
+        "Each function slean-ir compiles in which it writes a choice without a branch, before and after, and copies of it with a fault planted there: whether a run with values made up does something else, what slean's check of choices says, and both functions in numbers for the proved check (spec 048 FR14, `cargo xtask oracle registers`).",
+    ),
+    e(
         "ir-promises",
         "Each function slean-ir compiles, as `ir-dump` writes it, with promises put in on purpose, right ones and wrong ones: that it takes or returns something held once, or that a function that it calls does; with what slean's own checker says of each, for the proved one to say the same (spec 048 FR4).",
     ),

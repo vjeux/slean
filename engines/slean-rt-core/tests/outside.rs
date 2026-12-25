@@ -53,8 +53,13 @@ const NOT_OUTSIDE: &[(&str, &[&str])] = &[
         &["lean_io_initializing"],
     ),
     (
-        "marks on an object, and its life",
-        &["lean_runtime_*", "lean_compacted_region_free"],
+        "marks on an object, and its life (one that's made persistent is told of: it looks like an imported one then)",
+        &[
+            "lean_runtime_mark_multi_threaded",
+            "lean_runtime_hold",
+            "lean_runtime_forget",
+            "lean_compacted_region_free",
+        ],
     ),
     (
         "CaDiCaL's solver, an object, told as of a cell; what would print is compiled out",

@@ -197,6 +197,7 @@ slean-leanobj	for_each	VISITED	thread-local	memory	empty tables or a buffer for 
 slean-leanobj	for_each	VISITED_OFFSET	thread-local	memory	empty tables or a buffer for the next call, which makes others where they are gone
 slean-leanobj	port	CURRENT_INIT_MODULE	thread-local	apart	set around slean's own work alone
 slean-leanobj	replace	REPLACE_CACHES	thread-local	memory	empty tables or a buffer for the next call, which makes others where they are gone
+slean-meta-arena	crate	SnapNode	drop	memory	what is in the value, one after another
 slean-meta-arena	crate	TRACE	thread-local	thread	a count, a statistic, or what holds for the whole thread
 slean-olean	archive	PrivateDir	drop	apart	around slean's own work with files
 slean-olean	prevalidate::work	Done	drop	apart	around slean's own work with files
@@ -229,6 +230,7 @@ slean-rt-core	observe	Outside	drop	apart	what a function of the runtime's says i
 slean-rt-core	observe::own	Restore	drop	noted	the thread-local it puts back is
 slean-rt-core	own_pid	Idle	drop	apart	around slean's own work with files
 slean-rt-core	rc_census	Local	drop	thread	given back when the thread ends
+slean-rt-core	reporting	Reporting	drop	undone	it says itself what is to be done (`if_left`)
 slean-rt-core	runs::imp	OfLakes	drop	apart	around slean's own work with files
 slean-rt-core	runs::imp	Run	drop	apart	around a whole run, or a wait
 slean-rt-core	runs::imp	Starting	drop	apart	around slean's own work with files
