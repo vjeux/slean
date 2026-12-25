@@ -131,6 +131,7 @@ Lean's compiler has faults, by which the code of a definition gives another valu
 
 - **A matcher called by hand.** A call of a `match`'s own function (`f.match_1`), where an alternative is a function with fewer `fun`s than the `match` gives it variables (repaired in Lean 4.38).
 - **`withPtrEq` at functions.** `withPtrEq a b k h` is `k ()`, and its code answers without `k` where `a` and `b` are one object. Two functions can be one object and not equal, since nothing of a proposition or a type that a function was given is left when it runs. So where the values can hold functions, slean's code calls `k`. (Lean 4.38 refuses `withPtrEq` at such a type.)
+- **Computed fields.** A type with `@[computed_field]` has another form in compiled code. In some `match`es the compiler took a value of the one form for one of the other: where a copy was made of a computed field for its arguments, where a function was inlined with `inline (inline …)`, and for a type whose constructors hold nothing but proofs or types, which official Lean refuses to compile, or, with `@[macro_inline]`, compiles wrongly (in part repaired in Lean 4.38, which refuses `@[macro_inline]` and `@[specialize]` there).
 
 A module that stock Lean has compiled brings its code along, and slean runs that code as it is.
 
