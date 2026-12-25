@@ -64,17 +64,20 @@ const DIRS_OF_DIRS: &[(&str, &[&str])] = &[
 const DIRS: &[&str] = &["doc/examples/compiler"];
 
 /// A test of Lean's that slean refuses on purpose, for what its files leave out (`data/differences.txt` has it), and that runs once more
-/// with that said: a copy of its directory beside it, with other lines in some of its files and everything else, what it expects among it,
-/// as it is.
+/// with that said: a copy of its directory beside it, with other lines in some of its files, without those that slean refuses whatever they
+/// say, and everything else, what it expects among it, as it is.
 struct SaysSo {
     dir: &'static str,
     copy: &'static str,
     /// A file, a line that it has once, and what stands there in the copy.
     lines: &'static [(&'static str, &'static str, &'static str)],
+    /// The files that aren't in the copy.
+    without: &'static [&'static str],
 }
 
 const SAYS_SO: &[SaysSo] = &[SaysSo {
-    // Two of its files add a constant without a check, and don't ask for that.
+    // Two of its files add a constant without a check, and don't ask for that. A third one puts another constant in the place of one of its
+    // imports', and nothing asks for that (spec 014 FR105).
     dir: "tests/pkg/leanchecker",
     copy: "tests/pkg/leanchecker_that_asks_for_no_check",
     lines: &[
@@ -88,6 +91,10 @@ const SAYS_SO: &[SaysSo] = &[SaysSo {
             "set_option Elab.async false",
             "set_option Elab.async false\nset_option debug.skipKernelTC true",
         ),
+    ],
+    without: &[
+        "LeanCheckerTests/ReplaceAxiom.lean",
+        "LeanCheckerTests/ReplaceAxiom.lean.out.expected",
     ],
 }];
 
@@ -107,6 +114,10 @@ impl SaysSo {
             let is = |l: &str| if l == *line { *there } else { l }.to_string() + "\n";
             let text: String = text.lines().map(is).collect();
             std::fs::write(&path, text).map_err(failed)?;
+        }
+        for file in self.without {
+            let path = to.join(file);
+            std::fs::remove_file(&path).map_err(|e| format!("{}: {e}", path.display()))?;
         }
         Ok(())
     }
@@ -556,7 +567,8 @@ pub fn test_vars(tree: &Path, src: &Path, toolchain_dir: &Path) -> Vec<(String, 
 mod tests {
     use super::*;
 
-    /// spec 040 FR88: a test's copy has its other lines and is the same otherwise; one whose line isn't there any more fails.
+    /// spec 040 FR88: a test's copy has its other lines, lacks the files that it leaves out, and is the same otherwise; one whose line or
+    /// whose file isn't there any more fails.
     #[test]
     fn a_test_that_says_so_is_the_same_test() {
         let root = std::env::temp_dir().join(format!("slean-says-so-{}", std::process::id()));
@@ -568,6 +580,7 @@ mod tests {
                 "open Lean in",
                 "set_option x true in\nopen Lean in",
             )],
+            without: &["T/B.lean"],
         };
         let file = |f: &str| std::fs::read_to_string(root.join(f)).unwrap();
         std::fs::create_dir_all(root.join("pkg/a/T")).unwrap();
@@ -577,8 +590,11 @@ mod tests {
         )
         .unwrap();
         std::fs::write(root.join("pkg/a/T/A.lean.out.expected"), "open Lean in\n").unwrap();
+        assert!(says_so.write(&root).unwrap_err().contains("B.lean"));
+        std::fs::write(root.join("pkg/a/T/B.lean"), "").unwrap();
         for _ in 0..2 {
             says_so.write(&root).unwrap();
+            assert!(!root.join("pkg/b/T/B.lean").exists());
             assert_eq!(
                 file("pkg/b/T/A.lean"),
                 "import Lean\n\nset_option x true in\nopen Lean in\nrun_elab x\n"

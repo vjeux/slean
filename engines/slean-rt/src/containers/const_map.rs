@@ -19,6 +19,8 @@ pub trait ConstMapExt: Sized {
     fn imported_get(&self, n: &Name) -> Option<&ConstantInfo>;
     /// `map₁`'s object (its identity keys the ports' lookup memos).
     fn imported_obj(&self) -> &lean_obj::Obj;
+    /// Whether `map₁` has none: none that a lookup or a fold could find, whatever it says of its size.
+    fn imports_nothing(&self) -> bool;
     /// `map₂`: the constants declared in the current module.
     fn local(&self) -> &PersistentHashMap<Name, ConstantInfo>;
     /// `find? n`: the current module's constants, then the imported ones (v4.37's `ConstMap.find?`, v4.36's `SMap.find?`).
@@ -38,6 +40,10 @@ impl ConstMapExt for KernelConstants {
     fn imported_obj(&self) -> &lean_obj::Obj {
         use lean_types::lean::data::s_map::SMapApi as _;
         self.map1().as_obj()
+    }
+
+    fn imports_nothing(&self) -> bool {
+        crate::containers::hash_map::raw::holds_nothing(self.imported_obj())
     }
 
     fn imported_get(&self, n: &Name) -> Option<&ConstantInfo> {

@@ -7,7 +7,9 @@ use crate::records::{self, Record, Records};
 use lean_obj::{Obj, Value as _};
 use lean_types::init::prelude::Name;
 use lean_types::lean::declaration::{ConstantInfo, Declaration, DeclarationView, DefinitionSafety};
-use lean_types::lean::environment::{Exception, KernelEnvironment, KernelEnvironmentApi as _};
+use lean_types::lean::environment::{
+    EnvironmentHeader, Exception, KernelEnvironment, KernelEnvironmentApi as _,
+};
 use lean_types::prelude::*;
 use slean_base::hash::Digest;
 use slean_kernel::fingerprint::Fingerprint;
@@ -245,13 +247,53 @@ pub(crate) fn constants_of(env: &Environment, d: &Declaration) -> R<Vec<Constant
 pub struct TakenIn(Result<Environment, String>);
 
 impl TakenIn {
-    pub fn of(env: &KernelEnvironment) -> TakenIn {
-        crate::initialize();
-        let imports = Imports(env.obj().clone());
-        TakenIn(match records::of(&imports) {
-            Ok(own) => Ok(Environment { imports, own }),
-            Err(n) => Err(records::never_got_in(&n)),
-        })
+    /// `header`: the one that whoever asks goes by, which has to be of the import that the constants of `env` are from (spec 014
+    /// FR105). (Lean's environment has several of the kernel's, each with a header.)
+    pub fn of(env: &KernelEnvironment, header: &EnvironmentHeader) -> TakenIn {
+        TakenIn(has_the_imports_of_header(env, header).and_then(|()| taken_into(env)))
+    }
+
+    /// The same of an environment that a file or a command makes of `from`, which it was given: it has to have that one's imported
+    /// constants.
+    pub fn over(env: &KernelEnvironment, from: &KernelEnvironment) -> TakenIn {
+        TakenIn(has_the_imports_of(env, from).and_then(|()| taken_into(env)))
+    }
+
+    /// The same for who reads what the modules of `header` say besides: the environment's imported constants have to be those of that
+    /// import, too.
+    pub fn by(self, env: &KernelEnvironment, header: &EnvironmentHeader) -> TakenIn {
+        TakenIn(
+            self.0
+                .and_then(|taken| has_the_imports_of_header(env, header).map(|()| taken)),
+        )
+    }
+
+    /// Whether the environment is one that the kernel made, over the constants that its imports have. In any other nothing is known of a
+    /// constant.
+    pub fn is_known(&self) -> bool {
+        self.0.is_ok()
+    }
+
+    /// Where the constant `n` is an import's: which of its modules it's of, as the header has them.
+    pub fn module_of(&self, n: &Name) -> Option<usize> {
+        let env = self.0.as_ref().ok()?;
+        let is_there = env.imported(n).is_some_and(|c| records::name_of(c) == n);
+        is_there.then(|| records::module_of(env, n)).flatten()
+    }
+
+    /// The constants of the environment's own that are axioms of their own for having got in without a check (spec 014 FR103).
+    pub fn unchecked(&self) -> Vec<Name> {
+        let mut all = Vec::new();
+        if let Ok(env) = &self.0
+            && env.own().any_open()
+        {
+            env.own().each(&mut |r| {
+                if open::is_an_axiom(r, env) {
+                    all.push(records::name_of(r.info()).clone());
+                }
+            });
+        }
+        all
     }
 
     /// Whether `info`, what Lean's map has for `n`, is the import's constant of that name or says now what got in under it, and
@@ -313,11 +355,12 @@ impl TakenIn {
 
     /// The same of the module in `img`, whose files are about to be written: unless they hold the environment's own constants, all of
     /// them as they got in, each as it is or as a module shows it to its importers, and say of themselves what they are, in the numbers
-    /// that Lean keeps beside its names, levels and terms and believes; and unless each says what `header` does.
+    /// that Lean keeps beside its names, levels and terms and believes; and unless each says what `header` and `axioms` do.
     pub fn check_saved(
         &self,
         img: &slean_olean::image::Image,
         header: &slean_olean::agree::Header,
+        axioms: &AxiomsSaid,
     ) -> Result<(), Vec<String>> {
         let isnt =
             |why: &dyn std::fmt::Display| vec![format!("the module isn't what was checked: {why}")];
@@ -336,8 +379,31 @@ impl TakenIn {
                 return Err(isnt(&"its header, `module` and the imports, was changed"));
             }
         }
-        Ok(())
+        match crate::saved::says_axioms(img, axioms).map_err(wrong)? {
+            true => Ok(()),
+            false => Err(isnt(&"its list of what its constants rest on was changed")),
+        }
     }
+}
+
+/// What the list of axioms of a module has to say, which its importers believe (spec 014 FR99): what stands for all that its entries are
+/// made of (`exportedAxiomsExt`'s), if it has any.
+pub struct AxiomsSaid(pub(crate) Option<Digest>);
+
+impl AxiomsSaid {
+    /// Those of `entries`, as they are now.
+    pub fn of(entries: &lean_obj::LArray<Obj>) -> AxiomsSaid {
+        let any = !entries.is_empty();
+        AxiomsSaid(any.then(|| crate::unfit::made_of(entries.as_obj())))
+    }
+}
+
+/// `env` with its own constants, or that one of these never got in.
+fn taken_into(env: &KernelEnvironment) -> Result<Environment, String> {
+    crate::initialize();
+    let imports = Imports(env.obj().clone());
+    let own = records::of(&imports).map_err(|n| records::never_got_in(&n))?;
+    Ok(Environment { imports, own })
 }
 
 /// An error for each of the constants `otherwise`, if there are any.
@@ -357,10 +423,36 @@ pub fn note_snapshot(at: std::ops::Range<usize>) {
     records::note_snapshot(at);
 }
 
+/// The imported constants that `env` has are what the import gave that its header is of (spec 014 FR105): said by who made that
+/// import, or read its environment from a snapshot.
+pub fn note_import(env: &KernelEnvironment) {
+    records::note_import(env);
+}
+
+/// An error unless the imported constants that `env` has are what the import gave that `header` is of (spec 014 FR105).
+pub fn has_the_imports_of_header(
+    env: &KernelEnvironment,
+    header: &EnvironmentHeader,
+) -> Result<(), String> {
+    match records::has_its_imports(&Imports(env.obj().clone()), header) {
+        true => Ok(()),
+        false => Err(records::OTHER_IMPORTS.to_owned()),
+    }
+}
+
+/// An error unless `env` has the imported constants that `from` has (spec 014 FR105).
+pub fn has_the_imports_of(env: &KernelEnvironment, from: &KernelEnvironment) -> Result<(), String> {
+    let map = |env: &KernelEnvironment| Imports(env.obj().clone()).imports_identity();
+    let is_same = map(env).ptr_eq(&map(from));
+    is_same
+        .then_some(())
+        .ok_or_else(|| records::OTHER_IMPORTS.to_owned())
+}
+
 /// `Kernel.Environment.add env info` (Lean's private function): the constant put in without a check, as Lean's own code
 /// does with an unsafe one it realized, and `--incr-load` with one that a command declared again. Where it comes `from`
-/// another environment, by its name there, what got in there gets in here, whatever the object says by now, and is open here if
-/// it's there.
+/// another environment of the same import, by its name there, what got in there gets in here, whatever the object says by now, and is
+/// open here if it's there.
 pub fn add_constant(
     env: KernelEnvironment,
     info: ConstantInfo,
@@ -371,7 +463,9 @@ pub fn add_constant(
         Ok(e) => {
             let there = from.and_then(|(from, n)| {
                 let imports = Imports(from.obj().clone());
-                let own = records::of(&imports).ok()?;
+                // (what was checked over other imported constants isn't checked here)
+                let is_same = imports.imports_identity().ptr_eq(&e.imports_identity());
+                let own = is_same.then(|| records::of(&imports).ok()).flatten()?;
                 crate::nbe_bridge::got_in(&Environment { imports, own }, n)
             });
             let (read, open) = match there {
