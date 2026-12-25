@@ -43,11 +43,9 @@ pub struct IndType {
 pub struct IndDecl {
     /// Universe parameters.
     pub lparams: Vec<NameId>,
-    /// Number of parameters, as the declaration states it: Lean v4.37's kernel reads it as a
-    /// `size_t` and refuses only what is no scalar (`check_uniform_ind_occs`), so a count past
-    /// 2^32 reaches its checks and gets their answers. Past 2^64 the bridge gives `u64::MAX`,
-    /// which those checks refuse the same way.
-    pub nparams: u64,
+    /// Number of parameters, as the declaration has it: `None` for one that is no scalar, 2^63 or more. What the kernel goes by is
+    /// what [`super::rules::parameter_count`] makes of it.
+    pub nparams: Option<usize>,
     /// The types.
     pub types: Vec<IndType>,
     /// `unsafe inductive`
@@ -262,10 +260,9 @@ fn check_no_nested_aux<const FLAT: bool, L: crate::loader::EnvLoader>(
 fn check_uniform_ind_occs<const FLAT: bool, L: crate::loader::EnvLoader>(
     tc: &mut BlockTc<'_, '_, FLAT, L>,
     d: &IndDecl,
+    nparams: usize,
 ) -> R<()> {
-    super::rules::check_parameter_count(d.nparams)?;
     let st = tc.st();
-    let nparams = usize::try_from(d.nparams).unwrap_or(usize::MAX);
     let lvls: Vec<LevelId> = d.lparams.iter().map(|&p| st.mk_param(p)).collect();
     let lvls = st.intern_levels(&lvls);
     let ind_names: Vec<NameId> = d.types.iter().map(|t| t.name).collect();
@@ -332,8 +329,10 @@ pub(crate) fn add_inductive<const FLAT: bool, L: crate::loader::EnvLoader>(
             check_no_nested_aux(tc, c.name, c.ty)?;
         }
     }
-    check_uniform_ind_occs(tc, d)?;
-    let res = ElimNested::run(tc, d)?;
+    // After the terms' metavariables and variables, and before the parameters are looked for (`check_uniform_ind_occs`).
+    let nparams = super::rules::parameter_count(d.nparams)?;
+    check_uniform_ind_occs(tc, d, nparams)?;
+    let res = ElimNested::run(tc, d, nparams)?;
     let nnested = res.aux2nested.len() as u32;
     if nnested > 0 {
         // spec 014 FR9: the auxiliary block declares the block's types and constructors again,
@@ -347,7 +346,7 @@ pub(crate) fn add_inductive<const FLAT: bool, L: crate::loader::EnvLoader>(
         DefinitionSafety::Safe
     };
     let saved_safety = tc.set_safety(safety);
-    let r = AddInductive::new(&res.aux_decl, nnested).run(tc);
+    let r = AddInductive::new(&res.aux_decl, nparams, nnested).run(tc);
     tc.set_safety(saved_safety);
     let generated = r?;
     if nnested == 0 {
@@ -522,6 +521,14 @@ struct RecInfo {
     major: ExprId,
 }
 
+/// A constant's count. Its type has as many binders, so it's never one that a constant can't hold: a term isn't that deep.
+fn count(n: usize) -> R<u32> {
+    match u32::try_from(n) {
+        Ok(n) => Ok(n),
+        Err(_) => crate::error::decline("an index or a count past 2^32"),
+    }
+}
+
 struct AddInductive<'d> {
     d: &'d IndDecl,
     nparams: usize,
@@ -545,10 +552,10 @@ struct AddInductive<'d> {
 }
 
 impl<'d> AddInductive<'d> {
-    fn new(d: &'d IndDecl, nnested: u32) -> Self {
+    fn new(d: &'d IndDecl, nparams: usize, nnested: u32) -> Self {
         AddInductive {
             d,
-            nparams: usize::try_from(d.nparams).unwrap_or(usize::MAX),
+            nparams,
             nnested,
             levels: Vec::new(),
             levels_id: LevelsId::EMPTY,
@@ -567,14 +574,9 @@ impl<'d> AddInductive<'d> {
         }
     }
 
-    /// The parameter count of the records this block makes. The types and constructors it was
-    /// checked against hold that many binders, so it is a count a record holds; one that isn't
-    /// declines rather than wrapping (spec 014 FR78).
+    /// The number of parameters in the block's constants.
     fn num_params(&self) -> R<u32> {
-        match u32::try_from(self.nparams) {
-            Ok(n) => Ok(n),
-            Err(_) => crate::error::decline("an index or a count past 2^32"),
-        }
+        count(self.nparams)
     }
 
     fn run<const FLAT: bool, L: crate::loader::EnvLoader>(
@@ -970,10 +972,7 @@ impl<'d> AddInductive<'d> {
                     induct: it.name,
                     cidx: cidx as u32,
                     num_params: self.num_params()?,
-                    num_fields: match u32::try_from(arity - self.nparams) {
-                        Ok(n) => n,
-                        Err(_) => return crate::error::decline("an index or a count past 2^32"),
-                    },
+                    num_fields: count(arity - self.nparams)?,
                     is_unsafe: self.d.is_unsafe,
                 });
                 add_to_overlay(tc, info.clone())?;
@@ -1410,8 +1409,8 @@ struct ElimNested {
     aux_decl: IndDecl,
 }
 
-struct ElimState<'d> {
-    d: &'d IndDecl,
+struct ElimState {
+    nparams: usize,
     lvls: LevelsId,
     params: Vec<ExprId>,
     nested_aux: Vec<(ExprId, NameId)>,
@@ -1424,11 +1423,12 @@ impl ElimNested {
     fn run<const FLAT: bool, L: crate::loader::EnvLoader>(
         tc: &mut BlockTc<'_, '_, FLAT, L>,
         d: &IndDecl,
+        nparams: usize,
     ) -> R<ElimNested> {
         let lv: Vec<LevelId> = d.lparams.iter().map(|&p| tc.st().mk_param(p)).collect();
         let lvls = tc.st().intern_levels(&lv);
         let mut s = ElimState {
-            d,
+            nparams,
             lvls,
             params: Vec::new(),
             nested_aux: Vec::new(),
@@ -1589,14 +1589,14 @@ impl ElimNested {
     }
 }
 
-impl ElimState<'_> {
+impl ElimState {
     fn get_params<const FLAT: bool, L: crate::loader::EnvLoader>(
         &self,
         tc: &mut BlockTc<'_, '_, FLAT, L>,
         mut ty: ExprId,
         params: &mut Vec<ExprId>,
     ) -> R<ExprId> {
-        for _ in 0..self.d.nparams {
+        for _ in 0..self.nparams {
             let ExprView::Pi(n, d, b, bi) = tc.st().expr_view(ty) else {
                 return reject(
                     "invalid inductive datatype declaration, incorrect number of parameters",
@@ -1916,7 +1916,7 @@ pub(crate) fn check_inductive_block<const FLAT: bool, L: crate::loader::EnvLoade
     }
     let decl = IndDecl {
         lparams: first.cval.level_params.clone(),
-        nparams: u64::from(first.num_params),
+        nparams: Some(first.num_params as usize),
         types: itypes,
         is_unsafe: first.is_unsafe,
     };

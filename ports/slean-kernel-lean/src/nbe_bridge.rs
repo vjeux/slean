@@ -934,7 +934,7 @@ impl Reader<'_> {
         stand_in
     }
 
-    /// A variable's index, or a block's parameter count: past 2^32, not one the store's terms hold.
+    /// A variable's index, or a count of a constant's: past 2^32, not one the store's terms hold.
     fn index(&mut self, o: &lean_obj::Nat) -> u32 {
         codec::index(o).unwrap_or_else(|| self.unfit(BIG_INDEX, 0))
     }
@@ -2366,10 +2366,7 @@ fn decode_own<B: TermsMut>(d: &LDecl, dec: &mut Dec<'_, B>) -> Own {
             is_unsafe,
         } => {
             let lparams = dec.names(lparams);
-            // Lean v4.37's kernel reads a block's parameter count as a `size_t`, and refuses
-            // only what is no scalar, where its checks stand: it goes over whole, and what is
-            // past 2^64 as `u64::MAX`, which they refuse the same way (spec 014 FR78).
-            let nparams = nparams.to_u64().unwrap_or(u64::MAX);
+            let nparams = nparams.to_small();
             let mut tys = Vec::new();
             for t in types.iter() {
                 let mut ctors = Vec::new();

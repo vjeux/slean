@@ -8,8 +8,7 @@
 //!   answers. `Std.Time`'s port computes it exactly (spec 002 FR37): it read a year past 64 bits as
 //!   0, and `native_decide` proved `False` with the answer. The check finds a number read (`to_u64`,
 //!   `to_u32`, `to_usize`, `to_i64`, `to_small`, `unbox`) followed by `unwrap_or` or
-//!   `unwrap_or_default` in their sources, a call chain split across lines included. A place that is right
-//!   all the same is in [`TOLD`], with why.
+//!   `unwrap_or_default` in their sources, a call chain split across lines included.
 //! - **A length narrowed** (the runtime's crates): `n as i32` wrote the length of a number of 2^31
 //!   words as a negative one, and the number became another. A cast of a length, a count or an
 //!   index to 32 bits or fewer must be a checked conversion (`u32::try_from`), or say why the value
@@ -105,15 +104,6 @@ const READS: &[&str] = &[
 /// The defaults that swallow the failure.
 const DEFAULTS: &[&str] = &["unwrap_or(", "unwrap_or_default("];
 
-/// The places where two numbers become one and get the same answer all the same: the file, the line, and why. One that is
-/// there no more is an error.
-const TOLD: [(&str, &str, &str); 1] = [(
-    "ports/slean-kernel-lean/src/nbe_bridge.rs",
-    "let nparams = nparams.to_u64().unwrap_or(u64::MAX);",
-    "an inductive type's parameter count past 2^64: the kernel refuses every count from 2^63 on in the same words, as \
-     stock Lean's does (compared with it on 120 blocks of up to 2^200 parameters)",
-)];
-
 /// The integers a cast may cut a length to.
 const NARROW: &[&str] = &[
     "u8",
@@ -145,9 +135,6 @@ pub fn run(_args: impl Iterator<Item = String>) -> Result<(), String> {
         "lossy-check: {n} files of the trusted core and the runtime: no number read with a default, \
          no length narrowed without its reason, one spelling of names, one walk between two forms of a term"
     );
-    for (file, _, why) in TOLD {
-        eprintln!("lossy-check: but for one in {file}: {why}");
-    }
     Ok(())
 }
 
@@ -202,20 +189,12 @@ pub fn check(root: &Path) -> Result<usize, String> {
         }
     }
     let files = sources(TRUSTED);
-    let mut told = TOLD.to_vec();
     for f in &files {
         let Ok(text) = std::fs::read_to_string(f) else {
             continue;
         };
         let rel = rel(f);
         for (line, read) in lossy_reads(&text) {
-            let is = |(file, place, _): &(&str, &str, &str)| {
-                rel == *file && text.lines().nth(line - 1).map(str::trim) == Some(place)
-            };
-            if let Some(i) = told.iter().position(is) {
-                told.remove(i);
-                continue;
-            }
             errors.push(format!(
                 "{rel}:{line}: a number read with `.{read}()` and a default: two numbers become one (spec 014 FR78); refuse the number instead"
             ));
@@ -227,11 +206,6 @@ pub fn check(root: &Path) -> Result<usize, String> {
                 ));
             }
         }
-    }
-    for (file, place, _) in told {
-        errors.push(format!(
-            "{file}: no `{place}` any more: take it out of `TOLD`"
-        ));
     }
     if errors.is_empty() {
         Ok(files.len())

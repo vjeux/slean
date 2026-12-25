@@ -1372,7 +1372,7 @@ mod tests {
             Worker::with_loader(&store, &env, super::super::Buffers::small(), &loading);
         let block = |second| IndDecl {
             lparams: Vec::new(),
-            nparams: 1,
+            nparams: Some(1),
             types: vec![
                 IndType {
                     name: a,

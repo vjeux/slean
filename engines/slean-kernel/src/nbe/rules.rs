@@ -157,14 +157,11 @@ pub(super) fn check_block_type<const FLAT: bool, L: EnvLoader>(
     Ok(())
 }
 
-/// `check_uniform_ind_occs` (src/kernel/inductive.cpp), before it looks at an occurrence: a
-/// parameter count that is no scalar is refused. Lean v4.37.0 reads the count as a `size_t`;
-/// up to v4.36.0 its kernel cut the count to 32 bits where it read the declaration, so a block
-/// of 2^32 parameters was a block of none there, and `main` declines such a block instead
-/// (DIFFERENCES.md). The width itself is [`super::inductive::IndDecl::nparams`]'s.
-pub(super) fn check_parameter_count(nparams: u64) -> R<()> {
-    if nparams >= 1 << 63 {
-        return reject("invalid inductive datatype, number of parameters is too big");
+/// `check_uniform_ind_occs`, `elim_nested_inductive_fn` and `add_inductive_fn` (src/kernel/inductive.cpp): the number of parameters that
+/// the kernel goes by, for the `nparams` of a declaration. One that is no scalar is refused, and any other is read as a `size_t`, whole.
+pub(super) fn parameter_count(nparams: Option<usize>) -> R<usize> {
+    match nparams {
+        Some(n) => Ok(n),
+        None => reject("invalid inductive datatype, number of parameters is too big"),
     }
-    Ok(())
 }

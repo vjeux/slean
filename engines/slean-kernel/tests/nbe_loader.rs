@@ -715,7 +715,7 @@ fn and_block(
     let first = &ind_types[0];
     IndDecl {
         lparams: first.cval.level_params.clone(),
-        nparams: u64::from(first.num_params),
+        nparams: Some(first.num_params as usize),
         types,
         is_unsafe: false,
     }
@@ -908,7 +908,7 @@ fn add_inductive_preserves_mdata_and_reduces_major_before_eta() {
                 let bar_res = w
                     .add_inductive_decoded(|_| IndDecl {
                         lparams: vec![],
-                        nparams: 0,
+                        nparams: Some(0),
                         types: vec![IndType {
                             name: n_bar,
                             ty: bar_ty,
@@ -1074,7 +1074,7 @@ fn add_inductive_preserves_mdata_and_reduces_major_before_eta() {
                 let foo_res = w2
                     .add_inductive_decoded(|_| IndDecl {
                         lparams: vec![],
-                        nparams: 0,
+                        nparams: Some(0),
                         types: vec![IndType {
                             name: n_foo,
                             ty: foo_ty,
@@ -1400,7 +1400,7 @@ fn add_inductive_whnf_preserves_mdata_through_proj_quot_and_deep_delta() {
             let mk_ty = b.mk_pi(NameId::ANONYMOUS, e_nat, bar_n, BinderInfo::Default);
             let decl = IndDecl {
                 lparams: vec![],
-                nparams: 0,
+                nparams: Some(0),
                 types: vec![IndType {
                     name: n_bar,
                     ty: bar_ty,
