@@ -7,7 +7,7 @@
 //! `dumpEnv`):
 //! - `exploit1_bool_true_false` (C1): an inductive `Bool.true.{u}` with a universe parameter;
 //!   the definitional-equality shortcut for `Bool.true` read the name only, which cast between
-//!   universes: Russell's paradox, `False` without axioms (stock Lean v4.36.0 accepts it too);
+//!   universes: Russell's paradox, `False` without axioms;
 //! - `exploit2_nbe_ind_ind_cache` (C2a): an inductive-inductive block (a type's type names
 //!   another type of the block), accepted from what a worker learnt at a later declaration;
 //! - `exploit3_nbe_dontcare_hijack` (C3): a definition named `dontcare`, the name of the

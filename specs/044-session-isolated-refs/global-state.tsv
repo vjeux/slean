@@ -56,7 +56,7 @@ slean-lake	cdn	DECIDED_CV	lock	process	lake's own orchestration of its one build
 slean-lake	cdn	BEGUN	lock	process	lake's own orchestration of its one build, outside the module sessions it runs (spec 044 DEC-8)
 slean-lake	cdn	FETCHED	lock	process	lake's own orchestration of its one build, outside the module sessions it runs (spec 044 DEC-8)
 slean-lake	cdn	MISSED	lock	process	lake's own orchestration of its one build, outside the module sessions it runs (spec 044 DEC-8)
-slean-lake	config::config_target	FOUND	lock	process	lake's own orchestration, outside the module sessions it runs: the module lookups of the workspace last asked, kept with that workspace's object (spec 031 FR122, spec 044 DEC-8)
+slean-lake	config::config_target	KNOWN	lock	process	lake's own orchestration, outside the module sessions it runs: the module lookups of the workspace last asked, its executables' roots and which names are Lean's own there, kept with that workspace's object (spec 031 FR122, FR138, spec 044 DEC-8)
 slean-lake	lake_main	IN_PROCESS_ACTIVE	atomic	process	lake's own orchestration of its one build, outside the module sessions it runs (spec 044 DEC-8)
 slean-lake	lake_main	IN_PROCESS_HOOKS	once	immutable	registered once at start-up, before any session: the same whatever ran before
 slean-lake	lake_main	INITIALIZING	thread-local	thread	a flag of this thread, set and cleared around its own work: a part of the deferred initializers runs on it
