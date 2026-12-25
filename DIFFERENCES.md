@@ -128,6 +128,7 @@ Lean's compiler has faults, by which the code of a definition gives another valu
 
 - **A word's bits.** A `match` that takes the bits out of a `USize` which stands in a box, as in an `Option` (repaired in Lean 4.37).
 - **A matcher called by hand.** A call of a `match`'s own function (`f.match_1`), where an alternative is a function with fewer `fun`s than the `match` gives it variables (repaired in Lean 4.38).
+- **`withPtrEq` at functions.** `withPtrEq a b k h` is `k ()`, and its code answers without `k` where `a` and `b` are one object. Two functions can be one object and not equal, since nothing of a proposition or a type that a function was given is left when it runs. So where the values can hold functions, slean's code calls `k`. (Lean 4.38 refuses `withPtrEq` at such a type.)
 
 A module that stock Lean has compiled brings its code along, and slean runs that code as it is.
 
