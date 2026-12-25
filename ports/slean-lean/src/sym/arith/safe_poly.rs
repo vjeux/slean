@@ -17,6 +17,7 @@ use lean_types::init::grind::ring::comm_solver::{
     Expr as RingExpr, ExprView, Mon, Poly, PolyView, Power,
 };
 use lean_types::lean::exception::Exception;
+use slean_init::arith::init::data::int::basic::pow as int_pow;
 
 pub use lean_types::lean::meta::sym::arith::safe_poly::{PolyConfig, PolyConfigApi};
 use lean_types::monad::PolyM;
@@ -231,18 +232,6 @@ fn mk_pow_var(s: &mut SymM<'_>, cfg: &PolyConfig, x: &Nat, k: &Nat) -> PolyRes<P
             Mon::unit(),
         )),
     ))
-}
-
-/// `n ^ k` on integers.
-fn int_pow(n: &Int, k: &Nat) -> Int {
-    let a = slean_rt::nat::pow(&n.nat_abs(), k);
-    let r = Int::of_nat(&a);
-    let odd = k.modulo(&Nat::small(2)) == Nat::small(1);
-    if n < &Int::from_i64(0) && odd {
-        r.neg()
-    } else {
-        r
-    }
 }
 
 /// `numNode n`.

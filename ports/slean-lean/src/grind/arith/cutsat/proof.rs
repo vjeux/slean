@@ -26,6 +26,7 @@ use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
 use lean_types::lean::expr::{BinderInfo, Expr, FVarId};
 use lean_types::lean::meta::sym::expr_ptr::{ExprPtr, ExprPtrApi};
 use lean_types::lean::meta::tactic::grind::arith::cutsat::proof::{MulEqProof, MulEqProofView};
+use slean_init::arith::init::data::int::basic::pow as int_pow;
 use slean_init::arith::init::data::int::linear as poly_ops;
 use slean_rt::containers::key::Instances;
 use slean_rt::containers::{HashMapExt, PersistentArrayExt, PersistentHashMapExt};
@@ -1674,23 +1675,6 @@ fn unsat_to_expr_proof_core(m: &mut PM<'_>, h: UnsatProof) -> Res<Expr> {
             Ok(apps(hh, [refl_true(), h1, h2, h3]))
         }
     }
-}
-
-/// `m ^ n` for `m : Int`, `n : Nat` (`Int.pow`), by repeated squaring.
-fn int_pow(m: &Int, n: &Nat) -> Int {
-    let mut e = n.to_u64().unwrap_or(u64::MAX);
-    let mut base = m.clone();
-    let mut r = Int::from_i64(1);
-    while e > 0 {
-        if e & 1 == 1 {
-            r = r.mul(&base);
-        }
-        e >>= 1;
-        if e > 0 {
-            base = base.mul(&base);
-        }
-    }
-    r
 }
 
 // ---------------------------------------------------------------------------------------------
