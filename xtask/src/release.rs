@@ -4578,12 +4578,20 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             let toolchain = args.positional.first();
             let toolchain = toolchain.ok_or("release pack-training: name the toolchain")?;
             let out = Path::new(need("out")?);
+            // (its library as an archive has it, one pack, is a tenth of the bytes of 2,600 files once packed; and it's what `lean` reads for
+            // whoever uses an archive, so it's what a profile has to count)
+            let as_released =
+                PathBuf::from(format!("{}-as-released", toolchain.trim_end_matches('/')));
+            let summary =
+                crate::pack_toolchain::pack_toolchain_into(Path::new(toolchain), &as_released)?;
+            println!("release pack-training: {summary}");
             crate::training::pack(
-                Path::new(toolchain),
+                &as_released,
                 Path::new(need("elab-tests")?),
                 &out.join(crate::elsewhere::training_name(platform)),
                 util::jobs(&args, 256 * slean_oracle::room::MIB),
             )?;
+            let _ = std::fs::remove_dir_all(&as_released);
             crate::platform::make_for(platform.informal())?;
             build_xtask(&util::repo_root(), out, platform).map(|_| ())
         }
