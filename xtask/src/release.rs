@@ -4325,8 +4325,9 @@ fn publish(args: &Args) -> Result<(), String> {
             release_notes(&r.body).unwrap_or_default(),
         )?;
         // `main` gets commits that only some of the checks ran on (spec 004 FR79); a release's had all of them.
-        crate::checks::releasable(&root, &r.target)
+        let said = crate::checks::releasable(&root, &r.target)
             .map_err(|e| format!("{}: {e} (the records lie in target/full-check)", tag.name()))?;
+        said.iter().for_each(|line| println!("{line}"));
         // The gate checks the Linux archive, and the one it checked is the one that ships.
         let ships = shipped_linux_archive(r, &tag)?;
         let here = args.value("gate").map(Path::new);

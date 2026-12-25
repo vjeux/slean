@@ -316,6 +316,31 @@ pub fn source_key(root: &Path) -> Result<String, String> {
 /// oracle refuse the toolchain it is about to test.
 const NOT_LINKED: &[&str] = &["engines/slean-oracle", "engines/slean-test-env"];
 
+/// Whether a release's archive is built with `file`, by its path in the tree: two commits that differ in no such file make the same
+/// programs and the same library. That's what [`source_key`] goes by, with what says how to build (`.cargo`, the Rust toolchain) and
+/// Lean's own sources (`stdlib`), but without a crate's own `tests/` directory, which cargo builds into no library and no program.
+pub fn is_built_with(file: &str) -> bool {
+    const BESIDE: [&str; 5] = [
+        "Cargo.toml",
+        "Cargo.lock",
+        ".cargo",
+        "rust-toolchain.toml",
+        "stdlib",
+    ];
+    let within = |at: &&str| {
+        let rest = file.strip_prefix(*at);
+        rest.is_some_and(|rest| rest.is_empty() || rest.starts_with('/'))
+    };
+    if NOT_LINKED.iter().any(|at| within(&at)) {
+        return false;
+    }
+    match file.split('/').collect::<Vec<_>>()[..] {
+        ["crates" | "engines" | "ports", _, "tests", _, ..] => false,
+        ["crates" | "engines" | "ports", ..] => true,
+        _ => BESIDE.iter().any(|at| within(&at)),
+    }
+}
+
 /// [`source_key`], of every crate but those at `left_out` (from the tree's root).
 pub fn key_without(root: &Path, left_out: &[&str]) -> Result<String, String> {
     let git = |args: &[&str]| git(root, args);
