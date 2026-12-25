@@ -1,73 +1,26 @@
 /-
-Formal verification of `slean-pack` and `slean-term` wire-format framing, bit-packing,
-disjointness, split-cold disambiguation, DAG acyclicity, and varint streaming
-(`engines/slean-pack/src/{format.rs, write.rs, raw.rs, terms.rs}`,
-`engines/slean-term/src/rows.rs`; spec 017 DEC-9 / DEC-11 / FR51).
+What a pack's bytes say, and what its readers take them for (spec 017 DEC-9, DEC-11, FR51, FR71): where its sections lie, its
+references as words, where an expression's cold fields are, its offset tables, its numbers of varying length.
 
-Pure Lean 4 `Init` only: zero Mathlib dependency, zero `sorry`, standard axioms only
-(`propext`, `Classical.choice`, `Quot.sound`), checked by `slean` itself (`cargo xtask proof-check`)
-and matching stock Lean v4.36.0.
+Only Lean's `Init`, and its standard axioms. `cargo xtask proof-check` checks it with slean.
 
-## Scope & Rust ↔ Lean Correspondence
+## What stands for what
 
-1. **Part 1 — Pack Container Framing, Alignment & Disjointness (`format.rs`, `write.rs`, `raw.rs`):**
-   - Models `HEADER_LEN = 128`, `DIR_ENTRY_LEN = 64`, `SECTION_ALIGN = 64`, `alignUp` (`write.rs:136`),
-     `layout` (`write.rs:241`), and `Pack::open_with`'s directory validator (`raw.rs:182–233`).
-   - Proves:
-     - `alignUp_ge`, `alignUp_dvd`, `alignUp_minimal`;
-     - `layout_section_aligned`, `layout_after_directory`, `layout_in_bounds`, `layout_disjoint`,
-       `layout_header_dir_disjoint`, and `layout_passes_open_check` (writer → reader soundness);
-     - `open_check_implies_disjoint` (reader validation → pairwise section disjointness, 64-byte
-       alignment, header/directory disjointness, and file bounds);
-     - Positive controls: `open_check_rejects_overlap` and `open_check_rejects_misaligned`.
+Each model beside the function that it was last compared with, on Dec 25, 2026. A change of the function needs one here.
 
-2. **Part 2 — `Ref` (64-bit) & `ref32` (32-bit + Wide Scalar Trailer) Bit-Packing (`format.rs`):**
-   - Models `Ref::encode` / `Ref::decode` (`format.rs:159–193`) and `ref32::encode` / `ref32::decode`
-     (`format.rs:355–394`).
-   - Proves:
-     - `ref64_roundtrip`: exact decode-after-encode for all valid `Ref` (`Scalar < 2^63`, all 6
-       index spaces `< 2^32`);
-     - `ref64_encode_injective`: no two distinct valid `Ref` values share a 64-bit word;
-     - `ref64_legacy_scalar_alias`: documents the non-canonical legacy `SCALAR = 0x7f` branch
-       (`format.rs:184`) which aliases `Scalar(v)` alongside bit-63 encoding;
-     - `ref32_fits_u32`: every `ref32::encode` output is `< 2^32` (no overflow);
-     - `ref32_roundtrip`: exact round-trip for inline scalars (`≤ 2^29 - 1`), wide scalars
-       (`> 2^29 - 1` stored in the 64-bit wide trailer), and all 6 table-index spaces (`< 2^29`);
-     - `ref32_tags_disjoint`: distinct spaces occupy disjoint 3-bit prefixes (`w >>> 29`).
-
-3. **Part 3 — `ExprSection` Split-Cold Layout, V2 Disambiguation & Rank-Select Bijection
-   (`engines/slean-term/src/rows.rs`, spec 017 DEC-11):**
-   - Models `ROW = 16`, `words`, `indexLen`, `coldLen`, `sectionLen`, `entriesAt`, bitmap words,
-     and prefix-sum rank lookups (`ColdIndex::parse` / `ColdIndex::get`, `rows.rs:16–220`).
-   - Proves:
-     - `exprSection_mod8_eq_4` and **`exprSection_never_v2_len`**: `sectionLen n m ≠ 24 * n`
-       for ALL `n m : Nat` (the `DE11` 4-byte tag makes collision with V2 24-byte rows impossible!);
-     - Positive control **`exprSection_without_tag_collides_v2`**: proves that WITHOUT the 4-byte
-       tag, `n = 4, m = 1` (and every `3 ≤ n ≤ 64, m = n - 3`) collides with `24 * n`;
-     - `exprSection_subregions_partition`: all 7 sub-regions (hot rows, count/pad header, bitmap,
-       ranks, alignment pad, cold entries, `DE11` tag) are pairwise disjoint and partition
-       `[0, sectionLen n m)` exactly;
-     - **`coldIndex_rank_bijection`**: for any boolean predicate `hasCold` over `0..n`, the
-       word-rank + masked-popcount lookup (`ranks[i / 64] + popcount(word & ((1 << (i % 64)) - 1))`)
-       equals the exact prefix count `countBefore hasCold i`, is strictly increasing on cold
-       indices, and stays strictly `< m` (`entries` in bounds!).
-
-4. **Part 4 — Offset-Table Partitioning & Intra-Table DAG Acyclicity (`raw.rs`, `terms.rs`):**
-   - Models `Offsets` (`terms.rs:262–301`), `Lists` (`raw.rs:525–564`), and `Values` (`raw.rs:355–390`).
-   - Proves:
-     - `offsets_partition_disjoint`: monotone offset tables yield valid, pairwise disjoint row
-       slices covering `[0, dataLen)`;
-     - `dag_acyclic` & `dag_walk_terminates`: enforcing `child < parent` (`ValueView::field`,
-       `TermTables::{name, level, expr, syntax}`) guarantees zero cycles and finite path depth
-       bounded by `id + 1`.
-
-5. **Part 5 — LEB128 Varint Streaming Round-Trip (`terms.rs:26–32, 326–336`):**
-   - Models `put_var` and `Rec::var` (bounded 10-byte loop `shift ∈ 0, 7, ..., 63`).
-   - Proves:
-     - `putVar_nonempty`, `putVar_len_le_10`, `putVar_bytes_lt_256`;
-     - **`getVar_putVar_roundtrip`**: for ALL `v < 2^64` and ANY trailing byte list `rest`,
-       `getVar (putVar v ++ rest) = some (v, rest)` (exact prefix-free streaming round-trip!);
-     - **`putVar_injective`**: distinct `u64` values encode to distinct byte sequences.
+| Model | Function |
+|---|---|
+| `alignUp` | slean-pack `write::align_up` |
+| `layout`, `layoutGo` | slean-pack `write::layout` |
+| `openCheck`, `openDirCheck` | slean-pack `raw::Pack::open_with`, its directory's loop |
+| `refEncode64`, `refDecode64` | slean-pack `format::Ref::encode`, `format::Ref::decode` |
+| `ref32Encode`, `ref32Decode` | slean-pack `format::ref32::encode`, `format::ref32::decode` |
+| `coldWords`, `coldIndexLen`, `coldTableLen`, `exprSectionLen`, `exprEntriesAt` | slean-term `rows::words`, `rows::index_len`, `rows::cold_len`, `rows::section_len`, `rows::entries_at` |
+| `countBefore`, `wordCountBefore`, `wordRank` | slean-term `rows::write_cold_index`, `rows::ColdIndex::get` |
+| `ValidOffsets` | slean-pack `terms::offsets_section`, `terms::Offsets::get`, `raw::Lists::get`, `raw::Values::get` |
+| `ChildrenFirst` | slean-pack `raw::ValueView::field`, `terms::TermTables::{name, level, expr, syntax}` |
+| `putVar` | slean-pack `terms::put_var`, `compact::put_var` |
+| `getVar`, `getVarGo` | slean-pack `terms::Rec::var` |
 -/
 
 namespace PackFormat
@@ -82,7 +35,7 @@ def HEADER_LEN : Nat := 128
 def DIR_ENTRY_LEN : Nat := 64
 def SECTION_ALIGN : Nat := 64
 
-/-- Exact model of `write::align_up` (`write.rs:136`): `n.div_ceil(64) * 64`. -/
+/-- Exact model of `write::align_up` : `n.div_ceil(64) * 64`. -/
 def alignUp (n : Nat) : Nat :=
   ((n + SECTION_ALIGN - 1) / SECTION_ALIGN) * SECTION_ALIGN
 
@@ -101,19 +54,19 @@ theorem alignUp_minimal {n m : Nat} (hle : n ≤ m) (hdvd : SECTION_ALIGN ∣ m)
   obtain ⟨k, rfl⟩ := hdvd
   omega
 
-/-- Iterative loop of `write::layout` (`write.rs:241–250`), keeping the running cursor `at`. -/
+/-- Iterative loop of `write::layout`, keeping the running cursor `at`. -/
 def layoutGo (atPos : Nat) : List Nat → List Nat × Nat
   | [] => ([], atPos)
   | l :: ls =>
     let (offs, endPos) := layoutGo (alignUp (atPos + l)) ls
     (atPos :: offs, endPos)
 
-/-- Exact model of `write::layout(lens)` (`write.rs:241–250`). -/
+/-- Exact model of `write::layout(lens)`. -/
 def layout (lens : List Nat) : List Nat × Nat :=
   let dirEnd := HEADER_LEN + lens.length * DIR_ENTRY_LEN
   layoutGo (alignUp dirEnd) lens
 
-/-- Exact model of `Pack::open_with`'s directory loop (`raw.rs:189–233`):
+/-- Exact model of `Pack::open_with`'s directory loop:
     returns `true` iff every section `(off, len)` is 64-byte aligned, starts at or after
     `prevEnd`, and ends within `fileLen`. -/
 def openDirCheck (prevEnd fileLen : Nat) : List (Nat × Nat) → Bool
@@ -124,7 +77,7 @@ def openDirCheck (prevEnd fileLen : Nat) : List (Nat × Nat) → Bool
     decide (off + len ≤ fileLen) &&
     openDirCheck (off + len) fileLen rest
 
-/-- Full container open check (`raw.rs:155, 183–233`): header + directory fit in `fileLen`
+/-- Full container open check : header + directory fit in `fileLen`
     and every section passes `openDirCheck`. -/
 def openCheck (fileLen : Nat) (entries : List (Nat × Nat)) : Bool :=
   let dirEnd := HEADER_LEN + entries.length * DIR_ENTRY_LEN
@@ -167,7 +120,7 @@ theorem layout_len_eq (lens : List Nat) : (layout lens).1.length = lens.length :
 
 /-- **Theorem 1.1 (Writer → Reader Framing Soundness):**
     Every pack laid out by `write::layout` passes 100% of `Pack::open_with`'s header,
-    directory, alignment, non-overlap, and file-bounds checks (`raw.rs:182–233`). -/
+    directory, alignment, non-overlap, and file-bounds checks. -/
 theorem layout_passes_open_check (lens : List Nat) :
     let res := layout lens
     openCheck res.2 (res.1.zip lens) = true := by
@@ -280,7 +233,7 @@ end ContainerFraming
 
 section RefBitPacking
 
-/-- Exact model of `format::Ref` (`format.rs:131–146`). -/
+/-- Exact model of `format::Ref`. -/
 inductive PackRef where
   | scalar (v : Nat)
   | value  (i : Nat)
@@ -303,7 +256,7 @@ def REF64_EXPR   : Nat := 4
 def REF64_STR    : Nat := 5
 def REF64_NAT    : Nat := 6
 
-/-- Exact model of `Ref::encode` (`format.rs:159–174`). -/
+/-- Exact model of `Ref::encode`. -/
 def refEncode64 : PackRef → Nat
   | .scalar v => (1 <<< 63) ||| v
   | .value i  => (REF64_VALUE <<< 56) ||| i
@@ -313,7 +266,7 @@ def refEncode64 : PackRef → Nat
   | .str i    => (REF64_STR   <<< 56) ||| i
   | .nat i    => (REF64_NAT   <<< 56) ||| i
 
-/-- Exact model of `Ref::decode` (`format.rs:177–193`). -/
+/-- Exact model of `Ref::decode`. -/
 def refDecode64 (w : Nat) : Option PackRef :=
   if w >>> 63 == 1 then
     some (.scalar (w &&& (2 ^ 63 - 1)))
@@ -425,7 +378,7 @@ theorem ref64_encode_injective {r1 r2 : PackRef} (h1 : r1.valid64) (h2 : r2.vali
   rw [ref64_roundtrip h1, ref64_roundtrip h2] at hd
   cases hd; rfl
 
-/-- Audit observation (`format.rs:184`): `Ref::decode` accepts both canonical bit-63 scalars
+/-- `Ref::decode` accepts both canonical bit-63 scalars
     `(1 <<< 63) ||| v` AND legacy space `0x7f` scalars `(0x7f <<< 56) ||| v` for `v < 2^56`,
     so `refDecode64` is many-to-one on scalars while `refEncode64` is strictly injective. -/
 theorem ref64_legacy_scalar_alias :
@@ -434,7 +387,7 @@ theorem ref64_legacy_scalar_alias :
     ((1 <<< 63) ||| 42) ≠ ((0x7f <<< 56) ||| 42) := by
   decide
 
-/-! ### 32-bit `ref32` + Wide Scalar Trailer (`format.rs:355–394`) -/
+/-! ### 32-bit `ref32` + Wide Scalar Trailer -/
 
 def REF32_PAYLOAD_BITS : Nat := 29
 def REF32_MAX_INDEX : Nat := 2 ^ REF32_PAYLOAD_BITS - 1  -- 536,870,911
@@ -444,7 +397,7 @@ def PackRef.valid32 : PackRef → Prop
   | .scalar v => v < 2 ^ 64
   | .value i | .name i | .level i | .expr i | .str i | .nat i => i ≤ REF32_MAX_INDEX
 
-/-- Exact model of `ref32::encode` (`format.rs:362–378`). -/
+/-- Exact model of `ref32::encode` where it gives a word: it refuses an index from `most` on (at most 2^29). -/
 def ref32Encode (r : PackRef) (wide : List Nat) : Nat × List Nat :=
   match r with
   | .scalar v =>
@@ -457,7 +410,7 @@ def ref32Encode (r : PackRef) (wide : List Nat) : Nat × List Nat :=
   | .str   i => ((5 <<< REF32_PAYLOAD_BITS) ||| i, wide)
   | .nat   i => ((6 <<< REF32_PAYLOAD_BITS) ||| i, wide)
 
-/-- Exact model of `ref32::decode` (`format.rs:381–393`). -/
+/-- Exact model of `ref32::decode`. -/
 def ref32Decode (w : Nat) (wide : List Nat) : Option PackRef :=
   let v := w &&& REF32_MAX_INDEX
   match w >>> REF32_PAYLOAD_BITS with
@@ -524,67 +477,38 @@ theorem ref32_roundtrip {r : PackRef} {wide extra : List Nat}
 end RefBitPacking
 
 /-!
-## Part 3: `ExprSection` Split-Cold Layout, V2 Disambiguation & Rank-Select Bijection
+## Part 3: `ExprSection` Split-Cold Layout & Rank-Select Bijection
 (`engines/slean-term/src/rows.rs`, spec 017 DEC-11)
 -/
 
 section ExprSplitCold
 
 def EXPR_ROW_LEN : Nat := 16
-def EXPR_V2_ROW_LEN : Nat := 24
 
-/-- Exact model of `rows::words` (`rows.rs:23`): `n.div_ceil(64)`. -/
+/-- Exact model of `rows::words`: `n.div_ceil(64)`. -/
 def coldWords (n : Nat) : Nat := (n + 63) / 64
 
 /-- Exact model of `(4 * w).next_multiple_of(8)`. -/
 def rankBytesPadded (w : Nat) : Nat := ((4 * w + 7) / 8) * 8
 
-/-- Exact model of `rows::index_len` (`rows.rs:28`). -/
+/-- Exact model of `rows::index_len`. -/
 def coldIndexLen (n : Nat) : Nat :=
   let w := coldWords n
   8 + 8 * w + rankBytesPadded w
 
-/-- Exact model of `rows::cold_len` (`rows.rs:35`). -/
+/-- Exact model of `rows::cold_len`. -/
 def coldTableLen (n m : Nat) : Nat :=
   coldIndexLen n + 8 * m + 4
 
-/-- Exact model of `rows::section_len` (`rows.rs:40`). -/
+/-- Exact model of `rows::section_len`. -/
 def exprSectionLen (n m : Nat) : Nat :=
   EXPR_ROW_LEN * n + coldTableLen n m
 
-/-- Exact model of `rows::entries_at` (`rows.rs:45`). -/
+/-- Exact model of `rows::entries_at`. -/
 def exprEntriesAt (n : Nat) : Nat :=
   EXPR_ROW_LEN * n + coldIndexLen n
 
-/-- **Theorem 3.1 (Mod-8 Residue of Split-Cold `ExprSection`):**
-    Every split-cold `ExprSection` has length `≡ 4 (mod 8)` regardless of `n` and `m`. -/
-theorem exprSection_mod8_eq_4 (n m : Nat) : exprSectionLen n m % 8 = 4 := by
-  unfold exprSectionLen coldTableLen coldIndexLen rankBytesPadded EXPR_ROW_LEN
-  dsimp only
-  omega
-
-/-- **Theorem 3.2 (Unconditional V2 Format Disambiguation — spec 017 DEC-11):**
-    For ALL `n, m : Nat`, a split-cold expression section NEVER has length `24 * n`, so
-    `ExprRows::of` (`terms.rs:371`) can NEVER misidentify a split-cold section as a legacy
-    24-byte V2 section! -/
-theorem exprSection_never_v2_len (n m : Nat) : exprSectionLen n m ≠ EXPR_V2_ROW_LEN * n := by
-  intro heq
-  have h1 := exprSection_mod8_eq_4 n m
-  rw [heq] at h1
-  unfold EXPR_V2_ROW_LEN at h1
-  omega
-
-/-- **Positive control (`rows.rs:9–10` historical bug without `DE11` tag):**
-    Without the 4-byte `DE11` tag, `n = 4, m = 1` (and every `3 ≤ n ≤ 64, m = n - 3`) takes
-    EXACTLY `24 * n` bytes, colliding with V2 24-byte rows! -/
-theorem exprSection_without_tag_collides_v2 {n : Nat} (hlo : 3 ≤ n) (hhi : n ≤ 64) :
-    exprSectionLen n (n - 3) - 4 = EXPR_V2_ROW_LEN * n := by
-  unfold exprSectionLen coldTableLen coldIndexLen coldWords rankBytesPadded EXPR_ROW_LEN EXPR_V2_ROW_LEN
-  dsimp only
-  have hw : (n + 63) / 64 = 1 := by omega
-  rw [hw]; omega
-
-/-- **Theorem 3.3 (Exact 7-Region Partition of Split-Cold `ExprSection`):**
+/-- **Theorem 3.1 (Exact 7-Region Partition of Split-Cold `ExprSection`):**
     The 7 sub-regions of `ExprSection` (`rows`, `hdr`, `bits`, `ranks`, `pad`, `entries`, `tag`)
     are strictly ordered (hence pairwise disjoint), `pad` has length `0` or `4`, and the final
     region ends at `exprSectionLen n m`. -/
@@ -605,7 +529,7 @@ theorem exprSection_subregions_partition (n m : Nat) :
   dsimp only
   omega
 
-/-! ### Exact Prefix-Rank & Popcount Bijection (`rows.rs:52–72, 206–219`) -/
+/-! ### Exact Prefix-Rank & Popcount Bijection -/
 
 /-- Exact number of indices `j < i` satisfying `hasCold j`. -/
 def countBefore (hasCold : Nat → Bool) : Nat → Nat
@@ -613,12 +537,12 @@ def countBefore (hasCold : Nat → Bool) : Nat → Nat
   | i + 1 => countBefore hasCold i + if hasCold i then 1 else 0
 
 /-- Exact count of bits set in `hasCold` strictly before offset `b` inside word `k`
-    (models `(word & ((1 << b) - 1)).count_ones()` at `rows.rs:216`). -/
+    (models `(word & ((1 << b) - 1)).count_ones()` in `ColdIndex::get`). -/
 def wordCountBefore (hasCold : Nat → Bool) (k : Nat) : Nat → Nat
   | 0 => 0
   | b + 1 => wordCountBefore hasCold k b + if hasCold (64 * k + b) then 1 else 0
 
-/-- Exact rank stored in `ranks[k]` (`rows.rs:63`): count of cold expressions before word `k`. -/
+/-- Exact rank stored in `ranks[k]`: count of cold expressions before word `k`. -/
 def wordRank (hasCold : Nat → Bool) (k : Nat) : Nat :=
   countBefore hasCold (64 * k)
 
@@ -646,7 +570,7 @@ private theorem countBefore_lt_of_true (hasCold : Nat → Bool) {i j : Nat}
   have h2 : countBefore hasCold (i + 1) ≤ countBefore hasCold j := countBefore_mono hasCold hlt
   omega
 
-/-- **Theorem 3.4 (Exact Rank-Select Bijection & Entry-Bounds Safety — `rows.rs:206–219`):**
+/-- **Theorem 3.2 (Exact Rank-Select Bijection & Entry-Bounds Safety):**
     For ANY `n` and ANY boolean predicate `hasCold` with total count `m = countBefore hasCold n`:
     1. `ColdIndex::get(i)`'s rank formula `wordRank(i / 64) + wordCountBefore(i / 64, i % 64)`
        equals the exact global rank `countBefore hasCold i`.
@@ -678,8 +602,8 @@ end ExprSplitCold
 
 section OffsetsAndDAG
 
-/-- Monotone offset table invariant (exact model of `Offsets` in `terms.rs:262–301`,
-    `Lists` in `raw.rs:525–564`, and `Values` in `raw.rs:355–390`). -/
+/-- Monotone offset table invariant of `Offsets`, `Lists` and `Values`: what `offsets_section` writes. (A reader
+    checks the last offset and each row's slice alone). -/
 def ValidOffsets (offs : List Nat) (dataLen : Nat) : Prop :=
   offs.length ≥ 1 ∧
   offs[0]? = some 0 ∧
@@ -751,29 +675,31 @@ theorem dag_acyclic_and_bounded {edge : Nat → Nat → Prop} (hcf : ChildrenFir
 end OffsetsAndDAG
 
 /-!
-## Part 5: LEB128 Varint Streaming Round-Trip (`terms.rs:26–32, 326–336`)
+## Part 5: LEB128 Varint Streaming Round-Trip
 -/
 
 section VarintEncoding
 
-/-- Exact model of `put_var` (`terms.rs:26–32`, `compact.rs:91–97`). -/
+/-- Exact model of `put_var`. -/
 def putVar (v : Nat) : List Nat :=
   if _h : v < 128 then [v]
   else ((v % 128) + 128) :: putVar (v / 128)
 termination_by v
 decreasing_by omega
 
-/-- Exact model of `Rec::var` (`terms.rs:326–336`): bounded 10-byte LEB128 decoder
-    with shifts `0, 7, 14, ..., 63` (`stepsLeft = 10` initially). -/
+/-- Exact model of `Rec::var`: ten bytes at most, with shifts `0, 7, 14, ..., 63` (`stepsLeft = 10` initially). The tenth holds the
+    64th bit alone: one above 1 is refused (spec 017 FR71). -/
 def getVarGo (stepsLeft shift acc : Nat) : List Nat → Option (Nat × List Nat)
   | [] => none
   | c :: rest =>
     match stepsLeft with
     | 0 => none
     | k + 1 =>
-      let acc' := acc + ((c % 128) * 2 ^ shift)
-      if c < 128 then some (acc', rest)
-      else getVarGo k (shift + 7) acc' rest
+      if k = 0 ∧ 1 < c then none
+      else
+        let acc' := acc + ((c % 128) * 2 ^ shift)
+        if c < 128 then some (acc', rest)
+        else getVarGo k (shift + 7) acc' rest
 
 def getVar (bs : List Nat) : Option (Nat × List Nat) :=
   getVarGo 10 0 0 bs
@@ -820,38 +746,39 @@ theorem putVar_len_le_10 {v : Nat} (hv : v < 2 ^ 64) :
   refine ⟨putVar_nonempty v, putVar_len_bound 10 v (by decide) (Nat.lt_trans hv (by decide))⟩
 
 private theorem getVarGo_putVar (k shift acc v : Nat) (rest : List Nat)
-    (hpos : 1 ≤ k) (hv : v < 2 ^ (7 * k)) :
-    getVarGo k shift acc (putVar v ++ rest) = some (acc + v * 2 ^ shift, rest) := by
+    (hv : v < 2 ^ (7 * k + 1)) :
+    getVarGo (k + 1) shift acc (putVar v ++ rest) = some (acc + v * 2 ^ shift, rest) := by
   induction k generalizing shift acc v with
-  | zero => omega
+  | zero =>
+    have hv' : v < 2 := by simpa using hv
+    have hlt : v < 128 := by omega
+    have hmod : v % 128 = v := Nat.mod_eq_of_lt hlt
+    have hone : ¬1 < v := by omega
+    unfold putVar
+    simp [getVarGo, hlt, hmod, hone]
   | succ k ih =>
     unfold putVar
     split
     · next hlt =>
-      simp only [List.cons_append, List.nil_append, getVarGo]
       have hmod : v % 128 = v := Nat.mod_eq_of_lt hlt
-      simp [hlt, hmod]
+      simp [getVarGo, hlt, hmod]
     · next hge =>
-      cases k with
-      | zero => simp at hv; omega
-      | succ k' =>
-        simp only [List.cons_append, getVarGo]
-        have hnotlt : ¬(v % 128 + 128 < 128) := by omega
-        have hmod : (v % 128 + 128) % 128 = v % 128 := by omega
-        have hv' : v / 128 < 2 ^ (7 * (k' + 1)) := by
-          have hp : 2 ^ (7 * (k' + 1 + 1)) = 2 ^ (7 * (k' + 1)) * 128 := by
-            have : 7 * (k' + 1 + 1) = 7 * (k' + 1) + 7 := by omega
-            rw [this, Nat.pow_add]
-          rw [hp] at hv; omega
-        simp only [hnotlt, ↓reduceIte, hmod]
-        rw [ih (shift + 7) (acc + v % 128 * 2 ^ shift) (v / 128) (by omega) hv']
-        have hpow : 2 ^ (shift + 7) = 128 * 2 ^ shift := by
-          rw [Nat.pow_add]; have : 2 ^ 7 = 128 := by decide
-          rw [this, Nat.mul_comm]
-        have hdiv : v = v % 128 + 128 * (v / 128) := by omega
-        have heq : acc + v % 128 * 2 ^ shift + v / 128 * 2 ^ (shift + 7) = acc + v * 2 ^ shift := by
-          rw [hpow, Nat.mul_left_comm (v / 128) 128 (2 ^ shift), Nat.add_assoc, ← Nat.mul_assoc, ← Nat.add_mul, ← hdiv]
-        rw [heq]
+      have hnotlt : ¬(v % 128 + 128 < 128) := by omega
+      have hmod : (v % 128 + 128) % 128 = v % 128 := by omega
+      have hv' : v / 128 < 2 ^ (7 * k + 1) := by
+        have hp : 2 ^ (7 * (k + 1) + 1) = 2 ^ (7 * k + 1) * 128 := by
+          have : 7 * (k + 1) + 1 = 7 * k + 1 + 7 := by omega
+          rw [this, Nat.pow_add]
+        rw [hp] at hv; omega
+      have hpow : 2 ^ (shift + 7) = 128 * 2 ^ shift := by
+        rw [Nat.pow_add]; have : 2 ^ 7 = 128 := by decide
+        rw [this, Nat.mul_comm]
+      have hdiv : v = v % 128 + 128 * (v / 128) := by omega
+      have heq : acc + v % 128 * 2 ^ shift + v / 128 * 2 ^ (shift + 7) = acc + v * 2 ^ shift := by
+        rw [hpow, Nat.mul_left_comm (v / 128) 128 (2 ^ shift), Nat.add_assoc, ← Nat.mul_assoc, ← Nat.add_mul, ← hdiv]
+      rw [List.cons_append, getVarGo]
+      simp only [Nat.add_eq_zero_iff, Nat.succ_ne_self, and_false, false_and, ↓reduceIte, hnotlt, hmod]
+      rw [ih (shift + 7) (acc + v % 128 * 2 ^ shift) (v / 128) hv', heq]
 
 /-- **Theorem 5.2 (LEB128 Streaming Round-Trip & Prefix-Freeness):**
     For EVERY `u64` (`v < 2^64`) and ANY trailing bytes `rest`, `Rec::var` decodes `put_var v ++ rest`
@@ -859,7 +786,7 @@ private theorem getVarGo_putVar (k shift acc v : Nat) (rest : List Nat)
 theorem getVar_putVar_roundtrip {v : Nat} (hv : v < 2 ^ 64) (rest : List Nat) :
     getVar (putVar v ++ rest) = some (v, rest) := by
   unfold getVar
-  rw [getVarGo_putVar 10 0 0 v rest (by decide) (Nat.lt_trans hv (by decide))]
+  rw [getVarGo_putVar 9 0 0 v rest hv]
   simp
 
 /-- **Theorem 5.3 (`put_var` Injectivity):**
@@ -869,6 +796,52 @@ theorem putVar_injective {v1 v2 : Nat} (h1 : v1 < 2 ^ 64) (h2 : v2 < 2 ^ 64)
   have h := congrArg (fun bs => getVar (bs ++ [])) heq
   rw [getVar_putVar_roundtrip h1 [], getVar_putVar_roundtrip h2 []] at h
   cases h; rfl
+
+private theorem getVarGo_lt (k shift acc : Nat) (bs : List Nat) {v : Nat} {rest : List Nat}
+    (hk : shift + 7 * k = 70) (ha : acc < 2 ^ shift) (h : getVarGo k shift acc bs = some (v, rest)) :
+    v < 2 ^ 64 := by
+  induction k generalizing shift acc bs with
+  | zero => cases bs <;> simp [getVarGo] at h
+  | succ k ih =>
+    cases bs with
+    | nil => simp [getVarGo] at h
+    | cons c rest' =>
+      rw [getVarGo] at h
+      split at h
+      · cases h
+      · next hc =>
+        have hpow : 2 ^ (shift + 7) = 2 ^ shift * 128 := by
+          rw [Nat.pow_add]
+        have hle : acc + c % 128 * 2 ^ shift < 2 ^ (shift + 7) := by
+          have hm : c % 128 * 2 ^ shift ≤ 127 * 2 ^ shift := Nat.mul_le_mul_right _ (by omega)
+          omega
+        dsimp only at h
+        split at h
+        · next hlt =>
+          obtain ⟨rfl, _⟩ := Prod.mk.inj (Option.some.inj h)
+          cases k with
+          | zero =>
+            have hs : shift = 63 := by omega
+            subst hs
+            have hone : c ≤ 1 := by omega
+            have hcm : c % 128 ≤ 1 := by omega
+            have hm : c % 128 * 2 ^ 63 ≤ 1 * 2 ^ 63 := Nat.mul_le_mul_right _ hcm
+            omega
+          | succ k =>
+            have hs : shift + 7 ≤ 63 := by omega
+            exact Nat.lt_of_lt_of_le hle (Nat.le_trans (Nat.pow_le_pow_right (by decide) hs) (by decide))
+        · exact ih (shift + 7) _ rest' (by omega) hle h
+
+/-- **Theorem 5.4 (Every Decoded Number Is a `u64`):**
+    Whatever the bytes are, what `Rec::var` gives is below 2^64: none of its bits is lost by the shifts of a `u64`, which the
+    tenth byte's would be without the rule on it. -/
+theorem getVar_lt {bs rest : List Nat} {v : Nat} (h : getVar bs = some (v, rest)) : v < 2 ^ 64 :=
+  getVarGo_lt 10 0 0 bs (by decide) (by decide) h
+
+/-- **Positive control:** a tenth byte of 2 stands for the 65th bit, and is refused. -/
+theorem getVar_refuses_a_65th_bit (rest : List Nat) :
+    getVar (List.replicate 9 128 ++ 2 :: rest) = none := by
+  simp [getVar, getVarGo, List.replicate]
 
 end VarintEncoding
 
@@ -890,9 +863,6 @@ end VarintEncoding
 #print axioms ref64_legacy_scalar_alias
 #print axioms ref32_fits_u32
 #print axioms ref32_roundtrip
-#print axioms exprSection_mod8_eq_4
-#print axioms exprSection_never_v2_len
-#print axioms exprSection_without_tag_collides_v2
 #print axioms exprSection_subregions_partition
 #print axioms coldIndex_rank_bijection
 #print axioms offsets_partition_disjoint
@@ -900,5 +870,7 @@ end VarintEncoding
 #print axioms putVar_len_le_10
 #print axioms getVar_putVar_roundtrip
 #print axioms putVar_injective
+#print axioms getVar_lt
+#print axioms getVar_refuses_a_65th_bit
 
 end PackFormat
