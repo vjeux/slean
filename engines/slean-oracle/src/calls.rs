@@ -1155,6 +1155,7 @@ mod tests {
             toolchain_id: key(),
             env: vec![],
             traces,
+            sanitizer: false,
         };
         let reference = Reference {
             dir: PathBuf::from("/no/such"),

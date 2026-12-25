@@ -38,6 +38,8 @@ pub struct Slean {
     /// `SLEAN_INTERNAL_TRACE`. Another binary under test (a patched Lean build) does not: its tests
     /// count as running it.
     pub traces: bool,
+    /// Whether it's a build with AddressSanitizer (`xtask slean --asan`), which needs many times the release's time.
+    pub sanitizer: bool,
 }
 
 /// Exit code of a declined run.
@@ -196,16 +198,21 @@ impl Slean {
         for (key, v) in &env {
             k.str(key).str(v);
         }
-        // (`slean 1.12.0`, or `slean dev (<commit>)`)
+        // (`slean 1.12.0`, or `slean dev (<commit>)`; asked for help, AddressSanitizer names its flags first)
         let asked = std::process::Command::new(&bin)
             .arg("--slean-version")
+            .env("ASAN_OPTIONS", "help=1")
             .output();
-        let traces = asked.is_ok_and(|o| o.status.success() && o.stdout.starts_with(b"slean "));
+        let says = |starts: bool, o: &std::process::Output| starts && o.status.success();
+        let traces = (asked.as_ref()).is_ok_and(|o| says(o.stdout.starts_with(b"slean "), o));
+        let sanitizer = (asked.as_ref())
+            .is_ok_and(|o| String::from_utf8_lossy(&o.stderr).contains("AddressSanitizer"));
         if traces {
             whole_toolchain(&bin)?;
         }
         Ok(Slean {
             traces,
+            sanitizer,
             bin,
             id: k.finish(),
             toolchain_id,
