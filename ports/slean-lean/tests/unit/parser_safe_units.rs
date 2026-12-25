@@ -66,24 +66,24 @@ fn placeholder_context() -> lean_types::lean::parser::types::ParserContext {
 /// `f` before `p` runs, as compiled Lean's `lean_apply_1` consumes it. `withPosition`'s `f`
 /// captures the parser state; alive during `p`, it shared the state, so that each push and
 /// parser-cache insert of `p` copied the whole syntax stack and cache: a list of n structure
-/// instances parsed in O(n²) (Refs.lean's 152k entries: hours). Here `f` captures an object and
-/// `p` records how many references that object has while it runs: `probe` and `p`'s own.
+/// instances parsed in O(n²) (Refs.lean's 152k entries: hours). Here `f` captures a value and
+/// `p` records how many references that value has while it runs: `probe` and `p`'s own.
 #[test]
 fn adapt_context_fns_release_their_function_before_the_parser() {
     use lean_obj::closure::Closure;
-    use std::cell::Cell;
-    use std::rc::Rc;
+    use std::sync::Arc;
+    use std::sync::atomic::{AtomicUsize, Ordering::Relaxed};
     for uncacheable in [false, true] {
-        let captured = LArray::<Nat>::from_vec(vec![Nat::small(1)]).into_obj();
-        let probe = captured.clone();
-        let f = Closure::from_fn_local(1, move |args| {
+        let probe = Arc::new(());
+        let captured = probe.clone();
+        let f = Closure::from_fn(1, move |args| {
             let _keep = &captured;
             args.into_iter().next().expect("the context")
         });
-        let seen = Rc::new(Cell::new(-1));
+        let seen = Arc::new(AtomicUsize::new(0));
         let (seen_in_p, probe_in_p) = (seen.clone(), probe.clone());
-        let p = Closure::from_fn_local(2, move |args| {
-            seen_in_p.set(probe_in_p.rc());
+        let p = Closure::from_fn(2, move |args| {
+            seen_in_p.store(Arc::strong_count(&probe_in_p), Relaxed);
             args.into_iter().nth(1).expect("the state")
         });
         let s = empty_state();
@@ -102,7 +102,7 @@ fn adapt_context_fns_release_their_function_before_the_parser() {
                 s,
             )
         };
-        assert_eq!(seen.get(), 2, "uncacheable: {uncacheable}");
+        assert_eq!(seen.load(Relaxed), 2, "uncacheable: {uncacheable}");
     }
 }
 
@@ -127,13 +127,12 @@ fn empty_state() -> lean_types::lean::parser::types::ParserState {
 #[test]
 fn combinators_hand_on_their_closures_and_context() {
     use lean_obj::closure::Closure;
-    use std::cell::RefCell;
-    use std::rc::Rc;
-    let seen = Rc::new(RefCell::new(Vec::new()));
+    use std::sync::{Arc, Mutex};
+    let seen = Arc::new(Mutex::new(Vec::new()));
     let probe = |tag: &'static str| {
         let seen = seen.clone();
-        Closure::from_fn_local(2, move |args| {
-            seen.borrow_mut().push((tag, args[0].rc()));
+        Closure::from_fn(2, move |args| {
+            seen.lock().unwrap().push((tag, args[0].rc()));
             args.into_iter().nth(1).expect("the state")
         })
     };
@@ -142,7 +141,7 @@ fn combinators_hand_on_their_closures_and_context() {
     let _ = andthen_fn(p, q, placeholder_context(), empty_state());
     let kind = <lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::anonymous();
     let _ = node_fn(kind, n, placeholder_context(), empty_state());
-    assert_eq!(*seen.borrow(), vec![("p", 2), ("q", 1), ("n", 1)]);
+    assert_eq!(*seen.lock().unwrap(), vec![("p", 2), ("q", 1), ("n", 1)]);
 }
 
 /// spec 023 FR90: `collect` (a parser's kinds) applies each collector its info composes once: a

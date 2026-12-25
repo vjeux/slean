@@ -10,6 +10,9 @@ use crate::core::rt::names::name as name_of;
 use crate::data::panic::elem;
 use lean_obj::{LArray, Nat, Obj};
 use lean_types::lean::elab::pre_definition::fixed_params::{Info, InfoApi};
+use lean_types::lean::exception::Exception;
+use lean_types::lean::expr::Expr;
+use lean_types::monad::MetaM;
 use lean_types::{Option as LOption, OptionApi};
 
 /// `graph[callee][arg]`: `None` when varying, else the caller parameter each function passes.
@@ -360,11 +363,11 @@ fn set_in_mask(mask: &mut [bool], i: usize) {
 #[lean_obj::lean_export("Lean.Elab.FixedParamPerms.erase")]
 pub fn perms_erase(
     perms: lean_types::lean::elab::pre_definition::fixed_params::FixedParamPerms,
-    xs: LArray<lean_types::lean::expr::Expr>,
+    xs: LArray<Expr>,
     to_erase: LArray<LArray<Nat>>,
 ) -> lean_types::Prod<
     lean_types::lean::elab::pre_definition::fixed_params::FixedParamPerms,
-    lean_types::Prod<LArray<lean_types::lean::expr::Expr>, LArray<lean_types::lean::expr::FVarId>>,
+    lean_types::Prod<LArray<Expr>, LArray<lean_types::lean::expr::FVarId>>,
 > {
     use lean_types::lean::elab::pre_definition::fixed_params::{
         FixedParamPerms, FixedParamPermsApi,
@@ -461,7 +464,7 @@ pub fn perms_erase(
     }
     // the reindexing, the variables kept and those erased
     let mut reindex: Vec<Option<usize>> = Vec::new();
-    let mut to_keep: Vec<lean_types::lean::expr::Expr> = Vec::new();
+    let mut to_keep: Vec<Expr> = Vec::new();
     let mut fvars_to_erase: Vec<FVarId> = Vec::new();
     for (erase, x) in mask.iter().zip(xs.iter()) {
         if *erase {
@@ -503,9 +506,9 @@ pub fn perms_erase(
 
 /// `getParamRevDeps value`: for each parameter, the later parameters whose types depend on it.
 pub fn get_param_rev_deps(
-    m: &mut lean_types::monad::MetaM<'_>,
-    value: lean_types::lean::expr::Expr,
-) -> Result<LArray<LArray<Nat>>, lean_types::lean::exception::Exception> {
+    m: &mut MetaM<'_>,
+    value: Expr,
+) -> Result<LArray<LArray<Nat>>, Exception> {
     use lean_types::lean::expr::ExprView;
     let (ctx, xs, _) = telescopes::lambda_telescope_ctx(m, value, true)?;
     m.with_ctx(&ctx, |m| {
@@ -535,18 +538,15 @@ pub fn get_param_rev_deps(
 /// function's order, and each function's permutation.
 #[lean_obj::lean_export("Lean.Elab.getFixedParamPerms", boxed)]
 pub fn get_fixed_param_perms(
-    m: &mut lean_types::monad::MetaM<'_>,
+    m: &mut MetaM<'_>,
     pre_defs: LArray<lean_types::lean::elab::pre_definition::basic::PreDefinition>,
-) -> Result<
-    lean_types::lean::elab::pre_definition::fixed_params::FixedParamPerms,
-    lean_types::lean::exception::Exception,
-> {
+) -> Result<lean_types::lean::elab::pre_definition::fixed_params::FixedParamPerms, Exception> {
     use lean_types::lean::elab::pre_definition::basic::PreDefinitionApi;
     use lean_types::lean::elab::pre_definition::fixed_params::{
         FixedParamPerms, FixedParamPermsApi,
     };
     const DECL: &str = "Lean.Elab.getFixedParamPerms";
-    let panic_m = |m: &mut lean_types::monad::MetaM<'_>, line: u64, col: u64, msg: &str| {
+    let panic_m = |m: &mut MetaM<'_>, line: u64, col: u64, msg: &str| {
         crate::meta::imports::panic_meta(m, DECL, MODULE, line as usize, col as usize, msg)
     };
     let info = crate::meta::fixed_params::get_fixed_params_info(m, pre_defs.clone())?;
@@ -622,12 +622,12 @@ pub fn get_fixed_param_perms(
 
 /// `panic! msg` in `MetaM` (an `assert!` failure): the message, then `MetaM`'s default action.
 fn panic_meta<T>(
-    m: &mut lean_types::monad::MetaM<'_>,
+    m: &mut MetaM<'_>,
     decl: &str,
     line: u64,
     col: u64,
     msg: &str,
-) -> Result<T, lean_types::lean::exception::Exception> {
+) -> Result<T, Exception> {
     crate::meta::imports::panic_meta(m, decl, MODULE, line as usize, col as usize, msg)
 }
 
@@ -646,11 +646,11 @@ const GO_INST_LAMBDA: &str =
 /// instantiated with `xs`.
 #[lean_obj::lean_export("Lean.Elab.FixedParamPerm.instantiateForall", boxed)]
 pub fn perm_instantiate_forall(
-    m: &mut lean_types::monad::MetaM<'_>,
+    m: &mut MetaM<'_>,
     perm: LArray<LOption<Nat>>,
-    ty: lean_types::lean::expr::Expr,
-    xs: LArray<lean_types::lean::expr::Expr>,
-) -> Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> {
+    ty: Expr,
+    xs: LArray<Expr>,
+) -> Result<Expr, Exception> {
     if xs.len() as u64 != nat(&perm_num_fixed(&perm)) {
         return panic_meta(
             m,
@@ -664,11 +664,11 @@ pub fn perm_instantiate_forall(
 }
 
 fn instantiate_forall_go(
-    m: &mut lean_types::monad::MetaM<'_>,
+    m: &mut MetaM<'_>,
     mask: &[Option<usize>],
-    ty: lean_types::lean::expr::Expr,
-    xs: &LArray<lean_types::lean::expr::Expr>,
-) -> Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> {
+    ty: Expr,
+    xs: &LArray<Expr>,
+) -> Result<Expr, Exception> {
     match mask.split_first() {
         None => Ok(ty),
         Some((Some(idx), rest)) => {
@@ -720,11 +720,11 @@ fn instantiate_forall_go(
 /// instantiated with `xs` (an eta-contracted rest allowed).
 #[lean_obj::lean_export("Lean.Elab.FixedParamPerm.instantiateLambda", boxed)]
 pub fn perm_instantiate_lambda(
-    m: &mut lean_types::monad::MetaM<'_>,
+    m: &mut MetaM<'_>,
     perm: LArray<LOption<Nat>>,
-    value: lean_types::lean::expr::Expr,
-    xs: LArray<lean_types::lean::expr::Expr>,
-) -> Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> {
+    value: Expr,
+    xs: LArray<Expr>,
+) -> Result<Expr, Exception> {
     if xs.len() as u64 != nat(&perm_num_fixed(&perm)) {
         return panic_meta(
             m,
@@ -738,11 +738,11 @@ pub fn perm_instantiate_lambda(
 }
 
 fn instantiate_lambda_go(
-    m: &mut lean_types::monad::MetaM<'_>,
+    m: &mut MetaM<'_>,
     mask: &[Option<usize>],
-    value: lean_types::lean::expr::Expr,
-    xs: &LArray<lean_types::lean::expr::Expr>,
-) -> Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> {
+    value: Expr,
+    xs: &LArray<Expr>,
+) -> Result<Expr, Exception> {
     match mask.split_first() {
         None => Ok(value),
         Some((Some(idx), rest)) => {
@@ -848,11 +848,7 @@ pub fn info_format(info: Info) -> lean_types::init::data::format::basic::Format 
 }
 
 /// `withoutProofIrrelevance <| withReducible <| isDefEq a b`.
-fn is_def_eq_reducible_no_pi(
-    m: &mut lean_types::monad::MetaM<'_>,
-    a: lean_types::lean::expr::Expr,
-    b: lean_types::lean::expr::Expr,
-) -> Result<bool, lean_types::lean::exception::Exception> {
+fn is_def_eq_reducible_no_pi(m: &mut MetaM<'_>, a: Expr, b: Expr) -> Result<bool, Exception> {
     use lean_types::init::meta_types::TransparencyMode;
     use lean_types::lean::meta::basic::{
         ConfigApi as _, ConfigWithKey, ConfigWithKeyApi as _, ContextApi as _,
@@ -887,9 +883,9 @@ fn is_def_eq_reducible_no_pi(
 
 /// `trace[Elab.definition.fixedParams] msg`.
 fn trace_fixed_params(
-    m: &mut lean_types::monad::MetaM<'_>,
+    m: &mut MetaM<'_>,
     msg: impl FnOnce() -> lean_types::lean::message::MessageData,
-) -> Result<(), lean_types::lean::exception::Exception> {
+) -> Result<(), Exception> {
     use crate::core::rt::trace::TraceM;
     let cls = name_of(&["Elab", "definition", "fixedParams"]);
     if crate::core::rt::trace::is_tracing_enabled_for(m.trace_core(), &cls) {
@@ -924,12 +920,11 @@ fn msg_cat(
 /// unchanged (and to which parameter of the callee).
 #[lean_obj::lean_export("Lean.Elab.getFixedParamsInfo", boxed)]
 pub fn get_fixed_params_info(
-    m: &mut lean_types::monad::MetaM<'_>,
+    m: &mut MetaM<'_>,
     pre_defs: LArray<lean_types::lean::elab::pre_definition::basic::PreDefinition>,
-) -> Result<Info, lean_types::lean::exception::Exception> {
+) -> Result<Info, Exception> {
     use lean_types::lean::elab::pre_definition::basic::PreDefinitionApi;
-    use lean_types::lean::expr::{Expr, ExprView};
-    use lean_types::monad::MetaM;
+    use lean_types::lean::expr::ExprView;
     use std::cell::RefCell;
     use std::rc::Rc;
     let mut rev_deps = Vec::with_capacity(pre_defs.len());
@@ -946,7 +941,7 @@ pub fn get_fixed_params_info(
         let pre_def = pre_defs.get(caller_idx).cloned().expect("in range");
         let (ctx, params, body) =
             telescopes::lambda_telescope_ctx(m, pre_def.value().clone(), false)?;
-        m.with_ctx(&ctx, |m| -> Result<(), lean_types::lean::exception::Exception> {
+        m.with_ctx(&ctx, |m| -> Result<(), Exception> {
             if params.len() != arities.get(caller_idx).copied().unwrap_or(0) {
                 return panic_meta(
                     m,
@@ -959,7 +954,7 @@ pub fn get_fixed_params_info(
             let (info, arities, names, params) = (info.clone(), arities.clone(), names.clone(), params.clone());
             let mut pre = move |m: &mut MetaM<'_>, e: &Expr| {
                 let e = e.clone();
-                let r = (|| -> Result<(), lean_types::lean::exception::Exception> {
+                let r = (|| -> Result<(), Exception> {
                     let f = crate::data::vocab::expr::get_app_fn(&e);
                     let ExprView::Const { decl_name: n, .. } = f.view() else {
                         return Ok(());
@@ -1193,11 +1188,11 @@ fn list_mask(mask: &lean_types::List<LOption<Nat>>) -> Vec<Option<usize>> {
     boxed
 )]
 pub fn perm_instantiate_forall_go(
-    m: &mut lean_types::monad::MetaM<'_>,
-    xs: LArray<lean_types::lean::expr::Expr>,
+    m: &mut MetaM<'_>,
+    xs: LArray<Expr>,
     mask: lean_types::List<LOption<Nat>>,
-    ty: lean_types::lean::expr::Expr,
-) -> Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> {
+    ty: Expr,
+) -> Result<Expr, Exception> {
     instantiate_forall_go(m, &list_mask(&mask), ty, &xs)
 }
 
@@ -1207,11 +1202,11 @@ pub fn perm_instantiate_forall_go(
     boxed
 )]
 pub fn perm_instantiate_lambda_go(
-    m: &mut lean_types::monad::MetaM<'_>,
-    xs: LArray<lean_types::lean::expr::Expr>,
+    m: &mut MetaM<'_>,
+    xs: LArray<Expr>,
     mask: lean_types::List<LOption<Nat>>,
-    value: lean_types::lean::expr::Expr,
-) -> Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> {
+    value: Expr,
+) -> Result<Expr, Exception> {
     instantiate_lambda_go(m, &list_mask(&mask), value, &xs)
 }
 
@@ -1219,45 +1214,27 @@ pub fn perm_instantiate_lambda_go(
 
 const GO_FORALL_TELESCOPE_IMPL: &str = "_private.Lean.Elab.PreDefinition.FixedParams.0.Lean.Elab.FixedParamPerm.forallTelescopeImpl.go";
 
-/// `panic! msg` (an `assert!` failure) at `line:col` of `forallTelescopeImpl.go`, in `MetaM`
-/// (whose default throws).
-fn panic_forall_telescope_impl(
-    m: &mut lean_types::monad::MetaM<'_>,
-    line: u64,
-    col: u64,
-    msg: &str,
-) -> Result<Obj, lean_types::lean::exception::Exception> {
-    crate::meta::imports::panic_meta(
-        m,
-        GO_FORALL_TELESCOPE_IMPL,
-        MODULE,
-        line as usize,
-        col as usize,
-        msg,
-    )
-}
-
 /// `FixedParamPerm.forallTelescopeImpl.go perm k i type xs`.
-fn forall_telescope_impl_go(
-    m: &mut lean_types::monad::MetaM<'_>,
+fn forall_telescope_impl_go<R>(
+    m: &mut MetaM<'_>,
     perm: &LArray<LOption<Nat>>,
-    k: &Obj,
+    k: impl FnOnce(&mut MetaM<'_>, &[Expr]) -> Result<R, Exception>,
     i: usize,
-    ty: lean_types::lean::expr::Expr,
-    xs: Vec<lean_types::lean::expr::Expr>,
-) -> Result<Obj, lean_types::lean::exception::Exception> {
+    ty: Expr,
+    xs: Vec<Expr>,
+) -> Result<R, Exception> {
     use crate::meta::basic::MetaOps;
-    use lean_obj::Value;
     let Some(p) = perm.get(i) else {
-        return lean_obj::closure::Closure::cast_ref(k)
-            .call(m, vec![LArray::from_vec(xs).into_obj()])
-            .map_err(lean_types::lean::exception::Exception::from_obj);
+        return k(m, &xs);
+    };
+    let fail = |m: &mut MetaM<'_>, line, col, msg: &str| {
+        panic_meta(m, GO_FORALL_TELESCOPE_IMPL, line, col, msg)
     };
     match p.get().cloned() {
         None => {
             let ty = crate::meta::whnf::exports::whnf_imp(m, ty)?;
             if !crate::data::vocab::expr::is_forall(&ty) {
-                return panic_forall_telescope_impl(m, 329, 6, "assertion violation: type.isForall\n      ");
+                return fail(m, 329, 6, "assertion violation: type.isForall\n      ");
             }
             let body = crate::data::vocab::expr::binding_body_bang(&ty);
             forall_telescope_impl_go(m, perm, k, i + 1, body, xs)
@@ -1265,12 +1242,12 @@ fn forall_telescope_impl_go(
         Some(fixed_param_idx) => {
             m.forall_telescope_reducing_aux(ty, Some(1), true, false, move |m, xs2, ty| {
                 if xs2.len() != 1 {
-                    return panic_forall_telescope_impl(m, 322, 8, "assertion violation: xs'.size = 1\n        ");
+                    return fail(m, 322, 8, "assertion violation: xs'.size = 1\n        ");
                 }
                 let x = xs2[0].clone();
                 let t = m.infer_type(x.clone())?;
                 if crate::data::vocab::expr::has_loose_bvars(&t) {
-                    return panic_forall_telescope_impl(
+                    return fail(
                         m,
                         324,
                         8,
@@ -1279,7 +1256,7 @@ fn forall_telescope_impl_go(
                 }
                 let idx = nat(&fixed_param_idx) as usize;
                 if idx >= xs.len() {
-                    return panic_forall_telescope_impl(
+                    return fail(
                         m,
                         325,
                         8,
@@ -1294,19 +1271,34 @@ fn forall_telescope_impl_go(
     }
 }
 
-/// `FixedParamPerm.forallTelescopeImpl perm type k`: the fixed parameters of `type` in scope (in
-/// the fixed parameters' order; the varying ones instantiated away), `k` run on them.
+/// `FixedParamPerm.forallTelescopeImpl perm type k`: [`perm_forall_telescope`] for a Lean closure.
 pub fn perm_forall_telescope_impl(
-    m: &mut lean_types::monad::MetaM<'_>,
+    m: &mut MetaM<'_>,
     perm: LArray<LOption<Nat>>,
-    ty: lean_types::lean::expr::Expr,
+    ty: Expr,
     k: Obj,
-) -> Result<Obj, lean_types::lean::exception::Exception> {
+) -> Result<Obj, Exception> {
+    use lean_obj::Value;
+    perm_forall_telescope(m, perm, ty, |m, xs| {
+        lean_obj::closure::Closure::from_obj(k)
+            .into_call(m, vec![LArray::from_vec(xs.to_vec()).into_obj()])
+            .map_err(Exception::from_obj)
+    })
+}
+
+/// `FixedParamPerm.forallTelescope perm type k`: the fixed parameters of `type` in scope (in
+/// the fixed parameters' order; the varying ones instantiated away), `k` run on them.
+pub fn perm_forall_telescope<R>(
+    m: &mut MetaM<'_>,
+    perm: LArray<LOption<Nat>>,
+    ty: Expr,
+    k: impl FnOnce(&mut MetaM<'_>, &[Expr]) -> Result<R, Exception>,
+) -> Result<R, Exception> {
     let n = nat(&perm_num_fixed(&perm)) as usize;
     use lean_types::lean::expr::ExprApi;
     use lean_types::lean::level::LevelApi;
-    let sort0 = lean_types::lean::expr::Expr::sort(lean_types::lean::level::Level::zero());
-    forall_telescope_impl_go(m, &perm, &k, 0, ty, vec![sort0; n])
+    let sort0 = Expr::sort(lean_types::lean::level::Level::zero());
+    forall_telescope_impl_go(m, &perm, k, 0, ty, vec![sort0; n])
 }
 
 /// `builtin_initialize registerTraceClass `Elab.definition.fixedParams``: the module's `initFn`.
@@ -1448,11 +1440,11 @@ pub fn perm_pick_fixed_as<T: lean_obj::Value>(
 
 /// [`perm_forall_telescope_impl`] with the continuation's result type (spec 016).
 pub fn perm_forall_telescope_impl_as<T: lean_obj::Value>(
-    m: &mut lean_types::monad::MetaM<'_>,
+    m: &mut MetaM<'_>,
     perm: LArray<LOption<Nat>>,
-    ty: lean_types::lean::expr::Expr,
+    ty: Expr,
     k: Obj,
-) -> Result<T, lean_types::lean::exception::Exception> {
+) -> Result<T, Exception> {
     perm_forall_telescope_impl(m, perm, ty, k).map(T::from_obj)
 }
 

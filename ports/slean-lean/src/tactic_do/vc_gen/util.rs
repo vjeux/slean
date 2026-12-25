@@ -397,9 +397,10 @@ pub fn simp_goal_telescope(
     );
     let methods = methods.with_pre(pre.into_obj());
     let target = get_type(meta_v(v), goal)?;
-    let x = lean_obj::closure::Closure::from_monadic_fn_local::<lean_types::monad::SimpFamily>(
+    let x = lean_obj::closure::Closure::monadic_over::<lean_types::monad::SimpFamily, _>(
+        target,
         0,
-        move |d, _| {
+        move |d, target, _| {
             crate::sym::simp::simp_m::simp(d, target.clone())
                 .map(Value::into_obj)
                 .map_err(Value::into_obj)

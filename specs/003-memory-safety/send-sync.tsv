@@ -5,8 +5,6 @@ engines/slean-os/src/objects.rs	Table	Sync	no-lean-object	addresses in slean's o
 engines/lean-obj/src/builtin.rs	BuiltinEntryPtr	Sync	no-lean-object	a pointer to an immutable 'static builtin registration entry (Windows link-section slot)
 engines/lean-obj/src/closure.rs	Class	Send	no-lean-object	an external class descriptor: finalizer and foreach code addresses
 engines/lean-obj/src/closure.rs	Class	Sync	no-lean-object	an external class descriptor: finalizer and foreach code addresses
-engines/lean-obj/src/closure.rs	Class	Send	no-lean-object	the local closures' external class descriptor: code addresses
-engines/lean-obj/src/closure.rs	Class	Sync	no-lean-object	the local closures' external class descriptor: code addresses
 engines/lean-obj/src/lean_export.rs	GlobalSlot	Sync	no-lean-object	the address of a 'static C global, only compared and read through its forcer
 engines/lean-obj/src/lean_export.rs	GlobalSlot	Send	no-lean-object	the address of a 'static C global, never dereferenced here
 engines/lean-obj/src/lean_export.rs	ExportEntryPtr	Sync	no-lean-object	a pointer to an immutable 'static export entry (Windows link-section slot)

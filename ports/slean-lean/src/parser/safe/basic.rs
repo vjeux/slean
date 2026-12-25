@@ -422,13 +422,30 @@ pub fn orelse_fn_core(
     c: ParserContext,
     s: ParserState,
 ) -> ParserState {
+    orelse_by(
+        |c, s| run_owned(p, c, s),
+        |c, s| run_owned(q, c, s),
+        behavior,
+        c,
+        s,
+    )
+}
+
+/// [`orelse_fn_core`] of two functions in Rust.
+pub fn orelse_by(
+    p: impl FnOnce(ParserContext, ParserState) -> ParserState,
+    q: impl FnOnce(ParserContext, ParserState) -> ParserState,
+    behavior: OrElseOnAntiquotBehavior,
+    c: ParserContext,
+    s: ParserState,
+) -> ParserState {
     let ini_sz = state_stack_size(&s);
     let ini_pos = s.pos().clone();
-    let s = run_owned(p, c.clone(), s);
+    let s = p(c.clone(), s);
     if let Some(error_msg) = s.error_msg().get() {
         if is_at(&s, &ini_pos) {
             let error_msg = error_msg.clone();
-            let s = run_owned(q, c, restore(s, ini_sz, ini_pos.clone()));
+            let s = q(c, restore(s, ini_sz, ini_pos.clone()));
             return merge_or_else_errors(s, &error_msg, &ini_pos, true);
         }
         return s;
@@ -442,7 +459,7 @@ pub fn orelse_fn_core(
     }
     let p_pos = s.pos().clone();
     let s = restore(s, ini_sz, ini_pos);
-    let s = run_owned(q, c, s);
+    let s = q(c, s);
     if has_error(&s) {
         return push_syntax(restore(s, ini_sz, p_pos), p_back);
     }
@@ -518,9 +535,9 @@ pub fn no_first_token_info(i: &ParserInfo) -> ParserInfo {
 }
 
 /// `atomicFn p c s`.
-pub fn atomic_fn(p: &Closure, c: &ParserContext, s: ParserState) -> ParserState {
+pub fn atomic_fn(p: &dyn ParserFn, c: &ParserContext, s: ParserState) -> ParserState {
     let ini_pos = s.pos().clone();
-    let s = run(p, c, s);
+    let s = p.parse(c, s);
     if has_error(&s) {
         s.with_pos(ini_pos)
     } else {
@@ -541,15 +558,28 @@ pub fn recover_fn(
     s: ParserState,
 ) -> ParserState {
     use lean_types::lean::parser::basic::{RecoveryContext, RecoveryContextApi};
+    let recover = |ini_sz, ini_pos: PosRaw, s| {
+        let rc = RecoveryContext::mk(ini_pos, Nat::small(ini_sz));
+        let r = Closure::from_obj(recover.apply1(rc.into_obj()));
+        run(&r, c, s)
+    };
+    recover_by(p, recover, c, s)
+}
+
+/// [`recover_fn`] of functions in Rust: `recover` is given how large the stack was before `p`, and where that began.
+pub fn recover_by(
+    p: &dyn ParserFn,
+    recover: impl FnOnce(usize, PosRaw, ParserState) -> ParserState,
+    c: &ParserContext,
+    s: ParserState,
+) -> ParserState {
     let ini_pos = s.pos().clone();
     let ini_sz = stack_size(s.stx_stack());
-    let s = run(p, c, s);
+    let s = p.parse(c, s);
     let Some(msg) = s.error_msg().get().cloned() else {
         return s;
     };
-    let rc = RecoveryContext::mk(ini_pos, Nat::small(ini_sz));
-    let r = Closure::from_obj(recover.apply1(rc.into_obj()));
-    let s2 = run(&r, c, s.clone().with_error_msg(LOption::none()));
+    let s2 = recover(ini_sz, ini_pos, s.clone().with_error_msg(LOption::none()));
     if has_error(&s2) {
         return s;
     }
@@ -581,9 +611,14 @@ pub fn recover(parser: &Parser, handler: Parser) -> Parser {
 /// `optionalFn p c s`.
 #[lean_obj::lean_export("Lean.Parser.optionalFn")]
 pub fn optional_fn(p: Closure, c: ParserContext, s: ParserState) -> ParserState {
+    optional_by(|s| run_owned(p, c, s), s)
+}
+
+/// [`optional_fn`] of a function in Rust.
+pub fn optional_by(p: impl FnOnce(ParserState) -> ParserState, s: ParserState) -> ParserState {
     let ini_sz = state_stack_size(&s);
     let ini_pos = s.pos().clone();
-    let s = run_owned(p, c, s);
+    let s = p(s);
     let s = if has_error(&s) && is_at(&s, &ini_pos) {
         restore(s, ini_sz, ini_pos)
     } else {
@@ -610,10 +645,10 @@ pub fn optional_no_antiquot(p: &Parser) -> Parser {
 }
 
 /// `lookaheadFn p c s`.
-pub fn lookahead_fn(p: &Closure, c: &ParserContext, s: ParserState) -> ParserState {
+pub fn lookahead_fn(p: &dyn ParserFn, c: &ParserContext, s: ParserState) -> ParserState {
     let ini_sz = state_stack_size(&s);
     let ini_pos = s.pos().clone();
-    let s = run(p, c, s);
+    let s = p.parse(c, s);
     if has_error(&s) {
         s
     } else {
@@ -628,14 +663,14 @@ pub fn lookahead(p: Parser) -> Parser {
 
 /// `notFollowedByFn p msg c s`.
 pub fn not_followed_by_fn(
-    p: &Closure,
+    p: &dyn ParserFn,
     msg: &LString,
     c: &ParserContext,
     s: ParserState,
 ) -> ParserState {
     let ini_sz = state_stack_size(&s);
     let ini_pos = s.pos().clone();
-    let s = run(p, c, s);
+    let s = p.parse(c, s);
     if has_error(&s) {
         restore(s, ini_sz, ini_pos)
     } else {
@@ -658,11 +693,11 @@ pub fn not_followed_by(p: &Parser, msg: LString) -> Parser {
 }
 
 /// `manyAux p c s`.
-pub fn many_aux(p: &Closure, c: &ParserContext, mut s: ParserState) -> ParserState {
+pub fn many_aux(p: &dyn ParserFn, c: &ParserContext, mut s: ParserState) -> ParserState {
     loop {
         let ini_sz = state_stack_size(&s);
         let ini_pos = s.pos().clone();
-        s = run(p, c, s);
+        s = p.parse(c, s);
         if has_error(&s) {
             return if is_at(&s, &ini_pos) {
                 restore(s, ini_sz, ini_pos)
@@ -687,7 +722,7 @@ pub fn many_aux(p: &Closure, c: &ParserContext, mut s: ParserState) -> ParserSta
 }
 
 /// `manyFn p c s`.
-pub fn many_fn(p: &Closure, c: &ParserContext, s: ParserState) -> ParserState {
+pub fn many_fn(p: &dyn ParserFn, c: &ParserContext, s: ParserState) -> ParserState {
     let ini_sz = state_stack_size(&s);
     let s = many_aux(p, c, s);
     mk_node(s, null_kind(), ini_sz)
@@ -702,9 +737,9 @@ pub fn many_no_antiquot(p: &Parser) -> Parser {
 }
 
 /// `many1Fn p c s`.
-pub fn many1_fn(p: &Closure, c: &ParserContext, s: ParserState) -> ParserState {
+pub fn many1_fn(p: &dyn ParserFn, c: &ParserContext, s: ParserState) -> ParserState {
     let ini_sz = state_stack_size(&s);
-    let s = run(p, c, s);
+    let s = p.parse(c, s);
     let s = if has_error(&s) { s } else { many_aux(p, c, s) };
     mk_node(s, null_kind(), ini_sz)
 }
@@ -716,8 +751,8 @@ pub fn many1_no_antiquot(p: Parser) -> Parser {
 
 /// `sepByFnAux p sep allowTrailingSep iniSz pOpt c s`.
 pub fn sep_by_fn_aux(
-    p: &Closure,
-    sep: &Closure,
+    p: &dyn ParserFn,
+    sep: &dyn ParserFn,
     allow_trailing_sep: bool,
     ini_sz: usize,
     mut p_opt: bool,
@@ -727,7 +762,7 @@ pub fn sep_by_fn_aux(
     loop {
         let sz = state_stack_size(&s);
         let p0 = s.pos().clone();
-        s = run(p, c, s);
+        s = p.parse(c, s);
         if has_error(&s) {
             if s.pos().byte_idx() > p0.byte_idx() {
                 return mk_node(s, null_kind(), ini_sz);
@@ -745,7 +780,7 @@ pub fn sep_by_fn_aux(
         }
         let sz = state_stack_size(&s);
         let p1 = s.pos().clone();
-        s = run(sep, c, s);
+        s = sep.parse(c, s);
         if has_error(&s) {
             s = restore(s, sz, p1);
             return mk_node(s, null_kind(), ini_sz);
@@ -760,8 +795,8 @@ pub fn sep_by_fn_aux(
 /// `sepByFn allowTrailingSep p sep c s`.
 pub fn sep_by_fn(
     allow_trailing_sep: bool,
-    p: &Closure,
-    sep: &Closure,
+    p: &dyn ParserFn,
+    sep: &dyn ParserFn,
     c: &ParserContext,
     s: ParserState,
 ) -> ParserState {
@@ -772,8 +807,8 @@ pub fn sep_by_fn(
 /// `sepBy1Fn allowTrailingSep p sep c s`.
 pub fn sep_by1_fn(
     allow_trailing_sep: bool,
-    p: &Closure,
-    sep: &Closure,
+    p: &dyn ParserFn,
+    sep: &dyn ParserFn,
     c: &ParserContext,
     s: ParserState,
 ) -> ParserState {
@@ -1028,9 +1063,14 @@ pub fn raw_aux(
 }
 
 /// `rawFn p trailingWs c s`.
-pub fn raw_fn(p: &Closure, trailing_ws: bool, c: &ParserContext, s: ParserState) -> ParserState {
+pub fn raw_fn(
+    p: &dyn ParserFn,
+    trailing_ws: bool,
+    c: &ParserContext,
+    s: ParserState,
+) -> ParserState {
     let start_pos = s.pos().clone();
-    let s = run(p, c, s);
+    let s = p.parse(c, s);
     if has_error(&s) {
         s
     } else {

@@ -340,19 +340,14 @@ pub(crate) mod typed {
 
     /// `Term.withoutTacticIncrementality cond act` in `TacticM`: `tacSnap?` dropped when `cond`
     /// (with Lean's `dbg_trace` under `trace.Elab.reuse` when there was an old snapshot).
-    pub(super) fn without_tactic_incrementality(
+    pub(super) fn without_tactic_incrementality<R>(
         t: &mut lean_types::monad::TacticM<'_>,
         cond: bool,
-        act: Obj,
-    ) -> Result<Obj, lean_types::lean::exception::Exception> {
+        run: impl FnOnce(&mut lean_types::monad::TacticM<'_>) -> TermResult<R>,
+    ) -> TermResult<R> {
         use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
         use lean_types::lean::elab::term::term_elab_m::ContextApi as _;
         use lean_types::lean::language::basic::{SnapshotBundleApi as _, SyntaxGuardedApi as _};
-        let run = |t: &mut lean_types::monad::TacticM<'_>| {
-            Closure::from_obj(act)
-                .into_call(t, vec![])
-                .map_err(lean_types::lean::exception::Exception::from_obj)
-        };
         let ctx = t.inner().ctx().clone();
         let Some(snap) = ctx.tac_snap_q().get().cloned() else {
             return run(t);
@@ -381,7 +376,7 @@ pub(crate) mod typed {
                     "reuse stopped: guard failed at {}",
                     s.as_str()
                 ));
-                let k = Closure::from_fn_local(1, |_| Obj::boxed(0));
+                let k = Closure::from_fn(1, |_| Obj::boxed(0));
                 let _: Obj = lean_types::externs::init::util::dbg_trace(msg, k.into_obj());
             }
         }
@@ -391,13 +386,12 @@ pub(crate) mod typed {
 
     /// `withExporting (isExporting := e) x`: outside a module, or with the flag already `e`, `x`
     /// alone; otherwise the flag set for `x` and restored after it, error or not.
-    pub(super) fn with_exporting(m: &mut TermM<'_>, x: Obj, is_exporting: bool) -> TermResult<Obj> {
+    pub(super) fn with_exporting<R>(
+        m: &mut TermM<'_>,
+        is_exporting: bool,
+        run: impl FnOnce(&mut TermM<'_>) -> TermResult<R>,
+    ) -> TermResult<R> {
         use lean_types::lean::environment::{EnvironmentHeaderApi as _, LeanEnvironmentApi as _};
-        let run = |m: &mut TermM<'_>| {
-            Closure::from_obj(x)
-                .into_call(m, vec![])
-                .map_err(lean_types::lean::exception::Exception::from_obj)
-        };
         let env = lean_env(m);
         let (is_module, old) = (
             crate::env::environment::header(&env).is_module(),
@@ -1297,36 +1291,21 @@ pub fn synthesize_synthetic_mvar(
             ctx,
             kind,
             delay_on_m_vars,
-        } => {
-            let (tactic_code, kind, delay) = (tactic_code.clone(), kind.clone(), delay_on_m_vars);
-            let k = Closure::from_monadic_fn_local::<lean_types::monad::TermFamily>(
-                0,
-                move |m, _args| {
-                    (|| -> TermResult<bool> {
-                        if !run_tactics {
-                            return Ok(false);
-                        }
-                        if delay {
-                            let ty = crate::meta::tactic_util::exports::get_type(
-                                m.inner_mut(),
-                                mvar_id.clone(),
-                            )?;
-                            let ty = crate::elab::term::term_elab_m::instantiate_mvars_spec(m, ty)?;
-                            if crate::data::vocab::expr::has_expr_mvar_ex(ty) {
-                                return Ok(false);
-                            }
-                        }
-                        run_tactic(m, mvar_id.clone(), tactic_code.clone(), kind.clone(), true)?;
-                        Ok(true)
-                    })()
-                    .map(|b| lean_obj::Obj::boxed(b as usize))
-                    .map_err(|e| e.into_obj())
-                },
-            );
-            let r =
-                crate::elab::term::term_elab_m::with_saved_context(m, ctx.clone(), k.into_obj())?;
-            Ok(r.unbox().unwrap_or(0) != 0)
-        }
+        } => crate::elab::term::term_elab_m::with_saved_context_r(m, ctx, |m| {
+            if !run_tactics {
+                return Ok(false);
+            }
+            if delay_on_m_vars {
+                let ty =
+                    crate::meta::tactic_util::exports::get_type(m.inner_mut(), mvar_id.clone())?;
+                let ty = crate::elab::term::term_elab_m::instantiate_mvars_spec(m, ty)?;
+                if crate::data::vocab::expr::has_expr_mvar_ex(ty) {
+                    return Ok(false);
+                }
+            }
+            run_tactic(m, mvar_id, tactic_code.clone(), kind.clone(), true)?;
+            Ok(true)
+        }),
         _ => unreachable!("SyntheticMVarKind has four constructors"),
     })
 }
@@ -1451,27 +1430,16 @@ pub fn report_stuck_synthetic_mvar(
             ctx,
             delay_on_m_vars: true,
             ..
-        } => {
-            let mv = mvar_id.clone();
-            let k = Closure::from_monadic_fn_local::<lean_types::monad::TermFamily>(
-                0,
-                move |m, _args| {
-                    crate::elab::term::term_elab_m::with_mvar_context(m, &mv.clone(), |m| {
-                        let decl = crate::elab::term::term_elab_m::get_mvar_decl(m, mv.clone())?;
-                        let msg = MessageData::compose(
-                            text("tactic execution is stuck, goal contains metavariables"),
-                            crate::data::vocab::message_format::indent_expr_port(
-                                decl.r#type().clone(),
-                            ),
-                        );
-                        crate::core::rt::monad_env::throw_error::<_, Obj>(m, msg)
-                    })
-                    .map_err(|e| e.into_obj())
-                },
-            );
-            crate::elab::term::term_elab_m::with_saved_context(m, ctx.clone(), k.into_obj())?;
-            Ok(())
-        }
+        } => crate::elab::term::term_elab_m::with_saved_context_r(m, ctx, |m| {
+            crate::elab::term::term_elab_m::with_mvar_context(m, &mvar_id, |m| {
+                let decl = crate::elab::term::term_elab_m::get_mvar_decl(m, mvar_id.clone())?;
+                let msg = MessageData::compose(
+                    text("tactic execution is stuck, goal contains metavariables"),
+                    crate::data::vocab::message_format::indent_expr_port(decl.r#type().clone()),
+                );
+                crate::core::rt::monad_env::throw_error(m, msg)
+            })
+        }),
         _ => {
             let msg = slean_init::system::init::util::mk_panic_message_with_decl(
                 &LString::new("Lean.Elab.SyntheticMVars"),
@@ -1577,59 +1545,44 @@ pub fn resume_postponed(
     crate::elab::term::term_elab_m::with_ref(m, &stx2, move |m| {
         crate::elab::term::term_elab_m::with_mvar_context(m, &mvar_id.clone(), move |m| {
             let s = crate::elab::term::term_elab_m::save_state(m)?;
-            let (stx3, mv) = (stx.clone(), mvar_id.clone());
-            let body = Closure::from_monadic_fn_local::<lean_types::monad::TermFamily>(
-                0,
-                move |m, _args| {
-                    (|| -> TermResult<bool> {
-                    let decl = crate::elab::term::term_elab_m::get_mvar_decl(m, mv.clone())?;
-                    let expected_type = crate::elab::term::term_elab_m::instantiate_mvars_spec(m, decl.r#type().clone())?;
-                    let (stx4, mv2) = (stx3.clone(), mv.clone());
-                    with_info_hole_term(m, &mv.clone(), move |m| {
-                        let (stx5, et) = (stx4.clone(), expected_type.clone());
-                        let x = Closure::from_monadic_fn_local::<lean_types::monad::TermFamily>(0, move |m, _args| {
-                            (|| -> TermResult<Expr> {
-                                let result = crate::elab::synthetic_m_vars::resume_elab_term(
-                                    m,
-                                    stx5.clone(),
-                                    lean_types::Option::some(et.clone()),
-                                    !postpone_on_error,
-                                )?;
-                                crate::elab::term::term_elab_m::with_ref(m, &stx5.clone(), |m| {
-                                    crate::elab::term::term_elab_m::ensure_has_type(m, lean_types::Option::some(et.clone()), result, lean_types::Option::none(), lean_types::Option::none())
-                                })
-                            })()
-                            .map(Value::into_obj)
-                            .map_err(|e| e.into_obj())
-                        });
-                        let result = crate::elab::term::term_elab_m::with_term_info_context_prime(
+            let anonymous =
+                <lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::anonymous;
+            let body = |m: &mut TermM<'_>| {
+                let decl = crate::elab::term::term_elab_m::get_mvar_decl(m, mvar_id.clone())?;
+                let expected_type = crate::elab::term::term_elab_m::instantiate_mvars_spec(
+                    m,
+                    decl.r#type().clone(),
+                )?;
+                let expected = || lean_types::Option::some(expected_type.clone());
+                let elab = |m: &mut TermM<'_>| {
+                    let result = resume_elab_term(m, stx.clone(), expected(), !postpone_on_error)?;
+                    crate::elab::term::term_elab_m::with_ref(m, &stx, |m| {
+                        crate::elab::term::term_elab_m::ensure_has_type(
                             m,
-                            <lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::anonymous(),
-                            stx4.clone(),
-                            x.into_obj(),
+                            expected(),
+                            result,
                             lean_types::Option::none(),
                             lean_types::Option::none(),
-                            false,
-                            false,
-                        )?;
-                        if typed::occurs_check(m, &mv2, &result) {
-                            crate::elab::builtin_term::mvar_id_assign_spec(m, mv2.clone(), result)?;
-                            Ok(true)
-                        } else {
-                            Ok(false)
-                        }
+                        )
                     })
-                })()
-                .map(|b| lean_obj::Obj::boxed(b as usize))
-                .map_err(|e| e.into_obj())
-                },
-            );
-            match crate::elab::term::term_elab_m::with_saved_context(
-                m,
-                saved_context.clone(),
-                body.into_obj(),
-            ) {
-                Ok(r) => Ok(r.unbox().unwrap_or(0) != 0),
+                };
+                with_info_hole_term(m, &mvar_id, |m| {
+                    let result = crate::elab::term::term_elab_m::with_term_info_context_r(
+                        m,
+                        anonymous(),
+                        stx.clone(),
+                        lean_types::Option::none(),
+                        elab,
+                    )?;
+                    let assigned = typed::occurs_check(m, &mvar_id, &result);
+                    if assigned {
+                        crate::elab::builtin_term::mvar_id_assign_spec(m, mvar_id.clone(), result)?;
+                    }
+                    Ok(assigned)
+                })
+            };
+            match crate::elab::term::term_elab_m::with_saved_context_r(m, &saved_context, body) {
+                Ok(r) => Ok(r),
                 Err(ex)
                     if crate::env::exception::is_interrupt(&ex)
                         || crate::env::core_m::is_runtime(ex.clone()) =>
@@ -1866,25 +1819,6 @@ pub fn maybe_without_recovery(
     })
 }
 
-/// A `TacticM` closure over a Rust action (transient: passed to a compiled callee that runs it
-/// synchronously).
-fn tactic_closure(
-    f: impl Fn(&mut lean_types::monad::TacticM<'_>) -> TermResult<Obj> + 'static,
-) -> Obj {
-    Closure::from_monadic_fn_local::<lean_types::monad::TacticFamily>(0, move |t, _args| {
-        f(t).map_err(|e| e.into_obj())
-    })
-    .into_obj()
-}
-
-/// A `TermElabM` closure over a Rust action (transient, as `tactic_closure`).
-fn term_closure(f: impl Fn(&mut TermM<'_>) -> TermResult<Obj> + 'static) -> Obj {
-    Closure::from_monadic_fn_local::<lean_types::monad::TermFamily>(0, move |m, _args| {
-        f(m).map_err(|e| e.into_obj())
-    })
-    .into_obj()
-}
-
 /// `runTactic mvarId tacticCode kind report`: the `by` block `tacticCode` run on `mvarId`, which
 /// is then assigned. Leaving an exporting context for a proposition, the tactics run on a fresh
 /// metavariable whose value is abstracted into an auxiliary theorem. With `report`, unsolved goals
@@ -1897,18 +1831,12 @@ pub fn run_tactic(
     kind: lean_types::lean::elab::term::term_elab_m::TacticMVarKind,
     report: bool,
 ) -> TermResult<()> {
-    let k = term_closure(move |m| {
-        run_tactic_core(
-            m,
-            mvar_id.clone(),
-            tactic_code.clone(),
-            kind.clone(),
-            report,
-        )
-        .map(|()| Obj::boxed(0))
-    });
-    crate::elab::term::term_elab_m::without_auto_bound_implicit(m, k)?;
-    Ok(())
+    use lean_types::lean::elab::term::term_elab_m::ContextApi as _;
+    let ctx = m.ctx().clone();
+    let ctx = ctx.with_auto_bound_implicit_context(lean_types::Option::none());
+    m.with_ctx(&ctx, |m| {
+        run_tactic_core(m, mvar_id, tactic_code, kind, report)
+    })
 }
 
 /// `runTactic`'s body under `withoutAutoBoundImplicit`.
@@ -1956,7 +1884,8 @@ fn run_tactic_core(
     } else {
         mvar_id.clone()
     };
-    let body = term_closure(move |m| {
+    let exporting = was_exporting && !is_no_longer_exporting;
+    typed::with_exporting(m, exporting, |m| {
         run_tactic_exporting(
             m,
             &mvar_id,
@@ -1967,10 +1896,7 @@ fn run_tactic_core(
             was_exporting,
             is_no_longer_exporting,
         )
-        .map(|()| Obj::boxed(0))
-    });
-    typed::with_exporting(m, body, was_exporting && !is_no_longer_exporting)?;
-    Ok(())
+    })
 }
 
 /// `runTactic`'s `tryCatchRuntimeEx` block, in the exporting context it selected.
@@ -1989,60 +1915,33 @@ fn run_tactic_exporting(
     let r = lean_obj::except::try_catch_runtime(
         m,
         |m| -> TermResult<()> {
-            let (code, kind2, mv2) = (tactic_code.clone(), kind.clone(), mvar_id2.clone());
-            let remaining_goals = with_info_hole_term(m, mvar_id, move |m| {
-                let (code, kind2) = (code.clone(), kind2.clone());
-                let x = tactic_closure(move |t| {
-                    let code = code.clone();
-                    maybe_without_recovery_r(t, &kind2, move |t| {
-                        let code2 = code.clone();
-                        let inner = tactic_closure(move |t| {
-                            // Also an info node on the `by` keyword itself: the token may be
-                            // canonical and thus shown in the info view (#1990).
-                            let code3 = code2.clone();
-                            let by_kw = tactic_closure(move |t| {
-                                let eval = Closure::from_monadic_fn::<
-                                    lean_types::monad::TacticFamily,
-                                >(1, |t, mut args| {
-                                    let stx = Syntax::from_obj(args.pop().expect("one argument"));
-                                    crate::tactic::elab::tactic::basic::exports::eval_tactic_export(
-                                        t, stx,
-                                    )
-                                    .map(|()| lean_obj::Obj::boxed(0))
-                                    .map_err(|e| e.into_obj())
-                                });
-                                crate::tactic::elab::tactic::builtin_tactic::exports::with_narrowed_arg_tactic_reuse_spec(
-                                    t,
-                                    ::lean_obj::retype(lean_obj::Nat::small(1)),
-                                    eval.into_obj(),
-                                    ::lean_obj::retype(code3.clone()),
-                                )
-                            });
-                            crate::tactic::elab::tactic::basic::exports::with_tactic_info_context(
-                                t,
-                                slean_init::core_data::init::prelude::syntax_get_arg(
-                                    &code2,
-                                    &lean_obj::Nat::small(0),
-                                ),
-                                by_kw,
-                            )
-                        });
-                        crate::tactic::elab::tactic::basic::exports::with_tactic_info_context(
-                            t,
-                            code.clone(),
-                            inner,
-                        )?;
-                        // Pending tactic metavariables may escape `evalTactic` (#4436): no
-                        // incrementality, so that they cannot be confused for top-level blocks.
-                        let synth = tactic_closure(|t| {
-                            synthesize_synthetic_mvars(t.inner_mut(), PostponeBehavior::No, false)?;
-                            Ok(Obj::boxed(0))
-                        });
-                        typed::without_tactic_incrementality(t, true, synth)?;
-                        Ok(Obj::boxed(0))
+            crate::tactic::init_ports();
+            use crate::tactic::elab::tactic::basic::with_tactic_info_context;
+            use crate::tactic::elab::tactic::builtin_tactic::{
+                eval_narrowed, with_narrowed_arg_tactic_reuse,
+            };
+            // Also an info node on the `by` keyword itself: the token may be canonical and thus
+            // shown in the info view (#1990).
+            let by_kw = slean_init::core_data::init::prelude::syntax_get_arg(
+                tactic_code,
+                &lean_obj::Nat::small(0),
+            );
+            let run = |t: &mut lean_types::monad::TacticM<'_>| {
+                maybe_without_recovery_r(t, kind, |t| {
+                    with_tactic_info_context(t, tactic_code, |t| {
+                        with_tactic_info_context(t, &by_kw, |t| {
+                            with_narrowed_arg_tactic_reuse(t, 1, eval_narrowed, tactic_code)
+                        })
+                    })?;
+                    // Pending tactic metavariables may escape `evalTactic` (#4436): no
+                    // incrementality, so that they cannot be confused for top-level blocks.
+                    typed::without_tactic_incrementality(t, true, |t| {
+                        synthesize_synthetic_mvars(t.inner_mut(), PostponeBehavior::No, false)
                     })
-                });
-                crate::tactic::elab::tactic::basic::exports::tactic_run(m, mv2.clone(), x)
+                })
+            };
+            let remaining_goals = with_info_hole_term(m, mvar_id, |m| {
+                crate::tactic::elab::tactic::basic::run(m, mvar_id2, run)
             })?;
             if remaining_goals.iter().next().is_some() {
                 if report {
@@ -2070,28 +1969,25 @@ fn run_tactic_exporting(
                     crate::data::vocab::expr::mk_mvar(mvar_id2.clone()),
                 );
                 if !crate::data::vocab::expr::is_fvar(&e) {
-                    let (mv, e2) = (mvar_id.clone(), e.clone());
-                    e = crate::elab::term::term_elab_m::with_mvar_context(m, mvar_id2, move |m| {
-                        let (mv, e3) = (mv.clone(), e2.clone());
-                        let abs = term_closure(move |m| {
-                            // Like `abstractProof`, but with the expected rather than the given
-                            // type, which might not make sense outside the module (#11672).
-                            let ty = crate::meta::tactic_util::exports::get_type(
-                                m.inner_mut(),
-                                mv.clone(),
-                            )?;
-                            let cache = !crate::data::util::sorry::has_sorry(&e3);
-                            crate::meta::closure::exports::mk_aux_theorem(
-                                m.inner_mut(),
-                                ty,
-                                e3.clone(),
-                                true,
-                                lean_types::Option::none(),
-                                cache,
-                            )
-                            .map(Value::into_obj)
-                        });
-                        typed::with_exporting(m, abs, was_exporting).map(Expr::from_obj)
+                    // Like `abstractProof`, but with the expected rather than the given type,
+                    // which might not make sense outside the module (#11672).
+                    let abstracted = |m: &mut TermM<'_>| {
+                        let ty = crate::meta::tactic_util::exports::get_type(
+                            m.inner_mut(),
+                            mvar_id.clone(),
+                        )?;
+                        let cache = !crate::data::util::sorry::has_sorry(&e);
+                        crate::meta::closure::exports::mk_aux_theorem(
+                            m.inner_mut(),
+                            ty,
+                            e.clone(),
+                            true,
+                            lean_types::Option::none(),
+                            cache,
+                        )
+                    };
+                    e = crate::elab::term::term_elab_m::with_mvar_context(m, mvar_id2, |m| {
+                        typed::with_exporting(m, was_exporting, abstracted)
                     })?;
                 }
                 crate::elab::builtin_term::mvar_id_assign_spec(m, mvar_id.clone(), e)?;

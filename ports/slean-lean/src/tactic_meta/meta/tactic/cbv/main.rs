@@ -28,7 +28,7 @@ use lean_types::lean::meta::sym::simp::simp_m::{
 };
 use lean_types::lean::meta::sym::sym_m::{ConfigApi as SymConfigApi, ContextApi as SymContextApi};
 use lean_types::lean::meta::tactic::cbv::cbv_simproc::{CbvSimprocs, CbvSimprocsApi};
-use lean_types::monad::{MetaM, SimpFamily, SimpM, SymFamily, SymM};
+use lean_types::monad::{MetaM, SimpFamily, SimpM, SymM};
 use lean_types::prelude::*;
 use lean_types::{List, Option as LOption};
 
@@ -70,12 +70,9 @@ fn simp_config(max_steps: Nat) -> SimpConfig {
 /// `Sym.SymM.run x`, `x` a Rust function in `SymM`.
 fn sym_m_run<T: Value>(
     m: &mut MetaM<'_>,
-    x: impl Fn(&mut SymM<'_>) -> Res<T> + 'static,
+    x: impl FnOnce(&mut SymM<'_>) -> Res<T>,
 ) -> MetaResult<T> {
-    let c = Closure::from_monadic_fn_local::<SymFamily>(0, move |s, _| {
-        x(s).map(Value::into_obj).map_err(Value::into_obj)
-    });
-    crate::sym::sym_m::entry_sym_m_run(m, c.into_obj()).map(lean_obj::Value::from_obj)
+    crate::sym::sym_m::sym_m_run(m, x)
 }
 
 /// `SimpM.run' x methods config`, `x` a Rust function in `SimpM`.
@@ -83,13 +80,9 @@ fn simp_m_run_prime<T: Value>(
     s: &mut SymM<'_>,
     methods: Methods,
     config: SimpConfig,
-    x: impl Fn(&mut SimpM<'_>) -> Res<T> + 'static,
+    x: impl FnOnce(&mut SimpM<'_>) -> Res<T>,
 ) -> Res<T> {
-    let c = Closure::from_monadic_fn_local::<SimpFamily>(0, move |d, _| {
-        x(d).map(Value::into_obj).map_err(Value::into_obj)
-    });
-    crate::sym::simp::simp_m::entry_simp_m_run_prime(s, c.into_obj(), methods, config)
-        .map(lean_obj::Value::from_obj)
+    crate::sym::simp::simp_m::simp_m_run_prime(s, &methods, config, x)
 }
 
 /// `Sym.withoutShareCommonChecks x`: `x` with the `shareCommon` invariant checks off.
