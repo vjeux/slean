@@ -201,6 +201,8 @@ pub(crate) const TABLE: Table = &[
         "oracle kernel-rules --stock {stock}",
         Full(Lean, 8, Release),
     ),
+    // What slean has in Rust, each function beside the code that Lean compiles its definition to.
+    ("oracle ports --slean {lean}", Full(Lean, 13, Cycle)),
     // The library's functions, by the machine code that slean has for them, and once more with whatever runs in the interpreter compiled at
     // its first call.
     (
