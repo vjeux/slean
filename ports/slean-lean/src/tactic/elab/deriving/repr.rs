@@ -9,7 +9,7 @@ use super::util::{K_DECL_VAL_SIMPLE, K_EXPLICIT, K_EXPLICIT_BINDER, K_TERMINATIO
 use crate::core::rt::views::ExprExt;
 use crate::meta::basic::MetaOps;
 use crate::meta::imports::MetaResult;
-use crate::tactic::quote::{Q, decl, mk_ident};
+use crate::tactic::quote::{Q, decl, mk_ident, separated};
 use lean_obj::{LArray, LString, LeanStatic, Nat};
 use lean_types::init::prelude::{Name, Preresolved, PreresolvedApi, SourceInfo, SourceInfoApi};
 use lean_types::init::prelude::{Syntax, SyntaxApi};
@@ -85,17 +85,6 @@ names! {
 
 fn mkq(m: &MetaM<'_>) -> Q {
     Q::new(m.inner().ctx())
-}
-
-fn sep_by(q: &Q, xs: Vec<Syntax>, sep: &str) -> Vec<Syntax> {
-    let mut out = Vec::with_capacity(xs.len() * 2);
-    for (i, x) in xs.into_iter().enumerate() {
-        if i > 0 {
-            out.push(q.atom(sep));
-        }
-        out.push(x);
-    }
-    out
 }
 
 /// An identifier of the quotation that resolved to `full` (and, with `ns`, to the namespace of
@@ -454,7 +443,7 @@ fn mk_alts(
                     q.null(ctor_args),
                 ],
             ));
-            let pats = sep_by(&q, patterns, ",");
+            let pats = separated(patterns, ",");
             let prec = || q.ident("prec", N_PREC.get(), vec![]);
             let cond = q.node(
                 &K_IF,
@@ -520,7 +509,7 @@ pub fn mk_body_for_induct(
     let discrs = u::mk_discrs(m, header, ind_val);
     let alts = mk_alts(m, header, ind_val, aux_fun_name)?;
     let q = mkq(m);
-    let discrs = sep_by(&q, discrs, ",");
+    let discrs = separated(discrs, ",");
     Ok(q.node(
         &K_MATCH,
         vec![

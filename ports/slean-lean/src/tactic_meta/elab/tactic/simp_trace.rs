@@ -225,8 +225,8 @@ fn opt_node(i: &lean_types::init::prelude::SourceInfo, x: &Option<Syntax>) -> Sy
 
 /// `$[only%$o]?`: the `only` atom at the user's token.
 fn only_node(i: &lean_types::init::prelude::SourceInfo, only: &Option<Syntax>) -> Syntax {
-    use crate::tactic_meta::quote::{atom, info, null_node};
-    null_node(i, only.iter().map(|tok| atom(&info(tok), "only")).collect())
+    use crate::tactic_meta::quote::{null_node, token};
+    null_node(i, only.iter().map(|tok| token("only", tok)).collect())
 }
 
 /// `[$argsArray,*]` inline: `[`, the arguments separated by `mkAtom ","`, `]`.
@@ -353,7 +353,7 @@ fn eval_simp_trace_body(
     stx: &Syntax,
 ) -> TacticResult<lean_types::lean::meta::tactic::simp::types::Diagnostics> {
     use crate::core::rt::core_m::CoreOps;
-    use crate::tactic_meta::quote::{atom, info, node};
+    use crate::tactic_meta::quote::{info, node, token};
     use lean_types::lean::elab::tactic::simp::MkSimpContextResultApi;
     use lean_types::lean::meta::tactic::simp::types::StatsApi;
     let Some(s) = match_simp_trace(stx) else {
@@ -376,7 +376,7 @@ fn eval_simp_trace_body(
             &i,
             kind,
             vec![
-                atom(&info(&s.tk), tok),
+                token(tok, &s.tk),
                 cfg.clone(),
                 opt_node(&i, &s.discharger),
                 only_node(&i, &s.only),
@@ -456,7 +456,7 @@ fn eval_simp_all_trace_body(
     stx: &Syntax,
 ) -> TacticResult<lean_types::lean::meta::tactic::simp::types::Diagnostics> {
     use crate::core::rt::core_m::CoreOps;
-    use crate::tactic_meta::quote::{atom, info, node};
+    use crate::tactic_meta::quote::{info, node, token};
     use lean_types::lean::elab::tactic::simp::MkSimpContextResultApi;
     use lean_types::lean::meta::tactic::simp::types::StatsApi;
     // `(tactic| simp_all?%$tk $[!%$bang]? $cfg:optConfig $(discharger)? $[only%$o]? $[[$args,*]]?)`
@@ -513,7 +513,7 @@ fn eval_simp_all_trace_body(
             &i,
             kind,
             vec![
-                atom(&info(&s.tk), tok),
+                token(tok, &s.tk),
                 cfg.clone(),
                 opt_node(&i, &s.discharger),
                 only_node(&i, &s.only),
@@ -569,7 +569,7 @@ fn eval_dsimp_trace_body(
     stx: &Syntax,
 ) -> TacticResult<lean_types::lean::meta::tactic::simp::types::Diagnostics> {
     use crate::core::rt::core_m::CoreOps;
-    use crate::tactic_meta::quote::{atom, info, node};
+    use crate::tactic_meta::quote::{atom, info, node, token};
     use lean_types::lean::elab::tactic::simp::MkSimpContextResultApi;
     use lean_types::lean::meta::tactic::simp::types::StatsApi;
     // `(tactic| dsimp?%$tk $[!%$bang]? $cfg:optConfig $[only%$o]? $[[$args,*]]? $(loc)?)`
@@ -624,7 +624,7 @@ fn eval_dsimp_trace_body(
         &i,
         kind,
         vec![
-            atom(&info(&s.tk), tok),
+            token(tok, &s.tk),
             s.cfg.clone(),
             crate::tactic_meta::quote::null_node(&i, vec![]),
             only_node(&i, &s.only),
