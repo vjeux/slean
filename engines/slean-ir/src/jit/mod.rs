@@ -33,7 +33,7 @@ use crate::abi::{self, Obj};
 use crate::c_fn::CFn;
 use crate::code::{FnId, intern, name_of};
 use crate::interp::{self, Env, Named, SharedEnv};
-use crate::name::Name;
+use crate::name::{Name, Owner};
 use crate::native::{self, Kind};
 use crate::opt::judged::Judged;
 use crate::opt::own::Granted;
@@ -57,6 +57,7 @@ mod registers;
 pub mod shim;
 mod small;
 mod stack_alloc;
+pub mod users;
 #[cfg(test)]
 mod written;
 pub(crate) use stack_alloc::fits_frame;
@@ -1175,6 +1176,8 @@ enum Backend {
             usize,
             cranelift_codegen::isa::unwind::winx64::UnwindInfo,
         )>,
+        /// spec 010 FR103: the users' functions defined whose code has no address yet, each with its size.
+        users: Vec<(FuncId, usize)>,
         /// spec 015 FR35 (`SLEAN_DEBUG=perf-map`): the functions defined whose perf map entries
         /// wait for their address: each one's code size and name.
         perf: Vec<(FuncId, usize, String)>,
@@ -1671,6 +1674,7 @@ impl Jit {
                 module: Box::new(module),
                 handle,
                 unwind: Vec::new(),
+                users: Vec::new(),
                 perf: Vec::new(),
             },
             fctx: FunctionBuilderContext::new(),
@@ -2531,9 +2535,16 @@ impl Jit {
         define_code(self.m(), func, &mut ctx, name)?;
         self.record_unwind(func, &ctx)
             .map_err(|e| format!("{name}: {e}"))?;
+        let size = ctx.compiled_code().map_or(0, |c| c.code_buffer().len());
+        // (Lean runs the others as machine code, its own library's and a precompiled one's)
+        let owner = name_of(self.env.id(name)).owner();
+        if let Backend::Jit { users, .. } = &mut self.backend
+            && !matches!(owner, Some(Owner::Library | Owner::Build(_)))
+        {
+            users.push((func, size));
+        }
         if perf_map::enabled() {
             let tier = if self.counts_runs { 1 } else { 2 };
-            let size = ctx.compiled_code().map_or(0, |c| c.code_buffer().len());
             if let Backend::Jit { perf, .. } = &mut self.backend {
                 perf.push((func, size, format!("[jit{tier}] {name}")));
             }
@@ -2587,18 +2598,22 @@ impl Jit {
     }
 
     /// Registers the unwind information of the functions finalized since the last call with the
-    /// system unwinder (`__register_frame` on Unix; `RtlAddFunctionTable` on Windows x64), and
-    /// lists them in perf's map under `SLEAN_DEBUG=perf-map` (spec 015 FR35).
+    /// system unwinder (`__register_frame` on Unix; `RtlAddFunctionTable` on Windows x64), notes where the users' are
+    /// ([`users`]), and lists them in perf's map under `SLEAN_DEBUG=perf-map` (spec 015 FR35).
     fn register_unwind_info(&mut self) -> Result<(), String> {
         let Backend::Jit {
             module,
             unwind,
+            users,
             perf,
             ..
         } = &mut self.backend
         else {
             return Ok(());
         };
+        for (func, size) in users.drain(..) {
+            users::note(module.get_finalized_function(func) as usize, size);
+        }
         if !perf.is_empty() {
             let entries: Vec<_> = perf
                 .drain(..)

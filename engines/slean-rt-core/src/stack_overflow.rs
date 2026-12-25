@@ -5,6 +5,7 @@
 
 #[cfg(unix)]
 use core::ffi::c_void;
+use slean_base::sync::OnceLock;
 
 /// The stack that a thread runs on, for the end of a run on it.
 #[cfg(unix)]
@@ -53,6 +54,104 @@ pub(crate) fn set_noted_stack(stack: Stack) {
     STACK.set(stack);
 }
 
+/// spec 010 FR103: what Lean's interpreter says where a recursion has used up the stack, and which code Lean would interpret. slean
+/// compiles that code just in time, and such code doesn't look at how much is left: the handler finds it at the stack's end.
+struct DeepRecursion {
+    /// Whether an address is in it. (Asked in a signal handler.)
+    interprets: fn(usize) -> bool,
+    /// The error, as an exception's that nothing catches is said.
+    uncaught: String,
+    /// How long what stands before the error itself is there.
+    before: usize,
+}
+
+static DEEP_RECURSION: OnceLock<DeepRecursion> = OnceLock::new();
+
+/// See [`DeepRecursion`]: set as a process starts that runs Lean code just in time.
+pub fn on_deep_recursion(interprets: fn(usize) -> bool, says: &str) {
+    let uncaught = slean_base::panic::uncaught_says("lean::throwable", says);
+    let _ = DEEP_RECURSION.set(DeepRecursion {
+        interprets,
+        before: uncaught.len() - says.len(),
+        uncaught,
+    });
+}
+
+impl DeepRecursion {
+    /// The recursion that has used up the stack whose lowest address is `low`, if it's one that Lean would interpret: if such
+    /// code has a call in the last [`slean_base::stack::MARGIN`] bytes, which Lean's interpreter leaves free. (A return address that an
+    /// earlier call left in a frame counts too: then a recursion of Lean's own is taken for the user's.)
+    ///
+    /// # Safety
+    /// The calling thread's stack can be read from `low` up to `top`.
+    unsafe fn at(low: usize, top: usize) -> Option<&'static DeepRecursion> {
+        let deep = DEEP_RECURSION.get()?;
+        let word = size_of::<usize>();
+        let last = low.next_multiple_of(word)..top.min(low + slean_base::stack::MARGIN);
+        // SAFETY: the caller's contract; any bytes are a word.
+        let returns_to = |at: usize| (deep.interprets)(unsafe { *(at as *const usize) });
+        last.step_by(word).any(returns_to).then_some(deep)
+    }
+}
+
+thread_local! {
+    /// Whether this thread runs a program's `main` for `lean --run` ([`running_main`]).
+    static MAIN: core::cell::Cell<bool> = const { core::cell::Cell::new(false) };
+}
+
+/// Runs `f`, a program's `main` for `lean --run`: Lean's shell takes the error of a deep recursion there, which passes every handler
+/// of the program's, says it and ends with 1. Anywhere else nothing takes it, and the process is aborted.
+pub fn running_main<R>(f: impl FnOnce() -> R) -> R {
+    let before = MAIN.replace(true);
+    let r = f();
+    MAIN.set(before);
+    r
+}
+
+/// Whether the calling thread is in [`running_main`].
+pub fn runs_main() -> bool {
+    MAIN.try_with(core::cell::Cell::get).unwrap_or(false)
+}
+
+/// The end of `lean --run` after a deep recursion, in the handler: what the program has written goes out first, to its files too.
+/// Another thread may hold a stream for good, so nobody waits longer than two seconds.
+fn end_main(deep: &DeepRecursion) -> ! {
+    say(&deep.uncaught.as_bytes()[deep.before..]);
+    // SAFETY: a handler and a thread that only end the process; with no stream named, all that are open are written.
+    unsafe {
+        #[cfg(unix)]
+        {
+            extern "C" fn end(_: i32) {
+                crate::ending::force_exit(1)
+            }
+            libc::signal(libc::SIGALRM, end as *const () as usize);
+            libc::alarm(2);
+        }
+        #[cfg(windows)]
+        {
+            use windows_sys::Win32::System::Threading::{CreateThread, Sleep};
+            unsafe extern "system" fn end(_: *mut core::ffi::c_void) -> u32 {
+                // SAFETY: it has no preconditions.
+                unsafe { Sleep(2000) };
+                crate::ending::force_exit(1)
+            }
+            let none = core::ptr::null();
+            CreateThread(none, 0, Some(end), none.cast(), 0, core::ptr::null_mut());
+        }
+        libc::fflush(core::ptr::null_mut());
+    }
+    crate::ending::force_exit(1)
+}
+
+/// Writes `message` straight to the standard error, for a handler.
+fn say(message: &[u8]) {
+    // SAFETY: the bytes of a live slice. (fits: a message of a few lines)
+    unsafe { libc::write(2, message.as_ptr().cast(), message.len() as _) };
+}
+
+/// What's said of a stack overflow that isn't an interpreted recursion's.
+const OVERFLOW: &str = "\nStack overflow detected. Aborting.\n";
+
 /// How much of a stopped thread's stack stays beside what others may read: frames whose size is not
 /// known to the byte.
 #[cfg(target_os = "linux")]
@@ -88,8 +187,9 @@ pub(crate) fn give_back_stack() {
     }
 }
 
+/// The lowest address of the calling thread's stack, if `addr` is one of its guard's: the stack has run over.
 #[cfg(unix)]
-fn is_within_stack_guard(addr: *mut c_void) -> bool {
+fn stack_that_ends_at(addr: usize) -> Option<usize> {
     let noted = STACK.try_with(core::cell::Cell::get);
     let (low, said) = match noted {
         Ok(on) if on.low != 0 => (on.low, on.said),
@@ -106,7 +206,15 @@ fn is_within_stack_guard(addr: *mut c_void) -> bool {
     // have stack frames that big. The stack guard is *below* the stack.
     // SAFETY: `sysconf` has no preconditions.
     let guard = unsafe { libc::sysconf(libc::_SC_PAGESIZE) } as usize;
-    low.wrapping_sub(guard) <= addr as usize && (addr as usize) < low + above
+    let is = low.wrapping_sub(guard) <= addr && addr < low + above;
+    // (else it begins with the page above the one that was touched)
+    is.then(|| {
+        if said {
+            low
+        } else {
+            (addr / guard + 1) * guard
+        }
+    })
 }
 
 /// The address of the instruction a signal's context stopped at (0 where unknown).
@@ -152,14 +260,18 @@ extern "C" fn segv_handler(signum: i32, info: *mut libc::siginfo_t, context: *mu
     // context; `write`, `abort` and `sigaction` are async-signal-safe; an all-zero `sigaction`
     // (integers, a signal mask, a handler address) is a valid value.
     unsafe {
-        if is_within_stack_guard((*info).si_addr()) {
+        if let Some(low) = stack_that_ends_at((*info).si_addr().addr()) {
+            let deep = DeepRecursion::at(low, noted_stack().first);
+            if let Some(deep) = deep.filter(|_| runs_main()) {
+                end_main(deep)
+            }
             slean_base::crash::note("stack overflow", b"");
-            let msg = b"\nStack overflow detected. Aborting.\n";
+            let msg = deep.map_or(OVERFLOW, |deep| &deep.uncaught).as_bytes();
             // spec 044 FR10: in a session, only the session ends
             if !crate::stop::in_system_code(stopped_at(context)) {
                 crate::stop::stop(crate::stop::ABORTED, msg);
             }
-            libc::write(2, msg.as_ptr() as *const c_void, msg.len());
+            say(msg);
             crate::runs::fatal(libc::SIGABRT, true);
             libc::abort();
         } else {
@@ -167,7 +279,7 @@ extern "C" fn segv_handler(signum: i32, info: *mut libc::siginfo_t, context: *mu
             if may_not(signum, info) {
                 let msg = b"\nAn access that this memory doesn't allow. (What is read of a module's file is read-only: unsafe or \
 foreign code may have written into an object that isn't its own.) Aborting.\n";
-                libc::write(2, msg.as_ptr() as *const c_void, msg.len());
+                say(msg);
             }
             slean_base::crash::note_signal(signum);
             crate::runs::fatal(signum, true);
@@ -185,20 +297,20 @@ unsafe extern "system" fn veh_handler(
 ) -> i32 {
     use windows_sys::Win32::Foundation::EXCEPTION_STACK_OVERFLOW;
     use windows_sys::Win32::System::Diagnostics::Debug::EXCEPTION_CONTINUE_SEARCH;
-    // SAFETY: Windows invokes the vectored handler with valid `info` and `ExceptionRecord`; on
-    // stack overflow we write a static message to fd 2 and abort immediately.
+    // SAFETY: Windows invokes the vectored handler with valid `info`, `ExceptionRecord` and `ContextRecord`; on stack overflow
+    // the stack is read above the pointer that the thread had, then something is written to fd 2, and the process ends.
     unsafe {
         if !info.is_null()
             && !(*info).ExceptionRecord.is_null()
             && (*(*info).ExceptionRecord).ExceptionCode == EXCEPTION_STACK_OVERFLOW
         {
-            let msg = b"\nStack overflow detected. Aborting.\n";
-            libc::write(
-                2,
-                msg.as_ptr() as *const core::ffi::c_void,
-                // fits: a message of one line
-                msg.len() as u32,
-            );
+            let low = (*(*info).ContextRecord).Rsp as usize;
+            let top = slean_os::stack().map_or(low, |(low, size)| low + size);
+            let deep = DeepRecursion::at(low, top);
+            if let Some(deep) = deep.filter(|_| runs_main()) {
+                end_main(deep)
+            }
+            say(deep.map_or(OVERFLOW, |deep| &deep.uncaught).as_bytes());
             libc::abort();
         }
     }

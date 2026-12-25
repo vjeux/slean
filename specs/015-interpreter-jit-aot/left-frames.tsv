@@ -270,6 +270,7 @@ slean-rt-core	session	CURRENT	thread-local	refused	what the thread holds or lend
 slean-rt-core	session	LAST_SESSION	thread-local	thread	a count, a statistic, or what holds for the whole thread
 slean-rt-core	session	THREAD_TRACKING	thread-local	apart	set around slean's own work alone
 slean-rt-core	stack_overflow	STACK	thread-local	undone	a second stack's own, put back by `second_stack::evaluate`
+slean-rt-core	stack_overflow	MAIN	thread-local	thread	a count, a statistic, or what holds for the whole thread
 slean-rt-core	stop	HERE	thread-local	refused	what the thread holds or lends: compared with where the evaluation began
 slean-rt-core	stop	MAIN	thread-local	thread	a count, a statistic, or what holds for the whole thread
 slean-rt-core	task	AT_THE_END	thread-local	thread	its worker's task runs whenever an evaluation is under way, and that's what it says then, before and after
