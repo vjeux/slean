@@ -49,7 +49,7 @@ pub fn ref_vec_ite_go(
     s: RefVec<Obj>,
 ) -> RefVecEntry<Obj> {
     let w = w.to_u64().expect("a vector's width is its array's size") as usize;
-    let bits = curr.to_u64().map_or(w, |c| w.min(c as usize))..w;
+    let bits = curr.cut().min(w)..w;
     let mut b = Builder::new(&inst1, &inst2, aig);
     let (lhs, rhs) = (refs(lhs), refs(rhs));
     let new = b.ite_vec(of_ref(&discr), &lhs[bits.clone()], &rhs[bits]);

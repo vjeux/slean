@@ -17,6 +17,7 @@ use lean_types::lean::expr::{BinderInfo, Expr, ExprView};
 use lean_types::lean::level::Level;
 use lean_types::monad::MetaM;
 use lean_types::prelude::*;
+use slean_base::number::Cut;
 use std::collections::HashMap;
 
 type Res<T> = Result<T, Exception>;
@@ -54,10 +55,11 @@ pub(crate) fn lambda_telescope<R>(
 pub(crate) fn lambda_bounded_telescope<R>(
     m: &mut MetaM<'_>,
     e: Expr,
-    max: usize,
+    max: impl Into<Cut>,
     k: impl FnOnce(&mut MetaM<'_>, &[Expr], Expr) -> Res<R>,
 ) -> Res<R> {
-    crate::meta::imports::lambda_telescope_imp(m, e, true, false, true, false, Some(max), false, k)
+    let max = Some(max.into());
+    crate::meta::imports::lambda_telescope_imp(m, e, true, false, true, false, max, false, k)
 }
 
 /// `mkLambdaFVars xs e` (defaults).

@@ -27,6 +27,7 @@ use lean_types::lean_std::time::format::basic::{
 use lean_types::lean_std::time::format::modifier::Modifier;
 use lean_types::lean_std::time::time::plain_time::{PlainTime, PlainTimeApi as _};
 use lean_types::lean_std::time::zoned::time_zone::{Offset, TimeZone, TimeZoneApi as _};
+use slean_base::number::Cut;
 
 // ----- the parser model
 
@@ -101,9 +102,9 @@ fn digit(s: &str, i: usize) -> R<char> {
 }
 
 /// `exactlyChars p n`.
-fn exactly_chars(s: &str, mut i: usize, n: usize, p: impl Fn(&str, usize) -> R<char>) -> R<String> {
+fn exactly_chars(s: &str, mut i: usize, n: Cut, p: impl Fn(&str, usize) -> R<char>) -> R<String> {
     let mut acc = String::new();
-    for _ in 0..n {
+    for () in n.times() {
         let (j, c) = p(s, i)?;
         acc.push(c);
         i = j;
@@ -132,20 +133,21 @@ pub(super) fn to_nat(digits: &str) -> Nat {
 }
 
 /// `parseNum size`.
-fn parse_num_r(s: &str, i: usize, size: usize) -> R<Nat> {
-    let (j, d) = exactly_chars(s, i, size, digit)?;
+fn parse_num_r(s: &str, i: usize, size: impl Into<Cut>) -> R<Nat> {
+    let (j, d) = exactly_chars(s, i, size.into(), digit)?;
     Ok((j, to_nat(&d)))
 }
 
 /// `parseAtLeastNum size`.
 fn parse_at_least_num(s: &str, i: usize, size: usize) -> R<Nat> {
-    let (j, start) = exactly_chars(s, i, size, digit)?;
+    let (j, start) = exactly_chars(s, i, size.into(), digit)?;
     let (k, rest) = many_chars(s, j, digit)?;
     Ok((k, to_nat(&(start + &rest))))
 }
 
 /// `parseFlexibleNum size`.
-fn parse_flexible_num_r(s: &str, i: usize, size: usize) -> R<Nat> {
+fn parse_flexible_num_r(s: &str, i: usize, size: impl Into<Cut>) -> R<Nat> {
+    let size = size.into();
     if size == 1 {
         parse_at_least_num(s, i, 1)
     } else {
@@ -154,7 +156,7 @@ fn parse_flexible_num_r(s: &str, i: usize, size: usize) -> R<Nat> {
 }
 
 /// `parseFractionNum size pad`.
-fn parse_fraction_num(s: &str, i: usize, size: usize, pad: usize) -> R<Nat> {
+fn parse_fraction_num(s: &str, i: usize, size: Cut, pad: usize) -> R<Nat> {
     let (j, mut d) = exactly_chars(s, i, size, digit)?;
     let len = d.chars().count();
     d.extend(std::iter::repeat_n('0', pad.saturating_sub(len)));
@@ -363,19 +365,13 @@ fn ordinal_pairs(syms: Vec<String>) -> Vec<(String, Obj)> {
 }
 
 /// `Number ⊕ Text`: `Ok(padding)` or `Err(text)`.
-fn number_or_text(o: &Obj) -> Result<usize, u8> {
+fn number_or_text(o: &Obj) -> Result<Cut, u8> {
     let c = o.ctor().expect("a Sum");
     if c.tag() == 0 {
-        Ok(width(Nat::cast_ref(c.field(0))))
+        Ok(Nat::cast_ref(c.field(0)).cut())
     } else {
         Err(c.field(0).unbox().expect("a Text") as u8)
     }
-}
-
-/// A width: how many characters a parser reads. A string has fewer than `usize::MAX`, so a width
-/// past that reads to where the characters end and fails there, as the number itself would.
-fn width(n: &Nat) -> usize {
-    n.to_u64().map_or(usize::MAX, |n| n as usize)
 }
 
 /// `Year`: any, two digits, four digits, or `extended n`.
@@ -383,7 +379,7 @@ enum YearFmt {
     Any,
     Two,
     Four,
-    Extended(usize),
+    Extended(Cut),
 }
 
 fn year_fmt(o: &Obj) -> YearFmt {
@@ -391,7 +387,7 @@ fn year_fmt(o: &Obj) -> YearFmt {
         Some(0) => YearFmt::Any,
         Some(1) => YearFmt::Two,
         Some(2) => YearFmt::Four,
-        _ => YearFmt::Extended(width(Nat::cast_ref(field(o, 0)))),
+        _ => YearFmt::Extended(Nat::cast_ref(field(o, 0)).cut()),
     }
 }
 
@@ -401,7 +397,7 @@ fn parse_year(s: &str, i: usize, fmt: &YearFmt, signed: bool) -> R<Obj> {
         let (j, n) = parse_num_r(s, i, 2)?;
         Ok((j, Int::from_i64(2000).add(&n.to_int()).into_obj()))
     };
-    let num = |s: &str, i: usize, n: usize| -> R<Obj> {
+    let num = |s: &str, i: usize, n: Cut| -> R<Obj> {
         if signed {
             parse_signed_r(s, i, |s, i| parse_num_r(s, i, n))
         } else {
@@ -412,7 +408,7 @@ fn parse_year(s: &str, i: usize, fmt: &YearFmt, signed: bool) -> R<Obj> {
         YearFmt::Any if signed => parse_signed_r(s, i, |s, i| parse_at_least_num(s, i, 1)),
         YearFmt::Any => parse_at_least_num(s, i, 1).map(|(j, v)| (j, v.to_int().into_obj())),
         YearFmt::Two => two(s, i),
-        YearFmt::Four => num(s, i, 4),
+        YearFmt::Four => num(s, i, 4.into()),
         YearFmt::Extended(n) => num(s, i, *n),
     }
 }
@@ -421,7 +417,7 @@ fn parse_year(s: &str, i: usize, fmt: &YearFmt, signed: bool) -> R<Obj> {
 fn parse_with_r(cfg: &Config, m: &Obj, s: &str, i: usize) -> R<Obj> {
     let c = m.ctor().expect("a Modifier");
     let text = || c.u8(0);
-    let padding = || width(Nat::cast_ref(c.field(0)));
+    let padding = || Nat::cast_ref(c.field(0)).cut();
     let flex = |lo: usize, hi: usize| bounded(parse_flexible_num_r(s, i, padding()), lo, hi);
     let sy = &cfg.symbols;
     // weekdays from Monday (ordinal 1), as `weekdayPairs` makes them
@@ -551,7 +547,7 @@ fn parse_with_r(cfg: &Config, m: &Obj, s: &str, i: usize) -> R<Obj> {
             match f.unbox() {
                 Some(0) => bounded(parse_flexible_num_r(s, i, 9), 0, 999_999_999),
                 _ => bounded(
-                    parse_fraction_num(s, i, width(Nat::cast_ref(field(f, 0))), 9),
+                    parse_fraction_num(s, i, Nat::cast_ref(field(f, 0)).cut(), 9),
                     0,
                     999_999_999,
                 ),
@@ -633,7 +629,7 @@ type It = Sigma<LString, StringPos>;
 
 /// The iterator's position, which its type proves to be one of its string.
 fn offset(it: &It) -> usize {
-    string::offset(it.snd().as_obj())
+    string::offset(it.fst(), it.snd().as_obj())
 }
 
 /// The input moved to `j`: the same object when it did not move.
@@ -673,7 +669,7 @@ fn given(p: &Obj, it: It) -> Result<(It, Obj), ParseResult<Obj, It>> {
 /// `parseNum size` (private).
 #[lean_obj::lean_export("_private.Std.Time.Format.Basic.0.Std.Time.parseNum", boxed)]
 pub fn parse_num(size: &Nat, it: It) -> ParseResult<Nat, It> {
-    let r = parse_num_r(it.fst().as_str(), offset(&it), width(size));
+    let r = parse_num_r(it.fst().as_str(), offset(&it), size.cut());
     lean_obj::retype(result(&it, r.map(|(j, n)| (j, n.into_obj()))))
 }
 
@@ -688,7 +684,7 @@ pub fn parse_num_digit(it: Obj) -> Obj {
 /// `parseFlexibleNum size` (private).
 #[lean_obj::lean_export("_private.Std.Time.Format.Basic.0.Std.Time.parseFlexibleNum", boxed)]
 pub fn parse_flexible_num(size: &Nat, it: It) -> ParseResult<Nat, It> {
-    let r = parse_flexible_num_r(it.fst().as_str(), offset(&it), width(size));
+    let r = parse_flexible_num_r(it.fst().as_str(), offset(&it), size.cut());
     lean_obj::retype(result(&it, r.map(|(j, n)| (j, n.into_obj()))))
 }
 
@@ -892,7 +888,10 @@ mod tests {
             Err((2, PErr::Other("condition not satisfied".into())))
         );
         assert_eq!(n(parse_flexible_num_r("123x", 0, 1)), Ok((3, 123)));
-        assert_eq!(n(parse_fraction_num("123", 0, 3, 9)), Ok((3, 123_000_000)));
+        assert_eq!(
+            n(parse_fraction_num("123", 0, 3.into(), 9)),
+            Ok((3, 123_000_000))
+        );
         assert_eq!(n(parse_num_r("12345678", 0, 9)), Err((8, PErr::Eof)));
         assert_eq!(
             bounded(parse_flexible_num_r("13", 0, 1), 1, 12).map(|(j, v)| (j, int(&v))),

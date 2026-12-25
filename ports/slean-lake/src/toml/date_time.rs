@@ -8,6 +8,7 @@
 
 #![forbid(unsafe_code)]
 
+use crate::util::string::digits;
 use crate::util::version::decimal_nat;
 use lean_obj::{LString, Nat, Obj, Value};
 use lean_types::Option as LOption;
@@ -79,21 +80,20 @@ pub fn time_of_string_q(t: LString) -> LOption<Obj> {
     LOption::from_option(time_of_str(t.as_str()))
 }
 
-/// `zpad n len`: the number's digits, zero-padded on the left to `len`.
-fn zpad(n: &Nat, len: usize) -> String {
-    let digits = n.to_string();
-    "0".repeat(len.saturating_sub(digits.len())) + &digits
+/// `zpad n 2`.
+fn two_digits(n: &Nat) -> String {
+    digits(n, &Nat::small(2))
 }
 
 fn time_string(t: &Obj) -> String {
     let [h, m, s, fe, fm] = [0, 1, 2, 3, 4].map(|i| nat(field(t, i)));
-    let base = format!("{}:{}:{}", zpad(h, 2), zpad(m, 2), zpad(s, 2));
+    let [h, m, s] = [h, m, s].map(two_digits);
+    let base = format!("{h}:{m}:{s}");
     if fm.is_zero() {
         base
     } else {
-        let width = fe.saturating_usize();
         // `rpadAscii (zpad mantissa exponent) '0' 3`.
-        format!("{base}.{:0<3}", zpad(fm, width))
+        format!("{base}.{:0<3}", digits(fm, fe))
     }
 }
 
@@ -182,7 +182,7 @@ pub fn date_time_to_string(d: Obj) -> LString {
                 Some(p) => {
                     let p = Prod::<Boxed<bool>, Obj>::cast_ref(p);
                     let o = p.snd();
-                    let (h, m) = (zpad(nat(field(o, 0)), 2), zpad(nat(field(o, 1)), 2));
+                    let [h, m] = [0, 1].map(|i| two_digits(nat(field(o, i))));
                     let sign = if p.fst().get() { '-' } else { '+' };
                     format!("{date}T{time}{sign}{h}:{m}")
                 }

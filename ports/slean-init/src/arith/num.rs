@@ -40,7 +40,7 @@ pub(crate) fn mod_two_pow(x: &Nat, w: &Nat) -> Nat {
 
 /// `Nat.testBit m n`: `1 &&& (m >>> n) != 0`.
 pub(crate) fn test_bit(m: &Nat, n: &Nat) -> bool {
-    m.bit(n.saturating_usize())
+    n.to_small().is_some_and(|n| m.bit(n))
 }
 
 /// The sign of `i`.

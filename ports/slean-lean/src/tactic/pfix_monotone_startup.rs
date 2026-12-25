@@ -146,7 +146,7 @@ pub fn partial_fixpoint_monotone_add(
             false,
             true,
             false,
-            Some(1),
+            Some(1.into()),
             false,
             |mm, _xs, e| {
                 use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};

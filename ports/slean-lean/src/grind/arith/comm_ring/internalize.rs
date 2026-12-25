@@ -324,10 +324,11 @@ pub fn process_pow_identity_vars(m: &mut RingM<'_>) -> Res<()> {
     let ring = get_comm_ring(m)?;
     let r = ring.to_ring();
     let ps = p.to_string();
-    for i in start.saturating_usize()..size.saturating_usize() {
+    let mut i = start;
+    while &i < size {
         let x = crate::data::panic::persistent_elem(
             &vars,
-            &Nat::small(i),
+            &i,
             crate::data::vocab::expr_consts::inst_inhabited_expr,
         );
         let x2 = x.clone();
@@ -351,6 +352,7 @@ pub fn process_pow_identity_vars(m: &mut RingM<'_>) -> Res<()> {
             ],
         );
         crate::grind::simp::push_new_fact(goal(m), proof, Nat::small(0))?;
+        i = i.add(&Nat::small(1));
     }
     let size = size.clone();
     modify_comm_ring_state(m, move |s| s.with_pow_identity_var_count(size));

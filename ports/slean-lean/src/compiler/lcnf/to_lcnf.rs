@@ -2921,23 +2921,23 @@ pub fn constant_replacer_inline_matcher(
     };
     let env = m.inner().inner().env().clone();
     if let Some(info) = mi::get_matcher_info_core_q(&env, decl_name) {
-        let arity = mi::arity(&info);
-        let all: Vec<Expr> = args.iter().cloned().collect();
-        if all.len() < arity {
-            let n = Nat::from_u64((arity - all.len()) as u64);
-            return Ok(lean_types::Option::some(eta_expand_n(m, e.clone(), n)?));
+        let missing = mi::exports::arity(&info).sub(&Nat::small(args.len()));
+        if !missing.is_zero() {
+            let e = eta_expand_n(m, e.clone(), missing)?;
+            return Ok(lean_types::Option::some(e));
         }
+        let (own, over) = args.as_slice().split_at(mi::arity(&info).min(args.len()));
         let alt_num_params = mi::alt_num_params(&info);
         let app = MatcherApp {
             decl_name,
             us,
-            first_alt: mi::get_first_alt_pos(&info),
+            first_alt: mi::get_first_alt_pos(&info).min(own.len()),
             alt_num_params: &alt_num_params,
         };
         let inlined = lift_meta(m, |meta| {
-            inline_matcher_aux(meta, &app, 0, all[..arity].to_vec(), Vec::new())
+            inline_matcher_aux(meta, &app, 0, own.to_vec(), Vec::new())
         })?;
-        let over = LArray::from_vec(all[arity..].to_vec());
+        let over = LArray::from_slice(over);
         return Ok(lean_types::Option::some(mk_app_n(inlined, &over)));
     }
     if mi::is_matcher_like_core(&env, decl_name) {

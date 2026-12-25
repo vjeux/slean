@@ -27,10 +27,10 @@ pub fn byte_array_fast_append(a: ByteArray, b: &ByteArray) -> ByteArray {
 /// `ByteArray.instGetElemNatUInt8LtSize`'s `getElem xs i _` (`_lam_0`): `xs[i]`.
 #[lean_obj::lean_export("ByteArray.instGetElemNatUInt8LtSize._lam_0", erased = [2], boxed)]
 pub fn byte_array_get_elem_nat_lam(xs: &lean_obj::Obj, i: &lean_obj::Obj) -> u8 {
-    let i = lean_obj::Nat::cast_ref(i)
-        .to_small()
-        .expect("an index below the size");
-    LByteArray::cast_ref(xs).as_slice()[i]
+    let x = lean_obj::Nat::cast_ref(i)
+        .cut()
+        .of(LByteArray::cast_ref(xs).as_slice());
+    *x.expect("an index below the size")
 }
 
 /// `ByteArray.instGetElemUSizeUInt8LtNatValToFinSize`'s `getElem xs i _` (`_lam_0`): `xs[i]`.
