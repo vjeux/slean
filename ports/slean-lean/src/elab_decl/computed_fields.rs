@@ -36,6 +36,30 @@ pub fn is_scalar_field(m: &mut CoreM<'_>, ctor: Name) -> R<bool> {
     Ok(nat_usize(v.num_fields()) == 0)
 }
 
+/// spec 023 FR120: whether the implementation's constructor for `ctor` goes without the computed fields. It does if `ctor` has no
+/// fields (`isScalarField`), and if the type's values are numbers when the program runs, since all that its constructors hold is
+/// proofs or types. Lean gives such a type's implementation the computed fields, and compiles its values as numbers all the same
+/// (before 4.38: lean4#16926).
+fn without_computed_fields(m: &mut CoreM<'_>, ctor: Name) -> R<bool> {
+    use crate::core::rt::CoreOps as _;
+    use lean_types::lean::declaration::InductiveValApi as _;
+    if is_scalar_field(m, ctor.clone())? {
+        return Ok(true);
+    }
+    let ind = get_const_info_ctor(m, ctor)?.induct().clone();
+    for ctor in get_const_info_induct(m, ind)?.ctors().iter() {
+        let ctor = get_const_info_ctor(m, ctor.clone())?;
+        let names = m.names();
+        let relevant =
+            crate::compiler::lcnf::impure::to_impure_type::ctor_has_relevant_field(m, &ctor);
+        m.give_names_back(names);
+        if relevant? {
+            return Ok(false);
+        }
+    }
+    Ok(true)
+}
+
 /// `validateComputedFields`: no computed field's type depends on the value or the indices.
 #[lean_obj::lean_export("Lean.Elab.ComputedFields.validateComputedFields", boxed)]
 pub fn validate_computed_fields(m: &mut ComputedFieldsM<'_>) -> R<()> {
@@ -197,7 +221,7 @@ pub fn mk_impl_type(m: &mut ComputedFieldsM<'_>) -> R<Name> {
                 crate::data::vocab::expr::mk_const(name2, lp2),
                 &crate::data::vocab::expr::get_app_args(ret_ty),
             );
-            let scalar = is_scalar_field(mm.inner_mut(), ctor2)?;
+            let scalar = without_computed_fields(mm.inner_mut(), ctor2)?;
             let mut xs: Vec<Expr> = ps2.iter().cloned().collect();
             if !scalar {
                 xs.extend(cfv.iter().cloned());
@@ -327,7 +351,7 @@ pub fn override_constructors(m: &mut ComputedFieldsM<'_>) -> R<()> {
             );
             let (c3, ct) = (ctor2.clone(), ctor_term);
             let vals: Vec<Expr> = with_exporting_meta(mm, false, |mm| {
-                if is_scalar_field(mm.inner_mut(), c3)? {
+                if without_computed_fields(mm.inner_mut(), c3)? {
                     return Ok(Vec::new());
                 }
                 let mut out = Vec::new();
@@ -372,7 +396,7 @@ pub fn override_constructors(m: &mut ComputedFieldsM<'_>) -> R<()> {
             );
             crate::env::add_decl::add_decl(mm.inner_mut(), Declaration::defn_decl(dval), false)?;
             set_implemented_by(mm, ctor2.clone(), name.clone())?;
-            if is_scalar_field(mm.inner_mut(), ctor2.clone())? {
+            if without_computed_fields(mm.inner_mut(), ctor2.clone())? {
                 crate::meta::basic_misc::exports::set_inline_attribute(
                     mm,
                     name,
@@ -497,7 +521,7 @@ pub fn override_cases_on(m: &mut ComputedFieldsM<'_>) -> R<()> {
                 const_motive.clone(),
             );
             let v = mm.with_ctx(&mctx, move |mm| -> R<Expr> {
-                let scalar = is_scalar_field(mm.inner_mut(), ctor)?;
+                let scalar = without_computed_fields(mm.inner_mut(), ctor)?;
                 let mut xs: Vec<Expr> = if scalar {
                     Vec::new()
                 } else {
@@ -639,7 +663,7 @@ pub fn override_computed_fields(m: &mut ComputedFieldsM<'_>) -> R<()> {
                         cf2.clone(),
                     );
                     let v = mm.with_ctx(&tctx, move |mm| -> R<Expr> {
-                        if is_scalar_field(mm.inner_mut(), ctor.clone())? {
+                        if without_computed_fields(mm.inner_mut(), ctor.clone())? {
                             let all: Vec<Expr> =
                                 ps.iter().cloned().chain(fields.iter().cloned()).collect();
                             let term = crate::data::vocab::expr::mk_app_n(

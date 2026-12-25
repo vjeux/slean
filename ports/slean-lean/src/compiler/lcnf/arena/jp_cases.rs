@@ -15,9 +15,10 @@ use lean_types::prelude::*;
 use slean_base::hash::table::FxHashMap;
 use slean_rt::containers::key::Key;
 
-/// `JpCasesInfo`: `ctor_names` is a set (`NameSet`).
+/// `JpCasesInfo`: `ctor_names` is a set (`NameSet`), of constructors of the type that the join point cases on, `type_name`.
 struct JpCasesInfo {
     param_idx: usize,
+    type_name: Name,
     ctor_names: Vec<Name>,
 }
 
@@ -111,8 +112,8 @@ impl ASimp {
         }
     }
 
-    /// `isJpCases?`: which parameter the join point `v` cases on after at most `small` `let`s.
-    fn is_jp_cases(&self, v: V, small: u64) -> Option<usize> {
+    /// `isJpCases?`: which parameter the join point `v` cases on after at most `small` `let`s, and on which type.
+    fn is_jp_cases(&self, v: V, small: u64) -> Option<(usize, &Name)> {
         let Kind::Fun { params, body } = self.a.var(v).kind else {
             return None;
         };
@@ -121,8 +122,10 @@ impl ASimp {
             match self.a.code(c) {
                 CodeN::Let(_, k) => (c, prefix) = (*k, prefix + 1),
                 CodeN::Cases(i) => {
-                    let discr = self.a.cases[*i as usize].discr;
-                    return self.a.params_of(params).iter().position(|p| *p == discr);
+                    let cases = &self.a.cases[*i as usize];
+                    let mut params = self.a.params_of(params).iter();
+                    let param_idx = params.position(|p| *p == cases.discr)?;
+                    return Some((param_idx, &cases.type_name));
                 }
                 _ => return None,
             }
@@ -147,11 +150,11 @@ impl ASimp {
                     c = k;
                 }
                 CodeN::Jp(v, k) => {
-                    if let Some(param_idx) = self.is_jp_cases(v, small) {
-                        let ctor_names = Vec::new();
+                    if let Some((param_idx, type_name)) = self.is_jp_cases(v, small) {
                         let info = JpCasesInfo {
                             param_idx,
-                            ctor_names,
+                            type_name: type_name.clone(),
+                            ctor_names: Vec::new(),
                         };
                         jps.infos.insert(v, info);
                     }
@@ -177,6 +180,9 @@ impl ASimp {
                     if let Some(info) = jps.infos.get_mut(&j)
                         && let Some(ArgN::Var(x)) = self.a.args_of(args).get(info.param_idx)
                         && let Some(ctor) = self.find_ctor(m, *x)
+                        // spec 023 FR120: another type's isn't one of `cases`' alternatives, and neither is it for the default one. (A type
+                        // with computed fields has an implementation with constructors of its own: lean4#16925, lean4#17150.)
+                        && info.type_name.key_eq(&ctor.induct())
                         && !has(&info.ctor_names, &ctor.name())
                     {
                         info.ctor_names.push(ctor.name());
