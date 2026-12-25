@@ -26,6 +26,7 @@ use lean_types::prelude::*;
 use slean_init::arith::init::data::bit_vec::basic as bv;
 use slean_init::arith::init::data::bit_vec::basic_aux as bva;
 use slean_init::arith::init::data::fin::basic as fin;
+use slean_init::arith::init::data::int::basic::pow as int_pow;
 use slean_init::arith::init::data::rat::basic as rat;
 
 names! {
@@ -548,17 +549,6 @@ pub(crate) fn bv_clz(
 /// `Nat.shiftLeft a s` (`@[extern "lean_nat_shiftl"]`: the runtime's).
 fn nat_shiftl(a: &Nat, s: &Nat) -> Nat {
     a.shiftl(s)
-}
-
-/// `m ^ k` on integers (`Int.pow`).
-fn int_pow(m: &Int, k: &Nat) -> Int {
-    let a = Int::of_nat(&slean_rt::nat::pow(&m.nat_abs(), k));
-    let odd = k.modulo(&Nat::small(2)) == Nat::small(1);
-    if m < &Int::from_i64(0) && odd {
-        a.neg()
-    } else {
-        a
-    }
 }
 
 /// A binary operation of the evaluators.
