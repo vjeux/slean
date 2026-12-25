@@ -10,7 +10,7 @@ use super::util::{K_TERMINATION_SUFFIX, K_TYPE_SPEC};
 use crate::core::rt::views::ExprExt;
 use crate::meta::basic::MetaOps;
 use crate::meta::imports::MetaResult;
-use crate::tactic::quote::{Q, decl, mk_ident};
+use crate::tactic::quote::{Q, decl, mk_ident, separated};
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, LString, LeanStatic, Nat, Value};
 use lean_types::init::prelude::{Name, NameView, Preresolved, PreresolvedApi, SourceInfo};
@@ -127,17 +127,6 @@ fn mkq(m: &MetaM<'_>) -> Q {
     Q::new(m.inner().ctx())
 }
 
-fn sep_by(q: &Q, xs: Vec<Syntax>, sep: &str) -> Vec<Syntax> {
-    let mut out = Vec::with_capacity(xs.len() * 2);
-    for (i, x) in xs.into_iter().enumerate() {
-        if i > 0 {
-            out.push(q.atom(sep));
-        }
-        out.push(x);
-    }
-    out
-}
-
 /// An identifier of the quotation resolving to the declaration `full` (and, with `ns`, to the
 /// namespace of the same name).
 fn qid(q: &Q, raw: &str, n: &LeanStatic<Name>, full: &LeanStatic<Name>, ns: bool) -> Syntax {
@@ -195,7 +184,7 @@ fn pair(q: &Q, a: Syntax, b: Syntax) -> Syntax {
 fn list(q: &Q, xs: Vec<Syntax>) -> Syntax {
     q.node(
         &K_LIST,
-        vec![q.atom("["), q.null(sep_by(q, xs, ",")), q.atom("]")],
+        vec![q.atom("["), q.null(separated(xs, ",")), q.atom("]")],
     )
 }
 
@@ -203,7 +192,7 @@ fn list(q: &Q, xs: Vec<Syntax>) -> Syntax {
 fn array(q: &Q, xs: Vec<Syntax>) -> Syntax {
     q.node(
         &K_ARRAY,
-        vec![q.atom("#["), q.null(sep_by(q, xs, ",")), q.atom("]")],
+        vec![q.atom("#["), q.null(separated(xs, ",")), q.atom("]")],
     )
 }
 
@@ -503,7 +492,7 @@ pub fn mk_to_json_body_for_induct(
                     )
                 }
             };
-            let pats = sep_by(&q, patterns, ",");
+            let pats = separated(patterns, ",");
             Ok(q.node(
                 &K_MATCH_ALT,
                 vec![q.atom("|"), q.null(vec![q.null(pats)]), q.atom("=>"), rhs],
@@ -518,7 +507,7 @@ pub fn mk_to_json_body_for_induct(
             q.atom("match"),
             q.null(vec![]),
             q.null(vec![]),
-            q.null(sep_by(&q, discrs, ",")),
+            q.null(separated(discrs, ",")),
             q.atom("with"),
             q.node(&K_MATCH_ALTS, vec![q.null(alts)]),
         ],
@@ -665,7 +654,7 @@ pub fn mk_from_json_body_for_struct(m: &mut MetaM<'_>, ind_name: &Name) -> MetaR
             q.null(vec![]),
             q.node(
                 &K_STRUCT_INST_FIELDS,
-                vec![q.null(sep_by(&q, inst_fields, ","))],
+                vec![q.null(separated(inst_fields, ","))],
             ),
             q.node(&K_OPT_ELLIPSIS, vec![q.null(vec![])]),
             q.null(vec![]),

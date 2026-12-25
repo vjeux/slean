@@ -1627,20 +1627,6 @@ fn mt_tactic_kind(k: &str) -> Name {
     crate::elab::quot::name(&["Lean", "Parser", "Tactic", k])
 }
 
-/// `xs` with the atom `sep` (no source information) between consecutive elements
-/// (`mkSepArray xs (mkAtom sep)`).
-fn sep_array(xs: Vec<Syntax>, sep: &str) -> Vec<Syntax> {
-    use lean_types::init::prelude::{SourceInfo, SourceInfoApi as _};
-    let mut out = Vec::with_capacity(xs.len() * 2);
-    for (i, x) in xs.into_iter().enumerate() {
-        if i > 0 {
-            out.push(Syntax::atom(SourceInfo::none(), LString::new(sep)));
-        }
-        out.push(x);
-    }
-    out
-}
-
 /// `expandMatchAltsIntoMatchAux matchAlts isTactic useExplicit n discrs xs` on the Rust side:
 /// `n` more `fun x =>` (or `intro x;`) binders, then `match @x₁, … with matchAlts`.
 fn match_alts_into_match_aux(
@@ -1669,7 +1655,7 @@ fn match_alts_into_match_aux(
                 q.atom("match"),
                 q.null(vec![]),
                 q.null(vec![]),
-                q.null(sep_array(discrs, ",")),
+                q.null(crate::tactic::quote::separated(discrs, ",")),
                 q.atom("with"),
                 match_alts.clone(),
             ],
@@ -1858,7 +1844,7 @@ pub fn expand_match_alts_where_decls_loop(
                 q.atom("match"),
                 q.null(vec![]),
                 q.null(vec![]),
-                q.null(sep_array(ds, ",")),
+                q.null(crate::tactic::quote::separated(ds, ",")),
                 q.atom("with"),
                 match_alts,
             ],
@@ -2495,11 +2481,11 @@ pub fn failed_to_infer_binder_type_error_name() -> Name {
     crate::elab::quot::name(&["lean", "inferBinderTypeFailed"])
 }
 
-/// The namespaces open at Binders' quotations (their `hygieneInfo`).
+/// The namespaces open at Binders' quotations (their `hygieneInfo`): the file's own, then its `open`s, the last first.
 const BINDERS_QUOT_NAMESPACES: &[&[&str]] = &[
-    &["Lean", "Parser", "Term"],
-    &["Lean", "TSyntax", "Compat"],
     &["Lean", "Elab", "Term"],
+    &["Lean", "TSyntax", "Compat"],
+    &["Lean", "Parser", "Term"],
     &["Lean", "Meta"],
 ];
 

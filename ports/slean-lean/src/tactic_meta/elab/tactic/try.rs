@@ -395,8 +395,8 @@ fn absent(stx: &Syntax) -> bool {
 
 /// `$[only%$only]?`: the `only` atom at the user's token.
 fn only_node(i: &lean_types::init::prelude::SourceInfo, only: &Option<Syntax>) -> Syntax {
-    use crate::tactic_meta::quote::{atom, info, null_node};
-    null_node(i, only.iter().map(|tok| atom(&info(tok), "only")).collect())
+    use crate::tactic_meta::quote::{null_node, token};
+    null_node(i, only.iter().map(|tok| token("only", tok)).collect())
 }
 
 /// `$[[$args,*]]?` built inline: `[`, the arguments with their separators, `]`.

@@ -155,12 +155,7 @@ pub fn expand_ensure_eval_term_expr_instance(
     };
     let q = m.quot();
     let v = q.null(vis.into_iter().collect());
-    let kw = |s: &str| {
-        Syntax::atom(
-            slean_init::core_data::init::prelude::source_info_from_ref(&tk, false),
-            lean_obj::LString::new(s),
-        )
-    };
+    let kw = |s: &str| crate::tactic_meta::quote::token(s, &tk);
     let c1 = q.node(
         name(&["Lean", "Elab", "ConfigEval", "ensureEvalTermInstance"]),
         vec![
