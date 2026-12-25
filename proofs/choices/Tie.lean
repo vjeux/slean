@@ -43,7 +43,8 @@ def numbers (s : String) : Except String (List Nat) := do
       out := out.push n
   return out.toList
 
-def main (files : List String) : IO UInt32 := do
+def main (args : List String) : IO UInt32 := do
+  let "choices" :: files := args | IO.println "choices, and logs"; return 1
   let mut (read, yes, differ) := (0, 0, 0)
   for f in files do
     let h ← IO.FS.Handle.mk f .read

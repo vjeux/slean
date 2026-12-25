@@ -133,7 +133,7 @@ pub(crate) const TABLE: Table = &[
         Full(Lean, 12, Merge),
     ),
     ("oracle ir-ownership", Full(Lean, 3, Cycle)),
-    ("oracle registers", Full(Lean, 3, Cycle)),
+    ("oracle registers", Full(Lean, 6, Cycle)),
     ("oracle library --slean {lean}", Full(Lean, 1, Merge)),
     (
         "oracle edits --strict --no-latest --slean {lean}",

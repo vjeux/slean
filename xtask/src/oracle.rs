@@ -225,7 +225,7 @@ pub(crate) const OWN_CORPORA: &[(&str, &str)] = &[
     ),
     (
         "registers",
-        "The checks of functions' registers, and of choices made without a branch, on Init, beside the proved ones",
+        "The checks of functions' registers, of moves left out, and of choices made without a branch, on Init, beside the proved ones",
     ),
     (
         "kernel-fuzz",

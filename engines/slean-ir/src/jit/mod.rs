@@ -50,6 +50,7 @@ mod damage;
 pub(crate) mod escape;
 mod inline;
 mod ir_dump;
+mod moves;
 pub(crate) mod ops;
 mod perf_map;
 pub mod plugin;
@@ -1301,17 +1302,31 @@ fn define_code(
         made.map_err(|e| not_compiled(&what, e))
     };
     let log = slean_base::log("registers");
+    let is_quick = algorithm == settings::RegallocAlgorithm::SinglePass;
+    let fewer = move |f: &regalloc2::Shown<'_>| (!is_quick).then(|| moves::fewer(f)).flatten();
     if !check_registers() && log.is_none() {
-        return compiles();
+        return match is_quick {
+            true => compiles(),
+            false => regalloc2::shown(std::rc::Rc::new(fewer), &mut compiles),
+        };
     }
     let said = std::rc::Rc::new(std::cell::Cell::new(None));
     let to = said.clone();
     let sees = move |f: &regalloc2::Shown<'_>| {
+        // (what is compiled)
+        let moves = fewer(f);
+        let new = moves.clone().map(|edits| regalloc2::Output {
+            edits,
+            ..f.made.clone()
+        });
+        let made = new.as_ref().unwrap_or(f.made);
+        let f = &regalloc2::Shown { made, ..*f };
         let before = to.take().unwrap_or(Ok(()));
         to.set(Some(before.and(registers::right(f))));
         if let Some(log) = &log {
             log.write(&registers::faults::lines(f));
         }
+        moves
     };
     regalloc2::shown(std::rc::Rc::new(sees), &mut compiles)?;
     let said = said.take();
