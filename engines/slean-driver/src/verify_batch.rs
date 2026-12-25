@@ -896,8 +896,12 @@ impl Work {
             }
         };
         let mut messages = messages_of(&msgs, line_offset);
-        // spec 014 FR99, FR103: what `lean` asks at the end of a run
-        if let Err(e) = slean_lean::env::module_data::check_declared(&env_after, asks) {
+        // spec 014 FR99, FR103, FR105: what `lean` asks at the end of a run, and that it's the batch's import still which the file's
+        // declarations are judged over
+        use slean_lean::env::module_data::{check_declared, check_goes_on};
+        let end = check_goes_on(&env_after, self.env.get())
+            .and_then(|()| check_declared(&env_after, Some(self.env.get()), asks));
+        if let Err(e) = end {
             let e = slean_init::system::init::system::io_error::to_string(e);
             messages.push(json!({
                 "severity": "error", "line": 1, "column": 0,

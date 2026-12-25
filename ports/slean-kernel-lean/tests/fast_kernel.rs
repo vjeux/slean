@@ -49,6 +49,10 @@ const WHAT_THE_LIBRARY_SHOWS: &str = "what_the_library_shows.lean";
 const WHAT_IS_SHOWN: &str = "what_is_shown.lean";
 const WITHOUT_A_CHECK: &str = "without_a_check.lean";
 const OTHER_FILES: &str = "other_files.lean";
+const IMPORTS_REPLACED: &str = "imports_replaced.lean";
+const OTHER_HEADERS: &str = "other_headers.lean";
+const AXIOMS_SAID: &str = "axioms_said.lean";
+const SWAPS: &str = "swaps.lean";
 
 /// spec 014 FR15: a numeral of some 2 M bits in a declaration's terms is decoded for the fast
 /// kernel from its limbs: both kernels accept the two theorems over it, and the fast kernel's
@@ -134,6 +138,164 @@ fn a_module_is_written_over_the_files_that_names_lead_to() {
     each_case_ends_as_it_says(OTHER_FILES, 8, &TWO_OF_A_NAME);
 }
 
+/// spec 014 FR105: a file's constants are checked over those that its imports have, and over no others: at the end, and before a module
+/// or a snapshot of it is written, its environment has to have those still.
+#[test]
+fn an_environment_has_the_constants_of_its_imports() {
+    each_case_ends_as_it_says(IMPORTS_REPLACED, 8, &[KEPT, ("Swaps", &swaps())]);
+}
+
+/// spec 014 FR105: those are the ones of the import that its header tells of, with the same files: another import of the same modules has
+/// others, and what a program finishes by `finalizeImport` is no import's.
+#[test]
+fn an_environment_s_header_is_its_import_s() {
+    let [one, other] = TWO_OF_A_NAME;
+    let beside = [one, other, KEPT, ("Swaps", &swaps())];
+    each_case_ends_as_it_says(OTHER_HEADERS, 10, &beside);
+}
+
+/// spec 014 FR99: a module says of each constant what it rests on, and a report in the file does, whatever the file's own code made of the
+/// extension that has that or of its table; where a module can't have the list, it isn't written. A file that imports the module is told
+/// the same, by slean and by stock Lean. What each case has to say stands in the file, worked out by hand.
+#[test]
+fn a_module_says_what_its_constants_rest_on() {
+    let ax = ("Ax", "module\npublic axiom bad : False");
+    let beside = [ax, KEPT, ("Swaps", &*swaps())];
+    each_case_ends_as_it_says(AXIOMS_SAID, 5, &beside);
+    let (Some(lean), Some(stock)) = (lean(), slean_test_env::stock_lean()) else {
+        return;
+    };
+    let dir = std::env::temp_dir().join(format!("slean-tells-{}", std::process::id()));
+    write_modules(&lean, &dir, &beside);
+    let run = |lean: &std::path::Path, args: &[&str]| {
+        let mut c = users_command(lean);
+        c.env("SLEAN_PROOF_CACHE", "0").env("LEAN_PATH", &dir);
+        let o = c.current_dir(&dir).args(args).output().expect("run lean");
+        String::from_utf8_lossy(&[o.stdout, o.stderr].concat()).into_owned()
+    };
+    for (name, text) in cases(AXIOMS_SAID) {
+        let told: Vec<&str> = text
+            .lines()
+            .filter_map(|l| l.strip_prefix("-- tells: "))
+            .collect();
+        if told.is_empty() {
+            continue;
+        }
+        let asks = "import Case\n#print axioms boom\n#print axioms fine";
+        std::fs::write(dir.join("Case.lean"), &text).expect("the module");
+        std::fs::write(dir.join("Uses.lean"), asks).expect("its importer");
+        let written = run(&lean, &["Case.lean", "-o", "Case.olean"]);
+        for lean in [&lean, &stock.join("bin/lean")] {
+            let says = run(lean, &["Uses.lean"]);
+            let says: Vec<&str> = says.lines().collect();
+            assert_eq!(says, told, "{name}, {}, after:\n{written}", lean.display());
+        }
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// The module that `Swaps`, whose text [`swaps`] gives, keeps an environment in.
+const KEPT: (&str, &str) = (
+    "Kept",
+    "module\npublic import Lean\npublic initialize kept : IO.Ref (Option Lean.Environment) ← IO.mkRef none",
+);
+
+fn swaps() -> String {
+    std::fs::read_to_string(data(SWAPS)).expect("the module")
+}
+
+/// spec 014 FR105: the REPL has no environment and no proof state over other imported constants than those of the one that a command or
+/// a tactic went on from.
+#[test]
+fn the_repl_goes_on_with_the_imports_that_it_was_given() {
+    let Some(lean) = lean() else { return };
+    let text = std::fs::read_to_string(data(IMPORTS_REPLACED)).expect("the file");
+    let (head, _) = text.split_once("\n-- case: ").expect("what its cases use");
+    let dir = std::env::temp_dir().join(format!("slean-replaced-{}", std::process::id()));
+    write_modules(&lean, &dir, &[KEPT, ("Swaps", &swaps())]);
+    let on = |text: &str| format!("{{\"cmd\": {}, \"env\": 0}}", quoted(text));
+    let to = |text: &str| format!("{{\"tactic\": {}, \"proofState\": 0}}", quoted(text));
+    let refused = "the imported constants aren't known to be those that the imports have";
+    // Each request, a text that its answer has, and whether that has an id for what comes of it.
+    let asks = [
+        (format!("{{\"cmd\": {}}}", quoted(head)), "\"env\": 0", true),
+        (on("put \"wrong imports\""), refused, false),
+        (on("put \"Init\""), refused, false),
+        (on("theorem on : False := by sorry"), "\"env\": 1", true),
+        (to("put \"wrong imports\""), refused, false),
+        (to("(put \"wrong imports\"; exact trivial)"), refused, false),
+        (to("(put \"Init\"; exact sorry)"), refused, false),
+        (to("have : 1 = 1 := rfl"), "\"proofState\": 1", true),
+        (
+            on("public theorem right : True := trivial\n#print axioms right"),
+            "'right' does not depend on any axioms",
+            true,
+        ),
+    ];
+    let asked: Vec<&str> = asks.iter().map(|(ask, ..)| &**ask).collect();
+    for ((ask, says, has_id), answer) in asks.iter().zip(repl(&lean, &dir, &asked)) {
+        assert!(answer.contains(says), "{ask}: no {says}\n{answer}");
+        let id = ["\"env\"", "\"proofState\""]
+            .iter()
+            .any(|id| answer.contains(id));
+        assert_eq!(id, *has_id, "{ask}\n{answer}");
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// spec 014 FR105: what a REPL's user does keeps the imported constants, and nothing of it is refused: a pickle and what is read of it, an
+/// environment's and a proof state's, the same import again, an environment of before it, and a program that frees an import's memory.
+#[test]
+fn the_repl_refuses_no_environment_of_its_own() {
+    let Some(lean) = lean() else { return };
+    let dir = std::env::temp_dir().join(format!("slean-own-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).expect("a directory");
+    let on = |env: usize, text: &str| format!("{{\"cmd\": {}, \"env\": {env}}}", quoted(text));
+    let frees = "#eval show IO Unit from do\n  let env ← Lean.importModules #[{ module := `Init }] {}\n  \
+                 unsafe env.freeRegions";
+    // (the number of the environment that each makes, if it's one)
+    let asks = [
+        "{\"cmd\": \"import Lean\"}".to_string(), // 0
+        on(
+            0,
+            "def f (n : Nat) : Nat := n + 1\ntheorem f1 : f 1 = 2 := rfl",
+        ), // 1
+        "{\"pickleTo\": \"a.olean\", \"env\": 1}".to_string(),
+        "{\"unpickleEnvFrom\": \"a.olean\"}".to_string(), // 2
+        on(2, "theorem f2 : f 2 = 3 := rfl\n#print axioms f2"), // 3
+        on(3, "theorem p (h : f 1 = 2) : True := by sorry"), // 4
+        "{\"pickleTo\": \"p.olean\", \"proofState\": 0}".to_string(),
+        "{\"unpickleProofStateFrom\": \"p.olean\"}".to_string(),
+        "{\"tactic\": \"trivial\", \"proofState\": 1}".to_string(),
+        "{\"cmd\": \"import Lean\\ntheorem again : 1 = 1 := rfl\"}".to_string(), // 5
+        on(3, "theorem f3 : f 3 = 4 := rfl\n#print axioms f3"),                  // 6
+        on(5, frees),                                                            // 7
+        on(0, "theorem b : 1 = 1 := rfl\n#print axioms b"),                      // 8
+        on(5, "theorem c : 1 = 1 := again\n#print axioms c"),                    // 9
+        on(1, frees),                                                            // 10
+        "{\"pickleTo\": \"b.olean\", \"env\": 6}".to_string(),
+        "{\"unpickleEnvFrom\": \"b.olean\"}".to_string(), // 11
+        on(11, "theorem d : f 3 = 4 := f3\n#print axioms d"), // 12
+    ];
+    let asked: Vec<&str> = asks.iter().map(|ask| &**ask).collect();
+    let answers = repl(&lean, &dir, &asked);
+    assert_eq!(answers.len(), asks.len());
+    for (ask, answer) in asks.iter().zip(answers) {
+        let has_id = answer.contains("\"env\": ") || answer.contains("\"proofState\": ");
+        assert!(
+            has_id && !answer.contains("\"severity\": \"error\""),
+            "{ask}\n{answer}"
+        );
+        if ask.contains("#print axioms") {
+            assert!(
+                answer.contains("does not depend on any axioms"),
+                "{ask}\n{answer}"
+            );
+        }
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// The modules `all`, each where it is in `dir` and its text, written by `lean`.
 fn write_modules(lean: &std::path::Path, dir: &std::path::Path, all: &[(&str, &str)]) {
     std::fs::create_dir_all(dir).expect("a directory");
@@ -142,7 +304,8 @@ fn write_modules(lean: &std::path::Path, dir: &std::path::Path, all: &[(&str, &s
         std::fs::create_dir_all(source.parent().expect("a file's")).expect("a directory");
         std::fs::write(&source, text).expect("the source");
         let mut c = users_command(lean);
-        c.env("SLEAN_PROOF_CACHE", "0").current_dir(dir);
+        c.env("SLEAN_PROOF_CACHE", "0").env("LEAN_PATH", dir);
+        c.current_dir(dir);
         let o = c.arg(&source).arg("-o").arg(source.with_extension("olean"));
         assert!(o.status().expect("run lean").success(), "{at}");
     }
@@ -259,6 +422,24 @@ fn an_importer_is_told_which_constants_nobody_checked() {
     let written = run(&lean, &["Asks.lean", "-o", "Asks.olean"]);
     for lean in [&lean, &stock] {
         let says = run(lean, &["Uses.lean"]);
+        assert_eq!(says, told, "{}, after:\n{written}", lean.display());
+    }
+    // And of a constant that is in the kernel's environment alone (a constructor of `False`): up to v4.34 Lean's own list has none for
+    // it, though a file that imports the module finds it.
+    let alone = "import Lean\nopen Lean Elab Command\nset_option debug.skipKernelTC true in\nexample : 1 = 1 := rfl\n\
+                 run_cmd do\n  let find (n : Name) := mkPrivateNameCore `Lean.Environment n\n  \
+                 let add ← unsafe evalConst (Kernel.Environment → ConstantInfo → Kernel.Environment) (find `Lean.Kernel.Environment.add)\n  \
+                 let set ← unsafe evalConst (Environment → Kernel.Environment → Environment) (find `Lean.Environment.setCheckedSync)\n  \
+                 let env ← getEnv\n  setEnv (set env (add env.toKernelEnv (.ctorInfo {\n    \
+                 name := `False.intro, levelParams := [], type := mkConst ``False, induct := ``False, cidx := 0, numParams := 0\n    \
+                 numFields := 0, isUnsafe := false })))";
+    let uses = "import Alone\ntheorem of : False := False.intro\n#print axioms of";
+    std::fs::write(dir.join("Alone.lean"), alone).expect("the module");
+    std::fs::write(dir.join("Uses.lean"), uses).expect("its importer");
+    let written = run(&lean, &["Alone.lean", "-o", "Alone.olean"]);
+    for lean in [&lean, &stock] {
+        let says = run(lean, &["Uses.lean"]);
+        let told = "'of' depends on axioms: [False.intro]\n";
         assert_eq!(says, told, "{}, after:\n{written}", lean.display());
     }
     let _ = std::fs::remove_dir_all(&dir);
