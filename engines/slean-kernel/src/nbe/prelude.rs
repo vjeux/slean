@@ -221,7 +221,8 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
     /// which the next session does not hold.
     fn verified_key(&self, found: &FxHashMap<NameId, ConstantInfo>) -> Option<Vec<u64>> {
         let mut cs: Vec<(&NameId, &ConstantInfo)> = found.iter().collect();
-        cs.sort_by_key(|(n, _)| n.raw());
+        // (one list for one set of constants; no more is asked of it)
+        cs.sort_by_key(|(n, _)| n.any_order());
         let mut key = Vec::with_capacity(4 * cs.len());
         for (&n, c) in cs {
             let bn = super::value::BaseNameId::new(n)?;

@@ -1849,13 +1849,18 @@ fn with_locals(
 fn left_binders(chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>) -> FxHashMap<NameId, ExprId> {
     use slean_meta_arena::simp_arith::ArithHost as _;
     let assigns = chk.ctx.arena.delayed_assigns();
-    let mut vars: Vec<ExprId> = assigns.flat_map(|da| da.fvars.iter().copied()).collect();
-    vars.sort_unstable();
+    let vars = assigns.flat_map(|da| da.fvars.iter().copied());
+    // (a variable's number counts them)
+    let numbered = |x| match chk.st.expr_view(x) {
+        TExprView::FVar(i) => Some((i, x)),
+        _ => None,
+    };
+    let mut vars: Vec<(FVarId, ExprId)> = vars.filter_map(numbered).collect();
+    vars.sort_unstable_by_key(|&(i, _)| i);
     vars.dedup();
     let mut left = FxHashMap::default();
-    for x in vars {
-        if let TExprView::FVar(i) = chk.st.expr_view(x)
-            && i.0 & FOREIGN_FVAR == 0
+    for (i, x) in vars {
+        if i.0 & FOREIGN_FVAR == 0
             && let Some(n) = MetaCtx::fvar_name(chk, i)
         {
             left.insert(n, x);

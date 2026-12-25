@@ -2322,7 +2322,8 @@ impl MCtx {
     pub fn engine_instance_typed(&self) -> impl Iterator<Item = ExprId> + '_ {
         debug_assert!(self.frozen.is_none(), "read at a frozen depth");
         let mut all: Vec<ExprId> = self.instance_typed.iter().copied().collect();
-        all.sort_unstable();
+        // (each of them is marked over there, in whatever order)
+        all.sort_unstable_by_key(|m| m.any_order());
         all.into_iter()
     }
 

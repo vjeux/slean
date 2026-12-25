@@ -1189,7 +1189,9 @@ mod tests {
                         }
                         bodies.push((e, b.mk_pi(NameId::ANONYMOUS, prop, e, d)));
                     }
-                    bodies.sort_unstable();
+                    bodies.sort_unstable_by_key(|&(a, b): &(ExprId, ExprId)| {
+                        (a.any_order(), b.any_order())
+                    });
                     bodies.dedup();
                     (lam, bodies)
                 },

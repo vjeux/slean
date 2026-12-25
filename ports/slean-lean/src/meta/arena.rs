@@ -8195,9 +8195,10 @@ impl Dec {
                 _ => {}
             }
         }
-        mvars.sort_unstable();
+        // (each once; what is asked is whether one of them is assigned)
+        mvars.sort_unstable_by_key(|m| m.any_order());
         mvars.dedup();
-        levels.sort_unstable();
+        levels.sort_unstable_by_key(|l| l.any_order());
         levels.dedup();
         fvars.sort_unstable();
         fvars.dedup();
