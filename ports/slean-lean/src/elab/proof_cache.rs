@@ -331,19 +331,17 @@ fn binary_fp() -> Option<u128> {
 }
 
 /// spec 017 FR48: whether an entry may depend on a read of this kind. The scope and the
-/// declaration's text are in the key (options, source, positions); a fresh-name base and the
+/// declaration's text are in the key (options, source); a fresh-name base and the
 /// type class cache decide no proof (a hit is kernel-checked against the current type); the
 /// extensions and the file's constants are validated by their fingerprints
 /// ([`slean_record::current_fp`]); anything else (a file, the process environment, a set of
-/// constants, an index) keeps the body out of the cache.
+/// constants, an index, the line that the body stands on) keeps the body out of the cache.
 fn read_kept(r: &slean_record::Read) -> Option<bool> {
     use slean_record::Read;
     match r {
-        Read::Option { .. }
-        | Read::Source
-        | Read::Position
-        | Read::FreshIdBase
-        | Read::TcCache { .. } => Some(false),
+        Read::Option { .. } | Read::Source | Read::FreshIdBase | Read::TcCache { .. } => {
+            Some(false)
+        }
         Read::Ext { .. } | Read::ExtKey { .. } | Read::Const { .. } => Some(true),
         _ => None,
     }
