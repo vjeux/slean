@@ -372,7 +372,12 @@ pub fn add_homo_pred_attr(
         };
         let f = crate::sym::expr_match::safe::spine(&found).0;
         let ExprView::Const { decl_name: key, .. } = f.view() else {
-            unreachable!("addHomoPredAttr: the found application's head is a constant")
+            return crate::meta::imports::unreachable_core(
+                "Lean.Meta.Grind.addHomoPredAttr",
+                "Lean.Meta.Tactic.Grind.Homo",
+                163,
+                41,
+            );
         };
         let thm = lean_types::lean::meta::tactic::grind::homo::HomoPredTheorem::mk(
             decl_name.clone(),

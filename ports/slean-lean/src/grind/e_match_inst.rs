@@ -13,12 +13,12 @@ use crate::core::rt::message::indent_expr;
 use crate::data::vocab::expr::mvar_id_bang as mvar_id_of;
 use crate::data::vocab::expr_consts::inst_inhabited_expr;
 use crate::grind::goal_types::{already_internalized, get_generation, is_eqv};
-use crate::grind::handles::{Res, grind, meta, panic_m, sym, trace_goal};
+use crate::grind::handles::{Res, grind, meta, report_panic, sym, trace_goal};
 use crate::grind::meta_calls::{infer_type, is_def_eq_d};
 use crate::m;
 use crate::meta::basic::MetaOps;
 use crate::meta::expr_match::safe::{app_of, spine};
-use lean_obj::{LArray, Nat, Obj};
+use lean_obj::{LArray, Nat};
 use lean_types::expr_data::ExprDataApi;
 use lean_types::init::prelude::Name;
 use lean_types::lean::expr::{BinderInfo, Expr, ExprView, MVarId};
@@ -124,13 +124,11 @@ fn mk_generalized_pattern_eq_proof(
     heq: bool,
 ) -> Res<Option<Expr>> {
     if !already_internalized(goal(m), lhs)? {
-        let none = lean_types::init::prelude::Inhabited::mk(Obj::boxed(0));
-        let _ = slean_init::core_data::init::prelude::panic(
-            &none,
-            lean_obj::LString::new(
-                "PANIC at _private.Lean.Meta.Tactic.Grind.EMatch.0.Lean.Meta.Grind.EMatch.mkGeneralizedPatternEqProof Lean.Meta.Tactic.Grind.EMatch:568:2: assertion violation: ( __do_lift._@.Lean.Meta.Tactic.Grind.EMatch.2767552800._hygCtx._hyg.124.0 )\n  -- We use `dsimp` here to ensure terms such as `Nat.succ x` are normalized as `x+1`.\n  ",
-            ),
+        // (`OptionT`'s default)
+        report_panic(
+            "PANIC at _private.Lean.Meta.Tactic.Grind.EMatch.0.Lean.Meta.Grind.EMatch.mkGeneralizedPatternEqProof Lean.Meta.Tactic.Grind.EMatch:568:2: assertion violation: ( __do_lift._@.Lean.Meta.Tactic.Grind.EMatch.2767552800._hygCtx._hyg.124.0 )\n  -- We use `dsimp` here to ensure terms such as `Nat.succ x` are normalized as `x+1`.\n  ",
         );
+        return Ok(None);
     }
     let rhs = crate::grind::simp::dsimp_core(grind(goal(m)), rhs)?;
     let rhs = crate::grind::simp::preprocess_light(goal(m), rhs)?;
@@ -721,9 +719,10 @@ fn instantiate_theorem_core(m: &mut EMatchM<'_>, c: Choice) -> Res<()> {
         crate::grind::emt_misc::ematch_theorem_get_proof_with_fresh_mvar_levels(meta_m(m), &thm)?;
     let num_params = thm.num_params().clone();
     if Nat::from_u64(c.assignment().len() as u64) != num_params {
-        return panic_m(
+        report_panic(
             "PANIC at _private.Lean.Meta.Tactic.Grind.EMatch.0.Lean.Meta.Grind.EMatch.instantiateTheorem Lean.Meta.Tactic.Grind.EMatch:845:2: assertion violation: c.assignment.size == numParams\n  ",
         );
+        return Ok(());
     }
     let ty = infer_type(meta_m(m), proof.clone())?;
     let r = crate::meta::meta_telescope::exports::forall_meta_bounded_telescope(

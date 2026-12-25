@@ -124,7 +124,7 @@ names! { C_REALIZE_CONST = "Meta.realizeConst"; }
 
 /// An I/O error lifted into `MetaM` (`liftIOCore`): an error at the current reference with the
 /// error's text.
-pub(super) fn io_error_exception(
+pub(crate) fn io_error_exception(
     m: &MetaM<'_>,
     err: lean_types::init::system::io_error::Error,
 ) -> lean_types::lean::exception::Exception {
