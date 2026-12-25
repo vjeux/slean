@@ -316,7 +316,6 @@ slean-ir	jit::plugin	GIVEN	lock	process	the addresses that names of Lean's have 
 slean-ir	jit::plugin	LED	lock	process	what the process's libraries run by the names of functions of Lake's, in a tool that hides those: their definitions, which stay as long as the process (no session loads native code: FR12)
 slean-ir	jit::quick_batches	B	lock	process	batches compiled quickly, by function, each compiling again in its own environment (another environment's function only misses its upgrade)
 slean-ir	jit::rc_helpers	H	once	immutable	the runtime's reference-count helpers' addresses, read once
-slean-ir	jit::rc_inline_for	M	once	immutable	a tuning value read once from the process environment or configuration, before any session
 slean-ir	jit::refused_symbol	C	lock	process	symbols the JIT refused, the process's machinery
 slean-ir	jit::register_win_unwind	SLABS	lock	process	Windows unwind tables of compiled code, kept for the process's life
 slean-ir	jit::tier2_runs	T	once	immutable	a tuning value read once from the process environment or configuration, before any session

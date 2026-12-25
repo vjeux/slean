@@ -414,10 +414,6 @@ pub const TUNE_KEYS: &[Entry] = &[
         "Further runs before a quickly compiled batch is compiled again thoroughly (default 16384; 0: one thorough tier).",
     ),
     e(
-        "jit-rc-inline-max",
-        "The largest JIT batch (IR instructions) that counts references inline rather than through helpers (default 64; 0: always helpers).",
-    ),
-    e(
         "session-bases",
         "How many imports a `lake build` worker running sessions keeps frozen as bases that later sessions take or extend instead of importing again (default none; Lake's own process: 8, of the imports two of its modules made; spec 044 FR17).",
     ),
