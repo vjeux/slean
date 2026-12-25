@@ -106,7 +106,8 @@ pub const USAGE: &str =
       one.
       --library-from TOOLCHAIN installs the library another toolchain of the same sources built from source (its
       modules' `.slean` and `.ilean`, the static archives): --pgo's optimized build takes its
-      instrumented build's that way, in place of building it again.
+      instrumented build's that way, in place of building it again. It waits for a toolchain that `release every-platform` is making.
+      --programs-only compiles and links the programs, and stops before a toolchain is made of them.
       No `.ir` and no C (spec 002 FR28-FR30, DEC-15): every symbol the binary calls is Rust's.
       Thin-LTO builds (--lto, PGO) compile the binaries with -C relocation-model=static, for
       the host target (target/x86_64-unknown-linux-gnu/release): direct calls, no GOT (x86-64
@@ -188,6 +189,7 @@ const SLEAN_SWITCHES: &[&str] = &[
     "library-from-source",
     "core-of-any-compiler",
     "every-platform",
+    "programs-only",
 ];
 
 /// `cargo xtask slean`'s arguments, checked.
@@ -583,6 +585,9 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
     for (path, name) in &built {
         eprintln!("{name}: {}", path.display());
     }
+    if args.has("programs-only") {
+        return own_shared.map_or(Ok(()), |library| library.finish().map(drop));
+    }
     // spec 035 FR10: a binary cargo did not relink (nothing changed) kept the library its link
     // wrote; a library missing or older than the binary (a build before the wrapper) is written by
     // one more link of the binary, its package's source touched so that cargo relinks it.
@@ -692,6 +697,7 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
     // sources by this toolchain, each module's `.slean` (a release's input); else the core as one
     // raw pack, from the user's cache, built once by this toolchain when the cache has none.
     if let Some(from) = args.value("library-from") {
+        crate::library_src::wait_for(Path::new(from))?;
         let n = crate::library_src::install_from(
             &PathBuf::from(from).join("lib/lean"),
             &toolchain.join("lib/lean"),

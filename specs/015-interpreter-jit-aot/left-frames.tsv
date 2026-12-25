@@ -11,6 +11,7 @@ regalloc2	shown	Before	drop	apart	around slean's own work: making objects, compi
 regalloc2	crate	SEES	thread-local	apart	around slean's own work: making objects, compiling, checking, starting up
 slean-base	concurrency	Permits	drop	apart	slean's threads run what it lends them to, none of it a user's
 slean-base	concurrency::Budget::occupying	Leave	drop	apart	around a whole run, or a wait
+slean-base	concurrency::Budget::resting	Back	drop	apart	around a whole run, or a wait
 slean-base	concurrency::Budget::yielding	Back	drop	apart	around a whole run, or a wait
 slean-base	fsgate	Closed	drop	apart	around a whole run, or a wait
 slean-base	fsgate::exempt	Restore	drop	noted	the thread-local it puts back is
@@ -99,6 +100,7 @@ slean-kernel-lean	stack	NO_OTHER	thread-local	noted	put back
 slean-lake	build::creating::Creating::find_or_create	Done	drop	apart	Lake's own work around a build's jobs, in none of which stock Lean catches an error of the interpreter's
 slean-lake	build::lake_workers	ModuleProcess	drop	apart	Lake's own work around a build's jobs, in none of which stock Lean catches an error of the interpreter's
 slean-lake	build::lake_workers	Slot	drop	apart	Lake's own work around a build's jobs, in none of which stock Lean catches an error of the interpreter's
+slean-lake	build::lake_workers::lean_runner::worker_loop	AtWork	drop	apart	Lake's own work around a build's jobs, in none of which stock Lean catches an error of the interpreter's
 slean-lake	build::lake_workers::lean_runner::worker_loop	RunnerGuard	drop	apart	Lake's own work around a build's jobs, in none of which stock Lean catches an error of the interpreter's
 slean-lake	build::lake_workers::machine_lanes	Lane	drop	apart	Lake's own work around a build's jobs, in none of which stock Lean catches an error of the interpreter's
 slean-lake	build::lake_workers::muxed	Place	drop	apart	Lake's own work around a build's jobs, in none of which stock Lean catches an error of the interpreter's

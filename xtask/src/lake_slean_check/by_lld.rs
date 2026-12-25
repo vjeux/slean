@@ -4,7 +4,8 @@
 //! one, where the compiler's own linker is a script, and where `lld` refuses an option that this one takes, the compiler's own links
 //! the program, as before. And whichever linked it, a program that imports Lean finds the library of its own toolchain, though
 //! `LD_LIBRARY_PATH` names stock Lean's (spec 035 FR10); and a program that a lakefile links from only the modules whose code it runs
-//! asks for no other (spec 015 FR103).
+//! asks for no other (spec 015 FR103). A compiler that names no library that unwinds the stack links programs, too: the clang in
+//! official Lean's releases, and the host's own without its libraries (spec 035 FR45).
 
 use super::write;
 use std::path::{Path, PathBuf};
@@ -30,12 +31,15 @@ const SOURCES: [(&str, &str); 4] = [
     ),
 ];
 
-/// The compiler `cc` in the ways that a host can have it: with stock Lean's own `lld`, with an old one, and with that `lld` where
-/// its own linker is a script.
+/// The compiler `cc` in the ways that a host can have it: with stock Lean's own `lld`, with an old one, with that `lld` where its own
+/// linker is a script, and without an unwinder among the libraries that it names itself; and stock Lean's clang, which names none (and
+/// is told where its own headers are, as stock's `leanc` tells it).
 struct Compilers {
     with_lld: PathBuf,
     with_an_old_one: PathBuf,
     with_a_script: PathBuf,
+    without_an_unwinder: PathBuf,
+    stocks: PathBuf,
 }
 
 impl Compilers {
@@ -61,6 +65,17 @@ impl Compilers {
             with_lld: script("cc-with-lld", &finds("bin"))?,
             with_an_old_one: script("cc-with-an-old-lld", &format!("{old}\n{}", finds("bin")))?,
             with_a_script: script("cc-with-a-script", &finds("scripts"))?,
+            without_an_unwinder: script(
+                "cc-without-an-unwinder",
+                &format!("{} -nodefaultlibs -lc -lgcc", finds("bin")),
+            )?,
+            stocks: script(
+                "stocks-clang",
+                &format!(
+                    "exec '{0}/clang' -isystem '{0}/../include/clang' \"$@\"",
+                    stocks_bin.display()
+                ),
+            )?,
         })
     }
 }
@@ -209,6 +224,10 @@ pub(super) fn wrong(
             ("-lasks -lone", &[("CC", &*new), ("LEAN_CC", &*new)]),
         ] {
             ask(tool, its_own, compiler, false)?;
+        }
+        for compiler in [&host.without_an_unwinder, &host.stocks] {
+            let compiler = compiler.to_string_lossy();
+            ask(tool, "-lone -lthree -lasks", &[("CC", &*compiler)], true)?;
         }
     }
     for (compiler, by_lld) in [(&new, true), (&script, false)] {

@@ -1,27 +1,33 @@
 //! The constants of a module that is about to be written, as its files' bytes have them (spec 014 FR99).
 //!
 //! The files are made of Lean's objects, which can say another thing a moment later: another thread writes over one, or the file's
-//! own code does, which saving a module runs. So the objects are made again of the bytes, for nobody else, and what these say is what
-//! an importer reads.
+//! own code does, which saving a module runs. So the bytes are held against what the kernel read ([`slean_kernel::said`]), and where that
+//! isn't a yes, the constant's objects are made again of them, for nobody else: what these say is what an importer reads.
 
+use crate::codec;
 use crate::environment::AxiomsSaid;
+use crate::in_memory::{As, Somebodys};
 use crate::unfit::made_of;
 use lean_obj::{LArray, LString, Nat, Obj, Value as _};
 use lean_types::lean::declaration::ConstantInfo;
+use slean_base::hash::Digest;
 use slean_base::hash::table::{FxHashMap, FxHashSet};
 use slean_base::number::{Integer, Natural};
+use slean_kernel::said::{ExprIn, Heap, NameIn, Number, Said};
+use slean_olean::agree::Nodes;
+use slean_olean::decode::constant_at;
 use slean_olean::equiv::EXPORTED_AXIOMS;
 use slean_olean::image::{Image, Ptr, check_child};
 use slean_olean::image::{TAG_ARRAY, TAG_MAX_CTOR, TAG_MPZ, TAG_STRING};
 use slean_olean::module::ModuleData;
 use slean_olean::{Error, Result};
+use slean_term::decl::Parts;
+use slean_term::form::{LevelView, NameView, View};
+use smallvec::SmallVec;
 
-/// A module's constants, each with where it is in the image.
-type Constants = Vec<(Ptr, ConstantInfo)>;
-
-/// The constants of the module in `img`: those of its last part, which has all of them, and those that the parts before it show
+/// Where the constants of the module in `img` are: those of its last part, which has all of them, and those that the parts before it show
 /// otherwise. (Most are shown as they are: the same object.)
-pub(crate) fn constants(img: &Image) -> Result<(Constants, Constants)> {
+pub(crate) fn constants(img: &Image) -> Result<(Vec<Ptr>, Vec<Ptr>)> {
     let mut parts = Vec::new();
     for part in img.parts() {
         let data = ModuleData::read(img, part.root())?;
@@ -32,24 +38,93 @@ pub(crate) fn constants(img: &Image) -> Result<(Constants, Constants)> {
     let mut seen: FxHashSet<Ptr> = whole.iter().copied().collect();
     let shown = parts.into_iter().flatten().filter(|&c| seen.insert(c));
     let shown: Vec<Ptr> = shown.collect();
-    let mut objects = Objects {
-        img,
-        made: FxHashMap::default(),
-    };
-    let mut all = |at: Vec<Ptr>| -> Result<Constants> {
-        let one = |c| Ok((c, ConstantInfo::from_obj(objects.at(c)?)));
-        at.into_iter().map(one).collect()
-    };
-    Ok((all(whole)?, all(shown)?))
+    Ok((whole, shown))
+}
+
+/// The constants of a module, where they are in its bytes.
+pub(crate) struct InFiles<'a>(pub(crate) &'a Image);
+
+impl Somebodys for InFiles<'_> {
+    type At = Ptr;
+    fn name(&self, c: Ptr) -> Option<Digest> {
+        let name = constant_at(self.0, c).ok()?.name();
+        let name = self.0.name_parts(name, slean_kernel::fingerprint::name_of);
+        name.ok()
+    }
+    /// (And whether it says of itself what it is, in the numbers that Lean keeps beside its names, levels and terms: [`Nodes`].)
+    fn is(&self, c: Ptr, said: &Said, how: As) -> bool {
+        let c = constant_at(self.0, c).ok();
+        let c = c.and_then(|c| c.map(&mut Places(self.0)).ok());
+        c.is_some_and(|c| how.is(said, &InBytes(Nodes(self.0)), c))
+    }
+}
+
+/// The names and terms of a constant where they are, and its counts, if they fit.
+struct Places<'a>(&'a Image);
+
+impl Parts<Ptr, Ptr, Ptr> for Places<'_> {
+    type Name = Ptr;
+    type Expr = Ptr;
+    type Count = u32;
+    type Error = ();
+    fn name(&mut self, n: Ptr) -> std::result::Result<Ptr, ()> {
+        Ok(n)
+    }
+    fn expr(&mut self, e: Ptr) -> std::result::Result<Ptr, ()> {
+        Ok(e)
+    }
+    fn count(&mut self, c: Ptr, _: &'static str) -> std::result::Result<u32, ()> {
+        let c = self.0.small_nat(c).map_err(drop)?;
+        u32::try_from(c).map_err(drop)
+    }
+}
+
+/// The objects in a module's bytes. One whose own number isn't what its parts make it says nothing.
+struct InBytes<'a>(Nodes<'a>);
+
+impl<'a> Heap<'a> for InBytes<'a> {
+    type Name = Ptr;
+    type Level = Ptr;
+    type Expr = Ptr;
+
+    fn name(&self, p: Ptr) -> Option<NameIn<'a, Ptr>> {
+        let (says, hash) = self.0.name(p).ok()?;
+        let says = match says {
+            NameView::Anonymous => NameView::Anonymous,
+            NameView::Str(p, s) => NameView::Str(p, s.as_bytes()),
+            NameView::Num(p, i) => NameView::Num(p, Number::from(&i)),
+        };
+        Some((says, hash))
+    }
+
+    fn level(&self, p: Ptr) -> Option<LevelView<Ptr, Ptr>> {
+        self.0.level(p).ok()
+    }
+
+    fn expr(&self, p: Ptr) -> Option<ExprIn<'a, Ptr, Ptr, SmallVec<[Ptr; 4]>, Ptr>> {
+        Some(match self.0.expr(p).ok()? {
+            View::App(f, a) => View::App(f, a),
+            View::BVar(i) => View::BVar(i.to_u32()?),
+            View::Const(n, ls) => View::Const(n, ls.into()),
+            View::Lam(n, t, b, i) => View::Lam(n, t, b, i),
+            View::Pi(n, t, b, i) => View::Pi(n, t, b, i),
+            View::Let(n, t, v, b, i) => View::Let(n, t, v, b, i),
+            View::Sort(l) => View::Sort(l),
+            View::Nat(n) => View::Nat(Number::from(&n)),
+            View::Str(s) => View::Str(s.as_bytes()),
+            View::MData(_, e) => View::MData((), e),
+            // (what a store has for a field from 2^31 on isn't that number: such a one is in no text)
+            View::Proj(s, i, e) => View::Proj(s, codec::small_field(i.to_u32()?)?, e),
+            View::MVar(n) => View::MVar(n),
+            View::FVar(_) => return None,
+        })
+    }
 }
 
 /// Whether the list of axioms of each part of the module in `img` is there once and says what `axioms` does, or isn't there where that says
 /// nothing.
 pub(crate) fn says_axioms(img: &Image, axioms: &AxiomsSaid) -> Result<bool> {
-    let mut objects = Objects {
-        img,
-        made: FxHashMap::default(),
-    };
+    let mut objects = Objects::new(img);
     for part in img.parts() {
         let mut said = Vec::new();
         for (name, entries) in ModuleData::read(img, part.root())?.entries {
@@ -65,12 +140,23 @@ pub(crate) fn says_axioms(img: &Image, axioms: &AxiomsSaid) -> Result<bool> {
 }
 
 /// The objects made of an image's bytes, each once.
-struct Objects<'a> {
+pub(crate) struct Objects<'a> {
     img: &'a Image,
     made: FxHashMap<Ptr, Obj>,
 }
 
-impl Objects<'_> {
+impl<'a> Objects<'a> {
+    pub(crate) fn new(img: &'a Image) -> Objects<'a> {
+        Objects {
+            img,
+            made: FxHashMap::default(),
+        }
+    }
+
+    /// The constant at `c`.
+    pub(crate) fn constant(&mut self, c: Ptr) -> Result<ConstantInfo> {
+        Ok(ConstantInfo::from_obj(self.at(c)?))
+    }
     /// The object at `p`, made if it isn't yet.
     fn known(&self, p: Ptr) -> Option<Obj> {
         match p.unbox() {
@@ -121,5 +207,107 @@ impl Objects<'_> {
             todo.pop();
         }
         Ok(self.known(p).expect("made above"))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use lean_obj::Shared;
+    use slean_base::random::Random;
+    use slean_kernel::fingerprint::{Fingerprint, Fingerprints};
+    use slean_olean::decode::Decoder;
+    use slean_olean::image::Part;
+    use slean_olean::term::TermsSink;
+    use slean_term::Store;
+
+    /// What a store has of each of these constants, as fingerprints and as texts.
+    fn read(img: &Image, of: &[Ptr]) -> Result<Vec<(Fingerprint, Option<Said>)>> {
+        let store = Store::new();
+        let mut terms = store.builder();
+        let one = |&p: &Ptr| {
+            let c = Decoder::new(img, &mut TermsSink(&mut terms)).constant(p)?;
+            struct Fits;
+            impl<N, E> Parts<N, E, u64> for Fits {
+                type Name = N;
+                type Expr = E;
+                type Count = u32;
+                type Error = Error;
+                fn name(&mut self, n: N) -> Result<N> {
+                    Ok(n)
+                }
+                fn expr(&mut self, e: E) -> Result<E> {
+                    Ok(e)
+                }
+                fn count(&mut self, c: u64, _: &'static str) -> Result<u32> {
+                    u32::try_from(c).map_err(|_| Error::Corrupt("a count past 32 bits".into()))
+                }
+            }
+            let c = c.map(&mut Fits)?;
+            Ok(Fingerprints::default().keeping(&terms, &|_| None, &c))
+        };
+        of.iter().map(one).collect()
+    }
+
+    /// spec 014 FR98, FR99: a module's constants are what the kernel read of them, both in its bytes and as objects made of these, as seen by
+    /// holding them against the texts alone (a second reading costs as much as a check). In a file with one bit changed, whatever is still
+    /// found to be what was read has the fingerprints that it had, by a reading of its own.
+    #[test]
+    fn a_module_s_constants_are_what_was_read_of_them() {
+        let lean = slean_test_env::stock_toolchain().expect("stock Lean's toolchain");
+        let file = lean.join("lib/lean/Init/Data/Option/Basic.olean");
+        let img = Image::open_module(&file).expect("a module");
+        let (whole, shown) = constants(&img).expect("its constants");
+        assert!(whole.len() > 100 && !shown.is_empty(), "{}", whole.len());
+        let was = read(&img, &whole).expect("each one");
+        let text = |i: usize| was[i].1.as_ref().expect("a text");
+        let mut objects = Objects::new(&img);
+        let made = whole.iter().map(|&p| objects.constant(p).map(Shared::new));
+        let made: Vec<_> = made.collect::<Result<_>>().expect("objects");
+        let of_its_name = |all: &InFiles<'_>, c| {
+            let name = all.name(c).expect("a name");
+            was.iter().position(|w| w.0.name == name)
+        };
+        for (i, &p) in whole.iter().enumerate() {
+            let all = InFiles(&img);
+            assert_eq!(of_its_name(&all, p), Some(i));
+            assert_eq!(made[..].name(i), Some(was[i].0.name));
+            assert!(
+                all.is(p, text(i), As::Itself) && made[..].is(i, text(i), As::Itself),
+                "{i}"
+            );
+            let next = (i + 1) % whole.len();
+            assert!(!all.is(p, text(next), As::Itself) && !made[..].is(i, text(next), As::Itself));
+        }
+        // (what importers are shown is the constant itself or the axiom that stands for it)
+        for &p in &shown {
+            let i = of_its_name(&InFiles(&img), p).expect("one of them");
+            let is = |how| InFiles(&img).is(p, text(i), how);
+            assert!(is(As::Shown) || is(As::Itself), "{i}");
+        }
+        let parts: Vec<Vec<u8>> = img.parts().iter().map(|p| p.bytes().to_vec()).collect();
+        let last = img.parts().last().expect("a part").object_range();
+        let base = img.parts().last().expect("a part").base();
+        let (mut still, mut not) = (0, 0);
+        for case in 0..240 {
+            let r = &mut Random::of_case(99, case);
+            let at = last.start + r.below(last.end - last.start);
+            let mut parts = parts.clone();
+            let bytes = parts.last_mut().expect("a part");
+            bytes[usize::try_from(at - base).expect("an offset")] ^= 1 << r.below(8u8);
+            let part = |b| Part::from_vec("Basic.olean".into(), b).expect("a header");
+            let img = Image::from_parts(parts.into_iter().map(part).collect()).expect("parts");
+            let is = |i: &usize| InFiles(&img).is(whole[*i], text(*i), As::Itself);
+            let (same, others): (Vec<_>, Vec<_>) = (0..whole.len()).partition(is);
+            let places: Vec<Ptr> = same.iter().map(|&i| whole[i]).collect();
+            let now = read(&img, &places).expect("what's as it was can be read");
+            assert!(
+                same.iter().zip(&now).all(|(&i, n)| was[i].0 == n.0),
+                "case {case}"
+            );
+            still += same.len();
+            not += others.len();
+        }
+        assert!(still > 20_000 && not > 60, "{still} still, {not} not");
     }
 }

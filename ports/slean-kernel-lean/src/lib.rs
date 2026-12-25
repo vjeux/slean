@@ -18,6 +18,7 @@ pub mod exception;
 pub mod exported_env;
 pub mod ffi;
 pub mod headers;
+mod in_memory;
 pub mod interrupt;
 pub mod local_ctx;
 pub mod name;

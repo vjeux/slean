@@ -306,8 +306,14 @@ const BIG_FIELD: u32 = 1 << 31;
 /// What a store has for the field `n` of a projection: `n`, and from 2^31 on what `big` has for it.
 #[inline]
 pub fn field(n: &Nat, big: impl FnOnce(&Nat) -> Option<u32>) -> Option<u32> {
-    let small = index(n).filter(|&i| i < BIG_FIELD);
+    let small = index(n).and_then(small_field);
     small.or_else(|| big(n))
+}
+
+/// The field `i`, if a store has it as itself.
+#[inline]
+pub fn small_field(i: u32) -> Option<u32> {
+    (i < BIG_FIELD).then_some(i)
 }
 
 /// The field that a store has as `i`; `None` for one of a [`BigFields`] that `big` doesn't know.

@@ -511,6 +511,26 @@ mod build_stamp_tests {
             "two",
         ]);
         assert_eq!(source_key(&dir).unwrap(), k1);
+        // A crate's own tests, committed or not: same key.
+        std::fs::create_dir_all(dir.join("crates/a/tests")).unwrap();
+        std::fs::write(dir.join("crates/a/tests/t.rs"), "1").unwrap();
+        assert_eq!(source_key(&dir).unwrap(), k1);
+        run(&["add", "-A"]);
+        assert_eq!(source_key(&dir).unwrap(), k1);
+        std::fs::write(dir.join("crates/a/tests/t.rs"), "2").unwrap();
+        assert_eq!(source_key(&dir).unwrap(), k1);
+        // A new file, and what's in it: another key each time. So is a change of Lean's own sources.
+        let is = |file: &str, text: &str| {
+            std::fs::create_dir_all(dir.join(file).parent().unwrap()).unwrap();
+            std::fs::write(dir.join(file), text).unwrap();
+            source_key(&dir).unwrap()
+        };
+        let new = [is("crates/a/new.rs", "1"), is("crates/a/new.rs", "2")];
+        assert!(new[0] != k1 && new[1] != k1 && new[0] != new[1]);
+        std::fs::remove_file(dir.join("crates/a/new.rs")).unwrap();
+        assert_ne!(is("stdlib/src/Init/Prelude.lean", "1"), k1);
+        std::fs::remove_dir_all(dir.join("stdlib")).unwrap();
+        assert_eq!(source_key(&dir).unwrap(), k1);
         // A source change, committed or not: another key.
         std::fs::write(dir.join("crates/a/x.rs"), "2").unwrap();
         let k2 = source_key(&dir).unwrap();

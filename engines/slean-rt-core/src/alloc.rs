@@ -12,6 +12,7 @@
 //! `src/runtime/alloc.cpp` and `src/runtime/mimalloc.cpp` (Lean 4, Apache 2.0).
 
 use crate::abi;
+use crate::layout;
 #[cfg(feature = "runtime")]
 use crate::lean::*;
 use core::cell::Cell;
@@ -1535,6 +1536,13 @@ pub fn close_persistent() {
                 count == 0,
                 "an object of {size} bytes that isn't persistent (count {count}, tag {tag}) is about to be closed"
             );
+            assert!(
+                !matches!(
+                    tag,
+                    layout::LeanRef | layout::LeanPromise | layout::LeanExternal
+                ),
+                "an object that no session may share (tag {tag}) is among those that nobody looks for one in (spec 044 FR54)"
+            );
         }
     }
     TLS.with(|t| {
@@ -2762,6 +2770,16 @@ fn in_a_segment(p: usize) -> bool {
     let at = p >> SEG_SHIFT;
     let noted = SEGMENT_AT.get(at / 64);
     noted.is_some_and(|bits| bits.load(Ordering::Relaxed) >> (at % 64) & 1 != 0)
+}
+
+/// spec 044 FR54: whether what lies at `p` was made in [`persistent`]: its segment has nothing else. Asked by the address alone: the
+/// object isn't read. (One of more than [`MEDIUM_MAX`] bytes has pages of its own, and isn't said to be.)
+///
+/// # Safety
+/// Where `p` lies in one of the heap's segments, it's an object's there that somebody holds until this returns.
+pub unsafe fn was_made_persistent(p: usize) -> bool {
+    // SAFETY: I1: a live segment, which has the same heap as long as somebody holds an object of it (the caller's contract).
+    in_a_segment(p) && unsafe { (*segment_of(p as *mut u8)).heap == persistent_heap() }
 }
 
 /// spec 010 FR34: one heap's memory (or the segment pool's), in bytes.

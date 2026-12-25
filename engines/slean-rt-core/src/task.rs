@@ -150,6 +150,8 @@ unsafe impl Send for TaskPtr {}
 
 struct State {
     std_workers: Vec<slean_base::thread::JoinHandle<()>>,
+    /// How many of them are past their last task.
+    std_workers_past: usize,
     /// What each standard worker runs.
     running: Vec<Option<Running>>,
     /// Those started whose thread doesn't run yet.
@@ -1445,6 +1447,8 @@ impl TaskManager {
                 crate::init::reset_heartbeat();
             }
             self.st().idle_std_workers -= 1;
+            self.st().std_workers_past += 1;
+            self.dedicated_finished_cv.notify_all();
             // (what is queued when a worker ends for its small stack)
             self.one_more_may_run();
             // The thread's end (`thread_main` in thread.cpp); shutdown joins it without the lock.
@@ -1865,8 +1869,18 @@ impl TaskManager {
             let mut lock = Lock::new(self);
             core::mem::take(&mut self.locked(&mut lock).std_workers)
         };
-        for w in workers {
-            let _ = w.join();
+        if crate::ending::is_work_done() {
+            // (they end their tasks, but what their thread-locals hold, a module's whole environment for one, goes with the process)
+            let mut lock = Lock::new(self);
+            while self.locked(&mut lock).std_workers_past < workers.len() {
+                lock.wait(&self.dedicated_finished_cv);
+            }
+            // (a handle that is dropped waits for a thread past its work)
+            core::mem::forget(workers);
+        } else {
+            for w in workers {
+                let _ = w.join();
+            }
         }
         let mut lock = Lock::new(self);
         // SAFETY: T1: with the lock held (`wait` gives it back before returning).
@@ -1892,6 +1906,7 @@ fn start_task_manager(num_workers: u32) {
         mutex: Mutex::new(()),
         state: UnsafeCell::new(State {
             std_workers: Vec::new(),
+            std_workers_past: 0,
             running: Vec::new(),
             starting_std_workers: 0,
             coming: 0,
@@ -2045,16 +2060,16 @@ pub(crate) fn end_session(s: &Arc<Session>) {
 /// spec 044 FR39: the unfinished tasks of the session `s`, which ended and has none queued or running:
 /// each waits for a promise, or for another of them. None will ever run, whatever becomes of the promise
 /// (a `lean` process's would be gone): each gives up its closure, with what that holds, and is freed with
-/// its last reference. `false`, nothing done, when one can run after all (its end comes back
-/// here).
-pub(crate) fn abandon_tasks(s: &Arc<Session>) -> bool {
-    let mut held: Vec<*mut lean_object> = Vec::new();
+/// its last reference. The references that they held, the caller's to release now; none, and nothing done, when one can
+/// run after all (its end comes back here).
+pub(crate) fn abandon_tasks(s: &Arc<Session>) -> Option<Vec<usize>> {
+    let mut held: Vec<usize> = Vec::new();
     {
         // (none of its tasks can become one that runs meanwhile: `hand_on`)
         let of = |l: &'static OfTasks| l.0.lock().unwrap_or_else(PoisonError::into_inner);
         let _all: Vec<MutexGuard<'static, Waiters>> = LOCKS.iter().map(of).collect();
         if s.active() {
-            return false;
+            return None;
         }
         for t in crate::session::take_tasks(s) {
             let t = t as *mut lean_task_object;
@@ -2067,20 +2082,17 @@ pub(crate) fn abandon_tasks(s: &Arc<Session>) -> bool {
                 }
                 (*imp).m_deleted = ABANDONED;
                 let c = core::mem::replace(&mut (*imp).m_closure, null_mut());
+                // (the closure's one reference, or the task's own to itself, which its run would release)
                 if !c.is_null() {
-                    held.push(c);
+                    held.push(c as usize);
                 }
                 if (*imp).m_keep_alive != 0 {
-                    held.push(t as *mut lean_object);
+                    held.push(t as usize);
                 }
             }
         }
     }
-    for o in held {
-        // SAFETY: the closure's one reference, or the task's own to itself, which its run would release.
-        unsafe { lean_dec_ref(o) };
-    }
-    true
+    Some(held)
 }
 
 /// The dead task `t` is freed, or whoever has it frees it. What it alone kept, its value or the closure that it hasn't run, is

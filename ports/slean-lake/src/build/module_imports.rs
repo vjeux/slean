@@ -4606,16 +4606,30 @@ impl LibDirs {
 }
 
 /// The module `m`'s object at `out`, compiled from its IR and its imports' in `dirs`; why slean's compiler
-/// refuses it. `c` says the order of its initializers (spec 015 FR82).
+/// refuses it. `c` says the order of its initializers (spec 015 FR82), and `modules` has those that other objects were made of.
 pub(crate) fn object_from_ir(
     m: &Obj,
     c: &HeldC,
     dirs: &LibDirs,
+    modules: &std::sync::Arc<slean_ir::fileenv::Modules>,
     out: &std::path::Path,
 ) -> Result<(), String> {
     let c = c.text(m);
     let name = ir_name(Name::cast_ref(field(m, 1)));
-    slean_ir::exe_object::module_object(&name, dirs, out, c.as_deref()).map(drop)
+    slean_ir::exe_object::module_object_among(modules, &name, dirs, out, c.as_deref()).map(drop)
+}
+
+/// spec 015 FR107: the modules that the objects are made of whose jobs aren't done yet, whichever build's they are: with the last of
+/// these jobs it goes.
+fn modules_of_objects() -> std::sync::Arc<slean_ir::fileenv::Modules> {
+    static MODULES: slean_base::sync::Mutex<std::sync::Weak<slean_ir::fileenv::Modules>> =
+        slean_base::sync::Mutex::new(std::sync::Weak::new());
+    let mut modules = MODULES.lock().unwrap();
+    modules.upgrade().unwrap_or_else(|| {
+        let new = std::sync::Arc::new(slean_ir::fileenv::Modules::shared());
+        *modules = std::sync::Arc::downgrade(&new);
+        new
+    })
 }
 
 impl slean_ir::fileenv::ModuleDirs for LibDirs {
@@ -4660,6 +4674,7 @@ fn rec_build_ir_to_o(
         Err(r) => return r,
     };
     let ms = lean_obj::Shared::new(m);
+    let modules = modules_of_objects();
     let body = move |jm: &mut crate::build::job_m::JobM<'_>, arts: Obj, _: &LOption<Obj>| {
         use crate::build::common::strings;
         use crate::build::inputs::{Args, Lean, ModuleObject, own_artifact};
@@ -4701,6 +4716,7 @@ fn rec_build_ir_to_o(
             imports: Shared::new(imports),
             of_imports: Shared::new(of_imports),
             packages: Shared::new(crate::config::workspace::packages(field(jm.ctx, 1)).clone()),
+            modules: modules.clone(),
             args: Args::default()
                 .weak(strings(&md::module_weak_leanc_args(m.clone())))
                 .traced("traceArgs", leanc),

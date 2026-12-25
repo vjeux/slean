@@ -48,6 +48,7 @@ mod one_limit;
 mod own_directories;
 mod own_libraries;
 mod own_process;
+mod read_together;
 #[cfg(target_os = "linux")]
 mod reads_of_the_world;
 mod rehash;
@@ -3809,13 +3810,9 @@ fn steps_from_46(check: &Check) -> Result<(), String> {
         ),
     ];
     let api_url = mock_reservoir(routes)?;
-    // A closed port: `curl` cannot connect.
-    let down_url = {
-        let l = std::net::TcpListener::bind("127.0.0.1:0").map_err(|e| e.to_string())?;
-        let port = l.local_addr().map_err(|e| e.to_string())?.port();
-        drop(l);
-        format!("http://127.0.0.1:{port}/v1")
-    };
+    // A port that nobody listens on, and that the system gives to nobody who asks for any (as it may give one that was free a moment ago):
+    // `curl` cannot connect.
+    let down_url = "http://127.0.0.1:1/v1".to_string();
     let toml_req = |name: &str, extra: &str| -> String {
         format!("name = \"w\"\n\n[[require]]\nname = \"{name}\"\nscope = \"acme\"\n{extra}")
     };
@@ -7839,6 +7836,20 @@ fn step_151(check: &Check) -> Result<(), String> {
     Ok(())
 }
 
+/// Step 153 of [`run`].
+fn step_153(check: &Check) -> Result<(), String> {
+    // 153. Objects that are made of modules read once for all of them (spec 015 FR107): see [`read_together`].
+    let dir = check.scratch.join("read-together");
+    let wrong = read_together::wrong(&dir, &check.lake, check.native_env()[0])?;
+    check.step(
+        153,
+        "an object is the same whatever else is made in the process, before it or beside it (spec 015 FR107)",
+        wrong.is_empty(),
+        wrong.join("\n"),
+    );
+    Ok(())
+}
+
 /// Step 98 of [`run`].
 fn step_98(check: &Check) -> Result<(), String> {
     let scratch = &check.scratch;
@@ -8375,6 +8386,7 @@ const STEPS: &[Step] = &[
     (150, step_150),
     #[cfg(target_os = "linux")]
     (151, step_151),
+    (153, step_153),
     (131, step_131),
     (139, step_139),
     (98, step_98),

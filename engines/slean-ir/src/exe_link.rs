@@ -15,6 +15,7 @@
 mod driver;
 /// What a host's linker and libraries may lack of stock Lean's.
 mod owed;
+mod unwinder;
 
 use crate::code::{FxMap, FxSet};
 use driver::Command;
@@ -413,12 +414,24 @@ pub struct Planned {
     made: Option<Made>,
     /// What the link is owed of stock Lean's (spec 035 FR44).
     owed: owed::Owed,
+    /// Why what it links may find no unwinder (spec 035 FR45).
+    no_unwinder: Option<String>,
 }
 
 impl Planned {
     /// What's to be said besides when the command doesn't end well.
     pub fn when_it_fails(&self) -> Option<&str> {
-        self.owed.when_it_fails()
+        self.owed.when_it_fails().or(self.no_unwinder.as_deref())
+    }
+
+    /// spec 035 FR45: the link by `cc`, with an unwinder where nobody names one and slean's static runtime or its `own` code needs
+    /// one. `all`: its arguments, the response files read.
+    fn with_an_unwinder(mut self, cc: &str, all: &[String], own: &unwinder::Own) -> Planned {
+        match unwinder::missing(cc, all, own) {
+            Ok(mut missing) => self.args.append(&mut missing),
+            Err(why) => self.no_unwinder = Some(why),
+        }
+        self
     }
 
     /// The command ended well: an error where what it made is wrong all the same.
@@ -528,6 +541,8 @@ impl<E> From<String> for Stopped<E> {
 ///
 /// spec 035 FR44: a program and a shared library get what stock Lean's linker and line give their C and C++ code besides
 /// ([`owed::Owed`]), as `cc` finds it.
+///
+/// spec 035 FR45: and what is linked with slean's static runtime an unwinder, where `cc` names none ([`unwinder`]).
 pub fn planned<E>(
     cc: &str,
     args: &[String],
@@ -538,6 +553,7 @@ pub fn planned<E>(
         from_a_file: false,
         made: None,
         owed: owed::Owed::default(),
+        no_unwinder: None,
     };
     let all = driver::expanded(args);
     let command = Command::read(&all);
@@ -549,8 +565,11 @@ pub fn planned<E>(
     if !on_leans || !sources.iter().all(is_there) {
         return Ok(as_it_is());
     }
-    if library && !(command.links_a_library() && may_be_owed(&all, &command)) {
+    if library && !command.links_a_library() {
         return Ok(as_it_is());
+    }
+    if library && !may_be_owed(&all, &command) {
+        return Ok(as_it_is().with_an_unwinder(cc, &all, &unwinder::Own::default()));
     }
     let mut made = None;
     if !sources.is_empty() || all != args {
@@ -582,6 +601,7 @@ pub fn planned<E>(
             from_a_file: all != args,
             made,
             owed: owed::Owed::default(),
+            no_unwinder: None,
         });
     };
     let link = link_inputs(&of_objects, &lib_dir, !library);
@@ -589,18 +609,22 @@ pub fn planned<E>(
     let symbols = symbols(&link, &loaded);
     let output = library.then(|| command.output());
     let owed = owed::Owed::of(cc, &of_objects, (&link, &loaded, &symbols), output)?;
+    let own = unwinder::Own::of(&link, &loaded, &symbols);
     let change = match library {
         true => None,
         false => change(&of_objects, &lib_dir, symbols, &mut made)?,
     };
     let mut linked = linked.clone();
     owed.put_into(&mut linked, &lib_dir);
-    Ok(Planned {
-        args: change.map_or(linked.clone(), |c| c.of(&linked)),
+    let args_now = change.map_or(linked.clone(), |c| c.of(&linked));
+    let planned = Planned {
+        args: args_now.clone(),
         from_a_file: all != args,
         made,
         owed,
-    })
+        no_unwinder: None,
+    };
+    Ok(planned.with_an_unwinder(cc, &args_now, &own))
 }
 
 /// Whether the command of a shared library has a file that spec 035 FR44 is about: an archive, C++, or an object that isn't a

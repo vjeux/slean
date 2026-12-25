@@ -86,6 +86,57 @@ fn objects_made_persistent_keep_no_page_of_the_objects_that_die() {
     .unwrap();
 }
 
+/// spec 044 FR54: whether an object was made in `persistent` is asked by its address: of one that was, on this thread or another,
+/// closed or not, it's so; of one made beside them, before and after, in `not_persistent` and where its segment was free before, of
+/// one with pages of its own, and of what's no object at all, it isn't.
+#[test]
+fn an_address_says_whether_it_was_made_persistent() {
+    use slean_rt_core::alloc::{self, close_persistent, lean_alloc_object, not_persistent};
+    // SAFETY: nobody frees an object of this test's; the other addresses lie in no segment.
+    let was_made_persistent = |p: usize| unsafe { alloc::was_made_persistent(p) };
+    let _serial = SERIAL.lock().unwrap_or_else(|e| e.into_inner());
+    let object = |size: usize| {
+        // SAFETY: a fresh object of a header at least, which nobody frees.
+        unsafe {
+            let o = lean_alloc_object(size);
+            (*o).m_rc = 0;
+            o as usize
+        }
+    };
+    let sizes = [16, 64, 1000, 4096, 20_000];
+    let make = move || {
+        let before = sizes.map(object);
+        let (made, beside, large) = persistent(|| {
+            let made: Vec<usize> = (0..6 << 10).flat_map(|_| sizes.map(object)).collect();
+            (made, not_persistent(|| sizes.map(object)), object(1 << 20))
+        });
+        let after = sizes.map(object);
+        assert!(made.iter().all(|&p| was_made_persistent(p)));
+        assert!(
+            !before
+                .iter()
+                .chain(&beside)
+                .chain(&after)
+                .any(|&p| was_made_persistent(p))
+        );
+        assert!(!was_made_persistent(large));
+        close_persistent();
+        assert!(made.iter().all(|&p| was_made_persistent(p)));
+        made
+    };
+    let made = std::thread::spawn(make).join().unwrap();
+    assert!(made.iter().all(|&p| was_made_persistent(p)));
+    let word = 0u64;
+    let nowhere = [
+        0,
+        8,
+        &raw const word as usize,
+        free as *const () as usize,
+        usize::MAX & !7,
+    ];
+    assert!(!nowhere.iter().any(|&p| was_made_persistent(p)));
+}
+
 /// Whether the process may write at `p`.
 #[cfg(target_os = "linux")]
 fn writable(p: usize) -> bool {

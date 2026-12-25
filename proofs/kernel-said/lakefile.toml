@@ -1,0 +1,11 @@
+name = "kernelsaid"
+defaultTargets = ["KernelSaid", "tie"]
+
+# What the kernel keeps of a constant, and what it answers about somebody's objects (spec 014 FR98): the proof that it's right.
+[[lean_lib]]
+name = "KernelSaid"
+
+# Whether what the kernel did is what the proof is about.
+[[lean_exe]]
+name = "tie"
+root = "Tie"

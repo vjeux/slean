@@ -1050,6 +1050,37 @@ fn a_pack_held_module_s_ir_declaration_is_built_alone_when_looked_up() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// spec 017 FR72: an object of an `Environment`'s shape that isn't one has no deferred entry built when Lean code reads its fields.
+/// (Up to v4.35.0 `RecursorInfo` has that shape: with the first tactic of its own that split a hypothesis, each file built all
+/// 30,963 arrays of entries that `import Lean` defers, 3 s of processor time.)
+#[test]
+fn another_structure_of_an_environment_s_shape_has_no_entry_built() {
+    use lean_obj::{Kind as _, Obj};
+    use lean_types::lean::environment::{ModuleDataApi as _, kinds::LeanEnvironment};
+    let dir = std::env::temp_dir().join(format!("slean-pack-ir-shape-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    if prelude_pack(&dir, ("Init.ShareCommon", "Init/ShareCommon")).is_none() {
+        return;
+    }
+    let ir = read_in(&dir, "Init.Prelude", true, 2);
+    let entries = ir.iter().last().expect("stock Lean's IR parts").fst();
+    let deferred = || {
+        let entries = entries.entries().iter();
+        let of = entries.filter(|e| slean_lean::env::pack_read::is_deferred_marker(e.snd()));
+        of.count()
+    };
+    assert_eq!(deferred(), 1, "the IR declarations wait");
+    let (objects, bytes) = LeanEnvironment::STRUCTURE;
+    let scalars = vec![0; bytes.next_multiple_of(8)];
+    let other = Obj::new_ctor_from(0, (0..objects).map(|_| Obj::boxed(0)), &scalars);
+    for i in 0..u32::from(objects) {
+        slean_lean::env::raw_fields::before_read(&other, i);
+    }
+    assert_eq!(deferred(), 1, "and still wait");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// spec 017 FR59: a lookup of a pack-held module's declaration by its name builds none of the pack's
 /// names: the thread holds as much after looking each IR declaration of `Init.Prelude` up as before,
 /// and once it let go of its packs. The names each module's initializers looked up, about 23,000,

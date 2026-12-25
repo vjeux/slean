@@ -1,0 +1,129 @@
+/-!
+# What the walk of a shared import passes over (spec 044 FR19)
+
+Modules that run beside each other in one process share the import that they have in common. Before the first one goes on with
+it, a walk through the extensions' states looks for what no session may share: a reference cell, a promise, a task that hasn't
+ended, an external object. A state that reaches one is made anew for each session.
+
+Three quarters of the objects that the walk went through were made by the reader of a pack (`PackMat`): expressions, names,
+entries. (So are the maps that lead to the constants, where an import stays for the process's life.) They lie in memory that
+holds nothing else (`alloc::persistent`), and the walk passes over them by their address, without reading them. This file proves
+for any objects, cycles included, that it finds the same states as if it went through them: what the reader makes holds only
+what it made before, or a number, and it makes no cell, promise, waiting task or external object. (Entries that are built later
+go into an array that lies outside, empty until then: what it holds in the end is the reader's as well.)
+
+Not here: that nothing changes while the walk looks (the session that made the import waits for it, and what the reader made is
+never written again: spec 003 FR33), and what a mapped `.olean` file holds, which was passed over before. `SLEAN_DEBUG=recheck`
+walks both ways and compares, and looks at every object of that memory for its kind.
+
+| here | in the code | as read |
+|---|---|---|
+| `its`, `next` | `ports/slean-lean/src/env/session_base.rs` `step` | `b79e3d50` |
+| `Reaches`: the walk | `ports/slean-lean/src/env/session_base.rs` `mutable_in` | `2dd6ccbc` |
+| `past`: which are passed over | `ports/slean-lean/src/env/session_base.rs` `facts` | `b7c48245` |
+| `past`: by the address | `engines/slean-rt-core/src/alloc.rs` `was_made_persistent` | `16eabecf` |
+| `past`: that memory has only what `f` made | `engines/slean-rt-core/src/alloc.rs` `objects_from` | `8c40866a` |
+| the same: a segment says whose it is | `engines/slean-rt-core/src/alloc.rs` `new_region` | `7213e934` |
+| `Made`: the reader runs in it | `ports/slean-lean/src/env/pack_read.rs` `PackMat::with` | `c73eb957` |
+| `Made`: each kind of value | `ports/slean-lean/src/env/pack_read.rs` `Builder::value` | `b9253a88` |
+| `Made`: what a value holds | `ports/slean-lean/src/env/pack_read.rs` `Builder::obj` | `420e7805` |
+| `Made`: a module's parts | `ports/slean-lean/src/env/pack_read.rs` `PackMat::parts_of_range` | `1a03e304` |
+| `Made`: a constant | `ports/slean-lean/src/env/pack_read.rs` `Builder::constant` | `24ada3af` |
+| `Made`: the list of a module's parts | `ports/slean-lean/src/env/pack_read.rs` `extend_kept` | `9b45ef6e` |
+| `Made`: the maps of constants, where they stay | `engines/slean-olean-abi/src/import.rs` `build_maps` | `aab5c913` |
+| `Made`: a text | `ports/slean-lean/src/env/pack_read.rs` `Builder::str` | `192e8dfd` |
+| `Made`: a large number | `ports/slean-lean/src/env/pack_read.rs` `Builder::big_nat` | `2559b6ba` |
+| `Made`: a name | `ports/slean-lean/src/env/pack_read.rs` `Builder::build_name` | `8413cd77` |
+| `Made`: a level | `ports/slean-lean/src/env/pack_read.rs` `Builder::level` | `47508682` |
+| `Made`: a list of levels | `ports/slean-lean/src/env/pack_read.rs` `Builder::level_list` | `3f0e7e88` |
+| `Made`: a piece of a text | `ports/slean-lean/src/env/pack_read.rs` `Builder::substring` | `a2a47869` |
+| `Made`: a place in a source | `ports/slean-lean/src/env/pack_read.rs` `Builder::source_info` | `70e75bff` |
+| `Made`: syntax | `ports/slean-lean/src/env/pack_read.rs` `Builder::syntax` | `a6d69abd` |
+| `Made`: an expression's metadata | `ports/slean-lean/src/env/pack_read.rs` `Builder::mdata` | `67278a5e` |
+| `Made`: an expression | `ports/slean-lean/src/env/pack_read.rs` `Builder::build_expr_node` | `2acd8092` |
+| `Made`: a constant's object | `ports/slean-leanobj/src/decl.rs` `constant_obj` | `5436353b` |
+| `Made`: entries, now or later | `ports/slean-lean/src/env/pack_read.rs` `Builder::entries` | `9f8e01bd` |
+| `Made`: those that come later | `ports/slean-lean/src/env/pack_read.rs` `Builder::elements` | `a37f4e03` |
+-/
+
+namespace WalkOfABase
+
+variable {Ob : Type}
+
+structure Heap (Ob : Type) where
+  /-- What the walk goes on to from an object: what it holds, a thunk's value or closure, a finished task's value. -/
+  next : Ob → List Ob
+  /-- No session may share it. -/
+  its : Ob → Prop
+
+/-- The walk comes from `r` to `o`, not entering what is `past`. -/
+inductive Reaches (h : Heap Ob) (past : Ob → Prop) : Ob → Ob → Prop where
+  | here {o} (e : ¬ past o) : Reaches h past o o
+  | on {r c o} (e : ¬ past r) (m : c ∈ h.next r) (w : Reaches h past c o) : Reaches h past r o
+
+/-- What the reader of a pack makes, each object out of such as were there before. -/
+inductive Made (h : Heap Ob) : Ob → Prop where
+  | of {o} (kind : ¬ h.its o) (holds : ∀ c, c ∈ h.next o → Made h c) : Made h o
+
+/-- From what the reader made, one comes to nothing else. -/
+theorem made_holds_made {h : Heap Ob} {past : Ob → Prop} {r o : Ob} (w : Reaches h past r o) (m : Made h r) : Made h o := by
+  induction w with
+  | here => exact m
+  | on _ c _ ih =>
+    cases m with
+    | of _ holds => exact ih (holds _ c)
+
+/-- What is found is there, whatever is passed over. -/
+theorem finds_nothing_else {h : Heap Ob} {past : Ob → Prop} {r o : Ob} (w : Reaches h past r o) :
+    Reaches h (fun _ => False) r o := by
+  induction w with
+  | here => exact .here id
+  | on _ c _ ih => exact .on id c ih
+
+/-- **Theorem.** If only what the reader made is passed over, the walk finds in each state what it would find if it entered
+everything. -/
+theorem passing_over_changes_no_answer {h : Heap Ob} {past : Ob → Prop} (made : ∀ o, past o → Made h o) (r o : Ob) (k : h.its o) :
+    Reaches h past r o ↔ Reaches h (fun _ => False) r o := by
+  refine ⟨finds_nothing_else, fun w => ?_⟩
+  have not_past {a : Ob} (w : Reaches h (fun _ => False) a o) : ¬ past a := fun p => by
+    cases made_holds_made w (made a p) with
+    | of kind _ => exact kind k
+  induction w with
+  | here => exact .here (not_past (.here id))
+  | on _ c w ih => exact .on (not_past (.on id c w)) c (ih k not_past)
+
+/-- From `a`, one comes to `b` in one step or more. -/
+inductive Comes (h : Heap Ob) : Ob → Ob → Prop where
+  | one {a b} (m : b ∈ h.next a) : Comes h a b
+  | on {a b c} (m : b ∈ h.next a) (w : Comes h b c) : Comes h a c
+
+theorem Comes.then {h : Heap Ob} {a b c : Ob} (w : Comes h a b) (m : c ∈ h.next b) : Comes h a c := by
+  induction w with
+  | one k => exact .on k (.one m)
+  | on k _ ih => exact .on k (ih m)
+
+/-- **Theorem.** What the reader made lies on no cycle. (A state that leads to one is the walk's to find, too: it misses none.) -/
+theorem made_on_no_cycle {h : Heap Ob} {o : Ob} (m : Made h o) : ¬ Comes h o o := by
+  induction m with
+  | of _ _ ih =>
+    intro w
+    cases w with
+    | one k => exact ih _ k (.one k)
+    | on k w => exact ih _ k (w.then k)
+
+/-- **Control.** It has to be the reader's: here a state holds `1`, which is passed over and holds the cell `2`. -/
+theorem bug_passing_over_what_holds_a_cell :
+    ∃ (h : Heap Nat) (past : Nat → Prop), h.its 2 ∧ Reaches h (fun _ => False) 0 2 ∧ ¬ Reaches h past 0 2 := by
+  refine ⟨⟨fun | 0 => [1] | 1 => [2] | _ => [], (· = 2)⟩, (· = 1), rfl, ?_, fun w => ?_⟩
+  · exact .on id (.head _) (.on id (.head _) (.here id))
+  cases w with
+  | on _ c w =>
+    cases c with
+    | head => cases w with | on e => exact e rfl
+    | tail _ c => cases c
+
+#print axioms passing_over_changes_no_answer
+#print axioms made_on_no_cycle
+#print axioms bug_passing_over_what_holds_a_cell
+
+end WalkOfABase

@@ -1182,42 +1182,59 @@ fn macro_named(path: &syn::Path, cx: &WalkCtx) -> Option<MacroDef> {
     }
 }
 
-/// A crate's source files, sorted, without those that nothing compiles ([`names_a_file`]): a merge can bring one along that another version
-/// of Lean alone has a use for, and it may port what a file of this version's does.
+/// A crate's source files, sorted.
 fn sources(src: &Path) -> Vec<PathBuf> {
     let mut files = Vec::new();
     rs_files(src, &mut files);
-    let texts = files.iter().filter_map(|f| std::fs::read_to_string(f).ok());
+    files
+}
+
+/// spec 016: the source files of the crates under `root` that nothing compiles: no file of their crate names them. Such a file is dead code,
+/// and its ports are read like any other's: a merge brought one to a version's branch that ported what a file of that version's did, too.
+pub(crate) fn not_compiled(root: &Path) -> Vec<PathBuf> {
+    let crates = crate::util::read_crate_dirs(root).into_iter().flatten();
+    let mut files: Vec<PathBuf> = (crates.flatten())
+        .flat_map(|dir| not_compiled_in(&dir.path().join("src")))
+        .collect();
+    files.sort();
+    files
+}
+
+/// Those of the crate whose sources are at `src`. (Cargo itself takes `lib.rs`, `main.rs`, what is in `bin/`, and what `Cargo.toml` names.)
+fn not_compiled_in(src: &Path) -> Vec<PathBuf> {
+    let mut files = sources(src);
+    let by_cargo = src.with_file_name("Cargo.toml");
+    let texts = files.iter().chain([&by_cargo]);
+    let texts = texts.filter_map(|f| std::fs::read_to_string(f).ok());
     let named: std::collections::HashSet<String> =
         texts.flat_map(|text| names_a_file(&text)).collect();
-    let is_named = |f: &PathBuf| {
+    files.retain(|f| {
         let own = match f.file_name().and_then(|n| n.to_str()) {
-            Some("lib.rs" | "main.rs" | "mod.rs") if f.parent() == Some(src) => return true,
+            Some("lib.rs" | "main.rs" | "mod.rs") if f.parent() == Some(src) => return false,
             Some("mod.rs") => f.parent().and_then(Path::file_name),
             _ => f.file_stem(),
         };
         let own = own.map(|n| n.to_string_lossy().into_owned());
-        f.starts_with(src.join("bin")) || own.is_none_or(|own| named.contains(&own))
-    };
-    files.retain(is_named);
+        !f.starts_with(src.join("bin")) && own.is_some_and(|own| !named.contains(&own))
+    });
     files
 }
 
-/// The names of the files that `text`, one of a crate's, may have compiled with it: `mod name;`, wherever it stands, and what a `#[path]`
-/// or an `include!` names.
+/// The names of the files that `text`, one of a crate's, may have compiled with it: each `mod name;`, wherever it stands, and each text that
+/// ends in `.rs`, which is what a `#[path]`, an `include!` or a program's `path` names.
 fn names_a_file(text: &str) -> Vec<String> {
-    let mut names = Vec::new();
-    for line in text.lines().map(str::trim) {
-        if let Some((before, name)) = line.strip_suffix(';').and_then(|l| l.rsplit_once(' '))
-            && before.split(' ').next_back() == Some("mod")
-        {
-            names.push(name.trim_start_matches("r#").to_string());
-        }
-        if line.starts_with("#[path") || line.contains("include!(") {
-            let quoted = line.split('"').skip(1).step_by(2);
-            let stem = |p: &str| Some(Path::new(p).file_stem()?.to_string_lossy().into_owned());
-            names.extend(quoted.filter_map(stem));
-        }
+    let words: Vec<&str> = text.split_whitespace().collect();
+    let module = |w: &[&str]| match w {
+        ["mod", name] => name
+            .strip_suffix(';')
+            .map(|n| n.trim_start_matches("r#").to_string()),
+        _ => None,
+    };
+    let mut names: Vec<String> = words.windows(2).filter_map(module).collect();
+    for (end, _) in text.match_indices(".rs\"") {
+        let path = text[..end].rsplit('"').next().unwrap_or_default();
+        let name = Path::new(path).file_name();
+        names.extend(name.map(|n| n.to_string_lossy().into_owned()));
     }
     names
 }
@@ -2605,53 +2622,44 @@ pub fn verify_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
 mod tests {
     use super::*;
 
-    /// spec 016: a crate's ports are those of the files that are compiled: not of one that no file names, though it lies among them.
+    /// spec 016: a source file that no other one names is found, and none of this tree's is one.
     #[test]
-    fn a_file_that_nothing_compiles_has_no_ports() {
-        let dir = std::env::temp_dir().join(format!("slean-not-compiled-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
-        let port = |of: &str| format!("#[lean_export(\"X.{of}\")]\nfn {of}() {{}}\n");
-        attributed_crate_for_test(
-            &dir,
-            "pub mod a;\nmod within {\n    pub(crate) mod b;\n}\n#[path = \"d/r#for.rs\"]\nmod other;\ninclude!(\"e.rs\");\nmod f;\n",
-        );
-        let files = [
-            ("a.rs", "a"),
-            ("within/b.rs", "b"),
-            ("a/c.rs", "c"),
-            ("d/r#for.rs", "d"),
-            ("e.rs", "e"),
-            ("f/mod.rs", "f"),
-            ("bin/g.rs", "g"),
-        ];
-        for (file, of) in files {
-            let at = dir.join("src").join(file);
+    fn each_source_file_is_compiled() {
+        let root = std::env::temp_dir().join(format!("slean-not-compiled-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let write = |file: &str, text: &str| {
+            let at = root.join("ports/x/src").join(file);
             std::fs::create_dir_all(at.parent().unwrap()).unwrap();
-            std::fs::write(at, port(of)).unwrap();
-        }
-        let names = || -> Vec<String> {
-            let of = |f: &PathBuf| {
-                f.strip_prefix(dir.join("src"))
-                    .unwrap()
-                    .display()
-                    .to_string()
-            };
-            sources(&dir.join("src")).iter().map(of).collect()
+            std::fs::write(at, text).unwrap();
         };
-        let compiled = [
+        write(
+            "lib.rs",
+            "pub mod a; // its\nmod within {\n    pub(crate) mod b;\n}\n#[path = \"d/for_.rs\"]\nmod other;\n\
+             include!(\n    \"e.rs\"\n);\nmod f;\n#[cfg_attr(unix, path = \"h.rs\")]\nmod r#for;\n",
+        );
+        for file in [
             "a.rs",
-            "bin/g.rs",
-            "d/r#for.rs",
+            "within/b.rs",
+            "a/c.rs",
+            "d/for_.rs",
             "e.rs",
             "f/mod.rs",
-            "lib.rs",
-            "within/b.rs",
-        ];
-        assert_eq!(names(), compiled);
-        // (positive control: named, it's one of them)
-        std::fs::write(dir.join("src/a.rs"), port("a") + "    pub mod c;\n").unwrap();
-        assert!(names().contains(&"a/c.rs".to_string()), "{:?}", names());
-        std::fs::remove_dir_all(&dir).unwrap();
+            "for.rs",
+            "h.rs",
+            "bin/g.rs",
+        ] {
+            write(file, "");
+        }
+        assert_eq!(not_compiled(&root), [root.join("ports/x/src/a/c.rs")]);
+        // (positive control: named, it's none)
+        write("a.rs", "    pub mod c;\n");
+        assert!(not_compiled(&root).is_empty());
+        std::fs::remove_dir_all(&root).unwrap();
+
+        assert_eq!(
+            not_compiled(&crate::util::repo_root()),
+            Vec::<PathBuf>::new()
+        );
     }
 
     /// spec 016 FR8: a `#[slot]` import of a symbol whose `#[lean_export]` has no `slot` is an
