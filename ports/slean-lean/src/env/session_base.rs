@@ -207,6 +207,7 @@ pub(crate) fn start_for(
                 })
             })
             .collect();
+        // order: any that matches does
         matched.sort_by_key(|(stubbed, _, _, _)| !*stubbed);
         matched
     };
@@ -610,6 +611,7 @@ pub fn slots_to_refresh(
             found.push((idx, what));
         }
     }
+    // order: an extension's index is its own
     found.sort_by_key(|&(idx, _)| idx);
     (found, walk.seen.len() - known)
 }
@@ -832,6 +834,7 @@ pub fn offer(key: Digest, env: LeanEnvironment, tables: Tables) -> LeanEnvironme
     expire_pins(&mut bases);
     if !pinned {
         while bases.iter().filter(|b| b.pinned.is_none()).count() >= max_bases() {
+            // order: which goes; no answer depends on it
             match (0..bases.len())
                 .filter(|&i| bases[i].pinned.is_none())
                 .min_by_key(|&i| bases[i].used)
@@ -843,6 +846,7 @@ pub fn offer(key: Digest, env: LeanEnvironment, tables: Tables) -> LeanEnvironme
     } else {
         // the oldest pins go first past the process's bound
         while bases.iter().filter(|b| b.pinned.is_some()).count() >= max_pins() {
+            // order: which goes; no answer depends on it
             match (0..bases.len())
                 .filter(|&i| bases[i].pinned.is_some())
                 .min_by_key(|&i| bases[i].pinned)

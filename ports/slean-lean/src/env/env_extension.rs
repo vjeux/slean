@@ -769,11 +769,11 @@ pub fn mtde_add_imported_lam(_as: &Obj) -> Obj {
 }
 
 /// `mkTagDeclarationExtension`'s `toArrayFn` (`_lam_1`): `fun es => es.toArray.qsort
-/// Name.quickLt` (equal names are the same value, so any sort by `quickLt` is `qsort`'s order).
+/// Name.quickLt`.
 #[lean_obj::lean_export("Lean.mkTagDeclarationExtension._lam_1")]
 pub fn mtde_to_array_lam(es: Obj) -> Obj {
     let mut v: Vec<Name> = List::<Name>::from_obj(es).iter().cloned().collect();
-    v.sort_by(|a, b| quick_cmp(a, b));
+    slean_base::sort::qsort(&mut v, |a, b| quick_cmp(a, b).is_lt());
     LArray::from_vec(v).into_obj()
 }
 

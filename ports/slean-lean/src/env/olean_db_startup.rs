@@ -576,7 +576,9 @@ fn namespaces_sorted(s: &Obj) -> LArray<Obj> {
             acc.push(Name::from_obj(k.clone()));
             acc
         });
-    names.sort_by(slean_rt::containers::name::quick_cmp);
+    slean_base::sort::qsort(&mut names, |a, b| {
+        slean_rt::containers::name::quick_cmp(a, b).is_lt()
+    });
     LArray::from_iter(names.into_iter().map(lean_obj::Value::into_obj))
 }
 

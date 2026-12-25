@@ -72,7 +72,7 @@ pub struct ToBetaAppResult {
 fn collect_fvar_ids_at(e: &Expr, fvar_id_to_pos: &HashMap<FVarId, usize>) -> Vec<FVarId> {
     let mut ids = crate::data::util::collect_fvars::fvar_ids(e);
     ids.retain(|id| fvar_id_to_pos.contains_key(id));
-    ids.sort_by_key(|id| fvar_id_to_pos[id]);
+    slean_base::sort::qsort(&mut ids, |a, b| fvar_id_to_pos[a] < fvar_id_to_pos[b]);
     ids
 }
 

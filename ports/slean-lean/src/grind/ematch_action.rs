@@ -267,15 +267,8 @@ fn get_all_theorems(map: &InstanceMap) -> (Vec<EMatchTheorem>, HashMap<usize, us
         v.push((k.clone(), t.clone()));
         v
     });
-    // The unique ids are distinct, so `Name.lt` orders them totally.
-    id_and_thms.sort_by(|a, b| {
-        if crate::data::data::name::lt(&a.0, &b.0) {
-            std::cmp::Ordering::Less
-        } else if crate::data::data::name::lt(&b.0, &a.0) {
-            std::cmp::Ordering::Greater
-        } else {
-            std::cmp::Ordering::Equal
-        }
+    slean_base::sort::qsort(&mut id_and_thms, |a, b| {
+        crate::data::data::name::lt(&a.0, &b.0)
     });
     let mut ids = HashMap::new();
     let mut thms = Vec::new();

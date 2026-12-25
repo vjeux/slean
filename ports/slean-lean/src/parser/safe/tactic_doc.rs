@@ -403,12 +403,13 @@ pub mod enumerate_entries {
             lean_types::lean_std::data::tree_map::basic::TreeMap::<Name, lean_obj::Obj>::from_obj(
                 found.into_obj(),
             );
+        // (two names can have one text: which comes first is `qsort`'s steps' to say)
         let mut names = set.foldl(Vec::new(), |mut v, k, _| {
-            v.push(k.clone());
+            v.push((k.to_string(), k.clone()));
             v
         });
-        names.sort_by_cached_key(Name::to_string);
-        names
+        slean_base::sort::qsort(&mut names, |a, b| a.0 < b.0);
+        names.into_iter().map(|(_, n)| n).collect()
     }
 
     /// `allTagsWithInfo` on an environment (the generic entry's pure core).
@@ -420,12 +421,12 @@ pub mod enumerate_entries {
                 found = found.insert(quick_cmp, tag, info);
             }
             let mut arr = found.foldl(Vec::new(), |mut v, k, x| {
-                v.push((k.clone(), x.clone()));
+                v.push((k.to_string(), Prod::new(k.clone(), x.clone())));
                 v
             });
-            arr.sort_by_cached_key(|(k, _)| k.to_string());
-            let out: Vec<Prod<Name, lean_obj::Obj>> =
-                arr.into_iter().map(|(k, v)| Prod::new(k, v)).collect();
+            // `arr.qsort (·.1.toString < ·.1.toString)`
+            slean_base::sort::qsort(&mut arr, |a, b| a.0 < b.0);
+            let out: Vec<Prod<Name, lean_obj::Obj>> = arr.into_iter().map(|(_, p)| p).collect();
             lean_types::List::from_vec(out).into_obj()
         }
     }
@@ -512,13 +513,12 @@ pub mod startup {
     }
 
     /// `fun es => es.foldl (fun a src tgt => a.push (src, tgt)) #[] |>.qsort (Name.quickLt ·.1 ·.1)`
-    /// (the map's keys are distinct, so the order by `quickLt` is the only one).
     fn export_pairs(m: &Map) -> LArray<Obj> {
         let mut v: Vec<(Name, Obj)> = m.foldl(Vec::new(), |mut v, k, d| {
             v.push((k.clone(), d.clone()));
             v
         });
-        v.sort_by(|a, b| q(&a.0, &b.0));
+        slean_base::sort::qsort(&mut v, |a, b| q(&a.0, &b.0).is_lt());
         LArray::from_vec(
             v.into_iter()
                 .map(|(k, d)| Prod::<Name, Obj>::new(k, d).into_obj())

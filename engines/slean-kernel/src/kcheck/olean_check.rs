@@ -346,6 +346,7 @@ pub fn main(args: &[String]) -> i32 {
         .map(|(secs, k)| (Duration::from_secs_f64(secs), k))
         .collect();
     let t_check = t3.elapsed();
+    // order: a declaration has one error
     failures.sort_by_key(|f| f.0);
     let declined = failures.iter().filter(|f| f.1 == Failure::Decline).count();
     let rejected = failures.len() - declined;
@@ -365,6 +366,7 @@ pub fn main(args: &[String]) -> i32 {
         println!("{what}: declaration #{k} {name} (in {module}): {msg}");
     }
     if stats {
+        // order: the pairs themselves
         slowest.sort_unstable_by(|a, b| b.cmp(a));
         for (d, k) in slowest.iter().take(10) {
             eprintln!("  {d:.2?} {}", decl_name(store, &decls[*k]));

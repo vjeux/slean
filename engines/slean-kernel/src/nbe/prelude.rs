@@ -222,6 +222,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
     fn verified_key(&self, found: &FxHashMap<NameId, ConstantInfo>) -> Option<Vec<u64>> {
         let mut cs: Vec<(&NameId, &ConstantInfo)> = found.iter().collect();
         // (one list for one set of constants; no more is asked of it)
+        // order: a map's keys
         cs.sort_by_key(|(n, _)| n.any_order());
         let mut key = Vec::with_capacity(4 * cs.len());
         for (&n, c) in cs {

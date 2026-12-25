@@ -105,7 +105,7 @@ pub fn se_stats_l(_s: &Obj) -> Obj {
 
 /// `exportEntriesFn := fun (_, s) => s.map.toArray |>.map (·.snd) |>.qsort StructureInfo.lt`
 /// (`_lam_2`; `qsort`'s start index is captured): the infos in `Name.quickLt` order of their
-/// structure names (distinct keys, so every sort gives `qsort`'s result).
+/// structure names.
 #[lean_obj::lean_export(
     "_private.Lean.Structure.0.Lean.initFn._lam_2._@.Lean.Structure.1029248034._hygCtx._hyg.2",
     boxed
@@ -116,7 +116,9 @@ pub fn se_export_entries_l(_zero: Obj, s: &Obj) -> Obj {
         a.push(v.clone());
         a
     });
-    infos.sort_by(|a, b| quick_cmp(a.struct_name(), b.struct_name()));
+    slean_base::sort::qsort(&mut infos, |a, b| {
+        quick_cmp(a.struct_name(), b.struct_name()).is_lt()
+    });
     LArray::from_vec(infos.into_iter().map(Value::into_obj).collect()).into_obj()
 }
 

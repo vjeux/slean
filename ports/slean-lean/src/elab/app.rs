@@ -6481,8 +6481,7 @@ pub fn reverse_field_lookup(env: LeanEnvironment, field_name: LString) -> LArray
             }
             acc
         });
-        // `qsort (lt := Name.lt)`: the names are distinct, so any sort gives Lean's order.
-        names.sort_by(slean_leanobj::form::name_cmp);
+        slean_base::sort::qsort(&mut names, crate::data::data::name::lt);
         LArray::from_vec(names)
     }
 }

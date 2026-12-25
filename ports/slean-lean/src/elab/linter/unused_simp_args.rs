@@ -63,7 +63,7 @@ pub fn run(m: &mut CommandM<'_>, cmd_stx: &Syntax) -> Result<(), Exception> {
         name(&["Lean", "Parser", "Tactic", "simp"]),
     ];
     // `masksMap`: the masks by range, in insertion order
-    let mut masks: Vec<((usize, usize), Syntax, Vec<bool>)> = Vec::new();
+    let mut masks: Vec<((Nat, Nat), Syntax, Vec<bool>)> = Vec::new();
     for (info_stx, v) in &summary.unused_simp_infos {
         let info_stx = info_stx.clone();
         let mask: Vec<bool> = LArray::<Obj>::from_obj(v.clone())
@@ -76,10 +76,7 @@ pub fn run(m: &mut CommandM<'_>, cmd_stx: &Syntax) -> Result<(), Exception> {
         else {
             continue;
         };
-        let key = (
-            r.start().byte_idx().to_small().unwrap_or(usize::MAX),
-            r.stop().byte_idx().to_small().unwrap_or(usize::MAX),
-        );
+        let key = (r.start().byte_idx().clone(), r.stop().byte_idx().clone());
         let k = slean_init::core_data::init::prelude::syntax_get_kind(info_stx.clone());
         if !simp_kinds.contains(&k) {
             continue;

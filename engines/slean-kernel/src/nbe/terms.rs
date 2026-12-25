@@ -370,6 +370,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             }
         }
         let mut inner: Vec<(u32, usize)> = level.into_iter().collect();
+        // order: a map's keys
         inner.sort_unstable_by(|a, b| b.0.cmp(&a.0));
         Ok(inner)
     }

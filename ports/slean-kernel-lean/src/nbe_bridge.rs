@@ -473,6 +473,7 @@ fn heartbeats_spent() -> bool {
 /// Unfolding counts by constant of `st`, with Lean's names. (They go into a map.)
 fn named_counts(st: &impl TermsMut, counts: &[(NameId, u64)]) -> Vec<(Name, u64)> {
     let mut counts = counts.to_vec();
+    // order: each constant is there once
     counts.sort_unstable_by_key(|&(n, _)| n.any_order());
     let mut enc = Enc::new(st);
     counts.into_iter().map(|(n, k)| (enc.name(n), k)).collect()
@@ -3694,6 +3695,7 @@ fn query_decls(lctx: &Obj, args: &[&Expr]) -> Option<Vec<crate::local_ctx::Local
             }
         }
     }
+    // order: a variable's place in Lean's own contexts is its own
     found.sort_by_key(|(k, _)| *k);
     Some(found.into_iter().map(|(_, d)| d).collect())
 }
@@ -3794,6 +3796,7 @@ fn encode_rejection<T: TermsMut>(
         })
         .unwrap_or_default();
     let place = |n: NameId| types.iter().position(|&t| t == n).unwrap_or(usize::MAX);
+    // order: a type's place is its own, and a constructor's index within its type; recursors stay as they were declared
     declared.sort_by_key(|c| match c {
         ConstantInfo::Induct(v) => (0, place(v.cval.name), 0),
         ConstantInfo::Ctor(v) => (1, place(v.induct), v.cidx),

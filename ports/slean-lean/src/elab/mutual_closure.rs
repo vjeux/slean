@@ -238,20 +238,9 @@ pub fn pick_max_fvar_q(
             x.clone(),
         ))
     };
-    let mut it = fvar_ids.iter();
-    let Some(first) = it.next() else {
-        return LOption::none();
-    };
-    let mut best = first.clone();
-    let mut best_idx = index(&best);
-    for x in it {
-        let i = index(x);
-        if best_idx < i {
-            best = x.clone();
-            best_idx = i;
-        }
-    }
-    LOption::some(best)
+    // (each comparison asks for both, as Lean's does: one that isn't there is reported each time)
+    let best = slean_base::sort::get_max(fvar_ids.iter(), |a, b| index(a) < index(b));
+    LOption::from_option(best.cloned())
 }
 
 /// `preprocess e`: `e` instantiated and type-checked (which records the dependent let

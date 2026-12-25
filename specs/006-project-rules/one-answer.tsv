@@ -127,11 +127,8 @@ number-cut	ports/slean-lean/src/elab/html_syntax.rs	5
 number-cut	ports/slean-lean/src/elab/language/lean/main.rs	1
 number-cut	ports/slean-lean/src/elab/let_rec.rs	1
 number-cut	ports/slean-lean/src/elab/linter/constructor_as_variable.rs	1
-number-cut	ports/slean-lean/src/elab/linter/env_linter_frontend.rs	2
+number-cut	ports/slean-lean/src/elab/linter/env_linter_frontend.rs	1
 number-cut	ports/slean-lean/src/elab/linter/missing_docs.rs	1
-number-cut	ports/slean-lean/src/elab/linter/unreachable_tactic.rs	2
-number-cut	ports/slean-lean/src/elab/linter/unused_simp_args.rs	2
-number-cut	ports/slean-lean/src/elab/linter/unused_variables.rs	2
 number-cut	ports/slean-lean/src/elab/match_elab.rs	14
 number-cut	ports/slean-lean/src/elab/parse_imports_fast.rs	1
 number-cut	ports/slean-lean/src/elab/pre_definition/structural/find_rec_arg.rs	5
@@ -342,7 +339,6 @@ number-cut	ports/slean-lean/src/tactic/meta/tactic/cases.rs	9
 number-cut	ports/slean-lean/src/tactic/meta/tactic/cases_on_stuck_lhs.rs	2
 number-cut	ports/slean-lean/src/tactic/meta/tactic/contradiction.rs	3
 number-cut	ports/slean-lean/src/tactic/meta/tactic/elim_info.rs	3
-number-cut	ports/slean-lean/src/tactic/meta/tactic/expose_names.rs	1
 number-cut	ports/slean-lean/src/tactic/meta/tactic/library_search.rs	6
 number-cut	ports/slean-lean/src/tactic/meta/tactic/norm_cast.rs	1
 number-cut	ports/slean-lean/src/tactic/meta/tactic/rewrites.rs	8

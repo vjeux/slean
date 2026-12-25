@@ -863,6 +863,7 @@ pub fn kw_impl_category_suggestions_r(c: &Name, candidates: &[(Name, Name)]) -> 
         .filter(|(_, k)| *k == 1)
         .map(|(n, _)| n)
         .collect();
+    // order: a map's keys
     keys.sort_by(|a, b| slean_rt::containers::name::quick_cmp(a, b));
     let mut keyed: Vec<(LString, Name)> = keys
         .into_iter()

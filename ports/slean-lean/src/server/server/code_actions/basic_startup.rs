@@ -98,7 +98,7 @@ pub fn provider_ext_to_array_l(es: Obj) -> Obj {
         .iter()
         .cloned()
         .collect();
-    v.sort_by(quick_cmp);
+    slean_base::sort::qsort(&mut v, |a, b| quick_cmp(a, b).is_lt());
     LArray::from_vec(v).into_obj()
 }
 

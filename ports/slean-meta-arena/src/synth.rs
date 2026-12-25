@@ -1187,14 +1187,8 @@ fn instances_of<C: SynthHost>(
 ) -> R<Vec<Instance>> {
     {
         let mut entries = C::global_instances(chk, ty)?;
-        // `insertionSort fun e₁ e₂ => e₁.priority < e₂.priority`: stable.
-        for i in 1..entries.len() {
-            let mut j = i;
-            while j > 0 && entries[j].priority < entries[j - 1].priority {
-                entries.swap(j, j - 1);
-                j -= 1;
-            }
-        }
+        // `insertionSort fun e₁ e₂ => e₁.priority < e₂.priority`
+        slean_base::sort::insertion_sort(&mut entries, |a, b| a.priority < b.priority);
         // `e.val.updateConst! (← us.mapM (fun _ => mkFreshLevelMVar))`, for each candidate now:
         // the names now, the metavariables when the candidate is tried ([`Instance::make`]).
         let mut out: Vec<Instance> = Vec::with_capacity(entries.len());

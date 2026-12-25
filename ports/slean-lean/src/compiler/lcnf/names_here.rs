@@ -183,6 +183,7 @@ fn has(env: &LeanEnvironment, m: usize, of: usize) -> bool {
                 todo.push(next);
             }
         }
+        // order: the numbers themselves
         todo[from..].sort_unstable_by(|a, b| b.cmp(a));
     }
     false

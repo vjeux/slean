@@ -3094,6 +3094,7 @@ fn added_theorems(
             acc
         })
     };
+    // order: a constant's number is its own
     added.sort_by_key(|(g, _)| *g);
     let mut out = Vec::new();
     for (_, n) in added {

@@ -1014,6 +1014,7 @@ fn report(s: &Stats) {
     );
     if s.promoted.iter().any(|&n| n > 0) {
         let mut why: Vec<(&String, &u64)> = s.fallbacks.iter().flat_map(|m| m.iter()).collect();
+        // order: each reason is there once
         why.sort_by(|a, b| b.1.cmp(a.1).then(a.0.cmp(b.0)));
         why.truncate(12);
         slean_base::eprintln!(
@@ -8234,8 +8235,10 @@ impl Dec {
             }
         }
         // (each once; what is asked is whether one of them is assigned)
+        // order: the numbers themselves, each once
         mvars.sort_unstable_by_key(|m| m.any_order());
         mvars.dedup();
+        // order: the numbers themselves, each once
         levels.sort_unstable_by_key(|l| l.any_order());
         levels.dedup();
         fvars.sort_unstable();

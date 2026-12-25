@@ -11,7 +11,6 @@ use lean_types::prelude::*;
 use slean_leanobj::form::{level_ctor, level_norm_lt_aux};
 use slean_rt::containers::TreeSetExt;
 use slean_rt::containers::name::quick_cmp;
-use std::cmp::Ordering;
 
 type LOption<T> = lean_types::Option<T>;
 
@@ -353,15 +352,7 @@ pub fn normalize(l: &Level) -> Level {
             let mut lvls = Vec::new();
             get_max_args(a0, false, &mut lvls);
             get_max_args(a1, false, &mut lvls);
-            lvls.sort_by(|a, b| {
-                if norm_lt(a, b) {
-                    Ordering::Less
-                } else if norm_lt(b, a) {
-                    Ordering::Greater
-                } else {
-                    Ordering::Equal
-                }
-            });
+            slean_base::sort::qsort(&mut lvls, norm_lt);
             let first_non_explicit = lvls
                 .iter()
                 .position(|l| !is_zero(level_offset(l)))
