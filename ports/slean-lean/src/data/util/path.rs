@@ -225,6 +225,15 @@ fn mod_path(base: &FilePath, m: &Name) -> FilePath {
 pub fn mod_to_file_path(base: &FilePath, m: Name, ext: &LString) -> FilePath {
     slean_init::system::init::system::file_path::add_extension(mod_path(base, &m), ext)
 }
+/// Whether the path `base / pkg` has a file name, without which `addExtension` leaves it as it is: in v4.33.1 `fileName` cuts it out where a
+/// character begins, and it has none where `pkg` begins with a byte that none begins with (spec 010 FR84).
+fn has_a_name(pkg: &LString) -> bool {
+    use lean_types::containers::OptionApi as _;
+    use slean_init::system::init::system::file_path::{file_name, join};
+    file_name(join(fp("base"), FilePath::mk(pkg.clone())))
+        .get()
+        .is_some()
+}
 /// Whether the search-path entry `base` has a directory `pkg` or a file `pkg.ext`: what's in a pack counts as the files it
 /// stands for (`slean_pack::held`).
 fn dir_holds_root(base: &FilePath, pkg: &LString, ext: &LString) -> Result<bool, IoError> {
@@ -234,7 +243,12 @@ fn dir_holds_root(base: &FilePath, pkg: &LString, ext: &LString) -> Result<bool,
     // spec 044 FR8: resolve relative/empty search-path entries against the session's cwd.
     let base = base.to_string();
     let base = crate::env::fs_view::resolve_path(std::path::Path::new(base.as_str()));
+    let gets_an_extension = has_a_name(pkg);
     let pkg = names::Part::of_bytes(pkg.as_bytes());
+    if !gets_an_extension {
+        let path = base.join(modname::file_name(pkg));
+        return Ok(crate::env::fs_view::exists(&path));
+    }
     if ext.as_str() == Part::Olean.ext() {
         return has_package(&Import, &base, pkg).map_err(unread_package);
     }

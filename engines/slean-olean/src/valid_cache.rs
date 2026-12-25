@@ -54,6 +54,8 @@ pub struct Policy {
     /// Whether a module's constants were found listed under their own names too (spec 014 FR90), which slean-lean asks
     /// of its data once that is valid.
     pub listed: bool,
+    /// Not of a region: whether a pack's contents were found to be those that its content id names (spec 017 FR74).
+    pub whole: bool,
 }
 
 impl Policy {
@@ -61,16 +63,22 @@ impl Policy {
     pub const DATA: Policy = Policy {
         allow_code: false,
         listed: false,
+        whole: false,
     };
     /// Data of a module that lists each of its constants under the constant's own name.
     pub const LISTED: Policy = Policy {
-        allow_code: false,
         listed: true,
+        ..Policy::DATA
+    };
+    /// A pack that is what its content id says.
+    pub const WHOLE: Policy = Policy {
+        whole: true,
+        ..Policy::DATA
     };
     /// A region this user's slean sealed, vouched for by its seal.
     pub const SEALED: Policy = Policy {
         allow_code: true,
-        listed: false,
+        ..Policy::DATA
     };
 }
 
@@ -118,7 +126,8 @@ type Words = [u64; 8];
 fn words(id: &FileId, policy: Policy) -> Words {
     let mut w = id.words();
     // (every region is a regular file: its kind says nothing)
-    w[7] = u64::from(policy.allow_code) | u64::from(policy.listed) << 1;
+    w[7] =
+        u64::from(policy.allow_code) | u64::from(policy.listed) << 1 | u64::from(policy.whole) << 2;
     w
 }
 

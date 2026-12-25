@@ -22,6 +22,8 @@ pub enum Error {
     Header(String),
     /// spec 017 FR73: a pack a slean with another number made.
     Made,
+    /// spec 017 FR74: a pack whose contents are others than its content id names.
+    Altered,
     /// spec 035 FR22: the pack of an install that doesn't say of each of its modules which package it's of.
     NoPackage,
     /// A directory entry out of place (overlapping, misaligned, unknown codec).
@@ -61,6 +63,9 @@ impl fmt::Display for Error {
             Error::Header(m) => write!(f, "pack header: {m}"),
             // (stock Lean's words for an `.olean` another version wrote)
             Error::Made => write!(f, "incompatible header"),
+            Error::Altered => {
+                write!(f, "its contents are not those that its content id names")
+            }
             Error::NoPackage => write!(f, "pack doesn't say which package its modules are of"),
             Error::Directory(m) => write!(f, "pack directory: {m}"),
             Error::Missing(k) => write!(f, "pack has no {k:?} section"),
