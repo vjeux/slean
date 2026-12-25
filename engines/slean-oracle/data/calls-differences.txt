@@ -15,12 +15,12 @@
 ! 302 noncomputable
 ! 286 no way to show
 ! 180 a condition nothing decides
-! 94 a proof
+! 96 a proof
 ! 90 given up after 3 calls that ended the process or gave no answer
 ! 60 the program says nothing of it
 ! 55 a condition that does not hold
 ! 60 stock Lean answers none of its calls, or not twice the same
-! 7 internal exception #3
+! 14 internal exception #3
 ! 7 failed to synthesize   Ord (Char → Bool)  Hint
 ! 4 failed to compile definition, compiler IR check failed at `_tmp✝`. Error
 ! 2 type class instance expected   String
@@ -926,7 +926,6 @@ Lean.Meta.MetaM.parFirst
 
 = a value of `Unit` printed as `()` or as `PUnit.unit`
 Lean.Core.instMonadNameGeneratorCoreM
-Lean.MonadNameGenerator.setNGen
 Lean.instMonadBacktrackExceptTOfMonad
 
 ~ the number of processors, which slean counts otherwise

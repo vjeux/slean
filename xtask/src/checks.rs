@@ -546,6 +546,8 @@ const ASKED_FOR: &[(&str, &str)] = &[
     // A module's file damaged under the mapping that its readers have (its `stored`): an error or a crash will do, a proof won't.
     ("stale-code-check", " Stored.lean: "),
     ("stale-code-check", " repl --worker: ended by a signal"),
+    // (with nothing asked, a `repl` ends as its worker did)
+    ("stale-code-check", "/bin/repl: ended by a signal"),
     // The file that brings its worker down, which the others don't notice.
     (
         "verify-batch test",
@@ -2041,7 +2043,7 @@ mod tests {
     fn a_landing_waits_for_one_short_list() {
         let list: Vec<&str> = rows(|w| w == Merge).map(|(_, row, _)| row).collect();
         let without = list.iter().filter(|r| needs(r) == Needs::None).count();
-        assert_eq!((list.len(), without), (24, 11), "{list:?}");
+        assert_eq!((list.len(), without), (25, 11), "{list:?}");
         assert!(!list.iter().any(|row| counts(row)), "{list:?}");
         for row in [
             "crate-tests",
