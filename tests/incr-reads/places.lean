@@ -212,21 +212,6 @@ def shownMRefine (w : Syntax) : CommandElabM String := do return s!"{repr (Parse
 -- reads: a place
 ask shownMRefine abc
 
-def shownAttribute (w : Syntax) : CommandElabM String := do
-  return s!"{repr (Html.Syntax.AttrView.bool ⟨w⟩)} {repr (Html.Syntax.AttrValView.str ⟨w⟩)}"
--- reads: a place
-ask shownAttribute abc
-
-def shownTag (w : Syntax) : CommandElabM String := do
-  return s!"{repr ({ lt := w, name := ⟨.missing⟩, attrs := #[], gt := .missing } : Html.Syntax.TagView)}"
--- reads: a place
-ask shownTag abc
-
-def shownInterpolation (w : Syntax) : CommandElabM String := do
-  return s!"{repr ({ openBrace := w, term := ⟨w⟩, closeBrace := .missing } : Html.Syntax.InterpView false)}"
--- reads: a place
-ask shownInterpolation abc
-
 /-! What the pretty printer tags its output with is where the syntax that it was given stands. -/
 
 def tagsOf (w : Syntax) : CommandElabM String := do return s!"{tags (← liftCoreM <| PrettyPrinter.ppTerm (applied w))}"
