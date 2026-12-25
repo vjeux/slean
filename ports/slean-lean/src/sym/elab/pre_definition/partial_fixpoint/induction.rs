@@ -945,12 +945,9 @@ fn derive_partial_correctness_act(
         call_derive_induction(m, name.clone(), is_conclusion_mutual, false)?;
     }
     let msg = of_str("Cannot derive partial correctness theorem (please report this issue)");
-    match derive_partial_correctness_body(m, name, induct_name, &fixpoint_induct_thm) {
-        Ok(()) => Ok(()),
-        Err(ex) => Err(crate::sym::elab::pre_definition::util::prepend_error(
-            ex, msg,
-        )),
-    }
+    crate::core::rt::trace::prepend_error(m, msg, |m| {
+        derive_partial_correctness_body(m, name, induct_name, &fixpoint_induct_thm)
+    })
 }
 
 fn derive_partial_correctness_body(
@@ -1337,11 +1334,11 @@ pub fn derive_induction(m: &mut MetaM<'_>, name: Name, is_mutual: bool, strong: 
             .map_err(|e| e.into_obj())?;
             let msg =
                 of_str("Cannot derive fixpoint induction principle (please report this issue)");
-            derive_induction_body(m, &name, is_mutual, strong, &induct_name)
-                .map(|()| lean_obj::Obj::boxed(0))
-                .map_err(|ex| {
-                    crate::sym::elab::pre_definition::util::prepend_error(ex, msg).into_obj()
-                })
+            crate::core::rt::trace::prepend_error(m, msg, |m| {
+                derive_induction_body(m, &name, is_mutual, strong, &induct_name)
+            })
+            .map(|()| lean_obj::Obj::boxed(0))
+            .map_err(|ex| ex.into_obj())
         },
     );
     crate::meta::realize::exports::realize_const(m, name, induct_name, act.into_obj())?;

@@ -343,13 +343,28 @@ pub(crate) fn with_new_local_instances<C: ArenaCtx>(
 ) -> R<()> {
     for &x in fvars {
         let ty = chk.local_decl(x).expect("a telescope's variable").ty;
-        if let Some(c) = is_class_imp(chk, ty)? {
-            // `isImplementationDetail` names (`_`-prefixed internal ones) are never a binder's.
-            let k = crate::assign::lctx_code(chk, x).expect("a binder's variable");
-            chk.ctx.mctx_mut().open.insts.push((c, k));
-        }
+        let class = is_class_imp(chk, ty)?;
+        add_local_instance(chk, x, class);
     }
     Ok(())
+}
+
+/// `isClass? type` of the variable `x`, which is then a local instance if there's a class, until the scope around ends
+/// ([`scoped`]). An error says that there's none, where a telescope throws it ([`with_new_local_instances`]).
+pub(crate) fn with_new_local_instance<C: ArenaCtx>(chk: &mut Checker<'_, C>, x: ExprId) -> R<()> {
+    let ty = chk.local_decl(x).expect("an open variable").ty;
+    let class = is_class(chk, ty)?;
+    add_local_instance(chk, x, class);
+    Ok(())
+}
+
+/// `withNewLocalInstance class x`, for the class that `x`'s type is, if any.
+fn add_local_instance<C: ArenaCtx>(chk: &mut Checker<'_, C>, x: ExprId, class: Option<NameId>) {
+    if let Some(c) = class {
+        // `isImplementationDetail` names (`_`-prefixed internal ones) are never a binder's.
+        let k = crate::assign::lctx_code(chk, x).expect("a binder's variable");
+        chk.ctx.mctx_mut().open.insts.push((c, k));
+    }
 }
 
 /// The local instances at the current position (`getLocalInstances`), in order: each class and
@@ -471,11 +486,18 @@ pub(crate) fn traced_vars<C: ArenaCtx>(
     vars.iter().filter_map(shown).collect()
 }
 
-/// [`enter_binders`], and those whose types are classes among the local instances
+/// [`enter_binders`], and those whose types are classes among the local instances, as a telescope has them
 /// (`withNewLocalInstances`).
 pub(crate) fn open_binders<C: ArenaCtx>(chk: &mut Checker<'_, C>, xs: &[ExprId]) -> R<()> {
     enter_binders(chk, xs);
     with_new_local_instances(chk, xs)
+}
+
+/// The variable `x` entered as `withLocalDecl`, `withLetDecl` and `withExistingLocalDecls` do (`withNewFVar`): a local
+/// instance if its type is a class ([`with_new_local_instance`]).
+pub(crate) fn open_variable<C: ArenaCtx>(chk: &mut Checker<'_, C>, x: ExprId) -> R<()> {
+    enter_binders(chk, &[x]);
+    with_new_local_instance(chk, x)
 }
 
 /// `forallTelescopeReducing type k (whnfType)`: the type and the body reduced with `whnf` to
@@ -590,7 +612,7 @@ pub fn with_let_decl<C: ArenaCtx, T>(
     scoped(chk, |chk| {
         let value = (!have).then_some(v);
         let x = crate::fresh_local(chk, n, ty, slean_term::BinderInfo::Default, value);
-        open_binders(chk, &[x])?;
+        open_variable(chk, x)?;
         k(chk, x)
     })
 }
@@ -645,7 +667,7 @@ pub(crate) fn with_local_decl<C: ArenaCtx, T>(
     // `mkFreshFVarId`
     let x = crate::fresh_local(chk, name, ty, BinderInfo::Default, None);
     scoped(chk, |chk| {
-        open_binders(chk, &[x])?;
+        open_variable(chk, x)?;
         k(chk, x)
     })
 }

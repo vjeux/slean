@@ -1112,7 +1112,8 @@ fn opt(
 /// `mkSizeOfInstances typeName`: the `SizeOf` instances of an inductive type's block, and their
 /// specification theorems.
 pub fn mk_size_of_instances(m: &mut MetaM<'_>, type_name: &Name) -> R<()> {
-    use crate::meta_match::constructions::ctor_idx::{prepend_error, with_exporting};
+    use crate::core::rt::trace::prepend_error;
+    use crate::meta_match::constructions::ctor_idx::with_exporting;
     let msg = m!(
         "failed to generate `SizeOf` instance for `",
         of_const_name(type_name),

@@ -698,7 +698,7 @@ fn is_def_eq_binding<C: ArenaCtx>(chk: &mut Checker<'_, C>, a: ExprId, b: ExprId
             if !is_expr_def_eq_aux(chk, ty, ds2[i])? {
                 return Ok(false);
             }
-            crate::synth::with_new_local_instances(chk, &[x])?;
+            crate::synth::with_new_local_instance(chk, x)?;
         }
         let e1 = chk.instantiate_rev(e1, &fvars);
         let e2 = chk.instantiate_rev(e2, &fvars);

@@ -1,11 +1,11 @@
 //! Helpers shared by the `PreDefinition` ports: Lean's `MetaM` idioms on the safe API.
 
-use crate::core::rt::message::{MessageData, indent_d, of_expr};
+use crate::core::rt::message::{MessageData, of_expr};
 use lean_obj::{LString, Nat};
 use lean_types::init::data::format::basic::{Format, FormatApi};
 use lean_types::init::prelude::Name;
 use lean_types::lean::declaration::InductiveVal;
-use lean_types::lean::exception::{Exception, ExceptionApi, ExceptionView};
+use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::Expr;
 use lean_types::lean::local_context::LocalDecl;
 use lean_types::monad::MetaM;
@@ -77,20 +77,6 @@ pub(crate) fn caught(ex: &Exception) -> bool {
 /// `throwError msg` in `MetaM`.
 pub(crate) fn throw<T>(m: &mut MetaM<'_>, msg: MessageData) -> Res<T> {
     crate::meta::imports::throw_error_meta(m, msg)
-}
-
-/// `prependError msg x`'s handler (`mapError`): an error's message becomes
-/// `m!"{msg}{indentD e}"`; internal, interrupt and runtime exceptions pass through.
-pub(crate) fn prepend_error(ex: Exception, msg: MessageData) -> Exception {
-    if !caught(&ex) {
-        return ex;
-    }
-    match ex.view() {
-        ExceptionView::Error { r#ref, msg: e } => {
-            Exception::error(r#ref.clone(), c(msg, indent_d(e.clone())))
-        }
-        _ => ex,
-    }
 }
 
 /// `getConstInfoInduct n`.

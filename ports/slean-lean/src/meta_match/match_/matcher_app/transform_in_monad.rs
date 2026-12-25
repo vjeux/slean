@@ -155,7 +155,7 @@ fn checked(c: &Ctx, msg: MessageData, e: &Expr) -> Obj {
         vec![msg.into_obj()],
         Arc::new(|m, h, check| {
             let msg = MessageData::cast_ref(&h[0]).clone();
-            crate::meta_match::constructions::ctor_idx::prepend_error(m, msg, check)
+            crate::core::rt::trace::prepend_error(m, msg, check)
         }),
     )
 }

@@ -3930,7 +3930,16 @@ pub fn elab_mutual_def_elab_async(
     use lean_types::lean::environment::{
         AddConstAsyncResultApi, ConstantKind, EnvironmentHeaderApi, LeanEnvironmentApi,
     };
-    // `assert! view.kind.isTheorem`: the caller only goes async for theorems
+    if !crate::elab::def_view::def_kind_is_theorem(view.kind()) {
+        return crate::meta::imports::panic_meta(
+            m.inner_mut(),
+            "_private.Lean.Elab.MutualDef.0.Lean.Elab.Term.elabMutualDef.elabAsync",
+            "Lean.Elab.MutualDef",
+            1267,
+            4,
+            "assertion violation: view.kind.isTheorem\n    ",
+        );
+    }
     let decl_name = decl_id.decl_name().clone();
     let is_private = crate::core::private_name::is_private_name(&decl_name);
     let mut env = m.inner().inner().env();

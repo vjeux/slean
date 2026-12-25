@@ -6,7 +6,7 @@
 
 use super::rec_arg_info::{get_bang, pick_indices_major};
 use crate::core::rt::message::{MessageData, indent_expr, of_expr, of_str};
-use crate::core::rt::trace::{default_trace_result, trace, with_trace_node};
+use crate::core::rt::trace::{default_trace_result, trace, trace_m, with_trace_node};
 use crate::meta::basic::MetaOps;
 use lean_obj::{LArray, Nat, Obj, Value};
 use lean_types::init::prelude::Name;
@@ -635,15 +635,10 @@ fn replace_loop(
                     if all_clear {
                         return process_app(m, ctx, cache, below, &e);
                     }
-                    let below_ty = m.infer_type(below.clone())?;
-                    trace(m, cls(), || {
-                        c(
-                            c(
-                                c(of_str("below before matcherApp.addArg: "), of_expr(below)),
-                                of_str(" : "),
-                            ),
-                            of_expr(&below_ty),
-                        )
+                    trace_m(m, cls(), |m| {
+                        let below_ty = m.infer_type(below.clone())?;
+                        let said = "below before matcherApp.addArg: ";
+                        Ok(crate::m!(said, below.clone(), " : ", below_ty))
                     })?;
                     let matcher_app = matcher_app.clone();
                     match crate::meta_match::match_::matcher_app::transform::exports::add_arg_q(
@@ -958,14 +953,13 @@ pub fn infer_brec_on_f_types(
     let num_type_formers = positions.len();
     let info = get_info_bang(rec_arg_infos, 0);
     let brec_on = brec_on_const(info.ind_idx());
-    // `prependError m!"brecOn is type incorrect" do check brecOn`.
-    if let Err(ex) = crate::meta::check::exports::check(
-        m,
-        brec_on.clone(),
-        lean_types::init::meta_types::TransparencyMode::from_repr(0),
-    ) {
-        return Err(prepend_error(ex, of_str("brecOn is type incorrect")));
-    }
+    crate::core::rt::trace::prepend_error(m, of_str("brecOn is type incorrect"), |m| {
+        crate::meta::check::exports::check(
+            m,
+            brec_on.clone(),
+            lean_types::init::meta_types::TransparencyMode::from_repr(0),
+        )
+    })?;
     let brec_on_type = m.infer_type(brec_on)?;
     let skip = info.indices_pos().len() + 1;
     let packed: Vec<Expr> =
@@ -989,14 +983,12 @@ pub fn infer_brec_on_f_types(
     Ok(f_types)
 }
 
-pub(crate) use crate::sym::elab::pre_definition::util::prepend_error;
-
 /// `mkBRecOnApp positions fnIdx brecOnConst packedFArgs funTypes recArgInfo value`.
 #[allow(clippy::too_many_arguments)]
 pub fn mk_brec_on_app(
     m: &mut MetaM<'_>,
     positions: &LArray<LArray<Nat>>,
-    fn_idx: usize,
+    fn_idx: &Nat,
     brec_on_const: &dyn Fn(&Nat) -> Expr,
     packed_f_args: &[Expr],
     fun_types: &[Expr],
@@ -1008,18 +1000,13 @@ pub fn mk_brec_on_app(
         let brec_on = brec_on_const(info.ind_idx());
         let brec_on = mk_app_n(brec_on, &index_major);
         let brec_on = mk_app_n(brec_on, packed_f_args);
-        let found = positions.iter().find_map(|pos| {
-            pos.iter()
-                .position(|p| p.to_usize() == Some(fn_idx))
-                .map(|i| (pos.len(), i))
-        });
+        let found = positions
+            .iter()
+            .find_map(|pos| pos.iter().position(|p| p == fn_idx).map(|i| (pos.len(), i)));
         let Some((size, idx)) = found else {
             let msg = c(
                 c(
-                    c(
-                        of_str("mkBRecOnApp: Could not find "),
-                        nat_msg(&Nat::from_u64(fn_idx as u64)),
-                    ),
+                    c(of_str("mkBRecOnApp: Could not find "), nat_msg(fn_idx)),
                     of_str(" in "),
                 ),
                 crate::sym::elab::pre_definition::util::list_msg(
@@ -1177,8 +1164,7 @@ pub fn entry_mk_brec_on_app(
     let bc = brec_on_const_of(&brec_on_const);
     let pf: Vec<Expr> = packed_f_args.iter().cloned().collect();
     let ft: Vec<Expr> = fun_types.iter().cloned().collect();
-    let fi = fn_idx.to_usize().unwrap_or(usize::MAX);
-    mk_brec_on_app(m, &positions, fi, &bc, &pf, &ft, &info, &value)
+    mk_brec_on_app(m, &positions, &fn_idx, &bc, &pf, &ft, &info, &value)
 }
 
 /// `searchPProd e F k` with a Lean continuation `k : Expr → Expr → MetaM α`.

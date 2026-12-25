@@ -856,23 +856,6 @@ fn orelse_merge_errors(
     }
 }
 
-/// `mapError x f`: an error's message mapped by `f`.
-fn map_error(
-    m: &mut TermM<'_>,
-    x: impl FnOnce(&mut TermM<'_>) -> MetaResult<()>,
-    f: impl FnOnce(MessageData) -> MessageData,
-) -> MetaResult<()> {
-    match x(m) {
-        Err(ex) if catchable(&ex) => match ex.view() {
-            ExceptionView::Error { r#ref, msg } => {
-                Err(Exception::error(r#ref.clone(), f(msg.clone())))
-            }
-            _ => Err(ex),
-        },
-        r => r,
-    }
-}
-
 /// `addPreDefinitions docCtx preDefs`: the elaborated definitions of a declaration added to the
 /// environment, clique by clique: non-recursive, `unsafe`, `partial`, or by structural,
 /// well-founded or fixpoint recursion (with `sorry` or as an axiom on failure).
@@ -1056,7 +1039,7 @@ fn add_pre_definitions_core(
                     let (dc1, dc2) = (doc_ctx.clone(), doc_ctx.clone());
                     let (ms1, ms2) = (measures.clone(), measures);
                     crate::elab::term::term_elab_m::with_ref(m, &first_ref, move |m| {
-                        map_error(
+                        crate::core::rt::trace::map_error(
                             m,
                             move |m| {
                                 orelse_merge_errors(

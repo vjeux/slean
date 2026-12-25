@@ -48,10 +48,10 @@ pub fn mk_app_discr_eqs(
     m: &mut MetaM<'_>,
     alt: &Expr,
     heqs: &[Expr],
-    num_discr_eqs: usize,
+    num_discr_eqs: &Nat,
 ) -> R<Expr> {
     let ty = infer_type(m, alt)?;
-    mk_app_discr_eqs_go(m, alt, heqs, num_discr_eqs, alt.clone(), ty, 0)
+    mk_app_discr_eqs_go(m, alt, heqs, num_discr_eqs, alt.clone(), ty, nat(0))
 }
 
 /// `mkAppDiscrEqs.go e ty i`: the remaining equalities applied, from the `i`th.
@@ -59,13 +59,13 @@ fn mk_app_discr_eqs_go(
     m: &mut MetaM<'_>,
     alt: &Expr,
     heqs: &[Expr],
-    num_discr_eqs: usize,
+    num_discr_eqs: &Nat,
     e: Expr,
     ty: Expr,
-    i: usize,
+    i: Nat,
 ) -> R<Expr> {
     let (mut e, mut ty, mut i) = (e, ty, i);
-    'outer: while i < num_discr_eqs {
+    'outer: while i < *num_discr_eqs {
         let ExprView::ForallE {
             binder_name: n,
             binder_type: d,
@@ -77,7 +77,7 @@ fn mk_app_discr_eqs_go(
                 m,
                 m!(
                     "expecting ",
-                    num_discr_eqs,
+                    num_discr_eqs.clone(),
                     " equalities, but found type",
                     indent_expr(alt)
                 ),
@@ -89,7 +89,7 @@ fn mk_app_discr_eqs_go(
             if is_def_eq(m, &t, &d)? {
                 e = Expr::app(e, heq.clone());
                 ty = slean_leanobj::instantiate::instantiate1(&b, heq);
-                i += 1;
+                i = i.add(&nat(1));
                 continue 'outer;
             }
         }
@@ -555,7 +555,7 @@ pub fn get_equations_for_impl_go(
                     m,
                     &alt_type,
                     &alt_info,
-                    num_discr_eqs,
+                    &nat(num_discr_eqs),
                     &mut |m, ys, _eqs, rhs_args, _arg_mask, alt_result_type| {
                         let patterns = get_app_args(&alt_result_type);
                         let hs = overlap_hyps(m, &match_info, i, &not_alts, &patterns)?;
@@ -741,7 +741,7 @@ pub fn gen_match_congr_eqns_impl_go(m: &mut MetaM<'_>, match_decl_name: &Name) -
                                     m,
                                     &mk_app_n(alt.clone(), &args),
                                     &heqs,
-                                    num_discr_eqs,
+                                    &nat(num_discr_eqs),
                                 )?;
                                 let hs = overlap_hyps(m, &match_info, i, &not_alts, &patterns)?;
                                 let not_alt = mk_not_alt(m, &parts.discrs, &patterns, &alt_vars)?;
@@ -947,7 +947,7 @@ pub mod exports {
         heqs: LArray<Expr>,
         num_discr_eqs: Nat,
     ) -> R<Expr> {
-        super::mk_app_discr_eqs(m, &alt, &vec_of_array(&heqs), small(&num_discr_eqs))
+        super::mk_app_discr_eqs(m, &alt, &vec_of_array(&heqs), &num_discr_eqs)
     }
 
     #[lean_obj::lean_export("Lean.Meta.Match.proveCondEqThm", boxed)]
@@ -1021,15 +1021,7 @@ pub mod private_entries {
         ty: Expr,
         i: &lean_obj::Nat,
     ) -> R<Expr> {
-        super::mk_app_discr_eqs_go(
-            m,
-            &alt,
-            &vec_e(&heqs),
-            nat_usize(&num_discr_eqs),
-            e,
-            ty,
-            nat_usize(i),
-        )
+        super::mk_app_discr_eqs_go(m, &alt, &vec_e(&heqs), &num_discr_eqs, e, ty, i.clone())
     }
     /// `withNewAlts numDiscrEqs discrs patterns alts k`.
     #[lean_obj::lean_export("_private.Lean.Meta.Match.MatchEqs.0.Lean.Meta.Match.withNewAlts", erased = [0], boxed, red_arg(x1 borrowed, x2, x3, x4, x5, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void), red_arg_boxed)]
