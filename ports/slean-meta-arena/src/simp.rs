@@ -30,6 +30,7 @@ use crate::{ArenaCtx, Config, Transparency, decline, inst};
 use slean_base::hash::table::FxHashMap;
 use slean_base::name;
 use slean_base::names::NameLit;
+use slean_base::number::Cut;
 use slean_kernel::walk::{self, Walk};
 use slean_term::{ExprId, ExprView, LevelId, NameId, Natural, Terms as _, TermsMut as _};
 
@@ -574,7 +575,7 @@ pub struct CongrThm {
     /// `theoremName`
     pub name: NameId,
     /// `hypothesesPos`
-    pub hypotheses_pos: Vec<usize>,
+    pub hypotheses_pos: Vec<Cut>,
 }
 
 /// One `simp` call's state (`Simp.State`) and context.
@@ -2042,9 +2043,10 @@ fn try_simp_congr_theorem<C: SimpHost>(
         // `thmType.hasBinderNameHint`: each hypothesis's type is resolved before it is processed.
         let hint = has_binder_name_hint(chk, thm_ty);
         let (xs, bis, ty) = forall_meta_telescope_reducing(chk, thm_ty)?;
-        if c.hypotheses_pos.iter().any(|&p| p >= xs.len()) {
+        let hypotheses = c.hypotheses_pos.iter().map(|p| p.of(&xs).copied());
+        let Some(hypotheses) = hypotheses.collect::<Option<Vec<_>>>() else {
             return Ok(None);
-        }
+        };
         let is_iff = is_app_of(chk, ty, name!("Iff"));
         let lhs = left_side(chk, ty);
         let rhs = app_arg(chk, ty);
@@ -2062,8 +2064,7 @@ fn try_simp_congr_theorem<C: SimpHost>(
             return Ok(None);
         }
         let mut modified = false;
-        for &i in &c.hypotheses_pos {
-            let h = xs[i];
+        for h in hypotheses {
             let h_ty = crate::infer::infer_type(chk, h)?;
             let h_ty = inst(chk, h_ty);
             // `hType.resolveBinderNameHint`
@@ -2637,10 +2638,10 @@ fn reduce_proj_fn<C: SimpHost>(
             return Ok(e2);
         }
         let (_, args) = chk.spine(e);
-        if args.len() <= pi.num_params {
+        let Some(&major) = pi.num_params.of(&args) else {
             return Ok(None);
-        }
-        if crate::ctor::constructor_app(chk, args[pi.num_params])?.is_none() {
+        };
+        if crate::ctor::constructor_app(chk, major)?.is_none() {
             return Ok(None);
         }
         // With `backward.whnf.reducibleClassField` the unfolding already reduced the projection.
@@ -2934,22 +2935,21 @@ pub fn simp_match_discrs<C: SimpHost>(
     chk: &mut Checker<'_, C>,
     s: &mut Simp,
     e: ExprId,
-    prefix: usize,
-    ndiscrs: usize,
-    arity: usize,
+    prefix: Cut,
+    ndiscrs: Cut,
+    arity: Cut,
 ) -> R<Option<Res>> {
     let (head, all) = chk.spine(e);
-    if all.len() < arity {
+    if arity > all.len() {
         return Ok(None);
     }
-    let n = all.len() - prefix;
+    let (first, args) = all.split_at(prefix.min(all.len()));
     // `e.stripArgsN n`
-    let f = chk.st.mk_apps(head, &all[..prefix]);
-    let infos = crate::funinfo::full_fun_info(chk, f, n)?;
-    let args = &all[prefix..];
+    let f = chk.st.mk_apps(head, first);
+    let infos = crate::funinfo::full_fun_info(chk, f, args.len())?;
     let mut r = Res::of(f);
     let mut modified = false;
-    for (i, &arg) in args.iter().enumerate().take(ndiscrs) {
+    for (i, &arg) in ndiscrs.take(args.iter().enumerate()) {
         let no_fwd = i < infos.params.len() && !infos.params[i].has_fwd_deps;
         let simp_it = no_fwd || {
             let t = app_builder::infer(chk, r.expr)?;
@@ -2972,7 +2972,7 @@ pub fn simp_match_discrs<C: SimpHost>(
     if !modified {
         return Ok(None);
     }
-    for &a in &args[ndiscrs..] {
+    for &a in ndiscrs.skip(args) {
         r = mk_congr_fun_res(chk, r, a)?;
     }
     Ok(Some(r))

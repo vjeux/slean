@@ -394,7 +394,7 @@ pub fn elab_basic_string_core(
     out: LString,
 ) -> CoreResult<LString> {
     // `String.Pos.Raw` is its byte index.
-    let i = Nat::cast_ref(i.as_obj()).saturating_usize();
+    let i = Nat::cast_ref(i.as_obj());
     let (i, inside) = crate::util::string::from_a_place(lit.as_str(), i);
     let out = format!("{}{inside}", out.as_str());
     let r = basic_string_core(m, lit.as_str(), i, out)?;

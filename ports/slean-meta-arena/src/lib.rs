@@ -59,7 +59,7 @@ use instantiate_mvars::InstMemo;
 pub use instantiate_mvars::{inst, inst_level, inst_shown};
 pub use slean_base::hash::table::{FxHashMap, FxHashSet};
 use slean_base::names::NameLit;
-use slean_base::number::Natural;
+use slean_base::number::{Cut, Natural};
 use slean_term::{ExprId, ExprView, LevelId, NameId, Terms as _, TermsMut as _};
 
 /// The priority of an instance or a simp theorem: a `Nat`, of any size (a word is less than a `Big`).
@@ -319,12 +319,12 @@ pub enum MVarKind {
 }
 
 /// `ProjectionFunctionInfo`.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug)]
 pub struct ProjInfo {
     /// The structure's constructor.
     pub ctor: NameId,
     /// Its number of parameters.
-    pub num_params: usize,
+    pub num_params: Cut,
     /// The structure is a class.
     pub from_class: bool,
 }
@@ -2687,20 +2687,20 @@ pub trait ArenaCtx: ReduceCtx {
     }
 
     /// `getOutParamPositions? env c`
-    fn out_param_positions(chk: &mut Checker<'_, Self>, c: NameId) -> Option<Vec<usize>>;
+    fn out_param_positions(chk: &mut Checker<'_, Self>, c: NameId) -> Option<Vec<Cut>>;
 
     /// `isMatcherCore env c`
     fn is_matcher(chk: &mut Checker<'_, Self>, c: NameId) -> bool;
 
     /// A matcher's discriminants: `(getFirstDiscrPos, numDiscrs)` of its `MatcherInfo` (`None`
     /// when unknown).
-    fn matcher_discrs(_chk: &mut Checker<'_, Self>, _c: NameId) -> Option<(usize, usize)> {
+    fn matcher_discrs(_chk: &mut Checker<'_, Self>, _c: NameId) -> Option<(Cut, Cut)> {
         None
     }
 
     /// A matcher's `MatcherInfo.arity` (`numParams + 1 + numDiscrs + numAlts`; `None` when
     /// unknown).
-    fn matcher_arity(_chk: &mut Checker<'_, Self>, _c: NameId) -> Option<usize> {
+    fn matcher_arity(_chk: &mut Checker<'_, Self>, _c: NameId) -> Option<Cut> {
         None
     }
 
@@ -2919,7 +2919,7 @@ pub trait ArenaCtx: ReduceCtx {
 
     /// `getAuxParentProjectionInfo? c`: the child structure's number of parameters, and whether
     /// it is a class.
-    fn aux_parent_projection_info(chk: &mut Checker<'_, Self>, c: NameId) -> Option<(usize, bool)>;
+    fn aux_parent_projection_info(chk: &mut Checker<'_, Self>, c: NameId) -> Option<(Cut, bool)>;
 
     /// `f` at default transparency (`checkTypesAndAssign` compares types there).
     fn at_default<T>(

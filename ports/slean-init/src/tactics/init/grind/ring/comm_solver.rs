@@ -10,6 +10,7 @@ use lean_types::init::grind::ring::comm_solver::{
     Expr, ExprApi as _, ExprView, Mon, MonApi as _, MonView, Poly, PolyApi as _, PolyView, Power,
     PowerApi as _,
 };
+use slean_base::number::Cut;
 use std::cmp::Ordering;
 
 fn int(n: i64) -> Int {
@@ -130,7 +131,7 @@ pub fn mon_length(m: &Mon) -> Nat {
 }
 
 /// `Mon.mul.go fuel m₁ m₂`: the merge of two sorted monomials.
-fn mon_mul_go(fuel: u64, m1: Mon, m2: Mon) -> Mon {
+fn mon_mul_go(fuel: Cut, m1: Mon, m2: Mon) -> Mon {
     if fuel == 0 {
         return mon_concat(m1, &m2);
     }
@@ -155,7 +156,7 @@ fn mon_mul_go(fuel: u64, m1: Mon, m2: Mon) -> Mon {
 /// `Mon.mul.go fuel m₁ m₂`'s C entry signature.
 #[lean_obj::lean_export("Lean.Grind.CommRing.Mon.mul.go", boxed)]
 pub fn mon_mul_go_entry(fuel: &Nat, m1: Mon, m2: Mon) -> Mon {
-    mon_mul_go(fuel.to_u64().unwrap_or(u64::MAX), m1, m2)
+    mon_mul_go(fuel.cut(), m1, m2)
 }
 
 /// `Mon.mul m₁ m₂`: `go (m₁.length + m₂.length + 1) m₁ m₂`. Each step of `go` shortens one of the
@@ -163,7 +164,7 @@ pub fn mon_mul_go_entry(fuel: &Nat, m1: Mon, m2: Mon) -> Mon {
 /// the two length walks.
 #[lean_obj::lean_export("Lean.Grind.CommRing.Mon.mul")]
 pub fn mon_mul(m1: Mon, m2: Mon) -> Mon {
-    mon_mul_go(u64::MAX, m1, m2)
+    mon_mul_go(Cut::new(None), m1, m2)
 }
 
 /// `Mon.mul_nc m₁ m₂`: the non-commutative product (the last power of `m₁` merged with the first
@@ -507,14 +508,14 @@ pub fn mul_mon_nc(k: &Int, m: Mon, p: Poly) -> Poly {
 }
 
 /// `Poly.combine.go fuel p₁ p₂`: the sum of two sorted polynomials.
-fn combine_go(fuel: u64, p1: Poly, p2: Poly) -> Poly {
+fn combine_go(fuel: Cut, p1: Poly, p2: Poly) -> Poly {
     let mut out: Vec<(Int, Mon)> = Vec::new();
     let (mut fuel, mut p1, mut p2) = (fuel, p1, p2);
     let tail = loop {
         if fuel == 0 {
             break poly_concat(p1, p2);
         }
-        fuel -= 1;
+        fuel = fuel - 1;
         match (p1.view(), p2.view()) {
             (PolyView::Num { k: k1 }, PolyView::Num { k: k2 }) => break Poly::num(k1.add(k2)),
             (PolyView::Num { k: k1 }, PolyView::Add { .. }) => {
@@ -565,7 +566,7 @@ fn combine_go(fuel: u64, p1: Poly, p2: Poly) -> Poly {
 /// `Poly.combine.go`'s C entry signature.
 #[lean_obj::lean_export("Lean.Grind.CommRing.Poly.combine.go")]
 pub fn poly_combine_go(fuel: Nat, p1: Poly, p2: Poly) -> Poly {
-    combine_go(fuel.to_u64().unwrap_or(u64::MAX), p1, p2)
+    combine_go(fuel.cut(), p1, p2)
 }
 
 /// `Poly.combine p₁ p₂`: `go (p₁.length + p₂.length + 1) p₁ p₂`. Each step of `go` shortens one
@@ -573,7 +574,7 @@ pub fn poly_combine_go(fuel: Nat, p1: Poly, p2: Poly) -> Poly {
 /// without the two length walks.
 #[lean_obj::lean_export("Lean.Grind.CommRing.Poly.combine")]
 pub fn combine(p1: Poly, p2: Poly) -> Poly {
-    combine_go(u64::MAX, p1, p2)
+    combine_go(Cut::new(None), p1, p2)
 }
 
 /// `Poly.mul.go p₂ p₁ acc`.

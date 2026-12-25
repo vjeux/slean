@@ -246,11 +246,11 @@ fn mk_branching_messages(m: &mut MetaM<'_>, g: &Graph, costs: &[f64]) -> Res<Opt
         m,
         crate::lean_globals::lean::meta::tactic::grind::types::BRANCH_THRESHOLD.get(),
     )
-    .saturating_usize();
+    .cut();
     let nodes: Vec<(EMatchDiagNode, usize)> = g
         .to_list()
         .into_iter()
-        .filter(|(_, i)| g.children_size(*i) >= limit)
+        .filter(|(_, i)| limit <= g.children_size(*i))
         .collect();
     // `Prod.lexLt (rhs.children.size, cost[rhs]) (lhs.children.size, cost[lhs])`.
     let nodes = slean_base::sort::merge_sort(nodes, |l, r| {

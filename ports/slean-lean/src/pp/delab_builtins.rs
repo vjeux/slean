@@ -5189,11 +5189,7 @@ fn skipping_visit_lambda<T: lean_obj::Value>(
     let next = i.add(&Nat::small(1));
     if *num_params <= past {
         // an `h :` annotation: the name already chosen
-        let v = crate::data::panic::elem(
-            h_names,
-            past.sub(num_params).saturating_usize(),
-            Name::anonymous,
-        );
+        let v = crate::data::panic::elem(h_names, past.sub(num_params).cut(), Name::anonymous);
         var_names.push(v.clone());
         return with_binding_body(m, v, move |m| {
             skipping_binders(m, num_params, h_names, next, var_names, x)

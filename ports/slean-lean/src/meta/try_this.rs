@@ -25,9 +25,8 @@ pub fn get_indent_and_column(map: &FileMap, range: &Range) -> (Nat, Nat) {
         src.clone(),
         range.start(),
     );
-    let before = src
-        .as_str()
-        .get(..at.offset().byte_idx().saturating_usize());
+    let src = src.as_str();
+    let before = src.get(..at.offset().byte_idx().cut().min(src.len()));
     let before = before.expect("a position that `pos!` gave");
     let start = before.rfind('\n').map_or(0, |i| i + 1);
     let line = &before[start..];

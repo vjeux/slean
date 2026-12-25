@@ -223,8 +223,7 @@ pub fn abstract_core(e: &Expr, n: usize, subst: &[Expr]) -> Expr {
 /// `Expr.abstractRange e n subst`: the first `n` entries of `subst` (all of them for a big `n`).
 pub fn abstract_range(e: &Expr, n: &Nat, subst: &LArray<Expr>) -> Expr {
     let s = subst.as_slice();
-    let n = n.as_obj().unbox().map_or(s.len(), |n| n.min(s.len()));
-    abstract_core(e, n, s)
+    abstract_core(e, n.cut().min(s.len()), s)
 }
 
 /// `Expr.abstract e subst`.

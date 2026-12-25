@@ -16,6 +16,7 @@ use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::{BinderInfo, Expr, MVarId};
 use lean_types::lean::local_context::LocalDeclKind;
 use lean_types::prelude::*;
+use slean_base::number::Cut;
 
 fn call(m: &mut MetaM<'_>, c: Closure, args: Vec<Obj>) -> MetaResult<Obj> {
     c.into_call(m, args).map_err(Exception::from_obj)
@@ -31,8 +32,8 @@ fn telescope_k(c: Closure) -> impl FnOnce(&mut MetaM<'_>, &[Expr], Expr) -> Meta
     }
 }
 
-fn max_of(n: Option<&Nat>) -> Option<usize> {
-    n.map(|n| n.to_u64().map_or(usize::MAX, |n| n as usize))
+fn max_of(n: Option<&Nat>) -> Option<Cut> {
+    n.map(Nat::cut)
 }
 
 /// `withLocalDeclImp n bi type k kind`: a fresh local declaration of the given kind, its free
@@ -135,7 +136,7 @@ pub mod exports {
         whnf_type: bool,
     ) -> MetaResult<Obj> {
         let c = Closure::from_obj(k);
-        m.forall_telescope_aux_aux(false, None, ty, cleanup, whnf_type, telescope_k(c))
+        m.forall_telescope_aux_aux(false, None::<Cut>, ty, cleanup, whnf_type, telescope_k(c))
     }
     /// `forallBoundedTelescopeImp type maxFVars? k cleanupAnnotations whnfType` (private,
     /// Basic.lean:1807): `forallTelescopeReducingAux type maxFVars? k cleanupAnnotations whnfType`.
@@ -298,9 +299,7 @@ pub mod exports {
         whnf_type: bool,
     ) -> MetaResult<Obj> {
         let c = Closure::from_obj(k);
-        let max = max_fvars
-            .get()
-            .map(|n| n.to_u64().map_or(usize::MAX, |n| n as usize));
+        let max = max_of(max_fvars.get());
         m.forall_telescope_reducing_aux(ty, max, cleanup, whnf_type, telescope_k(c))
     }
     #[lean_obj::lean_export("_private.Lean.Meta.Basic.0.Lean.Meta.forallTelescopeReducingAuxAux", erased = [0], boxed, red_arg(x1, x2, x3, x4, x5, x6, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void), red_arg_boxed)]

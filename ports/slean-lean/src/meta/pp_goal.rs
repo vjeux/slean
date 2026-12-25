@@ -7,7 +7,7 @@
 use crate::core::rt::views::*;
 use crate::meta::basic::{MetaM, MetaOps};
 use crate::meta::imports::MetaResult;
-use lean_obj::{Int, LString, Value};
+use lean_obj::{Int, LString, Nat, Value};
 use lean_types::init::data::format::basic::{FlattenBehavior, Format, FormatView};
 use lean_types::lean::hygiene::NameSanitizerState;
 use lean_types::lean::local_context::LocalDeclView;
@@ -54,21 +54,17 @@ pub fn should_show_let_value(m: &mut MetaM<'_>, tactic: bool, e: &Expr) -> R<boo
     ) {
         return Ok(true);
     }
-    let threshold = crate::data::data::options::get(
-        &opts,
-        crate::lean_globals::lean::meta::pp_goal::PP_SHOW_LET_VALUES_THRESHOLD.get(),
-    )
-    .saturating_usize();
-    let threshold = threshold.max(if tactic {
-        crate::data::data::options::get(
-            &opts,
-            crate::lean_globals::lean::meta::pp_goal::PP_SHOW_LET_VALUES_TACTIC_THRESHOLD.get(),
-        )
-        .saturating_usize()
-    } else {
-        0
-    });
-    let threshold = threshold.min(254);
+    use crate::lean_globals::lean::meta::pp_goal::{
+        PP_SHOW_LET_VALUES_TACTIC_THRESHOLD, PP_SHOW_LET_VALUES_THRESHOLD,
+    };
+    let limit = |o| {
+        let n: Nat = crate::data::data::options::get(&opts, o);
+        n.cut().min(254)
+    };
+    let mut threshold = limit(PP_SHOW_LET_VALUES_THRESHOLD.get());
+    if tactic {
+        threshold = threshold.max(limit(PP_SHOW_LET_VALUES_TACTIC_THRESHOLD.get()));
+    }
     Ok((lean_types::expr_data::ExprDataApi::approx_depth(e) as usize) <= threshold)
 }
 

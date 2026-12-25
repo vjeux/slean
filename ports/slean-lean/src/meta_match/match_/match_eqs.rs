@@ -32,6 +32,7 @@ use lean_types::lean::meta::r#match::matcher_info::{
 };
 use lean_types::lean::meta::tactic::cases::ByCasesSubgoalApi;
 use lean_types::prelude::*;
+use slean_base::number::Cut;
 
 names! {
     MATCH_EQS = "Meta.Match.matchEqs";
@@ -717,14 +718,16 @@ fn get_str_lit_chain_q(m: &mut MetaM<'_>, match_decl_name: &Name) -> R<Option<St
     let Some(value) = const_value_q(&ci) else {
         return Ok(None);
     };
-    let arity = crate::meta_match::match_::matcher_info::arity(&match_info);
     let discr_pos = small(match_info.num_params()) + 1;
     let mut e = value;
-    for _ in 0..arity {
+    // (the lambdas that were there: Lean's `arity`)
+    let mut arity = 0;
+    for () in crate::meta_match::match_::matcher_info::arity(&match_info).times() {
         let ExprView::Lam { body, .. } = e.view() else {
             return Ok(None);
         };
         e = body.clone();
+        arity += 1;
     }
     // `e` is under `arity + lits.len()` binders: the matcher's arguments, then one hypothesis per
     // failed test (the bound variables with index smaller than `lits.len()`).
@@ -1416,18 +1419,14 @@ struct MatchDeclParts {
 }
 
 fn split_matcher_args(xs: &[Expr], info: &MatcherInfo) -> MatchDeclParts {
-    let num_params = small(info.num_params());
-    let params = xs[..num_params.min(xs.len())].to_vec();
-    let motive = xs
-        .get(crate::meta_match::match_::matcher_info::get_motive_pos(
-            info,
-        ))
-        .cloned()
-        .unwrap_or_else(default_expr);
-    let num_alts = crate::meta_match::match_::matcher_info::num_alts(info);
-    let alts = xs[xs.len().saturating_sub(num_alts)..].to_vec();
-    let first = crate::meta_match::match_::matcher_info::get_first_discr_pos(info);
-    let end = crate::meta_match::match_::matcher_info::get_first_alt_pos(info);
+    use crate::meta_match::match_::matcher_info::{
+        get_first_alt_pos, get_first_discr_pos, get_motive_pos, num_alts,
+    };
+    let params = xs[..info.num_params().cut().min(xs.len())].to_vec();
+    let motive = get_motive_pos(info).of(xs).cloned();
+    let motive = motive.unwrap_or_else(default_expr);
+    let alts = xs[xs.len().saturating_sub(num_alts(info))..].to_vec();
+    let [first, end] = [get_first_discr_pos(info), get_first_alt_pos(info)];
     let discrs = xs[first.min(xs.len())..end.min(xs.len())].to_vec();
     MatchDeclParts {
         params,
@@ -1774,7 +1773,7 @@ pub fn get_equations_for_impl_go(
 fn realize_match_congr_eqn_go(
     m: &mut MetaM<'_>,
     match_decl_name: &Name,
-    alt_idx: usize,
+    alt_idx: &Nat,
     thm_name: &Name,
 ) -> R<()> {
     let cfg = eta_none_config(m);
@@ -1793,12 +1792,12 @@ fn realize_match_congr_eqn_go(
         let num_discr_eqs = get_num_discr_eqs(&match_info);
         m.forall_telescope_reducing(cval.r#type().clone(), false, false, |m, xs, _| {
             let parts = split_matcher_args(xs, &match_info);
-            let alt_info_of = |i: usize| {
+            let alt_info_of = |i: Cut| {
                 let none = || AltParamInfo::mk(Nat::small(0), Nat::small(0), false);
                 crate::data::panic::elem(match_info.alt_infos().as_slice(), i, none)
             };
             // `∀ discrs altVars, discrs = patterns → False` for the alternative `i`.
-            let mk_not_alt_of = |m: &mut MetaM<'_>, i: usize| -> R<Expr> {
+            let mk_not_alt_of = |m: &mut MetaM<'_>, i: Cut| -> R<Expr> {
                 let alt = crate::data::panic::slice_elem(&parts.alts, i, default_expr);
                 let alt_type = infer_type(m, &alt)?;
                 forall_alt_vars_telescope(
@@ -1814,12 +1813,12 @@ fn realize_match_congr_eqn_go(
                     },
                 )
             };
-            let alt = crate::data::panic::slice_elem(&parts.alts, alt_idx, default_expr);
+            let alt = crate::data::panic::slice_elem(&parts.alts, alt_idx.cut(), default_expr);
             let alt_type = infer_type(m, &alt)?;
             forall_alt_vars_telescope(
                 m,
                 &alt_type,
-                &alt_info_of(alt_idx),
+                &alt_info_of(alt_idx.cut()),
                 &mut |m, alt_vars, args, _mask, alt_result_type| {
                     let patterns =
                         m.forall_telescope(alt_result_type.clone(), false, |_, _, t| {
@@ -1841,10 +1840,8 @@ fn realize_match_congr_eqn_go(
                             &nat(num_discr_eqs),
                         )?;
                         let mut hs = Vec::new();
-                        for overlapped_by in
-                            overlaps_overlapping(match_info.overlaps(), &nat(alt_idx))
-                        {
-                            let not_alt = mk_not_alt_of(m, small(&overlapped_by))?;
+                        for overlapped_by in overlaps_overlapping(match_info.overlaps(), alt_idx) {
+                            let not_alt = mk_not_alt_of(m, overlapped_by.cut())?;
                             let h = crate::meta::basic_misc::exports::instantiate_forall(
                                 m,
                                 not_alt,
@@ -2025,13 +2022,13 @@ pub(crate) fn realize_match_congr_eqn(
         Name::str(match_decl_name.clone(), lean_obj::LString::new("congr_eq")),
         alt_idx.add(&Nat::small(1)),
     );
-    let alt_idx = alt_idx.saturating_usize();
     let (a, b) = (
         lean_obj::Shared::new(match_decl_name.clone()),
         lean_obj::Shared::new(thm_name.clone()),
     );
+    let alt_idx = lean_obj::Shared::new(alt_idx.clone());
     let realize = Closure::from_monadic_fn::<lean_types::monad::MetaFamily>(0, move |m, _| {
-        realize_match_congr_eqn_go(m, a.get(), alt_idx, b.get())
+        realize_match_congr_eqn_go(m, a.get(), alt_idx.get(), b.get())
             .map(|()| Obj::boxed(0))
             .map_err(Value::into_obj)
     });
@@ -2152,7 +2149,7 @@ pub mod exports {
         alt_idx: Nat,
         thm_name: Name,
     ) -> R<()> {
-        super::realize_match_congr_eqn_go(m, &match_decl_name, small(&alt_idx), &thm_name)
+        super::realize_match_congr_eqn_go(m, &match_decl_name, &alt_idx, &thm_name)
     }
 
     #[lean_obj::lean_export(

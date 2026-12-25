@@ -7,13 +7,14 @@
 //! is one on.
 
 use crate::chars::{is_id_first, is_id_rest, is_whitespace};
+use crate::number::Cut;
 use crate::utf8;
 
 /// A text that is read up to `end`. (What follows the end can still be read, as in Lean's `InputContext`.)
 #[derive(Clone, Copy)]
 pub struct Text<'a> {
     s: &'a str,
-    end: usize,
+    end: Cut,
 }
 
 /// What Lean says of a token that is none, and the position it says it at.
@@ -42,17 +43,17 @@ fn wrong(at: usize, says: &'static str) -> End {
 
 impl<'a> Text<'a> {
     pub fn new(s: &'a str) -> Self {
-        Text { s, end: s.len() }
+        Text::up_to(s, s.len().into())
     }
 
-    pub fn up_to(s: &'a str, end: usize) -> Self {
+    pub fn up_to(s: &'a str, end: Cut) -> Self {
         Text { s, end }
     }
 
     /// `c.atEnd i`.
     #[inline]
     pub fn at_end(self, i: usize) -> bool {
-        i >= self.end
+        self.end <= i
     }
 
     /// `c.get i`.
@@ -281,7 +282,7 @@ impl<'a> Text<'a> {
                     if self.at_end(close) {
                         break;
                     }
-                    self.next(close).min(self.end)
+                    self.end.min(self.next(close))
                 }
                 c if is_id_first(c) => self.until(i, |c| !is_id_rest(c)),
                 c if c.is_ascii_digit() => self.until(i, |c| !c.is_ascii_digit()),
@@ -592,7 +593,7 @@ mod tests {
         assert_eq!(string_value("r#\"a\\\"b\"#"), Some("a\\\"b".into()));
         assert_eq!(string_value("\"a"), None);
         // (what follows the end can still be read)
-        let cut = Text::up_to("'a'", 2);
+        let cut = Text::up_to("'a'", 2.into());
         assert_eq!(at(cut.char_end(1)), Ok(3));
         // (an end inside a character is passed, but from inside the same one)
         let said = |n| Err((n, "unterminated comment"));
@@ -605,10 +606,10 @@ mod tests {
             (0, 5, 5),
         ] {
             assert_eq!(
-                at(Text::up_to("a∀b", end).comment_end(from, 1)),
+                at(Text::up_to("a∀b", end.into()).comment_end(from, 1)),
                 said(at_end)
             );
         }
-        assert_eq!(at(Text::up_to("-- ∀\n", 4).space_end(0)), Ok(6));
+        assert_eq!(at(Text::up_to("-- ∀\n", 4.into()).space_end(0)), Ok(6));
     }
 }

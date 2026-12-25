@@ -22,6 +22,7 @@ use crate::mk_binding::{mk_forall_fvars, mk_lambda_fvars};
 use crate::trace::{self, Class, Event, Piece};
 use crate::{ArenaCtx, Lctx, MCtx, MVarKind, Snap, Transparency, eqv_key_of, inst};
 use slean_base::hash::table::{FxHashMap, FxHashSet};
+use slean_base::number::Cut;
 use slean_kernel::level::LevelOps as _;
 use slean_kernel::walk;
 use slean_term::TermsMut as _;
@@ -63,7 +64,7 @@ pub struct InstanceEntry {
     /// `priority`
     pub priority: crate::Priority,
     /// `synthOrder`
-    pub synth_order: std::rc::Rc<[usize]>,
+    pub synth_order: std::rc::Rc<[Natural]>,
 }
 
 /// `Instance`: a candidate and the order in which its instance-implicit arguments are
@@ -73,7 +74,7 @@ pub struct Instance {
     /// The candidate ([`Instance::make`]).
     pub val: InstanceVal,
     /// `synthOrder`
-    pub synth_order: std::rc::Rc<[usize]>,
+    pub synth_order: std::rc::Rc<[Natural]>,
 }
 
 /// A candidate of `getInstances`.
@@ -201,7 +202,7 @@ pub trait SynthHost: ArenaCtx {
 
     /// `getOutLevelParamPositions? env c`: the universe parameters of class `c` that only output
     /// parameters use.
-    fn out_level_param_positions(chk: &mut Checker<'_, Self>, c: NameId) -> Option<Vec<usize>>;
+    fn out_level_param_positions(chk: &mut Checker<'_, Self>, c: NameId) -> Option<Vec<Cut>>;
 
     /// `synthInstance.maxSize`: a nested resolution's `maxResultSize`.
     fn max_result_size(chk: &mut Checker<'_, Self>) -> Natural;
@@ -1260,7 +1261,7 @@ fn instances_of<C: SynthHost>(
                         .local_decl(x)
                         .is_some_and(|d| d.bi == BinderInfo::InstImplicit)
                     {
-                        order.push(i);
+                        order.push(Natural::from(i));
                     }
                 }
                 Ok(order.into())
@@ -1464,8 +1465,8 @@ fn get_subgoals<C: SynthHost>(
     let subgoals = inst
         .synth_order
         .iter()
-        .map(|&i| {
-            let m = mvars.get(i).copied();
+        .map(|i| {
+            let m = i.cut().of(&mvars).copied();
             m.unwrap_or_else(|| C::out_of_bounds(chk))
         })
         .collect();
@@ -2271,7 +2272,7 @@ fn preprocess<C: SynthHost>(
             let us: Vec<LevelId> = us
                 .into_iter()
                 .enumerate()
-                .map(|(i, u)| if out_levels.contains(&i) { wild } else { u })
+                .map(|(i, u)| if has(&out_levels, i) { wild } else { u })
                 .collect();
             let ls = chk.st.intern_levels(&us);
             chk.st.mk_const(c, ls)
@@ -2280,12 +2281,17 @@ fn preprocess<C: SynthHost>(
         let args: Vec<ExprId> = args
             .iter()
             .enumerate()
-            .map(|(i, &a)| if out.contains(&i) { wild } else { a })
+            .map(|(i, &a)| if has(&out, i) { wild } else { a })
             .collect();
         let key_body = chk.st.mk_apps(head, &args);
         let key = mk_forall_fvars(chk, &xs, key_body)?;
         Ok((ty, key, PreprocessKind::MVarsOutputParams))
     })
+}
+
+/// Whether the `i`th is one of these.
+fn has(positions: &[Cut], i: usize) -> bool {
+    positions.iter().any(|p| *p == i)
 }
 
 /// `preprocessOutParam type`: the output parameters (and the universe parameters only they use)
@@ -2316,7 +2322,7 @@ fn preprocess_out_param<C: SynthHost>(chk: &mut Checker<'_, C>, ty: ExprId) -> R
                 .into_iter()
                 .enumerate()
                 .map(|(i, u)| {
-                    if out_levels.contains(&i) {
+                    if has(&out_levels, i) {
                         mk_fresh_level_mvar(chk)
                     } else {
                         u
@@ -2340,7 +2346,7 @@ fn preprocess_out_param<C: SynthHost>(chk: &mut Checker<'_, C>, ty: ExprId) -> R
                 let text = "type class resolution failed, insufficient number of arguments";
                 return crate::error::throw(chk, crate::Throw::Text(text));
             };
-            if out.contains(&i) {
+            if has(&out, i) {
                 let m = mk_fresh_expr_mvar(chk, d, lctx.clone());
                 inner.push((m, d));
                 args[i] = m;

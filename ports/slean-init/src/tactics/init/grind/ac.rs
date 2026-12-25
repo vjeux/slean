@@ -4,9 +4,10 @@
 
 use lean_obj::Nat;
 use lean_types::init::grind::ac::{Expr, ExprView, Seq, SeqApi as _, SeqView};
+use slean_base::number::Cut;
 
 /// `hugeFuel`: `Seq.union`'s recursion budget (never reached in practice).
-const HUGE_FUEL: u64 = 1_000_000;
+const HUGE_FUEL: usize = 1_000_000;
 
 /// The variables of `s`, the last one included.
 fn vars(s: &Seq) -> Vec<Nat> {
@@ -145,14 +146,14 @@ pub fn concat(s1: Seq, s2: Seq) -> Seq {
 }
 
 /// `Seq.unionFuel fuel s₁ s₂`: the merge of two sorted sequences (duplicates kept).
-fn union_fuel(fuel: u64, s1: Seq, s2: Seq) -> Seq {
+fn union_fuel(fuel: Cut, s1: Seq, s2: Seq) -> Seq {
     let mut out: Vec<Nat> = Vec::new();
     let (mut fuel, mut s1, mut s2) = (fuel, s1, s2);
     let tail = loop {
         if fuel == 0 {
             break concat(s1, s2);
         }
-        fuel -= 1;
+        fuel = fuel - 1;
         match (s1.view(), s2.view()) {
             (SeqView::Var { x: x1 }, SeqView::Var { x: x2 }) => {
                 break if x1 < x2 {
@@ -188,13 +189,13 @@ fn union_fuel(fuel: u64, s1: Seq, s2: Seq) -> Seq {
 /// `Seq.unionFuel`'s C entry signature.
 #[lean_obj::lean_export("Lean.Grind.AC.Seq.unionFuel", boxed)]
 pub fn union_fuel_entry(fuel: &Nat, s1: Seq, s2: Seq) -> Seq {
-    union_fuel(fuel.to_u64().unwrap_or(u64::MAX), s1, s2)
+    union_fuel(fuel.cut(), s1, s2)
 }
 
 /// `Seq.union s₁ s₂`: `unionFuel hugeFuel s₁ s₂`.
 #[lean_obj::lean_export("Lean.Grind.AC.Seq.union")]
 pub fn union(s1: Seq, s2: Seq) -> Seq {
-    union_fuel(HUGE_FUEL, s1, s2)
+    union_fuel(HUGE_FUEL.into(), s1, s2)
 }
 
 /// This module's closed constants (spec 016): compiled Rust, each computed once, on first

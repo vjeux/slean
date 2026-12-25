@@ -1209,14 +1209,7 @@ pub fn with_the_reader(
 /// `getHeadInfo?.loop args i` (private): the first head information of `args[i:]`.
 #[lean_obj::lean_export("_private.Init.Prelude.0.Lean.Syntax.getHeadInfo?.loop", boxed)]
 pub fn syntax_get_head_info_q_loop(args: &LArray<Syntax>, i: Nat) -> LOption<SourceInfo> {
-    let start = i.to_u64().map_or(usize::MAX, |i| i as usize);
-    LOption::from_option(
-        args.as_slice()
-            .iter()
-            .skip(start)
-            .find_map(head_info)
-            .cloned(),
-    )
+    LOption::from_option(i.cut().skip(args.as_slice()).find_map(head_info).cloned())
 }
 
 /// `getTailPos?.loop canonicalOnly args i` (private): the first tail position of `args`, read
@@ -1227,8 +1220,7 @@ pub fn syntax_get_tail_pos_q_loop(
     args: &LArray<Syntax>,
     i: Nat,
 ) -> LOption<PosRaw> {
-    let skip = i.to_u64().map_or(usize::MAX, |i| i as usize);
-    for a in args.as_slice().iter().rev().skip(skip) {
+    for a in i.cut().skip(args.as_slice().iter().rev()) {
         let r = syntax_get_tail_pos_q(a, canonical_only);
         if r.get().is_some() {
             return r;

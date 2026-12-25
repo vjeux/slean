@@ -19,9 +19,9 @@ pub(crate) fn parts(s: &Obj) -> (&Obj, usize, usize) {
 #[lean_obj::lean_export("Subarray.get._redArg", boxed)]
 pub fn subarray_get_red_arg(s: &Obj, i: &Obj) -> Obj {
     let (array, start, _) = parts(s);
-    let i = Nat::cast_ref(i).to_small().unwrap_or(usize::MAX);
-    LArray::<Obj>::cast_ref(array)
-        .get(start.saturating_add(i))
+    let i = Nat::cast_ref(i);
+    (i.cut() + start)
+        .of(LArray::<Obj>::cast_ref(array).as_slice())
         .unwrap_or_else(|| panic!("Subarray.get: index {i} out of bounds"))
         .clone()
 }
@@ -31,9 +31,8 @@ pub fn subarray_get_red_arg(s: &Obj, i: &Obj) -> Obj {
 #[lean_obj::lean_export("Array.toSubarray._redArg")]
 pub fn array_to_subarray_red_arg(xs: Obj, start: Obj, stop: Obj) -> Obj {
     let size = LArray::<Obj>::cast_ref(&xs).len();
-    let n = |o: Obj| Nat::from_obj(o).to_small().unwrap_or(usize::MAX);
-    let stop = n(stop).min(size);
-    let start = n(start).min(stop);
+    let stop = Nat::from_obj(stop).cut().min(size);
+    let start = Nat::from_obj(start).cut().min(stop);
     Obj::new_ctor(
         0,
         [

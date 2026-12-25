@@ -87,9 +87,7 @@ impl InferState {
 
 /// `classSorts[eqc]!`.
 fn class_sort(class_sorts: &[SortId], eqc: &Nat) -> SortId {
-    crate::data::panic::elem(class_sorts, eqc.saturating_usize(), || {
-        SortId::mk(Nat::small(0))
-    })
+    crate::data::panic::elem(class_sorts, eqc.cut(), || SortId::mk(Nat::small(0)))
 }
 
 /// `m[k]!` on a map that holds `k` (the panic and `default` otherwise).

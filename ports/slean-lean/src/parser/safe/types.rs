@@ -15,6 +15,7 @@ use lean_types::lean::parser::types::*;
 use lean_types::prelude::*;
 use lean_types::{List, Option as LOption, Prod};
 use slean_base::lean_text::Text;
+use slean_base::number::Cut;
 
 // ---------------------------------------------------------------------------------------------
 // Positions
@@ -58,7 +59,8 @@ pub const MIN_PREC: usize = 10;
 /// The input's text, whose tokens [`slean_base::lean_text`] finds.
 #[inline]
 pub fn input_text(c: &InputContext) -> Text<'_> {
-    Text::up_to(c.input_string().as_str(), pos_usize(c.end_pos()))
+    // (cut as the places are that it's compared with, [`pos_usize`])
+    Text::up_to(c.input_string().as_str(), pos_usize(c.end_pos()).into())
 }
 
 /// `c.atEnd p`.
@@ -165,12 +167,12 @@ pub fn error_unexpected(msg: LString, es: List<LString>) -> Error {
 
 /// The accessible size of a stack (`size`).
 pub fn stack_size(st: &SyntaxStack) -> usize {
-    st.raw().len().saturating_sub(drop_of(st))
+    st.raw().len() - drop_of(st)
 }
 
 /// (`drop` may be any number: a stack is a structure that Lean code can make)
-fn drop_of(st: &SyntaxStack) -> usize {
-    st.drop().to_small().unwrap_or(usize::MAX)
+fn drop_of(st: &SyntaxStack) -> Cut {
+    st.drop().cut()
 }
 
 /// `SyntaxStack.empty`: a persistent empty syntax stack (never freed, no reference counting).
@@ -190,11 +192,13 @@ pub fn stack_empty() -> SyntaxStack {
 }
 
 /// `stack.shrink n`: keeps the first `drop + n` elements.
-pub fn stack_shrink(st: SyntaxStack, n: usize) -> SyntaxStack {
-    let keep = drop_of(&st).saturating_add(n);
-    if st.raw().len() <= keep {
+pub fn stack_shrink(st: SyntaxStack, n: impl Into<Cut>) -> SyntaxStack {
+    let size = st.raw().len();
+    let keep = n.into() + drop_of(&st).min(size);
+    if keep >= size {
         return st;
     }
+    let keep = keep.min(size);
     modify_raw(st, |mut raw| {
         {
             let mut m = raw.make_mut();
@@ -234,9 +238,7 @@ pub fn stack_back(st: &SyntaxStack) -> Syntax {
 
 /// `stack.get! i`.
 pub fn stack_get(st: &SyntaxStack, i: usize) -> Syntax {
-    if i < stack_size(st)
-        && let Some(stx) = st.raw().get(drop_of(st) + i)
-    {
+    if let Some(stx) = (drop_of(st) + i).of(st.raw().as_slice()) {
         return stx.clone();
     }
     inaccessible("get!", 321)
@@ -256,13 +258,12 @@ fn inaccessible(what: &str, line: u64) -> Syntax {
 }
 
 /// `stack.extract start stop`.
+#[inline]
 pub fn stack_extract(st: &SyntaxStack, start: usize, stop: usize) -> LArray<Syntax> {
-    let d = drop_of(st);
-    let (b, e) = (
-        d.saturating_add(start).min(st.raw().len()),
-        d.saturating_add(stop).min(st.raw().len()),
-    );
-    LArray::from_slice(&st.raw().as_slice()[b..e.max(b)])
+    let (drop, all) = (drop_of(st), st.raw().as_slice());
+    let b = (drop + start).min(all.len());
+    let e = (drop + stop).min(all.len());
+    LArray::from_slice(&all[b..e.max(b)])
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -350,7 +351,7 @@ fn modify_raw(st: SyntaxStack, f: impl FnOnce(LArray<Syntax>) -> LArray<Syntax>)
 
 /// `s.restore iniStackSz iniPos`.
 #[inline]
-pub fn restore(s: ParserState, ini_stack_sz: usize, ini_pos: PosRaw) -> ParserState {
+pub fn restore(s: ParserState, ini_stack_sz: impl Into<Cut>, ini_pos: PosRaw) -> ParserState {
     update(s, |m| {
         let st = take_stack(m);
         m.set(STX_STACK_FIELD, stack_shrink(st, ini_stack_sz).into_obj());

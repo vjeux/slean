@@ -32,6 +32,7 @@ use lean_types::lean_std::time::format::basic::{
 use lean_types::lean_std::time::format::modifier::Modifier;
 use lean_types::lean_std::time::time::plain_time::{PlainTime, PlainTimeApi as _};
 use lean_types::lean_std::time::zoned::time_zone::{Offset, TimeZone, TimeZoneApi as _};
+use slean_base::number::Cut;
 
 type LOption<T> = lean_types::Option<T>;
 
@@ -109,9 +110,9 @@ fn digit(s: &str, i: usize) -> R<char> {
 }
 
 /// `exactlyChars p n`.
-fn exactly_chars(s: &str, mut i: usize, n: usize, p: impl Fn(&str, usize) -> R<char>) -> R<String> {
+fn exactly_chars(s: &str, mut i: usize, n: Cut, p: impl Fn(&str, usize) -> R<char>) -> R<String> {
     let mut acc = String::new();
-    for _ in 0..n {
+    for () in n.times() {
         let (j, c) = p(s, i)?;
         acc.push(c);
         i = j;
@@ -140,20 +141,21 @@ pub(super) fn to_nat(digits: &str) -> Nat {
 }
 
 /// `parseNum size`: exactly `size` digits, as a number.
-fn parse_num_r(s: &str, i: usize, size: usize) -> R<Nat> {
-    let (j, d) = exactly_chars(s, i, size, digit)?;
+fn parse_num_r(s: &str, i: usize, size: impl Into<Cut>) -> R<Nat> {
+    let (j, d) = exactly_chars(s, i, size.into(), digit)?;
     Ok((j, to_nat(&d)))
 }
 
 /// `parseAtLeastNum size`.
 fn parse_at_least_num(s: &str, i: usize, size: usize) -> R<Nat> {
-    let (j, start) = exactly_chars(s, i, size, digit)?;
+    let (j, start) = exactly_chars(s, i, size.into(), digit)?;
     let (k, rest) = many_chars(s, j, digit)?;
     Ok((k, to_nat(&(start + &rest))))
 }
 
 /// `parseFlexibleNum size`.
-fn parse_flexible_num_r(s: &str, i: usize, size: usize) -> R<Nat> {
+fn parse_flexible_num_r(s: &str, i: usize, size: impl Into<Cut>) -> R<Nat> {
+    let size = size.into();
     if size == 1 {
         parse_at_least_num(s, i, 1)
     } else {
@@ -171,17 +173,20 @@ fn digit_run_length(s: &str, i: usize) -> usize {
 /// `parseVarWidthNum width reserve`: at least `width` digits, the run of digits but the `reserve`
 /// digits the next fields take; with no `reserve` (one of those fields varies in width),
 /// `parseFlexibleNum width`.
-fn parse_var_width_num(s: &str, i: usize, width: usize, reserve: Option<usize>) -> R<Nat> {
-    match reserve {
-        None => parse_flexible_num_r(s, i, width),
-        Some(r) => parse_num_r(s, i, width.max(digit_run_length(s, i).saturating_sub(r))),
-    }
+fn parse_var_width_num(s: &str, i: usize, width: impl Into<Cut>, reserve: Option<Cut>) -> R<Nat> {
+    let width = width.into();
+    let Some(r) = reserve else {
+        return parse_flexible_num_r(s, i, width);
+    };
+    let run = digit_run_length(s, i) - r;
+    let width = if width < run { run.into() } else { width };
+    parse_num_r(s, i, width)
 }
 
 /// `parseFourDigitYear negative reserve`: four digits, or as many as `parseVarWidthNum 4 reserve`
 /// reads after a sign (`+`, or `-` when `negative`), which `padFourDigitYear` writes before a year
 /// of more than four digits.
-fn parse_four_digit_year(s: &str, i: usize, negative: bool, reserve: Option<usize>) -> R<Obj> {
+fn parse_four_digit_year(s: &str, i: usize, negative: bool, reserve: Option<Cut>) -> R<Obj> {
     let sign = |s: &str, i: usize| -> R<i64> {
         alt(
             s,
@@ -206,7 +211,7 @@ fn parse_four_digit_year(s: &str, i: usize, negative: bool, reserve: Option<usiz
 }
 
 /// `parseFractionNum size pad`.
-fn parse_fraction_num(s: &str, i: usize, size: usize, pad: usize) -> R<Nat> {
+fn parse_fraction_num(s: &str, i: usize, size: Cut, pad: usize) -> R<Nat> {
     let (j, mut d) = exactly_chars(s, i, size, digit)?;
     let len = d.chars().count();
     d.extend(std::iter::repeat_n('0', pad.saturating_sub(len)));
@@ -514,19 +519,13 @@ fn config(c: &Obj) -> Config<'_> {
 }
 
 /// `Number ⊕ Text`: `Ok(padding)` or `Err(text)`.
-fn number_or_text(o: &Obj) -> Result<usize, u8> {
+fn number_or_text(o: &Obj) -> Result<&Nat, u8> {
     let c = o.ctor().expect("a Sum");
     if c.tag() == 0 {
-        Ok(width(Nat::cast_ref(c.field(0))))
+        Ok(Nat::cast_ref(c.field(0)))
     } else {
         Err(c.field(0).unbox().expect("a Text") as u8)
     }
-}
-
-/// A width: how many characters a parser reads. A string has fewer than `usize::MAX`, so a width
-/// past that reads to where the characters end and fails there, as the number itself would.
-fn width(n: &Nat) -> usize {
-    n.to_u64().map_or(usize::MAX, |n| n as usize)
 }
 
 /// `Year`: any, two digits, four digits, or `extended n`.
@@ -534,7 +533,7 @@ enum YearFmt {
     Any,
     Two,
     Four,
-    Extended(usize),
+    Extended(Cut),
 }
 
 fn year_fmt(o: &Obj) -> YearFmt {
@@ -542,7 +541,7 @@ fn year_fmt(o: &Obj) -> YearFmt {
         Some(0) => YearFmt::Any,
         Some(1) => YearFmt::Two,
         Some(2) => YearFmt::Four,
-        _ => YearFmt::Extended(width(Nat::cast_ref(field(o, 0)))),
+        _ => YearFmt::Extended(Nat::cast_ref(field(o, 0)).cut()),
     }
 }
 
@@ -562,21 +561,21 @@ fn is_numeric(m: &Obj) -> bool {
 
 /// `fixedDigits m`: the digits a numeric field always takes, its letter count once that covers
 /// the field's largest value (`covering`); `None` for a field that can take more.
-fn fixed_digits(m: &Obj) -> Option<usize> {
+fn fixed_digits(m: &Obj) -> Option<Nat> {
     let c = m.ctor().expect("a Modifier");
-    let covering = |digits: usize, p: usize| (p >= digits).then_some(p);
-    let number = || width(Nat::cast_ref(c.field(0)));
+    let covering = |digits: usize, p: &Nat| (*p >= Nat::small(digits)).then(|| p.clone());
+    let number = || Nat::cast_ref(c.field(0));
     let inl = || number_or_text(c.field(0)).ok();
     match c.tag() {
         1 | 2 | 9 => match year_fmt(c.field(0)) {
-            YearFmt::Two => Some(2),
-            YearFmt::Four => Some(4),
+            YearFmt::Two => Some(Nat::small(2)),
+            YearFmt::Four => Some(Nat::small(4)),
             _ => None,
         },
         // S: `nano`, or `truncated n`
         25 => match c.field(0).unbox() {
-            Some(0) => Some(9),
-            _ => Some(width(Nat::cast_ref(field(c.field(0), 0)))),
+            Some(0) => Some(Nat::small(9)),
+            _ => Some(Nat::cast_ref(field(c.field(0), 0)).clone()),
         },
         7 | 8 | 13 | 14 => inl().and_then(|p| covering(1, p)),
         11 | 15 => covering(1, number()),
@@ -593,15 +592,15 @@ fn fixed_digits(m: &Obj) -> Option<usize> {
 /// `reservedDigits rest` (`rest` a `FormatString`): the digits the numeric fields at its start
 /// take; `Some(0)` when it starts with no numeric field, `None` when one of them has no fixed
 /// width.
-fn reserved_digits(rest: &Obj) -> Option<usize> {
-    let mut total: usize = 0;
+fn reserved_digits(rest: &Obj) -> Option<Nat> {
+    let mut total = Nat::small(0);
     let mut parts = rest;
     while let Some(cell) = parts.ctor() {
         let part = cell.field(0).ctor().expect("a FormatPart");
         if part.tag() == 0 || !is_numeric(part.field(0)) {
             break;
         }
-        total = total.saturating_add(fixed_digits(part.field(0))?);
+        total = total.add(&fixed_digits(part.field(0))?);
         parts = cell.field(1);
     }
     Some(total)
@@ -609,15 +608,15 @@ fn reserved_digits(rest: &Obj) -> Option<usize> {
 
 /// `parseField m width reserve`: exactly the field's fixed digits, else `parseVarWidthNum width
 /// reserve`.
-fn parse_field(s: &str, i: usize, m: &Obj, width: usize, reserve: Option<usize>) -> R<Nat> {
+fn parse_field(s: &str, i: usize, m: &Obj, width: Cut, reserve: Option<Cut>) -> R<Nat> {
     match fixed_digits(m) {
-        Some(fixed) => parse_num_r(s, i, fixed),
+        Some(fixed) => parse_num_r(s, i, fixed.cut()),
         None => parse_var_width_num(s, i, width, reserve),
     }
 }
 
 /// A year's parser: `y` unsigned (`parseFourDigitYear false`), `u` and `Y` signed.
-fn parse_year(s: &str, i: usize, fmt: &YearFmt, signed: bool, reserve: Option<usize>) -> R<Obj> {
+fn parse_year(s: &str, i: usize, fmt: &YearFmt, signed: bool, reserve: Option<Cut>) -> R<Obj> {
     let int = |r: R<Nat>| r.map(|(j, v)| (j, v.to_int().into_obj()));
     match fmt {
         YearFmt::Two => {
@@ -637,11 +636,11 @@ fn parse_year(s: &str, i: usize, fmt: &YearFmt, signed: bool, reserve: Option<us
 }
 
 /// `parseWith config reserve modifier`, run at `i`: the modifier's value (`TypeFormat modifier`).
-fn parse_with_r(cfg: &Config, reserve: Option<usize>, m: &Obj, s: &str, i: usize) -> R<Obj> {
+fn parse_with_r(cfg: &Config, reserve: Option<Cut>, m: &Obj, s: &str, i: usize) -> R<Obj> {
     let c = m.ctor().expect("a Modifier");
     let text = || c.u8(0);
     let number = |lo: usize, hi: usize| {
-        let p = width(Nat::cast_ref(c.field(0)));
+        let p = Nat::cast_ref(c.field(0)).cut();
         bounded(parse_field(s, i, m, p, reserve), lo, hi)
     };
     let sy = &cfg.symbols;
@@ -664,14 +663,14 @@ fn parse_with_r(cfg: &Config, reserve: Option<usize>, m: &Obj, s: &str, i: usize
         }
         // M, L
         4 | 5 => match number_or_text(c.field(0)) {
-            Ok(p) => bounded(parse_field(s, i, m, p, reserve), 1, 12),
+            Ok(p) => bounded(parse_field(s, i, m, p.cut(), reserve), 1, 12),
             Err(t) => ordinal(name(sy.months(t))),
         },
         // d
         6 => number(1, 31),
         // Q, q
         7 | 8 => match number_or_text(c.field(0)) {
-            Ok(p) => bounded(parse_field(s, i, m, p, reserve), 1, 4),
+            Ok(p) => bounded(parse_field(s, i, m, p.cut(), reserve), 1, 4),
             Err(t) => ordinal(name(sy.quarters(t))),
         },
         // w, W
@@ -683,7 +682,7 @@ fn parse_with_r(cfg: &Config, reserve: Option<usize>, m: &Obj, s: &str, i: usize
         13 | 14 => match number_or_text(c.field(0)) {
             Ok(p) => {
                 // (the same bounds and message as `parseNatToBounded`'s)
-                let (j, n) = bounded(parse_field(s, i, m, p, reserve), 1, 7)?;
+                let (j, n) = bounded(parse_field(s, i, m, p.cut(), reserve), 1, 7)?;
                 // the `n`-th day of a week from its first one, both counted from Monday's 0
                 let day = exact::bounded(&n) - 1 + cfg.first_day() - 1;
                 Ok((j, Obj::boxed(day.rem_euclid(7) as usize)))
@@ -712,7 +711,7 @@ fn parse_with_r(cfg: &Config, reserve: Option<usize>, m: &Obj, s: &str, i: usize
             match f.unbox() {
                 Some(0) => bounded(parse_flexible_num_r(s, i, 9), 0, 999_999_999),
                 _ => bounded(
-                    parse_fraction_num(s, i, width(Nat::cast_ref(field(f, 0))), 9),
+                    parse_fraction_num(s, i, Nat::cast_ref(field(f, 0)).cut(), 9),
                     0,
                     999_999_999,
                 ),
@@ -720,7 +719,7 @@ fn parse_with_r(cfg: &Config, reserve: Option<usize>, m: &Obj, s: &str, i: usize
         }
         // A, N: offsets
         26 | 28 => {
-            let p = width(Nat::cast_ref(c.field(0)));
+            let p = Nat::cast_ref(c.field(0)).cut();
             parse_field(s, i, m, p, reserve).map(|(j, n)| (j, n.to_int().into_obj()))
         }
         // n
@@ -774,7 +773,7 @@ type It = Sigma<LString, StringPos>;
 
 /// The iterator's position, which its type proves to be one of its string.
 fn offset(it: &It) -> usize {
-    string::offset(it.snd().as_obj())
+    string::offset(it.fst(), it.snd().as_obj())
 }
 
 /// The input moved to `j`: the same object when it did not move.
@@ -814,14 +813,14 @@ fn given(p: &Obj, it: It) -> Result<(It, Obj), ParseResult<Obj, It>> {
 /// `parseNum size` (private).
 #[lean_obj::lean_export("_private.Std.Time.Format.Basic.0.Std.Time.parseNum")]
 pub fn parse_num(size: Nat, it: It) -> ParseResult<Nat, It> {
-    let r = parse_num_r(it.fst().as_str(), offset(&it), width(&size));
+    let r = parse_num_r(it.fst().as_str(), offset(&it), size.cut());
     lean_obj::retype(result(&it, r.map(|(j, n)| (j, n.into_obj()))))
 }
 
 /// `parseFlexibleNum size` (private).
 #[lean_obj::lean_export("_private.Std.Time.Format.Basic.0.Std.Time.parseFlexibleNum")]
 pub fn parse_flexible_num(size: Nat, it: It) -> ParseResult<Nat, It> {
-    let r = parse_flexible_num_r(it.fst().as_str(), offset(&it), width(&size));
+    let r = parse_flexible_num_r(it.fst().as_str(), offset(&it), size.cut());
     lean_obj::retype(result(&it, r.map(|(j, n)| (j, n.into_obj()))))
 }
 
@@ -878,8 +877,8 @@ pub fn exactly_chars_go(
 }
 
 /// `reserve` as a Rust option (a digit count past `usize` reserves every digit).
-fn reserve_of(reserve: &LOption<Nat>) -> Option<usize> {
-    reserve.get().map(width)
+fn reserve_of(reserve: Option<&Nat>) -> Option<Cut> {
+    reserve.map(Nat::cut)
 }
 
 /// `parseWith config reserve modifier` (private), run on `it`.
@@ -893,7 +892,7 @@ pub fn parse_with(
     let cfg = config(config_obj.as_obj());
     let r = parse_with_r(
         &cfg,
-        reserve_of(&reserve),
+        reserve_of(reserve.get()),
         modifier.as_obj(),
         it.fst().as_str(),
         offset(&it),
@@ -928,7 +927,8 @@ pub fn builder_parser_go(
                 Err(e) => return result(&it, Err(e)),
             }
         } else {
-            match parse_with_r(&cfg, reserved_digits(&rest), pc.field(0), s, i) {
+            let reserve = reserve_of(reserved_digits(&rest).as_ref());
+            match parse_with_r(&cfg, reserve, pc.field(0), s, i) {
                 Ok((j, v)) => {
                     i = j;
                     func = Closure::from_obj(func).into_apply1(v);
@@ -992,7 +992,7 @@ pub(crate) fn iso8601_parse(format: &Obj, input: &str) -> Result<DateTime, Strin
             if part.tag() == 0 {
                 (i, ()) = pstring(input, i, LString::cast_ref(part.field(0)).as_str())?;
             } else {
-                let reserve = reserved_digits(cell.field(1));
+                let reserve = reserve_of(reserved_digits(cell.field(1)).as_ref());
                 let (j, v) = parse_with_r(&cfg, reserve, part.field(0), input, i)?;
                 values.push(v);
                 i = j;
@@ -1098,7 +1098,10 @@ mod tests {
             Err((2, PErr::Other("condition not satisfied".into())))
         );
         assert_eq!(n(parse_flexible_num_r("123x", 0, 1)), Ok((3, 123)));
-        assert_eq!(n(parse_fraction_num("123", 0, 3, 9)), Ok((3, 123_000_000)));
+        assert_eq!(
+            n(parse_fraction_num("123", 0, 3.into(), 9)),
+            Ok((3, 123_000_000))
+        );
         assert_eq!(n(parse_num_r("12345678", 0, 9)), Err((8, PErr::Eof)));
         assert_eq!(
             bounded(parse_flexible_num_r("13", 0, 1), 1, 12).map(|(j, v)| (j, int(&v))),
@@ -1110,13 +1113,16 @@ mod tests {
         let (j, v) = parse_signed_r("-0044", 0, |s, i| parse_num_r(s, i, 4)).unwrap();
         assert_eq!((j, int(&v)), (5, -44));
         assert_eq!(
-            n(parse_var_width_num("20261214", 0, 1, Some(4))),
+            n(parse_var_width_num("20261214", 0, 1, Some(4.into()))),
             Ok((4, 2026))
         );
-        assert_eq!(n(parse_var_width_num("2026", 0, 1, Some(4))), Ok((1, 2)));
+        assert_eq!(
+            n(parse_var_width_num("2026", 0, 1, Some(4.into()))),
+            Ok((1, 2))
+        );
         assert_eq!(n(parse_var_width_num("123456", 0, 2, None)), Ok((2, 12)));
         let year = |s: &str, negative| {
-            parse_four_digit_year(s, 0, negative, Some(0)).map(|(j, v)| (j, int(&v)))
+            parse_four_digit_year(s, 0, negative, Some(0.into())).map(|(j, v)| (j, int(&v)))
         };
         assert_eq!(year("+123456", false), Ok((7, 123_456)));
         assert_eq!(year("-12345", true), Ok((6, -12_345)));

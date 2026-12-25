@@ -454,11 +454,10 @@ impl<'a> MetaForm for MetaObjects<'a, '_, '_> {
 
     fn matcher_discrs(&mut self, c: &'a Name, n: usize) -> Option<Range<usize>> {
         use crate::meta_match::match_::matcher_info as info;
-        use lean_types::lean::meta::r#match::matcher_info::MatcherInfoApi as _;
         let i = info::get_matcher_info_core_q(&self.m.env(), c)?;
-        let first = info::get_first_discr_pos(&i);
-        (info::arity(&i) <= n)
-            .then(|| first..first + i.num_discrs().to_small().expect("fewer than its arguments"))
+        let first = info::get_first_discr_pos(&i).min(n);
+        let end = info::get_first_alt_pos(&i).min(n);
+        (info::arity(&i) <= n).then_some(first..end)
     }
 
     fn is_annotation(&mut self, d: &'a KVMap, kind: NameLit) -> bool {

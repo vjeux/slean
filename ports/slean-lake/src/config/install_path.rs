@@ -731,7 +731,7 @@ pub fn toolchain2_dir_go(
 ) -> FilePath {
     use lean_types::init::prelude::PosRawApi;
     let text = toolchain.as_str();
-    let (at, inside) = crate::util::string::from_a_place(text, pos.byte_idx().saturating_usize());
+    let (at, inside) = crate::util::string::from_a_place(text, pos.byte_idx());
     path(&format!(
         "{}{inside}{}",
         acc.as_str(),

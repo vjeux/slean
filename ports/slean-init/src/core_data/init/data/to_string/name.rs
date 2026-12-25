@@ -108,10 +108,7 @@ pub fn name_to_string_with_sep(
     boxed
 )]
 pub fn name_needs_no_escape_ascii_rest(s: &LString, i: Nat) -> bool {
-    let start = i.to_u64().map_or(usize::MAX, |i| i as usize);
-    s.as_bytes()
-        .get(start..)
-        .is_none_or(|rest| rest.iter().all(|&c| is_id_rest_ascii(c)))
+    i.cut().skip(s.as_bytes()).all(|&c| is_id_rest_ascii(c))
 }
 
 /// `toStringWithSep.maybeEscape escape s force` (local): `s` escaped when `escape` (as

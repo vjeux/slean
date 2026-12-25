@@ -10,9 +10,9 @@ use lean_types::lean_std::internal::parsec::basic::{
     Error, ErrorApi as _, ErrorView, ParseResult, ParseResultApi as _, ParseResultView,
 };
 
-/// A position's byte offset: past every text for one that no text has, which only `unsafe` code makes.
-pub(crate) fn offset(p: &Obj) -> usize {
-    Nat::cast_ref(p).to_u64().map_or(usize::MAX, |n| n as usize)
+/// The byte offset of `p`, a position of `s` (one that isn't, which only `unsafe` code makes, is taken for the end).
+pub(crate) fn offset(s: &LString, p: &Obj) -> usize {
+    Nat::cast_ref(p).cut().min(s.as_bytes().len())
 }
 
 pub(crate) fn position(n: usize) -> StringPos {
@@ -35,7 +35,7 @@ pub(crate) fn error_text(e: &Error) -> String {
 )]
 pub fn skip_ws(s: &LString, it: StringPos) -> StringPos {
     let bytes = s.as_bytes();
-    let start = offset(it.as_obj());
+    let start = offset(s, it.as_obj());
     let mut i = start;
     while i < bytes.len() && matches!(bytes[i], b'\t' | b'\n' | b'\r' | b' ') {
         i += 1;
@@ -66,7 +66,7 @@ pub fn pstring(
     s: LString,
     it: Sigma<LString, StringPos>,
 ) -> ParseResult<LString, Sigma<LString, StringPos>> {
-    let at = offset(it.snd().as_obj());
+    let at = offset(it.fst(), it.snd().as_obj());
     let rest = it.fst().as_bytes().get(at..).unwrap_or(&[]);
     if rest.starts_with(s.as_bytes()) {
         let next = Sigma::mk(it.fst().clone(), position(at + s.as_str().len()));
@@ -85,7 +85,8 @@ pub fn pstring(
 /// The iterator's string and byte offset.
 fn iterator(it: &Obj) -> (&LString, usize) {
     let c = it.ctor().expect("a Sigma String.Pos");
-    (LString::cast_ref(c.field(0)), offset(c.field(1)))
+    let s = LString::cast_ref(c.field(0));
+    (s, offset(s, c.field(1)))
 }
 
 /// The character at a valid position before the end.

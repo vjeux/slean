@@ -104,9 +104,6 @@ pub fn process_param_let(m: &mut MetaM<'_>, e: &Expr) -> Res<Expr> {
             "PANIC at _private.Lean.Elab.PreDefinition.WF.Preprocess.0.Lean.Elab.WF.processParamLet Lean.Elab.PreDefinition.WF.Preprocess:142:6: assertion violation: num > 0\n      ",
         ));
     }
-    let n = num
-        .to_u64()
-        .map_or(usize::MAX, |v| usize::try_from(v).unwrap_or(usize::MAX));
     crate::meta::imports::lambda_telescope_imp(
         m,
         e.clone(),
@@ -114,7 +111,7 @@ pub fn process_param_let(m: &mut MetaM<'_>, e: &Expr) -> Res<Expr> {
         true,
         true,
         false,
-        Some(n),
+        Some(num.cut()),
         false,
         |m, xs, b| {
             let b2 = process_param_let(m, &b)?;

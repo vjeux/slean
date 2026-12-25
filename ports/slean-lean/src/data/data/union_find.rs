@@ -30,7 +30,7 @@ pub fn push(uf: UnionFind) -> (UnionFind, Nat) {
 
 /// `uf.node node` (`uf.arr[node]!`: out of bounds, the panic and `default`).
 fn node(uf: &UnionFind, node: &Nat) -> Node {
-    match uf.get(node.saturating_usize()) {
+    match node.cut().of(uf.as_slice()) {
         Some(n) => n.clone(),
         None => {
             crate::sym::sym_m::lean_panic("Error: index out of bounds");
@@ -56,7 +56,7 @@ pub fn next(uf: &UnionFind, n: &Nat) -> Nat {
 
 /// `arr.modify i f` (no change out of bounds).
 fn modify(uf: UnionFind, i: &Nat, f: impl FnOnce(Node) -> Node) -> UnionFind {
-    let i = i.saturating_usize();
+    let i = i.cut().min(uf.len());
     match uf.get(i) {
         Some(n) => {
             let n = f(n.clone());
@@ -130,7 +130,7 @@ pub fn check_equiv(uf: UnionFind, eqc1: Nat, eqc2: Nat) -> (UnionFind, bool) {
 /// `UnionFind.emptyWithCapacity n`.
 #[lean_obj::lean_export("Lean.UnionFind.emptyWithCapacity", boxed)]
 pub fn entry_empty_with_capacity(n: &Nat) -> UnionFind {
-    empty_with_capacity(n.saturating_usize().min(1 << 20))
+    empty_with_capacity(n.cut().min(1 << 20))
 }
 
 /// `instEmptyCollectionUnionFind`: `emptyWithCapacity 0`.

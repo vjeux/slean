@@ -247,8 +247,8 @@ fn decode_entry(
         synth_order: e
             .synth_order()
             .iter()
-            .map(|n| n.saturating_usize())
-            .collect::<Vec<usize>>()
+            .map(Natural::from)
+            .collect::<Vec<Natural>>()
             .into(),
     }
 }
@@ -448,11 +448,10 @@ impl SynthHost for MetaCtx<'_> {
     fn out_level_param_positions(
         chk: &mut slean_meta_arena::Checker<'_, Self>,
         c: NameId,
-    ) -> Option<Vec<usize>> {
+    ) -> Option<Vec<Cut>> {
         let n = chk.ctx.name_obj(&chk.st, c);
         let pos = crate::env::class::get_out_level_param_positions_q(chk.ctx.env.clone(), &n);
-        pos.get()
-            .map(|a| a.iter().map(|k| k.saturating_usize()).collect())
+        pos.get().map(|a| a.iter().map(Nat::cut).collect())
     }
 
     fn max_result_size(chk: &mut slean_meta_arena::Checker<'_, Self>) -> Natural {
@@ -1063,7 +1062,7 @@ pub(super) fn synth_instance_question(
 pub(super) fn get_instances_question(
     chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
     ty: ExprId,
-) -> slean_meta_arena::R<Vec<(ExprId, std::rc::Rc<[usize]>)>> {
+) -> slean_meta_arena::R<Vec<(ExprId, std::rc::Rc<[Natural]>)>> {
     resolution(chk, |chk| {
         let found = slean_meta_arena::synth::get_instances(chk, ty)?;
         let found = found.into_iter();

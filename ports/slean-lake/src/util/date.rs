@@ -5,6 +5,7 @@
 
 #![forbid(unsafe_code)]
 
+use crate::util::string::digits;
 use lean_obj::{LString, Nat, Obj, Value};
 use lean_types::Option;
 use lean_types::containers::OptionApi;
@@ -90,9 +91,9 @@ fn fields(d: &Obj) -> [&Nat; 3] {
 /// `Date.toString` on a date: `YYYY-MM-DD`, each number zero-padded (`zpad`) to at least 4, 2
 /// and 2 digits.
 fn date_string(d: &Obj) -> String {
-    let [y, m, dd] = fields(d);
-    let pad = |n: &Nat, len: usize| format!("{:0>len$}", n.to_string());
-    format!("{}-{}-{}", pad(y, 4), pad(m, 2), pad(dd, 2))
+    let [y, m, d] = fields(d);
+    let [y, m, d] = [(y, 4), (m, 2), (d, 2)].map(|(n, len)| digits(n, &nat(len)));
+    format!("{y}-{m}-{d}")
 }
 
 /// `Lake.Date.toString`.

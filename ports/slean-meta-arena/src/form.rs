@@ -679,7 +679,7 @@ impl<C: ArenaCtx> MetaForm for Checker<'_, C> {
     fn matcher_discrs(&mut self, c: NameId, n: usize) -> Option<Range<usize>> {
         let arity = C::matcher_arity(self, c)?;
         let (first, k) = C::matcher_discrs(self, c)?;
-        (arity <= n).then(|| first..first + k)
+        (arity <= n).then(|| first.min(n)..(first + k.min(n)).min(n))
     }
 
     fn is_annotation(&mut self, d: MDataId, kind: NameLit) -> bool {

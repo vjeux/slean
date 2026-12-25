@@ -3232,15 +3232,12 @@ pub fn report_matcher_result_errors(
     let cexs = result.counter_examples().clone();
     if !cexs.is_empty() {
         let opt = crate::lean_globals::lean::meta::r#match::r#match::MAX_COUNTER_EXAMPLES.get();
-        let max_cex =
-            crate::data::data::options::get(m.inner().inner().options(), opt).saturating_usize();
-        let (shown, truncated) = if cexs.len() > max_cex {
-            (
-                LArray::from_vec(cexs.iter().take(max_cex).cloned().collect()),
-                true,
-            )
+        let max_cex = crate::data::data::options::get(m.inner().inner().options(), opt);
+        let truncated = max_cex.cut() < cexs.len();
+        let shown = if truncated {
+            LArray::from_vec(max_cex.cut().take(cexs.iter()).cloned().collect())
         } else {
-            (cexs, false)
+            cexs
         };
         let mut msg = mcat(
             mtext("Missing cases:\n"),

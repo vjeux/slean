@@ -12,6 +12,7 @@ use lean_types::lean::doc_string::types::MathMode;
 use lean_types::lean::doc_string::view::*;
 use lean_types::prelude::*;
 use slean_base::chars::is_whitespace;
+use slean_init::core_data::init::data::string::defs::push_n;
 
 fn arr(o: &Obj) -> Vec<Syntax> {
     LArray::<Syntax>::cast_ref(o).iter().cloned().collect()
@@ -506,8 +507,9 @@ impl Printer {
         match v.view() {
             BlockViewView::Header { view_ } => {
                 self.start_block(i);
-                let level = view_.level().saturating_usize();
-                self.out(&format!("#{} ", "#".repeat(level)));
+                let mut marks = String::new();
+                push_n(&mut marks, '#', view_.level());
+                self.out(&format!("#{marks} "));
                 let content = arr(view_.content());
                 if leading_space(&content) {
                     self.out("\\");

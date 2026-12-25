@@ -279,14 +279,13 @@ fn freeze(b: &Builder) -> InstSets {
         u = u2;
         roots.push(root);
     }
-    let root_of = |cls: &Nat| -> Nat {
-        crate::data::panic::elem(&roots, cls.saturating_usize(), || Nat::small(0))
-    };
+    let root_of =
+        |cls: &Nat| -> Nat { crate::data::panic::elem(&roots, cls.cut(), || Nat::small(0)) };
     let mut classes: HashMap<Nat, InstClass> = HashMap::empty();
     for root in &roots {
         if !classes.contains(root) {
             let no_sort = || SortId::mk(Nat::small(0));
-            let sort = crate::data::panic::elem(&b.class_sorts, root.saturating_usize(), no_sort);
+            let sort = crate::data::panic::elem(&b.class_sorts, root.cut(), no_sort);
             classes = classes.insert(root.clone(), new_inst_class(sort));
         }
     }

@@ -3,6 +3,7 @@
 use super::*;
 use crate::ctx::ReduceCtx;
 use crate::{Config, Flags, MCtx, NameGen, ProjInfo};
+use slean_base::number::Cut;
 use slean_term::decl::ConstantInfo;
 use slean_term::{BinderInfo, LevelsId, Local};
 
@@ -80,7 +81,7 @@ impl ArenaCtx for TestCtx {
     fn is_class(_chk: &mut Checker<'_, Self>, _c: NameId) -> bool {
         false
     }
-    fn out_param_positions(_chk: &mut Checker<'_, Self>, _c: NameId) -> Option<Vec<usize>> {
+    fn out_param_positions(_chk: &mut Checker<'_, Self>, _c: NameId) -> Option<Vec<Cut>> {
         None
     }
     fn is_matcher(_chk: &mut Checker<'_, Self>, _c: NameId) -> bool {
@@ -105,10 +106,7 @@ impl ArenaCtx for TestCtx {
     ) -> Option<NameId> {
         None
     }
-    fn aux_parent_projection_info(
-        _chk: &mut Checker<'_, Self>,
-        _c: NameId,
-    ) -> Option<(usize, bool)> {
+    fn aux_parent_projection_info(_chk: &mut Checker<'_, Self>, _c: NameId) -> Option<(Cut, bool)> {
         None
     }
     fn charge_heartbeats(&self, _n: u64) {}

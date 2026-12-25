@@ -19,7 +19,7 @@ use super::types::{
     mk_unexpected_error, set_pos, stack_back, state_pos,
 };
 use lean_obj::closure::Closure;
-use lean_obj::{LString, LeanLazy, Nat, Obj, Value};
+use lean_obj::{LString, LeanLazy, Obj, Value};
 use lean_types::List;
 use lean_types::init::prelude::{Name, Syntax, SyntaxView};
 use lean_types::lean::parser::types::*;
@@ -570,7 +570,7 @@ pub fn directive_delimiter() -> Parser {
 }
 
 /// `runLength stx`: the length of a delimiter node's one atom.
-pub fn run_length(stx: &Syntax) -> Option<Nat> {
+pub fn run_length(stx: &Syntax) -> Option<usize> {
     let SyntaxView::Node { args, .. } = stx.view() else {
         return None;
     };
@@ -578,7 +578,7 @@ pub fn run_length(stx: &Syntax) -> Option<Nat> {
         return None;
     }
     match args.get(0).expect("one argument").view() {
-        SyntaxView::Atom { val, .. } => Some(Nat::from_u64(val.as_str().chars().count() as u64)),
+        SyntaxView::Atom { val, .. } => Some(val.as_str().chars().count()),
         _ => None,
     }
 }
@@ -610,7 +610,7 @@ pub fn matching_delimiter_lengths(
     match (run_length(&opener), run_length(&closer)) {
         (Some(o), Some(cl)) if o != cl => {
             let ch_s = char::from_u32(ch).map(String::from).unwrap_or_default();
-            let run: String = ch_s.repeat(o.saturating_usize());
+            let run: String = ch_s.repeat(o);
             mk_error_at(
                 st,
                 &format!("'{run}' to close what '{run}' opened"),

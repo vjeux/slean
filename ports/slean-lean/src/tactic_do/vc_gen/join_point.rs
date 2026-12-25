@@ -430,9 +430,9 @@ fn jump_locals(m: &mut MetaM<'_>, jp: &JoinPoint, jump: &Jump) -> MetaResult<Vec
     let spec_fvar = crate::data::vocab::expr::fvar_id_bang(jp.spec());
     let start = lc::index(&lc::get_bang(lctx.clone(), spec_fvar)).add(&Nat::small(1));
     let decls = crate::data::data::persistent_array::to_array(lctx.decls());
-    Ok(decls
-        .iter()
-        .skip(start.saturating_usize())
+    Ok(start
+        .cut()
+        .skip(decls.iter())
         .filter_map(|d| d.get().cloned())
         .filter(|d| !(lc::is_implementation_detail(d) && lc::value_q(d, false).get().is_none()))
         .collect())

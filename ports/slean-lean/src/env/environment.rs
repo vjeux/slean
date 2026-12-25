@@ -2397,9 +2397,7 @@ pub fn env_ext_set_state(
 /// `EnvExtension.getGenAt env genIdx`: `env.base.private.extGens[genIdx]!`.
 pub fn env_ext_get_gen_at(env: &LeanEnvironment, gen_idx: &Nat) -> Nat {
     let gens = env.base().private().ext_gens();
-    crate::data::panic::elem(gens.as_slice(), gen_idx.saturating_usize(), || {
-        Nat::small(0)
-    })
+    crate::data::panic::elem(gens.as_slice(), gen_idx.cut(), || Nat::small(0))
 }
 /// `EnvExtension.asyncMayModify ext env asyncDecl asyncMode`.
 #[lean_obj::lean_export("Lean.EnvExtension.asyncMayModify", erased = [0], boxed, red_arg(x2, x3, x4 borrowed), red_arg_boxed)]

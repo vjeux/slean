@@ -1122,7 +1122,7 @@ pub fn get_stuck_mvar<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Opt
                                 if let Some((num_params, from_class)) =
                                     C::aux_parent_projection_info(chk, c)
                                     && from_class
-                                    && let Some(&major) = args.get(num_params)
+                                    && let Some(&major) = num_params.of(&args)
                                 {
                                     let w = chk.whnf(major)?;
                                     return get_stuck_mvar(chk, w);
@@ -1132,7 +1132,7 @@ pub fn get_stuck_mvar<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Opt
                             if !pi.from_class {
                                 return Ok(None);
                             }
-                            if let Some(&major) = args.get(pi.num_params) {
+                            if let Some(&major) = pi.num_params.of(&args) {
                                 let w = chk.whnf(major)?;
                                 if let Some(m) = get_stuck_mvar(chk, w)? {
                                     return Ok(Some(m));

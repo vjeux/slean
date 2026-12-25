@@ -1327,7 +1327,7 @@ impl VersoTokens<'_> {
             let mut from = line_start;
             line_start += line.len() + 1;
             if i > 0 {
-                for _ in 0..self.base_column.saturating_usize().min(line.len()) {
+                for _ in 0..self.base_column.cut().min(line.len()) {
                     if val.as_bytes().get(from) == Some(&b' ') && from < line_start - 1 {
                         from += 1;
                     }

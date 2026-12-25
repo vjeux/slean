@@ -89,7 +89,7 @@ pub fn highlight_string_matches_q(
             break;
         }
         let i = Nat::from_obj(map_idx.clone().apply1(Nat::small(i).into_obj()));
-        let global_match_pos = match match_positions.get(i.saturating_usize()) {
+        let global_match_pos = match i.cut().of(match_positions.as_slice()) {
             Some(m) => m.clone(),
             None => array_get_panic(),
         };

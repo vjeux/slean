@@ -2621,7 +2621,7 @@ pub fn unsat_proof_to_expr_proof_safe(g: &mut GoalM<'_>, h: UnsatProof) -> Res<E
         )
     };
     // (as many as Lean's `Array.replicate` makes)
-    let decls = (0..num_epochs.saturating_usize()).map(|_| empty_decls());
+    let decls = num_epochs.cut().times().map(|()| empty_decls());
     let decls = decls.collect();
     let init = PState::mk(
         HashMap::from_obj(e8()),

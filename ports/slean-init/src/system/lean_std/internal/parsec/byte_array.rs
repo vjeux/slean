@@ -9,9 +9,8 @@ use lean_types::init::data::byte_array::basic::{Iterator, IteratorApi as _};
     "_private.Std.Internal.Parsec.ByteArray.0.Std.Internal.Parsec.ByteArray.skipWs"
 )]
 pub fn skip_ws(it: Iterator) -> Iterator {
-    let start = it.idx().to_u64().map_or(usize::MAX, |i| i as usize);
-    let array = LByteArray::cast_ref(it.array().as_obj());
-    let bytes = array.as_slice();
+    let bytes = LByteArray::cast_ref(it.array().as_obj()).as_slice();
+    let start = it.idx().cut().min(bytes.len());
     let mut i = start;
     while i < bytes.len() && matches!(bytes[i], b'\t' | b'\n' | b'\r' | b' ') {
         i += 1;

@@ -27,13 +27,13 @@ type LOption<T> = lean_types::Option<T>;
 
 /// `n % 3`.
 fn mod3(n: &Nat) -> usize {
-    n.modulo(&Nat::small(3)).saturating_usize()
+    n.modulo(&Nat::small(3)).cut().min(2)
 }
 
 /// `p.nextn n`: `n` characters after `p`, stopping at the end of `s`.
 fn nextn(b: &[u8], p: usize, n: &Nat) -> usize {
     let mut p = p;
-    for _ in 0..n.saturating_usize() {
+    for () in n.cut().times() {
         if p >= b.len() {
             break;
         }
@@ -286,8 +286,8 @@ fn bottom_key(seq: &Seq) -> usize {
 /// the closer `seq` can match, honoring the rule about lengths that are a multiple of 3.
 fn find_matching_opener(stack: &[Frame], seq: &Seq, bottom: &Nat) -> Option<usize> {
     let mut i = stack.len();
-    let bottom = bottom.saturating_usize();
-    while i > bottom {
+    let bottom = bottom.cut();
+    while bottom < i {
         i -= 1;
         let opener = &stack[i];
         if opener.ch == seq.ch {
@@ -362,8 +362,9 @@ impl DState {
     ) {
         let opener = self.top();
         let new_rem = opener.remaining.sub(match_len);
-        let out_idx = opener.out_idx.saturating_usize();
-        let from = out_idx.saturating_add(1).min(self.output.len());
+        let out_idx = opener.out_idx.cut();
+        let from = (out_idx + 1).min(self.output.len());
+        let out_idx = out_idx.min(self.output.len());
         let content = LArray::from_vec(coalesce_text(s, &self.output[from..]));
         let wrapped = if *match_len == Nat::small(2) {
             Inline::bold(open_delim, content, close_delim)
@@ -472,7 +473,7 @@ impl DState {
                 seq.orig_len == Nat::small(2),
             );
             self.delimiters.retain(|f| f.out_idx < out_idx);
-            self.output.truncate(out_idx.saturating_usize());
+            self.output.truncate(out_idx.cut().min(self.output.len()));
             self.output.push(math);
             self.lower_bottoms(self.delimiters.len());
             self.math_openers.clear();

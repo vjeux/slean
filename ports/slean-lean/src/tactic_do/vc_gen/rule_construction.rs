@@ -33,6 +33,7 @@ use lean_types::lean::proj_fns::ProjectionFunctionInfoApi;
 use lean_types::monad::MetaM;
 use lean_types::prelude::*;
 use lean_types::{List, Option as LOption};
+use slean_base::number::Cut;
 
 names! {
     A = "a";
@@ -601,11 +602,7 @@ pub fn analyze_frame_rule(
     op_head: &Name,
     num_excess: usize,
 ) -> MetaResult<FrameBackwardRule> {
-    let result_pos: Vec<usize> = rule
-        .result_pos()
-        .iter()
-        .map(Nat::saturating_usize)
-        .collect();
+    let result_pos: Vec<Cut> = rule.result_pos().iter().map(Nat::cut).collect();
     let ty = m.infer_type(rule.expr().clone())?;
     m.forall_telescope(ty, false, |m, xs, _| {
         let mut found: Option<(usize, Expr)> = None;

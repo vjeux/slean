@@ -476,7 +476,7 @@ pub fn mk_match(m: &mut MetaM<'_>, header: &Header, ind_val: &InductiveVal) -> M
         crate::lean_globals::lean::elab::deriving::ord::DERIVING_ORD_LINEAR_CONSTRUCTION_THRESHOLD
             .get(),
     );
-    if num_ctors >= threshold.saturating_usize() {
+    if threshold.cut() <= num_ctors {
         mk_match_new(m, header, ind_val)
     } else {
         mk_match_old(m, header, ind_val)

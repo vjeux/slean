@@ -803,9 +803,9 @@ pub fn get_impure_decl_indices(
     let names = lean_types::List::<Name>::cast_ref(st.field(0));
     let size =
         lean_types::lean_std::data::tree_set::basic::TreeSet::<Name>::cast_ref(st.field(1)).size();
-    // `Std.HashSet.ofArray targets`: only its membership is read.
+    // `Std.HashSet.ofArray targets`: only its membership is read. (Below, more buckets than memory holds end the process, as in Lean.)
     let target_set: slean_base::hash::table::FxHashSet<Name> = targets.iter().cloned().collect();
-    let mut map = Indices::with_capacity(size.saturating_usize());
+    let mut map = Indices::with_capacity(size.cut().min(usize::MAX));
     let mut i = size;
     for name in names.iter() {
         if target_set.contains(name) {

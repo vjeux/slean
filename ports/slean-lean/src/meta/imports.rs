@@ -5,6 +5,7 @@
 
 use crate::core::rt::views::*;
 use lean_types::monad::{CoreM, MetaM, TermM};
+use slean_base::number::Cut;
 
 pub use lean_types::lean::data::l_option::LOption as LeanLOption;
 pub use lean_types::lean::elab::term::term_elab_m::TermSavedState;
@@ -735,7 +736,7 @@ pub fn lambda_telescope_imp<R>(
     consume_let: bool,
     preserve_nondep_let: bool,
     nondep_let_only: bool,
-    max_fvars: Option<usize>,
+    max_fvars: Option<Cut>,
     cleanup: bool,
     k: impl FnOnce(&mut MetaM<'_>, &[Expr], Expr) -> MetaResult<R>,
 ) -> MetaResult<R> {
@@ -746,7 +747,7 @@ pub fn lambda_telescope_imp<R>(
     let mut consume_lambda = consume_lambda;
     let mut consume_let = consume_let;
     loop {
-        let lt = max_fvars.is_none_or(|n| fvars.len() < n);
+        let lt = max_fvars.is_none_or(|n| n > fvars.len());
         match e.view() {
             ExprView::Lam {
                 binder_name,

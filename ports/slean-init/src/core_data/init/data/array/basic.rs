@@ -87,8 +87,9 @@ impl Ops {
     }
 }
 
+/// The `usize` that a function of this file gave to its continuation, as a `Nat`.
 fn usize_of(o: &Obj) -> usize {
-    Nat::cast_ref(o).to_small().unwrap_or(usize::MAX)
+    Nat::cast_ref(o).to_u64().expect("a usize") as usize
 }
 
 /// `foldlMUnsafe.fold f as i stop b`: `f` over `as[i:stop]`, each step bound to the next.
@@ -141,16 +142,12 @@ pub fn array_foldl_m(
     stop: &Nat,
 ) -> Obj {
     let n = xs.len();
-    let start = start.to_small().unwrap_or(usize::MAX);
-    let stop = stop.to_small().unwrap_or(usize::MAX);
+    let (start, stop) = (start.cut().min(n), stop.cut().min(n));
     if start < stop {
-        if stop <= n {
-            return foldl_fold(inst.into_obj(), f, xs, start, stop, init);
-        } else if start < n {
-            return foldl_fold(inst.into_obj(), f, xs, start, n, init);
-        }
+        foldl_fold(inst.into_obj(), f, xs, start, stop, init)
+    } else {
+        Ops::of(inst).pure(init)
     }
-    Ops::of(inst).pure(init)
 }
 
 /// `foldrMUnsafe.fold f as i stop b`: `f` over `as[stop:i]` from the right.
@@ -514,11 +511,7 @@ pub fn array_singleton(v: Obj) -> LArray<Obj> {
 #[lean_obj::lean_export("Array.isEqvAux", erased = [0, 3, 6], boxed, red_arg(x1 borrowed, x2 borrowed, x4, x5), red_arg_boxed)]
 pub fn array_is_eqv_aux(xs: &LArray<Obj>, ys: &LArray<Obj>, p: Obj, i: Nat) -> bool {
     let p = Closure::cast_ref(&p);
-    let i = i
-        .to_small()
-        .unwrap_or(usize::MAX)
-        .min(xs.len())
-        .min(ys.len());
+    let i = i.cut().min(xs.len()).min(ys.len());
     (0..i).rev().all(|j| {
         p.apply2(xs.as_slice()[j].clone(), ys.as_slice()[j].clone())
             .unbox()

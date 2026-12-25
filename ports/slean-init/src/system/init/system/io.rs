@@ -404,11 +404,11 @@ pub fn wait_any_prime(tasks: List<Task<Obj>>) -> Prod<Obj, List<Task<Obj>>> {
         .collect();
     let first = lean_types::externs::init::system::io::wait_any(&List::from_vec(indexed));
     let p = Prod::<Nat, Obj>::cast_ref(&first);
-    let i = p.fst().to_u64().unwrap_or(u64::MAX);
+    let i = p.fst().cut();
     let rest: Vec<Task<Obj>> = tasks
         .iter()
         .enumerate()
-        .filter(|&(j, _)| j as u64 != i)
+        .filter(|&(j, _)| i != j)
         .map(|(_, t)| t.clone())
         .collect();
     Prod::new(p.snd().clone(), List::from_vec(rest))
@@ -755,10 +755,7 @@ pub fn of_buffer(r: Obj) -> Stream {
     fn get_line(caps: &[Obj], _: &[Obj]) -> Obj {
         let line = modify_get_buffer(buffer_ref(caps), |b| {
             let bytes = LByteArray::cast_ref(b.data().as_obj()).as_slice();
-            let start = b
-                .pos()
-                .to_u64()
-                .map_or(bytes.len(), |p| (p as usize).min(bytes.len()));
+            let start = b.pos().cut().min(bytes.len());
             // the line ends after its `\n`, or before a `\0`
             let end = match bytes[start..].iter().position(|&u| u == 0 || u == b'\n') {
                 Some(i) if bytes[start + i] == 0 => start + i,

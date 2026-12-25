@@ -700,8 +700,9 @@ impl TState {
             Some((target, after)) => {
                 let mut out = std::mem::take(&mut self.out);
                 push_tok_text(&mut out, self.text_start, close.0);
-                let tok_idx = opener.tok_idx.saturating_usize();
-                let from = tok_idx.saturating_add(1).min(out.len());
+                let tok_idx = opener.tok_idx.cut();
+                let from = (tok_idx + 1).min(out.len());
+                let tok_idx = tok_idx.min(out.len());
                 let interior = LArray::from_vec(process_emphasis_toks(src, &out[from..]));
                 let inl = match opener.bang {
                     Some(bang) => Inline::image(
@@ -1391,7 +1392,8 @@ fn close_bracket_deactivate_from(
     brackets: LArray<BracketOpener>,
     i: Nat,
 ) -> LArray<BracketOpener> {
-    deactivate_from_export(brackets, i.saturating_usize())
+    let below = i.cut().min(brackets.len());
+    deactivate_from_export(brackets, below)
 }
 
 /// `deactivateFrom brackets i` on Lean openers: only the deactivated openers change.

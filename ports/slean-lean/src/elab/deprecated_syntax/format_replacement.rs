@@ -284,7 +284,7 @@ pub fn format_replacement(
     let at = |p: &lean_types::init::prelude::PosRaw| {
         let p =
             slean_init::core_data::init::data::string::basic::string_pos_bang(source.clone(), p);
-        p.offset().byte_idx().saturating_usize()
+        p.offset().byte_idx().cut().min(source.as_str().len())
     };
     let start = at(range.start());
     if needs_space_between(c, &source.as_str()[..start], &text)? {

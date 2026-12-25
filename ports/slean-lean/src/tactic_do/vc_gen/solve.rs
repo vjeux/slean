@@ -1499,7 +1499,7 @@ pub fn match_frame_q(
     for src_idx in idxs.iter() {
         let entry = crate::data::panic::elem(
             db.entries().as_slice(),
-            src_idx.saturating_usize(),
+            src_idx.cut(),
             <FrameEntry as lean_types::derive::Inhabited>::default_value,
         );
         if entry.retired() {
@@ -1520,10 +1520,13 @@ pub fn match_frame_q(
         return Ok(None);
     };
     let retired = entry.clone().with_retired(true);
-    let idx = entry.src_idx().saturating_usize();
+    let idx = entry.src_idx().cut();
     v.state().update(|st| {
         st.update_frame_db(|db| {
-            db.update_entries(|entries| crate::data::panic::array_set(entries, idx, retired))
+            db.update_entries(|entries| {
+                let idx = idx.min(entries.len());
+                crate::data::panic::array_set(entries, idx, retired)
+            })
         })
     });
     let mk_resource_ty =

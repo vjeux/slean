@@ -374,15 +374,13 @@ impl MatchDiscrs {
         c: NameId,
         e: ExprId,
     ) -> R<MatchDiscrs> {
-        let (first, n) = C::matcher_discrs(chk, c).unwrap_or((0, 0));
+        let (first, n) = C::matcher_discrs(chk, c).unwrap_or((0.into(), 0.into()));
         let (_, args) = crate::app_spine_small(&chk.st, e);
-        let first = first as usize;
+        // (one that isn't there has no value)
+        let first = first.min(args.len());
         let mut values = Vec::new();
-        for i in first..first + n as usize {
-            values.push(match args.get(i) {
-                Some(&d) => match_value::match_value(chk, d)?,
-                None => None,
-            });
+        for &d in n.take(&args[first..]) {
+            values.push(match_value::match_value(chk, d)?);
         }
         Ok(MatchDiscrs { first, values })
     }

@@ -7,7 +7,7 @@ use crate::Checker;
 use crate::error::{R, Throw, throw};
 use crate::trace::{self, Asked, Class, Event, Piece};
 use crate::{
-    ArenaCtx, Config, Flags, MCtx, ProjInfo, ProjMode, ReduceCtx, Transparency, inst_level,
+    ArenaCtx, Config, Cut, Flags, MCtx, ProjInfo, ProjMode, ReduceCtx, Transparency, inst_level,
 };
 use slean_kernel::level::LevelOps as _;
 use slean_term::form::{level_never_zero, level_norm_lt};
@@ -439,7 +439,7 @@ impl ArenaCtx for LevelOnlyCtx {
     fn is_class(_chk: &mut Checker<'_, Self>, _c: NameId) -> bool {
         false
     }
-    fn out_param_positions(_chk: &mut Checker<'_, Self>, _c: NameId) -> Option<Vec<usize>> {
+    fn out_param_positions(_chk: &mut Checker<'_, Self>, _c: NameId) -> Option<Vec<Cut>> {
         None
     }
     fn is_matcher(_chk: &mut Checker<'_, Self>, _c: NameId) -> bool {
@@ -464,10 +464,7 @@ impl ArenaCtx for LevelOnlyCtx {
     ) -> Option<NameId> {
         None
     }
-    fn aux_parent_projection_info(
-        _chk: &mut Checker<'_, Self>,
-        _c: NameId,
-    ) -> Option<(usize, bool)> {
+    fn aux_parent_projection_info(_chk: &mut Checker<'_, Self>, _c: NameId) -> Option<(Cut, bool)> {
         None
     }
 }
@@ -718,7 +715,7 @@ mod tests {
     use super::*;
     use crate::trace::Outcome;
     use crate::{
-        Config, Flags, LMVarDecl, MCtx, NameGen, ProjInfo, ProjMode, ReduceCtx, Transparency,
+        Config, Cut, Flags, LMVarDecl, MCtx, NameGen, ProjInfo, ProjMode, ReduceCtx, Transparency,
     };
     use slean_kernel::Env;
     use slean_term::{ExprId, MDataId, NameId, Store};
@@ -793,7 +790,7 @@ mod tests {
         fn is_class(_chk: &mut Checker<'_, Self>, _c: NameId) -> bool {
             false
         }
-        fn out_param_positions(_chk: &mut Checker<'_, Self>, _c: NameId) -> Option<Vec<usize>> {
+        fn out_param_positions(_chk: &mut Checker<'_, Self>, _c: NameId) -> Option<Vec<Cut>> {
             None
         }
         fn is_matcher(_chk: &mut Checker<'_, Self>, _c: NameId) -> bool {
@@ -821,7 +818,7 @@ mod tests {
         fn aux_parent_projection_info(
             _chk: &mut Checker<'_, Self>,
             _c: NameId,
-        ) -> Option<(usize, bool)> {
+        ) -> Option<(Cut, bool)> {
             None
         }
     }
