@@ -12,11 +12,12 @@ def assume (name : Name) (type value : Expr) : MetaM Unit :=
 def prove (name : Name) (type value : Expr) : MetaM Unit :=
   addDecl (.thmDecl { name, levelParams := [], type, value })
 
-/-- `c` put into the kernel's environment by itself. (`Kernel.Environment.add` is private.) -/
+/-- `c` put into the environment by itself, by the function that Lake has for it. (`Environment.lakeAdd` is private. Before v4.35.0 nobody
+finds the constants of a kernel's environment by their names, so that one put there alone couldn't be named below.) -/
 def put (c : ConstantInfo) : CommandElabM Unit := do
-  let f := mkPrivateNameCore `Lean.Environment `Lean.Kernel.Environment.add
-  let add ← unsafe evalConst (Kernel.Environment → ConstantInfo → Kernel.Environment) f
-  setEnv (.ofKernelEnv (add (← getEnv).toKernelEnv c))
+  let f := mkPrivateNameCore `Lean.Environment `Lean.Environment.lakeAdd
+  let add ← unsafe evalConst (Environment → ConstantInfo → Environment) f
+  setEnv (add (← getEnv) c)
 
 -- case: a wrong one
 run_meta assume `wrong (mkConst ``False) (mkConst ``trivial)
@@ -106,7 +107,8 @@ theorem boom : False := on
 -- ends: (kernel) 'on' was added without a check, and the kernel refuses it: declaration type mismatch, 'on' has type
 
 -- case: what Lean realizes
-/-! Lean adds what it realizes without a check, and has it checked when it carries it over. Here it carries nothing over. -/
+/-! Lean adds what it realizes without a check, and has it checked when it carries it over. Here it would carry nothing over: from v4.35.0 on
+the constant is there all the same, and before that Lean says that it isn't, so none gets in. -/
 def one : Nat := 1
 run_meta do
   let here ← IO.mkRef (none : Option Environment)
@@ -119,8 +121,8 @@ run_meta do
   setEnv env
 theorem on : False := made
 #print axioms on
--- says: 'on' depends on axioms: [made]
--- ends: (kernel) 'made' was added without a check, and the kernel refuses it: declaration type mismatch, 'made' has type
+-- says: 'on' depends on axioms: [sorryAx]
+-- ends: Lean.Meta.realizeConst: made was not added to the environment
 
 -- case: an inductive type in parts
 /-! A constant without constructors, of whose type nobody asked whether it has a proof. -/
@@ -174,9 +176,7 @@ example : 1 = 1 := rfl
 run_meta do
   assume `below (mkConst ``False) (mkConst ``trivial)
   prove `on (mkConst ``False) (mkConst `below)
-run_cmd do
-  setEnv (.ofKernelEnv (← getEnv).toKernelEnv)
-  put (.axiomInfo { name := `below, levelParams := [], type := mkConst ``True, isUnsafe := false })
+run_cmd put (.axiomInfo { name := `below, levelParams := [], type := mkConst ``True, isUnsafe := false })
 #print axioms on
 -- says: 'on' depends on axioms: [below, on]
 -- ends: well
