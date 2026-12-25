@@ -675,18 +675,8 @@ pub mod exports {
     pub fn throw_function_expected_obj(m: &mut MetaM<'_>, f: Expr) -> MetaResult<lean_obj::Obj> {
         super::throw_function_expected(m, &f)
     }
-    pub fn throw_incorrect_number_of_levels_obj(
-        m: &mut MetaM<'_>,
-        c: Name,
-        us: List<Level>,
-    ) -> MetaResult<lean_obj::Obj> {
-        super::throw_incorrect_number_of_levels(m, &c, &us)
-    }
     pub fn throw_type_expected_obj(m: &mut MetaM<'_>, ty: Expr) -> MetaResult<lean_obj::Obj> {
         super::throw_type_expected(m, &ty)
-    }
-    pub fn throw_unknown_mvar_obj(m: &mut MetaM<'_>, id: MVarId) -> MetaResult<lean_obj::Obj> {
-        throw(m, m!("unknown metavariable '?", id.name().clone(), "'"))
     }
     pub fn is_prop_quick_l(m: &mut MetaM<'_>, e: Expr) -> MetaResult<LBool> {
         super::is_prop_quick(m, &e)

@@ -94,16 +94,6 @@ pub fn metavar_context_inc_depth(mctx: MetavarContext, allow: bool) -> MetavarCo
     crate::data::vocab::metavar_context::inc_depth(mctx, allow)
 }
 
-/// `Lean.MetavarContext.getLevelDepth mctx id`.
-pub fn metavar_context_get_level_depth(mctx: &MetavarContext, id: LevelMVarId) -> Nat {
-    crate::data::vocab::metavar_context::get_level_depth(mctx, id)
-}
-
-/// `Lean.MetavarContext.getDecl mctx id`.
-pub fn metavar_context_get_decl(mctx: &MetavarContext, id: MVarId) -> MetavarDecl {
-    crate::data::vocab::metavar_context::mctx_get_decl(mctx, id)
-}
-
 /// `Lean.LocalDecl.isImplementationDetail d`.
 pub fn local_decl_is_implementation_detail(d: &LocalDecl) -> bool {
     crate::data::vocab::local_context::is_implementation_detail(d)

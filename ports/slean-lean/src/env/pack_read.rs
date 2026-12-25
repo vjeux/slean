@@ -2598,11 +2598,6 @@ thread_local! {
         const { std::cell::RefCell::new(None) };
 }
 
-/// Whether this thread saves or loads a snapshot naming its packs ([`snapshot_packs`]).
-pub fn saving_snapshot() -> bool {
-    SNAPSHOT.with(|s| s.borrow().is_some())
-}
-
 /// spec 017 FR54: [`snapshot_packs`]' guard: the state before it, set again when it drops.
 pub struct SnapshotPacks {
     prev: Option<SnapshotState>,
