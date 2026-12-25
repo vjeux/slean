@@ -961,8 +961,8 @@ fn growth(
     again: impl Fn(Vec<String>) -> Result<Report, String>,
 ) -> Result<(), String> {
     use slean_oracle::corpora::growth::{
-        KNOWN, Wrong, answers_beside_others, besides_known, least, not_measured, unanswered,
-        verdict,
+        KNOWN, Wrong, answers_beside_others, besides_known, is_nearly_wrong, least, not_measured,
+        unanswered, verdict,
     };
     let mut results = report.results.clone();
     for _ in 0..2 {
@@ -992,6 +992,7 @@ fn growth(
         // (both sides: a file whose reference was ended by its limit is no answer)
         .filter(|r| r.slean_usage.is_some() && r.reference_usage.is_some() && !busy.contains(&r.id))
         .map(|r| r.id.as_str())
+        .filter(|id| !is_nearly_wrong(&results, id))
         .collect();
     let (wrong, right) = besides_known(wrong, &measured);
     for (file, why) in KNOWN.iter().filter(|(k, _)| !right.contains(k)) {

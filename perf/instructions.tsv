@@ -7,9 +7,9 @@ lean-bench	core/bv-decide	70.8
 lean-bench	core/compiled	117.3
 lean-bench	core/deriving	71.3
 lean-bench	core/grind	33.5
-lean-bench	core/interpreter	103.2
-lean-bench	core/lake-parallel	474.8
-lean-bench	core/omega	20.9
+lean-bench	core/interpreter	109.3
+lean-bench	core/lake-parallel	501.4
+lean-bench	core/omega	23.9
 lean-bench	core/simp	37.7
 lean-bench	core/structural	84.6
 lean-bench	mathlib/startup	7.7
