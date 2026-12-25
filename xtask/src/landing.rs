@@ -180,7 +180,7 @@ pub(crate) fn waits_for(files: &[&str]) -> Vec<Waits> {
 const CRATES: &str = "crate-tests";
 
 /// `row` without its question of how many instructions its items took.
-fn without_counting(row: &str) -> String {
+pub(crate) fn without_counting(row: &str) -> String {
     row.replace(" --costs", "")
 }
 
