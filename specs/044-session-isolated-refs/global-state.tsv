@@ -353,8 +353,13 @@ slean-kernel	nbe::decl::per_decl_stats	S	once	immutable	slean's own debug, log o
 slean-kernel	nbe::tuned_session	S	once	immutable	a tuning value read once from the process environment or configuration, before any session
 slean-kernel	trace_delta	T	once	immutable	slean's own debug, log or tuning switch (slean_base::debug("trace-delta""): read once from the process environment
 slean-kernel-lean	ahead	AHEAD	thread-local	thread	the state of the call running on this thread, set on entry and cleared when it returns (the theorem that is checked here ahead of its turn, spec 014 FR107)
+slean-kernel-lean	ahead	COUNT	atomic	process	numbers for the theorems that are handed over, in the order in which they come, those of every session: which one's check goes on where the memory is short, and nothing of what it finds (spec 014 FR107)
+slean-kernel-lean	ahead	HELD	atomic	process	what the checks that are made ahead of their turns are taken to hold together, those of every session: it says how many more there's room for, and nothing of what they find (spec 014 FR107)
+slean-kernel-lean	ahead	SINCE	thread-local	thread	the state of the call running on this thread, set when a theorem's check begins and cleared when it ends (since when it runs, or said so last, and for how long it read constants, spec 014 FR107)
 slean-kernel-lean	ahead	THEOREMS	static	session-scoped	a SessionLocal: the theorems of each session that wait for their check, and what was found of them ahead of it (spec 014 FR107)
+slean-kernel-lean	ahead::gate	GATE	once	process	what the checks that are made ahead of their turns hold together, those of every session: which of them give up where the memory is short, to be made in their turn (spec 014 FR28, FR107)
 slean-kernel-lean	ahead::most_ahead	MOST	once	immutable	slean's own debug, log or tuning switch (`SLEAN_TUNE=theorems-ahead`): read once from the process environment
+slean-kernel-lean	ahead::part	LOOKED	lock	process	how much memory there was when it was looked last, for the checks of every session together (spec 014 FR107)
 slean-kernel-lean	cases_on	CNSTR_FRESH	lazy	immutable	LeanLazy closed term: built once from constants, persistent (lean-obj statics.rs)
 slean-kernel-lean	cases_on	PUNIT	lazy	immutable	LeanLazy closed term: built once from constants, persistent (lean-obj statics.rs)
 slean-kernel-lean	cases_on	PUNIT_UNIT	lazy	immutable	LeanLazy closed term: built once from constants, persistent (lean-obj statics.rs)

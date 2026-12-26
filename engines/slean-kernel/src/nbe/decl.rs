@@ -584,6 +584,11 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         self.blk.as_ref().map_or(0, |b| b.st.local_bytes())
     }
 
+    /// About the heap bytes that the worker holds.
+    pub fn holds(&self) -> usize {
+        self.vk.held_bytes().iter().sum::<usize>() + self.block_bytes()
+    }
+
     /// The terms of the block checker's overlay: those of the constants
     /// [`Worker::add_inductive_decoded`] and [`Worker::add_quot`] give back, and of their
     /// rejections' exceptions.
@@ -934,7 +939,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     }
 
     /// The bytes the declaration just checked had reached when it was put off for them.
-    pub(super) fn take_put_off(&mut self) -> Option<usize> {
+    pub fn take_put_off(&mut self) -> Option<usize> {
         self.vk.heavy_put_off.take()
     }
 
@@ -943,11 +948,10 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         self.vk.set_heavy_gate(gate);
     }
 
-    /// The check that follows is one of several beside one another, the `k`th, which share `gate` (spec 014 FR28, FR107): where they hold too
-    /// much together, it comes to nothing.
-    pub fn share(&mut self, gate: &super::Gate, k: usize) {
-        self.vk.set_heavy_gate(Some(gate.0.clone()));
-        self.vk.heavy_begin(k, 0);
+    /// The check that follows is one of several beside one another, and this is its claim on what they share (spec 014 FR28, FR107): where they hold
+    /// too much together, it's put off ([`Worker::take_put_off`]).
+    pub fn share(&mut self, claim: super::Claim) {
+        self.vk.share(claim);
     }
 
     /// From now on this worker's checks keep all that Lean's kernel keeps (spec 014 FR109).

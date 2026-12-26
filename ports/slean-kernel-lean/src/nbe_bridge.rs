@@ -1528,6 +1528,51 @@ impl slean_kernel::EnvLoader for Loader<'_> {
             record_read(&n, Some(&ci), has_value(c));
             return Ok(Some(c.clone()));
         }
+        let c = Loaded {
+            info: ci,
+            imported,
+            record,
+        };
+        crate::ahead::reading(|| self.read_in(name, n, c, local))
+    }
+
+    /// spec 014 FR63: 0 for an imported constant (fixed for the process); for one of this file's
+    /// constants held in the store, the serial its object got when it was held: a constant Lean
+    /// declares again (another branch, an edit) is another object, decoded afresh, with no serial
+    /// until it is held under a new one.
+    fn serial(&self, name: NameId) -> Option<u64> {
+        if self.skip.contains(&name) {
+            return None;
+        }
+        if let Some(&s) = self.vouched.borrow().get(&name) {
+            return Some(s);
+        }
+        self.objs
+            .get(&name)
+            .filter(|(_, is_imported)| *is_imported)
+            .map(|_| 0)
+    }
+
+    /// The value of the definition, theorem or opaque constant `name` the kernel unfolds, which
+    /// its record left out (`Dec::values`): decoded from Lean's environment into the overlay.
+    fn value(&self, name: NameId, local: &mut slean_term::Local<'_>) -> Result<ExprId, String> {
+        crate::ahead::reading(|| self.read_value(name, local))
+    }
+}
+impl Loader<'_> {
+    /// The constant `name`, `n` to Lean, decoded into the overlay as Lean's environment has it.
+    fn read_in(
+        &self,
+        name: NameId,
+        n: Name,
+        Loaded {
+            info: ci,
+            imported,
+            record,
+        }: Loaded,
+        local: &mut slean_term::Local<'_>,
+    ) -> Result<Option<ConstantInfo>, String> {
+        let local_const = !imported;
         if local_const {
             record_read(&n, Some(&ci), self.theorems);
         }
@@ -1564,26 +1609,12 @@ impl slean_kernel::EnvLoader for Loader<'_> {
         Ok(Some(c))
     }
 
-    /// spec 014 FR63: 0 for an imported constant (fixed for the process); for one of this file's
-    /// constants held in the store, the serial its object got when it was held: a constant Lean
-    /// declares again (another branch, an edit) is another object, decoded afresh, with no serial
-    /// until it is held under a new one.
-    fn serial(&self, name: NameId) -> Option<u64> {
-        if self.skip.contains(&name) {
-            return None;
-        }
-        if let Some(&s) = self.vouched.borrow().get(&name) {
-            return Some(s);
-        }
-        self.objs
-            .get(&name)
-            .filter(|(_, is_imported)| *is_imported)
-            .map(|_| 0)
-    }
-
-    /// The value of the definition, theorem or opaque constant `name` the kernel unfolds, which
-    /// its record left out (`Dec::values`): decoded from Lean's environment into the overlay.
-    fn value(&self, name: NameId, local: &mut slean_term::Local<'_>) -> Result<ExprId, String> {
+    /// The value of the constant `name`, decoded into the overlay ([`Loader::value`]).
+    fn read_value(
+        &self,
+        name: NameId,
+        local: &mut slean_term::Local<'_>,
+    ) -> Result<ExprId, String> {
         let n = crate::names::name_obj(&*local, name, &mut StoreNames(self.names));
         let Some(Loaded {
             info: ci,
@@ -2160,8 +2191,8 @@ fn check_with<P: cache_access::CachePolicy>(
                     // slean-kernel's steps) and a cancelled one too, both without a verdict: the
                     // reference then times out or stops as Lean does.
                     w.set_limits(crate::interrupt::limits());
-                    if let Some((gate, k)) = crate::ahead::share() {
-                        w.share(&gate, k);
+                    if let Some(claim) = crate::ahead::claim() {
+                        w.share(claim);
                     }
                     setup.set(t1.elapsed());
                     // The declaration's constants, decoded into the worker's overlay at orders 1..
@@ -2203,6 +2234,10 @@ fn check_with<P: cache_access::CachePolicy>(
                         decls.extend(own);
                         decls
                     });
+                    crate::ahead::holds(w.holds());
+                    if let Some(asked) = env.asked() {
+                        asked.ends(w.take_put_off());
+                    }
                     if count {
                         let mut named = Vec::new();
                         for (counts, st) in w.take_unfolds() {
@@ -2812,7 +2847,7 @@ fn decode_with<B: TermsMut>(
             known.builtins = false;
         }
     }
-    bring_base(env, dec, known, skip)
+    crate::ahead::reading(|| bring_base(env, dec, known, skip))
 }
 
 /// The rest of [`decode_with`], and what a query decodes ([`decode_query`]): the constants

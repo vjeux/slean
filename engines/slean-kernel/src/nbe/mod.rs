@@ -62,7 +62,7 @@ mod whnf;
 
 pub use self::Buffers as WorkerBuffers;
 pub use decl::Worker;
-pub use heavy::Gate;
+pub use heavy::{Claim, Gate};
 pub use run::{check_export_nbe, check_nbe_with_env, check_nbe_with_loader};
 pub use terms::{Query, QueryAnswer, QueryTerms, Stranger};
 
@@ -1645,13 +1645,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         let Some(claim) = self.heavy.as_deref_mut() else {
             return Ok(());
         };
-        if held < from || held < claim.held + heavy::HEAVY_STEP {
-            return Ok(());
-        }
-        let more = held - claim.held;
-        // Registered at once: the worker holds those bytes already.
-        claim.held = held;
-        if claim.gate.grow(claim.decl, more) {
+        if held < from || held < claim.in_use + heavy::HEAVY_STEP || claim.grows(held) {
             return Ok(());
         }
         // Past the budget: this check stops, its session gives its bytes back, and the
@@ -1674,7 +1668,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         self.heavy_release();
         if let Some(claim) = self.heavy.as_deref_mut() {
             claim.decl = k;
-            claim.held = bytes;
+            (claim.held, claim.in_use) = (bytes, 0);
         }
     }
 
@@ -1703,8 +1697,14 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
                 gate,
                 decl: 0,
                 held: 0,
+                in_use: 0,
             })
         });
+    }
+
+    /// Makes the check that follows one of those that share `claim`'s gate (spec 014 FR28, FR107).
+    pub(crate) fn share(&mut self, claim: Claim) {
+        self.heavy = Some(Box::new(claim));
     }
 
     /// Declares that the current thread's stack has `bytes` of room left.

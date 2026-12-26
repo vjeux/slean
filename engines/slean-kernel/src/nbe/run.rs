@@ -334,10 +334,7 @@ fn run<const OVERLAY: bool, const FLAT: bool, L: EnvLoader, F: Fn() -> L + Sync>
             .collect(),
         put_off: Mutex::default(),
         // The heavy declarations of a run of many workers share a budget (spec 014 FR28).
-        gate: (threads > 1)
-            .then(HeavyGate::for_run)
-            .flatten()
-            .map(Arc::new),
+        gate: (threads > 1).then(HeavyGate::for_run).map(Arc::new),
         checked: AtomicUsize::new(0),
         errors: Mutex::default(),
         start: Instant::now(),
