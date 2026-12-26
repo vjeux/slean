@@ -5,7 +5,6 @@
 //! A `ModuleInput` holds `[path, trace, header, imports]`; a `ModuleImport` `[toImport,
 //! module?]`. Modules are equal when their names (field 1) are (`ModuleSet`).
 
-use crate::build::below;
 use crate::build::fetch::build_info_fetch;
 use crate::build::infos;
 use crate::build::job_m::Store;
@@ -60,13 +59,7 @@ impl Ord for ModKey {
 
 /// A module's name as an `OrdSet` key: shared, as the import sets are filled from Lake's job
 /// threads.
-pub(crate) struct SharedModKey(lean_obj::Shared<Name>);
-
-impl SharedModKey {
-    pub(crate) fn of(name: &Name) -> Self {
-        SharedModKey(lean_obj::Shared::new(name.clone()))
-    }
-}
+struct SharedModKey(lean_obj::Shared<Name>);
 
 impl PartialEq for SharedModKey {
     fn eq(&self, o: &Self) -> bool {
@@ -94,7 +87,7 @@ struct OrdSet {
 
 impl OrdSet {
     fn insert(&mut self, m: &Obj) {
-        let key = SharedModKey::of(Name::cast_ref(field(m, 1)));
+        let key = SharedModKey(lean_obj::Shared::new(Name::cast_ref(field(m, 1)).clone()));
         if self.seen.insert(key) {
             self.mods.push(lean_obj::Shared::new(m.clone()));
         }
@@ -1792,6 +1785,19 @@ fn pre_setup_body(
 
 // ----- Module setup (`mkModuleSetup`, `recFetchSetup`) and transitive import artifacts.
 
+/// `arts.toArrays[0]?.bind (·[i]?)` is present.
+fn olean_part(arts: &Obj, i: usize) -> bool {
+    LArray::<Obj>::cast_ref(arts)
+        .get(0)
+        .is_some_and(|a| LArray::<Obj>::cast_ref(a).get(i).is_some())
+}
+
+struct Entry {
+    m: Obj,
+    import_all: bool,
+    needs_meta: bool,
+}
+
 /// `Lake.importLevel isModule inServer` (private, new in v4.37): the level at which Lean loads a
 /// file's imports, as `Lean.Elab.processHeaderCore` chooses it: a module's at `.server` in the
 /// server, else `.exported`; a non-module's at `.private`.
@@ -1873,14 +1879,58 @@ pub fn build_store_fetch(
     snap_fetch(snap.as_obj(), info, &fetch, pkg, stack, store, ctx, log)
 }
 
+/// `fetchTransImportArts.enqueue importAll needsMeta input q` (v4.37): the input's resolved
+/// imports, right to left, that are reachable (exported, or under `import all`), needed as meta,
+/// or loaded at a level above `.exported` (whose loads include every transitive import's IR).
+/// What nobody builds has none, and `brought` says what comes with it.
+fn enqueue(
+    level: OLeanLevel,
+    import_all: bool,
+    needs_meta: bool,
+    input: &Obj,
+    q: &mut Vec<Entry>,
+    mut brought: impl FnMut(&Name) -> Result<Vec<Obj>, Obj>,
+) -> Result<(), Obj> {
+    for imp in LArray::<Obj>::cast_ref(field(input, 3))
+        .iter()
+        .collect::<Vec<_>>()
+        .into_iter()
+        .rev()
+    {
+        let ic = field(imp, 0).ctor().expect("an Import");
+        let (imp_all, exported, is_meta) = (ic.u8(0) != 0, ic.u8(1) != 0, ic.u8(2) != 0);
+        let reachable = import_all || exported;
+        let all = level == OLeanLevel::Private || (import_all && imp_all);
+        let meta = needs_meta || (reachable && is_meta);
+        if !(reachable || meta || level != OLeanLevel::Exported) {
+            continue;
+        }
+        let Some(m) = LOption::<Obj>::cast_ref(field(imp, 1)).get() else {
+            let whole = |m| Entry {
+                m,
+                import_all: true,
+                needs_meta: true,
+            };
+            let modules = brought(Name::cast_ref(field(field(imp, 0), 0)))?;
+            q.extend(modules.into_iter().map(whole));
+            continue;
+        };
+        q.push(Entry {
+            m: m.clone(),
+            import_all: all,
+            needs_meta: meta,
+        });
+    }
+    Ok(())
+}
+
 /// spec 031 FR138: the executables' roots among what a module imports, by their names, each with its package. Two packages may
 /// have one of the same name, and `lean` can read one alone.
 #[derive(Default)]
-pub(crate) struct Roots(std::collections::BTreeMap<ModKey, Obj>);
+struct Roots(std::collections::BTreeMap<ModKey, Obj>);
 
 impl Roots {
-    /// With the module `m` too, if it's a root: a library's module may have the name of one, in another package.
-    pub(crate) fn with(&mut self, m: &Obj, log: Obj) -> Result<Obj, Obj> {
+    fn with(&mut self, m: &Obj, log: Obj) -> Result<Obj, Obj> {
         if !crate::config::config_target::is_a_root(m) {
             return Ok(log);
         }
@@ -1901,10 +1951,14 @@ impl Roots {
     }
 }
 
-/// [`below::trans_import_arts`] with this index and store.
+/// `fetchTransImportArts directImports directArts level` within a port (v4.37): the direct
+/// artifacts extended with the import artifacts of every transitive import Lean loads at
+/// `level` (all of them under `import all` or when already private), meta and all visits tracked
+/// apart. Jobs come from a snapshot of the build store taken first (`getBuildStore`), else
+/// through the index (`BuildStore.fetch`).
 #[allow(clippy::too_many_arguments)]
 fn trans_import_arts(
-    roots: Roots,
+    mut roots: Roots,
     importer: &str,
     direct_imports: &LArray<Obj>,
     direct_arts: Obj,
@@ -1916,27 +1970,84 @@ fn trans_import_arts(
     ctx: &Obj,
     log: Obj,
 ) -> Result<(Obj, Obj), Obj> {
-    let own = [&infos::MODULE_INPUT, &infos::MODULE_META_EXPORT_INFO];
-    let keeps = own
-        .iter()
-        .all(|f| crate::build::fetch::is_lakes(f.get(), ctx));
     let snap = crate::build::store::get(store).into_obj();
-    let asks = |info: Obj, log: Obj| {
+    let fetch_await_m = |info: Obj, log: Obj| -> Result<(Obj, Obj), Obj> {
         let (job, log) = parts(snap_fetch(&snap, info, fetch, pkg, stack, store, ctx, log))?;
         parts(crate::build::job_monad::job_await(job, log))
     };
-    below::trans_import_arts(
-        roots,
-        importer,
-        direct_imports,
-        direct_arts,
-        level,
-        &asks,
-        keeps,
-        store,
-        ctx,
-        log,
-    )
+    let mut q = Vec::new();
+    let mut log = log;
+    // spec 031 FR138: an import that nobody builds is none of the modules, and may bring some.
+    let mut nobodys = crate::build::nobodys::Below::default();
+    let ws = field(ctx, 1);
+    let enqueue_below = |below: &mut _, m: &Obj, import_all, needs_meta, q: &mut _, log| {
+        let (input, mut log) = fetch_await_m(infos::input(m.clone()), log)?;
+        let file = || path_s(&crate::config::module::module_rel_lean_file(m.clone()));
+        let brought =
+            |name: &Name| crate::build::nobodys::Below::modules(below, name, file, ws, &mut log);
+        enqueue(level, import_all, needs_meta, &input, q, brought)?;
+        Ok::<Obj, Obj>(log)
+    };
+    let mut direct = Vec::new();
+    for imp in direct_imports.iter() {
+        let ic = field(imp, 0).ctor().expect("an Import");
+        let (import_all, is_meta) = (level == OLeanLevel::Private || ic.u8(0) != 0, ic.u8(2) != 0);
+        match LOption::<Obj>::cast_ref(field(imp, 1)).get() {
+            Some(m) => direct.push((m.clone(), import_all, is_meta)),
+            None => {
+                let name = Name::cast_ref(field(field(imp, 0), 0));
+                let brought = nobodys.modules(name, || importer.to_owned(), ws, &mut log)?;
+                direct.extend(brought.into_iter().map(|m| (m, true, true)));
+            }
+        }
+    }
+    for (m, import_all, is_meta) in direct.iter().rev() {
+        log = enqueue_below(&mut nobodys, m, *import_all, *is_meta, &mut q, log)?;
+    }
+    let cmp = |a: &Obj, b: &Obj| {
+        slean_rt::containers::name::quick_cmp(Name::cast_ref(a), Name::cast_ref(b))
+    };
+    let mut s = direct_arts;
+    let mut all_visited = std::collections::BTreeSet::new();
+    let mut meta_visited = std::collections::BTreeSet::new();
+    for (m, ..) in &direct {
+        log = roots.with(m, log)?;
+    }
+    while let Some(Entry {
+        m,
+        import_all,
+        needs_meta,
+    }) = q.pop()
+    {
+        log = roots.with(&m, log)?;
+        let name = Name::cast_ref(field(&m, 1)).clone();
+        let do_all = import_all && !all_visited.contains(&ModKey(name.clone()));
+        let do_meta = needs_meta && !meta_visited.contains(&ModKey(name.clone()));
+        let existing = slean_rt::containers::tree_map::raw::get_entry(&cmp, &s, name.as_obj())
+            .map(|(_, v)| v.clone());
+        if let Some(arts) = &existing {
+            if !(olean_part(arts, 1) && (do_all || do_meta)) {
+                continue;
+            }
+        }
+        if import_all {
+            all_visited.insert(ModKey(name.clone()));
+        }
+        if needs_meta {
+            meta_visited.insert(ModKey(name.clone()));
+        }
+        let want_all = all_visited.contains(&ModKey(name.clone()))
+            || existing.as_ref().is_some_and(|a| olean_part(a, 2));
+        let (info, l) = fetch_await_m(infos::module_meta_export_info(m.clone()), log)?;
+        let arts = if want_all {
+            field(&info, 3).clone()
+        } else {
+            field(field(&info, 0), 1).clone()
+        };
+        s = slean_rt::containers::tree_map::raw::insert(&cmp, s, name.into_obj(), arts);
+        log = enqueue_below(&mut nobodys, &m, import_all, needs_meta, &mut q, l)?;
+    }
+    Ok((s, log))
 }
 
 /// `Lake.fetchTransImportArts directImports directArts level` (v4.37: the level at which Lean
