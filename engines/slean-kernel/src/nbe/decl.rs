@@ -150,11 +150,11 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
     /// type) carry that exception, built by this check: its terms read back, in the local context
     /// of the binders and `let`s they name (spec 014 FR31).
     pub(crate) fn check_constant(&mut self, c: &ConstantInfo) -> R<()> {
-        self.check_constant_part(c, Part::Whole)
+        self.check_constant_part(c, Part::Whole, &Before::NONE)
     }
 
-    /// [`Vk::check_constant`] of `part` of it.
-    fn check_constant_part(&mut self, c: &ConstantInfo, part: Part) -> R<()> {
+    /// [`Vk::check_constant`] of `part` of it, `block` being what's before it in its block.
+    fn check_constant_part(&mut self, c: &ConstantInfo, part: Part, block: &Before) -> R<()> {
         let before = per_decl_stats().then_some(self.stats);
         // An inductive block's checker reads its constants' terms back over the block's free
         // variables ([`super::block::BlockTc`]): its read-back state stays.
@@ -166,7 +166,14 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         // One of a block is checked with what was found of those before it, as in Lean, so it isn't made again from nothing: it keeps all.
         let keeps_all = self.keeps_all;
         self.keeps_all |= part != Part::Whole;
-        let r = self.with_whole_context(Some(c.cval().name), |k| k.check_constant_inner(c, part));
+        let r = self.with_whole_context(Some(c.cval().name), |k| {
+            // One that starts from nothing finds first what those before it had left: Lean has one `type_checker` for all of them.
+            if k.epoch != block.known_in {
+                (block.decls.iter().filter_map(constant))
+                    .try_for_each(|b| k.check_constant_inner(b, part))?;
+            }
+            k.check_constant_inner(c, part)
+        });
         self.keeps_all = keeps_all;
         if own_rb {
             self.query_rb = None;
@@ -231,6 +238,9 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         {
             let first = first.to_string();
             self.forget_values();
+            // (What the first one took of the steps is no reason to stop this one: it takes as many, and a few more.)
+            self.steps = 0;
+            self.next_poll();
             self.holes_off = true;
             r = check(self);
             self.holes_off = false;
@@ -403,6 +413,21 @@ enum Part {
     Value,
 }
 
+/// The definitions of a block before the one that's checked, and the session ([`Vk::epoch`]) that has checked the same part of each, whose finds the next
+/// one goes by.
+struct Before<'d> {
+    decls: &'d [ExportDecl],
+    known_in: u64,
+}
+
+impl Before<'_> {
+    /// A declaration by itself.
+    const NONE: Before<'static> = Before {
+        decls: &[],
+        known_in: 0,
+    };
+}
+
 /// The checks `add_mutual` makes of a block's definition `d` before its header's (environment.cpp,
 /// v4.36.0), `before` being the definitions before it in the block.
 fn check_member<T: Terms>(st: &T, before: &[&DefinitionVal], d: &DefinitionVal) -> R<()> {
@@ -426,10 +451,18 @@ fn check_member<T: Terms>(st: &T, before: &[&DefinitionVal], d: &DefinitionVal) 
     Ok(())
 }
 
+/// The constant that `d` declares, unless it's an inductive block.
+fn constant(d: &ExportDecl) -> Option<&ConstantInfo> {
+    match d {
+        ExportDecl::Constant(c) => Some(c),
+        ExportDecl::Inductive { .. } => None,
+    }
+}
+
 /// The definition `d` is.
 fn definition(d: &ExportDecl) -> Option<&DefinitionVal> {
-    match d {
-        ExportDecl::Constant(ConstantInfo::Defn(d)) => Some(d),
+    match constant(d)? {
+        ConstantInfo::Defn(d) => Some(d),
         _ => None,
     }
 }
@@ -813,6 +846,8 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         let (mut k, mut retries) = (1, 0);
         // The part checked now of the definitions of a block, or of each declaration.
         let mut now = if mutual { Part::Type } else { Part::Whole };
+        // The session that has checked this part of the definitions before `k`.
+        let mut known_in = self.vk.epoch;
         // Cumulative missed constant names across retries (spec 014 FR15): preserved across
         // `reset_session()`, which drops the overlay and its `NameId`s, so a second retry never
         // forgets constants loaded by an earlier retry.
@@ -837,7 +872,8 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
                 vk_epoch = Some(self.vk.epoch);
                 continue;
             }
-            r = self.check_decoded_one(&decls, k, now, &mut port, &mut decode);
+            let part = (now, known_in);
+            r = self.check_decoded_one(&decls, k, part, &mut port, &mut decode);
             if r.is_err() {
                 // A decline that followed lookups the loader had not answered (spec 014 FR15):
                 // accumulate the missed names before resetting, then reload ALL pinned names on a
@@ -852,6 +888,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
                 break;
             }
             k += 1;
+            known_in = self.vk.epoch;
             if now == Part::Whole && k < decls.len() {
                 self.vk.forget_values();
                 vk_epoch = Some(self.vk.epoch);
@@ -875,13 +912,14 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     }
 
     /// [`Worker::check_decoded`] of `part` of declaration `k` of `decls` (the evaluation-based
-    /// checker's copy); `port` is the block checker's copy and the session it is of.
+    /// checker's copy), which the session `known_in` has checked of a block's definitions before it;
+    /// `port` is the block checker's copy and the session it is of.
     #[allow(clippy::indexing_slicing)] // `k` is a declaration of `decls` (the caller's contract)
     fn check_decoded_one(
         &mut self,
         decls: &[ExportDecl],
         k: usize,
-        part: Part,
+        (part, known_in): (Part, u64),
         port: &mut Option<(Vec<ExportDecl>, u64)>,
         decode: &mut impl FnMut(&mut slean_term::Local<'a>) -> Vec<ExportDecl>,
     ) -> R<()> {
@@ -891,15 +929,22 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             let ExportDecl::Constant(c) = &decls[k] else {
                 unreachable!()
             };
+            let block = match part {
+                Part::Whole => Before::NONE,
+                Part::Type | Part::Value => Before {
+                    decls: &decls[1..k],
+                    known_in,
+                },
+            };
             if part == Part::Type
                 && let ConstantInfo::Defn(d) = c
             {
                 let before: Vec<&DefinitionVal> =
-                    decls[1..k].iter().filter_map(definition).collect();
+                    block.decls.iter().filter_map(definition).collect();
                 check_member(&self.vk.st, &before, d)?;
             }
             self.vk.missed.borrow_mut().clear();
-            let r = match self.vk.check_constant_part(c, part) {
+            let r = match self.vk.check_constant_part(c, part, &block) {
                 Err(e) if self.vk.has_missed() => Err(Box::new(e.undecided())),
                 r => r,
             };

@@ -656,6 +656,10 @@ struct Record {
     #[serde(default)]
     tree: String,
     lean: String,
+    /// The version of Lean whose sources (`target/lean4`) its checks read (spec 004 FR90). None in one from before that was asked, or of checks that ran
+    /// without a toolchain.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    sources: Option<String>,
     /// Whether it's of the checks that a landing waits for, with a toolchain that isn't built as a release is: a file of its
     /// own, `<commit>.landing.json`.
     #[serde(default)]
@@ -694,6 +698,7 @@ impl Record {
                 commit: commit.to_string(),
                 tree: files_of(root, commit).unwrap_or_default(),
                 lean: slean_base::lean_release::VERSION.to_string(),
+                sources: None,
                 landing,
                 found: BTreeMap::new(),
             })
@@ -1782,6 +1787,11 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     }
     let start = Instant::now();
     println!("full-check of {commit}, Lean {}", record.lean);
+    // (those of another version answer with that one's tests: spec 004 FR90)
+    let sources = || crate::tcb::lean_sources(&root).map_err(|e| format!("full-check: {e}"));
+    if !without {
+        record.sources = Some(sources()?);
+    }
     let given = args.value("toolchain").map(Path::new);
     let fits = |dir: &Path| match landing {
         true => crate::tcb::made_of(dir, &root, false),
@@ -1821,6 +1831,10 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             return Err(format!(
                 "full-check: {row}, or a check beside it: {changed}. No check counts that ran after that"
             ));
+        }
+        if !without {
+            sources()
+                .map_err(|e| format!("{e}. It wasn't so before {row}, which doesn't count"))?;
         }
         println!("{}", line(row, &found));
         let mut record = record.lock().unwrap();
@@ -2480,6 +2494,7 @@ mod tests {
             commit: commit.into(),
             tree: files_of(w, commit).unwrap(),
             lean: "4.0.0".into(),
+            sources: None,
             landing,
             found: found.collect(),
         };

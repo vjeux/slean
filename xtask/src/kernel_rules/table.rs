@@ -10,6 +10,7 @@
 //!   inferred of was checked before, or is made of terms that were;
 //! - the count of nested calls (`Vk::nested`): no family's limit is one that its cases get to. What the count allows is held to stock Lean's
 //!   edge by slean-kernel-lean's `deep_recursion_is_raised_at_lean_s_own_edge`;
+//! - the definitions of a block are checked in one session (`Worker::check_decoded`): one that finds itself in another checks those before it again;
 //! - the last checks of an inductive type: of the recursors (`check_recursors`) and of what nested types were
 //!   replaced in, as Lean's own comment says of the second.
 
@@ -123,6 +124,15 @@ pub(super) const RULES: &[Rule] = &[
             "nbe/decl.rs",
             "if part == Part::Type { 1 }",
             "if part == Part::Type && !BROKEN { 1 }",
+        )],
+    },
+    Rule {
+        name: "a definition of a block that's checked again is so with what was found of those before it",
+        by: "histories of one check",
+        places: &[(
+            "nbe/decl.rs",
+            "if k.epoch != block.known_in {",
+            "if k.epoch != block.known_in && !BROKEN {",
         )],
     },
     Rule {

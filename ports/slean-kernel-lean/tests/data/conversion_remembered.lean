@@ -6,7 +6,8 @@ keeps the form it reduced a term to in full, the type it found for a term, check
 pairs of terms it found equal; each in a table of its own, and not in every case. A term whose form is kept is
 met reduced from then on, and one whose form is not is reduced again, which can give another form by then.
 
-Each line is one theorem given to the kernel alone, whose steps are questions asked one after the other. All
+Each line is one theorem given to the kernel alone, whose steps are questions asked one after the other; and,
+`at i`, the same steps as two `partial` definitions of one block, whose values one checker checks. All
 of them are true: only what was asked before decides which are accepted. Two equations here are found or not
 by what came before. `s = t`, of two functions of a proof, is found one way round alone, and is then known
 both ways: `t` computes for a proof that `g Q = 0`, not for one that `g ax = 0`, and the variable of the
@@ -70,8 +71,15 @@ def castFuns (x : Expr) (type : Expr := nat) := mkAppN (mkConst ``Eq.rec [1, 1])
 
 def check (label : String) (l : List Step) : CoreM Unit := do
   let (type, value) := steps l
-  let r := (← getEnv).addDeclCore 200000000 10000 (.thmDecl { name := `thm, levelParams := [], type, value }) none
-  IO.println s!"{label}: {match r with | .ok _ => "accept" | .error _ => "reject"}"
+  let tell (label : String) (d : Declaration) : CoreM Unit := do
+    let r := (← getEnv).addDeclCore 200000000 10000 d none
+    IO.println s!"{label}: {match r with | .ok _ => "accept" | .error _ => "reject"}"
+  tell label (.thmDecl { name := `thm, levelParams := [], type, value })
+  for i in [1:l.length] do
+    let member (n : Name) (l : List Step) : DefinitionVal :=
+      let (type, value) := steps l
+      { name := n, levelParams := [], type, value, hints := .opaque, safety := .partial, all := [`m1, `m2] }
+    tell s!"{label} at {i}" (.mutualDefnDecl [member `m1 (l.take i), member `m2 (l.drop i)])
 def axm (n : Name) (type : Expr) : CoreM Unit :=
   addDecl (.axiomDecl { name := n, levelParams := [], isUnsafe := false, type })
 
