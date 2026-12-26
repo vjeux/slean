@@ -6,6 +6,8 @@
 use crate::build::trace::{build_trace_nil, fields, trace};
 use crate::util::elog::{ERROR, TRACE};
 use lean_obj::{LArray, LString, Obj, Value};
+use lean_types::List;
+use lean_types::containers::ListApi as _;
 use std::collections::BTreeSet;
 
 /// What a job said that failed.
@@ -29,8 +31,18 @@ fn caption(t: &Obj) -> &str {
     LString::cast_ref(fields(t).0).as_str()
 }
 
-fn inputs(t: &Obj) -> &LArray<Obj> {
-    LArray::cast_ref(fields(t).1)
+/// A trace's inputs, in the order in which they came: v4.37 has them the latest first.
+fn inputs(t: &Obj) -> Vec<&Obj> {
+    let latest_first = List::<Obj>::cast_ref(fields(t).1);
+    let mut all: Vec<&Obj> = latest_first.iter().collect();
+    all.reverse();
+    all
+}
+
+/// `all`, in the order in which they came, as a trace has its inputs.
+fn as_inputs(mut all: Vec<Obj>) -> Obj {
+    all.reverse();
+    List::from_vec(all).into_obj()
 }
 
 /// The words of the failure `r` (a `JobResult`) of the job called `name`: its own errors, and what the failures that it had to do with said.
@@ -56,7 +68,7 @@ pub(crate) fn of(r: &Obj, name: &str) -> Vec<Obj> {
             part(said),
             part(commands),
         ];
-        let parts = LArray::from_vec(parts).into_obj();
+        let parts = as_inputs(parts);
         let wants = u64::from(wants_rebuild);
         let none = crate::build::trace::mtime_zero();
         all.push(trace(LString::new(SAID), parts, wants, none));
@@ -68,7 +80,7 @@ pub(crate) fn of(r: &Obj, name: &str) -> Vec<Obj> {
         if all.len() < MOST && seen.insert(t.addr()) {
             match caption(t) == SAID {
                 true => all.push(t.clone()),
-                false => work.extend(inputs(t).iter()),
+                false => work.extend(inputs(t)),
             }
         }
     }
@@ -80,7 +92,7 @@ pub(crate) fn carried(t: Obj, said: Vec<Obj>) -> Obj {
     let (caption, _, mtime, hash) = fields(&t);
     trace(
         LString::cast_ref(caption).clone(),
-        LArray::from_vec(said).into_obj(),
+        as_inputs(said),
         hash,
         mtime.clone(),
     )
@@ -89,7 +101,8 @@ pub(crate) fn carried(t: Obj, said: Vec<Obj>) -> Obj {
 /// What the failure `r` says, or those that it had to do with, each once.
 pub(crate) fn said(r: &Obj) -> Vec<Said> {
     let one = |t: &Obj| {
-        let part = |i: usize| inputs(t).get(i).map_or("", caption).to_string();
+        let all = inputs(t);
+        let part = |i: usize| all.get(i).map_or("", |t| caption(t)).to_string();
         Said {
             caption: part(0),
             text: part(1),

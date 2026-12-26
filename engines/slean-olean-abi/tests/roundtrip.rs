@@ -392,7 +392,7 @@ fn objects_in_memory_in_pieces_are_the_same_file() {
             let mut st = new_state(key, Vec::new(), false);
             st.compactor.share_mpz = true;
             st.compactor.cut = cut;
-            save_part(&mut st, data, false).unwrap()
+            save_part(&mut st, data).unwrap()
         };
         let data = mk_array(&all);
         let want = write(data, Cut::Never);
