@@ -1071,11 +1071,11 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
             Easy::Hard(e) => e,
         };
         let diag = self.shows_steps();
-        let open = self.st.expr(e).has_fvar();
+        let closed = self.metas_cache_takes(e);
         let key = match self.keyed(e) {
-            // Meta keeps it by its own key (`useWHNFCache`).
-            Some(key) if !open && !self.ctx.custom_can_unfold() => Some(key.of_metas()),
-            key => key.filter(|_| !diag || !open),
+            // Meta keeps it by its own key.
+            Some(key) if closed => Some(key.of_metas()),
+            key => key.filter(|_| !diag),
         };
         // (Under `diagnostics` Meta's cache alone answers: see below.)
         let known = key.and_then(|key| match diag {
@@ -1083,11 +1083,10 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
             true => self.facts.find_metas(Asked::Whnf, key),
         });
         if let Some(k) = known
-            && (!(open || self.ctx.custom_can_unfold()) || self.fits(k.took.frames()))
+            && (closed || self.fits(k.took.frames()))
         {
-            // Meta caches `whnf` only for terms without free variables: it takes the names and
-            // heartbeats of the others again (`useWHNFCache`, spec 001 FR5).
-            self.take_again(k.took, open, open)?;
+            // Meta takes the names and heartbeats of the others again (`useWHNFCache`, spec 001 FR5).
+            self.take_again(k.took, !closed, !closed)?;
             if let Some(key) = key {
                 self.recheck(Asked::Whnf, key, |c| c.whnf(e));
             }
@@ -1101,8 +1100,8 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         // `diagnostics` it alone answers: reduced again a term's unfoldings would count again, and
         // the engine also knows what Meta works out in caches apart (`realizeValue`'s) or
         // has dropped since.
-        let closed = key.filter(|_| !open);
-        if let Some(key) = closed
+        if closed
+            && let Some(key) = key
             && let Some(r) = C::lean_whnf_cached(self, e)
         {
             self.ctx.note_unkeyed(UnkeyedReads::OPTION);
@@ -1115,7 +1114,6 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         // kept for that state, a hit taking again the names, steps and heartbeats it took
         // (`getStuckMVar?`'s and the projections' `whnf` of the same instance terms, pass after
         // pass of `isDefEqArgs`, were a fifth of FLT's `NumberField.AdeleRing`).
-        let closed = closed.is_some();
         let state = if closed || diag || self.zeta_track.is_some() {
             None
         } else {
@@ -1187,6 +1185,13 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
             }
             match C::delta(self, t1)? {
                 crate::ctx::Delta::To(next) => {
+                    // `whnfImp` of it, which begins with the easy cases: what a metavariable, a `let`'s variable or
+                    // metadata stands for is what it looks for in its cache.
+                    self.check_rec_depth()?;
+                    let next = match easy_cases(self, next)? {
+                        Easy::Done(e) => return Ok(e),
+                        Easy::Hard(e) => e,
+                    };
                     if self.asks_cache_again(next) {
                         return self.whnf(next);
                     }
@@ -1198,13 +1203,16 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         }
     }
 
+    /// `useWHNFCache e`: whether Meta's cache has a place for what `e` reduces to.
+    fn metas_cache_takes(&self, e: ExprId) -> bool {
+        !self.st.expr(e).has_fvar() && self.keeps(e) && self.ctx.meta_keeps_whnf()
+    }
+
     /// Whether `whnfImp`, which calls itself on the unfolding `next`, looks for it in its cache there
-    /// and keeps its result (`useWHNFCache`: a term without variables, no predicate of the caller's
-    /// for what unfolds), so that a reduction that meets a term reduced before goes no deeper:
+    /// and keeps its result, so that a reduction that meets a term reduced before goes no deeper:
     /// [`Checker::whnf`] does both. It also counts the unfoldings `diagnostics` shows.
     fn asks_cache_again(&self, next: ExprId) -> bool {
-        self.counts.is_some()
-            || !self.st.expr(next).has_fvar() && self.keeps(next) && !self.ctx.custom_can_unfold()
+        self.counts.is_some() || self.metas_cache_takes(next)
     }
 
     /// `whnfImp`'s call of itself on a definition's unfolding, which [`Checker::whnf_loop`] goes on
