@@ -1378,6 +1378,51 @@ pub extern "C-unwind" fn lean_register_external_class(
     }))
 }
 
+/// The classes of the values that slean keeps behind the fields that an object's type has ([`own_fields`]), by their addresses.
+static KEPT_BEHIND: slean_base::sync::Mutex<Vec<usize>> = slean_base::sync::Mutex::new(Vec::new());
+
+/// Has [`own_fields`] leave out a value of the external class `class`, which was registered.
+pub fn keep_behind(class: *mut lean_external_class) {
+    let mut all = KEPT_BEHIND.lock().unwrap_or_else(|e| e.into_inner());
+    all.push(class as usize);
+}
+
+/// spec 016 FR18: how many object fields the constructor `o` has for Lean: all but a last one in which slean keeps a value of its own,
+/// behind those of the object's type. It's no part of what the object says, and stays there when Lean's code writes another value into
+/// the object's memory. Who copies an object, or compares it field by field, asks here.
+///
+/// # Safety
+/// `o` is a live constructor object.
+#[inline(always)]
+pub unsafe fn own_fields(o: *mut lean_object) -> u32 {
+    // SAFETY: `o` is a live constructor (the contract), whose fields are live objects or boxed scalars.
+    unsafe {
+        let n = lean_ctor_num_objs(o);
+        let last = if n == 0 {
+            lean_box(0)
+        } else {
+            lean_ctor_get(o, n - 1)
+        };
+        if lean_is_scalar(last) || lean_ptr_tag(last) != LeanExternal {
+            return n;
+        }
+        n - u32::from(is_slean_s(last))
+    }
+}
+
+/// Whether the external object `o` is one that slean keeps behind an object's fields ([`keep_behind`]).
+///
+/// # Safety
+/// `o` is a live external object.
+#[cold]
+#[inline(never)]
+unsafe fn is_slean_s(o: *mut lean_object) -> bool {
+    // SAFETY: an external object's class is readable while it lives (the contract).
+    let class = unsafe { lean_get_external_class(o) } as usize;
+    let all = KEPT_BEHIND.lock().unwrap_or_else(|e| e.into_inner());
+    all.contains(&class)
+}
+
 // ---------------------------------------------------------------------------------------------
 // Once cells (closed terms initialized on first use)
 

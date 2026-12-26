@@ -56,91 +56,14 @@ pub struct SystemTime {
     nsec: u32,
 }
 
-/// The fields of [`Child`] (`IO.Process.Child`), borrowed.
-pub struct ChildView<'a> {
-    /// `stdin`
-    pub stdin: &'a lean_obj::Obj,
-    /// `stdout`
-    pub stdout: &'a lean_obj::Obj,
-    /// `stderr`
-    pub stderr: &'a lean_obj::Obj,
-    #[doc(hidden)]
-    pub _p: core::marker::PhantomData<&'a ()>,
-}
-
-impl lean_obj::Kind for kinds::Child {
-    type View<'a> = ChildView<'a>;
-    fn view(o: &lean_obj::Obj) -> ChildView<'_> {
-        let c = o
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.num_objs() >= 3)
-            .unwrap_or_else(|| panic!("Child: not a Child: {o:?}"));
-        ChildView {
-            stdin: <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(0)),
-            stdout: <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(1)),
-            stderr: <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(2)),
-            _p: core::marker::PhantomData,
-        }
-    }
-    fn matches(o: &lean_obj::Obj) -> bool {
-        o.ctor().is_some_and(|c| c.tag() == 0 && c.num_objs() >= 3)
-    }
-}
-
-/// `IO.Process.Child`
-pub type Child = lean_obj::Lean<kinds::Child>;
-
-/// Constructor, fields and updates of [`Child`].
-pub trait ChildApi: Sized {
-    /// `_private.Init.System.IO.0.IO.Process.Child.mk`
-    fn mk(stdin: lean_obj::Obj, stdout: lean_obj::Obj, stderr: lean_obj::Obj) -> Self;
-    /// `stdin`
-    fn stdin(&self) -> &lean_obj::Obj;
-    /// `stdout`
-    fn stdout(&self) -> &lean_obj::Obj;
-    /// `stderr`
-    fn stderr(&self) -> &lean_obj::Obj;
-}
-
-impl ChildApi for Child {
-    fn mk(stdin: lean_obj::Obj, stdout: lean_obj::Obj, stderr: lean_obj::Obj) -> Self {
-        lean_obj::Lean::from_obj(
-            lean_obj::Obj::new_ctor(
-                0,
-                [
-                    lean_obj::Value::into_obj(stdin),
-                    lean_obj::Value::into_obj(stdout),
-                    lean_obj::Value::into_obj(stderr),
-                ],
-                0,
-            )
-            .finish(),
-        )
-    }
-    fn stdin(&self) -> &lean_obj::Obj {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.num_objs() >= 3)
-            .unwrap_or_else(|| panic!("Child: not a Child: {:?}", self.obj()));
-        <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(0))
-    }
-    fn stdout(&self) -> &lean_obj::Obj {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.num_objs() >= 3)
-            .unwrap_or_else(|| panic!("Child: not a Child: {:?}", self.obj()));
-        <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(1))
-    }
-    fn stderr(&self) -> &lean_obj::Obj {
-        let c = self
-            .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.num_objs() >= 3)
-            .unwrap_or_else(|| panic!("Child: not a Child: {:?}", self.obj()));
-        <lean_obj::Obj as lean_obj::Value>::cast_ref(c.field(2))
-    }
+#[lean_obj::lean_struct(
+    "IO.Process.Child",
+    ctor = "_private.Init.System.IO.0.IO.Process.Child.mk"
+)]
+pub struct Child {
+    stdin: lean_obj::Obj,
+    stdout: lean_obj::Obj,
+    stderr: lean_obj::Obj,
 }
 
 #[lean_obj::lean_struct("IO.Process.Output")]

@@ -239,12 +239,12 @@ impl<A: Value, B: Value> Kind for kinds::Prod<A, B> {
     type View<'a> = (&'a A, &'a B);
     fn view(o: &Obj) -> (&A, &B) {
         let c = o
-            .ctor_of(0, 2, 0)
+            .structure(2, 0)
             .unwrap_or_else(|| panic!("Prod: not a pair: {o:?}"));
         (A::cast_ref(c.field(0)), B::cast_ref(c.field(1)))
     }
     fn matches(o: &Obj) -> bool {
-        o.ctor_of(0, 2, 0).is_some()
+        o.structure(2, 0).is_some()
     }
     const CARRIES: bool = A::CARRIES || B::CARRIES;
     fn for_lean(o: Obj) -> Obj {

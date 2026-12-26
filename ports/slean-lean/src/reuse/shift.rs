@@ -182,11 +182,9 @@ impl Shift {
 
     /// A `ModuleDoc`: its text, then its `DeclarationRange`.
     pub fn module_doc(self, d: &Obj) -> Option<Obj> {
-        let Some([text, range]) = d.ctor().map(|c| c.fields()) else {
-            return None;
-        };
-        let range = self.declaration_range(DeclarationRange::cast_ref(range))?;
-        Some(Obj::new_ctor(0, [text.clone(), range.into_obj()], 0).finish())
+        let doc = d.structure(2, 0)?;
+        let range = self.declaration_range(DeclarationRange::cast_ref(doc.field(1)))?;
+        Some(Obj::new_ctor(0, [doc.field(0).clone(), range.into_obj()], 0).finish())
     }
 
     /// What the command says whose bytes in the old text are `at`: its messages.
