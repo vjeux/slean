@@ -5,7 +5,8 @@
 //! the program, as before. And whichever linked it, a program that imports Lean finds the library of its own toolchain, though
 //! `LD_LIBRARY_PATH` names stock Lean's (spec 035 FR10); and a program that a lakefile links from only the modules whose code it runs
 //! asks for no other (spec 015 FR103). A compiler that names no library that unwinds the stack links programs, too: the clang in
-//! official Lean's releases, and the host's own without its libraries (spec 035 FR45).
+//! official Lean's releases, and the host's own without its libraries (spec 035 FR45). And a program whose macros alone need `Lean`
+//! is linked without it, by either linker (spec 035 FR10).
 
 use super::write;
 use std::path::{Path, PathBuf};
@@ -135,6 +136,26 @@ const SOME_MODULES: [(&str, &str); 4] = [
     ),
 ];
 
+/// Lean's library, as a program names it that's linked to it.
+const LIBRARY: &str = "libleanshared.so";
+
+/// A program whose macros need Lean, and nothing else of it does.
+const OF_A_MACRO: &str = "module
+meta import Lean
+syntax \"seven\" : term
+macro_rules | `(seven) => return Lean.Syntax.mkNumLit \"7\"
+macro \"twice! \" n:term : term => `($n + $n)
+public def main : IO UInt32 := return seven + twice! 4
+";
+
+/// One that calls a function of Lean's as well.
+const OF_LEAN: &str = "module
+meta import Lean
+import Lean.Data.Json
+macro \"twice! \" n:term : term => `($n + $n)
+public def main : IO UInt32 := return (Lean.Json.mkObj [(\"a\", 1)]).compress.length.toUInt32 + twice! 4
+";
+
 /// What the program returns that `args` of `tool` link in `d`, both with `env`, and whether `lld` linked it; or that they fail, and
 /// what they say.
 fn links(
@@ -245,6 +266,28 @@ pub(super) fn wrong(
                 "a program linked from some of its modules, by {compiler}: {slean}, linked by `lld`: {was_lld}\n  it should be: \
                  {should}, {by_lld}"
             ));
+        }
+    }
+    // spec 035 FR10: programs with `meta import Lean`, of which one's macros alone need it, and another's own code does. (The library is
+    // named in a program that needs it.)
+    for (compiler, name) in [(&new, "lld"), (&script, "its own linker")] {
+        for (needs, main) in [(false, OF_A_MACRO), (true, OF_LEAN)] {
+            let made = |lake: &Path, whose: &str, env: &[(&str, &str)]| {
+                let d = scratch.join(format!("macro-{}-{needs}-{whose}", name.replace(' ', "-")));
+                package(&d, "-lone")?;
+                write(&d.join("p.lean"), main)?;
+                let (says, _) = links(lake, &["build", "p"], &d, env)?;
+                let program = std::fs::read(d.join(".lake/build/bin/p")).unwrap_or_default();
+                let named = (program.windows(LIBRARY.len())).any(|w| w == LIBRARY.as_bytes());
+                Ok::<_, String>((says, named))
+            };
+            let (says, named) = made(lake, "ours", &[sysroot, ("CC", compiler)])?;
+            let (should, _) = made(&stocks, "stock", &[])?;
+            if says != should || named != needs {
+                wrong.push(format!(
+                    "a program with `meta import Lean`, by {name}: {says}, linked to `{LIBRARY}`: {named}\n  it should be: {should}, {needs}"
+                ));
+            }
         }
     }
     let stocks_library = crate::util::lean_sysroot()?.join("lib/lean");

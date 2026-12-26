@@ -7,11 +7,12 @@ use std::fmt::Write as _;
 use cranelift_codegen::ir::{self, AbiParam, InstBuilder as _, InstructionData as I, Opcode as O};
 use cranelift_module::Linkage;
 
+use super::divisor::Divisor;
 use super::leaves::Leaves;
 use super::ops::{self, Args, Known};
 use super::{Jit, aot, test_env};
 use crate::abi;
-use crate::c_fn::{ArrayOp, CFn, FloatOp, NatOp, ScalarsOp, Word, WordOp};
+use crate::c_fn::{ArrayOp, CFn, Counts, FloatOp, IntOp, MathOp, NatOp, ScalarsOp, Word, WordOp};
 use crate::name::Name;
 
 /// The arguments and the result of `f` in C, where they are numbers. An object is one, too: its address, and so is a natural number or an
@@ -35,7 +36,23 @@ fn signature(f: CFn) -> Option<(Vec<ir::Type>, ir::Type)> {
         CFn::Convert(from, to) => (vec![ty(from)], ty(to)),
         CFn::OfBool(w) => (vec![I8], ty(w)),
         CFn::MixHash => (vec![I64; 2], I64),
-        CFn::Nat(NatOp::Sub | NatOp::Mod) => (vec![I64; 2], I64),
+        CFn::Nat(op) => match op {
+            NatOp::Add | NatOp::Sub | NatOp::Mul | NatOp::Div | NatOp::Mod => (vec![I64; 2], I64),
+            NatOp::Land | NatOp::Lor | NatOp::Xor | NatOp::Shr => (vec![I64; 2], I64),
+            NatOp::DecEq | NatOp::DecLt | NatOp::DecLe => (vec![I64; 2], I8),
+            NatOp::Pred | NatOp::Abs | NatOp::ToInt => (vec![I64], I64),
+            // (calls)
+            NatOp::Pow | NatOp::Gcd | NatOp::Shl | NatOp::Log2 => return None,
+        },
+        CFn::Int(op) => match op {
+            IntOp::Add | IntOp::Sub | IntOp::Mul => (vec![I64; 2], I64),
+            IntOp::Div | IntOp::Mod | IntOp::EDiv | IntOp::EMod => (vec![I64; 2], I64),
+            IntOp::Neg => (vec![I64], I64),
+            IntOp::DecEq | IntOp::DecLt | IntOp::DecLe => (vec![I64; 2], I8),
+            IntOp::DecNonneg => (vec![I64], I8),
+            // (calls)
+            IntOp::NegSuccOfNat => return None,
+        },
         CFn::Float(f, op) => {
             let x = ops::float(f);
             match op {
@@ -74,20 +91,50 @@ fn signature(f: CFn) -> Option<(Vec<ir::Type>, ir::Type)> {
             // (calls, and what only reads an array)
             _ => return None,
         },
-        CFn::Math(..) | CFn::Nat(_) | CFn::Int(_) | CFn::String(_) => return None,
+        CFn::Math(..) | CFn::String(_) => return None,
     })
 }
 
 /// The literal that a second operand is ([`function`]), one that no code has by itself.
 const LITERAL: i64 = 0x5a;
 
-/// The numbers that the generator computes from two literals ([`Leaves`]), by their names in Lean: any ones here, that no code has by itself.
-const COMPUTED: [(i64, &str); 4] = [
+/// The numbers that the generator computes from literals ([`Leaves`], [`Divisor`]), by their names in Lean: any ones here, that no code has
+/// by itself.
+const COMPUTED: [(i64, &str); 11] = [
     (0x5b, "rest"),
     (0x5c, "inverse"),
     (0x5d, "twos"),
     (0x5e, "times"),
+    (0x5f, "shift"),
+    (COUNT, "count"),
+    (POWER + 1, "more"),
+    ((2 << POWER) - 1, "mask"),
+    (FACTOR, "factor"),
+    (i64::MAX / FACTOR, "most"),
+    (2 * TERM, "twice"),
 ];
+
+/// The literals here that a number is shifted by and multiplied by, and the one that says which power of two it's divided by.
+const COUNT: i64 = 0x2b;
+const FACTOR: i64 = 0x2d;
+const TERM: i64 = 0x33;
+const POWER: i64 = 0x29;
+
+/// What kind of literal the last operand, its box, is known to be.
+#[derive(Clone, Copy, PartialEq)]
+enum Literal {
+    /// How far the first one is shifted, less than 64.
+    Count,
+    /// What it's multiplied by: 2 at least, and one of 32 bits.
+    Factor,
+    /// The same, but it's the first one that is the literal; and the last one that's small, where one more is.
+    FirstFactor,
+    /// What's added to it, a small number that has room for it.
+    Term,
+    /// The first one is divided by it: a power of two, or not.
+    Power,
+    Other,
+}
 
 /// What the code around a remainder has told of it: whether it leaves a literal is asked, of a number that's known small or not.
 #[derive(Clone, Copy, PartialEq)]
@@ -105,7 +152,7 @@ enum Told {
     Literal,
     /// Its top bit is clear, as it's a mask of the parameter.
     Masked,
-    /// It's the box of a number, the parameter, made in this function.
+    /// It's the box of a number, the parameter, made in this function. (Of two that are compared, both are.)
     Boxed,
     /// Each is a small number.
     Small,
@@ -118,6 +165,8 @@ enum Told {
     AtSmall,
     /// It's the box of a number, the parameter, made in this function.
     AtBoxed,
+    /// The last one is a literal; and whether the first one is a small number.
+    By(Literal, bool),
     /// Only a comparison with a literal reads the remainder, and that's what the function gives.
     Leaves(Remainder),
     /// Nothing else holds the array that it changes, and this of its index.
@@ -145,9 +194,67 @@ impl Told {
             CFn::Word(Word::U64 | Word::Usize, WordOp::ToNat) => &[Told::Nothing, Told::Masked],
             CFn::Word(_, WordOp::OfNat | WordOp::OfInt) => &[Told::Nothing, Told::Boxed],
             CFn::Nat(NatOp::Mod) => &[
+                Told::Nothing,
+                Told::Small,
+                Told::FirstSmall,
+                Told::LastSmall,
+                Told::Twice,
+                Told::By(Literal::Power, false),
+                Told::By(Literal::Power, true),
+                Told::By(Literal::Other, false),
+                Told::By(Literal::Other, true),
                 Told::Leaves(Remainder::OfNat),
                 Told::Leaves(Remainder::OfSmall),
             ],
+            CFn::Nat(NatOp::Div) => &[
+                Told::Nothing,
+                Told::Small,
+                Told::FirstSmall,
+                Told::LastSmall,
+                Told::Twice,
+                Told::By(Literal::Power, false),
+                Told::By(Literal::Power, true),
+                Told::By(Literal::Other, false),
+                Told::By(Literal::Other, true),
+            ],
+            CFn::Nat(NatOp::Shr) => &[
+                Told::Nothing,
+                Told::Small,
+                Told::FirstSmall,
+                Told::LastSmall,
+                Told::Twice,
+                Told::By(Literal::Count, false),
+                Told::By(Literal::Count, true),
+            ],
+            CFn::Nat(NatOp::Mul) => &[
+                Told::Nothing,
+                Told::Small,
+                Told::FirstSmall,
+                Told::LastSmall,
+                Told::Twice,
+                Told::By(Literal::Factor, false),
+                Told::By(Literal::Factor, true),
+                Told::By(Literal::FirstFactor, false),
+                Told::By(Literal::FirstFactor, true),
+            ],
+            CFn::Nat(NatOp::Add) => &[
+                Told::Nothing,
+                Told::Small,
+                Told::FirstSmall,
+                Told::LastSmall,
+                Told::Twice,
+                Told::By(Literal::Term, true),
+            ],
+            CFn::Nat(NatOp::DecEq | NatOp::DecLt | NatOp::DecLe) => &[
+                Told::Nothing,
+                Told::Small,
+                Told::FirstSmall,
+                Told::LastSmall,
+                Told::Twice,
+                Told::Boxed,
+            ],
+            CFn::Nat(NatOp::Pred) => &[Told::Nothing, Told::Small],
+            CFn::Nat(NatOp::Abs | NatOp::ToInt) => &[Told::Nothing],
             CFn::Nat(_) => &[
                 Told::Nothing,
                 Told::Small,
@@ -220,6 +327,15 @@ impl Told {
             Told::Twice => "ofItself.",
             Told::AtSmall => "atSmall.",
             Told::AtBoxed => "atBoxed.",
+            Told::By(Literal::Count | Literal::Factor, false) => "byLiteral.",
+            Told::By(Literal::Count | Literal::Factor, true) => "ofSmall.byLiteral.",
+            Told::By(Literal::FirstFactor, false) => "byFirst.",
+            Told::By(Literal::FirstFactor, true) => "ofSmall.byFirst.",
+            Told::By(Literal::Term, _) => "inRoom.",
+            Told::By(Literal::Power, false) => "byPower.",
+            Told::By(Literal::Power, true) => "ofSmall.byPower.",
+            Told::By(Literal::Other, false) => "byOther.",
+            Told::By(Literal::Other, true) => "ofSmall.byOther.",
             Told::Once(At::Nothing) => "heldOnce.",
             Told::Once(At::Small) => "atSmall.heldOnce.",
             Told::Once(At::Boxed) => "atBoxed.heldOnce.",
@@ -259,10 +375,14 @@ fn function(
         if matches!(told, Told::AtBoxed | Told::Once(At::Boxed)) {
             values[1] = t.box_usize_small(values[1]);
         }
+        if told == Told::Boxed && values.len() == 2 {
+            values[0] = t.box_usize_small(values[0]);
+        }
         let last = values.last_mut().expect("an operand");
         match told {
             Told::Nothing | Told::Small | Told::FirstSmall | Told::LastSmall => {}
             Told::AtSmall | Told::AtBoxed | Told::Leaves(_) | Told::Once(_) => {}
+            Told::By(..) => {}
             Told::Twice => *last = first,
             Told::Literal => *last = t.b.ins().iconst(ty, LITERAL),
             Told::Masked => *last = t.b.ins().band_imm_u(*last, i64::MAX),
@@ -275,14 +395,21 @@ fn function(
                 Told::FirstSmall => k == 0,
                 Told::LastSmall => k + 1 == values.len(),
                 Told::AtSmall | Told::Once(At::Small) => k > 0,
+                Told::By(Literal::FirstFactor, small) => small || k == 0,
+                Told::By(_, small) => small || k > 0,
                 _ => false,
             },
-            literal: None,
+            literal: match told {
+                Told::By(Literal::Count, _) if k > 0 => Some(COUNT as u64),
+                Told::By(Literal::Factor, _) if k > 0 => Some(FACTOR as u64),
+                Told::By(Literal::FirstFactor, _) if k == 0 => Some(FACTOR as u64),
+                _ => None,
+            },
         };
         let known: Vec<Known> = (0..values.len()).map(known).collect();
         let r = match told {
             Told::Leaves(of) => {
-                let [rest, inverse, twos, most] = COMPUTED.map(|(n, _)| n as u64);
+                let [rest, inverse, twos, most, ..] = COMPUTED.map(|(n, _)| n as u64);
                 let numbers = Leaves {
                     ty,
                     rest,
@@ -295,6 +422,21 @@ fn function(
                     of => t.nat_leaves(values[0], values[1], of == Remainder::OfSmall, numbers),
                 }
             }
+            Told::By(by @ (Literal::Power | Literal::Other), small) => {
+                let by = match by {
+                    Literal::Power => Divisor::Power(POWER as u32),
+                    _ => Divisor::Other {
+                        times: COMPUTED[3].0 as u64,
+                        shift: COMPUTED[4].0 as u32,
+                    },
+                };
+                let (slow, div) = match f {
+                    CFn::Nat(NatOp::Div) => ("lean_nat_big_div", true),
+                    _ => ("lean_nat_big_mod", false),
+                };
+                t.nat_by_literal(values[0], values[1], small, slow, div, by)
+            }
+            Told::By(Literal::Term, _) => t.sum_in_room(values[0], TERM as u64),
             _ => t.run(
                 code,
                 &Args {
@@ -404,6 +546,10 @@ impl Lean<'_> {
                     let (w, at) = (self.ty(*r).bits(), i32::from(*offset));
                     format!("let {r} := load {w} m{args} {at}")
                 }
+                // (what was there before goes to nobody)
+                (I::AtomicRmw { op: how, .. }, [r]) if !self.read.contains(r) => {
+                    format!("let m := atomic_rmw_{how} m{args}")
+                }
                 (I::Store { offset, .. }, []) if op == O::Store => {
                     format!("let m := store m{args} {}", i32::from(*offset))
                 }
@@ -491,7 +637,7 @@ fn definition(jit: &mut Jit, f: CFn, sig: &(Vec<ir::Type>, ir::Type), told: Told
         let of = declared.get_function_decl(cranelift_module::FuncId::from_u32(id));
         of.name.clone().expect("a C function's name")
     };
-    // (what an array's function calls makes another array)
+    // (what an array's function calls makes another array, and what a number's does counts one)
     let changes = made.layout.blocks().any(|b| {
         let mut all = made.layout.block_insts(b);
         all.any(|i| made.dfg.insts[i].opcode() == O::Store)
@@ -511,21 +657,22 @@ fn definition(jit: &mut Jit, f: CFn, sig: &(Vec<ir::Type>, ir::Type), told: Told
     };
     let params = made.dfg.block_params(entry).iter().zip(&sig.0);
     let last = params.len() - 1;
+    let read = |v: &ir::Value| lean.read.contains(v);
     let mut params: String = params
         .enumerate()
         .map(|(k, (v, t))| match told {
             Told::Literal if k == last => format!(" (literal : BitVec {})", t.bits()),
-            Told::Twice if k == last => String::new(),
-            // (the divisor is the runtime's to know, of a number that's no small one)
-            Told::Leaves(of) if k == last && of != Remainder::OfNat => String::new(),
+            // (the last one, where it's the first one again, or a literal that only the runtime would have to know)
+            _ if !read(v) => String::new(),
             _ => format!(" ({v} : BitVec {})", t.bits()),
         })
         .collect();
     lean.block(entry, 2);
-    if !lean.computed.is_empty() {
-        let names = COMPUTED.map(|(_, name)| name).join(" ");
-        assert_eq!(lean.computed.len(), COMPUTED.len());
-        let _ = write!(params, " ({names} : BitVec {})", sig.0[0].bits());
+    let has = |name: &&str| lean.computed.contains(name);
+    let names: Vec<&str> = COMPUTED.iter().map(|c| c.1).filter(has).collect();
+    if !names.is_empty() {
+        let (names, bits) = (names.join(" "), sig.0[0].bits());
+        let _ = write!(params, " ({names} : BitVec {bits})");
     }
     let (body, gives) = (lean.out, format!("BitVec {}", sig.1.bits()));
     let gives = match changes {
@@ -571,7 +718,7 @@ fn written() -> String {
         let Some(sig) = signature(f) else { continue };
         // (whatever machine this is: the instructions for each)
         let machines: &[bool] = match f {
-            CFn::Nat(NatOp::Sub) => &[true, false],
+            CFn::Nat(NatOp::Sub | NatOp::Pred) => &[true, false],
             _ => &[true],
         };
         for &by_borrow in machines {
@@ -588,6 +735,22 @@ fn written() -> String {
         }
     }
     out
+}
+
+/// spec 015 FR117: what has instructions is in the file, but for what only reads an array or a string, and for two on floating-point
+/// numbers (Lean's own model of the square root is another algorithm, spec 015 FR114).
+#[test]
+fn what_has_instructions_is_proved_or_named_here() {
+    let named = |f: CFn| match f {
+        CFn::Math(_, MathOp::Abs | MathOp::Sqrt) => true,
+        CFn::Array(_) => f.reads().is_some() || matches!(f.counts(), Counts::Lends(_)),
+        CFn::String(_) => f.counts() != Counts::Something,
+        _ => false,
+    };
+    let has = |f: CFn| ops::has_machine_code(f);
+    for f in CFn::all().filter(|f| has(*f)) {
+        assert_ne!(signature(f).is_some(), named(f), "{}", f.symbol());
+    }
 }
 
 const BEGINS: &str = "/-! ## The instructions, as slean's code generator writes them -/\n";

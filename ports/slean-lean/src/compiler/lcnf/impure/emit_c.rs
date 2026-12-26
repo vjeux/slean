@@ -454,6 +454,12 @@ fn mk_value_name(name: &str) -> String {
     format!("{name}_value")
 }
 
+lean_obj::import! {
+    /// spec 023 FR120: which of the modules imported in `env` a program has to initialize beside its imports without `meta`, where its
+    /// code calls and closes over `used` (slean's).
+    fn slean_late_modules(env: &LeanEnvironment, opts: &lean_types::lean::data::options::Options, used: &LArray<Name>) -> LArray<Name> = "slean_late_modules";
+}
+
 impl Emit {
     /// `emitGroundDecl`.
     fn emit_ground_decl(
@@ -1797,10 +1803,54 @@ impl Emit {
         Ok(fns)
     }
 
+    /// spec 023 FR120: the imported modules that the run-time initializer has to initialize beside the imports without `meta`: code that can run
+    /// here reads a constant of theirs that nothing else sets. Lean's leaves them out: `meta import all` gives a module's code to what runs, too,
+    /// and each such constant is zero in the program.
+    fn modules_beside_the_imports(&self, m: &mut CompilerM<'_>) -> LArray<Name> {
+        let env = env_of(m);
+        let header = crate::env::environment::header(&env);
+        if !header.is_module() || !header.imports().iter().any(|i| i.is_meta()) {
+            return LArray::new();
+        }
+        let own = self.local_decls.iter();
+        let runs = own.filter(|d| !is_marked_meta(env.clone(), decl_name(d).clone()));
+        let mut used = Vec::new();
+        for d in runs {
+            if let DeclValueView::Code { code } = d.view().value.view() {
+                crate::compiler::lcnf::main_decls::let_const_names(code, &mut used);
+            }
+        }
+        // (one that's there for what runs alone comes by plain imports, and no code that runs can use one that isn't there for it)
+        let modules = header.modules();
+        used.retain(|f| {
+            let of = crate::env::environment::get_module_idx_for_q(&env, f);
+            let of = of.get().and_then(Nat::to_u64);
+            let of = of.and_then(|i| modules.get(i as usize));
+            of.is_some_and(|m| m.ir_phases() == IRPhases::All)
+        });
+        if used.is_empty() {
+            return LArray::new();
+        }
+        let opts = m.inner().ctx().to_cold().options().clone();
+        slean_late_modules(&env, &opts, &LArray::from_vec(used))
+    }
+
     /// `emitInitFn`.
     fn emit_init_fn(&mut self, m: &mut CompilerM<'_>, phases: IRPhases) -> Res<()> {
         let env = env_of(m);
-        let imp_init_fns = self.import_init_fns(m, Some(phases))?;
+        let mut imp_init_fns = self.import_init_fns(m, Some(phases))?;
+        if phases == IRPhases::Runtime {
+            // (`Lean`'s modules, too: a program that knows of one initializes all of `Lean` in its `main` before, and this does nothing then)
+            for beside in self.modules_beside_the_imports(m).iter() {
+                let pkg = crate::env::environment::get_module_idx_q(&env, beside);
+                let pkg = pkg.get().map_or(lean_types::Option::none(), |idx| {
+                    environment_get_module_package_by_idx_q(&env, idx)
+                });
+                let f = mk_module_initialization_function_name(beside.clone(), &pkg, phases);
+                self.emit_ln(&format!("lean_object* {}(uint8_t builtin);", f.as_str()));
+                imp_init_fns.push(f.as_str().to_string());
+            }
+        }
         let initialized = format!(
             "_G_{}initialized",
             mk_module_initialization_prefix(phases).as_str()

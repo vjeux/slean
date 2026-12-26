@@ -19,7 +19,8 @@
 //! A library of a package that a downloaded archive built (spec 031 FR18) has no native code in that archive any more. Where it
 //! needs C code, its shared library is made here of the package's sources, as anybody's is ([`Unit::made`]), once a run loads it.
 //! Where that fails, the build says why and goes on without it: its modules, and those of what imports it, are in memory then, and
-//! a call of the code that isn't there ends the `lean` that makes it, with the reason ([`Unit::list`]).
+//! a call of the code that isn't there ends the `lean` that makes it, with the reason ([`Unit::list`]). The archive's own modules
+//! are taken as they came as long as the libraries that they loaded are the ones that these would load here ([`recorded`]).
 
 use crate::build::fetch::{build_info_fetch, fetch_beside, fetch_content};
 use crate::build::infos;
@@ -40,6 +41,8 @@ use slean_ir::library::{LoadList, ModuleAt};
 use slean_ir::precompile::InC;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
+
+mod recorded;
 
 /// What a build function is given.
 pub(crate) struct Cx<'a> {
@@ -863,6 +866,8 @@ struct Loads {
     /// Whether each is an archive's, and whether its configuration says that it has C code ([`links_c`]).
     archived: Vec<bool>,
     links_c: Vec<bool>,
+    /// Whether the run is of a module of an archive's package.
+    of_archive: bool,
 }
 
 /// Of each library that a run loads, why its shared library, which it needs, isn't there: "" for all others.
@@ -967,15 +972,19 @@ impl Loads {
                 jobs.push(changed(job.clone(), without_them, job.clone(), cx));
                 file = Some(job);
             }
-            // spec 031 FR18: an importer's trace has the code that the run loads, of an archive's library, too, and not the hash that
-            // Lake recorded of that library where the archive was packed: a module of it may have been built again since.
             let (job, l) = unit.list(file, &lacks[i], cx, log)?;
             log = l;
             jobs.push(job);
         }
         let caption = LString::new("import dynlibs");
         let jobs = crate::build::job_monad::collect_array(&LArray::from_vec(jobs), caption);
-        Ok((jobs, log))
+        // spec 031 FR18: an importer's trace has the code that the run loads, of an archive's library, too: a module of it may have been built
+        // again since. A module of an archive has there what Lake recorded, as long as that says the same.
+        let in_memory = !shared.contains(&true) && lacks.iter().all(String::is_empty);
+        match self.of_archive && in_memory && !self.wanted.is_empty() {
+            true => self.as_recorded(jobs, cx, log),
+            false => Ok((jobs, log)),
+        }
     }
 }
 
@@ -1033,6 +1042,7 @@ pub(crate) fn import_libs(
         wanted,
         imported,
         named,
+        of_archive: this.is_some_and(|m| crate::build::package::from_archive(&md::module_pkg(m))),
     };
     let unknown: Vec<InC> = loads.units.iter().map(|_| InC::default()).collect();
     let none: Lacks = vec![String::new(); loads.units.len()];

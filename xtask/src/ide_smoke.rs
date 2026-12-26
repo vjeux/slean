@@ -9,6 +9,9 @@
 //!   hypothesis' type and in its value sent back to an RPC method, which reads and returns them;
 //! - what the server knows of modules that aren't open: which of two with one name it has, those behind a link,
 //!   and what a build and a deletion change while it runs (spec 031 FR118, spec 042 FR5);
+//! - a question that the server answers from the references of all open files, asked while those of another file are still to come: the file
+//!   that it's about is edited meanwhile, the other file's process is killed, or nothing happens; and one that's asked while a command of
+//!   its own file still runs (spec 043 FR12);
 //! - what `#print axioms` says of constants that got in without a check, as the text of the file asks for it and doesn't
 //!   any more (spec 014 FR103);
 //! - the proof-term cache in the language server and the REPL (spec 017 FR48): a file whose proofs
@@ -617,6 +620,158 @@ fn axioms_session(bin: &Path, dir: &Path, timeout: Duration) -> Vec<Step> {
         lsp.shutdown(timeout)?;
         Ok("the wrong one, and each where the text asks for no check".into())
     });
+    steps
+}
+
+/// A module with a command that says so often that it uses `x` that collecting where names are used takes a while.
+const LONG_TO_COLLECT: &str = "import Lean
+open Lean Elab Command
+elab \"uses_often \" x:ident : command => liftTermElabM do
+  let e ← Term.elabTerm x none
+  for _ in [0:300000] do Term.addTermInfo' x e
+";
+
+/// A file whose references take a while.
+const LONG: &str = "import LongToCollect
+theorem base : 1 + 1 = 2 := rfl
+uses_often base
+theorem last : 1 + 1 = 2 := base
+";
+
+/// A file whose `zero` stands where `small` is once a line goes in above them.
+const SMALL: &str = "def zero : Nat := 0
+def small : Nat := 1
+example : small + zero = small := rfl
+";
+
+/// spec 043 FR12: a rename in [`SMALL`], asked for once an edit of [`LONG`] is reported processed, waits for that file's references. Whatever
+/// happens meanwhile, the answer is about the text that the client had when it asked, with all three places, or it says why there's none. And
+/// all uses of a name are answered once an edit is reported processed, though the file's last command still runs.
+fn waiting_session(bin: &Path, dir: &Path, timeout: Duration) -> Vec<Step> {
+    let mut steps = Vec::new();
+    let uri = |name: &str| format!("file://{}", dir.join(name).display());
+    let open = |lsp: &mut Lsp, name: &str, text: &str| {
+        let file = json!({"uri": uri(name), "languageId": "lean4", "version": 1, "text": text});
+        lsp.notify("textDocument/didOpen", json!({"textDocument": file}))
+    };
+    let change = |lsp: &mut Lsp, name: &str, version: u64, text: &str| {
+        let file = json!({"uri": uri(name), "version": version});
+        let change = json!({"textDocument": file, "contentChanges": [{"text": text}]});
+        lsp.notify("textDocument/didChange", change)
+    };
+    // Asks for the references of the file at `version`: the answer comes once they're there, all of them.
+    let all_of = |lsp: &mut Lsp, name: &str, version: u64| {
+        let of = json!({"uri": uri(name), "version": version});
+        lsp.request("$/lean/waitForILeans", of)
+    };
+    let until = |lsp: &mut Lsp, id| answer(lsp, id, "", Instant::now() + timeout, &mut Vec::new());
+    let at = |name: &str, line: u64, character: u64| {
+        let place = json!({"line": line, "character": character});
+        json!({"textDocument": {"uri": uri(name)}, "position": place})
+    };
+    let start = || -> Result<Lsp, String> {
+        std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
+        let module = dir.join("LongToCollect.lean");
+        std::fs::write(&module, LONG_TO_COLLECT).map_err(|e| e.to_string())?;
+        let mut cmd = users_command(bin);
+        cmd.arg(format!("--root={}", dir.display())).arg(&module);
+        cmd.arg("-o").arg(module.with_extension("olean"));
+        let out = output_within(cmd, timeout)?;
+        if !out.status.success() {
+            return Err(String::from_utf8_lossy(&out.stdout).into_owned());
+        }
+        let env = [("LEAN_PATH".to_string(), dir.display().to_string())];
+        let args = ["-Dserver.reportDelayMs=0".to_string()];
+        let mut lsp = Lsp::start(bin, &args, dir, &env, Some(&dir.join("server.log")))?;
+        lsp.initialize(dir, timeout)?;
+        Ok(lsp)
+    };
+    let mut server = None;
+    step(&mut steps, "lsp: a rename that waits", || {
+        let lsp = server.insert(start()?);
+        for (name, text) in [("Small.lean", SMALL), ("Long.lean", LONG)] {
+            open(lsp, name, text)?;
+            let id = all_of(lsp, name, 1)?;
+            until(lsp, id)?;
+        }
+        let mut said = Vec::new();
+        let crash = cfg!(target_os = "linux").then_some("a crash");
+        let all = ["nothing", "an edit"].into_iter().chain(crash);
+        for (version, meanwhile) in (2..).zip(all) {
+            let text = format!("{LONG}-- {version}\n");
+            change(lsp, "Long.lean", version, &text)?;
+            lsp.until_nothing_is_left(&uri("Long.lean"), version, timeout)?;
+            // (`small`'s definition stands a line lower once the edit is made)
+            let mut rename = at("Small.lean", if meanwhile == "a crash" { 2 } else { 1 }, 4);
+            rename["newName"] = json!("little");
+            let id = lsp.request("textDocument/rename", rename)?;
+            match meanwhile {
+                "an edit" => change(lsp, "Small.lean", 2, &format!("-- a line\n{SMALL}"))?,
+                "a crash" => lsp.kill_worker_of("Long.lean")?,
+                _ => {}
+            }
+            let v = until(lsp, id)?;
+            let edits = v["result"]["changes"][uri("Small.lean")].as_array();
+            let edits = edits.map_or(0, |edits| edits.len());
+            let why = v["error"]["message"].as_str().unwrap_or_default();
+            let refused = match meanwhile {
+                "an edit" => why == "File changed.",
+                "a crash" => why.contains("Long.lean crashed"),
+                _ => false,
+            };
+            if edits != 3 && !refused {
+                return Err(format!("{meanwhile} meanwhile: {v}"));
+            }
+            said.push(format!(
+                "{meanwhile}: {}",
+                if refused { why } else { "3 places" }
+            ));
+            if meanwhile != "a crash" {
+                let id = all_of(lsp, "Long.lean", version)?;
+                until(lsp, id)?;
+            }
+        }
+        Ok(said.join("; "))
+    });
+    step(&mut steps, "lsp: uses while a command runs", || {
+        let lsp = server.as_mut().ok_or("no server")?;
+        const RUNS: Duration = Duration::from_secs(4);
+        // Only the first theorem's proof is edited. The commands below say what they said, so the file is reported processed at once; but the
+        // last one runs again, that long. The references are those of the version before, moved, which are still being collected then.
+        let text = |n: u64| {
+            let first = format!("\ntheorem first (n : Nat) : n + {n} = {n} + n := by omega\n");
+            let last = format!("#eval IO.sleep {}\n", RUNS.as_millis());
+            LONG.replacen('\n', &first, 1) + "set_option linter.all false in\n" + &last
+        };
+        let file = uri("Runs.lean");
+        open(lsp, "Runs.lean", &text(1))?;
+        lsp.until_nothing_is_left(&file, 1, timeout)?;
+        for version in 2..6 {
+            // (a version is kept for the next one's report right behind the message that it's processed)
+            std::thread::sleep(Duration::from_millis(50));
+            let sent = Instant::now();
+            change(lsp, "Runs.lean", version, &text(version))?;
+            lsp.until_nothing_is_left(&file, version, timeout)?;
+            let mut uses = at("Runs.lean", 2, 8);
+            uses["context"] = json!({"includeDeclaration": true});
+            let id = lsp.request("textDocument/references", uses)?;
+            let v = until(lsp, id)?;
+            let took = sent.elapsed();
+            if v["result"].as_array().map_or(0, |all| all.len()) != 3 {
+                return Err(format!("not 3 uses: {v}"));
+            }
+            if took < RUNS {
+                return Ok(format!(
+                    "3 uses, {:.1} s after the edit",
+                    took.as_secs_f64()
+                ));
+            }
+        }
+        Err("each time only once the last command had ended".into())
+    });
+    if let Some(lsp) = &mut server {
+        lsp.kill();
+    }
     steps
 }
 
@@ -2233,6 +2388,9 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
         ));
         steps
     });
+    let (waiting_bin, waiting_dir) = (bin.clone(), scratch.join("waiting"));
+    let waiting =
+        slean_base::thread::spawn(move || waiting_session(&waiting_bin, &waiting_dir, timeout));
     let cache_bin = bin.clone();
     let cache = slean_base::thread::spawn(move || cache_session(&cache_bin, &cache_dir, timeout));
     let gc_bin = bin.clone();
@@ -2243,6 +2401,11 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
     let mut lsp_steps = lsp
         .join()
         .map_err(|_| "the language server part panicked")?;
+    lsp_steps.extend(
+        waiting
+            .join()
+            .map_err(|_| "the part of what waits panicked")?,
+    );
     lsp_steps.extend(
         cache
             .join()

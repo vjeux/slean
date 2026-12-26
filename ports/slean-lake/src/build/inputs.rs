@@ -176,6 +176,17 @@ fn trace_of<I: Inputs>(m: &mut JobM<'_>, inputs: &I, so_far: Option<Obj>) -> Res
     Ok(t.finish())
 }
 
+/// The trace that stock Lake gives a job of `inputs` that goes on from `so_far`: slean's build isn't in it.
+pub(crate) fn as_stock<I: Inputs>(
+    m: &mut JobM<'_>,
+    inputs: &I,
+    so_far: Obj,
+) -> Result<Obj, Failed> {
+    let mut t = Traces::of(m, Some(so_far));
+    inputs.trace(&mut t)?;
+    Ok(t.finish())
+}
+
 /// The action that makes `file` of `inputs`, a value of `JobM Unit`: a closure of the job's context and its state.
 fn action_of<I: Inputs>(inputs: I, file: &FilePath) -> Obj {
     let file = Shared::new(file.clone());

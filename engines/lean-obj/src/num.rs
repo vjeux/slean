@@ -440,6 +440,15 @@ impl Nat {
             ))
         })
     }
+
+    /// spec 017 FR54: [`Nat::object_of`] of a number that a module's file has as an object, as an import finds it ([`Nat::imported`]). The file
+    /// doesn't say whether it's a `Nat` or an `Int`, and an `Int` is an object from 2^31 on, where a `Nat` is a scalar up to 2^63.
+    pub fn imported_object(i: &Integer) -> Nat {
+        let n = Nat::object_of(i);
+        // SAFETY: a new number, which only this has.
+        unsafe { slean_rt::nat::mark_mpz_imported(n.as_obj().as_raw()) };
+        n
+    }
 }
 
 /// A heap MPZ object for nonzero trimmed limbs `mag`, negative when `neg`.

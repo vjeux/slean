@@ -61,28 +61,12 @@ pub fn optimize_rc(decl: &Decl, symbols: &Symbols) -> Decl {
     // (`thread_and_prune_jps`) inline the 1-use fast reuse path straight into the `isShared == 0`
     // fall-through! Multi-thread-safe and sound for every function (unique or shared).
     let mut numbers = Numbers::after(params, &cur_body);
-    let split_candidate = split_const_bool_jps(cur_body.clone(), &mut numbers);
+    let split_candidate = split_const_bool_jps(cur_body.clone(), &mut numbers, asks_soon);
     if crate::opt::verify_vars_defined(params, &split_candidate).is_ok() {
         cur_body = split_candidate;
     }
 
-    // Each round leaves a whole program: one that stops early only leaves more to do.
-    for _round in 0..8 {
-        // Round A: `isShared` after an `inc`, and constant `case` discriminants.
-        let (b1, c1) = fold_is_shared_and_cases(&cur_body, &mut FoldEnv::default());
-        // Round B: Thread single-use join points (propagating constant `u8` / variable aliases!)
-        // and remove unreachable dead join points.
-        let (b2, c2) = thread_and_prune_jps(b1, false, &mut numbers);
-        cur_body = b2;
-        if !c1 && !c2 {
-            // Then duplicate tiny flat `Ctor`-allocating join points.
-            let (b3, c3) = thread_and_prune_jps(cur_body, true, &mut numbers);
-            cur_body = b3;
-            if !c3 {
-                break;
-            }
-        }
-    }
+    cur_body = folded_and_threaded(cur_body, true, &mut numbers);
 
     let calls = Calls::of(&cur_body, symbols);
 
@@ -109,6 +93,61 @@ pub fn optimize_rc(decl: &Decl, symbols: &Symbols) -> Decl {
         body: cur_body,
         info: new_info,
     }
+}
+
+/// spec 046 FR15: `decl`, a function with the loop of another one in it (`jit::inline::inline_loops`), where the code goes on by a `Bool`
+/// that the loop gave: each of the loop's ways out goes straight to the code for `true` or for `false`. Nothing is copied. `None`
+/// where there's nothing to do. A proposal, as [`optimize_rc`]'s.
+pub fn thread_answers(decl: &Decl) -> Option<Decl> {
+    let Decl::Fdecl {
+        name,
+        params,
+        ty,
+        body,
+        info,
+    } = decl
+    else {
+        return None;
+    };
+    let mut numbers = Numbers::after(params, body);
+    let split = split_const_bool_jps(body.clone(), &mut numbers, asks_first);
+    if split == *body {
+        return None;
+    }
+    let body = elim_dead_pure(folded_and_threaded(split, false, &mut numbers));
+    let info = Numbers::after(params, &body).note(info);
+    Some(Decl::Fdecl {
+        name: name.clone(),
+        params: params.clone(),
+        ty: ty.clone(),
+        body,
+        info,
+    })
+}
+
+/// `b` with its constant `case`s folded and its join points threaded, in rounds, each of which leaves a whole program: one that stops
+/// early only leaves more to do. `copies`: tiny flat join points that make an object are copied to their jumps, too.
+fn folded_and_threaded(mut b: FnBody, copies: bool, numbers: &mut Numbers) -> FnBody {
+    for _round in 0..8 {
+        // Round A: `isShared` after an `inc`, and constant `case` discriminants.
+        let (b1, c1) = fold_is_shared_and_cases(&b, &mut FoldEnv::default());
+        // Round B: Thread single-use join points (propagating constant `u8` / variable aliases!)
+        // and remove unreachable dead join points.
+        let (b2, c2) = thread_and_prune_jps(b1, false, numbers);
+        b = b2;
+        if c1 || c2 {
+            continue;
+        }
+        if !copies {
+            break;
+        }
+        let (b3, c3) = thread_and_prune_jps(b, true, numbers);
+        b = b3;
+        if !c3 {
+            break;
+        }
+    }
+    b
 }
 
 // ----- Round B0: Pure jump threading for constant-Bool join-point flags (`ExpandResetReuse`) -----
@@ -352,13 +391,24 @@ fn fold_flag_cases_in_body(b: FnBody, flag_var: VarId, val: u8) -> FnBody {
     }
 }
 
+/// Whether a join point's body may be there twice, once for each value of its flag: it isn't large.
+fn asks_soon(b: &FnBody, _flag: VarId) -> bool {
+    const MAX_TWO_WAY_SPLIT_JP_SIZE: usize = 320;
+    count_body_instrs(b) <= MAX_TWO_WAY_SPLIT_JP_SIZE
+}
+
+/// The same where nothing is there twice: it begins by asking for the flag.
+fn asks_first(b: &FnBody, flag: VarId) -> bool {
+    b.instrs.is_empty() && matches!(b.term, Terminal::Case { x, .. } if x == flag)
+}
+
 fn split_const_bool_jps_rec(
     mut b: FnBody,
     consts: &FxMap<VarId, u8>,
     numbers: &mut Numbers,
     budget: &mut usize,
+    twice: fn(&FnBody, VarId) -> bool,
 ) -> FnBody {
-    const MAX_TWO_WAY_SPLIT_JP_SIZE: usize = 320;
     let mut local_consts = consts.clone();
     let mut idx = 0usize;
     while idx < b.instrs.len() {
@@ -393,7 +443,7 @@ fn split_const_bool_jps_rec(
                         &mut seen0,
                         &mut seen1,
                     ) && (seen0 || seen1)
-                        && (!(seen0 && seen1) || count_body_instrs(jb) <= MAX_TWO_WAY_SPLIT_JP_SIZE)
+                        && (!(seen0 && seen1) || twice(jb, ps[flag_idx].x))
                     {
                         *budget -= 1;
                         let Instr::Jdecl(_, ps_owned, jb_owned) = b.instrs.remove(idx) else {
@@ -482,7 +532,7 @@ fn split_const_bool_jps_rec(
                 for p in &ps {
                     jc.remove(&p.x);
                 }
-                let jb2 = split_const_bool_jps_rec(jb, &jc, numbers, budget);
+                let jb2 = split_const_bool_jps_rec(jb, &jc, numbers, budget, twice);
                 instrs.push(Instr::Jdecl(j, ps, jb2));
             }
             Instr::Vdecl(x, ty, e) => {
@@ -520,10 +570,10 @@ fn split_const_bool_jps_rec(
                     }
                     match a {
                         Alt::Ctor(ci, ab) => {
-                            Alt::Ctor(ci, split_const_bool_jps_rec(ab, &c, numbers, budget))
+                            Alt::Ctor(ci, split_const_bool_jps_rec(ab, &c, numbers, budget, twice))
                         }
                         Alt::Default(ab) => {
-                            Alt::Default(split_const_bool_jps_rec(ab, &c, numbers, budget))
+                            Alt::Default(split_const_bool_jps_rec(ab, &c, numbers, budget, twice))
                         }
                     }
                 })
@@ -534,9 +584,14 @@ fn split_const_bool_jps_rec(
     FnBody { instrs, term }
 }
 
-fn split_const_bool_jps(b: FnBody, numbers: &mut Numbers) -> FnBody {
+/// `b` with a join point's flag that every jump gives as a constant taken away: the join point for each value where `twice` says so.
+fn split_const_bool_jps(
+    b: FnBody,
+    numbers: &mut Numbers,
+    twice: fn(&FnBody, VarId) -> bool,
+) -> FnBody {
     let mut budget = 4usize;
-    split_const_bool_jps_rec(b, &FxMap::default(), numbers, &mut budget)
+    split_const_bool_jps_rec(b, &FxMap::default(), numbers, &mut budget, twice)
 }
 
 // ----- Round A: `isShared` after an `inc`, constant `case`s
@@ -2438,6 +2493,88 @@ mod tests {
             let said = of(instrs, term);
             assert!(!reuses(&said), "{what}: {said}");
         }
+    }
+
+    /// spec 046 FR15: a loop put inside its caller gives `true` or `false`, and the caller goes on by that: from each of the loop's ways out
+    /// straight. Where the caller computes something before it asks, that would be there twice: it stays as it is.
+    #[test]
+    fn a_loops_answer_goes_straight_to_its_use() {
+        let word = |x| Param {
+            x,
+            borrow: false,
+            ty: IrType::UInt64,
+        };
+        let flag = |x| Param {
+            x,
+            borrow: false,
+            ty: IrType::UInt8,
+        };
+        let ctor = |cidx| CtorInfo {
+            name: Name::from_dotted("Bool.b"),
+            cidx,
+            size: 0,
+            usize: 0,
+            ssize: 0,
+        };
+        let case = |x, no: FnBody, yes: FnBody| Terminal::Case {
+            tid: Name::from_dotted("Bool").into(),
+            x,
+            x_ty: IrType::UInt8,
+            alts: vec![Alt::Ctor(ctor(0), no), Alt::Ctor(ctor(1), yes)],
+        };
+        let ends = |instrs: Vec<Instr>, term| FnBody { instrs, term };
+        let ret = |x| ends(vec![], Terminal::Ret(Arg::Var(x)));
+        let gives = |x, n| {
+            let n = Expr::Lit(LitVal::Num(Nat::Small(n)), LitObj(n as usize));
+            let jump = Terminal::Jmp(1, vec![Arg::Var(x)]);
+            ends(vec![Instr::Vdecl(x, IrType::UInt8, n)], jump)
+        };
+        // block 1 (3) := `rest`; block 2 (4) := case 1 of 0 => case 2 of 0 => 1 (0) | 1 => 1 (1) | 1 => 2 (4); jmp 2 (5)
+        let of = |rest: FnBody| {
+            let out = ends(vec![], case(2, gives(6, 0), gives(7, 1)));
+            let again = ends(vec![], Terminal::Jmp(2, vec![Arg::Var(4)]));
+            let round = ends(vec![], case(1, out, again));
+            let blocks = vec![
+                Instr::Jdecl(1, vec![flag(3)], rest),
+                Instr::Jdecl(2, vec![word(4)], round),
+            ];
+            let params = vec![flag(1), flag(2), word(5), word(8)];
+            mk_fdecl(
+                "T.f",
+                params,
+                IrType::UInt64,
+                ends(blocks, Terminal::Jmp(2, vec![Arg::Var(5)])),
+            )
+        };
+        let asks = |b: &FnBody, x| body_cases_on_var(b, x);
+        let d = thread_answers(&of(ends(vec![], case(3, ret(5), ret(8))))).expect("a change");
+        let Decl::Fdecl { body, .. } = &d else {
+            panic!("{d:?}");
+        };
+        // one block is left, the loop, and its two ways out return
+        let [Instr::Jdecl(2, _, round)] = &body.instrs[..] else {
+            panic!("{body:?}");
+        };
+        assert!(!asks(body, 3), "nobody asks for the answer: {body:?}");
+        let Terminal::Case { alts, .. } = &round.term else {
+            panic!("{round:?}");
+        };
+        let Terminal::Case { alts: out, .. } = &alts[0].body().term else {
+            panic!("{round:?}");
+        };
+        assert_eq!([out[0].body(), out[1].body()], [&ret(5), &ret(8)]);
+        assert_eq!(alts[1].body().term, Terminal::Jmp(2, vec![Arg::Var(4)]));
+        // what the code does before it asks isn't there twice, so it stays
+        let first = Instr::Vdecl(
+            9,
+            IrType::UInt64,
+            Expr::Fap(
+                Name::from_dotted("UInt64.add"),
+                vec![Arg::Var(5), Arg::Var(8)],
+            ),
+        );
+        let later = ends(vec![first], case(3, ret(9), ret(8)));
+        assert!(thread_answers(&of(later)).is_none());
     }
 
     /// spec 046 FR8: a small join point is copied to each of its jumps, one of which gives it an erased

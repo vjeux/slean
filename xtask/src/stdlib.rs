@@ -1419,12 +1419,16 @@ enum Pgo {
 }
 
 impl Pgo {
-    /// Its rustc flag, for every crate of a build.
-    fn rustflag(&self) -> Option<String> {
+    /// Its rustc flags, for every crate of a build. (Without the last one LLVM makes small whatever isn't among the hottest: of a program as
+    /// large as slean everything but a twentieth of what its training counts, so also what other work than the training's runs all the time.)
+    fn rustflags(&self) -> Vec<String> {
         match self {
-            Pgo::Off => None,
-            Pgo::Generate => Some("-Cprofile-generate".to_string()),
-            Pgo::Use(p) => Some(format!("-Cprofile-use={}", p.display())),
+            Pgo::Off => vec![],
+            Pgo::Generate => vec!["-Cprofile-generate".to_string()],
+            Pgo::Use(p) => vec![
+                format!("-Cprofile-use={}", p.display()),
+                "-Cllvm-args=-pgso=false".to_string(),
+            ],
         }
     }
 }
@@ -1491,7 +1495,7 @@ fn binary_rustflags(profile: &str, instrumented: bool, pgo: &Pgo, asan: bool) ->
     if profile.starts_with("release") && !instrumented && static_relocation() {
         flags.push("-Crelocation-model=static".to_string());
     }
-    flags.extend(pgo.rustflag());
+    flags.extend(pgo.rustflags());
     // spec 004: `--cfg slean_no_crosscheck` on every build but the PGO ones. A no-op since
     // check mode went (Phase 1B step 4), it keeps the gate builds' codegen flags, and so their
     // target directory (target/<triple>/gate), as they were: drop it only with a change that
@@ -1508,7 +1512,7 @@ fn binary_rustflags(profile: &str, instrumented: bool, pgo: &Pgo, asan: bool) ->
 /// the linker makes those of the library's own functions direct.
 fn library_rustflags(pgo: &Pgo) -> Vec<String> {
     let relax = static_relocation().then(|| "-Zrelax-elf-relocations=yes".to_string());
-    relax.into_iter().chain(pgo.rustflag()).collect()
+    relax.into_iter().chain(pgo.rustflags()).collect()
 }
 
 /// Whether the symbol scan builds the toolchain's libraries under the binaries' own target and
@@ -2436,7 +2440,7 @@ mod tests {
         for pgo in [Pgo::Off, Pgo::Use("/p.profdata".into())] {
             let mut binary = binary_rustflags("release", false, &pgo, false);
             assert_eq!(binary.iter().any(of_position), super::static_relocation());
-            binary.retain(|f| f.contains("profile-use"));
+            binary.retain(|f| pgo.rustflags().contains(f));
             let library = library_rustflags(&pgo);
             assert!(!library.iter().any(of_position));
             assert_eq!(
@@ -2489,8 +2493,8 @@ mod tests {
         );
         let p = std::path::PathBuf::from("/t/slean.profdata");
         assert_eq!(
-            binary_rustflags("release", false, &Pgo::Use(p), false)[static_reloc.len()],
-            "-Cprofile-use=/t/slean.profdata"
+            binary_rustflags("release", false, &Pgo::Use(p), false)[static_reloc.len()..],
+            ["-Cprofile-use=/t/slean.profdata", "-Cllvm-args=-pgso=false"]
         );
     }
 

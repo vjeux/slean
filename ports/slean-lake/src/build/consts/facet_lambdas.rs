@@ -190,6 +190,13 @@ fetch_mapped_lambdas! {
 
 // ----- Artifact facets: `fetchOLeanCore` and the `ilean`, `c`, `bc` facets.
 
+/// The trace of the job of an artifact of a module's, the file with the trace `art`: `<caption>`, that one and Lean's, where it's `lean`.
+pub(crate) fn trace_of_art(caption: &str, art: Obj, lean: Option<Obj>) -> Obj {
+    use crate::build::trace::{build_trace_mix, build_trace_nil};
+    let all = [Some(art), lean].into_iter().flatten();
+    all.fold(build_trace_nil(LString::new(caption)), build_trace_mix)
+}
+
 /// `(← mod.<src>.fetch).mapM (sync := true) fun arts => do let some art := pick arts | error
 /// err; newTrace s!"{mod.name}:{facet}"; addTrace art.trace; [addLeanTrace]; return art.path`.
 #[allow(clippy::too_many_arguments)]
@@ -257,14 +264,12 @@ fn fetch_art_core(
                 .set(0, log.push(entry).into_obj());
             return Obj::new_ctor(1, [pos, state], 0).finish();
         };
-        let mut t = crate::build::trace::build_trace_nil(LString::new(&caption));
-        t = crate::build::trace::build_trace_mix(t, crate::config::artifact::artifact_trace(&art));
-        if add_lean {
-            t = crate::build::trace::build_trace_mix(
-                t,
-                args[5].ctor().expect("a BuildContext").field(2).clone(),
-            );
-        }
+        let lean = || args[5].ctor().expect("a BuildContext").field(2).clone();
+        let t = trace_of_art(
+            &caption,
+            crate::config::artifact::artifact_trace(&art),
+            add_lean.then(lean),
+        );
         state.make_mut().expect("a JobState").set(1, t);
         Obj::new_ctor(
             0,

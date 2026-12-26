@@ -838,6 +838,7 @@ slean-lake	util::binder::lean_consts	G_L_LEAN_PARSER_TERM_BINDERIDENT	static	imm
 slean-lake	util::git_prefetch	STATE	lock	process	lake's own orchestration of its one build, outside the module sessions it runs (spec 044 DEC-8)
 slean-lake	util::ordered_tag_attribute::lean_consts	G_L_LEAN_INSTINHABITEDATTRIBUTEIMPL_DEFAULT	static	immutable	global! reader of l_Lean_instInhabitedAttributeImpl_default: a builtin global its module initializer stores once, in the pristine phase
 slean-lean	compiler::lcnf::arena	ACTIVE	thread-local	thread	the arena this thread's simplifier lends the local context's lookups for one synchronous constant-folder call (spec 023 FR86): set by with_active, taken back when the call returns
+slean-lean	compiler::lcnf::arena::steps	ASIDE	thread-local	thread	whether this thread does work beside Lean's, of which nothing is written into the log of the passes (spec 023 FR130): set by aside for one synchronous call, put back when it ends
 slean-lean	compiler::lcnf::aux_decl_cache	AUX_DECL_CACHE_EXT	static	immutable	global! reader of l_Lean_Compiler_LCNF_auxDeclCacheExt: a builtin global its module initializer stores once, in the pristine phase
 slean-lean	compiler::lcnf::base_types	BASE_TYPE_EXT	static	immutable	global! reader of l_Lean_Compiler_LCNF_baseTypeExt: a builtin global its module initializer stores once, in the pristine phase
 slean-lean	compiler::lcnf::basic_ports::derived	G_L_LEAN_COMPILER_LCNF_INSTINHABITEDLITVALUE_DEFAULT	static	immutable	global! reader of l_Lean_Compiler_LCNF_instInhabitedLitValue_default: a builtin global its module initializer stores once, in the pristine phase
@@ -849,6 +850,7 @@ slean-lean	compiler::lcnf::impure::infer_borrow	INST_MONAD_COMPILER_M	static	imm
 slean-lean	compiler::lcnf::impure::to_impure_type	IMPURE_TRIVIAL_STRUCTURE_INFO_EXT	static	immutable	global! reader of l___private_Lean_Compiler_LCNF_ToImpureType_0__Lean_Compiler_LCNF_impureTrivialStructureInfoExt: a builtin global its module initializer stores once, in the pristine phase
 slean-lean	compiler::lcnf::infer_type	INST_INHABITED_EXPR	static	immutable	global! reader of l_Lean_instInhabitedExpr: a builtin global its module initializer stores once, in the pristine phase
 slean-lean	compiler::lcnf::casts	TABLES	thread-local	thread	a stack of this thread's runs of the compiler in progress, innermost last, each popped when its run ends: which proofs a run's casts go by
+slean-lean	compiler::lcnf::copies	OWN	thread-local	thread	what a call gets in this thread's innermost run of the compiler where Lean's takes a copy that isn't right for it (spec 023 FR130): set as a run begins, put back when it ends
 slean-lean	compiler::lcnf::lctx_store	STORES	thread-local	thread	a stack of this thread's calls in progress, innermost last, each popped when its call returns: the LCNF local-context stores of the runs
 slean-lean	compiler::lcnf::main_decls	PROFILE_ACTIONS_COMPILER	thread-local	thread	a stack of this thread's calls in progress, innermost last, each popped when its call returns: the actions of the profileit calls, each taken by its own closure on this thread (spec 003 FR13)
 slean-lean	compiler::lcnf::mono_types	MONO_TYPE_EXT	static	immutable	global! reader of l_Lean_Compiler_LCNF_monoTypeExt: a builtin global its module initializer stores once, in the pristine phase
@@ -2613,6 +2615,7 @@ slean-driver	deferred_init::ensure_frontend	DONE	atomic	process	a deferring proc
 slean-driver	deferred_init::ensure_frontend	LOCK	lock	process	a deferring process's own start-up (the watchdog, spec 031 FR124; a program, spec 035 FR33), outside any session
 slean-driver	deferred_init::ensure_frontend	INITIALIZING	thread-local	thread	a flag of this thread, set and cleared around its own work: the frontend's deferred initialization runs on it
 slean-rt-core	startup	INITIALIZER	once	immutable	registered once at start-up, before any session (the watchdog's deferring initializer, spec 031 FR124): the same whatever ran before
+slean-lean	server::server::watchdog	TO_COME	lock	process	the references that the language server's workers have announced, and the questions that wait for them (spec 043 FR12): its watchdog's own state, which runs no session
 slean-lean	server::server::watchdog::ensure_frontend	STARTED	once	process	the language server's watchdog's own state (spec 031 FR124), which runs no session
 slean-driver	crate	SLEAN_BINARY	atomic	immutable	set once at the very start of slean's own `main`, before any session: whether the process is slean's binary, the same whatever ran before
 slean-lean	parser::safe::lams	COLLECTED	thread-local	thread	a set of this thread, made and dropped around one collection of a parser's tokens or kinds (spec 023 FR90)

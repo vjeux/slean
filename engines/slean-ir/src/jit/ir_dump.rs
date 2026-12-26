@@ -14,7 +14,7 @@ use slean_base::hash::table::by_key;
 use crate::name::Name;
 use crate::opt::judged::Verdict;
 use crate::opt::loops::{Shapes, Unpacked};
-use crate::opt::own::{self, Certificate, Granted, OnArray, Sig, Sigs};
+use crate::opt::own::{self, Certificate, Found, Granted, OnArray, Sig, Sigs};
 use crate::opt::reuse::{Waiting, join_numbers, second_check};
 use crate::types::{
     Alt, Arg, CtorInfo, Decl, Expr, ExternEntry, FnBody, Instr, IrType, LitVal, Param, Terminal,
@@ -600,6 +600,136 @@ pub(super) fn damaged_change(
     for (what, state) in states.iter().step_by(step(states.len(), some)) {
         from(&mut out, old, Some(state));
         say(&mut out, what, old, new, Some(state));
+    }
+    out
+}
+
+/// How many damaged copies [`damaged_inline`] writes of one function with others' code in it, at most: of the new code, of the old
+/// one, and of a callee's; of one function in how many; and of none that has more instructions than this.
+const INLINE_DAMAGE: [usize; 3] = [6, 2, 2];
+const INLINE_DAMAGED: usize = 4;
+const INLINE_DAMAGED_SIZE: usize = 400;
+
+/// `old`, the functions whose code `new` has in the place of calls, and what the check says of `new` and of copies damaged on
+/// purpose: of the new code, of the old one, and of the callees', each with what was done to it (spec 048 FR10). With each yes the
+/// certificate that Lean's version has to accept, also where this one refuses only for what that doesn't read, and with each other no
+/// that of the undamaged one. After each function that was there before comes what the first check says of it.
+pub(super) fn damaged_inline(
+    old: &Decl,
+    new: &Decl,
+    callee: &dyn Fn(&Name) -> Option<std::sync::Arc<Decl>>,
+    path: Path,
+    env: &dyn super::JitEnv,
+    sigs: &Sigs,
+) -> String {
+    let with = |d: &Decl, body: &FnBody| {
+        let mut d = d.clone();
+        if let Decl::Fdecl { body: b, .. } = &mut d {
+            *b = body.clone();
+        }
+        d
+    };
+    let body = |d: &Decl| match d {
+        Decl::Fdecl { body, .. } => body.clone(),
+        Decl::Extern { .. } => unreachable!(),
+    };
+    let notes = Notes::default();
+    let written = |d: &Decl| line(d, path, &notes, env, sigs);
+    let certified =
+        |old: &Decl, new: &Decl, callee: &dyn Fn(&Name) -> Option<std::sync::Arc<Decl>>| {
+            crate::opt::judged::inline_verdict(old, new, callee, sigs)
+        };
+    // (a refusal of the undamaged one has no certificate: Lean's version is not asked)
+    let first = certified(old, new, callee);
+    let name = |f: &Name| {
+        let mut o = Out(String::new());
+        o.word(&f.to_string());
+        o.0[1..].to_string()
+    };
+    let mut callees: Vec<Name> = first.1.callees().cloned().collect();
+    callees.sort_by_cached_key(|f| f.to_string());
+    callees.dedup();
+    let mut out = String::new();
+    let from = |out: &mut String, old: &Decl, other: Option<&Decl>| {
+        let own = |d: &Decl| verdict(d, &notes, sigs).replace('\n', " ");
+        *out += &format!("before {}\nown {}\n", written(old), own(old));
+        for f in &callees {
+            let d = other.filter(|d| d.name() == f).cloned();
+            let Some(d) = d.or_else(|| callee(f).map(|d| (*d).clone())) else {
+                continue;
+            };
+            *out += &format!("callee {}\nown {}\n", written(&d), own(&d));
+        }
+    };
+    let say = |out: &mut String, what: &str, new: &Decl, said: &(Result<(), String>, Found)| {
+        let (told, cert) = match (said, &first) {
+            ((Ok(()), c), _) => ("yes".to_string(), c.text(&name)),
+            ((Err(e), c), _) if e.ends_with("(beyond the proof)") => {
+                (format!("no {e}"), c.text(&name))
+            }
+            ((Err(e), _), (Ok(()), c)) => (format!("no {e}"), c.text(&name)),
+            ((Err(e), _), _) => (format!("no {e}"), "none".to_string()),
+        };
+        *out += &format!(
+            "after {}\ncert {cert}\ninline {what}: {told}\n",
+            written(new)
+        );
+    };
+    from(&mut out, old, None);
+    say(&mut out, "nothing", new, &first);
+    // (which of them: another part of the kinds for each function, the same one in every run)
+    let of_name = old.name().to_string();
+    let turn = (of_name.bytes()).fold(7usize, |h, b| h.wrapping_mul(31).wrapping_add(b.into()));
+    let size = super::inline::size(&body(new));
+    if first.0.is_err() || turn % INLINE_DAMAGED != 0 || size > INLINE_DAMAGED_SIZE {
+        return out;
+    }
+    let turn = turn / INLINE_DAMAGED;
+    let reads = |f: &Name| sigs(f).is_some_and(|s| s.element.is_some());
+    let copies = |b: &FnBody| {
+        let mut copies = super::damage::changed_copies(b, &reads);
+        copies.extend(super::damage::other_ends(b));
+        let two = super::damage::ambiguous(b, &join_numbers(b)).into_iter();
+        copies.extend(two.map(|b| ("a join point given another's number".to_string(), b)));
+        copies
+    };
+    let some = |copies: Vec<(String, FnBody)>, n: usize| {
+        let step = copies.len().div_ceil(n).max(1);
+        copies.into_iter().skip(turn % step).step_by(step)
+    };
+    let [of_new, of_old, of_callee] = INLINE_DAMAGE;
+    for (what, b) in some(copies(&body(new)), of_new) {
+        let new = with(new, &b);
+        say(&mut out, &what, &new, &certified(old, &new, callee));
+    }
+    for (what, b) in some(copies(&body(old)), of_old) {
+        let old = with(old, &b);
+        from(&mut out, &old, None);
+        say(
+            &mut out,
+            &format!("in the old code, {what}"),
+            new,
+            &certified(&old, new, callee),
+        );
+    }
+    if let Some(d) = callees.get(turn % callees.len().max(1)).and_then(callee) {
+        for (what, b) in some(copies(&body(&d)), of_callee) {
+            let d = std::sync::Arc::new(with(&d, &b));
+            from(&mut out, old, Some(&d));
+            let other = |f: &Name| {
+                if f == d.name() {
+                    Some(d.clone())
+                } else {
+                    callee(f)
+                }
+            };
+            say(
+                &mut out,
+                &format!("in the callee, {what}"),
+                new,
+                &certified(old, new, &other),
+            );
+        }
     }
     out
 }

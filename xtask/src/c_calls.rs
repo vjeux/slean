@@ -505,7 +505,7 @@ mod tests {
     use slean_ir::c_fn::Counts;
     use slean_ir::library::ModuleAt;
     use slean_ir::types::{Callable as _, Decl, IrType};
-    use std::collections::BTreeMap;
+    use std::collections::{BTreeMap, BTreeSet};
     use std::path::Path;
 
     /// The externs of stock Lean's module `module`.
@@ -581,6 +581,122 @@ mod tests {
                 assert_eq!(borrows.get(array), Some(&true), "{f:?}");
             }
         }
+    }
+
+    /// Functions that `lean.h` defines, which stock Lean's C compiler writes where they're called, and that slean's compiled code calls:
+    /// why, and which. (Of every version of Lean that slean is made for.)
+    const CALLED: &[(&str, &[&str])] = &[
+        (
+            "it makes an object, or waits for one: the call is the least of it",
+            &[
+                "lean_mk_empty_array_with_capacity",
+                "lean_mk_empty_byte_array",
+                "lean_mk_empty_float_array",
+                "lean_mk_thunk",
+                "lean_task_bind",
+                "lean_task_get_own",
+                "lean_task_map",
+                "lean_task_spawn",
+                "lean_thunk_get_own",
+                "lean_thunk_pure",
+            ],
+        ),
+        (
+            "it's nothing but a call of the runtime's in C, too",
+            &[
+                "lean_byte_array_dec_lt",
+                "lean_sarray_dec_eq",
+                "lean_string_dec_lt",
+            ],
+        ),
+        (
+            "a constant, which nobody asks for again and again",
+            &[
+                "lean_get_max_ctor_fields",
+                "lean_get_max_ctor_num_objs",
+                "lean_get_max_ctor_scalars_size",
+                "lean_get_max_ctor_tag",
+                "lean_get_usize_size",
+                "lean_internal_is_stage0",
+                "lean_manual_get_root",
+                "lean_system_platform_target",
+                "lean_version_get_is_release",
+                "lean_version_get_major",
+                "lean_version_get_minor",
+                "lean_version_get_patch",
+                "lean_version_get_special_desc",
+            ],
+        ),
+        (
+            "once for an array or a string as a whole, which is made of another one",
+            &[
+                "lean_array_mark_linear",
+                "lean_array_propagate_mark",
+                "lean_sarray_mark_linear",
+                "lean_sarray_propagate_mark",
+                "lean_string_mark_linear",
+                "lean_string_propagate_mark",
+            ],
+        ),
+        (
+            "still to be done: a few instructions in C, and the call is most of what it takes",
+            &[
+                "lean_array_pop",
+                "lean_expr_data",
+                "lean_int_div_exact",
+                "lean_int_neg_succ_of_nat",
+                "lean_is_exclusive_obj",
+                "lean_is_scalar",
+                "lean_nat_div_exact",
+                "lean_nat_hash",
+                "lean_obj_tag_nat",
+                "lean_ptr_addr",
+                "lean_runtime_hold",
+                "lean_strict_and",
+                "lean_strict_or",
+                "lean_uint16_of_nat_mk",
+                "lean_uint32_mix_hash",
+                "lean_uint32_of_nat_mk",
+                "lean_uint64_mul_mod",
+                "lean_uint64_of_nat_mk",
+                "lean_uint8_of_nat_mk",
+                "lean_usize_of_nat_mk",
+                "lean_void_mk",
+            ],
+        ),
+        (
+            "still to be done: a character put to a string takes a third longer than in C",
+            &["lean_string_push"],
+        ),
+    ];
+
+    /// spec 015 FR117: a function that `lean.h` defines and a declaration of Lean's library names is instructions in compiled code, or is
+    /// named here with the reason for the call. (What another version of Lean has as well may stay here.)
+    #[test]
+    fn what_lean_h_defines_is_instructions_or_has_a_reason() {
+        let Some(stock) = slean_test_env::stock_lean() else {
+            return;
+        };
+        let modules = crate::stock_lean::modules(&stock, &["Init", "Std", "Lean", "Lake"]).unwrap();
+        let externs = modules.values().flat_map(|m| externs(&stock, m));
+        let named: BTreeSet<String> = externs
+            .filter_map(|d| d.names_in_c().map(str::to_string))
+            .collect();
+        let defined = |s: &str| slean_ir::c_types::in_header(s).is_some_and(|f| f.inline);
+        let called: BTreeSet<&str> = (named.iter().map(String::as_str))
+            .filter(|s| defined(s) && !slean_ir::jit::has_instructions(s))
+            .collect();
+        let listed: BTreeSet<&str> = CALLED.iter().flat_map(|(_, of)| *of).copied().collect();
+        let no_reason: Vec<_> = called.difference(&listed).collect();
+        assert!(
+            no_reason.is_empty(),
+            "called without a reason here: {no_reason:?}"
+        );
+        let no_call: Vec<_> = listed
+            .iter()
+            .filter(|s| defined(s) && !called.contains(*s))
+            .collect();
+        assert!(no_call.is_empty(), "never called: {no_call:?}");
     }
 
     /// spec 015 FR100: a function's result is an object where the table says so, as in each declaration of Lean's library

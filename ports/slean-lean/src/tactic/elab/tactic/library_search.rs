@@ -209,7 +209,8 @@ pub fn exact_q(
                 false,
                 lean_types::Option::none(),
                 lean_types::Option::some(initial_state.clone()),
-                false,
+                // (`tacticErrorAsInfo`'s default: one that can't be read back is said so, and the others are still listed.)
+                true,
             )?;
         }
         if !require_close {

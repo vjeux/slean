@@ -1,12 +1,11 @@
 import Lean
 /-!
-# Machine code in place of the functions on words, floating-point numbers and arrays
+# Machine code in place of the functions on numbers and arrays
 
-Where Lean's library names a function of `lean.h` on numbers of a fixed width (`UInt8.add` is `lean_uint8_add`), on floating-point numbers, on
-arrays of bytes and of floating-point numbers, for a change of an `Array`, or for the difference of two natural numbers, slean's code generator
-writes a few instructions of Cranelift's in its place (spec 015 FR110, FR114, FR116, FR66). This file says what each of these instructions
-does, has the instructions of each function as the generator writes them, and proves that they give what Lean's definition gives, for all
-operands.
+Where Lean's library names a function of `lean.h` on numbers of a fixed width (`UInt8.add` is `lean_uint8_add`), on natural numbers and
+integers, on floating-point numbers, on arrays of bytes and of floating-point numbers, or for a change of an `Array`, slean's code generator
+writes a few instructions of Cranelift's in its place (spec 015 FR110, FR114 to FR118). This file says what each of these instructions does,
+has the instructions of each function as the generator writes them, and proves that they give what Lean's definition gives, for all operands.
 
 The part between the two headings below is the generator's: `the_proved_instructions_are_the_generators` (slean-ir) writes it anew from the
 code that compiles programs, and fails where this file has something else. So these functions can't change without their proof, and the
@@ -23,7 +22,7 @@ table says only where they are:
 | `from_boxed`: what is taken out of a box | `engines/slean-ir/src/jit/ops.rs` `Translator::unbox_small` | `caa13e3e` |
 | `boxed` | `engines/slean-ir/src/jit/ops.rs` `Translator::box_usize_small` | `42be9e9f` |
 | `lean_float_add`, `lean_float32_minimum_number`, `lean_float_of_bits` and the others | `engines/slean-ir/src/jit/ops.rs` `Translator::float` | `64bc6e5b` |
-| `lean_float_to_uint8`, `lean_int64_to_float32`, `lean_float_to_float32` and the others | `engines/slean-ir/src/jit/ops.rs` `Translator::run` | `63b3e052` |
+| `lean_float_to_uint8`, `lean_int64_to_float32`, `lean_float_to_float32` and the others | `engines/slean-ir/src/jit/ops.rs` `Translator::run` | `95d7047c` |
 | `lean_byte_array_get`, `lean_float_array_uset`, `lean_sarray_size` and the others | `engines/slean-ir/src/jit/ops.rs` `Translator::scalar_array` | `7c35f724` |
 | `lean_array_set` in every form | `engines/slean-ir/src/jit/ops.rs` `Translator::array_set` | `54adbac4` |
 | `lean_array_uset`, `lean_array_fset` | `engines/slean-ir/src/jit/ops.rs` `Translator::array_uset` | `0b63ba7e` |
@@ -33,17 +32,37 @@ table says only where they are:
 | `leaves.lean_nat_mod`, `ofSmall.leaves.lean_nat_mod` | `engines/slean-ir/src/jit/leaves.rs` `Translator::nat_leaves` | `3eb97c5c` |
 | `Leaves`: the numbers that `leaves` is given | `engines/slean-ir/src/jit/leaves.rs` `Leaves::of` | `b4f0e579` |
 | `lean_nat_sub` in every form | `engines/slean-ir/src/jit/ops.rs` `Translator::nat_sub` | `c9f4adc5` |
+| `lean_nat_add` in every form | `engines/slean-ir/src/jit/ops.rs` `Translator::nat_add` | `3fa2fbee` |
+| `inRoom.lean_nat_add` | `engines/slean-ir/src/jit/small.rs` `Translator::sum_in_room` | `314955c9` |
+| `lean_nat_mul` in every form | `engines/slean-ir/src/jit/ops.rs` `Translator::nat_mul` | `28905b75` |
+| `lean_nat_div`, `lean_nat_mod`, and where one is known small | `engines/slean-ir/src/jit/ops.rs` `Translator::nat_div_mod` | `11569161` |
+| `byPower.lean_nat_div`, `byOther.lean_nat_mod` and the others by a literal | `engines/slean-ir/src/jit/divisor.rs` `Translator::nat_by_literal` | `a0c99a3b` |
+| `Divisor`: the numbers that `byOther` is given | `engines/slean-ir/src/jit/divisor.rs` `Divisor::of` | `7e797be0` |
+| `lean_nat_land`, `lean_nat_lor`, `lean_nat_lxor` in every form | `engines/slean-ir/src/jit/ops.rs` `Translator::nat_bits` | `f7c8bab8` |
+| `lean_nat_shiftr` in every form | `engines/slean-ir/src/jit/ops.rs` `Translator::nat_shr` | `490db8c0` |
+| `lean_nat_pred`, `ofSmall.lean_nat_pred` | `engines/slean-ir/src/jit/ops.rs` `Translator::nat_pred` | `7a37bd61` |
+| `lean_nat_dec_eq`, `lean_nat_dec_lt`, `lean_nat_dec_le` in every form | `engines/slean-ir/src/jit/ops.rs` `Translator::cmp_small` | `cd0d6b06` |
+| `lean_nat_abs` | `engines/slean-ir/src/jit/ops.rs` `Translator::nat_abs` | `c29fb8d7` |
+| `lean_nat_to_int` | `engines/slean-ir/src/jit/ops.rs` `Translator::nat_to_int` | `6ca4af71` |
+| `lean_int_add`, `lean_int_sub`, `lean_int_mul` | `engines/slean-ir/src/jit/ops.rs` `Translator::small_int` | `dc98dace` |
+| `lean_int_neg` | `engines/slean-ir/src/jit/ops.rs` `Translator::int_neg` | `cf0268e9` |
+| `lean_int_div`, `lean_int_mod`, `lean_int_ediv`, `lean_int_emod` | `engines/slean-ir/src/jit/ops.rs` `Translator::int_divide` | `34523fc7` |
+| `lean_int_dec_lt`, `lean_int_dec_le` | `engines/slean-ir/src/jit/ops.rs` `Translator::int_cmp` | `dec0f502` |
+| `lean_int_dec_nonneg` | `engines/slean-ir/src/jit/ops.rs` `Translator::int_nonneg` | `38b19312` |
 
-A function has more than one form where the generator knows something of the operand: a divisor that's a literal (`byLiteral`), a word whose
-top bit is clear (`ofMasked`), a number that this code has just boxed (`ofBoxed`), an array's index that is small (`atSmall`) or that it has
-just boxed (`atBoxed`), and an array that nothing else holds (`heldOnce`). A remainder by a literal that only a comparison with another literal reads is that comparison (`leaves`), and no
-remainder is computed. An operation on two natural numbers has one more where it
-knows that both are small (`ofSmall`), that the first or the last one is (`ofFirstSmall`, `ofLastSmall`), and that they are one variable
-(`ofItself`). `noBorrow` is for a machine that can't choose by a subtraction's borrow.
+A function has more than one form where the generator knows something of the operand: a divisor, a factor or a shift that's a literal
+(`byLiteral`; of a product's first factor `byFirst`), a word whose top bit is clear (`ofMasked`), a number that this code has just boxed
+(`ofBoxed`), an array's index that is small (`atSmall`) or that it has just boxed (`atBoxed`), and an array that nothing else holds
+(`heldOnce`). A remainder by a literal that only a comparison with another literal reads is that comparison (`leaves`), and no remainder is
+computed. An operation on two natural numbers has one more where it knows that both are small (`ofSmall`), that the first or the last one is
+(`ofFirstSmall`, `ofLastSmall`), and that they are one variable (`ofItself`). A natural number is divided by a literal that's a power of two
+(`byPower`) or none (`byOther`), and a literal is added to one that has room for it (`inRoom`). `noBorrow` is for a machine that can't choose
+by a subtraction's borrow.
 
 What Cranelift makes of an instruction for a processor isn't here, and nor is what the runtime's functions answer for a number that is an
-object, or make of an array that somebody else holds or that's full: they are the parameters of the functions below, under their names in C
-(slean-ir's tests/c_functions.rs asks them on numbers at every edge).
+object, or make of a word that has no room in a small one, or of an array that somebody else holds or that's full: they are the parameters of
+the functions below, under their names in C (slean-ir's tests/c_functions.rs asks them on numbers at every edge). What the theorems say of a
+number that is an object is which of them is asked, and of what.
 
 **Taken for granted of floating-point numbers:** that an instruction does what IEEE 754 says, as the definitions below have it by the bits
 alone (a comparison, `fmin`, `fmax`, a conversion), or as Lean's own model of a `Float` has it (`Float.Model`: a sum, a difference, a product
@@ -144,6 +163,10 @@ def iadd (a b : BitVec w) : BitVec w := a + b
 def isub (a b : BitVec w) : BitVec w := a - b
 def imul (a b : BitVec w) : BitVec w := a * b
 def ineg (a : BitVec w) : BitVec w := -a
+/-- A number below 0 without its sign; of the least one that's itself, 2 to the power of `w - 1` where it's read without a sign. -/
+def iabs (a : BitVec w) : BitVec w := a.abs
+/-- The upper half of the product of two numbers without a sign. -/
+def umulhi (a b : BitVec w) : BitVec w := BitVec.ofNat w (a.toNat * b.toNat / 2 ^ w)
 def band (a b : BitVec w) : BitVec w := a &&& b
 def bor (a b : BitVec w) : BitVec w := a ||| b
 def bxor (a b : BitVec w) : BitVec w := a ^^^ b
@@ -170,6 +193,7 @@ def bit (b : Bool) : BitVec 8 := if b then 1#8 else 0#8
 def icmp_eq (a b : BitVec w) : BitVec 8 := bit (a == b)
 def icmp_ult (a b : BitVec w) : BitVec 8 := bit (a.ult b)
 def icmp_ule (a b : BitVec w) : BitVec 8 := bit (a.ule b)
+def icmp_ugt (a b : BitVec w) : BitVec 8 := bit (b.ult a)
 def icmp_slt (a b : BitVec w) : BitVec 8 := bit (a.slt b)
 def icmp_sgt (a b : BitVec w) : BitVec 8 := bit (b.slt a)
 def icmp_sle (a b : BitVec w) : BitVec 8 := bit (a.sle b)
@@ -178,6 +202,12 @@ def icmp_uge (a b : BitVec w) : BitVec 8 := bit (b.ule a)
 
 /-- A difference, and whether it's below 0: the number before it wraps around. -/
 def usub_overflow (a b : BitVec w) : BitVec w × BitVec 8 := (a - b, bit (a.ult b))
+/-- A sum, and whether it has no room in the width. -/
+def uadd_overflow (a b : BitVec w) : BitVec w × BitVec 8 := (a + b, bit (a.uaddOverflow b))
+/-- An operation on numbers with a sign, and whether its result has no room in the width. -/
+def sadd_overflow (a b : BitVec w) : BitVec w × BitVec 8 := (a + b, bit (a.saddOverflow b))
+def ssub_overflow (a b : BitVec w) : BitVec w × BitVec 8 := (a - b, bit (a.ssubOverflow b))
+def smul_overflow (a b : BitVec w) : BitVec w × BitVec 8 := (a * b, bit (a.smulOverflow b))
 
 def select (c : BitVec 8) (a b : BitVec w) : BitVec w := if c != 0 then a else b
 def uextend (v : Nat) (a : BitVec w) : BitVec v := a.setWidth v
@@ -332,6 +362,8 @@ def storeN (m : Mem) (p n v : Nat) : Mem := fun q => if p ≤ q ∧ q < p + n th
 
 def load (w : Nat) (m : Mem) (p : BitVec 64) (off : Nat) : BitVec w := BitVec.ofNat w (loadN m ((p.toNat + off) % 2 ^ 64) (w / 8))
 def store (m : Mem) (v : BitVec w) (p : BitVec 64) (off : Nat) : Mem := storeN m ((p.toNat + off) % 2 ^ 64) (w / 8) v.toNat
+/-- `v` less at `p`, in one step that no other thread comes between. (What was there goes to nobody here.) -/
+def atomic_rmw_sub (m : Mem) (p : BitVec 64) (v : BitVec w) : Mem := store m (load w m p 0 - v) p 0
 
 /-! ## The instructions, as slean's code generator writes them -/
 
@@ -2154,24 +2186,21 @@ def ofBoxed.lean_int64_of_int (lean_int64_of_big_int : BitVec 64 → BitVec 64) 
     return v7
 
 def lean_int64_to_int_sint (lean_big_int64_to_int : BitVec 64 → BitVec 64) (v0 : BitVec 64) : Option (BitVec 64) := do
-  let v1 := iconst 64 0xffffffff80000000
-  let v2 := icmp_sge v0 v1
-  let v3 := iconst 64 0x7fffffff
-  let v4 := icmp_sle v0 v3
-  let v5 := band v2 v4
-  if v5 != 0 then
-    let v7 := ireduce 32 v0
-    let v8 := uextend 64 v7
-    let v9 := iconst 64 0x1
-    let v10 := ishl v8 v9
-    let v11 := iconst 64 0x1
-    let v12 := bor v10 v11
-    let v6 := v12
-    return v6
+  let v1 := ireduce 32 v0
+  let v2 := sextend 64 v1
+  let v3 := icmp_eq v2 v0
+  if v3 != 0 then
+    let v5 := uextend 64 v1
+    let v6 := iconst 64 0x1
+    let v7 := ishl v5 v6
+    let v8 := iconst 64 0x1
+    let v9 := bor v7 v8
+    let v4 := v9
+    return v4
   else
-    let v13 := lean_big_int64_to_int v0
-    let v6 := v13
-    return v6
+    let v10 := lean_big_int64_to_int v0
+    let v4 := v10
+    return v4
 
 def lean_int64_to_int8 (v0 : BitVec 64) : Option (BitVec 8) := do
   let v1 := ireduce 8 v0
@@ -2386,24 +2415,21 @@ def ofBoxed.lean_isize_of_int (lean_isize_of_big_int : BitVec 64 → BitVec 64) 
     return v7
 
 def lean_isize_to_int (lean_big_int64_to_int : BitVec 64 → BitVec 64) (v0 : BitVec 64) : Option (BitVec 64) := do
-  let v1 := iconst 64 0xffffffff80000000
-  let v2 := icmp_sge v0 v1
-  let v3 := iconst 64 0x7fffffff
-  let v4 := icmp_sle v0 v3
-  let v5 := band v2 v4
-  if v5 != 0 then
-    let v7 := ireduce 32 v0
-    let v8 := uextend 64 v7
-    let v9 := iconst 64 0x1
-    let v10 := ishl v8 v9
-    let v11 := iconst 64 0x1
-    let v12 := bor v10 v11
-    let v6 := v12
-    return v6
+  let v1 := ireduce 32 v0
+  let v2 := sextend 64 v1
+  let v3 := icmp_eq v2 v0
+  if v3 != 0 then
+    let v5 := uextend 64 v1
+    let v6 := iconst 64 0x1
+    let v7 := ishl v5 v6
+    let v8 := iconst 64 0x1
+    let v9 := bor v7 v8
+    let v4 := v9
+    return v4
   else
-    let v13 := lean_big_int64_to_int v0
-    let v6 := v13
-    return v6
+    let v10 := lean_big_int64_to_int v0
+    let v4 := v10
+    return v4
 
 def lean_isize_to_int8 (v0 : BitVec 64) : Option (BitVec 8) := do
   let v1 := ireduce 8 v0
@@ -2599,6 +2625,130 @@ def lean_float32_to_float (cpu : Cpu) (v0 : BitVec 32) : Option (BitVec 64) := d
   let v1 := fpromote_f32 cpu v0
   return v1
 
+def lean_nat_add (lean_big_usize_to_nat : BitVec 64 → BitVec 64) (lean_nat_big_add : BitVec 64 → BitVec 64 → BitVec 64) (v0 : BitVec 64) (v1 : BitVec 64) : Option (BitVec 64) := do
+  let v3 := band v0 v1
+  let v4 := iconst 64 0x1
+  let v5 := band v3 v4
+  if v5 != 0 then
+    let v7 := iconst 64 0xffffffffffffffff
+    let v8 := iadd v0 v7
+    let v9 := (uadd_overflow v8 v1).1
+    let v10 := (uadd_overflow v8 v1).2
+    if v10 != 0 then
+      let v11 := iconst 64 0x1
+      let v12 := ushr v0 v11
+      let v13 := iconst 64 0x1
+      let v14 := ushr v1 v13
+      let v15 := iadd v12 v14
+      let v16 := lean_big_usize_to_nat v15
+      let v2 := v16
+      return v2
+    else
+      let v2 := v9
+      return v2
+  else
+    let v6 := lean_nat_big_add v0 v1
+    let v2 := v6
+    return v2
+
+def ofSmall.lean_nat_add (lean_big_usize_to_nat : BitVec 64 → BitVec 64) (v0 : BitVec 64) (v1 : BitVec 64) : Option (BitVec 64) := do
+  let v3 := iconst 64 0xffffffffffffffff
+  let v4 := iadd v0 v3
+  let v5 := (uadd_overflow v4 v1).1
+  let v6 := (uadd_overflow v4 v1).2
+  if v6 != 0 then
+    let v7 := iconst 64 0x1
+    let v8 := ushr v0 v7
+    let v9 := iconst 64 0x1
+    let v10 := ushr v1 v9
+    let v11 := iadd v8 v10
+    let v12 := lean_big_usize_to_nat v11
+    let v2 := v12
+    return v2
+  else
+    let v2 := v5
+    return v2
+
+def ofFirstSmall.lean_nat_add (lean_big_usize_to_nat : BitVec 64 → BitVec 64) (lean_nat_big_add : BitVec 64 → BitVec 64 → BitVec 64) (v0 : BitVec 64) (v1 : BitVec 64) : Option (BitVec 64) := do
+  let v3 := iconst 64 0x1
+  let v4 := band v1 v3
+  if v4 != 0 then
+    let v6 := iconst 64 0xffffffffffffffff
+    let v7 := iadd v0 v6
+    let v8 := (uadd_overflow v7 v1).1
+    let v9 := (uadd_overflow v7 v1).2
+    if v9 != 0 then
+      let v10 := iconst 64 0x1
+      let v11 := ushr v0 v10
+      let v12 := iconst 64 0x1
+      let v13 := ushr v1 v12
+      let v14 := iadd v11 v13
+      let v15 := lean_big_usize_to_nat v14
+      let v2 := v15
+      return v2
+    else
+      let v2 := v8
+      return v2
+  else
+    let v5 := lean_nat_big_add v0 v1
+    let v2 := v5
+    return v2
+
+def ofLastSmall.lean_nat_add (lean_big_usize_to_nat : BitVec 64 → BitVec 64) (lean_nat_big_add : BitVec 64 → BitVec 64 → BitVec 64) (v0 : BitVec 64) (v1 : BitVec 64) : Option (BitVec 64) := do
+  let v3 := iconst 64 0x1
+  let v4 := band v0 v3
+  if v4 != 0 then
+    let v6 := iconst 64 0xffffffffffffffff
+    let v7 := iadd v0 v6
+    let v8 := (uadd_overflow v7 v1).1
+    let v9 := (uadd_overflow v7 v1).2
+    if v9 != 0 then
+      let v10 := iconst 64 0x1
+      let v11 := ushr v0 v10
+      let v12 := iconst 64 0x1
+      let v13 := ushr v1 v12
+      let v14 := iadd v11 v13
+      let v15 := lean_big_usize_to_nat v14
+      let v2 := v15
+      return v2
+    else
+      let v2 := v8
+      return v2
+  else
+    let v5 := lean_nat_big_add v0 v1
+    let v2 := v5
+    return v2
+
+def ofItself.lean_nat_add (lean_big_usize_to_nat : BitVec 64 → BitVec 64) (lean_nat_big_add : BitVec 64 → BitVec 64 → BitVec 64) (v0 : BitVec 64) : Option (BitVec 64) := do
+  let v3 := iconst 64 0x1
+  let v4 := band v0 v3
+  if v4 != 0 then
+    let v6 := iconst 64 0xffffffffffffffff
+    let v7 := iadd v0 v6
+    let v8 := (uadd_overflow v7 v0).1
+    let v9 := (uadd_overflow v7 v0).2
+    if v9 != 0 then
+      let v10 := iconst 64 0x1
+      let v11 := ushr v0 v10
+      let v12 := iconst 64 0x1
+      let v13 := ushr v0 v12
+      let v14 := iadd v11 v13
+      let v15 := lean_big_usize_to_nat v14
+      let v2 := v15
+      return v2
+    else
+      let v2 := v8
+      return v2
+  else
+    let v5 := lean_nat_big_add v0 v0
+    let v2 := v5
+    return v2
+
+def inRoom.lean_nat_add (v0 : BitVec 64) (twice : BitVec 64) : Option (BitVec 64) := do
+  let v2 := twice
+  let v3 := iadd v0 v2
+  return v3
+
 def lean_nat_sub (lean_nat_big_sub : BitVec 64 → BitVec 64 → BitVec 64) (v0 : BitVec 64) (v1 : BitVec 64) : Option (BitVec 64) := do
   let v2 := band v0 v1
   let v3 := iconst 64 0x1
@@ -2755,6 +2905,616 @@ def noBorrow.ofItself.lean_nat_sub (lean_nat_big_sub : BitVec 64 → BitVec 64 �
     let v4 := v11
     return v4
 
+def lean_nat_mul (lean_nat_big_mul : BitVec 64 → BitVec 64 → BitVec 64) (lean_nat_overflow_mul : BitVec 64 → BitVec 64 → BitVec 64) (v0 : BitVec 64) (v1 : BitVec 64) : Option (BitVec 64) := do
+  let v2 := band v0 v1
+  let v3 := iconst 64 0x1
+  let v4 := band v2 v3
+  if v4 != 0 then
+    let v6 := iconst 64 0x1
+    let v7 := ushr v0 v6
+    let v8 := iconst 64 0x1
+    let v9 := ushr v1 v8
+    let v10 := imul v7 v9
+    let v11 := umulhi v7 v9
+    let v12 := iconst 64 0x3f
+    let v13 := ushr v10 v12
+    let v14 := bor v11 v13
+    if v14 != 0 then
+      let v20 := lean_nat_overflow_mul v7 v9
+      let v15 := v20
+      let v5 := v15
+      return v5
+    else
+      let v16 := iconst 64 0x1
+      let v17 := ishl v10 v16
+      let v18 := iconst 64 0x1
+      let v19 := bor v17 v18
+      let v15 := v19
+      let v5 := v15
+      return v5
+  else
+    let v21 := lean_nat_big_mul v0 v1
+    let v5 := v21
+    return v5
+
+def ofSmall.lean_nat_mul (lean_nat_overflow_mul : BitVec 64 → BitVec 64 → BitVec 64) (v0 : BitVec 64) (v1 : BitVec 64) : Option (BitVec 64) := do
+  let v2 := iconst 64 0x1
+  let v3 := ushr v0 v2
+  let v4 := iconst 64 0x1
+  let v5 := ushr v1 v4
+  let v6 := imul v3 v5
+  let v7 := umulhi v3 v5
+  let v8 := iconst 64 0x3f
+  let v9 := ushr v6 v8
+  let v10 := bor v7 v9
+  if v10 != 0 then
+    let v16 := lean_nat_overflow_mul v3 v5
+    let v11 := v16
+    return v11
+  else
+    let v12 := iconst 64 0x1
+    let v13 := ishl v6 v12
+    let v14 := iconst 64 0x1
+    let v15 := bor v13 v14
+    let v11 := v15
+    return v11
+
+def ofFirstSmall.lean_nat_mul (lean_nat_big_mul : BitVec 64 → BitVec 64 → BitVec 64) (lean_nat_overflow_mul : BitVec 64 → BitVec 64 → BitVec 64) (v0 : BitVec 64) (v1 : BitVec 64) : Option (BitVec 64) := do
+  let v2 := iconst 64 0x1
+  let v3 := band v1 v2
+  if v3 != 0 then
+    let v5 := iconst 64 0x1
+    let v6 := ushr v0 v5
+    let v7 := iconst 64 0x1
+    let v8 := ushr v1 v7
+    let v9 := imul v6 v8
+    let v10 := umulhi v6 v8
+    let v11 := iconst 64 0x3f
+    let v12 := ushr v9 v11
+    let v13 := bor v10 v12
+    if v13 != 0 then
+      let v19 := lean_nat_overflow_mul v6 v8
+      let v14 := v19
+      let v4 := v14
+      return v4
+    else
+      let v15 := iconst 64 0x1
+      let v16 := ishl v9 v15
+      let v17 := iconst 64 0x1
+      let v18 := bor v16 v17
+      let v14 := v18
+      let v4 := v14
+      return v4
+  else
+    let v20 := lean_nat_big_mul v0 v1
+    let v4 := v20
+    return v4
+
+def ofLastSmall.lean_nat_mul (lean_nat_big_mul : BitVec 64 → BitVec 64 → BitVec 64) (lean_nat_overflow_mul : BitVec 64 → BitVec 64 → BitVec 64) (v0 : BitVec 64) (v1 : BitVec 64) : Option (BitVec 64) := do
+  let v2 := iconst 64 0x1
+  let v3 := band v0 v2
+  if v3 != 0 then
+    let v5 := iconst 64 0x1
+    let v6 := ushr v0 v5
+    let v7 := iconst 64 0x1
+    let v8 := ushr v1 v7
+    let v9 := imul v6 v8
+    let v10 := umulhi v6 v8
+    let v11 := iconst 64 0x3f
+    let v12 := ushr v9 v11
+    let v13 := bor v10 v12
+    if v13 != 0 then
+      let v19 := lean_nat_overflow_mul v6 v8
+      let v14 := v19
+      let v4 := v14
+      return v4
+    else
+      let v15 := iconst 64 0x1
+      let v16 := ishl v9 v15
+      let v17 := iconst 64 0x1
+      let v18 := bor v16 v17
+      let v14 := v18
+      let v4 := v14
+      return v4
+  else
+    let v20 := lean_nat_big_mul v0 v1
+    let v4 := v20
+    return v4
+
+def ofItself.lean_nat_mul (lean_nat_big_mul : BitVec 64 → BitVec 64 → BitVec 64) (lean_nat_overflow_mul : BitVec 64 → BitVec 64 → BitVec 64) (v0 : BitVec 64) : Option (BitVec 64) := do
+  let v2 := iconst 64 0x1
+  let v3 := band v0 v2
+  if v3 != 0 then
+    let v5 := iconst 64 0x1
+    let v6 := ushr v0 v5
+    let v7 := iconst 64 0x1
+    let v8 := ushr v0 v7
+    let v9 := imul v6 v8
+    let v10 := umulhi v6 v8
+    let v11 := iconst 64 0x3f
+    let v12 := ushr v9 v11
+    let v13 := bor v10 v12
+    if v13 != 0 then
+      let v19 := lean_nat_overflow_mul v6 v8
+      let v14 := v19
+      let v4 := v14
+      return v4
+    else
+      let v15 := iconst 64 0x1
+      let v16 := ishl v9 v15
+      let v17 := iconst 64 0x1
+      let v18 := bor v16 v17
+      let v14 := v18
+      let v4 := v14
+      return v4
+  else
+    let v20 := lean_nat_big_mul v0 v0
+    let v4 := v20
+    return v4
+
+def byLiteral.lean_nat_mul (lean_nat_big_mul : BitVec 64 → BitVec 64 → BitVec 64) (lean_nat_overflow_mul : BitVec 64 → BitVec 64 → BitVec 64) (v0 : BitVec 64) (v1 : BitVec 64) (factor most : BitVec 64) : Option (BitVec 64) := do
+  let v2 := iconst 64 0x1
+  let v3 := band v0 v2
+  if v3 != 0 then
+    let v5 := iconst 64 0x1
+    let v6 := ushr v0 v5
+    let v7 := most
+    let v8 := icmp_ugt v6 v7
+    if v8 != 0 then
+      let v16 := factor
+      let v17 := lean_nat_overflow_mul v6 v16
+      let v9 := v17
+      let v4 := v9
+      return v4
+    else
+      let v10 := factor
+      let v11 := imul v6 v10
+      let v12 := iconst 64 0x1
+      let v13 := ishl v11 v12
+      let v14 := iconst 64 0x1
+      let v15 := bor v13 v14
+      let v9 := v15
+      let v4 := v9
+      return v4
+  else
+    let v18 := lean_nat_big_mul v0 v1
+    let v4 := v18
+    return v4
+
+def ofSmall.byLiteral.lean_nat_mul (lean_nat_overflow_mul : BitVec 64 → BitVec 64 → BitVec 64) (v0 : BitVec 64) (factor most : BitVec 64) : Option (BitVec 64) := do
+  let v2 := iconst 64 0x1
+  let v3 := ushr v0 v2
+  let v4 := most
+  let v5 := icmp_ugt v3 v4
+  if v5 != 0 then
+    let v13 := factor
+    let v14 := lean_nat_overflow_mul v3 v13
+    let v6 := v14
+    return v6
+  else
+    let v7 := factor
+    let v8 := imul v3 v7
+    let v9 := iconst 64 0x1
+    let v10 := ishl v8 v9
+    let v11 := iconst 64 0x1
+    let v12 := bor v10 v11
+    let v6 := v12
+    return v6
+
+def byFirst.lean_nat_mul (lean_nat_big_mul : BitVec 64 → BitVec 64 → BitVec 64) (lean_nat_overflow_mul : BitVec 64 → BitVec 64 → BitVec 64) (v0 : BitVec 64) (v1 : BitVec 64) (factor most : BitVec 64) : Option (BitVec 64) := do
+  let v2 := iconst 64 0x1
+  let v3 := band v1 v2
+  if v3 != 0 then
+    let v5 := iconst 64 0x1
+    let v6 := ushr v1 v5
+    let v7 := most
+    let v8 := icmp_ugt v6 v7
+    if v8 != 0 then
+      let v16 := factor
+      let v17 := lean_nat_overflow_mul v6 v16
+      let v9 := v17
+      let v4 := v9
+      return v4
+    else
+      let v10 := factor
+      let v11 := imul v6 v10
+      let v12 := iconst 64 0x1
+      let v13 := ishl v11 v12
+      let v14 := iconst 64 0x1
+      let v15 := bor v13 v14
+      let v9 := v15
+      let v4 := v9
+      return v4
+  else
+    let v18 := lean_nat_big_mul v1 v0
+    let v4 := v18
+    return v4
+
+def ofSmall.byFirst.lean_nat_mul (lean_nat_overflow_mul : BitVec 64 → BitVec 64 → BitVec 64) (v1 : BitVec 64) (factor most : BitVec 64) : Option (BitVec 64) := do
+  let v2 := iconst 64 0x1
+  let v3 := ushr v1 v2
+  let v4 := most
+  let v5 := icmp_ugt v3 v4
+  if v5 != 0 then
+    let v13 := factor
+    let v14 := lean_nat_overflow_mul v3 v13
+    let v6 := v14
+    return v6
+  else
+    let v7 := factor
+    let v8 := imul v3 v7
+    let v9 := iconst 64 0x1
+    let v10 := ishl v8 v9
+    let v11 := iconst 64 0x1
+    let v12 := bor v10 v11
+    let v6 := v12
+    return v6
+
+def lean_nat_div (lean_nat_big_div : BitVec 64 → BitVec 64 → BitVec 64) (v0 : BitVec 64) (v1 : BitVec 64) : Option (BitVec 64) := do
+  let v2 := band v0 v1
+  let v3 := iconst 64 0x1
+  let v4 := band v2 v3
+  if v4 != 0 then
+    let v6 := iconst 64 0x1
+    let v7 := ushr v0 v6
+    let v8 := iconst 64 0x1
+    let v9 := ushr v1 v8
+    let v10 := iconst 64 0x0
+    let v11 := icmp_eq v9 v10
+    let v12 := iconst 64 0x1
+    let v13 := select v11 v12 v9
+    let v14 ← udiv v7 v13
+    let v15 := iconst 64 0x1
+    let v16 := ishl v14 v15
+    let v17 := iconst 64 0x1
+    let v18 := bor v16 v17
+    let v19 := iconst 64 0x1
+    let v20 := select v11 v19 v18
+    let v5 := v20
+    return v5
+  else
+    let v21 := lean_nat_big_div v0 v1
+    let v5 := v21
+    return v5
+
+def ofSmall.lean_nat_div (v0 : BitVec 64) (v1 : BitVec 64) : Option (BitVec 64) := do
+  let v2 := iconst 64 0x1
+  let v3 := ushr v0 v2
+  let v4 := iconst 64 0x1
+  let v5 := ushr v1 v4
+  let v6 := iconst 64 0x0
+  let v7 := icmp_eq v5 v6
+  let v8 := iconst 64 0x1
+  let v9 := select v7 v8 v5
+  let v10 ← udiv v3 v9
+  let v11 := iconst 64 0x1
+  let v12 := ishl v10 v11
+  let v13 := iconst 64 0x1
+  let v14 := bor v12 v13
+  let v15 := iconst 64 0x1
+  let v16 := select v7 v15 v14
+  return v16
+
+def ofFirstSmall.lean_nat_div (lean_nat_big_div : BitVec 64 → BitVec 64 → BitVec 64) (v0 : BitVec 64) (v1 : BitVec 64) : Option (BitVec 64) := do
+  let v2 := iconst 64 0x1
+  let v3 := band v1 v2
+  if v3 != 0 then
+    let v5 := iconst 64 0x1
+    let v6 := ushr v0 v5
+    let v7 := iconst 64 0x1
+    let v8 := ushr v1 v7
+    let v9 := iconst 64 0x0
+    let v10 := icmp_eq v8 v9
+    let v11 := iconst 64 0x1
+    let v12 := select v10 v11 v8
+    let v13 ← udiv v6 v12
+    let v14 := iconst 64 0x1
+    let v15 := ishl v13 v14
+    let v16 := iconst 64 0x1
+    let v17 := bor v15 v16
+    let v18 := iconst 64 0x1
+    let v19 := select v10 v18 v17
+    let v4 := v19
+    return v4
+  else
+    let v20 := lean_nat_big_div v0 v1
+    let v4 := v20
+    return v4
+
+def ofLastSmall.lean_nat_div (lean_nat_big_div : BitVec 64 → BitVec 64 → BitVec 64) (v0 : BitVec 64) (v1 : BitVec 64) : Option (BitVec 64) := do
+  let v2 := iconst 64 0x1
+  let v3 := band v0 v2
+  if v3 != 0 then
+    let v5 := iconst 64 0x1
+    let v6 := ushr v0 v5
+    let v7 := iconst 64 0x1
+    let v8 := ushr v1 v7
+    let v9 := iconst 64 0x0
+    let v10 := icmp_eq v8 v9
+    let v11 := iconst 64 0x1
+    let v12 := select v10 v11 v8
+    let v13 ← udiv v6 v12
+    let v14 := iconst 64 0x1
+    let v15 := ishl v13 v14
+    let v16 := iconst 64 0x1
+    let v17 := bor v15 v16
+    let v18 := iconst 64 0x1
+    let v19 := select v10 v18 v17
+    let v4 := v19
+    return v4
+  else
+    let v20 := lean_nat_big_div v0 v1
+    let v4 := v20
+    return v4
+
+def ofItself.lean_nat_div (lean_nat_big_div : BitVec 64 → BitVec 64 → BitVec 64) (v0 : BitVec 64) : Option (BitVec 64) := do
+  let v2 := iconst 64 0x1
+  let v3 := band v0 v2
+  if v3 != 0 then
+    let v5 := iconst 64 0x1
+    let v6 := ushr v0 v5
+    let v7 := iconst 64 0x1
+    let v8 := ushr v0 v7
+    let v9 := iconst 64 0x0
+    let v10 := icmp_eq v8 v9
+    let v11 := iconst 64 0x1
+    let v12 := select v10 v11 v8
+    let v13 ← udiv v6 v12
+    let v14 := iconst 64 0x1
+    let v15 := ishl v13 v14
+    let v16 := iconst 64 0x1
+    let v17 := bor v15 v16
+    let v18 := iconst 64 0x1
+    let v19 := select v10 v18 v17
+    let v4 := v19
+    return v4
+  else
+    let v20 := lean_nat_big_div v0 v0
+    let v4 := v20
+    return v4
+
+def byPower.lean_nat_div (lean_nat_big_div : BitVec 64 → BitVec 64 → BitVec 64) (v0 : BitVec 64) (v1 : BitVec 64) (more : BitVec 64) : Option (BitVec 64) := do
+  let v2 := iconst 64 0x1
+  let v3 := band v0 v2
+  if v3 != 0 then
+    let v5 := more
+    let v6 := ushr v0 v5
+    let v7 := iconst 64 0x1
+    let v8 := ishl v6 v7
+    let v9 := iconst 64 0x1
+    let v10 := bor v8 v9
+    let v4 := v10
+    return v4
+  else
+    let v11 := lean_nat_big_div v0 v1
+    let v4 := v11
+    return v4
+
+def ofSmall.byPower.lean_nat_div (v0 : BitVec 64) (more : BitVec 64) : Option (BitVec 64) := do
+  let v2 := more
+  let v3 := ushr v0 v2
+  let v4 := iconst 64 0x1
+  let v5 := ishl v3 v4
+  let v6 := iconst 64 0x1
+  let v7 := bor v5 v6
+  return v7
+
+def byOther.lean_nat_div (lean_nat_big_div : BitVec 64 → BitVec 64 → BitVec 64) (v0 : BitVec 64) (v1 : BitVec 64) (times shift : BitVec 64) : Option (BitVec 64) := do
+  let v2 := iconst 64 0x1
+  let v3 := band v0 v2
+  if v3 != 0 then
+    let v5 := iconst 64 0x1
+    let v6 := ushr v0 v5
+    let v7 := times
+    let v8 := umulhi v6 v7
+    let v9 := shift
+    let v10 := ushr v8 v9
+    let v11 := iconst 64 0x1
+    let v12 := ishl v10 v11
+    let v13 := iconst 64 0x1
+    let v14 := bor v12 v13
+    let v4 := v14
+    return v4
+  else
+    let v15 := lean_nat_big_div v0 v1
+    let v4 := v15
+    return v4
+
+def ofSmall.byOther.lean_nat_div (v0 : BitVec 64) (times shift : BitVec 64) : Option (BitVec 64) := do
+  let v2 := iconst 64 0x1
+  let v3 := ushr v0 v2
+  let v4 := times
+  let v5 := umulhi v3 v4
+  let v6 := shift
+  let v7 := ushr v5 v6
+  let v8 := iconst 64 0x1
+  let v9 := ishl v7 v8
+  let v10 := iconst 64 0x1
+  let v11 := bor v9 v10
+  return v11
+
+def lean_nat_mod (lean_nat_big_mod : BitVec 64 → BitVec 64 → BitVec 64) (v0 : BitVec 64) (v1 : BitVec 64) : Option (BitVec 64) := do
+  let v2 := band v0 v1
+  let v3 := iconst 64 0x1
+  let v4 := band v2 v3
+  if v4 != 0 then
+    let v6 := iconst 64 0x1
+    let v7 := ushr v0 v6
+    let v8 := iconst 64 0x1
+    let v9 := ushr v1 v8
+    let v10 := iconst 64 0x0
+    let v11 := icmp_eq v9 v10
+    let v12 := iconst 64 0x1
+    let v13 := select v11 v12 v9
+    let v14 ← urem v7 v13
+    let v15 := iconst 64 0x1
+    let v16 := ishl v14 v15
+    let v17 := iconst 64 0x1
+    let v18 := bor v16 v17
+    let v19 := select v11 v0 v18
+    let v5 := v19
+    return v5
+  else
+    let v20 := lean_nat_big_mod v0 v1
+    let v5 := v20
+    return v5
+
+def ofSmall.lean_nat_mod (v0 : BitVec 64) (v1 : BitVec 64) : Option (BitVec 64) := do
+  let v2 := iconst 64 0x1
+  let v3 := ushr v0 v2
+  let v4 := iconst 64 0x1
+  let v5 := ushr v1 v4
+  let v6 := iconst 64 0x0
+  let v7 := icmp_eq v5 v6
+  let v8 := iconst 64 0x1
+  let v9 := select v7 v8 v5
+  let v10 ← urem v3 v9
+  let v11 := iconst 64 0x1
+  let v12 := ishl v10 v11
+  let v13 := iconst 64 0x1
+  let v14 := bor v12 v13
+  let v15 := select v7 v0 v14
+  return v15
+
+def ofFirstSmall.lean_nat_mod (lean_nat_big_mod : BitVec 64 → BitVec 64 → BitVec 64) (v0 : BitVec 64) (v1 : BitVec 64) : Option (BitVec 64) := do
+  let v2 := iconst 64 0x1
+  let v3 := band v1 v2
+  if v3 != 0 then
+    let v5 := iconst 64 0x1
+    let v6 := ushr v0 v5
+    let v7 := iconst 64 0x1
+    let v8 := ushr v1 v7
+    let v9 := iconst 64 0x0
+    let v10 := icmp_eq v8 v9
+    let v11 := iconst 64 0x1
+    let v12 := select v10 v11 v8
+    let v13 ← urem v6 v12
+    let v14 := iconst 64 0x1
+    let v15 := ishl v13 v14
+    let v16 := iconst 64 0x1
+    let v17 := bor v15 v16
+    let v18 := select v10 v0 v17
+    let v4 := v18
+    return v4
+  else
+    let v19 := lean_nat_big_mod v0 v1
+    let v4 := v19
+    return v4
+
+def ofLastSmall.lean_nat_mod (lean_nat_big_mod : BitVec 64 → BitVec 64 → BitVec 64) (v0 : BitVec 64) (v1 : BitVec 64) : Option (BitVec 64) := do
+  let v2 := iconst 64 0x1
+  let v3 := band v0 v2
+  if v3 != 0 then
+    let v5 := iconst 64 0x1
+    let v6 := ushr v0 v5
+    let v7 := iconst 64 0x1
+    let v8 := ushr v1 v7
+    let v9 := iconst 64 0x0
+    let v10 := icmp_eq v8 v9
+    let v11 := iconst 64 0x1
+    let v12 := select v10 v11 v8
+    let v13 ← urem v6 v12
+    let v14 := iconst 64 0x1
+    let v15 := ishl v13 v14
+    let v16 := iconst 64 0x1
+    let v17 := bor v15 v16
+    let v18 := select v10 v0 v17
+    let v4 := v18
+    return v4
+  else
+    let v19 := lean_nat_big_mod v0 v1
+    let v4 := v19
+    return v4
+
+def ofItself.lean_nat_mod (lean_nat_big_mod : BitVec 64 → BitVec 64 → BitVec 64) (v0 : BitVec 64) : Option (BitVec 64) := do
+  let v2 := iconst 64 0x1
+  let v3 := band v0 v2
+  if v3 != 0 then
+    let v5 := iconst 64 0x1
+    let v6 := ushr v0 v5
+    let v7 := iconst 64 0x1
+    let v8 := ushr v0 v7
+    let v9 := iconst 64 0x0
+    let v10 := icmp_eq v8 v9
+    let v11 := iconst 64 0x1
+    let v12 := select v10 v11 v8
+    let v13 ← urem v6 v12
+    let v14 := iconst 64 0x1
+    let v15 := ishl v13 v14
+    let v16 := iconst 64 0x1
+    let v17 := bor v15 v16
+    let v18 := select v10 v0 v17
+    let v4 := v18
+    return v4
+  else
+    let v19 := lean_nat_big_mod v0 v0
+    let v4 := v19
+    return v4
+
+def byPower.lean_nat_mod (lean_nat_big_mod : BitVec 64 → BitVec 64 → BitVec 64) (v0 : BitVec 64) (v1 : BitVec 64) (mask : BitVec 64) : Option (BitVec 64) := do
+  let v2 := iconst 64 0x1
+  let v3 := band v0 v2
+  if v3 != 0 then
+    let v5 := mask
+    let v6 := band v0 v5
+    let v7 := iconst 64 0x1
+    let v8 := bor v6 v7
+    let v4 := v8
+    return v4
+  else
+    let v9 := lean_nat_big_mod v0 v1
+    let v4 := v9
+    return v4
+
+def ofSmall.byPower.lean_nat_mod (v0 : BitVec 64) (mask : BitVec 64) : Option (BitVec 64) := do
+  let v2 := mask
+  let v3 := band v0 v2
+  let v4 := iconst 64 0x1
+  let v5 := bor v3 v4
+  return v5
+
+def byOther.lean_nat_mod (lean_nat_big_mod : BitVec 64 → BitVec 64 → BitVec 64) (v0 : BitVec 64) (v1 : BitVec 64) (times shift : BitVec 64) : Option (BitVec 64) := do
+  let v2 := iconst 64 0x1
+  let v3 := band v0 v2
+  if v3 != 0 then
+    let v5 := iconst 64 0x1
+    let v6 := ushr v0 v5
+    let v7 := times
+    let v8 := umulhi v6 v7
+    let v9 := shift
+    let v10 := ushr v8 v9
+    let v11 := iconst 64 0x1
+    let v12 := ushr v1 v11
+    let v13 := imul v10 v12
+    let v14 := isub v6 v13
+    let v15 := iconst 64 0x1
+    let v16 := ishl v14 v15
+    let v17 := iconst 64 0x1
+    let v18 := bor v16 v17
+    let v4 := v18
+    return v4
+  else
+    let v19 := lean_nat_big_mod v0 v1
+    let v4 := v19
+    return v4
+
+def ofSmall.byOther.lean_nat_mod (v0 : BitVec 64) (v1 : BitVec 64) (times shift : BitVec 64) : Option (BitVec 64) := do
+  let v2 := iconst 64 0x1
+  let v3 := ushr v0 v2
+  let v4 := times
+  let v5 := umulhi v3 v4
+  let v6 := shift
+  let v7 := ushr v5 v6
+  let v8 := iconst 64 0x1
+  let v9 := ushr v1 v8
+  let v10 := imul v7 v9
+  let v11 := isub v3 v10
+  let v12 := iconst 64 0x1
+  let v13 := ishl v11 v12
+  let v14 := iconst 64 0x1
+  let v15 := bor v13 v14
+  return v15
+
 def leaves.lean_nat_mod (lean_nat_big_mod : BitVec 64 → BitVec 64 → BitVec 64) (v0 : BitVec 64) (v1 : BitVec 64) (rest inverse twos times : BitVec 64) : Option (BitVec 8) := do
   let v2 := iconst 64 0x1
   let v3 := band v0 v2
@@ -2794,6 +3554,1010 @@ def ofSmall.leaves.lean_nat_mod (v0 : BitVec 64) (rest inverse twos times : BitV
   let v10 := rotr v9 v6
   let v11 := icmp_ule v10 v7
   return v11
+
+def lean_nat_land (lean_nat_big_land : BitVec 64 → BitVec 64 → BitVec 64) (v0 : BitVec 64) (v1 : BitVec 64) : Option (BitVec 64) := do
+  let v2 := band v0 v1
+  let v3 := iconst 64 0x1
+  let v4 := band v2 v3
+  if v4 != 0 then
+    let v6 := band v0 v1
+    let v5 := v6
+    return v5
+  else
+    let v7 := lean_nat_big_land v0 v1
+    let v5 := v7
+    return v5
+
+def ofSmall.lean_nat_land (v0 : BitVec 64) (v1 : BitVec 64) : Option (BitVec 64) := do
+  let v2 := band v0 v1
+  return v2
+
+def ofFirstSmall.lean_nat_land (lean_nat_big_land : BitVec 64 → BitVec 64 → BitVec 64) (v0 : BitVec 64) (v1 : BitVec 64) : Option (BitVec 64) := do
+  let v2 := iconst 64 0x1
+  let v3 := band v1 v2
+  if v3 != 0 then
+    let v5 := band v0 v1
+    let v4 := v5
+    return v4
+  else
+    let v6 := lean_nat_big_land v0 v1
+    let v4 := v6
+    return v4
+
+def ofLastSmall.lean_nat_land (lean_nat_big_land : BitVec 64 → BitVec 64 → BitVec 64) (v0 : BitVec 64) (v1 : BitVec 64) : Option (BitVec 64) := do
+  let v2 := iconst 64 0x1
+  let v3 := band v0 v2
+  if v3 != 0 then
+    let v5 := band v0 v1
+    let v4 := v5
+    return v4
+  else
+    let v6 := lean_nat_big_land v0 v1
+    let v4 := v6
+    return v4
+
+def ofItself.lean_nat_land (lean_nat_big_land : BitVec 64 → BitVec 64 → BitVec 64) (v0 : BitVec 64) : Option (BitVec 64) := do
+  let v2 := iconst 64 0x1
+  let v3 := band v0 v2
+  if v3 != 0 then
+    let v5 := band v0 v0
+    let v4 := v5
+    return v4
+  else
+    let v6 := lean_nat_big_land v0 v0
+    let v4 := v6
+    return v4
+
+def lean_nat_lor (lean_nat_big_lor : BitVec 64 → BitVec 64 → BitVec 64) (v0 : BitVec 64) (v1 : BitVec 64) : Option (BitVec 64) := do
+  let v2 := band v0 v1
+  let v3 := iconst 64 0x1
+  let v4 := band v2 v3
+  if v4 != 0 then
+    let v6 := bor v0 v1
+    let v5 := v6
+    return v5
+  else
+    let v7 := lean_nat_big_lor v0 v1
+    let v5 := v7
+    return v5
+
+def ofSmall.lean_nat_lor (v0 : BitVec 64) (v1 : BitVec 64) : Option (BitVec 64) := do
+  let v2 := bor v0 v1
+  return v2
+
+def ofFirstSmall.lean_nat_lor (lean_nat_big_lor : BitVec 64 → BitVec 64 → BitVec 64) (v0 : BitVec 64) (v1 : BitVec 64) : Option (BitVec 64) := do
+  let v2 := iconst 64 0x1
+  let v3 := band v1 v2
+  if v3 != 0 then
+    let v5 := bor v0 v1
+    let v4 := v5
+    return v4
+  else
+    let v6 := lean_nat_big_lor v0 v1
+    let v4 := v6
+    return v4
+
+def ofLastSmall.lean_nat_lor (lean_nat_big_lor : BitVec 64 → BitVec 64 → BitVec 64) (v0 : BitVec 64) (v1 : BitVec 64) : Option (BitVec 64) := do
+  let v2 := iconst 64 0x1
+  let v3 := band v0 v2
+  if v3 != 0 then
+    let v5 := bor v0 v1
+    let v4 := v5
+    return v4
+  else
+    let v6 := lean_nat_big_lor v0 v1
+    let v4 := v6
+    return v4
+
+def ofItself.lean_nat_lor (lean_nat_big_lor : BitVec 64 → BitVec 64 → BitVec 64) (v0 : BitVec 64) : Option (BitVec 64) := do
+  let v2 := iconst 64 0x1
+  let v3 := band v0 v2
+  if v3 != 0 then
+    let v5 := bor v0 v0
+    let v4 := v5
+    return v4
+  else
+    let v6 := lean_nat_big_lor v0 v0
+    let v4 := v6
+    return v4
+
+def lean_nat_lxor (lean_nat_big_xor : BitVec 64 → BitVec 64 → BitVec 64) (v0 : BitVec 64) (v1 : BitVec 64) : Option (BitVec 64) := do
+  let v2 := band v0 v1
+  let v3 := iconst 64 0x1
+  let v4 := band v2 v3
+  if v4 != 0 then
+    let v6 := bxor v0 v1
+    let v7 := iconst 64 0x1
+    let v8 := bor v6 v7
+    let v5 := v8
+    return v5
+  else
+    let v9 := lean_nat_big_xor v0 v1
+    let v5 := v9
+    return v5
+
+def ofSmall.lean_nat_lxor (v0 : BitVec 64) (v1 : BitVec 64) : Option (BitVec 64) := do
+  let v2 := bxor v0 v1
+  let v3 := iconst 64 0x1
+  let v4 := bor v2 v3
+  return v4
+
+def ofFirstSmall.lean_nat_lxor (lean_nat_big_xor : BitVec 64 → BitVec 64 → BitVec 64) (v0 : BitVec 64) (v1 : BitVec 64) : Option (BitVec 64) := do
+  let v2 := iconst 64 0x1
+  let v3 := band v1 v2
+  if v3 != 0 then
+    let v5 := bxor v0 v1
+    let v6 := iconst 64 0x1
+    let v7 := bor v5 v6
+    let v4 := v7
+    return v4
+  else
+    let v8 := lean_nat_big_xor v0 v1
+    let v4 := v8
+    return v4
+
+def ofLastSmall.lean_nat_lxor (lean_nat_big_xor : BitVec 64 → BitVec 64 → BitVec 64) (v0 : BitVec 64) (v1 : BitVec 64) : Option (BitVec 64) := do
+  let v2 := iconst 64 0x1
+  let v3 := band v0 v2
+  if v3 != 0 then
+    let v5 := bxor v0 v1
+    let v6 := iconst 64 0x1
+    let v7 := bor v5 v6
+    let v4 := v7
+    return v4
+  else
+    let v8 := lean_nat_big_xor v0 v1
+    let v4 := v8
+    return v4
+
+def ofItself.lean_nat_lxor (lean_nat_big_xor : BitVec 64 → BitVec 64 → BitVec 64) (v0 : BitVec 64) : Option (BitVec 64) := do
+  let v2 := iconst 64 0x1
+  let v3 := band v0 v2
+  if v3 != 0 then
+    let v5 := bxor v0 v0
+    let v6 := iconst 64 0x1
+    let v7 := bor v5 v6
+    let v4 := v7
+    return v4
+  else
+    let v8 := lean_nat_big_xor v0 v0
+    let v4 := v8
+    return v4
+
+def lean_nat_shiftr (lean_nat_big_shiftr : BitVec 64 → BitVec 64 → BitVec 64) (v0 : BitVec 64) (v1 : BitVec 64) : Option (BitVec 64) := do
+  let v2 := band v0 v1
+  let v3 := iconst 64 0x1
+  let v4 := band v2 v3
+  if v4 != 0 then
+    let v6 := iconst 64 0x1
+    let v7 := ushr v1 v6
+    let v8 := ushr v0 v7
+    let v9 := iconst 64 0x1
+    let v10 := bor v8 v9
+    let v11 := iconst 64 0x1
+    let v12 := iconst 64 0x40
+    let v13 := icmp_ult v7 v12
+    let v14 := select v13 v10 v11
+    let v5 := v14
+    return v5
+  else
+    let v15 := lean_nat_big_shiftr v0 v1
+    let v5 := v15
+    return v5
+
+def ofSmall.lean_nat_shiftr (v0 : BitVec 64) (v1 : BitVec 64) : Option (BitVec 64) := do
+  let v2 := iconst 64 0x1
+  let v3 := ushr v1 v2
+  let v4 := ushr v0 v3
+  let v5 := iconst 64 0x1
+  let v6 := bor v4 v5
+  let v7 := iconst 64 0x1
+  let v8 := iconst 64 0x40
+  let v9 := icmp_ult v3 v8
+  let v10 := select v9 v6 v7
+  return v10
+
+def ofFirstSmall.lean_nat_shiftr (lean_nat_big_shiftr : BitVec 64 → BitVec 64 → BitVec 64) (v0 : BitVec 64) (v1 : BitVec 64) : Option (BitVec 64) := do
+  let v2 := iconst 64 0x1
+  let v3 := band v1 v2
+  if v3 != 0 then
+    let v5 := iconst 64 0x1
+    let v6 := ushr v1 v5
+    let v7 := ushr v0 v6
+    let v8 := iconst 64 0x1
+    let v9 := bor v7 v8
+    let v10 := iconst 64 0x1
+    let v11 := iconst 64 0x40
+    let v12 := icmp_ult v6 v11
+    let v13 := select v12 v9 v10
+    let v4 := v13
+    return v4
+  else
+    let v14 := lean_nat_big_shiftr v0 v1
+    let v4 := v14
+    return v4
+
+def ofLastSmall.lean_nat_shiftr (lean_nat_big_shiftr : BitVec 64 → BitVec 64 → BitVec 64) (v0 : BitVec 64) (v1 : BitVec 64) : Option (BitVec 64) := do
+  let v2 := iconst 64 0x1
+  let v3 := band v0 v2
+  if v3 != 0 then
+    let v5 := iconst 64 0x1
+    let v6 := ushr v1 v5
+    let v7 := ushr v0 v6
+    let v8 := iconst 64 0x1
+    let v9 := bor v7 v8
+    let v10 := iconst 64 0x1
+    let v11 := iconst 64 0x40
+    let v12 := icmp_ult v6 v11
+    let v13 := select v12 v9 v10
+    let v4 := v13
+    return v4
+  else
+    let v14 := lean_nat_big_shiftr v0 v1
+    let v4 := v14
+    return v4
+
+def ofItself.lean_nat_shiftr (lean_nat_big_shiftr : BitVec 64 → BitVec 64 → BitVec 64) (v0 : BitVec 64) : Option (BitVec 64) := do
+  let v2 := iconst 64 0x1
+  let v3 := band v0 v2
+  if v3 != 0 then
+    let v5 := iconst 64 0x1
+    let v6 := ushr v0 v5
+    let v7 := ushr v0 v6
+    let v8 := iconst 64 0x1
+    let v9 := bor v7 v8
+    let v10 := iconst 64 0x1
+    let v11 := iconst 64 0x40
+    let v12 := icmp_ult v6 v11
+    let v13 := select v12 v9 v10
+    let v4 := v13
+    return v4
+  else
+    let v14 := lean_nat_big_shiftr v0 v0
+    let v4 := v14
+    return v4
+
+def byLiteral.lean_nat_shiftr (lean_nat_big_shiftr : BitVec 64 → BitVec 64 → BitVec 64) (v0 : BitVec 64) (v1 : BitVec 64) (count : BitVec 64) : Option (BitVec 64) := do
+  let v2 := iconst 64 0x1
+  let v3 := band v0 v2
+  if v3 != 0 then
+    let v5 := count
+    let v6 := ushr v0 v5
+    let v7 := iconst 64 0x1
+    let v8 := bor v6 v7
+    let v4 := v8
+    return v4
+  else
+    let v9 := lean_nat_big_shiftr v0 v1
+    let v4 := v9
+    return v4
+
+def ofSmall.byLiteral.lean_nat_shiftr (v0 : BitVec 64) (count : BitVec 64) : Option (BitVec 64) := do
+  let v2 := count
+  let v3 := ushr v0 v2
+  let v4 := iconst 64 0x1
+  let v5 := bor v3 v4
+  return v5
+
+def lean_nat_pred (lean_nat_big_sub : BitVec 64 → BitVec 64 → BitVec 64) (v0 : BitVec 64) : Option (BitVec 64) := do
+  let v1 := iconst 64 0x3
+  let v2 := iconst 64 0x1
+  let v3 := band v0 v2
+  if v3 != 0 then
+    let v5 := iconst 64 0xffffffffffffffff
+    let v6 := iadd v1 v5
+    let v7 := (usub_overflow v0 v6).1
+    let v8 := (usub_overflow v0 v6).2
+    let v9 := iconst 64 0x1
+    let v10 := select v8 v9 v7
+    let v4 := v10
+    return v4
+  else
+    let v11 := lean_nat_big_sub v0 v1
+    let v4 := v11
+    return v4
+
+def ofSmall.lean_nat_pred (v0 : BitVec 64) : Option (BitVec 64) := do
+  let v1 := iconst 64 0x3
+  let v2 := iconst 64 0xffffffffffffffff
+  let v3 := iadd v1 v2
+  let v4 := (usub_overflow v0 v3).1
+  let v5 := (usub_overflow v0 v3).2
+  let v6 := iconst 64 0x1
+  let v7 := select v5 v6 v4
+  return v7
+
+def noBorrow.lean_nat_pred (lean_nat_big_sub : BitVec 64 → BitVec 64 → BitVec 64) (v0 : BitVec 64) : Option (BitVec 64) := do
+  let v1 := iconst 64 0x3
+  let v2 := iconst 64 0x1
+  let v3 := band v0 v2
+  if v3 != 0 then
+    let v5 := icmp_uge v0 v1
+    let v6 := isub v0 v1
+    let v7 := iconst 64 0x1
+    let v8 := iadd v6 v7
+    let v9 := iconst 64 0x1
+    let v10 := select v5 v8 v9
+    let v4 := v10
+    return v4
+  else
+    let v11 := lean_nat_big_sub v0 v1
+    let v4 := v11
+    return v4
+
+def noBorrow.ofSmall.lean_nat_pred (v0 : BitVec 64) : Option (BitVec 64) := do
+  let v1 := iconst 64 0x3
+  let v2 := icmp_uge v0 v1
+  let v3 := isub v0 v1
+  let v4 := iconst 64 0x1
+  let v5 := iadd v3 v4
+  let v6 := iconst 64 0x1
+  let v7 := select v2 v5 v6
+  return v7
+
+def lean_nat_dec_eq (lean_nat_big_eq : BitVec 64 → BitVec 64 → BitVec 8) (v0 : BitVec 64) (v1 : BitVec 64) : Option (BitVec 8) := do
+  let v2 := band v0 v1
+  let v3 := iconst 64 0x1
+  let v4 := band v2 v3
+  if v4 != 0 then
+    let v6 := icmp_eq v0 v1
+    let v5 := v6
+    return v5
+  else
+    let v7 := lean_nat_big_eq v0 v1
+    let v5 := v7
+    return v5
+
+def ofSmall.lean_nat_dec_eq (v0 : BitVec 64) (v1 : BitVec 64) : Option (BitVec 8) := do
+  let v2 := icmp_eq v0 v1
+  return v2
+
+def ofFirstSmall.lean_nat_dec_eq (lean_nat_big_eq : BitVec 64 → BitVec 64 → BitVec 8) (v0 : BitVec 64) (v1 : BitVec 64) : Option (BitVec 8) := do
+  let v2 := iconst 64 0x1
+  let v3 := band v1 v2
+  if v3 != 0 then
+    let v5 := icmp_eq v0 v1
+    let v4 := v5
+    return v4
+  else
+    let v6 := lean_nat_big_eq v0 v1
+    let v4 := v6
+    return v4
+
+def ofLastSmall.lean_nat_dec_eq (lean_nat_big_eq : BitVec 64 → BitVec 64 → BitVec 8) (v0 : BitVec 64) (v1 : BitVec 64) : Option (BitVec 8) := do
+  let v2 := iconst 64 0x1
+  let v3 := band v0 v2
+  if v3 != 0 then
+    let v5 := icmp_eq v0 v1
+    let v4 := v5
+    return v4
+  else
+    let v6 := lean_nat_big_eq v0 v1
+    let v4 := v6
+    return v4
+
+def ofItself.lean_nat_dec_eq (lean_nat_big_eq : BitVec 64 → BitVec 64 → BitVec 8) (v0 : BitVec 64) : Option (BitVec 8) := do
+  let v2 := iconst 64 0x1
+  let v3 := band v0 v2
+  if v3 != 0 then
+    let v5 := icmp_eq v0 v0
+    let v4 := v5
+    return v4
+  else
+    let v6 := lean_nat_big_eq v0 v0
+    let v4 := v6
+    return v4
+
+def ofBoxed.lean_nat_dec_eq (v0 : BitVec 64) (v1 : BitVec 64) : Option (BitVec 8) := do
+  let v2 := iconst 64 0x1
+  let v3 := ishl v0 v2
+  let v4 := iconst 64 0x1
+  let _v5 := bor v3 v4
+  let v6 := iconst 64 0x1
+  let v7 := ishl v1 v6
+  let v8 := iconst 64 0x1
+  let _v9 := bor v7 v8
+  let v10 := icmp_eq v0 v1
+  return v10
+
+def lean_nat_dec_lt (lean_nat_big_lt : BitVec 64 → BitVec 64 → BitVec 8) (v0 : BitVec 64) (v1 : BitVec 64) : Option (BitVec 8) := do
+  let v2 := band v0 v1
+  let v3 := iconst 64 0x1
+  let v4 := band v2 v3
+  if v4 != 0 then
+    let v6 := icmp_ult v0 v1
+    let v5 := v6
+    return v5
+  else
+    let v7 := lean_nat_big_lt v0 v1
+    let v5 := v7
+    return v5
+
+def ofSmall.lean_nat_dec_lt (v0 : BitVec 64) (v1 : BitVec 64) : Option (BitVec 8) := do
+  let v2 := icmp_ult v0 v1
+  return v2
+
+def ofFirstSmall.lean_nat_dec_lt (lean_nat_big_lt : BitVec 64 → BitVec 64 → BitVec 8) (v0 : BitVec 64) (v1 : BitVec 64) : Option (BitVec 8) := do
+  let v2 := iconst 64 0x1
+  let v3 := band v1 v2
+  if v3 != 0 then
+    let v5 := icmp_ult v0 v1
+    let v4 := v5
+    return v4
+  else
+    let v6 := lean_nat_big_lt v0 v1
+    let v4 := v6
+    return v4
+
+def ofLastSmall.lean_nat_dec_lt (lean_nat_big_lt : BitVec 64 → BitVec 64 → BitVec 8) (v0 : BitVec 64) (v1 : BitVec 64) : Option (BitVec 8) := do
+  let v2 := iconst 64 0x1
+  let v3 := band v0 v2
+  if v3 != 0 then
+    let v5 := icmp_ult v0 v1
+    let v4 := v5
+    return v4
+  else
+    let v6 := lean_nat_big_lt v0 v1
+    let v4 := v6
+    return v4
+
+def ofItself.lean_nat_dec_lt (lean_nat_big_lt : BitVec 64 → BitVec 64 → BitVec 8) (v0 : BitVec 64) : Option (BitVec 8) := do
+  let v2 := iconst 64 0x1
+  let v3 := band v0 v2
+  if v3 != 0 then
+    let v5 := icmp_ult v0 v0
+    let v4 := v5
+    return v4
+  else
+    let v6 := lean_nat_big_lt v0 v0
+    let v4 := v6
+    return v4
+
+def ofBoxed.lean_nat_dec_lt (v0 : BitVec 64) (v1 : BitVec 64) : Option (BitVec 8) := do
+  let v2 := iconst 64 0x1
+  let v3 := ishl v0 v2
+  let v4 := iconst 64 0x1
+  let _v5 := bor v3 v4
+  let v6 := iconst 64 0x1
+  let v7 := ishl v1 v6
+  let v8 := iconst 64 0x1
+  let _v9 := bor v7 v8
+  let v10 := icmp_ult v0 v1
+  return v10
+
+def lean_nat_dec_le (lean_nat_big_le : BitVec 64 → BitVec 64 → BitVec 8) (v0 : BitVec 64) (v1 : BitVec 64) : Option (BitVec 8) := do
+  let v2 := band v0 v1
+  let v3 := iconst 64 0x1
+  let v4 := band v2 v3
+  if v4 != 0 then
+    let v6 := icmp_ule v0 v1
+    let v5 := v6
+    return v5
+  else
+    let v7 := lean_nat_big_le v0 v1
+    let v5 := v7
+    return v5
+
+def ofSmall.lean_nat_dec_le (v0 : BitVec 64) (v1 : BitVec 64) : Option (BitVec 8) := do
+  let v2 := icmp_ule v0 v1
+  return v2
+
+def ofFirstSmall.lean_nat_dec_le (lean_nat_big_le : BitVec 64 → BitVec 64 → BitVec 8) (v0 : BitVec 64) (v1 : BitVec 64) : Option (BitVec 8) := do
+  let v2 := iconst 64 0x1
+  let v3 := band v1 v2
+  if v3 != 0 then
+    let v5 := icmp_ule v0 v1
+    let v4 := v5
+    return v4
+  else
+    let v6 := lean_nat_big_le v0 v1
+    let v4 := v6
+    return v4
+
+def ofLastSmall.lean_nat_dec_le (lean_nat_big_le : BitVec 64 → BitVec 64 → BitVec 8) (v0 : BitVec 64) (v1 : BitVec 64) : Option (BitVec 8) := do
+  let v2 := iconst 64 0x1
+  let v3 := band v0 v2
+  if v3 != 0 then
+    let v5 := icmp_ule v0 v1
+    let v4 := v5
+    return v4
+  else
+    let v6 := lean_nat_big_le v0 v1
+    let v4 := v6
+    return v4
+
+def ofItself.lean_nat_dec_le (lean_nat_big_le : BitVec 64 → BitVec 64 → BitVec 8) (v0 : BitVec 64) : Option (BitVec 8) := do
+  let v2 := iconst 64 0x1
+  let v3 := band v0 v2
+  if v3 != 0 then
+    let v5 := icmp_ule v0 v0
+    let v4 := v5
+    return v4
+  else
+    let v6 := lean_nat_big_le v0 v0
+    let v4 := v6
+    return v4
+
+def ofBoxed.lean_nat_dec_le (v0 : BitVec 64) (v1 : BitVec 64) : Option (BitVec 8) := do
+  let v2 := iconst 64 0x1
+  let v3 := ishl v0 v2
+  let v4 := iconst 64 0x1
+  let _v5 := bor v3 v4
+  let v6 := iconst 64 0x1
+  let v7 := ishl v1 v6
+  let v8 := iconst 64 0x1
+  let _v9 := bor v7 v8
+  let v10 := icmp_ule v0 v1
+  return v10
+
+def lean_nat_to_int (lean_big_size_t_to_int : BitVec 64 → BitVec 64) (v0 : BitVec 64) : Option (BitVec 64) := do
+  let v1 := iconst 64 0xffffffff
+  let v2 := icmp_ule v0 v1
+  if v2 != 0 then
+    let v3 := v0
+    return v3
+  else
+    let v4 := iconst 64 0x1
+    let v5 := band v0 v4
+    if v5 != 0 then
+      let v6 := iconst 64 0x1
+      let v7 := ushr v0 v6
+      let v8 := lean_big_size_t_to_int v7
+      let v3 := v8
+      return v3
+    else
+      let v3 := v0
+      return v3
+
+def lean_nat_abs (lean_big_int_to_nat : Mem → BitVec 64 → Mem × BitVec 64) (lean_int_big_lt : Mem → BitVec 64 → BitVec 64 → Mem × BitVec 8) (lean_int_big_neg : Mem → BitVec 64 → Mem × BitVec 64) (m : Mem) (v0 : BitVec 64) : Option (Mem × BitVec 64) := do
+  let v1 := iconst 64 0x1
+  let v2 := band v0 v1
+  if v2 != 0 then
+    let v4 := iconst 64 0x1
+    let v5 := ushr v0 v4
+    let v6 := ireduce 32 v5
+    let v7 := iabs v6
+    let v8 := uextend 64 v7
+    let v9 := iconst 64 0x1
+    let v10 := ishl v8 v9
+    let v11 := iconst 64 0x1
+    let v12 := bor v10 v11
+    let v3 := v12
+    return (m, v3)
+  else
+    let v13 := iconst 64 0x1
+    let v14 := (lean_int_big_lt m v0 v13).2
+    let m := (lean_int_big_lt m v0 v13).1
+    if v14 != 0 then
+      let v17 := (lean_int_big_neg m v0).2
+      let m := (lean_int_big_neg m v0).1
+      let v18 := iconst 64 0x1
+      let v19 := band v17 v18
+      if v19 != 0 then
+        let v16 := v17
+        let v3 := v16
+        return (m, v3)
+      else
+        let v15 := v17
+        let v29 := (lean_big_int_to_nat m v15).2
+        let m := (lean_big_int_to_nat m v15).1
+        let v16 := v29
+        let v3 := v16
+        return (m, v3)
+    else
+      let v20 := load 32 m v0 0
+      let v21 := iconst 32 0x0
+      let v22 := icmp_sgt v20 v21
+      if v22 != 0 then
+        let v23 := iconst 32 0x1
+        let v24 := iadd v20 v23
+        let m := store m v24 v0 0
+        let v15 := v0
+        let v29 := (lean_big_int_to_nat m v15).2
+        let m := (lean_big_int_to_nat m v15).1
+        let v16 := v29
+        let v3 := v16
+        return (m, v3)
+      else
+        let v25 := iconst 32 0x90000000
+        let v26 := icmp_ugt v20 v25
+        if v26 != 0 then
+          let v27 := iconst 32 0x1
+          let m := atomic_rmw_sub m v0 v27
+          let v15 := v0
+          let v29 := (lean_big_int_to_nat m v15).2
+          let m := (lean_big_int_to_nat m v15).1
+          let v16 := v29
+          let v3 := v16
+          return (m, v3)
+        else
+          let v15 := v0
+          let v29 := (lean_big_int_to_nat m v15).2
+          let m := (lean_big_int_to_nat m v15).1
+          let v16 := v29
+          let v3 := v16
+          return (m, v3)
+
+def lean_int_add (lean_big_int64_to_int : BitVec 64 → BitVec 64) (lean_int_big_add : BitVec 64 → BitVec 64 → BitVec 64) (v0 : BitVec 64) (v1 : BitVec 64) : Option (BitVec 64) := do
+  let v2 := band v0 v1
+  let v3 := iconst 64 0x1
+  let v4 := band v2 v3
+  if v4 != 0 then
+    let v6 := iconst 64 0x1
+    let v7 := ushr v0 v6
+    let v8 := ireduce 32 v7
+    let v9 := iconst 64 0x1
+    let v10 := ushr v1 v9
+    let v11 := ireduce 32 v10
+    let v12 := (sadd_overflow v8 v11).1
+    let v13 := (sadd_overflow v8 v11).2
+    if v13 != 0 then
+      let v20 := sextend 64 v8
+      let v21 := sextend 64 v11
+      let v22 := iadd v20 v21
+      let v23 := lean_big_int64_to_int v22
+      let v14 := v23
+      let v5 := v14
+      return v5
+    else
+      let v15 := uextend 64 v12
+      let v16 := iconst 64 0x1
+      let v17 := ishl v15 v16
+      let v18 := iconst 64 0x1
+      let v19 := bor v17 v18
+      let v14 := v19
+      let v5 := v14
+      return v5
+  else
+    let v24 := lean_int_big_add v0 v1
+    let v5 := v24
+    return v5
+
+def lean_int_sub (lean_big_int64_to_int : BitVec 64 → BitVec 64) (lean_int_big_sub : BitVec 64 → BitVec 64 → BitVec 64) (v0 : BitVec 64) (v1 : BitVec 64) : Option (BitVec 64) := do
+  let v2 := band v0 v1
+  let v3 := iconst 64 0x1
+  let v4 := band v2 v3
+  if v4 != 0 then
+    let v6 := iconst 64 0x1
+    let v7 := ushr v0 v6
+    let v8 := ireduce 32 v7
+    let v9 := iconst 64 0x1
+    let v10 := ushr v1 v9
+    let v11 := ireduce 32 v10
+    let v12 := (ssub_overflow v8 v11).1
+    let v13 := (ssub_overflow v8 v11).2
+    if v13 != 0 then
+      let v20 := sextend 64 v8
+      let v21 := sextend 64 v11
+      let v22 := isub v20 v21
+      let v23 := lean_big_int64_to_int v22
+      let v14 := v23
+      let v5 := v14
+      return v5
+    else
+      let v15 := uextend 64 v12
+      let v16 := iconst 64 0x1
+      let v17 := ishl v15 v16
+      let v18 := iconst 64 0x1
+      let v19 := bor v17 v18
+      let v14 := v19
+      let v5 := v14
+      return v5
+  else
+    let v24 := lean_int_big_sub v0 v1
+    let v5 := v24
+    return v5
+
+def lean_int_mul (lean_big_int64_to_int : BitVec 64 → BitVec 64) (lean_int_big_mul : BitVec 64 → BitVec 64 → BitVec 64) (v0 : BitVec 64) (v1 : BitVec 64) : Option (BitVec 64) := do
+  let v2 := band v0 v1
+  let v3 := iconst 64 0x1
+  let v4 := band v2 v3
+  if v4 != 0 then
+    let v6 := iconst 64 0x1
+    let v7 := ushr v0 v6
+    let v8 := ireduce 32 v7
+    let v9 := iconst 64 0x1
+    let v10 := ushr v1 v9
+    let v11 := ireduce 32 v10
+    let v12 := (smul_overflow v8 v11).1
+    let v13 := (smul_overflow v8 v11).2
+    if v13 != 0 then
+      let v20 := sextend 64 v8
+      let v21 := sextend 64 v11
+      let v22 := imul v20 v21
+      let v23 := lean_big_int64_to_int v22
+      let v14 := v23
+      let v5 := v14
+      return v5
+    else
+      let v15 := uextend 64 v12
+      let v16 := iconst 64 0x1
+      let v17 := ishl v15 v16
+      let v18 := iconst 64 0x1
+      let v19 := bor v17 v18
+      let v14 := v19
+      let v5 := v14
+      return v5
+  else
+    let v24 := lean_int_big_mul v0 v1
+    let v5 := v24
+    return v5
+
+def lean_int_div (lean_big_int64_to_int : BitVec 64 → BitVec 64) (lean_int_big_div : BitVec 64 → BitVec 64 → BitVec 64) (v0 : BitVec 64) (v1 : BitVec 64) : Option (BitVec 64) := do
+  let v2 := band v0 v1
+  let v3 := iconst 64 0x1
+  let v4 := band v2 v3
+  if v4 != 0 then
+    let v6 := iconst 64 0x1
+    let v7 := ushr v0 v6
+    let v8 := ireduce 32 v7
+    let v9 := iconst 64 0x1
+    let v10 := ushr v1 v9
+    let v11 := ireduce 32 v10
+    let v12 := iconst 64 0x1
+    if v11 != 0 then
+      let v14 := iabs v11
+      let v15 := iconst 32 0x1f
+      let _v16 := sshr v8 v15
+      let v17 := iabs v8
+      let v18 ← udiv v17 v14
+      let v19 := uextend 64 v18
+      let v20 := bxor v8 v11
+      let v21 := ineg v19
+      let v22 := iconst 32 0x0
+      let v23 := icmp_slt v20 v22
+      let v24 := select v23 v21 v19
+      let v25 := ireduce 32 v24
+      let v26 := sextend 64 v25
+      let v27 := icmp_eq v26 v24
+      if v27 != 0 then
+        let v29 := uextend 64 v25
+        let v30 := iconst 64 0x1
+        let v31 := ishl v29 v30
+        let v32 := iconst 64 0x1
+        let v33 := bor v31 v32
+        let v28 := v33
+        let v13 := v28
+        let v5 := v13
+        return v5
+      else
+        let v34 := lean_big_int64_to_int v24
+        let v28 := v34
+        let v13 := v28
+        let v5 := v13
+        return v5
+    else
+      let v13 := v12
+      let v5 := v13
+      return v5
+  else
+    let v35 := lean_int_big_div v0 v1
+    let v5 := v35
+    return v5
+
+def lean_int_mod (lean_int_big_mod : BitVec 64 → BitVec 64 → BitVec 64) (v0 : BitVec 64) (v1 : BitVec 64) : Option (BitVec 64) := do
+  let v2 := band v0 v1
+  let v3 := iconst 64 0x1
+  let v4 := band v2 v3
+  if v4 != 0 then
+    let v6 := iconst 64 0x1
+    let v7 := ushr v0 v6
+    let v8 := ireduce 32 v7
+    let v9 := iconst 64 0x1
+    let v10 := ushr v1 v9
+    let v11 := ireduce 32 v10
+    if v11 != 0 then
+      let v13 := iabs v11
+      let v14 := iconst 32 0x1f
+      let v15 := sshr v8 v14
+      let v16 := iabs v8
+      let v17 ← urem v16 v13
+      let v18 := bxor v17 v15
+      let v19 := isub v18 v15
+      let v20 := uextend 64 v19
+      let v21 := iconst 64 0x1
+      let v22 := ishl v20 v21
+      let v23 := iconst 64 0x1
+      let v24 := bor v22 v23
+      let v12 := v24
+      let v5 := v12
+      return v5
+    else
+      let v12 := v0
+      let v5 := v12
+      return v5
+  else
+    let v25 := lean_int_big_mod v0 v1
+    let v5 := v25
+    return v5
+
+def lean_int_ediv (lean_big_int64_to_int : BitVec 64 → BitVec 64) (lean_int_big_ediv : BitVec 64 → BitVec 64 → BitVec 64) (v0 : BitVec 64) (v1 : BitVec 64) : Option (BitVec 64) := do
+  let v2 := band v0 v1
+  let v3 := iconst 64 0x1
+  let v4 := band v2 v3
+  if v4 != 0 then
+    let v6 := iconst 64 0x1
+    let v7 := ushr v0 v6
+    let v8 := ireduce 32 v7
+    let v9 := iconst 64 0x1
+    let v10 := ushr v1 v9
+    let v11 := ireduce 32 v10
+    let v12 := iconst 64 0x1
+    if v11 != 0 then
+      let v14 := iabs v11
+      let v15 := iconst 32 0x1f
+      let v16 := sshr v8 v15
+      let v17 := bxor v8 v16
+      let v18 ← udiv v17 v14
+      let v19 := bxor v18 v16
+      let v20 := sextend 64 v19
+      let v21 := ineg v20
+      let v22 := iconst 32 0x0
+      let v23 := icmp_slt v11 v22
+      let v24 := select v23 v21 v20
+      let v25 := ireduce 32 v24
+      let v26 := sextend 64 v25
+      let v27 := icmp_eq v26 v24
+      if v27 != 0 then
+        let v29 := uextend 64 v25
+        let v30 := iconst 64 0x1
+        let v31 := ishl v29 v30
+        let v32 := iconst 64 0x1
+        let v33 := bor v31 v32
+        let v28 := v33
+        let v13 := v28
+        let v5 := v13
+        return v5
+      else
+        let v34 := lean_big_int64_to_int v24
+        let v28 := v34
+        let v13 := v28
+        let v5 := v13
+        return v5
+    else
+      let v13 := v12
+      let v5 := v13
+      return v5
+  else
+    let v35 := lean_int_big_ediv v0 v1
+    let v5 := v35
+    return v5
+
+def lean_int_emod (lean_int_big_emod : BitVec 64 → BitVec 64 → BitVec 64) (v0 : BitVec 64) (v1 : BitVec 64) : Option (BitVec 64) := do
+  let v2 := band v0 v1
+  let v3 := iconst 64 0x1
+  let v4 := band v2 v3
+  if v4 != 0 then
+    let v6 := iconst 64 0x1
+    let v7 := ushr v0 v6
+    let v8 := ireduce 32 v7
+    let v9 := iconst 64 0x1
+    let v10 := ushr v1 v9
+    let v11 := ireduce 32 v10
+    if v11 != 0 then
+      let v13 := iabs v11
+      let v14 := iconst 32 0x1f
+      let v15 := sshr v8 v14
+      let v16 := bxor v8 v15
+      let v17 ← urem v16 v13
+      let v18 := bxor v17 v15
+      let v19 := band v13 v15
+      let v20 := iadd v18 v19
+      let v21 := uextend 64 v20
+      let v22 := iconst 64 0x1
+      let v23 := ishl v21 v22
+      let v24 := iconst 64 0x1
+      let v25 := bor v23 v24
+      let v12 := v25
+      let v5 := v12
+      return v5
+    else
+      let v12 := v0
+      let v5 := v12
+      return v5
+  else
+    let v26 := lean_int_big_emod v0 v1
+    let v5 := v26
+    return v5
+
+def lean_int_neg (lean_big_int64_to_int : BitVec 64 → BitVec 64) (lean_int_big_neg : BitVec 64 → BitVec 64) (v0 : BitVec 64) : Option (BitVec 64) := do
+  let v1 := iconst 64 0x1
+  let v2 := band v0 v1
+  if v2 != 0 then
+    let v4 := iconst 64 0x1
+    let v5 := ushr v0 v4
+    let v6 := ireduce 32 v5
+    let v7 := iconst 32 0x0
+    let v8 := (ssub_overflow v7 v6).1
+    let v9 := (ssub_overflow v7 v6).2
+    if v9 != 0 then
+      let v16 := sextend 64 v7
+      let v17 := sextend 64 v6
+      let v18 := isub v16 v17
+      let v19 := lean_big_int64_to_int v18
+      let v10 := v19
+      let v3 := v10
+      return v3
+    else
+      let v11 := uextend 64 v8
+      let v12 := iconst 64 0x1
+      let v13 := ishl v11 v12
+      let v14 := iconst 64 0x1
+      let v15 := bor v13 v14
+      let v10 := v15
+      let v3 := v10
+      return v3
+  else
+    let v20 := lean_int_big_neg v0
+    let v3 := v20
+    return v3
+
+def lean_int_dec_eq (lean_int_big_eq : BitVec 64 → BitVec 64 → BitVec 8) (v0 : BitVec 64) (v1 : BitVec 64) : Option (BitVec 8) := do
+  let v2 := band v0 v1
+  let v3 := iconst 64 0x1
+  let v4 := band v2 v3
+  if v4 != 0 then
+    let v6 := icmp_eq v0 v1
+    let v5 := v6
+    return v5
+  else
+    let v7 := lean_int_big_eq v0 v1
+    let v5 := v7
+    return v5
+
+def lean_int_dec_lt (lean_int_big_lt : BitVec 64 → BitVec 64 → BitVec 8) (v0 : BitVec 64) (v1 : BitVec 64) : Option (BitVec 8) := do
+  let v2 := band v0 v1
+  let v3 := iconst 64 0x1
+  let v4 := band v2 v3
+  if v4 != 0 then
+    let v6 := iconst 64 0x1
+    let v7 := ushr v0 v6
+    let v8 := ireduce 32 v7
+    let v9 := iconst 64 0x1
+    let v10 := ushr v1 v9
+    let v11 := ireduce 32 v10
+    let v12 := icmp_slt v8 v11
+    let v5 := v12
+    return v5
+  else
+    let v13 := lean_int_big_lt v0 v1
+    let v5 := v13
+    return v5
+
+def lean_int_dec_le (lean_int_big_le : BitVec 64 → BitVec 64 → BitVec 8) (v0 : BitVec 64) (v1 : BitVec 64) : Option (BitVec 8) := do
+  let v2 := band v0 v1
+  let v3 := iconst 64 0x1
+  let v4 := band v2 v3
+  if v4 != 0 then
+    let v6 := iconst 64 0x1
+    let v7 := ushr v0 v6
+    let v8 := ireduce 32 v7
+    let v9 := iconst 64 0x1
+    let v10 := ushr v1 v9
+    let v11 := ireduce 32 v10
+    let v12 := icmp_sle v8 v11
+    let v5 := v12
+    return v5
+  else
+    let v13 := lean_int_big_le v0 v1
+    let v5 := v13
+    return v5
+
+def lean_int_dec_nonneg (lean_int_big_nonneg : BitVec 64 → BitVec 8) (v0 : BitVec 64) : Option (BitVec 8) := do
+  let v1 := iconst 64 0x1
+  let v2 := band v0 v1
+  if v2 != 0 then
+    let v4 := iconst 64 0x1
+    let v5 := ushr v0 v4
+    let v6 := ireduce 32 v5
+    let v7 := iconst 32 0x0
+    let v8 := icmp_sge v6 v7
+    let v3 := v8
+    return v3
+  else
+    let v9 := lean_int_big_nonneg v0
+    let v3 := v9
+    return v3
 
 def lean_array_fset (lean_copy_expand_array_nonlinear : Mem → BitVec 64 → BitVec 8 → Mem × BitVec 64) (lean_dec_ref_cold : Mem → BitVec 64 → Mem) (m : Mem) (v0 : BitVec 64) (v1 : BitVec 64) (v2 : BitVec 64) : Option (Mem × BitVec 64) := do
   let v3 := iconst 64 0x1
@@ -5287,18 +7051,21 @@ theorem box_small {w : Nat} (hw : w ≤ 32) (a : BitVec w) :
     bor (ishl (uextend 64 a) (iconst 64 0x1)) (iconst 64 0x1) = box a.toNat := by
   rw [box_of, uextend, BitVec.toNat_setWidth, Nat.mod_eq_of_lt (Nat.lt_of_lt_of_le a.isLt (Nat.pow_le_pow_right (by decide) (by omega)))]
 
+/-- A number of 64 bits is a small integer where its low 32 bits say all of it. -/
 theorem to_int {big : BitVec 64 → BitVec 64} (a : BitVec 64) (i : Int) (ha : a.toInt = i) (hb : ¬ IsSmallInt i → big a = r) :
-    (if (band (icmp_sge a (iconst 64 0xffffffff80000000)) (icmp_sle a (iconst 64 0x7fffffff)) != 0) = true then
+    (if (icmp_eq (sextend 64 (ireduce 32 a)) a != 0) = true then
       some (bor (ishl (uextend 64 (ireduce 32 a)) (iconst 64 0x1)) (iconst 64 0x1)) else some (big a)) =
       some (if IsSmallInt i then boxInt i else r) := by
   subst ha
-  have hc : (band (icmp_sge a (iconst 64 0xffffffff80000000)) (icmp_sle a (iconst 64 0x7fffffff)) != 0) =
-      decide (IsSmallInt a.toInt) := by
-    rw [icmp_sge, icmp_sle, bit_and, bit_ne, Bool.eq_iff_iff]
-    simp only [Bool.and_eq_true, BitVec.sle_iff_toInt_le, decide_eq_true_eq]
-    have e1 : (iconst 64 0xffffffff80000000).toInt = -2 ^ 31 := by decide
-    have e2 : (iconst 64 0x7fffffff).toInt = 2 ^ 31 - 1 := by decide
-    rw [e1, e2, IsSmallInt]; omega
+  have hm := toInt_mod a
+  have hl := BitVec.toInt_lt (x := a)
+  have hg := BitVec.le_toInt a
+  have hr : (ireduce 32 a).toInt = Int.bmod a.toNat (2 ^ 32) := by
+    rw [BitVec.toInt_eq_toNat_bmod, ireduce, BitVec.toNat_setWidth, Int.natCast_emod]; exact Int.emod_bmod ..
+  have hs : (sextend 64 (ireduce 32 a)).toInt = (ireduce 32 a).toInt := BitVec.toInt_signExtend_of_le (by decide)
+  have hc : (icmp_eq (sextend 64 (ireduce 32 a)) a != 0) = decide (IsSmallInt a.toInt) := by
+    rw [icmp_eq, bit_ne, Bool.eq_iff_iff, beq_iff_eq, decide_eq_true_eq, ← BitVec.toInt_inj, hs, hr, IsSmallInt, Int.bmod_def]
+    omega
   rw [hc]
   by_cases hs : IsSmallInt a.toInt
   · simp only [hs, decide_true, ↓reduceIte]
@@ -5306,8 +7073,6 @@ theorem to_int {big : BitVec 64 → BitVec 64} (a : BitVec 64) (i : Int) (ha : a
     rw [box_small (by decide), boxInt]
     refine congrArg box ?_
     rw [ireduce, BitVec.toNat_setWidth]
-    have := toInt_mod a
-    obtain ⟨h1, h2⟩ := hs
     omega
   · simp only [hs, decide_false, Bool.false_eq_true, ↓reduceIte, hb hs]
 
@@ -5656,7 +7421,7 @@ theorem leaves.lean_usize_mod_right (hw : System.Platform.numBits = 64) (a d c :
 The instructions work on the words as they are, with their last bits set. Where one of the numbers is an object, the runtime is asked about
 both, and `r` is its answer. -/
 
-def NatsAt (m n : Nat) (v w r : BitVec 64) (small asked : BitVec 64) : Prop :=
+def NatsAt {bits : Nat} (m n : Nat) (v w : BitVec 64) (r small asked : BitVec bits) : Prop :=
   (m < 2 ^ 63 ∧ v = box m) ∧ (n < 2 ^ 63 ∧ w = box n) ∧ r = small ∨ (IsObject v ∨ IsObject w) ∧ r = asked
 
 /-- The tags of two words are tested at once. -/
@@ -5666,7 +7431,7 @@ theorem both_last (v w : BitVec 64) :
   rw [last_bit, last_bit, last_bit, h, Bool.eq_iff_iff, Bool.and_eq_true, decide_eq_true_eq, decide_eq_true_eq, decide_eq_true_eq]
   exact Nat.and_mod_two_eq_one
 
-theorem of_two {small : Option (BitVec 64)} {m n : Nat} {v w r s asked : BitVec 64} (h : NatsAt m n v w r s asked)
+theorem of_two {small : Option (BitVec bits)} {m n : Nat} {v w : BitVec 64} {r s asked : BitVec bits} (h : NatsAt m n v w r s asked)
     (hs : m < 2 ^ 63 → n < 2 ^ 63 → v = box m → w = box n → small = some s) :
     (if (band (band v w) (iconst 64 0x1) != 0) = true then small else some asked) = some r := by
   rw [both_last]
@@ -5676,14 +7441,14 @@ theorem of_two {small : Option (BitVec 64)} {m n : Nat} {v w r s asked : BitVec 
   · rw [object_last h, Bool.and_false]; rfl
 
 /-- Where the first number is small, or the last, only the other one's tag is tested. -/
-theorem of_first {small : Option (BitVec 64)} {m n : Nat} {w r s asked : BitVec 64} (hm : m < 2 ^ 63) (h : NatsAt m n (box m) w r s asked)
+theorem of_first {small : Option (BitVec bits)} {m n : Nat} {w : BitVec 64} {r s asked : BitVec bits} (hm : m < 2 ^ 63) (h : NatsAt m n (box m) w r s asked)
     (hs : n < 2 ^ 63 → w = box n → small = some s) : (if (band w (iconst 64 0x1) != 0) = true then small else some asked) = some r := by
   rcases h with ⟨_, ⟨hn, rfl⟩, rfl⟩ | ⟨h | h, rfl⟩
   · rw [box_last hn]; exact hs hn rfl
   · exact absurd (box_last hm) (by rw [object_last h]; decide)
   · rw [object_last h]; rfl
 
-theorem of_last {small : Option (BitVec 64)} {m n : Nat} {v r s asked : BitVec 64} (hn : n < 2 ^ 63) (h : NatsAt m n v (box n) r s asked)
+theorem of_last {small : Option (BitVec bits)} {m n : Nat} {v : BitVec 64} {r s asked : BitVec bits} (hn : n < 2 ^ 63) (h : NatsAt m n v (box n) r s asked)
     (hs : m < 2 ^ 63 → v = box m → small = some s) : (if (band v (iconst 64 0x1) != 0) = true then small else some asked) = some r := by
   rcases h with ⟨⟨hm, rfl⟩, _, rfl⟩ | ⟨h | h, rfl⟩
   · rw [box_last hm]; exact hs hm rfl
@@ -5691,7 +7456,7 @@ theorem of_last {small : Option (BitVec 64)} {m n : Nat} {v r s asked : BitVec 6
   · exact absurd (box_last hn) (by rw [object_last h]; decide)
 
 /-- And where both are one variable, its tag once. -/
-theorem of_itself {small : Option (BitVec 64)} {n : Nat} {v r s asked : BitVec 64} (h : NatsAt n n v v r s asked)
+theorem of_itself {small : Option (BitVec bits)} {n : Nat} {v : BitVec 64} {r s asked : BitVec bits} (h : NatsAt n n v v r s asked)
     (hs : n < 2 ^ 63 → v = box n → small = some s) : (if (band v (iconst 64 0x1) != 0) = true then small else some asked) = some r := by
   rcases h with ⟨⟨hn, rfl⟩, _, rfl⟩ | ⟨h | h, rfl⟩
   · rw [box_last hn]; exact hs hn rfl
@@ -5746,6 +7511,1028 @@ theorem sub_small' {m n : Nat} (hm : m < 2 ^ 63) (hn : n < 2 ^ 63) {v w : BitVec
   · rw [decide_eq_false h]
     show (iconst 64 0x1).toNat = _
     rw [h1]; omega
+
+/-! ## Bits, shifts and quotients of natural numbers
+
+The box of `n` is `2 * n + 1`. So `and` and `or` of two boxes are the box of the numbers' own, and `n >>> k` stands in the box moved by `k`. -/
+
+theorem box_eq {n : Nat} {v : BitVec 64} (hn : n < 2 ^ 63) (h : v.toNat = 2 * n + 1) : v = box n :=
+  BitVec.eq_of_toNat_eq (by rw [h, box_toNat hn])
+
+theorem one_bits (i : Nat) : (1 : Nat).testBit (i + 1) = false := by rw [Nat.testBit_succ]; simp
+theorem box_bits (n i : Nat) : (2 * n + 1).testBit (i + 1) = n.testBit i := by
+  rw [Nat.testBit_succ, show (2 * n + 1) / 2 = n by omega]
+theorem box_bit (n : Nat) : (2 * n + 1).testBit 0 = true := by rw [Nat.testBit_zero, decide_eq_true_eq]; omega
+
+theorem land_small {m n : Nat} (hm : m < 2 ^ 63) (hn : n < 2 ^ 63) {v w : BitVec 64} (hv : v = box m) (hw : w = box n) :
+    band v w = box (Nat.land m n) := by
+  have hr : Nat.land m n < 2 ^ 63 := Nat.and_lt_two_pow _ hn
+  refine box_eq hr ?_
+  rw [hv, hw, band, BitVec.toNat_and, box_toNat hm, box_toNat hn]
+  refine Nat.eq_of_testBit_eq fun i => ?_
+  cases i with
+  | zero => rw [Nat.testBit_and, box_bit, box_bit, box_bit]; rfl
+  | succ i => rw [Nat.testBit_and, box_bits, box_bits, box_bits]; exact (Nat.testBit_and ..).symm
+
+theorem lor_small {m n : Nat} (hm : m < 2 ^ 63) (hn : n < 2 ^ 63) {v w : BitVec 64} (hv : v = box m) (hw : w = box n) :
+    bor v w = box (Nat.lor m n) := by
+  have hr : Nat.lor m n < 2 ^ 63 := Nat.or_lt_two_pow hm hn
+  refine box_eq hr ?_
+  rw [hv, hw, bor, BitVec.toNat_or, box_toNat hm, box_toNat hn]
+  refine Nat.eq_of_testBit_eq fun i => ?_
+  cases i with
+  | zero => rw [Nat.testBit_or, box_bit, box_bit, box_bit]; rfl
+  | succ i => rw [Nat.testBit_or, box_bits, box_bits, box_bits]; exact (Nat.testBit_or ..).symm
+
+theorem xor_small {m n : Nat} (hm : m < 2 ^ 63) (hn : n < 2 ^ 63) {v w : BitVec 64} (hv : v = box m) (hw : w = box n) :
+    bor (bxor v w) (iconst 64 0x1) = box (Nat.xor m n) := by
+  have hr : Nat.xor m n < 2 ^ 63 := Nat.xor_lt_two_pow hm hn
+  refine box_eq hr ?_
+  rw [hv, hw, bor, bxor, BitVec.toNat_or, BitVec.toNat_xor, box_toNat hm, box_toNat hn, show (iconst 64 0x1).toNat = 1 by decide]
+  refine Nat.eq_of_testBit_eq fun i => ?_
+  cases i with
+  | zero => rw [Nat.testBit_or, box_bit, show (1 : Nat).testBit 0 = true by decide, Bool.or_true]
+  | succ i => rw [Nat.testBit_or, Nat.testBit_xor, box_bits, box_bits, box_bits, one_bits, Bool.or_false]; exact (Nat.testBit_xor ..).symm
+
+/-- A box moved by `k`, with its tag put back. -/
+theorem moved {n k : Nat} (hn : n < 2 ^ 63) (hk : k < 64) : bor (ushr (box n) (BitVec.ofNat 64 k)) (iconst 64 0x1) = box (Nat.shiftRight n k) := by
+  have hr : Nat.shiftRight n k < 2 ^ 63 := by
+    show n >>> k < _; rw [Nat.shiftRight_eq_div_pow]; exact Nat.lt_of_le_of_lt (Nat.div_le_self _ _) hn
+  refine box_eq hr ?_
+  rw [bor, ushr, BitVec.toNat_or, BitVec.toNat_ushiftRight, box_toNat hn, show (iconst 64 0x1).toNat = 1 by decide, BitVec.toNat_ofNat,
+    Nat.mod_eq_of_lt (show k < 2 ^ 64 by omega), Nat.mod_eq_of_lt hk]
+  refine Nat.eq_of_testBit_eq fun i => ?_
+  cases i with
+  | zero => rw [Nat.testBit_or, box_bit, show (1 : Nat).testBit 0 = true by decide, Bool.or_true]
+  | succ i =>
+    rw [Nat.testBit_or, Nat.testBit_shiftRight, box_bits, one_bits, Bool.or_false, show k + (i + 1) = k + i + 1 by omega, box_bits]
+    exact (Nat.testBit_shiftRight ..).symm
+
+theorem shr_small {m n : Nat} (hm : m < 2 ^ 63) (hn : n < 2 ^ 63) {v w : BitVec 64} (hv : v = box m) (hw : w = box n) :
+    select (icmp_ult (ushr w (iconst 64 0x1)) (iconst 64 0x40)) (bor (ushr v (ushr w (iconst 64 0x1))) (iconst 64 0x1)) (iconst 64 0x1) =
+      box (Nat.shiftRight m n) := by
+  rw [hv, hw, unbox hn, icmp_ult, select_bit, BitVec.ult, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (show n < 2 ^ 64 by omega),
+    show (iconst 64 0x40).toNat = 64 by decide]
+  by_cases h : n < 64
+  · rw [decide_eq_true h]; exact moved hm h
+  · rw [decide_eq_false h]
+    have : Nat.shiftRight m n = 0 := by
+      show m >>> n = 0
+      rw [Nat.shiftRight_eq_div_pow, Nat.div_eq_of_lt]
+      exact Nat.lt_of_lt_of_le hm (Nat.pow_le_pow_right (by decide) (by omega))
+    rw [this]; rfl
+
+theorem pred_small {n : Nat} (hn : n < 2 ^ 63) {v : BitVec 64} (hv : v = box n) :
+    select (usub_overflow v (iadd (iconst 64 0x3) (iconst 64 0xffffffffffffffff))).2 (iconst 64 0x1)
+      (usub_overflow v (iadd (iconst 64 0x3) (iconst 64 0xffffffffffffffff))).1 = box (Nat.pred n) :=
+  sub_small hn (show 1 < 2 ^ 63 by decide) hv (by decide)
+theorem pred_small' {n : Nat} (hn : n < 2 ^ 63) {v : BitVec 64} (hv : v = box n) :
+    select (icmp_uge v (iconst 64 0x3)) (iadd (isub v (iconst 64 0x3)) (iconst 64 0x1)) (iconst 64 0x1) = box (Nat.pred n) :=
+  sub_small' hn (show 1 < 2 ^ 63 by decide) hv (by decide)
+
+/-! ### By a literal -/
+
+theorem div_power {n k : Nat} (hn : n < 2 ^ 63) (hk : k < 63) :
+    bor (ishl (ushr (box n) (BitVec.ofNat 64 (k + 1))) (iconst 64 0x1)) (iconst 64 0x1) = box (Nat.div n (2 ^ k)) := by
+  rw [box_of]
+  congr 1
+  rw [ushr, BitVec.toNat_ushiftRight, box_toNat hn, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (show k + 1 < 2 ^ 64 by omega),
+    Nat.mod_eq_of_lt (show k + 1 < 64 by omega), Nat.shiftRight_eq_div_pow, Nat.pow_succ, Nat.mul_comm (2 ^ k), ← Nat.div_div_eq_div_mul,
+    show (2 * n + 1) / 2 = n by omega]
+  rfl
+
+theorem mod_power {n k : Nat} (hn : n < 2 ^ 63) (hk : k < 63) :
+    bor (band (box n) (BitVec.ofNat 64 (2 ^ (k + 1) - 1))) (iconst 64 0x1) = box (Nat.mod n (2 ^ k)) := by
+  have hp : 2 ^ (k + 1) ≤ 2 ^ 63 := Nat.pow_le_pow_right (by decide) (by omega)
+  have hr : n % 2 ^ k < 2 ^ 63 := Nat.lt_of_le_of_lt (Nat.mod_le _ _) hn
+  refine box_eq hr ?_
+  rw [bor, band, BitVec.toNat_or, BitVec.toNat_and, box_toNat hn, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega),
+    Nat.and_two_pow_sub_one_eq_mod, show (iconst 64 0x1).toNat = 1 by decide]
+  have e : (2 * n + 1) % 2 ^ (k + 1) = 2 * (n % 2 ^ k) + 1 := by
+    rw [Nat.pow_succ, Nat.mul_comm _ 2, Nat.mod_mul, show (2 * n + 1) % 2 = 1 by omega, show (2 * n + 1) / 2 = n by omega, Nat.add_comm]
+  rw [e]
+  refine Nat.eq_of_testBit_eq fun i => ?_
+  cases i with
+  | zero => rw [Nat.testBit_or, box_bit, Bool.true_or]; exact (box_bit _).symm
+  | succ i => rw [Nat.testBit_or, one_bits, Bool.or_false]; rfl
+
+/-- What the generator has checked of the two numbers that it computes for `d`, which is no power of two: `times * d` is above 2 to the power of
+`64 + shift`, by `2 ^ (shift + 1)` at most. -/
+structure Divisor (d : Nat) (times shift : BitVec 64) : Prop where
+  small : d < 2 ^ 63
+  within : shift.toNat < 64
+  above : 2 ^ (64 + shift.toNat) < times.toNat * d
+  most : times.toNat * d ≤ 2 ^ (64 + shift.toNat) + 2 ^ (shift.toNat + 1)
+
+/-- For a number that has 63 bits, the high word of its product with `times`, shifted, is the quotient. -/
+theorem quotient_by_literal {d : Nat} {times shift : BitVec 64} (h : Divisor d times shift) {n : Nat} (hn : n < 2 ^ 63) :
+    n * times.toNat / 2 ^ 64 / 2 ^ shift.toNat = n / d := by
+  obtain ⟨_, _, h1, h2⟩ := h
+  generalize shift.toNat = s at h1 h2 ⊢
+  generalize times.toNat = t at h1 h2 ⊢
+  have hd : 0 < d := Nat.pos_of_ne_zero fun e => by rw [e, Nat.mul_zero] at h1; exact Nat.not_lt_zero _ h1
+  have hP : 2 ^ (64 + s) = 2 ^ 63 * 2 ^ (s + 1) := by rw [← Nat.pow_add]; congr 1; omega
+  rw [Nat.div_div_eq_div_mul, ← Nat.pow_add]
+  generalize hp : 2 ^ (64 + s) = P at h1 h2 hP ⊢
+  generalize ha : 2 ^ (s + 1) = A at h2 hP
+  have hA : 0 < A := by rw [← ha]; exact Nat.two_pow_pos _
+  have hq := Nat.div_add_mod n d
+  have hr := Nat.mod_lt n hd
+  generalize n / d = q at hq ⊢
+  generalize n % d = r at hq hr
+  -- both sides times `d`
+  have e : n * t * d = n * (t * d) := Nat.mul_assoc ..
+  refine Nat.div_eq_of_lt_le ?_ ?_
+  · refine Nat.le_of_mul_le_mul_right (c := d) ?_ hd
+    calc q * P * d = d * q * P := by rw [Nat.mul_right_comm, Nat.mul_comm q d]
+      _ ≤ n * P := Nat.mul_le_mul_right _ (by omega)
+      _ ≤ n * (t * d) := Nat.mul_le_mul_left _ (by omega)
+      _ = n * t * d := e.symm
+  · refine Nat.lt_of_mul_lt_mul_right (a := d) ?_
+    calc n * t * d = n * (t * d) := e
+      _ ≤ n * (P + A) := Nat.mul_le_mul_left _ h2
+      _ = n * P + n * A := Nat.mul_add ..
+      _ < n * P + P := by
+        refine Nat.add_lt_add_left ?_ _
+        rw [hP]; exact Nat.mul_lt_mul_of_pos_right hn hA
+      _ = (n + 1) * P := (Nat.succ_mul ..).symm
+      _ ≤ (d * q + d) * P := Nat.mul_le_mul_right _ (by omega)
+      _ = (q + 1) * P * d := by rw [← Nat.mul_succ, Nat.mul_comm d, Nat.mul_right_comm]
+
+theorem high {d : Nat} {times shift : BitVec 64} (h : Divisor d times shift) {n : Nat} (hn : n < 2 ^ 63) :
+    ushr (umulhi (BitVec.ofNat 64 n) times) shift = BitVec.ofNat 64 (n / d) := by
+  apply BitVec.eq_of_toNat_eq
+  have hq : n / d < 2 ^ 64 := Nat.lt_of_le_of_lt (Nat.div_le_self _ _) (by omega)
+  have hh : n * times.toNat / 2 ^ 64 < 2 ^ 64 := by
+    refine Nat.div_lt_of_lt_mul (Nat.mul_lt_mul'' (by omega) times.isLt)
+  rw [ushr, umulhi, BitVec.toNat_ushiftRight, BitVec.toNat_ofNat, BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (show n < 2 ^ 64 by omega),
+    Nat.mod_eq_of_lt hh, Nat.mod_eq_of_lt h.within, Nat.shiftRight_eq_div_pow, quotient_by_literal h hn, Nat.mod_eq_of_lt hq]
+
+theorem div_other {d : Nat} {times shift : BitVec 64} (h : Divisor d times shift) {n : Nat} (hn : n < 2 ^ 63) :
+    bor (ishl (ushr (umulhi (ushr (box n) (iconst 64 0x1)) times) shift) (iconst 64 0x1)) (iconst 64 0x1) = box (Nat.div n d) := by
+  have hq : n / d < 2 ^ 64 := Nat.lt_of_le_of_lt (Nat.div_le_self _ _) (by omega)
+  rw [unbox hn, high h hn, box_of, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hq]; rfl
+
+theorem mod_other {d : Nat} {times shift : BitVec 64} (h : Divisor d times shift) {n : Nat} (hn : n < 2 ^ 63) :
+    bor (ishl (isub (ushr (box n) (iconst 64 0x1)) (imul (ushr (umulhi (ushr (box n) (iconst 64 0x1)) times) shift) (ushr (box d) (iconst 64 0x1))))
+      (iconst 64 0x1)) (iconst 64 0x1) = box (Nat.mod n d) := by
+  rw [unbox hn, unbox h.small, high h hn, box_of]
+  congr 1
+  have hd := h.small
+  have hq : n / d < 2 ^ 64 := Nat.lt_of_le_of_lt (Nat.div_le_self _ _) (by omega)
+  have hm : n / d * d ≤ n := Nat.div_mul_le_self ..
+  have e := Nat.div_add_mod n d
+  rw [Nat.mul_comm] at e
+  rw [isub, imul, BitVec.toNat_sub, BitVec.toNat_mul, BitVec.toNat_ofNat, BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hq,
+    Nat.mod_eq_of_lt (show d < 2 ^ 64 by omega), Nat.mod_eq_of_lt (show n / d * d < 2 ^ 64 by omega), Nat.mod_eq_of_lt (show n < 2 ^ 64 by omega)]
+  show _ = n % d
+  omega
+
+/-- By a number that may be 0: 1 stands for it in the division, and the answer is chosen. -/
+theorem is_zero {n : Nat} (hn : n < 2 ^ 63) : (BitVec.ofNat 64 n == iconst 64 0x0) = decide (n = 0) := by
+  rw [Bool.eq_iff_iff, beq_iff_eq, decide_eq_true_eq]
+  constructor
+  · intro e
+    have := congrArg BitVec.toNat e
+    rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (show n < 2 ^ 64 by omega)] at this; exact this
+  · intro e; rw [e]; rfl
+
+theorem div_any {m n : Nat} (hm : m < 2 ^ 63) (hn : n < 2 ^ 63) {v w : BitVec 64} (hv : v = box m) (hw : w = box n) :
+    ((udiv (ushr v (iconst 64 0x1)) (select (icmp_eq (ushr w (iconst 64 0x1)) (iconst 64 0x0)) (iconst 64 0x1) (ushr w (iconst 64 0x1)))).bind
+      fun q => some (select (icmp_eq (ushr w (iconst 64 0x1)) (iconst 64 0x0)) (iconst 64 0x1) (bor (ishl q (iconst 64 0x1)) (iconst 64 0x1)))) =
+        some (box (Nat.div m n)) := by
+  rw [hv, hw, unbox hm, unbox hn, icmp_eq, is_zero hn]
+  by_cases h : n = 0
+  · subst h
+    rw [show Nat.div m 0 = 0 from Nat.div_zero m]; rfl
+  · have hz : BitVec.ofNat 64 n ≠ 0#64 := fun e => h (of_decide_eq_true ((is_zero hn).symm.trans (beq_iff_eq.mpr e)))
+    simp only [decide_eq_false h, select_bit, Bool.false_eq_true, ↓reduceIte, udiv, hz, Option.bind_some, box_of]
+    refine congrArg some (congrArg box ?_)
+    show (BitVec.ofNat 64 m / BitVec.ofNat 64 n).toNat = m / n
+    rw [BitVec.toNat_udiv, BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (show n < 2 ^ 64 by omega), Nat.mod_eq_of_lt (show m < 2 ^ 64 by omega)]
+
+theorem mod_any {m n : Nat} (hm : m < 2 ^ 63) (hn : n < 2 ^ 63) {v w : BitVec 64} (hv : v = box m) (hw : w = box n) :
+    ((urem (ushr v (iconst 64 0x1)) (select (icmp_eq (ushr w (iconst 64 0x1)) (iconst 64 0x0)) (iconst 64 0x1) (ushr w (iconst 64 0x1)))).bind
+      fun q => some (select (icmp_eq (ushr w (iconst 64 0x1)) (iconst 64 0x0)) v (bor (ishl q (iconst 64 0x1)) (iconst 64 0x1)))) =
+        some (box (Nat.mod m n)) := by
+  rw [hv, hw, unbox hm, unbox hn, icmp_eq, is_zero hn]
+  by_cases h : n = 0
+  · subst h
+    rw [show Nat.mod m 0 = m from Nat.mod_zero m]; rfl
+  · have hz : BitVec.ofNat 64 n ≠ 0#64 := fun e => h (of_decide_eq_true ((is_zero hn).symm.trans (beq_iff_eq.mpr e)))
+    simp only [decide_eq_false h, select_bit, Bool.false_eq_true, ↓reduceIte, urem, hz, Option.bind_some, box_of]
+    refine congrArg some (congrArg box ?_)
+    show (BitVec.ofNat 64 m % BitVec.ofNat 64 n).toNat = m % n
+    rw [BitVec.toNat_umod, BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (show n < 2 ^ 64 by omega), Nat.mod_eq_of_lt (show m < 2 ^ 64 by omega)]
+
+theorem lean_nat_land_right (big : BitVec 64 → BitVec 64 → BitVec 64) (m n : Nat) (v w r : BitVec 64)
+    (h : NatsAt m n v w r (box (Nat.land m n)) (big v w)) : lean_nat_land big v w = some r :=
+  of_two h fun hm hn hv hw => congrArg some (land_small hm hn hv hw)
+theorem ofSmall.lean_nat_land_right (m n : Nat) (v w : BitVec 64) (hm : m < 2 ^ 63) (hn : n < 2 ^ 63) (hv : v = box m) (hw : w = box n) :
+    ofSmall.lean_nat_land v w = some (box (Nat.land m n)) := congrArg some (land_small hm hn hv hw)
+theorem ofFirstSmall.lean_nat_land_right (big : BitVec 64 → BitVec 64 → BitVec 64) (m n : Nat) (w r : BitVec 64) (hm : m < 2 ^ 63)
+    (h : NatsAt m n (box m) w r (box (Nat.land m n)) (big (box m) w)) : ofFirstSmall.lean_nat_land big (box m) w = some r :=
+  of_first hm h fun hn hw => congrArg some (land_small hm hn rfl hw)
+theorem ofLastSmall.lean_nat_land_right (big : BitVec 64 → BitVec 64 → BitVec 64) (m n : Nat) (v r : BitVec 64) (hn : n < 2 ^ 63)
+    (h : NatsAt m n v (box n) r (box (Nat.land m n)) (big v (box n))) : ofLastSmall.lean_nat_land big v (box n) = some r :=
+  of_last hn h fun hm hv => congrArg some (land_small hm hn hv rfl)
+theorem ofItself.lean_nat_land_right (big : BitVec 64 → BitVec 64 → BitVec 64) (n : Nat) (v r : BitVec 64)
+    (h : NatsAt n n v v r (box (Nat.land n n)) (big v v)) : ofItself.lean_nat_land big v = some r :=
+  of_itself h fun hn hv => congrArg some (land_small hn hn hv hv)
+theorem lean_nat_lor_right (big : BitVec 64 → BitVec 64 → BitVec 64) (m n : Nat) (v w r : BitVec 64)
+    (h : NatsAt m n v w r (box (Nat.lor m n)) (big v w)) : lean_nat_lor big v w = some r :=
+  of_two h fun hm hn hv hw => congrArg some (lor_small hm hn hv hw)
+theorem ofSmall.lean_nat_lor_right (m n : Nat) (v w : BitVec 64) (hm : m < 2 ^ 63) (hn : n < 2 ^ 63) (hv : v = box m) (hw : w = box n) :
+    ofSmall.lean_nat_lor v w = some (box (Nat.lor m n)) := congrArg some (lor_small hm hn hv hw)
+theorem ofFirstSmall.lean_nat_lor_right (big : BitVec 64 → BitVec 64 → BitVec 64) (m n : Nat) (w r : BitVec 64) (hm : m < 2 ^ 63)
+    (h : NatsAt m n (box m) w r (box (Nat.lor m n)) (big (box m) w)) : ofFirstSmall.lean_nat_lor big (box m) w = some r :=
+  of_first hm h fun hn hw => congrArg some (lor_small hm hn rfl hw)
+theorem ofLastSmall.lean_nat_lor_right (big : BitVec 64 → BitVec 64 → BitVec 64) (m n : Nat) (v r : BitVec 64) (hn : n < 2 ^ 63)
+    (h : NatsAt m n v (box n) r (box (Nat.lor m n)) (big v (box n))) : ofLastSmall.lean_nat_lor big v (box n) = some r :=
+  of_last hn h fun hm hv => congrArg some (lor_small hm hn hv rfl)
+theorem ofItself.lean_nat_lor_right (big : BitVec 64 → BitVec 64 → BitVec 64) (n : Nat) (v r : BitVec 64)
+    (h : NatsAt n n v v r (box (Nat.lor n n)) (big v v)) : ofItself.lean_nat_lor big v = some r :=
+  of_itself h fun hn hv => congrArg some (lor_small hn hn hv hv)
+theorem lean_nat_lxor_right (big : BitVec 64 → BitVec 64 → BitVec 64) (m n : Nat) (v w r : BitVec 64)
+    (h : NatsAt m n v w r (box (Nat.xor m n)) (big v w)) : lean_nat_lxor big v w = some r :=
+  of_two h fun hm hn hv hw => congrArg some (xor_small hm hn hv hw)
+theorem ofSmall.lean_nat_lxor_right (m n : Nat) (v w : BitVec 64) (hm : m < 2 ^ 63) (hn : n < 2 ^ 63) (hv : v = box m) (hw : w = box n) :
+    ofSmall.lean_nat_lxor v w = some (box (Nat.xor m n)) := congrArg some (xor_small hm hn hv hw)
+theorem ofFirstSmall.lean_nat_lxor_right (big : BitVec 64 → BitVec 64 → BitVec 64) (m n : Nat) (w r : BitVec 64) (hm : m < 2 ^ 63)
+    (h : NatsAt m n (box m) w r (box (Nat.xor m n)) (big (box m) w)) : ofFirstSmall.lean_nat_lxor big (box m) w = some r :=
+  of_first hm h fun hn hw => congrArg some (xor_small hm hn rfl hw)
+theorem ofLastSmall.lean_nat_lxor_right (big : BitVec 64 → BitVec 64 → BitVec 64) (m n : Nat) (v r : BitVec 64) (hn : n < 2 ^ 63)
+    (h : NatsAt m n v (box n) r (box (Nat.xor m n)) (big v (box n))) : ofLastSmall.lean_nat_lxor big v (box n) = some r :=
+  of_last hn h fun hm hv => congrArg some (xor_small hm hn hv rfl)
+theorem ofItself.lean_nat_lxor_right (big : BitVec 64 → BitVec 64 → BitVec 64) (n : Nat) (v r : BitVec 64)
+    (h : NatsAt n n v v r (box (Nat.xor n n)) (big v v)) : ofItself.lean_nat_lxor big v = some r :=
+  of_itself h fun hn hv => congrArg some (xor_small hn hn hv hv)
+theorem lean_nat_shiftr_right (big : BitVec 64 → BitVec 64 → BitVec 64) (m n : Nat) (v w r : BitVec 64)
+    (h : NatsAt m n v w r (box (Nat.shiftRight m n)) (big v w)) : lean_nat_shiftr big v w = some r :=
+  of_two h fun hm hn hv hw => congrArg some (shr_small hm hn hv hw)
+theorem ofSmall.lean_nat_shiftr_right (m n : Nat) (v w : BitVec 64) (hm : m < 2 ^ 63) (hn : n < 2 ^ 63) (hv : v = box m) (hw : w = box n) :
+    ofSmall.lean_nat_shiftr v w = some (box (Nat.shiftRight m n)) := congrArg some (shr_small hm hn hv hw)
+theorem ofFirstSmall.lean_nat_shiftr_right (big : BitVec 64 → BitVec 64 → BitVec 64) (m n : Nat) (w r : BitVec 64) (hm : m < 2 ^ 63)
+    (h : NatsAt m n (box m) w r (box (Nat.shiftRight m n)) (big (box m) w)) : ofFirstSmall.lean_nat_shiftr big (box m) w = some r :=
+  of_first hm h fun hn hw => congrArg some (shr_small hm hn rfl hw)
+theorem ofLastSmall.lean_nat_shiftr_right (big : BitVec 64 → BitVec 64 → BitVec 64) (m n : Nat) (v r : BitVec 64) (hn : n < 2 ^ 63)
+    (h : NatsAt m n v (box n) r (box (Nat.shiftRight m n)) (big v (box n))) : ofLastSmall.lean_nat_shiftr big v (box n) = some r :=
+  of_last hn h fun hm hv => congrArg some (shr_small hm hn hv rfl)
+theorem ofItself.lean_nat_shiftr_right (big : BitVec 64 → BitVec 64 → BitVec 64) (n : Nat) (v r : BitVec 64)
+    (h : NatsAt n n v v r (box (Nat.shiftRight n n)) (big v v)) : ofItself.lean_nat_shiftr big v = some r :=
+  of_itself h fun hn hv => congrArg some (shr_small hn hn hv hv)
+theorem byLiteral.lean_nat_shiftr_right (big : BitVec 64 → BitVec 64 → BitVec 64) (n k : Nat) (hk : k < 64) (v r : BitVec 64)
+    (h : NatsAt n k v (box k) r (box (Nat.shiftRight n k)) (big v (box k))) : byLiteral.lean_nat_shiftr big v (box k) (BitVec.ofNat 64 k) = some r :=
+  of_last (by omega) h fun hn hv => by rw [hv]; exact congrArg some (moved hn hk)
+theorem ofSmall.byLiteral.lean_nat_shiftr_right (n k : Nat) (hn : n < 2 ^ 63) (hk : k < 64) :
+    ofSmall.byLiteral.lean_nat_shiftr (box n) (BitVec.ofNat 64 k) = some (box (Nat.shiftRight n k)) := congrArg some (moved hn hk)
+theorem lean_nat_pred_right (big : BitVec 64 → BitVec 64 → BitVec 64) (n : Nat) (v r : BitVec 64)
+    (h : NatsAt n 1 v (box 1) r (box (Nat.pred n)) (big v (box 1))) : lean_nat_pred big v = some r :=
+  of_last (by decide) h fun hn hv => congrArg some (pred_small hn hv)
+theorem ofSmall.lean_nat_pred_right (n : Nat) (hn : n < 2 ^ 63) : ofSmall.lean_nat_pred (box n) = some (box (Nat.pred n)) :=
+  congrArg some (pred_small hn rfl)
+theorem noBorrow.lean_nat_pred_right (big : BitVec 64 → BitVec 64 → BitVec 64) (n : Nat) (v r : BitVec 64)
+    (h : NatsAt n 1 v (box 1) r (box (Nat.pred n)) (big v (box 1))) : noBorrow.lean_nat_pred big v = some r :=
+  of_last (by decide) h fun hn hv => congrArg some (pred_small' hn hv)
+theorem noBorrow.ofSmall.lean_nat_pred_right (n : Nat) (hn : n < 2 ^ 63) : noBorrow.ofSmall.lean_nat_pred (box n) = some (box (Nat.pred n)) :=
+  congrArg some (pred_small' hn rfl)
+theorem byPower.lean_nat_div_right (big : BitVec 64 → BitVec 64 → BitVec 64) (n k : Nat) (hk : k < 63) (v r : BitVec 64)
+    (h : NatsAt n (2 ^ k) v (box (2 ^ k)) r (box (Nat.div n (2 ^ k))) (big v (box (2 ^ k)))) :
+    byPower.lean_nat_div big v (box (2 ^ k)) (BitVec.ofNat 64 (k + 1)) = some r :=
+  of_last (Nat.pow_lt_pow_right (by decide) hk) h fun hn hv => by rw [hv]; exact congrArg some (div_power hn hk)
+theorem ofSmall.byPower.lean_nat_div_right (n k : Nat) (hn : n < 2 ^ 63) (hk : k < 63) :
+    ofSmall.byPower.lean_nat_div (box n) (BitVec.ofNat 64 (k + 1)) = some (box (Nat.div n (2 ^ k))) := congrArg some (div_power hn hk)
+theorem byOther.lean_nat_div_right (big : BitVec 64 → BitVec 64 → BitVec 64) (n d : Nat) (times shift : BitVec 64) (hd : Divisor d times shift)
+    (v r : BitVec 64) (h : NatsAt n d v (box d) r (box (Nat.div n d)) (big v (box d))) : byOther.lean_nat_div big v (box d) times shift = some r :=
+  of_last hd.small h fun hn hv => by rw [hv]; exact congrArg some (div_other hd hn)
+theorem ofSmall.byOther.lean_nat_div_right (n d : Nat) (hn : n < 2 ^ 63) (times shift : BitVec 64) (hd : Divisor d times shift) :
+    ofSmall.byOther.lean_nat_div (box n) times shift = some (box (Nat.div n d)) := congrArg some (div_other hd hn)
+theorem lean_nat_div_right (big : BitVec 64 → BitVec 64 → BitVec 64) (m n : Nat) (v w r : BitVec 64)
+    (h : NatsAt m n v w r (box (Nat.div m n)) (big v w)) : lean_nat_div big v w = some r :=
+  of_two h fun hm hn hv hw => div_any hm hn hv hw
+theorem ofSmall.lean_nat_div_right (m n : Nat) (v w : BitVec 64) (hm : m < 2 ^ 63) (hn : n < 2 ^ 63) (hv : v = box m) (hw : w = box n) :
+    ofSmall.lean_nat_div v w = some (box (Nat.div m n)) := div_any hm hn hv hw
+theorem ofFirstSmall.lean_nat_div_right (big : BitVec 64 → BitVec 64 → BitVec 64) (m n : Nat) (w r : BitVec 64) (hm : m < 2 ^ 63)
+    (h : NatsAt m n (box m) w r (box (Nat.div m n)) (big (box m) w)) : ofFirstSmall.lean_nat_div big (box m) w = some r :=
+  of_first hm h fun hn hw => div_any hm hn rfl hw
+theorem ofLastSmall.lean_nat_div_right (big : BitVec 64 → BitVec 64 → BitVec 64) (m n : Nat) (v r : BitVec 64) (hn : n < 2 ^ 63)
+    (h : NatsAt m n v (box n) r (box (Nat.div m n)) (big v (box n))) : ofLastSmall.lean_nat_div big v (box n) = some r :=
+  of_last hn h fun hm hv => div_any hm hn hv rfl
+theorem ofItself.lean_nat_div_right (big : BitVec 64 → BitVec 64 → BitVec 64) (n : Nat) (v r : BitVec 64)
+    (h : NatsAt n n v v r (box (Nat.div n n)) (big v v)) : ofItself.lean_nat_div big v = some r :=
+  of_itself h fun hn hv => div_any hn hn hv hv
+theorem byPower.lean_nat_mod_right (big : BitVec 64 → BitVec 64 → BitVec 64) (n k : Nat) (hk : k < 63) (v r : BitVec 64)
+    (h : NatsAt n (2 ^ k) v (box (2 ^ k)) r (box (Nat.mod n (2 ^ k))) (big v (box (2 ^ k)))) :
+    byPower.lean_nat_mod big v (box (2 ^ k)) (BitVec.ofNat 64 (2 ^ (k + 1) - 1)) = some r :=
+  of_last (Nat.pow_lt_pow_right (by decide) hk) h fun hn hv => by rw [hv]; exact congrArg some (mod_power hn hk)
+theorem ofSmall.byPower.lean_nat_mod_right (n k : Nat) (hn : n < 2 ^ 63) (hk : k < 63) :
+    ofSmall.byPower.lean_nat_mod (box n) (BitVec.ofNat 64 (2 ^ (k + 1) - 1)) = some (box (Nat.mod n (2 ^ k))) := congrArg some (mod_power hn hk)
+theorem byOther.lean_nat_mod_right (big : BitVec 64 → BitVec 64 → BitVec 64) (n d : Nat) (times shift : BitVec 64) (hd : Divisor d times shift)
+    (v r : BitVec 64) (h : NatsAt n d v (box d) r (box (Nat.mod n d)) (big v (box d))) : byOther.lean_nat_mod big v (box d) times shift = some r :=
+  of_last hd.small h fun hn hv => by rw [hv]; exact congrArg some (mod_other hd hn)
+theorem ofSmall.byOther.lean_nat_mod_right (n d : Nat) (hn : n < 2 ^ 63) (times shift : BitVec 64) (hd : Divisor d times shift) :
+    ofSmall.byOther.lean_nat_mod (box n) (box d) times shift = some (box (Nat.mod n d)) := congrArg some (mod_other hd hn)
+theorem lean_nat_mod_right (big : BitVec 64 → BitVec 64 → BitVec 64) (m n : Nat) (v w r : BitVec 64)
+    (h : NatsAt m n v w r (box (Nat.mod m n)) (big v w)) : lean_nat_mod big v w = some r :=
+  of_two h fun hm hn hv hw => mod_any hm hn hv hw
+theorem ofSmall.lean_nat_mod_right (m n : Nat) (v w : BitVec 64) (hm : m < 2 ^ 63) (hn : n < 2 ^ 63) (hv : v = box m) (hw : w = box n) :
+    ofSmall.lean_nat_mod v w = some (box (Nat.mod m n)) := mod_any hm hn hv hw
+theorem ofFirstSmall.lean_nat_mod_right (big : BitVec 64 → BitVec 64 → BitVec 64) (m n : Nat) (w r : BitVec 64) (hm : m < 2 ^ 63)
+    (h : NatsAt m n (box m) w r (box (Nat.mod m n)) (big (box m) w)) : ofFirstSmall.lean_nat_mod big (box m) w = some r :=
+  of_first hm h fun hn hw => mod_any hm hn rfl hw
+theorem ofLastSmall.lean_nat_mod_right (big : BitVec 64 → BitVec 64 → BitVec 64) (m n : Nat) (v r : BitVec 64) (hn : n < 2 ^ 63)
+    (h : NatsAt m n v (box n) r (box (Nat.mod m n)) (big v (box n))) : ofLastSmall.lean_nat_mod big v (box n) = some r :=
+  of_last hn h fun hm hv => mod_any hm hn hv rfl
+theorem ofItself.lean_nat_mod_right (big : BitVec 64 → BitVec 64 → BitVec 64) (n : Nat) (v r : BitVec 64)
+    (h : NatsAt n n v v r (box (Nat.mod n n)) (big v v)) : ofItself.lean_nat_mod big v = some r :=
+  of_itself h fun hn hv => mod_any hn hn hv hv
+
+/-! ### Sums, products and comparisons -/
+
+/-- `n` as compiled code has it: its box, or the object that the runtime makes of its 64 bits. -/
+def asNat (big : BitVec 64 → BitVec 64) (n : Nat) : BitVec 64 := if n < 2 ^ 63 then box n else big (BitVec.ofNat 64 n)
+
+/-- The even word below the one and the other one are the sum's box, and there's a carry where the sum isn't small. -/
+theorem add_small (big : BitVec 64 → BitVec 64) {m n : Nat} (hm : m < 2 ^ 63) (hn : n < 2 ^ 63) {v w : BitVec 64} (hv : v = box m) (hw : w = box n) :
+    (if ((uadd_overflow (iadd v (iconst 64 0xffffffffffffffff)) w).2 != 0) = true then
+      some (big (iadd (ushr v (iconst 64 0x1)) (ushr w (iconst 64 0x1)))) else some (uadd_overflow (iadd v (iconst 64 0xffffffffffffffff)) w).1) =
+      some (asNat big (Nat.add m n)) := by
+  have hu : (iadd v (iconst 64 0xffffffffffffffff)).toNat = 2 * m := untagged (by rw [hv, box_toNat hm])
+  have hs : iadd (ushr v (iconst 64 0x1)) (ushr w (iconst 64 0x1)) = BitVec.ofNat 64 (m + n) := by
+    rw [hv, hw, unbox hm, unbox hn, iadd, BitVec.ofNat_add]
+  have hb : w.toNat = 2 * n + 1 := by rw [hw, box_toNat hn]
+  rw [hs]
+  generalize iadd v (iconst 64 0xffffffffffffffff) = u at hu
+  clear hv hw hs
+  have hc : ((uadd_overflow u w).2 != 0) = decide (¬ m + n < 2 ^ 63) := by
+    rw [uadd_overflow, bit_ne, BitVec.uaddOverflow, hu, hb, Bool.eq_iff_iff, decide_eq_true_eq, decide_eq_true_eq]; omega
+  show _ = some (asNat big (m + n))
+  rw [hc, asNat]
+  by_cases h : m + n < 2 ^ 63
+  · simp only [h, not_true, decide_false, Bool.false_eq_true, ↓reduceIte]
+    refine congrArg some (box_eq h ?_)
+    show (u + w).toNat = _
+    rw [BitVec.toNat_add, hu, hb]; omega
+  · simp only [h, not_false_eq_true, decide_true, ↓reduceIte]
+
+theorem sum_in_room {m k : Nat} (h : m + k < 2 ^ 63) : iadd (box m) (BitVec.ofNat 64 (2 * k)) = box (Nat.add m k) := by
+  refine box_eq (n := m + k) h ?_
+  rw [iadd, BitVec.toNat_add, box_toNat (by omega), BitVec.toNat_ofNat]; omega
+
+/-- `p`, the product of `m` and `n`, as compiled code has it: its box, or what the runtime makes of the two factors. -/
+def asProduct (over : BitVec 64 → BitVec 64 → BitVec 64) (m n p : Nat) : BitVec 64 :=
+  if p < 2 ^ 63 then box p else over (BitVec.ofNat 64 m) (BitVec.ofNat 64 n)
+
+theorem mul_small (over : BitVec 64 → BitVec 64 → BitVec 64) {m n : Nat} (hm : m < 2 ^ 63) (hn : n < 2 ^ 63) {v w : BitVec 64} (hv : v = box m)
+    (hw : w = box n) :
+    (if (bor (umulhi (ushr v (iconst 64 0x1)) (ushr w (iconst 64 0x1))) (ushr (imul (ushr v (iconst 64 0x1)) (ushr w (iconst 64 0x1))) (iconst 64 0x3f)) !=
+      0) = true then some (over (ushr v (iconst 64 0x1)) (ushr w (iconst 64 0x1)))
+      else some (bor (ishl (imul (ushr v (iconst 64 0x1)) (ushr w (iconst 64 0x1))) (iconst 64 0x1)) (iconst 64 0x1))) = some (asProduct over m n (Nat.mul m n)) := by
+  rw [hv, hw, unbox hm, unbox hn]
+  have hm' : (BitVec.ofNat 64 m).toNat = m := by rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
+  have hn' : (BitVec.ofNat 64 n).toNat = n := by rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
+  have hl : (imul (BitVec.ofNat 64 m) (BitVec.ofNat 64 n)).toNat = m * n % 2 ^ 64 := by rw [imul, BitVec.toNat_mul, hm', hn']
+  have hh : (umulhi (BitVec.ofNat 64 m) (BitVec.ofNat 64 n)).toNat = m * n / 2 ^ 64 := by
+    rw [umulhi, hm', hn', BitVec.toNat_ofNat, Nat.mod_eq_of_lt]
+    exact Nat.div_lt_of_lt_mul (Nat.mul_lt_mul'' (by omega) (by omega))
+  have ht : (ushr (imul (BitVec.ofNat 64 m) (BitVec.ofNat 64 n)) (iconst 64 0x3f)).toNat = m * n % 2 ^ 64 / 2 ^ 63 := by
+    rw [ushr, BitVec.toNat_ushiftRight, hl, show (iconst 64 0x3f).toNat % 64 = 63 by decide, Nat.shiftRight_eq_div_pow]
+  have hc : (bor (umulhi (BitVec.ofNat 64 m) (BitVec.ofNat 64 n)) (ushr (imul (BitVec.ofNat 64 m) (BitVec.ofNat 64 n)) (iconst 64 0x3f)) != 0) =
+      decide (¬ m * n < 2 ^ 63) := by
+    rw [bne, Bool.eq_iff_iff, Bool.not_eq_true', beq_eq_false_iff_ne, decide_eq_true_eq, bor]
+    refine not_congr ?_
+    show _ = 0#64 ↔ _
+    rw [BitVec.or_eq_zero_iff, ← BitVec.toNat_inj, ← BitVec.toNat_inj, hh, ht]
+    show m * n / 2 ^ 64 = 0 ∧ m * n % 2 ^ 64 / 2 ^ 63 = 0 ↔ _
+    omega
+  show _ = some (if m * n < 2 ^ 63 then box (m * n) else _)
+  rw [hc]
+  by_cases h : m * n < 2 ^ 63
+  · simp only [h, not_true, decide_false, Bool.false_eq_true, ↓reduceIte, box_of, hl, Nat.mod_eq_of_lt (Nat.lt_trans h (by decide : 2 ^ 63 < 2 ^ 64))]
+  · simp only [h, not_false_eq_true, decide_true, ↓reduceIte]
+
+/-- By a literal: the product is small where the other number is at most the quotient of the largest small one. -/
+theorem mul_literal (over : BitVec 64 → BitVec 64 → BitVec 64) {m k : Nat} (hm : m < 2 ^ 63) (hk : 0 < k) :
+    (if (icmp_ugt (ushr (box m) (iconst 64 0x1)) (BitVec.ofNat 64 ((2 ^ 63 - 1) / k)) != 0) = true then
+      some (over (ushr (box m) (iconst 64 0x1)) (BitVec.ofNat 64 k))
+      else some (bor (ishl (imul (ushr (box m) (iconst 64 0x1)) (BitVec.ofNat 64 k)) (iconst 64 0x1)) (iconst 64 0x1))) = some (asProduct over m k (Nat.mul m k)) := by
+  rw [unbox hm]
+  have hq : (2 ^ 63 - 1) / k < 2 ^ 64 := Nat.lt_of_le_of_lt (Nat.div_le_self _ _) (by decide)
+  have hc : (icmp_ugt (BitVec.ofNat 64 m) (BitVec.ofNat 64 ((2 ^ 63 - 1) / k)) != 0) = decide (¬ m * k < 2 ^ 63) := by
+    rw [icmp_ugt, bit_ne, BitVec.ult, BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hq, Nat.mod_eq_of_lt (show m < 2 ^ 64 by omega),
+      Bool.eq_iff_iff, decide_eq_true_eq, decide_eq_true_eq, Nat.div_lt_iff_lt_mul hk]
+    omega
+  show _ = some (if m * k < 2 ^ 63 then box (m * k) else _)
+  rw [hc]
+  by_cases h : m * k < 2 ^ 63
+  · have hl : (imul (BitVec.ofNat 64 m) (BitVec.ofNat 64 k)).toNat = m * k := by
+      rw [imul, BitVec.toNat_mul, BitVec.toNat_ofNat, BitVec.toNat_ofNat, ← Nat.mul_mod, Nat.mod_eq_of_lt (by omega)]
+    simp only [h, not_true, decide_false, Bool.false_eq_true, ↓reduceIte, box_of, hl]
+  · simp only [h, not_false_eq_true, decide_true, ↓reduceIte]
+
+/-- Boxes compare as the numbers do. -/
+theorem box_eq_box {m n : Nat} (hm : m < 2 ^ 63) (hn : n < 2 ^ 63) {v w : BitVec 64} (hv : v = box m) (hw : w = box n) :
+    icmp_eq v w = bit (@decide _ (Nat.decEq m n)) := by
+  rw [icmp_eq]; congr 1
+  rw [Bool.eq_iff_iff, beq_iff_eq, decide_eq_true_eq, ← BitVec.toNat_inj, hv, hw, box_toNat hm, box_toNat hn]; omega
+theorem box_lt_box {m n : Nat} (hm : m < 2 ^ 63) (hn : n < 2 ^ 63) {v w : BitVec 64} (hv : v = box m) (hw : w = box n) :
+    icmp_ult v w = bit (@decide _ (Nat.decLt m n)) := by
+  rw [icmp_ult]; congr 1
+  rw [Bool.eq_iff_iff, BitVec.ult, decide_eq_true_eq, decide_eq_true_eq, hv, hw, box_toNat hm, box_toNat hn]; omega
+theorem box_le_box {m n : Nat} (hm : m < 2 ^ 63) (hn : n < 2 ^ 63) {v w : BitVec 64} (hv : v = box m) (hw : w = box n) :
+    icmp_ule v w = bit (@decide _ (Nat.decLe m n)) := by
+  rw [icmp_ule]; congr 1
+  rw [Bool.eq_iff_iff, BitVec.ule, decide_eq_true_eq, decide_eq_true_eq, hv, hw, box_toNat hm, box_toNat hn]; omega
+
+theorem lean_nat_add_right (sum : BitVec 64 → BitVec 64) (big : BitVec 64 → BitVec 64 → BitVec 64) (m n : Nat) (v w : BitVec 64) (r : BitVec 64)
+    (h : NatsAt m n v w r (asNat sum (Nat.add m n)) (big v w)) : lean_nat_add sum big v w = some r :=
+  of_two h fun hm hn hv hw => add_small sum hm hn hv hw
+theorem ofSmall.lean_nat_add_right (sum : BitVec 64 → BitVec 64) (m n : Nat) (v w : BitVec 64) (hm : m < 2 ^ 63) (hn : n < 2 ^ 63) (hv : v = box m) (hw : w = box n) :
+    ofSmall.lean_nat_add sum  v w = some (asNat sum (Nat.add m n)) := add_small sum hm hn hv hw
+theorem ofFirstSmall.lean_nat_add_right (sum : BitVec 64 → BitVec 64) (big : BitVec 64 → BitVec 64 → BitVec 64) (m n : Nat) (w : BitVec 64) (r : BitVec 64) (hm : m < 2 ^ 63)
+    (h : NatsAt m n (box m) w r (asNat sum (Nat.add m n)) (big (box m) w)) : ofFirstSmall.lean_nat_add sum big (box m) w = some r :=
+  of_first hm h fun hn hw => add_small sum hm hn rfl hw
+theorem ofLastSmall.lean_nat_add_right (sum : BitVec 64 → BitVec 64) (big : BitVec 64 → BitVec 64 → BitVec 64) (m n : Nat) (v : BitVec 64) (r : BitVec 64) (hn : n < 2 ^ 63)
+    (h : NatsAt m n v (box n) r (asNat sum (Nat.add m n)) (big v (box n))) : ofLastSmall.lean_nat_add sum big v (box n) = some r :=
+  of_last hn h fun hm hv => add_small sum hm hn hv rfl
+theorem ofItself.lean_nat_add_right (sum : BitVec 64 → BitVec 64) (big : BitVec 64 → BitVec 64 → BitVec 64) (n : Nat) (v : BitVec 64) (r : BitVec 64)
+    (h : NatsAt n n v v r (asNat sum (Nat.add n n)) (big v v)) : ofItself.lean_nat_add sum big v = some r :=
+  of_itself h fun hn hv => add_small sum hn hn hv hv
+theorem inRoom.lean_nat_add_right (m k : Nat) (h : m + k < 2 ^ 63) :
+    inRoom.lean_nat_add (box m) (BitVec.ofNat 64 (2 * k)) = some (box (Nat.add m k)) := congrArg some (sum_in_room h)
+theorem lean_nat_mul_right (over : BitVec 64 → BitVec 64 → BitVec 64) (big : BitVec 64 → BitVec 64 → BitVec 64) (m n : Nat) (v w : BitVec 64) (r : BitVec 64)
+    (h : NatsAt m n v w r (asProduct over m n (Nat.mul m n)) (big v w)) : lean_nat_mul big over v w = some r :=
+  of_two h fun hm hn hv hw => mul_small over hm hn hv hw
+theorem ofSmall.lean_nat_mul_right (over : BitVec 64 → BitVec 64 → BitVec 64) (m n : Nat) (v w : BitVec 64) (hm : m < 2 ^ 63) (hn : n < 2 ^ 63) (hv : v = box m) (hw : w = box n) :
+    ofSmall.lean_nat_mul  over v w = some (asProduct over m n (Nat.mul m n)) := mul_small over hm hn hv hw
+theorem ofFirstSmall.lean_nat_mul_right (over : BitVec 64 → BitVec 64 → BitVec 64) (big : BitVec 64 → BitVec 64 → BitVec 64) (m n : Nat) (w : BitVec 64) (r : BitVec 64) (hm : m < 2 ^ 63)
+    (h : NatsAt m n (box m) w r (asProduct over m n (Nat.mul m n)) (big (box m) w)) : ofFirstSmall.lean_nat_mul big over (box m) w = some r :=
+  of_first hm h fun hn hw => mul_small over hm hn rfl hw
+theorem ofLastSmall.lean_nat_mul_right (over : BitVec 64 → BitVec 64 → BitVec 64) (big : BitVec 64 → BitVec 64 → BitVec 64) (m n : Nat) (v : BitVec 64) (r : BitVec 64) (hn : n < 2 ^ 63)
+    (h : NatsAt m n v (box n) r (asProduct over m n (Nat.mul m n)) (big v (box n))) : ofLastSmall.lean_nat_mul big over v (box n) = some r :=
+  of_last hn h fun hm hv => mul_small over hm hn hv rfl
+theorem ofItself.lean_nat_mul_right (over : BitVec 64 → BitVec 64 → BitVec 64) (big : BitVec 64 → BitVec 64 → BitVec 64) (n : Nat) (v : BitVec 64) (r : BitVec 64)
+    (h : NatsAt n n v v r (asProduct over n n (Nat.mul n n)) (big v v)) : ofItself.lean_nat_mul big over v = some r :=
+  of_itself h fun hn hv => mul_small over hn hn hv hv
+theorem byLiteral.lean_nat_mul_right (over big : BitVec 64 → BitVec 64 → BitVec 64) (n k : Nat) (hk : 0 < k) (hk' : k < 2 ^ 63) (v r : BitVec 64)
+    (h : NatsAt n k v (box k) r (asProduct over n k (Nat.mul n k)) (big v (box k))) :
+    byLiteral.lean_nat_mul big over v (box k) (BitVec.ofNat 64 k) (BitVec.ofNat 64 ((2 ^ 63 - 1) / k)) = some r :=
+  of_last hk' h fun hn hv => by rw [hv]; exact mul_literal over hn hk
+theorem ofSmall.byLiteral.lean_nat_mul_right (over : BitVec 64 → BitVec 64 → BitVec 64) (n k : Nat) (hn : n < 2 ^ 63) (hk : 0 < k) :
+    ofSmall.byLiteral.lean_nat_mul over (box n) (BitVec.ofNat 64 k) (BitVec.ofNat 64 ((2 ^ 63 - 1) / k)) = some (asProduct over n k (Nat.mul n k)) :=
+  mul_literal over hn hk
+/-- The first one is the literal: the runtime is given the two the other way round, and a product is that of `n` and `k` as well. -/
+theorem byFirst.lean_nat_mul_right (over big : BitVec 64 → BitVec 64 → BitVec 64) (k n : Nat) (hk : 0 < k) (hk' : k < 2 ^ 63) (v r : BitVec 64)
+    (h : NatsAt n k v (box k) r (asProduct over n k (Nat.mul k n)) (big v (box k))) :
+    byFirst.lean_nat_mul big over (box k) v (BitVec.ofNat 64 k) (BitVec.ofNat 64 ((2 ^ 63 - 1) / k)) = some r :=
+  of_last hk' h fun hn hv => by
+    have e : Nat.mul k n = Nat.mul n k := Nat.mul_comm ..
+    rw [hv, e]; exact mul_literal over hn hk
+theorem ofSmall.byFirst.lean_nat_mul_right (over : BitVec 64 → BitVec 64 → BitVec 64) (k n : Nat) (hn : n < 2 ^ 63) (hk : 0 < k) :
+    ofSmall.byFirst.lean_nat_mul over (box n) (BitVec.ofNat 64 k) (BitVec.ofNat 64 ((2 ^ 63 - 1) / k)) =
+      some (asProduct over n k (Nat.mul k n)) := by
+  have e : Nat.mul k n = Nat.mul n k := Nat.mul_comm ..
+  rw [e]; exact mul_literal over hn hk
+theorem lean_nat_dec_eq_right  (big : BitVec 64 → BitVec 64 → BitVec 8) (m n : Nat) (v w : BitVec 64) (r : BitVec 8)
+    (h : NatsAt m n v w r (bit (@decide _ (Nat.decEq m n))) (big v w)) : lean_nat_dec_eq big v w = some r :=
+  of_two h fun hm hn hv hw => congrArg some (box_eq_box hm hn hv hw)
+theorem ofSmall.lean_nat_dec_eq_right  (m n : Nat) (v w : BitVec 64) (hm : m < 2 ^ 63) (hn : n < 2 ^ 63) (hv : v = box m) (hw : w = box n) :
+    ofSmall.lean_nat_dec_eq  v w = some (bit (@decide _ (Nat.decEq m n))) := congrArg some (box_eq_box hm hn hv hw)
+theorem ofFirstSmall.lean_nat_dec_eq_right  (big : BitVec 64 → BitVec 64 → BitVec 8) (m n : Nat) (w : BitVec 64) (r : BitVec 8) (hm : m < 2 ^ 63)
+    (h : NatsAt m n (box m) w r (bit (@decide _ (Nat.decEq m n))) (big (box m) w)) : ofFirstSmall.lean_nat_dec_eq big (box m) w = some r :=
+  of_first hm h fun hn hw => congrArg some (box_eq_box hm hn rfl hw)
+theorem ofLastSmall.lean_nat_dec_eq_right  (big : BitVec 64 → BitVec 64 → BitVec 8) (m n : Nat) (v : BitVec 64) (r : BitVec 8) (hn : n < 2 ^ 63)
+    (h : NatsAt m n v (box n) r (bit (@decide _ (Nat.decEq m n))) (big v (box n))) : ofLastSmall.lean_nat_dec_eq big v (box n) = some r :=
+  of_last hn h fun hm hv => congrArg some (box_eq_box hm hn hv rfl)
+theorem ofItself.lean_nat_dec_eq_right  (big : BitVec 64 → BitVec 64 → BitVec 8) (n : Nat) (v : BitVec 64) (r : BitVec 8)
+    (h : NatsAt n n v v r (bit (@decide _ (Nat.decEq n n))) (big v v)) : ofItself.lean_nat_dec_eq big v = some r :=
+  of_itself h fun hn hv => congrArg some (box_eq_box hn hn hv hv)
+/-- Two numbers that this code has just boxed compare as they are, without the boxes. -/
+theorem ofBoxed.lean_nat_dec_eq_right (m n : Nat) (hm : m < 2 ^ 63) (hn : n < 2 ^ 63) :
+    ofBoxed.lean_nat_dec_eq (BitVec.ofNat 64 m) (BitVec.ofNat 64 n) = some (bit (@decide _ (Nat.decEq m n))) := by
+  show some (icmp_eq _ _) = _
+  rw [icmp_eq]
+  refine congrArg (fun b => some (bit b)) ?_
+  rw [Bool.eq_iff_iff, beq_iff_eq, ← BitVec.toNat_inj, decide_eq_true_eq, BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega), Nat.mod_eq_of_lt (by omega)]
+theorem lean_nat_dec_lt_right  (big : BitVec 64 → BitVec 64 → BitVec 8) (m n : Nat) (v w : BitVec 64) (r : BitVec 8)
+    (h : NatsAt m n v w r (bit (@decide _ (Nat.decLt m n))) (big v w)) : lean_nat_dec_lt big v w = some r :=
+  of_two h fun hm hn hv hw => congrArg some (box_lt_box hm hn hv hw)
+theorem ofSmall.lean_nat_dec_lt_right  (m n : Nat) (v w : BitVec 64) (hm : m < 2 ^ 63) (hn : n < 2 ^ 63) (hv : v = box m) (hw : w = box n) :
+    ofSmall.lean_nat_dec_lt  v w = some (bit (@decide _ (Nat.decLt m n))) := congrArg some (box_lt_box hm hn hv hw)
+theorem ofFirstSmall.lean_nat_dec_lt_right  (big : BitVec 64 → BitVec 64 → BitVec 8) (m n : Nat) (w : BitVec 64) (r : BitVec 8) (hm : m < 2 ^ 63)
+    (h : NatsAt m n (box m) w r (bit (@decide _ (Nat.decLt m n))) (big (box m) w)) : ofFirstSmall.lean_nat_dec_lt big (box m) w = some r :=
+  of_first hm h fun hn hw => congrArg some (box_lt_box hm hn rfl hw)
+theorem ofLastSmall.lean_nat_dec_lt_right  (big : BitVec 64 → BitVec 64 → BitVec 8) (m n : Nat) (v : BitVec 64) (r : BitVec 8) (hn : n < 2 ^ 63)
+    (h : NatsAt m n v (box n) r (bit (@decide _ (Nat.decLt m n))) (big v (box n))) : ofLastSmall.lean_nat_dec_lt big v (box n) = some r :=
+  of_last hn h fun hm hv => congrArg some (box_lt_box hm hn hv rfl)
+theorem ofItself.lean_nat_dec_lt_right  (big : BitVec 64 → BitVec 64 → BitVec 8) (n : Nat) (v : BitVec 64) (r : BitVec 8)
+    (h : NatsAt n n v v r (bit (@decide _ (Nat.decLt n n))) (big v v)) : ofItself.lean_nat_dec_lt big v = some r :=
+  of_itself h fun hn hv => congrArg some (box_lt_box hn hn hv hv)
+/-- Two numbers that this code has just boxed compare as they are, without the boxes. -/
+theorem ofBoxed.lean_nat_dec_lt_right (m n : Nat) (hm : m < 2 ^ 63) (hn : n < 2 ^ 63) :
+    ofBoxed.lean_nat_dec_lt (BitVec.ofNat 64 m) (BitVec.ofNat 64 n) = some (bit (@decide _ (Nat.decLt m n))) := by
+  show some (icmp_ult _ _) = _
+  rw [icmp_ult]
+  refine congrArg (fun b => some (bit b)) ?_
+  rw [Bool.eq_iff_iff, BitVec.ult, decide_eq_true_eq, decide_eq_true_eq, BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega), Nat.mod_eq_of_lt (by omega)]
+theorem lean_nat_dec_le_right  (big : BitVec 64 → BitVec 64 → BitVec 8) (m n : Nat) (v w : BitVec 64) (r : BitVec 8)
+    (h : NatsAt m n v w r (bit (@decide _ (Nat.decLe m n))) (big v w)) : lean_nat_dec_le big v w = some r :=
+  of_two h fun hm hn hv hw => congrArg some (box_le_box hm hn hv hw)
+theorem ofSmall.lean_nat_dec_le_right  (m n : Nat) (v w : BitVec 64) (hm : m < 2 ^ 63) (hn : n < 2 ^ 63) (hv : v = box m) (hw : w = box n) :
+    ofSmall.lean_nat_dec_le  v w = some (bit (@decide _ (Nat.decLe m n))) := congrArg some (box_le_box hm hn hv hw)
+theorem ofFirstSmall.lean_nat_dec_le_right  (big : BitVec 64 → BitVec 64 → BitVec 8) (m n : Nat) (w : BitVec 64) (r : BitVec 8) (hm : m < 2 ^ 63)
+    (h : NatsAt m n (box m) w r (bit (@decide _ (Nat.decLe m n))) (big (box m) w)) : ofFirstSmall.lean_nat_dec_le big (box m) w = some r :=
+  of_first hm h fun hn hw => congrArg some (box_le_box hm hn rfl hw)
+theorem ofLastSmall.lean_nat_dec_le_right  (big : BitVec 64 → BitVec 64 → BitVec 8) (m n : Nat) (v : BitVec 64) (r : BitVec 8) (hn : n < 2 ^ 63)
+    (h : NatsAt m n v (box n) r (bit (@decide _ (Nat.decLe m n))) (big v (box n))) : ofLastSmall.lean_nat_dec_le big v (box n) = some r :=
+  of_last hn h fun hm hv => congrArg some (box_le_box hm hn hv rfl)
+theorem ofItself.lean_nat_dec_le_right  (big : BitVec 64 → BitVec 64 → BitVec 8) (n : Nat) (v : BitVec 64) (r : BitVec 8)
+    (h : NatsAt n n v v r (bit (@decide _ (Nat.decLe n n))) (big v v)) : ofItself.lean_nat_dec_le big v = some r :=
+  of_itself h fun hn hv => congrArg some (box_le_box hn hn hv hv)
+/-- Two numbers that this code has just boxed compare as they are, without the boxes. -/
+theorem ofBoxed.lean_nat_dec_le_right (m n : Nat) (hm : m < 2 ^ 63) (hn : n < 2 ^ 63) :
+    ofBoxed.lean_nat_dec_le (BitVec.ofNat 64 m) (BitVec.ofNat 64 n) = some (bit (@decide _ (Nat.decLe m n))) := by
+  show some (icmp_ule _ _) = _
+  rw [icmp_ule]
+  refine congrArg (fun b => some (bit b)) ?_
+  rw [Bool.eq_iff_iff, BitVec.ule, decide_eq_true_eq, decide_eq_true_eq, BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega), Nat.mod_eq_of_lt (by omega)]
+
+/-! ## Integers
+
+A small integer's box has its 32 bits, `BitVec.ofInt 32 i`. What the runtime is taken to give for a small result that isn't one of these (`r`), and for
+an operand that is an object (`asked`), are parameters, as for the natural numbers. -/
+
+def IntsAt (i j : Int) (v w r : BitVec 64) (small asked : BitVec 64) : Prop :=
+  (IsSmallInt i ∧ v = boxInt i) ∧ (IsSmallInt j ∧ w = boxInt j) ∧ r = small ∨ (IsObject v ∨ IsObject w) ∧ r = asked
+
+/-- `i` as compiled code has it: its box, or the object that the runtime makes of its 64 bits. -/
+def asInt (big : BitVec 64 → BitVec 64) (i : Int) : BitVec 64 := if IsSmallInt i then boxInt i else big (BitVec.ofInt 64 i)
+
+theorem word_of (i : Int) : ireduce 32 (ushr (boxInt i) (iconst 64 0x1)) = BitVec.ofInt 32 i := by
+  have hn : (i % 2 ^ 32).toNat < 2 ^ 32 := by omega
+  rw [boxInt, unbox (by omega), narrow (by decide)]
+  apply BitVec.eq_of_toNat_eq
+  rw [BitVec.toNat_ofNat, BitVec.toNat_ofInt, Nat.mod_eq_of_lt hn]; rfl
+
+theorem small_toInt {i : Int} (h : IsSmallInt i) : (BitVec.ofInt 32 i).toInt = i := BitVec.toInt_ofInt_eq_self (by decide) h.1 h.2
+
+theorem of_two_ints {α : Type} {small : Option α} {i j : Int} {v w : BitVec 64} {r s asked : α}
+    (h : (IsSmallInt i ∧ v = boxInt i) ∧ (IsSmallInt j ∧ w = boxInt j) ∧ r = s ∨ (IsObject v ∨ IsObject w) ∧ r = asked)
+    (hs : IsSmallInt i → IsSmallInt j → v = boxInt i → w = boxInt j → small = some s) :
+    (if (band (band v w) (iconst 64 0x1) != 0) = true then small else some asked) = some r := by
+  rw [both_last]
+  rcases h with ⟨⟨hm, rfl⟩, ⟨hn, rfl⟩, rfl⟩ | ⟨h | h, rfl⟩
+  · rw [boxInt_last, boxInt_last]; exact hs hm hn rfl rfl
+  · rw [object_last h]; rfl
+  · rw [object_last h, Bool.and_false]; rfl
+
+theorem of_one_int {α : Type} {small : Option α} {i : Int} {v : BitVec 64} {r s asked : α}
+    (h : (IsSmallInt i ∧ v = boxInt i) ∧ r = s ∨ IsObject v ∧ r = asked) (hs : IsSmallInt i → v = boxInt i → small = some s) :
+    (if (band v (iconst 64 0x1) != 0) = true then small else some asked) = some r := by
+  rcases h with ⟨⟨hm, rfl⟩, rfl⟩ | ⟨h, rfl⟩
+  · rw [boxInt_last]; exact hs hm rfl
+  · rw [object_last h]; rfl
+
+/-- The box of a word of 32 bits is that of the integer that it says. -/
+theorem box_word (v : BitVec 32) : bor (ishl (uextend 64 v) (iconst 64 0x1)) (iconst 64 0x1) = boxInt v.toInt := by
+  rw [box_small (by decide), boxInt]
+  congr 1
+  have := toInt_mod v
+  omega
+
+/-- A word that holds `i`, or `i`'s 64 bits given to the runtime where it isn't small. -/
+theorem word_or_big {big : BitVec 64 → BitVec 64} {i : Int} {v : BitVec 32} {o : BitVec 8} {x : BitVec 64} (ho : o = bit (decide ¬ IsSmallInt i))
+    (hv : IsSmallInt i → v.toInt = i) (hx : x = BitVec.ofInt 64 i) :
+    (if (o != 0) = true then some (big x) else some (bor (ishl (uextend 64 v) (iconst 64 0x1)) (iconst 64 0x1))) = some (asInt big i) := by
+  rw [ho, bit_ne, asInt, hx]
+  by_cases h : IsSmallInt i
+  · simp only [h, not_true, decide_false, Bool.false_eq_true, ↓reduceIte, box_word, hv h]
+  · simp only [h, not_false_eq_true, decide_true, ↓reduceIte]
+
+theorem no_room (i : Int) (over : Bool) (h : over = (decide (i ≥ 2 ^ 31) || decide (i < -2 ^ 31))) : bit over = bit (decide ¬ IsSmallInt i) := by
+  rw [h]; congr 1
+  rw [Bool.eq_iff_iff, Bool.or_eq_true, decide_eq_true_eq, decide_eq_true_eq, decide_eq_true_eq, IsSmallInt]; omega
+
+theorem widened {i : Int} (h : IsSmallInt i) : sextend 64 (BitVec.ofInt 32 i) = BitVec.ofInt 64 i := by
+  rw [sextend, BitVec.signExtend, small_toInt h]
+
+theorem add_word {i j : Int} (h : IsSmallInt (i + j)) : (BitVec.ofInt 32 i + BitVec.ofInt 32 j).toInt = i + j := by
+  rw [← BitVec.ofInt_add]; exact small_toInt h
+theorem mul_word {i j : Int} (h : IsSmallInt (i * j)) : (BitVec.ofInt 32 i * BitVec.ofInt 32 j).toInt = i * j := by
+  rw [← BitVec.ofInt_mul]; exact small_toInt h
+theorem ofInt_sub (w : Nat) (i j : Int) : BitVec.ofInt w (i - j) = BitVec.ofInt w i - BitVec.ofInt w j := by
+  rw [Int.sub_eq_add_neg, BitVec.ofInt_add, BitVec.ofInt_neg, BitVec.sub_eq_add_neg]
+theorem sub_word {i j : Int} (h : IsSmallInt (i - j)) : (BitVec.ofInt 32 i - BitVec.ofInt 32 j).toInt = i - j := by
+  rw [← ofInt_sub]; exact small_toInt h
+
+theorem lean_int_add_right (big : BitVec 64 → BitVec 64) (ask : BitVec 64 → BitVec 64 → BitVec 64) (i j : Int) (v w r : BitVec 64)
+    (h : IntsAt i j v w r (asInt big (Int.add i j)) (ask v w)) : lean_int_add big ask v w = some r :=
+  of_two_ints h fun hi hj hv hw => by
+    subst hv; subst hw
+    simp only [word_of]
+    refine word_or_big (i := i + j) (no_room _ _ ?_) add_word ?_
+    · simp only [BitVec.saddOverflow, small_toInt hi, small_toInt hj]
+    · rw [widened hi, widened hj]; exact (BitVec.ofInt_add ..).symm
+theorem lean_int_sub_right (big : BitVec 64 → BitVec 64) (ask : BitVec 64 → BitVec 64 → BitVec 64) (i j : Int) (v w r : BitVec 64)
+    (h : IntsAt i j v w r (asInt big (Int.sub i j)) (ask v w)) : lean_int_sub big ask v w = some r :=
+  of_two_ints h fun hi hj hv hw => by
+    subst hv; subst hw
+    simp only [word_of]
+    refine word_or_big (i := i - j) (no_room _ _ ?_) sub_word ?_
+    · simp only [BitVec.ssubOverflow, small_toInt hi, small_toInt hj]
+    · rw [widened hi, widened hj]; exact (ofInt_sub ..).symm
+theorem lean_int_mul_right (big : BitVec 64 → BitVec 64) (ask : BitVec 64 → BitVec 64 → BitVec 64) (i j : Int) (v w r : BitVec 64)
+    (h : IntsAt i j v w r (asInt big (Int.mul i j)) (ask v w)) : lean_int_mul big ask v w = some r :=
+  of_two_ints h fun hi hj hv hw => by
+    subst hv; subst hw
+    simp only [word_of]
+    refine word_or_big (i := i * j) (no_room _ _ ?_) mul_word ?_
+    · simp only [BitVec.smulOverflow, small_toInt hi, small_toInt hj]
+    · rw [widened hi, widened hj]; exact (BitVec.ofInt_mul ..).symm
+theorem lean_int_neg_right (big ask : BitVec 64 → BitVec 64) (i : Int) (v r : BitVec 64)
+    (h : (IsSmallInt i ∧ v = boxInt i) ∧ r = asInt big (Int.neg i) ∨ IsObject v ∧ r = ask v) : lean_int_neg big ask v = some r :=
+  of_one_int h fun hi hv => by
+    subst hv
+    have h0 : IsSmallInt 0 := by decide
+    have hz : iconst 32 0x0 = BitVec.ofInt 32 0 := rfl
+    have e : Int.neg i = 0 - i := (Int.zero_sub i).symm
+    simp only [word_of]
+    rw [e, hz]
+    refine word_or_big (i := 0 - i) (no_room _ _ ?_) sub_word ?_
+    · simp only [BitVec.ssubOverflow, small_toInt hi, small_toInt h0]
+    · rw [widened hi, widened h0]; exact (ofInt_sub ..).symm
+
+/-! ### Comparisons -/
+
+/-- A small integer has one box. -/
+theorem boxes_eq {i j : Int} (hi : IsSmallInt i) (hj : IsSmallInt j) : (boxInt i == boxInt j) = decide (i = j) := by
+  have h1 : (i % 2 ^ 32).toNat < 2 ^ 63 := by omega
+  have h2 : (j % 2 ^ 32).toNat < 2 ^ 63 := by omega
+  rw [Bool.eq_iff_iff, beq_iff_eq, decide_eq_true_eq, ← BitVec.toNat_inj, boxInt, boxInt, box_toNat h1, box_toNat h2]
+  obtain ⟨a1, a2⟩ := hi
+  obtain ⟨b1, b2⟩ := hj
+  omega
+
+theorem bits_eq {i j : Int} (hi : IsSmallInt i) (hj : IsSmallInt j) : (BitVec.ofInt 32 i == BitVec.ofInt 32 j) = decide (i = j) := by
+  rw [Bool.eq_iff_iff, beq_iff_eq, decide_eq_true_eq, ← BitVec.toInt_inj, small_toInt hi, small_toInt hj]
+
+theorem lean_int_dec_eq_right (ask : BitVec 64 → BitVec 64 → BitVec 8) (i j : Int) (v w : BitVec 64) (r : BitVec 8)
+    (h : (IsSmallInt i ∧ v = boxInt i) ∧ (IsSmallInt j ∧ w = boxInt j) ∧ r = bit (@decide _ (Int.decEq i j)) ∨
+      (IsObject v ∨ IsObject w) ∧ r = ask v w) : lean_int_dec_eq ask v w = some r :=
+  of_two_ints h fun hi hj hv hw => by
+    subst hv; subst hw
+    exact congrArg (fun b => some (bit b)) (boxes_eq hi hj)
+theorem lean_int_dec_lt_right (ask : BitVec 64 → BitVec 64 → BitVec 8) (i j : Int) (v w : BitVec 64) (r : BitVec 8)
+    (h : (IsSmallInt i ∧ v = boxInt i) ∧ (IsSmallInt j ∧ w = boxInt j) ∧ r = bit (@decide _ (Int.decLt i j)) ∨
+      (IsObject v ∨ IsObject w) ∧ r = ask v w) : lean_int_dec_lt ask v w = some r :=
+  of_two_ints h fun hi hj hv hw => by
+    subst hv; subst hw
+    simp only [word_of]
+    refine congrArg (fun b => some (bit b)) ?_
+    rw [BitVec.slt, small_toInt hi, small_toInt hj]
+theorem lean_int_dec_le_right (ask : BitVec 64 → BitVec 64 → BitVec 8) (i j : Int) (v w : BitVec 64) (r : BitVec 8)
+    (h : (IsSmallInt i ∧ v = boxInt i) ∧ (IsSmallInt j ∧ w = boxInt j) ∧ r = bit (@decide _ (Int.decLe i j)) ∨
+      (IsObject v ∨ IsObject w) ∧ r = ask v w) : lean_int_dec_le ask v w = some r :=
+  of_two_ints h fun hi hj hv hw => by
+    subst hv; subst hw
+    simp only [word_of]
+    refine congrArg (fun b => some (bit b)) ?_
+    rw [BitVec.sle, small_toInt hi, small_toInt hj]
+theorem lean_int_dec_nonneg_right (ask : BitVec 64 → BitVec 8) (i : Int) (v : BitVec 64) (r : BitVec 8)
+    (h : (IsSmallInt i ∧ v = boxInt i) ∧ r = bit (@decide (Int.NonNeg i) (Int.decNonneg i)) ∨ IsObject v ∧ r = ask v) :
+    lean_int_dec_nonneg ask v = some r :=
+  of_one_int h fun hi hv => by
+    subst hv
+    simp only [word_of]
+    refine congrArg (fun b => some (bit b)) ?_
+    rw [BitVec.sle, small_toInt hi, show (iconst 32 0x0).toInt = 0 by decide]
+    clear hi h
+    cases i with
+    | ofNat n => rw [@decide_eq_true _ (Int.decNonneg _) (.mk n)]; exact decide_eq_true (Int.natCast_nonneg n)
+    | negSucc n => rw [@decide_eq_false _ (Int.decNonneg _) (fun e => by cases e)]; exact decide_eq_false (by omega)
+
+/-! ### From a natural number, and to one -/
+
+/-- A number that's small and more than a small integer can be goes to the runtime, as a word; any other one is the integer as it is. -/
+theorem lean_nat_to_int_right (big : BitVec 64 → BitVec 64) (n : Nat) (v r : BitVec 64)
+    (h : (n < 2 ^ 63 ∧ v = box n) ∧ r = (if IsSmallInt (Int.ofNat n) then boxInt (Int.ofNat n) else big (BitVec.ofNat 64 n)) ∨ IsObject v ∧ r = v) :
+    lean_nat_to_int big v = some r := by
+  have hm : (iconst 64 0xffffffff).toNat = 4294967295 := rfl
+  rw [lean_nat_to_int]
+  rcases h with ⟨⟨hn, hv⟩, hr⟩ | ⟨ho, hr⟩ <;> rw [hr]
+  · rw [hv]
+    have hc : (icmp_ule (box n) (iconst 64 0xffffffff) != 0) = decide (IsSmallInt (Int.ofNat n)) := by
+      rw [icmp_ule, bit_ne, Bool.eq_iff_iff, BitVec.ule_iff_toNat_le, decide_eq_true_eq, box_toNat hn]
+      generalize iconst 64 0xffffffff = most at hm ⊢
+      rw [hm, Int.ofNat_eq_natCast]
+      constructor
+      · intro e; exact ⟨by omega, by omega⟩
+      · intro e; have := e.2; omega
+    simp only [hc, box_last hn, unbox hn, ↓reduceIte]
+    by_cases hs : IsSmallInt (Int.ofNat n)
+    · simp only [hs, decide_true, ↓reduceIte]
+      refine congrArg some (congrArg box ?_)
+      rw [Int.ofNat_eq_natCast] at hs ⊢
+      obtain ⟨_, h2⟩ := hs
+      omega
+    · simp only [hs, decide_false, Bool.false_eq_true, ↓reduceIte]; rfl
+  · simp only [object_last ho, Bool.false_eq_true, ↓reduceIte, ite_self]
+    rfl
+
+/-- What the bits of a small integer say without a sign, and its highest one. -/
+theorem word_nat {i : Int} (h : IsSmallInt i) : (BitVec.ofInt 32 i).toNat = (if i < 0 then 2 ^ 32 - i.natAbs else i.natAbs) := by
+  rw [BitVec.toNat_ofInt]
+  obtain ⟨h1, h2⟩ := h
+  split <;> omega
+theorem word_msb {i : Int} (h : IsSmallInt i) : (BitVec.ofInt 32 i).msb = decide (i < 0) := by
+  rw [BitVec.msb_eq_toInt, small_toInt h]
+
+theorem abs_word {i : Int} (h : IsSmallInt i) : (iabs (BitVec.ofInt 32 i)).toNat = i.natAbs := by
+  rw [iabs, BitVec.toNat_abs, word_msb h, word_nat h]
+  obtain ⟨h1, h2⟩ := h
+  by_cases hs : i < 0
+  · simp only [hs, decide_true, ↓reduceIte]; omega
+  · simp only [hs, decide_false, Bool.false_eq_true, ↓reduceIte]
+
+/-- `lean_inc` of an object: one holder more where one thread counts it, one less where several do (their counts are below 0), and nothing where
+nobody counts it or the count can go no further. -/
+def counted (m : Mem) (v : BitVec 64) : Mem :=
+  if 0 < (load 32 m v 0).toInt then store m (load 32 m v 0 + 1#32) v 0
+  else if 0x90000000 < (load 32 m v 0).toNat then store m (load 32 m v 0 - 1#32) v 0
+  else m
+
+/-- Of an object it's what `lean.h` writes there: the runtime is asked whether the number is below 0. If so it's negated, and is the answer where that
+is small; if not it's counted once more. What's an object goes to the function that makes a natural number of it, which takes it. -/
+theorem abs_of_an_object (toNat neg : Mem → BitVec 64 → Mem × BitVec 64) (lt : Mem → BitVec 64 → BitVec 64 → Mem × BitVec 8) (m : Mem) (v : BitVec 64)
+    (hv : IsObject v) : lean_nat_abs toNat lt neg m v = some (
+      let asked := lt m v (box 0)
+      if asked.2 != 0 then
+        let n := neg asked.1 v
+        if band n.2 (iconst 64 0x1) != 0 then n else toNat n.1 n.2
+      else toNat (counted asked.1 v) v) := by
+  have h1 : iconst 64 0x1 = box 0 := rfl
+  have e1 : ∀ m : Mem, (icmp_sgt (load 32 m v 0) (iconst 32 0x0) != 0) = decide (0 < (load 32 m v 0).toInt) := fun m => by
+    rw [icmp_sgt, bit_ne, BitVec.slt]; rfl
+  have e2 : ∀ m : Mem, (icmp_ugt (load 32 m v 0) (iconst 32 0x90000000) != 0) = decide (0x90000000 < (load 32 m v 0).toNat) := fun m => by
+    rw [icmp_ugt, bit_ne, BitVec.ult]; rfl
+  rw [lean_nat_abs]
+  simp only [object_last hv, Bool.false_eq_true, ↓reduceIte, e1, e2, decide_eq_true_eq]
+  rw [← h1]
+  by_cases hb : ((lt m v (iconst 64 0x1)).2 != 0) = true
+  · rw [ite_eq_left hb, ite_eq_left hb]
+    by_cases c : (band (neg (lt m v (iconst 64 0x1)).1 v).2 (iconst 64 0x1) != 0) = true
+    · rw [ite_eq_left c, ite_eq_left c]; rfl
+    · rw [ite_eq_right c, ite_eq_right c]; rfl
+  · rw [ite_eq_right hb, ite_eq_right hb, counted]
+    by_cases c1 : 0 < (load 32 (lt m v (iconst 64 0x1)).1 v 0).toInt
+    · rw [ite_eq_left c1, ite_eq_left c1]; rfl
+    · rw [ite_eq_right c1, ite_eq_right c1]
+      by_cases c2 : 0x90000000 < (load 32 (lt m v (iconst 64 0x1)).1 v 0).toNat
+      · rw [ite_eq_left c2, ite_eq_left c2]; rfl
+      · rw [ite_eq_right c2, ite_eq_right c2]; rfl
+
+/-- The number without its sign. -/
+theorem lean_nat_abs_right (toNat neg : Mem → BitVec 64 → Mem × BitVec 64) (lt : Mem → BitVec 64 → BitVec 64 → Mem × BitVec 8) (m : Mem) (i : Int)
+    (hi : IsSmallInt i) : lean_nat_abs toNat lt neg m (boxInt i) = some (m, box (Int.natAbs i)) := by
+  rw [lean_nat_abs]
+  simp only [boxInt_last, ↓reduceIte, word_of, box_small (show 32 ≤ 32 by decide), abs_word hi]
+  rfl
+
+/-! ### Quotients and remainders
+
+`sign`, the highest bit spread over the word, is -1 where the number is below 0 and 0 where it isn't. So `bxor v sign` is `-1 - v` or `v`. -/
+
+/-- All ones, or nothing. -/
+def spread (below : Bool) : BitVec 32 := if below then BitVec.allOnes 32 else 0#32
+
+theorem sign_word {i : Int} (h : IsSmallInt i) : sshr (BitVec.ofInt 32 i) (iconst 32 0x1f) = spread (decide (i < 0)) := by
+  have ht := small_toInt h
+  apply BitVec.eq_of_toInt_eq
+  rw [sshr, BitVec.toInt_sshiftRight, ht, show (iconst 32 0x1f).toNat % 32 = 31 by decide, Int.shiftRight_eq_div_pow, spread]
+  obtain ⟨h1, h2⟩ := h
+  by_cases hs : i < 0
+  · simp only [hs, decide_true, ↓reduceIte]
+    rw [show (BitVec.allOnes 32).toInt = -1 by decide]; omega
+  · simp only [hs, decide_false, Bool.false_eq_true, ↓reduceIte]
+    rw [show (0#32 : BitVec 32).toInt = 0 by decide]; omega
+
+/-- The word turned round where `below`, as a number without a sign. -/
+theorem turned (v : BitVec 32) (below : Bool) : (bxor v (spread below)).toNat = if below then 2 ^ 32 - 1 - v.toNat else v.toNat := by
+  cases below
+  · simp only [spread, bxor, Bool.false_eq_true, ↓reduceIte, BitVec.xor_zero]
+  · simp only [spread, bxor, ↓reduceIte, BitVec.xor_allOnes, BitVec.toNat_not]
+
+theorem masked (v : BitVec 32) (below : Bool) : (band v (spread below)).toNat = if below then v.toNat else 0 := by
+  cases below
+  · simp only [spread, band, Bool.false_eq_true, ↓reduceIte, BitVec.and_zero]; rfl
+  · simp only [spread, band, ↓reduceIte, BitVec.and_allOnes]
+
+theorem not_zero {j : Int} (hj : IsSmallInt j) : (BitVec.ofInt 32 j != 0) = decide (j ≠ 0) := by
+  have := bits_eq hj (show IsSmallInt 0 by decide)
+  rw [show BitVec.ofInt 32 0 = 0 by rfl] at this
+  rw [bne, this, decide_not]
+
+/-- The way that all four take: by 0 there's an answer at once, else one division by the divisor without its sign. -/
+theorem by_int {α : Type} {j : Int} (hj : IsSmallInt j) {at_once r : α} {divided : Option α} (h0 : j = 0 → at_once = r)
+    (h1 : j ≠ 0 → divided = some r) : (if (BitVec.ofInt 32 j != 0) = true then divided else some at_once) = some r := by
+  rw [not_zero hj]
+  by_cases h : j = 0
+  · simp only [h, ne_eq, not_true, decide_false, Bool.false_eq_true, ↓reduceIte, h0 h]
+  · simp only [h, ne_eq, not_false_eq_true, decide_true, ↓reduceIte, h1 h]
+
+theorem divides {n : BitVec 32} {j : Int} (hj : IsSmallInt j) (h : j ≠ 0) :
+    udiv n (iabs (BitVec.ofInt 32 j)) = some (BitVec.ofNat 32 (n.toNat / j.natAbs)) ∧
+      urem n (iabs (BitVec.ofInt 32 j)) = some (BitVec.ofNat 32 (n.toNat % j.natAbs)) := by
+  have hz : iabs (BitVec.ofInt 32 j) ≠ 0#32 := fun e => h (by
+    have := congrArg BitVec.toNat e
+    rw [abs_word hj] at this
+    exact Int.natAbs_eq_zero.mp this)
+  have hl := n.isLt
+  constructor
+  · rw [udiv, ite_eq_right hz]
+    refine congrArg some (BitVec.eq_of_toNat_eq ?_)
+    show (n / iabs (BitVec.ofInt 32 j)).toNat = _
+    rw [BitVec.toNat_udiv, abs_word hj, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (Nat.lt_of_le_of_lt (Nat.div_le_self _ _) hl)]
+  · rw [urem, ite_eq_right hz]
+    refine congrArg some (BitVec.eq_of_toNat_eq ?_)
+    show (n % iabs (BitVec.ofInt 32 j)).toNat = _
+    rw [BitVec.toNat_umod, abs_word hj, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (Nat.lt_of_le_of_lt (Nat.mod_le _ _) hl)]
+
+/-- What's divided for the remainder that isn't below 0: `i`, or `-1 - i` where that's below 0. -/
+def turnedNat (i : Int) : Nat := if i < 0 then i.natAbs - 1 else i.natAbs
+theorem turned_word {i : Int} (h : IsSmallInt i) : (bxor (BitVec.ofInt 32 i) (spread (decide (i < 0)))).toNat = turnedNat i := by
+  rw [turned, word_nat h, turnedNat]
+  obtain ⟨h1, h2⟩ := h
+  by_cases hs : i < 0
+  · simp only [hs, decide_true, ↓reduceIte]; omega
+  · simp only [hs, decide_false, Bool.false_eq_true, ↓reduceIte]
+
+/-- Lean's remainder and quotient by the turned number's. -/
+theorem emod_turned (i j : Int) : i % j = (if i < 0 then (j.natAbs : Int) - 1 - (turnedNat i % j.natAbs : Nat) else (turnedNat i % j.natAbs : Nat)) := by
+  cases i with
+  | ofNat m => simp only [turnedNat, Int.ofNat_eq_natCast, show ¬ (m : Int) < 0 by omega, ↓reduceIte, Int.natAbs_natCast]; rfl
+  | negSucc m =>
+    have hs : Int.negSucc m < 0 := Int.negSucc_lt_zero m
+    simp only [turnedNat, hs, ↓reduceIte, Int.natAbs_negSucc, Nat.succ_sub_one]
+    show Int.subNatNat _ _ = _
+    rw [Int.subNatNat_eq_coe]; omega
+theorem ediv_turned (i j : Int) (h : j ≠ 0) :
+    i / j = (if j < 0 then -(if i < 0 then (-1 : Int) - (turnedNat i / j.natAbs : Nat) else ((turnedNat i / j.natAbs : Nat) : Int))
+      else (if i < 0 then (-1 : Int) - (turnedNat i / j.natAbs : Nat) else ((turnedNat i / j.natAbs : Nat) : Int))) := by
+  cases i with
+  | ofNat m =>
+    simp only [turnedNat, Int.ofNat_eq_natCast, show ¬ (m : Int) < 0 by omega, ↓reduceIte, Int.natAbs_natCast]
+    cases j with
+    | ofNat n => simp only [Int.ofNat_eq_natCast, show ¬ (n : Int) < 0 by omega, ↓reduceIte, Int.natAbs_natCast]; rfl
+    | negSucc n => simp only [Int.negSucc_lt_zero, ↓reduceIte, Int.natAbs_negSucc]; rfl
+  | negSucc m =>
+    simp only [turnedNat, Int.negSucc_lt_zero, ↓reduceIte, Int.natAbs_negSucc, Nat.succ_sub_one]
+    cases j with
+    | ofNat n =>
+      cases n with
+      | zero => exact absurd rfl h
+      | succ n =>
+        simp only [Int.ofNat_eq_natCast, show ¬ ((n + 1 : Nat) : Int) < 0 by omega, ↓reduceIte, Int.natAbs_natCast]
+        show Int.negSucc (m / (n + 1)) = _
+        rw [Int.negSucc_eq]; omega
+    | negSucc n =>
+      simp only [Int.negSucc_lt_zero, ↓reduceIte, Int.natAbs_negSucc]
+      show Int.ofNat (m / n.succ + 1) = _
+      rw [Int.ofNat_eq_natCast]; omega
+
+theorem box_int {n : Nat} {i : Int} (hi : (n : Int) = i) (hn : n < 2 ^ 31) : box n = boxInt i := by
+  subst hi; rw [boxInt]; congr 1; omega
+
+theorem lean_int_emod_right (ask : BitVec 64 → BitVec 64 → BitVec 64) (i j : Int) (v w r : BitVec 64)
+    (h : IntsAt i j v w r (boxInt (Int.emod i j)) (ask v w)) : lean_int_emod ask v w = some r :=
+  of_two_ints h fun hi hj hv hw => by
+    subst hv; subst hw
+    simp only [word_of, sign_word hi]
+    refine by_int hj (fun h0 => by rw [h0, show Int.emod i 0 = i from Int.emod_zero i]) fun h0 => ?_
+    rw [(divides hj h0).2]
+    refine congrArg some ?_
+    rw [box_small (by decide)]
+    have hd := abs_word hj
+    have hp : 0 < j.natAbs := Int.natAbs_pos.mpr h0
+    have hm := Nat.mod_lt (turnedNat i) hp
+    have hb : j.natAbs ≤ 2 ^ 31 := by obtain ⟨h1, h2⟩ := hj; omega
+    have e := emod_turned i j
+    rw [turned_word hi]
+    refine box_int ?_ ?_
+    all_goals
+      rw [iadd, BitVec.toNat_add, turned, masked, hd, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (show turnedNat i % j.natAbs < 2 ^ 32 by omega)]
+      by_cases hs : i < 0
+    · simp only [hs, decide_true, ↓reduceIte] at e ⊢
+      show _ = i % j
+      rw [e]; omega
+    · simp only [hs, decide_false, Bool.false_eq_true, ↓reduceIte] at e ⊢
+      show _ = i % j
+      rw [e]; omega
+    · simp only [hs, decide_true, ↓reduceIte]; omega
+    · simp only [hs, decide_false, Bool.false_eq_true, ↓reduceIte]; omega
+
+/-- The remainder that has the dividend's sign. -/
+theorem tmod_abs (i j : Int) : Int.tmod i j = (if i < 0 then -((i.natAbs % j.natAbs : Nat) : Int) else ((i.natAbs % j.natAbs : Nat) : Int)) := by
+  cases i with
+  | ofNat m =>
+    simp only [Int.ofNat_eq_natCast, show ¬ (m : Int) < 0 by omega, ↓reduceIte, Int.natAbs_natCast]
+    cases j <;> rfl
+  | negSucc m =>
+    simp only [Int.negSucc_lt_zero, ↓reduceIte]
+    cases j <;> rfl
+theorem tdiv_abs (i j : Int) : Int.tdiv i j =
+    (if decide (i < 0) != decide (j < 0) then -((i.natAbs / j.natAbs : Nat) : Int) else ((i.natAbs / j.natAbs : Nat) : Int)) := by
+  cases i with
+  | ofNat m =>
+    cases j with
+    | ofNat n => simp only [Int.ofNat_eq_natCast, show ¬ (m : Int) < 0 by omega, show ¬ (n : Int) < 0 by omega, Int.natAbs_natCast]; rfl
+    | negSucc n => simp only [Int.ofNat_eq_natCast, show ¬ (m : Int) < 0 by omega, Int.negSucc_lt_zero, Int.natAbs_natCast, Int.natAbs_negSucc]; rfl
+  | negSucc m =>
+    cases j with
+    | ofNat n => simp only [Int.ofNat_eq_natCast, show ¬ (n : Int) < 0 by omega, Int.negSucc_lt_zero, Int.natAbs_natCast, Int.natAbs_negSucc]; rfl
+    | negSucc n => simp only [Int.negSucc_lt_zero, Int.natAbs_negSucc]; rfl
+
+theorem lean_int_mod_right (ask : BitVec 64 → BitVec 64 → BitVec 64) (i j : Int) (v w r : BitVec 64)
+    (h : IntsAt i j v w r (boxInt (Int.tmod i j)) (ask v w)) : lean_int_mod ask v w = some r :=
+  of_two_ints h fun hi hj hv hw => by
+    subst hv; subst hw
+    simp only [word_of, sign_word hi]
+    refine by_int hj (fun h0 => by rw [h0, Int.tmod_zero]) fun h0 => ?_
+    rw [(divides hj h0).2, abs_word hi]
+    refine congrArg some ?_
+    have hm : i.natAbs % j.natAbs ≤ i.natAbs := Nat.mod_le _ _
+    have hs : IsSmallInt (Int.tmod i j) := by
+      rw [tmod_abs]; obtain ⟨h1, h2⟩ := hi; constructor <;> split <;> omega
+    rw [show boxInt (Int.tmod i j) = boxInt (BitVec.ofInt 32 (Int.tmod i j)).toInt by rw [small_toInt hs], ← box_word]
+    refine congrArg (fun v => bor (ishl (uextend 64 v) (iconst 64 0x1)) (iconst 64 0x1)) (BitVec.eq_of_toNat_eq ?_)
+    have hb : i.natAbs ≤ 2 ^ 31 := by obtain ⟨h1, h2⟩ := hi; omega
+    rw [isub, BitVec.toNat_sub, turned, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (show i.natAbs % j.natAbs < 2 ^ 32 by omega), word_nat hs]
+    have e := tmod_abs i j
+    by_cases hn : i < 0
+    · simp only [hn, decide_true, ↓reduceIte, spread] at e ⊢
+      rw [show (BitVec.allOnes 32).toNat = 2 ^ 32 - 1 by decide, e]
+      split <;> omega
+    · simp only [hn, decide_false, Bool.false_eq_true, ↓reduceIte, spread] at e ⊢
+      rw [show (0#32 : BitVec 32).toNat = 0 by decide, e]
+      split <;> omega
+
+/-- The quotient of 64 bits, its sign put on, is boxed or given to the runtime. -/
+theorem signed_quotient {big : BitVec 64 → BitVec 64} {q : BitVec 64} {n k : Int} {below : BitVec 8} {b : Bool} (hq : q = BitVec.ofInt 64 n)
+    (hb : below = bit b) (hk : k = if b then -n else n) (hs : -2 ^ 63 ≤ k ∧ k < 2 ^ 63) :
+    (if (icmp_eq (sextend 64 (ireduce 32 (select below (ineg q) q))) (select below (ineg q) q) != 0) = true then
+      some (bor (ishl (uextend 64 (ireduce 32 (select below (ineg q) q))) (iconst 64 0x1)) (iconst 64 0x1))
+    else some (big (select below (ineg q) q))) = some (asInt big k) := by
+  have e : select below (ineg q) q = BitVec.ofInt 64 k := by
+    rw [hb, select_bit, hq, hk]
+    cases b
+    · rfl
+    · exact (BitVec.ofInt_neg ..).symm
+  rw [e]
+  exact to_int _ k (BitVec.toInt_ofInt_eq_self (by decide) hs.1 hs.2) fun _ => rfl
+
+theorem lean_int_div_right (big : BitVec 64 → BitVec 64) (ask : BitVec 64 → BitVec 64 → BitVec 64) (i j : Int) (v w r : BitVec 64)
+    (h : IntsAt i j v w r (asInt big (Int.tdiv i j)) (ask v w)) : lean_int_div big ask v w = some r :=
+  of_two_ints h fun hi hj hv hw => by
+    subst hv; subst hw
+    simp only [word_of]
+    refine by_int hj (fun h0 => by rw [h0, Int.tdiv_zero]; rfl) fun h0 => ?_
+    rw [(divides hj h0).1, abs_word hi]
+    have hd : i.natAbs / j.natAbs ≤ i.natAbs := Nat.div_le_self _ _
+    have hb : i.natAbs ≤ 2 ^ 31 := by obtain ⟨h1, h2⟩ := hi; omega
+    have e := tdiv_abs i j
+    refine signed_quotient (n := (i.natAbs / j.natAbs : Nat)) (b := decide (i < 0) != decide (j < 0)) ?_ ?_ e ?_
+    · generalize i.natAbs / j.natAbs = q at hd ⊢
+      apply BitVec.eq_of_toNat_eq
+      rw [uextend, BitVec.toNat_setWidth, BitVec.toNat_ofNat, BitVec.toNat_ofInt]; omega
+    · rw [icmp_slt, BitVec.slt, show (iconst 32 0x0).toInt = 0 by decide, ← BitVec.msb_eq_toInt, bxor, BitVec.msb_xor, word_msb hi, word_msb hj]
+    · generalize i.natAbs / j.natAbs = q at hd e
+      rw [e]; split <;> omega
+
+theorem lean_int_ediv_right (big : BitVec 64 → BitVec 64) (ask : BitVec 64 → BitVec 64 → BitVec 64) (i j : Int) (v w r : BitVec 64)
+    (h : IntsAt i j v w r (asInt big (Int.ediv i j)) (ask v w)) : lean_int_ediv big ask v w = some r :=
+  of_two_ints h fun hi hj hv hw => by
+    subst hv; subst hw
+    simp only [word_of, sign_word hi]
+    refine by_int hj (fun h0 => by rw [h0, show Int.ediv i 0 = 0 from Int.ediv_zero i]; rfl) fun h0 => ?_
+    rw [(divides hj h0).1, turned_word hi]
+    have hd : turnedNat i / j.natAbs ≤ turnedNat i := Nat.div_le_self _ _
+    have hb : turnedNat i < 2 ^ 31 := by rw [turnedNat]; obtain ⟨h1, h2⟩ := hi; split <;> omega
+    have e := ediv_turned i j h0
+    refine signed_quotient (n := if i < 0 then (-1 : Int) - (turnedNat i / j.natAbs : Nat) else ((turnedNat i / j.natAbs : Nat) : Int)) (b := decide (j < 0))
+      ?_ ?_ ?_ ?_
+    · rw [sextend, BitVec.signExtend]
+      congr 1
+      rw [BitVec.toInt_eq_toNat_cond, turned, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (show turnedNat i / j.natAbs < 2 ^ 32 by omega)]
+      by_cases hs : i < 0
+      · simp only [hs, decide_true, ↓reduceIte]; split <;> omega
+      · simp only [hs, decide_false, Bool.false_eq_true, ↓reduceIte]; split <;> omega
+    · rw [icmp_slt, BitVec.slt, small_toInt hj, show (iconst 32 0x0).toInt = 0 by decide]
+    · by_cases hs : j < 0
+      · simp only [hs, decide_true, ↓reduceIte] at e ⊢; exact e
+      · simp only [hs, decide_false, Bool.false_eq_true, ↓reduceIte] at e ⊢; exact e
+    · show -2 ^ 63 ≤ i / j ∧ i / j < 2 ^ 63
+      generalize turnedNat i / j.natAbs = q at hd e
+      rw [e]; split <;> split <;> omega
 
 /-- What the runtime is taken to give for the remainder of a number that is an object, by a small one: that remainder, which is small. -/
 def Divides (mod : BitVec 64 → BitVec 64 → BitVec 64) (n d : Nat) (v : BitVec 64) : Prop := IsObject v → mod v (box d) = box (n % d)
@@ -8333,6 +11120,6 @@ run_cmd
     unless about.contains n do throwError "{proof} isn't about {n}"
     unless undefined.contains s || (named.getD s []).any about.contains do throwError "{proof} isn't about {named.getD s []}"
     logInfo m!"'{proof}' depends on axioms: {(← collectAxioms proof).toList}"
-  unless written.size > 421 do throwError "{written.size} functions"
+  unless written.size > 512 do throwError "{written.size} functions"
 
 end MachineCode

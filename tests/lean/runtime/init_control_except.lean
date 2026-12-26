@@ -80,6 +80,7 @@ unsafe def checkAll : CoreM Unit := do
   let mkMonad : Unit → Unit → Monad (StateM Nat) → Monad (ExceptT String (StateM Nat)) :=
     unsafeCast (← compiled ``ExceptT.instMonad)
   let inst := mkMonad () () stMonad
+  let instTE : Monad (ExceptT Nat (Except String)) := unsafeCast (mkMonad () () (unsafeCast (exMonad ())))
   IO.println (repr ((@script _ inst stepT).run.run 0))
   IO.println (repr ((@script _ inst (fun n => if n == 6 then stepT 99 else stepT n)).run.run 0))
   let runK : Unit → Unit → Unit → Unit → Monad (StateM Nat) → ExceptT String (StateM Nat) Nat →
@@ -119,7 +120,6 @@ unsafe def checkAll : CoreM Unit := do
   let mkExT : Unit → Unit → Unit → MonadExceptOf String (Except String : Type → Type) →
       MonadExceptOf String (ExceptT Nat (Except String)) :=
     unsafeCast (← compiled ``instMonadExceptOfExceptT)
-  let instTE : Monad (ExceptT Nat (Except String)) := unsafeCast (mkMonad () () (unsafeCast (exMonad ())))
   let stepTE (n : Nat) : ExceptT Nat (Except String) Nat :=
     ExceptT.mk (if n > 50 then .error s!"big {n}" else if n == 4 then .ok (.error 44) else .ok (.ok (n + 1)))
   IO.println (repr (@excepts String _ instTE (mkExT () () () exBase) "boom" stepTE).run)

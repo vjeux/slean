@@ -4,7 +4,7 @@ How a `slean` release (`v<lean-version>-slean.<major>.<minor>.<patch>`) is cut, 
 
 **Versions (spec 035 DEC-18):** releases are continuous. Each train takes the next minor version (`1.8.0`, then `1.9.0`, `1.10.0`) and ships whatever is green on `main` when it is cut. There are no point releases (`1.7.1`): a fix rides the next train, and `cargo xtask release cut` refuses a patch version other than 0.
 
-**How long it takes:** under two hours from the cut to all Lean versions on GitHub, if every track of Stage 2 begins at the cut. 1.13.0, the first one made as this page says, took four hours and twenty minutes: its archives were made and checked on every platform after two hours, and then it waited for checks that had been started too late (Track E).
+**How long it takes:** under two hours from the cut to all Lean versions on GitHub, if every track of Stage 2 begins at the cut. 1.13.0, the first one made as this page says, took four hours and twenty minutes: its archives were made and checked on every platform after two hours, and then it waited for checks that had been started too late (Track E). 1.22.0, the first with six versions, took two hours and three quarters, with a second cut in between: three versions' commits had to be made again (Stage 1, step 1).
 
 ---
 
@@ -20,11 +20,13 @@ A release MUST NEVER be the moment broken stdlib builds, broken Windows compiles
 
 ## Stage 1 — The Cut
 
-1. **Each version's commit is fixed,** and nothing gets on it afterwards. A commit that changes costs its version everything that has been made of it. Record the **full 40-character SHA** of each: `git rev-parse`.
+1. **Each version's commit is fixed,** and nothing gets on it afterwards. A commit that changes costs its version everything that has been made of it. Record the **full 40-character SHA** of each: `git rev-parse`. So a commit gets on a version's branch only once its reader has said yes, and with its last message: one that's amended there is another commit, and all that was begun of it is for nothing.
 2. **What has to hold at these commits:**
    - The full check (Track E). For a release, `cargo xtask full-check --release` also runs fifteen checks that no landing and no round on `main` asks: memcheck and ThreadSanitizer among them, the kernel's rules broken one by one, and the papers.
    - **What users built before is built again (spec 017 FR73):** the commit that is cut has `release X.Y.Z` as the last line of `engines/slean-base/rebuilds.txt` (`release cut` refuses another). A release after any `Soundness-Fix:` or `Correctness-Fix:` has another number than the last one, and so reads another CDN channel, as it does after a bump of `cdn::REVISION`.
    - **An upgrade needs no cleaning (spec 031 FR134):** on each version's branch, with its toolchain and the release before unpacked in `$OLDER`, `cargo xtask lake-upgrade --older "$OLDER" --lean-src <Lean's sources>` finds no difference between a project built by the release before and one built from nothing. What it does find is repaired, or the notes ask for it.
+   - **The checks that hold a number or a list of their own are right on each version's branch before its commit is fixed,** not after: `oracle lcnf --slean`, `oracle registers`, `oracle options`, `oracle depths`, `oracle meta-fuzz`, `oracle ports`, `crate-tests` and `lake-precompile-check`. What `main` changed moves them on each Lean version by another amount; one after the other they take less than an hour on one machine. In 1.22.0 they ran after the cut, and up to twelve of a version's checks count from a commit above the release's (Track E), nearly all for this.
+   - **Before the cut, the public projects that link programs, precompile or have targets of their own are built with `main`, beside the last release:** what only `main` fails stops the cut.
    - They are on GitHub: `main` and `lean-<version>` hold them before a draft can name them.
 
 ---
@@ -35,7 +37,7 @@ Five tracks, all of them started at once. None waits for a whole other one, and 
 
 ### Track A — Update Non-`main` Lean Version Branches
 
-For each supported release branch (`lean-4.35.0`, `lean-4.37.0`, `lean-4.34.1`, `lean-4.33.1`, and future `lean-4.38.*`):
+For each supported release branch (`lean-4.35.0`, `lean-4.37.0`, `lean-4.34.1`, `lean-4.33.1`, and future `lean-4.38.*`). `lean-4.37.1` is the exception: it is `lean-4.37.0`'s head and one commit with 4.37.1's values, and `cargo xtask same-but-release <lean-4.37.0's head>` says that nothing else differs (`spec 036 FR15`):
 
 1. Merge the exact `main` cut SHA into the branch (keeping `stdlib/` byte-for-byte identical to that branch's pinned upstream Lean release per `spec 036 FR7`, and zero version conditionals per `DEC-4`).
 2. Verify `cargo check --workspace --all-targets`, `cargo xtask abi-verify`, `cargo xtask spec-check`, `cargo xtask slean --library-from-source`, and `cargo xtask oracle lean-tests` against that branch's stock Lean tag.
@@ -140,7 +142,7 @@ GitHub runs the release workflows and nothing else (`FR37`): `release cut` dispa
    - A version whose checks aren't through yet follows on its own; the others don't wait for it.
 3. Install it as a user does, from the public pages, in a new home directory: every version with `elan`, and `slean-install` once without `--tag`. With each, build a small project that has a program and a proof by `native_decide`. GitHub answers some requests with 404 for the first two minutes.
    ```bash
-   for VER in 4.33.1 4.34.1 4.35.0 4.36.0 4.37.0; do elan toolchain install "vjeux/slean:v${VER}-slean.${REL}"; done
+   for VER in 4.33.1 4.34.1 4.35.0 4.36.0 4.37.0 4.37.1; do elan toolchain install "vjeux/slean:v${VER}-slean.${REL}"; done
    ```
 4. **Publish the benchmarks (Track C).** `README.md` gets the four numbers and what is slower than stock, and names the new release in its install commands. `lean-bench`'s result files go to `vjeux/lean-bench` as `results/v4.36.0-slean.${REL}/`, as its `results/README.md` says.
 5. **Make the release image** (`spec 035 FR40`) from `assets/release-card/card.html`, which holds the last one. Change the version, the times, the speedups and the length of each bar (`--ratio`: slean's seconds / stock's), and put the fastest row first. All four benchmarks are on it, also one that got slower. Nothing on it says what every release does anyway. Draw it in a checkout, with the font Red Hat Text installed (the logo is `assets/logo.svg`; a picture that lacks a file says so, and nothing else):
