@@ -1286,15 +1286,9 @@ pub(crate) fn is_env(v: &Obj) -> bool {
 /// The name of the constant whose `ConstantInfo` the object `v` is, `None` for any other object.
 fn info_name(v: &Obj) -> Option<&Name> {
     use lean_types::lean::declaration::{ConstantValApi as _, kinds};
-    // One field, the kind's value, which begins with its `ConstantVal`.
-    let [val] = v
-        .downcast::<kinds::ConstantInfo>()?
-        .as_obj()
-        .ctor()?
-        .fields()
-    else {
-        return None;
-    };
+    // Its field, the kind's value, which begins with its `ConstantVal`.
+    let info = v.downcast::<kinds::ConstantInfo>()?.as_obj().ctor()?;
+    let val = info.fields().first()?;
     let sig = val.ctor()?.fields().first()?;
     let name = sig.downcast::<kinds::ConstantVal>()?.name();
     is_name(name.as_obj()).then_some(name)
@@ -1306,7 +1300,7 @@ fn is_name(mut o: &Obj) -> bool {
         let Some(c) = o.downcast::<Name>().and_then(|n| n.as_obj().ctor()) else {
             return false;
         };
-        let [pre, part] = c.fields() else {
+        let [pre, part, ..] = c.fields() else {
             return false;
         };
         // `str`, or `num` (a `Nat`: a scalar or a big number)

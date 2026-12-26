@@ -910,7 +910,7 @@ fn named_in_entry<V: View>(
         // `(declName, implName)`
         CodeExt::ImplementedBy => entry,
         // `ScopedEnvExtension.Entry`: `global entry` or `scoped ns entry`; `CSimp.Entry`: `fromDeclName`, `toDeclName`, `thmName`
-        CodeExt::CSimp => entry.field(entry.num_objs()? - 1)?,
+        CodeExt::CSimp => entry.field(entry.tag()? as usize)?,
         _ => return named_in_body(entry, dec, names),
     };
     names.insert(dec.name(of.field(1)?)?);
@@ -944,9 +944,10 @@ fn named_in_body<V: View>(
                 // `FunDecl`: `fvarId`, `binderName`, `params`, `type`, `value`
                 1 | 2 => todo.push(code.field(0)?.field(4)?),
                 4 => {
-                    // `Cases`: `typeName`, `resultType`, `discr`, `alts`; `Alt.alt` has its code last, `default` it alone
+                    // `Cases`: `typeName`, `resultType`, `discr`, `alts`; `Alt`: `alt ctorName params code`, `ctorAlt info code`,
+                    // `default code`
                     for alt in code.field(0)?.field(3)?.array()? {
-                        todo.push(alt.field(alt.num_objs()? - 1)?);
+                        todo.push(alt.field(2usize.saturating_sub(alt.tag()? as usize))?);
                     }
                     break;
                 }

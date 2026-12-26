@@ -381,10 +381,10 @@ pub fn normalize_toolchain(s: LString) -> LString {
     toolchain_string(&of_string(s)).clone()
 }
 
-/// A toolchain version's constructor index and fields after the computed string.
+/// A toolchain version's constructor index and fields after the computed string: a `nightly` has two, the others one.
 fn toolchain_parts(t: &Obj) -> (u8, &Obj, Option<&Obj>) {
     let c = t.ctor().expect("a ToolchainVer is a constructor");
-    (c.tag(), c.field(1), (c.num_objs() > 2).then(|| c.field(2)))
+    (c.tag(), c.field(1), (c.tag() == 1).then(|| c.field(2)))
 }
 
 /// A nightly's `rev.getD 0` comparison key and its date.

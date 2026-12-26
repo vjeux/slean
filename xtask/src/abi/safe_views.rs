@@ -30,12 +30,6 @@ use std::fmt::Write as _;
 /// time on grind's cluster).
 const HOT_VIEWS: &[&str] = &["Lean.Expr", "Lean.Level", "Lean.Name"];
 
-/// Structures whose runtime objects hold object fields after the ones they declare: their views
-/// accept any number of object fields from the declared ones on. v4.37's `IO.Process.Child` holds
-/// its process object after its three handles (uv/process.cpp), which a view checking for exactly
-/// three refused ("Child: not a Child", every server test spawning a worker; spec 036 FR3).
-const RUNTIME_EXTENDED: &[&str] = &["IO.Process.Child"];
-
 /// A type in an object position (a container element, a generic argument): scalars boxed.
 pub(crate) fn sty(ty: &RustTy, g: &[u32]) -> String {
     match ty {
@@ -725,8 +719,8 @@ impl TypeDb {
 
     /// spec 016: structure `c` as one `lean_structure!` invocation (lean-types'
     /// `view_macros`), which expands to what the rest of `safe_structure` writes; None for the
-    /// shapes the macro leaves to it (computed fields, `_override` constructors, runtime-extended
-    /// structures, a constructor without stored fields).
+    /// shapes the macro leaves to it (computed fields, `_override` constructors, a constructor without
+    /// stored fields).
     fn macro_structure(
         &self,
         ind: &Inductive,
@@ -736,7 +730,6 @@ impl TypeDb {
     ) -> Option<String> {
         if !c.computed.is_empty()
             || c.override_sym.is_some()
-            || RUNTIME_EXTENDED.contains(&ind.name.as_str())
             || (c.num_objs == 0 && c.scalar_sz == 0)
         {
             return None;
@@ -855,14 +848,7 @@ impl TypeDb {
         }
         let mut s = String::new();
         // how the views and accessors get at the constructor, if the object is one of this shape
-        let ctor = if RUNTIME_EXTENDED.contains(&ind.name.as_str()) {
-            format!(
-                "ctor().filter(|c| c.tag() == {} && c.num_objs() >= {})",
-                c.cidx, c.num_objs
-            )
-        } else {
-            format!("ctor_of({}, {}, {})", c.cidx, c.num_objs, c.scalar_sz)
-        };
+        let ctor = format!("structure({}, {})", c.num_objs, c.scalar_sz);
         let gd = generic_decl(g);
         let gb = gen_bounds(g);
         let lt = lt_gen(g);

@@ -22,19 +22,16 @@ fn cons(k: Obj, v: Obj, tail: Obj) -> Obj {
 }
 
 /// A bucket's cell, fields borrowed: `None` for `nil`. Always inlined into the bucket walks: a
-/// cell is then read with its header loads and one field-count test, without a call or a returned
+/// cell is then read with its header loads and one comparison, without a call or a returned
 /// tuple in memory.
 #[inline(always)]
 fn cell(l: &Obj) -> Option<(&Obj, &Obj, &Obj)> {
     if l.unbox() == Some(0) {
         return None;
     }
-    match l.ctor() {
-        Some(c) if c.tag() == 1 => match c.fields() {
-            [k, v, tail] => Some((k, v, tail)),
-            _ => not_an_assoc_list(l),
-        },
-        _ => not_an_assoc_list(l),
+    match l.ctor_of(1, 3, 0) {
+        Some(c) => Some((c.field(0), c.field(1), c.field(2))),
+        None => not_an_assoc_list(l),
     }
 }
 
@@ -82,12 +79,9 @@ fn buckets_of(m: &Obj) -> &LArray<Obj> {
 /// The `Raw` constructor's two fields (`size`, `buckets`), borrowed.
 #[inline(always)]
 fn map_fields(m: &Obj) -> (&Obj, &Obj) {
-    match m.ctor() {
-        Some(c) if c.tag() == 0 => match c.fields() {
-            [size, buckets] => (size, buckets),
-            _ => not_a_map(m),
-        },
-        _ => not_a_map(m),
+    match m.structure(2, 0) {
+        Some(c) => (c.field(0), c.field(1)),
+        None => not_a_map(m),
     }
 }
 
