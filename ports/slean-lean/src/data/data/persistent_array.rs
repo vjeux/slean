@@ -571,6 +571,43 @@ pub(crate) fn elem_refs(t: &PArr) -> Vec<&Obj> {
     v
 }
 
+/// The first `some` that `f` gives, from the last element on where `BACK`, else from the first, each by reference. A search goes no
+/// further than to that one, as Lean's (`findSome?`, `findSomeRev?`, `any`): the others aren't looked at.
+pub(crate) fn find_map<'a, const BACK: bool, E: Value, T>(
+    t: &'a PersistentArray<E>,
+    f: &mut impl FnMut(&'a E) -> Option<T>,
+) -> Option<T> {
+    fn part<'a, const BACK: bool, E: Value, T>(
+        n: &'a Obj,
+        f: &mut impl FnMut(&'a E) -> Option<T>,
+    ) -> Option<T> {
+        let (is_node, a) = node_of(n);
+        array::<BACK, T>(a, &mut |x| match is_node {
+            true => part::<BACK, E, T>(x, f),
+            false => f(E::cast_ref(x)),
+        })
+    }
+    fn array<'a, const BACK: bool, T>(
+        a: &'a LArray<Obj>,
+        f: &mut dyn FnMut(&'a Obj) -> Option<T>,
+    ) -> Option<T> {
+        let mut xs = a.as_slice().iter();
+        match BACK {
+            true => xs.rev().find_map(f),
+            false => xs.find_map(f),
+        }
+    }
+    let (root, tail) = (t.root().as_obj(), lean_obj::retype_ref(t.tail()));
+    let mut found = None;
+    for of_tail in [BACK, !BACK] {
+        found = found.or_else(|| match of_tail {
+            true => array::<BACK, T>(tail, &mut |x| f(E::cast_ref(x))),
+            false => part::<BACK, E, T>(root, f),
+        });
+    }
+    found
+}
+
 /// `foldl t f init start`.
 #[lean_obj::lean_export("Lean.PersistentArray.foldl", erased = [0, 1], boxed, red_arg(x2, x3, x4, x5 borrowed), red_arg_boxed)]
 pub fn foldl(t: PArr, f: Obj, init: Obj, start: &Nat) -> Obj {
@@ -620,26 +657,19 @@ fn append_obj(t1: PArr, t2: &PArr) -> PArr {
 /// `findSome? t f`: the first `some` in order.
 #[lean_obj::lean_export("Lean.PersistentArray.findSome?", erased = [0, 1], red_arg(x2, x3))]
 pub fn find_some_q(t: PArr, f: Obj) -> LOption<Obj> {
-    let f = Closure::from_obj(f);
-    for x in elems(&t) {
-        let r = LOption::<Obj>::from_obj(f.apply1(x));
-        if r.get().is_some() {
-            return r;
-        }
-    }
-    LOption::from_option(None)
+    find_some::<false>(&t, Closure::from_obj(f))
+}
+fn find_some<const BACK: bool>(t: &PArr, f: Closure) -> LOption<Obj> {
+    let r = find_map::<BACK, _, _>(t, &mut |x| {
+        let r = LOption::<Obj>::from_obj(f.apply1(x.clone()));
+        r.get().is_some().then_some(r)
+    });
+    r.unwrap_or_else(LOption::none)
 }
 /// `findSomeRev? t f`: the first `some` from the end.
 #[lean_obj::lean_export("Lean.PersistentArray.findSomeRev?", erased = [0, 1], red_arg(x2, x3))]
 pub fn find_some_rev_q(t: PArr, f: Obj) -> LOption<Obj> {
-    let f = Closure::from_obj(f);
-    for x in elems(&t).into_iter().rev() {
-        let r = LOption::<Obj>::from_obj(f.apply1(x));
-        if r.get().is_some() {
-            return r;
-        }
-    }
-    LOption::from_option(None)
+    find_some::<true>(&t, Closure::from_obj(f))
 }
 /// `toList t`.
 fn to_list_obj(t: &PArr) -> List<Obj> {
@@ -651,18 +681,18 @@ fn to_list_obj(t: &PArr) -> List<Obj> {
 /// `any a p`: in order, stopping at the first `true`.
 #[lean_obj::lean_export("Lean.PersistentArray.any", erased = [0], boxed, red_arg(x1, x2), red_arg_boxed)]
 pub fn any(a: PArr, p: Obj) -> bool {
+    has(&a, p, 1)
+}
+/// Whether `p` says `answer` of an element, in order, up to the first.
+fn has(a: &PArr, p: Obj, answer: usize) -> bool {
     let p = Closure::from_obj(p);
-    elems(&a)
-        .into_iter()
-        .any(|x| p.apply1(x).unbox() == Some(1))
+    let mut is = |x: &Obj| (p.apply1(x.clone()).unbox() == Some(answer)).then_some(());
+    find_map::<false, _, _>(a, &mut is).is_some()
 }
 /// `all a p`: `!any a fun v => !p v`.
 #[lean_obj::lean_export("Lean.PersistentArray.all", erased = [0], boxed, red_arg(x1, x2), red_arg_boxed)]
 pub fn all(a: PArr, p: Obj) -> bool {
-    let p = Closure::from_obj(p);
-    elems(&a)
-        .into_iter()
-        .all(|x| p.apply1(x).unbox() == Some(1))
+    !has(&a, p, 0)
 }
 
 fn map_node(f: &Closure, n: &Obj) -> Obj {
@@ -1130,57 +1160,6 @@ lean_obj::import! {
 )]
 pub fn inst_to_string_stats() -> Obj {
     stats_to_string_pap().into_obj()
-}
-
-/// The elements of a persistent array in order (the trie's leaves, then the tail), by reference,
-/// until `f` returns `Some`: `findSome?`, `any`, `foldlM` and `forIn` with an early exit, at `Id`,
-/// without a lookup per index.
-pub fn find_map_ref<T: Value, R>(
-    t: &lean_types::lean::data::persistent_array::PersistentArray<T>,
-    f: &mut impl FnMut(&T) -> Option<R>,
-) -> Option<R> {
-    use lean_types::lean::data::persistent_array::{
-        PersistentArrayApi as _, PersistentArrayNode, PersistentArrayNodeView,
-    };
-    fn node<T: Value, R>(
-        n: &PersistentArrayNode<T>,
-        f: &mut impl FnMut(&T) -> Option<R>,
-    ) -> Option<R> {
-        match n.view() {
-            PersistentArrayNodeView::Node { cs } => cs.iter().find_map(|c| node(c, f)),
-            PersistentArrayNodeView::Leaf { vs } => vs.iter().find_map(|v| f(v)),
-            _ => unreachable!(),
-        }
-    }
-    node(t.root(), f).or_else(|| t.tail().iter().find_map(|v| f(v)))
-}
-
-/// The elements of a persistent array from the last to the first (the tail backwards, then the
-/// trie's leaves backwards), by reference, until `f` returns `Some`: `findSomeRev?` at `Id`
-/// without a lookup per index.
-pub fn find_map_rev_ref<T: Value, R>(
-    t: &lean_types::lean::data::persistent_array::PersistentArray<T>,
-    f: &mut impl FnMut(&T) -> Option<R>,
-) -> Option<R> {
-    use lean_types::lean::data::persistent_array::{
-        PersistentArrayApi as _, PersistentArrayNode, PersistentArrayNodeView,
-    };
-    fn array_rev<T: Value, R>(a: &LArray<T>, f: &mut impl FnMut(&T) -> Option<R>) -> Option<R> {
-        (0..a.len())
-            .rev()
-            .find_map(|i| f(a.get(i).expect("in bounds")))
-    }
-    fn node<T: Value, R>(
-        n: &PersistentArrayNode<T>,
-        f: &mut impl FnMut(&T) -> Option<R>,
-    ) -> Option<R> {
-        match n.view() {
-            PersistentArrayNodeView::Node { cs } => array_rev(cs, &mut |c| node(c, f)),
-            PersistentArrayNodeView::Leaf { vs } => array_rev(vs, f),
-            _ => unreachable!(),
-        }
-    }
-    array_rev(t.tail(), f).or_else(|| node(t.root(), f))
 }
 
 // spec 016: the ports over any view of the elements (`<T0: Value>`),

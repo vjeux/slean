@@ -9,9 +9,10 @@
 //! dictionary, with the binds compiled Lean runs.
 
 use super::basic::{
-    Trees, apply_bool, completion_info_lctx, empty_lctx, info_stx, merge_into_outer_q, pa_find_map,
-    pa_for_each, panic_at, to_elab_info_q, update_context_q,
+    Trees, apply_bool, completion_info_lctx, empty_lctx, info_stx, merge_into_outer_q, pa_for_each,
+    panic_at, to_elab_info_q, update_context_q,
 };
+use crate::data::data::persistent_array::find_map;
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, LString, LeanLazy, Nat, Obj, Value};
 use lean_types::init::data::format::basic::{Format, FormatView};
@@ -544,7 +545,7 @@ pub fn has_nested_tactic(
         return false;
     };
     let any = || {
-        pa_find_map(cs, &mut |c| {
+        find_map::<false, _, _>(cs, &mut |c| {
             has_nested_tactic(hover_pos, pos, tail_pos, c).then_some(())
         })
         .is_some()
@@ -625,7 +626,7 @@ pub fn goals_at_q(text: FileMap, t: InfoTree, hover_pos: PosRaw) -> List<GoalsAt
                 return List::from_vec(gs);
             }
             let use_after = pos_i.add(&one) <= hover
-                && pa_find_map(cs, &mut |c| {
+                && find_map::<false, _, _>(cs, &mut |c| {
                     has_nested_tactic(&hover_pos, &pos, &tail_pos, c).then_some(())
                 })
                 .is_none();

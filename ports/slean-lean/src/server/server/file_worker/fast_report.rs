@@ -934,8 +934,9 @@ impl Reporting {
         let is_edited =
             |t: &&InfoTree| tree_start(t).is_some_and(|p| p >= *edited_from && p < *cut);
         let edited: Vec<InfoTree> = trees.iter().filter(is_edited).cloned().collect();
+        // (in the place of the pieces that went out before the fast report did)
         let mut n =
-            super::mk_ilean_info_update_notification(doc.meta().clone(), &LArray::from_vec(edited));
+            super::mk_ilean_info_whole_notification(doc.meta().clone(), &LArray::from_vec(edited));
         let refs = moved_refs(kept.get(), n.param(), *shift, doc.meta().version());
         n = n.with_param(refs);
         super::send_out(ctx, super::output_message_of_msg(super::ilean_info_msg(&n)));

@@ -9,7 +9,7 @@ This file has the watchdog's table as the code has it, for any number of workers
 worker in the order in which it said it, and proves that
 
 1. an answer is made from the texts that the client had when it asked, in all documents: from no references of a later version, and of a version
-   that it had been told is processed from all of them (`right`);
+   that it had been told is processed from all of them, each once, and not from the pieces that came before (`right`);
 2. every question is answered once, or its client is told once why there's no answer, or it still waits or is with a worker: none is lost
    (`each_once`);
 3. a question waits only for references that were announced and haven't come, and for at least one such (`waits_for_something`), which their worker
@@ -53,14 +53,19 @@ have changed hasn't said that this version is processed, for it ends before the 
 | `Step.open`, `Step.restart` | `ports/slean-lean/src/server/server/watchdog.rs` `start_file_worker` | `a2942c05` |
 | `Step.open`, of one that's open: `Step.close` before | `ports/slean-lean/src/server/server/watchdog.rs` `handle_did_open` | `d82ecdec` |
 | `Step.close` | `ports/slean-lean/src/server/server/watchdog.rs` `erase_file_worker` | `a190751c` |
-| `Step.come`, `Step.hear`, `Step.askBack` | `ports/slean-lean/src/server/server/watchdog.rs` `forward_messages_handle_message` | `cd99ab80` |
+| `Step.come`, `Step.hear`, `Step.askBack` | `ports/slean-lean/src/server/server/watchdog.rs` `forward_messages_handle_message` | `75ed5688` |
 | `Step.end` | `ports/slean-lean/src/server/server/watchdog.rs` `main_loop` | `b58ee2e9` |
+| `Step.come`: all of a version's, before `Step.hear` | `ports/slean-lean/src/server/server/watchdog.rs` `handle_ilean_info_whole` | `b18638b0` |
+| the same: the final ones | `ports/slean-lean/src/server/server/watchdog.rs` `handle_ilean_info_final` | `bf9d22e0` |
+| `Step.come`: a piece | `ports/slean-lean/src/server/server/watchdog.rs` `handle_ilean_info_update` | `144cc5b0` |
 | `State.come` | `ports/slean-lean/src/server/server/references.rs` `references_update_worker_refs` | `bb8664ed` |
 | `State.come` | `ports/slean-lean/src/server/server/references.rs` `references_finalize_worker_refs` | `ca4704c4` |
-| `Step.say` | `ports/slean-lean/src/server/server/file_worker.rs` `report_handle_tasks` | `0d5e422b` |
+| `Step.say` | `ports/slean-lean/src/server/server/file_worker.rs` `report_handle_tasks` | `02a8c30b` |
+| `Step.say`: a piece | `ports/slean-lean/src/server/server/file_worker.rs` `report_new_refs` | `7e22d9d6` |
+| `Step.say`: all that there are | `ports/slean-lean/src/server/server/file_worker.rs` `report_whole_refs` | `70a8f502` |
 | `Step.say`: the last ones | `ports/slean-lean/src/server/server/file_worker.rs` `report_snapshots_fast` | `2a06886d` |
 | `Step.say`: a fast report | `ports/slean-lean/src/server/server/file_worker/fast_report.rs` `Reporting::poll` | `422a9b6c` |
-| `Step.say`: a fast report's references | `ports/slean-lean/src/server/server/file_worker/fast_report.rs` `Reporting::send_refs` | `eaddf64a` |
+| `Step.say`: a fast report's references | `ports/slean-lean/src/server/server/file_worker/fast_report.rs` `Reporting::send_refs` | `e5f2085d` |
 -/
 
 namespace ReferencesToCome
@@ -73,16 +78,16 @@ open Classical
 inductive Message
   | announced (version : Nat)
   | processed (version : Nat)
-  /-- Some of a version's references, while the client sees commands of it in progress. -/
-  | part (version : Nat)
-  /-- All references of a version, or those that were still lacking, by whatever notification: the update behind an announcement, a fast report's,
-  the final ones. (What a task adds that the client doesn't see, a linter say, comes with the final ones, in official Lean as well.) -/
+  /-- Some of a version's references, while the client sees commands of it in progress. A place can be in two pieces. -/
+  | piece (version : Nat)
+  /-- All references of a version that there are by then, in the place of the pieces: the ones behind an announcement, a fast report's, the final
+  ones. (What a task adds that the client doesn't see, a linter say, comes with the final ones, in official Lean as well.) -/
   | whole (version : Nat)
 
 def Message.version : Message → Nat
-  | .announced v | .processed v | .part v | .whole v => v
+  | .announced v | .processed v | .piece v | .whole v => v
 
-/-- What the table has of an open document. -/
+/-- What the table has of an open document. (Versions are counted from 1 here, one more than the client's: 0 stands for none.) -/
 structure Document where
   version : Nat
   toCome : Bool
@@ -97,8 +102,10 @@ structure State where
   sent : Nat
   /-- The latest version of which references came to the watchdog. (An earlier one's go when these come.) -/
   newest : Nat
-  /-- The latest version all of whose references did. -/
+  /-- The latest version all of whose references did, by one message. -/
   whole : Nat
+  /-- That pieces are among what's there, of the latest version: a place can be there twice then. -/
+  pieces : Prop
   /-- The latest version of which the client was told that it's processed. -/
   told : Nat
   /-- The latest version whose references the worker announced, or sent all of. -/
@@ -112,7 +119,7 @@ structure State where
 
 namespace State
 
-def new : State := ⟨none, none, 0, 0, 0, 0, 0, fun _ => False, [], False⟩
+def new : State := ⟨none, none, 0, 0, 0, False, 0, 0, fun _ => False, [], False⟩
 
 /-- `ToCome::to_come`: whether this document's references are to come. -/
 def ToCome (o : State) : Prop := ∃ d, o.document = some d ∧ d.toCome = true
@@ -126,29 +133,31 @@ def now (o : State) (v : Nat) (toCome : Bool) : State := { o with document := so
 /-- The client opens the document at `v`, or changes it to that. -/
 def sends (o : State) (v : Nat) : State := { o with text := some v, sent := v }
 
-/-- What a worker says at once: that a version is processed only behind its references or behind their announcement, and no part of the
-references between their announcement and all of them. -/
+/-- What a worker says at once: that a version is processed only behind its references or behind their announcement, and no piece of the
+references behind either. -/
 def Says (o : State) (m : Message) : Prop :=
   m.version ≤ o.sent ∧ match m with
     | .announced _ | .whole _ => True
     | .processed v => v ≤ o.said
-    | .part v => ¬ o.owes v
+    | .piece v => o.said < v
 
 def say (o : State) : Message → State
   | .announced v => { o with way := o.way ++ [.announced v], said := max o.said v, owes := fun u => o.owes u ∨ v = u }
   | .whole v => { o with way := o.way ++ [.whole v], said := max o.said v, owes := fun u => o.owes u ∧ v ≠ u }
   | .processed v => { o with way := o.way ++ [.processed v] }
-  | .part v => { o with way := o.way ++ [.part v] }
+  | .piece v => { o with way := o.way ++ [.piece v] }
 
-/-- References come to where answers are made from (`references_update_worker_refs`, `references_finalize_worker_refs`). -/
+/-- References come to where answers are made from: a piece goes among those of its version that are there (`references_update_worker_refs`), all of
+a version's go in the place of what's there of it (`references_finalize_worker_refs`); a later version's go in the place of an earlier one's, and
+an earlier one's nowhere. -/
 def come (o : State) : Message → State
-  | .part v => { o with newest := max o.newest v }
-  | .whole v => { o with newest := max o.newest v, whole := max o.whole v }
+  | .piece v => { o with newest := max o.newest v, pieces := o.newest ≤ v ∨ o.pieces }
+  | .whole v => { o with newest := max o.newest v, whole := max o.whole v, pieces := v < o.newest ∧ o.pieces }
   | .announced _ | .processed _ => o
 
 /-- That what `m` brings has come. -/
 def Came (o : State) : Message → Prop
-  | .part v => v ≤ o.newest
+  | .piece v => v ≤ o.newest
   | .whole v => v ≤ o.whole
   | .announced _ | .processed _ => True
 
@@ -156,7 +165,8 @@ def Came (o : State) : Message → Prop
 noncomputable def hear (o : State) : Message → State
   | .announced v => if o.Latest v then o.now v true else o
   | .processed v => { o with told := max o.told v }
-  | .part v | .whole v => if o.Latest v then o.now v false else o
+  | .piece _ => o
+  | .whole v => if o.Latest v then o.now v false else o
 
 /-- That all references of `v` are there, or it's no matter, or they're to come. -/
 def Known (o : State) (v : Nat) : Prop :=
@@ -165,27 +175,17 @@ def Known (o : State) (v : Nat) : Prop :=
 /-- A message by which all references of `v`, or of a later version, are there or to come. -/
 def Brings (v : Nat) : Message → Prop
   | .announced u | .whole u => v ≤ u
-  | .processed _ | .part _ => False
+  | .processed _ | .piece _ => False
 
 /-- Whether references of `v` are owed once `l` is heard, where they were (`p`) before. -/
 def After (v : Nat) : Prop → List Message → Prop
   | p, [] => p
   | p, .announced u :: l => After v (p ∨ u = v) l
   | p, .whole u :: l => After v (p ∧ u ≠ v) l
-  | p, .processed _ :: l | p, .part _ :: l => After v p l
-
-/-- That no part of `v`'s references is in `l` where they're owed. -/
-def Orderly (v : Nat) : Prop → List Message → Prop
-  | _, [] => True
-  | p, .announced u :: l => Orderly v (p ∨ u = v) l
-  | p, .whole u :: l => Orderly v (p ∧ u ≠ v) l
-  | p, .processed _ :: l => Orderly v p l
-  | p, .part u :: l => (u = v → ¬ p) ∧ Orderly v p l
+  | p, .processed _ :: l | p, .piece _ :: l => After v p l
 
 theorem after_announced {v u : Nat} {p : Prop} {l : List Message} : After v p (.announced u :: l) ↔ After v (p ∨ u = v) l := Iff.rfl
 theorem after_whole {v u : Nat} {p : Prop} {l : List Message} : After v p (.whole u :: l) ↔ After v (p ∧ u ≠ v) l := Iff.rfl
-theorem orderly_announced {v u : Nat} {p : Prop} {l : List Message} : Orderly v p (.announced u :: l) ↔ Orderly v (p ∨ u = v) l := Iff.rfl
-theorem orderly_whole {v u : Nat} {p : Prop} {l : List Message} : Orderly v p (.whole u :: l) ↔ Orderly v (p ∧ u ≠ v) l := Iff.rfl
 
 theorem After.mono {v : Nat} {l : List Message} : ∀ {p q : Prop}, (p → q) → After v p l → After v q l := by
   induction l with
@@ -196,68 +196,50 @@ theorem After.mono {v : Nat} {l : List Message} : ∀ {p q : Prop}, (p → q) �
     | announced u => exact ih (Or.imp h id)
     | whole u => exact ih (And.imp h id)
     | processed u => exact ih h
-    | part u => exact ih h
-
-theorem Orderly.mono {v : Nat} {l : List Message} : ∀ {p q : Prop}, (p → q) → Orderly v q l → Orderly v p l := by
-  induction l with
-  | nil => exact fun _ h => h
-  | cons m l ih =>
-    intro p q h
-    cases m with
-    | announced u => exact ih (Or.imp h id)
-    | whole u => exact ih (And.imp h id)
-    | processed u => exact ih h
-    | part u => exact fun ⟨a, b⟩ => ⟨fun e hp => a e (h hp), ih h b⟩
+    | piece u => exact ih h
 
 theorem after_append (v : Nat) (l r : List Message) : ∀ p, After v p (l ++ r) = After v (After v p l) r := by
   induction l with
   | nil => intro p; rfl
   | cons m l ih => intro p; cases m <;> exact ih _
 
-theorem orderly_append (v : Nat) (l r : List Message) : ∀ p, Orderly v p (l ++ r) ↔ Orderly v p l ∧ Orderly v (After v p l) r := by
-  induction l with
-  | nil => intro p; simp [Orderly, After]
-  | cons m l ih =>
-    intro p
-    cases m with
-    | announced u => exact ih _
-    | whole u => exact ih _
-    | processed u => exact ih _
-    | part u => exact (and_congr_right fun _ => ih _).trans and_assoc.symm
-
 /-- What holds of each worker at each moment. -/
 structure Sound (o : State) : Prop where
   document : ∀ d, o.document = some d → d.version = o.sent
   gone : o.document = none → o.ended ∨ o.text = none
-  text : ∀ v, o.text = some v → v = o.sent
+  text : ∀ v, o.text = some v → v = o.sent ∧ 0 < v
   newest : o.newest ≤ o.sent
   whole : o.whole ≤ o.newest
+  once : 0 < o.whole → o.whole = o.newest → ¬ o.pieces
   way : ∀ m ∈ o.way, m.version ≤ o.sent
+  over : o.whole ≤ o.said ∧ ∀ u, .whole u ∈ o.way → u ≤ o.said
+  before : ∀ a v b, o.way = a ++ .piece v :: b → o.whole < v ∧ ∀ u, .whole u ∈ a → u < v
   processed : ∀ a v b, o.way = a ++ .processed v :: b → o.Known v ∨ ∃ m ∈ a, Brings v m
   said : o.Known o.said ∨ ∃ m ∈ o.way, Brings o.said m
   told : o.Known o.told
-  orderly : ∀ v, Orderly v (o.ToCome ∧ o.sent = v) o.way
   owes : ∀ v, After v (o.ToCome ∧ o.sent = v) o.way → o.owes v
 
 theorem sound_new : new.Sound := by
-  constructor <;> simp [new, Known, ToCome, Orderly, After]
+  constructor <;> simp [new, Known, ToCome, After]
 
 /-- A change after which every version that was known is, and nothing is to come that wasn't. -/
 theorem Sound.keep {o t : State} (h : o.Sound) (document : ∀ d, t.document = some d → d.version = t.sent)
-    (gone : t.document = none → t.ended ∨ t.text = none) (text : ∀ v, t.text = some v → v = t.sent) (sent : o.sent ≤ t.sent)
-    (newest : t.newest = o.newest) (whole : t.whole = o.whole) (way : t.way = o.way) (told : t.told = o.told) (said : t.said = o.said)
-    (owes : t.owes = o.owes) (known : ∀ v, o.Known v → t.Known v) (toCome : ∀ v, t.ToCome ∧ t.sent = v → o.ToCome ∧ o.sent = v) :
+    (gone : t.document = none → t.ended ∨ t.text = none) (text : ∀ v, t.text = some v → v = t.sent ∧ 0 < v) (sent : o.sent ≤ t.sent)
+    (newest : t.newest = o.newest) (whole : t.whole = o.whole) (pieces : t.pieces = o.pieces) (way : t.way = o.way) (told : t.told = o.told)
+    (said : t.said = o.said) (owes : t.owes = o.owes) (known : ∀ v, o.Known v → t.Known v) (toCome : ∀ v, t.ToCome ∧ t.sent = v → o.ToCome ∧ o.sent = v) :
     t.Sound where
   document := document
   gone := gone
   text := text
   newest := by rw [newest]; exact Nat.le_trans h.newest sent
   whole := by rw [whole, newest]; exact h.whole
+  once := by rw [whole, newest, pieces]; exact h.once
   way := by rw [way]; exact fun m hm => Nat.le_trans (h.way m hm) sent
+  over := by rw [whole, said, way]; exact h.over
+  before := by rw [whole, way]; exact h.before
   processed := by rw [way]; exact fun a v b e => (h.processed a v b e).imp (known v) id
   said := by rw [way, said]; exact h.said.imp (known _) id
   told := by rw [told]; exact known _ h.told
-  orderly := by rw [way]; exact fun v => (h.orderly v).mono (toCome v)
   owes := by rw [way, owes]; exact fun v a => h.owes v (a.mono (toCome v))
 
 theorem not_toCome {o : State} {v : Nat} : ¬ (o.now v false).ToCome := by
@@ -267,28 +249,28 @@ theorem not_toCome {o : State} {v : Nat} : ¬ (o.now v false).ToCome := by
   cases h
 
 theorem Sound.changes {o : State} (h : o.Sound) {v : Nat} (later : o.sent < v) : ((o.sends v).now v false).Sound := by
-  refine h.keep ?_ ?_ ?_ ?_ rfl rfl rfl rfl rfl rfl ?_ ?_
+  refine h.keep ?_ ?_ ?_ ?_ rfl rfl rfl rfl rfl rfl rfl ?_ ?_
   · intro d hd
     simp only [now, Option.some.injEq] at hd
     rw [← hd]
     rfl
   · exact fun e => by simp [now] at e
-  · exact fun u e => (Option.some.inj e).symm
+  · exact fun u e => ⟨(Option.some.inj e).symm, Option.some.inj e ▸ Nat.lt_of_le_of_lt (Nat.zero_le _) later⟩
   · exact Nat.le_of_lt later
   · exact fun u k => ⟨Nat.le_trans k.1 (Nat.le_of_lt later), .inr (.inl (Nat.lt_of_le_of_lt k.1 later))⟩
   · exact fun u a => absurd a.1 not_toCome
 
-theorem sound_opened (v : Nat) : ((new.sends v).now v false).Sound := by
-  constructor <;> simp [new, sends, now, Known, ToCome, Orderly, After]
+theorem sound_opened {v : Nat} (counted : 0 < v) : ((new.sends v).now v false).Sound := by
+  constructor <;> simp [new, sends, now, Known, ToCome, After, counted]
 
 theorem Sound.closes {o : State} (h : o.Sound) : { o with document := none, text := none }.Sound := by
-  refine h.keep (by simp) (fun _ => .inr rfl) (by simp) (Nat.le_refl _) rfl rfl rfl rfl rfl rfl ?_ ?_
+  refine h.keep (by simp) (fun _ => .inr rfl) (by simp) (Nat.le_refl _) rfl rfl rfl rfl rfl rfl rfl ?_ ?_
   · exact fun u k => ⟨k.1, .inr (.inr (.inr (.inl rfl)))⟩
   · rintro u ⟨⟨d, hd, _⟩, _⟩
     cases hd
 
 theorem Sound.ends {o : State} (h : o.Sound) : { o with document := none, ended := True }.Sound := by
-  refine h.keep (by simp) (fun _ => .inl trivial) h.text (Nat.le_refl _) rfl rfl rfl rfl rfl rfl ?_ ?_
+  refine h.keep (by simp) (fun _ => .inl trivial) h.text (Nat.le_refl _) rfl rfl rfl rfl rfl rfl rfl ?_ ?_
   · exact fun u k => ⟨k.1, .inr (.inr (.inl trivial))⟩
   · rintro u ⟨⟨d, hd, _⟩, _⟩
     cases hd
@@ -305,11 +287,13 @@ theorem Sound.again {o : State} (h : o.Sound) (working : o.told < o.sent) : o.ag
   text := h.text
   newest := h.newest
   whole := Nat.zero_le _
+  once := fun a => absurd a (Nat.lt_irrefl _)
   way := by simp [State.again]
+  over := by simp [State.again]
+  before := by simp [State.again]
   processed := by simp [State.again]
   said := .inl ⟨Nat.zero_le _, .inl (Nat.le_refl _)⟩
   told := ⟨h.told.1, .inr (.inl working)⟩
-  orderly := fun _ => trivial
   owes := fun v a => absurd (show (o.now o.sent false).ToCome from a.1) (not_toCome (o := o) (v := o.sent))
 
 /-- Where one of a list with one more at its end stands. -/
@@ -355,27 +339,33 @@ theorem Sound.says {o : State} (h : o.Sound) {m : Message} (says : o.Says m) : (
     rcases in_longer e with ⟨b', e⟩ | ⟨_, e⟩
     · exact h.processed a v b' e
     · exact absurd e.symm not
-  have orderly : ∀ v, (∀ u, m = .part u → ¬ o.owes u) → Orderly v (o.ToCome ∧ o.sent = v) (o.way ++ [m]) := by
-    intro v no
-    refine (orderly_append v _ _ _).2 ⟨h.orderly v, ?_⟩
-    cases m with
-    | part u => exact ⟨fun e a => no u rfl (e ▸ h.owes v a), trivial⟩
-    | _ => trivial
+  have over : o.whole ≤ (o.say m).said ∧ ∀ u, .whole u ∈ o.way ++ [m] → u ≤ (o.say m).said := by
+    have more : o.said ≤ (o.say m).said := by cases m <;> simp only [say] <;> omega
+    refine ⟨Nat.le_trans h.over.1 more, fun u hu => ?_⟩
+    rcases List.mem_append.1 hu with hu | hu
+    · exact Nat.le_trans (h.over.2 u hu) more
+    · rw [← List.mem_singleton.1 hu]
+      exact Nat.le_max_right _ _
+  have before : ∀ a v b, o.way ++ [m] = a ++ .piece v :: b → o.whole < v ∧ ∀ u, .whole u ∈ a → u < v := by
+    intro a v b e
+    rcases in_longer e with ⟨b', e⟩ | ⟨at_end, e⟩
+    · exact h.before a v b' e
+    · cases e
+      have less : o.said < v := says.2
+      exact ⟨Nat.lt_of_le_of_lt h.over.1 less, fun u hu => Nat.lt_of_le_of_lt (h.over.2 u (at_end ▸ hu)) less⟩
   cases m with
   | announced v =>
-    refine ⟨h.document, h.gone, h.text, h.newest, h.whole, way, fun a u b e => older a u b e nofun, latest v (Nat.le_refl v), h.told, ?_, ?_⟩
-    · exact fun u => orderly u nofun
-    · intro u a
-      simp only [say, after_append, After] at a
-      exact a.imp (h.owes u) id
+    refine ⟨h.document, h.gone, h.text, h.newest, h.whole, h.once, way, over, before, fun a u b e => older a u b e nofun, latest v (Nat.le_refl v),
+      h.told, fun u a => ?_⟩
+    simp only [say, after_append, After] at a
+    exact a.imp (h.owes u) id
   | whole v =>
-    refine ⟨h.document, h.gone, h.text, h.newest, h.whole, way, fun a u b e => older a u b e nofun, latest v (Nat.le_refl v), h.told, ?_, ?_⟩
-    · exact fun u => orderly u nofun
-    · intro u a
-      simp only [say, after_append, After] at a
-      exact a.imp (h.owes u) id
+    refine ⟨h.document, h.gone, h.text, h.newest, h.whole, h.once, way, over, before, fun a u b e => older a u b e nofun, latest v (Nat.le_refl v),
+      h.told, fun u a => ?_⟩
+    simp only [say, after_append, After] at a
+    exact a.imp (h.owes u) id
   | processed v =>
-    refine ⟨h.document, h.gone, h.text, h.newest, h.whole, way, ?_, longer h.said, h.told, fun u => orderly u nofun, ?_⟩
+    refine ⟨h.document, h.gone, h.text, h.newest, h.whole, h.once, way, over, before, ?_, longer h.said, h.told, ?_⟩
     · intro a u b e
       rcases in_longer e with ⟨b', e⟩ | ⟨at_end, e⟩
       · exact h.processed a u b' e
@@ -396,18 +386,14 @@ theorem Sound.says {o : State} (h : o.Sound) {m : Message} (says : o.Says m) : (
     · intro u a
       simp only [say, after_append, After] at a
       exact h.owes u a
-  | part v =>
-    refine ⟨h.document, h.gone, h.text, h.newest, h.whole, way, fun a u b e => older a u b e nofun, longer h.said, h.told, ?_, ?_⟩
-    · intro u
-      refine orderly u fun x e => ?_
-      cases e
-      exact says.2
-    · intro u a
-      simp only [say, after_append, After] at a
-      exact h.owes u a
+  | piece v =>
+    refine ⟨h.document, h.gone, h.text, h.newest, h.whole, h.once, way, over, before, fun a u b e => older a u b e nofun, longer h.said, h.told, ?_⟩
+    intro u a
+    simp only [say, after_append, After] at a
+    exact h.owes u a
 
-theorem Sound.comes {o : State} (h : o.Sound) {m : Message} (hm : m ∈ o.way) : (o.come m).Sound := by
-  have le := h.way m hm
+theorem Sound.comes {o : State} (h : o.Sound) {m : Message} {rest : List Message} (e : o.way = m :: rest) : (o.come m).Sound := by
+  have le := h.way m (by rw [e]; exact List.mem_cons_self ..)
   have known : ∀ {t : State} {v}, o.Known v → t.sent = o.sent → t.ended = o.ended → t.text = o.text → t.document = o.document →
       o.whole ≤ t.whole → t.Known v := by
     intro t v k s e x d w
@@ -418,25 +404,42 @@ theorem Sound.comes {o : State} (h : o.Sound) {m : Message} (hm : m ∈ o.way) :
   cases m with
   | announced v => exact h
   | processed v => exact h
-  | part v =>
-    exact ⟨h.document, h.gone, h.text, Nat.max_le.2 ⟨h.newest, le⟩, Nat.le_trans h.whole (Nat.le_max_left _ _), h.way,
+  | piece v =>
+    have later : o.whole < v := (h.before [] v rest e).1
+    refine ⟨h.document, h.gone, h.text, Nat.max_le.2 ⟨h.newest, le⟩, Nat.le_trans h.whole (Nat.le_max_left _ _), ?_, h.way, h.over, h.before,
       fun a u b e => (h.processed a u b e).imp (fun k => known k rfl rfl rfl rfl (Nat.le_refl _)) id,
-      h.said.imp (fun k => known k rfl rfl rfl rfl (Nat.le_refl _)) id, known h.told rfl rfl rfl rfl (Nat.le_refl _), h.orderly, h.owes⟩
+      h.said.imp (fun k => known k rfl rfl rfl rfl (Nat.le_refl _)) id, known h.told rfl rfl rfl rfl (Nat.le_refl _), h.owes⟩
+    intro _ (is : o.whole = max o.newest v)
+    omega
   | whole v =>
     have more : o.whole ≤ max o.whole v := Nat.le_max_left _ _
-    refine ⟨h.document, h.gone, h.text, Nat.max_le.2 ⟨h.newest, le⟩, ?_, h.way,
+    refine ⟨h.document, h.gone, h.text, Nat.max_le.2 ⟨h.newest, le⟩, ?_, ?_, h.way, ⟨Nat.max_le.2 ⟨h.over.1, ?_⟩, h.over.2⟩, ?_,
       fun a u b e => (h.processed a u b e).imp (fun k => known k rfl rfl rfl rfl more) id,
-      h.said.imp (fun k => known k rfl rfl rfl rfl more) id, known h.told rfl rfl rfl rfl more, h.orderly, h.owes⟩
-    exact Nat.max_le.2 ⟨Nat.le_trans h.whole (Nat.le_max_left _ _), Nat.le_max_right _ _⟩
+      h.said.imp (fun k => known k rfl rfl rfl rfl more) id, known h.told rfl rfl rfl rfl more, h.owes⟩
+    · exact Nat.max_le.2 ⟨Nat.le_trans h.whole (Nat.le_max_left _ _), Nat.le_max_right _ _⟩
+    · rintro _ (is : max o.whole v = max o.newest v) ⟨(a : v < o.newest), b⟩
+      have := h.whole
+      exact h.once (by omega) (by omega) b
+    · exact h.over.2 v (by rw [e]; exact List.mem_cons_self ..)
+    · intro a u b (er : o.way = a ++ .piece u :: b)
+      have was := h.before a u b er
+      refine ⟨Nat.max_lt.2 ⟨was.1, was.2 v ?_⟩, was.2⟩
+      -- (it's the first on the way)
+      rw [e] at er
+      cases a with
+      | nil => simp at er
+      | cons x a =>
+        simp only [List.cons_append, List.cons.injEq] at er
+        rw [← er.1]
+        exact List.mem_cons_self ..
 
 /-- The next message is heard: where every version that was known still is, what the message brings is, and nothing more is to come than
 what's owed behind it. -/
 theorem Sound.heard {o t : State} (h : o.Sound) {m : Message} {rest : List Message} (e : o.way = m :: rest) (way : t.way = rest)
     (document : ∀ d, t.document = some d → d.version = o.sent) (gone : t.document = none → o.ended ∨ o.text = none)
-    (text : t.text = o.text) (sent : t.sent = o.sent) (newest : t.newest = o.newest) (whole : t.whole = o.whole) (said : t.said = o.said)
-    (owes : t.owes = o.owes) (ended : t.ended = o.ended) (known : ∀ v, o.Known v → t.Known v) (brings : ∀ v, Brings v m → t.Known v)
-    (told : t.Known t.told) (orderly : ∀ v, Orderly v (t.ToCome ∧ o.sent = v) rest)
-    (after : ∀ v, After v (t.ToCome ∧ o.sent = v) rest → o.owes v) : t.Sound := by
+    (text : t.text = o.text) (sent : t.sent = o.sent) (newest : t.newest = o.newest) (whole : t.whole = o.whole) (pieces : t.pieces = o.pieces)
+    (said : t.said = o.said) (owes : t.owes = o.owes) (ended : t.ended = o.ended) (known : ∀ v, o.Known v → t.Known v) (brings : ∀ v, Brings v m → t.Known v)
+    (told : t.Known t.told) (after : ∀ v, After v (t.ToCome ∧ o.sent = v) rest → o.owes v) : t.Sound := by
   have left : ∀ {l v}, (o.Known v ∨ ∃ x ∈ m :: l, Brings v x) → t.Known v ∨ ∃ x ∈ l, Brings v x := by
     rintro l v (k | ⟨x, hx, b⟩)
     · exact .inl (known v k)
@@ -449,13 +452,19 @@ theorem Sound.heard {o t : State} (h : o.Sound) {m : Message} {rest : List Messa
     text := by rw [text, sent]; exact h.text
     newest := by rw [newest, sent]; exact h.newest
     whole := by rw [whole, newest]; exact h.whole
+    once := by rw [whole, newest, pieces]; exact h.once
     way := by rw [way, sent]; exact fun x hx => h.way x (by rw [e]; exact List.mem_cons_of_mem _ hx)
+    over := by rw [whole, said, way]; exact ⟨h.over.1, fun u hu => h.over.2 u (by rw [e]; exact List.mem_cons_of_mem _ hu)⟩
+    before := by
+      rw [whole, way]
+      intro a v b er
+      have was := h.before (m :: a) v b (by rw [e, er]; rfl)
+      exact ⟨was.1, fun u hu => was.2 u (List.mem_cons_of_mem _ hu)⟩
     processed := by
       rw [way]
       exact fun a v b er => left (h.processed (m :: a) v b (by rw [e, er]; rfl))
     said := by rw [way, said]; exact left (by rw [← e]; exact h.said)
     told := told
-    orderly := by rw [way, sent]; exact orderly
     owes := by rw [way, sent, owes]; exact after }
 
 theorem latest_is {o : State} (h : o.Sound) {v : Nat} (le : v ≤ o.sent) (latest : o.Latest v) : v = o.sent := by
@@ -476,14 +485,13 @@ theorem past {o : State} (h : o.Sound) {u v : Nat} (le : v ≤ o.sent) (not : ¬
 theorem Sound.hears {o : State} (h : o.Sound) {m : Message} {rest : List Message} (e : o.way = m :: rest) (came : o.Came m) :
     (hear { o with way := rest } m).Sound := by
   have le : m.version ≤ o.sent := h.way m (by rw [e]; exact List.mem_cons_self ..)
-  have orderly := h.orderly
   have owes := h.owes
-  rw [e] at orderly owes
+  rw [e] at owes
   -- (what's off the way changes nothing else)
   have off : ∀ {v}, o.Known v → { o with way := rest }.Known v := id
   cases m with
   | processed v =>
-    refine h.heard e rfl h.document h.gone rfl rfl rfl rfl rfl rfl rfl (fun _ => id) (fun _ b => b.elim) ?_ orderly owes
+    refine h.heard e rfl h.document h.gone rfl rfl rfl rfl rfl rfl rfl rfl (fun _ => id) (fun _ b => b.elim) ?_ owes
     have known : o.Known v := by
       rcases h.processed [] v rest e with k | ⟨_, hx, _⟩
       · exact k
@@ -499,7 +507,7 @@ theorem Sound.hears {o : State} (h : o.Sound) {m : Message} {rest : List Message
       have latest' : { o with way := rest }.Latest v := latest
       simp only [hear, latest', ite_true]
       have toCome : (now { o with way := rest } v true).ToCome := ⟨_, rfl, rfl⟩
-      refine h.heard e rfl ?_ ?_ rfl rfl rfl rfl rfl rfl rfl ?_ ?_ ?_ ?_ ?_
+      refine h.heard e rfl ?_ ?_ rfl rfl rfl rfl rfl rfl rfl rfl ?_ ?_ ?_ ?_
       · intro d hd
         simp only [now, Option.some.injEq] at hd
         rw [← hd]
@@ -508,37 +516,12 @@ theorem Sound.hears {o : State} (h : o.Sound) {m : Message} {rest : List Message
       · exact fun u k => ⟨k.1, .inr (.inr (.inr (.inr toCome)))⟩
       · exact fun u b => ⟨Nat.le_trans b le, .inr (.inr (.inr (.inr toCome)))⟩
       · exact ⟨h.told.1, .inr (.inr (.inr (.inr toCome)))⟩
-      · exact fun u => orderly_announced.1 (orderly u) |>.mono fun a => .inr (is.trans a.2)
       · exact fun u a => owes u (after_announced.2 (a.mono fun a => .inr (is.trans a.2)))
     · have latest' : ¬ { o with way := rest }.Latest v := latest
       simp only [hear, latest', ite_false]
-      refine h.heard e rfl h.document h.gone rfl rfl rfl rfl rfl rfl rfl (fun _ => id) (fun u b => past h le latest b) h.told ?_ ?_
-      · exact fun u => orderly_announced.1 (orderly u) |>.mono .inl
-      · exact fun u a => owes u (after_announced.2 (a.mono .inl))
-  | part v =>
-    by_cases latest : o.Latest v
-    · have is := latest_is h le latest
-      have latest' : { o with way := rest }.Latest v := latest
-      simp only [hear, latest', ite_true]
-      have none : ¬ o.ToCome := fun t => (orderly v).1 rfl ⟨t, is.symm⟩
-      have known : ∀ u, o.Known u → (now { o with way := rest } v false).Known u := by
-        rintro u ⟨a, b | b | b | b | b⟩
-        · exact ⟨a, .inl b⟩
-        · exact ⟨a, .inr (.inl b)⟩
-        · exact ⟨a, .inr (.inr (.inl b))⟩
-        · exact ⟨a, .inr (.inr (.inr (.inl b)))⟩
-        · exact absurd b none
-      refine h.heard e rfl ?_ ?_ rfl rfl rfl rfl rfl rfl rfl known (fun _ b => b.elim) (known _ h.told) ?_ ?_
-      · intro d hd
-        simp only [now, Option.some.injEq] at hd
-        rw [← hd]
-        exact is
-      · exact fun e => by simp [now] at e
-      · exact fun u => (orderly u).2.mono fun a => absurd a.1 not_toCome
-      · exact fun u a => owes u (a.mono fun a => absurd a.1 not_toCome)
-    · have latest' : ¬ { o with way := rest }.Latest v := latest
-      simp only [hear, latest', ite_false]
-      exact h.heard e rfl h.document h.gone rfl rfl rfl rfl rfl rfl rfl (fun _ => id) (fun _ b => b.elim) h.told (fun u => (orderly u).2) owes
+      refine h.heard e rfl h.document h.gone rfl rfl rfl rfl rfl rfl rfl rfl (fun _ => id) (fun u b => past h le latest b) h.told ?_
+      exact fun u a => owes u (after_announced.2 (a.mono .inl))
+  | piece v => exact h.heard e rfl h.document h.gone rfl rfl rfl rfl rfl rfl rfl rfl (fun _ => id) (fun _ b => b.elim) h.told owes
   | whole v =>
     have there : v ≤ o.whole := came
     by_cases latest : o.Latest v
@@ -547,14 +530,13 @@ theorem Sound.hears {o : State} (h : o.Sound) {m : Message} {rest : List Message
       simp only [hear, latest', ite_true]
       have known : ∀ u, u ≤ o.sent → (now { o with way := rest } v false).Known u :=
         fun u a => ⟨a, .inl (Nat.le_trans a (is ▸ there))⟩
-      refine h.heard e rfl ?_ ?_ rfl rfl rfl rfl rfl rfl rfl (fun u k => known u k.1) (fun u b => known u (Nat.le_trans b le))
-        (known _ h.told.1) ?_ ?_
+      refine h.heard e rfl ?_ ?_ rfl rfl rfl rfl rfl rfl rfl rfl (fun u k => known u k.1) (fun u b => known u (Nat.le_trans b le))
+        (known _ h.told.1) ?_
       · intro d hd
         simp only [now, Option.some.injEq] at hd
         rw [← hd]
         exact is
       · exact fun e => by simp [now] at e
-      · exact fun u => orderly_whole.1 (orderly u) |>.mono fun a => absurd a.1 not_toCome
       · exact fun u a => owes u (after_whole.2 (a.mono fun a => absurd a.1 not_toCome))
     · have latest' : ¬ { o with way := rest }.Latest v := latest
       simp only [hear, latest', ite_false]
@@ -564,9 +546,8 @@ theorem Sound.hears {o : State} (h : o.Sound) {m : Message} {rest : List Message
         refine ⟨⟨⟨d, hd, c⟩, s⟩, fun e => latest ⟨d, hd, ?_⟩⟩
         have := h.document d hd
         omega
-      refine h.heard e rfl h.document h.gone rfl rfl rfl rfl rfl rfl rfl (fun _ => id) ?_ h.told ?_ ?_
+      refine h.heard e rfl h.document h.gone rfl rfl rfl rfl rfl rfl rfl rfl (fun _ => id) ?_ h.told ?_
       · exact fun u b => ⟨Nat.le_trans b le, .inl (Nat.le_trans b there)⟩
-      · exact fun u => orderly_whole.1 (orderly u) |>.mono (other u)
       · exact fun u a => owes u (after_whole.2 (a.mono (other u)))
 
 end State
@@ -656,8 +637,8 @@ noncomputable def hear (s : World Worker) (w : Worker) (m : Message) (rest : Lis
   let o := { s.of w with way := rest }
   let t := { s with of := put s.of w (o.hear m) }
   match m with
-  | .part v | .whole v => if o.Latest v then ready t w else t
-  | .announced _ | .processed _ => t
+  | .whole v => if o.Latest v then ready t w else t
+  | .announced _ | .processed _ | .piece _ => t
 
 /-- `ToCome::ask`, and that what it gives is answered. -/
 noncomputable def ask (s : World Worker) (late : Prop) (q : Question Worker) : World Worker :=
@@ -670,7 +651,7 @@ noncomputable def askBack (s : World Worker) (q : Question Worker) : World Worke
   if s.handedOn q.id ∨ ∀ w, ¬ (s.of w).ToCome then ask t (¬ s.handedOn q.id) q else { t with overtaken := s.overtaken ++ [q.id] }
 
 inductive Step : World Worker → World Worker → Prop
-  | «open» (s) (w : Worker) (v : Nat) : s.of w = .new → Step s (changed s w v)
+  | «open» (s) (w : Worker) (v : Nat) : s.of w = .new → 0 < v → Step s (changed s w v)
   | change (s) (w : Worker) (u v : Nat) : (s.of w).text = some u → u < v → Step s (changed s w v)
   | close (s) (w : Worker) : Step s (closed s w)
   | «end» (s) (w : Worker) : Step s (ended s w)
@@ -715,7 +696,7 @@ def Settled (q : Question Worker) (o : State) (w : Worker) : Prop :=
 theorem right_of {q : Question Worker} {o : State} {w : Worker} (h : o.Sound) (fresh : Fresh q o w) (settled : Settled q o w) : Right q o w := by
   refine ⟨fresh.text, fun v hv => ?_⟩
   have text : o.text = some v := fresh.text.trans hv
-  have is := h.text v text
+  have is := (h.text v text).1
   refine ⟨?_, is ▸ h.newest⟩
   rcases settled with a | a | a | a
   · exact .inl a
@@ -879,7 +860,7 @@ theorem Good.says {s : World Worker} (h : Good s) {w : Worker} {m : Message} (sa
     have := (h.waiting q hq).2 w
     cases m <;> exact this.of rfl (Nat.le_refl _) (fun _ => id) id id
 
-theorem Good.comes {s : World Worker} (h : Good s) {w : Worker} {m : Message} (hm : m ∈ (s.of w).way) :
+theorem Good.comes {s : World Worker} (h : Good s) {w : Worker} {m : Message} {rest : List Message} (e : (s.of w).way = m :: rest) :
     Good { s with of := put s.of w ((s.of w).come m) } := by
   have more : (s.of w).whole ≤ ((s.of w).come m).whole := by cases m <;> simp only [State.come] <;> omega
   have same : ((s.of w).come m).text = (s.of w).text ∧ ((s.of w).come m).sent = (s.of w).sent ∧
@@ -892,7 +873,7 @@ theorem Good.comes {s : World Worker} (h : Good s) {w : Worker} {m : Message} (h
     rw [sent, ended, text]
     simp only [State.ToCome, document]
     exact a.imp (fun a => Nat.le_trans a more) id
-  refine h.keeps ((h.sound w).comes hm) text (told ▸ Nat.le_refl _) known ?_ rfl rfl rfl rfl rfl rfl
+  refine h.keeps ((h.sound w).comes e) text (told ▸ Nat.le_refl _) known ?_ rfl rfl rfl rfl rfl rfl
   intro q hq
   obtain ⟨fresh, toCome, settled⟩ := (h.waiting q hq).2 w
   refine ⟨⟨text.trans fresh.text, known _ fresh.known, told ▸ fresh.told⟩, fun a => ?_, fun a => ?_⟩
@@ -925,27 +906,7 @@ theorem Good.hears {s : World Worker} (h : Good s) {w : Worker} {m : Message} {r
       rw [is]
       exact fun q hq => ⟨⟨(fine q hq).1.text, known _ (fine q hq).1.known, (fine q hq).1.told⟩, fun _ => toCome, (fine q hq).2.2⟩
     · exact still (by simp only [State.hear, latest, ite_false])
-  | part v =>
-    by_cases latest : o.Latest v
-    · have is : o.hear (.part v) = o.now v false := by simp only [State.hear, latest, ite_true]
-      have none : ¬ (s.of w).ToCome := by
-        have orderly := (h.sound w).orderly v
-        rw [e] at orderly
-        exact fun a => orderly.1 rfl ⟨a, (State.latest_is (h.sound w) le latest).symm⟩
-      have known : ∀ u, (s.of w).Known u → (o.now v false).Known u := by
-        rintro u ⟨a, b | b | b | b | b⟩
-        · exact ⟨a, .inl b⟩
-        · exact ⟨a, .inr (.inl b)⟩
-        · exact ⟨a, .inr (.inr (.inl b))⟩
-        · exact ⟨a, .inr (.inr (.inr (.inl b)))⟩
-        · exact absurd b none
-      simp only [hear, show State.Latest { s.of w with way := rest } v from latest, ite_true]
-      refine h.readied (o := o.hear (.part v)) sound (by rw [is]; rfl) (by rw [is]; exact Nat.le_refl _) (by rw [is]; exact known) ?_
-        rfl rfl rfl rfl rfl rfl
-      rw [is]
-      exact fun q hq => (fine q hq).2.2 fun a => none ((fine q hq).2.1 a)
-    · simp only [hear, show ¬ State.Latest { s.of w with way := rest } v from latest, ite_false]
-      exact still (by simp only [State.hear, latest, ite_false])
+  | piece v => exact still rfl
   | whole v =>
     by_cases latest : o.Latest v
     · have is : o.hear (.whole v) = o.now v false := by simp only [State.hear, latest, ite_true]
@@ -1009,15 +970,15 @@ theorem good {s : World Worker} (h : Reachable s) : Good s := by
     exact ⟨fun w => by rw [of]; exact State.sound_new, by simp [waiting], by simp [out], by simp [given]⟩
   | step _ step h =>
     cases step with
-    | «open» w v new => exact h.overtakes (by rw [new]; exact State.sound_opened v)
-    | change w u v text later => exact h.overtakes ((h.sound w).changes ((h.sound w).text u text ▸ later))
+    | «open» w v new counted => exact h.overtakes (by rw [new]; exact State.sound_opened counted)
+    | change w u v text later => exact h.overtakes ((h.sound w).changes (((h.sound w).text u text).1 ▸ later))
     | close w => exact h.overtakes (h.sound w).closes
     | «end» w =>
       exact h.stops (h.sound w).ends rfl rfl rfl (fun _ _ => .inr trivial) rfl rfl rfl rfl rfl rfl
     | restart w working =>
       exact h.stops ((h.sound w).again working) rfl rfl rfl (fun v le => .inl (Nat.lt_of_le_of_lt le working)) rfl rfl rfl rfl rfl rfl
     | say w m says => exact h.says says
-    | come w m rest e => exact h.comes (by rw [e]; exact List.mem_cons_self ..)
+    | come w m rest e => exact h.comes e
     | hear w m rest e came => exact h.hears e came
     | ask id =>
       have g : Good { ‹World Worker› with asked := id :: (‹World Worker›).asked } :=
@@ -1034,18 +995,20 @@ theorem good {s : World Worker} (h : Reachable s) : Good s := by
 /-! ## What follows -/
 
 /-- An answer is made from the texts that the client had when it asked. Of a document that it had open, at `v`, no references of a later version are
-there; and where the client had been told that `v` is processed, all of `v`'s are, unless its worker had ended by itself. (But for an answer that
-would have been the same without the table.) -/
+there; and where the client had been told that `v` is processed, all of `v`'s are, by one message and without the pieces that came before, unless
+its worker had ended by itself. (But for an answer that would have been the same without the table.) -/
 theorem right {s : World Worker} (h : Reachable s) {g : Given Worker} (hg : g ∈ s.given) (notLate : ¬ g.late) (w : Worker) :
     (g.there w).text = g.question.texts w ∧ ∀ v, g.question.texts w = some v →
-      (g.there w).newest ≤ v ∧ (g.question.told w = v → (g.there w).whole = v ∧ (g.there w).newest = v ∨ (g.there w).ended) := by
+      (g.there w).newest ≤ v ∧
+        (g.question.told w = v → (g.there w).whole = v ∧ (g.there w).newest = v ∧ ¬ (g.there w).pieces ∨ (g.there w).ended) := by
   obtain ⟨sound, right⟩ := (good h).given g hg
   obtain ⟨text, all⟩ := right notLate w
   refine ⟨text, fun v hv => ⟨(all v hv).2, fun told => ?_⟩⟩
   obtain ⟨a, b⟩ := all v hv
   have := (sound w).whole
+  have := ((sound w).text v (text.trans hv)).2
   rcases a with a | a | a
-  · exact .inl ⟨by omega, by omega⟩
+  · exact .inl ⟨by omega, by omega, (sound w).once (by omega) (by omega)⟩
   · exact absurd (told ▸ a) (Nat.lt_irrefl _)
   · exact .inr a
 
@@ -1120,9 +1083,7 @@ theorem hear_count (s : World Worker) (w : Worker) (m : Message) (rest : List Me
   cases m <;> simp only [hear]
   · rfl
   · rfl
-  · split
-    · exact ready_count _ w n
-    · rfl
+  · rfl
   · split
     · exact ready_count _ w n
     · rfl
@@ -1139,7 +1100,7 @@ theorem each_once {s : World Worker} (h : Reachable s) : (all s).Perm s.asked :=
     intro n
     have h := h n
     cases step with
-    | «open» w v _ => simp only [all_perm, changed, overtake, List.count_append, List.map_nil, List.count_nil] at h ⊢; omega
+    | «open» w v _ _ => simp only [all_perm, changed, overtake, List.count_append, List.map_nil, List.count_nil] at h ⊢; omega
     | change w u v _ _ => simp only [all_perm, changed, overtake, List.count_append, List.map_nil, List.count_nil] at h ⊢; omega
     | close w => simp only [all_perm, closed, overtake, List.count_append, List.map_nil, List.count_nil] at h ⊢; omega
     | «end» w =>
