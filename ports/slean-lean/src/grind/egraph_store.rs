@@ -784,12 +784,6 @@ pub(crate) fn congr_find(g: &mut GoalM<'_>, e: &Expr) -> Option<Expr> {
 }
 
 impl EGraphSlot {
-    /// `hasSameRoot`: the same term, or two of one class.
-    pub(crate) fn has_same_root(&self, a: &Expr, b: &Expr) -> bool {
-        let (a, b) = (a.as_obj().addr(), b.as_obj().addr());
-        a == b || self.core.has_same_root_addrs(a, b)
-    }
-
     /// `isCongruent`.
     pub(crate) fn is_congruent(&self, a: &Expr, b: &Expr) -> bool {
         // (a term without a node: its parts are worked out here)
@@ -952,19 +946,6 @@ pub(crate) fn app_map_exprs(g: &mut GoalM<'_>, key: &HeadIndex) -> Vec<Expr> {
             .flatten()
             .map(|t| eg.term(t).clone())
             .collect()
-    })
-}
-
-/// `appMap.find? key`.
-pub(crate) fn app_map_list(g: &mut GoalM<'_>, key: &HeadIndex) -> Option<List<Expr>> {
-    let hk = HeadIndexKey::new(key.clone());
-    with_goal_egraph_ref(g, |eg| {
-        let apps = eg.app_map.get(&hk)?;
-        Some(
-            apps.terms
-                .iter()
-                .fold(List::nil(), |l, t| List::cons(eg.term(t).clone(), l)),
-        )
     })
 }
 

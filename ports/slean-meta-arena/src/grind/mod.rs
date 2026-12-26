@@ -2,6 +2,7 @@
 //! representation, and equivalence-class nodes are dense `NodeId(u32)` indices.
 
 pub mod egraph;
+pub mod proof;
 pub mod shared;
 
 /// Dense index of an E-node inside a native `grind` E-graph (`0, 1, 2, …`).
