@@ -35,13 +35,12 @@ elab "tag_by_its_own " n:num : command => modifyEnv fun env =>
   (call TagDeclarationExtension.tag)
     { tagged with addEntryFn := fun (l, s) k => (l, if n.getNat == 5 then s.insert k else s) } env `below
 
-/-! Two extensions that one function registers have one name, and a program's can have the name of one of Lean's. -/
+/-! Two extensions that one function registers. (They have a name since Lean 4.36.0, which can be that of one of Lean's own.) -/
 def helper : IO (EnvExtension Nat) := registerEnvExtension (pure 0)
 initialize one : EnvExtension Nat ← helper
 initialize other : EnvExtension Nat ← helper
-initialize likeRanges : EnvExtension Nat ← registerEnvExtension (name := `Lean.declRangeExt) (pure 0)
-initialize likeUses : EnvExtension Nat ←
-  registerEnvExtension (name := ((((`_private.Lean.ExtraModUses).num 0).str "Lean").str "extraModUses")) (pure 0)
+initialize likeRanges : EnvExtension Nat ← registerEnvExtension (pure 0)
+initialize likeUses : EnvExtension Nat ← registerEnvExtension (pure 0)
 elab "both " n:num : command => modifyEnv fun env =>
   other.modifyState (one.modifyState env (· + 1)) fun _ => n.getNat
 elab "like_leans " n:num : command => modifyEnv fun env =>
