@@ -61,6 +61,8 @@ mod rehash;
 #[cfg(unix)]
 mod release_changed;
 mod restored_at_once;
+#[cfg(target_os = "linux")]
+mod rust_library;
 mod said_once;
 mod stock_goes_on;
 mod taken_back;
@@ -7936,6 +7938,21 @@ fn step_158(check: &Check) -> Result<(), String> {
     Ok(())
 }
 
+/// Step 160 of [`run`].
+#[cfg(target_os = "linux")]
+fn step_160(check: &Check) -> Result<(), String> {
+    // 160. A program with a library that's written in Rust (spec 035 FR47): see [`rust_library`].
+    let dir = check.scratch.join("rust-library");
+    let wrong = rust_library::wrong(&dir, &check.lake, check.native_env()[0])?;
+    check.step(
+        160,
+        "a program links with a static library written in Rust, as by stock Lean's (spec 035 FR47)",
+        wrong.is_empty(),
+        wrong.join("\n"),
+    );
+    Ok(())
+}
+
 /// Step 98 of [`run`].
 fn step_98(check: &Check) -> Result<(), String> {
     let scratch = &check.scratch;
@@ -8482,6 +8499,8 @@ const STEPS: &[Step] = &[
     (157, step_157),
     #[cfg(unix)]
     (158, step_158),
+    #[cfg(target_os = "linux")]
+    (160, step_160),
     (131, step_131),
     (139, step_139),
     (98, step_98),

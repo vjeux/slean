@@ -130,6 +130,7 @@ mod release_user;
 mod repl_diff;
 mod repl_serve_mem;
 mod rt;
+mod rt_names;
 mod scoreboard;
 mod send_sync_check;
 mod session_stress;
