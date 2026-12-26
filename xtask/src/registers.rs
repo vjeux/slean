@@ -1,6 +1,6 @@
 //! `cargo xtask oracle registers` (spec 048 FR11 to FR16): the checks that slean makes of code it has finished, beside the proved ones: of
 //! the registers that a function's variables were given, of the moves between them that were left out, and of the choices that were written
-//! into it without a branch.
+//! into it without a branch. And where a function begins in an object is held to what was compiled ([`places`]).
 //!
 //! Each check is proved (`proofs/registers`, `proofs/choices`, built here by stock Lean) and slean has it in Rust. Here slean compiles `Init`,
 //! for each platform that has a release or just in time, and writes down each function that a check is about, and copies with a fault
@@ -15,6 +15,8 @@ use std::process::Command;
 use std::time::{Duration, Instant};
 
 use crate::rt::run_capture;
+
+mod places;
 
 /// A proof, and the checks in it that slean has in Rust.
 struct Proof {
@@ -213,6 +215,7 @@ pub fn run(stock: &Path) -> Result<(), String> {
     for proof in &PROOFS {
         proof.run(stock, &slean_ir, &root, &dir.join(proof.dir))?;
     }
+    places::run(stock, &slean_ir, &dir)?;
     let _ = std::fs::remove_dir_all(&dir);
     println!("registers: OK in {:.0} s", t0.elapsed().as_secs_f64());
     Ok(())

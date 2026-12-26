@@ -57,6 +57,8 @@ pub struct Unit {
         usize,
         cranelift_codegen::isa::unwind::winx64::UnwindInfo,
     )>,
+    /// spec 015 FR113: where each function defined begins.
+    pub(super) begins: Vec<(FuncId, super::Begins)>,
     /// What the code of the functions defined takes the address of ([`by_address`]).
     pub(super) by_address: crate::code::FxSet<ir::UserExternalName>,
     /// Variables holding this module's string and big-number literals, by contents: built once,
@@ -909,6 +911,7 @@ fn compile_module(
             lits_once: None,
             unwind: Vec::new(),
             win_unwind: Vec::new(),
+            begins: Vec::new(),
             by_address: Default::default(),
         })),
         fctx: FunctionBuilderContext::new(),
@@ -1231,6 +1234,12 @@ fn compile_module(
         has_room(unit.by_address.len()).map_err(|e| format!("{}: {e}", info.name))?;
     }
     let mut product = unit.module.finish();
+    for (func, super::Begins(behind)) in unit.begins {
+        let s = product.function_symbol(func);
+        let s = product.object.symbol_mut(s);
+        s.value += u64::from(behind);
+        s.size -= u64::from(behind);
+    }
     // spec 015 FR2: the runtime's `lean_add_heartbeats`, which Lean's runtime lacks, weakly:
     // null there, where the object's helper charges one heartbeat at a time.
     if let Some(id) = add_heartbeats {
@@ -1646,8 +1655,7 @@ pub(super) fn define_with(
     if let Some(log) = slean_base::log("code") {
         log.write(&super::ir_dump::code(&name.to_string(), &ctx.func));
     }
-    super::define_code(jit.m(), func, &mut ctx, name)?;
-    jit.record_unwind(func, &ctx)?;
+    jit.define_code(func, &mut ctx, name)?;
     jit.m().clear_context(&mut ctx);
     jit.ctx = ctx;
     jit.fctx = fctx;
@@ -2031,8 +2039,7 @@ fn init_fn(
         b.seal_all_blocks();
         b.finalize(target);
     }
-    super::define_code(jit.m(), func, &mut ctx, sym)?;
-    jit.record_unwind(func, &ctx)?;
+    jit.define_code(func, &mut ctx, sym)?;
 
     jit.m().clear_context(&mut ctx);
     jit.ctx = ctx;
@@ -2124,8 +2131,7 @@ fn legacy_init_fn(jit: &mut Jit, info: &ModuleInfo) -> Result<(), String> {
         b.seal_all_blocks();
         b.finalize(target);
     }
-    super::define_code(jit.m(), func, &mut ctx, sym)?;
-    jit.record_unwind(func, &ctx)?;
+    jit.define_code(func, &mut ctx, sym)?;
 
     jit.m().clear_context(&mut ctx);
     jit.ctx = ctx;
@@ -2206,8 +2212,7 @@ fn define_literal_init(jit: &mut Jit, info: &ModuleInfo) -> Result<(), String> {
         b.seal_all_blocks();
         b.finalize(target);
     }
-    super::define_code(jit.m(), func, &mut ctx, "_slean_literals_init")?;
-    jit.record_unwind(func, &ctx)?;
+    jit.define_code(func, &mut ctx, "_slean_literals_init")?;
     jit.m().clear_context(&mut ctx);
     jit.ctx = ctx;
     jit.fctx = fctx;

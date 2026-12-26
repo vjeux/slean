@@ -26,7 +26,8 @@ use cranelift_codegen::{CodegenError, Context};
 use cranelift_frontend::{FunctionBuilder, FunctionBuilderContext, Switch, Variable};
 use cranelift_jit::{JITBuilder, JITModule};
 use cranelift_module::{
-    DataDescription, DataId, FuncId, Linkage, Module, ModuleError, default_libcall_names,
+    DataDescription, DataId, FuncId, Linkage, Module, ModuleError, ModuleReloc, ModuleRelocTarget,
+    default_libcall_names,
 };
 
 use crate::abi::{self, Obj};
@@ -41,6 +42,7 @@ use crate::opt::{loops, reuse};
 use crate::types::*;
 pub(crate) use convention::takes_as_passed;
 use convention::{Convention, Target};
+use places::Place;
 use small::NatDef;
 
 pub mod aot;
@@ -53,6 +55,7 @@ mod ir_dump;
 mod moves;
 pub(crate) mod ops;
 mod perf_map;
+mod places;
 pub mod plugin;
 mod registers;
 pub mod shim;
@@ -1290,9 +1293,9 @@ fn check_registers() -> bool {
 fn define_code(
     module: &mut dyn Module,
     func: FuncId,
-    ctx: &mut cranelift_codegen::Context,
+    ctx: &mut Context,
     what: impl std::fmt::Display,
-) -> Result<(), String> {
+) -> Result<Begins, String> {
     // (quick code is compiled again once it's hot, spec 015 FR12: its branches do until then)
     let algorithm = module.isa().flags().regalloc_algorithm();
     if algorithm != settings::RegallocAlgorithm::SinglePass
@@ -1301,7 +1304,10 @@ fn define_code(
         slean_base::logln!("jit", "{what}: its choices keep their branches: {why}");
     }
     let mut compiles = || {
-        let made = module.define_function(func, ctx);
+        let made = match places::matter(module.isa()) {
+            true => define_in_place(module, func, ctx),
+            false => module.define_function(func, ctx).map(|()| Begins(0)),
+        };
         made.map_err(|e| not_compiled(&what, e))
     };
     let log = slean_base::log("registers");
@@ -1331,14 +1337,56 @@ fn define_code(
         }
         moves
     };
-    regalloc2::shown(std::rc::Rc::new(sees), &mut compiles)?;
+    let begins = regalloc2::shown(std::rc::Rc::new(sees), &mut compiles)?;
     let said = said.take();
-    said.unwrap_or(Err("nobody showed them".into()))
-        .map_err(|why| {
+    match said.unwrap_or(Err("nobody showed them".into())) {
+        Ok(()) => Ok(begins),
+        Err(why) => {
             let why = format!("{what}: its registers are wrong: {why}");
             slean_base::eprintln!("slean-ir: {why}");
-            why
-        })
+            Err(why)
+        }
+    }
+}
+
+/// How many bytes behind the beginning of what an object has of a function the function begins.
+#[derive(Clone, Copy)]
+struct Begins(u32);
+
+/// Compiles `ctx`'s function as `func` of the object `module`, with as many bytes before it as its loops need to lie well
+/// ([`places::of`]). Whoever writes the object has the function's symbol say where it begins.
+fn define_in_place(
+    module: &mut dyn Module,
+    func: FuncId,
+    ctx: &mut Context,
+) -> Result<Begins, ModuleError> {
+    ctx.compile(module.isa(), &mut Default::default())?;
+    let code = ctx.compiled_code().expect("it was compiled");
+    let least = code.buffer.min_alignment;
+    let place = places::of(code.code_buffer(), &code.bb_starts, least);
+    // (nobody asks for one: at any multiple of what it needs)
+    let place = place.unwrap_or(Place {
+        align: least,
+        behind: 0,
+    });
+    let of = |r| ModuleReloc::from_mach_reloc(r, &ctx.func, func);
+    let mut linked: Vec<_> = code.buffer.relocs().iter().map(of).collect();
+    // (x86-64's code has neither. They'd stay behind.)
+    let within = |r: &ModuleReloc| matches!(r.name, ModuleRelocTarget::FunctionOffset(..));
+    if code.constants.is_some() || linked.iter().any(within) {
+        let why = "constants beside a function, or the address of a place in one";
+        let why = CodegenError::Unsupported(why.into());
+        return Err(ModuleError::Compilation(why));
+    }
+    if let Some(log) = slean_base::log("places") {
+        let all = module.declarations();
+        log.write(&places::line(all, func, place, code, &linked));
+    }
+    let Place { align, behind } = place;
+    linked.iter_mut().for_each(|r| r.offset += behind);
+    let bytes = [&vec![places::NOTHING; behind as usize], code.code_buffer()].concat();
+    module.define_function_bytes(func, align.into(), &bytes, &linked)?;
+    Ok(Begins(behind))
 }
 
 fn of_the_verifier(e: &ModuleError) -> bool {
@@ -1355,13 +1403,14 @@ fn of_the_verifier(e: &ModuleError) -> bool {
 /// (`enable_probestack`, in the function itself). Below a thread's stack lies one page that nobody may touch, and a
 /// recursion without an end is stopped there. A frame larger than that page stepped over it, and the function wrote
 /// into whatever lay below.
-fn cranelift_settings(pic: bool, verify: bool) -> [(&'static str, &'static str); 8] {
+fn cranelift_settings(pic: bool, verify: bool) -> [(&'static str, &'static str); 9] {
     let b = |x: bool| if x { "true" } else { "false" };
     [
         ("use_colocated_libcalls", "false"),
         ("is_pic", b(pic)),
         ("opt_level", if pic { "speed" } else { "none" }),
         ("unwind_info", "true"),
+        ("machine_code_cfg_info", b(pic)),
         ("preserve_frame_pointers", "true"),
         ("enable_probestack", "true"),
         ("probestack_strategy", "inline"),
@@ -2550,9 +2599,7 @@ impl Jit {
         if let Some(log) = slean_base::log("code") {
             log.write(&ir_dump::code(&name.to_string(), &ctx.func));
         }
-        define_code(self.m(), func, &mut ctx, name)?;
-        self.record_unwind(func, &ctx)
-            .map_err(|e| format!("{name}: {e}"))?;
+        self.define_code(func, &mut ctx, name)?;
         let size = ctx.compiled_code().map_or(0, |c| c.code_buffer().len());
         // (Lean runs the others as machine code, its own library's and a precompiled one's)
         let owner = name_of(self.env.id(name)).owner();
@@ -2571,6 +2618,21 @@ impl Jit {
         self.ctx = ctx;
         self.fctx = fctx;
         Ok(())
+    }
+
+    /// Compiles `ctx`'s function, `what`, as `func`, and keeps what belongs to it ([`Jit::record_unwind`]).
+    fn define_code(
+        &mut self,
+        func: FuncId,
+        ctx: &mut Context,
+        what: impl std::fmt::Display,
+    ) -> Result<(), String> {
+        let begins = define_code(self.m(), func, ctx, &what)?;
+        if let Backend::Aot(u) = &mut self.backend {
+            u.begins.push((func, begins));
+        }
+        self.record_unwind(func, ctx)
+            .map_err(|e| format!("{what}: {e}"))
     }
 
     /// Keeps the unwind information of `func`, just defined from `ctx`, so that interpreter
@@ -5298,6 +5360,28 @@ mod settings_tests {
             known(&format!("{arch}-apple-darwin"), BinaryFormat::MachO);
         }
         known("x86_64-pc-windows-gnu", BinaryFormat::Coff);
+    }
+
+    /// spec 015 FR113: a function says where it begins in an object for x86-64's Linux and Windows, and nowhere else.
+    #[test]
+    fn a_function_has_a_place_of_its_own_where_its_said() {
+        let matter = |target: &str, pic| {
+            let isa = super::isa_for(Some(target), pic, false).ok()?;
+            Some(super::places::matter(&*isa))
+        };
+        for (target, says) in [
+            ("x86_64-unknown-linux-gnu", true),
+            ("x86_64-pc-windows-gnu", true),
+            ("x86_64-apple-darwin", false),
+            ("aarch64-unknown-linux-gnu", false),
+            ("aarch64-apple-darwin", false),
+        ] {
+            // (this build of slean may know this machine's processor alone)
+            let of = matter(target, true);
+            assert!(of.is_none_or(|matters| matters == says), "{target}");
+            assert!(of.is_some() || !target.starts_with(std::env::consts::ARCH));
+            assert_ne!(matter(target, false), Some(true), "{target}");
+        }
     }
 
     /// spec 015 FR94: an object asks for no instruction that a CPU of its architecture may lack, whichever this one has;

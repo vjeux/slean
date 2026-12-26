@@ -1191,6 +1191,10 @@ pub(crate) fn rt_static_command(cargo: &str, root: &Path, checked: bool) -> (Com
         flags.insert(0, "-Ztls-model=initial-exec");
         cmd.env("RUSTC_BOOTSTRAP", "1");
     }
+    // spec 015 FR113: a program's own functions say where their loops have to lie, and so these do, each at a multiple of 64
+    if matches!(made_for(), Platform::Linux | Platform::Windows) {
+        flags.push("-Cllvm-args=-align-all-functions=6");
+    }
     if !flags.is_empty() {
         cmd.env("CARGO_ENCODED_RUSTFLAGS", flags.join("\x1f"));
     }
@@ -1972,16 +1976,21 @@ mod tests {
             .collect();
         let get = |k: &str| envs.iter().find(|(n, _)| n == k).map(|(_, v)| v.clone());
         assert_eq!(get("RUSTFLAGS"), Some(None), "the binary's flags removed");
-        if cfg!(target_os = "linux") {
-            assert_eq!(
-                get("CARGO_ENCODED_RUSTFLAGS"),
-                Some(Some("-Ztls-model=initial-exec".to_string()))
-            );
-            assert_eq!(get("RUSTC_BOOTSTRAP"), Some(Some("1".to_string())));
-        } else {
-            assert_eq!(get("CARGO_ENCODED_RUSTFLAGS"), Some(None));
-            assert_eq!(get("RUSTC_BOOTSTRAP"), None);
-        }
+        let on_linux = cfg!(target_os = "linux");
+        let flags = [
+            (on_linux, "-Ztls-model=initial-exec"),
+            // (spec 015 FR113)
+            (
+                cfg!(target_arch = "x86_64") && !cfg!(target_os = "macos"),
+                "-Cllvm-args=-align-all-functions=6",
+            ),
+        ];
+        let flags = flags.into_iter().filter(|(here, _)| *here);
+        let flags: Vec<&str> = flags.map(|(_, flag)| flag).collect();
+        let encoded = get("CARGO_ENCODED_RUSTFLAGS").expect("set or removed");
+        assert_eq!(encoded.unwrap_or_default(), flags.join("\x1f"));
+        let bootstrap = on_linux.then(|| Some("1".to_string()));
+        assert_eq!(get("RUSTC_BOOTSTRAP"), bootstrap);
     }
 
     /// spec 035 FR7: on macOS (both Apple Silicon and Intel), Cargo invocations set
