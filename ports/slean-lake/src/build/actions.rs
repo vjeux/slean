@@ -519,7 +519,9 @@ pub fn compile_lean_module(
         }
         out_arg(log, &mut args, 8, "-b")?;
         create_parent_dirs(log, &setup_file)?;
-        log.io(write_setup(&setup_file, setup.as_obj(), native))?;
+        // (a run for the C alone, too, whose module may be in a pack: the module stays slean's)
+        let signed = native || (art(1).is_none() && crate::build::native_slean::enabled());
+        log.io(write_setup(&setup_file, setup.as_obj(), signed))?;
         args.push("--setup".to_string());
         args.push(s(&setup_file));
         args.push("--json".to_string());

@@ -42,6 +42,7 @@ pub mod targets;
 pub mod targets_fetch;
 pub mod trace;
 pub mod trace_generics;
+pub(crate) mod why;
 
 /// The build this process ran ended well: the CDN's reader and the packages' directories learn it.
 pub fn ended_well() {

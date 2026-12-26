@@ -651,6 +651,13 @@ pub(crate) fn is_done(j: &Obj) -> bool {
     lean_types::Task::<Obj>::cast_ref(task).try_get().is_some()
 }
 
+/// The job that `end` makes of the result of the job `j`, a failure's too.
+pub(crate) fn after(j: &Obj, end: impl Fn(&Obj) -> Obj + Send + Sync + 'static) -> Obj {
+    let next = Closure::from_fn(1, move |args| job_field(&end(&args[0]), 0));
+    let task = task_bind_core(job_field(j, 0), next.into_obj(), 0, 0, 0);
+    job_of_task(task, Obj::boxed(0))
+}
+
 /// `Lake.Job.wait self`: the job's result, once its task has finished.
 #[lean_obj::lean_export("Lake.Job.wait", erased = [0], world, boxed)]
 pub fn wait(j: Obj) -> Obj {
@@ -713,6 +720,17 @@ impl Ctx {
             state,
         );
         f(&mut jm)
+    }
+
+    /// Runs `f` with what a build function is given.
+    pub(crate) fn with_cx<R>(&self, f: impl FnOnce(&crate::build::in_memory::Cx<'_>) -> R) -> R {
+        f(&crate::build::in_memory::Cx {
+            fetch: self.fetch.get().clone(),
+            pkg: LOption::<Obj>::cast_ref(self.pkg.get()),
+            stack: self.stack.get(),
+            store: Store::cast_ref(self.store.get()),
+            ctx: self.ctx.get(),
+        })
     }
 
     /// `act.toFn fetch pkg? stack store ctx s` (a `JobM` action).

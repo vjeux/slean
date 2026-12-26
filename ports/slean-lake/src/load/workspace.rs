@@ -113,6 +113,24 @@ fn root_lio(lg: &Logger, config: Obj) -> Result<Obj, ()> {
 /// match, or why the native load fell back.
 #[lean_obj::lean_export("Lake.loadWorkspace", io, boxed)]
 pub fn load_workspace(config: Obj, logger: &Obj) -> Result<Obj, Obj> {
+    let ws = loaded(config, logger)?;
+    // spec 031 FR18: before anything is built in one of them
+    for p in crate::config::workspace::packages(&ws).iter() {
+        use lean_types::init::system::file_path::FilePathApi;
+        let dir = crate::config::package::build_dir(p.clone());
+        let dir = std::path::PathBuf::from(dir.to_string().as_str());
+        if let Err(e) = crate::build::archive::bring_up_to_date(&dir) {
+            let what = "removing what an older slean left of a downloaded build's native code";
+            let said = format!("{}: {what}: {e}", dir.display());
+            let failed: Result<Obj, ()> = Logger(logger).error(&said);
+            return failed.map_err(|()| Obj::boxed(0));
+        }
+    }
+    Ok(ws)
+}
+
+/// [`load_workspace`], but for what its packages' build directories hold.
+fn loaded(config: Obj, logger: &Obj) -> Result<Obj, Obj> {
     let check = slean_base::debug("lake-catalog-check");
     match super::native::load(&config) {
         Ok(native) if !check => {

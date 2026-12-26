@@ -221,6 +221,9 @@ pub(crate) fn stop(how: Stop, message: &[u8]) {
     let is_first = !is_over && !state.said.swap(true, Ordering::AcqRel);
     if is_first {
         s.last_words(message, matches!(how, Stop::Exit(_)));
+        // (a process prints nothing after its end: the thread that runs the session goes on once it's told, and says that its run
+        // failed)
+        s.drop_output();
     }
     // (How it ended is known before this thread, which may be the one that runs the session, is lost. The first says it
     // in a moment, unless it can't: nobody reads its standard error, or its stack ended as it said it, and it's this

@@ -105,6 +105,17 @@ def cnt (p : Prop) [Dec p] : Nat := Dec.val p
 def ofWorld (t : Ty) (nat : G Expr) : G (Option Expr) := do
   unless (← getEnv).contains `MF.vf do return none
   if ← oneIn 2 then return none
+  if ← oneIn 4 then
+    if let some c := (← getEnv).find? `MF.vl then
+      match c.type.isForall, t with
+      | false, .nat => return mkConst `MF.vl
+      | true, .nat => return mkApp (mkConst `MF.vl) (← nat)
+      | true, .fn => return mkConst `MF.vl
+      | _, _ => pure ()
+  if ← oneIn 4 then
+    if let .nat := t then
+      let i ← mkFreshExprMVar (mkApp (mkConst ``Op) (mkConst ``Nat)) (if ← oneIn 2 then .synthetic else .natural)
+      return mkApp4 (mkConst ``Op.op) (mkConst ``Nat) i (← nat) (← nat)
   match t with
   | .nat => if ← oneIn 2 then return mkConst `MF.vc else return mkApp (mkConst `MF.vf) (← nat)
   | .prop => return mkApp (mkConst `MF.vp) (← nat)
@@ -415,6 +426,11 @@ def question (q : Nat) (a b : Expr) (tr : TransparencyMode) (deep : Bool) : S St
   | 24 =>
     let m ← mkFreshExprMVar (← inferType a)
     return s!"{← m.mvarId!.checkedAssign a} {← nm m}"
+  | 27 =>
+    let nat := mkConst ``Nat
+    let one ← synthInstance? (mkApp (mkConst ``Op) nat)
+    let two ← synthInstance? (mkApp (mkConst ``Op) Ty.fn.expr)
+    return s!"{← one.mapM nm} {← two.mapM nm} {← isDefEq a b}"
   | _ =>
     let r ← whnfR a
     return s!"{← nm r} {← nm (← instantiateMVars r)}"
@@ -433,8 +449,8 @@ def one (seed : UInt64) (size : Nat) : MetaM Unit := do
       let x ← term pool ty size
       let y ← if ← oneIn 3 then term pool ty size else disturb pool x
       let y ← if ← oneIn 2 then disturb pool y else pure y
-      let (q, tr) := (← rnd 27, transparencies[← rnd transparencies.size]!)
-      let q2 ← rnd 27
+      let (q, tr) := (← rnd 28, transparencies[← rnd transparencies.size]!)
+      let q2 ← rnd 28
       let show_ : S Unit := do
         IO.println s!"{seed} {repr tr} {q}: {← raw x} | {← raw y}"
         IO.println s!"  before {← context true}"
@@ -452,7 +468,7 @@ def run (from_ to_ size : Nat) : CoreM Unit := do
 
 /-- The environment number `k`: `vc`, `vf`, `vp` and `vt` mean something else in each, one of another reducibility; four of them have a
 `simp` theorem and an instance more. -/
-def world (k : Nat) : CoreM Environment := do
+def world (k : Nat) : CoreM Environment := withCurrHeartbeats do
   let before ← getEnv
   let (nat, lit) := (mkConst ``Nat, mkNatLit (k % 3))
   let define (n : Name) (type value : Expr) (height : UInt32) : CoreM Unit :=
@@ -487,7 +503,7 @@ def world (k : Nat) : CoreM Environment := do
 
 /-- The environment `env`, number `k`, with the constants that it has, of which `vf` is of another reducibility, `vt` no `simp` theorem
 and `vi` no instance: as below `attribute [reducible] vf`, `attribute [-simp] vt` and `attribute [-instance] vi`. -/
-def changed (k : Nat) (env : Environment) : CoreM Environment := do
+def changed (k : Nat) (env : Environment) : CoreM Environment := withCurrHeartbeats do
   let before ← getEnv
   setEnv env
   setReducibilityStatus `MF.vf (#[.irreducible, .reducible, .semireducible][k % 3]!)
@@ -506,11 +522,72 @@ def options (r : Nat) (o : Options) : Options :=
   | 3 => o.set `backward.isDefEq.lazyWhnfCore false
   | _ => o
 
+/-- `env` with one constant more, which its questions name or look for: an equation theorem's name or a smart unfolding's isn't found before
+and found after it, or the constant has a name that others give to something else. -/
+def later (k : Nat) (env : Environment) : CoreM Environment := withCurrHeartbeats do
+  let before ← getEnv
+  setEnv env
+  let nat := mkConst ``Nat
+  let new (n : Name) (type value : Expr) : CoreM Unit := do
+    unless (← getEnv).contains n do
+      addDecl <| .defnDecl { name := n, levelParams := [], type, value, hints := .regular 2, safety := .safe }
+  match k % 4 with
+  | 0 => new `MF.vl nat (mkNatLit 1)
+  | 1 => new `MF.vl Ty.fn.expr (.lam `n nat (.bvar 0) .default)
+  | 2 => new `MF.vf._sunfold Ty.fn.expr (.lam `n nat (mkNatSucc (mkNatSucc (.bvar 0))) .default)
+  | _ =>
+    unless (← getEnv).contains `MF.vj do
+      let type := mkApp (mkConst ``Op) nat
+      new `MF.vj type (mkApp2 (mkConst ``Op.mk) nat (mkConst ``Nat.sub))
+      setReducibilityStatus `MF.vj .reducible
+      (addInstance `MF.vj .global 3000).run'
+  let after ← getEnv
+  setEnv before
+  return after
+
+/-- Questions in one run of `Meta`, the environment or the options changed between them: what Lean keeps there of the ones before
+(`Meta.State.cache`) is what answers the later ones, too, right or not. -/
+def inOneRun (worlds : Array Environment) (seed : UInt64) (o : Options) : MetaM Unit := do
+  let nat := mkConst ``Nat
+  withLocalDeclD `a nat fun a => withLocalDeclD `b nat fun b => withLocalDeclD `f Ty.fn.expr fun f => do
+    let act : G Unit := do
+      let pool : Pool := { vars := #[(a, .nat), (b, .nat), (f, .fn)] }
+      let pool ← grow pool
+      let ty ← simpleTy
+      let x ← term pool ty 3
+      let y ← disturb pool x
+      let (q, tr) := (← rnd 28, transparencies[← rnd transparencies.size]!)
+      let ask (q : Nat) : S Unit := do
+        let ans ← try withTransparency tr (question q x y tr false) catch ex => pure s!"throws {(← ex.toMessageData.toString).takeWhile (· != '\n')}"
+        IO.println s!"  {q} answers {ans}\n    after {← context false}"
+      let ks := #[← rnd 17, ← rnd 17, ← rnd 17]
+      let q2 ← rnd 28
+      let act : S Unit := do
+        IO.println s!"{repr tr}: {← raw x} | {← raw y}"
+        for k in ks do
+          for q in #[q, q2] do
+            ask q
+            withOptions (fun _ => o) (ask q)
+          -- (Constants alone: an environment without those that the terms name isn't one that `Meta` has to do with.)
+          setEnv (worlds[k]?.getD (← getEnv))
+        for q in #[q, q2] do ask q
+      act.run' {}
+    try act.run' (seed * 2654435761 + 88172645463325252) catch ex => IO.println s!"made nothing: {(← ex.toMessageData.toString).takeWhile (· != '\n')}"
+
+/-- A question that the heartbeats end, wherever that is. It says nothing, as slean and Lean needn't end it at the same place; the next one
+has to find nothing of it. -/
+def cutOff (q size limit : Nat) : CoreM Unit := do
+  let before ← get
+  discard <| IO.FS.withIsolatedStreams do
+    tryCatchRuntimeEx (withTheReader Core.Context (fun c => { c with maxHeartbeats := limit }) <| withCurrHeartbeats (one q.toUInt64 size).run') fun _ => pure ()
+  set before
+
 /-- `n` questions in random order, by numbers from `seed` on, of `most` different ones; the hash of what each says, or all of it. -/
 def inAnyOrder (seed n most size : Nat) (whole : Option Nat := none) : CoreM Unit := do
   let base ← getEnv
   let mut worlds ← (Array.range 8).mapM world
   worlds := worlds ++ (← worlds.mapIdxM changed)
+  let mut last := worlds
   let mut s : UInt64 := seed.toUInt64 * 2654435761 + 88172645463325252
   for i in [0:n] do
     s := s ^^^ (s <<< 13)
@@ -518,16 +595,35 @@ def inAnyOrder (seed n most size : Nat) (whole : Option Nat := none) : CoreM Uni
     s := s ^^^ (s <<< 17)
     let r := (s >>> 11).toNat
     let (k, o, q) := (r % 16, r / 640, r / 4480 % most)
+    let d := (mixHash s 0x9e3779b97f4a7c15).toNat
     -- Now and then an environment is made anew: the same one as another object, where the one before may have been.
     if r / 16 % 40 == 0 then
       let w ← if k < 8 then world k else changed (k - 8) (worlds[k - 8]?.getD base)
       worlds := worlds.modify k fun _ => w
-    setEnv (worlds[k]?.getD base)
-    let (says, _) ← IO.FS.withIsolatedStreams do
-      try withOptions (options o) <| withCurrHeartbeats (one q.toUInt64 size).run'
-      catch ex => IO.println s!"throws {(← ex.toMessageData.toString).takeWhile (· != '\n')}"
+    -- Now and then the questions go on in one made from the last one of its number, with a constant more, as below a declaration.
+    if d % 5 == 0 then
+      let was := last[k]?.getD base
+      last := last.set! k (← if was.contains `MF.vl && was.contains `MF.vf._sunfold && was.contains `MF.vj then pure (worlds[k]?.getD base) else later (d / 5) was)
+    let env := (if d / 20 % 2 == 0 then last else worlds)[k]?.getD base
+    setEnv env
+    if d / 40 % 6 == 0 then cutOff q size (50 <<< (d / 240 % 10))
+    -- A question that comes to the limit of heartbeats says that and nothing else, as the two sides needn't come to it alike, and the next one
+    -- begins as if it hadn't been asked: with names of its own.
+    let names := (i + 1) * 100000
+    modify fun st => { st with ngen := { st.ngen with idx := names } }
+    let before ← get
+    let (says, limit) ← IO.FS.withIsolatedStreams do
+      tryCatchRuntimeEx (withOptions (options o) <| withCurrHeartbeats do
+          if d / 2400 % 7 == 0 then (inOneRun (worlds.push env) s (options (o + 1) {})).run' else (one q.toUInt64 size).run'
+          return false)
+        fun ex => do
+          if ex.isMaxHeartbeat then return true
+          IO.println s!"throws {(← ex.toMessageData.toString).takeWhile (· != '\n')}"
+          return false
+    let taken := (← getNGen).idx - names
+    if limit then set before
     setEnv base
-    IO.println s!"{i}: {q} in {k} under {o % 7} says {hash says}"
+    IO.println s!"{i}: {q} in {k} under {o % 7} {if limit then "comes to the limit of heartbeats" else s!"says {hash says} with {taken} names"}"
     if whole == some i then IO.println says
 end MF
 

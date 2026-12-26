@@ -29,6 +29,7 @@ pub mod file;
 pub mod fsgate;
 pub mod hash;
 /// spec 002 FR41: JSON as Lean reads and writes it.
+pub mod install;
 pub mod json;
 pub mod layout;
 pub mod lean_release;

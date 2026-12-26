@@ -46,6 +46,26 @@ pub fn is_work_done() -> bool {
     DONE.load(std::sync::atomic::Ordering::Relaxed) && !slean_base::natives::foreign_code()
 }
 
+/// Ends the run with the exit code `code`, after `message` on standard error: the process, or in one that runs sessions the session of
+/// the calling thread alone (spec 044 FR10), whose Lean code can't go on.
+#[cold]
+pub fn run_exit(code: u8, message: &[u8]) -> ! {
+    #[cfg(feature = "runtime")]
+    {
+        crate::stop::stop(crate::stop::Stop::Exit(code), message);
+        // (it returned: the thread runs no session that can end alone)
+        if first_to_say() && !crate::session::write_stderr(message) {
+            slean_base::panic::write_stderr(message);
+        }
+        process_exit(i32::from(code))
+    }
+    #[cfg(not(feature = "runtime"))]
+    {
+        slean_base::panic::write_stderr(message);
+        after_streams(i32::from(code))
+    }
+}
+
 /// Whether the calling thread is the first of the process to say why it ends, and ends it: threads that fail at the same
 /// time said it twice. A later one waits here for that end first, and then ends the process itself: the first may
 /// wait for a lock that this one holds. (What the commands above have to say comes first, spec 010 FR101.)
