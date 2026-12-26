@@ -58,6 +58,11 @@ pub fn term_binder_default() -> Parser {
         crate::parser::safe::entries::term_parser(Nat::small(0))))))
 }
 
+/// `Lean.Parser.convParser`
+pub fn conv_parser(rbp: Nat) -> Parser {
+    crate::parser::safe::entries::category_parser(name(&["conv"]), rbp.clone())
+}
+
 /// `Lean.Parser.Term.structInstFieldDeclParser`
 pub fn term_struct_inst_field_decl_parser(rbp: Nat) -> Parser {
     crate::parser::safe::entries::category_parser(name(&["structInstFieldDecl"]), rbp.clone())

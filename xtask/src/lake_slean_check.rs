@@ -60,6 +60,8 @@ mod reads_of_the_world;
 mod rehash;
 #[cfg(unix)]
 mod release_changed;
+#[cfg(unix)]
+mod release_in_c;
 mod restored_at_once;
 #[cfg(target_os = "linux")]
 mod rust_library;
@@ -7910,6 +7912,21 @@ fn step_154(check: &Check) -> Result<(), String> {
     Ok(())
 }
 
+/// Step 155 of [`run`].
+#[cfg(unix)]
+fn step_155(check: &Check) -> Result<(), String> {
+    // 155. A package that needs C code, its release fetched (spec 031 FR18): see [`release_in_c`].
+    let dir = check.scratch.join("release-in-c");
+    let wrong = release_in_c::wrong(&dir, &check.lake, check.native_env()[0])?;
+    check.step(
+        155,
+        "a fetched release's package that needs C code has it made here, or says why not (spec 031 FR18)",
+        wrong.is_empty(),
+        wrong.join("\n"),
+    );
+    Ok(())
+}
+
 /// Step 156 of [`run`].
 #[cfg(unix)]
 fn step_156(check: &Check) -> Result<(), String> {
@@ -8510,6 +8527,8 @@ const STEPS: &[Step] = &[
     (153, step_153),
     #[cfg(unix)]
     (154, step_154),
+    #[cfg(unix)]
+    (155, step_155),
     #[cfg(unix)]
     (156, step_156),
     #[cfg(unix)]

@@ -659,8 +659,8 @@ impl Session {
 
     /// spec 044 FR10: what the session writes from now on to its captured standard output and
     /// error goes nowhere: their descriptors are pointed at `/dev/null` (a process prints nothing
-    /// after its exit); what it wrote before stays where it went once flushed.
-    fn drop_output(&self) {
+    /// after its exit); what it wrote before stays where it went once flushed. (Allocates nothing: [`crate::stop::stop`].)
+    pub(crate) fn drop_output(&self) {
         #[cfg(unix)]
         for f in &self.files[1..] {
             let f = f.load(Ordering::Acquire);

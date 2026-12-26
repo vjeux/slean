@@ -297,9 +297,29 @@ impl<'a> Command<'a> {
         self.options(|o| !writes_more(o) && !NOT.iter().any(|l| o.starts_with(l)))
     }
 
-    /// The arguments that compile `source` to `object`, and nothing more ([`Command::writes_more`]).
-    pub fn compiles(&self, source: &Source, object: &Path) -> Vec<String> {
+    /// spec 035 FR41: what tells the compiler of its sources where the toolchain's `lean/lean.h` is, in `include`. Stock Lean's line names
+    /// the toolchain as the system's root (`--sysroot`), whose `include` its compiler searches, last. Nothing where the command compiles
+    /// none, or names that directory or `root`, the toolchain's, itself; nor where it leaves the system's out (`-nostdinc`): there they go
+    /// without it, too.
+    pub fn includes(&self, root: &Path) -> Vec<String> {
+        const NONE: [&str; 3] = ["--no-standard-includes", "-nostdinc", "-nostdlibinc"];
+        let include = root.join("include").display().to_string();
+        let root = root.display().to_string();
+        let names = |a: &String| {
+            let value = |o: &str| a.strip_prefix(o).unwrap_or(a);
+            value("-I") == include || value("--sysroot=") == root
+        };
+        let has_it = self.has(|o| NONE.contains(&o)) || self.args.iter().any(names);
+        match self.sources().is_empty() || has_it {
+            true => Vec::new(),
+            false => vec!["-idirafter".to_string(), include],
+        }
+    }
+
+    /// The arguments that compile `source` to `object`, with `more` ([`Command::includes`]), and nothing else ([`Command::writes_more`]).
+    pub fn compiles(&self, source: &Source, object: &Path, more: &[String]) -> Vec<String> {
         let mut args = self.options(|o| !writes_more(o) && !LINK.iter().any(|l| o.starts_with(l)));
+        args.extend_from_slice(more);
         if let Some(language) = &source.language {
             args.extend(["-x".to_string(), language.clone()]);
         }
@@ -506,7 +526,7 @@ mod tests {
         let object = PathBuf::from("0.o");
         assert!(read.writes_more());
         assert_eq!(
-            read.compiles(&sources[0], &object),
+            read.compiles(&sources[0], &object, &[]),
             strs(&["-O2", "-I", "i", "-x", "c", "-c", "t", "-o", "0.o"])
         );
         assert_eq!(

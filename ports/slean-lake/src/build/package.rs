@@ -578,9 +578,7 @@ pub use crate::build::archive::{ARCHIVE_MARKER, is_native_binary, mark_archive, 
 pub fn from_archive(pkg: &Obj) -> bool {
     use lean_types::init::system::file_path::FilePathApi;
     let dir = crate::config::package::build_dir(pkg.clone());
-    std::path::Path::new(dir.to_string().as_str())
-        .join(ARCHIVE_MARKER)
-        .exists()
+    slean_base::observe::exists(std::path::Path::new(dir.to_string().as_str()).join(ARCHIVE_MARKER))
 }
 
 /// `Package.fetchBuildArchive self url archiveFile headers`: the port's own
