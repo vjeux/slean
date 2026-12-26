@@ -7561,6 +7561,20 @@ fn step_126(check: &Check) -> Result<(), String> {
     Ok(())
 }
 
+/// Step 159 of [`run`].
+fn step_159(check: &Check) -> Result<(), String> {
+    // 159. An import that begins as a kept one does, and has one of its modules in another way (spec 044 FR26): see [`imports_again`].
+    let dir = check.scratch.join("ways-behind-a-kept-import");
+    let wrong = imports_again::wrong_ways(&dir, &check.lake, check.native_env()[0])?;
+    check.step(
+        159,
+        "an import that begins as a kept one does has each module as `lean` has it, in whichever way (spec 044 FR26)",
+        wrong.is_empty(),
+        wrong.join("\n"),
+    );
+    Ok(())
+}
+
 /// Step 128 of [`run`].
 fn step_128(check: &Check) -> Result<(), String> {
     // 128. Each input of each job that slean does itself, changed alone (spec 031 FR136): see [`each_input`].
@@ -8416,6 +8430,7 @@ const STEPS: &[Step] = &[
     (124, step_124),
     (125, step_125),
     (126, step_126),
+    (159, step_159),
     (128, step_128),
     (129, step_129),
     (132, step_132),

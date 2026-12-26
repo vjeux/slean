@@ -178,28 +178,27 @@ fn import_modules_kept_core(
                     from.map(|start| start.state.get()),
                 )
             };
-            let mut walked = walk(start.as_ref())?;
-            if let Some(start) = &start {
-                match start.holds(walked.read(), &arts) {
-                    Ok(()) => {
-                        slean_base::logln!(
-                            "env-loader",
-                            "read from base {}'s walk{}",
-                            start.modules,
-                            crate::env::session_base::importer()
-                        )
-                    }
-                    Err(why) => {
-                        slean_base::logln!(
-                            "env-loader",
-                            "base {}'s walk does not start this import ({why}){}",
-                            start.modules,
-                            crate::env::session_base::importer()
-                        );
-                        walked = walk(None)?;
-                    }
+            let from_base = start.as_ref().and_then(|start| {
+                let walked = match walk(Some(start)) {
+                    Ok(walked) => start.holds(walked.read(), &arts).map(|()| walked),
+                    // (an error is none of this import's until its own walk ends with it: the base's import was given
+                    // files of its own, and fewer of a module that this one alone has as `import all`)
+                    Err(_) => Err("it ends with an error".to_owned()),
+                };
+                let (n, by) = (start.modules, crate::env::session_base::importer());
+                match &walked {
+                    Ok(_) => slean_base::logln!("env-loader", "read from base {n}'s walk{by}"),
+                    Err(why) => slean_base::logln!(
+                        "env-loader",
+                        "base {n}'s walk does not start this import ({why}){by}"
+                    ),
                 }
-            }
+                walked.ok()
+            });
+            let walked = match from_base {
+                Some(walked) => walked,
+                None => walk(None)?,
+            };
             let s = walked.read();
             // spec 044 FR26: where the walk ended, for the base this import may make
             crate::env::session_base::note_start(s, walked.by_kernel(), level, &arts);
