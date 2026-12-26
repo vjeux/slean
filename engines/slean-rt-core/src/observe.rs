@@ -43,7 +43,8 @@ pub enum Reads {
     /// A place in it, by its line.
     Line,
     /// Nothing that anybody can say: a program made an object persistent (`Runtime.markPersistent`), as only what was imported is
-    /// otherwise, and what an initializer made, neither of which is looked through where a command keeps it (spec 043 FR28).
+    /// otherwise, and what an initializer made, neither of which is looked through where a command keeps it (spec 043 FR28). Or a copy was
+    /// refused since a thunk, a task or a promise had no value yet (`Runtime.deepCopy`), and it can have one the next time.
     Unseen,
 }
 
