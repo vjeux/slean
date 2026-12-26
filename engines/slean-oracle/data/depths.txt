@@ -1,14 +1,9 @@
 # The commands of Lean's tests/elab that need a greater `maxRecDepth` in slean than in stock Lean (`cargo xtask oracle
 # depths`, spec 040 FR114): the file and line, stock Lean's number, and the most that slean may need.
 #
-# Those of `grind` need a level more, or two: at its deepest point it asks for something further down than Lean does.
 # 3554.lean:6 and isDefEqProjIssue.lean:53 end by `maxHeartbeats`, which slean counts otherwise, and get deeper until then.
 #
 # `~`: not compared. The command takes the task that is done first (`first_par`), and needs 13 or 14 with it, in stock Lean too.
 3554.lean:6 378 722
-grind_9321.lean:2 14 15
-grind_cutsat_omega.lean:245 19 21
-grind_neg_zero.lean:8 16 17
-grind_neg_zero.lean:10 16 17
 isDefEqProjIssue.lean:53 89 97
 ~try_eval_suggest.lean:35

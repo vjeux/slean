@@ -643,9 +643,9 @@ run_meta do
     | .ok _ => IO.println "taken"
     | .error (.other why) => IO.println why
     | .error _ => IO.println "refused""#;
+    let told = "'UInt16.log2' depends on axioms: [propext, Classical.choice]\n";
     for lean in [&lean, &stock.join("bin/lean")] {
         let of = lean.display();
-        let told = "'UInt16.log2' depends on axioms: [propext]\n";
         assert_eq!(says_of(lean, &dir, axioms, &[]), told, "{of}");
         assert_eq!(says_of(lean, &dir, names, &[]), "taken\n", "{of}");
     }
@@ -660,7 +660,7 @@ run_meta do
         std::fs::write(dir.join("Case.lean"), axioms).expect("the file");
         let o = c.arg("Case.lean").output().expect("run lean");
         let said = String::from_utf8_lossy(&o.stdout);
-        assert_eq!(said, "'UInt16.log2' depends on axioms: [propext]\n");
+        assert_eq!(said, told);
     }
     let _ = std::fs::remove_dir_all(&dir);
 }
