@@ -298,19 +298,15 @@ pub(super) fn lean_infer_insert(
 
 /// `useWHNFCache`'s test of the context: no `canUnfold?`, a matcher's reduction having one too
 /// (`canUnfoldAtMatcher`).
-fn keeps_whnf(ctx: &MetaCtx<'_>) -> bool {
+pub(super) fn keeps_whnf(ctx: &MetaCtx<'_>) -> bool {
     !(ctx.custom_can_unfold() || ctx.acfg.can_unfold_at_matcher)
 }
 
-/// `cached? useCache e` (spec 027 FR43), for the closed term `e`; `None` under a `canUnfold?`
-/// ([`keeps_whnf`]).
+/// `cached? useCache e` (spec 027 FR43), for the closed term `e` where Meta keeps it ([`keeps_whnf`]).
 pub(super) fn lean_whnf_cached(
     chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
     e: ExprId,
 ) -> Option<ExprId> {
-    if !keeps_whnf(&chk.ctx) {
-        return None;
-    }
     cached(chk, e, |t| &t.whnf)
 }
 
@@ -320,7 +316,7 @@ pub(super) fn lean_whnf_insert(
     e: ExprId,
     r: ExprId,
 ) -> bool {
-    keeps_whnf(&chk.ctx) && file(chk, e, r, |t| &mut t.whnf)
+    file(chk, e, r, |t| &mut t.whnf)
 }
 
 /// `checkFunInfoCache`'s lookup: Meta's information about `f` with `n` arguments in the current
