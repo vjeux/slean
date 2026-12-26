@@ -269,8 +269,8 @@ struct Module {
     decls: Vec<At>,
     /// The attributes its `.olean` holds, read once a declaration of the module is asked about.
     attrs: OnceLock<Result<Attrs, String>>,
-    /// [`Module::is_closed_term`]'s, read once it asks.
-    named_as_closed_terms: OnceLock<Result<FxSet<Name>, String>>,
+    /// Those of its constants that have a name such as the compiler gives ([`Module::declares`]), read once somebody asks.
+    named_as_made: OnceLock<Result<FxSet<Name>, String>>,
 }
 
 /// Where a module's `.olean` is.
@@ -768,15 +768,15 @@ impl Module {
             inits,
             decls,
             attrs: OnceLock::new(),
-            named_as_closed_terms: OnceLock::new(),
+            named_as_made: OnceLock::new(),
         };
         Ok((m, hashes))
     }
 
     /// Whether something of it couldn't be read, when it was asked for.
     fn has_failed(&self) -> bool {
-        let closed = self.named_as_closed_terms.get();
-        self.attrs.get().is_some_and(Result::is_err) || closed.is_some_and(Result::is_err)
+        let made = self.named_as_made.get();
+        self.attrs.get().is_some_and(Result::is_err) || made.is_some_and(Result::is_err)
     }
 
     /// Whether it was read of the packs that have the code `img` and the data `olean` ([`slean_pack::raw::Pack::key`]).
@@ -819,17 +819,21 @@ impl Module {
     /// [`crate::jit::JitEnv::is_closed_term`] of its declaration `f`: one with the name of a closed term, which isn't a
     /// constant that the module declares under such a name.
     fn is_closed_term(&self, f: &Name) -> bool {
-        use crate::jit::aot::named_as_closed_term;
-        let declared = || {
+        crate::jit::aot::named_as_closed_term(f) && !self.declares(f)
+    }
+
+    /// Whether `f`, which has a name such as the compiler gives to what it makes, is one of the module's constants all the same: its source
+    /// declares it, or Lean's elaborator.
+    fn declares(&self, f: &Name) -> bool {
+        let as_made = |f: &Name| crate::jit::aot::named_as_closed_term(f) || f.made_for().is_some();
+        let named = || {
             let names = self.with_olean(true, |md| md.constants())?.into_iter();
-            Ok(names.flatten().filter(named_as_closed_term).collect())
+            Ok(names.flatten().filter(as_made).collect())
         };
-        let declared = || self.named_as_closed_terms.get_or_init(declared);
-        named_as_closed_term(f)
-            && match declared() {
-                Ok(names) => !names.contains(f),
-                Err(e) => crate::interp::throw(e.clone()),
-            }
+        match self.named_as_made.get_or_init(named) {
+            Ok(names) => names.contains(f),
+            Err(e) => crate::interp::throw(e.clone()),
+        }
     }
 
     /// [`Attrs`], read at first use.
@@ -1713,18 +1717,23 @@ impl FileEnv {
         if !info.is_module || !has_meta || self.is_leans(i) {
             return info;
         }
-        let mut used = Vec::new();
-        for d in info.decls.iter().filter(|d| !info.meta.contains(*d)) {
+        let uses = info.decls.iter().map(|d| {
+            let mut used = Vec::new();
             if let Some(d) = crate::jit::JitEnv::body(self, d)
                 && let Decl::Fdecl { body, .. } = &*d
             {
                 body.callees(&mut used);
             }
-        }
-        used.retain(|f| self.declared_by(f) != Some(&info.name));
+            (d.clone(), used)
+        });
+        let own = crate::late_modules::Own {
+            uses: uses.collect(),
+            is_meta: &|f| info.meta.contains(f),
+            is_declared: &|f| self.mods[i].declares(f),
+        };
         let plain = info.imports.iter().filter(|(_, meta, _)| !meta);
         let plain = plain.map(|(m, _, _)| m.clone());
-        let late = crate::late_modules::read_unset(&Imported(self, by_name), plain, used);
+        let late = crate::late_modules::read_unset(&Imported(self, by_name), plain, &own);
         // (all of `Lean` is initialized at once)
         let lean = Name::from(name!("Lean"));
         let (of_lean, beside): (Vec<Name>, Vec<Name>) =
@@ -1808,6 +1817,12 @@ impl crate::late_modules::Imports for Imported<'_> {
     }
     fn is_leans(&self, f: &Name) -> bool {
         self.0.stock_links(f)
+    }
+    fn is_meta(&self, f: &Name) -> bool {
+        self.0.attrs_of(f).is_some_and(|a| a.meta.contains(f))
+    }
+    fn is_declared(&self, f: &Name) -> bool {
+        self.0.module_of(f).is_some_and(|m| m.declares(f))
     }
 }
 
