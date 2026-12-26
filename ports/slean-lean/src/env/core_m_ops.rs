@@ -577,7 +577,7 @@ pub fn log_snapshot_task(
 ) -> Result<Obj, Exception> {
     use lean_types::lean::core_m::StateApi;
     m.state()
-        .update(|s| s.update_snapshot_tasks(|t| t.push(task.clone())));
+        .update(|s| s.update_snapshot_tasks(|t| t.push(task)));
     Ok(Obj::boxed(0))
 }
 
@@ -948,8 +948,7 @@ pub fn wrap_async(
     let dngen = m.with_state(|s| s.aux_decl_n_gen().clone());
     let p = crate::env::core_m::decl_name_gen_mk_child(dngen);
     let (child_dngen, parent_dngen) = (p.fst().clone(), p.snd().clone());
-    m.state()
-        .update(|s| s.with_aux_decl_n_gen(parent_dngen.clone()));
+    m.state().update(|s| s.with_aux_decl_n_gen(parent_dngen));
     if lean_types::compat::core_ctx_is_recording_deps(m.ctx()) {
         // the forked action's final state, and with it its recorded dependencies, is discarded
         return core_assert_failed(
@@ -960,11 +959,8 @@ pub fn wrap_async(
              ).isRecordingDeps\n  ",
         );
     }
-    let st = m.with_state(|s| {
-        s.clone()
-            .with_aux_decl_n_gen(child_dngen.clone())
-            .with_ngen(child_ngen.clone())
-    });
+    let st = m.with_state(|s| s.clone());
+    let st = st.with_aux_decl_n_gen(child_dngen).with_ngen(child_ngen);
     let ctx = m.ctx().clone();
     let cold = ctx.to_cold();
     let heartbeats = Nat::sub(
@@ -1201,9 +1197,13 @@ pub fn wrap_async_as_snapshot(
 ) -> Result<Obj, Exception> {
     let msg = wans_lam_0_pap(desc.clone().into_obj()).into_obj();
     let iso = wans_lam_2_pap(act, msg).into_obj();
-    let f = wrap_async(m, iso, cancel_tk)?;
+    // (without the state's snapshot tasks, which the isolated action leaves first of all: as long as it had them, too, each one that's
+    // logged after it would copy them all)
+    let tasks = get_and_empty_snapshot_tasks(m)?;
+    let f = wrap_async(m, iso, cancel_tk);
+    m.state().update(|s| s.with_snapshot_tasks(tasks));
     let ctx = m.ctx().clone();
-    Ok(wans_lam_3_pap(f, ctx.into_obj(), desc.into_obj()).into_obj())
+    Ok(wans_lam_3_pap(f?, ctx.into_obj(), desc.into_obj()).into_obj())
 }
 
 // ----- `compileDecls` (its closures paps of its exported lambdas) -----
