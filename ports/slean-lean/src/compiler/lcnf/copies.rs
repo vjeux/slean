@@ -244,7 +244,7 @@ fn can_be_a_value(m: &mut CompilerM<'_>, alt: &Expr) -> Res<bool> {
     })
 }
 
-/// The inductive type that `ty` is, applied, if it says so. Only a hypothesis makes one type of two of them.
+/// The inductive type that `ty` is, applied, if it says so; `UInt32` for a character's. Only a hypothesis makes one type of two of them.
 fn inductive(m: &CompilerM<'_>, ty: &Expr) -> Option<Name> {
     use crate::core::rt::core_m::CoreOps as _;
     use lean_types::lean::declaration::ConstantInfoView;
@@ -254,7 +254,7 @@ fn inductive(m: &CompilerM<'_>, ty: &Expr) -> Option<Name> {
     };
     let info = crate::env::environment::find_q(m.inner().env(), decl_name.clone(), false);
     match info.get().map(|i| i.view()) {
-        Some(ConstantInfoView::InductInfo { .. }) => Some(decl_name.clone()),
+        Some(ConstantInfoView::InductInfo { .. }) => Some(compiled(decl_name)),
         _ => None,
     }
 }
@@ -268,8 +268,16 @@ fn constructor_of(m: &CompilerM<'_>, e: &Expr) -> Option<Name> {
     };
     let info = crate::env::environment::find_q(m.inner().env(), decl_name.clone(), false);
     match info.get().map(|i| i.view()) {
-        Some(ConstantInfoView::CtorInfo { val }) => Some(val.induct().clone()),
+        Some(ConstantInfoView::CtorInfo { val }) => Some(compiled(val.induct())),
         _ => None,
+    }
+}
+
+/// `UInt32` for a character's types, `ty` for any other.
+fn compiled(ty: &Name) -> Name {
+    match crate::compiler::lcnf::own_types::is_character(ty) {
+        true => Name::str(Name::anonymous(), lean_obj::LString::new("UInt32")),
+        false => ty.clone(),
     }
 }
 
