@@ -19,6 +19,7 @@ use lean_types::init::system::io::{
     OutputApi, SpawnArgs, SpawnArgsApi, Stdio, StdioConfig, StdioConfigApi,
 };
 use lean_types::{List, Prod};
+use slean_ir::exe_link::bundled::{self, Asked};
 use slean_ir::exe_link::{Stopped, planned};
 
 fn s(p: &FilePath) -> String {
@@ -261,10 +262,14 @@ fn link(
     };
     let (head, rest) = planned.args.split_at(before);
     let ran = run(log, head, rest);
-    if let (Err(_), Some(why)) = (&ran, planned.when_it_fails()) {
-        return Err(log.error(why));
+    if let Err(failed) = ran {
+        let made = s(out);
+        let asked = Asked::ByLake(Some(std::path::Path::new(&made)));
+        if let Some(why) = planned.when_it_fails(&s(linker), asked) {
+            log.error(&why);
+        }
+        return Err(failed);
     }
-    ran?;
     match planned.made() {
         Ok(()) => Ok(Obj::boxed(0)),
         Err(why) => Err(log.error(&why)),
@@ -631,7 +636,13 @@ pub fn compile_lean_module(
             if code == 1 && has_errors {
                 Err(Failed(log.pos()))
             } else if code != 0 || has_errors {
-                Err(log.error(&format!("Lean exited with code {code}")))
+                let failed = log.error(&format!("Lean exited with code {code}"));
+                // spec 035 FR48: it loads the package's own libraries, which nobody made sure of
+                let cc = slean_ir::leanc::host_cc(&crate::config::install_path::get_env);
+                if let Some(why) = bundled::of_a_load(&cc, &stderr) {
+                    log.error(&why);
+                }
+                Err(failed)
             } else {
                 Ok(Obj::boxed(0))
             }

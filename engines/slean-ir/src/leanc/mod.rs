@@ -404,7 +404,8 @@ pub fn main() -> i32 {
                         eprintln!("{cc} {}", args.join(" "));
                     }
                     run(args, false).map_err(|code| {
-                        if let Some(why) = planned.when_it_fails() {
+                        let asked = exe_link::bundled::Asked::ByHand;
+                        if let Some(why) = planned.when_it_fails(&cc, asked) {
                             eprintln!("leanc: {why}");
                         }
                         Stopped::Compiling(code)

@@ -13,6 +13,8 @@ mod another_slean;
 mod archives;
 mod boxed_names;
 #[cfg(target_os = "linux")]
+mod bundled_libraries;
+#[cfg(target_os = "linux")]
 mod by_lld;
 mod c_by_symbol;
 mod c_library_names;
@@ -7970,6 +7972,21 @@ fn step_160(check: &Check) -> Result<(), String> {
     Ok(())
 }
 
+/// Step 161 of [`run`].
+#[cfg(target_os = "linux")]
+fn step_161(check: &Check) -> Result<(), String> {
+    // 161. C code that calls a library that stock Lean ships (spec 035 FR48): see [`bundled_libraries`].
+    let dir = check.scratch.join("bundled-libraries");
+    let wrong = bundled_libraries::wrong(&dir, &check.lake, check.native_env()[0])?;
+    check.step(
+        161,
+        "a link that lacks a library that stock Lean ships says how to ask for the host's (spec 035 FR48)",
+        wrong.is_empty(),
+        wrong.join("\n"),
+    );
+    Ok(())
+}
+
 /// Step 98 of [`run`].
 fn step_98(check: &Check) -> Result<(), String> {
     let scratch = &check.scratch;
@@ -8520,6 +8537,8 @@ const STEPS: &[Step] = &[
     (158, step_158),
     #[cfg(target_os = "linux")]
     (160, step_160),
+    #[cfg(target_os = "linux")]
+    (161, step_161),
     (131, step_131),
     (139, step_139),
     (98, step_98),
