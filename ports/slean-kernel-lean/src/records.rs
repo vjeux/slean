@@ -13,7 +13,6 @@
 
 use crate::environment::Imports;
 use crate::headers::ImportRead;
-use crate::meaning::Loaded;
 use crate::open::Open;
 use lean_obj::session::SessionLocal;
 use lean_obj::{Obj, Shared};
@@ -280,8 +279,8 @@ struct Own {
 
 /// An import's constants.
 struct Import {
-    read: Arc<ImportRead>,
-    loaded: Arc<Loaded>,
+    /// What it read; and what the others did that gave the same constants, since they add modules without any, or none.
+    read: Vec<Arc<ImportRead>>,
     /// Where it was read from a snapshot, the environments of that which the run that saved it says are right ([`taken_over`]).
     saved: Arc<FxHashSet<Digest>>,
 }
@@ -360,7 +359,6 @@ impl Table {
 pub(crate) fn note_import(
     env: &KernelEnvironment,
     read: Arc<ImportRead>,
-    loaded: Arc<Loaded>,
     saved: Arc<FxHashSet<Digest>>,
 ) {
     AT_END.with(|_| ());
@@ -370,21 +368,22 @@ pub(crate) fn note_import(
     let map = constants.imported_obj();
     let mut table = ENVIRONMENTS.lock().unwrap_or_else(|e| e.into_inner());
     let imports = &mut table.get_or_insert_default().imports;
-    // (each import makes a map of its own; one that has nothing to show can have it for both scopes)
-    imports.entry(map.addr()).or_insert_with(|| {
+    let import = imports.entry(map.addr()).or_insert_with(|| {
         let import = Import {
-            read,
-            loaded,
+            read: Vec::new(),
             saved,
         };
         Noted::new(map.clone(), import)
     });
+    if !import.of.read.contains(&read) {
+        import.of.read.push(read);
+    }
 }
 
 /// What the import read, if one gave the imported constants that `env` has, whose header `header` is by what it says now; or that nothing
 /// was read, if there are none and it says so (an environment that nobody made by an import: `mkEmptyEnvironment`).
 pub(crate) fn import_of(env: &Imports, header: &EnvironmentHeader) -> Option<Arc<ImportRead>> {
-    let says_it = |i: &Import| i.read.is_said_by(header).then(|| i.read.clone());
+    let says_it = |i: &Import| i.read.iter().find(|r| r.is_said_by(header)).cloned();
     of_import(env, says_it).unwrap_or_else(|| {
         let nothing = Arc::new(ImportRead::by(header));
         let is_so = nothing.is_nothing()
@@ -394,14 +393,9 @@ pub(crate) fn import_of(env: &Imports, header: &EnvironmentHeader) -> Option<Arc
     })
 }
 
-/// What the import read that gave the imported constants of `env`, and the modules that it loaded. `None` where none did.
-pub(crate) fn read_by_import(env: &Imports) -> Option<(Arc<ImportRead>, Arc<Loaded>)> {
-    of_import(env, |i| (i.read.clone(), i.loaded.clone()))
-}
-
 /// Whether the imported constants that `env` has are what the import gave that `read` this ([`import_of`]).
 pub(crate) fn is_given_by(env: &Imports, read: &Arc<ImportRead>) -> bool {
-    let is_it = |i: &Import| Arc::ptr_eq(&i.read, read);
+    let is_it = |i: &Import| i.read.iter().any(|r| Arc::ptr_eq(r, read));
     of_import(env, is_it).unwrap_or_else(|| {
         read.is_nothing() && env.object().constants_unrecorded().imports_nothing()
     })
@@ -432,9 +426,9 @@ pub(crate) fn over(imports: &Obj) -> Vec<Records> {
 }
 
 /// Which of its import's modules the imported constant `n` of `env` is of, by the map that the import gave, and where that one's data lies.
-/// (Of two that have it the first, as in Lean.)
+/// (Of two that have it the first, as in Lean. The imports that gave one map have the same modules first.)
 pub(crate) fn module_of(env: &Imports, n: &Name) -> Option<(usize, usize)> {
-    let read = of_import(env, |i| i.read.clone())?;
+    let read = of_import(env, |i| i.read.first().cloned())??;
     // (the map has the module beside the constant; one more than it is, and 0 for none. A part of it may be made by the search.)
     let at = const_trie::find_mod_idx(&env.imports_identity(), n).checked_sub(1)?;
     Some((at, read.modules.get(at)?.data))
@@ -673,14 +667,8 @@ pub(crate) mod tests {
         let object = |i: u64| LString::new(&i.to_string()).into_obj();
         let mut table = Table::default();
         let (map, own) = (object(0), object(1));
-        let read = ImportRead {
-            itself: crate::headers::asked(false, &lean_obj::LArray::new()),
-            modules: Vec::new(),
-            files: crate::headers::files(std::iter::empty()),
-        };
         let import = Import {
-            read: Arc::new(read),
-            loaded: Arc::new(Loaded::of(&[], &[], std::iter::empty())),
+            read: Vec::new(),
             saved: Default::default(),
         };
         table

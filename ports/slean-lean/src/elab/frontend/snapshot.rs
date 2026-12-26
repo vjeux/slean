@@ -293,13 +293,7 @@ fn read(
         let said = environments.as_slice();
         let header = crate::env::environment::header(&env);
         let read = std::sync::Arc::new(slean_kernel_lean::headers::ImportRead::by(&header));
-        let loaded = slean_kernel_lean::meaning::Loaded::of(
-            &read.modules,
-            header.module_data().as_slice(),
-            header.regions().iter(),
-        );
-        let loaded = std::sync::Arc::new(loaded);
-        slean_kernel_lean::environment::note_snapshot(&bases(&env), &read, &loaded, said);
+        slean_kernel_lean::environment::note_snapshot(&bases(&env), &read, said);
         crate::env::environment::note_names_taken(&env, taken);
         crate::env::pack_read::note_packs_read(header.regions(), &packs);
     }

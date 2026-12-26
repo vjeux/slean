@@ -14,8 +14,6 @@
 //!    one name, is held there to what stock Lean says with the library loaded (spec 015 FR78).
 //! 5. `leanchecker` of the module of each `Replay*.lean`, once `lake build` has made it, which must succeed: what the kernel says of a file
 //!    whose declarations nothing has checked before.
-//! 6. `lake build` of each `Refused*.lean`, whose module stock `leanchecker` refuses once stock Lean has built it: slean's build must refuse it
-//!    already, with the error that the file's line `-- says: ` gives (DIFFERENCES.md has the difference).
 //!
 //! A check whose first line is `-- slean-refuses-from: X.Y.Z (why)` has a theorem that stock Lean accepts from
 //! that release on and slean refuses, in one way at least that the check runs.
@@ -160,9 +158,7 @@ fn refuses_more(want: &Verdict, got: &Verdict) -> bool {
 /// to compare. Of the checks `refused`, slean must refuse more than stock Lean somewhere, and may not accept more.
 fn differences(want: &[Verdict], got: &[Verdict], refused: &[String]) -> Result<(), Apart> {
     if want.is_empty() {
-        return Err("no Check*.lean, Replay*.lean or Refused*.lean"
-            .to_string()
-            .into());
+        return Err("no Check*.lean".to_string().into());
     }
     let of = |v: &Verdict| {
         let file = v.check.rsplit(' ').next().unwrap_or_default();
@@ -300,9 +296,6 @@ fn run_package(
             axioms: Vec::new(),
         });
     }
-    for f in files(work, "Refused")? {
-        verdicts.extend(run_refused(&env, work, &f, ours.is_some())?);
-    }
     for mut s in sessions {
         for f in &checks {
             let check = format!("{} {f}", s.name());
@@ -318,59 +311,6 @@ fn run_package(
         }
     }
     Ok(verdicts)
-}
-
-/// The line of a `Refused*.lean` after which its error stands, as slean words it.
-const SAYS: &str = "-- says: ";
-
-/// Runs the file `f` of `work`, which the build refuses with slean (`ours`) and `leanchecker` with stock Lean, and says what both sides have
-/// to agree on: that it's refused.
-fn run_refused(
-    env: &Environment,
-    work: &Path,
-    f: &str,
-    ours: bool,
-) -> Result<Vec<Verdict>, String> {
-    let module = f.trim_end_matches(".lean");
-    let text = std::fs::read_to_string(work.join(f)).map_err(|e| format!("{f}: {e}"))?;
-    let says = what_it_says(&text).ok_or_else(|| format!("{f}: no line `{SAYS}…`"))?;
-    let (code, out) = env.lake(work, &["build", module])?;
-    if ours {
-        if code == 0 || !is_said(&out, says) {
-            return Err(format!(
-                "{f}: `lake build` exits {code} without the error `{says}`:\n{out}"
-            ));
-        }
-    } else {
-        if code != 0 {
-            return Err(format!("{f}: `lake build` exits {code}:\n{out}"));
-        }
-        let checker = env.bin.join("leanchecker");
-        let (code, out) = env.lake(work, &["env", &checker.to_string_lossy(), module])?;
-        if code != 1 {
-            return Err(format!("{f}: `leanchecker` exits {code}:\n{out}"));
-        }
-    }
-    Ok(vec![Verdict {
-        check: format!("{module} is refused"),
-        code: 1,
-        axioms: Vec::new(),
-    }])
-}
-
-/// The error that a `Refused*.lean`'s `text` says it ends with.
-fn what_it_says(text: &str) -> Option<&str> {
-    let says = text.lines().find_map(|l| l.strip_prefix(SAYS));
-    says.filter(|says| !says.is_empty())
-}
-
-/// Whether a build that said `out` has the error `says`, the whole of it.
-fn is_said(out: &str, says: &str) -> bool {
-    let error = |l: &str| {
-        let (at, said) = l.split_once(": ")?;
-        (at == "error").then(|| said.split_once(": ").is_some_and(|(_, said)| said == says))
-    };
-    out.lines().filter_map(error).any(|is| is)
 }
 
 /// The exit code a check has when a signal ended its run, or its session ended: none of Lean's.
@@ -764,32 +704,6 @@ mod tests {
         assert_eq!(runs(&[], server(1, &[])), Ok(()));
         assert!(runs(&[line], server(1, &[])).is_err());
         assert!(runs(&[], server(CRASHED, &["its worker crashed"])).is_err());
-    }
-
-    /// spec 040 FR95: a `Refused*.lean` says which error slean ends with, and another one, one with more to it or none isn't that.
-    #[test]
-    fn a_refusal_is_the_error_that_the_file_says() {
-        let says =
-            "(kernel) 'one' can be two constants: the module B names one that it doesn't hand on";
-        let text = format!("module\nimport B\n-- says: {says}\ntheorem bad : False := t\n");
-        assert_eq!(what_it_says(&text), Some(says));
-        assert_eq!(what_it_says("module\n-- says: \n"), None);
-        assert_eq!(what_it_says("module\n"), None);
-        let error = format!("error: Refused.lean:4:8: {says}");
-        assert!(is_said(
-            &format!("✖ Building Refused\n{error}\nerror: build failed"),
-            says
-        ));
-        assert!(!is_said(&format!("{error} here"), says));
-        assert!(!is_said(
-            &format!("warning: Refused.lean:4:8: {says}"),
-            says
-        ));
-        assert!(!is_said(
-            "error: Refused.lean:4:8: (kernel) unknown constant 'one'",
-            says
-        ));
-        assert!(!is_said("error: build failed", says));
     }
 
     /// spec 040 FR95: the axioms compared are the ones a declaration depends on, however `lean` or

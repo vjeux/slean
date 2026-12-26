@@ -50,8 +50,6 @@ struct Report {
     env: LeanEnvironment,
     /// What the modules say that were asked, by their numbers.
     said: std::collections::HashMap<usize, Option<Entries>>,
-    /// Whether a module means another axiom by a name than Lean's own that the file has under it ([`TakenIn::passes_for_lean_s`]).
-    others: std::collections::HashMap<(usize, Name), bool>,
 }
 
 /// `exportedAxiomsExt`'s entries of a module, in the order of `Name.quickLt`.
@@ -62,10 +60,6 @@ impl Report {
     /// where `n` isn't imported.
     fn axioms(&mut self, n: &Name) -> Option<LArray<Name>> {
         let (from, at) = self.taken.module_of(n)?;
-        if self.taken.is_two(n) {
-            // (spec 014 FR102: the list would be the first module's, and the constant can be the other's)
-            return Some(LArray::from_vec(vec![n.clone()]));
-        }
         let modules = crate::env::environment::header_ref(&self.env).module_data();
         let Some(data) = modules.get(from).filter(|d| d.as_obj().addr() == at) else {
             // (the list of the modules' data was written over a moment ago: nothing is known of any)
@@ -76,22 +70,8 @@ impl Report {
             let last = data.entries().iter().filter(|e| is_it(e.fst())).last()?;
             Some(LArray::cast_ref(last.snd().as_obj()).clone())
         });
-        let axs = crate::compiler_ir::bin_search_named(said.as_ref()?, n)?.snd();
-        // (spec 014 FR102: the module means another one by a name that the file has of Lean's own. Then `n` stands for it.)
-        let (taken, others) = (&self.taken, &mut self.others);
-        let mut is_other = |ax: &Name| {
-            let known = others.entry((from, ax.clone()));
-            *known.or_insert_with(|| taken.passes_for_lean_s(from, ax))
-        };
-        if !axs.iter().any(&mut is_other) {
-            return Some(axs.clone());
-        }
-        let mut axs: Vec<Name> = axs.iter().filter(|ax| !is_other(ax)).cloned().collect();
-        if !axs.contains(n) {
-            axs.push(n.clone());
-        }
-        slean_base::sort::qsort(&mut axs, crate::data::data::name::lt);
-        Some(LArray::from_vec(axs))
+        let entry = crate::compiler_ir::bin_search_named(said.as_ref()?, n);
+        entry.map(|e| e.snd().clone())
     }
 }
 
@@ -146,8 +126,7 @@ impl M<'_> {
         let info: Option<ConstantInfo> =
             crate::env::environment::kernel_find(self.kenv, c, slean_record::ConstPart::Body)
                 .cloned();
-        // spec 014 FR99, FR102: in a report, one that isn't what the kernel took in is an axiom of its own, and so is an import's that
-        // names something else than what the file has by that name
+        // spec 014 FR99: in a report, one that isn't what the kernel took in is an axiom of its own
         if matches!(&self.by, By::Report(r) if !r.taken.has(c, info.as_ref())) {
             self.axioms =
                 std::mem::replace(&mut self.axioms, NameSet::empty()).insert(quick_cmp, c.clone());
@@ -215,7 +194,6 @@ fn report(env: &LeanEnvironment, taken: TakenIn) -> By {
         taken,
         env: crate::env::environment::set_exporting(env.clone(), false),
         said: Default::default(),
-        others: Default::default(),
     })
 }
 

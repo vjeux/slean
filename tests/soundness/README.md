@@ -50,8 +50,6 @@ verdict, but for those that `EXPORTS_APART` in `xtask/src/soundness_corpus.rs` l
    A check that begins with `-- slean-refuses-from: X.Y.Z (why)` has a theorem that stock Lean accepts from
    that version on; slean must refuse it in one of these ways at least.
 5. `lake build` of each `Replay*.lean`, and `leanchecker` of its module: the exit code must be stock Lean's.
-6. Each `Refused*.lean`, whose module stock `leanchecker` refuses once it's built: slean's `lake build` has to refuse it already, with the
-   error on the file's line `-- says: ` (DIFFERENCES.md has the difference).
 
 Use one for what a single file cannot reach: a library `lean` loads, or a module that changes between
 two runs. `--filter packages/<name>` runs one alone.

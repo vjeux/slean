@@ -31,7 +31,6 @@ use slean_base::part::Part;
 use slean_base::sync::{Arc, OnceLock, RwLock};
 use slean_kernel_lean::environment::{AxiomsSaid, TakenIn};
 use slean_kernel_lean::headers::{ImportRead, Module};
-use slean_kernel_lean::meaning::Loaded;
 use slean_kernel_lean::open;
 use slean_olean::equiv::EXPORTED_AXIOMS;
 use slean_olean::image::Image;
@@ -1168,21 +1167,6 @@ pub fn read_module_data_parts_of_mod(
     Ok(read_parts_of_mod(m, None, usize::MAX)?.0)
 }
 
-/// The constants that two modules have in the import whose modules' data `data` is, for the kernel (spec 014 FR102): each with the first of
-/// them and with each other one, by their indices. (Each module comes with a tree of its names, so the import needn't note them.)
-fn twice_for_the_kernel(
-    _: &Obj,
-    data: &[lean_obj::Shared<ModuleData>],
-) -> Option<Vec<(Name, [usize; 2])>> {
-    let data: Vec<ModuleData> = data.iter().map(|d| d.get().clone()).collect();
-    Some(crate::env::const_trie::twice(&const_trees(&data)))
-}
-
-/// The kernel asks slean's own import about modules.
-pub fn answer_the_kernel() {
-    slean_kernel_lean::meaning::ask(twice_for_the_kernel);
-}
-
 /// Lean's error for a module `m` that is nowhere, whose first `.olean` file would be `olean`; or for the pack that may
 /// hold it, when a slean with another number made that (spec 017 FR73).
 fn no_object_file(olean: &std::path::Path, m: &Name) -> IoError {
@@ -1988,16 +1972,13 @@ pub(crate) fn walk_imports(
         let read = lean_types::externs::init::system::st::r_ref_get_(&st);
         Ok::<_, IoError>((st, read))
     })?;
-    let (modules, files, loaded) = read_by_walk(&read)?;
+    let (modules, files) = read_by_walk(&read)?;
     Ok(Walked {
-        by_kernel: ByKernel {
-            read: Arc::new(ImportRead {
-                itself,
-                modules,
-                files,
-            }),
-            loaded: Arc::new(loaded),
-        },
+        by_kernel: Arc::new(ImportRead {
+            itself,
+            modules,
+            files,
+        }),
         state,
         read,
         imports,
@@ -2005,11 +1986,11 @@ pub(crate) fn walk_imports(
     })
 }
 
-/// What the state `s` of an import's walk says that it read: the modules, each with the data that's imported of it, what stands for
-/// the files, and the data itself. An error where it has a module under another name than its own.
+/// What the state `s` of an import's walk says that it read: the modules, each with the data that's imported of it, and what stands for
+/// the files. An error where it has a module under another name than its own.
 pub(crate) fn read_by_walk(
     s: &ImportState,
-) -> Result<(Vec<Module>, slean_base::hash::Digest, Loaded), IoError> {
+) -> Result<(Vec<Module>, slean_base::hash::Digest), IoError> {
     use lean_types::lean::environment::{ImportStateApi as _, ImportedModuleApi as _};
     let parts = import_parts(s, false)?;
     let modules = parts.modules.iter().map(|m| m.to_effective_import());
@@ -2022,12 +2003,10 @@ pub(crate) fn read_by_walk(
         so_far && n == own && n.hash() == own.hash()
     });
     match in_order && by_name {
-        true => {
-            let regions = || regions_of(&parts.modules);
-            let files = slean_kernel_lean::headers::files(regions());
-            let loaded = Loaded::of(&modules, &parts.module_data, regions());
-            Ok((modules, files, loaded))
-        }
+        true => Ok((
+            modules,
+            slean_kernel_lean::headers::files(regions_of(&parts.modules)),
+        )),
         false => Err(user_error(
             "import failed: a module was read under another name",
         )),
@@ -2064,7 +2043,7 @@ pub(crate) struct Walked {
     imports: LArray<Import>,
     level: OLeanLevel,
     /// What the kernel keeps of it: made here, before any code of these modules has run.
-    by_kernel: ByKernel,
+    by_kernel: Arc<ImportRead>,
 }
 
 impl Walked {
@@ -2073,7 +2052,7 @@ impl Walked {
     }
 
     pub(crate) fn by_kernel(&self) -> Arc<ImportRead> {
-        self.by_kernel.read.clone()
+        self.by_kernel.clone()
     }
 
     /// Leaves what was read where it is: it's never freed, or with the session that imported (spec 044 OQ2).
@@ -2092,7 +2071,7 @@ impl Walked {
         began: Option<&LArray<Ext>>,
         tables: &mut Tables,
     ) -> Result<LeanEnvironment, IoError> {
-        finalize_import_begun(
+        let env = finalize_import_begun(
             &self.read,
             self.imports.clone(),
             opts,
@@ -2103,28 +2082,19 @@ impl Walked {
             self.level != OLeanLevel::Private,
             false,
             began,
-            Some(&self.by_kernel),
             tables,
-        )
+        )?;
+        Ok(noted(env, &self.by_kernel))
     }
 }
 
-/// What the kernel keeps of what a walk of slean's own read.
-#[derive(Clone)]
-struct ByKernel {
-    read: Arc<ImportRead>,
-    loaded: Arc<Loaded>,
-}
-
-impl ByKernel {
-    /// From now on the kernel knows the imported constants of `env`, made of what was read.
-    fn note(&self, env: &LeanEnvironment) {
-        use lean_types::lean::environment::{LeanEnvironmentApi as _, VisibilityMapApi as _};
-        for base in [env.base().private(), env.base().public()] {
-            let ByKernel { read, loaded } = self.clone();
-            slean_kernel_lean::environment::note_import(base, read, loaded);
-        }
+/// `env`, just made of what a walk of slean's own `read`: the kernel knows the constants of its imports from now on.
+fn noted(env: LeanEnvironment, read: &Arc<ImportRead>) -> LeanEnvironment {
+    use lean_types::lean::environment::{LeanEnvironmentApi as _, VisibilityMapApi as _};
+    for base in [env.base().private(), env.base().public()] {
+        slean_kernel_lean::environment::note_import(base, read.clone());
     }
+    env
 }
 
 /// `importModulesCore imports globalLevel arts isExported loadIRSig` (in `ImportStateM`, the
@@ -2349,7 +2319,6 @@ pub fn finalize_import(
         is_module,
         load_ir_sig,
         None,
-        None,
         &mut Tables::default(),
     )
 }
@@ -2369,7 +2338,6 @@ fn finalize_import_begun(
     is_module: bool,
     load_ir_sig: bool,
     began: Option<&LArray<Ext>>,
-    by_kernel: Option<&ByKernel>,
     tables: &mut Tables,
 ) -> Result<LeanEnvironment, IoError> {
     // spec 031 FR85: imported modules need every module's extensions and attribute
@@ -2396,7 +2364,6 @@ fn finalize_import_begun(
         is_module,
         &began,
         None,
-        by_kernel,
         tables,
     )
 }
@@ -2433,7 +2400,7 @@ pub(crate) struct ExtendPlan {
     from: ExtendBase,
     imports: LArray<Import>,
     level: OLeanLevel,
-    by_kernel: ByKernel,
+    read: Arc<ImportRead>,
 }
 
 /// spec 011 FR31: what extending `base`, an import's environment, to the import that `walked` read takes, decided before
@@ -2480,7 +2447,7 @@ pub(crate) fn plan_extend(
         from,
         imports,
         level,
-        by_kernel: walked.by_kernel.clone(),
+        read: walked.by_kernel.clone(),
     }))
 }
 
@@ -2496,7 +2463,7 @@ pub(crate) fn extend_planned(
     began: &LArray<Ext>,
     tables: &mut Tables,
 ) -> Result<LeanEnvironment, IoError> {
-    assemble_import(
+    let env = assemble_import(
         &plan.parts,
         plan.maps,
         plan.imports,
@@ -2508,9 +2475,9 @@ pub(crate) fn extend_planned(
         plan.level != OLeanLevel::Private,
         began,
         Some(&plan.from),
-        Some(&plan.by_kernel),
         tables,
-    )
+    )?;
+    Ok(noted(env, &plan.read))
 }
 
 /// spec 011 FR32: no extension of a base, logged with `why` (`SLEAN_LOG=env-loader`).
@@ -3059,7 +3026,6 @@ fn assemble_import(
     is_module: bool,
     began: &LArray<Ext>,
     from: Option<&ExtendBase>,
-    by_kernel: Option<&ByKernel>,
     tables: &mut Tables,
 ) -> Result<LeanEnvironment, IoError> {
     use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
@@ -3176,10 +3142,6 @@ fn assemble_import(
     if leak_env {
         // Safety (the original's): nothing else holds `env` yet.
         env = lean_types::externs::init::system::io::mark_persistent(env);
-    }
-    // (before any code of these modules runs, which can ask the kernel something of them)
-    if let Some(by_kernel) = by_kernel {
-        by_kernel.note(&env);
     }
     let t_server = t0.elapsed();
     if load_exts {
