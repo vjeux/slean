@@ -334,8 +334,6 @@ number-cut	ports/slean-lean/src/tactic/elab/tactic/ext.rs	1
 number-cut	ports/slean-lean/src/tactic/elab/tactic/induction.rs	7
 number-cut	ports/slean-lean/src/tactic/elab/tactic/monotonicity.rs	4
 number-cut	ports/slean-lean/src/tactic/elab/tactic/norm_cast.rs	2
-number-cut	ports/slean-lean/src/tactic/elab/tactic/omega/core.rs	1
-number-cut	ports/slean-lean/src/tactic/elab/tactic/omega/omega_m.rs	2
 number-cut	ports/slean-lean/src/tactic/elab/tactic/rcases.rs	2
 number-cut	ports/slean-lean/src/tactic/elab/tactic/rename_inaccessibles.rs	1
 number-cut	ports/slean-lean/src/tactic/meta/tactic/ac.rs	1

@@ -68,6 +68,10 @@ pub enum Throw<E, N> {
     NoCode,
     /// `throwError` with the text that `Environment.evalConstCheck` ended with (`reduceNative?`).
     Evaluation(String),
+    /// The same with a term after it.
+    With(&'static str, E),
+    /// `omega` could not prove the goal: the list of its atoms, and what is left of its problem.
+    OmegaFailed(E, crate::omega::Constraints),
     /// What `MetaM` goes on with after a `panic!`, whose report is written already ([`panics`]).
     Panicked,
 }
@@ -118,6 +122,8 @@ impl<E, N> Throw<E, N> {
             Throw::Panicked => Throw::Panicked,
             Throw::HCongrArity(f, n, k) => Throw::HCongrArity(term(f)?, term(n)?, k),
             Throw::Text(text) => Throw::Text(text),
+            Throw::With(text, e) => Throw::With(text, term(e)?),
+            Throw::OmegaFailed(atoms, left) => Throw::OmegaFailed(term(atoms)?, left),
         })
     }
 }

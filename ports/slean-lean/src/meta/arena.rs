@@ -93,6 +93,7 @@ enum Class {
     SynthPending = 19,
     Instances = 20,
     AppBuilder = 21,
+    Omega = 22,
 }
 
 impl Class {
@@ -321,6 +322,8 @@ pub(crate) fn throw_meta<T>(
             indent_expr(&f)
         ),
         Throw::Text(text) => crate::m!(text),
+        Throw::With(text, e) => crate::m!(text, e),
+        Throw::OmegaFailed(atoms, left) => crate::tactic::elab::tactic::omega::failed(&atoms, left),
         Throw::AppTypeMismatch(f, a) => {
             return crate::meta::check::throw_app_type_mismatch(m, &f, &a);
         }
@@ -923,7 +926,7 @@ thread_local! {
 }
 
 /// The counts of every thread, reported every 10 seconds and when the process exits.
-static STATS: crate::sync::Mutex<[Stats; 22]> = crate::sync::Mutex::new([
+static STATS: crate::sync::Mutex<[Stats; 23]> = crate::sync::Mutex::new([
     Stats::new("whnf"),
     Stats::new("whnfCore"),
     Stats::new("isDefEq"),
@@ -946,9 +949,10 @@ static STATS: crate::sync::Mutex<[Stats; 22]> = crate::sync::Mutex::new([
     Stats::new("synthPending"),
     Stats::new("getInstances"),
     Stats::new("mkAppM and the like"),
+    Stats::new("omega"),
 ]);
 
-fn with_stats<T>(f: impl FnOnce(&mut [Stats; 22]) -> T) -> T {
+fn with_stats<T>(f: impl FnOnce(&mut [Stats; 23]) -> T) -> T {
     static HOOKED: crate::sync::Once = crate::sync::Once::new();
     HOOKED.call_once(|| {
         slean_rt::ending::at_exit(|| {
@@ -1764,7 +1768,7 @@ impl slean_meta_arena::ArenaCtx for MetaCtx<'_> {
     }
 
     fn nat_pow(b: &Natural, e: &Natural) -> Natural {
-        (&slean_rt::nat::pow(&b.into(), &e.into())).into()
+        crate::meta::form::nat_pow(b, e)
     }
 
     fn nat_shift_left(n: &Natural, s: &Natural) -> Natural {
@@ -4801,6 +4805,7 @@ fn declined<T>(m: &mut MetaM<'_>, class: Class, why: &str) -> crate::meta::impor
         Class::SynthPending => "synthPending",
         Class::Instances => "getInstances",
         Class::AppBuilder => "mkAppM",
+        Class::Omega => "omega",
     };
     let msg = crate::core::rt::message::of_text_string(lean_obj::LString::new(&format!(
         "internal error: the native `{what}` declined: {why} (spec 027 FR20)"
@@ -5161,6 +5166,20 @@ pub(super) fn ask_term(
 ) -> crate::meta::imports::MetaResult<Expr> {
     let lean = |chk: &Engine<'_, '_>, e| encode(chk, e, &mut FxHashMap::default());
     ask(m, Class::AppBuilder, xs, run, |&e| vec![e], lean)
+}
+
+/// Asks the engine a question of `omega`'s, about these terms (one at least).
+pub(crate) fn omega(
+    m: &mut MetaM<'_>,
+    question: slean_meta_arena::omega::Question,
+    terms: &[&Expr],
+) -> crate::meta::imports::MetaResult<Vec<Expr>> {
+    let lean = |chk: &Engine<'_, '_>, es: Vec<ExprId>| {
+        let mut memo = FxHashMap::default();
+        es.into_iter().map(|e| encode(chk, e, &mut memo)).collect()
+    };
+    let run = |chk: &mut Engine<'_, '_>, terms: &[ExprId]| question.answer(chk, terms);
+    ask(m, Class::Omega, terms, run, Vec::clone, lean)
 }
 
 /// The engine's `CongrArgKind`s as Lean's.

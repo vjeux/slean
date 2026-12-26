@@ -131,6 +131,12 @@ pub trait MetaForm: Values {
     /// `checkSystem place`, after `heartbeats` that Lean spends where the engine doesn't (spec 001 FR5).
     fn check_system(&mut self, heartbeats: u64, place: &'static str) -> Result<(), Self::Error>;
 
+    /// Whether the thread's stack has room for the recursion to go on: Lean's exception where it hasn't. (On objects the
+    /// thread's guard page says so, as in Lean.)
+    fn check_stack(&mut self) -> Result<(), Self::Error> {
+        Ok(())
+    }
+
     /// The instance `inst` as a term.
     fn lib_inst(&mut self, inst: &'static LibInst) -> Self::Expr;
     /// `matchesInstance i inst`
@@ -148,8 +154,8 @@ pub trait MetaForm: Values {
     /// The function of `Nat`'s that `c` is, where the offsets know it.
     fn nat_head(&mut self, c: Self::Name) -> Option<&'static NatHead>;
 
-    /// `getFunInfoNArgs f n`
-    fn params(&mut self, f: Self::Expr, n: usize) -> Result<Vec<Param>, Self::Error>;
+    /// `getFunInfoNArgs f n`, or `getFunInfo f`.
+    fn params(&mut self, f: Self::Expr, n: Option<usize>) -> Result<Vec<Param>, Self::Error>;
     /// Whether the declaration of `x` comes before that of `y` (`LocalDecl.index`); a variable without
     /// one is Lean's panic (`(← x.findDecl?).get!`).
     fn declared_before(&mut self, x: Self::FVar, y: Self::FVar) -> bool;
@@ -255,6 +261,8 @@ pub struct Param {
     pub info: BinderInfo,
     /// `isInstance`
     pub is_instance: bool,
+    /// `isProp`
+    pub is_prop: bool,
 }
 
 /// Which binders a telescope opens.
@@ -447,6 +455,10 @@ impl<C: ArenaCtx> MetaForm for Checker<'_, C> {
         C::check_system_at(self, heartbeats, place)
     }
 
+    fn check_stack(&mut self) -> Result<(), Self::Error> {
+        Checker::check_stack(self)
+    }
+
     fn lib_inst(&mut self, inst: &'static LibInst) -> ExprId {
         inst.term(self)
     }
@@ -478,11 +490,12 @@ impl<C: ArenaCtx> MetaForm for Checker<'_, C> {
         crate::offset::nat_head(self, c)
     }
 
-    fn params(&mut self, f: ExprId, n: usize) -> Result<Vec<Param>, Self::Error> {
-        let info = crate::funinfo::full_fun_info(self, f, n)?;
+    fn params(&mut self, f: ExprId, n: Option<usize>) -> Result<Vec<Param>, Self::Error> {
+        let info = crate::funinfo::full_fun_info(self, f, n.unwrap_or(usize::MAX))?;
         let params = info.params.iter().map(|p| Param {
             info: p.info.bi,
             is_instance: p.info.is_instance,
+            is_prop: p.info.is_prop,
         });
         Ok(params.collect())
     }
