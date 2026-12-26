@@ -726,6 +726,7 @@ pub fn pass_manager_run(
     decl_names: &lean_obj::LArray<Name>,
     base_opts: lean_types::lean::data::options::Options,
 ) -> Res<()> {
+    let _casts = crate::compiler::lcnf::casts::of_this_run();
     with_at_least_max_rec_depth(m, 8192, |m| run_body(m, decl_names, base_opts))
 }
 

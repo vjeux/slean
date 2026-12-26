@@ -142,6 +142,7 @@ slean-lean	parser::safe::extension::with_cached_env	Pop	drop	noted	the thread-lo
 slean-lean	pp::delab_memo	Scope	drop	noted	the thread-local it puts back is
 slean-lean	session::ElabSession::run	End	drop	noted	the thread-local it puts back is
 slean-lean	compiler::lcnf::arena	ACTIVE	thread-local	noted	put back
+slean-lean	compiler::lcnf::casts	TABLES	thread-local	noted	put back
 slean-lean	compiler::lcnf::lctx_store	STORES	thread-local	noted	put back
 slean-lean	compiler::lcnf::main_decls	PROFILE_ACTIONS_COMPILER	thread-local	noted	put back
 slean-lean	data::data::fuzzy_matching	TABLES	thread-local	memory	empty tables or a buffer for the next call, which makes others where they are gone

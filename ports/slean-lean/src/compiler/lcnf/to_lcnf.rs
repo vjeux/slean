@@ -4,6 +4,7 @@
 //! Lean's and calls these through their C symbols; `ToLCNF.M`'s context and state are Lean's
 //! objects ([`ToLcnfM`]), so its caches behave as Lean's.
 
+use crate::compiler::lcnf::casts;
 use crate::core::rt::core_m::CoreOps;
 use crate::core::rt::views::ExprExt;
 use lean_obj::closure::Closure;
@@ -423,7 +424,9 @@ fn run_action(m: &mut ToLcnfM<'_>, x: Obj) -> Res<Obj> {
 fn with_new_scope<T>(m: &mut ToLcnfM<'_>, x: impl FnOnce(&mut ToLcnfM<'_>) -> Res<T>) -> Res<T> {
     let saved = m.with_state(|s| s.clone());
     m.state().update(|s| s.with_seq(LArray::new()));
+    let casts = casts::begin();
     let r = x(m);
+    casts::end_scope(casts);
     let (type_cache, tft_cache) = m.with_state(|s| {
         (
             s.type_cache().clone(),
@@ -1214,7 +1217,10 @@ pub fn visit_cases(
         crate::meta::basic_misc::exports::is_inductive_predicate_val(meta, iv.clone())
             .map(lean_types::Boxed::new)
     })?;
+    let discr_e = at(&args, idx(cases_info.discr_pos()));
     if is_pred.get() {
+        // (its alternative has the type that the proof gives it)
+        casts::go_by(&discr_e);
         let num_params = idx(ind_val.num_params());
         let ctors: Vec<Name> = ind_val.ctors().iter().cloned().collect();
         let ctor0 = crate::data::panic::elem(&ctors, 0, Name::anonymous);
@@ -1290,7 +1296,6 @@ pub fn visit_cases(
             mk_over_application(m, result, &args, arity)
         });
     }
-    let discr_e = at(&args, idx(cases_info.discr_pos()));
     let discr = without_expected_type(m, |m| {
         crate::compiler::lcnf::to_lcnf::visit_app_arg(m, discr_e)
     })?;
@@ -1364,6 +1369,8 @@ pub fn visit_eq_rec(m: &mut ToLcnfM<'_>, e: Expr) -> Res<Arg> {
                 &e,
                 &crate::compiler::closed!(Name, n2("Eq", "ndrec")),
             );
+            // `Eq.rec minor b h`, `Eq.recOn b h minor`
+            casts::go_by(&at(&args, if ndrec { 5 } else { 4 }));
             let minor =
                 crate::compiler::lcnf::to_lcnf::visit(m, at(&args, if ndrec { 3 } else { 5 }))?;
             mk_over_application(m, minor, &args, Nat::small(6))
@@ -1387,6 +1394,7 @@ pub fn visit_h_eq_rec(m: &mut ToLcnfM<'_>, e: Expr) -> Res<Arg> {
                 &e,
                 &crate::compiler::closed!(Name, n2("HEq", "ndrec")),
             );
+            casts::go_by(&at(&args, 6));
             let minor =
                 crate::compiler::lcnf::to_lcnf::visit(m, at(&args, if ndrec { 3 } else { 6 }))?;
             mk_over_application(m, minor, &args, Nat::small(7))
@@ -1664,7 +1672,9 @@ pub fn visit_core(m: &mut ToLcnfM<'_>, e: Expr) -> Res<Arg> {
             raw::find_entry_aux(&CacheKeyOps, s.cache(), h, key.obj())
                 .map(|(_, v)| Arg::from_obj(v.clone()))
         });
+        let casts = casts::begin();
         if let Some(arg) = hit {
+            casts::end(casts, &e, true);
             return Ok(arg);
         }
         let r = match e.view() {
@@ -1707,6 +1717,7 @@ pub fn visit_core(m: &mut ToLcnfM<'_>, e: Expr) -> Res<Arg> {
             // A binder type, a metavariable, a bound variable or a sort.
             _ => unreachable("visitCore", 615, 57),
         };
+        casts::end(casts, &e, false);
         let value = r.clone();
         m.state().update(|s| {
             if !s.should_cache() {
@@ -1794,6 +1805,7 @@ pub fn mk_let_decl(
         value_lcnf,
     )?;
     let fvar_id = decl.fvar_id().clone();
+    casts::declared(&fvar_id);
     let elem = Element::r#let(decl.clone());
     m.state().update(|s| {
         // The state's references released first, so both are extended in place.
@@ -2647,6 +2659,7 @@ pub fn mk_aux_let_decl(
         e,
     )?;
     let fvar_id = decl.fvar_id().clone();
+    casts::declared(&fvar_id);
     push_element(
         m,
         lean_types::lean::compiler::lcnf::to_lcnf::Element::r#let(decl),
@@ -2893,10 +2906,13 @@ pub fn to_lcnf(
     e: Expr,
     e_type: Expr,
 ) -> Res<lean_types::lean::compiler::lcnf::basic::Code> {
-    run(m, e_type, |m| {
+    let casts = casts::begin();
+    let code = run(m, e_type, |m| {
         let a = crate::compiler::lcnf::to_lcnf::visit(m, e)?;
         crate::compiler::lcnf::to_lcnf::to_code(m, a)
-    })
+    });
+    casts::end_scope(casts);
+    code
 }
 
 names! {

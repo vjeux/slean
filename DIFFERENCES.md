@@ -136,6 +136,10 @@ Lean's compiler leaves out an alternative of a `match` that it believes never co
 
 What occurs twice is computed once. Where one expression stands for values of two types, slean computes both, unless the types are the same or a program is sure to hold their values in the same way. So its code can differ from stock Lean's there. It does in eight of Mathlib's 8,713 modules.
 
+## An instance that has its type by a hypothesis, in compiled code
+
+A type class instance is computed before the branches and local functions that use it, so that it's computed once. Where one is made of a value that has its type by a hypothesis (`h ▸ x`), slean computes it only where that hypothesis is there: elsewhere the type can be wrong. So its code can differ from stock Lean's there. It does in none of the 8,713 modules of Lean 4.36.0's Mathlib.
+
 ## Code that Lean's compiler gets wrong
 
 Lean's compiler has faults, by which the code of a definition gives another value than the definition has. Where one is known with its repair, slean's compiler has the repair for each Lean version that slean stands for, also where Lean made it in a later one. So `#eval`, `native_decide`, interpreted code and programs give the definition's value, where stock Lean's of the same version can give another. That concerns:

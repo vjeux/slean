@@ -56,6 +56,7 @@ pub fn note() -> slean_base::scoped::PutBack {
     let depth = DEPTH.get();
     let all = [
         crate::compiler::lcnf::arena::note(),
+        crate::compiler::lcnf::casts::note(),
         crate::compiler::lcnf::lctx_store::note(),
         crate::compiler::lcnf::main_decls::note(),
         crate::elab::import::note(),
