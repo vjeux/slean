@@ -660,22 +660,29 @@ pub fn process_var(m: &mut LinearSearchM<'_>, x: &Nat) -> Res<()> {
 /// `findCase decVars` (private): the innermost case the conflict depends on, the others popped.
 fn find_case(m: &mut LinearSearchM<'_>, dec_vars: &TreeSet<FVarId>) -> Res<Case> {
     loop {
-        let s = m.with_state(|s| s.clone());
-        let n = PersistentArrayExt::size(cases_pa(&s));
-        if n.is_zero() {
+        let last = m.with_state(|s| {
+            let cases = cases_pa(s);
+            let n = PersistentArrayExt::size(cases);
+            let default = <Case as lean_types::derive::Inhabited>::default_value;
+            (!n.is_zero()).then(|| persistent_elem(cases, &n.sub(&Nat::small(1)), default))
+        });
+        let Some(case) = last else {
             return throw_error(
                 m.inner_mut().inner_mut(),
                 m!("`grind linarith` internal cases, cases stack is empty"),
             );
-        }
-        let default = <Case as lean_types::derive::Inhabited>::default_value;
-        let case = persistent_elem(cases_pa(&s), &n.sub(&Nat::small(1)), default);
+        };
+        // In place: the stack is taken out of the state.
         m.state().update(|s| {
-            let cases = crate::data::data::persistent_array::pop(::lean_obj::Value::from_obj(
-                ::lean_obj::Value::into_obj(cases_pa(&s).clone()),
-            ));
-            let dv = s.dec_vars().clone();
-            SearchState::mk(cases.into_obj(), dv)
+            crate::core::rt::fields::modify_field(
+                s,
+                0,
+                |s| s.cases(),
+                |cases| {
+                    let cases = PersistentArray::<Case>::from_obj(cases);
+                    PersistentArrayExt::pop(cases).into_obj()
+                },
+            )
         });
         if dec_vars.contains(fvar_cmp, case.fvar_id()) {
             return Ok(case);
@@ -688,7 +695,7 @@ fn find_case(m: &mut LinearSearchM<'_>, dec_vars: &TreeSet<FVarId>) -> Res<Case>
 }
 
 /// `CollectDecVarsM.run (h.collectDecVars) decVars`: the decisions `h` depends on, as an `FVarIdSet`.
-fn collect_dec_vars(h: &UnsatProof, _dec_vars: &TreeSet<FVarId>) -> TreeSet<FVarId> {
+fn collect_dec_vars(h: &UnsatProof) -> TreeSet<FVarId> {
     crate::grind::arith::linear::proof::unsat_proof_collect_dec_vars(h)
         .into_iter()
         .fold(<TreeSet<FVarId> as TreeSetExt<FVarId>>::empty(), |s, x| {
@@ -705,8 +712,7 @@ pub fn resolve_conflict(m: &mut LinearSearchM<'_>, h: UnsatProof) -> Res<()> {
         let ids: Vec<FVarId> = cases.iter().map(|c| c.fvar_id().clone()).collect();
         Ok(m!("resolve conflict, decision stack: ", names_msg(&ids)))
     })?;
-    let cur = m.with_state(|s| s.dec_vars().clone());
-    let dec_vars = collect_dec_vars(&h, &cur);
+    let dec_vars = collect_dec_vars(&h);
     let dv = fvar_set_to_vec(&dec_vars);
     trace_s(m, CLS_BACKTRACK.get(), |_| {
         Ok(m!("dec vars: ", names_msg(&dv)))

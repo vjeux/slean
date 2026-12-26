@@ -961,12 +961,28 @@ pub fn has_assignment(g: &mut GoalM<'_>) -> Res<bool> {
 /// conflict depends on (the cases above it popped).
 pub fn find_case(m: &mut SearchM<'_>, dec_vars: &FVarIdSet) -> Res<Case> {
     loop {
-        let cases = m
-            .inner_mut()
-            .with_state(|s| Cases::cast_ref(s.cases()).clone());
-        let n = PersistentArrayExt::size(&cases);
-        let default = <Case as lean_types::derive::Inhabited>::default_value;
-        if n.is_zero() {
+        // In place: the stack is taken out of the state, and lets go of its last case, whose list of refuted cases
+        // [`resolve_conflict`] goes on with.
+        let mut last = None;
+        m.inner_mut().state().update(|s| {
+            crate::core::rt::fields::modify_field(
+                s,
+                0,
+                |s| s.cases(),
+                |cases| {
+                    let cases = Cases::from_obj(cases);
+                    let n = PersistentArrayExt::size(&cases);
+                    if n.is_zero() {
+                        return cases.into_obj();
+                    }
+                    let at = n.sub(&Nat::small(1));
+                    let default = <Case as lean_types::derive::Inhabited>::default_value;
+                    last = Some(crate::data::panic::persistent_elem(&cases, &at, default));
+                    PersistentArrayExt::pop(cases).into_obj()
+                },
+            )
+        });
+        let Some(case) = last else {
             // The step's default is `.done` of nothing: the loop ends, and what stands after it is `unreachable!`.
             for what in [
                 "461:4: assertion violation: numCases > 0\n    ",
@@ -976,16 +992,8 @@ pub fn find_case(m: &mut SearchM<'_>, dec_vars: &FVarIdSet) -> Res<Case> {
                     "PANIC at _private.{MODULE}.0.Lean.Meta.Grind.Arith.Cutsat.findCase {MODULE}:{what}"
                 ));
             }
-            return Ok(default());
-        }
-        let last = n.sub(&Nat::small(1));
-        let case = crate::data::panic::persistent_elem(&cases, &last, default);
-        m.inner_mut().state().update(|s| {
-            let c = crate::data::data::persistent_array::pop(::lean_obj::Value::from_obj(
-                ::lean_obj::Value::into_obj(Cases::from_obj(s.cases().clone())),
-            ));
-            s.with_cases(c.into_obj())
-        });
+            return Ok(<Case as lean_types::derive::Inhabited>::default_value());
+        };
         if dec_vars.contains(fvar_cmp, case.fvar_id()) {
             return Ok(case);
         }
@@ -1027,8 +1035,7 @@ pub fn resolve_conflict(m: &mut SearchM<'_>, h: UnsatProof) -> Res<()> {
             ))
         })?;
     }
-    let all_dec = m.inner_mut().with_state(|s| s.dec_vars().clone());
-    let dec_vars = unsat_proof_collect_dec_vars_run(h.clone(), &all_dec);
+    let dec_vars = unsat_proof_collect_dec_vars_run(&h);
     {
         let g = goal(m);
         let dv = set_to_vec(&dec_vars);
@@ -1047,24 +1054,20 @@ pub fn resolve_conflict(m: &mut SearchM<'_>, h: UnsatProof) -> Res<()> {
         return Ok(());
     }
     let c = find_case(m, &dec_vars)?;
-    let saved = c.saved().clone();
+    let (saved, f) = (c.saved().clone(), c.fvar_id().clone());
     modify(goal(m), |_| saved);
-    {
-        let g = goal(m);
-        let f = c.fvar_id().clone();
-        trace(g, CLS_BACKTRACK.get(), |_| {
-            Ok(m!("backtracking ", f.name().clone()))
-        })?;
-    }
-    let dec_vars = dec_vars.erase(fvar_cmp, c.fvar_id());
-    match c.kind().view() {
+    trace(goal(m), CLS_BACKTRACK.get(), |_| {
+        Ok(m!("backtracking ", f.name().clone()))
+    })?;
+    let dec_vars = dec_vars.erase(fvar_cmp, &f);
+    // The case ends here, the only one to hold its list of refuted cases: the next is pushed onto that in place. There are as many
+    // as a coefficient is big.
+    let mut kind = c.into_obj().make_mut().expect("a structure").take(0);
+    match CaseKind::cast_ref(&kind).view() {
         CaseKindView::Diseq { d: c1 } => {
             let dv = LArray::from_vec(set_to_vec(&dec_vars));
             let p2 = poly_ops::add_const(poly_ops::mul(c1.p().clone(), &int(-1)), &int(1));
-            let c2 = LeCnstr::mk(
-                p2,
-                LeCnstrProof::of_diseq_split(c1.clone(), c.fvar_id().clone(), h, dv),
-            );
+            let c2 = LeCnstr::mk(p2, LeCnstrProof::of_diseq_split(c1.clone(), f, h, dv));
             let g = goal(m);
             trace(g, CLS_BACKTRACK.get(), |g| {
                 let pp = le_pp(g, c2.clone())?;
@@ -1074,50 +1077,45 @@ pub fn resolve_conflict(m: &mut SearchM<'_>, h: UnsatProof) -> Res<()> {
         }
         CaseKindView::Cooper {
             s: pred,
-            hs,
             dec_vars: dv2,
+            ..
         } => {
+            let pred = pred.clone();
             let merged = set_to_vec(dv2)
                 .into_iter()
                 .fold(dec_vars, |acc, f| acc.insert(fvar_cmp, f));
-            let n = crate::grind::arith::cutsat::util::cooper_num_cases(pred);
-            let mut hs_v: Vec<Prod<FVarId, UnsatProof>> = hs.iter().cloned().collect();
-            hs_v.push(Prod::new(c.fvar_id().clone(), h));
-            let hs = LArray::from_vec(hs_v);
-            {
-                let g = goal(m);
-                let (p2, hs2) = (pred.clone(), hs.clone());
-                trace(g, CLS_BACKTRACK.get(), |g| {
-                    let pp = cooper_pp(g, p2)?;
-                    let ids: Vec<FVarId> = hs2.iter().map(|p| p.fst().clone()).collect();
-                    Ok(m!(
-                        "cooper #",
-                        of_text(&(hs2.len() + 1).to_string()),
-                        ", ",
-                        pp,
-                        ", ",
-                        names_msg(ids.iter())
-                    ))
-                })?;
-            }
-            let split = if Nat::small(hs.len() + 1) < n {
-                let fvar_id = mk_case(m, CaseKind::cooper(pred.clone(), hs.clone(), merged))?;
-                let k = n.sub(&Nat::small(hs.len())).sub(&Nat::small(1));
-                CooperSplit::mk(pred.clone(), k, CooperSplitProof::dec(fvar_id))
+            let n = crate::grind::arith::cutsat::util::cooper_num_cases(&pred);
+            let hs = kind.make_mut().expect("a constructor").take(1);
+            let hs = LArray::<Prod<FVarId, UnsatProof>>::from_obj(hs).push(Prod::new(f, h));
+            let refuted = hs.len();
+            trace(goal(m), CLS_BACKTRACK.get(), |g| {
+                let pp = cooper_pp(g, pred.clone())?;
+                let ids: Vec<FVarId> = hs.iter().map(|p| p.fst().clone()).collect();
+                Ok(m!(
+                    "cooper #",
+                    of_text(&(refuted + 1).to_string()),
+                    ", ",
+                    pp,
+                    ", ",
+                    names_msg(ids.iter())
+                ))
+            })?;
+            let split = if Nat::small(refuted + 1) < n {
+                let fvar_id = mk_case(m, CaseKind::cooper(pred.clone(), hs, merged))?;
+                let k = n.sub(&Nat::small(refuted)).sub(&Nat::small(1));
+                CooperSplit::mk(pred, k, CooperSplitProof::dec(fvar_id))
             } else {
                 let dv = LArray::from_vec(set_to_vec(&merged));
-                let g = goal(m);
-                let (p2, dv2) = (pred.clone(), dv.clone());
-                trace(g, CLS_BACKTRACK.get(), |g| {
-                    let pp = cooper_pp(g, p2)?;
+                trace(goal(m), CLS_BACKTRACK.get(), |g| {
+                    let pp = cooper_pp(g, pred.clone())?;
                     Ok(m!(
                         "cooper last case, ",
                         pp,
                         ", dec vars: ",
-                        names_msg(dv2.iter())
+                        names_msg(dv.iter())
                     ))
                 })?;
-                CooperSplit::mk(pred.clone(), Nat::small(0), CooperSplitProof::last(hs, dv))
+                CooperSplit::mk(pred, Nat::small(0), CooperSplitProof::last(hs, dv))
             };
             cooper_split_assert(goal(m), split)
         }
@@ -1125,8 +1123,8 @@ pub fn resolve_conflict(m: &mut SearchM<'_>, h: UnsatProof) -> Res<()> {
 }
 
 /// `h.collectDecVars.run decVars`: the decisions `h` depends on, as an `FVarIdSet`.
-fn unsat_proof_collect_dec_vars_run(h: UnsatProof, _dec_vars: &FVarIdSet) -> FVarIdSet {
-    crate::grind::arith::cutsat::proof::unsat_proof_collect_dec_vars(&h)
+fn unsat_proof_collect_dec_vars_run(h: &UnsatProof) -> FVarIdSet {
+    crate::grind::arith::cutsat::proof::unsat_proof_collect_dec_vars(h)
         .into_iter()
         .fold(FVarIdSet::empty(), |s, x| s.insert(fvar_cmp, x))
 }
