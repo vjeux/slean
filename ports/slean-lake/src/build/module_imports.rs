@@ -2994,9 +2994,10 @@ fn put_module(
     let (in_pack, beside): (Vec<_>, Vec<_>) =
         (records.iter().cloned()).partition(|(file, _)| own_key(file).is_some());
     let beside: Vec<_> = (beside.iter().map(|(file, says)| (file, signed(says)))).collect();
+    // (a hash is the same one, or another; a trace is asked for its inputs)
     let same = |said: &str, says: &str| {
-        let inputs = inputs_of(says).filter(|_| numbered(said) == numbered(says));
-        said == says || inputs.is_some() && inputs_of(said) == inputs
+        let is_of = |inputs| numbered(said) == numbered(says) && inputs_of(said) == Some(inputs);
+        said == says || inputs_of(says).is_some_and(is_of)
     };
     let said = |file: &std::path::Path| crate::plan::obs::read_to_string(file).ok();
     let stays = (beside.iter())
@@ -5950,31 +5951,35 @@ mod tests {
         std::fs::remove_dir_all(&dir).unwrap();
     }
 
+    /// A module's pack whose text is `text`, with room for Lake's records.
+    fn pack(text: u8) -> Vec<u8> {
+        use slean_pack::format::{Profile, SectionKind};
+        use slean_pack::write::{Section, to_bytes};
+        let table = Section {
+            kind: SectionKind::Str,
+            level: 0,
+            rows: 1,
+            bytes: vec![text; 100],
+        };
+        let slot = slean_pack::lake_traces::slot_section();
+        to_bytes(Profile::Module, "t", &[table, slot]).0
+    }
+
+    /// The trace of a build of `inputs` that logged `log`.
+    fn trace_of(inputs: u64, log: &str) -> String {
+        format!(
+            r#"{{"synthetic": false, "schemaVersion": "2025-09-10", "outputs": null, "log": [{log}], "inputs": [], "depHash": "{inputs:016x}"}}"#
+        )
+    }
+
     /// spec 031 FR139: a module out of the artifact cache stays the file that it is where it's there already, also with the trace of a
     /// build of its own; another file goes, whatever trace it has, and with it what an earlier build left. Its records are there with it.
     #[test]
     fn a_restored_module_is_left_or_replaced_whole() {
         use slean_base::file::FileId;
-        use slean_pack::format::{Profile, SectionKind};
-        use slean_pack::lake_traces::{get_now, put, slot_section};
-        use slean_pack::write::{Section, to_bytes};
+        use slean_pack::lake_traces::{get_now, put};
         let d = std::env::temp_dir().join(format!("slean-lake-put-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&d);
-        let pack = |text: u8| {
-            let kind = SectionKind::Str;
-            let table = Section {
-                kind,
-                level: 0,
-                rows: 1,
-                bytes: vec![text; 100],
-            };
-            to_bytes(Profile::Module, "t", &[table, slot_section()]).0
-        };
-        let trace_of = |inputs: u64, log: &str| {
-            format!(
-                r#"{{"synthetic": false, "schemaVersion": "2025-09-10", "outputs": null, "log": [{log}], "inputs": [], "depHash": "{inputs:016x}"}}"#
-            )
-        };
         let cached = d.join("cached.slean");
         std::fs::create_dir_all(&d).unwrap();
         std::fs::write(&cached, pack(1)).unwrap();
@@ -6018,6 +6023,37 @@ mod tests {
             }
             assert_eq!(says(&trace), text);
             place(&trace_of(8, ""));
+        }
+        std::fs::remove_dir_all(&d).unwrap();
+    }
+
+    /// spec 031 FR139 (positive controls: on Lean 4.33 to 4.35 the first of these took a minute before, and the second one ended the process): a hash whose
+    /// digits begin a number in JSON is one of a module's records as any other.
+    #[test]
+    fn a_hash_is_never_read_as_a_number() {
+        use slean_pack::lake_traces::get_now;
+        let d = std::env::temp_dir().join(format!("slean-lake-number-{}", std::process::id()));
+        let lib = d.join("ws/.lake/build/lib/lean");
+        std::fs::create_dir_all(&lib).unwrap();
+        let cached = d.join("cached.slean");
+        std::fs::write(&cached, pack(1)).unwrap();
+        let (own, hash) = (lib.join("M.slean"), lib.join("M.ilean.hash"));
+        let trace = trace_of(7, "");
+        let place = |says: &str| {
+            let records = [
+                (lib.join("M.trace"), trace.clone()),
+                (hash.clone(), says.to_string()),
+            ];
+            put_module(&cached, &own, &records, &[]).unwrap();
+            assert_eq!(get_now(&hash).unwrap().data, says.as_bytes());
+            slean_base::file::FileId::at(&own, false).unwrap()
+        };
+        assert_eq!(crate::build::common::inputs_of(&trace), Some(7));
+        for says in ["8638e0364746822c", "72e70866570522bd", "1234567890123456"] {
+            assert_eq!(crate::build::common::inputs_of(says), None);
+            let there = place(says);
+            assert_eq!(place(says), there, "{says}: the module that's there stays");
+            assert_ne!(place("0123456789abcdef"), there, "{says}: another one");
         }
         std::fs::remove_dir_all(&d).unwrap();
     }
