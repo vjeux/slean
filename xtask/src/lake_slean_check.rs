@@ -38,6 +38,8 @@ mod killed_compiler;
 #[cfg(unix)]
 mod leanc_commands;
 mod left_tasks;
+#[cfg(target_os = "linux")]
+mod linked_beside;
 #[cfg(unix)]
 mod linked_code;
 mod links;
@@ -7868,6 +7870,21 @@ fn step_151(check: &Check) -> Result<(), String> {
     Ok(())
 }
 
+/// Step 152 of [`run`].
+#[cfg(target_os = "linux")]
+fn step_152(check: &Check) -> Result<(), String> {
+    // 152. Two builds of one workspace at the same time, whose tools write slowly (spec 017 FR77): see [`linked_beside`].
+    let dir = check.scratch.join("linked-beside");
+    let wrong = linked_beside::wrong(&dir, &check.lake, &check.sysroot)?;
+    check.step(
+        152,
+        "two builds at once find each other's objects, archives and libraries whole (spec 017 FR77)",
+        wrong.is_empty(),
+        wrong.join("\n"),
+    );
+    Ok(())
+}
+
 /// Step 153 of [`run`].
 fn step_153(check: &Check) -> Result<(), String> {
     // 153. Objects that are made of modules read once for all of them (spec 015 FR107): see [`read_together`].
@@ -8524,6 +8541,8 @@ const STEPS: &[Step] = &[
     (150, step_150),
     #[cfg(target_os = "linux")]
     (151, step_151),
+    #[cfg(target_os = "linux")]
+    (152, step_152),
     (153, step_153),
     #[cfg(unix)]
     (154, step_154),

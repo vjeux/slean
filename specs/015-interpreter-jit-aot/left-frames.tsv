@@ -100,6 +100,7 @@ slean-kernel-lean	nbe_bridge	UNSUPPORTED	thread-local	apart	set around slean's o
 slean-kernel-lean	nbe_bridge	VALUES	thread-local	thread	a count, a statistic, or what holds for the whole thread
 slean-kernel-lean	open	GOING	thread-local	apart	set around slean's own work alone
 slean-kernel-lean	stack	NO_OTHER	thread-local	noted	put back
+slean-lake	build::actions	Own	drop	apart	Lake's own work around a build's jobs, in none of which stock Lean catches an error of the interpreter's
 slean-lake	build::creating::Creating::find_or_create	Done	drop	apart	Lake's own work around a build's jobs, in none of which stock Lean catches an error of the interpreter's
 slean-lake	build::lake_workers	ModuleProcess	drop	apart	Lake's own work around a build's jobs, in none of which stock Lean catches an error of the interpreter's
 slean-lake	build::lake_workers	Slot	drop	apart	Lake's own work around a build's jobs, in none of which stock Lean catches an error of the interpreter's

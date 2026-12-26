@@ -613,6 +613,12 @@ impl<E> From<String> for Stopped<E> {
     }
 }
 
+/// spec 017 FR77: whether the C compiler that's given `args` makes one file with them, in which and beside which nobody looks for its name
+/// ([`Command::is_of_one_file`]).
+pub fn is_of_one_file(args: &[String]) -> bool {
+    Command::read(&driver::expanded(args)).is_of_one_file()
+}
+
 /// spec 035 FR10, FR41: the command `args` of the C compiler as slean's toolchain runs it: one that links a program over Lean's
 /// static or shared flags, linked on what the program needs ([`change`]), any other as it is. What a program needs is read
 /// from object files, so the command's sources are compiled first, by `compile`, which runs the C compiler with the
