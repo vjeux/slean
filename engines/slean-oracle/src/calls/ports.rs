@@ -636,7 +636,8 @@ fn ask(
     let log = dir.join("log");
     let o = process::run_split(&spec, &log, &log)?;
     if o.exit.code() != Some(0) {
-        return Err(format!("{}: {}", spec.display(), process::tail(&log, 20)));
+        let last = process::tail(&log, 20);
+        return Err(format!("{} (`{how}`): {}: {last}", spec.display(), o.exit));
     }
     let mut ran = Reader::default();
     for k in 0..jobs {
