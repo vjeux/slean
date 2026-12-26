@@ -582,16 +582,38 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         match (x, y) {
             (At::Bound(i), At::Bound(j)) => return Ok(i == j),
             (At::Bound(_), _) | (_, At::Bound(_)) => return Ok(false),
-            // Two values that name no variable bound around the places: lower terms' keys.
-            (At::Value(v, 0), At::Value(w, 0))
-                if !a.b.may_be_in(v, self.open(v)) && !b.b.may_be_in(w, self.open(w)) =>
-            {
+            (At::Fixed(..), At::Fixed(..)) => {
+                if x == y {
+                    return Ok(true);
+                }
+            }
+            // Two places that name no variable bound around them, one of them a value: lower terms' keys. A closure's own term has a value,
+            // too, and so it's read once, and not again beside each value that stands in its place in another closure.
+            _ if self.is_closed(x, a) && self.is_closed(y, b) => {
+                let (v, w) = (self.value_at(x)?, self.value_at(y)?);
                 return Ok(self.key(v)? == self.key(w)?);
             }
-            (At::Fixed(..), At::Fixed(..)) if x == y => return Ok(true),
             _ => {}
         }
         self.same_parts(x, a, y, b, depth, seen)
+    }
+
+    /// Whether the term at the place `x` of `s` names no variable bound around it, as far as that's known at once.
+    fn is_closed(&self, x: At, s: &Side) -> bool {
+        match x {
+            At::Value(v, 0) => !s.b.may_be_in(v, self.open(v)),
+            At::Fixed(e, _) => self.ex(e).loose_bvar_range() == 0,
+            _ => false,
+        }
+    }
+
+    /// The value of the term at such a place.
+    fn value_at(&mut self, x: At) -> R<V> {
+        match x {
+            At::Value(v, _) => Ok(v),
+            At::Fixed(e, sub) => self.eval(e, EnvId::EMPTY, sub),
+            _ => unreachable!("a closed place"),
+        }
     }
 
     /// [`Vk::same_at`] of two places by their parts.
@@ -1060,6 +1082,52 @@ mod tests {
                     assert!(v.iter().all(|&x| x == v[0]));
                     assert!(!seen.contains(&v[0]));
                     seen.push(v[0]);
+                }
+            },
+        );
+    }
+
+    /// spec 014 FR87: a closed term that stands in a closure is compared as its value with one that another closure has from its
+    /// environment, by their keys, and not read again beside each.
+    #[test]
+    fn a_closed_term_of_a_closure_is_compared_by_its_key() {
+        const N: u32 = 100;
+        with(
+            |b| {
+                let f = b.mk_name_str(NameId::ANONYMOUS, "f");
+                let f = b.mk_const(f, LevelsId::EMPTY);
+                let prop = b.mk_sort(LevelId::ZERO);
+                // `f (f … (fun x => x))`, by either name of `x`, so that it's two values.
+                let deep = ["x", "y"].map(|x| {
+                    let (x, own) = (b.mk_name_str(NameId::ANONYMOUS, x), b.mk_bvar(0));
+                    let id = b.mk_lam(x, prop, own, BinderInfo::Default);
+                    (0..N).fold(id, |e, _| b.mk_app(f, e))
+                });
+                // `fun _ => f … f deep`, with the term itself and with a variable for it.
+                let mut under = |part: ExprId, n: u32| {
+                    let e = (0..n).fold(part, |e, _| b.mk_app(f, e));
+                    b.mk_lam(NameId::ANONYMOUS, prop, e, BinderInfo::Default)
+                };
+                let own: Vec<ExprId> = (1..4).map(|n| under(deep[0], n)).collect();
+                let one = b.mk_bvar(1);
+                let mut under = |n: u32| {
+                    let e = (0..n).fold(one, |e, _| b.mk_app(f, e));
+                    b.mk_lam(NameId::ANONYMOUS, prop, e, BinderInfo::Default)
+                };
+                (deep[1], own, (1..4).map(&mut under).collect::<Vec<_>>())
+            },
+            |w, (deep, own, given)| {
+                let part = w.eval(deep, EnvId::EMPTY, Sub::ID).expect("a value");
+                let env = w.push(EnvId::EMPTY, part).expect("room");
+                for (own, given) in own.into_iter().zip(given) {
+                    let v = w.eval(own, EnvId::EMPTY, Sub::ID).expect("a value");
+                    let u = w.eval(given, env, Sub::ID).expect("a value");
+                    assert_ne!(v, u, "two values");
+                    let (mut a, mut b, mut seen) = Default::default();
+                    let (x, y) = (At::Value(v, 0), At::Value(u, 0));
+                    let same = w.same_parts(x, &mut a, y, &mut b, 0, &mut seen);
+                    assert_eq!(same.ok(), Some(true));
+                    assert!(seen.steps < 10, "{} comparisons", seen.steps);
                 }
             },
         );
@@ -1734,6 +1802,12 @@ mod tests {
                 }
                 _ => (leaf(w, &mut out), vec![]),
             };
+            // (Those of one hash come out of a table in an order that isn't the model's, so the model can compare two that this code didn't
+            // come to: the value of each closed term is there for that.)
+            if n.loose_bvar_range() == 0 {
+                let of = if n.has_level_param() { sub } else { Sub::ID };
+                w.eval(e, EnvId::EMPTY, of).expect("a value");
+            }
             terms.extend(parts.into_iter().map(|e| (e, sub)));
             if written.insert(e) {
                 let (range, params) = (n.loose_bvar_range(), u8::from(n.has_level_param()));
