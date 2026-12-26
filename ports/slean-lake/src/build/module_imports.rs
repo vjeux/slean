@@ -1651,8 +1651,11 @@ fn pre_setup_body(
 pub(crate) struct Roots(std::collections::BTreeMap<ModKey, Obj>);
 
 impl Roots {
-    /// With the root `m` ([`crate::config::config_target::is_a_root`]).
+    /// With the module `m` too, if it's a root: a library's module may have the name of one, in another package.
     pub(crate) fn with(&mut self, m: &Obj, log: Obj) -> Result<Obj, Obj> {
+        if !crate::config::config_target::is_a_root(m) {
+            return Ok(log);
+        }
         let (name, pkg) = (Name::cast_ref(field(m, 1)), field(field(m, 0), 0));
         let key = |p: &Obj| Name::cast_ref(field(p, 2)).clone();
         let first = self.0.entry(ModKey(name.clone())).or_insert(pkg.clone());
@@ -1779,10 +1782,7 @@ fn module_setup(
     let pc = presetup.ctor().expect("a ModulePreSetup");
     let is_module = pc.u8(0) != 0;
     let mut roots = Roots::default();
-    let log = match crate::config::config_target::is_a_root(m) {
-        true => roots.with(m, log)?,
-        false => log,
-    };
+    let log = roots.with(m, log)?;
     let (arts, log) = trans_import_arts(
         roots,
         &path_s(&crate::config::module::module_rel_lean_file(m.clone())),
