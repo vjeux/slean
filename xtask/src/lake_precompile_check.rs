@@ -623,7 +623,7 @@ const ON_LAKE: &[(&str, &str)] = &[
 ];
 
 /// How each file of [`ON_LAKE`] ends by `lake` in `dir`, with its messages; and what the editor is told to load for one of them: how many
-/// libraries, and the first one's name.
+/// libraries, and whether Lake's own is the first.
 fn on_lake(dir: &Path, lake: &Path, env: &[(&str, &Path)]) -> Result<Vec<String>, String> {
     build_package(dir, ON_LAKE, ".", lake, env)?;
     let cache = dir.join(".cache");
@@ -652,12 +652,12 @@ fn on_lake(dir: &Path, lake: &Path, env: &[(&str, &Path)]) -> Result<Vec<String>
             .to_string()
     };
     let first = plugins.first().map(path).unwrap_or_default();
-    let first = first
-        .rsplit(['/', '\\'])
-        .next()
-        .unwrap_or_default()
-        .to_string();
-    seen.push(format!("{} to load, first {first}", plugins.len()));
+    // (Lake 4.33.1 loads its own library on macOS alone: `Fast`'s is there without it, in slean's own form)
+    let is_lakes = first.contains("Lake_shared");
+    seen.push(format!(
+        "{} to load, Lake's own first: {is_lakes}",
+        plugins.len()
+    ));
     Ok(seen)
 }
 
@@ -956,6 +956,8 @@ pub fn run(args: &Args) -> Result<(), String> {
             mine.err
                 .lines()
                 .filter(|l| l.starts_with("in-process decline ") && l.contains("setup file loads"))
+                // (it imports `Lake`: Lake's own library is loaded beside `Foo`'s, in a process of the module's own)
+                .filter(|l| !l.contains("/LakeTest.lean "))
                 .map(String::from),
         );
         let lean = run_in(&theirs, &reference, &["build", target], &[])?;
