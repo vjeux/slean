@@ -637,6 +637,7 @@ mod tests {
                 "lean_is_scalar",
                 "lean_nat_div_exact",
                 "lean_nat_hash",
+                "lean_nat_shiftl",
                 "lean_obj_tag_nat",
                 "lean_ptr_addr",
                 "lean_runtime_hold",

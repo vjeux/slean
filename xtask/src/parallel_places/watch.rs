@@ -27,13 +27,15 @@ pub struct Seen {
     pub named: BTreeMap<String, (f64, f64)>,
     /// How many threads waited in `D`, on average.
     pub held: f64,
+    /// The most threads that one process ever had, and the whole tree.
+    pub most: [usize; 2],
     /// What a process that asks another one says of the answers ([`Of::asks`]).
     pub told: String,
     pub exit: Option<i32>,
 }
 
 impl Seen {
-    pub const HEAD: &str = "place\tside\tthreads\tbeside\tclock s\tprocessor s\tof it system s\tpeak MiB\t1 at work %\t2-4 %\t5-16 %\t17- %\tidle s\texit\twho was at work alone\tthreads by name, of them at work\twaiting in D\thow long it took to answer";
+    pub const HEAD: &str = "place\tside\tthreads\tbeside\tclock s\tprocessor s\tof it system s\tpeak MiB\t1 at work %\t2-4 %\t5-16 %\t17- %\tidle s\texit\twho was at work alone\tthreads by name, of them at work\twaiting in D\tmost threads in a process\tin all\thow long it took to answer";
 
     /// The share of the time, in percent, that between `from` and `to` threads were at work (none counts as one: somebody waits).
     fn share(&self, from: usize, to: usize) -> f64 {
@@ -63,7 +65,7 @@ impl Seen {
         let named = named.map(|(n, (there, work))| format!("{n} {there:.1}: {work:.1}"));
         let named = named.collect::<Vec<_>>().join(", ");
         format!(
-            "{:.2}\t{:.2}\t{:.2}\t{}\t{:.0}\t{:.0}\t{:.0}\t{:.0}\t{:.0}\t{}\t{alone}\t{named}\t{:.1}\t{}",
+            "{:.2}\t{:.2}\t{:.2}\t{}\t{:.0}\t{:.0}\t{:.0}\t{:.0}\t{:.0}\t{}\t{alone}\t{named}\t{:.1}\t{}\t{}\t{}",
             self.clock,
             self.user + self.sys,
             self.sys,
@@ -76,6 +78,8 @@ impl Seen {
             self.exit
                 .map_or("signal".to_string(), |code| code.to_string()),
             self.held,
+            self.most[0],
+            self.most[1],
             self.told,
         )
     }
@@ -156,20 +160,27 @@ pub fn run(mut command: Command, of: &Of<'_>) -> Result<Seen, String> {
         alone: BTreeMap::new(),
         named: BTreeMap::new(),
         held: 0.0,
+        most: [0; 2],
         told: String::new(),
         exit: None,
     };
-    let (ended, looked, peak) = std::thread::scope(|s| {
+    let (ended, looked, peak, most) = std::thread::scope(|s| {
         let peak = s.spawn(|| peak_of((root, of.asks), &over));
         let looked = s.spawn(|| look((root, of.asks), &over));
+        let most = s.spawn(|| most_threads((root, of.asks), &over));
         let ended = wait(child, within, began);
         over.store(true, Relaxed);
-        (ended, looked.join(), peak.join())
+        (ended, looked.join(), peak.join(), most.join())
     });
     let (clock, exit, user, sys) = ended?;
     (seen.clock, seen.exit, seen.user, seen.sys) = (clock, exit, user, sys);
     (seen.at_work, seen.alone, seen.named, seen.held) =
         looked.map_err(|_| "the threads' watch panicked")?;
+    // (none at all would be below any bound)
+    seen.most = most.map_err(|_| "the watch of how many threads there are panicked")?;
+    if seen.most[0] == 0 {
+        return Err("nobody saw how many threads there were".into());
+    }
     let all: f64 = seen.at_work.values().sum();
     for (there, work) in seen.named.values_mut() {
         (*there, *work) = (*there / all, *work / all);
@@ -248,6 +259,30 @@ fn peak_of(root: (i32, bool), over: &AtomicBool) -> u64 {
         std::thread::sleep(Duration::from_millis(50).max(looked.elapsed() * 5));
     }
     peak
+}
+
+/// The most threads that a process of the tree of `root` is seen with until it's `over`, and all of them together. (Asked apart from the rest: a look at each of ten
+/// thousand threads takes too long to see how many there are.) It looks every 20 ms, and less often where a look takes long: threads that wait stay for long and are
+/// seen, but a shorter crowd may not be. So a number just below a bound doesn't say that there never were more.
+fn most_threads(root: (i32, bool), over: &AtomicBool) -> [usize; 2] {
+    let (mut most, mut groups) = ([0; 2], Default::default());
+    while !over.load(Relaxed) {
+        let looked = Instant::now();
+        let of = |p| std::fs::read_to_string(format!("/proc/{p}/stat")).ok();
+        let threads = tree(root, &mut groups)
+            .into_iter()
+            .filter_map(|p| threads(&of(p)?));
+        let (one, all) = threads.fold((0, 0), |(one, all), n| (n.max(one), all + n));
+        most = [most[0].max(one), most[1].max(all)];
+        std::thread::sleep(Duration::from_millis(20).max(looked.elapsed() * 5));
+    }
+    most
+}
+
+/// How many threads a process has, by its `/proc/<pid>/stat`.
+fn threads(stat: &str) -> Option<usize> {
+    let (_, rest) = stat.rsplit_once(')')?;
+    rest.split_whitespace().nth(17)?.parse().ok()
 }
 
 type Looked = (
@@ -354,6 +389,9 @@ mod tests {
         assert_eq!(state("7 (a (b) c) S 1 1"), Some(("a (b) c", 'S')));
         assert_eq!(state("7 (x) D 1"), Some(("x", 'D')));
         assert_eq!(state("7 x"), None);
+        // (the 20th field of all)
+        let stat = "7 (a (b) 1) S 1 7 7 0 -1 4 9 0 0 0 1 2 0 0 20 0 31 0 5";
+        assert_eq!((threads(stat), threads("7 (x) S 1")), (Some(31), None));
     }
 
     /// spec 010 FR105: who asks says its own time and how long the answers took, behind whatever it said before.
@@ -381,6 +419,7 @@ mod tests {
                 ("session".into(), (90.0, 40.0)),
             ]),
             held: 2.5,
+            most: [90, 96],
             told: "half within 3 us".into(),
             exit: Some(0),
         };
@@ -390,7 +429,7 @@ mod tests {
         let line = seen.line(16);
         assert_eq!(line.split('\t').count() + 4, Seen::HEAD.split('\t').count());
         assert!(line.starts_with(
-            "10.00\t21.00\t1.00\t2\t40\t20\t0\t40\t85\t0\tlean 3.00, lean-worker 1.00\tsession 90.0: 40.0, lean 1.0: 0.3\t2.5\thalf within 3 us"
+            "10.00\t21.00\t1.00\t2\t40\t20\t0\t40\t85\t0\tlean 3.00, lean-worker 1.00\tsession 90.0: 40.0, lean 1.0: 0.3\t2.5\t90\t96\thalf within 3 us"
         ));
     }
 
@@ -421,5 +460,6 @@ mod tests {
             .values()
             .fold((0.0, 0.0), |a, b| (a.0 + b.0, a.1 + b.1));
         assert!(work <= there && there <= 2.0, "{seen:?}");
+        assert!(seen.most == [1, 1] || seen.most == [1, 2], "{seen:?}");
     }
 }

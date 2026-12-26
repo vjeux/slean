@@ -198,20 +198,15 @@ mod tests {
         std::fs::create_dir_all(&dir).unwrap();
         let library = dir.join("auto_Auto_EmbedLam_LamPrep.so");
         let file = || FilePath::mk(LString::new(&library.to_string_lossy()));
-        let of = |all: &[(&str, u64)]| {
-            let one = |(what, hash): &(&str, u64)| of_hash(*hash, LString::new(what));
-            all.iter().map(one).fold(nil(), build_trace_mix)
-        };
         let made = |c: u64| {
             let linked = [of_files([c]), of_files([0xb749_7d9d_cab2_dc1c])];
-            let rest = of(&[
+            let rest = [
                 ("traceArgs: #[]", crate::build::trace::NIL),
                 ("Lean 4.36.0", 0xbd5d_d4b1_191d_6a49),
                 ("x86_64-unknown-linux-gnu", 0x53a0_e893_7c30_7c28),
-            ]);
-            let rest = LArray::<Obj>::cast_ref(fields(&rest).1).clone();
-            let all = linked.into_iter().chain(rest.iter().cloned());
-            all.fold(nil(), build_trace_mix)
+            ];
+            let rest = rest.map(|(what, hash)| of_hash(hash, LString::new(what)));
+            linked.into_iter().chain(rest).fold(nil(), build_trace_mix)
         };
         let object = 0x21b0_5b1b_64bb_30ea;
         // (nothing was recorded)

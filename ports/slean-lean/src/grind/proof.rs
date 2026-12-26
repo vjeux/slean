@@ -7,9 +7,8 @@
 //! entries from export!.
 
 use crate::core::rt::message::indent_expr;
-use crate::grind::handles::{
-    Res, core, get_enode, grind, meta, panic_goal, throw_error, with_inc_rec_depth,
-};
+use crate::grind::goal_types::known;
+use crate::grind::handles::{Res, core, grind, meta, panic_goal, throw_error, with_inc_rec_depth};
 use crate::grind::meta_calls::infer_type;
 use crate::grind::types_misc::mk_hcongr_with_arity;
 use crate::m;
@@ -18,7 +17,7 @@ use crate::meta::basic::{MetaOps, TransparencyMode};
 use crate::meta::fun_info::get_fun_info;
 use crate::meta::infer_type::get_level;
 use crate::sym::expr_match::safe::{app_of, spine};
-use lean_obj::{LArray, Nat, Value};
+use lean_obj::{LArray, Nat};
 use lean_types::init::prelude::Name;
 use lean_types::lean::expr::{BinderInfo, Expr, ExprView};
 use lean_types::lean::level::Level;
@@ -147,14 +146,6 @@ fn mk_heq_of_eq_if(g: &mut GoalM<'_>, h: Expr, heq: bool) -> Res<Expr> {
         true => build::mk_heq_of_eq(meta(g), h),
         false => Ok(h),
     }
-}
-
-/// `getENode e`, which throws for a term that has no node.
-fn no_enode<T>(g: &mut GoalM<'_>, terms: [&Expr; 2]) -> Res<T> {
-    for e in terms {
-        get_enode(g, e.clone())?;
-    }
-    unreachable!("one of them has no node")
 }
 
 /// `isCongrDefaultProofTarget lhs rhs f g numArgs` (private).
@@ -496,9 +487,8 @@ fn realize_eq_proof(
 /// The next term on `e`'s path to the root, the proof of the edge to it, and whether that is flipped. `decl` and `lines`: who asks
 /// and where it expects the two (private).
 fn proof_edge(g: &mut GoalM<'_>, e: &Expr, decl: &str, lines: [u32; 2]) -> Res<(Expr, Expr, bool)> {
-    let Some((target, proof, flipped)) = crate::grind::egraph_store::proof_step(g, e) else {
-        return no_enode(g, [e, e]);
-    };
+    let step = crate::grind::egraph_store::proof_step(g, e);
+    let (target, proof, flipped) = known(g, step)?;
     let Some(target) = target else {
         return unreachable_at(g, decl, lines[0] + DL, 35);
     };
@@ -550,17 +540,15 @@ fn mk_eq_proof_core(g: &mut GoalM<'_>, lhs: &Expr, rhs: &Expr, heq: bool) -> Res
         return mk_refl(g, lhs, heq);
     }
     let info = crate::grind::egraph_store::with_goal_egraph_ref(g, |eg| {
-        let l = eg.core.find(lhs.as_obj().addr())?;
-        let r = eg.core.find(rhs.as_obj().addr())?;
-        let root = eg.core.root_of(l);
-        let common = (root == eg.core.root_of(r)).then(|| eg.core.common(l, r));
+        let l = eg.node(lhs)?;
+        let root = eg.root(l)?;
+        let r = eg.node(rhs)?;
         let term = |id: NodeId| eg.exprs[id.0 as usize].clone();
+        let common = (root == eg.core.root_of(r)).then(|| eg.ended(eg.core.common(l, r)));
         let heq_proofs = eg.core.node(root).has_flag(node_flag::HEQ_PROOFS);
-        Some((heq_proofs, common.map(|c| c.map(term))))
+        Ok((heq_proofs, common.transpose()?.map(|c| c.map(term))))
     });
-    let Some((heq_proofs, common)) = info else {
-        return no_enode(g, [lhs, rhs]);
-    };
+    let (heq_proofs, common) = known(g, info)?;
     let Some(common) = common else {
         let line = 318 + DL;
         let report = format!(

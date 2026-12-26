@@ -291,6 +291,11 @@ fn get_node<R>(g: &mut GoalM<'_>, e: &Expr, f: impl FnOnce(&EGraphSlot, NodeId) 
     }
 }
 
+/// `r`, or `getENode`'s error for the term without an `ENode` that a walk through the goal's nodes ended at.
+pub(crate) fn known<R>(g: &mut GoalM<'_>, r: Result<R, Expr>) -> Res<R> {
+    r.or_else(|absent| throw_non_internalized(meta(g), &absent))
+}
+
 /// The term of a node.
 fn term(eg: &EGraphSlot, id: NodeId) -> Expr {
     eg.exprs[id.0 as usize].clone()
@@ -433,27 +438,34 @@ pub fn get_root(g: &mut GoalM<'_>, e: &Expr) -> Res<Expr> {
     get_node(g, e, root_term)
 }
 
-/// The `ENode` of the root of a node's class.
-fn root_enode(eg: &EGraphSlot, id: NodeId) -> ENode {
-    eg.materialize_enode(eg.core.root_of(id))
+/// What `f` reads of the root of the class of `e`, or `getENode`'s error for the one of the two that has no node.
+pub(crate) fn root_node<R>(
+    g: &mut GoalM<'_>,
+    e: &Expr,
+    f: impl FnOnce(&EGraphSlot, NodeId) -> R,
+) -> Res<R> {
+    let r = with_goal_egraph_ref(g, |eg| Ok(f(eg, eg.root(eg.node(e)?)?)));
+    known(g, r)
 }
 
 /// `getRootENode e`.
 pub fn get_root_enode(g: &mut GoalM<'_>, e: &Expr) -> Res<ENode> {
-    get_node(g, e, root_enode)
+    root_node(g, e, EGraphSlot::materialize_enode)
 }
 
 /// `(← getRootENode e).ctor`.
 pub fn root_is_ctor(g: &mut GoalM<'_>, e: &Expr) -> Res<bool> {
-    get_node(g, e, |eg, id| {
-        let root = eg.core.root_of(id);
+    root_node(g, e, |eg, root| {
         eg.core.node(root).has_flag(node_flag::CTOR)
     })
 }
 
 /// `getRootENode? e`.
 pub fn get_root_enode_q(g: &mut GoalM<'_>, e: &Expr) -> Res<LOption<ENode>> {
-    Ok(LOption::from_option(find_node(g, e, root_enode)))
+    let root = with_goal_egraph_ref(g, |eg| {
+        Ok::<_, Expr>(eg.materialize_enode(eg.root(eg.node(e)?)?))
+    });
+    Ok(LOption::from_option(root.ok()))
 }
 
 /// `useFunCC e`.
@@ -711,7 +723,11 @@ pub fn is_congr_root(g: &mut GoalM<'_>, e: &Expr) -> Res<bool> {
 
 /// `getCongrRoot e`.
 pub fn get_congr_root(g: &mut GoalM<'_>, e: &Expr) -> Res<Expr> {
-    get_node(g, e, |eg, id| term(eg, eg.core.get_congr_root(id)))
+    let root = with_goal_egraph_ref(g, |eg| {
+        let root = eg.ended(eg.core.get_congr_root(eg.node(e)?))?;
+        Ok(term(eg, root))
+    });
+    known(g, root)
 }
 
 /// `isInconsistent`.
