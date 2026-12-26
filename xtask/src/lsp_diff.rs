@@ -69,12 +69,120 @@ enum Verdict {
     Among,
     /// The references gave several answers, none of them slean's.
     Beside,
+    /// Slean's answer differs in what is [`KNOWN`] of the file, and in nothing else.
+    Known,
     /// The references all gave one answer, and slean another.
     Different,
 }
 
 /// How many [`Verdict`]s there are.
-const VERDICTS: usize = 5;
+const VERDICTS: usize = 6;
+
+/// How a file's messages may differ from stock Lean's.
+#[allow(dead_code)] // (each version has the entries that were seen on it)
+enum Known {
+    /// These messages alone, each by its line and its whole text, stock Lean's and slean's.
+    Texts(&'static [(u64, &'static str, &'static str)]),
+    /// Stock Lean has no message, and slean these, each by its line, its severity and its whole text.
+    Only(&'static [(u64, u64, &'static str)]),
+    /// The same messages in another order.
+    Order,
+}
+
+/// What slean answers otherwise and is known, by the test's file: exactly this of its messages. Nothing else in that file is excused, and none
+/// of it in another.
+const KNOWN: &[(&str, Known)] = &[
+    // Difference-Approved: coordinator, Dec 26 2026. `data/deferred-heartbeat.txt`: `try?` with 500 heartbeats finds the proof here, and stock
+    // Lean's comes to its limit before it does.
+    (
+        "try_heartbeats.lean",
+        Known::Only(&[
+            (78, 3, "Try this:\n  [apply] exact customGoalHolds"),
+            (
+                75,
+                1,
+                "❌️ Docstring on `#guard_msgs` does not match generated message:\n\n- info: Try these:\n-   [apply] expensive_meta_tactic\n-   [apply] exact customGoalHolds✝\n+ info: Try this:\n+   [apply] exact customGoalHolds\n",
+            ),
+        ]),
+    ),
+    // Difference-Approved: coordinator, Dec 26 2026. Its two messages in the other order now and then, as in 1.19.0; stock Lean keeps one order.
+    ("1377.lean", Known::Order),
+];
+
+/// The request that asks for a file's messages.
+const MESSAGES: &str = "Lean.Widget.getInteractiveDiagnostics";
+
+/// Whether the answers `reference` and `slean` to `method` on `file` differ in nothing but in what is [`KNOWN`] of it.
+fn is_known(file: &str, method: &str, reference: &str, slean: &str) -> bool {
+    let Some((_, known)) = KNOWN.iter().find(|(f, _)| *f == file) else {
+        return false;
+    };
+    known.is_all(method, reference, slean)
+}
+
+impl Known {
+    fn is_all(&self, method: &str, reference: &str, slean: &str) -> bool {
+        let messages = |s: &str| serde_json::from_str::<Vec<Value>>(s).ok();
+        let (Some(a), Some(b)) = (messages(reference), messages(slean)) else {
+            return false;
+        };
+        let line = |m: &Value| m["range"]["start"]["line"].as_u64().map(|l| l + 1);
+        let same_but_for_the_text = |a: &Value, b: &Value| {
+            let without = |m: &Value| {
+                let mut m = m.clone();
+                m["message"] = Value::Null;
+                m
+            };
+            without(a) == without(b)
+        };
+        method == MESSAGES
+            && a != b
+            && match self {
+                Known::Texts(texts) => {
+                    let known = |a: &Value, b: &Value| {
+                        texts.iter().any(|(at, r, s)| {
+                            line(a) == Some(*at)
+                                && (text(a), text(b)) == (r.to_string(), s.to_string())
+                        }) && same_but_for_the_text(a, b)
+                    };
+                    a.len() == b.len() && a.iter().zip(&b).all(|(a, b)| a == b || known(a, b))
+                }
+                Known::Only(texts) => {
+                    let is = |m: &Value, (at, severity, says): &(u64, u64, &str)| {
+                        line(m) == Some(*at) && m["severity"] == *severity && text(m) == *says
+                    };
+                    a.is_empty()
+                        && b.len() == texts.len()
+                        && texts.iter().all(|t| b.iter().any(|m| is(m, t)))
+                }
+                Known::Order => {
+                    let sorted = |all: &[Value]| {
+                        let mut all: Vec<String> = all.iter().map(Value::to_string).collect();
+                        all.sort();
+                        all
+                    };
+                    sorted(&a) == sorted(&b)
+                }
+            }
+    }
+}
+
+/// What a message says: the texts in it, one after the other.
+fn text(message: &Value) -> String {
+    fn walk(v: &Value, out: &mut String) {
+        match v {
+            Value::Object(m) => m.iter().for_each(|(k, v)| match (k.as_str(), v) {
+                ("text", Value::String(s)) => out.push_str(s),
+                _ => walk(v, out),
+            }),
+            Value::Array(all) => all.iter().for_each(|v| walk(v, out)),
+            _ => {}
+        }
+    }
+    let mut out = String::new();
+    walk(&message["message"], &mut out);
+    out
+}
 
 fn verdict(references: &[&str], slean: &str) -> Verdict {
     let varies = references.windows(2).any(|w| w[0] != w[1]);
@@ -210,7 +318,7 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
     }
     println!(
         "| method | same | no answer in time | reference varies, slean's among its answers | \
-         reference varies, slean's not among them | different |\n|---|---|---|---|---|---|"
+         reference varies, slean's not among them | known | different |\n|---|---|---|---|---|---|---|"
     );
     let mut total = [0usize; VERDICTS];
     for (k, n) in &methods {
@@ -222,6 +330,7 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
         let (r, s) = excerpts(&u.reference, &u.slean);
         let what = match u.verdict {
             Verdict::Different => "DIFFERENT",
+            Verdict::Known => "KNOWN (`KNOWN` in lsp_diff.rs)",
             _ => "UNDECIDED (the reference varies)",
         };
         println!(
@@ -229,11 +338,11 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
             u.file, u.method, u.at, u.references
         );
     }
-    let [same, late, among, beside, different] = total;
+    let [same, late, among, beside, known, different] = total;
     println!(
         "lsp-diff: {} files, {} requests: {same} the same, {different} different; the reference \
          disagrees with itself on {}, slean's answer among its answers on {among} of them; \
-         {late} not answered in time; {endless} files that neither comes to the end of",
+         {late} not answered in time; {known} with a known difference; {endless} files that neither comes to the end of",
         files.len(),
         total.iter().sum::<usize>(),
         among + beside
@@ -367,9 +476,14 @@ fn diff_file(file: &Path, o: &Options) -> Result<Option<FileResult>, String> {
                 .iter()
                 .map(|r| r[q].get(k).map_or("no such item", |x| x.1.as_str()))
                 .collect();
-            let v = verdict(&given, s);
+            let v = match verdict(&given, s) {
+                Verdict::Different if is_known(&name_of(file), method, given[0], s) => {
+                    Verdict::Known
+                }
+                v => v,
+            };
             methods.entry(method.clone()).or_default()[v as usize] += 1;
-            if matches!(v, Verdict::Beside | Verdict::Different) {
+            if matches!(v, Verdict::Beside | Verdict::Known | Verdict::Different) {
                 unmatched.push(Unmatched {
                     verdict: v,
                     file: name_of(file),
@@ -591,6 +705,50 @@ fn normalize(v: &Value, sysroot: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// spec 042 FR12: what is known is exactly those messages of that file. Anything else is a difference: other numbers, another line, a message
+    /// more or fewer, another file, another request.
+    #[test]
+    fn a_known_difference_excuses_itself_alone() {
+        let message = |line: u64, severity: u64, says: &str| json!({"message": {"append": [{"text": says}, {"text": ""}]}, "severity": severity, "range": {"start": {"line": line - 1, "character": 0}}});
+        let list = |all: &[Value]| Value::Array(all.to_vec()).to_string();
+        let same = message(9, 3, "7");
+        let texts = Known::Texts(&[(265, "43", "37")]);
+        let of = |at: u64, says: &str| list(&[same.clone(), message(at, 3, says)]);
+        assert!(texts.is_all(MESSAGES, &of(265, "43"), &of(265, "37")));
+        assert!(!texts.is_all(MESSAGES, &of(265, "43"), &of(265, "36")));
+        assert!(!texts.is_all(MESSAGES, &of(265, "44"), &of(265, "37")));
+        assert!(!texts.is_all(MESSAGES, &of(267, "43"), &of(267, "37")));
+        assert!(!texts.is_all(MESSAGES, &of(265, "43"), &of(267, "37")));
+        assert!(!texts.is_all(MESSAGES, &of(265, "37"), &of(265, "43")));
+        assert!(!texts.is_all("textDocument/hover", &of(265, "43"), &of(265, "37")));
+        assert!(!texts.is_all(MESSAGES, &of(265, "43"), &list(&[message(265, 3, "37")])));
+        let worse = list(&[same.clone(), message(265, 1, "37")]);
+        assert!(!texts.is_all(MESSAGES, &of(265, "43"), &worse));
+        let only = Known::Only(&[(78, 3, "found"), (75, 1, "other")]);
+        let (found, other) = (message(78, 3, "found"), message(75, 1, "other"));
+        let both = list(&[found.clone(), other.clone()]);
+        assert!(only.is_all(MESSAGES, "[]", &both));
+        assert!(!only.is_all(MESSAGES, &list(&[same.clone()]), &both));
+        assert!(!only.is_all(MESSAGES, "[]", &list(&[found.clone()])));
+        assert!(!only.is_all(
+            MESSAGES,
+            "[]",
+            &list(&[found.clone(), other.clone(), same.clone()])
+        ));
+        assert!(!only.is_all(
+            MESSAGES,
+            "[]",
+            &list(&[found.clone(), message(75, 2, "other")])
+        ));
+        assert!(!only.is_all(MESSAGES, &both, "[]"));
+        let turned = list(&[other.clone(), found.clone()]);
+        assert!(Known::Order.is_all(MESSAGES, &both, &turned));
+        assert!(!Known::Order.is_all(MESSAGES, &both, &list(&[other.clone(), same.clone()])));
+        assert!(!Known::Order.is_all(MESSAGES, &both, &list(&[found.clone()])));
+        assert!(!Known::Order.is_all(MESSAGES, &both, &list(&[other, found.clone(), found])));
+        assert!(!is_known("another.lean", MESSAGES, &both, &turned));
+    }
 
     /// spec 042 FR12: a seed always picks the same files, as many as asked for, and another seed others.
     #[test]
