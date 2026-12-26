@@ -517,24 +517,27 @@ pub struct Wrong {
     pub files: Vec<String>,
 }
 
-/// The files whose time is known to be wrong, each with what it took when that was written down and why: they don't make the check
-/// red, but another one that's wrong does, and so does one of these that isn't any more, until its line goes (spec 040 FR121).
-pub const KNOWN: &[(&str, &str)] = &[(
-    "tests/bench/sym/simp_1.lean",
-    "296 G instructions beyond its imports, the reference's 21 (Dec 24, 2026): long tuples, compared again at each of their steps, as in \
-     1.12.0 (spec 014 FR88); comes back with a proof",
-)];
+/// Files whose time is known to be wrong, each with what it took when that was written down and why.
+pub type Known = [(&'static str, &'static str)];
 
-/// What `wrong` says once the files of [`KNOWN`] are taken out: what's wrong besides them, and the known ones that were measured and
-/// aren't wrong any more (`measured`: the ids that have a time).
-pub fn besides_known(wrong: Vec<Wrong>, measured: &[&str]) -> (Vec<Wrong>, Vec<&'static str>) {
-    let known = |f: &String| KNOWN.iter().any(|(k, _)| k == f);
+/// Those there are: they don't make the check red, but another one that's wrong does, and so does one of these that isn't any more, until
+/// its line goes (spec 040 FR121).
+pub const KNOWN: &Known = &[];
+
+/// What `wrong` says once the files of `of` ([`KNOWN`]) are taken out: what's wrong besides them, and the known ones that were measured
+/// and aren't wrong any more (`measured`: the ids that have a time).
+pub fn besides_known(
+    of: &Known,
+    wrong: Vec<Wrong>,
+    measured: &[&str],
+) -> (Vec<Wrong>, Vec<&'static str>) {
+    let known = |f: &String| of.iter().any(|(k, _)| k == f);
     let still: Vec<&str> = (wrong.iter())
         .flat_map(|w| w.files.iter())
         .filter(|f| known(f))
         .map(String::as_str)
         .collect();
-    let right = (KNOWN.iter())
+    let right = (of.iter())
         .map(|&(k, _)| k)
         .filter(|k| measured.contains(k) && !still.contains(k))
         .collect();
@@ -548,19 +551,19 @@ pub fn besides_known(wrong: Vec<Wrong>, measured: &[&str]) -> (Vec<Wrong>, Vec<&
 /// How many times more than once a file is measured, by itself, as long as it's one of [`to_measure_again`].
 pub const AGAIN: usize = 4;
 
-/// The files of `results` to be measured again, by themselves: those that look wrong and aren't in [`KNOWN`], and those in it that don't
-/// look wrong any more. (What else ran beside a file's imports alone makes them take longer, and what the file takes beyond them less. And a
+/// The files of `results` to be measured again, by themselves: those that look wrong and aren't in `of` ([`KNOWN`]), and those in it that
+/// don't look wrong any more. (What else ran beside a file's imports alone makes them take longer, and what the file takes beyond them less. And a
 /// known one that's as slow as before has nothing to tell: two of them take minutes.)
-pub fn to_measure_again(results: &[ItemResult]) -> Vec<String> {
+pub fn to_measure_again(of: &Known, results: &[ItemResult]) -> Vec<String> {
     let wrong: Vec<String> = (verdict(results).1.into_iter())
         .flat_map(|w| w.files)
         .collect();
-    let known = |f: &str| KNOWN.iter().any(|(known, _)| *known == f);
+    let known = |f: &str| of.iter().any(|(known, _)| *known == f);
     let looks_right = |f: &str| {
         let there = results.iter().any(|r| r.id == f);
         there && !wrong.iter().any(|w| w == f) && !is_nearly_wrong(results, f)
     };
-    let right = KNOWN.iter().map(|&(f, _)| f).filter(|f| looks_right(f));
+    let right = of.iter().map(|&(f, _)| f).filter(|f| looks_right(f));
     let others = wrong.iter().filter(|f| !known(f)).cloned();
     others.chain(right.map(String::from)).collect()
 }
@@ -950,14 +953,16 @@ mod tests {
             slean_usage: usage(ours),
             ..ItemResult::new(id, Mode::Elab)
         };
-        let (known, _) = KNOWN[0];
+        let list: &Known = &[("tests/known.lean", "since a day")];
+        let (known, _) = list[0];
         let again = |id: &str, ours: f64, imports: f64| {
-            to_measure_again(&[
+            let results = [
                 result(id, 5.0, ours),
                 result(&imports_of(id), 1.0, imports),
                 result("tests/b.lean", 5.0, 5.0),
                 result(&imports_of("tests/b.lean"), 1.0, 1.0),
-            ])
+            ];
+            to_measure_again(list, &results)
         };
         let none = Vec::<String>::new();
         // (four beyond its imports are the reference's, 13 are wrong, 7.5 nearly, 2 right)
@@ -967,26 +972,31 @@ mod tests {
         assert_eq!(again("tests/a.lean", 14.0, 1.0), ["tests/a.lean"]);
         assert_eq!(again("tests/a.lean", 14.0, 12.0), none);
         // (one that wasn't asked for isn't measured, either)
-        assert_eq!(to_measure_again(&[result("tests/b.lean", 5.0, 5.0)]), none);
+        let other = [result("tests/b.lean", 5.0, 5.0)];
+        assert_eq!(to_measure_again(list, &other), none);
     }
 
     /// spec 040 FR121: a file that is known to be wrong doesn't make the check red, another one beside it does, and so does the known one
     /// once it's right, until its line goes; one that wasn't measured says nothing.
     #[test]
     fn a_known_file_is_wrong_alone() {
-        let (known, _) = KNOWN[0];
+        let list: &Known = &[("tests/known.lean", "since a day")];
+        let (known, _) = list[0];
         let wrong = |files: &[&str]| Wrong {
             what: files.join(", "),
             files: files.iter().map(|f| f.to_string()).collect(),
         };
-        let (others, right) = besides_known(vec![wrong(&[known])], &[known]);
+        let (others, right) = besides_known(list, vec![wrong(&[known])], &[known]);
         assert!(others.is_empty() && right.is_empty());
-        let (others, right) =
-            besides_known(vec![wrong(&[known]), wrong(&["tests/b.lean"])], &[known]);
+        let (others, right) = besides_known(
+            list,
+            vec![wrong(&[known]), wrong(&["tests/b.lean"])],
+            &[known],
+        );
         assert_eq!((others.len(), right.len()), (1, 0));
-        let (others, right) = besides_known(vec![], &[known]);
+        let (others, right) = besides_known(list, vec![], &[known]);
         assert_eq!((others.len(), right), (0, vec![known]));
-        let (others, right) = besides_known(vec![], &[]);
+        let (others, right) = besides_known(list, vec![], &[]);
         assert!(others.is_empty() && right.is_empty());
         for (file, why) in KNOWN {
             assert!(file.ends_with(".lean") && !why.is_empty());
