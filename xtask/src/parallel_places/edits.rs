@@ -61,11 +61,8 @@ pub fn here(args: &[String]) -> Result<(), String> {
         all.sort();
         all[all.len() / 2].as_secs_f64() * 1e3
     };
-    println!(
-        "first word {:.1} ms, all said {:.1} ms",
-        ms(first),
-        ms(last)
-    );
+    let (first, last) = (ms(first), ms(last));
+    super::watch::tell(&format!("first word {first:.1} ms, all said {last:.1} ms"));
     Ok(())
 }
 

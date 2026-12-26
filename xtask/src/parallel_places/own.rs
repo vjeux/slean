@@ -13,9 +13,11 @@ const PIECES: [(&str, u64, usize); 3] = [
     ("100 us", 130_000, 500_000),
 ];
 
-/// How long each thread works, about, in microseconds; in a program in Lean a tenth of that, since a task may take many times as long as
-/// its piece.
+/// How long each thread works, about, in microseconds.
 const EACH: usize = 40_000;
+
+/// How long all of a program's in Lean work together at least: the time of its start has to be small beside it.
+const ALL: usize = 400_000;
 
 /// A way in which a thread comes to its next piece.
 struct Way {
@@ -96,7 +98,8 @@ fn halves(pieces: usize, piece: &(dyn Fn() + Sync)) {
     }
 }
 
-/// The program in Lean: the way, the threads, the pieces for each, and the bytes that a piece hashes.
+/// The program in Lean: the way, the threads, the pieces for each, and the bytes that a piece hashes. Its last line is how many nanoseconds the
+/// pieces took by the clock.
 pub const LEAN: &str =
     "@[noinline] def piece (s : String) (i : Nat) : UInt64 := hash s + i.toUInt64
 partial def inLoop (s : String) (n : Nat) (sum : UInt64) : UInt64 :=
@@ -110,10 +113,12 @@ def whole (tasks : List (Task UInt64)) : UInt64 := tasks.foldl (fun sum t => sum
 def main (args : List String) : IO Unit := do
   let [way, threads, pieces, bytes] := args | throw (.userError \"the way, threads, pieces, bytes\")
   let [threads, pieces, bytes] := [threads, pieces, bytes].map String.toNat! | return
-  let hands := (List.range threads).map fun i => Task.spawn fun _ =>
-    let s := \"\".pushn (Char.ofNat (97 + i % 26)) bytes
+  let texts := (List.range threads).map fun i => \"\".pushn (Char.ofNat (97 + i % 26)) bytes
+  let began ← IO.monoNanosNow
+  let hands := texts.map fun s => Task.spawn fun _ =>
     if way == \"loop\" then [Task.pure (inLoop s pieces 0)] else if way == \"chain\" then [chain s pieces] else crowd s pieces
   IO.println s!\"{hands.foldl (fun sum t => sum + whole t.get) 0}\"
+  IO.println s!\"{(← IO.monoNanosNow) - began}\"
 ";
 
 /// The seconds of processor time that this process (or, `of_children`, those that it waited for) has taken.
@@ -134,7 +139,7 @@ fn taken(_: bool) -> f64 {
 }
 
 /// One measurement in a process of its own (`--own-pieces-here WAY THREADS PIECES TURNS`), whose threads nothing before it has set:
-/// prints the seconds of processor time.
+/// prints the seconds of processor time and those of the clock.
 pub fn here(args: &[String]) -> Result<(), String> {
     let number = |i: usize| (args.get(i).and_then(|a| a.parse().ok())).ok_or("a number is missing");
     let way = args.first().and_then(|n| WAYS.iter().find(|w| w.name == n));
@@ -147,19 +152,21 @@ pub fn here(args: &[String]) -> Result<(), String> {
     };
     let (threads, pieces, turns) = (number(1)?, number(2)?, number(3)?);
     slean_base::concurrency::set_budget(threads);
-    let before = taken(false);
+    let (before, began) = (taken(false), Instant::now());
     run(threads, pieces, &|| piece(turns as u64));
-    println!("{}", taken(false) - before);
+    let clock = began.elapsed().as_secs_f64();
+    println!("{} {clock}", taken(false) - before);
     Ok(())
 }
 
-/// The seconds of processor time and of the clock that `command` takes.
+/// The seconds of processor time that `command` takes, a program of [`LEAN`], and those of the clock that it says its pieces took.
 fn timed(mut command: Command) -> Result<(f64, f64), String> {
-    let (before, began) = (taken(true), Instant::now());
+    let before = taken(true);
     let out = command.output().map_err(|e| format!("{command:?}: {e}"))?;
-    let clock = began.elapsed().as_secs_f64();
+    let said = String::from_utf8_lossy(&out.stdout);
+    let clock = said.lines().next_back().and_then(|l| l.parse::<f64>().ok());
     match out.status.success() {
-        true => Ok((taken(true) - before, clock)),
+        true => Ok((taken(true) - before, clock.unwrap_or(f64::NAN) / 1e9)),
         false => Err(format!(
             "{command:?}: {}\n{}",
             out.status,
@@ -168,8 +175,8 @@ fn timed(mut command: Command) -> Result<(f64, f64), String> {
     }
 }
 
-/// What a piece costs, by `way` with `threads` threads, in microseconds of processor time: the least of `runs`. `lean`: the program of
-/// [`LEAN`] as each side made it.
+/// What a piece costs, by `way` with `threads` threads, in microseconds of processor time, the least of `runs`; and how many threads were at work
+/// in that one: the processor time by the clock's. `lean`: the program of [`LEAN`] as each side made it.
 fn cost(
     way: &Way,
     lean: &Path,
@@ -177,10 +184,10 @@ fn cost(
     (turns, bytes): (u64, usize),
     pieces: usize,
     runs: usize,
-) -> Result<f64, String> {
-    let mut least = f64::INFINITY;
+) -> Result<(f64, f64), String> {
+    let mut least = (f64::INFINITY, 0.0);
     for _ in 0..runs {
-        let secs = match way.run {
+        let (secs, clock) = match way.run {
             Kind::Here(_) => {
                 let own = std::env::current_exe().map_err(|e| e.to_string())?;
                 let mut c = Command::new(own);
@@ -189,8 +196,9 @@ fn cost(
                     .args(numbers);
                 let out = c.output().map_err(|e| format!("{c:?}: {e}"))?;
                 let said = String::from_utf8_lossy(&out.stdout);
-                let secs = said.trim().parse();
-                secs.map_err(|_| format!("{c:?}: {}", String::from_utf8_lossy(&out.stderr)))?
+                let numbers = said.trim().split_once(' ');
+                let numbers = numbers.and_then(|(s, c)| Some((s.parse().ok()?, c.parse().ok()?)));
+                numbers.ok_or_else(|| format!("{c:?}: {}", String::from_utf8_lossy(&out.stderr)))?
             }
             Kind::Lean(how) => {
                 let run = |pieces: usize| {
@@ -201,13 +209,15 @@ fn cost(
                     timed(c)
                 };
                 // (its start, and the texts that the pieces read)
-                let (start, _) = run(0)?;
-                run(pieces)?.0 - start
+                let (start, all) = (run(0)?, run(pieces)?);
+                (all.0 - start.0, all.1)
             }
         };
-        least = least.min(secs);
+        if secs < least.0 {
+            least = (secs, secs / clock.max(f64::MIN_POSITIVE));
+        }
     }
-    Ok(least * 1e6 / (threads * pieces) as f64)
+    Ok((least.0 * 1e6 / (threads * pieces) as f64, least.1))
 }
 
 /// The table: for each length of a piece and each number of threads what a piece costs by each way, and how much of that isn't the piece's
@@ -220,10 +230,12 @@ pub fn table(
     for way in WAYS {
         println!("{}: {}", way.name, way.what);
     }
-    println!("piece\tway\tthreads\tprocessor us a piece\tover the loop's us");
+    println!(
+        "(with fewer threads at work than the loop's, a piece takes less processor time: two share a core)"
+    );
+    println!("piece\tway\tthreads\tprocessor us a piece\tover the loop's us\tthreads at work");
     for (name, turns, bytes) in PIECES {
         let us: usize = name.split(' ').next().and_then(|n| n.parse().ok()).unwrap();
-        let pieces = EACH / us;
         // (what a loop costs with that many threads is the measure of the others: two threads share a processor's core)
         let mut by_loop = std::collections::BTreeMap::new();
         for way in WAYS {
@@ -232,16 +244,19 @@ pub fn table(
                 Kind::Lean(_) => programs.iter().map(|(s, p)| (*s, p.clone())).collect(),
             };
             for (side, program) in sides {
-                let pieces = match way.run {
-                    Kind::Here(_) => pieces,
-                    Kind::Lean(_) => pieces / 10,
-                };
                 for &n in threads {
-                    let us = cost(way, &program, n, (turns, bytes), pieces, runs)?;
+                    // (a task may take many times as long as its piece)
+                    let pieces = match way.run {
+                        Kind::Here(_) => EACH / us,
+                        Kind::Lean("loop") => (EACH / us).max(ALL / us / n),
+                        Kind::Lean(_) => (EACH / 10 / us).max(ALL / us / n),
+                    };
+                    let (us, work) = cost(way, &program, n, (turns, bytes), pieces, runs)?;
                     let own = matches!(way.run, Kind::Lean(_));
                     let loops = *by_loop.entry((own, side, n)).or_insert(us);
                     let who = [way.name, side].join(" ");
-                    println!("{name}\t{}\t{n}\t{us:.2}\t{:+.2}", who.trim(), us - loops);
+                    let (who, over) = (who.trim(), us - loops);
+                    println!("{name}\t{who}\t{n}\t{us:.2}\t{over:+.2}\t{work:.1}");
                 }
             }
         }

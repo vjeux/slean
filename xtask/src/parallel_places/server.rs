@@ -54,7 +54,11 @@ pub fn here(args: &[String]) -> Result<(), String> {
     let mut times = times?;
     times.sort();
     let at = |share: usize| times[(times.len() - 1) * share / 100].as_micros();
-    println!("half within {} us, 99% within {} us", at(50), at(99));
+    super::watch::tell(&format!(
+        "half within {} us, 99% within {} us",
+        at(50),
+        at(99)
+    ));
     Ok(())
 }
 

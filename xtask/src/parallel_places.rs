@@ -433,6 +433,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         .collect();
     let dir = root.join("target/parallel-places");
     inputs::write(&dir)?;
+    std::fs::create_dir_all(dir.join("home")).map_err(|e| e.to_string())?;
     let given = args.value("toolchain").map(PathBuf::from);
     let own = given.unwrap_or_else(|| root.join("target/slean-toolchain"));
     let mut sides = vec![("slean", own)];
@@ -478,7 +479,9 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
                         let line = match best(&kit, input.run, n, beside, runs)? {
                             Ok(seen) => {
                                 if seen.exit != Some(0) {
-                                    wrong.push(format!("{name}: ended with {:?}", seen.exit));
+                                    let said = slean_oracle::process::tail(&dir.join(SAID), 20);
+                                    let how = format!("{name}: ended with {:?}: {said}", seen.exit);
+                                    wrong.push(how);
                                 }
                                 format!("{name}\t{}", seen.line(n.min(all)))
                             }
@@ -517,6 +520,9 @@ fn described(p: &Place) -> String {
     )
 }
 
+/// The file in the inputs' directory with what the last run said.
+const SAID: &str = "said";
+
 /// What's seen of `run` with `threads` threads beside `beside` that never rest, in the quickest of `runs` runs. The inner error: why it isn't
 /// run here.
 fn best(
@@ -533,7 +539,17 @@ fn best(
             Ok(c) => c,
             Err(why) => return Ok(Err(why)),
         };
-        let seen = watch::run(command, Duration::from_secs(1800))?;
+        let of = watch::Of {
+            within: Duration::from_secs(1800),
+            said: &kit.dir.join(SAID),
+            silent: matches!(run, Run::Export(_)),
+            asks: matches!(run, Run::Edits(..) | Run::Server { .. }),
+        };
+        let seen = watch::run(command, &of)?;
+        // (one that ends badly is the last: what it says is told)
+        if seen.exit != Some(0) {
+            return Ok(Ok(seen));
+        }
         if best.as_ref().is_none_or(|b| seen.clock < b.clock) {
             best = Some(seen);
         }
@@ -547,29 +563,23 @@ fn command(
     run: Run,
     threads: usize,
 ) -> Result<Result<std::process::Command, String>, String> {
-    let program = |name: &str| {
-        let bin = kit.toolchain.join("bin");
-        let mut c = std::process::Command::new(bin.join(name));
-        for (k, _) in std::env::vars_os() {
-            let k = k.to_string_lossy().into_owned();
-            let steers = ["LEAN", "LAKE", "SLEAN", "ELAN"];
-            if steers.iter().any(|s| k.starts_with(s)) {
-                c.env_remove(k);
-            }
-        }
-        let path = std::env::var_os("PATH").unwrap_or_default();
-        let path = std::iter::once(bin).chain(std::env::split_paths(&path));
-        c.env(
-            "PATH",
-            std::env::join_paths(path).expect("the toolchain's path"),
-        );
+    let users = |program: PathBuf| {
+        let mut c = slean_test_env::tools::users_command(program);
         // (a proof that's kept from an earlier run isn't made)
         c.env("SLEAN_PROOF_CACHE", "0").env("SLEAN_CDN", "0");
         c.env("LAKE_NO_CACHE", "1");
+        // (Lake reads a configuration in `HOME`)
+        c.env("HOME", kit.dir.join("home"));
         c.env("XDG_CACHE_HOME", kit.dir.join("cache"));
         c.env("LEAN_NUM_THREADS", threads.to_string());
         c.current_dir(&kit.dir);
         c
+    };
+    let program = |name: &str| users(kit.toolchain.join("bin").join(name));
+    let own = |task: &str| -> Result<std::process::Command, String> {
+        let mut c = users(std::env::current_exe().map_err(|e| e.to_string())?);
+        c.arg(task);
+        Ok(c)
     };
     // (`lean` has as many workers for tasks as the machine has processors, whatever the variable says)
     let workers = format!("-j{threads}");
@@ -638,11 +648,8 @@ fn command(
         }
         Run::Packs(package) => {
             whole(lake(package))?;
-            let own = std::env::current_exe().map_err(|e| e.to_string())?;
-            let mut c = std::process::Command::new(own);
-            c.env("LEAN_NUM_THREADS", threads.to_string());
-            c.arg("pack-package")
-                .arg(kit.dir.join(package).join(".lake/build/lib/lean"));
+            let mut c = own("pack-package")?;
+            c.arg(kit.dir.join(package).join(".lake/build/lib/lean"));
             c.arg(kit.dir.join("one.slean"))
                 .arg("--compact")
                 .arg(kit.dir.join("one.compact"));
@@ -654,25 +661,18 @@ fn command(
             bytes,
         } => {
             whole(lake("web_server"))?;
-            let own = std::env::current_exe().map_err(|e| e.to_string())?;
-            let mut c = std::process::Command::new(own);
-            c.args(["parallel-places", "--server-here"]);
+            let mut c = own("parallel-places")?;
+            c.arg("--server-here");
             c.arg(kit.dir.join("web_server/.lake/build/bin/main"));
             c.args([connections, requests, bytes].map(|n| n.to_string()));
-            c.env("LEAN_NUM_THREADS", threads.to_string())
-                .current_dir(&kit.dir);
             c
         }
         Run::Edits(file, line) => {
-            let own = std::env::current_exe().map_err(|e| e.to_string())?;
-            let mut c = std::process::Command::new(own);
-            c.args(["parallel-places", "--edits-here"])
-                .arg(kit.toolchain.join("bin/lean"));
+            let mut c = own("parallel-places")?;
+            c.arg("--edits-here").arg(kit.toolchain.join("bin/lean"));
             c.arg(kit.dir.join(format!("{file}.lean")))
                 .arg(format!("at {line}"))
                 .arg(&workers);
-            c.env("LEAN_NUM_THREADS", threads.to_string())
-                .current_dir(&kit.dir);
             c
         }
     }))
@@ -754,6 +754,22 @@ mod tests {
                     p.name
                 );
             }
+        }
+    }
+
+    /// spec 010 FR105: a run finds nothing in the user's own directory, neither a program's nor one that a process of this one starts.
+    #[test]
+    fn a_runs_home_is_its_own() {
+        let kit = Kit {
+            toolchain: "/t".into(),
+            dir: "/d".into(),
+            mathlib: None,
+        };
+        for run in [Run::Module("a"), Run::Edits("a", 0)] {
+            let c = command(&kit, run, 4).unwrap().unwrap();
+            let homes = c.get_envs().filter(|(k, _)| *k == "HOME");
+            let homes: Vec<_> = homes.map(|(_, v)| v.map(Path::new)).collect();
+            assert_eq!(homes, [Some(Path::new("/d/home"))], "{run:?}");
         }
     }
 
