@@ -199,7 +199,8 @@ impl EGraphSlot {
         )
     }
 
-    /// Appends a fresh singleton node to this slot and returns its [`NodeId`].
+    /// `mkENodeCore`: a node for `e`, a class of its own, over the one that it has if it has one: nothing stays of what the first one says. (Lean
+    /// gives a lambda a second one: what it does first, the equations for function extensionality, takes the lambda in.)
     #[allow(clippy::too_many_arguments)]
     pub(crate) fn mk_node(
         &mut self,
@@ -226,6 +227,16 @@ impl EGraphSlot {
         if fun_cc {
             flags |= node_flag::FUN_CC;
         }
+        if let Some(id) = self.core.find(addr) {
+            self.core
+                .mk_node_again(id, generation, gmt, flags, congr_kind, &congr_args);
+            let i = id.0 as usize;
+            self.proofs[i] = None;
+            self.solver_terms[i] = SolverTerms::nil();
+            self.diags[i] = diag;
+            self.push_objs(e, EMatchDiagSource::other());
+            return id;
+        }
         let id = self.core.mk_node(
             addr,
             expr_hash,
@@ -237,6 +248,13 @@ impl EGraphSlot {
         );
         self.push_objs(e, diag);
         id
+    }
+
+    /// `exprs` has the term of `id` once more.
+    pub(super) fn list_again(&mut self, id: NodeId) {
+        self.core.list_again(id);
+        let e = self.exprs[id.0 as usize].clone();
+        self.push_objs(e, EMatchDiagSource::other());
     }
 
     /// How `e` is congruent to others, and the flags that say what kind of term it is.

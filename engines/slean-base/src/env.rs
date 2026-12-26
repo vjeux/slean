@@ -243,6 +243,10 @@ pub const LOG_AREAS: &[Entry] = &[
         "Each time a pack-held module's deferred entries of an extension (spec 017 FR59) are built whole, not one entry alone: how many, and their row of the pack.",
     ),
     e(
+        "write-pieces",
+        "Each round in which elements of an array of a module's file are written in pieces, on several threads (spec 017 FR85): how many, what the pieces held together of what they may, and whether they stopped.",
+    ),
+    e(
         "incr",
         "A run with `--incr-load`: the edit's commands, whether the commands after them were spliced from the snapshot or why not, and how each extension the edited commands changed was written in either run (spec 043 FR1).",
     ),
@@ -613,6 +617,10 @@ pub const DEBUG_FLAGS: &[Entry] = &[
     e(
         "import-rescan-check",
         "Each later import pass also rescans every module, compared structurally (spec 017 FR25).",
+    ),
+    e(
+        "write-in-pieces",
+        "Each array of a module's file is written in five pieces from its second element on, on several threads: the test of spec 017 FR85, for whole suites.",
     ),
     e(
         "compact",
