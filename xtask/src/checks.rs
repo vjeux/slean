@@ -560,6 +560,10 @@ const ASKED_FOR: &[(&str, &str)] = &[
     ("export-diff", "/leanexport "),
     // What it's for: slean's checker and exporter on stock Lean's own library.
     ("oracle lean-core", ": runs on another toolchain: "),
+    // The files with a mistake that end stock Lean's process so, too: the check has no answer there, and says that they differ where slean's
+    // alone ends (spec 040 FR125).
+    ("mutant-fuzz", ".lean: stack overflow: "),
+    ("mutant-fuzz", ".lean: INTERNAL PANIC: "),
     // The package with the modules that end in the middle, and the files that call a function nobody wrote.
     ("errors-alone", "/errors-alone/build-slean: "),
     (
@@ -2704,6 +2708,13 @@ mod tests {
             );
             assert!(crashes(check, end).is_empty());
         }
+        // (a line as slean leaves it: of an end that stock Lean's process has on such a file, and of one that it never has)
+        let of = |how: &str| {
+            let at = "7 in /tmp/slean-mutant-fuzz-3/1901: /t/bin/lean replace.lean";
+            crashes("mutant-fuzz --slean {lean}", &format!("{at}: {how}: x\n")).len()
+        };
+        let ends = ["stack overflow", "INTERNAL PANIC", "Rust panic"];
+        assert_eq!(ends.map(of), [0, 0, 1]);
         let found = Found {
             right: false,
             said: "1 process(es) crashed".into(),
