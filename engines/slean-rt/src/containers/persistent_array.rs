@@ -32,7 +32,7 @@ fn node_ref(n: &Obj) -> (bool, &LArray<Obj>) {
 /// are any numbers (spec 002 FR36).
 fn fields(t: &Obj) -> (&Obj, &LArray<Obj>, &Nat, &Nat, usize) {
     let c = t
-        .ctor_of(0, 4, 8)
+        .structure(4, 8)
         .unwrap_or_else(|| panic!("PersistentArray: not an array: {t:?}"));
     (
         c.field(0),

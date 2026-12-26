@@ -2974,16 +2974,17 @@ pub unsafe fn deep_copy(o: b_lean_obj_arg) -> lean_obj_res {
             }
             let tag = lean_ptr_tag(src);
             let new_o = if tag <= LeanMaxCtorTag {
-                let sz = crate::object::lean_object_byte_size(src);
-                let num_objs = lean_ctor_num_objs(src) as usize;
+                let num_objs = crate::object::own_fields(src) as usize;
+                let head = |fields: usize| core::mem::size_of::<lean_ctor_object>() + fields * 8;
+                let from = head(lean_ctor_num_objs(src) as usize);
+                let scalars = crate::object::lean_object_byte_size(src) - from;
                 // fits: a constructor's size, a small object's
-                let n = lean_alloc_ctor_memory(sz as u32);
+                let n = lean_alloc_ctor_memory((head(num_objs) + scalars) as u32);
                 lean_set_st_header(n, tag as u32, num_objs as u32);
-                let off = core::mem::size_of::<lean_ctor_object>() + num_objs * 8;
                 core::ptr::copy_nonoverlapping(
-                    (src as *const u8).add(off),
-                    (n as *mut u8).add(off),
-                    sz - off,
+                    (src as *const u8).add(from),
+                    (n as *mut u8).add(head(num_objs)),
+                    scalars,
                 );
                 let (src_objs, new_objs) = (lean_ctor_obj_cptr(src), lean_ctor_obj_cptr(n));
                 for i in 0..num_objs {

@@ -101,34 +101,79 @@ impl Obj {
         })
     }
 
-    /// The constructor number `tag` with `num_objs` object fields and at least `scalar_size` bytes of scalars, `None` for
-    /// anything else: what a structure's getter reads through. The two numbers stand side by side in the header, and one
-    /// comparison asks for both (spec 016 FR17).
+    /// The constructor number `tag` of its type, which has `num_objs` object fields and `scalar_size` bytes of scalars: `None`
+    /// for anything else. The two numbers stand side by side in the header, and one comparison asks for both (spec 016 FR17).
+    ///
+    /// The object may have more fields than its type (spec 016 FR18, [`Ctor::has_shape`]); the view has as many as asked for.
     #[inline(always)]
     pub fn ctor_of(&self, tag: u8, num_objs: u8, scalar_size: usize) -> Option<Ctor<'_>> {
+        let c = Ctor {
+            obj: self,
+            tag,
+            num_objs: num_objs as usize,
+            scalar_size: self.behind(num_objs)?,
+        };
+        let is = match self.is_made_as(tag, num_objs) {
+            true => scalar_size == 0 || c.scalar_size >= scalar_size,
+            false => scalar_size == 0 && self.is_longer(tag, num_objs),
+        };
+        is.then_some(c)
+    }
+
+    /// The constructor of a structure with `num_objs` object fields and `scalar_size` bytes of scalars, whatever number it
+    /// says and however many fields more it has (spec 016 FR18): what a structure's getter reads through. `None` for an
+    /// object that hasn't what the structure has.
+    #[inline(always)]
+    pub fn structure(&self, num_objs: u8, scalar_size: usize) -> Option<Ctor<'_>> {
+        let c = Ctor {
+            obj: self,
+            tag: 0,
+            num_objs: num_objs as usize,
+            scalar_size: self.behind(num_objs)?,
+        };
+        let is = match self.is_made_as(0, num_objs) {
+            true => scalar_size == 0 || c.scalar_size >= scalar_size,
+            false => self.is_like(num_objs, scalar_size),
+        };
+        is.then_some(c)
+    }
+
+    /// Whether the object is the constructor number `tag` with exactly `num_objs` object fields, by one comparison.
+    #[inline(always)]
+    fn is_made_as(&self, tag: u8, num_objs: u8) -> bool {
         const KIND: usize = std::mem::offset_of!(lean_object, m_other);
         const { assert!(std::mem::offset_of!(lean_object, m_tag) == KIND + 1) };
-        if self.is_scalar() || tag > LeanMaxCtorTag {
+        // SAFETY: the header of an object that isn't a scalar (as those who ask know): `m_other`, which is a constructor's
+        // number of object fields, and `m_tag` right behind it.
+        let kind = unsafe { self.ptr.cast::<u8>().add(KIND).cast::<[u8; 2]>().read() };
+        tag <= LeanMaxCtorTag && u16::from_ne_bytes(kind) == u16::from_ne_bytes([num_objs, tag])
+    }
+
+    /// How many bytes the object has behind `num_objs` object fields; none is a scalar's answer.
+    #[inline(always)]
+    fn behind(&self, num_objs: u8) -> Option<usize> {
+        if self.is_scalar() {
             return None;
         }
-        // SAFETY: the header of an object that isn't a scalar: `m_other`, which is a constructor's number of object fields,
-        // `m_tag` right behind it, and the object's size, as for `ctor`.
-        let (kind, size) = unsafe {
-            (
-                self.ptr.cast::<u8>().add(KIND).cast::<[u8; 2]>().read(),
-                (*self.ptr).m_cs_sz as usize,
-            )
-        };
-        let num = num_objs as usize;
-        let has = size.saturating_sub(8 + 8 * num);
-        (u16::from_ne_bytes(kind) == u16::from_ne_bytes([num_objs, tag])
-            && (scalar_size == 0 || has >= scalar_size))
-            .then_some(Ctor {
-                obj: self,
-                tag,
-                num_objs: num,
-                scalar_size: has,
-            })
+        // SAFETY: the header of an object that isn't a scalar: its size, as for `ctor`.
+        let size = unsafe { (*self.ptr).m_cs_sz } as usize;
+        Some(size.saturating_sub(8 + 8 * num_objs as usize))
+    }
+
+    /// Whether the object, whose header isn't what a constructor `tag` with `num_objs` object fields has, is one with more.
+    #[cold]
+    #[inline(never)]
+    fn is_longer(&self, tag: u8, num_objs: u8) -> bool {
+        self.ctor()
+            .is_some_and(|c| c.tag == tag && c.has_shape(num_objs as usize, 0))
+    }
+
+    /// Whether the object, whose header isn't what a structure's constructor has, has all that the structure has.
+    #[cold]
+    #[inline(never)]
+    fn is_like(&self, num_objs: u8, scalar_size: usize) -> bool {
+        self.ctor()
+            .is_some_and(|c| c.has_shape(num_objs as usize, scalar_size))
     }
 
     /// Whether `self` and `other` are the same object (or equal scalars).
@@ -467,11 +512,26 @@ impl<'a> Ctor<'a> {
         self.scalar_size
     }
 
-    /// Whether the object has `num_objs` object fields and at least `scalar_size` scalar bytes
-    /// (the layout of the constructor the caller expects).
+    /// Whether the object has what a constructor with `num_objs` object fields and `scalar_size` bytes of scalars has.
+    ///
+    /// It may have more object fields (spec 016 FR18): the runtime keeps some of its own there (a `Child`'s process since Lean
+    /// 4.37, slean's store of a `grind` goal in its map), and Lean's code, which goes by the type alone, writes the next value
+    /// of as many fields into the memory of one that nobody has any more. A type with scalars has them right behind its
+    /// objects, so that such an object has as many objects as it.
     #[inline]
     pub fn has_shape(&self, num_objs: usize, scalar_size: usize) -> bool {
-        self.num_objs == num_objs && self.scalar_size >= scalar_size
+        match scalar_size {
+            0 => self.num_objs >= num_objs,
+            _ => self.num_objs == num_objs && self.scalar_size >= scalar_size,
+        }
+    }
+
+    /// [`Ctor::fields`] without what slean keeps behind those of the object's type (spec 016 FR18): the fields as Lean's own runtime
+    /// has them.
+    pub fn own_fields(&self) -> &'a [Obj] {
+        // SAFETY: `obj` is a live constructor, held for `'a`.
+        let own = unsafe { slean_rt::object::own_fields(self.obj.ptr) };
+        &self.fields()[..own as usize]
     }
 
     /// The object fields (borrowed), bounds-checked once: a slice pattern (`let [f, a] =
@@ -502,8 +562,11 @@ impl<'a> Ctor<'a> {
         if off + size > self.scalar_size {
             scalar_out_of_range(off, size, self.scalar_size);
         }
-        // SAFETY: the range is inside the object's scalar area.
-        unsafe { lean_ctor_scalar_cptr(self.obj.ptr).add(off) }
+        // SAFETY: the range is inside the object, behind the object fields that this view has.
+        unsafe {
+            let area = lean_ctor_obj_cptr(self.obj.ptr).add(self.num_objs);
+            area.cast::<u8>().add(off)
+        }
     }
 
     /// The scalar at byte `off` of the scalar area (after the `usize` fields, which start it).
@@ -643,12 +706,12 @@ impl<'a> CtorMut<'a> {
     /// Replaces the constructor's tag (`lean_ctor_set_tag`): compiled code's reuse of an exclusive
     /// cell for the constructor `tag` of `num_objs` object fields and `scalar_size` scalar bytes,
     /// which must be the cell's own layout (Lean's reset/reuse reuses a cell only for a
-    /// constructor of the same shape).
+    /// constructor of the same shape; one with more is as good, spec 016 FR18).
     #[inline]
     pub fn set_tag(&mut self, tag: u8, num_objs: usize, scalar_size: usize) {
         assert!(tag <= LeanMaxCtorTag);
         assert!(
-            num_objs == self.num_objs && scalar_size == self.scalar_size,
+            num_objs <= self.num_objs && scalar_size <= self.scalar_size,
             "reuse of a cell of {} fields and {} scalar bytes for a constructor of {num_objs} and {scalar_size}",
             self.num_objs,
             self.scalar_size

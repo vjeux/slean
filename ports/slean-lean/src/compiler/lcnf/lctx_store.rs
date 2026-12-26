@@ -77,12 +77,10 @@ impl MirrorMap {
 
     /// The Lean map `m` (a `Std.HashMap FVarId V`), cell for cell.
     pub fn of_lean(m: &Obj) -> Self {
-        let Some(c) = m.ctor().filter(|c| c.tag() == 0) else {
+        let Some(c) = m.structure(2, 0) else {
             not_a_map(m)
         };
-        let [size, buckets] = c.fields() else {
-            not_a_map(m)
-        };
+        let (size, buckets) = (c.field(0), c.field(1));
         let size = Nat::cast_ref(size)
             .to_small()
             .expect("a hash map's size fits a scalar");
@@ -93,12 +91,10 @@ impl MirrorMap {
             let mut l = b;
             let mut prev: u32 = EMPTY;
             while l.unbox() != Some(0) {
-                let Some(c) = l.ctor().filter(|c| c.tag() == 1) else {
+                let Some(c) = l.ctor_of(1, 3, 0) else {
                     not_a_map(m)
                 };
-                let [k, v, tail] = c.fields() else {
-                    not_a_map(m)
-                };
+                let (k, v, tail) = (c.field(0), c.field(1), c.field(2));
                 let key = FVarId::cast_ref(k).clone();
                 let idx = cells.len() as u32;
                 cells.push(Cell {
@@ -378,7 +374,7 @@ impl Maps {
 fn lctx_fields(l: &LCtx) -> &[Obj] {
     let c = l
         .obj()
-        .ctor_of(0, 6, 0)
+        .structure(6, 0)
         .unwrap_or_else(|| panic!("LCtx: not a LCtx: {:?}", l.obj()));
     c.fields()
 }

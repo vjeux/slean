@@ -71,11 +71,11 @@ impl<const COMPARE_BINDER_INFO: bool> BudgetedEq<COMPARE_BINDER_INFO> {
             return true;
         }
         if let Some(c) = o.ctor() {
-            let n = c.num_objs();
-            if !self.consume(n) {
+            let fields = c.own_fields();
+            if !self.consume(fields.len()) {
                 return false;
             }
-            return (0..n).all(|i| self.charge_payload(c.field(i)));
+            return fields.iter().all(|f| self.charge_payload(f));
         }
         if o.is_array() {
             let a = LArray::<Obj>::cast_ref(o);

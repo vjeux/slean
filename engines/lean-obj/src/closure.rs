@@ -835,7 +835,8 @@ pub fn decode_est_out(r: Obj) -> Result<Obj, Obj> {
         "EST.Out: ok or error with one field"
     );
     let ok = c.tag() == 0;
-    let v = if r.is_exclusive() {
+    // (one with more fields than its type is let go of with what is in them, spec 016 FR18)
+    let v = if r.is_exclusive() && c.num_objs() == 1 {
         // SAFETY: an exclusive `EST.Out`: its field's reference moves to us and the slot gets a
         // boxed scalar, so the cell stays a valid object until it is reused or dropped.
         let v = unsafe {
