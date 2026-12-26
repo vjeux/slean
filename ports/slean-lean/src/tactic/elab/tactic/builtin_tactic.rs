@@ -219,22 +219,23 @@ pub fn eval_any_goals(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
     Ok(())
 }
 
-/// `evalChoiceAux choiceStx i`: the first alternative that does not decline the syntax.
+/// `evalChoiceAux choiceStx i`: the first alternative that does not decline the syntax. One that fails otherwise has said nothing:
+/// `catchInternalId` is by `TacticM`'s own `try`, which goes back to the state before it, whatever it does with the exception then.
 pub fn eval_choice_aux(t: &mut TacticM<'_>, choice_stx: &Syntax, i: usize) -> TacticResult<()> {
     if i >= syntax::num_args(choice_stx) {
         return throw_unsupported_syntax();
     }
     let tactic = syntax::arg(choice_stx, i);
-    lean_obj::except::catch_internal_id(
-        t,
-        {
-            use lean_types::lean::internal_exception_id::InternalExceptionIdApi;
-            crate::lean_globals::lean::elab::exception::UNSUPPORTED_SYNTAX_EXCEPTION_ID
-                .get()
-                .idx()
-                .to_small()
-                .expect("a small id")
-        },
+    use lean_obj::except::LeanException as _;
+    let declines = {
+        use lean_types::lean::internal_exception_id::InternalExceptionIdApi;
+        crate::lean_globals::lean::elab::exception::UNSUPPORTED_SYNTAX_EXCEPTION_ID
+            .get()
+            .idx()
+            .to_small()
+            .expect("a small id")
+    };
+    t.try_catch_restore(
         |t| {
             eval_tactic(t, tactic.clone())?;
             // v4.33-v4.35 record no choice resolution (spec 036).
@@ -243,7 +244,10 @@ pub fn eval_choice_aux(t: &mut TacticM<'_>, choice_stx: &Syntax, i: usize) -> Ta
 
             Ok(())
         },
-        |t, _| eval_choice_aux(t, choice_stx, i + 1),
+        |t, ex| match ex.internal_id() == Some(declines) {
+            true => eval_choice_aux(t, choice_stx, i + 1),
+            false => Err(ex),
+        },
     )
 }
 

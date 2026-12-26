@@ -201,7 +201,6 @@ pub fn elab_term_into_spec_theorem(
     stx: &lean_types::init::prelude::Syntax,
     expected_ty: &Expr,
 ) -> crate::tactic::runtime::TacticResult<DoSpecAttrSpecTheorem> {
-    use crate::tactic::runtime::TacticOps;
     use lean_types::lean::expr::ExprView;
     let prio = Nat::small(1000);
     if matches!(
@@ -232,7 +231,9 @@ pub fn elab_term_into_spec_theorem(
             _ => throw_error(meta_t(t), m!("invalid spec")),
         };
     }
-    t.try_catch_restore(
+    // (`catch e : Exception` is `tryCatchThe`, which is by the monad under `TacticM`: what the term said stays)
+    lean_obj::except::try_catch(
+        t,
         |t| {
             let (prf, _mvars) = crate::tactic::elab::tactic::elab_term::elab_term_with_holes(
                 t,
