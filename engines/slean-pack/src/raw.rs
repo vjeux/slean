@@ -236,6 +236,8 @@ pub struct Pack {
     below: slean_base::sync::OnceLock<Result<Arc<Below>, Error>>,
     /// [`Pack::file`].
     file: Option<Arc<Opened>>,
+    /// [`Pack::is_read`].
+    is_read: bool,
 }
 
 /// See [`Pack::below`], by the package.
@@ -334,9 +336,18 @@ impl Pack {
         map: Arc<slean_olean::archive::ReadOnlyMap>,
         file: slean_base::file::Place,
     ) -> Result<Pack, Error> {
-        let of = Of::File(file);
+        let (of, is_read) = (Of::File(file), !map.is_mapped());
         let pack = Pack::open(map)?;
-        Ok(Pack { of, ..pack })
+        Ok(Pack {
+            of,
+            is_read,
+            ..pack
+        })
+    }
+
+    /// Whether its file isn't mapped but was read into memory, which it takes for as long as somebody has the pack.
+    pub fn is_read(&self) -> bool {
+        self.is_read
     }
 
     /// Whether it was opened as the file `file`, itself or as a compact pack.
@@ -496,6 +507,7 @@ impl Pack {
         Ok(Pack {
             below: Default::default(),
             file: None,
+            is_read: false,
             bytes,
             of,
             profile,

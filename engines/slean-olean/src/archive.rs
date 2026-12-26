@@ -21,27 +21,31 @@ const AT_BASE: libc::c_int = libc::MAP_FIXED_NOREPLACE;
 #[cfg(all(unix, not(target_os = "linux")))]
 const AT_BASE: libc::c_int = 0;
 
-/// How many of [`map_at`]'s mappings the process has.
+/// How many mappings of files the process has: regions ([`map_at`]) and whole files ([`map_file`]).
 static MAPPED: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
 
-/// How many [`map_at`] may make: Linux gives a process `vm.max_map_count` mappings in all, 65,530
+/// How many it may have (spec 010 FR93): Linux gives a process `vm.max_map_count` mappings in all, 65,530
 /// where nobody raised it, and one that has them all gets no memory for its heap or a thread's stack
-/// either. A quarter is left for those (a heap of 1 GB has some 170): a region past that is read into
-/// memory (one a program frees stays mapped, spec 003 FR17).
+/// either. A quarter is left for those and for terms that are made late (`import Mathlib` from `.olean` files has 45,300
+/// for its files): what's read past that lies in memory (a region that a program frees stays mapped, spec 003 FR17).
 #[cfg(target_os = "linux")]
 fn most_mapped() -> usize {
     static MOST: slean_base::sync::OnceLock<usize> = slean_base::sync::OnceLock::new();
-    *MOST.get_or_init(|| {
-        let max = std::fs::read_to_string("/proc/sys/vm/max_map_count");
-        most_mapped_of(max.ok().as_deref())
-    })
+    *MOST.get_or_init(|| most_mapped_of(slean_base::mem::most_mappings()))
 }
 
-/// [`most_mapped`] where `/proc/sys/vm/max_map_count` reads `max`.
+/// [`most_mapped`] where a process may have `all` mappings.
 #[cfg(target_os = "linux")]
-fn most_mapped_of(max: Option<&str>) -> usize {
-    let max: Option<usize> = max.and_then(|m| m.trim().parse().ok());
-    max.unwrap_or(65_530) / 4 * 3
+fn most_mapped_of(all: usize) -> usize {
+    all / 4 * 3
+}
+
+/// Whether the process has as many mappings of files as it may.
+fn is_full() -> bool {
+    #[cfg(target_os = "linux")]
+    return MAPPED.load(std::sync::atomic::Ordering::Relaxed) >= most_mapped();
+    #[cfg(not(target_os = "linux"))]
+    false
 }
 
 /// Maps `len` bytes of the file `fd` from `offset`, read-only until [`let_write`] says otherwise, or
@@ -59,14 +63,13 @@ pub fn map_at(
     at: u64,
     anywhere: bool,
 ) -> Result<*mut u8, i32> {
-    use std::sync::atomic::Ordering::Relaxed;
     #[cfg(target_os = "linux")]
-    if MAPPED.load(Relaxed) >= most_mapped() {
+    if is_full() {
         return Err(libc::ENOMEM);
     }
     let mapped = map_at_(fd, offset, len, at, anywhere);
     if mapped.is_ok() {
-        MAPPED.fetch_add(1, Relaxed);
+        MAPPED.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
     }
     mapped
 }
@@ -268,26 +271,48 @@ pub unsafe fn unmap_at(ptr: *mut u8, len: usize) {
     }
 }
 
-/// A whole file mapped read-only ([`map_readonly`]): its bytes, and which file it is.
-pub struct ReadOnlyMap(memmap2::Mmap, Place);
+/// A whole file, read-only ([`map_readonly`]): its bytes, and which file it is.
+pub struct ReadOnlyMap(Bytes, Place);
+
+enum Bytes {
+    Mapped(memmap2::Mmap),
+    /// Read into memory, as the process has as many mappings of files as it may.
+    Read(Box<[u8]>),
+}
+
+impl Drop for Bytes {
+    fn drop(&mut self) {
+        if let Bytes::Mapped(_) = self {
+            MAPPED.fetch_sub(1, std::sync::atomic::Ordering::Relaxed);
+        }
+    }
+}
 
 impl ReadOnlyMap {
     /// The file mapped (asked of what was opened, not of its path).
     pub fn place(&self) -> Place {
         self.1
     }
+
+    /// Whether it's mapped, and not read into memory.
+    pub fn is_mapped(&self) -> bool {
+        matches!(self.0, Bytes::Mapped(_))
+    }
 }
 
 impl std::ops::Deref for ReadOnlyMap {
     type Target = [u8];
     fn deref(&self) -> &[u8] {
-        &self.0
+        match &self.0 {
+            Bytes::Mapped(map) => map,
+            Bytes::Read(bytes) => bytes,
+        }
     }
 }
 
 impl AsRef<[u8]> for ReadOnlyMap {
     fn as_ref(&self) -> &[u8] {
-        &self.0
+        self
     }
 }
 
@@ -300,16 +325,38 @@ pub fn map_readonly(path: &Path) -> Option<ReadOnlyMap> {
     map_file(&file, place).ok()
 }
 
-/// The open file `file`, which is at `place`, mapped read-only, whole; an error when it's empty.
+/// The open file `file`, which is at `place`, mapped read-only, whole; an error when it's empty. (Where the process has as many mappings of files as
+/// it may, or the system gives it none more, it's read into memory: what it says is the same. But not one of 64 MiB or more: there are few of these, a
+/// package's pack above all, and none is worth its memory.)
 pub(crate) fn map_file(file: &std::fs::File, place: Place) -> std::io::Result<ReadOnlyMap> {
-    if file.metadata()?.len() == 0 {
+    let len = file.metadata()?.len();
+    if len == 0 {
         return Err(std::io::ErrorKind::UnexpectedEof.into());
+    }
+    let read = || {
+        let mut bytes = vec![0; len as usize].into_boxed_slice();
+        crate::file::read_whole_at(file, &mut bytes, 0)?;
+        Ok(ReadOnlyMap(Bytes::Read(bytes), place))
+    };
+    let may_read = len < 64 << 20;
+    if is_full() && may_read {
+        return read();
     }
     // SAFETY: a read-only private mapping (MAP_PRIVATE, PROT_READ) of the whole file; the files
     // mapped so are written to a temporary file and renamed into place, never modified or
     // truncated under readers (a mapping keeps the replaced file's pages).
-    let map = unsafe { memmap2::MmapOptions::new().map_copy_read_only(file) }?;
-    Ok(ReadOnlyMap(map, place))
+    let map = match unsafe { memmap2::MmapOptions::new().map_copy_read_only(file) } {
+        Err(e) if e.kind() == std::io::ErrorKind::OutOfMemory && may_read => return read(),
+        Err(e) => {
+            return Err(std::io::Error::new(
+                e.kind(),
+                slean_base::mem::why_not_mapped(&e),
+            ));
+        }
+        Ok(map) => map,
+    };
+    MAPPED.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    Ok(ReadOnlyMap(Bytes::Mapped(map), place))
 }
 
 /// A whole file mapped shared and writable ([`map_writable`]): its bytes, written through to the
@@ -582,12 +629,56 @@ pub fn key_of(bytes: &[u8]) -> u128 {
 mod mapping_tests {
     use super::*;
 
-    /// spec 003 FR17: regions are given three quarters of the mappings a process may have.
+    /// spec 003 FR17, spec 010 FR93: files are given three quarters of the mappings that a process may have.
     #[test]
     #[cfg(target_os = "linux")]
     fn some_mappings_are_left_for_the_heap() {
-        assert_eq!(most_mapped_of(Some("65530\n")), 49_146);
-        assert_eq!(most_mapped_of(None), 49_146);
-        assert_eq!(most_mapped_of(Some("1048576")), 786_432);
+        assert_eq!(most_mapped_of(65_530), 49_146);
+        assert_eq!(most_mapped_of(1 << 20), 786_432);
+    }
+
+    /// spec 010 FR93: a file past those is read, whole files and regions alike, and what's let go of makes room again.
+    #[test]
+    #[cfg(target_os = "linux")]
+    fn a_file_past_the_limit_is_read() {
+        let out = std::process::Command::new(std::env::current_exe().unwrap())
+            .args([
+                "archive::mapping_tests::child_opens_many",
+                "--exact",
+                "--ignored",
+            ])
+            .env("SLEAN_TUNE", "mappings-allowed=400")
+            .output()
+            .unwrap();
+        let said = String::from_utf8_lossy(&out.stdout) + String::from_utf8_lossy(&out.stderr);
+        assert!(out.status.success(), "{said}");
+    }
+
+    #[test]
+    #[cfg(target_os = "linux")]
+    #[ignore = "a_file_past_the_limit_is_read starts it"]
+    fn child_opens_many() {
+        let dir = std::env::temp_dir().join(format!("slean-many-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let text = |i: usize| format!("file {i}").repeat(1000);
+        let open = |i: usize| {
+            let path = dir.join(i.to_string());
+            std::fs::write(&path, text(i)).unwrap();
+            map_readonly(&path).unwrap()
+        };
+        let mapped = || {
+            let maps = std::fs::read_to_string("/proc/self/maps").unwrap();
+            maps.lines().filter(|l| l.contains("slean-many-")).count()
+        };
+        let mut all: Vec<_> = (0..500).map(open).collect();
+        assert_eq!(mapped(), 300);
+        assert!((0..500).all(|i| all[i][..] == *text(i).as_bytes()));
+        assert_eq!(map_at(-1, 0, 4096, 1 << 40, true), Err(libc::ENOMEM));
+        all.drain(100..200);
+        assert_eq!(mapped(), 200);
+        all.extend((500..700).map(open));
+        assert_eq!(mapped(), 300);
+        assert!((500..700).all(|i| all[i - 100][..] == *text(i).as_bytes()));
+        std::fs::remove_dir_all(dir).unwrap();
     }
 }

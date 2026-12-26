@@ -131,7 +131,7 @@ order, so somebody else can read one page of a range while another one is still 
 | `Said` | `engines/slean-pages/src/words.rs` `Words::is_open` | `9d9c2f58` |
 | `looks`, `givesUp` | `engines/slean-pages/src/words.rs` `Words::wait` | `8f972fbf` |
 | `says` | `engines/slean-pages/src/words.rs` `Words::open` | `30476b76` |
-| `writes`, `opens`, `says` | `engines/slean-pages/src/region.rs` `Region::open_pages` | `2a755267` |
+| `writes`, `opens`, `says` | `engines/slean-pages/src/region.rs` `Region::open_pages` | `024c8464` |
 | `Start.may`: nobody can read there at first | `engines/slean-pages/src/memory.rs` `Memory::new` | `e7498453` |
 | `makes`: in memory of the thread's own | `engines/slean-pages/src/memory.rs` `Rooms::take` | `e9da0db6` |
 | `writes` | `engines/slean-pages/src/memory.rs` `Memory::write` | `40adf8dd` |
