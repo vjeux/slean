@@ -175,6 +175,25 @@ pub(crate) fn differences(
         .collect()
 }
 
+/// A case that both kernels refuse and whose exceptions differ, which is known: its family, its number, and both answers whole.
+const KNOWN: &[(&str, u64, &str, &str)] = &[
+    // Difference-Approved: coordinator, Dec 26 2026. The type of the function that the exception holds has other names of bound variables. 1.19.0
+    // answers the same. (Stock Lean's are hygienic and carry the module's name: its answer is the one from the tree's root, as this check asks.)
+    (
+        "declarations of every kind",
+        1798255646491777,
+        "reject appTypeMismatch [(p, 11166461329023613241)] [2345055313204309083, 3897954661236049553, 421340980] [none, none]",
+        "reject appTypeMismatch [(p, 11166461329023613241)] [2345055313204309083, 50865019616918862, 421340980] [none, none]",
+    ),
+];
+
+/// Whether a difference of `family` is [`KNOWN`]: that case with exactly these answers.
+fn is_known(family: &str, (case, stock, slean): &(u64, String, String)) -> bool {
+    KNOWN
+        .iter()
+        .any(|k| *k == (family, *case, stock.as_str(), slean.as_str()))
+}
+
 pub fn run(
     slean_arg: Option<&Path>,
     stock_arg: Option<&Path>,
@@ -247,7 +266,15 @@ pub fn run(
     for r in found {
         let (f, n, d) = r?;
         accepted[f] += n;
-        differ[f].extend(d);
+        let (known, other): (Vec<_>, Vec<_>) =
+            d.into_iter().partition(|d| is_known(families[f].name, d));
+        for (n, ..) in known {
+            println!(
+                "known: {}, case {n} (`KNOWN` in kernel_fuzz.rs)",
+                families[f].name
+            );
+        }
+        differ[f].extend(other);
     }
     let mut bad = 0;
     for (family, (accepted, differ)) in families.iter().zip(accepted.iter().zip(&differ)) {
@@ -311,6 +338,25 @@ mod tests {
             .collect();
         assert_eq!(cases, [2, 3, 5]);
         assert!(differences(1..5, &stock, &stock).is_empty());
+    }
+
+    /// spec 040 FR100: what is known is one case of one family with both answers whole, and no answer of either that accepts.
+    #[test]
+    fn a_known_case_excuses_itself_alone() {
+        for (family, case, stock, slean) in KNOWN {
+            assert!(stock.starts_with("reject ") && slean.starts_with("reject "));
+            let is = |family: &str, case: u64, stock: &str, slean: &str| {
+                is_known(family, &(case, stock.into(), slean.into()))
+            };
+            assert!(is(family, *case, stock, slean));
+            assert!(!is("equations", *case, stock, slean));
+            assert!(!is(family, case + 1, stock, slean));
+            assert!(!is(family, *case, slean, stock));
+            assert!(!is(family, *case, stock, "accept"));
+            assert!(!is(family, *case, "accept", slean));
+            assert!(!is(family, *case, stock, "no answer"));
+            assert!(!is(family, *case, stock, &format!("{slean}; {slean}")));
+        }
     }
 
     /// spec 040 FR100: every family's generator is in the repository.
