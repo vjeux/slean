@@ -9,11 +9,14 @@ use std::process::Command;
 use crate::git::run as git;
 
 /// What is wrong with the commits `base..tip`, the first of it: a difference from stock Lean that nobody approved (spec 004
-/// FR80), a bug's fix without a `Sweep:` line (spec 006 FR14), one of the kernel's that doesn't say whether it fixes
+/// FR80), a limit of `perf/` raised without a cause (spec 040 FR130), a bug's fix without a `Sweep:` line (spec 006 FR14), one of the kernel's that doesn't say whether it fixes
 /// soundness (spec 035 FR35), a file that a build left (spec 004 FR83), a name that the public repository must not have
 /// (FR72). A machine without a list of those can't look for them, and says so: `land` has to have one.
 pub(crate) fn check(dir: &Path, base: &str, tip: &str) -> Result<(), String> {
     if let Some(why) = unapproved(dir, base, tip) {
+        return Err(why);
+    }
+    if let Some(why) = crate::limits::raised_without_a_word(dir, base, tip) {
         return Err(why);
     }
     let range = format!("{base}..{tip}");
@@ -63,10 +66,13 @@ pub(crate) fn check(dir: &Path, base: &str, tip: &str) -> Result<(), String> {
 }
 
 /// Refuses the commits `base..tip` when they add a refused name, by its places, a file that a build left, or a difference
-/// that nobody approved, and when this machine has no list of the names.
+/// that nobody approved, or raise a limit without a cause, and when this machine has no list of the names.
 pub(crate) fn refuse(dir: &Path, base: &str, tip: &str) -> Result<(), String> {
     let terms = refused_terms()?;
     if let Some(why) = unapproved(dir, base, tip) {
+        return Err(why);
+    }
+    if let Some(why) = crate::limits::raised_without_a_word(dir, base, tip) {
         return Err(why);
     }
     if let Some(why) = outputs(dir, base, tip)? {

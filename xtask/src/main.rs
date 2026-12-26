@@ -85,6 +85,7 @@ mod lean_src;
 mod lean_types_check;
 mod lean_types_derives;
 mod library_src;
+mod limits;
 mod lints;
 mod lossy_check;
 mod lowering_diff;

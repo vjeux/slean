@@ -12,7 +12,7 @@ const LIST: &str = "perf/instructions.tsv";
 const LONG: f64 = 20.0;
 
 /// lean-bench's programs run in one thread and without the JIT, the same work each time.
-const PROGRAMS: &str = "lean-bench";
+pub(crate) const PROGRAMS: &str = "lean-bench";
 
 /// op-bench's operations, compiled: the instructions of a call, where the others' lines are in G instructions.
 pub(crate) const OPERATIONS: &str = "op-bench";
@@ -35,7 +35,7 @@ pub(crate) type Cost = (String, Option<f64>, Option<f64>);
 
 /// Whether `now` instructions are too many where there were `was`: a twentieth more for a program of lean-bench, and for an
 /// operation ten; for another item, whose threads take one path or the other, a quarter more and 6 G.
-fn too_many(corpus: &str, was: f64, now: f64) -> bool {
+pub(crate) fn too_many(corpus: &str, was: f64, now: f64) -> bool {
     match corpus {
         PROGRAMS => now > was * 1.05,
         OPERATIONS => now > was * 1.05 && now > was + 10.0,
