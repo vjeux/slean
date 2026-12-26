@@ -625,11 +625,6 @@ impl<'a> TermTables<'a> {
         Ok(n)
     }
 
-    /// Name `id` is a name that no file has ([`NameNumber::Of`]), and that [`TermTables::name`] gives of none.
-    fn no_file_s(id: u32) -> Error {
-        Self::bad(SectionKind::Name, id, 0)
-    }
-
     /// What `f` makes of the parts of name `id`, the first one first.
     pub fn name_parts<R>(
         &self,
@@ -646,7 +641,6 @@ impl<'a> TermTables<'a> {
                 NameView::Num(p, NameNumber::Big(digits)) => {
                     (p, names::Part::Big(self.str(digits.0)?))
                 }
-                NameView::Num(_, NameNumber::Of(_)) => return Err(Self::no_file_s(id)),
             };
             parts.push(part);
             id = prefix.0;
@@ -674,7 +668,6 @@ impl<'a> TermTables<'a> {
                 NameView::Num(p, NameNumber::Big(digits)) => {
                     (p, names::Part::Big(self.str(digits.0)?))
                 }
-                NameView::Num(_, NameNumber::Of(_)) => return Err(Self::no_file_s(id)),
             };
             if part != want {
                 return Ok(false);
@@ -689,7 +682,6 @@ impl<'a> TermTables<'a> {
         Ok(match n {
             NameNumber::Small(n) => Cow::Owned(n.to_string()),
             NameNumber::Big(digits) => Cow::Borrowed(self.str(digits.0)?),
-            NameNumber::Of(_) => return Err(Self::no_file_s(0)),
         })
     }
 
@@ -699,7 +691,6 @@ impl<'a> TermTables<'a> {
         let digits = match n {
             NameNumber::Small(_) => "",
             NameNumber::Big(digits) => self.str(digits.0)?,
-            NameNumber::Of(_) => return Err(Self::no_file_s(0)),
         };
         Ok(n.limbs(|_| digits))
     }
@@ -987,7 +978,6 @@ impl<'a> TermTables<'a> {
                         NameNumber::Big(digits) => {
                             NameNumber::Big(at(&m.strs, SectionKind::Str, digits.0)?)
                         }
-                        NameNumber::Of(_) => return Err(Self::no_file_s(i)),
                     };
                     NameView::Num(at(&m.names, SectionKind::Name, p.0)?, k)
                 }

@@ -3,7 +3,7 @@
 //! the word of the seal at its end (spec 017 FR22), so that says all that its pointers lead to: the modules again, what
 //! their files held, the packs whose rows it refers to (spec 017 FR54), and the precompiled libraries that its run loaded,
 //! whose functions its closures can be over (spec 015 FR77). One rename puts all of it in place. [`load`] is the one way
-//! to it. The region also holds which names several of the modules have ([`with_same_names`]), as an import notes them.
+//! to it. The region also holds which names several of the modules have ([`with_names_taken`]), as an import notes them.
 
 use super::{
     header_env, read_module_artifact_regions, region_imports, regions_to_module_artifacts,
@@ -85,34 +85,28 @@ pub(super) fn not_read(path: &FilePath, why: impl std::fmt::Display) -> IoError 
     IoError::user_error(LString::new(&format!("failed to read '{path}': {why}")))
 }
 
-/// The tags of what [`with_same_names`] puts beside a region's root.
+/// The tag of what [`with_names_taken`] puts beside a region's root.
 const NAMES_TAKEN: &str = "slean-names-taken-1";
-const CONSTANTS_TWICE: &str = "slean-constants-twice-1";
 
 /// A name of the module at the first place that the environment finds in the module at the second ([`Taken`]).
 type TakenName = Prod<Nat, Prod<Nat, Name>>;
 
-/// The root `root` of a region with the names beside it that several modules have which `env` imports. An import notes them, and the
-/// environment itself doesn't say: those that are taken (spec 015 FR73, FR78), where there are any, and the constants that two modules
-/// have (spec 014 FR102), where anybody knows.
-fn with_same_names(root: &Obj, env: &LeanEnvironment) -> Obj {
+/// spec 015 FR73, FR78: the root `root` of a region with the names beside it that several modules have which `env` imports,
+/// where there are any. An import notes them, and the environment itself doesn't say.
+fn with_names_taken(root: &Obj, env: &LeanEnvironment) -> Obj {
     let taken = crate::env::environment::names_taken(env);
-    let root = match taken.is_empty() {
-        true => root.clone(),
-        false => with_names(root.clone(), NAMES_TAKEN, &taken),
-    };
-    match crate::env::environment::constants_twice(env) {
-        Some(twice) => with_names(root, CONSTANTS_TWICE, &twice),
-        None => root,
+    if taken.is_empty() {
+        return root.clone();
     }
-}
-
-fn with_names(root: Obj, tag: &str, names: &[Taken]) -> Obj {
     let name = |t: &Taken| lean_types::names::object(&t.name);
     let place = |i: u32| Nat::small(i as usize);
     let of = |t: &Taken| TakenName::new(place(t.module), Prod::new(place(t.by), name(t)));
-    let names: Vec<TakenName> = names.iter().map(of).collect();
-    beside_root(root, tag, LArray::from_vec(names).into_obj())
+    let taken: Vec<TakenName> = taken.iter().map(of).collect();
+    beside_root(
+        root.clone(),
+        NAMES_TAKEN,
+        LArray::from_vec(taken).into_obj(),
+    )
 }
 
 /// The tag of what [`with_environments`] puts beside a region's root.
@@ -130,10 +124,10 @@ pub(super) fn bases(env: &LeanEnvironment) -> [&KernelEnvironment; 2] {
     [env.base().private(), env.base().public()]
 }
 
-/// The root and the names under `tag` that [`with_names`] made one of; `None` where there are none.
-fn split_names(root: Obj, tag: &str) -> (Obj, Option<Vec<Taken>>) {
-    let Some((root, taken)) = split_root(&root, tag) else {
-        return (root, None);
+/// The root and the names that [`with_names_taken`] made one of.
+fn split_names_taken(root: Obj) -> (Obj, Vec<Taken>) {
+    let Some((root, taken)) = split_root(&root, NAMES_TAKEN) else {
+        return (root, Vec::new());
     };
     let place = |i: &Nat| i.to_u64().and_then(|i| u32::try_from(i).ok());
     let of = |t: &TakenName| {
@@ -142,7 +136,7 @@ fn split_names(root: Obj, tag: &str) -> (Obj, Option<Vec<Taken>>) {
         Some(Taken { module, by, name })
     };
     let taken = LArray::<TakenName>::from_obj(taken);
-    (root, Some(taken.iter().filter_map(of).collect()))
+    (root, taken.iter().filter_map(of).collect())
 }
 
 fn deps_file(path: &FilePath) -> FilePath {
@@ -186,7 +180,7 @@ pub(super) fn save(path: &FilePath, env: &LeanEnvironment, root: &Obj) -> Result
     // (the objects built from the packs are referred to by their rows)
     let _packs = crate::env::pack_read::snapshot_packs(&packs);
     let key = Name::str(Name::anonymous(), LString::new("_snap"));
-    let (root, said) = (with_same_names(root, env), LString::new(&said.join("\n")));
+    let (root, said) = (with_names_taken(root, env), LString::new(&said.join("\n")));
     let compactor = region_imports::snapshot_region_save(path, &key, &root, regions, &said)?;
     lean_types::externs::init::system::io::forget(compactor);
     Ok(())
@@ -286,8 +280,7 @@ fn read(
     }
     let _packs = crate::env::pack_read::snapshot_packs(&packs);
     let r = region_imports::snapshot_region_read(path, &regions, &LString::new(seal))?;
-    let (root, twice) = split_names(r.fst().clone(), CONSTANTS_TWICE);
-    let (root, taken) = split_names(root, NAMES_TAKEN);
+    let (root, taken) = split_names_taken(r.fst().clone());
     let (root, environments) = match split_root(&root, ENVIRONMENTS) {
         Some((root, said)) => (root, lean_obj::LByteArray::from_obj(said)),
         None => (root, lean_obj::LByteArray::from_slice(&[])),
@@ -300,15 +293,8 @@ fn read(
         let said = environments.as_slice();
         let header = crate::env::environment::header(&env);
         let read = std::sync::Arc::new(slean_kernel_lean::headers::ImportRead::by(&header));
-        let loaded = slean_kernel_lean::meaning::Loaded::of(
-            &read.modules,
-            header.module_data().as_slice(),
-            header.regions().iter(),
-        );
-        let loaded = std::sync::Arc::new(loaded);
-        slean_kernel_lean::environment::note_snapshot(&bases(&env), &read, &loaded, said);
-        crate::env::environment::note_names_taken(&env, taken.unwrap_or_default());
-        crate::env::environment::note_constants_twice(&env, twice);
+        slean_kernel_lean::environment::note_snapshot(&bases(&env), &read, said);
+        crate::env::environment::note_names_taken(&env, taken);
         crate::env::pack_read::note_packs_read(header.regions(), &packs);
     }
     Ok(Some(incr))
