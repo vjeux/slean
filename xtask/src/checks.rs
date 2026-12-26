@@ -470,6 +470,7 @@ pub(crate) const TABLE: Table = &[
     ("pack-package", Tool),
     ("pack-stats", Tool),
     ("pack-unpack", Tool),
+    ("parallel-places", Tool),
     ("pre-push", Tool),
     ("undone", In("land.rs")),
     ("record-report", Tool),
