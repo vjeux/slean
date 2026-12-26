@@ -510,14 +510,14 @@ pub fn mk_base_name_with_suffix_prime(
             crate::env::core_m_ops::mk_fresh_user_name(m.inner_mut().inner_mut(), base)?
         }
     };
-    let (action, _scope_action) = crate::elab::scoped::scoped_fn(2, move |args| {
-        let mut it = args.into_iter();
-        let ctx = lean_types::init::prelude::Context::from_obj(it.next().expect("macro context"));
-        let st = lean_types::init::prelude::State::from_obj(it.next().expect("macro state"));
-        crate::elab::util::mk_unused_base_name(name.clone(), &ctx, st).into_obj()
-    });
-    let r = crate::elab::util::lift_macro_m(m, &action.into_obj())?;
-    Ok(Name::from_obj(r))
+    unused_base_name(m, name)
+}
+
+/// `liftMacroM <| mkUnusedBaseName name`
+pub fn unused_base_name(m: &mut lean_types::monad::TermM<'_>, name: Name) -> Result<Name> {
+    crate::elab::util::lift_macro_m_r(m, |ctx, st| {
+        crate::elab::util::mk_unused_base_name(name, ctx, st)
+    })
 }
 
 /// `mkInstanceName binders type`: an instance name from the binders and type, the command state

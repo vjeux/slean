@@ -1197,33 +1197,6 @@ mod process {
         x(&mut m2)
     }
 
-    /// `mkUnusedBaseName baseName` through `liftMacroM` (`Macro.hasDecl` the environment's
-    /// `contains`, the current namespace the core context's).
-    fn mk_unused_base_name(m: &mut TermM<'_>, ns: &Name, base: Name) -> Name {
-        let env = m.inner().inner().env();
-        let has = |n: &Name| {
-            crate::env::environment::contains(
-                env.clone(),
-                slean_init::core_data::init::prelude::name_append_core(ns, n.clone()),
-                true,
-            )
-        };
-        if !has(&base) {
-            return base;
-        }
-        let mut idx = 1u64;
-        loop {
-            let n = slean_init::core_data::init::meta::defs::name_append_index_after(
-                base.clone(),
-                Nat::from_u64(idx),
-            );
-            if !has(&n) {
-                return n;
-            }
-            idx += 1;
-        }
-    }
-
     /// `processDefDeriving view decl isNoncomputable cmdRef?`: the delta-derived instance of
     /// `view.cls` for the definition `decl` unfolds to, added and registered.
     pub fn process_def_deriving(
@@ -1344,10 +1317,12 @@ mod process {
                                             pre_norm.r#type.clone(),
                                         )?;
                                     let inst_name =
-                                        slean_init::core_data::init::prelude::name_append_core(
-                                            &ns, base,
+                                        slean_init::core_data::init::prelude::name_append(
+                                            ns.clone(),
+                                            base,
                                         );
-                                    let mut inst_name = mk_unused_base_name(m, &ns, inst_name);
+                                    let mut inst_name =
+                                        crate::elab::decl_name_gen::unused_base_name(m, inst_name)?;
                                     if crate::core::private_name::is_private_name(&decl_name) {
                                         inst_name = crate::core::modifiers::mk_private_name(
                                             &env, inst_name,

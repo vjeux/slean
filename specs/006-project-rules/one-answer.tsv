@@ -223,7 +223,6 @@ number-cut	ports/slean-lean/src/meta_match/constructions/b_rec_on.rs	3
 number-cut	ports/slean-lean/src/meta_match/ind_pred_below.rs	21
 number-cut	ports/slean-lean/src/meta_match/match_/basic.rs	2
 number-cut	ports/slean-lean/src/meta_match/match_/case_array_sizes.rs	7
-number-cut	ports/slean-lean/src/meta_match/match_/case_values.rs	1
 number-cut	ports/slean-lean/src/meta_match/match_/match_.rs	13
 number-cut	ports/slean-lean/src/meta_match/match_/match_eqs.rs	6
 number-cut	ports/slean-lean/src/meta_match/match_/matcher_app/basic.rs	8
