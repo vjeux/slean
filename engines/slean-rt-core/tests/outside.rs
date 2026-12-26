@@ -99,6 +99,10 @@ const NOT_OUTSIDE: &[(&str, &[&str])] = &[
         "a new table, an object",
         &["lean_imported_consts_cache_new"],
     ),
+    (
+        "a copy of an object, of new ones that are looked through as any others",
+        &["lean_runtime_deep_copy"],
+    ),
 ];
 
 fn files(dir: &Path, ext: &str, out: &mut Vec<PathBuf>) {
