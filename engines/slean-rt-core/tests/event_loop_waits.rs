@@ -65,8 +65,9 @@ fn a_timer_that_is_due_later_leaves_the_loop_waiting() {
         let soon = lean_io_promise_result_opt(start(&mut all, 50));
         lean_dec(slean_rt_core::task::lean_io_wait(soon));
         let took = since.elapsed();
+        // (the loop's clock counts whole milliseconds, one of which may be nearly over, and the system's coarse one may be one behind)
         assert!(
-            took >= Duration::from_millis(50) && took < Duration::from_secs(5),
+            took >= Duration::from_millis(48) && took < Duration::from_secs(5),
             "{took:?}"
         );
         for o in all {
