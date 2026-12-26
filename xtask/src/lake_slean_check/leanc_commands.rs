@@ -1,6 +1,6 @@
 //! Step 143 (spec 035 FR41): commands of `leanc`, and Lake's link of a program with C sources and response files, which do what
 //! stock Lean's do: whether they end well, which files they leave, and what the program returns. slean's compiles a program's
-//! sources before it links it, to see what the program needs.
+//! sources before it links it, to see what the program needs. And programs without a `main` (FR46): what they print.
 
 use super::write;
 use std::collections::BTreeSet;
@@ -52,6 +52,12 @@ const COMMANDS: &[&str] = &[
     "five.c -lm -o p",
     "five.c missing.o -o p",
     "-leanshared five.c -o p",
+    // Without a `main`: the program is `leanexport` (spec 035 FR46).
+    "eleven.c -o p",
+    "eleven.o calls.o -o p",
+    "-x c text -Dcalls -o p",
+    "-shared eleven.o -o l.so",
+    "-MMD -MF d -x c text -Dcalls -o p",
     // (a constant of `Init`'s that slean's library doesn't have, in a program that calls no `lean_initialize`: spec 035 FR10. On
     // macOS nobody computes it there: it isn't asked.)
     "-leanshared -lleanshared -Wl,-rpath,{lib} reads.c -o p",
@@ -145,6 +151,64 @@ fn package(d: &Path) -> Result<(), String> {
     Ok(())
 }
 
+/// What a package's two programs whose root has no `main` print, one of which runs Lean code, and how they end: asked for a constant,
+/// for a module that isn't there, and for nothing. And what the build says, for who reads a difference: it fails where the toolchain has no
+/// `LeanExport`.
+fn without_a_main(
+    d: &Path,
+    lake: &Path,
+    sysroot: &[(&str, &str)],
+) -> Result<(Vec<String>, String), String> {
+    let programs = [
+        ("n", "NoMain", ""),
+        ("i", "Empty", "supportInterpreter = true\n"),
+    ];
+    let mut lakefile = String::from("name = \"w\"\ndefaultTargets = [\"n\", \"i\"]\n");
+    for (name, root, more) in programs {
+        lakefile += &format!("[[lean_exe]]\nname = \"{name}\"\nroot = \"{root}\"\n{more}");
+    }
+    let mains = "def Not.main : IO Unit := return\n";
+    for (file, text) in [
+        ("lakefile.toml", &*lakefile),
+        ("NoMain.lean", mains),
+        ("Empty.lean", ""),
+    ] {
+        write(&d.join(file), text)?;
+    }
+    // (`leanexport` asks the `lean` on the path where Lean's modules are)
+    let bin = lake.parent().unwrap_or(lake).to_path_buf();
+    let path = std::env::var_os("PATH").unwrap_or_default();
+    let path = std::env::join_paths(std::iter::once(bin).chain(std::env::split_paths(&path)));
+    let path = path.map_err(|e| e.to_string())?;
+    let run = |program: &Path, args: &[&str]| {
+        let mut command = Command::new(program);
+        command.args(args).current_dir(d).env("PATH", &path);
+        let ran = command.envs(sysroot.iter().copied()).output();
+        ran.map_err(|e| format!("{}: {e}", program.display()))
+    };
+    let built = run(lake, &["build"])?;
+    let mut does = vec![format!("{}", built.status)];
+    let says = String::from_utf8_lossy(&[built.stdout, built.stderr].concat()).into_owned();
+    if !built.status.success() {
+        return Ok((does, says));
+    }
+    for (name, ..) in programs {
+        let program = d.join(".lake/build/bin").join(name);
+        for args in [&["Init.Prelude", "--", "Nat.add"][..], &["NotThere"], &[]] {
+            let ran = run(&program, args)?;
+            // (which directories have no module, each toolchain says of its own)
+            let why = String::from_utf8_lossy(&ran.stderr)
+                .lines()
+                .next()
+                .unwrap_or("")
+                .to_string();
+            let out = String::from_utf8_lossy(&ran.stdout).into_owned();
+            does.push(format!("{name} {args:?}: {}: {why}\n{out}", ran.status));
+        }
+    }
+    Ok((does, says))
+}
+
 /// What the command `args` of `tool` does in the directory `d`, which files it leaves in `at` there and what the program among
 /// them returns; and what it says, for who reads a difference.
 fn does(
@@ -207,6 +271,13 @@ pub(super) fn wrong(
                 "{tool} {args}\n  {slean}\n  stock Lean: {stock}\n{says}"
             ));
         }
+    }
+    let (stock, _) = without_a_main(&scratch.join("no-main-stock"), &stocks, &[])?;
+    let (slean, says) = without_a_main(&scratch.join("no-main-slean"), lake, &[sysroot])?;
+    if slean != stock {
+        wrong.push(format!(
+            "programs without a `main`: {slean:#?}\n  stock Lean: {stock:#?}\n{says}"
+        ));
     }
     Ok(wrong)
 }
