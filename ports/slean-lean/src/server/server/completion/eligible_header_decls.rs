@@ -6,12 +6,13 @@
 use crate::meta::basic::MetaOps;
 use crate::server::server::file_worker::utils::atomically;
 use lean_obj::closure::Closure;
-use lean_obj::{LArray, Nat, Obj, Shared, Value};
+use lean_obj::{LArray, Nat, Obj, Persistent, Shared, Value};
 use lean_types::init::prelude::Name;
 use lean_types::lean::data::lsp::language_features::{CompletionItemKind, CompletionItemTag};
 use lean_types::lean::declaration::{ConstantInfo, ConstantInfoView};
 use lean_types::lean::environment::LeanEnvironment;
 use lean_types::lean::exception::Exception;
+use lean_types::lean::expr::ExprView;
 use lean_types::lean::server::completion::eligible_header_decls::EligibleDecl;
 use lean_types::lean_std::data::hash_map::basic::HashMap;
 use lean_types::monad::MetaM;
@@ -69,42 +70,68 @@ pub fn get_completion_kind_for_decl(
     m: &mut MetaM<'_>,
     const_info: &ConstantInfo,
 ) -> Result<CompletionItemKind, Exception> {
-    let env = m.env();
     let name = crate::data::vocab::declaration::ci_name(const_info);
-    if crate::data::vocab::declaration::is_ctor(const_info) {
-        Ok(CompletionItemKind::Constructor)
-    } else if crate::data::vocab::declaration::is_inductive(const_info) {
-        if crate::env::class::is_class(env, &name) {
-            Ok(CompletionItemKind::Class)
-        } else if is_enum_type(m, &name)? {
-            Ok(CompletionItemKind::Enum)
-        } else {
-            Ok(CompletionItemKind::Struct)
-        }
+    let known = kind_as_it_stands(&m.env(), &name, const_info);
+    known.map_or_else(|| kind_by_its_terms(m, &name, const_info), Ok)
+}
+
+/// [`get_completion_kind_for_decl`] where the environment and the type as it stands say it: nothing of an inductive type that's no class,
+/// nor of what has a type that `whnf` may change. It leaves a `∀`, a sort, and an inductive type with its arguments.
+fn kind_as_it_stands(
+    env: &LeanEnvironment,
+    name: &Name,
+    info: &ConstantInfo,
+) -> Option<CompletionItemKind> {
+    use crate::data::vocab::declaration::{ci_type, is_ctor, is_inductive};
+    if is_ctor(info) {
+        Some(CompletionItemKind::Constructor)
+    } else if is_inductive(info) {
+        crate::env::class::is_class_ref(env, name).then_some(CompletionItemKind::Class)
     } else if crate::core::original_const_kind::was_originally_theorem(env.clone(), name.clone()) {
-        Ok(CompletionItemKind::Event)
-    } else if is_projection_fn(env, &name) {
-        Ok(CompletionItemKind::Field)
+        Some(CompletionItemKind::Event)
+    } else if is_projection_fn(env.clone(), name) {
+        Some(CompletionItemKind::Field)
     } else {
-        // `withTheReader Core.Context ({ · with maxHeartbeats := 0 })`.
-        let core_ctx = m.inner().ctx().clone();
-        let cold = core_ctx
-            .to_cold()
-            .clone()
-            .with_max_heartbeats(Nat::small(0));
-        let core_ctx = core_ctx.with_to_cold(cold);
-        let ty = crate::data::vocab::declaration::ci_type(const_info);
-        let is_function = {
-            let mut m2 = m.map_inner(|core| core.rebind(&core_ctx));
-            let t = m2.whnf(ty)?;
-            matches!(t.view(), lean_types::lean::expr::ExprView::ForallE { .. })
-        };
-        if is_function {
-            Ok(CompletionItemKind::Function)
-        } else {
-            Ok(CompletionItemKind::Constant)
+        let ty = ci_type(info);
+        match ty.view() {
+            ExprView::ForallE { .. } => return Some(CompletionItemKind::Function),
+            ExprView::Sort { .. } => return Some(CompletionItemKind::Constant),
+            _ => {}
         }
+        let ExprView::Const { decl_name, .. } = crate::data::vocab::expr::app_fn(&ty).view() else {
+            return None;
+        };
+        let of = crate::env::environment::find(env, decl_name, false)?;
+        is_inductive(&of).then_some(CompletionItemKind::Constant)
     }
+}
+
+/// [`get_completion_kind_for_decl`] of the others.
+fn kind_by_its_terms(
+    m: &mut MetaM<'_>,
+    name: &Name,
+    info: &ConstantInfo,
+) -> Result<CompletionItemKind, Exception> {
+    if crate::data::vocab::declaration::is_inductive(info) {
+        return Ok(match is_enum_type(m, name)? {
+            true => CompletionItemKind::Enum,
+            false => CompletionItemKind::Struct,
+        });
+    }
+    // `withTheReader Core.Context ({ · with maxHeartbeats := 0 })`.
+    let core_ctx = m.inner().ctx().clone();
+    let cold = core_ctx
+        .to_cold()
+        .clone()
+        .with_max_heartbeats(Nat::small(0));
+    let core_ctx = core_ctx.with_to_cold(cold);
+    let ty = crate::data::vocab::declaration::ci_type(info);
+    let mut m2 = m.map_inner(|core| core.rebind(&core_ctx));
+    let t = m2.whnf(ty)?;
+    Ok(match matches!(t.view(), ExprView::ForallE { .. }) {
+        true => CompletionItemKind::Function,
+        false => CompletionItemKind::Constant,
+    })
 }
 
 /// `Lean.Server.Completion.getCompletionTagsForDecl declName` (MetaM).
@@ -112,11 +139,15 @@ pub fn get_completion_tags_for_decl(
     m: &mut MetaM<'_>,
     decl_name: Name,
 ) -> Result<LArray<CompletionItemTag>, Exception> {
-    if crate::elab::linter::deprecated::entries::is_deprecated(m.env(), decl_name) {
-        Ok(LArray::from_vec(vec![CompletionItemTag::deprecated()]))
-    } else {
-        Ok(LArray::new())
-    }
+    let deprecated = crate::elab::linter::deprecated::is_deprecated(&m.env(), &decl_name);
+    Ok(completion_tags(deprecated))
+}
+
+fn completion_tags(deprecated: bool) -> LArray<CompletionItemTag> {
+    LArray::from_vec(match deprecated {
+        true => vec![CompletionItemTag::deprecated()],
+        false => Vec::new(),
+    })
 }
 
 /// `pure x` in `MetaM`.
@@ -124,6 +155,35 @@ fn pure_meta(x: Obj) -> Obj {
     let x = Shared::new(x);
     Closure::from_monadic_fn::<lean_types::monad::MetaFamily>(0, move |_, _| Ok(x.get().clone()))
         .into_obj()
+}
+
+/// spec 042 FR14: of each of `entries` whether completion offers it, as what ([`kind_as_it_stands`]) and whether it's deprecated. On as
+/// many threads as the process's budget lends: with `import Mathlib` these are 800,000 declarations, and somebody waits for it.
+fn offers_of(
+    env: &LeanEnvironment,
+    entries: &[(Name, ConstantInfo)],
+) -> Vec<Option<(Option<CompletionItemKind>, bool)>> {
+    let of = |env: &LeanEnvironment, name: &Name, info: &ConstantInfo| {
+        crate::meta::completion_name::allow_completion(env, name).then(|| {
+            let deprecated = crate::elab::linter::deprecated::is_deprecated(env, name);
+            (kind_as_it_stands(env, name, info), deprecated)
+        })
+    };
+    // (what an import read is never freed, and any thread may look at it)
+    let kept = entries.iter();
+    let kept = kept.map(|(n, c)| Some((Persistent::of(n)?, Persistent::of(c)?)));
+    let Some(kept) = kept.collect::<Option<Vec<_>>>() else {
+        return entries.iter().map(|(n, c)| of(env, n, c)).collect();
+    };
+    const AT_ONCE: usize = 512;
+    let (env, session) = (Shared::new(env.clone()), lean_obj::session::current());
+    let some = |i: usize| {
+        let _bound = session.clone().map(lean_obj::session::bind);
+        let some = &kept[i * AT_ONCE..((i + 1) * AT_ONCE).min(kept.len())];
+        let some = some.iter().map(|(n, c)| of(env.get(), n.get(), c.get()));
+        some.collect::<Vec<_>>()
+    };
+    slean_base::concurrency::par_map(kept.len().div_ceil(AT_ONCE), some).concat()
 }
 
 /// `Lean.Server.Completion.getEligibleHeaderDecls env` (MetaM): the header's declarations
@@ -137,7 +197,6 @@ pub fn get_eligible_header_decls(
         if let Some(cached) = r.get().get() {
             return Ok(cached.clone());
         }
-        let mut eligible = EligibleHeaderDecls::empty();
         // `map₁` holds the header's declarations.
         let constants = crate::env::environment::constants(env.clone());
         // v4.37's `map₁` is the imported constants' tries (`ImportedConsts.foldl`).
@@ -148,22 +207,27 @@ pub fn get_eligible_header_decls(
                     acc.push((k.clone(), v.clone()));
                     acc
                 });
-        for (decl_name, c) in entries {
-            if crate::meta::completion_name::exports::allow_completion(
-                env.clone(),
-                decl_name.clone(),
-            ) {
-                let kind = get_completion_kind_for_decl(m, &c)?;
-                let tags = get_completion_tags_for_decl(m, decl_name.clone())?;
-                eligible = eligible.insert(
-                    decl_name,
-                    EligibleDecl::mk(
-                        c,
-                        pure_meta(Boxed::new(kind).into_obj()),
-                        pure_meta(tags.into_obj()),
-                    ),
-                );
-            }
+        let offers = offers_of(&env, &entries);
+        // (one action for each kind, and one for each list of tags)
+        let mut kinds: Vec<(CompletionItemKind, Obj)> = Vec::new();
+        let tags =
+            [false, true].map(|deprecated| pure_meta(completion_tags(deprecated).into_obj()));
+        let mut eligible = EligibleHeaderDecls::empty();
+        for ((decl_name, c), offer) in entries.into_iter().zip(offers) {
+            let Some((kind, deprecated)) = offer else {
+                continue;
+            };
+            let kind = match kind {
+                Some(kind) => kind,
+                None => kind_by_its_terms(m, &decl_name, &c)?,
+            };
+            let known = kinds.iter().position(|(k, _)| *k == kind);
+            let at = known.unwrap_or_else(|| {
+                kinds.push((kind, pure_meta(Boxed::new(kind).into_obj())));
+                kinds.len() - 1
+            });
+            let (kind, tags) = (kinds[at].1.clone(), tags[usize::from(deprecated)].clone());
+            eligible = eligible.insert(decl_name, EligibleDecl::mk(c, kind, tags));
         }
         r.set(LOption::some(eligible.clone()));
         Ok(eligible)

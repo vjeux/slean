@@ -261,7 +261,7 @@ number-cut	ports/slean-lean/src/server/library_suggestions/me_po.rs	1
 number-cut	ports/slean-lean/src/server/library_suggestions/sine_qua_non.rs	2
 number-cut	ports/slean-lean/src/server/server/code_actions/handlers.rs	1
 number-cut	ports/slean-lean/src/server/server/code_actions/provider.rs	6
-number-cut	ports/slean-lean/src/server/server/completion/completion_collectors.rs	3
+number-cut	ports/slean-lean/src/server/server/completion/completion_collectors.rs	2
 number-cut	ports/slean-lean/src/server/server/completion/eligible_header_decls.rs	1
 number-cut	ports/slean-lean/src/server/server/completion/synthetic_completion.rs	31
 number-cut	ports/slean-lean/src/server/server/file_worker/example_hover.rs	1
