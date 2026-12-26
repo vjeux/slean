@@ -500,7 +500,7 @@ fn rename_go(shadowed: &mut Vec<Name>, idents: &mut Vec<Syntax>, h: &Expr) -> Ex
     }
     if let Some(hyp) = parse_hyp_q(h) {
         if has_macro_scopes(hyp.name()) || shadowed.iter().any(|n| n == hyp.name()) {
-            let last = idents.last().cloned().unwrap_or_else(Syntax::missing);
+            let last = crate::data::panic::back(idents, Syntax::missing);
             if let Some(name) = binder_ident_ident(&last) {
                 let hyp = hyp.with_name(crate::tactic::syntax::get_id(&name));
                 idents.pop();

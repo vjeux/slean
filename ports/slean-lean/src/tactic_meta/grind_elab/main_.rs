@@ -1519,6 +1519,7 @@ pub fn elab_reset_grind_attrs(c: &mut lean_types::monad::CommandM<'_>, _stx: &Sy
 
 names! {
     K_GRIND_PATTERN = "Lean.Parser.Command.grindPattern";
+    K_ATTR_KIND = "Lean.Parser.Term.attrKind";
     K_GRIND_PATTERN_CNSTRS = "Lean.Parser.Command.grindPatternCnstrs";
     K_SCOPED = "Lean.Parser.Term.scoped";
     K_LOCAL = "Lean.Parser.Term.local";
@@ -1884,6 +1885,13 @@ pub fn elab_grind_pattern(c: &mut lean_types::monad::CommandM<'_>, stx: Syntax) 
     if &kind(&stx) != K_GRIND_PATTERN.get() {
         return crate::tactic::elab::tactic::elab_term::throw_unsupported_syntax();
     }
+    // The three patterns write an `attrKind` node.
+    if !crate::tactic_meta::grind_elab::runtime::stx_is_of_kind(
+        &arg(&stx, 0),
+        crate::tactic_meta::grind_elab::main_::K_ATTR_KIND.get(),
+    ) {
+        return crate::tactic::elab::tactic::elab_term::throw_unsupported_syntax();
+    }
     let attr_kind_stx = arg(&arg(&stx, 0), 0);
     let attr_kind = if num_args_of(&attr_kind_stx) == 0
         && crate::tactic_meta::grind_elab::runtime::stx_is_of_kind(&attr_kind_stx, K_NULL.get())
@@ -1904,25 +1912,18 @@ pub fn elab_grind_pattern(c: &mut lean_types::monad::CommandM<'_>, stx: Syntax) 
         return crate::tactic::elab::tactic::elab_term::throw_unsupported_syntax();
     };
     // `$[[ $attr?:ident ]]?`
-    let attr_opt = arg(&stx, 2);
-    let attr = if crate::tactic_meta::grind_elab::runtime::stx_is_none(&attr_opt) {
-        None
-    } else {
-        Some(arg(&attr_opt, 1))
-    };
+    let attr = match_optional(&arg(&stx, 2), 3);
     let thm_name = arg(&stx, 3);
-    let attr_ok = attr.as_ref().is_none_or(crate::tactic::syntax::is_ident);
-    // `$[$cnstrs?:grindPatternCnstrs]?`
-    let cnstrs_opt = arg(&stx, 6);
-    let cnstrs = if crate::tactic_meta::grind_elab::runtime::stx_is_none(&cnstrs_opt) {
-        None
-    } else {
-        Some(arg(&cnstrs_opt, 0))
+    let cnstrs =
+        crate::tactic::syntax::match_optional_kind(&arg(&stx, 6), K_GRIND_PATTERN_CNSTRS.get());
+    // `$[$cnstrs?:grindPatternCnstrs]?`, and `$thmName:ident` before it.
+    let (Some(attr), true, Some(cnstrs)) =
+        (attr, crate::tactic::syntax::is_ident(&thm_name), cnstrs)
+    else {
+        return crate::tactic::elab::tactic::elab_term::throw_unsupported_syntax();
     };
-    let cnstrs_ok = cnstrs.as_ref().is_none_or(|c| {
-        crate::tactic_meta::grind_elab::runtime::stx_is_of_kind(c, K_GRIND_PATTERN_CNSTRS.get())
-    });
-    if !attr_ok || !crate::tactic::syntax::is_ident(&thm_name) || !cnstrs_ok {
+    let attr = attr.map(|g| arg(&g, 1));
+    if !attr.as_ref().is_none_or(crate::tactic::syntax::is_ident) {
         return crate::tactic::elab::tactic::elab_term::throw_unsupported_syntax();
     }
     // `terms.getElems`
@@ -2063,7 +2064,7 @@ fn elab_init_grind_norm_body(c: &mut lean_types::monad::CommandM<'_>, stx: &Synt
     use lean_obj::Value;
     let pre: Vec<Syntax> = args(&arg(stx, 1)).iter().cloned().collect();
     let post: Vec<Syntax> = args(&arg(stx, 3)).iter().cloned().collect();
-    if &kind(stx) != K_INIT_GRIND_NORM.get() || !pre.iter().all(crate::tactic::syntax::is_ident) {
+    if &kind(stx) != K_INIT_GRIND_NORM.get() {
         return crate::tactic::elab::tactic::elab_term::throw_unsupported_syntax();
     }
     let x = lean_obj::closure::Closure::from_monadic_fn_with::<lean_types::monad::TermFamily>(

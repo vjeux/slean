@@ -683,7 +683,8 @@ pub fn expand_do_for(
             );
         }
     }
-    let Some((h_q, pattern, xs)) = decls.first().and_then(match_for_decl) else {
+    let decl = crate::data::panic::elem(&decls, 0, Syntax::missing);
+    let Some((h_q, pattern, xs)) = match_for_decl(&decl) else {
         return unsupported(st);
     };
     let q = Q::of_macro(ctx);
@@ -1468,7 +1469,7 @@ pub fn mk_for_in_loop_gadget(
                 p.view().1.clone(),
             );
             let bs: Vec<Syntax> = binders.iter().cloned().collect();
-            let exit_binder = bs.first().cloned().unwrap_or_else(Syntax::missing);
+            let exit_binder = crate::data::panic::elem(&bs, 0, Syntax::missing);
             let assertion_binders = larray(bs.get(1..).map(|s| s.to_vec()).unwrap_or_default());
             let ic = raw(inv_clause);
             check_assertion_binders(

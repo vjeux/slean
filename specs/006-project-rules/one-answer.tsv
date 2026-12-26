@@ -142,7 +142,7 @@ number-cut	ports/slean-lean/src/elab/struct_inst.rs	2
 number-cut	ports/slean-lean/src/elab/struct_inst_hint.rs	3
 number-cut	ports/slean-lean/src/elab_decl/coinductive.rs	7
 number-cut	ports/slean-lean/src/elab_decl/computed_fields.rs	5
-number-cut	ports/slean-lean/src/elab_decl/do_/basic.rs	4
+number-cut	ports/slean-lean/src/elab_decl/do_/basic.rs	2
 number-cut	ports/slean-lean/src/elab_decl/do_/legacy.rs	1
 number-cut	ports/slean-lean/src/elab_decl/inductive.rs	2
 number-cut	ports/slean-lean/src/elab_decl/mutual_inductive.rs	22
@@ -254,7 +254,7 @@ number-cut	ports/slean-lean/src/pp/delab_basic.rs	9
 number-cut	ports/slean-lean/src/pp/delab_builtins.rs	18
 number-cut	ports/slean-lean/src/pp/delab_field_notation.rs	1
 number-cut	ports/slean-lean/src/pp/delab_memo.rs	4
-number-cut	ports/slean-lean/src/pp/formatter.rs	5
+number-cut	ports/slean-lean/src/pp/formatter.rs	4
 number-cut	ports/slean-lean/src/pp/one_line.rs	2
 number-cut	ports/slean-lean/src/pp/parenthesizer.rs	2
 number-cut	ports/slean-lean/src/reuse/batch.rs	2
@@ -411,7 +411,7 @@ number-zero	ports/slean-lean/src/grind/mark_accessible.rs	1
 number-zero	ports/slean-lean/src/grind/match_cond.rs	2
 number-zero	ports/slean-lean/src/meta_match/shell.rs	1
 number-zero	ports/slean-lean/src/pp/delab_builtins.rs	3
-number-zero	ports/slean-lean/src/pp/formatter.rs	2
+number-zero	ports/slean-lean/src/pp/formatter.rs	1
 number-zero	ports/slean-lean/src/reuse/lean.rs	8
 number-zero	ports/slean-lean/src/reuse/rebase.rs	1
 number-zero	ports/slean-lean/src/server/server/async_list.rs	1

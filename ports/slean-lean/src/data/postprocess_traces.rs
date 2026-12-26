@@ -651,7 +651,7 @@ pub fn self_time(_m: &mut CoreM<'_>, roots: LArray<TraceTree>) -> CoreResult<LAr
 // The command-level part: Lean/PostprocessTraces/Basic.lean's `Lean.Elab.PostprocessTraces`
 // helpers and Lean/PostprocessTraces/PostprocessTracesCommand.lean's elaborator.
 
-use lean_types::init::prelude::{Preresolved, SourceInfo, Syntax, SyntaxView};
+use lean_types::init::prelude::{Preresolved, SourceInfo, Syntax};
 use lean_types::lean::elab::command::{
     ContextApi as CommandContextApi, State as CommandState, StateApi as CommandStateApi,
 };
@@ -905,21 +905,17 @@ fn log_exception(m: &mut CommandM<'_>, ex: Exception) -> CoreResult<()> {
 )]
 pub fn elab_postprocess_traces(m: &mut CommandM<'_>, stx: Syntax) -> CoreResult<Obj> {
     let kind = name_of(&["Lean", "PostprocessTraces", "postprocessTracesCmd"]);
-    let (post, cmd) = match stx.view() {
-        SyntaxView::Node { kind: k, args, .. }
-            if lean_types::derive::BEq::beq(k, &kind) && args.len() == 4 =>
-        {
-            (args.get(1).cloned(), args.get(3).cloned())
-        }
-        _ => (None, None),
-    };
-    let (Some(post), Some(cmd)) = (post, cmd) else {
+    let (post, cmd) = (
+        crate::tactic::syntax::arg(&stx, 1),
+        crate::tactic::syntax::arg(&stx, 3),
+    );
+    if !crate::tactic::syntax::is_of_kind(&stx, &kind) {
         return Err(internal_exception(
             crate::lean_globals::lean::elab::exception::UNSUPPORTED_SYNTAX_EXCEPTION_ID
                 .get()
                 .clone(),
         ));
-    };
+    }
     let post = match eval_postprocessor_top_level(
         m,
         lean_types::init::prelude::TSyntax::from_obj(post.into_obj()),

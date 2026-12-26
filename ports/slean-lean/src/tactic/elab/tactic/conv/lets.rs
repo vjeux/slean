@@ -65,12 +65,16 @@ fn made_no_progress(t: &mut TacticM<'_>, tactic: &Name) -> TacticResult<()> {
 pub fn eval_extract_lets(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
     use lean_types::List;
     use lean_types::lean::expr::{BinderInfo, Expr, ExprView, FVarId};
-    if !syntax::is_node_of(stx, KIND_EXTRACT_LETS.get(), 3) {
+    // `(conv| extract_lets $cfg:optConfig $ids*)`
+    let (true, Some(cfg)) = (
+        syntax::is_of_kind(stx, KIND_EXTRACT_LETS.get()),
+        syntax::match_opt_config(&syntax::arg(stx, 1)),
+    ) else {
         return throw_unsupported_syntax();
-    }
+    };
     let config = crate::tactic::elab::tactic::config_elabs::elab_extract_lets_config(
         t,
-        syntax::arg(stx, 1),
+        cfg,
         crate::tactic::elab::tactic::lets::default_extract_lets_config(),
         true,
     )?;
@@ -147,12 +151,16 @@ pub fn eval_extract_lets(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> 
 
 /// `evalLiftLets`: `lift_lets cfg` on the left-hand side.
 pub fn eval_lift_lets(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
-    if !syntax::is_node_of(stx, KIND_LIFT_LETS.get(), 2) {
+    // `(conv| lift_lets $cfg:optConfig)`
+    let (true, Some(cfg)) = (
+        syntax::is_of_kind(stx, KIND_LIFT_LETS.get()),
+        syntax::match_opt_config(&syntax::arg(stx, 1)),
+    ) else {
         return throw_unsupported_syntax();
-    }
+    };
     let config = crate::tactic::elab::tactic::config_elabs::elab_lift_lets_config(
         t,
-        syntax::arg(stx, 1),
+        cfg,
         default_lift_lets_config(),
         true,
     )?;

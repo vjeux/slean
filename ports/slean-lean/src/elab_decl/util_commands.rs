@@ -6,7 +6,7 @@
 
 #![forbid(unsafe_code)]
 
-use crate::elab_decl::util::{arg, args, is_of_kind, num_args};
+use crate::elab_decl::util::{arg, args, is_of_kind};
 use crate::meta::basic::MetaOps as _;
 use lean_obj::closure::Closure;
 use lean_obj::{Obj, Value};
@@ -42,7 +42,7 @@ fn msg(s: &str) -> MessageData {
 pub fn elab_test_extern(m: &mut CommandM<'_>, stx: Syntax) -> CommandResult<()> {
     // version-diff 4.34..4.35 (V4_35): v4.34 wraps the decision in `Lean.reduceBool` (`if_lt_4_35!` below).
     // `(test_extern $t:term)`.
-    if !(is_of_kind(&stx, K_TEST_EXTERN_CMD.get()) && num_args(&stx) == 2) {
+    if !is_of_kind(&stx, K_TEST_EXTERN_CMD.get()) {
         return Err(crate::elab::exception::unsupported_syntax_exception());
     }
     let t = arg(&stx, 1);

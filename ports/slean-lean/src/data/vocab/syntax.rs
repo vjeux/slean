@@ -973,14 +973,15 @@ fn reprint_into(stx: &Syntax, s: &mut String) -> Option<()> {
         SyntaxView::Ident { info, raw_val, .. } => reprint_leaf(s, info, sub_text(raw_val)),
         SyntaxView::Node { kind, args, .. } => {
             if kind == CHOICE_KIND.get() {
-                let first = args.get(0)?;
-                let s0 = reprint_u(first)?;
+                // `args[0]!`, asked for by `reprint` and once more by `topDown`
+                let first = || crate::data::panic::elem(args.as_slice(), 0, Syntax::missing);
+                let s0 = reprint_u(&first())?;
                 for a in args.iter().skip(1) {
                     if reprint_u(a)? != s0 {
                         return None;
                     }
                 }
-                reprint_into(first, s)?;
+                reprint_into(&first(), s)?;
             } else {
                 for a in args.iter() {
                     reprint_into(a, s)?;

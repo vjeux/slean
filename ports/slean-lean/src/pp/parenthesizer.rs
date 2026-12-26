@@ -282,18 +282,8 @@ pub fn parser_of_stack_parenthesizer(m: &mut ParenthesizerM<'_>, offset: &Nat) -
     // its moves copy.
     let stx = {
         let t = trav(m);
-        let parent = t
-            .parents()
-            .iter()
-            .last()
-            .cloned()
-            .unwrap_or_else(Syntax::missing);
-        let idx = t
-            .idxs()
-            .iter()
-            .last()
-            .cloned()
-            .unwrap_or_else(|| Nat::small(0));
+        let parent = crate::data::panic::back(t.parents().as_slice(), Syntax::missing);
+        let idx = crate::data::panic::back(t.idxs().as_slice(), || Nat::small(0));
         slean_init::core_data::init::prelude::syntax_get_arg(&parent, &idx.sub(offset))
     };
     crate::pp::for_kind::entries::parenthesizer_for_kind_unsafe(m, kind(&stx))

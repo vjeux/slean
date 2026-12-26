@@ -556,10 +556,14 @@ pub fn ac_nf_hyp_tactic(t: &mut TacticM<'_>, fvar_id: &FVarId) -> TacticResult<(
 
 /// `evalNf0`: `ac_nf0 (location)?`.
 pub fn eval_nf0(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
-    if !syntax::is_node_of(stx, KIND_AC_NF0.get(), 2) {
+    // `(tactic| ac_nf0 $[$loc?]?)`
+    let (true, Some(loc)) = (
+        syntax::is_of_kind(stx, KIND_AC_NF0.get()),
+        syntax::match_optional_any(&syntax::arg(stx, 1)),
+    ) else {
         return throw_unsupported_syntax();
-    }
-    let loc = match syntax::get_optional(&syntax::arg(stx, 1)) {
+    };
+    let loc = match loc {
         Some(l) => expand_location(&l),
         None => lean_types::lean::elab::tactic::location::Location::targets(LArray::new(), true),
     };

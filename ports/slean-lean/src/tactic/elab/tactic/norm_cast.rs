@@ -653,14 +653,14 @@ pub fn eval_norm_cast0(
 ) -> crate::tactic::runtime::TacticResult<()> {
     use crate::tactic::syntax;
     use lean_types::lean::elab::tactic::location::LocationView;
-    if !syntax::is_of_kind(stx, K_NORM_CAST0.get()) {
+    // `norm_cast0 $cfg $[$loc?]?`
+    let loc = syntax::match_optional_any(&syntax::arg(stx, 2));
+    let (true, Some(loc)) = (syntax::is_of_kind(stx, K_NORM_CAST0.get()), loc) else {
         return crate::tactic::elab::tactic::elab_term::throw_unsupported_syntax();
-    }
-    let loc_opt = syntax::arg(stx, 2);
-    let loc = if syntax::num_args(&loc_opt) == 1 {
-        crate::tactic::elab::tactic::location::expand_location(&syntax::arg(&loc_opt, 0))
-    } else {
-        lean_types::lean::elab::tactic::location::Location::targets(LArray::new(), true)
+    };
+    let loc = match loc {
+        Some(loc) => crate::tactic::elab::tactic::location::expand_location(&loc),
+        None => lean_types::lean::elab::tactic::location::Location::targets(LArray::new(), true),
     };
     let cfg = crate::tactic::elab::tactic::config_elabs::elab_norm_cast_config(
         t,

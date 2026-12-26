@@ -745,7 +745,7 @@ fn collect_choice(m: &mut M<'_>, stx: Syntax) -> R<Syntax> {
         }
     };
     let state_saved = m.get_state();
-    let first = args.first().cloned().unwrap_or_else(Syntax::missing);
+    let first = crate::data::panic::elem(&args, 0, Syntax::missing);
     let arg0 = collect(m, first)?;
     let state_new = m.get_state();
     let mut args_new = vec![arg0];

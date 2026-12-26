@@ -25,6 +25,7 @@ use lean_types::monad::{MetaM, TacticM};
 use lean_types::prelude::*;
 
 static KIND_ARGS: LeanStatic<Name> = LeanStatic::new();
+static KIND_ARG: LeanStatic<Name> = LeanStatic::new();
 static KIND_STAR: LeanStatic<Name> = LeanStatic::new();
 static KIND_ERASE: LeanStatic<Name> = LeanStatic::new();
 static KIND_USING: LeanStatic<Name> = LeanStatic::new();
@@ -45,6 +46,7 @@ fn dotted(parts: &[&str]) -> Name {
 /// The module's closed terms, built once at initialization.
 pub fn init() {
     KIND_ARGS.set(dotted(&["Lean", "Parser", "Tactic", "SolveByElim", "args"]));
+    KIND_ARG.set(dotted(&["Lean", "Parser", "Tactic", "SolveByElim", "arg"]));
     KIND_STAR.set(dotted(&["Lean", "Parser", "Tactic", "SolveByElim", "star"]));
     KIND_ERASE.set(dotted(&[
         "Lean",
@@ -77,7 +79,18 @@ pub fn parse_args(s: Option<&Syntax>) -> (bool, Vec<Syntax>, Vec<Syntax>) {
         // `arg := star <|> erase <|> term`.
         let inner = syntax::arg(a, 0);
         let k = syntax::kind(&inner);
-        if k == *KIND_STAR.get() {
+        if !syntax::is_of_kind(a, KIND_ARG.get()) {
+            // `panic!`, whose default is `none`: the same as `*`.
+            crate::data::panic::panic_with_pos(
+                lean_types::Option::<Syntax>::none(),
+                "Lean.Elab.Tactic.SolveByElim",
+                "Lean.Elab.Tactic.SolveByElim.parseArgs",
+                58,
+                11,
+                "Unreachable parse of solve_by_elim arguments.",
+            );
+            star = true;
+        } else if k == *KIND_STAR.get() {
             star = true;
         } else if k == *KIND_ERASE.get() {
             remove.push(syntax::arg(&inner, 1));
