@@ -74,7 +74,7 @@ pub(super) fn match_value<C: ArenaCtx>(
 
 /// `OfNat.ofNat ty n _`'s value, by the head of `whnfD ty`.
 fn numeral<C: ArenaCtx>(chk: &mut Checker<'_, C>, ty: ExprId, n: Natural) -> R<Option<MatchValue>> {
-    let ty = crate::funinfo::default_whnf(chk, ty)?;
+    let ty = crate::typing::default_whnf(chk, ty)?;
     let ExprView::Const(c, _) = chk.st.expr_view(chk.st.app_head(ty)) else {
         return Ok(None);
     };
@@ -98,7 +98,7 @@ fn numeral<C: ArenaCtx>(chk: &mut Checker<'_, C>, ty: ExprId, n: Natural) -> R<O
     let ExprView::App(_, size) = chk.st.expr_view(ty) else {
         return Ok(None);
     };
-    let size = crate::funinfo::default_whnf(chk, size)?;
+    let size = crate::typing::default_whnf(chk, size)?;
     let Some(size) = from_expr(chk, size)? else {
         return Ok(None);
     };

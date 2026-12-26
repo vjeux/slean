@@ -139,7 +139,7 @@ impl FloatLit {
 /// `getFloatLit? e` and `getFloat32Lit? e` (v4.37.0's `src/Lean/Meta/LitValues.lean`).
 fn unsigned_float_lit<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Option<FloatLit>> {
     if let Some(a) = match_app_meta(chk, e, name!("OfScientific.ofScientific"), 5) {
-        let ty = crate::funinfo::default_whnf(chk, a[0])?;
+        let ty = crate::typing::default_whnf(chk, a[0])?;
         let of = |chk: &mut Checker<'_, C>, e: ExprId, dotted: NameLit| {
             let name = C::static_name(chk, dotted);
             matches!(chk.st.expr_view(e), ExprView::Const(c, _) if c == name)

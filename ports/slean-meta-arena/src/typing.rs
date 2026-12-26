@@ -114,10 +114,15 @@ fn infer_app_type<F: MetaForm>(
     Ok(instantiate_beta_rev(m, ty, &args[j..]))
 }
 
+/// `whnfD e`: `whnf` at default transparency.
+pub(crate) fn default_whnf<F: MetaForm>(m: &mut F, e: F::Expr) -> Result<F::Expr, F::Error> {
+    m.with_transparency(Transparency::Default, |m| m.whnf(e))
+}
+
 /// `getLevel ty`
 pub fn get_level<F: MetaForm>(m: &mut F, ty: F::Expr) -> Result<F::Level, F::Error> {
     let sort = m.infer_type(ty)?;
-    let sort = m.with_transparency(Transparency::Default, |m| m.whnf(sort))?;
+    let sort = default_whnf(m, sort)?;
     let u = match m.view(sort) {
         View::Sort(u) => Some(u),
         View::MVar(_) => m.assign_new_sort(sort)?,
@@ -180,7 +185,7 @@ pub fn is_type<F: MetaForm>(m: &mut F, e: F::Expr) -> Result<bool, F::Error> {
 /// `whnfD (← inferType e)`
 fn reduced_type<F: MetaForm>(m: &mut F, e: F::Expr) -> Result<ViewOf<F>, F::Error> {
     let ty = m.infer_type(e)?;
-    let ty = m.with_transparency(Transparency::Default, |m| m.whnf(ty))?;
+    let ty = default_whnf(m, ty)?;
     Ok(m.view(ty))
 }
 
@@ -297,7 +302,7 @@ pub fn type_former_type_level<F: MetaForm>(
                 }
                 _ => {
                     let end = m.instantiate_rev(ty, &xs);
-                    let end = m.with_transparency(Transparency::Default, |m| m.whnf(end))?;
+                    let end = default_whnf(m, end)?;
                     if !matches!(m.view(end), View::Sort(_) | View::Pi(..)) {
                         return Ok(None);
                     }
