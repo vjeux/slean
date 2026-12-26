@@ -4279,10 +4279,6 @@ fn rec_build_ir_to_o(
         let ij = jm.fetch_info(infos::module_import_info(m.clone()))?;
         let import_info = jm.known(ij)?;
         let iat = import_all_trace(jm, m, &arts)?;
-        let mut leanc = strings(&md::module_leanc_args(m));
-        if export {
-            leanc.push("-DLEAN_EXPORTING".to_string());
-        }
         let o_file = if export {
             md::module_co_export_file(m.clone())
         } else {
@@ -4311,7 +4307,7 @@ fn rec_build_ir_to_o(
             modules: modules.clone(),
             args: Args::default()
                 .weak(strings(&md::module_weak_leanc_args(m.clone())))
-                .traced("traceArgs", leanc),
+                .traced("traceArgs", leanc_args(m, export)),
             lean: Lean::of(jm),
         };
         let caption = format!("{} (o)", mod_name_str(m));
@@ -4339,6 +4335,13 @@ fn rec_build_ir_to_o(
         &trace,
     );
     eresult(0, j, log)
+}
+
+/// What the C of module `m` is compiled with that its object's trace has: `leancArgs`, and with exports `-DLEAN_EXPORTING`.
+pub(crate) fn leanc_args(m: &Obj, export: bool) -> Vec<String> {
+    let mut args = crate::build::common::strings(&crate::config::module::module_leanc_args(m));
+    args.extend(export.then(|| "-DLEAN_EXPORTING".to_string()));
+    args
 }
 
 /// `recBuildLeanCToOExport` / `recBuildLeanCToONoExport`: in the module's package, its C file
@@ -4386,10 +4389,7 @@ fn rec_build_c_to_o(
                 );
             }
             let run = || -> Result<Obj, Obj> {
-                let mut leanc: Vec<LString> = md::module_leanc_args(&m).iter().cloned().collect();
-                if export {
-                    leanc.push(LString::new("-DLEAN_EXPORTING"));
-                }
+                let leanc = crate::build::common::la(leanc_args(&m, export));
                 let (inc, log) = lean_include_dir(ctx, &p, log)?;
                 let (cj, log) = parts(build_info_fetch(
                     infos::module_c(m.clone()),
@@ -4409,7 +4409,7 @@ fn rec_build_c_to_o(
                     file,
                     cj,
                     md::module_weak_leanc_args(m.clone()),
-                    LArray::from_vec(leanc),
+                    leanc,
                     LOption::from_obj(inc),
                     true,
                     fetch.clone(),
@@ -5554,6 +5554,24 @@ pub(crate) fn steps_c_file(m: &Obj) -> Option<std::path::PathBuf> {
         path(md::c_file(m.clone())),
         &path(md::trace_file(m.clone())),
     )
+}
+
+/// spec 031 FR18: the hash of the C that the trace of module `m` records, if the module's data and its IR, by its artifacts `arts`, are the
+/// recorded ones, too. (One that slean built has none there.)
+pub(crate) fn recorded_c_hash(m: &Obj, arts: &Obj) -> Option<u64> {
+    use slean_lean::data::data::json;
+    let file = crate::config::module::trace_file(m.clone());
+    let was = crate::build::common::recorded_outputs(std::path::Path::new(&path_s(&file)))?;
+    let is = descrs_json(arts);
+    let same = |part: &&str| {
+        let text = |of| Some(json::compress(json::field(of, part)?).as_str().to_string());
+        text(&was) == text(&is)
+    };
+    let c = json::field(&was, "c")?;
+    ["o", "rs", "r"]
+        .iter()
+        .all(same)
+        .then(|| crate::build::common::recorded_hash(&c))?
 }
 
 /// `at`, the file of a module's C, when the module's trace, in the file `trace`, recorded that one.

@@ -141,7 +141,7 @@ impl Laid {
             let id = self.object(jit, k)?;
             self.ids.push(id);
         }
-        Ok(value.map(|v| self.ground(v)))
+        Ok(value.map(|g| self.ground(g.value)))
     }
 
     /// `v`, whose object is laid out.
@@ -292,7 +292,7 @@ impl Words {
 /// names what it takes out of a function; [`JitEnv::is_closed_term`] says whether it is one. That of a name with macro
 /// scopes, an `initialize`'s, has them after it (`initFn._closed_0._@.M.1._hygCtx._hyg.2`); that of a function made for
 /// one has them before (`each._at_.initFn._@.M.1._hygCtx._hyg.2._spec_1._closed_0`).
-pub(crate) fn named_as_closed_term(f: &Name) -> bool {
+pub fn named_as_closed_term(f: &Name) -> bool {
     use slean_base::names::Part;
     let closed = |part| matches!(part, Some(Part::Str(s)) if s.starts_with("_closed"));
     let mut before_scopes = f.parts();
@@ -1078,15 +1078,13 @@ fn compile_module(
     for c in &closure_copies {
         jit.declare_defined(c, Linkage::Local)?;
     }
-    // spec 015 FR23: small callees of this module inlined.
-    let module_fns: crate::code::FxSet<&Name> = info.decls.iter().collect();
     // spec 015 FR24, FR25: which parameters of the functions compiled together leave what they are given
     // untouched, for the constructors given only to those, which are kept on the stack.
     jit.promises = batch.unwrap_or_else(|| {
         let decls: Vec<Arc<Decl>> = funcs.iter().map(|f| f.decl().clone()).collect();
         Arc::new(Promises::of(&decls, &|f| jit.called(f)))
     });
-    // Each function's body as the passes above left it, for `inline_calls_charging`.
+    // spec 015 FR23: small callees of this module inlined: each function's body as the passes above left it.
     let all_funcs_map: FxMap<&Name, &Arc<Decl>> = (funcs.iter())
         .map(|d| (d.decl().name(), d.decl()))
         .collect();
@@ -1098,22 +1096,15 @@ fn compile_module(
     // spec 046 FR13: in an executable, no counting of the unit's constants, persistent.
     let constants: crate::code::FxSet<_> = jit.unit().consts.keys().copied().collect();
     let persistent = |c: &Name| constants.contains(&intern(c));
+    let mut right = FxMap::default();
     let mut prepared: Vec<PreparedFn> = Vec::with_capacity(funcs.len());
     for was in &funcs {
-        let callee = |f: &Name| -> Option<Arc<Decl>> {
-            if let Some(a) = all_funcs_map.get(f) {
-                return Some((*a).clone());
-            }
-            if !module_fns.contains(f) {
-                return None;
-            }
-            env.body(f)
-        };
+        let callee = |f: &Name| all_funcs_map.get(f).map(|d| (*d).clone());
         let mut pf = PreparedFn {
             now: was.clone(),
             alloc_charges: Default::default(),
         };
-        if let Some((d, charges)) = super::inline::inline_calls_charging(was.decl(), &callee)
+        if let Some((d, charges)) = jit.inlined(was, &callee, &mut right)
             && let Some(new) = jit.judge(was, Arc::new(d), Default::default())
         {
             (pf.now, pf.alloc_charges) = (new, charges);
@@ -1152,6 +1143,9 @@ fn compile_module(
                 && let Some(new) = jit.judge(&pf.now, Arc::new(d), pf.now.frame().clone())
             {
                 pf.now = new;
+                if let Some(new) = jit.answers_threaded(&pf.now) {
+                    pf.now = new;
+                }
             }
         }
     }
@@ -1909,8 +1903,8 @@ fn init_fn(
         .m()
         .declare_function(&sym, Linkage::Export, &sig)
         .map_err(|e| format!("{sym}: {e}"))?;
-    // Imports of this phase, by their initializers' names.
-    let imports: Vec<String> = info
+    // Imports of this phase, by their initializers' names, and what the run-time one initializes beside them.
+    let mut imports: Vec<String> = info
         .imports
         .iter()
         .filter(|(_, meta, _)| phases == IrPhases::All || *meta == (phases == IrPhases::Comptime))
@@ -1925,6 +1919,10 @@ fn init_fn(
             module_init_fn_name(m, pkg.as_deref(), p)
         })
         .collect();
+    if phases == IrPhases::Runtime {
+        let beside = info.beside.iter();
+        imports.extend(beside.map(|(m, pkg)| module_init_fn_name(m, pkg.as_deref(), phases)));
+    }
     let lean_init = if phases == IrPhases::Comptime {
         None
     } else if info.uses_lean && !Name::from(name!("Lean")).is_prefix_of(&info.name) {

@@ -17,6 +17,7 @@ pub mod init_order;
 pub mod initialized;
 pub mod interp;
 pub mod jit;
+pub mod late_modules;
 pub mod library;
 pub mod load;
 pub mod meant;

@@ -1,6 +1,7 @@
 //! Step 154 (spec 031 FR18): a package whose release is fetched and of which a part is built again, since it was edited or updated.
 //! A module of it proves by `native_decide` what a function of a precompiled library gives, whose body no `.olean` shows: only what
-//! the traces say of that library's code tells that it's another. Whoever built what, a build after the change must end as one from
+//! the traces say of that library's code tells that it's another. As it came all of the package is the release's, nothing of it is built,
+//! as with stock Lake. Whoever built what, a build after the change must end as one from
 //! nothing does. (Not as stock Lake's: that keeps the proof where the function is in a library that isn't precompiled itself, below
 //! one that is.)
 
@@ -298,9 +299,13 @@ impl Case {
         let mut wrong = Vec::new();
         let before = ws.lake(&["build", "Before", "Mine"])?;
         let marker = ws.dir.join(".lake/packages/dep/.lake/build/.slean-archive");
-        // (what loads no precompiled code is the release's)
-        let own = self.files[0].0.trim_end_matches(".lean").replace('/', ".");
-        if before.code != 0 || !marker.is_file() || built(&before, &own) {
+        // (what loads precompiled code is the release's, too: Lake would record the same library of what's there)
+        let modules = self
+            .files
+            .iter()
+            .map(|(file, _)| file.trim_end_matches(".lean"));
+        let mut modules = modules.map(|m| m.replace('/', "."));
+        if before.code != 0 || !marker.is_file() || modules.any(|m| built(&before, &m)) {
             wrong.push(format!(
                 "{}: with the release, {}",
                 self.name,

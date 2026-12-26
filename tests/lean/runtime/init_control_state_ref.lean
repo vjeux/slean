@@ -67,6 +67,8 @@ unsafe def checkAll : CoreM Unit := do
   -- `StateRefT'.instMonad`, run by `StateRefT'.run` and `run'`
   let mkMonad : Unit → Unit → Unit → Monad IO → Monad M := unsafeCast (← compiled ``StateRefT'.instMonad)
   let inst := mkMonad () () () base
+  let optMonad : Monad (OptionT IO) := inferInstance
+  let instO : Monad (StateRefT' IO.RealWorld Nat (OptionT IO)) := unsafeCast (mkMonad () () () (unsafeCast optMonad))
   IO.println (repr (← run () () () base liftST () (@script M inst step) 0))
   IO.println (repr (← run2 () () () base liftST () (@script M inst step) 100))
   -- `instMonadStateOfOfMonadLiftTST`
@@ -74,18 +76,17 @@ unsafe def checkAll : CoreM Unit := do
     unsafeCast (← compiled ``StateRefT'.instMonadStateOfOfMonadLiftTST)
   IO.println (repr (← run () () () base liftST () (@states M inst (mkState () () () liftST)) 5))
   -- `instAlternativeOfMonad` over `OptionT IO`
-  let optMonad : Monad (OptionT IO) := inferInstance
   let optAlt : Alternative (OptionT IO) := inferInstance
   let mkAlt : Unit → Unit → Unit → Alternative (OptionT IO) → Monad (OptionT IO) →
       Alternative (StateRefT' IO.RealWorld Nat (OptionT IO)) :=
     unsafeCast (← compiled ``StateRefT'.instAlternativeOfMonad)
-  let instO : Monad (StateRefT' IO.RealWorld Nat (OptionT IO)) := unsafeCast (mkMonad () () () (unsafeCast optMonad))
   let stepO (n : Nat) : StateRefT' IO.RealWorld Nat (OptionT IO) Nat := fun r => do
     let s ← ((r.get : IO Nat) : OptionT IO Nat)
     ((r.set (s + 1) : IO Unit) : OptionT IO Unit)
     if n > 10 then failure else pure (n + s)
+  let altO := mkAlt () () () optAlt optMonad
   let ref ← (ST.mkRef 0 : IO (IO.Ref Nat))
-  let altsO := @alts _ instO (mkAlt () () () optAlt optMonad) stepO
+  let altsO := @alts _ instO altO stepO
   IO.println (repr (← (altsO ref).run))
   IO.println (repr (← (ref.get : IO Nat)))
   -- `instMonadLift` and `instMonadFunctor`

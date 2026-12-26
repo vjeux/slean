@@ -481,8 +481,12 @@ fn one_changed(b: &FnBody, others: &Others, reads: &Elements, say: &mut dyn FnMu
         }
         if k + 1 < b.instrs.len() && *i != b.instrs[k + 1] {
             let mut b = b.clone();
+            let what = match b.instrs[k + 1] {
+                Instr::Jdecl(..) => "the join point that",
+                _ => "what",
+            };
             b.instrs.swap(k, k + 1);
-            say(format!("{name} after what follows it"), b);
+            say(format!("{name} after {what} follows it"), b);
         }
     }
     if let Terminal::Case { alts, .. } = &b.term {
@@ -563,6 +567,61 @@ fn one_changed(b: &FnBody, others: &Others, reads: &Elements, say: &mut dyn FnMu
         }
         _ => {}
     }
+}
+
+/// `b` with one of its ends changed: a jump that is a return, or a jump to another of its join points, and what it was.
+pub(super) fn other_ends(b: &FnBody) -> Vec<(String, FnBody)> {
+    fn ends(b: &FnBody, joins: &[JoinPointId], say: &mut dyn FnMut(String, FnBody)) {
+        for (k, i) in b.instrs.iter().enumerate() {
+            if let Instr::Jdecl(j, ps, jb) = i {
+                ends(jb, joins, &mut |what, jb| {
+                    let mut b = b.clone();
+                    b.instrs[k] = Instr::Jdecl(*j, ps.clone(), jb);
+                    say(what, b);
+                });
+            }
+        }
+        let mut end = |what: &str, term: Terminal| {
+            let instrs = b.instrs.clone();
+            say(what.to_string(), FnBody { instrs, term });
+        };
+        match &b.term {
+            Terminal::Case { alts, .. } => {
+                for (k, a) in alts.iter().enumerate() {
+                    ends(a.body(), joins, &mut |what, ab| {
+                        let mut b = b.clone();
+                        if let Terminal::Case { alts, .. } = &mut b.term {
+                            let (Alt::Ctor(_, to) | Alt::Default(to)) = &mut alts[k];
+                            *to = ab;
+                        }
+                        say(what, b);
+                    });
+                }
+            }
+            Terminal::Jmp(j, ys) => {
+                if let [y] = ys[..] {
+                    end("a jump that returns", Terminal::Ret(y));
+                }
+                if let Some(k) = joins.iter().find(|k| *k != j) {
+                    end(
+                        "a jump to another join point",
+                        Terminal::Jmp(*k, ys.clone()),
+                    );
+                }
+            }
+            Terminal::Ret(y) => {
+                if let Some(k) = joins.first() {
+                    end("a return that jumps", Terminal::Jmp(*k, vec![*y]));
+                }
+            }
+            Terminal::Unreachable => {}
+        }
+    }
+    let mut out = Vec::new();
+    ends(b, &crate::opt::reuse::join_numbers(b), &mut |what, b| {
+        out.push((what, b))
+    });
+    out
 }
 
 /// `b` with the join point `j` called `to`, one of its others.

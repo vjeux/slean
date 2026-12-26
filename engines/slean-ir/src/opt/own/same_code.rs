@@ -13,7 +13,8 @@ use super::*;
 /// (`Own.reach`: on each).
 const REACH: usize = 100_000;
 
-/// The most states that a pair of blocks is compared from. Where there are more, the two are compared again at each jump.
+/// The most states that a pair of blocks is compared from. Where there are more, the two are compared again at each jump, unless they're a
+/// loop's: that would have no end.
 const MAX_MEETS: usize = 16;
 
 /// What a variable of the new code holds: what one of the old does, an object, or a number (`Own.Key`).
@@ -654,6 +655,9 @@ struct Both<'a> {
     asked: std::cell::RefCell<FxMap<Name, Granted>>,
     loops: &'a [(JoinPointId, State)],
     /// The free variables of each block of the two, and how often it's jumped to.
+    /// The blocks of each code that a jump in them goes back to.
+    old_loops: FxSet<JoinPointId>,
+    new_loops: FxSet<JoinPointId>,
     old_blocks: Vec<(Vec<VarId>, usize)>,
     new_blocks: Vec<(FxSet<VarId>, usize)>,
     /// Where both were found to jump to a pair of blocks: the two are compared from that state once.
@@ -665,6 +669,31 @@ struct Both<'a> {
 }
 
 /// How often each block of `c` is jumped to.
+/// The join points of `b` that a jump in their own code goes back to: loops that were put into their caller (spec 046 FR15).
+fn gone_back_to(b: &FnBody) -> FxSet<JoinPointId> {
+    fn go(b: &FnBody, inside: &mut Vec<JoinPointId>, found: &mut FxSet<JoinPointId>) {
+        for i in &b.instrs {
+            if let Instr::Jdecl(j, _, jb) = i {
+                inside.push(*j);
+                go(jb, inside, found);
+                inside.pop();
+            }
+        }
+        match &b.term {
+            Terminal::Jmp(j, _) if inside.contains(j) => {
+                found.insert(*j);
+            }
+            Terminal::Case { alts, .. } => {
+                alts.iter().for_each(|a| go(alt_body(a), inside, found));
+            }
+            _ => {}
+        }
+    }
+    let mut found = FxSet::default();
+    go(b, &mut Vec::new(), &mut found);
+    found
+}
+
 fn jumps(c: &Checker) -> Vec<usize> {
     fn body(c: &Checker, b: &FnBody, n: &mut [usize]) {
         match &b.term {
@@ -1331,12 +1360,16 @@ impl<'a> Both<'a> {
             return Ok(true);
         }
         // (which states these are is not proved, and need not be; one more is kept only where there's room)
+        let again = || match self.old_loops.contains(j) || self.new_loops.contains(l) {
+            true => Err("a loop that goes round in too many states".into()),
+            false => Ok(false),
+        };
         if of.len() == MAX_MEETS {
-            return Ok(false);
+            return again();
         }
         let e = self.state_at(&s, *b, *d);
         if !e.quiet() || !s.told(&e) {
-            return Ok(false);
+            return again();
         }
         of.push(meets.0.len());
         meets.0.push(((*j, *l), e));
@@ -1802,6 +1835,8 @@ fn compare(
         me: old.name(),
         old_boxes: Boxes::of(was.body),
         new_boxes: Boxes::of(is.body),
+        old_loops: gone_back_to(was.body),
+        new_loops: gone_back_to(is.body),
         old_blocks: was.frees(true).into_iter().zip(jumps(&was)).collect(),
         new_blocks: (is.frees(true).into_iter())
             .map(|f| f.into_iter().collect())
@@ -2476,6 +2511,31 @@ mod tests {
         let of = |x| check(&params, TObject, &old, &new(x), &[]);
         assert_eq!(of(7), Ok(()));
         assert_eq!(of(8), Err("another result".into()));
+    }
+
+    /// spec 048 FR8, spec 046 FR15: a loop of both codes is compared once for each state that it goes round in: where that is one of
+    /// those it was in before, or tells of one, there's nothing more to compare. One whose states have no end, as each turn puts what it
+    /// has into one more object, is refused. (Followed for as long as there are steps left, it ran out of the thread's stack first.)
+    #[test]
+    fn a_loop_is_compared_until_it_goes_round_in_no_new_state() {
+        // block 1 (x) := case n of 0 => ret x | 1 => `turn`; jmp 1 (4)
+        let of = |turn: &[Instr]| {
+            let end = ret(&[], 3);
+            let again = body(turn, Terminal::Jmp(1, vec![Arg::Var(4)]));
+            let block = Instr::Jdecl(
+                1,
+                vec![param(3, false, TObject)],
+                case(&[], 2, UInt8, [end, again]),
+            );
+            body(&[block], Terminal::Jmp(1, vec![Arg::Var(1)]))
+        };
+        let params = [param(1, false, TObject), param(2, false, UInt8)];
+        let same = |b: &FnBody| check(&params, TObject, b, b, &[]);
+        let taken = of(&[call(4, TObject, "C.take", &[3])]);
+        assert_eq!(same(&taken), Ok(()));
+        let put = Instr::Vdecl(4, Object, Expr::Ctor(ctor(1, 1), vec![Arg::Var(3)]));
+        let why = "a loop that goes round in too many states".to_string();
+        assert_eq!(same(&of(&[put])), Err(why));
     }
 
     /// spec 048 FR8: a copy of the loop is entered with what its parameters stand for: a number where the

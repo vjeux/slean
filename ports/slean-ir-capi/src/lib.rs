@@ -2875,6 +2875,61 @@ pub unsafe extern "C-unwind" fn slean_library_has(library: u32, module: Obj) -> 
         .into()
 }
 
+/// spec 023 FR120: the modules (`Array Name`) that the run-time initializer of the file that's compiled in `env` initializes beside its imports
+/// without `meta` ([`slean_ir::late_modules`]). `used` (`Array Name`): what its code that can run calls and closes over.
+///
+/// # Safety
+/// Called with valid borrowed objects.
+#[unsafe(no_mangle)]
+pub unsafe extern "C-unwind" fn slean_late_modules(env: Obj, opts: Obj, used: Obj) -> Obj {
+    use lean_types::lean::environment::EnvironmentHeaderApi as _;
+    use lean_types::lean::setup::ImportApi as _;
+    init();
+    let used = used as RawLean;
+    // SAFETY: valid borrowed objects, which outlive it, one of them an array of names (the caller's contract).
+    let (env, used) = unsafe {
+        let used = lean_obj::ffi::borrow::<LArray<LName>>(&used);
+        (LeanEnv::new(env, opts), used)
+    };
+    let name = |n: &LName| name_of(name_id(n.as_obj())).clone();
+    let header = slean_lean::env::environment::header(env.env());
+    let plain = header.imports().iter().filter(|i| !i.is_meta());
+    let plain = plain.map(|i| name(i.module()));
+    let late = slean_ir::late_modules::read_unset(&env, plain, used.iter().map(name).collect());
+    let late = late.iter().map(|m| name_obj(intern(m)));
+    into_raw(LArray::from_vec(late.collect()).into_obj()) as Obj
+}
+
+impl<O: Objects> slean_ir::late_modules::Imports for LeanEnv<O> {
+    fn of(&self, m: &Name, look: bool) -> Option<Vec<(Name, bool)>> {
+        let is_here = look || self.place(intern(m)).is_some();
+        let (_, imports) = is_here.then(|| self.imports_of(m))??;
+        Some(
+            imports
+                .into_iter()
+                .map(|(m, [_, _, meta])| (m, meta))
+                .collect(),
+        )
+    }
+    fn module_of(&self, f: &Name) -> Option<Name> {
+        self.imported_module(f).map(|m| name_of(m.name).clone())
+    }
+    fn decl(&self, f: &Name) -> Option<Arc<slean_ir::types::Decl>> {
+        self.decoded(f)
+    }
+    fn is_set(&self, c: &Name) -> bool {
+        self.has_init_attr(c)
+    }
+    fn is_closed_term(&self, f: &Name) -> bool {
+        // (a constant that somebody declares under such a name is none)
+        slean_ir::jit::aot::named_as_closed_term(f)
+            && self.checked_constant(&name_obj(intern(f))).is_none()
+    }
+    fn is_leans(&self, f: &Name) -> bool {
+        self.stock_links(f)
+    }
+}
+
 /// `runModInitCore (sym : @& String) : IO Bool`: runs the native initializer `sym` if this
 /// process has it.
 ///
@@ -2909,7 +2964,7 @@ pub unsafe extern "C-unwind" fn lean_run_mod_init_core(sym: Obj) -> Obj {
 /// The addresses of the C entry points, for binaries that link Lean's C code statically: a
 /// reference from code the binary uses makes the linker keep them (they replace the C++
 /// definitions, which the link renames out of the way).
-pub fn entry_points() -> [*const (); 11] {
+pub fn entry_points() -> [*const (); 12] {
     [
         lean_eval_const as *const (),
         lean_eval_main as *const (),
@@ -2920,6 +2975,7 @@ pub fn entry_points() -> [*const (); 11] {
         slean_run_init_of as *const (),
         slean_library_has as *const (),
         slean_init_ran as *const (),
+        slean_late_modules as *const (),
         // Called by object code only.
         slean_ir::interp::slean_ir_throw as *const (),
         slean_ir::interp::slean_ir_add_heartbeats as *const (),

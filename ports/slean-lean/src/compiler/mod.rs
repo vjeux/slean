@@ -21,6 +21,7 @@ pub mod lcnf {
     pub mod compatible_types;
     pub mod compiler_m;
     pub mod compiler_m_ports;
+    pub mod computing;
     pub mod config_options;
     pub mod constant_fold;
     pub mod constant_fold_tables;

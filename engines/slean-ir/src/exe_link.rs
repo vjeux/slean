@@ -14,6 +14,8 @@
 pub mod bundled;
 /// What a command of the C compiler's says.
 mod driver;
+/// What the linker leaves of a program.
+mod kept;
 /// What a host's linker and libraries may lack of stock Lean's.
 mod owed;
 mod unwinder;
@@ -23,6 +25,7 @@ use crate::name::Name;
 use driver::Command;
 use slean_base::sync::{Arc, Mutex};
 use std::collections::BTreeSet;
+use std::ops::Range;
 use std::path::{Path, PathBuf};
 
 /// The argument that marks slean's static linker flags ([`crate::leanc::LEANC_STATIC_LINKER_FLAGS`]).
@@ -203,7 +206,7 @@ fn leanexport(lib_dir: &Path, made: &mut Option<Made>) -> Result<Option<String>,
 fn change(
     args: &[String],
     lib_dir: &Path,
-    symbols: Symbols,
+    (link, loaded, symbols): (&Link, &[Loaded], Symbols),
     made: &mut Option<Made>,
 ) -> Result<Option<Change>, String> {
     let static_flags = args.iter().any(|a| a == STATIC_MARK);
@@ -215,6 +218,7 @@ fn change(
         taken,
         own,
         on_lean,
+        files,
         ..
     } = symbols;
     if let Some(s) = OWN_WEAK.iter().find(|s| own.contains(**s)) {
@@ -238,12 +242,21 @@ fn change(
         let there = static_symbols(lib_dir)?;
         let of_lean =
             |s: &&String| (["l_", "lean_", "initialize_"].iter()).any(|p| s.starts_with(p));
-        let beyond = needed.iter().chain(asked.difference(&defined));
-        let beyond = beyond.filter(|s| of_lean(s) && !there.contains(*s));
-        let beyond: BTreeSet<String> = beyond.cloned().collect();
-        if !beyond.iter().any(|s| lib.contains(s))
-            && crate::jit::shim::of_leans(&beyond, search)?.is_empty()
-        {
+        let beyond = |of: &mut dyn Iterator<Item = &String>| -> BTreeSet<String> {
+            let of = of.filter(|s| of_lean(s) && !there.contains(*s));
+            of.cloned().collect()
+        };
+        let of_leans = |names: &BTreeSet<String>| {
+            let has = names.iter().any(|s| lib.contains(s));
+            Ok::<_, String>(has || !crate::jit::shim::of_leans(names, search)?.is_empty())
+        };
+        let its = beyond(&mut needed.iter());
+        // (what only a function needs that the linker throws out isn't needed)
+        let kept = || {
+            let files = (link, loaded, &files[..]);
+            kept::refers_to(&Command::read(args), files, &its)
+        };
+        if !of_leans(&beyond(&mut asked.difference(&defined)))? && !(of_leans(&its)? && kept()) {
             return Ok(None);
         }
     }
@@ -720,7 +733,7 @@ pub fn planned<E>(
     let own = unwinder::Own::of(&link, &loaded, &symbols);
     let change = match library {
         true => None,
-        false => change(&of_objects, &lib_dir, symbols, &mut made)?,
+        false => change(&of_objects, &lib_dir, (&link, &loaded, symbols), &mut made)?,
     };
     owed.put_into(&mut linked, &lib_dir);
     let args_now = change.map_or(linked.clone(), |c| c.of(&linked));
@@ -1091,6 +1104,19 @@ struct Unit {
     defined: BTreeSet<String>,
     /// Those of its definitions that aren't weak.
     strong: BTreeSet<String>,
+    within: Within,
+}
+
+/// Where an object file is that a file of a link has.
+#[derive(Default)]
+enum Within {
+    /// It's that file.
+    #[default]
+    Itself,
+    /// These bytes of an archive.
+    Part(Range<usize>),
+    /// Another file, which a thin archive names.
+    Named(PathBuf),
 }
 
 /// What a file of a link holds.
@@ -1120,6 +1146,8 @@ struct Symbols {
     on_lean: bool,
     /// What nothing in the program yet defines, which is what an archive is searched for.
     unresolved: BTreeSet<String>,
+    /// The object files and archive members in it: each one's file, by its place in the link, and its own place among the file's members.
+    files: Vec<(usize, usize)>,
 }
 
 impl Symbols {
@@ -1198,14 +1226,19 @@ fn load(p: &Path) -> Loaded {
         // (an archive's index and string table are members without an object)
         let members = archive.members().map_while(Result::ok).filter_map(|m| {
             if !m.is_thin() {
-                return unit(m.data(&*data).ok()?);
+                let (unit, _) = unit(m.data(&*data).ok()?)?;
+                let (at, size) = m.file_range();
+                let within = Within::Part(at as usize..(at + size) as usize);
+                return Some(Unit { within, ..unit });
             }
             // A thin archive names its members instead of holding them, by paths from its own directory.
             let name = String::from_utf8_lossy(m.name());
             let member = p.parent().unwrap_or(Path::new("")).join(&*name);
-            unit(&slean_olean::archive::map_readonly(&member)?)
+            let (unit, _) = unit(&slean_olean::archive::map_readonly(&member)?)?;
+            let within = Within::Named(member);
+            Some(Unit { within, ..unit })
         });
-        return Loaded::Archive(members.map(|(unit, _)| unit).collect());
+        return Loaded::Archive(members.collect());
     }
     match unit(&data) {
         Some((unit, true)) => Loaded::Shared(unit, linked_on_lean(p)),
@@ -1280,6 +1313,7 @@ fn pull(
             .min();
         let Some((i, m)) = next else { return };
         selected[i][m] = true;
+        all.files.push((i, m));
         let Loaded::Archive(members) = &loaded[i] else {
             unreachable!("only an archive's members are lazy")
         };
@@ -1317,7 +1351,10 @@ fn symbols(link: &Link, loaded: &[Loaded]) -> Symbols {
     let mut lazy: FxMap<String, Vec<(usize, usize)>> = FxMap::default();
     for (i, file) in loaded.iter().enumerate() {
         match file {
-            Loaded::Object(unit) => all.add(unit, false, false, link.inputs[i].named),
+            Loaded::Object(unit) => {
+                all.files.push((i, 0));
+                all.add(unit, false, false, link.inputs[i].named);
+            }
             Loaded::Shared(unit, on_lean) => {
                 all.on_lean |= *on_lean;
                 all.add(unit, true, false, link.inputs[i].named);
@@ -1325,6 +1362,7 @@ fn symbols(link: &Link, loaded: &[Loaded]) -> Symbols {
             Loaded::Archive(members) if link.inputs[i].whole => {
                 for (m, member) in members.iter().enumerate() {
                     selected[i][m] = true;
+                    all.files.push((i, m));
                     all.add(member, false, true, link.inputs[i].named);
                 }
             }

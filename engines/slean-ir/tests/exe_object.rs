@@ -384,16 +384,20 @@ fn results_returned_in_registers_run_as_the_c_built_ones() {
          @[noinline] def rot (p : Nat × String × Nat) : String × Nat × Nat := (p.2.1, p.2.2, p.1)\n\
          structure S7 where\n  (a b c d e f g : Nat)\n\
          structure S8 where\n  (a b c d e f g h : Nat)\n\
-         @[noinline] def seven (k : Nat) : S7 := ⟨k, k + 1, k + 2, k + 3, k + 4, k + 5, k + 6⟩\n\
-         @[noinline] def eight (k : Nat) : S8 := ⟨k, k + 1, k + 2, k + 3, k + 4, k + 5, k + 6, k + 7⟩\n\
+         def seven (k : Nat) : Nat → S7\n  \
+           | 0 => ⟨k, k + 1, k + 2, k + 3, k + 4, k + 5, k + 6⟩\n  \
+           | n + 1 => seven (k + n) n\n\
+         def eight (k : Nat) : Nat → S8\n  \
+           | 0 => ⟨k, k + 1, k + 2, k + 3, k + 4, k + 5, k + 6, k + 7⟩\n  \
+           | n + 1 => eight (k + n) n\n\
          def run (n : Nat) : Nat × Nat × Nat × String := Id.run do\n  \
            let mut acc := 0\n  let mut errs := 0\n  let mut st : Nat × Nat := (1, 1)\n  \
            for i in [0:n] do\n    \
              match next i 5 with\n    | some y => acc := acc + y % 1000\n    | none => acc := acc + 1\n    \
              match check i 3 with\n    | .ok y => acc := acc + y % 997\n    | .error e => errs := errs + e.length\n    \
              let (r, st') := (tick i).run st\n    st := st'\n    acc := acc + r % 13\n    \
-             let ⟨a, _, c, _, _, _, g⟩ := seven i\n    acc := acc + (a * c + g) % 11\n    \
-             let ⟨a, _, c, _, _, _, _, h⟩ := eight i\n    acc := acc + (a * c + h) % 7\n  \
+             let ⟨a, _, c, _, _, _, g⟩ := seven i 2\n    acc := acc + (a * c + g) % 11\n    \
+             let ⟨a, _, c, _, _, _, _, h⟩ := eight i 2\n    acc := acc + (a * c + h) % 7\n  \
            let (s, b, c) := rot (n, toString errs, acc)\n  \
            return (acc, errs, b + c + st.1 + st.2, s)\n\
          def main (args : List String) : IO Unit := do\n  \
@@ -915,12 +919,21 @@ fn loops_inlined_into_their_callers_run_as_the_c_built_ones() {
            (if vowels.contains c then 1 else 0) + (if blanks.contains c then 2 else 0)\n  \
            + (if #['x', 'y', 'z'].any (· == c) then 4 else 0)\n\
          @[noinline] def has (xs : Array UInt64) (x : UInt64) : Bool := xs.contains x\n\
+         structure Entry where\n  key : UInt64\n  name : String\n\
+         def named (k : UInt64) (none : String) : List Entry → String\n  \
+           | [] => none\n  | e :: es => if e.key == k then e.name else named k none es\n\
+         @[noinline] def names (n : Nat) : String × String := Id.run do\n  \
+           let es := [Entry.mk 3 s!\"three {n}\", .mk 70 s!\"seventy {n}\", .mk 2 s!\"two {n}\"]\n  \
+           let other := s!\"no name {n}\"\n  \
+           return (named (n % 80).toUInt64 other es, named 5 other es)\n\
          def main (args : List String) : IO Unit := do\n  \
            let n := (args.head? >>= String.toNat?).getD 1000\n  \
            let mut t := 0\n  \
+           let mut kept := #[]\n  \
            for i in [0:n] do\n    \
-             t := t + classify (Char.ofNat (9 + i % 120)) + (if has #[3, 70, 2] i.toUInt64 then 8 else 0)\n  \
-           IO.println s!\"{t} {(Array.range n).foldl (· + ·) 0}\"\n",
+             t := t + classify (Char.ofNat (9 + i % 120)) + (if has #[3, 70, 2] i.toUInt64 then 8 else 0)\n    \
+             if i % 80 < 4 || i % 80 == 70 then kept := kept.push (names i)\n  \
+           IO.println s!\"{t} {(Array.range n).foldl (· + ·) 0} {kept.size} {kept}\"\n",
     );
     let path = format!(
         "{}:{}",
@@ -947,24 +960,33 @@ fn loops_inlined_into_their_callers_run_as_the_c_built_ones() {
         use object::{Object, ObjectSection, ObjectSymbol};
         let bytes = std::fs::read(&object).unwrap();
         let file = object::File::parse(&*bytes).unwrap();
-        let f = file
-            .symbols()
-            .find(|s| s.name() == Ok("lp_looppkg_classify"))
-            .expect("classify");
-        let section = file.section_by_index(f.section_index().unwrap()).unwrap();
-        let range = f.address()..f.address() + f.size();
-        let called: Vec<String> = section
-            .relocations()
-            .filter(|(at, _)| range.contains(at))
-            .filter_map(|(_, r)| match r.target() {
-                object::RelocationTarget::Symbol(i) => file.symbol_by_index(i).ok(),
-                _ => None,
-            })
-            .filter_map(|s| s.name().ok().map(str::to_owned))
-            .collect();
+        let calls = |f: &str| -> Vec<String> {
+            let f = file.symbols().find(|s| s.name() == Ok(f)).expect(f);
+            let section = file.section_by_index(f.section_index().unwrap()).unwrap();
+            let range = f.address()..f.address() + f.size();
+            section
+                .relocations()
+                .filter(|(at, _)| range.contains(at))
+                .filter_map(|(_, r)| match r.target() {
+                    object::RelocationTarget::Symbol(i) => file.symbol_by_index(i).ok(),
+                    _ => None,
+                })
+                .filter_map(|s| s.name().ok().map(str::to_owned))
+                .collect()
+        };
+        let called = calls("lp_looppkg_classify");
         assert!(
             !called.iter().any(|n| n.contains("anyMUnsafe")),
             "classify calls no loop: {called:?}"
+        );
+        // a loop that returns an object it found, counted once more, runs inside its caller, too: found or not, the string is there
+        // when the list is gone
+        assert!(
+            calls("lp_looppkg_names")
+                .iter()
+                .all(|n| !n.contains("named")),
+            "names calls no loop: {:?}",
+            calls("lp_looppkg_names")
         );
         // spec 046 FR16: each turn of the loop compares once, and jumps on that: `==`'s answer isn't made as a number (`sete`).
         let has = (file.symbols())

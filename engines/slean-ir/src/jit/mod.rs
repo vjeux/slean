@@ -49,6 +49,7 @@ pub mod aot;
 mod choices;
 mod convention;
 mod damage;
+mod divisor;
 pub(crate) mod escape;
 mod inline;
 mod ir_dump;
@@ -139,6 +140,8 @@ pub const JIT_RUNTIME_IMPORTS: &[&str] = &[
     "lean_array_get_panic",
     "lean_array_set_panic",
     "lean_big_int64_to_int",
+    "lean_big_int_to_nat",
+    "lean_big_size_t_to_int",
     "lean_big_usize_to_nat",
     "lean_byte_array_push",
     "lean_copy_expand_array_nonlinear",
@@ -158,11 +161,16 @@ pub const JIT_RUNTIME_IMPORTS: &[&str] = &[
     "lean_int64_of_big_int",
     "lean_int8_of_big_int",
     "lean_int_big_add",
+    "lean_int_big_div",
+    "lean_int_big_ediv",
+    "lean_int_big_emod",
     "lean_int_big_eq",
     "lean_int_big_le",
     "lean_int_big_lt",
+    "lean_int_big_mod",
     "lean_int_big_mul",
     "lean_int_big_neg",
+    "lean_int_big_nonneg",
     "lean_int_big_sub",
     "lean_internal_panic",
     "lean_isize_of_big_int",
@@ -171,11 +179,15 @@ pub const JIT_RUNTIME_IMPORTS: &[&str] = &[
     "lean_nat_big_add",
     "lean_nat_big_div",
     "lean_nat_big_eq",
+    "lean_nat_big_land",
     "lean_nat_big_le",
+    "lean_nat_big_lor",
     "lean_nat_big_lt",
     "lean_nat_big_mod",
     "lean_nat_big_mul",
+    "lean_nat_big_shiftr",
     "lean_nat_big_sub",
+    "lean_nat_big_xor",
     "lean_nat_overflow_mul",
     "lean_obj_once_cold",
     "lean_sarray_ensure_capacity",
@@ -583,10 +595,15 @@ fn c_fn(env: &dyn JitEnv, f: &Name) -> Option<CFn> {
     env.signature(f)?.c_fn()
 }
 
+/// Whether compiled code has instructions of its own for the C function `sym`, and so never calls it (spec 015 FR117).
+pub fn has_instructions(sym: &str) -> bool {
+    CFn::of(sym).is_some_and(ops::has_machine_code)
+}
+
 /// Whether this process has the C function `sym`: `lean.h`'s inline one as compiled code writes it, or one
 /// slean's own program or a loaded library defines.
 pub fn has_c_function(sym: &str) -> bool {
-    CFn::of(sym).is_some_and(ops::has_machine_code) || !abi::lookup_native(sym).is_null()
+    has_instructions(sym) || !abi::lookup_native(sym).is_null()
 }
 
 /// The boxed version of `extern` declaration `code` (`X._boxed`, which Lean's `ExplicitBoxing`
@@ -2106,8 +2123,9 @@ impl Jit {
         let batch: FxMap<&Name, &Arc<Decl>> =
             todo.iter().map(|d| (d.decl().name(), d.decl())).collect();
         let lookup = |f: &Name| batch.get(f).map(|d| (*d).clone());
+        let mut right = FxMap::default();
         let one = |d: &Judged| {
-            let inlined = inline::inline_calls_charging(d.decl(), &lookup);
+            let inlined = self.inlined(d, &lookup, &mut right);
             let cur = inlined.as_ref().map_or(&**d.decl(), |(d, _)| d);
             let planned = stack_alloc::plan(cur, &self.promises);
             let (new, charges) = match (planned, inlined) {
@@ -2121,6 +2139,54 @@ impl Jit {
             }
         };
         todo.iter().map(one).collect()
+    }
+
+    /// spec 015 FR23, spec 048 FR10: `was` with the code of small functions in the place of calls, if there are any and the
+    /// check accepts it, and what that exposed made shorter: the constructors that aren't made any more are the second part.
+    /// `callee`: the code of the functions compiled together, before anything was put into it; `right`: which of them are known
+    /// to be right. What is put in the place of a call is what the call would have run: both find a function by its name among
+    /// those that this unit defines ([`Jit::callee`]).
+    fn inlined(
+        &self,
+        was: &Judged,
+        callee: &dyn Fn(&Name) -> Option<Arc<Decl>>,
+        right: &mut FxMap<Name, bool>,
+    ) -> Option<(Decl, crate::code::FxSet<VarId>)> {
+        let callee = &|f: &Name| self.defined.get(&intern(f)).and_then(|_| callee(f));
+        let on_words = |f: &Name| {
+            c_fn(&*self.env, f).is_some_and(|f| f.on_numbers() && ops::has_machine_code(f))
+        };
+        let new = Arc::new(inline::with_callees(was.decl(), callee, &on_words)?);
+        let name = was.decl().name();
+        let sigs = |f: &Name| self.called(f);
+        if let Some(log) = slean_base::log("ir-inline") {
+            log.write(&ir_dump::damaged_inline(
+                was.decl(),
+                &new,
+                callee,
+                self.path(),
+                &*self.env,
+                &sigs,
+            ));
+        }
+        match was.inlined(new, callee, &sigs, right) {
+            Ok(new) => Some(inline::shorter(new.decl())),
+            Err(why) => {
+                slean_base::logln!("jit", "inline: {name} refused: {why}");
+                None
+            }
+        }
+    }
+
+    /// The path that functions are compiled on, as [`ir_dump`] writes it.
+    fn path(&self) -> ir_dump::Path {
+        if !self.is_aot() {
+            ir_dump::Path::Jit
+        } else if self.executable() {
+            ir_dump::Path::Executable
+        } else {
+            ir_dump::Path::Library
+        }
     }
 
     /// spec 048 FR9: `new` in the place of `was`, with the constructors `frame` in its stack frame, unless the
@@ -2417,15 +2483,8 @@ impl Jit {
             returned: self.mv_returns.as_ref().map(|l| l.ctors.clone()),
             once: self.once().map_or(Vec::new(), sorted),
         };
-        let path = if !self.is_aot() {
-            ir_dump::Path::Jit
-        } else if self.executable() {
-            ir_dump::Path::Executable
-        } else {
-            ir_dump::Path::Library
-        };
         let [dump, promises] = logs;
-        let sigs = |f: &Name| self.called(f);
+        let (path, sigs) = (self.path(), |f: &Name| self.called(f));
         if let Some(log) = dump {
             log.write(&ir_dump::lines(d, path, &notes, &*self.env, &sigs));
         }
@@ -2461,6 +2520,18 @@ impl Jit {
         if new == *d.decl() {
             return None;
         }
+        self.same("counts", d, new)
+    }
+
+    /// spec 046 FR15: `d`, which has another function's loop in it now, going on straight from where the loop gives `true` or `false`
+    /// ([`crate::opt::rc_opt::thread_answers`]). `d` as it is where the comparison of the two refuses it.
+    fn answers_threaded(&self, d: &Judged) -> Option<Judged> {
+        let new = (d.frame().is_empty()).then(|| crate::opt::rc_opt::thread_answers(d.decl()))?;
+        self.same("answers", d, Arc::new(new?))
+    }
+
+    /// `new`, which the pass `pass` made of `d`, if the comparison of the two codes says that it does what `d` does (spec 048 FR8).
+    fn same(&self, pass: &str, d: &Judged, new: Arc<Decl>) -> Option<Judged> {
         let (sigs, granted) = (|f: &Name| self.called(f), |f: &Name| self.granted(f));
         if let Some(log) = slean_base::log("ir-damage") {
             let (old, env) = (d.decl(), &*self.env);
@@ -2470,7 +2541,7 @@ impl Jit {
         }
         let judged = d.same(new, &sigs, &granted);
         if let Err(why) = &judged {
-            slean_base::logln!("jit", "counts: {} refused: {why}", d.decl().name());
+            slean_base::logln!("jit", "{pass}: {} refused: {why}", d.decl().name());
         }
         judged.ok()
     }

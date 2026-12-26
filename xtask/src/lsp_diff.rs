@@ -109,6 +109,9 @@ enum Known {
     Only(&'static [(u64, u64, &'static str)]),
     /// Stock Lean offers no change of the text, and slean this one alone, by its title, at these places.
     Offer(&'static str, &'static [&'static str]),
+    /// The type of a `match` in compiled code, which is shown as `cases x : lcErased` by stock Lean, is not nothing here: `lcAny`, or `tobj` once
+    /// types are those of what runs. All else is the same.
+    TypeOfCases,
 }
 
 /// What slean answers otherwise and is known, by the test's file: exactly this of its messages. Nothing else in that file is excused, and none
@@ -155,6 +158,9 @@ const KNOWN: &[(&str, Known)] = &[
             &["7:0", "9:6", "11:28", "13:1", "16:13"],
         ),
     ),
+    // Difference-Approved: coordinator, Dec 25 2026. DIFFERENCES.md, "Code that Lean's compiler gets wrong", "A type in one branch": the test shows
+    // the code of a `match` that gives a type in one alternative.
+    ("lcnf2.lean", Known::TypeOfCases),
     // Difference-Approved: coordinator, Dec 26 2026. `data/deferred-heartbeat.txt`: `try?` with 500 heartbeats finds the proof here, and stock
     // Lean's comes to its limit before it does.
     (
@@ -235,9 +241,35 @@ impl Known {
                         && b.len() == texts.len()
                         && texts.iter().all(|t| b.iter().any(|m| is(m, t)))
                 }
+                Known::TypeOfCases => {
+                    let (a, b) = (Value::Array(a), Value::Array(b));
+                    same_but_for_the_type_of_cases(&a, &b, &mut String::new())
+                }
                 // ([`is_known`] asks it: an offer is no message)
                 Known::Offer(..) => false,
             }
+    }
+}
+
+/// Whether slean's messages `b` are stock Lean's `a`, but for [`Known::TypeOfCases`]; `before` is the text that stands before them.
+fn same_but_for_the_type_of_cases(a: &Value, b: &Value, before: &mut String) -> bool {
+    match (a, b) {
+        (Value::Object(a), Value::Object(b)) => {
+            let same = |((k, a), (l, b))| k == l && same_but_for_the_type_of_cases(a, b, before);
+            a.len() == b.len() && a.iter().zip(b).all(same)
+        }
+        (Value::Array(a), Value::Array(b)) => {
+            let same = |(a, b)| same_but_for_the_type_of_cases(a, b, before);
+            a.len() == b.len() && a.iter().zip(b).all(same)
+        }
+        (Value::String(a), Value::String(b)) => {
+            let line = before.rsplit('\n').next().unwrap_or_default();
+            let of_cases = line.trim_start().starts_with("cases ") && line.ends_with(" : ");
+            let known = of_cases && a == "lcErased" && matches!(&b[..], "lcAny" | "tobj");
+            before.clone_from(a);
+            a == b || known
+        }
+        _ => a == b,
     }
 }
 
@@ -862,6 +894,35 @@ mod tests {
         let texts = texts.filter_map(of).flatten();
         let all = texts.map(|(line, severity, says)| json!({"message": {"text": says}, "severity": severity, "range": {"start": {"line": line - 1}}}));
         Value::Array(all.collect()).to_string()
+    }
+
+    /// spec 042 FR12: a `match`'s type that slean doesn't lose is known where stock Lean's code shows none, in this direction, behind `cases x : `, and
+    /// where nothing else differs.
+    #[test]
+    fn a_known_type_of_a_match_excuses_itself_alone() {
+        let shown = |line: &str, ty: &str, code: &str| {
+            let parts = [line, ty, code].map(|t| json!({"text": t}));
+            json!([{"message": {"append": parts}, "severity": 3}]).to_string()
+        };
+        let cases = "def f x.1 : ◾ :=\n  cases x.1 : ";
+        let known = |a: &str, b: &str| is_known("lcnf2.lean", IN_ANY_ORDER, "", a, b);
+        let stock = shown(cases, "lcErased", "\n  | A => ◾");
+        for ty in ["lcAny", "tobj"] {
+            let slean = shown(cases, ty, "\n  | A => ◾");
+            assert!(known(&stock, &slean));
+            assert!(!known(&slean, &stock));
+            assert!(!is_known("lcnf.lean", IN_ANY_ORDER, "", &stock, &slean));
+            let hover = "textDocument/hover";
+            assert!(!is_known("lcnf2.lean", hover, "", &stock, &slean));
+            assert!(!known(&stock, &shown(cases, ty, "\n  | A => x.1")));
+            for other in ["def f x.1 : ", "cases x.1 : A\n  let y : ", "  cases x.1 "] {
+                let stock = shown(other, "lcErased", "");
+                assert!(!known(&stock, &shown(other, ty, "")), "{other}");
+            }
+        }
+        assert!(!known(&stock, &shown(cases, "UInt8", "\n  | A => ◾")));
+        let longer = shown(cases, "lcAny", "\n  | A => ◾").replacen("[{", "[{\"a\": 1, ", 1);
+        assert!(!known(&stock, &longer));
     }
 
     /// spec 042 FR12: a known offer is that one alone, at its places, where stock Lean has none.

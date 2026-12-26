@@ -4,7 +4,7 @@
 
 use cranelift_codegen::ir::{self, InstBuilder, types};
 
-use super::{Jit, JpScope, Translator, Work, c_fn, ops};
+use super::{Jit, JpScope, Translator, Work, c_fn, intern, ops};
 use crate::abi::LEAN_MAX_SMALL_NAT;
 use crate::c_fn::{CFn, NatOp, Word, WordOp};
 use crate::name::Name;
@@ -15,9 +15,11 @@ use crate::types::{
 /// The most instructions of an alternative that gets two versions, and the most that versions duplicate in one function
 /// (spec 015 FR46): a version is the alternative's body again, and versions nest (a parser's bounds checks on one position
 /// after another), so a function's code would otherwise double with each check's depth. A loop over an array takes ten; of
-/// op-bench's 127 operations none is faster with more than these, and with half as many two are slower.
-const MAX_VERSION: usize = 30;
-const MAX_VERSIONED: usize = 120;
+/// op-bench's 127 operations none is faster with more than these, and with half as many two are slower. Twice as many of an
+/// alternative that ends in one more turn of the function ([`goes_round`]), whose tests every turn would take again: `nqueens`' loop
+/// over a row has 38 since a search runs inside it (spec 046 FR15).
+const MAX_VERSION: [usize; 2] = [30, 60];
+const MAX_VERSIONED: [usize; 2] = [120, 240];
 
 /// A variable's definition, as far as it matters here.
 #[derive(Clone, Copy)]
@@ -112,9 +114,14 @@ impl Translator<'_, '_> {
         let (a, k) = self.sum_with_literal(x)?;
         let room = self.facts.small.get(&a)?.checked_sub(k)?;
         let v = self.get(a);
-        let v = self.b.ins().iadd_imm_s(v, 2 * k as i64);
+        let v = self.sum_in_room(v, k);
         self.facts.small.insert(x, room);
         Some(v)
+    }
+
+    /// The box of `k` more than the small number `v`, which has room for it.
+    pub(super) fn sum_in_room(&mut self, v: ir::Value, k: u64) -> ir::Value {
+        self.b.ins().iadd_imm_s(v, 2 * k as i64)
     }
 
     /// The variables among `ys` that the machine code for `f ys` tests to be small numbers.
@@ -245,7 +252,9 @@ impl Translator<'_, '_> {
                 work.push((block, alt.body(), scope.clone(), known));
                 return [block; 2];
             }
-            let left = MAX_VERSION.min(MAX_VERSIONED - t.versioned);
+            // (which limits)
+            let of = usize::from(goes_round(alt.body(), t.self_id));
+            let left = MAX_VERSION[of].min(MAX_VERSIONED[of].saturating_sub(t.versioned));
             let size = (!t.facts.general).then(|| t.gains(alt.body(), &new, left));
             let Some(size) = size.flatten() else {
                 work.push((block, alt.body(), scope.clone(), t.facts.clone()));
@@ -314,6 +323,22 @@ impl Translator<'_, '_> {
     }
 }
 
+/// Whether `b` ends, on one of its ways, in one more turn of the function `me`: a call of itself, for which it jumps to its beginning.
+fn goes_round(b: &FnBody, me: u32) -> bool {
+    let turn = match (b.instrs.last(), &b.term) {
+        (Some(Instr::Vdecl(x, _, Expr::Fap(f, ys))), Terminal::Ret(Arg::Var(r))) => {
+            x == r && !ys.is_empty() && intern(f) == me
+        }
+        _ => false,
+    };
+    let inside = |i: &Instr| matches!(i, Instr::Jdecl(_, _, b) if goes_round(b, me));
+    let alts = match &b.term {
+        Terminal::Case { alts, .. } => &alts[..],
+        _ => &[],
+    };
+    turn || b.instrs.iter().any(inside) || alts.iter().any(|a| goes_round(a.body(), me))
+}
+
 /// How many of `instrs`, from the first, count one of `xs`.
 fn counts_of(xs: &[VarId], instrs: &[Instr]) -> usize {
     let counts =
@@ -331,5 +356,60 @@ fn rooms(op: NatOp, holds: bool, [x, y]: [u64; 2]) -> [u64; 2] {
         (NatOp::DecLe, false) => [x, y.max(x.saturating_add(1))],
         (NatOp::DecEq, true) => [x.max(y); 2],
         _ => [x, y],
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::types::CtorInfo;
+
+    /// spec 015 FR46: what ends in a call of the function itself goes round, in a join point or an alternative as well; what
+    /// calls itself before its end doesn't, nor what ends in another function's call.
+    #[test]
+    fn a_turn_of_a_loop_is_known_by_its_last_call() {
+        let me = Name::from_dotted("T.loop");
+        let of = |f: &str, ys: Vec<Arg>, r: VarId| FnBody {
+            instrs: vec![Instr::Vdecl(
+                2,
+                IrType::Object,
+                Expr::Fap(Name::from_dotted(f), ys),
+            )],
+            term: Terminal::Ret(Arg::Var(r)),
+        };
+        let x = || vec![Arg::Var(1)];
+        let round = |b: &FnBody| goes_round(b, intern(&me));
+        let turn = of("T.loop", x(), 2);
+        assert!(round(&turn));
+        assert!(!round(&of("T.loop", x(), 1)), "its result is given away");
+        assert!(!round(&of("T.other", x(), 2)));
+        assert!(!round(&of("T.loop", vec![], 2)), "a constant is no loop");
+        let ends = |b: &FnBody| FnBody {
+            instrs: vec![Instr::Jdecl(1, vec![], b.clone())],
+            term: Terminal::Jmp(1, vec![]),
+        };
+        assert!(round(&ends(&turn)));
+        assert!(!round(&ends(&of("T.other", x(), 2))));
+        let ctor = |cidx| CtorInfo {
+            name: Name::from_dotted("T.k"),
+            cidx,
+            size: 0,
+            usize: 0,
+            ssize: 0,
+        };
+        let case = |b: &FnBody| FnBody {
+            instrs: vec![],
+            term: Terminal::Case {
+                tid: Name::from_dotted("T").into(),
+                x: 1,
+                x_ty: IrType::UInt8,
+                alts: vec![
+                    Alt::Ctor(ctor(0), of("T.other", x(), 2)),
+                    Alt::Default(b.clone()),
+                ],
+            },
+        };
+        assert!(round(&case(&turn)));
+        assert!(!round(&case(&of("T.other", x(), 2))));
     }
 }

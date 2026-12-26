@@ -36,6 +36,8 @@ mod killed_build;
 #[cfg(unix)]
 mod killed_compiler;
 #[cfg(unix)]
+mod late_modules;
+#[cfg(unix)]
 mod leanc_commands;
 mod left_tasks;
 #[cfg(target_os = "linux")]
@@ -1832,8 +1834,8 @@ fn step_35(check: &Check) -> Result<(), String> {
     }
     // A dependency whose library precompiles its modules, its release built by Lake's own build
     // (per-module `.so` files and their hashes, no library-level one): fetched, stripped and
-    // marked natively too. `Dep2.A` is the release's; `Dep2`, which loads its code, is built here once
-    // (spec 031 FR18), as is the root's, and then nothing is.
+    // marked natively too. Both modules are the release's, `Dep2`, which loads the other's code, too (spec 031 FR18). The root's is
+    // built, once.
     let pc_dep = bc.join("dep2");
     self::write(
         &pc_dep.join("lakefile.toml"),
@@ -1887,8 +1889,7 @@ fn step_35(check: &Check) -> Result<(), String> {
         });
     if pc_own_build.code != 0
         || pc.code != 0
-        || count(&pc, "Built Dep2 (") != 1
-        || count(&pc, "Built Dep2.A") != 0
+        || count(&pc, "Built Dep2") != 0
         || count(&pc, "Built R") != 1
         || pc_again.code != 0
         || count(&pc_again, "Built ") != 0
@@ -8028,6 +8029,21 @@ fn step_161(check: &Check) -> Result<(), String> {
     Ok(())
 }
 
+/// Step 162 of [`run`].
+#[cfg(unix)]
+fn step_162(check: &Check) -> Result<(), String> {
+    // 162. Constants of a module that's there by `meta import all` alone (spec 023 FR120): see [`late_modules`].
+    let dir = check.scratch.join("late-modules");
+    let wrong = late_modules::wrong(&dir, &check.lake, check.native_env()[0])?;
+    check.step(
+        162,
+        "a program has the constants of a module that it uses by `meta import all` alone, and begins no other (spec 023 FR120)",
+        wrong.is_empty(),
+        wrong.join("\n"),
+    );
+    Ok(())
+}
+
 /// Step 98 of [`run`].
 fn step_98(check: &Check) -> Result<(), String> {
     let scratch = &check.scratch;
@@ -8582,6 +8598,8 @@ const STEPS: &[Step] = &[
     (160, step_160),
     #[cfg(target_os = "linux")]
     (161, step_161),
+    #[cfg(unix)]
+    (162, step_162),
     (131, step_131),
     (139, step_139),
     (98, step_98),

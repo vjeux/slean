@@ -11,7 +11,7 @@ use std::sync::Arc;
 use super::loops::{self, Unpacked};
 use super::own::{self, Granted, Meets, Sigs};
 use super::reuse::{Reused, second_check};
-use crate::code::FxSet;
+use crate::code::{FxMap, FxSet};
 use crate::jit::JitEnv;
 use crate::name::Name;
 use crate::types::{Decl, VarId};
@@ -147,6 +147,34 @@ impl Judged {
         })
     }
 
+    /// `new`, which is this function with the code of others, as `callee` gives it, in the place of some calls: this one and
+    /// those are right, and `new` does what it does. `right`: what is known of the others already.
+    pub fn inlined(
+        &self,
+        new: Arc<Decl>,
+        callee: &dyn Fn(&Name) -> Option<Arc<Decl>>,
+        sigs: &Sigs,
+        right: &mut FxMap<Name, bool>,
+    ) -> Result<Judged, String> {
+        self.no_frame()?;
+        self.same_signature(&new)?;
+        let (said, found) = own::inlined(&self.decl, &new, callee, sigs, false);
+        said?;
+        self.right(sigs)?;
+        for f in found.callees() {
+            let ask =
+                || callee(f).is_some_and(|d| own::certify(&d, &FxSet::default(), sigs).is_ok());
+            if !*right.entry(f.clone()).or_insert_with(ask) {
+                return Err(format!("{f} is not known to be right"));
+            }
+        }
+        Ok(Judged {
+            decl: new,
+            frame: FxSet::default(),
+            checked: false,
+        })
+    }
+
     /// `new`, which is this function writing into cells it empties: the same code otherwise, and a cell written
     /// is the function's alone. What the new object has in common with what is there is not written.
     pub fn reused(&self, new: &Reused, sigs: &Sigs) -> Result<Judged, String> {
@@ -216,6 +244,17 @@ impl Verdict {
     ) -> Verdict {
         Verdict::of(own::compared(old, new, &[], sigs, granted))
     }
+}
+
+/// What the comparison of the two codes alone says of `new`, `old` with the code of functions that `callee` gives in the place of some
+/// calls, and what it found: for the proved version to say the same (spec 048 FR10).
+pub(crate) fn inline_verdict(
+    old: &Decl,
+    new: &Decl,
+    callee: &dyn Fn(&Name) -> Option<Arc<Decl>>,
+    sigs: &Sigs,
+) -> (Result<(), String>, own::Found) {
+    own::inlined(old, new, callee, sigs, true)
 }
 
 #[cfg(test)]
