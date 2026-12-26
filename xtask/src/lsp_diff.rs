@@ -69,12 +69,35 @@ enum Verdict {
     Among,
     /// The references gave several answers, none of them slean's.
     Beside,
+    /// Slean's answer has the messages of a reference's in another order ([`IN_ANY_ORDER`]).
+    Order,
     /// The references all gave one answer, and slean another.
     Different,
 }
 
 /// How many [`Verdict`]s there are.
-const VERDICTS: usize = 5;
+const VERDICTS: usize = 6;
+
+/// The request whose answer is a list in the order in which the tasks ended that each message is of: a linter's, and what the next command says
+/// meanwhile. (Stock Lean's servers differ from one another in that, one time in a hundred: more seldom than twelve of them show.)
+const IN_ANY_ORDER: &str = "Lean.Widget.getInteractiveDiagnostics";
+
+/// Whether so many of a run's `asked` lists of messages in another order than stock Lean's are chance: two, or one in a hundred. An order that's
+/// always another one isn't.
+fn order_is_chance(others: usize, asked: usize) -> bool {
+    others <= 2.max(asked / 100)
+}
+
+/// Whether the answers `a` and `b` are lists of the same messages.
+fn same_messages(a: &str, b: &str) -> bool {
+    let messages = |s: &str| {
+        let all: Vec<Value> = serde_json::from_str(s).ok()?;
+        let mut all: Vec<String> = all.iter().map(Value::to_string).collect();
+        all.sort();
+        Some(all)
+    };
+    messages(a).is_some_and(|a| Some(a) == messages(b))
+}
 
 fn verdict(references: &[&str], slean: &str) -> Verdict {
     let varies = references.windows(2).any(|w| w[0] != w[1]);
@@ -210,7 +233,7 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
     }
     println!(
         "| method | same | no answer in time | reference varies, slean's among its answers | \
-         reference varies, slean's not among them | different |\n|---|---|---|---|---|---|"
+         reference varies, slean's not among them | the same messages in another order | different |\n|---|---|---|---|---|---|---|"
     );
     let mut total = [0usize; VERDICTS];
     for (k, n) in &methods {
@@ -229,19 +252,26 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
             u.file, u.method, u.at, u.references
         );
     }
-    let [same, late, among, beside, different] = total;
+    let [same, late, among, beside, order, different] = total;
+    let lists = methods.get(IN_ANY_ORDER).map_or(0, |n| n.iter().sum());
     println!(
         "lsp-diff: {} files, {} requests: {same} the same, {different} different; the reference \
-         disagrees with itself on {}, slean's answer among its answers on {among} of them; \
+         disagrees with itself on {}, slean's answer among its answers on {among} of them; {order} \
+         with the same messages in another order; \
          {late} not answered in time; {endless} files that neither comes to the end of",
         files.len(),
         total.iter().sum::<usize>(),
         among + beside
     );
     if different == 0 && unasked.is_empty() {
+        if !order_is_chance(order, lists) {
+            return Err(format!(
+                "lsp-diff: {order} of {lists} files have their messages in another order than stock Lean's: more than chance"
+            ));
+        }
         crate::mutant_fuzz::enough(files.len() - endless, files.len(), "files")
             .map_err(|e| format!("lsp-diff: {e}"))?;
-        let (told, all) = (same + among + beside, total.iter().sum());
+        let (told, all) = (same + among + beside + order, total.iter().sum());
         return crate::mutant_fuzz::enough(told, all, "answers")
             .map_err(|e| format!("lsp-diff: {e}"));
     }
@@ -367,7 +397,15 @@ fn diff_file(file: &Path, o: &Options) -> Result<Option<FileResult>, String> {
                 .iter()
                 .map(|r| r[q].get(k).map_or("no such item", |x| x.1.as_str()))
                 .collect();
-            let v = verdict(&given, s);
+            let v = match verdict(&given, s) {
+                Verdict::Different if method == IN_ANY_ORDER => {
+                    match given.iter().any(|r| same_messages(r, s)) {
+                        true => Verdict::Order,
+                        false => Verdict::Different,
+                    }
+                }
+                v => v,
+            };
             methods.entry(method.clone()).or_default()[v as usize] += 1;
             if matches!(v, Verdict::Beside | Verdict::Different) {
                 unmatched.push(Unmatched {
@@ -613,6 +651,32 @@ mod tests {
         assert_eq!(verdict(&["a", "b"], "a"), Verdict::Among);
         assert_eq!(verdict(&["a", "a", "b"], "b"), Verdict::Among);
         assert_eq!(verdict(&["a", "b"], "c"), Verdict::Beside);
+    }
+
+    /// spec 042 FR12: a file's messages in another order are counted apart; one more, one less, or one twice is a difference.
+    #[test]
+    fn the_order_of_the_messages_is_no_difference() {
+        let list = |m: &[&str]| normalize(&json!(m), "/r");
+        assert!(same_messages(
+            &list(&["a", "b", "b"]),
+            &list(&["b", "a", "b"])
+        ));
+        assert!(!same_messages(
+            &list(&["a", "b", "b"]),
+            &list(&["a", "a", "b"])
+        ));
+        assert!(!same_messages(&list(&["a", "b"]), &list(&["a"])));
+        assert!(!same_messages(&unanswered(), &unanswered()));
+        assert!(!same_messages(r#"{"a":1}"#, r#"{"a":1}"#));
+        for (others, asked, is) in [
+            (0, 0, true),
+            (2, 60, true),
+            (3, 60, false),
+            (7, 700, true),
+            (8, 700, false),
+        ] {
+            assert_eq!(order_is_chance(others, asked), is, "{others} of {asked}");
+        }
     }
 
     /// spec 042 FR12: a file that nobody finishes in time has nothing to compare; one that slean alone doesn't finish, or the reference alone, is
