@@ -121,7 +121,7 @@ impl<M: MetaForm> Ac<'_, M> {
         if let Some((.., r)) = self.params.iter().find(|(g, k, _)| (*g, *k) == (f, n)) {
             return Ok(r.clone());
         }
-        let params = self.m.params(f, n)?;
+        let params = self.m.params(f, Some(n))?;
         let r: Rc<[bool]> = params.iter().map(|p| p.is_instance).collect();
         self.params.push((f, n, r.clone()));
         Ok(r)

@@ -21,6 +21,11 @@ use slean_term::form::{Form as _, View};
 use slean_term::{BinderInfo, Natural};
 use std::ops::Range;
 
+/// `Nat.pow b n`, as Lean's runtime computes it.
+pub(crate) fn nat_pow(b: &Natural, n: &Natural) -> Natural {
+    (&slean_rt::nat::pow(&b.into(), &n.into())).into()
+}
+
 /// Lean's terms, as a `MetaM` sees them.
 pub struct MetaObjects<'a, 'm, 'c> {
     terms: Objects<'a>,
@@ -46,6 +51,11 @@ impl<'a, 'm, 'c> MetaObjects<'a, 'm, 'c> {
             m,
             ctx: None,
         }
+    }
+
+    /// The term `e`, which the algorithm has from elsewhere.
+    pub fn keep(&mut self, e: Expr) -> Term<'a> {
+        self.terms.term(e)
     }
 
     /// `f` in the algorithm's context.
@@ -230,7 +240,7 @@ impl<'a> MetaForm for MetaObjects<'a, '_, '_> {
     }
 
     fn nat_pow(&self, b: &Natural, n: &Natural) -> Natural {
-        (&slean_rt::nat::pow(&b.into(), &n.into())).into()
+        nat_pow(b, n)
     }
 
     fn nat_head(&mut self, c: &'a Name) -> Option<&'static NatHead> {
@@ -243,12 +253,14 @@ impl<'a> MetaForm for MetaObjects<'a, '_, '_> {
         like.find(|h| self.terms.known(h.name) == c)
     }
 
-    fn params(&mut self, f: Term<'a>, n: usize) -> MetaResult<Vec<Param>> {
+    fn params(&mut self, f: Term<'a>, n: Option<usize>) -> MetaResult<Vec<Param>> {
         use lean_types::lean::meta::basic::{FunInfoApi as _, ParamInfoApi as _};
-        let info = self.ask(|m| crate::meta::fun_info::get_fun_info_n_args(m, f.0, n))?;
+        let n = n.map(lean_obj::Nat::small);
+        let info = self.ask(|m| crate::meta::fun_info::get_fun_info(m, f.0, n))?;
         let params = info.param_info().iter().map(|p| Param {
             info: slean_leanobj::form::binder_info(p.binder_info()),
             is_instance: p.is_instance(),
+            is_prop: p.is_prop(),
         });
         Ok(params.collect())
     }
