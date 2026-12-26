@@ -50,7 +50,7 @@ walks both ways and compares, and looks at every object of that memory for its k
 | `Made`: syntax | `ports/slean-lean/src/env/pack_read.rs` `Builder::syntax` | `a6d69abd` |
 | `Made`: an expression's metadata | `ports/slean-lean/src/env/pack_read.rs` `Builder::mdata` | `72bdd18d` |
 | `Made`: an expression, what it holds before it | `ports/slean-lean/src/env/pack_read.rs` `Builder::expr` | `e0859564` |
-| `Made`: what an expression holds | `engines/slean-term/src/objects.rs` `expr` | `d42ef357` |
+| `Made`: what an expression holds | `engines/slean-term/src/objects.rs` `expr` | `24098633` |
 | the same of a level | `engines/slean-term/src/objects.rs` `level` | `d7faf805` |
 | the same of a name | `engines/slean-term/src/objects.rs` `name` | `7a4b428d` |
 | `Made`: the expressions that one holds | `ports/slean-lean/src/env/pack_read.rs` `Heap::expr` | `f246a0c6` |

@@ -116,7 +116,7 @@ order, so somebody else can read one page of a range while another one is still 
 
 | here | in the code | as read |
 |---|---|---|
-| `Step.opensPack` | `engines/slean-pages/src/region.rs` `Region::open` | `7a79fc03` |
+| `Step.opensPack` | `engines/slean-pages/src/region.rs` `Region::open` | `4d2fd7cb` |
 | `Step.faults`, `fails` | `engines/slean-rt-core/src/stack_overflow.rs` `made_now` | `47382a93` |
 | `isThere`, `begins`, `isMade`, `sees`, `goesOn`; `TextsOf` | `engines/slean-pages/src/region.rs` `Region::fill` | `089743ea` |
 | `World.wider` | `engines/slean-pages/src/region.rs` `Region::together` | `0cfa3904` |
@@ -145,7 +145,7 @@ order, so somebody else can read one page of a range while another one is still 
 | `World.make`: a row that no object can be made of | `engines/slean-pages/src/make.rs` `Making::put_expr` | `940baded` |
 | `Objects.late`, `Objects.today`: `made` | `engines/slean-term/src/objects.rs` `name` | `7a4b428d` |
 | `Objects.late`, `Objects.today`: `made` | `engines/slean-term/src/objects.rs` `level` | `d7faf805` |
-| `Objects.late`, `Objects.today`: `made`; `Known.Step`: `right` | `engines/slean-term/src/objects.rs` `expr` | `d42ef357` |
+| `Objects.late`, `Objects.today`: `made`; `Known.Step`: `right` | `engines/slean-term/src/objects.rs` `expr` | `24098633` |
 | `Objects.late`: how a constructor is put down | `engines/slean-pages/src/make.rs` `Out::object` | `de4e4d1e` |
 | `Objects.today`: how a constructor is put down | `engines/lean-obj/src/obj.rs` `Obj::of_ctor` | `989e5c12` |
 | `Layout.fixed`, `Layout.rounded`, `Layout.start` | `engines/slean-pages/src/plan.rs` `Plan::of` | `23a82d55` |

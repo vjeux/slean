@@ -89,13 +89,12 @@ impl Region {
         let rooms = Rooms::new(3 * rows[1] + rows[0] + TOGETHER * PAGE).ok_or(no_room)?;
         let levels = make::level_words(&plan).map_err(odd)?;
         let [_, _, n_nats, n_mdatas, _] = terms.side_counts();
-        let digit = |id| {
-            terms
-                .nat(id)
-                .map(|n| n.limbs().first().copied().unwrap_or(0))
+        let hash = |id| {
+            let n = terms.nat(id);
+            n.map(|n| slean_base::term_data::nat_literal(n.limbs()))
         };
-        let digits = (0..n_nats)
-            .map(digit)
+        let hashes = (0..n_nats)
+            .map(hash)
             .collect::<Result<_, _>>()
             .map_err(odd)?;
         let Beside { nats, mdatas } = beside().ok_or("the pack is damaged")?;
@@ -117,7 +116,7 @@ impl Region {
                 base: memory.base(),
                 nats,
                 mdatas,
-                digits,
+                hashes,
                 levels,
             },
             memory,

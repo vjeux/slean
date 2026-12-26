@@ -161,7 +161,10 @@ impl Builder<'_> {
                             return Some(t.clone());
                         }
                         // (what's made of it is compared with the checker's terms: `keep_if_checked`)
-                        match crate::cases_on::as_lean_has(self.env, decl_name).ok()?.view() {
+                        match crate::cases_on::as_lean_has(self.env, decl_name)
+                            .ok()?
+                            .view()
+                        {
                             ConstantInfoView::InductInfo { .. }
                             | ConstantInfoView::CtorInfo { .. }
                             | ConstantInfoView::AxiomInfo { .. } => Some(t.clone()),

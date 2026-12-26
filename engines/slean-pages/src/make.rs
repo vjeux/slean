@@ -28,8 +28,8 @@ pub(crate) struct Rows<'p> {
     /// nothing in the region.
     pub(crate) nats: Box<[usize]>,
     pub(crate) mdatas: Box<[usize]>,
-    /// The lowest digit of each of those numbers.
-    pub(crate) digits: Box<[u64]>,
+    /// The hash of each of those numbers as a literal.
+    pub(crate) hashes: Box<[u64]>,
     /// Each level's word.
     pub(crate) levels: Box<[u64]>,
 }
@@ -228,9 +228,9 @@ impl Rows<'_> {
         Ok(slean_base::hash::string_hash(text.as_bytes()))
     }
 
-    fn lowest_digit(&self, n: NatId) -> Result<u64> {
-        let digit = self.digits.get(n.0 as usize);
-        Ok(*digit.ok_or(Fault::Damaged)?)
+    fn literal_hash(&self, n: NatId) -> Result<u64> {
+        let hash = self.hashes.get(n.0 as usize);
+        Ok(*hash.ok_or(Fault::Damaged)?)
     }
 }
 
@@ -492,8 +492,8 @@ impl MakesExprs for Words<'_, '_> {
             Word::Unknown | Word::None => Err(Not::AnObject),
         }
     }
-    fn lowest_digit(&mut self, n: NatId) -> Part<u64> {
-        Ok(self.making.rows.lowest_digit(n)?)
+    fn literal_hash(&mut self, n: NatId) -> Part<u64> {
+        Ok(self.making.rows.literal_hash(n)?)
     }
     fn mdata(&mut self, _: MDataId) -> Part<()> {
         Ok(())
@@ -562,8 +562,8 @@ impl MakesExprs for Places<'_, '_> {
         let word = self.making.word(e.0, self.stack)?;
         Ok((self.making.rows.expr(e)?, word.ok_or(Not::AnObject)?))
     }
-    fn lowest_digit(&mut self, n: NatId) -> Part<u64> {
-        Ok(self.making.rows.lowest_digit(n)?)
+    fn literal_hash(&mut self, n: NatId) -> Part<u64> {
+        Ok(self.making.rows.literal_hash(n)?)
     }
     fn mdata(&mut self, m: MDataId) -> Part<u64> {
         Ok(kept(&self.making.rows.mdatas, m.0)?)

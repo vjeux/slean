@@ -1612,8 +1612,10 @@ impl MakesExprs for Heap<'_, '_> {
             _ => Err(self.not_built()),
         }
     }
-    fn lowest_digit(&mut self, n: NatId) -> Result<u64, Error> {
-        Ok(self.b.big_nat(n.0)?.low_u64())
+    fn literal_hash(&mut self, n: NatId) -> Result<u64, Error> {
+        Ok(slean_base::term_data::nat_literal(
+            self.b.tt.nat(n.0)?.limbs(),
+        ))
     }
     fn mdata(&mut self, m: MDataId) -> Result<Obj, Error> {
         Ok(self.b.mdata(m.0)?.into_obj())

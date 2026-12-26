@@ -10,7 +10,7 @@ use crate::{
     NatValue, StrId,
 };
 use slean_base::names::BIG_NUMBER_HASH;
-use slean_base::term_data::{Levels, TooBig, nat_hash};
+use slean_base::term_data::{Levels, TooBig};
 use slean_base::term_objects::{self as ctors, Ctor};
 
 /// Who makes the objects of levels: what each part of a row is to it.
@@ -48,8 +48,8 @@ pub trait MakesExprs: MakesNames {
     fn levels(&mut self, ls: LevelsId) -> Result<(Self::Field, Levels), Self::Error>;
     /// The expression `e`, and its word. (Those of a row are asked for from the last one to the first.)
     fn expr(&mut self, e: ExprId) -> Result<(Self::Field, u64), Self::Error>;
-    /// The lowest 64 bits of the number `n`.
-    fn lowest_digit(&mut self, n: NatId) -> Result<u64, Self::Error>;
+    /// The hash of the literal `n` ([`slean_base::term_data::nat_literal`]).
+    fn literal_hash(&mut self, n: NatId) -> Result<u64, Self::Error>;
     /// The metadata `m`.
     fn mdata(&mut self, m: MDataId) -> Result<Self::Field, Self::Error>;
     /// The literal that the row's expression has for its field.
@@ -162,11 +162,11 @@ pub fn expr<M: MakesExprs>(m: &mut M, view: ExprView) -> Result<M::Made, M::Erro
         ExprView::Nat(n) => {
             let of = match n {
                 NatValue::Small(n) => n,
-                NatValue::Big(n) => m.lowest_digit(n)?,
+                NatValue::Big(n) => m.literal_hash(n)?,
             };
             let number = m.number(Number::Nat(n))?;
             let literal = m.literal(ctors::literal_nat(number));
-            m.make(ctors::expr_lit(literal, nat_hash(&[of])))
+            m.make(ctors::expr_lit(literal, of))
         }
         ExprView::Str(s) => {
             let (s, of) = m.text(s)?;
