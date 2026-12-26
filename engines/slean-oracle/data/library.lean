@@ -9,8 +9,7 @@ writes a line for:
   one of its definition (not a theorem's proof);
 - each module's imports;
 - each extension that stores entries in a module: how many;
-- each compiled function: its parameters by name, with their types and borrow marks, and its result;
-- each constant that a module says the axioms of (what `#print axioms` goes by): those axioms.
+- each compiled function: its parameters by name, with their types and borrow marks, and its result.
 
 The constants, imports and entries are written again as `public`: what a file that starts with `module`
 sees of the library. There a definition whose body is not exposed is an axiom, and a private one is absent.
@@ -111,44 +110,13 @@ def modules (env : Environment) (kind : String) : String := Id.run do
       if es.size > 0 then text := text ++ line s!"{kind}entries {m} {ext}\t{es.size}" ++ "\n"
   return text
 
-/-- What each module says of the axioms that its constants rest on. -/
-unsafe def axiomsOf (env : Environment) : Array (Task String) :=
-  env.header.moduleNames.mapIdx fun i m => Task.spawn fun _ => Id.run do
-    let some d := env.header.moduleData[i]? | return ""
-    let mut text := ""
-    for (ext, es) in d.entries do
-      if ext.toString.endsWith "exportedAxiomsExt" then
-        for (n, axs) in (unsafeCast es : Array (Name × Array Name)) do
-          text := text ++ line s!"axioms {m} {n}\t{axs}" ++ "\n"
-    return text
-
-/-- `Lake`'s modules that an import of `Lake` doesn't bring. -/
-def more : Array Import := #[`Lake.CLI, `Lake.Load, `Lake.CLI.Main]
-
-/-- The modules in `dir`, whose names begin with `n`, that have a file of their own, and that file. (Stock Lean's do, and slean's lie in one.) -/
-partial def modulesIn (dir : System.FilePath) (n : Name) : IO (Array (Name × System.FilePath)) := do
-  let mut all := #[]
-  for e in ← dir.readDir do
-    if ← e.path.isDir then all := all ++ (← modulesIn e.path (.str n e.fileName))
-    else if e.path.extension == some "olean" then all := all ++ (e.path.fileStem.map ((.str n ·, e.path))).toArray
-  return all
-
-unsafe def main (args : List String) : IO Unit := do
-  let out :: roots := args | throw <| IO.userError "usage: lean --run library.lean <output file> <root modules>"
-  let roots := roots.toArray.map String.toName
+def main (args : List String) : IO Unit := do
+  let [out] := args | throw <| IO.userError "usage: lean --run library.lean <output file>"
   let imports : Array Import := #[`Lean, `Std, `Lake]
   let env ← importModules imports {} (loadExts := false)
   let publicEnv ← importModules imports {} (loadExts := false) (level := .exported)
-  -- (whole, and at once: two constants of one name in two of these modules would be an error of this import. A module that it doesn't bring
-  -- has none.)
-  let whole ← importModules (roots.map ({ module := · }) ++ more) {} (loadExts := false)
-  for (m, file) in ← modulesIn ((← getBuildDir) / "lib" / "lean") .anonymous do
-    if roots.contains m.getRoot && (whole.getModuleIdx? m).isNone then
-      let (data, _) ← readModuleData file
-      unless data.constNames.isEmpty do
-        throw <| IO.userError s!"nothing here imports {m}, so nobody knows whether it has another constant of some name"
   let functions := env.header.moduleNames.mapIdx fun i m => Task.spawn fun _ => functions env i m
-  let tasks := constants env "constant" ++ constants publicEnv "public constant" ++ functions ++ axiomsOf whole
+  let tasks := constants env "constant" ++ constants publicEnv "public constant" ++ functions
   IO.FS.withFile out .write fun h => do
     for t in tasks do h.putStr t.get
     h.putStr (modules env "")

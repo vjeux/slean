@@ -257,22 +257,6 @@ pub struct Taken {
     pub name: Name,
 }
 
-impl Taken {
-    /// The name object `name`, live, of the modules at these places.
-    ///
-    /// # Safety
-    /// `*name` is a live object.
-    unsafe fn new(module: usize, by: usize, name: usize) -> Taken {
-        let number = |i: usize| u32::try_from(i).expect("below 2^32");
-        Taken {
-            module: number(module),
-            by: number(by),
-            // SAFETY: the function's contract.
-            name: unsafe { Borrowed::from_c(name as Obj) }.name(),
-        }
-    }
-}
-
 /// The names taken in the maps an import made ([`Taken`]), by the address of `const2ModIdx`: what
 /// the last map made there has, none when it has none. (An address is another map's once the first
 /// is freed, and every map an import makes is noted.)
@@ -305,34 +289,6 @@ pub fn taken_in(const2mod: usize) -> Option<Arc<[Taken]>> {
     taken_in_maps().read().unwrap().get(&const2mod).cloned()
 }
 
-/// The constants that two modules have in the maps an import made, by the address of its map of constants, as [`taken_in_maps`].
-fn twice_in_maps() -> &'static RwLock<slean_base::hash::table::FxHashMap<usize, Arc<[Taken]>>> {
-    static T: OnceLock<RwLock<slean_base::hash::table::FxHashMap<usize, Arc<[Taken]>>>> =
-        OnceLock::new();
-    T.get_or_init(Default::default)
-}
-
-/// Notes the constants `twice` in the map `constants` that an import made ([`twice_in`]).
-pub fn note_twice(constants: usize, twice: Vec<Taken>) {
-    if !twice.is_empty() {
-        slean_base::logln!("env-loader", "{} theorems are two modules'", twice.len());
-    }
-    let mut all = twice_in_maps().write().unwrap();
-    all.insert(constants, twice.into());
-}
-
-/// The map `constants` is one of which nobody said which constants two modules have in it.
-pub fn forget_twice(constants: usize) {
-    twice_in_maps().write().unwrap().remove(&constants);
-}
-
-/// spec 014 FR102: the constants that two modules have in the import whose map of constants is `constants`, and that it took for one,
-/// theorems or axioms of the same words ([`subsumes`]): each module after the first that has one, with that one. `None` where no
-/// import of this process made the map.
-pub fn twice_in(constants: usize) -> Option<Arc<[Taken]>> {
-    twice_in_maps().read().unwrap().get(&constants).cloned()
-}
-
 /// The names of `dups`, entries of `const2ModIdx` whose key an earlier module had, that are taken
 /// ([`Taken`]). A constant two modules define alike is not: a theorem or an axiom ([`subsumes`]),
 /// which has no code.
@@ -346,53 +302,23 @@ unsafe fn taken(mut dups: Vec<Dup>, names: &[Items], hashes: &[Vec<u64>]) -> Vec
             // SAFETY: the function's contract.
             unsafe {
                 let by = lean_unbox(lean_ctor_get(d.cell as Obj, 1));
-                let is_taken = d.ir || !has_constant(d.key, names[by], &hashes[by]);
-                is_taken.then(|| Taken::new(d.pos.0, by, d.key))
-            }
-        })
-        .collect()
-}
-
-/// The constants of `dups`, entries of the map of constants whose key an earlier module had ([`twice_in`]). The map `modules` has the
-/// first module of each name, `const2ModIdx`'s.
-///
-/// # Safety
-/// The modules' constants (`names` and their `hashes`) are live, and so are the entries and the map.
-unsafe fn twice(dups: &[Dup], modules: &Table, names: &[Items], hashes: &[Vec<u64>]) -> Vec<Taken> {
-    let mut at: Vec<&Dup> = dups.iter().collect();
-    at.sort_unstable_by_key(|d| d.pos);
-    at.iter()
-        .filter_map(|d| {
-            // SAFETY: the function's contract.
-            unsafe {
-                let has = |m: &usize| has_constant(d.key, names[*m], &hashes[*m]);
                 let key = d.key as Obj;
-                let h = name_hash(object(&key));
-                let first = modules.cell(modules.buckets.index(h), key, h);
-                let first = first.map(|cell| lean_unbox(lean_ctor_get(cell, 1)));
-                // (that can be one whose code has the name)
-                let by = first.filter(has).or_else(|| (0..names.len()).find(has))?;
-                Some(Taken::new(d.pos.0, by, d.key))
+                let constant_there = || {
+                    let h = name_hash(object(&key));
+                    hashes[by].iter().enumerate().any(|(i, &g)| {
+                        let there = lean_array_get_core(names[by].at as Obj, i);
+                        g == h && lean_name_eq(object(&there), object(&key))
+                    })
+                };
+                let number = |i: usize| u32::try_from(i).expect("below 2^32");
+                (d.ir || !constant_there()).then(|| Taken {
+                    module: number(d.pos.0),
+                    by: number(by),
+                    name: Borrowed::from_c(key).name(),
+                })
             }
         })
         .collect()
-}
-
-/// Whether a module whose constants have these `names`, with their `hashes`, has one named `n`, a name object.
-///
-/// # Safety
-/// They are live.
-unsafe fn has_constant(n: usize, names: Items, hashes: &[u64]) -> bool {
-    // SAFETY: the function's contract.
-    unsafe {
-        let n = n as Obj;
-        let n = object(&n);
-        let h = name_hash(n);
-        hashes.iter().enumerate().any(|(i, &g)| {
-            let there = lean_array_get_core(names.at as Obj, i);
-            g == h && lean_name_eq(object(&there), n)
-        })
-    }
 }
 
 /// The numbers of a map's entries in import order: each source's entries after the earlier
@@ -743,8 +669,6 @@ pub struct ConstMaps {
     pub public: Obj,
     /// The names `const2mod` gives to another module than theirs.
     pub taken: Vec<Taken>,
-    /// The constants that two modules have ([`twice_in`]).
-    pub twice: Vec<Taken>,
 }
 
 impl ConstMaps {
@@ -1082,7 +1006,6 @@ pub unsafe fn build_maps(
             const2mod: raw(&module, sizes[1]),
             public: raw(&public, sizes[2]),
             taken: taken(module_dups, &names, &private_hashes),
-            twice: twice(&private_dups, &module, &names, &private_hashes),
         };
         if let Err((module_index, constant)) = resolve(&private, &private_src, private_dups, true) {
             // A leaked environment's maps are persistent: nothing releases them.
@@ -1177,7 +1100,6 @@ pub unsafe extern "C" fn slean_import_const_maps_checked(
             }
             Ok(m) => {
                 note_taken(m.const2mod as usize, m.taken);
-                note_twice(m.private as usize, m.twice);
                 let inner = lean_alloc_ctor(0, 2, 0);
                 lean_ctor_set(inner, 0, m.private);
                 lean_ctor_set(inner, 1, m.public);

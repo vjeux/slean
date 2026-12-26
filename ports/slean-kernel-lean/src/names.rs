@@ -113,11 +113,6 @@ impl<S: BuildHasher> NameObjs for HashMap<NameId, Name, S> {
     }
 }
 
-/// Whether `n` is a name in an imported constant that isn't shown to mean the file's (spec 014 FR102): the check has no such constant.
-pub(crate) fn is_a_module_s(st: &impl Terms, n: NameId) -> bool {
-    matches!(st.name_view(n), NameView::Num(_, NameNumber::Of(_)))
-}
-
 /// The id of Lean's `n` in `st`.
 #[inline]
 pub fn name_id<T: TermsMut>(st: &mut T, n: &Name, ids: &mut impl NameIds) -> Result<NameId, Unfit> {
@@ -238,8 +233,6 @@ pub fn name_obj<T: Terms>(st: &T, id: NameId, objs: &mut impl NameObjs) -> Name 
         n = match st.name_view(id) {
             NameView::Str(_, s) => Name::str(n, LString::new(st.str(s))),
             NameView::Num(_, NameNumber::Small(k)) => Name::num(n, Nat::from_u64(k)),
-            // (Lean's name is the one before it)
-            NameView::Num(_, NameNumber::Of(_)) => n,
             NameView::Num(_, k) => Name::num(n, Nat::from_limbs(&st.name_number_limbs(k))),
             NameView::Anonymous => unreachable!("a name with a prefix"),
         };

@@ -302,24 +302,6 @@ impl<N, E, C> ConstantInfo<N, E, C> {
         types.chain(rules.iter().map(|r| &r.ctor))
     }
 
-    /// [`ConstantInfo::related`], in the same order, to change them.
-    pub fn related_mut(&mut self) -> impl Iterator<Item = &mut N> {
-        type Named<'a, N, E, C> = (
-            &'a mut [N],
-            &'a mut [N],
-            Option<&'a mut N>,
-            &'a mut [RecursorRule<N, E, C>],
-        );
-        let (all, ctors, induct, rules): Named<'_, N, E, C> = match self {
-            ConstantInfo::Induct(v) => (&mut v.all, &mut v.ctors, None, &mut []),
-            ConstantInfo::Ctor(v) => (&mut [], &mut [], Some(&mut v.induct), &mut []),
-            ConstantInfo::Rec(v) => (&mut v.all, &mut [], None, &mut v.rules),
-            _ => (&mut [], &mut [], None, &mut []),
-        };
-        let types = ctors.iter_mut().chain(all).chain(induct);
-        types.chain(rules.iter_mut().map(|r| &mut r.ctor))
-    }
-
     /// Every name in it but those in its terms: its own, its universe parameters', those of the definitions or
     /// theorems of its block, and [`ConstantInfo::related`].
     pub fn names(&self) -> impl Iterator<Item = &N> {

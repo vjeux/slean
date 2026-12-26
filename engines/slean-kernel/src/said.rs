@@ -19,7 +19,6 @@ pub(crate) mod tag {
     pub const NUM: u8 = 2;
     pub const BIG: u8 = 3;
     pub const NO_TEXT: u8 = 4;
-    pub const OF_A_MODULE: u8 = 5;
 
     pub const SUCC: u8 = 1;
     pub const MAX: u8 = 2;
@@ -600,8 +599,8 @@ mod tests {
         RecursorRule, RecursorVal, ReducibilityHints, TheoremVal,
     };
     use slean_term::{
-        ExprId, ExprView, FVarId, KVMap, LevelId, LevelsId, NameId, NameNumber, NatValue, Natural,
-        Store, Terms, TermsMut,
+        ExprId, ExprView, FVarId, KVMap, LevelId, NameId, NameNumber, NatValue, Natural, Store,
+        Terms, TermsMut,
     };
     use std::fmt::{Display, Write as _};
     use std::marker::PhantomData;
@@ -669,7 +668,7 @@ mod tests {
                     let s = self.terms().str(s).into();
                     NameView::Str(self.name(p), s)
                 }
-                NameView::Num(p, i) => {
+                NameView::Num(p, i @ (NameNumber::Small(_) | NameNumber::Big(_))) => {
                     let limbs = self.terms().name_number_limbs(i).to_vec();
                     NameView::Num(self.name(p), Number::from(&Natural::from_limbs(limbs)))
                 }
@@ -1357,8 +1356,8 @@ mod tests {
         assert!(answers.iter().flatten().all(|&n| n > 1_000), "{answers:?}");
     }
 
-    /// spec 014 FR98, FR102: nothing is kept of a constant that has something no object is compared with, a free variable, a field from 2^31
-    /// on or a name that is one module's and not the file's: what a store has for each of them is no number of its own.
+    /// spec 014 FR98: nothing is kept of a constant that has something no object is compared with, a free variable or a field from 2^31 on:
+    /// what a store has for either is no number of its own.
     #[test]
     fn nothing_is_kept_of_an_odd_constant() {
         let store = Store::new();
@@ -1367,8 +1366,6 @@ mod tests {
         let free = b.intern_expr(ExprView::FVar(FVarId(3)));
         let long = b.intern_expr(ExprView::Proj(NameId::ANONYMOUS, 1 << 31, sort));
         let short = b.intern_expr(ExprView::Proj(NameId::ANONYMOUS, 7, sort));
-        let of_a_module = b.intern_name(NameView::Num(NameId::ANONYMOUS, NameNumber::Of(3)));
-        let theirs = b.mk_const(of_a_module, LevelsId::EMPTY);
         let field = |i: u32| (i >= 1 << 31).then(|| (false, Natural::from(1u64 << 40)));
         let mut all = Fingerprints::default();
         let mut keeps = |ty, value| {
@@ -1392,10 +1389,8 @@ mod tests {
             (free, sort),
             (sort, free),
             (short, sort),
-            (theirs, sort),
-            (sort, theirs),
         ];
         let kept = says.map(|(ty, value)| keeps(ty, value));
-        assert_eq!(kept, [true, false, false, false, false, true, false, false]);
+        assert_eq!(kept, [true, false, false, false, false, true]);
     }
 }
