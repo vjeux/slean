@@ -691,11 +691,19 @@ fn the_machine_code_and_the_table_do_as_stock_leans_c() {
     let never: Vec<_> = CFn::all()
         .filter(|f| !called.contains(&f.symbol()))
         .collect();
-    assert_eq!(
-        never,
-        [CFn::Array(ArrayOp::USwap)],
-        "named by no declaration"
-    );
+    let mut none = vec![CFn::Array(ArrayOp::USwap)];
+    // (Lean's library has these from v4.36.0 on)
+    for op in [
+        FloatOp::Minimum,
+        FloatOp::Maximum,
+        FloatOp::MinimumNumber,
+        FloatOp::MaximumNumber,
+    ] {
+        none.extend([Float::F64, Float::F32].map(|f| CFn::Float(f, op)));
+    }
+    let [never, none] =
+        [never, none].map(|all| all.iter().map(|f| f.symbol()).collect::<BTreeSet<_>>());
+    assert_eq!(never, none, "named by no declaration");
     let mut wrong = Vec::new();
     let mut calls = 0;
     for (n, f, d) in named.values() {
