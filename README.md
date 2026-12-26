@@ -32,6 +32,10 @@ Download `slean-install-<platform>` (~1.2 MB) from the [v4.36.0-slean.1.21.0 rel
 
 It verifies the release archive against `SHA256SUMS` and installs the toolchain into your `elan` toolchain directory.
 
+### Container images and shared toolchains
+
+Run `lean --stdin < /dev/null` once after the install: slean expands its library on the first run, and each user who can't write to the toolchain would do that again, for `2.2s` and `907 MB` in their own cache.
+
 ### Supported platforms
 
 | Platform | elan target | Release build |
@@ -80,6 +84,7 @@ It verifies the release archive against `SHA256SUMS` and installs the toolchain 
 - **[`vjeux/lean-bench`](https://github.com/vjeux/lean-bench)** (`v4.36.0`, `67` benchmarks): **`4m 01s` vs `8m 43s` (`2.17×` faster sum / `1.73×` geomean)**, `1.76×` less CPU. [Every benchmark](https://github.com/vjeux/lean-bench/tree/main/results/v4.36.0-slean.1.21.0).
 - **[`lsernau/grh-lean`](https://github.com/lsernau/grh-lean)** (`v4.35.0`, `803` modules, `-j 64`): **`5m 42s` vs `12m 03s` (`2.11×` faster)**, `52.2 GiB` vs `24.4 GiB`.
 - **[`ImperialCollegeLondon/FLT`](https://github.com/ImperialCollegeLondon/FLT)** (`v4.36.0`, `261` modules, `-j 16`): **`1m 08s` vs `2m 22s` (`2.08×` faster)**, `11.1 GiB` vs `6.8 GiB`.
+- **A CI job from nothing,** with `v4.36.0`: download at `100 MB/s` (calculated: `225 MB` vs `594 MB`), unpack, and the first `lake build` of `40` small modules. With `LEAN_NUM_THREADS=2` `12.4s` vs `18.0s`, with `4` `8.8s` vs `14.5s`, with all threads `6.0s` vs `11.9s`. Of it `2` to `4s` are slean expanding its library, once. So a job that takes its toolchain from a cache saved before the first start is slower: with `2` threads `9.6s` vs `7.8s`.
 - **Projects that compile a program** (measured with slean 1.18.0): [`emberian/graphplay`](https://github.com/emberian/graphplay) `47.5s` vs `1m 42s` (`2.14×` faster), [`evengrey/canadian-tax-lean`](https://github.com/evengrey/canadian-tax-lean) `15.7s` vs `32.9s` (`2.10×`), [`knowsys/CertifyingDatalog`](https://github.com/knowsys/CertifyingDatalog) `14.3s` vs `23.9s` (`1.67×`).
 - **Projects about law:** [`slj1618/lean_law`](https://github.com/slj1618/lean_law) (`v4.35.0`) `8.2s` vs `27.6s` (`3.4×` faster; slean 1.20.0 `26.7s`); [`gdavidss/direito-em-lean`](https://github.com/gdavidss/direito-em-lean) (`v4.36.0`) `2.5s` vs `8.9s` (`3.6×` faster; slean 1.20.0 `10.9s`); [`dtsbourg/fr-law-formal`](https://github.com/dtsbourg/fr-law-formal) (`v4.36.0`) `1m 06s` vs `3m 26s` (`3.1×` faster; slean 1.20.0 `3m 39s`). Medians of three.
 - **Single files** (medians of nine):
