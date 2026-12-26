@@ -17,6 +17,7 @@ use lean_types::lean::local_context::{
 };
 use lean_types::lean_std::data::tree_map::basic::TreeMap;
 use lean_types::prelude::*;
+use slean_base::hash::table::FxHashSet;
 use slean_rt::containers::name::quick_cmp;
 use slean_rt::containers::{PersistentHashMapExt, TreeMapExt};
 
@@ -540,23 +541,28 @@ pub fn contains(l: &LocalContext, fvar_id: &FVarId) -> bool {
 pub fn contains_fvar(l: &LocalContext, e: &Expr) -> bool {
     contains(l, &crate::data::vocab::expr::fvar_id_bang(e))
 }
-fn decl_list(l: &LocalContext) -> Vec<LocalDecl> {
-    parr::elems(as_parr(decls(l)))
-        .into_iter()
-        .filter_map(|o| LOption::<LocalDecl>::from_obj(o).get().cloned())
-        .collect()
+/// The declarations, in order.
+fn decl_list(l: &LocalContext) -> impl Iterator<Item = &LocalDecl> {
+    let all = parr::elem_refs(as_parr(decls(l))).into_iter();
+    all.filter_map(|o| LOption::cast_ref(o).get())
+}
+/// The first `some` that `f` gives of a declaration, from the last on where `BACK`.
+fn find_decl<'a, const BACK: bool, T>(
+    l: &'a LocalContext,
+    mut f: impl FnMut(&'a LocalDecl) -> Option<T>,
+) -> Option<T> {
+    parr::find_map::<BACK, _, T>(decls(l), &mut |d| d.get().and_then(&mut f))
 }
 /// `LocalContext.getFVarIds l`: in order.
 #[lean_obj::lean_export("Lean.LocalContext.getFVarIds", boxed)]
 pub fn get_fvar_ids(l: &LocalContext) -> lean_obj::LArray<FVarId> {
-    lean_obj::LArray::from_vec(decl_list(l).iter().map(fvar_id).collect())
+    lean_obj::LArray::from_vec(decl_list(l).map(fvar_id).collect())
 }
 /// `LocalContext.getFVars l`.
 #[lean_obj::lean_export("Lean.LocalContext.getFVars", boxed)]
 pub fn get_fvars(l: &LocalContext) -> lean_obj::LArray<Expr> {
     lean_obj::LArray::from_vec(
         decl_list(l)
-            .iter()
             .map(|d| crate::data::vocab::expr::mk_fvar(fvar_id(d)))
             .collect(),
     )
@@ -610,16 +616,13 @@ pub fn pop(l: LocalContext) -> LocalContext {
         (m, d, a)
     })
 }
-fn find_from_user_name(l: &LocalContext, n: &Name) -> Option<LocalDecl> {
-    decl_list(l)
-        .into_iter()
-        .rev()
-        .find(|d| user_name_ref(d) == n)
+fn find_from_user_name<'a>(l: &'a LocalContext, n: &Name) -> Option<&'a LocalDecl> {
+    find_decl::<true, _>(l, |d| (user_name_ref(d) == n).then_some(d))
 }
 /// `LocalContext.findFromUserName? l n`: the last declaration named `n`.
 #[lean_obj::lean_export("Lean.LocalContext.findFromUserName?", boxed)]
 pub fn find_from_user_name_q(l: &LocalContext, n: &Name) -> LOption<LocalDecl> {
-    LOption::from_option(find_from_user_name(l, n))
+    LOption::from_option(find_from_user_name(l, n).cloned())
 }
 /// `LocalContext.usesUserName l n`.
 #[lean_obj::lean_export("Lean.LocalContext.usesUserName", boxed)]
@@ -656,7 +659,7 @@ pub fn lctx_set_user_name(l: LocalContext, fvar_id: FVarId, n: Name) -> LocalCon
 /// `LocalContext.renameUserName l fromName toName`.
 #[lean_obj::lean_export("Lean.LocalContext.renameUserName", boxed)]
 pub fn rename_user_name(l: LocalContext, from: &Name, to: Name) -> LocalContext {
-    match find_from_user_name(&l, from) {
+    match find_from_user_name(&l, from).cloned() {
         None => l,
         Some(decl) => replace(l, set_user_name(decl, to)),
     }
@@ -708,7 +711,7 @@ pub fn get_at_q(l: &LocalContext, i: &Nat) -> LOption<LocalDecl> {
 /// `LocalContext.size l`: the number of declarations.
 #[lean_obj::lean_export("Lean.LocalContext.size", boxed)]
 pub fn lctx_size(l: &LocalContext) -> Nat {
-    nat(decl_list(l).len() as u64)
+    nat(decl_list(l).count() as u64)
 }
 
 // ----- leftovers the all-Rust work set reaches (runtime, assigned by olean/db) -----
@@ -841,17 +844,15 @@ pub fn get_unused_name(l: &LocalContext, suggestion: &Name) -> Name {
     if !uses_user_name(l, &suggestion) {
         return suggestion;
     }
-    let mut i = 1u64;
-    loop {
-        let curr = slean_init::core_data::init::meta::defs::name_append_index_after(
+    // (Lean's goes through the context for each name that it tries. The names in use are the same for all of them.)
+    let used: FxHashSet<&Name> = decl_list(l).map(user_name_ref).collect();
+    let mut tried = (1u64..).map(|i| {
+        slean_init::core_data::init::meta::defs::name_append_index_after(
             suggestion.clone(),
             Nat::from_u64(i),
-        );
-        if !uses_user_name(l, &curr) {
-            return curr;
-        }
-        i += 1;
-    }
+        )
+    });
+    tried.find(|n| !used.contains(n)).unwrap()
 }
 
 /// Port entries of the leftovers.
@@ -1005,19 +1006,25 @@ pub fn find_from_user_names(
     start: &Nat,
 ) -> lean_obj::LArray<LocalDecl> {
     use slean_rt::containers::hash_map::HashMapExt;
-    let mut names = user_names;
+    let mut names = Some(user_names);
     let mut acc: Vec<LocalDecl> = Vec::new();
-    for d in decl_list(l).into_iter().rev() {
-        if names.size() == 0 || &index(&d) < start {
-            // `throw acc`, then `Array.reverse`
-            acc.reverse();
-            return lean_obj::LArray::from_vec(acc);
+    let stopped = find_decl::<true, _>(l, |d| {
+        let left = names.take()?;
+        if left.size() == 0 || &index(d) < start {
+            return Some(());
         }
-        let n = user_name(&d);
-        if names.contains(&n) {
-            names = names.erase(&n);
-            acc.push(d);
+        let n = user_name(d);
+        if left.contains(&n) {
+            names = Some(left.erase(&n));
+            acc.push(d.clone());
+        } else {
+            names = Some(left);
         }
+        None
+    });
+    if stopped.is_some() {
+        // `throw acc`, then `Array.reverse`
+        acc.reverse();
     }
     // `return acc.reverse`, then `Array.reverse`
     lean_obj::LArray::from_vec(acc)
@@ -1061,7 +1068,7 @@ pub fn mk_let_decl_exported(
 
 /// `LocalContext.any l p`: some declaration satisfies `p`.
 pub fn any_decl(l: &LocalContext, mut p: impl FnMut(&LocalDecl) -> bool) -> bool {
-    decl_list(l).iter().any(|d| p(d))
+    find_decl::<false, _>(l, |d| p(d).then_some(())).is_some()
 }
 
 /// `LocalContext.mkLocalDeclExported` (`@[export lean_local_ctx_mk_local_decl]`,
@@ -1181,7 +1188,7 @@ pub fn get_roundtripping_user_name_q(l: LocalContext, fvar_id_: FVarId) -> LOpti
     };
     let n = user_name(&d1);
     match find_from_user_name(&l, &n) {
-        Some(d2) if fvar_id(&d1) == fvar_id(&d2) => LOption::some(n),
+        Some(d2) if fvar_id(&d1) == fvar_id(d2) => LOption::some(n),
         _ => LOption::none(),
     }
 }

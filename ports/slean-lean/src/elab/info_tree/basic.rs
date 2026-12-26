@@ -6,6 +6,7 @@
 //! Rust `_lam_0` (a Rust closure must not run on a task thread). Stays compiled: the derived
 //! `TypeName LinterInfoGroup` instance.
 
+use crate::data::data::persistent_array::find_map;
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, LString, LeanLazy, Nat, Obj, Value};
 use lean_types::Option as LOption;
@@ -28,11 +29,9 @@ pub(crate) type Trees = PersistentArray<InfoTree>;
 
 // ----- PersistentArray traversals (Lean/Data/PersistentArray.lean, at `Id`) -----
 
-pub(crate) use crate::data::data::persistent_array::find_map_ref as pa_find_map;
-
 /// The elements of a persistent array in order (`foldl`/`forM` from the start).
 pub(crate) fn pa_for_each<T: Value>(t: &PersistentArray<T>, mut f: impl FnMut(&T)) {
-    pa_find_map::<T, ()>(t, &mut |v| {
+    find_map::<false, _, ()>(t, &mut |v| {
         f(v);
         None
     });
@@ -216,7 +215,7 @@ pub fn find_info_q(p: Obj, t: InfoTree) -> LOption<Info> {
                 if apply_bool(p, i.clone().into_obj()) {
                     Some(i.clone())
                 } else {
-                    pa_find_map(children, &mut |c| go(p, c))
+                    find_map::<false, _, _>(children, &mut |c| go(p, c))
                 }
             }
             _ => None,

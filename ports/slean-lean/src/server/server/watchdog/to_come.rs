@@ -12,6 +12,11 @@ use std::collections::{HashMap, HashSet};
 /// The notification by which a worker announces its version's references, itself without any. It stays between the two processes.
 pub const ANNOUNCED: &str = "$/slean/ileanInfoToCome";
 
+/// The one with all of a version's references that there are by now. They take the place of those that came piece by piece while the client saw
+/// the version in progress (`$/lean/ileanInfoUpdate`), where a place can be twice: a tactic's comes with the tactic, and again with its whole
+/// command. Only these, or the final ones, are what was announced. It stays between the two processes, too.
+pub const WHOLE: &str = "$/slean/ileanInfoWhole";
+
 /// A worker: an object that it alone has, which lives as long as this does, so that no other worker gets its address.
 #[derive(Clone)]
 pub struct Worker(pub Shared<Obj>);
@@ -105,8 +110,8 @@ impl<F> ToCome<F> {
         }
     }
 
-    /// The references of `version` are where answers are made from. Gives the questions that wait for no others: to be answered by what's there
-    /// now, before anybody else's step.
+    /// All references of `version` are where answers are made from, each place once. Gives the questions that wait for no others: to be answered
+    /// by what's there now, before anybody else's step.
     pub fn there(&mut self, worker: &Worker, version: Nat) -> Vec<F> {
         if !self.is_latest(worker, &version) {
             return Vec::new();

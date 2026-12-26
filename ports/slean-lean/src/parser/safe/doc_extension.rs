@@ -44,7 +44,7 @@ pub fn snippet_terminal_nesting(snippet: &Snippet) -> Option<Nat> {
 
 /// `VersoModuleDocs.terminalNesting docs`: the last snippet's terminal nesting that exists.
 pub fn terminal_nesting(docs: &VersoModuleDocs) -> Option<Nat> {
-    crate::data::data::persistent_array::find_map_rev_ref(
+    crate::data::data::persistent_array::find_map::<true, _, _>(
         docs.snippets(),
         &mut snippet_terminal_nesting,
     )
