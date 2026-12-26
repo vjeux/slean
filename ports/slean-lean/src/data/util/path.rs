@@ -234,12 +234,12 @@ fn has_a_name(pkg: &LString) -> bool {
         .get()
         .is_some()
 }
-/// Whether the search-path entry `base` has a directory `pkg` or a file `pkg.ext`: what's in a pack counts as the files it
+/// Whether the search-path entry `base` has a directory `pkg` or a file `pkg.ext`, no `.olean`: what's in a pack counts as the files it
 /// stands for (`slean_pack::held`).
 fn dir_holds_root(base: &FilePath, pkg: &LString, ext: &LString) -> Result<bool, IoError> {
     use crate::env::fs_view::Import;
     use crate::env::pack_read::unread_package;
-    use slean_pack::held::{has_directory, has_package};
+    use slean_pack::held::has_directory;
     // spec 044 FR8: resolve relative/empty search-path entries against the session's cwd.
     let base = base.to_string();
     let base = crate::env::fs_view::resolve_path(std::path::Path::new(base.as_str()));
@@ -248,9 +248,6 @@ fn dir_holds_root(base: &FilePath, pkg: &LString, ext: &LString) -> Result<bool,
     if !gets_an_extension {
         let path = base.join(modname::file_name(pkg));
         return Ok(crate::env::fs_view::exists(&path));
-    }
-    if ext.as_str() == Part::Olean.ext() {
-        return has_package(&Import, &base, pkg).map_err(unread_package);
     }
     if has_directory(&Import, &base, pkg).map_err(unread_package)? {
         return Ok(true);
@@ -275,7 +272,15 @@ fn find_root_seen(
     ext: &LString,
     m: &Name,
 ) -> Result<Option<FilePath>, IoError> {
+    use crate::env::fs_view::{package, resolve_path};
     let pkg = root_string(m);
+    if ext.as_str() == Part::Olean.ext() && has_a_name(&pkg) {
+        let dir = |p: &FilePath| resolve_path(p.to_string().as_str().as_ref()).into_owned();
+        let dirs: Vec<_> = sp.iter().map(dir).collect();
+        let at = package(&dirs, names::Part::of_bytes(pkg.as_bytes()));
+        let at = at.map_err(crate::env::pack_read::unread_package)?;
+        return Ok(at.and_then(|at| sp.iter().nth(at).cloned()));
+    }
     for entry in sp.iter() {
         if dir_holds_root(entry, &pkg, ext)? {
             return Ok(Some(entry.clone()));

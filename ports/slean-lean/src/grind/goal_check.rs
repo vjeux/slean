@@ -45,7 +45,7 @@ fn lines(s: &EGraphSlot) -> Vec<Line> {
     };
     let terms = |ids: &[NodeId]| ids.iter().map(|&id| term(id)).collect::<Vec<_>>();
     let mut lines: Vec<Line> = Vec::new();
-    lines.push(("exprs", core.listed().map(term).collect()));
+    lines.push(("exprs", core.listed_from(0).map(term).collect()));
     lines.push(("nextIdx", vec![core.next_idx()]));
     for id in (0..core.len() as u32).map(NodeId) {
         let n = core.node(id);

@@ -7,7 +7,7 @@
 use slean_base::name;
 use slean_olean::closure::{in_library, open_closure};
 use slean_olean_abi::externs::lean_compacted_region_read;
-use slean_olean_abi::import::build_maps;
+use slean_olean_abi::import::{Life, build_maps};
 // Lean's Init ports: what the runtime takes from Init.
 use slean_init as _;
 use slean_rt::frame::{Borrowed, FromC as _};
@@ -132,7 +132,7 @@ fn constant_maps_have_leans_layout() {
             .iter()
             .map(|m| read_module(&parts(&m.path)))
             .collect();
-        build_maps(&data, &[], None, false).unwrap()
+        build_maps(&data, &[], None, Life::Own).unwrap()
     };
     let got: Vec<Vec<String>> = maps
         .constants_to_list()
@@ -209,7 +209,7 @@ fn constant_maps_never_read_persistent_constants() {
         lean_ctor_set_uint8(md, 8 * 5, 0);
         (*md).m_rc = 0;
         // As a leaked environment's maps: persistent, so nothing ever releases them.
-        let m = build_maps(&[md], &[], None, true).unwrap();
+        let m = build_maps(&[md], &[], None, Life::Kept).unwrap();
         assert_eq!(lean_unbox(lean_ctor_get(m.private, 0)), n);
         let buckets = lean_ctor_get(m.private, 1);
         let mut seen = 0usize;
@@ -257,7 +257,7 @@ fn constant_maps_count_the_constants_of_counted_module_data() {
         lean_ctor_set_uint8(md, 8 * 5, 0);
         assert!(!lean_is_persistent(md));
         let rc = |i: usize| (*lean_array_get_core(consts, i)).m_rc;
-        let m = build_maps(&[md], &[], None, false).unwrap();
+        let m = build_maps(&[md], &[], None, Life::Own).unwrap();
         assert!(
             (0..n).all(|i| rc(i) == 2),
             "the map holds a reference on each constant"
@@ -266,14 +266,86 @@ fn constant_maps_count_the_constants_of_counted_module_data() {
         lean_dec(m.const2mod);
         lean_dec(m.public);
         assert!((0..n).all(|i| rc(i) == 1), "and drops it with the map");
+        // spec 044 FR55: these constants are the thread's alone, and so are the maps that hold them, a session's too.
+        let m = build_maps(&[md], &[], None, Life::Shared).unwrap();
+        let m = [m.private, m.const2mod, m.public];
+        assert!(counts_of(m).iter().all(|&rc| rc >= 0) && rc(0) == 2);
+        m.into_iter().for_each(|m| lean_dec(m));
         // spec 010 FR26: a leaked environment's maps are persistent, and so is what they hold: a
         // later marking stops at their cells.
-        let m = build_maps(&[md], &[], None, true).unwrap();
+        let m = build_maps(&[md], &[], None, Life::Kept).unwrap();
         assert!(lean_is_persistent(m.private));
         assert!(
             (0..n).all(|i| rc(i) == 0),
             "a persistent map's constants are persistent"
         );
+    }
+}
+
+/// The count of every object of the maps `m`, down to the names and constants, each object once.
+unsafe fn counts_of(m: [*mut lean_object; 3]) -> Vec<i32> {
+    let mut all = Vec::new();
+    // SAFETY: the caller's: maps that `build_maps` made, live.
+    unsafe {
+        for map in m {
+            let buckets = lean_ctor_get(map, 1);
+            all.extend([(*map).m_rc, (*buckets).m_rc]);
+            for b in 0..lean_array_size(buckets) {
+                let mut l = lean_array_get_core(buckets, b);
+                while !lean_is_scalar(l) {
+                    all.push((*l).m_rc);
+                    let held = [lean_ctor_get(l, 0), lean_ctor_get(l, 1)];
+                    let held = held.into_iter().filter(|&x| !lean_is_scalar(x));
+                    all.extend(held.map(|x| (*x).m_rc));
+                    l = lean_ctor_get(l, 2);
+                }
+            }
+        }
+    }
+    all
+}
+
+/// spec 044 FR55: a session's maps begin as `lean_mark_mt` would leave them, so that it finds nothing to do there: the count of each
+/// object is the one it has after a marking of the maps that a thread made for itself. Freeing them frees all but what they hold.
+#[test]
+fn the_maps_of_a_session_are_shared_from_the_start() {
+    init();
+    let search = in_library(&lib_lean());
+    let closure = open_closure(&search, &[name!("Init").into()]).unwrap();
+    // SAFETY: the objects come from the regions just read, which stay mapped; the maps are this test's.
+    unsafe {
+        let parts: Vec<_> = closure
+            .iter()
+            .map(|m| read_parts(&parts(&m.path)))
+            .collect();
+        let private: Vec<*mut lean_object> = parts.iter().map(|p| *p.last().unwrap()).collect();
+        let public: Vec<*mut lean_object> = parts.iter().map(|p| p[0]).collect();
+        let made = |life| {
+            let m = build_maps(&private, &[], Some(&public), life).unwrap();
+            [m.private, m.const2mod, m.public]
+        };
+        let (own, shared) = (made(Life::Own), made(Life::Shared));
+        let begins = counts_of(shared);
+        assert!(begins.len() > 100_000 && begins.iter().all(|&rc| rc == -1 || rc == 0));
+        assert!(counts_of(own).contains(&1));
+        own.into_iter().for_each(|m| lean_mark_mt(m));
+        assert!(counts_of(own) == begins, "as marked");
+        shared.into_iter().for_each(|m| lean_mark_mt(m));
+        assert!(counts_of(shared) == begins, "nothing left to mark");
+        // (each cell is freed with its map, on another thread as here)
+        let maps = [own, shared]
+            .concat()
+            .into_iter()
+            .map(|m| m as usize)
+            .collect::<Vec<_>>();
+        std::thread::spawn(move || {
+            lean_initialize_thread();
+            maps.into_iter()
+                .for_each(|m| lean_dec(m as *mut lean_object));
+            lean_finalize_thread();
+        })
+        .join()
+        .unwrap();
     }
 }
 
@@ -294,7 +366,7 @@ fn public_map_of_an_importing_module() {
             .collect();
         let private: Vec<*mut lean_object> = parts.iter().map(|p| *p.last().unwrap()).collect();
         let public: Vec<*mut lean_object> = parts.iter().map(|p| p[0]).collect();
-        let m = build_maps(&private, &[], Some(&public), false).unwrap();
+        let m = build_maps(&private, &[], Some(&public), Life::Own).unwrap();
         let (npriv, npub) = (
             lean_unbox(lean_ctor_get(m.private, 0)),
             lean_unbox(lean_ctor_get(m.public, 0)),
@@ -344,7 +416,7 @@ fn a_constant_defined_twice_names_the_module_importing_it_second() {
         lean_ctor_set(other, 2, one(lean_array_get_core(consts, 1)));
         let off = (5 * std::mem::size_of::<*mut lean_object>()) as u32;
         lean_ctor_set_uint8(other, off, lean_ctor_get_uint8(md, off));
-        match build_maps(&[md, other], &[], None, false) {
+        match build_maps(&[md, other], &[], None, Life::Own) {
             Err(e) => {
                 assert_eq!(e.module_index, 1);
                 assert_eq!(components(e.constant), components(dup));
@@ -522,7 +594,7 @@ fn what_a_module_has_in_place_of_something_is_asked() {
         let (modules, extra) = (modules.to_vec(), extra.to_vec());
         let build = std::panic::AssertUnwindSafe(move || {
             // SAFETY: scalars and live objects.
-            let made = unsafe { build_maps(&modules, &extra, None, false) };
+            let made = unsafe { build_maps(&modules, &extra, None, Life::Own) };
             made.map_err(|e| e.module_index)
         });
         std::panic::catch_unwind(build).map_err(|said| match said.downcast::<String>() {

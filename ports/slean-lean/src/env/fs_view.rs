@@ -25,10 +25,12 @@
 
 use slean_base::file::FileId;
 use slean_base::hash::table::{FxHashMap, FxHashSet};
+use slean_base::names::Part;
 use slean_base::sync::{Arc, Mutex, RwLock, Weak};
 use slean_olean_abi::reader::IMPORT_CLOCK;
-use slean_pack::held::Is;
+use slean_pack::held::{Is, OnceAnImport, Unread, place};
 use slean_pack::raw::Pack;
+use std::borrow::Cow;
 use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -41,27 +43,20 @@ pub fn dir_read_count() -> u64 {
     DIR_READS.load(Ordering::Relaxed)
 }
 
-/// The [`IMPORT_CLOCK`] value a session's current import started at (`since > 0`), which any session's
-/// import moves on ([`begin_import_in`]), and a recheck ([`recheck`]). What was asked of the file system
-/// at `checked_at` answers every import whose `since <= checked_at`: concurrent in-process sessions share
-/// it without invalidating each other or taking write locks.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub(crate) struct Epoch {
-    since: u64,
-}
-
-/// A session's (or the process's) imports: the [`IMPORT_CLOCK`] value of its current import, and
-/// that import's search-path directories, each with that of its modules' setup files.
+/// A session's (or the process's) imports: the [`IMPORT_CLOCK`] value that its current import started at, that import's search-path
+/// directories, each with that of its modules' setup files, and what [`package`] was told. What was asked of the file system at one value
+/// of the clock answers every import that started then or before, of any session.
 #[derive(Default)]
 struct Imports {
     since: AtomicU64,
     roots: Mutex<(u64, Arc<Vec<PathBuf>>)>,
+    packages: OnceAnImport<Import>,
 }
 
 static IMPORTS: lean_obj::session::SessionLocal<Imports> = lean_obj::session::SessionLocal::new();
 
 /// spec 044 FR8: resolves relative paths against the session cwd and maps `""` to `"."`.
-pub(crate) fn resolve_path<'a>(p: &'a Path) -> std::borrow::Cow<'a, Path> {
+pub(crate) fn resolve_path<'a>(p: &'a Path) -> Cow<'a, Path> {
     let p = if p.as_os_str().is_empty() {
         Path::new(".")
     } else {
@@ -70,9 +65,9 @@ pub(crate) fn resolve_path<'a>(p: &'a Path) -> std::borrow::Cow<'a, Path> {
     if !p.is_absolute()
         && let Some(r) = slean_rt::session::resolve(p)
     {
-        return std::borrow::Cow::Owned(r);
+        return Cow::Owned(r);
     }
-    std::borrow::Cow::Borrowed(p)
+    Cow::Borrowed(p)
 }
 
 /// An import begins on the calling thread, finding its modules in `roots`.
@@ -111,7 +106,7 @@ pub fn begin_import() {
 }
 
 thread_local! {
-    /// Whether this thread asks the file system as a thread outside any import ([`now`]).
+    /// Whether this thread asks the file system as one outside any import ([`now`]).
     static NO_IMPORT: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
 }
 
@@ -133,37 +128,32 @@ pub fn now<R>(ask: impl FnOnce() -> R) -> R {
     ask()
 }
 
-/// The import the calling thread works for, `None` before its session's (or process's) first, and
-/// in [`now`].
-fn epoch() -> Option<Epoch> {
-    if NO_IMPORT.with(|a| a.get()) {
-        return None;
-    }
-    let since = IMPORTS.with(|i| i.since.load(Ordering::Acquire));
-    (since != 0).then_some(Epoch { since })
-}
-
-/// The calling thread's current import clock, if inside an import.
-pub fn current_epoch() -> Option<u64> {
-    epoch().map(|e| e.since)
+/// The [`IMPORT_CLOCK`] value of the import the calling thread works for, `None` before its session's (or process's) first, and in [`now`].
+pub fn epoch() -> Option<u64> {
+    let since = || IMPORTS.with(|i| i.since.load(Ordering::Acquire));
+    (!NO_IMPORT.get()).then(since).filter(|&since| since != 0)
 }
 
 /// Runs `walk`, which reads region files for the import the calling thread works for, and is run again when
 /// one was not what an earlier read of it said: where their bytes have to be compared, imports that
 /// began together share that too ([`slean_olean_abi::reader::reading_for`]).
 pub(crate) fn reading<R>(walk: impl FnMut() -> R) -> R {
-    slean_olean_abi::reader::reading_for(current_epoch().unwrap_or(0), walk)
+    slean_olean_abi::reader::reading_for(epoch().unwrap_or(0), walk)
+}
+
+/// Which of the directories `path`, a search path, has the package `root`, as the import that the calling thread works for sees them.
+pub(crate) fn package(path: &[PathBuf], root: Part<'_>) -> Result<Option<usize>, Unread> {
+    match epoch() {
+        Some(e) => IMPORTS.with(|i| i.packages.place(&Import, e, path, root)),
+        None => place(&Import, path, root),
+    }
 }
 
 /// The search-path directories of import `e` (none once another began).
-fn roots(e: Epoch) -> Arc<Vec<PathBuf>> {
+fn roots(e: u64) -> Arc<Vec<PathBuf>> {
     IMPORTS.with(|i| {
         let r = i.roots.lock().unwrap_or_else(|e| e.into_inner());
-        if r.0 == e.since {
-            r.1.clone()
-        } else {
-            Arc::default()
-        }
+        (r.0 == e).then(|| r.1.clone()).unwrap_or_default()
     })
 }
 
@@ -241,11 +231,11 @@ impl Dir {
 static DIRS: Facts<Arc<Dir>> = Facts::new();
 
 /// The directory `d` as import `e` sees it: listed once an import.
-fn dir(d: &Path, e: Epoch) -> Arc<Dir> {
+fn dir(d: &Path, e: u64) -> Arc<Dir> {
     let d = resolve_path(d);
     let d = d.as_ref();
     if let Some(h) = DIRS.get(d)
-        && h.checked_at >= e.since
+        && h.checked_at >= e
     {
         return h;
     }
@@ -346,11 +336,11 @@ fn known<T: Clone>(
 fn asked<T: Clone>(
     facts: &Facts<(u64, T)>,
     path: &Path,
-    e: Epoch,
+    e: u64,
     ask: impl Fn(&Path) -> Option<T>,
 ) -> Option<T> {
     if let Some((at, v)) = facts.get(path)
-        && at >= e.since
+        && at >= e
     {
         return Some(v);
     }
@@ -373,7 +363,7 @@ pub fn pack(path: &Path) -> Result<Arc<Pack>, Arc<slean_pack::install::Error>> {
         return slean_pack::install::open(path);
     };
     if let Some((at, pack, _)) = PACKS.get(path)
-        && at >= e.since
+        && at >= e
         && let Some(pack) = pack.upgrade()
     {
         return Ok(pack);
@@ -412,7 +402,7 @@ impl slean_pack::held::View for Import {
     fn is(&self, path: &Path) -> Is {
         is(path)
     }
-    fn pack(&self, path: &Path) -> Result<Arc<Pack>, slean_pack::held::Unread> {
+    fn pack(&self, path: &Path) -> Result<Arc<Pack>, Unread> {
         pack(path)
     }
     fn real(&self, path: &Path) -> Option<PathBuf> {

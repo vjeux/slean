@@ -1,7 +1,7 @@
 //! Flat-arena E-graph, congruence closure, and proof forest for `grind` (spec 027 FR26).
 //!
 //! Pure Rust (`#![forbid(unsafe_code)]`), zero `lean_obj::Obj`:
-//! - Every internalized term gets a dense [`NodeId`] (`u32`, equal to Lean's `ENode.idx`) indexing
+//! - Every internalized term gets a dense [`NodeId`] (`u32`; Lean's number of it is [`ENodeData::idx`]) indexing
 //!   into flat lists (`nodes`, `parents`) instead of 32-way `PersistentHashMap` tries. A goal that's copied shares
 //!   them, but for the parts that one of the two has changed since ([`crate::grind::shared`]).
 //! - Congruence classification ([`CongrKind`]) and argument spines ([`CongrArg`])
@@ -48,6 +48,9 @@ pub mod node_flag {
     pub const ABSENT: u16 = 1 << 11;
     /// Has an `ENode`, but isn't in `GoalState.exprs`: a program gave it one (`setENode`).
     pub const UNLISTED: u16 = 1 << 14;
+    /// Stands for nothing but the place where `GoalState.exprs` has the term of [`super::ENodeData::target`] once more
+    /// ([`super::EGraphCore::list_again`]). It's [`ABSENT`], too.
+    pub(super) const AGAIN: u16 = 1 << 13;
     /// The node is in [`super::ChangeLog::nodes`].
     pub(super) const LOGGED: u16 = 1 << 12;
 }
@@ -203,17 +206,21 @@ impl EGraphCore {
         self.nodes.len()
     }
 
-    /// The nodes of `GoalState.exprs`, in its order.
-    pub fn listed(&self) -> impl Iterator<Item = NodeId> {
+    /// The nodes of `GoalState.exprs`, in its order: of a term that's there twice, its node twice. Those from the `first` node on, which is
+    /// where the first [`Changes::known`] end that the Lean field has.
+    pub fn listed_from(&self, first: usize) -> impl Iterator<Item = NodeId> {
         const NOT: u16 = node_flag::ABSENT | node_flag::UNLISTED;
-        let nodes = (0..).map(NodeId).zip(self.nodes.iter());
-        nodes.filter(|(_, n)| n.flags & NOT == 0).map(|(id, _)| id)
+        let ids = (first as u32..).map(NodeId);
+        let nodes = ids.zip(self.nodes.iter_from(first));
+        nodes.filter_map(|(id, n)| match n.has_flag(node_flag::AGAIN) {
+            true => Some(n.target),
+            false => (n.flags & NOT == 0).then_some(id),
+        })
     }
 
     /// Those of them that the Lean field doesn't have yet.
     pub fn listed_since_filled(&self) -> impl Iterator<Item = NodeId> {
-        let known = self.log.as_ref().map_or(0, |log| log.known);
-        self.listed().skip_while(move |id| (id.0 as usize) < known)
+        self.listed_from(self.log.as_ref().map_or(0, |log| log.known))
     }
 
     /// Whether no E-nodes have been internalized yet.
@@ -475,6 +482,47 @@ impl EGraphCore {
             }
         }
         id
+    }
+
+    /// [`EGraphCore::mk_node`] of the term of `id`, which has that node: it becomes a class of its own again, with the next number, and
+    /// `GoalState.exprs` has the term once more. What Lean keeps beside the node stays: its parents and its place in the congruence
+    /// table.
+    pub fn mk_node_again(
+        &mut self,
+        id: NodeId,
+        generation: u64,
+        gmt: u32,
+        flags: u16,
+        congr_kind: CongrKind,
+        congr_args: &[CongrArg],
+    ) {
+        const STAY: u16 = node_flag::HAS_PARENTS | node_flag::UNLISTED | node_flag::LOGGED;
+        let idx = self.next_idx;
+        self.next_idx += 1;
+        let n = self.node_mut(id);
+        *n = ENodeData {
+            idx,
+            generation,
+            next: id,
+            root: id,
+            congr: id,
+            target: NodeId::NONE,
+            size: 1,
+            mt: gmt,
+            flags: flags | n.flags & STAY,
+            ..*n
+        };
+        self.set_congr(id, congr_kind, congr_args);
+        self.list_again(id);
+    }
+
+    /// `GoalState.exprs` has the term of `id` once more, behind all that it has.
+    pub fn list_again(&mut self, id: NodeId) {
+        const FLAGS: u16 = node_flag::ABSENT | node_flag::AGAIN;
+        let n = *self.node(id);
+        let place = self.push_node(n.addr, n.expr_hash, FLAGS, CongrKind::Other, &[]);
+        self.nodes[place.0 as usize].target = id;
+        self.parents.push(SmallVec::new());
     }
 
     /// A new node, a class of its own, for the term at `addr`, whose shape the other arguments are.
@@ -1031,6 +1079,35 @@ mod tests {
         assert!(members.contains(&a));
         assert!(members.contains(&b));
         assert!(members.contains(&c));
+    }
+
+    /// spec 027 FR26: a term that gets a node over its first one is listed twice, by one node, which is a class of its own again, with the
+    /// next number, and keeps its parents; and a copy of the Lean fields that has the first gets the second.
+    #[test]
+    fn a_term_with_a_second_node_is_listed_twice() {
+        let mut eg = EGraphCore::new();
+        let f = eg.mk_node(0x1000, 1, 0, 0, 0, CongrKind::Other, &[]);
+        let e = eg.mk_node(0x2000, 2, 0, 0, 0, CongrKind::Other, &[]);
+        eg.register_parent(f, 0x2000, |a, b| a == b);
+        eg.update_roots(e, f, 0);
+        eg.merge_classes(e, f, f, false);
+        eg.take_changes();
+        let lam = node_flag::HAS_LAMBDAS;
+        eg.mk_node_again(e, 7, 3, lam, CongrKind::Other, &[]);
+        let g = eg.mk_node(0x3000, 3, 0, 0, 0, CongrKind::Other, &[]);
+        let listed = |eg: &EGraphCore, first| eg.listed_from(first).collect::<Vec<_>>();
+        assert_eq!(listed(&eg, 0), [f, e, e, g]);
+        assert_eq!(eg.listed_since_filled().collect::<Vec<_>>(), [e, g]);
+        assert_eq!((eg.find(0x2000), eg.next_idx()), (Some(e), 4));
+        let n = eg.node(e);
+        assert_eq!((n.idx, n.generation, n.mt, n.size), (2, 7, 3, 1));
+        assert_eq!((n.next, n.root, n.congr, n.target), (e, e, e, NodeId::NONE));
+        assert!(n.has_flag(lam) && n.has_flag(node_flag::HAS_PARENTS));
+        assert_eq!(eg.parents_of(e), [f]);
+        assert_eq!(eg.node(g).idx, 3);
+        let changes = eg.take_changes();
+        assert_eq!((changes.known, changes.nodes), (2, vec![e]));
+        assert_eq!(listed(&eg, changes.known), [e, g]);
     }
 
     /// spec 027 FR26: `invert_trans` reverses proof-forest edges and toggles `FLIPPED`.
