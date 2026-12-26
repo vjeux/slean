@@ -262,7 +262,7 @@ pub(super) fn wrong(
             "not-there",
             "--version",
             NOT_THERE,
-            Some("exited with code 255"),
+            Some("failed to execute '"),
         ),
         ("which", "--version", KILLED, killed),
         ("which-slowly", "--version", SLOW, None),
