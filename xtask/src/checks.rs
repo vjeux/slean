@@ -201,6 +201,12 @@ pub(crate) const TABLE: Table = &[
         "corpus run --tier papers --out-of-the-box --jobs 64 --slean {toolchain} --reference {stock}",
         Full(Lean, 30, Release),
     ),
+    // Public projects that showed a fault once, or have in them what neither Mathlib nor the tests have. (Stock Lean's results are
+    // kept in the work directory, like the papers'. What a project needs and isn't there fails it, and so does one that builds nothing.)
+    (
+        "corpus run --tier release --out-of-the-box --jobs 64 --slean {toolchain} --reference {stock}",
+        Full(Lean, 60, Release),
+    ),
     ("oracle depths --slean {lean}", Full(Lean, 6, Cycle)),
     // Lean's tests with a random mistake typed in, whose messages are mostly errors: others each time.
     (
