@@ -574,6 +574,10 @@ const ASKED_FOR: &[(&str, &str)] = &[
     // alone ends (spec 040 FR125).
     ("mutant-fuzz", ".lean: stack overflow: "),
     ("mutant-fuzz", ".lean: INTERNAL PANIC: "),
+    (
+        "mutant-fuzz",
+        ".lean: a check of slean's own failed: libc++abi: ",
+    ),
     // The package with the modules that end in the middle, and the files that call a function nobody wrote.
     ("errors-alone", "/errors-alone/build-slean: "),
     (
@@ -2730,8 +2734,9 @@ mod tests {
             let at = "7 in /tmp/slean-mutant-fuzz-3/1901: /t/bin/lean replace.lean";
             crashes("mutant-fuzz --slean {lean}", &format!("{at}: {how}: x\n")).len()
         };
-        let ends = ["stack overflow", "INTERNAL PANIC", "Rust panic"];
-        assert_eq!(ends.map(of), [0, 0, 1]);
+        let abi = "a check of slean's own failed: libc++abi";
+        let ends = ["stack overflow", "INTERNAL PANIC", abi, "Rust panic"];
+        assert_eq!(ends.map(of), [0, 0, 0, 1]);
         let found = Found {
             right: false,
             said: "1 process(es) crashed".into(),
