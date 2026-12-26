@@ -116,9 +116,55 @@ fn has_a_proof(env: &LeanEnvironment, f: &Name) -> bool {
         Some(m) => reducibility_status_in(env, m, &of_f("_f")),
         None => get_reducibility_status_core(env, &of_f("_f")),
     };
-    status == ReducibilityStatus::Reducible
+    if status == ReducibilityStatus::Reducible
         || calls_itself(&of_f("_unary"))
         || calls_itself(&of_f("_mutual"))
+    {
+        return true;
+    }
+    // (Of a `mutual` block only the first function has `_mutual` beside it. Functions whose code comes to each other are of one block.)
+    let part = Name::str(Name::anonymous(), LString::new("_mutual"));
+    let is_first = |g: &Name| {
+        calls_itself(&slean_init::core_data::init::prelude::name_append(
+            g.clone(),
+            part.clone(),
+        ))
+    };
+    let comes_to = |from: &Name| {
+        let mut all: Vec<Name> = Vec::new();
+        let mut left = vec![from.clone()];
+        while let Some(g) = left.pop() {
+            for h in calls_of(env, &g) {
+                let is_there = module == crate::env::environment::module_idx_for(env, &h);
+                if is_there && !all.contains(&h) {
+                    all.push(h.clone());
+                    left.push(h);
+                }
+            }
+        }
+        all
+    };
+    let of_f = comes_to(f);
+    of_f.iter().any(|g| is_first(g) && comes_to(g).contains(f))
+}
+
+/// The functions that the code of `f` calls, where a module shows it.
+fn calls_of(env: &LeanEnvironment, f: &Name) -> Vec<Name> {
+    use lean_obj::Value as _;
+    use lean_types::lean::compiler::lcnf::basic::{DeclValueView, Purity};
+    let base = crate::lean_globals::lean::compiler::lcnf::phase_ext::BASE_EXT.get();
+    let d = crate::compiler::lcnf::phase_ext::get_decl_core(
+        Purity::Pure,
+        env.clone(),
+        base.as_obj(),
+        f.clone(),
+    );
+    match d.get().map(|d| d.value().view()) {
+        Some(DeclValueView::Code { code }) => {
+            crate::compiler::lcnf::visibility::collect_used_decls(code)
+        }
+        _ => Vec::new(),
+    }
 }
 
 /// The constant that a definition's value begins with, behind its parameters: `g` of `fun … => (g …).1 …`.

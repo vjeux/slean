@@ -28,7 +28,7 @@ type Res<T> = Result<T, Exception>;
 use crate::compiler_ir::compiler::lcnf::public_decls_ext::{is_decl_public, set_decl_public};
 
 /// `collectUsedDecls code`: the constants `code` references, in `NameSet` order.
-fn collect_used_decls(code: &Code) -> Vec<Name> {
+pub(crate) fn collect_used_decls(code: &Code) -> Vec<Name> {
     fn go(code: &Code, s: &mut Vec<Name>) {
         match code.view() {
             CodeView::Let { decl, k } => {
