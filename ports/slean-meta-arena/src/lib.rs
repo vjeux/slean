@@ -3188,7 +3188,8 @@ pub fn whnf_delayed_assigned<C: ArenaCtx>(
 
 /// `instantiateMVarsIfMVarApp e` (Lean v4.36.0's `src/Lean/Meta/Basic.lean`), what `match_expr`
 /// and `let_expr` do first in `MetaM`: `e` instantiated when a metavariable heads it (not one
-/// under metadata). An unassigned head, which no pattern matches, leaves `e` as it is.
+/// under metadata). Where that has no value no pattern matches, but the metavariables in its arguments keep their values gone
+/// through (spec 027 FR58).
 pub(crate) fn inst_if_mvar_app<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> ExprId {
     if !chk.st.expr(e).has_expr_mvar() {
         return e;
@@ -3197,12 +3198,7 @@ pub(crate) fn inst_if_mvar_app<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId)
     if chk.st.expr(h).kind() != slean_term::ExprKind::MVar {
         return e;
     }
-    ensure_mvar(chk, h);
-    let m = chk.ctx.mctx();
-    if m.value(h).is_some() || m.is_delayed_assigned(h) {
-        return inst(chk, e);
-    }
-    e
+    inst(chk, e)
 }
 
 /// LOCAL debugging aid: when tracing, the engine frames that took `n` names from `first` on.
