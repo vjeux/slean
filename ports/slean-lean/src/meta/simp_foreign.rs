@@ -313,13 +313,9 @@ impl MCtxScope {
         s.asked.lacking.clone_from(&s.asked.named);
         re.meta_st
             .modify(|st| st.with_mctx(scope.mctx).with_postponed(scope.postponed));
-        let since = ctx.mvar_ids.split_off(scope.known);
-        let made = ctx.arena.created_mvar_indices();
-        ctx.mvar_ids.extend(
-            since
-                .into_iter()
-                .filter(|(m, _)| !made.iter().any(|x| x.term == *m)),
-        );
+        let mut since = ctx.mvar_ids.split_off(scope.known);
+        since.retain(|&(m, _)| ctx.arena.made(m).is_none());
+        ctx.mvar_ids.append(&mut since);
     }
 }
 
@@ -1932,22 +1928,15 @@ fn exports_of(
     if found.is_empty() {
         return Some(Vec::new());
     }
-    let order: FxHashMap<ExprId, Natural> = chk
-        .ctx
-        .mctx()
-        .created_mvar_indices()
-        .iter()
-        .map(|x| (x.term, x.index.clone()))
-        .collect();
-    if found
-        .iter()
-        .any(|(m, _, _, of_term)| *of_term && !order.contains_key(m))
-    {
+    // (Not by going through all: the engine makes some for each lemma that it tries, and calls for each condition of one.)
+    let index = |m| chk.ctx.arena.made(m).map(|x| x.index.clone());
+    let is_lost = |&(m, _, _, of_term): &(ExprId, _, _, bool)| of_term && index(m).is_none();
+    if found.iter().any(is_lost) {
         return None;
     }
-    found.retain(|(m, ..)| order.contains_key(m));
-    // order: a metavariable's index is its own
-    found.sort_by(|(a, ..), (b, ..)| order[a].cmp(&order[b]));
+    found.retain(|&(m, ..)| index(m).is_some());
+    // order: those of one number (a scope that ended put the count back) stay as the call's terms name them
+    found.sort_by_key(|&(m, ..)| index(m));
     // The call's local context, by code: the question's, then the binders the engine is under.
     let base: Vec<u32> = chk.ctx.arena.base_lctx.to_vec();
     let open: Vec<u32> = chk
@@ -2032,11 +2021,9 @@ fn export(
     let TExprView::MVar(n) = chk.st.expr_view(m) else {
         return None;
     };
-    let mut made = chk.ctx.arena.created_mvar_indices().iter().rev();
-    let made = made.find(|x| x.term == m)?;
     Some(Export {
         term: m,
-        index: made.index.clone(),
+        index: chk.ctx.arena.made(m)?.index.clone(),
         id: lean_types::lean::expr::MVarId::mk(chk.ctx.name_obj(&chk.st, n)),
         user_name: chk.ctx.name_obj(&chk.st, d.user_name),
         ty,
