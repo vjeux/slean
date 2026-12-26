@@ -18,6 +18,7 @@ mod owed;
 mod unwinder;
 
 use crate::code::{FxMap, FxSet};
+use crate::name::Name;
 use driver::Command;
 use slean_base::sync::{Arc, Mutex};
 use std::collections::BTreeSet;
@@ -129,13 +130,66 @@ impl Change {
         if self.not_static {
             drop_empty_groups(&mut args);
         }
-        // (the shim's are objects)
-        if Command::read(&args).ends_in_a_language() {
-            args.extend(["-x", "none"].map(String::from));
-        }
-        args.extend_from_slice(&self.more);
+        with_files(&mut args, &self.more);
         args
     }
+}
+
+/// The command `args` with the objects and options `more` behind it.
+fn with_files<S: Into<String> + Clone>(args: &mut Vec<String>, more: &[S]) {
+    if Command::read(args).ends_in_a_language() {
+        args.extend(["-x", "none"].map(String::from));
+    }
+    args.extend(more.iter().cloned().map(Into::into));
+}
+
+/// spec 035 FR46: whether a program may have a `main` though none of the files that its link reads defines one: a library of the system's
+/// does (gtest has one), or what a file defines can't be seen (gcc's `-flto` leaves an object without its names).
+fn may_have_a_main(cc: &str, link: &Link, loaded: &[Loaded]) -> Result<bool, String> {
+    let may = |unit: &Unit| {
+        ["main", "__gnu_lto_slim"]
+            .iter()
+            .any(|s| unit.defined.contains(*s))
+    };
+    let may = |file: &Loaded| match file {
+        Loaded::Object(unit) | Loaded::Shared(unit, _) => may(unit),
+        Loaded::Archive(members) => members.iter().any(may),
+        Loaded::Other => true,
+    };
+    if loaded.iter().any(may) {
+        return Ok(true);
+    }
+    // (the C library's own have none, and some of those are scripts of the linker's)
+    let of_c = |name: &str| {
+        crate::leanc::LEANC_STATIC_LINKER_FLAGS
+            .split(' ')
+            .any(|flag| flag.strip_prefix("-l") == Some(name))
+    };
+    for (_, files) in link.elsewhere.iter().filter(|(name, _)| !of_c(name)) {
+        let mut found = None;
+        for file in files {
+            if found.is_none() {
+                found = owed::found(cc, &[], file)?;
+            }
+        }
+        if found.is_none_or(|file| may(&load(&file))) {
+            return Ok(true);
+        }
+    }
+    Ok(false)
+}
+
+/// spec 035 FR46: the object file, in a directory of this link's (`made`), of the module `LeanExport`, whose `main` stock Lean's
+/// static flags give a program that has none: they end in `-lLeanExport`. `None` where the toolchain has no such module: before 4.35.
+fn leanexport(lib_dir: &Path, made: &mut Option<Made>) -> Result<Option<String>, String> {
+    let module = Name::from(slean_base::name!("LeanExport"));
+    let search = &[lib_dir.to_path_buf()][..];
+    if !crate::fileenv::FileEnv::has_module(search, &module) {
+        return Ok(None);
+    }
+    let object = Made::of(made)?.join("LeanExport.o");
+    crate::exe_object::module_object(&module, search, &object, None)?;
+    Ok(Some(object.display().to_string()))
 }
 
 /// What the link `args` (the C compiler driver's, its response files read) of a program has to say other than it does: nothing,
@@ -222,10 +276,7 @@ fn change(
     let mut more = Vec::new();
     // (before the library: some compilers' linkers leave out one that nothing before it needs)
     if lacks && WITHIN {
-        if made.is_none() {
-            *made = Some(Made::new()?);
-        }
-        let dir = made.as_ref().expect("made for it").0.join("shim");
+        let dir = Made::of(made)?.join("shim");
         let shim = crate::jit::shim::within_a_program(&needed, &what, search, &has, &dir)?;
         more.extend(shim.iter().map(|object| object.display().to_string()));
     }
@@ -376,6 +427,14 @@ const OWN_WEAK: [&str; 2] = ["lean_add_heartbeats", "slean_ir_throw"];
 struct Made(PathBuf);
 
 impl Made {
+    /// The directory `made`, which is made where it isn't yet.
+    fn of(made: &mut Option<Made>) -> Result<&Path, String> {
+        if made.is_none() {
+            *made = Some(Made::new()?);
+        }
+        Ok(&made.as_ref().expect("made for it").0)
+    }
+
     fn new() -> Result<Made, String> {
         let mut builder = std::fs::DirBuilder::new();
         #[cfg(unix)]
@@ -549,6 +608,8 @@ impl<E> From<String> for Stopped<E> {
 /// ([`owed::Owed`]), as `cc` finds it.
 ///
 /// spec 035 FR45: and what is linked with slean's static runtime an unwinder, where `cc` names none ([`unwinder`]).
+///
+/// spec 035 FR46: a program that nobody gives a `main` gets the one that stock Lean's line has at its end ([`leanexport`]).
 pub fn planned<E>(
     cc: &str,
     args: &[String],
@@ -599,20 +660,38 @@ pub fn planned<E>(
     if let Some(e) = failed {
         return Err(Stopped::Compiling(e));
     }
-    let of_objects = command.of_objects(&sources, &objects);
-    let linked = if quiet { &all } else { &of_objects };
+    let mut of_objects = command.of_objects(&sources, &objects);
+    let mut linked = if quiet {
+        all.clone()
+    } else {
+        of_objects.clone()
+    };
     let Some(lib_dir) = lean_lib_dir(&of_objects) else {
         return Ok(Planned {
-            args: linked.clone(),
+            args: linked,
             from_a_file: all != args,
             made,
             owed: owed::Owed::default(),
             no_unwinder: None,
         });
     };
-    let link = link_inputs(&of_objects, &lib_dir, !library);
-    let loaded = link.load();
-    let symbols = symbols(&link, &loaded);
+    let read = |args: &[String]| {
+        let link = link_inputs(args, &lib_dir, !library);
+        let loaded = link.load();
+        let symbols = symbols(&link, &loaded);
+        (link, loaded, symbols)
+    };
+    let (mut link, mut loaded, mut symbols) = read(&of_objects);
+    if symbols.unresolved.contains("main")
+        && of_objects.iter().any(|a| a == STATIC_MARK)
+        && !may_have_a_main(cc, &link, &loaded)?
+        && let Some(object) = leanexport(&lib_dir, &mut made)?
+    {
+        for args in [&mut of_objects, &mut linked] {
+            with_files(args, &[&object]);
+        }
+        (link, loaded, symbols) = read(&of_objects);
+    }
     let output = library.then(|| command.output());
     let owed = owed::Owed::of(cc, &of_objects, (&link, &loaded, &symbols), output)?;
     let own = unwinder::Own::of(&link, &loaded, &symbols);
@@ -620,7 +699,6 @@ pub fn planned<E>(
         true => None,
         false => change(&of_objects, &lib_dir, symbols, &mut made)?,
     };
-    let mut linked = linked.clone();
     owed.put_into(&mut linked, &lib_dir);
     let args_now = change.map_or(linked.clone(), |c| c.of(&linked));
     let planned = Planned {
@@ -687,6 +765,8 @@ struct Link {
     patterns: Vec<String>,
     /// The names that `-l` gives.
     libraries: Vec<String>,
+    /// Those of them that none of the link's directories has, the system's, with the files that each can be in; on Windows each, with none.
+    elsewhere: Vec<(String, Vec<String>)>,
 }
 
 impl Link {
@@ -724,6 +804,7 @@ impl Parser<'_> {
     fn library(&mut self, name: &str) {
         self.link.libraries.push(name.to_string());
         if cfg!(windows) {
+            self.link.elsewhere.push((name.to_string(), Vec::new()));
             return;
         }
         let files = match name.strip_prefix(':') {
@@ -739,8 +820,10 @@ impl Parser<'_> {
             .iter()
             .flat_map(|d| files.iter().map(move |f| d.join(f)))
             .find(|p| p.is_file() && p.parent() != Some(self.lib_dir));
-        if let Some(path) = found {
-            self.add(path, false, self.whole);
+        match found {
+            Some(path) => self.add(path, false, self.whole),
+            None if files.iter().any(|f| self.lib_dir.join(f).is_file()) => {}
+            None => self.link.elsewhere.push((name.to_string(), files)),
         }
     }
 
@@ -1704,6 +1787,42 @@ mod tests {
             assert_eq!(lean_lib_dir(&dirs), Some(own.clone()));
         }
         assert_eq!(lean_lib_dir(&strs(&["-L", &another])), None);
+        std::fs::remove_dir_all(&d).unwrap();
+    }
+
+    /// spec 035 FR46: a link has no `main` where each of its files says so. Where one says nothing, or a library of the system's isn't there
+    /// or has one, it may.
+    #[test]
+    fn a_main_may_be_where_nobody_sees_it() {
+        let d = std::env::temp_dir().join(format!("slean-main-{}", std::process::id()));
+        std::fs::create_dir_all(&d).unwrap();
+        let [none, main, slim, script] =
+            ["none.o", "main.o", "slim.o", "script"].map(|f| d.join(f));
+        object(&none, &["other"], &["main"]);
+        object(&main, &["main"], &[]);
+        object(&slim, &["__gnu_lto_slim"], &[]);
+        std::fs::write(&script, "INPUT(main.o)\n").unwrap();
+        archive(&d.join("libhas.a"), &[&none, &main]);
+        archive(&d.join("liblacks.a"), &[&none]);
+        let dir = format!("-L{}", d.display());
+        let [none, slim, script] = [none, slim, script].map(|f| f.display().to_string());
+        let may = |args: &[&str]| {
+            let args = strs(&[&[&*none, &*dir], args].concat());
+            let link = link_inputs(&args, Path::new("/t/lib/lean"), true);
+            may_have_a_main("cc", &link, &link.load()).unwrap()
+        };
+        assert!(!may(&["-llacks", "-lm", "-lpthread", "-ldl"]));
+        // (of the C library's, but none that Lean's own flags name)
+        #[cfg(target_os = "linux")]
+        assert!(!may(&["-lresolv"]));
+        for args in [
+            &["-lhas"][..],
+            &["-lnot_there_at_all"],
+            &[&*slim],
+            &[&*script],
+        ] {
+            assert!(may(args), "{args:?}");
+        }
         std::fs::remove_dir_all(&d).unwrap();
     }
 
