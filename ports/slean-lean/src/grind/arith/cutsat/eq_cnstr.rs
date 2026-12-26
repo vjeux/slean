@@ -24,7 +24,7 @@ use crate::grind::handles::{
 };
 use crate::m;
 use crate::meta::inst_testers;
-use crate::sym::expr_match::safe::{app_of, spine};
+use crate::sym::expr_match::safe::{app_of, spine, spine_m};
 use lean_obj::{Int, Nat, Value};
 use lean_types::init::data::int::linear::{Expr as LinExpr, Poly, PolyView};
 use lean_types::init::prelude::Name;
@@ -1281,8 +1281,7 @@ fn expand_div_mod(g: &mut GoalM<'_>, a: &Expr, b: &Int) -> Res<()> {
 
 /// `propagateDiv e` / `propagateMod e` (private).
 fn propagate_div_mod(g: &mut GoalM<'_>, e: &Expr, div: bool) -> Res<()> {
-    let ei = crate::grind::handles::instantiate_mvars(meta(g), e.clone());
-    let (head, args) = spine(&ei);
+    let (head, args) = spine_m(meta(g), e);
     let op = if div { HDIV.get() } else { HMOD.get() };
     let Some([_, _, _, inst, a, b]) = app_of(&head, &args, op, 6) else {
         return Ok(());

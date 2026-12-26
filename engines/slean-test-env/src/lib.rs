@@ -162,7 +162,9 @@ pub fn stock_toolchain() -> Result<PathBuf, String> {
 /// Lean prints them, and what `tie` says, which has to end well.
 pub fn tied(name: &str, trace: &str) -> (Vec<String>, String) {
     let lean = stock_toolchain().expect("stock Lean's toolchain");
-    let dir = std::env::temp_dir().join(format!("slean-{name}-{}", std::process::id()));
+    // (A proof can have two tests, which run at once.)
+    let dir = std::env::temp_dir().join(format!("slean-{name}"));
+    let dir = slean_base::replace::beside(&dir);
     let _ = std::fs::remove_dir_all(&dir);
     copy_sources(&root().join("proofs").join(name), &dir).expect("the proof's sources");
     std::fs::write(dir.join("trace"), trace).expect("the trace");

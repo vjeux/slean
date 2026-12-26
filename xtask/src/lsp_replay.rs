@@ -43,7 +43,9 @@ pub const USAGE: &str =
       its version behind a comma: `spliced`, or `spliced N` with how many commands; `answered fast`; and
       `after N ms`, sent that long after the version before, which isn't waited for. A file may start
       with a module they import, from a line `-- lsp-edits: module NAME` to a line
-      `-- lsp-edits: first version`: each server's `lean` compiles it first. A file whose commands
+      `-- lsp-edits: first version`: each server's `lean` compiles it first. (With --modules nothing else is
+      done: the modules of all files are compiled, by the reference where there is one.) A file with
+      `-- min-lean: X.Y.Z (why)` in its first comments is left out for an earlier Lean. A file whose commands
       change what their process keeps (a global reference) says `-- lsp-edits: after the same
       edits`: with --reference, its versions are compared with those of a server given all of them,
       not a fresh one each, and without it not at all.
@@ -943,17 +945,32 @@ pub(crate) fn marks(text: &str) -> Vec<Marks> {
 }
 
 /// The module a scenario file (tests/lsp-edits) starts with, its name and its text, if any, and the
-/// versions that import it: `-- lsp-edits: module NAME`, the module, `-- lsp-edits: first version`.
+/// versions that import it: `-- lsp-edits: module NAME`, the module, `-- lsp-edits: first version`. In front of
+/// it stand comments alone (`-- min-lean: …`). A module anywhere else is an error: nobody would compile it, and
+/// it would be read as a part of a version.
 fn split_module(text: &str) -> Result<(Option<(&str, &str)>, &str), String> {
-    let Some((name, rest)) = text
-        .strip_prefix("-- lsp-edits: module ")
-        .and_then(|t| t.split_once('\n'))
-    else {
-        return Ok((None, text));
+    const MODULE: &str = "-- lsp-edits: module ";
+    const FIRST: &str = "-- lsp-edits: first version\n";
+    let is_mark = |l: &str| l.starts_with(MODULE) || l.trim_end() == FIRST.trim_end();
+    let mut at = text;
+    while let Some((l, below)) = at.split_once('\n')
+        && !is_mark(l)
+        && (l.trim().is_empty() || l.starts_with("--"))
+    {
+        at = below;
+    }
+    let Some((name, rest)) = at.strip_prefix(MODULE).and_then(|t| t.split_once('\n')) else {
+        return match text.lines().any(is_mark) {
+            true => Err("a scenario's module stands in front of everything but comments".into()),
+            false => Ok((None, text)),
+        };
     };
     let (module, versions) = rest
-        .split_once("-- lsp-edits: first version\n")
+        .split_once(FIRST)
         .ok_or("a scenario's module ends at `-- lsp-edits: first version`")?;
+    if module.lines().chain(versions.lines()).any(is_mark) {
+        return Err("a scenario has one module".into());
+    }
     Ok((Some((name.trim_end(), module)), versions))
 }
 
@@ -994,6 +1011,41 @@ fn compile_module(
         .collect::<Vec<_>>()
         .join(":");
     Ok(())
+}
+
+/// The modules that the scenario files `files` start with, each compiled by `lean` in a directory of its own below `dir`: how many, or what's said of
+/// those that don't compile. (A file that comes from the branch for another Lean may name what this one hasn't: six rows of a release's full check
+/// ended at that, Dec 26, 2026, before they had asked anything.)
+fn compile_modules(
+    lean: &Path,
+    dir: &Path,
+    files: &[PathBuf],
+    env: &[(String, String)],
+) -> Result<usize, String> {
+    let one = |file: &PathBuf| -> Result<usize, String> {
+        let name = file.file_stem().unwrap_or_default();
+        let text = std::fs::read_to_string(file).map_err(|e| format!("{}: {e}", file.display()))?;
+        let of_file = |e| format!("{}: {e}", file.display());
+        let Some(module) = split_module(&text).map_err(of_file)?.0 else {
+            return Ok(0);
+        };
+        compile_module(lean, &dir.join(name), module, &mut env.to_vec()).map_err(of_file)?;
+        Ok(1)
+    };
+    let done = crate::util::par_map(files, 32, one);
+    let wrong: Vec<&str> = done
+        .iter()
+        .filter_map(|r| r.as_ref().err().map(String::as_str))
+        .collect();
+    match wrong.is_empty() {
+        true => Ok(done.iter().flatten().sum()),
+        false => Err(format!(
+            "lsp-replay: {} of {} files have a module that isn't found or doesn't compile:\n{}",
+            wrong.len(),
+            files.len(),
+            wrong.join("\n")
+        )),
+    }
 }
 
 /// The versions of a scenario file (tests/lsp-edits): the texts between
@@ -1060,6 +1112,7 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
         "messages",
         "names",
         "versions",
+        "modules",
         "maps",
     ])?;
     let num = |name: &str, default: u64| -> Result<u64, String> {
@@ -1147,6 +1200,19 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
         } else {
             files.push(path);
         }
+    }
+    if versions_mode {
+        let left_out;
+        (files, left_out) = slean_oracle::corpora::derived::of_this_lean(files, &root)?;
+        left_out.iter().for_each(|l| println!("lsp-replay: {l}"));
+        if files.is_empty() {
+            return Err("lsp-replay: none of these files runs with this Lean".into());
+        }
+    }
+    if args.has("modules") {
+        let n = compile_modules(&reference, &scratch.join("modules"), &files, &env)?;
+        println!("lsp-replay: {n} modules of {} files compile", files.len());
+        return std::fs::remove_dir_all(&scratch).map_err(|e| e.to_string());
     }
     let mut expected_fast: Vec<String> = Vec::new();
     let mut expected_spliced: Vec<String> = Vec::new();
@@ -1610,6 +1676,53 @@ mod tests {
             Ok((Some(("M", "m\n")), "a\n"))
         );
         assert!(split_module("-- lsp-edits: module M\nm\n").is_err());
+        // What the file says of itself may stand above it (`-- min-lean: …`, as in the other corpora).
+        for above in ["-- min-lean: 4.36.0 (why)\n", "\n", "-- a\n\n-- b\n"] {
+            let text =
+                format!("{above}-- lsp-edits: module M\nm\n-- lsp-edits: first version\na\n");
+            assert_eq!(split_module(&text), Ok((Some(("M", "m\n")), "a\n")));
+        }
+        assert_eq!(split_module("-- b\na\n"), Ok((None, "-- b\na\n")));
+        // A module that isn't there is an error, wherever its line is: nobody would compile it.
+        for text in [
+            "import Lean\n-- lsp-edits: module M\nm\n-- lsp-edits: first version\na\n",
+            "import Lean\nm\n-- lsp-edits: first version\na\n",
+            "-- lsp-edits: first version\na\n",
+            "-- lsp-edits: module M\nm\n-- lsp-edits: module N\nn\n-- lsp-edits: first version\na\n",
+            "-- lsp-edits: module M\nm\n-- lsp-edits: first version\na\n-- lsp-edits: module N\nn\n",
+        ] {
+            assert!(split_module(text).is_err(), "{text}");
+        }
+    }
+
+    /// spec 040 FR106: `--modules` compiles the module of each file that has one, and names every file whose module fails: one failure hides no other.
+    #[cfg(unix)]
+    #[test]
+    fn every_file_s_module_is_compiled() {
+        let dir = std::env::temp_dir().join(format!("slean-lsp-modules-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let file = |name: &str, text: &str| {
+            let f = dir.join(name);
+            std::fs::write(&f, text).unwrap();
+            f
+        };
+        let with = "-- lsp-edits: module M\nm\n-- lsp-edits: first version\nimport M\n";
+        let files = [
+            file("one.lean", with),
+            file("none.lean", "a\n"),
+            file("two.lean", with),
+        ];
+        let by = |lean: &str| compile_modules(Path::new(lean), &dir.join("out"), &files, &[]);
+        assert_eq!(by("true"), Ok(2));
+        assert_eq!(
+            std::fs::read_to_string(dir.join("out/two/M.lean")).unwrap(),
+            "m\n"
+        );
+        let wrong = by("false").unwrap_err();
+        assert!(wrong.contains("2 of 3 files") && wrong.contains("one.lean"));
+        assert!(wrong.contains("two.lean") && !wrong.contains("none.lean"));
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     /// spec 035 FR5: a file's address as an editor writes it, on each system.

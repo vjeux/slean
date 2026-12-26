@@ -1768,8 +1768,7 @@ fn realize_const<H: Held>(
             .map_err(Value::into_obj)
     })
     .into_obj();
-    crate::meta::realize::exports::realize_const(m, for_const.clone(), const_name.clone(), c)
-        .map(|_| ())
+    crate::meta::realize::realize_const(m, for_const.clone(), const_name.clone(), c).map(|_| ())
 }
 
 /// `addDecl <| Declaration.thmDecl { name, levelParams, type, value }`.

@@ -1,6 +1,8 @@
 //! Lean's own terms as a [`Form`] (spec 027 FR66): the object side of an algorithm written once for both of
 //! slean's forms of a term.
 
+use crate::instantiate::{apply_beta, instantiate_core};
+use crate::loose_bvars::lift_loose_bvars;
 use crate::obj::{Expr, ExprExt, ExprKind, Level, LevelExt};
 use lean_obj::{LString, LeanLazyWith, Nat, Obj, Value};
 use lean_types::init::prelude::{Name, NameApi as _, NameView as LName};
@@ -15,6 +17,7 @@ use lean_types::lean::level::{
 use lean_types::{List, ListApi as _, expr_data::ExprDataApi as _};
 use slean_base::names::NameLit;
 use slean_base::sync::{OnceLock, RwLock};
+use slean_term::form::instantiate::Instantiate;
 use slean_term::form::{Form, LevelView, NameView, View, ViewOf};
 use slean_term::{BinderInfo, Natural};
 use std::cell::OnceCell;
@@ -22,9 +25,12 @@ use std::cmp::Ordering;
 use std::hash::{Hash, Hasher};
 
 /// The objects that an algorithm made, or was given, and that nobody else may hold: its terms are
-/// references to them. They go when it is done.
+/// references to them. They go when it is done. (Most algorithms make few.)
 #[derive(Default)]
-pub struct Kept(Next);
+pub struct Kept {
+    first: [OnceCell<Obj>; 3],
+    next: Next,
+}
 
 type Next = OnceCell<Box<Chunk>>;
 
@@ -38,7 +44,7 @@ impl Drop for Kept {
     /// (One chunk after the other: dropped as they are, each inside the one before, a million objects
     /// would need a deep stack.)
     fn drop(&mut self) {
-        let mut next = self.0.take();
+        let mut next = self.next.take();
         while let Some(mut c) = next {
             next = c.next.take();
         }
@@ -65,6 +71,24 @@ impl Hash for Term<'_> {
     }
 }
 
+/// A term as Lean's `ExprStructEq`: equal to another where they're the same, binders' names included.
+#[derive(Clone, Copy, Debug)]
+pub struct StructEq<'a>(Term<'a>);
+
+impl PartialEq for StructEq<'_> {
+    fn eq(&self, other: &Self) -> bool {
+        self.0 == other.0 || crate::expr_eq::expr_equal(self.0.0, other.0.0)
+    }
+}
+
+impl Eq for StructEq<'_> {}
+
+impl Hash for StructEq<'_> {
+    fn hash<H: Hasher>(&self, h: &mut H) {
+        h.write_u32(ExprExt::hash(self.0.0));
+    }
+}
+
 impl crate::instantiate::SubstEntry for Term<'_> {
     fn expr(&self) -> &Expr {
         self.0
@@ -84,8 +108,8 @@ impl<'a> Objects<'a> {
     pub fn new(kept: &'a mut Kept) -> Objects<'a> {
         *kept = Kept::default();
         Objects {
-            free: [].iter(),
-            next: &kept.0,
+            free: kept.first.iter(),
+            next: &kept.next,
         }
     }
 
@@ -113,6 +137,34 @@ impl<'a> Objects<'a> {
     /// The level `l`, kept, as [`Objects::term`]'s.
     pub fn level(&mut self, l: Level) -> &'a Level {
         self.keep(l)
+    }
+}
+
+impl<'a> Instantiate for Objects<'a> {
+    type Structural = StructEq<'a>;
+
+    fn structural(&self, e: Term<'a>) -> StructEq<'a> {
+        StructEq(e)
+    }
+
+    fn instantiate_rev(&mut self, e: Term<'a>, xs: &[Term<'a>]) -> Term<'a> {
+        if !self.has_loose_bvars(e) {
+            return e;
+        }
+        self.term(instantiate_core(e.0, xs, true))
+    }
+
+    fn lift_loose_bvars(&mut self, e: Term<'a>, d: u32) -> Term<'a> {
+        self.term(lift_loose_bvars(e.0, 0, d))
+    }
+
+    fn beta(&mut self, f: Term<'a>, args: &[Term<'a>]) -> Term<'a> {
+        let rev: smallvec::SmallVec<[Expr; 8]> = args.iter().rev().map(|a| a.0.clone()).collect();
+        self.term(apply_beta(f.0.clone(), &rev, false, false))
+    }
+
+    fn lower_index(&mut self, i: &'a Nat, n: u32) -> &'a Nat {
+        self.keep(Nat::sub(i, &Nat::from_u64(n.into())))
     }
 }
 
@@ -300,6 +352,10 @@ impl<'a> Form for Objects<'a> {
 
     fn natural(&self, n: &'a Nat) -> Natural {
         n.into()
+    }
+
+    fn small_index(&self, i: &'a Nat) -> Option<u32> {
+        i.to_u64()?.try_into().ok()
     }
 
     #[inline(always)]

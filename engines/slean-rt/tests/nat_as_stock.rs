@@ -5,6 +5,7 @@
 // This crate's C entries, which the core's inline arithmetic calls.
 use lean_obj::{Int, Nat};
 use slean_base::number::{Integer, Natural};
+use slean_base::random::Random;
 use slean_rt::nat as n;
 use std::fmt::Write;
 
@@ -175,8 +176,55 @@ fn below_zero(out: &mut String) {
     }
 }
 
+/// `n` words at random, with long runs of zeros and ones for each third number of them.
+fn some_words(rng: &mut Random, n: usize) -> Natural {
+    let word = |i: usize| {
+        let word = rng.bits();
+        match (n % 3 == 0 && !word.is_multiple_of(4), i % 5 < 2) {
+            (true, true) => 0,
+            (true, false) => u64::MAX,
+            (false, _) => word,
+        }
+    };
+    let mut words: Vec<u64> = (0..n).map(word).collect();
+    words.reverse();
+    Natural::from_limbs(words)
+}
+
+/// Powers modulo a number of each kind (odd, even, one with a long power of two in it, a power of two), of the lengths that
+/// slean has a way of its own for and of longer ones, by exponents of up to 700 binary digits.
+fn powers(out: &mut String) {
+    let rng = &mut Random::new(0x4528_21e6_38d0_1377);
+    for n in [
+        1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 27, 28, 56, 110, 399, 400,
+    ] {
+        let a = some_words(rng, n);
+        let b = Nat::from(&some_words(rng, n + n / 2));
+        let e = some_words(rng, 11);
+        let odd = &(&a >> 1) * &Natural::from(2u64) + Natural::ONE;
+        let kinds = [
+            ("odd", odd.clone()),
+            ("even", odd + Natural::ONE),
+            ("long", &(&(&a >> (40 * n)) + Natural::ONE) << (40 * n)),
+            ("two", &Natural::ONE << (64 * n - 7)),
+        ];
+        let digits: &[usize] = match n < 14 {
+            true => &[1, 7, 8, 26, 82, 242, 700],
+            false => &[8, 26],
+        };
+        for (kind, m) in kinds {
+            for digits in digits {
+                let e = Nat::from(&(&e >> (704 - digits)));
+                let r = n::powmod(&b, &e, &Nat::from(&m));
+                let _ = writeln!(out, "{n} {kind} {digits}: {r}");
+            }
+        }
+    }
+}
+
 fn render() -> String {
     let mut out = String::new();
+    powers(&mut out);
     below_zero(&mut out);
     let vs = values();
     for a in &vs {

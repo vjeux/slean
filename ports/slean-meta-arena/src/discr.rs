@@ -4,6 +4,7 @@
 //! slean-lean's `meta::discr_tree` has them.
 
 use crate::form::{MetaForm, Param};
+use crate::typing::{is_proof, is_type};
 use crate::{Throw, Transparency};
 use slean_base::name;
 use slean_term::form::{Form, View};
@@ -156,9 +157,9 @@ fn ignore_arg<M: MetaForm>(m: &mut M, a: M::Expr, param: Option<&Param>) -> Resu
     match param {
         Some(p) if p.is_instance => Ok(true),
         Some(p) if matches!(p.info, BinderInfo::Implicit | BinderInfo::StrictImplicit) => {
-            Ok(!m.is_type(a)?)
+            Ok(!is_type(m, a)?)
         }
-        _ => m.is_proof(a),
+        _ => is_proof(m, a),
     }
 }
 

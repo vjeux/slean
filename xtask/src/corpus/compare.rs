@@ -285,6 +285,41 @@ pub fn normalize_log(text: &str, replacements: &[(String, String)]) -> Normalize
     n
 }
 
+/// spec 040 FR129: `text` without the lines of Lean's profiler: `elaboration took 58.4ms`, with the place before it where Lake gives one, and its
+/// table, `cumulative profiling times:` with a line for each category under it. Any other line stays, also one that only ends in a time, and one
+/// that Lake marks as an error or a warning, whatever it ends in: the profiler's have no such mark.
+pub fn without_the_profilers(text: &str) -> String {
+    let is_time = |s: &str| {
+        let number = s.strip_suffix("ms").or(s.strip_suffix('s'));
+        number.is_some_and(|n| {
+            n.starts_with(|c: char| c.is_ascii_digit()) && n.parse::<f64>().is_ok()
+        })
+    };
+    let ends_in_a_time = |l: &str, before: &str| {
+        let parts = l.rsplit_once(' ').filter(|(_, time)| is_time(time));
+        parts.is_some_and(|(what, _)| {
+            what.strip_suffix(before)
+                .is_some_and(|what| !what.trim().is_empty())
+        })
+    };
+    let is_marked = |l: &str| {
+        ["error:", "warning:"]
+            .iter()
+            .any(|mark| l.starts_with(mark))
+    };
+    let mut in_table = false;
+    let mut kept = String::new();
+    for l in text.lines() {
+        in_table = l == "cumulative profiling times:"
+            || in_table && l.starts_with('\t') && ends_in_a_time(l, "");
+        if !in_table && (is_marked(l) || !ends_in_a_time(l, " took")) {
+            kept.push_str(l);
+            kept.push('\n');
+        }
+    }
+    kept
+}
+
 /// How the two builds of a package compare (FR5).
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 #[serde(rename_all = "kebab-case")]
@@ -797,6 +832,55 @@ fn all_results(r: &Side, s: &Side, max_files: usize) -> (Verdict, Vec<String>) {
 mod tests {
     use super::*;
     use slean_oracle::process::Exit;
+
+    /// spec 040 FR129: of a package that turns the profiler on, a run with other times, and with other steps above the profiler's threshold, says the
+    /// same; one line of anything else more, fewer or otherwise is a difference, as is every one of the profiler's where the manifest doesn't say so.
+    #[test]
+    fn a_profiler_s_times_are_no_difference_and_a_message_is() {
+        let first = "ℹ [1/2] Built P.A (262ms)\ninfo: P/A.lean:23:0: elaboration took 2.95ms\ninfo: P/A.lean:30:4: compilation (LCNF base) took 13.5ms\n\
+            compilation (IR) took 1.52ms\ninfo: P/A.lean:41:0: it took them 7 steps\ninfo: stderr:\nimport took 64.7ms\ncumulative profiling times:\n\
+            \tblocked (unaccounted) 6.05e-05ms\n\telaboration 58.4ms\n\timport 1.2s\nℹ [2/2] Built P.B (1.1s)\ninfo: stderr:\nimport took 7ms\n\
+            Build completed successfully (2 jobs).\n";
+        let other = "ℹ [1/2] Built P.A (199ms)\ninfo: P/A.lean:28:0: interpretation of _aux_1._boxed took 1.1e+02ms\nelaboration took 3s\n\
+            info: P/A.lean:41:0: it took them 7 steps\ninfo: stderr:\ncumulative profiling times:\n\telaboration 47.7ms\n\
+            ℹ [2/2] Built P.B (900ms)\ninfo: stderr:\nimport took 9ms\nimport of P.A took 12ms\nBuild completed successfully (2 jobs).\n";
+        let log = |text: &str| normalize_log(&without_the_profilers(text), &[]);
+        assert_eq!(log(first), log(other));
+        assert_ne!(normalize_log(first, &[]), normalize_log(other, &[]));
+        // (worked out by hand: what's left of the first)
+        let left = "ℹ [1/2] Built P.A (262ms)\ninfo: P/A.lean:41:0: it took them 7 steps\ninfo: stderr:\nℹ [2/2] Built P.B (1.1s)\ninfo: stderr:\n\
+            Build completed successfully (2 jobs).\n";
+        assert_eq!(without_the_profilers(first), left);
+        for (from, to) in [
+            ("7 steps", "8 steps"),
+            ("info: P/A.lean:41:0: it took them 7 steps\n", ""),
+            (
+                "info: stderr:\ncumulative",
+                "info: stderr:\nPANIC at f P.A:3:2\ncumulative",
+            ),
+            // a line that only looks like one of the profiler's: no time, nothing before it, or a table's outside of a table
+            ("elaboration took 3s\n", "elaboration took 3 s\n"),
+            ("elaboration took 3s\n", "elaboration took s\n"),
+            ("elaboration took 3s\n", " took 3s\n"),
+            ("elaboration took 3s\n", "\telaboration 3s\n"),
+            (
+                "elaboration took 3s\n",
+                "warning: P/A.lean:9:0: this proof took 3s\n",
+            ),
+            (
+                "elaboration took 3s\n",
+                "error: P/A.lean:9:0: this proof took 3s\n",
+            ),
+            (
+                "\telaboration 47.7ms\n",
+                "\telaboration 47.7ms\n  goal 47.7ms\n",
+            ),
+        ] {
+            let changed = other.replacen(from, to, 1);
+            assert_ne!(changed, other, "{from:?}");
+            assert_ne!(log(first), log(&changed), "{from:?} to {to:?}");
+        }
+    }
 
     /// spec 040 FR67: job counters, times and completion order, and the toolchain and workspace
     /// paths, are all that is normalized; the job blocks keep their messages.

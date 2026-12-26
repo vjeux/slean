@@ -3,7 +3,7 @@
 //! Stays compiled: the `computed_field` attribute's registration (an initializer).
 
 use crate::elab_decl::util::*;
-use lean_obj::{LArray, Obj, Value};
+use lean_obj::{LArray, Nat, Obj, Value};
 use lean_types::init::prelude::Name;
 use lean_types::lean::declaration::ConstructorValApi;
 use lean_types::lean::elab::computed_fields::ContextApi;
@@ -757,6 +757,25 @@ pub fn mk_computed_field_overrides(
     decl_name: Name,
     comp_fields: LArray<Name>,
 ) -> R<()> {
+    mk_computed_field_overrides_with(m, decl_name, comp_fields, &|_, _| Ok(()))
+}
+
+/// How far the implementation of types with computed fields has come.
+#[derive(Clone, Copy)]
+enum Reached<'a> {
+    /// The form of this type's values is known, and nothing goes by it yet.
+    Form(&'a Name),
+    /// All types' `casesOn` go by it, and are compiled.
+    Cases,
+}
+
+/// `mkComputedFieldOverrides`; `reached` runs in between.
+fn mk_computed_field_overrides_with(
+    m: &mut MetaM<'_>,
+    decl_name: Name,
+    comp_fields: LArray<Name>,
+    reached: &dyn Fn(&mut MetaM<'_>, Reached<'_>) -> R<()>,
+) -> R<()> {
     use lean_obj::monad::MonadHandle;
     use lean_types::lean::declaration::{ConstantValApi, InductiveValApi};
     use lean_types::lean::elab::computed_fields::{Context, ContextApi as _};
@@ -819,6 +838,8 @@ pub fn mk_computed_field_overrides(
                         LArray::from_vec(vec![ty]),
                         true,
                     )?;
+                    let form = Reached::Form(ind.to_constant_val().name());
+                    reached(cm.inner_mut(), form)?;
                     crate::elab_decl::computed_fields::override_cases_on(&mut cm)?;
                     crate::elab_decl::computed_fields::override_constructors(&mut cm)?;
                     crate::elab_decl::computed_fields::override_computed_fields(&mut cm)?;
@@ -871,6 +892,100 @@ pub fn set_computed_fields(
     m: &mut MetaM<'_>,
     computed_fields: LArray<lean_types::Prod<Name, LArray<Name>>>,
 ) -> R<()> {
+    set_computed_fields_with(m, &computed_fields, &|_, _| Ok(()))
+}
+
+/// `setComputedFields`, and the code of the types' eliminators, which their declaration left out (spec 023 FR120): Lean's, where each
+/// field stands where it did; where a computed field takes the place of another, made once `casesOn` goes by the implementation's form,
+/// and before a computed field's own value can ask for one.
+///
+/// Where something goes wrong with the fields, no type of the block has any: what goes by the implementation's form is taken back, and
+/// the eliminators get the code that they'd have without computed fields. (Lean leaves `casesOn` with that form then, and constructors
+/// without it.)
+pub fn set_computed_fields_and_code(
+    m: &mut MetaM<'_>,
+    computed_fields: &LArray<lean_types::Prod<Name, LArray<Name>>>,
+) -> R<()> {
+    use crate::core::rt::CoreOps as _;
+    use crate::meta_match::constructions::ctor_elim::compile_eliminators;
+    use lean_types::ProdApi;
+    let with_fields = computed_fields.iter().filter(|p| !p.snd().is_empty());
+    let types: Vec<Name> = with_fields.map(|p| p.fst().clone()).collect();
+    let without = std::cell::RefCell::new(types.clone());
+    let compile = |m: &mut MetaM<'_>, of: Vec<Name>| -> R<()> {
+        without.borrow_mut().retain(|n| !of.contains(n));
+        of.iter().try_for_each(|n| compile_eliminators(m, n))
+    };
+    let reached = |m: &mut MetaM<'_>, now: Reached<'_>| match now {
+        Reached::Form(n) if !types.contains(n) || fields_have_moved(m, n)? => Ok(()),
+        Reached::Form(n) => compile(m, vec![n.clone()]),
+        Reached::Cases => {
+            let rest = without.borrow().clone();
+            compile(m, rest)
+        }
+    };
+    let before = m.inner().env();
+    let done = set_computed_fields_with(m, computed_fields, &reached);
+    if done.is_err() {
+        crate::elab_decl::term::meta_modify_env(m, move |_| before);
+        // (What went wrong with the fields is what's said, but for an interrupt or a limit's error.)
+        for n in &types {
+            lean_obj::except::try_catch(m, |m| compile_eliminators(m, n), |_, _| Ok(()))?;
+        }
+    }
+    done
+}
+
+/// Whether a field of one of `ind_name`'s constructors stands elsewhere in the implementation's constructor, which has the computed fields
+/// before it.
+fn fields_have_moved(m: &mut MetaM<'_>, ind_name: &Name) -> R<bool> {
+    use crate::compiler::lcnf::impure::to_impure_type::get_ctor_layout;
+    use lean_types::lean::declaration::InductiveValApi as _;
+    let places = |m: &mut MetaM<'_>, ctor: &Name| -> R<Vec<Option<Nat>>> {
+        Ok(places_in(&get_ctor_layout(m.inner_mut(), ctor)?))
+    };
+    let ind = get_const_info_induct(m, ind_name.clone())?;
+    for ctor in ind.ctors().iter() {
+        let (was, is) = (places(m, ctor)?, places(m, &suffix(ctor, IMPL.get()))?);
+        let own = is.len().saturating_sub(was.len());
+        if was != is[own..] {
+            return Ok(true);
+        }
+    }
+    Ok(false)
+}
+
+/// Where each field of a constructor is: at which byte behind the object's head. A field that nothing is kept of is nowhere.
+///
+/// (An object's and a word's place counts from there. A smaller number's counts from behind them all, so one that stands first among
+/// the small ones moves with each object and each word that's before it.)
+fn places_in(
+    layout: &lean_types::lean::compiler::lcnf::to_impure_type::CtorLayout,
+) -> Vec<Option<Nat>> {
+    use lean_types::lean::compiler::lcnf::to_impure_type::{
+        CtorFieldInfoView as At, CtorLayoutApi as _,
+    };
+    let word = Nat::from_u64(8);
+    let of = layout.ctor_info().view();
+    let small_ones = of.size.add(of.usize).mul(&word);
+    let place = |at: At<'_>| match at {
+        At::Erased | At::Void => None,
+        At::Object { i, .. } | At::Usize { i } => Some(i.mul(&word)),
+        At::Scalar { offset, .. } => Some(small_ones.add(offset)),
+        At::_Phantom(..) => unreachable!(),
+    };
+    layout
+        .field_info()
+        .iter()
+        .map(|f| place(f.view()))
+        .collect()
+}
+
+fn set_computed_fields_with(
+    m: &mut MetaM<'_>,
+    computed_fields: &LArray<lean_types::Prod<Name, LArray<Name>>>,
+    reached: &dyn Fn(&mut MetaM<'_>, Reached<'_>) -> R<()>,
+) -> R<()> {
     use crate::core::rt::CoreOps;
     use lean_types::ProdApi;
     use lean_types::lean::declaration::InductiveValApi;
@@ -887,7 +1002,7 @@ pub fn set_computed_fields(
                 crate::core::rt::log::log_error(m, msg)?;
             }
         }
-        crate::elab_decl::computed_fields::mk_computed_field_overrides(m, ind_name, names)?;
+        mk_computed_field_overrides_with(m, ind_name, names, reached)?;
     }
     let cases: Vec<Name> = computed_fields
         .iter()
@@ -899,6 +1014,7 @@ pub fn set_computed_fields(
         })
         .collect();
     crate::env::core_m_ops::compile_decls(m.inner_mut(), LArray::from_vec(cases), true)?;
+    reached(m, Reached::Cases)?;
     let mut to_compile = Vec::new();
     for p in computed_fields.iter() {
         let ind = get_const_info_induct(m, p.fst().clone())?;

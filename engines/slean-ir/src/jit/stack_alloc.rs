@@ -262,6 +262,7 @@ mod tests {
             held: Vec::new(),
             held_ret: false,
             element: None,
+            on_array: None,
             counted: false,
         };
         let is_reader = |f: &Name| *f == Name::from_dotted("M.reader");

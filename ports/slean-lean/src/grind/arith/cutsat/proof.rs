@@ -35,6 +35,7 @@ use lean_types::lean::meta::tactic::grind::arith::cutsat::proof::{
     ContextApi as _, State as ProofState, StateApi as _,
 };
 
+use crate::core::rt::fields::{modify_field, modify_field_as};
 use crate::core::rt::message::indent_expr;
 use crate::data::vocab::expr_consts::inst_inhabited_expr;
 use crate::m;
@@ -158,7 +159,7 @@ fn caching(
     // In place: the cache (a `Std.HashMap`) taken out of the exclusive state, not cloned (a
     // shared `Std.HashMap` insert copies the whole map).
     m.inner_mut().state().update(move |s| {
-        crate::core::rt::fields::modify_field(
+        modify_field(
             s,
             0,
             |s| lean_obj::Value::as_obj(s.cache()),
@@ -175,6 +176,8 @@ fn fresh_fvar(m: &mut PM<'_>) -> Expr {
 
 /// `declare! decls a`: the free variable the state's map (read by `find`) holds for `a`, or a
 /// fresh one recorded there (by `insert`).
+/// In place: `insert` takes the table out of the exclusive state, since one that somebody else holds as well is copied at each
+/// insertion.
 fn declare(
     m: &mut PM<'_>,
     find: impl Fn(&ProofState) -> Option<Expr>,
@@ -249,19 +252,13 @@ fn mk_var_decl(m: &mut PM<'_>, x: &Nat) -> Res<Expr> {
         declare(
             m,
             |s| s.var_decls_prime().get(x).cloned(),
-            move |s, v| {
-                let mp = s.var_decls_prime().clone().insert(x2, v);
-                s.with_var_decls_prime(mp)
-            },
+            move |s, v| modify_field_as(s, 4, |s| s.var_decls_prime(), |map| map.insert(x2, v)),
         )
     } else {
         declare(
             m,
             |s| s.var_decls().get(x).cloned(),
-            move |s, v| {
-                let mp = s.var_decls().clone().insert(x2, v);
-                s.with_var_decls(mp)
-            },
+            move |s, v| modify_field_as(s, 1, |s| s.var_decls(), |map| map.insert(x2, v)),
         )
     }
 }
@@ -275,13 +272,8 @@ fn mk_poly_decl(m: &mut PM<'_>, p: &Poly) -> Res<Expr> {
             m,
             |s| raw_find(s.poly_decls_prime().as_obj(), p.as_obj(), &inst),
             |s, v| {
-                let mp = raw_insert(
-                    s.poly_decls_prime().as_obj().clone(),
-                    p2.into_obj(),
-                    v,
-                    &poly_ops_instances(),
-                );
-                s.with_poly_decls_prime(HashMap::from_obj(mp))
+                let insert = |map| raw_insert(map, p2.into_obj(), v, &inst);
+                modify_field(s, 5, |s| s.poly_decls_prime().as_obj(), insert)
             },
         )
     } else {
@@ -289,13 +281,8 @@ fn mk_poly_decl(m: &mut PM<'_>, p: &Poly) -> Res<Expr> {
             m,
             |s| raw_find(s.poly_decls().as_obj(), p.as_obj(), &inst),
             |s, v| {
-                let mp = raw_insert(
-                    s.poly_decls().as_obj().clone(),
-                    p2.into_obj(),
-                    v,
-                    &poly_ops_instances(),
-                );
-                s.with_poly_decls(HashMap::from_obj(mp))
+                let insert = |map| raw_insert(map, p2.into_obj(), v, &inst);
+                modify_field(s, 2, |s| s.poly_decls().as_obj(), insert)
             },
         )
     }
@@ -310,13 +297,8 @@ fn mk_expr_decl(m: &mut PM<'_>, e: &lean_types::init::data::int::linear::Expr) -
             m,
             |s| raw_find(s.expr_decls_prime().as_obj(), e.as_obj(), &inst),
             |s, v| {
-                let mp = raw_insert(
-                    s.expr_decls_prime().as_obj().clone(),
-                    e2.into_obj(),
-                    v,
-                    &expr_ops_instances(),
-                );
-                s.with_expr_decls_prime(HashMap::from_obj(mp))
+                let insert = |map| raw_insert(map, e2.into_obj(), v, &inst);
+                modify_field(s, 6, |s| s.expr_decls_prime().as_obj(), insert)
             },
         )
     } else {
@@ -324,13 +306,8 @@ fn mk_expr_decl(m: &mut PM<'_>, e: &lean_types::init::data::int::linear::Expr) -
             m,
             |s| raw_find(s.expr_decls().as_obj(), e.as_obj(), &inst),
             |s, v| {
-                let mp = raw_insert(
-                    s.expr_decls().as_obj().clone(),
-                    e2.into_obj(),
-                    v,
-                    &expr_ops_instances(),
-                );
-                s.with_expr_decls(HashMap::from_obj(mp))
+                let insert = |map| raw_insert(map, e2.into_obj(), v, &inst);
+                modify_field(s, 3, |s| s.expr_decls().as_obj(), insert)
             },
         )
     }
@@ -363,12 +340,11 @@ fn mk_ring_decl(m: &mut PM<'_>, k: &lean_obj::Obj, poly: bool) -> Res<Expr> {
         )
     };
     let found = m.inner_mut().with_state(|s| {
-        let map = if poly {
-            s.ring_poly_decls().as_obj().clone()
-        } else {
-            s.ring_expr_decls().as_obj().clone()
+        let map = match poly {
+            true => s.ring_poly_decls().as_obj(),
+            false => s.ring_expr_decls().as_obj(),
         };
-        raw_find(&map, k, &inst)
+        raw_find(map, k, &inst)
     });
     if let Some(x) = found {
         return Ok(x);
@@ -376,16 +352,10 @@ fn mk_ring_decl(m: &mut PM<'_>, k: &lean_obj::Obj, poly: bool) -> Res<Expr> {
     let x = fresh_fvar(m);
     let (k2, x2) = (k.clone(), x.clone());
     m.inner_mut().state().update(move |s| {
-        if poly {
-            let mp = raw_insert(s.ring_poly_decls().as_obj().clone(), k2, x2, &inst);
-            s.with_ring_poly_decls(
-                lean_types::lean_std::data::hash_map::basic::HashMap::from_obj(mp),
-            )
-        } else {
-            let mp = raw_insert(s.ring_expr_decls().as_obj().clone(), k2, x2, &inst);
-            s.with_ring_expr_decls(
-                lean_types::lean_std::data::hash_map::basic::HashMap::from_obj(mp),
-            )
+        let insert = |map| raw_insert(map, k2, x2, &inst);
+        match poly {
+            true => modify_field(s, 7, |s| s.ring_poly_decls().as_obj(), insert),
+            false => modify_field(s, 8, |s| s.ring_expr_decls().as_obj(), insert),
         }
     });
     Ok(x)

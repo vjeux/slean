@@ -18,8 +18,12 @@ use lean_types::init::system::file_path::{FilePath, FilePathApi};
 use lean_types::init::system::io::{
     OutputApi, SpawnArgs, SpawnArgsApi, Stdio, StdioConfig, StdioConfigApi,
 };
+use lean_types::init::system::io_error::{Error as IoError, ErrorApi};
 use lean_types::{List, Prod};
-use slean_ir::exe_link::{Stopped, planned};
+use slean_base::replace;
+use slean_ir::exe_link::bundled::{self, Asked};
+use slean_ir::exe_link::{Stopped, is_of_one_file, planned};
+use std::path::{Path, PathBuf};
 
 fn s(p: &FilePath) -> String {
     p.to_string().as_str().to_string()
@@ -79,20 +83,194 @@ fn run(log: Obj, body: impl FnOnce(&mut Log) -> Result<Obj, Failed>) -> Obj {
     log.finish(r)
 }
 
-/// [`run`] for a `body` that has a compiler, a linker, an archiver or `curl` make `file`. Where that failed, what it left of a new file
-/// goes, as after stock Lean's own ones: the system's leave a part when they're killed, and the trace of before, which stands
-/// again then, would vouch for it (spec 017 FR77). A file that it hasn't touched stays, as in stock Lake.
-fn makes(file: &FilePath, log: Obj, body: impl FnOnce(&mut Log) -> Result<Obj, Failed>) -> Obj {
+/// What a tool may write besides the file that it's to make.
+#[derive(Clone, Copy, PartialEq)]
+enum Writes {
+    /// Nothing: an archiver, `curl`.
+    OneFile,
+    /// Nothing, by its options; but it may be a script, which does what it likes.
+    Others,
+    /// Others by that file's name, or that name elsewhere; or it reads others by it: a compiler what it includes (`-MMD`), or what it
+    /// counted before (`-fprofile-use`).
+    ByItsName,
+}
+
+impl Writes {
+    /// What a compiler or a linker that's given `args` may write.
+    fn given(args: &LArray<LString>) -> Writes {
+        let args: Vec<String> = args.iter().map(|a| a.as_str().to_string()).collect();
+        match is_of_one_file(&args) {
+            true => Writes::Others,
+            false => Writes::ByItsName,
+        }
+    }
+}
+
+/// [`run`] for a `body` that has a compiler, a linker, an archiver or `curl` make `file`, under the name that it's given, in a directory
+/// that is there.
+///
+/// spec 017 FR77: that name is another one ([`Own`]), and what's made under it is put in place once `body` says that it's right. Another
+/// `lake`, an editor's say, loads or hashes the file meanwhile, and the system's `ld` and `as` write theirs piece by piece. The log says
+/// `file`'s own name, and so does the tool where one of its options may go by that. Where it has written others besides, or put the other
+/// name into its file, and no option said so, it runs again with `file`'s.
+///
+/// Where `body` failed, a file of before that it has touched goes, as after stock Lean's own tools: the system's leave a part when they're
+/// killed, and the trace of before, which stands again then, would vouch for it. One that it hasn't touched stays, as in stock Lake.
+fn makes(
+    file: &FilePath,
+    log: Obj,
+    writes: Writes,
+    body: impl Fn(&mut Log, &FilePath) -> Result<Obj, Failed>,
+) -> Obj {
     run(log, |log| {
-        let at = std::path::PathBuf::from(s(file));
-        let is = || slean_base::file::FileId::at(&at, true);
-        let before = is().filter(|f| f.settled(std::time::SystemTime::now()));
-        let made = body(log);
-        if made.is_err() && (before.is_none() || is() != before) {
-            let _ = crate::util::io::remove_file_if_exists(file);
+        create_parent_dirs(log, file)?;
+        let at = PathBuf::from(s(file));
+        let own = Own::of(&at, writes);
+        if let Some(made) = own.and_then(|own| own.makes(log, &at, &body)) {
+            return made;
+        }
+        let touched = touches(&at);
+        let made = body(log, file);
+        if made.is_err() && touched() {
+            let _ = std::fs::remove_file(&at);
         }
         made
     })
+}
+
+/// Tells later whether somebody has written, made or removed the file `at` since.
+fn touches(at: &Path) -> impl Fn() -> bool {
+    let is = |at: &Path| slean_base::file::FileId::at(at, true);
+    let before = is(at).filter(|f| f.settled(std::time::SystemTime::now()));
+    let at = at.to_path_buf();
+    move || before.is_none() || is(&at) != before
+}
+
+/// Another name for a file, which nobody else has ([`replace::beside`]), while a tool makes it.
+struct Own {
+    path: PathBuf,
+    /// The directory that is there for that file alone, where the tool may write others, and has the same name: a linker puts that name,
+    /// without its directory, into a library that has a version script and no other. (None for an archive: one that's `--thin` names its
+    /// members by where it lies itself.)
+    dir: Option<PathBuf>,
+    /// What to leave out of a text that says `path`, so that it says the file's own name.
+    more: String,
+}
+
+/// What stands under the other name while the file of before is there: a tool that fails changes or removes it if it would have done so with
+/// that file.
+const OF_BEFORE: &[u8] = b"the file of before";
+
+impl Own {
+    /// One for the file `at`. None on another system than Linux: a Mac's linker puts its file's name into a library, and that of Windows
+    /// writes others beside it. None either where something else than a file stands there (a device), where nothing new can be put beside it,
+    /// and where its name is so long or so odd that a text wouldn't say it as it is.
+    fn of(at: &Path, writes: Writes) -> Option<Own> {
+        let there = std::fs::symlink_metadata(at).ok();
+        let is_a_file = |md: &std::fs::Metadata| md.is_file() || md.is_symlink();
+        if !cfg!(target_os = "linux") || !there.as_ref().is_none_or(is_a_file) {
+            return None;
+        }
+        let name = at.file_name()?.to_str()?;
+        let beside = replace::beside(at);
+        let more = beside.file_name()?.to_str()?.strip_prefix(name)?;
+        if name.len() + more.len() + ".rsp".len() > 255 || name.contains(['\\', '"']) {
+            return None;
+        }
+        let own = match writes {
+            Writes::ByItsName => return None,
+            Writes::OneFile => Own {
+                more: more.to_string(),
+                path: beside,
+                dir: None,
+            },
+            Writes::Others => {
+                std::fs::create_dir(&beside).ok()?;
+                Own {
+                    more: format!("{name}{more}/"),
+                    path: beside.join(name),
+                    dir: Some(beside),
+                }
+            }
+        };
+        if there.is_some() {
+            std::fs::write(&own.path, OF_BEFORE).ok()?;
+        }
+        Some(own)
+    }
+
+    /// [`makes`] the file `at` under this name. None where the name matters: then the log is as it was.
+    fn makes(
+        self,
+        log: &mut Log,
+        at: &Path,
+        body: &impl Fn(&mut Log, &FilePath) -> Result<Obj, Failed>,
+    ) -> Option<Result<Obj, Failed>> {
+        let from = log.pos();
+        let made = body(log, &FilePath::mk(LString::new(self.path.to_str()?)));
+        // (stock Lake leaves the response file there)
+        let rsp = |file: &Path| PathBuf::from(add_extension(&file.to_string_lossy(), "rsp"));
+        if let Ok(said) = std::fs::read_to_string(rsp(&self.path)) {
+            let said = said.replace(&self.more, "");
+            let _ = replace::replace_file(&rsp(at), said.as_bytes());
+            let _ = std::fs::remove_file(rsp(&self.path));
+        }
+        let is_of_before = std::fs::read(&self.path).is_ok_and(|text| text == OF_BEFORE);
+        if made.is_err() {
+            if !is_of_before {
+                let _ = std::fs::remove_file(at);
+            }
+        } else if is_of_before || !self.is_alone() || self.is_named_in_its_file() {
+            log.cut(from);
+            return None;
+        }
+        log.says(from, &self.more, "");
+        Some(made.and_then(|r| {
+            let put = replace::place(&self.path, at);
+            let why = |e| IoError::user_error(LString::new(&format!("{}: {e}", at.display())));
+            log.io(put.map_err(why)).map(|()| r)
+        }))
+    }
+
+    /// Whether the file is there, and no other that the tool wrote.
+    fn is_alone(&self) -> bool {
+        let there = self
+            .dir
+            .as_ref()
+            .and_then(|dir| std::fs::read_dir(dir).ok());
+        self.path.is_file() && there.is_none_or(|files| files.count() == 1)
+    }
+
+    /// Whether the file has its directory's name in it: with `--coverage` an object says where to write what it counts.
+    fn is_named_in_its_file(&self) -> bool {
+        let dir = self.dir.as_ref().and_then(|dir| dir.file_name());
+        let Some((dir, mut file)) = dir.zip(std::fs::File::open(&self.path).ok()) else {
+            return false;
+        };
+        let dir = dir.as_encoded_bytes();
+        let (mut part, mut kept) = (vec![0; 1 << 20], 0);
+        loop {
+            let n = std::io::Read::read(&mut file, &mut part[kept..]).unwrap_or(0);
+            let read = &part[..kept + n];
+            if n == 0 || memchr::memmem::find(read, dir).is_some() {
+                return n != 0;
+            }
+            // (it may lie across two parts)
+            let end = read.len();
+            kept = end.min(dir.len() - 1);
+            part.copy_within(end - kept..end, 0);
+        }
+    }
+}
+
+impl Drop for Own {
+    fn drop(&mut self) {
+        // (put in place, the file has this name no more)
+        let _ = match &self.dir {
+            Some(dir) => std::fs::remove_dir_all(dir),
+            None => std::fs::remove_file(&self.path),
+        };
+    }
 }
 
 fn unit(r: Result<(), Failed>) -> Result<Obj, Failed> {
@@ -108,10 +286,9 @@ pub fn compile_o(
     compiler: FilePath,
     log: Obj,
 ) -> Obj {
-    makes(&o, log, |log| {
-        create_parent_dirs(log, &o)?;
+    makes(&o, log, Writes::given(more), |log, o| {
         let more = more.iter().map(|a| a.as_str().to_string());
-        let command = compiles(&o, &src, more, &compiler);
+        let command = compiles(o, &src, more, &compiler);
         unit(proc_in(log, &command, false, &LOption::none()))
     })
 }
@@ -187,16 +364,15 @@ pub fn compile_static_lib(
     thin: bool,
     log: Obj,
 ) -> Obj {
-    makes(&lib, log, |log| {
-        create_parent_dirs(log, &lib)?;
-        log.io(crate::util::io::remove_file_if_exists(&lib))?;
+    makes(&lib, log, Writes::OneFile, |log, lib| {
+        log.io(crate::util::io::remove_file_if_exists(lib))?;
         let mut args = vec!["rcs".to_string()];
         if thin {
             args.push("--thin".to_string());
         }
-        args.push(s(&lib));
+        args.push(s(lib));
         let files: Vec<String> = o_files.iter().map(s).collect();
-        args.extend(mk_args_in(log, &lib, files.iter().map(String::as_str))?);
+        args.extend(mk_args_in(log, lib, files.iter().map(String::as_str))?);
         unit(proc_in(
             log,
             &spawn(&s(&ar), args, vec![]),
@@ -213,7 +389,7 @@ fn deployment_env(ver: &LOption<LString>) -> Vec<(&'static str, String)> {
     }
 }
 
-/// The link of `out` by `linker`, whose arguments are `head`, then `link_args` in a response file: planned for slean's toolchain
+/// The link by `linker` that makes `out`, whose arguments are `head`, then `link_args` in a response file: planned for slean's toolchain
 /// first (`planned`: spec 035 FR10, FR44), and run by `run`, which is given what comes before the response file and what's in it.
 fn link(
     log: &mut Log,
@@ -224,7 +400,6 @@ fn link(
     ver: &LOption<LString>,
     run: impl FnOnce(&mut Log, &[String], &[String]) -> Result<(), Failed>,
 ) -> Result<Obj, Failed> {
-    create_parent_dirs(log, out)?;
     let before = head.len();
     let mut raw = head;
     raw.extend(link_args.iter().map(|a| a.as_str().to_string()));
@@ -239,10 +414,14 @@ fn link(
     };
     let (head, rest) = planned.args.split_at(before);
     let ran = run(log, head, rest);
-    if let (Err(_), Some(why)) = (&ran, planned.when_it_fails()) {
-        return Err(log.error(why));
+    if let Err(failed) = ran {
+        let made = s(out);
+        let asked = Asked::ByLake(Some(Path::new(&made)));
+        if let Some(why) = planned.when_it_fails(&s(linker), asked) {
+            log.error(&why);
+        }
+        return Err(failed);
     }
-    ran?;
     match planned.made() {
         Ok(()) => Ok(Obj::boxed(0)),
         Err(why) => Err(log.error(&why)),
@@ -258,18 +437,18 @@ pub fn compile_shared_lib(
     ver: LOption<LString>,
     log: Obj,
 ) -> Obj {
-    makes(&lib, log, |log| {
-        let head = vec!["-shared".to_string(), "-o".to_string(), s(&lib)];
+    makes(&lib, log, Writes::given(link_args), |log, lib| {
+        let head = vec!["-shared".to_string(), "-o".to_string(), s(lib)];
         link(
             log,
-            &lib,
+            lib,
             head,
             link_args,
             &linker,
             &ver,
             |log, head, rest| {
                 let mut args = head.to_vec();
-                args.extend(mk_args_in(log, &lib, rest.iter().map(String::as_str))?);
+                args.extend(mk_args_in(log, lib, rest.iter().map(String::as_str))?);
                 let args = spawn(&s(&linker), args, deployment_env(&ver));
                 proc_in(log, &args, false, &LOption::none())
             },
@@ -288,11 +467,11 @@ pub fn compile_exe(
     ver: LOption<LString>,
     log: Obj,
 ) -> Obj {
-    makes(&bin, log, |log| {
-        let head = vec!["-o".to_string(), s(&bin)];
+    makes(&bin, log, Writes::given(link_args), |log, bin| {
+        let head = vec!["-o".to_string(), s(bin)];
         link(
             log,
-            &bin,
+            bin,
             head,
             link_args,
             &linker,
@@ -303,14 +482,14 @@ pub fn compile_exe(
                 if let Some(argv) =
                     slean_ir::exe_link::lld_link(std::path::Path::new(&s(&linker)), &all)
                 {
-                    let args = mk_args_in(log, &bin, argv[1..].iter().map(String::as_str))?;
+                    let args = mk_args_in(log, bin, argv[1..].iter().map(String::as_str))?;
                     let args = spawn(&argv[0], args, deployment_env(&ver));
                     return proc_in(log, &args, false, &LOption::none());
                 }
                 let command = |log: &mut Log, told: &[&'static str]| {
                     let mut args = head.to_vec();
                     let rest = rest.iter().map(String::as_str);
-                    args.extend(mk_args_in(log, &bin, told.iter().copied().chain(rest))?);
+                    args.extend(mk_args_in(log, bin, told.iter().copied().chain(rest))?);
                     Ok(spawn(&s(&linker), args, deployment_env(&ver)))
                 };
                 // spec 035 FR43: `lld` links it, where the host has one, as it links stock Lean's programs
@@ -340,16 +519,12 @@ pub fn compile_exe(
 /// `Lake.download url file headers`: `curl` (or `CURL`) into a fresh file.
 #[lean_obj::lean_export("Lake.download", world, boxed)]
 pub fn download(url: LString, file: FilePath, headers: &LArray<LString>, log: Obj) -> Obj {
-    makes(&file, log, |log| {
-        {
-            if crate::util::io::on_disk(&file) {
-                log.io(lean_types::externs::init::system::io::remove_file(&file))?;
-            } else {
-                create_parent_dirs(log, &file)?;
-            }
-        };
+    makes(&file, log, Writes::OneFile, |log, file| {
+        if crate::util::io::on_disk(file) {
+            log.io(lean_types::externs::init::system::io::remove_file(file))?;
+        }
         let mut args: Vec<String> = ["-s", "-S", "-f", "-o"].map(String::from).to_vec();
-        args.extend([s(&file), "-L".to_string(), url.as_str().to_string()]);
+        args.extend([s(file), "-L".to_string(), url.as_str().to_string()]);
         for h in headers.iter() {
             args.extend(["-H".to_string(), h.as_str().to_string()]);
         }
@@ -610,7 +785,13 @@ pub fn compile_lean_module(
             if code == 1 && has_errors {
                 return Err(Failed(log.pos()));
             } else if code != 0 || has_errors {
-                return Err(log.error(&format!("Lean exited with code {code}")));
+                let failed = log.error(&format!("Lean exited with code {code}"));
+                // spec 035 FR48: it loads the package's own libraries, which nobody made sure of
+                let cc = slean_ir::leanc::host_cc(&crate::config::install_path::get_env);
+                if let Some(why) = bundled::of_a_load(&cc, &stderr) {
+                    log.error(&why);
+                }
+                return Err(failed);
             }
             if postpone && let (Some(ir_file), Some(c_file)) = (art(6), art(7)) {
                 create_parent_dirs(log, &ir_file)?;
@@ -703,4 +884,103 @@ pub(crate) fn libtool_static(lib: FilePath, o_files: &LArray<FilePath>, log: Obj
 /// `{cmd, args}` spawn arguments with inherited streams and no extra environment.
 pub(crate) fn spawn_args(cmd: &str, args: Vec<String>) -> SpawnArgs {
     spawn(cmd, args, vec![])
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// spec 017 FR77: a file that a tool makes has its name once it's whole: whoever reads it before that finds the one from before. What the log
+    /// and the response file say is that name, and nothing is left beside it. A tool that writes another file by the name, or puts it into
+    /// its own, has the right one. And where one fails, the file of before is gone if the tool had touched it.
+    #[test]
+    #[cfg(target_os = "linux")]
+    fn a_tools_file_has_its_name_once_it_is_whole() {
+        let dir = std::env::temp_dir().join(format!("slean-tools-file-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        for writes in [Writes::OneFile, Writes::Others, Writes::ByItsName] {
+            let at = dir.join("made/a.o");
+            let name = at.to_str().unwrap();
+            let there = || std::fs::read_to_string(&at).ok();
+            let all = || {
+                let all = std::fs::read_dir(dir.join("made")).unwrap();
+                let mut all: Vec<_> = all.map(|f| f.unwrap().file_name()).collect();
+                all.sort();
+                all
+            };
+            let make = |tool: &dyn Fn(&str) -> bool| {
+                let log = LArray::<Obj>::from_vec(vec![]).into_obj();
+                let r = makes(
+                    &FilePath::mk(LString::new(name)),
+                    log,
+                    writes,
+                    |log, out| {
+                        log.push(TRACE, &format!("makes {}!", s(out)));
+                        std::fs::write(format!("{}.rsp", s(out)), format!("-o {}", s(out)))
+                            .unwrap();
+                        match tool(&s(out)) {
+                            true => Ok(Obj::boxed(0)),
+                            false => Err(log.error("fails")),
+                        }
+                    },
+                );
+                let is_right = r.ctor().unwrap().tag() == 0;
+                let log = LArray::<Obj>::from_obj(r.ctor().unwrap().field(1).clone());
+                let first = LString::cast_ref(log.iter().next().unwrap().ctor().unwrap().field(0));
+                assert_eq!(first.as_str(), format!("makes {name}!"));
+                assert_eq!(log.len(), if is_right { 1 } else { 2 });
+                let rsp = std::fs::read_to_string(format!("{name}.rsp")).unwrap();
+                assert_eq!(rsp, format!("-o {name}"));
+                is_right
+            };
+            let write = |out: &str, text: &str| std::fs::write(out, text).unwrap();
+            // the first one, and another one in its place, in two pieces
+            for (before, text) in [(None, "one"), (Some("one"), "another")] {
+                assert!(make(&|out| {
+                    assert_eq!(out == name, writes == Writes::ByItsName);
+                    if out != name {
+                        write(out, &text[..2]);
+                        assert_eq!(there().as_deref(), before);
+                    }
+                    write(out, text);
+                    true
+                }));
+                assert_eq!(there().as_deref(), Some(text));
+                assert_eq!(all(), ["a.o", "a.o.rsp"]);
+            }
+            // one that fails before it begins, and one that has begun (with the file's own name, a file this young goes either way)
+            assert!(!make(&|_| false));
+            let stays = writes != Writes::ByItsName;
+            assert_eq!(there().as_deref(), stays.then_some("another"));
+            assert!(!make(&|out| {
+                write(out, "part");
+                false
+            }));
+            assert_eq!(all(), ["a.o.rsp"]);
+            if writes == Writes::ByItsName {
+                continue;
+            }
+            // one that makes nothing: that's for whoever asked to see
+            assert!(make(&|_| true));
+            assert_eq!(all(), ["a.o.rsp"]);
+            if writes == Writes::Others {
+                // one that puts the name into its file, far behind, and one that writes another by it
+                let far = " ".repeat((1 << 20) - 5);
+                assert!(make(&|out| {
+                    write(out, &format!("{far}{out}"));
+                    true
+                }));
+                assert_eq!(there(), Some(format!("{far}{name}")));
+                assert!(make(&|out| {
+                    write(out, "one");
+                    write(&format!("{out}.d"), out);
+                    true
+                }));
+                assert_eq!(all(), ["a.o", "a.o.d", "a.o.rsp"]);
+                let other = std::fs::read_to_string(format!("{name}.d")).unwrap();
+                assert_eq!(other, name);
+            }
+            std::fs::remove_dir_all(&dir).unwrap();
+        }
+    }
 }

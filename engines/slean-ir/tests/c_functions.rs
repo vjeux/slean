@@ -553,6 +553,8 @@ struct Did {
     result: String,
     /// Whether the result is an object of its own, which nobody else holds and which holds nothing.
     alone: bool,
+    /// Whether the result, if it is an object, is held once.
+    once: bool,
     /// Whether what it was given to change was changed where it was. (Of `String.set` it isn't said: that frees its
     /// string before it makes the new one, which may lie where the old one did.)
     in_place: bool,
@@ -626,6 +628,7 @@ fn call(f: CFn, p: usize, d: &Decl, values: &[Value], alone: bool) -> Did {
     Did {
         result: said(r, result, &given, false),
         alone: scalar || held(r) == 1 && holds_nothing(),
+        once: scalar || held(r) == 1,
         in_place: own == Some(r) && f != CFn::String(StringOp::Set),
         held: given
             .iter()
@@ -634,8 +637,9 @@ fn call(f: CFn, p: usize, d: &Decl, values: &[Value], alone: bool) -> Did {
     }
 }
 
-/// What the table says of `f` and stock Lean's C did otherwise, `did`, where it did.
-fn differs(f: CFn, params: &[Param], did: &Did) -> Option<String> {
+/// What the table says of `f` and stock Lean's C did otherwise, `did`, where it did. `alone`: what it was given to change was held by
+/// nobody else.
+fn differs(f: CFn, params: &[Param], did: &Did, alone: bool) -> Option<String> {
     // The boxed version releases what the function only borrows, and the box of a number.
     let released = |k: usize| -i32::from(params[k].borrow || params[k].ty.is_scalar());
     let of = |k: usize| format!("x_{k}");
@@ -649,7 +653,21 @@ fn differs(f: CFn, params: &[Param], did: &Did) -> Option<String> {
             let default = e.default.is_some_and(|d| did.result == of(d));
             (element || default, default)
         }
-        Counts::Something => return None,
+        // (what else it did to counts isn't said)
+        Counts::Changes { always } => {
+            let once = did.once || !(always || alone);
+            return (!once).then(|| "what it gives is held more than once".into());
+        }
+        Counts::Makes => {
+            return (!did.once).then(|| "what it gives is held more than once".into());
+        }
+        Counts::Something => {
+            let objects = (0..params.len()).filter(|k| params[*k].ty.is_obj());
+            let read = f.reads().and_then(|n| objects.map(of).nth(n))?;
+            let (_, more) = did.held.iter().find(|(name, _)| *name == read)?;
+            let kept = did.result != read && Some(*more) == given(&read).map(released);
+            return (!kept).then(|| format!("{read}, which it reads, is held {more:+}"));
+        }
     };
     if !right {
         return Some(format!("it gives {}", did.result));
@@ -663,7 +681,7 @@ fn differs(f: CFn, params: &[Param], did: &Did) -> Option<String> {
 
 /// spec 015 FR100: every declaration of Lean's library that names a C function of the table, called through the boxed
 /// version that stock Lean compiled of it, and through the one that slean compiles of the same IR: they give the same,
-/// and count the same; and what stock's does is what the table says.
+/// and count the same; and what stock's does is what the table says. spec 048 FR18: what the table says to be held once is.
 #[test]
 fn the_machine_code_and_the_table_do_as_stock_leans_c() {
     let stock = slean_test_env::stock_toolchain().expect("stock Lean's toolchain");
@@ -706,6 +724,8 @@ fn the_machine_code_and_the_table_do_as_stock_leans_c() {
     assert_eq!(never, none, "named by no declaration");
     let mut wrong = Vec::new();
     let mut calls = 0;
+    // The functions that gave something held more than once.
+    let mut gave = BTreeSet::new();
     for (n, f, d) in named.values() {
         let symbol = slean_base::symbol::boxed(&n.mangle("l_"));
         let of_stock = abi::lookup_symbol(&symbol) as usize;
@@ -719,7 +739,11 @@ fn the_machine_code_and_the_table_do_as_stock_leans_c() {
                 calls += 1;
                 let run = |p| call(*f, p, d, &values, alone);
                 let stocks = run(of_stock);
-                let says = differs(*f, d.params(), &stocks).map(|w| format!("the table: {w}"));
+                let says = differs(*f, d.params(), &stocks, alone);
+                let says = says.map(|w| format!("the table: {w}"));
+                if !stocks.once {
+                    gave.insert(f.symbol());
+                }
                 let sleans = of_slean.map(run).filter(|did| *did != stocks);
                 let does = sleans.map(|did| format!("{did:?}, and stock Lean's C {stocks:?}"));
                 for why in [says, does].into_iter().flatten() {
@@ -736,4 +760,12 @@ fn the_machine_code_and_the_table_do_as_stock_leans_c() {
     wrong.dedup_by_key(|w| w.split(' ').next().map(str::to_string));
     assert!(wrong.is_empty(), "{count} of {calls} calls: {wrong:#?}");
     assert!(calls > 50_000, "{calls} calls");
+    // Where the table doesn't say that what a function gives is always held once, it isn't. (stock Lean's `push` always copies
+    // what it doesn't change, slean's not: `what_the_table_says_to_be_held_once_is_by_sleans_runtime`, slean-ir-capi)
+    for (_, f, _) in named.values() {
+        if let Counts::Changes { always } = f.counts() {
+            let not_always = !always && *f != CFn::Array(ArrayOp::Push);
+            assert_eq!(gave.contains(&f.symbol()), not_always, "{}", f.symbol());
+        }
+    }
 }

@@ -221,15 +221,8 @@ const ELAB_EXPORT: &str = concat!(
 pub(crate) fn with_test_checker<R>(f: impl FnOnce(&mut Checker<'_, TestCtx>) -> R) -> R {
     let ex = slean_olean::ndjson::read_bytes(ELAB_EXPORT.as_bytes(), 1).expect("read export");
     let env = slean_kernel::build_env(&ex.store, &ex.decls).expect("build env");
-    let mut st = ex.store.local();
-    let prefix = st.mk_name_from_dotted("_uniq");
-    let mut mctx = MCtx::new(Natural::ZERO, Natural::ZERO, Vec::new(), Vec::new(), [], []);
-    mctx.ngen = NameGen {
-        prefix,
-        idx: 1u64.into(),
-    };
     let ctx = TestCtx {
-        mctx,
+        mctx: MCtx::new(Natural::ZERO, Natural::ZERO, Vec::new(), Vec::new(), [], []),
         cfg: Config {
             transparency: crate::Transparency::Default,
             beta: true,
@@ -258,7 +251,11 @@ pub(crate) fn with_test_checker<R>(f: impl FnOnce(&mut Checker<'_, TestCtx>) -> 
         },
         mock_inst: None,
     };
-    let mut chk = Checker::with_ctx_on(st, &env, Box::new(ctx), None);
+    let mut chk = Checker::with_ctx(&ex.store, &env, ctx);
+    chk.ctx.mctx.ngen = NameGen {
+        prefix: chk.st.mk_name_from_dotted("_uniq"),
+        idx: 1u64.into(),
+    };
     f(&mut chk)
 }
 

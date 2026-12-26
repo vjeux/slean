@@ -142,8 +142,9 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         }
         self.guard()?;
         self.refuse_loose(v)?;
-        let t = self.nested(|k| k.type_of_miss(v))?;
-        self.memo_mut(k).ty = t;
+        let t = self.with_kept_answer(|k| k.nested(|k| k.type_of_miss(v)))?;
+        let kept = self.keep(self.memo(k).ty, t)?;
+        self.memo_mut(k).ty = kept;
         Ok(t)
     }
 

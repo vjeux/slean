@@ -159,11 +159,22 @@ pub fn mark_as_recursive(m: &mut CoreM<'_>, decl_name: &Name) {
 /// `isRecursiveDefinition declName`.
 pub fn is_recursive_definition(m: &CoreM<'_>, decl_name: &Name) -> bool {
     let env = m.with_state(|s| lean_types::lean::core_m::StateApi::env(s).clone());
+    is_recursive_definition_core(&env, decl_name)
+}
+
+/// [`is_recursive_definition`] in `env`.
+pub fn is_recursive_definition_core(env: &Environment, decl_name: &Name) -> bool {
     is_tagged(
         crate::lean_globals::lean::meta::rec_ext::REC_EXT.get(),
-        &env,
+        env,
         decl_name,
     )
+}
+
+/// [`is_recursive_definition`] for a declaration of the module `idx`, also for one that it keeps to itself.
+pub fn is_recursive_definition_in(env: &Environment, idx: &lean_obj::Nat, name: &Name) -> bool {
+    let ext = crate::lean_globals::lean::meta::rec_ext::REC_EXT.get();
+    crate::env::env_extension::is_tagged_in(ext, env, idx, name)
 }
 
 /// The compiled entries.

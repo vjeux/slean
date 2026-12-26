@@ -814,15 +814,24 @@ pub mod exports {
         }
     }
 
-    /// `realizeConst forConst constName realize`.
-    #[lean_obj::lean_export("Lean.Meta.realizeConst", boxed)]
+    /// `realizeConst forConst constName realize`, called by Lean code
+    /// ([`realize_const_of_a_program`](crate::env::environment::realize_const_of_a_program)).
+    #[lean_obj::lean_export("Lean.Meta.realizeConst", boxed, reads = unseen)]
     pub fn realize_const(
         m: &mut MetaM<'_>,
         for_const: lean_types::init::prelude::Name,
         const_name: lean_types::init::prelude::Name,
         realize: Obj,
     ) -> MetaResult<()> {
-        super::realize_const(m, for_const, const_name, realize)
+        let realize = Closure::from_monadic_fn_with::<lean_types::monad::MetaFamily>(
+            vec![realize],
+            0,
+            |m, caps, _| {
+                crate::env::raw_fields::read_of_the_file(lean_obj::Reads::Unseen);
+                Closure::from_obj(caps[0].take()).into_call(m, Vec::new())
+            },
+        );
+        super::realize_const(m, for_const, const_name, realize.into_obj())
     }
 
     /// `realizeValue forConst key realize` with its four instances.

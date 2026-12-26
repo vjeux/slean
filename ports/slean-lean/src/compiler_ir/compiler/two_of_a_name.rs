@@ -13,10 +13,21 @@ use lean_types::lean::environment::{
     EnvironmentHeaderApi as _, LeanEnvironment, ModuleDataApi as _,
 };
 use slean_base::compilers_names::{Two, may_be_made};
+use slean_base::names::Part;
 
 /// The function that the compiler makes a function of the name `n` for, if it makes one of such a name
 /// ([`slean_base::compilers_names::made_for`]).
 pub fn made_for(n: &Name) -> Option<Name> {
+    before_it_was_made(n, slean_base::compilers_names::made_for)
+}
+
+/// The function whose code is in a function of the name `n`, if the compiler makes one of such a name
+/// ([`slean_base::compilers_names::made_of`]).
+pub fn made_of(n: &Name) -> Option<Name> {
+    before_it_was_made(n, slean_base::compilers_names::made_of)
+}
+
+fn before_it_was_made(n: &Name, of: fn(&[Part<'_>]) -> Option<Vec<usize>>) -> Option<Name> {
     let last = match n.view() {
         NameView::Str { str, .. } => Some(str.as_str()),
         _ => None,
@@ -25,7 +36,7 @@ pub fn made_for(n: &Name) -> Option<Name> {
         return None;
     }
     lean_types::names::parts(n, |parts| {
-        let of = slean_base::compilers_names::made_for(parts)?.into_iter();
+        let of = of(parts)?.into_iter();
         Some(
             of.map(|i| parts[i])
                 .fold(Name::anonymous(), lean_types::names::with),

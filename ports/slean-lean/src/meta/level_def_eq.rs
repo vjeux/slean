@@ -11,8 +11,8 @@ use crate::meta::arena::{throw_meta, traced};
 use crate::meta::basic::{MetaM, MetaOps};
 use crate::meta::imports::{self as lean, MetaResult};
 use lean_types::lean::level::LevelMVarId;
-use slean_meta_arena::level::{is_level_def_eq, new_level_checker};
-use slean_meta_arena::{FxHashMap, LMVarDecl, MCtx, NameGen, Stop, Throw};
+use slean_meta_arena::level::{LevelOnlyCtx, is_level_def_eq};
+use slean_meta_arena::{Checker, FxHashMap, LMVarDecl, MCtx, NameGen, Stop, Throw};
 use slean_term::{
     Frozen, LevelId, LevelView as TLevelView, Local, Natural, Store, Terms as _, TermsMut as _,
 };
@@ -26,11 +26,11 @@ thread_local! {
     /// The overlay the last level question's checker left, with the ids it interned there (its
     /// names and well-known terms): the next question's checker starts from them instead of
     /// interning them again.
-    static LEVEL_OVERLAY: std::cell::RefCell<Option<(Local<'static>, slean_meta_arena::CheckerSeed)>> =
+    static LEVEL_OVERLAY: std::cell::RefCell<Option<Box<slean_meta_arena::Overlay>>> =
         const { std::cell::RefCell::new(None) };
 }
 
-/// The most universe levels a kept overlay may hold: past it the next question starts afresh.
+/// Fewer universe levels than this a kept overlay may hold: past it the next question starts afresh.
 const LEVEL_OVERLAY_ROOM: usize = 1 << 16;
 
 use slean_kernel_lean::names::{name_id, name_obj};
@@ -116,11 +116,26 @@ pub fn is_level_def_eq_aux_impl(m: &mut MetaM<'_>, lhs: Level, rhs: Level) -> Me
     let (store, env) = (&EMPTY_STORE.0, &EMPTY_STORE.1);
     let univ_approx = m.context().univ_approx();
     let is_def_eq_stuck_ex = m.config_ref().is_def_eq_stuck_ex();
-    let (st, seed) = match LEVEL_OVERLAY.with(|k| k.borrow_mut().take()) {
-        Some((st, seed)) if st.num_local_levels() < LEVEL_OVERLAY_ROOM => (st, Some(seed)),
-        _ => (store.local(), None),
-    };
-    let mut chk = new_level_checker(st, seed, env, univ_approx, is_def_eq_stuck_ex);
+    let ctx = Box::new(LevelOnlyCtx::new(univ_approx, is_def_eq_stuck_ex));
+    let mut overlay = LEVEL_OVERLAY.take().unwrap_or_default();
+    let (res, small) = Checker::on_overlay(store, &mut overlay, env, ctx, |chk| {
+        let res = is_level_def_eq_on(m, chk, &lhs, &rhs, traced);
+        (res, chk.st.num_local_levels() < LEVEL_OVERLAY_ROOM)
+    });
+    if small {
+        LEVEL_OVERLAY.set(Some(overlay));
+    }
+    res
+}
+
+/// [`is_level_def_eq_aux_impl`] on `chk`, with what it assigns, postpones and declares written to Meta's state.
+fn is_level_def_eq_on(
+    m: &mut MetaM<'_>,
+    chk: &mut Checker<'_, LevelOnlyCtx>,
+    lhs: &Level,
+    rhs: &Level,
+    traced: slean_meta_arena::trace::Asked,
+) -> MetaResult<bool> {
     let mctx_obj = m.mctx();
     let mut bridge = LevelBridge {
         ldecls: Vec::new(),
@@ -131,8 +146,8 @@ pub fn is_level_def_eq_aux_impl(m: &mut MetaM<'_>, lhs: Level, rhs: Level) -> Me
     // A name that is none of the checker's store's, which only unsafe code makes, is refused, as
     // slean's kernel refuses it (spec 014 FR20, DIFFERENCES.md).
     let (Some(lhs_id), Some(rhs_id), Some(prefix)) = (
-        bridge.dec_level(&mut chk.st, &mctx_obj, &lhs),
-        bridge.dec_level(&mut chk.st, &mctx_obj, &rhs),
+        bridge.dec_level(&mut chk.st, &mctx_obj, lhs),
+        bridge.dec_level(&mut chk.st, &mctx_obj, rhs),
         name_id(&mut chk.st, ngen_before.name_prefix(), &mut ()).ok(),
     ) else {
         return crate::meta::synth_instance::throw_error(
@@ -154,7 +169,7 @@ pub fn is_level_def_eq_aux_impl(m: &mut MetaM<'_>, lhs: Level, rhs: Level) -> Me
         idx: ngen_start.clone(),
     };
     chk.ctx.traced = (traced, Vec::new());
-    let res = is_level_def_eq(&mut chk, lhs_id, rhs_id);
+    let res = is_level_def_eq(chk, lhs_id, rhs_id);
     // Write back newly created LMVar decls, level assignments, postponed constraints, and ngen.
     if chk.ctx.mctx.ngen.idx > ngen_start {
         let next_idx = Nat::from(&chk.ctx.mctx.ngen.idx);
@@ -234,8 +249,6 @@ pub fn is_level_def_eq_aux_impl(m: &mut MetaM<'_>, lhs: Level, rhs: Level) -> Me
         Stop::Throws(t) => Ok(thrown(t.what, &chk.st)),
         stop => Err(stop),
     });
-    let kept = chk.into_local();
-    LEVEL_OVERLAY.with(|k| *k.borrow_mut() = Some(kept));
     match res {
         Ok(b) => Ok(b),
         Err(Ok(Some(what))) => throw_meta(m, what),

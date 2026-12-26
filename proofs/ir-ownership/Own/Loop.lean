@@ -163,7 +163,7 @@ def takeRef (p : St) (r k : Nat) : R St := do
   let p := tidy p
   if alive p r then
     if (p.get r).untouched then .error "counted, and it is to be left untouched"
-    else .ok (p.setObj r { p.get r with own := (p.get r).own + k })
+    else .ok (p.setObj r { p.get r with own := (p.get r).own + k, once := false })
   else .error "counted after it may have been freed"
 
 /-! ## Steps of one code alone -/
@@ -551,7 +551,7 @@ def fitV (q : St) : Nat → Two → Val → Val → R (Two × Val)
         .ok ({ s with p := s.p.push { o with own := 1, outer := true }, names }, .ref s.p.objs.length)
       else if !o.opened then
         if o.untouched && decide (0 < o.own) then .error "an object to be left untouched" else
-        .ok ({ s with p := (s.p.setObj a { o with own := o.own - min 1 o.own }).push { o with own := min 1 o.own }, names }, .ref s.p.objs.length)
+        .ok ({ s with p := (s.p.setObj a { o with own := o.own - min 1 o.own, once := false }).push { o with own := min 1 o.own }, names }, .ref s.p.objs.length)
       else if !(q.get t).opened then do .ok ({ s with p := ← close (fuel s.p) s.p a }, w)
       else do
         let s ← fitF q n (q.get t) s a o.masked

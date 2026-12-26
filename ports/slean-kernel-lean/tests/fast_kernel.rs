@@ -271,9 +271,10 @@ fn theorems_are_checked_beside_one_another_and_nothing_tells() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
-/// spec 014 FR107: where the process has a limit on its address space, checks are made one after another, and what fits so is done: 32 theorems
+/// spec 014 FR107: where the process has a limit on its address space, checks are made one after another, and what fits so is done: 30 theorems
 /// that a program adds, each with a few hundred MiB for its check. (Checked beside one another, by as many as there were processors, they
-/// ended the process where the limit is 6 GiB: found by a table that a tactic checks in parts.) And with none they're checked beside one another.
+/// ended the process where the limit is 6 GiB: found by a table that a tactic checks in parts.) And with none they're checked beside one another,
+/// also where the memory that these checks have together is short (spec 014 FR28): some stop then, and are made again beside others.
 #[cfg(target_os = "linux")]
 #[test]
 fn checks_beside_one_another_keep_to_a_limit_of_addresses() {
@@ -287,30 +288,41 @@ def work (seed : Nat) : Nat → Bool
   | n + 1 => ((seed + n) * (seed + n) % 7 != 9) && work seed n
 set_option maxRecDepth 100000
 run_meta do
-  for k in [0:32] do
-    let e := mkApp2 (mkConst ``work) (mkNatLit k) (mkNatLit 8000)
+  for k in [0:COUNT] do
+    -- (the first ones are light: they say nothing of what the others hold)
+    let e := mkApp2 (mkConst ``work) (mkNatLit k) (mkNatLit (if k < 6 then 80 else SIZE))
     let type := mkApp3 (mkConst ``Eq [1]) (mkConst ``Bool) e (mkConst ``Bool.true)
     let value := mkApp2 (mkConst ``Eq.refl [1]) (mkConst ``Bool) (mkConst ``Bool.true)
     addDecl (.thmDecl { name := .num `t k, levelParams := [], type, value })
 "#;
-    std::fs::write(dir.join("Many.lean"), text).expect("the file");
-    let found = |how: &str| {
+    // how many were found ahead of their turns, and how many had to stop
+    let found = |how: &str, count: &str, size: &str| {
+        let text = text.replace("COUNT", count).replace("SIZE", size);
+        std::fs::write(dir.join("Many.lean"), text).expect("the file");
         let log = dir.join("log");
         let _ = std::fs::remove_file(&log);
         let mut c = users_command(std::path::Path::new("/bin/sh"));
+        let to = |area: &str| format!("{area}={}", log.display());
         c.args(["-c", &format!("{how} exec \"$0\" -j16 Many.lean")])
             .arg(&lean)
             .env("SLEAN_PROOF_CACHE", "0")
-            .env("SLEAN_LOG", format!("fast-kernel-all={}", log.display()));
+            .env(
+                "SLEAN_LOG",
+                ["fast-kernel-all", "nbe-heavy"].map(to).join(","),
+            );
         let o = c.current_dir(&dir).output().expect("run lean");
         let said = String::from_utf8_lossy(&[o.stdout, o.stderr].concat()).into_owned();
         assert_eq!((o.status.code(), &*said), (Some(0), ""), "{how}");
         let log = std::fs::read_to_string(&log).expect("the log");
-        log.matches("slean-kernel ahead: ").count()
+        ["slean-kernel ahead: ", "puts its declaration off"].map(|what| log.matches(what).count())
     };
-    assert_eq!(found("ulimit -v 6291456;"), 0);
+    assert_eq!(found("ulimit -v 6291456;", "36", "8000"), [0, 0]);
     // (of as many as there are, whatever else the machine does)
-    assert!(found("export SLEAN_TUNE=theorems-ahead=16;") > 5);
+    let [ahead, _] = found("export SLEAN_TUNE=theorems-ahead=16;", "36", "8000");
+    assert!(ahead > 5, "{ahead}");
+    let little = "export SLEAN_TUNE=theorems-ahead=16,nbe-heavy-budget-mib=500;";
+    let [ahead, stopped] = found(little, "20", "24000");
+    assert!(ahead > 2 && stopped > 0, "{ahead}, {stopped}");
     let _ = std::fs::remove_dir_all(&dir);
 }
 
@@ -2240,7 +2252,7 @@ fn conversion_verdicts_are_lean_s() {
             }
         }
     }
-    assert_eq!(seen, 352);
+    assert_eq!(seen, 388);
     assert_eq!(
         differs, "",
         "Lean's verdicts on the declarations that differ"

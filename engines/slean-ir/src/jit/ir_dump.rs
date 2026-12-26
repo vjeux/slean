@@ -14,7 +14,7 @@ use slean_base::hash::table::by_key;
 use crate::name::Name;
 use crate::opt::judged::Verdict;
 use crate::opt::loops::{Shapes, Unpacked};
-use crate::opt::own::{Granted, Sig, Sigs};
+use crate::opt::own::{self, Certificate, Granted, OnArray, Sig, Sigs};
 use crate::opt::reuse::{Waiting, join_numbers, second_check};
 use crate::types::{
     Alt, Arg, CtorInfo, Decl, Expr, ExternEntry, FnBody, Instr, IrType, LitVal, Param, Terminal,
@@ -29,13 +29,15 @@ pub(super) enum Path {
 }
 
 /// What the lowering follows besides the body: variables, sorted.
-#[derive(Default)]
+#[derive(Clone, Default)]
 pub(super) struct Notes {
     pub stack: Vec<u32>,
     /// The calls lowered to a jump that ends the frame: its own turns, and tail calls.
     pub jumps: Vec<u32>,
     /// The constructors it returns in registers, when it is such an entry.
     pub returned: Option<Vec<CtorInfo>>,
+    /// The calls, by the variables that they are bound to, that go to the second form of what they call (spec 048 FR18).
+    pub once: Vec<u32>,
 }
 
 /// spec 046 FR8: a line for the code `f` of the function `name`, as the code generator gets it: its hash. Numbers of
@@ -110,14 +112,18 @@ impl Out {
         ys.iter().for_each(|y| self.arg(y));
     }
 
-    /// Each parameter, as `sig` promises: taken (`o`), and held once (`h`), borrowed (`b`), and left untouched (`u`).
+    /// Each parameter, as `sig` promises: taken (`o`), and held once (`h`), borrowed (`b`), and left untouched (`u`). Of the array of a
+    /// C function that slean knows: that it returns it changed (`c`), or only reads it (`r`).
     fn params(&mut self, ps: &[Param], sig: Option<&Sig>) {
         let is =
             |of: fn(&Sig) -> &Vec<bool>, k: usize| sig.is_some_and(|s| of(s).get(k) == Some(&true));
+        let array = sig.and_then(|s| s.on_array);
         self.t(ps.len());
         for (k, p) in ps.iter().enumerate() {
             self.t(p.x);
             self.t(match p.borrow {
+                _ if array == Some(OnArray::Changes(k)) => "c",
+                _ if array == Some(OnArray::Reads(k)) => "r",
                 true if is(|s| &s.untouched, k) => "u",
                 true => "b",
                 false if is(|s| &s.held, k) => "h",
@@ -329,11 +335,19 @@ impl Out {
     }
 }
 
-/// What the ownership checker (`opt::own`) says of `d`: `yes` and the certificate, `no` and why, or
-/// `skip` for a function outside its proof.
-fn verdict(d: &Decl, notes: &Notes, sigs: &Sigs) -> String {
+/// What the ownership checker (`opt::own`) says of `d`.
+fn certified(d: &Decl, notes: &Notes, sigs: &Sigs) -> Result<Certificate, String> {
     let frame = notes.stack.iter().copied().collect();
-    match crate::opt::own::certify(d, &frame, sigs) {
+    if notes.once.is_empty() {
+        return own::certify(d, &frame, sigs);
+    }
+    let told = |f: &Name| sigs(f).map(Sig::reading);
+    own::certify_once(d, &frame, &notes.once.iter().copied().collect(), &told)
+}
+
+/// The same as a word: `yes` and the certificate, `no` and why, or `skip` for a function outside its proof.
+fn verdict(d: &Decl, notes: &Notes, sigs: &Sigs) -> String {
+    match certified(d, notes, sigs) {
         Ok(c) => format!("yes {c}"),
         Err(e) if e == "reset" => "skip".into(),
         Err(e) => format!("no {e}"),
@@ -356,8 +370,9 @@ pub(super) fn lines(
 }
 
 /// `d` with promises put in on purpose, and what the ownership checker says of each (spec 048 FR4): that `d` takes what it
-/// takes held once, or returns its result so, and the same of the functions that it calls. Some of them are right. A wrong one
-/// the check in Lean has to refuse too: for that the line after it has the states that hold without the promise.
+/// takes held once, or returns its result so, and the same of the functions that it calls; and that an array which one more of its
+/// calls changes is held once there (FR18). Some of them are right. A wrong one the check in Lean has to refuse too: for that the line
+/// after it has the states that hold without the promise.
 pub(super) fn promised(
     d: &Decl,
     path: Path,
@@ -365,11 +380,10 @@ pub(super) fn promised(
     env: &dyn super::JitEnv,
     sigs: &Sigs,
 ) -> String {
-    let frame = notes.stack.iter().copied().collect();
-    let Ok(without) = crate::opt::own::certify(d, &frame, sigs) else {
+    let Ok(without) = certified(d, notes, sigs) else {
         return String::new();
     };
-    // (what C's code takes and returns is held as it may be, and nobody can promise it)
+    // (what C's code takes and returns is what the table says, and nobody can promise it)
     let own = |f: &Name| matches!(env.body(f).as_deref(), Some(Decl::Fdecl { .. }));
     let object = |t: &IrType| matches!(t, IrType::Object | IrType::TObject);
     let owned = |p: &Param| !p.borrow && object(&p.ty);
@@ -382,20 +396,29 @@ pub(super) fn promised(
     called.dedup();
     called.retain(|f| own(f));
     let mut out = String::new();
+    let mut say = |notes: &Notes, sigs: &Sigs| {
+        let l = lines(d, path, notes, env, sigs);
+        out += &l;
+        if l.contains("\nown no ") {
+            out += &format!("with {without}\n");
+        }
+    };
+    let more = own::changes(d, sigs).into_iter();
+    for x in more.filter(|x| !notes.once.contains(x)).take(PROMISES) {
+        let mut notes = notes.clone();
+        notes.once.push(x);
+        say(&notes, sigs);
+    }
     let mut with = |takes: &dyn Fn(&Name) -> bool, returns: &dyn Fn(&Name) -> bool| {
         let sigs = |f: &Name| {
             let mut s = sigs(f)?;
             if takes(f) {
                 s.held = s.params.iter().map(owned).collect();
             }
-            s.held_ret = returns(f) && object(&s.ret);
+            s.held_ret |= returns(f) && object(&s.ret);
             Some(s)
         };
-        let l = lines(d, path, notes, env, &sigs);
-        out += &l;
-        if l.contains("\nown no ") {
-            out += &format!("with {without}\n");
-        }
+        say(notes, &sigs);
     };
     let none = |_: &Name| false;
     let takes = |f: &Name| sigs(f).is_some_and(|s| s.params.iter().any(owned));
@@ -614,6 +637,10 @@ fn line(d: &Decl, path: Path, notes: &Notes, env: &dyn super::JitEnv, sigs: &Sig
     for _ in 0..4 {
         o.t(0);
     }
+    if !notes.once.is_empty() {
+        o.t("once");
+        o.vars(&notes.once);
+    }
     match &notes.returned {
         None => o.t("whole"),
         Some(cs) => {
@@ -636,6 +663,7 @@ fn line(d: &Decl, path: Path, notes: &Notes, env: &dyn super::JitEnv, sigs: &Sig
             Some(g) => {
                 o.t(match &*g {
                     Decl::Fdecl { .. } => "code",
+                    Decl::Extern { .. } if sigs(f).is_some_and(|s| s.held_ret) => "extern_held",
                     Decl::Extern { .. } => "extern",
                 });
                 let sig = sigs(f);

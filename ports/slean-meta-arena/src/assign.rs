@@ -10,7 +10,7 @@ use crate::R;
 use crate::ctx::FOREIGN_FVAR;
 use crate::defeq::{
     LB, check_point, implicit_config_traced, infer_type_config, instances_config, is_def_eq_args,
-    is_expr_def_eq_aux,
+    is_expr_def_eq_aux, with_infer_type_config,
 };
 use crate::synth::{open_binders, scoped};
 use crate::trace::{self, Class, Piece};
@@ -841,8 +841,7 @@ fn check_types_and_assign_inner<C: ArenaCtx>(
         let cfg = implicit_config_traced(chk);
         C::with_config(chk, cfg, |chk| implicit_types_agree(chk, mty, vty))?
     } else {
-        let cfg = infer_type_config(chk.ctx.config());
-        C::with_config(chk, cfg, |chk| is_expr_def_eq_aux(chk, mty, vty))?
+        with_infer_type_config(chk, |chk| is_expr_def_eq_aux(chk, mty, vty))?
     };
     if ok {
         chk.ctx.mctx_mut().assign_value(mvar, value);
@@ -861,8 +860,7 @@ fn implicit_types_agree<C: ArenaCtx>(
         return Ok(true);
     }
     if chk.counts.is_some() {
-        let cfg = infer_type_config(chk.ctx.config());
-        if C::with_config(chk, cfg, |chk| is_expr_def_eq_aux(chk, mty, vty))? {
+        if with_infer_type_config(chk, |chk| is_expr_def_eq_aux(chk, mty, vty))? {
             diagnose(chk, || {
                 [
                     Piece::Text("failure when assigning metavariable with type"),

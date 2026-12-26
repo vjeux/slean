@@ -6,10 +6,11 @@
 use crate::ctor::constructor_app_whnf;
 use crate::error::{Throw, panics, throw};
 use crate::funinfo::default_whnf;
-use crate::infer::{get_level, infer_type};
+use crate::infer::infer_type;
 use crate::simp_arith::{match_app_meta, match_app_pure};
 use crate::terms::{app_args, is_app_of, is_app_of_arity, mk_const, name};
 use crate::trace::{self, Class, Piece};
+use crate::typing::get_level;
 use crate::{ArenaCtx, Checker, MVarKind, R, Transparency, inst};
 use slean_base::name;
 use slean_base::names::NameLit;

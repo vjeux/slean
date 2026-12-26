@@ -867,6 +867,7 @@ impl<'a> Both<'a> {
                         return Err("counted, and it is to be left untouched".into());
                     }
                     s.p.objs[r].own += k;
+                    s.p.objs[r].once = false;
                     s.after()?;
                     return on;
                 }
@@ -1376,7 +1377,10 @@ impl<'a> Both<'a> {
             .collect();
         more.extend(wait.iter().map(|w| w.0));
         more.extend(due.iter().map(|d| d.object));
-        let (p, num) = norm_with(&s.p, keep, &more);
+        let (mut p, num) = norm_with(&s.p, keep, &more);
+        if !self.old.asks_for_once() {
+            p.forget_once();
+        }
         let num = |r: usize| num[r].expect("what is asked for is numbered");
         for n in &mut names {
             if let Key::Obj(r) = &mut n.0 {
@@ -1421,6 +1425,7 @@ impl<'a> Both<'a> {
             }
             o.own = o.own.min(1);
             s.p.objs[a].own -= o.own;
+            s.p.objs[a].once = false;
         } else if !q.objs[t].opened {
             s.p.close_v(w)?;
             return Ok(w);
@@ -1790,8 +1795,8 @@ fn compare(
     let me = sigs(old.name());
     let (untouched, held) = me.map_or(Default::default(), |s| (s.untouched, s.held));
     let (was, is) = (
-        Checker::new(old, &frame, sigs)?,
-        Checker::new(new, &frame, sigs)?,
+        Checker::new(old, &frame, sigs, Second::Are(&frame))?,
+        Checker::new(new, &frame, sigs, Second::Are(&frame))?,
     );
     let c = Both {
         me: old.name(),
@@ -1967,6 +1972,7 @@ mod tests {
                     array: 1,
                     default: None,
                 }),
+                on_array: None,
                 counted: false,
             })
         };

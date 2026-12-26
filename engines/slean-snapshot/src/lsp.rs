@@ -298,16 +298,16 @@ impl LspClient {
         pred: impl Fn(&Value) -> bool,
         timeout: Duration,
     ) -> Result<Value, LspError> {
-        if let Some(i) = self.notifications.iter().position(&pred) {
-            return Ok(self.notifications.remove(i));
-        }
         let deadline = Instant::now() + timeout;
+        // (those before it have been asked: a server that says a thing for each of a file's proofs says it thousands of times)
+        let mut asked = 0;
         loop {
+            if let Some(i) = self.notifications[asked..].iter().position(&pred) {
+                return Ok(self.notifications.remove(asked + i));
+            }
+            asked = self.notifications.len();
             let msg = self.recv(deadline)?;
             self.dispatch(msg)?;
-            if let Some(i) = self.notifications.iter().position(&pred) {
-                return Ok(self.notifications.remove(i));
-            }
         }
     }
 
@@ -364,5 +364,31 @@ mod tests {
         assert_eq!(read_message(&mut r).unwrap(), Some(a));
         assert_eq!(read_message(&mut r).unwrap(), Some(b));
         assert_eq!(read_message(&mut r).unwrap(), None);
+    }
+
+    /// spec 032 FR11: who waits for a message asks each one once, however many came before, and finds one that came while something else was
+    /// waited for. (`cat` says back what it's told.)
+    #[cfg(unix)]
+    #[test]
+    fn each_message_is_asked_once() {
+        let (cat, dir) = (Path::new("/bin/cat"), Path::new("/"));
+        let mut c = LspClient::spawn(cat, &[], dir, &[], None).unwrap();
+        for i in 0..300 {
+            c.notify("n", json!(i)).unwrap();
+        }
+        let asked = std::cell::Cell::new(0);
+        let is = |i: i32| {
+            let asked = &asked;
+            move |m: &Value| {
+                asked.set(asked.get() + 1);
+                m["params"] == json!(i)
+            }
+        };
+        let long = Duration::from_secs(60);
+        assert_eq!(c.wait_notification(is(299), long).unwrap()["params"], 299);
+        assert_eq!(asked.get(), 300);
+        assert_eq!(c.wait_notification(is(7), long).unwrap()["params"], 7);
+        assert_eq!((asked.get(), c.notifications.len()), (308, 298));
+        assert!(c.wait_notification(is(7), Duration::ZERO).is_err());
     }
 }

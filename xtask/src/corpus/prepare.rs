@@ -874,7 +874,8 @@ pub fn build_side(
         std::fs::read_to_string(&stdout).unwrap_or_default(),
         std::fs::read_to_string(&stderr).unwrap_or_default()
     );
-    let log = compare::normalize_log(&text, &reps);
+    let compared = pkg.profiler.then(|| compare::without_the_profilers(&text));
+    let log = compare::normalize_log(compared.as_ref().unwrap_or(&text), &reps);
     // FR9: a successful build is followed by two no-op rebuilds in the same tree, which must write
     // nothing; the second measures what Lake itself costs (loading, planning, checking every
     // trace), the first having done what a process does once after a build.

@@ -4,6 +4,7 @@
 
 use crate::error::Throw;
 use crate::form::{MetaForm, Traced, Values};
+use crate::typing::is_prop;
 use slean_base::hash::table::{FxHashMap, FxHashSet};
 use slean_term::BinderInfo;
 use slean_term::form::{Form, View};
@@ -428,7 +429,7 @@ impl<M: MetaForm> LetToHave<M> {
         }
         let ty = self.type_of(m, x)?;
         let ty = m.whnf(ty)?;
-        let prop = m.is_prop(ty)?;
+        let prop = is_prop(m, ty)?;
         let Some(field) = field_type(m, name, idx, x.expr, ty, prop)? else {
             return Err(m.throw(Throw::InvalidProjection(expr, ty)));
         };
@@ -472,7 +473,7 @@ fn field_type<M: MetaForm>(
             return Ok(None);
         };
         let d = m.instantiate_rev(d, &fields[done..]);
-        if prop && !m.is_prop(d)? {
+        if prop && !is_prop(m, d)? {
             return Ok(None);
         }
         let i = m.mk_index(fields.len() as u32);

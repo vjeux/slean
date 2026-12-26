@@ -352,8 +352,10 @@ theorem call_goes {P : Prog} (hP : Answers P) {n : Nat} (ih : ∀ g H e is t, Bo
       obtain ⟨m, r, h1, h2, h3⟩ := ih g H (bindAll (fun _ => .imm 0) g.sig.params vs) g.body.is g.body.tm h
       exact ⟨m + 1, r, .fn hf (by rw [← hP.sig f g hf]; exact hl) ha h1, fun e => Nat.succ_le_succ (h2 e), h3⟩
     | none =>
+      by_cases hh : HeldIn H (heldV (P.sig f).params vs)
+      case neg => exact .end' (.unheld hf ha hl hh) (.inl rfl)
       obtain ⟨H', v, h1, h2⟩ := hP.extern f H vs hf h
-      exact ⟨0, _, .extern hf ha hl h1, by simp, fun _ _ e => by cases e; exact h2⟩
+      exact ⟨0, _, .extern hf ha hl hh h1, by simp, fun _ _ e => by cases e; exact h2⟩
 
 /-- **Every state has an outcome.** From a call of any function, or any code, checked or not, there is a run of any length, or one
 that ends, or one that goes `bad` or `confused`. -/

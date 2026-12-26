@@ -43,12 +43,12 @@ The functions that this is about, as they were when it was last read against the
 | `wake` | `engines/slean-rt-core/src/task.rs` `TaskManager::wake_or_spawn` | `515848d5` |
 | `wake` | `engines/slean-rt-core/src/task.rs` `TaskManager::wake_one` | `d0fe9514` |
 | `watch` | `engines/slean-rt-core/src/task.rs` `TaskManager::keep_watch` | `58021465` |
-| `seeToTheNext` | `engines/slean-rt-core/src/task.rs` `TaskManager::see_to_the_next` | `4488d3a4` |
+| `seeToTheNext` | `engines/slean-rt-core/src/task.rs` `TaskManager::see_to_the_next` | `7b4ba0f2` |
 | `oneMore` | `engines/slean-rt-core/src/task.rs` `TaskManager::one_more_may_run` | `9c5d3725` |
 | `oneMore`, `Step.queueTold` | `engines/slean-rt-core/src/task.rs` `TaskManager::wake_looker` | `3be13da9` |
 | `Step.tells` | `engines/slean-rt-core/src/task.rs` `TaskManager::tell_looker` | `a095ba09` |
 | `Step.wakeAll` | `engines/slean-rt-core/src/task.rs` `TaskManager::wake_all` | `52ae9829` |
-| `Step.queue`, `queueTold` | `engines/slean-rt-core/src/task.rs` `TaskManager::queue_and_wake` | `795cda6c` |
+| `Step.queue`, `queueTold` | `engines/slean-rt-core/src/task.rs` `TaskManager::queue_and_wake` | `130b8b80` |
 | `Step.queue`: what was kept | `engines/slean-rt-core/src/task.rs` `TaskManager::comes_later` | `f22e5606` |
 | `HasLock.ends`: what is kept | `engines/slean-rt-core/src/task.rs` `TaskManager::start` | `695634e0` |
 | `HasLock`, `take`, `waits`, and the steps of a worker | `engines/slean-rt-core/src/task.rs` `TaskManager::worker_main` | `421a0735` |

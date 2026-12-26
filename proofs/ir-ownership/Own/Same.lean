@@ -754,10 +754,10 @@ theorem sim {P Q : Prog} (hB : Blind P.toWorld) (hN : Newer P Q) {n c r} (hr : R
       have h6 := ih g J g.body.is G [] g.body.tm h3 h4 hG (.nil ..) (by rw [← movedB_mk]; exact h4) hr
       rw [h3] at h6 hl
       exact (h6.lift (· + 1) fun _ _ h => .fn h1 hl (by rw [← hsig]; exact ha) h).mono fun a ⟨x, hx, _⟩ => by cases hx
-  | dangling => intro _ _ h; exact absurd rfl h
+  | dangling | unheld => intro _ _ h; exact absurd rfl h
   | misgiven ha => intro G _ _; exact .inr ⟨_, .misgiven (by rw [← hsig]; exact ha), .inl ⟨rfl, rfl⟩⟩
   | miscounted hl => intro G _ _; exact .inr ⟨_, .miscounted (by rw [← hsig]; exact hl), .inl ⟨rfl, rfl⟩⟩
-  | @extern f H vs H' v hf ha hl hx =>
+  | @extern f H vs H' v hf ha hl hh hx =>
     intro G hG _
     have h0 : P.fns f = none := by
       rcases hN.fns f with ⟨h1, _⟩ | ⟨g, g1, _, h2, _⟩
@@ -768,7 +768,13 @@ theorem sim {P Q : Prog} (hB : Blind P.toWorld) (hN : Newer P Q) {n c r} (hr : R
       exact .inl ⟨0, .dangling (by rw [← hsig]; exact ha) (by rw [← hsig]; exact hl) h1 h2⟩
     · have hx : P.extern f H vs H' v := by rw [← hN.world]; exact hx
       obtain ⟨G', h1, h2, h3⟩ := hB.extern hx hG fun a h4 h5 => hc ⟨a, h4, h5⟩
-      exact .inr ⟨_, .extern h0 (by rw [← hsig]; exact ha) (by rw [← hsig]; exact hl) h1,
+      have hh : HeldIn G (heldV (P.sig f).params vs) := fun a hm => by
+        rw [hsig] at hh
+        obtain ⟨c, h4, h5⟩ := hh a hm
+        rcases hG a with h6 | h6
+        · exact absurd ⟨a, .root (heldV_mem hm), h6⟩ hc
+        · exact ⟨c, h6.trans h4, h5⟩
+      exact .inr ⟨_, .extern h0 (by rw [← hsig]; exact ha) (by rw [← hsig]; exact hl) hh h1,
         .inr (.inr ⟨G', H', v, rfl, rfl, h2, h3⟩)⟩
   | bad => intro _ _ _ _ _ _ _ _ _ _ _ h; exact absurd rfl h
   | @confused g' H e x o ex js u hx =>

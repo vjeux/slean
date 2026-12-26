@@ -695,7 +695,8 @@ fn sharing_versions_and_integers_answer() {
         );
         assert_eq!(text(lean_internal_get_build_type(lean_box(0))), "Release");
         assert_eq!(lean_libuv_version(lean_box(0)), lean_box(0x013000));
-        assert_eq!(lean_openssl_version(lean_box(0)), lean_box(0x30600000));
+        let openssl = slean_base::lean_release::OPENSSL as usize;
+        assert_eq!(lean_openssl_version(lean_box(0)), lean_box(openssl));
         let i = lean_big_int_to_int(-5);
         assert!(!lean_is_scalar(i), "a big integer object");
         lean_dec(i);

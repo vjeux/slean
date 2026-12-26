@@ -8,6 +8,7 @@
 //! - [`View`] is the one node type, its parts of the form's own types.
 //! - A form never makes the other's terms of its own: one codec does that.
 
+pub mod instantiate;
 pub mod instantiate_mvars;
 pub mod linear;
 
@@ -70,6 +71,8 @@ pub trait Form {
     fn small_nat(&self, n: Self::Nat) -> Option<u64>;
     /// The number `n`.
     fn natural(&self, n: Self::Nat) -> Natural;
+    /// The index `i`, below 2^32.
+    fn small_index(&self, i: Self::Index) -> Option<u32>;
 
     /// `e.looseBVarRange`; `u32::MAX` for one too large for the node to say.
     fn loose_bvar_range(&self, e: Self::Expr) -> u32;
@@ -278,6 +281,7 @@ macro_rules! forward_form {
                 fn cmp_nat(&self, a: Self::Nat, b: Self::Nat) -> std::cmp::Ordering;
                 fn small_nat(&self, n: Self::Nat) -> Option<u64>;
                 fn natural(&self, n: Self::Nat) -> $crate::Natural;
+                fn small_index(&self, i: Self::Index) -> Option<u32>;
                 fn loose_bvar_range(&self, e: Self::Expr) -> u32;
                 fn has_fvar(&self, e: Self::Expr) -> bool;
                 fn has_expr_mvar(&self, e: Self::Expr) -> bool;
@@ -382,6 +386,11 @@ impl<S: TermsMut> Form for S {
             NatValue::Small(n) => n.into(),
             NatValue::Big(n) => self.nat(n).clone(),
         }
+    }
+
+    #[inline(always)]
+    fn small_index(&self, i: u32) -> Option<u32> {
+        Some(i)
     }
 
     #[inline(always)]

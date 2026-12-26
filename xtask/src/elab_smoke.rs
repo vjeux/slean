@@ -35,22 +35,14 @@ const LIMIT: Duration = Duration::from_secs(15);
 /// engine, all together (`SLEAN_DEBUG=defeq-native-stats`). Meta answers many of them from a term's
 /// head alone, before the engine, as Lean's own quick cases do. Without one, every answer stays
 /// right and only the time shows it: `unfoldDefinition?` asks 87,491 questions here without its
-/// quick case and `isType` 47,399, and `exact?` over all of Mathlib takes nearly twice as long.
-/// v4.35.0's own counts: its `isProofQuick` gives up on a type like `motive t`, which v4.36.0's answers, so
-/// `isProof` and `getLevel` are asked more often.
-const QUESTIONS: [(&str, u64); 18] = [
-    ("inferType", 209_864),
+/// quick case, and `exact?` over all of Mathlib takes nearly twice as long.
+const QUESTIONS: [(&str, u64); 12] = [
     ("isDefEq(mvars)", 124_547),
     ("whnf", 45_734),
-    ("getLevel", 41_174),
     ("synthInstance?", 29_496),
     ("mkAppM and the like", 27_723),
     ("isDefEq", 27_351),
-    ("typeFormerTypeLevel", 9_603),
-    ("isProp", 6_448),
     ("unfoldDefinition?", 5_326),
-    ("isProof", 4_557),
-    ("isType", 2_165),
     ("getFunInfo", 1_730),
     ("reduceRecMatcher?", 1_494),
     ("checkedAssign", 802),
@@ -427,9 +419,9 @@ mod tests {
         std::fs::remove_dir_all(&root).unwrap();
     }
 
-    /// spec 027 FR42: a question that lost its quick case is named: the counts the modules had
-    /// without `unfoldDefinition?`'s and `isType`'s. The table's own counts, a quarter more, and a
-    /// few hundred of a rare or a new kind pass.
+    /// spec 027 FR42: a question that lost its quick case is named (the count the modules had without
+    /// `unfoldDefinition?`'s), and so is a kind that the table hasn't. The table's own counts, a
+    /// quarter more, and a few hundred of a rare or a new kind pass.
     #[test]
     fn a_question_asked_too_often_is_named() {
         let log = |n: &[(&str, u64)]| {
@@ -451,16 +443,14 @@ mod tests {
         let lost = log(&[
             ("whnf", 45_234),
             ("unfoldDefinition?", 87_491),
-            ("isType", 47_399),
-            ("a new kind", 5_000),
+            ("inferType", 5_000),
         ]);
         let says = |kind| QUESTIONS.iter().find(|q| q.0 == kind).unwrap().1;
-        let (is_type, unfold) = (says("isType"), says("unfoldDefinition?"));
+        let unfold = says("unfoldDefinition?");
         assert_eq!(
             asked_too_often(&lost),
             [
-                "`a new kind` 5000 times, where the table says 0".to_string(),
-                format!("`isType` 47399 times, where the table says {is_type}"),
+                "`inferType` 5000 times, where the table says 0".to_string(),
                 format!("`unfoldDefinition?` 87491 times, where the table says {unfold}"),
             ]
         );

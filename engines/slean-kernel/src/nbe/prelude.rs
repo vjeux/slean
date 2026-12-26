@@ -131,6 +131,8 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         // sees: the verdicts are the environment's.
         let (budget, hit, steps, poll) = (self.budget, self.budget_hit, self.steps, self.poll_left);
         let limit = self.limit;
+        // Nor are they asked by the step that is under way (spec 014 FR109).
+        let passing = std::mem::take(&mut self.passing);
         self.budget = u64::MAX;
         self.budget_hit = false;
         self.limit = u32::MAX;
@@ -154,6 +156,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         self.steps = steps;
         self.poll_left = poll;
         self.limit = limit;
+        self.passing = passing;
         if settled && let Some(key) = key {
             self.verified = Some(Verified {
                 key,

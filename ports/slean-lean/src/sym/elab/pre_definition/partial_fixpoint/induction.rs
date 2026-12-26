@@ -921,7 +921,7 @@ pub fn derive_partial_correctness(
                 .map_err(|e| e.into_obj())
         },
     );
-    crate::meta::realize::exports::realize_const(m, name, induct_name, act.into_obj())?;
+    crate::meta::realize::realize_const(m, name, induct_name, act.into_obj())?;
     Ok(())
 }
 
@@ -1341,7 +1341,7 @@ pub fn derive_induction(m: &mut MetaM<'_>, name: Name, is_mutual: bool, strong: 
             .map_err(|ex| ex.into_obj())
         },
     );
-    crate::meta::realize::exports::realize_const(m, name, induct_name, act.into_obj())?;
+    crate::meta::realize::realize_const(m, name, induct_name, act.into_obj())?;
     Ok(())
 }
 

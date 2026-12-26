@@ -41,6 +41,7 @@ macro_rules! stat {
 mod arena;
 mod bind;
 mod block;
+mod both;
 mod check;
 mod conv;
 mod decl;
@@ -61,7 +62,7 @@ mod whnf;
 
 pub use self::Buffers as WorkerBuffers;
 pub use decl::Worker;
-pub use heavy::Gate;
+pub use heavy::{Claim, Gate};
 pub use run::{check_export_nbe, check_nbe_with_env, check_nbe_with_loader};
 pub use terms::{Query, QueryAnswer, QueryTerms, Stranger};
 
@@ -470,7 +471,7 @@ fn bits_of(set: &[u64]) -> impl Iterator<Item = u32> + '_ {
 }
 
 /// The hash an environment is indexed by: a frame's values' (a sparse frame's with its set and
-/// length, one that goes on in another's with that), or a node's value and tail's.
+/// length, one that goes on in another's with that), or a node's ([`EnvNode::hash`]).
 #[allow(clippy::indexing_slicing)] // ids this checker minted index its own arenas
 fn env_hash32(n: &EnvNode, fv: &[V]) -> u32 {
     if n.frame && n.sparse {
@@ -478,13 +479,13 @@ fn env_hash32(n: &EnvNode, fv: &[V]) -> u32 {
         sparse_frame_hash(n.base.0, n.len, &fv[at..at + usize::from(n.depth)])
     } else if n.frame {
         let h = frame_hash(&fv[n.head.0 as usize..(n.head.0 + n.own()) as usize]);
-        if n.tail == EnvId::EMPTY {
+        if n.tail() == EnvId::EMPTY {
             h
         } else {
-            long_frame_hash(h, n.tail)
+            long_frame_hash(h, n.tail())
         }
     } else {
-        (mix2(u64::from(n.head.0), u64::from(n.tail.0)) >> 32) as u32
+        n.below
     }
 }
 
@@ -743,6 +744,12 @@ pub(crate) struct Vk<
     /// How many of the calls that Lean's kernel counts are under way, and how many may be ([`Vk::nested`]).
     deep: u32,
     deepest: u32,
+    /// Whether the check keeps the form of every lambda applied to arguments that it comes by ([`Vk::keeps_all`]).
+    keeps_all: bool,
+    /// How many answers were put into the check's tables ([`Vk::keep`]).
+    kept: u64,
+    /// Whether a lambda applied to arguments was passed, whose form nobody keeps, and the steps from it are under way (spec 014 FR109).
+    passing: bool,
     /// What the session's applications begin with, where that was asked for ([`Vk::ask_beginnings`]).
     beginnings: check::Beginnings,
     /// The session about to start keeps the overlay's universe levels and their caches.
@@ -1118,6 +1125,9 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             steps: 0,
             deep: 0,
             deepest: u32::MAX,
+            keeps_all: false,
+            kept: 0,
+            passing: false,
             beginnings: Default::default(),
             limits: Limits::default(),
             keep_levels: false,
@@ -1207,7 +1217,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
 
     fn start_session(&mut self) {
         self.used = false;
-        self.deep = 0;
+        (self.deep, self.passing) = (0, false);
         self.beginnings = Default::default();
         self.asked_vals = 0;
         self.asked.clear();
@@ -1282,7 +1292,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         self.give_back(keep_levels);
         self.envs.push(EnvNode {
             head: V::NONE,
-            tail: EnvId::EMPTY,
+            below: EnvId::EMPTY.0,
             len: 0,
             base: EnvId::EMPTY,
             run: [V::NONE; ENV_RUN - 1],
@@ -1635,13 +1645,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         let Some(claim) = self.heavy.as_deref_mut() else {
             return Ok(());
         };
-        if held < from || held < claim.held + heavy::HEAVY_STEP {
-            return Ok(());
-        }
-        let more = held - claim.held;
-        // Registered at once: the worker holds those bytes already.
-        claim.held = held;
-        if claim.gate.grow(claim.decl, more) {
+        if held < from || held < claim.in_use + heavy::HEAVY_STEP || claim.grows(held) {
             return Ok(());
         }
         // Past the budget: this check stops, its session gives its bytes back, and the
@@ -1664,7 +1668,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         self.heavy_release();
         if let Some(claim) = self.heavy.as_deref_mut() {
             claim.decl = k;
-            claim.held = bytes;
+            (claim.held, claim.in_use) = (bytes, 0);
         }
     }
 
@@ -1693,8 +1697,14 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
                 gate,
                 decl: 0,
                 held: 0,
+                in_use: 0,
             })
         });
+    }
+
+    /// Makes the check that follows one of those that share `claim`'s gate (spec 014 FR28, FR107).
+    pub(crate) fn share(&mut self, claim: Claim) {
+        self.heavy = Some(Box::new(claim));
     }
 
     /// Declares that the current thread's stack has `bytes` of room left.
@@ -2449,15 +2459,59 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     #[allow(clippy::indexing_slicing)] // ids this checker minted index its own arenas
     fn push(&mut self, env: EnvId, v: V) -> R<EnvId> {
         stat!(self.pushes);
-        let h32 = (mix2(u64::from(v.0), u64::from(env.0)) >> 32) as u32;
+        self.push_few(env, &[v])
+    }
+
+    /// `env` with `vals` pushed in order, some, where that ends no run or `vals` is one value.
+    #[inline(always)]
+    #[allow(clippy::indexing_slicing)] // ids this checker minted index its own arenas; a run and `vals` hold [`ENV_RUN`] values or fewer
+    fn push_few(&mut self, env: EnvId, vals: &[V]) -> R<EnvId> {
+        let t = &self.envs[env.0 as usize];
+        let h32 = spine_hash_from(t.hash(env), vals.iter());
+        let (base, before) = match t.is_node() {
+            true => (t.base, usize::from(t.depth)),
+            false => (env, 0),
+        };
+        let depth = before + vals.len();
+        if depth > ENV_RUN {
+            return self.push_past_run(env, vals);
+        }
+        // The new run, the newest value first.
+        let mut run = [V::NONE; ENV_RUN];
+        for (to, &v) in run.iter_mut().zip(vals.iter().rev()) {
+            *to = v;
+        }
+        if before > 0 {
+            run[vals.len()] = t.head;
+            run[vals.len() + 1..depth].copy_from_slice(&t.run[..before - 1]);
+        }
         let envs = &self.envs;
         match self.env_index.find_or_vacant(h32, |id| {
             let n = &envs[id as usize];
-            n.head == v && n.tail == env && !n.frame
+            n.is_node()
+                && n.below == h32
+                && n.base == base
+                && usize::from(n.depth) == depth
+                && n.head == run[0]
+                && n.run == run[1..]
         }) {
             Ok(id) => Ok(EnvId::of_field(id)),
-            Err(slot) => self.push_new(env, v, h32, slot),
+            Err(slot) => self.push_new(env, base, depth, &run, h32, slot),
         }
+    }
+
+    /// [`Vk::push_few`] of one value that ends a run: a frame, so lookups stay within a run of one.
+    #[inline(never)]
+    fn push_past_run(&mut self, env: EnvId, vals: &[V]) -> R<EnvId> {
+        let [v] = *vals else {
+            return self.frame_over_run(env, vals);
+        };
+        if let Some(&r) = self.collapsed.get(&(v.0, env.0)) {
+            return Ok(r);
+        }
+        let r = self.frame_over_run(env, &[v])?;
+        self.collapsed.insert((v.0, env.0), r);
+        Ok(r)
     }
 
     /// `env` with `vals` pushed in order, the last one in slot 0: the environment [`Vk::push`]
@@ -2487,10 +2541,10 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         if framed > 0 {
             e = self.frame_over_run(env, &vals[..framed])?;
         }
-        for &v in &vals[framed..] {
-            e = self.push(e, v)?;
+        match vals[framed..] {
+            [] => Ok(e),
+            ref more => self.push_few(e, more),
         }
-        Ok(e)
     }
 
     /// The frame that `env`'s run and `vals`, pushed onto it, become, where they end one: each
@@ -2521,7 +2575,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
                     .extend_from_within(at..at + b.own() as usize);
             }
             let h32 = frame_hash(&self.frame_vals[start..]);
-            return self.frame_at_hashed(start, h32, b.tail);
+            return self.frame_at_hashed(start, h32, b.tail());
         }
         self.long_frame_over_run(env, vals)
     }
@@ -2560,7 +2614,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             }
             own.reverse();
             if !b.sparse {
-                tail = b.tail;
+                tail = b.tail();
             }
         }
         for run in new.chunks(ENV_RUN + 1) {
@@ -2585,39 +2639,38 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
 
     #[inline(never)]
     #[allow(clippy::indexing_slicing)] // ids this checker minted index its own arenas
-    fn push_new(&mut self, env: EnvId, v: V, h32: u32, slot: usize) -> R<EnvId> {
-        let t = self.envs[env.0 as usize];
-        let (base, depth, run) = if t.frame || t.len == 0 {
-            (env, 1, [V::NONE; ENV_RUN - 1])
-        } else {
-            let mut run = [V::NONE; ENV_RUN - 1];
-            run[0] = t.head;
-            run[1..].copy_from_slice(&t.run[..ENV_RUN - 2]);
-            (t.base, t.depth + 1, run)
-        };
-        if usize::from(depth) > ENV_RUN {
-            // A run this long becomes a frame, so lookups stay within a run of one.
-            if let Some(&r) = self.collapsed.get(&(v.0, env.0)) {
-                return Ok(r);
-            }
-            let r = self.frame_over_run(env, &[v])?;
-            self.collapsed.insert((v.0, env.0), r);
-            return Ok(r);
-        }
+    fn push_new(
+        &mut self,
+        env: EnvId,
+        base: EnvId,
+        depth: usize,
+        run: &[V; ENV_RUN],
+        h32: u32,
+        slot: usize,
+    ) -> R<EnvId> {
         self.number(self.envs.len())?;
         stat!(self.new_envs);
+        let under = self.envs[base.0 as usize];
+        let new = depth
+            - if env == base {
+                0
+            } else {
+                usize::from(self.envs[env.0 as usize].depth)
+            };
+        let open = self.envs[env.0 as usize].open || run[..new].iter().any(|&v| self.open(v));
+        let mut below = [V::NONE; ENV_RUN - 1];
+        below.copy_from_slice(&run[1..]);
         let e = self.envs.push(EnvNode {
-            head: v,
-            tail: env,
-            len: self.number(t.len as usize + 1)?,
+            head: run[0],
+            below: h32,
+            len: self.number(under.len as usize + depth)?,
             base,
-            run,
-            depth,
-            open: t.open || self.open(v),
+            run: below,
+            depth: depth as u8,
+            open,
             frame: false,
             sparse: false,
         });
-        debug_assert_eq!(env_hash32(&self.envs[e.0 as usize], &self.frame_vals), h32);
         self.env_index.insert_at(slot, h32, e.0);
         Ok(e)
     }
@@ -2653,10 +2706,10 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             open = t.open;
             // Past two steps of one length from `tail` on, both at once (Myers' skip links).
             let (mut to, mut past) = (tail, own as u32);
-            if t.tail != EnvId::EMPTY {
+            if t.tail() != EnvId::EMPTY {
                 let (next, d) = t.skip();
                 let n = &self.envs[next.0 as usize];
-                if n.tail != EnvId::EMPTY && n.skip().1 == d {
+                if n.tail() != EnvId::EMPTY && n.skip().1 == d {
                     (to, past) = (n.skip().0, own as u32 + 2 * d);
                 }
             }
@@ -2668,7 +2721,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             n.frame
                 && !n.sparse
                 && n.len == len
-                && n.tail == tail
+                && n.tail() == tail
                 && fv[n.head.0 as usize..n.head.0 as usize + own] == fv[start..]
         }) {
             Ok(id) => {
@@ -2682,7 +2735,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         open |= self.frame_vals[start..].iter().any(|&v| self.open(v));
         let e = self.envs.push(EnvNode {
             head: V::of_field(start as u32),
-            tail,
+            below: tail.0,
             len,
             base: EnvId::of_field(own as u32),
             run,
@@ -2747,7 +2800,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         let open = self.frame_vals[start..].iter().any(|&v| self.open(v));
         let e = self.envs.push(EnvNode {
             head: V::of_field(start as u32),
-            tail: EnvId::EMPTY,
+            below: EnvId::EMPTY.0,
             len,
             base: EnvId::of_field(set),
             run: [V::NONE; ENV_RUN - 1],
@@ -2769,7 +2822,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         let mut n = &self.envs[e.0 as usize];
         if n.frame && !n.sparse && off == n.own() {
             // The rest of a long frame.
-            (e, off) = (n.tail, 0);
+            (e, off) = (n.tail(), 0);
             n = &self.envs[e.0 as usize];
         }
         if n.frame {
@@ -2784,7 +2837,16 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         } else if n.len == 0 {
             None
         } else {
-            Some((n.head, (n.tail, 0)))
+            // (the run's values are in its top node)
+            let v = match off {
+                0 => n.head,
+                _ => n.run[off as usize - 1],
+            };
+            let next = match off + 1 < u32::from(n.depth) {
+                true => (e, off + 1),
+                false => (n.base, 0),
+            };
+            Some((v, next))
         }
     }
 
@@ -2833,18 +2895,12 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
                 (k, e) = if k >= past {
                     (k - past, to)
                 } else {
-                    (k - n.own(), n.tail)
+                    (k - n.own(), n.tail())
                 };
                 continue;
             }
-            if n.len == 0 {
-                return reject("unexpected loose bound variable");
-            }
-            if k == 0 {
-                return Ok(n.head);
-            }
-            k -= 1;
-            e = n.tail;
+            // (what lies under a run is a frame, or empty)
+            return reject("unexpected loose bound variable");
         }
     }
 
@@ -3018,7 +3074,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
                 self.frame_vals.push(x);
             }
             i += own;
-            e = f.tail;
+            e = f.tail();
         }
         stat!(self.trim_builds);
         stat!(self.trim_pushes += k as usize);
@@ -3766,7 +3822,7 @@ mod buffers_tests {
                     let (e, d) = if k >= past {
                         (to, past)
                     } else {
-                        (n.tail, n.own())
+                        (n.tail(), n.own())
                     };
                     (n, k, read) = (w.envs[e.0 as usize], k - d, read + 1);
                 }

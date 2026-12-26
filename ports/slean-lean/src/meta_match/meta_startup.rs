@@ -604,7 +604,8 @@ pub fn gen_constructor_elims_attr_add(
             );
         }
         crate::meta_match::constructions::ctor_idx::mk_ctor_idx(m, &decl)?;
-        crate::meta_match::constructions::ctor_elim::mk_ctor_elim(m, &decl)
+        use crate::meta_match::constructions::ctor_elim::{Code, mk_ctor_elim};
+        mk_ctor_elim(m, &decl, Code::AtOnce)
     })?;
     Ok(lean_obj::Obj::boxed(0))
 }
