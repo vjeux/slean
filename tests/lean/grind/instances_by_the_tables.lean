@@ -1,6 +1,6 @@
 import Lean
 
-/-! spec 027 FR72: Lean 4.37 has a table of the algebraic structures of `Int`, `Nat` and `Prop`, and `grind`'s simprocs go by it, whatever
+/-! spec 027 FR73: Lean 4.37 has a table of the algebraic structures of `Int`, `Nat` and `Prop`, and `grind`'s simprocs go by it, whatever
 instance a file gives a higher priority, and whether or not a search would find one. -/
 
 open Lean Meta Grind.Arith
