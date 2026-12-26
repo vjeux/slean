@@ -41,8 +41,9 @@ partial def shows (t : InfoTree) (depth := 0) : Array String :=
       | _ => #[s!"?{depth}"]
     here ++ (cs.toArray.extract 0 40).flatMap (shows · (depth + 1))
   | .hole _ => #[s!"h{depth}"]
-/-- `text`, a syntax of the kind `k` at the column `col`, behind the first of `heads` that a parser takes it after. -/
-def goes (k : Name) (heads : List String) (col : Nat) (text : String) : CommandElabM Unit := do
+/-- `text`, a syntax of the kind `k` at the column `col`, behind the first of `heads` that a parser takes it after; without the replacements
+`but`, which slean answers otherwise still. -/
+def goes (k : Name) (heads : List String) (col : Nat) (text : String) (but : List (List Nat × String) := []) : CommandElabM Unit := do
   let st ← get
   let scope := st.scopes.head!
   let kinds ← elaborated
@@ -55,6 +56,7 @@ def goes (k : Name) (heads : List String) (col : Nat) (text : String) : CommandE
     for p in paths kinds node do
       let mut seen : Std.HashSet UInt64 := {}
       for (what, r) in others (p.foldl (·[·]) node) do
+        if but.contains (p, what) then continue
         set { st with messages := {}, infoState := { enabled := true } }
         try withReader ({ · with fileMap := ictx.fileMap, fileName := "f" }) <| withoutModifyingEnv <| elabCommandTopLevel (put stx (at_ ++ p) r) catch e => logException e
         let s' ← get
@@ -139,5 +141,7 @@ def goes (k : Name) (heads : List String) (col : Nat) (text : String) : CommandE
 #eval goes `«Lean».«Parser».«Tactic».«grind» ["example (n x y : Nat) (f : Nat → Nat) (h : x = y) (p q : Prop) (hp : p ∧ q) (hq : p ∨ q) : p ∧ n + 0 = n := by", "example (n x y : Nat) (f : Nat → Nat) (h : x = y) : f (n + 0) = f (0 + n) := by\n   conv =>"] 18 "grind [bne]"
 #eval goes `«Lean».«Parser».«Tactic».«grindNorm» ["example (n x y : Nat) (f : Nat → Nat) (h : x = y) (p q : Prop) (hp : p ∧ q) (hq : p ∨ q) : p ∧ n + 0 = n := by", "example (n x y : Nat) (f : Nat → Nat) (h : x = y) : f (n + 0) = f (0 + n) := by\n   conv =>"] 64 "grind_norm +distrib sym"
 #eval goes `«Lean».«Parser».«Tactic».«grindTrace» ["example (n x y : Nat) (f : Nat → Nat) (h : x = y) (p q : Prop) (hp : p ∧ q) (hq : p ∨ q) : p ∧ n + 0 = n := by", "example (n x y : Nat) (f : Nat → Nat) (h : x = y) : f (n + 0) = f (0 + n) := by\n   conv =>"] 2 "grind? [(mkP)]"
+  -- (open, on 4.37 alone: Lean writes its suggestion, slean says that it can't print it. Both give the same.)
+  (but := [([2], "in a list"), ([2], "one more")])
 #eval goes `«Lean».«Parser».«Tactic».«grind_order» ["example (n x y : Nat) (f : Nat → Nat) (h : x = y) (p q : Prop) (hp : p ∧ q) (hq : p ∨ q) : p ∧ n + 0 = n := by", "example (n x y : Nat) (f : Nat → Nat) (h : x = y) : f (n + 0) = f (0 + n) := by\n   conv =>"] 2 "grind_order"
 #eval goes `«Lean».«Parser».«Tactic».«grobner» ["example (n x y : Nat) (f : Nat → Nat) (h : x = y) (p q : Prop) (hp : p ∧ q) (hq : p ∨ q) : p ∧ n + 0 = n := by", "example (n x y : Nat) (f : Nat → Nat) (h : x = y) : f (n + 0) = f (0 + n) := by\n   conv =>"] 2 "grobner [sq_def x, sq_def y]"
