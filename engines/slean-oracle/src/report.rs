@@ -72,6 +72,10 @@ impl Report {
                 self.results.iter().map(|r| r.limits_apart.len()).sum(),
                 "questions at the limit of heartbeats on one side alone",
             ),
+            (
+                self.results.iter().map(|r| r.known_apart.len()).sum(),
+                "questions that are known to differ so",
+            ),
         ] {
             if n > 0 {
                 let _ = write!(said, ", {n} {what}");
@@ -256,6 +260,17 @@ impl Report {
                 "\nNot compared (spec 001 FR5): {} question(s) come to the limit of heartbeats on one side alone:\n{}",
                 limits.len(),
                 limits.join("\n")
+            );
+        }
+        let known: Vec<String> = (self.results.iter())
+            .flat_map(|r| r.known_apart.iter().map(|q| format!("- {}: {q}", r.id)))
+            .collect();
+        if !known.is_empty() {
+            let _ = writeln!(
+                s,
+                "\nKnown (spec 027 FR71, `KNOWN` in corpora/meta_fuzz.rs): {} question(s) differ, each as it's listed:\n{}",
+                known.len(),
+                known.join("\n")
             );
         }
         let varies: Vec<String> = (self.results.iter())

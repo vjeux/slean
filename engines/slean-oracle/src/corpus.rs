@@ -233,7 +233,8 @@ pub enum OutputMode {
     Lake,
     /// Only whether it ended well: what it prints says how long it took.
     Exit,
-    /// A question a line, each compared by itself but for one that comes to the limit of heartbeats on one side alone ([`limits_apart`]).
+    /// A question a line, each compared by itself but for one that comes to the limit of heartbeats on one side alone, or is known to differ
+    /// ([`questions_apart`]).
     Questions,
 }
 
@@ -354,6 +355,9 @@ pub struct ItemResult {
     /// The questions that weren't compared, since one side alone came to the limit of heartbeats ([`OutputMode::Questions`]).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub limits_apart: Vec<String>,
+    /// The questions that are known to differ so ([`OutputMode::Questions`]).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub known_apart: Vec<String>,
 }
 
 impl ItemResult {
@@ -374,6 +378,7 @@ impl ItemResult {
             other_proofs: vec![],
             reference_varies: None,
             limits_apart: vec![],
+            known_apart: vec![],
         }
     }
 }
@@ -2693,17 +2698,25 @@ fn whole(run: &CmdRun) -> Option<Usage> {
 /// How a question's line ends that says no more than this ([`OutputMode::Questions`]).
 const AT_THE_LIMIT: &str = " comes to the limit of heartbeats";
 
-/// spec 027 FR71: the questions that one side alone says [`AT_THE_LIMIT`] of: the two don't count alike (spec 001 FR5). `None` where the
-/// outputs differ by anything else.
-fn limits_apart(reference: &str, slean: &str) -> Option<Vec<String>> {
-    let mut apart = vec![];
+/// spec 027 FR71: the questions that one side alone says [`AT_THE_LIMIT`] of: the two don't count alike (spec 001 FR5); and those whose two
+/// lines differ as `is_known` of them. `None` where the outputs differ by anything else.
+fn questions_apart(
+    reference: &str,
+    slean: &str,
+    is_known: impl Fn(&str, &str) -> bool,
+) -> Option<[Vec<String>; 2]> {
+    let [mut apart, mut known] = [vec![], vec![]];
     let (mut ours, mut theirs) = (slean.lines(), reference.lines());
     loop {
         let (a, b) = match (theirs.next(), ours.next()) {
-            (None, None) => return Some(apart),
+            (None, None) => return Some([apart, known]),
             (a, b) => (a?, b?),
         };
         if a == b {
+            continue;
+        }
+        if is_known(a, b) {
+            known.push(format!("{b}, and the reference {a}"));
             continue;
         }
         let (question, other, who) = match [a, b].map(|l| l.strip_suffix(AT_THE_LIMIT)) {
@@ -2827,10 +2840,13 @@ fn check_cmd(ctx: &Ctx, item: &Item, t: &CmdTask) -> Result<ItemResult, String> 
             Status::Fail
         }
     } else if let Some(apart) = (t.output == OutputMode::Questions && s.exit == r.exit)
-        .then(|| limits_apart(&r.output, &s.output))
+        .then(|| {
+            let is_known = |a: &str, b: &str| crate::corpora::meta_fuzz::is_known(&item.id, a, b);
+            questions_apart(&r.output, &s.output, is_known)
+        })
         .flatten()
     {
-        res.limits_apart = apart;
+        [res.limits_apart, res.known_apart] = apart;
         Status::Pass
     } else if let Some(why) =
         (s.setup_error.is_none() && r.setup_error.is_none() && s.exit == r.exit)
@@ -3218,7 +3234,14 @@ mod tests {
     fn a_question_at_the_limit_on_one_side_alone_is_told_apart() {
         let limit = |n: usize| format!("{n}: 7 in 2 under 0{AT_THE_LIMIT}\n");
         let says = |n: usize, what: u64| format!("{n}: 7 in 2 under 0 says {what} with 3 names\n");
-        let apart = |a: &[String], b: &[String]| limits_apart(&a.concat(), &b.concat());
+        let all_of = |a: &[String], b: &[String], known: &str| {
+            questions_apart(&a.concat(), &b.concat(), |_, b| b.contains(known))
+        };
+        let apart = |a: &[String], b: &[String]| {
+            let [limits, known] = all_of(a, b, "nothing is known")?;
+            assert!(known.is_empty());
+            Some(limits)
+        };
         let all = [says(0, 5), limit(1), says(2, 6)];
         assert_eq!(apart(&all, &all), Some(vec![]));
         assert_eq!(
@@ -3232,6 +3255,21 @@ mod tests {
         assert_eq!(apart(&all, &[says(0, 4), says(1, 8), says(2, 6)]), None);
         assert_eq!(apart(&all, &all[..2]), None);
         assert_eq!(apart(&[limit(1)], &[says(2, 8)]), None);
+        // One that is known to differ so is named by itself; what's wrong beside it is as wrong as without it.
+        let known = Some([
+            vec!["1: 7 in 2 under 0: the reference alone".into()],
+            vec![
+                "2: 7 in 2 under 0 says 9 with 3 names, and the reference 2: 7 in 2 under 0 says 6 with 3 names"
+                    .into(),
+            ],
+        ]);
+        let ours = [says(0, 5), says(1, 8), says(2, 9)];
+        assert_eq!(all_of(&all, &ours, "says 9 "), known);
+        assert_eq!(all_of(&all, &ours, "says 8 "), None);
+        assert_eq!(
+            all_of(&all, &[says(0, 4), says(1, 8), says(2, 9)], "says 9 "),
+            None
+        );
     }
 
     #[test]
