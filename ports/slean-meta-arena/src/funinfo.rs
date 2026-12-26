@@ -25,16 +25,6 @@ pub struct ParamInfo {
     pub dep_ho_out: bool,
 }
 
-/// `whnfD e`: `whnf` at default transparency.
-pub(crate) fn default_whnf<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R<ExprId> {
-    let mut cfg = chk.ctx.config();
-    if cfg.transparency == Transparency::Default {
-        return chk.whnf(e);
-    }
-    cfg.transparency = Transparency::Default;
-    C::with_config(chk, cfg, |chk| chk.whnf(e))
-}
-
 /// Meta's `FunInfo` (`getFunInfoAux`): what its cache files when `full`, else what definitional
 /// equality reads of each parameter alone.
 #[derive(Debug, PartialEq)]
