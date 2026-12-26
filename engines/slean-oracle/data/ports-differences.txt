@@ -125,9 +125,6 @@ Lean.Meta.Grind.addCongrTable
 = `simp`: the steps that `Lean.Meta.Simp.postSEval` takes are counted when it's called by itself
 Lean.Meta.Simp.postSEval
 
-= `Sym`: a power is asked for in the caller's state, where Lean makes a new one: `grind`'s `exp` counts, and an issue stays
-Lean.Meta.Sym.canon @ 4.35.0
-
 = a universe that stays unassigned gets no name when what it stands for is taken as a parameter
 _private.Lean.Elab.MutualInductive.0.Lean.Elab.Command.levelMVarToParamAtInductives
 
