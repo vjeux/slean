@@ -45,6 +45,18 @@ them all, and no theorem says which bits it has in a register.
 that the runtime's `lean_copy_sarray_nonlinear` gives the same array (`Copies`) and its `push` the one with an element more (`Pushes`).
 -/
 
+/-! ## What Lean has since v4.34.0
+
+What's no number, the word for a natural number or the largest one, and which of two signs are the same. -/
+
+def Float.nan : Float := .ofModel (.pack .notANumber)
+def Float32.nan : Float32 := .ofModel (.pack .notANumber)
+def BitVec.ofNatClamp (w : Nat) (n : Nat) : BitVec w :=
+  if h : n < 2 ^ w then .ofNatLT n h else .ofNatLT (2 ^ w - 1) (by have := Nat.two_pow_pos w; omega)
+instance : DecidableEq Float.Model.UnpackedFloat.Sign
+  | .negative, .negative | .positive, .positive => isTrue rfl
+  | .negative, .positive | .positive, .negative => isFalse nofun
+
 /-! ## Four functions that Lean has since v4.36.0
 
 IEEE's `minimum` and `maximum`, `minimumNumber` and `maximumNumber`. No declaration of Lean v4.33.1's names their C functions, so no program calls
@@ -4388,7 +4400,14 @@ computes, by the bits alone as the instructions have it, for a number of any for
 section
 open Float.Model Float.Model.UnpackedFloat
 namespace Bits
-variable {s : Format}
+/-- Two bits of exponent or more, as both formats have. (Lean's `Format` asks for them itself since v4.34.0.) -/
+class Wide (s : Format) : Prop where
+  he : 2 ≤ s.exponentBits
+instance : Wide F64 := ⟨by decide⟩
+instance : Wide F32 := ⟨by decide⟩
+
+variable {s : Format} [Wide s]
+set_option linter.unusedSectionVars false
 
 theorem bits_lt (b : BitVec s.numBits) : b.toNat < 2 * top s := by
   have := b.isLt
@@ -4398,9 +4417,10 @@ theorem bits_lt (b : BitVec s.numBits) : b.toNat < 2 * top s := by
   omega
 
 theorem mant (b : BitVec s.numBits) : (unpackMantissa b).toNat = b.toNat % 2 ^ s.mantissaBitsWithoutImplicit := by
-  simp [unpackMantissa, BitVec.extractLsb'_toNat]
+  simp [unpackMantissa, Nat.sub_add_cancel s.hm]
 theorem expo (b : BitVec s.numBits) : (unpackExponent b).toNat = b.toNat / 2 ^ s.mantissaBitsWithoutImplicit % 2 ^ s.exponentBits := by
-  simp [unpackExponent, BitVec.extractLsb'_toNat, Nat.shiftRight_eq_div_pow]
+  have h : s.mantissaBitsWithoutImplicit + s.exponentBits - 1 - s.mantissaBitsWithoutImplicit + 1 = s.exponentBits := by have := s.he; omega
+  simp [unpackExponent, Nat.shiftRight_eq_div_pow, h]
 theorem mag_eq (b : BitVec s.numBits) :
     mag s b = 2 ^ s.mantissaBitsWithoutImplicit * (unpackExponent b).toNat + (unpackMantissa b).toNat := by
   rw [mag, top, Nat.mod_mul, mant, expo, Nat.add_comm]
@@ -4408,7 +4428,7 @@ theorem sign (b : BitVec s.numBits) : Sign.ofBitVec (unpackSign b) = if isNeg s 
   have h := bits_lt b
   have hp : 0 < top s := Nat.mul_pos (Nat.two_pow_pos _) (Nat.two_pow_pos _)
   have e : (unpackSign b).toNat = b.toNat / top s % 2 := by
-    simp [unpackSign, BitVec.extractLsb'_toNat, Nat.shiftRight_eq_div_pow, top, Nat.pow_add]
+    simp [unpackSign, Nat.shiftRight_eq_div_pow, top, Nat.pow_add]
   have hd : b.toNat / top s = if top s ≤ b.toNat then 1 else 0 := by
     split
     · next h1 => rw [Nat.div_eq_iff hp]; omega
@@ -4416,15 +4436,15 @@ theorem sign (b : BitVec s.numBits) : Sign.ofBitVec (unpackSign b) = if isNeg s 
   rw [hd] at e
   rw [Sign.ofBitVec, isNeg]
   by_cases h1 : top s ≤ b.toNat
-  · rw [ite_eq_left h1] at e
+  · rw [if_pos h1] at e
     have : unpackSign b ≠ 0#1 := by intro h2; rw [h2] at e; simp at e
     simp [h1, this]
-  · rw [ite_eq_right h1] at e
+  · rw [if_neg h1] at e
     have : unpackSign b = 0#1 := BitVec.eq_of_toNat_eq (by simpa using e)
     simp [h1, this]
 
 theorem hall : (-1#s.exponentBits).toNat = 2 ^ s.exponentBits - 1 := by rw [BitVec.neg_one_eq_allOnes, BitVec.toNat_allOnes]
-theorem two_le : 4 ≤ 2 ^ s.exponentBits := Nat.pow_le_pow_right (n := 2) (by decide) s.he
+theorem two_le : 4 ≤ 2 ^ s.exponentBits := Nat.pow_le_pow_right (n := 2) (by decide) Wide.he
 
 /-- The sign, as Lean's model has it. -/
 def sgn (b : BitVec s.numBits) : Sign := if isNeg s b then .negative else .positive
@@ -4464,14 +4484,14 @@ theorem unpack_eq (b : BitVec s.numBits) : UnpackedFloat.unpack s b =
   simp only [hs]
   by_cases hx : unpackExponent b = -1#_
   · have hx' : (unpackExponent b).toNat = 2 ^ s.exponentBits - 1 := by rw [hx, hall]
-    rw [ite_eq_left hx]
+    rw [if_pos hx]
     by_cases h0 : unpackMantissa b = 0#_
     · have h0' : (unpackMantissa b).toNat = 0 := by rw [h0]; rfl
       have : mag s b = inf s := by rw [hg, hx', h0', inf, Nat.add_zero]
-      rw [ite_eq_left h0, ite_eq_right (by rw [isNone, this]; simp), ite_eq_left this]
+      rw [if_pos h0, if_neg (by rw [isNone, this]; simp), if_pos this]
     · have h0' : (unpackMantissa b).toNat ≠ 0 := fun h => h0 (BitVec.eq_of_toNat_eq (by simpa using h))
       have : isNone s b = true := decide_eq_true (by rw [hg, hx', inf]; omega)
-      rw [ite_eq_right h0, ite_eq_left this]
+      rw [if_neg h0, if_pos this]
   · have hx' : (unpackExponent b).toNat ≠ 2 ^ s.exponentBits - 1 := fun h => hx (BitVec.eq_of_toNat_eq (h.trans hall.symm))
     have hlt : mag s b < inf s := by
       have := (not_congr (le_mag (b := b) (x := 2 ^ s.exponentBits - 1))).mpr (by omega)
@@ -4480,23 +4500,23 @@ theorem unpack_eq (b : BitVec s.numBits) : UnpackedFloat.unpack s b =
     simp only [hx, hn, Nat.ne_of_lt hlt, Bool.false_eq_true, ↓reduceIte]
     by_cases hz : unpackExponent b = 0#_
     · have hz' : (unpackExponent b).toNat = 0 := by rw [hz]; rfl
-      rw [ite_eq_left hz]
+      rw [if_pos hz]
       by_cases h0 : unpackMantissa b = 0#_
       · have h0' : (unpackMantissa b).toNat = 0 := by rw [h0]; rfl
         have : mag s b = 0 := by rw [hg, hz', h0']; rfl
-        rw [dite_eq_left h0, dite_eq_left this]
+        rw [dif_pos h0, dif_pos this]
       · have h0' : (unpackMantissa b).toNat ≠ 0 := fun h => h0 (BitVec.eq_of_toNat_eq (by simpa using h))
         have hn : mag s b ≠ 0 := by rw [hg]; omega
-        rw [dite_eq_right h0, dite_eq_right hn]
-        have e1 : (unpackMantissa b).toNat = manOf b := by rw [manOf, mag_mod, ite_eq_left (mag_lt_one.mpr hz')]; rfl
+        rw [dif_neg h0, dif_neg hn]
+        have e1 : (unpackMantissa b).toNat = manOf b := by rw [manOf, mag_mod, if_pos (mag_lt_one.mpr hz')]; rfl
         have e2 : expOf b = 1 := by rw [expOf, mag_div, hz']; rfl
         congr 1
         rw [e2, hz']; simp; omega
     · have hz' : (unpackExponent b).toNat ≠ 0 := fun h => hz (BitVec.eq_of_toNat_eq (by simpa using h))
       have hge : ¬ mag s b < 2 ^ s.mantissaBitsWithoutImplicit := fun h => hz' (mag_lt_one.mp h)
-      rw [ite_eq_right hz, dite_eq_right (by omega)]
+      rw [if_neg hz, dif_neg (by omega)]
       have e1 : (1#1 ++ unpackMantissa b).toNat = manOf b := by
-        rw [manOf, mag_mod, ite_eq_right hge, BitVec.toNat_append]
+        rw [manOf, mag_mod, if_neg hge, BitVec.toNat_append]
         show 1 <<< _ ||| _ = _
         rw [← Nat.shiftLeft_add_eq_or_of_lt hm, Nat.one_shiftLeft, Nat.add_comm]
       have e2 : expOf b = (unpackExponent b).toNat := by rw [expOf, mag_div]; omega
@@ -4792,12 +4812,12 @@ theorem rounded_near (m k : Nat) : (k.repeat ExtendedMantissa.shiftRightOne ⟨m
   all_goals
     simp only [decide_eq_true_iff, decide_eq_false_iff_not] at h1 h2
     simp only [ExtendedMantissa.accuracy, Accuracy.roundToNearestEven]
-  · rw [ite_eq_left (by omega)]
-  · rw [ite_eq_left (by omega)]
+  · rw [if_pos (by omega)]
+  · rw [if_pos (by omega)]
   · by_cases h4 : q % 2 = 0
-    · rw [ite_eq_left (by omega)]; omega
-    · rw [ite_eq_right (by omega)]; omega
-  · rw [ite_eq_right (by omega)]
+    · rw [if_pos (by omega)]; omega
+    · rw [if_neg (by omega)]; omega
+  · rw [if_neg (by omega)]
 
 theorem near_bounds {n l M : Nat} (h1 : 2 ^ l ≤ n) (h2 : n < 2 ^ (l + 1)) :
     2 ^ M ≤ near (n * 2 ^ (M - l)) (2 ^ (l - M)) ∧ near (n * 2 ^ (M - l)) (2 ^ (l - M)) ≤ 2 ^ (M + 1) := by
@@ -4815,7 +4835,7 @@ theorem bias : (s.exponentBias : Int) = 2 ^ (s.exponentBits - 1) - 1 := by
   have : ((2 ^ (s.exponentBits - 1) : Nat) : Int) = 2 ^ (s.exponentBits - 1) := by simp
   rw [Format.exponentBias]; omega
 theorem bias_nat : 2 * (s.exponentBias + 1) = 2 ^ s.exponentBits := by
-  have := s.he
+  have := Wide.he (s := s)
   have hp := Nat.two_pow_pos (s.exponentBits - 1)
   rw [Format.exponentBias, Nat.sub_add_cancel hp, ← Nat.pow_succ']; congr 1; omega
 
@@ -4994,7 +5014,7 @@ theorem parts (b : BitVec s.numBits) : packComponents s (Sign.ofBitVec (unpackSi
   rw [packComponents, hs]
   apply BitVec.eq_of_getLsbD_eq
   intro i hi
-  simp only [unpackSign, unpackExponent, unpackMantissa, BitVec.getLsbD_append, BitVec.getLsbD_extractLsb']
+  simp only [unpackSign, unpackExponent, unpackMantissa, BitVec.getLsbD_append]
   have : s.numBits = 1 + s.exponentBits + s.mantissaBitsWithoutImplicit := rfl
   by_cases h1 : i < s.mantissaBitsWithoutImplicit
   · simp [h1]
@@ -5009,7 +5029,7 @@ theorem pack_unpack_parts (b : BitVec s.numBits) :
   have he := (unpackExponent b).isLt
   have hm := (unpackMantissa b).isLt
   have hp := parts b
-  have h2 : 4 ≤ 2 ^ s.exponentBits := Nat.pow_le_pow_right (n := 2) (by decide) s.he
+  have h2 : 4 ≤ 2 ^ s.exponentBits := Nat.pow_le_pow_right (n := 2) (by decide) Wide.he
   have hM : 0 < 2 ^ s.mantissaBitsWithoutImplicit := Nat.two_pow_pos _
   have hall : (-1#s.exponentBits).toNat = 2 ^ s.exponentBits - 1 := by rw [BitVec.neg_one_eq_allOnes, BitVec.toNat_allOnes]
   unfold UnpackedFloat.unpack isNoneByParts
@@ -5064,7 +5084,7 @@ theorem pack_unpack_parts (b : BitVec s.numBits) :
       have h5 : BitVec.ofNat s.mantissaBitsWithoutImplicit (1#1 ++ unpackMantissa b).toNat = unpackMantissa b := by
         apply BitVec.eq_of_toNat_eq
         rw [BitVec.toNat_ofNat, hv, Nat.add_mod_left, Nat.mod_eq_of_lt hm]
-      rw [Int.toNat_natCast, ite_eq_right h3, ite_eq_left h4, BitVec.ofNat_toNat, BitVec.setWidth_eq, h5]
+      rw [Int.toNat_natCast, if_neg h3, if_pos h4, BitVec.ofNat_toNat, BitVec.setWidth_eq, h5]
       exact hp
 
 theorem isNone_pack (x : UnpackedFloat) : isNone s (UnpackedFloat.pack s x) = true → UnpackedFloat.pack s x = packedNaN s := by
@@ -5250,11 +5270,11 @@ theorem toS_right (w : Nat) (hw : 0 < w) (b : BitVec s.numBits) :
     · simp only [hi, ↓reduceIte]
       cases isNeg s b
       · simp only [Bool.false_eq_true, ↓reduceIte]
-        rw [ite_eq_left (by omega), ite_eq_left (by omega)]
+        rw [if_pos (by omega), if_pos (by omega)]
         apply BitVec.eq_of_toInt_eq
         rw [BitVec.toInt_intMax, BitVec.toInt_ofInt_eq_self hw (by omega) (by omega)]
       · simp only [↓reduceIte]
-        rw [ite_eq_left (by omega), ite_eq_left (by omega)]
+        rw [if_pos (by omega), if_pos (by omega)]
         apply BitVec.eq_of_toInt_eq
         rw [BitVec.toInt_intMin_of_pos hw, BitVec.toInt_ofInt_eq_self hw (by omega) (by omega)]
     · simp only [hi, ↓reduceIte]
@@ -5271,7 +5291,7 @@ theorem toS_right (w : Nat) (hw : 0 < w) (b : BitVec s.numBits) :
         apply BitVec.eq_of_toInt_eq
         rw [BitVec.toInt_intMin_of_pos hw, BitVec.toInt_ofInt_eq_self hw (by omega) (by omega)]
   · simp only [↓reduceIte]
-    rw [ite_eq_left (by omega), ite_eq_left (by omega)]
+    rw [if_pos (by omega), if_pos (by omega)]
     simp
 
 theorem ofU_right (hs : 65 < s.exponentBias) {w : Nat} (hw : w ≤ 64) (a : BitVec w) :
@@ -5325,6 +5345,12 @@ theorem f32_is {r : BitVec 32} {x : UnpackedFloat} (h : UnpackedFloat.pack F32 (
   rw [this]
 
 theorem is_true (b : Bool) : b = @decide (b = true) (instDecidableEqBool b true) := by cases b <;> rfl
+/-- (Lean v4.33.1 decides `<` on a `Float` by what decides it on its model.) -/
+theorem is_true_there {b : Bool} {d : Decidable (b = true)} : b = @decide (@decide (b = true) d = true) (instDecidableEqBool _ true) := by
+  rw [← is_true]
+  cases b
+  · exact (decide_eq_false Bool.false_ne_true).symm
+  · exact (decide_eq_true rfl).symm
 
 theorem lean_float_add_right (cpu : Cpu) (a b : BitVec 64) :
     ∃ r, lean_float_add cpu a b = some r ∧ f64 r = Float.add (f64 a) (f64 b) :=
@@ -5343,9 +5369,9 @@ theorem lean_float_negate_right (a : BitVec 64) : ∃ r, lean_float_negate a = s
 theorem lean_float_beq_right (a b : BitVec 64) : lean_float_beq a b = some (bit (Float.beq (f64 a) (f64 b))) :=
   congrArg some ((Bits.beq_right (s := F64) a b).trans (by rw [← unpack64, ← unpack64]; rfl))
 theorem lean_float_decLt_right (a b : BitVec 64) : lean_float_decLt a b = some (bit (@decide _ (Float.decLt (f64 a) (f64 b)))) :=
-  congrArg some ((Bits.lt_right (s := F64) a b).trans (by rw [← unpack64, ← unpack64]; exact congrArg bit (is_true _)))
+  congrArg some ((Bits.lt_right (s := F64) a b).trans (by rw [← unpack64, ← unpack64]; exact congrArg bit is_true_there))
 theorem lean_float_decLe_right (a b : BitVec 64) : lean_float_decLe a b = some (bit (@decide _ (Float.decLe (f64 a) (f64 b)))) :=
-  congrArg some ((Bits.le_right (s := F64) a b).trans (by rw [← unpack64, ← unpack64]; exact congrArg bit (is_true _)))
+  congrArg some ((Bits.le_right (s := F64) a b).trans (by rw [← unpack64, ← unpack64]; exact congrArg bit is_true_there))
 theorem lean_float_minimum_right (cpu : Cpu) (a b : BitVec 64) :
     ∃ r, lean_float_minimum cpu a b = some r ∧ f64 r = Float.minimum (f64 a) (f64 b) :=
   ⟨_, rfl, (f64_is (congrArg _ (Bits.min_right (s := F64) cpu a b))).trans (by rw [← unpack64, ← unpack64]; rfl)⟩
@@ -5384,9 +5410,9 @@ theorem lean_float32_negate_right (a : BitVec 32) : ∃ r, lean_float32_negate a
 theorem lean_float32_beq_right (a b : BitVec 32) : lean_float32_beq a b = some (bit (Float32.beq (f32 a) (f32 b))) :=
   congrArg some ((Bits.beq_right (s := F32) a b).trans (by rw [← unpack32, ← unpack32]; rfl))
 theorem lean_float32_decLt_right (a b : BitVec 32) : lean_float32_decLt a b = some (bit (@decide _ (Float32.decLt (f32 a) (f32 b)))) :=
-  congrArg some ((Bits.lt_right (s := F32) a b).trans (by rw [← unpack32, ← unpack32]; exact congrArg bit (is_true _)))
+  congrArg some ((Bits.lt_right (s := F32) a b).trans (by rw [← unpack32, ← unpack32]; exact congrArg bit is_true_there))
 theorem lean_float32_decLe_right (a b : BitVec 32) : lean_float32_decLe a b = some (bit (@decide _ (Float32.decLe (f32 a) (f32 b)))) :=
-  congrArg some ((Bits.le_right (s := F32) a b).trans (by rw [← unpack32, ← unpack32]; exact congrArg bit (is_true _)))
+  congrArg some ((Bits.le_right (s := F32) a b).trans (by rw [← unpack32, ← unpack32]; exact congrArg bit is_true_there))
 theorem lean_float32_minimum_right (cpu : Cpu) (a b : BitVec 32) :
     ∃ r, lean_float32_minimum cpu a b = some r ∧ f32 r = Float32.minimum (f32 a) (f32 b) :=
   ⟨_, rfl, (f32_is (congrArg _ (Bits.min_right (s := F32) cpu a b))).trans (by rw [← unpack32, ← unpack32]; rfl)⟩
@@ -5451,11 +5477,11 @@ theorem clamp_int8 (x : UnpackedFloat) : (UnpackedFloat.toInt8 x).toBitVec = Bit
     split
     · next h3 =>
       rw [h1] at h3
-      rw [ite_eq_left h3]
+      rw [if_pos h3]
       split
-      · next h4 => rw [h2] at h4; rw [ite_eq_left h4]; rfl
-      · next h4 => rw [h2] at h4; rw [ite_eq_right h4]; rfl
-    · next h3 => rw [h1] at h3; rw [ite_eq_right h3]; rfl
+      · next h4 => rw [h2] at h4; rw [if_pos h4]; rfl
+      · next h4 => rw [h2] at h4; rw [if_neg h4]; rfl
+    · next h3 => rw [h1] at h3; rw [if_neg h3]; rfl
   exact this _
 theorem clamp_int16 (x : UnpackedFloat) : (UnpackedFloat.toInt16 x).toBitVec = Bits.clamped 16 (x.toInt (-2 ^ (16 - 1)) (2 ^ (16 - 1) - 1)) := by
   have : ∀ i, (Int16.ofIntClamp i).toBitVec = Bits.clamped 16 i := fun i => by
@@ -5465,11 +5491,11 @@ theorem clamp_int16 (x : UnpackedFloat) : (UnpackedFloat.toInt16 x).toBitVec = B
     split
     · next h3 =>
       rw [h1] at h3
-      rw [ite_eq_left h3]
+      rw [if_pos h3]
       split
-      · next h4 => rw [h2] at h4; rw [ite_eq_left h4]; rfl
-      · next h4 => rw [h2] at h4; rw [ite_eq_right h4]; rfl
-    · next h3 => rw [h1] at h3; rw [ite_eq_right h3]; rfl
+      · next h4 => rw [h2] at h4; rw [if_pos h4]; rfl
+      · next h4 => rw [h2] at h4; rw [if_neg h4]; rfl
+    · next h3 => rw [h1] at h3; rw [if_neg h3]; rfl
   exact this _
 theorem clamp_int32 (x : UnpackedFloat) : (UnpackedFloat.toInt32 x).toBitVec = Bits.clamped 32 (x.toInt (-2 ^ (32 - 1)) (2 ^ (32 - 1) - 1)) := by
   have : ∀ i, (Int32.ofIntClamp i).toBitVec = Bits.clamped 32 i := fun i => by
@@ -5479,11 +5505,11 @@ theorem clamp_int32 (x : UnpackedFloat) : (UnpackedFloat.toInt32 x).toBitVec = B
     split
     · next h3 =>
       rw [h1] at h3
-      rw [ite_eq_left h3]
+      rw [if_pos h3]
       split
-      · next h4 => rw [h2] at h4; rw [ite_eq_left h4]; rfl
-      · next h4 => rw [h2] at h4; rw [ite_eq_right h4]; rfl
-    · next h3 => rw [h1] at h3; rw [ite_eq_right h3]; rfl
+      · next h4 => rw [h2] at h4; rw [if_pos h4]; rfl
+      · next h4 => rw [h2] at h4; rw [if_neg h4]; rfl
+    · next h3 => rw [h1] at h3; rw [if_neg h3]; rfl
   exact this _
 theorem clamp_int64 (x : UnpackedFloat) : (UnpackedFloat.toInt64 x).toBitVec = Bits.clamped 64 (x.toInt (-2 ^ (64 - 1)) (2 ^ (64 - 1) - 1)) := by
   have : ∀ i, (Int64.ofIntClamp i).toBitVec = Bits.clamped 64 i := fun i => by
@@ -5493,11 +5519,11 @@ theorem clamp_int64 (x : UnpackedFloat) : (UnpackedFloat.toInt64 x).toBitVec = B
     split
     · next h3 =>
       rw [h1] at h3
-      rw [ite_eq_left h3]
+      rw [if_pos h3]
       split
-      · next h4 => rw [h2] at h4; rw [ite_eq_left h4]; rfl
-      · next h4 => rw [h2] at h4; rw [ite_eq_right h4]; rfl
-    · next h3 => rw [h1] at h3; rw [ite_eq_right h3]; rfl
+      · next h4 => rw [h2] at h4; rw [if_pos h4]; rfl
+      · next h4 => rw [h2] at h4; rw [if_neg h4]; rfl
+    · next h3 => rw [h1] at h3; rw [if_neg h3]; rfl
   exact this _
 theorem clamp_isize (h : System.Platform.numBits = 64) (x : UnpackedFloat) :
     (UnpackedFloat.toISize x).toBitVec.cast h = Bits.clamped 64 (x.toInt (-2 ^ (64 - 1)) (2 ^ (64 - 1) - 1)) := by
@@ -5508,17 +5534,45 @@ theorem clamp_isize (h : System.Platform.numBits = 64) (x : UnpackedFloat) :
     split
     · next h3 =>
       rw [h1] at h3
-      rw [ite_eq_left h3]
+      rw [if_pos h3]
       split
-      · next h4 => rw [h2] at h4; rw [ite_eq_left h4]; rfl
-      · next h4 => rw [h2] at h4; rw [ite_eq_right h4]; exact ISize.toBitVec_maxValue
-    · next h3 => rw [h1] at h3; rw [ite_eq_right h3]; exact ISize.toBitVec_minValue
+      · next h4 => rw [h2] at h4; rw [if_pos h4]; rfl
+      · next h4 => rw [h2] at h4; rw [if_neg h4]; exact ISize.toBitVec_maxValue
+    · next h3 => rw [h1] at h3; rw [if_neg h3]; exact ISize.toBitVec_minValue
   show (ISize.ofIntClamp (x.toInt ISize.minValue.toInt ISize.maxValue.toInt)).toBitVec.cast h = _
   rw [hb, ISize.toInt_minValue, ISize.toInt_maxValue]
   exact (width0 (fun w => Bits.clamped w (x.toInt (-2 ^ (w - 1)) (2 ^ (w - 1) - 1))) h).symm
+/-- (Lean v4.33.1's `UInt8.ofNatClamp` chooses between two words, and not `BitVec.ofNatClamp` for it.) -/
+theorem clamp8 (n : Nat) : (UInt8.ofNatClamp n).toBitVec = BitVec.ofNatClamp 8 n := by
+  rw [UInt8.ofNatClamp, BitVec.ofNatClamp]
+  by_cases h : n < 2 ^ 8
+  · rw [dif_pos h, dif_pos (show n < UInt8.size from h)]; rfl
+  · rw [dif_neg h, dif_neg (show ¬ n < UInt8.size from h)]; rfl
+theorem clamp16 (n : Nat) : (UInt16.ofNatClamp n).toBitVec = BitVec.ofNatClamp 16 n := by
+  rw [UInt16.ofNatClamp, BitVec.ofNatClamp]
+  by_cases h : n < 2 ^ 16
+  · rw [dif_pos h, dif_pos (show n < UInt16.size from h)]; rfl
+  · rw [dif_neg h, dif_neg (show ¬ n < UInt16.size from h)]; rfl
+theorem clamp32 (n : Nat) : (UInt32.ofNatClamp n).toBitVec = BitVec.ofNatClamp 32 n := by
+  rw [UInt32.ofNatClamp, BitVec.ofNatClamp]
+  by_cases h : n < 2 ^ 32
+  · rw [dif_pos h, dif_pos (show n < UInt32.size from h)]; rfl
+  · rw [dif_neg h, dif_neg (show ¬ n < UInt32.size from h)]; rfl
+theorem clamp64 (n : Nat) : (UInt64.ofNatClamp n).toBitVec = BitVec.ofNatClamp 64 n := by
+  rw [UInt64.ofNatClamp, BitVec.ofNatClamp]
+  by_cases h : n < 2 ^ 64
+  · rw [dif_pos h, dif_pos (show n < UInt64.size from h)]; rfl
+  · rw [dif_neg h, dif_neg (show ¬ n < UInt64.size from h)]; rfl
+theorem clampSize (n : Nat) : (USize.ofNatClamp n).toBitVec = BitVec.ofNatClamp System.Platform.numBits n := by
+  rw [USize.ofNatClamp, BitVec.ofNatClamp]
+  by_cases h : n < 2 ^ System.Platform.numBits
+  · rw [dif_pos h, dif_pos (show n < USize.size from h)]; rfl
+  · rw [dif_neg h, dif_neg (show ¬ n < USize.size from h)]; rfl
+
 theorem clamp_usize (h : System.Platform.numBits = 64) (x : UnpackedFloat) :
-    (UnpackedFloat.toUSize x).toBitVec.cast h = BitVec.ofNatClamp 64 (x.toInt 0 (((2 ^ 64 : Nat) : Int) - 1)).toNat :=
-  (width0 (fun w => BitVec.ofNatClamp w (x.toInt 0 (((2 ^ w : Nat) : Int) - 1)).toNat) h).symm
+    (UnpackedFloat.toUSize x).toBitVec.cast h = BitVec.ofNatClamp 64 (x.toInt 0 (((2 ^ 64 : Nat) : Int) - 1)).toNat := by
+  rw [UnpackedFloat.toUSize, clampSize]
+  exact (width0 (fun w => BitVec.ofNatClamp w (x.toInt 0 (((2 ^ w : Nat) : Int) - 1)).toNat) h).symm
 theorem word_usize (h : System.Platform.numBits = 64) (a : USize) : (a.toBitVec.cast h).toNat = a.toNat := by rw [BitVec.toNat_cast]; rfl
 theorem word_isize (h : System.Platform.numBits = 64) (a : ISize) : (a.toBitVec.cast h).toInt = a.toInt :=
   width1' (fun _ a => a.toInt) h a.toBitVec
@@ -5531,7 +5585,7 @@ theorem lean_float_to_uint8_right (v : BitVec 64) :
   refine congrArg some ?_
   show toUint F64 8 v = _
   rw [Bits.toU_right (s := F64), ← unpack64]
-  rfl
+  exact (clamp8 _).symm
 theorem lean_uint8_to_float_right (a : UInt8) :
     ∃ r, lean_uint8_to_float (a.toBitVec) = some r ∧ f64 r = UInt8.toFloat a := by
   refine ⟨_, rfl, (f64_is ((congrArg _ (congrArg _ (Bits.ofU_right (s := F64) bias64 (by decide) _))).trans (Bits.pack_unpack_pack (s := F64) _))).trans ?_⟩
@@ -5542,7 +5596,7 @@ theorem lean_float_to_uint16_right (v : BitVec 64) :
   refine congrArg some ?_
   show toUint F64 16 v = _
   rw [Bits.toU_right (s := F64), ← unpack64]
-  rfl
+  exact (clamp16 _).symm
 theorem lean_uint16_to_float_right (a : UInt16) :
     ∃ r, lean_uint16_to_float (a.toBitVec) = some r ∧ f64 r = UInt16.toFloat a := by
   refine ⟨_, rfl, (f64_is ((congrArg _ (congrArg _ (Bits.ofU_right (s := F64) bias64 (by decide) _))).trans (Bits.pack_unpack_pack (s := F64) _))).trans ?_⟩
@@ -5553,7 +5607,7 @@ theorem lean_float_to_uint32_right (v : BitVec 64) :
   refine congrArg some ?_
   show toUint F64 32 v = _
   rw [Bits.toU_right (s := F64), ← unpack64]
-  rfl
+  exact (clamp32 _).symm
 theorem lean_uint32_to_float_right (a : UInt32) :
     ∃ r, lean_uint32_to_float (a.toBitVec) = some r ∧ f64 r = UInt32.toFloat a := by
   refine ⟨_, rfl, (f64_is ((congrArg _ (congrArg _ (Bits.ofU_right (s := F64) bias64 (by decide) _))).trans (Bits.pack_unpack_pack (s := F64) _))).trans ?_⟩
@@ -5564,7 +5618,7 @@ theorem lean_float_to_uint64_right (v : BitVec 64) :
   refine congrArg some ?_
   show toUint F64 64 v = _
   rw [Bits.toU_right (s := F64), ← unpack64]
-  rfl
+  exact (clamp64 _).symm
 theorem lean_uint64_to_float_right (a : UInt64) :
     ∃ r, lean_uint64_to_float (a.toBitVec) = some r ∧ f64 r = UInt64.toFloat a := by
   refine ⟨_, rfl, (f64_is ((congrArg _ (congrArg _ (Bits.ofU_right (s := F64) bias64 (Nat.le_refl _) _))).trans (Bits.pack_unpack_pack (s := F64) _))).trans ?_⟩
@@ -5581,58 +5635,58 @@ theorem lean_usize_to_float_right (h : System.Platform.numBits = 64) (a : USize)
   refine ⟨_, rfl, (f64_is ((congrArg _ (congrArg _ (Bits.ofU_right (s := F64) bias64 (Nat.le_refl _) _))).trans (Bits.pack_unpack_pack (s := F64) _))).trans ?_⟩
   rw [word_usize h a]; rfl
 theorem lean_float_to_int8_right (v : BitVec 64) :
-    lean_float_to_int8 v = some ((Float.toInt8 (f64 v)).toBitVec) := by
+    lean_float_to_int8 v = some ((f64 v).toModel.toInt8.toBitVec) := by
   rw [lean_float_to_int8]
   refine congrArg some ?_
   show toSint F64 8 v = _
   rw [Bits.toS_right (s := F64) 8 (by decide), ← unpack64]
   exact (clamp_int8 _).symm
 theorem lean_int8_to_float_right (a : Int8) :
-    ∃ r, lean_int8_to_float (a.toBitVec) = some r ∧ f64 r = Int8.toFloat a := by
+    ∃ r, lean_int8_to_float (a.toBitVec) = some r ∧ f64 r = .ofModel (.ofInt8 a) := by
   refine ⟨_, rfl, (f64_is ((congrArg _ (congrArg _ (Bits.ofS_right (s := F64) bias64 (by decide) _))).trans (Bits.pack_unpack_pack (s := F64) _))).trans ?_⟩
   rfl
 theorem lean_float_to_int16_right (v : BitVec 64) :
-    lean_float_to_int16 v = some ((Float.toInt16 (f64 v)).toBitVec) := by
+    lean_float_to_int16 v = some ((f64 v).toModel.toInt16.toBitVec) := by
   rw [lean_float_to_int16]
   refine congrArg some ?_
   show toSint F64 16 v = _
   rw [Bits.toS_right (s := F64) 16 (by decide), ← unpack64]
   exact (clamp_int16 _).symm
 theorem lean_int16_to_float_right (a : Int16) :
-    ∃ r, lean_int16_to_float (a.toBitVec) = some r ∧ f64 r = Int16.toFloat a := by
+    ∃ r, lean_int16_to_float (a.toBitVec) = some r ∧ f64 r = .ofModel (.ofInt16 a) := by
   refine ⟨_, rfl, (f64_is ((congrArg _ (congrArg _ (Bits.ofS_right (s := F64) bias64 (by decide) _))).trans (Bits.pack_unpack_pack (s := F64) _))).trans ?_⟩
   rfl
 theorem lean_float_to_int32_right (v : BitVec 64) :
-    lean_float_to_int32 v = some ((Float.toInt32 (f64 v)).toBitVec) := by
+    lean_float_to_int32 v = some ((f64 v).toModel.toInt32.toBitVec) := by
   rw [lean_float_to_int32]
   refine congrArg some ?_
   show toSint F64 32 v = _
   rw [Bits.toS_right (s := F64) 32 (by decide), ← unpack64]
   exact (clamp_int32 _).symm
 theorem lean_int32_to_float_right (a : Int32) :
-    ∃ r, lean_int32_to_float (a.toBitVec) = some r ∧ f64 r = Int32.toFloat a := by
+    ∃ r, lean_int32_to_float (a.toBitVec) = some r ∧ f64 r = .ofModel (.ofInt32 a) := by
   refine ⟨_, rfl, (f64_is ((congrArg _ (congrArg _ (Bits.ofS_right (s := F64) bias64 (by decide) _))).trans (Bits.pack_unpack_pack (s := F64) _))).trans ?_⟩
   rfl
 theorem lean_float_to_int64_right (v : BitVec 64) :
-    lean_float_to_int64 v = some ((Float.toInt64 (f64 v)).toBitVec) := by
+    lean_float_to_int64 v = some ((f64 v).toModel.toInt64.toBitVec) := by
   rw [lean_float_to_int64]
   refine congrArg some ?_
   show toSint F64 64 v = _
   rw [Bits.toS_right (s := F64) 64 (by decide), ← unpack64]
   exact (clamp_int64 _).symm
 theorem lean_int64_to_float_right (a : Int64) :
-    ∃ r, lean_int64_to_float (a.toBitVec) = some r ∧ f64 r = Int64.toFloat a := by
+    ∃ r, lean_int64_to_float (a.toBitVec) = some r ∧ f64 r = .ofModel (.ofInt64 a) := by
   refine ⟨_, rfl, (f64_is ((congrArg _ (congrArg _ (Bits.ofS_right (s := F64) bias64 (Nat.le_refl _) _))).trans (Bits.pack_unpack_pack (s := F64) _))).trans ?_⟩
   rfl
 theorem lean_float_to_isize_right (h : System.Platform.numBits = 64) (v : BitVec 64) :
-    lean_float_to_isize v = some ((Float.toISize (f64 v)).toBitVec.cast h) := by
+    lean_float_to_isize v = some ((f64 v).toModel.toISize.toBitVec.cast h) := by
   rw [lean_float_to_isize]
   refine congrArg some ?_
   show toSint F64 64 v = _
   rw [Bits.toS_right (s := F64) 64 (by decide), ← unpack64]
   exact (clamp_isize h _).symm
 theorem lean_isize_to_float_right (h : System.Platform.numBits = 64) (a : ISize) :
-    ∃ r, lean_isize_to_float (a.toBitVec.cast h) = some r ∧ f64 r = ISize.toFloat a := by
+    ∃ r, lean_isize_to_float (a.toBitVec.cast h) = some r ∧ f64 r = .ofModel (.ofISize a) := by
   refine ⟨_, rfl, (f64_is ((congrArg _ (congrArg _ (Bits.ofS_right (s := F64) bias64 (Nat.le_refl _) _))).trans (Bits.pack_unpack_pack (s := F64) _))).trans ?_⟩
   rw [word_isize h a]; rfl
 theorem lean_float32_to_uint8_right (v : BitVec 32) :
@@ -5641,7 +5695,7 @@ theorem lean_float32_to_uint8_right (v : BitVec 32) :
   refine congrArg some ?_
   show toUint F32 8 v = _
   rw [Bits.toU_right (s := F32), ← unpack32]
-  rfl
+  exact (clamp8 _).symm
 theorem lean_uint8_to_float32_right (a : UInt8) :
     ∃ r, lean_uint8_to_float32 (a.toBitVec) = some r ∧ f32 r = UInt8.toFloat32 a := by
   refine ⟨_, rfl, (f32_is ((congrArg _ (congrArg _ (Bits.ofU_right (s := F32) bias32 (by decide) _))).trans (Bits.pack_unpack_pack (s := F32) _))).trans ?_⟩
@@ -5652,7 +5706,7 @@ theorem lean_float32_to_uint16_right (v : BitVec 32) :
   refine congrArg some ?_
   show toUint F32 16 v = _
   rw [Bits.toU_right (s := F32), ← unpack32]
-  rfl
+  exact (clamp16 _).symm
 theorem lean_uint16_to_float32_right (a : UInt16) :
     ∃ r, lean_uint16_to_float32 (a.toBitVec) = some r ∧ f32 r = UInt16.toFloat32 a := by
   refine ⟨_, rfl, (f32_is ((congrArg _ (congrArg _ (Bits.ofU_right (s := F32) bias32 (by decide) _))).trans (Bits.pack_unpack_pack (s := F32) _))).trans ?_⟩
@@ -5663,7 +5717,7 @@ theorem lean_float32_to_uint32_right (v : BitVec 32) :
   refine congrArg some ?_
   show toUint F32 32 v = _
   rw [Bits.toU_right (s := F32), ← unpack32]
-  rfl
+  exact (clamp32 _).symm
 theorem lean_uint32_to_float32_right (a : UInt32) :
     ∃ r, lean_uint32_to_float32 (a.toBitVec) = some r ∧ f32 r = UInt32.toFloat32 a := by
   refine ⟨_, rfl, (f32_is ((congrArg _ (congrArg _ (Bits.ofU_right (s := F32) bias32 (by decide) _))).trans (Bits.pack_unpack_pack (s := F32) _))).trans ?_⟩
@@ -5674,7 +5728,7 @@ theorem lean_float32_to_uint64_right (v : BitVec 32) :
   refine congrArg some ?_
   show toUint F32 64 v = _
   rw [Bits.toU_right (s := F32), ← unpack32]
-  rfl
+  exact (clamp64 _).symm
 theorem lean_uint64_to_float32_right (a : UInt64) :
     ∃ r, lean_uint64_to_float32 (a.toBitVec) = some r ∧ f32 r = UInt64.toFloat32 a := by
   refine ⟨_, rfl, (f32_is ((congrArg _ (congrArg _ (Bits.ofU_right (s := F32) bias32 (Nat.le_refl _) _))).trans (Bits.pack_unpack_pack (s := F32) _))).trans ?_⟩
@@ -5691,58 +5745,58 @@ theorem lean_usize_to_float32_right (h : System.Platform.numBits = 64) (a : USiz
   refine ⟨_, rfl, (f32_is ((congrArg _ (congrArg _ (Bits.ofU_right (s := F32) bias32 (Nat.le_refl _) _))).trans (Bits.pack_unpack_pack (s := F32) _))).trans ?_⟩
   rw [word_usize h a]; rfl
 theorem lean_float32_to_int8_right (v : BitVec 32) :
-    lean_float32_to_int8 v = some ((Float32.toInt8 (f32 v)).toBitVec) := by
+    lean_float32_to_int8 v = some ((f32 v).toModel.toInt8.toBitVec) := by
   rw [lean_float32_to_int8]
   refine congrArg some ?_
   show toSint F32 8 v = _
   rw [Bits.toS_right (s := F32) 8 (by decide), ← unpack32]
   exact (clamp_int8 _).symm
 theorem lean_int8_to_float32_right (a : Int8) :
-    ∃ r, lean_int8_to_float32 (a.toBitVec) = some r ∧ f32 r = Int8.toFloat32 a := by
+    ∃ r, lean_int8_to_float32 (a.toBitVec) = some r ∧ f32 r = .ofModel (.ofInt8 a) := by
   refine ⟨_, rfl, (f32_is ((congrArg _ (congrArg _ (Bits.ofS_right (s := F32) bias32 (by decide) _))).trans (Bits.pack_unpack_pack (s := F32) _))).trans ?_⟩
   rfl
 theorem lean_float32_to_int16_right (v : BitVec 32) :
-    lean_float32_to_int16 v = some ((Float32.toInt16 (f32 v)).toBitVec) := by
+    lean_float32_to_int16 v = some ((f32 v).toModel.toInt16.toBitVec) := by
   rw [lean_float32_to_int16]
   refine congrArg some ?_
   show toSint F32 16 v = _
   rw [Bits.toS_right (s := F32) 16 (by decide), ← unpack32]
   exact (clamp_int16 _).symm
 theorem lean_int16_to_float32_right (a : Int16) :
-    ∃ r, lean_int16_to_float32 (a.toBitVec) = some r ∧ f32 r = Int16.toFloat32 a := by
+    ∃ r, lean_int16_to_float32 (a.toBitVec) = some r ∧ f32 r = .ofModel (.ofInt16 a) := by
   refine ⟨_, rfl, (f32_is ((congrArg _ (congrArg _ (Bits.ofS_right (s := F32) bias32 (by decide) _))).trans (Bits.pack_unpack_pack (s := F32) _))).trans ?_⟩
   rfl
 theorem lean_float32_to_int32_right (v : BitVec 32) :
-    lean_float32_to_int32 v = some ((Float32.toInt32 (f32 v)).toBitVec) := by
+    lean_float32_to_int32 v = some ((f32 v).toModel.toInt32.toBitVec) := by
   rw [lean_float32_to_int32]
   refine congrArg some ?_
   show toSint F32 32 v = _
   rw [Bits.toS_right (s := F32) 32 (by decide), ← unpack32]
   exact (clamp_int32 _).symm
 theorem lean_int32_to_float32_right (a : Int32) :
-    ∃ r, lean_int32_to_float32 (a.toBitVec) = some r ∧ f32 r = Int32.toFloat32 a := by
+    ∃ r, lean_int32_to_float32 (a.toBitVec) = some r ∧ f32 r = .ofModel (.ofInt32 a) := by
   refine ⟨_, rfl, (f32_is ((congrArg _ (congrArg _ (Bits.ofS_right (s := F32) bias32 (by decide) _))).trans (Bits.pack_unpack_pack (s := F32) _))).trans ?_⟩
   rfl
 theorem lean_float32_to_int64_right (v : BitVec 32) :
-    lean_float32_to_int64 v = some ((Float32.toInt64 (f32 v)).toBitVec) := by
+    lean_float32_to_int64 v = some ((f32 v).toModel.toInt64.toBitVec) := by
   rw [lean_float32_to_int64]
   refine congrArg some ?_
   show toSint F32 64 v = _
   rw [Bits.toS_right (s := F32) 64 (by decide), ← unpack32]
   exact (clamp_int64 _).symm
 theorem lean_int64_to_float32_right (a : Int64) :
-    ∃ r, lean_int64_to_float32 (a.toBitVec) = some r ∧ f32 r = Int64.toFloat32 a := by
+    ∃ r, lean_int64_to_float32 (a.toBitVec) = some r ∧ f32 r = .ofModel (.ofInt64 a) := by
   refine ⟨_, rfl, (f32_is ((congrArg _ (congrArg _ (Bits.ofS_right (s := F32) bias32 (Nat.le_refl _) _))).trans (Bits.pack_unpack_pack (s := F32) _))).trans ?_⟩
   rfl
 theorem lean_float32_to_isize_right (h : System.Platform.numBits = 64) (v : BitVec 32) :
-    lean_float32_to_isize v = some ((Float32.toISize (f32 v)).toBitVec.cast h) := by
+    lean_float32_to_isize v = some ((f32 v).toModel.toISize.toBitVec.cast h) := by
   rw [lean_float32_to_isize]
   refine congrArg some ?_
   show toSint F32 64 v = _
   rw [Bits.toS_right (s := F32) 64 (by decide), ← unpack32]
   exact (clamp_isize h _).symm
 theorem lean_isize_to_float32_right (h : System.Platform.numBits = 64) (a : ISize) :
-    ∃ r, lean_isize_to_float32 (a.toBitVec.cast h) = some r ∧ f32 r = ISize.toFloat32 a := by
+    ∃ r, lean_isize_to_float32 (a.toBitVec.cast h) = some r ∧ f32 r = .ofModel (.ofISize a) := by
   refine ⟨_, rfl, (f32_is ((congrArg _ (congrArg _ (Bits.ofS_right (s := F32) bias32 (Nat.le_refl _) _))).trans (Bits.pack_unpack_pack (s := F32) _))).trans ?_⟩
   rw [word_isize h a]; rfl
 
@@ -5772,7 +5826,7 @@ theorem loadN_storeN (m : Mem) (p n v : Nat) : ∀ j i, i + j = n → loadN (sto
   | j + 1, i, h => by
     rw [loadN, show p + i + 1 = p + (i + 1) by omega, loadN_storeN m p n v j (i + 1) (by omega)]
     have : storeN m p n v (p + i) = BitVec.ofNat 8 (v / 256 ^ i) := by
-      rw [storeN, ite_eq_left (by omega), show p + i - p = i by omega]
+      rw [storeN, if_pos (by omega), show p + i - p = i by omega]
     rw [this, BitVec.toNat_ofNat, Nat.pow_succ 256 i, ← Nat.div_div_eq_div_mul, Nat.pow_succ 256 j, Nat.mul_comm (256 ^ j) 256, Nat.mod_mul]
 
 theorem loadN_stored (m : Mem) (p n v : Nat) : loadN (storeN m p n v) p n = v % 256 ^ n := by
@@ -5780,7 +5834,7 @@ theorem loadN_stored (m : Mem) (p n v : Nat) : loadN (storeN m p n v) p n = v % 
   simpa using this
 
 theorem storeN_away {m : Mem} {p n v q : Nat} (h : q < p ∨ p + n ≤ q) : storeN m p n v q = m q := by
-  rw [storeN, ite_eq_right (by omega)]
+  rw [storeN, if_neg (by omega)]
 
 /-- An array of scalars of `k` bytes each at `a`, which `is` says are `xs`: how many at 8, room for how many at 16, and they from 24 on
 (`lean_sarray_object`). It lies below 2^63, as all that a process has. -/
@@ -6314,13 +6368,15 @@ end
 
 Each definition of the generator's has a theorem of its name, about it and about the declaration of Lean's that names the C function (`@[extern
 "lean_uint8_add"]` stands at `UInt8.add`), and no theorem rests on more than Lean's own axioms. (`mixHash`, `Float.toFloat32` and
-`Float32.toFloat` have no definition in Lean, and `minimum`, `maximum` and their `…Number` none in this version: there what the C function does is
-written down above.) -/
+`Float32.toFloat` have no definition in Lean, and `minimum`, `maximum` and their `…Number` and the conversions from and to numbers with a sign none in this
+version: there what the C function does is written down above, and for these last by Lean's own model, which v4.34.0 made their definition.) -/
 
 open Lean Elab Command in
 run_cmd
   let env ← getEnv
   let undefined := ["lean_uint64_mix_hash", "lean_float_to_float32", "lean_float32_to_float"]
+  let undefined := undefined ++ ["int8", "int16", "int32", "int64", "isize"].flatMap fun s =>
+    ["lean_float_to_" ++ s, "lean_float32_to_" ++ s, "lean_" ++ s ++ "_to_float", "lean_" ++ s ++ "_to_float32"]
   let undefined := undefined ++ ["minimum", "minimum_number", "maximum", "maximum_number"].flatMap fun s => ["lean_float_" ++ s, "lean_float32_" ++ s]
   let written := env.constants.foldStage2 (fun (all : Array (Name × String)) n c =>
     match n, c with
