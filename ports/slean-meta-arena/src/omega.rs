@@ -1375,7 +1375,7 @@ impl Run {
     fn split<C: ArenaCtx>(&mut self, chk: &mut Checker<'_, C>, mut m: MetaProblem) -> R<ExprId> {
         while let Some(h) = m.disjunctions.pop() {
             let ty = infer::infer_type(chk, h)?;
-            let ty = crate::funinfo::default_whnf(chk, ty)?;
+            let ty = crate::typing::default_whnf(chk, ty)?;
             trace::line(chk, Class::Omega, || {
                 [Piece::Text("Case splitting on "), Piece::Term(ty)]
             });
