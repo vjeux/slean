@@ -1517,7 +1517,7 @@ unsafe fn finish(
         && (fixed || policy.allow_code)
         && let Err(e) = writes(true)
     {
-        return fail(e.to_string());
+        return fail(slean_base::mem::why_not_mapped(&e));
     }
     // SAFETY: the reader stays inside the data section.
     match unsafe { r.read(&lib_relocs, closure_table) } {
@@ -1526,7 +1526,7 @@ unsafe fn finish(
                 && !policy.allow_code
                 && let Err(e) = writes(false)
             {
-                return fail(e.to_string());
+                return fail(slean_base::mem::why_not_mapped(&e));
             }
             validated().lock().unwrap().insert(
                 buffer as usize,

@@ -2,6 +2,9 @@
 //! from slean-os on every system, under the limits of the process's cgroup (Linux: v2, or v1's memory hierarchy) and
 //! its ancestors.
 
+use crate::sync::Mutex;
+use std::time::{Duration, Instant};
+
 /// The bytes that this process and those beside it can still have: what the machine has available or, where that is less,
 /// the room under the memory limits of the process's cgroup and its ancestors (`memory.max` less `memory.current`).
 pub fn available() -> u64 {
@@ -26,12 +29,55 @@ pub fn held() -> slean_os::Held {
     slean_os::held(None).unwrap_or(unknown)
 }
 
-/// spec 010 FR93: whether this process's threads have half of the mappings that the system allows it. A thread has two and
-/// about one more in its heap (`SLEAN_TUNE=mappings-allowed`, for tests: another number than the system's).
-pub fn half_of_the_mappings() -> bool {
-    slean_os::threads_and_most_mappings().is_some_and(|(threads, most)| {
-        threads.saturating_mul(3) > crate::tune("mappings-allowed").unwrap_or(most) / 2
-    })
+/// spec 010 FR93: whether this process has so many of the mappings that the system allows it that the next module had better be another process's. Its threads
+/// have half of them (a thread has two and about one more in its heap), or all that it has are 15 of 16, whatever they are.
+pub fn few_mappings_left() -> bool {
+    // When they were last counted, and what came out: 60,000 take 12 ms, and there are 4,000 left where it says so.
+    static LAST: Mutex<Option<(Instant, bool)>> = Mutex::new(None);
+    let Some((threads, _)) = slean_os::threads_and_most_mappings() else {
+        return false;
+    };
+    let most = most_mappings();
+    if threads.saturating_mul(3) > most / 2 {
+        return true;
+    }
+    let mut last = LAST.lock().unwrap_or_else(|e| e.into_inner());
+    match *last {
+        Some((at, few)) if at.elapsed() < Duration::from_secs(1) => few,
+        _ => {
+            let few = has_nearly_all(most);
+            *last = Some((Instant::now(), few));
+            few
+        }
+    }
+}
+
+/// Whether the process has 15 of 16 mappings, of `most` that it may have.
+fn has_nearly_all(most: usize) -> bool {
+    slean_os::mappings().is_some_and(|n| n > most / 16 * 15)
+}
+
+/// What to say where the system refused a mapping with `e`: it has the same error for a process that has as many as it may and for one that it has no
+/// memory for.
+pub fn why_not_mapped(e: &std::io::Error) -> String {
+    let most = most_mappings();
+    match e.kind() == std::io::ErrorKind::OutOfMemory && has_nearly_all(most) {
+        true => format!(
+            "this system allows a process {most} mappings of memory and files (`vm.max_map_count`), and this one has them all"
+        ),
+        false => e.to_string(),
+    }
+}
+
+/// How many mappings the system allows a process (`vm.max_map_count` on Linux, 65,530 where it doesn't say; elsewhere as many as there may be), or
+/// `SLEAN_TUNE=mappings-allowed`, for tests.
+pub fn most_mappings() -> usize {
+    let most = || match slean_os::threads_and_most_mappings() {
+        Some((_, most)) => most,
+        None if cfg!(target_os = "linux") => 65_530,
+        None => usize::MAX,
+    };
+    crate::tune("mappings-allowed").unwrap_or_else(most)
 }
 
 /// What the process `pid` holds, `None` once it is gone.
