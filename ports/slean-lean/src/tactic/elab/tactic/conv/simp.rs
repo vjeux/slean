@@ -38,6 +38,10 @@ static K_TACTIC_DSIMP: lean_obj::LeanStatic<lean_types::init::prelude::Name> =
     lean_obj::LeanStatic::new();
 static K_SIMP_TRACE: lean_obj::LeanStatic<lean_types::init::prelude::Name> =
     lean_obj::LeanStatic::new();
+static K_SIMP_ARGS: lean_obj::LeanStatic<lean_types::init::prelude::Name> =
+    lean_obj::LeanStatic::new();
+static K_DSIMP_ARGS: lean_obj::LeanStatic<lean_types::init::prelude::Name> =
+    lean_obj::LeanStatic::new();
 static K_DSIMP_TRACE: lean_obj::LeanStatic<lean_types::init::prelude::Name> =
     lean_obj::LeanStatic::new();
 static K_TACTIC: lean_obj::LeanStatic<lean_types::init::prelude::Name> =
@@ -48,6 +52,8 @@ pub fn init() {
     K_TACTIC_SIMP.set(lean_name!("Lean.Parser.Tactic.simp"));
     K_TACTIC_DSIMP.set(lean_name!("Lean.Parser.Tactic.dsimp"));
     K_SIMP_TRACE.set(lean_name!("Lean.Parser.Tactic.Conv.simpTrace"));
+    K_SIMP_ARGS.set(lean_name!("Lean.Parser.Tactic.simpArgs"));
+    K_DSIMP_ARGS.set(lean_name!("Lean.Parser.Tactic.dsimpArgs"));
     K_DSIMP_TRACE.set(lean_name!("Lean.Parser.Tactic.Conv.dsimpTrace"));
     K_TACTIC.set(lean_name!("tactic"));
 }
@@ -192,24 +198,20 @@ fn tactic_simp_of(
     tk: &Syntax,
     cfg: Syntax,
     discharger: Option<Syntax>,
-    only: &Syntax,
-    args: &Syntax,
+    only: Option<Syntax>,
+    args: Option<Syntax>,
 ) -> Syntax {
     use crate::tactic::syntax;
     let disch = q.null(discharger.into_iter().collect());
-    let only = if syntax::num_args(only) == 1 {
-        q.null(vec![q.token("only", &syntax::arg(only, 0))])
-    } else {
-        q.null(vec![])
-    };
+    let only = q.null(only.iter().map(|tk| q.token("only", tk)).collect());
     // `$[[$args,*]]?`: the input's `simpArgs`/`dsimpArgs` node is `"[" args "]"`.
-    let args = if syntax::num_args(args) == 1 {
-        let a = syntax::arg(args, 0);
-        let elems = syntax::args(&syntax::arg(&a, 1)).iter().cloned().collect();
-        q.null(vec![q.atom("["), q.null(elems), q.atom("]")])
-    } else {
-        q.null(vec![])
-    };
+    let args = q.null(match args {
+        Some(a) => {
+            let elems = syntax::args(&syntax::arg(&a, 1)).iter().cloned().collect();
+            vec![q.atom("["), q.null(elems), q.atom("]")]
+        }
+        None => vec![],
+    });
     q.node(
         kind,
         vec![q.token(tok, tk), cfg, disch, only, args, q.null(vec![])],
@@ -222,23 +224,19 @@ pub fn eval_simp_trace(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
     use lean_types::lean::meta::tactic::simp::types::StatsApi as _;
     let stx = stx.clone();
     with_main_context(t, move |t| {
-        if !syntax::is_of_kind(&stx, K_SIMP_TRACE.get()) {
+        // `(conv| simp?%$tk $cfg:optConfig $(discharger)? $[only%$o]? $[[$args,*]]?)`
+        let (true, Some(cfg), Some(only), Some(args)) = (
+            syntax::is_of_kind(&stx, K_SIMP_TRACE.get()),
+            syntax::match_opt_config(&syntax::arg(&stx, 1)),
+            syntax::match_optional_any(&syntax::arg(&stx, 3)),
+            syntax::match_optional_kind(&syntax::arg(&stx, 4), K_SIMP_ARGS.get()),
+        ) else {
             return crate::tactic::elab::tactic::elab_term::throw_unsupported_syntax();
-        }
+        };
         let tk = syntax::arg(&stx, 0);
-        let disch = syntax::arg(&stx, 2);
-        let discharger = (syntax::num_args(&disch) == 1).then(|| syntax::arg(&disch, 0));
+        let discharger = syntax::get_optional(&syntax::arg(&stx, 2));
         let q = crate::tactic::quote::Q::new(t.inner().inner().inner().ctx());
-        let stx2 = tactic_simp_of(
-            &q,
-            &K_TACTIC_SIMP,
-            "simp",
-            &tk,
-            syntax::arg(&stx, 1),
-            discharger,
-            &syntax::arg(&stx, 3),
-            &syntax::arg(&stx, 4),
-        );
+        let stx2 = tactic_simp_of(&q, &K_TACTIC_SIMP, "simp", &tk, cfg, discharger, only, args);
         let r = crate::tactic::elab::tactic::simp::mk_simp_context(
             t,
             &stx2,
@@ -259,21 +257,18 @@ pub fn eval_d_simp_trace(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> 
     use lean_types::lean::meta::tactic::simp::types::StatsApi as _;
     let stx = stx.clone();
     with_main_context(t, move |t| {
-        if !syntax::is_of_kind(&stx, K_DSIMP_TRACE.get()) {
+        // `(conv| dsimp?%$tk $cfg:optConfig $[only%$o]? $[[$args,*]]?)`
+        let (true, Some(cfg), Some(only), Some(args)) = (
+            syntax::is_of_kind(&stx, K_DSIMP_TRACE.get()),
+            syntax::match_opt_config(&syntax::arg(&stx, 1)),
+            syntax::match_optional_any(&syntax::arg(&stx, 2)),
+            syntax::match_optional_kind(&syntax::arg(&stx, 3), K_DSIMP_ARGS.get()),
+        ) else {
             return crate::tactic::elab::tactic::elab_term::throw_unsupported_syntax();
-        }
+        };
         let tk = syntax::arg(&stx, 0);
         let q = crate::tactic::quote::Q::new(t.inner().inner().inner().ctx());
-        let stx2 = tactic_simp_of(
-            &q,
-            &K_TACTIC_DSIMP,
-            "dsimp",
-            &tk,
-            syntax::arg(&stx, 1),
-            None,
-            &syntax::arg(&stx, 2),
-            &syntax::arg(&stx, 3),
-        );
+        let stx2 = tactic_simp_of(&q, &K_TACTIC_DSIMP, "dsimp", &tk, cfg, None, only, args);
         let r = crate::tactic::elab::tactic::simp::mk_simp_context(
             t,
             &stx2,

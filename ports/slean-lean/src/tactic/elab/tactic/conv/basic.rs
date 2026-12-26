@@ -597,7 +597,8 @@ pub fn eval_conv(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
             Some(loc) => q.null(vec![q.atom("at"), loc.clone()]),
             None => q.null(vec![]),
         };
-        let occs = q.null(syntax::args(&occs).iter().cloned().collect());
+        // `$(occs)?`: whatever stands there, of which only an optional's one part is taken.
+        let occs = q.null(syntax::get_optional(&occs).into_iter().collect());
         let pattern = q.node(&K_CONV_PATTERN, vec![q.atom("pattern"), occs, p]);
         let paren = q.node(&K_CONV_PAREN, vec![q.atom("("), code, q.atom(")")]);
         let seq = q.node(

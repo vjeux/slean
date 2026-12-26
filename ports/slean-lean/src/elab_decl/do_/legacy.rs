@@ -5029,7 +5029,7 @@ fn expand_nested_action_aux(
                     ),
                 );
             }
-            let a = args.iter().nth(1).cloned().unwrap_or_else(Syntax::missing);
+            let a = crate::data::panic::elem(args.as_slice(), 1, Syntax::missing);
             // The parser has been extended to accept arbitrary `doElem`s, but the legacy `do` elaborator
             // only supports a term after `←`.
             let is_do_elem = {
