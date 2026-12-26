@@ -811,6 +811,46 @@ fn a_limit_apart(reference: &Ran, slean: &Ran) -> bool {
     }
 }
 
+/// `line` of what `diagnostics` tells, without its numbers: how often something was unfolded, or tried.
+fn without_counts(line: &str) -> String {
+    let counts = ["↦ ", "succeeded: ", "(max: ", "num: "];
+    let mut out = line.to_string();
+    for before in counts
+        .iter()
+        .filter(|_| line.contains("[") && line.contains("]"))
+    {
+        if let Some((a, b)) = line.split_once(before) {
+            let after = b.trim_start_matches(|c: char| c.is_ascii_digit());
+            let old = &line[a.len()..line.len() - after.len()];
+            out = out.replacen(old, &format!("{before}N"), 1);
+        }
+    }
+    out
+}
+
+/// Whether `reference` and `slean` say the same, but for how far each came before a limit of heartbeats that ended both: `diagnostics` tells how
+/// often something was unfolded until then. Each message that differs does so in those numbers alone, and tells of the limit itself, or the one
+/// right behind it does.
+fn counted_up_to_a_limit(reference: &Ran, slean: &Ran) -> bool {
+    if reference.0 != slean.0 || reference.1 == slean.1 {
+        return false;
+    }
+    let [a, b] = [&reference.1, &slean.1].map(|said| whole_messages(said));
+    let limit = |all: &[Vec<&str>], i: usize| {
+        let mut lines = all.iter().skip(i).take(2).flatten();
+        lines.any(|l| slean_oracle::deferred::is_a_limit_reached(l))
+    };
+    let same = |(i, (x, y)): (usize, (&Vec<&str>, &Vec<&str>))| {
+        let but_for_counts = |(x, y): (&&str, &&str)| without_counts(x) == without_counts(y);
+        x == y
+            || x.len() == y.len()
+                && x.iter().zip(y).all(but_for_counts)
+                && limit(&a, i)
+                && limit(&b, i)
+    };
+    a.len() == b.len() && a.iter().zip(&b).enumerate().all(same)
+}
+
 /// The last line of what a run says that isn't empty.
 fn last_line(said: &str) -> String {
     let last = said.lines().rfind(|l| !l.trim().is_empty());
@@ -866,7 +906,9 @@ fn compare(
         _ => match again(timeout, &reference)? {
             // (What it said the first time is its answer: it was only slower now.)
             Some(other) if other != a => Some(Verdict::Varies),
-            _ if matches!(b.0, End::Code(_)) && a_limit_apart(&a, &b) => {
+            _ if matches!(b.0, End::Code(_))
+                && (a_limit_apart(&a, &b) || counted_up_to_a_limit(&a, &b)) =>
+            {
                 let limit =
                     |said: &str| said.lines().any(slean_oracle::deferred::is_a_limit_reached);
                 let only_slean = limit(&b.1) && !limit(&a.1);
@@ -1253,6 +1295,40 @@ mod tests {
         let another = "16:6-16:41: error: failed to prove termination";
         assert_eq!(told(&[nested, limit], &[another, "x"]), apart(false));
         assert!(differs(told(&[nested, "no", &one], &[another, "x"])));
+    }
+
+    /// spec 040 FR125: how much was unfolded before a limit of heartbeats ended both sides is no difference; anything else in what `diagnostics`
+    /// tells is one, and so are its numbers where nothing came to a limit.
+    #[test]
+    fn what_was_counted_up_to_a_limit_is_counted_apart() {
+        let told = |a: &str, b: &str| told(says(1, a), says(1, b));
+        let run = |n: &str, what: &str, end: &str| {
+            let diag = format!(
+                "[diag] Diagnostics\n  [reduction] unfolded declarations (max: {n}, num: 1):\n    [reduction] {what} ↦ {n}"
+            );
+            format!(
+                "f.lean:1:0: info: a\n{diag}\n{end}\nf.lean:9:0: error: it isn't that:\n+ {diag}\n+ {end}"
+            )
+        };
+        let limit = "f.lean:5:2: error: (deterministic) timeout at `whnf`, maximum number of heartbeats (1000) has been reached";
+        let other = "f.lean:5:2: error: `simp` made no progress";
+        let apart = Verdict::Heartbeats { only_slean: false };
+        let one = run("722809", "Nat.rec", limit);
+        assert_eq!(told(&one, &run("3389757", "Nat.rec", limit)), apart);
+        assert!(differs(told(&one, &run("3389757", "Nat.casesOn", limit))));
+        let (a, b) = (run("7", "Nat.rec", other), run("8", "Nat.rec", other));
+        assert!(differs(told(&a, &b)));
+        let ended = |code: i32, n: &str| says(code, &run(n, "Nat.rec", limit));
+        assert!(!counted_up_to_a_limit(&ended(1, "7"), &ended(0, "8")));
+        // (one that no limit comes behind)
+        let further = |n: &str| format!("{one}\nf.lean:20:0: info: b\n  [reduction] h ↦ {n}");
+        assert!(differs(told(&further("7"), &further("8"))));
+        let line = "    [simp] ack.eq_3 ↦ 1705, succeeded: 1193";
+        assert_eq!(
+            without_counts(line),
+            "    [simp] ack.eq_3 ↦ N, succeeded: N"
+        );
+        assert_eq!(without_counts("  a (max: 7) b ↦ 8"), "  a (max: 7) b ↦ 8");
     }
 
     /// spec 040 FR125: a run that compared little is red.

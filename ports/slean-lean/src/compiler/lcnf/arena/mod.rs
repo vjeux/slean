@@ -20,6 +20,7 @@ pub(crate) mod simp;
 pub(crate) mod simp_body;
 pub(crate) mod simp_main;
 pub(crate) mod simp_ops;
+pub mod steps;
 
 use crate::compiler::lcnf::basic::FKey;
 use crate::compiler::lcnf::lctx_store::{self, Kind as LKind};
@@ -39,14 +40,14 @@ use slean_base::hash::table::FxHashMap;
 use slean_rt::containers::key::Key as _;
 
 /// A variable: an index into [`Arena::vars`].
-pub(crate) type V = u32;
+pub type V = u32;
 /// A code node: an index into [`Arena::codes`].
-pub(crate) type C = u32;
+pub type C = u32;
 
 /// A slice of one of the arena's list vectors ([`Arena::args`], [`Arena::plist`],
 /// [`Arena::alts`]).
 #[derive(Clone, Copy, Default, PartialEq, Eq, Debug)]
-pub(crate) struct Span {
+pub struct Span {
     pub start: u32,
     pub len: u32,
 }
@@ -62,7 +63,7 @@ impl Span {
 
 /// `Arg .pure`.
 #[derive(Clone)]
-pub(crate) enum ArgN {
+pub enum ArgN {
     Erased,
     Var(V),
     Type(Expr),
@@ -70,7 +71,7 @@ pub(crate) enum ArgN {
 
 /// `LetValue .pure`.
 #[derive(Clone)]
-pub(crate) enum Val {
+pub enum Val {
     Lit(LitValue),
     Erased,
     Proj(Name, Nat, V),
@@ -80,7 +81,7 @@ pub(crate) enum Val {
 
 /// `Code .pure`.
 #[derive(Clone)]
-pub(crate) enum CodeN {
+pub enum CodeN {
     Let(V, C),
     Fun(V, C),
     Jp(V, C),
@@ -93,7 +94,7 @@ pub(crate) enum CodeN {
 
 /// `Cases .pure`.
 #[derive(Clone)]
-pub(crate) struct CasesN {
+pub struct CasesN {
     pub type_name: Name,
     pub result_type: Expr,
     pub discr: V,
@@ -103,7 +104,7 @@ pub(crate) struct CasesN {
 /// `Alt .pure`: a constructor's alternative (its fields, a span of [`Arena::plist`]) or the
 /// default one.
 #[derive(Clone)]
-pub(crate) enum AltN {
+pub enum AltN {
     Alt(Name, Span, C),
     Default(C),
 }
@@ -128,7 +129,7 @@ impl AltN {
 
 /// A variable's declaration.
 #[derive(Clone)]
-pub(crate) enum Kind {
+pub enum Kind {
     Param {
         borrow: bool,
     },
@@ -142,7 +143,7 @@ pub(crate) enum Kind {
 
 /// Whether the LCNF local context holds a variable's current declaration.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub(crate) enum Sync {
+pub enum Sync {
     /// Not in the local context: made by the pass (or a template's).
     Absent,
     /// In the local context, as it is.
@@ -153,7 +154,7 @@ pub(crate) enum Sync {
 
 /// A variable and its declaration.
 #[derive(Clone)]
-pub(crate) struct Var {
+pub struct Var {
     pub fvar: FVarId,
     pub name: Name,
     pub ty: Expr,
@@ -168,7 +169,7 @@ pub(crate) struct Var {
 
 /// The arena.
 #[derive(Default)]
-pub(crate) struct Arena {
+pub struct Arena {
     pub vars: Vec<Var>,
     pub codes: Vec<CodeN>,
     pub cases: Vec<CasesN>,
@@ -212,7 +213,7 @@ fn fvar_num(f: &FVarId) -> Option<(&Name, u64)> {
 
 /// What decoding meets that the arena does not represent: impure code.
 #[derive(Debug)]
-pub(crate) struct Unsupported;
+pub struct Unsupported;
 
 impl Arena {
     // --- building
@@ -948,7 +949,7 @@ impl Arena {
 /// The local functions an encoding made, so that each is encoded once, and which decoded nodes
 /// are unchanged.
 #[derive(Default)]
-pub(crate) struct Memo {
+pub struct Memo {
     funs: FxHashMap<V, FunDecl>,
     clean: FxHashMap<C, bool>,
 }

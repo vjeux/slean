@@ -55,6 +55,8 @@ const OTHER_HEADERS: &str = "other_headers.lean";
 const AXIOMS_SAID: &str = "axioms_said.lean";
 const GOES_ON: &str = "goes_on.lean";
 const SWAPS: &str = "swaps.lean";
+const THEOREMS_AHEAD: &str = "theorems_ahead.lean";
+const THEOREMS_AHEAD_NATIVE: &str = "theorems_ahead_native.lean";
 
 /// spec 014 FR15: a numeral of some 2 M bits in a declaration's terms is decoded for the fast
 /// kernel from its limbs: both kernels accept the two theorems over it, and the fast kernel's
@@ -194,6 +196,161 @@ fn a_module_says_what_its_constants_rest_on() {
         }
     }
     let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// spec 014 FR107: theorems that wait for the kernel are checked beside one another, and only a clock tells. A file of right and wrong ones says
+/// what stock Lean says of it in the same run, in the same order; and with what the kernel refuses put away its module has the same bytes,
+/// whether none is checked ahead or one, 4 or 16 at once, on one thread or on many. (The log says which were.)
+#[test]
+fn theorems_are_checked_beside_one_another_and_nothing_tells() {
+    let (Some(lean), Some(stock)) = (lean(), slean_test_env::stock_lean()) else {
+        return;
+    };
+    let dir = std::env::temp_dir().join(format!("slean-ahead-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).expect("a directory");
+    let text = std::fs::read_to_string(data(THEOREMS_AHEAD)).expect("the file");
+    let put_away = "#guard_msgs (drop error) in\n";
+    let of = |name: &str| dir.join(name);
+    std::fs::write(of("Wrong.lean"), &text).expect("the file");
+    std::fs::write(of("Right.lean"), text.replace("-- (refused)\n", put_away)).expect("the file");
+    // What it says of `file`, and its module; and how many theorems were found ahead of their turns.
+    let run = |lean: &std::path::Path, file: &str, ahead: Option<u32>, threads: &str| {
+        let (module, log) = (of("Module.olean"), of("log"));
+        let _ = (std::fs::remove_file(&module), std::fs::remove_file(&log));
+        let mut c = users_command(lean);
+        c.env("SLEAN_PROOF_CACHE", "0");
+        c.env("SLEAN_LOG", format!("fast-kernel-all={}", log.display()));
+        if let Some(n) = ahead {
+            c.env("SLEAN_TUNE", format!("theorems-ahead={n}"));
+        }
+        c.current_dir(&dir)
+            .args([file, "-o", "Module.olean", threads]);
+        let o = c.output().expect("run lean");
+        let out = String::from_utf8_lossy(&[o.stdout, o.stderr].concat()).into_owned();
+        let log = std::fs::read_to_string(&log).unwrap_or_default();
+        let found = log
+            .lines()
+            .filter(|l| l.starts_with("slean-kernel ahead: "));
+        (out, std::fs::read(&module).ok(), found.count())
+    };
+    let (wrong, none, _) = run(&stock.join("bin/lean"), "Wrong.lean", None, "-j8");
+    assert!(none.is_none() && wrong.contains("(kernel) unknown constant 'never'"));
+    let (right, module, found) = run(&lean, "Right.lean", Some(0), "-j8");
+    assert!(module.is_some() && found == 0, "{right}");
+    let ways = [(0, "-j1"), (1, "-j8"), (4, "-j8"), (16, "-j32"), (4, "-j1")];
+    let ways = ways.map(|(n, j)| (Some(n), j)).into_iter();
+    for (ahead, threads) in ways.chain([(None, "-j8"), (None, "-j1")]) {
+        let how = format!("{ahead:?} ahead, {threads}");
+        let (out, none, of_wrong) = run(&lean, "Wrong.lean", ahead, threads);
+        assert_eq!(out, wrong, "{how}");
+        let (out, its, of_right) = run(&lean, "Right.lean", ahead, threads);
+        assert_eq!(out, right, "{how}");
+        assert!(none.is_none() && its == module, "{how}: another module");
+        if ahead.is_some_and(|n| n > 0) && threads != "-j1" {
+            assert!(
+                of_wrong > 5 && of_right > 5,
+                "{how}: {of_wrong}, {of_right}"
+            );
+        }
+        if ahead == Some(0) {
+            assert_eq!((of_wrong, of_right), (0, 0), "{how}");
+        }
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// spec 014 FR107: where the process has a limit on its address space, checks are made one after another, and what fits so is done: 32 theorems
+/// that a program adds, each with a few hundred MiB for its check. (Checked beside one another, by as many as there were processors, they
+/// ended the process where the limit is 6 GiB: found by a table that a tactic checks in parts.) And with none they're checked beside one another.
+#[cfg(target_os = "linux")]
+#[test]
+fn checks_beside_one_another_keep_to_a_limit_of_addresses() {
+    let Some(lean) = lean() else { return };
+    let dir = std::env::temp_dir().join(format!("slean-limited-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).expect("a directory");
+    let text = r#"import Lean
+open Lean
+def work (seed : Nat) : Nat → Bool
+  | 0 => true
+  | n + 1 => ((seed + n) * (seed + n) % 7 != 9) && work seed n
+set_option maxRecDepth 100000
+run_meta do
+  for k in [0:32] do
+    let e := mkApp2 (mkConst ``work) (mkNatLit k) (mkNatLit 8000)
+    let type := mkApp3 (mkConst ``Eq [1]) (mkConst ``Bool) e (mkConst ``Bool.true)
+    let value := mkApp2 (mkConst ``Eq.refl [1]) (mkConst ``Bool) (mkConst ``Bool.true)
+    addDecl (.thmDecl { name := .num `t k, levelParams := [], type, value })
+"#;
+    std::fs::write(dir.join("Many.lean"), text).expect("the file");
+    let found = |how: &str| {
+        let log = dir.join("log");
+        let _ = std::fs::remove_file(&log);
+        let mut c = users_command(std::path::Path::new("/bin/sh"));
+        c.args(["-c", &format!("{how} exec \"$0\" -j16 Many.lean")])
+            .arg(&lean)
+            .env("SLEAN_PROOF_CACHE", "0")
+            .env("SLEAN_LOG", format!("fast-kernel-all={}", log.display()));
+        let o = c.current_dir(&dir).output().expect("run lean");
+        let said = String::from_utf8_lossy(&[o.stdout, o.stderr].concat()).into_owned();
+        assert_eq!((o.status.code(), &*said), (Some(0), ""), "{how}");
+        let log = std::fs::read_to_string(&log).expect("the log");
+        log.matches("slean-kernel ahead: ").count()
+    };
+    assert_eq!(found("ulimit -v 6291456;"), 0);
+    // (of as many as there are, whatever else the machine does)
+    assert!(found("export SLEAN_TUNE=theorems-ahead=16;") > 5);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// spec 014 FR107, FR43: a check that's made ahead of its turn runs no compiled code. Theorems whose check does stand between ones that take some
+/// milliseconds; each run of the code leaves a line. The file says what stock Lean says of it in the same run, and the code runs as often with 1, 4
+/// and 16 checked ahead as with none: once for each that's right, as in stock Lean. (One that's refused is checked more than once.)
+#[test]
+fn a_check_ahead_of_its_turn_runs_no_compiled_code() {
+    let (Some(lean), Some(stock)) = (lean(), slean_test_env::stock_lean()) else {
+        return;
+    };
+    let log = std::env::temp_dir().join(format!("slean-ahead-native-{}", std::process::id()));
+    // What it says, the runs of the code, and what was found ahead.
+    let run = |lean: &std::path::Path, ahead: u32| {
+        let _ = std::fs::remove_file(&log);
+        let mut c = users_command(lean);
+        c.env("SLEAN_PROOF_CACHE", "0")
+            .env("SLEAN_TUNE", format!("theorems-ahead={ahead}"))
+            .env("SLEAN_LOG", format!("fast-kernel-all={}", log.display()))
+            .arg("-j16")
+            .arg(data(THEOREMS_AHEAD_NATIVE));
+        let o = c.output().expect("run lean");
+        let out = String::from_utf8_lossy(&[o.stdout, o.stderr].concat()).into_owned();
+        let lines = out.lines().map(str::to_owned);
+        let (runs, says): (Vec<_>, Vec<_>) = lines.partition(|l| l.starts_with("ran "));
+        let log = std::fs::read_to_string(&log).unwrap_or_default();
+        let found = log
+            .lines()
+            .filter_map(|l| l.strip_prefix("slean-kernel ahead: "));
+        let found: Vec<String> = found.map(str::to_owned).collect();
+        (says, runs, found)
+    };
+    let right = |runs: &[String]| {
+        let right = runs.iter().filter(|r| *r != "ran 4").cloned();
+        right.collect::<Vec<_>>()
+    };
+    let (says, runs, _) = run(&stock.join("bin/lean"), 0);
+    assert_eq!(right(&runs), ["ran 1", "ran 2", "ran 3", "ran 5", "ran 6"]);
+    let (none_ahead, its_runs, found) = run(&lean, 0);
+    assert_eq!((&none_ahead, right(&its_runs)), (&says, right(&runs)));
+    assert!(found.is_empty(), "{found:?}");
+    for ahead in [1, 4, 16, 16] {
+        let (ours, runs, found) = run(&lean, ahead);
+        assert_eq!(
+            (&ours, &runs),
+            (&says, &its_runs),
+            "{ahead} ahead: {found:?}"
+        );
+        assert!(found.len() > 5, "{ahead} ahead: {found:?}");
+        assert!(!found.iter().any(|n| n.ends_with(".true")), "{found:?}");
+    }
+    let _ = std::fs::remove_file(&log);
 }
 
 /// The module that `Swaps`, whose text [`swaps`] gives, keeps an environment in.
@@ -568,6 +725,86 @@ fn an_importer_is_told_which_constants_nobody_checked() {
         let told = "'of' depends on axioms: [False.intro]\n";
         assert_eq!(says, told, "{}, after:\n{written}", lean.display());
     }
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// spec 014 DEC-27: a file has a theorem of an imported module about the constants that the file has under these names, also where that module had
+/// them by an import that the file doesn't see. Lean makes such a theorem about a definition by cases in the first module that needs one, here
+/// in `Uses`, and whoever comes later takes it. Stock Lean says the same.
+#[test]
+fn a_theorem_of_a_module_is_about_what_the_file_has() {
+    let (Some(lean), Some(stock)) = (lean(), slean_test_env::stock_lean()) else {
+        return;
+    };
+    let dir = std::env::temp_dir().join(format!("slean-by-cases-{}", std::process::id()));
+    let modules = [
+        (
+            "Frame",
+            "module\n@[expose] public section\ninductive Reg where | rax | rdi | rsi | rsp | r8\n\
+             structure State where\n  gpr : Reg → Nat\n\
+             def sat : State where\n  gpr r := match r with | .rdi => 1 | .rsi => 10 | .rsp => 8 | _ => 0",
+        ),
+        ("Passes", "module\npublic import Frame"),
+        (
+            "Uses",
+            "module\nimport Passes\npublic theorem some_reg : ∃ f : Nat → Nat, ∀ n, f n = 0 := by\n  \
+             have h : ∀ r, r ≠ .rdi → r ≠ .rsi → r ≠ .rsp → sat.gpr r = 0 := by\n    \
+             intro r a b c; simp [sat]\n  exact ⟨fun _ => sat.gpr .rax, fun _ => h _ nofun nofun nofun⟩",
+        ),
+    ];
+    write_modules(&lean, &dir, &modules);
+    let case = "module\npublic import Frame\npublic import Uses\n\
+                public theorem right (r : Reg) (a : r ≠ .rdi) (b : r ≠ .rsi) (c : r ≠ .rsp) : sat.gpr r = 0 := by\n  \
+                simp [sat]\n#print axioms right";
+    std::fs::write(dir.join("Case.lean"), case).expect("the file");
+    for lean in [&lean, &stock.join("bin/lean")] {
+        let mut c = users_command(lean);
+        c.env("SLEAN_PROOF_CACHE", "0").env("LEAN_PATH", &dir);
+        let o = c.current_dir(&dir).arg("Case.lean").output();
+        let o = o.expect("run lean");
+        let says = String::from_utf8_lossy(&[o.stdout, o.stderr].concat()).into_owned();
+        let of = lean.display();
+        assert_eq!(says, "'right' depends on axioms: [propext]\n", "{of}");
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// spec 014 FR105, spec 011 FR31: an import that was made of an earlier one's is known by the modules that it read itself, also where they add no
+/// constant to the earlier one's: it has a map of its own. So the REPL writes an environment of either, and reads it again with its modules.
+#[test]
+fn an_import_made_of_another_one_is_known_by_its_own_modules() {
+    let Some(lean) = lean() else { return };
+    let dir = std::env::temp_dir().join(format!("slean-made-of-{}", std::process::id()));
+    let modules = [
+        ("One", "module\npublic theorem one : 1 = 1 := rfl"),
+        ("Adds", "module\npublic import One"),
+    ];
+    write_modules(&lean, &dir, &modules);
+    let cmd = |text: &str| format!("{{\"cmd\": {}}}", quoted(text));
+    let on = |env: usize, text: &str| format!("{{\"cmd\": {}, \"env\": {env}}}", quoted(text));
+    let shows =
+        "open Lean in run_meta logInfo m!\"{(← getEnv).header.moduleNames.contains `Adds}\"";
+    let asks = [
+        cmd("import Lean\nimport One\ntheorem a : 1 = 1 := one"), // 0
+        cmd("import Lean\nimport One\nimport Adds\ntheorem b : 1 = 1 := one"), // 1
+        cmd("import Lean\nimport One\ntheorem c : 1 = 1 := one"), // 2
+        "{\"pickleTo\": \"a.olean\", \"env\": 0}".to_string(),
+        "{\"pickleTo\": \"b.olean\", \"env\": 1}".to_string(),
+        "{\"unpickleEnvFrom\": \"a.olean\"}".to_string(), // 3
+        "{\"unpickleEnvFrom\": \"b.olean\"}".to_string(), // 4
+        on(3, shows),
+        on(4, shows),
+    ];
+    let asked: Vec<&str> = asks.iter().map(|ask| &**ask).collect();
+    let answers = repl(&lean, &dir, &asked);
+    assert_eq!(answers.len(), asks.len(), "{answers:?}");
+    let is_wrong = |a: &String| a.contains("\"severity\": \"error\"") || !a.contains("\"env\": ");
+    assert!(!answers.iter().any(is_wrong), "{answers:?}");
+    let shown = |a: &String, what: &str| a.contains(&format!("\"data\": \"{what}\""));
+    assert!(
+        shown(&answers[7], "false") && shown(&answers[8], "true"),
+        "{answers:?}"
+    );
     let _ = std::fs::remove_dir_all(&dir);
 }
 

@@ -67,10 +67,14 @@ pub fn join_types(a: &Expr, b: &Expr) -> Expr {
     join_types_q(a, b).unwrap_or_else(any_expr)
 }
 
-/// `joinTypes? a b`: the least LCNF type above both, `◾` when either is erased.
+/// `joinTypes? a b`: the least LCNF type above both. Lean gives `◾` where either is erased. spec 023 FR120: only where both are, since the other
+/// one has a value (a `match` that gives a type in one alternative alone).
 pub fn join_types_q(a: &Expr, b: &Expr) -> Option<Expr> {
-    if is_erased(a) || is_erased(b) {
+    if is_erased(a) && is_erased(b) {
         return Some(erased_expr());
+    }
+    if is_erased(a) || is_erased(b) {
+        return Some(any_expr());
     }
     if beq(a, b) {
         return Some(a.clone());

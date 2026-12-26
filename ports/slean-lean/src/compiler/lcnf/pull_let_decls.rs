@@ -5,6 +5,7 @@
 use crate::compiler::lcnf::basic::{
     FKey, alt_update_code, code_update_alts, code_update_cont, code_update_fun, map_mono_m,
 };
+use crate::compiler::lcnf::casts;
 use crate::compiler::lcnf::depends_on::{FVarSet, code_decl_depends_on};
 use lean_obj::{LArray, LString};
 use lean_types::init::prelude::Name;
@@ -19,9 +20,9 @@ use lean_types::prelude::*;
 
 type Res<T> = Result<T, Exception>;
 
-/// `LetDecl.dependsOn s`.
+/// `LetDecl.dependsOn s`, or it has its type by a hypothesis of `s` (spec 023 FR126).
 fn let_depends_on(d: &LetDecl, s: &FVarSet) -> bool {
-    code_decl_depends_on(s, &CodeDecl::r#let(d.clone()))
+    code_decl_depends_on(s, &CodeDecl::r#let(d.clone())) || casts::depend_on(d.fvar_id(), s)
 }
 
 /// `PullM`'s context and state.
@@ -112,7 +113,11 @@ impl Pull<'_> {
 
     /// `shouldPull decl`.
     fn should_pull(&mut self, m: &mut CompilerM<'_>, decl: &LetDecl) -> Res<bool> {
-        if !let_depends_on(decl, &self.included) && (self.is_candidate)(m, decl, &self.included)? {
+        // (spec 023 FR126: nobody knows how far one may go that has its type by a proof without a name)
+        if !let_depends_on(decl, &self.included)
+            && !casts::are_unknown(decl.fvar_id())
+            && (self.is_candidate)(m, decl, &self.included)?
+        {
             self.to_pull.push(decl.clone());
             return Ok(true);
         }

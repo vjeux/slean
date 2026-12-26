@@ -227,6 +227,8 @@ pub(crate) const TIER1: &[&str] = &[
     "slean-leanobj",
     // The raw recording readers (command fingerprints).
     "slean-record",
+    // Memory whose bytes are made when they're first read (spec 017 FR83): its mapping, the file in memory below it.
+    "slean-pages",
     // Files' leases and mappings, Windows region mapping, and the NDJSON
     // reader's SSE4.1 number reads (`digits`, spec 014 FR11).
     "slean-olean",

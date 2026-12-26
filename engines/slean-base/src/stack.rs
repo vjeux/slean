@@ -100,6 +100,12 @@ pub fn share_of(full: usize, parts: usize) -> usize {
     slean_os::address_space_left().map_or(full, |left| full.min(left / parts))
 }
 
+/// Whether the process has a limit on its address space (`ulimit -v`): what it only may come to use counts there, each thread's stack as well,
+/// and where that's too much it's over with it.
+pub fn is_limited() -> bool {
+    slean_os::address_space_left().is_some()
+}
+
 /// Whether the system has room now for the stack of one more thread, of `size` bytes (a limit on the address space
 /// counts a stack in full, used or not).
 pub fn has_room_for(size: usize) -> bool {

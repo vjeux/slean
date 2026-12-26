@@ -1,9 +1,10 @@
 import Lean
 /-!
-# Machine code in place of the functions on words and small numbers
+# Machine code in place of the functions on words, floating-point numbers and arrays of them
 
-Where Lean's library names a function of `lean.h` on numbers of a fixed width (`UInt8.add` is `lean_uint8_add`), or for the difference of
-two natural numbers, slean's code generator writes a few instructions of Cranelift's in its place (spec 015 FR110, FR66). This file says what each of these instructions does, has the
+Where Lean's library names a function of `lean.h` on numbers of a fixed width (`UInt8.add` is `lean_uint8_add`), on floating-point numbers or
+on arrays of bytes and of floating-point numbers, or for the difference of two natural numbers, slean's code generator writes a few
+instructions of Cranelift's in its place (spec 015 FR110, FR114, FR66). This file says what each of these instructions does, has the
 instructions of each function as the generator writes them, and proves that they give what Lean's definition gives, for all operands.
 
 The part between the two headings below is the generator's: `the_proved_instructions_are_the_generators` (slean-ir) writes it anew from the
@@ -20,17 +21,93 @@ table says only where they are:
 | `clear_iconst`, `clear_uextend`, `clear_band`, `clear_ushr` | `engines/slean-ir/src/jit/mod.rs` `Translator::top_bit_clear_at` | `469db09e` |
 | `from_boxed`: what is taken out of a box | `engines/slean-ir/src/jit/ops.rs` `Translator::unbox_small` | `caa13e3e` |
 | `boxed` | `engines/slean-ir/src/jit/ops.rs` `Translator::box_usize_small` | `42be9e9f` |
+| `lean_float_add`, `lean_float32_minimum_number`, `lean_float_of_bits` and the others | `engines/slean-ir/src/jit/ops.rs` `Translator::float` | `64bc6e5b` |
+| `lean_float_to_uint8`, `lean_int64_to_float32`, `lean_float_to_float32` and the others | `engines/slean-ir/src/jit/ops.rs` `Translator::run` | `63b3e052` |
+| `lean_byte_array_get`, `lean_float_array_uset`, `lean_sarray_size` and the others | `engines/slean-ir/src/jit/ops.rs` `Translator::scalar_array` | `29b024a6` |
 | `lean_nat_sub` in every form | `engines/slean-ir/src/jit/ops.rs` `Translator::nat_sub` | `c9f4adc5` |
 
 A function has more than one form where the generator knows something of the operand: a divisor that's a literal (`byLiteral`), a word whose
-top bit is clear (`ofMasked`), a number that this code has just boxed (`ofBoxed`). An operation on two natural numbers has one more where it
+top bit is clear (`ofMasked`), a number that this code has just boxed (`ofBoxed`), an array's index that is small (`atSmall`) or that it has
+just boxed (`atBoxed`). An operation on two natural numbers has one more where it
 knows that both are small (`ofSmall`), that the first or the last one is (`ofFirstSmall`, `ofLastSmall`), and that they are one variable
 (`ofItself`). `noBorrow` is for a machine that can't choose by a subtraction's borrow.
 
 What Cranelift makes of an instruction for a processor isn't here, and nor is what the runtime's functions answer for a number that is an
-object: they are the parameters of the functions below, under their names in C (slean-ir's tests/c_functions.rs asks them on numbers at every
-edge).
+object, or make of an array that somebody else holds or that's full: they are the parameters of the functions below, under their names in C
+(slean-ir's tests/c_functions.rs asks them on numbers at every edge).
+
+**Taken for granted of floating-point numbers:** that an instruction does what IEEE 754 says, as the definitions below have it by the bits
+alone (a comparison, `fmin`, `fmax`, a conversion), or as Lean's own model of a `Float` has it (`Float.Model`: a sum, a difference, a product
+and a quotient, the exact one's nearest number). For what's no number a processor may give any bits that are none: Lean has one value for
+them all, and no theorem says which bits it has in a register.
+
+**Taken for granted of arrays:** that an object is laid out as `IsScalars` says (`lean.h`'s `lean_sarray_object`) and lies below 2^63, and
+that the runtime's `lean_copy_sarray_nonlinear` gives the same array (`Copies`) and its `push` the one with an element more (`Pushes`).
 -/
+
+/-! ## Four functions that Lean has since v4.36.0
+
+IEEE's `minimum` and `maximum`, `minimumNumber` and `maximumNumber`. No declaration of Lean v4.33.1's names their C functions, so no program calls
+them; the code generator has them all the same. These are v4.36.0's definitions, word for word (src/Init/Data/Float/Model/Unpacked/Operations/MinMax.lean,
+src/Init/Data/Float/Model/Float.lean and Float32.lean, src/Init/Data/Float/Float.lean and Float32.lean). -/
+
+namespace Float.Model.UnpackedFloat
+
+def minimum : UnpackedFloat → UnpackedFloat → UnpackedFloat
+  | .notANumber, _ => .notANumber
+  | _, .notANumber => .notANumber
+  | .zero .negative, .zero _ => .zero .negative
+  | .zero .positive, .zero s => .zero s
+  | a, b => if a.le b then a else b
+
+def minimumNumber : UnpackedFloat → UnpackedFloat → UnpackedFloat
+  | .notANumber, b => b
+  | a, .notANumber => a
+  | .zero .negative, .zero _ => .zero .negative
+  | .zero .positive, .zero s => .zero s
+  | a, b => if a.le b then a else b
+
+def maximum : UnpackedFloat → UnpackedFloat → UnpackedFloat
+  | .notANumber, _ => .notANumber
+  | _, .notANumber => .notANumber
+  | .zero .positive, .zero _ => .zero .positive
+  | .zero .negative, .zero s => .zero s
+  | a, b => if a.le b then b else a
+
+def maximumNumber : UnpackedFloat → UnpackedFloat → UnpackedFloat
+  | .notANumber, b => b
+  | a, .notANumber => a
+  | .zero .positive, .zero _ => .zero .positive
+  | .zero .negative, .zero s => .zero s
+  | a, b => if a.le b then b else a
+
+end Float.Model.UnpackedFloat
+
+namespace Float
+
+def Model.minimum (a b : Float.Model) : Float.Model := pack (a.unpack.minimum b.unpack)
+def Model.minimumNumber (a b : Float.Model) : Float.Model := pack (a.unpack.minimumNumber b.unpack)
+def Model.maximum (a b : Float.Model) : Float.Model := pack (a.unpack.maximum b.unpack)
+def Model.maximumNumber (a b : Float.Model) : Float.Model := pack (a.unpack.maximumNumber b.unpack)
+def minimum : Float → Float → Float := fun a b => .ofModel (a.toModel.minimum b.toModel)
+def minimumNumber : Float → Float → Float := fun a b => .ofModel (a.toModel.minimumNumber b.toModel)
+def maximum : Float → Float → Float := fun a b => .ofModel (a.toModel.maximum b.toModel)
+def maximumNumber : Float → Float → Float := fun a b => .ofModel (a.toModel.maximumNumber b.toModel)
+
+end Float
+
+namespace Float32
+
+def Model.minimum (a b : Float32.Model) : Float32.Model := pack (a.unpack.minimum b.unpack)
+def Model.minimumNumber (a b : Float32.Model) : Float32.Model := pack (a.unpack.minimumNumber b.unpack)
+def Model.maximum (a b : Float32.Model) : Float32.Model := pack (a.unpack.maximum b.unpack)
+def Model.maximumNumber (a b : Float32.Model) : Float32.Model := pack (a.unpack.maximumNumber b.unpack)
+def minimum : Float32 → Float32 → Float32 := fun a b => .ofModel (a.toModel.minimum b.toModel)
+def minimumNumber : Float32 → Float32 → Float32 := fun a b => .ofModel (a.toModel.minimumNumber b.toModel)
+def maximum : Float32 → Float32 → Float32 := fun a b => .ofModel (a.toModel.maximum b.toModel)
+def maximumNumber : Float32 → Float32 → Float32 := fun a b => .ofModel (a.toModel.maximumNumber b.toModel)
+
+end Float32
 
 namespace MachineCode
 
@@ -81,6 +158,155 @@ def select (c : BitVec 8) (a b : BitVec w) : BitVec w := if c != 0 then a else b
 def uextend (v : Nat) (a : BitVec w) : BitVec v := a.setWidth v
 def sextend (v : Nat) (a : BitVec w) : BitVec v := a.signExtend v
 def ireduce (v : Nat) (a : BitVec w) : BitVec v := a.setWidth v
+
+/-! ### On floating-point numbers
+
+A number of a format is its bits: from the top the sign, the exponent and the mantissa. As far as IEEE 754 says which bits an instruction
+gives, so do these definitions, by the bits alone. For what's no number (NaN) it leaves the bits to the processor: `Cpu` has any choice. -/
+
+section
+open Float.Model (Format)
+variable (s : Format)
+
+/-- What the sign's place is worth, and what the others say: the number's size, in an order that's the order of the numbers. -/
+def top : Nat := 2 ^ s.mantissaBitsWithoutImplicit * 2 ^ s.exponentBits
+def mag (b : BitVec s.numBits) : Nat := b.toNat % top s
+def isNeg (b : BitVec s.numBits) : Bool := decide (top s ≤ b.toNat)
+
+/-- The size of an infinity. What's past it is no number. -/
+def inf : Nat := 2 ^ s.mantissaBitsWithoutImplicit * (2 ^ s.exponentBits - 1)
+def isNone (b : BitVec s.numBits) : Bool := decide (inf s < mag s b)
+
+/-- The place in the order. (0 and -0 have one.) -/
+def key (b : BitVec s.numBits) : Int := if isNeg s b then -(mag s b : Int) else mag s b
+
+variable {s}
+
+/-- Of two numbers the smaller and the greater, and -0 below 0. -/
+def least (a b : BitVec s.numBits) : BitVec s.numBits := if key s a < key s b ∨ key s a = key s b ∧ isNeg s a = true then a else b
+def most (a b : BitVec s.numBits) : BitVec s.numBits := if key s b < key s a ∨ key s a = key s b ∧ isNeg s b = true then a else b
+
+/-- A finite number is `manOf * 2 ^ (expOf - bias - the mantissa's bits)`: the mantissa's first digit isn't written, but for the numbers below
+the normal ones, which have none and the exponent of the first of those. -/
+def expOf (b : BitVec s.numBits) : Nat := max (mag s b / 2 ^ s.mantissaBitsWithoutImplicit) 1
+def manOf (b : BitVec s.numBits) : Nat :=
+  mag s b % 2 ^ s.mantissaBitsWithoutImplicit + if mag s b < 2 ^ s.mantissaBitsWithoutImplicit then 0 else 2 ^ s.mantissaBitsWithoutImplicit
+
+/-- `m * 2 ^ e` without its fraction, and that of a finite number. -/
+def whole (m : Nat) (e : Int) : Nat := m * 2 ^ e.toNat / 2 ^ (-e).toNat
+def wholeOf (b : BitVec s.numBits) : Nat := whole (manOf b) ((expOf b : Int) - (s.exponentBias + s.mantissaBitsWithoutImplicit))
+
+/-- `a / d`, to the nearest number, and of two as near to the even one. -/
+def near (a d : Nat) : Nat := if 2 * (a % d) < d ∨ 2 * (a % d) = d ∧ a / d % 2 = 0 then a / d else a / d + 1
+
+/-- The bits of the number nearest to `n`, which has a mantissa of as many digits as there's room for from its first one on. (Where that is
+full, it carries over into the exponent.) -/
+def natBits (s : Format) (n : Nat) : Nat :=
+  if n = 0 then 0 else
+    (n.log2 + s.exponentBias - 1) * 2 ^ s.mantissaBitsWithoutImplicit +
+      near (n * 2 ^ (s.mantissaBitsWithoutImplicit - n.log2)) (2 ^ (n.log2 - s.mantissaBitsWithoutImplicit))
+end
+
+abbrev F64 : Float.Model.Format := .binary64
+abbrev F32 : Float.Model.Format := .binary32
+
+/-- Which bits a processor gives for what's no number, by the instruction and its operands: some that are none. -/
+structure Cpu where
+  none : (s : Float.Model.Format) → String → Nat → Nat → BitVec s.numBits
+  is_none : ∀ s op a b, isNone s (none s op a b) = true
+
+section
+open Float.Model Float.Model.UnpackedFloat
+variable (s : Format)
+
+def fcmpEq (a b : BitVec s.numBits) : BitVec 8 := bit (!isNone s a && !isNone s b && decide (key s a = key s b))
+def fcmpLt (a b : BitVec s.numBits) : BitVec 8 := bit (!isNone s a && !isNone s b && decide (key s a < key s b))
+def fcmpLe (a b : BitVec s.numBits) : BitVec 8 := bit (!isNone s a && !isNone s b && decide (key s a ≤ key s b))
+def fcmpUno (a b : BitVec s.numBits) : BitVec 8 := bit (isNone s a || isNone s b)
+def fminOf (cpu : Cpu) (a b : BitVec s.numBits) : BitVec s.numBits :=
+  if isNone s a || isNone s b then cpu.none s "fmin" a.toNat b.toNat else least a b
+def fmaxOf (cpu : Cpu) (a b : BitVec s.numBits) : BitVec s.numBits :=
+  if isNone s a || isNone s b then cpu.none s "fmax" a.toNat b.toNat else most a b
+def fnegOf (a : BitVec s.numBits) : BitVec s.numBits := BitVec.ofNat _ (if isNeg s a then mag s a else top s + mag s a)
+
+/-- To a word of `w` bits: without the fraction, the least or the greatest one where there's no room for it, and 0 for what's no number. -/
+def toUint (w : Nat) (a : BitVec s.numBits) : BitVec w :=
+  if isNone s a || isNeg s a then 0#w else if mag s a = inf s then BitVec.allOnes w else BitVec.ofNat w (min (wholeOf a) (2 ^ w - 1))
+def toSint (w : Nat) (a : BitVec s.numBits) : BitVec w :=
+  if isNone s a then 0#w
+  else if mag s a = inf s then if isNeg s a then BitVec.intMin w else BitVec.intMax w
+  else BitVec.ofInt w (max (-2 ^ (w - 1)) (min (if isNeg s a then -(wholeOf a : Int) else wholeOf a) (2 ^ (w - 1) - 1)))
+
+/-- From a word: the number nearest to it. -/
+def ofUint (a : BitVec w) : BitVec s.numBits := BitVec.ofNat _ (natBits s a.toNat)
+def ofSint (a : BitVec w) : BitVec s.numBits := BitVec.ofNat _ ((if a.toInt < 0 then top s else 0) + natBits s a.toInt.natAbs)
+
+/-- A sum, a difference, a product and a quotient are IEEE's: the number nearest to the exact one. That's what Lean's model says as well
+(`UnpackedFloat.add`…), and here it's the instruction's meaning. -/
+def ieee (cpu : Cpu) (op : String) (a b : BitVec s.numBits) (r : UnpackedFloat) : BitVec s.numBits :=
+  if isNone s (UnpackedFloat.pack s r) then cpu.none s op a.toNat b.toNat else UnpackedFloat.pack s r
+
+/-- The nearest number of another format. -/
+def toFormat (r : Format) (cpu : Cpu) (op : String) (a : BitVec s.numBits) : BitVec r.numBits :=
+  match UnpackedFloat.unpack s a with
+  | .notANumber => cpu.none r op a.toNat 0
+  | .finite g m e _ => UnpackedFloat.pack r (round r g m e)
+  | x => UnpackedFloat.pack r x
+end
+
+def f64const (n : Nat) : BitVec 64 := BitVec.ofNat 64 n
+def f32const (n : Nat) : BitVec 32 := BitVec.ofNat 32 n
+def bitcast (a : BitVec w) : BitVec w := a
+def fcmp_eq_f64 (a b : BitVec 64) : BitVec 8 := fcmpEq F64 a b
+def fcmp_eq_f32 (a b : BitVec 32) : BitVec 8 := fcmpEq F32 a b
+def fcmp_lt_f64 (a b : BitVec 64) : BitVec 8 := fcmpLt F64 a b
+def fcmp_lt_f32 (a b : BitVec 32) : BitVec 8 := fcmpLt F32 a b
+def fcmp_le_f64 (a b : BitVec 64) : BitVec 8 := fcmpLe F64 a b
+def fcmp_le_f32 (a b : BitVec 32) : BitVec 8 := fcmpLe F32 a b
+def fcmp_uno_f64 (a b : BitVec 64) : BitVec 8 := fcmpUno F64 a b
+def fcmp_uno_f32 (a b : BitVec 32) : BitVec 8 := fcmpUno F32 a b
+def fmin_f64 (cpu : Cpu) (a b : BitVec 64) : BitVec 64 := fminOf F64 cpu a b
+def fmin_f32 (cpu : Cpu) (a b : BitVec 32) : BitVec 32 := fminOf F32 cpu a b
+def fmax_f64 (cpu : Cpu) (a b : BitVec 64) : BitVec 64 := fmaxOf F64 cpu a b
+def fmax_f32 (cpu : Cpu) (a b : BitVec 32) : BitVec 32 := fmaxOf F32 cpu a b
+def fneg_f64 (a : BitVec 64) : BitVec 64 := fnegOf F64 a
+def fneg_f32 (a : BitVec 32) : BitVec 32 := fnegOf F32 a
+def fcvt_to_uint_sat_f64 (w : Nat) (a : BitVec 64) : BitVec w := toUint F64 w a
+def fcvt_to_uint_sat_f32 (w : Nat) (a : BitVec 32) : BitVec w := toUint F32 w a
+def fcvt_to_sint_sat_f64 (w : Nat) (a : BitVec 64) : BitVec w := toSint F64 w a
+def fcvt_to_sint_sat_f32 (w : Nat) (a : BitVec 32) : BitVec w := toSint F32 w a
+def fcvt_from_uint_f64 (a : BitVec w) : BitVec 64 := ofUint F64 a
+def fcvt_from_uint_f32 (a : BitVec w) : BitVec 32 := ofUint F32 a
+def fcvt_from_sint_f64 (a : BitVec w) : BitVec 64 := ofSint F64 a
+def fcvt_from_sint_f32 (a : BitVec w) : BitVec 32 := ofSint F32 a
+
+section
+open Float.Model Float.Model.UnpackedFloat
+def fadd_f64 (cpu : Cpu) (a b : BitVec 64) : BitVec 64 := ieee F64 cpu "fadd" a b (add F64 (unpack F64 a) (unpack F64 b))
+def fadd_f32 (cpu : Cpu) (a b : BitVec 32) : BitVec 32 := ieee F32 cpu "fadd" a b (add F32 (unpack F32 a) (unpack F32 b))
+def fsub_f64 (cpu : Cpu) (a b : BitVec 64) : BitVec 64 := ieee F64 cpu "fsub" a b (sub F64 (unpack F64 a) (unpack F64 b))
+def fsub_f32 (cpu : Cpu) (a b : BitVec 32) : BitVec 32 := ieee F32 cpu "fsub" a b (sub F32 (unpack F32 a) (unpack F32 b))
+def fmul_f64 (cpu : Cpu) (a b : BitVec 64) : BitVec 64 := ieee F64 cpu "fmul" a b (mul F64 (unpack F64 a) (unpack F64 b))
+def fmul_f32 (cpu : Cpu) (a b : BitVec 32) : BitVec 32 := ieee F32 cpu "fmul" a b (mul F32 (unpack F32 a) (unpack F32 b))
+def fdiv_f64 (cpu : Cpu) (a b : BitVec 64) : BitVec 64 := ieee F64 cpu "fdiv" a b (div F64 (unpack F64 a) (unpack F64 b))
+def fdiv_f32 (cpu : Cpu) (a b : BitVec 32) : BitVec 32 := ieee F32 cpu "fdiv" a b (div F32 (unpack F32 a) (unpack F32 b))
+def fdemote_f64 (cpu : Cpu) (a : BitVec 64) : BitVec 32 := toFormat F64 F32 cpu "fdemote" a
+def fpromote_f32 (cpu : Cpu) (a : BitVec 32) : BitVec 64 := toFormat F32 F64 cpu "fpromote" a
+end
+
+/-! ### On memory -/
+
+/-- Memory: a byte at each address. -/
+abbrev Mem := Nat → BitVec 8
+
+/-- The `n` bytes from `p` on as a number, the lowest one first, and as many with the bytes of `v` in them. -/
+def loadN (m : Mem) (p : Nat) : Nat → Nat
+  | 0 => 0
+  | n + 1 => (m p).toNat + 256 * loadN m (p + 1) n
+def storeN (m : Mem) (p n v : Nat) : Mem := fun q => if p ≤ q ∧ q < p + n then BitVec.ofNat 8 (v / 256 ^ (q - p)) else m q
+
+def load (w : Nat) (m : Mem) (p : BitVec 64) (off : Nat) : BitVec w := BitVec.ofNat w (loadN m ((p.toNat + off) % 2 ^ 64) (w / 8))
+def store (m : Mem) (v : BitVec w) (p : BitVec 64) (off : Nat) : Mem := storeN m ((p.toNat + off) % 2 ^ 64) (w / 8) v.toNat
 
 /-! ## The instructions, as slean's code generator writes them -/
 
@@ -244,6 +470,22 @@ def lean_uint8_to_usize (v0 : BitVec 8) : Option (BitVec 64) := do
 def lean_bool_to_uint8 (v0 : BitVec 8) : Option (BitVec 8) := do
   return v0
 
+def lean_float_to_uint8 (v0 : BitVec 64) : Option (BitVec 8) := do
+  let v1 := fcvt_to_uint_sat_f64 8 v0
+  return v1
+
+def lean_float32_to_uint8 (v0 : BitVec 32) : Option (BitVec 8) := do
+  let v1 := fcvt_to_uint_sat_f32 8 v0
+  return v1
+
+def lean_uint8_to_float (v0 : BitVec 8) : Option (BitVec 64) := do
+  let v1 := fcvt_from_uint_f64 v0
+  return v1
+
+def lean_uint8_to_float32 (v0 : BitVec 8) : Option (BitVec 32) := do
+  let v1 := fcvt_from_uint_f32 v0
+  return v1
+
 def lean_uint16_add (v0 : BitVec 16) (v1 : BitVec 16) : Option (BitVec 16) := do
   let v2 := iadd v0 v1
   return v2
@@ -405,6 +647,22 @@ def lean_bool_to_uint16 (v0 : BitVec 8) : Option (BitVec 16) := do
   let v1 := uextend 16 v0
   return v1
 
+def lean_float_to_uint16 (v0 : BitVec 64) : Option (BitVec 16) := do
+  let v1 := fcvt_to_uint_sat_f64 16 v0
+  return v1
+
+def lean_float32_to_uint16 (v0 : BitVec 32) : Option (BitVec 16) := do
+  let v1 := fcvt_to_uint_sat_f32 16 v0
+  return v1
+
+def lean_uint16_to_float (v0 : BitVec 16) : Option (BitVec 64) := do
+  let v1 := fcvt_from_uint_f64 v0
+  return v1
+
+def lean_uint16_to_float32 (v0 : BitVec 16) : Option (BitVec 32) := do
+  let v1 := fcvt_from_uint_f32 v0
+  return v1
+
 def lean_uint32_add (v0 : BitVec 32) (v1 : BitVec 32) : Option (BitVec 32) := do
   let v2 := iadd v0 v1
   return v2
@@ -564,6 +822,22 @@ def lean_uint32_to_usize (v0 : BitVec 32) : Option (BitVec 64) := do
 
 def lean_bool_to_uint32 (v0 : BitVec 8) : Option (BitVec 32) := do
   let v1 := uextend 32 v0
+  return v1
+
+def lean_float_to_uint32 (v0 : BitVec 64) : Option (BitVec 32) := do
+  let v1 := fcvt_to_uint_sat_f64 32 v0
+  return v1
+
+def lean_float32_to_uint32 (v0 : BitVec 32) : Option (BitVec 32) := do
+  let v1 := fcvt_to_uint_sat_f32 32 v0
+  return v1
+
+def lean_uint32_to_float (v0 : BitVec 32) : Option (BitVec 64) := do
+  let v1 := fcvt_from_uint_f64 v0
+  return v1
+
+def lean_uint32_to_float32 (v0 : BitVec 32) : Option (BitVec 32) := do
+  let v1 := fcvt_from_uint_f32 v0
   return v1
 
 def lean_uint64_add (v0 : BitVec 64) (v1 : BitVec 64) : Option (BitVec 64) := do
@@ -740,6 +1014,22 @@ def lean_bool_to_uint64 (v0 : BitVec 8) : Option (BitVec 64) := do
   let v1 := uextend 64 v0
   return v1
 
+def lean_float_to_uint64 (v0 : BitVec 64) : Option (BitVec 64) := do
+  let v1 := fcvt_to_uint_sat_f64 64 v0
+  return v1
+
+def lean_float32_to_uint64 (v0 : BitVec 32) : Option (BitVec 64) := do
+  let v1 := fcvt_to_uint_sat_f32 64 v0
+  return v1
+
+def lean_uint64_to_float (v0 : BitVec 64) : Option (BitVec 64) := do
+  let v1 := fcvt_from_uint_f64 v0
+  return v1
+
+def lean_uint64_to_float32 (v0 : BitVec 64) : Option (BitVec 32) := do
+  let v1 := fcvt_from_uint_f32 v0
+  return v1
+
 def lean_usize_add (v0 : BitVec 64) (v1 : BitVec 64) : Option (BitVec 64) := do
   let v2 := iadd v0 v1
   return v2
@@ -912,6 +1202,22 @@ def lean_usize_to_uint64 (v0 : BitVec 64) : Option (BitVec 64) := do
 
 def lean_bool_to_usize (v0 : BitVec 8) : Option (BitVec 64) := do
   let v1 := uextend 64 v0
+  return v1
+
+def lean_float_to_usize (v0 : BitVec 64) : Option (BitVec 64) := do
+  let v1 := fcvt_to_uint_sat_f64 64 v0
+  return v1
+
+def lean_float32_to_usize (v0 : BitVec 32) : Option (BitVec 64) := do
+  let v1 := fcvt_to_uint_sat_f32 64 v0
+  return v1
+
+def lean_usize_to_float (v0 : BitVec 64) : Option (BitVec 64) := do
+  let v1 := fcvt_from_uint_f64 v0
+  return v1
+
+def lean_usize_to_float32 (v0 : BitVec 64) : Option (BitVec 32) := do
+  let v1 := fcvt_from_uint_f32 v0
   return v1
 
 def lean_int8_add (v0 : BitVec 8) (v1 : BitVec 8) : Option (BitVec 8) := do
@@ -1123,6 +1429,22 @@ def lean_int8_to_isize (v0 : BitVec 8) : Option (BitVec 64) := do
 def lean_bool_to_int8 (v0 : BitVec 8) : Option (BitVec 8) := do
   return v0
 
+def lean_float_to_int8 (v0 : BitVec 64) : Option (BitVec 8) := do
+  let v1 := fcvt_to_sint_sat_f64 8 v0
+  return v1
+
+def lean_float32_to_int8 (v0 : BitVec 32) : Option (BitVec 8) := do
+  let v1 := fcvt_to_sint_sat_f32 8 v0
+  return v1
+
+def lean_int8_to_float (v0 : BitVec 8) : Option (BitVec 64) := do
+  let v1 := fcvt_from_sint_f64 v0
+  return v1
+
+def lean_int8_to_float32 (v0 : BitVec 8) : Option (BitVec 32) := do
+  let v1 := fcvt_from_sint_f32 v0
+  return v1
+
 def lean_int16_add (v0 : BitVec 16) (v1 : BitVec 16) : Option (BitVec 16) := do
   let v2 := iadd v0 v1
   return v2
@@ -1333,6 +1655,22 @@ def lean_bool_to_int16 (v0 : BitVec 8) : Option (BitVec 16) := do
   let v1 := uextend 16 v0
   return v1
 
+def lean_float_to_int16 (v0 : BitVec 64) : Option (BitVec 16) := do
+  let v1 := fcvt_to_sint_sat_f64 16 v0
+  return v1
+
+def lean_float32_to_int16 (v0 : BitVec 32) : Option (BitVec 16) := do
+  let v1 := fcvt_to_sint_sat_f32 16 v0
+  return v1
+
+def lean_int16_to_float (v0 : BitVec 16) : Option (BitVec 64) := do
+  let v1 := fcvt_from_sint_f64 v0
+  return v1
+
+def lean_int16_to_float32 (v0 : BitVec 16) : Option (BitVec 32) := do
+  let v1 := fcvt_from_sint_f32 v0
+  return v1
+
 def lean_int32_add (v0 : BitVec 32) (v1 : BitVec 32) : Option (BitVec 32) := do
   let v2 := iadd v0 v1
   return v2
@@ -1540,6 +1878,22 @@ def lean_int32_to_isize (v0 : BitVec 32) : Option (BitVec 64) := do
 
 def lean_bool_to_int32 (v0 : BitVec 8) : Option (BitVec 32) := do
   let v1 := uextend 32 v0
+  return v1
+
+def lean_float_to_int32 (v0 : BitVec 64) : Option (BitVec 32) := do
+  let v1 := fcvt_to_sint_sat_f64 32 v0
+  return v1
+
+def lean_float32_to_int32 (v0 : BitVec 32) : Option (BitVec 32) := do
+  let v1 := fcvt_to_sint_sat_f32 32 v0
+  return v1
+
+def lean_int32_to_float (v0 : BitVec 32) : Option (BitVec 64) := do
+  let v1 := fcvt_from_sint_f64 v0
+  return v1
+
+def lean_int32_to_float32 (v0 : BitVec 32) : Option (BitVec 32) := do
+  let v1 := fcvt_from_sint_f32 v0
   return v1
 
 def lean_int64_add (v0 : BitVec 64) (v1 : BitVec 64) : Option (BitVec 64) := do
@@ -1758,6 +2112,22 @@ def lean_bool_to_int64 (v0 : BitVec 8) : Option (BitVec 64) := do
   let v1 := uextend 64 v0
   return v1
 
+def lean_float_to_int64 (v0 : BitVec 64) : Option (BitVec 64) := do
+  let v1 := fcvt_to_sint_sat_f64 64 v0
+  return v1
+
+def lean_float32_to_int64 (v0 : BitVec 32) : Option (BitVec 64) := do
+  let v1 := fcvt_to_sint_sat_f32 64 v0
+  return v1
+
+def lean_int64_to_float (v0 : BitVec 64) : Option (BitVec 64) := do
+  let v1 := fcvt_from_sint_f64 v0
+  return v1
+
+def lean_int64_to_float32 (v0 : BitVec 64) : Option (BitVec 32) := do
+  let v1 := fcvt_from_sint_f32 v0
+  return v1
+
 def lean_isize_add (v0 : BitVec 64) (v1 : BitVec 64) : Option (BitVec 64) := do
   let v2 := iadd v0 v1
   return v2
@@ -1974,6 +2344,22 @@ def lean_bool_to_isize (v0 : BitVec 8) : Option (BitVec 64) := do
   let v1 := uextend 64 v0
   return v1
 
+def lean_float_to_isize (v0 : BitVec 64) : Option (BitVec 64) := do
+  let v1 := fcvt_to_sint_sat_f64 64 v0
+  return v1
+
+def lean_float32_to_isize (v0 : BitVec 32) : Option (BitVec 64) := do
+  let v1 := fcvt_to_sint_sat_f32 64 v0
+  return v1
+
+def lean_isize_to_float (v0 : BitVec 64) : Option (BitVec 64) := do
+  let v1 := fcvt_from_sint_f64 v0
+  return v1
+
+def lean_isize_to_float32 (v0 : BitVec 64) : Option (BitVec 32) := do
+  let v1 := fcvt_from_sint_f32 v0
+  return v1
+
 def lean_uint64_mix_hash (v0 : BitVec 64) (v1 : BitVec 64) : Option (BitVec 64) := do
   let v2 := iconst 64 0xc6a4a7935bd1e995
   let v3 := imul v1 v2
@@ -1984,6 +2370,154 @@ def lean_uint64_mix_hash (v0 : BitVec 64) (v1 : BitVec 64) : Option (BitVec 64) 
   let v8 := bxor v0 v7
   let v9 := imul v8 v2
   return v9
+
+def lean_float_add (cpu : Cpu) (v0 : BitVec 64) (v1 : BitVec 64) : Option (BitVec 64) := do
+  let v2 := fadd_f64 cpu v0 v1
+  return v2
+
+def lean_float_sub (cpu : Cpu) (v0 : BitVec 64) (v1 : BitVec 64) : Option (BitVec 64) := do
+  let v2 := fsub_f64 cpu v0 v1
+  return v2
+
+def lean_float_mul (cpu : Cpu) (v0 : BitVec 64) (v1 : BitVec 64) : Option (BitVec 64) := do
+  let v2 := fmul_f64 cpu v0 v1
+  return v2
+
+def lean_float_div (cpu : Cpu) (v0 : BitVec 64) (v1 : BitVec 64) : Option (BitVec 64) := do
+  let v2 := fdiv_f64 cpu v0 v1
+  return v2
+
+def lean_float_negate (v0 : BitVec 64) : Option (BitVec 64) := do
+  let v1 := fneg_f64 v0
+  return v1
+
+def lean_float_beq (v0 : BitVec 64) (v1 : BitVec 64) : Option (BitVec 8) := do
+  let v2 := fcmp_eq_f64 v0 v1
+  return v2
+
+def lean_float_decLt (v0 : BitVec 64) (v1 : BitVec 64) : Option (BitVec 8) := do
+  let v2 := fcmp_lt_f64 v0 v1
+  return v2
+
+def lean_float_decLe (v0 : BitVec 64) (v1 : BitVec 64) : Option (BitVec 8) := do
+  let v2 := fcmp_le_f64 v0 v1
+  return v2
+
+def lean_float_minimum (cpu : Cpu) (v0 : BitVec 64) (v1 : BitVec 64) : Option (BitVec 64) := do
+  let v2 := fmin_f64 cpu v0 v1
+  return v2
+
+def lean_float_maximum (cpu : Cpu) (v0 : BitVec 64) (v1 : BitVec 64) : Option (BitVec 64) := do
+  let v2 := fmax_f64 cpu v0 v1
+  return v2
+
+def lean_float_minimum_number (cpu : Cpu) (v0 : BitVec 64) (v1 : BitVec 64) : Option (BitVec 64) := do
+  let v2 := fmin_f64 cpu v0 v1
+  let v3 := fcmp_uno_f64 v1 v1
+  let v4 := select v3 v0 v2
+  let v5 := fcmp_uno_f64 v0 v0
+  let v6 := select v5 v1 v4
+  return v6
+
+def lean_float_maximum_number (cpu : Cpu) (v0 : BitVec 64) (v1 : BitVec 64) : Option (BitVec 64) := do
+  let v2 := fmax_f64 cpu v0 v1
+  let v3 := fcmp_uno_f64 v1 v1
+  let v4 := select v3 v0 v2
+  let v5 := fcmp_uno_f64 v0 v0
+  let v6 := select v5 v1 v4
+  return v6
+
+def lean_float_to_bits (v0 : BitVec 64) : Option (BitVec 64) := do
+  let v1 := bitcast v0
+  let v2 := iconst 64 0x7ff8000000000000
+  let v3 := fcmp_uno_f64 v0 v0
+  let v4 := select v3 v2 v1
+  return v4
+
+def lean_float_of_bits (v0 : BitVec 64) : Option (BitVec 64) := do
+  let v1 := bitcast v0
+  let v2 := f64const 0x7ff8000000000000
+  let v3 := fcmp_uno_f64 v1 v1
+  let v4 := select v3 v2 v1
+  return v4
+
+def lean_float_to_float32 (cpu : Cpu) (v0 : BitVec 64) : Option (BitVec 32) := do
+  let v1 := fdemote_f64 cpu v0
+  return v1
+
+def lean_float32_add (cpu : Cpu) (v0 : BitVec 32) (v1 : BitVec 32) : Option (BitVec 32) := do
+  let v2 := fadd_f32 cpu v0 v1
+  return v2
+
+def lean_float32_sub (cpu : Cpu) (v0 : BitVec 32) (v1 : BitVec 32) : Option (BitVec 32) := do
+  let v2 := fsub_f32 cpu v0 v1
+  return v2
+
+def lean_float32_mul (cpu : Cpu) (v0 : BitVec 32) (v1 : BitVec 32) : Option (BitVec 32) := do
+  let v2 := fmul_f32 cpu v0 v1
+  return v2
+
+def lean_float32_div (cpu : Cpu) (v0 : BitVec 32) (v1 : BitVec 32) : Option (BitVec 32) := do
+  let v2 := fdiv_f32 cpu v0 v1
+  return v2
+
+def lean_float32_negate (v0 : BitVec 32) : Option (BitVec 32) := do
+  let v1 := fneg_f32 v0
+  return v1
+
+def lean_float32_beq (v0 : BitVec 32) (v1 : BitVec 32) : Option (BitVec 8) := do
+  let v2 := fcmp_eq_f32 v0 v1
+  return v2
+
+def lean_float32_decLt (v0 : BitVec 32) (v1 : BitVec 32) : Option (BitVec 8) := do
+  let v2 := fcmp_lt_f32 v0 v1
+  return v2
+
+def lean_float32_decLe (v0 : BitVec 32) (v1 : BitVec 32) : Option (BitVec 8) := do
+  let v2 := fcmp_le_f32 v0 v1
+  return v2
+
+def lean_float32_minimum (cpu : Cpu) (v0 : BitVec 32) (v1 : BitVec 32) : Option (BitVec 32) := do
+  let v2 := fmin_f32 cpu v0 v1
+  return v2
+
+def lean_float32_maximum (cpu : Cpu) (v0 : BitVec 32) (v1 : BitVec 32) : Option (BitVec 32) := do
+  let v2 := fmax_f32 cpu v0 v1
+  return v2
+
+def lean_float32_minimum_number (cpu : Cpu) (v0 : BitVec 32) (v1 : BitVec 32) : Option (BitVec 32) := do
+  let v2 := fmin_f32 cpu v0 v1
+  let v3 := fcmp_uno_f32 v1 v1
+  let v4 := select v3 v0 v2
+  let v5 := fcmp_uno_f32 v0 v0
+  let v6 := select v5 v1 v4
+  return v6
+
+def lean_float32_maximum_number (cpu : Cpu) (v0 : BitVec 32) (v1 : BitVec 32) : Option (BitVec 32) := do
+  let v2 := fmax_f32 cpu v0 v1
+  let v3 := fcmp_uno_f32 v1 v1
+  let v4 := select v3 v0 v2
+  let v5 := fcmp_uno_f32 v0 v0
+  let v6 := select v5 v1 v4
+  return v6
+
+def lean_float32_to_bits (v0 : BitVec 32) : Option (BitVec 32) := do
+  let v1 := bitcast v0
+  let v2 := iconst 32 0x7fc00000
+  let v3 := fcmp_uno_f32 v0 v0
+  let v4 := select v3 v2 v1
+  return v4
+
+def lean_float32_of_bits (v0 : BitVec 32) : Option (BitVec 32) := do
+  let v1 := bitcast v0
+  let v2 := f32const 0x7fc00000
+  let v3 := fcmp_uno_f32 v1 v1
+  let v4 := select v3 v2 v1
+  return v4
+
+def lean_float32_to_float (cpu : Cpu) (v0 : BitVec 32) : Option (BitVec 64) := do
+  let v1 := fpromote_f32 cpu v0
+  return v1
 
 def lean_nat_sub (lean_nat_big_sub : BitVec 64 → BitVec 64 → BitVec 64) (v0 : BitVec 64) (v1 : BitVec 64) : Option (BitVec 64) := do
   let v2 := band v0 v1
@@ -2140,6 +2674,568 @@ def noBorrow.ofItself.lean_nat_sub (lean_nat_big_sub : BitVec 64 → BitVec 64 �
     let v11 := lean_nat_big_sub v0 v0
     let v4 := v11
     return v4
+
+def lean_sarray_size (m : Mem) (v0 : BitVec 64) : Option (BitVec 64) := do
+  let v1 := load 64 m v0 8
+  return v1
+
+def lean_byte_array_size (m : Mem) (v0 : BitVec 64) : Option (BitVec 64) := do
+  let v1 := load 64 m v0 8
+  let v2 := iconst 64 0x1
+  let v3 := ishl v1 v2
+  let v4 := iconst 64 0x1
+  let v5 := bor v3 v4
+  return v5
+
+def lean_byte_array_fget (m : Mem) (v0 : BitVec 64) (v1 : BitVec 64) : Option (BitVec 8) := do
+  let v2 := iconst 64 0x1
+  let v3 := ushr v1 v2
+  let v4 := iadd v0 v3
+  let v5 := load 8 m v4 24
+  return v5
+
+def atBoxed.lean_byte_array_fget (m : Mem) (v0 : BitVec 64) (v1 : BitVec 64) : Option (BitVec 8) := do
+  let v2 := iconst 64 0x1
+  let v3 := ishl v1 v2
+  let v4 := iconst 64 0x1
+  let _v5 := bor v3 v4
+  let v6 := iadd v0 v1
+  let v7 := load 8 m v6 24
+  return v7
+
+def lean_byte_array_uget (m : Mem) (v0 : BitVec 64) (v1 : BitVec 64) : Option (BitVec 8) := do
+  let v2 := iadd v0 v1
+  let v3 := load 8 m v2 24
+  return v3
+
+def lean_byte_array_get (m : Mem) (v0 : BitVec 64) (v1 : BitVec 64) : Option (BitVec 8) := do
+  let v2 := iconst 64 0x1
+  let v3 := ushr v1 v2
+  let v4 := load 64 m v0 8
+  let v5 := icmp_ult v3 v4
+  let v6 := iconst 64 0x1
+  let v7 := band v1 v6
+  let v8 := uextend 64 v5
+  let v9 := band v7 v8
+  if v9 != 0 then
+    let v11 := iadd v0 v3
+    let v12 := load 8 m v11 24
+    let v10 := v12
+    return v10
+  else
+    let v13 := iconst 8 0x0
+    let v10 := v13
+    return v10
+
+def atSmall.lean_byte_array_get (m : Mem) (v0 : BitVec 64) (v1 : BitVec 64) : Option (BitVec 8) := do
+  let v2 := iconst 64 0x1
+  let v3 := ushr v1 v2
+  let v4 := load 64 m v0 8
+  let v5 := icmp_ult v3 v4
+  if v5 != 0 then
+    let v7 := iadd v0 v3
+    let v8 := load 8 m v7 24
+    let v6 := v8
+    return v6
+  else
+    let v9 := iconst 8 0x0
+    let v6 := v9
+    return v6
+
+def atBoxed.lean_byte_array_get (m : Mem) (v0 : BitVec 64) (v1 : BitVec 64) : Option (BitVec 8) := do
+  let v2 := iconst 64 0x1
+  let v3 := ishl v1 v2
+  let v4 := iconst 64 0x1
+  let v5 := bor v3 v4
+  let v6 := load 64 m v0 8
+  let v7 := icmp_ult v1 v6
+  let v8 := iconst 64 0x1
+  let v9 := band v5 v8
+  let v10 := uextend 64 v7
+  let v11 := band v9 v10
+  if v11 != 0 then
+    let v13 := iadd v0 v1
+    let v14 := load 8 m v13 24
+    let v12 := v14
+    return v12
+  else
+    let v15 := iconst 8 0x0
+    let v12 := v15
+    return v12
+
+def lean_byte_array_fset (lean_copy_sarray_nonlinear : Mem → BitVec 64 → BitVec 64 → Mem × BitVec 64) (m : Mem) (v0 : BitVec 64) (v1 : BitVec 64) (v2 : BitVec 8) : Option (Mem × BitVec 64) := do
+  let v3 := iconst 64 0x1
+  let v4 := ushr v1 v3
+  let v5 := load 32 m v0 0
+  let v6 := iconst 32 0x1
+  let v7 := icmp_eq v5 v6
+  if v7 != 0 then
+    let v8 := v0
+    let v11 := iadd v8 v4
+    let m := store m v2 v11 24
+    return (m, v8)
+  else
+    let v9 := load 64 m v0 16
+    let v10 := (lean_copy_sarray_nonlinear m v0 v9).2
+    let m := (lean_copy_sarray_nonlinear m v0 v9).1
+    let v8 := v10
+    let v11 := iadd v8 v4
+    let m := store m v2 v11 24
+    return (m, v8)
+
+def atBoxed.lean_byte_array_fset (lean_copy_sarray_nonlinear : Mem → BitVec 64 → BitVec 64 → Mem × BitVec 64) (m : Mem) (v0 : BitVec 64) (v1 : BitVec 64) (v2 : BitVec 8) : Option (Mem × BitVec 64) := do
+  let v3 := iconst 64 0x1
+  let v4 := ishl v1 v3
+  let v5 := iconst 64 0x1
+  let _v6 := bor v4 v5
+  let v7 := load 32 m v0 0
+  let v8 := iconst 32 0x1
+  let v9 := icmp_eq v7 v8
+  if v9 != 0 then
+    let v10 := v0
+    let v13 := iadd v10 v1
+    let m := store m v2 v13 24
+    return (m, v10)
+  else
+    let v11 := load 64 m v0 16
+    let v12 := (lean_copy_sarray_nonlinear m v0 v11).2
+    let m := (lean_copy_sarray_nonlinear m v0 v11).1
+    let v10 := v12
+    let v13 := iadd v10 v1
+    let m := store m v2 v13 24
+    return (m, v10)
+
+def lean_byte_array_uset (lean_copy_sarray_nonlinear : Mem → BitVec 64 → BitVec 64 → Mem × BitVec 64) (m : Mem) (v0 : BitVec 64) (v1 : BitVec 64) (v2 : BitVec 8) : Option (Mem × BitVec 64) := do
+  let v3 := load 32 m v0 0
+  let v4 := iconst 32 0x1
+  let v5 := icmp_eq v3 v4
+  if v5 != 0 then
+    let v6 := v0
+    let v9 := iadd v6 v1
+    let m := store m v2 v9 24
+    return (m, v6)
+  else
+    let v7 := load 64 m v0 16
+    let v8 := (lean_copy_sarray_nonlinear m v0 v7).2
+    let m := (lean_copy_sarray_nonlinear m v0 v7).1
+    let v6 := v8
+    let v9 := iadd v6 v1
+    let m := store m v2 v9 24
+    return (m, v6)
+
+def lean_byte_array_set (lean_copy_sarray_nonlinear : Mem → BitVec 64 → BitVec 64 → Mem × BitVec 64) (m : Mem) (v0 : BitVec 64) (v1 : BitVec 64) (v2 : BitVec 8) : Option (Mem × BitVec 64) := do
+  let v3 := iconst 64 0x1
+  let v4 := ushr v1 v3
+  let v5 := load 64 m v0 8
+  let v6 := icmp_ult v4 v5
+  let v7 := iconst 64 0x1
+  let v8 := band v1 v7
+  let v9 := uextend 64 v6
+  let v10 := band v8 v9
+  if v10 != 0 then
+    let v12 := load 32 m v0 0
+    let v13 := iconst 32 0x1
+    let v14 := icmp_eq v12 v13
+    if v14 != 0 then
+      let v15 := v0
+      let v18 := iadd v15 v4
+      let m := store m v2 v18 24
+      let v11 := v15
+      return (m, v11)
+    else
+      let v16 := load 64 m v0 16
+      let v17 := (lean_copy_sarray_nonlinear m v0 v16).2
+      let m := (lean_copy_sarray_nonlinear m v0 v16).1
+      let v15 := v17
+      let v18 := iadd v15 v4
+      let m := store m v2 v18 24
+      let v11 := v15
+      return (m, v11)
+  else
+    let v11 := v0
+    return (m, v11)
+
+def atSmall.lean_byte_array_set (lean_copy_sarray_nonlinear : Mem → BitVec 64 → BitVec 64 → Mem × BitVec 64) (m : Mem) (v0 : BitVec 64) (v1 : BitVec 64) (v2 : BitVec 8) : Option (Mem × BitVec 64) := do
+  let v3 := iconst 64 0x1
+  let v4 := ushr v1 v3
+  let v5 := load 64 m v0 8
+  let v6 := icmp_ult v4 v5
+  if v6 != 0 then
+    let v8 := load 32 m v0 0
+    let v9 := iconst 32 0x1
+    let v10 := icmp_eq v8 v9
+    if v10 != 0 then
+      let v11 := v0
+      let v14 := iadd v11 v4
+      let m := store m v2 v14 24
+      let v7 := v11
+      return (m, v7)
+    else
+      let v12 := load 64 m v0 16
+      let v13 := (lean_copy_sarray_nonlinear m v0 v12).2
+      let m := (lean_copy_sarray_nonlinear m v0 v12).1
+      let v11 := v13
+      let v14 := iadd v11 v4
+      let m := store m v2 v14 24
+      let v7 := v11
+      return (m, v7)
+  else
+    let v7 := v0
+    return (m, v7)
+
+def atBoxed.lean_byte_array_set (lean_copy_sarray_nonlinear : Mem → BitVec 64 → BitVec 64 → Mem × BitVec 64) (m : Mem) (v0 : BitVec 64) (v1 : BitVec 64) (v2 : BitVec 8) : Option (Mem × BitVec 64) := do
+  let v3 := iconst 64 0x1
+  let v4 := ishl v1 v3
+  let v5 := iconst 64 0x1
+  let v6 := bor v4 v5
+  let v7 := load 64 m v0 8
+  let v8 := icmp_ult v1 v7
+  let v9 := iconst 64 0x1
+  let v10 := band v6 v9
+  let v11 := uextend 64 v8
+  let v12 := band v10 v11
+  if v12 != 0 then
+    let v14 := load 32 m v0 0
+    let v15 := iconst 32 0x1
+    let v16 := icmp_eq v14 v15
+    if v16 != 0 then
+      let v17 := v0
+      let v20 := iadd v17 v1
+      let m := store m v2 v20 24
+      let v13 := v17
+      return (m, v13)
+    else
+      let v18 := load 64 m v0 16
+      let v19 := (lean_copy_sarray_nonlinear m v0 v18).2
+      let m := (lean_copy_sarray_nonlinear m v0 v18).1
+      let v17 := v19
+      let v20 := iadd v17 v1
+      let m := store m v2 v20 24
+      let v13 := v17
+      return (m, v13)
+  else
+    let v13 := v0
+    return (m, v13)
+
+def lean_byte_array_push (lean_byte_array_push : Mem → BitVec 64 → BitVec 8 → Mem × BitVec 64) (m : Mem) (v0 : BitVec 64) (v1 : BitVec 8) : Option (Mem × BitVec 64) := do
+  let v2 := load 32 m v0 0
+  let v3 := iconst 32 0x1
+  let v4 := icmp_eq v2 v3
+  let v5 := load 64 m v0 8
+  let v6 := load 64 m v0 16
+  let v7 := icmp_ult v5 v6
+  let v8 := band v4 v7
+  if v8 != 0 then
+    let v10 := iadd v0 v5
+    let m := store m v1 v10 24
+    let v11 := iconst 64 0x1
+    let v12 := iadd v5 v11
+    let m := store m v12 v0 8
+    let v9 := v0
+    return (m, v9)
+  else
+    let v13 := (lean_byte_array_push m v0 v1).2
+    let m := (lean_byte_array_push m v0 v1).1
+    let v9 := v13
+    return (m, v9)
+
+def lean_float_array_size (m : Mem) (v0 : BitVec 64) : Option (BitVec 64) := do
+  let v1 := load 64 m v0 8
+  let v2 := iconst 64 0x1
+  let v3 := ishl v1 v2
+  let v4 := iconst 64 0x1
+  let v5 := bor v3 v4
+  return v5
+
+def lean_float_array_fget (m : Mem) (v0 : BitVec 64) (v1 : BitVec 64) : Option (BitVec 64) := do
+  let v2 := iconst 64 0x1
+  let v3 := ushr v1 v2
+  let v4 := iconst 64 0x3
+  let v5 := ishl v3 v4
+  let v6 := iadd v0 v5
+  let v7 := load 64 m v6 24
+  return v7
+
+def atBoxed.lean_float_array_fget (m : Mem) (v0 : BitVec 64) (v1 : BitVec 64) : Option (BitVec 64) := do
+  let v2 := iconst 64 0x1
+  let v3 := ishl v1 v2
+  let v4 := iconst 64 0x1
+  let _v5 := bor v3 v4
+  let v6 := iconst 64 0x3
+  let v7 := ishl v1 v6
+  let v8 := iadd v0 v7
+  let v9 := load 64 m v8 24
+  return v9
+
+def lean_float_array_uget (m : Mem) (v0 : BitVec 64) (v1 : BitVec 64) : Option (BitVec 64) := do
+  let v2 := iconst 64 0x3
+  let v3 := ishl v1 v2
+  let v4 := iadd v0 v3
+  let v5 := load 64 m v4 24
+  return v5
+
+def lean_float_array_get (m : Mem) (v0 : BitVec 64) (v1 : BitVec 64) : Option (BitVec 64) := do
+  let v2 := iconst 64 0x1
+  let v3 := ushr v1 v2
+  let v4 := load 64 m v0 8
+  let v5 := icmp_ult v3 v4
+  let v6 := iconst 64 0x1
+  let v7 := band v1 v6
+  let v8 := uextend 64 v5
+  let v9 := band v7 v8
+  if v9 != 0 then
+    let v11 := iconst 64 0x3
+    let v12 := ishl v3 v11
+    let v13 := iadd v0 v12
+    let v14 := load 64 m v13 24
+    let v10 := v14
+    return v10
+  else
+    let v15 := f64const 0x0
+    let v10 := v15
+    return v10
+
+def atSmall.lean_float_array_get (m : Mem) (v0 : BitVec 64) (v1 : BitVec 64) : Option (BitVec 64) := do
+  let v2 := iconst 64 0x1
+  let v3 := ushr v1 v2
+  let v4 := load 64 m v0 8
+  let v5 := icmp_ult v3 v4
+  if v5 != 0 then
+    let v7 := iconst 64 0x3
+    let v8 := ishl v3 v7
+    let v9 := iadd v0 v8
+    let v10 := load 64 m v9 24
+    let v6 := v10
+    return v6
+  else
+    let v11 := f64const 0x0
+    let v6 := v11
+    return v6
+
+def atBoxed.lean_float_array_get (m : Mem) (v0 : BitVec 64) (v1 : BitVec 64) : Option (BitVec 64) := do
+  let v2 := iconst 64 0x1
+  let v3 := ishl v1 v2
+  let v4 := iconst 64 0x1
+  let v5 := bor v3 v4
+  let v6 := load 64 m v0 8
+  let v7 := icmp_ult v1 v6
+  let v8 := iconst 64 0x1
+  let v9 := band v5 v8
+  let v10 := uextend 64 v7
+  let v11 := band v9 v10
+  if v11 != 0 then
+    let v13 := iconst 64 0x3
+    let v14 := ishl v1 v13
+    let v15 := iadd v0 v14
+    let v16 := load 64 m v15 24
+    let v12 := v16
+    return v12
+  else
+    let v17 := f64const 0x0
+    let v12 := v17
+    return v12
+
+def lean_float_array_fset (lean_copy_sarray_nonlinear : Mem → BitVec 64 → BitVec 64 → Mem × BitVec 64) (m : Mem) (v0 : BitVec 64) (v1 : BitVec 64) (v2 : BitVec 64) : Option (Mem × BitVec 64) := do
+  let v3 := iconst 64 0x1
+  let v4 := ushr v1 v3
+  let v5 := load 32 m v0 0
+  let v6 := iconst 32 0x1
+  let v7 := icmp_eq v5 v6
+  if v7 != 0 then
+    let v8 := v0
+    let v11 := iconst 64 0x3
+    let v12 := ishl v4 v11
+    let v13 := iadd v8 v12
+    let m := store m v2 v13 24
+    return (m, v8)
+  else
+    let v9 := load 64 m v0 16
+    let v10 := (lean_copy_sarray_nonlinear m v0 v9).2
+    let m := (lean_copy_sarray_nonlinear m v0 v9).1
+    let v8 := v10
+    let v11 := iconst 64 0x3
+    let v12 := ishl v4 v11
+    let v13 := iadd v8 v12
+    let m := store m v2 v13 24
+    return (m, v8)
+
+def atBoxed.lean_float_array_fset (lean_copy_sarray_nonlinear : Mem → BitVec 64 → BitVec 64 → Mem × BitVec 64) (m : Mem) (v0 : BitVec 64) (v1 : BitVec 64) (v2 : BitVec 64) : Option (Mem × BitVec 64) := do
+  let v3 := iconst 64 0x1
+  let v4 := ishl v1 v3
+  let v5 := iconst 64 0x1
+  let _v6 := bor v4 v5
+  let v7 := load 32 m v0 0
+  let v8 := iconst 32 0x1
+  let v9 := icmp_eq v7 v8
+  if v9 != 0 then
+    let v10 := v0
+    let v13 := iconst 64 0x3
+    let v14 := ishl v1 v13
+    let v15 := iadd v10 v14
+    let m := store m v2 v15 24
+    return (m, v10)
+  else
+    let v11 := load 64 m v0 16
+    let v12 := (lean_copy_sarray_nonlinear m v0 v11).2
+    let m := (lean_copy_sarray_nonlinear m v0 v11).1
+    let v10 := v12
+    let v13 := iconst 64 0x3
+    let v14 := ishl v1 v13
+    let v15 := iadd v10 v14
+    let m := store m v2 v15 24
+    return (m, v10)
+
+def lean_float_array_uset (lean_copy_sarray_nonlinear : Mem → BitVec 64 → BitVec 64 → Mem × BitVec 64) (m : Mem) (v0 : BitVec 64) (v1 : BitVec 64) (v2 : BitVec 64) : Option (Mem × BitVec 64) := do
+  let v3 := load 32 m v0 0
+  let v4 := iconst 32 0x1
+  let v5 := icmp_eq v3 v4
+  if v5 != 0 then
+    let v6 := v0
+    let v9 := iconst 64 0x3
+    let v10 := ishl v1 v9
+    let v11 := iadd v6 v10
+    let m := store m v2 v11 24
+    return (m, v6)
+  else
+    let v7 := load 64 m v0 16
+    let v8 := (lean_copy_sarray_nonlinear m v0 v7).2
+    let m := (lean_copy_sarray_nonlinear m v0 v7).1
+    let v6 := v8
+    let v9 := iconst 64 0x3
+    let v10 := ishl v1 v9
+    let v11 := iadd v6 v10
+    let m := store m v2 v11 24
+    return (m, v6)
+
+def lean_float_array_set (lean_copy_sarray_nonlinear : Mem → BitVec 64 → BitVec 64 → Mem × BitVec 64) (m : Mem) (v0 : BitVec 64) (v1 : BitVec 64) (v2 : BitVec 64) : Option (Mem × BitVec 64) := do
+  let v3 := iconst 64 0x1
+  let v4 := ushr v1 v3
+  let v5 := load 64 m v0 8
+  let v6 := icmp_ult v4 v5
+  let v7 := iconst 64 0x1
+  let v8 := band v1 v7
+  let v9 := uextend 64 v6
+  let v10 := band v8 v9
+  if v10 != 0 then
+    let v12 := load 32 m v0 0
+    let v13 := iconst 32 0x1
+    let v14 := icmp_eq v12 v13
+    if v14 != 0 then
+      let v15 := v0
+      let v18 := iconst 64 0x3
+      let v19 := ishl v4 v18
+      let v20 := iadd v15 v19
+      let m := store m v2 v20 24
+      let v11 := v15
+      return (m, v11)
+    else
+      let v16 := load 64 m v0 16
+      let v17 := (lean_copy_sarray_nonlinear m v0 v16).2
+      let m := (lean_copy_sarray_nonlinear m v0 v16).1
+      let v15 := v17
+      let v18 := iconst 64 0x3
+      let v19 := ishl v4 v18
+      let v20 := iadd v15 v19
+      let m := store m v2 v20 24
+      let v11 := v15
+      return (m, v11)
+  else
+    let v11 := v0
+    return (m, v11)
+
+def atSmall.lean_float_array_set (lean_copy_sarray_nonlinear : Mem → BitVec 64 → BitVec 64 → Mem × BitVec 64) (m : Mem) (v0 : BitVec 64) (v1 : BitVec 64) (v2 : BitVec 64) : Option (Mem × BitVec 64) := do
+  let v3 := iconst 64 0x1
+  let v4 := ushr v1 v3
+  let v5 := load 64 m v0 8
+  let v6 := icmp_ult v4 v5
+  if v6 != 0 then
+    let v8 := load 32 m v0 0
+    let v9 := iconst 32 0x1
+    let v10 := icmp_eq v8 v9
+    if v10 != 0 then
+      let v11 := v0
+      let v14 := iconst 64 0x3
+      let v15 := ishl v4 v14
+      let v16 := iadd v11 v15
+      let m := store m v2 v16 24
+      let v7 := v11
+      return (m, v7)
+    else
+      let v12 := load 64 m v0 16
+      let v13 := (lean_copy_sarray_nonlinear m v0 v12).2
+      let m := (lean_copy_sarray_nonlinear m v0 v12).1
+      let v11 := v13
+      let v14 := iconst 64 0x3
+      let v15 := ishl v4 v14
+      let v16 := iadd v11 v15
+      let m := store m v2 v16 24
+      let v7 := v11
+      return (m, v7)
+  else
+    let v7 := v0
+    return (m, v7)
+
+def atBoxed.lean_float_array_set (lean_copy_sarray_nonlinear : Mem → BitVec 64 → BitVec 64 → Mem × BitVec 64) (m : Mem) (v0 : BitVec 64) (v1 : BitVec 64) (v2 : BitVec 64) : Option (Mem × BitVec 64) := do
+  let v3 := iconst 64 0x1
+  let v4 := ishl v1 v3
+  let v5 := iconst 64 0x1
+  let v6 := bor v4 v5
+  let v7 := load 64 m v0 8
+  let v8 := icmp_ult v1 v7
+  let v9 := iconst 64 0x1
+  let v10 := band v6 v9
+  let v11 := uextend 64 v8
+  let v12 := band v10 v11
+  if v12 != 0 then
+    let v14 := load 32 m v0 0
+    let v15 := iconst 32 0x1
+    let v16 := icmp_eq v14 v15
+    if v16 != 0 then
+      let v17 := v0
+      let v20 := iconst 64 0x3
+      let v21 := ishl v1 v20
+      let v22 := iadd v17 v21
+      let m := store m v2 v22 24
+      let v13 := v17
+      return (m, v13)
+    else
+      let v18 := load 64 m v0 16
+      let v19 := (lean_copy_sarray_nonlinear m v0 v18).2
+      let m := (lean_copy_sarray_nonlinear m v0 v18).1
+      let v17 := v19
+      let v20 := iconst 64 0x3
+      let v21 := ishl v1 v20
+      let v22 := iadd v17 v21
+      let m := store m v2 v22 24
+      let v13 := v17
+      return (m, v13)
+  else
+    let v13 := v0
+    return (m, v13)
+
+def lean_float_array_push (lean_float_array_push : Mem → BitVec 64 → BitVec 64 → Mem × BitVec 64) (m : Mem) (v0 : BitVec 64) (v1 : BitVec 64) : Option (Mem × BitVec 64) := do
+  let v2 := load 32 m v0 0
+  let v3 := iconst 32 0x1
+  let v4 := icmp_eq v2 v3
+  let v5 := load 64 m v0 8
+  let v6 := load 64 m v0 16
+  let v7 := icmp_ult v5 v6
+  let v8 := band v4 v7
+  if v8 != 0 then
+    let v10 := iconst 64 0x3
+    let v11 := ishl v5 v10
+    let v12 := iadd v0 v11
+    let m := store m v1 v12 24
+    let v13 := iconst 64 0x1
+    let v14 := iadd v5 v13
+    let m := store m v14 v0 8
+    let v9 := v0
+    return (m, v9)
+  else
+    let v15 := (lean_float_array_push m v0 v1).2
+    let m := (lean_float_array_push m v0 v1).1
+    let v9 := v15
+    return (m, v9)
 
 /-! ## The proofs -/
 
@@ -3284,15 +4380,1948 @@ def mixHash (h k : BitVec 64) : BitVec 64 :=
 theorem lean_uint64_mix_hash_right (h k : BitVec 64) : lean_uint64_mix_hash h k = some (mixHash h k) := by
   rfl
 
+/-! ### Floating-point numbers
+
+Lean says what a `Float` is by a model of its own (`Float.Model`): the bits, of which one pattern is no number. What follows is what the model
+computes, by the bits alone as the instructions have it, for a number of any format. -/
+
+section
+open Float.Model Float.Model.UnpackedFloat
+namespace Bits
+variable {s : Format}
+
+theorem bits_lt (b : BitVec s.numBits) : b.toNat < 2 * top s := by
+  have := b.isLt
+  have e : 2 ^ s.numBits = 2 * top s := by
+    show 2 ^ (1 + s.exponentBits + s.mantissaBitsWithoutImplicit) = _
+    rw [top, Nat.pow_add, Nat.pow_add, Nat.pow_one, Nat.mul_assoc, Nat.mul_comm (2 ^ s.exponentBits)]
+  omega
+
+theorem mant (b : BitVec s.numBits) : (unpackMantissa b).toNat = b.toNat % 2 ^ s.mantissaBitsWithoutImplicit := by
+  simp [unpackMantissa, BitVec.extractLsb'_toNat]
+theorem expo (b : BitVec s.numBits) : (unpackExponent b).toNat = b.toNat / 2 ^ s.mantissaBitsWithoutImplicit % 2 ^ s.exponentBits := by
+  simp [unpackExponent, BitVec.extractLsb'_toNat, Nat.shiftRight_eq_div_pow]
+theorem mag_eq (b : BitVec s.numBits) :
+    mag s b = 2 ^ s.mantissaBitsWithoutImplicit * (unpackExponent b).toNat + (unpackMantissa b).toNat := by
+  rw [mag, top, Nat.mod_mul, mant, expo, Nat.add_comm]
+theorem sign (b : BitVec s.numBits) : Sign.ofBitVec (unpackSign b) = if isNeg s b then .negative else .positive := by
+  have h := bits_lt b
+  have hp : 0 < top s := Nat.mul_pos (Nat.two_pow_pos _) (Nat.two_pow_pos _)
+  have e : (unpackSign b).toNat = b.toNat / top s % 2 := by
+    simp [unpackSign, BitVec.extractLsb'_toNat, Nat.shiftRight_eq_div_pow, top, Nat.pow_add]
+  have hd : b.toNat / top s = if top s ≤ b.toNat then 1 else 0 := by
+    split
+    · next h1 => rw [Nat.div_eq_iff hp]; omega
+    · next h1 => exact Nat.div_eq_of_lt (by omega)
+  rw [hd] at e
+  rw [Sign.ofBitVec, isNeg]
+  by_cases h1 : top s ≤ b.toNat
+  · rw [ite_eq_left h1] at e
+    have : unpackSign b ≠ 0#1 := by intro h2; rw [h2] at e; simp at e
+    simp [h1, this]
+  · rw [ite_eq_right h1] at e
+    have : unpackSign b = 0#1 := BitVec.eq_of_toNat_eq (by simpa using e)
+    simp [h1, this]
+
+theorem hall : (-1#s.exponentBits).toNat = 2 ^ s.exponentBits - 1 := by rw [BitVec.neg_one_eq_allOnes, BitVec.toNat_allOnes]
+theorem two_le : 4 ≤ 2 ^ s.exponentBits := Nat.pow_le_pow_right (n := 2) (by decide) s.he
+
+/-- The sign, as Lean's model has it. -/
+def sgn (b : BitVec s.numBits) : Sign := if isNeg s b then .negative else .positive
+
+theorem mag_div (b : BitVec s.numBits) : mag s b / 2 ^ s.mantissaBitsWithoutImplicit = (unpackExponent b).toNat := by
+  rw [mag_eq, Nat.mul_add_div (Nat.two_pow_pos _), Nat.div_eq_of_lt (unpackMantissa b).isLt, Nat.add_zero]
+theorem mag_mod (b : BitVec s.numBits) : mag s b % 2 ^ s.mantissaBitsWithoutImplicit = (unpackMantissa b).toNat := by
+  rw [mag_eq, Nat.mul_add_mod, Nat.mod_eq_of_lt (unpackMantissa b).isLt]
+
+theorem le_mag {b : BitVec s.numBits} {x : Nat} : 2 ^ s.mantissaBitsWithoutImplicit * x ≤ mag s b ↔ x ≤ (unpackExponent b).toNat := by
+  rw [← mag_div, Nat.le_div_iff_mul_le (Nat.two_pow_pos _), Nat.mul_comm]
+
+theorem mag_lt_one {b : BitVec s.numBits} : mag s b < 2 ^ s.mantissaBitsWithoutImplicit ↔ (unpackExponent b).toNat = 0 := by
+  have := le_mag (b := b) (x := 1)
+  rw [Nat.mul_one] at this
+  omega
+
+theorem man_pos {b : BitVec s.numBits} (h : mag s b ≠ 0) : 0 < manOf b := by
+  rw [manOf]
+  split
+  · next h1 => rw [Nat.mod_eq_of_lt h1]; omega
+  · have := Nat.two_pow_pos s.mantissaBitsWithoutImplicit; omega
+
+/-- What Lean's model says of a number, by its bits. -/
+theorem unpack_eq (b : BitVec s.numBits) : UnpackedFloat.unpack s b =
+    if isNone s b then .notANumber
+    else if mag s b = inf s then .infinity (sgn b)
+    else if h : mag s b = 0 then .zero (sgn b)
+    else .finite (sgn b) (manOf b) ((expOf b : Int) - (s.exponentBias + s.mantissaBitsWithoutImplicit)) (man_pos h) := by
+  have he := (unpackExponent b).isLt
+  have hm := (unpackMantissa b).isLt
+  have h2 := two_le (s := s)
+  have hM : 0 < 2 ^ s.mantissaBitsWithoutImplicit := Nat.two_pow_pos _
+  have hg := mag_eq b
+  have hs : Sign.ofBitVec (unpackSign b) = sgn b := sign b
+  unfold UnpackedFloat.unpack
+  simp only [hs]
+  by_cases hx : unpackExponent b = -1#_
+  · have hx' : (unpackExponent b).toNat = 2 ^ s.exponentBits - 1 := by rw [hx, hall]
+    rw [ite_eq_left hx]
+    by_cases h0 : unpackMantissa b = 0#_
+    · have h0' : (unpackMantissa b).toNat = 0 := by rw [h0]; rfl
+      have : mag s b = inf s := by rw [hg, hx', h0', inf, Nat.add_zero]
+      rw [ite_eq_left h0, ite_eq_right (by rw [isNone, this]; simp), ite_eq_left this]
+    · have h0' : (unpackMantissa b).toNat ≠ 0 := fun h => h0 (BitVec.eq_of_toNat_eq (by simpa using h))
+      have : isNone s b = true := decide_eq_true (by rw [hg, hx', inf]; omega)
+      rw [ite_eq_right h0, ite_eq_left this]
+  · have hx' : (unpackExponent b).toNat ≠ 2 ^ s.exponentBits - 1 := fun h => hx (BitVec.eq_of_toNat_eq (h.trans hall.symm))
+    have hlt : mag s b < inf s := by
+      have := (not_congr (le_mag (b := b) (x := 2 ^ s.exponentBits - 1))).mpr (by omega)
+      exact Nat.lt_of_not_le this
+    have hn : isNone s b = false := decide_eq_false (by omega)
+    simp only [hx, hn, Nat.ne_of_lt hlt, Bool.false_eq_true, ↓reduceIte]
+    by_cases hz : unpackExponent b = 0#_
+    · have hz' : (unpackExponent b).toNat = 0 := by rw [hz]; rfl
+      rw [ite_eq_left hz]
+      by_cases h0 : unpackMantissa b = 0#_
+      · have h0' : (unpackMantissa b).toNat = 0 := by rw [h0]; rfl
+        have : mag s b = 0 := by rw [hg, hz', h0']; rfl
+        rw [dite_eq_left h0, dite_eq_left this]
+      · have h0' : (unpackMantissa b).toNat ≠ 0 := fun h => h0 (BitVec.eq_of_toNat_eq (by simpa using h))
+        have hn : mag s b ≠ 0 := by rw [hg]; omega
+        rw [dite_eq_right h0, dite_eq_right hn]
+        have e1 : (unpackMantissa b).toNat = manOf b := by rw [manOf, mag_mod, ite_eq_left (mag_lt_one.mpr hz')]; rfl
+        have e2 : expOf b = 1 := by rw [expOf, mag_div, hz']; rfl
+        congr 1
+        rw [e2, hz']; simp; omega
+    · have hz' : (unpackExponent b).toNat ≠ 0 := fun h => hz (BitVec.eq_of_toNat_eq (by simpa using h))
+      have hge : ¬ mag s b < 2 ^ s.mantissaBitsWithoutImplicit := fun h => hz' (mag_lt_one.mp h)
+      rw [ite_eq_right hz, dite_eq_right (by omega)]
+      have e1 : (1#1 ++ unpackMantissa b).toNat = manOf b := by
+        rw [manOf, mag_mod, ite_eq_right hge, BitVec.toNat_append]
+        show 1 <<< _ ||| _ = _
+        rw [← Nat.shiftLeft_add_eq_or_of_lt hm, Nat.one_shiftLeft, Nat.add_comm]
+      have e2 : expOf b = (unpackExponent b).toNat := by rw [expOf, mag_div]; omega
+      congr 1
+      rw [e2]
+
+/-- Of two numbers that aren't 0 the greater exponent, and else the greater mantissa, is that of the greater magnitude. -/
+theorem order (a b : BitVec s.numBits) (x : Int) :
+    (compare ((expOf a : Int) - x) ((expOf b : Int) - x)).then (compare (manOf a) (manOf b)) = compare (mag s a) (mag s b) := by
+  have hM : 0 < 2 ^ s.mantissaBitsWithoutImplicit := Nat.two_pow_pos _
+  have da := Nat.div_add_mod (mag s a) (2 ^ s.mantissaBitsWithoutImplicit)
+  have db := Nat.div_add_mod (mag s b) (2 ^ s.mantissaBitsWithoutImplicit)
+  have ma := Nat.mod_lt (mag s a) hM
+  have mb := Nat.mod_lt (mag s b) hM
+  have la := Nat.div_eq_zero_iff_lt (x := mag s a) hM
+  have lb := Nat.div_eq_zero_iff_lt (x := mag s b) hM
+  -- a step of the exponent is more than any mantissa
+  have step : ∀ p q : Nat, p < q → 2 ^ s.mantissaBitsWithoutImplicit * p + 2 ^ s.mantissaBitsWithoutImplicit ≤ 2 ^ s.mantissaBitsWithoutImplicit * q := by
+    intro p q h; rw [← Nat.mul_succ]; exact Nat.mul_le_mul_left _ h
+  simp only [expOf, manOf]
+  generalize mag s a / 2 ^ s.mantissaBitsWithoutImplicit = ea at *
+  generalize mag s b / 2 ^ s.mantissaBitsWithoutImplicit = eb at *
+  generalize mag s a % 2 ^ s.mantissaBitsWithoutImplicit = xa at *
+  generalize mag s b % 2 ^ s.mantissaBitsWithoutImplicit = xb at *
+  have sab := step ea eb
+  have sba := step eb ea
+  generalize hka : 2 ^ s.mantissaBitsWithoutImplicit * ea = ka at *
+  generalize hkb : 2 ^ s.mantissaBitsWithoutImplicit * eb = kb at *
+  have eab : ea = eb → ka = kb := fun h => by rw [← hka, ← hkb, h]
+  have za : ea = 0 → ka = 0 := fun h => by rw [← hka, h, Nat.mul_zero]
+  have zb : eb = 0 → kb = 0 := fun h => by rw [← hkb, h, Nat.mul_zero]
+  have oa : ea = 1 → ka = 2 ^ s.mantissaBitsWithoutImplicit := fun h => by rw [← hka, h, Nat.mul_one]
+  have ob : eb = 1 → kb = 2 ^ s.mantissaBitsWithoutImplicit := fun h => by rw [← hkb, h, Nat.mul_one]
+  rcases Nat.lt_trichotomy (mag s a) (mag s b) with h | h | h
+  · rw [Nat.compare_eq_lt.mpr h]
+    by_cases he : max ea 1 = max eb 1
+    · rw [he, Int.compare_eq_eq.mpr rfl, Ordering.eq_then, Nat.compare_eq_lt]
+      split <;> split <;> omega
+    · rw [Int.compare_eq_lt.mpr (by omega)]; rfl
+  · rw [Nat.compare_eq_eq.mpr h]
+    have he : ea = eb := by omega
+    rw [he, Int.compare_eq_eq.mpr rfl, Ordering.eq_then, Nat.compare_eq_eq]
+    split <;> split <;> omega
+  · rw [Nat.compare_eq_gt.mpr h]
+    by_cases he : max ea 1 = max eb 1
+    · rw [he, Int.compare_eq_eq.mpr rfl, Ordering.eq_then, Nat.compare_eq_gt]
+      split <;> split <;> omega
+    · rw [Int.compare_eq_gt.mpr (by omega)]; rfl
+
+/-- What a number is. -/
+inductive Is (b : BitVec s.numBits) : Prop where
+  | none (h : isNone s b = true) (e : UnpackedFloat.unpack s b = .notANumber)
+  | inf (h : isNone s b = false) (m : mag s b = MachineCode.inf s) (e : UnpackedFloat.unpack s b = .infinity (sgn b))
+  | zero (h : isNone s b = false) (m : mag s b = 0) (e : UnpackedFloat.unpack s b = .zero (sgn b))
+  | finite (h : isNone s b = false) (m : 0 < mag s b) (l : mag s b < MachineCode.inf s) (p : 0 < manOf b)
+      (e : UnpackedFloat.unpack s b = .finite (sgn b) (manOf b) ((expOf b : Int) - (s.exponentBias + s.mantissaBitsWithoutImplicit)) p)
+
+theorem inf_pos : 0 < inf s := Nat.mul_pos (Nat.two_pow_pos _) (by have := two_le (s := s); omega)
+
+theorem is (b : BitVec s.numBits) : Is b := by
+  have e := unpack_eq b
+  have hi := inf_pos (s := s)
+  by_cases n : isNone s b = true
+  · exact .none n (by rw [e]; simp only [n, ↓reduceIte])
+  have n : isNone s b = false := by simpa using n
+  have l : mag s b ≤ inf s := by simpa [isNone] using n
+  simp only [n, Bool.false_eq_true, ↓reduceIte] at e
+  by_cases i : mag s b = inf s
+  · exact .inf n i (by rw [e]; simp only [i, ↓reduceIte])
+  simp only [i, ↓reduceIte] at e
+  by_cases z : mag s b = 0
+  · exact .zero n z (by rw [e]; simp only [z, ↓reduceDIte])
+  · exact .finite n (by omega) (by omega) (man_pos z) (by rw [e]; simp only [z, ↓reduceDIte])
+
+theorem swap_compare (a b : Nat) : (compare a b).swap = compare (-(a : Int)) (-(b : Int)) := by
+  rcases Nat.lt_trichotomy a b with h | h | h
+  · rw [Nat.compare_eq_lt.mpr h, Int.compare_eq_gt.mpr (by omega)]; rfl
+  · rw [Nat.compare_eq_eq.mpr h, Int.compare_eq_eq.mpr (by omega)]; rfl
+  · rw [Nat.compare_eq_gt.mpr h, Int.compare_eq_lt.mpr (by omega)]; rfl
+theorem cast_compare (a b : Nat) : compare a b = compare (a : Int) (b : Int) := by
+  rcases Nat.lt_trichotomy a b with h | h | h
+  · rw [Nat.compare_eq_lt.mpr h, Int.compare_eq_lt.mpr (by omega)]
+  · rw [Nat.compare_eq_eq.mpr h, Int.compare_eq_eq.mpr (by omega)]
+  · rw [Nat.compare_eq_gt.mpr h, Int.compare_eq_gt.mpr (by omega)]
+
+/-- IEEE's comparison is that of the keys, but for what's no number. -/
+theorem compare_eq (a b : BitVec s.numBits) : (UnpackedFloat.unpack s a).compare (UnpackedFloat.unpack s b) =
+    if isNone s a || isNone s b then none else some (compare (key s a) (key s b)) := by
+  have hi := inf_pos (s := s)
+  have lt {x y : Int} (h : x < y) : some Ordering.lt = some (compare x y) := by rw [Int.compare_eq_lt.mpr h]
+  have gt {x y : Int} (h : y < x) : some Ordering.gt = some (compare x y) := by rw [Int.compare_eq_gt.mpr h]
+  have eq {x y : Int} (h : x = y) : some Ordering.eq = some (compare x y) := by rw [Int.compare_eq_eq.mpr h]
+  rcases is a with ⟨na, ea⟩ | ⟨na, ma, ea⟩ | ⟨na, ma, ea⟩ | ⟨na, ma, la, pa, ea⟩ <;>
+    rcases is b with ⟨nb, eb⟩ | ⟨nb, mb, eb⟩ | ⟨nb, mb, eb⟩ | ⟨nb, mb, lb, pb, eb⟩ <;>
+    rw [ea, eb, na, nb] <;> try simp only [Bool.or_self, Bool.or_true, Bool.true_or, Bool.false_eq_true, ↓reduceIte]
+  all_goals
+    cases ha : isNeg s a <;> cases hb : isNeg s b <;>
+    simp only [sgn, key, ha, hb, Bool.false_eq_true, ↓reduceIte, UnpackedFloat.compare] <;>
+    first
+    | rfl
+    | exact lt (by omega) | exact gt (by omega) | exact eq (by omega)
+    | exact congrArg some ((order a b _).trans (cast_compare _ _))
+    | exact congrArg some ((congrArg Ordering.swap (order a b _)).trans (swap_compare _ _))
+
+theorem le_eq (a b : BitVec s.numBits) (na : isNone s a = false) (nb : isNone s b = false) :
+    (UnpackedFloat.unpack s a).le (UnpackedFloat.unpack s b) = decide (key s a ≤ key s b) := by
+  rw [UnpackedFloat.le, compare_eq, na, nb]
+  simp only [Bool.or_self, Bool.false_eq_true, ↓reduceIte, Option.any_some]
+  rw [Bool.eq_iff_iff, decide_eq_true_iff]
+  exact Int.isLE_compare
+
+theorem unpack_none {b : BitVec s.numBits} (h : isNone s b = true) : UnpackedFloat.unpack s b = .notANumber := by
+  rw [unpack_eq, h]; rfl
+
+theorem compare_none (x : UnpackedFloat) : x.compare .notANumber = none := by
+  rcases x with s | _ | s | ⟨s, _, _, _⟩ <;> first | rfl | (cases s <;> rfl)
+theorem minimum_none (x : UnpackedFloat) : UnpackedFloat.minimum x .notANumber = .notANumber := by cases x <;> rfl
+theorem maximum_none (x : UnpackedFloat) : UnpackedFloat.maximum x .notANumber = .notANumber := by cases x <;> rfl
+
+theorem of_sign_mag {a b : BitVec s.numBits} (h : isNeg s a = isNeg s b) (h' : mag s a = mag s b) : a = b := by
+  have la := bits_lt a
+  have lb := bits_lt b
+  have ta : a.toNat = mag s a + if isNeg s a then top s else 0 := by
+    rw [mag, isNeg]
+    by_cases h : top s ≤ a.toNat
+    · rw [Nat.mod_eq_sub_mod h, Nat.mod_eq_of_lt (by omega)]; simp [h]
+    · rw [Nat.mod_eq_of_lt (by omega)]; simp [h]
+  have tb : b.toNat = mag s b + if isNeg s b then top s else 0 := by
+    rw [mag, isNeg]
+    by_cases h : top s ≤ b.toNat
+    · rw [Nat.mod_eq_sub_mod h, Nat.mod_eq_of_lt (by omega)]; simp [h]
+    · rw [Nat.mod_eq_of_lt (by omega)]; simp [h]
+  apply BitVec.eq_of_toNat_eq
+  rw [ta, tb, h, h']
+
+/-- Two numbers of one key are one, or both are 0. -/
+theorem of_key {a b : BitVec s.numBits} (h : key s a = key s b) : a = b ∨ mag s a = 0 ∧ mag s b = 0 := by
+  rw [key, key] at h
+  cases ha : isNeg s a <;> cases hb : isNeg s b <;> simp only [ha, hb, Bool.false_eq_true, ↓reduceIte] at h
+  · exact .inl (of_sign_mag (ha.trans hb.symm) (by omega))
+  · exact .inr (by omega)
+  · exact .inr (by omega)
+  · exact .inl (of_sign_mag (ha.trans hb.symm) (by omega))
+
+def isZero : UnpackedFloat → Bool
+  | .zero _ => true
+  | _ => false
+
+theorem minimum_ite {x y : UnpackedFloat} (hx : x ≠ .notANumber) (hy : y ≠ .notANumber) (h : isZero x = false ∨ isZero y = false) :
+    x.minimum y = if x.le y then x else y := by
+  rcases x with s | _ | s | _ <;> rcases y with t | _ | t | _ <;> first | rfl | exact absurd rfl hx | exact absurd rfl hy | skip
+  all_goals first | rfl | (cases s <;> first | rfl | (simp [isZero] at h))
+theorem maximum_ite {x y : UnpackedFloat} (hx : x ≠ .notANumber) (hy : y ≠ .notANumber) (h : isZero x = false ∨ isZero y = false) :
+    x.maximum y = if x.le y then y else x := by
+  rcases x with s | _ | s | _ <;> rcases y with t | _ | t | _ <;> first | rfl | exact absurd rfl hx | exact absurd rfl hy | skip
+  all_goals first | rfl | (cases s <;> first | rfl | (simp [isZero] at h))
+
+theorem unpack_zero {b : BitVec s.numBits} (h : mag s b = 0) : UnpackedFloat.unpack s b = .zero (sgn b) := by
+  rcases is b with ⟨n, _⟩ | ⟨_, m, _⟩ | ⟨_, _, e⟩ | ⟨_, m, _, _, _⟩
+  · rw [isNone, h] at n; simp at n
+  · have := inf_pos (s := s); omega
+  · exact e
+  · omega
+theorem isZero_unpack {b : BitVec s.numBits} (h : mag s b ≠ 0) : isZero (UnpackedFloat.unpack s b) = false := by
+  rcases is b with ⟨_, e⟩ | ⟨_, _, e⟩ | ⟨_, m, _⟩ | ⟨_, _, _, _, e⟩
+  · rw [e]; rfl
+  · rw [e]; rfl
+  · exact absurd m h
+  · rw [e]; rfl
+theorem unpack_some {b : BitVec s.numBits} (h : isNone s b = false) : UnpackedFloat.unpack s b ≠ .notANumber := by
+  rcases is b with ⟨n, _⟩ | ⟨_, _, e⟩ | ⟨_, _, e⟩ | ⟨_, _, _, _, e⟩
+  · rw [h] at n; cases n
+  all_goals rw [e]; exact fun h => by cases h
+
+theorem key_zero {b : BitVec s.numBits} (h : mag s b = 0) : key s b = 0 := by rw [key, h]; split <;> rfl
+
+theorem minimum_eq (a b : BitVec s.numBits) : (UnpackedFloat.unpack s a).minimum (UnpackedFloat.unpack s b) =
+    if isNone s a || isNone s b then .notANumber else UnpackedFloat.unpack s (least a b) := by
+  cases na : isNone s a
+  · cases nb : isNone s b
+    · simp only [Bool.or_self, Bool.false_eq_true, ↓reduceIte]
+      by_cases z : mag s a = 0 ∧ mag s b = 0
+      · rw [least, key_zero z.1, key_zero z.2]
+        cases ha : isNeg s a <;> simp only [Int.lt_irrefl, false_or, true_and, Bool.false_eq_true, ↓reduceIte] <;>
+          rw [unpack_zero z.1, unpack_zero z.2, sgn, sgn, ha] <;> rfl
+      · rw [minimum_ite (unpack_some na) (unpack_some nb), le_eq a b na nb, least]
+        · rcases Int.lt_trichotomy (key s a) (key s b) with h | h | h
+          · simp [h, Int.le_of_lt h]
+          · rcases of_key h with rfl | h
+            · simp
+            · exact absurd h z
+          · have h1 : ¬ key s a ≤ key s b := by omega
+            have h2 : ¬ (key s a < key s b ∨ key s a = key s b ∧ isNeg s a = true) := by omega
+            simp [h1, h2]
+        · by_cases h : mag s a = 0
+          · exact .inr (isZero_unpack fun h' => z ⟨h, h'⟩)
+          · exact .inl (isZero_unpack h)
+    · rw [unpack_none nb, minimum_none]; simp
+  · rw [unpack_none na]; simp; rfl
+
+theorem maximum_eq (a b : BitVec s.numBits) : (UnpackedFloat.unpack s a).maximum (UnpackedFloat.unpack s b) =
+    if isNone s a || isNone s b then .notANumber else UnpackedFloat.unpack s (most a b) := by
+  cases na : isNone s a
+  · cases nb : isNone s b
+    · simp only [Bool.or_self, Bool.false_eq_true, ↓reduceIte]
+      by_cases z : mag s a = 0 ∧ mag s b = 0
+      · rw [most, key_zero z.1, key_zero z.2]
+        cases ha : isNeg s a <;> cases hb : isNeg s b <;>
+          simp only [Int.lt_irrefl, false_or, true_and, Bool.false_eq_true, ↓reduceIte] <;>
+          rw [unpack_zero z.1, unpack_zero z.2, sgn, sgn, ha, hb] <;> rfl
+      · rw [maximum_ite (unpack_some na) (unpack_some nb), le_eq a b na nb, most]
+        · rcases Int.lt_trichotomy (key s a) (key s b) with h | h | h
+          · have h2 : ¬ (key s b < key s a ∨ key s a = key s b ∧ isNeg s b = true) := by omega
+            simp [h2, Int.le_of_lt h]
+          · rcases of_key h with rfl | h
+            · simp
+            · exact absurd h z
+          · have h1 : ¬ key s a ≤ key s b := by omega
+            simp [h1, h]
+        · by_cases h : mag s a = 0
+          · exact .inr (isZero_unpack fun h' => z ⟨h, h'⟩)
+          · exact .inl (isZero_unpack h)
+    · rw [unpack_none nb, maximum_none]; simp
+  · rw [unpack_none na]; simp; rfl
+
+/-! ### To whole numbers -/
+
+theorem repeat_shift (n : Nat) (em : ExtendedMantissa) : (n.repeat ExtendedMantissa.shiftRightOne em).mantissa = em.mantissa / 2 ^ n := by
+  induction n with
+  | zero => simp [Nat.repeat]
+  | succ n ih => rw [Nat.repeat, ExtendedMantissa.shiftRightOne]; simp only [ih]; rw [Nat.div_div_eq_div_mul, Nat.pow_succ]
+
+theorem roundToInt_eq (g : Sign) (m : Nat) (e : Int) : roundToInt g m e = g.apply (whole m e) := by
+  rw [roundToInt, whole]
+  simp only [decreaseExponent, shiftToExponent, HShiftRight.hShiftRight, ExtendedMantissa.ofMantissaAndAccuracy, repeat_shift]
+  rw [Nat.shiftLeft_eq, Int.sub_zero]
+  congr 4
+  omega
+
+/-- `toInt`: 0 for what's no number, and what an infinity stands for. -/
+def truncated (lo hi : Int) (b : BitVec s.numBits) : Int :=
+  if isNone s b then 0 else if mag s b = inf s then if isNeg s b then lo else hi
+  else if isNeg s b then -(wholeOf b : Int) else wholeOf b
+
+theorem whole_zero {b : BitVec s.numBits} (h : mag s b = 0) : wholeOf b = 0 := by
+  have hm := Nat.two_pow_pos s.mantissaBitsWithoutImplicit
+  have : manOf b = 0 := by rw [manOf, h]; simp [hm]
+  rw [wholeOf, whole, this, Nat.zero_mul, Nat.zero_div]
+
+theorem toInt_eq (lo hi : Int) (b : BitVec s.numBits) : (UnpackedFloat.unpack s b).toInt lo hi = truncated lo hi b := by
+  have hi' := inf_pos (s := s)
+  rcases is b with ⟨n, e⟩ | ⟨n, m, e⟩ | ⟨n, m, e⟩ | ⟨n, m, l, p, e⟩
+  · rw [e, truncated, n]; rfl
+  · rw [e, truncated, n]
+    simp only [m, sgn, Bool.false_eq_true, ↓reduceIte]
+    cases isNeg s b <;> rfl
+  · have h : mag s b ≠ inf s := by omega
+    rw [e, truncated, n]
+    simp only [h, whole_zero m, Bool.false_eq_true, ↓reduceIte]
+    cases isNeg s b <;> rfl
+  · have h : mag s b ≠ inf s := by omega
+    rw [e, truncated, n]
+    simp only [h, sgn, Bool.false_eq_true, ↓reduceIte, UnpackedFloat.toInt, roundToInt_eq]
+    cases isNeg s b <;> rfl
+
+/-! ### From whole numbers -/
+
+/-- What the two bits that are kept of all that's shifted out say of the remainder. -/
+theorem repeat_bits (m k : Nat) : k.repeat ExtendedMantissa.shiftRightOne ⟨m, false, false⟩ =
+    ⟨m / 2 ^ k, decide (2 ^ k ≤ 2 * (m % 2 ^ k)), decide (2 * (m % 2 ^ k) ≠ 0 ∧ 2 * (m % 2 ^ k) ≠ 2 ^ k)⟩ := by
+  induction k with
+  | zero => simp [Nat.repeat, Nat.mod_one]
+  | succ k ih =>
+    rw [Nat.repeat, ih, ExtendedMantissa.shiftRightOne]
+    clear ih
+    have hp := Nat.two_pow_pos k
+    rw [Nat.pow_succ]
+    generalize 2 ^ k = p at *
+    have hr := Nat.mod_lt m hp
+    have e : m % (p * 2) = m % p + p * (m / p % 2) := Nat.mod_mul
+    simp only [Nat.div_div_eq_div_mul, e]
+    rcases Nat.mod_two_eq_zero_or_one (m / p) with h | h <;>
+      simp only [h, Nat.mul_zero, Nat.mul_one, Nat.add_zero, ExtendedMantissa.mk.injEq, true_and] <;>
+      constructor <;> rw [Bool.eq_iff_iff] <;> simp <;> omega
+
+theorem rounded_near (m k : Nat) : (k.repeat ExtendedMantissa.shiftRightOne ⟨m, false, false⟩).roundedMantissa = near m (2 ^ k) := by
+  rw [repeat_bits, near, ExtendedMantissa.roundedMantissa]
+  have hp := Nat.two_pow_pos k
+  generalize m % 2 ^ k = r
+  generalize m / 2 ^ k = q
+  generalize 2 ^ k = p at *
+  cases h1 : decide (p ≤ 2 * r) <;> cases h2 : decide (2 * r ≠ 0 ∧ 2 * r ≠ p)
+  all_goals
+    simp only [decide_eq_true_iff, decide_eq_false_iff_not] at h1 h2
+    simp only [ExtendedMantissa.accuracy, Accuracy.roundToNearestEven]
+  · rw [ite_eq_left (by omega)]
+  · rw [ite_eq_left (by omega)]
+  · by_cases h4 : q % 2 = 0
+    · rw [ite_eq_left (by omega)]; omega
+    · rw [ite_eq_right (by omega)]; omega
+  · rw [ite_eq_right (by omega)]
+
+theorem near_bounds {n l M : Nat} (h1 : 2 ^ l ≤ n) (h2 : n < 2 ^ (l + 1)) :
+    2 ^ M ≤ near (n * 2 ^ (M - l)) (2 ^ (l - M)) ∧ near (n * 2 ^ (M - l)) (2 ^ (l - M)) ≤ 2 ^ (M + 1) := by
+  have hd := Nat.two_pow_pos (l - M)
+  have e1 : 2 ^ M * 2 ^ (l - M) = 2 ^ l * 2 ^ (M - l) := by rw [← Nat.pow_add, ← Nat.pow_add]; congr 1; omega
+  have e2 : 2 ^ (M + 1) * 2 ^ (l - M) = 2 ^ (l + 1) * 2 ^ (M - l) := by rw [← Nat.pow_add, ← Nat.pow_add]; congr 1; omega
+  have lo : 2 ^ M ≤ n * 2 ^ (M - l) / 2 ^ (l - M) := by
+    rw [Nat.le_div_iff_mul_le hd, e1]; exact Nat.mul_le_mul_right _ h1
+  have hi : n * 2 ^ (M - l) / 2 ^ (l - M) < 2 ^ (M + 1) := by
+    rw [Nat.div_lt_iff_lt_mul hd, e2]; exact Nat.mul_lt_mul_of_pos_right h2 (Nat.two_pow_pos _)
+  rw [near]; split <;> omega
+
+theorem bias : (s.exponentBias : Int) = 2 ^ (s.exponentBits - 1) - 1 := by
+  have := Nat.two_pow_pos (s.exponentBits - 1)
+  have : ((2 ^ (s.exponentBits - 1) : Nat) : Int) = 2 ^ (s.exponentBits - 1) := by simp
+  rw [Format.exponentBias]; omega
+theorem bias_nat : 2 * (s.exponentBias + 1) = 2 ^ s.exponentBits := by
+  have := s.he
+  have hp := Nat.two_pow_pos (s.exponentBits - 1)
+  rw [Format.exponentBias, Nat.sub_add_cancel hp, ← Nat.pow_succ']; congr 1; omega
+
+/-- What's made of the two shifts. -/
+def ofShifts (g : Sign) (x : ExtendedMantissa × Int) : UnpackedFloat :=
+  if h : x.1.mantissa = 0 then .zero g else .finite g x.1.mantissa x.2 (Nat.pos_of_ne_zero h)
+
+theorem roundWithAccuracy_eq (g : Sign) (m : Nat) (e : Int) (acc : Accuracy) : roundWithAccuracy s g m e acc =
+    ofShifts g (shiftToTargetExponent s (shiftToTargetExponent s m e acc).1.roundedMantissa (shiftToTargetExponent s m e acc).2 .exact) := rfl
+
+/-- Lean's rounding of a number below what the format has room for. -/
+theorem round_eq (g : Sign) (n l M r : Nat) (h0 : 0 < n) (hln : l = n.log2) (hMs : M = s.mantissaBitsWithoutImplicit)
+    (hrn : r = near (n * 2 ^ (M - l)) (2 ^ (l - M))) :
+    round s g n 0 = if r = 2 ^ (M + 1) then ofShifts g (⟨2 ^ M, false, false⟩, (l - M : Int) + 1)
+      else ofShifts g (⟨r, false, false⟩, (l - M : Int)) := by
+  have hl : 2 ^ l ≤ n := by rw [hln]; exact Nat.log2_self_le (n := n) (by omega)
+  have hl' : n < 2 ^ (l + 1) := by rw [hln]; exact Nat.lt_log2_self
+  have hb := near_bounds (M := M) hl hl'
+  rw [← hrn] at hb
+  have hbias := bias (s := s)
+  have hbn := bias_nat (s := s)
+  have h4 := two_le (s := s)
+  -- the exponent that the format wants of numbers from 1 on
+  have target : ∀ (m k : Nat) (e : Int), m.log2 = k → 0 ≤ (k : Int) + e → s.targetExponent (totalExponent m e) = k + e - M := by
+    intro m k e hk h
+    rw [Format.targetExponent, Format.minExponent, Format.mantissaBits, totalExponent, hk, ← hMs]
+    have : (2 : Int) ^ (s.exponentBits - 1) = s.exponentBias + 1 := by omega
+    rw [this]
+    have : 1 ≤ s.exponentBias := by omega
+    omega
+  have t0 : s.targetExponent (totalExponent n 0) = l - M := by rw [target n l 0 hln.symm (by omega)]; omega
+  -- the first shift, up where the number has too few digits
+  have e1 : decreaseExponent n 0 (l - M : Int) = (n * 2 ^ (M - l), min (l - M : Int) 0) := by
+    have h1 : ((0 : Int) - (l - M)).toNat = M - l := by omega
+    show (n <<< ((0 : Int) - (l - M)).toNat, (0 : Int) - ((0 : Int) - (l - M)).toNat) = _
+    rw [h1, Nat.shiftLeft_eq]; congr 1; omega
+  have hlog : (n * 2 ^ (M - l)).log2 = l + (M - l) := by
+    rw [Nat.log2_eq_iff (by have := Nat.mul_pos h0 (Nat.two_pow_pos (M - l)); omega)]
+    have p1 : 2 ^ (l + (M - l)) = 2 ^ l * 2 ^ (M - l) := Nat.pow_add ..
+    have p2 : 2 ^ (l + (M - l) + 1) = 2 ^ (l + 1) * 2 ^ (M - l) := by rw [← Nat.pow_add]; congr 1; omega
+    rw [p1, p2]
+    exact ⟨Nat.mul_le_mul_right _ hl, Nat.mul_lt_mul_of_pos_right hl' (Nat.two_pow_pos _)⟩
+  -- and down where it has too many
+  have t1 : s.targetExponent (totalExponent (n * 2 ^ (M - l)) (min (l - M : Int) 0)) = l - M := by
+    rw [target _ _ _ hlog (by omega)]; omega
+  have s1 : shiftToTargetExponent s (n * 2 ^ (M - l)) (min (l - M : Int) 0) .exact =
+      ((l - M).repeat ExtendedMantissa.shiftRightOne ⟨n * 2 ^ (M - l), false, false⟩, (l - M : Int)) := by
+    rw [shiftToTargetExponent, t1, shiftToExponent]
+    have : ((l - M : Int) - min (l - M : Int) 0).toNat = l - M := by omega
+    simp only [this, HShiftRight.hShiftRight, ExtendedMantissa.ofMantissaAndAccuracy]
+    congr 1; omega
+  -- once more where rounding has made a digit more
+  have hM := Nat.two_pow_pos M
+  have hr0 : r ≠ 0 := by omega
+  have p1 : 2 ^ (M + 1) = 2 * 2 ^ M := Nat.pow_succ' ..
+  have e2 : round s g n 0 = roundWithAccuracy s g (decreaseExponent n 0 (s.targetExponent (totalExponent n 0))).1
+      (decreaseExponent n 0 (s.targetExponent (totalExponent n 0))).2 .exact := rfl
+  rw [e2, t0, e1, roundWithAccuracy_eq, s1]
+  simp only [rounded_near, ← hrn]
+  split
+  · next h =>
+    have hlr : r.log2 = M + 1 := by rw [h, Nat.log2_two_pow]
+    have ht : s.targetExponent (totalExponent r (l - M : Int)) = l - M + 1 := by rw [target _ _ _ hlr (by omega)]; omega
+    rw [shiftToTargetExponent, ht, shiftToExponent]
+    have : ((l - M + 1 : Int) - (l - M : Int)).toNat = 1 := by omega
+    simp only [this, HShiftRight.hShiftRight, ExtendedMantissa.ofMantissaAndAccuracy, Nat.repeat, ExtendedMantissa.shiftRightOne]
+    have q : r / 2 = 2 ^ M := by omega
+    have q' : r % 2 = 0 := by omega
+    simp [q, q']
+  · next h =>
+    have hlr : r.log2 = M := (Nat.log2_eq_iff hr0).mpr ⟨hb.1, by omega⟩
+    have ht : s.targetExponent (totalExponent r (l - M : Int)) = l - M := by rw [target _ _ _ hlr (by omega)]; omega
+    rw [shiftToTargetExponent, ht, shiftToExponent]
+    simp [HShiftRight.hShiftRight, ExtendedMantissa.ofMantissaAndAccuracy, Nat.repeat]
+
+theorem toNat_pack (g : Sign) (e : BitVec s.exponentBits) (m : BitVec s.mantissaBitsWithoutImplicit) :
+    (packComponents s g e m).toNat = (if g = .negative then top s else 0) + e.toNat * 2 ^ s.mantissaBitsWithoutImplicit + m.toNat := by
+  rw [packComponents, BitVec.toNat_append, BitVec.toNat_append, ← Nat.shiftLeft_add_eq_or_of_lt m.isLt,
+    ← Nat.shiftLeft_add_eq_or_of_lt e.isLt, Nat.shiftLeft_eq, Nat.shiftLeft_eq, Nat.add_mul, Nat.mul_assoc, Nat.mul_comm (2 ^ s.exponentBits)]
+  cases g <;> simp [Sign.toBitVec, top]
+
+/-- What's rounded so, packed: one more in the last place of the exponent is what a full mantissa carries over. -/
+theorem round_bits (g : Sign) (n : Nat) (h0 : 0 < n) (hs : n.log2 + 1 < s.exponentBias) :
+    (UnpackedFloat.pack s (round s g n 0)).toNat = (if g = .negative then top s else 0) + natBits s n := by
+  have hb := near_bounds (M := s.mantissaBitsWithoutImplicit) (Nat.log2_self_le (n := n) (by omega)) (Nat.lt_log2_self (n := n))
+  have hbn := bias_nat (s := s)
+  have hn : n ≠ 0 := by omega
+  rw [round_eq g n n.log2 s.mantissaBitsWithoutImplicit _ h0 rfl rfl rfl, natBits]
+  simp only [hn, ↓reduceIte]
+  generalize near (n * 2 ^ (s.mantissaBitsWithoutImplicit - n.log2)) (2 ^ (n.log2 - s.mantissaBitsWithoutImplicit)) = r at *
+  have hM := Nat.two_pow_pos s.mantissaBitsWithoutImplicit
+  have p1 : 2 ^ (s.mantissaBitsWithoutImplicit + 1) = 2 * 2 ^ s.mantissaBitsWithoutImplicit := Nat.pow_succ' ..
+  have h4 : s.mantissaBitsWithoutImplicit + 1 = s.mantissaBits := by rw [Format.mantissaBits]; omega
+  -- a normal number of the mantissa `x` and the exponent `k` that's written
+  have key : ∀ (x k : Nat) (e : Int), 2 ^ s.mantissaBitsWithoutImplicit ≤ x → x < 2 ^ (s.mantissaBitsWithoutImplicit + 1) →
+      e = k - (s.exponentBias + s.mantissaBitsWithoutImplicit : Int) → k + 1 < 2 ^ s.exponentBits →
+      (UnpackedFloat.pack s (ofShifts g (⟨x, false, false⟩, e))).toNat =
+        (if g = .negative then top s else 0) + k * 2 ^ s.mantissaBitsWithoutImplicit + (x - 2 ^ s.mantissaBitsWithoutImplicit) := by
+    intro x k e h1 h2 he hk
+    have hx : x ≠ 0 := by omega
+    have hlx : x.log2 = s.mantissaBitsWithoutImplicit := (Nat.log2_eq_iff hx).mpr ⟨h1, h2⟩
+    have hke : (e + s.exponentBias + s.mantissaBitsWithoutImplicit).toNat = k := by omega
+    simp only [ofShifts, hx, ↓reduceDIte, UnpackedFloat.pack, hke, hlx]
+    have h5 : ¬ 2 ^ s.exponentBits ≤ k + 1 := by omega
+    simp only [h4, h5, ↓reduceIte]
+    rw [toNat_pack, BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega), Nat.mod_eq_sub_mod h1, Nat.mod_eq_of_lt (by omega)]
+  by_cases h : r = 2 ^ (s.mantissaBitsWithoutImplicit + 1)
+  · simp only [h, ↓reduceIte]
+    rw [key _ (n.log2 + s.exponentBias + 1) _ (Nat.le_refl _) (by omega) (by omega) (by omega), p1]
+    have e : n.log2 + s.exponentBias + 1 = n.log2 + s.exponentBias - 1 + 2 := by omega
+    rw [e, Nat.add_mul, Nat.sub_self]
+    omega
+  · simp only [h, ↓reduceIte]
+    rw [key _ (n.log2 + s.exponentBias) _ hb.1 (by omega) (by omega) (by omega)]
+    have e : n.log2 + s.exponentBias = n.log2 + s.exponentBias - 1 + 1 := by omega
+    conv => lhs; rw [e, Nat.add_mul]
+    omega
+
+/-- A natural number and an integer as a floating-point number, by the bits. -/
+theorem ofInt_bits (i : Int) (hs : i.natAbs.log2 + 1 < s.exponentBias) :
+    (UnpackedFloat.pack s (UnpackedFloat.ofInt s i)).toNat = (if i < 0 then top s else 0) + natBits s i.natAbs := by
+  rw [UnpackedFloat.ofInt, normalize]
+  rcases Int.lt_trichotomy i 0 with h | h | h
+  · rw [Int.compare_eq_lt.mpr h]
+    have e : (-i).toNat = i.natAbs := by omega
+    simp only [e]
+    rw [round_bits _ _ (by omega) hs]
+    simp [h]
+  · subst h
+    rw [Int.compare_eq_eq.mpr rfl]
+    simp only [UnpackedFloat.pack, packedZero]
+    rw [toNat_pack]
+    simp [natBits]
+  · rw [Int.compare_eq_gt.mpr h]
+    have e : i.toNat = i.natAbs := by omega
+    simp only [e]
+    rw [round_bits _ _ (by omega) hs]
+    simp; omega
+theorem ofNat_bits (n : Nat) (hs : n.log2 + 1 < s.exponentBias) : (UnpackedFloat.pack s (UnpackedFloat.ofNat s n)).toNat = natBits s n := by
+  rw [UnpackedFloat.ofNat, ofInt_bits _ (by simpa using hs)]
+  simp; omega
+
+/-! ### There and back -/
+
+/-- What's no number, by its parts. -/
+def isNoneByParts (b : BitVec s.numBits) : Bool := unpackExponent b == -1#_ && unpackMantissa b != 0#_
+
+theorem isNone_parts (b : BitVec s.numBits) : isNone s b = isNoneByParts b := by
+  have he := (unpackExponent b).isLt
+  have hm := (unpackMantissa b).isLt
+  have hg := mag_eq b
+  have hl := le_mag (b := b) (x := 2 ^ s.exponentBits - 1)
+  rw [isNone, isNoneByParts, Bool.eq_iff_iff, decide_eq_true_iff, Bool.and_eq_true, beq_iff_eq, bne_iff_ne]
+  show inf s < mag s b ↔ _
+  have hi : inf s = 2 ^ s.mantissaBitsWithoutImplicit * (2 ^ s.exponentBits - 1) := rfl
+  rw [← hi] at hl
+  constructor
+  · intro h
+    have h1 : (unpackExponent b).toNat = 2 ^ s.exponentBits - 1 := by have := hl.mp (by omega); omega
+    refine ⟨BitVec.eq_of_toNat_eq (h1.trans hall.symm), fun h0 => ?_⟩
+    rw [h1, h0, ← hi] at hg
+    simp at hg; omega
+  · rintro ⟨h1, h2⟩
+    have h3 : (unpackMantissa b).toNat ≠ 0 := fun h => h2 (BitVec.eq_of_toNat_eq (by simpa using h))
+    rw [h1, hall, ← hi] at hg
+    omega
+
+theorem parts (b : BitVec s.numBits) : packComponents s (Sign.ofBitVec (unpackSign b)) (unpackExponent b) (unpackMantissa b) = b := by
+  have hs : (Sign.ofBitVec (unpackSign b)).toBitVec = unpackSign b := by
+    have : unpackSign b = 0#1 ∨ unpackSign b = 1#1 := by
+      have := (unpackSign b).isLt
+      rcases Nat.lt_succ_iff_lt_or_eq.mp this with h | h
+      · left; apply BitVec.eq_of_toNat_eq; simp; omega
+      · right; apply BitVec.eq_of_toNat_eq; simp; omega
+    rcases this with h | h <;> rw [h] <;> rfl
+  rw [packComponents, hs]
+  apply BitVec.eq_of_getLsbD_eq
+  intro i hi
+  simp only [unpackSign, unpackExponent, unpackMantissa, BitVec.getLsbD_append, BitVec.getLsbD_extractLsb']
+  have : s.numBits = 1 + s.exponentBits + s.mantissaBitsWithoutImplicit := rfl
+  by_cases h1 : i < s.mantissaBitsWithoutImplicit
+  · simp [h1]
+  · by_cases h2 : i - s.mantissaBitsWithoutImplicit < s.exponentBits
+    · simp [h1, h2]; congr 1; omega
+    · have : i - s.mantissaBitsWithoutImplicit - s.exponentBits < 1 := by omega
+      simp [h1, h2, this]; congr 1; omega
+
+/-- What's unpacked and packed again is what it was, but for what's no number, of which there is one. -/
+theorem pack_unpack_parts (b : BitVec s.numBits) :
+    UnpackedFloat.pack s (UnpackedFloat.unpack s b) = if isNoneByParts b then packedNaN s else b := by
+  have he := (unpackExponent b).isLt
+  have hm := (unpackMantissa b).isLt
+  have hp := parts b
+  have h2 : 4 ≤ 2 ^ s.exponentBits := Nat.pow_le_pow_right (n := 2) (by decide) s.he
+  have hM : 0 < 2 ^ s.mantissaBitsWithoutImplicit := Nat.two_pow_pos _
+  have hall : (-1#s.exponentBits).toNat = 2 ^ s.exponentBits - 1 := by rw [BitVec.neg_one_eq_allOnes, BitVec.toNat_allOnes]
+  unfold UnpackedFloat.unpack isNoneByParts
+  by_cases hx : unpackExponent b = -1#_
+  · by_cases h0 : unpackMantissa b = 0#_
+    · simp only [hx, h0, ↓reduceIte, bne_self_eq_false, Bool.and_false, Bool.false_eq_true, UnpackedFloat.pack, packedInfinity]
+      conv => rhs; rw [← hp, hx, h0]
+      rfl
+    · simp [hx, h0, UnpackedFloat.pack]
+  · have hx' : (unpackExponent b).toNat ≠ 2 ^ s.exponentBits - 1 := fun h => hx (BitVec.eq_of_toNat_eq (h.trans hall.symm))
+    have hf : (unpackExponent b == -1#_) = false := by simpa using hx
+    by_cases hz : unpackExponent b = 0#_
+    · have h01 : ¬ (0#s.exponentBits = -1#_) := by rw [← hz]; exact hx
+      by_cases h0 : unpackMantissa b = 0#_
+      · simp only [hz, h0, h01, ↓reduceIte, ↓reduceDIte, UnpackedFloat.pack, packedZero]
+        have : ((0#s.exponentBits == -1#_) : Bool) = false := by simpa using h01
+        simp only [this, Bool.false_and, Bool.false_eq_true, ↓reduceIte]
+        conv => rhs; rw [← hp, hz, h0]
+        rfl
+      · -- below the normal numbers: the mantissa has too few bits for one
+        have hpos : 0 < (unpackMantissa b).toNat := by
+          rcases Nat.eq_zero_or_pos (unpackMantissa b).toNat with h | h
+          · exact absurd (BitVec.eq_of_toNat_eq (by simpa using h)) h0
+          · exact h
+        have hl : (unpackMantissa b).toNat.log2 < s.mantissaBitsWithoutImplicit := (Nat.log2_lt (by omega)).mpr hm
+        simp only [hz, h0, h01, ↓reduceIte, ↓reduceDIte, UnpackedFloat.pack]
+        have e1 : ((0#s.exponentBits).toNat : Int) - (s.exponentBias + s.mantissaBitsWithoutImplicit : Int) + 1 + s.exponentBias +
+            s.mantissaBitsWithoutImplicit = 1 := by simp; omega
+        rw [e1]
+        have h3 : ¬ 2 ^ s.exponentBits ≤ (1 : Int).toNat + 1 := by show ¬ 2 ^ s.exponentBits ≤ 1 + 1; omega
+        have h4 : ¬ (unpackMantissa b).toNat.log2 + 1 = s.mantissaBits := by rw [Format.mantissaBits]; omega
+        simp only [h3, h4, ↓reduceIte]
+        have : ((0#s.exponentBits == -1#_) : Bool) = false := by simpa using h01
+        simp only [this, Bool.false_and, Bool.false_eq_true, ↓reduceIte, BitVec.ofNat_toNat, BitVec.setWidth_eq]
+        conv => rhs; rw [← hp, hz]
+    · -- a normal number, whose first digit isn't written
+      have hn0 : (unpackExponent b).toNat ≠ 0 := fun h => hz (BitVec.eq_of_toNat_eq (by simpa using h))
+      have hv : (1#1 ++ unpackMantissa b).toNat = 2 ^ s.mantissaBitsWithoutImplicit + (unpackMantissa b).toNat := by
+        rw [BitVec.toNat_append]
+        show 1 <<< _ ||| _ = _
+        rw [← Nat.shiftLeft_add_eq_or_of_lt hm, Nat.one_shiftLeft]
+      have hl : (1#1 ++ unpackMantissa b).toNat.log2 = s.mantissaBitsWithoutImplicit := by
+        rw [Nat.log2_eq_iff (by omega), hv]
+        have : 2 ^ (s.mantissaBitsWithoutImplicit + 1) = 2 * 2 ^ s.mantissaBitsWithoutImplicit := by rw [Nat.pow_succ]; omega
+        omega
+      simp only [hx, hz, hf, ↓reduceIte, UnpackedFloat.pack, Bool.false_and, Bool.false_eq_true]
+      have e1 : ((unpackExponent b).toNat : Int) - (s.exponentBias + s.mantissaBitsWithoutImplicit : Int) + s.exponentBias +
+          s.mantissaBitsWithoutImplicit = (unpackExponent b).toNat := by omega
+      rw [e1, hl]
+      have h3 : ¬ 2 ^ s.exponentBits ≤ (unpackExponent b).toNat + 1 := by omega
+      have h4 : s.mantissaBitsWithoutImplicit + 1 = s.mantissaBits := by rw [Format.mantissaBits]; omega
+      have h5 : BitVec.ofNat s.mantissaBitsWithoutImplicit (1#1 ++ unpackMantissa b).toNat = unpackMantissa b := by
+        apply BitVec.eq_of_toNat_eq
+        rw [BitVec.toNat_ofNat, hv, Nat.add_mod_left, Nat.mod_eq_of_lt hm]
+      rw [Int.toNat_natCast, ite_eq_right h3, ite_eq_left h4, BitVec.ofNat_toNat, BitVec.setWidth_eq, h5]
+      exact hp
+
+theorem isNone_pack (x : UnpackedFloat) : isNone s (UnpackedFloat.pack s x) = true → UnpackedFloat.pack s x = packedNaN s := by
+  intro h
+  rw [isNone_parts, isNoneByParts, Bool.and_eq_true, beq_iff_eq, bne_iff_ne] at h
+  exact (valid_pack (spec := s) (f := x)).eq_packedNaN h.1 h.2
+
+theorem pack_unpack (b : BitVec s.numBits) : UnpackedFloat.pack s (UnpackedFloat.unpack s b) = if isNone s b then packedNaN s else b := by
+  rw [isNone_parts]; exact pack_unpack_parts b
+
+theorem isNone_packed : isNone s (packedNaN s) = true := by
+  have hp : 0 < s.mantissaBitsWithoutImplicit := s.hm
+  rw [isNone_parts, isNoneByParts, packedNaN, unpackExponent_packComponents, unpackMantissa_packComponents]
+  simp only [beq_self_eq_true, Bool.true_and, bne_iff_ne]
+  intro h
+  have := congrArg BitVec.toNat h
+  rw [BitVec.toNat_shiftLeft, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (Nat.one_lt_two_pow (by omega)), Nat.one_shiftLeft,
+    Nat.mod_eq_of_lt (Nat.pow_lt_pow_right (by decide) (by omega))] at this
+  have h2 := Nat.two_pow_pos (s.mantissaBitsWithoutImplicit - 1)
+  simp at this
+
+/-- Bits that are no number, of whichever pattern, are the model's one. -/
+theorem same_none {a b : BitVec s.numBits} (ha : isNone s a = true) (hb : isNone s b = true) :
+    UnpackedFloat.unpack s a = UnpackedFloat.unpack s b := by rw [unpack_none ha, unpack_none hb]
+
+theorem unpack_pack_unpack (b : BitVec s.numBits) :
+    UnpackedFloat.unpack s (UnpackedFloat.pack s (UnpackedFloat.unpack s b)) = UnpackedFloat.unpack s b := by
+  rw [pack_unpack]
+  split
+  · next h => exact same_none isNone_packed h
+  · rfl
+
+/-- And packed they are the same. -/
+theorem pack_of (cpu : Cpu) (op : String) (a b : BitVec s.numBits) (x : UnpackedFloat) :
+    UnpackedFloat.pack s (UnpackedFloat.unpack s (ieee s cpu op a b x)) = UnpackedFloat.pack s x := by
+  rw [ieee]
+  split
+  · next h => rw [pack_unpack, cpu.is_none, isNone_pack x h]; rfl
+  · next h => rw [pack_unpack]; simp only [h, Bool.false_eq_true, ↓reduceIte]
+theorem pack_unpack_pack (x : UnpackedFloat) :
+    UnpackedFloat.pack s (UnpackedFloat.unpack s (UnpackedFloat.pack s x)) = UnpackedFloat.pack s x := by
+  rw [pack_unpack]
+  split
+  · next h => exact (isNone_pack x h).symm
+  · rfl
+
+/-! ### Each instruction -/
+
+theorem min_right (cpu : Cpu) (a b : BitVec s.numBits) :
+    UnpackedFloat.unpack s (fminOf s cpu a b) = (UnpackedFloat.unpack s a).minimum (UnpackedFloat.unpack s b) := by
+  rw [minimum_eq, fminOf]
+  split
+  · exact unpack_none (cpu.is_none ..)
+  · rfl
+theorem max_right (cpu : Cpu) (a b : BitVec s.numBits) :
+    UnpackedFloat.unpack s (fmaxOf s cpu a b) = (UnpackedFloat.unpack s a).maximum (UnpackedFloat.unpack s b) := by
+  rw [maximum_eq, fmaxOf]
+  split
+  · exact unpack_none (cpu.is_none ..)
+  · rfl
+
+theorem minimumNumber_ite (x y : UnpackedFloat) : x.minimumNumber y =
+    if x matches .notANumber then y else if y matches .notANumber then x else x.minimum y := by
+  rcases x with g | _ | g | _ <;> rcases y with g' | _ | g' | _ <;> first | rfl | (cases g <;> rfl)
+theorem maximumNumber_ite (x y : UnpackedFloat) : x.maximumNumber y =
+    if x matches .notANumber then y else if y matches .notANumber then x else x.maximum y := by
+  rcases x with g | _ | g | _ <;> rcases y with g' | _ | g' | _ <;> first | rfl | (cases g <;> rfl)
+theorem matches_none (b : BitVec s.numBits) : (UnpackedFloat.unpack s b matches .notANumber) = isNone s b := by
+  cases h : isNone s b
+  · have := unpack_some h
+    generalize UnpackedFloat.unpack s b = x at *
+    cases x <;> first | rfl | exact absurd rfl this
+  · rw [unpack_none h]
+
+theorem uno (b : BitVec s.numBits) (x y : BitVec s.numBits) : select (fcmpUno s b b) x y = if isNone s b then x else y := by
+  rw [fcmpUno, select_bit, Bool.or_self]
+theorem minNumber_right (cpu : Cpu) (a b : BitVec s.numBits) :
+    UnpackedFloat.unpack s (select (fcmpUno s a a) b (select (fcmpUno s b b) a (fminOf s cpu a b))) =
+      (UnpackedFloat.unpack s a).minimumNumber (UnpackedFloat.unpack s b) := by
+  rw [uno, uno, minimumNumber_ite, matches_none, matches_none, ← min_right cpu]
+  split <;> first | rfl | (split <;> rfl)
+theorem maxNumber_right (cpu : Cpu) (a b : BitVec s.numBits) :
+    UnpackedFloat.unpack s (select (fcmpUno s a a) b (select (fcmpUno s b b) a (fmaxOf s cpu a b))) =
+      (UnpackedFloat.unpack s a).maximumNumber (UnpackedFloat.unpack s b) := by
+  rw [uno, uno, maximumNumber_ite, matches_none, matches_none, ← max_right cpu]
+  split <;> first | rfl | (split <;> rfl)
+
+theorem mag_lt (b : BitVec s.numBits) : mag s b < top s := Nat.mod_lt _ (Nat.mul_pos (Nat.two_pow_pos _) (Nat.two_pow_pos _))
+theorem two_top : 2 ^ s.numBits = 2 * top s := by
+  show 2 ^ (1 + s.exponentBits + s.mantissaBitsWithoutImplicit) = _
+  rw [top, Nat.pow_add, Nat.pow_add, Nat.pow_one, Nat.mul_assoc, Nat.mul_comm (2 ^ s.exponentBits)]
+
+theorem neg_right (b : BitVec s.numBits) : UnpackedFloat.unpack s (fnegOf s b) = (UnpackedFloat.unpack s b).neg := by
+  have hl := mag_lt b
+  have h2 := two_top (s := s)
+  have hn : (fnegOf s b).toNat = if isNeg s b then mag s b else top s + mag s b := by
+    rw [fnegOf, BitVec.toNat_ofNat, Nat.mod_eq_of_lt]; split <;> omega
+  have hm : mag s (fnegOf s b) = mag s b := by
+    rw [mag, hn]
+    split
+    · exact Nat.mod_eq_of_lt hl
+    · rw [Nat.add_mod_left, Nat.mod_eq_of_lt hl]
+  have hs : isNeg s (fnegOf s b) = !isNeg s b := by
+    rw [isNeg, hn]
+    cases isNeg s b <;> simp <;> omega
+  have hg : sgn (fnegOf s b) = -sgn b := by rw [sgn, sgn, hs]; cases isNeg s b <;> rfl
+  have hN : isNone s (fnegOf s b) = isNone s b := by rw [isNone, isNone, hm]
+  have hM : manOf (fnegOf s b) = manOf b := by rw [manOf, manOf, hm]
+  have hE : expOf (fnegOf s b) = expOf b := by rw [expOf, expOf, hm]
+  rw [unpack_eq, unpack_eq b]
+  simp only [hN, hm, hg, hM, hE]
+  split
+  · rfl
+  · split
+    · rfl
+    · split <;> rfl
+
+theorem beq_right (a b : BitVec s.numBits) : fcmpEq s a b = bit ((UnpackedFloat.unpack s a).beq (UnpackedFloat.unpack s b)) := by
+  rw [fcmpEq, UnpackedFloat.beq, compare_eq]
+  refine congrArg bit ?_
+  cases isNone s a <;> cases isNone s b <;> simp only [Bool.or_self, Bool.or_true, Bool.true_or, Bool.not_true, Bool.not_false,
+    Bool.false_and, Bool.true_and, Bool.and_false, Bool.false_eq_true, ↓reduceIte] <;> try rfl
+  rw [Bool.eq_iff_iff, decide_eq_true_iff, beq_iff_eq, Option.some.injEq, Int.compare_eq_eq]
+theorem lt_right (a b : BitVec s.numBits) : fcmpLt s a b = bit ((UnpackedFloat.unpack s a).lt (UnpackedFloat.unpack s b)) := by
+  rw [fcmpLt, UnpackedFloat.lt, compare_eq]
+  refine congrArg bit ?_
+  cases isNone s a <;> cases isNone s b <;> simp only [Bool.or_self, Bool.or_true, Bool.true_or, Bool.not_true, Bool.not_false,
+    Bool.false_and, Bool.true_and, Bool.and_false, Bool.false_eq_true, ↓reduceIte] <;> try rfl
+  rw [Bool.eq_iff_iff, decide_eq_true_iff, beq_iff_eq, Option.some.injEq, Int.compare_eq_lt]
+theorem le_right (a b : BitVec s.numBits) : fcmpLe s a b = bit ((UnpackedFloat.unpack s a).le (UnpackedFloat.unpack s b)) := by
+  rw [fcmpLe]
+  refine congrArg bit ?_
+  cases na : isNone s a
+  · cases nb : isNone s b
+    · rw [le_eq a b na nb]; rfl
+    · rw [unpack_none nb, UnpackedFloat.le, compare_none]; rfl
+  · rw [unpack_none na]; rfl
+
+/-! ### To and from words -/
+
+theorem ofNatClamp_eq (w n : Nat) : BitVec.ofNatClamp w n = BitVec.ofNat w (min n (2 ^ w - 1)) := by
+  have hp := Nat.two_pow_pos w
+  apply BitVec.eq_of_toNat_eq
+  rw [BitVec.ofNatClamp, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
+  split
+  · rw [BitVec.toNat_ofNatLT]; omega
+  · rw [BitVec.toNat_ofNatLT]; omega
+
+theorem toU_right (w : Nat) (b : BitVec s.numBits) :
+    toUint s w b = BitVec.ofNatClamp w ((UnpackedFloat.unpack s b).toInt 0 (((2 ^ w : Nat) : Int) - 1)).toNat := by
+  have hp := Nat.two_pow_pos w
+  rw [toInt_eq, truncated, toUint, ofNatClamp_eq]
+  cases isNone s b
+  · cases isNeg s b
+    · simp only [Bool.or_self, Bool.false_eq_true, ↓reduceIte]
+      split
+      · apply BitVec.eq_of_toNat_eq
+        rw [BitVec.toNat_allOnes, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]; omega
+      · rw [Int.toNat_natCast]
+    · simp only [Bool.or_true, Bool.false_eq_true, ↓reduceIte]
+      split
+      · simp
+      · have : (-(wholeOf b : Int)).toNat = 0 := by omega
+        rw [this]; simp
+  · simp
+
+/-- A signed word of `w` bits as Lean clamps an integer to one. -/
+def clamped (w : Nat) (i : Int) : BitVec w :=
+  if -2 ^ (w - 1) ≤ i then if i ≤ 2 ^ (w - 1) - 1 then BitVec.ofInt w i else BitVec.intMax w else BitVec.intMin w
+
+theorem two_pow_int (n : Nat) : (0 : Int) < 2 ^ n := by
+  have := Nat.two_pow_pos n
+  have e : ((2 ^ n : Nat) : Int) = 2 ^ n := by simp
+  omega
+
+theorem toS_right (w : Nat) (hw : 0 < w) (b : BitVec s.numBits) :
+    toSint s w b = clamped w ((UnpackedFloat.unpack s b).toInt (-2 ^ (w - 1)) (2 ^ (w - 1) - 1)) := by
+  have hp := two_pow_int (w - 1)
+  rw [toInt_eq, truncated, toSint, clamped]
+  cases isNone s b
+  · simp only [Bool.false_eq_true, ↓reduceIte]
+    by_cases hi : mag s b = inf s
+    · simp only [hi, ↓reduceIte]
+      cases isNeg s b
+      · simp only [Bool.false_eq_true, ↓reduceIte]
+        rw [ite_eq_left (by omega), ite_eq_left (by omega)]
+        apply BitVec.eq_of_toInt_eq
+        rw [BitVec.toInt_intMax, BitVec.toInt_ofInt_eq_self hw (by omega) (by omega)]
+      · simp only [↓reduceIte]
+        rw [ite_eq_left (by omega), ite_eq_left (by omega)]
+        apply BitVec.eq_of_toInt_eq
+        rw [BitVec.toInt_intMin_of_pos hw, BitVec.toInt_ofInt_eq_self hw (by omega) (by omega)]
+    · simp only [hi, ↓reduceIte]
+      generalize (if isNeg s b = true then -(wholeOf b : Int) else (wholeOf b : Int)) = t
+      split
+      · split
+        · congr 1; omega
+        · have e : max (-2 ^ (w - 1)) (min t (2 ^ (w - 1) - 1)) = 2 ^ (w - 1) - 1 := by omega
+          rw [e]
+          apply BitVec.eq_of_toInt_eq
+          rw [BitVec.toInt_intMax, BitVec.toInt_ofInt_eq_self hw (by omega) (by omega)]
+      · have e : max (-2 ^ (w - 1)) (min t (2 ^ (w - 1) - 1)) = -2 ^ (w - 1) := by omega
+        rw [e]
+        apply BitVec.eq_of_toInt_eq
+        rw [BitVec.toInt_intMin_of_pos hw, BitVec.toInt_ofInt_eq_self hw (by omega) (by omega)]
+  · simp only [↓reduceIte]
+    rw [ite_eq_left (by omega), ite_eq_left (by omega)]
+    simp
+
+theorem ofU_right (hs : 65 < s.exponentBias) {w : Nat} (hw : w ≤ 64) (a : BitVec w) :
+    ofUint s a = UnpackedFloat.pack s (UnpackedFloat.ofNat s a.toNat) := by
+  have hl : a.toNat.log2 + 1 < s.exponentBias := by
+    by_cases h : a.toNat = 0
+    · rw [h]; simp; omega
+    · have := (Nat.log2_lt h).mpr a.isLt; omega
+  rw [ofUint, ← ofNat_bits _ hl, BitVec.ofNat_toNat, BitVec.setWidth_eq]
+theorem ofS_right (hs : 65 < s.exponentBias) {w : Nat} (hw : w ≤ 64) (a : BitVec w) :
+    ofSint s a = UnpackedFloat.pack s (UnpackedFloat.ofInt s a.toInt) := by
+  have hl : a.toInt.natAbs.log2 + 1 < s.exponentBias := by
+    by_cases h : a.toInt.natAbs = 0
+    · rw [h]; simp; omega
+    · have h1 := BitVec.toInt_lt (x := a)
+      have h2 := BitVec.le_toInt (x := a)
+      have h3 : ((2 ^ w : Nat) : Int) = 2 ^ w := by simp
+      have h4 : (2 : Int) * 2 ^ (w - 1) ≤ 2 * 2 ^ w := by
+        have := Nat.pow_le_pow_right (n := 2) (by decide) (show w - 1 ≤ w by omega)
+        have e : ((2 ^ (w - 1) : Nat) : Int) = 2 ^ (w - 1) := by simp
+        omega
+      have := (Nat.log2_lt h).mpr (show a.toInt.natAbs < 2 ^ (w + 1) by rw [Nat.pow_succ]; omega)
+      omega
+  rw [ofSint, ← ofInt_bits _ hl, BitVec.ofNat_toNat, BitVec.setWidth_eq]
+end Bits
+
+/-! ### Each function on floating-point numbers
+
+`f64 v` is the `Float` that a register with the bits `v` holds, and `f32 v` the `Float32`. -/
+
+def f64 (v : BitVec 64) : Float := Float.ofBits (UInt64.ofBitVec v)
+def f32 (v : BitVec 32) : Float32 := Float32.ofBits (UInt32.ofBitVec v)
+
+theorem unpack64 (v : BitVec 64) : (f64 v).toModel.unpack = UnpackedFloat.unpack F64 v := Bits.unpack_pack_unpack (s := F64) v
+theorem unpack32 (v : BitVec 32) : (f32 v).toModel.unpack = UnpackedFloat.unpack F32 v := Bits.unpack_pack_unpack (s := F32) v
+
+/-- The number of a packed one. -/
+theorem f64_is {r : BitVec 64} {x : UnpackedFloat} (h : UnpackedFloat.pack F64 (UnpackedFloat.unpack F64 r) = UnpackedFloat.pack F64 x) :
+    f64 r = .ofModel (Float.Model.pack x) := by
+  show Float.ofModel (Float.Model.pack (UnpackedFloat.unpack F64 r)) = _
+  have : Float.Model.pack (UnpackedFloat.unpack F64 r) = Float.Model.pack x := by
+    show Float.Model.mk (UInt64.ofBitVec _) _ = Float.Model.mk (UInt64.ofBitVec _) _
+    congr 2
+  rw [this]
+theorem f32_is {r : BitVec 32} {x : UnpackedFloat} (h : UnpackedFloat.pack F32 (UnpackedFloat.unpack F32 r) = UnpackedFloat.pack F32 x) :
+    f32 r = .ofModel (Float32.Model.pack x) := by
+  show Float32.ofModel (Float32.Model.pack (UnpackedFloat.unpack F32 r)) = _
+  have : Float32.Model.pack (UnpackedFloat.unpack F32 r) = Float32.Model.pack x := by
+    show Float32.Model.mk (UInt32.ofBitVec _) _ = Float32.Model.mk (UInt32.ofBitVec _) _
+    congr 2
+  rw [this]
+
+theorem is_true (b : Bool) : b = @decide (b = true) (instDecidableEqBool b true) := by cases b <;> rfl
+
+theorem lean_float_add_right (cpu : Cpu) (a b : BitVec 64) :
+    ∃ r, lean_float_add cpu a b = some r ∧ f64 r = Float.add (f64 a) (f64 b) :=
+  ⟨_, rfl, (f64_is (Bits.pack_of ..)).trans (by rw [← unpack64, ← unpack64]; rfl)⟩
+theorem lean_float_sub_right (cpu : Cpu) (a b : BitVec 64) :
+    ∃ r, lean_float_sub cpu a b = some r ∧ f64 r = Float.sub (f64 a) (f64 b) :=
+  ⟨_, rfl, (f64_is (Bits.pack_of ..)).trans (by rw [← unpack64, ← unpack64]; rfl)⟩
+theorem lean_float_mul_right (cpu : Cpu) (a b : BitVec 64) :
+    ∃ r, lean_float_mul cpu a b = some r ∧ f64 r = Float.mul (f64 a) (f64 b) :=
+  ⟨_, rfl, (f64_is (Bits.pack_of ..)).trans (by rw [← unpack64, ← unpack64]; rfl)⟩
+theorem lean_float_div_right (cpu : Cpu) (a b : BitVec 64) :
+    ∃ r, lean_float_div cpu a b = some r ∧ f64 r = Float.div (f64 a) (f64 b) :=
+  ⟨_, rfl, (f64_is (Bits.pack_of ..)).trans (by rw [← unpack64, ← unpack64]; rfl)⟩
+theorem lean_float_negate_right (a : BitVec 64) : ∃ r, lean_float_negate a = some r ∧ f64 r = Float.neg (f64 a) :=
+  ⟨_, rfl, (f64_is (congrArg _ (Bits.neg_right (s := F64) a))).trans (by rw [← unpack64]; rfl)⟩
+theorem lean_float_beq_right (a b : BitVec 64) : lean_float_beq a b = some (bit (Float.beq (f64 a) (f64 b))) :=
+  congrArg some ((Bits.beq_right (s := F64) a b).trans (by rw [← unpack64, ← unpack64]; rfl))
+theorem lean_float_decLt_right (a b : BitVec 64) : lean_float_decLt a b = some (bit (@decide _ (Float.decLt (f64 a) (f64 b)))) :=
+  congrArg some ((Bits.lt_right (s := F64) a b).trans (by rw [← unpack64, ← unpack64]; exact congrArg bit (is_true _)))
+theorem lean_float_decLe_right (a b : BitVec 64) : lean_float_decLe a b = some (bit (@decide _ (Float.decLe (f64 a) (f64 b)))) :=
+  congrArg some ((Bits.le_right (s := F64) a b).trans (by rw [← unpack64, ← unpack64]; exact congrArg bit (is_true _)))
+theorem lean_float_minimum_right (cpu : Cpu) (a b : BitVec 64) :
+    ∃ r, lean_float_minimum cpu a b = some r ∧ f64 r = Float.minimum (f64 a) (f64 b) :=
+  ⟨_, rfl, (f64_is (congrArg _ (Bits.min_right (s := F64) cpu a b))).trans (by rw [← unpack64, ← unpack64]; rfl)⟩
+theorem lean_float_maximum_right (cpu : Cpu) (a b : BitVec 64) :
+    ∃ r, lean_float_maximum cpu a b = some r ∧ f64 r = Float.maximum (f64 a) (f64 b) :=
+  ⟨_, rfl, (f64_is (congrArg _ (Bits.max_right (s := F64) cpu a b))).trans (by rw [← unpack64, ← unpack64]; rfl)⟩
+theorem lean_float_minimum_number_right (cpu : Cpu) (a b : BitVec 64) :
+    ∃ r, lean_float_minimum_number cpu a b = some r ∧ f64 r = Float.minimumNumber (f64 a) (f64 b) :=
+  ⟨_, rfl, (f64_is (congrArg _ (Bits.minNumber_right (s := F64) cpu a b))).trans (by rw [← unpack64, ← unpack64]; rfl)⟩
+theorem lean_float_maximum_number_right (cpu : Cpu) (a b : BitVec 64) :
+    ∃ r, lean_float_maximum_number cpu a b = some r ∧ f64 r = Float.maximumNumber (f64 a) (f64 b) :=
+  ⟨_, rfl, (f64_is (congrArg _ (Bits.maxNumber_right (s := F64) cpu a b))).trans (by rw [← unpack64, ← unpack64]; rfl)⟩
+theorem lean_float_to_bits_right (a : BitVec 64) : lean_float_to_bits a = some (Float.toBits (f64 a)).toBitVec :=
+  congrArg some ((Bits.uno (s := F64) a _ _).trans (Bits.pack_unpack (s := F64) a).symm)
+theorem lean_float_of_bits_right (a : UInt64) : ∃ r, lean_float_of_bits a.toBitVec = some r ∧ f64 r = Float.ofBits a := by
+  refine ⟨_, rfl, ?_⟩
+  show f64 (select (fcmpUno F64 a.toBitVec a.toBitVec) (packedNaN F64) a.toBitVec) = f64 a.toBitVec
+  rw [Bits.uno (s := F64)]
+  split
+  · next h => exact f64_is (x := UnpackedFloat.unpack F64 a.toBitVec) (by rw [Bits.same_none (s := F64) Bits.isNone_packed h])
+  · rfl
+theorem lean_float32_add_right (cpu : Cpu) (a b : BitVec 32) :
+    ∃ r, lean_float32_add cpu a b = some r ∧ f32 r = Float32.add (f32 a) (f32 b) :=
+  ⟨_, rfl, (f32_is (Bits.pack_of ..)).trans (by rw [← unpack32, ← unpack32]; rfl)⟩
+theorem lean_float32_sub_right (cpu : Cpu) (a b : BitVec 32) :
+    ∃ r, lean_float32_sub cpu a b = some r ∧ f32 r = Float32.sub (f32 a) (f32 b) :=
+  ⟨_, rfl, (f32_is (Bits.pack_of ..)).trans (by rw [← unpack32, ← unpack32]; rfl)⟩
+theorem lean_float32_mul_right (cpu : Cpu) (a b : BitVec 32) :
+    ∃ r, lean_float32_mul cpu a b = some r ∧ f32 r = Float32.mul (f32 a) (f32 b) :=
+  ⟨_, rfl, (f32_is (Bits.pack_of ..)).trans (by rw [← unpack32, ← unpack32]; rfl)⟩
+theorem lean_float32_div_right (cpu : Cpu) (a b : BitVec 32) :
+    ∃ r, lean_float32_div cpu a b = some r ∧ f32 r = Float32.div (f32 a) (f32 b) :=
+  ⟨_, rfl, (f32_is (Bits.pack_of ..)).trans (by rw [← unpack32, ← unpack32]; rfl)⟩
+theorem lean_float32_negate_right (a : BitVec 32) : ∃ r, lean_float32_negate a = some r ∧ f32 r = Float32.neg (f32 a) :=
+  ⟨_, rfl, (f32_is (congrArg _ (Bits.neg_right (s := F32) a))).trans (by rw [← unpack32]; rfl)⟩
+theorem lean_float32_beq_right (a b : BitVec 32) : lean_float32_beq a b = some (bit (Float32.beq (f32 a) (f32 b))) :=
+  congrArg some ((Bits.beq_right (s := F32) a b).trans (by rw [← unpack32, ← unpack32]; rfl))
+theorem lean_float32_decLt_right (a b : BitVec 32) : lean_float32_decLt a b = some (bit (@decide _ (Float32.decLt (f32 a) (f32 b)))) :=
+  congrArg some ((Bits.lt_right (s := F32) a b).trans (by rw [← unpack32, ← unpack32]; exact congrArg bit (is_true _)))
+theorem lean_float32_decLe_right (a b : BitVec 32) : lean_float32_decLe a b = some (bit (@decide _ (Float32.decLe (f32 a) (f32 b)))) :=
+  congrArg some ((Bits.le_right (s := F32) a b).trans (by rw [← unpack32, ← unpack32]; exact congrArg bit (is_true _)))
+theorem lean_float32_minimum_right (cpu : Cpu) (a b : BitVec 32) :
+    ∃ r, lean_float32_minimum cpu a b = some r ∧ f32 r = Float32.minimum (f32 a) (f32 b) :=
+  ⟨_, rfl, (f32_is (congrArg _ (Bits.min_right (s := F32) cpu a b))).trans (by rw [← unpack32, ← unpack32]; rfl)⟩
+theorem lean_float32_maximum_right (cpu : Cpu) (a b : BitVec 32) :
+    ∃ r, lean_float32_maximum cpu a b = some r ∧ f32 r = Float32.maximum (f32 a) (f32 b) :=
+  ⟨_, rfl, (f32_is (congrArg _ (Bits.max_right (s := F32) cpu a b))).trans (by rw [← unpack32, ← unpack32]; rfl)⟩
+theorem lean_float32_minimum_number_right (cpu : Cpu) (a b : BitVec 32) :
+    ∃ r, lean_float32_minimum_number cpu a b = some r ∧ f32 r = Float32.minimumNumber (f32 a) (f32 b) :=
+  ⟨_, rfl, (f32_is (congrArg _ (Bits.minNumber_right (s := F32) cpu a b))).trans (by rw [← unpack32, ← unpack32]; rfl)⟩
+theorem lean_float32_maximum_number_right (cpu : Cpu) (a b : BitVec 32) :
+    ∃ r, lean_float32_maximum_number cpu a b = some r ∧ f32 r = Float32.maximumNumber (f32 a) (f32 b) :=
+  ⟨_, rfl, (f32_is (congrArg _ (Bits.maxNumber_right (s := F32) cpu a b))).trans (by rw [← unpack32, ← unpack32]; rfl)⟩
+theorem lean_float32_to_bits_right (a : BitVec 32) : lean_float32_to_bits a = some (Float32.toBits (f32 a)).toBitVec :=
+  congrArg some ((Bits.uno (s := F32) a _ _).trans (Bits.pack_unpack (s := F32) a).symm)
+theorem lean_float32_of_bits_right (a : UInt32) : ∃ r, lean_float32_of_bits a.toBitVec = some r ∧ f32 r = Float32.ofBits a := by
+  refine ⟨_, rfl, ?_⟩
+  show f32 (select (fcmpUno F32 a.toBitVec a.toBitVec) (packedNaN F32) a.toBitVec) = f32 a.toBitVec
+  rw [Bits.uno (s := F32)]
+  split
+  · next h => exact f32_is (x := UnpackedFloat.unpack F32 a.toBitVec) (by rw [Bits.same_none (s := F32) Bits.isNone_packed h])
+  · rfl
+
+/-- To the other format: the number of that one nearest to it, as C's cast has it. (Lean has no definition of these two.) -/
+def nearest32 (x : Float) : Float32 := match x.toModel.unpack with
+  | .notANumber => .nan
+  | .finite g m e _ => .ofModel (.pack (round F32 g m e))
+  | y => .ofModel (.pack y)
+def nearest64 (x : Float32) : Float := match x.toModel.unpack with
+  | .notANumber => .nan
+  | .finite g m e _ => .ofModel (.pack (round F64 g m e))
+  | y => .ofModel (.pack y)
+
+theorem lean_float_to_float32_right (cpu : Cpu) (a : BitVec 64) : ∃ r, lean_float_to_float32 cpu a = some r ∧ f32 r = nearest32 (f64 a) := by
+  refine ⟨_, rfl, ?_⟩
+  show f32 (toFormat F64 F32 cpu "fdemote" a) = _
+  rw [nearest32, unpack64, toFormat]
+  cases UnpackedFloat.unpack F64 a with
+  | notANumber => exact f32_is (x := .notANumber) (by rw [Bits.unpack_none (s := F32) (cpu.is_none ..)])
+  | infinity g => exact f32_is (Bits.pack_unpack_pack (s := F32) _)
+  | zero g => exact f32_is (Bits.pack_unpack_pack (s := F32) _)
+  | finite g m e p => exact f32_is (Bits.pack_unpack_pack (s := F32) _)
+theorem lean_float32_to_float_right (cpu : Cpu) (a : BitVec 32) : ∃ r, lean_float32_to_float cpu a = some r ∧ f64 r = nearest64 (f32 a) := by
+  refine ⟨_, rfl, ?_⟩
+  show f64 (toFormat F32 F64 cpu "fpromote" a) = _
+  rw [nearest64, unpack32, toFormat]
+  cases UnpackedFloat.unpack F32 a with
+  | notANumber => exact f64_is (x := .notANumber) (by rw [Bits.unpack_none (s := F64) (cpu.is_none ..)])
+  | infinity g => exact f64_is (Bits.pack_unpack_pack (s := F64) _)
+  | zero g => exact f64_is (Bits.pack_unpack_pack (s := F64) _)
+  | finite g m e p => exact f64_is (Bits.pack_unpack_pack (s := F64) _)
+
+/-! ### Between floating-point numbers and words -/
+
+theorem bias64 : 65 < F64.exponentBias := by decide
+theorem bias32 : 65 < F32.exponentBias := by decide
+
+theorem clamp_int8 (x : UnpackedFloat) : (UnpackedFloat.toInt8 x).toBitVec = Bits.clamped 8 (x.toInt (-2 ^ (8 - 1)) (2 ^ (8 - 1) - 1)) := by
+  have : ∀ i, (Int8.ofIntClamp i).toBitVec = Bits.clamped 8 i := fun i => by
+    have h1 : Int8.minValue.toInt = -2 ^ (8 - 1) := Int8.toInt_minValue
+    have h2 : Int8.maxValue.toInt = 2 ^ (8 - 1) - 1 := Int8.toInt_maxValue
+    rw [Int8.ofIntClamp, Bits.clamped]
+    split
+    · next h3 =>
+      rw [h1] at h3
+      rw [ite_eq_left h3]
+      split
+      · next h4 => rw [h2] at h4; rw [ite_eq_left h4]; rfl
+      · next h4 => rw [h2] at h4; rw [ite_eq_right h4]; rfl
+    · next h3 => rw [h1] at h3; rw [ite_eq_right h3]; rfl
+  exact this _
+theorem clamp_int16 (x : UnpackedFloat) : (UnpackedFloat.toInt16 x).toBitVec = Bits.clamped 16 (x.toInt (-2 ^ (16 - 1)) (2 ^ (16 - 1) - 1)) := by
+  have : ∀ i, (Int16.ofIntClamp i).toBitVec = Bits.clamped 16 i := fun i => by
+    have h1 : Int16.minValue.toInt = -2 ^ (16 - 1) := Int16.toInt_minValue
+    have h2 : Int16.maxValue.toInt = 2 ^ (16 - 1) - 1 := Int16.toInt_maxValue
+    rw [Int16.ofIntClamp, Bits.clamped]
+    split
+    · next h3 =>
+      rw [h1] at h3
+      rw [ite_eq_left h3]
+      split
+      · next h4 => rw [h2] at h4; rw [ite_eq_left h4]; rfl
+      · next h4 => rw [h2] at h4; rw [ite_eq_right h4]; rfl
+    · next h3 => rw [h1] at h3; rw [ite_eq_right h3]; rfl
+  exact this _
+theorem clamp_int32 (x : UnpackedFloat) : (UnpackedFloat.toInt32 x).toBitVec = Bits.clamped 32 (x.toInt (-2 ^ (32 - 1)) (2 ^ (32 - 1) - 1)) := by
+  have : ∀ i, (Int32.ofIntClamp i).toBitVec = Bits.clamped 32 i := fun i => by
+    have h1 : Int32.minValue.toInt = -2 ^ (32 - 1) := Int32.toInt_minValue
+    have h2 : Int32.maxValue.toInt = 2 ^ (32 - 1) - 1 := Int32.toInt_maxValue
+    rw [Int32.ofIntClamp, Bits.clamped]
+    split
+    · next h3 =>
+      rw [h1] at h3
+      rw [ite_eq_left h3]
+      split
+      · next h4 => rw [h2] at h4; rw [ite_eq_left h4]; rfl
+      · next h4 => rw [h2] at h4; rw [ite_eq_right h4]; rfl
+    · next h3 => rw [h1] at h3; rw [ite_eq_right h3]; rfl
+  exact this _
+theorem clamp_int64 (x : UnpackedFloat) : (UnpackedFloat.toInt64 x).toBitVec = Bits.clamped 64 (x.toInt (-2 ^ (64 - 1)) (2 ^ (64 - 1) - 1)) := by
+  have : ∀ i, (Int64.ofIntClamp i).toBitVec = Bits.clamped 64 i := fun i => by
+    have h1 : Int64.minValue.toInt = -2 ^ (64 - 1) := Int64.toInt_minValue
+    have h2 : Int64.maxValue.toInt = 2 ^ (64 - 1) - 1 := Int64.toInt_maxValue
+    rw [Int64.ofIntClamp, Bits.clamped]
+    split
+    · next h3 =>
+      rw [h1] at h3
+      rw [ite_eq_left h3]
+      split
+      · next h4 => rw [h2] at h4; rw [ite_eq_left h4]; rfl
+      · next h4 => rw [h2] at h4; rw [ite_eq_right h4]; rfl
+    · next h3 => rw [h1] at h3; rw [ite_eq_right h3]; rfl
+  exact this _
+theorem clamp_isize (h : System.Platform.numBits = 64) (x : UnpackedFloat) :
+    (UnpackedFloat.toISize x).toBitVec.cast h = Bits.clamped 64 (x.toInt (-2 ^ (64 - 1)) (2 ^ (64 - 1) - 1)) := by
+  have hb : ∀ i, (ISize.ofIntClamp i).toBitVec = Bits.clamped System.Platform.numBits i := fun i => by
+    have h1 := ISize.toInt_minValue
+    have h2 := ISize.toInt_maxValue
+    rw [ISize.ofIntClamp, Bits.clamped]
+    split
+    · next h3 =>
+      rw [h1] at h3
+      rw [ite_eq_left h3]
+      split
+      · next h4 => rw [h2] at h4; rw [ite_eq_left h4]; rfl
+      · next h4 => rw [h2] at h4; rw [ite_eq_right h4]; exact ISize.toBitVec_maxValue
+    · next h3 => rw [h1] at h3; rw [ite_eq_right h3]; exact ISize.toBitVec_minValue
+  show (ISize.ofIntClamp (x.toInt ISize.minValue.toInt ISize.maxValue.toInt)).toBitVec.cast h = _
+  rw [hb, ISize.toInt_minValue, ISize.toInt_maxValue]
+  exact (width0 (fun w => Bits.clamped w (x.toInt (-2 ^ (w - 1)) (2 ^ (w - 1) - 1))) h).symm
+theorem clamp_usize (h : System.Platform.numBits = 64) (x : UnpackedFloat) :
+    (UnpackedFloat.toUSize x).toBitVec.cast h = BitVec.ofNatClamp 64 (x.toInt 0 (((2 ^ 64 : Nat) : Int) - 1)).toNat :=
+  (width0 (fun w => BitVec.ofNatClamp w (x.toInt 0 (((2 ^ w : Nat) : Int) - 1)).toNat) h).symm
+theorem word_usize (h : System.Platform.numBits = 64) (a : USize) : (a.toBitVec.cast h).toNat = a.toNat := by rw [BitVec.toNat_cast]; rfl
+theorem word_isize (h : System.Platform.numBits = 64) (a : ISize) : (a.toBitVec.cast h).toInt = a.toInt :=
+  width1' (fun _ a => a.toInt) h a.toBitVec
+theorem index_usize (h : System.Platform.numBits = 64) (i : USize) : BitVec.ofNat 64 i.toNat = i.toBitVec.cast h := by
+  rw [← word_usize h, BitVec.ofNat_toNat, BitVec.setWidth_eq]
+
+theorem lean_float_to_uint8_right (v : BitVec 64) :
+    lean_float_to_uint8 v = some ((Float.toUInt8 (f64 v)).toBitVec) := by
+  rw [lean_float_to_uint8]
+  refine congrArg some ?_
+  show toUint F64 8 v = _
+  rw [Bits.toU_right (s := F64), ← unpack64]
+  rfl
+theorem lean_uint8_to_float_right (a : UInt8) :
+    ∃ r, lean_uint8_to_float (a.toBitVec) = some r ∧ f64 r = UInt8.toFloat a := by
+  refine ⟨_, rfl, (f64_is ((congrArg _ (congrArg _ (Bits.ofU_right (s := F64) bias64 (by decide) _))).trans (Bits.pack_unpack_pack (s := F64) _))).trans ?_⟩
+  rfl
+theorem lean_float_to_uint16_right (v : BitVec 64) :
+    lean_float_to_uint16 v = some ((Float.toUInt16 (f64 v)).toBitVec) := by
+  rw [lean_float_to_uint16]
+  refine congrArg some ?_
+  show toUint F64 16 v = _
+  rw [Bits.toU_right (s := F64), ← unpack64]
+  rfl
+theorem lean_uint16_to_float_right (a : UInt16) :
+    ∃ r, lean_uint16_to_float (a.toBitVec) = some r ∧ f64 r = UInt16.toFloat a := by
+  refine ⟨_, rfl, (f64_is ((congrArg _ (congrArg _ (Bits.ofU_right (s := F64) bias64 (by decide) _))).trans (Bits.pack_unpack_pack (s := F64) _))).trans ?_⟩
+  rfl
+theorem lean_float_to_uint32_right (v : BitVec 64) :
+    lean_float_to_uint32 v = some ((Float.toUInt32 (f64 v)).toBitVec) := by
+  rw [lean_float_to_uint32]
+  refine congrArg some ?_
+  show toUint F64 32 v = _
+  rw [Bits.toU_right (s := F64), ← unpack64]
+  rfl
+theorem lean_uint32_to_float_right (a : UInt32) :
+    ∃ r, lean_uint32_to_float (a.toBitVec) = some r ∧ f64 r = UInt32.toFloat a := by
+  refine ⟨_, rfl, (f64_is ((congrArg _ (congrArg _ (Bits.ofU_right (s := F64) bias64 (by decide) _))).trans (Bits.pack_unpack_pack (s := F64) _))).trans ?_⟩
+  rfl
+theorem lean_float_to_uint64_right (v : BitVec 64) :
+    lean_float_to_uint64 v = some ((Float.toUInt64 (f64 v)).toBitVec) := by
+  rw [lean_float_to_uint64]
+  refine congrArg some ?_
+  show toUint F64 64 v = _
+  rw [Bits.toU_right (s := F64), ← unpack64]
+  rfl
+theorem lean_uint64_to_float_right (a : UInt64) :
+    ∃ r, lean_uint64_to_float (a.toBitVec) = some r ∧ f64 r = UInt64.toFloat a := by
+  refine ⟨_, rfl, (f64_is ((congrArg _ (congrArg _ (Bits.ofU_right (s := F64) bias64 (Nat.le_refl _) _))).trans (Bits.pack_unpack_pack (s := F64) _))).trans ?_⟩
+  rfl
+theorem lean_float_to_usize_right (h : System.Platform.numBits = 64) (v : BitVec 64) :
+    lean_float_to_usize v = some ((Float.toUSize (f64 v)).toBitVec.cast h) := by
+  rw [lean_float_to_usize]
+  refine congrArg some ?_
+  show toUint F64 64 v = _
+  rw [Bits.toU_right (s := F64), ← unpack64]
+  exact (clamp_usize h _).symm
+theorem lean_usize_to_float_right (h : System.Platform.numBits = 64) (a : USize) :
+    ∃ r, lean_usize_to_float (a.toBitVec.cast h) = some r ∧ f64 r = USize.toFloat a := by
+  refine ⟨_, rfl, (f64_is ((congrArg _ (congrArg _ (Bits.ofU_right (s := F64) bias64 (Nat.le_refl _) _))).trans (Bits.pack_unpack_pack (s := F64) _))).trans ?_⟩
+  rw [word_usize h a]; rfl
+theorem lean_float_to_int8_right (v : BitVec 64) :
+    lean_float_to_int8 v = some ((Float.toInt8 (f64 v)).toBitVec) := by
+  rw [lean_float_to_int8]
+  refine congrArg some ?_
+  show toSint F64 8 v = _
+  rw [Bits.toS_right (s := F64) 8 (by decide), ← unpack64]
+  exact (clamp_int8 _).symm
+theorem lean_int8_to_float_right (a : Int8) :
+    ∃ r, lean_int8_to_float (a.toBitVec) = some r ∧ f64 r = Int8.toFloat a := by
+  refine ⟨_, rfl, (f64_is ((congrArg _ (congrArg _ (Bits.ofS_right (s := F64) bias64 (by decide) _))).trans (Bits.pack_unpack_pack (s := F64) _))).trans ?_⟩
+  rfl
+theorem lean_float_to_int16_right (v : BitVec 64) :
+    lean_float_to_int16 v = some ((Float.toInt16 (f64 v)).toBitVec) := by
+  rw [lean_float_to_int16]
+  refine congrArg some ?_
+  show toSint F64 16 v = _
+  rw [Bits.toS_right (s := F64) 16 (by decide), ← unpack64]
+  exact (clamp_int16 _).symm
+theorem lean_int16_to_float_right (a : Int16) :
+    ∃ r, lean_int16_to_float (a.toBitVec) = some r ∧ f64 r = Int16.toFloat a := by
+  refine ⟨_, rfl, (f64_is ((congrArg _ (congrArg _ (Bits.ofS_right (s := F64) bias64 (by decide) _))).trans (Bits.pack_unpack_pack (s := F64) _))).trans ?_⟩
+  rfl
+theorem lean_float_to_int32_right (v : BitVec 64) :
+    lean_float_to_int32 v = some ((Float.toInt32 (f64 v)).toBitVec) := by
+  rw [lean_float_to_int32]
+  refine congrArg some ?_
+  show toSint F64 32 v = _
+  rw [Bits.toS_right (s := F64) 32 (by decide), ← unpack64]
+  exact (clamp_int32 _).symm
+theorem lean_int32_to_float_right (a : Int32) :
+    ∃ r, lean_int32_to_float (a.toBitVec) = some r ∧ f64 r = Int32.toFloat a := by
+  refine ⟨_, rfl, (f64_is ((congrArg _ (congrArg _ (Bits.ofS_right (s := F64) bias64 (by decide) _))).trans (Bits.pack_unpack_pack (s := F64) _))).trans ?_⟩
+  rfl
+theorem lean_float_to_int64_right (v : BitVec 64) :
+    lean_float_to_int64 v = some ((Float.toInt64 (f64 v)).toBitVec) := by
+  rw [lean_float_to_int64]
+  refine congrArg some ?_
+  show toSint F64 64 v = _
+  rw [Bits.toS_right (s := F64) 64 (by decide), ← unpack64]
+  exact (clamp_int64 _).symm
+theorem lean_int64_to_float_right (a : Int64) :
+    ∃ r, lean_int64_to_float (a.toBitVec) = some r ∧ f64 r = Int64.toFloat a := by
+  refine ⟨_, rfl, (f64_is ((congrArg _ (congrArg _ (Bits.ofS_right (s := F64) bias64 (Nat.le_refl _) _))).trans (Bits.pack_unpack_pack (s := F64) _))).trans ?_⟩
+  rfl
+theorem lean_float_to_isize_right (h : System.Platform.numBits = 64) (v : BitVec 64) :
+    lean_float_to_isize v = some ((Float.toISize (f64 v)).toBitVec.cast h) := by
+  rw [lean_float_to_isize]
+  refine congrArg some ?_
+  show toSint F64 64 v = _
+  rw [Bits.toS_right (s := F64) 64 (by decide), ← unpack64]
+  exact (clamp_isize h _).symm
+theorem lean_isize_to_float_right (h : System.Platform.numBits = 64) (a : ISize) :
+    ∃ r, lean_isize_to_float (a.toBitVec.cast h) = some r ∧ f64 r = ISize.toFloat a := by
+  refine ⟨_, rfl, (f64_is ((congrArg _ (congrArg _ (Bits.ofS_right (s := F64) bias64 (Nat.le_refl _) _))).trans (Bits.pack_unpack_pack (s := F64) _))).trans ?_⟩
+  rw [word_isize h a]; rfl
+theorem lean_float32_to_uint8_right (v : BitVec 32) :
+    lean_float32_to_uint8 v = some ((Float32.toUInt8 (f32 v)).toBitVec) := by
+  rw [lean_float32_to_uint8]
+  refine congrArg some ?_
+  show toUint F32 8 v = _
+  rw [Bits.toU_right (s := F32), ← unpack32]
+  rfl
+theorem lean_uint8_to_float32_right (a : UInt8) :
+    ∃ r, lean_uint8_to_float32 (a.toBitVec) = some r ∧ f32 r = UInt8.toFloat32 a := by
+  refine ⟨_, rfl, (f32_is ((congrArg _ (congrArg _ (Bits.ofU_right (s := F32) bias32 (by decide) _))).trans (Bits.pack_unpack_pack (s := F32) _))).trans ?_⟩
+  rfl
+theorem lean_float32_to_uint16_right (v : BitVec 32) :
+    lean_float32_to_uint16 v = some ((Float32.toUInt16 (f32 v)).toBitVec) := by
+  rw [lean_float32_to_uint16]
+  refine congrArg some ?_
+  show toUint F32 16 v = _
+  rw [Bits.toU_right (s := F32), ← unpack32]
+  rfl
+theorem lean_uint16_to_float32_right (a : UInt16) :
+    ∃ r, lean_uint16_to_float32 (a.toBitVec) = some r ∧ f32 r = UInt16.toFloat32 a := by
+  refine ⟨_, rfl, (f32_is ((congrArg _ (congrArg _ (Bits.ofU_right (s := F32) bias32 (by decide) _))).trans (Bits.pack_unpack_pack (s := F32) _))).trans ?_⟩
+  rfl
+theorem lean_float32_to_uint32_right (v : BitVec 32) :
+    lean_float32_to_uint32 v = some ((Float32.toUInt32 (f32 v)).toBitVec) := by
+  rw [lean_float32_to_uint32]
+  refine congrArg some ?_
+  show toUint F32 32 v = _
+  rw [Bits.toU_right (s := F32), ← unpack32]
+  rfl
+theorem lean_uint32_to_float32_right (a : UInt32) :
+    ∃ r, lean_uint32_to_float32 (a.toBitVec) = some r ∧ f32 r = UInt32.toFloat32 a := by
+  refine ⟨_, rfl, (f32_is ((congrArg _ (congrArg _ (Bits.ofU_right (s := F32) bias32 (by decide) _))).trans (Bits.pack_unpack_pack (s := F32) _))).trans ?_⟩
+  rfl
+theorem lean_float32_to_uint64_right (v : BitVec 32) :
+    lean_float32_to_uint64 v = some ((Float32.toUInt64 (f32 v)).toBitVec) := by
+  rw [lean_float32_to_uint64]
+  refine congrArg some ?_
+  show toUint F32 64 v = _
+  rw [Bits.toU_right (s := F32), ← unpack32]
+  rfl
+theorem lean_uint64_to_float32_right (a : UInt64) :
+    ∃ r, lean_uint64_to_float32 (a.toBitVec) = some r ∧ f32 r = UInt64.toFloat32 a := by
+  refine ⟨_, rfl, (f32_is ((congrArg _ (congrArg _ (Bits.ofU_right (s := F32) bias32 (Nat.le_refl _) _))).trans (Bits.pack_unpack_pack (s := F32) _))).trans ?_⟩
+  rfl
+theorem lean_float32_to_usize_right (h : System.Platform.numBits = 64) (v : BitVec 32) :
+    lean_float32_to_usize v = some ((Float32.toUSize (f32 v)).toBitVec.cast h) := by
+  rw [lean_float32_to_usize]
+  refine congrArg some ?_
+  show toUint F32 64 v = _
+  rw [Bits.toU_right (s := F32), ← unpack32]
+  exact (clamp_usize h _).symm
+theorem lean_usize_to_float32_right (h : System.Platform.numBits = 64) (a : USize) :
+    ∃ r, lean_usize_to_float32 (a.toBitVec.cast h) = some r ∧ f32 r = USize.toFloat32 a := by
+  refine ⟨_, rfl, (f32_is ((congrArg _ (congrArg _ (Bits.ofU_right (s := F32) bias32 (Nat.le_refl _) _))).trans (Bits.pack_unpack_pack (s := F32) _))).trans ?_⟩
+  rw [word_usize h a]; rfl
+theorem lean_float32_to_int8_right (v : BitVec 32) :
+    lean_float32_to_int8 v = some ((Float32.toInt8 (f32 v)).toBitVec) := by
+  rw [lean_float32_to_int8]
+  refine congrArg some ?_
+  show toSint F32 8 v = _
+  rw [Bits.toS_right (s := F32) 8 (by decide), ← unpack32]
+  exact (clamp_int8 _).symm
+theorem lean_int8_to_float32_right (a : Int8) :
+    ∃ r, lean_int8_to_float32 (a.toBitVec) = some r ∧ f32 r = Int8.toFloat32 a := by
+  refine ⟨_, rfl, (f32_is ((congrArg _ (congrArg _ (Bits.ofS_right (s := F32) bias32 (by decide) _))).trans (Bits.pack_unpack_pack (s := F32) _))).trans ?_⟩
+  rfl
+theorem lean_float32_to_int16_right (v : BitVec 32) :
+    lean_float32_to_int16 v = some ((Float32.toInt16 (f32 v)).toBitVec) := by
+  rw [lean_float32_to_int16]
+  refine congrArg some ?_
+  show toSint F32 16 v = _
+  rw [Bits.toS_right (s := F32) 16 (by decide), ← unpack32]
+  exact (clamp_int16 _).symm
+theorem lean_int16_to_float32_right (a : Int16) :
+    ∃ r, lean_int16_to_float32 (a.toBitVec) = some r ∧ f32 r = Int16.toFloat32 a := by
+  refine ⟨_, rfl, (f32_is ((congrArg _ (congrArg _ (Bits.ofS_right (s := F32) bias32 (by decide) _))).trans (Bits.pack_unpack_pack (s := F32) _))).trans ?_⟩
+  rfl
+theorem lean_float32_to_int32_right (v : BitVec 32) :
+    lean_float32_to_int32 v = some ((Float32.toInt32 (f32 v)).toBitVec) := by
+  rw [lean_float32_to_int32]
+  refine congrArg some ?_
+  show toSint F32 32 v = _
+  rw [Bits.toS_right (s := F32) 32 (by decide), ← unpack32]
+  exact (clamp_int32 _).symm
+theorem lean_int32_to_float32_right (a : Int32) :
+    ∃ r, lean_int32_to_float32 (a.toBitVec) = some r ∧ f32 r = Int32.toFloat32 a := by
+  refine ⟨_, rfl, (f32_is ((congrArg _ (congrArg _ (Bits.ofS_right (s := F32) bias32 (by decide) _))).trans (Bits.pack_unpack_pack (s := F32) _))).trans ?_⟩
+  rfl
+theorem lean_float32_to_int64_right (v : BitVec 32) :
+    lean_float32_to_int64 v = some ((Float32.toInt64 (f32 v)).toBitVec) := by
+  rw [lean_float32_to_int64]
+  refine congrArg some ?_
+  show toSint F32 64 v = _
+  rw [Bits.toS_right (s := F32) 64 (by decide), ← unpack32]
+  exact (clamp_int64 _).symm
+theorem lean_int64_to_float32_right (a : Int64) :
+    ∃ r, lean_int64_to_float32 (a.toBitVec) = some r ∧ f32 r = Int64.toFloat32 a := by
+  refine ⟨_, rfl, (f32_is ((congrArg _ (congrArg _ (Bits.ofS_right (s := F32) bias32 (Nat.le_refl _) _))).trans (Bits.pack_unpack_pack (s := F32) _))).trans ?_⟩
+  rfl
+theorem lean_float32_to_isize_right (h : System.Platform.numBits = 64) (v : BitVec 32) :
+    lean_float32_to_isize v = some ((Float32.toISize (f32 v)).toBitVec.cast h) := by
+  rw [lean_float32_to_isize]
+  refine congrArg some ?_
+  show toSint F32 64 v = _
+  rw [Bits.toS_right (s := F32) 64 (by decide), ← unpack32]
+  exact (clamp_isize h _).symm
+theorem lean_isize_to_float32_right (h : System.Platform.numBits = 64) (a : ISize) :
+    ∃ r, lean_isize_to_float32 (a.toBitVec.cast h) = some r ∧ f32 r = ISize.toFloat32 a := by
+  refine ⟨_, rfl, (f32_is ((congrArg _ (congrArg _ (Bits.ofS_right (s := F32) bias32 (Nat.le_refl _) _))).trans (Bits.pack_unpack_pack (s := F32) _))).trans ?_⟩
+  rw [word_isize h a]; rfl
+
+end
+
+/-! ### Arrays of bytes and of floating-point numbers
+
+`IsBytes m a xs` says that the object at `a` is the byte array `xs`, `IsFloats` the same of an array of `Float`s. A function that changes one
+gives another object only where somebody else holds it, and then as the runtime's functions, which copy it or grow it, say: these are
+parameters here. What else is in memory stays as it is (`Only`). -/
+
+section
+theorem loadN_same {m m' : Mem} {p : Nat} : ∀ {n : Nat}, (∀ q, p ≤ q → q < p + n → m' q = m q) → loadN m' p n = loadN m p n
+  | 0, _ => rfl
+  | n + 1, h => by
+    rw [loadN, loadN, h p (Nat.le_refl _) (by omega), loadN_same (n := n) (p := p + 1) (fun q h1 h2 => h q (by omega) (by omega))]
+
+theorem loadN_lt (m : Mem) (p : Nat) : ∀ n, loadN m p n < 256 ^ n
+  | 0 => by simp [loadN]
+  | n + 1 => by
+    have := loadN_lt m (p + 1) n
+    have := (m p).isLt
+    rw [loadN, Nat.pow_succ]; omega
+
+theorem loadN_storeN (m : Mem) (p n v : Nat) : ∀ j i, i + j = n → loadN (storeN m p n v) (p + i) j = v / 256 ^ i % 256 ^ j
+  | 0, i, _ => by simp [loadN, Nat.mod_one]
+  | j + 1, i, h => by
+    rw [loadN, show p + i + 1 = p + (i + 1) by omega, loadN_storeN m p n v j (i + 1) (by omega)]
+    have : storeN m p n v (p + i) = BitVec.ofNat 8 (v / 256 ^ i) := by
+      rw [storeN, ite_eq_left (by omega), show p + i - p = i by omega]
+    rw [this, BitVec.toNat_ofNat, Nat.pow_succ 256 i, ← Nat.div_div_eq_div_mul, Nat.pow_succ 256 j, Nat.mul_comm (256 ^ j) 256, Nat.mod_mul]
+
+theorem loadN_stored (m : Mem) (p n v : Nat) : loadN (storeN m p n v) p n = v % 256 ^ n := by
+  have := loadN_storeN m p n v n 0 (by omega)
+  simpa using this
+
+theorem storeN_away {m : Mem} {p n v q : Nat} (h : q < p ∨ p + n ≤ q) : storeN m p n v q = m q := by
+  rw [storeN, ite_eq_right (by omega)]
+
+/-- An array of scalars of `k` bytes each at `a`, which `is` says are `xs`: how many at 8, room for how many at 16, and they from 24 on
+(`lean_sarray_object`). It lies below 2^63, as all that a process has. -/
+structure IsScalars (k : Nat) (is : BitVec (8 * k) → α) (m : Mem) (a : BitVec 64) (xs : Array α) : Prop where
+  size : loadN m (a.toNat + 8) 8 = xs.size
+  room : xs.size ≤ loadN m (a.toNat + 16) 8
+  low : a.toNat + 24 + k * loadN m (a.toNat + 16) 8 ≤ 2 ^ 63
+  elems : ∀ i (h : i < xs.size), is (BitVec.ofNat (8 * k) (loadN m (a.toNat + 24 + k * i) k)) = xs[i]
+
+variable {k : Nat} {is : BitVec (8 * k) → α} {m : Mem} {a : BitVec 64} {xs : Array α}
+
+/-- Nothing in memory is changed but the array's size and its elements: not its count, not how many it has room for, and nothing of
+anybody else's. -/
+def Only (k : Nat) (m m' : Mem) (a : BitVec 64) : Prop :=
+  ∀ q, q < a.toNat + 8 ∨ a.toNat + 16 ≤ q ∧ q < a.toNat + 24 ∨ a.toNat + 24 + k * loadN m (a.toNat + 16) 8 ≤ q → m' q = m q
+
+theorem at_head (h : IsScalars k is m a xs) {o : Nat} (ho : o ≤ 24) : (a.toNat + o) % 2 ^ 64 = a.toNat + o := by
+  have := h.low
+  rw [Nat.mod_eq_of_lt (by omega)]
+
+theorem IsScalars.small (hk : 0 < k) (h : IsScalars k is m a xs) : xs.size < 2 ^ 63 := by
+  have h1 := h.low
+  have h2 := h.room
+  have : loadN m (a.toNat + 16) 8 ≤ k * loadN m (a.toNat + 16) 8 := Nat.le_mul_of_pos_left _ hk
+  omega
+
+theorem load_size (h : IsScalars k is m a xs) : load 64 m a 8 = BitVec.ofNat 64 xs.size := by
+  rw [load, at_head h (by decide), h.size]
+
+theorem elem_low (h : IsScalars k is m a xs) {i : Nat} (hi : i < loadN m (a.toNat + 16) 8) : a.toNat + 24 + k * i + k ≤ 2 ^ 63 := by
+  have h1 := h.low
+  have : k * i + k ≤ k * loadN m (a.toNat + 16) 8 := by rw [← Nat.mul_succ]; exact Nat.mul_le_mul_left k hi
+  omega
+
+/-- The address of an element, as the code works it out. -/
+def IsAt (k : Nat) (p a : BitVec 64) (i : Nat) : Prop := p.toNat = a.toNat + k * i
+
+theorem get_right (h : IsScalars k is m a xs) {i : Nat} (hi : i < xs.size) {p : BitVec 64} (hp : IsAt k p a i) :
+    is (load (8 * k) m p 24) = xs[i] := by
+  have h1 := elem_low h (Nat.lt_of_lt_of_le hi h.room)
+  rw [← h.elems i hi, load, hp, Nat.mod_eq_of_lt (by omega), Nat.mul_div_cancel_left _ (by decide)]
+  congr 3
+  omega
+
+/-- An element is what was stored there. -/
+theorem elem_new (m : Mem) (p : Nat) (v : BitVec (8 * k)) : BitVec.ofNat (8 * k) (loadN (storeN m p k v.toNat) p k) = v := by
+  have hv : v.toNat < 256 ^ k := by have := v.isLt; rwa [Nat.pow_mul] at this
+  rw [loadN_stored, Nat.mod_eq_of_lt hv, BitVec.ofNat_toNat, BitVec.setWidth_eq]
+
+/-- Any other one is what it was. -/
+theorem elem_old (m : Mem) (p i j v : Nat) (hij : i ≠ j) : loadN (storeN m (p + k * i) k v) (p + k * j) k = loadN m (p + k * j) k := by
+  refine loadN_same fun q h1 h2 => storeN_away ?_
+  rcases Nat.lt_or_gt_of_ne hij with hl | hl
+  · have : k * i + k ≤ k * j := by rw [← Nat.mul_succ]; exact Nat.mul_le_mul_left k hl
+    omega
+  · have : k * j + k ≤ k * i := by rw [← Nat.mul_succ]; exact Nat.mul_le_mul_left k hl
+    omega
+
+theorem stored (h : IsScalars k is m a xs) {i : Nat} (hr : i < loadN m (a.toNat + 16) 8) {p : BitVec 64} (hp : IsAt k p a i)
+    (v : BitVec (8 * k)) : store m v p 24 = storeN m (a.toNat + 24 + k * i) k v.toNat := by
+  have h1 := elem_low h hr
+  rw [store, hp, Nat.mod_eq_of_lt (by omega), Nat.mul_div_cancel_left _ (by decide)]
+  congr 1; omega
+
+theorem head_same (p i v o : Nat) (m : Mem) (ho : o + 8 ≤ 24) : loadN (storeN m (p + 24 + k * i) k v) (p + o) 8 = loadN m (p + o) 8 :=
+  loadN_same fun q _ _ => storeN_away (by omega)
+
+theorem room_of (hr : i < loadN m (a.toNat + 16) 8) : k * i + k ≤ k * loadN m (a.toNat + 16) 8 := by
+  rw [← Nat.mul_succ]; exact Nat.mul_le_mul_left k hr
+
+theorem set_right (h : IsScalars k is m a xs) {i : Nat} (hi : i < xs.size) {p : BitVec 64} (hp : IsAt k p a i) (v : BitVec (8 * k)) :
+    IsScalars k is (store m v p 24) a (xs.set i (is v) hi) ∧ Only k m (store m v p 24) a := by
+  have hr := Nat.lt_of_lt_of_le hi h.room
+  have hik := room_of (k := k) hr
+  rw [stored h hr hp]
+  refine ⟨⟨?_, ?_, ?_, ?_⟩, fun q hq => storeN_away (by omega)⟩
+  · rw [head_same _ _ _ 8 m (by decide), h.size, Array.size_set]
+  · rw [head_same _ _ _ 16 m (by decide), Array.size_set]; exact h.room
+  · rw [head_same _ _ _ 16 m (by decide)]; exact h.low
+  · intro j hj
+    have hj' : j < xs.size := by rwa [Array.size_set] at hj
+    by_cases hij : i = j
+    · subst hij
+      rw [elem_new, Array.getElem_set_self]
+    · rw [elem_old m _ i j _ hij, Array.getElem_set_ne hi hj' hij, h.elems j hj']
+
+theorem push_right (h : IsScalars k is m a xs) (hr : xs.size < loadN m (a.toNat + 16) 8) {p : BitVec 64} (hp : IsAt k p a xs.size)
+    (v : BitVec (8 * k)) :
+    let m' := store (store m v p 24) (BitVec.ofNat 64 (xs.size + 1)) a 8
+    IsScalars k is m' a (xs.push (is v)) ∧ Only k m m' a := by
+  have hik := room_of (k := k) hr
+  have hl := h.low
+  have hc : loadN m (a.toNat + 16) 8 < 2 ^ 64 := loadN_lt m _ 8
+  have hsz : (BitVec.ofNat 64 (xs.size + 1)).toNat = xs.size + 1 := by rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
+  have ha : (a.toNat + 8) % 2 ^ 64 = a.toNat + 8 := Nat.mod_eq_of_lt (by omega)
+  simp only []
+  rw [stored h hr hp, store, hsz, ha]
+  show IsScalars k is (storeN _ (a.toNat + 8) 8 (xs.size + 1)) a _ ∧ _
+  have room : loadN (storeN (storeN m (a.toNat + 24 + k * xs.size) k v.toNat) (a.toNat + 8) 8 (xs.size + 1)) (a.toNat + 16) 8 =
+      loadN m (a.toNat + 16) 8 :=
+    loadN_same fun q h2 h3 => by rw [storeN_away (by omega), storeN_away (by omega)]
+  have elem : ∀ j, loadN (storeN (storeN m (a.toNat + 24 + k * xs.size) k v.toNat) (a.toNat + 8) 8 (xs.size + 1)) (a.toNat + 24 + k * j) k =
+      loadN (storeN m (a.toNat + 24 + k * xs.size) k v.toNat) (a.toNat + 24 + k * j) k :=
+    fun j => loadN_same fun q h2 _ => storeN_away (by omega)
+  refine ⟨⟨?_, ?_, ?_, ?_⟩, fun q hq => ?_⟩
+  · rw [loadN_stored, Array.size_push, Nat.mod_eq_of_lt]
+    show _ < 2 ^ 64
+    omega
+  · rw [room, Array.size_push]; omega
+  · rw [room]; exact hl
+  · intro j hj
+    rw [elem, Array.getElem_push]
+    split
+    · next hlt => rw [elem_old m _ _ j _ (by omega), h.elems j hlt]
+    · next hge =>
+      have : j = xs.size := by rw [Array.size_push] at hj; omega
+      subst this
+      rw [elem_new]
+  · rw [storeN_away (by omega), storeN_away (by omega)]
+
+end
+
+def byteOf (v : BitVec (8 * 1)) : UInt8 := UInt8.ofBitVec v
+def IsBytes (m : Mem) (a : BitVec 64) (xs : ByteArray) : Prop := IsScalars 1 byteOf m a xs.data
+def IsFloats (m : Mem) (a : BitVec 64) (xs : FloatArray) : Prop := IsScalars 8 f64 m a xs.data
+
+/-- Nobody else holds the object at `a`: its count, the first four bytes, is 1. -/
+def IsAlone (m : Mem) (a : BitVec 64) : Prop := load 32 m a 0 = 1#32
+
+/-- `i` in `v`, as a natural number is in a register: a small number's word, or an object's address where it's larger. -/
+def IsAnIndex (i : Nat) (v : BitVec 64) : Prop := i < 2 ^ 63 ∧ v = box i ∨ IsObject v ∧ 2 ^ 63 ≤ i
+
+/-- What the runtime's copy of an array is taken to be: the same array. -/
+def Copies (k : Nat) (is : BitVec (8 * k) → α) (copy : Mem → BitVec 64 → BitVec 64 → Mem × BitVec 64) : Prop :=
+  ∀ m a xs, IsScalars k is m a xs → IsScalars k is (copy m a (load 64 m a 16)).1 (copy m a (load 64 m a 16)).2 xs
+
+/-- What the runtime's `push` is taken to give: the array with one more. -/
+def Pushes (k : Nat) (is : BitVec (8 * k) → α) (push : Mem → BitVec 64 → BitVec (8 * k) → Mem × BitVec 64) : Prop :=
+  ∀ m a xs v, IsScalars k is m a xs → IsScalars k is (push m a v).1 (push m a v).2 (xs.push (is v))
+
+/-- `r` is a memory in which the array is `xs`: in the object at `a` itself, or, but only where somebody else holds that one, in the runtime's copy of it.
+Nothing else is changed. -/
+def Changed (k : Nat) (is : BitVec (8 * k) → α) (copy : Mem → BitVec 64 → BitVec 64 → Mem × BitVec 64) (m : Mem) (a : BitVec 64) (xs : Array α)
+    (r : Option (Mem × BitVec 64)) : Prop :=
+  ∃ m' a', r = some (m', a') ∧ IsScalars k is m' a' xs ∧
+    (a' = a ∧ Only k m m' a ∨ ¬ IsAlone m a ∧ ∃ m1, copy m a (load 64 m a 16) = (m1, a') ∧ Only k m1 m' a')
+
+/-- The same after a `push`, which the runtime does where the object has no room, too. -/
+def Pushed (k : Nat) (is : BitVec (8 * k) → α) (push : Mem → BitVec 64 → BitVec (8 * k) → Mem × BitVec 64) (m : Mem) (a : BitVec 64) (xs : Array α)
+    (v : BitVec (8 * k)) (r : Option (Mem × BitVec 64)) : Prop :=
+  ∃ m' a', r = some (m', a') ∧ IsScalars k is m' a' xs ∧
+    (a' = a ∧ Only k m m' a ∨ (¬ IsAlone m a ∨ loadN m (a.toNat + 16) 8 < xs.size) ∧ push m a v = (m', a'))
+
+section
+variable {k : Nat} {is : BitVec (8 * k) → α} {m : Mem} {a : BitVec 64} {xs : Array α}
+
+theorem word_lt {n i : Nat} (hn : n < 2 ^ 64) (hi : i < 2 ^ 64) :
+    icmp_ult (BitVec.ofNat 64 i) (BitVec.ofNat 64 n) = bit (decide (i < n)) := by
+  rw [icmp_ult, BitVec.ult, BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hi, Nat.mod_eq_of_lt hn]
+
+theorem below (h : IsScalars k is m a xs) (hk : 0 < k) {i : Nat} (hi : i < 2 ^ 64) :
+    icmp_ult (BitVec.ofNat 64 i) (load 64 m a 8) = bit (decide (i < xs.size)) := by
+  have := h.small hk
+  rw [load_size h, word_lt (by omega) hi]
+
+theorem below_word (h : IsScalars k is m a xs) (hk : 0 < k) (v : BitVec 64) : icmp_ult v (load 64 m a 8) = bit (decide (v.toNat < xs.size)) := by
+  have := below h hk v.isLt
+  rwa [BitVec.ofNat_toNat, BitVec.setWidth_eq] at this
+
+/-- A word's last bit and another one. -/
+theorem both (v : BitVec 64) (c : Bool) :
+    (band (band v (iconst 64 0x1)) (uextend 64 (bit c)) != 0) = ((band v (iconst 64 0x1) != 0) && c) := by
+  have hn : (band v (iconst 64 0x1)).toNat = v.toNat % 2 := by
+    simp only [band, iconst, BitVec.toNat_and]
+    exact Nat.and_one_is_mod _
+  rcases Nat.mod_two_eq_zero_or_one v.toNat with h | h
+  · have e : band v (iconst 64 0x1) = 0#64 := BitVec.eq_of_toNat_eq (hn.trans h)
+    rw [e]; cases c <;> rfl
+  · have e : band v (iconst 64 0x1) = 1#64 := BitVec.eq_of_toNat_eq (hn.trans h)
+    rw [e]; cases c <;> rfl
+
+/-- The test of an index that may be an object: only a small number is one. -/
+theorem in_bounds (h : IsScalars k is m a xs) (hk : 0 < k) {i : Nat} {v : BitVec 64} (hv : IsAnIndex i v) :
+    (band (band v (iconst 64 0x1)) (uextend 64 (icmp_ult (ushr v (iconst 64 0x1)) (load 64 m a 8))) != 0) = decide (i < xs.size) := by
+  have hs := h.small hk
+  rcases hv with ⟨hi, rfl⟩ | ⟨ho, hi⟩
+  · rw [unbox hi, below h hk (by omega), both, box_last hi, Bool.true_and]
+  · rw [below_word h hk, both, object_last ho, Bool.false_and, decide_eq_false (by omega)]
+
+theorem in_bounds_boxed (h : IsScalars k is m a xs) (hk : 0 < k) (v : BitVec 64) :
+    (band (band (boxed v) (iconst 64 0x1)) (uextend 64 (icmp_ult v (load 64 m a 8))) != 0) = decide (v.toNat < xs.size) := by
+  rw [below_word h hk, both, boxed_last, Bool.true_and]
+
+theorem index_of (h : IsScalars k is m a xs) (hk : 0 < k) {i : Nat} {v : BitVec 64} (hv : IsAnIndex i v) (hi : i < xs.size) : v = box i := by
+  have := h.small hk
+  rcases hv with ⟨_, rfl⟩ | ⟨_, h2⟩
+  · rfl
+  · omega
+
+/-- Where an element is, as the code works it out for those of one byte and of eight. -/
+structure Place (k : Nat) (place : BitVec 64 → BitVec 64 → BitVec 64) : Prop where
+  is_at : ∀ {α : Type} {is : BitVec (8 * k) → α} {m a} {xs : Array α}, IsScalars k is m a xs → ∀ {i}, i < loadN m (a.toNat + 16) 8 →
+    IsAt k (place a (BitVec.ofNat 64 i)) a i
+def place8 (a i : BitVec 64) : BitVec 64 := iadd a (ishl i (iconst 64 0x3))
+theorem places1 : Place 1 iadd := ⟨by
+  intro α is m a xs h i hi
+  have := elem_low h hi
+  show (a + BitVec.ofNat 64 i).toNat = _
+  rw [BitVec.toNat_add, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (a := i) (by omega), Nat.mod_eq_of_lt (by omega)]
+  omega⟩
+theorem places8 : Place 8 place8 := ⟨by
+  intro α is m a xs h i hi
+  have := elem_low h hi
+  have hs : (ishl (BitVec.ofNat 64 i) (iconst 64 0x3)).toNat = 8 * i := by
+    show ((BitVec.ofNat 64 i) <<< 3).toNat = _
+    rw [BitVec.toNat_shiftLeft, BitVec.toNat_ofNat, Nat.shiftLeft_eq]
+    omega
+  show (a + ishl (BitVec.ofNat 64 i) (iconst 64 0x3)).toNat = _
+  rw [BitVec.toNat_add, hs, Nat.mod_eq_of_lt (by omega)]⟩
+end
+
+section
+variable {α : Type} {k : Nat} {is : BitVec (8 * k) → α} {m : Mem} {a : BitVec 64} {xs : Array α} {place : BitVec 64 → BitVec 64 → BitVec 64}
+  {copy : Mem → BitVec 64 → BitVec 64 → Mem × BitVec 64}
+
+theorem read (hp : Place k place) (h : IsScalars k is m a xs) {i : Nat} (hi : i < xs.size) :
+    is (load (8 * k) m (place a (BitVec.ofNat 64 i)) 24) = xs[i] := get_right h hi (hp.is_at h (Nat.lt_of_lt_of_le hi h.room))
+
+theorem write (hp : Place k place) (hc : Copies k is copy) (h : IsScalars k is m a xs) {i : Nat} (hi : i < xs.size) (v : BitVec (8 * k)) :
+    Changed k is copy m a (xs.set i (is v) hi)
+      (if icmp_eq (load 32 m a 0) (iconst 32 0x1) != 0 then some (store m v (place a (BitVec.ofNat 64 i)) 24, a)
+      else some (store (copy m a (load 64 m a 16)).1 v (place (copy m a (load 64 m a 16)).2 (BitVec.ofNat 64 i)) 24,
+        (copy m a (load 64 m a 16)).2)) := by
+  rw [icmp_eq, bit_ne]
+  split
+  · have := set_right h hi (hp.is_at h (Nat.lt_of_lt_of_le hi h.room)) v
+    exact ⟨_, _, rfl, this.1, .inl ⟨rfl, this.2⟩⟩
+  · next h1 =>
+    have h2 := hc m a xs h
+    have := set_right h2 hi (hp.is_at h2 (Nat.lt_of_lt_of_le hi h2.room)) v
+    exact ⟨_, _, rfl, this.1, .inr ⟨fun h3 => h1 (beq_iff_eq.mpr h3), _, rfl, this.2⟩⟩
+
+theorem write_if (hp : Place k place) (hc : Copies k is copy) (h : IsScalars k is m a xs) (i : Nat) (v : BitVec (8 * k)) :
+    Changed k is copy m a (xs.set! i (is v))
+      (if decide (i < xs.size) = true then
+        if icmp_eq (load 32 m a 0) (iconst 32 0x1) != 0 then some (store m v (place a (BitVec.ofNat 64 i)) 24, a)
+        else some (store (copy m a (load 64 m a 16)).1 v (place (copy m a (load 64 m a 16)).2 (BitVec.ofNat 64 i)) 24,
+          (copy m a (load 64 m a 16)).2)
+      else some (m, a)) := by
+  split
+  · next hi =>
+    have hi := of_decide_eq_true hi
+    have e : xs.set! i (is v) = xs.set i (is v) hi := by simp [Array.set!, Array.setIfInBounds, hi]
+    rw [e]
+    exact write hp hc h hi v
+  · next hi =>
+    have hi := of_decide_eq_false (Bool.not_eq_true _ ▸ hi)
+    have e : xs.set! i (is v) = xs := by simp [Array.set!, Array.setIfInBounds, hi]
+    rw [e]
+    exact ⟨_, _, rfl, h, .inl ⟨rfl, fun _ _ => rfl⟩⟩
+
+theorem append {push : Mem → BitVec 64 → BitVec (8 * k) → Mem × BitVec 64} (hp : Place k place) (hk : 0 < k) (hr : Pushes k is push)
+    (h : IsScalars k is m a xs) (v : BitVec (8 * k)) :
+    Pushed k is push m a (xs.push (is v)) v
+      (if band (icmp_eq (load 32 m a 0) (iconst 32 0x1)) (icmp_ult (load 64 m a 8) (load 64 m a 16)) != 0 then
+        some (store (store m v (place a (load 64 m a 8)) 24) (iadd (load 64 m a 8) (iconst 64 0x1)) a 8, a)
+      else some ((push m a v).1, (push m a v).2)) := by
+  have hs := h.small hk
+  have hroom : load 64 m a 16 = BitVec.ofNat 64 (loadN m (a.toNat + 16) 8) := by rw [load, at_head h (by decide)]
+  have h1 : (band (icmp_eq (load 32 m a 0) (iconst 32 0x1)) (icmp_ult (load 64 m a 8) (load 64 m a 16)) != 0) =
+      ((load 32 m a 0 == iconst 32 0x1) && decide (xs.size < loadN m (a.toNat + 16) 8)) := by
+    rw [hroom, load_size h, word_lt (loadN_lt m _ 8) (by omega), icmp_eq]
+    cases (load 32 m a 0 == iconst 32 0x1) <;> cases decide (xs.size < loadN m (a.toNat + 16) 8) <;> rfl
+  rw [h1]
+  split
+  · next h2 =>
+    rw [Bool.and_eq_true, decide_eq_true_iff] at h2
+    have := push_right h h2.2 (hp.is_at h h2.2) v
+    have e : iadd (load 64 m a 8) (iconst 64 0x1) = BitVec.ofNat 64 (xs.size + 1) := by rw [load_size h, iadd, iconst, ← BitVec.ofNat_add]
+    rw [e, load_size h]
+    exact ⟨_, _, rfl, this.1, .inl ⟨rfl, this.2⟩⟩
+  · next h2 =>
+    refine ⟨_, _, rfl, hr m a xs v h, .inr ⟨?_, rfl⟩⟩
+    rw [Bool.and_eq_true, decide_eq_true_iff] at h2
+    by_cases h3 : IsAlone m a
+    · exact .inr (by rw [Array.size_push]; exact Nat.lt_succ_of_le (Nat.le_of_not_lt fun h4 => h2 ⟨beq_iff_eq.mpr h3, h4⟩))
+    · exact .inl h3
+end
+
+section
+variable {m : Mem} {a : BitVec 64} {copy : Mem → BitVec 64 → BitVec 64 → Mem × BitVec 64}
+theorem k1 : 0 < 1 := by decide
+theorem k8 : 0 < 8 := by decide
+
+theorem lean_sarray_size_right (h : System.Platform.numBits = 64) :
+    (∀ {xs : ByteArray}, IsBytes m a xs → lean_sarray_size m a = some (xs.usize.toBitVec.cast h)) ∧
+    (∀ {xs : FloatArray}, IsFloats m a xs → lean_sarray_size m a = some (xs.usize.toBitVec.cast h)) := by
+  constructor <;> rintro ⟨xs⟩ hx <;> refine congrArg some ((load_size hx).trans ?_) <;>
+    exact width0 (fun w => BitVec.ofNat w xs.size) h
+theorem lean_byte_array_size_right {xs : ByteArray} (hx : IsBytes m a xs) : lean_byte_array_size m a = some (box xs.size) := by
+  rcases xs with ⟨xs⟩
+  have hs := hx.small k1
+  refine congrArg some ((box_of _).trans ?_)
+  rw [load_size hx, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
+  rfl
+theorem lean_float_array_size_right {xs : FloatArray} (hx : IsFloats m a xs) : lean_float_array_size m a = some (box xs.size) := by
+  rcases xs with ⟨xs⟩
+  have hs := hx.small k8
+  refine congrArg some ((box_of _).trans ?_)
+  rw [load_size hx, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
+  rfl
+
+theorem default_float : f64 (f64const 0x0) = default :=
+  (f64_is (x := .zero .positive) (congrArg _ (Bits.unpack_zero (s := F64) (b := f64const 0x0) (by decide)))).trans rfl
+
+/-- What's read is one of the array's, or the one that stands for none. -/
+theorem read_if {α : Type} [Inhabited α] {k : Nat} {is : BitVec (8 * k) → α} {m : Mem} {a : BitVec 64} {xs : Array α}
+    {place : BitVec 64 → BitVec 64 → BitVec 64} (hp : Place k place) (h : IsScalars k is m a xs) (i : Nat) {z : BitVec (8 * k)} (hz : is z = default) :
+    ∃ r, (if decide (i < xs.size) = true then some (load (8 * k) m (place a (BitVec.ofNat 64 i)) 24) else some z) = some r ∧ is r = xs[i]! := by
+  split
+  · next hi =>
+    have hi := of_decide_eq_true hi
+    exact ⟨_, rfl, (read hp h hi).trans (getElem!_pos xs i hi).symm⟩
+  · next hi => exact ⟨_, rfl, hz.trans (getElem!_neg xs i (fun h => hi (decide_eq_true h))).symm⟩
+
+theorem default_byte : byteOf (iconst 8 0x0) = default := rfl
+
+theorem lean_byte_array_fget_right {xs : ByteArray} (hx : IsBytes m a xs) {i : Nat} (hi : i < xs.size) :
+    ∃ r, lean_byte_array_fget m a (box i) = some r ∧ byteOf r = xs.get i hi := by
+  rcases xs with ⟨xs⟩
+  have hs : i < 2 ^ 63 := Nat.lt_trans hi (hx.small k1)
+  rw [lean_byte_array_fget]
+  simp only [unbox hs]
+  exact ⟨_, rfl, read places1 hx hi⟩
+theorem atBoxed.lean_byte_array_fget_right {xs : ByteArray} (hx : IsBytes m a xs) {i : Nat} (hi : i < xs.size) :
+    ∃ r, atBoxed.lean_byte_array_fget m a (BitVec.ofNat 64 i) = some r ∧ byteOf r = xs.get i hi := by
+  rcases xs with ⟨xs⟩
+  exact ⟨_, rfl, read places1 hx hi⟩
+theorem lean_byte_array_uget_right (h : System.Platform.numBits = 64) {xs : ByteArray} (hx : IsBytes m a xs) (i : USize) (hi : i.toNat < xs.size) :
+    ∃ r, lean_byte_array_uget m a (i.toBitVec.cast h) = some r ∧ byteOf r = xs.uget i hi := by
+  rcases xs with ⟨xs⟩
+  rw [← index_usize h]
+  exact ⟨_, rfl, read places1 hx hi⟩
+
+theorem lean_float_array_fget_right {xs : FloatArray} (hx : IsFloats m a xs) {i : Nat} (hi : i < xs.size) :
+    ∃ r, lean_float_array_fget m a (box i) = some r ∧ f64 r = xs.get i hi := by
+  rcases xs with ⟨xs⟩
+  have hs : i < 2 ^ 63 := Nat.lt_trans hi (hx.small k8)
+  rw [lean_float_array_fget]
+  simp only [unbox hs]
+  exact ⟨_, rfl, read places8 hx hi⟩
+theorem atBoxed.lean_float_array_fget_right {xs : FloatArray} (hx : IsFloats m a xs) {i : Nat} (hi : i < xs.size) :
+    ∃ r, atBoxed.lean_float_array_fget m a (BitVec.ofNat 64 i) = some r ∧ f64 r = xs.get i hi := by
+  rcases xs with ⟨xs⟩
+  exact ⟨_, rfl, read places8 hx hi⟩
+theorem lean_float_array_uget_right (h : System.Platform.numBits = 64) {xs : FloatArray} (hx : IsFloats m a xs) (i : USize) (hi : i.toNat < xs.size) :
+    ∃ r, lean_float_array_uget m a (i.toBitVec.cast h) = some r ∧ f64 r = xs.uget i hi := by
+  rcases xs with ⟨xs⟩
+  rw [← index_usize h]
+  exact ⟨_, rfl, read places8 hx hi⟩
+
+theorem lean_byte_array_get_right {xs : ByteArray} (hx : IsBytes m a xs) {i : Nat} {v : BitVec 64} (hv : IsAnIndex i v) :
+    ∃ r, lean_byte_array_get m a v = some r ∧ byteOf r = xs.get! i := by
+  rcases xs with ⟨xs⟩
+  have := read_if places1 hx i default_byte
+  rw [← in_bounds hx k1 hv] at this
+  by_cases hi : i < xs.size
+  · rw [index_of hx k1 hv hi] at this ⊢
+    rw [unbox (Nat.lt_trans hi (hx.small k1))] at this
+    rw [lean_byte_array_get]
+    simp only [unbox (Nat.lt_trans hi (hx.small k1))]
+    exact this
+  · have h1 := in_bounds hx k1 hv
+    rw [decide_eq_false hi] at h1
+    rw [h1] at this
+    rw [lean_byte_array_get]
+    simp only [h1, Bool.false_eq_true, ↓reduceIte] at this ⊢
+    exact this
+theorem atSmall.lean_byte_array_get_right {xs : ByteArray} (hx : IsBytes m a xs) {i : Nat} (hi : i < 2 ^ 63) :
+    ∃ r, atSmall.lean_byte_array_get m a (box i) = some r ∧ byteOf r = xs.get! i := by
+  rcases xs with ⟨xs⟩
+  rw [atSmall.lean_byte_array_get]
+  simp only [unbox hi, below hx k1 (show i < 2 ^ 64 by omega), bit_ne]
+  exact read_if places1 hx i default_byte
+theorem atBoxed.lean_byte_array_get_right {xs : ByteArray} (hx : IsBytes m a xs) (v : BitVec 64) :
+    ∃ r, atBoxed.lean_byte_array_get m a v = some r ∧ byteOf r = xs.get! v.toNat := by
+  rcases xs with ⟨xs⟩
+  have := read_if places1 hx v.toNat default_byte
+  rw [← in_bounds_boxed hx k1, BitVec.ofNat_toNat, BitVec.setWidth_eq] at this
+  exact this
+
+theorem lean_float_array_get_right {xs : FloatArray} (hx : IsFloats m a xs) {i : Nat} {v : BitVec 64} (hv : IsAnIndex i v) :
+    ∃ r, lean_float_array_get m a v = some r ∧ f64 r = xs.get! i := by
+  rcases xs with ⟨xs⟩
+  have := read_if places8 hx i default_float
+  rw [← in_bounds hx k8 hv] at this
+  by_cases hi : i < xs.size
+  · rw [index_of hx k8 hv hi] at this ⊢
+    rw [unbox (Nat.lt_trans hi (hx.small k8))] at this
+    rw [lean_float_array_get]
+    simp only [unbox (Nat.lt_trans hi (hx.small k8))]
+    exact this
+  · have h1 := in_bounds hx k8 hv
+    rw [decide_eq_false hi] at h1
+    rw [h1] at this
+    rw [lean_float_array_get]
+    simp only [h1, Bool.false_eq_true, ↓reduceIte] at this ⊢
+    exact this
+theorem atSmall.lean_float_array_get_right {xs : FloatArray} (hx : IsFloats m a xs) {i : Nat} (hi : i < 2 ^ 63) :
+    ∃ r, atSmall.lean_float_array_get m a (box i) = some r ∧ f64 r = xs.get! i := by
+  rcases xs with ⟨xs⟩
+  rw [atSmall.lean_float_array_get]
+  simp only [unbox hi, below hx k8 (show i < 2 ^ 64 by omega), bit_ne]
+  exact read_if places8 hx i default_float
+theorem atBoxed.lean_float_array_get_right {xs : FloatArray} (hx : IsFloats m a xs) (v : BitVec 64) :
+    ∃ r, atBoxed.lean_float_array_get m a v = some r ∧ f64 r = xs.get! v.toNat := by
+  rcases xs with ⟨xs⟩
+  have := read_if places8 hx v.toNat default_float
+  rw [← in_bounds_boxed hx k8, BitVec.ofNat_toNat, BitVec.setWidth_eq] at this
+  exact this
+
+theorem lean_byte_array_fset_right (hc : Copies 1 byteOf copy) {xs : ByteArray} (hx : IsBytes m a xs) {i : Nat} (hi : i < xs.size) (v : BitVec 8) :
+    Changed 1 byteOf copy m a (xs.set i (byteOf v) hi).data (lean_byte_array_fset copy m a (box i) v) := by
+  rcases xs with ⟨xs⟩
+  have hs : i < 2 ^ 63 := Nat.lt_trans hi (hx.small k1)
+  rw [lean_byte_array_fset]
+  simp only [unbox hs]
+  exact write places1 hc hx hi v
+theorem atBoxed.lean_byte_array_fset_right (hc : Copies 1 byteOf copy) {xs : ByteArray} (hx : IsBytes m a xs) {i : Nat} (hi : i < xs.size) (v : BitVec 8) :
+    Changed 1 byteOf copy m a (xs.set i (byteOf v) hi).data (atBoxed.lean_byte_array_fset copy m a (BitVec.ofNat 64 i) v) := by
+  rcases xs with ⟨xs⟩
+  exact write places1 hc hx hi v
+theorem lean_byte_array_uset_right (h : System.Platform.numBits = 64) (hc : Copies 1 byteOf copy) {xs : ByteArray} (hx : IsBytes m a xs) (i : USize)
+    (hi : i.toNat < xs.size) (v : BitVec 8) :
+    Changed 1 byteOf copy m a (xs.uset i (byteOf v) hi).data (lean_byte_array_uset copy m a (i.toBitVec.cast h) v) := by
+  rcases xs with ⟨xs⟩
+  rw [← index_usize h]
+  exact write places1 hc hx hi v
+
+theorem lean_byte_array_set_right (hc : Copies 1 byteOf copy) {xs : ByteArray} (hx : IsBytes m a xs) {i : Nat} {w : BitVec 64} (hw : IsAnIndex i w)
+    (v : BitVec 8) : Changed 1 byteOf copy m a (xs.set! i (byteOf v)).data (lean_byte_array_set copy m a w v) := by
+  rcases xs with ⟨xs⟩
+  have := write_if places1 hc hx i v
+  rw [← in_bounds hx k1 hw] at this
+  by_cases hi : i < xs.size
+  · rw [index_of hx k1 hw hi] at this ⊢
+    rw [lean_byte_array_set]
+    simp only [unbox (Nat.lt_trans hi (hx.small k1))] at this ⊢
+    exact this
+  · have h1 := in_bounds hx k1 hw
+    rw [decide_eq_false hi] at h1
+    rw [h1] at this
+    rw [lean_byte_array_set]
+    simp only [h1]
+    exact this
+theorem atSmall.lean_byte_array_set_right (hc : Copies 1 byteOf copy) {xs : ByteArray} (hx : IsBytes m a xs) {i : Nat} (hi : i < 2 ^ 63)
+    (v : BitVec 8) : Changed 1 byteOf copy m a (xs.set! i (byteOf v)).data (atSmall.lean_byte_array_set copy m a (box i) v) := by
+  rcases xs with ⟨xs⟩
+  rw [atSmall.lean_byte_array_set]
+  simp only [unbox hi, below hx k1 (show i < 2 ^ 64 by omega), bit_ne]
+  exact write_if places1 hc hx i v
+theorem atBoxed.lean_byte_array_set_right (hc : Copies 1 byteOf copy) {xs : ByteArray} (hx : IsBytes m a xs) (w : BitVec 64) (v : BitVec 8) :
+    Changed 1 byteOf copy m a (xs.set! w.toNat (byteOf v)).data (atBoxed.lean_byte_array_set copy m a w v) := by
+  rcases xs with ⟨xs⟩
+  have := write_if places1 hc hx w.toNat v
+  rw [← in_bounds_boxed hx k1, BitVec.ofNat_toNat, BitVec.setWidth_eq] at this
+  exact this
+
+theorem lean_byte_array_push_right {push : Mem → BitVec 64 → BitVec 8 → Mem × BitVec 64} (hp : Pushes 1 byteOf push) {xs : ByteArray}
+    (hx : IsBytes m a xs) (v : BitVec 8) :
+    Pushed 1 byteOf push m a (xs.push (byteOf v)).data v (lean_byte_array_push push m a v) := by
+  rcases xs with ⟨xs⟩
+  exact append places1 k1 hp hx v
+
+theorem lean_float_array_fset_right (hc : Copies 8 f64 copy) {xs : FloatArray} (hx : IsFloats m a xs) {i : Nat} (hi : i < xs.size) (v : BitVec 64) :
+    Changed 8 f64 copy m a (xs.set i (f64 v) hi).data (lean_float_array_fset copy m a (box i) v) := by
+  rcases xs with ⟨xs⟩
+  have hs : i < 2 ^ 63 := Nat.lt_trans hi (hx.small k8)
+  rw [lean_float_array_fset]
+  simp only [unbox hs]
+  exact write places8 hc hx hi v
+theorem atBoxed.lean_float_array_fset_right (hc : Copies 8 f64 copy) {xs : FloatArray} (hx : IsFloats m a xs) {i : Nat} (hi : i < xs.size) (v : BitVec 64) :
+    Changed 8 f64 copy m a (xs.set i (f64 v) hi).data (atBoxed.lean_float_array_fset copy m a (BitVec.ofNat 64 i) v) := by
+  rcases xs with ⟨xs⟩
+  exact write places8 hc hx hi v
+theorem lean_float_array_uset_right (h : System.Platform.numBits = 64) (hc : Copies 8 f64 copy) {xs : FloatArray} (hx : IsFloats m a xs) (i : USize)
+    (hi : i.toNat < xs.size) (v : BitVec 64) :
+    Changed 8 f64 copy m a (xs.uset i (f64 v) hi).data (lean_float_array_uset copy m a (i.toBitVec.cast h) v) := by
+  rcases xs with ⟨xs⟩
+  rw [← index_usize h]
+  exact write places8 hc hx hi v
+
+theorem lean_float_array_set_right (hc : Copies 8 f64 copy) {xs : FloatArray} (hx : IsFloats m a xs) {i : Nat} {w : BitVec 64} (hw : IsAnIndex i w)
+    (v : BitVec 64) : Changed 8 f64 copy m a (xs.set! i (f64 v)).data (lean_float_array_set copy m a w v) := by
+  rcases xs with ⟨xs⟩
+  have := write_if places8 hc hx i v
+  rw [← in_bounds hx k8 hw] at this
+  by_cases hi : i < xs.size
+  · rw [index_of hx k8 hw hi] at this ⊢
+    rw [lean_float_array_set]
+    simp only [unbox (Nat.lt_trans hi (hx.small k8))] at this ⊢
+    exact this
+  · have h1 := in_bounds hx k8 hw
+    rw [decide_eq_false hi] at h1
+    rw [h1] at this
+    rw [lean_float_array_set]
+    simp only [h1]
+    exact this
+theorem atSmall.lean_float_array_set_right (hc : Copies 8 f64 copy) {xs : FloatArray} (hx : IsFloats m a xs) {i : Nat} (hi : i < 2 ^ 63)
+    (v : BitVec 64) : Changed 8 f64 copy m a (xs.set! i (f64 v)).data (atSmall.lean_float_array_set copy m a (box i) v) := by
+  rcases xs with ⟨xs⟩
+  rw [atSmall.lean_float_array_set]
+  simp only [unbox hi, below hx k8 (show i < 2 ^ 64 by omega), bit_ne]
+  exact write_if places8 hc hx i v
+theorem atBoxed.lean_float_array_set_right (hc : Copies 8 f64 copy) {xs : FloatArray} (hx : IsFloats m a xs) (w : BitVec 64) (v : BitVec 64) :
+    Changed 8 f64 copy m a (xs.set! w.toNat (f64 v)).data (atBoxed.lean_float_array_set copy m a w v) := by
+  rcases xs with ⟨xs⟩
+  have := write_if places8 hc hx w.toNat v
+  rw [← in_bounds_boxed hx k8, BitVec.ofNat_toNat, BitVec.setWidth_eq] at this
+  exact this
+
+theorem lean_float_array_push_right {push : Mem → BitVec 64 → BitVec 64 → Mem × BitVec 64} (hp : Pushes 8 f64 push) {xs : FloatArray}
+    (hx : IsFloats m a xs) (v : BitVec 64) :
+    Pushed 8 f64 push m a (xs.push (f64 v)).data v (lean_float_array_push push m a v) := by
+  rcases xs with ⟨xs⟩
+  exact append places8 k8 hp hx v
+
+end
+
 /-! ## Nothing left out
 
 Each definition of the generator's has a theorem of its name, about it and about the declaration of Lean's that names the C function (`@[extern
-"lean_uint8_add"]` stands at `UInt8.add`), and no theorem rests on more than Lean's own axioms. (`mixHash` has no definition in Lean: there
-the C function is written down above.) -/
+"lean_uint8_add"]` stands at `UInt8.add`), and no theorem rests on more than Lean's own axioms. (`mixHash`, `Float.toFloat32` and
+`Float32.toFloat` have no definition in Lean, and `minimum`, `maximum` and their `…Number` none in this version: there what the C function does is
+written down above.) -/
 
 open Lean Elab Command in
 run_cmd
   let env ← getEnv
+  let undefined := ["lean_uint64_mix_hash", "lean_float_to_float32", "lean_float32_to_float"]
+  let undefined := undefined ++ ["minimum", "minimum_number", "maximum", "maximum_number"].flatMap fun s => ["lean_float_" ++ s, "lean_float32_" ++ s]
   let written := env.constants.foldStage2 (fun (all : Array (Name × String)) n c =>
     match n, c with
     | .str p s, .defnInfo _ => if s.startsWith "lean_" && p.getRoot == `MachineCode then all.push (n, s) else all
@@ -3308,8 +6337,8 @@ run_cmd
     let some (.thmInfo t) := env.find? proof | throwError "no theorem {proof}"
     let about := t.type.getUsedConstants
     unless about.contains n do throwError "{proof} isn't about {n}"
-    unless s == "lean_uint64_mix_hash" || (named.getD s []).any about.contains do throwError "{proof} isn't about {named.getD s []}"
+    unless undefined.contains s || (named.getD s []).any about.contains do throwError "{proof} isn't about {named.getD s []}"
     logInfo m!"'{proof}' depends on axioms: {(← collectAxioms proof).toList}"
-  unless written.size > 200 do throwError "{written.size} functions"
+  unless written.size > 380 do throwError "{written.size} functions"
 
 end MachineCode

@@ -11,6 +11,7 @@ doctest = false
 path = "src/lib.rs"
 
 [dependencies]
+slean-os = { path = "../slean-os" }
 # spec 002 FR29: the Init ports slean-init holds, called directly.
 slean-init = { path = "../../ports/slean-init" }
 slean-base = { path = "../slean-base" }

@@ -81,14 +81,6 @@ pub fn pattern_is_instance(p: &Pattern, i: usize) -> bool {
     }
 }
 
-/// `p.isProof i`.
-pub fn pattern_is_proof(p: &Pattern, i: usize) -> bool {
-    match p.var_infos_q().get() {
-        None => false,
-        Some(vi) => arg_info_bang(vi.args_info(), i).is_proof(),
-    }
-}
-
 /// `isUVar n`: `n` is `_uvar.i`.
 pub fn is_uvar(n: &Name) -> bool {
     match n.view() {

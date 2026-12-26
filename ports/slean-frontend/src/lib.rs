@@ -6,6 +6,7 @@
 #![forbid(unsafe_code)]
 
 pub mod cpp;
+mod lcnf_dump;
 pub mod leanchecker;
 pub mod leanir;
 
@@ -46,6 +47,7 @@ pub fn set_up() {
     std::hint::black_box(compacted_region_entry_points());
     std::hint::black_box(lean_entry_points());
     std::hint::black_box(kernel_entry_points());
+    lcnf_dump::install();
 }
 
 /// [`set_up`] for a process that runs Lean's shell (`lean`, a process running sessions):

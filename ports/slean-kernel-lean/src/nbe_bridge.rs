@@ -296,6 +296,7 @@ fn decide_cached(env: &Environment, d: &LDecl) -> (R<Environment>, Decided) {
     // (`addDecl` adding a declaration whose check timed out as an axiom, on the same thread), its
     // first step stops with a deterministic timeout (spec 014 FR31).
     if heartbeats_spent() {
+        crate::ahead::past(d);
         return (
             Err(Box::new(
                 crate::exception::KernelError::DeterministicTimeout,
@@ -309,6 +310,7 @@ fn decide_cached(env: &Environment, d: &LDecl) -> (R<Environment>, Decided) {
     // A cancelled check, or one in a process past its memory limit, stops as Lean's kernel stops one
     // (spec 014 FR15, FR31).
     if let Some(l) = crate::interrupt::stop_at_start() {
+        crate::ahead::past(d);
         return (Err(limit_exception(l)), Decided::Undecided);
     }
     if matches!(kind, DeclKind::Inductive | DeclKind::Quot) {
@@ -319,7 +321,15 @@ fn decide_cached(env: &Environment, d: &LDecl) -> (R<Environment>, Decided) {
             IndOutcome::Declined(why) => (declined(env, d, &why), Decided::Undecided),
         };
     }
-    let (v, counts) = counted_check(env, d, diag);
+    let found = |found: crate::ahead::Found| {
+        if let Some(log) = log_all() {
+            log.write(&format!("slean-kernel ahead: {}\n", decl_label(d)));
+        }
+        let (read, open) = found.says;
+        (Verdict::Accept(read, open), None)
+    };
+    let check = || counted_check(env, d, diag);
+    let (v, counts) = crate::ahead::turn(env, d, diag, found, check);
     match v {
         Verdict::Accept(read, open) => (
             constants_of(env, d).map(|constants| {
@@ -462,6 +472,21 @@ fn counted_check(env: &Environment, d: &LDecl, diag: bool) -> (Verdict, Option<V
     let v = check_caught::<cache_access::VerifiedCache>(env, d);
     let counts = UNFOLDS.with(|u| u.borrow_mut().take());
     (v, counts)
+}
+
+/// The kernel's yes to `d` in `env`, before `d`'s turn: what it read of it, and what's to be asked of it yet. `None` where it's no
+/// yes, whatever else ([`crate::ahead`]).
+pub(crate) fn yes(env: &Environment, d: &LDecl) -> Option<(Vec<Read>, Option<Arc<Open>>)> {
+    if crate::interrupt::stop_at_start().is_some() {
+        return None;
+    }
+    let v = counted_check(env, d, false).0;
+    // (its exception holds the environment, and nobody asks this thread for it)
+    drop(REJECTION.take());
+    match v {
+        Verdict::Accept(read, open) => Some((read, open)),
+        _ => None,
+    }
 }
 
 /// Whether this thread's heartbeats are at the current scope's limit or past it: a check of Lean's
@@ -1492,6 +1517,15 @@ fn eval_native(
     nat: bool,
 ) -> Result<slean_kernel::NativeValue, slean_kernel::NativeError> {
     use slean_kernel::{NativeError, NativeValue};
+    // (spec 014 FR107) A check that's made ahead of its turn runs no compiled code. What that says goes by more than the constants that the check
+    // asked for, it would run twice, and it can free a region, which waits until nobody is at such a check.
+    if let Some(asked) = env.asked() {
+        asked.all();
+        crate::interrupt::give_up(true);
+        return Err(NativeError::Unavailable(
+            "a check ahead of its turn runs no compiled code".into(),
+        ));
+    }
     let elab = lean_elab_environment_of_kernel_env(env.obj().clone());
     // `options()`: `Options.empty`, by its export `lean_options_get_empty` (src/util/options.cpp).
     let opts = lean_options_get_empty(Obj::boxed(0));
@@ -1905,11 +1939,12 @@ impl Drop for Known {
 /// Lets go of the stores no check is using, the bound session's: a program frees a region
 /// (`slean_rt::containers::regions::at_free`, spec 003 FR17), in which what they hold may lie.
 pub(crate) fn let_go() {
-    for pool in [KNOWNS.get(), KNOWNS_THEOREMS.get()] {
+    for pool in [KNOWNS.get(), KNOWNS_THEOREMS.get(), KNOWNS_AHEAD.get()] {
         let stores = std::mem::take(&mut *pool.lock().unwrap_or_else(|e| e.into_inner()));
         drop(stores);
     }
     crate::records::let_go();
+    crate::ahead::let_go();
 }
 
 thread_local! {
@@ -1969,6 +2004,12 @@ static KNOWNS: lean_obj::session::SessionLocal<Mutex<Vec<Box<Known>>>> =
 /// kept apart from [`KNOWNS`]: a store made for each such check and dropped after it took a
 /// Mathlib-heavy file's checks a tenth of its page faults (10 of its 116 checks, perf-daemon).
 static KNOWNS_THEOREMS: lean_obj::session::SessionLocal<Mutex<Vec<Box<Known>>>> =
+    lean_obj::session::SessionLocal::new();
+
+/// The stores of the checks that are made ahead of their turns ([`crate::ahead`]), kept apart from [`KNOWNS`]: the terms of another thread's
+/// questions to Meta's engine lie on one of those, and a check that takes it empties them ([`with_persistent_meta_checker`]). The next question
+/// makes them again, which costs heartbeats: a file's elaborator counted some more for each check made ahead.
+static KNOWNS_AHEAD: lean_obj::session::SessionLocal<Mutex<Vec<Box<Known>>>> =
     lean_obj::session::SessionLocal::new();
 
 /// Runs `f` for a check in `env` with a store from [`KNOWNS`] (one of `env`'s imports when one
@@ -2111,11 +2152,18 @@ fn check_with_policy<P: cache_access::CachePolicy>(env: &Environment, d: &LDecl)
     if kind == DeclKind::Quot && env.is_quot_initialized() {
         return Verdict::Accept(Vec::new(), None);
     }
-    let v = with_known_for(env, |known| check_with::<P>(known, env, d, kind));
+    let is_ahead = env.asked().is_some();
+    let pool = match is_ahead {
+        true => KNOWNS_AHEAD.get(),
+        false => KNOWNS.get(),
+    };
+    let v = with_known_in(&pool, false, None, Some(env), |known| {
+        check_with::<P>(known, env, d, kind)
+    });
     match v {
         // A check without the values of theorems can miss an unfolding Lean's kernel does: a
-        // rejection is checked again with every value (once, from scratch; rejections are rare).
-        Verdict::Reject(_) => {
+        // rejection is checked again with every value (once, from scratch; rejections are rare), in the declaration's turn.
+        Verdict::Reject(_) if !is_ahead => {
             with_known_in(&KNOWNS_THEOREMS.get(), true, None, Some(env), |known| {
                 check_with::<P>(known, env, d, kind)
             })
@@ -2196,6 +2244,9 @@ fn check_with<P: cache_access::CachePolicy>(
                     // slean-kernel's steps) and a cancelled one too, both without a verdict: the
                     // reference then times out or stops as Lean does.
                     w.set_limits(crate::interrupt::limits());
+                    if let Some((gate, k)) = crate::ahead::share() {
+                        w.share(&gate, k);
+                    }
                     setup.set(t1.elapsed());
                     // The declaration's constants, decoded into the worker's overlay at orders 1..
                     // (index 0 is never checked), and gone with the check.
@@ -2209,7 +2260,7 @@ fn check_with<P: cache_access::CachePolicy>(
                         dec.scratch = true;
                         dec.base = Some(&known.memo);
                         dec.own_kvs = Some((&own_kvs, true));
-                        dec.naming = env.own().any_open();
+                        dec.naming = env.asked().is_some() || env.own().any_open();
                         let Own {
                             decls: own,
                             read: says,
@@ -2219,6 +2270,14 @@ fn check_with<P: cache_access::CachePolicy>(
                         } = decode_own(d, &mut dec);
                         read = says;
                         open = open_among(env, dec.b, &named);
+                        if let Some(asked) = env.asked() {
+                            for n in &dec.pending {
+                                let name = crate::names::says(n);
+                                if env.find(n, || name).is_none() {
+                                    asked.lacks(name);
+                                }
+                            }
+                        }
                         is_safe = safe;
                         if let Some(why) = dec.unsupported {
                             UNSUPPORTED.with(|c| c.set(Some(why)));
@@ -2497,7 +2556,7 @@ fn naming(t: &impl Terms, kvt: &SharedKvTable, c: &ConstantInfo, named: &mut Vec
 fn open_among(env: &Environment, t: &impl Terms, named: &[NameId]) -> Vec<Arc<Record>> {
     let mut seen = FxHashSet::default();
     let each = named.iter().filter(|n| seen.insert(**n));
-    let own = each.filter_map(|&n| env.own().get(&name_fingerprint(t, n)));
+    let own = each.filter_map(|&n| env.own_of(&name_fingerprint(t, n)));
     own.filter(|r| r.open.is_some()).cloned().collect()
 }
 

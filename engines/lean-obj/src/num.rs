@@ -398,6 +398,16 @@ impl Nat {
 
     /// The number with these little-endian limbs: boxed when it is small, as Lean requires.
     pub fn from_limbs(limbs: &[u64]) -> Nat {
+        Nat::of_limbs(limbs, alloc_mpz)
+    }
+
+    /// [`Nat::from_limbs`] of a number that an import makes (spec 010 FR40): one that's no scalar says the size in its header that it has in a
+    /// module's file, so that `ShareCommon.shareCommon'` never takes it for one that was worked out, as in Lean.
+    pub fn imported(limbs: &[u64]) -> Nat {
+        Nat::of_limbs(limbs, alloc_imported_mpz)
+    }
+
+    fn of_limbs(limbs: &[u64], alloc: fn(bool, &[u64]) -> Obj) -> Nat {
         let n = limbs.iter().rposition(|l| *l != 0).map_or(0, |i| i + 1);
         let limbs = &limbs[..n];
         match limbs {
@@ -405,7 +415,7 @@ impl Nat {
             [l] if (*l as usize) <= LEAN_MAX_SMALL_NAT => return Nat::small(*l as usize),
             _ => {}
         }
-        Nat::from_obj(alloc_mpz(false, limbs))
+        Nat::from_obj(alloc(false, limbs))
     }
 }
 
@@ -440,6 +450,14 @@ fn alloc_mpz(neg: bool, mag: &[u64]) -> Obj {
     );
     // SAFETY: a new object, owned.
     unsafe { Obj::from_raw(slean_rt::nat::alloc_mpz(neg, mag)) }
+}
+
+/// [`alloc_mpz`], with a compacted object's size in the header.
+fn alloc_imported_mpz(neg: bool, mag: &[u64]) -> Obj {
+    let o = alloc_mpz(neg, mag);
+    // SAFETY: a new number, which only this has.
+    unsafe { slean_rt::nat::mark_mpz_imported(o.as_raw()) };
+    o
 }
 
 impl From<&Nat> for Natural {
@@ -500,6 +518,15 @@ impl Int {
     /// The integer with this sign and magnitude: trimmed, boxed in Lean's small range, zero
     /// without a sign (as the runtime's `int_of_limbs`).
     pub fn from_parts(neg: bool, mag: &[u64]) -> Int {
+        Int::of_parts(neg, mag, alloc_mpz)
+    }
+
+    /// [`Int::from_parts`] of an integer that an import makes ([`Nat::imported`]).
+    pub fn imported(neg: bool, mag: &[u64]) -> Int {
+        Int::of_parts(neg, mag, alloc_imported_mpz)
+    }
+
+    fn of_parts(neg: bool, mag: &[u64], alloc: fn(bool, &[u64]) -> Obj) -> Int {
         let n = mag.iter().rposition(|l| *l != 0).map_or(0, |i| i + 1);
         let mag = &mag[..n];
         if n <= 1 {
@@ -509,6 +536,6 @@ impl Int {
                 return Int::from_i64(v as i64);
             }
         }
-        Int::from_obj(alloc_mpz(neg, mag))
+        Int::from_obj(alloc(neg, mag))
     }
 }

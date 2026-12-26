@@ -37,10 +37,7 @@ fn profiler_on(g: &mut GoalM<'_>) -> bool {
         .to_cold()
         .options()
         .clone();
-    crate::data::data::options::get(
-        &opts,
-        crate::lean_globals::lean::util::profile::PROFILER.get(),
-    )
+    crate::data::util::profile::is_on(&opts)
 }
 
 /// `EMatch.M.run`'s initial context (`{}`).

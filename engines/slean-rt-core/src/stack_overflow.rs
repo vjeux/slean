@@ -254,8 +254,76 @@ unsafe fn may_not(signum: i32, info: *mut libc::siginfo_t) -> bool {
     signum == libc::SIGSEGV && unsafe { (*info).si_code } == NOT_ALLOWED
 }
 
+/// Whether the instruction that a signal stopped would have read: not written, nor been read as code.
+///
+/// # Safety
+/// `context` is what the kernel gave the handler of a `SIGSEGV`.
+#[cfg(all(target_os = "linux", target_arch = "x86_64"))]
+unsafe fn was_a_read(context: *mut c_void) -> bool {
+    // (the processor's error code of a page fault: bit 1 a write, bit 4 an instruction's fetch)
+    // SAFETY: the kernel's own context (the caller's contract).
+    let error = unsafe {
+        (*(context as *const libc::ucontext_t)).uc_mcontext.gregs[libc::REG_ERR as usize]
+    };
+    error & (1 << 1 | 1 << 4) == 0
+}
+
+/// spec 017 FR83: whether somebody read where an object is made at the first look at it, and it's there now. Where it can't be made the
+/// process ends, with the name of the file that it would be made from.
+///
+/// # Safety
+/// What the kernel gave the handler of `signum`.
+#[cfg(all(target_os = "linux", target_arch = "x86_64"))]
+unsafe fn made_now(signum: i32, info: *mut libc::siginfo_t, context: *mut c_void) -> bool {
+    use slean_os::late::{self, Answer};
+    // SAFETY: the caller's contract. `write` and `errno`'s place are the calling thread's to use in a handler.
+    unsafe {
+        let addr = (*info).si_addr() as usize;
+        // (the address is the sender's number where somebody has sent the signal)
+        if !may_not(signum, info) || !late::is_late(addr) || !was_a_read(context) {
+            return false;
+        }
+        // (the read may be between a system call and the question for its error)
+        let errno = *crate::os::errno_location();
+        let answer = late::read(addr);
+        *crate::os::errno_location() = errno;
+        match answer {
+            Answer::Ready => true,
+            Answer::NotOurs => false,
+            Answer::Ends(file, what) => {
+                // (a long path loses its end)
+                let (mut message, mut n) = ([0u8; 1024], 0);
+                for part in ["error: failed to read '", file, "': ", what, "\n"] {
+                    let room = &mut message[n..1024 - 100 * usize::from(part == file)];
+                    let len = part.len().min(room.len());
+                    room[..len].copy_from_slice(&part.as_bytes()[..len]);
+                    n += len;
+                }
+                // spec 044 FR10: in a session, only the session ends
+                if !crate::stop::in_system_code(stopped_at(context)) {
+                    crate::stop::stop(crate::stop::Stop::Exit(1), &message[..n]);
+                }
+                libc::write(2, message.as_ptr().cast(), n);
+                crate::runs::fatal(libc::SIGABRT, true);
+                crate::ending::force_exit(1)
+            }
+        }
+    }
+}
+
 #[cfg(unix)]
 extern "C" fn segv_handler(signum: i32, info: *mut libc::siginfo_t, context: *mut c_void) {
+    #[cfg(all(target_os = "linux", target_arch = "x86_64"))]
+    // SAFETY: what the kernel gave this handler.
+    if unsafe { made_now(signum, info, context) } {
+        return;
+    }
+    crashed(signum, info, context)
+}
+
+/// The end of the process, or of its session, at the signal `signum`.
+#[cfg(unix)]
+fn crashed(signum: i32, info: *mut libc::siginfo_t, context: *mut c_void) {
     // SAFETY: the kernel calls this handler (installed with SA_SIGINFO) with a valid `info` and
     // context; `write`, `abort` and `sigaction` are async-signal-safe; an all-zero `sigaction`
     // (integers, a signal mask, a handler address) is a valid value.
@@ -332,6 +400,20 @@ static BEFORE_MAIN: extern "C" fn() = {
     before_main
 };
 
+/// All signals but the one that says that a mapped file has become shorter than what's read of it, which may come while a page is
+/// made of a pack's file.
+///
+/// # Safety
+/// None: fills a plain set.
+#[cfg(all(target_os = "linux", target_arch = "x86_64"))]
+unsafe fn all_but_a_cut_file(set: &mut libc::sigset_t) {
+    // SAFETY: as said.
+    unsafe {
+        libc::sigfillset(set);
+        libc::sigdelset(set, libc::SIGBUS);
+    }
+}
+
 /// Installs the handler, unless there's one already.
 #[cfg(unix)]
 fn install() {
@@ -344,9 +426,123 @@ fn install() {
             if action.sa_sigaction == libc::SIG_DFL {
                 action.sa_flags = libc::SA_SIGINFO | libc::SA_ONSTACK;
                 action.sa_sigaction = segv_handler as *const () as usize;
+                // (while an object's page is made no other handler runs on this thread: spec 017 FR83)
+                #[cfg(all(target_os = "linux", target_arch = "x86_64"))]
+                all_but_a_cut_file(&mut action.sa_mask);
                 libc::sigaction(signum, &action, core::ptr::null_mut());
             }
         }
+    }
+    #[cfg(all(target_os = "linux", target_arch = "x86_64"))]
+    slean_os::late::handled_by(slean_os::late::Handler {
+        in_place: others::is_ours_in_place,
+        take_back: others::take_back,
+    });
+}
+
+/// spec 017 FR83: a library's handler for `SIGSEGV` in the place of slean's. slean's goes in front of it, and gives it all that isn't for slean:
+/// to the library it's as if slean's weren't there.
+#[cfg(all(target_os = "linux", target_arch = "x86_64"))]
+mod others {
+    use core::ffi::c_void;
+    use slean_base::sync::OnceLock;
+
+    static THEIRS: OnceLock<libc::sigaction> = OnceLock::new();
+
+    fn now() -> Option<libc::sigaction> {
+        // SAFETY: `sigaction` fills in the plain structure that it's given.
+        unsafe {
+            let mut action: libc::sigaction = core::mem::zeroed();
+            (libc::sigaction(libc::SIGSEGV, core::ptr::null(), &mut action) == 0).then_some(action)
+        }
+    }
+
+    fn is_ours(action: &libc::sigaction) -> bool {
+        let ours = [super::segv_handler, in_front];
+        ours.iter()
+            .any(|h| action.sa_sigaction == *h as *const () as usize)
+    }
+
+    pub(super) fn is_ours_in_place() -> bool {
+        now().is_some_and(|action| is_ours(&action)) && !is_blocked()
+    }
+
+    /// Whether the calling thread has the signal blocked, and with it each one that it starts: a read that needs the handler ends the process
+    /// then. Whoever starts a program can have done so.
+    fn is_blocked() -> bool {
+        // SAFETY: `pthread_sigmask` only fills in the plain set that it's given, and that's what is looked at.
+        unsafe {
+            let mut mask: libc::sigset_t = core::mem::zeroed();
+            libc::pthread_sigmask(libc::SIG_SETMASK, core::ptr::null(), &mut mask) != 0
+                || libc::sigismember(&mask, libc::SIGSEGV) != 0
+        }
+    }
+
+    /// slean's handler in front of a library's. (One of its own: a library that hands on what it doesn't know has the address of
+    /// the one that was there before it, which must not hand it back.)
+    extern "C" fn in_front(signum: i32, info: *mut libc::siginfo_t, context: *mut c_void) {
+        // SAFETY: what the kernel gave this handler.
+        unsafe {
+            if !super::made_now(signum, info, context) && !pass_on(signum, info, context) {
+                super::crashed(signum, info, context);
+            }
+        }
+    }
+
+    pub(super) fn take_back() {
+        let Some(theirs) = now().filter(|action| !is_ours(action)) else {
+            return;
+        };
+        if THEIRS.set(theirs).is_err() {
+            return;
+        }
+        let mut ours = theirs;
+        ours.sa_sigaction = in_front as *const () as usize;
+        ours.sa_flags |= libc::SA_SIGINFO | libc::SA_ONSTACK;
+        ours.sa_flags &= !(libc::SA_RESETHAND | libc::SA_NODEFER);
+        // SAFETY: fills the plain set that it's given; then a handler of the `SA_SIGINFO` form.
+        unsafe {
+            super::all_but_a_cut_file(&mut ours.sa_mask);
+            libc::sigaction(libc::SIGSEGV, &ours, core::ptr::null_mut());
+        }
+    }
+
+    /// Whether a library's handler was given the signal.
+    ///
+    /// # Safety
+    /// What the kernel gave slean's handler of `signum`.
+    pub(super) unsafe fn pass_on(
+        signum: i32,
+        info: *mut libc::siginfo_t,
+        context: *mut c_void,
+    ) -> bool {
+        let theirs = THEIRS.get().filter(|_| signum == libc::SIGSEGV);
+        let Some(theirs) =
+            theirs.filter(|t| t.sa_sigaction != libc::SIG_DFL && t.sa_sigaction != libc::SIG_IGN)
+        else {
+            return false;
+        };
+        // SAFETY: the library's own handler, of the form that its flags say, called as the kernel would, with those signals
+        // blocked that were, and those that it asked for.
+        unsafe {
+            let mut mask = (*(context as *const libc::ucontext_t)).uc_sigmask;
+            for signal in 1..=64 {
+                let its_own = signal == signum && theirs.sa_flags & libc::SA_NODEFER == 0;
+                if its_own || libc::sigismember(&theirs.sa_mask, signal) == 1 {
+                    libc::sigaddset(&mut mask, signal);
+                }
+            }
+            libc::pthread_sigmask(libc::SIG_SETMASK, &mask, core::ptr::null_mut());
+            if theirs.sa_flags & libc::SA_SIGINFO != 0 {
+                let handler: extern "C" fn(i32, *mut libc::siginfo_t, *mut c_void) =
+                    core::mem::transmute(theirs.sa_sigaction);
+                handler(signum, info, context);
+            } else {
+                let handler: extern "C" fn(i32) = core::mem::transmute(theirs.sa_sigaction);
+                handler(signum);
+            }
+        }
+        true
     }
 }
 

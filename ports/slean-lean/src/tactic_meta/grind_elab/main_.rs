@@ -1754,8 +1754,8 @@ fn elab_grind_pattern_go_term(
         .get()
         .cloned()
     else {
-        return crate::tactic::meta::tactic::util::throw_error(
-            m.inner_mut(),
+        return crate::core::rt::monad_env::throw_error(
+            m,
             crate::m!(
                 "unknown `grind` attribute `",
                 crate::core::rt::message::of_name(&attr),
@@ -1776,8 +1776,7 @@ fn elab_grind_pattern_go_term(
     {
         Some(v) => v,
         None => {
-            return crate::meta::imports::throw_unknown_constant::<Obj>(m.inner_mut(), decl_name)
-                .map(drop);
+            return crate::core::rt::monad_env::throw_unknown_constant(m, decl_name);
         }
     };
     let k = lean_obj::closure::Closure::from_monadic_fn_with::<lean_types::monad::TermFamily>(

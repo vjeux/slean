@@ -249,7 +249,9 @@ impl Unit {
             }
         };
         let info = self.shared_info();
-        parts(fetch_beside(&info, what, cx.stack, cx.store, log, run))
+        parts(fetch_beside(
+            &info, what, cx.stack, cx.store, cx.ctx, log, run,
+        ))
     }
 
     /// The job of its shared library, as stock Lake fetches it. (Not of an archive's, which is never built.)

@@ -189,11 +189,7 @@ fn command(lean: &Path, at: &Path, t: &ModuleTask, dir: &Path) -> (Spec, Vec<(St
         args[i] = p.to_string_lossy().to_string();
         outs.extend(files_of(name, &p));
     }
-    let mut path = std::ffi::OsString::from(lean.parent().unwrap());
-    if let Some(p) = std::env::var_os("PATH") {
-        path.push(":");
-        path.push(p);
-    }
+    let path = toolchain::path_with(lean.parent().unwrap());
     let mut spec = toolchain::clean_env(Spec::new(lean, at))
         .args(&args)
         .env("LEAN_PATH", &t.lean_path)

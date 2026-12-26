@@ -7,6 +7,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 mod downloads;
+mod read_while_installed;
 mod several_packages;
 
 /// `cargo xtask lake-cdn-check [--slean BIN] [--reference LAKE]`.
@@ -38,6 +39,8 @@ pub const USAGE: &str = "  lake-cdn-check [--slean BIN] [--reference LAKE]
       An object of two packages lies in the directory of each: with `lake env`, `lean`, a program and
       `leanchecker` find the modules where stock Lean does, after one is edited, forged, deleted, updated
       or cleaned (FR22, spec 017 FR79).
+      A `lean` that has imported the dependency reads its proofs while builds install it again, the same object and another
+      (spec 017 FR83).
       A server that gives a file of the channel wrong, old, cut off, late or not at all, builds that
       download at once and builds killed meanwhile leave every build right (FR39). Nor does it matter where
       the workspace or the dependency says it keeps its files (spec 031 FR135).
@@ -825,6 +828,17 @@ pub fn run(args: &Args) -> Result<(), String> {
         "13. downloads wrong, cut, late or none {}",
         if wrong.is_empty() {
             "each build right, and the next one from the channel"
+        } else {
+            "WRONG"
+        }
+    );
+    failures.extend(wrong);
+    // 17. A `lean` that has imported a package while it's installed again: see [`read_while_installed`].
+    let wrong = read_while_installed::wrong(&setting)?;
+    println!(
+        "17. installed while a lean reads it    {}",
+        if wrong.is_empty() {
+            "another file each time, and the proofs read as before"
         } else {
             "WRONG"
         }

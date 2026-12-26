@@ -645,6 +645,12 @@ pub fn collect_array(jobs: &LArray<Obj>, caption: LString) -> Obj {
     })
 }
 
+/// Whether the job `j` is done.
+pub(crate) fn is_done(j: &Obj) -> bool {
+    let task = j.ctor().expect("a Job").field(0);
+    lean_types::Task::<Obj>::cast_ref(task).try_get().is_some()
+}
+
 /// `Lake.Job.wait self`: the job's result, once its task has finished.
 #[lean_obj::lean_export("Lake.Job.wait", erased = [0], world, boxed)]
 pub fn wait(j: Obj) -> Obj {

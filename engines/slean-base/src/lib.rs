@@ -76,6 +76,7 @@ pub mod symbol;
 pub mod sync;
 /// spec 001 FR3: the word `data` of each universe level and each expression.
 pub mod term_data;
+pub mod term_objects;
 /// spec 010 FR95: the threads that slean starts.
 pub mod thread;
 pub mod toolchain;

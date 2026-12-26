@@ -213,7 +213,7 @@ pub(crate) fn same<T: lean_obj::Value>(a: &T, b: &T) -> bool {
 /// An `FVarId` as a key of pass-internal Rust maps (spec 023 FR71): hashed and compared with Lean's
 /// instances.
 #[derive(Clone)]
-pub(crate) struct FKey(pub(crate) FVarId);
+pub struct FKey(pub FVarId);
 
 impl PartialEq for FKey {
     fn eq(&self, other: &Self) -> bool {

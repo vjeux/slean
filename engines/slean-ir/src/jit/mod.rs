@@ -139,9 +139,11 @@ pub const JIT_RUNTIME_IMPORTS: &[&str] = &[
     "lean_byte_array_push",
     "lean_copy_expand_array_nonlinear",
     "lean_copy_sarray",
+    "lean_copy_sarray_nonlinear",
     "lean_cstr_to_nat",
     "lean_dec_ref_cold",
     "lean_float32_once_cold",
+    "lean_float_array_push",
     "lean_float_once_cold",
     "lean_free_object",
     "lean_inc_heartbeat",
@@ -233,6 +235,8 @@ struct EntrySlot {
     /// The first environment that compiled the code, or code that calls it ([`entry_slot`]).
     env: rt::HandleEnv,
     addr: std::sync::atomic::AtomicUsize,
+    /// The same once the function was compiled again thoroughly (spec 015 FR12), and 0 before: where its quick code goes on.
+    thorough: std::sync::atomic::AtomicUsize,
 }
 
 impl EntrySlot {
@@ -268,6 +272,7 @@ fn entry_slot(
                 _code: code.clone(),
                 env: env.clone(),
                 addr: std::sync::atomic::AtomicUsize::new(0),
+                thorough: std::sync::atomic::AtomicUsize::new(0),
             }))
         })
     };
@@ -673,22 +678,20 @@ fn quick_batches() -> &'static slean_base::sync::Mutex<crate::code::FxMap<usize,
 /// [`tier2_runs`] times in code compiled quickly, again with the thorough register allocator, once;
 /// its functions' callers use the new code from then on (their entry slots, and
 /// [`Code::jit_code`](crate::code::Code::jit_code) for interpreters resolving them), while running
-/// frames finish in the old (kept, like all compiled code). A failure leaves the quick code in
-/// place. Logged as `tier 2: <f> (...)` like [`compile_hot`]'s batches. Returns whether `f` has its
-/// thorough code now.
-fn tier_up(slot: usize, f: FnId) -> bool {
+/// frames go on in it at their next run ([`Translator::count_run`]). A failure leaves the quick code in
+/// place. Logged as `tier 2: <f> (...)` like [`compile_hot`]'s batches.
+fn tier_up(slot: usize, f: FnId) {
     let Some(batch) = quick_batches().lock().unwrap().get(&slot).cloned() else {
-        return false;
+        return;
     };
     let Some(env) = batch.env.get() else {
-        return false;
+        return;
     };
-    let thorough = || env.code(f).is_some_and(|c| c.tier2.get().is_some());
     if batch
         .started
         .swap(true, std::sync::atomic::Ordering::AcqRel)
     {
-        return thorough();
+        return;
     }
     let start = std::time::Instant::now();
     let env = &env;
@@ -701,7 +704,9 @@ fn tier_up(slot: usize, f: FnId) -> bool {
                     continue;
                 };
                 let boxed = boxed_version(&**env, n).and_then(|b| addr.get(&b).copied());
-                if publish(&jit, &c, unboxed).is_some() {
+                if let Some(slot) = publish(&jit, &c, unboxed) {
+                    let release = std::sync::atomic::Ordering::Release;
+                    slot.thorough.store(unboxed, release);
                     let _ = c.tier2.set(crate::code::JitCode { unboxed, boxed });
                 }
             }
@@ -716,7 +721,6 @@ fn tier_up(slot: usize, f: FnId) -> bool {
         Err(e) => format!("slean-ir jit: tier 2: {}: {e}", name_of(f)),
     };
     jit_log(&line);
-    thorough()
 }
 
 /// Runtime entry points of compiled code that slean-ir implements.
@@ -907,11 +911,10 @@ mod rt {
     }
 
     /// Compiles the batch of `f`, which ran often in code compiled quickly, again thoroughly (spec
-    /// 015 FR12), once; 1 if `f` has its thorough code now.
-    pub extern "C-unwind" fn tier_up(slot: u64, f: u32) -> u32 {
+    /// 015 FR12), once.
+    pub extern "C-unwind" fn tier_up(slot: u64, f: u32) {
         // (spec 015 FR2: Lean compiles nothing here)
-        let compile = || super::tier_up(slot as usize, f);
-        u32::from(abi::without_heartbeats(compile))
+        abi::without_heartbeats(|| super::tier_up(slot as usize, f));
     }
 
     /// Symbol names and addresses of the entry points.
@@ -1748,7 +1751,7 @@ impl Jit {
             ("slean_ir_rt_unreachable", &[], &[]),
             ("slean_ir_rt_incomplete_case", &[], &[]),
             ("slean_ir_rt_throw", &[I64, I64], &[]),
-            ("slean_ir_rt_tier_up", &[I64, I32], &[I32]),
+            ("slean_ir_rt_tier_up", &[I64, I32], &[]),
             ("slean_ir_rt_field_read", &[I64, I32], &[]),
         ];
         for (name, ps, rs) in sigs {
@@ -3330,53 +3333,54 @@ impl Translator<'_, '_> {
         self.b.switch_to_block(read);
     }
 
-    /// spec 015 FR12: counts a run (a call, or a loop iteration: the header is where self tail
-    /// calls jump) in `counter`, and has the function's batch compiled again thoroughly at the
-    /// [`tier2_runs`]th. The count is a plain load and store: a lost increment only delays it.
+    /// spec 015 FR12: counts a run (a call, or a loop iteration: the header is where self tail calls jump) in `counter`, has the
+    /// function's batch compiled again thoroughly at the [`tier2_runs`]th, and goes on in that code as soon as it's there, whichever
+    /// thread compiled it. The count is a plain load and store: a lost increment only delays it.
+    ///
+    /// It ends there. Of many threads in one loop, each wrote the line of memory at every turn that the others had just written, and only
+    /// the one that counted the last run ever left: a loop that 176 threads ran took up to 40 times as long.
     fn count_run(&mut self, counter: &'static std::sync::atomic::AtomicU32) {
-        let addr = self
-            .b
-            .ins()
-            .iconst(types::I64, counter as *const _ as usize as i64);
+        let own = self.jit.env.code(self.self_id);
+        let slot = own.and_then(|c| self.jit.entry_slot(&c));
+        let [counts, counted, last, better, body] = [(); 5].map(|()| self.b.create_block());
+        for cold in [counted, last, better] {
+            self.b.set_cold_block(cold);
+        }
+        let addr = counter as *const _ as usize as i64;
+        let addr = self.b.ins().iconst(types::I64, addr);
         let n = self.b.ins().load(types::I32, NOTRAP, addr, 0);
         let n = self.b.ins().iadd_imm_u(n, 1);
+        let runs = i64::from(tier2_runs());
+        let below = self.b.ins().icmp_imm_u(IntCC::UnsignedLessThan, n, runs);
+        self.b.ins().brif(below, counts, &[], counted, &[]);
+        self.b.switch_to_block(counts);
         self.b.ins().store(NOTRAP, n, addr, 0);
-        let hot = self
-            .b
-            .ins()
-            .icmp_imm_u(ir::condcodes::IntCC::Equal, n, i64::from(tier2_runs()));
-        let tier_up = self.b.create_block();
-        let body = self.b.create_block();
-        self.b.set_cold_block(tier_up);
-        self.b.ins().brif(hot, tier_up, &[], body, &[]);
-        self.b.switch_to_block(tier_up);
-        let slot = self
-            .jit
-            .env
-            .code(self.self_id)
-            .and_then(|c| self.jit.entry_slot(&c))
-            .map(EntrySlot::key);
-        let own = self.b.ins().iconst(types::I64, slot.unwrap_or(0) as i64);
+        self.b.ins().jump(body, &[]);
+        self.b.switch_to_block(counted);
+        let is_last = self.b.ins().icmp_imm_u(IntCC::Equal, n, runs);
+        self.b.ins().brif(is_last, last, &[], better, &[]);
+        self.b.switch_to_block(last);
+        self.b.ins().store(NOTRAP, n, addr, 0);
+        let key = slot.map_or(0, EntrySlot::key);
+        let key = self.b.ins().iconst(types::I64, key as i64);
         let f = self.b.ins().iconst(types::I32, i64::from(self.self_id));
-        let thorough = self.call_rt("slean_ir_rt_tier_up", &[own, f]).unwrap();
-        // The rest of this run, and of its loop, in the thorough code: called with the parameters
-        // as they are now (owned ones passed on, borrowed ones still held by this frame).
-        let rest = self.b.create_block();
-        self.b.set_cold_block(rest);
-        self.b.ins().brif(thorough, rest, &[], body, &[]);
-        self.b.switch_to_block(rest);
+        self.call_rt("slean_ir_rt_tier_up", &[key, f]);
+        self.b.ins().jump(better, &[]);
+        self.b.switch_to_block(better);
+        // The rest of this run, and of its loop, in the thorough code: called with the parameters as they are now (owned ones
+        // passed on, borrowed ones still held by this frame).
         let decl = self.jit.env.signature(name_of(self.self_id));
         match (slot, decl) {
             (Some(slot), Some(decl)) => {
+                let target = self.entry_in(slot.thorough.as_ptr() as usize);
+                let rest = self.b.create_block();
+                self.b.set_cold_block(rest);
+                self.b.ins().brif(target, rest, &[], body, &[]);
+                self.b.switch_to_block(rest);
                 let how = self.jit.convention(&decl, false);
                 let args = decl.params().iter().filter(|p| how.has(p));
                 let args = args.map(|p| self.get(p.x)).collect();
                 let args = self.pass(&how, args);
-                let target = self.entry_in(slot);
-                // Its slot read as empty: the rest of this run in this code.
-                let call = self.b.create_block();
-                self.b.ins().brif(target, call, &[], body, &[]);
-                self.b.switch_to_block(call);
                 let c = self.call_as(&how, Target::At(target), &args);
                 let r = self.b.inst_results(c)[0];
                 self.b.ins().return_(&[r]);
@@ -4860,7 +4864,7 @@ impl Translator<'_, '_> {
         }
     }
 
-    /// spec 015 FR38: the entry that the slot at `slot` holds ([`EntrySlot::key`]), or 0. Another thread may have compiled the function
+    /// spec 015 FR38: the entry that is kept at `slot` ([`EntrySlot::key`], or [`EntrySlot::thorough`]'s address), or 0. Another thread may have compiled the function
     /// just now, and stored its entry last ([`publish`]): who gets that gets all that the code refers to, such as objects and the
     /// cells of the constants that it reads. x86-64 orders its loads by itself, any other processor only where it's asked to.
     fn entry_in(&mut self, slot: usize) -> ir::Value {
@@ -5596,6 +5600,40 @@ mod entry_slot_tests {
         for (i, c) in codes.iter().enumerate() {
             assert_eq!(slot(c).addr.load(Ordering::Acquire), 0x1000 + i);
         }
+    }
+
+    /// spec 015 FR12: code compiled quickly counts its runs up to the [`tier2_runs`]th, and no further. From then on it looks at each
+    /// run whether the function's thorough code is there, and goes on in that: here nobody compiles it, and it comes later, as from
+    /// another thread.
+    #[test]
+    fn quick_code_goes_on_in_the_thorough_code_whoever_compiled_it() {
+        let stock = slean_test_env::stock_toolchain().expect("stock Lean's toolchain");
+        abi::load_toolchain(&slean_base::toolchain::Toolchain::at(&stock)).expect("its runtime");
+        extern "C" fn thorough(_: abi::Obj) -> abi::Obj {
+            abi::lean_box(5)
+        }
+        let decl = function("entrySlotTest.goesOn", &[]);
+        let env = environment(&[&decl], &mut FxMap::default());
+        let mut jit = Jit::new_tier(env.clone(), env.clone(), true).unwrap();
+        let of = jit.compile_unregistered(&[decl.name().clone()]).unwrap();
+        // SAFETY: the function's code, which takes an object and returns it.
+        let quick: extern "C" fn(abi::Obj) -> abi::Obj = unsafe { std::mem::transmute(of[0].1) };
+        let runs = |n: u32| (0..n).all(|_| quick(abi::lean_box(3)) == abi::lean_box(3));
+        let count = || jit.counter.unwrap().load(Ordering::Relaxed);
+        assert!(runs(1000));
+        assert_eq!(count(), 1000);
+        assert!(runs(tier2_runs() + 1000));
+        assert_eq!(count(), tier2_runs());
+        let slot = entry_slot(
+            &env.given(decl.name()).unwrap(),
+            &held(&env),
+            &mut Default::default(),
+        );
+        slot.unwrap()
+            .thorough
+            .store(thorough as *const () as usize, Ordering::Release);
+        assert_eq!(quick(abi::lean_box(3)), abi::lean_box(5));
+        assert_eq!(count(), tier2_runs());
     }
 
     /// spec 015 FR75: compiled code of a function of the file is one, and for an environment that means another function

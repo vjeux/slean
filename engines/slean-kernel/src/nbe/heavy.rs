@@ -69,8 +69,9 @@ pub(crate) fn take_put_off(
     checking: usize,
 ) -> Option<(usize, usize)> {
     let first = q.keys().next().copied().filter(|&k| k < checking);
+    let budget = gate.budget();
     let (k, bytes) = (q.iter())
-        .map(|(&k, &reached)| (k, retry_reservation(reached, gate.budget)))
+        .map(|(&k, &reached)| (k, retry_reservation(reached, budget)))
         .find(|&(k, bytes)| gate.reserve(k, bytes, first == Some(k)))?;
     q.remove(&k);
     Some((k, bytes))
@@ -108,13 +109,34 @@ impl Drop for Claim {
 }
 
 /// A run's heavy workers' budget: what they hold together, and which declarations are theirs.
-pub(crate) struct HeavyGate {
-    budget: usize,
-    state: Mutex<HeavyState>,
+pub(crate) struct HeavyGate(Mutex<HeavyState>);
+
+/// What the checks that somebody makes beside one another may hold together ([`HeavyGate`]).
+#[derive(Clone)]
+pub struct Gate(pub(crate) std::sync::Arc<HeavyGate>);
+
+impl Gate {
+    /// One for checks that begin now ([`HeavyGate::for_run`]).
+    pub fn for_run() -> Option<Gate> {
+        HeavyGate::for_run().map(|g| Gate(std::sync::Arc::new(g)))
+    }
+
+    /// What they may hold goes by the memory that there is now, beside what they hold already.
+    pub fn renew(&self) {
+        let mut st = self.0.lock();
+        st.budget = HeavyGate::budget_now(st.used);
+    }
+
+    /// How many more checks a quarter of the memory that there is has room for, as long as they're light.
+    pub fn more_light_checks(&self) -> usize {
+        let st = self.0.lock();
+        (st.budget / 3).saturating_sub(st.used / 4) / HEAVY_FROM
+    }
 }
 
 #[derive(Default)]
 struct HeavyState {
+    budget: usize,
     /// The bytes the heavy workers registered.
     used: usize,
     /// Their declarations.
@@ -123,10 +145,11 @@ struct HeavyState {
 
 impl HeavyGate {
     pub(crate) fn new(budget: usize) -> HeavyGate {
-        HeavyGate {
+        let state = HeavyState {
             budget,
-            state: Mutex::new(HeavyState::default()),
-        }
+            ..HeavyState::default()
+        };
+        HeavyGate(Mutex::new(state))
     }
 
     /// The gate of a run: a budget of `SLEAN_TUNE=nbe-heavy-budget-mib`, or of three quarters of
@@ -134,15 +157,22 @@ impl HeavyGate {
     /// light workers, under [`heavy_from`] of their sessions each, and the margin take the rest); none when that is
     /// not known.
     pub(crate) fn for_run() -> Option<HeavyGate> {
-        let budget = match slean_base::tune::<usize>("nbe-heavy-budget-mib") {
+        Some(HeavyGate::new(HeavyGate::budget_now(0)))
+    }
+
+    /// The budget of workers that hold `used` bytes now.
+    fn budget_now(used: usize) -> usize {
+        match slean_base::tune::<usize>("nbe-heavy-budget-mib") {
             Some(mib) => mib.saturating_mul(1 << 20),
-            None => usize::try_from(slean_base::mem::available()).unwrap_or(usize::MAX) / 4 * 3,
-        };
-        Some(HeavyGate::new(budget))
+            None => {
+                let available = usize::try_from(slean_base::mem::available());
+                available.unwrap_or(usize::MAX).saturating_add(used) / 4 * 3
+            }
+        }
     }
 
     fn lock(&self) -> MutexGuard<'_, HeavyState> {
-        self.state.lock().unwrap_or_else(|p| p.into_inner())
+        self.0.lock().unwrap_or_else(|p| p.into_inner())
     }
 
     /// Registers the `more` bytes the worker checking declaration `k` grew by, which it holds
@@ -153,7 +183,7 @@ impl HeavyGate {
         let mut st = self.lock();
         st.heavy.insert(k);
         st.used += more;
-        st.used <= self.budget || st.heavy.first() == Some(&k)
+        st.used <= st.budget || st.heavy.first() == Some(&k)
     }
 
     /// Reserves `bytes` for declaration `k`, put off before: when the heavy workers leave them or hold
@@ -163,7 +193,7 @@ impl HeavyGate {
     /// gruszka-verify, Dec 15).
     fn reserve(&self, k: usize, bytes: usize, first: bool) -> bool {
         let mut st = self.lock();
-        let room = st.used + bytes <= self.budget || st.heavy.is_empty() || first;
+        let room = st.used + bytes <= st.budget || st.heavy.is_empty() || first;
         if room {
             st.heavy.insert(k);
             st.used += bytes;
@@ -185,7 +215,7 @@ impl HeavyGate {
     }
 
     pub(crate) fn budget(&self) -> usize {
-        self.budget
+        self.lock().budget
     }
 }
 
@@ -210,6 +240,25 @@ mod tests {
         assert!(!gate.grow(20, 10), "and the first to be heavy is put off");
         gate.release(20, 150);
         assert_eq!(gate.held(), (50, 1));
+    }
+
+    /// spec 014 FR107: checks beside one another are as many as a quarter of the memory has room for while they're light, those that are heavy by
+    /// now not counted twice, and none where that's less than one of them can have.
+    #[test]
+    fn as_many_light_checks_as_a_quarter_of_the_memory_holds() {
+        const GIB: usize = 1 << 30;
+        // Of so much memory that there is beside what the heavy ones hold.
+        let checks = |available: usize, held: usize| {
+            let gate = HeavyGate::new((available + held) / 4 * 3);
+            assert!(gate.grow(0, held));
+            Gate(std::sync::Arc::new(gate)).more_light_checks()
+        };
+        let all = [GIB / 4, GIB / 2, GIB, 4 * GIB, 8 * GIB];
+        assert_eq!(all.map(|available| checks(available, 0)), [0, 1, 2, 8, 16]);
+        assert_eq!(
+            all.map(|available| checks(available, 3 * GIB)),
+            [0, 1, 2, 8, 16]
+        );
     }
 
     /// spec 014 FR28: a worker that a panic ends in a heavy check gives back what it registered: kept, no

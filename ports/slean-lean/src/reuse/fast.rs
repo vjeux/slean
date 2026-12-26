@@ -99,13 +99,10 @@ pub struct Changed {
     /// Extensions whose state changed, by fingerprint, with the keys that changed when only
     /// some keys did (`None`: any key may have).
     pub exts: HashMap<Fp, Option<HashSet<Fp>>>,
+    /// Extensions whose states a constant left otherwise on the branch that it was made on, each with the constant, by fingerprints.
+    pub branches: HashSet<(Fp, Fp)>,
     /// Names of the changed constants and extensions, for the fast path's reasons.
     pub names: HashMap<Fp, Name>,
-    /// Extensions keyed by declaration whose whole-state readers only look at the declarations
-    /// at or after their own command (Lean's `declRangeExt`: the linters' `getNamesFrom` and
-    /// `Position.getDeclsAfter`): a change to the keys of the edited command's declarations,
-    /// which all come before the later commands, is invisible to their whole reads.
-    pub positional: HashSet<Fp>,
     /// Where the later commands stand now.
     pub moved: Moved,
     /// Whether what the later commands leave stays, too: their constants, states and info trees, not their messages alone.
@@ -153,6 +150,7 @@ pub fn read_name(r: &Read, changed: &Changed) -> String {
         Read::Consts { part } => format!("{part:?} of every constant"),
         Read::Ext { ext } => format!("extension {}", named(ext)),
         Read::ExtKey { ext, .. } => format!("a key of extension {}", named(ext)),
+        Read::Branch { of, .. } => format!("an extension's state on the branch of {}", named(of)),
         other => format!("{other:?}")
             .split([' ', '{'])
             .next()
@@ -171,16 +169,16 @@ pub fn conflicts(r: &Read, changed: &Changed) -> bool {
         Read::Consts { part } => {
             changed.const_set || changed.consts.values().any(|&first| part >= first)
         }
-        Read::Ext { ext } => match changed.exts.get(&ext) {
-            Some(Some(_)) => !changed.positional.contains(&ext),
-            Some(None) => true,
-            None => false,
-        },
+        Read::Ext { ext } => changed.exts.contains_key(&ext),
         Read::ExtKey { ext, key } => match changed.exts.get(&ext) {
             Some(Some(keys)) => keys.contains(&key),
             Some(None) => true,
             None => false,
         },
+        Read::Branch { ext, of } => {
+            let first = changed.consts.get(&of);
+            changed.branches.contains(&(ext, of)) || first.is_some_and(|&p| p <= ConstPart::Kind)
+        }
         Read::Index { index, .. } | Read::IndexAll { index, .. } => {
             changed.exts.contains_key(&index)
         }

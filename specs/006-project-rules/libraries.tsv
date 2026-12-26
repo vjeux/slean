@@ -14,7 +14,7 @@ cxx	slean-cadical	-	the bridge to the solver's C++	spec 028 DEC-3
 cxx-build	slean-cadical	-	how the solver's C++ is built	spec 028 DEC-3
 getrandom	slean-base	-	the bytes of the user's secret, on Windows	the system's own generator
 hashbrown	slean-ir slean-kernel slean-olean slean-rt-core slean-term	-	nothing that shows: the caller brings the hash and the order isn't read	review
-libc	slean-olean slean-olean-abi slean-os slean-rt-core slean-term	-	the system's calls	spec 010 FR38; specs/044-session-isolated-refs/os-surface.tsv lists them
+libc	slean-olean slean-olean-abi slean-os slean-pages slean-rt-core slean-term	-	the system's calls	spec 010 FR38; specs/044-session-isolated-refs/os-surface.tsv lists them
 memchr	slean-lake slean-olean	-	nothing that shows: where a byte is	review
 memmap2	slean-olean	-	whether a mapped file is shared or private	the `SAFETY` comments where it's mapped
 nix	slean-driver slean-lake slean-lean slean-olean	fs poll process resource signal time user	the system's calls	specs/044-session-isolated-refs/os-surface.tsv lists them

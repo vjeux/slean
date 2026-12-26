@@ -383,18 +383,6 @@ impl Owed {
         args.splice(at..at, self.more.iter().cloned());
     }
 
-    /// The file of the shared library `name`, which the library that was made loads. An error where the compiler can't be asked.
-    fn found(&self, name: &str) -> Result<Option<PathBuf>, String> {
-        let named = self.dirs.iter().map(|d| d.join(name)).find(|p| p.is_file());
-        if named.is_some() {
-            return Ok(named);
-        }
-        let mut asked = std::process::Command::new(&self.cc);
-        let says = slean_base::asked::answer(asked.arg(format!("-print-file-name={name}")))?;
-        let file = PathBuf::from(String::from_utf8_lossy(&says.stdout).trim());
-        Ok(file.is_absolute().then_some(file))
-    }
-
     /// What's to be said besides when the link doesn't end well.
     pub fn when_it_fails(&self) -> Option<&str> {
         self.no_library.as_deref()
@@ -433,7 +421,7 @@ impl Owed {
         // another function than the archive's.)
         let not_leans = |l: &&String| !l.starts_with("libleanshared");
         for needed in super::loads(path).0.iter().filter(not_leans) {
-            let found = self.found(needed)?;
+            let found = found(&self.cc, &self.dirs, needed)?;
             let Some(Loaded::Shared(unit, _)) = found.map(|file| super::load(&file)) else {
                 return Ok(None);
             };
@@ -467,6 +455,18 @@ impl Owed {
         let says = || self.no_library.clone().unwrap_or_else(of_the_library);
         Ok((!llvms.is_empty()).then(says))
     }
+}
+
+/// The file `name` of a library, in one of the directories `dirs` or where `cc` finds it. An error where the compiler can't be asked.
+pub fn found(cc: &str, dirs: &[PathBuf], name: &str) -> Result<Option<PathBuf>, String> {
+    let named = dirs.iter().map(|d| d.join(name)).find(|p| p.is_file());
+    if named.is_some() {
+        return Ok(named);
+    }
+    let mut asked = std::process::Command::new(cc);
+    let says = slean_base::asked::answer(asked.arg(format!("-print-file-name={name}")))?;
+    let file = PathBuf::from(String::from_utf8_lossy(&says.stdout).trim());
+    Ok(file.is_absolute().then_some(file))
 }
 
 /// Whether `cc` links a library that needs the function `name` with `way`, and with what `args` say of the linker and of where

@@ -138,7 +138,7 @@ fn each<T: Value, U>(theirs: &LArray<T>, ours: &[U], same: impl Fn(&T, &U) -> bo
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use lean_obj::LString;
     use lean_types::compat::{env_header_mk, module_data_mk};
@@ -168,7 +168,7 @@ mod tests {
     }
 
     /// The header of an import that was asked for `imports` (each with whether it's `import all`) and read `modules`.
-    fn header(
+    pub(crate) fn header(
         is_module: bool,
         imports: &[(&str, bool)],
         modules: &[(&str, &ModuleData)],

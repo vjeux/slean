@@ -24,7 +24,7 @@ def after (ms : UInt32) : FetchM (Job Unit) := Job.async do IO.sleep ms
 ";
 
 /// Each: what it is, its targets, those to build, and on how many threads.
-const CIRCLES: [(&str, &str, &[&str], &str); 5] = [
+const CIRCLES: [(&str, &str, &[&str], &str); 6] = [
     (
         "two jobs begin the making of `p` and of `q`, each of which asks for the other",
         "
@@ -57,6 +57,18 @@ target q pkg : Unit := do (← after 300).bindM fun _ => get pkg `r
 target r pkg : Unit := do let j ← get pkg `p; return j
 ",
         &["q", "p"],
+        "8",
+    ),
+    (
+        "the making of `p` awaits a job in what the job of `o`, done long ago, gives, and that one asks for `p`",
+        "
+target o pkg : Job Unit := do
+  return .pure (← (← after 300).bindM fun _ => get pkg `p)
+target p : Unit := do
+  discard <| (← (← o.fetch).await).await
+  return .pure ()
+",
+        &["o", "p"],
         "8",
     ),
     (
@@ -156,10 +168,10 @@ pub(super) fn wrong(
                 Some((before, l)) => format!("{before}{}", l.split_once(']').map_or(l, |l| l.1)),
                 None => l,
             };
-            Ok((
-                code,
-                lines.into_iter().filter(says).map(uncounted).collect(),
-            ))
+            // (in order without the counts, by which two of these lines would stand in either order)
+            let mut lines: Vec<String> = lines.into_iter().filter(says).map(uncounted).collect();
+            lines.sort();
+            Ok((code, lines))
         };
         let stock = said("stock", &reference_lake()?, &[])?;
         for _ in 0..5 {

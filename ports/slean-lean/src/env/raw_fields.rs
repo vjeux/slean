@@ -19,7 +19,7 @@
 //! constructor's number (spec 016 FR18), isn't known by that. A program makes such an object itself, of a place that it has read
 //! before: that was told of.
 
-use lean_obj::{Kind, LArray, Obj, Reads, Value as _};
+use lean_obj::{Kind, LArray, Nat, Obj, Reads, Value as _};
 use lean_types::lean::environment::kinds;
 use slean_record::ConstPart;
 
@@ -215,7 +215,7 @@ fn kernel_environment_constants(o: &Obj) {
 /// A file map is two fields, a string and an array, which is many structures' shape: one whose positions
 /// begin with 0 counts, and where that is another's, a command is elaborated again for nothing. The file's
 /// text is what an edit changes first of all (spec 043 FR23).
-fn is_file_map(o: &Obj) -> bool {
+pub(crate) fn is_file_map(o: &Obj) -> bool {
     o.ctor().is_some_and(|c| {
         o.is_exactly(0, 2, 0)
             && c.field(0).is_string()
@@ -260,6 +260,15 @@ pub(crate) fn is_piece_of_text(o: &Obj) -> bool {
         })
 }
 
+/// Whether `o` is a piece of a longer text. (A name's whole text as a piece, which `mkIdent` makes, is nobody's part.)
+pub(crate) fn is_part_of_a_text(o: &Obj) -> bool {
+    is_piece_of_text(o)
+        && o.ctor().is_some_and(|c| {
+            let len = lean_obj::LString::cast_ref(c.field(0)).as_str().len();
+            c.field(1).unbox() != Some(0) || c.field(2).unbox() != Some(len)
+        })
+}
+
 /// Whether `o` says where in the file something stands (`SourceInfo`, but for `none`).
 pub(crate) fn is_place_of_syntax(o: &Obj) -> bool {
     o.ctor().is_some_and(|c| match (c.tag(), c.fields()) {
@@ -269,6 +278,11 @@ pub(crate) fn is_place_of_syntax(o: &Obj) -> bool {
         (1, [start, end]) => c.scalar_size() > 0 && is_byte(start) && is_byte(end),
         _ => false,
     })
+}
+
+/// Whether `o`, which says where something stands, is what the parser made of it, with what stands before and behind it.
+pub(crate) fn is_original(o: &Obj) -> bool {
+    o.ctor().is_some_and(|c| c.fields().len() == 4)
 }
 
 /// Whether `o` is a tagged format (`Format.tag n f`). (`MessageData.compose` has its constructor's number, and no number in it.)
@@ -343,6 +357,13 @@ pub(crate) fn is_declaration_range(o: &Obj) -> bool {
         }
         _ => false,
     })
+}
+
+/// The first line and the last of `o`, a declaration's range, if it is one, counted from 1.
+pub(crate) fn lines_of(o: &Obj) -> Option<(u64, u64)> {
+    let line = |at: &Obj| Nat::cast_ref(at.ctor()?.field(0)).to_u64();
+    let range = o.ctor().filter(|_| is_declaration_range(o))?;
+    Some((line(range.field(0))?, line(range.field(2))?))
 }
 
 /// Whether `o` is a name.

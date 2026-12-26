@@ -33,7 +33,7 @@ enum Value {
     /// So many of them, and room for so many more.
     Array(usize, usize),
     Bytes(usize, usize),
-    Floats(usize),
+    Floats(usize, usize),
     Str(&'static str),
 }
 
@@ -105,6 +105,105 @@ fn floats(f: Float) -> Vec<Value> {
     edges.map(of).to_vec()
 }
 
+/// All patterns that no number has are one value: a few of them, with the sign and without it, quiet and signaling.
+fn no_numbers(f: Float) -> Vec<Value> {
+    match f {
+        Float::F64 => [
+            0x7ff0_0000_0000_0001,
+            0x7ff8_0000_0000_0001,
+            0x7fff_ffff_ffff_ffff,
+            0xfff0_0000_0000_0001,
+            0xfff8_0000_0000_0000,
+        ]
+        .map(|bits| Value::Float(f64::from_bits(bits)))
+        .to_vec(),
+        Float::F32 => [
+            0x7f80_0001,
+            0x7fc0_0001,
+            0x7fff_ffff,
+            0xff80_0001,
+            0xffc0_0000,
+        ]
+        .map(|bits| Value::Float32(f32::from_bits(bits)))
+        .to_vec(),
+    }
+}
+
+/// Numbers around which a word of any width ends, with a fraction and without one, and the next ones of the format; and others that a
+/// conversion rounds: half-way between two of the narrower format, below its normal numbers, past its last one.
+fn around_words(f: Float) -> Vec<Value> {
+    let ends = [7, 8, 15, 16, 31, 32, 63, 64].map(|k| 2f64.powi(k));
+    let of_64 = |x: f64| {
+        let bits = x.to_bits();
+        [x - 1.0, x - 0.5, x + 0.5, x + 1.0, x]
+            .into_iter()
+            .chain([f64::from_bits(bits - 1), f64::from_bits(bits + 1)])
+    };
+    let rounded = [
+        0.3,
+        0.5,
+        0.99999999,
+        2.5,
+        16777219.0,
+        1.0 + f64::EPSILON,
+        // (half-way between two `f32`s, and by one bit more or less)
+        1.0 + 2f64.powi(-24),
+        1.0 + 2f64.powi(-24) + f64::EPSILON,
+        1.0 + 3.0 * 2f64.powi(-24),
+        2f64.powi(-149) * 1.5,
+        2f64.powi(-150),
+        2f64.powi(-151),
+        f64::from(f32::MAX),
+        f64::from(f32::MAX) * (1.0 + 2f64.powi(-25)),
+        f64::from(f32::MIN_POSITIVE) * 0.75,
+        f64::MAX,
+        f64::MIN_POSITIVE,
+    ];
+    let all = ends.into_iter().flat_map(of_64).chain(rounded);
+    let mut all: Vec<f64> = all.flat_map(|x| [x, -x]).collect();
+    if f == Float::F32 {
+        let next = |x: f32| {
+            [
+                f32::from_bits(x.to_bits() - 1),
+                f32::from_bits(x.to_bits() + 1),
+            ]
+        };
+        let more = ends.into_iter().flat_map(|x| next(x as f32));
+        all.extend(more.flat_map(|x| [f64::from(x), -f64::from(x)]));
+    }
+    let of = |x: f64| match f {
+        Float::F64 => Value::Float(x),
+        Float::F32 => Value::Float32(x as f32),
+    };
+    all.into_iter().map(of).collect()
+}
+
+/// Words that a floating-point number has no room for, half-way between two of them and beside it.
+fn rounded_words(w: Word) -> Vec<Value> {
+    let half_way = [24, 53].into_iter().flat_map(|digits: u32| {
+        [0u64, 1].into_iter().flat_map(move |last| {
+            let of = 1u64 << digits | last << 1 | 1;
+            [of - 1, of, of + 1]
+        })
+    });
+    let shifted = half_way
+        .clone()
+        .flat_map(|n| [n << 4, (n << 4) + 1, n << 7]);
+    let all: Vec<u64> = half_way
+        .chain(shifted)
+        .chain([u64::MAX << 10, u64::MAX << 39])
+        .collect();
+    let negative = all.iter().map(|n| n.wrapping_neg());
+    let bits: u32 = match w {
+        Word::U8 | Word::I8 => 8,
+        Word::U16 | Word::I16 => 16,
+        Word::U32 | Word::I32 => 32,
+        Word::U64 | Word::Usize | Word::I64 | Word::Isize => 64,
+    };
+    let of = |n: u64| Value::Word(w, n & u64::MAX >> (64 - bits));
+    all.iter().copied().chain(negative).map(of).collect()
+}
+
 const STRINGS: [&str; 5] = ["", "a", "héé∈😀z", "abcdefghijkl", "\u{0}é"];
 
 /// The arguments that `f` is called with, but for those that are erased.
@@ -133,6 +232,11 @@ fn arguments(f: CFn) -> Vec<Vec<Value>> {
     };
     let in_array = |rest: &dyn Fn(usize) -> Vec<Vec<Value>>| on(&Value::Array, rest);
     let in_bytes = |rest: &dyn Fn(usize) -> Vec<Vec<Value>>| on(&Value::Bytes, rest);
+    let in_floats = |rest: &dyn Fn(usize) -> Vec<Vec<Value>>| on(&Value::Floats, rest);
+    let some_floats = || {
+        let of = [2.5, -0.0, f64::NAN, f64::NEG_INFINITY].map(Value::Float);
+        [of.to_vec(), no_numbers(Float::F64)].concat()
+    };
     let byte = || Value::Word(Word::U8, 0xe5);
     let in_string = |rest: &dyn Fn(&str) -> Vec<Vec<Value>>| -> Vec<Vec<Value>> {
         let of = |s: &'static str| {
@@ -174,8 +278,25 @@ fn arguments(f: CFn) -> Vec<Vec<Value>> {
         CFn::Convert(from, _) => one(words(from)),
         CFn::OfBool(_) => one([0, 1].map(|b| Value::Word(Word::U8, b)).to_vec()),
         CFn::MixHash => two(words(Word::U64), words(Word::U64)),
-        CFn::Float(f, FloatOp::Negate) | CFn::Math(f, MathOp::Abs | MathOp::Sqrt) => one(floats(f)),
-        CFn::Float(f, _) => two(floats(f), floats(f)),
+        CFn::Float(f, FloatOp::Negate | FloatOp::ToBits)
+        | CFn::Math(f, MathOp::Abs | MathOp::Sqrt) => one([floats(f), no_numbers(f)].concat()),
+        CFn::Float(f, FloatOp::OfBits) => {
+            let of = |x: Value| match x {
+                Value::Float(x) => Value::Word(Word::U64, x.to_bits()),
+                Value::Float32(x) => Value::Word(Word::U32, x.to_bits().into()),
+                _ => unreachable!("a floating-point number"),
+            };
+            let all = [floats(f), no_numbers(f), around_words(f)].concat();
+            one(all.into_iter().map(of).collect())
+        }
+        CFn::Float(f, _) => {
+            let all = [floats(f), no_numbers(f)].concat();
+            two(all.clone(), all)
+        }
+        CFn::OfFloat(f, _) | CFn::ToOther(f) => {
+            one([floats(f), no_numbers(f), around_words(f)].concat())
+        }
+        CFn::ToFloat(w, _) => one([words(w), rounded_words(w)].concat()),
         CFn::Nat(op) => match op {
             NatOp::Log2 | NatOp::Pred | NatOp::ToInt => one(nats()),
             NatOp::Abs => one(ints()),
@@ -234,7 +355,17 @@ fn arguments(f: CFn) -> Vec<Vec<Value>> {
         },
         CFn::Scalars(op) => match op {
             ScalarsOp::Size | ScalarsOp::BytesSize => in_bytes(&|_| vec![vec![]]),
-            ScalarsOp::FloatsSize => one([0, 1, 5].map(Value::Floats).to_vec()),
+            ScalarsOp::FloatsSize => in_floats(&|_| vec![vec![]]),
+            ScalarsOp::FloatsFGet => in_floats(&|n| one(below(n))),
+            ScalarsOp::FloatsUGet => in_floats(&|n| (0..n).map(|i| vec![usize(i)]).collect()),
+            ScalarsOp::FloatsGet => in_floats(&|_| one(nats())),
+            ScalarsOp::FloatsFSet => in_floats(&|n| two(below(n), some_floats())),
+            ScalarsOp::FloatsUSet => {
+                in_floats(&|n| two((0..n).map(usize).collect(), some_floats()))
+            }
+            ScalarsOp::FloatsSet => in_floats(&|_| two(nats(), some_floats())),
+            ScalarsOp::FloatsPush => in_floats(&|_| one(some_floats())),
+            ScalarsOp::FloatsEmpty => one([0, 1, 100].map(nat).to_vec()),
             ScalarsOp::BytesFGet => in_bytes(&|n| one(below(n))),
             ScalarsOp::BytesUGet => in_bytes(&|n| (0..n).map(|i| vec![usize(i)]).collect()),
             ScalarsOp::BytesGet => in_bytes(&|_| one(nats())),
@@ -355,9 +486,9 @@ fn made(all: &mut Vec<Given>, name: String, v: &Value, n: i32) -> Obj {
             Value::Bytes(size, room) => {
                 scalars(*size, *room, 1, |p, i| p.add(i).write(200 + i as u8))
             }
-            Value::Floats(size) => {
-                scalars(*size, 0, 8, |p, i| (p as *mut f64).add(i).write(i as f64))
-            }
+            Value::Floats(size, room) => scalars(*size, *room, 8, |p, i| {
+                (p as *mut f64).add(i).write(i as f64 - 1.5)
+            }),
             Value::Str(s) => abi::mk_string(s),
         }
     };
@@ -442,7 +573,10 @@ fn call(f: CFn, p: usize, d: &Decl, values: &[Value], alone: bool) -> Did {
             continue;
         }
         let v = values.next().expect("a value for each parameter");
-        let changed = matches!(v, Value::Array(..) | Value::Bytes(..) | Value::Str(_));
+        let changed = matches!(
+            v,
+            Value::Array(..) | Value::Bytes(..) | Value::Floats(..) | Value::Str(_)
+        );
         if alone && changed && !q.borrow && own.is_none() {
             let mut inside = Vec::new();
             let o = made(&mut inside, format!("x_{k}"), v, 1);

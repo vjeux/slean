@@ -263,6 +263,10 @@ pub const LOG_AREAS: &[Entry] = &[
         "Each function slean-ir compiles, on one line: its final IR, the annotations its lowering follows and its callees' signatures, for the ownership checker (spec 048 FR1); then a line with what slean's own checker says of it (FR4).",
     ),
     e(
+        "lcnf-dump",
+        "Each step of the compiler's passes on pure code: the code before and after, with the bodies that it put in, for a comparison of the two (spec 048 FR17).",
+    ),
+    e(
         "code",
         "Each function slean-ir makes code of, on one line: its name and a hash of the code as the code generator gets it, the addresses of this process numbered as they come (spec 046 FR8, for `cargo xtask lowering-diff`).",
     ),
@@ -384,7 +388,7 @@ pub const LOG_AREAS: &[Entry] = &[
     ),
     e(
         "fast-kernel-all",
-        "A line for every declaration slean-kernel decides (its verdict, times and what it loaded), and the census of what it could not decide as Lean does (spec 014 FR15).",
+        "A line for every declaration slean-kernel decides (its verdict, times and what it loaded), and before it one for each theorem whose check was made ahead of its turn (spec 014 FR107), and the census of what it could not decide as Lean does (spec 014 FR15).",
     ),
     e(
         "env-loader",
@@ -462,6 +466,10 @@ pub const TUNE_KEYS: &[Entry] = &[
         "log2 of the values a fast-kernel session keeps before it is reset (default 18).",
     ),
     e(
+        "theorems-ahead",
+        "How many theorems of a file are checked ahead of their turn at once at most, beside the one whose turn it is, whatever else the machine does (spec 014 FR107; default 16, and no more than there are processors that have nothing to do; 0: none).",
+    ),
+    e(
         "nbe-heavy-mib",
         "The worker size in MiB from which `SLEAN_LOG=nbe-heavy` reports a declaration (default 256).",
     ),
@@ -517,6 +525,18 @@ pub const TUNE_KEYS: &[Entry] = &[
 
 /// spec 007 FR6: the flags of `SLEAN_DEBUG`.
 pub const DEBUG_FLAGS: &[Entry] = &[
+    e(
+        "terms-late",
+        "Constants' types and values are made when they're first read (spec 017 FR83) also where the file system doesn't tell of every change to a file: for tests, whose machines have such disks.",
+    ),
+    e(
+        "terms-now",
+        "Constants' types and values are made at the import everywhere: what spec 017 FR83 is compared with.",
+    ),
+    e(
+        "terms-together",
+        "The pages of constants' types and values are made 256 at a time from the first one on, as in a process that's near the system's limit of mappings.",
+    ),
     e(
         "lake-catalog-check",
         "`lake` loads its workspace both natively (spec 031 FR113) and with Lake's own load, returns Lake's, and prints one line on standard error: `slean lake-catalog-check: matched: <n> packages, <m> modules`, `differs: …` (the first line of the two catalogs that differs, or the two logs) or `fell back (<kind>): <why>` (spec 031 FR114).",

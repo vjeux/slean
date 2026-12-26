@@ -28,7 +28,6 @@ use lean_obj::{Obj, Shared, Value};
 use lean_types::Option as LOption;
 use lean_types::init::prelude::Name;
 use lean_types::lean::elab::command::State as CmdState;
-use lean_types::lean::environment::EnvExtension;
 use lean_types::lean::language::basic::{
     DiagnosticsApi as _, SnapshotApi as _, SnapshotTask, SnapshotTaskApi as _, SnapshotTree,
     SnapshotTreeApi as _,
@@ -560,21 +559,15 @@ pub fn try_splice(
     r
 }
 
-/// The recordings of several commands as one.
-pub(crate) fn merged(recs: &[Arc<Recording>]) -> Recording {
-    Recording::of_all(recs.iter().flat_map(|r| r.parts()))
-}
-
-/// The recordings of the commands whose syntax is `stxs`, all of which ended, once nothing can
-/// record into them any more (a task of theirs, a kernel check or a linter, may still run when the
-/// next command starts). `Err` after `wait`, once `superseded`, and at once when one has none: a
-/// command's frame is collected when it ends, one a splice gave back has the recording it had, and
+/// Waits until the commands whose syntax is `stxs`, all of which ended, do nothing any more: a task of theirs, a kernel check or a
+/// linter, may still run when the next command starts, and write a global reference. `Err` after `wait`, once `superseded`, and at
+/// once when one has no recording: a command's frame is collected when it ends, one a splice gave back has the recording it had, and
 /// no later wait would give it one.
-pub(crate) fn settled_recordings(
+pub(crate) fn settle(
     stxs: &[Obj],
     wait: std::time::Duration,
     superseded: impl Fn() -> bool,
-) -> Result<Vec<Arc<Recording>>, String> {
+) -> Result<(), String> {
     let deadline = std::time::Instant::now() + wait;
     loop {
         let settled = with_stash(|stash| {
@@ -583,14 +576,10 @@ pub(crate) fn settled_recordings(
                 .map(|stx| stash.iter().find(|c| c.is_for(stx)))
                 .collect();
             let mine = mine.ok_or("an edited command was not recorded")?;
-            Ok::<_, String>(
-                mine.iter()
-                    .all(|c| c.settled())
-                    .then(|| mine.iter().map(|c| c.recording()).collect()),
-            )
+            Ok::<_, String>(mine.iter().all(|c| c.settled()))
         })?;
-        if let Some(recs) = settled {
-            return Ok(recs);
+        if settled {
+            return Ok(());
         }
         if std::time::Instant::now() > deadline {
             return Err("an edited command's recording did not settle".into());
@@ -665,14 +654,8 @@ fn splice(
     }
     // Every later line moves by as many lines as the edit adds, its columns kept.
     let shift = Shift::of(&a.old_text, &a.new_text, &a.edit, spans[i].0, spans[j].0)?;
-    let replaced: Vec<Arc<Recording>> = spans[i..j]
-        .iter()
-        .map(|s| a.recs.get(&(s.0 as u64)).cloned())
-        .collect::<Option<_>>()
-        .ok_or("an edited command was not recorded")?;
-    // The new edited commands' recordings, settled once their kernel checks are done: those
-    // collected for their syntax (a version the language server cancelled may have left frames of
-    // its own commands at the same positions), all of them.
+    // The new edited commands, once they and their kernel checks are done: those whose syntax was
+    // collected (a version the language server cancelled may have left frames of its own commands at the same positions), all of them.
     let _ = new_state.env().checked().get();
     // Those of them that start at or after the first edited command's start are the edited ones, each matched to the frame
     // of its own elaboration by its syntax (a version cancelled midway may have left a frame for the same text at the same
@@ -693,19 +676,12 @@ fn splice(
             wanted.push(stx.as_obj().clone());
         }
     }
-    let new_recs = settled_recordings(
-        &wanted,
-        std::time::Duration::from_secs(5),
-        slean_rt::session::interrupted,
-    )?;
-    let old_rec = merged(&replaced);
-    let new_rec = merged(&new_recs);
+    let wait = std::time::Duration::from_secs(5);
+    settle(&wanted, wait, slean_rt::session::interrupted)?;
     let mut effects = rl::changes(
         &oc.state_before(i),
         &oc.state_before(j),
         new_state,
-        Some(&old_rec),
-        Some(&new_rec),
         shift.moved(a.old_len, a.new_len),
     )?;
     // The later commands' states hold the edited commands' `variable` binders and attributes as the
@@ -814,13 +790,11 @@ fn splice(
             return Err("a later command's quotation context may move".into());
         }
     }
-    // The extensions the patch can apply: `declRangeExt`, by the edited constants' keys.
-    let decl_range = decl_range_ext();
-    let decl_range_fp = decl_range
-        .as_ref()
-        .map(|e| slean_record::keyed::ext_fp(&lean_types::compat::env_ext_name(e)));
+    // The extensions the patch can apply: the declarations' ranges, by their keys, and the modules that the file uses.
+    let [ranges_key, uses_key] =
+        [rl::RANGES, rl::MOD_USES].map(|n| slean_record::keyed::ext_fp(&lean_types::names::of(n)));
     for ext in changed.exts.keys() {
-        if Some(*ext) != decl_range_fp {
+        if ![ranges_key, uses_key].contains(ext) {
             let name = changed.names.get(ext).cloned().unwrap_or_default();
             return Err(format!("the extension {name} changed"));
         }
@@ -849,27 +823,11 @@ fn splice(
     // The patch of a later command's state, the final one's (FR3), and in the language server
     // every spliced command's (FR12): the next version continues from the state of the command
     // before its edit, which must hold the edited constants as they are now.
-    let decl_range_idx = {
-        let ext = decl_range.clone().ok_or("no declRangeExt")?;
-        ext.idx()
-            .to_u64()
-            .and_then(|i| usize::try_from(i).ok())
-            .ok_or("declRangeExt's index")?
-    };
-    let module_doc_idx = ext_named(name!(
-        "_private.Lean.DocString.Extension.0.Lean.moduleDocExt"
-    ))
-    .as_ref()
-    .and_then(ext_idx);
-    let dedup_idx = if effects.dedup_changed {
-        Some(
-            ext_named(name!("_private.Lean.ExtraModUses.0.Lean.extraModUses"))
-                .as_ref()
-                .and_then(ext_idx)
-                .ok_or("no extraModUses")?,
-        )
-    } else {
-        None
+    let decl_range_idx = index_of(rl::RANGES)?;
+    let module_doc_idx = index_of(rl::MODULE_DOCS)?;
+    let dedup_idx = match changed.exts.contains_key(&uses_key) {
+        true => Some(index_of(rl::MOD_USES)?),
+        false => None,
     };
     let (before_i, before_j) = (oc.state_before(i), oc.state_before(j));
     // In the language server, every spliced command's environments get their declaration ranges
@@ -879,15 +837,14 @@ fn splice(
             &before_j,
             &old_final,
             new_state,
-            &names,
+            &effects.ranges,
             decl_range_idx,
             shift,
         )?))
     } else {
         None
     };
-    // The edited constants' declaration ranges, as the new run has them (the recordings' key
-    // writes do not always tell a moved range: every added name is put in place), and the later
+    // The declaration ranges that the edited commands changed, as the new run has them, and the later
     // commands' ones moved by the edit's lines.
     let ranges = |env: lean_types::lean::environment::LeanEnvironment|
      -> Result<lean_types::lean::environment::LeanEnvironment, String> {
@@ -900,7 +857,7 @@ fn splice(
             env,
             new_state.env(),
             decl_range_idx,
-            &names,
+            &effects.ranges,
         )?;
         if !shift.is_none() {
             env = moved_entries(|lost| {
@@ -927,11 +884,10 @@ fn splice(
         )?;
         env = ranges(env)?;
         // The later commands' module documentation, moved by the edit's lines.
-        if !shift.is_none()
-            && let Some(idx) = module_doc_idx
-        {
+        if !shift.is_none() {
+            let (idx, before) = (module_doc_idx, before_j.env());
             env = moved_entries(|lost| {
-                crate::env::environment::map_later_list_entries(env, before_j.env(), idx, &|d| {
+                crate::env::environment::map_later_list_entries(env, before, idx, &|d| {
                     shift.module_doc(d).unwrap_or_else(|| lost(d))
                 })
             })?;
@@ -1077,14 +1033,16 @@ fn splice(
     }
     // The declarations the spliced commands added, whose ranges the `.ilean` reads from their
     // commands' own environments ([`ilean_shift`]).
-    let decls: HashSet<String> = match decl_range.as_ref().and_then(ext_idx) {
-        Some(idx) if a.ilean && (delta != 0 || !shift.is_none()) => {
-            crate::env::environment::later_keys(old_final.env(), oc.state_before(j).env(), idx)
-                .iter()
-                .map(Name::to_string)
-                .collect()
-        }
-        _ => HashSet::new(),
+    let decls: HashSet<String> = match a.ilean && (delta != 0 || !shift.is_none()) {
+        true => crate::env::environment::later_keys(
+            old_final.env(),
+            oc.state_before(j).env(),
+            decl_range_idx,
+        )
+        .iter()
+        .map(Name::to_string)
+        .collect(),
+        false => HashSet::new(),
     };
     log(&format!(
         "{}spliced {count} later commands in {:.1} ms ({} constants patched, the linters of {linted} run again)",
@@ -1211,25 +1169,13 @@ fn any_message(t: &SnapshotTree, is: &dyn Fn(&BaseMessage<MessageData>) -> bool)
             .any(|c| any_message(&c.task().get(), is))
 }
 
-/// An extension's index in the environments' extension arrays.
-fn ext_idx(e: &EnvExtension<Obj>) -> Option<usize> {
-    e.idx().to_u64().and_then(|i| usize::try_from(i).ok())
-}
-
-/// The registered extension named `name`.
-fn ext_named(name: NameLit) -> Option<EnvExtension<Obj>> {
-    let exts = lean_obj::LArray::<EnvExtension<Obj>>::from_obj(
-        lean_obj::monad::LeanRef::<Obj>::new(
-            crate::lean_globals::lean::environment::ENV_EXTENSIONS_REF
-                .get()
-                .clone(),
-        )
-        .map(|r| r.get())
-        .unwrap_or_else(|| lean_obj::LArray::<Obj>::new().into_obj()),
-    );
+/// The index of Lean's own extension `name` in the environments' extension arrays.
+fn index_of(name: NameLit) -> Result<usize, String> {
+    let exts = crate::env::environment::env_extensions();
     exts.iter()
-        .find(|e| lean_types::names::is(&lean_types::compat::env_ext_name(e), name))
-        .cloned()
+        .find(|e| lean_types::names::is(&lean_types::compat::env_ext_name(*e), name))
+        .and_then(|e| e.idx().to_small())
+        .ok_or_else(|| format!("no extension {}", names::Name::from(name)))
 }
 
 /// spec 043 FR12: the declaration ranges of a language-server splice's environments (every spliced
@@ -1238,14 +1184,14 @@ struct RangeShift {
     views: [RangeView; 2],
 }
 
-/// One view of [`RangeShift`]: the map of the environment before the later commands, the edited
-/// constants' ranges as the new run has them; the later declarations in source order, their ranges
-/// moved by the edit's lines; and the maps of the prefixes of them seen so far, each built from the
-/// one before it. An environment's map that holds the base's keys and a prefix of the later ones
-/// gets that prefix's map: N spliced commands cost N insertions, not N maps of the whole file
-/// (500 later commands: 700 ms otherwise).
+/// One view of [`RangeShift`]: how many keys the environment before the later commands had; the later
+/// declarations in source order, their ranges moved by the edit's lines; and the maps of the prefixes
+/// of them seen so far, each built from the one before it, the first from that environment's map with the
+/// ranges that the edit changed as the new run has them. An environment's map that had the keys from before and
+/// a prefix of the later ones gets that prefix's map: N spliced commands cost N insertions, not N maps
+/// of the whole file (500 later commands: 700 ms otherwise).
 struct RangeView {
-    base_size: usize,
+    size_before: usize,
     later: Vec<(lean_types::init::prelude::Name, Obj)>,
     prefixes: Vec<
         lean_types::lean_std::data::tree_map::basic::TreeMap<lean_types::init::prelude::Name, Obj>,
@@ -1307,7 +1253,7 @@ impl RangeShift {
             // order: a prefix of these is taken only where a map has the very names in it
             later.sort_by_key(|e| e.0);
             views.push(RangeView {
-                base_size: base.size().to_small().ok_or(LOST)?,
+                size_before: bm.size().to_small().ok_or(LOST)?,
                 later: later.into_iter().map(|(_, k, x)| (k, x)).collect(),
                 prefixes: vec![base],
             });
@@ -1348,7 +1294,7 @@ impl RangeView {
     > {
         use slean_rt::containers::TreeMapExt as _;
         let cmp = slean_rt::containers::name::quick_cmp;
-        let p = m.size().to_small()?.checked_sub(self.base_size)?;
+        let p = m.size().to_small()?.checked_sub(self.size_before)?;
         if p > self.later.len() || !self.later[..p].iter().all(|(k, _)| m.contains(cmp, k)) {
             return None;
         }
@@ -1447,20 +1393,6 @@ fn shift_command(c: CommandParsedSnapshot, shift: Said) -> Option<CommandParsedS
                 .with_report_snap(ps),
         ),
     )
-}
-
-/// `declRangeExt`, as an environment extension.
-fn decl_range_ext() -> Option<EnvExtension<Obj>> {
-    use lean_types::lean::env_extension::{
-        MapDeclarationExtension, MapDeclarationExtensionApi as _,
-    };
-    let ext = crate::lean_globals::lean::declaration_range::DECL_RANGE_EXT
-        .get()
-        .clone();
-    let pext = MapDeclarationExtension::<Obj>::cast_ref(ext.as_obj())
-        .to_persistent_env_extension()
-        .clone();
-    Some(::lean_obj::retype(pext.to_env_extension().clone()))
 }
 
 /// `cmd` with its result's command state `s`.

@@ -4,6 +4,9 @@ holds a scalar (read without taking it out of the slot) or an object. Writer tas
 flag and count with `modify` (scalars), and log to a list (an object), while reader tasks poll the
 flag and the counter. A reader must never see the counter go down, and the final values are the
 writers' totals.
+
+What the flag holds when all are done is up to how the threads' steps fall between each other, so it's
+set once more before it's printed.
 -/
 
 def run : IO String := do
@@ -33,6 +36,7 @@ def run : IO String := do
     match r.get with
     | .ok (monotone, bounded) => ok := ok && monotone && bounded
     | .error _ => ok := false
+  flag.set true
   return s!"flag: {← flag.get}, count: {← count.get}, log: {(← log.get).length}, readers ok: {ok}"
 
 #eval run

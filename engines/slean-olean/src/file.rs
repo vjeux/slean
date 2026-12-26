@@ -193,6 +193,34 @@ impl Opened {
         self.held.told
     }
 
+    /// What it is by now: another one than [`Opened::id`] once something was changed.
+    pub fn id_now(&self) -> io::Result<FileId> {
+        Ok(FileId::of(&self.file.metadata()?))
+    }
+
+    /// And what that tells of its later changes ([`told_of`]): asked by a descriptor of its own, which is closed again ([`told`] says
+    /// why), without anything from the heap. (The file's path may lead to another one by now.)
+    pub fn told_now(&self) -> io::Result<(FileId, Told)> {
+        #[cfg(target_os = "linux")]
+        {
+            use std::io::Write as _;
+            use std::os::fd::FromRawFd as _;
+            let mut path = [0; 40];
+            write!(&mut path[..39], "/proc/self/fd/{}", self.file.as_raw_fd())?;
+            // SAFETY: a NUL-terminated path; the new descriptor is the file's alone.
+            let file = unsafe {
+                let fd = libc::open(path.as_ptr().cast(), libc::O_RDONLY | libc::O_CLOEXEC);
+                match fd < 0 {
+                    true => return Err(io::Error::last_os_error()),
+                    false => std::fs::File::from_raw_fd(fd),
+                }
+            };
+            told_of(&file)
+        }
+        #[cfg(not(target_os = "linux"))]
+        told_of(&self.file)
+    }
+
     /// Which file it is, whatever is written into it since.
     pub fn place(&self) -> Place {
         self.held.place

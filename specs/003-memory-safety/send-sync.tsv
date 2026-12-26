@@ -43,3 +43,5 @@ engines/slean-term/src/store.rs	Shard	Sync	no-lean-object	a hash index shard of 
 ports/slean-leanobj/src/port.rs	Step	Sync	static-object	an init step of a module's static schedule (spec 002 FR5): symbol names, a forcer's address and the address of the module's global it stores, which only the module's initializers write, on the one thread initializers run on
 ports/slean-ir-capi/src/lib.rs	NamesOfLibraries	Send	no-lean-object	what the code of loaded libraries gets by its names in C: addresses, only compared
 ports/slean-ir-capi/src/lib.rs	NamesOfLibraries	Sync	no-lean-object	what the code of loaded libraries gets by its names in C: addresses, only compared
+engines/slean-pages/src/memory.rs	Zeros	Send	no-lean-object	plain memory of the process's own, read and written by atomic operations
+engines/slean-pages/src/memory.rs	Zeros	Sync	no-lean-object	plain memory of the process's own, read and written by atomic operations
