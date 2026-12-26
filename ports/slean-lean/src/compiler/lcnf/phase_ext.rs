@@ -37,9 +37,8 @@ fn empty_state_inst() -> lean_types::init::prelude::Inhabited<Obj> {
 /// The recording key of a `DeclExt` or `SigExt` (a `PersistentEnvExtension`): the name of its
 /// `toEnvExtension`.
 fn persistent_fp(ext: &Obj) -> Fp {
-    let ext = ext
-        .downcast::<environment::kinds::PersistentEnvExtension<Obj, Obj, Obj>>()
-        .expect("a DeclExt or SigExt is a PersistentEnvExtension");
+    // a `DeclExt` or `SigExt` is a `PersistentEnvExtension`
+    let ext = ext.cast::<environment::kinds::PersistentEnvExtension<Obj, Obj, Obj>>();
     keyed::ext_fp(
         &lean_types::lean::environment::EnvExtensionApi::name(ext.to_env_extension()).clone(),
     )
@@ -50,8 +49,7 @@ fn impure_fp() -> Fp {
     let ext = crate::lean_globals::lean::compiler::lcnf::phase_ext::IMPURE_EXT
         .get()
         .as_obj()
-        .downcast::<environment::kinds::EnvExtension<Obj>>()
-        .expect("impureExt is an EnvExtension");
+        .cast::<environment::kinds::EnvExtension<Obj>>();
     keyed::ext_fp(&lean_types::lean::environment::EnvExtensionApi::name(ext).clone())
 }
 
