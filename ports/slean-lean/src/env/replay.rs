@@ -64,13 +64,13 @@ fn names_eq(a: &lean_types::List<Name>, b: &lean_types::List<Name>) -> bool {
 /// constructors of an inductive, the constructor itself, a recursor's `all`).
 pub(crate) fn used_constants(c: &ConstantInfo) -> NameSet {
     let cv = to_constant_val(c);
-    let mut s: NameSet = crate::data::util::fold_consts::constants_now(cv.r#type())
+    let mut s: NameSet = crate::data::util::fold_consts::constants(cv.r#type())
         .into_iter()
         .map(QName)
         .collect();
     match crate::data::vocab::declaration::value_q(c.clone(), true).get() {
         Some(v) => s.extend(
-            crate::data::util::fold_consts::constants_now(v)
+            crate::data::util::fold_consts::constants(v)
                 .into_iter()
                 .map(QName),
         ),

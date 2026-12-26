@@ -223,12 +223,7 @@ pub fn ensure_no_rec_fn(m: &mut MetaM<'_>, rec_fn_names: LArray<Name>, e: Expr) 
 /// `eraseRecAppSyntaxExpr e`: the `RecApp` annotations with syntax removed.
 #[lean_obj::lean_export("Lean.Elab.eraseRecAppSyntaxExpr", boxed)]
 pub fn erase_rec_app_syntax_expr(m: &mut CoreM<'_>, e: Expr) -> Result<Expr> {
-    // a value whose summary saw no `mdata` has no annotation (spec 023 FR9)
-    let no_mdata =
-        crate::data::util::fold_consts::summary_if_known(&e).is_some_and(|s| !s.has_mdata);
-    if no_mdata
-        || slean_leanobj::for_each::find(&e, crate::elab::rec_app_syntax::has_rec_app_syntax)
-            .is_none()
+    if slean_leanobj::for_each::find(&e, crate::elab::rec_app_syntax::has_rec_app_syntax).is_none()
     {
         return Ok(e);
     }

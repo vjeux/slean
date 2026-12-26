@@ -1,7 +1,6 @@
-/-! spec 023 FR10: the `linter.unusedSectionVars` check skips its `hasSorry` walks when a
-declaration has no section variables, with the same messages: a theorem that includes an unused
-section variable is linted, one whose proof uses `sorry` is not, and declarations with no section
-variables (definitions, examples, theorems in a section without `variable`s) are never linted. -/
+/-! spec 023 FR9: which declarations the `linter.unusedSectionVars` check says something of: a theorem that includes an
+unused section variable, not one whose proof uses `sorry`, and none without section variables (definitions, examples,
+theorems in a section without `variable`s). -/
 
 section
 variable (n : Nat) (h : n = n)
