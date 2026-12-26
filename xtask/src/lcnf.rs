@@ -304,18 +304,25 @@ mod tests {
     /// spec 048 FR17: a step that isn't what the proved pass makes of its choices fails, and so does one fewer, or a function without its code.
     #[test]
     fn a_step_that_is_not_the_proved_passs_fails() {
-        let right = "pass simp 1 1\nproved extractClosed 3854 3854 41183 41183\n";
-        assert!(as_proved(right).unwrap().contains("the 3854 steps"));
+        // (each Lean version has steps and functions of its own number)
+        let [(pass, steps, codes)] = PROVED;
+        let said =
+            |of: [usize; 4]| format!("proved {pass} {}\n", of.map(|n| n.to_string()).join(" "));
+        let right = format!("pass simp 1 1\n{}", said([steps, steps, codes, codes]));
+        assert!(
+            as_proved(&right)
+                .unwrap()
+                .contains(&format!("the {steps} steps"))
+        );
         for other in [
-            "proved extractClosed 3854 3853 41183 41183\n",
-            "proved extractClosed 3853 3853 41183 41183\n",
-            "proved extractClosed 3854 3854 41183 41182\n",
-            "",
+            said([steps, steps - 1, codes, codes]),
+            said([steps - 1, steps - 1, codes, codes]),
+            said([steps, steps, codes, codes - 1]),
+            String::new(),
         ] {
-            assert!(as_proved(other).unwrap_err().contains("not"), "{other}");
+            assert!(as_proved(&other).unwrap_err().contains("not"), "{other}");
         }
-        let one =
-            format!("{right}NOT AS THE PROVED PASS MAKES IT: A extractClosed f: another code\n");
+        let one = format!("{right}NOT AS THE PROVED PASS MAKES IT: A {pass} f: another code\n");
         assert!(as_proved(&one).unwrap_err().contains("1 times"));
     }
 }
