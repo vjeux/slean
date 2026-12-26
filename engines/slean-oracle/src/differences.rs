@@ -94,6 +94,45 @@ pub fn apply(list: &BTreeMap<(String, String), String>, corpus: &str, results: &
     }
 }
 
+/// What a build with AddressSanitizer may say otherwise because it's slow, and no other build: the corpus, the test, all that differs as it's
+/// told, and why. Any other text of that test is a failure as before, one with a report of the sanitizer in it for one.
+const OF_A_SANITIZER: &[(&str, &str, &str, &str)] = &[
+    // Difference-Approved: coordinator, Dec 26 2026. A task that slept 300 ms asks whether one that slept 50 ms is done. The first question to the
+    // native engine on a task's thread frees the environment kept of the last one there, which takes this build 330 to 430 ms.
+    (
+        "lean-tests",
+        "tests/elab/task_iterators.lean",
+        "output differs from the reference's (- reference, + slean):
++Results: [(sorry, false), (exact, false), (skip, false)]
++FAILED: Task 1 did not see Task 2 complete (suggests sequential execution)
++task_iterators.lean:272:0-272:11: error: ❌️ Docstring on `#guard_msgs` does not match generated message:
++
++- info: Results: [(sorry, true), (exact, false), (skip, false)]
++- PASSED: Task 1 observed Task 2 completed (parallel execution verified)
+++ info: Results: [(sorry, false), (exact, false), (skip, false)]
+++ FAILED: Task 1 did not see Task 2 complete (suggests sequential execution)",
+        "a test by the clock, on a build with AddressSanitizer",
+    ),
+];
+
+/// Declines what differs in [`OF_A_SANITIZER`]'s way alone, where the slean that ran is such a build (`sanitizer`). It's chance whether such a
+/// test is lost: one that passes is right.
+pub fn apply_of_a_sanitizer(sanitizer: bool, corpus: &str, results: &mut [ItemResult]) {
+    let corpus = crate::deferred::list_corpus(corpus);
+    for r in results
+        .iter_mut()
+        .filter(|r| sanitizer && r.status == Status::Fail)
+    {
+        let is = |(c, id, detail, _): &&(&str, &str, &str, &str)| {
+            (*c, *id, *detail) == (corpus, r.id.as_str(), r.detail.trim_end())
+        };
+        if let Some((.., why)) = OF_A_SANITIZER.iter().find(is) {
+            r.status = Status::Declined;
+            r.decline_reason = Some(format!("{REASON}: {why}"));
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -248,6 +287,37 @@ mod tests {
             apply(&list, "lean-tests", &mut rs);
             let reason = listed.then_some("difference: No check (DIFFERENCES.md)");
             assert_eq!(rs[0].decline_reason.as_deref(), reason, "{detail}");
+        }
+    }
+
+    /// spec 040 FR88: what a build with the sanitizer may say otherwise is that whole text of that test on such a build. It fails on any other
+    /// build, with a line more or less, as another test, and where the run ended otherwise; and where the test passes it's right.
+    #[test]
+    fn what_a_sanitizer_makes_late_excuses_itself_alone() {
+        for (corpus, id, detail, _) in OF_A_SANITIZER {
+            let of = |sanitizer: bool, corpus: &str, id: &str, status: Status, detail: &str| {
+                let mut rs = [result(id, status, detail)];
+                apply_of_a_sanitizer(sanitizer, corpus, &mut rs);
+                rs[0].status
+            };
+            assert_eq!(of(true, corpus, id, Status::Fail, detail), Status::Declined);
+            assert_eq!(of(true, corpus, id, Status::Pass, ""), Status::Pass);
+            assert_eq!(of(false, corpus, id, Status::Fail, detail), Status::Fail);
+            let less = detail.rsplit_once('\n').unwrap().0;
+            let report = format!("{detail}\n+==1==ERROR: AddressSanitizer: heap-use-after-free");
+            let ended = format!("exit: reference exit code 0, slean exit code 1\n{detail}");
+            for other in [less, &report, &ended, "output differs"] {
+                assert_eq!(of(true, corpus, id, Status::Fail, other), Status::Fail);
+            }
+            let another = "tests/elab/task_iterators2.lean";
+            assert_eq!(
+                of(true, corpus, another, Status::Fail, detail),
+                Status::Fail
+            );
+            assert_eq!(
+                of(true, "slean-tests", id, Status::Fail, detail),
+                Status::Fail
+            );
         }
     }
 

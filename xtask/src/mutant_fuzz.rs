@@ -748,6 +748,8 @@ enum Verdict {
         reference: Ran,
         slean: Ran,
     },
+    /// They differ in what is [`KNOWN`] of this file, and in nothing else.
+    Known,
 }
 
 /// Whether a message begins with this line: its place, then what it is.
@@ -874,6 +876,29 @@ fn again(
 
 /// How a process of either side ends that finds no memory.
 const OUT_OF_MEMORY: &str = "INTERNAL PANIC: out of memory";
+
+/// An exception that ends slean's process and is known, by the test's file: what it says, which is a line of the reference's messages. Any other
+/// file is not excused, nor any other exception in this one, nor an end in which slean says anything else.
+const KNOWN: &[(&str, &str)] = &[
+    // Difference-Approved: coordinator, Dec 26 2026. An unexpander whose pattern is broken (`| => …`) runs into `unreachable!`. Lean's shell catches
+    // that on its main thread: it prints the messages from before, says so and ends with exit code 1. Here nothing catches it, and those messages are
+    // lost (as in 1.19.0). The entry goes with the repair.
+    ("unexpander.lean", "unreachable code"),
+];
+
+/// How the C++ runtime says that nothing caught an exception of Lean's, in front of what it says.
+const UNCAUGHT: &str = "libc++abi: terminating due to uncaught exception of type lean::exception: ";
+
+/// Whether slean ended on `file` by the exception that is [`KNOWN`] of it, which the reference reports, and said nothing else.
+fn is_known(file: &str, reference: &Ran, slean: &Ran) -> bool {
+    KNOWN.iter().any(|(f, says)| {
+        *f == file
+            && reference.0 == End::Code(1)
+            && reference.1.lines().any(|l| l == *says)
+            && slean.0 == End::Crash
+            && slean.1.trim().strip_prefix(UNCAUGHT) == Some(*says)
+    })
+}
 
 /// The verdict on a case that `reference` and `slean` run for so long at most. What the reference finishes slean has to finish: with five
 /// times the time where it doesn't at first, as on a busy machine. Nothing excuses a crash of slean's but the reference's own, or that it
@@ -1041,7 +1066,12 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
             true => side.typed(&dir, &c.file, &[&c.text, &c.mutant, &c.text], c.waits, t),
             false => side.run(&dir, &c.file, t),
         };
-        let verdict = compare(timeout, |t| says(&sides[0], t), |t| says(&sides[1], t))?;
+        let verdict = match compare(timeout, |t| says(&sides[0], t), |t| says(&sides[1], t))? {
+            Verdict::Different { reference, slean } if is_known(&c.file, &reference, &slean) => {
+                Verdict::Known
+            }
+            v => v,
+        };
         let _ = std::fs::remove_dir_all(&dir);
         let Verdict::Different { reference, slean } = &verdict else {
             return Ok((verdict, None));
@@ -1075,6 +1105,9 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
             Verdict::Varies => "the reference says something else each time",
             Verdict::Heartbeats { only_slean: true } => "only slean comes to a limit of heartbeats",
             Verdict::Heartbeats { .. } => "a limit of heartbeats is reached elsewhere",
+            Verdict::Known => {
+                "slean ends by an exception that the reference reports, which is known of this file"
+            }
         };
         println!("not compared: case {k}, {}, {}: {why}", c.file, c.edit);
     }
@@ -1249,6 +1282,39 @@ mod tests {
             let why = Verdict::Crashed(OUT_OF_MEMORY.to_string());
             assert_eq!(told(out_of_memory.clone(), slean), why);
         }
+    }
+
+    /// spec 040 FR125: what is known is one exception in one test. Another file with it is a difference, another exception, and anything beside it.
+    #[test]
+    fn a_known_end_excuses_itself_alone() {
+        let reference = says(1, "f.lean:13:49: error: unexpected token\nunreachable code");
+        let ended = |what: &str| (End::Crash, format!("{UNCAUGHT}{what}\n"));
+        let file = "unexpander.lean";
+        assert!(is_known(file, &reference, &ended("unreachable code")));
+        assert!(!is_known(
+            "coe.lean",
+            &reference,
+            &ended("unreachable code")
+        ));
+        assert!(!is_known(file, &reference, &ended("incomplete case")));
+        assert!(!is_known(
+            file,
+            &reference,
+            &ended("unreachable code\nmore")
+        ));
+        let other = says(1, "f.lean:13:49: error: unexpected token");
+        assert!(!is_known(file, &other, &ended("unreachable code")));
+        assert!(!is_known(
+            file,
+            &says(0, "unreachable code"),
+            &ended("unreachable code")
+        ));
+        let panics = (
+            End::Crash,
+            "slean: Rust panic: unreachable code".to_string(),
+        );
+        assert!(!is_known(file, &reference, &panics));
+        assert!(differs(told(reference, ended("unreachable code"))));
     }
 
     /// spec 040 FR125: a limit of heartbeats that is reached elsewhere is no difference, and what differs above it is one.
