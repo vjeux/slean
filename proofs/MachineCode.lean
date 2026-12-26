@@ -8279,17 +8279,17 @@ theorem abs_of_an_object (toNat neg : Mem → BitVec 64 → Mem × BitVec 64) (l
   simp only [object_last hv, Bool.false_eq_true, ↓reduceIte, e1, e2, decide_eq_true_eq]
   rw [← h1]
   by_cases hb : ((lt m v (iconst 64 0x1)).2 != 0) = true
-  · rw [ite_eq_left hb, ite_eq_left hb]
+  · rw [if_pos hb, if_pos hb]
     by_cases c : (band (neg (lt m v (iconst 64 0x1)).1 v).2 (iconst 64 0x1) != 0) = true
-    · rw [ite_eq_left c, ite_eq_left c]; rfl
-    · rw [ite_eq_right c, ite_eq_right c]; rfl
-  · rw [ite_eq_right hb, ite_eq_right hb, counted]
+    · rw [if_pos c, if_pos c]; rfl
+    · rw [if_neg c, if_neg c]; rfl
+  · rw [if_neg hb, if_neg hb, counted]
     by_cases c1 : 0 < (load 32 (lt m v (iconst 64 0x1)).1 v 0).toInt
-    · rw [ite_eq_left c1, ite_eq_left c1]; rfl
-    · rw [ite_eq_right c1, ite_eq_right c1]
+    · rw [if_pos c1, if_pos c1]; rfl
+    · rw [if_neg c1, if_neg c1]
       by_cases c2 : 0x90000000 < (load 32 (lt m v (iconst 64 0x1)).1 v 0).toNat
-      · rw [ite_eq_left c2, ite_eq_left c2]; rfl
-      · rw [ite_eq_right c2, ite_eq_right c2]; rfl
+      · rw [if_pos c2, if_pos c2]; rfl
+      · rw [if_neg c2, if_neg c2]; rfl
 
 /-- The number without its sign. -/
 theorem lean_nat_abs_right (toNat neg : Mem → BitVec 64 → Mem × BitVec 64) (lt : Mem → BitVec 64 → BitVec 64 → Mem × BitVec 8) (m : Mem) (i : Int)
@@ -8349,11 +8349,11 @@ theorem divides {n : BitVec 32} {j : Int} (hj : IsSmallInt j) (h : j ≠ 0) :
     exact Int.natAbs_eq_zero.mp this)
   have hl := n.isLt
   constructor
-  · rw [udiv, ite_eq_right hz]
+  · rw [udiv, if_neg hz]
     refine congrArg some (BitVec.eq_of_toNat_eq ?_)
     show (n / iabs (BitVec.ofInt 32 j)).toNat = _
     rw [BitVec.toNat_udiv, abs_word hj, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (Nat.lt_of_le_of_lt (Nat.div_le_self _ _) hl)]
-  · rw [urem, ite_eq_right hz]
+  · rw [urem, if_neg hz]
     refine congrArg some (BitVec.eq_of_toNat_eq ?_)
     show (n % iabs (BitVec.ofInt 32 j)).toNat = _
     rw [BitVec.toNat_umod, abs_word hj, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (Nat.lt_of_le_of_lt (Nat.mod_le _ _) hl)]
