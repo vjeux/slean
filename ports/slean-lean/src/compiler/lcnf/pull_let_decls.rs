@@ -21,6 +21,10 @@ use lean_types::prelude::*;
 
 type Res<T> = Result<T, Exception>;
 
+fn decidable() -> Name {
+    Name::str(Name::anonymous(), LString::new("Decidable"))
+}
+
 /// `LetDecl.dependsOn s`, or it has its type by a hypothesis of `s` (spec 023 FR126).
 fn let_depends_on(d: &LetDecl, s: &FVarSet) -> bool {
     code_decl_depends_on(s, &CodeDecl::r#let(d.clone())) || casts::depend_on(d.fvar_id(), s)
@@ -148,8 +152,7 @@ impl Pull<'_> {
         match code.view() {
             CodeView::Cases { cases } => {
                 // v4.34.1: nothing is pulled out of a `cases` on `Decidable`.
-                let decidable = Name::str(Name::anonymous(), LString::new("Decidable"));
-                if cases.type_name() == &decidable {
+                if *cases.type_name() == decidable() {
                     return Ok(code.clone());
                 }
                 let alts = cases.alts().clone();
@@ -242,9 +245,10 @@ pub fn decl_pull_instances(m: &mut CompilerM<'_>, decl: Decl) -> Res<Decl> {
             LetValueView::Fvar { args, .. } if erased_arg(args) => return Ok(false),
             _ => {}
         }
-        if crate::compiler::lcnf::types::is_class_q(m.inner_mut(), let_decl.r#type()).is_some() {
-            // spec 023 FR127
-            return early.may_be(m, let_decl.value());
+        let class = crate::compiler::lcnf::types::is_class_q(m.inner_mut(), let_decl.r#type());
+        if let Some(class) = class {
+            // spec 023 FR127. (A decision goes where Lean takes it: up to v4.34.1 out of its branch, whatever computing it does.)
+            return Ok(class == decidable() || early.may_be(m, let_decl.value())?);
         }
         if let LetValueView::Proj { r#struct, .. } = let_decl.value().view() {
             return Ok(candidates.contains(&FKey(r#struct.clone())));
