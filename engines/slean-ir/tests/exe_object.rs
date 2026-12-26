@@ -3650,10 +3650,7 @@ fn a_program_initializes_lean_where_its_c_does() {
             true => "public ",
             false => "",
         };
-        // (4.33.1's C says it only of a module with a `main`; an object says it of each)
-        let text = format!(
-            "{imports}{public}def {m}.x : Nat := 1\n{public}def main : IO Unit := pure ()\n"
-        );
+        let text = format!("{imports}{public}def {m}.x : Nat := 1\n");
         std::fs::write(dir.join(format!("{m}.lean")), text).unwrap();
         let [olean, c, lean] = ["olean", "c", "lean"].map(|x| format!("{m}.{x}"));
         run(Command::new(sysroot.join("bin").join("lean"))
@@ -3664,6 +3661,13 @@ fn a_program_initializes_lean_where_its_c_does() {
         let name = slean_ir::name::Name::from_dotted(m);
         slean_ir::exe_object::module_object(&name, &search, &object, None)
             .unwrap_or_else(|e| panic!("{m}: {e}"));
+        // (4.33.1's C says it only of a module with a `main`: of this one with such a function, in a file that nobody imports)
+        let main = format!("{imports}{public}def main : IO Unit := pure ()\n");
+        std::fs::write(dir.join("Main.lean"), main).unwrap();
+        run(Command::new(sysroot.join("bin").join("lean"))
+            .args(["-c", &c, "Main.lean"])
+            .current_dir(&dir)
+            .env("LEAN_PATH", &dir));
         let c = std::fs::read_to_string(dir.join(c)).unwrap();
         let in_c = c.contains("lean_initialize();");
         assert_ne!(in_c, c.contains("lean_initialize_runtime_module();"), "{m}");
