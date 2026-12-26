@@ -489,8 +489,6 @@ pub fn lean_internal_get_hardware_concurrency(_unit: Owned) -> u32 {
 pub fn lean_internal_enable_debug(_tag: Borrowed<'_>) {}
 /// The libuv version Lean v4.36.0 bundles: 1.48.0.
 const LIBUV_VERSION: u32 = 0x013000;
-/// The OpenSSL version Lean v4.36.0 bundles: 3.6.0.
-const OPENSSL_VERSION: u32 = 0x30600000;
 
 /// `Lean.libUVVersionFn`: the version of the libuv Lean bundles.
 #[abi(frame)]
@@ -500,7 +498,7 @@ pub fn lean_libuv_version(_unit: Owned) -> Owned {
 /// `Lean.openSSLVersionFn`: the version of the OpenSSL Lean bundles.
 #[abi(frame)]
 pub fn lean_openssl_version(_unit: Owned) -> Owned {
-    Owned::nat(OPENSSL_VERSION as u64)
+    Owned::nat(u64::from(slean_base::lean_release::OPENSSL))
 }
 
 // ---------------------------------------------------------------------------------------------
