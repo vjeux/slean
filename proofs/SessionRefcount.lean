@@ -14,6 +14,7 @@ Models and formally proves the memory-safety and isolation properties of:
   spec 010 FR53, `lean_st_ref_get`/`take`/`put`/`swap`)
 - `engines/lean-obj/src/obj.rs` (`Obj::make_mut` exclusive `-1 -> +1` demotion + Acquire fence)
 - `engines/lean-obj/src/threads.rs` (`Shared`, `Persistent`, `PersistentCell`)
+- `engines/slean-olean-abi/src/import.rs` (`Life::Shared`: the cells and arrays of an import's maps that begin with the count -1)
 - `engines/slean-rt-core/src/session.rs` (`enable`, `freeze`, `run_pristine_tracking`, `GLOBAL_CELL`
   copy-on-write `Session::cell`, `Bound` RAII nesting, sharded `TASKS` accounting, `Session::drop`,
   spec 044 FR1–FR4, FR9–FR10, DEC-8, OQ2)
@@ -29,6 +30,8 @@ Models and formally proves the memory-safety and isolation properties of:
   transition system (arbitrary unbounded `ObjId`, `ThreadId`, `RefId`), proving exact reference
   accounting, ST thread-locality, MT-closedness, no-UAF/no-double-free, and soundness of
   `Obj::make_mut`'s exclusive MT-to-ST (`-1 -> +1`) demotion.
+  An object that's made with the count -1 of what's shared already is one that was made and then marked
+  (`shared_at_once`), which is how an import makes its maps for a session.
 - **Part 4:** Parametric `Session` lifecycle, `GLOBAL_CELL` COW isolation, thread-scoped
   `run_pristine_tracking`, `Bound` RAII restoration, and sharded `TASKS` accounting.
 - **Part 5:** Axiom checks (`#print axioms`) confirming only standard Lean 4 axioms.
@@ -2123,6 +2126,41 @@ theorem graphInv_reachable {threads : List ThreadId} {s : GraphState}
   | init => exact graphInv_init hnd
   | step _ hst ih => exact graphInv_step ih hst
 
+/-- An object `o` that the thread `t` makes of the shared objects `cs`, one of its references each, and that has the count -1 from its first
+    moment (`build_maps` with `Life::Shared`, `engines/slean-olean-abi/src/import.rs`: a map's cell, its array of buckets, its pair of
+    size and array). The array is begun before its cells, and several threads fill it, each the buckets that are its own. Nobody looks at its count
+    until they have ended: so it's as if it were made then, of the cells that they hand over (`sendShared`). -/
+def gsAllocShared (t : ThreadId) (o : ObjId) (cs : List ObjId) (s : GraphState) : GraphState :=
+  { gsAllocSt t o cs s with objs := upd s.objs o { mode := .mt 1, children := cs } }
+
+/-- The count that it begins with is the one that `lean_mark_mt` would have written. -/
+theorem shared_begins_with_minus_one : markMtWord 1 = RC_MOD - 1 := by decide
+
+/-- **Theorem 3.0 (`shared_at_once`):** it's the same as making it (`allocSt`) and then marking it (`markMtSet`), if all that it holds is
+    shared. So every theorem here holds of runs that do so. (That what it holds is shared is what the code asks: names and constants that are
+    never freed, whose module's data isn't counted, and cells that were made so before.) -/
+theorem shared_at_once {s : GraphState} {t o : Nat} {cs : List ObjId}
+    (ht : t ∈ s.activeThreads) (ho : (s.objs o).mode = .unalloc) (hcs : ∀ c, countIn c cs ≤ s.handles t c)
+    (shared : ∀ c ∈ cs, (s.objs c).mode.isSharedSafe = true) :
+    ∃ s', GraphStep s s' ∧ GraphStep s' (gsAllocShared t o cs s) := by
+  refine ⟨gsAllocSt t o cs s, .allocSt t o cs ht ho hcs, ?_⟩
+  have same : gsAllocShared t o cs s = gsMarkMtSet (fun x => decide (x = o)) (gsAllocSt t o cs s) := by
+    have objs : upd s.objs o { mode := .mt 1, children := cs } = (gsMarkMtSet (fun x => decide (x = o)) (gsAllocSt t o cs s)).objs := by
+      funext x
+      by_cases h : x = o
+      · subst h; simp [gsMarkMtSet, gsAllocSt]
+      · simp [gsMarkMtSet, gsAllocSt, h]
+    unfold gsAllocShared
+    rw [objs]
+    rfl
+  rw [same]
+  refine .markMtSet t _ (fun x h => ?_) (fun p c h hc => ?_)
+  · have h := of_decide_eq_true h; subst h; exact ⟨1, by simp [gsAllocSt]⟩
+  · have h := of_decide_eq_true h; subst h
+    have hc : c ∈ cs := by simpa [gsAllocSt] using hc
+    have new : c ≠ p := fun e => by have := shared c hc; rw [e, ho] at this; cases this
+    exact .inr (by simpa [gsAllocSt, new] using shared c hc)
+
 /-- **Theorem 3.1 (`hybrid_rc_no_dangling_or_uaf`):**
     In every reachable state of the hybrid ST/MT/Persistent/Sticky runtime, EVERY owned thread
     handle, EVERY child slot of a live object, and EVERY allocated ref cell points to a LIVE
@@ -2858,6 +2896,8 @@ theorem bound_raii_roundtrip (th : ThreadId) (msid : Option SessionId) (s : Sess
 #print axioms exclusive_means_sole_handle
 #print axioms graphInv_step
 #print axioms graphInv_reachable
+#print axioms shared_begins_with_minus_one
+#print axioms shared_at_once
 #print axioms hybrid_rc_no_dangling_or_uaf
 #print axioms hybrid_rc_st_thread_locality_and_mt_closedness
 #print axioms sessInv_reachable

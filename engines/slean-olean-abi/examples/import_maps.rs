@@ -6,7 +6,7 @@
 use slean_base::names;
 use slean_olean::closure::{in_library, open_closure};
 use slean_olean_abi::externs::lean_compacted_region_read;
-use slean_olean_abi::import::build_maps;
+use slean_olean_abi::import::{Life, build_maps};
 // Lean's Init ports: what the runtime takes from Init.
 use slean_init as _;
 use slean_rt::lean::*;
@@ -83,7 +83,7 @@ fn main() {
     let read = t.elapsed();
     let (f0, s0) = usage();
     let t = Instant::now();
-    let maps = unsafe { build_maps(&data, &[], None, false) }.unwrap();
+    let maps = unsafe { build_maps(&data, &[], None, Life::Own) }.unwrap();
     let built = t.elapsed();
     let (f1, s1) = usage();
     let n = maps.constants_to_list().len();
