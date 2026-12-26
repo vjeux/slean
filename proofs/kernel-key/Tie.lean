@@ -85,7 +85,7 @@ def aidOf (d : Dump) : Aid := Id.run do
       | .typed _ x dom body => ((all [dom, body]).filter fun y => x != some y || (a.of dom).contains y, max (a.hv dom) (a.hv body) + 1)
       | .letTyped x ty val body => ((all [ty, val, body]).filter fun y => x != y || (all [ty, val]).contains y,
           max (max (a.hv ty) (a.hv val) + 1) (a.hv body) + 1)
-    let valueOf := if node.isBinder then a.valueOf else a.valueOf.insertIfNew node v
+    let valueOf := a.valueOf.insertIfNew node v
     a := { a with names := a.names.push names, highV := a.highV.push high, valueOf }
   return a
 
