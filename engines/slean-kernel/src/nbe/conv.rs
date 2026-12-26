@@ -89,6 +89,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     /// [`Vk::def_eq`], the comparison inside `more` other calls of Lean's ([`Vk::check_app_v`]).
     #[inline(always)]
     pub(super) fn def_eq_inside(&mut self, t: V, s: V, more: u32) -> R<bool> {
+        self.asks_what_can_differ()?;
         if t == s {
             return Ok(true);
         }
@@ -584,7 +585,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     /// form.
     fn unfold_whnf_core(&mut self, v: V, d: &'a ConstantInfo) -> R<V> {
         match self.unfold_with(v, Some(d))? {
-            Some(u) => super::dbg_scope!(self, "lazy-unfold", self.whnf_core_cheap(u)),
+            Some(u) => super::dbg_scope!(self, "lazy-unfold", self.whnf_core_at(u, true)),
             None => reject("internal error: a delta head that does not unfold"),
         }
     }

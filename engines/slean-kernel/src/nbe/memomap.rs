@@ -97,6 +97,11 @@ impl<K: Key, V: Copy + Default> MemoMap<K, V> {
         }
     }
 
+    /// What it has an entry for, in no order that means anything.
+    pub(crate) fn keys(&self) -> impl Iterator<Item = K> {
+        self.slots.iter().filter(|s| s.0 != 0).map(|s| s.1)
+    }
+
     /// The slot a probe for `h` starts at.
     #[inline(always)]
     fn home(&self, h: u32) -> usize {

@@ -2240,7 +2240,7 @@ fn conversion_verdicts_are_lean_s() {
             }
         }
     }
-    assert_eq!(seen, 352);
+    assert_eq!(seen, 388);
     assert_eq!(
         differs, "",
         "Lean's verdicts on the declarations that differ"

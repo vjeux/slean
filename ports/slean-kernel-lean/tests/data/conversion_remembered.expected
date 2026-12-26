@@ -62,3 +62,39 @@ a field of a variable: in full, learned: accept
 a field of a variable: the other compared, learned: accept
 a field of a variable: compared, learned: reject
 a field of its value: the other compared, learned: accept
+passed by an unfolding: in full: reject
+passed by an unfolding: in full, learned: reject
+passed by an unfolding: compared, learned: accept
+passed by an unfolding: learned, in full: accept
+passed by an unfolding, the first of two: in full: reject
+passed by an unfolding, the first of two: in full, learned: reject
+passed by an unfolding, the first of two: compared, learned: accept
+passed by an unfolding, the first of two: learned, in full: accept
+passed by an unfolding, the second of two: in full: reject
+passed by an unfolding, the second of two: in full, learned: reject
+passed by an unfolding, the second of two: compared, learned: accept
+passed by an unfolding, the second of two: learned, in full: accept
+passed by a lambda's body: in full: reject
+passed by a lambda's body: in full, learned: reject
+passed by a lambda's body: compared, learned: accept
+passed by a lambda's body: learned, in full: accept
+passed by a recursor's rule: in full: reject
+passed by a recursor's rule: in full, learned: reject
+passed by a recursor's rule: compared, learned: accept
+passed by a recursor's rule: learned, in full: accept
+passed by a quotient's function: in full: reject
+passed by a quotient's function: in full, learned: reject
+passed by a quotient's function: compared, learned: accept
+passed by a quotient's function: learned, in full: accept
+passed before a proposition of its own: learned: accept
+passed before a proposition of its own: in full, learned: reject
+passed before a proposition of its own: compared, learned: accept
+passed before `HEq`: learned: accept
+passed before `HEq`: in full, learned: reject
+passed before `HEq`: compared, learned: accept
+passed before `Eq.casesOn`: learned: accept
+passed before `Eq.casesOn`: in full, learned: reject
+passed before `Eq.casesOn`: compared, learned: accept
+passed before a function that's cast: learned: accept
+passed before a function that's cast: in full, learned: reject
+passed before a function that's cast: compared, learned: accept
