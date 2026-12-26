@@ -1127,7 +1127,7 @@ theorem Step.seen (g : Good w s) (st : Step w prog s who s') : s'.seen = s.seen 
     have m' : s.may (w.proc t) p = true := (List.mem_cons.mp n).elim (· ▸ m) (g.texts _ _ m p)
     refine .inr ?_
     show AtOnce.Step w prog _ ⟨_, _, _⟩
-    rw [ite_eq_left m', g.whole _ _ m']
+    rw [if_pos m', g.whole _ _ m']
     exact .system (runs l) h (g.opened _ _ m')
   | store a l h =>
     refine .inr ?_
@@ -3140,7 +3140,7 @@ theorem written_there {l : List Stretch} {bytes : Thing l → Nat → B} {r : Th
       have no : ¬ (r'.place ≤ r.place + k ∧ r.place + k < r'.place + r'.long) := by omega
       rcases h with h | h
       · exact .inl ((List.mem_cons.mp h).resolve_left fun h => e h.symm)
-      · right; show (if _ then _ else zero) = _; rw [ite_eq_right no]; exact h
+      · right; show (if _ then _ else zero) = _; rw [if_neg no]; exact h
 
 /-- What a page is made of, on its own: of any list that has all things that reach into it, in any order, with any others. -/
 def page {l : List Stretch} (bytes : Thing l → Nat → B) (zero : B) (each : Nat) (rows : Nat → List (Thing l)) (p : Nat) (i : Fin each) : B :=
