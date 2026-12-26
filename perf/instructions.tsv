@@ -7,7 +7,7 @@ lean-bench	core/bv-decide	70.8
 lean-bench	core/compiled	117.3
 lean-bench	core/deriving	71.3
 lean-bench	core/grind	33.5
-lean-bench	core/interpreter	109.3
+lean-bench	core/interpreter	104.2
 lean-bench	core/lake-parallel	501.4
 lean-bench	core/omega	20.7
 lean-bench	core/simp	37.7

@@ -1,7 +1,6 @@
 # The limits of `perf/` that went up: of what, the item, from what, to what, and why (spec 040 FR130): `Cause: …`, or, as long as nobody
 # knows it, `Owner: <who>, by <day>: …`. `pre-push` and `land` refuse a commit that raises a limit without a line here. A limit that comes
 # down again has none.
-lean-bench	core/interpreter	103.2	109.3	Owner: md-block, by Dec 28: in 1.13.0, not yet in 1.12.0, all of it in the code that programs run as; raised in `09b58febc3`
 lean-bench	core/lake-parallel	474.8	501.4	Owner: md-block, by Dec 28: between `610e8f6c11` and 1.13.0, Dec 24; raised in `a4ecaec92a`
 start	an empty file	293039961	6667492995	Cause: the image of an import went (`1f8b0ea41a`, vjeux, Dec 18), 0.564 G then; the rest with one pack for Lean's core (`028a45fcfb`, Dec 20), of which each start made every constant
 start	import Lean	897860092	16761034976	Cause: the same two: 0.920 G with the first
