@@ -9,10 +9,12 @@ use crate::compiler::lcnf::basic::{
     FKey, alt_update_code, code_update_alts, code_update_fun, code_update_let, map_mono_m,
 };
 use crate::compiler::lcnf::closure::{self, params_array};
-use crate::compiler::lcnf::compiler_m::{CompilerTrace, find_param};
+use crate::compiler::lcnf::compiler_m::{CompilerTrace, beside_leans, find_param};
+use crate::compiler::lcnf::copies::{self, Kept};
 use crate::compiler::lcnf::fvar_util::{arg_for_fvar, code_for_fvar, let_value_for_fvar};
 use crate::compiler::lcnf::internalize::Internalize;
 use crate::core::rt::core_m::CoreOps;
+use crate::meta_match::util::ExprKey;
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, LString, Nat, Value};
 use lean_types::List;
@@ -32,6 +34,8 @@ use lean_types::monad::CompilerM;
 use lean_types::prelude::*;
 use slean_base::hash::table::{FxHashMap, FxHashSet};
 use slean_rt::containers::hash_map::HashMapExt;
+use std::cell::RefCell;
+use std::rc::Rc;
 
 type Res<T> = Result<T, Exception>;
 
@@ -92,7 +96,14 @@ struct Spec {
     local_spec_param_info: HashMap<Name, LArray<SpecParamInfo>>,
     parent_masks: FxHashMap<Name, LArray<lean_types::Boxed<bool>>>,
     changed: bool,
+    /// Whether it takes no other module's copies ([`Spec::own_copies`]).
+    own_only: bool,
+    /// What [`places_of`] says of the other modules' copies that were asked about.
+    places: RefCell<FxHashMap<Name, Option<Rc<PlacesOf>>>>,
 }
+
+/// How often each place is there.
+type PlacesOf = FxHashMap<ExprKey, usize>;
 
 /// Additions to the context sets, undone when the scope ends.
 #[derive(Default)]
@@ -533,15 +544,24 @@ impl Spec {
         args_new.extend(args.iter().skip(infos.len()).cloned());
         let args_new = LArray::from_vec(args_new);
         let c_step = cls(&["Compiler", "specialize", "step"]);
-        if let Some(cached) = find_spec_cache_q(m.inner(), &key) {
-            if tracing(m, &c_step) {
-                let msg = crate::m!("cached: ", cached.clone());
-                add_trace(m, &c_step, msg)?;
+        let us_of_copy = level_params_new;
+        let make = |m: &mut CompilerM<'_>| {
+            let us_of_copy = us_of_copy.clone();
+            self.mk_spec_decl(m, &decl, us, &arg_mask, &params, &decls, us_of_copy)
+        };
+        let of_call = || copies::of_call(&arg_mask, &params, &decls, &key_body);
+        let is_a_copy = entry.already_specialized();
+        let found = match self.find_copy(m, e, &key, is_a_copy, &decls, &of_call, &make)? {
+            Found::This(cached) => {
+                if tracing(m, &c_step) {
+                    let msg = crate::m!("cached: ", cached.clone());
+                    add_trace(m, &c_step, msg)?;
+                }
+                return Ok(Some(LetValue::r#const(cached, us_new, args_new)));
             }
-            return Ok(Some(LetValue::r#const(cached, us_new, args_new)));
-        }
-        let spec_decl =
-            self.mk_spec_decl(m, &decl, us, &arg_mask, &params, &decls, level_params_new)?;
+            found => found,
+        };
+        let spec_decl = make(m)?;
         let mut parent_mask = Vec::with_capacity(args_new.len());
         for a in args_new.iter() {
             parent_mask.push(match a.view() {
@@ -560,23 +580,21 @@ impl Spec {
                 },
             });
         }
-        cache_spec(m.inner_mut(), key, spec_decl.to_signature().name().clone());
+        // (Lean enters the copy in its table first. Nothing reads that before the copy is finished; an error leaves it there.)
+        let name = spec_decl.to_signature().name().clone();
+        let made = finish(m, spec_decl, true);
+        let first = matches!(found, Found::Nothing);
+        let done = match &made {
+            Ok(d) => Some(d),
+            // (it goes on from here, once the table has the copy)
+            Err(_) => None,
+        };
+        let entry = entry_for(m, key, first, is_a_copy, &decls, done, &of_call)?;
+        cache_spec(m.inner_mut(), entry, name);
+        let spec_decl = made?;
         if let Some(w) = crate::compiler::lcnf::arena::steps::WRITER.get() {
             w.copy_of(spec_decl.to_signature().name(), &decl);
         }
-        crate::compiler::lcnf::phase_ext::decl_save_base(m.inner_mut(), spec_decl.clone())?;
-        let spec_decl = crate::compiler::lcnf::bind::entries::decl_eta_expand(m, spec_decl)?;
-        crate::compiler::lcnf::phase_ext::decl_save_base(m.inner_mut(), spec_decl.clone())?;
-        let spec_decl = crate::compiler::lcnf::simp::decl_simp(
-            m,
-            spec_decl,
-            Config::mk(false, false, false, true),
-        )?;
-        let spec_decl = crate::compiler::lcnf::simp::decl_simp(
-            m,
-            spec_decl,
-            Config::mk(true, true, true, true),
-        )?;
         if tracing(m, &c_step) {
             let pp = crate::compiler::lcnf::pretty_printer::entries::pp_decl(
                 m,
@@ -918,6 +936,232 @@ impl Spec {
     }
 }
 
+/// `specializeApp?`'s last steps with a new copy, which is saved in between if `save`.
+fn finish(m: &mut CompilerM<'_>, d: Decl, save: bool) -> Res<Decl> {
+    use crate::compiler::lcnf::phase_ext::decl_save_base;
+    use crate::compiler::lcnf::simp::decl_simp;
+    if save {
+        decl_save_base(m.inner_mut(), d.clone())?;
+    }
+    let d = crate::compiler::lcnf::bind::entries::decl_eta_expand(m, d)?;
+    if save {
+        decl_save_base(m.inner_mut(), d.clone())?;
+    }
+    let d = decl_simp(m, d, Config::mk(false, false, false, true))?;
+    decl_simp(m, d, Config::mk(true, true, true, true))
+}
+
+/// What there is for a call among the copies made so far.
+enum Found {
+    /// The copy that it takes.
+    This(Name),
+    /// Copies with its key, all of them for other calls.
+    Others,
+    Nothing,
+}
+
+impl Spec {
+    /// spec 023 FR130: looks for the copy that the call `e` takes ([`copies`]). `key` is Lean's, `is_a_copy` says whether the function
+    /// that's called is a copy itself, `decls` are what the call gives it from outside, `of_call` is all that the call says, and `make`
+    /// begins a copy of its own.
+    fn find_copy(
+        &self,
+        m: &mut CompilerM<'_>,
+        e: &LetValue,
+        key: &lean_types::lean::expr::Expr,
+        is_a_copy: bool,
+        decls: &[CodeDecl],
+        of_call: &dyn Fn() -> lean_types::lean::expr::Expr,
+        make: &dyn Fn(&mut CompilerM<'_>) -> Res<Decl>,
+    ) -> Res<Found> {
+        let mut found = Found::Nothing;
+        if let Some(cached) = find_spec_cache_q(m.inner(), key) {
+            // (this module's is right for each call with the key: else it's a `Kept`)
+            let env = m.inner().env();
+            let imported = crate::env::environment::module_idx_for(&env, &cached).is_some();
+            if !imported || !self.own_only && self.is_right(m, e, key, is_a_copy, decls, &cached)? {
+                return Ok(Found::This(cached));
+            }
+            found = Found::Others;
+        }
+        if find_spec_cache_q(m.inner(), &copies::some_with(key)).is_none() {
+            return Ok(found);
+        }
+        let by_call = copies::by_call(key, &of_call());
+        if let Some(cached) = find_spec_cache_q(m.inner(), &by_call) {
+            return Ok(Found::This(cached));
+        }
+        let copy = asked(m, |m| make(m).and_then(|d| finish(m, d, false)))?;
+        let by_copy = copy.map(|d| copies::by_copy(key, &copies::whole(&d)));
+        let cached = by_copy.and_then(|by_copy| find_spec_cache_q(m.inner(), &by_copy));
+        Ok(cached.map_or(Found::Others, Found::This))
+    }
+
+    /// Whether the copy `name`, another module's, is right for the call `e` with `key`, which gives it `decls` from outside. It is if its
+    /// types follow from its values, those of the copies that it calls, too. Where they go beyond them, the function itself has to do so
+    /// (`unsafeCast`), and not what the other module's call has given: the copies that are made for this call alone, whose types follow
+    /// from the values, go beyond them in the same way. (Which parameters a copy of a copy was given isn't known: they're chosen anew in
+    /// each round.)
+    fn is_right(
+        &self,
+        m: &mut CompilerM<'_>,
+        e: &LetValue,
+        key: &lean_types::lean::expr::Expr,
+        is_a_copy: bool,
+        decls: &[CodeDecl],
+        name: &Name,
+    ) -> Res<bool> {
+        use crate::compiler::lcnf::own_types::follow_from_their_values;
+        if is_a_copy || copies::has_two_readings(m, key)? {
+            return Ok(false);
+        }
+        let known = self.places.borrow().get(name).cloned();
+        let theirs = match known {
+            Some(theirs) => theirs,
+            None => {
+                let theirs = asked(m, |m| places_of(m, name, &[]))?;
+                let theirs = theirs.flatten().map(Rc::new);
+                self.places
+                    .borrow_mut()
+                    .insert(name.clone(), theirs.clone());
+                theirs
+            }
+        };
+        let Some(theirs) = theirs else {
+            return Ok(false);
+        };
+        if theirs.is_empty() {
+            return Ok(true);
+        }
+        if asked(m, |m| follow_from_their_values(m, decls))? != Some(true) {
+            return Ok(false);
+        }
+        let ours = asked(m, |m| match self.own_copies(m, e)? {
+            Some((name, made)) => places_of(m, &name, &made),
+            None => Ok(None),
+        })?;
+        let ours = ours.flatten().unwrap_or_default();
+        // (two places can read the same, one of the function's and one of the other call's: so how many there are counts)
+        Ok(theirs
+            .iter()
+            .all(|(place, n)| ours.get(place).is_some_and(|m| n <= m)))
+    }
+
+    /// The copy that the call `e` gets where there's no other module's, with all that's made for the calls in it.
+    fn own_copies(&self, m: &mut CompilerM<'_>, e: &LetValue) -> Res<Option<(Name, Vec<Decl>)>> {
+        // (their names are nobody else's)
+        let own = Name::str(self.decl_name.clone(), LString::new("_own"));
+        let mut s = Spec {
+            scope: self.scope.clone(),
+            ground: self.ground.clone(),
+            under_applied: self.under_applied.clone(),
+            decl_name: own,
+            processed_decls: Vec::new(),
+            working_decls: Vec::new(),
+            local_spec_param_info: self.local_spec_param_info.clone(),
+            parent_masks: self.parent_masks.clone(),
+            changed: false,
+            own_only: true,
+            places: RefCell::default(),
+        };
+        let call = s.specialize_app(m, e)?;
+        s.update_local_spec_param_info(m)?;
+        s.run_loop(m)?;
+        let made = s.processed_decls;
+        Ok(call.and_then(|call| match call.view() {
+            LetValueView::Const { decl_name, .. } => Some((decl_name.clone(), made)),
+            _ => None,
+        }))
+    }
+}
+
+/// How many copies, each with the types that it's called with, [`places_of`] looks at.
+const MOST_COPIES: usize = 1000;
+
+/// The places in the copy `name` and in those that it calls where a type doesn't follow from the values. A copy with a parameter that's a
+/// type is asked for each type that it's called with. Those that aren't in `made` are as they were saved; none if the code of one isn't
+/// known here, or if there are too many.
+fn places_of(m: &mut CompilerM<'_>, name: &Name, made: &[Decl]) -> Res<Option<PlacesOf>> {
+    let mut all = PlacesOf::default();
+    let mut copies = vec![(name.clone(), Vec::new())];
+    let mut at = 0;
+    while let Some((name, given)) = copies.get(at).cloned() {
+        at += 1;
+        if at > MOST_COPIES {
+            return Ok(None);
+        }
+        let made = made.iter().find(|d| *d.to_signature().name() == name);
+        let d = match made {
+            Some(d) => d.clone(),
+            None => {
+                let saved = crate::compiler::lcnf::phase_ext::get_base_decl(m.inner_mut(), name)?;
+                let Some(d) = saved.get() else {
+                    return Ok(None);
+                };
+                // (this declares its variables)
+                let mut i = Internalize {
+                    m: &mut *m,
+                    pu: Purity::Pure,
+                    subst: HashMapExt::empty(),
+                    unique_idents: false,
+                    renumber: None,
+                };
+                i.internalize_decl(d)?
+            }
+        };
+        let w = copies::Writer::of(&d, given);
+        let places = crate::compiler::lcnf::own_types::places(m, &d, &w)?;
+        for place in places {
+            *all.entry(ExprKey(place)).or_default() += 1;
+        }
+        copies::called_by(&d, &w, &mut copies);
+    }
+    Ok(Some(all))
+}
+
+/// What the table has for a new copy with Lean's key `key`, `first` if there's no other with that. `made` is the copy, if no error came,
+/// and `decls` are what its call has given it from outside.
+fn entry_for(
+    m: &mut CompilerM<'_>,
+    key: lean_types::lean::expr::Expr,
+    first: bool,
+    is_a_copy: bool,
+    decls: &[CodeDecl],
+    made: Option<&Decl>,
+    of_call: &dyn Fn() -> lean_types::lean::expr::Expr,
+) -> Res<lean_types::lean::expr::Expr> {
+    use crate::compiler::lcnf::own_types::follow_from_their_values;
+    if first
+        && !is_a_copy
+        && !copies::has_two_readings(m, &key)?
+        && asked(m, |m| follow_from_their_values(m, decls))? == Some(true)
+    {
+        return Ok(key);
+    }
+    let (call, copy) = (of_call(), made.map(copies::whole));
+    let kept = Kept {
+        key,
+        first,
+        call,
+        copy,
+    };
+    Ok(kept.to_expr())
+}
+
+/// The answer to a question that Lean doesn't ask, so that nothing of it's left, and no error but an interrupt.
+pub(crate) fn asked<T>(
+    m: &mut CompilerM<'_>,
+    f: impl FnOnce(&mut CompilerM<'_>) -> Res<T>,
+) -> Res<Option<T>> {
+    use lean_obj::except::LeanException as _;
+    let answer = crate::compiler::lcnf::lctx_store::put_back(m, |m| beside_leans(m, f));
+    match answer {
+        Ok(answer) => Ok(Some(answer)),
+        Err(e) if e.is_interrupt() => Err(e),
+        Err(_) => Ok(None),
+    }
+}
+
 /// `Lean.Compiler.LCNF.Specialize.main`.
 #[lean_obj::lean_export(
     "_private.Lean.Compiler.LCNF.Specialize.0.Lean.Compiler.LCNF.Specialize.main",
@@ -935,6 +1179,8 @@ pub fn specialize_main(m: &mut CompilerM<'_>, decls: LArray<Decl>) -> Res<LArray
         local_spec_param_info: HashMapExt::empty(),
         parent_masks: FxHashMap::default(),
         changed: false,
+        own_only: false,
+        places: RefCell::default(),
     };
     s.run_loop(m)?;
     Ok(LArray::from_vec(s.processed_decls))
@@ -1036,14 +1282,19 @@ pub mod cache_entries {
     use lean_types::lean::compiler::lcnf::specialize::CacheEntry;
     use lean_types::lean::data::s_map::SMap;
 
-    /// `addEntry cache e`: `cache.insert e.key e.declName` (the extension's `addEntryFn`).
+    /// `addEntry cache e`: `cache.insert e.key e.declName` (the extension's `addEntryFn`); of a [`Kept`], by all that finds it.
     pub fn add_entry(
         cache: SMap<lean_types::lean::expr::Expr, Name>,
         e: CacheEntry,
     ) -> SMap<lean_types::lean::expr::Expr, Name> {
         use lean_types::lean::compiler::lcnf::specialize::CacheEntryApi as _;
         use slean_rt::containers::smap::SMapExt as _;
-        cache.insert(e.key().clone(), e.decl_name().clone())
+        match Kept::of(e.key()) {
+            None => cache.insert(e.key().clone(), e.decl_name().clone()),
+            Some(kept) => kept
+                .found_by()
+                .fold(cache, |c, key| c.insert(key, e.decl_name().clone())),
+        }
     }
 }
 
@@ -1272,7 +1523,17 @@ pub mod spec_cache_ext_startup {
         // «private» := entries.toArray }`
         let export_ex = Closure::from_fn(3, |mut args| {
             let es = List::<Obj>::from_obj(args.pop().expect("three arguments"));
-            let private = LArray::from_vec(es.iter().cloned().collect()).into_obj();
+            // (Lean's: the first copy with each key)
+            let leans = |e: &Obj| {
+                let entry = CacheEntry::cast_ref(e);
+                match Kept::of(entry.key()) {
+                    None => Some(e.clone()),
+                    Some(kept) => kept
+                        .first
+                        .then(|| CacheEntry::mk(kept.key, entry.decl_name().clone()).into_obj()),
+                }
+            };
+            let private = LArray::from_vec(es.iter().filter_map(leans).collect()).into_obj();
             OLeanEntries::<Obj>::mk(
                 LArray::<Obj>::new().into_obj(),
                 LArray::<Obj>::new().into_obj(),
@@ -1289,8 +1550,12 @@ pub mod spec_cache_ext_startup {
             let kept: Vec<Obj> = new_entries
                 .iter()
                 .filter(|e| {
-                    let key = CacheEntry::cast_ref(e).key().clone();
-                    s.find(&key).is_none()
+                    let key = CacheEntry::cast_ref(e).key();
+                    let there = |key: &lean_types::lean::expr::Expr| s.find(key).is_some();
+                    !match Kept::of(key) {
+                        None => there(key),
+                        Some(kept) => there(&copies::by_call(&kept.key, &kept.call)),
+                    }
                 })
                 .cloned()
                 .collect();
