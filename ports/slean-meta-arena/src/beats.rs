@@ -4,39 +4,132 @@
 //! monads, the instantiated terms, the saved states. So a step charges for what Lean's allocates, and a
 //! runaway unification or type class search ends at the limit about where Lean's does.
 //!
-//! The numbers are fitted, not counted, as what a step allocates depends on what it finds: as near to
-//! the counts of stock Lean v4.36.0 as they get with no command of Mathlib above its count there. They
-//! were fitted to two thirds of 5,934 commands of Mathlib (203 files, 100,000 heartbeats or more each),
-//! 12,922 of Lean's own tests, 9,102 type class resolutions, 4,520 unifications and reductions and
-//! 3,006 calls of `simp`, and tried on the last third.
+//! The engine calls what `Meta` calls, function by function, but for what it knows already. So each function charges for itself,
+//! what stock Lean v4.36.0's takes beside what it calls. That depends on what it finds, so the number isn't the middle of all
+//! calls but what they take at the low end: a proof that Lean accepts must not run out of heartbeats here. They are from
+//! counting each of these functions' calls and heartbeats in all of Mathlib, in stock Lean and here, and 334 kinds of small
+//! questions, 40 at a time (a question that's nothing but one kind can go above what a whole command shows). Of Mathlib's 232,000
+//! commands of 100,000 heartbeats or more, its 382,000 type class searches of 20,000 or more, and these questions none counts more
+//! here than there.
 
 /// The most that one charge adds ([`charged`]). A term's parts are counted as often as they occur, so a count can be
 /// anything. This one is past every limit, and leaves the counter, which wraps, far from its end.
 const MOST: u64 = 1 << 40;
 
-/// What the engine charges for a step that takes `n` heartbeats in Lean: a quarter less. A number that's right for most
-/// proofs is too much for some, and a proof that Lean accepts must not run out of heartbeats here. (A comparison that fails
-/// at the limit gets there later than Lean's for it.) A single heartbeat is none by that, so a walk of many nodes charges for
-/// them at once. Steps on Lean's own objects allocate by themselves; what they charge beside is charged whole.
+/// What the engine charges for a walk or a step that takes `n` heartbeats in Lean: a quarter less. (A single heartbeat is none
+/// by that, so a walk of many nodes charges for them at once.) Steps on Lean's own objects allocate by themselves; what they
+/// charge beside is charged whole.
 pub fn charged(n: u64) -> u64 {
     n.min(MOST) * 3 / 4
 }
 
-/// `isExprDefEqAux`: the step itself ([`crate::ArenaCtx::check_heartbeats`]).
-pub const UNIFY: u64 = 20;
-/// `isDefEqExpensive`: the rules it tries before one decides.
-pub(crate) const UNIFY_EXPENSIVE: u64 = 45;
-/// `unfoldDefinition?` with the definition's value, applied to its arguments.
-pub(crate) const UNFOLD: u64 = 55;
-/// `checkpointDefEq`.
-pub(crate) const CHECKPOINT: u64 = 12;
-/// `whnfImp`: a step of the reduction ([`crate::ctx::ReduceCtx::check_whnf`]).
-pub const WHNF: u64 = 15;
-/// `SynthInstance.step`, the instances it tries and the goals it makes included
-/// ([`crate::synth::SynthHost::check_system`]).
-pub const SEARCH: u64 = 95;
-/// `resume`: a consumer node continued with an answer.
-pub(crate) const RESUME: u64 = 120;
+/// What a function takes in Lean beside what it calls, charged as it is ([`crate::ctx::ReduceCtx::called`]).
+pub type Call = u64;
+
+/// `isExprDefEqAux`
+pub const UNIFY: Call = 2;
+/// The same where its first rules don't decide: with its caches' keys.
+pub(crate) const UNIFY_EXPENSIVE: Call = 9;
+/// `isDefEq`: with the caches that it empties.
+pub(crate) const IS_DEF_EQ: Call = 5;
+/// `checkpointDefEq`
+pub(crate) const CHECKPOINT: Call = 5;
+/// `isDefEqQuick`
+pub(crate) const QUICK: Call = 4;
+/// `isDefEqProofIrrel`, `isDefEqEta`, `isDefEqEtaStruct`, `isDefEqProj`, `isDefEqUnitLike`: what each takes where it doesn't
+/// apply.
+pub(crate) const RULE: Call = 1;
+/// `whnfCoreAtDefEq`
+pub(crate) const CORE_AT_DEF_EQ: Call = 1;
+/// `isDefEqArgs`
+pub(crate) const ARGS: Call = 6;
+/// The same for each argument.
+pub(crate) const ARG: Call = 1;
+/// `isDefEqApp`
+pub(crate) const APP: Call = 5;
+/// `isDefEqAppFallback`
+pub(crate) const APP_FALLBACK: Call = 3;
+/// `isDefEqProjDelta`
+pub(crate) const PROJ_DELTA: Call = 4;
+/// `isDefEqOnFailure`
+pub(crate) const ON_FAILURE: Call = 14;
+/// `isListLevelDefEqAux`
+pub(crate) const LEVELS: Call = 6;
+/// `getStuckMVar?`
+pub(crate) const STUCK_MVAR: Call = 1;
+/// `checkTypesAndAssign`
+pub(crate) const ASSIGN: Call = 8;
+/// `checkAssignment`
+pub(crate) const CHECK_ASSIGNMENT: Call = 3;
+/// The same of a value with a metavariable or a variable in it, beside its walks.
+pub(crate) const CHECK_ASSIGNMENT_WALK: Call = 9;
+
+/// `whnfImp`, but for its easy cases.
+pub const WHNF: Call = 2;
+/// `whnfCore`
+pub(crate) const WHNF_CORE: Call = 2;
+/// `projectCore?`
+pub(crate) const PROJECT: Call = 2;
+/// `reduceNat?`
+pub const REDUCE_NAT: Call = 1;
+/// `getUnfoldableConst?`, with `canUnfoldDefault` or another test.
+pub const UNFOLDABLE: Call = 13;
+/// `unfoldDefinition?`, with the definition's value applied to its arguments.
+pub const UNFOLD: Call = 12;
+/// `unfoldProjInst?`: a projection function of an instance.
+pub const PROJ_INST: Call = 5;
+/// The same where the instance reduces to a constructor.
+pub const PROJ_INST_DONE: Call = 14;
+
+/// `inferType`
+pub(crate) const INFER: Call = 4;
+/// `inferConstType`
+pub(crate) const INFER_CONST: Call = 2;
+/// The same for a constant with universes: its type at these levels.
+pub(crate) const INFER_CONST_LEVELS: Call = 3;
+/// `inferAppType`, `inferProjType`
+pub(crate) const INFER_PART: Call = 3;
+/// `inferForallType`, `inferLambdaType`
+pub(crate) const INFER_BINDERS: Call = 10;
+/// `isProp`, `isProof`
+pub(crate) const IS_PROP: Call = 1;
+/// `getFunInfo`
+pub(crate) const FUN_INFO: Call = 4;
+/// `getFunInfoAux`: worked out.
+pub(crate) const FUN_INFO_AUX: Call = 35;
+/// `instantiateMVars`, beside its walk.
+pub(crate) const INSTANTIATE: Call = 4;
+/// `mkFreshExprMVar`
+pub(crate) const FRESH_MVAR: Call = 9;
+/// `mkBinding`
+pub(crate) const BINDING: Call = 6;
+/// `elimMVarDeps`, beside its walk.
+pub(crate) const ELIM_MVARS: Call = 5;
+
+/// `SynthInstance.main` ([`GOAL`] beside).
+pub(crate) const SEARCH: Call = 10;
+/// `newSubgoal`, with `getInstances`, for a class.
+pub(crate) const GOAL: Call = 46;
+/// `getInstances`: a universe metavariable that it makes for a candidate. (Most of what the start of a search takes: a class like
+/// `Category` has instances with a dozen universes.)
+pub(crate) const CANDIDATE_LEVEL: Call = 9;
+/// `generate`
+pub(crate) const GENERATE: Call = 3;
+/// `tryResolve`
+pub(crate) const TRY_INSTANCE: Call = 14;
+/// `getSubgoals`
+pub(crate) const SUBGOALS: Call = 9;
+/// `consume`
+pub(crate) const CONSUME: Call = 17;
+/// `resume`
+pub(crate) const RESUME: Call = 5;
+/// `addAnswer`
+pub(crate) const ANSWER: Call = 12;
+/// `abstractMVars` and `openAbstractMVarsResult`, beside their walks.
+pub(crate) const ABSTRACT: Call = 4;
+/// `synthPending` of a metavariable whose type is a class.
+pub(crate) const SYNTH_PENDING: Call = 30;
+
 /// `evalNat`: a term or an instance it looks at.
 pub(crate) const EVAL_NAT: u64 = 1;
 
@@ -48,11 +141,15 @@ pub(crate) const CHECK_TERM: u64 = 16;
 /// 23 a nested `fun`, 43 a `let`.
 pub(crate) const CHECK_BINDER: u64 = 10;
 
-/// `simpLoop`: a term, until `pre` and `reduceStep` have looked at it. Most of what Lean allocates
-/// for a plain term is in its application and binder walks, so the term itself is cheap: a uniform
-/// charge made metadata, arrows and one-argument applications dearer than in stock Lean.
-pub(crate) const SIMP_TERM: u64 = 2;
-/// `simpLoop`: an application that `reduceStep` leaves as it is, whose parts and `post` come next.
+/// `simpLoop`: a term, but for what `pre` and `post` take. Much of what Lean allocates for a term is in its application and
+/// binder walks, so the term itself is cheap: a uniform charge made metadata, arrows and one-argument applications dearer than
+/// in stock Lean.
+pub(crate) const SIMP_TERM: u64 = 8;
+/// `rewritePre`: a set of theorems of which none applies.
+pub(crate) const SIMP_PRE: Call = 10;
+/// `rewritePost`: the same.
+pub(crate) const SIMP_POST: Call = 11;
+/// `simpApp`: an application, but for a literal, whose parts and `post` come next.
 pub(crate) const SIMP_APP: u64 = 4;
 /// `simp`: an argument of an application, in the spine `simpLoop` walks and again in `visit`.
 pub(crate) const SIMP_APP_ARG: u64 = 8;
@@ -60,17 +157,19 @@ pub(crate) const SIMP_ARG: u64 = 2;
 /// `simpLambda`: a binder of the telescope it opens at once.
 pub(crate) const SIMP_BINDER: u64 = 8;
 /// `dsimp`: a term `transformWithCache` visits.
-pub(crate) const DSIMP_TERM: u64 = 42;
+pub(crate) const DSIMP_TERM: u64 = 25;
+/// `dsimp`: a term that `pre` lets go on, so not a literal.
+pub(crate) const DSIMP_GOES_ON: u64 = 17;
 /// `dsimp`: an argument of an application it rebuilds.
 pub(crate) const DSIMP_ARG: u64 = 4;
 /// `dsimp`: a binder or `let` of a telescope it opens at once.
 pub(crate) const DSIMP_BINDER: u64 = 18;
 /// `simp`: a metavariable for a variable of a theorem.
-pub(crate) const SIMP_MVAR: u64 = 50;
+pub(crate) const SIMP_MVAR: u64 = 14;
 /// `simp`: an instance a theorem asks for.
-pub(crate) const SIMP_INSTANCE: u64 = 230;
+pub(crate) const SIMP_INSTANCE: u64 = 54;
 /// `simp`: a hypothesis of a theorem.
-pub(crate) const SIMP_DISCHARGE: u64 = 500;
+pub(crate) const SIMP_DISCHARGE: u64 = 80;
 /// `simp`: a theorem that applies.
 pub(crate) const SIMP_REWRITE: u64 = 55;
 /// `simp`: a congruence step of its proof, beside what [`CONGR`] says of its term.

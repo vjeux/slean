@@ -569,6 +569,7 @@ pub(crate) fn is_list_level_def_eq<C: ArenaCtx>(
     us: &[LevelId],
     vs: &[LevelId],
 ) -> R<bool> {
+    chk.ctx.called(crate::beats::LEVELS);
     if us.len() != vs.len() {
         return Ok(false);
     }

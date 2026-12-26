@@ -219,6 +219,7 @@ pub fn inst<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> ExprId {
     if chk.ctx.mctx().nothing_assigned() || !chk.st.expr(e).has_mvar() {
         return e;
     }
+    chk.ctx.called(crate::beats::INSTANTIATE);
     let m = chk.ctx.mctx_mut();
     let mut memo = std::mem::take(&mut m.inst_memo);
     memo.begin(m.assign_gen);
