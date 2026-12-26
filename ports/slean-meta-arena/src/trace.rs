@@ -91,6 +91,7 @@ classes! {
     SimpDebug "Debug.Meta.Tactic.simp",
     SimpDebugCongr "Debug.Meta.Tactic.simp.congr",
     CongrThm "congr.thm",
+    Omega "omega",
 }
 
 /// What a question's options ask for.
@@ -134,6 +135,10 @@ pub enum Piece {
     Interpolated(&'static str),
     /// One that a program gave.
     Given(String),
+    /// The same, put in: it may have several lines (`stringToMessageData`).
+    Lines(String),
+    /// A list of triples `(a, b, c)`.
+    Triples(Vec<(usize, usize, bool)>),
     /// `Format.line`
     Line,
     /// A term.
@@ -396,6 +401,8 @@ fn shown<C: ArenaCtx>(chk: &mut Checker<'_, C>, mut says: Vec<Piece>) -> Vec<Pie
             Piece::Text(_)
             | Piece::Interpolated(_)
             | Piece::Given(_)
+            | Piece::Lines(_)
+            | Piece::Triples(_)
             | Piece::Line
             | Piece::Found(None)
             | Piece::Level(_)

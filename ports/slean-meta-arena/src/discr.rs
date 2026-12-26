@@ -219,7 +219,7 @@ pub fn pattern_key<M: MetaForm>(
         _ => return Ok((plain_key(m, f, n), e)),
     };
     // (Lean asks for the parameters whether it reads them or not.)
-    let params = m.params(f, n)?;
+    let params = m.params(f, Some(n))?;
     for (i, &a) in args.iter().enumerate().rev() {
         let any = rules == Rules::NoIndexAtArgs || ignore_arg(m, a, params.get(i))?;
         todo.push(if any { Todo::Star } else { Todo::Term(a) });

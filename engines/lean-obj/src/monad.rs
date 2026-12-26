@@ -668,6 +668,15 @@ impl<'a, S: Value, I: MonadHandle> StateLayer<'a, S, I> {
     pub fn get_state(&self) -> S {
         self.st.get()
     }
+    /// The layer's state reference itself (as [`Layer::state_ref`]).
+    pub fn state_ref(&self) -> LeanRef<S> {
+        LeanRef {
+            cell: StateCell {
+                cell: self.st.cell.clone(),
+                _s: PhantomData,
+            },
+        }
+    }
     /// This handle with its inner layer replaced by `f`'s (as [`Layer::map_inner`]).
     pub fn map_inner<'b, J: MonadHandle>(
         &'b mut self,

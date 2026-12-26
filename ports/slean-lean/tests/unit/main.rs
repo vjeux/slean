@@ -58,4 +58,3 @@ mod server_utils;
 mod server_watchdog;
 mod session;
 mod sym_bv_decide_external_in_process;
-mod tactic_omega_core;

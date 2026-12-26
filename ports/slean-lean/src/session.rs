@@ -78,7 +78,6 @@ pub fn note() -> slean_base::scoped::PutBack {
         crate::pp::delab_memo::note(),
         crate::server::server::completion::completion_collectors::note(),
         crate::simp::types::note(),
-        crate::tactic::elab::tactic::omega::proof_cache::note(),
         crate::tactic::elab::tactic::simp::note(),
         slean_kernel_lean::interrupt::note(),
         slean_kernel_lean::nbe_bridge::note(),

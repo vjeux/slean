@@ -136,8 +136,6 @@ slean-lean	meta::realize	RealizeDepth	drop	noted	the thread-local it puts back i
 slean-lean	parser::safe::extension::with_cached_env	Pop	drop	noted	the thread-local it puts back is
 slean-lean	pp::delab_memo	Scope	drop	noted	the thread-local it puts back is
 slean-lean	session::ElabSession::run	End	drop	noted	the thread-local it puts back is
-slean-lean	tactic::elab::tactic::omega::proof_cache::in_branch	Pop	drop	noted	the thread-local it puts back is
-slean-lean	tactic::elab::tactic::omega::proof_cache::with_run	Pop	drop	noted	the thread-local it puts back is
 slean-lean	compiler::lcnf::arena	ACTIVE	thread-local	noted	put back
 slean-lean	compiler::lcnf::lctx_store	STORES	thread-local	noted	put back
 slean-lean	compiler::lcnf::main_decls	PROFILE_ACTIONS_COMPILER	thread-local	noted	put back
@@ -180,7 +178,6 @@ slean-lean	server::server::completion::completion_collectors	RUN_M_ACTIONS	threa
 slean-lean	session	DEPTH	thread-local	noted	put back
 slean-lean	session	SESSION	thread-local	thread	the elaboration's state on this thread, which `ElabSession::run` starts over with (its depth is noted)
 slean-lean	simp::types	PROFILE_ACTIONS_SIMP	thread-local	noted	put back
-slean-lean	tactic::elab::tactic::omega::proof_cache	RUNS	thread-local	noted	put back
 slean-lean	tactic::elab::tactic::simp	EVAL_CONFIG_CLOSURES	thread-local	noted	put back
 slean-leanobj	abstract_	PooledTable	drop	memory	a scratch table, which goes back to its thread's pool or is freed
 slean-leanobj	expr_eq	ExprEq	drop	memory	a scratch table, which goes back to its thread's pool or is freed
@@ -199,6 +196,7 @@ slean-leanobj	port	CURRENT_INIT_MODULE	thread-local	apart	set around slean's own
 slean-leanobj	replace	REPLACE_CACHES	thread-local	memory	empty tables or a buffer for the next call, which makes others where they are gone
 slean-meta-arena	crate	SnapNode	drop	memory	what is in the value, one after another
 slean-meta-arena	crate	TRACE	thread-local	thread	a count, a statistic, or what holds for the whole thread
+slean-meta-arena	omega::problem	Justification	drop	memory	a tree of steps, freed one after the other
 slean-olean	archive	PrivateDir	drop	apart	around slean's own work with files
 slean-olean	prevalidate::work	Done	drop	apart	around slean's own work with files
 slean-olean	valid_cache	Walk	drop	apart	around slean's own work with files

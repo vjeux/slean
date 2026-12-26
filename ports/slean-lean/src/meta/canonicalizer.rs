@@ -1,21 +1,20 @@
-//! Port of Lean v4.37.0's `src/Lean/Meta/Canonicalizer.lean` (Copyright Lean FRO, Apache 2.0) on
-//! SAFETY.md's safe API: `canon` and its key function `mkKey`, which omega and grind use to
-//! identify their atoms up to definitional equality at the transparency `CanonM` carries.
-//! `mkKey` caches by pointer only where Lean's `do` block reaches its cache update (an `mdata`
-//! node, or a metavariable that instantiation changes): every other case returns early.
+//! `src/Lean/Meta/Canonicalizer.lean` (Lean v4.37.0; Copyright (c) 2024 Lean FRO, LLC, Apache 2.0) on Lean's terms, for compiled code
+//! that calls it by name: slean's one `canon` is `slean_meta_arena::canonicalizer`.
 
 #![forbid(unsafe_code)]
 
 use crate::core::rt::views::*;
-use crate::meta::basic::MetaOps;
+use crate::meta::form::MetaObjects;
 use crate::meta::imports::MetaResult;
-use lean_obj::{Obj, Value};
+use lean_obj::monad::LeanRef;
+use lean_obj::{Nat, Obj, Value};
 use lean_types::init::meta_types::TransparencyMode;
 use lean_types::lean::meta::canonicalizer::State;
 use lean_types::monad::MetaCanonM;
-use slean_base::hash::mix_hash;
+use slean_leanobj::form::{Kept, Term};
+use slean_meta_arena::canonicalizer;
 use slean_rt::containers::hash_map::raw;
-use slean_rt::containers::key::KeyOps;
+use slean_rt::containers::key::{Key as _, KeyOps};
 
 type R<T> = MetaResult<T>;
 
@@ -51,169 +50,85 @@ fn boxed_u64(v: u64) -> Obj {
     lean_types::Boxed::new(v).into_obj()
 }
 
-fn cache_get(m: &MetaCanonM<'_>, e: &Expr) -> Option<u64> {
-    m.inner().with_state(|s| {
-        raw::find_entry(&PtrOps, s.cache().as_obj(), e.as_obj()).map(|(_, v)| unbox_u64(v))
-    })
-}
+/// The state, in the reference where Lean's code has it.
+struct InPlace(LeanRef<State>);
 
-fn cache_insert(m: &mut MetaCanonM<'_>, e: &Expr, key: u64) {
-    m.inner_mut().state().update(|s| {
-        let (cache, keys) = take_state(s);
-        let cache = raw::insert(&PtrOps, cache, e.clone().into_obj(), boxed_u64(key), true);
-        State::mk(Value::from_obj(cache), Value::from_obj(keys))
-    });
-}
-
-fn keys_get(m: &MetaCanonM<'_>, k: u64) -> Option<Vec<Expr>> {
-    m.inner().with_state(|s| {
-        raw::find_entry(&U64Ops, s.key_to_exprs().as_obj(), &boxed_u64(k))
-            .map(|(_, v)| List::<Expr>::cast_ref(v).iter().cloned().collect())
-    })
-}
-
-fn keys_insert(m: &mut MetaCanonM<'_>, k: u64, es: Vec<Expr>) {
-    m.inner_mut().state().update(|s| {
-        let (cache, keys) = take_state(s);
-        let l = es
-            .into_iter()
-            .rev()
-            .fold(List::nil(), |l, e| List::cons(e, l));
-        let keys = raw::insert(&U64Ops, keys, boxed_u64(k), l.into_obj(), true);
-        State::mk(Value::from_obj(cache), Value::from_obj(keys))
-    });
-}
-
-/// The state's two maps, moved out (in place when the state is exclusive).
-fn take_state(s: State) -> (Obj, Obj) {
-    let mut o = s.into_obj();
-    match o.make_mut() {
-        Some(mut c) => (c.take(0), c.take(1)),
-        None => {
-            let s = State::from_obj(o);
-            (
-                s.cache().clone().into_obj(),
-                s.key_to_exprs().clone().into_obj(),
-            )
-        }
-    }
-}
-
-fn meta<'m, 'a>(m: &'m mut MetaCanonM<'a>) -> &'m mut crate::meta::basic::MetaM<'a> {
-    m.inner_mut().inner_mut()
-}
-
-/// `mkKey e`.
-pub fn mk_key(m: &mut MetaCanonM<'_>, e: &Expr) -> R<u64> {
-    if let Some(h) = cache_get(m, e) {
-        return Ok(h);
-    }
-    let key = match e.view() {
-        ExprView::Sort { .. }
-        | ExprView::Fvar { .. }
-        | ExprView::Bvar { .. }
-        | ExprView::Lit { .. } => {
-            return Ok(e.hash());
-        }
-        ExprView::Const { decl_name, .. } => {
-            return Ok(slean_rt::containers::Key::key_hash(decl_name));
-        }
-        ExprView::Mvar { .. } => {
-            let e_new = meta(m).instantiate_mvars(e.clone());
-            if slean_leanobj::expr_eq::expr_eqv(&e_new, e) {
-                return Ok(e.hash());
-            }
-            mk_key(m, &e_new)?
-        }
-        ExprView::Mdata { expr, .. } => {
-            let a = expr.clone();
-            mk_key(m, &a)?
-        }
-        ExprView::App { .. } => {
-            let f = e.get_app_fn().clone();
-            if f.is_mvar() {
-                let e_new = meta(m).instantiate_mvars(e.clone());
-                if !slean_leanobj::expr_eq::expr_eqv(&e_new, e) {
-                    return mk_key(m, &e_new);
+impl InPlace {
+    /// `f` of the state's two maps, which are changed in place where nobody else holds them.
+    fn update(&self, f: impl FnOnce(Obj, Obj) -> (Obj, Obj)) {
+        self.0.modify(|s| {
+            let mut o = s.into_obj();
+            let (cache, seen) = match o.make_mut() {
+                Some(mut c) => (c.take(0), c.take(1)),
+                None => {
+                    let s = State::from_obj(o);
+                    (
+                        s.cache().clone().into_obj(),
+                        s.key_to_exprs().clone().into_obj(),
+                    )
                 }
-            }
-            let info = if crate::data::vocab::expr::has_loose_bvars(&f) {
-                None
-            } else {
-                Some(crate::meta::fun_info::get_fun_info(meta(m), &f, None)?)
             };
-            let mut k = mk_key(m, &f)?;
-            let args = e.get_app_args();
-            for (i, arg) in args.iter().enumerate() {
-                let explicit_non_prop = match &info {
-                    Some(info) if i < info.param_info().len() => {
-                        let p = info.param_info().get(i).expect("in bounds");
-                        Some(p.binder_info() == BinderInfo::Default && !p.is_prop())
-                    }
-                    _ => None,
-                };
-                match explicit_non_prop {
-                    Some(true) | None => {
-                        let ka = mk_key(m, arg)?;
-                        k = mix_hash(k, ka);
-                    }
-                    Some(false) => {}
-                }
-            }
-            return Ok(k);
-        }
-        ExprView::Lam {
-            binder_type, body, ..
-        }
-        | ExprView::ForallE {
-            binder_type, body, ..
-        } => {
-            let (t, b) = (binder_type.clone(), body.clone());
-            let kt = mk_key(m, &t)?;
-            let kb = mk_key(m, &b)?;
-            return Ok(mix_hash(kt, kb));
-        }
-        ExprView::LetE { value, body, .. } => {
-            let (v, b) = (value.clone(), body.clone());
-            let kv = mk_key(m, &v)?;
-            let kb = mk_key(m, &b)?;
-            return Ok(mix_hash(kv, kb));
-        }
-        ExprView::Proj { idx, r#struct, .. } => {
-            let i = idx.low_u64();
-            let s = r#struct.clone();
-            let ks = mk_key(m, &s)?;
-            return Ok(mix_hash(i, ks));
-        }
-    };
-    cache_insert(m, e, key);
-    Ok(key)
+            let (cache, seen) = f(cache, seen);
+            State::mk(Value::from_obj(cache), Value::from_obj(seen))
+        });
+    }
+}
+
+impl<'a> canonicalizer::State<MetaObjects<'a, '_, '_>> for InPlace {
+    fn key(&self, e: Term<'a>) -> Option<u64> {
+        let s = self.0.get();
+        let k = raw::find_entry(&PtrOps, s.cache().as_obj(), e.0.as_obj());
+        k.map(|(_, k)| unbox_u64(k))
+    }
+
+    fn keep_key(&mut self, e: Term<'a>, k: u64) {
+        self.update(|cache, seen| {
+            let e = e.0.clone().into_obj();
+            let cache = raw::insert(&PtrOps, cache, e, boxed_u64(k), true);
+            (cache, seen)
+        });
+    }
+
+    fn seen(&self, m: &mut MetaObjects<'a, '_, '_>, k: u64) -> Vec<Term<'a>> {
+        let s = self.0.get();
+        let seen = raw::find_entry(&U64Ops, s.key_to_exprs().as_obj(), &boxed_u64(k));
+        let seen = seen.map(|(_, l)| List::<Expr>::cast_ref(l).iter());
+        seen.into_iter()
+            .flatten()
+            .map(|e| m.keep(e.clone()))
+            .collect()
+    }
+
+    fn add(&mut self, k: u64, e: Term<'a>) {
+        self.update(|cache, seen| {
+            let l = raw::find_entry(&U64Ops, &seen, &boxed_u64(k));
+            let l = l.map_or_else(List::nil, |(_, l)| List::cast_ref(l).clone());
+            let l = List::cons(e.0.clone(), l).into_obj();
+            let seen = raw::insert(&U64Ops, seen, boxed_u64(k), l, true);
+            (cache, seen)
+        });
+    }
+
+    fn hash(_: &MetaObjects<'a, '_, '_>, e: Term<'a>) -> u64 {
+        e.0.hash()
+    }
+
+    fn hash_name(_: &MetaObjects<'a, '_, '_>, c: &'a Name) -> u64 {
+        c.key_hash()
+    }
+
+    fn hash_index(i: &'a Nat) -> u64 {
+        i.low_u64()
+    }
 }
 
 /// `canon e`.
 pub fn canon(m: &mut MetaCanonM<'_>, e: &Expr) -> R<Expr> {
-    let k = mk_key(m, e)?;
-    if let Some(es) = keys_get(m, k) {
-        let mode = TransparencyMode::from_repr(m.val());
-        let found = meta(m).with_transparency(mode, |m| -> R<Option<Expr>> {
-            for e2 in &es {
-                if m.is_def_eq(e.clone(), e2.clone())? {
-                    return Ok(Some(e2.clone()));
-                }
-            }
-            Ok(None)
-        })?;
-        if let Some(e2) = found {
-            return Ok(e2);
-        }
-        let mut l = vec![e.clone()];
-        l.extend(es);
-        keys_insert(m, k, l);
-        Ok(e.clone())
-    } else {
-        keys_insert(m, k, vec![e.clone()]);
-        Ok(e.clone())
-    }
+    let t = crate::meta::arena::to_arena_transparency(TransparencyMode::from_repr(m.val()));
+    let mut s = InPlace(m.inner().state_ref());
+    let mut kept = Kept::default();
+    let mut m = MetaObjects::new(&mut kept, m.inner_mut().inner_mut());
+    canonicalizer::canon(&mut m, &mut s, Term(e), t).map(|e| e.0.clone())
 }
 
 // The compiled entries.
