@@ -499,7 +499,8 @@ fn a_library_with_a_signal_handler_finds_every_proof() {
         return;
     };
     // (`own`: takes the handler as it's loaded, and hands on what it doesn't know. `late`: takes it when it's asked to, by a name that it
-    // looks up, so that nothing in the file tells. `blocks`: a thread with every signal blocked)
+    // looks up, so that nothing in the file tells. `blocks`: a thread with every signal blocked, `holds` and `sets` by the C library's older
+    // calls)
     let c = r#"#define _GNU_SOURCE
 #include <dlfcn.h>
 #include <pthread.h>
@@ -525,7 +526,7 @@ static void take(void) {
   sigaction(SIGSEGV, &a, &before);
 #endif
 }
-#ifndef BLOCKS
+#if !defined(BLOCKS) && !defined(HOLDS) && !defined(SETS)
 __attribute__((constructor)) static void start(void) { take(); }
 #endif
 static void (*job)(void *); static void *with;
@@ -535,7 +536,19 @@ void on_a_thread(void (*f)(void *), void *x) {
 #ifdef BLOCKS
   sigset_t all, was; sigfillset(&all); pthread_sigmask(SIG_SETMASK, &all, &was);
 #endif
+#ifdef HOLDS
+  sighold(SIGSEGV);
+#endif
+#ifdef SETS
+  int mask = sigsetmask(-1);
+#endif
   pthread_create(&t, 0, thread, 0);
+#ifdef HOLDS
+  sigrelse(SIGSEGV);
+#endif
+#ifdef SETS
+  sigsetmask(mask);
+#endif
 #ifdef BLOCKS
   pthread_sigmask(SIG_SETMASK, &was, 0);
 #endif
@@ -547,9 +560,11 @@ void on_a_thread(void (*f)(void *), void *x) {
         ("own", ""),
         ("looked", "-DLOOKED_UP"),
         ("blocks", "-DBLOCKS"),
+        ("holds", "-DHOLDS"),
+        ("sets", "-DSETS"),
     ] {
         let mut cc = std::process::Command::new("cc");
-        cc.args(["-shared", "-fPIC", "-O1", "own.c", "-o"]);
+        cc.args(["-shared", "-fPIC", "-O1", "-w", "own.c", "-o"]);
         cc.arg(format!("lib{name}.so"))
             .args((!with.is_empty()).then_some(with));
         let done = cc
@@ -562,7 +577,7 @@ void on_a_thread(void (*f)(void *), void *x) {
             let (code, said) = packed.run("child_reads_beside_a_library", "terms-late", "");
             // (77: the library's own handler has ended the process, asked for the first time)
             let want = match (name, end) {
-                ("blocks", "crashes") => None,
+                ("blocks" | "holds" | "sets", "crashes") => None,
                 (_, "crashes") => Some(77),
                 _ => Some(0),
             };
@@ -663,6 +678,40 @@ fn a_changed_pack_with_right_ids_crashes_nobody() {
     }
     println!("{named} ended with the file's name, {read} read other terms");
     assert!(named > 5 && read > 5);
+}
+
+/// The anonymous name is the first row of a pack's names alone: a pack that somebody has changed so that another row says it's that one, its
+/// ids right again, is refused. (An import went by what the row says, and gave a scalar; a page goes by the row's number, and had an object
+/// of zeros there.)
+#[test]
+fn the_anonymous_name_is_the_first_row_alone() {
+    use slean_term::NameView;
+    let Some(packed) = Packed::new("anonymous") else {
+        return;
+    };
+    let path = packed.0.join(slean_pack::install::CORE);
+    let mut bytes = std::fs::read(&path).unwrap();
+    let pack = slean_pack::raw::Pack::of_bytes(bytes.clone()).unwrap();
+    let terms = slean_pack::terms::TermTables::of(&pack).unwrap();
+    // (the binders' name `h`, which hundreds of proofs have)
+    let is_h = |id: &u32| match terms.name(*id).unwrap().view() {
+        NameView::Str(prefix, s) => prefix.0 == 0 && terms.str(s.0).unwrap() == "h",
+        _ => false,
+    };
+    let h = (0..terms.n_names).find(is_h).unwrap() as usize;
+    let names =
+        |s: &&slean_pack::raw::SectionEntry| s.kind == slean_pack::format::SectionKind::Name;
+    let rows = pack.sections.iter().find(names).unwrap().range.start;
+    bytes.copy_within(rows..rows + 24, rows + 24 * h);
+    std::fs::write(&path, slean_pack::write::sealed_again(bytes)).unwrap();
+    for debug in ["terms-now", "terms-late"] {
+        let (code, said) = packed.run("child_reads_all", debug, "");
+        let ends = said.contains("core.slean'") || said.contains("refused");
+        assert!(
+            matches!(code, Some(1 | 3)) && ends,
+            "{debug}: {code:?}: {said}"
+        );
+    }
 }
 
 #[test]

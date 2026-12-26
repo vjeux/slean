@@ -601,13 +601,15 @@ impl<'a> TermTables<'a> {
         Self::check_row(SectionKind::Name, id, self.n_names)
     }
 
-    /// Name `id`'s node: its prefix an earlier name, its string a string of the table.
+    /// Name `id`'s node: its prefix an earlier name, its string a string of the table. The anonymous name is the first one alone:
+    /// whoever refers to a name goes by its number (spec 017 FR83).
     pub fn name(&self, id: u32) -> Result<NameNode, Error> {
         let t = SectionKind::Name;
         Self::check_row(t, id, self.n_names)?;
         let n = NameNode::from_le_bytes(row(self.names, id)).ok_or_else(|| Self::bad(t, id, 0))?;
         match n.view() {
-            NameView::Anonymous => {}
+            NameView::Anonymous if id == NameId::ANONYMOUS.0 => {}
+            NameView::Anonymous => return Err(Self::bad(t, id, 0)),
             NameView::Str(p, s) => {
                 if p.0 >= id {
                     return Err(Self::bad(t, id, p.0 as u64));

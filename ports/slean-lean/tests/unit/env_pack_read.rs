@@ -1230,9 +1230,13 @@ pub(crate) fn difference(
         let shapes = (shape(&x) != shape(&y)).then(|| format!("{:?}, {:?}", shape(&x), shape(&y)));
         shapes.or_else(|| within("field", x.fields(), y.fields()))
     } else if (a.tag(), b.tag()) == (Some(250), Some(250)) {
-        // `LeanMPZ`: a big natural.
+        // `LeanMPZ`: a big natural. (`ShareCommon.shareCommon'` tells an imported one by the size that its header says: spec 010 FR40.)
+        // SAFETY: a live object.
+        let size =
+            |o: &Obj| unsafe { slean_rt_core::object::lean_object_byte_size(o.addr() as *mut _) };
+        let (of_a, of_b) = (size(a), size(b));
         let (a, b) = (lean_obj::Nat::cast_ref(a), lean_obj::Nat::cast_ref(b));
-        (a != b).then(|| "two big naturals".to_string())
+        (a != b || of_a != of_b).then(|| format!("two big naturals, of {of_a} and {of_b} bytes"))
     } else {
         Some(format!("{a:?}, {b:?}"))
     };

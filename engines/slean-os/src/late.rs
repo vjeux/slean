@@ -194,7 +194,7 @@ pub fn no_more() {
 
 /// The names by which a program changes how the system calls signals' handlers, or on which threads, as they stand in its table of names:
 /// a name may be the end of another one there.
-const HANDLERS: [&[u8]; 9] = [
+const HANDLERS: [&[u8]; 15] = [
     b"sigaction\0",
     b"signal\0",
     b"sigset\0",
@@ -204,6 +204,13 @@ const HANDLERS: [&[u8]; 9] = [
     b"pthread_sigmask\0",
     b"pthread_attr_setsigmask_np\0",
     b"siginterrupt\0",
+    // (System V's and BSD's, which the C library still has)
+    b"sighold\0",
+    b"sigignore\0",
+    b"sigblock\0",
+    b"sigsetmask\0",
+    b"sigvec\0",
+    b"sigstack\0",
 ];
 
 /// Whether one of [`HANDLERS`] is among `names`, a library's table.
@@ -294,6 +301,7 @@ mod tests {
     fn a_name_is_found_as_a_linker_writes_it() {
         assert!(has_one(b"\0lean_inc\0my_sigaction\0"));
         assert!(has_one(b"\0signal\0") && has_one(b"\0pthread_sigmask\0"));
+        assert!(has_one(b"\0sighold\0") && has_one(b"\0sigsetmask\0"));
         assert!(!has_one(b"\0signals\0lean_inc\0sigactions\0\0"));
         assert!(!has_one(b"") && !has_one(b"signal") && !has_one(&[0; 100]));
     }
