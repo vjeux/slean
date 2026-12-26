@@ -30,6 +30,8 @@ mod directories;
 mod each_input;
 #[cfg(target_os = "linux")]
 mod few_mappings;
+#[cfg(target_os = "linux")]
+mod few_processes;
 mod git_answers;
 mod gone_directory;
 mod imports_again;
@@ -8062,14 +8064,15 @@ fn step_163(check: &Check) -> Result<(), String> {
     Ok(())
 }
 
-/// Step 164 of [`run`].
-fn step_164(check: &Check) -> Result<(), String> {
-    // 164. What Lake gives a module of those below it (spec 031 FR143): see [`walk_below`].
-    let dir = check.scratch.join("walk-below");
-    let wrong = walk_below::wrong(&dir, &check.lake, check.native_env()[0])?;
+/// Step 165 of [`run`].
+#[cfg(target_os = "linux")]
+fn step_165(check: &Check) -> Result<(), String> {
+    // 165. A build that may have few threads and processes (spec 031 FR144): see [`few_processes`].
+    let dir = check.scratch.join("few-processes");
+    let wrong = few_processes::wrong(&dir, &check.lake, check.native_env()[0])?;
     check.step(
-        164,
-        "a module is given what stock Lake gives it of the modules below it, whichever ways lead there (spec 031 FR143)",
+        165,
+        "a module that the system refuses a thread or a process runs again beside fewer others (spec 031 FR144)",
         wrong.is_empty(),
         wrong.join("\n"),
     );
@@ -8170,6 +8173,20 @@ fn step_111_too(check: &Check) -> Result<(), String> {
         "a user's function runs its own code, whatever else has its name or the one it is exported under (spec 003 FR25)",
         names_wrong.is_empty(),
         names_wrong.join("\n"),
+    );
+    Ok(())
+}
+
+/// Step 164 of [`run`].
+fn step_164(check: &Check) -> Result<(), String> {
+    // 164. What Lake gives a module of those below it (spec 031 FR143): see [`walk_below`].
+    let dir = check.scratch.join("walk-below");
+    let wrong = walk_below::wrong(&dir, &check.lake, check.native_env()[0])?;
+    check.step(
+        164,
+        "a module is given what stock Lake gives it of the modules below it, whichever ways lead there (spec 031 FR143)",
+        wrong.is_empty(),
+        wrong.join("\n"),
     );
     Ok(())
 }
@@ -8633,6 +8650,8 @@ const STEPS: &[Step] = &[
     (161, step_161),
     #[cfg(unix)]
     (162, step_162),
+    #[cfg(target_os = "linux")]
+    (165, step_165),
     (131, step_131),
     (139, step_139),
     #[cfg(target_os = "linux")]

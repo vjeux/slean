@@ -18,7 +18,7 @@ use crate::grind::egraph_store::{
     ematch_main_candidates, ematch_offset_candidates,
 };
 use crate::grind::goal_limits::check_max_instances_exceeded;
-use crate::grind::goal_types::is_eqv;
+use crate::grind::goal_types::{is_eqv, known};
 use crate::grind::handles::{Res, report_panic};
 use lean_obj::{LArray, LString, Nat, Value};
 use lean_types::init::prelude::Name;
@@ -448,7 +448,8 @@ pub fn process_match(
     let max_generation = get_max_generation(m)?.to_u64().unwrap_or(u64::MAX);
     let p_fn = app_fn(p).clone();
     let num_args = app_num_args(p);
-    for (curr, g) in ematch_eqc_candidates(goal(m), e, &p_fn, num_args, max_generation) {
+    let (cands, end) = ematch_eqc_candidates(goal(m), e, &p_fn, num_args, max_generation);
+    for (curr, g) in cands {
         if let Some(c1) = assign_gen_info_q(goal(m), gen_info, c.clone(), e)?
             .get()
             .cloned()
@@ -457,7 +458,7 @@ pub fn process_match(
             push_choice(m, choice_update_gen(c2, &Nat::from_u64(g)))?;
         }
     }
-    Ok(())
+    known(goal(m), end)
 }
 
 /// `processOffset c genInfo? pArg k e` (private): `pArg + k` matched against the offsets and
@@ -471,7 +472,8 @@ pub fn process_offset(
     e: &Expr,
 ) -> Res<()> {
     let max_generation = get_max_generation(m)?.to_u64().unwrap_or(u64::MAX);
-    for (curr, g) in ematch_offset_candidates(goal(m), e, max_generation) {
+    let (cands, end) = ematch_offset_candidates(goal(m), e, max_generation);
+    for (curr, g) in cands {
         let n_gen = Nat::from_u64(g);
         let sym = crate::grind::handles::sym(goal(m));
         if let Some(ok) = crate::sym::arith::eval_num::entry_is_offset_q(sym, curr.clone())?
@@ -535,14 +537,15 @@ pub fn process_offset(
             }
         }
     }
-    Ok(())
+    known(goal(m), end)
 }
 
 /// `processContinue c p` (private): a multi-pattern's next pattern matched against each
 /// application with its head.
 pub fn process_continue(m: &mut EMatchM<'_>, c: Choice, p: &Expr) -> Res<()> {
     let max_generation = get_max_generation(m)?.to_u64().unwrap_or(u64::MAX);
-    for (app, g) in ematch_continue_candidates(goal(m), p, max_generation) {
+    let (cands, end) = ematch_continue_candidates(goal(m), p, max_generation);
+    for (app, g) in cands {
         if let Some(c2) = match_args_prefix_q(goal(m), c.clone(), p, &app)?
             .get()
             .cloned()
@@ -550,7 +553,7 @@ pub fn process_continue(m: &mut EMatchM<'_>, c: Choice, p: &Expr) -> Res<()> {
             push_choice(m, choice_update_gen(c2, &Nat::from_u64(g)))?;
         }
     }
-    Ok(())
+    known(goal(m), end)
 }
 
 /// `processChoices` (private): the choice stack drained, each choice's next constraint
@@ -634,8 +637,8 @@ fn with_init_app<R>(
 pub fn main(m: &mut EMatchM<'_>, p: &Expr, cnstrs: List<Cnstr>) -> Res<()> {
     let use_mt = ctx(m).use_mt();
     let gmt = goal(m).with_state(crate::grind::goal_types::gmt);
-    let cands = ematch_main_candidates(goal(m), p, use_mt, gmt);
-    if cands.is_empty() {
+    let (cands, end) = ematch_main_candidates(goal(m), p, use_mt, gmt);
+    if cands.is_empty() && end.is_ok() {
         return Ok(());
     }
     let num_params = ctx(m).thm().num_params().clone();
@@ -662,7 +665,15 @@ pub fn main(m: &mut EMatchM<'_>, p: &Expr, cnstrs: List<Cnstr>) -> Res<()> {
             Ok(())
         })?;
     }
-    Ok(())
+    ended(m, end)
+}
+
+/// The end of a walk that asks at each term whether there are too many instances, and only then for its node.
+fn ended(m: &mut EMatchM<'_>, end: Result<(), Expr>) -> Res<()> {
+    if end.is_ok() || check_max_instances_exceeded(goal(m))? {
+        return Ok(());
+    }
+    known(goal(m), end)
 }
 
 /// `matchEqBwdPat p` (private): a backward equality pattern matched against each equality known
@@ -680,7 +691,8 @@ pub fn match_eq_bwd_pat(m: &mut EMatchM<'_>, p: &Expr) -> Res<()> {
     let use_mt = ctx(m).use_mt();
     let gmt = goal(m).with_state(crate::grind::goal_types::gmt);
     let false_e = crate::sym::sym_m::get_false_expr(crate::grind::handles::sym(goal(m)))?;
-    for (expr, g) in ematch_bwd_eq_candidates(goal(m), &false_e, use_mt, gmt) {
+    let (cands, end) = ematch_bwd_eq_candidates(goal(m), &false_e, use_mt, gmt);
+    for (expr, g) in cands {
         if check_max_instances_exceeded(goal(m))? {
             return Ok(());
         }
@@ -710,7 +722,7 @@ pub fn match_eq_bwd_pat(m: &mut EMatchM<'_>, p: &Expr) -> Res<()> {
             }
         }
     }
-    Ok(())
+    ended(m, end)
 }
 
 /// `instantiateGroundTheorem thm`.

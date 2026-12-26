@@ -718,6 +718,51 @@ impl Record {
     }
 }
 
+/// What an earlier run said of some checks, taken out of the records of a commit until the next one has been read ([`forget`]).
+pub(crate) struct Forgotten(Vec<(bool, String, Found)>);
+
+/// Takes what's said of `rows` out of the records of `commit` that lie here ([`found_in`]). What random numbers found stays there for a check that's given none: it's
+/// asked with the same ones (`--again`).
+pub(crate) fn forget(
+    root: &Path,
+    commit: &str,
+    rows: &[(String, Option<u64>)],
+) -> Result<Forgotten, String> {
+    let mut taken = vec![];
+    for landing in [false, true] {
+        let Some(mut record) = Record::of_file(&Record::at(root, commit, landing), commit) else {
+            continue;
+        };
+        let goes = |row: &str, f: &Found| {
+            let mut asked = rows.iter().filter(|(r, _)| *r == without_counting(row));
+            asked.any(|(_, seed)| seed.is_some() || f.right || f.seed.is_none())
+        };
+        let all = std::mem::take(&mut record.found);
+        let (goes, stays): (Vec<_>, Vec<_>) = all.into_iter().partition(|(row, f)| goes(row, f));
+        record.found = stays.into_iter().collect();
+        if !goes.is_empty() {
+            record.write(root)?;
+        }
+        taken.extend(goes.into_iter().map(|(row, f)| (landing, row, f)));
+    }
+    Ok(Forgotten(taken))
+}
+
+impl Forgotten {
+    /// Puts back what nobody has said anything of since: an answer that a commit has isn't lost by a run that ended before it had one.
+    pub(crate) fn put_back(self, root: &Path, commit: &str) -> Result<(), String> {
+        for (landing, row, f) in self.0 {
+            let mut record = Record::read(root, commit, landing);
+            let is_it = |r: &String| without_counting(r) == without_counting(&row);
+            if !record.found.keys().any(is_it) {
+                record.found.insert(row, f);
+                record.write(root)?;
+            }
+        }
+        Ok(())
+    }
+}
+
 /// spec 004 FR79: an error unless each check that a landing waits for was right on `commit`, on this machine or on another whose record
 /// lies here, or it's another than `base` in documentation alone. A check that was wrong is right once it was right alone.
 pub(crate) fn right(root: &Path, base: &str, commit: &str) -> Result<(), String> {
@@ -2745,10 +2790,13 @@ mod tests {
         let second = release(&next, &format!("\"{answers}\""));
         let there = BTreeSet::from([first.clone()]);
         let says = |commit: &str| as_its_twin(&w, commit, &there);
-        // each line of what's a release's own is one of the table (a branch whose official Lean writes no exports has none for them)
-        let is_there = |row: &str| TABLE.iter().any(|(line, _)| *line == row);
+        // each line of what's a release's own is one that a release waits for (a branch whose official Lean writes no exports runs none for them)
+        let is_there = |row: &str| rows(|when| when != Main).any(|(_, listed, _)| listed == row);
         let (own, gone): (Vec<&str>, Vec<&str>) = OF_ITS_OWN.iter().partition(|r| is_there(r));
-        assert!(gone.is_empty() || gone == ["export-diff"] && !is_there("oracle arena"));
+        // (nor does the arena run there, whose files are exports)
+        let is_an_arena = |(_, listed, _): (_, &str, _)| listed.starts_with("oracle arena ");
+        let has_exports = rows(|when| when != Main).any(is_an_arena);
+        assert!(gone.is_empty() || gone == ["export-diff"] && !has_exports);
         let own: Vec<(&str, bool)> = own.into_iter().map(|row| (row, true)).collect();
         let e = says(&second).unwrap_err();
         let all = format!("{} place(s)", own.len());

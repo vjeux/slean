@@ -11,7 +11,9 @@ mod lake_workers;
 #[path = "../src/build/signals.rs"]
 mod signals;
 
-use lake_workers::{Answer, Kind, answer, count, request, slots_asked, threads, with_slot};
+use lake_workers::{
+    Answer, Kind, answer, at_most, count, request, slots_asked, threads, with_slot, with_slot_again,
+};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::mpsc::channel;
 use std::sync::{Arc, Mutex};
@@ -533,4 +535,76 @@ fn a_signal_ends_the_build_and_nothing_starts_after_it() {
         "a module's process is left running: {state}"
     );
     let _ = std::fs::remove_file(&log);
+}
+
+/// spec 031 FR144: a module that the system refuses a thread beside others runs again once fewer of those do, and one that is refused as the only one is given
+/// out as it is. Then the build comes back to as many as before.
+#[test]
+fn a_module_that_is_refused_runs_again_beside_fewer() {
+    let _slots = SLOTS_TAKEN.lock().unwrap_or_else(|e| e.into_inner());
+    // (a machine that runs one module at a time has none beside it)
+    let beside = 3.min(count() - 1);
+    if beside > 0 {
+        refused_beside(beside);
+    }
+    let tries = AtomicUsize::new(0);
+    let gives = with_slot_again(Kind::Lean, || {
+        tries.fetch_add(1, Ordering::SeqCst);
+        Err::<u32, u32>(7)
+    });
+    let tries = tries.load(Ordering::SeqCst);
+    // (once for each time that the number was halved, and once by itself)
+    assert!((1..=2).contains(&tries), "{tries} times");
+    assert_eq!((gives, at_most()), (7, 1));
+    let mut ended = 0;
+    while at_most() != u64::MAX {
+        with_slot(Kind::Lean, || ());
+        ended += 1;
+        assert!(ended < 100_000, "{} at most for good", at_most());
+    }
+}
+
+/// One module is refused beside `beside` others that run, which end one by one: it runs again as soon as half as many run at once as ran then.
+fn refused_beside(beside: usize) {
+    let running = Arc::new(AtomicUsize::new(0));
+    let mut others = vec![];
+    for _ in 0..beside {
+        let (end, ends) = channel::<()>();
+        let running = running.clone();
+        let thread = std::thread::spawn(move || {
+            with_slot(Kind::Lean, || {
+                running.fetch_add(1, Ordering::SeqCst);
+                ends.recv().unwrap();
+                running.fetch_sub(1, Ordering::SeqCst);
+            })
+        });
+        others.push((end, thread));
+    }
+    while running.load(Ordering::SeqCst) < beside {
+        std::thread::yield_now();
+    }
+    let tries = Arc::new(AtomicUsize::new(0));
+    let refused = {
+        let (tries, running) = (tries.clone(), running.clone());
+        std::thread::spawn(move || {
+            with_slot_again(Kind::Lean, || match tries.fetch_add(1, Ordering::SeqCst) {
+                0 => Err(9),
+                _ => Ok(running.load(Ordering::SeqCst)),
+            })
+        })
+    };
+    let mut end_one = || {
+        let (end, thread) = others.pop().unwrap();
+        end.send(()).unwrap();
+        thread.join().unwrap();
+    };
+    let half = (beside + 1) / 2;
+    for left in (half..=beside).rev() {
+        std::thread::sleep(std::time::Duration::from_millis(100));
+        let is = (tries.load(Ordering::SeqCst), at_most());
+        assert_eq!(is, (1, half as u64), "beside {left} others");
+        end_one();
+    }
+    assert_eq!(refused.join().unwrap(), half - 1);
+    (1..half).for_each(|_| end_one());
 }

@@ -168,6 +168,31 @@ mod lean_runner {
 
     thread_local! {
         static ON_RUNNER: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+        /// The slot of this runner's module, while it has one.
+        static SLOT: std::cell::RefCell<Option<Slot>> = const { std::cell::RefCell::new(None) };
+    }
+
+    /// The calling runner has a slot ([`SLOT`]), until this is dropped.
+    struct HasSlot;
+
+    impl HasSlot {
+        fn take(priority: u32) -> HasSlot {
+            SLOT.set(Some(Slot::take(Kind::Lean, priority, Asker::Runner)));
+            HasSlot
+        }
+    }
+
+    impl Drop for HasSlot {
+        fn drop(&mut self) {
+            drop(SLOT.take());
+        }
+    }
+
+    /// spec 031 FR144: the calling runner's module gives its slot back, and waits for its turn.
+    pub(super) fn takes_another_slot() {
+        drop(SLOT.take());
+        let priority = super::schedule::current();
+        SLOT.set(Some(Slot::take(Kind::Lean, priority, Asker::Runner)));
     }
 
     /// Whether the current thread is one of [`lean_runner`]'s dedicated `Kind::Lean` slots.
@@ -224,7 +249,7 @@ mod lean_runner {
                 }
             };
             // The slot first: the module that then runs is the first one when it may start.
-            let _slot = Slot::take(Kind::Lean, first, Asker::Runner);
+            let _slot = HasSlot::take(first);
             let entry = {
                 let mut st = state();
                 let e = st.queue.pop();
@@ -314,6 +339,12 @@ struct Slots {
     running: u64,
     /// Those of them granted to jobs ([`Asker::Job`]), whose `lean` is a process.
     jobs: u64,
+    /// spec 031 FR144: how many may run at once since the system refused one of them a thread or its process ([`refused`]); `u64::MAX`: as many
+    /// as there are slots.
+    at_most: u64,
+    /// How often that was made less, and how many of those that began after the last time have ended.
+    made_less: u64,
+    ended: u64,
     /// The askers waiting: their priority ([`schedule::current`], 0 for other processes than
     /// modules' `lean`) and turn, the highest priority first, the earliest turn among equals.
     waiting: std::collections::BinaryHeap<(u32, std::cmp::Reverse<u64>)>,
@@ -352,12 +383,18 @@ static SLOTS: [Mutex<Slots>; 2] = [
         next: 0,
         running: 0,
         jobs: 0,
+        at_most: u64::MAX,
+        made_less: 0,
+        ended: 0,
         waiting: std::collections::BinaryHeap::new(),
     }),
     Mutex::new(Slots {
         next: 0,
         running: 0,
         jobs: 0,
+        at_most: u64::MAX,
+        made_less: 0,
+        ended: 0,
         waiting: std::collections::BinaryHeap::new(),
     }),
 ];
@@ -397,18 +434,24 @@ impl Slot {
         s.next += 1;
         let holds_worker = kind == Kind::Lean && asker == (Asker::Job { holds_worker: true });
         if holds_worker {
-            while s.jobs >= n {
+            while s.jobs >= n.min(s.at_most) {
                 s = freed.wait(s).unwrap_or_else(|e| e.into_inner());
             }
         } else {
             s.waiting.push(me);
-            while s.running >= n || s.waiting.peek() != Some(&me) {
+            while s.running >= n.min(s.at_most) || s.waiting.peek() != Some(&me) {
                 s = freed.wait(s).unwrap_or_else(|e| e.into_inner());
             }
             s.waiting.pop();
         }
         s.running += 1;
         s.jobs += u64::from(asker != Asker::Runner);
+        if kind == Kind::Lean {
+            BEGAN.set(Some(Began {
+                made_less: s.made_less,
+                waits_for_jobs_alone: holds_worker,
+            }));
+        }
         // The next asker may take a slot still free.
         freed.notify_all();
         drop(s);
@@ -431,6 +474,20 @@ impl Drop for Slot {
             .unwrap_or_else(|e| e.into_inner());
         s.running -= 1;
         s.jobs -= u64::from(self.asker != Asker::Runner);
+        // (a build that met the limit once isn't held back for good. Those that began before say nothing of the new number: where one may run at once, one
+        // that began after that has to end before two may)
+        let since =
+            self.kind == Kind::Lean && BEGAN.take().is_some_and(|b| b.made_less == s.made_less);
+        if since && s.at_most != u64::MAX {
+            s.ended += 1;
+            if s.ended >= s.at_most {
+                s.ended = 0;
+                s.at_most += (s.at_most / 4).max(1);
+                if s.at_most >= count() as u64 {
+                    s.at_most = u64::MAX;
+                }
+            }
+        }
         SLOT_FREED[self.kind as usize].notify_all();
     }
 }
@@ -471,6 +528,74 @@ pub(crate) fn with_slot<R>(kind: Kind, f: impl FnOnce() -> R) -> R {
         };
         f()
     })
+}
+
+/// How it was as a module got its slot.
+#[derive(Clone, Copy)]
+struct Began {
+    /// How often fewer modules had been allowed ([`Slots::made_less`]).
+    made_less: u64,
+    /// Whether it waits for the other jobs' processes alone ([`Slot::take`]): the sessions of this process may need its worker to end.
+    waits_for_jobs_alone: bool,
+}
+
+thread_local! {
+    /// Of the module that this thread runs; none once it was refused.
+    static BEGAN: std::cell::Cell<Option<Began>> = const { std::cell::Cell::new(None) };
+}
+
+/// spec 031 FR144: the system refused the module that this thread runs a thread, or its process, beside those that run now: from now on half as many
+/// run at once. (Not once more for each that had begun before that.) `false` where it began as the only one, or as the only one that it may wait for: then
+/// nobody's end would help it.
+fn refused() -> bool {
+    let mut s = SLOTS[Kind::Lean as usize]
+        .lock()
+        .unwrap_or_else(|e| e.into_inner());
+    let began = BEGAN.take();
+    if began.is_some_and(|b| b.made_less < s.made_less) {
+        return true;
+    }
+    let others = match began.is_some_and(|b| b.waits_for_jobs_alone) {
+        true => s.jobs,
+        false => s.running,
+    };
+    if s.at_most == 1 && others <= 1 {
+        return false;
+    }
+    s.at_most = (s.at_most.min(s.running) / 2).max(1);
+    s.made_less += 1;
+    s.ended = 0;
+    slean_base::logln!(
+        "lake-worker",
+        "the system refuses a module a thread or a process beside {} others: {} at once",
+        s.running.saturating_sub(1),
+        s.at_most
+    );
+    true
+}
+
+/// spec 031 FR144: [`with_slot`] for a process of its own that runs a module. `f` gives `Err` where the system refused that a thread, or the process
+/// itself, before it had changed anything: it runs again once there's a slot among fewer. What it gave the last time, if it ran alone then.
+pub(crate) fn with_slot_again<R>(kind: Kind, mut f: impl FnMut() -> Result<R, R>) -> R {
+    loop {
+        let (r, again) = with_slot(kind, || match f() {
+            Ok(r) => (r, false),
+            Err(r) => (r, kind == Kind::Lean && refused()),
+        });
+        if !again {
+            return r;
+        }
+        if lean_runner::on_runner() {
+            lean_runner::takes_another_slot();
+        }
+    }
+}
+
+/// How many modules may run at once ([`Slots::at_most`]).
+#[cfg(test)]
+pub fn at_most() -> u64 {
+    let s = SLOTS[Kind::Lean as usize].lock();
+    s.unwrap_or_else(|e| e.into_inner()).at_most
 }
 
 /// spec 031 FR104: the machine's lanes, which this build shares with the slean builds running
@@ -984,7 +1109,14 @@ mod muxed {
             draining: AtomicBool::new(false),
         });
         let r = w.clone();
-        slean_base::thread::spawn(move || read_answers(&r, stdout));
+        let reads = slean_base::thread::Builder::new().spawn(move || read_answers(&r, stdout));
+        if reads.is_err() {
+            // (spec 031 FR144: with no thread for that, nobody would hear what it answers)
+            let _ = lock(&w.child).kill();
+            let _ = lock(&w.child).wait();
+            lock(&w.running).take();
+            return None;
+        }
         Some(w)
     }
 
