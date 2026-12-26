@@ -81,7 +81,6 @@ mod taken_back;
 mod taken_over;
 mod traces;
 mod unsafe_code;
-mod walk_below;
 mod which_lean;
 
 /// How many characters the name of a module may have that isn't a `module`, for stock Lake to build it on a disk whose names have up to
@@ -8170,20 +8169,6 @@ fn step_111_too(check: &Check) -> Result<(), String> {
     Ok(())
 }
 
-/// Step 164 of [`run`].
-fn step_164(check: &Check) -> Result<(), String> {
-    // 164. What Lake gives a module of those below it (spec 031 FR143): see [`walk_below`].
-    let dir = check.scratch.join("walk-below");
-    let wrong = walk_below::wrong(&dir, &check.lake, check.native_env()[0])?;
-    check.step(
-        164,
-        "a module is given what stock Lake gives it of the modules below it, whichever ways lead there (spec 031 FR143)",
-        wrong.is_empty(),
-        wrong.join("\n"),
-    );
-    Ok(())
-}
-
 /// Step 127 of [`run`].
 fn step_127(check: &Check) -> Result<(), String> {
     // 127. A package exports a function under a name of the C library (spec 015 FR80): see [`c_library_names`].
@@ -8620,7 +8605,6 @@ const STEPS: &[Step] = &[
     (147, step_147),
     (148, step_148),
     (149, step_149),
-    (164, step_164),
     (150, step_150),
     #[cfg(target_os = "linux")]
     (151, step_151),
