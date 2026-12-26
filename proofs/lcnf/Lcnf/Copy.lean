@@ -123,7 +123,7 @@ theorem bind_in {x : Var} : ∀ {xs : List Var} {σ τ : Var → T} {as : Nat �
     · exact bind_in k
     · rw [bind_out k, bind_out k]
       have e : x = y := (List.mem_cons.mp h).resolve_right k
-      unfold set; rw [ite_eq_left e, ite_eq_left e]
+      unfold set; rw [if_pos e, if_pos e]
 
 /-! ### For which arguments a copy is
 
@@ -215,7 +215,7 @@ def Plan.Inv (P : Prog) (τ : Var → T) : Prop := ∃ θ : Nat → T, (∀ j, j
 theorem Plan.stable {P : Prog} : Stable (p.Inv P) (· ∈ p.keep) := fun τ x u ⟨θ, h, k⟩ hx =>
   ⟨θ, h, fun y hy => by
     have e : y ≠ x := fun e => hx (by rw [← e]; exact hy)
-    exact (show set τ x u y = τ y from ite_eq_right e).trans (k y hy)⟩
+    exact (show set τ x u y = τ y from if_neg e).trans (k y hy)⟩
 
 /-- It holds for each number below `n`. -/
 def allBelow {C : Nat → Prop} (f : (i : Nat) → Option (PLift (C i))) : (n : Nat) → Option (PLift (∀ i, i < n → C i))

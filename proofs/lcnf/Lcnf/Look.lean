@@ -14,17 +14,17 @@ variable {tb : Tables} {Γ : Known} {P : Prog} {θ : Nat → T}
 abbrev Yes (p : Prop) := PLift p
 
 theorem S.run_close {d σ c} (h : d.bound = Ss.bound σ) : (S.run d σ c).close θ = .run (σ.env θ) c :=
-  (ite_eq_left h : (if d.bound = σ.bound then T.run (σ.env θ) c else .none) = _)
+  (if_pos h : (if d.bound = σ.bound then T.run (σ.env θ) c else .none) = _)
 theorem S.clo_close {d σ ps b} (h : d.bound = Ss.bound σ) : (S.clo d σ ps b).close θ = .clo (σ.env θ) ps b :=
-  (ite_eq_left h : (if d.bound = σ.bound then T.clo (σ.env θ) ps b else .none) = _)
+  (if_pos h : (if d.bound = σ.bound then T.clo (σ.env θ) ps b else .none) = _)
 theorem S.const_close {d f as} (h : d.bound = Ss.bound as) : (S.const d f as).close θ = .const f as.length (as.args θ) :=
-  (ite_eq_left h : (if d.bound = as.bound then T.const f as.length (as.args θ) else .none) = _)
+  (if_pos h : (if d.bound = as.bound then T.const f as.length (as.args θ) else .none) = _)
 theorem S.app_close {d s as} (h : d.bound = max (S.bound s) (Ss.bound as)) : (S.app d s as).close θ = .app (s.close θ) as.length (as.args θ) :=
-  (ite_eq_left h : (if d.bound = max s.bound as.bound then T.app (s.close θ) as.length (as.args θ) else .none) = _)
+  (if_pos h : (if d.bound = max s.bound as.bound then T.app (s.close θ) as.length (as.args θ) else .none) = _)
 theorem S.proj_close {d i s} (h : d.bound = S.bound s) : (S.proj d i s).close θ = .proj i (s.close θ) :=
-  (ite_eq_left h : (if d.bound = s.bound then T.proj i (s.close θ) else .none) = _)
+  (if_pos h : (if d.bound = s.bound then T.proj i (s.close θ) else .none) = _)
 theorem S.enter_close {d s} (h : d.bound = S.bound s) : (S.enter d s).close θ = .enter (s.close θ) :=
-  (ite_eq_left h : (if d.bound = s.bound then T.enter (s.close θ) else .none) = _)
+  (if_pos h : (if d.bound = s.bound then T.enter (s.close θ) else .none) = _)
 
 /-- All of these have values. -/
 abbrev HereAll (tb : Tables) (Γ : Known) (as : Ss) : Prop := Always tb Γ fun P θ => ∀ i, i < as.length → Has P (as.args θ i)

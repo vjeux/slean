@@ -186,7 +186,7 @@ def extra (m g : Nat) : Option Extra := open Classical in if h : ∃ e : Extra, 
 theorem extra_enc {m} {e : Extra} : extra m (m + e.enc) = some e := by
   have h : ∃ e' : Extra, m + e.enc = m + e'.enc := ⟨e, rfl⟩
   unfold extra
-  rw [dite_eq_left h]
+  rw [dif_pos h]
   exact congrArg some (Extra.enc_inj (Nat.add_left_cancel h.choose_spec)).symm
 
 variable (tb : Tables)
@@ -288,7 +288,7 @@ def After (P : Prog) (f : Frame) (v : T) : Prop := match f with
 theorem call_iff {P : Prog} {f as v} (hc : P.ctor f = Option.none) (hb : P.body f = Option.none) :
     Gives P (.const f (P.arity f) as) v ↔ (∀ i, i < P.arity f → Has P (as i)) ∧ After P (P.ext f (cut (P.arity f) as)) v := by
   refine gives_iff.trans (and_congr Iff.rfl ?_)
-  rw [frame_fn hc, ite_eq_right (Nat.lt_irrefl _), ite_eq_left rfl, hb]
+  rw [frame_fn hc, if_neg (Nat.lt_irrefl _), if_pos rfl, hb]
   show (match (P.ext f (cut (P.arity f) as)).on with | .done => _ | .next u => _ | .ask s k => _) ↔ _
   cases P.ext f (cut (P.arity f) as) with
   | done => exact ⟨not_none, False.elim⟩
@@ -297,21 +297,21 @@ theorem call_iff {P : Prog} {f as v} (hc : P.ctor f = Option.none) (hb : P.body 
 
 variable {tb}
 
-theorem below_ctor {g} (h : g < tb.bound) : tb.prog.ctor g = tb.ctor[g]? := ite_eq_left h
-theorem below_body {g} (h : g < tb.bound) : tb.prog.body g = tb.body[g]? := ite_eq_left h
-theorem below_arity {g} (h : g < tb.bound) : tb.prog.arity g = tb.argc g := ite_eq_left h
-theorem below_ext {g as} (h : g < tb.bound) : tb.prog.ext g as = tb.does g as := ite_eq_left h
+theorem below_ctor {g} (h : g < tb.bound) : tb.prog.ctor g = tb.ctor[g]? := if_pos h
+theorem below_body {g} (h : g < tb.bound) : tb.prog.body g = tb.body[g]? := if_pos h
+theorem below_arity {g} (h : g < tb.bound) : tb.prog.arity g = tb.argc g := if_pos h
+theorem below_ext {g as} (h : g < tb.bound) : tb.prog.ext g as = tb.does g as := if_pos h
 
 theorem own_ge {e} : ¬ tb.own e < tb.bound := Nat.not_lt.mpr (Nat.le_add_right ..)
 theorem own_ctor {e} : tb.prog.ctor (tb.own e) = match e with | .nil => some (0, 0) | .snoc => some (0, 2) | _ => Option.none := by
-  refine (ite_eq_right own_ge).trans ?_
+  refine (if_neg own_ge).trans ?_
   rw [show extra tb.bound (tb.own e) = some e from extra_enc]; cases e <;> rfl
-theorem own_body {e} : tb.prog.body (tb.own e) = Option.none := ite_eq_right own_ge
+theorem own_body {e} : tb.prog.body (tb.own e) = Option.none := if_neg own_ge
 theorem own_arity {e} : tb.prog.arity (tb.own e) = match e with | .zero => 0 | .go | .two _ => 2 | _ => 1 := by
-  refine (ite_eq_right own_ge).trans ?_
+  refine (if_neg own_ge).trans ?_
   rw [show extra tb.bound (tb.own e) = some e from extra_enc]; cases e <;> rfl
 theorem own_ext {e as} : tb.prog.ext (tb.own e) as = tb.doesOwn e as := by
-  refine (ite_eq_right own_ge).trans ?_
+  refine (if_neg own_ge).trans ?_
   rw [show extra tb.bound (tb.own e) = some e from extra_enc]
 
 theorem onLit_gives {P : Prog} {v k w} : Gives P (onLit v k) w ↔ ∃ a, v = .lit a ∧ Gives P (k a) w := by
@@ -340,7 +340,7 @@ theorem Plays.body {g r} (h : Plays tb g r) (n : r ≠ .code) : tb.prog.body g =
   | none => rfl
   | some => exact absurd (h.role.symm.trans (by unfold Tables.role; rw [e]; rfl)) n
 
-theorem cut_at {n i : Nat} {as : Nat → T} (h : i < n) : cut n as i = as i := ite_eq_left h
+theorem cut_at {n i : Nat} {as : Nat → T} (h : i < n) : cut n as i = as i := if_pos h
 
 /-- A call that looks at one of its arguments first. -/
 theorem call_ask {P : Prog} {f n j k as u} (c : P.ctor f = Option.none) (b : P.body f = Option.none) (t : P.arity f = n) (hj : j < n)
@@ -413,7 +413,7 @@ theorem Plays.runs {g k} (h : Plays tb g (.prim k)) : Runs tb.prog g (k.prim 64)
   show (∃ u, Gives tb.prog (cut (k.prim 64).arity as 0) u ∧ Gives tb.prog (onLit u _) v) ↔ _
   rcases k.shape with ⟨us, pos⟩ | ⟨us, two⟩
   · rw [cut_at pos]
-    have e {a} : oneLit (tb := tb) g k (cut (k.prim 64).arity as) a = out ((k.prim 64).run [a]) := ite_eq_left us
+    have e {a} : oneLit (tb := tb) g k (cut (k.prim 64).arity as) a = out ((k.prim 64).run [a]) := if_pos us
     constructor
     · rintro ⟨u, hu, hv⟩
       obtain ⟨a, rfl, hv⟩ := onLit_gives.mp hv
@@ -426,7 +426,7 @@ theorem Plays.runs {g k} (h : Plays tb g (.prim k)) : Runs tb.prog g (k.prim 64)
       obtain ⟨a, rfl, hu⟩ := allLit_one.mp hl
       exact ⟨_, hu, onLit_gives.mpr ⟨a, rfl, by rw [e]; exact out_gives.mpr ⟨r, e', hr⟩⟩⟩
   · have e {a} : oneLit (tb := tb) g k (cut (k.prim 64).arity as) a = .const (tb.own (.mid g a)) 1 fun _ => as 1 := by
-      refine (ite_eq_right (by rw [us]; decide)).trans ?_
+      refine (if_neg (by rw [us]; decide)).trans ?_
       rw [cut_at (by rw [two]; decide)]
     rw [cut_at (by rw [two]; decide)]
     constructor
@@ -720,7 +720,7 @@ theorem ArraysGood.goes {N} (g : ArraysGood tb N) {xs l} (h : ListOf tb.prog N x
     obtain ⟨w, hw, c⟩ := i
     have k := go_eqv ha hw
     rw [show con tb.frame_ w = some N.nil from c, g.is] at k
-    dsimp only at k; rw [ite_eq_left rfl] at k
+    dsimp only at k; rw [if_pos rfl] at k
     exact k
   | @cons c as xs t hc e _ ih =>
     intro a ha hl
@@ -734,7 +734,7 @@ theorem ArraysGood.goes {N} (g : ArraysGood tb N) {xs l} (h : ListOf tb.prog N x
     have p1 : Eqv tb.prog (.proj 1 w) (as 2) := (Eqv.proj prog_fair we).trans (proj_ctor cc rfl there Nat.one_lt_two)
     have r := go_eqv ha hw
     rw [show con tb.frame_ w = some c from k, g.is] at r
-    dsimp only at r; rw [ite_eq_right ne] at r
+    dsimp only at r; rw [if_neg ne] at r
     refine r.trans (Eqv.trans (.const prog_fair fun i hi => ?_) (ih (snocA_has ha (there 1 (by omega))) (there 2 (by omega))))
     match i, hi with
     | 0, _ => exact snocA_eqv (.refl _) p0
@@ -920,12 +920,12 @@ theorem Tables.fits (h : tb.good = true) : tb.Fit tb.prog := by
       rw [hI] at ints
       simp only [Option.all_some, Bool.and_eq_true, hl] at ints
       have := (plays ints.1.2).absolute hI hc
-      rwa [ite_eq_left rfl] at this
+      rwa [if_pos rfl] at this
     abs' := fun {I f c as} hI hl hn hc => by
       rw [hI] at ints
       simp only [Option.all_some, Bool.and_eq_true, hl, hn, bne_iff_ne] at ints
       have := (plays ints.1.2).absolute hI hc
-      rwa [ite_eq_right ints.2] at this
+      rwa [if_neg ints.2] at this
     part := fun e there _ => by
       have := all_map parts e
       simp only [Bool.and_eq_true, decide_eq_true_eq] at this

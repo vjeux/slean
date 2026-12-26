@@ -40,7 +40,7 @@ instance : Inhabited Ss := ⟨.nil⟩
 
 mutual
 /-- Two terms are seen to be one where they are one object. -/
-def S.eq (a b : S) : Decidable (a = b) := withPtrEqDecEq withPtrEq (fun _ _ _ _ => rfl) a b fun _ =>
+def S.eq (a b : S) : Decidable (a = b) := withPtrEqDecEq a b fun _ =>
   match a with
   | .root r => match b with
     | .root s => decidable_of_iff (r = s) ⟨congrArg _, S.root.inj⟩
@@ -80,7 +80,7 @@ def S.eq (a b : S) : Decidable (a = b) := withPtrEqDecEq withPtrEq (fun _ _ _ _ 
   | .clo d s ps b' => match b with
     | .clo e t qs c => if h : d = e then match Ss.eq s t with
         | .isTrue k => if h' : ps = qs then
-            match withPtrEqDecEq withPtrEq (fun _ _ _ _ => rfl) b' c fun _ => decEq b' c with
+            match withPtrEqDecEq b' c fun _ => decEq b' c with
             | .isTrue k' => .isTrue (by rw [h, k, h', k'])
             | .isFalse k' => .isFalse fun e => by cases e; exact k' rfl
           else .isFalse fun e => by cases e; exact h' rfl
@@ -89,13 +89,13 @@ def S.eq (a b : S) : Decidable (a = b) := withPtrEqDecEq withPtrEq (fun _ _ _ _ 
     | .root _ | .lit _ | .erased | .proj .. | .const .. | .app .. | .enter .. | .run .. => .isFalse nofun
   | .run d s b' => match b with
     | .run e t c => if h : d = e then match Ss.eq s t with
-        | .isTrue k => match withPtrEqDecEq withPtrEq (fun _ _ _ _ => rfl) b' c fun _ => decEq b' c with
+        | .isTrue k => match withPtrEqDecEq b' c fun _ => decEq b' c with
           | .isTrue k' => .isTrue (by rw [h, k, k'])
           | .isFalse k' => .isFalse fun e => by cases e; exact k' rfl
         | .isFalse k => .isFalse fun e => by cases e; exact k rfl
       else .isFalse fun e => by cases e; exact h rfl
     | .root _ | .lit _ | .erased | .proj .. | .const .. | .app .. | .enter .. | .clo .. => .isFalse nofun
-def Ss.eq (a b : Ss) : Decidable (a = b) := withPtrEqDecEq withPtrEq (fun _ _ _ _ => rfl) a b fun _ =>
+def Ss.eq (a b : Ss) : Decidable (a = b) := withPtrEqDecEq a b fun _ =>
   match a with
   | .nil => match b with
     | .nil => .isTrue rfl
@@ -255,21 +255,21 @@ def Ss.cons' (x : Var) (s : S) (r : Ss) : Ss := .cons ⟨mixHash x.toUInt64 (mix
 variable {θ : Nat → T}
 
 @[simp] theorem S.close_proj {i s} : (S.proj' i s).close θ = .proj i (s.close θ) :=
-  (ite_eq_left rfl : (if s.bound = s.bound then T.proj i (s.close θ) else .none) = _)
+  (if_pos rfl : (if s.bound = s.bound then T.proj i (s.close θ) else .none) = _)
 @[simp] theorem S.close_const {f as} : (S.const' f as).close θ = .const f as.length (as.args θ) :=
-  (ite_eq_left rfl : (if as.bound = as.bound then T.const f as.length (as.args θ) else .none) = _)
+  (if_pos rfl : (if as.bound = as.bound then T.const f as.length (as.args θ) else .none) = _)
 @[simp] theorem S.close_app {s as} : (S.app' s as).close θ = .app (s.close θ) as.length (as.args θ) :=
-  (ite_eq_left rfl : (if max s.bound as.bound = max s.bound as.bound then T.app (s.close θ) as.length (as.args θ) else .none) = _)
+  (if_pos rfl : (if max s.bound as.bound = max s.bound as.bound then T.app (s.close θ) as.length (as.args θ) else .none) = _)
 @[simp] theorem S.close_enter {s} : (S.enter' s).close θ = .enter (s.close θ) :=
-  (ite_eq_left rfl : (if s.bound = s.bound then T.enter (s.close θ) else .none) = _)
+  (if_pos rfl : (if s.bound = s.bound then T.enter (s.close θ) else .none) = _)
 @[simp] theorem S.close_clo {σ ps b} : (S.clo' σ ps b).close θ = .clo (σ.env θ) ps b :=
-  (ite_eq_left rfl : (if σ.bound = σ.bound then T.clo (σ.env θ) ps b else .none) = _)
+  (if_pos rfl : (if σ.bound = σ.bound then T.clo (σ.env θ) ps b else .none) = _)
 @[simp] theorem S.close_run {σ c} : (S.run' σ c).close θ = .run (σ.env θ) c :=
-  (ite_eq_left rfl : (if σ.bound = σ.bound then T.run (σ.env θ) c else .none) = _)
+  (if_pos rfl : (if σ.bound = σ.bound then T.run (σ.env θ) c else .none) = _)
 theorem Ss.env_of {d x s r} (e : d.bound = max s.bound r.bound) : (Ss.cons d x s r).env θ = set (r.env θ) x (s.close θ) :=
-  (ite_eq_left e : (if d.bound = max s.bound r.bound then set (r.env θ) x (s.close θ) else nowhere) = _)
+  (if_pos e : (if d.bound = max s.bound r.bound then set (r.env θ) x (s.close θ) else nowhere) = _)
 theorem Ss.args_of {d x s r} (e : d.bound = max s.bound r.bound) : (Ss.cons d x s r).args θ = first (s.close θ) (r.args θ) :=
-  (ite_eq_left e : (if d.bound = max s.bound r.bound then first (s.close θ) (r.args θ) else fun _ => .none) = _)
+  (if_pos e : (if d.bound = max s.bound r.bound then first (s.close θ) (r.args θ) else fun _ => .none) = _)
 @[simp] theorem Ss.env_cons {x s r} : (Ss.cons' x s r).env θ = set (r.env θ) x (s.close θ) := Ss.env_of rfl
 @[simp] theorem Ss.length_cons {x s r} : (Ss.cons' x s r).length = r.length + 1 := rfl
 theorem Ss.args_cons {x s r} : (Ss.cons' x s r).args θ = first (s.close θ) (r.args θ) := Ss.args_of rfl
@@ -288,8 +288,8 @@ theorem Ss.get_env {x s} : ∀ {σ : Ss}, σ.get x = some s → σ.env θ x = s.
       rw [Ss.env_of e]
       unfold set
       split at h
-      · next e' => cases h; exact ite_eq_left e'
-      · next e' => rw [ite_eq_right e']; exact Ss.get_env h
+      · next e' => cases h; exact if_pos e'
+      · next e' => rw [if_neg e']; exact Ss.get_env h
     · cases h
 
 def argS (σ : Ss) : Arg → Option S

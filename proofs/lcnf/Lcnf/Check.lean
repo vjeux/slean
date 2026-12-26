@@ -68,10 +68,10 @@ theorem fn_rule {r : Nat} {a b : S} {as : Ss} (ba : a.bound ≤ Γ.next) (bb : b
     Does tb Γ a b := fun P f θ o =>
   fn_le f.fair (wa P f θ o) (wb P f θ o) fun cs there => by
     let η : Nat → T := fun i => if i < Γ.next then θ i else cs (i - Γ.next)
-    have old : ∀ i, i < Γ.next → θ i = η i := fun i hi => (ite_eq_left hi).symm
+    have old : ∀ i, i < Γ.next → θ i = η i := fun i hi => (if_pos hi).symm
     have new : ∀ i, η (Γ.next + i) = cs i := fun i => by
       show (if Γ.next + i < Γ.next then _ else _) = _
-      rw [ite_eq_right (by omega), Nat.add_sub_cancel_left]
+      rw [if_neg (by omega), Nat.add_sub_cancel_left]
     have : Le P (.app (a.close η) r (as.args η)) (.app (b.close η) r (as.args η)) :=
       k P f η (Known.there_ok (Known.more_ok o old) fun i hi => by rw [new]; exact there i hi)
     rw [← S.close_eq old a ba, ← S.close_eq old b bb] at this
@@ -85,10 +85,10 @@ theorem stage_rule {k r : Nat} {a : S} {as : Ss} (ba : a.bound ≤ Γ.next) (wa 
     (then_ : Always tb (Γ.fresh k) fun P θ => Takes P (r - k) (.app (a.close θ) k (as.args θ))) : Always tb Γ fun P θ => Takes P r (a.close θ) :=
   fun P f θ o => (wa P f θ o).stage fun cs there => by
     let η : Nat → T := fun i => if i < Γ.next then θ i else cs (i - Γ.next)
-    have old : ∀ i, i < Γ.next → θ i = η i := fun i hi => (ite_eq_left hi).symm
+    have old : ∀ i, i < Γ.next → θ i = η i := fun i hi => (if_pos hi).symm
     have new : ∀ i, η (Γ.next + i) = cs i := fun i => by
       show (if Γ.next + i < Γ.next then _ else _) = _
-      rw [ite_eq_right (by omega), Nat.add_sub_cancel_left]
+      rw [if_neg (by omega), Nat.add_sub_cancel_left]
     have : Takes P (r - k) (.app (a.close η) k (as.args η)) :=
       then_ P f η (Known.there_ok (Known.more_ok o old) fun i hi => by rw [new]; exact there i hi)
     rw [← S.close_eq old a ba] at this
@@ -117,8 +117,8 @@ theorem get_none {θ : Nat → T} {x : Var} : ∀ {σ : Ss}, σ.get x = Option.n
       rw [Ss.env_of e]
       split at h
       · cases h
-      · next e' => exact (ite_eq_right e').trans (get_none h)
-    · next e => unfold Ss.env; rw [ite_eq_right e]; rfl
+      · next e' => exact (if_neg e').trans (get_none h)
+    · next e => unfold Ss.env; rw [if_neg e]; rfl
 
 /-- What the old code can't go past: a term, and the constructors that are asked for there. (Not for ever: a constant may be its own code.) -/
 def blocker (tb : Tables) (Γ : Known) (s : S) (deep : Nat := 1000) : Option (S × List Glob) := match deep with
@@ -624,7 +624,7 @@ partial def leFn (Γ : Known) (n : Nat) (a b : S) (r : Nat) (wa : Always tb Γ f
                   refine Le.trans ?_ (const_app (f'.body hf).1 h.2).2
                   have := call_eqv (f'.body hf).1 (f'.body hf).2.1 ((len'.trans l).trans (f'.body hf).2.2.symm) (th P f' θ o)
                   have en : τ.env θ = bind nowhere ps (cs.args θ) := hτ θ
-                  rw [bind_eq (as := cut cs.length (cs.args θ)) (bs := cs.args θ) fun i hi => ite_eq_left (by omega), ← en, len', len, hcs] at this
+                  rw [bind_eq (as := cut cs.length (cs.args θ)) (bs := cs.args θ) fun i hi => if_pos (by omega), ← en, len', len, hcs] at this
                   exact this.2
               else throw "another number of arguments"
         else throw "a term that isn't one"
@@ -696,7 +696,7 @@ partial def image {Γ₀ : Known} (Γ : Known) (g : Grows tb Γ₀ Γ) (n : Nat)
                   return .is Δ g u hu fun P fit θ o => by
                     refine (p P fit θ o).trans (Le.trans ?_ (e P fit θ o).2)
                     show Le P (.run (σ.env θ) b) (.const f as.length (as.args θ))
-                    rw [hσ, ← bind_eq (as := cut as.length (as.args θ)) fun i hi => ite_eq_left (l ▸ hi)]
+                    rw [hσ, ← bind_eq (as := cut as.length (as.args θ)) fun i hi => if_pos (l ▸ hi)]
                     exact (call_eqv (fit.body hb).1 (fit.body hb).2.1 (l.trans (fit.body hb).2.2.symm) (ha P fit θ o)).2
               else if ps.length < as.length then
                 -- the first ones, and then the others
@@ -891,7 +891,7 @@ partial def copied (n : Nat) (f g : Glob) (as bs : Ss) : M tb (Yes (∀ P, tb.Fi
             refine this.trans ?_
             have e : bind (Ss.env θ .nil) qs (rs.args θ) = bind nowhere qs (cut p.m θ) := bind_eq fun i hi => by
               have hi : i < p.m := hq ▸ hi
-              rw [has θ i hi, Nat.zero_add]; exact (ite_eq_left hi).symm
+              rw [has θ i hi, Nat.zero_add]; exact (if_pos hi).symm
             rw [e]
             show Le P _ (.const p.g p.m θ)
             rw [hpg]
@@ -1023,8 +1023,8 @@ partial def walk {Γ₀ : Known} (Γ : Known) (g : Grows tb Γ₀ Γ) (n : Nat) 
               refine .run f.fair fun y _ => ?_
               rw [hτ]
               by_cases ey : y = x
-              · rw [ey, show set (σ.env θ) x (u.close θ) x = u.close θ from ite_eq_left rfl, ← hs]; exact (eu P f θ o).2
-              · rw [show set (σ.env θ) x (u.close θ) y = σ.env θ y from ite_eq_right ey]; exact .refl _
+              · rw [ey, show set (σ.env θ) x (u.close θ) x = u.close θ from if_pos rfl, ← hs]; exact (eu P f θ o).2
+              · rw [show set (σ.env θ) x (u.close θ) y = σ.env θ y from if_neg ey]; exact .refl _
           match anyOf (tb := tb) Δ u, noneOf (tb := tb) Δ u alts.named with
           | some ⟨by_⟩, some ⟨no⟩ => other Δ g (by_.back g) fun P f θ o c hc => no c hc P f θ (g.2 P f θ o)
           | _, _ => stop
@@ -1198,7 +1198,7 @@ theorem pass_right {O N : Prog} (same : Same O N) (fair : Fair N)
       obtain ⟨tb, qs, c, fit, hn, ar, ⟨⟨right⟩⟩⟩ := each f ps b hc hb
       exact ⟨qs, c, hn, fun as there => right N fit _ fun i hi => by
         have hi : i < N.arity f := ar ▸ hi
-        rw [show cut (N.arity f) as i = as i from ite_eq_left hi]; exact there i hi⟩ }
+        rw [show cut (N.arity f) as i = as i from if_pos hi]; exact there i hi⟩ }
 
 #print axioms pass_right
 

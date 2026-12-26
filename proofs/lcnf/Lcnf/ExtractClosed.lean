@@ -179,8 +179,8 @@ theorem val_congr {σ τ : Var → T} {v : Val} (h : ∀ x, x ∈ v.reads → σ
     show T.app (σ x) as.length (args σ as) = T.app (τ x) as.length (args τ as)
     rw [h x (.inl rfl), args_congr fun y hy => h y (.inr hy)]
 
-theorem set_same {σ : Var → T} {x t} : set σ x t x = t := ite_eq_left rfl
-theorem set_not {σ : Var → T} {x y t} (h : y ≠ x) : set σ x t y = σ y := ite_eq_right h
+theorem set_same {σ : Var → T} {x t} : set σ x t x = t := if_pos rfl
+theorem set_not {σ : Var → T} {x y t} (h : y ≠ x) : set σ x t y = σ y := if_neg h
 
 theorem mem_insertAll {x : Var} : ∀ {xs : List Var} {s : Std.HashSet Var}, x ∈ insertAll s xs ↔ x ∈ xs ∨ x ∈ s
   | [], s => by simp [insertAll]
@@ -540,9 +540,9 @@ theorem leave_uses {x : Var} (c : Code) : ∀ {m : Std.HashSet Var}, (c.leave go
     intro m h
     unfold Code.leave at h ⊢; dsimp only at h ⊢
     split at h
-    · next e => rw [ite_eq_left e]; exact ih h
+    · next e => rw [if_pos e]; exact ih h
     · next e =>
-      rw [ite_eq_right e]
+      rw [if_neg e]
       rcases h with h | h
       · exact mem_insertAll.mpr (.inl (Val.reads_uses h))
       · exact mem_insertAll.mpr (.inr (ih h.2))
@@ -550,9 +550,9 @@ theorem leave_uses {x : Var} (c : Code) : ∀ {m : Std.HashSet Var}, (c.leave go
     intro m h
     unfold Code.leave at h ⊢; dsimp only at h ⊢
     split at h
-    · next e => rw [ite_eq_left e]; exact ik h
+    · next e => rw [if_pos e]; exact ik h
     · next e =>
-      rw [ite_eq_right e]
+      rw [if_neg e]
       rcases h with h | h
       · exact ib h.2
       · exact leave_keeps goes b (ik h.2)
@@ -644,7 +644,7 @@ theorem extractClosed_le {N : Prog} (fair : Fair N) (take : Var → Bool) (name 
   unfold extractClosed at th ⊢
   split
   · next f =>
-    rw [ite_eq_left f] at th
+    rw [if_pos f] at th
     dsimp only at th ⊢
     refine (extract_le take name fair c (S := insertAll {} ps) f (fun y v e => by simp at e) (fun y v e => by simp at e) th).trans ?_
     exact (leave_both goes fair _).1 {} _

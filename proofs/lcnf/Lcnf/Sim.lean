@@ -243,7 +243,7 @@ theorem bind_out {x : Var} : ∀ {xs : List Var} {σ : Var → T} {as : Nat → 
   | y :: xs, σ, as, h => by
     unfold bind
     rw [bind_out fun m => h (List.mem_cons_of_mem _ m)]
-    exact ite_eq_right fun e => h (by rw [e]; exact List.mem_cons_self ..)
+    exact if_neg fun e => h (by rw [e]; exact List.mem_cons_self ..)
 
 theorem more_rel {m n} (h : ∀ i, i < m → R (as i) (bs i)) {cs ds : Nat → T} (k : ∀ i, i < n → R (cs i) (ds i)) :
     ∀ i, i < m + n → R (more m as cs i) (more m bs ds i) := fun i hi => by
@@ -361,7 +361,7 @@ theorem apply_clo {σ ps b n as} (h : n ≠ 0) (k : ps ≠ []) : apply P (.clo �
     else if n = ps.length then .run (bind σ ps as) b
     else .app (.run (bind σ ps as) b) (n - ps.length) fun i => as (ps.length + i) := by
   unfold apply
-  rw [ite_eq_right h]
+  rw [if_neg h]
   cases ps with
   | nil => exact absurd rfl k
   | cons => rfl
@@ -370,9 +370,9 @@ theorem apply_clo {σ ps b n as} (h : n ≠ 0) (k : ps ≠ []) : apply P (.clo �
 theorem clo_apply {σ τ : Var → T} {ps c c' n as bs} (s : Sw N K τ ps c c') (p : ∀ x, x ∉ ps → c.uses x → Up N K (σ x) (τ x))
     (same : ∀ i, i < n → Up N K (as i) (bs i)) : Up N K (apply N (.clo σ ps c) n as) (apply N (.clo τ ps c') n bs) := by
   by_cases zero : n = 0
-  · unfold apply; rw [ite_eq_left zero, ite_eq_left zero]; exact .clo s p (.refl _)
+  · unfold apply; rw [if_pos zero, if_pos zero]; exact .clo s p (.refl _)
   · by_cases none_ : ps = []
-    · subst none_; unfold apply; rw [ite_eq_right zero]; exact .none
+    · subst none_; unfold apply; rw [if_neg zero]; exact .none
     · rw [apply_clo zero none_, apply_clo zero none_]
       split
       · refine .clo (Sw.bind (qs := ps.drop n) (by rw [List.take_append_drop]; exact s)) (fun x hx hc => ?_) (.refl _)
@@ -424,17 +424,17 @@ theorem Both.trans {v m b} (h : Both N K v m) (le : Le N m b) : ∃ w, Gives N b
   · have go : Le N (.app m n bs) (.app w n bs) → Up N K (Lcnf.apply N v n as) (Lcnf.apply N w n bs) := fun e =>
       (h.apply same there).trans ((apply_le h.value there).trans (e.trans (app_le hw.self)))
     by_cases zero : n = 0
-    · unfold Lcnf.apply; rw [ite_eq_left zero, ite_eq_left zero]; exact h.up.trans mw
+    · unfold Lcnf.apply; rw [if_pos zero, if_pos zero]; exact h.up.trans mw
     · cases k with
       | lit => exact h.apply same there
       | erased => exact h.apply same there
       | fn _ _ each => exact go (each n bs)
       | ctor hc => cases h.head with
-        | ctor => unfold Lcnf.apply; rw [ite_eq_right zero]; dsimp only; rw [hc]; exact .none
+        | ctor => unfold Lcnf.apply; rw [if_neg zero]; dsimp only; rw [hc]; exact .none
         | fn _ hm => exact absurd (hc.symm.trans hm) (by simp)
       | jp => cases h.head with
         | fn _ hm => exact absurd rfl hm
-        | jp => unfold Lcnf.apply; rw [ite_eq_right zero]; exact .none
+        | jp => unfold Lcnf.apply; rw [if_neg zero]; exact .none
 
 theorem Same.field (S : Same O N) {i v} : field O i v = field N i v := by unfold Lcnf.field; rw [S.ctor]
 
@@ -723,12 +723,12 @@ theorem Better.sim (B : Better O N) (C : ∀ d, K d → d.Right O N K) : ∀ {n 
       have has : ∀ j, j < d.m → Has N (θ j) := fun j hj => (there j hj).elim (fun ⟨i, hi, e⟩ => e ▸ hasE i hi) id
       obtain ⟨ps, c, c', I, keep, τ, body, len, st, sw, right⟩ := (C d hd).code
       obtain ⟨hI, env, le'⟩ := right θ has hasE
-      rw [frame_fn (B.same.ctor ▸ (C d hd).ctor), B.same.arity, (C d hd).arity, ite_eq_right (Nat.lt_irrefl _), ite_eq_left rfl, body] at h
+      rw [frame_fn (B.same.ctor ▸ (C d hd).ctor), B.same.arity, (C d hd).arity, if_neg (Nat.lt_irrefl _), if_pos rfl, body] at h
       have up : Up N K (.run (bind nowhere ps (cut d.n as)) c) (.run (τ θ) c') :=
         .run (.inr ⟨I, keep, st, hI, (fun _ h => nomatch h), sw⟩) (fun x hx => by
           by_cases hp : x ∈ ps
           · rw [env x hp hx]
-            exact bind_rel (R := Up N K) (fun i hi => by unfold cut; rw [ite_eq_left (len ▸ hi)]; exact p i (len ▸ hi)) fun h => absurd hp h
+            exact bind_rel (R := Up N K) (fun i hi => by unfold cut; rw [if_pos (len ▸ hi)]; exact p i (len ▸ hi)) fun h => absurd hp h
           · rw [show bind nowhere ps (cut d.n as) x = .none from bind_out hp]; exact .none) (.refl _)
       obtain ⟨w, hw, k⟩ := B.sim C up h
       exact k.trans (hw.ge.trans (le'.trans le))

@@ -147,16 +147,16 @@ def mkAt (x : Var) (u : S) : (σ : Ss) → M tb (En fun θ => set (σ.env θ) x 
         return ⟨τ, fun θ => by
           rw [k, Ss.env_of e, h]; funext z; unfold set
           by_cases hz : z = x
-          · rw [ite_eq_left hz, ite_eq_left hz]
-          · rw [ite_eq_right hz, ite_eq_right hz, ite_eq_right hz]⟩
+          · rw [if_pos hz, if_pos hz]
+          · rw [if_neg hz, if_neg hz, if_neg hz]⟩
       else do
         let ⟨τ, k⟩ ← mkAt x u r
         let ⟨υ, l⟩ ← mkSet τ y s
         return ⟨υ, fun θ => by
           rw [l, k, Ss.env_of e]; funext z; unfold set
           by_cases hz : z = y
-          · rw [ite_eq_left hz, ite_eq_right (hz ▸ h), ite_eq_left hz]
-          · rw [ite_eq_right hz, ite_eq_right hz]⟩
+          · rw [if_pos hz, if_neg (hz ▸ h), if_pos hz]
+          · rw [if_neg hz, if_neg hz]⟩
     else throw "an environment that isn't one"
 
 def mkFirst (s : S) (as : Ss) : M tb (Ar (as.length + 1) fun θ => first (s.close θ) (as.args θ)) := do
@@ -245,20 +245,20 @@ def mkFields (s : S) : (σ : Ss) → (i : Nat) → (xs : List Var) → M tb (En 
 
 /-- These arguments, and then those. -/
 def mkMore : (as bs : Ss) → M tb (Ar (as.length + bs.length) fun θ => more as.length (as.args θ) (bs.args θ))
-  | .nil, bs => return ⟨bs, (Nat.zero_add _).symm, fun _ => by funext i; exact (ite_eq_right (Nat.not_lt_zero i)).symm⟩
+  | .nil, bs => return ⟨bs, (Nat.zero_add _).symm, fun _ => by funext i; exact (if_neg (Nat.not_lt_zero i)).symm⟩
   | .cons d x s r, bs => if e : d.bound = max s.bound r.bound then do
       let ⟨cs, len, h⟩ ← mkMore r bs
       let ⟨ds, l, k⟩ ← mkFirst s cs
       return ⟨ds, by rw [l, len]; show _ = r.length + 1 + bs.length; omega, fun θ => by
         rw [k, h, Ss.args_of e]; funext i
         cases i with
-        | zero => exact (ite_eq_left (Nat.succ_pos _)).symm
+        | zero => exact (if_pos (Nat.succ_pos _)).symm
         | succ i =>
           show more r.length (r.args θ) (bs.args θ) i = more (r.length + 1) (first (s.close θ) (r.args θ)) (bs.args θ) (i + 1)
           unfold more
           by_cases hi : i < r.length
-          · rw [ite_eq_left hi, ite_eq_left (Nat.succ_lt_succ hi)]; rfl
-          · rw [ite_eq_right hi, ite_eq_right (by omega), show i + 1 - (r.length + 1) = i - r.length by omega]⟩
+          · rw [if_pos hi, if_pos (Nat.succ_lt_succ hi)]; rfl
+          · rw [if_neg hi, if_neg (by omega), show i + 1 - (r.length + 1) = i - r.length by omega]⟩
     else throw "a list that isn't one"
 
 /-- The first `n` arguments and the others. -/
@@ -270,20 +270,20 @@ structure Parted (n : Nat) (as : Ss) where
   eq : ∀ θ i, more n (fst.args θ) (snd.args θ) i = as.args θ i
 
 def mkParted : (n : Nat) → (as : Ss) → M tb (Parted n as)
-  | 0, as => return ⟨.nil, as, rfl, (Nat.zero_add _).symm, fun _ i => ite_eq_right (Nat.not_lt_zero i)⟩
+  | 0, as => return ⟨.nil, as, rfl, (Nat.zero_add _).symm, fun _ i => if_neg (Nat.not_lt_zero i)⟩
   | n + 1, .cons d x s r => if e : d.bound = max s.bound r.bound then do
       let ⟨fst, snd, len, all, h⟩ ← mkParted n r
       let ⟨t, l, k⟩ ← mkFirst s fst
       return ⟨t, snd, by rw [l, len], by show r.length + 1 = _; omega, fun θ i => by
         rw [Ss.args_of e, k]
         cases i with
-        | zero => exact ite_eq_left (Nat.succ_pos _)
+        | zero => exact if_pos (Nat.succ_pos _)
         | succ i =>
           refine Eq.trans ?_ (h θ i)
           unfold more
           by_cases hi : i < n
-          · rw [ite_eq_left hi, ite_eq_left (Nat.succ_lt_succ hi)]; rfl
-          · rw [ite_eq_right hi, ite_eq_right (by omega), show i + 1 - (n + 1) = i - n by omega]⟩
+          · rw [if_pos hi, if_pos (Nat.succ_lt_succ hi)]; rfl
+          · rw [if_neg hi, if_neg (by omega), show i + 1 - (n + 1) = i - n by omega]⟩
     else throw "a list that isn't one"
   | _ + 1, .nil => throw "too few arguments"
 
@@ -385,7 +385,7 @@ def mkPart (m : Std.HashSet Var) : (σ : Ss) → M tb { τ : Ss // ∀ θ x, x �
           · exact h θ x hx⟩
       else return ⟨τ, fun θ x hx => by
         have ne : x ≠ y := fun e => hy (e ▸ hx)
-        rw [Ss.env_of e, h θ x hx]; exact (ite_eq_right ne).symm⟩
+        rw [Ss.env_of e, h θ x hx]; exact (if_neg ne).symm⟩
     else throw "an environment that isn't one"
 
 /-- A local function. -/
@@ -470,20 +470,20 @@ def mkProjs (u : S) (i : Nat) : (k : Nat) → M tb { as : Ss // as.length = k �
       | succ j => exact (h θ j (by omega)).trans (by rw [show i + 1 + j = i + (j + 1) by omega])⟩
 
 def mkErased (as : Ss) : (p : Nat) → M tb { bs : Ss // bs.length = p + as.length ∧ ∀ θ i, bs.args θ i = more p (fun _ => .erased) (as.args θ) i }
-  | 0 => return ⟨as, (Nat.zero_add _).symm, fun _ i => (ite_eq_right (Nat.not_lt_zero i)).symm⟩
+  | 0 => return ⟨as, (Nat.zero_add _).symm, fun _ i => (if_neg (Nat.not_lt_zero i)).symm⟩
   | p + 1 => do
     let ⟨bs, len, h⟩ ← mkErased as p
     let ⟨cs, l, e⟩ ← mkFirst .erased bs
     return ⟨cs, by rw [l, len]; omega, fun θ i => by
       rw [e]
       cases i with
-      | zero => exact (ite_eq_left (Nat.succ_pos _)).symm
+      | zero => exact (if_pos (Nat.succ_pos _)).symm
       | succ i =>
         refine (h θ i).trans ?_
         unfold more
         by_cases hi : i < p
-        · rw [ite_eq_left hi, ite_eq_left (Nat.succ_lt_succ hi)]
-        · rw [ite_eq_right hi, ite_eq_right (by omega), show i + 1 - (p + 1) = i - p by omega]⟩
+        · rw [if_pos hi, if_pos (Nat.succ_lt_succ hi)]
+        · rw [if_neg hi, if_neg (by omega), show i + 1 - (p + 1) = i - p by omega]⟩
 
 /-- What `c` made, as that constructor with its fields. -/
 def mkEta (tb : Tables) (u : S) (c : Glob) : M tb (Option { v : S // ∀ P, tb.Fit P → ∀ θ, Is P (u.close θ) c → Eqv P (u.close θ) (v.close θ) }) :=

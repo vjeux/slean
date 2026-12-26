@@ -355,7 +355,7 @@ def Fn.shift (l : Lit) : Fn → Option (Fn × Lit)
 theorem ofNat2_of {f : Nat → Nat → Lit} {m n} : (ofNat2 f).run [.nat m, .nat n] = some (f m n) := rfl
 theorem ofNum2_of {b t f m n} (hm : m < 2 ^ b) (hn : n < 2 ^ b) : (ofNum2 b t f).run [.num t m, .num t n] = some (.num t (f m n % 2 ^ b)) := by
   unfold ofNum2 seen; dsimp only
-  rw [ite_eq_left (show t = t ∧ m < 2 ^ b from ⟨rfl, hm⟩), ite_eq_left (show t = t ∧ n < 2 ^ b from ⟨rfl, hn⟩)]; rfl
+  rw [if_pos (show t = t ∧ m < 2 ^ b from ⟨rfl, hm⟩), if_pos (show t = t ∧ n < 2 ^ b from ⟨rfl, hn⟩)]; rfl
 
 theorem Fn.shift_shape {w} {f f' : Fn} {l l'} (h : f.shift l = some (f', l')) : (f.prim w).arity = 2 ∧ (f.prim w).uses = [0, 1] ∧
     (f'.prim w).arity = 2 ∧ (f'.prim w).uses = [0, 1] := by

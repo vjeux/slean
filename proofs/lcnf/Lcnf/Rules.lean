@@ -167,7 +167,7 @@ theorem cases_le {σ type x alts t} (each : ∀ c, Is P (σ x) c → Le P (pick 
 theorem gives_const {f n as v} (h : P.ctor f = Option.none) {ps b} (k : P.body f = some (ps, b)) (len : n = P.arity f) :
     Gives P (.const f n as) v ↔ (∀ i, i < n → Has P (as i)) ∧ Gives P (.run (bind nowhere ps (cut n as)) b) v := by
   refine gives_iff.trans ?_
-  rw [frame_fn h, ite_eq_right (len ▸ Nat.lt_irrefl _), ite_eq_left len, k]
+  rw [frame_fn h, if_neg (len ▸ Nat.lt_irrefl _), if_pos len, k]
   exact Iff.rfl
 
 /-- A call is the function's code. -/
@@ -193,7 +193,7 @@ theorem clo_self {σ ps b} : Gives P (.clo σ ps b) (.clo σ ps b) := gives_iff.
 theorem beta {σ ps b n as} (pos : ps ≠ []) (len : n = ps.length) (there : ∀ i, i < n → Has P (as i)) :
     Eqv P (.app (.clo σ ps b) n as) (.run (bind σ ps as) b) := by
   have e : apply P (.clo σ ps b) n as = .run (bind σ ps as) b := by
-    rw [apply_clo (fun e => pos (List.length_eq_zero_iff.mp (len ▸ e))) pos, ite_eq_right (len ▸ Nat.lt_irrefl _), ite_eq_left len]
+    rw [apply_clo (fun e => pos (List.length_eq_zero_iff.mp (len ▸ e))) pos, if_neg (len ▸ Nat.lt_irrefl _), if_pos len]
   exact e ▸ app_eqv clo_self there
 
 /-- A join point without parameters is its code. -/
@@ -209,13 +209,13 @@ theorem proj_eqv {i t v} (h : Gives P t v) : Eqv P (.proj i t) (field P i v) :=
   .of_gives fun _ => gives_proj.trans ⟨fun ⟨_, hu, hw⟩ => h.one hu ▸ hw, fun hw => ⟨v, h, hw⟩⟩
 
 theorem ctor_field {c n as p k i} (hc : P.ctor c = some (p, k)) (hi : i < k) : field P i (.const c n as) = as (p + i) := by
-  unfold field; dsimp only; rw [hc]; exact ite_eq_left hi
+  unfold field; dsimp only; rw [hc]; exact if_pos hi
 
 theorem ctor_len {c n as p k} (hc : P.ctor c = some (p, k)) (h : frame P (.const c n as) = .done) : n = p + k := by
   rw [frame_ctor hc] at h
   by_cases e : n = p + k
   · exact e
-  · rw [ite_eq_right e] at h; cases h
+  · rw [if_neg e] at h; cases h
 
 /-- A constructor's value has as many arguments as the constructor takes, each of them there. -/
 theorem ctor_value {t c n as p k} (hc : P.ctor c = some (p, k)) (h : Gives P t (.const c n as)) :
@@ -224,7 +224,7 @@ theorem ctor_value {t c n as p k} (hc : P.ctor c = some (p, k)) (h : Gives P t (
 /-- The other way round: that's a value. -/
 theorem ctor_self {c n as p k} (hc : P.ctor c = some (p, k)) (len : n = p + k) (there : ∀ i, i < n → Has P (as i)) :
     Gives P (.const c n as) (.const c n as) :=
-  gives_iff.mpr ⟨there, by rw [frame_ctor hc, ite_eq_left len]⟩
+  gives_iff.mpr ⟨there, by rw [frame_ctor hc, if_pos len]⟩
 
 /-- The field of a constructor. -/
 theorem proj_ctor {c n as p k i} (hc : P.ctor c = some (p, k)) (len : n = p + k) (there : ∀ i, i < n → Has P (as i)) (hi : i < k) :
@@ -239,10 +239,10 @@ theorem ctor_le {c n p k} {as bs : Nat → T} (hc : P.ctor c = some (p, k)) (the
   have ⟨_, hf⟩ := gives_iff.mp hv
   rw [frame_ctor hc] at hf
   by_cases len : n = p + k
-  · rw [ite_eq_left len] at hf
+  · rw [if_pos len] at hf
     subst hf
     exact ⟨_, ctor_self hc len there, .ctor hc len each⟩
-  · rw [ite_eq_right len] at hf
+  · rw [if_neg len] at hf
     exact absurd hf not_none
 
 /-- Numbers aren't made by constructors. -/
@@ -284,7 +284,7 @@ theorem ctor_eta {s c p k} (nats : Nats P) (hc : P.ctor c = some (p, k)) (h : Is
     have e := proj_eqv (i := i) hv
     rw [ctor_field hc hi] at e
     unfold more
-    rw [ite_eq_right (Nat.not_lt.mpr (Nat.le_add_right p i)), Nat.add_sub_cancel_left]
+    rw [if_neg (Nat.not_lt.mpr (Nat.le_add_right p i)), Nat.add_sub_cancel_left]
     exact e.symm
   have there : ∀ i, i < p + k → Has P (more p ps (fun i => .proj i s) i) := fun i hi => by
     unfold more
@@ -315,16 +315,16 @@ theorem more_more {k n : Nat} {as bs cs : Nat → T} : more (k + n) (more k as b
   funext i
   unfold more
   by_cases h : i < k
-  · rw [ite_eq_left (Nat.lt_of_lt_of_le h (Nat.le_add_right k n)), ite_eq_left h, ite_eq_left h]
+  · rw [if_pos (Nat.lt_of_lt_of_le h (Nat.le_add_right k n)), if_pos h, if_pos h]
   · by_cases h' : i < k + n
-    · rw [ite_eq_left h', ite_eq_right h, ite_eq_right h, ite_eq_left (by omega)]
-    · rw [ite_eq_right h', ite_eq_right h, ite_eq_right (by omega)]
+    · rw [if_pos h', if_neg h, if_neg h, if_pos (by omega)]
+    · rw [if_neg h', if_neg h, if_neg (by omega)]
       congr 1; omega
 
 theorem more_at {m i : Nat} {as bs : Nat → T} : more m as bs (m + i) = bs i := by
-  unfold more; rw [ite_eq_right (Nat.not_lt.mpr (Nat.le_add_right m i)), Nat.add_sub_cancel_left]
+  unfold more; rw [if_neg (Nat.not_lt.mpr (Nat.le_add_right m i)), Nat.add_sub_cancel_left]
 
-theorem more_lt {m i : Nat} {as bs : Nat → T} (h : i < m) : more m as bs i = as i := by unfold more; exact ite_eq_left h
+theorem more_lt {m i : Nat} {as bs : Nat → T} (h : i < m) : more m as bs i = as i := by unfold more; exact if_pos h
 
 /-- Only the first arguments are bound. -/
 theorem bind_eq : ∀ {xs : List Var} {σ : Var → T} {as bs : Nat → T}, (∀ i, i < xs.length → as i = bs i) → bind σ xs as = bind σ xs bs
@@ -350,15 +350,15 @@ theorem bind_bind : ∀ {n : Nat} {xs : List Var} {σ : Var → T} {as bs : Nat 
     funext i
     unfold more
     by_cases hi : i < n
-    · rw [ite_eq_left hi, ite_eq_left (Nat.succ_lt_succ hi)]
-    · rw [ite_eq_right hi, ite_eq_right (by omega)]; congr 1; omega
+    · rw [if_pos hi, if_pos (Nat.succ_lt_succ hi)]
+    · rw [if_neg hi, if_neg (by omega)]; congr 1; omega
 
 theorem more_shift {a l : Nat} {xs bs : Nat → T} (h : l ≤ a) : (fun i => more a xs bs (l + i)) = more (a - l) (fun i => xs (l + i)) bs := by
   funext i
   unfold more
   by_cases hi : l + i < a
-  · rw [ite_eq_left hi, ite_eq_left (by omega)]
-  · rw [ite_eq_right hi, ite_eq_right (by omega)]; congr 1; omega
+  · rw [if_pos hi, if_pos (by omega)]
+  · rw [if_neg hi, if_neg (by omega)]; congr 1; omega
 
 theorem cut_more {n : Nat} {as bs : Nat → T} : cut n (more n as bs) = cut n as := by
   funext i
@@ -371,7 +371,7 @@ theorem on_done {f : Frame} : f.on ≠ .done := by cases f <;> exact fun h => no
 
 /-- What a function without enough arguments gives: itself. -/
 theorem few {f n as} (h : P.ctor f = Option.none) (l : n < P.arity f) (there : ∀ i, i < n → Has P (as i)) :
-    Gives P (.const f n as) (.const f n as) := gives_iff.mpr ⟨there, by rw [frame_fn h, ite_eq_left l]⟩
+    Gives P (.const f n as) (.const f n as) := gives_iff.mpr ⟨there, by rw [frame_fn h, if_pos l]⟩
 
 /-- A call sees its arguments, and nothing after them. -/
 theorem gives_exact {f} {as bs : Nat → T} {v} (h : P.ctor f = Option.none) (e : ∀ i, i < P.arity f → as i = bs i) :
@@ -384,9 +384,9 @@ theorem gives_exact {f} {as bs : Nat → T} {v} (h : P.ctor f = Option.none) (e 
     ⟨fun r i hi => show Has P (bs i) from e i hi ▸ r i hi, fun r i hi => show Has P (as i) from (e i hi).symm ▸ r i hi⟩
   have e : frame P (.const f (P.arity f) as) = frame P (.const f (P.arity f) bs) := by
     rw [frame_fn h, frame_fn h, c]
-    rw [ite_eq_right (Nat.lt_irrefl _), ite_eq_right (Nat.lt_irrefl _), ite_eq_left rfl, ite_eq_left rfl]
+    rw [if_neg (Nat.lt_irrefl _), if_neg (Nat.lt_irrefl _), if_pos rfl, if_pos rfl]
   have d : frame P (.const f (P.arity f) bs) ≠ .done := by
-    rw [frame_fn h, ite_eq_right (Nat.lt_irrefl _), ite_eq_left rfl]
+    rw [frame_fn h, if_neg (Nat.lt_irrefl _), if_pos rfl]
     split
     · exact fun e => nomatch e
     · exact on_done
@@ -399,14 +399,14 @@ theorem gives_exact {f} {as bs : Nat → T} {v} (h : P.ctor f = Option.none) (e 
 
 theorem many {f n as} (h : P.ctor f = Option.none) (l : P.arity f < n) :
     frame P (.const f n as) = .next (.app (.const f (P.arity f) as) (n - P.arity f) fun i => as (P.arity f + i)) := by
-  rw [frame_fn h, ite_eq_right (Nat.lt_asymm l), ite_eq_right (Nat.ne_of_gt l)]
+  rw [frame_fn h, if_neg (Nat.lt_asymm l), if_neg (Nat.ne_of_gt l)]
 
-theorem apply_zero {v as} : apply P v 0 as = v := by unfold apply; exact ite_eq_left rfl
+theorem apply_zero {v as} : apply P v 0 as = v := by unfold apply; exact if_pos rfl
 
 theorem apply_erased {n as} : apply P .erased n as = .erased := by unfold apply; split <;> rfl
 
 theorem apply_fn {f n k as cs} (h : P.ctor f = Option.none) (pos : n ≠ 0) : apply P (.const f k cs) n as = .const f (k + n) (more k cs as) := by
-  unfold apply; rw [ite_eq_right pos]; dsimp only; rw [h]
+  unfold apply; rw [if_neg pos]; dsimp only; rw [h]
 
 theorem more_has {n m : Nat} {as bs : Nat → T} (h : ∀ i, i < n → Has P (as i)) (k : ∀ i, i < m → Has P (bs i)) :
     ∀ i, i < n + m → Has P (more n as bs i) := fun i hi => by
@@ -422,15 +422,15 @@ theorem ev_app {k t n as v} (h : ev P (k + 1) (.app t n as) = some v) : (∀ i, 
 /-- What a local function gives with more arguments than it takes. -/
 theorem apply_clo_many {σ ps b n as} (pos : ps ≠ []) (h : ps.length < n) : apply P (.clo σ ps b) n as =
     .app (.run (bind σ ps as) b) (n - ps.length) fun i => as (ps.length + i) := by
-  rw [apply_clo (by omega) pos, ite_eq_right (Nat.lt_asymm h), ite_eq_right (Nat.ne_of_gt h)]
+  rw [apply_clo (by omega) pos, if_neg (Nat.lt_asymm h), if_neg (Nat.ne_of_gt h)]
 
 theorem apply_clo_all {σ ps b as} (pos : ps ≠ []) : apply P (.clo σ ps b) ps.length as = .run (bind σ ps as) b := by
-  rw [apply_clo (fun e => pos (List.length_eq_zero_iff.mp e)) pos, ite_eq_right (Nat.lt_irrefl _), ite_eq_left rfl]
+  rw [apply_clo (fun e => pos (List.length_eq_zero_iff.mp e)) pos, if_neg (Nat.lt_irrefl _), if_pos rfl]
 
 theorem apply_clo_few {σ ps b n as} (h : n < ps.length) : apply P (.clo σ ps b) n as = .clo (bind σ (ps.take n) as) (ps.drop n) b := by
   by_cases z : n = 0
   · subst z; rw [apply_zero]; rfl
-  · rw [apply_clo z (fun e => by subst e; exact absurd h (Nat.not_lt_zero _)), ite_eq_left h]
+  · rw [apply_clo z (fun e => by subst e; exact absurd h (Nat.not_lt_zero _)), if_pos h]
 
 /-- A local function that has got some of its arguments, given others. -/
 theorem apply_twice {σ ps b n m as bs} (h : n < ps.length) :
@@ -454,7 +454,7 @@ theorem apply_twice {σ ps b n m as bs} (h : n < ps.length) :
     · funext i
       rw [len]
       unfold more
-      rw [ite_eq_right (by omega)]
+      rw [if_neg (by omega)]
       congr 1; omega
 
 mutual
@@ -469,18 +469,18 @@ theorem app_more : ∀ {k t n as u m bs w}, ev P k (.app t n as) = some u → 0 
     · subst zero
       rw [apply_zero] at hu
       cases Gives.one ⟨k, hu⟩ (Gives.self ⟨k, hv⟩)
-      have e : more 0 as bs = bs := by funext i; exact ite_eq_right (Nat.not_lt_zero i)
+      have e : more 0 as bs = bs := by funext i; exact if_neg (Nat.not_lt_zero i)
       rwa [Nat.zero_add, e]
     rcases value_kind (ev_done hv).1 with ⟨l, rfl⟩ | rfl | ⟨c, _, _, _, _, rfl, hc, _⟩ | ⟨σ, b, rfl⟩ | hf
-    · unfold apply at hu; rw [ite_eq_right zero] at hu
+    · unfold apply at hu; rw [if_neg zero] at hu
       exact absurd ⟨k, hu⟩ not_none
-    · unfold apply at hu; rw [ite_eq_right zero] at hu
+    · unfold apply at hu; rw [if_neg zero] at hu
       cases Gives.one ⟨k, hu⟩ (gives_iff.mpr ⟨fun _ hi => absurd hi (Nat.not_lt_zero _), rfl⟩ : Gives P .erased .erased)
       rw [apply_erased] at hw ⊢
       exact hw
-    · unfold apply at hu; rw [ite_eq_right zero] at hu; dsimp only at hu; rw [hc] at hu
+    · unfold apply at hu; rw [if_neg zero] at hu; dsimp only at hu; rw [hc] at hu
       exact absurd ⟨k, hu⟩ not_none
-    · unfold apply at hu; rw [ite_eq_right zero] at hu
+    · unfold apply at hu; rw [if_neg zero] at hu
       exact absurd ⟨k, hu⟩ not_none
     · cases v with
       | clo σ ps b =>
@@ -512,7 +512,7 @@ theorem const_more : ∀ {k f a xs u m bs w}, P.ctor f = Option.none → ev P k 
     have ⟨r, h⟩ := ev_succ.mp h
     have r : ∀ i, i < a → Has P (xs i) := fun i hi => (r i hi).imp fun _ h => ⟨k, h⟩
     rcases Nat.lt_trichotomy a (P.arity f) with l | l | l
-    · rw [frame_fn hf, ite_eq_left l] at h
+    · rw [frame_fn hf, if_pos l] at h
       subst h
       rwa [apply_fn hf (by omega)] at hw
     · subst l
@@ -539,19 +539,19 @@ theorem app_split : ∀ {k t n as m bs w}, ev P k (.app t (n + m) (more n as bs)
     have go : ∀ {u}, Gives P (apply P v n as) u → Gives P (.app t n as) u := fun hu => app_gives.mpr ⟨r1, v, ⟨k, hv⟩, hu⟩
     by_cases zero : n = 0
     · subst zero
-      have e : more 0 as bs = bs := by funext i; exact ite_eq_right (Nat.not_lt_zero i)
+      have e : more 0 as bs = bs := by funext i; exact if_neg (Nat.not_lt_zero i)
       rw [Nat.zero_add, e] at hw
       exact ⟨v, go (apply_zero ▸ Gives.self ⟨k, hv⟩), ⟨k, hw⟩⟩
     rcases value_kind (ev_done hv).1 with ⟨l, rfl⟩ | rfl | ⟨c, _, _, _, _, rfl, hc, _⟩ | ⟨σ, b, rfl⟩ | hf
-    · unfold apply at hw; rw [ite_eq_right (by omega)] at hw
+    · unfold apply at hw; rw [if_neg (by omega)] at hw
       exact absurd ⟨k, hw⟩ not_none
     · rw [apply_erased] at hw
       refine ⟨.erased, go ?_, ?_⟩ <;> rw [apply_erased]
       · exact gives_iff.mpr ⟨fun _ hi => absurd hi (Nat.not_lt_zero _), rfl⟩
       · exact ⟨k, hw⟩
-    · unfold apply at hw; rw [ite_eq_right (by omega)] at hw; dsimp only at hw; rw [hc] at hw
+    · unfold apply at hw; rw [if_neg (by omega)] at hw; dsimp only at hw; rw [hc] at hw
       exact absurd ⟨k, hw⟩ not_none
-    · unfold apply at hw; rw [ite_eq_right (by omega)] at hw
+    · unfold apply at hw; rw [if_neg (by omega)] at hw
       exact absurd ⟨k, hw⟩ not_none
     · cases v with
       | clo σ ps b =>
@@ -824,7 +824,7 @@ theorem pick_other {σ s c} {alts : Code} (h : c ∉ alts.named) : pick σ s c a
   | alt d ys b r _ ih =>
     unfold pick
     have ne : c ≠ d := fun e => h (List.mem_cons.mpr (.inl e))
-    rw [ite_eq_right ne, ih fun m => h (List.mem_cons_of_mem _ m)]
+    rw [if_neg ne, ih fun m => h (List.mem_cons_of_mem _ m)]
     rfl
   | _ => rfl
 
@@ -845,8 +845,8 @@ theorem pick_at {σ s c ys b} {alts : Code} (h : alts.at_ c = some (ys, b)) : pi
   | alt d zs k r _ ih =>
     unfold Code.at_ at h; unfold pick
     split at h
-    · next e => cases h; exact ite_eq_left e
-    · next e => rw [ite_eq_right e]; exact ih h
+    · next e => cases h; exact if_pos e
+    · next e => rw [if_neg e]; exact ih h
   | _ => cases h
 
 theorem named_at {c} {alts : Code} (h : alts.at_ c = Option.none) : c ∉ alts.named := by
@@ -896,7 +896,7 @@ theorem app_const {f n m as bs} (h : Has P (.app (.const f n as) m bs)) (pos : 0
       · next e => split at e <;> cases e
     subst e
     unfold apply at hw
-    rw [ite_eq_right (Nat.ne_of_gt pos)] at hw
+    rw [if_neg (Nat.ne_of_gt pos)] at hw
     dsimp only at hw; rw [hc] at hw
     exact hw
 
@@ -937,7 +937,7 @@ theorem ctor_full {c n as p k} (hc : P.ctor c = some (p, k)) (h : Has P (.const 
   rw [frame_ctor hc] at hf
   by_cases e : n = p + k
   · exact e
-  · rw [ite_eq_right e] at hf; exact absurd hf not_none
+  · rw [if_neg e] at hf; exact absurd hf not_none
 
 /-- Join points without parameters are alike if their code is. -/
 theorem jp_le {σ τ b c} (h : Le P (.run σ b) (.run τ c)) : Le P (.clo σ [] b) (.clo τ [] c) :=
@@ -984,7 +984,7 @@ theorem Le.lit {l t} (h : Le P (.lit l) t) : Gives P t (.lit l) := by
 theorem let_ret_le {σ x v} : Le P (.run σ (.let_ x v (.ret x))) (val σ v) := .of_gives fun w h => by
   obtain ⟨u, hu, hw⟩ := gives_let.mp h
   have k : Gives P (set σ x u x) w := gives_run.mp hw
-  rw [show set σ x u x = u from ite_eq_left rfl] at k
+  rw [show set σ x u x = u from if_pos rfl] at k
   exact hu.self.one k ▸ hu
 
 /-! ### What the types say -/

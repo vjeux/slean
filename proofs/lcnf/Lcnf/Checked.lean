@@ -43,36 +43,36 @@ include h
 
 /-- What `one n` gives for the function `u`. -/
 theorem Checking.held {n u} (hu : Gives P u u) : Gives P (.const (two n) 1 fun _ => u) (.const (two n) 1 fun _ => u) :=
-  gives_iff.mpr ⟨fun _ _ => ⟨u, hu⟩, by rw [frame_fn (h.ctor2 n), h.arity2 n, ite_eq_left (by omega)]⟩
+  gives_iff.mpr ⟨fun _ _ => ⟨u, hu⟩, by rw [frame_fn (h.ctor2 n), h.arity2 n, if_pos (by omega)]⟩
 
 theorem Checking.gives {n as v} : Gives P (.const (one n) 1 as) v ↔
     ∃ u, Gives P (as 0) u ∧ isFun P u ∧ v = if n = 0 then u else .const (two n) 1 fun _ => u := by
   refine gives_iff.trans ?_
-  rw [frame_fn (h.ctor1 n), h.arity1 n, ite_eq_right (Nat.lt_irrefl 1), ite_eq_left rfl, h.body1 n, h.ext1 n]
+  rw [frame_fn (h.ctor1 n), h.arity1 n, if_neg (Nat.lt_irrefl 1), if_pos rfl, h.body1 n, h.ext1 n]
   show Ready P _ ∧ (∃ u, Gives P (cut 1 as 0) u ∧ Gives P (if u.isFn P then _ else _) v) ↔ _
-  rw [show cut 1 as 0 = as 0 from ite_eq_left (Nat.zero_lt_one)]
+  rw [show cut 1 as 0 = as 0 from if_pos (Nat.zero_lt_one)]
   constructor
   · rintro ⟨_, u, hu, hv⟩
     by_cases f : u.isFn P = true
-    · rw [ite_eq_left f] at hv
+    · rw [if_pos f] at hv
       refine ⟨u, hu, isFn_iff.mp f, ?_⟩
       by_cases z : n = 0
-      · rw [ite_eq_left z] at hv ⊢; exact (hu.self.one hv).symm
-      · rw [ite_eq_right z] at hv ⊢; exact ((h.held hu.self).one hv).symm
-    · rw [ite_eq_right f] at hv; exact absurd hv not_none
+      · rw [if_pos z] at hv ⊢; exact (hu.self.one hv).symm
+      · rw [if_neg z] at hv ⊢; exact ((h.held hu.self).one hv).symm
+    · rw [if_neg f] at hv; exact absurd hv not_none
   · rintro ⟨u, hu, f, e⟩
     refine ⟨fun i hi => by rw [show i = 0 from Nat.lt_one_iff.mp hi]; exact ⟨u, hu⟩, u, hu, ?_⟩
-    rw [ite_eq_left (isFn_iff.mpr f), e]
+    rw [if_pos (isFn_iff.mpr f), e]
     by_cases z : n = 0
-    · rw [ite_eq_left z]; exact hu.self
-    · rw [ite_eq_right z]; exact h.held hu.self
+    · rw [if_pos z]; exact hu.self
+    · rw [if_neg z]; exact h.held hu.self
 
 /-- With one argument more it looks at what that gives. -/
 theorem Checking.goes (fair : Fair P) {n u bs} (hu : Gives P u u) (there : ∀ i, i < 1 → Has P (bs i)) :
     Eqv P (.app (.const (two (n + 1)) 1 fun _ => u) 1 bs) (.const (one n) 1 fun _ => .app u 1 bs) := by
   refine (const_app (h.ctor2 _) Nat.zero_lt_one).trans (Eqv.trans (b := .const (one n) 1 fun _ => .app u 1 fun _ => bs 0) (.of_gives fun v => ?_) ?_)
   · refine gives_iff.trans ?_
-    rw [frame_fn (h.ctor2 _), h.arity2, ite_eq_right (Nat.lt_irrefl 2), ite_eq_left rfl, h.body2, h.ext2]
+    rw [frame_fn (h.ctor2 _), h.arity2, if_neg (Nat.lt_irrefl 2), if_pos rfl, h.body2, h.ext2]
     show Ready P _ ∧ Gives P (.const (one n) 1 fun _ => .app (cut 2 _ 0) 1 fun _ => cut 2 _ 1) v ↔ _
     refine ⟨And.right, fun k => ⟨fun i hi => ?_, k⟩⟩
     match i, hi with
@@ -92,14 +92,14 @@ theorem Checking.checks (fair : Fair P) : ∀ n, Checks P (one n) (n + 1)
   | 0 => by
     have value {as v} (hv : Gives P (.const (one 0) 1 as) v) : Gives P (as 0) v ∧ isFun P v := by
       obtain ⟨u, hu, f, e⟩ := h.gives.mp hv
-      rw [ite_eq_left rfl] at e
+      rw [if_pos rfl] at e
       exact e ▸ ⟨hu, f⟩
     refine { le := .of_gives fun v hv => (value hv).1, takes := ?_, same := ?_, one := ?_, app := ?_ }
     · intro as k bs u hk _ hu
       rw [show k = 0 by omega] at hu
       exact (value (app_none.mp hu)).2
     · intro as t
-      refine .of_gives fun v => ⟨fun hv => (value hv).1, fun hv => h.gives.mpr ⟨v, hv, ?_, by rw [ite_eq_left rfl]⟩⟩
+      refine .of_gives fun v => ⟨fun hv => (value hv).1, fun hv => h.gives.mpr ⟨v, hv, ?_, by rw [if_pos rfl]⟩⟩
       exact t 0 (fun _ => .none) v Nat.zero_lt_one (fun _ h => absurd h (Nat.not_lt_zero _)) (app_none.mpr hv)
     · rintro as _ ⟨u, hu⟩ k bs w hk _ hw
       rw [show k = 0 by omega] at hw
@@ -111,11 +111,11 @@ theorem Checking.checks (fair : Fair P) : ∀ n, Checks P (one n) (n + 1)
     have ih := Checking.checks fair n
     have value {as v} (hv : Gives P (.const (one (n + 1)) 1 as) v) : ∃ u, Gives P (as 0) u ∧ isFun P u ∧ v = .const (two (n + 1)) 1 fun _ => u := by
       obtain ⟨u, hu, f, e⟩ := h.gives.mp hv
-      exact ⟨u, hu, f, by rwa [ite_eq_right (Nat.succ_ne_zero n)] at e⟩
+      exact ⟨u, hu, f, by rwa [if_neg (Nat.succ_ne_zero n)] at e⟩
     -- with one argument more it's the look at what that gives
     have next {as u bs} (hu : Gives P (as 0) u) (f : isFun P u) (there : ∀ i, i < 1 → Has P (bs i)) :
         Eqv P (.app (.const (one (n + 1)) 1 as) 1 bs) (.const (one n) 1 fun _ => .app (as 0) 1 bs) := by
-      have hc : Gives P (.const (one (n + 1)) 1 as) (.const (two (n + 1)) 1 fun _ => u) := h.gives.mpr ⟨u, hu, f, by rw [ite_eq_right (Nat.succ_ne_zero n)]⟩
+      have hc : Gives P (.const (one (n + 1)) 1 as) (.const (two (n + 1)) 1 fun _ => u) := h.gives.mpr ⟨u, hu, f, by rw [if_neg (Nat.succ_ne_zero n)]⟩
       refine (Eqv.of_gives fun _ => (app_value hc).symm).trans ((h.goes fair hu.self there).trans (.const fair fun _ _ => ?_))
       exact .of_gives fun _ => app_value hu
     have le {as} : Le P (.const (one (n + 1)) 1 as) (as 0) := .fold fun v hv => by
@@ -141,7 +141,7 @@ theorem Checking.checks (fair : Fair P) : ∀ n, Checks P (one n) (n + 1)
       refine (Ext.le fair Nat.zero_lt_one {
         old := fun w hw => isFun0 hw
         mid := fun k _ _ p l => absurd l (by omega)
-        new := ⟨_, h.gives.mpr ⟨u, hu, f, rfl⟩, by rw [ite_eq_right (Nat.succ_ne_zero n)]; exact h.ctor2 _⟩
+        new := ⟨_, h.gives.mpr ⟨u, hu, f, rfl⟩, by rw [if_neg (Nat.succ_ne_zero n)]; exact h.ctor2 _⟩
         few := fun k _ p l => absurd l (by omega)
         all := fun bs there => (ih.same (as := fun _ => .app (as 0) 1 bs) (Takes.app (k := 1) t)).2.trans (next hu f there).2 }).unfold hu
     · intro as k bs hk has
@@ -187,16 +187,16 @@ structure Sorting (P : Prog) (f : Glob) (cs : List Glob) : Prop where
 
 theorem Sorting.gives {f cs} (h : Sorting P f cs) {as v} : Gives P (.const f 1 as) v ↔ Gives P (as 0) v ∧ (con P v).any cs.contains = true := by
   refine gives_iff.trans ?_
-  rw [frame_fn h.ctor, h.arity, ite_eq_right (Nat.lt_irrefl 1), ite_eq_left rfl, h.body, h.ext]
+  rw [frame_fn h.ctor, h.arity, if_neg (Nat.lt_irrefl 1), if_pos rfl, h.body, h.ext]
   show Ready P _ ∧ (∃ u, Gives P (cut 1 as 0) u ∧ Gives P (if (con P u).any cs.contains then u else .none) v) ↔ _
-  rw [show cut 1 as 0 = as 0 from ite_eq_left (Nat.zero_lt_one)]
+  rw [show cut 1 as 0 = as 0 from if_pos (Nat.zero_lt_one)]
   constructor
   · rintro ⟨_, u, hu, hv⟩
     by_cases c : (con P u).any cs.contains = true
-    · rw [ite_eq_left c] at hv; cases hu.self.one hv; exact ⟨hu, c⟩
-    · rw [ite_eq_right c] at hv; exact absurd hv not_none
+    · rw [if_pos c] at hv; cases hu.self.one hv; exact ⟨hu, c⟩
+    · rw [if_neg c] at hv; exact absurd hv not_none
   · rintro ⟨hu, c⟩
-    exact ⟨fun i hi => by rw [show i = 0 from Nat.lt_one_iff.mp hi]; exact ⟨v, hu⟩, v, hu, by rw [ite_eq_left c]; exact hu.self⟩
+    exact ⟨fun i hi => by rw [show i = 0 from Nat.lt_one_iff.mp hi]; exact ⟨v, hu⟩, v, hu, by rw [if_pos c]; exact hu.self⟩
 
 /-- **It checks which constructor made something.** -/
 theorem Sorting.oneOf {f cs} (h : Sorting P f cs) : OneOf P f cs where

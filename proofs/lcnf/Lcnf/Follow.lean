@@ -592,12 +592,12 @@ partial def callTest (Γ : Known) (g : Grows tb Γ₀ Γ) (f : Glob) (as : Ss) (
                       result Δ g true fun P fit θ o => by
                         have z := fit.zero hz ▸ is_ P fit θ o
                         refine ⟨_, _, Le.lit (z.zero fit.nats fit.diff).2, h1 P fit θ o, ?_⟩
-                        unfold Test.run; dsimp only; rw [ite_eq_left ht.1, ht.2]; rfl
+                        unfold Test.run; dsimp only; rw [if_pos ht.1, ht.2]; rfl
                     else if hs : tb.succ = some c then
                       result Δ g false fun P fit θ o => by
                         obtain ⟨n, hn⟩ := (fit.succ hs ▸ is_ P fit θ o).succ fit.nats fit.diff
                         refine ⟨_, _, hn, h1 P fit θ o, ?_⟩
-                        unfold Test.run; dsimp only; rw [ite_eq_left ht.1, ht.2]; rfl
+                        unfold Test.run; dsimp only; rw [if_pos ht.1, ht.2]; rfl
                     else return Option.none
                   | Option.none => ask u; return Option.none
                 else return Option.none
@@ -900,7 +900,7 @@ partial def further (Γ : Known) (g : Grows tb Γ₀ Γ) (s : S) (h : Here tb Γ
             let ⟨σ, hσ⟩ ← mkBind .nil ps as
             have e1 : Alw tb Γ₀ (fun θ => s.close θ) fun θ => .run (σ.env θ) b := e.trans fun P fit θ o => by
               show Eqv P (.const f as.length (as.args θ)) (.run (σ.env θ) b)
-              rw [hσ, ← bind_eq (as := cut as.length (as.args θ)) fun i hi => ite_eq_left (l ▸ hi)]
+              rw [hσ, ← bind_eq (as := cut as.length (as.args θ)) fun i hi => if_pos (l ▸ hi)]
               exact call_eqv (fit.body hb).1 (fit.body hb).2.1 (l.trans (fit.body hb).2.2.symm) (call_has (e.has h P fit θ o))
             return (← within f (code Γ g σ b (e1.has h))).from e1
           else if as.length < ps.length then stay Γ g
@@ -1096,8 +1096,8 @@ partial def code (Γ : Known) (g : Grows tb Γ₀ Γ) (σ : Ss) (c : Code) (h : 
             refine Eqv.trans (.run f.fair fun y _ => ?_) (ht P f.fair θ)
             rw [hτ]
             by_cases ey : y = x
-            · rw [ey, show set (σ.env θ) x (u.close θ) x = u.close θ from ite_eq_left rfl, ← hs]; exact eu P f θ o
-            · rw [show set (σ.env θ) x (u.close θ) y = σ.env θ y from ite_eq_right ey]; exact .refl _
+            · rw [ey, show set (σ.env θ) x (u.close θ) x = u.close θ from if_pos rfl, ← hs]; exact eu P f θ o
+            · rw [show set (σ.env θ) x (u.close θ) y = σ.env θ y from if_neg ey]; exact .refl _
           return .is (Δ.learnCon u) (g.con' by_) t e
   | .ret x =>
     let ⟨s, hs⟩ ← lookup σ x
