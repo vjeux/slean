@@ -126,6 +126,8 @@ pub trait MetaForm: Values + Instantiate {
     /// Charges `heartbeats` for what Lean allocates where the engine doesn't (spec 001 FR5); nothing on
     /// objects, which are allocated.
     fn charge(&mut self, heartbeats: u64);
+    /// One of `Meta`'s functions is called ([`crate::ctx::ReduceCtx::called`]); nothing on objects.
+    fn called(&mut self, _n: crate::beats::Call) {}
     /// `checkSystem place`, after `heartbeats` that Lean spends where the engine doesn't (spec 001 FR5).
     fn check_system(&mut self, heartbeats: u64, place: &'static str) -> Result<(), Self::Error>;
 
@@ -473,6 +475,10 @@ impl<C: ArenaCtx> MetaForm for Checker<'_, C> {
         }
         cfg.transparency = t;
         C::with_config(self, cfg, f)
+    }
+
+    fn called(&mut self, n: crate::beats::Call) {
+        self.ctx.called(n);
     }
 
     fn charge(&mut self, heartbeats: u64) {

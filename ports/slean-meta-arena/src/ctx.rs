@@ -31,7 +31,7 @@ pub enum Delta {
 /// What a reduction has spent where it asks whether it may go on ([`ReduceCtx::check_whnf`]).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Spent {
-    /// A step of its own ([`crate::beats::WHNF`]).
+    /// Nothing but what was charged: a step of its own.
     Step,
     /// What the computation of a kept answer counted, which Lean does again: that and no more.
     Again(u64),
@@ -290,6 +290,11 @@ pub trait ReduceCtx: Sized {
     {
         Ok(None)
     }
+
+    /// spec 001 FR5: one of `Meta`'s functions is called, which takes `n` heartbeats in Lean beside what it calls
+    /// ([`crate::beats::Call`]).
+    #[inline(always)]
+    fn called(&self, _n: crate::beats::Call) {}
 
     /// `checkSystem "whnf"` (`whnfImp`'s), after charging what was `spent`: the heartbeats or an interrupt may stop the
     /// reduction.
