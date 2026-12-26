@@ -758,16 +758,6 @@ pub fn push_heq(g: &mut GoalM<'_>, lhs: Expr, rhs: Expr, proof: Expr) -> Res<()>
     push_eq_core(g, lhs, rhs, proof, true)
 }
 
-/// `Goal.hasSameRoot g a b`.
-pub fn goal_has_same_root(goal: &Goal, a: &Expr, b: &Expr) -> bool {
-    with_egraph_ref(goal, |eg| eg.has_same_root(a, b))
-}
-
-/// `Goal.isCongruent g a b`.
-pub fn goal_is_congruent(goal: &Goal, a: &Expr, b: &Expr) -> bool {
-    with_egraph_ref(goal, |eg| eg.is_congruent(a, b))
-}
-
 // C entry signatures (owned arguments where the compiled code passes them owned).
 
 /// `isEqTrue`'s C entry signature.
@@ -794,17 +784,9 @@ pub fn entry_get_root(g: &mut GoalM<'_>, e: Expr) -> Res<Expr> {
 pub fn entry_get_root_enode(g: &mut GoalM<'_>, e: Expr) -> Res<ENode> {
     get_root_enode(g, &e)
 }
-/// `useFunCC`'s C entry signature.
-pub fn entry_use_fun_cc(g: &mut GoalM<'_>, e: Expr) -> Res<bool> {
-    use_fun_cc(g, &e)
-}
 /// `registerParent`'s C entry signature.
 pub fn entry_register_parent(g: &mut GoalM<'_>, parent: Expr, child: Expr) -> Res<()> {
     register_parent(g, parent, &child)
-}
-/// `Goal.isCongruent`'s C entry signature.
-pub fn entry_goal_is_congruent(goal: &Goal, a: Expr, b: Expr) -> bool {
-    goal_is_congruent(goal, &a, &b)
 }
 
 // ---------------------------------------------------------------------------------------------
