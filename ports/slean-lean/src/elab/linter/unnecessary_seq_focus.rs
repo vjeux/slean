@@ -17,9 +17,9 @@ use lean_types::lean::syntax::{Range, RangeApi as _};
 use lean_types::lean_std::data::tree_set::basic::TreeSet;
 use lean_types::monad::CommandM;
 use lean_types::prelude::*;
+use slean_rt::containers::hash_map::HashMapExt as _;
 use slean_rt::containers::persistent_array::PersistentArrayExt;
 use slean_rt::containers::tree_set::TreeSetExt;
-use std::collections::BTreeMap;
 
 type R<T> = Result<T, Exception>;
 
@@ -125,36 +125,31 @@ pub fn is_seq_focus(k: &Name) -> bool {
     *k == tactic_seq_focus() || *k == conv_seq_focus()
 }
 
-/// `Syntax.Range` as an ordered key.
+/// `Syntax.Range`'s two places.
 type Key = (Nat, Nat);
 
 fn key(r: &Range) -> Key {
     (r.start().byte_idx().clone(), r.stop().byte_idx().clone())
 }
 
-/// `Entry`: the `<;>` syntax and whether it was found unnecessary.
-struct Entry {
-    stx: Syntax,
-    used: bool,
-}
+/// `Std.HashMap Lean.Syntax.Range Entry`: the `<;>` syntaxes by their ranges, each `Entry` a pair of the syntax and
+/// whether it was found unnecessary. It's Lean's map, whose order says which of two tactics at one place comes first.
+type Entries = lean_types::lean_std::data::hash_map::basic::HashMap<Range, Entry>;
+type Entry = lean_types::Prod<Syntax, lean_types::Boxed<bool>>;
 
-fn get_tactics(stx: &Syntax, map: &mut BTreeMap<Key, Entry>) {
+fn get_tactics(stx: &Syntax, mut map: Entries) -> Entries {
     if let SyntaxView::Node { kind, args, .. } = stx.view() {
         if is_seq_focus(kind) {
             if let Some(r) = crate::data::vocab::syntax::get_range_q(stx, true).get() {
-                map.insert(
-                    key(r),
-                    Entry {
-                        stx: stx.clone(),
-                        used: false,
-                    },
-                );
+                let entry = Entry::new(stx.clone(), lean_types::Boxed::new(false));
+                map = map.insert(r.clone(), entry);
             }
         }
         for a in args.iter() {
-            get_tactics(a, map);
+            map = get_tactics(a, map);
         }
     }
+    map
 }
 
 /// `getPath i c path`: the info at the end of `path` (each step: the children count and index).
@@ -177,26 +172,24 @@ fn get_path(i: &Info, c: &PersistentArray<InfoTree>, path: &[(usize, usize)]) ->
 fn mark_used_tactics_list(
     multigoals: &TreeSet<Name>,
     trees: &PersistentArray<InfoTree>,
-    map: &mut BTreeMap<Key, Entry>,
-) {
+    map: Entries,
+) -> Entries {
     let ts: Vec<InfoTree> = trees.foldl(Vec::new(), |mut v, t| {
         v.push(t.clone());
         v
     });
-    for t in ts {
-        mark_used_tactics(multigoals, &t, map);
-    }
+    ts.iter()
+        .fold(map, |map, t| mark_used_tactics(multigoals, t, map))
 }
 
-fn mark_used_tactics(multigoals: &TreeSet<Name>, t: &InfoTree, map: &mut BTreeMap<Key, Entry>) {
+fn mark_used_tactics(multigoals: &TreeSet<Name>, t: &InfoTree, mut map: Entries) -> Entries {
     use lean_types::lean::elab::info_tree::types::{ElabInfoApi as _, TacticInfoApi as _};
     match t.view() {
         InfoTreeView::Node { i, children } => {
             if let InfoView::OfTacticInfo { i: ti } = i.view() {
                 let stx = ti.to_elab_info().stx();
                 if let Some(r) = crate::data::vocab::syntax::get_range_q(stx, true).get() {
-                    let k = key(r);
-                    if map.contains_key(&k) {
+                    if let Some(entry) = map.get(r).cloned() {
                         let kind =
                             slean_init::core_data::init::prelude::syntax_get_kind(stx.clone());
                         let path: Option<&[(usize, usize)]> = if kind == tactic_seq_focus() {
@@ -232,21 +225,22 @@ fn mark_used_tactics(multigoals: &TreeSet<Name>, t: &InfoTree, map: &mut BTreeMa
                                     }
                                     _ => false,
                                 };
-                            if is_bad {
-                                if let Some(e) = map.get_mut(&k) {
-                                    e.used = true;
-                                }
+                            map = if is_bad {
+                                map.insert(
+                                    r.clone(),
+                                    Entry::new(entry.fst().clone(), lean_types::Boxed::new(true)),
+                                )
                             } else {
-                                map.remove(&k);
-                            }
+                                map.erase(r)
+                            };
                         }
                     }
                 }
             }
-            mark_used_tactics_list(multigoals, children, map);
+            mark_used_tactics_list(multigoals, children, map)
         }
         InfoTreeView::Context { t, .. } => mark_used_tactics(multigoals, t, map),
-        _ => {}
+        _ => map,
     }
 }
 
@@ -266,27 +260,20 @@ pub fn run(m: &mut CommandM<'_>, stx: &Syntax) -> R<()> {
     }
     let trees = get_info_trees(m)?;
     let multigoals = kinds_ref().get();
-    let mut map = BTreeMap::new();
-    get_tactics(stx, &mut map);
-    mark_used_tactics_list(&multigoals, &trees, &mut map);
-    let mut unused: Vec<(Range, Syntax)> = Vec::new();
-    for (k, e) in map.iter() {
-        if e.used {
-            let s1 = slean_init::core_data::init::prelude::syntax_get_arg(&e.stx, &Nat::small(1));
-            let r = crate::data::vocab::syntax::get_range_q(&s1, false)
-                .get()
-                .cloned()
-                .unwrap_or_else(|| {
-                    use lean_types::init::prelude::PosRaw;
-                    Range::mk(PosRaw::mk(k.0.clone()), PosRaw::mk(k.1.clone()))
-                });
-            unused.push((r, s1));
+    let map = get_tactics(stx, Entries::empty());
+    let map = mark_used_tactics_list(&multigoals, &trees, map);
+    let mut unused = map.fold(Vec::new(), |mut unused: Vec<(Range, Syntax)>, r, e| {
+        if e.snd().get() {
+            let s1 = slean_init::core_data::init::prelude::syntax_get_arg(e.fst(), &Nat::small(1));
+            let own = crate::data::vocab::syntax::get_range_q(&s1, false);
+            unused.push((own.get().unwrap_or(r).clone(), s1));
         }
-    }
-    unused.sort_by(|a, b| {
-        let (sa, ea) = key(&a.0);
-        let (sb, eb) = key(&b.0);
-        sa.cmp(&sb).then(eb.cmp(&ea))
+        unused
+    });
+    // `unused.qsort (key ·.1 < key ·.1)`, `key r := (r.start.byteIdx, (-r.stop.byteIdx : Int))`
+    slean_base::sort::qsort(&mut unused, |a, b| {
+        let ((sa, ea), (sb, eb)) = (key(&a.0), key(&b.0));
+        sa.cmp(&sb).then(eb.cmp(&ea)).is_lt()
     });
     let mut last: Key = (Nat::small(0), Nat::small(0));
     for (r, s1) in unused {

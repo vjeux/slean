@@ -56,7 +56,7 @@ The functions that this is about, as they were when it was last read against the
 | `HasLock.arrives` | `engines/slean-rt-core/src/task.rs` `Lock::woken` | `87d73cf6` |
 | `Step.lean`, `leanTold` | `engines/slean-rt-core/src/task.rs` `keep_or_init_task_manager` | `8d31367e` |
 | `Step.gives`, `back`: a task waits for something | `engines/slean-rt-core/src/task.rs` `lending` | `a92a9343` |
-| `Step.gives`: a session has ended | `engines/slean-rt-core/src/task.rs` `TaskManager::leave_over` | `0c8a4143` |
+| `Step.gives`: a session has ended | `engines/slean-rt-core/src/task.rs` `TaskManager::leave_over` | `b0ea2e59` |
 | `Step.wakeAll`, `sweepsForAll` | `engines/slean-rt-core/src/task.rs` `collect_all` | `0d8e9bad` |
 -/
 

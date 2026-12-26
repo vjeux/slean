@@ -75,6 +75,13 @@ pub fn reraise(e: Box<InterpError>) -> ! {
     raise(msg, kind)
 }
 
+/// spec 010 FR103: what Lean's interpreter says where the stack is used up. The names of the calls on it follow.
+pub fn deep_recursion() -> String {
+    format!(
+        "deep recursion was detected at 'interpreter' (potential solution: increase elaboration stack size using the `lean --tstack` flag). This flag can be set in the `weakLeanArgs` field of the Lake configuration. Further details are available in the Lean reference manual at {MANUAL_ROOT}find/?domain=Verso.Genre.Manual.section&name=lake-config-toml\n"
+    )
+}
+
 thread_local! {
     /// How many [`catch`]es enclose the running code on this thread.
     static CATCHES: Cell<usize> = const { Cell::new(0) };
@@ -105,6 +112,8 @@ pub struct Evaluations {
     pub evaluate: fn(&mut dyn FnMut()) -> bool,
     /// Doesn't return where it leaves the innermost evaluation.
     pub leave: fn() -> bool,
+    /// spec 010 FR103: says the error and ends the process, on the thread that runs a program's `main`; returns on any other.
+    pub end_main: fn(&str),
 }
 
 static EVALUATIONS: OnceLock<Evaluations> = OnceLock::new();
@@ -128,7 +137,14 @@ thread_local! {
 /// compiled code's frames with it (spec 015 FR90). Where that isn't safe, an unwinding build
 /// unwinds, and a release ends the process, reported.
 fn raise(msg: String, kind: ErrorKind) -> ! {
-    if CATCHES.with(|c| c.get()) == 0 {
+    // A stack overflow's error passes every `catch`, up to who runs a program's `main` (C++'s `catch (throwable & ex)`), and
+    // nothing takes it elsewhere.
+    if kind == ErrorKind::Throwable
+        && let Some(evaluations) = EVALUATIONS.get()
+    {
+        (evaluations.end_main)(&msg);
+    }
+    if CATCHES.with(|c| c.get()) == 0 || cfg!(panic = "abort") && kind == ErrorKind::Throwable {
         cxx::throw(kind, &msg)
     }
     if kind.is_caught()
@@ -668,19 +684,24 @@ mod reuse_tests {
     /// environment makes a new interpreter.
     #[test]
     fn releasing_the_threads_interpreter_drops_its_environment() {
-        let made = Arc::new(AtomicUsize::new(0));
-        let env = |i| Arc::new(Numbered(i, made.clone())) as Arc<dyn Env>;
-        let first = env(21);
-        let held = Arc::downgrade(&first);
-        with_interpreter(first, None, |_| ());
-        assert!(
-            held.upgrade().is_some(),
-            "the cached interpreter holds its environment"
-        );
-        release_thread_interpreter();
-        assert!(held.upgrade().is_none(), "released with it");
-        with_interpreter(env(21), None, |_| ());
-        assert_eq!(made.load(SeqCst), 2);
+        let run = || {
+            let made = Arc::new(AtomicUsize::new(0));
+            let env = |i| Arc::new(Numbered(i, made.clone())) as Arc<dyn Env>;
+            let first = env(21);
+            let held = Arc::downgrade(&first);
+            with_interpreter(first, None, |_| ());
+            let kept = held.upgrade().is_some();
+            release_thread_interpreter();
+            let released = held.upgrade().is_none();
+            with_interpreter(env(21), None, |_| ());
+            (kept, released, made.load(SeqCst))
+        };
+        // (a region that another test frees meanwhile has every cache begin anew, and what this one had is then forgotten, not dropped)
+        let freed = slean_base::regions::generation;
+        let (_, found) = std::iter::repeat_with(|| (freed(), run()))
+            .find(|(before, _)| freed() == *before)
+            .expect("some run without one");
+        assert_eq!(found, (true, true, 2), "held, released, made");
     }
 
     /// spec 015 FR10: compiled code's calls back into the interpreter run on the interpreter
@@ -2460,9 +2481,7 @@ impl Interp {
             check();
         }
         if slean_base::stack::left() == 0 {
-            let mut msg = format!(
-                "deep recursion was detected at 'interpreter' (potential solution: increase elaboration stack size using the `lean --tstack` flag). This flag can be set in the `weakLeanArgs` field of the Lake configuration. Further details are available in the Lean reference manual at {MANUAL_ROOT}find/?domain=Verso.Genre.Manual.section&name=lake-config-toml\n"
-            );
+            let mut msg = deep_recursion();
             msg.push_str("interpreter stacktrace:\n");
             let frames = &self.st().frames;
             for (i, f) in frames.iter().rev().enumerate() {

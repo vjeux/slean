@@ -6,6 +6,9 @@ edition.workspace = true
 license.workspace = true
 repository.workspace = true
 
+[lib]
+doctest = false
+
 [dependencies]
 # The Lean release this branch implements (spec 036 FR1), which the comparisons are with.
 slean-base = { path = "../slean-base" }

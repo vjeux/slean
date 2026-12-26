@@ -272,12 +272,13 @@ pub fn mk_module_data(
                 }
             })
             .collect();
-        // Distinct names: any sort by `Name.quickCmp` gives `qsort`'s order.
-        cs.sort_by(|a, b| {
+        // `qsort (lt := fun c₁ c₂ => c₁.name.quickCmp c₂.name == .lt)`
+        slean_base::sort::qsort(&mut cs, |a, b| {
             slean_rt::containers::name::quick_cmp(
                 to_constant_val(a).name(),
                 to_constant_val(b).name(),
             )
+            .is_lt()
         });
         LArray::from_vec(cs)
     };

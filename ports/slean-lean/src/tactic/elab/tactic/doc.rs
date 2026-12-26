@@ -433,14 +433,15 @@ pub fn elab_print_tac_tags(c: &mut CommandM<'_>, _stx: &Syntax) -> MetaResult<()
         let tactics = match tree::get_entry(&name_cmp, &mapping, name.as_obj()) {
             None => crate::lean_globals::lean::message::NIL.get().clone(),
             Some((_, tacs)) => {
-                let mut tacs = name_set_keys(tacs);
+                let tacs = name_set_keys(tacs);
                 if tacs.is_empty() {
                     crate::lean_globals::lean::message::NIL.get().clone()
                 } else {
-                    let key = |n: &Name| n.to_string();
-                    tacs.sort_by_cached_key(key);
+                    // `tacs.toArray.qsort (·.toString < ·.toString)`
+                    let mut tacs: Vec<_> = tacs.into_iter().map(|n| (n.to_string(), n)).collect();
+                    slean_base::sort::qsort(&mut tacs, |a, b| a.0 < b.0);
                     let mut shown = Vec::with_capacity(tacs.len());
-                    for tac in &tacs {
+                    for (_, tac) in &tacs {
                         shown.push(show_parser_name(c, &firsts, tac)?);
                     }
                     m!(

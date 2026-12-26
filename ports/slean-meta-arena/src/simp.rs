@@ -3267,14 +3267,8 @@ fn rewrite<C: SimpHost>(
         };
         cands.push((thm, k));
     }
-    // `insertionSort fun e₁ e₂ => e₁.1.priority > e₂.1.priority` (stable).
-    for j in 1..cands.len() {
-        let mut k = j;
-        while k > 0 && cands[k].0.priority > cands[k - 1].0.priority {
-            cands.swap(k, k - 1);
-            k -= 1;
-        }
-    }
+    // `insertionSort fun e₁ e₂ => e₁.1.priority > e₂.1.priority`
+    slean_base::sort::insertion_sort(&mut cands, |a, b| a.0.priority > b.0.priority);
     for (thm, extra) in cands {
         C::check_system_at(chk, 0, "simp")?;
         // A local hypothesis's origin is a new variable, in no erased set.
@@ -3323,14 +3317,8 @@ fn rewrite_no_index<C: SimpHost>(
         };
         cands.push((thm, c));
     }
-    // `insertionSort fun e₁ e₂ => e₁.priority > e₂.priority` (stable).
-    for j in 1..cands.len() {
-        let mut k = j;
-        while k > 0 && cands[k].0.priority > cands[k - 1].0.priority {
-            cands.swap(k, k - 1);
-            k -= 1;
-        }
-    }
+    // `insertionSort fun e₁ e₂ => e₁.priority > e₂.priority`
+    slean_base::sort::insertion_sort(&mut cands, |a, b| a.0.priority > b.0.priority);
     let use_backward = C::simp_use_backward_defeq(chk);
     for (thm, cand) in cands {
         C::check_system_at(chk, 0, "simp")?;

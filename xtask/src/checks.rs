@@ -21,7 +21,8 @@ pub const USAGE: &str = "  full-check [--landing] [--release] [--only TEXT]... [
       whether it's right: it ends well, in its time, and no process of it crashed, whatever that exited with. One that
       isn't is run once more, alone. Last it names what it did not run. What was right stays right: started again on the
       same commit, it goes on where it stopped (--again: from the start). The record is
-      target/full-check/<commit>.json, the logs lie beside it. --release: also the checks that a release alone waits for.
+      target/full-check/<commit>.json, the logs lie beside it. --release: also the checks that a release alone waits for,
+      and none of those that `main` alone has.
       --only: the checks whose line has TEXT. --row: this one line of the table, whenever else it's asked, or the line without its
       ` --costs`, with the random numbers N if they're given. --alone: one check after another, each by itself and once. --list: prints the table, with the build of slean that each check needs, and
       runs nothing.
@@ -61,12 +62,15 @@ const SIDE_BY_SIDE: [(Lane, usize); 3] = [(Lean, 10), (Lake, 7), (Code, 7)];
 pub(crate) enum When {
     /// Before each group of commits lands, whatever it changes (spec 004 FR79).
     Merge,
-    /// On `main`, all the time: a commit that turns one red comes out at once.
+    /// On `main`, all the time: a commit that turns one red comes out at once. A release waits for it, too.
     Cycle,
+    /// On `main` alone, all the time, and no release waits for it: whether a value that compiled code gives can prove something false where a
+    /// file asks for that (`native_decide`). Whoever does believes the compiler and all the code it runs, and `#print axioms` says so.
+    Main,
     /// Before a release alone (`--release`): what is slow, and what looks a second way at what another check looks at.
     Release,
 }
-use When::{Cycle, Merge, Release};
+use When::{Cycle, Main, Merge, Release};
 
 /// What runs a task.
 #[derive(Debug, PartialEq)]
@@ -93,19 +97,24 @@ const PRE_PUSH: Runs = In("prepush.rs");
 /// that no run had before.
 pub(crate) const TABLE: Table = &[
     // Lean.
-    // (The known proofs of `False`: none may come back. Then all of the corpus's own, its packages and exports among them, and, before a
-    // release, the files of slean's tests that it runs once more, for stock `leanchecker`.)
+    // (The known proofs of `False`: none may come back. Then the exports, which a kernel alone reads, and, before a release, the files of
+    // slean's tests that the corpus runs once more, for stock `leanchecker`. On `main` alone the proofs that need `native_decide`, and the
+    // packages, all but two of which are about what it believes.)
     (
         "oracle soundness-corpus --filter tests/soundness/lean/",
         Full(Lean, 1, Merge),
     ),
     (
-        "oracle soundness-corpus --exclude tests/lean/adversarial",
-        Full(Lean, 5, Cycle),
+        "oracle soundness-corpus --exclude tests/ --exclude packages/",
+        Full(Lean, 1, Cycle),
     ),
     (
         "oracle soundness-corpus --filter tests/lean/adversarial",
         Full(Lean, 4, Release),
+    ),
+    (
+        "oracle soundness-corpus --filter tests/soundness/native/ --filter packages/",
+        Full(Lean, 3, Main),
     ),
     (
         "oracle lean-tests --strict --costs --no-latest --slean {lean}",
@@ -125,11 +134,11 @@ pub(crate) const TABLE: Table = &[
         Full(Lean, 1, Merge),
     ),
     (
-        "oracle ir-fuzz --slean {toolchain} --stock {stock} --seed {seed} --cases 540 --jobs 20",
+        "oracle ir-fuzz --slean {toolchain} --stock {stock} --seed {seed} --cases 540 --jobs 64",
         Full(Lean, 12, Merge),
     ),
     ("oracle ir-ownership", Full(Lean, 3, Cycle)),
-    ("oracle registers", Full(Lean, 3, Cycle)),
+    ("oracle registers", Full(Lean, 6, Cycle)),
     ("oracle library --slean {lean}", Full(Lean, 1, Merge)),
     (
         "oracle edits --strict --no-latest --slean {lean}",
@@ -177,11 +186,18 @@ pub(crate) const TABLE: Table = &[
         Full(Lean, 9, Release),
     ),
     ("oracle depths --slean {lean}", Full(Lean, 6, Cycle)),
+    // Lean's tests with a random mistake typed in, whose messages are mostly errors: others each time.
+    (
+        "mutant-fuzz --slean {lean} --src {lean4} --seed {seed} --count 2000 --show 200",
+        Full(Lean, 6, Cycle),
+    ),
     // (Stock Lean's kernel does not end on the one left out, and either answer would do.)
     (
         "oracle kernel-rules --stock {stock}",
         Full(Lean, 8, Release),
     ),
+    // What slean has in Rust, each function beside the code that Lean compiles its definition to.
+    ("oracle ports --slean {lean}", Full(Lean, 13, Cycle)),
     // The library's functions, by the machine code that slean has for them, and once more with whatever runs in the interpreter compiled at
     // its first call.
     (
@@ -224,6 +240,17 @@ pub(crate) const TABLE: Table = &[
     (
         "edit-plans --toolchain {toolchain} --stock {stock} --seed {seed}",
         Full(Lake, 4, Cycle),
+    ),
+    // Lean's tests with a random mistake typed into the server and taken back: what `lean` says rightly has ended a file's server
+    // (#56).
+    (
+        "mutant-fuzz --typed --slean {lean} --src {lean4} --seed {seed} --count 3000 --show 200",
+        Full(Lake, 8, Cycle),
+    ),
+    // What the server answers to 24 kinds of questions, about files of Lean's that it only has open.
+    (
+        "lsp-diff --slean {lean} --sample 60 --seed {seed} --show 200 {lean4}",
+        Full(Lake, 6, Cycle),
     ),
     ("snapshot test", Full(Lake, 1, Cycle)),
     ("lake-archive-check", Full(Lake, 1, Merge)),
@@ -737,7 +764,7 @@ pub(crate) fn of_the_cycle(text: &str) -> Result<Vec<Row>, String> {
         };
         let name = asked_of_a_release(&row)?;
         let round = match word_of(when)?.as_str() {
-            "Cycle" => true,
+            "Cycle" | "Main" => true,
             "Merge" if name.contains("{seed}") => false,
             _ => return None,
         };
@@ -976,7 +1003,7 @@ fn whole(root: &Path, commit: &str, there: &BTreeSet<String>) -> Result<Vec<Stri
     };
     let (full, any) = (seen(false), seen(true));
     let (mut said, mut missing) = (vec![], vec![]);
-    for (_, listed, _) in rows(|_| true) {
+    for (_, listed, _) in rows(|when| when != Main) {
         let Some(row) = asked_of_a_release(listed) else {
             continue;
         };
@@ -1568,6 +1595,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     let asked_for = |when| match when {
         Merge => true,
         Cycle => !landing,
+        Main => !landing && !release,
         Release => release,
     };
     let rows: Vec<(Lane, &str, u64)> = match &named[..] {
@@ -1823,7 +1851,8 @@ mod tests {
     fn the_cycles_checks_are_read_off_the_table() {
         let read = of_the_cycle(include_str!("checks.rs")).unwrap();
         let measures = |row: &&str| counts(&without_counting(row));
-        let of_main: Vec<&str> = rows(|w| w == Cycle).map(|(_, row, _)| row).collect();
+        let of_main = rows(|w| matches!(w, Cycle | Main));
+        let of_main: Vec<&str> = of_main.map(|(_, row, _)| row).collect();
         let expected: BTreeSet<String> = (of_main.iter())
             .filter(|row| !measures(row))
             .map(|row| without_counting(row))
@@ -2346,16 +2375,17 @@ mod tests {
         std::fs::write(dir(w).join(name), serde_json::to_vec(&record).unwrap()).unwrap();
     }
 
-    /// The full check's lines, all of them right, but for those that only measure.
+    /// The full check's lines, all of them right, but for those that only measure and those that `main` alone has.
     fn every_right() -> Vec<(&'static str, bool)> {
-        let asked = rows(|_| true).filter(|(_, row, _)| asked_of_a_release(row).is_some());
+        let of = rows(|when| when != Main);
+        let asked = of.filter(|(_, row, _)| asked_of_a_release(row).is_some());
         asked.map(|(_, row, _)| (row, true)).collect()
     }
 
     /// spec 035 FR34: a release is made of a commit that the whole full check was right on, those for a release alone among them, or of one
     /// that differs from it in documentation alone, and of no other above it, whatever its own landing's checks say; the records of
-    /// landings, whose build isn't a release's, don't stand for it. What only measures isn't asked. A release of another Lean version is
-    /// its own branch's.
+    /// landings, whose build isn't a release's, don't stand for it. What only measures isn't asked, nor what `main` alone has. A release of
+    /// another Lean version is its own branch's.
     #[test]
     fn a_release_waits_for_every_check() {
         let r = of_this_lean("releasable");

@@ -286,9 +286,7 @@ pub fn normalize_interactive_diagnostics(
             (d, r, t)
         })
         .collect();
-    // `List.mergeSort` is stable, so a stable sort by the same order gives the same result.
-    let mut keyed = keyed;
-    keyed.sort_by(|a, b| {
+    let keyed = slean_base::sort::merge_sort(keyed, |a, b| {
         let o = Closure::from_obj(ord.clone())
             .into_apply(vec![a.1.clone().into_obj(), b.1.clone().into_obj()]);
         let o = match o.unbox() {
@@ -296,7 +294,7 @@ pub fn normalize_interactive_diagnostics(
             Some(1) => std::cmp::Ordering::Equal,
             _ => std::cmp::Ordering::Greater,
         };
-        o.then_with(|| a.2.as_bytes().cmp(b.2.as_bytes()))
+        o.then_with(|| a.2.as_bytes().cmp(b.2.as_bytes())).is_le()
     });
     LArray::from_vec(keyed.into_iter().map(|k| k.0).collect())
 }

@@ -6,6 +6,9 @@ edition.workspace = true
 license.workspace = true
 repository.workspace = true
 
+[lib]
+doctest = false
+
 [dependencies]
 slean-base = { path = "../slean-base" }
 # The process's symbols and the libraries that it has.

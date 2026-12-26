@@ -312,7 +312,7 @@ impl Lean {
     }
 
     /// `src`, a module's C if so, compiled to `file` with the header directory `include`, its own when there's none
-    /// ([`common::lean_cc`]).
+    /// ([`common::lean_cc`], [`common::as_clang`]).
     fn compile(
         &self,
         file: &FilePath,
@@ -323,7 +323,15 @@ impl Lean {
     ) -> Result<(), Failed> {
         let lean = self.0.get();
         let include = include.unwrap_or(FilePath::cast_ref(field(lean, 4)));
-        let (cc, args) = common::lean_cc(lean, include, own, of_a_module.then_some(src));
+        let (cc, mut args) = common::lean_cc(lean, include, own);
+        if of_a_module {
+            match common::as_clang(&cc, src) {
+                Ok(told) => args.extend(told),
+                Err(why) => {
+                    return Err(actions::not_compiled(w.log(), file, src, args, &cc, &why));
+                }
+            }
+        }
         compile(file, src, args, &cc, w)
     }
 

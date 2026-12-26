@@ -2812,6 +2812,7 @@ fn snapshot_prebuild(data: &[u8]) {
     refs.sort_unstable();
     refs.dedup();
     // Constants first: building one builds the names and expressions it holds.
+    // order: what's built first; no answer depends on it
     refs.sort_by_key(|&w| std::cmp::Reverse((w >> 35) & 0xF));
     // Fewer rows than this are built as the read's fixup comes to them.
     if refs.len() < 4096 {

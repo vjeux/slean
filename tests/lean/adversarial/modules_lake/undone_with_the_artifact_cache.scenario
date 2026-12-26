@@ -1,0 +1,65 @@
+Lake's artifact cache is on, and texts come back that were built before: what a module's build says is said again only where stock Lake
+says it (a module that comes out of the cache says nothing), and a module whose build fails is refused by `lean`, the REPL, the editor and
+`leanchecker` in stock Lean's words, also where the cache has the version before it.
+
+--! file lakefile.toml
+name = "adversarial"
+defaultTargets = ["Adv", "main"]
+enableArtifactCache = true
+restoreAllArtifacts = true
+
+[[lean_lib]]
+name = "Adv"
+globs = ["Adv.+"]
+
+[[lean_exe]]
+name = "main"
+root = "Main"
+--! file Adv/Says.lean
+def Adv.says : Nat := 10
+#eval Adv.says
+theorem Adv.unfinished (n : Nat) : n < n + 1 := sorry
+--! file Adv/Silent.lean
+import Adv.Says
+def Adv.silent : Nat := Adv.says + 1
+theorem Adv.silent_eq : Adv.silent = 11 := rfl
+--! file Adv/Beside.lean
+def Adv.beside : Nat := 3
+#eval Adv.beside
+--! file Main.lean
+import Adv.Silent
+import Adv.Beside
+def main : IO Unit := IO.println s!"{Adv.silent} {Adv.beside}"
+--! probe
+#eval (Adv.beside, Adv.beside + 1)
+--! refused
+#eval Adv.silent
+theorem two_versions : False := by have h := Adv.silent_eq; exact absurd h (by decide)
+#print axioms two_versions
+--! step nothing changed
+--! step another text for the module that speaks, whose value doesn't change
+--! edit Adv/Says.lean: #eval Adv.says ==> #eval Adv.says * 2
+--! step undone
+--! edit Adv/Says.lean: #eval Adv.says * 2 ==> #eval Adv.says
+--! step the same again
+--! step another value, so the proof above it fails
+--! fails
+--! edit Adv/Says.lean: : Nat := 10 ==> : Nat := 20
+--! step the same, built again
+--! fails
+--! step undone after a build that failed
+--! edit Adv/Says.lean: : Nat := 20 ==> : Nat := 10
+--! step the module that speaks fails
+--! fails
+--! edit Adv/Says.lean: : Nat := 10 ==> : Nat := ten
+--! step undone once more
+--! edit Adv/Says.lean: : Nat := ten ==> : Nat := 10
+--! step from nothing, with the cache
+--! clean
+--! step and the same again
+--! step a new value with what's above it right for that, then the program
+--! edit Adv/Says.lean: : Nat := 10 ==> : Nat := 20
+--! edit Adv/Silent.lean: = 11 := rfl ==> = 21 := rfl
+--! step both back at once
+--! edit Adv/Says.lean: : Nat := 20 ==> : Nat := 10
+--! edit Adv/Silent.lean: = 21 := rfl ==> = 11 := rfl

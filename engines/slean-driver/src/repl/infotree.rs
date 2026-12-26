@@ -385,6 +385,7 @@ pub fn used_constants(i: &lean_types::lean::elab::info_tree::types::TacticInfo) 
         let mvars_of = slean_lean::data::util::collect_mvars::collect_mvars_of;
         mvars = assignments.iter().flat_map(mvars_of).collect();
     }
+    // order: the names themselves, a set's when they come out
     acc.sort_by(slean_rt::containers::name::quick_cmp);
     acc.dedup_by(|a, b| slean_rt::containers::name::quick_cmp(a, b) == std::cmp::Ordering::Equal);
     acc

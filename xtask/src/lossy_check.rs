@@ -20,6 +20,9 @@
 //! - **A second walk over terms** (spec 014 FR95). Lean's terms become a store's, and a store's Lean's, in one
 //!   file too ([`TERMS`]). There were eight such walks, and one read the literal -2^70 as 2^70. A file of the two
 //!   crates that takes apart the binders of one form and makes binders of the other is one more.
+//! - **A sort by a part of what is sorted** (spec 002 FR39). Two elements with the same part are equal to the sort and may be told
+//!   apart by whoever reads the list, and where Lean sorts, its steps say which comes first. So a port sorts by slean-base's
+//!   `sort.rs`, or a `// order: …` comment, on the sort's line or among the three above it, says why it doesn't matter there.
 
 use std::path::Path;
 
@@ -90,6 +93,28 @@ const NO_WALK: &[(&str, &str)] = &[(
     "its `mk_pi` is the C++ local context's, over Lean's own terms",
 )];
 
+/// Where a list may be what Lean would have made: a sort by a part of its elements needs a reason.
+const AS_LEAN_SORTS: &[&str] = &[
+    "ports",
+    "engines/slean-kernel/src",
+    "engines/slean-driver/src",
+];
+
+/// The standard library's sorts by a part, and what takes the first or the last by one.
+const BY_A_PART: &[&str] = &[
+    ".sort_by(",
+    ".sort_by_key(",
+    ".sort_by_cached_key(",
+    ".sort_unstable_by(",
+    ".sort_unstable_by_key(",
+    ".select_nth_unstable_by(",
+    ".select_nth_unstable_by_key(",
+    ".max_by(",
+    ".max_by_key(",
+    ".min_by(",
+    ".min_by_key(",
+];
+
 /// The reads of a number that can fail.
 const READS: &[&str] = &[
     "to_u64", "to_u32", "to_usize", "to_i64", "to_small", "unbox",
@@ -127,7 +152,8 @@ pub fn run(_args: impl Iterator<Item = String>) -> Result<(), String> {
     let n = check(&crate::util::repo_root())?;
     eprintln!(
         "lossy-check: {n} files of the trusted core and the runtime: no number read with a default, \
-         no length narrowed without its reason, one spelling of names, one walk between two forms of a term"
+         no length narrowed without its reason, one spelling of names, one walk between two forms of a term; \
+         no sort by a part without its reason"
     );
     Ok(())
 }
@@ -181,6 +207,21 @@ pub fn check(root: &Path) -> Result<usize, String> {
                 format!("{rel}:{line}: {to} binder is made in a file that takes {from} apart (spec 014 FR95): use {TERMS}")
             }));
         }
+    }
+    for f in sources(AS_LEAN_SORTS) {
+        let rel = rel(&f);
+        let Ok(text) = std::fs::read_to_string(&f) else {
+            continue;
+        };
+        if rel.contains("/tests/") {
+            continue;
+        }
+        errors.extend(sorts_by_a_part(&text).into_iter().map(|(line, call)| {
+            format!(
+                "{rel}:{line}: a sort by a part, `{call}…)` (spec 002 FR39): where Lean sorts, use slean-base's `sort.rs`, whose steps \
+                 are Lean's; where only slean does, say in a `// order: …` comment why two equal ones may come either way"
+            )
+        }));
     }
     let files = sources(TRUSTED);
     for f in &files {
@@ -296,6 +337,27 @@ fn narrowed_lengths(text: &str) -> Vec<(usize, String)> {
     out
 }
 
+/// The lines (1-based) of `text`, outside its test modules and comments, with a call of [`BY_A_PART`] and no `// order: …` comment on the
+/// line or the three above it.
+fn sorts_by_a_part(text: &str) -> Vec<(usize, &'static str)> {
+    let lines: Vec<&str> = text.lines().collect();
+    let tests = test_lines(&lines);
+    let mut out = Vec::new();
+    for (i, line) in lines.iter().enumerate().filter(|&(i, _)| !tests[i]) {
+        let code = line.split("//").next().unwrap_or("");
+        let mut near = lines[i.saturating_sub(3)..=i].iter();
+        if !near.any(|l| l.contains("// order: ")) {
+            out.extend(
+                BY_A_PART
+                    .iter()
+                    .filter(|c| code.contains(**c))
+                    .map(|c| (i + 1, *c)),
+            );
+        }
+    }
+    out
+}
+
 /// Which of `lines` are in a test module (`#[cfg(test)]`, `#[cfg(all(test, …))]`), by its braces.
 fn test_lines(lines: &[&str]) -> Vec<bool> {
     let mut out = vec![false; lines.len()];
@@ -371,7 +433,7 @@ fn is_length(name: &str) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::{lossy_reads, name_parts, narrowed_lengths, walks};
+    use super::{lossy_reads, name_parts, narrowed_lengths, sorts_by_a_part, walks};
 
     /// spec 014 FR95: a file that takes the binders of one form of a term apart and makes those of the other is found,
     /// either way; one that stays in one form, or only asks what kind a term is, is not.
@@ -423,6 +485,34 @@ let id = b.intern_name(NameView::Str(p, s));
         assert_eq!(
             lossy_reads(text),
             vec![(1, "to_u64"), (3, "to_u64"), (5, "unbox")]
+        );
+    }
+
+    /// spec 002 FR39: a sort by a part of the elements is found, also where the call stands on a line of its own; one with its reason, one
+    /// of whole elements, slean-base's own, a comment and a test's are not.
+    #[test]
+    fn a_sort_by_a_part_without_its_reason_is_found() {
+        let text = "\
+v.sort_by(|a, b| a.0.cmp(&b.0));
+v.iter()
+    .max_by_key(|(k, _)| *k); // v.sort_by(f)
+v.sort();
+v.sort_unstable();
+slean_base::sort::qsort(&mut v, |a, b| a.0 < b.0);
+v.sort_by_key(|a| a.0); // order: each is there once
+// order: a map's keys
+v.sort_unstable_by_key(|(k, _)| *k);
+#[cfg(test)]
+mod tests {
+    fn f() {
+        v.sort_by_key(|a| a.0);
+    }
+}
+let first = v.iter().min_by(|a, b| a.0.cmp(&b.0));
+";
+        assert_eq!(
+            sorts_by_a_part(text),
+            [(1, ".sort_by("), (3, ".max_by_key("), (16, ".min_by(")]
         );
     }
 

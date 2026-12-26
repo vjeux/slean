@@ -99,17 +99,16 @@ fn harmless(variable: &str) -> bool {
         || PREFIXES.iter().any(|p| variable.starts_with(p))
 }
 
-/// What git prints for `args` in `dir`, when it succeeds. (It gets the process's variables, and those are what this
-/// module reads.)
-fn asked(dir: &Path, args: &[&str]) -> Option<Vec<u8>> {
-    let o = std::process::Command::new("git")
-        .args(args)
-        .current_dir(dir)
+/// What git prints for `args` in `dir`, when it succeeds; an error where it can't be asked. (It gets the process's variables, and those
+/// are what this module reads.)
+fn asked(dir: &Path, args: &[&str]) -> Result<Option<Vec<u8>>, String> {
+    let mut git = std::process::Command::new("git");
+    let git = git.args(args).current_dir(dir);
+    let git = git
         .stdin(std::process::Stdio::null())
-        .stderr(std::process::Stdio::null())
-        .output()
-        .ok()?;
-    o.status.success().then_some(o.stdout)
+        .stderr(std::process::Stdio::null());
+    let said = slean_base::asked::answer(git)?;
+    Ok(said.status.success().then_some(said.stdout))
 }
 
 /// The observations that bound the answers of the git queries run in each of `dirs` (FR107), or why
@@ -124,7 +123,7 @@ pub(crate) fn inputs(dirs: &[PathBuf]) -> Result<Vec<Obs>, String> {
             return Err(format!("git queries with ${name} set"));
         }
     }
-    let mut files = machine(first);
+    let mut files = machine(first)?;
     // The git program `PATH` finds.
     if let Some(path) = env::PATH.in_the_process() {
         for d in std::env::split_paths(&path) {
@@ -157,7 +156,7 @@ fn homes() -> (Option<PathBuf>, Option<PathBuf>) {
 /// The configuration and attributes files of the user's and of the machine's, there or not. Git's build
 /// decides where the machine's are: git says it since 2.42 (`git var`), and they are in `/etc` or under
 /// the directory git is installed in. (Another one, Apple's, is named by [`configuration`].)
-fn machine(dir: &Path) -> Vec<PathBuf> {
+fn machine(dir: &Path) -> Result<Vec<PathBuf>, String> {
     let (home, xdg) = homes();
     let mut out = vec!["/etc/gitconfig".into(), "/etc/gitattributes".into()];
     out.extend(home.map(|h| h.join(".gitconfig")));
@@ -168,9 +167,10 @@ fn machine(dir: &Path) -> Vec<PathBuf> {
     }
     let line = |args: &[&str]| {
         let text = asked(dir, args)?;
-        Some(path_of(text.strip_suffix(b"\n").unwrap_or(&text)))
+        let path = |t: Vec<u8>| path_of(t.strip_suffix(b"\n").unwrap_or(&t));
+        Ok::<_, String>(text.map(path))
     };
-    let of_git = line(&["--exec-path"]);
+    let of_git = line(&["--exec-path"])?;
     let installed = of_git
         .as_deref()
         .and_then(Path::parent)
@@ -178,9 +178,9 @@ fn machine(dir: &Path) -> Vec<PathBuf> {
     out.extend(installed.map(|d| d.join("etc/gitconfig")));
     out.extend(installed.map(|d| d.join("etc/gitattributes")));
     for v in ["GIT_CONFIG_SYSTEM", "GIT_ATTR_SYSTEM"] {
-        out.extend(line(&["var", v]));
+        out.extend(line(&["var", v])?);
     }
-    out
+    Ok(out)
 }
 
 /// [`inputs`] of the repository `dir`, those of its own.
@@ -309,7 +309,7 @@ fn references(git: &Path) -> Result<Vec<PathBuf>, String> {
 fn configuration(dir: &Path) -> Result<(Vec<PathBuf>, Vec<PathBuf>), String> {
     /// What git takes for a truth value (a number, too: that isn't recorded).
     const BOOLEANS: [&str; 9] = ["true", "false", "yes", "no", "on", "off", "1", "0", ""];
-    let list = asked(dir, &["config", "--list", "--show-origin", "-z"])
+    let list = asked(dir, &["config", "--list", "--show-origin", "-z"])?
         .ok_or("a configuration git does not list")?;
     let home = homes().0;
     // A path as git takes one in a configuration, relative to `base`.

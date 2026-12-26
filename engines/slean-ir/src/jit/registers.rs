@@ -813,7 +813,10 @@ mod tests {
             b.finalize(module.target_config());
             let seen = std::rc::Rc::new(std::cell::RefCell::new(Vec::new()));
             let to = seen.clone();
-            let sees = move |f: &Shown<'_>| to.borrow_mut().push((right(f), faults::lines(f)));
+            let sees = move |f: &Shown<'_>| {
+                to.borrow_mut().push((right(f), faults::lines(f)));
+                None
+            };
             regalloc2::shown(std::rc::Rc::new(sees), || {
                 module.define_function(id, &mut ctx)
             })

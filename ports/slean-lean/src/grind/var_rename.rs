@@ -20,13 +20,13 @@ pub fn collect_var(x: Nat, s: FoundVars) -> FoundVars {
     s.insert(x)
 }
 
-/// `FoundVars.toArray s`: the variables, sorted (`qsort` of distinct numbers).
+/// `FoundVars.toArray s`: the variables, sorted (`qsort`).
 pub fn found_vars_to_array(s: &FoundVars) -> LArray<Nat> {
     let mut xs: Vec<Nat> = s.fold(Vec::new(), |mut acc, x| {
         acc.push(x.clone());
         acc
     });
-    xs.sort();
+    slean_base::sort::qsort(&mut xs, |a, b| a < b);
     LArray::from_vec(xs)
 }
 

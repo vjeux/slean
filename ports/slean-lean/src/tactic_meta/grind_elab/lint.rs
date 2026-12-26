@@ -378,21 +378,11 @@ pub fn thms_to_message_data(m: &mut MetaM<'_>, thms: &Obj) -> Res<MessageData> {
         }
         acc
     });
-    data.sort_by(|(d1, c1), (d2, c2)| {
-        let lt = |a: &(Name, Nat), b: &(Name, Nat)| {
-            if a.1 == b.1 {
-                crate::data::data::name::lt(&a.0, &b.0)
-            } else {
-                a.1 > b.1
-            }
-        };
-        let (a, b) = ((d1.clone(), c1.clone()), (d2.clone(), c2.clone()));
-        if lt(&a, &b) {
-            std::cmp::Ordering::Less
-        } else if lt(&b, &a) {
-            std::cmp::Ordering::Greater
+    slean_base::sort::qsort(&mut data, |(d1, c1), (d2, c2)| {
+        if c1 == c2 {
+            crate::data::data::name::lt(d1, d2)
         } else {
-            std::cmp::Ordering::Equal
+            c1 > c2
         }
     });
     let mut children = Vec::new();
@@ -725,15 +715,7 @@ pub fn elab_grind_lint_check(c: &mut CommandM<'_>, stx: Syntax) -> Res<()> {
             let params = mk_params(m.inner_mut(), config)?;
             let decls = get_theorems(m.inner_mut().inner_mut(), prefixes, in_module)?;
             let mut decls: Vec<Name> = decls.iter().cloned().collect();
-            decls.sort_by(|a, b| {
-                if crate::data::data::name::lt(a, b) {
-                    std::cmp::Ordering::Less
-                } else if crate::data::data::name::lt(b, a) {
-                    std::cmp::Ordering::Greater
-                } else {
-                    std::cmp::Ordering::Equal
-                }
-            });
+            slean_base::sort::qsort(&mut decls, crate::data::data::name::lt);
             let mut problematic = Vec::new();
             for decl_name in decls {
                 let (d, p) = (decl_name.clone(), params.clone());

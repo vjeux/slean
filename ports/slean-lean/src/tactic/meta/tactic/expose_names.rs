@@ -57,7 +57,7 @@ impl<V: Clone> NameMap<V> {
     }
 }
 
-fn decl_parts(lctx: &LocalContext, f: &FVarId) -> (Name, usize, lean_types::lean::expr::Expr) {
+fn decl_parts(lctx: &LocalContext, f: &FVarId) -> (Name, Nat, lean_types::lean::expr::Expr) {
     let d = crate::data::vocab::local_context::find_q(lctx.clone(), f.clone())
         .get()
         .cloned()
@@ -74,11 +74,7 @@ fn decl_parts(lctx: &LocalContext, f: &FVarId) -> (Name, usize, lean_types::lean
             index,
             r#type,
             ..
-        } => (
-            user_name.clone(),
-            index.to_small().unwrap_or(usize::MAX),
-            r#type.clone(),
-        ),
+        } => (user_name.clone(), index.clone(), r#type.clone()),
         _ => unreachable!(),
     }
 }
@@ -103,7 +99,10 @@ fn get_lctx_with_exposed_names(m: &mut MetaM<'_>) -> MetaResult<LocalContext> {
         return Ok(lctx);
     }
     let mut next: NameMap<usize> = NameMap::new();
-    to_rename.sort_by_key(|f| decl_parts(&lctx, f).1);
+    // (a program's context can have two variables of one index, and any index, as Lean's own never has)
+    slean_base::sort::qsort(&mut to_rename, |a, b| {
+        decl_parts(&lctx, a).1 < decl_parts(&lctx, b).1
+    });
     for f in &to_rename {
         let (user_name, _, ty) = decl_parts(&lctx, f);
         let mut base = user_name;

@@ -327,7 +327,7 @@ fn collect_deps<C: ArenaCtx>(chk: &Checker<'_, C>, fvars: &[ExprId], e: ExprId) 
     let mentioned = walk::fvars(&chk.st, e);
     let position = |x: &ExprId| fvars.iter().position(|v| v == x).map(|i| i as u32);
     let mut deps: Vec<u32> = mentioned.iter().filter_map(position).collect();
-    deps.sort_unstable();
+    slean_base::sort::qsort(&mut deps, |a, b| a < b);
     deps
 }
 

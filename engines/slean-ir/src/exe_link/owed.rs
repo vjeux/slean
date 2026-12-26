@@ -338,9 +338,14 @@ impl Owed {
                 let library = made.0.join("a.so");
                 let ways = [STATIC, SHARED, WITHOUT_ITS_HEADERS, GNUS];
                 let ways = &ways[..ways.len() - usize::from(of_llvms.is_some())];
-                let mut ways = ways.iter();
-                ways.find(|way| links(cc, args, needed, way, &library))
-                    .copied()
+                let mut found = None;
+                for way in ways {
+                    if links(cc, args, needed, way, &library)? {
+                        found = Some(*way);
+                        break;
+                    }
+                }
+                found
             }
         };
         match found {
@@ -378,18 +383,16 @@ impl Owed {
         args.splice(at..at, self.more.iter().cloned());
     }
 
-    /// The file of the shared library `name`, which the library that was made loads.
-    fn found(&self, name: &str) -> Option<PathBuf> {
+    /// The file of the shared library `name`, which the library that was made loads. An error where the compiler can't be asked.
+    fn found(&self, name: &str) -> Result<Option<PathBuf>, String> {
         let named = self.dirs.iter().map(|d| d.join(name)).find(|p| p.is_file());
-        named.or_else(|| {
-            let mut asked = std::process::Command::new(&self.cc);
-            let says = asked
-                .arg(format!("-print-file-name={name}"))
-                .output()
-                .ok()?;
-            let file = PathBuf::from(String::from_utf8_lossy(&says.stdout).trim());
-            file.is_absolute().then_some(file)
-        })
+        if named.is_some() {
+            return Ok(named);
+        }
+        let mut asked = std::process::Command::new(&self.cc);
+        let says = slean_base::asked::answer(asked.arg(format!("-print-file-name={name}")))?;
+        let file = PathBuf::from(String::from_utf8_lossy(&says.stdout).trim());
+        Ok(file.is_absolute().then_some(file))
     }
 
     /// What's to be said besides when the link doesn't end well.
@@ -400,7 +403,8 @@ impl Owed {
     /// The command ended well. But linkers make a shared library that lacks a function without a word: it ends the process at the
     /// first call, or calls another function of that name. Such a one goes.
     pub fn made(&self) -> Result<(), String> {
-        match (self.wrong(), &self.library) {
+        let wrong = self.wrong().unwrap_or_else(Some);
+        match (wrong, &self.library) {
             (Some(why), Some(library)) => {
                 let _ = std::fs::remove_file(library);
                 Err(why)
@@ -409,11 +413,13 @@ impl Owed {
         }
     }
 
-    /// What's wrong with the shared library that was made.
-    fn wrong(&self) -> Option<String> {
-        let path = self.library.as_ref()?;
+    /// What's wrong with the shared library that was made. An error where that can't be found out.
+    fn wrong(&self) -> Result<Option<String>, String> {
+        let Some(path) = self.library.as_ref() else {
+            return Ok(None);
+        };
         let Loaded::Shared(unit, _) = super::load(path) else {
-            return None;
+            return Ok(None);
         };
         let is_llvms = |s: &str| whose(s) == Some(Whose::Llvms);
         let lacks = |s: &&str| self.offered.contains(*s) || is_llvms(s);
@@ -421,14 +427,15 @@ impl Owed {
             .filter(lacks)
             .collect();
         if lacking.is_empty() {
-            return None;
+            return Ok(None);
         }
         // (a library of the system's, which the link names before the archive, can have it. Lean's own can too, but there it's
         // another function than the archive's.)
         let not_leans = |l: &&String| !l.starts_with("libleanshared");
         for needed in super::loads(path).0.iter().filter(not_leans) {
-            let Loaded::Shared(unit, _) = super::load(&self.found(needed)?) else {
-                return None;
+            let found = self.found(needed)?;
+            let Some(Loaded::Shared(unit, _)) = found.map(|file| super::load(&file)) else {
+                return Ok(None);
             };
             lacking.retain(|s| !unit.defined.contains(*s));
         }
@@ -446,9 +453,9 @@ impl Owed {
         let file = path.display();
         if !archives.is_empty() {
             let said = said(&archives);
-            return Some(format!(
+            return Ok(Some(format!(
                 "{file}: the linker left out what an archive of this link has, {said}"
-            ));
+            )));
         }
         let of_the_library = || {
             let said = said(&llvms);
@@ -457,13 +464,14 @@ impl Owed {
                  version of it. It lacks {said}"
             )
         };
-        (!llvms.is_empty()).then(|| self.no_library.clone().unwrap_or_else(of_the_library))
+        let says = || self.no_library.clone().unwrap_or_else(of_the_library);
+        Ok((!llvms.is_empty()).then(says))
     }
 }
 
 /// Whether `cc` links a library that needs the function `name` with `way`, and with what `args` say of the linker and of where
-/// libraries are.
-fn links(cc: &str, args: &[String], name: &str, way: &[&str], out: &Path) -> bool {
+/// libraries are. An error where it can't be asked.
+fn links(cc: &str, args: &[String], name: &str, way: &[&str], out: &Path) -> Result<bool, String> {
     let mut asked = std::process::Command::new(cc);
     asked.args(["-shared", "-fPIC", "-nostdlib", "-o"]).arg(out);
     let mut it = args.iter();
@@ -483,7 +491,7 @@ fn links(cc: &str, args: &[String], name: &str, way: &[&str], out: &Path) -> boo
     asked
         .args([&format!("-Wl,-u,{name}"), "-Wl,-u,__cxa_get_globals"])
         .args(way);
-    asked.output().is_ok_and(|made| made.status.success())
+    Ok(slean_base::asked::answer(&mut asked)?.status.success())
 }
 
 #[cfg(all(test, target_os = "linux"))]
@@ -589,10 +597,19 @@ mod tests {
             "cc",
             &["-shared", "-fno-builtin", "-o", &library, &calls, "-lm"],
         );
-        assert_eq!(
-            owed(&[&calls, "-lm", &maths], Some(PathBuf::from(&library))).wrong(),
-            None
+        let mut maths = owed(&[&calls, "-lm", &maths], Some(PathBuf::from(&library)));
+        assert_eq!(maths.wrong(), Ok(None));
+        // (a compiler that doesn't get to say where such a library is: nobody knows whether this one is right)
+        let killed = files.at("killed");
+        std::fs::write(&killed, "#!/bin/sh\nkill -9 $$\n").unwrap();
+        files.run("chmod", &["755", &killed]);
+        maths.cc = killed;
+        let says = maths.made().unwrap_err();
+        assert!(
+            says.contains("was ended by a signal (exit code 137)"),
+            "{says}"
         );
+        assert!(!Path::new(&library).exists());
     }
 
     /// spec 035 FR44: a program and a library get the C++ library that their code calls, unless the package names one, and unless

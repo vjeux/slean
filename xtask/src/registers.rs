@@ -1,5 +1,6 @@
-//! `cargo xtask oracle registers` (spec 048 FR11 to FR14): the checks that slean makes of code it has finished, beside the proved ones: of
-//! the registers that a function's variables were given, and of the choices that were written into it without a branch.
+//! `cargo xtask oracle registers` (spec 048 FR11 to FR16): the checks that slean makes of code it has finished, beside the proved ones: of
+//! the registers that a function's variables were given, of the moves between them that were left out, and of the choices that were written
+//! into it without a branch.
 //!
 //! Each check is proved (`proofs/registers`, `proofs/choices`, built here by stock Lean) and slean has it in Rust. Here slean compiles `Init`,
 //! for each platform that has a release or just in time, and writes down each function that a check is about, and copies with a fault
@@ -15,66 +16,89 @@ use std::time::{Duration, Instant};
 
 use crate::rt::run_capture;
 
-/// A check and its proof.
-struct Checked {
-    /// The directory of its proof in `proofs`, and the area of `SLEAN_LOG` that has its functions.
-    name: &'static str,
-    /// How many theorems the proof ends in, each printed with the axioms it rests on.
+/// A proof, and the checks in it that slean has in Rust.
+struct Proof {
+    /// Its directory in `proofs`.
+    dir: &'static str,
+    /// How many theorems it ends in, each printed with the axioms it rests on.
     theorems: usize,
+    checks: &'static [Checked],
+}
+
+struct Checked {
+    /// The area of `SLEAN_LOG` that has its functions, which the proof's `tie` is given first.
+    area: &'static str,
     /// What is compiled: a name, how (`slean-ir lower`), and the platform of an object file (`None`: this one's).
     runs: &'static [(&'static str, &'static str, Option<&'static str>)],
     /// The kinds of faults that must be in each run and be refused; those of an x86-64 processor's.
     faults: (&'static [&'static str], &'static [&'static str]),
 }
 
-const CHECKS: [Checked; 2] = [
-    Checked {
-        name: "registers",
-        theorems: 2,
-        runs: &[
-            ("Linux x86-64", "exe", Some("x86_64-unknown-linux-gnu")),
-            ("Linux ARM64", "exe", Some("aarch64-unknown-linux-gnu")),
-            ("macOS ARM64", "exe", Some("aarch64-apple-darwin")),
-            ("Windows x86-64", "exe", Some("x86_64-pc-windows-gnu")),
-            ("just in time", "jit", None),
-            ("just in time, quick", "quick", None),
+const LINUX: (&str, &str, Option<&str>) = ("Linux x86-64", "exe", Some("x86_64-unknown-linux-gnu"));
+const LINUX_ARM: (&str, &str, Option<&str>) =
+    ("Linux ARM64", "exe", Some("aarch64-unknown-linux-gnu"));
+const IN_TIME: (&str, &str, Option<&str>) = ("just in time", "jit", None);
+
+const REGISTERS: Checked = Checked {
+    area: "registers",
+    runs: &[
+        LINUX,
+        LINUX_ARM,
+        ("macOS ARM64", "exe", Some("aarch64-apple-darwin")),
+        ("Windows x86-64", "exe", Some("x86_64-pc-windows-gnu")),
+        IN_TIME,
+        ("just in time, quick", "quick", None),
+    ],
+    // (an instruction that works in the register of what it reads: x86-64's have that, the few of ARM64 that `Init` needs are other ones)
+    faults: (
+        &[
+            "dropped",
+            "turned",
+            "swapped",
+            "elsewhere",
+            "later",
+            "over",
+            "slot",
         ],
-        // (an instruction that works in the register of what it reads: x86-64's have that, the few of ARM64 that `Init` needs are other ones)
-        faults: (
-            &[
-                "dropped",
-                "turned",
-                "swapped",
-                "elsewhere",
-                "later",
-                "over",
-                "slot",
-            ],
-            &["apart"],
-        ),
+        &["apart"],
+    ),
+};
+
+const MOVES: Checked = Checked {
+    area: "moves",
+    runs: &[LINUX, LINUX_ARM, IN_TIME],
+    faults: (&["goes", "stored", "taken", "believed"], &[]),
+};
+
+const CHOICES: Checked = Checked {
+    area: "choices",
+    runs: &[LINUX, LINUX_ARM, IN_TIME],
+    faults: (
+        &[
+            "swapped",
+            "condition",
+            "chosen",
+            "dropped",
+            "read",
+            "early",
+            "given",
+            "elsewhere",
+            "written",
+        ],
+        &[],
+    ),
+};
+
+const PROOFS: [Proof; 2] = [
+    Proof {
+        dir: "registers",
+        theorems: 5,
+        checks: &[REGISTERS, MOVES],
     },
-    Checked {
-        name: "choices",
+    Proof {
+        dir: "choices",
         theorems: 2,
-        runs: &[
-            ("Linux x86-64", "exe", Some("x86_64-unknown-linux-gnu")),
-            ("Linux ARM64", "exe", Some("aarch64-unknown-linux-gnu")),
-            ("just in time", "jit", None),
-        ],
-        faults: (
-            &[
-                "swapped",
-                "condition",
-                "chosen",
-                "dropped",
-                "read",
-                "early",
-                "given",
-                "elsewhere",
-                "written",
-            ],
-            &[],
-        ),
+        checks: &[CHOICES],
     },
 ];
 
@@ -186,32 +210,42 @@ pub fn run(stock: &Path) -> Result<(), String> {
         return Err(format!("building slean-ir failed:\n{said}"));
     }
     let slean_ir = target.join("release").join("slean-ir");
-    for check in &CHECKS {
-        check.run(stock, &slean_ir, &root, &dir.join(check.name))?;
+    for proof in &PROOFS {
+        proof.run(stock, &slean_ir, &root, &dir.join(proof.dir))?;
     }
     let _ = std::fs::remove_dir_all(&dir);
     println!("registers: OK in {:.0} s", t0.elapsed().as_secs_f64());
     Ok(())
 }
 
-impl Checked {
-    /// Holds the check of `slean_ir` to the proved one, in the directory `dir`.
+impl Proof {
+    /// Holds the checks of `slean_ir` to the proved ones, in the directory `dir`.
     fn run(&self, stock: &Path, slean_ir: &Path, root: &Path, dir: &Path) -> Result<(), String> {
         let t0 = Instant::now();
-        let check = self.name;
-        let out = crate::ir_ownership::build_proofs(&root.join("proofs").join(check), stock, dir)?;
+        let proof = self.dir;
+        let out = crate::ir_ownership::build_proofs(&root.join("proofs").join(proof), stock, dir)?;
         let proved = crate::proof_check::check_axioms_output(&out)?;
         if proved != self.theorems {
             let all = self.theorems;
             return Err(format!(
-                "{check}: {proved} theorems with their axioms, not {all}:\n{out}"
+                "{proof}: {proved} theorems with their axioms, not {all}:\n{out}"
             ));
         }
         println!(
-            "{check}: the proof holds, on Lean's three axioms ({:.0} s)",
+            "{proof}: the proof holds, on Lean's three axioms ({:.0} s)",
             t0.elapsed().as_secs_f64()
         );
         let tie = dir.join(".lake").join("build").join("bin").join("tie");
+        self.checks
+            .iter()
+            .try_for_each(|c| c.run(stock, slean_ir, &tie, dir))
+    }
+}
+
+impl Checked {
+    /// Holds the check of `slean_ir` to the proved one, by `tie`, in the directory `dir`.
+    fn run(&self, stock: &Path, slean_ir: &Path, tie: &Path, dir: &Path) -> Result<(), String> {
+        let check = self.area;
         for &(name, how, platform) in self.runs {
             let log = dir.join("functions.log");
             let _ = std::fs::remove_file(&log);
@@ -240,8 +274,8 @@ impl Checked {
             drop(parts);
             has_faults(self, name, &counted).map_err(failed)?;
             let one = |k: usize| -> Result<usize, String> {
-                let mut cmd = Command::new(&tie);
-                cmd.arg(file(k));
+                let mut cmd = Command::new(tie);
+                cmd.arg(check).arg(file(k));
                 let log: PathBuf = file(k).with_extension("log");
                 let (_, said) = run_capture(cmd, &log, LIMIT, true)?;
                 agreed(&said)
@@ -265,13 +299,12 @@ impl Checked {
 mod tests {
     use super::*;
 
-    /// spec 048 FR12, FR14: the comparison fails at a function that was compiled wrong, at a fault that the check lets through, at an answer other
+    /// spec 048 FR12, FR14, FR16: the comparison fails at a function that was compiled wrong, at a fault that the check lets through, at an answer other
     /// than the proved check's, and where nothing was checked or a kind of fault isn't there.
     #[test]
     fn what_the_check_of_registers_lets_through_fails() {
         let of = |log: &str| count(log.as_bytes(), &mut [Vec::new(), Vec::new()]);
-        let [registers, choices] = &CHECKS;
-        let every: String = (registers.faults.0.iter())
+        let every: String = (REGISTERS.faults.0.iter())
             .map(|k| format!("{k} stray no 1 2\n"))
             .collect();
         let right =
@@ -279,15 +312,15 @@ mod tests {
         let c = of(right).unwrap();
         assert_eq!((c.compiled, c.refused.len()), (1, 1));
         assert!(
-            has_faults(registers, "Linux ARM64", &c)
+            has_faults(&REGISTERS, "Linux ARM64", &c)
                 .unwrap_err()
                 .contains("dropped")
         );
         let c = of(&(right.to_string() + &every)).unwrap();
-        assert!(has_faults(registers, "Linux ARM64", &c).is_ok());
-        let x86 = has_faults(registers, "Linux x86-64", &c);
+        assert!(has_faults(&REGISTERS, "Linux ARM64", &c).is_ok());
+        let x86 = has_faults(&REGISTERS, "Linux x86-64", &c);
         assert!(x86.unwrap_err().contains("apart"));
-        assert!(has_faults(choices, "just in time", &c).is_err());
+        assert!(has_faults(&CHOICES, "just in time", &c).is_err());
         for wrong in [
             "",
             "none stray yes 1\n",

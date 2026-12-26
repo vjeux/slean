@@ -13,6 +13,9 @@
 //!
 //! `data/calls-differences.txt` lists the functions that differ, below the reason each has; one that no
 //! longer does fails a whole run.
+//!
+//! `cargo xtask oracle ports` ([`check_ports`], spec 040 FR126) asks without stock Lean: each function that slean has
+//! in Rust, beside the code that Lean compiled its definition to.
 
 use crate::hash::KeyBuilder;
 use crate::pool::{self, Job};
@@ -25,7 +28,13 @@ use std::path::Path;
 use std::sync::mpsc::RecvTimeoutError;
 use std::time::{Duration, Instant};
 
-const PROGRAM: &str = include_str!("../data/calls.lean");
+mod ports;
+pub use ports::check_ports;
+
+const PROGRAM: Program<'_> = Program {
+    files: &[("Calls.lean", include_str!("../data/calls.lean"))],
+    steps: &[&["lean", "Calls.lean", "-o", "Calls.olean"]],
+};
 
 /// What runs it, in an environment with `modules` in it: the program is compiled once a side, not at
 /// each start.
@@ -44,7 +53,16 @@ fn main_file(modules: &str) -> String {
 }
 
 /// The functions that differ, by reason.
-const LIST: &str = include_str!("../data/calls-differences.txt");
+const LIST: Tracked = Tracked {
+    file: "data/calls-differences.txt",
+    text: include_str!("../data/calls-differences.txt"),
+};
+
+/// A tracked list and where it is.
+struct Tracked {
+    file: &'static str,
+    text: &'static str,
+}
 
 /// What a call may take: stock Lean's answers come at once, or after 2^31 steps, never.
 const PATIENCE: Limits = Limits {
@@ -112,6 +130,8 @@ enum Said {
     Answer(String),
     /// The process ended.
     Ended,
+    /// The same, at this place in slean's sources, which its report names.
+    EndedAt(String),
     /// No answer in time.
     Silent,
     /// Another one the next time: an address, the time, which of two tasks was done first.
@@ -128,10 +148,19 @@ struct Side {
 
 /// A line of the program's.
 enum Line<'a> {
+    Planned(usize),
     Function(usize, &'a str),
     LeftOut(&'a str),
     Call(usize, &'a str),
+    /// What Lean's code of the function says, before the function itself is asked.
+    Code(usize, &'a str),
     Answer(usize, &'a str),
+    /// Both say the same.
+    Same,
+    /// Lean's code itself says something else the second time.
+    Varies(usize, &'a str),
+    /// Something in an answer isn't shown.
+    InPart(&'a str),
     End,
 }
 
@@ -145,7 +174,12 @@ fn parse(l: &str) -> Option<Line<'_>> {
         "= " => Some(Line::Function(n, rest)),
         "! " => Some(Line::LeftOut(rest)),
         "> " => Some(Line::Call(n, rest)),
+        ": " => Some(Line::Code(n, rest)),
         "< " => Some(Line::Answer(n, rest)),
+        "+ " => Some(Line::Same),
+        "* " => Some(Line::Varies(n, rest)),
+        "? " => Some(Line::InPart(rest)),
+        "@ " => Some(Line::Planned(n)),
         _ => None,
     }
 }
@@ -154,6 +188,14 @@ fn parse(l: &str) -> Option<Line<'_>> {
 #[derive(Default)]
 struct Reader {
     side: Side,
+    /// Where both sides are asked by one program (`oracle ports`): what Lean's code of the functions says.
+    code: Side,
+    /// How many calls of a function have two answers that are the same and weren't written.
+    same: BTreeMap<String, usize>,
+    /// How many calls a function with parameters is to get.
+    planned: BTreeMap<String, usize>,
+    /// What of a function's answers isn't shown.
+    in_part: BTreeMap<String, BTreeSet<String>>,
     /// The function it is at: its index in the list and its name.
     at: Option<(usize, String)>,
     /// The call it has begun.
@@ -170,15 +212,46 @@ impl Reader {
                 self.open = None;
             }
             Some(Line::LeftOut(why)) => {
-                if let Some((_, f)) = &self.at {
-                    self.side.left_out.insert(f.clone(), why.to_string());
+                if let Some((_, f)) = self.at.clone() {
+                    self.leave_out(&f, why);
                 }
             }
             Some(Line::Call(c, args)) => {
                 if let Some((_, f)) = &self.at {
                     let key = (f.clone(), c);
-                    self.side.calls.insert(key, (args.to_string(), Said::Ended));
+                    let said = (args.to_string(), Said::Ended);
+                    self.code.calls.insert(key.clone(), said.clone());
+                    self.side.calls.insert(key, said);
                     self.open = Some(c);
+                }
+            }
+            Some(Line::Code(c, a)) => {
+                if let Some((_, f)) = &self.at
+                    && let Some(said) = self.code.calls.get_mut(&(f.clone(), c))
+                {
+                    said.1 = Said::Answer(a.to_string());
+                }
+            }
+            Some(Line::Planned(n)) => {
+                if let Some((_, f)) = &self.at {
+                    *self.planned.entry(f.clone()).or_default() += n;
+                }
+            }
+            Some(Line::Same) => {
+                if let Some((_, f)) = &self.at {
+                    *self.same.entry(f.clone()).or_default() += 1;
+                }
+            }
+            Some(Line::Varies(c, args)) => {
+                if let Some((_, f)) = &self.at {
+                    let said = (args.to_string(), Said::Varies);
+                    self.code.calls.insert((f.clone(), c), said);
+                }
+            }
+            Some(Line::InPart(what)) => {
+                if let Some((_, f)) = &self.at {
+                    let of = self.in_part.entry(what.to_string()).or_default();
+                    of.insert(f.clone());
                 }
             }
             Some(Line::Answer(c, a)) => {
@@ -193,34 +266,78 @@ impl Reader {
         }
         false
     }
+
+    /// `f` isn't called, or not any more.
+    fn leave_out(&mut self, f: &str, why: &str) {
+        for side in [&mut self.side, &mut self.code] {
+            side.left_out.insert(f.to_string(), why.to_string());
+        }
+    }
+
+    /// The process ended in the call `c` of `f`, or was late: whoever hadn't answered yet never does.
+    fn ended(&mut self, f: &str, c: usize, how: &Said) {
+        for side in [&mut self.side, &mut self.code] {
+            if let Some((_, said)) = side.calls.get_mut(&(f.to_string(), c))
+                && *said == Said::Ended
+            {
+                *said = how.clone();
+            }
+        }
+    }
 }
 
-/// The program compiled by the `lean` that `id` names, in a directory of its own, and the command that
-/// runs it.
-fn compiled(lean: &Spec, dir: &Path, id: &str, modules: &str) -> Result<Spec, String> {
+/// A program: its files, and what makes it of them (tools of the toolchain, each with its arguments).
+struct Program<'a> {
+    files: &'a [(&'a str, &'a str)],
+    steps: &'a [&'a [&'a str]],
+}
+
+impl Program<'_> {
+    fn key(&self, key: &mut KeyBuilder) {
+        let files = self.files.iter().map(|(_, text)| text);
+        for a in files.chain(self.steps.iter().copied().flatten()) {
+            key.str(a);
+        }
+    }
+}
+
+/// `program` made by the toolchain that `id` names and `tool` gives the tools of, in a directory of its own, and the command
+/// that runs it.
+fn compiled(
+    program: &Program<'_>,
+    tool: &dyn Fn(&str) -> Spec,
+    dir: &Path,
+    id: &str,
+    modules: &str,
+) -> Result<Spec, String> {
     let mut key = KeyBuilder::new("calls-program");
     let main = main_file(modules);
-    let own = key.str(PROGRAM).str(&main).str(id).finish().hex()[..24].to_string();
+    program.key(&mut key);
+    let own = key.str(&main).str(id).finish().hex()[..24].to_string();
     let own = dir.join(format!("program-{own}"));
     if !own.is_dir() {
         let part = own.with_extension(std::process::id().to_string());
         std::fs::create_dir_all(&part).map_err(|e| format!("{}: {e}", part.display()))?;
-        for (name, text) in [("Calls.lean", PROGRAM), ("Main.lean", &main)] {
+        for (name, text) in program.files.iter().chain([&("Main.lean", &main[..])]) {
             let p = part.join(name);
             std::fs::write(&p, text).map_err(|e| format!("{}: {e}", p.display()))?;
         }
-        let out = part.join("build.out");
-        let spec = lean.clone().arg(part.join("Calls.lean")).arg("-o");
-        let o = process::run_split(&spec.arg(part.join("Calls.olean")), &out, &out)?;
-        if o.exit.code() != Some(0) {
-            let text = process::tail(&out, 20);
-            return Err(format!("{}: {text}", part.join("Calls.lean").display()));
+        for step in program.steps {
+            let mut spec = step[1..].iter().fold(tool(step[0]), |s, a| s.arg(*a));
+            spec = spec.env("LEAN_NUM_THREADS", "8");
+            spec.cwd = part.clone();
+            let out = part.join("build.out");
+            let o = process::run_split(&spec, &out, &out)?;
+            if o.exit.code() != Some(0) {
+                let text = process::tail(&out, 20);
+                return Err(format!("{}: {text}", part.join(step[1]).display()));
+            }
         }
         // (another run may have made it meanwhile)
         let _ = std::fs::rename(&part, &own);
     }
     // (in its directory: the module's name, which generated names hold, is its path)
-    let mut run = lean.clone().env("LEAN_PATH", &own).arg("Main.lean");
+    let mut run = tool("lean").env("LEAN_PATH", &own).arg("Main.lean");
     run.cwd = own;
     Ok(run)
 }
@@ -309,23 +426,21 @@ fn call(
         *n += 1;
         (first, from) = match reader.open {
             Some(c) => {
-                if let Some(said) = reader.side.calls.get_mut(&(f.clone(), c)) {
-                    said.1 = ended;
-                }
+                reader.ended(&f, c, &ended);
                 if *n < ENDS {
                     (i, c + 1)
                 } else {
                     let why = format!(
                         "given up after {ENDS} calls that ended the process or gave no answer"
                     );
-                    reader.side.left_out.insert(f, why);
+                    reader.leave_out(&f, &why);
                     (i + 1, 0)
                 }
             }
             // Between two calls: the arguments of the next, or the function itself, ended it.
             None => {
                 let why = "making the function or its arguments ended the process";
-                reader.side.left_out.insert(f, why.to_string());
+                reader.leave_out(&f, why);
                 (i + 1, 0)
             }
         };
@@ -344,7 +459,7 @@ fn to_text(side: &Side) -> String {
     for ((f, c), (args, said)) in &side.calls {
         let (kind, answer) = match said {
             Said::Answer(a) => ("answer", a.as_str()),
-            Said::Ended => ("ended", ""),
+            Said::Ended | Said::EndedAt(_) => ("ended", ""),
             Said::Silent => ("silent", ""),
             Said::Varies => ("varies", ""),
         };
@@ -471,6 +586,7 @@ fn differences(stock: &Side, slean: &Side) -> BTreeMap<String, Vec<String>> {
             Some((a, _)) if a != args => format!("the arguments are other ones: {a}"),
             Some((_, Said::Answer(s))) => format!("slean: {s}"),
             Some((_, Said::Ended)) => "slean: the process ended".to_string(),
+            Some((_, Said::EndedAt(at))) => format!("slean: the process ended at {at}"),
             Some((_, Said::Silent)) => "slean: no answer".to_string(),
             Some((_, Said::Varies)) => "slean: another answer each time".to_string(),
             None => {
@@ -498,6 +614,7 @@ fn parse_names(text: &str, filter: &str) -> (Vec<String>, BTreeMap<String, usize
             Some((n, why)) => {
                 *others.entry(why.to_string()).or_default() += n.parse::<usize>().unwrap_or(0);
             }
+            None if l.starts_with("- ") => {}
             None if l.contains(filter) => names.push(l.to_string()),
             None => {}
         }
@@ -590,17 +707,26 @@ struct Reason<'a> {
 struct List<'a> {
     /// The functions that differ, each with its reason.
     differ: BTreeMap<&'a str, Reason<'a>>,
+    /// The functions that aren't compared, each with its reason.
+    unseen: BTreeMap<&'a str, Reason<'a>>,
     /// How many definitions may be left out, by kind of reason ([`kind`]).
     left_out: BTreeMap<&'a str, usize>,
 }
 
-/// The list's names and their reasons. `= <reason>` stands above the names of functions that differ,
-/// `~ <reason>` above those that may; `! <number> <kind>` says how many definitions are not called, and
-/// a line that starts with `#` something about the list.
-fn parse_list(text: &str) -> Result<List<'_>, String> {
-    let bad = |l: &str, why: &str| format!("data/calls-differences.txt: {why}: {l:?}");
+/// The names and reasons of the list `text`, which `file` holds. `= <reason>` stands above the names of functions that
+/// differ, `~ <reason>` above those that may, `? <reason>` above those that aren't compared; `! <number> <kind>` says
+/// how many definitions are not called, and a line that starts with `#` something about the list. A name that isn't
+/// said of every version has those behind it for which it is: `A.f @ 4.33.1 4.34.1`.
+fn parse_list<'a>(file: &str, text: &'a str) -> Result<List<'a>, String> {
+    parse_list_of(file, text, slean_base::lean_release::VERSION)
+}
+
+/// [`parse_list`] for Lean `version`.
+fn parse_list_of<'a>(file: &str, text: &'a str, version: &str) -> Result<List<'a>, String> {
+    let bad = |l: &str, why: &str| format!("{file}: {why}: {l:?}");
     let mut out = List::default();
     let mut reason: Option<Reason<'_>> = None;
+    let mut unseen = false;
     for l in text.lines().map(str::trim) {
         if l.is_empty() || l.starts_with("# ") {
             continue;
@@ -610,15 +736,26 @@ fn parse_list(text: &str) -> Result<List<'_>, String> {
             out.left_out.insert(kind.trim(), n);
             continue;
         }
-        if let Some((sometimes, r)) = [("= ", false), ("~ ", true)]
+        if let Some((mark, r)) = ["= ", "~ ", "? "]
             .iter()
-            .find_map(|(mark, sometimes)| Some((*sometimes, l.strip_prefix(mark)?.trim())))
+            .find_map(|mark| Some((*mark, l.strip_prefix(mark)?.trim())))
         {
+            let sometimes = mark == "~ ";
+            unseen = mark == "? ";
             reason = Some(Reason { text: r, sometimes }).filter(|_| !r.is_empty());
             continue;
         }
         let r = reason.clone().ok_or_else(|| bad(l, "no reason"))?;
-        if out.differ.insert(l, r).is_some() {
+        let (l, of) = l.split_once(" @ ").unwrap_or((l, version));
+        if !of.split(' ').any(|v| v == version) {
+            continue;
+        }
+        let (into, other) = if unseen {
+            (&mut out.unseen, &out.differ)
+        } else {
+            (&mut out.differ, &out.unseen)
+        };
+        if other.contains_key(l) || into.insert(l, r).is_some() {
             return Err(bad(l, "listed twice"));
         }
     }
@@ -640,6 +777,34 @@ fn listed_reasons(
     format!("listed as different:{}", lines.collect::<String>())
 }
 
+/// A run of a toolchain's program as these checks make it.
+fn quiet(s: Spec) -> Spec {
+    s.env("LEAN_BACKTRACE", "0").env("LEAN_NUM_THREADS", "2")
+}
+
+/// The program `tool` of slean's toolchain.
+fn sleans(slean: &Slean, tool: &str, dir: &Path) -> Spec {
+    let bin = slean.bin.with_file_name(tool);
+    quiet(slean.apply(toolchain::clean_env(Spec::new(bin, dir))))
+}
+
+/// What `program` lists of the library's definitions, kept in `list`.
+fn listed(program: &Spec, list: &Path, opts: &Options) -> Result<String, String> {
+    if !list.is_file() || opts.rerun {
+        let part = list.with_extension("part");
+        let spec = (program.clone()).env("CALLS", format!("list\t{}", opts.modules));
+        let o = process::run_split(&spec, &part, &list.with_extension("err"))?;
+        if o.exit.code() != Some(0) {
+            return Err(format!(
+                "listing the library's functions: {}",
+                process::tail(&list.with_extension("err"), 20)
+            ));
+        }
+        std::fs::rename(&part, list).map_err(|e| format!("{}: {e}", list.display()))?;
+    }
+    std::fs::read_to_string(list).map_err(|e| format!("{}: {e}", list.display()))
+}
+
 /// Calls the library's functions on both sides and compares the answers: a summary, or the
 /// differences. Stock Lean's side is kept under `work` for the next run (`rerun`: made again).
 pub fn check(
@@ -656,38 +821,27 @@ pub fn check(
             slean.bin.display()
         ));
     }
-    let known = parse_list(LIST)?;
+    let known = parse_list(LIST.file, LIST.text)?;
     let allowed = &known.differ;
     let dir = work.join("calls");
     std::fs::create_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
-    let quiet = |s: Spec| s.env("LEAN_BACKTRACE", "0").env("LEAN_NUM_THREADS", "2");
-    let stock_lean = quiet(reference.spec("lean", &dir));
-    let stock_program = compiled(&stock_lean, &dir, &reference.githash, &opts.modules)?;
-    let slean_lean = quiet(slean.apply(toolchain::clean_env(Spec::new(&slean.bin, &dir))));
-    let slean_program = compiled(&slean_lean, &dir, &slean.id.hex(), &opts.modules)?;
+    let modules = &opts.modules;
+    let stocks = |tool: &str| quiet(reference.spec(tool, &dir));
+    let stock_program = compiled(&PROGRAM, &stocks, &dir, &reference.githash, modules)?;
+    let ours = |tool: &str| sleans(slean, tool, &dir);
+    let slean_program = compiled(&PROGRAM, &ours, &dir, &slean.id.hex(), modules)?;
 
     let key = |what: &str, more: &[&str]| -> String {
         let mut k = KeyBuilder::new(what);
-        k.str(PROGRAM).str(&reference.githash).str(&opts.modules);
+        PROGRAM.key(&mut k);
+        k.str(&reference.githash).str(&opts.modules);
         for m in more {
             k.str(m);
         }
         k.finish().hex()[..24].to_string()
     };
     let list = dir.join(format!("names-{}.txt", key("calls-list", &[])));
-    if !list.is_file() || opts.rerun {
-        let part = list.with_extension("part");
-        let spec = (stock_program.clone()).env("CALLS", format!("list\t{}", opts.modules));
-        let o = process::run_split(&spec, &part, &list.with_extension("err"))?;
-        if o.exit.code() != Some(0) {
-            return Err(format!(
-                "listing the library's functions: {}",
-                process::tail(&list.with_extension("err"), 20)
-            ));
-        }
-        std::fs::rename(&part, &list).map_err(|e| format!("{}: {e}", list.display()))?;
-    }
-    let listed = std::fs::read_to_string(&list).map_err(|e| format!("{}: {e}", list.display()))?;
+    let listed = listed(&stock_program, &list, opts)?;
     let (names, not_called) = parse_names(&listed, &opts.filter);
 
     let jobs: Vec<Job<(&str, &[String])>> = opts
@@ -1119,14 +1273,14 @@ mod tests {
     /// spec 040 FR105: the tracked list parses; a name needs a reason above it, and has one place.
     #[test]
     fn the_tracked_list_parses() {
-        parse_list(LIST).unwrap();
+        parse_list(LIST.file, LIST.text).unwrap();
         for wrong in ["A.f\n", "= \nA.f\n", "= a\nA.f\n~ b\nA.f\n"] {
-            assert!(parse_list(wrong).is_err(), "{wrong:?}");
+            assert!(parse_list("x", wrong).is_err(), "{wrong:?}");
         }
         let text = "# about it\n! 7 no value\n= its text\nA.f\n#eval\n\n~ processors\nA.g\n";
-        let list = parse_list(text).unwrap();
+        let list = parse_list("x", text).unwrap();
         assert_eq!(list.left_out, [("no value", 7)].into());
-        assert!(parse_list("! many no value\n").is_err());
+        assert!(parse_list("x", "! many no value\n").is_err());
         let of = |f: &str| (list.differ[f].text, list.differ[f].sometimes);
         assert_eq!(of("A.f"), ("its text", false));
         assert_eq!(of("#eval"), ("its text", false));
@@ -1136,7 +1290,7 @@ mod tests {
     /// spec 040 FR105: a run says how many functions differ for each reason of the list.
     #[test]
     fn the_listed_functions_that_differ_are_counted_by_reason() {
-        let list = parse_list("= x\nA.f\nA.g\nA.h\n= y\nB.f\n").unwrap().differ;
+        let list = (parse_list("x", "= x\nA.f\nA.g\nA.h\n= y\nB.f\n").unwrap()).differ;
         let wrong = ["A.f", "A.h", "B.f", "C.f"].map(|f| (f.to_string(), Vec::new()));
         assert_eq!(
             listed_reasons(&list, &wrong.into()),

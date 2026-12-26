@@ -18,6 +18,7 @@ use crate::util::elog::{Failed, Log, TRACE};
 use crate::util::io::{
     copy_whole, create_parent_dirs, remove_file_if_exists, write_bin_file_if_new, write_file_if_new,
 };
+use crate::util::proc::{NoAnswer, answer};
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, LString, Nat, Obj, Value};
 use lean_types::containers::{BoxedApi, OptionApi, ProdApi};
@@ -2602,26 +2603,17 @@ pub fn build_lean_o(
 /// whatever a module exports: `fabs`, and `sqrt` of what isn't below 0, except where the file defines a `sqrt`. (More
 /// where a newer CPU's instructions do: so the host's compiler is told of none, `slean_ir::leanc::told`.)
 ///
-/// It isn't part of the trace: it's this slean's, whose number is (spec 017 FR73).
-fn as_clang(cc: &FilePath, c: &FilePath) -> Vec<String> {
-    static CLANG: slean_base::sync::Mutex<Vec<(String, bool)>> =
-        slean_base::sync::Mutex::new(Vec::new());
-    let cc = path_string(cc);
-    let mut known = CLANG.lock().unwrap_or_else(|e| e.into_inner());
-    let is_clang = match known.iter().find(|(k, _)| *k == cc) {
-        Some((_, is)) => *is,
-        None => {
-            let said = std::process::Command::new(&cc).arg("--version").output();
-            let is = said.is_ok_and(|o| String::from_utf8_lossy(&o.stdout).contains("clang"));
-            known.push((cc, is));
-            is
-        }
-    };
-    drop(known);
-    if is_clang {
-        return Vec::new();
+/// It isn't part of the trace: it's this slean's, whose number is (spec 017 FR73). So it's an error where `cc` doesn't say which compiler it
+/// is, or `c` can't be read (spec 031 FR141): the object of a guess would stay.
+pub(crate) fn as_clang(cc: &FilePath, c: &FilePath) -> Result<Vec<String>, NoAnswer> {
+    if is_clang(path_string(cc))? {
+        return Ok(Vec::new());
     }
-    let text = std::fs::read_to_string(path_string(c)).unwrap_or_default();
+    let c = path_string(c);
+    let text = std::fs::read_to_string(&c).map_err(|e| NoAnswer {
+        why: format!("{c}: {e}"),
+        wrote: None,
+    })?;
     let defines = |f: &str| {
         let of = format!(" {f}(");
         text.lines()
@@ -2633,17 +2625,29 @@ fn as_clang(cc: &FilePath, c: &FilePath) -> Vec<String> {
             args.push(format!("-D{f}=__builtin_{f}"));
         }
     }
-    args
+    Ok(args)
+}
+
+/// Whether the C compiler `cc` is a clang, as its `--version` says, which is asked once. An error where it gives no answer.
+fn is_clang(cc: String) -> Result<bool, NoAnswer> {
+    static CLANG: slean_base::sync::Mutex<Vec<(String, bool)>> =
+        slean_base::sync::Mutex::new(Vec::new());
+    let mut known = CLANG.lock().unwrap_or_else(|e| e.into_inner());
+    if let Some((_, is)) = known.iter().find(|(k, _)| *k == cc) {
+        return Ok(*is);
+    }
+    let is = answer(&cc, &["--version"])?.contains("clang");
+    known.push((cc, is));
+    Ok(is)
 }
 
 /// The C compiler of the Lean installation `lean` and its arguments for a C file that includes `lean.h`, from `include_dir`:
-/// Lean's own (`ccFlags`), what the host's is told (`slean_ir::leanc::told`), then `own`, the caller's; and what
-/// [`as_clang`] says where the file is `module_c`, a module's C.
+/// Lean's own (`ccFlags`), what the host's is told (`slean_ir::leanc::told`), then `own`, the caller's. (For a module's C there's
+/// [`as_clang`] besides.)
 pub(crate) fn lean_cc(
     lean: &Obj,
     include_dir: &FilePath,
     own: Vec<String>,
-    module_c: Option<&FilePath>,
 ) -> (FilePath, Vec<String>) {
     let l = lean.ctor().expect("a LeanInstall");
     let cc = FilePath::cast_ref(l.field(14)).clone();
@@ -2653,7 +2657,6 @@ pub(crate) fn lean_cc(
     let told = slean_ir::leanc::told(&path_string(&cc), &own, get_env);
     args.extend(told.iter().map(|t| t.to_string()));
     args.extend(own);
-    args.extend(module_c.map(|c| as_clang(&cc, c)).unwrap_or_default());
     (cc, args)
 }
 

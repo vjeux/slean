@@ -262,7 +262,7 @@ pub fn init_fn_lam_3(_capacity: Obj, _env: &Obj, _s: &Obj, entries: Obj) -> Obj 
     use lean_types::lean::environment::{OLeanEntries, OLeanEntriesApi as _};
     let entries = lean_types::List::<Name>::from_obj(entries);
     let mut decls: Vec<Name> = entries.iter().cloned().collect();
-    decls.sort_by(quick_cmp);
+    slean_base::sort::qsort(&mut decls, |a, b| quick_cmp(a, b).is_lt());
     let empty = lean_obj::LArray::from_iter(std::iter::empty::<Obj>());
     let private = lean_obj::LArray::from_iter(decls.into_iter().map(|n| n.into_obj()));
     OLeanEntries::<lean_obj::LArray<Obj>>::mk(empty.clone(), empty, private).into_obj()

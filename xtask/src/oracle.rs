@@ -174,6 +174,32 @@ pub fn repo_root() -> PathBuf {
         .to_path_buf()
 }
 
+/// What `oracle calls` and `oracle ports` call, for the `types` in turn: the functions below `modules`, if the
+/// command names no others, and `calls` of each.
+fn library_calls(
+    a: &OracleArgs,
+    modules: &str,
+    types: [&str; 2],
+    calls: usize,
+) -> slean_oracle::calls::Options {
+    slean_oracle::calls::Options {
+        modules: match a.files.first() {
+            Some(m) => m.display().to_string(),
+            None => modules.into(),
+        },
+        filter: a.filter.first().cloned().unwrap_or_default(),
+        types: types.map(String::from).to_vec(),
+        calls: a.cases.unwrap_or(calls),
+        seed: a.seed.unwrap_or(0),
+        jobs: AtOnce::of(a.jobs, 2 * GIB).at_most(100),
+        rerun: a.rerun,
+        whole: a.filter.is_empty()
+            && a.cases.is_none()
+            && a.seed.is_none()
+            && a.slean_env.is_empty(),
+    }
+}
+
 /// Refuses a slean toolchain assembled under this repository's `target/` (by `cargo xtask
 /// slean`) whose lean-patches set is not the tree's (spec 031 FR16): its Lean would lack what
 /// the tree's Rust expects, and every affected test would fail for that reason alone.
@@ -204,6 +230,10 @@ pub(crate) const OWN_CORPORA: &[(&str, &str)] = &[
         "The core library's functions called on edge values: every answer must be stock Lean's",
     ),
     (
+        "ports",
+        "Each function that slean has in Rust, beside Lean's own code of it: the same answers on edge values",
+    ),
+    (
         "depths",
         "The `maxRecDepth` that each command of Lean's tests needs: no more than in stock Lean",
     ),
@@ -225,7 +255,7 @@ pub(crate) const OWN_CORPORA: &[(&str, &str)] = &[
     ),
     (
         "registers",
-        "The checks of functions' registers, and of choices made without a branch, on Init, beside the proved ones",
+        "The checks of functions' registers, of moves left out, and of choices made without a branch, on Init, beside the proved ones",
     ),
     (
         "kernel-fuzz",
@@ -501,7 +531,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         };
         return diff_builds(&slean_oracle::builds::hold(&each(before), &each(after))?);
     }
-    if !a.files.is_empty() && a.corpus != "calls" {
+    if !a.files.is_empty() && !matches!(&a.corpus[..], "calls" | "ports") {
         return Err(format!("unexpected arguments: {:?}", a.files));
     }
     let work = work_dir(a.work_dir.clone());
@@ -524,11 +554,6 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     if let Some(s) = &a.slean {
         check_slean_version(s, expected_version)?;
     }
-    let reference = Reference::locate(
-        a.reference.as_deref(),
-        a.allow_other_reference,
-        &work.join("logs"),
-    )?;
     let env = a
         .slean_env
         .iter()
@@ -538,6 +563,31 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
                 .ok_or_else(|| format!("--slean-env {kv:?}: expected KEY=VALUE"))
         })
         .collect::<Result<Vec<_>, _>>()?;
+    // spec 040 FR126: it needs no stock Lean.
+    if a.corpus == "ports" {
+        let bin = match &a.slean {
+            Some(p) => {
+                check_slean_toolchain(p)?;
+                p.clone()
+            }
+            None => build_slean(&[])?,
+        };
+        let ports = crate::lean_export::ported(&repo_root())?;
+        let slean = Slean::with_env(&bin, env)?;
+        let mut opts = library_calls(&a, "Init,Std,Lean", ["hand Nat", "close Nat"], 100);
+        // (the list is that of all three)
+        opts.whole &= a.files.is_empty();
+        println!(
+            "{}",
+            slean_oracle::calls::check_ports(&slean, &work, &ports, &opts)?
+        );
+        return Ok(());
+    }
+    let reference = Reference::locate(
+        a.reference.as_deref(),
+        a.allow_other_reference,
+        &work.join("logs"),
+    )?;
     // spec 040 FR97.
     if a.corpus == "library" {
         let bin = match &a.slean {
@@ -567,22 +617,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             }
             None => build_slean(&[])?,
         };
-        let opts = slean_oracle::calls::Options {
-            modules: match a.files.first() {
-                Some(m) => m.display().to_string(),
-                None => "Init,Std".into(),
-            },
-            filter: a.filter.first().cloned().unwrap_or_default(),
-            types: vec!["Nat".into(), "String".into()],
-            calls: a.cases.unwrap_or(60),
-            seed: a.seed.unwrap_or(0),
-            jobs: AtOnce::of(a.jobs, 2 * GIB).at_most(100),
-            rerun: a.rerun,
-            whole: a.filter.is_empty()
-                && a.cases.is_none()
-                && a.seed.is_none()
-                && a.slean_env.is_empty(),
-        };
+        let opts = library_calls(&a, "Init,Std", ["Nat", "String"], 60);
         let slean = Slean::with_env(&bin, env)?;
         println!(
             "{}",

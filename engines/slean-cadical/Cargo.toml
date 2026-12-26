@@ -6,6 +6,9 @@ edition.workspace = true
 license.workspace = true
 repository.workspace = true
 
+[lib]
+doctest = false
+
 [dependencies]
 # The solver object is a Lean external object owning the `CaDiCaL::Solver` (Lean's binding,
 # `lean_cadical_solver_new`, ported in `binding`), adopted through lean-obj's FFI door.

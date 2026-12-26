@@ -1,5 +1,5 @@
-//! spec 004 FR89: what the cycle's machines do next: which checks still lack a run on `main`'s newest commit, which of them are wrong there, and
-//! since when. All of it is here without a machine or a file, so that a test goes through a day of it.
+//! spec 004 FR89: what the cycle's machines do next: which checks still lack a run on `main`'s newest commit, which of them are wrong by their last
+//! answer, on whatever commit that was, and since when. All of it is here without a machine or a file, so that a test goes through a day of it.
 
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
@@ -24,6 +24,9 @@ pub(crate) const BUILDS: &str = "slean";
 
 /// How many jobs with a check may end without a word of it. Then it's wrong: something ends the whole run.
 const SILENT: usize = 3;
+
+/// A machine that nobody has heard of for so many seconds is gone: what it could do counts no more.
+const GONE: u64 = 3600;
 
 /// How many jobs in a row a machine may end without any answer, and for how many seconds it gets none after that.
 const ILL: usize = 3;
@@ -135,6 +138,9 @@ pub(crate) struct Machine {
     at: Option<Point>,
     /// How many jobs in a row it ended without any answer, and when the last of them.
     nothing: (usize, u64),
+    /// When it was heard of last.
+    #[serde(default)]
+    heard: u64,
 }
 
 /// A job that a machine has.
@@ -160,6 +166,25 @@ pub(crate) struct Tell {
     /// The commits whose authors hear it, beside those who hear all.
     pub about: Vec<String>,
     pub text: String,
+    /// When a machine took it to send it.
+    #[serde(default)]
+    taken: u64,
+}
+
+impl Tell {
+    fn new(about: Vec<String>, text: String) -> Tell {
+        Tell {
+            about,
+            text,
+            taken: 0,
+        }
+    }
+
+    /// As if whoever took it had been lost.
+    #[cfg(test)]
+    pub(super) fn free(&mut self) {
+        self.taken = 0;
+    }
 }
 
 /// All that the cycle knows, in one file.
@@ -176,11 +201,11 @@ pub(crate) struct State {
     pub machines: BTreeMap<String, Machine>,
     /// When each check was given to a machine last, on whatever commit.
     pub asked: BTreeMap<String, u64>,
-    /// How many jobs on the newest commit ended without a word of a check.
-    pub silent: BTreeMap<String, usize>,
+    /// By check, the machines whose jobs with it ended without a word of it since its last answer.
+    pub silent: BTreeMap<String, Vec<String>>,
     pub given: Vec<Given>,
     pub searches: Vec<Search>,
-    /// What has been told: culprits, and searches without one, each by its check and commit.
+    /// What has been told: wrong answers, culprits, and searches without one, each by its check and commit.
     pub told: BTreeSet<String>,
     /// What random numbers found, by check: it's asked with the same ones until it's right.
     pub finds: BTreeMap<String, u64>,
@@ -206,6 +231,69 @@ impl State {
         self.said_of(commit, row).map(|s| s.ended)
     }
 
+    /// The place of the first of `main`'s commits at these `places` whose answer of `row` ended so.
+    fn first(
+        &self,
+        mut places: impl Iterator<Item = usize>,
+        row: &str,
+        ended: Ended,
+    ) -> Option<usize> {
+        places.find(|i| self.was(&self.main[*i], row) == Some(ended))
+    }
+
+    /// The place of the newest commit whose answer of `row` is a wrong one that still stands: no commit after it is right, or, where it goes by random
+    /// numbers, none with the same ones. What came since may not have been asked: where commits land faster than a round goes, the newest one has
+    /// few answers.
+    fn stands(&self, row: &str) -> Option<usize> {
+        let mut places = (0..self.main.len()).rev();
+        let said = |i: usize| Some((i, self.said_of(&self.main[i], row)?));
+        let (i, said) = match self.finds.get(row) {
+            Some(seed) => places
+                .filter_map(said)
+                .find(|(_, s)| s.ended == Ended::Wrong && s.seed == Some(*seed))?,
+            None => places.find_map(said)?,
+        };
+        (said.ended == Ended::Wrong).then_some(i)
+    }
+
+    /// Whether `row` is one of the cycle's.
+    fn is_ours(&self, row: &str) -> bool {
+        row == BUILDS || self.rows.iter().any(|r| r.name == row)
+    }
+
+    /// The checks that are wrong by all that's known, whether the commit builds before all else, each with the place of the commit ([`Self::stands`]).
+    fn wrong(&self) -> Vec<(String, usize)> {
+        let all: BTreeSet<&String> = self.said.values().flat_map(BTreeMap::keys).collect();
+        let ours = all.into_iter().filter(|row| self.is_ours(row));
+        let mut wrong: Vec<(String, usize)> = ours
+            .filter_map(|row| Some((row.clone(), self.stands(row)?)))
+            .collect();
+        wrong.sort_by_key(|(row, _)| (row != BUILDS, place(row)));
+        wrong
+    }
+
+    /// Forgets `commits`, which `main` hasn't got any more, and what was looked for among them.
+    pub(crate) fn lost(&mut self, commits: &[String]) {
+        let is_lost = |c: &String| commits.contains(c);
+        let lost: Vec<String> = self.main.iter().filter(|c| is_lost(c)).cloned().collect();
+        self.main.retain(|c| !is_lost(c));
+        self.said.retain(|c, _| !is_lost(c));
+        self.searches.retain(|s| !s.commits.iter().any(is_lost));
+        if !lost.is_empty() {
+            // (one of them may have been why)
+            self.silent.clear();
+        }
+        for c in lost {
+            let last = self.newest().map_or("", |c| short(c));
+            let text = format!(
+                "**`main` no longer has `{}`.** The cycle has forgotten it and goes on from `{last}`.",
+                short(&c)
+            );
+            let about = vec![];
+            self.say(format!("{c} is lost"), Tell::new(about, text));
+        }
+    }
+
     /// Takes `main` as it is now, the newest last, with the checks of its table. An error where it isn't what it was with more on top.
     pub(crate) fn main_is(&mut self, commits: &[String], rows: Vec<Row>) -> Result<(), String> {
         let from = match self.newest() {
@@ -217,9 +305,6 @@ impl State {
                 None => return Err(format!("`main` no longer has {}", short(last))),
             },
         };
-        if from < commits.len() {
-            self.silent.clear();
-        }
         self.main.extend(commits[from..].iter().cloned());
         self.rows = rows;
         let old = self.main.len().saturating_sub(KEPT);
@@ -240,8 +325,12 @@ impl State {
         Ok(())
     }
 
-    /// What a run said of `row` on `main`'s `commit`, whoever ran it: a round of ours, or a landing.
+    /// What a run said of `row` on `main`'s `commit`, whoever ran it: a round of ours, or a landing. A wrong answer goes out at once.
     pub(crate) fn heard_of(&mut self, commit: &str, row: &str, said: Said) {
+        self.silent.remove(row);
+        if said.ended == Ended::Wrong {
+            self.tell_wrong(commit, row, &said);
+        }
         let known = said.seed.is_some() && self.finds.get(row).copied() == said.seed;
         match (said.ended, said.seed) {
             (Ended::Right, _) if known => drop(self.finds.remove(row)),
@@ -258,6 +347,59 @@ impl State {
         }
     }
 
+    /// Puts down that `row` is wrong on `commit`, whatever has landed since, before anybody knows whose it is. Once for wrong answers that follow one
+    /// another, or with the same random numbers. (On Dec 25, 2026 it went out where the commit still was the newest, and commits landed faster than a
+    /// round went: a check stood wrong for hours, and the cycle, which knew it, told nobody.)
+    fn tell_wrong(&mut self, commit: &str, row: &str, said: &Said) {
+        let Some(at) = self.main.iter().position(|c| c == commit) else {
+            return;
+        };
+        if !self.is_ours(row) {
+            return;
+        }
+        let of = |c: &str| match said.seed {
+            Some(seed) => format!("{row} is wrong with {seed}"),
+            None => format!("{row} is wrong on {c}"),
+        };
+        let what = of(commit);
+        let answers = |i: &usize| self.said_of(&self.main[*i], row).is_some();
+        let beside = [
+            (0..at).rev().find(answers),
+            (at + 1..self.main.len()).find(answers),
+        ];
+        let told = |c: &String| {
+            self.was(c, row) == Some(Ended::Wrong) && self.told.contains(&of(c.as_str()))
+        };
+        if beside.into_iter().flatten().any(|i| told(&self.main[i])) {
+            self.told.insert(what);
+            return;
+        }
+        let with = (said.seed).map_or(String::new(), |seed| format!(" with the seed {seed}"));
+        let mut text = format!("**`{row}` is wrong on `{}`{with}.**", short(commit));
+        let others = (said.seed).map_or("", |_| ", with other random numbers");
+        let name = |i: usize| short(&self.main[i]);
+        text.push_str(&match self.first((0..at).rev(), row, Ended::Right) {
+            None => " It wasn't right on any commit before it that the cycle knows.".to_string(),
+            Some(b) => format!(
+                " It was right on `{}`, {} before{others}.",
+                name(b),
+                commits(at - b)
+            ),
+        });
+        if let Some(again) = self.first(at + 1..self.main.len(), row, Ended::Right) {
+            text.push_str(&format!(
+                " It's right on `{}` after it{others}.",
+                name(again)
+            ));
+        }
+        if self.was(commit, row) == Some(Ended::Right) {
+            text.push_str(" Another run on the same commit was right.");
+        }
+        text.push_str(&says(said));
+        let about = vec![];
+        self.say(what, Tell::new(about, text));
+    }
+
     /// The runs of `row` on other commits that machines are at.
     fn under_way(&self, row: &str) -> Vec<(Point, usize)> {
         let of = |g: &Given| match &g.job {
@@ -272,42 +414,47 @@ impl State {
         self.given.iter().filter_map(of).collect()
     }
 
-    /// Begins to look for the reason of each check that's wrong on the newest commit and was right on one before, and ends it for one that's
-    /// right by now.
+    /// Begins to look for the reason of each check that's wrong by its last answer and was right on a commit before, and ends it for one that's right by
+    /// now.
     fn look(&mut self) {
-        let Some(newest) = self.newest().cloned() else {
-            return;
-        };
-        let right = |s: &Self, row: &str| s.was(&newest, row) == Some(Ended::Right);
         let mut searches = std::mem::take(&mut self.searches);
-        searches.retain(|s| !right(self, &s.row));
         let at = |c: &String| self.main.iter().position(|m| m == c);
-        for s in &mut searches {
-            // (wrong on commits that came later: those are asked without the culprits)
+        let mut over = vec![];
+        searches.retain_mut(|s| {
             let last = s.commits.last().and_then(at);
-            if let (Some(_), Some(last)) = (&s.end, last)
-                && last + 1 < self.main.len()
-                && self.was(&newest, &s.row) == Some(Ended::Wrong)
-            {
-                s.also(self.main[last + 1..].to_vec());
+            let stands = self.stands(&s.row);
+            // (right with other random numbers says nothing of these)
+            let is_right = |i: &usize| {
+                let said = self.said_of(&self.main[*i], &s.row);
+                said.is_some_and(|x| x.ended == Ended::Right && x.seed == s.seed)
+            };
+            let right = (last.unwrap_or(0)..self.main.len()).rev().find(is_right);
+            let found = s.seed.is_some() && self.finds.get(&s.row).copied() == s.seed;
+            if let (false, Some(right)) = (found, right) {
+                // (wrong again after that: from there it's another search)
+                if stands.is_none() && s.end.is_none() {
+                    over.push((s.row.clone(), s.commits.last().cloned(), right));
+                }
+                return false;
             }
-        }
-        let ours = |row: &String| row == BUILDS || self.rows.iter().any(|r| r.name == *row);
-        let wrong = self.said.get(&newest).into_iter().flatten();
-        let wrong = wrong.filter(|(row, s)| s.ended == Ended::Wrong && ours(row));
-        let mut wrong: Vec<(&String, &Said)> = wrong.collect();
-        // (whether it builds before all else)
-        wrong.sort_by_key(|(row, _)| (*row != BUILDS, place(row)));
-        let mut since_ever = vec![];
-        for (row, said) in wrong {
+            // (wrong on commits that came later: those are asked without the culprits)
+            if let (Some(_), Some(last), Some(stands)) = (&s.end, last, stands)
+                && last < stands
+            {
+                s.also(self.main[last + 1..=stands].to_vec());
+            }
+            true
+        });
+        for (row, last) in self.wrong() {
             let open = searches.iter().filter(|s| s.end.is_none()).count();
-            if open >= AT_ONCE || searches.iter().any(|s| s.row == *row) {
+            if open >= AT_ONCE || searches.iter().any(|s| s.row == row) {
                 continue;
             }
-            let last = self.main.len() - 1;
-            let was_right = |i: &usize| self.was(&self.main[*i], row) == Some(Ended::Right);
-            let Some(before) = (0..last).rev().find(was_right) else {
-                since_ever.push(((*row).clone(), said.clone()));
+            // (one that never was right has been told as that)
+            let Some(before) = self.first((0..last).rev(), &row, Ended::Right) else {
+                continue;
+            };
+            let Some(said) = self.said_of(&self.main[last], &row) else {
                 continue;
             };
             let commits = self.main[before..=last].to_vec();
@@ -316,20 +463,24 @@ impl State {
             guess.retain(|c| commits[1..].contains(c));
             guess.sort_by_key(at);
             guess.dedup();
-            let minutes = self.rows.iter().find(|r| r.name == *row);
+            let minutes = self.rows.iter().find(|r| r.name == row);
             let minutes = minutes.map_or(0, |r| r.minutes);
             let by = (said.seed, said.by.as_str());
-            searches.push(Search::new((row, minutes), by, commits, guess));
+            searches.push(Search::new((&row, minutes), by, commits, guess));
         }
         self.searches = searches;
-        for (row, said) in since_ever {
+        for (row, was, right) in over {
+            let right = self.main[right].clone();
             let text = format!(
-                "**`{row}` is wrong on `{}`,** and wasn't right on any commit before it that the cycle knows.{}",
-                short(&newest),
-                says(&said)
+                "**`{row}` is right again on `{}`,** and was wrong on `{}`. Nobody looks any more since when it was.",
+                short(&right),
+                was.as_ref().map_or("", |c| short(c))
             );
             let about = vec![];
-            self.say(format!("{row} since ever"), Tell { about, text });
+            self.say(
+                format!("{row} is right again on {right}"),
+                Tell::new(about, text),
+            );
         }
     }
 
@@ -421,8 +572,10 @@ impl State {
             }
         }
         self.given.retain(there);
+        self.machines
+            .retain(|name, m| name == machine || now.saturating_sub(m.heard) < GONE);
         let own = self.machines.entry(machine.to_string()).or_default();
-        own.has = has.clone();
+        (own.has, own.heard) = (has.clone(), now);
         if own.nothing.0 >= ILL && now.saturating_sub(own.nothing.1) < RESTS {
             return None;
         }
@@ -511,6 +664,9 @@ impl State {
                 self.heard_of(commit, &row, said);
             }
         }
+        if let Some(own) = self.machines.get_mut(&given.machine) {
+            own.heard = now;
+        }
         let mut of = self.given.iter_mut().filter(|g| g.id == given.id);
         of.next().map(|g| g.heard = now).is_some()
     }
@@ -520,7 +676,7 @@ impl State {
         self.given.retain(|g| g.id != given.id);
         let (point, ..) = given.job.runs();
         let own = self.machines.entry(given.machine.clone()).or_default();
-        own.at = Some(point);
+        (own.at, own.heard) = (Some(point), now);
         // (one that says that a commit doesn't build which others have built is ill, too)
         let builds = |(row, s): &(String, Said)| row != BUILDS || s.ended != Ended::Wrong;
         let answers = match &given.job {
@@ -541,7 +697,7 @@ impl State {
                 given.machine
             );
             let about = vec![];
-            self.say(format!("{} {now}", given.machine), Tell { about, text });
+            self.say(format!("{} {now}", given.machine), Tell::new(about, text));
         }
         match &given.job {
             Job::Rows { commit, rows, .. } => {
@@ -574,15 +730,26 @@ impl State {
         self.look();
     }
 
-    /// A job on `commit` ended without a word of `row`.
+    /// A job on `commit` ended without a word of `row`. (Where one machine alone says so, and others could, it's ill.)
     fn is_silent(&mut self, commit: &str, row: &str, by: &str) {
         self.asked.remove(row);
-        let times = self.silent.entry(row.to_string()).or_insert(0);
-        *times += 1;
-        if *times == SILENT {
+        let needs = self
+            .rows
+            .iter()
+            .find(|r| r.name == row)
+            .and_then(Row::needs);
+        let can = |m: &&Machine| needs.is_none_or(|n| m.has.contains(n));
+        let others = self.machines.values().filter(can).count() > 1;
+        let of = self.silent.entry(row.to_string()).or_default();
+        of.push(by.to_string());
+        let alone = of.iter().all(|m| m == by);
+        if of.len() >= SILENT && !(alone && others) {
             let said = Said {
                 ended: Ended::Wrong,
-                text: format!("{SILENT} jobs on this commit ended without a word of it"),
+                text: format!(
+                    "{} jobs, one after another, ended without a word of it",
+                    of.len()
+                ),
                 seed: None,
                 by: by.to_string(),
                 log: None,
@@ -627,7 +794,7 @@ impl State {
                     short(last)
                 );
                 let about = vec![];
-                tell.push((format!("{} {last} on {one}", s.row), Tell { about, text }));
+                tell.push((format!("{} {last} on {one}", s.row), Tell::new(about, text)));
             }
             if s.end == Some(End::Open) && s.culprits.is_empty() {
                 let text = format!(
@@ -637,7 +804,10 @@ impl State {
                     short(&s.commits[0])
                 );
                 let about = vec![];
-                tell.push((format!("{} {last} since when", s.row), Tell { about, text }));
+                tell.push((
+                    format!("{} {last} since when", s.row),
+                    Tell::new(about, text),
+                ));
             }
             if let Some(End::Chance {
                 commit,
@@ -662,13 +832,26 @@ impl State {
                 let about = vec![];
                 tell.push((
                     format!("{} {commit} by chance", s.row),
-                    Tell { about, text },
+                    Tell::new(about, text),
                 ));
             }
         }
         for (what, tell) in tell {
             self.say(what, tell);
         }
+    }
+
+    /// The first line that nobody has sent and nobody else is about to, for the machine that asks: it's gone once it's [`Self::sent`], and another
+    /// machine's in ten minutes if it isn't.
+    pub(crate) fn to_send(&mut self, now: u64) -> Option<Tell> {
+        let free = |t: &&mut Tell| now.saturating_sub(t.taken) >= LOST;
+        let tell = self.to_tell.iter_mut().find(free)?;
+        tell.taken = now;
+        Some(tell.clone())
+    }
+
+    pub(crate) fn sent(&mut self, tell: &Tell) {
+        self.to_tell.retain(|t| t.text != tell.text);
     }
 
     /// The checks without an answer on the newest commit.
@@ -690,10 +873,10 @@ impl State {
             short(newest),
             all - missing.len(),
         )];
-        for (row, said) in self.said.get(newest).into_iter().flatten() {
-            if said.ended == Ended::Wrong {
-                lines.push(format!("WRONG {row}: {}", said.text));
-            }
+        for (row, at) in self.wrong() {
+            let commit = &self.main[at];
+            let text = self.said_of(commit, &row).map_or("", |s| &s.text);
+            lines.push(format!("WRONG on {}: {row}: {text}", short(commit)));
         }
         for g in &self.given {
             let (point, rows, times) = g.job.runs();
@@ -732,6 +915,14 @@ impl State {
     }
 }
 
+/// So many commits.
+fn commits(n: usize) -> String {
+    match n {
+        1 => "one commit".into(),
+        n => format!("{n} commits"),
+    }
+}
+
 /// What a run said, for whoever is told of it.
 fn says(said: &Said) -> String {
     let mut text = format!("\n\nIt says: {}", said.text);
@@ -767,7 +958,7 @@ fn culprit(s: &Search, c: &Culprit, says: &str) -> Tell {
     }
     let mut about = vec![c.commit.clone()];
     about.extend(c.unknown.iter().cloned());
-    Tell { about, text }
+    Tell::new(about, text)
 }
 
 #[cfg(test)]
@@ -854,11 +1045,19 @@ mod tests {
 
         /// Each machine that's free asks for a job, and then all of them have done theirs.
         fn turn(&mut self) {
+            self.begin();
+            self.end();
+        }
+
+        fn begin(&mut self) {
             self.now += 60;
             for i in 0..self.machines.len() {
                 let (name, has) = (self.machines[i].0.clone(), self.machines[i].1.clone());
                 self.machines[i].2 = self.state.next_job(&name, &has, self.now);
             }
+        }
+
+        fn end(&mut self) {
             for i in 0..self.machines.len() {
                 let Some(given) = self.machines[i].2.take() else {
                     continue;
@@ -894,9 +1093,21 @@ mod tests {
             }
         }
 
+        /// Whose commits were named, and those that nobody was named for.
         fn told(&self) -> Vec<Vec<usize>> {
+            let named = |t: &&Tell| !(t.text.contains("` is wrong on `") && t.about.is_empty());
             let of = |t: &Tell| t.about.iter().map(|c| number(c)).collect();
-            self.state.to_tell.iter().map(of).collect()
+            self.state.to_tell.iter().filter(named).map(of).collect()
+        }
+
+        /// What went out as wrong before anybody was named: the first line of each.
+        fn wrong(&self) -> Vec<&str> {
+            let first = self
+                .state
+                .to_tell
+                .iter()
+                .filter_map(|t| t.text.lines().next());
+            first.filter(|l| l.contains("` is wrong on `")).collect()
         }
     }
 
@@ -987,13 +1198,219 @@ mod tests {
             told,
             [vec![7], vec![13], vec![13], vec![22], vec![31], vec![33]]
         );
-        let text = &w.state.to_tell[0].text;
+        // Each was told at once, too, as wrong on the commit that it was asked of. (The second one of `lake-slean-check` came on top of the first.)
+        assert_eq!(w.wrong().len(), 5, "{:?}", w.wrong());
+        let first = &w.state.to_tell[0].text;
+        assert!(
+            first.contains(
+                "`lake-slean-check` is wrong on `c9`.** It was right on `c3`, 6 commits before.\n"
+            ),
+            "{first}"
+        );
+        let text = w.state.to_tell.iter().find(|t| t.about == ["c7"]);
+        let text = &text.unwrap().text;
         assert!(
             text.contains("`lake-slean-check` is wrong since `c7`"),
             "{text}"
         );
         assert!(text.contains("right on `c6`"), "{text}");
         assert!(text.contains("lake-slean-check on c9"), "{text}");
+    }
+
+    /// spec 004 FR89: commits land with every turn, so that no answer is ever of the newest one: a wrong check goes out in the turn that finds it all
+    /// the same, its culprit is named, and one that's repaired by now is told as wrong and named to nobody. (Dec 25, 2026: a day of that, and the
+    /// cycle, which knew three checks to be wrong, had said nothing.)
+    #[test]
+    fn a_wrong_check_goes_out_however_fast_commits_land() {
+        let mut w = World::new(9, vec![(40, "lake-slean-check"), (47, "oracle depths")]);
+        w.land(1);
+        for _ in 0..6 {
+            w.turn();
+        }
+        let mut first = BTreeMap::new();
+        for _ in 0..140 {
+            w.begin();
+            // (they land while the machines are at it)
+            w.land(2);
+            let newest = w.commits.len() - 1;
+            w.end();
+            for row in ["lake-slean-check", "oracle depths"] {
+                let wrong = |s: &BTreeMap<String, Said>| {
+                    s.iter()
+                        .any(|(r, s)| r.starts_with(row) && s.ended == Ended::Wrong)
+                };
+                if w.state.said.values().any(wrong) {
+                    let told = w.wrong().iter().any(|l| l.contains(row));
+                    assert!(told, "{row} is known to be wrong, and nobody was told");
+                    first.entry(row).or_insert(newest);
+                }
+            }
+            assert!(
+                w.state
+                    .said
+                    .get(&w.commits[newest])
+                    .is_none_or(|of| of.is_empty())
+            );
+        }
+        let mut told = w.told();
+        told.sort();
+        assert_eq!(told, [vec![40], vec![47]]);
+        assert_eq!(w.wrong().len(), 2, "once each: {:?}", w.wrong());
+        assert_eq!(first.len(), 2);
+
+        // One that was wrong for a while, repaired before anybody looked.
+        let mut w = World::new(3, vec![]);
+        w.land(1);
+        for _ in 0..9 {
+            w.turn();
+        }
+        w.land(4);
+        let said = |ended, on: &str| Said {
+            ended,
+            text: format!("on {on}"),
+            seed: None,
+            by: "a".into(),
+            log: None,
+        };
+        w.state.heard_of("c4", "lints", said(Ended::Right, "c4"));
+        w.state.heard_of("c2", "lints", said(Ended::Wrong, "c2"));
+        w.state.heard_of("c3", "lints", said(Ended::Wrong, "c3"));
+        w.state.look();
+        assert_eq!(
+            w.wrong(),
+            [
+                "**`lints` is wrong on `c2`.** It was right on `c0`, 2 commits before. It's right on `c4` after it."
+            ]
+        );
+        assert!(w.state.searches.is_empty());
+        assert_eq!(w.state.wrong(), []);
+        // One that the cycle hasn't, another Lean version's, isn't its business.
+        w.state
+            .heard_of("c4", "a check of another table", said(Ended::Wrong, "c4"));
+        assert_eq!(w.wrong().len(), 1);
+    }
+
+    /// spec 004 FR89: a line stays until a machine has sent it: one that takes it and is lost, or whose program fails, leaves it to the next one.
+    #[test]
+    fn a_line_is_there_until_it_is_sent() {
+        let mut state = State::default();
+        for what in ["a", "b"] {
+            state.say(what.into(), Tell::new(vec![], what.into()));
+        }
+        let text = |t: Option<Tell>| t.map(|t| t.text);
+        let first = state.to_send(LOST).unwrap();
+        assert_eq!(first.text, "a");
+        assert_eq!(text(state.to_send(LOST)).as_deref(), Some("b"));
+        assert_eq!(state.to_send(LOST + 1), None, "both are on their way");
+        state.sent(&first);
+        assert_eq!(
+            text(state.to_send(2 * LOST)).as_deref(),
+            Some("b"),
+            "nobody sent it"
+        );
+        assert_eq!(state.to_tell.len(), 1);
+    }
+
+    /// spec 004 FR89: a check without a word counts on over the commits that land meanwhile, until it says something, and for one machine alone only
+    /// where no other can run it.
+    #[test]
+    fn a_check_without_a_word_is_wrong_however_fast_commits_land() {
+        let mut w = World::new(2, vec![]);
+        w.land(1);
+        w.begin();
+        let silent = |w: &mut World, row: &str, by: &str| {
+            w.land(1);
+            let newest = w.commits.last().unwrap().clone();
+            w.state.is_silent(&newest, row, by);
+        };
+        for _ in 0..2 * SILENT {
+            silent(&mut w, "lints", "m0");
+        }
+        assert!(w.wrong().is_empty(), "m0 is ill: {:?}", w.wrong());
+        silent(&mut w, "lints", "m1");
+        assert_eq!(w.wrong().len(), 1);
+        assert!(
+            w.state.to_tell[0]
+                .text
+                .contains("7 jobs, one after another")
+        );
+
+        // An answer between them, and they count from the start.
+        let ok = Said {
+            ended: Ended::Right,
+            text: "ok".into(),
+            seed: None,
+            by: "m1".into(),
+            log: None,
+        };
+        for by in ["m0", "m1"] {
+            silent(&mut w, "session-stress", by);
+        }
+        w.state.heard_of("c1", "session-stress", ok);
+        silent(&mut w, "session-stress", "m0");
+        assert_eq!(w.wrong().len(), 1);
+
+        let mut w = World::new(1, vec![]);
+        w.land(1);
+        w.begin();
+        for i in 0..SILENT {
+            assert!(w.wrong().is_empty(), "after {i}");
+            silent(&mut w, "lints", "m0");
+        }
+        assert_eq!(w.wrong().len(), 1, "nobody else can say");
+
+        // One that nobody has heard of for an hour is nobody else.
+        let mut w = World::new(2, vec![]);
+        w.land(1);
+        w.begin();
+        w.end();
+        for i in 0..SILENT {
+            assert!(w.wrong().is_empty(), "after {i}");
+            w.now += GONE;
+            let next = w.state.next_job("m0", &Has::new(), w.now);
+            assert!(next.is_some());
+            silent(&mut w, "lints", "m0");
+        }
+        assert_eq!(w.wrong().len(), 1);
+        assert_eq!(w.state.machines.len(), 1);
+    }
+
+    /// spec 004 FR89: a check that's repaired and made wrong again before anybody has looked is looked for from the repaired commit on.
+    #[test]
+    fn a_check_that_is_wrong_again_begins_another_search() {
+        let mut w = World::new(1, vec![]);
+        w.land(9);
+        let said = |ended| Said {
+            ended,
+            text: String::new(),
+            seed: None,
+            by: "a".into(),
+            log: None,
+        };
+        let commits = |w: &World| {
+            w.state
+                .searches
+                .iter()
+                .map(|s| s.commits.clone())
+                .collect::<Vec<_>>()
+        };
+        w.state.heard_of("c0", "lints", said(Ended::Right));
+        w.state.heard_of("c3", "lints", said(Ended::Wrong));
+        w.state.look();
+        assert_eq!(commits(&w), [["c0", "c1", "c2", "c3"]]);
+        w.state.heard_of("c5", "lints", said(Ended::Right));
+        w.state.heard_of("c7", "lints", said(Ended::Wrong));
+        w.state.look();
+        assert_eq!(commits(&w), [["c5", "c6", "c7"]]);
+        assert_eq!(w.wrong().len(), 2, "{:?}", w.wrong());
+        w.state.heard_of("c8", "lints", said(Ended::Right));
+        w.state.look();
+        assert!(w.state.searches.is_empty());
+        let last = &w.state.to_tell.last().unwrap().text;
+        assert!(
+            last.contains("is right again on `c8`,** and was wrong on `c7`"),
+            "{last}"
+        );
     }
 
     /// spec 004 FR89: a round goes on beside the search: a third of the machines at most look for a culprit while checks lack a run.
@@ -1076,10 +1493,12 @@ mod tests {
             let told = w.told();
             let expected = if named { vec![vec![6]] } else { vec![vec![]] };
             assert_eq!(told, expected, "{:?}", w.state.to_tell);
-            let text = &w.state.to_tell[0].text;
+            let seed = w.state.finds["edit-plans --seed {seed}"].to_string();
+            assert_eq!(w.wrong().len(), 1, "{:?}", w.wrong());
+            assert!(w.wrong()[0].contains(&format!("with the seed {seed}")));
+            let text = &w.state.to_tell[1].text;
             assert_eq!(text.contains("not since the last round"), !named, "{text}");
-            let seed = w.state.finds["edit-plans --seed {seed}"];
-            assert!(text.contains(&seed.to_string()), "{text}");
+            assert!(text.contains(&seed), "{text}");
             // Repaired: the next commit is asked with that seed, and then it's no find any more.
             w.mistakes.clear();
             w.land(1);
@@ -1087,7 +1506,7 @@ mod tests {
                 w.turn();
             }
             assert!(w.state.finds.is_empty());
-            assert_eq!(w.state.to_tell.len(), 1);
+            assert_eq!(w.state.to_tell.len(), 2);
         }
     }
 

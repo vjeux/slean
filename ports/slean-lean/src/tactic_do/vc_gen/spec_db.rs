@@ -107,8 +107,7 @@ pub fn spec_theorems_find_specs(
             !crate::tactic_do::do_::attr::spec_theorems_is_erased(database, spec.proof())
         })
         .collect();
-    // `insertionSort (·.priority > ·.priority)`: stable, as `sort_by` is.
-    candidates.sort_by(|a, b| b.priority().cmp(a.priority()));
+    slean_base::sort::insertion_sort(&mut candidates, |a, b| a.priority() > b.priority());
     Ok(candidates)
 }
 

@@ -57,6 +57,7 @@ fn collect_used_decls(code: &Code) -> Vec<Name> {
     }
     let mut s = Vec::new();
     go(code, &mut s);
+    // order: the names themselves, a set's when they come out
     s.sort_by(slean_rt::containers::name::quick_cmp);
     s.dedup_by(|a, b| slean_rt::containers::name::quick_cmp(a, b) == std::cmp::Ordering::Equal);
     s

@@ -33,6 +33,14 @@ const UNLINKED: u8 = 3;
 /// no part of the budget for work: nobody waits for the task, and it may never end.
 const LEFT_OVER_AT_ONCE: u32 = 64;
 
+/// spec 010 FR104: the names of the threads that run tasks, which a debugger, `top` and a panic's report say: a standard worker's, a
+/// dedicated worker's, that of one for the tasks a session left, and that of one for what the event loop has for a session. (Linux keeps
+/// 15 bytes of a name.)
+const WORKER_S_NAME: &str = "lean-worker";
+const DEDICATED_S_NAME: &str = "lean-dedicated";
+const LEFT_OVER_S_NAME: &str = "lean-left-over";
+const BESIDE_THE_LOOP_S_NAME: &str = "lean-uv-beside";
+
 thread_local! {
     static CURRENT_TASK: Cell<*mut lean_task_object> = const { Cell::new(null_mut()) };
     /// The place of this thread among the task manager's standard workers ([`State::running`]), if it is one.
@@ -976,7 +984,8 @@ impl TaskManager {
             lock.unlock();
             crate::init::lean_finalize_thread();
         };
-        let started = crate::init::spawn_or_wait(None, None, run, false).is_ok();
+        let started =
+            crate::init::spawn_or_wait(Some(BESIDE_THE_LOOP_S_NAME), None, run, false).is_ok();
         if !started {
             st.beside_the_loop.retain(|(of, _)| *of != id);
         }
@@ -1129,7 +1138,7 @@ impl TaskManager {
         // spec 010 FR91: when the system refuses a thread, the queued task has to wait for a worker that computes. With none
         // of those it's waited for, and if there's none in the end, that's an error, as in stock Lean.
         let run = move || self.worker_main(me);
-        match crate::init::spawn_or_wait(None, None, run, alone) {
+        match crate::init::spawn_or_wait(Some(WORKER_S_NAME), None, run, alone) {
             Ok(h) => st.std_workers.push(h),
             Err(e) => {
                 st.running.truncate(me);
@@ -1470,7 +1479,8 @@ impl TaskManager {
                 self.st().num_dedicated_workers -= 1;
                 self.dedicated_finished_cv.notify_all();
             };
-            let started = crate::init::spawn_or_wait(None, None, run, false).is_ok();
+            let started =
+                crate::init::spawn_or_wait(Some(DEDICATED_S_NAME), None, run, false).is_ok();
             if !started {
                 self.st().num_dedicated_workers -= 1;
             }
@@ -1586,7 +1596,7 @@ impl TaskManager {
         if st.leftover_threads < LEFT_OVER_AT_ONCE && !self.shutting_down() {
             st.leftover_threads += 1;
             let run = move || self.leftover_main();
-            if crate::init::spawn_or_wait(None, None, run, false).is_err() {
+            if crate::init::spawn_or_wait(Some(LEFT_OVER_S_NAME), None, run, false).is_err() {
                 st.leftover_threads -= 1;
             }
         }

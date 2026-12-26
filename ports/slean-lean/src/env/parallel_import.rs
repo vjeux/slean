@@ -315,6 +315,7 @@ pub fn start(
     }
     // The largest first, when there are more than idle cores, or than the budget lends (`check`
     // runs every one).
+    // order: a candidate's index is its own
     candidates.sort_by(|a, b| b.0.cmp(&a.0).then(a.1.cmp(&b.1)));
     candidates.truncate(cap);
     let permits = slean_base::concurrency::acquire_for_work(candidates.len() + 1, 0);
