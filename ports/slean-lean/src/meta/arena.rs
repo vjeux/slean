@@ -2685,6 +2685,10 @@ impl ReduceCtx for MetaCtx<'_> {
         self.custom_can_unfold.is_some() && !self.acfg.can_unfold_at_matcher
     }
 
+    fn meta_keeps_whnf(&self) -> bool {
+        meta_tiers::keeps_whnf(self)
+    }
+
     fn aside<'a, T>(
         chk: &mut slean_meta_arena::Checker<'a, Self>,
         k: impl FnOnce(&mut slean_meta_arena::Checker<'a, Self>) -> T,
