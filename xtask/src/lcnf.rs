@@ -41,29 +41,32 @@ const fn of(steps: usize, left: usize, by_types: usize, as_one: usize) -> Count 
 }
 
 const PASSES: [(&str, Count); 18] = [
-    ("simp", of(17385, 14, 33, 58)),
-    ("extractClosed", of(3854, 0, 0, 0)),
-    ("reduceArity", of(3525, 0, 0, 0)),
-    ("cse", of(1890, 0, 0, 0)),
-    ("pullInstances", of(1725, 0, 342, 0)),
-    ("lambdaLifting", of(1660, 0, 0, 0)),
-    ("structProjCases", of(1319, 0, 1317, 0)),
-    ("floatLetIn", of(1182, 0, 0, 0)),
-    ("pullFunDecls", of(837, 0, 0, 0)),
-    ("toMono", of(741, 1, 102, 3481)),
-    ("jp-cases", of(519, 0, 0, 0)),
-    ("extendJoinPointContext", of(337, 0, 0, 0)),
-    ("specialize", of(259, 37, 0, 0)),
-    ("jp-arity", of(98, 0, 0, 0)),
-    ("findJoinPoints", of(65, 0, 0, 0)),
-    ("reduceJpArity", of(44, 0, 0, 0)),
+    ("simp", of(17281, 15, 33, 55)),
+    ("extractClosed", of(3677, 0, 0, 0)),
+    ("reduceArity", of(3173, 1, 0, 0)),
+    ("cse", of(1740, 0, 0, 0)),
+    ("pullInstances", of(1032, 0, 199, 0)),
+    ("lambdaLifting", of(1646, 0, 0, 0)),
+    ("structProjCases", of(1313, 0, 1310, 0)),
+    ("floatLetIn", of(1183, 0, 0, 0)),
+    ("pullFunDecls", of(865, 3, 0, 0)),
+    // (Until Lean 4.34 this pass also calls `f._redArg` at once where `f` does nothing but call that, and takes `Decidable` for `Bool`. The comparison
+    // doesn't know what `f._redArg` does, nor that the two types are one, so it says yes to few of its steps. That says nothing of the others, neither
+    // that they're right nor that they aren't.)
+    ("toMono", of(2531, 2055, 69, 2040)),
+    ("jp-cases", of(1254, 0, 0, 0)),
+    ("extendJoinPointContext", of(331, 0, 0, 0)),
+    ("specialize", of(271, 47, 0, 0)),
+    ("jp-arity", of(903, 0, 0, 0)),
+    ("findJoinPoints", of(68, 0, 0, 0)),
+    ("reduceJpArity", of(31, 0, 0, 0)),
     ("elimDeadBranches", of(8, 1, 0, 0)),
     ("commonJoinPointArgs", of(2, 0, 0, 0)),
 ];
 
 /// The passes that `proofs/lcnf` has written again and proves, and what their steps in `Init` are: how many change something, and how many functions they
 /// make.
-const PROVED: [(&str, usize, usize); 1] = [("extractClosed", 3854, 41183)];
+const PROVED: [(&str, usize, usize); 1] = [("extractClosed", 3677, 40221)];
 
 /// How many theorems the proofs end in, each printed with the axioms it rests on.
 const THEOREMS: usize = 6;
