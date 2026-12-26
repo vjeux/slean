@@ -1629,7 +1629,6 @@ impl slean_meta_arena::ArenaCtx for MetaCtx<'_> {
     fn check_heartbeats(chk: &mut slean_meta_arena::Checker<'_, Self>) -> slean_meta_arena::R<()> {
         // By the step, not by the terms it made: what the overlay already holds from earlier
         // questions on the thread (which the scheduling decides) would decide the count.
-        chk.ctx.charge(slean_meta_arena::beats::UNIFY);
         if chk.ctx.past_heartbeat_limit() {
             chk.ctx
                 .defeq_stop
@@ -2705,6 +2704,11 @@ impl ReduceCtx for MetaCtx<'_> {
         slean_leanobj::abi::heartbeats()
     }
 
+    #[inline(always)]
+    fn called(&self, n: slean_meta_arena::beats::Call) {
+        slean_leanobj::abi::add_heartbeats(n);
+    }
+
     fn meta_keeps(&mut self, effects: Effects) {
         self.arena.meta_keeps(effects);
     }
@@ -2826,6 +2830,7 @@ impl ReduceCtx for MetaCtx<'_> {
         if matches!(c, slean_term::decl::ConstantInfo::Thm(_)) {
             return false;
         }
+        self.called(slean_meta_arena::beats::UNFOLDABLE);
         self.unfolds_asked.set(self.unfolds_asked.get() + 1);
         let n = c.name();
         let key = (
@@ -3110,7 +3115,7 @@ impl ReduceCtx for MetaCtx<'_> {
     ) -> slean_meta_arena::R<()> {
         use slean_meta_arena::ctx::Spent;
         match spent {
-            Spent::Step => chk.ctx.charge(slean_meta_arena::beats::WHNF),
+            Spent::Step => {}
             Spent::Again(n) => chk.ctx.count(n),
         }
         if chk.ctx.past_heartbeat_limit() {
@@ -3151,6 +3156,7 @@ impl ReduceCtx for MetaCtx<'_> {
         chk: &mut slean_meta_arena::Checker<'_, Self>,
         e: ExprId,
     ) -> slean_meta_arena::R<Option<ExprId>> {
+        chk.ctx.called(slean_meta_arena::beats::REDUCE_NAT);
         if let Some(v) = slean_meta_arena::offset::reduce_nat(chk, e)? {
             return Ok(Some(v));
         }
@@ -3786,6 +3792,8 @@ fn unfold_proj_inst(
     if !from_class {
         return Ok(None);
     }
+    use slean_meta_arena::ctx::ReduceCtx as _;
+    chk.ctx.called(slean_meta_arena::beats::PROJ_INST);
     // `withDefault <| unfoldDefinition? e`: `canUnfold` at `default`, a custom predicate's verdict
     // where one is set (`unfold_ok`).
     let Some(info) = chk.find_or_load_const(c) else {
@@ -3810,6 +3818,7 @@ fn unfold_proj_inst(
     };
     // `recordUnfold declName`: only here, not where the instance stays as it is.
     chk.count(Counted::Unfold, c);
+    chk.ctx.called(slean_meta_arena::beats::PROJ_INST_DONE);
     let r = chk.st.mk_apps(r, &args);
     Ok(Some(slean_meta_arena::assign::head_beta(chk, r)))
 }
