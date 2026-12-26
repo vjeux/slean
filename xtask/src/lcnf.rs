@@ -41,7 +41,7 @@ const fn of(steps: usize, left: usize, by_types: usize, as_one: usize) -> Count 
 }
 
 const PASSES: [(&str, Count); 18] = [
-    ("simp", of(17452, 14, 32, 58)),
+    ("simp", of(17454, 14, 32, 58)),
     ("extractClosed", of(3869, 0, 0, 0)),
     ("reduceArity", of(3533, 0, 0, 0)),
     ("cse", of(1889, 0, 0, 0)),
