@@ -364,6 +364,30 @@ fn wrong_stock(task: &str, args: &[String], sysroot: Option<std::path::PathBuf>)
     given.into_iter().find_map(wrong)
 }
 
+/// The tasks that read what they're given and nothing of a checkout. Git starts `merge-lines` in whichever worktree merges, by the path of one
+/// worktree's `xtask`, which all of them have in their configuration (`merge_lines::register`); if it refused, the file would keep one side alone.
+const OF_NO_CHECKOUT: &[&str] = &["merge-lines", "help"];
+
+/// spec 004 FR90: an error where this `xtask` is started for `task` in another checkout than its own, `root`. It reads
+/// the files of the one that it was built in, wherever it's started, so what it says of those would be taken for what
+/// the ones around it are.
+fn another_checkout(task: &str, here: &std::path::Path, root: &std::path::Path) -> Option<String> {
+    if OF_NO_CHECKOUT.contains(&task) {
+        return None;
+    }
+    let around = here
+        .ancestors()
+        .find(|d| d.join("xtask/src/main.rs").is_file())?;
+    let real = |d: &std::path::Path| d.canonicalize().ok();
+    (real(around) != real(root)).then(|| {
+        format!(
+            "this xtask was built in {} and checks that checkout; it's started in another one, {} (its own: `cargo xtask`)",
+            root.display(),
+            around.display()
+        )
+    })
+}
+
 /// `task`'s part of [`usage`]: the line that starts with its name and the deeper ones after it.
 fn section(usage: &str, task: &str) -> Option<String> {
     let heads = |l: &str| l.starts_with("  ") && !l[2..].starts_with(' ');
@@ -410,6 +434,12 @@ fn main() {
     }
     let sysroot = std::env::var_os(slean_test_env::STOCK_AT).map(std::path::PathBuf::from);
     if let Some(e) = task.as_deref().and_then(|t| wrong_stock(t, &rest, sysroot)) {
+        eprintln!("error: {e}; nothing was run");
+        std::process::exit(2);
+    }
+    let here = std::env::current_dir().unwrap_or_default();
+    let other = |t: &str| another_checkout(t, &here, &util::repo_root());
+    if let Some(e) = task.as_deref().and_then(other) {
         eprintln!("error: {e}; nothing was run");
         std::process::exit(2);
     }
@@ -529,10 +559,41 @@ fn main() {
 
 #[cfg(test)]
 mod tests {
-    use super::{ACTING, before, section, usage};
+    use super::{ACTING, another_checkout, before, section, usage};
 
     fn args(a: &[&str]) -> Vec<String> {
         a.iter().map(|x| x.to_string()).collect()
+    }
+
+    /// spec 004 FR90: an `xtask` started in another checkout than its own, or below it, is refused, by both paths; one that's
+    /// started in its own, by a link to it, or outside of any isn't, and neither is a task that reads nothing of a checkout.
+    #[test]
+    fn an_xtask_of_another_checkout_is_refused() {
+        let dir = std::env::temp_dir().join(format!("slean-two-checkouts-{}", std::process::id()));
+        let [own, other] = ["own", "other"].map(|n| dir.join(n));
+        for d in [&own, &other] {
+            std::fs::create_dir_all(d.join("xtask/src")).unwrap();
+            std::fs::create_dir_all(d.join("target/x")).unwrap();
+            std::fs::write(d.join("xtask/src/main.rs"), "").unwrap();
+        }
+        let task = "spec-check";
+        for here in [other.clone(), other.join("target/x")] {
+            let e = another_checkout(task, &here, &own).unwrap();
+            assert!(e.contains(&own.display().to_string()), "{e}");
+            assert!(e.contains(&other.display().to_string()), "{e}");
+            assert_eq!(another_checkout("merge-lines", &here, &own), None);
+        }
+        for here in [own.clone(), own.join("target/x"), dir.clone()] {
+            assert_eq!(another_checkout(task, &here, &own), None);
+        }
+        // (one that was built in a directory that's gone since)
+        assert!(another_checkout(task, &own, &dir.join("gone")).is_some());
+        #[cfg(unix)]
+        {
+            std::os::unix::fs::symlink(&own, dir.join("link")).unwrap();
+            assert_eq!(another_checkout(task, &dir.join("link"), &own), None);
+        }
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     /// spec 004 FR73: `--help` prints a task's own usage, whatever stands beside it, and a flag the
