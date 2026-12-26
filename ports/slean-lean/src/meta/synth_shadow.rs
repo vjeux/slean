@@ -550,12 +550,11 @@ fn encode_result(
         .iter()
         .map(|&n| chk.ctx.name_obj(&chk.st, n))
         .collect();
-    let mut memo = FxHashMap::default();
     let mut mvars = Vec::with_capacity(a.mvars.len());
     for &mv in &a.mvars {
-        mvars.push(encode(chk, mv, &mut memo)?);
+        mvars.push(encode(chk, mv)?);
     }
-    let expr = encode(chk, a.expr, &mut memo)?;
+    let expr = encode(chk, a.expr)?;
     Some(Some(
         lean_types::lean::meta::basic::AbstractMVarsResult::mk(
             lean_obj::LArray::from_vec(params),
@@ -1182,11 +1181,10 @@ pub(crate) struct Slot {
 fn encode_local_insts(
     chk: &slean_meta_arena::Checker<'_, MetaCtx<'_>>,
     insts: &[(NameId, ExprId)],
-    memo: &mut FxHashMap<ExprId, Expr>,
 ) -> Option<lean_obj::LArray<lean_types::lean::metavar_context::LocalInstance>> {
     use lean_types::lean::metavar_context::{LocalInstance, LocalInstanceApi as _};
     let insts = insts.iter().map(|&(c, f)| {
-        let f = encode(chk, f, memo)?;
+        let f = encode(chk, f)?;
         Some(LocalInstance::mk(chk.ctx.name_obj(&chk.st, c), f))
     });
     Some(lean_obj::LArray::from_vec(insts.collect::<Option<_>>()?))
@@ -1196,9 +1194,8 @@ fn encode_local_insts(
 fn encode_exprs(
     chk: &slean_meta_arena::Checker<'_, MetaCtx<'_>>,
     es: &[ExprId],
-    memo: &mut FxHashMap<ExprId, Expr>,
 ) -> Option<lean_obj::LArray<Expr>> {
-    let es = es.iter().map(|&e| encode(chk, e, memo));
+    let es = es.iter().map(|&e| encode(chk, e));
     Some(lean_obj::LArray::from_vec(es.collect::<Option<_>>()?))
 }
 
@@ -1222,11 +1219,10 @@ fn key_of(
 fn raw_key(
     chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
     q: &Query,
-    memo: &mut FxHashMap<ExprId, Expr>,
 ) -> Option<SynthInstanceCacheKey> {
     use lean_types::lean::meta::basic::SynthInstanceCacheKeyApi as _;
-    let ty = encode(chk, q.key(), memo)?;
-    let insts = encode_local_insts(chk, q.local_insts(), memo)?;
+    let ty = encode(chk, q.key())?;
+    let insts = encode_local_insts(chk, q.local_insts())?;
     Some(key_of(chk, q, ty).with_local_insts(insts))
 }
 
@@ -1236,7 +1232,6 @@ fn raw_key(
 fn shared_key(
     chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
     q: &Query,
-    memo: &mut FxHashMap<ExprId, Expr>,
 ) -> slean_meta_arena::R<Option<(SynthInstanceCacheKey, NormSt)>> {
     use lean_types::lean::meta::basic::SynthInstanceCacheKeyApi as _;
     if q.kind() != PreprocessKind::NoMVars {
@@ -1248,8 +1243,8 @@ fn shared_key(
     let Some(base) = st.extend_joint(chk, q.key(), &[])? else {
         return Ok(None);
     };
-    let ty = encode(chk, base.norm_type, memo);
-    let types = encode_exprs(chk, &base.types, memo);
+    let ty = encode(chk, base.norm_type);
+    let types = encode_exprs(chk, &base.types);
     Ok(ty
         .zip(types)
         .map(|(ty, types)| (key_of(chk, q, ty).with_norm_f_var_types(types), st)))
@@ -1275,7 +1270,6 @@ fn find_relevant(
     base_key: &SynthInstanceCacheKey,
     st: &NormSt,
     q: &Query,
-    memo: &mut FxHashMap<ExprId, Expr>,
 ) -> slean_meta_arena::R<Option<(SynthInstanceCacheEntry, Vec<ExprId>)>> {
     use crate::meta::synth_instance::cache;
     use lean_types::lean::meta::basic::{
@@ -1305,8 +1299,8 @@ fn find_relevant(
                 let ctx = relevant_norm(chk, st, q, &ids)?.and_then(|n| {
                     let rel = SynthInstanceRelevantLocalInsts::mk(
                         classes.clone(),
-                        encode_local_insts(chk, &n.canon_local_insts, memo)?,
-                        encode_exprs(chk, &n.types, memo)?,
+                        encode_local_insts(chk, &n.canon_local_insts)?,
+                        encode_exprs(chk, &n.types)?,
                     );
                     Some((rel, n.idx2fvar))
                 });
@@ -1334,22 +1328,21 @@ fn lean_cache_find(
     use lean_types::lean::meta::basic::{
         AbstractMVarsResultApi as _, SynthInstanceCacheEntryApi as _,
     };
-    let mut memo = FxHashMap::default();
-    let raw = raw_key(chk, q, &mut memo);
+    let raw = raw_key(chk, q);
     if let Some(e) = raw.as_ref().and_then(|k| state(chk).lean.find(k)) {
         return Ok(Ok(decode_entry_answer(chk, &e, &[])));
     }
     // A query found under the key as it is isn't normalized.
-    let shared = shared_key(chk, q, &mut memo)?;
+    let shared = shared_key(chk, q)?;
     let hit = match &shared {
-        Some((k, st)) => find_relevant(chk, k, st, q, &mut memo)?,
+        Some((k, st)) => find_relevant(chk, k, st, q)?,
         None => None,
     };
     let Some((e, xs)) = hit else {
         return Ok(Err(Slot { raw, shared }));
     };
     // (it's the answer as it stands there)
-    if let (Some(raw), Some(names)) = (raw, encode_exprs(chk, &xs, &mut memo)) {
+    if let (Some(raw), Some(names)) = (raw, encode_exprs(chk, &xs)) {
         let r = e.result_q().get().map(|r| {
             r.clone()
                 .with_expr(crate::meta::imports::expr_instantiate_rev(r.expr(), &names))
@@ -1442,9 +1435,8 @@ fn lean_cache_add(
         {
             return Ok(());
         }
-        let mut memo = FxHashMap::default();
-        let canon = encode_local_insts(chk, &n.canon_local_insts, &mut memo);
-        let types = encode_exprs(chk, &n.types, &mut memo);
+        let canon = encode_local_insts(chk, &n.canon_local_insts);
+        let types = encode_exprs(chk, &n.types);
         if let Some(r) = encode_result(chk, &abstracted)
             && let (Some(canon), Some(types)) = (canon, types)
         {

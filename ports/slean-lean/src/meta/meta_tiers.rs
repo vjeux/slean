@@ -269,8 +269,7 @@ pub(crate) struct MetaTiers {
     /// Meta's numbers after the question. An entry can have a variable that it opened: with the entries filed and its name
     /// free, another variable would get the name, and the entry would answer for that one.
     numbers: Numbers,
-    /// Lean's terms for the engine's ([`encode`]), and those that only keys are compared with ([`arena_codec::encode_key`]).
-    memo: FxHashMap<ExprId, Expr>,
+    /// Lean's terms that only keys are compared with ([`arena_codec::encode_key`]).
     keys: FxHashMap<ExprId, Expr>,
 }
 
@@ -297,7 +296,6 @@ impl MetaTiers {
                 def_eq_had: def_eq_answers::numbers(s),
                 def_eq_left: [None; 2],
                 numbers: Numbers::default(),
-                memo: FxHashMap::default(),
                 keys: FxHashMap::default(),
             })
         })
@@ -370,7 +368,7 @@ impl MetaTiers {
         e: ExprId,
     ) -> Option<Expr> {
         match C::BY_OBJECTS {
-            true => encode(chk, e, &mut self.memo),
+            true => encode(chk, e),
             false => arena_codec::encode_key(chk, e, &mut self.keys),
         }
     }
@@ -381,16 +379,6 @@ impl MetaTiers {
 pub(super) fn config_key(ctx: &MetaCtx<'_>) -> u64 {
     use slean_meta_arena::ArenaCtx as _;
     ctx.config().lean_key()
-}
-
-/// Lean's term for `e` (the question's decoder lent to the resolutions' tiers while the engine
-/// runs: a decoded term is its object), `None` for one with the checker's own variables.
-fn lean_term(
-    chk: &slean_meta_arena::Checker<'_, MetaCtx<'_>>,
-    e: ExprId,
-    memo: &mut FxHashMap<ExprId, Expr>,
-) -> Option<Expr> {
-    encode(chk, e, memo)
 }
 
 /// The entry for `e` in the current configuration of one of Meta's caches of terms, as the engine's term, whoever made it: the
@@ -423,7 +411,7 @@ fn file<C: MetaCache<ExprConfigCacheKey, Expr>>(
         return false;
     };
     let key = t.key::<C>(chk, e);
-    let entry = key.zip(lean_term(chk, r, &mut t.memo));
+    let entry = key.zip(encode(chk, r));
     let filed = entry.is_some();
     if let Some((x, y)) = entry {
         let k = ExprConfigCacheKey::mk(x, config_key(&chk.ctx));

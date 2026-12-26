@@ -39,11 +39,11 @@ use slean_meta_arena::ctx::{Effects, FOREIGN_FVAR, ReduceCtx};
 use slean_meta_arena::form::{self, Quick};
 use slean_meta_arena::{Counted, Counts, Throw, Vars};
 use slean_rt::containers::PersistentHashMapExt as _;
-use slean_term::Terms as _;
 use slean_term::{
     BinderInfo as TBinderInfo, DataValue, ExprId, ExprView as TExprView, FVarId, KVMap, LevelId,
     LevelView as TLevelView, Local, NameId, NatValue, Natural, TermsMut,
 };
+use slean_term::{ByNumber, EpochTable, Terms as _};
 use std::cell::{Cell, RefCell};
 
 names! {
@@ -624,7 +624,7 @@ fn meta_exception(
         chk,
         |chk, x| {
             terms.push(x);
-            encode(chk, x, &mut at.memo)
+            encode(chk, x)
         },
         |chk, n| chk.ctx.name_obj(&chk.st, n),
     )?;
@@ -632,7 +632,7 @@ fn meta_exception(
     terms.append(&mut at.handed);
     terms.extend(t.known.exprs.iter().map(|x| x.1));
     terms.extend(t.known.delayed.iter().map(|x| x.1.pending));
-    let shown = shown_of(chk, &terms, &t.known, &mut at.memo);
+    let shown = shown_of(chk, &terms, &t.known);
     Some(MetaException {
         what,
         lctx: at.lctx,
@@ -686,11 +686,10 @@ fn shown_of(
     chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
     terms: &[ExprId],
     known: &slean_meta_arena::error::Known,
-    memo: &mut FxHashMap<ExprId, Expr>,
 ) -> Shown {
     use crate::meta::meta_basic::mctx_find_decl;
     // (A message that knows of one value less is better than none.)
-    let mut shown = known_of(chk, known, |chk, x| encode(chk, x, memo));
+    let mut shown = known_of(chk, known, |chk, x| encode(chk, x));
     let mut seen_levels = FxHashSet::default();
     let mut walk: Walk = Walk::over(terms);
     let mut levels: Vec<LevelId> = known.levels.iter().map(|x| x.1).collect();
@@ -709,7 +708,7 @@ fn shown_of(
                     continue;
                 };
                 walk.also(ty);
-                let Some(ty) = encode(chk, ty, memo) else {
+                let Some(ty) = encode(chk, ty) else {
                     continue;
                 };
                 let name = chk.ctx.name_obj(&chk.st, made.user_name);
@@ -752,14 +751,12 @@ fn own_fvar_id(
     i: u32,
 ) -> lean_types::lean::expr::FVarId {
     use slean_meta_arena::ArenaCtx as _;
-    let known = chk.ctx.mctx().fvar_ngen.get(&i).cloned();
-    let idx = known.unwrap_or_else(|| {
+    if !chk.ctx.mctx().fvar_ngen.contains_key(&i) {
         let idx = chk.ctx.mctx_mut().take_names(1);
-        chk.ctx.mctx_mut().fvar_ngen.insert(i, idx.clone());
-        idx
-    });
-    let prefix = chk.ctx.name_obj(&chk.st, chk.ctx.arena.ngen.prefix);
-    lean_types::lean::expr::FVarId::mk(Name::num(prefix, (&idx).into()))
+        chk.ctx.mctx_mut().fvar_ngen.insert(i, idx);
+    }
+    let name = synth_shadow::taken_fvar_name(chk, i).expect("a name, taken now if it had none");
+    lean_types::lean::expr::FVarId::mk(name)
 }
 
 /// Lean's local context at a place of the engine's ([`lean_context`]).
@@ -770,8 +767,6 @@ pub(super) struct LeanContext {
     pub(super) vars: Vec<(ExprId, lean_types::lean::expr::FVarId)>,
     /// Their types and values.
     pub(super) handed: Vec<ExprId>,
-    /// [`encode`]'s, with those variables.
-    pub(super) memo: FxHashMap<ExprId, Expr>,
 }
 
 /// Lean's local context and local instances at `at`: its home's, then the binders the engine has open there, in
@@ -787,43 +782,41 @@ fn lean_context(
     use lean_types::lean::metavar_context::{LocalInstance, LocalInstanceApi as _};
     let (base, own) = at.split_own();
     let (mut lctx, mut insts) = chk.ctx.lean_lctx(&base)?;
-    let mut memo = FxHashMap::default();
     let mut vars = Vec::with_capacity(own.len());
     let mut handed = Vec::new();
     let kind = lean_types::lean::local_context::LocalDeclKind::Default;
-    let mut declared = |chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>, x, memo: &mut _| {
+    let mut declared = |chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>, x| {
         let x = match filled {
             true => slean_meta_arena::inst_shown(chk, x),
             false => x,
         };
         handed.push(x);
-        encode(chk, x, memo)
+        encode(chk, x)
     };
     for k in own {
         let i = k & !slean_meta_arena::LOCAL_FVAR;
         let x = chk.st.mk_fvar(FVarId(i));
         let d = chk.local_decl(x)?;
-        let id = own_fvar_id(chk, i);
+        own_fvar_id(chk, i);
+        // (The declaration has the name's object that the terms have. `encode` comes second: without a name taken there's none.)
+        let id = encode(chk, x)?.fvar_id().clone();
         let user = chk.ctx.name_obj(&chk.st, d.name);
-        let ty = declared(chk, d.ty, &mut memo)?;
+        let ty = declared(chk, d.ty)?;
         lctx = match d.value {
             None => mk_local_decl(lctx, id.clone(), user, ty, binder_info_obj(d.bi), kind),
             Some(v) => {
-                let v = declared(chk, v, &mut memo)?;
+                let v = declared(chk, v)?;
                 mk_let_decl(lctx, id.clone(), user, ty, v, false, kind)
             }
         };
-        memo.insert(x, Expr::fvar(id.clone()));
         vars.push((x, id));
     }
     // The binders' instances the engine's telescopes kept aside (`withNewLocalInstances`).
     for &(class, k) in at.insts() {
         let x = chk.st.mk_fvar(FVarId(k & !slean_meta_arena::LOCAL_FVAR));
-        if let Some(x) = memo.get(&x) {
-            insts = insts.push(LocalInstance::mk(
-                chk.ctx.name_obj(&chk.st, class),
-                x.clone(),
-            ));
+        if vars.iter().any(|(v, _)| *v == x) {
+            let x = encode(chk, x)?;
+            insts = insts.push(LocalInstance::mk(chk.ctx.name_obj(&chk.st, class), x));
         }
     }
     Some(LeanContext {
@@ -831,7 +824,6 @@ fn lean_context(
         insts,
         vars,
         handed,
-        memo,
     })
 }
 
@@ -1146,9 +1138,6 @@ pub(super) struct MetaCtx<'a> {
     zeta_fvars: RefCell<FxHashMap<u32, ZetaFVar>>,
     /// How many of Core's macro scopes the question took ([`slean_meta_arena::ArenaCtx::fresh_binder_name`]).
     macro_scopes: usize,
-    /// The `FVarId` of each of the engine's binders an exception shows ([`declare_binders`]), by the checker's
-    /// own variable number: how [`encode`] writes those variables.
-    native_locals: std::cell::RefCell<FxHashMap<u32, Obj>>,
     /// Meta's options, for what a nested resolution reads of them.
     options: Obj,
     /// What the running resolution's cache entry records, else the question's own searches', noted as
@@ -3659,9 +3648,6 @@ pub(crate) struct ImportedMemo {
     answers: def_eq_answers::Answers,
     matchers: FxHashMap<(NameId, slean_term::LevelsId, bool, bool), ExprId>,
     sunfold_values: FxHashMap<(NameId, slean_term::LevelsId, bool), ExprId>,
-    /// Lean's terms for the arena's closed terms ([`encode`]): a matcher's value, a function a
-    /// cache key names, encoded once.
-    encoded: FxHashMap<ExprId, Expr>,
     /// `getFunInfoNArgs` of constants, this file's too, as `realizeValue` keeps it
     /// ([`slean_meta_arena::ArenaCtx::realize_fun_info`]): by the constant at its levels and the
     /// number of arguments, with the constant's realization context, which no other constant of
@@ -4979,8 +4965,7 @@ fn rewritten(
         O::MotiveDependent { motive, e, lhs } => reach.extend([*motive, *e, *lhs]),
     }
     let wb = write_back(chk, Some(&reach))?;
-    let mut memo = FxHashMap::default();
-    let r = encode_rewritten(chk, asked, r, &mut memo);
+    let r = encode_rewritten(chk, asked, r);
     Ok((wb, r.ok_or("a term the encoding cannot express")?))
 }
 
@@ -4989,7 +4974,6 @@ fn encode_rewritten(
     chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
     asked: &Expr,
     r: slean_meta_arena::rewrite::Rewritten,
-    memo: &mut FxHashMap<ExprId, Expr>,
 ) -> Option<Rewritten> {
     use slean_meta_arena::rewrite::Outcome as O;
     let why = match r.outcome {
@@ -5006,17 +4990,16 @@ fn encode_rewritten(
             made_of: Some((e_abst, rhs)),
             ..
         } => {
-            let e_abst = encode_made_of(chk, asked, false, e_abst, memo)?;
+            let e_abst = encode_made_of(chk, asked, false, e_abst)?;
             // (The rule's side has the objects that it has in the rule, before those that the goal has.)
-            let rhs = arena_codec::Asked::with_first_one_last(&chk.ctx.dec.asked, || {
-                encode(chk, rhs, memo)
-            });
+            let rhs =
+                arena_codec::Asked::with_first_one_last(&chk.ctx.dec.asked, || encode(chk, rhs));
             Some(slean_leanobj::instantiate::instantiate1(&e_abst, &rhs?))
         }
-        O::Done { e_new, .. } => encode_made_of(chk, asked, false, e_new, memo),
+        O::Done { e_new, .. } => encode_made_of(chk, asked, false, e_new),
         _ => None,
     };
-    let mut enc = |e: ExprId| encode(chk, e, memo);
+    let enc = |e: ExprId| encode(chk, e);
     let result = match r.outcome {
         O::Done {
             eq_proof,
@@ -5157,8 +5140,19 @@ pub(super) fn ask_term(
     xs: &[&Expr],
     run: impl FnOnce(&mut Engine<'_, '_>, &[ExprId]) -> slean_meta_arena::R<ExprId>,
 ) -> crate::meta::imports::MetaResult<Expr> {
-    let lean = |chk: &Engine<'_, '_>, e| encode(chk, e, &mut FxHashMap::default());
-    ask(m, Class::AppBuilder, xs, run, |&e| vec![e], lean)
+    ask(
+        m,
+        Class::AppBuilder,
+        xs,
+        run,
+        |&e| vec![e],
+        |chk, e| encode(chk, e),
+    )
+}
+
+/// Several answers of a question as Lean's terms.
+fn encode_each(chk: &Engine<'_, '_>, es: Vec<ExprId>) -> Option<Vec<Expr>> {
+    es.into_iter().map(|e| encode(chk, e)).collect()
 }
 
 /// Asks the engine a question of `omega`'s, about these terms (one at least).
@@ -5167,12 +5161,8 @@ pub(crate) fn omega(
     question: slean_meta_arena::omega::Question,
     terms: &[&Expr],
 ) -> crate::meta::imports::MetaResult<Vec<Expr>> {
-    let lean = |chk: &Engine<'_, '_>, es: Vec<ExprId>| {
-        let mut memo = FxHashMap::default();
-        es.into_iter().map(|e| encode(chk, e, &mut memo)).collect()
-    };
     let run = |chk: &mut Engine<'_, '_>, terms: &[ExprId]| question.answer(chk, terms);
-    ask(m, Class::Omega, terms, run, Vec::clone, lean)
+    ask(m, Class::Omega, terms, run, Vec::clone, encode_each)
 }
 
 /// Whether anything that a question of `m`'s does is traced.
@@ -5192,11 +5182,7 @@ pub(crate) fn make_proofs(
         let at = |i| named.binary_search(&i).expect("a term that the steps name");
         plan.make(chk, |i| terms[at(i)])
     };
-    let lean = |chk: &Engine<'_, '_>, made: Vec<ExprId>| {
-        let mut memo = FxHashMap::default();
-        made.iter().map(|&e| encode(chk, e, &mut memo)).collect()
-    };
-    ask(m, Class::AppBuilder, &inputs, run, Vec::clone, lean)
+    ask(m, Class::AppBuilder, &inputs, run, Vec::clone, encode_each)
 }
 
 /// The engine's `CongrArgKind`s as Lean's.
@@ -5227,9 +5213,8 @@ fn engine_congr_kinds(kinds: &LArray<lean_types::Boxed<LeanCongrArgKind>>) -> Ve
 
 /// A congruence theorem of the engine's as Lean's.
 fn encode_congr(chk: &Engine<'_, '_>, t: &CongrTheorem) -> Option<LeanCongrTheorem> {
-    let mut memo = FxHashMap::default();
-    let ty = encode(chk, t.ty, &mut memo)?;
-    let proof = encode(chk, t.proof, &mut memo)?;
+    let ty = encode(chk, t.ty)?;
+    let proof = encode(chk, t.proof)?;
     Some(LeanCongrTheorem::mk(ty, proof, congr_kinds(&t.kinds)))
 }
 
@@ -5334,7 +5319,7 @@ pub fn synth_instance(
     };
     let lean = |chk: &Engine<'_, '_>, r: Option<ExprId>| match r {
         None => Some(None),
-        Some(r) => Some(Some(encode(chk, r, &mut FxHashMap::default())?)),
+        Some(r) => Some(Some(encode(chk, r)?)),
     };
     ask(
         m,
@@ -5363,11 +5348,10 @@ fn encode_instances(
     chk: &slean_meta_arena::Checker<'_, MetaCtx<'_>>,
     r: &[(ExprId, std::rc::Rc<[Natural]>)],
 ) -> Option<LArray<Instance>> {
-    let mut memo = FxHashMap::default();
     let r = r.iter().map(|(e, order)| {
         let order = order.iter().map(Nat::from);
         let order = LArray::from_vec(order.collect());
-        Some(Instance::mk(encode(chk, *e, &mut memo)?, order, false))
+        Some(Instance::mk(encode(chk, *e)?, order, false))
     });
     Some(LArray::from_vec(r.collect::<Option<_>>()?))
 }
@@ -5377,11 +5361,10 @@ fn encode_abstracted(
     chk: &slean_meta_arena::Checker<'_, MetaCtx<'_>>,
     r: &slean_meta_arena::synth::AbstractResult,
 ) -> Option<AbstractMVarsResult> {
-    let mut memo = FxHashMap::default();
     let names = r.param_names.iter().map(|&n| chk.ctx.name_obj(&chk.st, n));
-    let mvars = r.mvars.iter().map(|&m| encode(chk, m, &mut memo));
+    let mvars = r.mvars.iter().map(|&m| encode(chk, m));
     let mvars = lean_obj::LArray::from_vec(mvars.collect::<Option<_>>()?);
-    let expr = encode(chk, r.expr, &mut memo)?;
+    let expr = encode(chk, r.expr)?;
     Some(AbstractMVarsResult::mk(
         lean_obj::LArray::from_vec(names.collect()),
         mvars,
@@ -5831,7 +5814,6 @@ fn write_back(
 ) -> Result<WriteBack, &'static str> {
     use lean_types::lean::expr::MVarIdApi as _;
     use lean_types::lean::metavar_context::MetavarKind as K;
-    let mut memo = FxHashMap::default();
     let left_out = reach.map_or_else(Default::default, |roots| out_of_reach(chk, roots));
     // (Not one that a call into Lean declared there already: the native `simp`'s closures.)
     let declared = |m: ExprId| chk.ctx.mvar_ids.iter().any(|(t, _)| *t == m);
@@ -5855,7 +5837,7 @@ fn write_back(
         let TExprView::MVar(n) = chk.st.expr_view(d.term) else {
             return Err("a metavariable that is not one");
         };
-        let ty = encode(chk, d.ty, &mut memo).ok_or("a type the encoding cannot express")?;
+        let ty = encode(chk, d.ty).ok_or("a type the encoding cannot express")?;
         let kind = match d.kind {
             slean_meta_arena::MVarKind::Natural => K::Natural,
             slean_meta_arena::MVarKind::Synthetic => K::Synthetic,
@@ -5863,7 +5845,7 @@ fn write_back(
         };
         let new_id = lean_types::lean::expr::MVarId::mk(chk.ctx.name_obj(&chk.st, n));
         if let Some(da) = chk.ctx.arena.delayed(d.term) {
-            let (fvars, pending) = encode_delayed(chk, da, |x| encode(chk, x, &mut memo))?;
+            let (fvars, pending) = encode_delayed(chk, da, |x| encode(chk, x))?;
             delayed_assigns.push((new_id.clone(), fvars, pending));
         }
         let user_name = chk.ctx.name_obj(&chk.st, d.user_name);
@@ -5893,8 +5875,8 @@ fn write_back(
         let (Some(v), TExprView::MVar(n)) = (a.value(m), chk.st.expr_view(m)) else {
             return Err("an assignment the trail lost");
         };
-        let v = arena_codec::encode_value(chk, m, v, &mut memo)
-            .ok_or("a value the encoding cannot express")?;
+        let v =
+            arena_codec::encode_value(chk, m, v).ok_or("a value the encoding cannot express")?;
         assigned.push((
             lean_types::lean::expr::MVarId::mk(chk.ctx.name_obj(&chk.st, n)),
             v,
@@ -5927,8 +5909,7 @@ fn write_back(
         .engine_postponed()
         .iter()
         .map(|p| {
-            let mut enc = |e| encode(chk, e, &mut memo);
-            let ctx = p.ctx.and_then(|(l, r)| Some((enc(l)?, enc(r)?)));
+            let ctx = (p.ctx).and_then(|(l, r)| Some((encode(chk, l)?, encode(chk, r)?)));
             (encode_level(chk, p.lhs), encode_level(chk, p.rhs), ctx)
         })
         .collect();
@@ -6328,7 +6309,6 @@ fn new_meta_ctx<'a>(
         unfolds_asked: Cell::new(0),
         hints: None,
         lctx: m.lctx().clone(),
-        native_locals: Default::default(),
         macro_scopes: 0,
         options: m.inner().options().as_obj().clone(),
         session_kept: false,
@@ -7313,7 +7293,7 @@ fn shadow_question<'t>(
         // not a Lean exception: the native engine's.
         let promotion = match res {
             Ok(r) => match write_back(chk, Some(&[r])) {
-                Ok(wb) => match encode_made_of(chk, input, false, r, &mut Default::default()) {
+                Ok(wb) => match encode_made_of(chk, input, false, r) {
                     Some(x) => Promotion::Abstracted(Box::new((wb, x))),
                     None => Promotion::Fallback("a term the encoding cannot express".into()),
                 },
@@ -7430,7 +7410,7 @@ fn shadow_question<'t>(
                 Ok(wb) if out_id == id && !class.infer_family() => {
                     Promotion::Term(Box::new((wb, None, tag)))
                 }
-                Ok(wb) => match encode(chk, out_id, &mut FxHashMap::default()) {
+                Ok(wb) => match encode(chk, out_id) {
                     Some(expr) => Promotion::Term(Box::new((wb, Some(expr), tag))),
                     None => Promotion::Fallback("whnf: a term the encoding cannot express".into()),
                 },
@@ -7562,19 +7542,12 @@ struct Dec {
     lmvars: Vec<slean_meta_arena::LMVarDecl>,
     eassigned: FxHashMap<ExprId, ExprId>,
     lassigned: FxHashMap<LevelId, LevelId>,
-    /// The object each term was last met as: what an answer hands back for it. Two equal terms can be
-    /// two objects, and Lean hands back the one its question holds, whose address `Sym` and `grind`
-    /// compare. Only the outermost known object of a term is met again, not the ones inside it: for a term that was met as
-    /// two ([`Dec::twice`]) the question's own is looked for (`arena_codec::Asked`).
-    /// Local overlay ids (`LOCAL_BIT`) live in the dense `rev_local` vec to avoid per-node hashing.
-    rev: FxHashMap<ExprId, Obj>,
-    rev_local: Vec<Option<Obj>>,
-    /// The terms that were met as more than one object.
-    twice: IdSet,
+    /// Lean's object for each term that has one, by the term's number.
+    objects: RefCell<ByNumber<OnLean>>,
     /// What the question is about.
     asked: RefCell<arena_codec::Asked>,
-    /// The terms [`Dec::collect`] visited for the question ([`Seen`]).
-    seen: Seen,
+    /// The terms [`Dec::collect`] visited for the question: some 77 each, in tens of thousands of questions a file.
+    seen: EpochTable<bool>,
     /// The question's free variables whose declarations' metavariables [`Dec::collect`]
     /// registered: the only ones the engine may read the declaration of
     /// ([`MetaCtx::foreign_local_decl`]).
@@ -7584,7 +7557,7 @@ struct Dec {
     /// Decoded delayed metavariable assignments (`dAssignment`).
     pub(super) delayed_assigns: FxHashMap<ExprId, slean_meta_arena::DelayedAssign>,
     /// The universe levels [`Dec::collect_level`] visited for the question.
-    seen_levels: Seen<LevelId>,
+    seen_levels: EpochTable<bool>,
     /// [`Dec::collect_level`]'s stack, kept for the next call.
     level_stack: Vec<LevelId>,
     collect_stack: Vec<ExprId>,
@@ -7649,9 +7622,8 @@ impl Dec {
             + self.levels.capacity() * 25
             + self.exprs.capacity() * 17
             + self.roots.capacity() * 8
-            + self.rev.capacity() * 17
-            + self.rev_local.capacity() * 8
-            + self.twice.bytes()
+            + self.objects.borrow().bytes()
+            + self.asked.borrow().bytes()
     }
 }
 
@@ -7730,112 +7702,16 @@ impl CollectedFVars {
     }
 }
 
-/// The terms [`Dec::collect`] visited for one question: the overlay's terms by index, each marked
-/// with the question's number (so that a new question starts with none visited without clearing
-/// anything), and the store's in a set. `collect` visits ~77 terms a question, tens of thousands
-/// of questions a file: hashing each visit into a set it then cleared was a third of `collect`.
-struct Seen<I = ExprId> {
-    question: u32,
-    local: Vec<u32>,
-    store: FxHashSet<I>,
-}
-
-/// The ids [`Seen`] marks: an overlay one by index, a store one in a set.
-trait SeenId: Copy + Eq + std::hash::Hash {
-    fn is_local(self) -> bool;
-    fn index(self) -> usize;
-}
-
-impl SeenId for ExprId {
-    fn is_local(self) -> bool {
-        ExprId::is_local(self)
-    }
-    fn index(self) -> usize {
-        ExprId::index(self)
-    }
-}
-
-impl SeenId for LevelId {
-    fn is_local(self) -> bool {
-        LevelId::is_local(self)
-    }
-    fn index(self) -> usize {
-        LevelId::index(self)
-    }
-}
-
-/// Question 1, no term visited: a new overlay term's mark (0) is never the question's, even for a
-/// `collect` without a [`Dec::begin`] first.
-impl<I> Default for Seen<I> {
-    fn default() -> Self {
-        Seen {
-            question: 1,
-            local: Vec::new(),
-            store: FxHashSet::default(),
-        }
-    }
-}
-
-impl<I: SeenId> Seen<I> {
-    /// A new question: no term visited.
-    fn next_question(&mut self) {
-        self.question = self.question.wrapping_add(1);
-        if self.question == 0 {
-            self.local.fill(0);
-            self.question = 1;
-        }
-        self.store.clear();
-    }
-
-    /// Marks `e` visited; whether it was not yet.
-    fn insert(&mut self, e: I) -> bool {
-        if !e.is_local() {
-            return self.store.insert(e);
-        }
-        let i = e.index();
-        if i >= self.local.len() {
-            self.local.resize(i + 1, 0);
-        }
-        if self.local[i] == self.question {
-            return false;
-        }
-        self.local[i] = self.question;
-        true
-    }
-}
-
-/// Some terms, for as long as the arena lasts: the overlay's as bits, the store's in a set.
+/// Lean's object for a term ([`Dec::objects`]). Two equal terms can be two objects, and Lean hands back the one its question holds,
+/// whose address `Sym` and `grind` compare.
 #[derive(Default)]
-struct IdSet {
-    local: Vec<u64>,
-    store: FxHashSet<ExprId>,
-}
-
-impl IdSet {
-    fn insert(&mut self, e: ExprId) {
-        if !e.is_local() {
-            self.store.insert(e);
-            return;
-        }
-        let i = e.index();
-        if i / 64 >= self.local.len() {
-            self.local.resize(i / 64 + 1, 0);
-        }
-        self.local[i / 64] |= 1 << (i % 64);
-    }
-
-    #[inline]
-    fn contains(&self, e: ExprId) -> bool {
-        if !e.is_local() {
-            return self.store.contains(&e);
-        }
-        let i = e.index();
-        (self.local.get(i / 64)).is_some_and(|bits| bits & (1 << (i % 64)) != 0)
-    }
-
-    fn bytes(&self) -> usize {
-        self.local.capacity() * 8 + self.store.capacity() * 5
-    }
+struct OnLean {
+    object: Option<Expr>,
+    /// Whether the term was last met as that one. Else it was made for an answer: the term, a closed one, wasn't met yet.
+    is_met: bool,
+    /// Whether it was met as more than one. Only the outermost known object of a term is met again, not the ones inside it: for such
+    /// a term the question's own is looked for (`arena_codec::Asked`).
+    is_met_twice: bool,
 }
 
 /// A free variable's declaration's metavariables and universe levels with metavariables, through
@@ -7921,15 +7797,13 @@ impl Dec {
             lmvars: Vec::new(),
             eassigned: FxHashMap::default(),
             lassigned: FxHashMap::default(),
-            rev: FxHashMap::default(),
-            rev_local: Vec::new(),
-            twice: IdSet::default(),
+            objects: RefCell::default(),
             asked: Default::default(),
-            seen: Seen::default(),
+            seen: EpochTable::default(),
             collected_fvars: CollectedFVars::default(),
             delayed: FxHashSet::default(),
             delayed_assigns: FxHashMap::default(),
-            seen_levels: Seen::default(),
+            seen_levels: EpochTable::default(),
             level_stack: Vec::new(),
             collect_stack: Vec::new(),
             fvar_closures: Vec::new(),
@@ -8049,8 +7923,8 @@ impl Dec {
         self.lmvars.clear();
         self.eassigned.clear();
         self.lassigned.clear();
-        self.seen.next_question();
-        self.seen_levels.next_question();
+        self.seen.clear();
+        self.seen_levels.clear();
         self.collect_anew();
         self.delayed.clear();
         self.delayed_assigns.clear();
@@ -8111,7 +7985,8 @@ impl Dec {
         stack.extend_from_slice(roots);
         while let Some(e) = stack.pop() {
             let n = st.expr(e);
-            if !(n.has_mvar() || n.has_fvar()) || !self.seen.insert(e) {
+            if !(n.has_mvar() || n.has_fvar()) || std::mem::replace(self.seen.entry(e.raw()), true)
+            {
                 continue;
             }
             match st.expr_view(e) {
@@ -8517,7 +8392,7 @@ impl Dec {
         stack.clear();
         stack.push(l);
         while let Some(l) = stack.pop() {
-            if !st.level(l).has_mvar() || !self.seen_levels.insert(l) {
+            if !st.level(l).has_mvar() || std::mem::replace(self.seen_levels.entry(l.raw()), true) {
                 continue;
             }
             match st.level_view(l) {
@@ -8701,28 +8576,23 @@ impl Dec {
         if !self.lsubst.is_empty() {
             return;
         }
-        let raw = id.raw();
-        if raw & slean_term::LOCAL_BIT != 0 {
-            let idx = (raw & !slean_term::LOCAL_BIT) as usize;
-            if idx >= self.rev_local.len() {
-                self.rev_local.resize(idx + 1, None);
+        let at = self.objects.get_mut().entry(id.raw());
+        let was_met = std::mem::replace(&mut at.is_met, true);
+        if !at.object.as_ref().is_some_and(|x| x.as_obj().ptr_eq(o)) {
+            let last = at.object.replace(<Expr as Value>::cast_ref(o).clone());
+            if let Some(last) = last.filter(|_| was_met) {
+                at.is_met_twice = true;
+                self.asked.get_mut().is_last_no_more(id, &last);
             }
-            let slot = &mut self.rev_local[idx];
-            if !slot.as_ref().is_some_and(|p| p.ptr_eq(o)) {
-                let before = slot.replace(o.clone());
-                self.is_another(id, before);
-            }
-        } else {
-            let before = self.rev.insert(id, o.clone());
-            self.is_another(id, before.filter(|p| !p.ptr_eq(o)));
         }
     }
 
-    /// The term `id` was the object `before` until now, and is another one.
-    fn is_another(&mut self, id: ExprId, before: Option<Obj>) {
-        if let Some(before) = before {
-            self.twice.insert(id);
-            self.asked.get_mut().is_last_no_more(id, &before);
+    /// `o` was made for the closed term `e`: the next question has it, too, unless the term was met.
+    fn record_made(&self, e: ExprId, o: &Expr) {
+        let mut objects = self.objects.borrow_mut();
+        let at = objects.entry(e.raw());
+        if !at.is_met {
+            at.object = Some(o.clone());
         }
     }
 
@@ -8754,17 +8624,19 @@ impl Dec {
         st.intern_mdata(kv)
     }
 
-    /// The object term `e` was last met as, if the decoder met it.
+    /// Lean's object for `e` from before: the one that it was last met as, else one that was made for it ([`OnLean`]).
     #[inline]
-    pub(crate) fn original(&self, e: ExprId) -> Option<&Expr> {
-        let raw = e.raw();
-        let o = if raw & slean_term::LOCAL_BIT != 0 {
-            let local = (raw & !slean_term::LOCAL_BIT) as usize;
-            self.rev_local.get(local).and_then(|o| o.as_ref())
-        } else {
-            self.rev.get(&e)
-        };
-        o.map(<Expr as Value>::cast_ref)
+    fn before<T>(&self, e: ExprId, f: impl FnOnce(&Expr) -> T) -> Option<T> {
+        self.objects.borrow().get(e.raw())?.object.as_ref().map(f)
+    }
+
+    /// Whether that's one that it was met as.
+    fn is_met(&self, e: ExprId) -> bool {
+        self.objects.borrow().get(e.raw()).is_some_and(|x| x.is_met)
+    }
+
+    fn is_met_twice(&self, e: ExprId) -> bool {
+        (self.objects.borrow().get(e.raw())).is_some_and(|x| x.is_met_twice)
     }
 
     /// The number of the metadata map object `kv` (`DataValue::Kept`), the object
