@@ -1,27 +1,109 @@
-//! What `src/Lean/Meta/InferType.lean` works out by `Meta`'s other questions alone, over both forms of a term (spec 027
-//! FR66): `inferAppType`, `getLevel`, `isProp`, `isProof` and `isType`. The last three decide most terms by the type that
-//! the head is declared with, without an inference, and so without the names that one takes.
+//! What `src/Lean/Meta/InferType.lean` (Lean v4.36.0; Copyright (c) 2019 Microsoft Corporation, Apache 2.0) works out by
+//! `Meta`'s other questions alone, over both forms of a term (spec 027 FR66): the types of an application, a `∀`, a `fun`, a
+//! `let` and a projection, `getLevel`, `isProp`, `isProof`, `isType` and `typeFormerTypeLevel`. `isProp`, `isProof` and `isType`
+//! decide most terms by the type that the head is declared with, without an inference, and so without the names that one takes.
 
 use crate::defeq::LB;
-use crate::form::MetaForm;
+use crate::form::{MetaForm, Telescope};
 use crate::{Throw, Transparency};
-use slean_term::form::{LevelView, View, ViewOf};
+use slean_term::form::instantiate::instantiate_beta_rev;
+use slean_term::form::{Form, LevelView, View, ViewOf};
 use smallvec::SmallVec;
 
-/// `inferAppType f args`, under `withInferTypeConfig`; `ty` is the type of `f`.
-pub fn infer_app_type<F: MetaForm>(
+/// The type of `e`, an application, a `∀`, a `fun`, a `let` or a projection: what `inferTypeImp.infer` works out where `Meta`'s
+/// cache hasn't got it, under `withInferTypeConfig`.
+pub fn infer<F: MetaForm>(m: &mut F, e: F::Expr) -> Result<F::Expr, F::Error> {
+    match m.view(e) {
+        View::App(..) => {
+            let (f, args) = m.spine(e);
+            infer_app_type(m, f, &args)
+        }
+        View::Pi(..) => infer_forall_type(m, e),
+        View::Lam(..) | View::Let(..) => infer_lambda_type(m, e),
+        View::Proj(c, i, x) => infer_proj_type(m, e, (c, i, x)),
+        _ => unreachable!("a term with a declared type"),
+    }
+}
+
+/// `inferForallType e`: its universe is folded with `mkLevelIMax'` and normalized.
+fn infer_forall_type<F: MetaForm>(m: &mut F, e: F::Expr) -> Result<F::Expr, F::Error> {
+    m.telescope(Telescope::Pi, e, |m, xs, body| {
+        let mut u = get_level(m, body)?;
+        for x in xs.iter().rev() {
+            let v = get_level(m, x.ty)?;
+            u = m.mk_level_imax(v, u);
+        }
+        let u = m.normalize_level(u);
+        Ok(m.mk(View::Sort(u)))
+    })
+}
+
+/// `inferLambdaType e`: a `let` or a `have` that the body's type uses stays one.
+fn infer_lambda_type<F: MetaForm>(m: &mut F, e: F::Expr) -> Result<F::Expr, F::Error> {
+    m.telescope(Telescope::LambdaLet, e, |m, xs, body| {
+        let ty = m.infer_type(body)?;
+        m.mk_forall(xs, ty)
+    })
+}
+
+/// `inferProjType c i x`, of the projection `e`.
+fn infer_proj_type<F: MetaForm>(
+    m: &mut F,
+    e: F::Expr,
+    (c, i, x): (F::Name, F::Index, F::Expr),
+) -> Result<F::Expr, F::Error> {
+    let of = m.infer_type(x)?;
+    let of = m.whnf(of)?;
+    let failed = |m: &mut F| Err(m.throw(Throw::InvalidProjection(e, of)));
+    let (h, args) = m.spine(of);
+    let View::Const(k, us) = m.view(h) else {
+        return failed(m);
+    };
+    let Some(s) = m.structure(k)? else {
+        return failed(m);
+    };
+    if k != c || s.params.checked_add(s.indices) != Some(args.len()) {
+        return failed(m);
+    }
+    let ctor = m.mk(View::Const(s.ctor, us));
+    let mut ty = infer_app_type(m, ctor, &args[..s.params])?;
+    // The projections that the loose bound variables of `ty` stand for. (Lean puts each into the rest of the type at once. Here a
+    // field's type gets them where it's reduced or returned; a `∀` is its own `whnf`.)
+    let mut fields = Vec::new();
+    let mut n = 0;
+    loop {
+        if !matches!(m.view(ty), View::Pi(..)) {
+            ty = m.instantiate_rev(ty, &fields);
+            ty = m.whnf(ty)?;
+            fields.clear();
+        }
+        let View::Pi(_, d, b, _) = m.view(ty) else {
+            return failed(m);
+        };
+        // (No type has as many fields as an index that isn't small.)
+        if m.small_index(i) == Some(n) {
+            let d = m.instantiate_rev(d, &fields);
+            return Ok(m.consume_type_annotations(d));
+        }
+        let field = m.mk_index(n);
+        fields.push(m.mk(View::Proj(c, field, x)));
+        (ty, n) = (b, n + 1);
+    }
+}
+
+/// `inferAppType f args`, under `withInferTypeConfig`.
+fn infer_app_type<F: MetaForm>(
     m: &mut F,
     f: F::Expr,
-    ty: F::Expr,
     args: &[F::Expr],
 ) -> Result<F::Expr, F::Error> {
-    let (mut ty, mut j) = (ty, 0);
+    let (mut ty, mut j) = (m.infer_type(f)?, 0);
     for i in 0..args.len() {
         if let View::Pi(_, _, b, _) = m.view(ty) {
             ty = b;
             continue;
         }
-        let x = m.instantiate_beta_rev_range(ty, j..i, args);
+        let x = instantiate_beta_rev(m, ty, &args[j..i]);
         let w = m.whnf(x)?;
         let View::Pi(_, _, b, _) = m.view(w) else {
             let app = m.mk_apps(f, &args[..=i]);
@@ -29,7 +111,7 @@ pub fn infer_app_type<F: MetaForm>(
         };
         (ty, j) = (b, i);
     }
-    Ok(m.instantiate_beta_rev_range(ty, j..args.len(), args))
+    Ok(instantiate_beta_rev(m, ty, &args[j..]))
 }
 
 /// `getLevel ty`
@@ -181,6 +263,50 @@ fn is_arrow_proposition<F: MetaForm>(m: &mut F, ty: F::Expr, n: usize) -> Result
         .small_index(i)
         .and_then(|i| binders.iter().rev().nth(i as usize));
     Ok(of.map_or(LB::Undef, |&t| crate::rules::check_prop(m, t, args)))
+}
+
+/// `typeFormerTypeLevelQuick ty`
+pub fn type_former_type_level_quick<F: Form>(f: &F, mut ty: F::Expr) -> Option<F::Level> {
+    loop {
+        match f.view(ty) {
+            View::Pi(_, _, b, _) => ty = b,
+            View::Sort(u) => return Some(u),
+            _ => return None,
+        }
+    }
+}
+
+/// `typeFormerTypeLevel.go ty #[]`, what `typeFormerTypeLevel` does where the quick one doesn't say: `u`, where `ty` is
+/// `A₁ → … → Aₙ → Sort u` once its end is reduced (`whnfD`). Each binder is a variable, and none a local instance. `Meta`'s
+/// caches are to be as before when it's done (`savingCache`): who calls it sees to that.
+pub fn type_former_type_level<F: MetaForm>(
+    m: &mut F,
+    ty: F::Expr,
+) -> Result<Option<F::Level>, F::Error> {
+    let insts = m.local_instances();
+    m.with_instances(Some(&insts), |m| {
+        let (mut ty, mut xs) = (ty, Vec::new());
+        loop {
+            ty = match m.view(ty) {
+                View::Sort(u) => return Ok(Some(u)),
+                View::Pi(n, d, b, info) => {
+                    let d = m.instantiate_rev(d, &xs);
+                    let x = m.declare(n, d, None, info);
+                    xs.push(m.mk(View::FVar(x)));
+                    b
+                }
+                _ => {
+                    let end = m.instantiate_rev(ty, &xs);
+                    let end = m.with_transparency(Transparency::Default, |m| m.whnf(end))?;
+                    if !matches!(m.view(end), View::Sort(_) | View::Pi(..)) {
+                        return Ok(None);
+                    }
+                    xs.clear();
+                    end
+                }
+            };
+        }
+    })
 }
 
 /// `isAlwaysZero u`

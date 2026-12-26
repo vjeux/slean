@@ -1,36 +1,31 @@
 //! Port of Lean v4.36.0's `src/Lean/Meta/InferType.lean` (Copyright Microsoft Corporation, Apache
-//! 2.0) on SAFETY.md's safe API: `inferType` (`@[export lean_infer_type]`), its cache, `getLevel`,
-//! the quick and full `isProp`, `isProof`, `isType`, and `Expr.instantiateBetaRevRange`.
+//! 2.0) on SAFETY.md's safe API: `inferType` (`@[export lean_infer_type]`), with its configuration and `Meta`'s cache of
+//! types, and what is asked of it. How a type is worked out, and `getLevel`, `isProp`, `isProof`, `isType` and
+//! `typeFormerTypeLevel`, are `slean_meta_arena::typing`'s, for both forms of a term (spec 027 FR41, FR66): here they are asked
+//! of Lean's objects, and only what reduces a term (`whnf`) asks the engine.
 
 use crate::meta::basic::{MetaM, MetaOps, TransparencyMode};
 use crate::meta::imports::{self as lean, MetaResult};
-use crate::meta::transform::ExprStructEq;
 
 use crate::core::rt::message::indent_expr;
 use crate::core::rt::views::*;
 use crate::m;
 use crate::meta::form::MetaObjects;
-use slean_base::hash::table::FxHashMap;
-use slean_leanobj::form::{Kept, Term};
-use slean_leanobj::instantiate::SubstEntry;
+use slean_leanobj::form::{Kept, Objects, Term};
 use slean_meta_arena::Throw;
 use slean_meta_arena::defeq::LB;
-use slean_meta_arena::form::MetaForm as _;
 use slean_meta_arena::typing;
-use slean_term::form::Form as _;
+use slean_term::form::instantiate::instantiate_beta_rev;
 
 pub use lean_types::lean::data::l_bool::LBool;
 
-// ---------------------------------------------------------------------------------------------
-// `Expr.instantiateBetaRevRange`.
-
 /// `e.instantiateBetaRevRange start stop args`: `instantiateRevRange`, beta-reducing the
 /// applications whose head becomes a lambda.
-pub fn instantiate_beta_rev_range<S: SubstEntry>(
+pub fn instantiate_beta_rev_range(
     e: &Expr,
     start: usize,
     stop: usize,
-    args: &[S],
+    args: &LArray<Expr>,
 ) -> Expr {
     if !(e.loose_bvar_range() > 0 && stop > start) {
         return e.clone();
@@ -39,136 +34,12 @@ pub fn instantiate_beta_rev_range<S: SubstEntry>(
         stop <= args.len(),
         "instantiateBetaRevRange: stop out of range"
     );
-    if args
-        .iter()
-        .skip(start)
-        .take(stop - start)
-        .any(|a| matches!(consume_mdata(a.expr()).view(), ExprView::Lam { .. }))
-    {
-        let mut v = BetaRev {
-            start,
-            stop,
-            args,
-            cache: FxHashMap::default(),
-        };
-        v.visit(e, 0)
-    } else {
-        slean_leanobj::instantiate::instantiate_core(e, &args[start..stop], true)
-    }
+    let args = args.as_slice()[start..stop].iter().map(Term);
+    let args: smallvec::SmallVec<[Term<'_>; 8]> = args.collect();
+    let mut kept = Kept::default();
+    let r = instantiate_beta_rev(&mut Objects::new(&mut kept), Term(e), &args);
+    r.0.clone()
 }
-
-struct BetaRev<'a, S> {
-    start: usize,
-    stop: usize,
-    args: &'a [S],
-    /// By the term and the offset.
-    cache: FxHashMap<(ExprStructEq, usize), Expr>,
-}
-
-impl<S: SubstEntry> BetaRev<'_, S> {
-    fn visit_bvar(&self, vidx: usize, offset: usize) -> Expr {
-        let n = self.stop - self.start;
-        if vidx < offset + n {
-            let a = self
-                .args
-                .get(self.stop - (vidx - offset) - 1)
-                .expect("index in range");
-            slean_leanobj::loose_bvars::lift(a.expr(), &Nat::small(0), &Nat::small(offset))
-        } else {
-            Expr::bvar(Nat::small(vidx - n))
-        }
-    }
-
-    fn cached(&mut self, e: &Expr, offset: usize, f: impl FnOnce(&mut Self) -> Expr) -> Expr {
-        let key = (ExprStructEq(e.clone()), offset);
-        if let Some(r) = self.cache.get(&key) {
-            return r.clone();
-        }
-        let r = f(self);
-        self.cache.insert(key, r.clone());
-        r
-    }
-
-    fn visit_without_beta(&mut self, e: &Expr, offset: usize) -> Expr {
-        if offset >= e.loose_bvar_range() as usize {
-            return e.clone();
-        }
-        match e.view() {
-            ExprView::App { r#fn, arg } => {
-                let (f, a) = (r#fn.clone(), arg.clone());
-                self.cached(e, offset, |s| s.visit_app(e, &f, &a, offset))
-            }
-            _ => self.visit(e, offset),
-        }
-    }
-
-    fn visit_app(&mut self, e: &Expr, f: &Expr, a: &Expr, offset: usize) -> Expr {
-        let f2 = self.visit_without_beta(f, offset);
-        let a2 = self.visit(a, offset);
-        e.update_app(f2, a2)
-    }
-
-    fn visit(&mut self, e: &Expr, offset: usize) -> Expr {
-        if offset >= e.loose_bvar_range() as usize {
-            return e.clone();
-        }
-        self.cached(e, offset, |s| match e.view() {
-            ExprView::ForallE {
-                binder_type, body, ..
-            } => {
-                let d = s.visit(binder_type, offset);
-                let b = s.visit(body, offset + 1);
-                e.update_forall(d, b)
-            }
-            ExprView::Lam {
-                binder_type, body, ..
-            } => {
-                let d = s.visit(binder_type, offset);
-                let b = s.visit(body, offset + 1);
-                e.update_lambda(d, b)
-            }
-            ExprView::LetE {
-                r#type,
-                value,
-                body,
-                ..
-            } => {
-                let t = s.visit(r#type, offset);
-                let v = s.visit(value, offset);
-                let b = s.visit(body, offset + 1);
-                e.update_let(t, v, b)
-            }
-            ExprView::Mdata { expr, .. } => {
-                let b = s.visit(expr, offset);
-                e.update_mdata(b)
-            }
-            ExprView::Proj { r#struct, .. } => {
-                let b = s.visit(r#struct, offset);
-                e.update_proj(b)
-            }
-            ExprView::Bvar { de_bruijn_index } => {
-                s.visit_bvar(de_bruijn_index.to_small().expect("small index"), offset)
-            }
-            ExprView::App { r#fn, arg } => {
-                let head = e.get_app_fn();
-                if matches!(head.view(), ExprView::Bvar { .. }) {
-                    let head = s.visit(head, offset);
-                    let mut rev = e.get_app_args();
-                    rev.reverse();
-                    let rev: Vec<Expr> = rev.iter().map(|a| s.visit(a, offset)).collect();
-                    crate::data::vocab::expr2::beta_rev(head, &LArray::from_vec(rev), false, false)
-                } else {
-                    let (f, a) = (r#fn.clone(), arg.clone());
-                    s.visit_app(e, &f, &a, offset)
-                }
-            }
-            _ => unreachable!("instantiateBetaRevRange: a closed node with loose bound variables"),
-        })
-    }
-}
-
-// ---------------------------------------------------------------------------------------------
-// `inferType`.
 
 fn throw<T>(m: &mut MetaM<'_>, msg: crate::core::rt::message::MessageData) -> MetaResult<T> {
     lean::throw_error_meta(m, msg)
@@ -278,24 +149,66 @@ pub fn with_infer_type_config<R>(
     )
 }
 
-/// `inferAppType f args`, `e` being `f args`: nearly always the type of `f`, a constant or a variable, has a `∀` for each
-/// argument as it stands, and nothing is asked of the engine.
-pub fn infer_app_type(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<Expr> {
-    with_infer_type_config(m, |m| {
-        let mut kept = Kept::default();
-        let mut m = MetaObjects::new(&mut kept, m);
-        let (f, args) = m.spine(Term(e));
-        let ty = m.infer_type(f)?;
-        Ok(typing::infer_app_type(&mut m, f, ty, &args)?.0.clone())
-    })
+/// `inferTypeImp e` (`@[export lean_infer_type]`): `withIncRecDepth <| withInferTypeConfig (infer e)`.
+pub fn infer_type_imp(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Expr> {
+    m.with_inc_rec_depth(|m| infer(m, consume_mdata(&e)))
 }
 
-/// `inferTypeImp e` (`@[export lean_infer_type]`).
-pub fn infer_type_imp(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Expr> {
-    // Held on v4.37 (its inference cache changed, see `check_infer_type_cache`): Rust callers reach
-    // the compiled original there.
+/// `inferTypeImp.infer e`, its configuration set where something can ask for it.
+fn infer(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<Expr> {
+    match e.view() {
+        ExprView::Const { us, .. } if !us.is_nil() => {}
+        ExprView::Const { .. } | ExprView::Fvar { .. } | ExprView::Mvar { .. } => {
+            return declared_type(m, e);
+        }
+        ExprView::Sort { u } => return Ok(Expr::sort(Level::succ(u.clone()))),
+        ExprView::Lit { a0 } => return Ok(crate::data::vocab::expr::literal_type(a0)),
+        ExprView::Bvar { .. } => {
+            return crate::meta::arena::throw_meta(m, Throw::LooseBVar(e.clone()));
+        }
+        _ => {}
+    }
+    with_infer_type_config(m, |m| check_infer_type_cache(m, e))
+}
 
-    m.with_inc_rec_depth(|m| crate::meta::arena::infer_type_native(m, &e))
+/// `checkInferTypeCache e k`, `k` what `inferTypeImp.infer` has for `e` there.
+fn check_infer_type_cache(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<Expr> {
+    use crate::core::rt::core_m::CoreOps as _;
+    use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
+    use lean_types::lean::meta::basic::{
+        CacheApi as _, ConfigWithKeyApi as _, ContextApi as _, ExprConfigCacheKey, StateApi as _,
+    };
+    use slean_rt::containers::PersistentHashMapExt as _;
+    let ctx = m.context();
+    let key = (ctx.cache_infer_type() && !e.has_mvar())
+        .then(|| ExprConfigCacheKey::mk(e.clone(), ctx.keyed_config().key()));
+    if let Some(key) = &key
+        && let Some(ty) = m.with_state(|s| s.cache().infer_type().find(key).cloned())
+    {
+        return Ok(ty);
+    }
+    m.inner_mut().check_interrupted()?;
+    let ty = match e.view() {
+        ExprView::Const { .. } => declared_type(m, e)?,
+        _ => {
+            let before = crate::meta::arena::Before::of(m);
+            let mut kept = Kept::default();
+            let ty = typing::infer(&mut MetaObjects::new(&mut kept, m), Term(e))?;
+            let ty = ty.0.clone();
+            if let Some(before) = before {
+                crate::meta::arena::recheck_type(m, e, &ty, before);
+            }
+            ty
+        }
+    };
+    if let Some(key) = key
+        && !ty.has_mvar()
+    {
+        let entry = ty.clone();
+        let add = |c: PersistentHashMap<ExprConfigCacheKey, Expr>| c.insert(key, entry);
+        lean::modify_meta_cache_field(m, lean::CACHE_INFER_TYPE, add);
+    }
+    Ok(ty)
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -351,23 +264,25 @@ of_a_term! {
     pub fn is_type -> bool
 }
 
-/// `typeFormerTypeLevelQuick type`.
-fn type_former_type_level_quick(mut ty: &Expr) -> Option<&Level> {
-    loop {
-        match ty.view() {
-            ExprView::ForallE { body, .. } => ty = body,
-            ExprView::Sort { u } => return Some(u),
-            _ => return None,
-        }
-    }
+/// `savingCache x`: Meta's caches are as before when it's done.
+fn saving_cache<R>(m: &mut MetaM<'_>, x: impl FnOnce(&mut MetaM<'_>) -> R) -> R {
+    use lean_types::lean::meta::basic::StateApi as _;
+    let saved = m.with_state(|s| s.cache().clone());
+    let r = x(m);
+    m.state().update(|s| s.with_cache(saved));
+    r
 }
 
 /// `typeFormerTypeLevel type`: `u` when `type` is `Sort u` or `As → Sort u`.
 pub fn type_former_type_level(m: &mut MetaM<'_>, ty: &Expr) -> MetaResult<Option<Level>> {
-    match type_former_type_level_quick(ty) {
-        Some(u) => Ok(Some(u.clone())),
-        None => crate::meta::arena::type_former_type_level_native(m, ty),
+    let mut kept = Kept::default();
+    if let Some(u) = typing::type_former_type_level_quick(&Objects::new(&mut kept), Term(ty)) {
+        return Ok(Some(u.clone()));
     }
+    saving_cache(m, |m| {
+        let u = typing::type_former_type_level(&mut MetaObjects::new(&mut kept, m), Term(ty))?;
+        Ok(u.cloned())
+    })
 }
 
 /// `isTypeFormerType type`.
@@ -552,6 +467,6 @@ pub mod exports {
         args: &LArray<Expr>,
     ) -> Expr {
         let n = |x: &Nat| x.to_small().unwrap_or(usize::MAX);
-        super::instantiate_beta_rev_range(&e, n(start), n(stop), args.as_slice())
+        super::instantiate_beta_rev_range(&e, n(start), n(stop), args)
     }
 }

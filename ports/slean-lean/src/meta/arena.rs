@@ -74,29 +74,25 @@ enum Class {
     DefEq = 2,
     DefEqMVars = 3,
     Infer = 4,
-    TypeFormerTypeLevel = 5,
-    UnfoldDefinition = 6,
-    ReduceRecMatcher = 7,
-    ReduceMatcher = 8,
-    ReduceProj = 9,
-    UnfoldProjInst = 10,
-    CheckedAssign = 11,
-    FunInfo = 12,
-    AbstractMVars = 13,
-    Synth = 14,
-    SynthPending = 15,
-    Instances = 16,
-    AppBuilder = 17,
-    Omega = 18,
+    UnfoldDefinition = 5,
+    ReduceRecMatcher = 6,
+    ReduceMatcher = 7,
+    ReduceProj = 8,
+    UnfoldProjInst = 9,
+    CheckedAssign = 10,
+    FunInfo = 11,
+    AbstractMVars = 12,
+    Synth = 13,
+    SynthPending = 14,
+    Instances = 15,
+    AppBuilder = 16,
+    Omega = 17,
 }
 
 impl Class {
-    /// Meta's `inferType` and what is asked of it (`typeFormerTypeLevel`, `getFunInfo`).
+    /// Meta's `inferType` and what is asked of it (`getFunInfo`).
     fn infer_family(self) -> bool {
-        matches!(
-            self,
-            Class::Infer | Class::TypeFormerTypeLevel | Class::FunInfo
-        )
+        matches!(self, Class::Infer | Class::FunInfo)
     }
 }
 
@@ -888,13 +884,12 @@ thread_local! {
 }
 
 /// The counts of every thread, reported every 10 seconds and when the process exits.
-static STATS: crate::sync::Mutex<[Stats; 19]> = crate::sync::Mutex::new([
+static STATS: crate::sync::Mutex<[Stats; 18]> = crate::sync::Mutex::new([
     Stats::new("whnf"),
     Stats::new("whnfCore"),
     Stats::new("isDefEq"),
     Stats::new("isDefEq(mvars)"),
     Stats::new("inferType"),
-    Stats::new("typeFormerTypeLevel"),
     Stats::new("unfoldDefinition?"),
     Stats::new("reduceRecMatcher?"),
     Stats::new("reduceMatcher?"),
@@ -910,7 +905,7 @@ static STATS: crate::sync::Mutex<[Stats; 19]> = crate::sync::Mutex::new([
     Stats::new("omega"),
 ]);
 
-fn with_stats<T>(f: impl FnOnce(&mut [Stats; 19]) -> T) -> T {
+fn with_stats<T>(f: impl FnOnce(&mut [Stats; 18]) -> T) -> T {
     static HOOKED: crate::sync::Once = crate::sync::Once::new();
     HOOKED.call_once(|| {
         slean_rt::ending::at_exit(|| {
@@ -4381,106 +4376,46 @@ pub fn whnf_native(
     native_term(m, if core { Class::WhnfCore } else { Class::Whnf }, e)
 }
 
-/// spec 027 FR41: Meta's `inferType` (`inferTypeImp`'s body under its `withIncRecDepth`) answered
-/// by the native engine (`slean_meta_arena::infer::infer_type`, Meta's `inferType` under
-/// `withInferTypeConfig`, its caches followed as Meta's are): the type, the question's effects
-/// written into Meta's state; a question the engine declines throws (FR20's rule).
-pub fn infer_type_native(m: &mut MetaM<'_>, e: &Expr) -> crate::meta::imports::MetaResult<Expr> {
-    use lean_types::lean::meta::basic::{CacheApi as _, ContextApi as _, StateApi as _};
-    let mut x = e;
-    while let ExprView::Mdata { expr, .. } = x.view() {
-        x = expr;
+/// `Core`'s and `Meta`'s states before an answer that is found without the engine, which is then asked beside it.
+pub(super) struct Before {
+    core: lean_types::lean::core_m::State,
+    meta: lean_types::lean::meta::basic::State,
+}
+
+impl Before {
+    /// `None` but under `SLEAN_DEBUG=recheck`.
+    pub(super) fn of(m: &MetaM<'_>) -> Option<Before> {
+        slean_base::rechecking().then(|| Before {
+            core: m.inner().get_state(),
+            meta: m.get_state(),
+        })
     }
-    // `inferTypeImp.infer`'s cases that ask nothing of the engine, Meta's objects answered:
-    // a free variable's or a metavariable's declared type, a constant's type at its levels
-    // (`inferConstType`, its instantiation cached by the environment), a sort's and a literal's.
-    match x.view() {
-        ExprView::Fvar { fvar_id } => {
-            return match crate::meta::meta_basic::lctx_find(m.lctx(), fvar_id) {
-                Some(d) => {
-                    use crate::meta::basic::LocalDeclExt as _;
-                    Ok(d.type_().clone())
-                }
-                None => crate::meta::imports::fvar_id_throw_unknown(m, fvar_id.clone()),
-            };
-        }
-        ExprView::Mvar { mvar_id } => {
-            return match crate::meta::imports::metavar_context_find_decl_q(&m.mctx(), mvar_id) {
-                Some(d) => Ok(d.r#type().clone()),
-                None => throw_meta(m, Throw::UnknownMVar(x.clone())),
-            };
-        }
-        ExprView::Sort { u } => return Ok(Expr::sort(Level::succ(u.clone()))),
-        ExprView::Lit { a0 } => return Ok(crate::data::vocab::expr::literal_type(a0)),
-        ExprView::Bvar { .. } => return throw_meta(m, Throw::LooseBVar(x.clone())),
-        ExprView::Const { decl_name, us } if us.is_nil() => {
-            return crate::meta::infer_type::infer_const_type(m, decl_name, us);
-        }
-        _ => {}
-    }
-    // `checkInferTypeCache`, which `inferTypeImp.infer` asks for an application, a constant with
-    // levels, a projection, a `∀`, a `fun` or a `let` (under metadata): for a term without
-    // metavariables Meta's cache is keyed by it and the configuration `withInferTypeConfig` sets,
-    // and a hit is the very type Meta filed.
-    let cached = match x.view() {
-        ExprView::App { .. }
-        | ExprView::Proj { .. }
-        | ExprView::ForallE { .. }
-        | ExprView::Lam { .. }
-        | ExprView::LetE { .. } => true,
-        ExprView::Const { us, .. } => !us.is_nil(),
-        _ => false,
+}
+
+/// Under `SLEAN_DEBUG=recheck`: from the state that the type `ty` of `e` was found in, the engine's own `inferType` finds it, too,
+/// takes as many of the generator's names, and leaves as many metavariables.
+pub(super) fn recheck_type(m: &mut MetaM<'_>, e: &Expr, ty: &Expr, before: Before) {
+    let left = |m: &MetaM<'_>| {
+        use lean_types::lean::metavar_context::MetavarContextApi as _;
+        let mctx = m.mctx();
+        let made = [mctx.mvar_counter(), mctx.lmvar_counter()].map(Natural::from);
+        (current_ngen(m), made)
     };
-    let key = if cached && m.context().cache_infer_type() && !x.has_mvar() {
-        let k = crate::meta::infer_type::with_infer_type_config(m, |m| {
-            Ok(m.context().keyed_config().key())
-        })?;
-        Some(lean_types::lean::meta::basic::ExprConfigCacheKey::mk(
-            x.clone(),
-            k,
-        ))
-    } else {
-        None
+    let was = left(m);
+    let Some((engines, now)) = beside(m, before, |m| {
+        let ty = native_term(m, Class::Infer, e)?;
+        Ok((ty, left(m)))
+    }) else {
+        return;
     };
-    if let Some(k) = &key {
-        if let Some(t) = m.with_state(|s| s.cache().infer_type().find(k).cloned()) {
-            return Ok(t);
-        }
-    }
-    // (`checkInferTypeCache` looks for a cancellation where its cache has no answer)
-    m.inner_mut().check_interrupted()?;
-    let ty = match x.view() {
-        ExprView::Const { decl_name, us } => {
-            crate::meta::infer_type::infer_const_type(m, decl_name, us)?
-        }
-        ExprView::App { .. } => {
-            let ty = crate::meta::infer_type::infer_app_type(m, x)?;
-            if slean_base::rechecking() {
-                let engines = beside(m, |m| native_term(m, Class::Infer, x));
-                assert!(
-                    engines.is_none_or(|(t, _)| slean_leanobj::expr_eq::expr_equal(&t, &ty)),
-                    "slean recheck: the engine has another type for {}",
-                    crate::meta::imports::expr_dbg_to_string(x).as_str(),
-                );
-            }
-            ty
-        }
-        _ => native_term(m, Class::Infer, e)?,
-    };
-    if let Some(k) = key
-        && !ty.has_mvar()
-    {
-        let t = ty.clone();
-        crate::meta::imports::modify_meta_cache_field(
-            m,
-            crate::meta::imports::CACHE_INFER_TYPE,
-            |c: lean_types::lean::data::persistent_hash_map::PersistentHashMap<
-                lean_types::lean::meta::basic::ExprConfigCacheKey,
-                Expr,
-            >| c.insert(k, t),
-        );
-    }
-    Ok(ty)
+    let shown = |e: &Expr| crate::meta::imports::expr_dbg_to_string(e);
+    assert!(
+        slean_leanobj::expr_eq::expr_equal(&engines, ty) && now == was,
+        "slean recheck: the engine's type of {} is {}, not {}, or it leaves {now:?}, not {was:?}",
+        shown(e).as_str(),
+        shown(&engines).as_str(),
+        shown(ty).as_str(),
+    );
 }
 
 /// A native question that answers a term (`whnf`, `whnfCore`, `inferType`),
@@ -4536,25 +4471,6 @@ fn native_question(
 /// `synthPendingImp` of the metavariable `e` (Lean/Meta/SynthInstance.lean).
 pub fn synth_pending_native(m: &mut MetaM<'_>, e: &Expr) -> crate::meta::imports::MetaResult<bool> {
     native_answer(m, Class::SynthPending, e)
-}
-
-/// spec 027 FR41: Meta's `typeFormerTypeLevel type` answered natively: `u` when `type` is
-/// `Sort u` or reduces to `∀ xs, Sort u`.
-pub fn type_former_type_level_native(
-    m: &mut MetaM<'_>,
-    ty: &Expr,
-) -> crate::meta::imports::MetaResult<Option<Level>> {
-    match native_question(m, Class::TypeFormerTypeLevel, ty, NativeArg::None)? {
-        Ok((_, s)) => match s.view() {
-            ExprView::Sort { u } => Ok(Some(u.clone())),
-            _ => declined(
-                m,
-                Class::TypeFormerTypeLevel,
-                "an answer that is not a sort",
-            ),
-        },
-        Err(_) => Ok(None),
-    }
 }
 
 /// `reduceMatcher? e` on the checker: the reduced alternative (tag 0) or the stuck term (tag 1),
@@ -4680,7 +4596,6 @@ fn declined<T>(m: &mut MetaM<'_>, class: Class, why: &str) -> crate::meta::impor
         Class::WhnfCore => "whnfCore",
         Class::DefEq | Class::DefEqMVars => "isDefEq",
         Class::Infer => "inferType",
-        Class::TypeFormerTypeLevel => "typeFormerTypeLevel",
         Class::UnfoldDefinition => "unfoldDefinition?",
         Class::ReduceRecMatcher => "reduceRecMatcher?",
         Class::ReduceMatcher => "reduceMatcher?",
@@ -4835,30 +4750,24 @@ fn is_def_eq_quick(
     }))
 }
 
-/// What `ask` answers, `Meta`'s and `Core`'s states as they were before it, and whether it left the metavariables, the
-/// postponed constraints, the messages and the names that are next as they were. `None`: a limit ended it, or a cancellation. For
-/// `SLEAN_DEBUG=recheck`, which asks the engine beside an answer that was found without it.
+/// What `ask` answers from the states `before`, `Meta`'s and `Core`'s states as they are when it's done. `None`: a limit ended it,
+/// or a cancellation.
 fn beside<T>(
     m: &mut MetaM<'_>,
+    before: Before,
     ask: impl FnOnce(&mut MetaM<'_>) -> crate::meta::imports::MetaResult<T>,
-) -> Option<(T, bool)> {
-    let (core, meta) = (m.inner().get_state(), m.get_state());
-    let left = |m: &MetaM<'_>| {
-        let postponed = crate::meta::meta_basic::get_postponed(m);
-        let said = m.inner().get_state().messages().clone();
-        (m.mctx(), postponed, current_ngen(m), said)
+) -> Option<T> {
+    let now = [m.inner().get_state().into_obj(), m.get_state().into_obj()];
+    let set = |m: &mut MetaM<'_>, core, meta| {
+        m.inner_mut().state().update(|_| core);
+        m.state().update(|_| meta);
     };
-    let before = left(m);
+    set(m, before.core, before.meta);
     let r = ask(m);
-    let after = left(m);
-    let still = after.0.as_obj().ptr_eq(before.0.as_obj())
-        && after.1.as_obj().ptr_eq(before.1.as_obj())
-        && after.2 == before.2
-        && after.3.as_obj().ptr_eq(before.3.as_obj());
-    m.inner_mut().state().update(|_| core);
-    m.state().update(|_| meta);
+    let [core, meta] = now;
+    set(m, Value::from_obj(core), Value::from_obj(meta));
     match r {
-        Ok(r) => Some((r, still)),
+        Ok(r) => Some(r),
         // (the program has its answer: what ends the question asked beside it is not a Lean exception of the program's)
         Err(ex) => {
             let limit = crate::env::exception::is_interrupt(&ex)
@@ -7193,14 +7102,10 @@ fn shadow_question<'t>(
     if let Want::NativeTerm(_, arg) = want {
         let prev = begin_native(chk);
         // A term (a reduction, a type), or a predicate's answer.
-        use slean_meta_arena::infer as inf;
         let some = |r: Option<ExprId>| r.map(|r| (0, r)).ok_or(0);
         let res: Result<Result<(u8, ExprId), u8>, _> = match class {
             Class::SynthPending => <MetaCtx as slean_meta_arena::ArenaCtx>::synth_pending(chk, id)
                 .map(|b| Err(b as u8)),
-            Class::TypeFormerTypeLevel => {
-                inf::type_former_type_level(chk, id).map(|l| some(l.map(|l| chk.st.mk_sort(l))))
-            }
             Class::UnfoldDefinition => {
                 // `unfoldDefinition? (ignoreTransparency := flag)`
                 chk.ctx.ignore_transparency = matches!(arg, NativeArg::Flag(true));

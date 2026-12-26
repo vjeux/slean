@@ -9,13 +9,13 @@ use crate::offset::NatHead;
 use crate::{ArenaCtx, Checker, Lctx, Stop, Throw, Transparency};
 use slean_base::names::NameLit;
 use slean_term::decl::ConstantInfo;
+use slean_term::form::instantiate::Instantiate;
 use slean_term::form::{Form, View};
 use slean_term::{
     BinderInfo, ExprId, ExprView, FOREIGN_FVAR, FVarId, LevelId, Local, MDataId, NameId, Natural,
     Terms as _,
 };
 use smallvec::SmallVec;
-use std::hash::Hash;
 use std::ops::Range;
 
 /// A form in which a metavariable and a `let` variable can stand for a term, here and now.
@@ -91,23 +91,12 @@ pub fn easy_cases<F: Values>(f: &mut F, mut e: F::Expr) -> Result<Easy<F::Expr>,
 ///
 /// It has the questions that the algorithms written over it ask; one that asks another adds it here, on
 /// both sides.
-pub trait MetaForm: Values {
-    /// A term in a table where Lean's has an `ExprStructEq`: equal where the terms are, binders' names included.
-    type Structural: Eq + Hash;
+pub trait MetaForm: Values + Instantiate {
     /// The local instances of a context.
     type Instances;
 
     /// `a == b` (`Expr.eqv`): the same but for binders' names and infos.
     fn eqv(&mut self, a: Self::Expr, b: Self::Expr) -> bool;
-    /// `e.instantiateRev xs`
-    fn instantiate_rev(&mut self, e: Self::Expr, xs: &[Self::Expr]) -> Self::Expr;
-    /// `e.instantiateBetaRevRange start stop args`
-    fn instantiate_beta_rev_range(
-        &mut self,
-        e: Self::Expr,
-        range: std::ops::Range<usize>,
-        args: &[Self::Expr],
-    ) -> Self::Expr;
     /// `e.abstract xs`, of variables.
     fn abstract_vars(&mut self, e: Self::Expr, xs: &[Self::Expr]) -> Self::Expr;
     /// `e.hasLooseBVar i`
@@ -130,6 +119,8 @@ pub trait MetaForm: Values {
     fn instantiate_if_mvar_app(&mut self, e: Self::Expr) -> Self::Expr;
     /// `e.cleanupAnnotations`
     fn cleanup_annotations(&mut self, e: Self::Expr) -> Self::Expr;
+    /// `e.consumeTypeAnnotations`
+    fn consume_type_annotations(&mut self, e: Self::Expr) -> Self::Expr;
     /// `withTransparency t f`
     fn with_transparency<T>(&mut self, t: Transparency, f: impl FnOnce(&mut Self) -> T) -> T;
     /// Charges `heartbeats` for what Lean allocates where the engine doesn't (spec 001 FR5); nothing on
@@ -166,8 +157,6 @@ pub trait MetaForm: Values {
     /// Whether the declaration of `x` comes before that of `y` (`LocalDecl.index`); a variable without
     /// one is Lean's panic (`(← x.findDecl?).get!`).
     fn declared_before(&mut self, x: Self::FVar, y: Self::FVar) -> bool;
-    /// `e` as an `ExprStructEq`.
-    fn structural(&self, e: Self::Expr) -> Self::Structural;
     /// Assigns `Sort u`, with a new universe metavariable `u`, to the metavariable `m`, unless that is read only or
     /// synthetic opaque (`isReadOnlyOrSyntheticOpaque`).
     fn assign_new_sort(&mut self, m: Self::Expr) -> Result<Option<Self::Level>, Self::Error>;
@@ -185,6 +174,12 @@ pub trait MetaForm: Values {
         e: Self::Expr,
         k: impl FnOnce(&mut Self, &[Bound<Self::Expr>], Self::Expr) -> Result<T, Self::Error>,
     ) -> Result<T, Self::Error>;
+    /// `mkForallFVars (generalizeNondepLet := false) xs e`, under the telescope that opened `xs`.
+    fn mk_forall(
+        &mut self,
+        xs: &[Bound<Self::Expr>],
+        e: Self::Expr,
+    ) -> Result<Self::Expr, Self::Error>;
     /// `Meta`'s exception `what`, thrown here.
     fn throw(&mut self, what: Throw<Self::Expr, Self::Name>) -> Self::Error;
     /// `(collectFVars {} e).fvarIds`: the free variables of `e`, each once, in the order that Lean meets them.
@@ -222,6 +217,8 @@ pub trait MetaForm: Values {
     fn structure(&mut self, c: Self::Name) -> Result<Option<Structure<Self::Name>>, Self::Error>;
     /// `mkLevelIMax' a b`
     fn mk_level_imax(&mut self, a: Self::Level, b: Self::Level) -> Self::Level;
+    /// `u.normalize`
+    fn normalize_level(&mut self, u: Self::Level) -> Self::Level;
 
     /// `withTraceNode` with `what`, around `f`. (The engine's own steps aren't traced: DIFFERENCES.md, "Native simp's
     /// nested traces".)
@@ -280,10 +277,12 @@ pub enum Telescope {
     LambdaLet,
 }
 
-/// What a telescope says of a binder it opened: its type and, of a `let` or a `have`, the value and whether it is a
-/// `have`, both with the variables before it.
+/// What a telescope says of a binder it opened: its variable, its type and, of a `let` or a `have`, the value and whether it
+/// is a `have`, both with the variables before it.
 #[derive(Clone, Copy, Debug)]
 pub struct Bound<E> {
+    /// The variable.
+    pub var: E,
     /// Its type.
     pub ty: E,
     /// The value of a `let` or a `have`, and whether it's a `have`.
@@ -387,26 +386,36 @@ impl<C: ReduceCtx> Values for Checker<'_, C> {
     }
 }
 
-impl<C: ArenaCtx> MetaForm for Checker<'_, C> {
+impl<C: ReduceCtx> Instantiate for Checker<'_, C> {
     type Structural = ExprId;
-    /// (The context that they are of.)
-    type Instances = Lctx;
 
-    fn eqv(&mut self, a: ExprId, b: ExprId) -> bool {
-        eqv(self, a, b)
+    fn structural(&self, e: ExprId) -> ExprId {
+        e
     }
 
     fn instantiate_rev(&mut self, e: ExprId, xs: &[ExprId]) -> ExprId {
         Checker::instantiate_rev(self, e, xs)
     }
 
-    fn instantiate_beta_rev_range(
-        &mut self,
-        e: ExprId,
-        range: std::ops::Range<usize>,
-        args: &[ExprId],
-    ) -> ExprId {
-        crate::infer::instantiate_beta_rev_range(self, e, range.start, range.end, args)
+    fn lift_loose_bvars(&mut self, e: ExprId, d: u32) -> ExprId {
+        slean_kernel::lift_loose_bvars(&mut self.st, e, 0, d)
+    }
+
+    fn beta(&mut self, f: ExprId, args: &[ExprId]) -> ExprId {
+        crate::beta_rev(self, f, args, false)
+    }
+
+    fn lower_index(&mut self, i: u32, n: u32) -> u32 {
+        i - n
+    }
+}
+
+impl<C: ArenaCtx> MetaForm for Checker<'_, C> {
+    /// (The context that they are of.)
+    type Instances = Lctx;
+
+    fn eqv(&mut self, a: ExprId, b: ExprId) -> bool {
+        eqv(self, a, b)
     }
 
     fn abstract_vars(&mut self, e: ExprId, xs: &[ExprId]) -> ExprId {
@@ -451,6 +460,10 @@ impl<C: ArenaCtx> MetaForm for Checker<'_, C> {
 
     fn cleanup_annotations(&mut self, e: ExprId) -> ExprId {
         Checker::cleanup_annotations(self, e)
+    }
+
+    fn consume_type_annotations(&mut self, e: ExprId) -> ExprId {
+        Checker::consume_type_annotations(self, e)
     }
 
     fn with_transparency<T>(&mut self, t: Transparency, f: impl FnOnce(&mut Self) -> T) -> T {
@@ -522,10 +535,6 @@ impl<C: ArenaCtx> MetaForm for Checker<'_, C> {
             _ => (false, C::decl_index(self, x)),
         };
         index(x) < index(y)
-    }
-
-    fn structural(&self, e: ExprId) -> ExprId {
-        e
     }
 
     fn free_vars(&mut self, e: ExprId) -> Vec<FVarId> {
@@ -647,18 +656,43 @@ impl<C: ArenaCtx> MetaForm for Checker<'_, C> {
                 }
                 _ => break,
             };
+            // A binder's type is instantiated with the variables so far, and the body once, at the end, as in Lean: the body at
+            // each binder would be the rest of the term for each one.
+            let ty = Checker::instantiate_rev(self, ty, &xs);
+            let value = value.map(|(v, nondep)| (Checker::instantiate_rev(self, v, &xs), nondep));
             // Each takes a name of the generator's: `Meta` keeps no answer of what opens a telescope here. (A
             // `have`'s variable has no value to it.)
             let of_let = value.filter(|(_, nondep)| !nondep).map(|(v, _)| v);
-            let x = crate::fresh_local(self, n, ty, bi, of_let);
-            xs.push(x);
-            binders.push(Bound { ty, value });
-            body = self.instantiate_body(b, x);
+            let var = crate::fresh_local(self, n, ty, bi, of_let);
+            xs.push(var);
+            binders.push(Bound { var, ty, value });
+            body = b;
         }
+        let body = Checker::instantiate_rev(self, body, &xs);
         crate::synth::scoped(self, |chk| {
             crate::synth::open_binders(chk, &xs)?;
             k(chk, &binders, body)
         })
+    }
+
+    fn mk_forall(&mut self, xs: &[Bound<ExprId>], e: ExprId) -> Result<ExprId, Self::Error> {
+        use crate::mk_binding::{Binding, Var, mk_binding};
+        // (A `have`'s declaration shows no value.)
+        let var = |x: &Bound<ExprId>| {
+            Ok(Var {
+                value: x.value,
+                ..Var::of(self, x.var)?
+            })
+        };
+        let vars = xs.iter().map(var).collect::<crate::R<Vec<_>>>()?;
+        let xs: Vec<ExprId> = xs.iter().map(|x| x.var).collect();
+        let how = Binding {
+            lambda: false,
+            used_let_only: true,
+            eta_reduce: false,
+            generalize_nondep_let: false,
+        };
+        mk_binding(self, &xs, &vars, e, how)
     }
 
     fn throw(&mut self, what: Throw<ExprId, NameId>) -> Self::Error {
@@ -688,6 +722,10 @@ impl<C: ArenaCtx> MetaForm for Checker<'_, C> {
     fn mk_level_imax(&mut self, a: LevelId, b: LevelId) -> LevelId {
         use slean_kernel::level::LevelOps as _;
         self.st.mk_level_imax_prime(a, b)
+    }
+
+    fn normalize_level(&mut self, u: LevelId) -> LevelId {
+        crate::level::normalize(self, u)
     }
 
     fn unfold_definition(&mut self, e: ExprId) -> Result<Option<ExprId>, Self::Error> {

@@ -49,7 +49,8 @@ def about (e : Expr) : MetaM Unit := do
     let c ← named (return toString (← isProof e))
     let d ← named (return toString (← isType e))
     let g ← named (return toString (← getLevel e))
-    return s!"{a}; isProp {b}; isProof {c}; isType {d}; getLevel {g}"
+    let k ← named (return toString (← isTypeFormer e))
+    return s!"{a}; isProp {b}; isProof {c}; isType {d}; getLevel {g}; isTypeFormer {k}"
   let first ← ask
   let again ← ask
   IO.println s!"{shown} : {first}\n  again: {again}"

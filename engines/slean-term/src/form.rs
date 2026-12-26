@@ -8,6 +8,7 @@
 //! - [`View`] is the one node type, its parts of the form's own types.
 //! - A form never makes the other's terms of its own: one codec does that.
 
+pub mod instantiate;
 pub mod instantiate_mvars;
 pub mod linear;
 

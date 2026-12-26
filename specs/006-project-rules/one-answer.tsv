@@ -463,7 +463,6 @@ number-end	ports/slean-lean/src/grind/arith/linear/proof.rs	1
 number-end	ports/slean-lean/src/grind/e_match_diagnostics.rs	1
 number-end	ports/slean-lean/src/grind/theorems/derived.rs	1
 number-end	ports/slean-lean/src/meta/generic/derived.rs	1
-number-end	ports/slean-lean/src/meta/infer_type.rs	1
 number-end	ports/slean-lean/src/meta/k_expr_map/derived.rs	1
 number-end	ports/slean-lean/src/meta/lazy_discr_tree.rs	3
 number-end	ports/slean-lean/src/meta/lazy_discr_tree/derived.rs	1

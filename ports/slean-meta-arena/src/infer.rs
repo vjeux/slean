@@ -1,24 +1,14 @@
 //! Meta's `inferType` on the checker (Lean v4.36.0 `src/Lean/Meta/InferType.lean`; Copyright
 //! (c) 2019 Microsoft Corporation, Apache 2.0): the types Meta compares and assigns, which the
-//! kernel's inference builds differently. An application's type is instantiated with beta at
-//! its bound-variable heads (`instantiateBetaRevRange`); a `∀`'s universe is folded with
-//! `mkLevelIMax'` and normalized (`inferForallType`); a `fun`'s or `let`'s type is the
-//! telescope's `mkForallFVars` (`inferLambdaType`: binder types head-beta reduced, `have`s
-//! generalized, unused `let`s dropped); a projection's comes from its constructor's telescope
-//! (`inferProjType`). Telescopes take fresh names from the generator.
+//! kernel's inference builds differently. How a type is worked out is in [`crate::typing`], for both forms of a term; here
+//! are its configuration, the types that something is declared with, and what is kept: the engine's own cache in front of
+//! Meta's.
 
-use crate::Checker;
-use crate::R;
 use crate::ctx::{Effects, UnkeyedReads};
 use crate::facts::{Answer, Asked, FactKey, Meter, Unkeyed};
-use crate::mk_binding::{Binding, Var, mk_binding};
-use slean_base::hash::table::FxHashMap;
-use slean_kernel::level::LevelOps as _;
+use crate::{ArenaCtx, Checker, R, Throw};
 use slean_term::decl::ConstantInfo;
-use slean_term::{BinderInfo, ExprId, ExprView, LevelId, NameId, Terms as _, TermsMut as _};
-
-use crate::synth::{enter_binders, open_binders, scoped};
-use crate::{ArenaCtx, Throw, beta_rev};
+use slean_term::{ExprId, ExprView, NameId, Terms as _, TermsMut as _};
 
 /// `inferType e` (`inferTypeImp`: a frame of Meta's recursion, under `withInferTypeConfig`: at least
 /// `default` transparency, `all` staying `all`, with every reduction and structure eta on).
@@ -27,24 +17,15 @@ pub fn infer_type<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R<ExprId>
     chk.with_inc_rec_depth(|chk| C::with_config(chk, cfg, |chk| infer(chk, e)))
 }
 
-/// [`infer_type`] inside an inference, whose configuration is `withInferTypeConfig`'s already.
-fn infer_part<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R<ExprId> {
-    chk.with_inc_rec_depth(|chk| infer(chk, e))
-}
-
 /// `inferTypeImp.infer e`
 pub(crate) fn infer<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R<ExprId> {
     match chk.st.expr_view(e) {
         ExprView::MData(_, x) => infer(chk, x),
-        ExprView::App(..) => check_cache(chk, e, |chk| {
-            let (f, args) = crate::app_spine_small(&chk.st, e);
-            infer_app_type(chk, f, &args)
-        }),
-        ExprView::Pi(..) => check_cache(chk, e, |chk| infer_forall_type(chk, e)),
-        ExprView::Lam(..) | ExprView::Let(..) => {
-            check_cache(chk, e, |chk| infer_lambda_type(chk, e))
-        }
-        ExprView::Proj(sn, i, x) => check_cache(chk, e, |chk| infer_proj_type(chk, sn, i, x)),
+        ExprView::App(..)
+        | ExprView::Pi(..)
+        | ExprView::Lam(..)
+        | ExprView::Let(..)
+        | ExprView::Proj(..) => check_cache(chk, e, |chk| crate::typing::infer(chk, e)),
         // `inferConstType c us`, Meta's cache asked only with levels.
         ExprView::Const(c, ls) if chk.st.levels(ls).is_empty() => infer_const_type(chk, e, c, ls),
         ExprView::Const(c, ls) => check_cache(chk, e, |chk| infer_const_type(chk, e, c, ls)),
@@ -109,301 +90,6 @@ pub(crate) fn const_val<C: ArenaCtx>(
     let sig = matches!(info, ConstantInfo::Thm(_)).then(|| C::theorem_signature(chk, c));
     sig.flatten()
         .unwrap_or_else(|| (info.cval().level_params.clone(), info.cval().ty))
-}
-
-/// `inferAppType f args`
-fn infer_app_type<C: ArenaCtx>(chk: &mut Checker<'_, C>, f: ExprId, args: &[ExprId]) -> R<ExprId> {
-    let ty = infer_part(chk, f)?;
-    crate::typing::infer_app_type(chk, f, ty, args)
-}
-
-/// `e.instantiateBetaRevRange start stop args`: the loose bound variables of `e` instantiated
-/// with `args[start..stop]` (`instantiateRevRange`), an application whose head becomes one of
-/// them beta-reduced (`betaRev`).
-pub(crate) fn instantiate_beta_rev_range<C: ArenaCtx>(
-    chk: &mut Checker<'_, C>,
-    e: ExprId,
-    start: usize,
-    stop: usize,
-    args: &[ExprId],
-) -> ExprId {
-    if chk.st.expr(e).loose_bvar_range() == 0 || stop <= start {
-        return e;
-    }
-    let lam = args[start..stop].iter().any(|&a| {
-        let a = crate::offset::consume_mdata(chk, a);
-        matches!(chk.st.expr_view(a), ExprView::Lam(..))
-    });
-    if !lam {
-        return slean_kernel::instantiate_rev(&mut chk.st, e, &args[start..stop]);
-    }
-    let mut ib = Ibrr {
-        start,
-        stop,
-        args,
-        cache: FxHashMap::default(),
-    };
-    ib.visit(chk, e, 0)
-}
-
-/// `instantiateBetaRevRange`'s traversal; one cache for both visits, as Lean's.
-struct Ibrr<'a> {
-    start: usize,
-    stop: usize,
-    args: &'a [ExprId],
-    cache: FxHashMap<(ExprId, u32), ExprId>,
-}
-
-impl Ibrr<'_> {
-    fn visit_bvar<C: ArenaCtx>(&self, chk: &mut Checker<'_, C>, vidx: u32, offset: u32) -> ExprId {
-        let n = (self.stop - self.start) as u32;
-        if vidx < offset + n {
-            let a = self.args[self.stop - (vidx - offset) as usize - 1];
-            slean_kernel::lift_loose_bvars(&mut chk.st, a, 0, offset)
-        } else {
-            chk.st.mk_bvar(vidx - n)
-        }
-    }
-
-    fn visit_without_beta<C: ArenaCtx>(
-        &mut self,
-        chk: &mut Checker<'_, C>,
-        e: ExprId,
-        offset: u32,
-    ) -> ExprId {
-        if offset >= chk.st.expr(e).loose_bvar_range() {
-            return e;
-        }
-        match chk.st.expr_view(e) {
-            ExprView::App(f, a) => {
-                if let Some(&r) = self.cache.get(&(e, offset)) {
-                    return r;
-                }
-                let r = self.visit_app(chk, f, a, offset);
-                self.cache.insert((e, offset), r);
-                r
-            }
-            _ => self.visit(chk, e, offset),
-        }
-    }
-
-    fn visit_app<C: ArenaCtx>(
-        &mut self,
-        chk: &mut Checker<'_, C>,
-        f: ExprId,
-        a: ExprId,
-        offset: u32,
-    ) -> ExprId {
-        let f = self.visit_without_beta(chk, f, offset);
-        let a = self.visit(chk, a, offset);
-        chk.st.mk_app(f, a)
-    }
-
-    fn visit<C: ArenaCtx>(&mut self, chk: &mut Checker<'_, C>, e: ExprId, offset: u32) -> ExprId {
-        if offset >= chk.st.expr(e).loose_bvar_range() {
-            return e;
-        }
-        if let Some(&r) = self.cache.get(&(e, offset)) {
-            return r;
-        }
-        let r = match chk.st.expr_view(e) {
-            ExprView::Pi(n, d, b, bi) => {
-                let d = self.visit(chk, d, offset);
-                let b = self.visit(chk, b, offset + 1);
-                chk.st.mk_pi(n, d, b, bi)
-            }
-            ExprView::Lam(n, d, b, bi) => {
-                let d = self.visit(chk, d, offset);
-                let b = self.visit(chk, b, offset + 1);
-                chk.st.mk_lam(n, d, b, bi)
-            }
-            ExprView::Let(n, t, v, b, nd) => {
-                let t = self.visit(chk, t, offset);
-                let v = self.visit(chk, v, offset);
-                let b = self.visit(chk, b, offset + 1);
-                chk.st.mk_let(n, t, v, b, nd)
-            }
-            ExprView::MData(m, b) => {
-                let b = self.visit(chk, b, offset);
-                chk.st.mk_mdata(m, b)
-            }
-            ExprView::Proj(s, i, b) => {
-                let b = self.visit(chk, b, offset);
-                chk.st.mk_proj(s, i, b)
-            }
-            ExprView::BVar(vidx) => self.visit_bvar(chk, vidx, offset),
-            ExprView::App(f, a) => {
-                let head = chk.st.app_head(e);
-                if chk.st.expr(head).kind() == slean_term::ExprKind::BVar {
-                    let (_, rargs) = crate::app_spine_small(&chk.st, e);
-                    let h = self.visit(chk, head, offset);
-                    let mut vargs = crate::SpineArgs::with_capacity(rargs.len());
-                    for &x in &rargs {
-                        vargs.push(self.visit(chk, x, offset));
-                    }
-                    beta_rev(chk, h, &vargs, false)
-                } else {
-                    self.visit_app(chk, f, a, offset)
-                }
-            }
-            _ => e,
-        };
-        self.cache.insert((e, offset), r);
-        r
-    }
-}
-
-/// `inferForallType e`
-fn infer_forall_type<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R<ExprId> {
-    // `forallTelescope`: a fresh free variable (a name of the generator) per binder. As Lean's
-    // `forallTelescopeReducingAux` does, each binder's type is instantiated with the variables
-    // so far (`instantiateRevRange`), and the body once, at the end: instantiating the body
-    // per binder cost the rest of the term at each one (spec 027 FR41).
-    let mut xs = Vec::new();
-    let mut t = e;
-    while let ExprView::Pi(n, d, b, bi) = chk.st.expr_view(t) {
-        let d = chk.instantiate_rev(d, &xs);
-        xs.push(crate::fresh_local(chk, n, d, bi, None));
-        t = b;
-    }
-    let t = chk.instantiate_rev(t, &xs);
-    // `withNewLocalInstancesImp xs 0`: the class-typed binders' `isClass?`, which take names.
-    scoped(chk, |chk| {
-        open_binders(chk, &xs)?;
-        let mut lvl = crate::typing::get_level(chk, t)?;
-        for &x in xs.iter().rev() {
-            let xt = infer_part(chk, x)?;
-            let xl = crate::typing::get_level(chk, xt)?;
-            lvl = chk.st.mk_level_imax_prime(xl, lvl);
-        }
-        let lvl = crate::level::normalize(chk, lvl);
-        Ok(chk.st.mk_sort(lvl))
-    })
-}
-
-/// `inferLambdaType e`: `lambdaLetTelescope e fun xs b => mkForallFVars xs (← inferType b)`.
-fn infer_lambda_type<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R<ExprId> {
-    // The telescope: a fresh free variable per `fun` and `let`, a `have` keeping its flag; each
-    // binder's type and value instantiated with the variables so far, the body once, at the
-    // end (`lambdaLetTelescope`'s `instantiateRevRange`, see [`infer_forall_type`]).
-    let mut xs: Vec<ExprId> = Vec::new();
-    // Each `let`'s or `have`'s value and `nonDep` flag (`None` for a `fun`).
-    let mut lets: Vec<Option<(ExprId, bool)>> = Vec::new();
-    let mut t = e;
-    loop {
-        match chk.st.expr_view(t) {
-            ExprView::Lam(n, d, b, bi) => {
-                let d = chk.instantiate_rev(d, &xs);
-                xs.push(crate::fresh_local(chk, n, d, bi, None));
-                lets.push(None);
-                t = b;
-            }
-            ExprView::Let(n, ty, v, b, nd) => {
-                let ty = chk.instantiate_rev(ty, &xs);
-                let v = chk.instantiate_rev(v, &xs);
-                // A `have`'s value is hidden from reduction, kept for `mkForallFVars`.
-                let value = (!nd).then_some(v);
-                xs.push(crate::fresh_local(chk, n, ty, BinderInfo::Default, value));
-                lets.push(Some((v, nd)));
-                t = b;
-            }
-            _ => break,
-        }
-    }
-    let t = chk.instantiate_rev(t, &xs);
-    // `lambdaTelescope`'s `finish`: `withNewLocalInstancesImp xs 0`.
-    scoped(chk, |chk| {
-        open_binders(chk, &xs)?;
-        let body = infer_part(chk, t)?;
-        // `mkForallFVars (generalizeNondepLet := false) xs body`: a `let` or `have` the body uses
-        // stays one.
-        let mut vars = Vec::with_capacity(xs.len());
-        for (&x, &value) in xs.iter().zip(&lets) {
-            vars.push(Var {
-                value,
-                ..Var::of(chk, x)?
-            });
-        }
-        let how = Binding {
-            lambda: false,
-            used_let_only: true,
-            eta_reduce: false,
-            generalize_nondep_let: false,
-        };
-        mk_binding(chk, &xs, &vars, body, how)
-    })
-}
-
-/// `inferProjType structName idx e`
-fn infer_proj_type<C: ArenaCtx>(
-    chk: &mut Checker<'_, C>,
-    sn: NameId,
-    idx: u32,
-    e: ExprId,
-) -> R<ExprId> {
-    let st = infer_part(chk, e)?;
-    let st = chk.whnf(st)?;
-    // "invalid projection", with the projection and the structure's type.
-    let invalid = |chk: &mut Checker<'_, C>| {
-        let p = chk.st.mk_proj(sn, idx, e);
-        crate::error::throw(chk, Throw::InvalidProjection(p, st))
-    };
-    let (sf, sargs) = crate::app_spine_small(&chk.st, st);
-    let ExprView::Const(c, ls) = chk.st.expr_view(sf) else {
-        return invalid(chk);
-    };
-    // `matchConstStruct`: an inductive type with one constructor; its name the projection's.
-    let Some(info) = chk.find_or_load_const(c) else {
-        return invalid(chk);
-    };
-    let ConstantInfo::Induct(ind) = &*info else {
-        return invalid(chk);
-    };
-    let (num_params, num_indices) = (ind.num_params as usize, ind.num_indices as usize);
-    let [ctor] = ind.ctors[..] else {
-        return invalid(chk);
-    };
-    if c != sn {
-        return invalid(chk);
-    }
-    if !matches!(
-        chk.find_or_load_const(ctor).as_deref(),
-        Some(ConstantInfo::Ctor(_))
-    ) {
-        return invalid(chk);
-    }
-    if num_params + num_indices != sargs.len() {
-        return invalid(chk);
-    }
-    let ctor_e = chk.st.mk_const(ctor, ls);
-    let mut ct = infer_app_type(chk, ctor_e, &sargs[..num_params])?;
-    // `ct` with its loose bound variables the projections of `projs` (Lean instantiates each
-    // field's binder at once, `body.instantiate1 (mkProj structName i e)`): a field's type is
-    // instantiated where it is reduced or returned, not every later field's at each step. `whnf`
-    // of a `∀` is itself.
-    let mut projs: Vec<ExprId> = Vec::new();
-    for i in 0..idx {
-        if !matches!(chk.st.expr_view(ct), ExprView::Pi(..)) {
-            ct = chk.instantiate_rev(ct, &projs);
-            projs.clear();
-            ct = chk.whnf(ct)?;
-        }
-        let ExprView::Pi(_, _, b, _) = chk.st.expr_view(ct) else {
-            return invalid(chk);
-        };
-        projs.push(chk.st.mk_proj(sn, i, e));
-        ct = b;
-    }
-    if !matches!(chk.st.expr_view(ct), ExprView::Pi(..)) {
-        ct = chk.instantiate_rev(ct, &projs);
-        projs.clear();
-        ct = chk.whnf(ct)?;
-    }
-    let ExprView::Pi(_, d, _, _) = chk.st.expr_view(ct) else {
-        return invalid(chk);
-    };
-    let d = chk.instantiate_rev(d, &projs);
-    Ok(chk.consume_type_annotations(d))
 }
 
 /// `checkInferTypeCache e k`: the type of a term without metavariables, kept for the configuration
@@ -549,49 +235,4 @@ fn engine_cache<C: ArenaCtx>(
         keep_type(chk, &m, e, r, metas);
     }
     Ok(r)
-}
-
-/// `typeFormerTypeLevel type`: `u` when `type` is `Sort u` or reduces (`whnfD`) to `∀ xs, Sort u`,
-/// a fresh free variable (a name of the generator) per binder opened
-/// (`withLocalDeclNoLocalInstanceUpdate`).
-pub fn type_former_type_level<C: ArenaCtx>(
-    chk: &mut Checker<'_, C>,
-    ty: ExprId,
-) -> R<Option<LevelId>> {
-    // `typeFormerTypeLevelQuick`
-    let mut t = ty;
-    loop {
-        match chk.st.expr_view(t) {
-            ExprView::Pi(_, _, b, _) => t = b,
-            ExprView::Sort(u) => return Ok(Some(u)),
-            _ => break,
-        }
-    }
-    scoped(chk, |chk| {
-        let (mut t, mut xs) = (ty, Vec::new());
-        loop {
-            match chk.st.expr_view(t) {
-                ExprView::Sort(u) => return Ok(Some(u)),
-                ExprView::Pi(n, d, b, bi) => {
-                    let d = chk.instantiate_rev(d, &xs);
-                    let x = crate::fresh_local(chk, n, d, bi, None);
-                    enter_binders(chk, &[x]);
-                    xs.push(x);
-                    t = b;
-                }
-                _ => {
-                    let w = chk.instantiate_rev(t, &xs);
-                    let w = crate::funinfo::default_whnf(chk, w)?;
-                    match chk.st.expr_view(w) {
-                        ExprView::Sort(u) => return Ok(Some(u)),
-                        ExprView::Pi(..) => {
-                            t = w;
-                            xs.clear();
-                        }
-                        _ => return Ok(None),
-                    }
-                }
-            }
-        }
-    })
 }
