@@ -231,7 +231,7 @@ impl Linked {
                 inits: Vec::new(),
                 decls: Vec::new(),
                 attrs: OnceLock::new(),
-                named_as_closed_terms: OnceLock::new(),
+                named_as_made: OnceLock::new(),
             };
             self.files.push(core, Vec::new());
         }
