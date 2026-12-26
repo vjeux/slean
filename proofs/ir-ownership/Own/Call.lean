@@ -12,10 +12,6 @@ def borrowedV : List Param → List V → List V
   | p :: ps, v :: vs => if p.obj && p.borrow then v :: borrowedV ps vs else borrowedV ps vs
   | _, _ => []
 
-/-- Of those it takes over, the ones it takes held once. -/
-def heldV : List Param → List V → List V
-  | p :: ps, v :: vs => if p.obj && !p.borrow && p.held then v :: heldV ps vs else heldV ps vs
-  | _, _ => []
 
 /-- Of those it borrows, the ones it does not promise to leave untouched. -/
 def looseV : List Param → List V → List V
@@ -210,10 +206,10 @@ theorem closeAll_ok {ws} (h : Sat P H F top W gv α e p) (hq : closeAll p ws = .
 /-! ## The call -/
 
 /-- What is outside a function called in state `q`: what is outside this one, and what this one holds. An
-object it opened is one the callee does not know of, and `ks`, objects this one holds once, are given it to be
-left untouched. -/
+object it opened is one the callee does not know of, `ks`, objects this one holds once, are given it to be
+left untouched, and what is still known to be held once isn't given it otherwise. -/
 def inner (W : Outside) (α : Nat → V) (q : St) (ks : List Nat) : Outside :=
-  ⟨fun a => W.rest a + held q α a, fun a => W.priv a ∨ ∃ t, ((q.get t).opened = true ∨ t ∈ ks) ∧ α t = .ptr a⟩
+  ⟨fun a => W.rest a + held q α a, fun a => W.priv a ∨ ∃ t, ((q.get t).opened = true ∨ t ∈ ks ∨ (q.get t).once = true) ∧ α t = .ptr a⟩
 
 /-- Nothing that is there without what keeps `s` is `s`, held once. -/
 theorem Sat.without (h : Sat P H F top W gv α e p) {s a c} (hs : s < p.objs.length) (ha : α s = .ptr a)
@@ -263,7 +259,7 @@ theorem Sat.without (h : Sat P H F top W gv α e p) {s a c} (hs : s < p.objs.len
         · subst e'; exact .base (by simp [Obj.base, ho])
         · rw [hget t' e'] at h3; exact .lent h3 h4
     rcases ((h.objs t htl).lend l hl).2 hal' b hb with ⟨d, hd, hr'⟩ | hp
-    · exact ih.2 d hd (hr'.trans hr)
+    · exact ih.2 d hd (hr'.reach.trans hr)
     · exact not_prot h.inv (rest := W.rest) h.rest_le hc (by omega) h2.2.1 h2.2.2.1 (hp.reach hr)
 
 /-- What is asked of the objects `ks` a call is given to be left untouched: the function holds each once, if it is an object at
@@ -274,7 +270,7 @@ def Lends (H : Heap) (α : Nat → V) (q : St) (ks : List Nat) (loose : List V) 
 
 theorem Sat.pre (h : Sat P H F top W (ownedV ps vs) α e q) (hd : NoDeps q) {ks}
     (hb : ∀ a, V.ptr a ∈ borrowedV ps vs → ∃ s, Alive q s ∧ α s = .ptr a ∧ (q.get s).opened = false)
-    (hu : ∀ a, V.ptr a ∈ looseV ps vs → ∃ s, s < q.objs.length ∧ α s = .ptr a ∧ (q.get s).untouched = false)
+    (hu : ∀ a, V.ptr a ∈ looseV ps vs → ∃ s, Alive q s ∧ α s = .ptr a ∧ (q.get s).untouched = false ∧ (q.get s).once = false)
     (hk : Lends H α q ks (looseV ps vs))
     (hh : ∀ a, V.ptr a ∈ heldV ps vs → ∃ c, H a = some c ∧ c.count = 1) :
     Pre P H F top (inner W α q ks) ps vs := by
@@ -287,24 +283,25 @@ theorem Sat.pre (h : Sat P H F top W (ownedV ps vs) α e q) (hd : NoDeps q) {ks}
     refine ⟨h.const.pers, fun f a hf => ?_⟩
     obtain ⟨h1, h2⟩ := h.const.held f a hf
     refine ⟨by simp only [inner]; omega, fun hp => ?_⟩
-    rcases hp with hp | ⟨t, ht | ht, ha⟩
+    rcases hp with hp | ⟨t, ht | ht | ht, ha⟩
     · exact h2 hp
     · obtain ⟨_, _, _, _, _, _, hz, _⟩ := h.opened_one ht ha; omega
     · obtain ⟨h3, h4, _, h5⟩ := hk t ht
       obtain ⟨_, c, h6, h7⟩ := h5 a ha
       obtain ⟨_, _, hz, _⟩ := h.one h3 ha h6 h7 h4
       omega
+    · obtain ⟨_, _, _, _, _, hz, _⟩ := h.once_one ht ha; omega
   refine ⟨h.inv, fun a c hc hne => ?_, fun a ha => ?_, const, fun a ha => ?_, hh⟩
   · rcases h.full a c hc hne with ⟨h1, h2⟩ | ⟨t, h1, h2⟩
     · refine ⟨.inl h1, fun hm => ?_⟩
       obtain ⟨s, h6, h7, _⟩ := hb a hm; exact h2 s h6.lt h7
     · exact ⟨.inr ⟨t, .inl h1, h2⟩, far h1 h2⟩
   · obtain ⟨s, h1, h2, _⟩ := hb a ha; exact h.prot h1 a h2
-  · rcases ha with ha | ⟨t, ht | ht, ha⟩
+  · rcases ha with ha | ⟨t, ht | ht | ht, ha⟩
     · obtain ⟨h1, h2, h3, h4, h5⟩ := h.priv a ha
       refine ⟨h1, by simp only [inner]; omega, h3, h4, fun hm => ?_⟩
-      obtain ⟨s, h6, h7, h8⟩ := hu a hm
-      have := h5 s h6 h7; rw [h8] at this; cases this
+      obtain ⟨s, h6, h7, h8, _⟩ := hu a hm
+      have := h5 s h6.lt h7; rw [h8] at this; cases this
     · obtain ⟨c, hc, h1, _, hown, hz, _, hh, hg⟩ := h.opened_one ht ha
       refine ⟨hz, by simp only [inner]; omega, ⟨c, hc, by omega⟩, fun hm => ?_, fun hm => far ht ha (looseV_sub hm)⟩
       have := cnt_pos.2 hm; omega
@@ -313,6 +310,11 @@ theorem Sat.pre (h : Sat P H F top W (ownedV ps vs) α e q) (hd : NoDeps q) {ks}
       obtain ⟨_, hz, _, hh, hg⟩ := h.one h1 ha h5 h6 h2
       refine ⟨hz, by simp only [inner]; omega, ⟨c, h5, by omega⟩, fun hm => ?_, h7⟩
       have := cnt_pos.2 hm; omega
+    · obtain ⟨c, h5, h6, _, hz, _, hh, hg⟩ := h.once_one ht ha
+      refine ⟨hz, by simp only [inner]; omega, ⟨c, h5, by omega⟩, fun hm => ?_, fun hm => ?_⟩
+      · have := cnt_pos.2 hm; omega
+      · obtain ⟨s, h7, h8, _, h9⟩ := hu a hm
+        exact h.once_far ht ha h7 (fun e => by subst e; rw [ht] at h9; cases h9) h8 rfl
 
 theorem argsOk_mem {ps : List Param} {vs : List V} (hl : ps.length = vs.length) (ha : argsOk ps vs = true) {a}
     (hm : V.ptr a ∈ vs) : V.ptr a ∈ ownedV ps vs ∨ V.ptr a ∈ borrowedV ps vs := by
@@ -372,15 +374,19 @@ theorem after_ok (h : Sat P H F top W gv α e q) (hflag : NoFlags q) (_ : NoDeps
       ∀ t a, t ∈ ks → α t = .ptr a → H' a = H a := by
   obtain ⟨F', top', L, h1, h2, h3, h4⟩ := hp
   refine ⟨F', top', L, ?_, ⟨h3.keep.mono fun a => by simp only [inner]; omega, fun a ha => h3.priv a (.inl ha)⟩,
-    fun t a ht ha => h3.priv a (.inr ⟨t, .inr ht, ha⟩)⟩
+    fun t a ht ha => h3.priv a (.inr ⟨t, .inr (.inl ht), ha⟩)⟩
   refine move_ok h hflag rfl rfl (fun t => ⟨rfl, fun h => .base (by simp [Obj.base, h])⟩)
     (h1.congr fun a => by simp only [inner]; omega) h3.keep (fun t ht => ?_)
+    (fun t ht => ⟨ht, Nat.le_refl _, fun b hb => by
+      obtain ⟨c, hc, h5, _⟩ := h.once_one ht hb
+      exact ⟨c, by rw [h3.priv b (.inr ⟨t, .inr (.inr ht), hb⟩)]; exact hc, h5⟩⟩)
     (full_of_keep h (fun _ => rfl) h3.keep fun a c hc hne => ?_) (fun a ha => ?_)
   · exact ⟨h.opened_own ht, fun b hb => h3.priv b (.inr ⟨t, .inl ht, hb⟩)⟩
-  · rcases h2 a c hc hne with h5 | ⟨t, h5 | h5, h6⟩
+  · rcases h2 a c hc hne with h5 | ⟨t, h5 | h5 | h5, h6⟩
     · have := (h.priv a h5).2.1; omega
     · have := held_ge (h.opened_lt h5) h6; have := ((h.objs t (h.opened_lt h5)).opened h5).1; omega
     · have := held_ge (hk t h5).1 h6; have := (hk t h5).2; omega
+    · obtain ⟨_, _, _, _, _, _, _, _⟩ := h.once_one h5 h6; omega
   · refine ⟨(h4 a (.inl ha)).1, h3.priv a (.inl ha), ?_⟩
     simpa using fun e => (h4 a (.inl ha)).2 e.symm
 
@@ -429,8 +435,9 @@ theorem heldOnce_ok (h : Sat P H F top W gv α e p) {w v} (hr : VRel H α p.objs
   cases w with
   | ref s =>
     simp only [heldOnce, Bool.or_eq_true] at ho
-    rcases ho with ho | ho
+    rcases ho with (ho | ho) | ho
     · obtain ⟨c, hc, h3, _⟩ := h.opened_one ho hr.2.symm; exact ⟨c, hc, h3⟩
+    · obtain ⟨c, hc, h3, _⟩ := h.once_one ho hr.2.symm; exact ⟨c, hc, h3⟩
     · obtain ⟨n, hn, _⟩ := (h.objs s hr.1).imm ho; rw [← hr.2] at hn; cases hn
   | imm k => cases k <;> simp [VRel, isPtr] at hr
   | flag _ | gone => simp [heldOnce] at ho
@@ -470,16 +477,22 @@ theorem call_ok {σ : Sig} {ys ws} (h : Sat P H F top W [] α e p) (hq : call p 
       have l1 : p1.objs.length = p.objs.length := by rw [m1.len, o0]
       obtain ⟨F2, s2, a2, m2⟩ := consumeAll_ok (by rw [l1]; exact hws.owned σ.params) s1 h3
       obtain ⟨s3, m3⟩ := tidy_ok s2
-      have s3 : Sat P H F2 top W (ownedV σ.params (ys.map e.arg)) α e (tidy p2) := s3.gv_congr fun a => by simp
-      have l3 : (tidy p2).objs.length = p.objs.length := by rw [m3.len, m2.len, l1]
-      have un : ∀ t, ((tidy p2).get t).untouched = (p.get t).untouched := fun t =>
+      obtain ⟨sh, so⟩ := shareAll_ok (tidy p2) (looseArgs σ.params ws)
+      replace s3 := sh.ok s3
+      replace m3 := m3.trans sh.same
+      have d3 := sh.nodeps (tidy_nodeps p2)
+      clear sh
+      generalize shareAll (tidy p2) (looseArgs σ.params ws) = p3 at *
+      have s3 : Sat P H F2 top W (ownedV σ.params (ys.map e.arg)) α e p3 := s3.gv_congr fun a => by simp
+      have l3 : p3.objs.length = p.objs.length := by rw [m3.len, m2.len, l1]
+      have un : ∀ t, (p3.get t).untouched = (p.get t).untouched := fun t =>
         ((m2.trans m3).untouched t).trans ((m1.untouched t).trans (by simp only [St.get, o0]))
-      have hk : Lends H α (tidy p2) (heldStill p (tidy p2) σ ws) (looseV σ.params (ys.map e.arg)) := by
+      have hk : Lends H α p3 (heldStill p p3 σ ws) (looseV σ.params (ys.map e.arg)) := by
         intro s hs
         simp only [heldStill, List.mem_filter, Bool.and_eq_true, Bool.not_eq_true', decide_eq_true_eq,
           List.all_eq_true] at hs
         obtain ⟨_, ⟨⟨h4, h5⟩, h6⟩, h7⟩ := hs
-        have hsl : s < (tidy p2).objs.length := by rw [l3]; exact h.opened_lt h4
+        have hsl : s < p3.objs.length := by rw [l3]; exact h.opened_lt h4
         refine ⟨hsl, h6, h5, fun a ha => ?_⟩
         obtain ⟨c, hc, hn, _⟩ := h.opened_one h4 ha
         refine ⟨fun hm => ?_, c, hc, hn⟩
@@ -490,9 +503,9 @@ theorem call_ok {σ : Sig} {ys ws} (h : Sat P H F top W [] α e p) (hq : call p 
         | flag s => simp [VRel] at hr
         | gone => simp only [List.all_eq_true] at hal; have := hal _ (looseArgs_sub hw); simp [aliveV] at this
         | ref t => exact (s3.without hsl ha hc hn h6 (alive_sound h8)).2 a hr.2.symm (.refl a)
-      refine ⟨F2, s3, h.trans' a1 a2, (f0.same m1).same (m2.trans m3), tidy_nodeps _, l3, ?_, hk,
+      refine ⟨F2, s3, h.trans' a1 a2, (f0.same m1).same (m2.trans m3), d3, l3, ?_, hk,
         (once_nodup _).filter _⟩
-      refine s3.pre (tidy_nodeps _) (fun a ha => ?_) (fun a ha => ?_) hk hh
+      refine s3.pre d3 (fun a ha => ?_) (fun a ha => ?_) hk hh
       rotate_left
       · obtain ⟨w, hw, hr⟩ := (hws.loose σ.params).mem ha
         have hp : promised p w = false := by
@@ -505,7 +518,7 @@ theorem call_ok {σ : Sig} {ys ws} (h : Sat P H F top W [] α e p) (hq : call p 
         | flag s => simp [VRel] at hr
         | gone => have := List.all_eq_true.1 hal _ (looseArgs_sub hw); simp [aliveV] at this
         | ref s =>
-          refine ⟨s, by rw [l3]; exact hr.1, hr.2.symm, ?_⟩
+          refine ⟨s, aliveV_sound (List.all_eq_true.1 hal _ (looseArgs_sub hw)) rfl, hr.2.symm, ?_, so s hw⟩
           rw [un]
           simp only [promised, Bool.and_eq_false_iff, Bool.not_eq_false'] at hp
           rcases hp with hp | hp
@@ -520,7 +533,7 @@ theorem call_ok {σ : Sig} {ys ws} (h : Sat P H F top W [] α e p) (hq : call p 
       | ref s =>
         refine ⟨s, aliveV_sound hal rfl, hr.2.symm, ?_⟩
         have := c1 s hw
-        cases h4 : ((tidy p2).get s).opened with
+        cases h4 : (p3.get s).opened with
         | false => rfl
         | true => rw [(m2.trans m3).opened s h4] at this; cases this
     · cases hq

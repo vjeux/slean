@@ -51,6 +51,13 @@ theorem St.untouched_setObj (p : St) {s} {o : Obj} (h : o.untouched = (p.get s).
   · rename_i h1; rw [h1.1]; exact h
   · rfl
 
+/-- What isn't said to be held once anew was before, and is held as often. -/
+theorem St.once_setObj (p : St) {s} {o : Obj} (h : o.once = true → (p.get s).once = true ∧ (p.get s).own ≤ o.own) (t)
+    (ht : ((p.setObj s o).get t).once = true) : (p.get t).once = true ∧ (p.get t).own ≤ ((p.setObj s o).get t).own := by
+  rw [St.get_setObj] at ht ⊢; split at ht
+  · rename_i h1; rw [if_pos h1, h1.1]; exact h ht
+  · rename_i h1; rw [if_neg h1]; exact ⟨ht, Nat.le_refl _⟩
+
 /-- Nothing makes one forget that something is an object, or a number's cell. -/
 theorem St.asked_setObj (p : St) {s} {o : Obj} (h : o.asked = (p.get s).asked ∧ o.boxed = (p.get s).boxed) (t) :
     ((p.setObj s o).get t).asked = (p.get t).asked ∧ ((p.setObj s o).get t).boxed = (p.get t).boxed := by
@@ -127,9 +134,9 @@ theorem Lent.nil (fs) : Lent [] fs = fs := by
 def held (p : St) (α : Nat → V) (a : Nat) : Nat :=
   sumTo p.objs.length fun s => if α s = .ptr a then (p.get s).own else 0
 
-/-- While the object `l` is there, so is `a`: `l` reaches it, or it is there whatever this function does. -/
+/-- While the object `l` is there, so is `a`: it is below `l`, or it is there whatever this function does. -/
 def Kept (H : Heap) (F : Nat → List V) (rest : Nat → Nat) (α : Nat → V) (l a : Nat) : Prop :=
-  (∃ b, α l = .ptr b ∧ Reach F b a) ∨ Prot H F rest a
+  (∃ b, α l = .ptr b ∧ Below F b a) ∨ Prot H F rest a
 
 /-- What the checker knows of object `s`, `o` in state `p`, is so. -/
 structure ObjOk (H : Heap) (F : Nat → List V) (rest : Nat → Nat) (α : Nat → V) (p : St) (s : Nat) (o : Obj) :
@@ -147,6 +154,7 @@ structure ObjOk (H : Heap) (F : Nat → List V) (rest : Nat → Nat) (α : Nat �
       ∀ t, w ≠ .flag t
   asked : o.asked = true → ∃ a, α s = .ptr a
   boxed : Alive p s → ∀ k, o.boxed = some k → ∃ a c, α s = .ptr a ∧ H a = some c ∧ c.tag = (0, k) ∧ c.fields = []
+  once : o.once = true → 0 < o.own ∧ ∀ a, α s = .ptr a → ∃ c, H a = some c ∧ c.count = 1
 
 /-- What is outside a function's run: `rest`, the references everything else holds, and `priv`, objects
 that nothing in the heap refers to. The function does not know of them, but for those it was given and has
@@ -246,7 +254,7 @@ theorem prot_of {H F rest α} {p : St} (ok : ∀ s, s < p.objs.length → ObjOk 
     intro a ha
     have hs := (Alive.lent hl hal).lt
     rcases ((ok s hs).lend l hl).2 hal a ha with ⟨b, hb, hr⟩ | hp
-    · exact (ih b hb).reach hr
+    · exact (ih b hb).reach hr.reach
     · exact hp.mono fun b => Nat.le_add_right _ _
 
 namespace Sat
@@ -297,18 +305,26 @@ theorem reach_zero (h : Sat P H F top W gv α e p) {a b} (hz : refs F top a = 0)
       · rw [h.inv.dead d (h.inv.bound d h1)] at hm; cases hm
     have := refs_pos hd' hm; omega
 
-/-- Nothing else the checker says is there reaches an object with one reference held by `s`, unless it
-says so because of `s`. -/
+/-- Nothing is below itself where nothing refers to it. -/
+theorem below_none (h : Sat P H F top W gv α e p) {a b} (hz : refs F top a = 0) : ¬ Below F b a := by
+  rintro ⟨d, _, hm⟩
+  have hd : d < top := by
+    rcases Nat.lt_or_ge d top with h1 | h1
+    · exact h1
+    · rw [h.inv.dead d (h.inv.bound d h1)] at hm; cases hm
+  have := refs_pos hd hm; omega
+
+/-- Nothing else the checker says is there reaches an object with one reference, held by `s`. -/
 theorem alone (h : Sat P H F top W gv α e p) {s a c} (hs : s < p.objs.length) (ha : α s = .ptr a)
     (hc : H a = some c) (h1 : c.count = 1) (ho : 0 < (p.get s).own)
-    (hd : ∀ t, s ∉ (p.get t).lenders) {t} (ht : Alive p t) {b} (hb : α t = .ptr b) (hr : Reach F b a) : t = s := by
+    {t} (ht : Alive p t) {b} (hb : α t = .ptr b) (hr : Reach F b a) : t = s := by
   have h2 := h.one hs ha hc h1 ho
-  induction ht generalizing b with
+  have hba := h.reach_zero h2.2.1 hr
+  subst hba
+  cases ht with
   | @base t hb' =>
     have htl := (Alive.base hb').lt
     have ok := h.objs t htl
-    have hba := h.reach_zero h2.2.1 hr
-    subst hba
     by_cases e : t = s
     · exact e
     · exfalso
@@ -318,13 +334,22 @@ theorem alone (h : Sat P H F top W gv α e p) {s a c} (hs : s < p.objs.length) (
       · obtain ⟨d, hd, h0⟩ := ok.pers hb' b hb; rw [hc] at hd; cases hd; omega
       · exact not_prot h.inv (rest := W.rest) h.rest_le hc (by omega) h2.2.1 h2.2.2.1 (ok.outer hb' b hb)
       · obtain ⟨n, hn, _⟩ := ok.imm hb'; rw [hn] at hb; cases hb
-  | @lent t l hl hal ih =>
+  | @lent _ l hl hal =>
     have htl := (Alive.lent hl hal).lt
-    rcases ((h.objs t htl).lend l hl).2 hal b hb with ⟨d, hd', hr'⟩ | hp
-    · have := ih hd' (hr'.trans hr)
-      subst this
-      exact absurd hl (hd t)
-    · exact absurd (hp.reach hr) (not_prot h.inv (rest := W.rest) h.rest_le hc (by omega) h2.2.1 h2.2.2.1)
+    rcases ((h.objs t htl).lend l hl).2 hal b hb with ⟨d, _, hr'⟩ | hp
+    · exact absurd hr' (h.below_none h2.2.1)
+    · exact absurd hp (not_prot h.inv (rest := W.rest) h.rest_le hc (by omega) h2.2.1 h2.2.2.1)
+
+/-- An object known to be held once is held once, by the function. -/
+theorem once_one (h : Sat P H F top W gv α e p) {s} (hs : (p.get s).once = true) {a} (ha : α s = .ptr a) :
+    ∃ c, H a = some c ∧ c.count = 1 ∧ (p.get s).own = 1 ∧ refs F top a = 0 ∧ W.rest a = 0 ∧ held p α a = 1 ∧ cnt a gv = 0 := by
+  have hl : s < p.objs.length := by
+    rcases Nat.lt_or_ge s p.objs.length with h1 | h1
+    · exact h1
+    · rw [p.get_ge h1] at hs; simp at hs
+  obtain ⟨h1, h2⟩ := (h.objs s hl).once hs
+  obtain ⟨c, hc, hn⟩ := h2 a ha
+  exact ⟨c, hc, hn, h.one hl ha hc hn h1⟩
 
 end Sat
 

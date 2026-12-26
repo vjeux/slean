@@ -10,8 +10,9 @@ variable {P : Prog} {H H' : Heap} {F F' : Nat → List V} {W : Outside} {top top
 
 theorem ObjOk.own (o : Obj) (h1 : o.immediate = false) (h2 : o.persistent = false) (h3 : o.outer = false)
     (h4 : o.lenders = []) (h5 : o.opened = false) (h6 : o.tag = none) (h7 : o.slots = []) (h8 : o.asked = false)
-    (h9 : o.boxed = none := by rfl) {rest s} : ObjOk H F rest α p s o :=
-  ⟨by simp [h1], by simp [h2], by simp [h3], by simp [h4], by simp [h5], by simp [h6], by simp [h7, lookup], by simp [h8], by simp [h9]⟩
+    (h9 : o.boxed = none := by rfl) (h10 : o.once = false := by rfl) {rest s} : ObjOk H F rest α p s o :=
+  ⟨by simp [h1], by simp [h2], by simp [h3], by simp [h4], by simp [h5], by simp [h6], by simp [h7, lookup], by simp [h8], by simp [h9],
+    by simp [h10]⟩
 
 /-- An object private to the callers with fields lent has no name here. -/
 theorem Sat.nameless (h : Sat P H F top W gv α e p) {a c} (hp : W.priv a) (hc : H a = some c) (hne : F a ≠ c.fields) :
@@ -165,7 +166,7 @@ theorem know_ok (h : Sat P H F top W gv α e p) {s sl} (hs : s < p.objs.length)
     by_cases e : t = s
     · subst e; rw [p.get_setObj_same hs]
       exact ⟨ok.imm, ok.pers, ok.outer, hl, ok.opened, fun h1 => ok.tag (hal t h1),
-        fun h1 i w hw => by simpa using hsl (hal t h1) i w hw, ok.asked, fun h1 => ok.boxed (hal t h1)⟩
+        fun h1 i w hw => by simpa using hsl (hal t h1) i w hw, ok.asked, fun h1 => ok.boxed (hal t h1), ok.once⟩
     · rw [p.get_setObj_ne e]
       exact ok.ghost rfl rfl rfl rfl rfl (hal t) (by simp) (fun _ h => h) hl ok.opened
 
@@ -200,7 +201,7 @@ theorem said_ok (h : Sat P H F top W gv α e p) {s o'} (hs : s < p.objs.length)
     by_cases e : t = s
     · subst e; rw [p.get_setObj_same hs]
       exact ⟨ok.imm, ok.pers, ok.outer, hl, ok.opened, fun h1 => ok.tag (hal t h1),
-        fun h1 i w hw => by simpa using ok.slot (hal t h1) i w hw, h2, fun h1 => h3 (hal t h1)⟩
+        fun h1 i w hw => by simpa using ok.slot (hal t h1) i w hw, h2, fun h1 => h3 (hal t h1), ok.once⟩
     · rw [p.get_setObj_ne e]
       exact ok.ghost rfl rfl rfl rfl rfl (hal t) (by simp) (fun _ h => h) hl ok.opened
 
@@ -253,14 +254,12 @@ theorem lend_ok (h : Sat P H F top W gv α e p) (hd : NoDeps p) {s a c i v} (hop
         refine ⟨okS.imm, okS.pers, fun h7 b hb => (o3 b (okS.outer h7 b hb)).2, fun l hl => ?_,
           fun _ => ⟨by show 0 < (p.get t).own; omega, fun b hb => by rw [ha] at hb; cases hb; exact ⟨c, hc, hn, by simp⟩⟩,
           fun h7 => okS.tag (o5 t h7),
-          fun h7 j w hw => by simpa using okS.slot (o5 t h7) j w hw, okS.asked, fun h7 => okS.boxed (o5 t h7)⟩
+          fun h7 j w hw => by simpa using okS.slot (o5 t h7) j w hw, okS.asked, fun h7 => okS.boxed (o5 t h7), okS.once⟩
         obtain ⟨h7, h9⟩ := okS.lend l hl
         refine ⟨by simpa using h7, fun h8 b hb => ?_⟩
         rw [ha] at hb; cases hb
         rcases h9 (o5 l h8) a ha with ⟨d, hd', hr'⟩ | hp
-        · by_cases e : l = t
-          · subst e; exact absurd hl (hd l hop l)
-          · exact absurd rfl ((h.far hd hop ha (o5 l h8) e hd').2 a hr').1
+        · exact absurd hr' (h.below_none hz)
         · exact .inr (o3 a hp).2
       · rw [p.get_setObj_ne e]; exact o2 t e ht)
   exact ⟨_, res.1, res.2⟩
@@ -307,9 +306,9 @@ theorem default_ok (h : Sat P H F top W gv α e p) {s o v} (hs : s < p.objs.leng
   refine push_zero h (v := v) (o := o) (by rcases ho with ⟨_, h1⟩ | h1 | h1 <;> simp [h1])
     (fun b hb e => absurd e (hvp b hb)) (fun b _ hb _ _ => hvp b hb) ?_
   rcases ho with ⟨h2, h1⟩ | h1 | h1 <;> subst h1
-  · exact ⟨by simp, fun _ b hb => by simp at hb; exact h2 b hb, by simp, by simp, by simp, by simp, by simp [lookup], by simp, by simp⟩
-  · exact ⟨by simp, by simp, fun _ b hb => by simp at hb; exact (hv b hb).1, by simp, by simp, by simp, by simp [lookup], by simp, by simp⟩
-  · refine ⟨by simp, by simp, by simp, fun l hl => ?_, by simp, by simp, by simp [lookup], by simp, by simp⟩
+  · exact ⟨by simp, fun _ b hb => by simp at hb; exact h2 b hb, by simp, by simp, by simp, by simp, by simp [lookup], by simp, by simp, by simp⟩
+  · exact ⟨by simp, by simp, fun _ b hb => by simp at hb; exact (hv b hb).1, by simp, by simp, by simp, by simp [lookup], by simp, by simp, by simp⟩
+  · refine ⟨by simp, by simp, by simp, fun l hl => ?_, by simp, by simp, by simp [lookup], by simp, by simp, by simp⟩
     simp at hl; subst hl
     exact ⟨by simp; omega, fun _ b hb => .inr (by simp at hb; exact (hv b hb).1)⟩
 
@@ -350,19 +349,19 @@ theorem elem_ok (h : Sat P H F top W gv α e p) (hd : NoDeps p) {s o a c v} (hs 
         rw [hc] at hx; cases hx
         exact h.inv.pers a c hc h3 b hmem
       rcases h2 with h2 | h2 <;> subst h2
-      · exact ⟨by simp, fun _ b hb => never b (by simpa using hb), by simp, by simp, by simp, by simp, by simp [lookup], by simp, by simp⟩
+      · exact ⟨by simp, fun _ b hb => never b (by simpa using hb), by simp, by simp, by simp, by simp, by simp [lookup], by simp, by simp, by simp⟩
       · exact ⟨by simp, by simp, fun _ b hb => ⟨b, .inr (never b (by simpa using hb)), .refl b⟩, by simp, by simp, by simp,
-          by simp [lookup], by simp, by simp⟩
+          by simp [lookup], by simp, by simp, by simp⟩
     · subst h3
-      refine ⟨by simp, by simp, fun _ b hb => ?_, by simp, by simp, by simp, by simp [lookup], by simp, by simp⟩
+      refine ⟨by simp, by simp, fun _ b hb => ?_, by simp, by simp, by simp, by simp [lookup], by simp, by simp, by simp⟩
       simp at hb; subst hb
       exact ((h.objs s hsl).outer h2 a ha).reach (.step (.refl a) (by rw [full h1]; exact hmem))
     · subst h2
-      refine ⟨by simp, by simp, by simp, fun l hl => ?_, by simp, by simp, by simp [lookup], by simp, by simp⟩
+      refine ⟨by simp, by simp, by simp, fun l hl => ?_, by simp, by simp, by simp [lookup], by simp, by simp, by simp⟩
       simp at hl; subst hl
       refine ⟨by simp; omega, fun _ b hb => ?_⟩
       simp at hb; subst hb
-      exact .inl ⟨a, by rw [upd_ne _ _ (by omega)]; exact ha, .step (.refl a) (by rw [full h1]; exact hmem)⟩
+      exact .inl ⟨a, by rw [upd_ne _ _ (by omega)]; exact ha, .field (by rw [full h1]; exact hmem)⟩
 
 /-- The same, the field being remembered. -/
 theorem field_ok (h : Sat P H F top W gv α e p) (hd : NoDeps p) {s i o a c v} (hs : Alive p s)

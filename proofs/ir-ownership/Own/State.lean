@@ -276,6 +276,24 @@ def argsOk : List Param → List V → Bool
   | p :: ps, v :: vs => (!isPtr v || p.obj) && argsOk ps vs
   | _, _ => true
 
+/-- Of the values given to a function, those that it takes held once. -/
+def heldV : List Param → List V → List V
+  | p :: ps, v :: vs => if p.obj && !p.borrow && p.held then v :: heldV ps vs else heldV ps vs
+  | _, _ => []
+
+theorem heldV_mem : ∀ {ps vs} {v : V}, v ∈ heldV ps vs → v ∈ vs
+  | [], _, _, h => by simp [heldV] at h
+  | _ :: _, [], _, h => by simp [heldV] at h
+  | p :: ps, w :: vs, v, h => by
+    simp only [heldV] at h; split at h
+    · rcases List.mem_cons.1 h with e | h
+      · subst e; exact List.mem_cons_self ..
+      · exact List.mem_cons_of_mem _ (heldV_mem h)
+    · exact List.mem_cons_of_mem _ (heldV_mem h)
+
+/-- Each object among `vs` has a count of 1. -/
+def HeldIn (H : Heap) (vs : List V) : Prop := ∀ a, V.ptr a ∈ vs → ∃ c, H a = some c ∧ c.count = 1
+
 /-- The addresses one gets to from the values `vs`, through the objects' fields. -/
 inductive From (H : Heap) (vs : List V) : Nat → Prop where
   | root {a} : V.ptr a ∈ vs → From H vs a
@@ -302,8 +320,11 @@ inductive Run (P : Prog) : Nat → Conf → Out → Prop where
   | misgiven {f H vs} : argsOk (P.sig f).params vs = false → Run P 0 (call f H vs) .confused
   | miscounted {f H vs} : (P.sig f).params.length ≠ vs.length → Run P 0 (call f H vs) .confused
   | extern {f H vs H' v} : P.fns f = none → argsOk (P.sig f).params vs = true →
-      (P.sig f).params.length = vs.length → P.extern f H vs H' v →
+      (P.sig f).params.length = vs.length → HeldIn H (heldV (P.sig f).params vs) → P.extern f H vs H' v →
       Run P 0 (call f H vs) (.ok H' v)
+  /-- What it takes held once it writes without a look at the count: that's `bad` where something else holds it, too. -/
+  | unheld {f H vs} : P.fns f = none → argsOk (P.sig f).params vs = true →
+      (P.sig f).params.length = vs.length → ¬ HeldIn H (heldV (P.sig f).params vs) → Run P 0 (call f H vs) .bad
   -- `let x := e`
   | bad {fn H e x o ex is t} : Eval P H e ex .bad → Run P 0 (code fn H e (.vdecl x o ex :: is) t) .bad
   | confused {fn H e x o ex is t} : Eval P H e ex .confused →

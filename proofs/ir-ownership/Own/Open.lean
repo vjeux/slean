@@ -65,37 +65,44 @@ theorem liveSlots_go {p : St} {s seen xs} :
       · exact take hs (.inl ⟨_, rfl⟩)
       · exact skip
 
-/-- What lending does: some objects are held more. -/
+/-- What lending does: some objects are held more, and those not once any more. -/
 theorem lend_foldl (ks : List (Nat × Val)) (p : St) :
     (ks.foldl (fun p k => lendOne p k.2) p).env = p.env ∧
     (ks.foldl (fun p k => lendOne p k.2) p).objs.length = p.objs.length ∧
-    ∀ t, ∃ n, (ks.foldl (fun p k => lendOne p k.2) p).get t = { p.get t with own := n } ∧ (p.get t).own ≤ n ∧
+    ∀ t, ∃ n, (ks.foldl (fun p k => lendOne p k.2) p).get t =
+        { p.get t with own := n, once := (p.get t).once && decide (n = (p.get t).own) } ∧ (p.get t).own ≤ n ∧
       ((p.get t).own < n → ∃ i, (i, Val.ref t) ∈ ks) := by
+  have self : ∀ o : Obj, o = { o with own := o.own, once := o.once && decide (o.own = o.own) } := fun o => by cases o; simp
   induction ks generalizing p with
-  | nil => exact ⟨rfl, rfl, fun t => ⟨_, rfl, Nat.le_refl _, fun h => absurd h (Nat.lt_irrefl _)⟩⟩
+  | nil => exact ⟨rfl, rfl, fun t => ⟨_, self _, Nat.le_refl _, fun h => absurd h (Nat.lt_irrefl _)⟩⟩
   | cons k ks ih =>
     obtain ⟨i, w⟩ := k
     have one : (lendOne p w).env = p.env ∧ (lendOne p w).objs.length = p.objs.length ∧
-        ∀ t, ∃ n, (lendOne p w).get t = { p.get t with own := n } ∧ (p.get t).own ≤ n ∧
+        ∀ t, ∃ n, (lendOne p w).get t = { p.get t with own := n, once := (p.get t).once && decide (n = (p.get t).own) } ∧ (p.get t).own ≤ n ∧
           ((p.get t).own < n → w = .ref t) := by
       unfold lendOne
       split
       · rename_i r
         simp only
         split
-        · exact ⟨rfl, rfl, fun t => ⟨_, rfl, Nat.le_refl _, fun h => absurd h (Nat.lt_irrefl _)⟩⟩
+        · exact ⟨rfl, rfl, fun t => ⟨_, self _, Nat.le_refl _, fun h => absurd h (Nat.lt_irrefl _)⟩⟩
         · refine ⟨rfl, by simp, fun t => ?_⟩
           rw [St.get_setObj]; split
-          · rename_i h; rw [h.1]; exact ⟨_, rfl, Nat.le_succ _, fun _ => rfl⟩
-          · exact ⟨_, rfl, Nat.le_refl _, fun h => absurd h (Nat.lt_irrefl _)⟩
-      · exact ⟨rfl, rfl, fun t => ⟨_, rfl, Nat.le_refl _, fun h => absurd h (Nat.lt_irrefl _)⟩⟩
+          · rename_i h; rw [h.1]; exact ⟨(p.get r).own + 1, by simp, Nat.le_succ _, fun _ => rfl⟩
+          · exact ⟨_, self _, Nat.le_refl _, fun h => absurd h (Nat.lt_irrefl _)⟩
+      · exact ⟨rfl, rfl, fun t => ⟨_, self _, Nat.le_refl _, fun h => absurd h (Nat.lt_irrefl _)⟩⟩
     obtain ⟨h1, h2, h3⟩ := ih (lendOne p w)
     simp only [List.foldl_cons]
     refine ⟨h1.trans one.1, h2.trans one.2.1, fun t => ?_⟩
     obtain ⟨n, hn, hle, hlt⟩ := h3 t
     obtain ⟨m, hm, hle', hlt'⟩ := one.2.2 t
     rw [hm] at hn hle hlt
-    refine ⟨n, by rw [hn], Nat.le_trans hle' hle, fun h => ?_⟩
+    refine ⟨n, ?_, Nat.le_trans hle' hle, fun h => ?_⟩
+    · simp only at hle
+      have : (((p.get t).once && decide (m = (p.get t).own)) && decide (n = m)) = ((p.get t).once && decide (n = (p.get t).own)) := by
+        rw [Bool.and_assoc, ← Bool.decide_and]
+        exact congrArg _ (decide_eq_decide.2 (by omega))
+      rw [hn, this]
     rcases Nat.lt_or_ge m n with h4 | h4
     · obtain ⟨j, hj⟩ := hlt h4; exact ⟨j, List.mem_cons_of_mem _ hj⟩
     · have := hlt' (by simp at hle; omega); subst this; exact ⟨i, List.mem_cons_self ..⟩
@@ -139,7 +146,7 @@ theorem lend_count {α : Nat → V} {fs : List V} (ks : List (Nat × Val)) (p : 
         simp only
         split
         · omega
-        · have := held_setObj (p := p) (α := α) (o := { p.get r with own := (p.get r).own + 1 }) (a := b) hrl
+        · have := held_setObj (p := p) (α := α) (o := { p.get r with own := (p.get r).own + 1, once := false }) (a := b) hrl
           rw [hvr]
           by_cases e : α r = .ptr b
           · simp only [e, ite_true] at this ⊢; omega
@@ -176,6 +183,12 @@ theorem Reach.avoid {F : Nat → List V} {top a} (hz : refs F top a = 0) (hb : �
   | @step x y _ hm ih =>
     refine ⟨.step ih.1 (by rw [upd_ne _ _ ih.2]; exact hm), fun e => ?_⟩
     subst e; have := refs_pos (hb x hm) hm; omega
+
+theorem Below.avoid {F : Nat → List V} {top a} (hz : refs F top a = 0) (hb : ∀ b, V.ptr a ∈ F b → b < top) {X d b}
+    (hd : d ≠ a) (hr : Below F d b) : Below (upd F a X) d b := by
+  obtain ⟨x, h1, h2⟩ := hr
+  obtain ⟨h3, h4⟩ := h1.avoid hz hb hd
+  exact ⟨x, h3, by rw [upd_ne _ _ h4]; exact h2⟩
 
 theorem HInv.ref_lt {H F top held} (h : HInv H F top held) {a} (b) (hm : V.ptr a ∈ F b) : b < top := by
   rcases Nat.lt_or_ge b top with h1 | h1
@@ -218,7 +231,7 @@ theorem open_ok {P : Prog} {H : Heap} {F : Nat → List V} {top : Nat} {W : Outs
       rcases (hks i _ hi).2.2 with ⟨k, hk⟩ | ⟨r, hr, _, hr', _⟩
       · cases hk
       · cases hr; exact hr' rfl
-    rw [hn, show n = (p.get s).own by omega]
+    rw [hn, show n = (p.get s).own by omega]; cases p.get s; simp
   unfold openObj
   simp only
   generalize hp' : (liveSlots p s).foldl (fun p k => lendOne p k.2) p = p' at *
@@ -253,7 +266,7 @@ theorem open_ok {P : Prog} {H : Heap} {F : Nat → List V} {top : Nat} {W : Outs
       intro l hl; have := hlend l (by rw [tidy_get, q_s]; exact hl); rw [q_s] at this; exact this
     · obtain ⟨n, hn, h2, h3⟩ := l3 t
       refine ⟨n, h2, h3, ?_⟩
-      have h4 : q.get t = { p.get t with own := n } := by rw [q_ne t et, hn]
+      have h4 : q.get t = { p.get t with own := n, once := (p.get t).once && decide (n = (p.get t).own) } := by rw [q_ne t et, hn]
       rw [tidy_get, h4]
       refine ⟨rfl, rfl, rfl, rfl, rfl, ?_, fun _ => ⟨rfl, rfl, rfl⟩⟩
       intro l hl; have := hlend l (by rw [tidy_get, h4]; exact hl); rw [h4] at this; exact this
@@ -268,6 +281,12 @@ theorem open_ok {P : Prog} {H : Heap} {F : Nat → List V} {top : Nat} {W : Outs
     by_cases e : t = s
     · subst e; rw [q_s]; exact ⟨rfl, rfl⟩
     · obtain ⟨n, hn, _⟩ := l3 t; rw [q_ne t e, hn]; exact ⟨rfl, rfl⟩
+  have q_once : ∀ t, ((tidy q).get t).once = true → (p.get t).once = true ∧ (p.get t).own ≤ ((tidy q).get t).own := by
+    intro t; rw [tidy_get]
+    by_cases e : t = s
+    · subst e; rw [q_s]; exact fun h => ⟨h, Nat.le_refl _⟩
+    · obtain ⟨n, hn, h2, _⟩ := l3 t; rw [q_ne t e, hn]
+      simp only [Bool.and_eq_true]; exact fun h => ⟨h.1, h2⟩
   have hal : ∀ t, Alive (tidy q) t → Alive p t := by
     intro t; refine Alive.mono (p := p) ?_ ?_
     · intro t h2
@@ -318,7 +337,7 @@ theorem open_ok {P : Prog} {H : Heap} {F : Nat → List V} {top : Nat} {W : Outs
       obtain ⟨h5, h6⟩ := h4 l hl
       have htl : t < p.objs.length := (hal t (.lent hl hal')).lt
       rcases ((h.objs t htl).lend l h5).2 (hal l hal') d hd with ⟨x, hx, hr'⟩ | hp
-      · exact absurd (ih x hx (hr'.trans hr)) h6
+      · exact absurd (ih x hx (hr'.reach.trans hr)) h6
       · exact absurd (hp.reach hr) (not_prot h.inv (rest := W.rest) h.rest_le hc (by omega) one.2.1 one.2.2.1)
   have refl_lt : ∀ b, V.ptr a ∈ F b → b < top := fun b hb => h.inv.ref_lt b hb
   have hout : ∀ b, Prot H F W.rest b → Prot H (upd F a (Lent ((liveSlots p s).map (·.1)) c.fields)) W.rest b := by
@@ -366,18 +385,20 @@ theorem open_ok {P : Prog} {H : Heap} {F : Nat → List V} {top : Nat} {W : Outs
         refine ⟨by simp [q_len, h13], fun h15 b hb => ?_⟩
         refine (h14 (hal l h15) b hb).imp (fun ⟨d, hd, hr⟩ => ?_) (hout b)
         have hda : d ≠ a := fun e => by subst e; exact h12 (far l h15 d hd (.refl _))
-        exact ⟨d, hd, (hr.avoid one.2.1 refl_lt hda).1⟩
+        exact ⟨d, hd, hr.avoid one.2.1 refl_lt hda⟩
       by_cases et : t = s
       · subst et
         -- the known fields that are left are known as before
         have ok' : ObjOk H F W.rest α p t { p.get t with slots := liveSlots p t } :=
           { ok with slot := fun h i w hw => ok.slot h i w (hks i w (lookup_mem hw)).2.1 }
         refine ok'.ghost h6 h7 h8 h9 (by rw [tidy_get, q_s]) (hal t) (by simp [q_len]) hout lend ?_ (q_as t)
+          fun h => ⟨.inl (q_once t h).1, (q_once t h).2⟩
         intro _
         refine ⟨by omega, fun b hb => ?_⟩
         rw [ha] at hb; cases hb
         exact ⟨c, hc, h1, by rw [tidy_get, q_s]; simp⟩
       · refine ok.ghost h6 h7 h8 h9 (h4 et).1 (hal t) (by simp [q_len]) hout lend ?_ (q_as t)
+          fun h => ⟨.inl (q_once t h).1, (q_once t h).2⟩
         intro h11
         rw [(h4 et).2.1] at h11
         obtain ⟨h12, h13⟩ := ok.opened h11
@@ -432,7 +453,7 @@ theorem open_scalar {P : Prog} {H : Heap} {F : Nat → List V} {top : Nat} {W : 
     simp [openObj, liveSlots, liveSlots.go, scalar_slots h hal hn]
   rw [e1]
   refine (tidy_ok (scalar_set (o' := { p.get s with opened := true, masked := [], slots := [] }) h hal hn (fun _ h => h)
-    (fun h1 t ht => ?_) (fun h1 => ?_) rfl (fun _ => ho) fun h1 => h1)).1
+    (fun h1 t ht => ?_) (fun h1 => ?_) rfl (fun _ => ho) (fun h1 => h1) (hone := fun _ => ho))).1
   · obtain ⟨m, hm, h2⟩ := ok.imm h1; rw [hn] at hm; cases hm; exact h2 t ht
   · cases ht : (p.get s).tag with
     | none => rfl

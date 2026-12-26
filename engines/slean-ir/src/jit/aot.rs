@@ -931,6 +931,7 @@ fn compile_module(
         mv: FxMap::default(),
         mv_returns: None,
         stack_ctors: Default::default(),
+        judged: None,
         promises: Default::default(),
         alloc_charges: Default::default(),
         meant: Default::default(),
@@ -2460,6 +2461,7 @@ mod tests {
                 held: Vec::new(),
                 held_ret: false,
                 element: None,
+                on_array: None,
                 counted: false,
             })
         };

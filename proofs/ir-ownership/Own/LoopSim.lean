@@ -58,9 +58,9 @@ theorem same_call (hP : ProgOk P) (hw : SameWorld P Q) (hc : Changed P Q me gr o
     obtain ⟨h7, h8⟩ := safe hP h6 F1 top W1 k4 k5
     exact ⟨h7, m, h5, fun r' e1 _ => by rw [← e1]; exact h6, fun H1' u e1 => by subst e1; exact ⟨H1', h6, k6 H1' u (h8 H1' u rfl)⟩⟩
   · obtain ⟨g1, g2, g3⟩ := hc.unseeing f (by simpa [bothFor] using h4)
-    exact none (blindCall hw hP.world hP.externHeld hsig hr (by simpa using h5) g1 g2 g3 h hrun).2 rfl
+    exact none (blindCall hw hP.world hsig hr (by simpa using h5) g1 g2 g3 h hrun).2 rfl
   · obtain ⟨g1, g2, g3⟩ := hc.alone f (by simpa [bothFor] using h4)
-    exact none (sameCall hw hP.world hsig hr g1 g2 (hP.externHeld f g1) g3 h6 h5 h hrun).2 rfl
+    exact none (sameCall hw hP.world hsig hr g1 g2 g3 h6 h5 h hrun).2 rfl
 
 /-- One step of both. -/
 theorem same_step (hP : ProgOk P) (hw : SameWorld P Q) (hc : Changed P Q me gr old new pl) (hr : RelX P s H H' e e') {i j is js t u s1 r k N}

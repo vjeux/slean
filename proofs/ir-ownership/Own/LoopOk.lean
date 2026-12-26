@@ -269,7 +269,7 @@ theorem call_same (hP : ProgOk P) (hw : SameWorld P Q) (hc : Changed P Q me gr o
   | dangling ha hl hf hn => rw [hsig] at ha hl; exact ⟨0, Nat.zero_le _, .dangling ha hl hf hn⟩
   | misgiven ha => rw [hsig] at ha; exact ⟨0, Nat.zero_le _, .misgiven ha⟩
   | miscounted hl => rw [hsig] at hl; exact ⟨0, Nat.zero_le _, .miscounted hl⟩
-  | extern hf => rw [hc.now] at hf; cases hf
+  | extern hf | unheld hf => rw [hc.now] at hf; cases hf
 
 theorem loopCall_ok {c : Both} {is t js u l ys zs} (h : loopCall c is t js u = some (l, ys, zs)) :
     ∃ x, is = [.vdecl x c.sig.ret (.call c.me ys)] ∧ t = .ret (.var x) ∧ js = [] ∧ u = .jmp l zs := by

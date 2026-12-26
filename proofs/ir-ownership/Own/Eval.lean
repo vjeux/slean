@@ -40,7 +40,7 @@ theorem make_ok (h : Sat P H F top W [] α e p) {H0 ws vs a} {nums : Nat → Nat
     (nums := nums) h ha (Lent.masked _ _) (fun b => by rw [hl, Lent.range]; simp) rfl (fun _ => rfl) (by
       refine ⟨by simp, by simp, by simp, by simp,
         fun _ => ⟨by simp, fun b hb => by simp at hb; subst hb; exact ⟨⟨1, t, vs, nums⟩, by simp, rfl, by simp⟩⟩,
-        fun _ _ k hk => ?_, fun _ i w hw => ?_, by simp, by simp⟩
+        fun _ _ k hk => ?_, fun _ i w hw => ?_, by simp, by simp, by simp⟩
       · simp only [Option.some.injEq] at hk; subst hk; exact ⟨a, ⟨1, t, vs, nums⟩, by simp, by simp, rfl⟩
       · obtain ⟨_, v, h2, h3, h4⟩ := slotsOf_ok hws 0 hw
         refine ⟨a, ⟨1, t, vs, nums⟩, v, by simp, by simp, by simpa using h2, ?_, h4⟩
@@ -62,7 +62,7 @@ theorem elem_read (h : Sat P H F top W [] α e p) {sigs find obj d x i a w} (hx 
       p2.objs.length = p.objs.length ∧ (p2.get s).opened = false ∧
       (fixed p wd = true → ∀ b, e.arg d = .ptr b → ∃ c, H b = some c ∧ c.count = 0) ∧
       (fixed p wd = false → NoFlags p2 ∧ ∀ b, e.arg d = .ptr b →
-        ∃ t, α t = .ptr b ∧ Alive p2 t ∧ (p2.get t).opened = false ∧ (p2.get t).untouched = false) ∧
+        ∃ t, α t = .ptr b ∧ Alive p2 t ∧ (p2.get t).opened = false ∧ (p2.get t).untouched = false ∧ (p2.get t).once = false) ∧
       (obj = false ∧ q = p2 ∧ w = .imm none ∨ ∃ o, q = p2.push o ∧ w = .ref p2.objs.length ∧
         ((p2.get s).persistent = true ∧ (fixed p wd = true ∧ o = { persistent := true } ∨ o = { outer := true }) ∨
           (p2.get s).opened = false ∧ (p2.get s).outer = true ∧ o = { outer := true } ∨
@@ -112,7 +112,19 @@ theorem elem_read (h : Sat P H F top W [] α e p) {sigs find obj d x i a w} (hx 
     have hlen : (tidy p2).objs.length = p.objs.length := m3.len.trans (m2.len.trans l1)
     have f3 : fixed p wd = false → NoFlags (tidy p2) := fun hf => ((f1 hf).same m2).same m3
     have a3 := h.trans' a1 a2
-    generalize tidy p2 = p3 at *
+    -- (an element that isn't there is counted by the array's reader, and isn't known to be held once after it)
+    obtain ⟨sh, so⟩ : Shared (tidy p2) (if fixed p wd = true then tidy p2 else shareV (tidy p2) wd) ∧
+        (fixed p wd = false → ∀ t, wd = .ref t → ((if fixed p wd = true then tidy p2 else shareV (tidy p2) wd).get t).once = false) := by
+      cases fixed p wd with
+      | true => exact ⟨.refl _, fun h => by cases h⟩
+      | false => exact ⟨(shareV_ok _ wd).1, fun _ => (shareV_ok _ wd).2⟩
+    replace s3 := sh.ok s3
+    replace hno : _ = false := (congrArg Obj.opened (sh.get s)).trans hno
+    replace hd3 := sh.nodeps hd3
+    replace hlen := sh.len.trans hlen
+    replace f3 := fun hf => (f3 hf).same sh.same
+    clear sh m3
+    generalize (if fixed p wd = true then tidy p2 else shareV (tidy p2) wd) = p3 at *
     split at hq
     · cases hq
     · rename_i hal
@@ -128,7 +140,7 @@ theorem elem_read (h : Sat P H F top W [] α e p) {sigs find obj d x i a w} (hx 
         | flag t => simp [VRel] at hwd
         | ref t =>
           simp only [countable, Bool.and_eq_true, Bool.not_eq_true'] at hc
-          exact ⟨t, hwd.2.symm, alive_sound hc.2, hc.1.1, hc.1.2⟩
+          exact ⟨t, hwd.2.symm, alive_sound hc.2, hc.1.1, hc.1.2, so hf t rfl⟩
       · split at hq
         · rename_i hob
           cases hq; exact .inl ⟨by simpa using hob, rfl, rfl⟩
@@ -149,7 +161,7 @@ theorem elem_read (h : Sat P H F top W [] α e p) {sigs find obj d x i a w} (hx 
 theorem elem_else (s2 : Sat P H F top W [] α e p) (hd : NoDeps p) {f : Bool} {v}
     (hf : f = true → ∀ b, v = .ptr b → ∃ c, H b = some c ∧ c.count = 0)
     (hn : f = false → NoFlags p ∧ ∀ b, v = .ptr b →
-      ∃ t, α t = .ptr b ∧ Alive p t ∧ (p.get t).opened = false ∧ (p.get t).untouched = false) :
+      ∃ t, α t = .ptr b ∧ Alive p t ∧ (p.get t).opened = false ∧ (p.get t).untouched = false ∧ (p.get t).once = false) :
     ∃ (H1 : Heap) (L : Nat → Nat), oneMore H v = some H1 ∧
       Sat P H1 F top ⟨fun b => W.rest b + L b, W.priv⟩ [] α e p ∧ Adv W H F H1 F ∧
       ∀ b, v = .ptr b → Prot H1 F (fun b => W.rest b + L b) b ∧ ¬ W.priv b := by
@@ -169,11 +181,11 @@ theorem elem_else (s2 : Sat P H F top W [] α e p) (hd : NoDeps p) {f : Bool} {v
     | true => obtain ⟨c, hc, h0⟩ := hf rfl b rfl; exact never c hc h0
     | false =>
       obtain ⟨hflag, hn⟩ := hn rfl
-      obtain ⟨t, ht, hal, hno, hnu⟩ := hn b rfl
+      obtain ⟨t, ht, hal, hno, hnu, hn1⟩ := hn b rfl
       obtain ⟨c, hc⟩ := s2.live hal ht
       by_cases h0 : c.count = 0
       · exact never c hc h0
-      · obtain ⟨s3, a3⟩ := nobody_ok s2 hd hflag hal hno hnu ht hc h0
+      · obtain ⟨s3, a3⟩ := nobody_ok s2 hd hflag hal hno hnu hn1 ht hc h0
         refine ⟨_, _, by simp [oneMore, hc, h0], s3, a3, fun b' e => ?_⟩
         cases e
         refine ⟨⟨b, .inl (by simp), .refl b⟩, fun hp => ?_⟩
@@ -510,7 +522,7 @@ theorem eval_ok' {sigs find obj ex w} (h : Sat P H F top W [] α e p) (hd : NoDe
         obtain ⟨_, _, ⟨d, hd', h1⟩, _⟩ := h.priv a ha
         rw [hc] at hd'; cases hd'; exact absurd h0 h1
       · obtain ⟨d, hd', h0⟩ := h.const.pers f a e; rw [hc] at hd'; cases hd'; exact hne (h.pers_full hc h0)
-      · refine ⟨by simp, fun _ a ha => ?_, by simp, by simp, by simp, by simp, by simp [lookup], by simp, by simp⟩
+      · refine ⟨by simp, fun _ a ha => ?_, by simp, by simp, by simp, by simp, by simp [lookup], by simp, by simp, by simp⟩
         simp at ha; exact h.const.pers f a ha
     · rename_i hno
       cases hq
@@ -527,7 +539,7 @@ theorem eval_ok' {sigs find obj ex w} (h : Sat P H F top W [] α e p) (hd : NoDe
     · cases hq
       refine ⟨F, top, _, push_zero h (v := P.interp f) rfl (fun a ha e => absurd ha (h.const.held f a e).2)
         (fun a c ha _ _ e => absurd ha (h.const.held f a e).2) ?_, .refl .., by simp [VRel], .push rfl⟩
-      refine ⟨by simp, by simp, fun _ a ha => ?_, by simp, by simp, by simp, by simp [lookup], by simp, by simp⟩
+      refine ⟨by simp, by simp, fun _ a ha => ?_, by simp, by simp, by simp, by simp [lookup], by simp, by simp, by simp⟩
       simp at ha; exact ⟨a, .inl (h.const.held f a ha).1, .refl a⟩
     · rename_i hno
       cases hq
@@ -596,7 +608,7 @@ theorem eval_ok' {sigs find obj ex w} (h : Sat P H F top W [] α e p) (hd : NoDe
     obtain ⟨s3, a3⟩ := alloc_ok (gv' := []) (t := (0, l)) (vs := []) (Fa := []) (o := { own := 1, boxed := some l }) (nums := nums) h ha
       (.refl _) (fun b => by simp) rfl (fun h => absurd rfl h)
       ⟨by simp, by simp, by simp, by simp, by simp, by simp, by simp [lookup], by simp,
-        fun _ _ hk => by cases hk; exact ⟨a, ⟨1, (0, l), [], nums⟩, by simp, by simp, rfl, rfl⟩⟩
+        fun _ _ hk => by cases hk; exact ⟨a, ⟨1, (0, l), [], nums⟩, by simp, by simp, rfl, rfl⟩, by simp⟩
     exact ⟨_, _, _, s3, a3, by simp [VRel], .push rfl⟩
   | boxedPtr => exact ⟨by simp, fun _ _ he => by cases he⟩
   | @unbox l k x a c hx hc ht =>

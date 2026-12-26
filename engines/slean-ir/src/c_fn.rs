@@ -299,6 +299,17 @@ pub enum Counts {
     Nothing { result_is_an_object: bool },
     /// It returns an element of an array, which the array still counts and nobody else does.
     Lends(Element),
+    /// It takes an array, the first object that it is given, and returns it changed: that very one if nothing else holds it, a copy
+    /// otherwise. So it asks for its count first, which it needs not where the array is known to be held once (spec 048 FR18), and
+    /// what it returns then is held once, too.
+    Changes {
+        /// Whether that is held once, with a count of 1, however the array was held. (Not where an index out of bounds changes
+        /// nothing: it returns what it was given. Nor from `lean_array_push`: slean's own leaves an array of several threads
+        /// that has one holder where it is, spec 010 FR53, with a count of -1.)
+        always: bool,
+    },
+    /// It returns a new object, which nothing else holds.
+    Makes,
     /// It counts, frees, stores or makes objects.
     Something,
 }
@@ -375,6 +386,56 @@ impl CFn {
             .chain(each(StringOp::ALL, CFn::String))
     }
 
+    /// The array that it only reads, as its place among the objects that it is given: it never counts it, never asks whether
+    /// anything else holds it, and keeps it nowhere, so that the array is after the call what it was, its count too. (An element
+    /// that it returns it counts, and that is another object. What it returns without counting it, [`Counts::Lends`] says.)
+    pub fn reads(self) -> Option<usize> {
+        match self {
+            CFn::Array(op) => match op {
+                ArrayOp::GetSize | ArrayOp::Size | ArrayOp::FGet | ArrayOp::UGet => Some(0),
+                // (before the array it is given what stands for an element that is not there)
+                ArrayOp::Get => Some(1),
+                ArrayOp::FGetBorrowed
+                | ArrayOp::UGetBorrowed
+                | ArrayOp::GetBorrowed
+                | ArrayOp::FSet
+                | ArrayOp::USet
+                | ArrayOp::Set
+                | ArrayOp::FSwap
+                | ArrayOp::USwap
+                | ArrayOp::Swap
+                | ArrayOp::Push
+                | ArrayOp::Pop
+                | ArrayOp::Empty => None,
+            },
+            CFn::Scalars(op) => match op {
+                ScalarsOp::Size
+                | ScalarsOp::BytesSize
+                | ScalarsOp::BytesFGet
+                | ScalarsOp::BytesUGet
+                | ScalarsOp::BytesGet
+                | ScalarsOp::FloatsSize
+                | ScalarsOp::FloatsFGet
+                | ScalarsOp::FloatsUGet
+                | ScalarsOp::FloatsGet => Some(0),
+                ScalarsOp::BytesFSet
+                | ScalarsOp::BytesUSet
+                | ScalarsOp::BytesSet
+                | ScalarsOp::BytesPush
+                | ScalarsOp::BytesEmpty
+                | ScalarsOp::FloatsFSet
+                | ScalarsOp::FloatsUSet
+                | ScalarsOp::FloatsSet
+                | ScalarsOp::FloatsPush
+                | ScalarsOp::FloatsEmpty => None,
+            },
+            CFn::Word(..) | CFn::Convert(..) | CFn::OfBool(_) | CFn::MixHash => None,
+            CFn::Float(..) | CFn::Math(..) => None,
+            CFn::OfFloat(..) | CFn::ToFloat(..) | CFn::ToOther(_) => None,
+            CFn::Nat(_) | CFn::Int(_) | CFn::String(_) => None,
+        }
+    }
+
     /// Whether it takes numbers alone and gives one, so that nothing in the heap makes a difference to it.
     pub fn on_numbers(self) -> bool {
         match self {
@@ -395,6 +456,7 @@ impl CFn {
             result_is_an_object: true,
         };
         let lends = |array, default| Counts::Lends(Element { array, default });
+        let changes = |always| Counts::Changes { always };
         match self {
             CFn::Word(_, op) => match op {
                 WordOp::ToNat | WordOp::ToInt => number,
@@ -459,18 +521,12 @@ impl CFn {
                 ArrayOp::Size => scalar,
                 ArrayOp::FGetBorrowed | ArrayOp::UGetBorrowed => lends(1, None),
                 ArrayOp::GetBorrowed => lends(2, Some(1)),
-                ArrayOp::FGet
-                | ArrayOp::UGet
-                | ArrayOp::Get
-                | ArrayOp::FSet
-                | ArrayOp::USet
-                | ArrayOp::Set
-                | ArrayOp::FSwap
-                | ArrayOp::USwap
-                | ArrayOp::Swap
-                | ArrayOp::Push
-                | ArrayOp::Pop
-                | ArrayOp::Empty => Counts::Something,
+                ArrayOp::FGet | ArrayOp::UGet | ArrayOp::Get => Counts::Something,
+                ArrayOp::FSet | ArrayOp::USet | ArrayOp::FSwap | ArrayOp::USwap | ArrayOp::Pop => {
+                    changes(true)
+                }
+                ArrayOp::Set | ArrayOp::Swap | ArrayOp::Push => changes(false),
+                ArrayOp::Empty => Counts::Makes,
             },
             CFn::Scalars(op) => match op {
                 ScalarsOp::BytesSize | ScalarsOp::FloatsSize => number,
@@ -483,14 +539,12 @@ impl CFn {
                 | ScalarsOp::FloatsGet => scalar,
                 ScalarsOp::BytesFSet
                 | ScalarsOp::BytesUSet
-                | ScalarsOp::BytesSet
                 | ScalarsOp::BytesPush
-                | ScalarsOp::BytesEmpty
                 | ScalarsOp::FloatsFSet
                 | ScalarsOp::FloatsUSet
-                | ScalarsOp::FloatsSet
-                | ScalarsOp::FloatsPush
-                | ScalarsOp::FloatsEmpty => Counts::Something,
+                | ScalarsOp::FloatsPush => changes(true),
+                ScalarsOp::BytesSet | ScalarsOp::FloatsSet => changes(false),
+                ScalarsOp::BytesEmpty | ScalarsOp::FloatsEmpty => Counts::Makes,
             },
             CFn::String(op) => match op {
                 StringOp::DecEq
@@ -540,7 +594,9 @@ mod tests {
                 Counts::Nothing {
                     result_is_an_object,
                 } => result_is_an_object,
-                Counts::Lends(_) | Counts::Something => true,
+                Counts::Lends(_) | Counts::Changes { .. } | Counts::Makes | Counts::Something => {
+                    true
+                }
             };
             assert_eq!(result == "lean_object*", object, "{symbol}: {}", c.ty);
         }

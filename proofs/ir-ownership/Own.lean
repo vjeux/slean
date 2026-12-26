@@ -18,3 +18,4 @@ import Own.Loop
 import Own.Replace
 import Own.Total
 import Own.LoopProg
+import Own.Once

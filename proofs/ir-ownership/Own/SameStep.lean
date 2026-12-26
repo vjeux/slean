@@ -11,13 +11,17 @@ structure Local (w : World) (f : String) : Prop where
       ∀ a, H a = none ∨ From H vs a → H3 a = H1 a
 
 /-- `f`, compiled elsewhere, looks at no count and takes none back: where more is counted it does the same, and what was there is there
-after it. -/
+after it. (`held`: so nothing is given it to be held once.) -/
 structure Unseeing (w : World) (f : String) : Prop where
+  held : ∀ vs, heldV (w.sig f).params vs = []
   same : ∀ {H vs H1 v} {d : Nat → Nat}, w.extern f H vs H1 v → (∀ a, H a = none → d a = 0) → w.extern f (raise d H) vs (raise d H1) v
   /-- One that takes numbers alone and gives one does the same whatever is in the heap, and leaves that as it is. -/
   numbers : ∀ {H vs H1 v}, (∀ p, p ∈ (w.sig f).params → p.obj = false) → (w.sig f).ret = false → w.extern f H vs H1 v →
     argsOk (w.sig f).params vs = true → (w.sig f).params.length = vs.length → isPtr v = false ∧ H1 = H ∧ ∀ H2, w.extern f H2 vs H2 v
   keeps : ∀ {H vs H1 v a}, w.extern f H vs H1 v → H a ≠ none → H1 a ≠ none
+
+theorem Unseeing.heldIn {w : World} {f} (h : Unseeing w f) (H vs) : HeldIn H (heldV (w.sig f).params vs) := by
+  rw [h.held]; intro a hm; cases hm
 
 section
 variable {P Q : Prog} {H Hv H' : Heap} {F : Nat → List V} {top : Nat} {W : Outside} {α : Nat → V} {e e' : Env} {s : Two}
@@ -93,7 +97,7 @@ theorem sameApply (hr : RelX P s H H' e e') {c : Both} {x o y ys u o' y' zs s2}
   rw [k3, raise_nil] at this; exact this
 
 /-- A call by both of a function that looks at no count, while counts are due. -/
-theorem blindCall (hw : SameWorld P Q) (hW : WorldOk P) (hext : ∀ f, P.fns f = none → (P.sig f).held = false) {c : Both}
+theorem blindCall (hw : SameWorld P Q) (hW : WorldOk P) {c : Both}
     (hsig : ∀ f σ, findSig f c.sigs = some σ → P.sig f = σ)
     (hr : RelX P s H H' e e') {x o f ys u o' f' zs s2 m r'} (hwait : s.wait = [])
     (hf : P.fns f = none) (hf' : Q.fns f = none) (hb : Unseeing P.toWorld f)
@@ -126,19 +130,20 @@ theorem blindCall (hw : SameWorld P Q) (hW : WorldOk P) (hext : ∀ f, P.fns f =
     rw [hn] at hd; cases hd
   | misgiven ha => rw [hsame] at ha; exact ⟨h2, rfl, by simp, fun _ => .misgiven ha, by simp⟩
   | miscounted hl' => rw [hsame] at hl'; exact absurd hl hl'
-  | @extern _ _ _ H1' v _ ha hl' hx =>
+  | unheld _ _ _ hh => rw [hsame] at hh; exact absurd hpre.held hh
+  | @extern _ _ _ H1' v _ ha hl' _ hx =>
     rw [hsame] at ha
     have hx : P.extern f H' (ys.map e.arg) H1' v := by rw [← show Q.extern = P.extern by rw [hw]]; exact hx
     refine ⟨h2, rfl, by simp, by simp, fun H2' v' he => ?_⟩
     cases he
-    refine ⟨raise (dueAt α s.settled.due) H1', .extern hf ha hl (by rw [hr2.due]; exact hb.same hx hz), fun ho => ?_⟩
-    obtain ⟨F2, top2, L, α', t2, _, hg⟩ := hk H1' v ⟨hW.extern hf hl hx hpre, fun h => by rw [hext f hf] at h; cases h⟩ ho
+    refine ⟨raise (dueAt α s.settled.due) H1', .extern hf ha hl (hb.heldIn _ _) (by rw [hr2.due]; exact hb.same hx hz), fun ho => ?_⟩
+    obtain ⟨F2, top2, L, α', t2, _, hg⟩ := hk H1' v (hW.extern hf hl hx hpre) ho
     exact let_next hr t2 hg h5 h4 h6 .refl fun r n a hm h0 ha => hb.keeps hx ((hr2.dueOk r n hm).2 h0 a ha)
 
 /-- A call by both of a function that sees only what it is given, while stores wait. -/
 theorem sameCall (hw : SameWorld P Q) (hW : WorldOk P) {c : Both} (hsig : ∀ f σ, findSig f c.sigs = some σ → P.sig f = σ)
     (hr : RelX P s H H' e e') {x o f ys u o' f' zs s2 m r'}
-    (hf : P.fns f = none) (hf' : Q.fns f = none) (hext : (P.sig f).held = false) (hlocal : Local P.toWorld f)
+    (hf : P.fns f = none) (hf' : Q.fns f = none) (hlocal : Local P.toWorld f)
     (hun : ((findSig f c.sigs).all fun σ => σ.params.all fun p => !p.untouched) = true) (h10 : s.noDue = true)
     (h : sameStep c s (.vdecl x o (.call f ys)) (.vdecl u o' (.call f' zs)) = .ok s2)
     (hrun : Run Q m (.call f' H' (zs.map e'.arg)) r') :
@@ -169,11 +174,11 @@ theorem sameCall (hw : SameWorld P Q) (hW : WorldOk P) {c : Both} (hsig : ∀ f 
     obtain ⟨p1, h12, h11⟩ := bind_ok h11
     obtain ⟨ws, h13, h11⟩ := bind_ok h11
     rw [heldStill_none hun] at h11
-    -- (a C function promises no result held once)
-    simp only [reopen, List.foldl_nil, hext, Bool.false_eq_true, ite_false] at h11
+    simp only [reopen, List.foldl_nil] at h11
     split at h11
     · cases h11
-    obtain ⟨rfl, rfl⟩ : q1 = (result p1 o { own := 1 }).1 ∧ w1 = (result p1 o { own := 1 }).2 := by
+    obtain ⟨rfl, rfl⟩ : q1 = (result p1 o { own := 1, once := (P.sig f).held }).1 ∧
+        w1 = (result p1 o { own := 1, once := (P.sig f).held }).2 := by
       rw [Except.ok.inj h11]; exact ⟨rfl, rfl⟩
     obtain ⟨hl, F1, t1, _, f1, d1, hlen, hpre, _⟩ := call_ok (tidy_ok hr.sat).1 h12 h13
     rw [heldStill_none hun] at hpre
@@ -206,7 +211,12 @@ theorem sameCall (hw : SameWorld P Q) (hW : WorldOk P) {c : Both} (hsig : ∀ f 
       rw [← hsame] at ha
       exact ⟨h2, rfl, by simp, fun _ => .misgiven ha, by simp⟩
     | miscounted hl' => rw [← hsame] at hl'; exact absurd hl hl'
-    | @extern _ _ _ H1' v _ ha hl' hx =>
+    | unheld _ ha hl' hh =>
+      rw [← hsame] at ha hh
+      refine absurd (fun a hm => ?_) hh
+      obtain ⟨c, hc, h1⟩ := hpre.held a hm
+      exact ⟨c, by rw [((From.root (heldV_mem hm)).hidden hpre hno hl ha hr.waits hpr).2.2]; exact hc, h1⟩
+    | @extern _ _ _ H1' v _ ha hl' _ hx =>
       rw [← hsame] at ha
       have hx : P.extern f H' (ys.map e.arg) H1' v := by
         have : Q.extern = P.extern := by rw [hw]
@@ -215,10 +225,11 @@ theorem sameCall (hw : SameWorld P Q) (hW : WorldOk P) {c : Both} (hsig : ∀ f 
         fun a => hr.waits.dead.symm
       refine ⟨h2, rfl, by simp, by simp, fun H2' v' he => ?_⟩
       cases he
-      refine ⟨Hv1, .extern hf ha hl k1, fun ho => ?_⟩
-      obtain ⟨F2, top2, L, t2, _⟩ := after_ok t1 f1 d1 (fun _ h => by cases h) (hW.extern hf hl k1 hpre)
-      obtain ⟨α', t3, hw1, hg⟩ := result_ok t2 ho
-      have hg : Grows α s.p α' ((result p1 o { own := 1 }).1.bind x (result p1 o { own := 1 }).2) :=
+      refine ⟨Hv1, .extern hf ha hl hpre.held k1, fun ho => ?_⟩
+      obtain ⟨F2, top2, L, t2, _⟩ := after_ok t1 f1 d1 (fun _ h => by cases h) (hW.extern hf hl k1 hpre).1
+      obtain ⟨α', t3, hw1, hg⟩ := result_held_ok t2 ho (hW.extern hf hl k1 hpre).2
+      have hg : Grows α s.p α' ((result p1 o { own := 1, once := (P.sig f).held }).1.bind x
+          (result p1 o { own := 1, once := (P.sig f).held }).2) :=
         ⟨by have := hg.1; simp only [St.objs_bind]; omega, fun r hr => hg.2 r (by omega)⟩
       have := let_next hr (bind_env t3 hw1) hg h5 h4 h6 (H1' := H1') ?_ (by rw [hdue]; intro _ _ _ h; cases h)
       · rw [hdue] at this

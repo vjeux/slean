@@ -1238,6 +1238,8 @@ pub struct Jit {
     /// spec 015 FR25: the constructors of the function being defined that live in its stack frame
     /// ([`Judged::frame`]).
     stack_ctors: crate::code::FxSet<VarId>,
+    /// The function being defined, and which of its calls [`Judged::once`] finds, once anybody asks ([`Jit::once`]).
+    judged: Option<(Judged, std::cell::OnceCell<crate::code::FxSet<VarId>>)>,
     /// spec 015 FR24: which parameters of the functions compiled together leave what they are given untouched.
     promises: Arc<escape::Promises>,
     /// spec 015 FR23: the placeholders of the constructors scalar replacement removed, where the
@@ -1762,6 +1764,7 @@ impl Jit {
             mv: FxMap::default(),
             mv_returns: None,
             stack_ctors: Default::default(),
+            judged: None,
             promises: Default::default(),
             alloc_charges: Default::default(),
             meant: Default::default(),
@@ -2411,6 +2414,7 @@ impl Jit {
             jumps,
             stack: sorted(&self.stack_ctors),
             returned: self.mv_returns.as_ref().map(|l| l.ctors.clone()),
+            once: self.once().map_or(Vec::new(), sorted),
         };
         let path = if !self.is_aot() {
             ir_dump::Path::Jit
@@ -2535,9 +2539,19 @@ impl Jit {
         let reused = self.reuse_cells(d);
         let d = reused.as_ref().unwrap_or(d);
         self.stack_ctors.clone_from(d.frame());
+        self.judged = Some((d.clone(), Default::default()));
         let r = self.define_judged(d.decl(), func, how);
         self.stack_ctors.clear();
+        self.judged = None;
         r
+    }
+
+    /// spec 048 FR18: the calls of the function being defined that change an array which nothing else holds ([`Judged::once`]), so that
+    /// what is lowered in their place needs not ask. Few functions have a call that could be one: where the first is lowered, all are
+    /// worked out.
+    fn once(&self) -> Option<&crate::code::FxSet<VarId>> {
+        let (d, once) = self.judged.as_ref()?;
+        Some(once.get_or_init(|| d.once(&|f: &Name| self.called(f))))
     }
 
     /// The code of `d`, which a [`Judged`] has, for `func`, which is called as `how`.
