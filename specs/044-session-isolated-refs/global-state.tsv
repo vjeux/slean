@@ -1237,7 +1237,6 @@ slean-lean	meta::meta_tactic::unify_eq	ELIM_OFFSET	static	immutable	LeanStatic: 
 slean-lean	meta::realize	DEPTH	thread-local	thread	how many realize_const calls run on this thread
 slean-lean	meta::realize	REALIZED	thread-local	thread	the state of the call running on this thread, set on entry and restored or cleared when it returns (the constants realize_const was asked for while recording_realized runs)
 slean-lean	meta::arena	DEPTH	thread-local	thread	the nesting depth of the native engines' questions on this thread
-slean-lean	meta::arena	DIAGNOSTICS_RERUN	thread-local	thread	whether this thread's questions are mkUnfoldAxiomsNote's check again (spec 027 FR20): set for that one synchronous call by rerun_with_diagnostics and put back after it
 slean-lean	meta::arena	SETUP_NS	atomic	process	statistics, read only for a log
 slean-lean	meta::arena	STATS	lock	process	statistics (SLEAN_LOG), read only for a log
 slean-lean	meta::arena::native_stats_on	ON	once	immutable	a debug setting read once from the process environment or configuration, before any session

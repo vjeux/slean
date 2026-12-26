@@ -194,10 +194,6 @@ pub struct Checker<'a, C> {
     pub context: u32,
     /// What is counted, under `diagnostics`.
     pub counts: Option<Counts>,
-    /// Whether the kept `whnf` results of closed terms answer while unfoldings are counted: those
-    /// of the run a question repeats under `diagnostics`, which Meta's cache would hold (spec 027
-    /// FR43).
-    pub repeats_run: bool,
     /// `zetaDeltaFVarIds`, while Meta tracks them (`trackZetaDelta`).
     pub zeta_track: Option<ZetaDeltaFVars>,
     /// Moves whenever a computation reads a metavariable other than its term's own expression
@@ -322,7 +318,6 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
             lctx: Vec::new(),
             context: 0,
             counts: None,
-            repeats_run: false,
             zeta_track,
             mvar_reads: 0,
             facts: facts.unwrap_or_default(),
@@ -1083,8 +1078,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
             key => key.filter(|_| !diag || !open),
         };
         // (Under `diagnostics` Meta's cache alone answers: see below.)
-        let metas = diag && !self.repeats_run;
-        let known = key.and_then(|key| match metas {
+        let known = key.and_then(|key| match diag {
             false => self.facts.find(Asked::Whnf, key),
             true => self.facts.find_metas(Asked::Whnf, key),
         });

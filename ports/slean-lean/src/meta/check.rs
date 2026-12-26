@@ -331,11 +331,7 @@ pub fn mk_unfold_axioms_note(
                             true,
                         )
                     },
-                    &|m| {
-                        crate::meta::arena::rerun_with_diagnostics(|| {
-                            m.is_def_eq(g.clone(), e.clone())
-                        })
-                    },
+                    &|m| m.is_def_eq(g.clone(), e.clone()),
                 )
                 .map(drop)
             },
