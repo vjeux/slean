@@ -11,5 +11,8 @@ slean-base = { path = "../slean-base" }
 smallvec = { workspace = true }
 hashbrown = { workspace = true }
 
+[dev-dependencies]
+slean-test-env = { path = "../slean-test-env" }
+
 [target.'cfg(unix)'.dependencies]
 libc = { workspace = true }
