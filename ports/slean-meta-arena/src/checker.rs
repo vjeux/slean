@@ -948,6 +948,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
 
     /// Weak head normal form without delta reduction (`whnf_core`).
     pub fn whnf_core(&mut self, e: ExprId) -> R<ExprId> {
+        self.ctx.called(crate::beats::WHNF_CORE);
         let e = match easy_cases(self, e)? {
             Easy::Done(e) => return Ok(e),
             Easy::Hard(e) => e,
@@ -1096,6 +1097,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
             Easy::Done(e) => return Ok(e),
             Easy::Hard(e) => e,
         };
+        self.ctx.called(crate::beats::WHNF);
         let diag = self.shows_steps();
         let closed = self.metas_cache_takes(e);
         let key = match self.keyed(e) {
@@ -1211,6 +1213,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
             }
             match C::delta(self, t1)? {
                 crate::ctx::Delta::To(next) => {
+                    self.ctx.called(crate::beats::UNFOLD);
                     // `whnfImp` of it, which begins with the easy cases: what a metavariable, a `let`'s variable or
                     // metadata stands for is what it looks for in its cache.
                     self.check_rec_depth()?;
@@ -1245,6 +1248,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
     /// with: its frame ([`Checker::with_inc_rec_depth`], [`Checker::whnf`] gives it back) and check.
     fn whnf_again(&mut self) -> R<()> {
         self.inc_rec_depth()?;
+        self.ctx.called(crate::beats::WHNF);
         C::check_whnf(self, Spent::Step)
     }
 
@@ -1298,6 +1302,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
     /// `projectCore? c idx` (Lean/Meta/WHNF.lean): the field of `c`, an application of a constructor or a literal,
     /// of whatever structure it is: only the kernel asks for the one that the projection names.
     pub fn project_core(&mut self, c: ExprId, idx: u32) -> R<Option<ExprId>> {
+        self.ctx.called(crate::beats::PROJECT);
         let c = self.to_ctor_if_lit(c)?;
         let (mk, args) = self.spine(c);
         let ExprView::Const(mk_name, _) = self.view(mk) else {
