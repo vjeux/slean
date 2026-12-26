@@ -1054,7 +1054,7 @@ fn growth(
     };
     let mut results = report.results.clone();
     for _ in 0..AGAIN {
-        let files = to_measure_again(&results);
+        let files = to_measure_again(KNOWN, &results);
         if files.is_empty() {
             break;
         }
@@ -1080,7 +1080,7 @@ fn growth(
         .map(|r| r.id.as_str())
         .filter(|id| !is_nearly_wrong(&results, id))
         .collect();
-    let (wrong, right) = besides_known(wrong, &measured);
+    let (wrong, right) = besides_known(KNOWN, wrong, &measured);
     for (file, why) in KNOWN.iter().filter(|(k, _)| !right.contains(k)) {
         println!("known: {file}: {why}");
     }
