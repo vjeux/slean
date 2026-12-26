@@ -1617,51 +1617,209 @@ fn holds_address_of(path: &Path, sym: &str, prefix: &str) -> bool {
 }
 
 /// spec 015 FR56: a constant built from literals alone is static data, read as its address, in a
-/// shim's object and in an executable's: the object lays out `Tpkg.small`'s tree
-/// (`_slean_ground_…`), its variable, which other modules read, holds the tree's address from the
-/// start, and it has no cold function, where a constant a call computes (`Tpkg.computed`) keeps
-/// its own. Its variable was zero-filled, which dropped the address' relocation: another module
+/// shim's object and in an executable's: the object lays out what `Tpkg.small` and the others are
+/// (`_slean_ground_…`), their variables, which other modules read, hold the objects' addresses from
+/// the start, and they have no cold functions, where a constant a call computes (`Tpkg.computed`)
+/// keeps its own. Its variable was zero-filled, which dropped the address' relocation: another module
 /// read null (perf-jit's Cedar, cb-select and cb-sigma-iterator crashed at startup, Std reading
 /// Init's `stdRange`).
 #[test]
 fn a_ground_constant_is_static_data() {
     let src = "inductive Tpkg.T where\n  | leaf\n  | node (l r : Tpkg.T)\n\n\
-               def Tpkg.small : Tpkg.T := .node .leaf .leaf\n\n\
-               @[noinline] def Tpkg.f (n : Nat) : Nat := n + 1\n\n\
-               def Tpkg.computed : Nat := Tpkg.f 41\n\n\
+               def Tpkg.small : Tpkg.T := .node .leaf .leaf\n\
+               def Tpkg.name : Lean.Name := `a.b\n\
+               def Tpkg.numbers : Array Nat := #[1, 2]\n\
+               def Tpkg.bytes : ByteArray := ⟨#[1, 2]⟩\n\
+               structure Tpkg.S where\n  s : String\n  n : UInt64\n  b : Bool\n\
+               def Tpkg.mixed : Tpkg.S := ⟨\"s\", 1, true⟩\n\
+               @[noinline] def Tpkg.f (n : Nat) : Nat := n + 1\n\
+               @[noinline] def Tpkg.g (s : String) (n : Nat) : Nat := s.length + n\n\
+               def Tpkg.closed : Option (Nat → Nat) := some (Tpkg.g \"s\")\n\
+               def Tpkg.computed : Nat := Tpkg.f 41\n\
+               def Tpkg.held : List Nat := [Tpkg.computed]\n\
                @[noinline] def Tpkg.pick (b : Bool) : Tpkg.T := if b then Tpkg.small else .leaf\n";
     let has = |names: &[String], prefix: &str, of: &str| {
         names
             .iter()
-            .any(|n| n.starts_with(prefix) && n.contains(of))
+            .any(|n| n.starts_with(prefix) && n.ends_with(of))
     };
     for (kind, (dir, object)) in [
         ("shim", shims_object_of("ground", src)),
         ("executable", module_object_of("ground", src)),
     ] {
         let names = symbol_names(&object);
-        assert!(
-            has(&names, "_slean_ground_", "Tpkg_small"),
-            "{kind}: Tpkg.small's tree is static data"
-        );
-        assert!(
-            holds_address_of(
-                &object,
-                "lp_tpkg_Tpkg_small",
-                "_slean_ground_lp_tpkg_Tpkg_small"
-            ),
-            "{kind}: Tpkg.small's variable holds its tree's address"
-        );
-        assert!(
-            !has(&names, "_slean_cold_", "Tpkg_small"),
-            "{kind}: no cold function for Tpkg.small"
-        );
-        assert!(
-            has(&names, "_slean_cold_", "Tpkg_computed"),
-            "{kind}: Tpkg.computed keeps its cold function"
-        );
+        for of in ["small", "name", "numbers", "bytes", "mixed", "closed"] {
+            let of = format!("lp_tpkg_Tpkg_{of}");
+            assert!(
+                holds_address_of(&object, &of, "_slean_ground_lp_tpkg_Tpkg_"),
+                "{kind}: {of} holds its object's address"
+            );
+            assert!(
+                !has(&names, "_slean_cold_", &of),
+                "{kind}: no cold function for {of}"
+            );
+        }
+        for of in ["computed", "held"] {
+            assert!(
+                has(&names, "_slean_cold_", &format!("Tpkg_{of}")),
+                "{kind}: Tpkg.{of} keeps its cold function"
+            );
+        }
         let _ = std::fs::remove_dir_all(&dir);
     }
+}
+
+/// What an object's data at the symbol `at` says of the object of Lean's there, by its header, its words and what these refer to.
+fn shown(
+    file: &object::File<'_>,
+    at: &object::Symbol<'_, '_>,
+    plus: u64,
+    name: &dyn Fn(&str) -> String,
+) -> String {
+    use object::{Object, ObjectSection, ObjectSymbol, RelocationTarget, SectionKind};
+    let section = file.section_by_index(at.section_index().unwrap()).unwrap();
+    let from = at.address() + plus;
+    let bytes = &section.data().unwrap()[(from - section.address()) as usize..];
+    let referred = |offset: u64| {
+        let relocations = section.relocations();
+        let mut there = relocations.filter(|(off, _)| *off == from + offset);
+        there.next().map(|(_, r)| {
+            let RelocationTarget::Symbol(s) = r.target() else {
+                panic!("a relocation of no symbol");
+            };
+            let s = file.symbol_by_index(s).unwrap();
+            let addend = match r.has_implicit_addend() {
+                true => 0,
+                false => r.addend(),
+            };
+            (s, addend as u64)
+        })
+    };
+    // (a field: a small number, or the object that it refers to)
+    let word = |offset: usize| u64::from_le_bytes(bytes[offset..][..8].try_into().unwrap());
+    let field = |offset: usize| match referred(offset as u64) {
+        Some((s, plus)) => shown(file, &s, plus, name),
+        None => format!("{}", word(offset) as i64 >> 1),
+    };
+    let fields = |from: usize, n: usize| {
+        let all = (0..n).map(|i| field(from + 8 * i)).collect::<Vec<_>>();
+        all.join(" ")
+    };
+    assert_eq!(bytes[..4], [0; 4], "a count");
+    let size = u16::from_le_bytes([bytes[4], bytes[5]]) as usize;
+    let (other, tag) = (bytes[6] as usize, bytes[7]);
+    let said = |what: String| format!("[{size} {what}]");
+    match tag {
+        249 => {
+            let (n, room, length) = (word(8) as usize, word(16), word(24));
+            assert_eq!(room as usize, n);
+            said(format!(
+                "{length} {:?}",
+                std::str::from_utf8(&bytes[32..32 + n]).unwrap()
+            ))
+        }
+        246 => said(format!(
+            "{} of {}: {}",
+            word(8),
+            word(16),
+            fields(24, word(8) as usize)
+        )),
+        248 => said(format!(
+            "{} of {}, {other}: {:?}",
+            word(8),
+            word(16),
+            &bytes[24..24 + word(8) as usize]
+        )),
+        245 => {
+            let of = referred(8).map(|(s, plus)| {
+                let code = |t: &object::Symbol<'_, '_>| {
+                    t.section_index() == s.section_index() && t.address() == s.address() + plus
+                };
+                let is_section = s.kind() == object::SymbolKind::Section;
+                let mut functions = file
+                    .symbols()
+                    .filter(|t| t.kind() == object::SymbolKind::Text);
+                let s = if is_section {
+                    functions.find(code).unwrap()
+                } else {
+                    s
+                };
+                name(s.name().unwrap())
+            });
+            let (arity, fixed) = (bytes[16], bytes[18] as usize);
+            said(format!(
+                "{} takes {arity}: {}",
+                of.unwrap(),
+                fields(24, fixed)
+            ))
+        }
+        _ => {
+            let numbers = &bytes[8 + 8 * other..size];
+            assert!(section.kind() != SectionKind::UninitializedData && tag < 244);
+            said(format!("C{tag} {} {numbers:?}", fields(8, other)))
+        }
+    }
+}
+
+/// spec 015 FR56: a constant that's data in the C that Lean's compiler makes of a module is data in ours, and the same: each object's
+/// header, its fields, its numbers, and the function of a closure.
+#[test]
+fn a_ground_constant_is_what_it_is_in_c() {
+    use object::{Object, ObjectSymbol};
+    let of = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../tests/lean/adversarial/ir/ground_constants.lean");
+    let text = std::fs::read_to_string(of).unwrap();
+    let text = text.replace("#eval main", "");
+    let (dir, ours) = module_object_of("groundc", &text);
+    let sysroot = slean_test_env::stock_toolchain().unwrap();
+    let c = dir.join("c.o");
+    run(users_command(sysroot.join("bin").join("leanc"))
+        .args(["-c", "-o"])
+        .arg(&c)
+        .arg(dir.join(".lake/build/ir/Tpkg/T.c")));
+    let [ours, stock] = [&ours, &c].map(|f| std::fs::read(f).unwrap());
+    let [ours, stock] = [&ours, &stock].map(|b| object::File::parse(&**b).unwrap());
+    let plain = |n: &str| n.to_string();
+    let mut kinds = std::collections::BTreeMap::new();
+    let mut wrong = Vec::new();
+    for s in stock.symbols() {
+        let Some(of) = s.name().ok().and_then(|n| n.strip_suffix("_value")) else {
+            continue;
+        };
+        let theirs = shown(&stock, &s, 0, &plain);
+        // (the variable of the constant, which holds the object's address)
+        let variable = ours.symbols().find(|t| t.name() == Ok(of));
+        let held = variable.and_then(|t| holds(&ours, &t));
+        let mine = held.map(|(o, plus)| shown(&ours, &o, plus, &plain));
+        let kind = theirs.split_whitespace().nth(1).unwrap().to_string();
+        *kinds.entry(kind).or_insert(0) += 1;
+        if mine.as_ref() != Some(&theirs) {
+            wrong.push(format!("{of}:\n  C:    {theirs}\n  ours: {mine:?}"));
+        }
+    }
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+    assert!(
+        kinds.values().sum::<usize>() > 90 && kinds.len() > 15,
+        "{kinds:?}"
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// What the variable `at` of an object file refers to.
+fn holds<'d, 'f>(
+    file: &'f object::File<'d>,
+    at: &object::Symbol<'d, 'f>,
+) -> Option<(object::Symbol<'d, 'f>, u64)> {
+    use object::{Object, ObjectSection, ObjectSymbol, RelocationTarget};
+    let section = file.section_by_index(at.section_index()?).ok()?;
+    let mut there = section
+        .relocations()
+        .filter(|(off, _)| *off == at.address());
+    let (_, r) = there.next()?;
+    let RelocationTarget::Symbol(s) = r.target() else {
+        return None;
+    };
+    Some((file.symbol_by_index(s).ok()?, r.addend() as u64))
 }
 
 /// spec 015 FR57: a function refers to each symbol once, and to one per constant it reads.
