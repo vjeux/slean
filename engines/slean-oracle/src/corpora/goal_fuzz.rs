@@ -677,6 +677,80 @@ fn program(seed: u64, i: usize) -> String {
     format!("{ABOUT}{goals}")
 }
 
+/// What a line of the program says of its goal, which it names first.
+struct Said<'a> {
+    goal: &'a str,
+    /// What the tactic said, and what's left of the theorem.
+    says: &'a str,
+    /// How long all of that is, and its hash.
+    whole: &'a str,
+    /// How many names it took, and how many macro scopes.
+    names: &'a str,
+    scopes: &'a str,
+}
+
+impl Said<'_> {
+    fn read(line: &str) -> Option<Said<'_>> {
+        let (goal, says) = line.split_once(" says ")?;
+        let (says, names) = says.strip_suffix(") names)")?.rsplit_once(", (")?;
+        let (names, scopes) = names.split_once(", ")?;
+        let (says, whole) = says.rsplit_once(" (")?;
+        whole.split_once(" characters, ").is_some().then_some(Said {
+            goal,
+            says,
+            whole,
+            names,
+            scopes,
+        })
+    }
+
+    /// Whether it's `grind` that didn't prove it: what it says of that is an error, which comes first and leaves `sorry` in the place of a proof.
+    /// (The term is written on more than one line where it's long.)
+    fn grind_gives_up(&self) -> bool {
+        let sorry = |w: &str| w == "sorry))" || w == "sorry)";
+        self.says.starts_with("`grind` has failed") && self.says.split_whitespace().any(sorry)
+    }
+}
+
+/// Whether stock Lean's line and slean's of a goal differ in what is known of Lean 4.37 and in nothing else:
+/// - Where both say and leave the same, to the last character, slean may have taken more names or fewer. Lean 4.37's cache of types
+///   (`BudgetedCache`) gives up a comparison after 64 steps, and a type that it has lost is worked out again, with new names: at a `match` with
+///   three alternatives, say, whose body Lean makes anew each time it tries another equation. slean's engine has one term for both and finds
+///   the type.
+/// - Where `grind` gives up on both sides, it may do so at another limit or with other goals left. The goals are asked under `maxHeartbeats
+///   8000`: where official Lean's `grind` runs out of them inside a solver it goes on without a word. slean counts fewer heartbeats for the same
+///   work and comes further, up to `ringSteps`.
+///
+/// What is proved, by which term, and what any other tactic says is compared as on every version. (By kind and not by question: each number
+/// draws other goals. How many there may be, [`MOST_KNOWN`] says.)
+pub fn is_known(id: &str, theirs: &str, ours: &str) -> bool {
+    if !id.starts_with("goal-fuzz/G") {
+        return false;
+    }
+    let (Some(a), Some(b)) = (Said::read(theirs), Said::read(ours)) else {
+        return false;
+    };
+    let names_alone = (a.says, a.whole) == (b.says, b.whole) && a.names != b.names;
+    let as_known = names_alone || a.grind_gives_up() && b.grind_gives_up();
+    // (on any other version such a line is a find)
+    slean_base::lean_release::MINOR == 37 && a.goal == b.goal && a.scopes == b.scopes && as_known
+}
+
+/// How many of a whole run's lines may be excused so: 3 in 100. (On Lean 4.37.0, Dec 26, 2026, with ten numbers: 70 to 99 of 4,000.)
+const MOST_KNOWN: usize = FILES * EACH * 3 / 100;
+
+/// An error where in a run of so many `files`, if that's all of them, more lines are excused than [`MOST_KNOWN`].
+pub fn known_in_bounds(files: usize, known: usize) -> Result<(), String> {
+    let more = known.saturating_sub(MOST_KNOWN);
+    if files < FILES || more == 0 {
+        return Ok(());
+    }
+    Err(format!(
+        "{known} of {} goals differ in what is known of Lean 4.37, {more} more than may (spec 027 FR72)",
+        FILES * EACH
+    ))
+}
+
 pub struct GoalFuzz;
 
 impl Corpus for GoalFuzz {
@@ -738,6 +812,50 @@ impl Corpus for GoalFuzz {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// spec 027 FR72: on Lean 4.37 another count of names is excused where all else is the same, and `grind`'s giving up on both sides however it says
+    /// so. A goal that one side alone proves is not, nor another proof, nor another tactic's words, nor another goal's line.
+    #[test]
+    fn what_is_known_of_4_37_excuses_names_and_two_failures_alone() {
+        let line = |goal: &str, says: &str, hash: u64, names: &str| {
+            format!("3: theorem {goal} says {says} (70 characters, {hash}, ({names}) names)")
+        };
+        let is = |a: &str, b: &str| is_known("goal-fuzz/G007.lean", a, b);
+        let proof = "T : 1 = 1 := (some rfl) (5, (some 7))";
+        let a = line("T : 1 = 1 := by grind", proof, 11, "707, 3");
+        assert!(is(&a, &line("T : 1 = 1 := by grind", proof, 11, "702, 3")));
+        assert!(is(&a, &line("T : 1 = 1 := by grind", proof, 11, "709, 3")));
+        let other = "T : 1 = 1 := (some (Eq.refl 1)) (5, (some 9))";
+        for b in [
+            line("T : 1 = 1 := by grind", proof, 11, "702, 4"),
+            line("T : 1 = 1 := by grind", other, 11, "702, 3"),
+            line("T : 1 = 1 := by grind", proof, 12, "702, 3"),
+            line("T : 1 = 1 := by simp", proof, 11, "702, 3"),
+            "3: theorem T : 1 = 1 := by grind comes to the limit of heartbeats".into(),
+            "3: theorem T : 1 = 1 := by grind says nothing".into(),
+        ] {
+            assert!(!is(&a, &b) && !is(&b, &a), "{b}");
+        }
+        let up = |at: &str| {
+            format!(
+                "`grind` has failed{at}, use `+verbose` ⏎ T : P := (some (fun h => sorry)) (5, (some 8))"
+            )
+        };
+        let (up, at) = (up(""), up(" after reaching the threshold `(gen := 8)`"));
+        let of = |says: &str| line("T : P := by grind", says, 13, "9, 3");
+        assert!(is(&of(&up), &of(&at)) && is(&of(&at), &of(&up)));
+        let simp = "Tactic `simp` failed ⏎ T : P := (some (fun h => sorry)) (5, (some 8))";
+        // (`grind` said that it gave up, and something behind it proved the goal)
+        let after = "`grind` has failed ⏎ T : P := (some rfl) (5, (some 7))";
+        for b in [proof, simp, after] {
+            assert!(!is(&of(&up), &of(b)) && !is(&of(b), &of(&up)), "{b}");
+        }
+        assert!(!is_known(
+            "meta-fuzz/Q01.lean",
+            &a,
+            &line("T : 1 = 1 := by grind", proof, 11, "702, 3")
+        ));
+    }
 
     /// spec 027 FR72: a seed's goals are the same on every run, and others than another file's and another seed's; each is a line of its own
     /// with nothing left to be filled in; and there are some of each family, for many tactics.

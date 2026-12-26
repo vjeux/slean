@@ -2841,7 +2841,10 @@ fn check_cmd(ctx: &Ctx, item: &Item, t: &CmdTask) -> Result<ItemResult, String> 
         }
     } else if let Some(apart) = (t.output == OutputMode::Questions && s.exit == r.exit)
         .then(|| {
-            let is_known = |a: &str, b: &str| crate::corpora::meta_fuzz::is_known(&item.id, a, b);
+            let is_known = |a: &str, b: &str| {
+                crate::corpora::meta_fuzz::is_known(&item.id, a, b)
+                    || crate::corpora::goal_fuzz::is_known(&item.id, a, b)
+            };
             questions_apart(&r.output, &s.output, is_known)
         })
         .flatten()
