@@ -2459,7 +2459,15 @@ pub fn install() {
     interp::set_evaluations(interp::Evaluations {
         evaluate: |f| slean_rt::second_stack::evaluate(f).is_some(),
         leave: slean_rt::second_stack::leave,
+        end_main: |says| {
+            if slean_rt::stack_overflow::runs_main() {
+                abi::print_error(says);
+                slean_rt::ending::process_exit(1)
+            }
+        },
     });
+    let says = interp::deep_recursion();
+    slean_rt::stack_overflow::on_deep_recursion(slean_ir::jit::users::has, &says);
     slean_rt::object::on_incomplete_case(interp::raise_incomplete_case);
     for note in [
         interp::note,
@@ -2631,7 +2639,7 @@ unsafe fn run_main(i: &Interp, f: FnId, args: Obj) -> interp::IResult<u32> {
 /// `runMain (env : @& Environment) (opts : @& Options) (args : @& List String) : BaseIO UInt32`.
 ///
 /// An error escapes Lean's `runMain` in C++ and ends the process after printing it; here it is
-/// printed the same way and `runMain` returns 1.
+/// printed the same way and `runMain` returns 1. A stack overflow's ends the process where it is (spec 010 FR103).
 ///
 /// # Safety
 /// Called by Lean's compiled code with valid borrowed objects.
@@ -2643,8 +2651,9 @@ pub unsafe extern "C-unwind" fn lean_eval_main(env: Obj, opts: Obj, args: Obj) -
         // `run_main(env, opts, args)` passes `name("main")` to `with_interpreter`.
         let n = cpp_name("main");
         let main = catch(|| Ok(asked_for(env, opts, intern(&Name::from_dotted("main")))));
-        let r =
-            main.and_then(|f| with_lean_env(env, opts, f, |i| i.catch(|| run_main(i, f, args))));
+        let r = slean_rt::stack_overflow::running_main(|| {
+            main.and_then(|f| with_lean_env(env, opts, f, |i| i.catch(|| run_main(i, f, args))))
+        });
         drop(n);
         match r {
             Ok(code) => code,

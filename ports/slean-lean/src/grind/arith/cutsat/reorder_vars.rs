@@ -210,11 +210,10 @@ fn cmp(infos: &[Info], x: usize, y: usize) -> Ordering {
         .then(x.cmp(&y))
 }
 
-/// `sortVars infos` (private): the variables sorted by `cmp` (a total order, so any sort gives
-/// Lean's `qsort` result).
+/// `sortVars infos` (private): the variables sorted by `cmp`.
 fn sort_vars(infos: &[Info]) -> Vec<usize> {
     let mut r: Vec<usize> = (0..infos.len()).collect();
-    r.sort_by(|&x, &y| cmp(infos, x, y));
+    slean_base::sort::qsort(&mut r, |&x, &y| cmp(infos, x, y).is_lt());
     r
 }
 

@@ -300,10 +300,9 @@ pub mod search {
                 break;
             }
         }
-        // `List.mergeSort (fun c1 c2 => c1.kind.prio >= c2.kind.prio)`: stable, so equal to a stable
-        // sort by descending priority.
-        let mut candidates = candidates;
-        candidates.sort_by(|c1, c2| prio_of(c2.0).cmp(&prio_of(c1.0)));
+        // `List.mergeSort (fun c1 c2 => c1.kind.prio >= c2.kind.prio)`
+        let candidates =
+            slean_base::sort::merge_sort(candidates, |c1, c2| prio_of(c1.0) >= prio_of(c2.0));
         let term_arg_prio = prio_of(CandidateKind::TermArg);
         let has_high_prio_candidate = candidates.iter().any(|c| prio_of(c.0) > term_arg_prio);
         for (kind, app_stx) in candidates {

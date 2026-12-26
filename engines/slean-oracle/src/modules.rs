@@ -12,6 +12,7 @@ use crate::slean;
 use crate::toolchain;
 use serde::{Deserialize, Serialize};
 use slean_base::part::Part;
+use slean_ir::load::ModuleIr;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering::Relaxed};
 use std::time::Duration;
@@ -319,8 +320,8 @@ fn hashes_of(outs: &[(String, PathBuf)]) -> Result<Vec<(String, String)>, String
             continue;
         }
         // spec 040 FR58: an `.olean` part is kept under its hash, to be opened as a module; spec 001
-        // DEC-9: the `.ir` and `.ir.sig` too, to compare the IR.
-        if name.starts_with("olean") || name.starts_with("ir") {
+        // DEC-9: the `.ir` and `.ir.sig` too, to compare the IR, and the C, to compare it where the IR has other numbers.
+        if name.starts_with("olean") || name.starts_with("ir") || name == "c" {
             let bytes = std::fs::read(p).map_err(|e| format!("{}: {e}", p.display()))?;
             let hex = crate::hash::bytes(&bytes).hex();
             crate::olean_store::put(&hex, &bytes);
@@ -388,7 +389,7 @@ fn differing_outputs(a: &[(String, String)], b: &[(String, String)]) -> Vec<Stri
         .collect()
 }
 
-/// The end of a difference whose `.olean` parts were not kept on a side.
+/// The end of a difference whose `.olean` parts, or its C, were not kept on a side.
 const NOT_KEPT: &str = "(no kept copy to compare as a module)";
 
 /// What's said of a module's `.olean` files that aren't the reference's for the reason `why`.
@@ -409,8 +410,9 @@ struct Differences {
 
 /// The outputs that differ between two compilations of one module (spec 040 FR58, spec 001
 /// DEC-8): `.olean` parts whose bytes differ are none when `slean_olean::equiv` finds the same
-/// module in the parts kept in `store`, nor an `.ir` or a `.c` whose module's IR differs by the
-/// renumbering alone (spec 001 DEC-9); `.ilean` compares byte for byte.
+/// module in the parts kept in `store`, nor an `.ir` whose module's IR differs by the renumbering
+/// alone, nor the `.c` then, if it's the reference's but for what the numbers decide (spec 001 DEC-9);
+/// `.ilean` compares byte for byte.
 fn module_differences(a: &[(String, String)], b: &[(String, String)], store: &Path) -> Differences {
     module_differences_with(a, b, store, &crate::olean_store::equivalent_parts)
 }
@@ -448,11 +450,12 @@ fn module_differences_with(
     // spec 001 DEC-9: the module's IR (its `.ir`, or its `.olean`'s IR declarations) compared up to
     // the renumbering, for an `.ir` and a `.c` (emitted from that IR) whose bytes differ.
     let ir = std::cell::OnceCell::new();
-    let ir_verdict = || ir.get_or_init(|| ir_differences(a, b, store)).clone();
+    let ir_verdict = || ir.get_or_init(|| ir_differences(a, b, store)).as_ref();
     let why = |n: &str| {
         if n == "ir" || n == "c" {
             return match ir_verdict() {
-                Some(Ok(())) => None,
+                Some(Ok(both)) if n == "c" => c_differences(a, b, store, both),
+                Some(Ok(_)) => None,
                 Some(Err(why)) => Some(format!("(the module's IR is not the reference's: {why})")),
                 None => Some(String::new()),
             };
@@ -486,8 +489,14 @@ fn module_differences_with(
     }
 }
 
+/// The kept copy of the output `n` of a compilation whose outputs are `v`, if there's one.
+fn kept(v: &[(String, String)], n: &str, store: &Path) -> Option<PathBuf> {
+    let (_, hash) = v.iter().find(|(m, _)| m == n)?;
+    crate::olean_store::get(store, hash)
+}
+
 /// spec 001 DEC-9: whether the two compilations' IR is the same up to the renumbering
-/// (`crate::ir_equiv`): `Ok` when it differs only so, `Err` when it differs otherwise or is the
+/// (`crate::ir_equiv`): `Ok`, with both, when it differs only so, `Err` when it differs otherwise or is the
 /// reference's byte for byte (C or an `.ir` differing from identical IR is a difference of its
 /// own); `None` when a side's IR was not kept. The IR is the module's `.ir` (a module of the module
 /// system), else the IR declarations its `.olean` keeps.
@@ -495,15 +504,32 @@ fn ir_differences(
     a: &[(String, String)],
     b: &[(String, String)],
     store: &Path,
-) -> Option<Result<(), String>> {
-    let hash =
-        |v: &[(String, String)], n: &str| v.iter().find(|(m, _)| m == n).map(|x| x.1.clone());
+) -> Option<Result<(ModuleIr, ModuleIr), String>> {
     let read = |v: &[(String, String)]| {
-        module_ir(&|n| hash(v, n).is_some(), &|n| {
-            crate::olean_store::get(store, &hash(v, n)?)
-        })
+        module_ir(&|n| v.iter().any(|(m, _)| m == n), &|n| kept(v, n, store))
     };
-    Some(ir_renumbered(read(a)?, read(b)?))
+    let (a, b) = (read(a)?, read(b)?);
+    Some(a.and_then(|a| {
+        let b = b?;
+        ir_renumbered(&a, &b).map(|()| (a, b))
+    }))
+}
+
+/// Why the C of two compilations, whose IR `both` is the same up to the renumbering, isn't: `None` if it is, too.
+fn c_differences(
+    a: &[(String, String)],
+    b: &[(String, String)],
+    store: &Path,
+    both: &(ModuleIr, ModuleIr),
+) -> Option<String> {
+    let (Some(x), Some(y)) = (kept(a, "c", store), kept(b, "c", store)) else {
+        return Some(NOT_KEPT.into());
+    };
+    let read =
+        |file: &Path| std::fs::read_to_string(file).map_err(|e| format!("{}: {e}", file.display()));
+    let same = read(&x).and_then(|x| crate::c_equiv::equivalent(&x, &read(&y)?, &both.0, &both.1));
+    same.err()
+        .map(|why| format!("(not the reference's: {why})"))
 }
 
 /// The IR of the module whose files, named by extension, `wrote` says a compilation wrote and
@@ -512,7 +538,7 @@ fn ir_differences(
 pub fn module_ir(
     wrote: &dyn Fn(&str) -> bool,
     file: &dyn Fn(&str) -> Option<PathBuf>,
-) -> Option<Result<slean_ir::load::ModuleIr, String>> {
+) -> Option<Result<ModuleIr, String>> {
     let names: Vec<&str> = if wrote(Part::Ir.ext()) {
         Part::CODE.map(Part::ext).into()
     } else {
@@ -532,15 +558,11 @@ pub fn module_ir(
 
 /// spec 001 DEC-9: `Ok` when the IR of two compilations of a module, whose C or `.ir` differs, is
 /// the same up to the renumbering; `Err` when it differs otherwise, or not at all.
-pub fn ir_renumbered(
-    reference: Result<slean_ir::load::ModuleIr, String>,
-    slean: Result<slean_ir::load::ModuleIr, String>,
-) -> Result<(), String> {
-    let (x, y) = (reference?, slean?);
-    if x.decls == y.decls && x.init_decls == y.init_decls {
+pub fn ir_renumbered(reference: &ModuleIr, slean: &ModuleIr) -> Result<(), String> {
+    if reference.decls == slean.decls && reference.init_decls == slean.init_decls {
         return Err("it is the reference's byte for byte".into());
     }
-    crate::ir_equiv::equivalent(&x, &y)
+    crate::ir_equiv::equivalent(reference, slean)
 }
 
 /// spec 040 FR120: how often the reference compiles a module again before it's said that it never comes out so. (`Walk.Operations`
@@ -824,7 +846,7 @@ mod tests {
 
     /// spec 001 DEC-9: a module's C (or `.ir`) whose bytes differ is no difference only when the
     /// module's IR differs from the reference's by the renumbering alone (tests/pkg/float, Mathlib's
-    /// Algebra.Order.Field.Power under native SynthInstance): C differing from IR that is the
+    /// Algebra.Order.Field.Power under native SynthInstance), and the C only by what that decides: C differing from IR that is the
     /// reference's byte for byte stays a difference (positive control: stock Lean's own
     /// `Init.Prelude` on both sides, its C differing), and so does C whose module's IR was not kept.
     #[test]
@@ -853,6 +875,15 @@ mod tests {
         let unkept = outs(&[("olean", "ffff"), ("c", "c02")]);
         let d = module_differences_with(&r, &unkept, &store, &same).outputs;
         assert!(d.contains(&"c".to_string()), "{d:?}");
+        // where the IR has other numbers, the C itself is read: one that wasn't kept is asked for again
+        let both = (ModuleIr::default(), ModuleIr::default());
+        let c =
+            |x: &str, y: &str| c_differences(&outs(&[("c", x)]), &outs(&[("c", y)]), &store, &both);
+        assert_eq!(c("c01", "c02").as_deref(), Some(NOT_KEPT));
+        crate::olean_store::put("c01", b"static int a;\n");
+        crate::olean_store::put("c02", b"static int b;\n");
+        assert_eq!(c("c01", "c01"), None);
+        assert!(c("c01", "c02").unwrap().contains("other functions"));
     }
 
     /// spec 040 FR58: of what Lake's build of a module wrote, every file is held against what the reference writes when it

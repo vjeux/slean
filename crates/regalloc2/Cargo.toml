@@ -3,7 +3,7 @@
 # (`allocator`), and what it makes of a function shown to whoever compiles it (spec 048 FR11). Its version is the one after the
 # published crate's, so that the two are told apart.
 name = "regalloc2"
-description = "Cranelift's register allocator, which shows what it made of a function (spec 048 FR11)"
+description = "Cranelift's register allocator, which shows what it made of a function and takes other moves (spec 048 FR11, spec 015 FR112)"
 version = "0.15.5"
 edition = "2024"
 license = "Apache-2.0"

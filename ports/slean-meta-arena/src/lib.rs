@@ -2352,6 +2352,7 @@ impl MCtx {
         debug_assert!(self.frozen.is_none(), "read at a frozen depth");
         let mut all: Vec<ExprId> = self.instance_typed.iter().copied().collect();
         // (each of them is marked over there, in whatever order)
+        // order: the numbers themselves
         all.sort_unstable_by_key(|m| m.any_order());
         all.into_iter()
     }

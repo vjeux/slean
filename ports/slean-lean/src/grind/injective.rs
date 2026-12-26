@@ -102,6 +102,7 @@ fn get_symbols(m: &mut MetaM<'_>, proof: &Expr, has_universes: bool) -> Res<List
         } else {
             collect_go(m, &f, &mut names)?;
         }
+        // order: the names themselves, a set's when they come out
         names.sort_by(slean_rt::containers::name::quick_cmp);
         names.dedup_by(|a, b| slean_rt::containers::name::quick_cmp(a, b) == std::cmp::Ordering::Equal);
         if names.is_empty() {

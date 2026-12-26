@@ -3127,6 +3127,7 @@ pub fn visible_order(
         .into_iter()
         .filter_map(|(i, r)| r.map(|r| (r, i)))
         .collect();
+    // order: the pairs themselves
     kept.sort_by_key(|&(r, i)| (r, i));
     Some(kept.into_iter().map(|(_, i)| i).collect())
 }
@@ -3338,6 +3339,7 @@ pub fn visible_persistent_order(
     registered.sort_unstable();
     let as_registered = builtins.is_sorted() && registered.is_sorted_by_key(|(_, rank)| *rank);
     if !as_registered {
+        // order: the pairs themselves, the second part first
         seen.sort_by_key(|&(at, rank)| (rank, at));
     } else if seen.len() == exts.len() {
         return None;

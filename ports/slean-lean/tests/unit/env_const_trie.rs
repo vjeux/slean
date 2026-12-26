@@ -5,7 +5,7 @@ use lean_obj::{LArray, LString, LThunk, Nat, Obj, Value};
 use lean_types::init::prelude::{Name, NameApi};
 use slean_lean::env::const_trie::{
     Taken, another_s, collect_duplicates, first_entry, merge_module_trees_lazy, of_arrays,
-    of_names, taken_names,
+    of_names, taken_names, twice,
 };
 use slean_rt::containers::const_trie as rt;
 
@@ -205,6 +205,27 @@ fn merged_module_trees_find_every_constant() {
     assert_eq!(es, [(Some(11), Some(0)), (Some(21), Some(1))]);
     assert!(collect_duplicates(&trees, &[0b10, 0b11]).is_empty());
     assert_eq!(collect_duplicates(&trees, &[0b01, 0b10]).len(), 1);
+}
+
+/// spec 014 FR102: the constants that several modules of an import have are told, each with the first module that has it and with each other
+/// one; a name that one module alone has isn't, whatever part of it others have, too.
+#[test]
+fn the_constants_that_two_modules_have_are_told() {
+    let modules: [&[&str]; 4] = [
+        &["P.a", "P.thm", "Q"],
+        &["P.b", "P.thm"],
+        &["P.thm.x", "Q.a", "P.a.b"],
+        &["P.thm", "Q"],
+    ];
+    let trees: Vec<Obj> = (modules.iter().enumerate())
+        .map(|(i, ns)| module(i, of_names(&names(ns))))
+        .collect();
+    let mut said: Vec<(String, [usize; 2])> = (twice(&trees).into_iter())
+        .map(|(n, of)| (n.to_string(), of))
+        .collect();
+    said.sort();
+    let expected = [("P.thm", [0, 1]), ("P.thm", [0, 3]), ("Q", [0, 3])];
+    assert_eq!(said, expected.map(|(n, of)| (n.to_string(), of)));
 }
 
 /// spec 015 FR73: an import notes each name of a module that the environment gives to another one

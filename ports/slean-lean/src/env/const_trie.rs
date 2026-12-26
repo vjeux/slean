@@ -381,6 +381,7 @@ pub fn taken_names(consts: &[Obj], extra: &[Obj]) -> Vec<Taken> {
         let name = Name::cast_ref(rt::trie_key(any.node));
         let first = |ir: bool| {
             let of = sides.iter().filter(named).filter(|s| s.ir == ir);
+            // order: a module has one node for a name on each side
             of.min_by_key(|s| s.module)
         };
         let made = slean_rt::containers::const_map::looks_like_codegen_name(name);
@@ -401,6 +402,7 @@ pub fn taken_names(consts: &[Obj], extra: &[Obj]) -> Vec<Taken> {
             let node = |node| (name_hash(rt::trie_key(node)), Side { node, ..*s });
             below.extend(trie_children(s.node).iter().map(node));
         }
+        // order: names of one hash in one module come one after the other, each with its own (`last_part_eq`)
         below.sort_unstable_by_key(|(hash, s)| (*hash, s.module, s.ir));
         for run in below.chunk_by(|a, b| a.0 == b.0) {
             let mut run: Vec<Side<'_>> = run.iter().map(|(_, s)| *s).collect();
@@ -417,6 +419,7 @@ pub fn taken_names(consts: &[Obj], extra: &[Obj]) -> Vec<Taken> {
             }
         }
     }
+    // order: a module's own stay in the order in which they were found
     taken.sort_by_key(|t| t.module);
     taken
 }

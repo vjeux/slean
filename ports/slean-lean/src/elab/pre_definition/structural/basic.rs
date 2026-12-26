@@ -94,7 +94,7 @@ pub fn group_indices(
         .collect();
     // `assert! Array.range xs.size == positions.flatten.qsort Nat.blt`
     let mut flat: Vec<usize> = positions.iter().flatten().copied().collect();
-    flat.sort_unstable();
+    slean_base::sort::qsort(&mut flat, |a, b| a < b);
     if !flat.into_iter().eq(0..n) {
         let _ = panic_at(
             &<lean_types::init::prelude::Inhabited<_> as lean_types::init::prelude::InhabitedApi<

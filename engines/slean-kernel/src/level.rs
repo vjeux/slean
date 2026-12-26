@@ -191,6 +191,7 @@ pub trait LevelOps: TermsMut + Sized {
                     self.push_max_args(na, &mut args);
                 }
                 // Insertion-stable sort with the normalization order.
+                // order: two that are neither less than the other are the same level
                 args.sort_by(|&x, &y| {
                     if self.is_norm_lt(x, y) {
                         std::cmp::Ordering::Less

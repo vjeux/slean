@@ -388,7 +388,7 @@ pub fn module_roots_of(beq: &ValueBeq, entries: &[(LArray<Key>, Obj)]) -> LArray
         }
         d = insert_key_value_with(&eq, d, ks, v.clone());
     }
-    last.sort_by_key(|(_, i)| *i);
+    slean_base::sort::qsort(&mut last, |a, b| a.1 < b.1);
     let root =
         lean_types::lean::data::persistent_hash_map::PersistentHashMap::<Key, Trie<Obj>>::from_obj(
             d.into_obj(),
@@ -425,7 +425,7 @@ fn group_by_key(ts: &[LArray<Child>]) -> Vec<(Key, Vec<Trie<Obj>>)> {
             pos += 1;
         }
     }
-    groups.sort_by_key(|g| g.2);
+    slean_base::sort::qsort(&mut groups, |a, b| a.2 < b.2);
     groups.into_iter().map(|(k, g, _)| (k, g)).collect()
 }
 
@@ -468,16 +468,8 @@ fn merge_tries(beq: &ValueBeq, ts: &[Trie<Obj>]) -> Trie<Obj> {
     }
     let children: Vec<LArray<Child>> = nodes.into_iter().map(|(_, cs)| cs).collect();
     let mut groups = group_by_key(&children);
-    // `qsort (·.1 < ·.1)`: the grouped keys are distinct, so any sort gives its order.
-    groups.sort_by(|a, b| {
-        if key_lt(&a.0, &b.0) {
-            std::cmp::Ordering::Less
-        } else if key_lt(&b.0, &a.0) {
-            std::cmp::Ordering::Greater
-        } else {
-            std::cmp::Ordering::Equal
-        }
-    });
+    // `qsort (·.1 < ·.1)`
+    slean_base::sort::qsort(&mut groups, |a, b| key_lt(&a.0, &b.0));
     let cs: Vec<Child> = groups
         .into_iter()
         .map(|(k, g)| Child::new(k, merge_group(beq, g)))

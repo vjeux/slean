@@ -396,7 +396,7 @@ fn spec_args_body(
             }
         }
     }
-    result.sort_unstable();
+    slean_base::sort::qsort(&mut result, |a, b| a < b);
     Ok(LArray::from_vec(
         result.into_iter().map(Nat::small).collect(),
     ))

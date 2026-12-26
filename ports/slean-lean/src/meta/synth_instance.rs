@@ -570,18 +570,9 @@ pub mod cache {
                 .is_none_or(|r| closed_abst(r) && !r.expr().has_fvar())
     }
 
-    /// `names.qsort Name.quickLt`: the recorded names are distinct and `Name.quickLt` orders distinct
-    /// names totally, so any sort gives Lean's order.
+    /// `names.qsort Name.quickLt`.
     fn sort_quick_lt(names: &mut [Name]) {
-        names.sort_by(|a, b| {
-            if crate::data::data::name::quick_lt(a, b) {
-                std::cmp::Ordering::Less
-            } else if crate::data::data::name::quick_lt(b, a) {
-                std::cmp::Ordering::Greater
-            } else {
-                std::cmp::Ordering::Equal
-            }
-        });
+        slean_base::sort::qsort(names, crate::data::data::name::quick_lt);
     }
 }
 

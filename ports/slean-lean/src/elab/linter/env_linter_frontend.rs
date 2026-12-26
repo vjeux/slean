@@ -235,14 +235,14 @@ pub fn sort_results<V: lean_obj::Value>(
     };
     use lean_types::lean::data::position::PositionApi as _;
     let mut arr = to_vec(results);
-    let mut key: std::collections::HashMap<Name, u64> = std::collections::HashMap::new();
+    let mut key: std::collections::HashMap<Name, Nat> = std::collections::HashMap::new();
     for (n, _) in &arr {
         if let Some(r) = find_declaration_ranges_q(m, n) {
-            let line = r.range().pos().line().to_u64().unwrap_or(u64::MAX);
+            let line = r.range().pos().line().clone();
             key.insert(n.clone(), line);
         }
     }
-    let get = |n: &Name| key.get(n).copied().unwrap_or(0);
+    let get = |n: &Name| key.get(n).cloned().unwrap_or(Nat::small(0));
     slean_base::sort::qsort(&mut arr, |a: &(Name, V), b: &(Name, V)| {
         get(&a.0) < get(&b.0)
     });
@@ -510,20 +510,9 @@ pub fn get_env_linters(
             continue;
         }
         let linter = get_env_linter(m, &opt_name, &decl)?;
-        // `result.binInsert (·.optName.lt ·.optName) linter`.
-        let lt = |a: &Name, b: &Name| crate::data::data::name::lt(a, b);
-        match result.binary_search_by(|x| {
-            if lt(x.opt_name(), linter.opt_name()) {
-                std::cmp::Ordering::Less
-            } else if lt(linter.opt_name(), x.opt_name()) {
-                std::cmp::Ordering::Greater
-            } else {
-                std::cmp::Ordering::Equal
-            }
-        }) {
-            Ok(i) => result[i] = linter,
-            Err(i) => result.insert(i, linter),
-        }
+        slean_base::sort::bin_insert(&mut result, linter, |a, b| {
+            crate::data::data::name::lt(a.opt_name(), b.opt_name())
+        });
     }
     Ok(result)
 }

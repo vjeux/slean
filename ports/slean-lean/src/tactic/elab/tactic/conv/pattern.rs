@@ -258,7 +258,7 @@ pub fn eval_pattern(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
                         }
                         ids.push((n.sub(&Nat::small(1)), i));
                     }
-                    ids.sort_by(|(a, _), (b, _)| a.cmp(b));
+                    slean_base::sort::qsort(&mut ids, |(a, _), (b, _)| a < b);
                     if ids.windows(2).any(|w| w[0].0 == w[1].0) {
                         let msg = calls::string_to_message_data("occurrence list is not distinct");
                         return throw_error(t.inner_mut().inner_mut(), msg);
@@ -322,7 +322,7 @@ pub fn eval_pattern(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
                     return throw_error(m, msg);
                 }
                 let mut gs: Vec<_> = subgoals.iter().cloned().collect();
-                gs.sort_by(|a, b| a.fst().cmp(b.fst()));
+                slean_base::sort::qsort(&mut gs, |a, b| a.fst() < b.fst());
                 gs.iter().map(|g| g.snd().clone()).collect()
             }
             StateView::_Phantom(..) => unreachable!(),

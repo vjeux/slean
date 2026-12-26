@@ -186,16 +186,7 @@ pub fn to_ac_expr(
     let mut vars = Vec::new();
     let root = Expr::app(Expr::app(op.clone(), l.clone()), r.clone());
     let pre = to_pre_expr(m, op, &root, &mut vars)?;
-    // `insertionSort Expr.lt`: stable.
-    vars.sort_by(|a, b| {
-        if slean_leanobj::expr_lt::lt(a, b) {
-            std::cmp::Ordering::Less
-        } else if slean_leanobj::expr_lt::lt(b, a) {
-            std::cmp::Ordering::Greater
-        } else {
-            std::cmp::Ordering::Equal
-        }
-    });
+    slean_base::sort::insertion_sort(&mut vars, slean_leanobj::expr_lt::lt);
     let ac = convert(&vars, &pre);
     Ok((vars, ac))
 }

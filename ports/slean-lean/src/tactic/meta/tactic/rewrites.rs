@@ -439,13 +439,7 @@ pub fn rewrite_candidates(
     let mut candidates = get_subexpression_matches(m, &mut op, target)?;
     // Sorted by weight (the discriminant key's length, doubled for the forward implication):
     // `insertionSort` with `rp > sp`.
-    for i in 1..candidates.len() {
-        let mut j = i;
-        while j > 0 && candidates[j].2 > candidates[j - 1].2 {
-            candidates.swap(j, j - 1);
-            j -= 1;
-        }
-    }
+    slean_base::sort::insertion_sort(&mut candidates, |a, b| a.2 > b.2);
     // Deduplicated, keeping the residual order of the discrimination tree.
     let mut forward: HashSet<Name> = HashSet::new();
     let mut backward: HashSet<Name> = HashSet::new();

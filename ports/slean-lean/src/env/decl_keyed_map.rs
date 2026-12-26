@@ -154,18 +154,9 @@ fn sort_owned_obj(ops: &impl DeclKeyOps, es: Vec<(Obj, Obj)>) -> (Vec<Obj>, Vec<
         .enumerate()
         .map(|(i, (k, v))| (i, k, v))
         .collect();
-    // `Key.lt k₁ k₂ || (k₁ == k₂ && i₁ > i₂)`, a strict total order: any sort gives `qsort`'s result.
-    let before = |a: &(usize, Obj, Obj), b: &(usize, Obj, Obj)| {
+    // (by Lean's own steps: a key's `==` and `lt` needn't be an equality and an order of one kind)
+    slean_base::sort::qsort(&mut es, |a, b| {
         ops.lt(&a.1, &b.1) || (ops.eq(&a.1, &b.1) && a.0 > b.0)
-    };
-    es.sort_by(|a, b| {
-        if before(a, b) {
-            std::cmp::Ordering::Less
-        } else if before(b, a) {
-            std::cmp::Ordering::Greater
-        } else {
-            std::cmp::Ordering::Equal
-        }
     });
     let (mut ks, mut vs): (Vec<Obj>, Vec<Obj>) = (Vec::new(), Vec::new());
     for (_, k, v) in es {

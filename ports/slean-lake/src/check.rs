@@ -180,9 +180,11 @@ pub fn used_axioms(env: &Obj) -> LArray<Obj> {
             Ok(())
         });
     }
-    // `.toArray.qsort (·.1.lt ·.1)`: the keys are distinct names, which `Name.lt` orders totally.
+    // `.toArray.qsort (·.1.lt ·.1)`
     let mut pairs: Vec<(Name, Name)> = used.into_iter().collect();
-    pairs.sort_by(|a, b| slean_leanobj::form::name_cmp(&a.0, &b.0));
+    slean_base::sort::qsort(&mut pairs, |a, b| {
+        slean_leanobj::form::name_cmp(&a.0, &b.0).is_lt()
+    });
     LArray::from_vec(
         pairs
             .into_iter()

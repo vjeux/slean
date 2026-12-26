@@ -62,16 +62,7 @@ pub fn sort_decl_level_params(
         .filter(|p| !user.iter().any(|u| u == **p))
         .map(|p| (*p).clone())
         .collect();
-    // The names are distinct and `Name.lt` is a total order, so any sort gives `qsort`'s order.
-    remaining.sort_by(|a, b| {
-        if crate::data::data::name::lt(a, b) {
-            std::cmp::Ordering::Less
-        } else if crate::data::data::name::lt(b, a) {
-            std::cmp::Ordering::Greater
-        } else {
-            std::cmp::Ordering::Equal
-        }
-    });
+    slean_base::sort::qsort(&mut remaining, crate::data::data::name::lt);
     let mut out: Vec<Name> = result.iter().cloned().collect();
     out.extend(remaining);
     Except::ok(List::from_vec(out))

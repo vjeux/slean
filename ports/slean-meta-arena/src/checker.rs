@@ -36,8 +36,34 @@ pub enum Counted {
     DefEqHeuristic,
 }
 
-/// What `diagnostics` counted.
-pub type Counts = FxHashMap<(Counted, NameId), u64>;
+/// What `diagnostics` counted, in the order in which each was counted first: Lean's own counters, where these go, list two names that
+/// fall on one place in the order in which they came (spec 010 FR81).
+#[derive(Default)]
+pub struct Counts {
+    places: FxHashMap<(Counted, NameId), usize>,
+    counted: Vec<((Counted, NameId), u64)>,
+}
+
+impl Counts {
+    fn count(&mut self, what: Counted, c: NameId) {
+        let next = self.counted.len();
+        let place = *self.places.entry((what, c)).or_insert(next);
+        if place == next {
+            self.counted.push(((what, c), 0));
+        }
+        self.counted[place].1 += 1;
+    }
+
+    /// Whether nothing was counted.
+    pub fn is_empty(&self) -> bool {
+        self.counted.is_empty()
+    }
+
+    /// All of them, with how often.
+    pub fn in_order(self) -> impl Iterator<Item = ((Counted, NameId), u64)> {
+        self.counted.into_iter()
+    }
+}
 
 /// What a checker's session loaded that a later session on the same overlay and environment may
 /// keep ([`Checker::take_session`], [`Checker::put_session`]): the constants and values its
@@ -683,7 +709,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
     #[inline]
     pub fn count(&mut self, what: Counted, c: NameId) {
         if let Some(counts) = &mut self.counts {
-            *counts.entry((what, c)).or_insert(0) += 1;
+            counts.count(what, c);
         }
     }
 

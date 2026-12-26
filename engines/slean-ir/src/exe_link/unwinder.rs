@@ -105,7 +105,7 @@ pub(super) fn missing(cc: &str, args: &[String], own: &Own) -> Result<Vec<String
 }
 
 /// The first way in which `cc` links a program that calls an unwinder, with the options `options`: none of [`WAYS`] where it names one
-/// itself, or where it links no program at all, whatever it calls.
+/// itself, or where it links no program at all, whatever it calls. An error where it can't be asked.
 fn way(cc: &str, options: &[String]) -> Result<Option<&'static [&'static str]>, String> {
     let made = Made::new()?;
     let write = |name: &str, text: &str| {
@@ -116,12 +116,10 @@ fn way(cc: &str, options: &[String]) -> Result<Option<&'static [&'static str]>, 
     let run = |object: &Path, more: &[&str]| {
         let mut asked = std::process::Command::new(cc);
         asked.args(options).arg("-o").arg(made.0.join("program"));
-        asked.arg(object).args(more).output()
+        slean_base::asked::answer(asked.arg(object).args(more))
     };
     // (what it says that it would run costs a tenth of a link, and reads no object)
-    let Ok(says) = run(&write("empty.o", "")?, &["-###"]) else {
-        return Ok(Some(&[]));
-    };
+    let says = run(&write("empty.o", "")?, &["-###"])?;
     let says = String::from_utf8_lossy(&says.stderr);
     if says.split_whitespace().any(|w| is_one(w.trim_matches('"'))) {
         return Ok(Some(&[]));
@@ -132,11 +130,11 @@ fn way(cc: &str, options: &[String]) -> Result<Option<&'static [&'static str]>, 
         let compiles = |options: &[String]| {
             let mut asked = std::process::Command::new(cc);
             asked.args(options).arg("-c").arg(&source);
-            let ran = asked.arg("-o").arg(&object).output();
-            ran.is_ok_and(|ran| ran.status.success())
+            let ran = slean_base::asked::answer(asked.arg("-o").arg(&object))?;
+            Ok::<_, String>(ran.status.success())
         };
         // (clang refuses C++'s own options for C)
-        let _ = compiles(options) || compiles(&[]);
+        let _ = compiles(options)? || compiles(&[])?;
         Ok::<_, String>(object)
     };
     let calls = compiled(
@@ -144,15 +142,18 @@ fn way(cc: &str, options: &[String]) -> Result<Option<&'static [&'static str]>, 
         "void _Unwind_Resume(void *);\nint main(void) { _Unwind_Resume(0); return 0; }\n",
     )?;
     let plain = compiled("plain.c", "int main(void) { return 0; }\n")?;
-    let links =
-        |object: &Path, way: &[&str]| run(object, way).is_ok_and(|made| made.status.success());
+    let links = |object: &Path, way: &[&str]| Ok::<_, String>(run(object, way)?.status.success());
     let no_shared_one = options.iter().any(|o| o == "-static-libgcc");
     let ways = std::iter::once(&[][..]).chain(WAYS.into_iter().skip(match no_shared_one {
         true => 2,
         false => 0,
     }));
-    let way = ways.into_iter().find(|way| links(&calls, way));
-    Ok(way.or_else(|| (!links(&plain, &[])).then_some(&[][..])))
+    for way in ways {
+        if links(&calls, way)? {
+            return Ok(Some(way));
+        }
+    }
+    Ok((!links(&plain, &[])?).then_some(&[][..]))
 }
 
 #[cfg(all(test, target_os = "linux"))]
@@ -178,9 +179,11 @@ mod tests {
         let as_clang = compiler("as-clang", "case \"$*\" in *std=c++*.c*) exit 1;; esac");
         let finds_none = "case \" $* \" in *gcc_s*|*gcc_eh*|*-lunwind*) exit 1;; esac";
         let none = compiler("none", finds_none);
-        // (what these say is that they can't run, or link nothing, not that they lack an unwinder)
+        // (what this one says is that it links nothing, not that it lacks an unwinder)
         let links_nothing = compiler("links-nothing", "exit 1");
+        // (and what these two say nobody knows)
         let not_there = made.0.join("not-there").display().to_string();
+        let killed = compiler("killed", "kill -9 $$");
         let strings = |args: &[&str]| args.iter().map(|a| a.to_string()).collect::<Vec<_>>();
         let asked = |cc: &str, args: &[&str], calls: bool| {
             let archive = None;
@@ -209,8 +212,10 @@ mod tests {
         }
         let archive = asked(&bare, &["-static-libgcc", STATIC_MARK], false);
         assert_eq!(archive, way(2));
-        for cc in [&links_nothing, &not_there] {
-            assert_eq!(asked(cc, &[STATIC_MARK], false), nothing, "{cc}");
+        assert_eq!(asked(&links_nothing, &[STATIC_MARK], false), nothing);
+        for cc in [&not_there, &killed] {
+            let says = asked(cc, &[STATIC_MARK], false).unwrap_err();
+            assert!(says.contains(&format!("'{cc}'")), "{says}");
         }
         let says = asked(&none, &[STATIC_MARK], false).unwrap_err();
         assert!(

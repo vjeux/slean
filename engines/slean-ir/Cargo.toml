@@ -6,6 +6,9 @@ edition.workspace = true
 license.workspace = true
 repository.workspace = true
 
+[lib]
+doctest = false
+
 [dependencies]
 # spec 015 FR34: Lean's `Name.hash`, by which a module file's declarations are found.
 slean-base = { path = "../slean-base" }

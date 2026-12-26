@@ -182,9 +182,9 @@ fn build_tsan(root: &Path, bin: Option<&Path>) -> Result<PathBuf, String> {
     Ok(copy.join("bin/lake"))
 }
 
-/// The reports ThreadSanitizer wrote under `dir` (its `log_path`), each by its `SUMMARY` line and
-/// the file it is in: what [`TSAN_SUPPRESSIONS`] did not suppress.
-fn tsan_reports(dir: &Path) -> Vec<String> {
+/// The reports ThreadSanitizer wrote under `dir` (its `log_path`), what [`TSAN_SUPPRESSIONS`] did not suppress: each by its
+/// `SUMMARY` line and the file it is in, and its text.
+fn tsan_reports(dir: &Path) -> Vec<(String, String)> {
     let mut out = Vec::new();
     let Ok(entries) = std::fs::read_dir(dir) else {
         return out;
@@ -192,14 +192,47 @@ fn tsan_reports(dir: &Path) -> Vec<String> {
     let mut files: Vec<PathBuf> = entries.flatten().map(|e| e.path()).collect();
     files.sort();
     for f in files {
-        let text = std::fs::read_to_string(&f).unwrap_or_default();
-        for line in text.lines() {
-            if let Some(summary) = line.strip_prefix("SUMMARY: ThreadSanitizer: ") {
-                out.push(format!("tsan: {summary} ({})", f.display()));
-            }
+        let text = std::fs::read(&f).unwrap_or_default();
+        let text = String::from_utf8_lossy(&text);
+        for report in text.split("==================\n") {
+            let summary = |l: &str| Some(l.strip_prefix("SUMMARY: ThreadSanitizer: ")?.to_string());
+            let Some(summary) = report.lines().find_map(summary) else {
+                continue;
+            };
+            let cut = match summary.starts_with("thread leak") && is_cut_off(report) {
+                true if is_left_to_run(report) => continue,
+                true => {
+                    ", whose stack is cut off: ThreadSanitizer keeps its outer 255 frames, and what started the thread is an inner one"
+                }
+                false => "",
+            };
+            let said = format!("tsan: {summary}{cut} ({})", f.display());
+            out.push((said, report.to_string()));
         }
     }
     out
+}
+
+/// Whether the stack of `report`, of a thread that nobody joined, lacks its innermost frames: it says where the thread was started, and
+/// that's `pthread_create`. (So no suppression can name the function either: on Dec 25 a report on 1.18.0 was of this kind, and one on
+/// 1.19.0, where a tactic deep in others had started a worker.)
+fn is_cut_off(report: &str) -> bool {
+    let frames = report.lines().map(str::trim_start);
+    let mut innermost = frames.filter_map(|l| l.strip_prefix("#0 "));
+    innermost
+        .next()
+        .is_some_and(|f| !f.starts_with("pthread_create "))
+}
+
+/// Whether the thread of `report` is one of the two kinds that a build's end doesn't wait for (spec 044 FR53), by its name (spec 010 FR104):
+/// for a report whose stack doesn't say who started it, which [`TSAN_SUPPRESSIONS`] goes by.
+fn is_left_to_run(report: &str) -> bool {
+    let mut lines = report.lines().map(str::trim_start);
+    let named = lines.find_map(|l| l.strip_prefix("Thread T")?.split_once(" '"));
+    named.is_some_and(|(_, rest)| {
+        let name = rest.split('\'').next().unwrap_or_default();
+        name == "lean-worker" || name.starts_with("lake-lean-")
+    })
 }
 
 /// [`USAGE`]'s check with `lake`, in `root`'s target directory.
@@ -282,7 +315,12 @@ fn run(
     }
     let mismatches = compare(&builds);
     if tsan {
-        failures.extend(tsan_reports(&tsan_logs));
+        let reports = tsan_reports(&tsan_logs);
+        // (in the check's output, which the full check keeps: the next run empties this directory)
+        for (_, text) in reports.iter().take(5) {
+            eprintln!("{text}");
+        }
+        failures.extend(reports.into_iter().map(|(said, _)| said));
     }
     let total = started.elapsed().as_secs_f64();
     if failures.is_empty() && mismatches.is_empty() {
@@ -729,9 +767,42 @@ mod tests {
         let r = tsan_reports(&dir);
         assert_eq!(r.len(), 1, "{r:?}");
         assert!(
-            r[0].starts_with("tsan: data race src/alloc.rs:995 in free_block_now ("),
+            r[0].0
+                .starts_with("tsan: data race src/alloc.rs:995 in free_block_now ("),
             "{r:?}"
         );
+        assert!(r[0].1.contains("  Write of size 8\n"), "{r:?}");
+        // (two threads that nobody joined: of the second one the stack doesn't say what started it)
+        let leak = |name: &str, innermost: &str| {
+            format!(
+                "==================\nWARNING: ThreadSanitizer: thread leak (pid=123)\n  Thread T4{name} (tid=5, finished) \
+                 created by thread T3 at:\n    #0 {innermost}\n    #1 outer <null>\n\n\
+                 SUMMARY: ThreadSanitizer: thread leak in x\n==================\n"
+            )
+        };
+        let (whole, cut) = (
+            "pthread_create <null> (lean+0x1)",
+            "eval_tactic a.rs:1:2 (lean+0x2)",
+        );
+        std::fs::write(dir.join("report.123"), leak("", whole) + &leak("", cut)).unwrap();
+        let r = tsan_reports(&dir);
+        assert_eq!(r.len(), 2, "{r:?}");
+        assert!(r[0].0.starts_with("tsan: thread leak in x ("), "{r:?}");
+        let said = "tsan: thread leak in x, whose stack is cut off: ";
+        assert!(r[1].0.starts_with(said), "{r:?}");
+        // (of a worker or a thread for Lake's modules it's no error. A whole stack goes by the suppressions, whatever the name, and one that's
+        // cut off stays an error where the thread has another name, as a thread that a worker started.)
+        for (name, innermost, reports) in [
+            (" 'lean-worker'", cut, 0),
+            (" 'lake-lean-12'", cut, 0),
+            (" 'lean-worker'", whole, 1),
+            (" 'slean-helper'", cut, 1),
+            (" 'lean-worker-2'", cut, 1),
+        ] {
+            std::fs::write(dir.join("report.123"), leak(name, innermost)).unwrap();
+            let r = tsan_reports(&dir);
+            assert_eq!(r.len(), reports, "{name}, {innermost}: {r:?}");
+        }
         let _ = std::fs::remove_dir_all(&dir);
     }
 

@@ -235,6 +235,7 @@ pub fn census(env: &LeanEnvironment) -> String {
         mb(total.private)
     );
     let mut kinds = by_kind.clone();
+    // order: a report's; which of two of one size comes first says nothing
     kinds.sort_by_key(|(_, r)| std::cmp::Reverse(r.rss));
     for (k, r) in &kinds {
         let _ = writeln!(
@@ -331,6 +332,7 @@ pub fn census(env: &LeanEnvironment) -> String {
         ext_total.1,
         exts.len()
     );
+    // order: a report's; which of two of one size comes first says nothing
     exts.sort_by_key(|(_, (b, _))| std::cmp::Reverse(*b));
     for (n, (b, o)) in exts.iter().take(25) {
         let _ = writeln!(out, "      {n}: {} ({o} objects)", mb(*b));

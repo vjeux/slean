@@ -4784,14 +4784,7 @@ pub fn resolve_field_defaults(
         } else if !field_info.inherited_defaults().is_empty() {
             let mut v: Vec<Prod<Name, lean_types::lean::elab::structure::StructFieldDefault>> =
                 field_info.inherited_defaults().iter().cloned().collect();
-            // `Array.insertionSort`: each element swapped back while it is less than its predecessor.
-            for i in 1..v.len() {
-                let mut j = i;
-                while j > 0 && index_of(v[j].fst()) < index_of(v[j - 1].fst()) {
-                    v.swap(j, j - 1);
-                    j -= 1;
-                }
-            }
+            slean_base::sort::insertion_sort(&mut v, |a, b| index_of(a.fst()) < index_of(b.fst()));
             let inherited = LArray::from_vec(v);
             let (n2, inh2) = (field_info.name().clone(), inherited.clone());
             trace(m, ELAB_STRUCTURE.get(), move || {

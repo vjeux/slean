@@ -314,7 +314,7 @@ pub fn init_fn_simproc_decl_ext() -> Result<lean_obj::Obj, lean_types::init::sys
     use slean_rt::containers::PersistentHashMapExt as _;
     type Entries = PersistentHashMap<lean_types::init::prelude::Name, LArray<Key>>;
     // `exportEntriesFn`: `s.newEntries.foldl (init := #[]) (·.push { declName, keys })`, then
-    // `qsort SimprocDecl.lt` (the names are distinct, so any sort gives the same array).
+    // `qsort SimprocDecl.lt`.
     fn export_entries(s: &lean_obj::Obj) -> LArray<lean_obj::Obj> {
         let s = SimprocDeclExtState::cast_ref(s);
         let entries = Entries::from_obj(s.new_entries().clone());
@@ -322,7 +322,9 @@ pub fn init_fn_simproc_decl_ext() -> Result<lean_obj::Obj, lean_types::init::sys
             v.push(SimprocDecl::mk(n.clone(), keys.clone()));
             v
         });
-        decls.sort_by(|a, b| slean_rt::containers::name::quick_cmp(a.decl_name(), b.decl_name()));
+        slean_base::sort::qsort(&mut decls, |a, b| {
+            slean_rt::containers::name::quick_cmp(a.decl_name(), b.decl_name()).is_lt()
+        });
         LArray::from_vec(decls.into_iter().map(|d| d.into_obj()).collect())
     }
     let mk_initial = Closure::from_fn(1, |_| est_out(Ok(simproc_decl_ext_initial())));

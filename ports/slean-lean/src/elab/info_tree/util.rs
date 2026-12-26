@@ -333,27 +333,20 @@ pub fn occurs_in_or_on_boundary(i: &Info, hover_pos: &PosRaw) -> bool {
 }
 
 /// `InfoTree.smallestInfo? p t`: of the deepest nodes satisfying `p`, the first one with the
-/// smallest range (`Array.getMax?` keeps the first of equal ones).
+/// smallest range (`Array.getMax? (fun a b => a.1 > b.1)`).
 #[lean_obj::lean_export("Lean.Elab.InfoTree.smallestInfo?")]
 pub fn smallest_info_q(p: Obj, t: InfoTree) -> LOption<Prod<ContextInfo, Info>> {
     let p = Closure::cast_ref(&p);
     let ts = deepest_nodes_with(&t, &mut |ctx, i, _| {
         apply_bool(p, i.clone().into_obj()).then(|| Prod::new(ctx.clone(), i.clone()).into_obj())
     });
-    let mut best: Option<(Nat, Obj)> = None;
-    for ci in ts.iter() {
+    let sized = ts.iter().filter_map(|ci| {
         let i = Prod::<ContextInfo, Info>::cast_ref(ci).snd();
-        let (Some(pos), Some(tail_pos)) = (pos_q(i).get().cloned(), tail_pos_q(i).get().cloned())
-        else {
-            continue;
-        };
-        let diff = byte_idx(&tail_pos).sub(byte_idx(&pos));
-        best = match best {
-            Some((d, b)) if !(diff < d) => Some((d, b)),
-            _ => Some((diff, ci.clone())),
-        };
-    }
-    LOption::from_option(best.map(|(_, ci)| Prod::from_obj(ci)))
+        let (pos, tail_pos) = (pos_q(i).get().cloned()?, tail_pos_q(i).get().cloned()?);
+        Some((byte_idx(&tail_pos).sub(byte_idx(&pos)), ci))
+    });
+    let best = slean_base::sort::get_max(sized, |a, b| a.0 > b.0);
+    LOption::from_option(best.map(|(_, ci)| Prod::from_obj(ci.clone())))
 }
 
 // ----- Hover -----

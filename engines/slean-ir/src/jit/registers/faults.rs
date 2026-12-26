@@ -44,7 +44,7 @@ const LONG: usize = 300;
 
 /// Where an instruction of `shown`'s function reads another value than it should, with the places that `made` gives, along a path that
 /// `any` takes.
-fn strays(shown: &Shown<'_>, made: &Output, any: &mut Random) -> Option<String> {
+pub(in crate::jit) fn strays(shown: &Shown<'_>, made: &Output, any: &mut Random) -> Option<String> {
     let func = shown.func;
     let steps = (shown.steps)(made);
     let slots = |v: VReg| func.spillslot_size(v.class()).max(1);
@@ -246,7 +246,7 @@ fn with(kind: &str, func: &dyn Function, made: &Output, any: &mut Random) -> Opt
 }
 
 /// `f` and what its blocks rely on as numbers, for the check in Lean (`proofs/registers/Tie.lean`).
-fn numbers(f: &Func, known: &[Vec<Fact>]) -> String {
+pub(in crate::jit) fn numbers(f: &Func, known: &[Vec<Fact>]) -> String {
     let mut out = String::new();
     let mut put = |n: usize| write!(out, " {n}").unwrap_or_default();
     fn place(p: Place, put: &mut dyn FnMut(usize)) {

@@ -365,32 +365,40 @@ fn a_module_is_where_stock_lean_finds_it() {
         }
     }
 
-    crate::env_fs_view::in_session(|| {
-        let of_files: Vec<PathBuf> = (0..files.len())
-            .map(|i| of_files.join(format!("{i}/first")))
-            .collect();
-        let all = dirs.iter().map(|d| &d.0).chain(&of_files).cloned();
-        begin_import_in(all.collect());
-        for (dir, has) in &dirs {
-            for (m, name) in MODULES.into_iter().enumerate() {
-                let name = &name.into();
-                let there = has.found(dir, m);
-                assert_eq!(module_in(&Now, dir, name).unwrap(), there, "{has:?}");
-                assert_eq!(module_in(&Observed, dir, name).unwrap(), there, "{has:?}");
-                assert_eq!(module_in(&Import, dir, name).unwrap(), there, "{has:?}");
-                let held = match there {
-                    Some(Found::Held(held)) => Some(held),
-                    _ => None,
-                };
-                assert_eq!(held::find(dir, name), held, "{has:?}");
-            }
-            let kind = kinds.iter().position(|kind| *kind == has.as_files(dir));
-            let kind = kind.expect("one of the directories without packs");
-            for (i, other) in of_files.iter().enumerate() {
-                let what = format!("{has:?}, {:?}", files[i]);
-                on(&[dir, other], &says[kind][i], &what);
-                on(&[other, dir], &says[i][kind], &what);
-            }
+    let of_files: Vec<PathBuf> = (0..files.len())
+        .map(|i| of_files.join(format!("{i}/first")))
+        .collect();
+    // (each thread looks at its part of them, in a session of its own)
+    std::thread::scope(|s| {
+        for dirs in dirs.chunks(dirs.len().div_ceil(12)) {
+            let (files, kinds, says, of_files) = (&files, &kinds, &says, &of_files);
+            s.spawn(move || {
+                crate::env_fs_view::in_session(|| {
+                    let all = dirs.iter().map(|d| &d.0).chain(of_files).cloned();
+                    begin_import_in(all.collect());
+                    for (dir, has) in dirs {
+                        for (m, name) in MODULES.into_iter().enumerate() {
+                            let name = &name.into();
+                            let there = has.found(dir, m);
+                            assert_eq!(module_in(&Now, dir, name).unwrap(), there, "{has:?}");
+                            assert_eq!(module_in(&Observed, dir, name).unwrap(), there, "{has:?}");
+                            assert_eq!(module_in(&Import, dir, name).unwrap(), there, "{has:?}");
+                            let held = match there {
+                                Some(Found::Held(held)) => Some(held),
+                                _ => None,
+                            };
+                            assert_eq!(held::find(dir, name), held, "{has:?}");
+                        }
+                        let kind = kinds.iter().position(|kind| *kind == has.as_files(dir));
+                        let kind = kind.expect("one of the directories without packs");
+                        for (i, other) in of_files.iter().enumerate() {
+                            let what = format!("{has:?}, {:?}", files[i]);
+                            on(&[dir, other], &says[kind][i], &what);
+                            on(&[other, dir], &says[i][kind], &what);
+                        }
+                    }
+                });
+            });
         }
     });
     let _ = std::fs::remove_dir_all(&tmp);

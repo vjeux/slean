@@ -39,7 +39,7 @@ impl std::fmt::Display for Error {
         }
         if !self.expected.is_empty() {
             let mut e = self.expected.clone();
-            e.sort();
+            slean_base::sort::qsort(&mut e, |a, b| a < b);
             e.dedup();
             let n = e.len();
             let mut s = String::from("expected ");

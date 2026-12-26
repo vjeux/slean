@@ -280,6 +280,7 @@ fn modules_in_dir(dir: &str, pre: &names::Name, out: &mut Vec<names::Name>) -> R
         .map_err(|e| format!("{dir}: {e}"))?
         .filter_map(Result::ok)
         .collect();
+    // order: a directory has a name once
     entries.sort_by_key(|e| e.file_name());
     for e in entries {
         let name = e.file_name().to_string_lossy().to_string();

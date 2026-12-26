@@ -1275,6 +1275,7 @@ fn linked_trace(
         }
     }
     // (in an order that has nothing to do with where the workspace lies)
+    // order: two of one name and one hash are the same part of the trace
     all.sort_by(|(a, x, _), (b, y, _)| (a, x).cmp(&(b, y)));
     let one =
         |(name, _, content): (String, u64, Obj)| tmix(of_hash(string_hash(&name), &name), content);

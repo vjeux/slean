@@ -90,18 +90,8 @@ impl Report {
         if !axs.contains(n) {
             axs.push(n.clone());
         }
-        axs.sort_by(in_order);
+        slean_base::sort::qsort(&mut axs, crate::data::data::name::lt);
         Some(LArray::from_vec(axs))
-    }
-}
-
-/// `Name.lt`, as the lists are sorted.
-fn in_order(a: &Name, b: &Name) -> std::cmp::Ordering {
-    let lt = crate::data::data::name::lt;
-    match () {
-        () if lt(a, b) => std::cmp::Ordering::Less,
-        () if lt(b, a) => std::cmp::Ordering::Greater,
-        () => std::cmp::Ordering::Equal,
     }
 }
 
@@ -194,7 +184,7 @@ impl M<'_> {
             v.push(n.clone());
             v
         });
-        result.sort_by(in_order);
+        slean_base::sort::qsort(&mut result, crate::data::data::name::lt);
         let result = LArray::from_vec(result);
         self.seen = std::mem::replace(&mut self.seen, Seen::empty()).insert(
             quick_cmp,
@@ -565,8 +555,8 @@ pub(crate) fn entries(env: &LeanEnvironment) -> LArray<Obj> {
             })
             .collect::<Vec<_>>()
     });
-    // `qsort (Name.quickLt ·.1 ·.1)`: the names are distinct, so any sort gives Lean's order
-    entries.sort_by(|a, b| quick_cmp(&a.0, &b.0));
+    // `qsort (Name.quickLt ·.1 ·.1)`
+    slean_base::sort::qsort(&mut entries, |a, b| quick_cmp(&a.0, &b.0).is_lt());
     LArray::from_vec(
         entries
             .into_iter()

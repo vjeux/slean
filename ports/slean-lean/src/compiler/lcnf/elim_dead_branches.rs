@@ -1824,7 +1824,6 @@ fn elim_dead(m: &mut CompilerM<'_>, assignment: &AssignmentRef<'_>, decl: Decl) 
 #[lean_obj::lean_export("Lean.Compiler.LCNF.Decl.elimDeadBranches", boxed)]
 pub fn decl_elim_dead_branches(m: &mut CompilerM<'_>, decls: LArray<Decl>) -> Res<LArray<Decl>> {
     // Sorted by size so that a restart of `inferStep` mostly re-analyzes small declarations.
-    // Names are distinct, so the key orders them totally, as Lean's `qsort` does.
     let mut keyed: Vec<(u64, String, Decl)> = decls
         .iter()
         .map(|d| {
@@ -1841,7 +1840,7 @@ pub fn decl_elim_dead_branches(m: &mut CompilerM<'_>, decls: LArray<Decl>) -> Re
             (size, name.as_str().to_string(), d.clone())
         })
         .collect();
-    keyed.sort_by(|a, b| (a.0, &a.1).cmp(&(b.0, &b.1)));
+    slean_base::sort::qsort(&mut keyed, |a, b| (a.0, &a.1) < (b.0, &b.1));
     let decls: Vec<Decl> = keyed.into_iter().map(|(_, _, d)| d).collect();
     let env = m.inner().env();
     let progs = compile_decls(m, &decls);

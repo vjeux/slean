@@ -937,8 +937,8 @@ fn apply_rintro_rules(
 ) -> MetaResult<Option<List<MVarId>>> {
     use lean_types::lean::elab::tactic::vc_gen::r_intro_attr::RIntroEntryApi as _;
     let mut entries = entries;
-    // `insertionSort (·.prio > ·.prio)`: a stable sort, the highest priority first.
-    entries.sort_by(|a, b| b.prio().cmp(a.prio()));
+    // `insertionSort (·.prio > ·.prio)`: the highest priority first.
+    slean_base::sort::insertion_sort(&mut entries, |a, b| a.prio() > b.prio());
     for entry in entries {
         let rule = super::rule_cache::mk_backward_rule_for_rintro_cached(v, &entry)?;
         if let Some(gs) = apply_rintro_rule(v, goal, &rule)? {

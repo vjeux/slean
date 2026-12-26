@@ -648,15 +648,7 @@ pub(crate) fn normalize<C: ArenaCtx>(chk: &mut Checker<'_, C>, l: LevelId) -> Le
             let mut lvls = Vec::new();
             get_max_args(chk, l1, false, &mut lvls);
             get_max_args(chk, l2, false, &mut lvls);
-            lvls.sort_by(|&a, &b| {
-                if level_norm_lt(chk, a, b) {
-                    std::cmp::Ordering::Less
-                } else if level_norm_lt(chk, b, a) {
-                    std::cmp::Ordering::Greater
-                } else {
-                    std::cmp::Ordering::Equal
-                }
-            });
+            slean_base::sort::qsort(&mut lvls, |&a, &b| level_norm_lt(chk, a, b));
             // `skipExplicit`, `isExplicitSubsumed`
             let first = lvls
                 .iter()

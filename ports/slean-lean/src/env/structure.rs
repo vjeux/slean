@@ -1143,7 +1143,7 @@ pub mod resolution_order {
             .filter(|o| o.as_slice()[1..].contains(name))
             .map(|o| o.as_slice()[0].clone())
             .collect();
-        conflicts.sort_by(|a, b| slean_leanobj::form::name_cmp(a, b));
+        slean_base::sort::qsort(&mut conflicts, crate::data::data::name::lt);
         conflicts.dedup();
         let conflicts = conflicts.into_iter();
         let conflicts = conflicts

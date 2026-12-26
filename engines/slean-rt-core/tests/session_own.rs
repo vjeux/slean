@@ -694,6 +694,59 @@ fn a_continuation_keeps_no_other_session_from_the_event_loop() {
     );
 }
 
+/// spec 010 FR104: a thread that runs tasks has a name that says which kind it is of, and the system has it, too.
+#[test]
+fn a_thread_that_runs_tasks_says_which_kind_it_is() {
+    in_a_child("a_thread_that_runs_tasks_says_which_kind_it_is", || {
+        static NAMES: Mutex<Vec<String>> = Mutex::new(Vec::new());
+        fn note() {
+            let thread = std::thread::current();
+            #[cfg(target_os = "linux")]
+            {
+                let told = std::fs::read_to_string("/proc/thread-self/comm").unwrap();
+                assert_eq!(told.trim(), thread.name().unwrap_or_default());
+            }
+            let mut names = NAMES.lock().unwrap();
+            names.push(thread.name().unwrap_or("none").to_string());
+        }
+        let said = |n: usize| {
+            assert!(wait(|| NAMES.lock().unwrap().len() == n));
+            NAMES.lock().unwrap()[n - 1].clone()
+        };
+        // SAFETY: the owned tasks move into the calls, and are kept alive by the manager until they ran.
+        let spawn = |body: fn(), prio: u32| unsafe {
+            lean_dec(slean_rt_core::task::lean_task_spawn_core(
+                closure(body),
+                prio,
+                true,
+            ))
+        };
+        spawn(note, 0);
+        assert_eq!(said(1), "lean-worker");
+        // (one above the highest priority of the queue has a thread of its own)
+        spawn(note, 9);
+        assert_eq!(said(2), "lean-dedicated");
+        // SAFETY: the owned task, released.
+        unsafe { lean_dec(timer(5, &[note])) };
+        assert_eq!(said(3), "lean-uv-beside");
+        // A task that's queued as its session ends: the only worker has another one until then.
+        static ENDED: AtomicBool = AtomicBool::new(false);
+        run_apart(&sharing(false), move || {
+            let sleeps = || {
+                while !ENDED.load(Ordering::Relaxed) {
+                    std::thread::sleep(Duration::from_millis(1));
+                }
+            };
+            spawn(sleeps, 0);
+            spawn(note, 0);
+        })
+        .unwrap()
+        .unwrap();
+        ENDED.store(true, Ordering::Relaxed);
+        assert_eq!(said(4), "lean-left-over");
+    });
+}
+
 /// spec 044 FR44: `Loop.alive` is about the session's own timers and sockets, as in a process of its own: a
 /// timer of another session doesn't count.
 #[test]

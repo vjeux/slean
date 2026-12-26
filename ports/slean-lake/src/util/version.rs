@@ -513,6 +513,7 @@ fn comparator_op_at(s: &str, p: usize) -> Option<(u8, usize)> {
         (">", 2),
         ("=", 4),
     ];
+    // order: no two of one length begin at one place
     OPS.iter()
         .filter(|(tk, _)| s[p..].starts_with(tk))
         .max_by_key(|(tk, _)| tk.len())

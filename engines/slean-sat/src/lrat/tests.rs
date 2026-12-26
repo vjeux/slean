@@ -372,18 +372,24 @@ fn lrat_atoms_of_any_size() {
     }
 }
 
+/// How many of `n` cases are valid, each made by `make` of random numbers of its own (those of `seed`). (In parts, each of which asks for
+/// threads anew: where another test has them all just then, a part has one.)
+fn valid_of(n: usize, seed: u64, make: impl Fn(&mut Random) -> Case + Sync) -> usize {
+    const PART: usize = 1000;
+    let is_valid = |i: usize| valid(&make(&mut Random::of_case(seed, i as u64)));
+    let part = |from: usize| {
+        let all = slean_base::concurrency::par_map(PART, |i| is_valid(from + i));
+        all.into_iter().filter(|valid| *valid).count()
+    };
+    (0..n).step_by(PART).map(part).sum()
+}
+
 /// spec 028 FR1: randomized differential run against the model: valid refutations, near misses
 /// and malformed proofs.
 #[test]
 fn lrat_random_cases_match_the_model() {
-    let mut rng = Random::new(0x05ee_d1a7);
-    let (mut yes, mut no) = (0, 0);
-    for _ in 0..30_000 {
-        match valid(&random_case(&mut rng)) {
-            true => yes += 1,
-            false => no += 1,
-        }
-    }
+    let yes = valid_of(30_000, 0x05ee_d1a7, random_case);
+    let no = 30_000 - yes;
     // Both verdicts are well represented.
     assert!(yes > 5_000 && no > 5_000, "valid {yes}, invalid {no}");
 }
@@ -856,13 +862,10 @@ fn lrat_print_numbers() {
 /// also when that other one is deleted and records move.
 #[test]
 fn a_clause_with_anothers_atoms_keeps_its_signs() {
-    let mut rng = Random::new(0x51c5);
-    let mut yes = 0;
-    for _ in 0..10_000 {
-        let case = random_case(&mut rng);
-        let case = over_others_atoms(&mut rng, &case);
-        yes += valid(&case) as u32;
-    }
+    let yes = valid_of(10_000, 0x51c5, |rng| {
+        let case = random_case(rng);
+        over_others_atoms(rng, &case)
+    });
     assert!(yes > 1_000, "valid {yes}");
     // 33 atoms, whose signs take two words: clause 2 is clause 1 but for the last sign, and each of the
     // others refutes one of their first 32.

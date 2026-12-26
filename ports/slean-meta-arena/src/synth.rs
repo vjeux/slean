@@ -1226,14 +1226,8 @@ fn instances_of<C: SynthHost>(
     {
         C::note_class(chk, class_name);
         let mut entries = C::global_instances(chk, ty)?;
-        // `insertionSort fun e₁ e₂ => e₁.priority < e₂.priority`: stable.
-        for i in 1..entries.len() {
-            let mut j = i;
-            while j > 0 && entries[j].priority < entries[j - 1].priority {
-                entries.swap(j, j - 1);
-                j -= 1;
-            }
-        }
+        // `insertionSort fun e₁ e₂ => e₁.priority < e₂.priority`
+        slean_base::sort::insertion_sort(&mut entries, |a, b| a.priority < b.priority);
         let mut out: Vec<Instance> = Vec::with_capacity(entries.len());
         for e in entries {
             if C::instance_hidden(chk, e.name) {

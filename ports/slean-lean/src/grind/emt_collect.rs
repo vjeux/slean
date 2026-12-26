@@ -687,7 +687,7 @@ fn collect_used_priorities(prios: &SymbolPriorities, search_places: &[Expr]) -> 
     if r.is_empty() {
         return vec![Nat::small(1000)];
     }
-    r.sort_by(|a, b| b.cmp(a));
+    slean_base::sort::qsort(&mut r, |a, b| a > b);
     r
 }
 

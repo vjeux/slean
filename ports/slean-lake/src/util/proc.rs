@@ -14,6 +14,7 @@ use lean_types::init::system::file_path::FilePathApi;
 use lean_types::init::system::io::{
     Output, OutputApi, SpawnArgs, SpawnArgsApi, Stdio, StdioConfig, StdioConfigApi,
 };
+use lean_types::init::system::io_error::Error as IoError;
 use slean_base::chars::trim_ascii;
 
 pub(crate) fn cmd_log(args: &SpawnArgs) -> String {
@@ -136,17 +137,56 @@ pub(crate) fn raw_proc_in(
         }
         match io_output(args.clone(), input.clone()) {
             Ok(out) => Ok(out),
-            Err(e) => {
-                let e = slean_init::system::init::system::io_error::to_string(e);
-                let msg = format!(
-                    "failed to execute '{}': {}",
-                    args.cmd().as_str(),
-                    e.as_str()
-                );
-                Err(log.error(&msg))
-            }
+            Err(e) => Err(log.error(&not_executed(args, e))),
         }
     })
+}
+
+/// What Lake says of the command `args` that can't be started.
+fn not_executed(args: &SpawnArgs, e: IoError) -> String {
+    let why = slean_init::system::init::system::io_error::to_string(e);
+    let cmd = args.cmd().as_str();
+    format!("failed to execute '{cmd}': {}", why.as_str())
+}
+
+/// Why slean has no answer to a question of its own (spec 031 FR141): what Lake says of a command that doesn't end well, and what that wrote.
+pub(crate) struct NoAnswer {
+    pub(crate) why: String,
+    pub(crate) wrote: Option<Output>,
+}
+
+impl NoAnswer {
+    /// Said in `log`, as [`proc_in`] says it of a command.
+    pub(crate) fn say(&self, log: &mut Log) -> Failed {
+        if let Some(out) = &self.wrote {
+            log_output(log, out, INFO);
+        }
+        log.error(&self.why)
+    }
+}
+
+/// What the program `cmd` answers to `args` on its standard output, a question of slean's own that takes no slot of the build's; an error
+/// where it can't be started or a signal ends it (spec 031 FR141).
+pub(crate) fn answer(cmd: &str, args: &[&str]) -> Result<String, NoAnswer> {
+    // (it changes nothing: spec 044 FR51)
+    let _again = slean_rt::runs::repeatable();
+    use slean_init::system::init::system::io::{output_of, spawn_for_output};
+    let args: Vec<String> = args.iter().map(|a| a.to_string()).collect();
+    let args = spawn_args(cmd, &args, None, vec![]);
+    let child = spawn_for_output(args.clone(), LOption::none());
+    let out = child.and_then(|child| output_of(args.cmd(), child));
+    let out = out.map_err(|e| NoAnswer {
+        why: not_executed(&args, e),
+        wrote: None,
+    })?;
+    // (`IO.Process.Child.wait` gives a signal as a shell does, and 255 where there's no such program)
+    if out.exit_code() > 128 {
+        return Err(NoAnswer {
+            why: exited(&args, &out),
+            wrote: Some(out),
+        });
+    }
+    Ok(out.stdout().as_str().to_string())
 }
 
 /// `Lake.rawProc args quiet input?`: run the command (logging it unless `quiet`), its spawn

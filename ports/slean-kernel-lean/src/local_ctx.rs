@@ -54,13 +54,6 @@ impl LocalDecl {
             LocalDeclKind::Default,
         ))
     }
-    /// The declaration's index in its context.
-    pub(crate) fn index(&self) -> &lean_obj::Nat {
-        match self.0.view() {
-            LocalDeclView::Cdecl { index, .. } | LocalDeclView::Ldecl { index, .. } => index,
-            _ => unreachable!("a local declaration"),
-        }
-    }
     /// Its free variable's name.
     pub(crate) fn get_name(&self) -> &Name {
         match self.0.view() {

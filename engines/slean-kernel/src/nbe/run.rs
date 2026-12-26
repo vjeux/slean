@@ -288,6 +288,7 @@ impl<'a> Run<'a> {
                 .map(|(k, began)| (now.saturating_sub(began.load(Relaxed)), k.load(Relaxed)))
                 .filter(|&(_, k)| k != NONE)
                 .collect();
+            // order: a report's; which of two that took as long comes first says nothing
             busy.sort_by_key(|b| std::cmp::Reverse(b.0));
             let names: Vec<String> = (busy.iter().take(3))
                 .map(|&(ms, k)| format!("#{k} {} ({:.1} s)", self.name(k), ms as f64 / 1000.0))
@@ -390,6 +391,7 @@ fn run<const OVERLAY: bool, const FLAT: bool, L: EnvLoader, F: Fn() -> L + Sync>
     // Of those after the first wrong one, the ones found meanwhile depend on the threads.
     let mut errors = std::mem::take(&mut *lock(&run.errors));
     errors.retain(|e| !run.after_wrong(e.decl));
+    // order: a declaration has one error
     errors.sort_by_key(|e| e.decl);
     // Accepted means that every declaration was checked.
     let (checked, all) = (run.checked.load(Relaxed), run.todo.len());

@@ -164,6 +164,7 @@ pub(crate) fn quotient_name_taken(
         .filter(|&(e, kind)| {
             which(kind) && !matches!(e.info, ConstantInfo::Quot(q) if q.kind == kind)
         });
+    // order: a constant's place in the environment is its own
     let (e, _) = taken.min_by_key(|(e, _)| e.order)?;
     let name = store.name_to_string(e.info.name());
     let why =
@@ -272,6 +273,7 @@ pub fn trace_delta() -> bool {
 
 /// Keeps the `n` largest times, sorted slowest first.
 pub(crate) fn keep_slowest(v: &mut Vec<(f64, usize)>, n: usize) {
+    // order: a report's; which of two that took as long comes first says nothing
     v.sort_by(|a, b| b.0.total_cmp(&a.0));
     v.truncate(n);
 }

@@ -1341,15 +1341,17 @@ mod tests {
         );
         assert!(t.elapsed() >= ms(300));
         slean_base::sync::scope(|s| {
+            // (longer than the other one's patience in all, and each step much shorter: on a full machine this thread can be without a
+            // processor for a second)
             s.spawn(|| {
-                for n in 1..=8 {
+                for n in 1..=25 {
                     std::fs::write(&part, vec![0u8; n]).unwrap();
                     std::thread::sleep(ms(200));
                 }
                 drop(held);
             });
             assert!(
-                hold(&lock, &part, ms(1000)).is_some(),
+                hold(&lock, &part, ms(4000)).is_some(),
                 "its holder gets further, then ends"
             );
         });

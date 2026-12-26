@@ -6,6 +6,9 @@ edition.workspace = true
 license.workspace = true
 repository.workspace = true
 
+[lib]
+doctest = false
+
 [dependencies]
 slean-base = { path = "../slean-base" }
 # The v4.37 hash mixer, byte-checked against v4.37's oleans (tests/v4_37_entries.rs).

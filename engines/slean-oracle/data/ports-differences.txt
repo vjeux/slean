@@ -1,0 +1,696 @@
+# The functions of the library that slean has in Rust and that `cargo xtask oracle ports` finds to differ from the
+# code that Lean compiled their definitions to (spec 040 FR126), and the ones that it doesn't compare. The reason stands
+# above their names: after `= ` when they differ in every run, after `~ ` when they need not, after `? ` when they are
+# not compared. ` @ ` and the versions of Lean behind a name: only there. This list only gets shorter: after a repair a
+# run writes it anew (`ports-differences.shorter` in its directory). Each of them is an action, or `partial`, or goes by
+# an address as Lean's own does (which proves `False` there, too); one that proves `False` by itself is repaired, and not listed.
+
+~ by the address of an object: another answer in another run, of Lean's code too, and nothing to repair
+Lean.Elab.Tactic.Do.Internal.VCGen.processHypotheses
+Lean.Elab.Tactic.Do.Internal.VCGen.run
+Lean.Elab.Tactic.VCGen.processHypotheses
+Lean.Elab.Tactic.VCGen.run
+Lean.Meta.Grind.Arith.Linear.DiseqCnstr.collectDecVars
+Lean.Meta.Grind.Arith.Linear.EqCnstr.collectDecVars
+Lean.Meta.Grind.Arith.Linear.IneqCnstr.collectDecVars
+Lean.Meta.Grind.Arith.Linear.UnsatProof.collectDecVars
+Lean.Meta.Grind.Arith.assignEqc
+Lean.Meta.Grind.EvalTactic.skip
+Lean.Meta.Grind.Goal.internalize
+Lean.Meta.Grind.Goal.internalizeAll
+Lean.Meta.Grind.Goal.introN
+Lean.Meta.Grind.Goal.intros
+Lean.Meta.Grind.Goal.setIntroBase
+Lean.Meta.Grind.Goal.simpIgnoringNoProgress
+Lean.Meta.Grind.instHashableCongrTheoremCacheKey
+Lean.Meta.Grind.instHashableEMatchTheoremPtr
+Lean.Meta.Grind.instHashablePreInstance
+Lean.Meta.Sym.Internal.Builder.assertShared
+Lean.Meta.Sym.Internal.Builder.share1
+Lean.Meta.Sym.Internal.instMonadShareCommonAlphaShareBuilderM
+Lean.Meta.Sym.hashPtrExpr
+Lean.Meta.Sym.instHashableAlphaKey
+Lean.Meta.Sym.instHashableExprPtr
+Lean.Meta.Sym.liftLooseBVarsS'
+Lean.Meta.Sym.lowerLooseBVarsS'
+Lean.Meta.Sym.replaceS'
+Lean.Meta.Sym.shareCommonAlpha
+Lean.Meta.Sym.shareCommonAlphaInc
+Lean.ShareCommon.PShareCommonT.monadShareCommon
+Lean.ShareCommon.PShareCommonT.withShareCommon
+Lean.ShareCommon.ShareCommonT.monadShareCommon
+Lean.ShareCommon.ShareCommonT.withShareCommon
+_private.Lean.Meta.Sym.AlphaShareCommon.0.Lean.Meta.Sym.go
+_private.Lean.Meta.Sym.AlphaShareCommon.0.Lean.Meta.Sym.save
+_private.Lean.Meta.Sym.AlphaShareCommon.0.Lean.Meta.Sym.saveInc
+_private.Lean.Meta.Sym.AlphaShareCommon.0.Lean.Meta.Sym.shareCommonAlphaInc.go
+_private.Lean.Meta.Sym.InstantiateS.0.Lean.Meta.Sym.betaRevS'
+_private.Lean.Meta.Sym.InstantiateS.0.Lean.Meta.Sym.instantiateRangeS'
+_private.Lean.Meta.Sym.InstantiateS.0.Lean.Meta.Sym.instantiateRevBetaS'
+_private.Lean.Meta.Sym.InstantiateS.0.Lean.Meta.Sym.instantiateS'
+_private.Lean.Meta.Sym.LiftLet.0.Lean.Meta.Sym.LiftLet.instHashableEnvPtr
+_private.Lean.Meta.Sym.ReplaceS.0.Lean.Meta.Sym.save
+_private.Lean.Meta.Sym.ReplaceS.0.Lean.Meta.Sym.visit
+_private.Lean.Meta.Sym.SymM.0.Lean.Meta.Sym.mkSharedExprs
+_private.Lean.Meta.Tactic.BVDecide.Normalize.CollectHyps.0.Lean.Meta.Tactic.BVDecide.Normalize.setupGrindTarget
+
+~ by the time that a call takes: nothing to repair
+Lean.Core.withRestoreOrSaveFull
+Lean.Elab.Deriving.mkNonemptyInstanceHandler @ 4.33.1 4.34.1
+Lean.Meta.Tactic.BVDecide.External.runInterruptible
+_private.Lean.Meta.Tactic.BVDecide.Prover.Cegar.BitVec.0.Lean.Meta.Tactic.BVDecide.runSatSolver
+
+= the text of a message is put together from other pieces, and shows the same
+Lean.Elab.ConfigEval.ConfigItem.throwInvalidOption
+Lean.Elab.ConfigEval.EvalExpr.evalListExpr
+Lean.Elab.TerminationMeasure.elab
+Lean.Elab.mkInhabitantFor
+Lean.Meta.Sym.Simp.addSymSimpDecl @ 4.34.1
+Lean.Meta.Sym.Simp.getSimpTheoremNames @ 4.35.0 4.36.0 4.37.0
+Lean.Meta.Tactic.BVDecide.External.satQuery @ 4.33.1 4.34.1 4.35.0 4.36.0
+Lean.Meta.Tactic.BVDecide.External.throwSatTimeout @ 4.36.0 4.37.0
+Lean.Meta.Tactic.BVDecide.reflectBV
+Lean.Meta.mkProjection
+Lean.PrettyPrinter.Formatter.visitAtom
+_private.Lean.Elab.MutualInductive.0.Lean.Elab.Command.ElabHeaderResult.checkLevelNames
+_private.Lean.Elab.MutualInductive.0.Lean.Elab.Command.InductiveElabStep1.checkLevelNames
+_private.Lean.Meta.Match.Match.0.Lean.Meta.Match.throwCasesException
+_private.Lean.Meta.Tactic.BVDecide.Normalize.Enums.0.Lean.Meta.Tactic.BVDecide.Normalize.getMatchEqCondFor
+
+= a message lacks its tag, `nested.<name>`
+Lean.Meta.throwNestedTacticEx
+
+= slean's process ends where Lean reports a panic, or throws, and goes on
+_private.Lean.Compiler.LCNF.ToLCNF.0.Lean.Compiler.LCNF.ToLCNF.toLCNF.visitProjFn
+
+= `grind`: a panic of an action throws another error than Lean's default for `GoalM`
+Lean.Meta.Grind.Action.instantiate @ 4.33.1 4.34.1 4.35.0
+
+= `grind`: the ring, the structure, the goal or a term is asked for at another moment, so that another error is told, or none
+Lean.Meta.Grind.getProofInfo @ 4.37.0
+
+= `Sym`: an unknown constant or variable is passed over
+_private.Lean.Meta.Sym.Pattern.0.Lean.Meta.Sym.mkPatternCore
+
+= which of two errors is told
+_private.Lean.Elab.Coinductive.0.Lean.Elab.Command.generateCoinductiveConstructor
+_private.Lean.Meta.Match.CaseArraySizes.0.Lean.Meta.introArrayLit.loop
+
+= a number past 2^64 is cut, or shown as another one
+_private.Lean.Meta.Match.CaseValues.0.Lean.Meta.caseValues.loop
+_private.Lean.Meta.Tactic.Grind.Internalize.0.Lean.Meta.Grind.internalizeImpl
+_private.Lean.Meta.Tactic.Grind.Internalize.0.Lean.Meta.Grind.internalizeNonParametricLiteral
+_private.Lean.Meta.Tactic.Grind.Internalize.0.Lean.Meta.Grind.internalizeOfNatFinBitVecLiteral
+_private.Lean.Meta.Tactic.Grind.Internalize.0.Lean.Meta.Grind.mkENode'
+
+= the compiler: code that isn't well-formed is worked on otherwise
+Lean.Compiler.LCNF.Decl.reduceJpArity
+_private.Lean.Compiler.LCNF.ExplicitRC.0.Lean.Compiler.LCNF.Decl.explicitRc
+_private.Lean.Compiler.LCNF.ExtractClosed.0.Lean.Compiler.LCNF.ExtractClosed.visitCode.performExtraction
+_private.Lean.Compiler.LCNF.InferBorrow.0.Lean.Compiler.LCNF.infer
+_private.Lean.Compiler.LCNF.JoinPoints.0.Lean.Compiler.LCNF.JoinPointContextExtender.extend.go
+_private.Lean.Compiler.LCNF.ResetReuse.0.Lean.Compiler.LCNF.Decl.insertResetReuse
+_private.Lean.Compiler.LCNF.Simp.0.Lean.Compiler.LCNF.Decl.simp.go
+_private.Lean.Compiler.LCNF.ToImpure.0.Lean.Compiler.LCNF.Decl.toImpure
+
+= `try?`: what a suggestion changed before it failed is taken back, where Lean leaves it
+_private.Lean.Elab.Tactic.Try.0.Lean.Elab.Tactic.Try.evalSuggestImpl @ 4.33.1 4.34.1 4.35.0
+
+= a name with a macro's marks is put behind another without looking at the marks
+Lean.Elab.Term.addCategoryInfo
+
+= `grind`: a term that isn't in the graph is left out of the table of congruent terms
+Lean.Meta.Grind.addCongrTable
+
+= `simp`: the steps that `Lean.Meta.Simp.postSEval` takes are counted when it's called by itself
+Lean.Meta.Simp.postSEval
+
+= `Sym`: a power is asked for in the caller's state, where Lean makes a new one: `grind`'s `exp` counts, and an issue stays
+Lean.Meta.Sym.canon @ 4.35.0
+
+= a universe that stays unassigned gets no name when what it stands for is taken as a parameter
+_private.Lean.Elab.MutualInductive.0.Lean.Elab.Command.levelMVarToParamAtInductives
+
+? 'unreachable' code was reached
+Lean.Elab.Tactic.debug.tactic.try.onlyUserSuggestions
+Lean.Linter.linter.ambiguousOpen
+Lean.Meta.Tactic.Cbv.cbv.maxSteps
+Lean.Meta.Tactic.Cbv.cbv.warning
+Lean.Meta.backward.split
+Lean.pp.analyze
+Lean.pp.analyze.checkInstances
+Lean.pp.analyze.explicitHoles
+Lean.pp.analyze.knowsType
+Lean.pp.analyze.omitMax
+Lean.pp.analyze.trustId
+Lean.pp.analyze.trustKnownFOType2TypeHOFuns
+Lean.pp.analyze.trustOfNat
+Lean.pp.analyze.trustOfScientific
+Lean.pp.analyze.trustSubst
+Lean.pp.analyze.trustSubtypeMk
+Lean.pp.analyze.typeAscriptions
+
+? Lean has no code of it: another function runs in its place
+Lean.getMaxCtorFields @ 4.35.0
+Lean.getMaxCtorNumObjs @ 4.36.0 4.37.0
+Lean.getMaxCtorScalarsSize @ 4.35.0 4.36.0 4.37.0
+Lean.getMaxCtorTag @ 4.35.0 4.36.0 4.37.0
+Lean.getUSizeSize @ 4.35.0 4.36.0 4.37.0
+
+? Lean's code answers none of its calls
+ByteArray.instLE @ 4.36.0 4.37.0
+Lean.Elab.Command.Structure.elabStructureCommand
+Lean.LibrarySuggestions.symbolFrequencyMap @ 4.35.0 4.36.0 4.37.0
+Lean.Linter.EnvLinter.getAllDecls
+Lean.Meta.Simp.Context.mkDefault
+Lean.Meta.getSimpTheorems
+_private.Lean.Elab.PreDefinition.WF.Preprocess.0.Lean.Elab.WF.getSimpContext @ 4.37.0
+_private.Lean.LibrarySuggestions.SineQuaNon.0.Lean.LibrarySuggestions.SineQuaNon.sineQuaNonTriggerMap
+
+? a condition nothing decides: Eq
+Lean.Doc.Block.cast
+Lean.Doc.Inline.cast
+Lean.Doc.Part.cast
+Lean.Meta.Sym.Simp.mkCongr
+Lean.Meta.Sym.Simp.mkCongrArg @ 4.36.0 4.37.0
+_private.Lean.Meta.Sym.Simp.App.0.Lean.Meta.Sym.Simp.mkCongrFun
+
+? a condition nothing decides: Exists
+List.forIn'.loop
+
+? a condition nothing decides: PEmpty
+instHashablePEmpty
+
+? a condition nothing decides: PUnit
+instHashablePUnit
+
+? a condition nothing decides: Std.DTreeMap.Internal.Impl.Balanced
+Std.DTreeMap.Internal.Impl.insert
+
+? a condition nothing decides: other
+Lean.Compiler.LCNF.Simp.ConstantFold.Folder.idempotent @ 4.36.0 4.37.0
+Lean.Compiler.LCNF.Simp.ConstantFold.Folder.leftAnnihilator
+Lean.Compiler.LCNF.Simp.ConstantFold.Folder.leftRightAnnihilator
+Lean.Compiler.LCNF.Simp.ConstantFold.Folder.leftRightNeutral
+Lean.Compiler.LCNF.Simp.ConstantFold.Folder.rightAnnihilator
+Lean.Compiler.LCNF.Simp.ConstantFold.Folder.rightNeutral
+Lean.Compiler.LCNF.Simp.ConstantFold.Folder.sameArg @ 4.36.0 4.37.0
+
+? a condition that does not hold
+_private.Lean.Data.Json.Printer.0.Lean.Json.CompressWorkItemQueue.popKind
+_private.Lean.PrivateName.0.Lean.privateToUserNameAux @ 4.37.0
+
+? given up after 6 calls that ended the process or gave no answer
+Lean.Core.CoreM.asTask
+Lean.Core.CoreM.asTask'
+Lean.Core.CoreM.par
+Lean.Core.CoreM.parFirst
+Lean.Core.CoreM.parIterGreedy
+Lean.Elab.InfoState.substituteLazy
+Lean.Elab.Tactic.TacticM.asTask
+Lean.Elab.Tactic.TacticM.asTask'
+Lean.Elab.Tactic.TacticM.parIterGreedyWithCancel
+Lean.Elab.Term.TermElabM.asTask
+Lean.Elab.Term.TermElabM.asTask'
+Lean.Elab.Term.TermElabM.parFirst
+Lean.Elab.Term.TermElabM.parIterWithCancel
+Lean.LibrarySuggestions.SineQuaNon.sineQuaNonTheorems @ 4.35.0 4.36.0 4.37.0
+Lean.LibrarySuggestions.evalSuggestions @ 4.35.0 4.36.0 4.37.0
+Lean.LibrarySuggestions.symbolFrequency @ 4.35.0 4.36.0 4.37.0
+Lean.Meta.Grind.Action.lia
+Lean.Meta.Grind.Arith.Cutsat.pp?
+Lean.Meta.Grind.Arith.Linear.mkModel
+Lean.Meta.Grind.Arith.Linear.pp?
+Lean.Meta.LibrarySearch.libSearchFindDecls
+Lean.Meta.LibrarySearch.librarySearch
+Lean.Meta.MetaM.asTask
+Lean.Meta.MetaM.asTask'
+Lean.Meta.MetaM.par'
+Lean.Meta.MetaM.parIterGreedy
+Lean.Meta.MetaM.parIterGreedyWithCancel
+Lean.Meta.MetaM.parIterWithCancel
+Lean.Meta.SimpExtension.getTheorems
+Lean.Server.RequestM.readDoc
+_private.Lean.Elab.Tactic.Try.0.Lean.Elab.Tactic.Try.evalSuggestExactTac
+_private.Lean.Meta.Tactic.BVDecide.Prover.Bitblast.0.Lean.Meta.Tactic.BVDecide.LratCert.toReflectionProof
+_private.Lean.Meta.Tactic.Grind.Arith.Linear.Model.0.Lean.Meta.Grind.Arith.Linear.assignTerms
+
+? it makes a type, of which there is nothing to run
+Bool.instLE
+Bool.instLT
+ByteArray.instLT @ 4.36.0 4.37.0
+Char.instLE
+Char.instLT
+Dyadic.instLE
+Dyadic.instLT
+Float.Model.instLE
+Float.Model.instLT
+Float32.Model.instLE
+Float32.Model.instLT
+IO.FS.instLESystemTime
+IO.FS.instLTSystemTime
+IO.instLETaskState
+IO.instLTTaskState
+Int.instDvd
+Int.instLEInt
+Int.instLTInt
+Lean.Compiler.LCNF.instLEPhase
+Lean.Compiler.LCNF.instLTPhase
+Lean.Elab.instLEHoverableInfoPrio
+Lean.Grind.IntInterval.instMembershipInt @ 4.33.1 4.34.1
+Lean.JsonNumber.ltProp
+Lean.JsonRpc.RequestID.ltProp
+Lean.JsonRpc.instLTRequestID
+Lean.Lsp.SemanticTokenModifiers.instMembershipSemanticTokenModifier @ 4.37.0
+Lean.Lsp.instLEPosition
+Lean.Lsp.instLERange
+Lean.Lsp.instLTPosition
+Lean.Lsp.instLTRange
+Lean.Markdown.Columns.instLE @ 4.37.0
+Lean.Markdown.Columns.instLT @ 4.37.0
+Lean.Meta.DiscrTree.instLTKey
+Lean.Meta.Grind.Order.instLEWeight
+Lean.Meta.Grind.Order.instLTWeight
+Lean.Meta.instLTOrigin
+Lean.Order.instCompleteLatticeProp_std @ 4.33.1 4.34.1
+Lean.Order.instPartialOrderProp_std @ 4.33.1 4.34.1
+Lean.instLEOLeanLevel
+Lean.instLTLiteral
+Lean.instLTOLeanLevel
+Nat.instDvd
+Rat.instLE
+Rat.instLT
+Std.Internal.Order.instCompleteLatticeProp @ 4.35.0 4.36.0 4.37.0
+Std.Internal.Order.instPartialOrderProp @ 4.35.0 4.36.0 4.37.0
+Std.Tactic.BVDecide.LRAT.Internal.Assignment.instEntailsPosFinArray @ 4.33.1 4.34.1
+Std.Time.Day.instLEOffset
+Std.Time.Day.instLEOrdinal
+Std.Time.Day.instLTOffset
+Std.Time.Day.instLTOrdinal
+Std.Time.Duration.instLE
+Std.Time.Duration.instLT
+Std.Time.Hour.instLEOffset
+Std.Time.Hour.instLEOrdinal
+Std.Time.Hour.instLTOffset
+Std.Time.Hour.instLTOrdinal
+Std.Time.Millisecond.instLEOffset
+Std.Time.Millisecond.instLEOrdinal
+Std.Time.Millisecond.instLTOffset
+Std.Time.Millisecond.instLTOrdinal
+Std.Time.Minute.instLEOffset
+Std.Time.Minute.instLEOrdinal
+Std.Time.Minute.instLTOffset
+Std.Time.Minute.instLTOrdinal
+Std.Time.Month.instLEOffset
+Std.Time.Month.instLEOrdinal
+Std.Time.Month.instLEQuarter
+Std.Time.Month.instLTOffset
+Std.Time.Month.instLTOrdinal
+Std.Time.Month.instLTQuarter
+Std.Time.Nanosecond.Ordinal.instLEOfDay
+Std.Time.Nanosecond.Ordinal.instLTOfDay
+Std.Time.Nanosecond.instLEOffset
+Std.Time.Nanosecond.instLEOrdinal
+Std.Time.Nanosecond.instLESpan
+Std.Time.Nanosecond.instLTOffset
+Std.Time.Nanosecond.instLTOrdinal
+Std.Time.Nanosecond.instLTSpan
+Std.Time.Second.instLEOffset
+Std.Time.Second.instLTOffset
+Std.Time.Week.OfYear.instLEOrdinal
+Std.Time.Week.OfYear.instLTOrdinal
+Std.Time.Week.instLEOffset
+Std.Time.Week.instLTOffset
+Std.Time.Weekday.instLEOrdinal
+Std.Time.Weekday.instLTOrdinal
+Std.Time.Year.instLEOffset
+Std.Time.Year.instLTOffset
+Std.Time.instLETimestamp
+Std.Time.instLEWallTime
+Std.Time.instLTTimestamp
+Std.Time.instLTWallTime
+String.Slice.instLE
+String.Slice.instLT
+String.instLE
+String.instLERaw
+String.instLT
+String.instLTRaw
+_private.Lean.Elab.Parallel.0.Std.Iterators.Types.Internal.instIteratorTaskIteratorBaseIO
+boolToProp
+boolToSort
+instLEFloat
+instLEFloat32
+instLEISize
+instLEInt16
+instLEInt32
+instLEInt64
+instLEInt8
+instLENat
+instLEUInt16
+instLEUInt32
+instLEUInt64
+instLEUInt8
+instLEUSize
+instLTFloat
+instLTFloat32
+instLTISize
+instLTInt16
+instLTInt32
+instLTInt64
+instLTInt8
+instLTNat
+instLTUInt16
+instLTUInt32
+instLTUInt64
+instLTUInt8
+instLTUSize
+instMonadAttachBaseIO
+
+? it takes the state of the world
+IO.instMonadLiftSTRealWorldBaseIO
+Lean.Language.Lean.instMonadLiftLeanProcessingMLeanProcessingTIO
+Lean.Language.instMonadLiftProcessingMProcessingTIO
+Lean.Linter.instMonadFileMapReaderTFileMapBaseIO
+Lean.Meta.instBudgetedBEqExprConfigCacheKey @ 4.37.0
+Lean.instMonadAlwaysExceptEIO
+Lean.instMonadMCtxStateRefT'MetavarContextST
+Std.CloseableChannel.instMonadLiftEIOErrorIO
+Std.Time.Database.TZdb.inst
+Std.Time.Database.WindowsDb.inst
+Std.instMonadLiftBroadcastIO
+instMonadBaseIO
+instMonadEIO
+instMonadExceptOfEIO
+instMonadFinallyBaseIO
+
+? no instance: ForIn
+Lean.Html.ofCollection @ 4.36.0 4.37.0
+
+? no instance: Lean.BudgetedBEq
+Lean.BudgetedCache.find? @ 4.37.0
+
+? no instance: Lean.Doc.MarkdownInline
+Lean.Doc.partMarkdown
+
+? no instance: Lean.ImportedDeclKeyedMap.Key
+Lean.DeclKeyedMap.contains @ 4.37.0
+Lean.DeclKeyedMap.erase @ 4.37.0
+Lean.DeclKeyedMap.find? @ 4.37.0
+Lean.ImportedDeclKeyedMap.contains @ 4.37.0
+Lean.ImportedDeclKeyedMap.find? @ 4.37.0
+Lean.ImportedDeclKeyedMap.sortOwned @ 4.37.0
+
+? no instance: Lean.Language.ToSnapshotTree
+Lean.Language.DynamicSnapshot.ofTyped
+Lean.Language.SnapshotTask.transform
+Lean.Language.instToSnapshotTreeOption
+Lean.Language.instToSnapshotTreeTransformedSnap
+Lean.Language.toSnapshotTree
+
+? no instance: Lean.Quote
+Lean.instQuoteOfCoeHTCTTSyntaxConsSyntaxNodeKindNil
+
+? no instance: MonadExcept
+_private.Lean.Data.Markdown.Parser.Block.0.Lean.Markdown.finishLine @ 4.37.0
+
+? no value: Empty
+Lean.Doc.instMarkdownInlineEmpty
+Lean.instToJsonEmpty
+instReprEmpty
+
+? no value: IO.FS.Handle
+IO.FS.Stream.ofHandle
+
+? no value: IO.Promise
+IO.Promise.result!
+_private.Lean.Elab.MutualDef.0.Lean.Elab.Term.elabHeaders.mkTacTask
+
+? no value: Lean.Elab.Do.Context
+Lean.Elab.Do.withLCtxKeepingMutVarDefs
+
+? no value: Lean.Elab.Tactic.Grind.SavedState
+Lean.Elab.Tactic.Grind.SavedState.restore
+
+? no value: Lean.Elab.Tactic.Omega.Fact
+Lean.Elab.Tactic.Omega.Fact.instToString
+
+? no value: Lean.Elab.Tactic.Omega.Justification
+Lean.Elab.Tactic.Omega.Justification.toString
+Lean.Elab.Tactic.Omega.Problem.proveFalse
+
+? no value: Lean.Language.Lean.CommandElaboratingSnapshot
+Lean.Language.Lean.instToSnapshotTreeCommandElaboratingSnapshot
+
+? no value: Lean.Language.Lean.CommandParsedSnapshot
+Lean.Language.Lean.instToSnapshotTreeCommandParsedSnapshot
+Lean.Language.Lean.instToSnapshotTreeCommandParsedSnapshot.go
+_private.Lean.Language.Lean.0.Lean.Language.Lean.foldCmdSnaps?.go @ 4.36.0 4.37.0
+_private.Lean.Language.Lean.0.Lean.Language.Lean.waitForFinalCmdState?.goCmd
+_private.Lean.Language.Lean.Util.0.Lean.Language.Lean.findCmdParsedSnap.containsHoverPos @ 4.35.0 4.36.0 4.37.0
+_private.Lean.Language.Lean.Util.0.Lean.Language.Lean.findCmdParsedSnap.go @ 4.35.0 4.36.0 4.37.0
+_private.Lean.Language.Lean.Util.0.Lean.Language.Lean.findCmdParsedSnap.isAfterHoverPos @ 4.35.0 4.36.0 4.37.0
+_private.Lean.Server.Requests.0.Lean.Server.RequestM.findCmdParsedSnap.isAfterHoverPos @ 4.33.1 4.34.1
+
+? no value: Lean.Linter.EnvLinter.NamedEnvLinter
+Lean.Linter.EnvLinter.isLinterEnabledFor
+
+? no value: Lean.Meta.Grind.MethodsRef
+_private.Lean.Meta.Sym.Grind.0.Lean.Meta.Grind.mkSymSimpDischarger @ 4.34.1 4.35.0 4.36.0 4.37.0
+
+? no value: Lean.Meta.Simp.SimprocEntry
+Lean.Meta.Simp.instBEqSimprocEntry
+Lean.Meta.Simp.instToFormatSimprocEntry
+
+? no value: Lean.Meta.SolveByElim.ApplyRulesConfig
+_private.Lean.Elab.Tactic.SolveByElim.0.Lean.Elab.Tactic.SolveByElim.elabApplyRulesConfig.evalConfigItem @ 4.37.0
+
+? no value: Lean.Meta.Sym.AlphaShareCommonM
+Lean.Meta.Sym.runShareCommonM
+
+? no value: Lean.Meta.Tactic.BVDecide.BitVecSolverState
+Lean.Meta.Tactic.BVDecide.BvSolverM.pop @ 4.37.0
+Lean.Meta.Tactic.BVDecide.BvSolverM.push @ 4.37.0
+Lean.Meta.Tactic.BVDecide.BvSolverM.solve @ 4.37.0
+
+? no value: Lean.Meta.Tactic.BVDecide.Normalize.VarStateM
+Lean.Meta.Tactic.BVDecide.Normalize.VarStateM.run' @ 4.33.1
+
+? no value: Lean.Meta.Tactic.BVDecide.UnsatProver
+Lean.Meta.Tactic.BVDecide.closeWithBVReflection @ 4.33.1 4.34.1 4.35.0
+
+? no value: Lean.ParametricAttribute
+Lean.ParametricAttribute.getParam?
+Lean.getInitFnNameForCore?
+Lean.isIOUnitInitFnCore
+
+? no value: Lean.ParserCompiler.CombinatorAttribute
+Lean.ParserCompiler.CombinatorAttribute.getDeclFor?
+Lean.ParserCompiler.CombinatorAttribute.setDeclFor
+
+? no value: Lean.ParserCompiler.Context
+Lean.ParserCompiler.Context.tyName
+Lean.ParserCompiler.compileEmbeddedParsers
+Lean.ParserCompiler.compileParserExpr
+Lean.ParserCompiler.replaceParserTy
+
+? no value: Lean.PersistentHashMap.CollisionNode
+Lean.PersistentHashMap.getCollisionNodeSize
+Lean.PersistentHashMap.insertAtCollisionNode
+Lean.PersistentHashMap.insertAtCollisionNodeAux
+
+? no value: Lean.ScopedEnvExtension.Descr
+Lean.ScopedEnvExtension.addEntryFn @ 4.37.0
+Lean.ScopedEnvExtension.exportEntriesFn @ 4.37.0
+
+? no value: Lean.Server.FileWorker.EditableDocument
+Lean.Server.RequestM.findCmdDataAtPos @ 4.33.1 4.34.1
+Lean.Server.RequestM.findCmdParsedSnap @ 4.33.1 4.34.1
+Lean.Server.RequestM.findInfoTreeAtPos @ 4.33.1 4.34.1
+_private.Lean.Server.Requests.0.Lean.Server.RequestM.findCmdParsedSnap.containsHoverPos @ 4.33.1 4.34.1
+_private.Lean.Server.Requests.0.Lean.Server.RequestM.findCmdParsedSnap.go @ 4.33.1 4.34.1
+
+? no value: Lean.Server.RequestCancellationToken
+Lean.Server.CancellableT.checkCancelled
+Lean.Server.CancellableT.run
+Lean.Server.RequestCancellationToken.cancellationTasks
+Lean.Server.RequestCancellationToken.editCancellationTask
+Lean.Server.RequestCancellationToken.requestCancellationTask
+Lean.Server.instMonadCancellableCancellableTOfMonadOfMonadLiftTBaseIO
+
+? no value: Lean.Server.RequestContext
+Lean.Server.instInhabitedCodeActionProvider
+
+? no value: Lean.TagAttribute
+Lean.TagAttribute.hasTag
+
+? no value: Lean.TagDeclarationExtension
+Lean.TagDeclarationExtension.tag
+
+? no value: Lean.Widget.InteractiveGoal
+Lean.Widget.InteractiveGoal.pretty
+
+? no value: Lean.Widget.InteractiveGoalCore
+Lean.Widget.InteractiveGoalCore.pretty
+
+? no value: Lean.Widget.InteractiveTermGoal
+Lean.Widget.InteractiveTermGoal.pretty
+
+? no value: Lean.Widget.Module
+Lean.Widget.instToModuleModule
+
+? no value: Lean.Widget.SubexprInfo
+Lean.Widget.SubexprInfo.withDiffTag
+
+? no value: Prod
+_private.Lean.Attributes.0.Lean.addAttrEntry
+
+? no value: Std.Channel
+Std.Channel.sync
+
+? no value: Std.Sat.AIG
+Lean.Meta.Tactic.BVDecide.reconstructCounterExample @ 4.36.0 4.37.0
+Std.Tactic.BVDecide.BVLogicalExpr.Cache.cast @ 4.37.0
+Std.Tactic.BVDecide.BVLogicalExpr.Cache.empty @ 4.37.0
+Std.Tactic.BVDecide.BVLogicalExpr.Cache.get? @ 4.37.0
+Std.Tactic.BVDecide.BVLogicalExpr.Cache.insert @ 4.37.0
+Std.Tactic.BVDecide.BVLogicalExpr.bitblast.go @ 4.33.1 4.34.1 4.35.0
+Std.Tactic.BVDecide.BVLogicalExpr.bitblastWithCache @ 4.36.0 4.37.0
+Std.Tactic.BVDecide.BVLogicalExpr.bitblastWithCache.go @ 4.36.0 4.37.0
+Std.Tactic.BVDecide.BVLogicalExpr.bitblastWithCache.goCache @ 4.37.0
+Std.Tactic.BVDecide.BVPred.bitblast
+
+? no value: Std.Sat.AIG.RefVec
+Std.Sat.AIG.RefVec.ite.go
+
+? no value: Std.Sat.AIG.toCNF.State
+Std.Sat.AIG.toCNF' @ 4.36.0 4.37.0
+
+? no value: Std.Tactic.BVDecide.BVExpr
+Lean.Meta.Tactic.BVDecide.instToExprBVExpr.go
+Std.Tactic.BVDecide.BVPred.eq @ 4.37.0
+Std.Tactic.BVDecide.BVPred.ult @ 4.37.0
+
+? no value: Std.Time.GenericFormat
+Std.Time.GenericFormat.parseBuilder
+
+? no value: _private.Lean.Data.Markdown.Parser.Block.0.Lean.Markdown.ContainerM
+_private.Lean.Data.Markdown.Parser.Block.0.Lean.Markdown.runContainerM @ 4.37.0
+
+? no value: _private.Lean.Util.CollectAxioms.0.Lean.CollectAxioms.M
+_private.Lean.Util.CollectAxioms.0.Lean.CollectAxioms.runM
+
+? no value: a text in Lean's Markdown, whose lines have to be some
+Lean.Markdown.InlineCodeContent.text @ 4.37.0
+Lean.Markdown.InlineCursor.charSubslice? @ 4.37.0
+Lean.Markdown.InlineCursor.drop1 @ 4.37.0
+Lean.Markdown.InlineCursor.front @ 4.37.0
+Lean.Markdown.InlineCursor.front? @ 4.37.0
+Lean.Markdown.InlineCursor.isEmpty @ 4.37.0
+Lean.Markdown.InlineCursor.parseChar? @ 4.37.0
+Lean.Markdown.InlineCursor.parseLineEnding? @ 4.37.0
+Lean.Markdown.InlineCursor.skipWhile @ 4.37.0
+Lean.Markdown.InlineCursor.takeSequence @ 4.37.0
+Lean.Markdown.InlineCursor.toSubslice @ 4.37.0
+Lean.Markdown.InlineSource.cursor @ 4.37.0
+Lean.Markdown.InlineSource.lineIndex @ 4.37.0
+Lean.Markdown.InlineSource.linesBetween @ 4.37.0
+Lean.Markdown.InlineSource.ofLines @ 4.37.0
+Lean.Markdown.InlineSource.startPos @ 4.37.0
+Lean.Markdown.InlineSource.stopPos @ 4.37.0
+Lean.Markdown.Lines.copy @ 4.37.0
+Lean.Markdown.Lines.extent @ 4.37.0
+Lean.Markdown.Lines.first @ 4.37.0
+Lean.Markdown.Lines.last @ 4.37.0
+Lean.Markdown.Lines.push @ 4.37.0
+Lean.Markdown.Lines.text @ 4.37.0
+Lean.Markdown.LinkTitle.text @ 4.37.0
+Lean.Markdown.MathContent.text @ 4.37.0
+Lean.Markdown.extensions @ 4.37.0
+Lean.Markdown.extractRefDefs @ 4.37.0
+Lean.Markdown.inlineSource @ 4.37.0
+Lean.Markdown.normalizeLabel @ 4.37.0
+Lean.Markdown.parseClosingTag? @ 4.37.0
+Lean.Markdown.parseCompleteTagLine? @ 4.37.0
+Lean.Markdown.parseInlines @ 4.37.0
+Lean.Markdown.parseLinkDestination? @ 4.37.0
+Lean.Markdown.parseLinkLabel? @ 4.37.0
+Lean.Markdown.parseLinkRefDef? @ 4.37.0
+Lean.Markdown.parseLinkTitle? @ 4.37.0
+Lean.Markdown.parseMarkupDeclaration? @ 4.37.0
+Lean.Markdown.parseOpenTag? @ 4.37.0
+Lean.Markdown.parseProcessingInstruction? @ 4.37.0
+Lean.Markdown.processEmphasis @ 4.37.0
+Lean.Markdown.refTable @ 4.37.0
+_private.Lean.Data.Markdown.InlineCursor.0.Lean.Markdown.InlineCursor.takeSequence.go @ 4.37.0
+_private.Lean.Data.Markdown.InlineSource.0.Lean.Markdown.InlineSource.lineIndex.go @ 4.37.0
+_private.Lean.Data.Markdown.Parser.Emphasis.0.Lean.Markdown.abandonOpener @ 4.37.0
+_private.Lean.Data.Markdown.Parser.Emphasis.0.Lean.Markdown.closeMatched @ 4.37.0
+_private.Lean.Data.Markdown.Parser.Emphasis.0.Lean.Markdown.emit @ 4.37.0
+_private.Lean.Data.Markdown.Parser.Emphasis.0.Lean.Markdown.finalizeEmphasis @ 4.37.0
+_private.Lean.Data.Markdown.Parser.Emphasis.0.Lean.Markdown.openDelimiter @ 4.37.0
+_private.Lean.Data.Markdown.Parser.Emphasis.0.Lean.Markdown.processDelimSequence @ 4.37.0
+_private.Lean.Data.Markdown.Parser.Emphasis.0.Lean.Markdown.processMathSequence @ 4.37.0
+_private.Lean.Data.Markdown.Parser.Html.0.Lean.Markdown.advancePast @ 4.37.0
+_private.Lean.Data.Markdown.Parser.Html.0.Lean.Markdown.advancePastCloser @ 4.37.0
+_private.Lean.Data.Markdown.Parser.Html.0.Lean.Markdown.parseAttributeValue? @ 4.37.0
+_private.Lean.Data.Markdown.Parser.Html.0.Lean.Markdown.skipTagWhitespace @ 4.37.0
+_private.Lean.Data.Markdown.Parser.Html.0.Lean.Markdown.startsWithChars @ 4.37.0
+_private.Lean.Data.Markdown.Parser.Inline.0.Lean.Markdown.InlineTokenizerState.init @ 4.37.0
+_private.Lean.Data.Markdown.Parser.Inline.0.Lean.Markdown.closeBracket @ 4.37.0
+_private.Lean.Data.Markdown.Parser.Inline.0.Lean.Markdown.countSequence @ 4.37.0
+_private.Lean.Data.Markdown.Parser.Inline.0.Lean.Markdown.finalizeTokens @ 4.37.0
+_private.Lean.Data.Markdown.Parser.Inline.0.Lean.Markdown.linkRef @ 4.37.0
+_private.Lean.Data.Markdown.Parser.Inline.0.Lean.Markdown.openBracket @ 4.37.0
+_private.Lean.Data.Markdown.Parser.Inline.0.Lean.Markdown.parseAutolink? @ 4.37.0
+_private.Lean.Data.Markdown.Parser.Inline.0.Lean.Markdown.parseAutolinkEmail? @ 4.37.0
+_private.Lean.Data.Markdown.Parser.Inline.0.Lean.Markdown.parseAutolinkUri? @ 4.37.0
+_private.Lean.Data.Markdown.Parser.Inline.0.Lean.Markdown.parseCharacterReference? @ 4.37.0
+_private.Lean.Data.Markdown.Parser.Inline.0.Lean.Markdown.parseCode? @ 4.37.0
+_private.Lean.Data.Markdown.Parser.Inline.0.Lean.Markdown.parseInlineLinkTarget? @ 4.37.0
+_private.Lean.Data.Markdown.Parser.Inline.0.Lean.Markdown.parseLinkSuffix? @ 4.37.0
+_private.Lean.Data.Markdown.Parser.Inline.0.Lean.Markdown.parseLinkSuffix?.inlineForm @ 4.37.0
+_private.Lean.Data.Markdown.Parser.Inline.0.Lean.Markdown.parseLinkSuffix?.interiorLabel? @ 4.37.0
+_private.Lean.Data.Markdown.Parser.Inline.0.Lean.Markdown.parseLinkSuffix?.referenceForm @ 4.37.0
+_private.Lean.Data.Markdown.Parser.Inline.0.Lean.Markdown.parseLinkSuffix?.shortcutForm @ 4.37.0
+_private.Lean.Data.Markdown.Parser.Inline.0.Lean.Markdown.parseRawHtml? @ 4.37.0
+_private.Lean.Data.Markdown.Parser.Inline.0.Lean.Markdown.recognize @ 4.37.0
+_private.Lean.Data.Markdown.Parser.Inline.0.Lean.Markdown.skipChar @ 4.37.0
+_private.Lean.Data.Markdown.Parser.Inline.0.Lean.Markdown.skipInlineWs @ 4.37.0
+_private.Lean.Data.Markdown.Parser.Inline.0.Lean.Markdown.skipPast @ 4.37.0
+_private.Lean.Data.Markdown.Parser.Inline.0.Lean.Markdown.skipText @ 4.37.0
+_private.Lean.Data.Markdown.Parser.Inline.0.Lean.Markdown.tokenizeInlines @ 4.37.0
+_private.Lean.Data.Markdown.Parser.RefDef.0.Lean.Markdown.consumeRefDefLineEnd @ 4.37.0
+_private.Lean.Data.Markdown.Parser.RefDef.0.Lean.Markdown.parseRefDefTitle? @ 4.37.0
+_private.Lean.Data.Markdown.Parser.RefDef.0.Lean.Markdown.skipRefDefDestGap @ 4.37.0
+_private.Lean.Data.Markdown.Parser.RefDef.0.Lean.Markdown.sourceFrom? @ 4.37.0
+
+? no value: function
+Lean.Language.SnapshotTree.foldSnaps
+Lean.Meta.Tactic.Backtrack.backtrack
+Lean.PersistentHashMap.instIteratorLoop
+Lean.UnionFind.instIteratorLoopUnionFindIterNatOfMonad @ 4.37.0
+Std.Internal.Parsec.tryCatch
+_private.Lean.Language.Lean.Util.0.Lean.Language.SnapshotTree.foldSnaps.traverseChildren @ 4.35.0 4.36.0 4.37.0
+_private.Lean.Language.Lean.Util.0.Lean.Language.SnapshotTree.foldSnaps.traverseTree @ 4.35.0 4.36.0 4.37.0
+_private.Lean.Server.Requests.0.Lean.Language.SnapshotTree.foldSnaps.traverseChildren @ 4.33.1 4.34.1
+_private.Lean.Server.Requests.0.Lean.Language.SnapshotTree.foldSnaps.traverseTree @ 4.33.1 4.34.1
+runST
+
+? no value: other
+Lean.Server.instInhabitedRpcProcedure
+Lean.Server.instInhabitedRpcProcedure.default
+
+? no way to show: Lean.Server.Test.Refs.Test6
+Lean.Server.Test.Refs.test10
+Lean.Server.Test.Refs.test7
+Lean.Server.Test.Refs.test8
+Lean.Server.Test.Refs.test9
+
+? no way to show: other
+_private.Lean.Data.Iterators.Producers.PersistentHashMap.0.Lean.PersistentHashMap.instFinitenessRelation
+
+? no code
+Lean.IR.Checker.getMaxCtorFields @ 4.33.1 4.34.1
+Lean.IR.Checker.getMaxCtorScalarsSize @ 4.33.1 4.34.1
+Lean.IR.Checker.getMaxCtorTag @ 4.33.1 4.34.1
+Lean.IR.Checker.getUSizeSize @ 4.33.1 4.34.1

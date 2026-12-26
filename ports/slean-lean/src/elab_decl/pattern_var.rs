@@ -1136,12 +1136,7 @@ pub(crate) fn throw_ctor_expected_t<T>(m: &mut M<'_>, ident: LOption<Syntax>) ->
         if candidates.is_empty() {
             return throw_error(m, message());
         }
-        // `qsort Name.lt` (the names are distinct, so any sort gives the same order).
-        candidates.sort_by(|a, b| match crate::data::data::name::cmp(a, b) as u8 {
-            0 => std::cmp::Ordering::Less,
-            1 => std::cmp::Ordering::Equal,
-            _ => std::cmp::Ordering::Greater,
-        });
+        slean_base::sort::qsort(&mut candidates, crate::data::data::name::lt);
         let one_of_these = if candidates.len() == 1 {
             crate::m!("`", candidates[0].clone(), "`")
         } else {

@@ -194,6 +194,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
                 .map(|(n, k)| (k, n))
                 .collect();
             // (what a debugging run prints)
+            // order: each constant is there once
             counts.sort_unstable_by_key(|&(k, n)| (std::cmp::Reverse(k), n.any_order()));
             slean_base::eprintln!("unfolds in {}:", self.name_str(c.cval().name));
             for (k, n) in counts.iter().take(25) {

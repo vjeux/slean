@@ -1513,7 +1513,7 @@ pub fn build_ref_table(
             acc
         },
     );
-    sorted.sort_by(|a, b| a.0.as_bytes().cmp(b.0.as_bytes()));
+    slean_base::sort::qsort(&mut sorted, |a, b| a.0.as_bytes() < b.0.as_bytes());
     let mut external: HashMap<LinkLabel, ExternalRef> = HashMap::empty();
     for (label, r) in sorted {
         external = external.insert_if_new(inline::link_label_of_string(label), r);

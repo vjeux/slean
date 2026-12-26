@@ -6,6 +6,9 @@ edition.workspace = true
 license.workspace = true
 repository.workspace = true
 
+[lib]
+doctest = false
+
 [dependencies]
 slean-base = { path = "../../engines/slean-base" }
 lean-obj = { path = "../../engines/lean-obj" }

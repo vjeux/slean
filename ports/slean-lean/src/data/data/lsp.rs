@@ -189,15 +189,16 @@ fn cmp_pos(a: &Position, b: &Position) -> std::cmp::Ordering {
 fn cmp_range(a: &Range, b: &Range) -> std::cmp::Ordering {
     cmp_pos(a.start(), b.start()).then_with(|| cmp_pos(a.end(), b.end()))
 }
-/// `Ipc.normalizePublishDiagnosticsParams p`: diagnostics stably sorted by full range, then message.
+/// `Ipc.normalizePublishDiagnosticsParams p`: diagnostics sorted by full range, then message.
 #[lean_obj::lean_export("Lean.Lsp.Ipc.normalizePublishDiagnosticsParams")]
 pub fn normalize_publish_diagnostics_params(
     p: PublishDiagnosticsParams,
 ) -> PublishDiagnosticsParams {
-    let mut ds: Vec<DiagnosticWith<LString>> = p.diagnostics().iter().cloned().collect();
-    ds.sort_by(|a, b| {
+    let ds: Vec<DiagnosticWith<LString>> = p.diagnostics().iter().cloned().collect();
+    let ds = slean_base::sort::merge_sort(ds, |a, b| {
         cmp_range(&full_range(a), &full_range(b))
             .then_with(|| a.message().as_bytes().cmp(b.message().as_bytes()))
+            .is_le()
     });
     p.with_diagnostics(LArray::from_vec(ds))
 }

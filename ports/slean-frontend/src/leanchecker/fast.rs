@@ -1123,6 +1123,7 @@ fn closure_infos_targets(
                     visited.clear();
                     dec.const_refs(p, &mut visited, &mut rs)
                         .map_err(|e| e.in_file(&m.path).to_string())?;
+                    // order: the numbers themselves, each once
                     rs.sort_unstable_by_key(|n: &NameId| n.0);
                     rs.dedup();
                     refs.insert(i, rs);
@@ -1355,6 +1356,7 @@ fn visibility(
             return Some(NameId::ANONYMOUS);
         }
         let unseen = refs.iter().filter(|&&n| !owners.visible(reach, from, n));
+        // order: a name's text; two of one text are reported alike
         unseen.copied().min_by_key(|&n| store.name_to_string(n))
     };
     slean_base::concurrency::par_map_init_with_mem(

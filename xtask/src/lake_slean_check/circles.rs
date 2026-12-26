@@ -126,9 +126,9 @@ fn build(ws: &Path, lake: &Path, args: &[&str], env: &[(&str, &str)]) -> Result<
     Ok(Outcome { code, out, err })
 }
 
-/// What is wrong: each workspace built by stock Lake and by `lake`, whose toolchain `sysroot` names, five times. The last one's
-/// jobs are as many as were made, and stock Lake makes `k` for whoever asks while it's being made: its count isn't
-/// compared; ours makes it once.
+/// What is wrong: each workspace built by stock Lake and by `lake`, whose toolchain `sysroot` names, five times. How many jobs there are isn't
+/// compared: Lake counts them as they come, and says the count that it has as a job ends (stock Lake's own `[_/4]` of the third is another
+/// number in three runs of 24); and of the last one's it makes `k` for whoever asks while it's being made, where ours makes it once.
 pub(super) fn wrong(
     scratch: &Path,
     lake: &Path,
@@ -152,7 +152,14 @@ pub(super) fn wrong(
             }
             let (code, lines) = comparable(&o, &ws);
             let says = |l: &String| !l.starts_with("info: ") && !l.contains(" jobs).");
-            Ok((code, lines.into_iter().filter(says).collect()))
+            let uncounted = |l: String| match l.split_once(" [_/") {
+                Some((before, l)) => format!("{before}{}", l.split_once(']').map_or(l, |l| l.1)),
+                None => l,
+            };
+            Ok((
+                code,
+                lines.into_iter().filter(says).map(uncounted).collect(),
+            ))
         };
         let stock = said("stock", &reference_lake()?, &[])?;
         for _ in 0..5 {

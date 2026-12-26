@@ -150,15 +150,21 @@ fn a_file_of_a_batch_answers_as_it_does_alone() {
             .len(),
         n
     );
-    for order in [forward, backward, mixed] {
-        for jobs in ["1", "16"] {
-            let batch: Vec<_> = order.iter().map(|&i| files[i].clone()).collect();
-            let got = verify(&toolchain, &batch, &["--jobs", jobs]);
-            for (&i, g) in order.iter().zip(got) {
-                assert_eq!(untimed(g), alone[i], "{} ({jobs} jobs)", files[i].0);
+    // (each batch is a process of its own)
+    std::thread::scope(|s| {
+        for order in [&forward, &backward, &mixed] {
+            for jobs in ["1", "16"] {
+                let (toolchain, files, alone) = (&toolchain, &files, &alone);
+                s.spawn(move || {
+                    let batch: Vec<_> = order.iter().map(|&i| files[i].clone()).collect();
+                    let got = verify(toolchain, &batch, &["--jobs", jobs]);
+                    for (&i, g) in order.iter().zip(got) {
+                        assert_eq!(untimed(g), alone[i], "{} ({jobs} jobs)", files[i].0);
+                    }
+                });
             }
         }
-    }
+    });
 }
 
 /// spec 033 FR7: a file stopped at the time limit, here in the middle of deriving an equation, changes

@@ -1035,6 +1035,7 @@ fn count(why: String) {
                 return;
             };
             let mut rs: Vec<_> = c.iter().collect();
+            // order: each reason is there once
             rs.sort_by(|a, b| b.1.cmp(a.1).then(a.0.cmp(b.0)));
             for (r, n) in rs.iter().take(25) {
                 slean_base::eprintln!("simp-shadow declined {n}: {r}");
