@@ -4498,7 +4498,7 @@ pub fn elab_inductives(
         is_coinductive,
     )?;
     for e in elabs.iter() {
-        check_valid_inductive_modifier(m, e.view_().modifiers())?;
+        throw_the_refused(m, &refused_of_a_type(e.view_().modifiers()))?;
     }
     let e2 = elabs.clone();
     lift_term_elab_m(m, move |m| -> R<Obj> {
@@ -5251,24 +5251,51 @@ pub fn apply_computed_fields(
     Ok(())
 }
 
-/// `checkValidInductiveModifier modifiers` in `CommandElabM` (its caller's monad).
-fn check_valid_inductive_modifier(
-    m: &mut lean_types::monad::CommandM<'_>,
-    modifiers: &lean_types::lean::elab::decl_modifiers::Modifiers,
+/// What `checkValidInductiveModifier` refuses of an inductive type's or a structure's modifiers, in its order, each with its words.
+pub(super) fn refused_of_a_type(modifiers: &Modifiers) -> [(bool, &'static str); 2] {
+    [
+        (
+            crate::elab::decl_modifiers::modifiers_is_noncomputable(modifiers),
+            "Invalid modifier: Inductive declarations cannot be marked as `noncomputable`",
+        ),
+        (
+            crate::elab::decl_modifiers::modifiers_is_partial(modifiers),
+            "Invalid modifier: Inductive declarations cannot be marked as `partial`",
+        ),
+    ]
+}
+
+/// What `checkValidCtorModifier` refuses of a constructor's, a structure's as well.
+pub(super) fn refused_of_a_constructor(modifiers: &Modifiers) -> [(bool, &'static str); 4] {
+    [
+        (
+            crate::elab::decl_modifiers::modifiers_is_noncomputable(modifiers),
+            "Invalid modifier: Constructors cannot be marked as `noncomputable`",
+        ),
+        (
+            crate::elab::decl_modifiers::modifiers_is_partial(modifiers),
+            "Invalid modifier: Constructors cannot be marked as `partial`",
+        ),
+        (
+            modifiers.is_unsafe(),
+            "Invalid modifier: Constructors cannot be marked as `unsafe`",
+        ),
+        (
+            modifiers.attrs().len() != 0,
+            "Invalid attribute: Attributes cannot be added to constructors",
+        ),
+    ]
+}
+
+/// Throws the first of `refused`, if there is one.
+pub(super) fn throw_the_refused<'a, H: crate::core::rt::log::LogM<'a>>(
+    m: &mut H,
+    refused: &[(bool, &'static str)],
 ) -> R<()> {
-    if crate::elab::decl_modifiers::modifiers_is_noncomputable(modifiers) {
-        return throw_error(
-            m,
-            text("Invalid modifier: Inductive declarations cannot be marked as `noncomputable`"),
-        );
+    match refused.iter().find(|(is, _)| *is) {
+        Some((_, why)) => throw_error(m, text(why)),
+        None => Ok(()),
     }
-    if crate::elab::decl_modifiers::modifiers_is_partial(modifiers) {
-        return throw_error(
-            m,
-            text("Invalid modifier: Inductive declarations cannot be marked as `partial`"),
-        );
-    }
-    Ok(())
 }
 
 // ------------------------------------------------------------------ the monad-generic helpers
@@ -5310,16 +5337,7 @@ pub fn check_valid_inductive_modifier_generic(
     throw_checks(
         inst_monad,
         inst_error,
-        vec![
-            (
-                crate::elab::decl_modifiers::modifiers_is_noncomputable(&modifiers),
-                "Invalid modifier: Inductive declarations cannot be marked as `noncomputable`",
-            ),
-            (
-                crate::elab::decl_modifiers::modifiers_is_partial(&modifiers),
-                "Invalid modifier: Inductive declarations cannot be marked as `partial`",
-            ),
-        ],
+        refused_of_a_type(&modifiers).into(),
         0,
     )
 }
@@ -5335,24 +5353,7 @@ pub fn check_valid_ctor_modifier(
     throw_checks(
         inst_monad,
         inst_error,
-        vec![
-            (
-                crate::elab::decl_modifiers::modifiers_is_noncomputable(&modifiers),
-                "Invalid modifier: Constructors cannot be marked as `noncomputable`",
-            ),
-            (
-                crate::elab::decl_modifiers::modifiers_is_partial(&modifiers),
-                "Invalid modifier: Constructors cannot be marked as `partial`",
-            ),
-            (
-                modifiers.is_unsafe(),
-                "Invalid modifier: Constructors cannot be marked as `unsafe`",
-            ),
-            (
-                modifiers.attrs().len() != 0,
-                "Invalid attribute: Attributes cannot be added to constructors",
-            ),
-        ],
+        refused_of_a_constructor(&modifiers).into(),
         0,
     )
 }
