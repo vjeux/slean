@@ -123,7 +123,7 @@ pub fn find_q(
                     dangling_dot,
                     lctx,
                     ..
-                } => cancellable!(crate::server::server::completion::completion_collectors::exports::id_completion(
+                } => cancellable!(completion_collectors::id_completion(
                     uri.clone(),
                     pos.clone(),
                     completion_info_pos,
@@ -136,7 +136,7 @@ pub fn find_q(
                     tk
                 )),
                 CompletionInfoView::Dot { term_info, .. } => {
-                    cancellable!(crate::server::server::completion::completion_collectors::exports::dot_completion(
+                    cancellable!(completion_collectors::dot_completion(
                         uri.clone(),
                         pos.clone(),
                         completion_info_pos,
@@ -150,14 +150,14 @@ pub fn find_q(
                     lctx,
                     expected_type_q,
                     ..
-                } => cancellable!(crate::server::server::completion::completion_collectors::exports::dot_id_completion(
+                } => cancellable!(completion_collectors::dot_id_completion(
                     uri.clone(),
                     pos.clone(),
                     completion_info_pos,
                     ctx,
                     lctx.clone(),
                     id.clone(),
-                    expected_type_q.clone(),
+                    expected_type_q.get().cloned(),
                     tk
                 )),
                 CompletionInfoView::FieldId {
@@ -165,17 +165,17 @@ pub fn find_q(
                     lctx,
                     struct_name,
                     ..
-                } => cancellable!(crate::server::server::completion::completion_collectors::exports::field_id_completion(
+                } => cancellable!(completion_collectors::field_id_completion(
                     uri.clone(),
                     pos.clone(),
                     completion_info_pos,
                     ctx,
                     lctx.clone(),
-                    id.clone(),
+                    id.get().cloned(),
                     struct_name.clone(),
                     tk
                 )),
-                CompletionInfoView::Option { stx } => crate::server::server::completion::completion_collectors::exports::option_completion(
+                CompletionInfoView::Option { stx } => completion_collectors::option_completion(
                     uri.clone(),
                     pos.clone(),
                     completion_info_pos,
@@ -184,7 +184,7 @@ pub fn find_q(
                     caps.clone(),
                 )?,
                 CompletionInfoView::ErrorName { partial_id, .. } => {
-                    crate::server::server::completion::completion_collectors::exports::error_name_completion(
+                    completion_collectors::error_name_completion(
                         uri.clone(),
                         pos.clone(),
                         completion_info_pos,
@@ -198,15 +198,19 @@ pub fn find_q(
                     dangling_dot,
                     scope_names,
                     ..
-                } => crate::server::server::completion::completion_collectors::exports::end_section_completion(
-                    uri.clone(),
-                    pos.clone(),
-                    completion_info_pos,
-                    id_q.clone(),
-                    dangling_dot,
-                    scope_names.clone(),
-                )?,
-                CompletionInfoView::Tactic { .. } => crate::server::server::completion::completion_collectors::exports::tactic_completion(
+                } => {
+                    let names: Vec<String> =
+                        scope_names.iter().map(|s| s.as_str().to_string()).collect();
+                    LArray::from_vec(completion_collectors::end_section_completion(
+                        &uri,
+                        &pos,
+                        &completion_info_pos,
+                        id_q.get(),
+                        dangling_dot,
+                        &names,
+                    ))
+                }
+                CompletionInfoView::Tactic { .. } => completion_collectors::tactic_completion(
                     uri.clone(),
                     pos.clone(),
                     completion_info_pos,
