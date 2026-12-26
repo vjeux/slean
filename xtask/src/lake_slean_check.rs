@@ -28,6 +28,8 @@ mod cxx;
 mod damaged;
 mod directories;
 mod each_input;
+#[cfg(target_os = "linux")]
+mod few_processes;
 mod git_answers;
 mod gone_directory;
 mod imports_again;
@@ -8020,6 +8022,21 @@ fn step_162(check: &Check) -> Result<(), String> {
     Ok(())
 }
 
+/// Step 165 of [`run`].
+#[cfg(target_os = "linux")]
+fn step_165(check: &Check) -> Result<(), String> {
+    // 165. A build that may have few threads and processes (spec 031 FR144): see [`few_processes`].
+    let dir = check.scratch.join("few-processes");
+    let wrong = few_processes::wrong(&dir, &check.lake, check.native_env()[0])?;
+    check.step(
+        165,
+        "a module that the system refuses a thread or a process runs again beside fewer others (spec 031 FR144)",
+        wrong.is_empty(),
+        wrong.join("\n"),
+    );
+    Ok(())
+}
+
 /// Step 98 of [`run`].
 fn step_98(check: &Check) -> Result<(), String> {
     let scratch = &check.scratch;
@@ -8576,6 +8593,8 @@ const STEPS: &[Step] = &[
     (161, step_161),
     #[cfg(unix)]
     (162, step_162),
+    #[cfg(target_os = "linux")]
+    (165, step_165),
     (131, step_131),
     (139, step_139),
     (98, step_98),

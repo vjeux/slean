@@ -107,6 +107,7 @@ slean-lake	build::actions	Own	drop	apart	Lake's own work around a build's jobs, 
 slean-lake	build::creating::Creating::find_or_create	Done	drop	apart	Lake's own work around a build's jobs, in none of which stock Lean catches an error of the interpreter's
 slean-lake	build::lake_workers	ModuleProcess	drop	apart	Lake's own work around a build's jobs, in none of which stock Lean catches an error of the interpreter's
 slean-lake	build::lake_workers	Slot	drop	apart	Lake's own work around a build's jobs, in none of which stock Lean catches an error of the interpreter's
+slean-lake	build::lake_workers::lean_runner	HasSlot	drop	apart	Lake's own work around a build's jobs, in none of which stock Lean catches an error of the interpreter's
 slean-lake	build::lake_workers::lean_runner::worker_loop	AtWork	drop	apart	Lake's own work around a build's jobs, in none of which stock Lean catches an error of the interpreter's
 slean-lake	build::lake_workers::lean_runner::worker_loop	RunnerGuard	drop	apart	Lake's own work around a build's jobs, in none of which stock Lean catches an error of the interpreter's
 slean-lake	build::lake_workers::machine_lanes	Lane	drop	apart	Lake's own work around a build's jobs, in none of which stock Lean catches an error of the interpreter's
@@ -116,7 +117,9 @@ slean-lake	build::module_imports	Lent	drop	apart	Lake's own work around a build'
 slean-lake	cdn	Filling	drop	apart	Lake's own work around a build's jobs, in none of which stock Lean catches an error of the interpreter's
 slean-lake	cdn	Prefetching	drop	apart	Lake's own work around a build's jobs, in none of which stock Lean catches an error of the interpreter's
 slean-lake	cdn::prefetch	Undecided	drop	apart	Lake's own work around a build's jobs, in none of which stock Lean catches an error of the interpreter's
+slean-lake	build::lake_workers	BEGAN	thread-local	apart	set around slean's own work alone
 slean-lake	build::lake_workers::lean_runner	ON_RUNNER	thread-local	apart	set around slean's own work alone
+slean-lake	build::lake_workers::lean_runner	SLOT	thread-local	apart	set around slean's own work alone
 slean-lake	build::lake_workers::schedule	CURRENT	thread-local	apart	set around slean's own work alone
 slean-lake	lake_main	INITIALIZING	thread-local	apart	set around slean's own work alone
 slean-lean	compiler_ir::compiler::init_attr	CHANGING_HERE	thread-local	thread	a count, a statistic, or what holds for the whole thread
