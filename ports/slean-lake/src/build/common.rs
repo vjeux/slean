@@ -622,9 +622,12 @@ pub(crate) fn json_of(s: &str) -> Option<Json> {
     }
 }
 
-/// The hash of the inputs that the trace `text` is of; none where it's no trace.
+/// The hash of the inputs that the trace `text` is of; none where it isn't one as Lake writes it.
+///
+/// It's asked of a module's other records, too, and what is no trace never gets to Lean's parser of JSON: the hash `8638e0364746822c` begins with a number
+/// there, 8638 with 364,746,822 zeros behind it, which that parser works out up to Lean 4.35.0.
 pub(crate) fn inputs_of(text: &str) -> std::option::Option<u64> {
-    let data = parse_metadata(LString::new(text)).ok()?;
+    let data = parse_metadata_fast(text)?;
     Some(data.ctor().expect("a BuildMetadata").u64(0))
 }
 
