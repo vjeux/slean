@@ -858,7 +858,7 @@ pub fn get_equations_for_impl(m: &mut MetaM<'_>, match_decl_name: &Name) -> R<Ma
                 .map(|()| Obj::boxed(0))
                 .map_err(Value::into_obj)
         });
-        crate::meta::realize::exports::realize_const(
+        crate::meta::realize::realize_const(
             m,
             match_decl_name.clone(),
             splitter_name.clone(),
@@ -915,7 +915,7 @@ pub fn gen_match_congr_eqns_impl(m: &mut MetaM<'_>, match_decl_name: &Name) -> R
             .map(|()| Obj::boxed(0))
             .map_err(Value::into_obj)
     });
-    crate::meta::realize::exports::realize_const(
+    crate::meta::realize::realize_const(
         m,
         match_decl_name.clone(),
         first_eqn_name,

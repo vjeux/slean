@@ -431,6 +431,9 @@ fn decide(
     if k < edited || !ends_at_cut {
         return Err("the edit moved a command boundary".into());
     }
+    if !crate::reuse::left::parses_alike([oc.parser_before(j), nc.parser_before(k)]) {
+        return Err(rl::PARSED_OTHERWISE.into());
+    }
     let i = oc.begin(nc.cmds.iter().map(|c| c.stx())).min(edited);
     let shift = Shift::of(old_text, new_text, &e, spans[i].0, spans[j].0)?;
     if nc.cmds[i..k].iter().any(rl::parse_logged) {

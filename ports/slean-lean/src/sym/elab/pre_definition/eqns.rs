@@ -1124,12 +1124,7 @@ pub fn mk_eqns(m: &mut MetaM<'_>, decl_name: Name, decl_names: LArray<Name>) -> 
             name.clone().into_obj(),
             ty.clone().into_obj(),
         );
-        crate::meta::realize::exports::realize_const(
-            m,
-            decl_name.clone(),
-            name,
-            realize.into_obj(),
-        )?;
+        crate::meta::realize::realize_const(m, decl_name.clone(), name, realize.into_obj())?;
     }
     Ok(LArray::from_vec(thm_names))
 }

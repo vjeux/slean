@@ -867,12 +867,8 @@ pub fn process_parse_cmd(
     // A run being cancelled splices nothing.
     if old_q.is_none() && !unwanted() {
         let mut next = None;
-        let spliced = crate::reuse::batch::try_splice(
-            parser_state.pos().byte_idx().to_u64().unwrap_or(0) as usize,
-            &cmd_state,
-            ctx,
-            &rev_cmds,
-            |start| {
+        let spliced =
+            crate::reuse::batch::try_splice(&parser_state, &cmd_state, ctx, &rev_cmds, |start| {
                 let prom = next.insert(new_promise::<CommandParsedSnapshot>());
                 snapshot_task(
                     LOption::none(),
@@ -880,8 +876,7 @@ pub fn process_parse_cmd(
                     promise_result(prom),
                     LOption::some(parse_cancel_tk.clone()),
                 )
-            },
-        );
+            });
         if let (Some(s), Some(next)) = (spliced, next) {
             resolve(&prom, s.head);
             return process_parse_cmd(

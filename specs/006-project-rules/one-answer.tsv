@@ -387,7 +387,6 @@ number-zero	ports/slean-lean/src/elab/builtin_term.rs	1
 number-zero	ports/slean-lean/src/elab/error_utils.rs	2
 number-zero	ports/slean-lean/src/elab/html_elab.rs	3
 number-zero	ports/slean-lean/src/elab/html_syntax.rs	2
-number-zero	ports/slean-lean/src/elab/language/lean/main.rs	1
 number-zero	ports/slean-lean/src/elab/mutual_def.rs	2
 number-zero	ports/slean-lean/src/elab/struct_inst_hint.rs	4
 number-zero	ports/slean-lean/src/elab_decl/structure.rs	1

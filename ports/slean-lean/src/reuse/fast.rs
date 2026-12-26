@@ -93,7 +93,7 @@ pub struct Changed {
     /// Constants by name fingerprint, with the first of their parts that changed (in the order
     /// existence, kind, interface, body: a change to a part changes what later parts read).
     pub consts: HashMap<Fp, ConstPart>,
-    /// Whether the set of constants changed (one added or removed): iterations over constants
+    /// Whether the set of constants changed (one added or removed), or their order: iterations over constants
     /// see it.
     pub const_set: bool,
     /// Extensions whose state changed, by fingerprint, with the keys that changed when only
@@ -101,6 +101,8 @@ pub struct Changed {
     pub exts: HashMap<Fp, Option<HashSet<Fp>>>,
     /// Extensions whose states a constant left otherwise on the branch that it was made on, each with the constant, by fingerprints.
     pub branches: HashSet<(Fp, Fp)>,
+    /// The constants with which something else is kept now for what's worked out of them later, by fingerprints.
+    pub realized: HashSet<Fp>,
     /// Names of the changed constants and extensions, for the fast path's reasons.
     pub names: HashMap<Fp, Name>,
     /// Where the later commands stand now.
@@ -151,6 +153,7 @@ pub fn read_name(r: &Read, changed: &Changed) -> String {
         Read::Ext { ext } => format!("extension {}", named(ext)),
         Read::ExtKey { ext, .. } => format!("a key of extension {}", named(ext)),
         Read::Branch { of, .. } => format!("an extension's state on the branch of {}", named(of)),
+        Read::Realized { for_const } => format!("what's kept to work out of {}", named(for_const)),
         other => format!("{other:?}")
             .split([' ', '{'])
             .next()
@@ -182,7 +185,10 @@ pub fn conflicts(r: &Read, changed: &Changed) -> bool {
         Read::Index { index, .. } | Read::IndexAll { index, .. } => {
             changed.exts.contains_key(&index)
         }
-        Read::Realized { for_const, .. } => changed.consts.contains_key(&for_const),
+        Read::Realized { for_const } => {
+            let first = changed.consts.get(&for_const);
+            changed.realized.contains(&for_const) || first.is_some_and(|&p| p <= ConstPart::Kind)
+        }
         // Compared directly: the options and scopes, the name generators, the environment.
         Read::Option { .. } | Read::FreshIdBase | Read::IoEnv { .. } | Read::TcCache { .. } => {
             false
