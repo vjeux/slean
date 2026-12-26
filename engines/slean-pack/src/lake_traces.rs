@@ -354,9 +354,16 @@ pub fn map_slot(
     Arc<slean_olean::archive::ReadOnlyMap>,
     std::ops::Range<usize>,
 )> {
-    let f = crate::install::raw_file(path).ok()?;
-    let s = slot_of(f.id().size(), |to, at| f.read_whole_at(to, at), kind)?;
-    let map = f.mapped().ok()?;
+    let map = crate::install::raw_file(path).ok()?.mapped().ok()?;
+    // (where it lies is asked of the bytes that it's taken from: a build may be filling the file)
+    let read = |to: &mut [u8], at: u64| {
+        let from = usize::try_from(at)
+            .ok()
+            .and_then(|at| map.get(at..)?.get(..to.len()));
+        to.copy_from_slice(from.ok_or(std::io::ErrorKind::UnexpectedEof)?);
+        Ok(())
+    };
+    let s = slot_of(map.len() as u64, read, kind)?;
     let start = usize::try_from(s.offset).ok()?;
     let end = start.checked_add(usize::try_from(s.stored).ok()?)?;
     (end <= map.len()).then_some((map, start..end))
