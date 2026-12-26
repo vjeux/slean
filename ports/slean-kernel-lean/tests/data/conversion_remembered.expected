@@ -1,100 +1,246 @@
 g Q = g ax: accept
 a cast: reject
 a cast: learned: accept
+a cast: learned at 1: accept
 a cast: compared, learned: accept
+a cast: compared, learned at 1: accept
+a cast: compared, learned at 2: accept
 a cast: compared the other way round, learned: accept
+a cast: compared the other way round, learned at 1: accept
+a cast: compared the other way round, learned at 2: accept
 a cast: compared, learned, turned: accept
+a cast: compared, learned, turned at 1: accept
+a cast: compared, learned, turned at 2: accept
 a cast in a lambda's body: reject
 a cast in a lambda's body: learned: accept
+a cast in a lambda's body: learned at 1: accept
 a cast in a lambda's body: compared, learned: accept
+a cast in a lambda's body: compared, learned at 1: accept
+a cast in a lambda's body: compared, learned at 2: accept
 a cast in a lambda's body: compared the other way round, learned: accept
+a cast in a lambda's body: compared the other way round, learned at 1: accept
+a cast in a lambda's body: compared the other way round, learned at 2: accept
 a cast in a lambda's body: compared, learned, turned: accept
+a cast in a lambda's body: compared, learned, turned at 1: accept
+a cast in a lambda's body: compared, learned, turned at 2: accept
 a cast in a `let`'s body: reject
 a cast in a `let`'s body: learned: accept
+a cast in a `let`'s body: learned at 1: accept
 a cast in a `let`'s body: compared, learned: accept
+a cast in a `let`'s body: compared, learned at 1: accept
+a cast in a `let`'s body: compared, learned at 2: accept
 a cast in a `let`'s body: compared the other way round, learned: accept
+a cast in a `let`'s body: compared the other way round, learned at 1: accept
+a cast in a `let`'s body: compared the other way round, learned at 2: accept
 a cast in a `let`'s body: compared, learned, turned: accept
+a cast in a `let`'s body: compared, learned, turned at 1: accept
+a cast in a `let`'s body: compared, learned, turned at 2: accept
 a cast in a field: reject
 a cast in a field: learned: accept
+a cast in a field: learned at 1: accept
 a cast in a field: compared, learned: accept
+a cast in a field: compared, learned at 1: accept
+a cast in a field: compared, learned at 2: accept
 a cast in a field: compared the other way round, learned: accept
+a cast in a field: compared the other way round, learned at 1: accept
+a cast in a field: compared the other way round, learned at 2: accept
 a cast in a field: compared, learned, turned: accept
+a cast in a field: compared, learned, turned at 1: accept
+a cast in a field: compared, learned, turned at 2: accept
 a cast in a recursor's rule: reject
 a cast in a recursor's rule: learned: accept
+a cast in a recursor's rule: learned at 1: accept
 a cast in a recursor's rule: compared, learned: accept
+a cast in a recursor's rule: compared, learned at 1: accept
+a cast in a recursor's rule: compared, learned at 2: accept
 a cast in a recursor's rule: compared the other way round, learned: accept
+a cast in a recursor's rule: compared the other way round, learned at 1: accept
+a cast in a recursor's rule: compared the other way round, learned at 2: accept
 a cast in a recursor's rule: compared, learned, turned: accept
+a cast in a recursor's rule: compared, learned, turned at 1: accept
+a cast in a recursor's rule: compared, learned, turned at 2: accept
 two fields: accept
 two fields: the left one reduced in full: reject
+two fields: the left one reduced in full at 1: reject
 two fields, a cast in a lambda's body: compared, learned, in full: reject
+two fields, a cast in a lambda's body: compared, learned, in full at 1: reject
+two fields, a cast in a lambda's body: compared, learned, in full at 2: reject
+two fields, a cast in a lambda's body: compared, learned, in full at 3: reject
 two fields, a cast in a lambda's body: learned, in full: reject
+two fields, a cast in a lambda's body: learned, in full at 1: reject
+two fields, a cast in a lambda's body: learned, in full at 2: reject
 two fields, a cast in a `let`'s body: compared, learned, in full: reject
+two fields, a cast in a `let`'s body: compared, learned, in full at 1: reject
+two fields, a cast in a `let`'s body: compared, learned, in full at 2: reject
+two fields, a cast in a `let`'s body: compared, learned, in full at 3: reject
 two fields, a cast in a `let`'s body: learned, in full: reject
+two fields, a cast in a `let`'s body: learned, in full at 1: reject
+two fields, a cast in a `let`'s body: learned, in full at 2: reject
 two fields, a cast in a field: compared, learned, in full: reject
+two fields, a cast in a field: compared, learned, in full at 1: reject
+two fields, a cast in a field: compared, learned, in full at 2: reject
+two fields, a cast in a field: compared, learned, in full at 3: reject
 two fields, a cast in a field: learned, in full: reject
+two fields, a cast in a field: learned, in full at 1: reject
+two fields, a cast in a field: learned, in full at 2: reject
 two fields, a cast in a recursor's rule: compared, learned, in full: reject
+two fields, a cast in a recursor's rule: compared, learned, in full at 1: reject
+two fields, a cast in a recursor's rule: compared, learned, in full at 2: reject
+two fields, a cast in a recursor's rule: compared, learned, in full at 3: reject
 two fields, a cast in a recursor's rule: learned, in full: reject
+two fields, a cast in a recursor's rule: learned, in full at 1: reject
+two fields, a cast in a recursor's rule: learned, in full at 2: reject
 a `let`'s variable: in full, learned: accept
 a `let`'s variable: compared, learned: accept
 a `let`'s variable: learned: accept
 a quotient's function: learned: accept
+a quotient's function: learned at 1: accept
 a quotient's function: compared, learned: accept
+a quotient's function: compared, learned at 1: accept
+a quotient's function: compared, learned at 2: accept
 a quotient's function: in full, learned: accept
+a quotient's function: in full, learned at 1: accept
+a quotient's function: in full, learned at 2: accept
 a definition: learned: accept
+a definition: learned at 1: accept
 a definition: compared, learned: accept
+a definition: compared, learned at 1: accept
+a definition: compared, learned at 2: accept
 a definition: in full, learned: reject
+a definition: in full, learned at 1: reject
+a definition: in full, learned at 2: reject
 a definition without arguments: learned: accept
+a definition without arguments: learned at 1: accept
 a definition without arguments: in full, learned: accept
+a definition without arguments: in full, learned at 1: accept
+a definition without arguments: in full, learned at 2: accept
 a redex another becomes: learned: accept
+a redex another becomes: learned at 1: accept
 a redex another becomes: that one in full, learned: reject
+a redex another becomes: that one in full, learned at 1: reject
+a redex another becomes: that one in full, learned at 2: reject
 a redex another becomes: in full, learned: reject
+a redex another becomes: in full, learned at 1: reject
+a redex another becomes: in full, learned at 2: reject
 two proofs: accept
 two proofs: one side of the equation in full: accept
+two proofs: one side of the equation in full at 1: accept
 two proofs: in full, then compared: reject
+two proofs: in full, then compared at 1: reject
+two proofs: in full, then compared at 2: reject
 two proofs: in full, then compared the other way round: reject
+two proofs: in full, then compared the other way round at 1: reject
+two proofs: in full, then compared the other way round at 2: reject
 a function's expansion: accept
 a function's expansion, written out: accept
 a function's expansion: in full, written out: reject
+a function's expansion: in full, written out at 1: reject
 a function's expansion: compared, in full, written out: accept
+a function's expansion: compared, in full, written out at 1: accept
+a function's expansion: compared, in full, written out at 2: accept
 a field of a variable: learned: accept
 a field of a variable: the other in full, learned: accept
 a field of a variable: in full, learned: accept
 a field of a variable: the other compared, learned: accept
 a field of a variable: compared, learned: reject
 a field of its value: the other compared, learned: accept
+a field of its value: the other compared, learned at 1: accept
+a field of its value: the other compared, learned at 2: accept
 passed by an unfolding: in full: reject
+passed by an unfolding: in full at 1: reject
 passed by an unfolding: in full, learned: reject
+passed by an unfolding: in full, learned at 1: reject
+passed by an unfolding: in full, learned at 2: reject
 passed by an unfolding: compared, learned: accept
+passed by an unfolding: compared, learned at 1: accept
+passed by an unfolding: compared, learned at 2: accept
 passed by an unfolding: learned, in full: accept
+passed by an unfolding: learned, in full at 1: accept
+passed by an unfolding: learned, in full at 2: accept
 passed by an unfolding, the first of two: in full: reject
+passed by an unfolding, the first of two: in full at 1: reject
 passed by an unfolding, the first of two: in full, learned: reject
+passed by an unfolding, the first of two: in full, learned at 1: reject
+passed by an unfolding, the first of two: in full, learned at 2: reject
 passed by an unfolding, the first of two: compared, learned: accept
+passed by an unfolding, the first of two: compared, learned at 1: accept
+passed by an unfolding, the first of two: compared, learned at 2: accept
 passed by an unfolding, the first of two: learned, in full: accept
+passed by an unfolding, the first of two: learned, in full at 1: accept
+passed by an unfolding, the first of two: learned, in full at 2: accept
 passed by an unfolding, the second of two: in full: reject
+passed by an unfolding, the second of two: in full at 1: reject
 passed by an unfolding, the second of two: in full, learned: reject
+passed by an unfolding, the second of two: in full, learned at 1: reject
+passed by an unfolding, the second of two: in full, learned at 2: reject
 passed by an unfolding, the second of two: compared, learned: accept
+passed by an unfolding, the second of two: compared, learned at 1: accept
+passed by an unfolding, the second of two: compared, learned at 2: accept
 passed by an unfolding, the second of two: learned, in full: accept
+passed by an unfolding, the second of two: learned, in full at 1: accept
+passed by an unfolding, the second of two: learned, in full at 2: accept
 passed by a lambda's body: in full: reject
+passed by a lambda's body: in full at 1: reject
 passed by a lambda's body: in full, learned: reject
+passed by a lambda's body: in full, learned at 1: reject
+passed by a lambda's body: in full, learned at 2: reject
 passed by a lambda's body: compared, learned: accept
+passed by a lambda's body: compared, learned at 1: accept
+passed by a lambda's body: compared, learned at 2: accept
 passed by a lambda's body: learned, in full: accept
+passed by a lambda's body: learned, in full at 1: accept
+passed by a lambda's body: learned, in full at 2: accept
 passed by a recursor's rule: in full: reject
+passed by a recursor's rule: in full at 1: reject
 passed by a recursor's rule: in full, learned: reject
+passed by a recursor's rule: in full, learned at 1: reject
+passed by a recursor's rule: in full, learned at 2: reject
 passed by a recursor's rule: compared, learned: accept
+passed by a recursor's rule: compared, learned at 1: accept
+passed by a recursor's rule: compared, learned at 2: accept
 passed by a recursor's rule: learned, in full: accept
+passed by a recursor's rule: learned, in full at 1: accept
+passed by a recursor's rule: learned, in full at 2: accept
 passed by a quotient's function: in full: reject
+passed by a quotient's function: in full at 1: reject
 passed by a quotient's function: in full, learned: reject
+passed by a quotient's function: in full, learned at 1: reject
+passed by a quotient's function: in full, learned at 2: reject
 passed by a quotient's function: compared, learned: accept
+passed by a quotient's function: compared, learned at 1: accept
+passed by a quotient's function: compared, learned at 2: accept
 passed by a quotient's function: learned, in full: accept
+passed by a quotient's function: learned, in full at 1: accept
+passed by a quotient's function: learned, in full at 2: accept
 passed before a proposition of its own: learned: accept
+passed before a proposition of its own: learned at 1: accept
 passed before a proposition of its own: in full, learned: reject
+passed before a proposition of its own: in full, learned at 1: reject
+passed before a proposition of its own: in full, learned at 2: reject
 passed before a proposition of its own: compared, learned: accept
+passed before a proposition of its own: compared, learned at 1: accept
+passed before a proposition of its own: compared, learned at 2: accept
 passed before `HEq`: learned: accept
+passed before `HEq`: learned at 1: accept
 passed before `HEq`: in full, learned: reject
+passed before `HEq`: in full, learned at 1: reject
+passed before `HEq`: in full, learned at 2: reject
 passed before `HEq`: compared, learned: accept
+passed before `HEq`: compared, learned at 1: accept
+passed before `HEq`: compared, learned at 2: accept
 passed before `Eq.casesOn`: learned: accept
+passed before `Eq.casesOn`: learned at 1: accept
 passed before `Eq.casesOn`: in full, learned: reject
+passed before `Eq.casesOn`: in full, learned at 1: reject
+passed before `Eq.casesOn`: in full, learned at 2: reject
 passed before `Eq.casesOn`: compared, learned: accept
+passed before `Eq.casesOn`: compared, learned at 1: accept
+passed before `Eq.casesOn`: compared, learned at 2: accept
 passed before a function that's cast: learned: accept
+passed before a function that's cast: learned at 1: accept
 passed before a function that's cast: in full, learned: reject
+passed before a function that's cast: in full, learned at 1: reject
+passed before a function that's cast: in full, learned at 2: reject
 passed before a function that's cast: compared, learned: accept
+passed before a function that's cast: compared, learned at 1: accept
+passed before a function that's cast: compared, learned at 2: accept

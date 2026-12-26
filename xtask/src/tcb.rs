@@ -293,11 +293,37 @@ fn files_below(dir: &Path) -> BTreeMap<PathBuf, FileIs> {
     files
 }
 
-/// Lean's own sources at `target/lean4`: there already, or linked to the oracle's checkout.
-pub(crate) fn lean_sources(root: &Path) -> Result<(), String> {
+/// The version of Lean whose sources lie at `dir`, by what they build. `None` where that isn't said.
+pub(crate) fn version_of_sources(dir: &Path) -> Option<String> {
+    let text = std::fs::read_to_string(dir.join("src/CMakeLists.txt")).ok()?;
+    let part = |name: &str| {
+        let set = format!("set(LEAN_VERSION_{name} ");
+        let value = text.lines().find_map(|l| l.trim().strip_prefix(&set))?;
+        let end = value.find(|c: char| !c.is_ascii_digit());
+        let digits = &value[..end.unwrap_or(value.len())];
+        (!digits.is_empty()).then(|| digits.to_string())
+    };
+    Some([part("MAJOR")?, part("MINOR")?, part("PATCH")?].join("."))
+}
+
+/// An error unless the sources at `at` are those of the Lean that this slean is for (spec 004 FR90): their version.
+fn are_of_this_lean(at: &Path) -> Result<String, String> {
+    let own = slean_base::lean_release::VERSION;
+    match version_of_sources(at) {
+        Some(v) if v == own => Ok(v),
+        there => Err(format!(
+            "{} has the sources of Lean {}, and this slean is for Lean {own}: what reads them would say nothing of it",
+            at.display(),
+            there.as_deref().unwrap_or("(no version)")
+        )),
+    }
+}
+
+/// Lean's own sources at `target/lean4`, their version: there already, or linked to the oracle's checkout. Another Lean's are an error.
+pub(crate) fn lean_sources(root: &Path) -> Result<String, String> {
     let at = root.join("target/lean4");
     if at.join("tests/elab").is_dir() {
-        return Ok(());
+        return are_of_this_lean(&at);
     }
     let checkout = crate::oracle::work_dir(None).join("src").join("lean4");
     if !checkout.join("tests/elab").is_dir() {
@@ -307,9 +333,11 @@ pub(crate) fn lean_sources(root: &Path) -> Result<(), String> {
             checkout.display()
         ));
     }
+    let version = are_of_this_lean(&checkout)?;
     let _ = std::fs::remove_file(&at);
     slean_oracle::fetch::symlink_any(&checkout, &at)
-        .map_err(|e| format!("{} -> {}: {e}", at.display(), checkout.display()))
+        .map_err(|e| format!("{} -> {}: {e}", at.display(), checkout.display()))?;
+    Ok(version)
 }
 
 /// A program of a crate's tests, as cargo built it.
@@ -1004,6 +1032,36 @@ mod tests {
     use super::{NO_TESTS, TOOLCHAIN, accepted, bring_toolchain, made_of, verdict};
     use std::process::Command;
     use std::time::{Duration, Instant};
+
+    /// spec 004 FR90: Lean's sources are taken where they're this Lean's, whichever way their version is written, and refused where they're another one's or
+    /// don't say; both versions are named.
+    #[test]
+    fn the_sources_of_another_lean_are_refused() {
+        let root = std::env::temp_dir().join(format!("slean-sources-{}", std::process::id()));
+        let lean4 = root.join("target/lean4");
+        std::fs::create_dir_all(lean4.join("tests/elab")).unwrap();
+        std::fs::create_dir_all(lean4.join("src")).unwrap();
+        let own = slean_base::lean_release::VERSION;
+        let parts: Vec<&str> = own.split('.').collect();
+        let with = |minor: &str, behind: &str| {
+            let line = |name: &str, n: &str| format!("set(LEAN_VERSION_{name} {n}{behind})\n");
+            let text = [("MAJOR", parts[0]), ("MINOR", minor), ("PATCH", parts[2])];
+            let text = text.map(|(name, n)| line(name, n)).concat();
+            // (one that's made of the three, as in Lean's)
+            let text = format!("{text}set(LEAN_VERSION_STRING \"${{LEAN_VERSION_MAJOR}}\")\n");
+            std::fs::write(lean4.join("src/CMakeLists.txt"), text).unwrap();
+            super::lean_sources(&root)
+        };
+        for behind in ["", " CACHE STRING \"\""] {
+            assert_eq!(with(parts[1], behind), Ok(own.to_string()));
+            let why = with("7", behind).unwrap_err();
+            let other = format!("Lean {}.7.{}", parts[0], parts[2]);
+            assert!(why.contains(&other) && why.contains(own), "{why}");
+        }
+        std::fs::write(lean4.join("src/CMakeLists.txt"), "project(LEAN)\n").unwrap();
+        assert!(super::lean_sources(&root).is_err());
+        std::fs::remove_dir_all(&root).unwrap();
+    }
 
     /// spec 004 FR74: a crate is asked for its examples if it has one that rustdoc runs, and what's in no doc comment is none.
     #[test]
