@@ -29,7 +29,6 @@ use lean_types::lean::meta::tactic::grind::types::{
     GoalStateApi, ParentSet, ParentSetApi as _, PreInstance, PreInstanceApi as _,
 };
 use lean_types::prelude::*;
-use slean_base::hash::table::FxHashSet;
 use slean_meta_arena::grind::NodeId;
 use slean_meta_arena::grind::egraph::{EGraphCore, node_flag};
 use slean_rt::containers::key::{KeyOps, Static};
@@ -216,10 +215,8 @@ impl EGraphSlot {
 
         gs.modify_field(gs_field::EXPRS, GoalStateApi::exprs, |v| {
             let exprs = PersistentArray::<Expr>::from_obj(v);
-            let listed = |id: &&NodeId| !self.core.node(**id).has_flag(node_flag::UNLISTED);
-            let new = new.iter().filter(listed);
-            new.fold(exprs, |a, &id| a.push(expr(id).clone()))
-                .into_obj()
+            let new = self.core.listed_from(changes.known);
+            new.fold(exprs, |a, id| a.push(expr(id).clone())).into_obj()
         });
         gs.modify_field(gs_field::PARENTS, GoalStateApi::parents, |v| {
             let mut m = PersistentHashMap::<ExprPtr, ParentSet>::from_obj(v);
@@ -363,34 +360,35 @@ impl EGraphSlot {
     pub(crate) fn of_fields(gs: &GoalState) -> EGraphSlot {
         let mut s = EGraphSlot::default();
         let map = PersistentHashMap::<ExprPtr, ENode>::cast_ref(gs.enode_map());
-        // The nodes in the order of `exprs`, then those of terms that aren't there (a program's).
-        let mut seen = FxHashSet::default();
-        let mut nodes: Vec<(Expr, ENode)> = Vec::new();
-        let mut add = |nodes: &mut Vec<(Expr, ENode)>, e: &Expr, n: Option<&ENode>| {
-            if let Some(n) = n
-                && seen.insert(e.as_obj().addr())
-            {
-                nodes.push((e.clone(), n.clone()));
-            }
-        };
+        // The nodes in the order of `exprs`, which can have a term twice, then those of terms that aren't there (a program's).
+        let mut nodes: Vec<(NodeId, ENode)> = Vec::new();
         let exprs = PersistentArray::<Expr>::cast_ref(gs.exprs());
         exprs.foldl((), |(), e| {
-            add(&mut nodes, e, map.find(&ExprPtr::mk(e.clone())))
+            let Some(n) = map.find(&ExprPtr::mk(e.clone())) else {
+                return;
+            };
+            match s.core.find(e.as_obj().addr()) {
+                Some(id) => s.list_again(id),
+                None => {
+                    let diag = EMatchDiagSource::other();
+                    let id = s.mk_node(e.clone(), false, false, 0, 0, n.fun_cc(), diag);
+                    nodes.push((id, n.clone()));
+                }
+            }
         });
-        for (e, n) in &nodes {
-            let diag = EMatchDiagSource::other();
-            s.mk_node(e.clone(), false, false, 0, 0, n.fun_cc(), diag);
-        }
-        let mut others = Vec::new();
-        map.foldl((), |(), k, n| add(&mut others, k.expr(), Some(n)));
+        let mut others: Vec<(Expr, ENode)> = Vec::new();
+        map.foldl((), |(), k, n: &ENode| {
+            if s.core.find(k.expr().as_obj().addr()).is_none() {
+                others.push((k.expr().clone(), n.clone()));
+            }
+        });
         // order: a node's index is its own; two that a program gives one stand by address, in Lean's map too
         others.sort_by(|(_, a), (_, b)| a.idx().cmp(b.idx()));
-        for (e, n) in &others {
-            s.mk_unlisted_node(e.clone(), n);
+        for (e, n) in others {
+            nodes.push((s.mk_unlisted_node(e, &n), n));
         }
-        nodes.append(&mut others);
-        for (i, (_, n)) in nodes.iter().enumerate() {
-            s.overwrite_from_enode(NodeId(i as u32), n);
+        for (id, n) in &nodes {
+            s.overwrite_from_enode(*id, n);
         }
         foldl_obj(gs.parents(), (), |(), k: &ExprPtr, ps: &ParentSet| {
             let mut ids: Vec<NodeId> = ps.parents().iter().map(|p| s.node_of(p)).collect();
