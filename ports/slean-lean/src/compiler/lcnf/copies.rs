@@ -538,6 +538,11 @@ impl Writer {
         w
     }
 
+    /// How many variables it knows.
+    pub(crate) fn variables(&self) -> usize {
+        self.vars.len()
+    }
+
     /// The code of `d` with its parameters.
     fn decl(&mut self, d: &Decl) -> Expr {
         match d.value().view() {

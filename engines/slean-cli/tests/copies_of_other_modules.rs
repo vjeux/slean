@@ -265,3 +265,132 @@ set_option maxHeartbeats {heartbeats} in
     }
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// A parser of arguments that calls itself for other types each time: a function's, for `seq`. Verso's `parseArgs` is one, as small as it can
+/// be here.
+const PARSER: &str = r#"module
+public import Lean.Elab.Term
+public section
+open Lean Elab
+structure Left where
+  args : Array Syntax
+  info : Array (Syntax × Name)
+inductive Args (m : Type → Type) : Type → Type 1 where
+  | fail : Args m α
+  | pure (x : α) : Args m α
+  | one (name : Name) (read : Syntax → m α) : Args m α
+  | flag (name : Name) (default : m Bool) : Args m Bool
+  | seq (f : Args m (α → β)) (x : Unit → Args m α) : Args m β
+  | many (p : Args m α) : Args m (List α)
+  | orElse (p : Args m α) (q : Unit → Args m α) : Args m α
+instance : Inhabited (Args m α) := ⟨.fail⟩
+variable {m : Type → Type} [Monad m] [MonadError m] [MonadLiftT CoreM m]
+partial def parse {α : Type} : Args m α → ExceptT (Array Syntax × Exception) (StateT Left m) α
+  | .fail => do throwThe (Array Syntax × Exception) ((← get).args, .error (← liftM (m := m) getRef) "failed")
+  | .pure x => return x
+  | .one name read => do
+    let args := (← get).args
+    if h : args.size > 0 then
+      let v : Except (Array Syntax × Exception) α ← liftM (m := m) <|
+        try Except.ok <$> withRef args[0] (read args[0])
+        catch
+          | .error ref msg => return .error (args, .error ref m!"in {name}: {msg}")
+          | e => return .error (args, e)
+      match v with
+      | .ok v =>
+        modify fun s => { s with args := args.extract 1 args.size, info := s.info.push (args[0], name) }
+        return v
+      | .error e => throwThe (Array Syntax × Exception) e
+    else throwThe (Array Syntax × Exception) (args, .error (← liftM (m := m) getRef) m!"{name} isn't there")
+  | .flag name default => do
+    let args := (← get).args
+    if h : args.size > 0 then
+      let v : Except (Array Syntax × Exception) Bool ← liftM (m := m) <|
+        try Except.ok <$> withRef args[0] (do return (← liftM (m := CoreM) (resolveGlobalConst args[0])).length > 0)
+        catch e => return .error (args, e)
+      match v with
+      | .ok v =>
+        modify fun s => { s with args := args.extract 1 args.size, info := s.info.push (args[0], name) }
+        return v
+      | .error e => throwThe (Array Syntax × Exception) e
+    else liftM (m := m) default
+  | .seq f x => do
+    let f ← parse f
+    let x ← parse (x ())
+    return f x
+  | .many p => do
+    if (← get).args.isEmpty then return []
+    let x ← parse p
+    let xs ← parse (.many p)
+    return x :: xs
+  | .orElse p q => do
+    let s ← get
+    try parse p
+    catch e =>
+      set { s with args := e.1 }
+      parse (q ())
+def run (p : Args m α) (args : Array Syntax) : m α := do
+  let (r, s) ← (parse p).run.run ⟨args, #[]⟩
+  match r with
+  | .ok v => if s.args.isEmpty then return v else withRef s.args[0]! (throwError "too many")
+  | .error e => throw e.2
+@[noinline] def number (stx : Syntax) : TermElabM Nat := do
+  let some n := stx.isNatLit? | throwError "no number"
+  return n
+@[noinline] def made (xs : Array Syntax) : TermElabM Nat :=
+  run (.seq (.seq (.pure fun a b => a * 10 + b) fun _ => .one `a number) fun _ => .one `b number) xs
+end
+"#;
+
+/// spec 023 FR130: whether another module's copy is right for a call is found out by going through that copy and those that it calls, one
+/// that's called for other types once for each. A function that calls itself for a larger type each time has no end of those. (Before, this file and
+/// 15 of verso's modules didn't end in half an hour. Now it takes 0.4 s, and official Lean as long.)
+#[test]
+fn a_copy_that_calls_itself_for_larger_types_is_given_up_soon() {
+    let (Some(slean), Some(stock)) = (
+        slean_test_env::slean_toolchain(),
+        slean_test_env::stock_lean(),
+    ) else {
+        return;
+    };
+    let dir = std::env::temp_dir().join(format!("slean-larger-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(dir.join("Makes.lean"), PARSER).unwrap();
+    let calls = r#"import Makes
+open Lean Elab
+@[noinline] def used (xs : Array Syntax) : TermElabM (List Nat) := run (.many (.orElse (.one `x number) fun _ => .pure 7)) xs
+#eval show TermElabM Unit from do
+  let xs := #[Syntax.mkNumLit "3", Syntax.mkNumLit "4"]
+  logInfo m!"{← used xs} {← made xs}"
+"#;
+    std::fs::write(dir.join("Calls.lean"), calls).unwrap();
+    let ours = slean.join("bin/lean");
+    for makes in [&ours, &stock.join("bin/lean")] {
+        run(makes, &dir, &["-o", "Makes.olean", "Makes.lean"]);
+        let mut lean = Command::new(&ours)
+            .arg("Calls.lean")
+            .current_dir(&dir)
+            .env("LEAN_PATH", ".")
+            .stdout(std::process::Stdio::piped())
+            .spawn()
+            .unwrap();
+        let start = std::time::Instant::now();
+        let ended = loop {
+            match lean.try_wait().unwrap() {
+                Some(ended) => break Some(ended),
+                None if start.elapsed().as_secs() >= 60 => break None,
+                None => std::thread::sleep(std::time::Duration::from_millis(20)),
+            }
+        };
+        if ended.is_none() {
+            lean.kill().unwrap();
+        }
+        let out = lean.wait_with_output().unwrap();
+        assert!(
+            ended.is_some_and(|e| e.success()),
+            "it takes more than a minute: {out:?}"
+        );
+        assert_eq!(String::from_utf8_lossy(&out.stdout), "[3, 4] 34\n");
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+}

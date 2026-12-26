@@ -99,7 +99,7 @@ def tells (text : String) : CommandElabM String := do
   let mut out := ""
   for m in (← get).messages.toList do
     let said := (← m.data.toString).trimAscii.copy
-    let said := (said.splitOn "\n").head!
+    let said := said.replace "\n" "¶"
     out := out ++ s!"  {m.pos.line}:{m.pos.column} {if m.severity == .error then "error" else if m.severity == .warning then "warning" else "info"}: {said}\n"
   let there := (← getEnv).contains `t
   let axioms ← if there then liftCoreM (collectAxioms `t) else pure #[]

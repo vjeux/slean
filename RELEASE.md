@@ -27,6 +27,11 @@ A release MUST NEVER be the moment broken stdlib builds, broken Windows compiles
    - **An upgrade needs no cleaning (spec 031 FR134):** on each version's branch, with its toolchain and the release before unpacked in `$OLDER`, `cargo xtask lake-upgrade --older "$OLDER" --lean-src <Lean's sources>` finds no difference between a project built by the release before and one built from nothing. What it does find is repaired, or the notes ask for it.
    - **The checks that hold a number or a list of their own are right on each version's branch before its commit is fixed,** not after: `oracle lcnf --slean`, `oracle registers`, `oracle options`, `oracle depths`, `oracle meta-fuzz`, `oracle ports`, `crate-tests` and `lake-precompile-check`. What `main` changed moves them on each Lean version by another amount; one after the other they take less than an hour on one machine. In 1.22.0 they ran after the cut, and up to twelve of a version's checks count from a commit above the release's (Track E), nearly all for this.
    - **Before the cut, the public projects that link programs, precompile or have targets of their own are built with `main`, beside the last release:** what only `main` fails stops the cut.
+     ```sh
+     SLEAN_ORACLE_MAX_RSS_GB=60 cargo xtask corpus run --manifest LIST.json --sources CLONES --mathlib MATHLIB --reference STOCK \
+       --slean TOOLCHAIN --everything --out-of-the-box --keep-trees --jobs 30 --timeout 3600 --out OUT
+     ```
+     A list has some 24 projects; two lists at once are enough for a machine of 170 processors and 200 GiB, and with the oracle's own limit of 16 GiB some of these builds end. Stock Lean's side is run beside slean's. `OUT/report.json` has a `verdict` for each: one where stock Lean ends well and slean doesn't, or one that's `lean-differs`, stops the cut.
    - They are on GitHub: `main` and `lean-<version>` hold them before a draft can name them.
 
 ---

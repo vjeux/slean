@@ -358,7 +358,7 @@ pub(crate) fn no_thread(e: &std::io::Error) -> ! {
     // (the system's words, without the number that Rust adds)
     let e = e.to_string();
     let e = e.split(" (os error ").next().unwrap_or(&e);
-    let what = format!("failed to create thread: {e}");
+    let what = format!("{}: {e}", slean_base::thread::REFUSED);
     end_process(&slean_base::panic::uncaught_says("lean::exception", &what))
 }
 

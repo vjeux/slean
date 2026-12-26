@@ -92,6 +92,14 @@ struct Places {
 }
 
 impl Places {
+    /// Whether what's said of one of `xs` can count. If not, there's no need to ask for its type.
+    fn counts<'a>(&self, xs: impl IntoIterator<Item = &'a FVarId>) -> bool {
+        let Some(of) = &self.only_of else {
+            return true;
+        };
+        xs.into_iter().any(|x| of.contains(&FKey(x.clone())))
+    }
+
     /// `by`: another variable whose type makes this one a place.
     fn add(
         &mut self,
@@ -102,14 +110,7 @@ impl Places {
         own: Option<Expr>,
     ) {
         // (a key doesn't say which type a `match` gives)
-        if what != "alternative"
-            && let Some(of) = &self.only_of
-            && !xs
-                .iter()
-                .copied()
-                .chain(by)
-                .any(|x| of.contains(&FKey(x.clone())))
-        {
+        if what != "alternative" && !self.counts(xs.iter().copied().chain(by)) {
             return;
         }
         let xs = xs.iter().map(|&x| x.clone()).collect();
@@ -140,11 +141,14 @@ impl Places {
         code: &Code,
     ) -> Res<()> {
         use crate::compiler::lcnf::infer_type::{code_infer_type, mk_forall_params};
-        let own = match known(code_infer_type(m, code))? {
-            Some(gives) => Some(mk_forall_params(m, params, gives)?),
-            None => None,
-        };
-        self.holds("function", x.as_slice(), result(code).as_ref(), ty, own);
+        let by = result(code);
+        if self.counts(x.into_iter().chain(&by)) {
+            let own = match known(code_infer_type(m, code))? {
+                Some(gives) => Some(mk_forall_params(m, params, gives)?),
+                None => None,
+            };
+            self.holds("function", x.as_slice(), by.as_ref(), ty, own);
+        }
         self.code(m, code)
     }
 
@@ -214,6 +218,13 @@ impl Places {
         ctor: &Name,
         params: &LArray<Param>,
     ) -> Res<()> {
+        if !self.counts(
+            [discr]
+                .into_iter()
+                .chain(params.iter().map(|p| p.fvar_id())),
+        ) {
+            return Ok(());
+        }
         let ty = crate::compiler::lcnf::infer_type::infer_const_type(m, ctor, &List::nil())?;
         let given = crate::data::vocab::expr::get_app_args(head_beta(of.clone()));
         let args = given
@@ -227,13 +238,27 @@ impl Places {
     fn r#let(&mut self, m: &mut CompilerM<'_>, decl: &LetDecl) -> Res<()> {
         use crate::compiler::lcnf::infer_type::{infer_const_type, let_value_infer_type};
         let (x, value) = (decl.fvar_id(), decl.value());
-        let own = known(let_value_infer_type(m, value))?;
         let by = match value.view() {
             LetValueView::Fvar { fvar_id, .. } => Some(fvar_id),
             LetValueView::Proj { r#struct, .. } => Some(r#struct),
             _ => None,
         };
-        self.holds("value", &[x], by, decl.r#type(), own);
+        let it_counts = self.counts([x].into_iter().chain(by));
+        if it_counts {
+            let own = known(let_value_infer_type(m, value))?;
+            self.holds("value", &[x], by, decl.r#type(), own);
+        }
+        let given = match value.view() {
+            LetValueView::Const { args, .. } | LetValueView::Fvar { args, .. } => args.as_slice(),
+            _ => &[],
+        };
+        let variables = given.iter().filter_map(|a| match a.view() {
+            ArgView::Fvar { fvar_id } => Some(fvar_id),
+            _ => None,
+        });
+        if !it_counts && !self.counts(variables) {
+            return Ok(());
+        }
         match value.view() {
             LetValueView::Const {
                 decl_name,

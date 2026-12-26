@@ -42,6 +42,7 @@ fn files() -> Vec<(&'static str, String)> {
         ("theorems", checks() + &separate()),
         ("one_check", checks() + &together()),
         ("small_theorems", small_theorems()),
+        ("decided", decided(0, 1000)),
         ("small_checks", small_checks()),
         ("proofs", proofs()),
         ("definitions", definitions()),
@@ -199,6 +200,19 @@ fn definitions() -> String {
         })
 }
 
+/// `n` facts, each proved by `decide +kernel`, which adds its theorem at once: Lean waits there until all that came before is checked.
+fn decided(module: usize, n: usize) -> String {
+    let holds = "def holds (n k : Nat) : Bool := (List.range (n % 60 + 40)).all fun i => (i * k + n) % 7 != 9\n";
+    let fact = |i: usize| {
+        let (n, k) = (module * 1000 + i, i % 11 + 1);
+        format!("theorem t{i} : holds {n} {k} = true := by decide +kernel")
+    };
+    format!(
+        "namespace M{module}\n{holds}{}end M{module}\n",
+        lines(n, fact)
+    )
+}
+
 /// Tasks whose work is one function of the runtime's, called some hundred times: how quick somebody's interpreter is has no part in it.
 fn tasks() -> String {
     "@[noinline] def piece (s : String) (i : Nat) : UInt64 := hash s + i.toUInt64
@@ -323,6 +337,8 @@ fn packages() -> Vec<Package> {
             ));
         }
     }
+    let mut laws = library("laws", lines(100, |i| format!("import All.M{i}")));
+    laws.extend((0..100).map(|i| (format!("All/M{i}.lean"), decided(i, 200))));
     let mut alike = library("alike", lines(200, |i| format!("import All.M{i}")));
     alike.extend((0..200).map(|i| {
         (
@@ -376,6 +392,7 @@ fn packages() -> Vec<Package> {
         ("chain", chain),
         ("web", web),
         ("alike", alike),
+        ("laws", laws),
         ("one_big_module", one_big_module),
         ("hello", hello),
         ("own_pieces", own_pieces),

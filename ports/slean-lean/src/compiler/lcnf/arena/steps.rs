@@ -67,6 +67,11 @@ pub fn writer() -> Option<&'static dyn Writer> {
     }
 }
 
+/// Whether this thread is at work beside Lean's.
+pub(crate) fn is_aside() -> bool {
+    ASIDE.get()
+}
+
 /// Does `f` beside Lean's work: nothing of it is written down.
 pub(crate) fn aside<T>(f: impl FnOnce() -> T) -> T {
     let _aside = slean_base::scoped::set(&ASIDE, true);

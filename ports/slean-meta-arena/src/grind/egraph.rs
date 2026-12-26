@@ -424,16 +424,43 @@ impl EGraphCore {
         self.nodes[id.0 as usize].congr == id
     }
 
-    /// Walks `congr` links to the congruence root of `id`.
+    /// `id`, or `Err` with it where the term has no `ENode` ([`node_flag::ABSENT`]): Lean's `getENode` throws there.
     #[inline(always)]
-    pub fn get_congr_root(&self, mut id: NodeId) -> NodeId {
-        loop {
-            let c = self.nodes[id.0 as usize].congr;
-            if c == id {
-                return id;
-            }
-            id = c;
+    pub fn known(&self, id: NodeId) -> Result<NodeId, NodeId> {
+        match self.node(id).has_flag(node_flag::ABSENT) {
+            true => Err(id),
+            false => Ok(id),
         }
+    }
+
+    /// Walks `congr` links to the congruence root of `id`.
+    pub fn get_congr_root(&self, mut id: NodeId) -> Result<NodeId, NodeId> {
+        while !self.is_congr_root(self.known(id)?) {
+            id = self.node(id).congr;
+        }
+        Ok(id)
+    }
+
+    /// The nodes from `start` on, each the `next` of the one before. In a goal that a program made they can lead to a term without an
+    /// `ENode` ([`Self::known`]): that's the last one given, as an `Err`.
+    fn walk<'a>(
+        &'a self,
+        start: NodeId,
+        next: impl Fn(&ENodeData) -> Option<NodeId> + 'a,
+    ) -> impl Iterator<Item = Result<NodeId, NodeId>> + 'a {
+        std::iter::successors(Some(self.known(start)), move |id| {
+            next(self.node((*id).ok()?)).map(|id| self.known(id))
+        })
+    }
+
+    /// The class of `start` from there on, around its `next` ring, until the ring is back at it.
+    pub fn class(&self, start: NodeId) -> impl Iterator<Item = Result<NodeId, NodeId>> + '_ {
+        self.walk(start, move |n| (n.next != start).then_some(n.next))
+    }
+
+    /// `start`, and the path from it to the root of its proof tree.
+    fn path(&self, start: NodeId) -> impl Iterator<Item = Result<NodeId, NodeId>> + '_ {
+        self.walk(start, |n| Some(n.target).filter(|t| t.is_some()))
     }
 
     /// Interns a fresh singleton E-node for `addr` and returns its [`NodeId`].
@@ -764,18 +791,9 @@ impl EGraphCore {
     ///
     /// Returns the old chain `[start, t_1, ..., t_k]` so the caller can shift any side-table
     /// proof payloads (`proofs[chain[i]] = proofs[chain[i - 1]]`, `proofs[chain[0]] = None`) in
-    /// exact lockstep.
-    pub fn invert_trans(&mut self, start: NodeId) -> SmallVec<[NodeId; 8]> {
-        let mut chain: SmallVec<[NodeId; 8]> = SmallVec::new();
-        let mut cur = start;
-        loop {
-            chain.push(cur);
-            let next = self.nodes[cur.0 as usize].target;
-            if next == NodeId::NONE {
-                break;
-            }
-            cur = next;
-        }
+    /// exact lockstep. Nothing changes where the path comes to a term without an `ENode`, which it returns then.
+    pub fn invert_trans(&mut self, start: NodeId) -> Result<SmallVec<[NodeId; 8]>, NodeId> {
+        let chain: SmallVec<[NodeId; 8]> = self.path(start).collect::<Result<_, _>>()?;
         // Reverse edges back-to-front so each node reads the original flags of `chain[i - 1]`.
         for i in (1..chain.len()).rev() {
             let prev = chain[i - 1];
@@ -791,15 +809,15 @@ impl EGraphCore {
         first.target = NodeId::NONE;
         first.set_flag(node_flag::FLIPPED, false);
         first.set_flag(node_flag::HAS_PROOF, false);
-        chain
+        Ok(chain)
     }
 
     /// `findCommon`: the first node on `b`'s path to the root of the proof tree that is on `a`'s.
-    pub fn common(&self, a: NodeId, b: NodeId) -> Option<NodeId> {
-        let next = |id: &NodeId| Some(self.node(*id).target).filter(|t| t.is_some());
-        let path = |id| std::iter::successors(Some(id), next);
-        let visited: SmallVec<[NodeId; 16]> = path(a).collect();
-        path(b).find(|id| visited.contains(id))
+    pub fn common(&self, a: NodeId, b: NodeId) -> Result<Option<NodeId>, NodeId> {
+        let visited: SmallVec<[NodeId; 16]> = self.path(a).collect::<Result<_, _>>()?;
+        let mut path = self.path(b);
+        path.find(|id| id.is_ok_and(|id| visited.contains(&id)) || id.is_err())
+            .transpose()
     }
 
     /// `removeParents root`: removes every congruence-relevant congruence-root parent of `root`
@@ -809,32 +827,33 @@ impl EGraphCore {
         &mut self,
         root: NodeId,
         out_parents: &mut Vec<NodeId>,
-    ) -> Option<NodeId> {
+    ) -> Result<(), NodeId> {
         out_parents.clear();
         out_parents.extend_from_slice(&self.parents[root.0 as usize]);
         for &p in out_parents.iter().rev() {
-            let pn = &self.nodes[p.0 as usize];
-            if pn.has_flag(node_flag::IS_CONGR_RELEVANT) {
-                if pn.has_flag(node_flag::ABSENT) {
-                    return Some(p);
-                }
-                if pn.congr == p {
-                    self.congr_erase(p);
-                }
+            let relevant = self.node(p).has_flag(node_flag::IS_CONGR_RELEVANT);
+            if relevant && self.is_congr_root(self.known(p)?) {
+                self.congr_erase(p);
             }
         }
-        None
+        Ok(())
     }
 
     /// `updateRoots lhs rootNew`: sets `root = root_new` on every node in `lhs`'s circular `next`
     /// ring. When `false_addr` is the new root's address, an equality that enters the class and is
     /// not the root of its congruence class takes its place there, unless that is `False`
     /// (Lean's swap, made on the way as Lean makes it).
-    pub fn update_roots(&mut self, lhs: NodeId, root_new: NodeId, false_addr: usize) {
+    /// Returns the term it stops at, one without an `ENode` (`getENode` throws).
+    pub fn update_roots(
+        &mut self,
+        lhs: NodeId,
+        root_new: NodeId,
+        false_addr: usize,
+    ) -> Result<(), NodeId> {
         let is_false_root = self.node(root_new).addr == false_addr;
         let mut curr = lhs;
         loop {
-            let n = self.node_mut(curr);
+            let n = self.node_mut(self.known(curr)?);
             n.root = root_new;
             let next = n.next;
             if is_false_root
@@ -845,10 +864,10 @@ impl EGraphCore {
             {
                 self.congr_insert(curr);
                 self.node_mut(curr).congr = curr;
-                self.node_mut(e).congr = curr;
+                self.node_mut(self.known(e)?).congr = curr;
             }
             if next == lhs {
-                break;
+                return Ok(());
             }
             curr = next;
         }
@@ -887,7 +906,7 @@ impl EGraphCore {
 
     /// `updateMT root gmt`: propagates `gmt` upwards through all parent nodes with `mt < gmt`. Returns
     /// the parent it stops at, one without an `ENode` (`getENode` throws).
-    pub fn update_mt(&mut self, root: NodeId, gmt: u32) -> Option<NodeId> {
+    pub fn update_mt(&mut self, root: NodeId, gmt: u32) -> Result<(), NodeId> {
         // The nodes whose parents are visited, each with how many are left: the newest goes first.
         let mut stack: SmallVec<[(NodeId, usize); 16]> = SmallVec::new();
         stack.push((root, self.parents_of(root).len()));
@@ -898,29 +917,12 @@ impl EGraphCore {
             }
             *left -= 1;
             let p = self.parents[cur.0 as usize][*left];
-            let n = self.node(p);
-            if n.has_flag(node_flag::ABSENT) {
-                return Some(p);
-            }
-            if n.mt < gmt {
+            if self.node(self.known(p)?).mt < gmt {
                 self.node_mut(p).mt = gmt;
                 stack.push((p, self.parents_of(p).len()));
             }
         }
-        None
-    }
-
-    /// Collects all members of `start`'s equivalence class into `out`.
-    pub fn eqc_members(&self, start: NodeId, out: &mut Vec<NodeId>) {
-        let mut cur = start;
-        loop {
-            out.push(cur);
-            let next = self.nodes[cur.0 as usize].next;
-            if next == start {
-                break;
-            }
-            cur = next;
-        }
+        Ok(())
     }
 
     /// Registers `parent` in the parent set of `child_addr`'s current root (or `unint_parents` if
@@ -1063,22 +1065,42 @@ mod tests {
         let c = eg.mk_node(0x3000, 3, 0, 0, 0, CongrKind::Other, &[]);
         assert!(!eg.is_eqv_addrs(0x1000, 0x2000));
 
-        eg.update_roots(a, b, 0);
+        assert_eq!(eg.update_roots(a, b, 0), Ok(()));
         eg.merge_classes(a, b, b, false);
         assert!(eg.is_eqv_addrs(0x1000, 0x2000));
         assert_eq!(eg.node(b).size, 2);
 
-        eg.update_roots(c, b, 0);
+        assert_eq!(eg.update_roots(c, b, 0), Ok(()));
         eg.merge_classes(c, b, b, true);
         assert_eq!(eg.node(b).size, 3);
         assert!(eg.node(b).has_flag(node_flag::HEQ_PROOFS));
 
-        let mut members = Vec::new();
-        eg.eqc_members(b, &mut members);
-        assert_eq!(members.len(), 3);
-        assert!(members.contains(&a));
-        assert!(members.contains(&b));
-        assert!(members.contains(&c));
+        assert_eq!(eg.class(b).collect::<Vec<_>>(), [Ok(b), Ok(c), Ok(a)]);
+    }
+
+    /// spec 027 FR26: a term without an `ENode` ends each walk that comes to it, with that term, and what the walk did before it stays
+    /// (in Lean `getENode` throws there). Before, a walk around a ring that leads to one never came back.
+    #[test]
+    fn a_walk_ends_at_a_term_without_a_node() {
+        let mut eg = EGraphCore::new();
+        let a = eg.mk_node(0x1000, 1, 0, 0, 0, CongrKind::Other, &[]);
+        let b = eg.mk_node(0x2000, 2, 0, 0, 0, CongrKind::Other, &[]);
+        let gone = eg.absent_node(0x3000, 3, 0, CongrKind::Other, &[]);
+        eg.node_mut(a).next = b;
+        eg.node_mut(b).next = gone;
+        assert_eq!(eg.class(a).collect::<Vec<_>>(), [Ok(a), Ok(b), Err(gone)]);
+        assert_eq!(eg.class(gone).collect::<Vec<_>>(), [Err(gone)]);
+        assert_eq!(eg.update_roots(a, b, 0), Err(gone));
+        assert_eq!([a, b, gone].map(|id| eg.root_of(id)), [b, b, gone]);
+        eg.node_mut(a).congr = b;
+        assert_eq!(eg.get_congr_root(a), Ok(b));
+        eg.node_mut(b).congr = gone;
+        assert_eq!(eg.get_congr_root(a), Err(gone));
+        eg.node_mut(b).target = gone;
+        assert_eq!(eg.common(a, b), Err(gone));
+        assert_eq!(eg.common(b, a), Err(gone));
+        assert_eq!(eg.invert_trans(b).unwrap_err(), gone);
+        assert_eq!(eg.node(b).target, gone);
     }
 
     /// spec 027 FR26: a term that gets a node over its first one is listed twice, by one node, which is a class of its own again, with the
@@ -1089,7 +1111,7 @@ mod tests {
         let f = eg.mk_node(0x1000, 1, 0, 0, 0, CongrKind::Other, &[]);
         let e = eg.mk_node(0x2000, 2, 0, 0, 0, CongrKind::Other, &[]);
         eg.register_parent(f, 0x2000, |a, b| a == b);
-        eg.update_roots(e, f, 0);
+        assert_eq!(eg.update_roots(e, f, 0), Ok(()));
         eg.merge_classes(e, f, f, false);
         eg.take_changes();
         let lam = node_flag::HAS_LAMBDAS;
@@ -1132,9 +1154,10 @@ mod tests {
         // spec 027 FR26: `findCommon` of two in one tree, of one with itself or its own root, and of two trees.
         let common =
             [(a, d), (a, a), (a, c), (c, a), (b, a), (a, other)].map(|(x, y)| eg.common(x, y));
-        assert_eq!(common, [Some(b), Some(a), Some(c), Some(c), Some(b), None]);
+        let found = [Some(b), Some(a), Some(c), Some(c), Some(b), None];
+        assert_eq!(common, found.map(Ok));
 
-        let chain = eg.invert_trans(a);
+        let chain = eg.invert_trans(a).unwrap();
         assert_eq!(chain.as_slice(), &[a, b, c]);
         assert_eq!(eg.node(a).target, NodeId::NONE);
         assert!(!eg.node(a).has_flag(node_flag::FLIPPED));
@@ -1182,9 +1205,9 @@ mod tests {
 
         // Merge `a` into `b`: remove `a`'s parents, update roots, reinsert -> `fa` finds `fb`.
         let mut ps = Vec::new();
-        eg.remove_parents(a, &mut ps);
+        assert_eq!(eg.remove_parents(a, &mut ps), Ok(()));
         assert_eq!(ps, vec![fa]);
-        eg.update_roots(a, b, 0);
+        eg.update_roots(a, b, 0).unwrap();
         eg.merge_classes(a, b, b, false);
         assert_eq!(eg.congr_find_node(fa), Some(fb));
 
@@ -1221,7 +1244,7 @@ mod tests {
         let c = eg.mk_node(0x4000, 4, 0, 1, 0, CongrKind::Other, &[]);
         assert_eq!(eg.parents[c.0 as usize].as_slice(), &[p]);
 
-        eg.update_mt(c, 7);
+        assert_eq!(eg.update_mt(c, 7), Ok(()));
         assert_eq!(eg.node(p).mt, 7);
         assert_eq!(eg.node(gp).mt, 7);
         assert_eq!(eg.node(c).mt, 1);
