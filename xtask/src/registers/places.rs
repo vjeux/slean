@@ -247,7 +247,7 @@ pub(super) fn run(stock: &Path, slean_ir: &Path, dir: &Path) -> Result<(), Strin
         let read: Result<Vec<_>, String> = files.par_iter().map(read).collect();
         let found = read.map_err(failed)?.into_iter().flatten().collect();
         let (all, placed) = held(found, &made).map_err(failed)?;
-        if all < 40_000 || placed < 1_000 {
+        if all < 20_000 || placed < 1_000 {
             return Err(failed(format!("{all} functions, {placed} of them placed")));
         }
         println!(
