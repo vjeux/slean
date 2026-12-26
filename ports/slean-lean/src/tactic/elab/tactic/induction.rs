@@ -2610,7 +2610,9 @@ fn eval_alts_apply_pre_tac(
         };
         if t.recover() {
             let saved = t.save_state()?;
-            t.try_catch_restore(go, |t, ex| {
+            // `Tactic.tryCatch`, which takes nothing back: what the pre-tactic had said before it failed stays (`done` says itself which goals
+            // are left, and ends by an exception that says nothing).
+            lean_obj::except::try_catch(t, go, |t, ex| {
                 crate::tactic::elab::tactic::basic::log_exception_tactic(t, ex)?;
                 let msg_log = meta(t).inner_mut().with_state(|s| s.messages().clone());
                 t.restore(&saved, false)?;
