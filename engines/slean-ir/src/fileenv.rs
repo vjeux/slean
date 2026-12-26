@@ -250,8 +250,8 @@ struct Module {
     /// A module-system file (`module` header), as the IR's module data says (the `.olean`'s, read
     /// with the attributes, is the one [`FileEnv::module_infos`] reports).
     is_module_ir: bool,
-    /// Imports, with their `meta` flag.
-    imports: Vec<(Name, bool)>,
+    /// Imports, each with its flags `importAll`, `isExported` and `isMeta`.
+    imports: Vec<(Name, [bool; 3])>,
     /// `[init]` pairs, in attribute order (anonymous initializer: an `IO Unit` initialization
     /// function).
     inits: Vec<(Name, Name)>,
@@ -649,12 +649,6 @@ impl Md<'_> {
         Ok(all.map_err(|e| e.to_string())?.concat())
     }
 
-    /// Imports, with their `meta` flag.
-    fn imports_with_meta(&self, dec: &mut Decoder) -> Result<Vec<(Name, bool)>, String> {
-        let imports = self.imports(dec)?.into_iter();
-        Ok(imports.map(|(m, [_, _, meta])| (m, meta)).collect())
-    }
-
     /// Imports, each with its flags `importAll`, `isExported` and `isMeta`.
     fn imports(&self, dec: &mut Decoder) -> Result<Vec<(Name, [bool; 3])>, String> {
         match self {
@@ -740,7 +734,7 @@ impl Module {
                             .map_err(|e| e.to_string())
                     })??;
                 }
-                let imports = md.imports_with_meta(dec)?;
+                let imports = md.imports(dec)?;
                 let (is_module, leanirs) = (md.is_module(), md.is_leanirs());
                 Ok((decls, hashes, inits, package, imports, is_module, leanirs))
             })
@@ -977,7 +971,8 @@ pub struct ModuleInfo {
     /// Its `[builtin_init]` then its `[init]` declarations, each kind in its attribute's order.
     pub inits: Vec<Init>,
     pub meta: FxSet<Name>,
-    /// Whether the module's imports include a module of package `Lean` (`usesModuleFrom`).
+    /// spec 035 FR49: whether its code can use one of `Lean`'s modules as a program runs (`usesModuleFrom`), which isn't one of these
+    /// itself. All of `Lean` is initialized then, which takes 60 ms.
     pub uses_lean: bool,
 }
 
@@ -1311,7 +1306,7 @@ impl FileEnv {
         {
             env.main_returns_uint32 = r;
         }
-        let imports = ir_img.with_md(|md| md.imports_with_meta(&mut dec));
+        let imports = ir_img.with_md(|md| md.imports(&mut dec));
         // Imports first (depth-first, dependencies before dependents), then the main module.
         for (m, _) in imports.map_err(err(main))? {
             env.load_module(&m, search_path)?;
@@ -1562,7 +1557,6 @@ impl FileEnv {
     /// initialization functions needs.
     pub fn module_infos(&self) -> Result<Vec<ModuleInfo>, String> {
         let by_name = self.module_index();
-        let uses_lean = self.uses_lean(&by_name);
         let mut dec = Decoder::new();
         let mut names: Vec<Vec<Name>> = Vec::with_capacity(self.mods.len());
         for m in &self.mods {
@@ -1584,13 +1578,15 @@ impl FileEnv {
         owned
             .into_iter()
             .enumerate()
-            .map(|(i, ds)| self.module_info(i, &by_name, &uses_lean, ds))
+            .map(|(i, ds)| self.module_info(i, &by_name, ds))
             .collect()
     }
 
-    /// Each module's name, package and imports (with their `meta` flag), in import order: what
-    /// opening the environment read, no declaration decoded and no `.olean` opened.
-    pub fn module_headers(&self) -> impl Iterator<Item = (&Name, Option<&str>, &[(Name, bool)])> {
+    /// Each module's name, package and imports (with their flags `importAll`, `isExported` and `isMeta`), in import order:
+    /// what opening the environment read, no declaration decoded and no `.olean` opened.
+    pub fn module_headers(
+        &self,
+    ) -> impl Iterator<Item = (&Name, Option<&str>, &[(Name, [bool; 3])])> {
         self.mods
             .iter()
             .map(|m| (&m.name, m.package.as_deref(), m.imports.as_slice()))
@@ -1609,14 +1605,13 @@ impl FileEnv {
         whole: &dyn Fn(&ModuleInfo) -> bool,
     ) -> Result<Vec<ModuleInfo>, String> {
         let by_name = self.module_index();
-        let uses_lean = self.uses_lean(&by_name);
         let mut dec = Decoder::new();
         let mut out = Vec::new();
         for (i, m) in self.mods.iter().enumerate() {
             if !names.contains(&m.name) {
                 continue;
             }
-            let mut info = self.module_info(i, &by_name, &uses_lean, Vec::new())?;
+            let mut info = self.module_info(i, &by_name, Vec::new())?;
             let all = whole(&info);
             let exports = &m.attrs()?.exports;
             let ds: Vec<Name> = m
@@ -1641,16 +1636,17 @@ impl FileEnv {
             .collect()
     }
 
-    /// `usesModuleFrom env Lean` of each module: a module of package `Lean` in its import closure.
-    fn uses_lean(&self, by_name: &FxMap<&Name, usize>) -> Vec<bool> {
-        let lean = Name::from(name!("Lean"));
-        let mut uses_lean = vec![false; self.mods.len()];
-        for (i, m) in self.mods.iter().enumerate() {
-            uses_lean[i] = m.imports.iter().any(|(n, _)| {
-                lean.is_prefix_of(n) || by_name.get(n).is_some_and(|&j| uses_lean[j])
-            });
+    /// `usesModuleFrom env Lean` in module `i`, which isn't `Lean`'s: whether what it imports for the time a program runs has a module of
+    /// `Lean`'s ([`crate::meant::Part::at_run_time`]).
+    fn uses_lean(&self, i: usize, by_name: &FxMap<&Name, usize>) -> Result<bool, String> {
+        let (m, lean) = (&self.mods[i], Name::from(name!("Lean")));
+        if lean.is_prefix_of(&m.name) {
+            return Ok(false);
         }
-        uses_lean
+        let mut imports = |m: &Name| Ok(by_name.get(m).map(|&j| self.mods[j].imports.clone()));
+        let had = crate::meant::had(&m.name, !m.is_module_ir, &mut imports)?;
+        let mut of = had.of.iter();
+        Ok(of.any(|(m, part)| part.at_run_time && lean.is_prefix_of(m)))
     }
 
     /// Module `i`'s info, its declarations `decls`.
@@ -1658,7 +1654,6 @@ impl FileEnv {
         &self,
         i: usize,
         by_name: &FxMap<&Name, usize>,
-        uses_lean: &[bool],
         decls: Vec<Name>,
     ) -> Result<ModuleInfo, String> {
         let m = &self.mods[i];
@@ -1670,7 +1665,7 @@ impl FileEnv {
             imports: m
                 .imports
                 .iter()
-                .map(|(n, meta)| {
+                .map(|(n, [_, _, meta])| {
                     let pkg = by_name.get(n).and_then(|&j| self.mods[j].package.clone());
                     (n.clone(), *meta, pkg)
                 })
@@ -1683,7 +1678,7 @@ impl FileEnv {
                 .chain(m.inits.iter().map(|(d, i)| (d.clone(), i.clone(), false)))
                 .collect(),
             meta: attrs.meta.clone(),
-            uses_lean: uses_lean[i],
+            uses_lean: self.uses_lean(i, by_name)?,
         })
     }
 

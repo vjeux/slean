@@ -3403,3 +3403,70 @@ fn a_wrapper_taking_an_array_returns_its_constructor_in_memory() {
     assert_eq!(want.1, "1939 2794\n");
     assert_eq!(got, want);
 }
+
+/// spec 035 FR49: a program starts with all of `Lean` initialized where Lean's compiler has it so, and only there: the C and the IR
+/// of a module ask for the same of the two functions, for each way that a module can import another one. `meta import Lean`, for a macro,
+/// made a program take 60 ms to start where stock Lean's takes 2.
+#[test]
+fn a_program_initializes_lean_where_its_c_does() {
+    let Ok(sysroot) = slean_test_env::stock_toolchain() else {
+        return;
+    };
+    let dir = std::env::temp_dir().join(format!("slean-ir-exe-uses-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let json = "Lean.Data.Json.Basic";
+    // Modules that import one of `Lean`'s, and ones that import these.
+    let mut modules: Vec<(String, String)> = [
+        ("Plain", format!("module\nimport {json}\n")),
+        ("Public", format!("module\npublic import {json}\n")),
+        ("Meta", format!("module\nmeta import {json}\n")),
+        ("MetaPublic", format!("module\npublic meta import {json}\n")),
+        ("Outside", format!("import {json}\n")),
+        ("OutsideMeta", "import Meta\n".to_string()),
+    ]
+    .map(|(m, text)| (m.to_string(), text))
+    .to_vec();
+    for how in ["", "public ", "meta ", "public meta ", "all", "meta all"] {
+        for m in ["Plain", "Public", "Meta", "MetaPublic"] {
+            let (before, all) = match how.strip_suffix("all") {
+                Some(before) => (before, "all "),
+                None => (how, ""),
+            };
+            let name = format!("M_{}{m}", how.replace(' ', "_"));
+            modules.push((name, format!("module\n{before}import {all}{m}\n")));
+        }
+    }
+    let search: Vec<PathBuf> = vec![dir.clone(), sysroot.join("lib").join("lean")];
+    slean_ir::abi::load_toolchain(&Toolchain::at(&sysroot)).expect("load libleanshared");
+    let mut all = 0;
+    for (m, imports) in &modules {
+        let public = match imports.starts_with("module") {
+            true => "public ",
+            false => "",
+        };
+        let text = format!("{imports}{public}def {m}.x : Nat := 1\n");
+        std::fs::write(dir.join(format!("{m}.lean")), text).unwrap();
+        let [olean, c, lean] = ["olean", "c", "lean"].map(|x| format!("{m}.{x}"));
+        run(Command::new(sysroot.join("bin").join("lean"))
+            .args(["-o", &olean, "-c", &c, &lean])
+            .current_dir(&dir)
+            .env("LEAN_PATH", &dir));
+        let object = dir.join(format!("{m}.o"));
+        let name = slean_ir::name::Name::from_dotted(m);
+        slean_ir::exe_object::module_object(&name, &search, &object, None)
+            .unwrap_or_else(|e| panic!("{m}: {e}"));
+        let c = std::fs::read_to_string(dir.join(c)).unwrap();
+        let in_c = c.contains("lean_initialize();");
+        assert_ne!(in_c, c.contains("lean_initialize_runtime_module();"), "{m}");
+        let in_object = names_symbol(&object, "lean_initialize");
+        assert_eq!(in_object, in_c, "{m}: {imports}");
+        all += usize::from(in_c);
+    }
+    assert!(
+        (8..=modules.len() - 8).contains(&all),
+        "{all} of {}",
+        modules.len()
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}
