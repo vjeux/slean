@@ -41,29 +41,29 @@ const fn of(steps: usize, left: usize, by_types: usize, as_one: usize) -> Count 
 }
 
 const PASSES: [(&str, Count); 18] = [
-    ("simp", of(17385, 14, 33, 58)),
-    ("extractClosed", of(3854, 0, 0, 0)),
-    ("reduceArity", of(3525, 0, 0, 0)),
-    ("cse", of(1890, 0, 0, 0)),
-    ("pullInstances", of(1725, 0, 342, 0)),
-    ("lambdaLifting", of(1660, 0, 0, 0)),
-    ("structProjCases", of(1319, 0, 1317, 0)),
-    ("floatLetIn", of(1182, 0, 0, 0)),
-    ("pullFunDecls", of(837, 0, 0, 0)),
-    ("toMono", of(741, 1, 102, 3481)),
-    ("jp-cases", of(519, 0, 0, 0)),
-    ("extendJoinPointContext", of(337, 0, 0, 0)),
-    ("specialize", of(259, 37, 0, 0)),
-    ("jp-arity", of(98, 0, 0, 0)),
-    ("findJoinPoints", of(65, 0, 0, 0)),
-    ("reduceJpArity", of(44, 0, 0, 0)),
+    ("simp", of(17452, 14, 32, 58)),
+    ("extractClosed", of(3869, 0, 0, 0)),
+    ("reduceArity", of(3533, 0, 0, 0)),
+    ("cse", of(1889, 0, 0, 0)),
+    ("pullInstances", of(1730, 0, 345, 0)),
+    ("lambdaLifting", of(1659, 0, 0, 0)),
+    ("structProjCases", of(1327, 0, 1325, 0)),
+    ("floatLetIn", of(1180, 0, 0, 0)),
+    ("pullFunDecls", of(838, 0, 0, 0)),
+    ("toMono", of(730, 1, 97, 3506)),
+    ("jp-cases", of(531, 0, 0, 0)),
+    ("extendJoinPointContext", of(343, 0, 0, 0)),
+    ("specialize", of(248, 40, 0, 0)),
+    ("jp-arity", of(101, 0, 0, 0)),
+    ("findJoinPoints", of(66, 0, 0, 0)),
+    ("reduceJpArity", of(45, 0, 0, 0)),
     ("elimDeadBranches", of(8, 1, 0, 0)),
     ("commonJoinPointArgs", of(2, 0, 0, 0)),
 ];
 
 /// The passes that `proofs/lcnf` has written again and proves, and what their steps in `Init` are: how many change something, and how many functions they
 /// make.
-const PROVED: [(&str, usize, usize); 1] = [("extractClosed", 3854, 41183)];
+const PROVED: [(&str, usize, usize); 1] = [("extractClosed", 3869, 41215)];
 
 /// How many theorems the proofs end in, each printed with the axioms it rests on.
 const THEOREMS: usize = 6;
