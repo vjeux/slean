@@ -2705,3 +2705,4 @@ slean-pages	region	REGIONS	once	process	the memory of each pack's proofs (spec 0
 slean-pages	region	TAKEN	atomic	process	how many of them there are
 slean-pages	memory::Memory::new	TAKEN	atomic	process	how much of the process's addresses for them is given out
 slean-rt-core	stack_overflow::others	THEIRS	once	process	the signal handler of a library that was loaded, which slean's hands on to: the process's, as the library is
+slean-lean	grind::types_solvers::own_solvers	OWN	once	immutable	which functions are the `internalize`s of `grind`'s own solvers, by where their code is: the binary's, the same whatever ran before

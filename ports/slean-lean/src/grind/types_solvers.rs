@@ -16,7 +16,7 @@ use crate::grind::goal_types::{
 };
 use crate::grind::handles::{Res, meta};
 use crate::sym::expr_match::safe::{app_of, spine};
-use lean_obj::closure::Closure;
+use lean_obj::closure::{Closure, Code};
 use lean_obj::monad::LeanRef;
 use lean_obj::{LArray, Nat, Obj, Value};
 use lean_types::Option as LOption;
@@ -30,6 +30,7 @@ use lean_types::lean::meta::tactic::grind::types::{
 };
 use lean_types::monad::GoalM;
 use lean_types::prelude::*;
+use slean_base::sync::OnceLock;
 
 names! {
     EQ = "Eq";
@@ -68,17 +69,64 @@ fn call_bool(g: &mut GoalM<'_>, f: &Obj) -> Res<bool> {
     Ok(call(g, f, Vec::new())?.unbox() == Some(1))
 }
 
+lean_obj::import! {
+    pap fn ac() -> Closure = "l_Lean_Meta_Grind_AC_internalize___boxed" / 13;
+    pap fn ring() -> Closure = "l_Lean_Meta_Grind_Arith_CommRing_internalize___boxed" / 13;
+    pap fn lia() -> Closure = "l_Lean_Meta_Grind_Arith_Cutsat_internalize___boxed" / 13;
+    pap fn linarith() -> Closure = "l_Lean_Meta_Grind_Arith_Linear_internalize___boxed" / 13;
+    pap fn homo() -> Closure = "l_Lean_Meta_Grind_Homo_internalize___boxed" / 13;
+    pap fn order() -> Closure = "l_Lean_Meta_Grind_Order_internalize___boxed" / 13;
+}
+
+type Internalize = fn(&mut GoalM<'_>, &Expr, &LOption<Expr>) -> Res<()>;
+
+/// `grind`'s own solvers' `internalize`, each by the function that its closure is.
+fn own_solvers() -> &'static [(Code, Internalize); 6] {
+    use crate::grind::{ac, arith, homomorphism, order};
+    static OWN: OnceLock<[(Code, Internalize); 6]> = OnceLock::new();
+    OWN.get_or_init(|| {
+        let own: [(Closure, Internalize); 6] = [
+            (self::ac(), |g, e, p| {
+                ac::internalize::internalize(g, e.clone(), p.clone())
+            }),
+            (ring(), |g, e, p| {
+                arith::comm_ring::internalize::internalize(g, e.clone(), p.clone())
+            }),
+            (lia(), |g, e, p| {
+                arith::cutsat::eq_cnstr::internalize(g, e.clone(), p)
+            }),
+            (linarith(), |g, e, p| {
+                arith::linear::reify::internalize(g, e.clone(), p.clone())
+            }),
+            (homo(), |g, e, p| homomorphism::internalize(g, e.clone(), p)),
+            (self::order(), |g, e, p| {
+                order::internalize::internalize(g, e.clone(), p.clone())
+            }),
+        ];
+        own.map(|(f, port)| (f.code().expect("a function without arguments"), port))
+    })
+}
+
+/// A solver's `internalize`, which is `f`, of `e` with `parent?`. `grind` asks each solver about each term, three times and more,
+/// and most have nothing to say: a call through the closure costs more than their answer, so `grind`'s own are called as the
+/// functions that they are (spec 027 FR26). What somebody else registers is the closure that it is. (Where each call counts as one
+/// of Lean's code, theirs do, too.)
+fn internalize_by(g: &mut GoalM<'_>, f: &Obj, e: &Expr, parent: &LOption<Expr>) -> Res<()> {
+    let code = Closure::cast_ref(f).code();
+    let own = own_solvers().iter().find(|own| code == Some(own.0));
+    match own.filter(|_| !lean_obj::states::crosses_always()) {
+        Some((_, port)) => port(g, e, parent),
+        None => call(g, f, vec![e.clone().into_obj(), parent.clone().into_obj()]).map(|_| ()),
+    }
+}
+
 /// `Solvers.internalize e parent?`: every solver's `internalize`.
 #[allow(unreachable_code)]
 pub fn solvers_internalize(g: &mut GoalM<'_>, e: Expr, parent: LOption<Expr>) -> Res<()> {
     // spec 036 FR4: v4.37 reworked this function (solvers_v437).
 
     for ext in extensions().iter() {
-        call(
-            g,
-            ext.internalize(),
-            vec![e.clone().into_obj(), parent.clone().into_obj()],
-        )?;
+        internalize_by(g, ext.internalize(), &e, &parent)?;
     }
     Ok(())
 }
