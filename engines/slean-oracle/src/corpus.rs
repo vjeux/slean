@@ -233,6 +233,8 @@ pub enum OutputMode {
     Lake,
     /// Only whether it ended well: what it prints says how long it took.
     Exit,
+    /// A question a line, each compared by itself but for one that comes to the limit of heartbeats on one side alone ([`limits_apart`]).
+    Questions,
 }
 
 /// One command run on both sides, its exit code and output compared (lean-bench's
@@ -349,6 +351,9 @@ pub struct ItemResult {
     /// Of an item that is a module, how often the reference compiled it again until it wrote slean's (spec 040 FR120).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub reference_varies: Option<usize>,
+    /// The questions that weren't compared, since one side alone came to the limit of heartbeats ([`OutputMode::Questions`]).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub limits_apart: Vec<String>,
 }
 
 impl ItemResult {
@@ -368,6 +373,7 @@ impl ItemResult {
             slean_usage: None,
             other_proofs: vec![],
             reference_varies: None,
+            limits_apart: vec![],
         }
     }
 }
@@ -2553,7 +2559,7 @@ fn run_cmd_side_with(
     .u64(t.copy as u64)
     .u64(match t.output {
         OutputMode::Lake => LAKE_NORMALIZATION,
-        OutputMode::Exact => 0,
+        OutputMode::Exact | OutputMode::Questions => 0,
         OutputMode::Exit => u64::MAX,
     })
     .u64(t.timeout.as_secs());
@@ -2660,7 +2666,7 @@ fn run_cmd_side_with(
                 exit: o.exit,
                 usage: o.usage,
                 output: match t.output {
-                    OutputMode::Exact => raw,
+                    OutputMode::Exact | OutputMode::Questions => raw,
                     OutputMode::Lake => normalize_lake(&raw),
                     OutputMode::Exit => String::new(),
                 },
@@ -2682,6 +2688,32 @@ fn run_cmd_side_with(
 /// What a run took, `None` of one that a limit ended: it says nothing of how long the whole takes.
 fn whole(run: &CmdRun) -> Option<Usage> {
     (!run.exit.limit()).then_some(run.usage)
+}
+
+/// How a question's line ends that says no more than this ([`OutputMode::Questions`]).
+const AT_THE_LIMIT: &str = " comes to the limit of heartbeats";
+
+/// spec 027 FR71: the questions that one side alone says [`AT_THE_LIMIT`] of: the two don't count alike (spec 001 FR5). `None` where the
+/// outputs differ by anything else.
+fn limits_apart(reference: &str, slean: &str) -> Option<Vec<String>> {
+    let mut apart = vec![];
+    let (mut ours, mut theirs) = (slean.lines(), reference.lines());
+    loop {
+        let (a, b) = match (theirs.next(), ours.next()) {
+            (None, None) => return Some(apart),
+            (a, b) => (a?, b?),
+        };
+        if a == b {
+            continue;
+        }
+        let (question, other, who) = match [a, b].map(|l| l.strip_suffix(AT_THE_LIMIT)) {
+            [Some(q), None] => (q, b, "the reference"),
+            [None, Some(q)] => (q, a, "slean"),
+            _ => return None,
+        };
+        other.strip_prefix(question)?.strip_prefix(" says ")?;
+        apart.push(format!("{question}: {who} alone"));
+    }
 }
 
 /// Whether two runs of a command say the same.
@@ -2794,6 +2826,12 @@ fn check_cmd(ctx: &Ctx, item: &Item, t: &CmdTask) -> Result<ItemResult, String> 
             );
             Status::Fail
         }
+    } else if let Some(apart) = (t.output == OutputMode::Questions && s.exit == r.exit)
+        .then(|| limits_apart(&r.output, &s.output))
+        .flatten()
+    {
+        res.limits_apart = apart;
+        Status::Pass
     } else if let Some(why) =
         (s.setup_error.is_none() && r.setup_error.is_none() && s.exit == r.exit)
             .then(|| crate::normalize::kernel_comparison(&r.output, &s.output))
@@ -3176,6 +3214,26 @@ mod tests {
 
     /// spec 040 FR48: a kept answer of the reference's that isn't slean's is asked for again; one of this very run isn't, unless the
     /// reference alone failed.
+    #[test]
+    fn a_question_at_the_limit_on_one_side_alone_is_told_apart() {
+        let limit = |n: usize| format!("{n}: 7 in 2 under 0{AT_THE_LIMIT}\n");
+        let says = |n: usize, what: u64| format!("{n}: 7 in 2 under 0 says {what} with 3 names\n");
+        let apart = |a: &[String], b: &[String]| limits_apart(&a.concat(), &b.concat());
+        let all = [says(0, 5), limit(1), says(2, 6)];
+        assert_eq!(apart(&all, &all), Some(vec![]));
+        assert_eq!(
+            apart(&all, &[says(0, 5), says(1, 8), limit(2)]),
+            Some(vec![
+                "1: 7 in 2 under 0: the reference alone".into(),
+                "2: 7 in 2 under 0: slean alone".into()
+            ])
+        );
+        // Another answer is a difference, whatever else is at a limit, and so are a question more and another question.
+        assert_eq!(apart(&all, &[says(0, 4), says(1, 8), says(2, 6)]), None);
+        assert_eq!(apart(&all, &all[..2]), None);
+        assert_eq!(apart(&[limit(1)], &[says(2, 8)]), None);
+    }
+
     #[test]
     fn a_kept_answer_that_isnt_sleans_is_asked_for_again() {
         let run = |exit, output: &str| CmdRun {

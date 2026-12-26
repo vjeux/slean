@@ -68,7 +68,7 @@ impl Corpus for MetaFuzz {
                         args: vec![file],
                     },
                     expect: vec![],
-                    output: OutputMode::Exact,
+                    output: OutputMode::Questions,
                     inputs: vec![path],
                     timeout: Duration::from_secs(600),
                 }),

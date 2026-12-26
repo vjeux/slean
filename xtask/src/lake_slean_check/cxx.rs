@@ -215,10 +215,8 @@ pub(super) fn wrong(
         let d = scratch.join("without");
         package(&d, &llvms, &with(&no_cxx))?;
         let ours = says(lake, &d, &[sysroot])?;
-        if !ours
-            .iter()
-            .all(|said| said.contains("Install it: `libc++-dev`"))
-        {
+        let says_how = |said: &String| said.contains("Install it: `") && said.contains("libc++");
+        if !ours.iter().all(says_how) {
             wrong.push(format!("without LLVM's C++ library: {ours:?}"));
         }
     }

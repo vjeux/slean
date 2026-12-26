@@ -617,16 +617,18 @@ pub fn planned<E>(
     args: &[String],
     compile: &mut dyn FnMut(Vec<String>, bool) -> Result<(), E>,
 ) -> Result<Planned, Stopped<E>> {
+    let all = driver::expanded(args);
+    let command = Command::read(&all);
+    let on_leans = all.iter().any(|a| a == STATIC_MARK || a == "-lleanshared");
+    let root = on_leans.then(|| root_with_a_header(&all)).flatten();
+    let includes = root.map_or(Vec::new(), |root| command.includes(&root));
     let as_it_is = || Planned {
-        args: args.to_vec(),
+        args: [args, &includes].concat(),
         from_a_file: false,
         made: None,
         owed: owed::Owed::default(),
         no_unwinder: None,
     };
-    let all = driver::expanded(args);
-    let command = Command::read(&all);
-    let on_leans = all.iter().any(|a| a == STATIC_MARK || a == "-lleanshared");
     let (sources, quiet) = (command.sources(), command.writes_more());
     // (a source that isn't there, the command says; and of any other file, the linker)
     let is_there = |s: &driver::Source| all[s.at] == "-" || Path::new(&all[s.at]).exists();
@@ -650,7 +652,7 @@ pub fn planned<E>(
         let object = file(format!("{i}.o"));
         // (standard input is read once)
         let is_seen = !quiet || all[source.at] != "-";
-        match is_seen.then(|| compile(command.compiles(source, &object), quiet)) {
+        match is_seen.then(|| compile(command.compiles(source, &object, &includes), quiet)) {
             None => return Ok(as_it_is()),
             Some(Err(_)) if quiet => return Ok(as_it_is()),
             // (the compiler goes on with the next one, too)
@@ -663,10 +665,9 @@ pub fn planned<E>(
         return Err(Stopped::Compiling(e));
     }
     let mut of_objects = command.of_objects(&sources, &objects);
-    let mut linked = if quiet {
-        all.clone()
-    } else {
-        of_objects.clone()
+    let mut linked = match quiet {
+        true => [&all[..], &includes].concat(),
+        false => of_objects.clone(),
     };
     let Some(lib_dir) = lean_lib_dir(&of_objects) else {
         return Ok(Planned {
@@ -744,6 +745,12 @@ fn lean_lib_dir(args: &[String]) -> Option<PathBuf> {
     let is = |d: &&Path| d.ends_with("lib/lean") && d.join(SHARED).is_file();
     let dir = values(args, "-L").map(Path::new).find(is);
     dir.map(Path::to_path_buf)
+}
+
+/// The toolchain that `args` link with ([`lean_lib_dir`]), if it has a `lean.h`.
+fn root_with_a_header(args: &[String]) -> Option<PathBuf> {
+    let root = lean_lib_dir(args)?.parent()?.parent()?.to_path_buf();
+    root.join("include/lean/lean.h").is_file().then_some(root)
 }
 
 /// One file a link is given, in its place among the others.
@@ -1916,6 +1923,32 @@ mod tests {
         assert!(compiled.len() == 3 && planned.args.len() == args.len() - 4);
         let line = planned.command_line().unwrap();
         assert!(line.len() == 1 && driver::expanded(&line) == planned.args);
+
+        // Each source is told of the toolchain's `lean.h`, a library's, too, but where the command names its directory or wants none.
+        let include = d.join("include");
+        std::fs::create_dir_all(include.join("lean")).unwrap();
+        std::fs::write(include.join("lean/lean.h"), "").unwrap();
+        let include = include.display().to_string();
+        let told = ["-idirafter", &include];
+        let (_, compiled) = run(&command(&["-O2", &one]), false);
+        let options = strs(&["-O2", told[0], told[1], "-c", &one, "-o"]);
+        assert_eq!(compiled, [(options, false)]);
+        for args in [&["-MMD", &one][..], &["-shared", &one]] {
+            let planned = run(&command(args), false).0.ok().expect("a link");
+            assert_eq!(planned.args, [command(args), strs(&told)].concat());
+        }
+        let itself = format!("-I{include}");
+        for args in [
+            &["-I", &include, "-shared", &one][..],
+            &[&itself, "-shared", &one],
+            &["--sysroot", &d.display().to_string(), "-shared", &one],
+            &["-nostdinc", "-shared", &one],
+            &["-shared", &o],
+            &["-S", &o],
+        ] {
+            let planned = run(&command(args), false).0.ok().expect("a link");
+            assert_eq!(planned.args, command(args));
+        }
         std::fs::remove_dir_all(&d).unwrap();
     }
 

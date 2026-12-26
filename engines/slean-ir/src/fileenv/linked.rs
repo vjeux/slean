@@ -56,6 +56,9 @@ pub(crate) struct Linked {
     decoders: Vec<slean_base::sync::Mutex<Decoder>>,
     /// This environment, once shared, for compiling code just in time.
     me: OnceLock<std::sync::Weak<Linked>>,
+    /// spec 031 FR18: of each module of the libraries, why the C code isn't there that it needs, or ""
+    /// ([`crate::library::LoadList::lacks`]).
+    pub(crate) lacks: Vec<Arc<str>>,
 }
 
 /// A module of the libraries.
@@ -150,6 +153,7 @@ impl Linked {
             me: OnceLock::new(),
             signatures: Default::default(),
             decoders: Vec::new(),
+            lacks: Vec::new(),
         };
         let mut read =
             slean_base::concurrency::par_map(modules.len(), |i| read_module(&modules[i]));
@@ -896,6 +900,12 @@ impl Env for Linked {
 
     fn library(&self) -> u32 {
         self.number
+    }
+
+    fn lacks_code(&self, f: &Name) -> Option<String> {
+        let m = &self.files.module_of(f)?.name;
+        let why = self.lacks.get(self.place(m)?)?;
+        (!why.is_empty()).then(|| format!("can't call `{f}`: {why}"))
     }
 
     fn gives(&self, owner: Owner, _: &Name) -> bool {

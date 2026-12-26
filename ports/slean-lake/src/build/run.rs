@@ -246,7 +246,12 @@ fn render_progress_core(running: &LArray<Obj>, unfinished: &LArray<Obj>, ctx: &C
             running.len() - 1
         )
     } else {
-        let last = unfinished.iter().last().expect("nonempty");
+        // spec 031 FR18: a package's native part that is made apart, if there's one
+        let apart = unfinished
+            .iter()
+            .filter(|j| crate::build::register::is_shown(j));
+        let last = (apart.last()).or_else(|| unfinished.iter().last());
+        let last = last.expect("nonempty");
         format!("Running {}", job_fields(last).1.as_str())
     };
     print_str(
@@ -780,6 +785,28 @@ pub fn monitor_job(ctx: &Obj, j: Obj) -> Obj {
     monitor_job_core(ctx, &j)
 }
 
+/// Says why the job `j` failed, by what those say that it had to do with, as the monitor does of a job that the build needs; their
+/// captions, if there is any, and whether one had to build something and may not.
+fn say_why(ctx: &Ctx, j: &Obj) -> Option<(LArray<LString>, bool)> {
+    use crate::util::elog::ERROR;
+    let said = crate::build::why::said(&crate::build::job_monad::wait(j.clone()));
+    for s in &said {
+        print_str(ctx.out, &format!("✖ {}\n", s.caption));
+        let text = LString::new(&s.text).into_obj();
+        let entry = Obj::new_ctor(0, [text], 1).u8(0, ERROR).finish();
+        replay_to_stream(
+            &LArray::from_vec(vec![entry]).into_obj(),
+            ctx.out,
+            0,
+            ctx.use_ansi,
+        );
+    }
+    let of = |s: &crate::build::why::Said| LString::new(&s.caption);
+    let wants_rebuild = said.iter().any(|s| s.wants_rebuild);
+    let captions = LArray::from_vec(said.iter().map(of).collect());
+    (!said.is_empty()).then_some((captions, wants_rebuild))
+}
+
 /// `_private.Lake.Build.Run.0.Lake.monitorBuild mctx job`: `monitorJob`, then the inner job's
 /// value.
 #[lean_obj::lean_export("_private.Lake.Build.Run.0.Lake.monitorBuild", erased = [0], world, boxed, red_arg(x1 borrowed, x2, void), red_arg_boxed)]
@@ -788,8 +815,17 @@ pub fn monitor_build(mctx: &Obj, j: Obj) -> Obj {
     let (result, out) = (field(&r, 0).clone(), field(&r, 1));
     let c = out.ctor().expect("an Except");
     if c.tag() == 1 {
-        match crate::build::job_basic::wait_q(c.field(0)) {
+        let inner = c.field(0);
+        match crate::build::job_basic::wait_q(inner) {
             Some(a) => build_result(result, except_ok(a)),
+            // spec 031 FR18: only jobs failed that the build can do without, but for this one
+            None if let Some((failures, wants)) = say_why(&ctx_of(mctx), inner) => {
+                let c = result.ctor().expect("a MonitorResult");
+                let wants_rebuild = wants || c.u8(0) != 0;
+                let jobs = Nat::cast_ref(c.field(1)).clone();
+                let result = monitor_result(failures, jobs, wants_rebuild);
+                build_result(result, except_error("build failed"))
+            }
             None => build_result(
                 result,
                 except_error(
