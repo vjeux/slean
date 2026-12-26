@@ -1272,9 +1272,12 @@ impl Translator<'_, '_> {
         self.b.set_cold_block(copy);
         self.b.ins().brif(excl, join, &[a.into()], copy, &[]);
         self.b.switch_to_block(copy);
-        let cap = self.b.ins().load(types::I64, NOTRAP, a, 16);
-        let words = [types::I64; 2];
-        let own = self.call_c("lean_copy_sarray_nonlinear", &[a, cap], &words, types::I64);
+        // (stock Lean's runtime has no other names for it before v4.35.0)
+        let copies = match ty {
+            types::F64 => "lean_copy_float_array",
+            _ => "lean_copy_byte_array",
+        };
+        let own = self.call_c(copies, &[a], &[types::I64], types::I64);
         self.b.ins().jump(join, &[own.into()]);
         self.b.switch_to_block(join);
         let p = self.scalar_at(ty, r, i);

@@ -42,7 +42,7 @@ and a quotient, the exact one's nearest number). For what's no number a processo
 them all, and no theorem says which bits it has in a register.
 
 **Taken for granted of arrays:** that an object is laid out as `IsScalars` says (`lean.h`'s `lean_sarray_object`) and lies below 2^63, and
-that the runtime's `lean_copy_sarray_nonlinear` gives the same array (`Copies`) and its `push` the one with an element more (`Pushes`).
+that the runtime's `lean_copy_byte_array` and `lean_copy_float_array` give the same array (`Copies`) and its `push` the one with an element more (`Pushes`).
 -/
 
 /-! ## Four functions that Lean has since v4.36.0
@@ -2763,7 +2763,7 @@ def atBoxed.lean_byte_array_get (m : Mem) (v0 : BitVec 64) (v1 : BitVec 64) : Op
     let v12 := v15
     return v12
 
-def lean_byte_array_fset (lean_copy_sarray_nonlinear : Mem → BitVec 64 → BitVec 64 → Mem × BitVec 64) (m : Mem) (v0 : BitVec 64) (v1 : BitVec 64) (v2 : BitVec 8) : Option (Mem × BitVec 64) := do
+def lean_byte_array_fset (lean_copy_byte_array : Mem → BitVec 64 → Mem × BitVec 64) (m : Mem) (v0 : BitVec 64) (v1 : BitVec 64) (v2 : BitVec 8) : Option (Mem × BitVec 64) := do
   let v3 := iconst 64 0x1
   let v4 := ushr v1 v3
   let v5 := load 32 m v0 0
@@ -2771,19 +2771,18 @@ def lean_byte_array_fset (lean_copy_sarray_nonlinear : Mem → BitVec 64 → Bit
   let v7 := icmp_eq v5 v6
   if v7 != 0 then
     let v8 := v0
-    let v11 := iadd v8 v4
-    let m := store m v2 v11 24
+    let v10 := iadd v8 v4
+    let m := store m v2 v10 24
     return (m, v8)
   else
-    let v9 := load 64 m v0 16
-    let v10 := (lean_copy_sarray_nonlinear m v0 v9).2
-    let m := (lean_copy_sarray_nonlinear m v0 v9).1
-    let v8 := v10
-    let v11 := iadd v8 v4
-    let m := store m v2 v11 24
+    let v9 := (lean_copy_byte_array m v0).2
+    let m := (lean_copy_byte_array m v0).1
+    let v8 := v9
+    let v10 := iadd v8 v4
+    let m := store m v2 v10 24
     return (m, v8)
 
-def atBoxed.lean_byte_array_fset (lean_copy_sarray_nonlinear : Mem → BitVec 64 → BitVec 64 → Mem × BitVec 64) (m : Mem) (v0 : BitVec 64) (v1 : BitVec 64) (v2 : BitVec 8) : Option (Mem × BitVec 64) := do
+def atBoxed.lean_byte_array_fset (lean_copy_byte_array : Mem → BitVec 64 → Mem × BitVec 64) (m : Mem) (v0 : BitVec 64) (v1 : BitVec 64) (v2 : BitVec 8) : Option (Mem × BitVec 64) := do
   let v3 := iconst 64 0x1
   let v4 := ishl v1 v3
   let v5 := iconst 64 0x1
@@ -2793,37 +2792,35 @@ def atBoxed.lean_byte_array_fset (lean_copy_sarray_nonlinear : Mem → BitVec 64
   let v9 := icmp_eq v7 v8
   if v9 != 0 then
     let v10 := v0
-    let v13 := iadd v10 v1
-    let m := store m v2 v13 24
+    let v12 := iadd v10 v1
+    let m := store m v2 v12 24
     return (m, v10)
   else
-    let v11 := load 64 m v0 16
-    let v12 := (lean_copy_sarray_nonlinear m v0 v11).2
-    let m := (lean_copy_sarray_nonlinear m v0 v11).1
-    let v10 := v12
-    let v13 := iadd v10 v1
-    let m := store m v2 v13 24
+    let v11 := (lean_copy_byte_array m v0).2
+    let m := (lean_copy_byte_array m v0).1
+    let v10 := v11
+    let v12 := iadd v10 v1
+    let m := store m v2 v12 24
     return (m, v10)
 
-def lean_byte_array_uset (lean_copy_sarray_nonlinear : Mem → BitVec 64 → BitVec 64 → Mem × BitVec 64) (m : Mem) (v0 : BitVec 64) (v1 : BitVec 64) (v2 : BitVec 8) : Option (Mem × BitVec 64) := do
+def lean_byte_array_uset (lean_copy_byte_array : Mem → BitVec 64 → Mem × BitVec 64) (m : Mem) (v0 : BitVec 64) (v1 : BitVec 64) (v2 : BitVec 8) : Option (Mem × BitVec 64) := do
   let v3 := load 32 m v0 0
   let v4 := iconst 32 0x1
   let v5 := icmp_eq v3 v4
   if v5 != 0 then
     let v6 := v0
-    let v9 := iadd v6 v1
-    let m := store m v2 v9 24
+    let v8 := iadd v6 v1
+    let m := store m v2 v8 24
     return (m, v6)
   else
-    let v7 := load 64 m v0 16
-    let v8 := (lean_copy_sarray_nonlinear m v0 v7).2
-    let m := (lean_copy_sarray_nonlinear m v0 v7).1
-    let v6 := v8
-    let v9 := iadd v6 v1
-    let m := store m v2 v9 24
+    let v7 := (lean_copy_byte_array m v0).2
+    let m := (lean_copy_byte_array m v0).1
+    let v6 := v7
+    let v8 := iadd v6 v1
+    let m := store m v2 v8 24
     return (m, v6)
 
-def lean_byte_array_set (lean_copy_sarray_nonlinear : Mem → BitVec 64 → BitVec 64 → Mem × BitVec 64) (m : Mem) (v0 : BitVec 64) (v1 : BitVec 64) (v2 : BitVec 8) : Option (Mem × BitVec 64) := do
+def lean_byte_array_set (lean_copy_byte_array : Mem → BitVec 64 → Mem × BitVec 64) (m : Mem) (v0 : BitVec 64) (v1 : BitVec 64) (v2 : BitVec 8) : Option (Mem × BitVec 64) := do
   let v3 := iconst 64 0x1
   let v4 := ushr v1 v3
   let v5 := load 64 m v0 8
@@ -2838,24 +2835,23 @@ def lean_byte_array_set (lean_copy_sarray_nonlinear : Mem → BitVec 64 → BitV
     let v14 := icmp_eq v12 v13
     if v14 != 0 then
       let v15 := v0
-      let v18 := iadd v15 v4
-      let m := store m v2 v18 24
+      let v17 := iadd v15 v4
+      let m := store m v2 v17 24
       let v11 := v15
       return (m, v11)
     else
-      let v16 := load 64 m v0 16
-      let v17 := (lean_copy_sarray_nonlinear m v0 v16).2
-      let m := (lean_copy_sarray_nonlinear m v0 v16).1
-      let v15 := v17
-      let v18 := iadd v15 v4
-      let m := store m v2 v18 24
+      let v16 := (lean_copy_byte_array m v0).2
+      let m := (lean_copy_byte_array m v0).1
+      let v15 := v16
+      let v17 := iadd v15 v4
+      let m := store m v2 v17 24
       let v11 := v15
       return (m, v11)
   else
     let v11 := v0
     return (m, v11)
 
-def atSmall.lean_byte_array_set (lean_copy_sarray_nonlinear : Mem → BitVec 64 → BitVec 64 → Mem × BitVec 64) (m : Mem) (v0 : BitVec 64) (v1 : BitVec 64) (v2 : BitVec 8) : Option (Mem × BitVec 64) := do
+def atSmall.lean_byte_array_set (lean_copy_byte_array : Mem → BitVec 64 → Mem × BitVec 64) (m : Mem) (v0 : BitVec 64) (v1 : BitVec 64) (v2 : BitVec 8) : Option (Mem × BitVec 64) := do
   let v3 := iconst 64 0x1
   let v4 := ushr v1 v3
   let v5 := load 64 m v0 8
@@ -2866,24 +2862,23 @@ def atSmall.lean_byte_array_set (lean_copy_sarray_nonlinear : Mem → BitVec 64 
     let v10 := icmp_eq v8 v9
     if v10 != 0 then
       let v11 := v0
-      let v14 := iadd v11 v4
-      let m := store m v2 v14 24
+      let v13 := iadd v11 v4
+      let m := store m v2 v13 24
       let v7 := v11
       return (m, v7)
     else
-      let v12 := load 64 m v0 16
-      let v13 := (lean_copy_sarray_nonlinear m v0 v12).2
-      let m := (lean_copy_sarray_nonlinear m v0 v12).1
-      let v11 := v13
-      let v14 := iadd v11 v4
-      let m := store m v2 v14 24
+      let v12 := (lean_copy_byte_array m v0).2
+      let m := (lean_copy_byte_array m v0).1
+      let v11 := v12
+      let v13 := iadd v11 v4
+      let m := store m v2 v13 24
       let v7 := v11
       return (m, v7)
   else
     let v7 := v0
     return (m, v7)
 
-def atBoxed.lean_byte_array_set (lean_copy_sarray_nonlinear : Mem → BitVec 64 → BitVec 64 → Mem × BitVec 64) (m : Mem) (v0 : BitVec 64) (v1 : BitVec 64) (v2 : BitVec 8) : Option (Mem × BitVec 64) := do
+def atBoxed.lean_byte_array_set (lean_copy_byte_array : Mem → BitVec 64 → Mem × BitVec 64) (m : Mem) (v0 : BitVec 64) (v1 : BitVec 64) (v2 : BitVec 8) : Option (Mem × BitVec 64) := do
   let v3 := iconst 64 0x1
   let v4 := ishl v1 v3
   let v5 := iconst 64 0x1
@@ -2900,17 +2895,16 @@ def atBoxed.lean_byte_array_set (lean_copy_sarray_nonlinear : Mem → BitVec 64 
     let v16 := icmp_eq v14 v15
     if v16 != 0 then
       let v17 := v0
-      let v20 := iadd v17 v1
-      let m := store m v2 v20 24
+      let v19 := iadd v17 v1
+      let m := store m v2 v19 24
       let v13 := v17
       return (m, v13)
     else
-      let v18 := load 64 m v0 16
-      let v19 := (lean_copy_sarray_nonlinear m v0 v18).2
-      let m := (lean_copy_sarray_nonlinear m v0 v18).1
-      let v17 := v19
-      let v20 := iadd v17 v1
-      let m := store m v2 v20 24
+      let v18 := (lean_copy_byte_array m v0).2
+      let m := (lean_copy_byte_array m v0).1
+      let v17 := v18
+      let v19 := iadd v17 v1
+      let m := store m v2 v19 24
       let v13 := v17
       return (m, v13)
   else
@@ -3035,7 +3029,7 @@ def atBoxed.lean_float_array_get (m : Mem) (v0 : BitVec 64) (v1 : BitVec 64) : O
     let v12 := v17
     return v12
 
-def lean_float_array_fset (lean_copy_sarray_nonlinear : Mem → BitVec 64 → BitVec 64 → Mem × BitVec 64) (m : Mem) (v0 : BitVec 64) (v1 : BitVec 64) (v2 : BitVec 64) : Option (Mem × BitVec 64) := do
+def lean_float_array_fset (lean_copy_float_array : Mem → BitVec 64 → Mem × BitVec 64) (m : Mem) (v0 : BitVec 64) (v1 : BitVec 64) (v2 : BitVec 64) : Option (Mem × BitVec 64) := do
   let v3 := iconst 64 0x1
   let v4 := ushr v1 v3
   let v5 := load 32 m v0 0
@@ -3043,23 +3037,22 @@ def lean_float_array_fset (lean_copy_sarray_nonlinear : Mem → BitVec 64 → Bi
   let v7 := icmp_eq v5 v6
   if v7 != 0 then
     let v8 := v0
-    let v11 := iconst 64 0x3
-    let v12 := ishl v4 v11
-    let v13 := iadd v8 v12
-    let m := store m v2 v13 24
+    let v10 := iconst 64 0x3
+    let v11 := ishl v4 v10
+    let v12 := iadd v8 v11
+    let m := store m v2 v12 24
     return (m, v8)
   else
-    let v9 := load 64 m v0 16
-    let v10 := (lean_copy_sarray_nonlinear m v0 v9).2
-    let m := (lean_copy_sarray_nonlinear m v0 v9).1
-    let v8 := v10
-    let v11 := iconst 64 0x3
-    let v12 := ishl v4 v11
-    let v13 := iadd v8 v12
-    let m := store m v2 v13 24
+    let v9 := (lean_copy_float_array m v0).2
+    let m := (lean_copy_float_array m v0).1
+    let v8 := v9
+    let v10 := iconst 64 0x3
+    let v11 := ishl v4 v10
+    let v12 := iadd v8 v11
+    let m := store m v2 v12 24
     return (m, v8)
 
-def atBoxed.lean_float_array_fset (lean_copy_sarray_nonlinear : Mem → BitVec 64 → BitVec 64 → Mem × BitVec 64) (m : Mem) (v0 : BitVec 64) (v1 : BitVec 64) (v2 : BitVec 64) : Option (Mem × BitVec 64) := do
+def atBoxed.lean_float_array_fset (lean_copy_float_array : Mem → BitVec 64 → Mem × BitVec 64) (m : Mem) (v0 : BitVec 64) (v1 : BitVec 64) (v2 : BitVec 64) : Option (Mem × BitVec 64) := do
   let v3 := iconst 64 0x1
   let v4 := ishl v1 v3
   let v5 := iconst 64 0x1
@@ -3069,45 +3062,43 @@ def atBoxed.lean_float_array_fset (lean_copy_sarray_nonlinear : Mem → BitVec 6
   let v9 := icmp_eq v7 v8
   if v9 != 0 then
     let v10 := v0
-    let v13 := iconst 64 0x3
-    let v14 := ishl v1 v13
-    let v15 := iadd v10 v14
-    let m := store m v2 v15 24
+    let v12 := iconst 64 0x3
+    let v13 := ishl v1 v12
+    let v14 := iadd v10 v13
+    let m := store m v2 v14 24
     return (m, v10)
   else
-    let v11 := load 64 m v0 16
-    let v12 := (lean_copy_sarray_nonlinear m v0 v11).2
-    let m := (lean_copy_sarray_nonlinear m v0 v11).1
-    let v10 := v12
-    let v13 := iconst 64 0x3
-    let v14 := ishl v1 v13
-    let v15 := iadd v10 v14
-    let m := store m v2 v15 24
+    let v11 := (lean_copy_float_array m v0).2
+    let m := (lean_copy_float_array m v0).1
+    let v10 := v11
+    let v12 := iconst 64 0x3
+    let v13 := ishl v1 v12
+    let v14 := iadd v10 v13
+    let m := store m v2 v14 24
     return (m, v10)
 
-def lean_float_array_uset (lean_copy_sarray_nonlinear : Mem → BitVec 64 → BitVec 64 → Mem × BitVec 64) (m : Mem) (v0 : BitVec 64) (v1 : BitVec 64) (v2 : BitVec 64) : Option (Mem × BitVec 64) := do
+def lean_float_array_uset (lean_copy_float_array : Mem → BitVec 64 → Mem × BitVec 64) (m : Mem) (v0 : BitVec 64) (v1 : BitVec 64) (v2 : BitVec 64) : Option (Mem × BitVec 64) := do
   let v3 := load 32 m v0 0
   let v4 := iconst 32 0x1
   let v5 := icmp_eq v3 v4
   if v5 != 0 then
     let v6 := v0
-    let v9 := iconst 64 0x3
-    let v10 := ishl v1 v9
-    let v11 := iadd v6 v10
-    let m := store m v2 v11 24
+    let v8 := iconst 64 0x3
+    let v9 := ishl v1 v8
+    let v10 := iadd v6 v9
+    let m := store m v2 v10 24
     return (m, v6)
   else
-    let v7 := load 64 m v0 16
-    let v8 := (lean_copy_sarray_nonlinear m v0 v7).2
-    let m := (lean_copy_sarray_nonlinear m v0 v7).1
-    let v6 := v8
-    let v9 := iconst 64 0x3
-    let v10 := ishl v1 v9
-    let v11 := iadd v6 v10
-    let m := store m v2 v11 24
+    let v7 := (lean_copy_float_array m v0).2
+    let m := (lean_copy_float_array m v0).1
+    let v6 := v7
+    let v8 := iconst 64 0x3
+    let v9 := ishl v1 v8
+    let v10 := iadd v6 v9
+    let m := store m v2 v10 24
     return (m, v6)
 
-def lean_float_array_set (lean_copy_sarray_nonlinear : Mem → BitVec 64 → BitVec 64 → Mem × BitVec 64) (m : Mem) (v0 : BitVec 64) (v1 : BitVec 64) (v2 : BitVec 64) : Option (Mem × BitVec 64) := do
+def lean_float_array_set (lean_copy_float_array : Mem → BitVec 64 → Mem × BitVec 64) (m : Mem) (v0 : BitVec 64) (v1 : BitVec 64) (v2 : BitVec 64) : Option (Mem × BitVec 64) := do
   let v3 := iconst 64 0x1
   let v4 := ushr v1 v3
   let v5 := load 64 m v0 8
@@ -3122,28 +3113,27 @@ def lean_float_array_set (lean_copy_sarray_nonlinear : Mem → BitVec 64 → Bit
     let v14 := icmp_eq v12 v13
     if v14 != 0 then
       let v15 := v0
-      let v18 := iconst 64 0x3
-      let v19 := ishl v4 v18
-      let v20 := iadd v15 v19
-      let m := store m v2 v20 24
+      let v17 := iconst 64 0x3
+      let v18 := ishl v4 v17
+      let v19 := iadd v15 v18
+      let m := store m v2 v19 24
       let v11 := v15
       return (m, v11)
     else
-      let v16 := load 64 m v0 16
-      let v17 := (lean_copy_sarray_nonlinear m v0 v16).2
-      let m := (lean_copy_sarray_nonlinear m v0 v16).1
-      let v15 := v17
-      let v18 := iconst 64 0x3
-      let v19 := ishl v4 v18
-      let v20 := iadd v15 v19
-      let m := store m v2 v20 24
+      let v16 := (lean_copy_float_array m v0).2
+      let m := (lean_copy_float_array m v0).1
+      let v15 := v16
+      let v17 := iconst 64 0x3
+      let v18 := ishl v4 v17
+      let v19 := iadd v15 v18
+      let m := store m v2 v19 24
       let v11 := v15
       return (m, v11)
   else
     let v11 := v0
     return (m, v11)
 
-def atSmall.lean_float_array_set (lean_copy_sarray_nonlinear : Mem → BitVec 64 → BitVec 64 → Mem × BitVec 64) (m : Mem) (v0 : BitVec 64) (v1 : BitVec 64) (v2 : BitVec 64) : Option (Mem × BitVec 64) := do
+def atSmall.lean_float_array_set (lean_copy_float_array : Mem → BitVec 64 → Mem × BitVec 64) (m : Mem) (v0 : BitVec 64) (v1 : BitVec 64) (v2 : BitVec 64) : Option (Mem × BitVec 64) := do
   let v3 := iconst 64 0x1
   let v4 := ushr v1 v3
   let v5 := load 64 m v0 8
@@ -3154,28 +3144,27 @@ def atSmall.lean_float_array_set (lean_copy_sarray_nonlinear : Mem → BitVec 64
     let v10 := icmp_eq v8 v9
     if v10 != 0 then
       let v11 := v0
-      let v14 := iconst 64 0x3
-      let v15 := ishl v4 v14
-      let v16 := iadd v11 v15
-      let m := store m v2 v16 24
+      let v13 := iconst 64 0x3
+      let v14 := ishl v4 v13
+      let v15 := iadd v11 v14
+      let m := store m v2 v15 24
       let v7 := v11
       return (m, v7)
     else
-      let v12 := load 64 m v0 16
-      let v13 := (lean_copy_sarray_nonlinear m v0 v12).2
-      let m := (lean_copy_sarray_nonlinear m v0 v12).1
-      let v11 := v13
-      let v14 := iconst 64 0x3
-      let v15 := ishl v4 v14
-      let v16 := iadd v11 v15
-      let m := store m v2 v16 24
+      let v12 := (lean_copy_float_array m v0).2
+      let m := (lean_copy_float_array m v0).1
+      let v11 := v12
+      let v13 := iconst 64 0x3
+      let v14 := ishl v4 v13
+      let v15 := iadd v11 v14
+      let m := store m v2 v15 24
       let v7 := v11
       return (m, v7)
   else
     let v7 := v0
     return (m, v7)
 
-def atBoxed.lean_float_array_set (lean_copy_sarray_nonlinear : Mem → BitVec 64 → BitVec 64 → Mem × BitVec 64) (m : Mem) (v0 : BitVec 64) (v1 : BitVec 64) (v2 : BitVec 64) : Option (Mem × BitVec 64) := do
+def atBoxed.lean_float_array_set (lean_copy_float_array : Mem → BitVec 64 → Mem × BitVec 64) (m : Mem) (v0 : BitVec 64) (v1 : BitVec 64) (v2 : BitVec 64) : Option (Mem × BitVec 64) := do
   let v3 := iconst 64 0x1
   let v4 := ishl v1 v3
   let v5 := iconst 64 0x1
@@ -3192,21 +3181,20 @@ def atBoxed.lean_float_array_set (lean_copy_sarray_nonlinear : Mem → BitVec 64
     let v16 := icmp_eq v14 v15
     if v16 != 0 then
       let v17 := v0
-      let v20 := iconst 64 0x3
-      let v21 := ishl v1 v20
-      let v22 := iadd v17 v21
-      let m := store m v2 v22 24
+      let v19 := iconst 64 0x3
+      let v20 := ishl v1 v19
+      let v21 := iadd v17 v20
+      let m := store m v2 v21 24
       let v13 := v17
       return (m, v13)
     else
-      let v18 := load 64 m v0 16
-      let v19 := (lean_copy_sarray_nonlinear m v0 v18).2
-      let m := (lean_copy_sarray_nonlinear m v0 v18).1
-      let v17 := v19
-      let v20 := iconst 64 0x3
-      let v21 := ishl v1 v20
-      let v22 := iadd v17 v21
-      let m := store m v2 v22 24
+      let v18 := (lean_copy_float_array m v0).2
+      let m := (lean_copy_float_array m v0).1
+      let v17 := v18
+      let v19 := iconst 64 0x3
+      let v20 := ishl v1 v19
+      let v21 := iadd v17 v20
+      let m := store m v2 v21 24
       let v13 := v17
       return (m, v13)
   else
@@ -5948,8 +5936,8 @@ def IsAlone (m : Mem) (a : BitVec 64) : Prop := load 32 m a 0 = 1#32
 def IsAnIndex (i : Nat) (v : BitVec 64) : Prop := i < 2 ^ 63 ∧ v = box i ∨ IsObject v ∧ 2 ^ 63 ≤ i
 
 /-- What the runtime's copy of an array is taken to be: the same array. -/
-def Copies (k : Nat) (is : BitVec (8 * k) → α) (copy : Mem → BitVec 64 → BitVec 64 → Mem × BitVec 64) : Prop :=
-  ∀ m a xs, IsScalars k is m a xs → IsScalars k is (copy m a (load 64 m a 16)).1 (copy m a (load 64 m a 16)).2 xs
+def Copies (k : Nat) (is : BitVec (8 * k) → α) (copy : Mem → BitVec 64 → Mem × BitVec 64) : Prop :=
+  ∀ m a xs, IsScalars k is m a xs → IsScalars k is (copy m a).1 (copy m a).2 xs
 
 /-- What the runtime's `push` is taken to give: the array with one more. -/
 def Pushes (k : Nat) (is : BitVec (8 * k) → α) (push : Mem → BitVec 64 → BitVec (8 * k) → Mem × BitVec 64) : Prop :=
@@ -5957,10 +5945,10 @@ def Pushes (k : Nat) (is : BitVec (8 * k) → α) (push : Mem → BitVec 64 → 
 
 /-- `r` is a memory in which the array is `xs`: in the object at `a` itself, or, but only where somebody else holds that one, in the runtime's copy of it.
 Nothing else is changed. -/
-def Changed (k : Nat) (is : BitVec (8 * k) → α) (copy : Mem → BitVec 64 → BitVec 64 → Mem × BitVec 64) (m : Mem) (a : BitVec 64) (xs : Array α)
+def Changed (k : Nat) (is : BitVec (8 * k) → α) (copy : Mem → BitVec 64 → Mem × BitVec 64) (m : Mem) (a : BitVec 64) (xs : Array α)
     (r : Option (Mem × BitVec 64)) : Prop :=
   ∃ m' a', r = some (m', a') ∧ IsScalars k is m' a' xs ∧
-    (a' = a ∧ Only k m m' a ∨ ¬ IsAlone m a ∧ ∃ m1, copy m a (load 64 m a 16) = (m1, a') ∧ Only k m1 m' a')
+    (a' = a ∧ Only k m m' a ∨ ¬ IsAlone m a ∧ ∃ m1, copy m a = (m1, a') ∧ Only k m1 m' a')
 
 /-- The same after a `push`, which the runtime does where the object has no room, too. -/
 def Pushed (k : Nat) (is : BitVec (8 * k) → α) (push : Mem → BitVec 64 → BitVec (8 * k) → Mem × BitVec 64) (m : Mem) (a : BitVec 64) (xs : Array α)
@@ -6038,7 +6026,7 @@ end
 
 section
 variable {α : Type} {k : Nat} {is : BitVec (8 * k) → α} {m : Mem} {a : BitVec 64} {xs : Array α} {place : BitVec 64 → BitVec 64 → BitVec 64}
-  {copy : Mem → BitVec 64 → BitVec 64 → Mem × BitVec 64}
+  {copy : Mem → BitVec 64 → Mem × BitVec 64}
 
 theorem read (hp : Place k place) (h : IsScalars k is m a xs) {i : Nat} (hi : i < xs.size) :
     is (load (8 * k) m (place a (BitVec.ofNat 64 i)) 24) = xs[i] := get_right h hi (hp.is_at h (Nat.lt_of_lt_of_le hi h.room))
@@ -6046,8 +6034,8 @@ theorem read (hp : Place k place) (h : IsScalars k is m a xs) {i : Nat} (hi : i 
 theorem write (hp : Place k place) (hc : Copies k is copy) (h : IsScalars k is m a xs) {i : Nat} (hi : i < xs.size) (v : BitVec (8 * k)) :
     Changed k is copy m a (xs.set i (is v) hi)
       (if icmp_eq (load 32 m a 0) (iconst 32 0x1) != 0 then some (store m v (place a (BitVec.ofNat 64 i)) 24, a)
-      else some (store (copy m a (load 64 m a 16)).1 v (place (copy m a (load 64 m a 16)).2 (BitVec.ofNat 64 i)) 24,
-        (copy m a (load 64 m a 16)).2)) := by
+      else some (store (copy m a).1 v (place (copy m a).2 (BitVec.ofNat 64 i)) 24,
+        (copy m a).2)) := by
   rw [icmp_eq, bit_ne]
   split
   · have := set_right h hi (hp.is_at h (Nat.lt_of_lt_of_le hi h.room)) v
@@ -6061,8 +6049,8 @@ theorem write_if (hp : Place k place) (hc : Copies k is copy) (h : IsScalars k i
     Changed k is copy m a (xs.set! i (is v))
       (if decide (i < xs.size) = true then
         if icmp_eq (load 32 m a 0) (iconst 32 0x1) != 0 then some (store m v (place a (BitVec.ofNat 64 i)) 24, a)
-        else some (store (copy m a (load 64 m a 16)).1 v (place (copy m a (load 64 m a 16)).2 (BitVec.ofNat 64 i)) 24,
-          (copy m a (load 64 m a 16)).2)
+        else some (store (copy m a).1 v (place (copy m a).2 (BitVec.ofNat 64 i)) 24,
+          (copy m a).2)
       else some (m, a)) := by
   split
   · next hi =>
@@ -6105,7 +6093,7 @@ theorem append {push : Mem → BitVec 64 → BitVec (8 * k) → Mem × BitVec 64
 end
 
 section
-variable {m : Mem} {a : BitVec 64} {copy : Mem → BitVec 64 → BitVec 64 → Mem × BitVec 64}
+variable {m : Mem} {a : BitVec 64} {copy : Mem → BitVec 64 → Mem × BitVec 64}
 theorem k1 : 0 < 1 := by decide
 theorem k8 : 0 < 8 := by decide
 

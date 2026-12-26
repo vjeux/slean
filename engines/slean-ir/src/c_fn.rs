@@ -532,7 +532,18 @@ mod tests {
             assert!(seen.insert(symbol.clone()), "{symbol} twice");
             let Some(c) = crate::c_types::in_header(&symbol) else {
                 let elsewhere = matches!(f, CFn::Math(..) | CFn::String(StringOp::ExtractFast));
-                assert!(elsewhere, "{symbol} is not in lean.h");
+                // (C has these four since v4.36.0)
+                let newer = matches!(
+                    f,
+                    CFn::Float(
+                        _,
+                        FloatOp::Minimum
+                            | FloatOp::Maximum
+                            | FloatOp::MinimumNumber
+                            | FloatOp::MaximumNumber
+                    )
+                );
+                assert!(elsewhere || newer, "{symbol} is not in lean.h");
                 continue;
             };
             let result = c.ty.split('(').next().unwrap_or_default();
