@@ -229,39 +229,29 @@ pub fn exact_q(
     })
 }
 
-/// The identifiers or terms of `using …` (`stx[2]`: optional, a separated list).
-fn required_of(stx: &Syntax) -> Option<Vec<Syntax>> {
-    // `(" using " term,+)?`: the optional node holds the atom and the list directly.
-    let opt = syntax::arg(stx, 2);
-    if syntax::args(&opt).is_empty() {
-        return None;
-    }
-    Some(
-        syntax::args(&syntax::arg(&opt, 1))
-            .iter()
-            .step_by(2)
-            .cloned()
-            .collect(),
-    )
-}
-
 /// `{} : LibrarySearchConfig`.
 fn default_config() -> LibrarySearchConfig {
     LibrarySearchConfig::mk(false, false, true, false)
 }
 
 fn eval(t: &mut TacticM<'_>, stx: &Syntax, kind: &Name, require_close: bool) -> TacticResult<()> {
-    if !syntax::is_node_of(stx, kind, 3) {
+    // `exact? $cfg:optConfig $[using $[$required],*]?`
+    let (true, Some(cfg), Some(required)) = (
+        syntax::is_of_kind(stx, kind),
+        syntax::match_opt_config(&syntax::arg(stx, 1)),
+        syntax::match_optional(&syntax::arg(stx, 2), 2),
+    ) else {
         return throw_unsupported_syntax();
-    }
+    };
+    let required = required.map(|using| syntax::sep_args(&syntax::arg(&using, 1)));
     let config = crate::tactic::elab::tactic::config_elabs::elab_library_search_config(
         t,
-        syntax::arg(stx, 1),
+        cfg,
         default_config(),
         true,
     )?;
     let r = crate::core::rt::core_m::CoreOps::ref_(meta(t).inner());
-    exact_q(t, &r, &config, required_of(stx), require_close)
+    exact_q(t, &r, &config, required, require_close)
 }
 
 /// `evalExact`: `exact? (config)? (using …)?`.

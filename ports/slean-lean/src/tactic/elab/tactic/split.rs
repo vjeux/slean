@@ -4,7 +4,7 @@
 
 use crate::tactic::elab::tactic::basic::lift_meta_tactic;
 use crate::tactic::elab::tactic::elab_term::get_fvar_id;
-use crate::tactic::elab::tactic::location::expand_opt_location;
+use crate::tactic::elab::tactic::location::{expand_opt_location, match_opt_at};
 use crate::tactic::names;
 use crate::tactic::runtime::TacticResult;
 use crate::tactic::syntax;
@@ -335,17 +335,14 @@ fn throw_term_unsupported(
 /// `evalSplit`: `split`, `split at h` or `split at *`.
 pub fn eval_split(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
     // `split $t:term $[at $loc]?`: a term to split is not supported.
-    if syntax::is_node_of(stx, KIND_SPLIT.get(), 3) {
-        if let Some(term) = syntax::get_optional(&syntax::arg(stx, 1)) {
-            let loc = syntax::get_optional(&syntax::arg(stx, 2)).map(|l| syntax::arg(&l, 1));
-            let loc = match loc {
-                Some(l) => lean_types::Option::some(l),
-                None => lean_types::Option::none(),
-            };
-            return throw_term_unsupported(t, &term, loc.get().cloned());
-        }
-    }
     let loc_stx = syntax::arg(stx, 2);
+    if let (true, Some(term), Some(loc)) = (
+        syntax::is_of_kind(stx, KIND_SPLIT.get()),
+        syntax::get_optional(&syntax::arg(stx, 1)),
+        match_opt_at(&loc_stx),
+    ) {
+        return throw_term_unsupported(t, &term, loc);
+    }
     let loc = expand_opt_location(&loc_stx);
     match loc.view() {
         LocationView::Targets {

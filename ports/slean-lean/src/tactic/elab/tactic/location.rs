@@ -9,6 +9,7 @@ use lean_types::init::prelude::{Name, Syntax};
 use lean_types::lean::elab::tactic::location::{Location, LocationApi};
 use lean_types::prelude::*;
 
+static KIND_LOCATION: LeanStatic<Name> = LeanStatic::new();
 static KIND_WILDCARD: LeanStatic<Name> = LeanStatic::new();
 static KIND_TYPE: LeanStatic<Name> = LeanStatic::new();
 
@@ -20,6 +21,7 @@ fn dotted(parts: &[&str]) -> Name {
 
 /// The module's closed terms, built once at initialization.
 pub fn init() {
+    KIND_LOCATION.set(dotted(&["Lean", "Parser", "Tactic", "location"]));
     KIND_WILDCARD.set(dotted(&["Lean", "Parser", "Tactic", "locationWildcard"]));
     KIND_TYPE.set(dotted(&["Lean", "Parser", "Tactic", "locationType"]));
 }
@@ -47,6 +49,22 @@ pub fn expand_opt_location(stx: &Syntax) -> Location {
     } else {
         expand_location(&syntax::arg(stx, 0))
     }
+}
+
+/// `$[$loc:location]?` in a pattern, and what `expandOptLocation (mkOptionalNode loc)` makes of it:
+/// `None` where the pattern fails.
+pub fn match_opt_location(stx: &Syntax) -> Option<Location> {
+    Some(
+        match syntax::match_optional_kind(stx, KIND_LOCATION.get())? {
+            Some(loc) => expand_location(&loc),
+            None => Location::targets(LArray::new(), true),
+        },
+    )
+}
+
+/// `$[at $loc]?` in a pattern: `None` where it fails.
+pub fn match_opt_at(stx: &Syntax) -> Option<Option<Syntax>> {
+    Some(syntax::match_optional_kind(stx, KIND_LOCATION.get())?.map(|l| syntax::arg(&l, 1)))
 }
 
 /// Entries for the generated exports (`ports.txt`): Lean's ABI shapes over the functions above.

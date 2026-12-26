@@ -26,10 +26,14 @@ pub fn init() {
 
 /// `evalCongr`: `congr` or `congr n`.
 pub fn eval_congr(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
-    if !syntax::is_node_of(stx, KIND_CONGR.get(), 2) {
+    // `(tactic| congr $[$n?]?)`
+    let (true, Some(n)) = (
+        syntax::is_of_kind(stx, KIND_CONGR.get()),
+        syntax::match_optional_any(&syntax::arg(stx, 1)),
+    ) else {
         return throw_unsupported_syntax();
-    }
-    let depth = match syntax::get_optional(&syntax::arg(stx, 1)) {
+    };
+    let depth = match n {
         Some(n) => calls::syntax_to_nat(&n).cut(),
         None => 1_000_000.into(),
     };

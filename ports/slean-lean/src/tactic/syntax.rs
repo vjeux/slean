@@ -8,18 +8,30 @@ use lean_types::prelude::*;
 
 static NULL_KIND: LeanStatic<Name> = LeanStatic::new();
 static IDENT_KIND: LeanStatic<Name> = LeanStatic::new();
+static OPT_CONFIG_KIND: LeanStatic<Name> = LeanStatic::new();
 static MISSING: LeanStatic<Name> = LeanStatic::new();
 
 /// The module's closed terms, built once at initialization.
 pub fn init() {
     NULL_KIND.set(crate::tactic::names::simple("null"));
     IDENT_KIND.set(crate::tactic::names::simple("ident"));
+    OPT_CONFIG_KIND.set(crate::core::rt::names::name(&[
+        "Lean",
+        "Parser",
+        "Tactic",
+        "optConfig",
+    ]));
     MISSING.set(crate::tactic::names::simple("missing"));
 }
 
 /// `nullKind`.
 pub fn null_kind() -> &'static Name {
     NULL_KIND.get()
+}
+
+/// `identKind`.
+pub fn ident_kind() -> &'static Name {
+    IDENT_KIND.get()
 }
 
 /// `Syntax.missing`.
@@ -106,6 +118,16 @@ pub fn match_optional_kind(stx: &Syntax, k: &Name) -> Option<Option<Syntax>> {
         Some(g) => is_of_kind(&arg(&g, 0), k).then(|| Some(arg(&g, 0))),
         None => Some(None),
     }
+}
+
+/// `$[$x:k]?` where the pattern names no kind for `$x`.
+pub fn match_optional_any(stx: &Syntax) -> Option<Option<Syntax>> {
+    Some(match_optional(stx, 1)?.map(|g| arg(&g, 0)))
+}
+
+/// `$cfg:optConfig` in a pattern: `None` where it fails.
+pub fn match_opt_config(stx: &Syntax) -> Option<Syntax> {
+    is_of_kind(stx, OPT_CONFIG_KIND.get()).then(|| stx.clone())
 }
 
 /// `stx.matchesNull n`: a null node of `n` arguments, which `missing` is not.

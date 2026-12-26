@@ -582,7 +582,8 @@ pub fn expand_do_for(
         .step_by(2)
         .cloned()
         .collect();
-    let Some((h_q, pattern, xs)) = decls.first().and_then(match_for_decl) else {
+    let decl = crate::data::panic::elem(&decls, 0, Syntax::missing);
+    let Some((h_q, pattern, xs)) = match_for_decl(&decl) else {
         return unsupported(st);
     };
     let q = Q::of_macro(ctx);

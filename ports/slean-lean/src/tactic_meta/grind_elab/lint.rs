@@ -33,6 +33,7 @@ pub fn name_ends_with_suffix(name: &Name, suff: Name) -> bool {
 
 use crate::m;
 use crate::tactic::syntax::{arg, args, get_id, is_of_kind, match_optional};
+use crate::tactic_meta::grind_elab::builtin_tactic::all_config_items;
 use lean_obj::{LArray, LString, Obj};
 use lean_types::init::prelude::Syntax;
 use lean_types::lean::environment::LeanEnvironment;
@@ -182,10 +183,12 @@ fn env_of(m: &mut TermM<'_>) -> LeanEnvironment {
     boxed
 )]
 pub fn elab_grind_lint_skip(c: &mut CommandM<'_>, stx: Syntax) -> Res<()> {
-    if !crate::tactic_meta::grind_elab::runtime::stx_is_of_kind(&stx, K_LINT_SKIP.get()) {
+    // `#grind_lint skip $[suffix%$sfx?]? $ids:ident*`
+    let suffix = match_optional(&arg(&stx, 2), 1);
+    let (true, Some(suffix)) = (is_of_kind(&stx, K_LINT_SKIP.get()), suffix) else {
         return crate::tactic::elab::tactic::elab_term::throw_unsupported_syntax();
-    }
-    let suffix = !crate::tactic_meta::grind_elab::runtime::stx_is_none(&arg(&stx, 2));
+    };
+    let suffix = suffix.is_some();
     let ids: LArray<Syntax> = args(&arg(&stx, 3)).iter().cloned().collect();
     lift_term(c, vec![ids.into_obj()], move |m, caps| {
         let ids: Vec<Syntax> = LArray::<Syntax>::cast_ref(&caps[0])
@@ -515,11 +518,11 @@ pub fn elab_grind_lint_inspect(c: &mut CommandM<'_>, stx: Syntax) -> Res<()> {
     lift_term(c, vec![stx.into_obj()], |m, caps| {
         let stx = Syntax::from_obj(caps[0].clone());
         without_heartbeats(m, move |m| {
-            if !crate::tactic_meta::grind_elab::runtime::stx_is_of_kind(&stx, K_LINT_INSPECT.get())
-            {
+            // `#grind_lint inspect $[$items:configItem]* $ids:ident*`
+            let items = args(&arg(&stx, 2));
+            if !is_of_kind(&stx, K_LINT_INSPECT.get()) || !all_config_items(&items) {
                 return crate::tactic::elab::tactic::elab_term::throw_unsupported_syntax();
             }
-            let items = args(&arg(&stx, 2));
             let ids: Vec<Syntax> = args(&arg(&stx, 3)).iter().cloned().collect();
             let config = mk_config(m, &items)?;
             let params = mk_params(m.inner_mut(), config)?;
@@ -709,7 +712,7 @@ pub fn elab_grind_lint_check(c: &mut CommandM<'_>, stx: Syntax) -> Res<()> {
             // `$[in $[module%$m?]? $ids?:ident*]?`
             let in_clause = arg(&stx, 3);
             let (true, Some(prefixes), Some(in_module)) = (
-                is_of_kind(&stx, K_LINT_CHECK.get()),
+                is_of_kind(&stx, K_LINT_CHECK.get()) && all_config_items(&items),
                 match_optional(&in_clause, 3),
                 match_optional(&arg(&in_clause, 1), 1),
             ) else {

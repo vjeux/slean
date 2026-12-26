@@ -272,7 +272,7 @@ fn top_down(stx: &Syntax, first_choice_only: bool, f: &mut dyn FnMut(&Syntax) ->
     if let SyntaxView::Node { kind, args, .. } = stx.view() {
         if first_choice_only && *kind == name(&["choice"]) {
             return top_down(
-                &args.iter().next().cloned().unwrap_or_else(Syntax::missing),
+                &crate::data::panic::elem(args.as_slice(), 0, Syntax::missing),
                 first_choice_only,
                 f,
             );
@@ -609,15 +609,7 @@ pub fn elab_notation(m: &mut CommandM<'_>, stx: &Syntax) -> Result<(), Exception
     // version-diff 4.36..4.37 (V4_37): a builtin command elaborator: its table entry is the C symbol, held on
     // v4.37, so v4.37 runs its compiled original.
     use crate::elab::macro_arg_util::imports::lift_macro_m;
-    let opt_node = |s: &Syntax, k: &Name| -> Option<Option<Syntax>> {
-        if is_none(s) {
-            Some(None)
-        } else if matches_null(s, 1) && is_of_kind(&arg(s, 0), k) {
-            Some(Some(arg(s, 0)))
-        } else {
-            None
-        }
-    };
+    use crate::elab::syntax::opt_node;
     if !is_of_kind(stx, &cmd("notation")) {
         return cmd_unsupported();
     }

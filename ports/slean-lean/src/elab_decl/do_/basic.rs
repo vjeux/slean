@@ -2140,10 +2140,7 @@ pub fn elab_do_seq(
 /// `elabNestedAction`: a nested action outside of a `do` block is an error.
 #[lean_obj::lean_export("Lean.Elab.Do.elabNestedAction", boxed, red_arg(x0, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
 pub fn elab_nested_action(m: &mut TermM<'_>, stx: Syntax, _ty_q: &LOption<Expr>) -> R<Expr> {
-    if !(slean_init::core_data::init::prelude::syntax_is_of_kind(
-        stx.clone(),
-        K_NESTED_ACTION.get(),
-    ) && num_args(&stx) == 2)
+    if !slean_init::core_data::init::prelude::syntax_is_of_kind(stx.clone(), K_NESTED_ACTION.get())
     {
         return throw_unsupported_syntax();
     }
@@ -2187,9 +2184,7 @@ static K_DO_BLOCK: LeanLazy<Name> = LeanLazy::new(|| name_of(&["Lean", "Parser",
 /// `elabDo`: a `do` block with the default `pure` and `bind`.
 #[lean_obj::lean_export("Lean.Elab.Do.elabDo", boxed)]
 pub fn elab_do(m: &mut TermM<'_>, e: Syntax, expected_type_q: LOption<Expr>) -> R<Expr> {
-    if !(slean_init::core_data::init::prelude::syntax_is_of_kind(e.clone(), K_DO_BLOCK.get())
-        && num_args(&e) == 2)
-    {
+    if !slean_init::core_data::init::prelude::syntax_is_of_kind(e.clone(), K_DO_BLOCK.get()) {
         return term_throw_error(
             m,
             msg(vec![
@@ -2320,7 +2315,7 @@ fn expand_nested_actions_aux_r(
                 ]);
                 return throw_error_at(m, &stx, msg);
             }
-            let a1 = args.iter().nth(1).cloned().unwrap_or_else(Syntax::missing);
+            let a1 = crate::data::panic::elem(args.as_slice(), 1, Syntax::missing);
             let a = expand_nested_actions_aux_r(m, base_id, in_quot, in_binder, a1, st)?;
             // Pre-stage0-update format stored a term in `args[1]`; the new format stores a doElem.
             // Wrap raw terms in `doExpr` so the subsequent `let _ ← _` quotation parses correctly.

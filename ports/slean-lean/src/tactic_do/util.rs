@@ -192,16 +192,10 @@ names! { BINDER_IDENT_KIND = "Lean.binderIdent"; }
 
 /// `(binderIdent| $name:ident)`: the identifier of a `binderIdent` node that holds one.
 pub fn binder_ident_ident(stx: &Syntax) -> Option<Syntax> {
-    // `binderIdent := ident <|> hole`: a node of kind `Lean.binderIdent` with one argument.
-    match stx.view() {
-        SyntaxView::Node { kind, args, .. }
-            if args.len() == 1 && kind == BINDER_IDENT_KIND.get() =>
-        {
-            let a = args.get(0).cloned().unwrap();
-            matches!(a.view(), SyntaxView::Ident { .. }).then_some(a)
-        }
-        _ => None,
-    }
+    // `binderIdent := ident <|> hole`
+    let a = arg(stx, 0);
+    (is_of_kind(stx, BINDER_IDENT_KIND.get()) && matches!(a.view(), SyntaxView::Ident { .. }))
+        .then_some(a)
 }
 
 /// `panic! msg` with the position Lean's `panic!` reports (`mkPanicMessageWithDecl`): the

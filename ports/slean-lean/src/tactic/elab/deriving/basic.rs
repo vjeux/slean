@@ -434,10 +434,14 @@ pub fn elab_deriving(
     use lean_obj::Value as _;
     use lean_types::lean::declaration::ConstantInfoView;
     use lean_types::lean::elab::command::scope::ScopeApi as _;
-    if !syntax::is_node_of(stx, &kind_deriving_cmd(), 6) {
+    // `(deriving $[noncomputable%$ncTk?]? instance $[$classes],* for $[$decls],*)`
+    let (true, Some(nc_tk)) = (
+        syntax::is_of_kind(stx, &kind_deriving_cmd()),
+        syntax::match_optional_any(&syntax::arg(stx, 1)),
+    ) else {
         return throw_unsupported_syntax();
-    }
-    let is_noncomputable = syntax::num_args(&syntax::arg(stx, 1)) == 1;
+    };
+    let is_noncomputable = nc_tk.is_some();
     let class_stxs = syntax::sep_args(&syntax::arg(stx, 3));
     let decls = syntax::sep_args(&syntax::arg(stx, 5));
     // `liftCoreM <| classes.mapM DerivingClassView.ofSyntax`

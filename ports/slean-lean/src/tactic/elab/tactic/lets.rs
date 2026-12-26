@@ -4,7 +4,7 @@
 use crate::tactic::calls;
 use crate::tactic::elab::tactic::basic::lift_meta_tactic1;
 use crate::tactic::elab::tactic::elab_term::throw_unsupported_syntax;
-use crate::tactic::elab::tactic::location::{expand_opt_location, with_location};
+use crate::tactic::elab::tactic::location::{match_opt_location, with_location};
 use crate::tactic::meta::tactic::lets::{mvar_let_to_have, mvar_let_to_have_local_decl};
 use crate::tactic::meta::tactic::util::throw_error;
 use crate::tactic::names;
@@ -55,10 +55,13 @@ fn meta<'a, 'b>(t: &'a mut TacticM<'b>) -> &'a mut MetaM<'b> {
 
 /// `evalLetToHave`: `let_to_have` or `let_to_have at loc`.
 pub fn eval_let_to_have(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
-    if !syntax::is_node_of(stx, KIND_LET_TO_HAVE.get(), 2) {
+    // `(tactic| let_to_have $[$loc?:location]?)`
+    let (true, Some(loc)) = (
+        syntax::is_of_kind(stx, KIND_LET_TO_HAVE.get()),
+        match_opt_location(&syntax::arg(stx, 1)),
+    ) else {
         return throw_unsupported_syntax();
-    }
-    let loc = expand_opt_location(&syntax::arg(stx, 1));
+    };
     with_location(
         t,
         &loc,
@@ -116,12 +119,17 @@ pub fn extract_lets_add_var_info(
 pub fn eval_extract_lets(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
     use lean_types::lean::expr::FVarId;
     use lean_types::{List, Prod};
-    if !syntax::is_node_of(stx, KIND_EXTRACT_LETS.get(), 4) {
+    // `(tactic| extract_lets $cfg:optConfig $ids* $[$loc?:location]?)`
+    let (true, Some(cfg), Some(loc)) = (
+        syntax::is_of_kind(stx, KIND_EXTRACT_LETS.get()),
+        syntax::match_opt_config(&syntax::arg(stx, 1)),
+        match_opt_location(&syntax::arg(stx, 3)),
+    ) else {
         return throw_unsupported_syntax();
-    }
+    };
     let config = crate::tactic::elab::tactic::config_elabs::elab_extract_lets_config(
         t,
-        syntax::arg(stx, 1),
+        cfg,
         default_extract_lets_config(),
         true,
     )?;
@@ -131,7 +139,6 @@ pub fn eval_extract_lets(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> 
             .map(crate::tactic::elab::tactic::basic::get_name_of_ident_prime)
             .collect(),
     );
-    let loc = expand_opt_location(&syntax::arg(stx, 3));
     let fvars_of =
         |r: Prod<Prod<lean_obj::LArray<FVarId>, List<Name>>, lean_types::lean::expr::MVarId>| {
             let fvars: Vec<FVarId> = r.fst().fst().iter().cloned().collect();
@@ -179,16 +186,20 @@ pub fn eval_extract_lets(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> 
 
 /// `evalLiftLets`: `lift_lets cfg` or `lift_lets cfg at loc`.
 pub fn eval_lift_lets(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
-    if !syntax::is_node_of(stx, KIND_LIFT_LETS.get(), 3) {
+    // `(tactic| lift_lets $cfg:optConfig $[$loc?:location]?)`
+    let (true, Some(cfg), Some(loc)) = (
+        syntax::is_of_kind(stx, KIND_LIFT_LETS.get()),
+        syntax::match_opt_config(&syntax::arg(stx, 1)),
+        match_opt_location(&syntax::arg(stx, 2)),
+    ) else {
         return throw_unsupported_syntax();
-    }
+    };
     let config = crate::tactic::elab::tactic::config_elabs::elab_lift_lets_config(
         t,
-        syntax::arg(stx, 1),
+        cfg,
         crate::tactic::elab::tactic::conv::lets::default_lift_lets_config(),
         true,
     )?;
-    let loc = expand_opt_location(&syntax::arg(stx, 2));
     let (c1, c2) = (config.clone(), config);
     with_location(
         t,

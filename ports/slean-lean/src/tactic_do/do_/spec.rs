@@ -346,10 +346,12 @@ pub fn elab_mspec_no_bind(
     stx: &lean_types::init::prelude::Syntax,
 ) -> crate::tactic::runtime::TacticResult<()> {
     use crate::tactic::runtime::TacticOps;
-    if !crate::tactic_do::util::is_of_kind(stx, KIND_MSPEC_NO_BIND.get()) {
+    // `mspec_no_bind $[$spec]?`
+    let spec = crate::tactic::syntax::match_optional_any(&crate::tactic_do::util::arg(stx, 1));
+    let is_kind = crate::tactic_do::util::is_of_kind(stx, KIND_MSPEC_NO_BIND.get());
+    let (true, Some(spec)) = (is_kind, spec) else {
         return crate::tactic::elab::tactic::elab_term::throw_unsupported_syntax();
-    }
-    let spec = crate::tactic_do::util::get_optional_q(&crate::tactic_do::util::arg(stx, 1));
+    };
     let (mvar, goal) = crate::tactic_do::do_::proof_mode::basic::m_start_main_goal(t)?;
     t.with_mvar_context_tactic(&mvar, |t| {
         let tag = crate::tactic::meta::tactic::util::get_tag(meta_t(t), &mvar)?;

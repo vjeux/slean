@@ -853,44 +853,35 @@ pub fn mk_target_view(
     t: &mut TacticM<'_>,
     target: &Syntax,
 ) -> TacticResult<lean_types::lean::elab::tactic::induction::ElimTargetView> {
-    use lean_types::init::prelude::{SyntaxView, TSyntax};
+    use lean_types::init::prelude::TSyntax;
     use lean_types::lean::elab::tactic::induction::{ElimTargetView, ElimTargetViewApi};
     let missing = || ElimTargetView::mk(lean_types::Option::none(), Syntax::missing());
-    if !syntax::is_node_of(target, KIND_ELIM_TARGET.get(), 2) {
+    let named = syntax::match_optional(&syntax::arg(target, 0), 2);
+    let (true, Some(named)) = (syntax::is_of_kind(target, KIND_ELIM_TARGET.get()), named) else {
         return Ok(missing());
-    }
-    let opt = syntax::arg(target, 0);
+    };
     let term = syntax::arg(target, 1);
-    if !syntax::is_node_of(
-        &opt,
-        crate::tactic::syntax::null_kind(),
-        syntax::num_args(&opt),
-    ) {
-        return Ok(missing());
-    }
-    match syntax::num_args(&opt) {
-        0 => Ok(ElimTargetView::mk(lean_types::Option::none(), term)),
-        2 => {
-            let b = syntax::arg(&opt, 0);
-            if !syntax::is_node_of(&b, KIND_BINDER_IDENT.get(), 1) {
-                return Ok(missing());
-            }
-            let inner = syntax::arg(&b, 0);
-            if matches!(inner.view(), SyntaxView::Ident { .. }) {
-                let h = TSyntax::from_obj(inner.into_obj());
-                Ok(ElimTargetView::mk(lean_types::Option::some(h), term))
-            } else if syntax::is_node_of(&inner, KIND_HOLE.get(), 1) {
-                let h = crate::tactic::meta::tactic::intro::mk_fresh_binder_name_for_tactic(
-                    meta(t),
-                    NAME_H.get().clone(),
-                )?;
-                let id = slean_init::core_data::init::meta::defs::mk_ident_from(&inner, h, true);
-                Ok(ElimTargetView::mk(lean_types::Option::some(id), term))
-            } else {
-                Ok(missing())
-            }
-        }
-        _ => Ok(missing()),
+    // `$[$hIdent?:ident :]? $term`, or `_%$hole : $term`
+    let Some(named) = named else {
+        return Ok(ElimTargetView::mk(lean_types::Option::none(), term));
+    };
+    let b = syntax::arg(&named, 0);
+    let inner = syntax::arg(&b, 0);
+    if !syntax::is_of_kind(&b, KIND_BINDER_IDENT.get()) {
+        Ok(missing())
+    } else if syntax::is_of_kind(&inner, syntax::ident_kind()) {
+        let h = TSyntax::from_obj(inner.into_obj());
+        Ok(ElimTargetView::mk(lean_types::Option::some(h), term))
+    } else if syntax::is_of_kind(&inner, KIND_HOLE.get()) {
+        let h = crate::tactic::meta::tactic::intro::mk_fresh_binder_name_for_tactic(
+            meta(t),
+            NAME_H.get().clone(),
+        )?;
+        let hole = syntax::arg(&inner, 0);
+        let id = slean_init::core_data::init::meta::defs::mk_ident_from(&hole, h, true);
+        Ok(ElimTargetView::mk(lean_types::Option::some(id), term))
+    } else {
+        Ok(missing())
     }
 }
 
