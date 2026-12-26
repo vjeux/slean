@@ -915,6 +915,13 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         self.vk.set_heavy_gate(gate);
     }
 
+    /// The check that follows is one of several beside one another, the `k`th, which share `gate` (spec 014 FR28, FR107): where they hold too
+    /// much together, it comes to nothing.
+    pub fn share(&mut self, gate: &super::Gate, k: usize) {
+        self.vk.set_heavy_gate(Some(gate.0.clone()));
+        self.vk.heavy_begin(k, 0);
+    }
+
     pub(super) fn stats(&self) -> &super::Stats {
         &self.vk.stats
     }

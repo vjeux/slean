@@ -70,17 +70,16 @@ pub fn default_decide_config() -> DecideConfig {
 /// `preprocessPropToDecide expectedType`: no metavariables, and no free variables left after
 /// zeta-reduction.
 pub fn preprocess_prop_to_decide(t: &mut TermM<'_>, expected: Expr) -> MetaResult<Expr> {
-    let m = t.inner_mut();
-    let mut e = m.instantiate_mvars(expected);
+    let mut e = t.inner_mut().instantiate_mvars(expected);
     if e.has_fvar() {
-        e = crate::meta::transform::exports::zeta_reduce(m, e, true, true, true)?;
+        e = crate::meta::transform::exports::zeta_reduce(t.inner_mut(), e, true, true, true)?;
     }
     if e.has_mvar() {
         let msg = m!(
             "Expected type must not contain metavariables",
             indent_expr(&e)
         );
-        return throw_error(m, msg);
+        return crate::core::rt::monad_env::throw_error(t, msg);
     }
     if e.has_fvar() {
         let hint = crate::data::vocab::message::message_hint_prime(m!(
@@ -93,7 +92,7 @@ pub fn preprocess_prop_to_decide(t: &mut TermM<'_>, expected: Expr) -> MetaResul
             ),
             hint,
         );
-        return throw_error(m, msg);
+        return crate::core::rt::monad_env::throw_error(t, msg);
     }
     Ok(e)
 }

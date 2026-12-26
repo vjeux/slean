@@ -668,6 +668,8 @@ mod reuse_tests {
     #[test]
     fn releasing_the_threads_interpreter_drops_its_environment() {
         let run = || {
+            // (the thread has the interpreter that the run before left it, one for this very number)
+            release_thread_interpreter();
             let made = Arc::new(AtomicUsize::new(0));
             let env = |i| Arc::new(Numbered(i, made.clone())) as Arc<dyn Env>;
             let first = env(21);

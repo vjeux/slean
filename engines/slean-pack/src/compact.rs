@@ -2059,7 +2059,7 @@ where
         pack.sections
             .iter()
             .zip(&hashes)
-            .map(|(s, h)| (s.kind, s.level, s.rows, s.logical, h)),
+            .map(|(s, h)| (s.kind, s.level, s.rows, s.logical, *h)),
     );
     if id != pack.content_id {
         return Err(corrupt(

@@ -256,6 +256,8 @@ pub(crate) struct ASimp {
     >,
     /// `binderRenaming`'s additions in order, likewise.
     pub renaming_log: Option<Vec<(V, Name)>>,
+    /// The step, while it's being written down.
+    pub dump: Option<Box<dyn super::steps::Step>>,
 }
 
 pub(super) const FDI_ONCE: u8 = 1;
@@ -291,6 +293,7 @@ impl ASimp {
             ind_info: FxHashMap::default(),
             ctor_vals: Default::default(),
             renaming_log: None,
+            dump: None,
         }
     }
 
@@ -757,7 +760,7 @@ pub(super) fn arg_same(a: &ArgN, b: &ArgN) -> bool {
 
 impl Arena {
     /// `Arg.toExpr`.
-    pub fn lean_arg_expr(&self, a: &ArgN) -> LeanArg {
+    pub(crate) fn lean_arg_expr(&self, a: &ArgN) -> LeanArg {
         match a {
             ArgN::Erased => LeanArg::Erased,
             ArgN::Var(v) => LeanArg::Fvar(self.var(*v).fvar.clone()),

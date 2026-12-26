@@ -419,6 +419,12 @@ impl<'a> Offsets<'a> {
         })
     }
 
+    /// Where row `id` begins, as the table says it; of the one after the last, where that ends.
+    fn begins(&self, id: u32) -> usize {
+        let at = id as usize * 4;
+        u32::from_le_bytes(self.offsets[at..at + 4].try_into().expect("4 bytes")) as usize
+    }
+
     fn get(&self, id: u32) -> Result<&'a [u8], Error> {
         if id >= self.len {
             return Err(Error::Row {
@@ -427,10 +433,7 @@ impl<'a> Offsets<'a> {
                 len: self.len as u64,
             });
         }
-        let at = |i: usize| {
-            u32::from_le_bytes(self.offsets[i * 4..i * 4 + 4].try_into().expect("4 bytes")) as usize
-        };
-        let (s, e) = (at(id as usize), at(id as usize + 1));
+        let (s, e) = (self.begins(id), self.begins(id + 1));
         self.data.get(s..e).ok_or_else(|| Error::Range {
             table: self.kind,
             id: id as u64,
@@ -598,13 +601,15 @@ impl<'a> TermTables<'a> {
         Self::check_row(SectionKind::Name, id, self.n_names)
     }
 
-    /// Name `id`'s node: its prefix an earlier name, its string a string of the table.
+    /// Name `id`'s node: its prefix an earlier name, its string a string of the table. The anonymous name is the first one alone:
+    /// whoever refers to a name goes by its number (spec 017 FR83).
     pub fn name(&self, id: u32) -> Result<NameNode, Error> {
         let t = SectionKind::Name;
         Self::check_row(t, id, self.n_names)?;
         let n = NameNode::from_le_bytes(row(self.names, id)).ok_or_else(|| Self::bad(t, id, 0))?;
         match n.view() {
-            NameView::Anonymous => {}
+            NameView::Anonymous if id == NameId::ANONYMOUS.0 => {}
+            NameView::Anonymous => return Err(Self::bad(t, id, 0)),
             NameView::Str(p, s) => {
                 if p.0 >= id {
                     return Err(Self::bad(t, id, p.0 as u64));
@@ -733,6 +738,53 @@ impl<'a> TermTables<'a> {
     /// How many names, strings and expressions the pack holds.
     pub fn rows(&self) -> (u32, u32, u32) {
         (self.n_names, self.strs.len, self.n_exprs)
+    }
+
+    /// Checks that `id` is a row of the expressions.
+    pub fn check_expr(&self, id: u32) -> Result<(), Error> {
+        Self::check_row(SectionKind::Expr, id, self.n_exprs)
+    }
+
+    /// Whether a string is the digits of a number from 2^64 on. Only then may a name have such a number ([`NameNumber::Big`]).
+    pub fn may_have_big_numbers(&self) -> bool {
+        let digits = |id: u32| {
+            let (from, to) = (self.strs.begins(id), self.strs.begins(id + 1));
+            // (2^64 has 20; most strings begin with something else)
+            to.saturating_sub(from) >= 20
+                && self.strs.data.get(from).is_some_and(u8::is_ascii_digit)
+                && self.str(id).is_ok_and(is_big_name_number)
+        };
+        (0..self.strs.len).any(digits)
+    }
+
+    /// How many strings there are, and how many bytes they have.
+    pub fn strings(&self) -> (u32, usize) {
+        (self.strs.len, self.strs.data.len())
+    }
+
+    /// Where string `id` begins among all strings' bytes, as the table says it; of the one after the last, where that ends.
+    /// Nothing says yet that each begins after the one before.
+    pub fn string_begins(&self, id: u32) -> usize {
+        self.strs.begins(id)
+    }
+
+    /// How many level lists there are, and how many levels they have.
+    pub fn level_lists(&self) -> (u32, usize) {
+        (self.lists.len, self.lists.data.len() / 4)
+    }
+
+    /// Where level list `id` begins among the levels of all, as the table says it; of the one after the last, where that
+    /// ends. Nothing says yet that each begins after the one before.
+    pub fn level_list_begins(&self, id: u32) -> usize {
+        self.lists.begins(id) / 4
+    }
+
+    /// The `k`-th level of all level lists: a level of the table.
+    pub fn listed_level(&self, k: usize) -> Result<LevelId, Error> {
+        let l = self.lists.data.get(4 * k..4 * k + 4);
+        let l = l.ok_or(Error::Truncated("level lists"))?;
+        let l = u32::from_le_bytes(l.try_into().expect("4 bytes"));
+        Self::check_row(SectionKind::Level, l, self.n_levels).map(|_| LevelId(l))
     }
 
     /// String `id`, UTF-8 checked.

@@ -5,6 +5,7 @@
 //!
 //! Every function has an arm for Linux, macOS and Windows. On a system without one it does not compile.
 
+pub mod late;
 pub mod objects;
 
 /// Has the C library write what its `stdout` holds, and nothing else: another stream may be one that a thread waits on.
@@ -305,7 +306,10 @@ fn held_as_status_says(status: &str) -> Option<Held> {
     Some(Held {
         resident,
         most: field("VmHWM").unwrap_or(resident),
-        own: field("RssAnon").unwrap_or(resident) + field("VmSwap").unwrap_or(0),
+        // (memory of its own that has a descriptor is told apart: spec 017 FR83)
+        own: field("RssAnon").unwrap_or(resident)
+            + field("RssShmem").unwrap_or(0)
+            + field("VmSwap").unwrap_or(0),
     })
 }
 

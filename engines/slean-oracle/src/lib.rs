@@ -34,6 +34,7 @@ pub mod machine;
 pub mod modules;
 pub mod normalize;
 pub mod olean_store;
+pub mod options;
 pub mod perf;
 pub mod pool;
 pub mod process;

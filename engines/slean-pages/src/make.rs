@@ -1,0 +1,639 @@
+//! The bytes of a page: a function of the pack's rows, of where the region lies, and of where the few objects lie that were made
+//! before anybody had an address in it. Nothing else goes in: not who asks, nor when, nor what was made before (spec 017 FR83).
+
+#![forbid(unsafe_code)]
+
+use crate::known::Word;
+use crate::memory::PAGE;
+use crate::plan::{CELL, EXPR, LEVEL, NAME, NUMBER, Plan, STR, Seg};
+use crate::version::Worked;
+use slean_base::names::ANONYMOUS_HASH;
+use slean_base::term_data::{LEVEL_ZERO, Levels, TooBig};
+use slean_base::term_objects::{self as ctors, Ctor};
+use slean_olean::layout::words as c;
+use slean_pack::format::SectionKind;
+use slean_pack::raw::Error;
+use slean_term::objects::{self, MakesExprs, MakesLevels, MakesNames, Number};
+use slean_term::{
+    ExprId, ExprView, LevelId, LevelsId, MDataId, NameId, NameNumber, NameView, NatId, NatValue,
+    StrId,
+};
+
+/// What a page's bytes are made from.
+pub(crate) struct Rows<'p> {
+    pub(crate) plan: Plan<'p>,
+    /// Where the region begins.
+    pub(crate) base: usize,
+    /// Where the numbers from 2^64 on and the maps of metadata are, by their rows: objects of their own, which refer to
+    /// nothing in the region.
+    pub(crate) nats: Box<[usize]>,
+    pub(crate) mdatas: Box<[usize]>,
+    /// The lowest digit of each of those numbers.
+    pub(crate) digits: Box<[u64]>,
+    /// Each level's word.
+    pub(crate) levels: Box<[u64]>,
+}
+
+/// What's wrong with a page that can't be made.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Fault {
+    /// A row of the pack is damaged.
+    Damaged,
+    /// Words were asked for of too many rows at once: no term is that deep.
+    Deep,
+}
+
+impl From<Error> for Fault {
+    fn from(_: Error) -> Fault {
+        Fault::Damaged
+    }
+}
+
+type Result<T> = std::result::Result<T, Fault>;
+
+/// The part of the region that's being made: whole pages, zeros at first.
+struct Out<'a> {
+    bytes: &'a mut [u8],
+    /// Where they begin in the region.
+    at: usize,
+}
+
+impl Out<'_> {
+    /// `word` at `off` in the region, if that's in this part. (Words lie at multiples of 8, and a page ends at one.)
+    #[inline]
+    fn put(&mut self, off: usize, word: u64) {
+        let o = off.wrapping_sub(self.at);
+        if let Some(to) = o.checked_add(8).and_then(|end| self.bytes.get_mut(o..end)) {
+            to.copy_from_slice(&word.to_le_bytes());
+        }
+    }
+
+    /// Those of the words from `off` on that are in this part.
+    fn words(&mut self, off: usize, words: &[u64]) {
+        for (i, &word) in words.iter().enumerate() {
+            self.put(off + 8 * i, word);
+        }
+    }
+
+    /// The object that `made` is, at `off`: what's in this part of it.
+    fn object<const N: usize>(&mut self, off: usize, made: Ctor<u64, N>) {
+        // (behind the fields the word, and behind that the byte with seven zeros)
+        let scalars = usize::from(made.word.is_some()) + usize::from(made.byte.is_some());
+        self.put(off, c::ctor_head(made.tag, N, 8 * scalars));
+        self.words(off + 8, &made.fields);
+        let behind = off + 8 + 8 * N;
+        if let Some(word) = made.word {
+            self.put(behind, word);
+        }
+        if let Some(byte) = made.byte {
+            self.put(behind + 8, byte.into());
+        }
+    }
+
+    /// What of `text`, which begins at `off`, is in this part.
+    fn text(&mut self, off: usize, text: &[u8]) {
+        let from = off.max(self.at);
+        let to = (off + text.len()).min(self.at + self.bytes.len());
+        if from < to {
+            self.bytes[from - self.at..to - self.at].copy_from_slice(&text[from - off..to - off]);
+        }
+    }
+}
+
+/// The rows, of `n` that have `each` bytes, with bytes in `from..to`.
+fn rows(from: usize, to: usize, each: usize, n: u32) -> std::ops::Range<u32> {
+    // fits: at most `n`
+    let end = to.div_ceil(each).min(n as usize) as u32;
+    (from / each).min(end as usize) as u32..end
+}
+
+impl Rows<'_> {
+    /// The object at `off` of the region, as another one refers to it.
+    fn at(&self, off: usize) -> u64 {
+        (self.base + off) as u64
+    }
+
+    fn name(&self, id: u32) -> Result<u64> {
+        let off = self.plan.name(id)?;
+        Ok(off.map_or(c::boxed(0), |off| self.at(off)))
+    }
+
+    fn level(&self, id: u32) -> Result<u64> {
+        let off = self.plan.level(id)?;
+        Ok(off.map_or(c::boxed(0), |off| self.at(off)))
+    }
+
+    fn level_list(&self, id: u32) -> Result<u64> {
+        let off = self.plan.level_list(id)?;
+        Ok(off.map_or(c::boxed(0), |off| self.at(off)))
+    }
+
+    fn expr(&self, id: ExprId) -> Result<u64> {
+        Ok(self.at(self.plan.expr(id.0)?))
+    }
+
+    /// Where the texts lie that what's made of the pages from `off` on, `len` bytes, refers to: each one's first page and its last, into
+    /// `to`; how many numbers these are.
+    pub(crate) fn texts(&self, off: usize, len: usize, to: &mut [u32]) -> Result<usize> {
+        let mut n = 0;
+        let mut each = |id: u32| {
+            let at = self.plan.string(id)?;
+            // (up to the NUL behind it)
+            let end = at + STR + self.plan.terms.str(id)?.len();
+            // fits: a region has at most 2^28 pages
+            let pages = [at / PAGE, end / PAGE].map(|page| page as u32);
+            to.get_mut(n..n + 2)
+                .ok_or(Fault::Deep)?
+                .copy_from_slice(&pages);
+            n += 2;
+            Ok::<_, Fault>(())
+        };
+        let seg = self.plan.seg_of(off);
+        let from = off - self.plan.start(seg);
+        let terms = &self.plan.terms;
+        match seg {
+            Seg::Names => {
+                for id in rows(from, from + len, NAME, terms.n_names) {
+                    if let NameView::Str(_, s) = terms.name(id)?.view() {
+                        each(s.0)?;
+                    }
+                }
+            }
+            Seg::Exprs => {
+                for id in rows(from, from + len, EXPR, terms.n_exprs) {
+                    if let ExprView::Str(s) = terms.expr(id)? {
+                        each(s.0)?;
+                    }
+                }
+            }
+            _ => {}
+        }
+        Ok(n)
+    }
+
+    /// Whether anything lies on the pages from `off` on, `len` bytes of one stretch: few numbers are no scalars, and have a place for each all the
+    /// same.
+    pub(crate) fn has_any(&self, off: usize, len: usize) -> bool {
+        let seg = self.plan.seg_of(off);
+        // (of a second one it would say nothing)
+        assert!(off + len <= self.plan.stretch(seg).end);
+        let (terms, from) = (&self.plan.terms, off - self.plan.start(seg));
+        let rows = |n| rows(from, from + len, NUMBER, n);
+        let large = |n: u64| n > c::MOST_BOXED;
+        match seg {
+            Seg::Numbers => rows(terms.n_names).any(|id| {
+                let name = terms.name(id);
+                name.is_ok_and(
+                    |n| matches!(n.view(), NameView::Num(_, NameNumber::Small(n)) if large(n)),
+                )
+            }),
+            Seg::Literals => rows(terms.n_exprs).any(|id| {
+                let expr = terms.expr(id);
+                expr.is_ok_and(|e| matches!(e, ExprView::Nat(NatValue::Small(n)) if large(n)))
+            }),
+            _ => true,
+        }
+    }
+
+    /// The number `n` as an object, where it's no scalar.
+    fn put_number(&self, n: u64, at: usize, out: &mut Out<'_>) {
+        if n > c::MOST_BOXED {
+            out.words(at, &c::one_digit(self.at(at + 24), n));
+        }
+    }
+
+    /// `n` as another object refers to it: the scalar, or the object at `at`.
+    fn number(&self, n: u64, at: usize) -> u64 {
+        match n > c::MOST_BOXED {
+            true => self.at(at),
+            false => c::boxed(n),
+        }
+    }
+
+    fn level_word(&self, id: u32) -> Result<u64> {
+        let word = self.levels.get(id as usize);
+        Ok(*word.ok_or(Fault::Damaged)?)
+    }
+
+    /// What the levels of the list `ls` bring into a constant's word.
+    fn levels_words(&self, ls: LevelsId) -> Result<Levels> {
+        self.plan.listed(ls.0)?.try_fold(Levels::NONE, |all, k| {
+            let level = self.plan.terms.listed_level(k)?;
+            Ok(all.and(self.level_word(level.0)?))
+        })
+    }
+
+    fn text_hash(&self, s: StrId) -> Result<u64> {
+        let text = self.plan.terms.str(s.0)?;
+        Ok(slean_base::hash::string_hash(text.as_bytes()))
+    }
+
+    fn lowest_digit(&self, n: NatId) -> Result<u64> {
+        let digit = self.digits.get(n.0 as usize);
+        Ok(*digit.ok_or(Fault::Damaged)?)
+    }
+}
+
+/// The rows, and what was worked out from them ([`Worked`]).
+pub(crate) struct Making<'a, 'p> {
+    pub(crate) rows: &'a Rows<'p>,
+    pub(crate) worked: &'a Worked,
+}
+
+impl Making<'_, '_> {
+    /// The bytes of the pages from `off` on into `bytes`, which are zeros: all that lies there of one stretch.
+    pub(crate) fn make(&self, off: usize, bytes: &mut [u8], stack: &mut [u32]) -> Result<()> {
+        let seg = self.rows.plan.seg_of(off);
+        let start = self.rows.plan.start(seg);
+        let (from, to) = (off - start, off - start + bytes.len());
+        let terms = &self.rows.plan.terms;
+        let out = &mut Out { bytes, at: off };
+        match seg {
+            Seg::Names => {
+                for id in rows(from, to, NAME, terms.n_names) {
+                    let row = terms.name(id)?.view();
+                    let mut at = self.places(id, start + NAME * id as usize, out, stack);
+                    objects::name(&mut at, row)?;
+                }
+            }
+            Seg::Numbers => {
+                for id in rows(from, to, NUMBER, terms.n_names) {
+                    if let NameView::Num(_, NameNumber::Small(n)) = terms.name(id)?.view() {
+                        self.rows.put_number(n, start + NUMBER * id as usize, out);
+                    }
+                }
+            }
+            Seg::Levels => {
+                for id in rows(from, to, LEVEL, terms.n_levels) {
+                    let row = terms.level(id)?;
+                    let mut at = self.places(id, start + LEVEL * id as usize, out, stack);
+                    objects::level(&mut at, row)?;
+                }
+            }
+            Seg::Cells => {
+                let (_, listed) = terms.level_lists();
+                for k in from / CELL..to.div_ceil(CELL).min(listed) {
+                    let at = start + CELL * k;
+                    let tail = match self.rows.plan.ends_list(k)? {
+                        true => c::boxed(0),
+                        false => self.rows.at(at + CELL),
+                    };
+                    let head = self.rows.level(terms.listed_level(k)?.0)?;
+                    out.object(at, ctors::cons(head, tail));
+                }
+            }
+            Seg::Exprs => {
+                for id in rows(from, to, EXPR, terms.n_exprs) {
+                    self.put_expr(id, start + EXPR * id as usize, out, stack)?;
+                }
+            }
+            Seg::Literals => {
+                for id in rows(from, to, NUMBER, terms.n_exprs) {
+                    if let ExprView::Nat(NatValue::Small(n)) = terms.expr(id)? {
+                        self.rows.put_number(n, start + NUMBER * id as usize, out);
+                    }
+                }
+            }
+            Seg::Strs => {
+                for id in self.rows.plan.strings_in(from, to) {
+                    let text = terms.str(id)?;
+                    let at = self.rows.plan.string(id)?;
+                    out.words(at, &c::string_head(text));
+                    out.text(at + STR, text.as_bytes());
+                }
+            }
+            Seg::Never => {}
+        }
+        Ok(())
+    }
+
+    fn places<'m, 'o>(
+        &'m self,
+        id: u32,
+        at: usize,
+        out: &'m mut Out<'o>,
+        stack: &'m mut [u32],
+    ) -> Places<'m, 'o> {
+        Places {
+            making: self,
+            id,
+            at,
+            out,
+            stack,
+        }
+    }
+
+    /// A name's hash, worked out from its parts: the pack's own word for it isn't believed.
+    fn name_hash(&self, id: u32, stack: &mut [u32]) -> Result<u64> {
+        let (mut n, mut at) = (0, id);
+        let mut so_far = loop {
+            if let Word::Is(hash) = self.worked.names.get(at) {
+                break hash;
+            }
+            let prefix = match self.rows.plan.terms.name(at)?.view() {
+                NameView::Anonymous => break ANONYMOUS_HASH,
+                NameView::Str(p, _) | NameView::Num(p, _) => p.0,
+            };
+            *stack.get_mut(n).ok_or(Fault::Deep)? = at;
+            (n, at) = (n + 1, prefix);
+        };
+        let (below, stack) = stack.split_at_mut(n);
+        for &id in below.iter().rev() {
+            let row = self.rows.plan.terms.name(id)?.view();
+            // (its prefix's hash is known by now)
+            let made = objects::name(
+                &mut Words {
+                    making: self,
+                    stack,
+                },
+                row,
+            )?;
+            so_far = made.flatten().ok_or(Fault::Damaged)?;
+            self.worked.names.put(id, Some(so_far));
+        }
+        Ok(so_far)
+    }
+
+    fn put_expr(&self, id: u32, at: usize, out: &mut Out<'_>, stack: &mut [u32]) -> Result<()> {
+        let row = self.rows.plan.terms.expr(id)?;
+        match objects::expr(&mut self.places(id, at, out, stack), row) {
+            Ok(()) => Ok(()),
+            Err(Not::Made(fault)) => Err(fault),
+            Err(Not::AnObject) => {
+                // Nobody has its address but rows of that kind: the builder refuses a constant that has one. Whoever is here all the same finds
+                // a metavariable, and the process ends where its name is asked for.
+                let never = self.rows.at(self.rows.plan.start(Seg::Never));
+                out.object(at, ctors::expr_mvar(never, 0));
+                Ok(())
+            }
+        }
+    }
+
+    /// The word of expression `id`, those of what it's made of worked out first. `None`: no object can be made of it.
+    pub(crate) fn word(&self, id: u32, stack: &mut [u32]) -> Result<Option<u64>> {
+        let ready = |id: u32| match self.worked.exprs.get(id) {
+            Word::Unknown => None,
+            Word::None => Some(None),
+            Word::Is(word) => Some(Some(word)),
+        };
+        if let Some(word) = ready(id) {
+            return Ok(word);
+        }
+        *stack.first_mut().ok_or(Fault::Deep)? = id;
+        let (mut n, mut last) = (1, None);
+        while n > 0 {
+            let id = stack[n - 1];
+            let view = self.rows.plan.terms.expr(id)?;
+            let below = n;
+            for part in parts(&view).into_iter().flatten() {
+                if ready(part.0).is_none() {
+                    *stack.get_mut(n).ok_or(Fault::Deep)? = part.0;
+                    n += 1;
+                }
+            }
+            if n > below {
+                continue;
+            }
+            let stack = &mut stack[n..];
+            last = match objects::expr(
+                &mut Words {
+                    making: self,
+                    stack,
+                },
+                view,
+            ) {
+                Ok(word) => word,
+                Err(Not::AnObject) => None,
+                Err(Not::Made(fault)) => return Err(fault),
+            };
+            self.worked.exprs.put(id, last);
+            n -= 1;
+        }
+        Ok(last)
+    }
+}
+
+/// Why a row's object isn't made.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Not {
+    Made(Fault),
+    /// There can be none: of a bound variable past Lean's range, nor of anything with one in it.
+    AnObject,
+}
+
+impl From<Fault> for Not {
+    fn from(fault: Fault) -> Not {
+        Not::Made(fault)
+    }
+}
+
+impl From<Error> for Not {
+    fn from(_: Error) -> Not {
+        Not::Made(Fault::Damaged)
+    }
+}
+
+impl From<Not> for Fault {
+    fn from(not: Not) -> Fault {
+        match not {
+            Not::Made(fault) => fault,
+            Not::AnObject => Fault::Damaged,
+        }
+    }
+}
+
+type Part<T> = std::result::Result<T, Not>;
+
+/// A row's word alone, from what's known of its parts.
+struct Words<'m, 'p> {
+    making: &'m Making<'m, 'p>,
+    stack: &'m mut [u32],
+}
+
+impl MakesLevels for Words<'_, '_> {
+    type Field = ();
+    type Made = Option<u64>;
+    type Error = Not;
+
+    fn hashed_name(&mut self, n: NameId) -> Part<((), u64)> {
+        Ok(((), self.making.name_hash(n.0, self.stack)?))
+    }
+    fn level(&mut self, l: LevelId) -> Part<((), u64)> {
+        Ok(((), self.making.rows.level_word(l.0)?))
+    }
+    fn make<const N: usize>(&mut self, made: Ctor<(), N>) -> Option<u64> {
+        made.word
+    }
+    fn too_big(&mut self, _: TooBig) -> Not {
+        Not::AnObject
+    }
+}
+
+impl MakesNames for Words<'_, '_> {
+    fn text(&mut self, s: StrId) -> Part<((), u64)> {
+        Ok(((), self.making.rows.text_hash(s)?))
+    }
+    fn number(&mut self, _: Number) -> Part<()> {
+        Ok(())
+    }
+}
+
+impl MakesExprs for Words<'_, '_> {
+    fn name(&mut self, _: NameId) -> Part<()> {
+        Ok(())
+    }
+    fn levels(&mut self, ls: LevelsId) -> Part<((), Levels)> {
+        Ok(((), self.making.rows.levels_words(ls)?))
+    }
+    fn expr(&mut self, e: ExprId) -> Part<((), u64)> {
+        match self.making.worked.exprs.get(e.0) {
+            Word::Is(word) => Ok(((), word)),
+            // (whoever asks has worked it out before)
+            Word::Unknown | Word::None => Err(Not::AnObject),
+        }
+    }
+    fn lowest_digit(&mut self, n: NatId) -> Part<u64> {
+        Ok(self.making.rows.lowest_digit(n)?)
+    }
+    fn mdata(&mut self, _: MDataId) -> Part<()> {
+        Ok(())
+    }
+    fn literal(&mut self, _: Ctor<(), 1>) {}
+}
+
+/// The bytes of row `id`'s object, which lies at `at`: a field is the address of an object, or a scalar.
+struct Places<'m, 'o> {
+    making: &'m Making<'m, 'm>,
+    id: u32,
+    at: usize,
+    out: &'m mut Out<'o>,
+    stack: &'m mut [u32],
+}
+
+impl MakesLevels for Places<'_, '_> {
+    type Field = u64;
+    type Made = ();
+    type Error = Not;
+
+    fn hashed_name(&mut self, n: NameId) -> Part<(u64, u64)> {
+        let hash = self.making.name_hash(n.0, self.stack)?;
+        Ok((self.making.rows.name(n.0)?, hash))
+    }
+    fn level(&mut self, l: LevelId) -> Part<(u64, u64)> {
+        let rows = self.making.rows;
+        Ok((rows.level(l.0)?, rows.level_word(l.0)?))
+    }
+    fn make<const N: usize>(&mut self, made: Ctor<u64, N>) {
+        self.out.object(self.at, made);
+    }
+    fn too_big(&mut self, _: TooBig) -> Not {
+        Not::AnObject
+    }
+}
+
+impl MakesNames for Places<'_, '_> {
+    fn text(&mut self, s: StrId) -> Part<(u64, u64)> {
+        let rows = self.making.rows;
+        Ok((rows.at(rows.plan.string(s.0)?), rows.text_hash(s)?))
+    }
+    fn number(&mut self, n: Number) -> Part<u64> {
+        let rows = self.making.rows;
+        let own = |seg| rows.plan.start(seg) + NUMBER * self.id as usize;
+        Ok(match n {
+            Number::Index(i) => c::boxed(i.into()),
+            Number::Name(NameNumber::Small(n)) => rows.number(n, own(Seg::Numbers)),
+            // (the digits of a big one have no room here: no pack with one has a region, [`crate::Region::open`])
+            Number::Name(NameNumber::Big(_)) => return Err(Fault::Damaged.into()),
+            Number::Nat(NatValue::Small(n)) => rows.number(n, own(Seg::Literals)),
+            Number::Nat(NatValue::Big(n)) => kept(&rows.nats, n.0)?,
+        })
+    }
+}
+
+impl MakesExprs for Places<'_, '_> {
+    fn name(&mut self, n: NameId) -> Part<u64> {
+        Ok(self.making.rows.name(n.0)?)
+    }
+    fn levels(&mut self, ls: LevelsId) -> Part<(u64, Levels)> {
+        let rows = self.making.rows;
+        Ok((rows.level_list(ls.0)?, rows.levels_words(ls)?))
+    }
+    fn expr(&mut self, e: ExprId) -> Part<(u64, u64)> {
+        let word = self.making.word(e.0, self.stack)?;
+        Ok((self.making.rows.expr(e)?, word.ok_or(Not::AnObject)?))
+    }
+    fn lowest_digit(&mut self, n: NatId) -> Part<u64> {
+        Ok(self.making.rows.lowest_digit(n)?)
+    }
+    fn mdata(&mut self, m: MDataId) -> Part<u64> {
+        Ok(kept(&self.making.rows.mdatas, m.0)?)
+    }
+    fn literal(&mut self, made: Ctor<u64, 1>) -> u64 {
+        // (right behind the expression: its head, its field and its word)
+        let at = self.at + 24;
+        self.out.object(at, made);
+        self.making.rows.at(at)
+    }
+}
+
+/// The expressions that `view` is made of.
+fn parts(view: &ExprView) -> [Option<ExprId>; 3] {
+    match *view {
+        ExprView::App(a, b) | ExprView::Lam(_, a, b, _) | ExprView::Pi(_, a, b, _) => {
+            [Some(a), Some(b), None]
+        }
+        ExprView::Let(_, a, b, c, _) => [Some(a), Some(b), Some(c)],
+        ExprView::MData(_, a) | ExprView::Proj(_, _, a) => [Some(a), None, None],
+        _ => [None; 3],
+    }
+}
+
+/// The word of a level's row, those of the rows before it being `words`.
+struct LevelWords<'a, 'p> {
+    plan: &'a Plan<'p>,
+    words: &'a [u64],
+}
+
+impl MakesLevels for LevelWords<'_, '_> {
+    type Field = ();
+    type Made = Option<u64>;
+    type Error = Error;
+
+    fn hashed_name(&mut self, n: NameId) -> std::result::Result<((), u64), Error> {
+        Ok(((), self.plan.terms.kept_name(n.0)?.lean_hash()))
+    }
+    fn level(&mut self, l: LevelId) -> std::result::Result<((), u64), Error> {
+        // (a row's parts are earlier rows)
+        Ok(((), self.words[l.0 as usize]))
+    }
+    fn make<const N: usize>(&mut self, made: Ctor<(), N>) -> Option<u64> {
+        made.word
+    }
+    fn too_big(&mut self, _: TooBig) -> Error {
+        Error::Range {
+            table: SectionKind::Level,
+            id: self.words.len() as u64,
+        }
+    }
+}
+
+/// Each level's word, in the order of the rows. An error for one that's too deep for Lean.
+pub(crate) fn level_words(plan: &Plan<'_>) -> std::result::Result<Box<[u64]>, Error> {
+    let mut words: Vec<u64> = Vec::with_capacity(plan.terms.n_levels as usize);
+    for id in 0..plan.terms.n_levels {
+        let row = plan.terms.level(id)?;
+        let made = objects::level(
+            &mut LevelWords {
+                plan,
+                words: &words,
+            },
+            row,
+        )?;
+        words.push(made.flatten().unwrap_or(LEVEL_ZERO));
+    }
+    Ok(words.into())
+}
+
+fn kept(of: &[usize], id: u32) -> Result<u64> {
+    Ok(*of.get(id as usize).ok_or(Fault::Damaged)? as u64)
+}

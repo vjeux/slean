@@ -14,6 +14,7 @@ pub mod lcnf {
     pub mod basic_generic;
     pub mod basic_ports;
     pub mod bind;
+    pub mod casts;
     pub mod check;
     pub mod closure;
     pub(crate) mod code_form;

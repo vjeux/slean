@@ -94,16 +94,6 @@ pub fn metavar_context_inc_depth(mctx: MetavarContext, allow: bool) -> MetavarCo
     crate::data::vocab::metavar_context::inc_depth(mctx, allow)
 }
 
-/// `Lean.MetavarContext.getLevelDepth mctx id`.
-pub fn metavar_context_get_level_depth(mctx: &MetavarContext, id: LevelMVarId) -> Nat {
-    crate::data::vocab::metavar_context::get_level_depth(mctx, id)
-}
-
-/// `Lean.MetavarContext.getDecl mctx id`.
-pub fn metavar_context_get_decl(mctx: &MetavarContext, id: MVarId) -> MetavarDecl {
-    crate::data::vocab::metavar_context::mctx_get_decl(mctx, id)
-}
-
 /// `Lean.LocalDecl.isImplementationDetail d`.
 pub fn local_decl_is_implementation_detail(d: &LocalDecl) -> bool {
     crate::data::vocab::local_context::is_implementation_detail(d)
@@ -405,11 +395,6 @@ pub fn record_ext_gen_access(
 /// `Lean.Environment.trackedGen env`.
 pub fn environment_tracked_gen(env: &Environment) -> Nat {
     crate::env::environment::tracked_gen(env)
-}
-
-/// `Lean.Environment.markRecordingStart env`.
-pub fn environment_mark_recording_start(env: Environment) -> Environment {
-    crate::env::environment::mark_recording_start(env)
 }
 
 pub use crate::core::rt::imports::environment_set_recording_deps;

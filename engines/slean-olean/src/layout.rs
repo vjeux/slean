@@ -109,3 +109,64 @@ pub fn layout(b: &[u8]) -> Result<Layout, String> {
         t => return Err(format!("an object with tag {t} in a compacted region")),
     })
 }
+/// The objects that a region of terms has, in words, as Lean's compactor writes them: the count 0, so that nobody counts or
+/// frees them.
+pub mod words {
+    use crate::image::{TAG_MPZ, TAG_STRING};
+
+    /// The largest number that is a scalar.
+    pub const MOST_BOXED: u64 = u64::MAX >> 1;
+
+    /// The scalar `n`, at most [`MOST_BOXED`].
+    #[inline]
+    pub const fn boxed(n: u64) -> u64 {
+        n << 1 | 1
+    }
+
+    const fn head(size: usize, other: usize, tag: u8) -> u64 {
+        // fits: `size` below 2^16 and `other` below 2^8, as the callers have them
+        (size as u64) << 32 | (other as u64) << 48 | (tag as u64) << 56
+    }
+
+    /// The first word of a constructor `tag` with `fields` objects and `scalars` bytes after them.
+    #[inline]
+    pub const fn ctor_head(tag: u8, fields: usize, scalars: usize) -> u64 {
+        assert!(fields < 256 && scalars < 1024);
+        head(8 + 8 * fields + scalars, fields, tag)
+    }
+
+    /// A string's words before its text, which a NUL follows.
+    pub fn string_head(text: &str) -> [u64; 4] {
+        let size = text.len() as u64 + 1;
+        [
+            head(1, 0, TAG_STRING),
+            size,
+            size,
+            text.chars().count() as u64,
+        ]
+    }
+
+    /// The number `n`, no scalar, whose digit lies at the address `digit`: the object's own last word.
+    pub const fn one_digit(digit: u64, n: u64) -> [u64; 4] {
+        // (one digit has room, and one is there)
+        [head(32, 0, TAG_MPZ), 1 | 1 << 32, digit, n]
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// spec 017 FR83: what `words` writes is what `layout` reads.
+    #[test]
+    fn words_are_what_they_say() {
+        let bytes = |w: &[u64]| w.iter().flat_map(|w| w.to_le_bytes()).collect::<Vec<u8>>();
+        let sizes = |w: &[u64]| layout(&bytes(w)).map(|l| (l.size, l.first, l.count));
+        assert_eq!(sizes(&[words::ctor_head(5, 2, 8), 0, 0, 0]), Ok((32, 8, 2)));
+        assert_eq!(sizes(&[words::ctor_head(0, 0, 0)]), Ok((8, 8, 0)));
+        assert_eq!(sizes(&words::string_head("aé")), Ok((36, 0, 0)));
+        assert_eq!(words::string_head("aé")[3], 2, "characters");
+        assert_eq!(sizes(&words::one_digit(0x1018, 1 << 63)), Ok((32, 0, 0)));
+        assert_eq!(words::boxed(words::MOST_BOXED), u64::MAX);
+    }
+}

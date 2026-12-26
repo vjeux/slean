@@ -1727,13 +1727,9 @@ mod def_deriving {
                         {
                             Some(c) => c,
                             None => {
-                                return match crate::meta::imports::throw_unknown_constant::<Obj>(
-                                    m.inner_mut(),
-                                    decl_name.clone(),
-                                ) {
-                                    Err(e) => Err(e),
-                                    Ok(_) => unreachable!("throwUnknownConstant throws"),
-                                };
+                                return crate::core::rt::monad_env::throw_unknown_constant(
+                                    m, decl_name,
+                                );
                             }
                         };
                         if !matches!(info.view(), ConstantInfoView::DefnInfo { .. }) {
@@ -1749,15 +1745,9 @@ mod def_deriving {
                                 "` is not a definition.",
                                 note
                             );
-                            return crate::tactic::meta::tactic::util::throw_error(
-                                m.inner_mut(),
-                                msg,
-                            );
+                            return crate::core::rt::monad_env::throw_error(m, msg);
                         }
-                        crate::core::rt::monad_env::mk_const_with_level_params(
-                            m.inner_mut().inner_mut(),
-                            &decl_name,
-                        )?
+                        crate::core::rt::monad_env::mk_const_with_level_params(m, &decl_name)?
                     } else {
                         crate::elab::synthetic_m_vars::elab_term_and_synthesize(
                             m,

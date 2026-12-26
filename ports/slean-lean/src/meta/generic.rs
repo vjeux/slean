@@ -481,12 +481,6 @@ pub fn map_meta_m_e(ctl: MonadControlT<Obj, Obj>, monad: Monad<Obj>, f: Obj, x: 
     control_at(&ctl, &monad, g)
 }
 
-/// `liftMetaM x`: `liftM x` through the `MonadLiftT MetaM m` dictionary (a one-field class,
-/// unboxed to its `monadLift`).
-pub fn lift_meta_m(lift: lean_types::init::prelude::MonadLiftT<Obj, Obj>, x: Obj) -> Obj {
-    Closure::from_obj(lift.into_obj()).into_apply2(Obj::boxed(0), x)
-}
-
 /// A `MetaM` wrapper of a continuation of a telescope's free variables and body.
 type Wrap2 = Arc<dyn Fn(&mut MetaM<'_>, &[Obj], Inner2<'_>) -> MetaResult<Obj> + Send + Sync>;
 

@@ -89,7 +89,8 @@ impl<T: Value> ListApi<T> for List<T> {
         Lean::from_obj(Obj::boxed(0))
     }
     fn cons(head: T, tail: Self) -> Self {
-        Lean::from_obj(Obj::new_ctor(1, [head.into_obj(), tail.into_obj()], 0).finish())
+        let made = slean_base::term_objects::cons(head.into_obj(), tail.into_obj());
+        Lean::from_obj(Obj::of_ctor(made))
     }
     fn is_nil(&self) -> bool {
         matches!(self.view(), ListView::Nil)

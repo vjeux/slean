@@ -272,6 +272,15 @@ pub fn budget() -> usize {
     process().cap().min(at_most())
 }
 
+/// How many of `of` processors have nothing to do now: those, less the threads that the system counts as runnable (`/proc/loadavg`'s fourth
+/// field, this one included). What's worth a thread only then asks it, and takes nothing from others on a machine that is fully busy, as in a
+/// parallel build. `None` where the system doesn't tell.
+pub fn idle(of: usize) -> Option<usize> {
+    let load = std::fs::read_to_string("/proc/loadavg").ok()?;
+    let runnable = load.split_whitespace().nth(3)?.split('/').next()?;
+    Some(of.saturating_sub(runnable.parse().ok()?))
+}
+
 /// How many workers `items` items of work get at most, each holding `bytes_per_worker` bytes (0:
 /// threads alone count): the budget's threads, the items and what the process's memory holds (its
 /// total, slean-base's `mem::total`: the workers' own memory is part of what is used once they

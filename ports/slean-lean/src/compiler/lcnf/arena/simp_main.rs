@@ -246,6 +246,9 @@ impl ASimp {
                     }
                 }
                 let (params, value, f_type) = self.instantiate(m, &decl, code, &us)?;
+                if let Some(dump) = &mut self.dump {
+                    dump.put_in(&decl_name, params, value);
+                }
                 self.inline += 1;
                 Ok(Some(Candidate {
                     params,
@@ -386,6 +389,9 @@ impl ASimp {
                 return Ok(None);
             }
             let (params, value, _) = self.instantiate(m, &decl, code.clone(), &us)?;
+            if let Some(dump) = &mut self.dump {
+                dump.put_in(&decl_name, params, value);
+            }
             match self.proj_spine(m, params, value, &args, &mut projs, decls)? {
                 Some(SpineExit::Done(f)) => return Ok(Some(f)),
                 Some(SpineExit::Var(f)) => {
@@ -964,6 +970,7 @@ impl ASimp {
                 .get(nat(cv.num_params()) + nat(i))
                 .cloned()
                 .unwrap_or(ArgN::Erased);
+            self.did("constructor-field");
             return Ok(Some(match arg {
                 ArgN::Var(f) => {
                     let empty = self.a.mk_args([]);
@@ -985,6 +992,7 @@ impl ASimp {
                         .cloned()
                         .collect();
                     let all = self.a.mk_args(all);
+                    self.did("applied-twice");
                     return Ok(Some(Val::Var(f, all)));
                 }
                 Val::Const(n, us, args2) if !args.is_empty() => {
@@ -996,6 +1004,7 @@ impl ASimp {
                         .cloned()
                         .collect();
                     let all = self.a.mk_args(all);
+                    self.did("applied-twice");
                     return Ok(Some(Val::Const(n, us, all)));
                 }
                 Val::Erased => return Ok(Some(Val::Erased)),
@@ -1007,6 +1016,7 @@ impl ASimp {
             && self.ctor_val(m, n).is_some()
             && let Some(f) = self.simp_ctor_discr_core(m, val)?
         {
+            self.did("constructor-again");
             let empty = self.a.mk_args([]);
             return Ok(Some(Val::Var(f, empty)));
         }
@@ -1020,6 +1030,10 @@ impl ASimp {
                 .get()
         {
             crate::compiler::lcnf::names_here::implements(m, n, new)?;
+            self.did("implemented-by");
+            if let Some(dump) = &mut self.dump {
+                dump.implemented_by(n, new);
+            }
             return Ok(Some(Val::Const(new.clone(), us.clone(), *args)));
         }
         Ok(None)
@@ -1064,6 +1078,7 @@ impl ASimp {
         if eqv.is_empty() {
             return alts;
         }
+        self.did("equal-alternatives");
         self.mark_simplified();
         if let AltN::Alt(_, ps, _) = root {
             self.a.erase_params(ps);
@@ -1120,6 +1135,7 @@ impl ASimp {
         if !self.should_inline_local(m, j) {
             return Ok(None);
         }
+        self.did("put-in-jp");
         self.mark_simplified();
         let args: Vec<ArgN> = self.a.args_of(args).to_vec();
         Ok(Some(self.beta_reduce(m, params, body, &args, false)?))

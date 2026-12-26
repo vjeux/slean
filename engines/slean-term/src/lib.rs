@@ -58,6 +58,7 @@ mod local;
 mod mapped;
 mod mdata;
 mod node;
+pub mod objects;
 pub mod rows;
 mod store;
 mod subst_memo;

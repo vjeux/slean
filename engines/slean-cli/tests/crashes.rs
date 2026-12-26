@@ -1,5 +1,6 @@
 //! spec 004 FR86, FR88: a process of slean's that crashes, or runs on another toolchain's library, leaves a line in the file that
-//! `SLEAN_INTERNAL_CRASHES` names; and one that writes into what an import built crashes (spec 003 FR33). On slean's toolchain.
+//! `SLEAN_INTERNAL_CRASHES` names; and one that writes into what an import built crashes (spec 003 FR33). And what an import leaves to be made
+//! isn't made for a file that doesn't read it (spec 017 FR59). On slean's toolchain.
 
 use std::path::{Path, PathBuf};
 
@@ -324,4 +325,61 @@ fn a_process_on_another_toolchains_library_leaves_a_line() {
         left("lean", &["A.lean"], &[("LEAN_SYSROOT", &stock)]),
         Vec::<String>::new()
     );
+}
+
+/// spec 017 FR59: an import leaves entries of its modules to be made by whoever reads them, and a file that reads none of them makes none, nor
+/// does its metaprogram that walks into the environment's objects: a hypothesis taken apart, tactics of slean's own code, an instance derived.
+/// (One question that took a name for an environment had all 31,832 arrays of them made, 3 s of processor time and 1 GB, in any file with `cases`
+/// in a metaprogram. Every answer was right.)
+#[test]
+fn a_file_makes_no_entries_that_it_doesn_t_read() {
+    let Some(toolchain) = slean_test_env::slean_toolchain() else {
+        return;
+    };
+    let text = r#"import Lean
+open Lean Meta Elab Tactic
+
+axiom ex : ∃ n : Nat, n = n
+
+run_meta do
+  let goal ← mkFreshExprSyntheticOpaqueMVar (mkConst ``True)
+  let (h, g) ← goal.mvarId!.note `h (mkConst ``ex)
+  let #[sub] ← g.cases h | failure
+  sub.mvarId.assign (mkConst ``True.intro)
+
+inductive Tree (α : Type) where
+  | leaf
+  | node (l : Tree α) (a : α) (r : Tree α)
+  deriving Repr, BEq
+
+elab "takes_it_apart" : tactic => do
+  let g ← getMainGoal
+  g.withContext do
+    let (h, g) ← g.note `h (mkConst ``ex)
+    let #[sub] ← g.cases h | failure
+    replaceMainGoal [sub.mvarId]
+
+example : True := by takes_it_apart; trivial
+theorem one (a b : Nat) (h : a < b) : a + 1 ≤ b := by omega
+theorem two (xs : List Nat) : (xs ++ []).length = xs.length := by simp
+theorem three (a b c : Nat) (h : a = b) (h' : b = c) : a = c := by grind
+example (a b : Nat) : a + b = b + a := by exact?
+#print axioms three
+#eval (Tree.leaf : Tree Nat)
+"#;
+    let dir = std::env::temp_dir().join(format!("slean-entries-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let dir = Dir(dir);
+    let log = dir.0.join("made");
+    std::fs::write(dir.0.join("A.lean"), text).unwrap();
+    let ran = slean_test_env::slean_tool(&toolchain, "lean")
+        .arg("A.lean")
+        .current_dir(&dir.0)
+        .env("SLEAN_LOG", format!("deferred-entries={}", log.display()))
+        .output()
+        .unwrap();
+    assert!(ran.status.success(), "{ran:?}");
+    let made = std::fs::read_to_string(&log).unwrap_or_default();
+    assert_eq!(made, "", "what was made whole");
 }

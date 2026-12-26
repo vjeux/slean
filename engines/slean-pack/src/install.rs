@@ -124,7 +124,7 @@ impl Raw {
             let bad = |e| Error::Pack(path.to_path_buf(), e);
             let pack = Pack::of_file(map, self.at).map_err(bad)?;
             match self.sealed || is_whole(&self.raw, &pack) {
-                true => Ok(pack),
+                true => Ok(pack.from_file(&self.raw)),
                 false => Err(bad(raw::Error::Altered))?,
             }
         })
@@ -215,7 +215,7 @@ fn open_with(path: &Path, homes: Homes<'_>) -> Result<Arc<Pack>, Arc<Error>> {
     }
 }
 
-/// Whether the file at `path` is a compact pack.
+/// Whether the pack at `path` is a compact one.
 pub fn is_compact_file(path: &Path) -> Result<bool, Error> {
     Ok(look(path)?.1.is_some())
 }
@@ -286,28 +286,35 @@ fn hex(b: &[u8]) -> String {
 }
 
 /// The file at `path`, and what it claims to be when it's a compact pack.
+///
+/// One that is long enough for a pack and doesn't begin as one is an error, found without a mapping of it. Each import asks this of every
+/// module's `.ir` file, a stock toolchain's in most projects; and as a mapping goes away, every processor that runs another of the
+/// process's threads is interrupted.
 fn look(path: &Path) -> Result<(Opened, Option<Claims>), Error> {
     let at = |e| Error::Io(path.to_path_buf(), e);
     let file = file::open(path).map_err(at)?;
-    let claims = claims(&file).map_err(at)?;
+    let mut head = vec![0u8; HEADER_LEN];
+    let claims = match file.read_whole_at(&mut head, 0) {
+        Ok(()) if !raw::is_pack(&head) => {
+            return Err(Error::Pack(path.to_path_buf(), raw::Error::no_pack()));
+        }
+        Ok(()) if compact::is_compact(&head) => Some(claims(&file, head).map_err(at)?),
+        // Shorter than a header: not a pack, which its reader reports.
+        Err(e) if e.kind() != io::ErrorKind::UnexpectedEof => return Err(at(e)),
+        _ => None,
+    };
     Ok((file, claims))
 }
 
-fn claims(file: &Opened) -> io::Result<Option<Claims>> {
-    let mut head = vec![0u8; HEADER_LEN];
-    match file.read_whole_at(&mut head, 0) {
-        Ok(()) if compact::is_compact(&head) => {}
-        // Shorter than a header: not a pack, which its reader reports.
-        Err(e) if e.kind() != io::ErrorKind::UnexpectedEof => return Err(e),
-        _ => return Ok(None),
-    }
+/// What the compact pack `file`, whose header is `head`, claims to be.
+fn claims(file: &Opened, mut head: Vec<u8>) -> io::Result<Claims> {
     let sections = u32::from_le_bytes(head[84..88].try_into().expect("4 bytes"));
     // (no pack has as many, or a directory that its file ends in: one that says so doesn't open)
     let end = file.id().size().min(1 << 30) as usize;
     let end = end.min(HEADER_LEN + sections.min(1 << 10) as usize * DIR_ENTRY_LEN);
     head.resize(end.max(HEADER_LEN), 0);
     file.read_whole_at(&mut head[HEADER_LEN..], HEADER_LEN as u64)?;
-    Ok(Some(Claims(head)))
+    Ok(Claims(head))
 }
 
 /// The raw pack for `path`, unpacked if it's not there yet.
@@ -573,6 +580,41 @@ mod tests {
     /// What is read of the pack at `path`.
     fn read(path: &Path, homes: Homes<'_>) -> Result<Vec<u8>, Arc<Error>> {
         open_with(path, homes).map(|pack| pack.bytes().to_vec())
+    }
+
+    /// spec 017 FR84: a file that doesn't begin as a pack is none by its first bytes: it isn't mapped, and what's said of it is what its
+    /// reader says. One that is shorter than a pack's header is told by its length.
+    #[test]
+    #[cfg(target_os = "linux")]
+    fn a_file_that_begins_as_no_pack_is_not_mapped() {
+        let d = scratch("no-pack");
+        let homes: Homes<'_> = &[&|| None];
+        let mapped = |path: &Path| {
+            let map = std::fs::read_to_string("/proc/self/maps").unwrap();
+            map.contains(&*path.canonicalize().unwrap().to_string_lossy())
+        };
+        for (name, bytes) in [
+            ("M.ir", vec![b'o'; HEADER_LEN]),
+            ("Big.ir", vec![0; 1 << 20]),
+            ("Short.ir", vec![b'o'; HEADER_LEN - 1]),
+        ] {
+            let path = d.join(name);
+            std::fs::write(&path, &bytes).unwrap();
+            let held = file::open(&path).unwrap().mapped().unwrap();
+            let its_reader = Pack::of_bytes(held.to_vec()).err().unwrap();
+            drop(held);
+            let said = read(&path, homes).unwrap_err();
+            assert_eq!(said.of_pack(), Some(&its_reader), "{name}");
+            let is_long = bytes.len() >= HEADER_LEN;
+            assert_eq!(look(&path).is_err(), is_long, "{name}");
+            assert!(!mapped(&path));
+        }
+        let pack = d.join("P.slean");
+        std::fs::write(&pack, sample()).unwrap();
+        let open = open_with(&pack, homes).unwrap();
+        assert!(mapped(&pack), "a pack is");
+        drop(open);
+        std::fs::remove_dir_all(&d).unwrap();
     }
 
     /// spec 017 FR52: a compact pack read for the first time is unpacked in place, byte for byte

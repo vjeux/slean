@@ -136,8 +136,7 @@ pub fn get_run(opts: ShellOptions) -> bool {
     boxed
 )]
 pub fn get_profiler(opts: ShellOptions) -> bool {
-    let p = crate::lean_globals::lean::util::profile::PROFILER.get();
-    crate::data::data::options::get(opts.lean_opts(), p)
+    crate::data::util::profile::is_on(opts.lean_opts())
 }
 
 /// `opts.numThreads` (`lean_shell_options_get_num_threads`).

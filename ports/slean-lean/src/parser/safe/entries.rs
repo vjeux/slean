@@ -171,11 +171,6 @@ pub fn parser_state_all_errors(x0: ParserState) -> LArray<Prod<PosRaw, Prod<Synt
     a
 }
 
-/// `Lean.Parser.ParserState.mkEOIError`.
-pub fn parser_state_mk_eoi_error(x0: ParserState, x1: List<LString>) -> ParserState {
-    t::mk_eoi_error(x0, x1)
-}
-
 /// `Lean.Parser.ParserState.mkError`.
 #[lean_obj::lean_export("Lean.Parser.ParserState.mkError")]
 pub fn parser_state_mk_error(x0: ParserState, x1: LString) -> ParserState {

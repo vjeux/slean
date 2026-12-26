@@ -180,6 +180,40 @@ fn created_as(store: &Store, key: &Obj) -> (usize, u64) {
 static CREATING: crate::build::creating::Creating<(usize, u64)> =
     crate::build::creating::Creating::new();
 
+/// The target whose making asks for the one on top of `stack`: the one below it.
+fn asked_by(stack: &Obj) -> Option<&Obj> {
+    keys_of(stack).iter().nth(1)
+}
+
+/// Notes that the making of a target asks for another one, the last two on `stack`, for whoever would wait for either ([`fetch_or_create`]).
+fn note_asked(stack: &Obj, store: &Store) {
+    if let (Some(key), Some(by)) = (keys_of(stack).iter().next(), asked_by(stack)) {
+        CREATING.asks(created_as(store, by), created_as(store, key));
+    }
+}
+
+/// Whether the facet `facet` is Lake's own: the workspace's table `here` has it as Lake's own, `lakes`, has it. (A lakefile's facet can take
+/// one's name.)
+fn is_lakes_own(facet: &Name, here: &Obj, lakes: &Obj) -> bool {
+    let of = |table| crate::config::config_target::name_map_get(table, facet);
+    of(here).zip(of(lakes)).is_some_and(|(a, b)| a.ptr_eq(b))
+}
+
+/// Whether the target on top of `stack` and the one whose making asks for it are both facets of Lake's own, by `is_own`.
+///
+/// What such a facet gives has no job in it (`no_facet_of_lakes_own_gives_a_job`), and its making waits for no job but those that it began or
+/// fetched. So where the first one's job is done, the second one's making waits for nothing more of it, whatever is left of the first one's
+/// making (spec 031 FR142); and who would wait for the first one's making has nothing to wait for.
+fn is_among_lakes_own(stack: &Obj, is_own: impl Fn(&Name) -> bool) -> bool {
+    let is_own = |key: &Obj| {
+        let c = key.ctor().expect("a BuildKey");
+        c.tag() == 4 && is_own(Name::cast_ref(c.field(1)))
+    };
+    let mut last = keys_of(stack).iter();
+    let mut next_is = || last.next().is_some_and(is_own);
+    next_is() && next_is()
+}
+
 /// `fetchOrCreate' key create` (v4.37, `(← readThe BuildStoreRef).fetchOrCreate key create`) in
 /// `FetchM`: the store's job of the key, else `create` run (over the log) and its job stored,
 /// unless a racing create stored one meanwhile, whose job is returned instead
@@ -189,23 +223,40 @@ static CREATING: crate::build::creating::Creating<(usize, u64)> =
 /// plugin's shared library, linked three times over itself while a module loaded it). `stack` is the call stack with the
 /// key on it: a fetch that the job being created waits for doesn't wait, but creates the job too, as Lake does, which
 /// finds the cycle.
+///
+/// A job that's done is taken without [`CREATING`], and among Lake's own facets nobody notes who asked for it ([`is_among_lakes_own`]): each
+/// module asks for two jobs of each module below it, millions of questions in a large build, and one lock for all of them stopped most of its
+/// modules.
 fn fetch_or_create(
     key: Obj,
     create: impl FnOnce(Obj) -> Obj,
     stack: &Obj,
     store: &Store,
+    ctx: &Obj,
     log: Obj,
 ) -> Obj {
     use crate::build::creating::Got;
+    let find = || crate::build::store::fetch_q(&key, store);
+    let done = find().filter(crate::build::job_monad::is_done);
+    let is_own = |facet: &Name| {
+        let lakes = crate::build::init_facets::init_facet_configs();
+        is_lakes_own(facet, field(field(ctx, 1), 6), &lakes)
+    };
+    if done.is_none() || !is_among_lakes_own(stack, is_own) {
+        note_asked(stack, store);
+    }
+    if let Some(job) = done {
+        return eresult(0, job, log);
+    }
     let me = created_as(store, &key);
-    let by = keys_of(stack).iter().nth(1).map(|k| created_as(store, k));
+    let by = asked_by(stack).map(|k| created_as(store, k));
     let log = std::cell::Cell::new(Some(log));
     // The job `storeAndReturn` returned: the created one, or a racing create's.
     let stored = std::cell::Cell::new(None);
     let got = CREATING.find_or_create(
         me,
         by.as_ref(),
-        || crate::build::store::fetch_q(&key, store),
+        find,
         || create(log.take().expect("the log")),
         |res| {
             let c = res.ctor().expect("an EResult");
@@ -255,7 +306,7 @@ pub fn fetch_or_create_prime(
             Obj::boxed(0),
         ])
     };
-    fetch_or_create(key, run, stack, store, log)
+    fetch_or_create(key, run, stack, store, ctx, log)
 }
 
 /// `recBuildWithIndex info`: a target's declaration (an opaque target's fetch function,
@@ -311,6 +362,7 @@ pub fn rec_build_with_index(
                 },
                 stack,
                 store,
+                ctx,
                 log,
             )
         } else {
@@ -352,8 +404,9 @@ pub fn rec_build_with_index(
         let memoize = config.ctor().expect("a FacetConfig").u8(1) != 0;
         if memoize {
             let key = Obj::new_ctor(4, [target, facet.into_obj()], 0).finish();
-            fetch_or_create(key, |log| run(&act, log), stack, store, log)
+            fetch_or_create(key, |log| run(&act, log), stack, store, ctx, log)
         } else {
+            note_asked(stack, store);
             run(&act, log)
         }
     }
@@ -374,7 +427,7 @@ pub fn rec_fetch_with_index(
     log: Obj,
 ) -> Obj {
     let key = build_info_key(&info);
-    fetch_acyclic(key, stack, store, log, |recurse, stack, log| {
+    fetch_acyclic(key, stack, log, |recurse, stack, log| {
         rec_build_with_index(info, recurse, pkg, stack, store, ctx, log)
     })
 }
@@ -391,6 +444,7 @@ pub(crate) fn fetch_beside(
     what: &str,
     stack: &Obj,
     store: &Store,
+    ctx: &Obj,
     log: Obj,
     create: impl FnOnce(Obj, &Obj, Obj) -> Obj,
 ) -> Obj {
@@ -402,8 +456,9 @@ pub(crate) fn fetch_beside(
             Name::str(n, LString::new(s))
         });
     let key = Obj::new_ctor(4, [c.field(0).clone(), facet.into_obj()], 0).finish();
-    fetch_acyclic(key.clone(), stack, store, log, |recurse, stack, log| {
-        fetch_or_create(key, |log| create(recurse, stack, log), stack, store, log)
+    fetch_acyclic(key.clone(), stack, log, |recurse, stack, log| {
+        let create = |log| create(recurse, stack, log);
+        fetch_or_create(key, create, stack, store, ctx, log)
     })
 }
 
@@ -422,7 +477,7 @@ pub(crate) fn fetch_content(
         .fold(Name::anonymous(), |n, s| Name::str(n, LString::new(s)));
     let of = Name::anonymous().into_obj();
     let key = Obj::new_ctor(3, [of, name.into_obj()], 0).finish();
-    fetch_acyclic(key.clone(), stack, store, log, |fetch, stack, log| {
+    fetch_acyclic(key.clone(), stack, log, |fetch, stack, log| {
         let create = |log| {
             let nil = crate::build::trace::build_trace_nil(LString::new("<nil>"));
             let pkg = LOption::none();
@@ -437,7 +492,7 @@ pub(crate) fn fetch_content(
             );
             eresult(0, job, log)
         };
-        fetch_or_create(key, create, stack, store, log)
+        fetch_or_create(key, create, stack, store, ctx, log)
     })
 }
 
@@ -457,19 +512,14 @@ fn shown(key: Obj) -> Obj {
     key
 }
 
-/// `recFetchAcyclic`: `build` run with `key` on the call stack, unless it is there already. The target whose making
-/// asks, the last on the stack, is noted to need this one ([`fetch_or_create`]).
+/// `recFetchAcyclic`: `build` run with `key` on the call stack, unless it is there already.
 fn fetch_acyclic(
     key: Obj,
     stack: &Obj,
-    store: &Store,
     log: Obj,
     build: impl FnOnce(Obj, &Obj, Obj) -> Obj,
 ) -> Obj {
     let parents = keys_of(stack);
-    if let Some(by) = parents.iter().next() {
-        CREATING.asks(created_as(store, by), created_as(store, &key));
-    }
     let on_stack = parents.iter().any(|k| key_cmp(k, &key) == Ordering::Equal);
     if on_stack {
         let mut cycle = vec![key.clone()];
@@ -653,4 +703,139 @@ pub fn inst_monad_cycle_rec_build_t(monad: impl Value, err: impl Value) -> Obj {
     })
     .into_obj();
     Obj::new_ctor(0, [stack, throw], 0).finish()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::build::init_facets::dname_map_insert;
+    use std::sync::mpsc::channel;
+    use std::time::Duration;
+
+    fn name(s: &str) -> Obj {
+        Name::str(Name::anonymous(), LString::new(s)).into_obj()
+    }
+
+    /// The key of a package's target, and of a facet of it.
+    fn target(s: &str) -> Obj {
+        Obj::new_ctor(3, [name("pkg"), name(s)], 0).finish()
+    }
+    fn facet(of: &str, facet: &str) -> Obj {
+        Obj::new_ctor(4, [target(of), name(facet)], 0).finish()
+    }
+
+    fn stack(keys: &[Obj]) -> Obj {
+        lean_types::List::from_vec(keys.to_vec()).into_obj()
+    }
+
+    /// spec 031 FR142: whoever asks for a job that's done has it, though another fetch holds what tells who makes which target.
+    #[test]
+    fn a_job_that_is_done_waits_for_nobody() {
+        let key = target("t");
+        let task = lean_obj::LTask::pure(eresult(0, Obj::boxed(0), Obj::boxed(0))).into_obj();
+        let job = Obj::new_ctor(0, [task, Obj::boxed(0), name("")], 1).finish();
+        let none = Obj::boxed(1);
+        let jobs = slean_rt::containers::tree_map::raw::insert(&key_cmp, none, key.clone(), job);
+        let store = lean_obj::monad::LeanRef::alloc(jobs).as_obj().clone();
+        let (holds, is_held) = channel();
+        let (found, is_found) = channel();
+        let other = slean_base::thread::spawn(move || {
+            let find = || {
+                holds.send(()).unwrap();
+                Some(is_found.recv_timeout(Duration::from_secs(20)).is_ok())
+            };
+            CREATING.find_or_create((0, 0), None, find, || (), |()| ())
+        });
+        is_held.recv().unwrap();
+        let make = |_| panic!("it's there");
+        let store = Store::cast_ref(&store);
+        let on = stack(&[key.clone()]);
+        let got = fetch_or_create(key, make, &on, store, &Obj::boxed(0), Obj::boxed(0));
+        found.send(()).unwrap();
+        assert_eq!(got.ctor().unwrap().tag(), 0);
+        let waited = !matches!(
+            other.join().unwrap(),
+            crate::build::creating::Got::Found(true)
+        );
+        assert!(!waited, "until the other fetch was done");
+    }
+
+    /// spec 031 FR142: that nobody notes who asks is for Lake's own facets alone: neither for a target, nor for a facet of a lakefile's, whether
+    /// it has a name of its own or takes one of Lake's; and only where both are, the one that's asked for and the one that asks.
+    #[test]
+    fn a_lakefile_s_facet_is_none_of_lakes_own() {
+        let config = |n: usize| Obj::new_ctor(0, [Obj::boxed(n)], 0).finish();
+        let with = |table: Obj, facet: &str, n| dname_map_insert(name(facet), config(n), table);
+        let lakes = with(with(Obj::boxed(1), "olean", 1), "input", 2);
+        let here = with(with(lakes.clone(), "input", 3), "docs", 4);
+        let is_own = |facet: &Name| is_lakes_own(facet, &here, &lakes);
+        let own = |keys: &[Obj]| is_among_lakes_own(&stack(keys), is_own);
+        let olean = || facet("a", "olean");
+        assert!(own(&[olean(), facet("b", "olean")]));
+        assert!(own(&[olean(), facet("b", "olean"), target("t")]));
+        for other in [
+            facet("a", "input"),
+            facet("a", "docs"),
+            facet("a", "none"),
+            target("a"),
+        ] {
+            assert!(!own(&[olean(), other.clone()]));
+            assert!(!own(&[other, olean()]));
+        }
+        assert!(!own(&[olean()]), "asked by nobody's making");
+    }
+
+    /// spec 031 FR142: what Lake's own facets give, by Lean's sources: types that were looked through, all that they're made of, for a job, a task
+    /// or a promise. (`Opaque` is one that nobody can take anything out of.) A Lean version that brings another one has to have it looked
+    /// through, and put here.
+    #[test]
+    fn no_facet_of_lakes_own_gives_a_job() {
+        const WITHOUT: &[&str] = &[
+            "Array FilePath",
+            "Array Module",
+            "Array Package",
+            "Bool",
+            "BuildTrace",
+            "Dynlib",
+            "FilePath",
+            "Hash",
+            "ImportArtifacts",
+            "ModuleExportInfo",
+            "ModuleHeader",
+            "ModuleImportInfo",
+            "ModuleInput",
+            "ModuleLinkInfo",
+            "ModuleMetaExportInfo",
+            "ModuleOutputArtifacts",
+            "ModulePreSetup",
+            "ModuleSetup",
+            "Opaque",
+            "Unit",
+        ];
+        fn lean_files(dir: &std::path::Path, all: &mut Vec<String>) {
+            for e in std::fs::read_dir(dir).unwrap().map(Result::unwrap) {
+                match e.path() {
+                    p if p.is_dir() => lean_files(&p, all),
+                    p if p.extension().is_some_and(|x| x == "lean") => {
+                        all.push(std::fs::read_to_string(p).unwrap())
+                    }
+                    _ => {}
+                }
+            }
+        }
+        let lake = concat!(env!("CARGO_MANIFEST_DIR"), "/../../stdlib/src/lake/Lake");
+        let mut sources = Vec::new();
+        lean_files(lake.as_ref(), &mut sources);
+        let lines = sources.iter().flat_map(|s| s.lines());
+        let lines = lines.map(|l| l.strip_prefix("public ").unwrap_or(l));
+        let facets = lines.filter(|l| l.starts_with("builtin_facet "));
+        let mut many = 0;
+        for f in facets {
+            let (_, gives) = f.split_once(" => ").expect("its type");
+            assert!(WITHOUT.contains(&gives), "{f}");
+            many += 1;
+        }
+        // (Lean v4.33.1 has 57)
+        assert!(many > 50, "{many}: they're declared in another way");
+    }
 }

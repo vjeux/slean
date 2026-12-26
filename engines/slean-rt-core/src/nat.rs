@@ -83,6 +83,19 @@ pub fn alloc_mpz(neg: bool, limbs: &[u64]) -> lean_obj_res {
     }
 }
 
+/// The number `o` says the size in its header that Lean's compactor writes, its limbs counted in: it's one that an import has made, and
+/// [`set_heap_mpz_header`] says who sees that.
+///
+/// # Safety
+/// `o` came from `alloc_mpz`, and only the caller has it.
+pub unsafe fn mark_mpz_imported(o: *mut lean_object) {
+    unsafe {
+        let limbs = (*(o as *mut mpz_object)).m_alloc as usize;
+        // (its lowest 16 bits, as the compactor's own header has them)
+        (*o).m_cs_sz = (MPZ_HEADER + 8 * limbs) as u16;
+    }
+}
+
 /// # Safety
 /// `o` came from `alloc_mpz`, is referenced no more and was not freed before.
 pub unsafe fn free_mpz(o: *mut lean_object) {

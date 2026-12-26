@@ -9,7 +9,7 @@
 //! final diagnostics are published when it ends, and a difference from the fast report turns the
 //! fast path off for the worker's life. The decisions are slean-reuse's.
 
-use crate::reuse::batch::{Recordings, merged, settled_recordings};
+use crate::reuse::batch::{Recordings, settle};
 use crate::reuse::shift::{Said, Shift, line_of};
 use crate::reuse::{fast, lean as rl};
 use lean_obj::monad::LeanRef;
@@ -433,7 +433,6 @@ fn decide(
     }
     let i = oc.begin(nc.cmds.iter().map(|c| c.stx())).min(edited);
     let shift = Shift::of(old_text, new_text, &e, spans[i].0, spans[j].0)?;
-    let replaced = recorded(&spans[i..j], "an edited command")?;
     if nc.cmds[i..k].iter().any(rl::parse_logged) {
         return Err("an edited command does not parse".into());
     }
@@ -446,18 +445,14 @@ fn decide(
         .map(|c| c.stx().as_obj().clone())
         .collect();
     // A newer version's decision started, or the client went away: no one waits for this one.
-    let new_recs = settled_recordings(&stxs, Duration::from_secs(2), || {
+    settle(&stxs, Duration::from_secs(2), || {
         FAST.get().generation.load(Ordering::Relaxed) != generation
             || slean_rt::session::interrupted()
     })?;
-    let old_rec = merged(&replaced);
-    let new_rec = merged(&new_recs);
     let effects = rl::changes(
         &oc.state_before(i),
         &oc.state_before(j),
         &nc.state_before(k),
-        Some(&old_rec),
-        Some(&new_rec),
         shift.moved(old_text.len(), new_text.len()),
     )?;
     let changed = &effects.changed;
@@ -517,13 +512,6 @@ fn decide(
         return Err(format!(
             "a later message may print differently ({name} changed)"
         ));
-    }
-    if effects.dedup_changed
-        && spans[j..last]
-            .iter()
-            .any(|&(s, end)| old_text[s..end].contains("extraModUses"))
-    {
-        return Err("a later command may trace extraModUses".into());
     }
     if effects.names_moved && rl::shows_fresh_names(&later_text) {
         return Err("fresh names moved and a later message shows one".into());

@@ -9,7 +9,7 @@
 
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, LString, Nat, Obj, Value};
-use lean_types::compat::{env_ext_name, write_log_decl};
+use lean_types::compat::write_log_decl;
 use lean_types::init::prelude::{Inhabited, Name};
 use lean_types::lean::env_extension::MapDeclarationExtension;
 use lean_types::lean::environment::{
@@ -35,7 +35,7 @@ fn simple(ext: &Obj) -> &Simple {
 pub(super) fn ext_fp<A: Value, B: Value, S: Value>(
     ext: &PersistentEnvExtension<A, B, S>,
 ) -> slean_record::Fp {
-    slean_record::keyed::ext_fp(&env_ext_name(ext.to_env_extension()))
+    crate::env::environment::ext_key(ext.to_env_extension())
 }
 /// A keyed read of `ext` at `decl`. The extension's fingerprint (a blake3 hash of its name) is
 /// computed only while a frame records: computed on every call it was 1% of core/simp in plain
@@ -52,11 +52,14 @@ fn write_key<A: Value, B: Value, S: Value>(
     ext: &PersistentEnvExtension<A, B, S>,
     decl: &Name,
     entry: &Obj,
+    asked: bool,
 ) {
     if slean_record::recording_enabled() {
-        let fp = ext_fp(ext);
-        crate::reuse::kept::look(crate::reuse::kept::Whom::Extension(fp), entry, || None);
-        slean_record::keyed::write(fp, decl, entry);
+        let ext = PersistentEnvExtension::<Obj, Obj, Obj>::cast_ref(ext.as_obj());
+        match crate::env::environment::look_at_added(ext, entry, asked) {
+            true => slean_record::keyed::write(ext_fp(ext), decl, entry),
+            false => slean_record::write_ext(ext_fp(ext)),
+        }
     }
 }
 
@@ -343,7 +346,7 @@ pub fn tag(ext: Obj, environment: LeanEnvironment, decl: Name) -> LeanEnvironmen
     }
 
     // `ext.addEntry (asyncDecl := declName) (log := .decl declName) env declName`
-    write_key(&pext, &decl, decl.obj());
+    write_key(&pext, &decl, decl.obj(), true);
     let mode = pext.to_env_extension().async_mode().clone();
     slean_record::unrecorded(|| {
         crate::env::environment::add_entry(
@@ -449,9 +452,9 @@ pub fn map_insert(
         }
     }
     // `ext.addEntry (asyncDecl := declName) (log := .decl declName) env (declName, val)`
-    write_key(&pext, &decl, &val);
-    let mode = pext.to_env_extension().async_mode().clone();
     let entry = Prod::new(decl.clone(), val);
+    write_key(&pext, &decl, entry.as_obj(), !allow_overwrite);
+    let mode = pext.to_env_extension().async_mode().clone();
     slean_record::unrecorded(|| {
         crate::env::environment::add_entry(
             ::lean_obj::retype(pext),

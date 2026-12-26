@@ -13,6 +13,7 @@ mod compiler_ir_compiler_ir_emit_util;
 mod compiler_ir_compiler_ir_llvm_natives;
 mod compiler_ir_compiler_two_of_a_name;
 mod compiler_lcnf_lctx_store;
+mod core_forked_state;
 mod core_rt_defaults;
 mod data_big_numbers;
 mod data_data_json;
@@ -36,6 +37,9 @@ mod elab_scoped;
 mod env_const_trie;
 mod env_digest_of;
 mod env_fs_view;
+mod env_import_needs;
+#[cfg(all(target_os = "linux", target_arch = "x86_64"))]
+mod env_late_terms;
 mod env_native_slean;
 mod env_pack_read;
 mod env_session_base;

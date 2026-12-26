@@ -37,12 +37,36 @@ fn max_heartbeats(opts: &Options) -> usize {
 }
 /// `kernelMaxRecDepth opts` (private, Lean/AddDecl.lean): `maxRecDepth`, or 0 (no limit) when it
 /// does not fit a `USize`.
-fn kernel_max_rec_depth(opts: &Options) -> usize {
+fn max_rec_depth(opts: &Options) -> usize {
     let n = crate::data::data::options::get(
         opts,
         crate::lean_globals::lean::util::rec_depth::MAX_REC_DEPTH.get(),
     );
     n.to_u64().map_or(0, |v| v as usize)
+}
+
+/// Whether somebody asks what each check does: what it takes, or which definitions it unfolds.
+fn is_watched(opts: &Options) -> bool {
+    let traced = crate::lean_globals::lean::util::trace::TRACE_PROFILER.get();
+    crate::data::util::profile::is_on(opts)
+        || crate::data::data::options::get(opts, traced)
+        || crate::env::core_m::get_diag(opts)
+}
+
+/// spec 014 FR107: from now on `decl`, where it's a theorem, can be checked beside another one. Its turn is sure to come. (Who asks what a check
+/// does is told of one in its turn.)
+fn hand_over(decl: &Declaration, opts: &Options, cancel_tk: &CancelToken) {
+    use lean_types::lean::declaration::DeclarationView;
+    if !matches!(decl.view(), DeclarationView::ThmDecl { .. }) {
+        return;
+    }
+    // (a look at an option makes objects, which the elaborator's heartbeats count and stock Lean's don't)
+    let heartbeats = slean_leanobj::abi::heartbeats();
+    if !skip_kernel_tc(opts) && !is_watched(opts) {
+        let limits = (max_heartbeats(opts), max_rec_depth(opts));
+        slean_kernel_lean::ahead::ask(decl, limits.0, limits.1, Some(cancel_tk.as_obj()));
+    }
+    slean_leanobj::abi::set_heartbeats(heartbeats);
 }
 
 /// `Environment.addDeclAux env opts decl cancelTk?`.
@@ -55,7 +79,7 @@ pub fn add_decl_aux(
     crate::env::environment::add_decl_core(
         env,
         max_heartbeats(opts),
-        kernel_max_rec_depth(opts),
+        max_rec_depth(opts),
         decl,
         cancel_tk_q,
         !skip_kernel_tc(opts),
@@ -655,6 +679,7 @@ fn add_decl_core_body(
     if crate::env::core_m_ops::elab_async(&opts) {
         use lean_types::lean::language::basic::{SnapshotTask, SnapshotTaskApi};
         let tk = slean_init::system::init::system::cancel_token::new();
+        let theorem = decl.clone();
         let act = lean_obj::closure::Closure::from_monadic_fn_with::<lean_types::monad::CoreFamily>(
             vec![decl.into_obj(), res.clone().into_obj()],
             1,
@@ -675,6 +700,8 @@ fn add_decl_core_body(
             LOption::some(tk.clone()),
             desc,
         )?;
+        hand_over(&theorem, &opts, &tk);
+        drop(theorem);
         let t = slean_rt::task_reads::by_ports(|| {
             lean_types::externs::init::system::io::base_io_map_task::<Obj, Obj>(
                 check_act,
@@ -729,10 +756,7 @@ fn add_decl_core_do_add_and_commit(
 pub fn add_decl_core_do_add(m: &mut CoreM<'_>, decl: Declaration) -> Result<Obj, CoreException> {
     // `profileitM Exception "type checking" (← getOptions) do withTraceNode `Kernel …`
     let opts = ad_options(m);
-    if !crate::data::data::options::get(
-        &opts,
-        crate::lean_globals::lean::util::profile::PROFILER.get(),
-    ) {
+    if !crate::data::util::profile::is_on(&opts) {
         return add_decl_core_do_add_traced(m, decl);
     }
     let act = lean_obj::closure::Closure::from_monadic_fn_with::<lean_types::monad::CoreFamily>(

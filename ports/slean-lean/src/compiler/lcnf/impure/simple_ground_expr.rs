@@ -72,12 +72,7 @@ fn state(env: &LeanEnvironment) -> SimpleGroundExtState {
 /// a read of that key (the state is a map by name).
 fn state_at(env: &LeanEnvironment, decl_name: &Name) -> SimpleGroundExtState {
     if slean_record::active() {
-        slean_record::keyed::read(
-            slean_record::keyed::ext_fp(
-                &lean_types::lean::environment::EnvExtensionApi::name(ext()).clone(),
-            ),
-            decl_name,
-        );
+        slean_record::keyed::read(crate::env::environment::ext_key(ext()), decl_name);
     }
     slean_record::unrecorded(|| state(env))
 }

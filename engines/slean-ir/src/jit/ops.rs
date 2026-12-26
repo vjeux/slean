@@ -12,13 +12,19 @@ use cranelift_codegen::ir::{
 
 use super::{NOTRAP, Translator};
 use crate::abi::LEAN_MAX_SMALL_NAT;
-use crate::c_fn::{ArrayOp, CFn, FloatOp, IntOp, MathOp, NatOp, ScalarsOp, StringOp, Word, WordOp};
+use crate::c_fn::{
+    ArrayOp, CFn, Float, FloatOp, IntOp, MathOp, NatOp, ScalarsOp, StringOp, Word, WordOp,
+};
 
 /// The machine code that runs in place of a C function, as `lean.h` defines that.
 pub(super) enum Code {
     Word(Word, WordOp),
     Convert(Word, Word),
-    Float(FloatOp),
+    Float(Float, FloatOp),
+    OfFloat(Word),
+    ToFloat(Word, Float),
+    ToOther(Float),
+    Scalars(ir::Type, ScalarsOp),
     Other(fn(&mut Translator<'_, '_>, &Args) -> ir::Value),
 }
 
@@ -55,6 +61,21 @@ pub(super) fn word(w: Word) -> ir::Type {
     }
 }
 
+pub(super) fn float(f: Float) -> ir::Type {
+    match f {
+        Float::F64 => types::F64,
+        Float::F32 => types::F32,
+    }
+}
+
+/// The bits of what's no number: Lean has one such value (`Float.nan`).
+fn the_none(f: Float) -> u64 {
+    match f {
+        Float::F64 => 0x7ff8_0000_0000_0000,
+        Float::F32 => 0x7fc0_0000,
+    }
+}
+
 /// Whether slean has machine code for `f`, which then needs no C function to call.
 pub(crate) fn has_machine_code(f: CFn) -> bool {
     code(f).is_some()
@@ -71,6 +92,7 @@ pub(crate) fn gives_a_bit(f: CFn) -> bool {
         CFn::String(op) => op == StringOp::DecEq,
         // (`OfBool` hands its operand on, which is for that one to say)
         CFn::Convert(..) | CFn::OfBool(_) | CFn::MixHash => false,
+        CFn::OfFloat(..) | CFn::ToFloat(..) | CFn::ToOther(_) => false,
         CFn::Math(..) | CFn::Array(_) | CFn::Scalars(_) => false,
     }
 }
@@ -92,7 +114,9 @@ pub(super) fn tested(f: CFn) -> &'static [usize] {
         CFn::Int(IntOp::Add | IntOp::Sub | IntOp::Mul) => &[0, 1],
         CFn::Int(IntOp::DecEq | IntOp::DecLt | IntOp::DecLe) => &[0, 1],
         CFn::Array(ArrayOp::Get | ArrayOp::GetBorrowed) => &[2],
-        CFn::Array(ArrayOp::Set) | CFn::Scalars(ScalarsOp::BytesGet) => &[1],
+        CFn::Array(ArrayOp::Set) => &[1],
+        CFn::Scalars(ScalarsOp::BytesGet | ScalarsOp::BytesSet) => &[1],
+        CFn::Scalars(ScalarsOp::FloatsGet | ScalarsOp::FloatsSet) => &[1],
         CFn::Array(ArrayOp::Swap) => &[1, 2],
         _ => &[],
     }
@@ -106,7 +130,10 @@ pub(super) fn code(f: CFn) -> Option<Code> {
         // (a `Bool` is 0 or 1 in a byte)
         CFn::OfBool(w) => return Some(Code::Convert(Word::U8, w)),
         CFn::MixHash => |t, a| t.mix_hash(a[0], a[1]),
-        CFn::Float(_, op) => return Some(Code::Float(op)),
+        CFn::Float(f, op) => return Some(Code::Float(f, op)),
+        CFn::OfFloat(_, w) => return Some(Code::OfFloat(w)),
+        CFn::ToFloat(w, f) => return Some(Code::ToFloat(w, f)),
+        CFn::ToOther(f) => return Some(Code::ToOther(f)),
         CFn::Math(_, MathOp::Abs) => |t, a| t.b.ins().fabs(a[0]),
         CFn::Math(_, MathOp::Sqrt) => |t, a| t.square_root(a[0]),
         CFn::Nat(op) => match op {
@@ -187,29 +214,25 @@ pub(super) fn code(f: CFn) -> Option<Code> {
             },
             ArrayOp::Push | ArrayOp::Pop | ArrayOp::Empty => return None,
         },
-        // `lean.h`'s byte arrays (`lean_sarray_object`: the size at 8, the bytes from 24).
         CFn::Scalars(op) => match op {
-            ScalarsOp::BytesSize => |t, a| {
-                let n = t.b.ins().load(types::I64, NOTRAP, a[0], 8);
-                let n = t.b.ins().ishl_imm_u(n, 1);
-                t.b.ins().bor_imm_u(n, 1)
-            },
-            ScalarsOp::BytesUGet => |t, a| t.byte_elem(a[0], a[1]),
-            ScalarsOp::BytesFGet => |t, a| {
-                let i = t.unbox_small(a[1]);
-                t.byte_elem(a[0], i)
-            },
-            ScalarsOp::BytesGet => |t, a| match a.known(1).small {
-                true => t.byte_array_get_small(a[0], a[1]),
-                false => t.byte_array_get(a[0], a[1]),
-            },
-            ScalarsOp::BytesPush => |t, a| t.byte_array_push(a[0], a[1]),
             ScalarsOp::Size
+            | ScalarsOp::BytesSize
+            | ScalarsOp::BytesFGet
+            | ScalarsOp::BytesUGet
+            | ScalarsOp::BytesGet
             | ScalarsOp::BytesFSet
             | ScalarsOp::BytesUSet
             | ScalarsOp::BytesSet
-            | ScalarsOp::BytesEmpty
-            | ScalarsOp::FloatsSize => return None,
+            | ScalarsOp::BytesPush => return Some(Code::Scalars(types::I8, op)),
+            ScalarsOp::FloatsSize
+            | ScalarsOp::FloatsFGet
+            | ScalarsOp::FloatsUGet
+            | ScalarsOp::FloatsGet
+            | ScalarsOp::FloatsFSet
+            | ScalarsOp::FloatsUSet
+            | ScalarsOp::FloatsSet
+            | ScalarsOp::FloatsPush => return Some(Code::Scalars(types::F64, op)),
+            ScalarsOp::BytesEmpty | ScalarsOp::FloatsEmpty => return None,
         },
         // spec 015 FR51: the strings' accessors and ASCII fast paths (`lean_string_object`: the byte size with its
         // terminator at 8, the length in characters at 24, the bytes from 32).
@@ -269,7 +292,14 @@ impl Translator<'_, '_> {
         match code {
             Code::Word(w, op) => self.word_op(w, op, args.values),
             Code::Convert(from, to) => self.convert(from, to, args[0]),
-            Code::Float(op) => self.float(op, args.values),
+            Code::Float(f, op) => self.float(f, op, args.values),
+            Code::OfFloat(w) if w.is_signed() => self.b.ins().fcvt_to_sint_sat(word(w), args[0]),
+            Code::OfFloat(w) => self.b.ins().fcvt_to_uint_sat(word(w), args[0]),
+            Code::ToFloat(w, f) if w.is_signed() => self.b.ins().fcvt_from_sint(float(f), args[0]),
+            Code::ToFloat(_, f) => self.b.ins().fcvt_from_uint(float(f), args[0]),
+            Code::ToOther(Float::F64) => self.b.ins().fdemote(types::F32, args[0]),
+            Code::ToOther(Float::F32) => self.b.ins().fpromote(types::F64, args[0]),
+            Code::Scalars(ty, op) => self.scalar_array(ty, op, args),
             Code::Other(code) => code(self, args),
         }
     }
@@ -489,7 +519,7 @@ impl Translator<'_, '_> {
 
     /// spec 015 FR50: a floating-point operation (`lean_float_add`, ...) on `args`, inline as
     /// `lean.h` defines it.
-    fn float(&mut self, op: FloatOp, args: &[ir::Value]) -> ir::Value {
+    fn float(&mut self, f: Float, op: FloatOp, args: &[ir::Value]) -> ir::Value {
         let ins = self.b.ins();
         match op {
             FloatOp::Add => ins.fadd(args[0], args[1]),
@@ -500,7 +530,43 @@ impl Translator<'_, '_> {
             FloatOp::Beq => ins.fcmp(FloatCC::Equal, args[0], args[1]),
             FloatOp::DecLe => ins.fcmp(FloatCC::LessThanOrEqual, args[0], args[1]),
             FloatOp::DecLt => ins.fcmp(FloatCC::LessThan, args[0], args[1]),
+            FloatOp::Minimum => ins.fmin(args[0], args[1]),
+            FloatOp::Maximum => ins.fmax(args[0], args[1]),
+            FloatOp::MinimumNumber => {
+                let of_both = ins.fmin(args[0], args[1]);
+                self.of_the_numbers(args, of_both)
+            }
+            FloatOp::MaximumNumber => {
+                let of_both = ins.fmax(args[0], args[1]);
+                self.of_the_numbers(args, of_both)
+            }
+            FloatOp::ToBits => {
+                let word = float(f).as_int();
+                let bits = ins.bitcast(word, ir::MemFlagsData::new(), args[0]);
+                let none = self.b.ins().iconst(word, the_none(f) as i64);
+                self.unless_none(args[0], bits, none)
+            }
+            FloatOp::OfBits => {
+                let x = ins.bitcast(float(f), ir::MemFlagsData::new(), args[0]);
+                let none = match f {
+                    Float::F64 => self.b.ins().f64const(f64::from_bits(the_none(f))),
+                    Float::F32 => self.b.ins().f32const(f32::from_bits(the_none(f) as u32)),
+                };
+                self.unless_none(x, x, none)
+            }
         }
+    }
+
+    /// `is`, or `else_` where `x` is no number.
+    fn unless_none(&mut self, x: ir::Value, is: ir::Value, else_: ir::Value) -> ir::Value {
+        let none = self.b.ins().fcmp(FloatCC::Unordered, x, x);
+        self.b.ins().select(none, else_, is)
+    }
+
+    /// `of_both`, or the other one of the two `args` where one is no number.
+    fn of_the_numbers(&mut self, args: &[ir::Value], of_both: ir::Value) -> ir::Value {
+        let r = self.unless_none(args[1], of_both, args[0]);
+        self.unless_none(args[0], r, args[1])
     }
 
     /// spec 015 FR80: `sqrt x`, in place where `x` isn't below 0 and is a number, else the C function's, as stock
@@ -1110,64 +1176,142 @@ impl Translator<'_, '_> {
         r
     }
 
-    /// Byte `idx` of byte array `a` (`lean_byte_array_uget`).
-    fn byte_elem(&mut self, a: ir::Value, idx: ir::Value) -> ir::Value {
-        let p = self.b.ins().iadd(a, idx);
-        self.b.ins().load(types::I8, NOTRAP, p, 24)
+    /// `lean.h`'s functions of arrays of bytes and of floating-point numbers (`lean_sarray_object`: the size at 8, the capacity at 16,
+    /// the elements, of type `ty`, from 24).
+    fn scalar_array(&mut self, ty: ir::Type, op: ScalarsOp, args: &Args) -> ir::Value {
+        use ScalarsOp as S;
+        let a = args[0];
+        let small = args.known(1).small;
+        match op {
+            S::Size => self.b.ins().load(types::I64, NOTRAP, a, 8),
+            S::BytesSize | S::FloatsSize => {
+                let n = self.b.ins().load(types::I64, NOTRAP, a, 8);
+                self.box_usize_small(n)
+            }
+            S::BytesUGet | S::FloatsUGet => {
+                let p = self.scalar_at(ty, a, args[1]);
+                self.b.ins().load(ty, NOTRAP, p, 24)
+            }
+            S::BytesFGet | S::FloatsFGet => {
+                let i = self.unbox_small(args[1]);
+                let p = self.scalar_at(ty, a, i);
+                self.b.ins().load(ty, NOTRAP, p, 24)
+            }
+            S::BytesGet | S::FloatsGet => self.scalars_get(ty, a, args[1], small),
+            S::BytesUSet | S::FloatsUSet => self.scalars_uset(ty, a, args[1], args[2]),
+            S::BytesFSet | S::FloatsFSet => {
+                let i = self.unbox_small(args[1]);
+                self.scalars_uset(ty, a, i, args[2])
+            }
+            S::BytesSet | S::FloatsSet => self.scalars_set(ty, a, args[1], args[2], small),
+            S::BytesPush => self.scalars_push(ty, "lean_byte_array_push", a, args[1]),
+            S::FloatsPush => self.scalars_push(ty, "lean_float_array_push", a, args[1]),
+            S::BytesEmpty | S::FloatsEmpty => unreachable!("a call"),
+        }
     }
 
-    /// `lean_byte_array_get`: byte `i` (a boxed `Nat`) of byte array `a`, 0 when `i` is not a small
-    /// number below its size.
-    fn byte_array_get(&mut self, a: ir::Value, i: ir::Value) -> ir::Value {
-        // One branch: a small index (its low bit set) below the size.
+    /// 24 bytes before the element `i` of the scalar array `a`.
+    fn scalar_at(&mut self, ty: ir::Type, a: ir::Value, i: ir::Value) -> ir::Value {
+        let at = match ty.bytes() {
+            1 => i,
+            n => self.b.ins().ishl_imm_u(i, i64::from(n.trailing_zeros())),
+        };
+        self.b.ins().iadd(a, at)
+    }
+
+    /// Whether `i`, a `Nat`, is below the size of the scalar array `a`, and `i` as a word if it is. `small`: it's known to be a small number
+    /// (spec 015 FR46).
+    fn is_in_scalars(&mut self, a: ir::Value, i: ir::Value, small: bool) -> (ir::Value, ir::Value) {
+        let at = self.unbox_small(i);
+        let size = self.b.ins().load(types::I64, NOTRAP, a, 8);
+        let below = self.b.ins().icmp(IntCC::UnsignedLessThan, at, size);
+        if small {
+            return (below, at);
+        }
+        // (one branch: a number that's an object is no index of any array)
         let scalar = self.b.ins().band_imm_u(i, 1);
-        let idx = self.unbox_small(i);
-        let size = self.b.ins().load(types::I64, NOTRAP, a, 8);
-        let below = self.b.ins().icmp(IntCC::UnsignedLessThan, idx, size);
         let below = self.b.ins().uextend(types::I64, below);
-        let inb = self.b.ins().band(scalar, below);
+        (self.b.ins().band(scalar, below), at)
+    }
+
+    /// `lean_byte_array_get`, `lean_float_array_get`: 0 where `i` is no index.
+    fn scalars_get(&mut self, ty: ir::Type, a: ir::Value, i: ir::Value, small: bool) -> ir::Value {
+        let (is_in, at) = self.is_in_scalars(a, i, small);
         let ok = self.b.create_block();
         let out = self.b.create_block();
         let join = self.b.create_block();
-        let r = self.b.append_block_param(join, types::I8);
+        let r = self.b.append_block_param(join, ty);
         self.b.set_cold_block(out);
-        self.b.ins().brif(inb, ok, &[], out, &[]);
+        self.b.ins().brif(is_in, ok, &[], out, &[]);
         self.b.switch_to_block(ok);
-        let v = self.byte_elem(a, idx);
+        let p = self.scalar_at(ty, a, at);
+        let v = self.b.ins().load(ty, NOTRAP, p, 24);
         self.b.ins().jump(join, &[v.into()]);
         self.b.switch_to_block(out);
-        let zero = self.b.ins().iconst(types::I8, 0);
+        let zero = match ty {
+            types::F64 => self.b.ins().f64const(0.0),
+            _ => self.b.ins().iconst(ty, 0),
+        };
         self.b.ins().jump(join, &[zero.into()]);
         self.b.switch_to_block(join);
         r
     }
 
-    /// spec 015 FR46: `lean_byte_array_get` at an index known to be a small number: the bounds
-    /// check alone.
-    pub(super) fn byte_array_get_small(&mut self, a: ir::Value, i: ir::Value) -> ir::Value {
-        let idx = self.unbox_small(i);
-        let size = self.b.ins().load(types::I64, NOTRAP, a, 8);
-        let inb = self.b.ins().icmp(IntCC::UnsignedLessThan, idx, size);
-        let ok = self.b.create_block();
-        let out = self.b.create_block();
+    /// `lean_byte_array_uset`, `lean_float_array_uset`: in place where nobody else holds `a`, else in a copy.
+    fn scalars_uset(
+        &mut self,
+        ty: ir::Type,
+        a: ir::Value,
+        i: ir::Value,
+        v: ir::Value,
+    ) -> ir::Value {
+        let excl = self.is_exclusive(a);
+        let copy = self.b.create_block();
         let join = self.b.create_block();
-        let r = self.b.append_block_param(join, types::I8);
-        self.b.set_cold_block(out);
-        self.b.ins().brif(inb, ok, &[], out, &[]);
+        let r = self.b.append_block_param(join, types::I64);
+        self.b.set_cold_block(copy);
+        self.b.ins().brif(excl, join, &[a.into()], copy, &[]);
+        self.b.switch_to_block(copy);
+        let cap = self.b.ins().load(types::I64, NOTRAP, a, 16);
+        let words = [types::I64; 2];
+        let own = self.call_c("lean_copy_sarray_nonlinear", &[a, cap], &words, types::I64);
+        self.b.ins().jump(join, &[own.into()]);
+        self.b.switch_to_block(join);
+        let p = self.scalar_at(ty, r, i);
+        self.b.ins().store(NOTRAP, v, p, 24);
+        r
+    }
+
+    /// `lean_byte_array_set`, `lean_float_array_set`: `a` itself where `i` is no index.
+    fn scalars_set(
+        &mut self,
+        ty: ir::Type,
+        a: ir::Value,
+        i: ir::Value,
+        v: ir::Value,
+        small: bool,
+    ) -> ir::Value {
+        let (is_in, at) = self.is_in_scalars(a, i, small);
+        let ok = self.b.create_block();
+        let join = self.b.create_block();
+        let r = self.b.append_block_param(join, types::I64);
+        self.b.ins().brif(is_in, ok, &[], join, &[a.into()]);
         self.b.switch_to_block(ok);
-        let v = self.byte_elem(a, idx);
-        self.b.ins().jump(join, &[v.into()]);
-        self.b.switch_to_block(out);
-        let zero = self.b.ins().iconst(types::I8, 0);
-        self.b.ins().jump(join, &[zero.into()]);
+        let own = self.scalars_uset(ty, a, at, v);
+        self.b.ins().jump(join, &[own.into()]);
         self.b.switch_to_block(join);
         r
     }
 
-    /// spec 015 FR53: `lean_byte_array_push`: an exclusive byte array with room takes the byte in
-    /// place (`m_data[m_size++] = b`, the capacity at 16); any other goes through the runtime's
-    /// function, which copies or grows it.
-    fn byte_array_push(&mut self, a: ir::Value, byte: ir::Value) -> ir::Value {
+    /// spec 015 FR53: `lean_byte_array_push`, `lean_float_array_push`: one that nobody else holds and that has room takes the element in
+    /// place (`m_data[m_size++] = v`); any other goes through the runtime's function `by`, which copies or grows it.
+    fn scalars_push(
+        &mut self,
+        ty: ir::Type,
+        by: &'static str,
+        a: ir::Value,
+        v: ir::Value,
+    ) -> ir::Value {
         let excl = self.is_exclusive(a);
         let size = self.b.ins().load(types::I64, NOTRAP, a, 8);
         let cap = self.b.ins().load(types::I64, NOTRAP, a, 16);
@@ -1180,19 +1324,14 @@ impl Translator<'_, '_> {
         self.b.set_cold_block(slow);
         self.b.ins().brif(fast, in_place, &[], slow, &[]);
         self.b.switch_to_block(in_place);
-        let p = self.b.ins().iadd(a, size);
-        self.b.ins().store(NOTRAP, byte, p, 24);
+        let p = self.scalar_at(ty, a, size);
+        self.b.ins().store(NOTRAP, v, p, 24);
         let grown = self.b.ins().iadd_imm_u(size, 1);
         self.b.ins().store(NOTRAP, grown, a, 8);
         self.b.ins().jump(join, &[a.into()]);
         self.b.switch_to_block(slow);
-        let v = self.call_c(
-            "lean_byte_array_push",
-            &[a, byte],
-            &[types::I64, types::I8],
-            types::I64,
-        );
-        self.b.ins().jump(join, &[v.into()]);
+        let own = self.call_c(by, &[a, v], &[types::I64, ty], types::I64);
+        self.b.ins().jump(join, &[own.into()]);
         self.b.switch_to_block(join);
         r
     }

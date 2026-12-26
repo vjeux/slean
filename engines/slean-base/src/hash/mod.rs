@@ -125,6 +125,15 @@ pub fn digest(bytes: &[u8]) -> Digest {
     cut(bytes, LEAF)
 }
 
+/// [`digest`] of `bytes` by the calling thread alone, with little of its stack and nothing from the heap: for a signal handler.
+pub fn digest_alone(bytes: &[u8]) -> Digest {
+    let mut h = blake3::Hasher::new();
+    bytes.chunks(1 << 16).for_each(|piece| {
+        h.update(piece);
+    });
+    *h.finalize().as_bytes()
+}
+
 /// The [`Digest`] of `parts`, one after the other.
 pub fn digest_parts(parts: &[&[u8]]) -> Digest {
     let mut h = blake3::Hasher::new();

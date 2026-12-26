@@ -153,8 +153,8 @@ fn get_reducibility_status_core_uncached(env: &LeanEnvironment, n: &Name) -> Red
             let cmode = core.to_env_extension().async_mode().clone();
             // spec 031 FR99: a read of the key `n` only (the local state is a map by name).
             if slean_record::active() {
-                let name = lean_types::compat::env_ext_name(core.to_env_extension());
-                slean_record::keyed::read(slean_record::keyed::ext_fp(&name), n);
+                let ext = crate::env::environment::ext_key(core.to_env_extension());
+                slean_record::keyed::read(ext, n);
             }
             let s = slean_record::unrecorded(|| {
                 crate::env::environment::persistent_state_ref(

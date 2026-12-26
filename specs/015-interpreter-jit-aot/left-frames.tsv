@@ -69,13 +69,16 @@ slean-kernel	walk	Seen	drop	memory	a scratch table, which goes back to its threa
 slean-kernel	walk::(ExprId,ExprId)::with_pool	POOL	thread-local	memory	empty tables or a buffer for the next call, which makes others where they are gone
 slean-kernel	walk::(ExprId,u32)::with_pool	POOL	thread-local	memory	empty tables or a buffer for the next call, which makes others where they are gone
 slean-kernel	walk::ExprId::with_pool	POOL	thread-local	memory	empty tables or a buffer for the next call, which makes others where they are gone
+slean-kernel-lean	ahead	Row	drop	memory	a cache, or what one keeps
 slean-kernel-lean	interrupt	Scopes	drop	noted	the thread-local it puts back is
 slean-kernel-lean	nbe_bridge	Known	drop	memory	a cache, or what one keeps
 slean-kernel-lean	nbe_bridge	MetaKvtGuard	drop	noted	the thread-local it puts back is
 slean-kernel-lean	open	AtWork	drop	undone	it says itself what is to be done (`if_left`)
 slean-kernel-lean	open	Open	drop	memory	what is in the value, one after another
 slean-kernel-lean	records	AtEnd	drop	memory	a cache, or what one keeps
+slean-kernel-lean	ahead	AHEAD	thread-local	noted	put back
 slean-kernel-lean	interrupt	CANCEL_TK	thread-local	noted	put back
+slean-kernel-lean	interrupt	GIVES_UP	thread-local	noted	put back
 slean-kernel-lean	interrupt	HEARTBEAT	thread-local	thread	a count, a statistic, or what holds for the whole thread
 slean-kernel-lean	interrupt	LAST_TK	thread-local	thread	a count, a statistic, or what holds for the whole thread
 slean-kernel-lean	interrupt	MAX_HEARTBEAT	thread-local	noted	put back
@@ -136,6 +139,7 @@ slean-lean	parser::safe::extension::with_cached_env	Pop	drop	noted	the thread-lo
 slean-lean	pp::delab_memo	Scope	drop	noted	the thread-local it puts back is
 slean-lean	session::ElabSession::run	End	drop	noted	the thread-local it puts back is
 slean-lean	compiler::lcnf::arena	ACTIVE	thread-local	noted	put back
+slean-lean	compiler::lcnf::casts	TABLES	thread-local	noted	put back
 slean-lean	compiler::lcnf::lctx_store	STORES	thread-local	noted	put back
 slean-lean	compiler::lcnf::main_decls	PROFILE_ACTIONS_COMPILER	thread-local	noted	put back
 slean-lean	data::data::fuzzy_matching	TABLES	thread-local	memory	empty tables or a buffer for the next call, which makes others where they are gone
@@ -287,3 +291,5 @@ slean-term	chunked	Table	drop	memory	a store of terms, or a part of one
 slean-term	local	Local	drop	memory	a store of terms, or a part of one
 slean-term	local	LocalParts	drop	memory	a store of terms, or a part of one
 slean-term	store	Data	drop	memory	a store of terms, or a part of one
+slean-pages	memory	Room	drop	apart	around slean's own work: making the objects of a page, which runs nothing of a user's
+slean-pages	memory	Zeros	drop	memory	plain memory, given back

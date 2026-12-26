@@ -171,7 +171,10 @@ fn lower(args: &[String]) -> Result<(), String> {
     // SAFETY: initialization of the loaded runtime.
     unsafe { abi::lean_initialize_runtime_module() };
     let name = module(root)?;
-    let env = FileEnv::open_modules(std::slice::from_ref(&name), &[lean.lib_dir()])?.into_env();
+    let users = slean_base::env::LEAN_PATH.get().unwrap_or_default();
+    let mut dirs: Vec<PathBuf> = std::env::split_paths(&users).collect();
+    dirs.push(lean.lib_dir());
+    let env = FileEnv::open_modules(std::slice::from_ref(&name), &dirs)?.into_env();
     let mods: Vec<_> = (env.module_infos()?.into_iter())
         .filter(|m| name.is_prefix_of(&m.name))
         .map(Arc::new)

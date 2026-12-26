@@ -51,23 +51,6 @@ pub fn mode() -> Mode {
     })
 }
 
-/// How many cores are idle now: the process's thread budget (spec 010 FR58), less the threads the
-/// kernel counts as runnable (`/proc/loadavg`'s fourth field, this thread included). The workers
-/// only use idle cores, so that a machine that is fully busy (a parallel build) imports
-/// sequentially and pays no CPU for them; `None` when the count cannot be read.
-fn idle_cores() -> Option<usize> {
-    let cores = slean_base::concurrency::budget();
-    let s = std::fs::read_to_string("/proc/loadavg").ok()?;
-    let runnable: usize = s
-        .split_whitespace()
-        .nth(3)?
-        .split('/')
-        .next()?
-        .parse()
-        .ok()?;
-    Some(cores.saturating_sub(runnable))
-}
-
 /// What the import step (`addImportedFn`) of an extension is, known by construction: by the function that registered
 /// the extension, and never by its name, which an extension of another import may have (spec 011 FR30).
 pub enum Step {
@@ -283,7 +266,7 @@ pub fn start(
     // The workers use idle cores only (`check` runs every one, to compare them all).
     let cap = match mode() {
         Mode::Check => usize::MAX,
-        _ => idle_cores().unwrap_or(0),
+        _ => slean_base::concurrency::idle(slean_base::concurrency::budget()).unwrap_or(0),
     };
     if cap == 0 {
         return None;

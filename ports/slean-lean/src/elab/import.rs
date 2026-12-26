@@ -105,10 +105,7 @@ fn import_modules_kept_core(
             arts,
         );
     }
-    let profiler = crate::data::data::options::get(
-        &opts,
-        crate::lean_globals::lean::util::profile::PROFILER.get(),
-    );
+    let profiler = crate::data::util::profile::is_on(&opts);
     let prof_opts = opts.clone();
     // spec 015 FR77: the precompiled libraries of the run, before anything is imported
     crate::compiler_ir::compiler::init_attr::load_plugins(&plugins)?;

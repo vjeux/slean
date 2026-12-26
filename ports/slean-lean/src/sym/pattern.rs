@@ -76,14 +76,6 @@ pub fn pattern_is_instance(p: &Pattern, i: usize) -> bool {
     }
 }
 
-/// `p.isProof i`.
-pub fn pattern_is_proof(p: &Pattern, i: usize) -> bool {
-    match p.var_infos_q().get() {
-        None => false,
-        Some(vi) => arg_info_bang(vi.args_info(), i).is_proof(),
-    }
-}
-
 /// `uvarPrefix` (private): `_uvar`, the prefix of the pattern's universe variables.
 fn uvar_prefix() -> Name {
     Name::from_obj(lean_consts::c_l_private_lean_meta_sym_pattern_0_lean_meta_sym_uvarprefix())
