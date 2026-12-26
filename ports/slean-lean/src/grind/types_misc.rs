@@ -194,6 +194,23 @@ impl slean_rt::containers::key::KeyOps for CongrKeyOps {
     }
 }
 
+/// `mkHCongrWithArity f numArgs`'s theorem, if the run has it.
+pub(crate) fn known_hcongr(
+    m: &GrindM<'_>,
+    f: &Expr,
+    num_args: &Nat,
+) -> Option<lean_types::lean::meta::congr_theorems::CongrTheorem> {
+    use lean_types::lean::meta::tactic::grind::types::{CongrTheoremCacheKey, GrindStateApi};
+    use slean_rt::containers::key::KeyOps;
+    let key = CongrTheoremCacheKey::mk(f.clone(), num_args.clone());
+    let h = CongrKeyOps.hash(key.obj());
+    m.inner().with_state(|s| {
+        use slean_rt::containers::phash_map::raw::find_entry_aux;
+        let found = find_entry_aux(&CongrKeyOps, s.congr_thms(), h, key.obj());
+        found.map(|(_, v)| Value::from_obj(v.clone()))
+    })
+}
+
 /// `mkHCongrWithArity f numArgs`: the congruence theorem for `numArgs`-ary applications of `f`
 /// (cached per run, for a constant from its declaration when possible).
 pub fn mk_hcongr_with_arity(
@@ -201,24 +218,13 @@ pub fn mk_hcongr_with_arity(
     f: Expr,
     num_args: Nat,
 ) -> Res<lean_types::lean::meta::congr_theorems::CongrTheorem> {
-    use lean_types::lean::meta::tactic::grind::types::{
-        CongrTheoremCacheKey, CongrTheoremCacheKeyApi, GrindStateApi,
-    };
+    use lean_types::lean::meta::tactic::grind::types::{CongrTheoremCacheKey, GrindStateApi};
     use slean_rt::containers::key::KeyOps;
+    if let Some(thm) = known_hcongr(m, &f, &num_args) {
+        return Ok(thm);
+    }
     let key = CongrTheoremCacheKey::mk(f.clone(), num_args.clone());
     let h = CongrKeyOps.hash(key.obj());
-    let found = m.inner().with_state(|s| {
-        slean_rt::containers::phash_map::raw::find_entry_aux(
-            &CongrKeyOps,
-            s.congr_thms(),
-            h,
-            key.obj(),
-        )
-        .map(|(_, v)| v.clone())
-    });
-    if let Some(v) = found {
-        return Ok(lean_types::lean::meta::congr_theorems::CongrTheorem::from_obj(v));
-    }
     let meta_m: &mut MetaM<'_> = m.inner_mut().inner_mut().inner_mut();
     let ctx2 = meta_m.with_transparency(
         lean_types::init::meta_types::TransparencyMode::Default,

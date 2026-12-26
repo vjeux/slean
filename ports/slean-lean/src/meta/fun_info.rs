@@ -84,6 +84,12 @@ fn get_fun_info_aux(m: &mut MetaM<'_>, f: &Expr, max_args: Option<Nat>) -> MetaR
     Ok(info)
 }
 
+/// `getFunInfo fn`'s answer, if Meta's cache has it.
+pub(crate) fn known_fun_info(m: &MetaM<'_>, f: &Expr) -> Option<FunInfo> {
+    let key = crate::meta::basic_state::mk_info_cache_key(m, f.clone(), lean_types::Option::none());
+    m.with_state(|s| s.cache().fun_info().find(&key).cloned())
+}
+
 /// `getFunInfo fn maxArgs?`.
 pub fn get_fun_info(m: &mut MetaM<'_>, f: &Expr, max_args: Option<Nat>) -> MetaResult<FunInfo> {
     get_fun_info_aux(m, f, max_args)
