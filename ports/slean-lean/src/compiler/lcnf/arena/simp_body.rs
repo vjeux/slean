@@ -23,6 +23,12 @@ use lean_types::monad::CompilerM;
 use lean_types::prelude::*;
 use slean_rt::containers::key::Key;
 
+/// Whether `ty` is a function's type.
+fn is_function(ty: &lean_types::lean::expr::Expr) -> bool {
+    let ty = crate::data::vocab::expr2::head_beta(ty.clone());
+    matches!(ty.view(), ExprView::ForallE { .. })
+}
+
 impl ASimp {
     /// `simp`, under `withIncRecDepth`.
     pub fn simp(&mut self, m: &mut CompilerM<'_>, c: C) -> Res<C> {
@@ -183,10 +189,10 @@ impl ASimp {
                 })?));
             }
             let expected = this.a.infer_app_type_of(m, info.f_type.clone(), &args)?;
-            if matches!(
-                crate::data::vocab::expr2::head_beta(expected.clone()).view(),
-                ExprView::ForallE { .. }
-            ) {
+            // spec 023 FR127: a local function is only made if it gets parameters. Without one it would be a value that's computed where
+            // it's declared, which `pullFunDecls` takes out of its branch. (Lean makes it wherever a function is expected, also if the
+            // code's own type doesn't say that it gives one.)
+            if is_function(&expected) && is_function(&this.a.infer_code_type(m, code)?) {
                 let empty = this.a.mk_plist([]);
                 let aux = this.mk_aux_fun_decl(m, empty, code, name1("_f"))?;
                 this.fun_decl_eta_expand(m, aux)?;
