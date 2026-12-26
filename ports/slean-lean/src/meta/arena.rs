@@ -4418,6 +4418,22 @@ pub(super) fn recheck_type(m: &mut MetaM<'_>, e: &Expr, ty: &Expr, before: Befor
     );
 }
 
+/// Under `SLEAN_DEBUG=recheck`: from the state that `r` was found in, the engine's own `whnf`, or `whnfCore` (`core`), makes `r` of
+/// `e`, too.
+pub(super) fn recheck_whnf(m: &mut MetaM<'_>, e: &Expr, r: &Expr, core: bool, before: Before) {
+    let Some(engines) = beside(m, before, |m| whnf_native(m, e, core)) else {
+        return;
+    };
+    let shown = |e: &Expr| crate::meta::imports::expr_dbg_to_string(e);
+    assert!(
+        slean_leanobj::expr_eq::expr_equal(&engines, r),
+        "slean recheck: the engine reduces {} to {}, not to {}",
+        shown(e).as_str(),
+        shown(&engines).as_str(),
+        shown(r).as_str(),
+    );
+}
+
 /// A native question that answers a term (`whnf`, `whnfCore`, `inferType`),
 /// its effects written back.
 fn native_term(

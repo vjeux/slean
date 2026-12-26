@@ -16,7 +16,7 @@ use lean_types::lean::environment::ConstantKind;
 use lean_types::lean::expr::LiteralView;
 use lean_types::lean::meta::basic::ExprConfigCacheKey;
 use slean_leanobj::form::{Kept, Term};
-use slean_meta_arena::form::{self, Easy};
+use slean_meta_arena::form::{self, Easy, MetaForm as _};
 use slean_rt::containers::PersistentHashMapExt;
 
 // `whnfImp`'s (held on v4.37).
@@ -373,10 +373,59 @@ pub fn head_stays(m: &mut MetaM<'_>, e: &Expr, core: bool) -> MetaResult<bool> {
         ignoring: false,
         mode: m.transparency(),
     };
-    // A definition is the engine's, which unfolds it or computes with it (`reduceNat?`). So is `Nat.succ`.
-    Ok(heads::delta_step(kind, how, || true) == DeltaStep::Stays
-        && kind != Some(ConstantKind::Defn)
-        && (alone || decl_name != N_NAT_SUCC.get()))
+    if delta_at(m, decl_name, kind, how) != DeltaStep::Stays {
+        return Ok(false);
+    }
+    // (`reduceNat?` computes with some of `Nat`'s functions, by their names, whether they unfold here or not. The table has these and
+    // a few more, which only makes a question more.)
+    let mut kept = Kept::default();
+    Ok(alone || MetaObjects::new(&mut kept, m).nat_head(decl_name).is_none())
+}
+
+/// What `unfoldDefinition?` does with the constant `name`, which is shown as `kind`, in the context of `m`.
+fn delta_at(m: &MetaM<'_>, name: &Name, kind: Option<ConstantKind>, how: Unfolding) -> DeltaStep {
+    // (A predicate of the caller's is Lean's code: the engine asks it.)
+    let custom = m.context().custom_can_unfold_predicate_q().get().is_some();
+    let at_matcher = m.config_ref().can_unfold_predicate_config();
+    let unfolds =
+        || custom || m.with_env_ref(|env| can_unfold_name_env(env, how.mode, at_matcher, name));
+    heads::delta_step(kind, how, unfolds)
+}
+
+/// What `whnfCore` (`core`) or `whnf` makes of `e`, which the easy cases leave, where its head says it: `e` itself
+/// ([`head_stays`]), or what one step gives ([`beta_step`]). `None`: the engine's.
+fn by_head(m: &mut MetaM<'_>, e: &Expr, core: bool) -> MetaResult<Option<Expr>> {
+    let before = crate::meta::arena::Before::of(m);
+    let r = match head_stays(m, e, core)? {
+        true => Some(e.clone()),
+        false => beta_step(m, e, core)?,
+    };
+    if let (Some(r), Some(before)) = (&r, before) {
+        crate::meta::arena::recheck_whnf(m, e, r, core, before);
+    }
+    Ok(r)
+}
+
+/// What `whnfCore` (`core`) or `whnf` makes of `e`, an application of a `fun`, where that's all that happens: the arguments in its
+/// binders' places (`Expr.betaRev`), a step that asks `Meta` nothing, give a term that the easy cases end at, or one that its own
+/// head says to leave ([`head_stays`]). A type under many binders is such a term again and again, and each question to the engine
+/// begins with reading the variables around it. `None`: the engine's.
+fn beta_step(m: &mut MetaM<'_>, e: &Expr, core: bool) -> MetaResult<Option<Expr>> {
+    let ExprView::Lam { .. } = e.get_app_fn().view() else {
+        return Ok(None);
+    };
+    // (Under a trace the engine shows what `whnfCore` does after this step.)
+    if !m.config_ref().beta() || core && is_tracing_enabled_for(m.inner(), C_WHNF.get()) {
+        return Ok(None);
+    }
+    let made = crate::data::vocab::expr2::head_beta(e.clone());
+    let mut kept = Kept::default();
+    let (x, hard) = match form::easy_cases(&mut MetaObjects::new(&mut kept, m), Term(&made))? {
+        Easy::Done(x) => (x.0.clone(), false),
+        Easy::Hard(x) => (x.0.clone(), true),
+    };
+    let ends = !hard || head_stays(m, &x, core)?;
+    Ok(ends.then_some(x))
 }
 
 /// Whether an application of `head`, which is no constant, is nothing else: a variable without a value here, a
@@ -402,10 +451,10 @@ pub fn whnf_core(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Expr> {
         if is_tracing_enabled_for(m.inner(), C_WHNF.get()) {
             trace(m, C_WHNF.get(), |_| m!(e.clone()))?;
         }
-        if head_stays(m, &e, true)? {
-            return Ok(e);
+        match by_head(m, &e, true)? {
+            Some(r) => Ok(r),
+            None => crate::meta::arena::whnf_native(m, &e, true),
         }
-        crate::meta::arena::whnf_native(m, &e, true)
     })
 }
 
@@ -433,19 +482,13 @@ fn head_stays_folded(m: &MetaM<'_>, e: &Expr, ignoring: bool) -> bool {
     let ExprView::Const { decl_name, .. } = head.view() else {
         return true;
     };
-    let mode = m.transparency();
     let how = Unfolding {
         alone: head.ptr_eq(e),
         ignoring,
-        mode,
+        mode: m.transparency(),
     };
-    // (A predicate of the caller's is Lean's code: the engine asks it.)
-    let custom = m.context().custom_can_unfold_predicate_q().get().is_some();
-    let at_matcher = m.config_ref().can_unfold_predicate_config();
-    m.with_env_ref(|env| {
-        let unfolds = || custom || can_unfold_name_env(env, mode, at_matcher, decl_name);
-        heads::delta_step(heads::kind_in_view(env, decl_name), how, unfolds) == DeltaStep::Stays
-    })
+    let kind = m.with_env_ref(|env| heads::kind_in_view(env, decl_name));
+    delta_at(m, decl_name, kind, how) == DeltaStep::Stays
 }
 
 /// `unfoldDefinition e`.
@@ -549,10 +592,9 @@ pub fn whnf_imp(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Expr> {
             }
             let run = |m: &mut MetaM<'_>| -> MetaResult<Expr> {
                 m.check_system("whnf")?;
-                let r = if head_stays(m, &e, false)? {
-                    e.clone()
-                } else {
-                    crate::meta::arena::whnf_native(m, &e, false)?
+                let r = match by_head(m, &e, false)? {
+                    Some(r) => r,
+                    None => crate::meta::arena::whnf_native(m, &e, false)?,
                 };
                 cache(m, use_cache, &e, r)
             };
