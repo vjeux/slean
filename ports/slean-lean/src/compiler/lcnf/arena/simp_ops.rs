@@ -389,11 +389,27 @@ impl ASimp {
         fresh
     }
 
+    /// Notes, if the step is being written down, that the next variable is a copy of `of`.
+    fn copied(&mut self, of: V) {
+        let next = self.a.vars.len() as V;
+        if let Some(dump) = &mut self.dump {
+            dump.copied(next, of);
+        }
+    }
+
+    /// Notes `what`, if the step is being written down.
+    pub(super) fn did(&mut self, what: &'static str) {
+        if let Some(dump) = &mut self.dump {
+            dump.did(what);
+        }
+    }
+
     pub(super) fn int_param(&mut self, m: &mut CompilerM<'_>, s: &mut FSubst, p: V) -> V {
         let var = self.a.var(p).clone();
         let name = refresh_binder_name(m, &var.name);
         let ty = self.int_expr(s, &var.ty);
         let fvar = self.int_new_fvar(m, s, &var.fvar);
+        self.copied(p);
         self.a.add_fresh_var(Var {
             fvar,
             name,
@@ -438,6 +454,7 @@ impl ASimp {
         };
         let val = self.int_val(s, val);
         let fvar = self.int_new_fvar(m, s, &var.fvar);
+        self.copied(v);
         self.a.add_fresh_var(Var {
             fvar,
             name,
@@ -459,6 +476,7 @@ impl ASimp {
         let params = self.int_params(m, s, params);
         let body = self.int_code(m, s, body)?;
         let fvar = self.int_new_fvar(m, s, &var.fvar);
+        self.copied(v);
         Ok(self.a.add_fresh_var(Var {
             fvar,
             name,

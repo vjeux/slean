@@ -1,0 +1,10 @@
+name = "lcnf"
+defaultTargets = ["Lcnf", "lcnf"]
+
+[[lean_lib]]
+name = "Lcnf"
+globs = ["Lcnf.+"]
+
+[[lean_exe]]
+name = "lcnf"
+root = "Main"

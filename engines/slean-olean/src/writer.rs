@@ -78,8 +78,9 @@ pub struct Compactor<Id> {
     buf: Vec<u8>,
     base: u64,
     obj_table: FxHashMap<Id, u64>,
-    /// Offsets and sizes of max-shareable objects in `buf`, hashed by their bytes.
-    sharing: HashTable<(usize, usize)>,
+    /// The max-shareable objects in `buf`: where each is, its size, and the hash of its bytes, by which the table grows without a
+    /// look at them.
+    sharing: HashTable<(usize, usize, u64)>,
     hasher: FxBuildHasher,
     /// File offsets of the parts written so far.
     parts: Vec<usize>,
@@ -87,7 +88,8 @@ pub struct Compactor<Id> {
     /// Also max-share bignums by value (Lean does not: each heap bignum is written once per
     /// identity, and its bytes hold a pointer to itself, so equal values never share).
     pub share_mpz: bool,
-    mpz_values: FxHashMap<(bool, Vec<u64>), usize>,
+    /// The bignums in `buf` by value: where each is, and the hash of its sign and limbs.
+    mpz_values: HashTable<(usize, u64)>,
     /// Whether closures may be compacted (format v3).
     pub allow_closures: bool,
     /// Buffer offsets of the code pointers of the closures compacted since the last
@@ -107,7 +109,7 @@ impl<Id: Copy + Eq + Hash> Compactor<Id> {
             parts: Vec::new(),
             stack: Vec::new(),
             share_mpz: false,
-            mpz_values: FxHashMap::default(),
+            mpz_values: HashTable::new(),
             allow_closures: false,
             closure_offsets: Vec::new(),
         }
@@ -155,22 +157,16 @@ impl<Id: Copy + Eq + Hash> Compactor<Id> {
     fn save_max_sharing(&mut self, id: Id, off: usize, size: usize) -> u64 {
         let h = self.bytes_hash(off, size);
         let buf = &self.buf;
-        let found = self
-            .sharing
-            .find(h, |&(o, s)| {
-                s == size && buf[o..o + s] == buf[off..off + size]
-            })
-            .copied();
-        let off = match found {
-            Some((o, _)) => {
+        let same = |&(o, s, k): &(usize, usize, u64)| {
+            k == h && s == size && buf[o..o + s] == buf[off..off + size]
+        };
+        let off = match self.sharing.find(h, same).copied() {
+            Some((o, ..)) => {
                 self.buf.truncate(off);
                 o
             }
             None => {
-                let hasher = self.hasher;
-                let buf = &self.buf;
-                self.sharing
-                    .insert_unique(h, (off, size), |&(o, s)| hasher.hash_one(&buf[o..o + s]));
+                self.sharing.insert_unique(h, (off, size, h), |&(.., h)| h);
                 off
             }
         };
@@ -316,19 +312,28 @@ impl<Id: Copy + Eq + Hash> Compactor<Id> {
                 self.save_max_sharing(id, off, size);
             }
             Node::Mpz(neg, limbs) => {
-                if self.share_mpz
-                    && let Some(&o) = self.mpz_values.get(&(neg, limbs.clone()))
-                {
-                    self.save(id, o);
-                    return Ok(());
+                let n = limbs.len() as i32;
+                let signed = if neg { -n } else { n };
+                let h = self.hasher.hash_one((signed, &limbs));
+                if self.share_mpz {
+                    // (the sign and how many limbs it has before the limbs: one with fewer may end the buffer)
+                    let buf = &self.buf;
+                    let its = |o: usize, i: usize| &buf[o + 24 + 8 * i..o + 32 + 8 * i];
+                    let same = |&(o, k): &(usize, u64)| {
+                        k == h
+                            && buf[o + 12..o + 16] == signed.to_le_bytes()
+                            && (limbs.iter().enumerate()).all(|(i, l)| its(o, i) == l.to_le_bytes())
+                    };
+                    if let Some(&(o, _)) = self.mpz_values.find(h, same) {
+                        self.save(id, o);
+                        return Ok(());
+                    }
                 }
                 // GMP: { int _mp_alloc; int _mp_size; mp_limb_t * _mp_d } then the limbs.
                 let size = 24 + 8 * limbs.len();
                 let off = self.alloc(size);
                 self.header(off, size as u16, 0, TAG_MPZ);
-                let n = limbs.len() as i32;
                 self.buf[off + 8..off + 12].copy_from_slice(&n.to_le_bytes());
-                let signed = if neg { -n } else { n };
                 self.buf[off + 12..off + 16].copy_from_slice(&signed.to_le_bytes());
                 let d = self.addr(off + 24);
                 self.put(off + 16, d);
@@ -336,7 +341,7 @@ impl<Id: Copy + Eq + Hash> Compactor<Id> {
                     self.put(off + 24 + 8 * i, *l);
                 }
                 if self.share_mpz {
-                    self.mpz_values.insert((neg, limbs), off);
+                    self.mpz_values.insert_unique(h, (off, h), |&(_, h)| h);
                 }
                 self.save(id, off);
             }

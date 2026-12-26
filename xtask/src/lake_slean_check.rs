@@ -17,6 +17,8 @@ mod by_lld;
 mod c_by_symbol;
 mod c_library_names;
 mod cache_of_stock;
+#[cfg(unix)]
+mod calls_of_c;
 mod circles;
 mod code_exts;
 #[cfg(target_os = "linux")]
@@ -59,6 +61,8 @@ mod rehash;
 #[cfg(unix)]
 mod release_changed;
 mod restored_at_once;
+#[cfg(target_os = "linux")]
+mod rust_library;
 mod said_once;
 mod stock_goes_on;
 mod taken_back;
@@ -7936,6 +7940,36 @@ fn step_157(check: &Check) -> Result<(), String> {
     Ok(())
 }
 
+/// Step 158 of [`run`].
+#[cfg(unix)]
+fn step_158(check: &Check) -> Result<(), String> {
+    // 158. Modules that call C code of their package (spec 003 FR26): see [`calls_of_c`].
+    let dir = check.scratch.join("calls-of-c");
+    let wrong = calls_of_c::wrong(&dir, &check.lake, check.native_env()[0])?;
+    check.step(
+        158,
+        "a module that calls C code of its package does what stock Lean's does, compiled from its IR or from its C (spec 003 FR26)",
+        wrong.is_empty(),
+        wrong.join("\n"),
+    );
+    Ok(())
+}
+
+/// Step 160 of [`run`].
+#[cfg(target_os = "linux")]
+fn step_160(check: &Check) -> Result<(), String> {
+    // 160. A program with a library that's written in Rust (spec 035 FR47): see [`rust_library`].
+    let dir = check.scratch.join("rust-library");
+    let wrong = rust_library::wrong(&dir, &check.lake, check.native_env()[0])?;
+    check.step(
+        160,
+        "a program links with a static library written in Rust, as by stock Lean's (spec 035 FR47)",
+        wrong.is_empty(),
+        wrong.join("\n"),
+    );
+    Ok(())
+}
+
 /// Step 98 of [`run`].
 fn step_98(check: &Check) -> Result<(), String> {
     let scratch = &check.scratch;
@@ -8480,6 +8514,10 @@ const STEPS: &[Step] = &[
     (156, step_156),
     #[cfg(unix)]
     (157, step_157),
+    #[cfg(unix)]
+    (158, step_158),
+    #[cfg(target_os = "linux")]
+    (160, step_160),
     (131, step_131),
     (139, step_139),
     (98, step_98),
@@ -11327,7 +11365,7 @@ fn c_by_hand(scratch: &Path, lake: &Path, sysroot: (&str, &str)) -> Result<Vec<S
 }
 
 /// Step 106 (spec 017 FR69): a module runs once, whatever C or object of it a build asks for, and
-/// its C is stock Lake's. A module whose `#eval` appends a line to a file, and one that calls C code
+/// its C is stock Lake's. A module whose `#eval` appends a line to a file, and one that has C code
 /// besides (whose objects are compiled from its C): every facet that gives C or an object, alone,
 /// together, and in later builds; then an edit. The exit codes, how often the module ran and its C
 /// file, as stock Lake's. What is wrong. Red first: a module kept as a `.slean` had no C, and its
@@ -11337,35 +11375,32 @@ fn modules_run_once(
     lake: &Path,
     sysroot: (&str, &str),
 ) -> Result<Vec<String>, String> {
-    let targets: &[(&str, bool, &[&[&str]])] = &[
-        ("its C", false, &[&["+E:c"]]),
-        ("its olean and its C", false, &[&["+E:olean", "+E:c"]]),
+    let targets: &[(&str, &[&[&str]])] = &[
+        ("its C", &[&["+E:c"]]),
+        ("its olean and its C", &[&["+E:olean", "+E:c"]]),
         (
             "the library, then its C twice",
-            false,
             &[&["E"], &["+E:c"], &["+E:c"]],
         ),
-        ("its object", false, &[&["+E:c.o"]]),
+        ("its object", &[&["+E:c.o"]]),
         (
             "its two objects, then its C",
-            false,
             &[&["+E:c.o.export", "+E:c.o.noexport"], &["+E:c"]],
         ),
-        ("a static library", false, &[&["E:static"]]),
-        ("a shared library", true, &[&["E:shared"]]),
-        ("its dynlib", true, &[&["+E:dynlib"]]),
-        ("a program", true, &[&["e"]]),
+        ("a static library", &[&["E:static"]]),
+        ("a shared library", &[&["E:shared"]]),
+        ("its dynlib", &[&["+E:dynlib"]]),
+        ("a program", &[&["e"]]),
         (
             "all of them",
-            true,
             &[&["+E:c", "+E:c.o", "E:static", "E:shared", "+E:dynlib", "e"]],
         ),
     ];
     let mut wrong = c_by_hand(&scratch.join("by-hand"), lake, sysroot)?;
-    for calls_c in [false, true] {
+    for has_c in [false, true] {
         let source = |value: u32| {
-            let c = if calls_c {
-                "\n@[extern \"e_of_c\"] opaque e.ofC (n : Nat) : Nat\n\ndef e.twice : Nat := e.ofC 2 + e.ofC 3\n"
+            let c = if has_c {
+                "\n@[extern c inline \"lean_nat_add(#1, lean_box(1))\"] opaque e.ofC (n : @& Nat) : Nat\n\ndef e.twice : Nat := e.ofC 2 + e.ofC 3\n"
             } else {
                 ""
             };
@@ -11373,11 +11408,7 @@ fn modules_run_once(
                 "#eval show IO Unit from do\n  let h ← IO.FS.Handle.mk \"ran.txt\" .append\n  h.putStrLn \"ran\"\n\ndef e (n : Nat) : Nat :=\n  let doubled := n * 2\n  doubled + {value}\n{c}"
             )
         };
-        for (what, links, builds) in targets {
-            // Nothing here defines what the C calls, so nothing with it links.
-            if calls_c && *links {
-                continue;
-            }
+        for (what, builds) in targets {
             let mut sides = Vec::new();
             let mut log = String::new();
             for side in ["stock", "slean"] {
@@ -11424,7 +11455,7 @@ fn modules_run_once(
                     };
                     wrong.push(format!(
                         "{what}{}: lake build {}: slean exits {} and the module has run {} times, stock Lake {} and {}{differs}",
-                        if calls_c { ", of a module that calls C" } else { "" },
+                        if has_c { ", of a module that has C" } else { "" },
                         a.0, b.1, b.2, a.1, a.2
                     ));
                 }

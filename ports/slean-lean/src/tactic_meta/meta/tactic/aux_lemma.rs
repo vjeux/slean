@@ -91,17 +91,12 @@ pub fn mk_aux_lemma(
         } else {
             vec![&key]
         };
-        let ext_fp = slean_record::keyed::ext_fp(&lean_types::compat::env_ext_name(
-            &lean_types::lean::environment::EnvExtension::<Obj>::from_obj(
-                crate::lean_globals::lean::meta::tactic::aux_lemma::AUX_LEMMAS_EXT
-                    .get()
-                    .clone()
-                    .into_obj(),
-            ),
-        ));
-        let keyed = looked_up
-            .iter()
-            .all(|k| slean_record::keyed::read_obj(ext_fp, k.as_obj()));
+        let recorded = |k: &&AuxLemmaKey| {
+            let ext = crate::lean_globals::lean::meta::tactic::aux_lemma::AUX_LEMMAS_EXT.get();
+            let ext = lean_types::lean::environment::EnvExtension::<Obj>::cast_ref(ext.as_obj());
+            slean_record::keyed::read_obj(crate::env::environment::ext_key(ext), k.as_obj())
+        };
+        let keyed = !slean_record::active() || looked_up.iter().all(recorded);
         let s = if keyed {
             slean_record::unrecorded(|| state(&env))
         } else {

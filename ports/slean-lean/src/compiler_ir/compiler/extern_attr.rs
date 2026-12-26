@@ -2,7 +2,7 @@
 //! syntax and its queries. The attribute's registration stays Lean's.
 
 use lean_obj::{LArray, LString, Nat, Obj, Value};
-use lean_types::init::prelude::{Name, NameApi, NameView, Syntax};
+use lean_types::init::prelude::{Name, NameView, Syntax};
 use lean_types::lean::attributes::ParametricAttribute;
 use lean_types::lean::compiler::extern_attr::{
     ExternAttrData, ExternAttrDataApi, ExternEntry, ExternEntryApi, ExternEntryView,
@@ -269,12 +269,6 @@ pub fn get_extern_name_for(env: LeanEnvironment, backend: &Name, fn_: Name) -> L
         Some(ExternEntryView::Standard { r#fn, .. }) => LOption::some(r#fn.clone()),
         _ => LOption::none(),
     }
-}
-
-/// `` mkStr1 "all" `` as a fresh name (not the shared closed term).
-#[allow(dead_code)]
-fn fresh_all() -> Name {
-    Name::str(Name::anonymous(), LString::new("all"))
 }
 
 /// `builtin_initialize externAttr : ParametricAttribute ExternAttrData ←

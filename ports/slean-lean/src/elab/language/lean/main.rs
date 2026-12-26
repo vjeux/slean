@@ -532,10 +532,13 @@ fn do_elab(
     let scopes = cmd_state.scopes().clone();
     let scope = head_scope(&scopes);
     let stx = record_imports::slean_record_command_begin(begin_pos.byte_idx(), stx);
+    // (what a command that's given back left there is in its recording)
+    let is_given = given.is_some();
     let given = given.map(|g| {
         slean_record::given_back(g.rec);
         g.left
     });
+    let own = crate::reuse::kept::Own::of(&stx, &begin_pos, ictx.file_map());
     // reset per-command state
     let init: CommandState = cmd_state
         .with_messages(crate::lean_globals::lean::message::EMPTY.get().clone())
@@ -608,7 +611,9 @@ fn do_elab(
         messages = crate::data::vocab::message::add(msg, messages);
     }
     let cmd_state = cmd_state.with_messages(messages);
-    crate::reuse::kept::look_at_scopes(&scopes, cmd_state.scopes());
+    if !is_given {
+        crate::reuse::kept::look_at_scopes(&scopes, cmd_state.scopes(), own);
+    }
     if slean_record::collecting() {
         // spec 043 FR19: the reference cells the command leaves in it are its own (the snapshot, which shares
         // them, is made when its recording has ended)

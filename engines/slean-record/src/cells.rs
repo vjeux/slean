@@ -13,12 +13,9 @@
 //! Every other object that has a state is a cell here ([`Stateful`]): a promise that another command resolves, a task
 //! that it cancels, a lock that it takes, a SAT solver. Its state is the cell's value.
 
-use crate::{CURRENT, Fp, PerSession, Read, Recording, record, record_with, unwrote, wrote};
+use crate::{CURRENT, Fp, OWN, PerSession, Read, Recording, record, record_with, unwrote, wrote};
 use slean_base::hash::table::FxHashMap;
 use slean_rt_core::cell_reads::Stateful;
-
-/// The mark of a cell the frame's command made ([`shared`]).
-pub(crate) const OWN: u8 = 4;
 
 /// What was written of the cells no command being recorded made, in a session.
 #[derive(Default)]

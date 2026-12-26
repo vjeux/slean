@@ -3,7 +3,6 @@
 //! additions, and every path of theirs, Lean's panics included, in Rust (the all-Rust binary has no
 //! compiled original to fall back on).
 
-use crate::reuse::kept::{Whom, look};
 use lean_obj::closure::Closure;
 use lean_obj::monad::Keeper;
 use lean_obj::{LArray, Nat, Obj, Value};
@@ -39,34 +38,74 @@ use std::cell::Cell;
 
 type LOption<T> = lean_types::Option<T>;
 
-/// The recording key of an extension: its name's fingerprint, kept per thread by the extension's
-/// index (a name is fixed at registration; the name object is compared, so another extension object
-/// at the same index is hashed again). Every state access of a recorded run asks for it.
-fn ext_key<T: Value>(ext: &EnvExtension<T>) -> Fp {
+/// The recording key of an extension: the fingerprint of its name, and of one whose name another has that was registered before it, its
+/// number among these with it. (A program can give its own the name of one of Lean's, or register two in one function; and it can make
+/// itself an extension of any name with another one's index, whose state is the one that it reads then.) Kept per thread by the
+/// extension's index, whose name is fixed at registration: every state access of a recorded run asks for it.
+pub(crate) fn ext_key<T: Value>(ext: &EnvExtension<T>) -> Fp {
     use lean_types::lean::environment::EnvExtensionApi as _;
     use slean_base::session_cache::Fresh as _;
     slean_base::session_cache! {
-        static KEYS: std::cell::RefCell<Vec<Option<(Name, Fp)>>> =
-            const { std::cell::RefCell::new(Vec::new()) };
+        static KEYS: std::cell::RefCell<Vec<Option<Fp>>> = const { std::cell::RefCell::new(Vec::new()) };
     }
-    let name = env_ext_name(ext);
     let Some(idx) = ext.idx().to_small().filter(|&i| i < 1 << 16) else {
-        return keyed::ext_fp(&name);
+        return keyed::ext_fp(&env_ext_name(ext));
     };
     KEYS.with_fresh(|keys| {
-        if let Some(Some((n, fp))) = keys.borrow().get(idx)
-            && n.as_obj().ptr_eq(name.as_obj())
-        {
+        if let Some(Some(fp)) = keys.borrow().get(idx) {
             return *fp;
         }
-        let fp = keyed::ext_fp(&name);
+        let all = env_extensions();
+        let Some(name) = all.get(idx).map(env_ext_name) else {
+            return keyed::ext_fp(&env_ext_name(ext));
+        };
+        let before = all.iter().take(idx).filter(|e| env_ext_name(*e) == name);
+        let fp = keyed::ext_fp(&name).wrapping_add(before.count() as Fp);
         let mut keys = keys.borrow_mut();
         if keys.len() <= idx {
             keys.resize(idx + 1, None);
         }
-        keys[idx] = Some((name, fp));
+        keys[idx] = Some(fp);
         fp
     })
+}
+
+/// Whether what adds an entry to `ext` is the function that it was registered with. A program can give another one, in a copy of the
+/// extension, that makes anything of the state.
+fn adds_as_registered(ext: &PersistentEnvExtension<Obj, Obj, Obj>) -> bool {
+    let idx = ext.to_env_extension().idx();
+    let all = persistent_env_extensions_ref().get();
+    let of = |e: &&PersistentEnvExtension<Obj, Obj, Obj>| e.to_env_extension().idx() == idx;
+    let same = |a: &Obj, b: &Obj| a.ptr_eq(b);
+    all.iter()
+        .find(of)
+        .is_some_and(|e| same(e.add_entry_fn().as_obj(), ext.add_entry_fn().as_obj()))
+}
+
+/// [`crate::reuse::kept::look`] at what a command gives to `ext`.
+fn look<T: Value>(ext: &EnvExtension<T>, given: &Obj, before: impl FnOnce() -> Option<Obj>) {
+    if slean_record::active() {
+        crate::reuse::kept::look(Some(ext_key(ext)), given, before);
+    }
+}
+
+/// The command being elaborated adds the entry `b` to `ext`: whether that's all it leaves there, since the function that adds it is the
+/// one that the extension was registered with. Another one is looked through too. (`asked`: see
+/// [`crate::reuse::kept::look_at_range`].)
+pub(crate) fn look_at_added(
+    ext: &PersistentEnvExtension<Obj, Obj, Obj>,
+    b: &Obj,
+    asked: bool,
+) -> bool {
+    let of = ext.to_env_extension();
+    look(of, b, || None);
+    let registered = adds_as_registered(ext);
+    if !registered {
+        look(of, ext.add_entry_fn().as_obj(), || None);
+        crate::reuse::kept::changed_by_a_function(ext_key(of));
+    }
+    crate::reuse::kept::look_at_range(ext_key(of), b, asked);
+    registered
 }
 
 /// `env.base.get env`: the private kernel environment, or the public one while exporting.
@@ -180,7 +219,10 @@ fn record_write(ext: &EnvExtension<Obj>, env: &LeanEnvironment, f: &Obj) {
                 return;
             }
         }
-        _ => look(Whom::Extension(fp), f, || state_now(ext, env)),
+        _ => {
+            look(ext, f, || state_now(ext, env));
+            crate::reuse::kept::changed_by_a_function(fp);
+        }
     }
     match local_state(ext, env) {
         Some((idx, before)) => {
@@ -192,14 +234,17 @@ fn record_write(ext: &EnvExtension<Obj>, env: &LeanEnvironment, f: &Obj) {
 }
 
 /// The caller gives `ext` the entry `b` by a function of slean's own, which it makes next: what a command leaves behind with it is in the
-/// entry. (The function has the extension's description, too, with a reference in it.)
-pub(crate) fn look_at_entry(ext: &EnvExtension<Obj>, b: &Obj) {
+/// entry, and in the extension's description, where that's one of the program's `own`. (The one that it was registered with has a
+/// reference in it.)
+pub(crate) fn look_at_entry(ext: &EnvExtension<Obj>, own: Option<&Obj>, b: &Obj) {
     if !slean_record::recording_enabled() {
         return;
     }
-    let fp = ext_key(ext);
-    look(Whom::Extension(fp), b, || None);
-    ENTRY_WRITE.set(Some((fp, false)));
+    look(ext, b, || None);
+    if let Some(descr) = own {
+        look(ext, descr, || None);
+    }
+    ENTRY_WRITE.set(Some((ext_key(ext), false)));
 }
 
 /// Records a write of `ext`'s state by an operation whose effect depends only on the state before
@@ -207,14 +252,18 @@ pub(crate) fn look_at_entry(ext: &EnvExtension<Obj>, b: &Obj) {
 /// as the entry `op`, like an added entry, instead of by the state's difference (a push shifts
 /// the scope stack, so a positional diff walks every scope's state); the state write the
 /// operation makes next is not recorded again.
-pub(crate) fn record_op_write(ext: &EnvExtension<Obj>, op: &Obj) {
+pub(crate) fn record_op_write(ext: &EnvExtension<Obj>, own: Option<&Obj>, op: &Obj) {
     if !slean_record::recording_enabled() {
         return;
     }
     let fp = ext_key(ext);
-    look(Whom::Extension(fp), op, || None);
-    keyed::write_entry(fp, op);
-    ENTRY_WRITE.set(Some((fp, true)));
+    look(ext, op, || None);
+    if let Some(descr) = own {
+        look(ext, descr, || None);
+    } else {
+        keyed::write_entry(fp, op);
+    }
+    ENTRY_WRITE.set(Some((fp, own.is_none())));
 }
 
 /// `EnvExtension.getState` (`getStateUnsafe`, its `@[implemented_by]`): records the read.
@@ -308,21 +357,22 @@ pub(crate) fn get_state_port(
     if base_get(env).constants_unrecorded().contains(async_decl) {
         return at(local);
     }
+    // The states that `c` left on its own branch.
+    fn left<'c>(ext: &EnvExtension<Obj>, c: &'c AsyncConst) -> Option<&'c LArray<Obj>> {
+        let exts = c.exts_q().get()?;
+        slean_record::record_branch(|| (ext_key(ext), keyed::name_fp(c.const_info().name())));
+        Some(exts.get())
+    }
     let ac = async_consts(env);
     if let Some(c) = async_consts_find(ac, async_decl) {
         match branch {
-            AsyncBranch::AsyncEnv => {
-                return match c.exts_q().get() {
-                    Some(t) => at(t.get()),
-                    None => at(local),
-                };
-            }
+            AsyncBranch::AsyncEnv => return at(left(ext, c).unwrap_or(local)),
             AsyncBranch::MainEnv => {
                 if !c.is_realized() {
                     return at(local);
                 }
-                if let Some(t) = c.exts_q().get() {
-                    return at(t.get());
+                if let Some(exts) = left(ext, c) {
+                    return at(exts);
                 }
             }
         }
@@ -330,20 +380,16 @@ pub(crate) fn get_state_port(
     match find_rec_and_parent(ac, async_decl) {
         Some((c, parent)) => {
             // `parentExts?`: the parent's, or the local state at the top.
-            let parent_exts = match &parent {
-                Some(pc) => pc.exts_q().get().map(|t| t.get()),
+            let parent_exts = || match &parent {
+                Some(pc) => left(ext, pc),
                 None => Some(local),
             };
-            let own = c.exts_q().get().map(|t| t.get());
             let exts = match branch {
-                AsyncBranch::AsyncEnv => own.or(parent_exts),
-                AsyncBranch::MainEnv => {
-                    if c.is_realized() {
-                        own
-                    } else {
-                        parent_exts
-                    }
-                }
+                AsyncBranch::AsyncEnv => left(ext, &c).or_else(parent_exts),
+                AsyncBranch::MainEnv => match c.is_realized() {
+                    true => left(ext, &c),
+                    false => parent_exts(),
+                },
             };
             if let Some(exts) = exts {
                 return at(exts);
@@ -351,10 +397,8 @@ pub(crate) fn get_state_port(
         }
         None => {
             let all = NameMapOf::<AsyncConst>::cast_ref(env.all_realizations().get());
-            if let Some(c) = all.get(quick_cmp, async_decl)
-                && let Some(t) = c.exts_q().get()
-            {
-                return at(t.get());
+            if let Some(exts) = all.get(quick_cmp, async_decl).and_then(|c| left(ext, c)) {
+                return at(exts);
             }
         }
     }
@@ -521,9 +565,9 @@ pub fn add_entry(
 ) -> LeanEnvironment {
     if slean_record::recording_enabled() {
         let fp = ext_key(ext.to_env_extension());
-        look(Whom::Extension(fp), &b, || None);
         // Closures by contents: an attribute's entry holds its handler (`macro_rules`, `syntax`).
-        let efp = slean_record::keyed::entry_digest(&b);
+        let as_registered = look_at_added(&ext, &b, false);
+        let efp = as_registered.then(|| keyed::entry_digest(&b)).flatten();
         slean_record::write_ext_entry(fp, efp);
         ENTRY_WRITE.set(Some((fp, efp.is_some())));
     }
@@ -2456,6 +2500,11 @@ fn env_extensions_ref() -> lean_obj::monad::LeanRef<Obj> {
             .clone(),
     )
     .expect("envExtensionsRef: an IO.Ref")
+}
+
+/// The extensions registered by now, by their indices.
+pub(crate) fn env_extensions() -> LArray<EnvExtension<Obj>> {
+    LArray::from_obj(env_extensions_ref().get())
 }
 
 fn ext_io_user_error(msg: &str) -> ExtIoError {
@@ -6771,6 +6820,78 @@ pub mod lean_consts {
 /// The compiled code of this module's derived instances that no derive writes (spec 002 FR17).
 #[path = "environment/derived.rs"]
 pub mod derived;
+
+// ----- spec 043: the state a batch run with `--incr-load` ends with, patched -----
+
+/// spec 043 FR31: what the constants `names` left on the branches that they were made on, and those made there in turn, in `now` otherwise
+/// than in `was`: extensions' states (compared by `same`), each as a recording says that somebody looked there.
+pub(crate) fn branches_changed(
+    was: &LeanEnvironment,
+    now: &LeanEnvironment,
+    names: &[Name],
+    same: &dyn Fn(&Obj, &Obj) -> bool,
+) -> std::collections::HashSet<(Fp, Fp)> {
+    type Changed = std::collections::HashSet<(Fp, Fp)>;
+    // (a branch has the constants from before it, too, and each of these its own: every pair is looked at once, and what's one object in
+    // both, as all from above the edit is, not at all)
+    fn of_constant(
+        [was, now]: [&AsyncConst; 2],
+        same: &dyn Fn(&Obj, &Obj) -> bool,
+        seen: &mut std::collections::HashSet<[usize; 2]>,
+        changed: &mut Changed,
+    ) {
+        if was.as_obj().ptr_eq(now.as_obj()) || !seen.insert([was, now].map(|c| c.as_obj().addr()))
+        {
+            return;
+        }
+        let states = [was, now].map(|c| c.exts_q().get().map(|exts| exts.get()));
+        if states.iter().any(Option::is_some) {
+            let of = keyed::name_fp(now.const_info().name());
+            for ext in env_extensions().iter() {
+                let at = |exts: Option<&'_ LArray<Obj>>| {
+                    ext.idx().to_small().and_then(|i| exts?.get(i).cloned())
+                };
+                let alike = match (at(states[0]), at(states[1])) {
+                    (Some(a), Some(b)) => same(&a, &b),
+                    (None, None) => true,
+                    _ => false,
+                };
+                if !alike {
+                    changed.insert((ext_key(ext), of));
+                }
+            }
+        }
+        let below = aconsts_get(was);
+        for c in aconsts_get(now).rev_list().iter() {
+            if let Some(was) = async_consts_find(&below, c.const_info().name()) {
+                of_constant([was, c], same, seen, changed);
+            }
+        }
+    }
+    let find = |env: &LeanEnvironment, name: &Name| {
+        let own = async_consts_find(env.async_consts_map().private(), name).cloned();
+        let realized = || NameMapOf::<AsyncConst>::cast_ref(env.all_realizations().get());
+        own.or_else(|| realized().get(quick_cmp, name).cloned())
+    };
+    let (mut seen, mut changed) = (Default::default(), Changed::new());
+    for name in names {
+        if let (Some(was), Some(now)) = (find(was, name), find(now, name)) {
+            of_constant([&was, &now], same, &mut seen, &mut changed);
+        }
+    }
+    changed
+}
+
+/// spec 043 FR31: how the environment is used, and what the kernel counted: that is there with `diagnostics` alone, for the next command.
+pub(crate) fn used(env: &LeanEnvironment) -> [Obj; 4] {
+    let flags = u8::from(env.is_exporting());
+    [
+        Obj::boxed(flags.into()),
+        env.async_ctx_q().as_obj().clone(),
+        env.base().private().diagnostics().as_obj().clone(),
+        env.checked().get().diagnostics().as_obj().clone(),
+    ]
+}
 
 /// Lists of constants with one of them replaced, by the address of the list as it was and the constant put there, each with
 /// that list, so that no other gets the address. A command's list goes on as the list of the command before it: it does

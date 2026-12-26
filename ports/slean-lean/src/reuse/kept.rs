@@ -14,49 +14,82 @@
 //!
 //! **Where something stands in the file** is what a program can keep too (FR30): a syntax with its places, a message, a
 //! declaration's range. No edit moves them there, so a command that leaves one counts as one whose code read the place. What
-//! slean moves by itself is no matter: declarations' ranges and plain module documentation in their own extensions.
+//! slean moves by itself is no matter: declarations' ranges and plain module documentation in their own extensions. **The text
+//! itself** is one, too: a piece of it, as an identifier keeps where it was read, or the file map.
 
+use crate::data::data::position::to_position;
 use crate::env::raw_fields;
 use lean_obj::graph::{Node, node};
-use lean_obj::{Obj, Reads, Value as _};
+use lean_obj::{Nat, Obj, Reads, Value as _};
 use lean_types::List;
+use lean_types::init::prelude::{
+    PosRaw, SourceInfo, SourceInfoView, Syntax, SyntaxView, TSyntax, TSyntaxApi as _,
+};
 use lean_types::lean::data::options::Options;
+use lean_types::lean::data::position::{FileMap, FileMapApi as _, PositionApi as _};
 use lean_types::lean::declaration::Declaration;
 use lean_types::lean::elab::command::scope::{Scope, ScopeApi as _};
 use lean_types::lean::expr::{Expr, ExprView};
 use lean_types::prelude::*;
 use slean_base::hash::table::FxHashSet;
-use slean_base::name;
+use slean_init::core_data::init::meta::defs::syntax_get_trailing_tail_pos_q;
 use slean_record::{Fp, Read};
 use slean_rt::lean::{LeanExternal, LeanPromise, LeanTask};
 
 /// How many objects of one that's given are looked through; what is larger may hold anything.
 const BUDGET: usize = 1_000_000;
 
-/// Whom a command gives something to.
-pub enum Whom {
-    /// An extension, by its key.
-    Extension(Fp),
-    /// The linters of the next command.
-    Linters,
-}
-
-/// Whether slean moves the places in `whom`'s state with an edit (FR3).
-fn is_moved(whom: Whom) -> bool {
+/// Whether slean moves the places in the state of the extension with the key `ext` with an edit (FR3).
+fn is_moved(ext: Fp) -> bool {
     static MOVED: crate::sync::OnceLock<[Fp; 2]> = crate::sync::OnceLock::new();
     let moved = MOVED.get_or_init(|| {
-        [
-            name!("Lean.declRangeExt"),
-            name!("_private.Lean.DocString.Extension.0.Lean.moduleDocExt"),
-        ]
-        .map(|n| slean_record::keyed::ext_fp(&lean_types::names::of(n)))
+        [super::lean::RANGES, super::lean::MODULE_DOCS]
+            .map(|n| slean_record::keyed::ext_fp(&lean_types::names::of(n)))
     });
-    matches!(whom, Whom::Extension(ext) if moved.contains(&ext))
+    moved.contains(&ext)
 }
 
-/// The command being elaborated gives `given` to `whom`: an extension's entry or the function that changes its state, whose
-/// state is `before` now.
-pub fn look(whom: Whom, given: &Obj, before: impl FnOnce() -> Option<Obj>) {
+/// The command being elaborated changes the state of the extension with the key `ext` by a function, which can make anything of what's
+/// there. Where slean writes into that state itself after an edit (FR3), nobody can say what the function would have made of it.
+pub fn changed_by_a_function(ext: Fp) {
+    if slean_record::active() && is_moved(ext) {
+        super::batch::log("a command changes places that move by a function");
+        slean_record::record(Read::Volatile, 0);
+    }
+}
+
+/// The command being elaborated adds `entry`, a name with a declaration's ranges or a module's documentation, to the extension with the
+/// key `ext`, where that's one whose places slean moves with an edit; `asked`: only since the name has none there yet. Those in the
+/// command's own lines move with it. One elsewhere is made up, or another's.
+pub fn look_at_range(ext: Fp, entry: &Obj, asked: bool) {
+    if !slean_record::active() || !is_moved(ext) {
+        return;
+    }
+    let Some([first, second]) = entry.ctor().map(|c| c.fields()) else {
+        return;
+    };
+    // (a documentation is a text with its range; a name has two)
+    let ranges = match second.ctor().map(|c| c.fields()) {
+        Some(both @ [_, _]) => both,
+        _ => std::slice::from_ref(second),
+    };
+    let own = slean_record::own_lines();
+    let is_own = |range: &Obj| match (own, raw_fields::lines_of(range)) {
+        (Some(own), Some((from, to))) => own.0 <= from && to <= own.1,
+        _ => false,
+    };
+    if !ranges.iter().all(is_own) {
+        super::batch::log("a command keeps a range outside its own lines");
+        raw_fields::read_of_the_file(Reads::Line);
+    }
+    if !first.is_string() && !asked {
+        changed_by_a_function(ext);
+    }
+}
+
+/// The command being elaborated gives `given` to an extension, whose key is `whom`: an entry or the function that changes its state,
+/// which is `before` now; or, without one, to the linters of the next command.
+pub fn look(whom: Option<Fp>, given: &Obj, before: impl FnOnce() -> Option<Obj>) {
     if !slean_record::active() {
         return;
     }
@@ -67,7 +100,11 @@ pub fn look(whom: Whom, given: &Obj, before: impl FnOnce() -> Option<Obj>) {
         slean_record::record(Read::Volatile, 0);
         return;
     }
-    if !(kept.place || kept.line) || is_moved(whom) {
+    if kept.text {
+        super::batch::log("a command keeps the file's text");
+        raw_fields::read_of_the_file(Reads::File);
+    }
+    if !(kept.place || kept.line) || whom.is_some_and(is_moved) {
         return;
     }
     if kept.place {
@@ -105,16 +142,95 @@ pub fn look_at_declaration(decl: &Declaration) {
     }
 }
 
-/// The command being elaborated leaves the scopes `now`, which were `before`: an option can have a syntax ([`look_at_options`]).
-/// (Slean moves the `variable`s and the attributes there with an edit.)
-pub fn look_at_scopes(before: &List<Scope>, now: &List<Scope>) {
-    if !slean_record::active() {
+/// Where the command being elaborated stands in its file, from its first byte to what's behind it.
+#[derive(Clone, Copy)]
+pub struct Own {
+    from: u64,
+    to: u64,
+}
+
+impl Own {
+    /// Of the command `stx`, which begins at the byte `at` of the file whose map is `map`; told to its recording, with its lines.
+    /// `None` where nobody records, or a program made the command.
+    pub fn of(stx: &Syntax, at: &PosRaw, map: &FileMap) -> Option<Own> {
+        if !slean_record::active() {
+            return None;
+        }
+        let end = syntax_get_trailing_tail_pos_q(stx, false);
+        let (from, to) = (at.byte_idx().to_u64()?, end.get()?.byte_idx().to_u64()?);
+        // (the line that the next command starts on isn't its own; the one that the file ends on is)
+        let last = match to < map.source().as_str().len() as u64 {
+            true => to.saturating_sub(1).max(from),
+            false => to,
+        };
+        let line = |at: u64| {
+            let at = PosRaw::mk(Nat::from_u64(at));
+            to_position(map.clone(), &at).line().to_u64()
+        };
+        slean_record::stands_on((line(from)?, line(last)?));
+        Some(Own { from, to })
+    }
+
+    /// Whether each place in `stx` is in it, but for the parts that are `known`.
+    fn has(self, stx: &Syntax, known: &impl Fn(&Syntax) -> bool) -> bool {
+        let within = |at: &PosRaw| {
+            let at = at.byte_idx().to_u64();
+            at.is_some_and(|at| self.from <= at && at <= self.to)
+        };
+        let info = |info: &SourceInfo| match info.view() {
+            SourceInfoView::Original { pos, end_pos, .. } => within(pos) && within(end_pos),
+            SourceInfoView::Synthetic { pos, end_pos, .. } => within(pos) && within(end_pos),
+            _ => true,
+        };
+        let own = match stx.view() {
+            SyntaxView::Node { info: i, args, .. } => {
+                info(i) && args.iter().all(|a| self.has(a, known))
+            }
+            SyntaxView::Atom { info: i, .. } | SyntaxView::Ident { info: i, .. } => info(i),
+            _ => true,
+        };
+        own || known(stx)
+    }
+}
+
+/// Whether the syntax `whole` has the very object `part` in it.
+fn has_part(whole: &Syntax, part: &Syntax) -> bool {
+    whole.as_obj().ptr_eq(part.as_obj())
+        || matches!(whole.view(), SyntaxView::Node { args, .. } if args.iter().any(|a| has_part(a, part)))
+}
+
+/// The command being elaborated, which stands at `own`, leaves the scopes `now`, which were `before`: an option can have a syntax
+/// ([`look_at_options`]). Slean moves the `variable`s and the attributes there with an edit, by where they say that they stand. One that
+/// says another place than the command's own was made up, unless it's made of what was there before (`variable {n}` of an `(n : Nat)`).
+pub fn look_at_scopes(before: &List<Scope>, now: &List<Scope>, own: Option<Own>) {
+    if !slean_record::active() || before.as_obj().ptr_eq(now.as_obj()) {
         return;
+    }
+    fn placed(scope: &Scope) -> impl Iterator<Item = &TSyntax> {
+        scope.var_decls().iter().chain(scope.attrs().iter())
     }
     for scope in now.iter() {
         let was = |of: &Scope| of.opts().as_obj().ptr_eq(scope.opts().as_obj());
         if !before.iter().any(was) {
             look_at_options(scope.opts());
+        }
+        let known = |stx: &Syntax| {
+            before
+                .iter()
+                .flat_map(placed)
+                .any(|old| has_part(old.raw(), stx))
+        };
+        let own = |stx: &TSyntax| match own {
+            Some(own) => own.has(stx.raw(), &known),
+            None => known(stx.raw()),
+        };
+        let kept = |stx: &TSyntax| {
+            let same = |old: &TSyntax| old.as_obj().ptr_eq(stx.as_obj());
+            before.iter().flat_map(placed).any(same)
+        };
+        if !placed(scope).all(|stx| kept(stx) || own(stx)) {
+            super::batch::log("a command keeps a variable that says another place than its own");
+            raw_fields::read_of_the_file(Reads::Place);
         }
     }
 }
@@ -135,6 +251,8 @@ struct Kept {
     place: bool,
     /// By its lines.
     line: bool,
+    /// The file's text itself.
+    text: bool,
 }
 
 /// What `given` holds of the kind and the state before it, which some of it can be taken from, doesn't; and in `kept` whether it
@@ -194,8 +312,14 @@ fn kept_in(
             Node::Opaque(LEAN_TASK) => return Some("a task"),
             Node::Opaque(LEAN_PROMISE) => return Some("a promise"),
             Node::Opaque(LEAN_EXTERNAL) => return Some("an object of the runtime's"),
-            Node::Ctor { .. } if raw_fields::is_place_of_syntax(&new) => kept.place = true,
+            Node::Ctor { .. } if raw_fields::is_place_of_syntax(&new) => {
+                kept.place = true;
+                // (one that the parser made has the whole text in it)
+                kept.text |= raw_fields::is_original(&new);
+            }
             Node::Ctor { .. } if raw_fields::is_declaration_range(&new) => kept.line = true,
+            Node::Ctor { .. } if raw_fields::is_part_of_a_text(&new) => kept.text = true,
+            Node::Ctor { .. } if raw_fields::is_file_map(&new) => kept.text = true,
             _ => {
                 kept.line |= raw_fields::is_message(&new);
                 kept.place |= raw_fields::is_tagged_format(&new);

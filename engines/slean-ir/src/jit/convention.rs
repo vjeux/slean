@@ -62,6 +62,15 @@ impl Convention {
         !matches!(p.ty, IrType::Void) && !(self.c_function && matches!(p.ty, IrType::Erased))
     }
 
+    /// The convention of a package's C function that is called like this: where a jump to it is as good as one to a function of
+    /// ours, as [`Jit::runtime_convention`] says of the runtime's, it's one to jump to.
+    pub(super) fn jumped_to(mut self, jit: &Jit) -> Convention {
+        if jit.tail_compatible(&self.sig) {
+            Rc::make_mut(&mut self.sig).call_conv = CallConv::Tail;
+        }
+        self
+    }
+
     /// The convention of its internal entry, which returns a constructor's number and `leaves` fields in registers
     /// (spec 046 FR3).
     pub(super) fn returning(mut self, leaves: usize) -> Convention {

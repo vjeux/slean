@@ -8,6 +8,7 @@
 //!   (by an `[init]` function) is computed then.
 //! - Simple ground declarations (static objects in C) are such constants too.
 
+use crate::c_types::OfPackages;
 use crate::code::FxMap;
 use slean_base::name;
 use std::path::{Path, PathBuf};
@@ -39,6 +40,8 @@ pub struct Unit {
     /// module defining Lean's `main` also defines C's ([`main_fn`]), or a library's with C code. Any
     /// other is a shim's.
     executable: bool,
+    /// spec 003 FR26: the C functions of packages that it may call.
+    of_packages: OfPackages,
     /// Constants of this module that compiled code reads.
     consts: FxMap<FnId, LocalConst>,
     /// Data objects declared, by symbol.
@@ -334,13 +337,19 @@ impl Jit {
                     let missing = format!(
                         "Could not find native implementation of external declaration '{f}' (symbols '{bsym}' or '{stem}').\nFor declarations from `Init`, `Std`, or `Lean`, you need to set `supportInterpreter := true` in the relevant `lean_exe` statement in your `lakefile.lean`."
                     );
-                    // spec 003 FR26: a user's extern is C code. Whether the function it names has the
-                    // types it is declared with here, only the C compiler can say.
-                    if decl.c_function().is_none() {
-                        return match executable {
-                            true => Err(format!("the extern {f} is C code")),
-                            false => Ok(Callee::Missing(missing)),
-                        };
+                    // spec 003 FR26: a user's extern is C code, called with the types that it's declared with where
+                    // its name means nothing else to the module's C.
+                    if decl.is_a_packages_c() {
+                        if !executable {
+                            return Ok(Callee::Missing(missing));
+                        }
+                        if !self.unit().of_packages.has(sym) {
+                            return Err(format!("the extern {f} is C code"));
+                        }
+                        let how = self.convention(&decl, true).jumped_to(self);
+                        self.means(sym, true);
+                        let func = self.declare_import(sym, how.sig())?;
+                        return Ok(Callee::Direct { func, decl, how });
                     }
                     match native::c_function(&decl, None) {
                         Some((_, native::At::Inline(f))) => {
@@ -657,14 +666,15 @@ pub struct Stats {
 /// Compiles the IR of module `info` (declarations from `env`) to an object file at `out`, for a
 /// program (`lean_exe`) or a shared library with C code (spec 017 DEC-10): the linker binds its
 /// modules to each other, and the module defining Lean's `main` defines C's, as Lean's C backend
-/// does (`emitMainFn`).
+/// does (`emitMainFn`). It calls the C functions `of_packages` by their symbols, and no other C code of a package's (spec 003 FR26).
 pub fn compile_executable_module(
     env: Arc<dyn JitEnv>,
     info: Arc<ModuleInfo>,
     out: &Path,
     order: Order<'_>,
+    of_packages: OfPackages,
 ) -> Result<Stats, String> {
-    compile_module(env, info, order, out, None, true, None)
+    compile_module(env, info, order, out, None, Some(of_packages), None)
 }
 
 /// What says the order in which a module's initializer runs its declarations (spec 015 FR82).
@@ -754,9 +764,23 @@ fn closure_specialize(
     let mut round: Vec<Arc<Decl>> = funcs.clone();
     let declared = |f: &Name| env.signature(f).is_some();
     let mut names = CopyNames::new(&declared);
+    // (which function a package's C name is to another module's code, that module's C says, by an option of its library's too; and it may be in no
+    // library that this object is linked with. So nothing that calls C is taken from another module: no function, no wrapper, no constant)
+    let own: crate::code::FxSet<Name> = funcs.iter().map(|d| d.name().clone()).collect();
+    let is_c = |f: &Name| env.signature(f).is_some_and(|d| d.is_a_packages_c());
+    let taken = |f: &Name, d: Arc<Decl>| {
+        let mut called = Vec::new();
+        if let Decl::Fdecl { body, .. } = &*d {
+            body.callees(&mut called);
+        }
+        let calls_c = is_c(f) || called.iter().any(is_c);
+        (own.contains(f) || !calls_c).then_some(d)
+    };
     for _ in 0..3 {
-        let decl = |f: &Name| overlay.get(f).cloned().or_else(|| env.body(f));
-        let spec = plan(&round, &decl, &|c| env.constant(c), &mut names);
+        let given = |f: &Name| taken(f, env.body(f)?);
+        let constant = |c: &Name| taken(c, env.constant(c)?);
+        let decl = |f: &Name| overlay.get(f).cloned().or_else(|| given(f));
+        let spec = plan(&round, &decl, &constant, &mut names);
         if spec.rewritten.is_empty() && spec.copies.is_empty() {
             break;
         }
@@ -855,9 +879,10 @@ fn compile_module(
     order: Order<'_>,
     out: &Path,
     batch: Option<Arc<Promises>>,
-    executable: bool,
+    of_packages: Option<OfPackages>,
     early: Option<&[Name]>,
 ) -> Result<Stats, String> {
+    let executable = of_packages.is_some();
     let plan = order.plan(&*env, &info)?;
     let isa = super::host_isa(true)?;
     // spec 015 FR103 (a shim gives every function to whoever asks; a Mac's linker goes by symbols, and its objects stay as they are)
@@ -875,6 +900,7 @@ fn compile_module(
         backend: Backend::Aot(Box::new(Unit {
             module,
             executable,
+            of_packages: of_packages.unwrap_or_default(),
             consts: FxMap::default(),
             data: FxMap::default(),
             cstrings: FxMap::default(),
@@ -2228,7 +2254,7 @@ pub fn compile_modules(
                         let batch = Some(promises.clone());
                         let early = early.filter(|_| i + 1 == mods.len());
                         let (env, m) = (env.clone(), m.clone());
-                        compile_module(env, m, Order::Files, &out, batch, false, early)
+                        compile_module(env, m, Order::Files, &out, batch, None, early)
                     })
                     .unwrap_or_else(|p| {
                         Err(p

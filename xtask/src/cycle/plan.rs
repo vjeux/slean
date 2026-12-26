@@ -386,11 +386,27 @@ impl State {
                 commits(at - b)
             ),
         });
-        if let Some(again) = self.first(at + 1..self.main.len(), row, Ended::Right) {
+        let after = at + 1..self.main.len();
+        if let Some(again) = self.first(after.clone(), row, Ended::Right) {
             text.push_str(&format!(
-                " It's right on `{}` after it{others}.",
+                " It's right on `{}` after it{others}: whatever it was, `main` hasn't got it any more.",
                 name(again)
             ));
+        } else if at + 1 < self.main.len() {
+            // (who reads it may have repaired it since, and nobody reverts what's gone)
+            let newer = self.main.len() - 1 - at;
+            let runs = |i: &usize| self.runs_on(&self.main[*i], row);
+            text.push_str(&match after.rev().find(runs) {
+                Some(i) => format!(
+                    " `main` has {} more since, and it runs on `{}` now.",
+                    commits(newer),
+                    name(i)
+                ),
+                None => format!(
+                    " `main` has {} more since, and nobody has asked one of them yet.",
+                    commits(newer)
+                ),
+            });
         }
         if self.was(commit, row) == Some(Ended::Right) {
             text.push_str(" Another run on the same commit was right.");
@@ -398,6 +414,13 @@ impl State {
         text.push_str(&says(said));
         let about = vec![];
         self.say(what, Tell::new(about, text));
+    }
+
+    /// Whether a machine is at `row` on `main`'s `commit` now.
+    fn runs_on(&self, commit: &str, row: &str) -> bool {
+        let of =
+            |g: &Given| matches!(&g.job, Job::Rows { commit: c, .. } if c == commit) && g.has(row);
+        self.given.iter().any(of)
     }
 
     /// The runs of `row` on other commits that machines are at.
@@ -1279,15 +1302,42 @@ mod tests {
         assert_eq!(
             w.wrong(),
             [
-                "**`lints` is wrong on `c2`.** It was right on `c0`, 2 commits before. It's right on `c4` after it."
+                "**`lints` is wrong on `c2`.** It was right on `c0`, 2 commits before. It's right on `c4` after it: whatever it was, `main` hasn't got it \
+                 any more."
             ]
         );
         assert!(w.state.searches.is_empty());
         assert_eq!(w.state.wrong(), []);
+        // One of which nobody knows yet whether it's gone: whether a machine asks a newer commit now, and else that none has.
+        let since = |w: &World| {
+            let last = w
+                .wrong()
+                .last()
+                .map(|l| l.split(" 2 commits before. ").nth(1).map(str::to_string));
+            last.flatten().unwrap_or_default()
+        };
+        w.state
+            .heard_of("c2", "session-stress", said(Ended::Wrong, "c2"));
+        assert_eq!(
+            since(&w),
+            "`main` has 2 commits more since, and nobody has asked one of them yet."
+        );
+        w.begin();
+        let of = |g: &Given| match &g.job {
+            Job::Rows { rows, .. } => rows.first().map(|(row, _)| row.clone()),
+            Job::Try { .. } => None,
+        };
+        let row = w.machines.iter().find_map(|m| of(m.2.as_ref()?));
+        let row = row.expect("a machine that has a round's part");
+        w.state.heard_of("c2", &row, said(Ended::Wrong, "c2"));
+        assert_eq!(
+            since(&w),
+            "`main` has 2 commits more since, and it runs on `c4` now."
+        );
         // One that the cycle hasn't, another Lean version's, isn't its business.
         w.state
             .heard_of("c4", "a check of another table", said(Ended::Wrong, "c4"));
-        assert_eq!(w.wrong().len(), 1);
+        assert_eq!(w.wrong().len(), 3);
     }
 
     /// spec 004 FR89: a line stays until a machine has sent it: one that takes it and is lost, or whose program fails, leaves it to the next one.

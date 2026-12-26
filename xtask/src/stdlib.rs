@@ -1135,7 +1135,9 @@ pub(crate) fn build_rt_static(cargo: &str, root: &Path, checked: bool) -> Result
         return Err("cargo build -p slean-rt-static failed".into());
     }
     let archive = rt_static_archive(root, checked);
-    // spec 010 FR67: the programs linked with it call the C library's math functions
+    // spec 035 FR47: the programs linked with it can have a library of the user's that's written in Rust, too
+    crate::rt_names::make_ours(&archive)?;
+    // spec 010 FR67: and call the C library's math functions. (An archiver writes the index anew, by the names that are there now.)
     crate::c_math::drop_from_archive(&archive)?;
     Ok(archive)
 }

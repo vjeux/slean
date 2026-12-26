@@ -247,6 +247,10 @@ mod imp {
             if (*s).signum != 0 {
                 signal_stop(lp, s);
             }
+            if signum == libc::SIGSEGV {
+                // (slean's own handler for it is gone then: spec 017 FR83)
+                slean_os::late::no_more();
+            }
             let saved = block_and_lock();
             let first = first_handle(signum);
             if first.is_none() || (!oneshot && first.is_some_and(|f| f.oneshot)) {

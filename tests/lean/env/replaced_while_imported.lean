@@ -5,9 +5,6 @@ A build replaces modules while an import runs. The import comes to the module `M
 and `M`, or `M` and the module `C` below it, are replaced in between. What the import has of `M` stays what it was where it
 came to it first: with the new `M` over the old `C`, or the new private part of `M` beside its old exported one, the kernel
 would have `x := 1` of one version and `theorem t : x = 2` of the other, and take a proof of `1 = 2` (spec 017 FR82).
-
-(Two modules that are read one after the other are another matter: where the second one is replaced before it's read, stock
-Lean and slean have both versions.)
 -/
 open Lean
 

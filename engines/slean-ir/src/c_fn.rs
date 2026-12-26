@@ -25,6 +25,12 @@ pub enum CFn {
     MixHash,
     /// `lean_float_add`, `lean_float32_add`.
     Float(Float, FloatOp),
+    /// `lean_float_to_uint8`, `lean_float32_to_int64`.
+    OfFloat(Float, Word),
+    /// `lean_uint8_to_float`, `lean_int64_to_float32`.
+    ToFloat(Word, Float),
+    /// `lean_float_to_float32`, `lean_float32_to_float`: from this one to the other.
+    ToOther(Float),
     /// `fabs`, `fabsf`: of the C library's, those that stock Lean's C compiler computes in place, whatever a module of
     /// the program exports under their names (spec 015 FR80).
     Math(Float, MathOp),
@@ -104,6 +110,15 @@ impl Word {
 
 named! { Float { F64 "float", F32 "float32", } }
 
+impl Float {
+    pub const fn other(self) -> Float {
+        match self {
+            Float::F64 => Float::F32,
+            Float::F32 => Float::F64,
+        }
+    }
+}
+
 named! {
     WordOp {
         Add "add",
@@ -141,6 +156,15 @@ named! {
         Beq "beq",
         DecLt "decLt",
         DecLe "decLe",
+        /// IEEE's `minimum` and `maximum`: no number where either operand is none, and -0 below 0.
+        Minimum "minimum",
+        Maximum "maximum",
+        /// IEEE's `minimumNumber` and `maximumNumber`: of an operand that's no number, the other one.
+        MinimumNumber "minimum_number",
+        MaximumNumber "maximum_number",
+        /// Every value that's no number has the same bits.
+        ToBits "to_bits",
+        OfBits "of_bits",
     }
 }
 
@@ -230,6 +254,14 @@ named! {
         BytesPush "byte_array_push",
         BytesEmpty "mk_empty_byte_array",
         FloatsSize "float_array_size",
+        FloatsFGet "float_array_fget",
+        FloatsUGet "float_array_uget",
+        FloatsGet "float_array_get",
+        FloatsFSet "float_array_fset",
+        FloatsUSet "float_array_uset",
+        FloatsSet "float_array_set",
+        FloatsPush "float_array_push",
+        FloatsEmpty "mk_empty_float_array",
     }
 }
 
@@ -300,6 +332,9 @@ impl CFn {
             CFn::MixHash => "lean_uint64_mix_hash".to_string(),
             CFn::Convert(from, to) => format!("lean_{}_to_{}", from.name(), to.name()),
             CFn::Float(f, op) => format!("lean_{}_{}", f.name(), op.name()),
+            CFn::OfFloat(f, w) => format!("lean_{}_to_{}", f.name(), w.name()),
+            CFn::ToFloat(w, f) => format!("lean_{}_to_{}", w.name(), f.name()),
+            CFn::ToOther(f) => format!("lean_{}_to_{}", f.name(), f.other().name()),
             CFn::Math(Float::F64, op) => op.name().to_string(),
             CFn::Math(Float::F32, op) => format!("{}f", op.name()),
             CFn::Nat(op) => format!("lean_{}", op.name()),
@@ -322,10 +357,13 @@ impl CFn {
             (ops.map(|op| CFn::Word(*w, *op)))
                 .chain(conversions.map(|to| CFn::Convert(*w, *to)))
                 .chain([CFn::OfBool(*w)])
+                .chain(each(Float::ALL, |f| CFn::OfFloat(f, *w)))
+                .chain(each(Float::ALL, |f| CFn::ToFloat(*w, f)))
         });
         let floats = Float::ALL.iter().flat_map(|f| {
             each(FloatOp::ALL, |op| CFn::Float(*f, op))
                 .chain(each(MathOp::ALL, |op| CFn::Math(*f, op)))
+                .chain([CFn::ToOther(*f)])
         });
         words
             .chain([CFn::MixHash])
@@ -343,6 +381,7 @@ impl CFn {
             CFn::Word(_, WordOp::OfNat | WordOp::ToNat | WordOp::OfInt | WordOp::ToInt) => false,
             CFn::Word(..) | CFn::Convert(..) | CFn::OfBool(_) | CFn::MixHash => true,
             CFn::Float(..) | CFn::Math(..) => true,
+            CFn::OfFloat(..) | CFn::ToFloat(..) | CFn::ToOther(_) => true,
             CFn::Nat(_) | CFn::Int(_) | CFn::Array(_) | CFn::Scalars(_) | CFn::String(_) => false,
         }
     }
@@ -381,6 +420,7 @@ impl CFn {
             },
             CFn::Convert(..) | CFn::OfBool(_) | CFn::MixHash => scalar,
             CFn::Float(..) | CFn::Math(..) => scalar,
+            CFn::OfFloat(..) | CFn::ToFloat(..) | CFn::ToOther(_) => scalar,
             CFn::Nat(op) => match op {
                 NatOp::DecEq | NatOp::DecLt | NatOp::DecLe => scalar,
                 NatOp::Add
@@ -437,12 +477,20 @@ impl CFn {
                 ScalarsOp::Size
                 | ScalarsOp::BytesFGet
                 | ScalarsOp::BytesUGet
-                | ScalarsOp::BytesGet => scalar,
+                | ScalarsOp::BytesGet
+                | ScalarsOp::FloatsFGet
+                | ScalarsOp::FloatsUGet
+                | ScalarsOp::FloatsGet => scalar,
                 ScalarsOp::BytesFSet
                 | ScalarsOp::BytesUSet
                 | ScalarsOp::BytesSet
                 | ScalarsOp::BytesPush
-                | ScalarsOp::BytesEmpty => Counts::Something,
+                | ScalarsOp::BytesEmpty
+                | ScalarsOp::FloatsFSet
+                | ScalarsOp::FloatsUSet
+                | ScalarsOp::FloatsSet
+                | ScalarsOp::FloatsPush
+                | ScalarsOp::FloatsEmpty => Counts::Something,
             },
             CFn::String(op) => match op {
                 StringOp::DecEq

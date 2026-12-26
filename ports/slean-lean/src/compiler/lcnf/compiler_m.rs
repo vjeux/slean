@@ -507,7 +507,7 @@ pub(crate) fn norm_code(
 
 /// Work that Lean doesn't do here, and that leaves nothing behind but its answer: what follows gets the names that it gets in Lean, as many
 /// heartbeats, and no trace or message of it.
-pub(crate) fn beside_leans<T>(m: &mut CompilerM<'_>, f: impl FnOnce(&mut CompilerM<'_>) -> T) -> T {
+pub fn beside_leans<T>(m: &mut CompilerM<'_>, f: impl FnOnce(&mut CompilerM<'_>) -> T) -> T {
     let before = m.inner().get_state();
     let heartbeats = slean_leanobj::abi::heartbeats();
     let r = f(m);

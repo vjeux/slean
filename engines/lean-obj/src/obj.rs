@@ -246,6 +246,55 @@ impl Obj {
         }
     }
 
+    /// The object that `made` is: its fields, the word behind them, and behind that the byte with seven zeros.
+    #[inline(always)]
+    pub fn of_ctor<const N: usize>(made: slean_base::term_objects::Ctor<Obj, N>) -> Obj {
+        const { assert!(N < 256) };
+        assert!(made.tag <= LeanMaxCtorTag);
+        let words = usize::from(made.word.is_some());
+        let scalars = 8 * words + usize::from(made.byte.is_some());
+        // (moved into the object, not dropped)
+        let owned = std::mem::ManuallyDrop::new(made.fields);
+        // SAFETY: the allocation has room for the fields and the scalars, rounded up to whole words; an `Obj` is its pointer, and each
+        // field takes over the reference of one that nothing drops; each word that's behind them is written.
+        unsafe {
+            // fits: fewer than 256 fields and at most 9 scalar bytes
+            let o = lean_alloc_ctor(made.tag.into(), N as u32, scalars as u32);
+            let fields = lean_ctor_obj_cptr(o);
+            std::ptr::copy_nonoverlapping(owned.as_ptr().cast(), fields, N);
+            let behind = fields.add(N).cast::<u64>();
+            if let Some(word) = made.word {
+                behind.write(word);
+            }
+            if let Some(byte) = made.byte {
+                behind.add(words).write(u64::from(byte).to_le());
+            }
+            Obj::from_raw(o)
+        }
+    }
+
+    /// spec 017 FR83: marks the new object `self` persistent and all that it reaches, as [`Obj::mark_persistent`] does, but for the terms
+    /// that are no objects until somebody reads them: this doesn't. They may stand in constructor objects that only their maker has,
+    /// `self` or below it. Whoever marks what holds `self` doesn't read them either: such a walk ends at what's persistent.
+    ///
+    /// For a constant: a list goes on in its last field, which takes no stack, and nothing else in one is deep.
+    pub fn mark_persistent_over_late(&self) {
+        let mut o = self;
+        while !o.is_scalar() && !slean_os::late::is_late(o.addr()) {
+            let Some(made) = o.ctor().filter(|_| o.is_exclusive()) else {
+                return o.mark_persistent();
+            };
+            // SAFETY: a live object with a count of one, which is this thread's to write. All that it holds is never freed: it's marked
+            // before this returns, and a term that isn't made yet has a count of 0 from the moment on when it can be read.
+            unsafe { lean_internal_set_rc(o.ptr, 0) }
+            let Some((last, others)) = made.fields().split_last() else {
+                return;
+            };
+            others.iter().for_each(Obj::mark_persistent_over_late);
+            o = last;
+        }
+    }
+
     /// Marks the object and everything it reaches persistent (`lean_mark_persistent`, spec 010 FR26):
     /// its count is never updated again and it is never freed, so any thread may share it as is
     /// (spec 017 DEC-9: a pack's objects, built once a process and kept). Other threads may hold it,

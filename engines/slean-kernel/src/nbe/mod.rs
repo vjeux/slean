@@ -61,6 +61,7 @@ mod whnf;
 
 pub use self::Buffers as WorkerBuffers;
 pub use decl::Worker;
+pub use heavy::Gate;
 pub use run::{check_export_nbe, check_nbe_with_env, check_nbe_with_loader};
 pub use terms::{Query, QueryAnswer, QueryTerms, Stranger};
 

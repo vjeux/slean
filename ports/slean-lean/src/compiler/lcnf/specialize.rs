@@ -561,6 +561,9 @@ impl Spec {
             });
         }
         cache_spec(m.inner_mut(), key, spec_decl.to_signature().name().clone());
+        if let Some(w) = crate::compiler::lcnf::arena::steps::WRITER.get() {
+            w.copy_of(spec_decl.to_signature().name(), &decl);
+        }
         crate::compiler::lcnf::phase_ext::decl_save_base(m.inner_mut(), spec_decl.clone())?;
         let spec_decl = crate::compiler::lcnf::bind::entries::decl_eta_expand(m, spec_decl)?;
         crate::compiler::lcnf::phase_ext::decl_save_base(m.inner_mut(), spec_decl.clone())?;

@@ -270,6 +270,8 @@ pub unsafe fn initialize(initializer: *mut c_void) -> Result<(), Obj> {
         let f =
             std::mem::transmute::<*mut c_void, unsafe extern "C-unwind" fn(u8) -> Obj>(initializer);
         let r = f(1);
+        // (it may have taken a signal's handler: spec 017 FR83)
+        slean_os::late::ran();
         if lean_io_result_is_ok(r) {
             lean_dec(r);
             return Ok(());

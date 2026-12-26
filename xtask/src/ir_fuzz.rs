@@ -1220,21 +1220,53 @@ fn gen_wide_type_case(rng: &mut Random, idx: usize) -> String {
 
 /// Family 15: a value that is a type for one flag, which compiled code does not keep, and data for
 /// the other, bound by a `let` and stored after the `match` that makes it, so that it crosses a
-/// join point. Stock Lean loses the data there (<https://github.com/leanprover/lean4/issues/16434>:
-/// it prints 0 for 5, and `native_decide` proves `False` by it): slean, which runs the same IR,
-/// must print the same, and a difference here says that one of the two has changed. A function
-/// given the type must build too: the variable that held it is `◾` once inlined.
+/// join point. Stock Lean loses the data there: it prints 0 for 5. slean's compiler keeps it (spec 023
+/// FR120), so slean must print what the program means, which is worked out here ([`meant`]), and stock
+/// Lean that or what it loses: anything else says that it has changed. A function given the type must
+/// build too: the variable that held it is `◾` once inlined.
 fn gen_type_or_data_case(rng: &mut Random, idx: usize) -> String {
-    // The data's type, a value of it made from `n`, and how to print `y`. What is left of a lost
-    // value is `box(0)`, which each of these types has (0, `[]`, `none`, `false`): read as a pair or a
-    // machine word, it is a crash of stock Lean's.
-    let (data, made, shown) = *rng.pick(&[
-        ("ULift.{1} Nat", "⟨n + 5⟩", "toString y.down"),
-        ("ULift.{1} (List Nat)", "⟨[n, 7]⟩", "toString y.down.length"),
-        ("ULift.{1} (Option Nat)", "⟨some n⟩", "toString y.down"),
-        ("PUnit.{2}", "⟨⟩", "\"unit\""),
-        ("ULift.{1} Bool", "⟨n % 5 != 1⟩", "toString y.down"),
-    ]);
+    // The data's type, a value of it made from `n`, how to print `y`, and what that is, kept and lost. What
+    // is left of a lost value is `box(0)`, which each of these types has (0, `[]`, `none`, `false`): read as
+    // a pair or a machine word, it is a crash of stock Lean's.
+    type Data = (
+        &'static str,
+        &'static str,
+        &'static str,
+        fn(usize) -> String,
+        &'static str,
+    );
+    const DATA: [Data; 5] = [
+        (
+            "ULift.{1} Nat",
+            "⟨n + 5⟩",
+            "toString y.down",
+            |n| (n + 5).to_string(),
+            "0",
+        ),
+        (
+            "ULift.{1} (List Nat)",
+            "⟨[n, 7]⟩",
+            "toString y.down.length",
+            |_| "2".into(),
+            "0",
+        ),
+        (
+            "ULift.{1} (Option Nat)",
+            "⟨some n⟩",
+            "toString y.down",
+            |n| format!("(some {n})"),
+            "none",
+        ),
+        ("PUnit.{2}", "⟨⟩", "\"unit\"", |_| "unit".into(), "unit"),
+        (
+            "ULift.{1} Bool",
+            "⟨n % 5 != 1⟩",
+            "toString y.down",
+            |n| (n % 5 != 1).to_string(),
+            "false",
+        ),
+    ];
+    let (data, made, shown, kept, lost) = *rng.pick(&DATA);
     let ty = *rng.pick(&["Nat", "String", "Bool"]);
     let (fields, stored) = *rng.pick(&[
         ("y : F b\n  n : Nat\n  m : Nat", "⟨y, k, k + n⟩"),
@@ -1251,8 +1283,20 @@ fn gen_type_or_data_case(rng: &mut Random, idx: usize) -> String {
         )
     };
     let (depth, rounds) = (1 + rng.below(3), 2 + rng.below(4));
+    let prints = |keeps: bool| -> String {
+        let line = |i: usize| {
+            let n = if direct || i % 3 == 0 { i } else { 2 * i };
+            let y = if keeps { kept(n) } else { lost.to_owned() };
+            let (k, m, held) = (2 * i + 1, 3 * i + 1, i % 2 * 2);
+            let all = vec![y.as_str(); held].join(", ");
+            format!("typed_{idx}: {y} {k} {m} {k} {m} {k} {held} [{all}] {held}\n")
+        };
+        (0..rounds).map(line).collect()
+    };
+    let (means, loses) = (prints(true), prints(false));
     format!(
-        "set_option linter.unusedVariables false\n\
+        "/- means:\n{means}-/\n/- loses:\n{loses}-/\n\
+         set_option linter.unusedVariables false\n\
          abbrev F (b : Bool) : Type 1 := match b with\n  | true => Type\n  | false => {data}\n\n\
          structure P (b : Bool) where\n  {fields}\n\n\
          @[noinline] def use (d n : Nat) : Nat := match d with\n  | 0 => n * 2 + 1\n  | d + 1 => use d n\n\n\
@@ -1269,6 +1313,16 @@ fn gen_type_or_data_case(rng: &mut Random, idx: usize) -> String {
          \x20   let t := hold true {ty} i\n\
          \x20   IO.println s!\"typed_{idx}: {{shown p.y}} {{p.n}} {{p.m}} {{q.n}} {{q.m}} {{r.1}} {{r.2.length}} {{s.2.map shown}} {{t.2.length}}\"\n"
     )
+}
+
+/// What a program of [`gen_type_or_data_case`] prints by what it means, and what it prints where the data is lost. `None` for
+/// every other program, whose measure is what stock Lean's compiled code prints.
+fn meant(program: &str) -> Option<[String; 2]> {
+    let told = |of: &str| {
+        let (_, rest) = program.split_once(&format!("/- {of}:\n"))?;
+        Some(rest.split_once("-/")?.0.to_owned())
+    };
+    Some([told("means")?, told("loses")?])
 }
 
 /// Family 16: a value one thread hands another and uses again after, updated and read once its
@@ -2863,6 +2917,17 @@ fn run_round(
                     ));
                 }
 
+                let sout = match meant(&sources[idx]) {
+                    None => sout,
+                    Some([means, loses]) if sout == means || sout == loses => means,
+                    Some([means, loses]) => {
+                        return Some(format!(
+                            "{mod_name}: stock Lean prints neither what the program means nor what it was known to lose:\n  \
+                             stock: {sout:?}\n  means: {means:?}\n  loses: {loses:?}"
+                        ));
+                    }
+                };
+
                 // Engine 1: slean interpreter (`SLEAN_JIT=0`)
                 let (ic, iout, ierr) = match run_lean_file(
                     &slean.lean,
@@ -2877,7 +2942,7 @@ fn run_round(
                 };
                 if ic != 0 || iout != sout {
                     return Some(format!(
-                        "{mod_name} [INTERP MISMATCH]: exit={ic} (want 0)\n  stock : {sout:?}\n  interp: {iout:?}\n  stderr: {ierr}"
+                        "{mod_name} [INTERP MISMATCH]: exit={ic} (want 0)\n  wanted: {sout:?}\n  interp: {iout:?}\n  stderr: {ierr}"
                     ));
                 }
 
@@ -2895,7 +2960,7 @@ fn run_round(
                 };
                 if jc != 0 || jout != sout {
                     return Some(format!(
-                        "{mod_name} [JIT MISMATCH]: exit={jc} (want 0)\n  stock: {sout:?}\n  jit  : {jout:?}\n  stderr: {jerr}"
+                        "{mod_name} [JIT MISMATCH]: exit={jc} (want 0)\n  wanted: {sout:?}\n  jit   : {jout:?}\n  stderr: {jerr}"
                     ));
                 }
 
@@ -2912,7 +2977,7 @@ fn run_round(
                 let aerr = String::from_utf8_lossy(&aot_out.stderr).into_owned();
                 if ac != 0 || aout != sout {
                     return Some(format!(
-                        "{mod_name} [AOT MISMATCH]: exit={ac} (want 0)\n  stock: {sout:?}\n  aot  : {aout:?}\n  stderr: {aerr}"
+                        "{mod_name} [AOT MISMATCH]: exit={ac} (want 0)\n  wanted: {sout:?}\n  aot   : {aout:?}\n  stderr: {aerr}"
                     ));
                 }
 
@@ -2943,7 +3008,7 @@ fn run_round(
                 let lout = lout.lines().filter(panics).collect::<Vec<_>>().join("\n");
                 if lc != 0 || lout.trim_end() != sout.trim_end() {
                     return Some(format!(
-                        "{mod_name} [LIBRARY MISMATCH]: exit={lc} (want 0)\n  stock  : {sout:?}\n  library: {lout:?}\n  stderr: {lerr}"
+                        "{mod_name} [LIBRARY MISMATCH]: exit={lc} (want 0)\n  wanted : {sout:?}\n  library: {lout:?}\n  stderr: {lerr}"
                     ));
                 }
 
@@ -2969,6 +3034,49 @@ mod tests {
         assert_eq!(first, programs(7));
         assert_ne!(first, programs(8));
         assert!(first.iter().all(|p| p.contains("def main")));
+    }
+
+    /// spec 040 FR98, spec 023 FR120: what a program means that stock Lean's compiled code loses a value of (each of these is what
+    /// slean's four engines print of it, and `#reduce` of its parts).
+    #[test]
+    fn what_a_program_means_is_told_beside_what_is_lost() {
+        let mut rng = Random::new(3);
+        let mut seen = std::collections::BTreeSet::new();
+        for idx in 0..200 {
+            let [means, loses] = meant(&gen_type_or_data_case(&mut rng, idx)).unwrap();
+            assert_eq!(means.lines().count(), loses.lines().count());
+            assert!((2..6).contains(&means.lines().count()));
+            let y = |of: &str, line: usize| -> String {
+                let all = of.lines().nth(line).unwrap().split_once(": ").unwrap().1;
+                let end = if all.starts_with('(') {
+                    all.find(')').unwrap() + 1
+                } else {
+                    all.find(' ').unwrap()
+                };
+                all[..end].to_owned()
+            };
+            for (line, rest) in [
+                (0, " 1 1 1 1 1 0 [] 0".to_owned()),
+                (1, format!(" 3 4 3 4 3 2 [{0}, {0}] 2", y(&means, 1))),
+            ] {
+                let all = means.lines().nth(line).unwrap();
+                assert_eq!(all, format!("typed_{idx}: {}{rest}", y(&means, line)));
+            }
+            seen.insert((y(&means, 0), y(&means, 1), y(&loses, 0)));
+        }
+        let of = |a: &str, b: &str, c: &str| (a.to_owned(), b.to_owned(), c.to_owned());
+        let all = [
+            of("(some 0)", "(some 1)", "none"),
+            of("(some 0)", "(some 2)", "none"),
+            of("2", "2", "0"),
+            of("5", "6", "0"),
+            of("5", "7", "0"),
+            of("true", "false", "false"),
+            of("true", "true", "false"),
+            of("unit", "unit", "unit"),
+        ];
+        assert_eq!(seen, all.into());
+        assert_eq!(meant("def main : IO Unit := pure ()"), None);
     }
 
     /// spec 040 FR98: a long run is every program once, in packages of a size Lake can read.

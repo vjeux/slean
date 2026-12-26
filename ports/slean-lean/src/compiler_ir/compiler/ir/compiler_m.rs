@@ -362,10 +362,8 @@ pub fn find_files_decl(env: &LeanEnvironment, decl_name: &Name) -> Option<Decl> 
 /// spec 031 FR99: records a read of `declMapExt` at the declaration `decl_name` only.
 fn read_decl_key(decl_name: &Name) {
     if slean_record::active() {
-        slean_record::keyed::read(
-            slean_record::keyed::ext_fp(decl_map_ext().name()),
-            decl_name,
-        );
+        let ext = crate::env::environment::ext_key(decl_map_ext().to_env_extension());
+        slean_record::keyed::read(ext, decl_name);
     }
 }
 

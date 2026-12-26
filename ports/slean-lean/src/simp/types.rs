@@ -16,7 +16,6 @@ names! {
     N_EQ_REC = "Eq.rec";
     N_EQ_NDREC = "Eq.ndrec";
     N_EQ_REFL = "Eq.refl";
-    N_CONGR_ARG = "congrArg";
 }
 
 pub type R<T> = MetaResult<T>;
@@ -455,46 +454,8 @@ pub fn dsimp(m: &mut SimpM<'_>, e: Expr) -> R<Expr> {
     crate::simp::dsimp::exports::dsimp_impl(m, e)
 }
 
-fn mk_const2(n: &Name, u: Level, v: Level) -> Expr {
-    Expr::r#const(n.clone(), List::cons(u, List::cons(v, List::nil())))
-}
-
 fn app_n(f: Expr, args: Vec<Expr>) -> Expr {
     args.into_iter().fold(f, Expr::app)
-}
-
-/// `mkCongrPrefix declName e`.
-fn mk_congr_prefix(m: &mut MetaM<'_>, decl_name: &Name, e: &Expr) -> R<Expr> {
-    let alpha = m.infer_type(crate::data::vocab::expr::app_arg_bang(e))?;
-    let u = crate::meta::infer_type::get_level(m, &alpha)?;
-    let beta = m.infer_type(e.clone())?;
-    let v = crate::meta::infer_type::get_level(m, &beta)?;
-    Ok(app_n(mk_const2(decl_name, u, v), vec![alpha, beta]))
-}
-
-/// `mkCongrArg' e f r` (unused in Lean too).
-#[allow(dead_code)]
-fn mk_congr_arg_prime(m: &mut MetaM<'_>, e: &Expr, f: Expr, r: &SimpResult) -> R<SimpResult> {
-    let e2 = e.update_app(f.clone(), r.expr().clone());
-    match proof_of(r) {
-        None => Ok(mk_result(e2, None, true)),
-        Some(ha) => {
-            let h = mk_congr_prefix(m, N_CONGR_ARG.get(), e)?;
-            Ok(mk_result(
-                e2,
-                Some(app_n(
-                    h,
-                    vec![
-                        crate::data::vocab::expr::app_arg_bang(e),
-                        r.expr().clone(),
-                        f,
-                        ha,
-                    ],
-                )),
-                true,
-            ))
-        }
-    }
 }
 
 thread_local! {

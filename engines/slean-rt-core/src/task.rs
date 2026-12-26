@@ -2524,6 +2524,11 @@ pub(crate) fn waiting<R>(f: impl FnOnce() -> R) -> R {
     }
 }
 
+/// Whether tasks run beside the thread that starts them: without a task manager, each runs there and then.
+pub fn has_workers() -> bool {
+    tm().is_some()
+}
+
 /// Lean's `dbgSleep` and `IO.sleep` ([`waiting`]).
 pub fn sleep(ms: u32) {
     let sleep = || std::thread::sleep(Duration::from_millis(u64::from(ms)));
