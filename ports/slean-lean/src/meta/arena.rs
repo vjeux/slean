@@ -3069,7 +3069,7 @@ impl ReduceCtx for MetaCtx<'_> {
         let at_matcher = chk.ctx.acfg.can_unfold_at_matcher
             || matches!(t, T::Reducible | T::Instances | T::Implicit);
         let w = MetaCtx::with_transparency(chk, t, at_matcher, |chk| chk.whnf(rec_arg))?;
-        if is_constructor_app(chk, w)? {
+        if slean_meta_arena::ctor::constructor_app(chk, w)?.is_some() {
             chk.count(Counted::Unfold, c);
             Ok(Delta::To(r))
         } else {
@@ -4281,43 +4281,6 @@ fn structural_rec_arg_pos(
             })
         },
     )
-}
-
-/// `isConstructorApp e` (`isConstructorAppCore? (← litToCtor e)`): a constructor applied to its
-/// parameters and fields, or a `Nat` literal; a literal `litToCtor` turns into a constructor
-/// otherwise (`Int`, `Fin`, bit vectors, ...) is declined.
-fn is_constructor_app(
-    chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
-    e: ExprId,
-) -> slean_meta_arena::R<bool> {
-    let mut args = Vec::new();
-    let h = chk.st.app_spine(e, &mut args);
-    match chk.st.expr_view(h) {
-        TExprView::Nat(NatValue::Small(_)) | TExprView::Nat(NatValue::Big(_)) => {
-            Ok(args.is_empty())
-        }
-        TExprView::Str(_) => slean_meta_arena::decline("isConstructorApp: a string literal"),
-        TExprView::Const(c, _) => {
-            if let Some(info) = chk.find_or_load_const(c)
-                && let slean_term::decl::ConstantInfo::Ctor(cv) = &*info
-            {
-                return Ok(cv.arity() == args.len());
-            }
-            for lit in [
-                name!("OfNat.ofNat"),
-                name!("Neg.neg"),
-                name!("Int.negSucc"),
-                name!("BitVec.ofNat"),
-                name!("Char.ofNat"),
-            ] {
-                if c == MetaCtx::static_name(chk, lit) {
-                    return slean_meta_arena::decline("isConstructorApp: a literal (litToCtor)");
-                }
-            }
-            Ok(false)
-        }
-        _ => Ok(false),
-    }
 }
 
 /// A matcher's value (at its universe levels) with its alternatives' variables in place:
