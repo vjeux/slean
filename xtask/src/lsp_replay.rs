@@ -116,6 +116,11 @@ fn uri_of(path: &str, windows: bool) -> String {
     uri
 }
 
+/// A place in a text, as the protocol has it: a line, and UTF-16 units in it.
+pub(crate) fn position(line: u64, character: u64) -> Value {
+    json!({"line": line, "character": character})
+}
+
 /// A language server over standard input and output: JSON-RPC messages with `Content-Length`
 /// headers, read on a thread.
 pub(crate) struct Lsp {
@@ -444,7 +449,6 @@ impl Lsp {
         let document = json!({"uri": uri});
         let connect = vec![("$/lean/rpc/connect", document.clone())];
         let session = self.answers(connect, timeout)?.remove(0)["sessionId"].clone();
-        let position = |line: u64, character: u64| json!({"line": line, "character": character});
         let call = |method: &str, params: Value| {
             let at = json!({
                 "textDocument": document,
@@ -610,6 +614,49 @@ impl Lsp {
         Ok((took, diagnostics))
     }
 
+    /// How far the file worker is with `uri` at `version`, by its reports, until it's at the end: when it said first that some of it is
+    /// done, when nothing up to the line `line` was left (the end's time without one), and when nothing at all.
+    pub(crate) fn progress(
+        &mut self,
+        (uri, version): (&str, u64),
+        line: Option<u64>,
+        since: Instant,
+        timeout: Duration,
+    ) -> Result<Progress, String> {
+        let deadline = Instant::now() + timeout;
+        let (mut first, mut past) = (None, None);
+        loop {
+            let v = self.next(deadline)?;
+            let p = &v["params"];
+            let mine = p["textDocument"]["uri"] == uri
+                && p["textDocument"]["version"].as_u64() == Some(version);
+            if v["method"] != "$/lean/fileProgress" || !mine {
+                continue;
+            }
+            let left = p["processing"]
+                .as_array()
+                .ok_or("a report without ranges")?;
+            if left.iter().any(|r| r["kind"] == FATAL) {
+                return Err(format!("{uri}: its worker crashed"));
+            }
+            let from = |r: &Value| r["range"]["start"]["line"].as_u64().unwrap_or(0);
+            let now = since.elapsed();
+            if left.iter().all(|r| from(r) > 0) {
+                first.get_or_insert(now);
+            }
+            if line.is_some_and(|line| left.iter().all(|r| from(r) > line)) {
+                past.get_or_insert(now);
+            }
+            if left.is_empty() {
+                return Ok(Progress {
+                    first: first.unwrap_or(now),
+                    past: past.unwrap_or(now),
+                    end: now,
+                });
+            }
+        }
+    }
+
     /// The workers' resident, peak resident and anonymous resident memory in KiB: the server's
     /// children's (anonymous: 0 where there is no /proc).
     pub(crate) fn worker_memory(&self) -> (u64, u64, u64) {
@@ -758,6 +805,13 @@ fn nothing_left(said: &Value, uri: &str, version: u64) -> bool {
         && of["uri"] == uri
         && of["version"].as_u64() == Some(version)
         && p["processing"].as_array().is_some_and(Vec::is_empty)
+}
+
+/// What [`Lsp::progress`] finds.
+pub(crate) struct Progress {
+    pub(crate) first: Duration,
+    pub(crate) past: Duration,
+    pub(crate) end: Duration,
 }
 
 /// What a server says of `uri` at `version`, message by message (`next`), up to its answer to `all`, the request
