@@ -2,6 +2,9 @@
 //! else reads the workspace. An editor starts a `lake setup-file` for each open file, all at once; each of them looks at every module below,
 //! and where the cache is on, each of them restored every module again. (Until Dec 25, 2026 a module had no trace for a moment each time: another
 //! one that looked then took it for not built, removed it, and a third found no file. 4 of 120 starts failed so by stock Lake, 42 by slean's.)
+//!
+//! Two of its modules have an `.ilean` whose hash begins with a number as JSON writes one, 72 with 70,866,570,522 zeros behind it. (Until Dec 26, 2026
+//! every command after the first build read the hash as JSON. On Lean 4.33 to 4.35 the parser works such a number out, and it ended the process.)
 
 use super::{Outcome, run_in, write};
 use slean_base::file::FileId;
@@ -12,6 +15,13 @@ use std::process::{Command, Stdio};
 
 /// The modules of the library: each imports the four before it.
 const MODULES: usize = 24;
+/// Modules of one definition, named by its number, and how the hash of each one's `.ilean` begins: that file's format is another one from Lean 4.37 on.
+const NUMBERS: [(usize, &str); 4] = [
+    (547, "72e70866570522"),
+    (1695, "6e162495426"),
+    (918, "1977e4581059778"),
+    (1289, "7e81017540935"),
+];
 /// How many commands run at once, and how often.
 const AT_ONCE: usize = 12;
 const ROUNDS: usize = 6;
@@ -24,7 +34,7 @@ fn workspace(ws: &Path, own: &str) -> Result<(), String> {
         &ws.join("lakefile.toml"),
         &format!(
             "name = \"r\"\ndefaultTargets = [\"R\"]\nenableArtifactCache = true\nrestoreAllArtifacts = true\n{own}\n\
-             [[lean_lib]]\nname = \"R\"\nglobs = [\"R.+\"]\n"
+             [[lean_lib]]\nname = \"R\"\nglobs = [\"R.+\", \"L.+\"]\n"
         ),
     )?;
     for m in 0..MODULES {
@@ -34,6 +44,10 @@ fn workspace(ws: &Path, own: &str) -> Result<(), String> {
         }
         text += &format!("def m{m} : Nat := {m}\ntheorem t{m} : m{m} = {m} := rfl\n");
         write(&ws.join(format!("R/M{m}.lean")), &text)?;
+    }
+    for (n, _) in NUMBERS {
+        let text = format!("def d{n} : Nat := {n}\n");
+        write(&ws.join(format!("L/M{n}.lean")), &text)?;
     }
     // (a name as long as stock Lake builds it, whose hash's file no disk takes from v4.36.0 on: step 119)
     let long = "A".repeat(super::LONGEST_NAME);
@@ -97,6 +111,18 @@ pub(super) fn wrong(scratch: &Path, lake: &Path, sysroot: &str) -> Result<Vec<St
             Ok(())
         };
         build("the first build")?;
+        let numbers = NUMBERS.iter().filter(|(n, begins)| {
+            let hash = lib.join(format!("L/M{n}.ilean.hash"));
+            let record = lake_traces::get_now(&hash).map(|r| r.data);
+            let says = record.or_else(|| std::fs::read(&hash).ok());
+            says.is_some_and(|says| says.starts_with(begins.as_bytes()))
+        });
+        let numbers = numbers.count();
+        if numbers < 2 {
+            return Err(format!(
+                "{name}: {numbers} modules with an `.ilean` whose hash begins with a number: this version writes it otherwise, and others have to be found"
+            ));
+        }
         // Everything is there: nobody writes any of it again.
         let before = files(&lib);
         build("a build with nothing to do")?;
