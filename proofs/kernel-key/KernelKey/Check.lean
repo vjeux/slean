@@ -35,7 +35,7 @@ structure Dump where
 structure Aid where
   /-- The free variables that each value may name. -/
   names : Array (List V) := #[]
-  /-- The value of each content that isn't a binder's. -/
+  /-- The value of each content. -/
   valueOf : Std.HashMap Node V := {}
   /-- How high a term of the store, and a value's term, is at most. -/
   high : Std.HashMap ExprId Nat := {}
@@ -75,6 +75,8 @@ def Dump.tables : Tables where
     | _ => a.valueOf[Node.app f none args args.length]?
   findProj s i x := a.valueOf[Node.proj s i x]?
   findData m x := a.valueOf[Node.data m x]?
+  findLeaf l := a.valueOf[Node.leaf l]?
+  findClosure e s := a.valueOf[Node.closure e 0 s]?
   names := d.mayName a
 
 /-! ## The terms of the store -/

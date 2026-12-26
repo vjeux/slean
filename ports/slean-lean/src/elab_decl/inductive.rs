@@ -618,24 +618,9 @@ fn inductive_ctor_view(
             ),
         );
     }
-    if crate::elab::decl_modifiers::modifiers_is_noncomputable(&ctor_modifiers) {
-        return throw_error(
-            m,
-            text("Invalid modifier: Constructors cannot be marked as `noncomputable`"),
-        );
-    }
-    if crate::elab::decl_modifiers::modifiers_is_partial(&ctor_modifiers) {
-        return throw_error(
-            m,
-            text("Invalid modifier: Constructors cannot be marked as `partial`"),
-        );
-    }
-    if ctor_modifiers.is_unsafe() {
-        return throw_error(
-            m,
-            text("Invalid modifier: Constructors cannot be marked as `unsafe`"),
-        );
-    }
+    // `checkValidCtorModifier`
+    use super::mutual_inductive::{refused_of_a_constructor, throw_the_refused};
+    throw_the_refused(m, &refused_of_a_constructor(&ctor_modifiers))?;
     let ctor_name = crate::data::vocab::syntax::get_id_at(&ctor, &Nat::from_u64(3));
     if slean_init::core_data::init::prelude::name_has_macro_scopes(&ctor_name) && is_coinductive {
         return throw_error(

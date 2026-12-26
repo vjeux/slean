@@ -838,6 +838,117 @@ theorem Tables.WF.sameParts_ok (wf : tb.WF) (hkey : tb.KeyOK key KInv Le) (hrec 
       · exact said.inv.equal p hp
     · exact ⟨said.inv, ga, gb, said.keys, said.iff⟩
 
+/-- What `mk_apps` gives, in as many parts as it takes, is what was asked for. -/
+theorem Tables.WF.mkSpine_ok (wf : tb.WF) : ∀ {args : List V} {f k : V}, tb.mkSpine f args = some k →
+    tb.term k = .apps (tb.term f) (args.map tb.term) := by
+  intro args
+  induction hn : args.length using Nat.strongRecOn generalizing args with
+  | _ n ih =>
+    intro f k h
+    rw [Tables.mkSpine] at h
+    split at h
+    · next e => cases h; rw [e]; rfl
+    · next e =>
+      simp only [Option.bind_eq_some_iff] at h
+      obtain ⟨g, hg, h⟩ := h
+      have less : (args.drop spinePart).length < n := by
+        have : 0 < args.length := List.length_pos_iff.2 e
+        simp only [List.length_drop, spinePart]
+        omega
+      have first : tb.term g = .apps (tb.term f) ((args.take spinePart).map tb.term) := by
+        simp only [Tables.mkApps, Option.bind_eq_some_iff] at hg
+        obtain ⟨g', _, hg⟩ := hg
+        split at hg
+        · next hd before own m hv =>
+          split at hg
+          · next e =>
+            obtain ⟨rfl, rfl⟩ := e
+            cases hg
+            rw [wf.term_eq]; simp only [hv]
+          · cases hg
+        · cases hg
+      rw [ih _ less rfl h, first, Tm.apps, Tm.apps, Tm.apps, ← List.foldl_append, ← List.map_append, List.take_append_drop]
+
+/-- **The value that `eval` gives a term without loose variables stands for it.** -/
+theorem Tables.WF.eval_ok (wf : tb.WF) {sub : SubId} (e : ExprId) : ∀ {args : List V} {v : V}, tb.range e = 0 →
+    tb.eval sub e args = some v → tb.term v = .apps (tb.read e sub) (args.map tb.term) := by
+  induction e using Nat.strongRecOn with
+  | _ e ih =>
+    intro args v hr h
+    have hs := wf.shapes e
+    rw [Tables.eval] at h
+    rw [wf.read_eq]
+    simp only [Tables.ShapeOK] at hs
+    -- A binder's value, which has no environment, is its term.
+    have closure {k : V} (hk : tb.mkClosure e sub = some k) : tb.term k = tb.read e sub := by
+      simp only [Tables.mkClosure, Option.bind_eq_some_iff] at hk
+      obtain ⟨k', _, hk⟩ := hk
+      split at hk
+      · next hv =>
+        cases hk
+        rw [wf.term_eq]
+        simp only [hv]
+        exact Tm.inst_below _ _ 0 (hr ▸ wf.below_read sub e)
+      · cases hk
+    split at h <;> rename_i he <;> simp only [he] at hs ⊢
+    · next f a =>
+      split at h
+      · simp only [Option.bind_eq_some_iff] at h
+        obtain ⟨x, hx, h⟩ := h
+        have hx := ih a hs.2.1 (by omega) hx
+        rw [ih f hs.1 (by omega) h, List.map_cons, hx]
+        rfl
+      · cases h
+    · cases h
+    · simp only [Option.bind_eq_some_iff] at h
+      obtain ⟨f, hf, h⟩ := h
+      rw [wf.mkSpine_ok h]
+      simp only [Tables.mkLeaf, Option.bind_eq_some_iff] at hf
+      obtain ⟨f', _, hf⟩ := hf
+      split at hf
+      · next hv => cases hf; rw [wf.term_eq]; simp only [hv]
+      · cases hf
+    · simp only [Option.bind_eq_some_iff] at h
+      obtain ⟨f, hf, h⟩ := h
+      rw [wf.mkSpine_ok h, closure hf, wf.read_eq]; simp only [he]
+    · simp only [Option.bind_eq_some_iff] at h
+      obtain ⟨f, hf, h⟩ := h
+      rw [wf.mkSpine_ok h, closure hf, wf.read_eq]; simp only [he]
+    · next s i x =>
+      split at h
+      · simp only [Option.bind_eq_some_iff] at h
+        obtain ⟨f, ⟨y, hy, hf⟩, h⟩ := h
+        rw [wf.mkSpine_ok h]
+        simp only [Tables.mkProj, Option.bind_eq_some_iff] at hf
+        obtain ⟨f', _, hf⟩ := hf
+        split at hf
+        · next hv => cases hf; rw [wf.term_eq]; simp only [hv, ih x hs.1 (by omega) hy]; rfl
+        · cases hf
+      · cases h
+    · next m x =>
+      split at h
+      · simp only [Option.bind_eq_some_iff] at h
+        obtain ⟨f, ⟨y, hy, hf⟩, h⟩ := h
+        rw [wf.mkSpine_ok h]
+        simp only [Tables.mkData, Option.bind_eq_some_iff] at hf
+        obtain ⟨f', _, hf⟩ := hf
+        split at hf
+        · next hv => cases hf; rw [wf.term_eq]; simp only [hv, ih x hs.1 (by omega) hy]; rfl
+        · cases hf
+      · cases h
+
+/-- The value of a place that names no variable bound around it stands for what is there. -/
+theorem Tables.WF.valueAt_ok (wf : tb.WF) {s : Side} {D : Nat} (hs : s.b.OK tb D) {x : At} {v : V} (h : tb.isClosed x s = true)
+    (hv : tb.valueAt x = some v) : tb.here s D x = tb.term v := by
+  cases x with
+  | value w k =>
+    simp only [Tables.isClosed, Bool.and_eq_true, decide_eq_true_eq, Bool.not_eq_true'] at h
+    obtain ⟨rfl, h⟩ := h
+    cases hv
+    exact wf.here_closed hs h
+  | fixed e sub => exact (wf.eval_ok e (by simpa [Tables.isClosed] using h) hv).symm
+  | term | bound => simp [Tables.isClosed] at h
+
 /-- `same_at`, given one that's right for what it asks in turn. -/
 theorem Tables.WF.sameAtStep_ok (wf : tb.WF) (hkey : tb.KeyOK key KInv Le) (hrec : tb.CompareOK KInv Le rec) :
     tb.CompareOK KInv Le (tb.sameAtStep key rec) := by
@@ -867,23 +978,21 @@ theorem Tables.WF.sameAtStep_ok (wf : tb.WF) (hkey : tb.KeyOK key KInv Le) (hrec
     refine hst.said hkey ?_
     simp only [Bool.false_eq_true, false_iff]
     exact fun e => wf.not_bound rx (fun j hj => hne j hj) i e
-  · next v w =>
-    split at h
-    · next hc =>
-      simp only [Bool.and_eq_true, Bool.not_eq_true'] at hc
-      simp only [Option.bind_eq_some_iff, Option.map_eq_some_iff, Prod.mk.injEq] at h
-      obtain ⟨⟨k, ks₁⟩, hk, ⟨l, ks₂⟩, hl, rfl, rfl⟩ := h
-      obtain ⟨inv, le, e⟩ := hkey.two hst.keys hk hl
-      rw [wf.here_closed hst.a hc.1, wf.here_closed hst.b hc.2]
-      exact ⟨⟨hst.a, hst.b, hst.equal, inv⟩, .refl _, .refl _, le, by rw [decide_eq_true_iff, e]⟩
-    · exact parts h
   · split at h
     · next he =>
       simp only [Option.some.injEq, Prod.mk.injEq] at h
       obtain ⟨rfl, rfl⟩ := h
       exact hst.said hkey (by cases he; simp [Tables.here, Tables.meaning])
     · exact parts h
-  · exact parts h
+  · split at h
+    · next hc =>
+      simp only [Bool.and_eq_true] at hc
+      simp only [Option.bind_eq_some_iff, Option.map_eq_some_iff, Prod.mk.injEq] at h
+      obtain ⟨v, hv, w, hw, ⟨k, ks₁⟩, hk, ⟨l, ks₂⟩, hl, rfl, rfl⟩ := h
+      obtain ⟨inv, le, e⟩ := hkey.two hst.keys hk hl
+      rw [wf.valueAt_ok hst.a hc.1 hv, wf.valueAt_ok hst.b hc.2 hw]
+      exact ⟨⟨hst.a, hst.b, hst.equal, inv⟩, .refl _, .refl _, le, by rw [decide_eq_true_iff, e]⟩
+    · exact parts h
 
 theorem Tables.WF.sameAt_ok (wf : tb.WF) (hkey : tb.KeyOK key KInv Le) : ∀ n, tb.CompareOK KInv Le (tb.sameAt key n)
   | 0 => fun _ _ _ h => by simp [Tables.sameAt] at h
