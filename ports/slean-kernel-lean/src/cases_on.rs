@@ -237,9 +237,9 @@ fn small(env: &Imports, n: &lean_obj::Nat) -> R<usize> {
         .ok_or_else(|| crate::exception::other(env, "a recursor's count is past 2^63"))
 }
 
-/// The constant that Lean's maps have for `n`, one of the file's own as it is now: for what the kernel checks after it was made of it, and for
-/// what's said of a refusal. No check goes by it: it isn't noted ([`crate::environment::Environment::own_of`]).
-pub(crate) fn as_lean_has(env: &Imports, n: &Name) -> R<ConstantInfo> {
+/// The constant that Lean's maps have for `n`, one of the file's own as it is now: for what the kernel checks after it was made of it. No check
+/// goes by it: it isn't noted ([`crate::environment::Environment::own_of`]).
+fn as_lean_has(env: &Imports, n: &Name) -> R<ConstantInfo> {
     let found = env.object().constants_unrecorded().find_prime(n);
     found
         .cloned()

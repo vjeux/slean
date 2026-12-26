@@ -14,7 +14,6 @@
 use crate::environment::Imports;
 use crate::headers::ImportRead;
 use crate::known::{If, Known};
-use crate::meaning::Loaded;
 use crate::open::Open;
 use lean_obj::session::SessionLocal;
 use lean_obj::{Nat, Obj, Shared};
@@ -272,7 +271,6 @@ struct Own {
 /// What the kernel knows of an import that gave constants.
 pub(crate) struct Import {
     pub(crate) read: Arc<ImportRead>,
-    pub(crate) loaded: Arc<Loaded>,
     /// Which of its modules each constant is of (`const2ModIdx`), kept as well.
     modules: Shared<HashMap<Name, Nat>>,
     /// Where it was read from a snapshot, the environments of that which the run that saved it says are right ([`taken_over`]).
@@ -300,7 +298,6 @@ static IMPORTS: Known<Arc<Import>> = Known::new();
 pub(crate) fn note_import(
     env: &KernelEnvironment,
     read: Arc<ImportRead>,
-    loaded: Arc<Loaded>,
     saved: Arc<FxHashSet<Digest>>,
 ) {
     AT_END.with(|_| ());
@@ -310,7 +307,6 @@ pub(crate) fn note_import(
     // (made without a lock: to share so many names between threads takes milliseconds)
     let import = Import {
         read,
-        loaded,
         modules: Shared::new(env.const2_mod_idx().clone()),
         saved,
     };
@@ -332,17 +328,18 @@ pub(crate) fn import_of(env: &Imports, header: &EnvironmentHeader) -> Option<Arc
     is_so.then_some(nothing)
 }
 
-/// Whether the imported constants that `env` has are what the import gave that `read` this ([`import_of`]).
-pub(crate) fn is_given_by(env: &Imports, read: &Arc<ImportRead>) -> bool {
-    match import(env) {
+/// Whether the imported constants that `env` has are what the import gave that `read` this ([`import_of`]). `import`: the one that gave them
+/// ([`import`]).
+pub(crate) fn is_given_by(import: Option<&Import>, env: &Imports, read: &Arc<ImportRead>) -> bool {
+    match import {
         Some(i) => Arc::ptr_eq(&i.read, read),
         None => read.is_nothing() && env.object().constants_unrecorded().imports_nothing(),
     }
 }
 
-/// Whether the imported constants that `env` has are what some import gave, or there are none.
-pub(crate) fn is_an_import_s(env: &Imports) -> bool {
-    import(env).is_some() || env.object().constants_unrecorded().imports_nothing()
+/// Whether the imported constants that `env` has are what some import gave, `import`, or there are none.
+pub(crate) fn is_an_import_s(import: Option<&Import>, env: &Imports) -> bool {
+    import.is_some() || env.object().constants_unrecorded().imports_nothing()
 }
 
 /// The import that gave the imported constants of `env`. `None` where none did. (Whoever asks has `env` all the while, so that the regions in which
@@ -554,7 +551,6 @@ pub(crate) mod tests {
         };
         let import = Import {
             read: Arc::new(read),
-            loaded: Arc::new(Loaded::of(&[], &[], std::iter::empty())),
             modules: Shared::new(HashMap::empty()),
             saved: Default::default(),
         };

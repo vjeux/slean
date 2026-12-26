@@ -71,7 +71,6 @@ slean-kernel	walk::(ExprId,u32)::with_pool	POOL	thread-local	memory	empty tables
 slean-kernel	walk::ExprId::with_pool	POOL	thread-local	memory	empty tables or a buffer for the next call, which makes others where they are gone
 slean-kernel-lean	ahead	Row	drop	memory	a cache, or what one keeps
 slean-kernel-lean	interrupt	Scopes	drop	noted	the thread-local it puts back is
-slean-kernel-lean	meaning	OfImport	drop	memory	a cache, or what one keeps
 slean-kernel-lean	nbe_bridge	Known	drop	memory	a cache, or what one keeps
 slean-kernel-lean	nbe_bridge	MetaKvtGuard	drop	noted	the thread-local it puts back is
 slean-kernel-lean	open	AtWork	drop	undone	it says itself what is to be done (`if_left`)
@@ -91,7 +90,6 @@ slean-kernel-lean	nbe_bridge	FINGERPRINTS	thread-local	memory	empty tables or a 
 slean-kernel-lean	nbe_bridge	HELD	thread-local	thread	a count, a statistic, or what holds for the whole thread
 slean-kernel-lean	nbe_bridge	KEPT	thread-local	thread	a count, a statistic, or what holds for the whole thread
 slean-kernel-lean	nbe_bridge	LOADED	thread-local	thread	a count, a statistic, or what holds for the whole thread
-slean-kernel-lean	nbe_bridge	MET	thread-local	noted	put back
 slean-kernel-lean	nbe_bridge	META_LOCALS	thread-local	noted	put back
 slean-kernel-lean	nbe_bridge	PHASES	thread-local	thread	a count, a statistic, or what holds for the whole thread
 slean-kernel-lean	nbe_bridge	REJECTION	thread-local	apart	set around slean's own work alone
