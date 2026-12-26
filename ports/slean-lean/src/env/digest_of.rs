@@ -2,7 +2,7 @@
 //! something back by a digest alone, two that are not the same must not have the same one, whoever chose them: a
 //! package chooses the names of its modules and extensions, and a 64-bit hash of them is not enough.
 
-use lean_obj::{LArray, LString, Nat, Obj, Value as _};
+use lean_obj::{Int, LArray, LString, Obj, Value as _};
 use slean_base::names::{Name, Part};
 
 /// The digest of a [`DigestOf`].
@@ -77,9 +77,13 @@ impl DigestOf {
                 self.number(3);
                 self.number(a.len() as u64);
                 todo.extend(a.iter().rev());
-            } else if o.tag() == Some(BIG_NUMBER) {
+            } else if let Some(BIG_NUMBER) = o.tag()
+                && let Some((below_zero, digits)) = Int::cast_ref(o).parts()
+            {
                 self.number(4);
-                self.text(Nat::cast_ref(o).to_string());
+                self.number(below_zero.into());
+                self.number(digits.len() as u64);
+                digits.iter().for_each(|&digit| self.number(digit));
             } else {
                 use std::sync::atomic::{AtomicU64, Ordering::Relaxed};
                 static OTHERS: AtomicU64 = AtomicU64::new(0);
@@ -95,5 +99,5 @@ impl DigestOf {
     }
 }
 
-/// `LeanMPZ`, the tag of a natural number that is no scalar.
+/// `LeanMPZ`, the tag of a number that is no scalar, a `Nat` or an `Int`.
 const BIG_NUMBER: u8 = 250;

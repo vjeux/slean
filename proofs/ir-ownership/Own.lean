@@ -19,3 +19,5 @@ import Own.Replace
 import Own.Total
 import Own.LoopProg
 import Own.Once
+import Own.InlineOk
+import Own.Chain

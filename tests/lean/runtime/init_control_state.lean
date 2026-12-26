@@ -57,6 +57,10 @@ unsafe def checkAll : CoreM Unit := do
   let mkMonad : Unit → Unit → Monad Id → Monad (StateT Nat Id) :=
     unsafeCast (← compiled ``StateT.instMonad)
   let inst := mkMonad () () base
+  let optMonad : Monad (Option : Type → Type) := inferInstance
+  let instO : Monad (StateT Nat Option) := unsafeCast (mkMonad () () (unsafeCast optMonad))
+  let exMonad : Monad (Except String : Type → Type) := inferInstance
+  let instE : Monad (StateT Nat (Except String)) := unsafeCast (mkMonad () () (unsafeCast exMonad))
   IO.println (repr ((@script (StateT Nat Id) inst step).run 0))
   IO.println (repr ((@script (StateT Nat Id) inst step).run 100))
   -- `instMonadStateOfStateTOfMonad`
@@ -64,12 +68,10 @@ unsafe def checkAll : CoreM Unit := do
     unsafeCast (← compiled ``instMonadStateOfStateTOfMonad)
   IO.println (repr ((@states (StateT Nat Id) inst (mkState () () base)).run 5))
   -- `StateT.instAlternative` over `Option`
-  let optMonad : Monad (Option : Type → Type) := inferInstance
   let optAlt : Alternative (Option : Type → Type) := inferInstance
   let mkAlt : Unit → Unit → Monad (Option : Type → Type) → Alternative (Option : Type → Type) →
       Alternative (StateT Nat Option) :=
     unsafeCast (← compiled ``StateT.instAlternative)
-  let instO : Monad (StateT Nat Option) := unsafeCast (mkMonad () () (unsafeCast optMonad))
   let stepO (n : Nat) : StateT Nat Option Nat := fun s => if n > 10 then none else some (n + s, s + 1)
   IO.println (repr ((@alts (StateT Nat Option) instO (mkAlt () () optMonad optAlt) stepO).run 0))
   IO.println (repr ((@alts (StateT Nat Option) instO (mkAlt () () optMonad optAlt)
@@ -86,12 +88,10 @@ unsafe def checkAll : CoreM Unit := do
   IO.println (repr ((mapped.run "ab").run 1))
   -- `StateT.instMonadExceptOf` over `Except String`
   let exBase : MonadExceptOf String (Except String : Type → Type) := inferInstance
-  let exMonad : Monad (Except String : Type → Type) := inferInstance
   let mkEx : Unit → Unit → Monad (Except String : Type → Type) → Unit →
       MonadExceptOf String (Except String : Type → Type) →
       MonadExceptOf String (StateT Nat (Except String)) :=
     unsafeCast (← compiled ``StateT.instMonadExceptOf)
-  let instE : Monad (StateT Nat (Except String)) := unsafeCast (mkMonad () () (unsafeCast exMonad))
   let stepE (n : Nat) : StateT Nat (Except String) Nat :=
     fun s => if n > 50 then .error s!"big {n} at {s}" else .ok (n + s, s + 1)
   IO.println (repr ((@excepts String (StateT Nat (Except String)) instE (mkEx () () exMonad () exBase)

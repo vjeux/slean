@@ -45,8 +45,10 @@ impl Side<'_> {
             .env("XDG_CACHE_HOME", self.ws.join("cache"))
             .env_remove("SLEAN_PACK")
             .env_remove("LAKE_ARTIFACT_CACHE")
-            // (Lake's cache is where the line above puts it, whatever the caller has set)
+            // (Lake's cache is where the line above puts it, whatever the caller has set: with `ELAN_HOME` it's in elan's directory, and
+            // what another run saved there was restored where this step wants it built)
             .env_remove("LAKE_CACHE_DIR")
+            .env_remove("ELAN_HOME")
             .envs(self.sysroot);
         if !self.pack {
             c.env("SLEAN_PACK", "0");

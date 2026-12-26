@@ -16,6 +16,12 @@ use crate::types::{Alt, Arg, Decl, Expr, FnBody, Instr, JoinPointId, Param, Term
 /// The largest callee inlined, in instructions and terminals (nested bodies included): a boxed
 /// wrapper, a monad instance's lambda, a projection or a small constructor function.
 const MAX_CALLEE: usize = 12;
+/// The same for a callee that runs from its start to its end ([`is_straight`]): half as large again, as LLVM's inliner has it. A
+/// map's lookup is 17, whose only call is that of the loop over its bucket.
+const MAX_STRAIGHT: usize = 18;
+/// The same for one that only computes words ([`computes_words`]): each of its instructions is one of the machine's or a few, so the
+/// call would take about as long as the work. LLVM's inliner takes as many: 5 of its units each, of 225.
+const MAX_WORDS: usize = 45;
 /// The largest function inlined into itself, once: a tree's walk or builder (BinaryTrees.make'
 /// is 13).
 const MAX_OWN: usize = 24;
@@ -25,22 +31,24 @@ const MAX_GROWTH: usize = 400;
 /// `anyMUnsafe.any` of characters is 13).
 const MAX_LOOP: usize = 32;
 
-/// `decl` with its calls to small functions inlined, if any qualifies. `callee` gives the IR of a
-/// function that may be inlined (`None`: never, e.g. another module's or a ported one).
+/// `decl` with its calls to small functions inlined, if any qualifies, and what that exposed made shorter.
 #[cfg(test)]
 pub(super) fn inline_calls(
     decl: &Decl,
     callee: &dyn Fn(&Name) -> Option<Arc<Decl>>,
 ) -> Option<Decl> {
-    inline_calls_charging(decl, callee).map(|(d, _)| d)
+    with_callees(decl, callee, &|_| false).map(|d| shorter(&d).0)
 }
 
-/// [`inline_calls`], with the variables of the constructors scalar replacement removed: each is a
-/// placeholder (`let p := 0`) where compiled code still charges the allocation's heartbeat.
-pub(super) fn inline_calls_charging(
+/// `decl` with the code of small functions in the place of its calls of them, and nothing else changed, if any qualifies. `callee`
+/// gives the IR of a function that may be inlined (`None`: never, e.g. another module's or a ported one); `on_words` says whether a
+/// function takes words, leaves one and is instructions of compiled code's own. What compares the two
+/// ([`crate::opt::judged::Judged::inlined`]) knows this change alone, so [`shorter`] comes after it.
+pub(super) fn with_callees(
     decl: &Decl,
     callee: &dyn Fn(&Name) -> Option<Arc<Decl>>,
-) -> Option<(Decl, crate::code::FxSet<VarId>)> {
+    on_words: &dyn Fn(&Name) -> bool,
+) -> Option<Decl> {
     let Decl::Fdecl {
         name,
         params,
@@ -53,6 +61,7 @@ pub(super) fn inline_calls_charging(
     };
     let mut cx = Cx {
         callee,
+        on_words,
         me: name,
         numbers: Numbers::after(params, body),
         growth: 0,
@@ -62,6 +71,29 @@ pub(super) fn inline_calls_charging(
     if cx.inlined == 0 {
         return None;
     }
+    let info = cx.numbers.note(info);
+    Some(Decl::Fdecl {
+        name: name.clone(),
+        params: params.clone(),
+        ty: ty.clone(),
+        body,
+        info,
+    })
+}
+
+/// `decl`, a function with others' code in it, made shorter, with the variables of the constructors that scalar replacement
+/// removed: each is a placeholder (`let p := 0`) where compiled code still charges the allocation's heartbeat.
+pub(super) fn shorter(decl: &Decl) -> (Decl, crate::code::FxSet<VarId>) {
+    let Decl::Fdecl {
+        name,
+        params,
+        ty,
+        body,
+        info,
+    } = decl.clone()
+    else {
+        unreachable!()
+    };
     // spec 015 FR23: what inlining exposed: a join point now jumped to once runs at its jump, and
     // a constructor that no longer escapes (an `EStateM.Result`, an `Option`, a pair built by the
     // callee and taken apart by the caller) is not allocated.
@@ -74,17 +106,16 @@ pub(super) fn inline_calls_charging(
             &mut removed,
         )
     };
-    let info = cx.numbers.note(info);
-    Some((
+    (
         Decl::Fdecl {
-            name: name.clone(),
-            params: params.clone(),
-            ty: ty.clone(),
+            name,
+            params,
+            ty,
             body,
             info,
         },
         removed.into_iter().collect(),
-    ))
+    )
 }
 
 /// spec 046 FR15: `decl` with its calls of small loops inlined, if any: of a function whose only
@@ -110,6 +141,7 @@ pub(super) fn inline_loops(
     };
     let mut cx = Cx {
         callee,
+        on_words: &|_| false,
         me: name,
         numbers: Numbers::after(params, body),
         growth: 0,
@@ -161,7 +193,8 @@ pub(super) fn is_loop(f: &Name, b: &FnBody) -> bool {
 }
 
 /// spec 046 FR15: whether the body `b` of the loop `f` calls nothing: each function it applies
-/// other than `f` is compiled inline (`inline`), and it allocates, counts and frees no object.
+/// other than `f` is compiled inline (`inline`), and it allocates, releases and frees no object.
+/// (To count one once more takes no call, so a loop may return an object that it found.)
 /// Inlined, such a loop holds no value across a call, so its caller saves no more registers on
 /// entry: a loop that calls would have every run of its caller pay for it, even one taking
 /// another path (Cranelift saves the callee-saved registers a function uses on entry).
@@ -184,11 +217,18 @@ pub(super) fn calls_nothing(f: &Name, b: &FnBody, inline: &dyn Fn(&Name) -> bool
         },
         Instr::Jdecl(_, _, jb) => calls_nothing(f, jb, inline),
         Instr::Set(..) | Instr::SetTag(..) | Instr::USet(..) | Instr::SSet(..) => true,
-        Instr::Inc { .. } | Instr::Dec { .. } | Instr::Del(_) => false,
+        Instr::Inc { .. } => true,
+        Instr::Dec { .. } | Instr::Del(_) => false,
     }) && match &b.term {
         Terminal::Case { alts, .. } => alts.iter().all(|a| calls_nothing(f, a.body(), inline)),
         _ => true,
     }
+}
+
+/// Whether the body `b` runs from its start to its end: no join point, no alternatives.
+fn is_straight(b: &FnBody) -> bool {
+    let joins = b.instrs.iter().any(|i| matches!(i, Instr::Jdecl(..)));
+    !joins && !matches!(b.term, Terminal::Case { .. })
 }
 
 /// The size of a body in instructions and terminals, nested bodies included.
@@ -208,8 +248,20 @@ pub(super) fn size(b: &FnBody) -> usize {
     nested + term
 }
 
+/// Whether each instruction of `b` computes a word from words: it sees no object, and is no call. (A square root is one of C's function
+/// below 0, in a block of its own.)
+fn computes_words(b: &FnBody, on_words: &dyn Fn(&Name) -> bool) -> bool {
+    matches!(b.term, Terminal::Ret(_))
+        && b.instrs.iter().all(|i| match i {
+            Instr::Vdecl(_, t, Expr::Lit(..)) => t.is_scalar(),
+            Instr::Vdecl(_, t, Expr::Fap(f, _)) => t.is_scalar() && on_words(f),
+            _ => false,
+        })
+}
+
 struct Cx<'a> {
     callee: &'a dyn Fn(&Name) -> Option<Arc<Decl>>,
+    on_words: &'a dyn Fn(&Name) -> bool,
     me: &'a Name,
     numbers: Numbers,
     growth: usize,
@@ -218,9 +270,9 @@ struct Cx<'a> {
 
 impl Cx<'_> {
     /// The callee of `let _ := f args` to inline, if it qualifies: a function (not a constant) of
-    /// at most [`MAX_CALLEE`] instructions, fully applied, within the growth budget, that does not
-    /// call itself, or the caller itself (of at most [`MAX_OWN`]) where the call is not a `tail`
-    /// call. That unrolls one level of the caller's recursion, as clang does with Lean's C code (a
+    /// at most [`MAX_CALLEE`] instructions ([`MAX_STRAIGHT`], [`MAX_WORDS`]), fully applied, within the
+    /// growth budget, that does not call itself, or the caller itself (of at most [`MAX_OWN`]) where
+    /// the call is not a `tail` call. That unrolls one level of the caller's recursion, as clang does with Lean's C code (a
     /// tree's leaves, half its nodes, then take no call): the copy's own calls stay calls, and a
     /// tail call stays the jump compiled code makes of it.
     fn inlinable(&self, f: &Name, args: &[Arg], tail: bool) -> Option<(Arc<Decl>, Given)> {
@@ -236,7 +288,13 @@ impl Cx<'_> {
             return None;
         }
         let n = size(body);
-        if n > (if own { MAX_OWN } else { MAX_CALLEE }) || self.growth + n > MAX_GROWTH {
+        let most = match own {
+            true => MAX_OWN,
+            false if !is_straight(body) => MAX_CALLEE,
+            false if n > MAX_STRAIGHT && computes_words(body, self.on_words) => MAX_WORDS,
+            false => MAX_STRAIGHT,
+        };
+        if n > most || self.growth + n > MAX_GROWTH {
             return None;
         }
         let mut calls = Vec::new();
@@ -1021,6 +1079,115 @@ mod tests {
         assert!(inline_loops(&loop_fn(true), &|_: &Name| Some(lp.clone())).is_none());
     }
 
+    /// spec 015 FR23: a callee that runs from its start to its end may be half as large again as one with alternatives.
+    #[test]
+    fn a_straight_callee_may_be_larger() {
+        let reads =
+            |n: usize| (0..n as u32).map(|k| Instr::Vdecl(k + 3, IrType::Object, Expr::Proj(k, 1)));
+        let of = |n: usize, term: Terminal| {
+            let body = FnBody {
+                instrs: reads(n).collect(),
+                term,
+            };
+            Arc::new(fdecl("M.pair", vec![obj(1), obj(2)], body, 99))
+        };
+        let inlined = |d: Arc<Decl>| inline_calls(&main(), &|_: &Name| Some(d.clone())).is_some();
+        let straight = |size: usize| of(size - 1, Terminal::Ret(Arg::Var(3)));
+        assert!(inlined(straight(MAX_STRAIGHT)));
+        assert!(!inlined(straight(MAX_STRAIGHT + 1)));
+        // a `case` with one way out: itself, and what its alternative ends with
+        let ends = FnBody {
+            instrs: vec![],
+            term: Terminal::Ret(Arg::Var(3)),
+        };
+        let case = |size: usize| {
+            let term = Terminal::Case {
+                tid: Name::from_dotted("T").into(),
+                x: 1,
+                x_ty: IrType::Object,
+                alts: vec![Alt::Default(ends.clone())],
+            };
+            of(size - 2, term)
+        };
+        assert!(inlined(case(MAX_CALLEE)));
+        assert!(!inlined(case(MAX_CALLEE + 1)));
+    }
+
+    /// spec 015 FR23: a callee that only computes words may be larger still: one instruction that is a call, or that sees an object, and it's
+    /// a straight one like any other.
+    #[test]
+    fn a_callee_that_only_computes_words_may_be_larger_still() {
+        let word = IrType::UInt64;
+        let param = |x: VarId, ty: IrType| Param {
+            x,
+            borrow: false,
+            ty,
+        };
+        let add = |x: VarId, f: &str| {
+            let ys = vec![Arg::Var(x - 1), Arg::Var(2)];
+            Instr::Vdecl(x, word.clone(), Expr::Fap(Name::from_dotted(f), ys))
+        };
+        // `n` instructions, one of them `other`, and the return
+        let inlined = |n: u32, other: Option<Instr>| {
+            let mut instrs: Vec<Instr> = (3..3 + n).map(|x| add(x, "UInt64.add")).collect();
+            if let Some(i) = other {
+                instrs[1] = i;
+            }
+            let term = Terminal::Ret(Arg::Var(2 + n));
+            let mut d = fdecl("M.pair", vec![], FnBody { instrs, term }, 99);
+            if let Decl::Fdecl { params, ty, .. } = &mut d {
+                *params = vec![param(1, IrType::Object), param(2, word.clone())];
+                *ty = word.clone();
+            }
+            let d = Arc::new(d);
+            let on_words = |f: &Name| f.to_string() == "UInt64.add";
+            with_callees(&main(), &|_: &Name| Some(d.clone()), &on_words).is_some()
+        };
+        let most = MAX_WORDS as u32 - 1;
+        assert!(inlined(most, None));
+        assert!(!inlined(most + 1, None));
+        assert!(!inlined(most, Some(add(4, "M.other"))));
+        let read = Instr::Vdecl(4, word.clone(), Expr::Unbox(1));
+        assert!(!inlined(most, Some(read)));
+        let straight = MAX_STRAIGHT as u32 - 1;
+        assert!(inlined(straight, Some(add(4, "M.other"))));
+        assert!(!inlined(straight + 1, Some(add(4, "M.other"))));
+    }
+
+    /// spec 046 FR15: a loop calls nothing that counts an object once more, as one does that returns what it found; one that
+    /// releases or makes an object does.
+    #[test]
+    fn a_loop_that_counts_calls_nothing() {
+        let f = Name::from_dotted("M.loop");
+        let with = |i: Instr| FnBody {
+            instrs: vec![i],
+            term: Terminal::Ret(Arg::Var(1)),
+        };
+        let calls_nothing = |i: Instr| calls_nothing(&f, &with(i), &|_| false);
+        let count = |inc: bool| {
+            let (x, n, check, persistent) = (1, 1, true, false);
+            match inc {
+                true => Instr::Inc {
+                    x,
+                    n,
+                    check,
+                    persistent,
+                },
+                false => Instr::Dec {
+                    x,
+                    n,
+                    check,
+                    persistent,
+                },
+            }
+        };
+        assert!(calls_nothing(count(true)));
+        assert!(!calls_nothing(count(false)));
+        assert!(!calls_nothing(Instr::Del(1)));
+        let boxed = Expr::Box(IrType::UInt64, 1);
+        assert!(!calls_nothing(Instr::Vdecl(2, IrType::Object, boxed)));
+    }
+
     /// spec 015 FR23: no inlining of a callee the lookup refuses (another module's, a ported
     /// one) or of a recursive one other than the caller.
     #[test]
@@ -1194,7 +1361,8 @@ mod sr_tests {
             },
         };
         let lookup = |f: &Name| (f == pair.name()).then(|| pair.clone());
-        let Some((Decl::Fdecl { body, .. }, charged)) = inline_calls_charging(&main, &lookup)
+        let Some((Decl::Fdecl { body, .. }, charged)) =
+            with_callees(&main, &lookup, &|_| false).map(|d| shorter(&d))
         else {
             panic!("not inlined");
         };

@@ -48,3 +48,27 @@ pub trait Writer: Sync {
 
 /// The process's, which slean's programs set as they start.
 pub static WRITER: crate::sync::OnceLock<&'static dyn Writer> = crate::sync::OnceLock::new();
+
+thread_local! {
+    /// Whether this thread is at work beside Lean's.
+    static ASIDE: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+slean_base::noted! {
+    /// Noted before an evaluation (`slean_base::scoped`).
+    pub(crate) fn note { aside: cell(ASIDE) }
+}
+
+/// Who writes down what's done now. None for work beside Lean's ([`super::super::compiler_m::beside_leans`]): that isn't the pass's.
+pub fn writer() -> Option<&'static dyn Writer> {
+    match ASIDE.get() {
+        true => None,
+        false => WRITER.get().copied(),
+    }
+}
+
+/// Does `f` beside Lean's work: nothing of it is written down.
+pub(crate) fn aside<T>(f: impl FnOnce() -> T) -> T {
+    let _aside = slean_base::scoped::set(&ASIDE, true);
+    f()
+}

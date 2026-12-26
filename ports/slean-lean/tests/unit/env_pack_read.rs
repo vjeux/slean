@@ -1200,6 +1200,7 @@ pub(crate) fn difference(
     b: &lean_obj::Obj,
     same: &mut std::collections::HashSet<(usize, usize)>,
 ) -> Option<String> {
+    use lean_obj::graph::{Node, node};
     use lean_obj::{LArray, Obj, Value as _};
     if a.unbox().is_some() || b.unbox().is_some() {
         return (a.unbox() != b.unbox()).then(|| format!("{a:?}, {b:?}"));
@@ -1230,13 +1231,20 @@ pub(crate) fn difference(
         let shapes = (shape(&x) != shape(&y)).then(|| format!("{:?}, {:?}", shape(&x), shape(&y)));
         shapes.or_else(|| within("field", x.fields(), y.fields()))
     } else if (a.tag(), b.tag()) == (Some(250), Some(250)) {
-        // `LeanMPZ`: a big natural. (`ShareCommon.shareCommon'` tells an imported one by the size that its header says: spec 010 FR40.)
+        // `LeanMPZ`: a big number. (`ShareCommon.shareCommon'` tells an imported one by the size that its header says: spec 010 FR40.)
         // SAFETY: a live object.
         let size =
             |o: &Obj| unsafe { slean_rt_core::object::lean_object_byte_size(o.addr() as *mut _) };
-        let (of_a, of_b) = (size(a), size(b));
-        let (a, b) = (lean_obj::Nat::cast_ref(a), lean_obj::Nat::cast_ref(b));
-        (a != b || of_a != of_b).then(|| format!("two big naturals, of {of_a} and {of_b} bytes"))
+        // (whether it's a `Nat` or an `Int`, it doesn't say)
+        let parts = |o| lean_obj::Int::cast_ref(o).parts();
+        let whole = |o| (parts(o), size(o));
+        (whole(a) != whole(b)).then(|| format!("{:?}, {:?}", whole(a), whole(b)))
+    } else if let (Node::ScalarArray { .. }, Node::ScalarArray { .. }) = (node(a), node(b)) {
+        let bytes = |o| match node(o) {
+            Node::ScalarArray { elem, data } => (elem, data.to_vec()),
+            _ => unreachable!("asked above"),
+        };
+        (bytes(a) != bytes(b)).then(|| format!("{:?}, {:?}", bytes(a), bytes(b)))
     } else {
         Some(format!("{a:?}, {b:?}"))
     };

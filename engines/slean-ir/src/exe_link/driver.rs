@@ -199,6 +199,15 @@ const OF_ONE_LINK: &[&str] = &[
     "-z",
 ];
 
+/// Those of [`OF_ONE_FILE`] and [`OF_ONE_LINK`] by which something may be in a program that no file of its refers to.
+const KEEP: &[&str] = &[
+    "--export-dynamic",
+    "--no-gc-sections",
+    "--undefined",
+    "-rdynamic",
+    "-u",
+];
+
 /// How the options begin that are the linker's alone: clang says of each that it didn't use it, where it links nothing.
 const LINK: &[&str] = &[
     "--shared",
@@ -359,21 +368,35 @@ impl<'a> Command<'a> {
     /// Whether it makes its file and nothing else, reads no other by that file's name, and tells nobody of it, so that it may have
     /// another name meanwhile. An option that nobody has looked at says that it doesn't.
     pub fn is_of_one_file(&self) -> bool {
+        let names_it = |(_, part): &(_, Part)| matches!(part, Part::Output(_));
+        self.has_only_known(&[]) && !self.parts.iter().any(names_it)
+    }
+
+    /// Whether the linker throws out what nothing in the program refers to, and nothing else has a say in what stays. An option that nobody
+    /// has looked at has one.
+    pub fn throws_out_the_unused(&self) -> bool {
+        let of_the_linker = self.args.iter().filter_map(|a| a.strip_prefix("-Wl,"));
+        let mut options = of_the_linker.flat_map(|a| a.split(','));
+        options.any(|o| o == "--gc-sections") && self.has_only_known(KEEP)
+    }
+
+    /// Whether each of its options is one that [`OF_ONE_FILE`] or [`OF_ONE_LINK`] has, and none begins as one of `but` does.
+    fn has_only_known(&self, but: &[&str]) -> bool {
         let begins = |o: &str, with: &[&str]| with.iter().any(|w| o.starts_with(w));
         // (what doesn't begin with a dash is a file, or the value of the one before)
         let of_a_link = |o: &str| match o.starts_with('-') {
-            true => o == "-s" || begins(o, OF_ONE_LINK),
+            true => (o == "-s" || begins(o, OF_ONE_LINK)) && !begins(o, but),
             false => !o.starts_with('@'),
         };
+        let of_a_file = |o: &str| begins(o, OF_ONE_FILE) && !writes_more(o) && !begins(o, but);
         self.parts.iter().all(|(at, part)| match part {
             Part::Option("-Xlinker") => at.len() == 2 && of_a_link(&self.args[at.end - 1]),
             Part::Option(o) => match (o.strip_prefix("-Wl,"), o.starts_with("-W")) {
                 (Some(of_the_linker), _) => of_the_linker.split(',').all(of_a_link),
                 (None, true) => !o.contains(','),
-                (None, false) => *o == "-s" || begins(o, OF_ONE_FILE) && !writes_more(o),
+                (None, false) => *o == "-s" || of_a_file(o),
             },
-            Part::Output(_) => false,
-            Part::Language(_) | Part::File(_) => true,
+            Part::Output(_) | Part::Language(_) | Part::File(_) => true,
         })
     }
 

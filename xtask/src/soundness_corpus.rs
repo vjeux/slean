@@ -1484,7 +1484,8 @@ mod tests {
             (3, "a\nb\n".into())
         );
         assert_eq!(run("kill -9 $$").unwrap().0, 128 + 9);
-        let stopped = run("while :; do echo x; done").unwrap_err();
+        // (it ends by itself where this test was killed, and wrote gigabytes until then)
+        let stopped = run("while kill -0 $PPID; do echo x; done").unwrap_err();
         assert!(stopped.contains("timed out"), "{stopped}");
         std::fs::remove_dir_all(&dir).unwrap();
     }

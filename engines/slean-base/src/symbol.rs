@@ -201,6 +201,15 @@ pub fn initializer_prefix(package: Option<&str>, phases: Phases) -> String {
     [phase_prefix(phases), "initialize_", &stem_prefix(package)].concat()
 }
 
+/// Whether `symbol` begins as those that Lean's compiler gives a module's functions, constants and initializers do.
+pub fn is_a_modules(symbol: &str) -> bool {
+    let phases = [Phases::Runtime, Phases::Comptime].map(phase_prefix);
+    let of_a_phase = phases.iter().find_map(|p| symbol.strip_prefix(*p));
+    symbol.starts_with(&package_prefix(None))
+        || symbol.starts_with(OF_A_PACKAGE)
+        || of_a_phase.unwrap_or(symbol).starts_with("initialize_")
+}
+
 /// `Lean.Name.demangle`: the name whose symbol, without its prefix, is `s`: `with` puts one part after the other behind
 /// `name`. For any other text it gives what Lean gives.
 pub fn read<N>(s: &str, mut name: N, mut with: impl FnMut(N, Part<'_>) -> N) -> N {
@@ -315,6 +324,22 @@ mod tests {
     }
     fn show(before: String, p: Part<'_>) -> String {
         format!("{before}{p:?}")
+    }
+
+    /// spec 035 FR10: a symbol of the compiler's own is known by how it begins, whatever its package and its phase.
+    #[test]
+    fn a_modules_symbols_are_known() {
+        for package in [None, Some("mathlib"), Some("a b")] {
+            assert!(is_a_modules(&(package_prefix(package) + "Nat_add")));
+            for phases in [Phases::Runtime, Phases::Comptime, Phases::All] {
+                assert!(is_a_modules(
+                    &(initializer_prefix(package, phases) + "Init")
+                ));
+            }
+        }
+        for other in ["main", "lean_initialize", "runtime_", "lp", "my_l_x", ""] {
+            assert!(!is_a_modules(other), "{other}");
+        }
     }
 
     /// The symbols that stock Lean v4.36.0's `Name.mangle` gives, and each read back.

@@ -155,8 +155,71 @@ pub(crate) fn train(
     Ok(())
 }
 
+/// How much of all that a profile counts LLVM wants in the largest counts, in millionths, before it takes the rest for cold
+/// (its `-profile-summary-cutoff-cold`).
+const WARM: u128 = 999_999;
+
+/// The largest count that is cold to LLVM among `counts`, those of a whole profile: from the largest one down, the one with which they come to
+/// [`WARM`] (`computeDetailedSummary` and `isColdCount` in its `ProfileSummaryBuilder` and `ProfileSummaryInfo`).
+fn coldest(mut counts: Vec<u64>) -> u64 {
+    counts.sort_unstable_by(|a, b| b.cmp(a));
+    let total: u128 = counts.iter().map(|&c| u128::from(c)).sum();
+    let (warm, mut sum) = (total * WARM / 1_000_000, 0);
+    let is_wanted = |&&c: &&u64| {
+        let is = sum < warm;
+        sum += u128::from(c);
+        is
+    };
+    counts
+        .iter()
+        .take_while(is_wanted)
+        .last()
+        .copied()
+        .unwrap_or(0)
+}
+
+/// spec 004 FR21: `profile`, a merged one as text (`llvm-profdata merge --text`), without the functions that the training hardly ever
+/// ran, and how many of how many those are. LLVM takes a function for cold where all its counts are ([`coldest`]): it makes it small, inlines
+/// next to nothing into it, and nothing of another crate's. Of one that the profile doesn't have it knows nothing, and compiles it
+/// as without a profile. The training isn't all that slean does.
+fn without_the_unseen(profile: &str) -> Result<(String, usize, usize), String> {
+    let is_head = |l: &str| l.starts_with(['#', ':']);
+    let head: usize = profile
+        .split_inclusive('\n')
+        .take_while(|l| is_head(l))
+        .map(str::len)
+        .sum();
+    let (head, functions) = profile.split_at(head);
+    // (each up to an empty line: its name, its hash, how many counts it has, these, and what else is known of it)
+    let with_counts = |function| -> Option<(&str, Vec<u64>)> {
+        let function: &str = function;
+        let (_, after) = function.split_once("\n# Num Counters:\n")?;
+        let (n, after) = after.split_once("\n# Counter Values:\n")?;
+        let n: usize = n.parse().ok()?;
+        let counts = after.lines().take(n).map(|c| c.parse().ok());
+        let counts: Vec<u64> = counts.collect::<Option<_>>()?;
+        (counts.len() == n).then_some((function, counts))
+    };
+    let functions = functions.split_inclusive("\n\n").map(with_counts);
+    let mut functions: Vec<(&str, Vec<u64>)> = functions.collect::<Option<_>>().ok_or(
+        "pgo: a function's counts in what `llvm-profdata merge --text` prints can't be read",
+    )?;
+    let all = functions.len();
+    // (without them the total is less and the limit another one, so that a few more are cold in what's left)
+    loop {
+        let before = functions.len();
+        let cold = coldest(functions.iter().flat_map(|(_, c)| c).copied().collect());
+        functions.retain(|(_, counts)| counts.iter().any(|&c| c > cold));
+        if functions.len() == before {
+            break;
+        }
+    }
+    let seen: Vec<&str> = functions.iter().map(|(f, _)| *f).collect();
+    Ok((format!("{head}{}", seen.concat()), all - seen.len(), all))
+}
+
 /// Merges the counts in `raw` into the profile `out`, of `lean`s built from the sources of the key `sources`, by the
-/// `llvm-profdata` of rustc's LLVM.
+/// `llvm-profdata` of rustc's LLVM. It has the functions that the training ran ([`without_the_unseen`]).
 pub(crate) fn merge(
     llvm_profdata: &Path,
     raw: &Path,
@@ -175,7 +238,15 @@ pub(crate) fn merge(
             )),
         }
     };
-    run(&["merge".as_ref(), "-o".as_ref(), out.as_ref(), raw.as_ref()])?;
+    let text = out.with_extension("proftext");
+    let named = |e: std::io::Error| format!("{}: {e}", text.display());
+    let as_text = ["merge".as_ref(), "--text".as_ref(), "-o".as_ref()];
+    run(&[&as_text[..], &[text.as_ref(), raw.as_ref()]].concat())?;
+    let all = std::fs::read_to_string(&text).map_err(named)?;
+    let (seen, unseen, functions) = without_the_unseen(&all)?;
+    std::fs::write(&text, seen).map_err(named)?;
+    run(&["merge".as_ref(), "-o".as_ref(), out.as_ref(), text.as_ref()])?;
+    std::fs::remove_file(&text).map_err(named)?;
     // (a file that `lean` was trained on has a log)
     let logs = raw.with_extension("logs");
     let logs = std::fs::read_dir(&logs).map_err(|e| format!("{}: {e}", logs.display()))?;
@@ -183,7 +254,10 @@ pub(crate) fn merge(
     let files = logs.flatten().filter(is_log).count();
     let counts = trained_counts(&run(&["show".as_ref(), out.as_ref()])?, files)?;
     say_sources(out, sources)?;
-    eprintln!("pgo: profile {} ({counts} counts)", out.display());
+    eprintln!(
+        "pgo: profile {} ({counts} counts; without {unseen} functions of {functions}, which the training didn't run)",
+        out.display()
+    );
     Ok(())
 }
 
@@ -224,7 +298,7 @@ pub fn train_elsewhere(
 }
 
 /// `cargo xtask release profile RAW --out FILE`: [`merge`] of the counts that [`train_elsewhere`] left, once they're known to be of
-/// the tree's sources, whose key is `sources`.
+/// the tree's sources, whose key is `sources`, or of what's as good ([`crate::same_but_release::is_trained_for`]).
 pub fn profile_of(
     llvm_profdata: &Path,
     raw: &Path,
@@ -233,13 +307,13 @@ pub fn profile_of(
 ) -> Result<(), String> {
     let of = raw.with_extension("logs").join(SOURCES);
     let of = std::fs::read_to_string(of).unwrap_or_default();
-    if of != sources {
+    if !crate::same_but_release::is_trained_for(&crate::util::repo_root(), &of, sources) {
         return Err(format!(
             "{}: counts of a `lean` made of the sources {of:?}, and these are {sources} (spec 035 FR29)",
             raw.display()
         ));
     }
-    merge(llvm_profdata, raw, out, sources)
+    merge(llvm_profdata, raw, out, &of)
 }
 
 /// The two directories in what [`pack`] writes.
@@ -346,10 +420,13 @@ pub(crate) fn trained_on(file: &Path) -> Result<Option<String>, String> {
     Ok(key.map(|key| String::from_utf8_lossy(key).into_owned()))
 }
 
-/// spec 004 FR21: refuses the profile `file` unless it was trained on the sources of the key `sources`.
+/// spec 004 FR21: refuses the profile `file` unless it was trained on the sources of the key `sources`, or on what's as good
+/// ([`crate::same_but_release::is_trained_for`]).
 pub(crate) fn of_these_sources(file: &Path, sources: &str) -> Result<(), String> {
     let of = trained_on(file)?;
-    if of.as_deref() == Some(sources) {
+    let root = crate::util::repo_root();
+    let is_for = |of: &str| crate::same_but_release::is_trained_for(&root, of, sources);
+    if of.as_deref().is_some_and(is_for) {
         return Ok(());
     }
     let of = of.map_or("sources that it doesn't name".into(), |of| {
@@ -399,6 +476,44 @@ mod tests {
             assert!(super::trained_counts(&shown(n), 425).is_err());
         }
         assert!(super::trained_counts("Total functions: 3\n", 1).is_err());
+    }
+
+    /// spec 004 FR21: a function whose counts are all cold, by LLVM's own measure, isn't in the profile, nor one that is so once the others are gone;
+    /// one with a warm block is, with all that's known of it, and what the head says stays. What can't be read is refused.
+    #[test]
+    fn a_function_that_the_training_did_not_run_is_left_out() {
+        let head = "# IR level Instrumentation Flag\n:ir\n";
+        let function = |name: &str, counts: &[u64], more: &str| {
+            let n = counts.len();
+            let counts: String = counts.iter().map(|c| format!("{c}\n")).collect();
+            format!(
+                "{name}\n# Func Hash:\n77\n# Num Counters:\n{n}\n# Counter Values:\n{counts}{more}\n"
+            )
+        };
+        let sites = "# Num Value Kinds:\n1\n# ValueKind = IPVK_IndirectCallTarget:\n0\n# NumValueSites:\n1\n0\n";
+        let hot = function(
+            "hot",
+            &[90, 9_000_000, 900_000, 0, 90_000, 9_000, 900],
+            sites,
+        );
+        let warm = function("a.rs;warm", &[0, 100], "");
+        // (All but a millionth of the 10,000,114 are there with the 6, so that 6 and less is cold. Of the 10,000,099 that stay they are with the 90: 9 is cold then.)
+        let few = [("nine", 9), ("six", 6), ("five", 5), ("four", 4)];
+        let few = few.map(|(name, c)| function(name, &[c, 0], ""));
+        let never = function("never", &[0, 0], sites);
+        let all = [head, &never, &hot, &few.concat(), &warm].concat();
+        let seen = [head, &hot, &warm].concat();
+        assert_eq!(super::without_the_unseen(&all), Ok((seen.clone(), 5, 7)));
+        assert_eq!(super::without_the_unseen(&seen), Ok((seen, 0, 2)));
+        // (as `llvm-profdata show --detailed-summary` of LLVM 23.1.5 has it)
+        let counts = |counts: &[u64]| super::coldest(counts.to_vec());
+        assert_eq!(counts(&[9_000_000, 1_000_000, 6, 5]), 1_000_000);
+        assert_eq!(counts(&[9_000_000, 1_000_000, 7, 6, 5]), 7);
+        assert_eq!((counts(&[]), counts(&[0, 0])), (0, 0));
+        let short = "f\n# Func Hash:\n77\n# Num Counters:\n3\n# Counter Values:\n1\n2\n\n";
+        for unread in [short, "f\n# Func Hash:\n77\n\n"] {
+            assert!(super::without_the_unseen(&[head, unread].concat()).is_err());
+        }
     }
 
     /// spec 004 FR21: a training is refused when a run of it was ended by a limit or didn't start, and says which; a run that ended by

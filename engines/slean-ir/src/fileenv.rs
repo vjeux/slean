@@ -983,6 +983,9 @@ pub struct ModuleInfo {
     /// spec 035 FR49: whether its code can use one of `Lean`'s modules as a program runs (`usesModuleFrom`), which isn't one of these
     /// itself. All of `Lean` is initialized then, which takes 60 ms.
     pub uses_lean: bool,
+    /// spec 023 FR120: the modules that its run-time initializer initializes beside its imports without `meta`, each with its package
+    /// ([`crate::late_modules`]).
+    pub beside: Vec<(Name, Option<String>)>,
 }
 
 /// A module's declaration names, sorted by name, each once.
@@ -1587,7 +1590,10 @@ impl FileEnv {
         owned
             .into_iter()
             .enumerate()
-            .map(|(i, ds)| self.module_info(i, &by_name, ds))
+            .map(|(i, ds)| {
+                let info = self.module_info(i, &by_name, ds)?;
+                Ok(self.with_late_modules(i, &by_name, info))
+            })
             .collect()
     }
 
@@ -1631,7 +1637,10 @@ impl FileEnv {
                 .filter(|n| self.find(n).is_some_and(|(j, _)| j == i))
                 .collect();
             info.decls = sorted_decls(ds);
-            out.push(info);
+            out.push(match all {
+                true => self.with_late_modules(i, &by_name, info),
+                false => info,
+            });
         }
         Ok(out)
     }
@@ -1688,7 +1697,45 @@ impl FileEnv {
                 .collect(),
             meta: attrs.meta.clone(),
             uses_lean: self.uses_lean(i, by_name)?,
+            beside: Vec::new(),
         })
+    }
+
+    /// `info` of module `i`, whose declarations are all listed, with what it initializes beside its imports ([`crate::late_modules`]).
+    fn with_late_modules(
+        &self,
+        i: usize,
+        by_name: &FxMap<&Name, usize>,
+        mut info: ModuleInfo,
+    ) -> ModuleInfo {
+        // (Lean's own library has no such module: `xtask compiler-diff` compares the C of each)
+        let has_meta = info.imports.iter().any(|(_, meta, _)| *meta);
+        if !info.is_module || !has_meta || self.is_leans(i) {
+            return info;
+        }
+        let mut used = Vec::new();
+        for d in info.decls.iter().filter(|d| !info.meta.contains(*d)) {
+            if let Some(d) = crate::jit::JitEnv::body(self, d)
+                && let Decl::Fdecl { body, .. } = &*d
+            {
+                body.callees(&mut used);
+            }
+        }
+        used.retain(|f| self.declared_by(f) != Some(&info.name));
+        let plain = info.imports.iter().filter(|(_, meta, _)| !meta);
+        let plain = plain.map(|(m, _, _)| m.clone());
+        let late = crate::late_modules::read_unset(&Imported(self, by_name), plain, used);
+        // (all of `Lean` is initialized at once)
+        let lean = Name::from(name!("Lean"));
+        let (of_lean, beside): (Vec<Name>, Vec<Name>) =
+            late.into_iter().partition(|m| lean.is_prefix_of(m));
+        info.uses_lean |= !of_lean.is_empty();
+        let with_package = |m: Name| {
+            let package = self.mods[by_name[&m]].package.clone();
+            (m, package)
+        };
+        info.beside = beside.into_iter().map(with_package).collect();
+        info
     }
 
     /// Registers the environment so that stub closures can find it, and returns it.
@@ -1736,6 +1783,31 @@ impl FileEnv {
         let is = is.unwrap_or_else(|e| crate::interp::throw(e));
         self.constructors.write().unwrap().insert(c.clone(), is);
         is
+    }
+}
+
+/// An environment of files, and its modules by their names, as [`crate::late_modules`] asks for them.
+struct Imported<'a>(&'a FileEnv, &'a FxMap<&'a Name, usize>);
+
+impl crate::late_modules::Imports for Imported<'_> {
+    fn of(&self, m: &Name, _: bool) -> Option<Vec<(Name, bool)>> {
+        let of = self.1.get(m).map(|&j| self.0.mods[j].imports.iter());
+        Some(of?.map(|(m, [_, _, meta])| (m.clone(), *meta)).collect())
+    }
+    fn module_of(&self, f: &Name) -> Option<Name> {
+        self.0.declared_by(f).cloned()
+    }
+    fn decl(&self, f: &Name) -> Option<Arc<Decl>> {
+        crate::jit::JitEnv::body(self.0, f)
+    }
+    fn is_set(&self, c: &Name) -> bool {
+        self.0.has_init_attr(c)
+    }
+    fn is_closed_term(&self, f: &Name) -> bool {
+        crate::jit::JitEnv::is_closed_term(self.0, f)
+    }
+    fn is_leans(&self, f: &Name) -> bool {
+        self.0.stock_links(f)
     }
 }
 

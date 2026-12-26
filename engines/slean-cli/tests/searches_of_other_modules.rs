@@ -24,6 +24,29 @@ partial_fixpoint
 @[noinline, never_extract] def counted (k n : Nat) : Bool := dbgTrace s!"{n}" fun _ => decide (n = k)
 "#;
 
+/// Two that call each other and end, which only the first one's name tells of. `group` gives a `lazy`, by its code.
+const ENDS: &str = r#"module
+public section
+inductive T where
+  | lazy (n : Nat) (as : Array T) | node (n : Nat)
+mutual
+@[specialize] private def merge (f : Nat → Nat) (n : Nat) : T := if n = 0 then .node 0 else .lazy (f n) #[group f (n - 1)]
+termination_by (n, 0)
+@[specialize] private def group (f : Nat → Nat) (n : Nat) : T :=
+  if n = 5 then .lazy n #[] else .lazy n (if n = 0 then #[] else #[merge f (n - 1)])
+termination_by (n, 1)
+end
+@[inline] def make (f : Nat → Nat) (n : Nat) : T := group f n
+end
+"#;
+
+const ASKS_ENDS: &str = r#"module
+public import Ends
+public section
+def ask (n : Nat) : Nat := match make (· + 1) n with | .lazy k _ => k | .node k => k + 7
+end
+"#;
+
 /// Whether each finds something.
 const ASKS: &str = r#"
 def answers : IO Unit := do
@@ -77,6 +100,21 @@ fn nothing_is_concluded_of_another_modules_search() {
             let says = run(&ours, &dir, &["Runs.lean"]);
             assert_eq!(says, RIGHT, "by {}, {begins:?}", makes.display());
         }
+    }
+    // Of one that ends, what its code gives counts: the C code is stock Lean's.
+    write("Ends.lean", ENDS.to_string());
+    write("AsksEnds.lean", ASKS_ENDS.to_string());
+    for makes in [&ours, &stock.join("bin/lean")] {
+        run(makes, &dir, &["-o", "Ends.olean", "Ends.lean"]);
+        let code = |lean: &Path, to: &str| {
+            run(lean, &dir, &["-c", to, "AsksEnds.lean"]);
+            std::fs::read_to_string(dir.join(to)).unwrap()
+        };
+        let (ours, theirs) = (
+            code(&ours, "ours.c"),
+            code(&stock.join("bin/lean"), "theirs.c"),
+        );
+        assert_eq!(ours, theirs, "of a module by {}", makes.display());
     }
     let _ = std::fs::remove_dir_all(&dir);
 }

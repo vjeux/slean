@@ -3,7 +3,8 @@ open Lean
 
 /-! Lean.Shell's computed constants (Shell.lean:102-214), now Rust globals so the module starts
 up on init_steps, against Lean: the short version string, the version header (what
-`lean --version` prints), the features string and the default trust level, read with evalConst. -/
+`lean --version` prints), the features string and the default trust level, read with evalConst. And
+the libraries that the release bundles, which are another one's in a patch release (spec 036 FR15). -/
 
 def shellPriv (s : String) : Name :=
   Name.mkStr (Name.mkStr (Name.mkNum `_private.Lean.Shell 0) "Lean") s
@@ -22,5 +23,11 @@ unsafe def readShell : CoreM Unit := do
   match env.evalConst UInt32 {} (shellPriv "defaultTrustLevel") (checkMeta := false) with
   | .ok v => IO.println v
   | .error e => IO.println s!"error {e}"
+  IO.println s!"libuv {Lean.libUVVersion}, OpenSSL {Lean.openSSLVersion}"
+  -- (since v4.37.0)
+  if env.contains `Lean.openSSLLinkedVersion then
+    match env.evalConst Nat {} `Lean.openSSLLinkedVersion with
+    | .ok v => IO.println s!"linked with {v}"
+    | .error e => IO.println s!"error {e}"
 
 #eval readShell

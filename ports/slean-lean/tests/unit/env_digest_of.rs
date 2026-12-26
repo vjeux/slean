@@ -1,6 +1,6 @@
 //! Unit tests of `slean_lean::env::digest_of` (spec 011 FR32).
 
-use lean_obj::{LArray, LString, Obj, Value as _};
+use lean_obj::{Int, LArray, LString, Obj, Value as _};
 use slean_lean::env::digest_of::*;
 
 fn of(write: impl FnOnce(&mut DigestOf)) -> Digest {
@@ -35,6 +35,20 @@ fn a_digest_is_that_of_one_list_of_values() {
     };
     assert_ne!(value(&array(&["a"])), value(&array(&["a", "a"])));
     assert_ne!(value(&array(&["a"])), value(&text("a")));
+    // (each a number that's an object, and one that has the same lowest word)
+    let numbers: [(bool, &[u64]); 6] = [
+        (false, &[3_000_000_000]),
+        (true, &[3_000_000_000]),
+        (false, &[1, 1]),
+        (true, &[1, 1]),
+        (true, &[1, 2]),
+        (false, &[1, 0, 1]),
+    ];
+    let number = |(below_zero, digits): (bool, &[u64])| Int::from_parts(below_zero, digits);
+    let digests = numbers.map(|n| value(number(n).as_obj()));
+    assert_eq!(digests, numbers.map(|n| value(number(n).as_obj())));
+    let others = digests.iter().collect::<std::collections::HashSet<_>>();
+    assert_eq!(others.len(), numbers.len());
     let cell = lean_types::externs::init::system::st::prim_mk_ref::<Obj, _>(text("a")).into_obj();
     assert_ne!(value(&cell), value(&cell));
     // as deep as a name can be, and longer than what is handed on at once
