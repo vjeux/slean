@@ -136,7 +136,6 @@ slean-lean	env::parallel_import	Prefetch	drop	refused	the thread holds it (`slea
 slean-lean	env::session_base	Making	drop	undone	it says itself what is to be done (`if_left`)
 slean-lean	meta::arena	OffTheCount	drop	as-stock	code of a user's runs in `but_for` alone, which sets the count back before: what is left there is that code's own count, as in stock Lean
 slean-lean	meta::arena	PersistLocalsGuard	drop	noted	the thread-local it puts back is
-slean-lean	meta::arena::rerun_with_diagnostics	Reset	drop	noted	the thread-local it puts back is
 slean-lean	meta::realize	RealizeDepth	drop	noted	the thread-local it puts back is
 slean-lean	parser::safe::extension::with_cached_env	Pop	drop	noted	the thread-local it puts back is
 slean-lean	pp::delab_memo	Scope	drop	noted	the thread-local it puts back is
@@ -166,7 +165,6 @@ slean-lean	grind::ematch_round	PROFILE_ACTIONS_GOAL	thread-local	noted	put back
 slean-lean	grind::handles	PROFILE_BODIES	thread-local	noted	put back
 slean-lean	grind::handles	PROFILE_BODIES_GRIND	thread-local	noted	put back
 slean-lean	meta::arena	DEPTH	thread-local	noted	put back
-slean-lean	meta::arena	DIAGNOSTICS_RERUN	thread-local	noted	put back
 slean-lean	meta::arena	NATIVE_EFFECTS	thread-local	noted	put back
 slean-lean	meta::arena	NATIVE_READS	thread-local	noted	put back
 slean-lean	meta::arena	NATIVE_WRITTEN	thread-local	noted	put back
