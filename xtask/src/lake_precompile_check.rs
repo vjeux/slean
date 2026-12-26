@@ -958,6 +958,8 @@ pub fn run(args: &Args) -> Result<(), String> {
             mine.err
                 .lines()
                 .filter(|l| l.starts_with("in-process decline ") && l.contains("setup file loads"))
+                // (it imports `Lake`: Lake's own library is loaded beside `Foo`'s, in a process of the module's own)
+                .filter(|l| !l.contains("/LakeTest.lean "))
                 .map(String::from),
         );
         let lean = run_in(&theirs, &reference, &["build", target], &[])?;
