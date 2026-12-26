@@ -151,21 +151,17 @@ fn to_result(
 }
 
 /// `Justification.tidy? j` (for `j : Justification s c`): `tidy j` with its new indices when
-/// `tidy? (s, c)` changes them.
+/// `tidy? (s, c)` changes them. They're the pair that `tidy?` gives (`tidy p := tidy? p |>.getD p`). It's worked out once: an
+/// elimination does this for each two constraints that it combines.
 pub fn justification_tidy_q(
     s: &Constraint,
     c: &Coeffs,
     j: &Justification,
 ) -> Option<(Constraint, Coeffs, Justification)> {
     let r = cst::tidy_q(Prod::new(s.clone(), c.clone()));
-    if r.get().is_none() {
-        return None;
-    }
-    Some((
-        cst::tidy_constraint(s.clone(), c.clone()),
-        cst::tidy_coeffs(s.clone(), c.clone()),
-        Justification::tidy(s.clone(), c.clone(), j.clone()),
-    ))
+    let p = r.get()?;
+    let tidied = Justification::tidy(s.clone(), c.clone(), j.clone());
+    Some((p.fst().clone(), p.snd().clone(), tidied))
 }
 
 /// `Fact.tidy f`.
