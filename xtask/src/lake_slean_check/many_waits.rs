@@ -16,7 +16,7 @@ const AT_ONCE: (&str, &str) = ("LEAN_NUM_THREADS", "44");
 /// use soon, and what it says of the modules that it gives another process then.
 const FEW_MAPPINGS: (&str, &str) = ("SLEAN_TUNE", "mappings-allowed=20000");
 const SAYS_SO: (&str, &str) = ("SLEAN_LOG", "lake-worker");
-const APART: &str = "too many threads for one process";
+const APART: &str = "few mappings are left to the process";
 
 /// How long slean's build may take where stock Lean's takes `stock`. (It took more than 14 times as long.)
 fn at_most(stock: Duration) -> Duration {

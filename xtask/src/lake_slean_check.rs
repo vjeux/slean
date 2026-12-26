@@ -30,6 +30,8 @@ mod directories;
 mod each_input;
 #[cfg(target_os = "linux")]
 mod few_processes;
+#[cfg(target_os = "linux")]
+mod few_mappings;
 mod git_answers;
 mod gone_directory;
 mod imports_again;
@@ -79,6 +81,7 @@ mod taken_back;
 mod taken_over;
 mod traces;
 mod unsafe_code;
+mod walk_below;
 mod which_lean;
 
 /// How many characters the name of a module may have that isn't a `module`, for stock Lake to build it on a disk whose names have up to
@@ -8037,6 +8040,35 @@ fn step_165(check: &Check) -> Result<(), String> {
     Ok(())
 }
 
+/// Step 163 of [`run`].
+#[cfg(target_os = "linux")]
+fn step_163(check: &Check) -> Result<(), String> {
+    // 163. More modules than a process may have mappings (spec 010 FR93): see [`few_mappings`].
+    let dir = check.scratch.join("few-mappings");
+    let wrong = few_mappings::wrong(&dir, &check.lake, check.native_env()[0])?;
+    check.step(
+        163,
+        "a build of 6,000 modules stays within the 6,000 mappings that a process is allowed (spec 010 FR93)",
+        wrong.is_empty(),
+        wrong.join("\n"),
+    );
+    Ok(())
+}
+
+/// Step 164 of [`run`].
+fn step_164(check: &Check) -> Result<(), String> {
+    // 164. What Lake gives a module of those below it (spec 031 FR143): see [`walk_below`].
+    let dir = check.scratch.join("walk-below");
+    let wrong = walk_below::wrong(&dir, &check.lake, check.native_env()[0])?;
+    check.step(
+        164,
+        "a module is given what stock Lake gives it of the modules below it, whichever ways lead there (spec 031 FR143)",
+        wrong.is_empty(),
+        wrong.join("\n"),
+    );
+    Ok(())
+}
+
 /// Step 98 of [`run`].
 fn step_98(check: &Check) -> Result<(), String> {
     let scratch = &check.scratch;
@@ -8571,6 +8603,7 @@ const STEPS: &[Step] = &[
     (147, step_147),
     (148, step_148),
     (149, step_149),
+    (164, step_164),
     (150, step_150),
     #[cfg(target_os = "linux")]
     (151, step_151),
@@ -8597,6 +8630,8 @@ const STEPS: &[Step] = &[
     (165, step_165),
     (131, step_131),
     (139, step_139),
+    #[cfg(target_os = "linux")]
+    (163, step_163),
     (98, step_98),
     (101, step_101_too),
     (92, step_92),

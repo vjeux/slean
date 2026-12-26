@@ -43,8 +43,8 @@ fn regions() -> impl Iterator<Item = &'static Region> {
     REGIONS[..taken].iter().filter_map(|r| r.get().copied())
 }
 
-/// How many pages are opened one by one; from then on as many at once as [`Region::together`] says. The system has only so many
-/// mappings for a process, 65,530 as a rule, and a page opened alone takes up to two.
+/// How many pages are opened one by one at most; from then on as many at once as [`Region::together`] says. The system has only so many
+/// mappings for a process, 65,530 as a rule, and a page opened alone takes up to two: together an eighth of them (spec 010 FR93).
 const ALONE: usize = 8192;
 /// How many times a page was opened, or some together.
 static OPENED: AtomicUsize = AtomicUsize::new(0);
@@ -237,8 +237,11 @@ impl Region {
     /// Lets everybody read `pages`, whose bytes these are.
     fn open_pages(&self, pages: &Range<usize>, bytes: &[u8]) -> Result<(), &'static str> {
         let off = pages.start * PAGE;
-        if !self.memory.write(off, bytes) || !self.memory.let_read(off, bytes.len()) {
+        if !self.memory.write(off, bytes) {
             return Err(NO_MEMORY);
+        }
+        if !self.memory.let_read(off, bytes.len()) {
+            return Err(NO_MAPPING);
         }
         OPENED.fetch_add(1, Relaxed);
         pages.clone().for_each(|page| self.words.open(page));
@@ -247,6 +250,7 @@ impl Region {
 }
 
 const NO_MEMORY: &str = "there's no memory for its terms";
+const NO_MAPPING: &str = "the process has as many mappings of memory and files as the system allows it (`vm.max_map_count`)";
 const DAMAGED: &str = "a term of it is damaged";
 
 fn why(fault: Fault) -> &'static str {
@@ -271,7 +275,7 @@ fn anywhere() -> bool {
 fn alone() -> usize {
     match slean_base::debug("terms-together") {
         true => 0,
-        false => ALONE,
+        false => ALONE.min(slean_base::mem::most_mappings() / 16),
     }
 }
 

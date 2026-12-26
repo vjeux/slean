@@ -604,12 +604,53 @@ unsafe fn page_of(seg: *mut Segment, p: *mut u8) -> *mut Page {
     unsafe { &raw mut (*seg).pages[(p as usize - seg as usize) >> PAGE_SHIFT] }
 }
 
+/// Segments that the system gave with others and that no heap has had yet, by whether they get huge pages: where the first one lies, and in the bits that
+/// are 0 in that how many there are, one behind the other.
 #[cfg(unix)]
-unsafe fn os_alloc_segment() -> *mut Segment {
-    // SAFETY: a fresh private anonymous mapping of twice the segment size, trimmed to its aligned
-    // segment: the `munmap`s release only the unaligned head and tail of that mapping.
+static SPARE: [AtomicUsize; 2] = [const { AtomicUsize::new(0) }; 2];
+
+/// A segment, zeros, that nobody has had yet, with huge pages if it's `huge` ([`huge_pages_for`]).
+///
+/// What lies beside each other and is alike from the start is one mapping to Linux, which allows a process only so many (spec 010 FR93: a `lake build`
+/// had 10,000 for its segments). So the system is asked for up to [`TOGETHER`] at a time, the more the process has.
+#[cfg(unix)]
+unsafe fn os_alloc_segment(huge: bool) -> *mut Segment {
+    const TOGETHER: usize = 16;
+    static GIVEN: AtomicUsize = AtomicUsize::new(0);
+    use Ordering::Relaxed;
+    let spare = &SPARE[usize::from(huge)];
+    let left = |spare: usize| spare % SEG_SIZE;
+    let next = |spare: usize| (left(spare) > 0).then(|| spare + SEG_SIZE - 1);
+    if let Ok(first) = spare.try_update(Relaxed, Relaxed, next) {
+        return (first - left(first)) as *mut Segment;
+    }
+    let many = (GIVEN.load(Relaxed) / 8).clamp(1, TOGETHER);
+    // (where there's no room for so many there may be for one)
+    let given = os_segments(many).or_else(|_| os_segments(1).map(|(at, _)| (at, 1)));
+    let (first, n) = given.unwrap_or_else(|error| out_of_memory(2 * SEG_SIZE, error));
+    GIVEN.fetch_add(n, Relaxed);
+    // SAFETY: new segments, this thread's alone until the others are spare.
     unsafe {
-        let size = 2 * SEG_SIZE;
+        huge_pages_for(huge, first as *mut Segment, n);
+        if n > 1 {
+            let others = first + SEG_SIZE;
+            let is_none = |spare: usize| (left(spare) == 0).then_some(others + n - 1);
+            // (another thread has put some there meanwhile)
+            if spare.try_update(Relaxed, Relaxed, is_none).is_err() {
+                libc::munmap(others as *mut libc::c_void, (n - 1) * SEG_SIZE);
+            }
+        }
+    }
+    first as *mut Segment
+}
+
+/// `n` new segments beside each other, and how many: where the first one lies, or the system's error.
+#[cfg(unix)]
+fn os_segments(n: usize) -> Result<(usize, usize), i32> {
+    // SAFETY: a fresh private anonymous mapping of a segment more, trimmed to its aligned
+    // segments: the `munmap`s release only the unaligned head and tail of that mapping.
+    unsafe {
+        let size = (n + 1) * SEG_SIZE;
         // No address hint (unlike mimalloc's 2-6 TiB hint area): the kernel's top-down
         // placement puts segments below `mmap_base`, near the top of the address space and above
         // the window [0, 0x7f00_0000_0000) where Lean's compactor puts .olean regions (base =
@@ -623,24 +664,24 @@ unsafe fn os_alloc_segment() -> *mut Segment {
             0,
         );
         if p == libc::MAP_FAILED {
-            out_of_memory(size, last_error());
+            return Err(last_error());
         }
         let start = p as usize;
         let aligned = (start + SEG_SIZE - 1) & !(SEG_SIZE - 1);
         if aligned > start {
             libc::munmap(p, aligned - start);
         }
-        let tail = start + size - (aligned + SEG_SIZE);
+        let end = aligned + n * SEG_SIZE;
+        let tail = start + size - end;
         if tail > 0 {
-            libc::munmap((aligned + SEG_SIZE) as *mut libc::c_void, tail);
+            libc::munmap(end as *mut libc::c_void, tail);
         }
-        // (transparent huge pages: `huge_pages_for`, by the heap that takes the segment)
-        aligned as *mut Segment
+        Ok((aligned, n))
     }
 }
 
 #[cfg(windows)]
-unsafe fn os_alloc_segment() -> *mut Segment {
+unsafe fn os_alloc_segment(_huge: bool) -> *mut Segment {
     use windows_sys::Win32::System::Memory::{
         MEM_COMMIT, MEM_RELEASE, MEM_RESERVE, PAGE_READWRITE, VirtualAlloc, VirtualFree,
     };
@@ -695,20 +736,20 @@ pub const HUGE_AFTER_SEGMENTS: usize = 2;
 /// segments each, whose untouched page tails were resident (lake-parallel: 565 MiB "untouched"
 /// in assigned pages, and 447 MiB of free pages); a heap that grows past 8 MiB (an elaboration's
 /// main heap) gets huge pages for the rest, as before. A segment taken from the pool is advised
-/// again for its new heap.
-unsafe fn huge_pages_for(huge: bool, seg: *mut Segment) {
+/// again for its new heap. (`n` segments beside each other, alike.)
+unsafe fn huge_pages_for(huge: bool, seg: *mut Segment, n: usize) {
     #[cfg(target_os = "linux")]
-    // SAFETY: `seg` is a whole mapped segment (I1); advice only changes how the kernel backs it.
+    // SAFETY: `seg` is the first of `n` whole mapped segments (I1); advice only changes how the kernel backs them.
     unsafe {
         let advice = if huge {
             libc::MADV_HUGEPAGE
         } else {
             libc::MADV_NOHUGEPAGE
         };
-        libc::madvise(seg as *mut libc::c_void, SEG_SIZE, advice);
+        libc::madvise(seg as *mut libc::c_void, n * SEG_SIZE, advice);
     }
     #[cfg(not(target_os = "linux"))]
-    let _ = (huge, seg);
+    let _ = (huge, seg, n);
 }
 
 unsafe fn new_segment(heap: *mut Heap) -> *mut Segment {
@@ -720,7 +761,7 @@ unsafe fn new_segment(heap: *mut Heap) -> *mut Segment {
         let huge = (*heap).seg_count >= HUGE_AFTER_SEGMENTS;
         let pooled = POOL.take();
         if !pooled.is_null() {
-            huge_pages_for(huge, pooled);
+            huge_pages_for(huge, pooled, 1);
             (*pooled).owner.store((*heap).tid, Ordering::SeqCst);
             // under the registry's lock, which the census reads `heap` under
             {
@@ -735,8 +776,7 @@ unsafe fn new_segment(heap: *mut Heap) -> *mut Segment {
             (*heap).seg_count += 1;
             return pooled;
         }
-        let seg = os_alloc_segment();
-        huge_pages_for(huge, seg);
+        let seg = os_alloc_segment(huge);
         // mmap'd memory is zeroed: all page fields start null/0/false. Its owner and heap are
         // written before the registry publishes it (the census reads `heap` under its lock).
         (*seg).owner = AtomicUsize::new((*heap).tid);
@@ -1471,12 +1511,14 @@ unsafe fn new_region() -> *mut Region {
     // SAFETY: I1: an empty segment of the pool, or a fresh one; its header is written before the registry has it.
     unsafe {
         let pooled = POOL.take();
-        let seg = match pooled.is_null() {
-            true => os_alloc_segment(),
-            false => pooled,
-        };
         let huge = REGIONS_MADE.fetch_add(1, Ordering::Relaxed) >= HUGE_AFTER_REGIONS;
-        huge_pages_for(huge, seg);
+        let seg = match pooled.is_null() {
+            true => os_alloc_segment(huge),
+            false => {
+                huge_pages_for(huge, pooled, 1);
+                pooled
+            }
+        };
         let r = seg as *mut Region;
         let mut heap = heap_without_pages(0, 0);
         heap.persistent = true;
@@ -2429,7 +2471,11 @@ fn out_of_memory(size: usize, error: i32) -> ! {
         write_number(size);
         write_stderr(b" bytes (system error ");
         write_number(error.unsigned_abs() as usize);
-        write_stderr(b")\n");
+        write_stderr(match error {
+            #[cfg(target_os = "linux")]
+            libc::ENOMEM => b": no memory, or as many mappings of it as a process may have, `vm.max_map_count`)\n",
+            _ => b")\n",
+        });
     })
 }
 
@@ -4064,7 +4110,7 @@ mod stress {
         assert!(pool.take().is_null() && !pool.give_back(0, |_| true));
         // SAFETY: fresh segments, which no list and no heap has; each is in this pool or in `seg` alone.
         unsafe {
-            let seg: Vec<*mut Segment> = (0..5).map(|_| os_alloc_segment()).collect();
+            let seg: Vec<*mut Segment> = (0..5).map(|_| os_alloc_segment(false)).collect();
             let gave_back = |s: *mut Segment| (0..PAGES_PER_SEG).all(|i| (*s).pages[i].purged);
             for (i, &s) in seg.iter().enumerate() {
                 // (one that gave its memory back before it came is no older than those that didn't)

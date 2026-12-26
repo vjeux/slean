@@ -208,6 +208,7 @@ slean-leanobj	replace	REPLACE_CACHES	thread-local	memory	empty tables or a buffe
 slean-meta-arena	crate	SnapNode	drop	memory	what is in the value, one after another
 slean-meta-arena	crate	TRACE	thread-local	thread	a count, a statistic, or what holds for the whole thread
 slean-meta-arena	omega::problem	Justification	drop	memory	a tree of steps, freed one after the other
+slean-olean	archive	Bytes	drop	memory	a mapping of a file goes, and the count of them is one less
 slean-olean	archive	PrivateDir	drop	apart	around slean's own work with files
 slean-olean	prevalidate::work	Done	drop	apart	around slean's own work with files
 slean-olean	valid_cache	Walk	drop	apart	around slean's own work with files
