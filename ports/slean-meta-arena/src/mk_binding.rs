@@ -148,6 +148,7 @@ pub(crate) fn mk_binding<C: ArenaCtx>(
     e: ExprId,
     how: Binding,
 ) -> R<ExprId> {
+    chk.ctx.called(crate::beats::BINDING);
     let e = elim_mvar_deps(chk, xs, e)?;
     let mut r = chk.abstract_fvars(e, xs);
     for (i, x) in vars.iter().enumerate().rev() {
@@ -211,6 +212,7 @@ fn elim_mvar_deps<C: ArenaCtx>(chk: &mut Checker<'_, C>, xs: &[ExprId], e: ExprI
     if !chk.st.expr(e).has_expr_mvar() {
         return Ok(e);
     }
+    chk.ctx.called(crate::beats::ELIM_MVARS);
     let mut elim = Elim {
         xs: xs.iter().filter_map(|&x| lctx_code(chk, x)).collect(),
         memo: Memo::default(),

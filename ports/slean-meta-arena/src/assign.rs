@@ -205,6 +205,7 @@ fn check_assignment<C: ArenaCtx>(
     xs: &[ExprId],
     v: ExprId,
 ) -> R<Option<Value>> {
+    chk.ctx.called(crate::beats::CHECK_ASSIGNMENT);
     for &x in xs {
         let ty = crate::infer::infer_type(chk, x)?;
         if !occurs_check(chk, mvar, ty) {
@@ -214,6 +215,7 @@ fn check_assignment<C: ArenaCtx>(
     if !chk.st.expr(v).has_expr_mvar() && !chk.st.expr(v).has_fvar() {
         return Ok(Some(Value::as_it_is(v)));
     }
+    chk.ctx.called(crate::beats::CHECK_ASSIGNMENT_WALK);
     let has_ctx_locals = xs.iter().any(|&x| in_mvar_lctx(chk, idx, x));
     let v = if check_assignment_quick(chk, idx, mvar, xs, has_ctx_locals, v) {
         Value::as_it_is(v)
@@ -771,6 +773,7 @@ fn check_types_and_assign_inner<C: ArenaCtx>(
     mvar: ExprId,
     value: Value,
 ) -> R<bool> {
+    chk.ctx.called(crate::beats::ASSIGN);
     let v = value.e;
     if crate::tracing() {
         let (a, b) = (chk.pp(mvar), chk.pp(v));
