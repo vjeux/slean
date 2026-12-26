@@ -81,6 +81,34 @@ pub fn mk_lambda_fvars<C: ArenaCtx>(
     mk_declared(chk, xs, e, how)
 }
 
+/// `mapLetDecl n ty v k (nondep := have)`: what `k` makes of the variable, under the `let` or `have` again; without it where nothing uses
+/// the variable (`usedLetOnly`). `None`: `k` makes nothing.
+pub fn map_let_decl<C: ArenaCtx>(
+    chk: &mut Checker<'_, C>,
+    (n, ty, v, have): (NameId, ExprId, ExprId, bool),
+    k: impl FnOnce(&mut Checker<'_, C>, ExprId) -> R<Option<ExprId>>,
+) -> R<Option<ExprId>> {
+    crate::synth::with_let_decl(chk, (n, ty, v, have), |chk, x| {
+        let Some(e) = k(chk, x)? else {
+            return Ok(None);
+        };
+        // (its declaration shows no value where it's a `have`'s)
+        let var = Var {
+            name: n,
+            ty,
+            bi: BinderInfo::Default,
+            value: Some((v, have)),
+        };
+        let how = Binding {
+            lambda: true,
+            used_let_only: true,
+            eta_reduce: false,
+            generalize_nondep_let: false,
+        };
+        mk_binding(chk, &[x], &[var], e, how).map(Some)
+    })
+}
+
 /// `LocalContext.mkLambda xs e`, the `xs` variables without a value: their types as they stand, where
 /// [`mk_lambda_fvars`] beta-reduces the head of each.
 pub(crate) fn lctx_mk_lambda<C: ArenaCtx>(
