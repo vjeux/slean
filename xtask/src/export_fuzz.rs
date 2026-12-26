@@ -50,6 +50,23 @@ const THREADS: [usize; 4] = [1, 2, 16, 64];
 const CASES: usize = 300;
 /// Past it a checker that has not answered is taken to never answer.
 const LIMIT: Duration = Duration::from_secs(120);
+/// `Nat`'s operations that Lean's kernel computes by their names, whatever they're defined as (type_checker.cpp, `reduce_nat`).
+const BY_NAME: [&str; 14] = [
+    "add",
+    "sub",
+    "mul",
+    "pow",
+    "gcd",
+    "mod",
+    "div",
+    "beq",
+    "ble",
+    "land",
+    "lor",
+    "xor",
+    "shiftLeft",
+    "shiftRight",
+];
 /// The cases shown when the two sides differ.
 const SHOWN: usize = 5;
 /// The slow theorems compare `2^d` pairs, `d` one of these.
@@ -307,6 +324,51 @@ struct Case {
     /// The line of each declaration, and its names.
     declared: Vec<(usize, Vec<String>)>,
     done: Vec<String>,
+    /// The operations of [`BY_NAME`] that are broken.
+    computed: Vec<&'static str>,
+}
+
+impl Case {
+    /// The same case with each broken operation called otherwise ([`called`]): a definition like any other then, to a kernel that computes it by its name.
+    /// None if none is broken.
+    fn called_otherwise(&self) -> Option<Case> {
+        if self.computed.is_empty() {
+            return None;
+        }
+        let mut nat = None;
+        let mut lines = Vec::with_capacity(self.lines.len());
+        for l in &self.lines {
+            let mut v: Value = serde_json::from_str(l).ok()?;
+            let of = v["str"]["pre"].as_u64().zip(v["str"]["str"].as_str());
+            let is_broken = |of: (u64, &str)| Some(of.0) == nat && self.computed.contains(&of.1);
+            if of == Some((0, "Nat")) {
+                nat = v["in"].as_u64();
+            } else if let Some(of) = of.filter(|of| is_broken(*of)) {
+                v["str"]["str"] = json!(format!("{}'", of.1));
+                lines.push(v.to_string());
+                continue;
+            }
+            lines.push(l.clone());
+        }
+        let names = |names: &Vec<String>| names.iter().map(|n| called(n, &self.computed)).collect();
+        Some(Case {
+            lines,
+            declared: (self.declared.iter())
+                .map(|(l, n)| (*l, names(n)))
+                .collect(),
+            done: self.done.clone(),
+            computed: Vec::new(),
+        })
+    }
+}
+
+/// What the declaration `name` is called where each of `Nat`'s operations `computed` has a mark behind its name.
+fn called(name: &str, computed: &[&str]) -> String {
+    let its = |of: &&str| {
+        let rest = name.strip_prefix("Nat.")?.strip_prefix(*of)?;
+        (rest.is_empty() || rest.starts_with('.')).then(|| format!("Nat.{of}'{rest}"))
+    };
+    computed.iter().find_map(its).unwrap_or_else(|| name.into())
 }
 
 /// Breaks the declaration `d` (which it may leave right: only stock Lean knows): `exprs` expressions are
@@ -401,6 +463,7 @@ fn case(n: u64, bases: &[(Export, Vec<Vec<String>>)], slow: &Slow) -> Case {
     let (base, names) = rng.pick(bases);
     let mut done = Vec::new();
     let mut broken: HashMap<usize, String> = HashMap::new();
+    let mut computed = Vec::new();
     // Before which of the base's declarations each slow theorem goes.
     let mut put: Vec<(usize, usize, bool)> = (0..rng.below(7))
         .map(|_| {
@@ -430,6 +493,8 @@ fn case(n: u64, bases: &[(Export, Vec<Vec<String>>)], slow: &Slow) -> Case {
             let earlier: Vec<&Value> = earlier.iter().collect();
             if let Some(what) = break_it(&mut d, base.decls[at].1, &earlier, &mut rng) {
                 done.push(format!("{} has {what}", names[at][0]));
+                let of = names[at][0].strip_prefix("Nat.");
+                computed.extend(BY_NAME.into_iter().filter(|op| of == Some(*op)));
                 broken.insert(at, d.to_string());
                 break;
             }
@@ -476,6 +541,7 @@ fn case(n: u64, bases: &[(Export, Vec<Vec<String>>)], slow: &Slow) -> Case {
         lines,
         declared,
         done,
+        computed,
     }
 }
 
@@ -538,15 +604,21 @@ fn ask(leanchecker: &Path, path: &Path, threads: usize) -> Answer {
     }
 }
 
-/// What is not right about slean's answers to `case`, stock Lean's being the judge, and whether stock accepts
-/// it. The files go to `dir`, under `name`.
+/// What's said of a case: whether stock Lean accepts it, slean's answers on each number of threads, and what isn't right about them.
+struct Judged {
+    accepts: bool,
+    ours: [Answer; THREADS.len()],
+    wrong: Vec<String>,
+}
+
+/// slean's answers to `case`, stock Lean's being the judge. The files go to `dir`, under `name`.
 fn judge(
     case: &Case,
     dir: &Path,
     name: &str,
     stock: &Path,
     slean: &Path,
-) -> Result<(bool, Vec<String>), String> {
+) -> Result<Judged, String> {
     let write = |what: &str, lines: &[String]| -> Result<PathBuf, String> {
         let path = dir.join(format!("{name}{what}.ndjson"));
         std::fs::write(&path, lines.join("\n") + "\n")
@@ -594,7 +666,29 @@ fn judge(
             let _ = std::fs::remove_file(dir.join(format!("{name}{what}.ndjson")));
         }
     }
-    Ok((accepts, wrong))
+    Ok(Judged {
+        accepts,
+        ours,
+        wrong,
+    })
+}
+
+/// Whether the answers `ours` to a case are those of a kernel that doesn't compute the broken operations `computed` by their names, whatever stock Lean's
+/// are: it does, and slean computes one only once its definition is Lean's (spec 014 FR63; DIFFERENCES.md, "Literals and native `Nat` operations").
+/// `other`: what's said where those have other names, by which nobody computes. There all has to be right, and slean's verdict the same, of the same
+/// declaration. (The words needn't be: an exception's terms are given in stock Lean's words, by a check that goes by the names.)
+fn is_by_name(ours: &[Answer], other: &Judged, computed: &[&str]) -> bool {
+    let verdict = |a: &Answer| match a {
+        Answer::Accept => Some(None),
+        Answer::Refuse(Some(of), _) => Some(Some(of.clone())),
+        _ => None,
+    };
+    let its = verdict(&other.ours[0]);
+    let is_same = |a: &Answer| {
+        let mine = verdict(a).map(|of| of.map(|of| called(&of, computed)));
+        mine.is_some() && mine == its && *a == ours[0]
+    };
+    other.wrong.is_empty() && ours.iter().all(is_same)
 }
 
 /// Stock Lean's exports of what each of [`ROOTS`] needs.
@@ -650,8 +744,28 @@ pub fn run(
             .into_par_iter()
             .map(|n| {
                 let case = case(n, &bases, &slow);
-                let (accepted, wrong) = judge(&case, &dir, &format!("case-{n}"), &stock, &slean)?;
-                Ok((n, accepted, wrong, case.done))
+                let name = format!("case-{n}");
+                let mut its = judge(&case, &dir, &name, &stock, &slean)?;
+                if let Some(other) = case.called_otherwise() {
+                    let name = format!("{name}-otherwise");
+                    let other = judge(&other, &dir, &name, &stock, &slean)?;
+                    match is_by_name(&its.ours, &other, &case.computed) {
+                        true if its.wrong.is_empty() => {}
+                        true => {
+                            println!(
+                                "known: case {n} ({}): stock Lean computes that operation by its name (spec 014 FR63)",
+                                case.done.join("; ")
+                            );
+                            its.wrong.clear();
+                        }
+                        // (Both sides can have computed it by its name, and slean mustn't.)
+                        false => its.wrong.push(format!(
+                            "slean says otherwise where that operation has another name: {:?}; not right there: {:?}",
+                            other.ours[0], other.wrong
+                        )),
+                    }
+                }
+                Ok((n, its.accepts, its.wrong, case.done))
             })
             .collect()
     });
@@ -764,6 +878,77 @@ mod tests {
         assert_eq!(at(3), json!({"ie": p.exprs, "sort": 0}));
         assert_eq!(at(5)["axiom"]["type"], json!(p.exprs + 1));
         assert_eq!(e.decls, [(5, p.exprs + 2)]);
+    }
+
+    /// spec 040 FR103, spec 014 FR63: an operation of `Nat`'s that's broken has another name for the second question, with what's named after it, and
+    /// nothing else has. A case without one has no second question.
+    #[test]
+    fn a_broken_operation_is_called_otherwise() {
+        let name = |n: u64, pre: u64, s: &str| json!({"in": n, "str": {"pre": pre, "str": s}});
+        // (`Nat.beq`, `Nat.beq.match_1`, a `beq` that isn't `Nat`'s, and an operation that isn't broken)
+        let lines = |beq: &str| {
+            let of = [
+                name(1, 0, "Nat"),
+                name(2, 1, beq),
+                name(3, 2, "match_1"),
+                name(4, 0, "beq"),
+                name(5, 1, "ble"),
+                json!({"def": {"name": 2}}),
+            ];
+            of.map(|l| l.to_string()).to_vec()
+        };
+        let of = |computed| Case {
+            lines: lines("beq"),
+            declared: vec![(
+                3,
+                ["Nat.beq", "Nat.beq.match_1", "Nat.beqs", "beq"]
+                    .map(String::from)
+                    .into(),
+            )],
+            done: vec![],
+            computed,
+        };
+        let other = of(vec!["beq"]).called_otherwise().unwrap();
+        assert_eq!(other.lines, lines("beq'"));
+        assert_eq!(
+            other.declared[0].1,
+            ["Nat.beq'", "Nat.beq'.match_1", "Nat.beqs", "beq"]
+        );
+        assert!(of(vec![]).called_otherwise().is_none());
+    }
+
+    /// spec 040 FR103, spec 014 FR63: an answer that isn't stock Lean's is right only where the operation's other name changes nothing about it, and
+    /// everything is stock Lean's there.
+    #[test]
+    fn a_name_excuses_what_goes_by_it_alone() {
+        let refuse = |of: &str, said: &str| Answer::Refuse(Some(of.into()), said.into());
+        let all = |a: &Answer| THREADS.map(|_| a.clone());
+        let judged = |a: Answer, wrong: &[&str]| Judged {
+            accepts: false,
+            ours: all(&a),
+            wrong: wrong.iter().map(|w| w.to_string()).collect(),
+        };
+        let mine = all(&refuse("Nat.div.go", "short"));
+        let is = |ours: &[Answer], other: &Judged| is_by_name(ours, other, &["beq"]);
+        assert!(is(&mine, &judged(refuse("Nat.div.go", "in full"), &[])));
+        assert!(!is(
+            &mine,
+            &judged(refuse("Nat.div.go", "in full"), &["another word"])
+        ));
+        assert!(!is(&mine, &judged(refuse("Nat.mod", "in full"), &[])));
+        assert!(!is(&mine, &judged(Answer::Accept, &[])));
+        // (the operation itself, by its other name)
+        assert!(is(
+            &all(&refuse("Nat.beq._f", "")),
+            &judged(refuse("Nat.beq'._f", ""), &[])
+        ));
+        assert!(is(&all(&Answer::Accept), &judged(Answer::Accept, &[])));
+        // (no verdict is none, and all threads have to say the same)
+        let none = Answer::Other("exit None".into());
+        assert!(!is(&all(&none), &judged(none.clone(), &[])));
+        let mut mixed = mine.clone();
+        mixed[2] = refuse("Nat.div.go", "in other words");
+        assert!(!is(&mixed, &judged(refuse("Nat.div.go", "in full"), &[])));
     }
 
     /// spec 040 FR103: a case is made from its number alone, its declarations in the base's order.

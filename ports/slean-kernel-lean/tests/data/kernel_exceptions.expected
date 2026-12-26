@@ -329,6 +329,41 @@ a part met for the first time: appTypeMismatch [], its environment has []
     Bool
   but function has type
     (∀ (p : Nat), p = p) → (∀ (p : Nat), p = p) → Prop
+a part met in the value before it in a block: appTypeMismatch [], its environment has [d, e]
+  (kernel) application type mismatch
+    Eq true
+  argument has type
+    Bool
+  but function has type
+    (∀ (x : Nat), x = x) → (∀ (x : Nat), x = x) → Prop
+a part met in the value before that one: appTypeMismatch [], its environment has [d, e]
+  (kernel) application type mismatch
+    Eq true
+  argument has type
+    Bool
+  but function has type
+    (∀ (x : Nat), x = x) → (∀ (x : Nat), x = x) → Prop
+a part met in the type before it in a block: appTypeMismatch [], its environment has []
+  (kernel) application type mismatch
+    Eq true
+  argument has type
+    Bool
+  but function has type
+    (∀ (x : Nat), x = x) → (∀ (x : Nat), x = x) → Prop
+a part met in a type of the block, and not in a value: appTypeMismatch [], its environment has []
+  (kernel) application type mismatch
+    Function.const
+  argument has type
+    Type
+  but function has type
+    {α : Type 1} → (β : Type) → α → β → α
+a part of a value that's wrong met before it in the same one: appTypeMismatch [], its environment has [d, e]
+  (kernel) application type mismatch
+    Eq true
+  argument has type
+    Bool
+  but function has type
+    (∀ (x : Nat), x = x) → (∀ (x : Nat), x = x) → Prop
 compared with `stuckU ax`: invalidProj [u]
 after `stuckX ax` was reduced in a comparison: invalidProj [u]
 after `stuckX ax` was reduced in full: invalidProj [u]

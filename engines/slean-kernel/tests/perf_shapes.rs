@@ -314,6 +314,43 @@ fn a_check_declines_past_its_step_budget_or_when_cancelled() {
     );
 }
 
+/// spec 014 FR31: a declaration that's refused within its budget is refused, not given up: the check that's made again for the exception has a whole budget
+/// of its own, however much of it the first one took.
+#[test]
+fn a_refusal_near_the_end_of_the_budget_is_a_refusal() {
+    let right = String::from_utf8(beta_ladder(100)).expect("an export");
+    // The same definition as `T → T`.
+    let (at, wrong_at) = (
+        r#""safety":"safe","type":1,"#,
+        r#""safety":"safe","type":4,"#,
+    );
+    assert_eq!(right.matches(at).count(), 1);
+    let wrong = right.replace(at, wrong_at);
+    let run = |text: &str, steps: u64| {
+        let limits = slean_kernel::nbe::Limits {
+            steps: Some(steps),
+            ..Default::default()
+        };
+        checked_with(text.as_bytes(), 512 << 20, limits).map_err(|(why, _)| why)
+    };
+    // The least budget that the right one gets by with, which takes about as many steps.
+    let (mut less, mut enough) = (0, 1 << 20);
+    assert_eq!(run(&right, enough), Ok(()));
+    while less + 1 < enough {
+        let steps = (less + enough) / 2;
+        match run(&right, steps) {
+            Ok(()) => enough = steps,
+            Err(why) => {
+                assert_eq!(why, Failure::Decline);
+                less = steps;
+            }
+        }
+    }
+    assert!(enough > 100, "{enough}");
+    assert_eq!(run(&wrong, enough + enough / 2), Err(Failure::Reject));
+    assert_eq!(run(&wrong, enough / 2), Err(Failure::Decline));
+}
+
 /// An export of axioms `T : Type`, `z : T`, `f : T → T` and the definition
 /// `deep : T := f (f (… (f z)))`, `n` applications deep.
 fn deep_chain(n: u32) -> Vec<u8> {
