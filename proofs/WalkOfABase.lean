@@ -25,22 +25,22 @@ walks both ways and compares, and looks at every object of that memory for its k
 | `past`: that memory has only what `f` made | `engines/slean-rt-core/src/alloc.rs` `objects_from` | `8c40866a` |
 | the same: a segment says whose it is | `engines/slean-rt-core/src/alloc.rs` `new_region` | `7213e934` |
 | `Made`: the reader runs in it | `ports/slean-lean/src/env/pack_read.rs` `PackMat::with` | `c73eb957` |
-| `Made`: each kind of value | `ports/slean-lean/src/env/pack_read.rs` `Builder::value` | `b9253a88` |
+| `Made`: each kind of value | `ports/slean-lean/src/env/pack_read.rs` `Builder::value` | `6802c00d` |
 | `Made`: what a value holds | `ports/slean-lean/src/env/pack_read.rs` `Builder::obj` | `420e7805` |
 | `Made`: a module's parts | `ports/slean-lean/src/env/pack_read.rs` `PackMat::parts_of_range` | `1a03e304` |
 | `Made`: a constant | `ports/slean-lean/src/env/pack_read.rs` `Builder::constant` | `24ada3af` |
 | `Made`: the list of a module's parts | `ports/slean-lean/src/env/pack_read.rs` `extend_kept` | `9b45ef6e` |
 | `Made`: the maps of constants, where they stay | `engines/slean-olean-abi/src/import.rs` `build_maps` | `dd444802` |
 | `Made`: a text | `ports/slean-lean/src/env/pack_read.rs` `Builder::str` | `192e8dfd` |
-| `Made`: a large number | `ports/slean-lean/src/env/pack_read.rs` `Builder::big_nat` | `2559b6ba` |
-| `Made`: a name | `ports/slean-lean/src/env/pack_read.rs` `Builder::build_name` | `8413cd77` |
+| `Made`: a large number | `ports/slean-lean/src/env/pack_read.rs` `Builder::big_nat` | `04790aea` |
+| `Made`: a name | `ports/slean-lean/src/env/pack_read.rs` `Builder::build_name` | `986a985c` |
 | `Made`: a level | `ports/slean-lean/src/env/pack_read.rs` `Builder::level` | `47508682` |
 | `Made`: a list of levels | `ports/slean-lean/src/env/pack_read.rs` `Builder::level_list` | `3f0e7e88` |
 | `Made`: a piece of a text | `ports/slean-lean/src/env/pack_read.rs` `Builder::substring` | `a2a47869` |
 | `Made`: a place in a source | `ports/slean-lean/src/env/pack_read.rs` `Builder::source_info` | `70e75bff` |
 | `Made`: syntax | `ports/slean-lean/src/env/pack_read.rs` `Builder::syntax` | `a6d69abd` |
-| `Made`: an expression's metadata | `ports/slean-lean/src/env/pack_read.rs` `Builder::mdata` | `67278a5e` |
-| `Made`: an expression | `ports/slean-lean/src/env/pack_read.rs` `Builder::build_expr_node` | `2acd8092` |
+| `Made`: an expression's metadata | `ports/slean-lean/src/env/pack_read.rs` `Builder::mdata` | `72bdd18d` |
+| `Made`: an expression | `ports/slean-lean/src/env/pack_read.rs` `Builder::build_expr_node` | `e206592e` |
 | `Made`: a constant's object | `ports/slean-leanobj/src/decl.rs` `constant_obj` | `5436353b` |
 | `Made`: entries, now or later | `ports/slean-lean/src/env/pack_read.rs` `Builder::entries` | `9f8e01bd` |
 | `Made`: those that come later | `ports/slean-lean/src/env/pack_read.rs` `Builder::elements` | `a37f4e03` |

@@ -1427,13 +1427,13 @@ impl Builder<'_> {
         if let Some(n) = self.m.nats.get(id as usize) {
             return Ok(n);
         }
-        let n = Nat::from(&self.tt.nat(id)?);
+        let n = Nat::imported(self.tt.nat(id)?.limbs());
         Ok(self.m.nats.set(id as usize, n))
     }
 
     fn nat_value(&mut self, v: slean_term::NatValue) -> Result<Nat, Error> {
         Ok(match v {
-            slean_term::NatValue::Small(n) => Nat::from_u64(n),
+            slean_term::NatValue::Small(n) => Nat::imported(&[n]),
             slean_term::NatValue::Big(id) => self.big_nat(id.0)?,
         })
     }
@@ -1541,10 +1541,8 @@ impl Builder<'_> {
                     let s = self.str(s.0)?;
                     c::name_str(prefix, s)
                 }
-                V::Num(_, NameNumber::Small(k)) => c::name_num(prefix, Nat::from_u64(k)),
-                V::Num(_, k) => {
-                    c::name_num(prefix, Nat::from_limbs(&self.tt.name_number_limbs(k)?))
-                }
+                V::Num(_, NameNumber::Small(k)) => c::name_num(prefix, Nat::imported(&[k])),
+                V::Num(_, k) => c::name_num(prefix, Nat::imported(&self.tt.name_number_limbs(k)?)),
                 V::Anonymous => unreachable!("a prefix chain holds no anonymous row"),
             };
             prefix = self.m.names.set(n as usize, built);
@@ -1707,11 +1705,10 @@ impl Builder<'_> {
                 slean_term::DataValue::Bool(b) => DataValue::of_bool(b),
                 slean_term::DataValue::Name(n) => DataValue::of_name(self.name(n.0)?),
                 slean_term::DataValue::Nat(n) => DataValue::of_nat(self.nat_value(n)?),
-                slean_term::DataValue::Int { neg, mag } => {
-                    let m = self.nat_value(mag)?;
-                    let i = Int::of_nat(&m);
-                    DataValue::of_int(if neg { i.neg() } else { i })
-                }
+                slean_term::DataValue::Int { neg, mag } => DataValue::of_int(match mag {
+                    slean_term::NatValue::Small(n) => Int::imported(neg, &[n]),
+                    slean_term::NatValue::Big(id) => Int::imported(neg, self.tt.nat(id.0)?.limbs()),
+                }),
                 slean_term::DataValue::Syntax(s) => DataValue::of_syntax(self.syntax(s.0)?),
                 slean_term::DataValue::Kept(..) => return Err(bad("metadata".into())),
             };
@@ -1814,7 +1811,7 @@ impl Builder<'_> {
                 c::expr_let_e(self.name(n.0)?, t, val, b, nondep)
             }
             V::Nat(slean_term::NatValue::Small(n)) => {
-                c::expr_lit(Literal::nat_val(Nat::from_u64(n)))
+                c::expr_lit(Literal::nat_val(Nat::imported(&[n])))
             }
             V::Nat(slean_term::NatValue::Big(n)) => {
                 let n = self.big_nat(n.0)?;
@@ -1899,9 +1896,9 @@ impl Builder<'_> {
                 value_kind::NAT => {
                     let limbs = le(row.scalars, u64::from_le_bytes);
                     if row.tag != 0 {
-                        Int::from_parts(true, &limbs).into_obj()
+                        Int::imported(true, &limbs).into_obj()
                     } else {
-                        Nat::from_limbs(&limbs).into_obj()
+                        Nat::imported(&limbs).into_obj()
                     }
                 }
                 value_kind::THUNK => {
