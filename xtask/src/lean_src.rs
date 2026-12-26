@@ -61,9 +61,14 @@ pub const SOURCE_TARBALL_4_37_0: SourceTarball = SourceTarball {
     url: "https://github.com/leanprover/lean4/archive/refs/tags/v4.37.0.tar.gz",
     sha256: "6d5a6f42f3d58eefe280f51ce5364fcca54c2f677b10a37fd189606804302a9b",
 };
+pub const SOURCE_TARBALL_4_37_1: SourceTarball = SourceTarball {
+    version: "4.37.1",
+    url: "https://github.com/leanprover/lean4/archive/refs/tags/v4.37.1.tar.gz",
+    sha256: "5f5bfdb0155cd36348c7f109ddd8a8600f585de61a1843c1032dcecfbeaeefed",
+};
 
 /// Every pinned exact Lean patch release tarball (spec 036 FR7, DEC-3).
-pub const ALL_SOURCE_TARBALLS: [SourceTarball; 7] = [
+pub const ALL_SOURCE_TARBALLS: [SourceTarball; 8] = [
     SOURCE_TARBALL_4_33_0,
     SOURCE_TARBALL_4_33_1,
     SOURCE_TARBALL_4_34_0,
@@ -71,6 +76,7 @@ pub const ALL_SOURCE_TARBALLS: [SourceTarball; 7] = [
     SOURCE_TARBALL_4_35_0,
     SOURCE_TARBALL_4_36_0,
     SOURCE_TARBALL_4_37_0,
+    SOURCE_TARBALL_4_37_1,
 ];
 
 /// Pinned source tarball for an exact release tag (`"4.33.0"`, `"v4.34.0"`, `"leanprover/lean4:v4.34.1"`)
@@ -90,7 +96,7 @@ pub fn source_tarball_for(raw: &str) -> Result<SourceTarball, String> {
         "4.36" => Ok(SOURCE_TARBALL_4_36_0),
         "4.37" => Ok(SOURCE_TARBALL_4_37_0),
         _ => Err(format!(
-            "unsupported Lean version `{raw}` (pinned: 4.33.0, 4.33.1, 4.34.0, 4.34.1, 4.35.0, 4.36.0, 4.37.0)"
+            "unsupported Lean version `{raw}` (pinned: 4.33.0, 4.33.1, 4.34.0, 4.34.1, 4.35.0, 4.36.0, 4.37.0, 4.37.1)"
         )),
     }
 }
@@ -100,7 +106,7 @@ pub fn own_tarball() -> SourceTarball {
     source_tarball_for(DEFAULT_LEAN_VERSION).expect("the branch's own release is pinned")
 }
 
-/// Verified upstream `leanprover/lean4` git commit hash for an exact patch tag (`"4.33.0"`..`"4.37.0"`)
+/// Verified upstream `leanprover/lean4` git commit hash for an exact patch tag (`"4.33.0"`..`"4.37.1"`)
 /// (spec 036 DEC-3).
 #[allow(dead_code)]
 pub fn githash_for(raw: &str) -> Result<&'static str, String> {
@@ -113,6 +119,7 @@ pub fn githash_for(raw: &str) -> Result<&'static str, String> {
         "4.35.0" => "eb6cafb7290e8bd5f2937522d8d804f58f02bafc",
         "4.36.0" => "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
         "4.37.0" => "8ace68f13a4e75a6379035dc8cb6366221ca8c1d",
+        "4.37.1" => "6be762c4573d467cf3159beda61a8e74cc269a36",
         other => return Err(format!("no pinned githash for Lean `{other}`")),
     })
 }

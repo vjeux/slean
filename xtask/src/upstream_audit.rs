@@ -751,9 +751,10 @@ mod tests {
     /// spec 036 FR5: every pinned transition's audit manifest exists at [`MANIFESTS`] and parses
     /// cleanly (prevents spec reorganizations from dropping the directory `upstream-audit` reads).
     #[test]
-    fn all_six_upstream_audit_manifests_exist() {
+    fn all_upstream_audit_manifests_exist() {
         let dir = crate::util::repo_root().join(MANIFESTS);
         for name in [
+            "4.37.0-4.37.1.txt",
             "4.36.0-4.37.0.txt",
             "4.36.0-4.35.0.txt",
             "4.35.0-4.34.1.txt",

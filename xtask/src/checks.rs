@@ -494,6 +494,7 @@ pub(crate) const TABLE: Table = &[
     ("parallel-places", Tool),
     ("pre-push", Tool),
     ("undone", In("land.rs")),
+    ("same-but-release", In("checks.rs")),
     ("record-report", Tool),
     ("release", Tool),
     ("rt-bench", Tool),
@@ -979,6 +980,9 @@ pub(crate) fn same_programs(root: &Path, commit: &str, above: &str) -> Option<Ve
 
 /// spec 035 FR34: an error unless each check that a release waits for was right on `commit`, of which it's made, or on one below it from
 /// which it differs in documentation alone. A line for each that was right only on a commit above it that has the same programs.
+///
+/// A release that has another's answers (spec 036 FR15) takes what was found of that one's commit, once nothing but its values is seen to
+/// differ: but for [`OF_ITS_OWN`], which have to be right on itself.
 pub(crate) fn releasable(root: &Path, commit: &str) -> Result<Vec<String>, String> {
     let lean = slean_base::lean_release::VERSION;
     let says = format!("{commit}:engines/slean-base/src/lean_release.rs");
@@ -993,7 +997,7 @@ pub(crate) fn releasable(root: &Path, commit: &str) -> Result<Vec<String>, Strin
     let there = std::fs::read_dir(dir(root)).into_iter().flatten().flatten();
     let there = there.filter_map(|e| Some(e.file_name().to_str()?.get(..40)?.to_string()));
     let there: BTreeSet<String> = there.collect();
-    let mut why = match whole(root, commit, &there) {
+    let mut why = match whole(root, commit, &there, &|_| true) {
         Ok(said) => return Ok(said),
         Err(why) => why,
     };
@@ -1001,7 +1005,7 @@ pub(crate) fn releasable(root: &Path, commit: &str) -> Result<Vec<String>, Strin
         *c != commit && crate::git::out(root, &["merge-base", "--is-ancestor", c, commit]).is_ok()
     };
     for c in there.iter().filter(is_below) {
-        let Ok(said) = whole(root, c, &there) else {
+        let Ok(said) = whole(root, c, &there, &|_| true) else {
             continue;
         };
         if differs_in_words_alone(root, c, commit)? {
@@ -1012,13 +1016,56 @@ pub(crate) fn releasable(root: &Path, commit: &str) -> Result<Vec<String>, Strin
             &c[..12]
         );
     }
+    if slean_base::lean_release::ANSWERS_AS != lean {
+        return as_its_twin(root, commit, &there)
+            .map_err(|twin| format!("{twin} (by itself: {why})"));
+    }
     Err(why)
 }
 
-/// An error unless each check that a release waits for was right on `commit`, or on one of `there`, the commits that have records, that
-/// comes after it and has the same programs. A line for each that was right there alone: a check's own number, list or code
-/// can be corrected above a release, and the check run again.
-fn whole(root: &Path, commit: &str, there: &BTreeSet<String>) -> Result<Vec<String>, String> {
+/// What of a release is another than what another's answers were found of, if nothing but its values differs ([`crate::same_but_release`]):
+/// what it says of itself and writes into a module's header, an export or an archive's name, the header for C code, official Lean's module
+/// files, which it reads, and its Mathlib. (The archive's own checks are the release gate's, which is each release's own.)
+const OF_ITS_OWN: [&str; 10] = [
+    "oracle library --slean {lean}",
+    "oracle mathlib-modules --strict --costs --no-latest --slean {lean}",
+    "oracle slean-tests --strict --no-latest --slean {lean} --exclude .scenario",
+    "export-diff",
+    "crate-tests",
+    "slean-format-check",
+    "lake-archive-check",
+    "stock-names --check --stock {stock}",
+    "c-functions --check --stock {stock}",
+    "new-toolchain-check --toolchain {toolchain}",
+];
+
+/// [`releasable`] of a release that has the answers of another, whose commit is one of `there`, or below one of them: that one's checks
+/// were right, and [`OF_ITS_OWN`] on `commit` itself.
+fn as_its_twin(root: &Path, commit: &str, there: &BTreeSet<String>) -> Result<Vec<String>, String> {
+    let answers = slean_base::lean_release::ANSWERS_AS;
+    let twin = crate::same_but_release::twin(root, commit, answers, there).ok_or_else(|| {
+        format!("no commit of Lean {answers}'s has records and differs from this one in its release's values alone (`same-but-release`)")
+    })?;
+    let values = crate::same_but_release::values(root, twin, commit)?;
+    let mut said = whole(root, commit, there, &|row| OF_ITS_OWN.contains(&row))?;
+    said.extend(whole(root, twin, there, &|_| true)?);
+    said.push(format!(
+        "all others: right on {}, Lean {answers}'s, which has other values and nothing else: {}",
+        &twin[..12],
+        values.join("; ")
+    ));
+    Ok(said)
+}
+
+/// An error unless each check that a release waits for, of those that are `asked`, was right on `commit`, or on one of `there`, the commits
+/// that have records, that comes after it and has the same programs. A line for each that was right there alone: a check's own number, list
+/// or code can be corrected above a release, and the check run again.
+fn whole(
+    root: &Path,
+    commit: &str,
+    there: &BTreeSet<String>,
+    asked: &dyn Fn(&str) -> bool,
+) -> Result<Vec<String>, String> {
     let above = |c: &String| Some((c.clone(), same_programs(root, commit, c)?));
     let above: Vec<(String, Vec<String>)> = there.iter().filter_map(above).collect();
     // (A landing's record says nothing of a release's build, but for the checks whose cost isn't asked: Mathlib's needs no such build, and
@@ -1046,7 +1093,7 @@ fn whole(root: &Path, commit: &str, there: &BTreeSet<String>) -> Result<Vec<Stri
     };
     let (full, any) = (seen(false), seen(true));
     let (mut said, mut missing) = (vec![], vec![]);
-    for (_, listed, _) in rows(|when| when != Main) {
+    for (_, listed, _) in rows(|when| when != Main).filter(|(_, row, _)| asked(row)) {
         let Some(row) = asked_of_a_release(listed) else {
             continue;
         };
@@ -2649,6 +2696,70 @@ mod tests {
         assert!(holds());
         on(&above, false, random, true, Some(8));
         assert_eq!(releasable(&w, &release).unwrap().len(), 1);
+    }
+
+    /// spec 035 FR34, spec 036 FR15: a release that has another's answers takes what was found of that one's commit, where nothing but its values
+    /// differs, and what's of its own has to have been right on itself. With one file more changed it takes nothing.
+    #[test]
+    fn a_release_with_anothers_answers_takes_its_checks() {
+        use crate::commits::tests::git;
+        use crate::same_but_release::{HEADER, VALUES};
+        let r = crate::commits::tests::Repo::new("twin");
+        let w = r.dir();
+        std::fs::write(w.join(".git/info/exclude"), "target/\n").unwrap();
+        std::fs::create_dir_all(dir(&w)).unwrap();
+        let answers = slean_base::lean_release::ANSWERS_AS;
+        let (minor, patch) = answers.rsplit_once('.').unwrap();
+        let next = format!("{minor}.{}", patch.parse::<u32>().unwrap() + 1);
+        let release = |version: &str, answers: &str| {
+            let header = crate::release_src::slean_version_h(version).unwrap();
+            let at = w.join(HEADER);
+            std::fs::create_dir_all(at.parent().unwrap()).unwrap();
+            std::fs::write(at, header).unwrap();
+            let values = format!(
+                "pub const VERSION: &str = \"{version}\";\npub const ANSWERS_AS: &str = {answers};\n"
+            );
+            r.commit(VALUES, &values, "a release");
+            head(&w)
+        };
+        let first = release(answers, "VERSION");
+        write_record(&w, &format!("{first}.json"), &first, false, &every_right());
+        let second = release(&next, &format!("\"{answers}\""));
+        let there = BTreeSet::from([first.clone()]);
+        let says = |commit: &str| as_its_twin(&w, commit, &there);
+        // each line of what's a release's own is one of the table (a branch whose official Lean writes no exports has none for them)
+        let is_there = |row: &str| TABLE.iter().any(|(line, _)| *line == row);
+        let (own, gone): (Vec<&str>, Vec<&str>) = OF_ITS_OWN.iter().partition(|r| is_there(r));
+        assert!(gone.is_empty() || gone == ["export-diff"] && !is_there("oracle arena"));
+        let own: Vec<(&str, bool)> = own.into_iter().map(|row| (row, true)).collect();
+        let e = says(&second).unwrap_err();
+        let all = format!("{} place(s)", own.len());
+        assert!(e.contains(&all) && e.contains("it did not run"), "{e}");
+        write_record(&w, &format!("{second}.json"), &second, false, &own[1..]);
+        assert!(says(&second).unwrap_err().contains("1 place(s)"));
+        write_record(&w, &format!("{second}.2.json"), &second, false, &own[..1]);
+        let said = says(&second).unwrap();
+        assert!(said.last().unwrap().contains(&first[..12]), "{said:?}");
+        // one of its own that was wrong is right by a commit above with the same programs
+        write_record(&w, &format!("{second}.json"), &second, false, &own[2..]);
+        assert!(says(&second).is_err());
+        r.commit("xtask/src/a.rs", "a\n", "the check corrected");
+        let above = head(&w);
+        write_record(&w, &format!("{above}.json"), &above, false, &own[1..2]);
+        let with = BTreeSet::from([first.clone(), above.clone()]);
+        let said = as_its_twin(&w, &second, &with).unwrap();
+        assert!(said[0].contains(&above[..12]), "{said:?}");
+        git(&w, &["reset", "-q", "--hard", &second]);
+        write_record(&w, &format!("{second}.json"), &second, false, &own[1..]);
+        // the other's own checks have to be whole
+        let but: Vec<(&str, bool)> = every_right()[1..].to_vec();
+        write_record(&w, &format!("{first}.json"), &first, false, &but);
+        assert!(says(&second).unwrap_err().contains("1 place(s)"));
+        write_record(&w, &format!("{first}.json"), &first, false, &every_right());
+        r.commit("ports/a/src/lib.rs", "a\n", "a program");
+        let more = head(&w);
+        write_record(&w, &format!("{more}.json"), &more, false, &own);
+        assert!(says(&more).unwrap_err().contains("values alone"));
     }
 
     /// spec 004 FR79, spec 035 FR34: what was right on a commit is right on one with the same files and another message, for a landing and for

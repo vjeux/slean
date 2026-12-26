@@ -203,7 +203,9 @@ pub fn base_rustflags() -> String {
     base_rustflags_from(std::env::var("RUSTFLAGS").ok())
 }
 
-pub use slean_test_env::{BUILD_STAMP, check_build_stamp, is_built_with, key_without, source_key};
+pub use slean_test_env::{
+    BUILD_STAMP, check_build_stamp, is_built_with, key_without, source_key, source_key_of,
+};
 
 /// The build stamp's field for whether the toolchain's core library is its own compiler's.
 pub(crate) const CORE_IS_ITS_OWN: &str = "core_is_its_own";

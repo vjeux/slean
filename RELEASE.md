@@ -35,7 +35,7 @@ Five tracks, all of them started at once. None waits for a whole other one, and 
 
 ### Track A — Update Non-`main` Lean Version Branches
 
-For each supported release branch (`lean-4.35.0`, `lean-4.37.0`, `lean-4.34.1`, `lean-4.33.1`, and future `lean-4.38.*`):
+For each supported release branch (`lean-4.35.0`, `lean-4.37.0`, `lean-4.34.1`, `lean-4.33.1`, and future `lean-4.38.*`). `lean-4.37.1` is the exception: it is `lean-4.37.0`'s head and one commit with 4.37.1's values, and `cargo xtask same-but-release <lean-4.37.0's head>` says that nothing else differs (`spec 036 FR15`):
 
 1. Merge the exact `main` cut SHA into the branch (keeping `stdlib/` byte-for-byte identical to that branch's pinned upstream Lean release per `spec 036 FR7`, and zero version conditionals per `DEC-4`).
 2. Verify `cargo check --workspace --all-targets`, `cargo xtask abi-verify`, `cargo xtask spec-check`, `cargo xtask slean --library-from-source`, and `cargo xtask oracle lean-tests` against that branch's stock Lean tag.
@@ -140,7 +140,7 @@ GitHub runs the release workflows and nothing else (`FR37`): `release cut` dispa
    - A version whose checks aren't through yet follows on its own; the others don't wait for it.
 3. Install it as a user does, from the public pages, in a new home directory: every version with `elan`, and `slean-install` once without `--tag`. With each, build a small project that has a program and a proof by `native_decide`. GitHub answers some requests with 404 for the first two minutes.
    ```bash
-   for VER in 4.33.1 4.34.1 4.35.0 4.36.0 4.37.0; do elan toolchain install "vjeux/slean:v${VER}-slean.${REL}"; done
+   for VER in 4.33.1 4.34.1 4.35.0 4.36.0 4.37.0 4.37.1; do elan toolchain install "vjeux/slean:v${VER}-slean.${REL}"; done
    ```
 4. **Publish the benchmarks (Track C).** `README.md` gets the four numbers and what is slower than stock, and names the new release in its install commands. `lean-bench`'s result files go to `vjeux/lean-bench` as `results/v4.36.0-slean.${REL}/`, as its `results/README.md` says.
 5. **Make the release image** (`spec 035 FR40`) from `assets/release-card/card.html`, which holds the last one. Change the version, the times, the speedups and the length of each bar (`--ratio`: slean's seconds / stock's), and put the fastest row first. All four benchmarks are on it, also one that got slower. Nothing on it says what every release does anyway. Draw it in a checkout, with the font Red Hat Text installed (the logo is `assets/logo.svg`; a picture that lacks a file says so, and nothing else):

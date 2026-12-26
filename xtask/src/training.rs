@@ -224,7 +224,7 @@ pub fn train_elsewhere(
 }
 
 /// `cargo xtask release profile RAW --out FILE`: [`merge`] of the counts that [`train_elsewhere`] left, once they're known to be of
-/// the tree's sources, whose key is `sources`.
+/// the tree's sources, whose key is `sources`, or of what's as good ([`crate::same_but_release::is_trained_for`]).
 pub fn profile_of(
     llvm_profdata: &Path,
     raw: &Path,
@@ -233,13 +233,13 @@ pub fn profile_of(
 ) -> Result<(), String> {
     let of = raw.with_extension("logs").join(SOURCES);
     let of = std::fs::read_to_string(of).unwrap_or_default();
-    if of != sources {
+    if !crate::same_but_release::is_trained_for(&crate::util::repo_root(), &of, sources) {
         return Err(format!(
             "{}: counts of a `lean` made of the sources {of:?}, and these are {sources} (spec 035 FR29)",
             raw.display()
         ));
     }
-    merge(llvm_profdata, raw, out, sources)
+    merge(llvm_profdata, raw, out, &of)
 }
 
 /// The two directories in what [`pack`] writes.
@@ -346,10 +346,13 @@ pub(crate) fn trained_on(file: &Path) -> Result<Option<String>, String> {
     Ok(key.map(|key| String::from_utf8_lossy(key).into_owned()))
 }
 
-/// spec 004 FR21: refuses the profile `file` unless it was trained on the sources of the key `sources`.
+/// spec 004 FR21: refuses the profile `file` unless it was trained on the sources of the key `sources`, or on what's as good
+/// ([`crate::same_but_release::is_trained_for`]).
 pub(crate) fn of_these_sources(file: &Path, sources: &str) -> Result<(), String> {
     let of = trained_on(file)?;
-    if of.as_deref() == Some(sources) {
+    let root = crate::util::repo_root();
+    let is_for = |of: &str| crate::same_but_release::is_trained_for(&root, of, sources);
+    if of.as_deref().is_some_and(is_for) {
         return Ok(());
     }
     let of = of.map_or("sources that it doesn't name".into(), |of| {

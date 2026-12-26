@@ -429,20 +429,33 @@ const BUILT_WITH: &[&str] = &[
     "stdlib",
 ];
 
+/// [`source_key`] of a tree that has nothing but the files of `commit`.
+pub fn source_key_of(root: &Path, commit: &str) -> Result<String, String> {
+    let committed = listed(root, &["ls-tree", "-r", commit], &is_built_with)?;
+    Ok(key_of(committed.join("\0").as_bytes()))
+}
+
+fn key_of(bytes: &[u8]) -> String {
+    let h = slean_base::hash::fnv1a(slean_base::hash::FNV1A_OFFSET, bytes);
+    format!("{h:016x}")
+}
+
+/// The files that git's `args` list, of those that `is_in` takes: each its path alone, or after what git says of it and a tab.
+fn listed(root: &Path, args: &[&str], is_in: &dyn Fn(&str) -> bool) -> Result<Vec<String>, String> {
+    let listed = git(root, &[args, &["-z", "--"], BUILT_WITH].concat())?;
+    let listed = String::from_utf8_lossy(&listed);
+    let path = |line: &str| is_in(line.split_once('\t').map_or(line, |(_, path)| path));
+    let listed = listed.split('\0').filter(|line| path(line));
+    Ok(listed.map(str::to_string).collect())
+}
+
 /// [`source_key`], of every crate but those at `left_out` (from the tree's root).
 pub fn key_without(root: &Path, left_out: &[&str]) -> Result<String, String> {
     let is_in = |file: &str| {
         let left_out = left_out.iter().any(|at| Path::new(file).starts_with(at));
         is_built_with(file) && !left_out
     };
-    // The files that `args` list, but for those that slean isn't built with: each its path alone, or after what git says of it and a tab.
-    let listed = |args: &[&str]| -> Result<Vec<String>, String> {
-        let listed = git(root, &[args, &["-z", "--"], BUILT_WITH].concat())?;
-        let listed = String::from_utf8_lossy(&listed);
-        let path = |line: &str| is_in(line.split_once('\t').map_or(line, |(_, path)| path));
-        let listed = listed.split('\0').filter(|line| path(line));
-        Ok(listed.map(str::to_string).collect())
-    };
+    let listed = |args: &[&str]| listed(root, args, &is_in);
     let committed = listed(&["ls-tree", "-r", "HEAD"])?;
     let mut bytes = committed.join("\0").into_bytes();
     let changed = listed(&["diff", "HEAD", "--name-only", "--no-renames"])?;
@@ -456,8 +469,7 @@ pub fn key_without(root: &Path, left_out: &[&str]) -> Result<String, String> {
         // (another repository's directory is listed as one, and has none)
         bytes.extend(std::fs::read(root.join(&file)).unwrap_or_default());
     }
-    let h = slean_base::hash::fnv1a(slean_base::hash::FNV1A_OFFSET, &bytes);
-    Ok(format!("{h:016x}"))
+    Ok(key_of(&bytes))
 }
 
 /// Refuses a toolchain at `dir` whose build stamp is missing (its last `cargo xtask slean`

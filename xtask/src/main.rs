@@ -138,6 +138,7 @@ mod repl_diff;
 mod repl_serve_mem;
 mod rt;
 mod rt_names;
+mod same_but_release;
 mod scoreboard;
 mod send_sync_check;
 mod session_stress;
@@ -200,6 +201,7 @@ fn usage() -> String {
         other_systems::USAGE,
         stage5_ratchet::USAGE,
         undone::USAGE,
+        same_but_release::USAGE,
         merge_lines::USAGE,
         release::USAGE,
         release_cut::USAGE,
@@ -477,6 +479,7 @@ fn main() {
         Some("determinism") => determinism::run(args),
         Some("other-systems") => other_systems::run(args),
         Some("undone") => undone::run(args),
+        Some("same-but-release") => same_but_release::run(args),
         Some("merge-lines") => merge_lines::run(args),
         Some("upstream-audit") => upstream_audit::run(args),
         Some("stage5-ratchet") => stage5_ratchet::run(args),

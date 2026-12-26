@@ -985,9 +985,12 @@ mod tests {
         std::iter::repeat_n(c, 40).collect()
     }
 
+    /// The versions of Lean that slean is released for.
+    const ALL: [&str; 6] = ["4.33.1", "4.34.1", "4.35.0", "4.36.0", "4.37.0", "4.37.1"];
+
     fn state() -> CutState {
         let mut s = CutState::default();
-        for lean in ["4.33.1", "4.34.1", "4.35.0", "4.36.0", "4.37.0"] {
+        for lean in ALL {
             s.tags.push(format!("v{lean}-slean.1.6.0"));
             s.tags.push(format!("v{lean}-slean.1.5.0"));
             let b = branch_of(lean);
@@ -1014,9 +1017,9 @@ mod tests {
         let (latest, leans) = latest_release(&s.tags).unwrap();
         assert_eq!(latest, [1, 6, 0]);
         assert_eq!(leans[0], LEAN_VERSION, "main's Lean first");
-        assert_eq!(leans.len(), 5);
+        assert_eq!(leans.len(), ALL.len());
         let d = plan_cut(&s, [1, 7, 0], &leans).unwrap();
-        assert_eq!(d.len(), 5);
+        assert_eq!(d.len(), ALL.len());
         let main = d.iter().find(|d| d.lean == LEAN_VERSION).unwrap();
         assert_eq!(main.branch, "main");
         assert_eq!(main.commit, sha('a'));

@@ -604,13 +604,14 @@ fn v4_37_inlines_are_exported_as_symbols() {
     }
 }
 
-/// spec 036 FR3: the bundled library versions Lean v4.37.0 reports: libuv 1.53.0 and OpenSSL
-/// 4.1.0 (read from its `lean`).
+/// spec 036 FR3: the bundled library versions the release reports: libuv 1.53.0 and its OpenSSL
+/// (tests/lean/meta/shell_constants.lean asks its `lean`).
 #[test]
 fn bundled_library_versions_are_the_release_s() {
     use slean_rt_core::lean::*;
     unsafe {
-        let (uv, ssl) = (0x013500, 0x40100000);
+        let ssl = slean_base::lean_release::OPENSSL as usize;
+        let uv = 0x013500;
         assert_eq!(
             lean_unbox(slean_rt_core::init::lean_libuv_version(lean_box(0))),
             uv

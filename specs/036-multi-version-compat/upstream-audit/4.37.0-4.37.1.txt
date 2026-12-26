@@ -1,0 +1,10 @@
+# upstream-audit 4.37.0 -> 4.37.1 (spec 036 FR5, FR15): `<class> <path>` or `<class> <dir>/`, a file's most specific line deciding
+# its class. `cargo xtask upstream-audit --from 4.37.0 --to 4.37.1 --strict` checks that every file the two release tarballs differ in
+# matches a line. No Lean source and no C++ file is among them: what's other is the version and the OpenSSL that is bundled (4.1.1).
+
+# The version's three numbers, and which OpenSSL is fetched: values of engines/slean-base/src/lean_release.rs.
+ported src/CMakeLists.txt
+
+# How upstream builds its releases.
+docs-ci-na flake.nix
+docs-ci-na .github/

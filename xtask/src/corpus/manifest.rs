@@ -317,16 +317,18 @@ mod tests {
     }
 
     /// spec 040 FR64: every checked-in tier manifest is valid, and the first tier has one of the branch's Lean
-    /// release.
+    /// release, or of the one whose answers it has (spec 036 FR15).
     #[test]
     fn checked_in_tiers_are_valid() {
         let root = crate::util::repo_root();
+        let answers = slean_base::lean_release::ANSWERS_AS;
+        let toolchain = format!("leanprover/lean4:v{answers}");
         assert!(tier_path(&root, "smoke").unwrap().exists());
         for (tier, _) in TIERS {
             let p = tier_path(&root, tier).unwrap();
             if p.exists() {
                 let m = load(&p).unwrap();
-                assert_eq!(m.toolchain, TOOLCHAIN, "{tier}");
+                assert_eq!(m.toolchain, toolchain, "{tier}");
                 assert!(!m.packages.is_empty(), "{tier}");
             }
         }

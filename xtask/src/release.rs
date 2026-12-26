@@ -1360,11 +1360,16 @@ fn lean_minor(lean: &str) -> String {
 }
 
 /// spec 035 FR29: refuses binaries (`stamp`, their toolchain's build stamp) that `profile` doesn't say right: `pgo` ones are
-/// optimized with a profile that was trained on their own sources, `release` ones with none.
+/// optimized with a profile that was trained on their own sources, or on what's as good ([`crate::same_but_release::is_trained_for`]),
+/// `release` ones with none.
 fn trained_as_released(profile: &str, stamp: &serde_json::Value) -> Result<(), String> {
     let on = &stamp[util::TRAINED_ON];
+    let root = util::repo_root();
+    let is_for = |of: &str, own: &str| crate::same_but_release::is_trained_for(&root, of, own);
     match profile {
-        "pgo" if on.is_string() && *on == stamp["source"] => Ok(()),
+        "pgo" if matches!((on.as_str(), stamp["source"].as_str()), (Some(of), Some(own)) if is_for(of, own)) => {
+            Ok(())
+        }
         "pgo" => Err(format!(
             "its binaries are optimized with a profile of the sources {on}, and are made of {}: train one of these (`xtask \
              slean --pgo`), which makes them up to 5% faster (spec 035 FR29)",
