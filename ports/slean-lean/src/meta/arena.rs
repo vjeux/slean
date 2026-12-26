@@ -856,18 +856,6 @@ pub(crate) enum RewriteOutcome {
 /// What a native `true` writes into Meta's state: the metavariables the engine made (at the
 /// question's local context: type, kind, scope arguments), its universe metavariables, its
 /// assignments in order, and its name generator's index.
-/// How a metavariable created by the native engine gets its Lean `LocalContext` in `apply_write_back`.
-/// Cached `canUnfold` verdict for a constant under `(transparency, is_exporting, at_matcher)`.
-/// Keeping `Hidden` distinct from `No` guarantees repeated `isDefEq` questions in the same
-/// `GlueSession` (such as `mkUnfoldAxiomsNote` re-running with diagnostics on) still record
-/// every unexposed definition in `unfold_axioms`.
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum UnfoldCached {
-    Yes,
-    No,
-    Hidden,
-}
-
 struct WriteBack {
     /// Each with its number (`MetavarDecl.index`).
     mvars: Vec<(
@@ -2822,17 +2810,17 @@ impl ReduceCtx for MetaCtx<'_> {
             self.custom_can_unfold.as_ref()
         };
         if custom.is_none()
-            && let Some(&cached) = self.tables().unfold.borrow().get(&key)
+            && let Some(&unfolds) = self.tables().unfold.borrow().get(&key)
         {
-            return cached == UnfoldCached::Yes;
+            return unfolds;
         }
         let name = self.name_obj(st, n);
         let hidden = !matches!(
             heads::kind_in_view(&self.env, &name),
             Some(ConstantKind::Defn | ConstantKind::Thm)
         );
-        let cached = if hidden {
-            UnfoldCached::Hidden
+        let unfolds = if hidden {
+            false
         } else if let Some(cu) = custom {
             use lean_types::lean::meta::basic::ConfigApi as _;
             let cfg = cu
@@ -2840,7 +2828,7 @@ impl ReduceCtx for MetaCtx<'_> {
                 .clone()
                 .with_transparency(self.transparency())
                 .with_can_unfold_predicate_config(false);
-            let ok = match crate::env::environment::find_meta(&self.env, &name, false) {
+            match crate::env::environment::find_meta(&self.env, &name, false) {
                 Some(info) => lean_obj::monad::Layer::with_state_ref(
                     &cu.core_ctx,
                     &cu.core_ref,
@@ -2857,26 +2845,19 @@ impl ReduceCtx for MetaCtx<'_> {
                     },
                 ),
                 None => false,
-            };
-            if ok {
-                UnfoldCached::Yes
-            } else {
-                UnfoldCached::No
             }
-        } else if crate::meta::get_unfoldable_const::can_unfold_name_env(
-            &self.env,
-            self.transparency(),
-            self.acfg.can_unfold_at_matcher,
-            &name,
-        ) {
-            UnfoldCached::Yes
         } else {
-            UnfoldCached::No
+            crate::meta::get_unfoldable_const::can_unfold_name_env(
+                &self.env,
+                self.transparency(),
+                self.acfg.can_unfold_at_matcher,
+                &name,
+            )
         };
         if custom.is_none() {
-            self.tables().unfold.borrow_mut().insert(key, cached);
+            self.tables().unfold.borrow_mut().insert(key, unfolds);
         }
-        cached == UnfoldCached::Yes
+        unfolds
     }
 
     /// Meta's `whnfCore` reductions the kernel does not know: a matcher's application
@@ -6452,18 +6433,10 @@ fn shadow_at(
 }
 
 /// What the question knows from the start: what lasts of the last one's facts ([`KeptFacts`]), where the terms and
-/// Meta's environment are the same. Inside [`rerun_with_diagnostics`], an environment whose kernel environments
-/// read the same ([`same_kernel_reads`]) is the same; elsewhere under `diagnostics` only Meta's caches outlive a
-/// question (spec 027 FR43).
+/// Meta's environment are the same. Under `diagnostics` only Meta's caches outlive a question (spec 027 FR43).
 fn take_facts(chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>, kept: &mut KeptFacts) {
-    let rerun = DIAGNOSTICS_RERUN.with(Cell::get);
-    let holds = |at: &SessionEnv| at.holds_in(&chk.ctx.env, rerun);
-    if (rerun || !chk.ctx.diag_on) && kept.at.as_deref().is_some_and(holds) {
-        chk.repeats_run = rerun;
-        if chk.ctx.diag_on {
-            kept.facts.forget_whnf_core();
-        }
-    } else {
+    let holds = |at: &SessionEnv| at.holds_in(&chk.ctx.env);
+    if chk.ctx.diag_on || !kept.at.as_deref().is_some_and(holds) {
         kept.facts.clear();
     }
     chk.swap_facts(&mut kept.facts);
@@ -6520,7 +6493,7 @@ struct SessionTables {
     names: RefCell<FxHashMap<NameId, Name>>,
     /// Whether a constant unfolds (`canUnfold`) by transparency and matcher reduction, for the
     /// session.
-    unfold: RefCell<FxHashMap<(u8, bool, NameId), UnfoldCached>>,
+    unfold: RefCell<FxHashMap<(u8, bool, NameId), bool>>,
     /// What reduction asks of a constant's environment entries, for the session
     /// ([`const_facts`]).
     facts: RefCell<FxHashMap<NameId, std::rc::Rc<ConstFacts>>>,
@@ -6583,13 +6556,12 @@ struct SessionEnv {
 
 impl SessionEnv {
     /// Whether what was found here by reading constants holds in `env`: they're the same objects there, and the reads
-    /// are the same command's where they are recorded. `rerun`: only the kernel's diagnostics may differ.
-    fn holds_in(&self, env: &lean_types::lean::environment::LeanEnvironment, rerun: bool) -> bool {
+    /// are the same command's where they are recorded.
+    fn holds_in(&self, env: &lean_types::lean::environment::LeanEnvironment) -> bool {
         use lean_types::lean::environment::LeanEnvironmentApi as _;
-        let same_constants =
-            || self.base.ptr_eq(env.base().as_obj()) || rerun && same_kernel_reads(&self.base, env);
         self.reader == slean_record::reader()
-            && (self.env.ptr_eq(env.as_obj()) || same_constants() && self.same_realizations(env))
+            && (self.env.ptr_eq(env.as_obj())
+                || self.base.ptr_eq(env.base().as_obj()) && self.same_realizations(env))
     }
 
     /// Whether `env` has the realizations and asynchronous constants of this one, its own objects.
@@ -6957,54 +6929,9 @@ struct KeptFacts {
     facts: Box<slean_meta_arena::Facts>,
 }
 
-thread_local! {
-    /// Whether this thread's questions are `mkUnfoldAxiomsNote`'s check again
-    /// ([`rerun_with_diagnostics`]).
-    static DIAGNOSTICS_RERUN: Cell<bool> = const { Cell::new(false) };
-}
-
 slean_base::noted! {
     /// Noted before an evaluation (`slean_base::scoped`).
-    pub(crate) fn note { depth: cell(DEPTH), rerun: cell(DIAGNOSTICS_RERUN), effects: none(NATIVE_EFFECTS), reads: cell(NATIVE_READS), written: empty(NATIVE_WRITTEN) }
-}
-
-/// Runs `f`, `mkUnfoldAxiomsNote`'s `isDefEq` again under `withSetOption diagnostics true` (to
-/// count the definitions it tries to unfold that are not exposed), on the caches the failed check
-/// left. Lean runs it in the failed check's own Meta state, whose cache (`Meta.State.cache`: the
-/// `whnf` of every closed term the check reduced) neither the option nor the kernel's diagnostics
-/// (`Kernel.enableDiag`, which `withSetOption diagnostics` switches on in the environment's kernel
-/// environment) touch: an unexposed definition the check reached only through such a term is not
-/// tried again, and not counted. Here, the engine's kept caches outlive those two changes (and
-/// only those) for `f`'s questions.
-pub fn rerun_with_diagnostics<T>(f: impl FnOnce() -> T) -> T {
-    struct Reset(bool);
-    impl Drop for Reset {
-        fn drop(&mut self) {
-            DIAGNOSTICS_RERUN.with(|c| c.set(self.0));
-        }
-    }
-    let _reset = Reset(DIAGNOSTICS_RERUN.with(|c| c.replace(true)));
-    f()
-}
-
-/// Whether the kernel environments `base` (an `Environment.base`) and `env`'s read the same to a
-/// reduction: the same constants and extension states, in their private and public views. Their
-/// diagnostics may differ (`Kernel.enableDiag`, and the unfold counters a check under diagnostics
-/// moves).
-fn same_kernel_reads(base: &Obj, env: &lean_types::lean::environment::LeanEnvironment) -> bool {
-    use lean_types::lean::environment::{
-        KernelEnvironment, KernelEnvironmentApi as _, LeanEnvironmentApi as _, VisibilityMap,
-        VisibilityMapApi as _,
-    };
-    let a = <VisibilityMap<KernelEnvironment> as Value>::cast_ref(base);
-    let b = env.base();
-    let same = |x: &KernelEnvironment, y: &KernelEnvironment| {
-        x.constants_unrecorded()
-            .as_obj()
-            .ptr_eq(y.constants_unrecorded().as_obj())
-            && x.extensions().as_obj().ptr_eq(y.extensions().as_obj())
-    };
-    same(a.private(), b.private()) && same(a.public(), b.public())
+    pub(crate) fn note { depth: cell(DEPTH), effects: none(NATIVE_EFFECTS), reads: cell(NATIVE_READS), written: empty(NATIVE_WRITTEN) }
 }
 
 slean_base::session_cache! {

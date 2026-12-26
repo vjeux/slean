@@ -671,13 +671,6 @@ impl Facts {
             r.clear();
         }
     }
-
-    /// Forgets what Meta has no cache for (`whnfCore`): under `set_option diagnostics true`, it counts again.
-    pub fn forget_whnf_core(&mut self) {
-        for t in [&mut self.lasting, &mut self.question] {
-            t.terms[Asked::WhnfCore as usize].clear();
-        }
-    }
 }
 
 #[cfg(test)]
