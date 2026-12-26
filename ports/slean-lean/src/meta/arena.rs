@@ -3936,24 +3936,16 @@ fn smart_unfolding_reduce(
             let Some(v) = smart_unfolding_reduce(chk, v)? else {
                 return Ok(None);
             };
-            slean_meta_arena::synth::with_let_decl(chk, (n, t, v, nondep), |chk, x| {
+            slean_meta_arena::mk_binding::map_let_decl(chk, (n, t, v, nondep), |chk, x| {
                 let body = chk.instantiate_body(b, x);
-                let Some(r) = smart_unfolding_reduce(chk, body)? else {
-                    return Ok(None);
-                };
-                // `mapLetDecl (nondep := nondep)`, `mkLetFVars (usedLetOnly := true)`: a `let` or a
-                // `have` as the original, dropped where the body does not use it.
-                let r = chk.abstract_fvars(r, &[x]);
-                Ok(Some(if chk.has_loose_bvar(r, 0) {
-                    chk.st.mk_let(n, t, v, r, nondep)
-                } else {
-                    chk.lower_loose_bvars(r, 1, 1)
-                }))
+                smart_unfolding_reduce(chk, body)
             })
         }
         TExprView::Lam(..) => slean_meta_arena::synth::lambda_telescope(chk, e, |chk, xs, b| {
-            let r = smart_unfolding_reduce(chk, b)?;
-            Ok(r.map(|r| chk.mk_lambda(xs, r)))
+            let Some(r) = smart_unfolding_reduce(chk, b)? else {
+                return Ok(None);
+            };
+            slean_meta_arena::mk_binding::mk_lambda_fvars(chk, xs, r, false).map(Some)
         }),
         TExprView::App(f, a) => {
             if let Some(e) = slean_meta_arena::rules::smart_unfolding_cond(chk, e)? {
