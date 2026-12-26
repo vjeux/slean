@@ -194,10 +194,14 @@ pub struct LoadList {
     /// The root modules of the libraries loaded as plugins, whose initializers run at once, with those
     /// of all they import. The other libraries' modules are initialized as an import reaches them.
     pub plugins: Vec<Name>,
+    /// spec 031 FR18: why its shared library isn't there, though the modules need C code of it: a downloaded archive's, which
+    /// couldn't be made here. "" for any other library. A call of that code is an error with these words
+    /// ([`interp::Env::lacks_code`]).
+    pub lacks: String,
 }
 
 /// The first bytes of a load list's file.
-const MAGIC: [u8; 8] = *b"SLNLOAD3";
+const MAGIC: [u8; 8] = *b"SLNLOAD4";
 
 impl LoadList {
     /// The name of the file of `bytes`: their hash, so that whoever is given the name has the list that it is of,
@@ -249,6 +253,7 @@ impl LoadList {
         }
         w.number(self.plugins.len() as u64);
         self.plugins.iter().for_each(|p| w.name(p));
+        w.bytes(self.lacks.as_bytes());
         w.0
     }
 
@@ -290,6 +295,7 @@ impl LoadList {
         for _ in 0..r.number()? {
             list.plugins.push(r.name()?);
         }
+        list.lacks = std::str::from_utf8(r.bytes()?).ok()?.to_string();
         r.0.is_empty().then_some(list)
     }
 }
@@ -632,8 +638,10 @@ impl Library {
         let mut modules: Vec<ModuleAt> = Vec::new();
         // (one that a shared library contains too is there, whichever library it was imported from)
         let mut shared: Vec<Vec<PathBuf>> = Vec::new();
+        let mut lacks: Vec<Arc<str>> = Vec::new();
         let mut roots = Vec::new();
         for list in lists {
+            let why: Arc<str> = list.lacks.into();
             for m in list.modules {
                 let its = list.shared.then_some(&list.library).into_iter().cloned();
                 match places.entry(m.name.clone()) {
@@ -641,6 +649,7 @@ impl Library {
                         place.insert(modules.len());
                         modules.push(m);
                         shared.push(its.collect());
+                        lacks.push(why.clone());
                     }
                     Entry::Occupied(place) => {
                         let first = &modules[*place.get()];
@@ -668,7 +677,8 @@ impl Library {
             opened.last += 1;
             opened.last
         };
-        let env = Linked::open(number, &modules, &shared, dirs)?;
+        let mut env = Linked::open(number, &modules, &shared, dirs)?;
+        env.lacks = lacks;
         if let Some(why) = env.wrong_in_c()? {
             return Err(format!("cannot load the precompiled libraries: {why}"));
         }
@@ -927,6 +937,7 @@ mod tests {
                 module("P.B", &[], Some(Steps::default())),
             ],
             plugins: vec![name("P")],
+            lacks: "no `clang`: é".into(),
         };
         let bytes = list.encode();
         assert_eq!(LoadList::decode(&bytes).unwrap(), list);

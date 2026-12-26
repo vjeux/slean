@@ -134,16 +134,23 @@ fn files(d: &Path) -> Result<BTreeSet<String>, String> {
     Ok(entries.flatten().map(name).collect())
 }
 
-/// A package whose program is linked with a C source and the options of a response file.
-fn package(d: &Path) -> Result<(), String> {
-    let lakefile =
-        "name = \"p\"\n[[lean_exe]]\nname = \"p\"\nmoreLinkArgs = [\"@flags\", \"eleven.c\"]\n";
-    let main = "@[extern \"eleven\"] opaque eleven : Unit → UInt32\ndef main : IO UInt32 := return eleven ()\n";
+/// A package whose program is linked with C sources and the options of a response file. One of the sources includes `lean.h`, which each
+/// of the two toolchains has in its own directory; what that one includes, stock Lean's compiler has only where it's told (`headers`).
+fn package(d: &Path, headers: &Path) -> Result<(), String> {
+    let headers = headers.display().to_string();
+    let args = ["@flags", "-isystem", &headers, "eleven.c", "one.c"];
+    let lakefile = format!(
+        "name = \"p\"\ndefaultTargets = [\"p\"]\n[[lean_exe]]\nname = \"p\"\nmoreLinkArgs = {args:?}\n"
+    );
+    let main = "@[extern \"eleven\"] opaque eleven : Unit → UInt32\n@[extern \"one\"] opaque one : Unit → UInt32\n\
+                def main : IO UInt32 := return eleven () + one ()\n";
+    let one = "#include <lean/lean.h>\nuint32_t one(lean_object *unit) { return lean_is_scalar(unit); }\n";
     for (file, text) in [
-        ("lakefile.toml", lakefile),
+        ("lakefile.toml", lakefile.as_str()),
         ("p.lean", main),
         ("flags", "-lm -Wl,-rpath,/not/there\n"),
         ("eleven.c", "unsigned eleven(void *unit) { return 11; }\n"),
+        ("one.c", one),
         (".lake/build/bin/kept", ""),
     ] {
         write(&d.join(file), text)?;
@@ -255,12 +262,12 @@ pub(super) fn wrong(
     for (i, (tool, args)) in commands.chain([("lake", "build")]).enumerate() {
         let run = |lake: &Path, sysroot: &[(&str, &str)], whose: &str| {
             let d = scratch.join(format!("{i}-{whose}"));
+            let toolchain = lake.parent().and_then(Path::parent).unwrap_or(lake);
             let at = match tool {
-                "lake" => package(&d).map(|()| ".lake/build/bin"),
+                "lake" => package(&d, &toolchain.join("include/clang")).map(|()| ".lake/build/bin"),
                 _ => directory(&d).map(|()| ""),
             }?;
             let tool = lake.with_file_name(tool);
-            let toolchain = tool.parent().and_then(Path::parent).unwrap_or(&tool);
             let lib = toolchain.join("lib/lean").display().to_string();
             does(&tool, sysroot, &args.replace("{lib}", &lib), &d, at)
         };

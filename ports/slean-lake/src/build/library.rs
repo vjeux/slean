@@ -242,12 +242,12 @@ fn mod_name(m: &Obj) -> lean_types::init::prelude::Name {
 }
 
 /// The `FetchM` context of a port.
-struct FCx<'a> {
-    fetch: &'a Obj,
-    pkg: &'a LOption<Obj>,
-    stack: &'a Obj,
-    store: &'a Store,
-    ctx: &'a Obj,
+pub(crate) struct FCx<'a> {
+    pub fetch: &'a Obj,
+    pub pkg: &'a LOption<Obj>,
+    pub stack: &'a Obj,
+    pub store: &'a Store,
+    pub ctx: &'a Obj,
 }
 
 /// `recCollectLocalModules.go root col viaImport`: the root's local imports first (depth first,
@@ -402,6 +402,27 @@ fn native_jobs(
             jobs.push(j);
             log = l;
         }
+    }
+    Ok((jobs, log))
+}
+
+/// The jobs of the link libraries of `lib` and of the extern libraries of its package, a `Dynlib` each.
+pub(crate) fn linked_libraries(c: &FCx<'_>, lib: &Obj, log: Obj) -> Result<(Vec<Obj>, Obj), Obj> {
+    let p = lib.ctor().expect("a LeanLib").field(0);
+    let more = crate::config::lean_lib::more_link_libs(lib.clone());
+    let (mut jobs, mut log) = fetch_targets_in(c, DATA_KIND_DYNLIB_L.get(), p, &more, log)?;
+    for el in crate::config::config_target::extern_libs(p.clone()).iter() {
+        let (j, l) = parts(build_info_fetch(
+            infos::extern_lib_dynlib(el.clone()),
+            c.fetch.clone(),
+            c.pkg,
+            c.stack,
+            c.store,
+            c.ctx,
+            log,
+        ))?;
+        jobs.push(j);
+        log = l;
     }
     Ok((jobs, log))
 }
@@ -631,16 +652,6 @@ pub fn lean_lib_rec_build_shared(
                     if libs.contains(&ModKey(iname.clone())) {
                         continue;
                     }
-                    // spec 031 FR18: an archive's library is never built from its C, linked or
-                    // loaded; this library, which needs its native code, is never loaded either.
-                    if crate::build::package::from_archive(&crate::config::module::module_pkg(imp))
-                    {
-                        crate::build::module_imports::note_needs_archived(
-                            &crate::config::lean_lib::shared_lib_file(lib.clone()),
-                        );
-                        libs.insert(ModKey(iname));
-                        continue;
-                    }
                     let (j, l) = parts(build_info_fetch(
                         infos::lean_lib_shared(ilib),
                         fetch.clone(),
@@ -654,23 +665,8 @@ pub fn lean_lib_rec_build_shared(
                     log = l;
                     libs.insert(ModKey(iname));
                 }
-                let more_libs = crate::config::lean_lib::more_link_libs(lib.clone());
-                let (ml, l) = fetch_targets_in(&c, DATA_KIND_DYNLIB_L.get(), &p, &more_libs, log)?;
-                lib_jobs.extend(ml);
-                log = l;
-                for el in crate::config::config_target::extern_libs(p.clone()).iter() {
-                    let (j, l) = parts(build_info_fetch(
-                        infos::extern_lib_dynlib(el.clone()),
-                        fetch.clone(),
-                        &cur,
-                        stack,
-                        store,
-                        ctx,
-                        log,
-                    ))?;
-                    lib_jobs.push(j);
-                    log = l;
-                }
+                let (more, log) = linked_libraries(&c, &lib, log)?;
+                lib_jobs.extend(more);
                 let trace = crate::build::trace::build_trace_nil(LString::new("<nil>"));
                 let job = crate::build::common::build_lean_shared_lib(
                     crate::config::lean_lib::lib_name(lib.clone()),

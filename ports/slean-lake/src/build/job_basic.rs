@@ -184,7 +184,7 @@ pub fn get_trace(j: Obj) -> Obj {
 }
 
 /// A job of an already finished result.
-fn of_result(kind: Obj, r: Obj, caption: LString) -> Obj {
+pub(crate) fn of_result(kind: Obj, r: Obj, caption: LString) -> Obj {
     let task = lean_obj::LTask::pure(r);
     job(task.into_obj(), kind, caption.into_obj(), false)
 }

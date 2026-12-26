@@ -15,12 +15,19 @@
 //! Whether a library needs C code, its configuration says ([`links_c`]), or the IR of its modules once they are built
 //! ([`Unit::in_c`]), never their sources, where a macro may write an `@[extern]`. So which are shared is decided in
 //! a job that waits for the modules, as whatever is loaded waits for them.
+//!
+//! A library of a package that a downloaded archive built (spec 031 FR18) has no native code in that archive any more. Where it
+//! needs C code, its shared library is made here of the package's sources, as anybody's is ([`Unit::made`]), once a run loads it.
+//! Where that fails, the build says why and goes on without it: its modules, and those of what imports it, are in memory then, and
+//! a call of the code that isn't there ends the `lean` that makes it, with the reason ([`Unit::list`]).
 
 use crate::build::fetch::{build_info_fetch, fetch_beside, fetch_content};
 use crate::build::infos;
 use crate::build::job_m::{JobM, Store};
-use crate::build::module_imports::{ModKey, ir_name, is_placeholder_c, steps_c_file};
+use crate::build::job_monad::Ctx;
+use crate::build::module_imports::{Archived, ModKey, ir_name, is_placeholder_c, steps_c_file};
 use crate::build::trace::{build_trace_mix, build_trace_nil, of_hash, without_inputs};
+use crate::build::why::{self, Said};
 use crate::config::{config_target, lean_lib, module as md, package};
 use crate::util::elog::{Failed, parts};
 use lean_obj::{LArray, LString, Obj, Shared, Value};
@@ -28,6 +35,7 @@ use lean_types::Option as LOption;
 use lean_types::containers::OptionApi;
 use lean_types::init::prelude::Name;
 use lean_types::init::system::file_path::FilePathApi;
+use slean_base::install::Tool;
 use slean_ir::library::{LoadList, ModuleAt};
 use slean_ir::precompile::InC;
 use std::collections::{BTreeMap, BTreeSet};
@@ -254,16 +262,106 @@ impl Unit {
         ))
     }
 
-    /// The job of its shared library, as stock Lake fetches it. (Not of an archive's, which is never built.)
+    /// The job of its shared library, as stock Lake fetches it.
     fn shared(&self, cx: &Cx<'_>, log: Obj) -> Fetched<Obj> {
         cx.job(self.shared_info(), log)
     }
 
+    /// spec 031 FR18: the job that makes the shared library of a downloaded archive's here, of the package's sources, once its modules
+    /// are there. It gives why that failed, or "", and doesn't fail itself: the build goes on without the library, and warns. So its
+    /// jobs are apart until they are done, and the build's monitor doesn't take one that failed for the build's failure
+    /// ([`crate::build::register::Apart`]).
+    fn made(&self, cx: &Cx<'_>, log: Obj) -> Fetched<Obj> {
+        let create = |cx: &Cx<'_>, log: Obj| {
+            let ((_, jobs), log) = self.built(cx, log)?;
+            let name = LString::new(&format!("{}:built", self.name().as_str()));
+            let built = crate::build::job_monad::collect_array(&LArray::from_vec(jobs), name);
+            let unit = self.clone();
+            let body = move |jm: &mut JobM<'_>, _: Obj| {
+                let (may_build, unit) = (!jm.no_build(), unit.clone());
+                jm.run_fetch(|cx, log| Ok((unit.made_of_sources(may_build, cx), log)))
+            };
+            let made = cx.bind(built, body);
+            if let Unit::Library(lib) = self {
+                let library = Name::cast_ref(field(lib.get(), 1));
+                crate::build::register::show(cx.ctx, &format!("{library}:shared"), &made);
+            }
+            Ok((made, log))
+        };
+        self.beside("made here", create, cx, log)
+    }
+
+    /// [`Unit::made`], its modules built: first the libraries that it's linked with, as the modules' objects are compiled for
+    /// nothing where one of those isn't to be had.
+    fn made_of_sources(&self, may_build: bool, cx: &Cx<'_>) -> Obj {
+        let making = Making::new(self, "", may_build, cx);
+        let empty = || LArray::<Obj>::new().into_obj();
+        let libraries = making.own.with_cx(|cx| {
+            let of = LOption::some(lean_lib::lib_package(self.lib()).clone());
+            let cx = crate::build::library::FCx {
+                fetch: &cx.fetch,
+                pkg: &of,
+                stack: cx.stack,
+                store: cx.store,
+                ctx: cx.ctx,
+            };
+            let jobs = crate::build::library::linked_libraries(&cx, self.lib(), empty());
+            let caption = LString::new("link libraries");
+            jobs.map_or_else(failed, |(jobs, _)| {
+                crate::build::job_monad::collect_array(&LArray::from_vec(jobs), caption)
+            })
+        });
+        let not_made = |making: &Making, r: &Obj, why: &str| {
+            let said = making.not_made(r, why);
+            said.map_or_else(ended, |why| done(LString::new(&why).into_obj()))
+        };
+        let why = |r: &Obj| why_it_failed(&why::said(r));
+        let end = move |r: &Obj| {
+            // (one that the lakefile gives by its file isn't linked, but loaded before what needs it, but for Windows)
+            let gone = value_of(r).map(|all| {
+                let mut archived = Archived::default();
+                let all = LArray::<Obj>::cast_ref(all).iter();
+                all.filter_map(|l| archived.lacks(l)).next()
+            });
+            match gone {
+                None => return not_made(&making, r, &why(r)),
+                Some(Some(file)) => return not_made(&making, r, &only_downloaded(&file)),
+                Some(None) => {}
+            }
+            let whole = making.own.with_cx(|cx| {
+                match cx.job(making.unit.shared_info(), empty()) {
+                    Ok((job, _)) => job,
+                    // (a target that the lakefile names isn't there)
+                    Err(r) => failed(r),
+                }
+            });
+            let making = making.clone();
+            crate::build::job_monad::after(&whole, move |r: &Obj| match value_of(r) {
+                Some(_) => {
+                    making.is_made();
+                    done(LString::new("").into_obj())
+                }
+                None => not_made(&making, r, &why(r)),
+            })
+        };
+        crate::build::job_monad::after(&libraries, end)
+    }
+
+    /// Where its shared library is.
+    fn library_file(&self) -> lean_types::init::system::file_path::FilePath {
+        match self {
+            Unit::Library(lib) => lean_lib::shared_lib_file(lib.get().clone()),
+            Unit::Module(m) => md::module_dynlib_file(m.get().clone()),
+        }
+    }
+
     /// The job of what `lean` loads it by: a `Dynlib` whose file lists its modules; those of a shared library
     /// where `shared` is the job of that. An error for one in memory with an extern that the C compiler
-    /// refuses, in stock Lean (spec 003 FR26): it has no library to load then.
-    fn list(&self, shared: Option<Obj>, cx: &Cx<'_>, log: Obj) -> Fetched<Obj> {
+    /// refuses, in stock Lean (spec 003 FR26): it has no library to load then. `lacks`: why the shared library that it needs
+    /// isn't there, or "" ([`Unit::made`]).
+    fn list(&self, shared: Option<Obj>, lacks: &str, cx: &Cx<'_>, log: Obj) -> Fetched<Obj> {
         let is_shared = shared.is_some();
+        let lacks = lacks.to_string();
         let create = |cx: &Cx<'_>, log: Obj| {
             // (where the shared library is, or what the modules have to do with C)
             let (first, log) = match shared {
@@ -294,17 +392,22 @@ impl Unit {
                     true => path_of(field(&first, 0)),
                     false => {
                         let refused = in_c_of(&first).refused;
-                        if !refused.is_empty() {
+                        // (what its C compiler says is among the reasons already)
+                        if !refused.is_empty() && lacks.is_empty() {
                             return Err(jm.log.error(&refused.join("\n")));
                         }
                         library.clone()
                     }
                 };
                 let arts = LArray::from_vec(arts);
-                let (list, trace) = describe(modules.get(), &arts, (library, is_shared), root)
+                let (mut list, trace) = describe(modules.get(), &arts, (library, is_shared), root)
                     .map_err(|e| jm.log.error(&e))?;
+                list.lacks = lacks.clone();
                 let file = written(&list).map_err(|e| jm.log.error(&e))?;
                 jm.set_trace(trace);
+                if !lacks.is_empty() {
+                    jm.add_trace(lacking_trace());
+                }
                 Ok(crate::build::common::dynlib(
                     name.get().clone(),
                     file_path(&file),
@@ -323,19 +426,185 @@ impl Unit {
     }
 }
 
+/// Native code of a downloaded archive's package that is made here, by jobs that the build's monitor doesn't know until they are done.
+#[derive(Clone)]
+struct Making {
+    /// Whose: a library's, or for what else its modules load (`part`).
+    unit: Unit,
+    part: &'static str,
+    may_build: bool,
+    apart: crate::build::register::Apart,
+    /// What a build function is given that registers its jobs apart.
+    own: Ctx,
+}
+
+impl Making {
+    fn new(unit: &Unit, part: &'static str, may_build: bool, cx: &Cx<'_>) -> Making {
+        let apart = crate::build::register::Apart::of(cx.ctx);
+        Making {
+            unit: unit.clone(),
+            part,
+            may_build,
+            own: Ctx::new(cx.fetch.clone(), cx.pkg, cx.stack, cx.store, &apart.ctx()),
+            apart,
+        }
+    }
+
+    /// It's there.
+    fn is_made(&self) {
+        self.apart.tell(false);
+        self.keep_reason("");
+    }
+
+    /// Why it isn't made here, where the reason is `why` and `r` what failed; the build's monitor says it, too, once of each library
+    /// (whose modules' own libraries fail for the same reason). Where nothing may be built, the reason is that of the build that tried;
+    /// if none did, `r` stays a failure, as of anything else that isn't up to date. And so it does where the build was ended for
+    /// another failure (`--fail-fast`): nobody tried to the end.
+    fn not_made(&self, r: &Obj, why: &str) -> Result<String, Obj> {
+        let kept = || slean_base::observe::read_to_string(self.reason_file()).ok();
+        let known = if self.may_build { None } else { kept() };
+        if self.own.canceled() || (!self.may_build && known.is_none()) {
+            self.apart.tell(self.own.canceled());
+            return Err(r.clone());
+        }
+        let package = package::pretty_name(lean_lib::lib_package(self.unit.lib()));
+        let package = package.as_str();
+        let library = Name::cast_ref(field(self.unit.lib(), 1)).to_string();
+        let why = known.unwrap_or_else(|| {
+            format!("the native part of the package `{package}` can't be made here, as {why}")
+        });
+        if self.may_build {
+            self.apart.tell(true);
+            self.keep_reason(&why);
+            // (no warning: with `--wfail` the build ends as with stock Lake)
+            let note = format!("{why}\nThe build goes on without it, and what calls it fails.");
+            let say = |_: &Cx<'_>, log: Obj| {
+                self.apart.note(&format!("{library}:shared"), &note);
+                Ok((done(LString::new("").into_obj()), log))
+            };
+            let whole = Unit::Library(Shared::new(self.unit.lib().clone()));
+            let empty = LArray::<Obj>::new().into_obj();
+            let once = "said not to be made here";
+            let _ = self.own.with_cx(|cx| whole.beside(once, say, cx, empty));
+        }
+        Ok(why)
+    }
+
+    /// The file beside its shared library's place that says why that isn't there, for a run that may not build, as the editor's.
+    fn reason_file(&self) -> PathBuf {
+        let file = path_of(self.unit.library_file().as_obj());
+        file.with_added_extension(format!("{}why", self.part))
+    }
+
+    /// Keeps `why`, or that nothing is lacking ("").
+    fn keep_reason(&self, why: &str) {
+        let file = self.reason_file();
+        let kept = slean_base::observe::read_to_string(&file).unwrap_or_default();
+        if kept != why {
+            slean_base::observe::mutate("write", &file);
+            // (without it the next one that may not build is told to build)
+            let _ = match why.is_empty() {
+                true => std::fs::remove_file(&file),
+                false => std::fs::create_dir_all(file.parent().unwrap_or(&file))
+                    .and_then(|()| slean_base::replace::replace_file(&file, why.as_bytes())),
+            };
+        }
+    }
+}
+
+/// The job of the extern libraries (`extern_lib`) of the package of `lib`, which the `lean` of its modules loads where they load native
+/// code: `Dynlib`s. spec 031 FR18: of a downloaded archive's package those that can be made here, and why the others can't is said as of
+/// a library ([`Unit::made`]).
+pub(crate) fn extern_libs(lib: &Obj, cx: &Cx<'_>, log: Obj) -> Fetched<Obj> {
+    let all = config_target::extern_libs(lean_lib::lib_package(lib));
+    let fetched = |cx: &Cx<'_>, log: Obj| {
+        let (mut jobs, mut log) = (Vec::new(), log);
+        for el in all.iter() {
+            let (job, l) = cx.job(infos::extern_lib_dynlib(el.clone()), log)?;
+            jobs.push(job);
+            log = l;
+        }
+        Ok((LArray::from_vec(jobs), log))
+    };
+    let whole = |jobs: &LArray<Obj>| {
+        let caption = LString::new("package external libraries");
+        crate::build::job_monad::collect_array(jobs, caption)
+    };
+    let unit = Unit::Library(Shared::new(lib.clone()));
+    if all.is_empty() || !unit.is_archived() {
+        let (jobs, log) = fetched(cx, log)?;
+        return Ok((whole(&jobs), log));
+    }
+    let create = |cx: &Cx<'_>, log: Obj| {
+        let may_build = field(cx.ctx, 0).ctor().expect("a BuildConfig").u8(2) == 0;
+        let making = Making::new(&unit, "package.", may_build, cx);
+        let (jobs, log) = making.own.with_cx(|cx| fetched(cx, log))?;
+        let job = whole(&jobs);
+        let jobs = Shared::new(jobs);
+        let end = move |r: &Obj| {
+            if value_of(r).is_some() {
+                making.is_made();
+                return ended(r.clone());
+            }
+            if let Err(r) = making.not_made(r, &why_it_failed(&why::said(r))) {
+                return ended(r);
+            }
+            // (all of them have ended by now)
+            let results = jobs
+                .get()
+                .iter()
+                .map(|j| crate::build::job_monad::wait(j.clone()));
+            let made: Vec<Obj> = results.filter(|r| value_of(r).is_some()).collect();
+            let trace = |r: &Obj| field(field(r, 1), 1).clone();
+            let all = made
+                .iter()
+                .map(trace)
+                .fold(lacking_trace(), build_trace_mix);
+            let value = |r: &Obj| value_of(r).expect("it's made").clone();
+            let made = LArray::from_vec(made.iter().map(value).collect());
+            done_with(made.into_obj(), all)
+        };
+        let made = crate::build::job_monad::after(&job, end);
+        // (the monitor waits for it, and so learns of what it tells)
+        let package = package::pretty_name(lean_lib::lib_package(unit.lib()));
+        let caption = format!("{}: extern libraries", package.as_str());
+        crate::build::register::show(cx.ctx, &caption, &made);
+        Ok((made, log))
+    };
+    unit.beside("its package's libraries", create, cx, log)
+}
+
+/// What the trace of a module has that is built without native code it loads elsewhere: it may go another way without it (`first |
+/// native_decide | …`), and is built again once the code is there.
+fn lacking_trace() -> Obj {
+    let said = "without its native code";
+    of_hash(
+        crate::build::trace::of_bytes(said.as_bytes()),
+        LString::new(said),
+    )
+}
+
 /// A job that is done, of the value `v`.
 fn done(v: Obj) -> Obj {
+    done_with(v, build_trace_nil(LString::new("<nil>")))
+}
+
+/// [`done`], with the trace `trace`.
+fn done_with(v: Obj, trace: Obj) -> Obj {
     let state = crate::build::job_basic::job_state(
         LArray::<Obj>::new().into_obj(),
-        build_trace_nil(LString::new("<nil>")),
+        trace,
         lean_obj::Nat::from_u64(0).into_obj(),
         0,
         false,
         false,
     );
-    let result = Obj::new_ctor(0, [v, state], 0).finish();
-    let task = lean_obj::LTask::pure(result).into_obj();
-    crate::build::job_basic::of_task(Obj::boxed(0), task, LString::new(""))
+    ended(Obj::new_ctor(0, [v, state], 0).finish())
+}
+
+/// A job that is done, of the result `r`.
+fn ended(r: Obj) -> Obj {
+    crate::build::job_basic::of_result(Obj::boxed(0), r, LString::new(""))
 }
 
 fn path_of(file: &Obj) -> PathBuf {
@@ -471,6 +740,7 @@ fn describe(
         shared,
         modules,
         plugins,
+        lacks: String::new(),
     };
     Ok((list, without_inputs(trace)))
 }
@@ -581,6 +851,7 @@ fn reach(n: usize, from: impl Fn(usize) -> bool, next: &[Vec<usize>]) -> Vec<boo
 }
 
 /// What a run loads, each after what it imports, and what is known of it before its modules are built.
+#[derive(Clone)]
 struct Loads {
     units: Vec<Unit>,
     /// The places of the libraries each imports.
@@ -596,9 +867,12 @@ struct Loads {
     links_c: Vec<bool>,
 }
 
+/// Of each library that a run loads, why its shared library, which it needs, isn't there: "" for all others.
+type Lacks = Vec<String>;
+
 impl Loads {
-    /// Which are shared libraries, where `in_c` says what the modules of each have to do with C.
-    fn shared(&self, in_c: &[InC]) -> Vec<bool> {
+    /// Which are shared libraries, where `in_c` says what the modules of each have to do with C, and `lacks` which of them can't be.
+    fn shared(&self, in_c: &[InC], lacks: &Lacks) -> Vec<bool> {
         let roots = roots(
             &self.imports,
             |i| {
@@ -606,7 +880,7 @@ impl Loads {
                 let lib = self.units[i].lib();
                 (name(field(lib, 0), 2), name(lib, 1))
             },
-            |i| self.archived[i],
+            |i| !lacks[i].is_empty(),
             |i| self.named.contains(&i),
             |i| self.links_c[i] || !in_c[i].needs.is_empty(),
             |i| !in_c[i].exports.is_empty(),
@@ -614,15 +888,71 @@ impl Loads {
         reach(self.units.len(), |i| roots[i], &self.imports)
     }
 
-    /// The job of the `Dynlib`s that `lean` loads, where `shared` says which are shared libraries.
-    fn job(&self, shared: &[bool], cx: &Cx<'_>, log: Obj) -> Fetched<Obj> {
+    /// The job of the `Dynlib`s that `lean` loads, where `shared` says which are shared libraries. Those among them of downloaded
+    /// archives are made first ([`Unit::made`]); where one can't be made, it's asked again which are shared, without it.
+    fn job(&self, shared: Vec<bool>, in_c: Vec<InC>, cx: &Cx<'_>, log: Obj) -> Fetched<Obj> {
+        let is_made = |i: &usize| self.archived[*i] && shared[*i];
+        let of: Vec<usize> = (0..self.units.len()).filter(is_made).collect();
+        let none: Lacks = vec![String::new(); self.units.len()];
+        if of.is_empty() {
+            return self.loaded(&shared, &none, cx, log);
+        }
+        let (mut made, mut log) = (Vec::new(), log);
+        // (what these are linked to, where that is nobody's archive's: its failure is the build's)
+        let above = reach(
+            self.units.len(),
+            |i| self.archived[i],
+            &reversed(&self.imports),
+        );
+        for i in (0..self.units.len()).filter(|i| shared[*i] && !above[*i]) {
+            (_, log) = self.units[i].shared(cx, log)?;
+        }
+        for &i in &of {
+            let (job, l) = self.units[i].made(cx, log)?;
+            made.push(job);
+            log = l;
+        }
+        let name = LString::new("made here");
+        let made = crate::build::job_monad::collect_array(&LArray::from_vec(made), name);
+        let loads = self.clone();
+        let body = move |jm: &mut JobM<'_>, made: Obj| {
+            let mut lacks = none.clone();
+            for (&i, why) in of.iter().zip(LArray::<LString>::cast_ref(&made).iter()) {
+                lacks[i] = why.as_str().to_string();
+            }
+            jm.run_fetch(|cx, log| {
+                let shared = loads.shared(&in_c, &lacks);
+                // (what needs one that can't be made says why, too)
+                let above = loads.above(&lacks);
+                loads.loaded(&shared, &above, cx, log)
+            })
+        };
+        Ok((cx.bind(made, body), log))
+    }
+
+    /// `lacks`, with the reason of each that lacks its shared library said of what imports it, too: neither is one.
+    fn above(&self, lacks: &Lacks) -> Lacks {
+        let mut all = lacks.clone();
+        // (each comes after what it imports)
+        for i in 0..all.len() {
+            if all[i].is_empty() {
+                let of = self.imports[i].iter().find(|j| !all[**j].is_empty());
+                all[i] = of.map(|j| all[*j].clone()).unwrap_or_default();
+            }
+        }
+        all
+    }
+
+    /// The job of the `Dynlib`s, where `shared` says which are shared libraries, all of which are there or can be built, and `lacks` of the
+    /// others which lack one.
+    fn loaded(&self, shared: &[bool], lacks: &Lacks, cx: &Cx<'_>, log: Obj) -> Fetched<Obj> {
         let mut jobs = Vec::new();
         let mut log = log;
         // All of them shared libraries: as stock Lake, which loads what they are linked to with them.
         let all = shared[..self.imported].iter().all(|s| *s);
         let own = |i: &usize| all && self.wanted.contains(i);
-        for unit in (0..self.imported).filter(own).map(|i| &self.units[i]) {
-            let (job, l) = unit.shared(cx, log)?;
+        for i in (0..self.imported).filter(own) {
+            let (job, l) = self.units[i].shared(cx, log)?;
             log = l;
             jobs.push(job);
         }
@@ -635,13 +965,13 @@ impl Loads {
                 let (job, l) = unit.shared(cx, log)?;
                 log = l;
                 let names = names.clone();
-                let alone = move |lib| without(lib, &names);
-                jobs.push(changed(job.clone(), alone, job.clone(), cx));
+                let without_them = move |lib| without(lib, &names);
+                jobs.push(changed(job.clone(), without_them, job.clone(), cx));
                 file = Some(job);
             }
             // spec 031 FR18: an importer's trace has the code that the run loads, of an archive's library, too, and not the hash that
             // Lake recorded of that library where the archive was packed: a module of it may have been built again since.
-            let (job, l) = unit.list(file, cx, log)?;
+            let (job, l) = unit.list(file, &lacks[i], cx, log)?;
             log = l;
             jobs.push(job);
         }
@@ -707,15 +1037,19 @@ pub(crate) fn import_libs(
         named,
     };
     let unknown: Vec<InC> = loads.units.iter().map(|_| InC::default()).collect();
-    let known = loads.shared(&unknown);
-    if known[..imported].iter().all(|s| *s) {
-        return loads.job(&known, cx, log);
+    let none: Lacks = vec![String::new(); loads.units.len()];
+    let known = loads.shared(&unknown, &none);
+    if known[..imported].iter().all(|s| *s) && !loads.archived.contains(&true) {
+        return loads.job(known, unknown, cx, log);
     }
     let mut said = Vec::new();
     for (i, unit) in loads.units.iter().enumerate() {
         // (its modules' C is compiled while the others' modules are built)
         if known[i] {
-            (_, log) = unit.shared(cx, log)?;
+            (_, log) = match loads.archived[i] {
+                true => unit.made(cx, log)?,
+                false => unit.shared(cx, log)?,
+            };
         }
         if !loads.links_c[i] {
             let (job, l) = unit.in_c(cx, log)?;
@@ -730,9 +1064,90 @@ pub(crate) fn import_libs(
         let mut said = said.iter().map(in_c_of);
         let of = |links: &bool| (!links).then(|| said.next()).flatten().unwrap_or_default();
         let in_c: Vec<InC> = loads.links_c.iter().map(of).collect();
-        jm.run_fetch(|cx, log| loads.job(&loads.shared(&in_c), cx, log))
+        let shared = loads.shared(&in_c, &none);
+        jm.run_fetch(|cx, log| loads.job(shared, in_c, cx, log))
     };
     Ok((cx.bind(said, body), log))
+}
+
+/// The job of the failure `r` (an `EResult`): it failed before it was a job.
+fn failed(r: Obj) -> Obj {
+    let c = r.ctor().expect("an EResult");
+    let state = crate::build::job_basic::job_state(
+        c.field(1).clone(),
+        build_trace_nil(LString::new("<nil>")),
+        lean_obj::Nat::from_u64(0).into_obj(),
+        0,
+        false,
+        false,
+    );
+    ended(Obj::new_ctor(1, [c.field(0).clone(), state], 0).finish())
+}
+
+/// The value of the job's result `r`, unless it failed.
+fn value_of(r: &Obj) -> Option<&Obj> {
+    let c = r.ctor().expect("a JobResult");
+    (c.tag() == 0).then(|| c.field(0))
+}
+
+impl Said {
+    /// What isn't installed here, by what the commands said: a program, or LLVM's C++ library, which a package asks for by
+    /// `-stdlib=libc++`, where a header of it isn't found (C++'s own have no extension: `string`).
+    fn lacks(&self) -> Option<String> {
+        let quoted = |after: &str| Some(self.text.split_once(after)?.1.split_once('\'')?.0);
+        let of_llvms = self.commands.contains("-stdlib=libc++");
+        let (what, tools) = match quoted("could not execute external process '") {
+            Some(program) => {
+                let mut tools: Vec<Tool> = Tool::named(program).into_iter().collect();
+                tools.extend((of_llvms && tools == [Tool::Clang]).then_some(Tool::Libcxx));
+                (format!("`{program}`"), tools)
+            }
+            None => {
+                let header = quoted("fatal error: '")?;
+                if !of_llvms || header.contains(['.', '/']) {
+                    return None;
+                }
+                ("LLVM's C++ library".to_string(), vec![Tool::Libcxx])
+            }
+        };
+        let how = (!tools.is_empty()).then(|| format!(" ({})", slean_base::install::how(&tools)));
+        Some(format!("{what} isn't installed{}", how.unwrap_or_default()))
+    }
+}
+
+/// spec 031 FR18: why a package's native part couldn't be made, `said` what its jobs said: what isn't installed, with the command that
+/// installs it, or else the words of what failed.
+fn why_it_failed(said: &[Said]) -> String {
+    said.iter().find_map(Said::lacks).unwrap_or_else(|| {
+        let mut seen = BTreeSet::new();
+        let text = |s: &Said| match s.caption.is_empty() {
+            true => s.text.clone(),
+            false => format!("{}: {}", s.caption, s.text),
+        };
+        let said = said.iter().map(text).filter(|s| seen.insert(s.clone()));
+        let said: Vec<String> = said.map(|s| format!("\n{}", indented(&s))).collect();
+        match said.is_empty() {
+            true => "its build fails".to_string(),
+            false => format!("its build fails:{}", said.concat()),
+        }
+    })
+}
+
+/// The same where nothing makes the file `file`.
+fn only_downloaded(file: &str) -> String {
+    let name = Path::new(file).file_name().unwrap_or_default();
+    let name = name.to_string_lossy();
+    format!("only its download has `{name}`, and slean runs no native code of a download")
+}
+
+/// `text`, each line of it two characters further in, and only its first lines if there are many.
+fn indented(text: &str) -> String {
+    const MOST: usize = 12;
+    let lines: Vec<&str> = text.lines().collect();
+    let shown = lines.iter().take(MOST).map(|l| format!("  {l}"));
+    let left = lines.len().saturating_sub(MOST);
+    let more = (left > 0).then(|| format!("  … ({left} more lines)"));
+    shown.chain(more).collect::<Vec<_>>().join("\n")
 }
 
 /// Which libraries are shared libraries for a reason of their own, `imports` saying what each imports: one that needs C
@@ -740,25 +1155,25 @@ pub(crate) fn import_libs(
 /// one that it imports needs C code, or a module of its own library (`library`, its package's too, as two may have a
 /// library of one name, which Lake then takes for one): that code may call it. Not where any
 /// other needs C code: an extern there would get what this one happens to export under its name. What they import is
-/// shared with them. An archive's library (`is_archived`) is never linked, nor is what imports it: all of
+/// shared with them. One that lacks the code it needs (`lacks`) can't be linked, nor can what imports it: all of
 /// those are in memory (spec 031 FR18).
 fn roots<K: Ord>(
     imports: &[Vec<usize>],
     library: impl Fn(usize) -> K,
-    is_archived: impl Fn(usize) -> bool,
+    lacks: impl Fn(usize) -> bool,
     is_named: impl Fn(usize) -> bool,
     needs_c: impl Fn(usize) -> bool,
     exports: impl Fn(usize) -> bool,
 ) -> Vec<bool> {
     let n = imports.len();
     let importers = reversed(imports);
-    let above_archive = reach(n, is_archived, &importers);
-    let in_c: Vec<bool> = (0..n).map(|i| !above_archive[i] && needs_c(i)).collect();
+    let above_lack = reach(n, lacks, &importers);
+    let in_c: Vec<bool> = (0..n).map(|i| !above_lack[i] && needs_c(i)).collect();
     let above_c = reach(n, |i| in_c[i], &importers);
     let with_c: BTreeSet<K> = (0..n).filter(|i| in_c[*i]).map(&library).collect();
     let may_be_called = |i| (above_c[i] || with_c.contains(&library(i))) && exports(i);
     let is_root = |i| in_c[i] || is_named(i) || may_be_called(i);
-    (0..n).map(|i| !above_archive[i] && is_root(i)).collect()
+    (0..n).map(|i| !above_lack[i] && is_root(i)).collect()
 }
 
 /// The `Dynlib` `lib` without those of the libraries `listed` that it is linked to: `lean` loads them, or their modules,
@@ -826,6 +1241,57 @@ fn changed(job: Obj, to: impl Fn(Obj) -> Obj + Send + Sync + 'static, of: Obj, c
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// spec 031 FR18: a lacking compiler, or a lacking C++ library, is one sentence; anything else is what the build said.
+    #[test]
+    fn what_a_package_lacks_is_said_in_one_sentence() {
+        let why = |text: &str, commands: &str| {
+            let (text, commands) = (text.to_string(), commands.to_string());
+            let caption = String::new();
+            why_it_failed(&[Said {
+                caption,
+                text,
+                commands,
+                wants_rebuild: false,
+            }])
+        };
+        let how = |tools: &[Tool]| format!(" ({})", slean_base::install::how(tools));
+        let no = |program: &str| {
+            format!(
+                "cvc5/ffi.o: stderr:\ncould not execute external process '{program}'\nexternal command '{program}' exited with code 255"
+            )
+        };
+        let ffi = ".> clang -c -o ffi.o ffi/ffi.cpp -std=c++17 -stdlib=libc++";
+        assert_eq!(
+            why(&no("clang"), ffi),
+            format!(
+                "`clang` isn't installed{}",
+                how(&[Tool::Clang, Tool::Libcxx])
+            )
+        );
+        assert_eq!(
+            why(&no("clang"), ".> clang -c -o a.o a.c"),
+            format!("`clang` isn't installed{}", how(&[Tool::Clang]))
+        );
+        assert_eq!(why(&no("cmake"), ".> cmake ."), "`cmake` isn't installed");
+        let header = "ffi.o: stderr:\nffi/ffi.cpp:8:10: fatal error: 'string' file not found\n    8 | #include <string>";
+        assert_eq!(
+            why(header, ffi),
+            format!("LLVM's C++ library isn't installed{}", how(&[Tool::Libcxx]))
+        );
+        for (text, commands) in [
+            (header, ".> clang++ -c -o ffi.o ffi/ffi.cpp"),
+            (
+                "a.o: stderr:\na.c:1:10: fatal error: 'gmp.h' file not found",
+                ffi,
+            ),
+            ("a.o: stderr:\na.c:1:1: error: unknown type name 'x'", ffi),
+        ] {
+            let said = why(text, commands);
+            let all = text.lines().map(|l| format!("\n  {l}")).collect::<String>();
+            assert_eq!(said, format!("its build fails:{all}"));
+        }
+    }
 
     /// spec 015 FR21: `SLEAN_TUNE=precompile=clang` keeps Lake's precompilation with clang; unset
     /// or any other value, a pure-Lean precompiled library runs on slean's JIT/AOT.

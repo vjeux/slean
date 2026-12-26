@@ -68,6 +68,10 @@ impl Report {
         for (n, what) in [
             (both, "of them with an error of stock Lean's own"),
             (of(&|r| r.status == Status::Declined), "declined"),
+            (
+                self.results.iter().map(|r| r.limits_apart.len()).sum(),
+                "questions at the limit of heartbeats on one side alone",
+            ),
         ] {
             if n > 0 {
                 let _ = write!(said, ", {n} {what}");
@@ -222,6 +226,17 @@ impl Report {
             if others.len() > details {
                 let _ = writeln!(s, "  … and {} more", others.len() - details);
             }
+        }
+        let limits: Vec<String> = (self.results.iter())
+            .flat_map(|r| r.limits_apart.iter().map(|q| format!("- {}: {q}", r.id)))
+            .collect();
+        if !limits.is_empty() {
+            let _ = writeln!(
+                s,
+                "\nNot compared (spec 001 FR5): {} question(s) come to the limit of heartbeats on one side alone:\n{}",
+                limits.len(),
+                limits.join("\n")
+            );
         }
         let varies: Vec<String> = (self.results.iter())
             .filter_map(|r| Some(format!("- {}: {}", r.id, r.reference_varies?)))

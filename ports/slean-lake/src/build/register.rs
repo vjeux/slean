@@ -10,7 +10,7 @@ use crate::build::job_m::Store;
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, LString, Nat, Obj, Value};
 use lean_types::Option as LOption;
-use lean_types::init::prelude::InhabitedApi;
+use lean_types::init::prelude::{InhabitedApi, Name, NameApi};
 
 /// `BuildContext.registeredJobs`'s field index: `BuildContext extends BuildConfig, Context` with
 /// `leanTrace`, `leanIncludeDirs`, then `registeredJobs` (Lake v4.36's `Lake/Build/Context.lean`;
@@ -66,17 +66,21 @@ fn map_result_sync(job: Obj, f: impl Fn(Obj) -> Obj + Send + Sync + 'static) -> 
     job
 }
 
-/// `Lake.Job.renew self`: the job whose result's state is renewed (an error at position 0).
+/// `Lake.Job.renew self`: the job whose result's state is renewed (an error at position 0). What a failure says goes with it
+/// ([`crate::build::why`]), in its trace, which nobody else reads of one that failed.
 #[lean_obj::lean_export("Lake.Job.renew", erased = [0], red_arg(x1))]
 pub fn job_renew(job: Obj) -> Obj {
-    map_result_sync(job, |r| {
+    use crate::build::why;
+    let caption = LString::cast_ref(field(&job, 2)).as_str().to_string();
+    map_result_sync(job, move |r| {
         let c = r.ctor().expect("a JobResult");
-        let s = job_state_renew(c.field(1).clone());
         if c.tag() == 0 {
-            eresult(0, c.field(0).clone(), s)
-        } else {
-            eresult(1, Nat::from_u64(0).into_obj(), s)
+            return eresult(0, c.field(0).clone(), job_state_renew(c.field(1).clone()));
         }
+        let mut s = job_state_renew(c.field(1).clone());
+        let trace = why::carried(field(&s, 1).clone(), why::of(&r, caption.as_str()));
+        (s.make_mut().expect("a JobState")).set(1, trace);
+        eresult(1, Nat::from_u64(0).into_obj(), s)
     })
 }
 
@@ -96,6 +100,97 @@ fn register(ctx: &Obj, caption: LString, job: Obj, optional: bool) -> Obj {
     let arr = LArray::<Obj>::from_obj(arr).push(job.clone());
     let _ = st_ref_put_r(jobs, arr.into_obj());
     job_renew(job)
+}
+
+/// The kind of a job that has others' jobs wait which the monitor doesn't know yet ([`Apart`]).
+fn made_apart() -> Name {
+    Name::str(
+        Name::str(Name::anonymous(), LString::new("slean")),
+        LString::new("apart"),
+    )
+}
+
+/// Has the monitor show `job` under `caption` while nothing runs that it knows: what runs then are the jobs that this one waits for.
+pub(crate) fn show(ctx: &Obj, caption: &str, job: &Obj) {
+    let mut job = job.clone();
+    (job.make_mut().expect("a Job")).set(1, made_apart().into_obj());
+    let _ = register(ctx, LString::new(caption), job, true);
+}
+
+/// Whether the monitor's job `j` is one of [`show`].
+pub(crate) fn is_shown(j: &Obj) -> bool {
+    Name::cast_ref(field(j, 1)) == &made_apart()
+}
+
+/// spec 031 FR18: jobs that the build's monitor doesn't know of until they are done, as they may fail without the build failing.
+#[derive(Clone)]
+pub(crate) struct Apart {
+    ctx: lean_obj::Shared<Obj>,
+    jobs: lean_obj::Shared<Obj>,
+    monitors: lean_obj::Shared<Obj>,
+}
+
+impl Apart {
+    pub(crate) fn of(ctx: &Obj) -> Apart {
+        let jobs = st_mk_ref_r(LArray::<Obj>::new().into_obj());
+        let monitors = field(ctx, REGISTERED_JOBS).clone();
+        let mut apart = ctx.clone();
+        let own = jobs.clone();
+        (apart.make_mut().expect("a BuildContext")).set(REGISTERED_JOBS, own);
+        Apart {
+            ctx: lean_obj::Shared::new(apart),
+            jobs: lean_obj::Shared::new(jobs),
+            monitors: lean_obj::Shared::new(monitors),
+        }
+    }
+
+    /// The build context, but that jobs are registered here.
+    pub(crate) fn ctx(&self) -> Obj {
+        self.ctx.get().clone()
+    }
+
+    /// The jobs registered here so far.
+    pub(crate) fn jobs(&self) -> LArray<Obj> {
+        LArray::from_obj(st_ref_get_r(self.jobs.get()))
+    }
+
+    /// Has the monitor know them after all, as `optional` ones where one failed: it shows those with `--verbose`.
+    pub(crate) fn tell(&self, optional: bool) {
+        let of = |j: &Obj| {
+            let mut j = j.clone();
+            let mut m = j.make_mut().expect("a Job");
+            m.set_u8(0, u8::from(optional));
+            j
+        };
+        self.add(self.jobs().iter().map(of).collect());
+    }
+
+    /// Has the monitor say `text` under `caption`.
+    pub(crate) fn note(&self, caption: &str, text: &str) {
+        let mut log = crate::util::elog::Log::of(LArray::<Obj>::new().into_obj());
+        log.push(crate::util::elog::INFO, text);
+        let state = crate::build::job_basic::job_state(
+            log.take(),
+            crate::build::trace::build_trace_nil(LString::new("<nil>")),
+            Nat::from_u64(0).into_obj(),
+            0,
+            false,
+            false,
+        );
+        let task = lean_obj::LTask::pure(eresult(0, Obj::boxed(0), state)).into_obj();
+        let caption = LString::new(caption);
+        self.add(vec![crate::build::job_basic::of_task(
+            Obj::boxed(0),
+            task,
+            caption,
+        )]);
+    }
+
+    fn add(&self, jobs: Vec<Obj>) {
+        let known = LArray::<Obj>::from_obj(st_ref_take_r(self.monitors.get()));
+        let all = jobs.into_iter().fold(known, |all, j| all.push(j));
+        let _ = st_ref_put_r(self.monitors.get(), all.into_obj());
+    }
 }
 
 /// `(withLoggedIO x).toFn fetch pkg? stack store ctx log` for a `FetchM` action: `x` with the
