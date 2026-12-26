@@ -171,10 +171,11 @@ fn call(f: CFn) -> Option<(String, Vec<Of>)> {
                 FloatOp::Beq => (format!("{t}.beq x y"), two),
                 FloatOp::DecLt => (format!("@decide _ ({t}.decLt x y)"), two),
                 FloatOp::DecLe => (format!("@decide _ ({t}.decLe x y)"), two),
-                FloatOp::Minimum => (bits(format!("{t}.minimum x y")), two),
-                FloatOp::Maximum => (bits(format!("{t}.maximum x y")), two),
-                FloatOp::MinimumNumber => (bits(format!("{t}.minimumNumber x y")), two),
-                FloatOp::MaximumNumber => (bits(format!("{t}.maximumNumber x y")), two),
+                // (Lean's library has these from v4.36.0 on)
+                FloatOp::Minimum
+                | FloatOp::Maximum
+                | FloatOp::MinimumNumber
+                | FloatOp::MaximumNumber => return None,
                 FloatOp::ToBits => (format!("{t}.toBits x"), one),
                 FloatOp::OfBits => {
                     let bits = match f {
@@ -552,7 +553,18 @@ mod tests {
         for f in CFn::all() {
             let Some(borrows) = borrows(&header, &f.symbol()) else {
                 let elsewhere = matches!(f, CFn::Math(..) | CFn::String(StringOp::ExtractFast));
-                assert!(elsewhere, "{f:?} is not in lean.h");
+                // (C has these four since v4.36.0)
+                let newer = matches!(
+                    f,
+                    CFn::Float(
+                        _,
+                        FloatOp::Minimum
+                            | FloatOp::Maximum
+                            | FloatOp::MinimumNumber
+                            | FloatOp::MaximumNumber
+                    )
+                );
+                assert!(elsewhere || newer, "{f:?} is not in lean.h");
                 continue;
             };
             if !matches!(f.counts(), Counts::Something) {
