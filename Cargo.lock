@@ -1521,6 +1521,7 @@ dependencies = [
  "hashbrown 0.17.2",
  "libc",
  "slean-base",
+ "slean-test-env",
  "smallvec",
 ]
 

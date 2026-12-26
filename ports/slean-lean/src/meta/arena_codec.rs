@@ -10,7 +10,7 @@ use slean_kernel_lean::codec::{self, Carry};
 use slean_kernel_lean::nbe_bridge::{meta_field, meta_field_number};
 use slean_leanobj::form::{Kept, Objects, Term};
 use slean_term::form::{Form as _, View, ViewOf};
-use slean_term::{MDataId, StrId};
+use slean_term::{EpochTable, MDataId, Shape, StrId};
 use smallvec::{SmallVec, smallvec};
 
 /// A name, a string or a number that no store holds: only unsafe code makes such a one. The process stops, since taken
@@ -340,8 +340,6 @@ enum Fresh {
 /// The arena's terms as Lean's.
 struct Out<'c, 'm, 'a> {
     chk: &'c slean_meta_arena::Checker<'a, MetaCtx<'a>>,
-    /// The objects made so far, but for those of closed terms, which [`ImportedMemo::encoded`] has.
-    memo: &'m mut FxHashMap<ExprId, Expr>,
     fresh: Fresh,
     of: Of<'c, 'm>,
 }
@@ -352,15 +350,15 @@ enum Of<'c, 'm> {
     Question,
     /// That of the term which this one is made of, place by place.
     Made(&'m mut Own<'c>),
-    /// A new one for the term given and for each that [`Out::is_made`] in it, the question's for the others.
-    Anew(ExprId),
-    /// Anybody's: it's only compared with others, or printed.
-    Anybody,
+    /// A new one for the term given and for each that [`Out::is_made`] in it, those made so far; the question's for the others.
+    Anew(ExprId, FxHashMap<ExprId, Expr>),
+    /// Anybody's: it's only compared with others, or printed. Those made for that, but for the closed ones ([`Dec::objects`]).
+    Anybody(&'m mut FxHashMap<ExprId, Expr>),
 }
 
 /// The objects of the term `asked`, a question's, for an answer that is this term made anew, `simp`'s or `rw`'s (spec 027 FR47).
 ///
-/// Lean goes from part to part and leaves each as it stands. Here equal parts are one term, and [`Dec::original`] is the object that
+/// Lean goes from part to part and leaves each as it stands. Here equal parts are one term, and [`Dec::before`] is the object that
 /// one was last met as: a hypothesis's for a variable by itself, and the question's, with its own variables, for the part beside
 /// it. Whoever goes by addresses then has two variables for one.
 pub(super) struct Own<'x> {
@@ -439,7 +437,7 @@ impl<'x> Own<'x> {
         // (What has no variable is as it stands in the theorem that it comes from, as in Lean.)
         match is_closed(st, e) {
             true => None,
-            false => dec.original(e).map(|o| self.take(dec, o)),
+            false => (dec.before(e, Expr::clone)).map(|o| self.take(dec, &o)),
         }
     }
 
@@ -526,15 +524,28 @@ pub(super) struct Asked {
     two_sides: bool,
     /// These and their parts, in the order in which they're met: from the top of all of them down, level by level. (Those from
     /// `begun` on aren't there yet, nor are the parts of those from `opened` on.)
-    parts: Vec<(Expr, ExprId)>,
+    parts: Vec<Part>,
     begun: usize,
     opened: usize,
-    /// What's known of a term.
-    of_term: FxHashMap<ExprId, Known>,
-    /// The objects that were made for the question, and those from before that aren't the last one of their term any more.
+    /// What's known of a term, by its number.
+    of_terms: EpochTable<Known>,
+    /// The question's own objects that the answer has, and those from before that aren't the last one of their term any more.
     kept: Vec<Expr>,
+    /// The objects that were made for the question, each with its term.
+    made: Vec<(ExprId, Expr)>,
     /// For the metavariables of an `isDefEq`'s two sides what stands opposite them, in the order in which it's compared.
     opposite: Option<FxHashMap<ExprId, Vec<Expr>>>,
+}
+
+/// One of a question's terms, or a part of one. The question looks at a hundred terms, most of the time to find that they aren't the
+/// one it's asked for: so its object is only looked up ([`Asked::object_at`]) if it is.
+#[derive(Clone, Copy)]
+struct Part {
+    term: ExprId,
+    /// The place of the one that it's a part of; `None` for one of [`Asked::terms`].
+    of: Option<u32>,
+    /// Which part of that one it is ([`parts_of`]), or which of the terms.
+    nth: u32,
 }
 
 /// What a question knows of a term.
@@ -566,28 +577,12 @@ enum Settled {
     Open,
     /// It's to be made of its parts.
     New,
-    /// The one from before ([`before`]).
+    /// The one from before ([`Dec::before`]).
     Before,
-    /// The question's, by its place in [`Asked::parts`].
-    Own(u32),
     /// By its place in [`Asked::kept`].
     Kept(u32),
-}
-
-/// An object for `e` from before: the one that it was last met as ([`Dec::original`]), else one that was made for a term without
-/// variables ([`ImportedMemo::encoded`]).
-fn before<T>(
-    chk: &slean_meta_arena::Checker<'_, MetaCtx<'_>>,
-    e: ExprId,
-    f: impl FnOnce(&Expr) -> T,
-) -> Option<T> {
-    if let Some(o) = chk.ctx.dec.original(e) {
-        return Some(f(o));
-    }
-    match is_closed(&chk.st, e) {
-        true => chk.ctx.imported.borrow().encoded.get(&e).map(f),
-        false => None,
-    }
+    /// By its place in [`Asked::made`].
+    Made(u32),
 }
 
 impl Asked {
@@ -595,20 +590,20 @@ impl Asked {
     pub(super) fn next_question(&mut self) {
         self.terms.clear();
         self.two_sides = false;
+        self.made.clear();
         self.anew();
     }
 
-    /// Forgets what was found in the terms.
+    /// Forgets what was found in the terms. What was made stays.
     fn anew(&mut self) {
         self.parts.clear();
         (self.begun, self.opened) = (0, 0);
-        // (A question looks at some 50 terms; after one that looked at very many the room goes.)
-        match self.of_term.capacity() > 1 << 12 {
-            true => self.of_term = FxHashMap::default(),
-            false => self.of_term.clear(),
-        }
+        self.of_terms.clear();
         self.kept.clear();
         self.opposite = None;
+        for i in 0..self.made.len() {
+            self.settle_as(self.made[i].0, Settled::Made(i as u32));
+        }
     }
 
     /// The question has read the declaration `d`, which was known.
@@ -649,11 +644,19 @@ impl Asked {
         r
     }
 
-    /// `o` was the last object of `e` ([`Dec::original`]), and isn't any more: what's settled stays so.
-    pub(super) fn is_last_no_more(&mut self, e: ExprId, o: &Obj) {
+    /// `o` was the last object that `e` was met as, and isn't any more: what's settled stays so.
+    pub(super) fn is_last_no_more(&mut self, e: ExprId, o: &Expr) {
         if self.settled(e) == Settled::Before {
-            self.keep(e, <Expr as Value>::cast_ref(o));
+            self.keep(e, o);
         }
+    }
+
+    /// The bytes that it holds.
+    pub(super) fn bytes(&self) -> usize {
+        self.of_terms.bytes()
+            + self.parts.capacity() * size_of::<Part>()
+            + self.kept.capacity() * size_of::<Expr>()
+            + self.made.capacity() * size_of::<(ExprId, Expr)>()
     }
 
     /// The answer has `o` for `e`.
@@ -663,39 +666,44 @@ impl Asked {
         self.settle_as(e, object);
     }
 
+    /// `o` was made for `e`.
+    fn keep_made(&mut self, e: ExprId, o: &Expr) {
+        let object = Settled::Made(self.made.len() as u32);
+        self.made.push((e, o.clone()));
+        self.settle_as(e, object);
+    }
+
+    fn known(&self, e: ExprId) -> Known {
+        self.of_terms.get(e.raw()).unwrap_or_default()
+    }
+
     fn settled(&self, e: ExprId) -> Settled {
-        self.of_term.get(&e).map_or(Settled::Open, |x| x.object)
+        self.known(e).object
     }
 
     fn settle_as(&mut self, e: ExprId, object: Settled) {
-        self.of_term.entry(e).or_default().object = object;
+        self.of_terms.entry(e.raw()).object = object;
     }
 
-    /// The question has `object`, the term `e`.
-    #[inline]
-    fn meet(&mut self, object: &Expr, e: ExprId) {
-        let known = self.of_term.entry(e).or_default();
+    /// The question has `part`.
+    #[inline(always)]
+    fn meet(&mut self, part: Part) {
+        let known = self.of_terms.entry(part.term.raw());
         if known.place == 0 {
-            self.parts.push((object.clone(), e));
+            self.parts.push(part);
             known.place = self.parts.len() as u32;
         }
     }
 
     /// The question has the terms that it was given and that it has read.
     fn begin(&mut self, chk: &slean_meta_arena::Checker<'_, MetaCtx<'_>>) {
-        while let Some(x) = self.terms.get(self.begun).cloned() {
+        while let Some(x) = self.terms.get(self.begun) {
+            let (of, nth) = (None, self.begun as u32);
             self.begun += 1;
-            let x = <Expr as Value>::cast_ref(&x);
-            if let Some(term) = chk.ctx.dec.met_as(x) {
-                self.meet(x, term);
+            if let Some(term) = chk.ctx.dec.met_as(<Expr as Value>::cast_ref(x)) {
+                self.meet(Part { term, of, nth });
             }
         }
-    }
-
-    /// The place of the question's own object for `e`, as far as its terms were gone through.
-    fn place(&self, e: ExprId) -> Option<u32> {
-        let known = self.of_term.get(&e)?;
-        known.place.checked_sub(1)
     }
 
     /// The place of the question's own object for `e`, if that's among the first `most` parts for each of its terms: of several the
@@ -708,25 +716,40 @@ impl Asked {
     ) -> Option<u32> {
         self.begin(chk);
         let most = most * self.terms.len();
-        loop {
-            if let Some(i) = self.place(e) {
-                return Some(i);
-            }
-            if self.opened >= most {
-                return None;
-            }
-            let (object, term) = self.parts.get(self.opened)?;
+        let mut place = self.known(e).place;
+        while place == 0 && self.opened < most {
+            let of = Some(self.opened as u32);
+            let term = self.parts.get(self.opened)?.term;
             self.opened += 1;
-            let parts = parts_of_term(chk.st.expr_view(*term));
-            if parts[0].is_some() {
-                let object = object.clone();
-                for (o, x) in parts_of(&object).into_iter().zip(parts) {
-                    if let (Some(o), Some(x)) = (o, x) {
-                        self.meet(o, x);
-                    }
-                }
+            // (No loop: this is what a question does most.)
+            let [first, second, third] = parts_of_term(&chk.st, term);
+            if let Some(term) = first {
+                self.meet(Part { term, of, nth: 0 });
+            }
+            if let Some(term) = second {
+                self.meet(Part { term, of, nth: 1 });
+            }
+            if let Some(term) = third {
+                self.meet(Part { term, of, nth: 2 });
+            }
+            if [first, second, third].contains(&Some(e)) {
+                place = self.known(e).place;
             }
         }
+        place.checked_sub(1)
+    }
+
+    /// The question's object at `place` of its parts: from the term of the question's that it's in, down to it.
+    fn object_at(&self, place: u32) -> Option<&Expr> {
+        let mut part = self.parts[place as usize];
+        let mut down: SmallVec<[u32; 16]> = smallvec![];
+        while let Some(of) = part.of {
+            down.push(part.nth);
+            part = self.parts[of as usize];
+        }
+        let term = <Expr as Value>::cast_ref(&self.terms[part.nth as usize]);
+        let mut down = down.into_iter().rev();
+        down.try_fold(term, |x, nth| parts_of(x)[nth as usize])
     }
 
     /// The object that the answer has for `e`. `None`: it's to be made of its parts.
@@ -740,20 +763,20 @@ impl Asked {
         }
         match self.settled(e) {
             Settled::Open | Settled::New => None,
-            Settled::Before => before(chk, e, Expr::clone),
-            Settled::Own(i) => Some(self.parts[i as usize].0.clone()),
+            Settled::Before => chk.ctx.dec.before(e, Expr::clone),
             Settled::Kept(i) => Some(self.kept[i as usize].clone()),
+            Settled::Made(i) => Some(self.made[i as usize].1.clone()),
         }
     }
 
     /// The answer has the object from before for `e`, if there is one.
     fn keep_before(&mut self, chk: &slean_meta_arena::Checker<'_, MetaCtx<'_>>, e: ExprId) -> bool {
-        if chk.ctx.dec.original(e).is_some() {
+        if chk.ctx.dec.is_met(e) {
             self.settle_as(e, Settled::Before);
             return true;
         }
         // (It was only made so far: once one is met, that's the one from before.)
-        before(chk, e, |made| self.keep(e, made)).is_some()
+        chk.ctx.dec.before(e, |made| self.keep(e, made)).is_some()
     }
 
     /// Says which object the answer has for `e`, and for its parts where that needs it.
@@ -784,15 +807,16 @@ impl Asked {
             }
             // The question's own: known as such, or asked for, if the term was met as several objects. One that was met as one
             // is asked for only if that object won't do.
-            let twice = chk.ctx.dec.twice.contains(at);
-            let own = self.place(at);
-            if let Some(i) = own.or_else(|| twice.then(|| self.own(chk, at, PARTS_OF_A_TERM))?) {
-                self.settle_as(at, Settled::Own(i));
+            let own = match chk.ctx.dec.is_met_twice(at) {
+                true => self.own(chk, at, PARTS_OF_A_TERM),
+                false => self.known(at).place.checked_sub(1),
+            };
+            if self.keep_own(at, own) {
                 continue;
             }
-            let parts = parts_of_term(chk.st.expr_view(at));
+            let parts = parts_of_term(&chk.st, at);
             let waits = open.len();
-            let of_answer = before(chk, at, |object| {
+            let of_answer = chk.ctx.dec.before(at, |object| {
                 let mut all = true;
                 for (x, o) in parts.into_iter().zip(parts_of(object)) {
                     let Some(x) = x else {
@@ -809,20 +833,25 @@ impl Asked {
             if open.len() > waits {
                 continue;
             }
-            let object = match of_answer {
-                Some(true) => {
-                    self.keep_before(chk, at);
-                    continue;
-                }
+            let settled = match of_answer {
+                Some(true) => self.keep_before(chk, at),
                 // (Nobody ever had it: then it's not in the question.)
-                None => Settled::New,
+                None => false,
                 Some(false) => {
                     let own = self.own(chk, at, PARTS_OF_A_TERM);
-                    own.map_or(Settled::New, Settled::Own)
+                    self.keep_own(at, own)
                 }
             };
-            self.settle_as(at, object);
+            if !settled {
+                self.settle_as(at, Settled::New);
+            }
         }
+    }
+
+    /// The answer has the question's own object for `e`, which is at the place `own`, if there is one.
+    fn keep_own(&mut self, e: ExprId, own: Option<u32>) -> bool {
+        let object = own.and_then(|i| self.object_at(i)).cloned();
+        object.inspect(|o| self.keep(e, o)).is_some()
     }
 
     /// Whether `object`, the answer's for `x`, is `o`.
@@ -835,29 +864,37 @@ impl Asked {
     ) -> bool {
         match object {
             Settled::Open | Settled::New => false,
-            Settled::Before => before(chk, x, |last| last.ptr_eq(o)).unwrap_or(false),
-            Settled::Own(i) => self.parts[i as usize].0.ptr_eq(o),
+            Settled::Before => chk.ctx.dec.before(x, |last| last.ptr_eq(o)) == Some(true),
             Settled::Kept(i) => self.kept[i as usize].ptr_eq(o),
+            Settled::Made(i) => self.made[i as usize].1.ptr_eq(o),
         }
     }
 
     /// The object of the term `v` that stands opposite the metavariable `m`, where the two terms of an `isDefEq` are built alike
     /// down to there: Lean assigns it that one. `None` where nothing does, or another term (behind a definition, for one).
-    fn opposite(&mut self, out: &Out<'_, '_, '_>, m: ExprId, v: ExprId) -> Option<Expr> {
+    fn opposite(
+        &mut self,
+        chk: &slean_meta_arena::Checker<'_, MetaCtx<'_>>,
+        m: ExprId,
+        v: ExprId,
+    ) -> Option<Expr> {
         let sides = match &self.terms[..] {
             [a, b, ..] if self.two_sides => [a, b].map(<Expr as Value>::cast_ref),
             _ => return None,
         };
-        let all = (self.opposite).get_or_insert_with(|| opposites(out, sides).unwrap_or_default());
+        let all = (self.opposite).get_or_insert_with(|| opposites(chk, sides).unwrap_or_default());
         let of_m = all.get(&m)?.iter();
-        let mut of_m = of_m.filter(|x| out.chk.ctx.dec.met_as(x) == Some(v));
+        let mut of_m = of_m.filter(|x| chk.ctx.dec.met_as(x) == Some(v));
         of_m.next().cloned()
     }
 }
 
 /// What stands opposite each metavariable of `a` and `b`.
-fn opposites(out: &Out<'_, '_, '_>, [a, b]: [&Expr; 2]) -> Option<FxHashMap<ExprId, Vec<Expr>>> {
-    let (st, dec) = (&out.chk.st, &out.chk.ctx.dec);
+fn opposites(
+    chk: &slean_meta_arena::Checker<'_, MetaCtx<'_>>,
+    [a, b]: [&Expr; 2],
+) -> Option<FxHashMap<ExprId, Vec<Expr>>> {
+    let (st, dec) = (&chk.st, &chk.ctx.dec);
     let mut all: FxHashMap<ExprId, Vec<Expr>> = FxHashMap::default();
     let mut seen = FxHashSet::default();
     // (The last one is the next: `isDefEqArgs` goes from left to right.)
@@ -873,11 +910,11 @@ fn opposites(out: &Out<'_, '_, '_>, [a, b]: [&Expr; 2]) -> Option<FxHashMap<Expr
             }
         }
         if std::mem::discriminant(&views[0]) == std::mem::discriminant(&views[1]) {
-            let parts = |i: usize, x| {
-                let terms = parts_of_term(views[i]);
-                std::array::from_fn::<_, 3, _>(|k| parts_of(x)[k].zip(terms[k]))
+            let parts = |(object, term)| {
+                let terms = parts_of_term(st, term);
+                std::array::from_fn::<_, 3, _>(|k| parts_of(object)[k].zip(terms[k]))
             };
-            let parts = parts(0, a.0).into_iter().zip(parts(1, b.0)).rev();
+            let parts = parts(a).into_iter().zip(parts(b)).rev();
             open.extend(parts.filter_map(|(x, y)| x.zip(y)));
         }
     }
@@ -897,26 +934,18 @@ pub(super) fn encode_value(
     chk: &slean_meta_arena::Checker<'_, MetaCtx<'_>>,
     m: ExprId,
     v: ExprId,
-    memo: &mut FxHashMap<ExprId, Expr>,
 ) -> Option<Expr> {
     if chk.ctx.arena.is_made_anew(m) {
-        // (Of its own: what's made for another value can hold copies of equal terms.)
-        return out(chk, v, &mut Default::default(), Fresh::Named, Of::Anew(v));
+        return out(chk, v, Fresh::Named, Of::Anew(v, FxHashMap::default()));
     }
     // (The question's own, and only one was met: that's what stands there.)
-    if chk.ctx.dec.twice.contains(v) {
-        let out = Out {
-            chk,
-            memo,
-            fresh: Fresh::Named,
-            of: Of::Question,
-        };
-        let opposite = chk.ctx.dec.asked.borrow_mut().opposite(&out, m, v);
+    if chk.ctx.dec.is_met_twice(v) {
+        let opposite = chk.ctx.dec.asked.borrow_mut().opposite(chk, m, v);
         if opposite.is_some() {
             return opposite;
         }
     }
-    encode(chk, v, memo)
+    encode(chk, v)
 }
 
 /// Whether `e` is made of as many parts as `v`, and in the same way.
@@ -932,13 +961,14 @@ fn alike(e: &Expr, v: TExprView) -> bool {
     )
 }
 
-/// The terms that a term is made of, as [`parts_of`] its object.
-fn parts_of_term(e: TExprView) -> [Option<ExprId>; 3] {
-    match e {
-        TExprView::App(f, a) => [Some(f), Some(a), None],
-        TExprView::Lam(_, t, b, _) | TExprView::Pi(_, t, b, _) => [Some(t), Some(b), None],
-        TExprView::Let(_, t, v, b, _) => [Some(t), Some(v), Some(b)],
-        TExprView::MData(_, x) | TExprView::Proj(_, _, x) => [Some(x), None, None],
+/// The terms that the term `e` is made of, as [`parts_of`] its object.
+#[inline(always)]
+fn parts_of_term(st: &Local<'_>, e: ExprId) -> [Option<ExprId>; 3] {
+    match st.expr(e).shape() {
+        Shape::App(f, a) => [Some(f), Some(a), None],
+        Shape::Lam(t, b) | Shape::Pi(t, b) => [Some(t), Some(b), None],
+        Shape::Let(t, v) => [Some(t), Some(v), Some(st.let_body(e))],
+        Shape::MData(_, x) | Shape::Proj(_, x) => [Some(x), None, None],
         _ => [None; 3],
     }
 }
@@ -986,15 +1016,20 @@ fn with_parts(e: &Expr, parts: [Option<Expr>; 3]) -> Expr {
 impl Out<'_, '_, '_> {
     /// The object for `e`, if it isn't to be made.
     fn object(&self, e: ExprId) -> Option<Expr> {
-        let chk = self.chk;
-        if let Of::Anybody = self.of {
-            return before(chk, e, Expr::clone).or_else(|| self.memo.get(&e).cloned());
+        let dec = &self.chk.ctx.dec;
+        match &self.of {
+            Of::Anybody(made) => {
+                return dec.before(e, Expr::clone).or_else(|| made.get(&e).cloned());
+            }
+            Of::Anew(_, made) => {
+                let made = made.get(&e).cloned();
+                if made.is_some() || self.is_made(e) {
+                    return made;
+                }
+            }
+            Of::Question | Of::Made(_) => {}
         }
-        let made = self.memo.get(&e).cloned();
-        if made.is_none() && self.is_made(e) {
-            return None;
-        }
-        made.or_else(|| chk.ctx.dec.asked.borrow_mut().object(chk, e))
+        dec.asked.borrow_mut().object(self.chk, e)
     }
 
     /// Whether `e`, a part of a value of [`Of::Anew`], is a new term of `CheckAssignment.check`'s: it makes each application anew
@@ -1002,11 +1037,11 @@ impl Out<'_, '_, '_> {
     /// leaves a part alone that has only variables bound within what it was given; once the value binds more, nothing tells the
     /// two apart, and both count as made.) Every other term stays as it is. One that takes long to go through counts as made.
     fn is_made(&self, e: ExprId) -> bool {
-        let Of::Anew(value) = self.of else {
+        let Of::Anew(value, _) = self.of else {
             return false;
         };
         let st = &self.chk.st;
-        if e == value && parts_of_term(st.expr_view(e))[0].is_some() {
+        if e == value && parts_of_term(st, e)[0].is_some() {
             return true;
         }
         let open = |n: &slean_term::ExprNode| {
@@ -1047,25 +1082,38 @@ impl<'o, 'c: 'o> Carry<Local<'_>, Objects<'o>> for Out<'c, '_, '_> {
     }
 
     fn found(&mut self, _: &Objects<'o>, e: ExprId, x: Term<'o>) -> Result<(), NoObject> {
-        if let Of::Made(own) = &mut self.of {
-            own.leave(e, x.0);
-        }
-        let made = self.is_made(e);
-        if matches!(self.of, Of::Question | Of::Anew(_)) {
-            let mut asked = self.chk.ctx.dec.asked.borrow_mut();
-            // (What's made anew is what another value has that names this one, unless the question has the term itself.)
-            if !made || asked.own(self.chk, e, PARTS_OF_A_TERM).is_none() {
-                asked.keep(e, x.0);
+        let dec = &self.chk.ctx.dec;
+        let is_made = self.is_made(e);
+        // (What's made anew is this value's alone, also where a variable of the value's own is all that it names: that's a term
+        // without a free one. And a trace's may be without metadata that the term has.)
+        let of_anybody = !is_made && self.fresh != Fresh::Traced && is_closed(&self.chk.st, e);
+        match &mut self.of {
+            Of::Question => dec.asked.borrow_mut().keep_made(e, x.0),
+            Of::Made(own) => {
+                own.leave(e, x.0);
+                // (Not a closed one, which can be a part that a place was taken out of: Lean makes that anew wherever it stands.)
+                if !of_anybody {
+                    dec.asked.borrow_mut().keep_made(e, x.0);
+                }
+            }
+            Of::Anew(_, made) => {
+                if is_made {
+                    made.insert(e, x.0.clone());
+                }
+                // (It's what another value has that names this one, unless the question has the term itself.)
+                let mut asked = dec.asked.borrow_mut();
+                if !is_made || asked.own(self.chk, e, PARTS_OF_A_TERM).is_none() {
+                    asked.keep_made(e, x.0);
+                }
+            }
+            Of::Anybody(made) => {
+                if !of_anybody {
+                    made.insert(e, x.0.clone());
+                }
             }
         }
-        // (In one table: they are as many as the terms that a long evaluation goes through. And a trace's may be without metadata
-        // that the term has. What's made anew is this value's alone, also where a variable of the value's own is all that it names:
-        // that's a term without a free one.)
-        if !made && self.fresh != Fresh::Traced && is_closed(&self.chk.st, e) {
-            let mut imported = self.chk.ctx.imported.borrow_mut();
-            imported.encoded.insert(e, x.0.clone());
-        } else {
-            self.memo.insert(e, x.0.clone());
+        if of_anybody {
+            dec.record_made(e, x.0);
         }
         Ok(())
     }
@@ -1126,16 +1174,13 @@ impl<'o, 'c: 'o> Carry<Local<'_>, Objects<'o>> for Out<'c, '_, '_> {
             decoded.map(known)
         } else {
             match self.fresh {
-                Fresh::Named => ctx.native_locals.borrow().get(&i).map(known).or_else(|| {
-                    // A binder the engine opened under the name Meta's `mkFreshFVarId` gives it (noted
-                    // in `fvar_ngen`): a term that outlives it (an assignment `elimMVarDeps` made)
-                    // names it as Meta's state does.
-                    if i == slean_meta_arena::synth::WILD_FVAR {
-                        return Some(Name::str(Name::anonymous(), LString::new("__wild__")));
-                    }
-                    synth_shadow::taken_fvar_name(self.chk, i)
-                }),
-                Fresh::Traced => synth_shadow::taken_fvar_name(self.chk, i),
+                Fresh::Named if i == slean_meta_arena::synth::WILD_FVAR => {
+                    Some(Name::str(Name::anonymous(), LString::new("__wild__")))
+                }
+                // A binder the engine opened under the name Meta's `mkFreshFVarId` gives it (noted
+                // in `fvar_ngen`): a term that outlives it (an assignment `elimMVarDeps` made)
+                // names it as Meta's state does.
+                _ => synth_shadow::taken_fvar_name(self.chk, i),
             }
         };
         let traced = || (self.fresh == Fresh::Traced).then(|| synth_shadow::own_fvar_name(i));
@@ -1186,16 +1231,10 @@ fn is_closed(st: &Local<'_>, e: ExprId) -> bool {
 fn out<'c, 'm, 'a>(
     chk: &'c slean_meta_arena::Checker<'a, MetaCtx<'a>>,
     e: ExprId,
-    memo: &'m mut FxHashMap<ExprId, Expr>,
     fresh: Fresh,
     of: Of<'c, 'm>,
 ) -> Option<Expr> {
-    let mut out = Out {
-        chk,
-        memo,
-        fresh,
-        of,
-    };
+    let mut out = Out { chk, fresh, of };
     // (most of the time it's there: nothing is set up for it)
     out.object(e).or_else(|| {
         let mut kept = Kept::default();
@@ -1211,14 +1250,12 @@ pub(super) fn encode_made_of(
     asked: &Expr,
     once: bool,
     e: ExprId,
-    memo: &mut FxHashMap<ExprId, Expr>,
 ) -> Option<Expr> {
     if chk.ctx.dec.met_as(asked) == Some(e) {
         return Some(asked.clone());
     }
     let mut out = Out {
         chk,
-        memo,
         fresh: Fresh::Named,
         of: Of::Made(&mut Own::of(asked, once)),
     };
@@ -1227,15 +1264,11 @@ pub(super) fn encode_made_of(
     x.ok().map(|x| x.0.clone())
 }
 
-/// Lean's term for `e`: the object it was decoded from when it was ([`Dec::rev`]), else built
+/// Lean's term for `e`: the object that the question's answer has for it ([`Asked`]), else built
 /// from its parts (a free variable of the question's by its object, a metavariable by its
 /// name). `None`: a variable of the checker's, or metadata the decoder did not keep whole.
-pub(super) fn encode(
-    chk: &slean_meta_arena::Checker<'_, MetaCtx<'_>>,
-    e: ExprId,
-    memo: &mut FxHashMap<ExprId, Expr>,
-) -> Option<Expr> {
-    out(chk, e, memo, Fresh::Named, Of::Question)
+pub(super) fn encode(chk: &slean_meta_arena::Checker<'_, MetaCtx<'_>>, e: ExprId) -> Option<Expr> {
+    out(chk, e, Fresh::Named, Of::Question)
 }
 
 /// Lean's term for `e`, to look it up by, among keys that are compared by what they say: the parts can be other questions' objects.
@@ -1244,7 +1277,7 @@ pub(super) fn encode_key(
     e: ExprId,
     keys: &mut FxHashMap<ExprId, Expr>,
 ) -> Option<Expr> {
-    out(chk, e, keys, Fresh::Named, Of::Anybody)
+    out(chk, e, Fresh::Named, Of::Anybody(keys))
 }
 
 /// Lean's term for `e`, to print in a trace.
@@ -1253,16 +1286,16 @@ pub(super) fn encode_trace_expr(
     e: ExprId,
     memo: &mut FxHashMap<ExprId, Expr>,
 ) -> Expr {
-    out(chk, e, memo, Fresh::Traced, Of::Anybody).expect("a trace has an object for everything")
+    let e = out(chk, e, Fresh::Traced, Of::Anybody(memo));
+    e.expect("a trace has an object for everything")
 }
 
 /// Lean's universe for `l` (a metavariable by its name).
 pub(super) fn encode_level(chk: &slean_meta_arena::Checker<'_, MetaCtx<'_>>, l: LevelId) -> Level {
-    let (mut kept, memo) = (Kept::default(), &mut FxHashMap::default());
+    let mut kept = Kept::default();
     let mut objects = Objects::new(&mut kept);
     let mut out = Out {
         chk,
-        memo,
         fresh: Fresh::Named,
         of: Of::Question,
     };

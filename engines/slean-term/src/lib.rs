@@ -45,6 +45,7 @@
 #![deny(unsafe_op_in_unsafe_fn)]
 
 mod bulk;
+mod by_number;
 mod chunked;
 mod cold;
 pub mod decl;
@@ -64,6 +65,7 @@ mod terms;
 mod zeroed;
 
 pub use bulk::{BulkExprs, BulkWriter, Held, RawExpr};
+pub use by_number::{ByNumber, EpochTable};
 pub use eqv_memo::EqvMemo;
 pub use ids::*;
 pub use idtable::IdTable;

@@ -783,7 +783,7 @@ impl SimpHost for MetaCtx<'_> {
         if t.has_fvar() || t.has_mvar() {
             return None;
         }
-        let ty = super::encode(chk, ty, &mut FxHashMap::default())?;
+        let ty = super::encode(chk, ty)?;
         let inst = crate::sym::synth_instance::get_builtin_instance_q(&ty);
         Some(chk.ctx.dec.expr(&mut chk.st, inst.get()?.as_obj()))
     }
@@ -1161,12 +1161,11 @@ impl Found {
     fn of(
         chk: &slean_meta_arena::Checker<'_, MetaCtx<'_>>,
         found: &slean_meta_arena::simp::Found,
-        memo: &mut FxHashMap<ExprId, Expr>,
     ) -> Found {
         let mut on_lean_s = Found::default();
         for (e, r) in &found.cache {
-            let proof = r.proof.map(|p| encode(chk, p, memo));
-            if let (Some(e), Some(x)) = (encode(chk, *e, memo), encode(chk, r.expr, memo))
+            let proof = r.proof.map(|p| encode(chk, p));
+            if let (Some(e), Some(x)) = (encode(chk, *e), encode(chk, r.expr))
                 && proof != Some(None)
             {
                 let r = crate::simp::types::mk_result(x, proof.flatten(), r.cache);
@@ -1174,13 +1173,13 @@ impl Found {
             }
         }
         for &(e, r) in &found.dsimp {
-            if let (Some(e), Some(r)) = (encode(chk, e, memo), encode(chk, r, memo)) {
+            if let (Some(e), Some(r)) = (encode(chk, e), encode(chk, r)) {
                 on_lean_s.dsimp.push((e, r));
             }
         }
         for (f, t) in &found.congr {
             let t = t.as_ref().map(|t| super::encode_congr(chk, t));
-            if let Some(f) = encode(chk, *f, memo)
+            if let Some(f) = encode(chk, *f)
                 && !matches!(t, Some(None))
             {
                 let t = lean_types::Option::from_option(t.flatten());
@@ -1824,9 +1823,8 @@ fn thrown_record(
     // (After an exception nothing writes the metavariables that the run made.)
     let mut found = s.take_found(chk);
     found.retain(|terms| !terms.iter().any(|&e| foreign::names_made(chk, e)));
-    let mut memo = std::mem::take(&mut seed(chk).asked).terms;
     Some(Box::new(Thrown {
-        found: Found::of(chk, &found, &mut memo),
+        found: Found::of(chk, &found),
         used,
         diag,
         num_steps: s.num_steps.clone(),
@@ -1874,11 +1872,7 @@ fn promoted(
     use lean_types::lean::meta::tactic::simp::types::{Step as LStep, StepApi as _};
     use slean_meta_arena::simp::Step;
     // What is written besides the metavariables: the answer, and what the run found.
-    let foreign::Asked {
-        terms: mut memo,
-        named,
-        ..
-    } = std::mem::take(&mut seed(chk).asked);
+    let named = std::mem::take(&mut seed(chk).asked).named;
     let answered: Option<slean_meta_arena::simp::Res> = match &answer {
         Answer::Result(r) | Answer::OptResult(Some(r)) => Some(*r),
         Answer::Step(Step::Done(r) | Step::Visit(r) | Step::Continue(Some(r))) => Some(*r),
@@ -1934,21 +1928,20 @@ fn promoted(
     };
     let enc = |chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
                x: ExprId,
-               memo: &mut FxHashMap<ExprId, Expr>,
                what: &'static str|
-     -> Result<Expr, &'static str> { encode(chk, x, memo).ok_or(what) };
+     -> Result<Expr, &'static str> { encode(chk, x).ok_or(what) };
     let whole = matches!(answer, Answer::Result(_));
-    let mut result_of = |chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
-                         r: slean_meta_arena::simp::Res|
+    let result_of = |chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
+                     r: slean_meta_arena::simp::Res|
      -> Result<SimpResult, &'static str> {
         // (A step's is what a theorem made of the term, for whoever simplifies what it's in.)
         let expr = match whole {
-            true => encode_made_of(chk, asked, s.cfg.memoize, r.expr, &mut memo),
-            false => encode(chk, r.expr, &mut memo),
+            true => encode_made_of(chk, asked, s.cfg.memoize, r.expr),
+            false => encode(chk, r.expr),
         };
         let expr = expr.ok_or("promotion: the result")?;
         let proof = match r.proof {
-            Some(p) => Some(enc(chk, p, &mut memo, "promotion: the proof")?),
+            Some(p) => Some(enc(chk, p, "promotion: the proof")?),
             None => None,
         };
         Ok(crate::simp::types::mk_result(expr, proof, r.cache))
@@ -1973,7 +1966,7 @@ fn promoted(
         }
         Answer::OptExpr(p) => {
             let p = match p {
-                Some(p) => Some(enc(chk, p, &mut memo, "promotion: the proof")?),
+                Some(p) => Some(enc(chk, p, "promotion: the proof")?),
                 None => None,
             };
             lean_types::Option::from_option(p).into_obj()
@@ -1982,15 +1975,11 @@ fn promoted(
             use lean_types::lean::meta::transform::{TransformStep, TransformStepApi as _};
             use slean_meta_arena::simp::DStep;
             match d {
-                DStep::Done(x) => {
-                    TransformStep::done(enc(chk, x, &mut memo, "promotion: the term")?)
-                }
-                DStep::Visit(x) => {
-                    TransformStep::visit(enc(chk, x, &mut memo, "promotion: the term")?)
-                }
+                DStep::Done(x) => TransformStep::done(enc(chk, x, "promotion: the term")?),
+                DStep::Visit(x) => TransformStep::visit(enc(chk, x, "promotion: the term")?),
                 DStep::Continue(x) => {
                     let x = match x {
-                        Some(x) => Some(enc(chk, x, &mut memo, "promotion: the term")?),
+                        Some(x) => Some(enc(chk, x, "promotion: the term")?),
                         None => None,
                     };
                     TransformStep::r#continue(lean_types::Option::from_option(x))
@@ -2003,7 +1992,7 @@ fn promoted(
     Ok(Box::new(Promoted {
         answer,
         write_back,
-        found: Found::of(chk, &found, &mut memo),
+        found: Found::of(chk, &found),
         used,
         diag,
         num_steps: s.num_steps.clone(),
