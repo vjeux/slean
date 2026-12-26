@@ -113,7 +113,7 @@ _private.Lean.Compiler.LCNF.ToImpure.0.Lean.Compiler.LCNF.Decl.toImpure
 
 = the compiler: a `match` that gives a type in one alternative alone keeps the others' value, of which Lean leaves nothing (DIFFERENCES.md, "A type in one branch")
 # (`CompilerM.codeBind` and `ToLCNF.bindCases` do, too, and with them what calls them, `toDecl` for one; no call of this check gives them such a type)
-_private.Lean.Compiler.LCNF.ToLCNF.0.Lean.Compiler.LCNF.ToLCNF.toLCNF.visitCases
+_private.Lean.Compiler.LCNF.ToLCNF.0.Lean.Compiler.LCNF.ToLCNF.toLCNF.visitCases @ 4.35.0 4.36.0 4.37.0
 
 = `try?`: what a suggestion changed before it failed is taken back, where Lean leaves it
 _private.Lean.Elab.Tactic.Try.0.Lean.Elab.Tactic.Try.evalSuggestImpl @ 4.33.1 4.34.1 4.35.0
