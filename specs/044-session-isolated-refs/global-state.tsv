@@ -31,6 +31,8 @@ slean-base	scoped	NOTERS	once	immutable	registered once at start-up, before any 
 slean-base	serial::Serial::new	GIVEN	atomic	process	the number given last to a thing the process opened, for keys (spec 003 FR28): it only needs to be unique
 slean-base	sync	FREE	atomic	process	how many places among the waits no thread has (spec 010 FR85), the process's machinery
 slean-base	sync	HELD	thread-local	thread	how many locks this thread holds and values it makes that others wait for (spec 015 FR90): a number, no Lean object
+slean-base	sync	LOOKING	atomic	process	how many threads look on at a lock now, before they sleep for it (spec 010 FR108), the process's machinery
+slean-base	sync	MOST_LOOKING	atomic	process	how many may at once (spec 010 FR108), by the machine's processors, asked once
 slean-base	sync	NOW	atomic	process	the seconds the watch for waits that never end counted (spec 044 FR38), the process's machinery
 slean-base	sync	SCOPE_AT	thread-local	thread	where on this thread's stack its innermost scope is (spec 044 FR10): a number, no Lean object
 slean-base	sync	SLOT	thread-local	thread	the number of this thread's place among the waits (spec 044 FR38): a number, no Lean object
