@@ -82,6 +82,7 @@ fn lean_entry_points() -> Vec<*const ()> {
 /// the binary runs keeps them in the link.
 fn kernel_entry_points() -> Vec<*const ()> {
     let mut v = slean_kernel_lean::entry_points();
+    slean_lean::env::module_data::answer_the_kernel();
     v.extend(slean_sat_lean::entry_points());
     // The ports of `Init` and `Std` (slean-init, spec 002 FR29).
     v.extend(slean_init::entry_points());

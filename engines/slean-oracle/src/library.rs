@@ -5,12 +5,13 @@
 //! every constant of `Init`, `Std`, `Lean` and `Lake`: its module, a hash of its statement and one
 //! of its definition, binder names and metadata included. It also writes each module's imports, and
 //! how many entries each extension stores there, and every compiled function's parameters (by name,
-//! with their types and borrow marks) and result. The constants, imports and entries are compared a
-//! second time as a file that starts with `module` sees them: a constant only slean makes public, or
-//! whose body only slean exposes, would let a file build on slean and fail on stock Lean. A name only
-//! one side has, or another line for the
-//! same name, fails the run, unless `data/library-differences.txt` lists the name with a reason; so
-//! does a listed name that no longer differs.
+//! with their types and borrow marks) and result, and what each module says of the axioms that its
+//! constants rest on, by which `#print axioms` answers. The constants, imports and entries are
+//! compared a second time as a file that starts with `module` sees them: a constant only slean makes
+//! public, or whose body only slean exposes, would let a file build on slean and fail on stock Lean.
+//! A name only one side has, or another line for the same name, fails the run, unless
+//! `data/library-differences.txt` lists the name with a reason; so does a listed name that no longer
+//! differs.
 //!
 //! Every compiled function must be stock Lean's, lifted ones included: Mathlib's downloaded build calls
 //! slean's core by its symbols, in stock Lean's order and with its ownership, and a module compiled with
@@ -25,6 +26,7 @@ use crate::hash::KeyBuilder;
 use crate::process::{self, Spec};
 use crate::slean::Slean;
 use crate::toolchain::{self, Reference};
+use slean_base::toolchain::LIBRARY;
 use std::collections::BTreeMap;
 use std::path::Path;
 use std::time::Duration;
@@ -134,6 +136,7 @@ fn dump(spec: Spec, program: &Path, out: &Path, side: &str) -> Result<Library, S
         .arg("--run")
         .arg(program)
         .arg(out)
+        .args(LIBRARY)
         .timeout(Duration::from_secs(1800));
     process::run_checked(
         &spec,
@@ -158,6 +161,7 @@ pub fn check(
     std::fs::write(&program, PROGRAM).map_err(|e| format!("{}: {e}", program.display()))?;
     let key = KeyBuilder::new("library")
         .str(PROGRAM)
+        .str(&LIBRARY.join(" "))
         .str(&reference.githash)
         .finish()
         .hex();
@@ -175,16 +179,18 @@ pub fn check(
     let count = |kind: &str| stock.keys().filter(|n| n.starts_with(kind)).count();
     let wrong = differences(&stock, &ours, &allowed);
     let compared = format!(
-        "library: {} constants ({} public to a `module` file), {} modules' imports, {} counts of an extension's entries, {} compiled functions",
+        "library: {} constants ({} public to a `module` file), {} modules' imports, {} counts of an extension's entries, {} compiled functions, the axioms of {} constants",
         count("constant "),
         count("public constant "),
         count("imports "),
         count("entries "),
         count("function "),
+        count("axioms "),
     );
     if count("constant ") < 100_000
         || count("public constant ") < 100_000
         || count("function ") < 50_000
+        || count("axioms ") < 100_000
     {
         return Err(format!(
             "{compared}: too few for {}'s library",

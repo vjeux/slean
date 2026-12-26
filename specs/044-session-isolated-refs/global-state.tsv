@@ -359,6 +359,9 @@ slean-kernel-lean	interrupt	MAX_HEARTBEAT	thread-local	thread	the kernel's heart
 slean-kernel-lean	interrupt	MAX_REC_DEPTH	thread-local	thread	the kernel's recursion depth limit for the check running on this thread, as Lean's C++ kernel keeps it thread_local: set by each checking entry point (and reset when a task starts, lean-patches/0060)
 slean-kernel-lean	interrupt	REC_DEPTH	thread-local	thread	the kernel's recursion depth for the check running on this thread, as Lean's C++ kernel keeps it thread_local: set by each checking entry point (and reset when a task starts, lean-patches/0060)
 slean-kernel-lean	interrupt::runtime_resets	ON	once	immutable	whether the runtime resets the kernel's heartbeat (a symbol of the binary), read once
+slean-kernel-lean	meaning	TWICE	once	immutable	registered once at start-up, before any session: the same whatever ran before
+slean-kernel-lean	meaning	OF_IMPORTS	lock	session-scoped	a SessionLocal: what the names in the constants of a session's last imports mean (spec 014 FR102), by each import's map of constants, which is kept alive with it
+slean-kernel-lean	nbe_bridge	MET	thread-local	thread	the state of the check running on this thread: the names that it met in imported constants and that mean none of the file's (spec 014 FR102), emptied when a check starts and when it's decided
 slean-kernel-lean	nbe_bridge	DECODE_PHASES	thread-local	thread	a statistic of this thread's calls, read only for a log (SLEAN_LOG=fast-kernel-all, the last check's)
 slean-kernel-lean	nbe_bridge	FINGERPRINTS	thread-local	thread	emptied tables this thread's calls reuse, holding nothing between uses (what a constant's fingerprint is written with, emptied when it is taken)
 slean-kernel-lean	nbe_bridge	HELD	thread-local	thread	a statistic of this thread's calls, read only for a log (SLEAN_LOG=fast-kernel-all, the last check's)

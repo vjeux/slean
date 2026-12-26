@@ -311,6 +311,22 @@ fn collect_dups_aux(covered: &[u64], key: Obj, cands: &[Cand], acc: &mut Vec<Obj
     }
 }
 
+/// spec 014 FR102: the constants that several of the modules' `trees` have, each with the first module that has it and each other one.
+pub fn twice(trees: &[Obj]) -> Vec<(Name, [usize; 2])> {
+    let mut all = Vec::new();
+    for dup in &collect_duplicates(trees, &[]) {
+        let dup = dup.ctor().expect("a Duplicate");
+        let entries = LArray::<Obj>::cast_ref(dup.field(1)).as_slice();
+        let module = |e: &Obj| e.ctor().and_then(|e| e.field(1).unbox());
+        let modules: Vec<usize> = entries.iter().filter_map(module).collect();
+        let name = Name::cast_ref(dup.field(0));
+        if let Some((&first, others)) = modules.split_first() {
+            all.extend(others.iter().map(|&m| (name.clone(), [first, m])));
+        }
+    }
+    all
+}
+
 /// spec 015 FR73: a name of a module that the environment gives to another one
 /// (`Environment.getModuleIdxFor?`), so that the environment finds that module's declaration under
 /// it, or none: a helper the compiler named, which nothing reserves (`P.word._closed_0`), when another

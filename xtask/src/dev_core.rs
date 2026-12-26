@@ -225,7 +225,7 @@ fn read_only(dir: &Path) -> Result<(), String> {
 /// `lib` (a toolchain's `lib/lean`) without the files a library built from source left there
 /// (`--library-from-source`: each module's `.slean` and `.ilean`, and its marker), which a core
 /// beside them would leave read or stale; the directories they leave empty go too.
-fn without_module_files(lib: &Path) -> Result<(), String> {
+pub(crate) fn without_module_files(lib: &Path) -> Result<(), String> {
     let mut files = Vec::new();
     crate::util::walk(lib, &mut files);
     for f in &files {
