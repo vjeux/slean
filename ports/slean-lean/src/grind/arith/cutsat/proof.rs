@@ -363,33 +363,34 @@ fn empty_decls() -> EpochDecls {
 }
 
 /// The epoch's declarations, the decl map projected by `proj` holding `a` (by `ops`), or a fresh
-/// free variable declared for it (`declareInEpoch proj upd a`).
+/// free variable declared for it (`declareInEpoch proj upd a`). In place: the epochs, the epoch's declarations and the map are taken
+/// out of the exclusive state, since a table that somebody else holds as well is copied at each insertion.
 fn declare_in_epoch(
     m: &mut PM<'_>,
-    a: &lean_obj::Obj,
     find: impl Fn(&EpochDecls) -> Option<Expr>,
     insert: impl FnOnce(EpochDecls, Expr) -> EpochDecls,
 ) -> Res<Expr> {
-    {
-        let epoch = idx(m.ctx().epoch());
-        let ds = m
-            .inner_mut()
-            .with_state(|s| elem(s.decls().as_slice(), epoch, empty_decls));
-        if let Some(x) = find(&ds) {
-            return Ok(x);
-        }
-        let _ = a;
-        let x = fresh_fvar(m);
-        let x2 = x.clone();
-        m.inner_mut().state().update(move |s| {
-            let mut decls: Vec<EpochDecls> = s.decls().iter().cloned().collect();
-            if let Some(d) = decls.get_mut(epoch) {
-                *d = insert(d.clone(), x2);
-            }
-            s.with_decls(LArray::from_vec(decls))
-        });
-        Ok(x)
+    let epoch = idx(m.ctx().epoch());
+    let known = m
+        .inner_mut()
+        .with_state(|s| find(&elem(s.decls().as_slice(), epoch, empty_decls)));
+    if let Some(x) = known {
+        return Ok(x);
     }
+    let x = fresh_fvar(m);
+    let x2 = x.clone();
+    m.inner_mut().state().update(move |s| {
+        let insert = |mut decls: LArray<EpochDecls>| {
+            if epoch < decls.len() {
+                let mut all = decls.make_mut();
+                let ds = insert(all.take(epoch), x2);
+                all.set(epoch, ds);
+            }
+            decls
+        };
+        crate::core::rt::fields::modify_field_as(s, 1, |s| s.decls(), insert)
+    });
+    Ok(x)
 }
 
 fn poly_ops_instances() -> (lean_obj::Obj, lean_obj::Obj) {
@@ -450,7 +451,6 @@ fn mk_var_decl(m: &mut PM<'_>, x: &Nat) -> Res<Expr> {
     let x2 = x.clone();
     declare_in_epoch(
         m,
-        x.as_obj(),
         |ds| ds.var_decls().get(x).cloned(),
         move |ds, v| ds.update_var_decls(|mp| mp.insert(x2, v)),
     )
@@ -462,16 +462,14 @@ fn mk_poly_decl(m: &mut PM<'_>, p: &Poly) -> Res<Expr> {
     let p2 = p.clone();
     declare_in_epoch(
         m,
-        p.as_obj(),
         |ds| raw_find(ds.poly_decls().as_obj(), p.as_obj(), &inst),
         |ds, v| {
-            let mp = raw_insert(
-                ds.poly_decls().as_obj().clone(),
-                p2.into_obj(),
-                v,
-                &poly_ops_instances(),
-            );
-            ds.with_poly_decls(lean_types::lean_std::data::hash_map::basic::HashMap::from_obj(mp))
+            crate::core::rt::fields::modify_field(
+                ds,
+                1,
+                |ds| ds.poly_decls().as_obj(),
+                |map| raw_insert(map, p2.into_obj(), v, &inst),
+            )
         },
     )
 }
@@ -495,16 +493,14 @@ fn mk_expr_decl(m: &mut PM<'_>, e: &lean_types::init::data::int::linear::Expr) -
     let e2 = e.clone();
     declare_in_epoch(
         m,
-        e.as_obj(),
         |ds| raw_find(ds.expr_decls().as_obj(), e.as_obj(), &inst),
         |ds, v| {
-            let mp = raw_insert(
-                ds.expr_decls().as_obj().clone(),
-                e2.into_obj(),
-                v,
-                &expr_ops_instances(),
-            );
-            ds.with_expr_decls(lean_types::lean_std::data::hash_map::basic::HashMap::from_obj(mp))
+            crate::core::rt::fields::modify_field(
+                ds,
+                2,
+                |ds| ds.expr_decls().as_obj(),
+                |map| raw_insert(map, e2.into_obj(), v, &inst),
+            )
         },
     )
 }
@@ -536,12 +532,11 @@ fn mk_ring_decl(m: &mut PM<'_>, k: &lean_obj::Obj, poly: bool) -> Res<Expr> {
         )
     };
     let found = m.inner_mut().with_state(|s| {
-        let map = if poly {
-            s.ring_poly_decls().as_obj().clone()
-        } else {
-            s.ring_expr_decls().as_obj().clone()
+        let map = match poly {
+            true => s.ring_poly_decls().as_obj(),
+            false => s.ring_expr_decls().as_obj(),
         };
-        raw_find(&map, k, &inst)
+        raw_find(map, k, &inst)
     });
     if let Some(x) = found {
         return Ok(x);
@@ -549,16 +544,11 @@ fn mk_ring_decl(m: &mut PM<'_>, k: &lean_obj::Obj, poly: bool) -> Res<Expr> {
     let x = fresh_fvar(m);
     let (k2, x2) = (k.clone(), x.clone());
     m.inner_mut().state().update(move |s| {
-        if poly {
-            let mp = raw_insert(s.ring_poly_decls().as_obj().clone(), k2, x2, &inst);
-            s.with_ring_poly_decls(
-                lean_types::lean_std::data::hash_map::basic::HashMap::from_obj(mp),
-            )
-        } else {
-            let mp = raw_insert(s.ring_expr_decls().as_obj().clone(), k2, x2, &inst);
-            s.with_ring_expr_decls(
-                lean_types::lean_std::data::hash_map::basic::HashMap::from_obj(mp),
-            )
+        use crate::core::rt::fields::modify_field;
+        let insert = |map| raw_insert(map, k2, x2, &inst);
+        match poly {
+            true => modify_field(s, 2, |s| s.ring_poly_decls().as_obj(), insert),
+            false => modify_field(s, 3, |s| s.ring_expr_decls().as_obj(), insert),
         }
     });
     Ok(x)
@@ -2127,7 +2117,7 @@ mod dec_vars {
     use lean_types::prelude::*;
 
     pub struct St {
-        visited: std::collections::HashSet<usize>,
+        visited: slean_base::hash::table::FxHashSet<usize>,
         pub found: Vec<FVarId>,
     }
 
@@ -2293,7 +2283,7 @@ mod dec_vars {
     /// `UnsatProof.collectDecVars h`, run from an empty state.
     pub fn unsat(h: &UnsatProof) -> Vec<FVarId> {
         let mut st = St {
-            visited: std::collections::HashSet::new(),
+            visited: Default::default(),
             found: Vec::new(),
         };
         unsat_into(h, &mut st);

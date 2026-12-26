@@ -1,0 +1,12 @@
+exit 1
+a_computed_field_that_fails.lean:4:0: error: computed field Tree.text does not reduce for constructor Tree.leaf
+7
+6
+'first_eq' does not depend on any axioms
+a_computed_field_that_fails.lean:22:0: error: computed field B.text does not reduce for constructor B.leaf
+[8, 9, 5]
+8
+10
+a_computed_field_that_fails.lean:56:14: error(lean.unknownIdentifier): Unknown identifier `nobody`
+a_computed_field_that_fails.lean:51:0: warning: declaration uses `sorry`
+200

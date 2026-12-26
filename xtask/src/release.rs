@@ -3161,7 +3161,44 @@ fn smoke(
         ));
     }
     out.push("ok: `SLEAN_PACK=0 lake build` wrote .olean files".into());
+    // (the last of them, by itself: whatever a platform's linker does with it, all else has been said of the archive)
+    let lacking = work.join("lacking");
+    a_missing_library_is_named(&lacking, |dir| started(&bin_tool("lake"), &["build"], dir))
+        .map_err(|e| with_passed(&out, e))?;
+    out.push("ok: a link that lacks OpenSSL's `SHA256` says how to ask for it".into());
     Ok(out)
+}
+
+/// spec 035 FR48: where `lake` links a program that calls a function of OpenSSL's, by this platform's own linker, the link fails, and slean says below
+/// that linker's words which library has the function and which line asks for it. (Whether the machine has that library makes other words of it.)
+fn a_missing_library_is_named(
+    dir: &Path,
+    lake: impl FnOnce(&Path) -> Command,
+) -> Result<(), String> {
+    let lakefile = "name = \"lacking\"\ndefaultTargets = [\"lacking\"]\n[[lean_exe]]\nname = \"lacking\"\nroot = \"Main\"\n";
+    let main = "@[extern \"SHA256\"] opaque sha256 (a b c : USize) : USize\n\
+                def main (args : List String) : IO Unit := IO.println s!\"{sha256 args.length.toUSize 0 0}\"\n";
+    std::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+    for (file, text) in [("lakefile.toml", lakefile), ("Main.lean", main)] {
+        std::fs::write(dir.join(file), text).map_err(|e| format!("{file}: {e}"))?;
+    }
+    let ended = lake(dir).output();
+    let ended = ended.map_err(|e| format!("smoke `a missing library`: {e}"))?;
+    let said = String::from_utf8_lossy(&[ended.stdout, ended.stderr].concat()).into_owned();
+    let is = [
+        "error: `SHA256` is part of OpenSSL, ",
+        "error: `SHA256` looks like part of OpenSSL, ",
+    ];
+    let is_named = is.iter().any(|is| said.contains(is));
+    let has_its_line =
+        said.contains("lakefile.toml: `moreLinkArgs = [") && said.contains("\"-lcrypto\"]`");
+    match !ended.status.success() && is_named && has_its_line {
+        true => Ok(()),
+        false => Err(format!(
+            "smoke `a missing library`: {}, and not the line that asks for OpenSSL:\n{said}",
+            ended.status
+        )),
+    }
 }
 
 /// spec 028 DEC-3, spec 035 FR11: the toolchain's `cadical` started by itself in `dir`, as `bv_decide` starts the solver that `sat.solver`

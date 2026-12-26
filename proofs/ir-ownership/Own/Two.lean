@@ -8,6 +8,57 @@ namespace Own
 /-- A program with functions changed. -/
 def SameWorld (P Q : Prog) : Prop := Q.toWorld = P.toWorld
 
+section
+variable {P Q : Prog}
+
+/-- An expression does the same in both. -/
+theorem eval_world (hw : SameWorld P Q) {H e ex r} (h : Eval Q H e ex r) : Eval P H e ex r := by
+  have h1 : ∀ x, Q.const x = P.const x := fun x => by rw [hw]
+  have h2 : ∀ x, Q.lit x = P.lit x := fun x => by rw [hw]
+  cases h with
+  | const => rw [h1]; exact .const
+  | interp => rw [show Q.interp = P.interp by rw [hw]]; exact .interp
+  | papOnce => rw [h1]; exact .papOnce
+  | papHeld h => exact .papHeld (by rw [show P.sig = Q.sig by rw [hw]]; exact h)
+  | leafOnce => rw [h1]; exact .leafOnce
+  | pap h => rw [h2]; exact .pap h
+  | leaf h => rw [h2]; exact .leaf h
+  | imm => exact .imm
+  | ctor h => exact .ctor h
+  | frame h => exact .frame h
+  | reuseNew a b c => exact .reuseNew a b c
+  | reuse a b c d e => exact .reuse a b c d e
+  | reuseBad a b => exact .reuseBad a b
+  | reuseNone a b => exact .reuseNone a b
+  | reuseOther a b c => exact .reuseOther a b c
+  | proj a b c => exact .proj a b c
+  | projDead a b => exact .projDead a b
+  | projNone a b c => exact .projNone a b c
+  | projImm a => exact .projImm a
+  | elem a b c d => exact .elem a b c d
+  | elemElse a b c d => exact .elemElse a b c d
+  | elemElseDead a b c d => exact .elemElseDead a b c d
+  | elemDead a b => exact .elemDead a b
+  | elemImm a => exact .elemImm a
+  | scalar a b => exact .scalar a b
+  | scalarImm a => exact .scalarImm a
+  | scalarNone a => exact .scalarNone a
+  | scalarDead a b => exact .scalarDead a b
+  | boxed a b c => exact .boxed a b c
+  | boxedPtr a => exact .boxedPtr a
+  | unbox a b c => exact .unbox a b c
+  | unboxDead a b => exact .unboxDead a b
+  | unboxOther a b c => exact .unboxOther a b c
+  | unboxImm a => exact .unboxImm a
+  | num => exact .num
+  | small a => exact .small a
+  | smallPtr a => exact .smallPtr a
+  | isShared a b => exact .isShared a b
+  | isSharedDead a b => exact .isSharedDead a b
+  | isSharedImm a => exact .isSharedImm a
+
+end
+
 /-! ## Heaps -/
 
 /-- `H` with the references `d` more. -/

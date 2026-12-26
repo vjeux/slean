@@ -342,9 +342,11 @@ fn read_kept(r: &slean_record::Read) -> Option<bool> {
         Read::Option { .. } | Read::Source | Read::FreshIdBase | Read::TcCache { .. } => {
             Some(false)
         }
-        Read::Ext { .. } | Read::ExtKey { .. } | Read::Branch { .. } | Read::Const { .. } => {
-            Some(true)
-        }
+        Read::Ext { .. }
+        | Read::ExtKey { .. }
+        | Read::Branch { .. }
+        | Read::Realized { .. }
+        | Read::Const { .. } => Some(true),
         _ => None,
     }
 }

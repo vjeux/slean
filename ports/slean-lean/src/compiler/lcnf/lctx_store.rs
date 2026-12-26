@@ -39,6 +39,7 @@ const EMPTY: u32 = u32::MAX;
 
 /// One cell of a bucket: the next (older) cell in its bucket chain (`EMPTY` at the tail), the
 /// key's hash (`hash k`, kept to index and to skip unequal keys), the key and the value.
+#[derive(Clone)]
 struct Cell {
     next: u32,
     hash: u64,
@@ -50,6 +51,7 @@ struct Cell {
 /// indices into `cells`, head-of-`AssocList` first), and one contiguous cell arena with O(1) slot
 /// reuse. Every `insert`, `erase`, and `expand` preserves the exact bucket count and per-bucket
 /// cell order of Lean's `Std.HashMap`.
+#[derive(Clone)]
 pub struct MirrorMap {
     size: usize,
     heads: Vec<u32>,
@@ -296,6 +298,7 @@ fn slot(kind: Kind, pu: Purity) -> usize {
 }
 
 /// An `LCtx`'s six maps, in its field order.
+#[derive(Clone)]
 struct Maps([MirrorMap; 6]);
 
 impl Maps {
@@ -505,6 +508,18 @@ pub(crate) fn suspend<T>(m: &mut CompilerM<'_>, f: impl FnOnce(&mut CompilerM<'_
             st.maps = Some(maps);
         }
     });
+    r
+}
+
+/// Runs `f` and puts the run's state back as it was before, its local context with it.
+pub(crate) fn put_back<T>(m: &mut CompilerM<'_>, f: impl FnOnce(&mut CompilerM<'_>) -> T) -> T {
+    let maps = with_maps_ref(m, Maps::clone);
+    let state = m.get_state();
+    let r = f(m);
+    m.state().set(state);
+    if let Some(maps) = maps {
+        with_maps(m, |now| *now = maps);
+    }
     r
 }
 

@@ -496,7 +496,7 @@ fn annotation_arg(e: &Expr) -> Option<&Expr> {
 }
 /// `consumeTypeAnnotations` on a borrowed term: the term it reaches through the annotations at
 /// the head, borrowed from `e`.
-fn consume_type_annotations_ref(mut e: &Expr) -> &Expr {
+pub(crate) fn consume_type_annotations_ref(mut e: &Expr) -> &Expr {
     while let Some(a) = annotation_arg(e) {
         e = a;
     }

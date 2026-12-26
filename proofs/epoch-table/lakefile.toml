@@ -1,7 +1,8 @@
 name = "epochtable"
 defaultTargets = ["EpochTable", "tie"]
 
-# A table by numbers that is emptied by counting on (spec 027 FR47): its steps, and the proof that it answers as a map does.
+# Two tables by numbers (spec 027 FR47), one that is emptied by counting on and one whose places are only as large as says where a value
+# is: their steps, and the proofs that they answer as maps do.
 [[lean_lib]]
 name = "EpochTable"
 

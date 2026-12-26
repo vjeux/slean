@@ -25,7 +25,8 @@ theorem relabel_ok (h : Sat P H F top W gv α e p) {s o'} (hal : Alive p s)
     (h8 : o'.untouched = (p.get s).untouched)
     (himm : o'.immediate = true → ∃ n, α s = .imm n ∧ ∀ t, o'.tag = some t → (n, 0) = t)
     (htag : o'.immediate = false → ∀ t, o'.tag = some t → ∃ a c, α s = .ptr a ∧ H a = some c ∧ c.tag = t)
-    (h9 : o'.asked = (p.get s).asked ∧ o'.boxed = (p.get s).boxed := by exact ⟨rfl, rfl⟩) :
+    (h9 : o'.asked = (p.get s).asked ∧ o'.boxed = (p.get s).boxed := by exact ⟨rfl, rfl⟩)
+    (h10 : o'.once = (p.get s).once := by rfl) :
     Sat P H F top W gv α e (p.setObj s o') := by
   have hs := hal.lt
   have hal' : ∀ t, Alive (p.setObj s o') t → Alive p t := fun t =>
@@ -49,7 +50,7 @@ theorem relabel_ok (h : Sat P H F top W gv α e p) {s o'} (hal : Alive p s)
     by_cases e : t = s
     · subst e; rw [p.get_setObj_same hs]
       refine ⟨himm, by rw [h4]; exact ok.pers, by rw [h3]; exact ok.outer, by rw [h2]; exact hl, ?_,
-        fun _ => htag, ?_, by rw [h9.1]; exact ok.asked, fun _ => by rw [h9.2]; exact ok.boxed hal⟩
+        fun _ => htag, ?_, by rw [h9.1]; exact ok.asked, fun _ => by rw [h9.2]; exact ok.boxed hal, by rw [h10, h1]; exact ok.once⟩
       · rw [h5, h6, h1]; exact ok.opened
       · rw [h7]; intro _ i w hw; simpa using ok.slot hal i w hw
     · rw [p.get_setObj_ne e]
@@ -65,7 +66,7 @@ theorem not_alone (h : Sat P H F top W gv α e p) {s a c} (ha : α s = .ptr a) (
   have hal' : Alive p l := alive_setObj (o := { p.get s with own := 0, lenders := [] })
     (fun _ => .base (by simp [Obj.base, ho])) (fun l hl => by cases hl) hal
   rcases ((h.objs s hs).lend l hl).2 hal' a ha with ⟨d, hd, hr⟩ | hp
-  · exact (h.without hs ha hc h1 ho hal).2 d hd hr
+  · exact (h.without hs ha hc h1 ho hal).2 d hd hr.reach
   · have h2 := h.one hs ha hc h1 ho
     exact not_prot h.inv (rest := W.rest) h.rest_le hc (by omega) h2.2.1 h2.2.2.1 hp
 

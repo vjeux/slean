@@ -25,6 +25,21 @@ pub fn may_be_made(last: Option<&str>) -> bool {
 ///
 /// (Whether a name can be one shows its last part: [`may_be_made`].)
 pub fn made_for(parts: &[Part<'_>]) -> Option<Vec<usize>> {
+    before_it_was_made(parts, |of, at| drop(of.drain(..=at)))
+}
+
+/// The function whose code is in a function that Lean's compiler makes, if it makes one of the name `parts`: `f`, by its parts' places, as
+/// in [`made_for`], but `g` for the copy `g._at_.f.spec_0`.
+pub fn made_of(parts: &[Part<'_>]) -> Option<Vec<usize>> {
+    before_it_was_made(parts, |of, at| of.truncate(at))
+}
+
+/// What's left of the name `parts` without all that the compiler added. `copy` takes the one of a copy's two functions that's asked for: it
+/// gets the name without the `spec_0`, and the place of its `_at_`.
+fn before_it_was_made(
+    parts: &[Part<'_>],
+    copy: impl Fn(&mut Vec<usize>, usize),
+) -> Option<Vec<usize>> {
     let text = |i: usize| parts[i].as_str().unwrap_or_default();
     let is_its = |i: usize| {
         let part = text(i);
@@ -47,7 +62,7 @@ pub fn made_for(parts: &[Part<'_>]) -> Option<Vec<usize>> {
             of.remove(end - 1);
         } else if let Some(at) = specialized_for(&of[..end], &text) {
             of.remove(end - 1);
-            of.drain(..=at);
+            copy(&mut of, at);
         } else {
             return made.then_some(of);
         }
@@ -191,6 +206,25 @@ mod tests {
             ),
         ] {
             assert_eq!(of(name), Some(parts(f)), "{name}");
+        }
+        for (name, f) in [
+            (
+                "f._redArg._@.M.36._hygCtx._hyg.3",
+                "f._@.M.36._hygCtx._hyg.3",
+            ),
+            (
+                "List.mapTR.loop._at_.M.f._redArg.spec_10._lam_1",
+                "List.mapTR.loop",
+            ),
+            ("g._at_.h._at_.f.spec_0.spec_1", "g"),
+            (
+                "g._@.M.1._hygCtx._hyg.2._at_.f._@.M.12._hygCtx._hyg.2.spec_1._closed_1",
+                "g._@.M.1._hygCtx._hyg.2",
+            ),
+        ] {
+            let name_parts = parts(name);
+            let of = made_of(&name_parts).map(|of| of.iter().map(|&i| name_parts[i]).collect());
+            assert_eq!(of, Some(parts(f)), "{name}");
         }
         for name in [
             "",

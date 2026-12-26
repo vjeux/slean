@@ -11,6 +11,7 @@
 //! the toolchain's IR for this link ([`crate::jit::shim`]): on Linux it's within the program, and else a library that the
 //! executable needs beside it.
 
+pub mod bundled;
 /// What a command of the C compiler's says.
 mod driver;
 /// What a host's linker and libraries may lack of stock Lean's.
@@ -167,11 +168,11 @@ fn may_have_a_main(cc: &str, link: &Link, loaded: &[Loaded]) -> Result<bool, Str
             .split(' ')
             .any(|flag| flag.strip_prefix("-l") == Some(name))
     };
-    for (_, files) in link.elsewhere.iter().filter(|(name, _)| !of_c(name)) {
+    for library in link.elsewhere.iter().filter(|l| !of_c(&l.name)) {
         let mut found = None;
-        for file in files {
+        for file in &library.files {
             if found.is_none() {
-                found = owed::found(cc, &[], file)?;
+                found = self::found(cc, &[], file)?;
             }
         }
         if found.is_none_or(|file| may(&load(&file))) {
@@ -478,9 +479,12 @@ pub struct Planned {
 }
 
 impl Planned {
-    /// What's to be said besides when the command doesn't end well.
-    pub fn when_it_fails(&self) -> Option<&str> {
-        self.owed.when_it_fails().or(self.no_unwinder.as_deref())
+    /// What's to be said besides when the command doesn't end well, which `asked` runs by `cc`.
+    pub fn when_it_fails(&self, cc: &str, asked: bundled::Asked<'_>) -> Option<String> {
+        let known = self.owed.when_it_fails().or(self.no_unwinder.as_deref());
+        known
+            .map(str::to_string)
+            .or_else(|| bundled::of_a_link(cc, &self.args, asked))
     }
 
     /// spec 035 FR45: the link by `cc`, with an unwinder where nobody names one and slean's static runtime or its `own` code needs
@@ -508,6 +512,18 @@ impl Planned {
             .map_err(|e| format!("{}: {e}", file.display()))?;
         Ok(vec![format!("@{}", file.display())])
     }
+}
+
+/// The file of the library `name` (`libssl.so`), which a link by `cc` finds that looks in `dirs`, too. An error where the compiler can't be asked.
+fn found(cc: &str, dirs: &[PathBuf], name: &str) -> Result<Option<PathBuf>, String> {
+    let named = dirs.iter().map(|d| d.join(name)).find(|p| p.is_file());
+    if named.is_some() {
+        return Ok(named);
+    }
+    let mut asked = std::process::Command::new(cc);
+    let says = slean_base::asked::answer(asked.arg(format!("-print-file-name={name}")))?;
+    let file = PathBuf::from(String::from_utf8_lossy(&says.stdout).trim());
+    Ok(file.is_absolute().then_some(file))
 }
 
 /// spec 035 FR43: what the C compiler `cc` is told besides the command `args` ([`Planned::args`]) of a program's link, so that `lld`
@@ -597,6 +613,12 @@ impl<E> From<String> for Stopped<E> {
     fn from(why: String) -> Self {
         Stopped::Why(why)
     }
+}
+
+/// spec 017 FR77: whether the C compiler that's given `args` makes one file with them, in which and beside which nobody looks for its name
+/// ([`Command::is_of_one_file`]).
+pub fn is_of_one_file(args: &[String]) -> bool {
+    Command::read(&driver::expanded(args)).is_of_one_file()
 }
 
 /// spec 035 FR10, FR41: the command `args` of the C compiler as slean's toolchain runs it: one that links a program over Lean's
@@ -774,8 +796,16 @@ struct Link {
     patterns: Vec<String>,
     /// The names that `-l` gives.
     libraries: Vec<String>,
-    /// Those of them that none of the link's directories has, the system's, with the files that each can be in; on Windows each, with none.
-    elsewhere: Vec<(String, Vec<String>)>,
+    elsewhere: Vec<Elsewhere>,
+}
+
+/// A library that `-l` gives and that none of the link's directories has, the system's; on Windows each that it gives.
+struct Elsewhere {
+    name: String,
+    /// The files that it can be in. (None on Windows.)
+    files: Vec<String>,
+    /// How many of the link's files stand before it.
+    before: usize,
 }
 
 impl Link {
@@ -812,8 +842,14 @@ impl Parser<'_> {
     /// where each function comes from; they aren't read.)
     fn library(&mut self, name: &str) {
         self.link.libraries.push(name.to_string());
+        let before = self.link.inputs.len();
+        let elsewhere = |files| Elsewhere {
+            name: name.to_string(),
+            files,
+            before,
+        };
         if cfg!(windows) {
-            self.link.elsewhere.push((name.to_string(), Vec::new()));
+            self.link.elsewhere.push(elsewhere(Vec::new()));
             return;
         }
         let files = match name.strip_prefix(':') {
@@ -832,7 +868,7 @@ impl Parser<'_> {
         match found {
             Some(path) => self.add(path, false, self.whole),
             None if files.iter().any(|f| self.lib_dir.join(f).is_file()) => {}
-            None => self.link.elsewhere.push((name.to_string(), files)),
+            None => self.link.elsewhere.push(elsewhere(files)),
         }
     }
 

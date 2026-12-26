@@ -16,7 +16,7 @@ use crate::terms::{mk_const, name};
 use crate::trace::{self, Class, Piece};
 use crate::{
     ArenaCtx, Checker, FxHashMap, FxHashSet, R, Throw, Transparency, canonicalizer, eqv_key_of,
-    error, infer, inst,
+    error, infer, inst, typing,
 };
 pub use problem::{Constraint, Justification, Why, list, max_abs, min_abs, nonzero_minimum};
 use problem::{Elimination, Linear, Next, Problem};
@@ -437,7 +437,7 @@ fn push_not<C: ArenaCtx>(chk: &mut Checker<'_, C>, h: ExprId, p: ExprId) -> R<Op
         [Piece::Text("pushing negation: "), Piece::Term(p)]
     });
     if let ExprView::Pi(_, t, b, _) = chk.st.expr_view(p) {
-        let props = (infer::is_prop(chk, t)?, infer::is_prop(chk, b)?);
+        let props = (typing::is_prop(chk, t)?, typing::is_prop(chk, b)?);
         if props != (true, true) {
             return Ok(None);
         }
@@ -1149,8 +1149,8 @@ impl Run {
             });
             if let ExprView::Pi(_, x, y, _) = chk.st.expr_view(t) {
                 if chk.st.expr(y).loose_bvar_range() == 0
-                    && infer::is_prop(chk, x)?
-                    && infer::is_prop(chk, y)?
+                    && typing::is_prop(chk, x)?
+                    && typing::is_prop(chk, y)?
                 {
                     let d = decidable(chk, x);
                     h = app(chk, name!("Decidable.not_or_of_imp"), &[x, y, d, h]);
@@ -1235,7 +1235,7 @@ impl Run {
                 (name!("Subtype"), name!("Subtype.property")),
             ] {
                 if let Some(a) = match_app_meta(chk, t, c, 2) {
-                    let u = infer::get_level(chk, a[0])?;
+                    let u = typing::get_level(chk, a[0])?;
                     sort = Some(app_at(chk, lemma, &[u], &[a[0], a[1], h]));
                     break;
                 }

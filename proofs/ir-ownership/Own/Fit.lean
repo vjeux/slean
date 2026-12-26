@@ -42,10 +42,11 @@ theorem copy_ok {H : Heap} {rest : Nat → Nat} {p q : St} {α' : Nat → V} {a 
     (h1 : o'.immediate = o.immediate) (h2 : o'.persistent = o.persistent) (h3 : o'.lenders = o.lenders) (h4 : o'.tag = o.tag)
     (h5 : o'.slots = o.slots)
     (h6 : o'.opened = true → 0 < o'.own ∧ ∀ c, α a = .ptr c → ∃ d, H c = some d ∧ d.count = 1 ∧ F c = Lent o'.masked d.fields)
-    (h7 : o'.outer = true → ∀ c, α a = .ptr c → Prot H F rest c) (h8 : o'.asked = o.asked ∧ o'.boxed = o.boxed := by exact ⟨rfl, rfl⟩) :
+    (h7 : o'.outer = true → ∀ c, α a = .ptr c → Prot H F rest c) (h8 : o'.asked = o.asked ∧ o'.boxed = o.boxed := by exact ⟨rfl, rfl⟩)
+    (h9 : o'.once = true → 0 < o'.own ∧ ∀ c, α a = .ptr c → ∃ d, H c = some d ∧ d.count = 1 := by exact fun h => (by cases h)) :
     ObjOk H F rest α' q b o' := by
   refine ⟨by rw [h1, h4, hb]; exact ok.imm, by rw [h2, hb]; exact ok.pers, by rw [hb]; exact h7, ?_, by rw [hb]; exact h6, ?_, ?_,
-    by rw [h8.1, hb]; exact ok.asked, by rw [h8.2, hb]; exact fun h => ok.boxed (hal h)⟩
+    by rw [h8.1, hb]; exact ok.asked, by rw [h8.2, hb]; exact fun h => ok.boxed (hal h), by rw [hb]; exact h9⟩
   · rw [h3, hb]; intro l hl
     obtain ⟨h8, h9⟩ := ok.lend l hl
     exact ⟨by omega, fun h10 c hc => by simp only [Kept, hα l h8]; exact h9 (hal' l h8 h10) c hc⟩
@@ -72,7 +73,7 @@ theorem fit_num (h : Fit P s Hv H' e e' F top W α) (k) :
     (fun _ _ => rfl) (fun a c h1 h2 => by rw [h1] at h2; cases h2) (fun a ha => ?_) (by simp) ?_).1 (.push' rfl rfl)
   · obtain ⟨h1, _⟩ := hs.priv a ha; exact ⟨by simp, by simp, h1⟩
   · refine ⟨fun _ => ⟨k, by simp, fun t ht => by cases ht; rfl⟩, by simp, fun _ a ha => by simp at ha, by simp, by simp, by simp,
-      fun _ i w hw => by simp [lookup] at hw, by simp, by simp⟩
+      fun _ i w hw => by simp [lookup] at hw, by simp, by simp, by simp⟩
 
 /-- An object nobody counts gets another name. -/
 theorem fit_uncounted (h : Fit P s Hv H' e e' F top W α) {a} (ha : a < s.p.objs.length) (hu : uncounted s.p a = true) :
@@ -101,17 +102,17 @@ theorem fit_uncounted (h : Fit P s Hv H' e e' F top W α) {a} (ha : a < s.p.objs
     · right; simp [e1]
   · obtain ⟨h1, _, _, _, h5⟩ := hs.priv b hb; exact ⟨by simp, h5 a ha, h1⟩
   · refine copy_ok ok (fun _ => hal) (fun l hl h1 => h1.push (lenders_lt hs) hl) (by simp) (fun t ht => upd_ne _ _ (by omega))
-      (by simp) rfl rfl rfl rfl rfl hop fun _ c hc => ⟨c, .inr (hp c hc), .refl c⟩
+      (by simp) rfl rfl rfl rfl rfl hop (fun _ c hc => ⟨c, .inr (hp c hc), .refl c⟩) (h9 := fun h1 => ⟨Nat.one_pos, (ok.once h1).2⟩)
 
 /-- The function's reference to an object, or none, goes under another name. -/
 theorem fit_split (h : Fit P s Hv H' e e' F top W α) {a} (ha : a < s.p.objs.length) (hu : uncounted s.p a = false)
     (hno : (s.p.get a).opened = false) (hun : (s.p.get a).untouched = true → (s.p.get a).own = 0) :
-    Fit P { s with p := ((s.p.setObj a { s.p.get a with own := (s.p.get a).own - min 1 (s.p.get a).own }).push
+    Fit P { s with p := ((s.p.setObj a { s.p.get a with own := (s.p.get a).own - min 1 (s.p.get a).own, once := false }).push
       { s.p.get a with own := min 1 (s.p.get a).own }) } Hv H' e e' F top W (upd α s.p.objs.length (α a)) := by
   have hs := h.sat
   have ok := hs.objs a ha
   have hal2 : ∀ {m n : Nat}, m ≤ (s.p.get a).own → n ≤ (s.p.get a).own → ∀ {t},
-      Alive ((s.p.setObj a { s.p.get a with own := m }).push { s.p.get a with own := n }) t →
+      Alive ((s.p.setObj a { s.p.get a with own := m, once := false }).push { s.p.get a with own := n }) t →
       (t < s.p.objs.length → Alive s.p t) ∧ (t = s.p.objs.length → Alive s.p a) := by
     intro m n hm hn t ht
     have hle : ∀ k, k ≤ (s.p.get a).own → ({ s.p.get a with own := k } : Obj).base = true → Alive s.p a := fun k hk hb => by
@@ -122,7 +123,7 @@ theorem fit_split (h : Fit P s Hv H' e e' F top W α) {a} (ha : a < s.p.objs.len
       · exact .inl (.inl (.inr hb))
       · exact .inl (.inr hb)
       · exact .inr hb
-    have len : (s.p.setObj a { s.p.get a with own := m }).objs.length = s.p.objs.length := by simp
+    have len : (s.p.setObj a { s.p.get a with own := m, once := false }).objs.length = s.p.objs.length := by simp
     induction ht with
     | @base t hb =>
       rw [St.get_push, len] at hb
@@ -143,17 +144,23 @@ theorem fit_split (h : Fit P s Hv H' e e' F top W α) {a} (ha : a < s.p.objs.len
         exact .lent hl' (ih.1 (lenders_lt hs t h1 l hl'))
       · rw [ite_eq_left e1] at hl
         exact .lent hl (ih.1 (lenders_lt hs a ha l hl))
-  have copy : ∀ {m n : Nat}, m ≤ (s.p.get a).own → n ≤ (s.p.get a).own →
-      ObjOk Hv F W.rest (upd α s.p.objs.length (α a)) ((s.p.setObj a { s.p.get a with own := m }).push { s.p.get a with own := n })
-        s.p.objs.length { s.p.get a with own := n } := fun hm hn =>
+  have copy : ∀ {m n : Nat}, m ≤ (s.p.get a).own → n ≤ (s.p.get a).own → n = min 1 (s.p.get a).own →
+      ObjOk Hv F W.rest (upd α s.p.objs.length (α a)) ((s.p.setObj a { s.p.get a with own := m, once := false }).push { s.p.get a with own := n })
+        s.p.objs.length { s.p.get a with own := n } := fun hm hn he =>
     copy_ok ok (fun h1 => (hal2 hm hn h1).2 rfl) (fun l hl h1 => (hal2 hm hn h1).1 hl) (by simp) (fun t ht => upd_ne _ _ (by omega))
-      (by simp) rfl rfl rfl rfl rfl (fun h1 => by simp [hno] at h1) fun h1 => ok.outer h1
+      (by simp) rfl rfl rfl rfl rfl (fun h1 => by simp [hno] at h1) (fun h1 => ok.outer h1)
+      (h9 := fun h1 => ⟨by have := (ok.once h1).1; simp only; omega, (ok.once h1).2⟩)
   simp only [uncounted, Bool.or_eq_false_iff] at hu
   by_cases h0 : (s.p.get a).own = 0
   · -- borrowed
-    have e1 : s.p.setObj a { s.p.get a with own := (s.p.get a).own - min 1 (s.p.get a).own } = s.p := by
+    have e1 : s.p.setObj a { s.p.get a with own := (s.p.get a).own - min 1 (s.p.get a).own, once := false } = s.p := by
       rw [h0]
-      have : ({ s.p.get a with own := 0 - min 1 0 } : Obj) = s.p.get a := by rw [show 0 - min 1 0 = 0 from rfl, ← h0]
+      have : ({ s.p.get a with own := 0 - min 1 0, once := false } : Obj) = s.p.get a := by
+        have h1 : (s.p.get a).once = false := by
+          cases h1 : (s.p.get a).once with
+          | false => rfl
+          | true => have := (ok.once h1).1; omega
+        rw [show 0 - min 1 0 = 0 from rfl, ← h0, ← h1]
       rw [this]; show ({ s.p with objs := s.p.objs.set a ((s.p.objs[a]?).getD {}) } : St) = s.p
       have : s.p.objs.set a ((s.p.objs[a]?).getD {}) = s.p.objs := by
         apply List.ext_getElem?; intro i
@@ -162,7 +169,7 @@ theorem fit_split (h : Fit P s Hv H' e e' F top W α) {a} (ha : a < s.p.objs.len
         · rw [List.getElem?_set_ne (Ne.symm e2)]
       simp only [this]
     have e2 : min 1 (s.p.get a).own = 0 := by rw [h0]; rfl
-    have hc := copy (m := (s.p.get a).own - min 1 (s.p.get a).own) (n := min 1 (s.p.get a).own) (by omega) (by omega)
+    have hc := copy (m := (s.p.get a).own - min 1 (s.p.get a).own) (n := min 1 (s.p.get a).own) (by omega) (by omega) rfl
     rw [e1] at hc ⊢
     exact h.step (push_zero hs e2 (fun b hb => (hs.priv b hb).2.2.2.2 a ha)
       (fun b d hp hb hne => hs.nameless hp hb hne a ha) hc) (.push' rfl rfl)
@@ -174,9 +181,9 @@ theorem fit_split (h : Fit P s Hv H' e e' F top W α) {a} (ha : a < s.p.objs.len
       | true => exact absurd (hun h1) h0
     have hnp : ∀ b, W.priv b → α a ≠ .ptr b := fun b hb e => by
       have := (hs.priv b hb).2.2.2.2 a ha e; rw [hun] at this; cases this
-    have s1 : Sat P Hv F top W [α a] α e (s.p.setObj a { s.p.get a with own := (s.p.get a).own - 1 }) := by
-      have hl : ∀ {t}, Alive (s.p.setObj a { s.p.get a with own := (s.p.get a).own - 1 }) t → Alive s.p t := fun {t} h1 => by
-        refine alive_setObj (o := { s.p.get a with own := (s.p.get a).own - 1 }) (fun hb => ?_) (fun l h1 h2 => .lent h1 h2) h1
+    have s1 : Sat P Hv F top W [α a] α e (s.p.setObj a { s.p.get a with own := (s.p.get a).own - 1, once := false }) := by
+      have hl : ∀ {t}, Alive (s.p.setObj a { s.p.get a with own := (s.p.get a).own - 1, once := false }) t → Alive s.p t := fun {t} h1 => by
+        refine alive_setObj (o := { s.p.get a with own := (s.p.get a).own - 1, once := false }) (fun hb => ?_) (fun l h1 h2 => .lent h1 h2) h1
         refine .base ?_
         simp only [Obj.base, Bool.or_eq_true, decide_eq_true_eq] at hb ⊢
         rcases hb with ((hb | hb) | hb) | hb
@@ -185,7 +192,7 @@ theorem fit_split (h : Fit P s Hv H' e e' F top W α) {a} (ha : a < s.p.objs.len
         · exact .inl (.inr hb)
         · exact .inr hb
       refine ⟨hs.inv.congr fun b => ?_, ?_, by simpa using hs.env, ?_, hs.const, ?_⟩
-      · have := held_setObj (p := s.p) (α := α) (o := { s.p.get a with own := (s.p.get a).own - 1 }) (a := b) ha
+      · have := held_setObj (p := s.p) (α := α) (o := { s.p.get a with own := (s.p.get a).own - 1, once := false }) (a := b) ha
         simp only [cnt]
         by_cases e3 : α a = .ptr b
         · simp only [e3, ite_true] at this ⊢; omega
@@ -196,25 +203,25 @@ theorem fit_split (h : Fit P s Hv H' e e' F top W α) {a} (ha : a < s.p.objs.len
       · intro t ht
         simp only [St.len_setObj] at ht
         have okt := hs.objs t ht
-        have hlend : ∀ l, l ∈ (s.p.get t).lenders → l < (s.p.setObj a { s.p.get a with own := (s.p.get a).own - 1 }).objs.length ∧
-            (Alive (s.p.setObj a { s.p.get a with own := (s.p.get a).own - 1 }) l → ∀ a, α t = .ptr a → Kept Hv F W.rest α l a) :=
+        have hlend : ∀ l, l ∈ (s.p.get t).lenders → l < (s.p.setObj a { s.p.get a with own := (s.p.get a).own - 1, once := false }).objs.length ∧
+            (Alive (s.p.setObj a { s.p.get a with own := (s.p.get a).own - 1, once := false }) l → ∀ a, α t = .ptr a → Kept Hv F W.rest α l a) :=
           fun l h3 => by obtain ⟨h4, h5⟩ := okt.lend l h3; exact ⟨by simpa using h4, fun h6 => h5 (hl h6)⟩
         by_cases e3 : t = a
         · subst e3; rw [St.get_setObj_same _ ht]
-          exact okt.ghost rfl rfl rfl rfl rfl hl (by simp) (fun _ h => h) hlend fun h3 => by rw [show ({ s.p.get t with own := (s.p.get t).own - 1 } : Obj).opened = _ from rfl, hno] at h3; cases h3
+          exact okt.ghost rfl rfl rfl rfl rfl hl (by simp) (fun _ h => h) hlend fun h3 => by rw [show ({ s.p.get t with own := (s.p.get t).own - 1, once := false } : Obj).opened = _ from rfl, hno] at h3; cases h3
         · rw [St.get_setObj_ne _ e3]
           exact okt.ghost rfl rfl rfl rfl rfl hl (by simp) (fun _ h => h) hlend okt.opened
       · intro b hb
         obtain ⟨h3, h4, h5, h6, h7⟩ := hs.priv b hb
         refine ⟨h3, h4, h5, ?_, fun t ht e => (s.p.untouched_setObj (by rfl) t).trans (h7 t (by simpa using ht) e)⟩
         simp only [List.mem_singleton]; exact fun e3 => hnp b hb e3.symm
-    refine h.step ?_ (.push' rfl (q := s.p.setObj a { s.p.get a with own := (s.p.get a).own - 1 }) (by simp))
+    refine h.step ?_ (.push' rfl (q := s.p.setObj a { s.p.get a with own := (s.p.get a).own - 1, once := false }) (by simp))
     have := (push_ok (gv' := []) s1 (v := α a) (o := { s.p.get a with own := 1 }) (s1.inv.congr fun b => ?_) (fun _ _ h => h)
       (fun _ _ => rfl) (fun a c h1 h2 => by rw [h1] at h2; cases h2) (fun b hb => ?_) (fun b _ hb _ _ => hnp b hb) ?_).1
     · simpa using this
     · simp only [cnt]; omega
     · exact ⟨by simp, fun e => absurd e (hnp b hb), (s1.priv b hb).1⟩
-    · have := copy (m := (s.p.get a).own - 1) (n := 1) (by omega) (by omega)
+    · have := copy (m := (s.p.get a).own - 1) (n := 1) (by omega) (by omega) (by omega)
       simpa using this
 
 /-- The lent fields named in another order. -/

@@ -87,7 +87,7 @@ pub fn get_const_unfold_eqn_for_q(
                     .map_err(|e| e.into_obj())
             },
         );
-        crate::meta::realize::exports::realize_const(m, decl_name, name.clone(), act.into_obj())?;
+        crate::meta::realize::realize_const(m, decl_name, name.clone(), act.into_obj())?;
         Ok(lean_types::Option::some(name))
     }
 }

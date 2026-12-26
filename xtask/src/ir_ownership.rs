@@ -178,7 +178,7 @@ struct Checkers {
 }
 
 /// How many theorems the proofs end in, each printed with the axioms it rests on.
-const THEOREMS: usize = 8;
+const THEOREMS: usize = 10;
 
 /// Copies the project's sources from `from` to `to`, refusing a proof that is none.
 fn copy_sources(from: &Path, to: &Path) -> Result<(), String> {
@@ -249,6 +249,8 @@ struct Tied {
     changes_yes: usize,
     /// Functions that both the first check and the proved one refuse, for a promise put in on purpose.
     refused: usize,
+    /// Calls that go to the second form of a C function that changes an array (FR18), in functions that both say yes to.
+    once: usize,
 }
 
 impl std::iter::Sum for Tied {
@@ -261,6 +263,7 @@ impl std::iter::Sum for Tied {
             changes: a.changes + b.changes,
             changes_yes: a.changes_yes + b.changes_yes,
             refused: a.refused + b.refused,
+            once: a.once + b.once,
         })
     }
 }
@@ -295,6 +298,7 @@ fn tied(out: &str) -> Result<Tied, String> {
     let &[refused, _] = fourth.as_slice() else {
         return Err(format!("no comparison of the promises:\n{out}"));
     };
+    let once = numbers("second forms: ").map_or(0, |n| n[0]);
     if different + different2 + different3 > 0 {
         return Err(format!(
             "slean's checks and the proved ones differ on {different} functions, the second on {different2}, \
@@ -310,6 +314,7 @@ fn tied(out: &str) -> Result<Tied, String> {
         changes,
         changes_yes,
         refused,
+        once,
     })
 }
 
@@ -417,9 +422,28 @@ fn passes_as_expected(damage: &Path, t: Result<Tied, String>) -> Result<String, 
     ))
 }
 
+/// The fewest calls of `Init` that change an array and needn't ask whether anything else holds it (FR18), on each path (580 in a library,
+/// 620 in an executable, 471 just in time when this was written).
+const ONCE: usize = 400;
+
+/// What the comparison `t` of the checks on `path` says; an error when fewer such calls than [`ONCE`] are found.
+fn functions_as_expected(path: &str, t: Result<Tied, String>) -> Result<String, String> {
+    let t = t?;
+    if t.once < ONCE {
+        return Err(format!(
+            "{path}: of the calls that change an array {} needn't ask whether anything else holds it, {ONCE} at least expected",
+            t.once
+        ));
+    }
+    Ok(format!(
+        "{path}: slean's checker says yes to {} functions of {}, and the proved one to each; {} calls change an array that is held once",
+        t.yes, t.functions, t.once
+    ))
+}
+
 /// The fewest promises put in on purpose in `Init` that are right, and that are wrong (39,193 and 39,797 when this was
-/// written): that a function takes or returns something held once, or that one it calls does. With fewer, or with none of
-/// one kind, the comparison would say little of the rules they need.
+/// written): that a function takes or returns something held once, or that one it calls does, or that it changes an array which is
+/// held once. With fewer, or with none of one kind, the comparison would say little of the rules they need.
 const PROMISES: [usize; 2] = [20_000, 20_000];
 
 /// The comparison of the checks on functions with promises put in on purpose: each that slean refuses, the proved check
@@ -579,11 +603,8 @@ pub fn run(stock: &Path) -> Result<(), String> {
         if let Err(e) = as_expected(path, &said) {
             red.push(format!("{name}: {e}"));
         }
-        match tie(&checkers, &dump, &dir) {
-            Ok(t) => println!(
-                "ir-ownership: {name}: slean's checker says yes to {} functions of {}, and the proved one to each",
-                t.yes, t.functions
-            ),
+        match functions_as_expected(path, tie(&checkers, &dump, &dir)) {
+            Ok(told) => println!("ir-ownership: {told}"),
             Err(e) => red.push(e),
         }
         if path == "exe" {
@@ -725,6 +746,15 @@ mod tests {
             assert!(expected(REUSES, LOOPS, COUNTS, Ok(accepts)).is_err());
         }
         let _ = std::fs::remove_file(&file);
+
+        // calls that change an array which is held once: enough of them
+        let once = |calls: usize| {
+            let more = format!("second forms: {calls} calls in 7 functions\n");
+            functions_as_expected("lib", tied(&(out(0, 0, 0) + &more)))
+        };
+        assert!(once(ONCE).unwrap().contains(&format!("{ONCE} calls")));
+        assert!(once(ONCE - 1).unwrap_err().contains("lib: "));
+        assert!(functions_as_expected("lib", tied(&out(0, 0, 0))).is_err());
 
         // promises put in on purpose: enough right ones and wrong ones, and none that only slean refuses
         let promises = |yes: usize, refused: usize, no: usize| {

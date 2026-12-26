@@ -253,8 +253,8 @@ unsafe fn free_entries(
     }
 }
 
-/// An overlay's own entries without its base ([`Local::into_parts`]): kept between sessions on
-/// one store, they are put back with [`Local::from_parts`].
+/// An overlay's own entries without its base ([`Local::leave`]): kept between sessions on one store,
+/// they are taken up again by [`Local::from_parts`].
 #[derive(Default)]
 pub struct LocalParts {
     names: Vec<NameNode>,
@@ -297,35 +297,11 @@ impl Drop for LocalParts {
 }
 
 impl<'a> Local<'a> {
-    /// The overlay's own entries, to keep for a later session on the same store
-    /// ([`Local::from_parts`]).
-    pub fn into_parts(mut self) -> LocalParts {
-        LocalParts {
-            names: std::mem::take(&mut self.names),
-            name_idx: std::mem::replace(&mut self.name_idx, IdTable::spent()),
-            strs: std::mem::take(&mut self.strs),
-            str_idx: std::mem::take(&mut self.str_idx),
-            levels: std::mem::take(&mut self.levels),
-            level_idx: std::mem::replace(&mut self.level_idx, IdTable::spent()),
-            lists: std::mem::take(&mut self.lists),
-            list_idx: std::mem::replace(&mut self.list_idx, IdTable::spent()),
-            exprs: std::mem::take(&mut self.exprs),
-            colds: std::mem::take(&mut self.colds),
-            expr_idx: std::mem::replace(&mut self.expr_idx, IdTable::spent()),
-            nats: std::mem::take(&mut self.nats),
-            nat_idx: std::mem::take(&mut self.nat_idx),
-            mdatas: std::mem::take(&mut self.mdatas),
-            mdata_idx: std::mem::take(&mut self.mdata_idx),
-            syntaxes: std::mem::take(&mut self.syntaxes),
-            syntax_idx: std::mem::take(&mut self.syntax_idx),
-            substs: std::mem::take(&mut self.substs),
-            eqv: std::mem::take(&mut self.eqv),
-        }
-    }
-
     /// The overlay `parts` on `base`: the store they were made on, or that store grown since (a
-    /// store keeps its ids, spec 014 FR8).
-    pub fn from_parts(base: &'a Frozen, mut parts: LocalParts) -> Local<'a> {
+    /// store keeps its ids, spec 014 FR8). `parts` holds nothing from then on, until
+    /// [`Local::leave`] puts them back: each table goes from its place there to its place here, once.
+    #[inline]
+    pub fn from_parts(base: &'a Frozen, parts: &mut LocalParts) -> Local<'a> {
         Local {
             base,
             names: std::mem::take(&mut parts.names),
@@ -348,6 +324,31 @@ impl<'a> Local<'a> {
             substs: std::mem::take(&mut parts.substs),
             eqv: std::mem::take(&mut parts.eqv),
         }
+    }
+
+    /// The overlay's own entries back into `parts`, to keep for a later session on the same store.
+    /// The overlay is of no use from then on.
+    #[inline]
+    pub fn leave(&mut self, parts: &mut LocalParts) {
+        parts.names = std::mem::take(&mut self.names);
+        parts.name_idx = std::mem::replace(&mut self.name_idx, IdTable::spent());
+        parts.strs = std::mem::take(&mut self.strs);
+        parts.str_idx = std::mem::take(&mut self.str_idx);
+        parts.levels = std::mem::take(&mut self.levels);
+        parts.level_idx = std::mem::replace(&mut self.level_idx, IdTable::spent());
+        parts.lists = std::mem::take(&mut self.lists);
+        parts.list_idx = std::mem::replace(&mut self.list_idx, IdTable::spent());
+        parts.exprs = std::mem::take(&mut self.exprs);
+        parts.colds = std::mem::take(&mut self.colds);
+        parts.expr_idx = std::mem::replace(&mut self.expr_idx, IdTable::spent());
+        parts.nats = std::mem::take(&mut self.nats);
+        parts.nat_idx = std::mem::take(&mut self.nat_idx);
+        parts.mdatas = std::mem::take(&mut self.mdatas);
+        parts.mdata_idx = std::mem::take(&mut self.mdata_idx);
+        parts.syntaxes = std::mem::take(&mut self.syntaxes);
+        parts.syntax_idx = std::mem::take(&mut self.syntax_idx);
+        parts.substs = std::mem::take(&mut self.substs);
+        parts.eqv = std::mem::take(&mut self.eqv);
     }
 }
 
@@ -700,8 +701,9 @@ mod tests {
         let p = l.mk_param(u);
         let ls = l.intern_levels(&[p]);
         let e = l.mk_sort(p);
-        let parts = l.into_parts();
-        let mut l = Local::from_parts(&base, parts);
+        let mut parts = LocalParts::default();
+        l.leave(&mut parts);
+        let mut l = Local::from_parts(&base, &mut parts);
         assert_eq!(l.mk_name_from_dotted("u.v"), u);
         assert_eq!(l.mk_param(u), p);
         assert_eq!(l.intern_levels(&[p]), ls);

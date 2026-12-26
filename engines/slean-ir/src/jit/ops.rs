@@ -32,6 +32,8 @@ pub(super) enum Code {
 pub(super) struct Args<'a> {
     pub values: &'a [ir::Value],
     pub known: &'a [Known],
+    /// Whether nothing else holds the array that it changes, so that nobody asks for its count (spec 048 FR18, [`super::Jit::once`]).
+    pub once: bool,
 }
 
 impl std::ops::Index<usize> for Args<'_> {
@@ -197,20 +199,20 @@ pub(super) fn code(f: CFn) -> Option<Code> {
             },
             ArrayOp::Get => |t, a| t.array_get(a[0], a[1], a[2], true, a.known(2).small),
             ArrayOp::GetBorrowed => |t, a| t.array_get(a[0], a[1], a[2], false, a.known(2).small),
-            ArrayOp::USet => |t, a| t.array_uset(a[0], a[1], a[2]),
+            ArrayOp::USet => |t, a| t.array_uset(a[0], a[1], a[2], a.once),
             ArrayOp::FSet => |t, a| {
                 let i = t.unbox_small(a[1]);
-                t.array_uset(a[0], i, a[2])
+                t.array_uset(a[0], i, a[2], a.once)
             },
-            ArrayOp::Set => |t, a| t.array_set(a[0], a[1], a[2], a.known(1).small),
-            ArrayOp::USwap => |t, a| t.array_uswap(a[0], a[1], a[2]),
+            ArrayOp::Set => |t, a| t.array_set(a[0], a[1], a[2], a.known(1).small, a.once),
+            ArrayOp::USwap => |t, a| t.array_uswap(a[0], a[1], a[2], a.once),
             ArrayOp::FSwap => |t, a| {
                 let (i, j) = (t.unbox_small(a[1]), t.unbox_small(a[2]));
-                t.array_uswap(a[0], i, j)
+                t.array_uswap(a[0], i, j, a.once)
             },
             ArrayOp::Swap => |t, a| {
                 let small = a.known(1).small && a.known(2).small;
-                t.array_swap(a[0], a[1], a[2], small)
+                t.array_swap(a[0], [a[1], a[2]], small, a.once)
             },
             ArrayOp::Push | ArrayOp::Pop | ArrayOp::Empty => return None,
         },
@@ -760,9 +762,21 @@ impl Translator<'_, '_> {
         slow_name: &str,
         fast: impl FnOnce(&mut Self, ir::Value, ir::Value) -> ir::Value,
     ) -> ir::Value {
+        let slow = |t: &mut Self| t.call_c(slow_name, &[a, b], &[types::I64, types::I64], ty);
+        self.where_small(&[(a, small[0]), (b, small[1])], ty, |t| fast(t, a, b), slow)
+    }
+
+    /// Emits `if words are all scalars { fast } else { otherwise }` ([`Self::scalars`]) and returns the result, of type `ty`.
+    pub(super) fn where_small(
+        &mut self,
+        words: &[(ir::Value, bool)],
+        ty: ir::Type,
+        fast: impl FnOnce(&mut Self) -> ir::Value,
+        otherwise: impl FnOnce(&mut Self) -> ir::Value,
+    ) -> ir::Value {
         let counts = std::mem::take(&mut self.slow_counts);
-        let Some(scalar) = self.scalars(&[(a, small[0]), (b, small[1])]) else {
-            return fast(self, a, b);
+        let Some(scalar) = self.scalars(words) else {
+            return fast(self);
         };
         let fast_blk = self.b.create_block();
         let slow = self.b.create_block();
@@ -771,10 +785,10 @@ impl Translator<'_, '_> {
         self.b.set_cold_block(slow);
         self.b.ins().brif(scalar, fast_blk, &[], slow, &[]);
         self.b.switch_to_block(fast_blk);
-        let v = fast(self, a, b);
+        let v = fast(self);
         self.b.ins().jump(join, &[v.into()]);
         self.b.switch_to_block(slow);
-        let v = self.call_c(slow_name, &[a, b], &[types::I64, types::I64], ty);
+        let v = otherwise(self);
         self.cold_code(|t| t.count_all(&counts));
         self.b.ins().jump(join, &[v.into()]);
         self.b.switch_to_block(join);
@@ -1181,7 +1195,7 @@ impl Translator<'_, '_> {
     fn scalar_array(&mut self, ty: ir::Type, op: ScalarsOp, args: &Args) -> ir::Value {
         use ScalarsOp as S;
         let a = args[0];
-        let small = args.known(1).small;
+        let (small, once) = (args.known(1).small, args.once);
         match op {
             S::Size => self.b.ins().load(types::I64, NOTRAP, a, 8),
             S::BytesSize | S::FloatsSize => {
@@ -1198,14 +1212,14 @@ impl Translator<'_, '_> {
                 self.b.ins().load(ty, NOTRAP, p, 24)
             }
             S::BytesGet | S::FloatsGet => self.scalars_get(ty, a, args[1], small),
-            S::BytesUSet | S::FloatsUSet => self.scalars_uset(ty, a, args[1], args[2]),
+            S::BytesUSet | S::FloatsUSet => self.scalars_uset(a, args[1], args[2], once),
             S::BytesFSet | S::FloatsFSet => {
                 let i = self.unbox_small(args[1]);
-                self.scalars_uset(ty, a, i, args[2])
+                self.scalars_uset(a, i, args[2], once)
             }
-            S::BytesSet | S::FloatsSet => self.scalars_set(ty, a, args[1], args[2], small),
-            S::BytesPush => self.scalars_push(ty, "lean_byte_array_push", a, args[1]),
-            S::FloatsPush => self.scalars_push(ty, "lean_float_array_push", a, args[1]),
+            S::BytesSet | S::FloatsSet => self.scalars_set(a, args[1], args[2], small, once),
+            S::BytesPush => self.scalars_push("lean_byte_array_push", a, args[1], once),
+            S::FloatsPush => self.scalars_push("lean_float_array_push", a, args[1], once),
             S::BytesEmpty | S::FloatsEmpty => unreachable!("a call"),
         }
     }
@@ -1258,13 +1272,20 @@ impl Translator<'_, '_> {
     }
 
     /// `lean_byte_array_uset`, `lean_float_array_uset`: in place where nobody else holds `a`, else in a copy.
-    fn scalars_uset(
-        &mut self,
-        ty: ir::Type,
-        a: ir::Value,
-        i: ir::Value,
-        v: ir::Value,
-    ) -> ir::Value {
+    /// `once`: nothing else holds `a` ([`Args::once`]), as in the functions below.
+    fn scalars_uset(&mut self, a: ir::Value, i: ir::Value, v: ir::Value, once: bool) -> ir::Value {
+        let r = match once {
+            true => a,
+            false => self.ensure_exclusive_scalars(a),
+        };
+        let ty = self.b.func.dfg.value_type(v);
+        let p = self.scalar_at(ty, r, i);
+        self.b.ins().store(NOTRAP, v, p, 24);
+        r
+    }
+
+    /// `lean_sarray_ensure_exclusive`.
+    fn ensure_exclusive_scalars(&mut self, a: ir::Value) -> ir::Value {
         let excl = self.is_exclusive(a);
         let copy = self.b.create_block();
         let join = self.b.create_block();
@@ -1277,19 +1298,17 @@ impl Translator<'_, '_> {
         let own = self.call_c("lean_copy_sarray_nonlinear", &[a, cap], &words, types::I64);
         self.b.ins().jump(join, &[own.into()]);
         self.b.switch_to_block(join);
-        let p = self.scalar_at(ty, r, i);
-        self.b.ins().store(NOTRAP, v, p, 24);
         r
     }
 
     /// `lean_byte_array_set`, `lean_float_array_set`: `a` itself where `i` is no index.
     fn scalars_set(
         &mut self,
-        ty: ir::Type,
         a: ir::Value,
         i: ir::Value,
         v: ir::Value,
         small: bool,
+        once: bool,
     ) -> ir::Value {
         let (is_in, at) = self.is_in_scalars(a, i, small);
         let ok = self.b.create_block();
@@ -1297,7 +1316,7 @@ impl Translator<'_, '_> {
         let r = self.b.append_block_param(join, types::I64);
         self.b.ins().brif(is_in, ok, &[], join, &[a.into()]);
         self.b.switch_to_block(ok);
-        let own = self.scalars_uset(ty, a, at, v);
+        let own = self.scalars_uset(a, at, v, once);
         self.b.ins().jump(join, &[own.into()]);
         self.b.switch_to_block(join);
         r
@@ -1307,16 +1326,20 @@ impl Translator<'_, '_> {
     /// place (`m_data[m_size++] = v`); any other goes through the runtime's function `by`, which copies or grows it.
     fn scalars_push(
         &mut self,
-        ty: ir::Type,
         by: &'static str,
         a: ir::Value,
         v: ir::Value,
+        once: bool,
     ) -> ir::Value {
-        let excl = self.is_exclusive(a);
+        let ty = self.b.func.dfg.value_type(v);
+        let excl = (!once).then(|| self.is_exclusive(a));
         let size = self.b.ins().load(types::I64, NOTRAP, a, 8);
         let cap = self.b.ins().load(types::I64, NOTRAP, a, 16);
         let room = self.b.ins().icmp(IntCC::UnsignedLessThan, size, cap);
-        let fast = self.b.ins().band(excl, room);
+        let fast = match excl {
+            None => room,
+            Some(excl) => self.b.ins().band(excl, room),
+        };
         let in_place = self.b.create_block();
         let slow = self.b.create_block();
         let join = self.b.create_block();
@@ -1358,8 +1381,11 @@ impl Translator<'_, '_> {
     }
 
     /// `lean_array_uset`, the new element stored before the old one is released (spec 015 FR45).
-    fn array_uset(&mut self, a: ir::Value, i: ir::Value, v: ir::Value) -> ir::Value {
-        let r = self.ensure_exclusive_array(a);
+    fn array_uset(&mut self, a: ir::Value, i: ir::Value, v: ir::Value, once: bool) -> ir::Value {
+        let r = match once {
+            true => a,
+            false => self.ensure_exclusive_array(a),
+        };
         let off = self.b.ins().ishl_imm_u(i, 3);
         let p = self.b.ins().iadd(r, off);
         let old = self.b.ins().load(types::I64, NOTRAP, p, 24);
@@ -1370,7 +1396,14 @@ impl Translator<'_, '_> {
 
     /// `lean_array_set`.
     /// `small`: the index is known small (spec 047 FR3, as [`Self::array_get`]).
-    fn array_set(&mut self, a: ir::Value, i: ir::Value, v: ir::Value, small: bool) -> ir::Value {
+    fn array_set(
+        &mut self,
+        a: ir::Value,
+        i: ir::Value,
+        v: ir::Value,
+        small: bool,
+        once: bool,
+    ) -> ir::Value {
         let check = self.b.create_block();
         let ok = self.b.create_block();
         let panic = self.b.create_block();
@@ -1390,7 +1423,7 @@ impl Translator<'_, '_> {
         let inb = self.b.ins().icmp(IntCC::UnsignedLessThan, idx, size);
         self.b.ins().brif(inb, ok, &[], panic, &[]);
         self.b.switch_to_block(ok);
-        let res = self.array_uset(a, idx, v);
+        let res = self.array_uset(a, idx, v, once);
         self.b.ins().jump(join, &[res.into()]);
         self.b.switch_to_block(panic);
         let res = self.call_c(
@@ -1406,8 +1439,11 @@ impl Translator<'_, '_> {
     }
 
     /// `lean_array_uswap`.
-    fn array_uswap(&mut self, a: ir::Value, i: ir::Value, j: ir::Value) -> ir::Value {
-        let r = self.ensure_exclusive_array(a);
+    fn array_uswap(&mut self, a: ir::Value, i: ir::Value, j: ir::Value, once: bool) -> ir::Value {
+        let r = match once {
+            true => a,
+            false => self.ensure_exclusive_array(a),
+        };
         let oi = self.b.ins().ishl_imm_u(i, 3);
         let oj = self.b.ins().ishl_imm_u(j, 3);
         let pi = self.b.ins().iadd(r, oi);
@@ -1421,7 +1457,13 @@ impl Translator<'_, '_> {
 
     /// `lean_array_swap`.
     /// `small`: both indices are known small (spec 047 FR3, as [`Self::array_get`]).
-    fn array_swap(&mut self, a: ir::Value, i: ir::Value, j: ir::Value, small: bool) -> ir::Value {
+    fn array_swap(
+        &mut self,
+        a: ir::Value,
+        [i, j]: [ir::Value; 2],
+        small: bool,
+        once: bool,
+    ) -> ir::Value {
         let check = self.b.create_block();
         let ok = self.b.create_block();
         let join = self.b.create_block();
@@ -1442,7 +1484,7 @@ impl Translator<'_, '_> {
         let inb = self.b.ins().band(ini, inj);
         self.b.ins().brif(inb, ok, &[], join, &[a.into()]);
         self.b.switch_to_block(ok);
-        let res = self.array_uswap(a, ui, uj);
+        let res = self.array_uswap(a, ui, uj, once);
         self.b.ins().jump(join, &[res.into()]);
         self.b.switch_to_block(join);
         r

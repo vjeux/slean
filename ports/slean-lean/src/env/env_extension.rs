@@ -382,18 +382,26 @@ pub fn is_tagged_ref(
             let s = get_state_unrecorded(tag_default, pext, environment, mode, decl);
             TreeSet::<Name>::cast_ref(s.snd()).contains(quick_cmp, decl)
         }
-        Some(m) => {
-            let entries =
-                module_entries(tag_default(), pext, environment, &m, OLeanLevel::Exported);
-            let entries = crate::env::pack_read::built(entries);
-            bin_search(
-                &entries,
-                |a| quick_lt(Name::cast_ref(a), decl),
-                |a| quick_lt(decl, Name::cast_ref(a)),
-            )
-            .is_some()
-        }
+        Some(m) => is_tagged_in(ext, environment, &m, decl),
     }
+}
+
+/// [`is_tagged`] for a declaration of the module `m`, also for one that it keeps to itself.
+pub fn is_tagged_in(ext: &Obj, environment: &LeanEnvironment, m: &Nat, decl: &Name) -> bool {
+    let entries = module_entries(
+        tag_default(),
+        simple(ext),
+        environment,
+        m,
+        OLeanLevel::Exported,
+    );
+    let entries = crate::env::pack_read::built(entries);
+    bin_search(
+        &entries,
+        |a| quick_lt(Name::cast_ref(a), decl),
+        |a| quick_lt(decl, Name::cast_ref(a)),
+    )
+    .is_some()
 }
 
 /// `MapDeclarationExtension.insert ext env declName val allowOverwrite`.

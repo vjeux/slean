@@ -1918,6 +1918,53 @@ fn a_masked_index_is_small_and_compared_with_a_size_as_numbers() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// spec 015 FR116: a change of an array that nothing else holds doesn't ask for its count, so the function calls the runtime's copy once
+/// for each change that has to ask, and for no other. The first change of an array that a function is given asks; those behind it don't,
+/// where the function only reads the array in between.
+#[test]
+fn an_array_that_nothing_else_holds_is_changed_without_asking() {
+    let src = "@[noinline] def Tpkg.other (a : Array Nat) : Nat := a.size + 1\n\
+               @[noinline] def Tpkg.quarter (s : Vector UInt32 4) : Vector UInt32 4 :=\n\
+               \x20 let s := s.set 0 (s[0] + s[1])\n\
+               \x20 let s := s.set 1 (s[2] ^^^ s[0])\n\
+               \x20 s.set 2 (s[1] + s[3])\n\
+               @[noinline] def Tpkg.fresh (n : Nat) : Array Nat :=\n\
+               \x20 let a := (Array.emptyWithCapacity 3).push n |>.push n\n\
+               \x20 (a.set! 1 (a[0]! + 1)).swapIfInBounds 0 1\n\
+               @[noinline] def Tpkg.lent (n : Nat) (a : Array Nat) : Array Nat × Nat :=\n\
+               \x20 let a := a.push n\n\
+               \x20 let k := Tpkg.other a\n\
+               \x20 (a.pop.set! 1 k, k)\n\
+               @[noinline] def Tpkg.kept (n : Nat) (s : Vector Nat 4) : Vector Nat 4 × Vector Nat 4 :=\n\
+               \x20 let s := s.set 0 n\n\
+               \x20 (s.set 1 n, s)\n\
+               @[noinline] def Tpkg.bytes (b : ByteArray) : ByteArray :=\n\
+               \x20 let b := b.push 7\n\
+               \x20 let b := b.set! 1 (b.get! 0 + 1)\n\
+               \x20 b.push 3\n";
+    let (dir, exe) = module_object_of("heldonce", src);
+    let (objects, scalars) = (
+        "lean_copy_expand_array_nonlinear",
+        "lean_copy_sarray_nonlinear",
+    );
+    for (f, copy, asks) in [
+        ("quarter", objects, 1),
+        // (made here: no change asks)
+        ("fresh", objects, 0),
+        // (whoever borrowed it may have counted it, and `pop`, a call, gives one that nothing else holds)
+        ("lent", objects, 0),
+        // (it's returned as well)
+        ("kept", objects, 2),
+        // (a `push` gives one, too)
+        ("bytes", scalars, 0),
+    ] {
+        let sym = format!("lp_tpkg_Tpkg_{f}");
+        let copies = relocation_offsets(&exe, &sym, copy).len();
+        assert_eq!(copies, asks, "{f}: how many changes ask");
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// How many instructions of x86-64 `code` are `op r64, r64`, `op`'s first byte for a register to a register or memory: REX.W, the
 /// opcode either way round, a ModRM byte with mod 11.
 fn register_ops(code: &[u8], op: u8) -> usize {
@@ -3402,4 +3449,71 @@ fn a_wrapper_taking_an_array_returns_its_constructor_in_memory() {
     let [want, got] = reference_and_ir_outcomes("array-entry", &src);
     assert_eq!(want.1, "1939 2794\n");
     assert_eq!(got, want);
+}
+
+/// spec 035 FR49: a program starts with all of `Lean` initialized where Lean's compiler has it so, and only there: the C and the IR
+/// of a module ask for the same of the two functions, for each way that a module can import another one. `meta import Lean`, for a macro,
+/// made a program take 60 ms to start where stock Lean's takes 2.
+#[test]
+fn a_program_initializes_lean_where_its_c_does() {
+    let Ok(sysroot) = slean_test_env::stock_toolchain() else {
+        return;
+    };
+    let dir = std::env::temp_dir().join(format!("slean-ir-exe-uses-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let json = "Lean.Data.Json.Basic";
+    // Modules that import one of `Lean`'s, and ones that import these.
+    let mut modules: Vec<(String, String)> = [
+        ("Plain", format!("module\nimport {json}\n")),
+        ("Public", format!("module\npublic import {json}\n")),
+        ("Meta", format!("module\nmeta import {json}\n")),
+        ("MetaPublic", format!("module\npublic meta import {json}\n")),
+        ("Outside", format!("import {json}\n")),
+        ("OutsideMeta", "import Meta\n".to_string()),
+    ]
+    .map(|(m, text)| (m.to_string(), text))
+    .to_vec();
+    for how in ["", "public ", "meta ", "public meta ", "all", "meta all"] {
+        for m in ["Plain", "Public", "Meta", "MetaPublic"] {
+            let (before, all) = match how.strip_suffix("all") {
+                Some(before) => (before, "all "),
+                None => (how, ""),
+            };
+            let name = format!("M_{}{m}", how.replace(' ', "_"));
+            modules.push((name, format!("module\n{before}import {all}{m}\n")));
+        }
+    }
+    let search: Vec<PathBuf> = vec![dir.clone(), sysroot.join("lib").join("lean")];
+    slean_ir::abi::load_toolchain(&Toolchain::at(&sysroot)).expect("load libleanshared");
+    let mut all = 0;
+    for (m, imports) in &modules {
+        let public = match imports.starts_with("module") {
+            true => "public ",
+            false => "",
+        };
+        let text = format!("{imports}{public}def {m}.x : Nat := 1\n");
+        std::fs::write(dir.join(format!("{m}.lean")), text).unwrap();
+        let [olean, c, lean] = ["olean", "c", "lean"].map(|x| format!("{m}.{x}"));
+        run(Command::new(sysroot.join("bin").join("lean"))
+            .args(["-o", &olean, "-c", &c, &lean])
+            .current_dir(&dir)
+            .env("LEAN_PATH", &dir));
+        let object = dir.join(format!("{m}.o"));
+        let name = slean_ir::name::Name::from_dotted(m);
+        slean_ir::exe_object::module_object(&name, &search, &object, None)
+            .unwrap_or_else(|e| panic!("{m}: {e}"));
+        let c = std::fs::read_to_string(dir.join(c)).unwrap();
+        let in_c = c.contains("lean_initialize();");
+        assert_ne!(in_c, c.contains("lean_initialize_runtime_module();"), "{m}");
+        let in_object = names_symbol(&object, "lean_initialize");
+        assert_eq!(in_object, in_c, "{m}: {imports}");
+        all += usize::from(in_c);
+    }
+    assert!(
+        (8..=modules.len() - 8).contains(&all),
+        "{all} of {}",
+        modules.len()
+    );
+    let _ = std::fs::remove_dir_all(&dir);
 }

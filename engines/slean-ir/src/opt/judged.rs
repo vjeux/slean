@@ -78,6 +78,25 @@ impl Judged {
         })
     }
 
+    /// spec 048 FR18: the calls, by the variables that they are bound to, that take an array which nothing else holds and return it
+    /// changed. Its count is 1 there, whatever the index is, so what runs in such a call's place needs not ask for it. Of the
+    /// function as it is, not of what a pass makes of it.
+    pub fn once(&self, sigs: &Sigs) -> FxSet<VarId> {
+        let told = |f: &Name| sigs(f).map(own::Sig::reading);
+        let once = own::once(&self.decl, &self.frame, &told);
+        if once.is_empty() {
+            return once;
+        }
+        match own::certify_once(&self.decl, &self.frame, &once, &told) {
+            Ok(_) => once,
+            Err(why) => {
+                let name = self.decl.name();
+                slean_base::logln!("jit", "once: {name} refused: {why}");
+                FxSet::default()
+            }
+        }
+    }
+
     /// `new`, which a pass made of this function: this one is right, and `new` does what it does. `granted`: what is taken for
     /// granted of the functions of C's that it calls.
     pub fn same(
@@ -308,6 +327,7 @@ mod tests {
                 held: Vec::new(),
                 held_ret: false,
                 element: (f == "M.element").then_some(Element { array, default }),
+                on_array: None,
                 counted: false,
             })
         };
@@ -739,6 +759,7 @@ mod tests {
                 c: false,
                 ret: IrType::Object,
                 element: None,
+                on_array: None,
                 counted: false,
             })
         };

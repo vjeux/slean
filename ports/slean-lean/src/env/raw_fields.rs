@@ -109,7 +109,7 @@ pub static ALWAYS: [Field; 5] = [
 ];
 
 /// The fields told of besides in a process that records what commands read.
-pub static RECORDING: [Field; 34] = [
+pub static RECORDING: [Field; 37] = [
     // `constants`
     of::<kinds::KernelEnvironment>(0, kernel_environment_constants),
     // `extGens` and `trackedGen`, and `declChangeLog`, `recordingConstGen`, `constAddedGens` and `constGen`: what Lean counts
@@ -119,6 +119,11 @@ pub static RECORDING: [Field; 34] = [
     of::<kinds::LeanEnvironment>(10, environment_counts),
     of::<kinds::LeanEnvironment>(11, environment_counts),
     of::<kinds::LeanEnvironment>(12, environment_counts),
+    // `asyncConstsMap`, `localRealizationCtxMap` and `allRealizations`: a program that Lean specializes a function of its library for
+    // (`realizeValue`) reads these itself
+    of::<kinds::LeanEnvironment>(3, environment_parts),
+    of::<kinds::LeanEnvironment>(6, environment_parts),
+    of::<kinds::LeanEnvironment>(7, environment_parts),
     // `source` and `positions`
     of::<lean_types::lean::data::position::kinds::FileMap>(0, file_map),
     of::<lean_types::lean::data::position::kinds::FileMap>(1, file_map),
@@ -194,7 +199,7 @@ fn environment_server_states(o: &Obj) {
     }
 }
 
-/// What Lean counts in the environment ([`counted`](crate::env::environment::counted)): a declaration more or less moves nearly all of it,
+/// What Lean counts in the environment ([`left`](crate::reuse::left)): a declaration more or less moves nearly all of it,
 /// and Lean's own code asks only whether an instance that was found once can be given again. So no edit is told by it, and a program that
 /// asks is elaborated again after each.
 fn kernel_environment_counts(o: &Obj) {
@@ -204,6 +209,13 @@ fn kernel_environment_counts(o: &Obj) {
 }
 
 fn environment_counts(o: &Obj) {
+    if slean_record::active() && crate::env::environment::is_env(o) {
+        read_of_the_file(Reads::Unseen);
+    }
+}
+
+/// Lean's own code goes through ports, which record what they read there by its name. Who loads the whole of it sees everything in it.
+fn environment_parts(o: &Obj) {
     if slean_record::active() && crate::env::environment::is_env(o) {
         read_of_the_file(Reads::Unseen);
     }

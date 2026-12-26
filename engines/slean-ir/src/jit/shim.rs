@@ -263,7 +263,7 @@ fn initialized_modules(
 ) -> Result<Vec<ModuleInfo>, String> {
     let init_of =
         |m: &Name, pkg: Option<&str>| crate::name::module_init_fn_name(m, pkg, IrPhases::All);
-    let headers: FxMap<&Name, (Option<&str>, &[(Name, bool)])> = env
+    let headers: FxMap<&Name, (Option<&str>, &[(Name, [bool; 3])])> = env
         .module_headers()
         .map(|(m, pkg, imports)| (m, (pkg, imports)))
         .collect();

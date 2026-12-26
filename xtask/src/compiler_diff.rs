@@ -22,7 +22,8 @@ pub const USAGE: &str = "  compiler-diff [--slean <lean>] [--reference <lean>] [
       (compiled as a module of its own directory); both repeatable. With neither: a deterministic
       sample of N (default 40) modules spread over all of these (Init, Std, Lean, Lake and the programs), some of the
       compiler's own modules, and the regression inputs in ports/slean-lean/tests/compiler/diff. Fails on any
-      difference or failed compile.
+      failed compile and any difference but those that the oracle's data/differences.txt has (`compiler-diff <module>  # <section> | ...`),
+      and on one of these that isn't there any more.
 ";
 
 /// Compiler modules always in the default sample: the code generator compiling itself.
@@ -223,6 +224,18 @@ fn compare(
     Ok((diffs, notes))
 }
 
+/// spec 040 FR88: the section of DIFFERENCES.md for the module `module`, whose files differ by `diffs`, where the oracle's
+/// `data/differences.txt` has it with all that's said of them there but their sizes, in this order, with ` & ` between two. Any other
+/// difference of such a module is new.
+fn known(list: &str, module: &str, diffs: &[String]) -> Option<String> {
+    let entries = slean_oracle::deferred::parse(list);
+    let entry = entries.get(&("compiler-diff".to_string(), module.to_string()))?;
+    let (section, what) = entry.split_once(" | ")?;
+    let of_sizes = |line: &&String| line.contains(" bytes, first difference at byte ");
+    let said = diffs.iter().filter(|l| !of_sizes(l)).map(String::as_str);
+    said.eq(what.split(" & ")).then(|| section.to_string())
+}
+
 /// What a note says of a module that is right by the shipped one.
 const AS_SHIPPED: &str = "(spec 023 FR69)";
 
@@ -366,6 +379,12 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     );
     let (mut same, mut failed) = (0, 0);
     let (mut differ, mut proofs, mut numbers, mut shipped) = (0, 0, 0, 0);
+    let mut listed = 0;
+    let list = slean_oracle::differences::LIST;
+    let is_listed = |m: &str| {
+        let entries = slean_oracle::deferred::parse(list);
+        entries.contains_key(&("compiler-diff".to_string(), m.to_string()))
+    };
     for ((m, _, _), r) in items.iter().zip(results) {
         if let Ok((_, notes)) = &r {
             for line in notes {
@@ -377,7 +396,17 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             shipped += noted(AS_SHIPPED);
         }
         match r.map(|(d, _)| d) {
+            Ok(d) if d.is_empty() && is_listed(m) => {
+                differ += 1;
+                println!(
+                    "{m}: listed in data/differences.txt, and it's the reference's: take it out of the list"
+                );
+            }
             Ok(d) if d.is_empty() => same += 1,
+            Ok(d) if let Some(section) = known(list, m, &d) => {
+                listed += 1;
+                println!("{m}: other files, as DIFFERENCES.md says ({section})");
+            }
             Ok(d) => {
                 differ += 1;
                 for line in d {
@@ -391,7 +420,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         }
     }
     println!(
-        "compiler-diff: {} modules, {same} the reference's, {differ} differ, {failed} failed ({proofs} with other proofs of theorems, {numbers} with other numbers of free variables, {shipped} as shipped and not as written again)",
+        "compiler-diff: {} modules, {same} the reference's, {listed} other ones as DIFFERENCES.md says, {differ} differ, {failed} failed ({proofs} with other proofs of theorems, {numbers} with other numbers of free variables, {shipped} as shipped and not as written again)",
         items.len()
     );
     if differ + failed > 0 {
@@ -402,7 +431,36 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
 
 #[cfg(test)]
 mod tests {
-    use super::{SHIPPED, is_as_shipped, sample};
+    use super::{SHIPPED, is_as_shipped, known, sample};
+
+    /// spec 040 FR88: a module whose files differ as its entry says is known, whatever sizes they have; one with another difference, or
+    /// with one more, isn't, nor one that no entry names.
+    #[test]
+    fn a_module_with_other_code_is_known_by_all_that_differs() {
+        let list = "compiler-diff M  # A section | M: other code: f & M.olean: the entries of X\n";
+        let of = |module: &str, lines: &[&str]| {
+            let lines: Vec<String> = lines.iter().map(|l| l.to_string()).collect();
+            known(list, module, &lines)
+        };
+        let (size, code) = (
+            "M.c: 5 vs 6 bytes, first difference at byte 2",
+            "M: other code: f",
+        );
+        let entries = "M.olean: the entries of X";
+        assert_eq!(
+            of("M", &[size, code, entries]).as_deref(),
+            Some("A section")
+        );
+        for (module, lines) in [
+            ("N", &[size, code, entries][..]),
+            ("M", &[size, code]),
+            ("M", &[size, "M: other code: f, g", entries]),
+            ("M", &[code, entries, "M.ilean: written by slean only"]),
+            ("M", &[size]),
+        ] {
+            assert_eq!(of(module, lines), None, "{module}: {lines:?}");
+        }
+    }
 
     /// spec 023 FR69: the default corpus spreads over the sources and keeps the compiler's own
     /// modules.

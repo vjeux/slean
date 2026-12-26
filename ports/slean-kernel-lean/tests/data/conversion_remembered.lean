@@ -198,3 +198,61 @@ run_meta do
   check "a field of a variable: the other compared, learned" (inLet fun x => [cheap (field 0 x), learn, equal (field 1 x) one])
   check "a field of a variable: compared, learned" (inLet fun x => [cheap (field 1 x), learn, equal (field 1 x) one])
   check "a field of its value: the other compared, learned" [cheap (field 0 value), learn, equal (field 1 value) one]
+
+/-! ## What a reduction passes
+
+A lambda applied to arguments that a step of a reduction makes is a term like any other, whose form is kept. Asked for after that as it's written
+here, it's met reduced: as it was before `s = t` was found. -/
+
+run_meta do
+  let f := mkLambda `n .default nat (castFuns gQ)
+  let two := mkLambda `n .default nat (mkApp f (.bvar 0))
+  for (n, value) in [(`passes, f), (`passesTwo, two)] do
+    addDecl (.defnDecl { name := n, levelParams := [], type := fn, value, hints := .abbrev, safety := .safe })
+  let step := mkLambda `n .default nat (mkLambda `i .default nat (castFuns gQ))
+  let recursion (n : Expr) := mkAppN (mkConst ``Nat.rec [1]) #[mkLambda `n .default nat nat, zero, step, n]
+  let r := mkLambda `a .default nat (mkLambda `b .default nat (mkConst ``False))
+  let respects := mkLambda `a .default nat (mkLambda `b .default nat (mkLambda `h .default (mkConst ``False)
+    (mkApp2 (mkConst ``False.elim [0]) (eqn (mkApp f (.bvar 2)) (mkApp f (.bvar 1))) (.bvar 0))))
+  let quotient := mkAppN (mkConst ``Quot.lift [1, 1]) #[nat, r, nat, f, respects, mkApp3 (mkConst ``Quot.mk [1]) nat r zero]
+  -- what makes such a term, a term whose reduction passes it, and the one that's passed
+  let ways := [
+    ("an unfolding", mkApp (mkConst `passes) zero, mkApp f zero),
+    ("an unfolding, the first of two", mkApp (mkConst `passesTwo) zero, mkApp two zero),
+    ("an unfolding, the second of two", mkApp (mkConst `passesTwo) zero, mkApp f zero),
+    ("a lambda's body", mkApp (mkLambda `g .default fn (mkApp (.bvar 0) zero)) f, mkApp f zero),
+    ("a recursor's rule", recursion one, mkApp2 step zero (recursion zero)),
+    ("a quotient's function", quotient, mkApp f zero)]
+  for (label, e, passed) in ways do
+    check s!"passed by {label}: in full" [full e, equal passed gx]
+    check s!"passed by {label}: in full, learned" [full e, learn, equal passed gx]
+    check s!"passed by {label}: compared, learned" [cheap e, learn, equal passed gx]
+    check s!"passed by {label}: learned, in full" [learn, full e, equal passed gx]
+
+/-! The same before other recursors of propositions with one constructor without fields: each asks whether two types are equal. -/
+
+/-- A proposition of its own, with a function as its index. -/
+inductive Same {A : Type} (a : A) : A → Prop where
+  | same : Same a a
+
+run_meta do
+  axm `sameSt (mkApp3 (mkConst ``Same) funs s t)
+  axm `heqSt (mkApp4 (mkConst ``HEq [1]) funs s funs t)
+  let bySame (e : Expr) := mkAppN (mkConst ``Same.rec [1])
+    #[funs, s, mkLambda `y .default funs (mkLambda `h .default (mkApp3 (mkConst ``Same) funs s (.bvar 0)) nat), e, t, mkConst `sameSt]
+  let byHEq (e : Expr) := mkAppN (mkConst ``HEq.rec [1, 1])
+    #[funs, s, mkLambda `B .default (.sort 1) (mkLambda `y .default (.bvar 0)
+        (mkLambda `h .default (mkApp4 (mkConst ``HEq [1]) funs s (.bvar 1) (.bvar 0)) nat)),
+      e, funs, t, mkConst `heqSt]
+  let byCases (e : Expr) := mkAppN (mkConst ``Eq.casesOn [1, 1])
+    #[funs, s, mkLambda `y .default funs (mkLambda `h .default (eqFuns s (.bvar 0)) nat), t, mkConst `st, e]
+  -- the cast gives a function, which is applied to one argument more
+  let toFunction (e : Expr) := mkApp (castFuns (mkLambda `n .default nat e) fn) zero
+  for (label, cast) in [("a proposition of its own", bySame), ("`HEq`", byHEq), ("`Eq.casesOn`", byCases), ("a function that's cast", toFunction)] do
+    let f := mkLambda `n .default nat (cast gQ)
+    let name := (`passesBy).str label
+    addDecl (.defnDecl { name, levelParams := [], type := fn, value := f, hints := .abbrev, safety := .safe })
+    let (e, passed) := (mkApp (mkConst name) zero, mkApp f zero)
+    check s!"passed before {label}: learned" [learn, equal passed gx]
+    check s!"passed before {label}: in full, learned" [full e, learn, equal passed gx]
+    check s!"passed before {label}: compared, learned" [cheap e, learn, equal passed gx]

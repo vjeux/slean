@@ -1301,6 +1301,8 @@ struct EInterp<'d> {
     decls: &'d [Decl],
     fun_vals: Vec<Value>,
     progs: Vec<EDecl>,
+    /// Which of `decls` may never end ([`may_never_end`]).
+    may_never_end: Vec<bool>,
 }
 
 impl EInterp<'_> {
@@ -1530,7 +1532,7 @@ impl EInterp<'_> {
     fn infer_step(&mut self, m: &mut CompilerM<'_>) -> Res<bool> {
         let decls = self.decls;
         for (idx, decl) in decls.iter().enumerate() {
-            if !decl.to_signature().safe() {
+            if self.may_never_end[idx] {
                 continue;
             }
             let current = self.fun_vals[idx].clone();
@@ -1820,6 +1822,13 @@ fn elim_dead(m: &mut CompilerM<'_>, assignment: &AssignmentRef<'_>, decl: Decl) 
     Ok(decl.with_value(value))
 }
 
+/// Whether the function `d` may never end, so that what its code gives says nothing of what it is. Lean sees that of a `partial` one
+/// (`Decl.safe`). spec 023 FR131: one by `partial_fixpoint` is another.
+fn may_never_end(env: &LeanEnvironment, d: &Decl) -> bool {
+    use crate::compiler::lcnf::to_decl::may_be_by_partial_fixpoint;
+    !d.to_signature().safe() || may_be_by_partial_fixpoint(env, d.to_signature().name())
+}
+
 /// `Lean.Compiler.LCNF.Decl.elimDeadBranches`.
 #[lean_obj::lean_export("Lean.Compiler.LCNF.Decl.elimDeadBranches", boxed)]
 pub fn decl_elim_dead_branches(m: &mut CompilerM<'_>, decls: LArray<Decl>) -> Res<LArray<Decl>> {
@@ -1843,21 +1852,17 @@ pub fn decl_elim_dead_branches(m: &mut CompilerM<'_>, decls: LArray<Decl>) -> Re
     slean_base::sort::qsort(&mut keyed, |a, b| (a.0, &a.1) < (b.0, &b.1));
     let decls: Vec<Decl> = keyed.into_iter().map(|(_, _, d)| d).collect();
     let env = m.inner().env();
+    let may_never_end: Vec<bool> = decls.iter().map(|d| may_never_end(&env, d)).collect();
     let progs = compile_decls(m, &decls);
     let mut interp = EInterp {
         env,
         decls: &decls,
         progs,
-        fun_vals: decls
+        fun_vals: may_never_end
             .iter()
-            .map(|d| {
-                if d.to_signature().safe() {
-                    bot()
-                } else {
-                    top()
-                }
-            })
+            .map(|unsure| if *unsure { top() } else { bot() })
             .collect(),
+        may_never_end,
     };
     let names: Vec<lean_types::lean::message::MessageData> = decls
         .iter()
@@ -1876,7 +1881,11 @@ pub fn decl_elim_dead_branches(m: &mut CompilerM<'_>, decls: LArray<Decl>) -> Re
         "",
     )?;
     let fix = interp.mirrors();
-    let EInterp { fun_vals, .. } = interp;
+    let EInterp {
+        fun_vals,
+        may_never_end,
+        ..
+    } = interp;
     m.inner_mut().modify_env(|mut env| {
         for (d, v) in decls.iter().zip(fun_vals.iter()) {
             env = crate::compiler::lcnf::elim_dead_branches::entries::add_function_summary(
@@ -1888,11 +1897,11 @@ pub fn decl_elim_dead_branches(m: &mut CompilerM<'_>, decls: LArray<Decl>) -> Re
         env
     });
     let mut out = Vec::with_capacity(decls.len());
-    for (d, a) in decls.iter().zip(fix.iter()) {
-        out.push(if d.to_signature().safe() {
-            elim_dead(m, &AssignmentRef::Mirror(a), d.clone())?
-        } else {
+    for ((d, a), unsure) in decls.iter().zip(fix.iter()).zip(may_never_end) {
+        out.push(if unsure {
             d.clone()
+        } else {
+            elim_dead(m, &AssignmentRef::Mirror(a), d.clone())?
         });
     }
     Ok(LArray::from_vec(out))
@@ -2195,11 +2204,26 @@ pub mod entries {
 
     /// `getFunctionSummary? env fid`: `findExtEntry? env functionSummariesExt fid findAtSorted?
     /// (·.2.find?)`. spec 015 FR92: none of a name that two imported functions have, as of a function that nothing is
-    /// known of: no branch goes for what one of them returns.
+    /// known of: no branch goes for what one of them returns. spec 023 FR131: none either of an imported function by `partial_fixpoint`, for
+    /// which stock Lean says what its code gives.
     pub fn get_function_summary_q(env: LeanEnvironment, fid: Name) -> LOption<Value> {
         if crate::compiler_ir::compiler::two_of_a_name::imported(&env, &fid).is_some() {
             return LOption::none();
         }
+        let imported = crate::env::environment::module_idx_for(&env, &fid).is_some();
+        let found = summary_as_said(env.clone(), fid.clone());
+        let says_something = found.get().is_some_and(|v| !is_top(v));
+        if says_something
+            && imported
+            && crate::compiler::lcnf::to_decl::may_be_by_partial_fixpoint(&env, &fid)
+        {
+            return LOption::none();
+        }
+        found
+    }
+
+    /// What the module says that has the function, or this run.
+    fn summary_as_said(env: LeanEnvironment, fid: Name) -> LOption<Value> {
         let ext = summaries_ext();
         // `Inhabited (List (Name × Value) × FunctionSummaries)`: its default, `([], {})`.
         let dflt = Prod::new(List::<Obj>::nil().into_obj(), Summaries::empty().into_obj());

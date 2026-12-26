@@ -157,10 +157,34 @@ pub fn infer_type_config(mut cfg: Config) -> Config {
     cfg
 }
 
+/// `withInferTypeConfig k`. (An inference inside another has that configuration already, so that's asked first, as Lean asks it.)
+#[inline]
+pub(crate) fn with_infer_type_config<C: ArenaCtx, T>(
+    chk: &mut Checker<'_, C>,
+    k: impl FnOnce(&mut Checker<'_, C>) -> T,
+) -> T {
+    let cfg = chk.ctx.config();
+    if cfg.transparency >= Transparency::Default && cfg.eta_struct == 0 && reduces_fully(&cfg) {
+        return k(chk);
+    }
+    C::with_config(chk, infer_type_config(cfg), k)
+}
+
 /// `withExactInstancesConfig`'s configuration.
 pub(crate) fn instances_config(mut cfg: Config) -> Config {
     cfg.transparency = Transparency::Instances;
     full_reduction(cfg)
+}
+
+/// Whether [`full_reduction`] changes nothing.
+#[inline]
+fn reduces_fully(cfg: &Config) -> bool {
+    cfg.beta
+        && cfg.iota
+        && cfg.zeta
+        && cfg.zeta_have
+        && cfg.zeta_delta
+        && cfg.proj == ProjMode::YesWithDelta
 }
 
 fn full_reduction(mut cfg: Config) -> Config {
@@ -641,20 +665,19 @@ fn is_def_eq_proof_irrel<C: ArenaCtx>(chk: &mut Checker<'_, C>, t: ExprId, s: Ex
     if !chk.ctx.config().proof_irrelevance {
         return Ok(LB::Undef);
     }
-    let quick = crate::infer::is_proof_quick(chk, t)?;
+    let quick = crate::typing::is_proof_quick(chk, t)?;
     match quick {
         LB::False => Ok(LB::Undef),
         _ => {
             let tt = crate::infer::infer_type(chk, t)?;
-            if quick == LB::Undef && !crate::infer::is_prop(chk, tt)? {
+            if quick == LB::Undef && !crate::typing::is_prop(chk, tt)? {
                 return Ok(LB::Undef);
             }
             let st = crate::infer::infer_type(chk, s)?;
             let r = if chk.ctx.flags().respect_transparency {
                 is_expr_def_eq_aux(chk, tt, st)?
             } else {
-                let cfg = infer_type_config(chk.ctx.config());
-                C::with_config(chk, cfg, |chk| is_expr_def_eq_aux(chk, tt, st))?
+                with_infer_type_config(chk, |chk| is_expr_def_eq_aux(chk, tt, st))?
             };
             Ok(LB::of(r))
         }
@@ -809,7 +832,7 @@ fn is_def_eq_eta_struct<C: ArenaCtx>(chk: &mut Checker<'_, C>, a: ExprId, b: Exp
                 let j = i - np;
                 // `mkProjFn ctorVal us params j a`: the field's projection function applied.
                 let proj = mk_proj_fn(chk, &cv, &us, &bargs[..np], j as u32, a)?;
-                if crate::infer::is_proof(chk, proj)?
+                if crate::typing::is_proof(chk, proj)?
                     && !is_abstracted_unassigned_mvar(chk, bargs[i])?
                 {
                     continue;
@@ -1487,8 +1510,7 @@ pub(crate) fn is_def_eq_args<C: ArenaCtx>(
         } else if respect {
             is_expr_def_eq_aux(chk, x, y)?
         } else {
-            let cfg = infer_type_config(chk.ctx.config());
-            C::with_config(chk, cfg, |chk| is_expr_def_eq_aux(chk, x, y))?
+            with_infer_type_config(chk, |chk| is_expr_def_eq_aux(chk, x, y))?
         };
         if !ok {
             return Ok(false);
@@ -1501,8 +1523,7 @@ pub(crate) fn is_def_eq_args<C: ArenaCtx>(
             let cfg = implicit_config_traced(chk);
             C::with_config(chk, cfg, |chk| is_expr_def_eq_aux(chk, x, y))?
         } else if !respect && p.is_instance {
-            let cfg = infer_type_config(chk.ctx.config());
-            C::with_config(chk, cfg, |chk| is_expr_def_eq_aux(chk, x, y))?
+            with_infer_type_config(chk, |chk| is_expr_def_eq_aux(chk, x, y))?
         } else {
             is_expr_def_eq_aux(chk, x, y)?
         };

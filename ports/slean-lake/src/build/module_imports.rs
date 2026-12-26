@@ -587,20 +587,32 @@ pub fn mk_load_order(
 }
 
 /// Whether Lake's shared library is loaded with the plugins `ps` and the dynamic libraries `ds`: on Linux
-/// and macOS, when any is a shared library (spec 015 FR77: slean's `lean` has Lake in it, and loads
-/// those in memory into any process).
-fn loads_shared(ps: &[Obj], ds: &[Obj]) -> bool {
+/// and macOS, when any is a shared library; and when all are in memory, where the file `is_on_lake`. (spec
+/// 015 FR77: slean's `lean` has Lake in it, and loads those in memory into any process. With Lake's library
+/// a file has a process to itself, and only one that imports what that registers can tell.)
+fn loads_lake<E>(
+    ps: &[Obj],
+    ds: &[Obj],
+    is_on_lake: impl FnOnce() -> Result<bool, E>,
+) -> Result<bool, E> {
     let is_list = |lib: &Obj| {
         let path = lean_types::init::system::file_path::FilePath::cast_ref(field(lib, 0));
         slean_base::natives::is_load_list(path.to_string().as_str())
     };
-    (cfg!(target_os = "linux") || cfg!(target_os = "macos")) && !ps.iter().chain(ds).all(is_list)
+    let mut all = ps.iter().chain(ds).peekable();
+    if all.peek().is_none() || !(cfg!(target_os = "linux") || cfg!(target_os = "macos")) {
+        return Ok(false);
+    }
+    match all.all(is_list) {
+        true => is_on_lake(),
+        false => Ok(true),
+    }
 }
 
 /// `computeModuleDeps impLibs externLibs dynlibs plugins`: the import libraries in load order,
 /// plugins among them added to the plugins and the rest after the extern libraries and dynlibs;
-/// on Linux and macOS, Lake's shared library first among the plugins when anything loads. A
-/// `ModuleDeps` holds `[dynlibs, plugins]`; a `LakeInstall` holds `sharedDynlib` at field 4.
+/// on Linux and macOS, Lake's shared library first among the plugins ([`loads_lake`], of a file that nobody
+/// names here). A `ModuleDeps` holds `[dynlibs, plugins]`; a `LakeInstall` holds `sharedDynlib` at field 4.
 #[allow(clippy::too_many_arguments)]
 #[lean_obj::lean_export("_private.Lake.Build.Module.0.Lake.computeModuleDeps", world, boxed)]
 pub fn compute_module_deps(
@@ -616,7 +628,11 @@ pub fn compute_module_deps(
     log: Obj,
 ) -> Obj {
     let mut log = crate::util::elog::Log::of(log);
-    let r = module_deps(imp_libs, &extern_libs, dynlibs, &plugins, ctx, &mut log);
+    let r = module_deps(imp_libs, &extern_libs, dynlibs, &plugins, &mut log);
+    let r = r.map(|(ds, ps)| {
+        let loads = loads_lake(&ps, &ds, || Ok::<_, ()>(true)) == Ok(true);
+        with_lake(loads, ds, ps, ctx)
+    });
     let r = r.map(|(ds, ps)| {
         let lists = [ds, ps].map(|l| LArray::from_vec(l).into_obj());
         Obj::new_ctor(0, lists, 0).finish()
@@ -1149,13 +1165,40 @@ lean_obj::import! {
     fn lean_options_append_m(a: Obj, b: Obj) -> Obj = "l_Lean_LeanOptions_append";
 }
 
-/// `computeModuleDeps` within a job's log.
+/// `ds` and `ps`, with Lake's shared library first among the plugins if that `loads`.
+fn with_lake(loads: bool, ds: Vec<Obj>, mut ps: Vec<Obj>, ctx: &Obj) -> (Vec<Obj>, Vec<Obj>) {
+    if loads {
+        let lake = field(field(field(ctx, 1), 0), 0);
+        ps.insert(0, field(lake, 4).clone());
+    }
+    (ds, ps)
+}
+
+/// `computeModuleDeps` in the job of a file with the imports `imports` (`ModuleImport`s).
+fn deps_of(
+    jm: &mut crate::build::job_m::JobM<'_>,
+    imports: &LArray<Obj>,
+    [imp_libs, extern_libs, dynlibs, plugins]: [&Obj; 4],
+) -> Result<(Vec<Obj>, Vec<Obj>), crate::util::elog::Failed> {
+    let [imp_libs, extern_libs, dynlibs, plugins] =
+        [imp_libs, extern_libs, dynlibs, plugins].map(LArray::<Obj>::cast_ref);
+    let (ds, ps) = module_deps(imp_libs, extern_libs, dynlibs, plugins, &mut jm.log)?;
+    let loads = loads_lake(&ps, &ds, || {
+        let is_on = jm.run_fetch(|cx, log| {
+            let (is_on, log) = crate::build::in_memory::is_on_lake(imports, cx, log)?;
+            Ok((Obj::boxed(is_on.into()), log))
+        });
+        Ok(is_on?.unbox() == Some(1))
+    })?;
+    Ok(with_lake(loads, ds, ps, jm.ctx))
+}
+
+/// What [`compute_module_deps`] gives but for Lake's shared library, within a job's log.
 fn module_deps(
     imp_libs: &LArray<Obj>,
     extern_libs: &LArray<Obj>,
     dynlibs: &LArray<Obj>,
     plugins: &LArray<Obj>,
-    ctx: &Obj,
     log: &mut crate::util::elog::Log,
 ) -> Result<(Vec<Obj>, Vec<Obj>), crate::util::elog::Failed> {
     let order = load_order(imp_libs, log)?;
@@ -1170,10 +1213,6 @@ fn module_deps(
         } else {
             ds.push(lib);
         }
-    }
-    if loads_shared(&ps, &ds) {
-        let lake = field(field(field(ctx, 1), 0), 0);
-        ps.insert(0, field(lake, 4).clone());
     }
     Ok((ds, ps))
 }
@@ -1669,14 +1708,8 @@ fn pre_setup_body(
             jm.add_trace(nil_lib);
         }
     }
-    let (ds, ps) = module_deps(
-        LArray::<Obj>::cast_ref(imp_libs),
-        LArray::<Obj>::cast_ref(ext_libs),
-        LArray::<Obj>::cast_ref(dynlibs),
-        LArray::<Obj>::cast_ref(plugins),
-        jm.ctx,
-        &mut jm.log,
-    )?;
+    let imports = LArray::<Obj>::cast_ref(field(input, 3)).clone();
+    let (ds, ps) = deps_of(jm, &imports, [imp_libs, ext_libs, dynlibs, plugins])?;
     // `(← getLeanOptOverrides).find? mod.pkg.baseName |>.getD {}` (BuildConfig field 3).
     let p = field(field(m, 0), 0);
     let overrides = field(field(jm.ctx, 0), 3);
@@ -5519,14 +5552,7 @@ fn server_setup_body(
 ) -> Result<Obj, crate::util::elog::Failed> {
     let (f, st, sto) = jm.fetch_ctx();
     let pkg_q = jm.pkg_q();
-    let (ds, ps) = module_deps(
-        LArray::<Obj>::cast_ref(imp_libs),
-        LArray::<Obj>::cast_ref(extern_libs),
-        LArray::<Obj>::cast_ref(dynlibs),
-        LArray::<Obj>::cast_ref(plugins),
-        jm.ctx,
-        &mut jm.log,
-    )?;
+    let (ds, ps) = deps_of(jm, imports, [imp_libs, extern_libs, dynlibs, plugins])?;
     let is_module = header.ctor().expect("a ModuleHeader").u8(0) != 0;
     let r = trans_import_arts(
         Roots::default(),

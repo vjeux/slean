@@ -139,6 +139,62 @@ pub fn add_and_compile(m: &mut MetaM<'_>, decl: Declaration) -> R<()> {
     crate::env::add_decl::add_and_compile(m.inner_mut(), decl, true, false).map(drop)
 }
 
+/// When the eliminators of a type get their code.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Code {
+    /// Each as it's declared.
+    AtOnce,
+    /// By [`compile_eliminators`], once the type's computed fields are there.
+    Later,
+}
+
+/// `addAndCompile decl`, for an eliminator that takes a value of the type apart; without its code where that comes later.
+fn add_eliminator(m: &mut MetaM<'_>, decl: Declaration, code: Code) -> R<()> {
+    match code {
+        Code::AtOnce => add_and_compile(m, decl),
+        Code::Later => super::add_decl(m, decl),
+    }
+}
+
+/// spec 023 FR120: compiles the eliminators of `ind_name` that [`mk_ctor_elim`] left without code. (Lean compiles them as it declares
+/// them, before the type has its computed fields: then they read a constructor's fields where they stand in the type without those.)
+/// Those of an imported type have theirs.
+pub fn compile_eliminators(m: &mut MetaM<'_>, ind_name: &Name) -> R<()> {
+    use crate::core::rt::CoreOps as _;
+    let first = ctor_elim_name(ind_name);
+    let env = m.inner().env();
+    if crate::env::environment::is_imported_const(&env, &first) || !has_const(m, &first) {
+        return Ok(());
+    }
+    let c = crate::core::rt::monad_env::get_const_info(m, ind_name.clone())?;
+    let ConstantInfoView::InductInfo { val: info } = c.view() else {
+        return Ok(());
+    };
+    let mut all = vec![first];
+    all.extend(
+        info.ctors()
+            .iter()
+            .map(|c| constructor_elim_name(ind_name, c)),
+    );
+    let mut done = Ok(());
+    for (i, n) in all.into_iter().enumerate() {
+        let one = lean_obj::LArray::from_vec(vec![n.clone()]);
+        let compiled = crate::env::core_m_ops::compile_decls(m.inner_mut(), one, true).map(drop);
+        done = done.and(compiled);
+        if i > 0 {
+            mark_sparse_cases_on(m, n);
+        }
+    }
+    done
+}
+
+/// `modifyEnv fun env => markSparseCasesOn env declName`. (The compiler gives a function with this mark no code, so it comes behind that.)
+fn mark_sparse_cases_on(m: &mut MetaM<'_>, decl_name: Name) {
+    modify_env(m, |env| {
+        crate::core::aux_recursor::mark_sparse_cases_on(env, decl_name)
+    });
+}
+
 fn raw_nat(i: usize) -> Expr {
     Expr::lit(lean_types::lean::expr::Literal::nat_val(nat(i)))
 }
@@ -203,7 +259,7 @@ fn mk_ctor_elim_type(m: &mut MetaM<'_>, ind_name: &Name) -> R<()> {
 }
 
 /// `mkIndCtorElim indName`: declares `indName.ctorElim`.
-fn mk_ind_ctor_elim(m: &mut MetaM<'_>, ind_name: &Name) -> R<()> {
+fn mk_ind_ctor_elim(m: &mut MetaM<'_>, ind_name: &Name, code: Code) -> R<()> {
     let c = crate::core::rt::monad_env::get_const_info(m, (ind_name).clone())?;
     let ConstantInfoView::InductInfo { val: info } = c.view() else {
         return crate::meta::imports::unreachable_meta(m, MK_IND_CTOR_ELIM, MODULE, 109, 60);
@@ -296,7 +352,7 @@ fn mk_ind_ctor_elim(m: &mut MetaM<'_>, ind_name: &Name) -> R<()> {
         e,
         ReducibilityHints::abbrev(),
     );
-    add_and_compile(m, Declaration::defn_decl(dv))?;
+    add_eliminator(m, Declaration::defn_decl(dv), code)?;
     mark_aux_recursor(m, &decl_name);
     let n = decl_name.clone();
     modify_env(m, |env| {
@@ -307,8 +363,8 @@ fn mk_ind_ctor_elim(m: &mut MetaM<'_>, ind_name: &Name) -> R<()> {
     Ok(())
 }
 
-/// `mkCtorElim indName`: `T.ctorElimType`, `T.ctorElim` and the `T.ctor.elim`s.
-pub fn mk_ctor_elim(m: &mut MetaM<'_>, ind_name: &Name) -> R<()> {
+/// `mkCtorElim indName`: `T.ctorElimType`, `T.ctorElim` and the `T.ctor.elim`s. `code`: when the ones that take a value apart get theirs.
+pub fn mk_ctor_elim(m: &mut MetaM<'_>, ind_name: &Name, code: Code) -> R<()> {
     if !has_const(m, &ctor_idx_name(ind_name)) {
         return Ok(());
     }
@@ -331,13 +387,13 @@ pub fn mk_ctor_elim(m: &mut MetaM<'_>, ind_name: &Name) -> R<()> {
     let exporting = !is_private_name(ind_name);
     super::ctor_idx::with_exporting(m, exporting, |m| {
         mk_ctor_elim_type(m, ind_name)?;
-        mk_ind_ctor_elim(m, ind_name)?;
-        mk_constructor_elim(m, ind_name)
+        mk_ind_ctor_elim(m, ind_name, code)?;
+        mk_constructor_elim(m, ind_name, code)
     })
 }
 
 /// `mkConstructorElim indName`: the per-constructor eliminators `T.ctor.elim`.
-fn mk_constructor_elim(m: &mut MetaM<'_>, ind_name: &Name) -> R<()> {
+fn mk_constructor_elim(m: &mut MetaM<'_>, ind_name: &Name, code: Code) -> R<()> {
     let c = crate::core::rt::monad_env::get_const_info(m, (ind_name).clone())?;
     let ConstantInfoView::InductInfo { val: info } = c.view() else {
         return crate::meta::imports::unreachable_meta(m, MK_CONSTRUCTOR_ELIM, MODULE, 166, 60);
@@ -403,12 +459,11 @@ fn mk_constructor_elim(m: &mut MetaM<'_>, ind_name: &Name) -> R<()> {
             e,
             ReducibilityHints::abbrev(),
         );
-        add_and_compile(m, Declaration::defn_decl(dv))?;
+        add_eliminator(m, Declaration::defn_decl(dv), code)?;
         mark_aux_recursor(m, &decl_name);
-        let n = decl_name.clone();
-        modify_env(m, |env| {
-            crate::core::aux_recursor::mark_sparse_cases_on(env, n)
-        });
+        if code == Code::AtOnce {
+            mark_sparse_cases_on(m, decl_name.clone());
+        }
         let n = decl_name.clone();
         modify_env(m, |env| {
             crate::meta::completion_name::exports::add_to_completion_black_list(env, n)
@@ -478,7 +533,7 @@ pub mod exports {
 
     #[lean_obj::lean_export("Lean.mkCtorElim", boxed)]
     pub fn mk_ctor_elim(m: &mut MetaM<'_>, ind_name: Name) -> R<()> {
-        super::mk_ctor_elim(m, &ind_name)
+        super::mk_ctor_elim(m, &ind_name, super::Code::AtOnce)
     }
 }
 
@@ -539,6 +594,6 @@ pub mod private_entries {
         boxed
     )]
     pub fn mk_ind_ctor_elim_e(m: &mut MetaM<'_>, ind_name: Name) -> R<()> {
-        super::mk_ind_ctor_elim(m, &ind_name)
+        super::mk_ind_ctor_elim(m, &ind_name, super::Code::AtOnce)
     }
 }

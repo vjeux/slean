@@ -1,0 +1,25 @@
+{
+  "description": "Release tier: projects built whole before a release, each with what once went wrong there or a kind of project that no other tier has; pinned on Dec 25 2026.",
+  "toolchain": "leanprover/lean4:v4.37.0",
+  "packages": [
+    {
+      "name": "pyca/verified-garbage",
+      "url": "https://github.com/pyca/verified-garbage",
+      "rev": "dab3b5fe2a7d94d8bc08a4e00b65ddbac52c4025",
+      "category": "crypto",
+      "subdir": "lean",
+      "max_rss_gb": 150,
+      "profiler": true,
+      "notes": "18,312 modules: Dec 24, `Proof.Framework.X86_64.Recorded`; Dec 25, `Proof.AesGcm.X86_64.Flag`"
+    },
+    {
+      "name": "Corvidae-Coding-Projects/leanpds",
+      "url": "https://github.com/Corvidae-Coding-Projects/leanpds",
+      "rev": "0b3df6676ff5937eb18961564ca331852b7953b9",
+      "category": "ffi",
+      "pinned_toolchain": "leanprover/lean4:v4.37.1",
+      "max_rss_gb": 64,
+      "notes": "most of its modules call C code of the package itself"
+    }
+  ]
+}

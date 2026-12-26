@@ -114,7 +114,7 @@ struct CorpusArgs {
     /// `closure`: the largest closure listed.
     #[arg(long, default_value_t = 300)]
     max: usize,
-    /// The tier: smoke or mathlib-source (`main` has those of Lean v4.36.0's packages).
+    /// The tier: smoke, mathlib-source or release (`main` has those of Lean v4.36.0's packages).
     #[arg(long, default_value = "smoke")]
     tier: String,
     /// A manifest instead of the tier's.
@@ -150,7 +150,8 @@ struct CorpusArgs {
     #[arg(long)]
     cache: Option<PathBuf>,
     /// FR113: Git repositories on this machine, or directories that hold some: every source comes from
-    /// them, and nothing is fetched.
+    /// them, and nothing is fetched. A run that names neither these nor `--mathlib` takes what the work
+    /// directory keeps for its tier: `<work directory>/<tier>/repositories` and `…/mathlib-<commit>`.
     #[arg(long)]
     sources: Vec<PathBuf>,
     /// FR113: a Mathlib workspace that the reference built on this machine, its packages too: every
@@ -622,7 +623,12 @@ fn run_corpus(a: &CorpusArgs) -> Result<(), String> {
     let prep_ref = reference.clone();
     let prep_out = out.clone();
     let everything = a.everything;
-    let local = local::Local::of(&a.sources, a.mathlib.as_deref())?;
+    // FR113: what the run names, else what the work directory keeps for the tier.
+    let (sources, mathlib) = match (&a.sources[..], &a.mathlib, &a.manifest) {
+        ([], None, None) => local::kept(&cache.join(&a.tier), prepare::MATHLIB_REV),
+        _ => (a.sources.clone(), a.mathlib.clone()),
+    };
+    let local = local::Local::of(&sources, mathlib.as_deref())?;
     let fetch_jobs = a.fetch_jobs.max(1);
     let preparer = slean_base::thread::spawn(move || {
         let next = std::sync::atomic::AtomicUsize::new(0);

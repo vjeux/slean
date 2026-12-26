@@ -66,7 +66,7 @@ mod terms;
 mod zeroed;
 
 pub use bulk::{BulkExprs, BulkWriter, Held, RawExpr};
-pub use by_number::{ByNumber, EpochTable};
+pub use by_number::{ByNumber, EpochTable, Sparse};
 pub use eqv_memo::EqvMemo;
 pub use ids::*;
 pub use idtable::IdTable;

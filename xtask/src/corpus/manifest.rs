@@ -7,7 +7,11 @@ use std::path::{Path, PathBuf};
 
 /// The tiers, each with the name of its manifest, `corpus/v<major>.<minor>-<name>.json` ([`tier_path`]):
 /// the packages are pinned at commits of the branch's Lean release.
-pub const TIERS: &[(&str, &str)] = &[("smoke", "tier1"), ("mathlib-source", "mathlib-source")];
+pub const TIERS: &[(&str, &str)] = &[
+    ("smoke", "tier1"),
+    ("mathlib-source", "mathlib-source"),
+    ("release", "release"),
+];
 
 /// The toolchain every manifest targets: the reference's (spec 001).
 pub use slean_base::lean_release::TOOLCHAIN;
@@ -68,6 +72,9 @@ pub struct Package {
     /// How much memory a process of its builds may hold, in GiB, where the oracle's limit is too little (FR57).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub max_rss_gb: Option<u64>,
+    /// Its lakefile turns Lean's profiler on: the profiler's lines, which are other ones in each run, aren't compared (FR129).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub profiler: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub notes: Option<String>,
 }

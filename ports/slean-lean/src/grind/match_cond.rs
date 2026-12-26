@@ -17,7 +17,7 @@ use crate::grind::meta_calls::mk_eq;
 use crate::grind::meta_calls::{infer_type, is_def_eq, is_def_eq_d};
 use crate::m;
 use crate::meta::basic::MetaOps;
-use crate::sym::expr_match::safe::{app_of, spine};
+use crate::sym::expr_match::safe::{app_of, spine, spine_m};
 use lean_obj::{LArray, Nat};
 use lean_types::init::prelude::Name;
 use lean_types::lean::expr::{BinderInfo, Expr, ExprView};
@@ -317,10 +317,9 @@ fn is_match_cond_false_hyp(g: &mut GoalM<'_>, e: &Expr, match_cond: Option<&Expr
     is_false(g, &lhs, &rhs, match_cond)
 }
 
-/// The body of `Grind.MatchCond body` after `instantiateMVars` (`let_expr … ← e`).
+/// The body of `Grind.MatchCond body` (`let_expr … ← e`).
 fn match_cond_body(g: &mut GoalM<'_>, e: &Expr) -> Option<Expr> {
-    let e = meta(g).instantiate_mvars(e.clone());
-    let (head, args) = spine(&e);
+    let (head, args) = spine_m(meta(g), e);
     app_of(&head, &args, MATCH_COND.get(), 1).map(|a| a[0].clone())
 }
 

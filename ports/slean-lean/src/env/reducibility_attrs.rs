@@ -130,6 +130,21 @@ pub fn get_reducibility_status_core(env: &LeanEnvironment, n: &Name) -> Reducibi
     slean_rt::containers::id_memo::id_memo_peek(&STATUS_MEMO, env.obj(), n.obj(), |c| c.set(mine));
     mine.1
 }
+/// What the module `idx` says of its constant `n` as it was declared, also of one that it keeps to itself.
+pub fn reducibility_status_in(
+    env: &LeanEnvironment,
+    idx: &lean_obj::Nat,
+    n: &Name,
+) -> ReducibilityStatus {
+    let inst = Inhabited::mk(CORE_DEFAULT.get().clone());
+    let es = slean_record::unrecorded(|| {
+        get_module_entries(inst, core_ext(), env, idx, OLeanLevel::Exported)
+    });
+    bin_search(&es, n)
+        .map(|p| status_of(Prod::<Name, Obj>::cast_ref(p).snd()))
+        .unwrap_or(ReducibilityStatus::Semireducible)
+}
+
 fn get_reducibility_status_core_uncached(env: &LeanEnvironment, n: &Name) -> ReducibilityStatus {
     let extra = extra_ext();
     let mode = extra.ext().to_env_extension().async_mode().clone();
@@ -139,16 +154,8 @@ fn get_reducibility_status_core_uncached(env: &LeanEnvironment, n: &Name) -> Red
         return status_of(s);
     }
     let core = core_ext();
-    let state_inst = || Inhabited::mk(CORE_DEFAULT.get().clone());
     match get_module_idx_for_q(env, n).get() {
-        Some(idx) => {
-            let es = slean_record::unrecorded(|| {
-                get_module_entries(state_inst(), core, env, idx, OLeanLevel::Exported)
-            });
-            bin_search(&es, n)
-                .map(|p| status_of(Prod::<Name, Obj>::cast_ref(p).snd()))
-                .unwrap_or(ReducibilityStatus::Semireducible)
-        }
+        Some(idx) => reducibility_status_in(env, idx, n),
         None => {
             let cmode = core.to_env_extension().async_mode().clone();
             // spec 031 FR99: a read of the key `n` only (the local state is a map by name).

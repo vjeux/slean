@@ -195,6 +195,12 @@ pub(crate) const TABLE: Table = &[
         "oracle slean-tests --strict --no-latest --slean {lean} --slean-env SLEAN_DEBUG=recheck --filter .scenario",
         Full(Lean, 9, Release),
     ),
+    // Public projects that showed a fault once, or have in them what neither Mathlib nor the tests have. (Stock Lean's results are
+    // kept in the work directory, like the papers'. What a project needs and isn't there fails it, and so does one that builds nothing.)
+    (
+        "corpus run --tier release --out-of-the-box --jobs 64 --slean {toolchain} --reference {stock}",
+        Full(Lean, 60, Release),
+    ),
     ("oracle depths --slean {lean}", Full(Lean, 6, Cycle)),
     // Lean's tests with a random mistake typed in, whose messages are mostly errors: others each time.
     (
@@ -250,6 +256,11 @@ pub(crate) const TABLE: Table = &[
     (
         "lsp-replay --versions --root tests/lsp-edits a_line_in_a_definition.lean matcher_proof.lean names_in_messages.lean \
          splice_moves_positions.lean",
+        Full(Lake, 1, Merge),
+    ),
+    // The modules that these files start with, of all of them: a file that comes to a branch from `main` may name what its Lean hasn't.
+    (
+        "lsp-replay --versions --modules --root tests/lsp-edits .",
         Full(Lake, 1, Merge),
     ),
     (
@@ -480,6 +491,7 @@ pub(crate) const TABLE: Table = &[
     ("pack-package", Tool),
     ("pack-stats", Tool),
     ("pack-unpack", Tool),
+    ("parallel-places", Tool),
     ("pre-push", Tool),
     ("undone", In("land.rs")),
     ("record-report", Tool),
@@ -1017,10 +1029,20 @@ fn whole(root: &Path, commit: &str, there: &BTreeSet<String>) -> Result<Vec<Stri
         all.flat_map(|r| r.found).collect()
     };
     let seen = |landings: bool| {
-        let own = of(commit, landings);
-        let more = above.iter().flat_map(|(c, _)| of(c, landings));
-        let all: Vec<(String, Found)> = own.iter().cloned().chain(more).collect();
-        (were_right(&own), were_right(&all), all)
+        let counted = |commits: &[&str]| -> Vec<(String, Found)> {
+            let mut found: Vec<_> = commits.iter().flat_map(|c| of(c, landings)).collect();
+            // (the random numbers that were wrong in a landing's record stand here, too, until any record was right with them)
+            let any: Vec<_> = commits.iter().flat_map(|c| of(c, true)).collect();
+            found.extend(unanswered(&any).cloned());
+            found
+        };
+        let more = above.iter().map(|(c, _)| c.as_str());
+        let commits: Vec<&str> = std::iter::once(commit).chain(more).collect();
+        let (own, all) = (counted(&commits[..1]), counted(&commits));
+        let right = were_right(&all);
+        // (what random numbers found above the release, they found of its programs)
+        let own = were_right(&own).intersection(&right).cloned().collect();
+        (own, right, all)
     };
     let (full, any) = (seen(false), seen(true));
     let (mut said, mut missing) = (vec![], vec![]);
@@ -1057,18 +1079,22 @@ fn whole(root: &Path, commit: &str, there: &BTreeSet<String>) -> Result<Vec<Stri
 /// what one machine found by random numbers another doesn't answer that had others: such a check has to have been right
 /// with each seed that it was wrong with.
 fn were_right(found: &[(String, Found)]) -> BTreeSet<String> {
-    let with = |row: &str, seed: Option<u64>| {
+    let stands: BTreeSet<&str> = unanswered(found).map(|(row, _)| row.as_str()).collect();
+    let right = found
+        .iter()
+        .filter(|(row, f)| f.right && !stands.contains(row.as_str()));
+    right.map(|(row, _)| row.clone()).collect()
+}
+
+/// What random numbers found that no run of the same check was right with.
+fn unanswered(found: &[(String, Found)]) -> impl Iterator<Item = &(String, Found)> {
+    let answers = |row: &str, seed: Option<u64>| {
         let of = |(r, f): &(String, Found)| r == row && f.right && f.seed == seed;
         found.iter().any(of)
     };
-    let stands = |row: &str| {
-        let of = |(r, f): &(String, Found)| {
-            r == row && !f.right && f.seed.is_some() && !with(row, f.seed)
-        };
-        found.iter().any(of)
-    };
-    let right = found.iter().filter(|(row, f)| f.right && !stands(row));
-    right.map(|(row, _)| row.clone()).collect()
+    found
+        .iter()
+        .filter(move |(row, f)| !f.right && f.seed.is_some() && !answers(row, f.seed))
 }
 
 /// Why `row` was not right.
@@ -2237,7 +2263,7 @@ mod tests {
     fn a_landing_waits_for_one_short_list() {
         let list: Vec<&str> = rows(|w| w == Merge).map(|(_, row, _)| row).collect();
         let without = list.iter().filter(|r| needs(r) == Needs::None).count();
-        assert_eq!((list.len(), without), (33, 14), "{list:?}");
+        assert_eq!((list.len(), without), (34, 14), "{list:?}");
         assert!(!list.iter().any(|row| counts(row)), "{list:?}");
         for row in [
             "crate-tests",
@@ -2564,6 +2590,65 @@ mod tests {
         let asked = asked_of_a_release(every[1].0).unwrap();
         let e = releasable(&w, &release).unwrap_err();
         assert!(e.contains("it did not run") && e.contains(&asked), "{e}");
+    }
+
+    /// spec 035 FR34: random numbers that were wrong in a landing's record of a release's commit, or of one above it with the same programs,
+    /// hold the release until a record was right with them, a landing's too; those of a release's own build until such a build was. Nothing
+    /// else that a landing's record says is asked, right or wrong.
+    #[test]
+    fn a_landings_random_numbers_hold_a_release() {
+        let r = of_this_lean("numbers");
+        let w = r.dir();
+        let release = head(&w);
+        let every = every_right();
+        write_record(&w, &format!("{release}.json"), &release, false, &every);
+        assert_eq!(releasable(&w, &release), Ok(vec![]));
+        r.commit("engines/slean-oracle/data/a.txt", "1\n", "a list");
+        let above = head(&w);
+        r.commit("ports/a/src/lib.rs", "a\n", "another program");
+        let another = head(&w);
+        let row = |needle: &str| *every.iter().find(|(row, _)| row.contains(needle)).unwrap();
+        let (random, plain) = (row("oracle meta-fuzz").0, row("spec-check").0);
+        let mut files = 0;
+        let mut on = |commit: &str, landing: bool, row: &str, right: bool, seed: Option<u64>| {
+            files += 1;
+            let name = format!("{commit}.{files}.json");
+            write_record(&w, &name, commit, landing, &[(row, right)]);
+            let mut record = Record::of_file(&dir(&w).join(&name), commit).unwrap();
+            record.found.get_mut(row).unwrap().seed = seed;
+            let text = serde_json::to_vec(&record).unwrap();
+            std::fs::write(dir(&w).join(&name), text).unwrap();
+        };
+        let holds = || match releasable(&w, &release) {
+            Ok(_) => false,
+            Err(why) => why.contains("1 place(s)") && why.contains("oracle meta-fuzz"),
+        };
+        on(&release, true, plain, false, None);
+        on(&another, true, random, false, Some(3));
+        assert!(!holds());
+        // wrong above it alone
+        on(&above, true, random, false, Some(4));
+        assert!(holds());
+        on(&above, true, random, true, Some(4));
+        assert!(!holds());
+        // wrong on the release itself: right with other numbers, or on another program, is no answer
+        on(&release, true, random, false, Some(5));
+        assert!(holds());
+        on(&release, true, random, true, Some(6));
+        on(&another, false, random, true, Some(5));
+        assert!(holds());
+        on(&above, true, random, true, Some(5));
+        assert!(!holds());
+        // wrong above it, and with a release's build
+        on(&above, true, random, false, Some(7));
+        assert!(holds());
+        on(&above, false, random, true, Some(7));
+        assert!(!holds());
+        on(&release, false, random, false, Some(8));
+        on(&above, true, random, true, Some(8));
+        assert!(holds());
+        on(&above, false, random, true, Some(8));
+        assert_eq!(releasable(&w, &release).unwrap().len(), 1);
     }
 
     /// spec 004 FR79, spec 035 FR34: what was right on a commit is right on one with the same files and another message, for a landing and for

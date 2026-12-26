@@ -5,17 +5,19 @@
 
 use crate::R;
 use crate::defeq::{LB, implicit_config_traced, is_expr_def_eq_aux};
-use crate::infer::{ArrowProp, is_always_zero, is_proof_quick, type_former_type_level};
+use crate::form::MetaForm;
 use crate::simp::{self, SimpHost};
 use crate::simp_arith::{from_expr, match_app_meta, of_nat_value};
 use crate::synth::SynthHost;
+use crate::typing::{is_always_zero, is_proof_quick, type_former_type_level};
 use crate::{ArenaCtx, Checker, Config, FxHashSet, ReduceCtx, Transparency};
 use slean_base::name;
 use slean_base::names::NameLit;
 use slean_term::decl::RecursorVal;
+use slean_term::form::{LevelView, View, level_never_zero};
 use slean_term::{
-    BinderInfo, ExprId, ExprView, Integer, LevelId, LevelView, LevelsId, NameId, Natural,
-    Terms as _, TermsMut as _,
+    BinderInfo, ExprId, ExprView, Integer, LevelId, LevelsId, NameId, Natural, Terms as _,
+    TermsMut as _,
 };
 
 mod match_value;
@@ -38,40 +40,31 @@ pub(crate) fn first_pass_mvar_arg<C: ArenaCtx>(
     C::with_config(chk, cfg, |chk| is_expr_def_eq_aux(chk, x, y))
 }
 
-/// `isArrowProposition'`'s result type that is a variable of the arrow (v4.37.0's
-/// `src/Lean/Meta/InferType.lean`), with its number of arguments.
-pub(crate) fn arrow_result_var<C: ArenaCtx>(
-    chk: &Checker<'_, C>,
-    e: ExprId,
-) -> Option<(u32, usize)> {
-    let (f, nargs) = slean_term::form::Form::head(&chk.st, e);
-    match chk.st.expr_view(f) {
-        ExprView::BVar(i) => Some((i, nargs)),
+/// `isArrowProposition'`'s result type that is a variable of the arrow (v4.37.0's `src/Lean/Meta/InferType.lean`), with
+/// its number of arguments.
+pub(crate) fn arrow_result_var<F: MetaForm>(m: &F, e: F::Expr) -> Option<(F::Index, usize)> {
+    let (f, args) = m.head(e);
+    match m.view(f) {
+        View::BVar(i) => Some((i, args)),
         _ => None,
     }
 }
 
-/// `isArrowProposition'.checkProp e numArgs` (v4.37.0's `src/Lean/Meta/InferType.lean`).
-pub(crate) fn check_prop<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId, n: usize) -> ArrowProp {
-    match chk.st.expr_view(e) {
-        ExprView::Sort(u) if n == 0 => {
-            if slean_term::form::level_never_zero(chk, u) {
-                ArrowProp::No
-            } else if matches!(chk.st.level_view(u), LevelView::Zero) {
-                ArrowProp::Yes
-            } else {
-                ArrowProp::Unknown
-            }
-        }
-        ExprView::Pi(_, _, b, _) if n > 0 => check_prop(chk, b, n - 1),
-        ExprView::MData(_, x) => check_prop(chk, x, n),
-        ExprView::App(f, a) => match chk.st.expr_view(f) {
-            ExprView::Const(c, _) if c == C::static_name(chk, name!("outParam")) => {
-                check_prop(chk, a, n)
-            }
-            _ => ArrowProp::Unknown,
+/// `isArrowProposition'.checkProp e n` (v4.37.0's `src/Lean/Meta/InferType.lean`): whether `e` is `A₁ → … → Aₙ → Prop`, or a universe above it.
+pub(crate) fn check_prop<F: MetaForm>(m: &mut F, e: F::Expr, n: usize) -> LB {
+    match m.view(e) {
+        View::Sort(u) if n == 0 => match m.level_view(u) {
+            LevelView::Zero => LB::True,
+            _ if level_never_zero(m, u) => LB::False,
+            _ => LB::Undef,
         },
-        _ => ArrowProp::Unknown,
+        View::Pi(_, _, b, _) if n > 0 => check_prop(m, b, n - 1),
+        View::MData(_, x) => check_prop(m, x, n),
+        View::App(f, x) => match m.view(f) {
+            View::Const(c, _) if c == m.known(name!("outParam")) => check_prop(m, x, n),
+            _ => LB::Undef,
+        },
+        _ => LB::Undef,
     }
 }
 

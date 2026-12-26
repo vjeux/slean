@@ -37,7 +37,7 @@ impl Default for IdTable {
 
 impl IdTable {
     /// A table of no slots, left in a field moved out of a value about to be dropped
-    /// ([`crate::Local::into_parts`]): it is never probed, and making it allocates nothing, where
+    /// ([`crate::Local::leave`]): it is never probed, and making it allocates nothing, where
     /// [`IdTable::default`]'s smallest table cost an allocation for each of the overlay's four
     /// indexes on every question the native checker answers (spec 027 FR39).
     pub(crate) fn spent() -> Self {
@@ -142,7 +142,10 @@ impl IdTable {
         let mask = slots.len() - 1;
         // Most of the new table is written below: [`IdTable::reset`] empties it whole.
         self.written = None;
-        for s in old {
+        // (From behind an empty slot on, as a run can go over the end: so those with one hash stay in the order in which they came,
+        // and [`IdTable::find_or_vacant`] asks about them in that one.)
+        let empty = old.iter().position(|s| s[0] == 0).unwrap_or(0);
+        for &s in old[empty..].iter().chain(&old[..empty]) {
             if s[0] != 0 {
                 let mut i = Self::home(mask, s[1]);
                 while slots[i][0] != 0 {
@@ -242,6 +245,41 @@ mod tests {
         assert!(t.find_or_vacant(5, |_| true).is_err());
         t.insert(5, 7);
         assert_eq!(t.find_or_vacant(5, |x| x == 7), Ok(7));
+    }
+
+    /// spec 027 FR47: several with one hash are asked about in the order in which they came, however often the table has grown since:
+    /// a question that counts what a comparison takes counts the same.
+    #[test]
+    fn those_with_one_hash_keep_their_order() {
+        let mut over_the_end = 0;
+        for case in 0..2000 {
+            let r = &mut slean_base::random::Random::of_case(47, case);
+            let mut t = IdTable::default();
+            let hashes: Vec<u32> = (0..3).map(|_| r.bits() as u32).collect();
+            let mut came = [const { Vec::new() }; 3];
+            for id in 0..r.below(200) as u32 {
+                let last = t.slots.len() - 1;
+                let nth = r.below(3) as usize;
+                over_the_end += usize::from(t.slots[last][0] != 0 && t.slots[0][0] != 0);
+                match r.chance(1, 3) {
+                    true => {
+                        t.insert(hashes[nth], id);
+                        came[nth].push(id);
+                    }
+                    false => t.insert(r.bits() as u32, id),
+                }
+            }
+            for (h, came) in hashes.iter().zip(&came) {
+                let mut asked = Vec::new();
+                let none = t.find_or_vacant(*h, |id| {
+                    asked.push(id);
+                    false
+                });
+                assert!(none.is_err());
+                assert_eq!(asked, *came, "case {case}");
+            }
+        }
+        assert!(over_the_end > 1000, "{over_the_end}");
     }
 
     /// spec 014 FR1: a reset empties every slot whatever wrote it since the last one (a few

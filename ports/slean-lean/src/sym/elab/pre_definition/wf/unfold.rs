@@ -560,7 +560,7 @@ pub fn mk_match_arg_pusher(
             .map_err(|ex| ex.into_obj())
         },
     );
-    crate::meta::realize::exports::realize_const(m, matcher_name, name.clone(), act.into_obj())?;
+    crate::meta::realize::realize_const(m, matcher_name, name.clone(), act.into_obj())?;
     Ok(name)
 }
 

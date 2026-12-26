@@ -3,7 +3,6 @@
 //! uses to short-circuit before its structural dispatch.
 
 use crate::meta::basic::MetaOps;
-use crate::meta::infer_type::LBool;
 use crate::sym::lit_values as lv;
 use crate::sym::simp::simp_m::{Res, sym};
 use lean_types::lean::expr::{Expr, ExprView};
@@ -11,6 +10,7 @@ use lean_types::lean::level::{Level, LevelView};
 use lean_types::lean::meta::sym::simp::simp_m::{Result as SResult, ResultView};
 use lean_types::monad::{SimpM, SymM};
 use lean_types::prelude::*;
+use slean_meta_arena::defeq::LB;
 
 names! {
     LIST_NIL = "List.nil";
@@ -148,9 +148,9 @@ pub fn is_always_zero(u: &Level) -> bool {
 /// `isProp e`, modified for `SymM` (`Sym.inferType`).
 pub fn is_prop(s: &mut SymM<'_>, e: &Expr) -> Res<bool> {
     match crate::meta::infer_type::is_prop_quick(s.inner_mut(), e)? {
-        LBool::True => Ok(true),
-        LBool::False => Ok(false),
-        LBool::Undef => {
+        LB::True => Ok(true),
+        LB::False => Ok(false),
+        LB::Undef => {
             let ty = crate::sym::infer_type::infer_type(s, e.clone())?;
             let ty = s.inner_mut().whnf_d(ty)?;
             match ty.view() {
@@ -167,9 +167,9 @@ pub fn is_prop(s: &mut SymM<'_>, e: &Expr) -> Res<bool> {
 /// `isProof e`, modified for `SymM`.
 pub fn is_proof(s: &mut SymM<'_>, e: &Expr) -> Res<bool> {
     match crate::meta::infer_type::is_proof_quick(s.inner_mut(), e)? {
-        LBool::True => Ok(true),
-        LBool::False => Ok(false),
-        LBool::Undef => {
+        LB::True => Ok(true),
+        LB::False => Ok(false),
+        LB::Undef => {
             let ty = crate::sym::infer_type::infer_type(s, e.clone())?;
             is_prop(s, &ty)
         }

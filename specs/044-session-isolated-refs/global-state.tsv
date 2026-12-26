@@ -31,6 +31,8 @@ slean-base	scoped	NOTERS	once	immutable	registered once at start-up, before any 
 slean-base	serial::Serial::new	GIVEN	atomic	process	the number given last to a thing the process opened, for keys (spec 003 FR28): it only needs to be unique
 slean-base	sync	FREE	atomic	process	how many places among the waits no thread has (spec 010 FR85), the process's machinery
 slean-base	sync	HELD	thread-local	thread	how many locks this thread holds and values it makes that others wait for (spec 015 FR90): a number, no Lean object
+slean-base	sync	LOOKING	atomic	process	how many threads look on at a lock now, before they sleep for it (spec 010 FR108), the process's machinery
+slean-base	sync	MOST_LOOKING	atomic	process	how many may at once (spec 010 FR108), by the machine's processors, asked once
 slean-base	sync	NOW	atomic	process	the seconds the watch for waits that never end counted (spec 044 FR38), the process's machinery
 slean-base	sync	SCOPE_AT	thread-local	thread	where on this thread's stack its innermost scope is (spec 044 FR10): a number, no Lean object
 slean-base	sync	SLOT	thread-local	thread	the number of this thread's place among the waits (spec 044 FR38): a number, no Lean object
@@ -352,8 +354,13 @@ slean-kernel	nbe::decl::per_decl_stats	S	once	immutable	slean's own debug, log o
 slean-kernel	nbe::tuned_session	S	once	immutable	a tuning value read once from the process environment or configuration, before any session
 slean-kernel	trace_delta	T	once	immutable	slean's own debug, log or tuning switch (slean_base::debug("trace-delta""): read once from the process environment
 slean-kernel-lean	ahead	AHEAD	thread-local	thread	the state of the call running on this thread, set on entry and cleared when it returns (the theorem that is checked here ahead of its turn, spec 014 FR107)
+slean-kernel-lean	ahead	COUNT	atomic	process	numbers for the theorems that are handed over, in the order in which they come, those of every session: which one's check goes on where the memory is short, and nothing of what it finds (spec 014 FR107)
+slean-kernel-lean	ahead	HELD	atomic	process	what the checks that are made ahead of their turns are taken to hold together, those of every session: it says how many more there's room for, and nothing of what they find (spec 014 FR107)
+slean-kernel-lean	ahead	SINCE	thread-local	thread	the state of the call running on this thread, set when a theorem's check begins and cleared when it ends (since when it runs, or said so last, and for how long it read constants, spec 014 FR107)
 slean-kernel-lean	ahead	THEOREMS	static	session-scoped	a SessionLocal: the theorems of each session that wait for their check, and what was found of them ahead of it (spec 014 FR107)
+slean-kernel-lean	ahead::gate	GATE	once	process	what the checks that are made ahead of their turns hold together, those of every session: which of them give up where the memory is short, to be made in their turn (spec 014 FR28, FR107)
 slean-kernel-lean	ahead::most_ahead	MOST	once	immutable	slean's own debug, log or tuning switch (`SLEAN_TUNE=theorems-ahead`): read once from the process environment
+slean-kernel-lean	ahead::part	LOOKED	lock	process	how much memory there was when it was looked last, for the checks of every session together (spec 014 FR107)
 slean-kernel-lean	cases_on	CNSTR_FRESH	lazy	immutable	LeanLazy closed term: built once from constants, persistent (lean-obj statics.rs)
 slean-kernel-lean	cases_on	PUNIT	lazy	immutable	LeanLazy closed term: built once from constants, persistent (lean-obj statics.rs)
 slean-kernel-lean	cases_on	PUNIT_UNIT	lazy	immutable	LeanLazy closed term: built once from constants, persistent (lean-obj statics.rs)
@@ -389,6 +396,7 @@ slean-kernel-lean	records	IMPORTS	static	process	what each import gave (spec 014
 slean-kernel-lean	stack	NO_OTHER	thread-local	thread	the state of the call running on this thread, set on entry and cleared when it returns (a check that has to do with the stack left here, the system having given no thread for it)
 slean-kernel-lean	unfit::made_of	OTHERS	atomic	process	a counter that tells objects apart which no constant has (spec 014 FR98): it only needs to be unique
 slean-lake	build::common::is_clang	CLANG	lock	process	which C compilers are clang, by path, each asked once: lake's own orchestration of its one build, outside the module sessions it runs (spec 044 DEC-8)
+slean-lake	build::in_memory::initializes_lake	KNOWN	lock	process	which modules of the toolchain's Lake register something, by its library and their names, each read once: lake's own orchestration of its one build, outside the module sessions it runs (spec 044 DEC-8)
 slean-lake	build::common	DATA_KIND_DYNLIB_C	static	immutable	global! reader of l_Lake_instDataKindDynlib: a builtin global its module initializer stores once, in the pristine phase
 slean-lake	build::common	DATA_KIND_FILE_PATH_C	static	immutable	global! reader of l_Lake_instDataKindFilePath: a builtin global its module initializer stores once, in the pristine phase
 slean-lake	build::common	INST_FROM_JSON_LOG	static	immutable	global! reader of l_Lake_instFromJsonLog: a builtin global its module initializer stores once, in the pristine phase
@@ -2703,3 +2711,4 @@ slean-pages	region	REGIONS	once	process	the memory of each pack's proofs (spec 0
 slean-pages	region	TAKEN	atomic	process	how many of them there are
 slean-pages	memory::Memory::new	TAKEN	atomic	process	how much of the process's addresses for them is given out
 slean-rt-core	stack_overflow::others	THEIRS	once	process	the signal handler of a library that was loaded, which slean's hands on to: the process's, as the library is
+slean-lean	grind::types_solvers::own_solvers	OWN	once	immutable	which functions are the `internalize`s of `grind`'s own solvers, by where their code is: the binary's, the same whatever ran before

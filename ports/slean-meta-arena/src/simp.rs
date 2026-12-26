@@ -20,12 +20,12 @@ use crate::app_builder::{
     mk_eq_refl, mk_eq_trans, mk_iff_of_eq, mk_of_eq_true,
 };
 use crate::congr_theorems::{CongrArgKind, CongrTheorem, congr_simp_kinds, mk_congr_simp_core};
-use crate::infer::{get_level, is_proof};
 use crate::mk_binding::{Binding, Var, mk_binding, mk_forall_fvars, mk_lambda_fvars};
 use crate::rewrite::has_binder_name_hint;
 use crate::synth::SynthHost;
 use crate::terms::{is_app_of, is_app_of_arity, is_raw_nat_lit, mk_const, name};
 use crate::trace::{self, Class, Piece};
+use crate::typing::{get_level, is_proof};
 use crate::{ArenaCtx, Config, Transparency, decline, inst};
 use slean_base::hash::table::FxHashMap;
 use slean_base::name;
@@ -906,8 +906,8 @@ fn simp_forall_core<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: Expr
         if C::traces(chk, Class::SimpDebug) {
             let of = |b: bool| Piece::Text(if b { "true" } else { "false" });
             let props = [
-                crate::infer::is_prop(chk, d)?,
-                crate::infer::is_prop(chk, b)?,
+                crate::typing::is_prop(chk, d)?,
+                crate::typing::is_prop(chk, b)?,
             ];
             let ([dp, bp], [d, b]) = (props.map(of), [d, b].map(Piece::Term));
             let texts = ["arrow [", "] ", " [", "] -> ", " [", "]"];
@@ -917,7 +917,7 @@ fn simp_forall_core<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: Expr
                 [arrow, contextual, a, d, l, dp, to, b, m, bp, end]
             });
         }
-        if s.cfg.contextual && crate::infer::is_prop(chk, d)? && crate::infer::is_prop(chk, b)? {
+        if s.cfg.contextual && crate::typing::is_prop(chk, d)? && crate::typing::is_prop(chk, b)? {
             trace::line(chk, Class::SimpDebug, || {
                 let [arrow, to] = ["ctx arrow ", " -> "].map(Piece::Text);
                 [arrow, Piece::Term(rp.expr), to, Piece::Term(b)]
@@ -927,10 +927,10 @@ fn simp_forall_core<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: Expr
         let rq = simp(chk, s, b)?;
         return mk_imp_congr(chk, e, rp, rq);
     }
-    if !crate::infer::is_prop(chk, e)? {
+    if !crate::typing::is_prop(chk, e)? {
         return Ok(Res::of(dsimp(chk, s, e)?));
     }
-    if crate::infer::is_prop(chk, d)? {
+    if crate::typing::is_prop(chk, d)? {
         let rd = simp(chk, s, d)?;
         if let Some(h1) = crate::rules::domain_proof(chk, d, &rd) {
             return simp_forall_prop_domain(chk, s, e, h1, rd.expr);
@@ -3690,7 +3690,7 @@ fn synthesize_args<C: SimpHost>(
             {
                 continue;
             }
-            if crate::infer::is_prop(chk, ty)? && !discharge_prime(chk, s, origin, x, ty)? {
+            if crate::typing::is_prop(chk, ty)? && !discharge_prime(chk, s, origin, x, ty)? {
                 return Ok(false);
             }
         }

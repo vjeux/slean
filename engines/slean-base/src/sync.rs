@@ -5,8 +5,8 @@
 //! releases, so that no other thread sees what it left half done; a thread that needs it waits
 //! forever. The process finds that out here: [`Mutex`], [`RwLock`], [`OnceLock`], [`LazyLock`] and
 //! [`Once`] are std's, except that a thread which has to wait for one notes when it began
-//! ([`waiting`]), and that each thread counts what it holds of them ([`held`]). Reading a value there
-//! is costs what std's does.
+//! ([`waiting`]), and looks on at a lock for a while before it sleeps ([`looked_on`]), and that each
+//! thread counts what it holds of them ([`held`]). Reading a value there is costs what std's does.
 //! Code that waits for another thread's work in some other way notes it itself: with [`waiting`]
 //! where a condition variable says a file is loaded, with [`Spinning`] in a spin loop. An idle
 //! thread that waits for work does not. `cargo xtask concurrency-check` keeps std's own out of the
@@ -19,12 +19,91 @@ use crate::thread::Scope;
 use std::cell::Cell;
 use std::ops::{Deref, DerefMut};
 use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
+use std::time::{Duration, Instant};
 
 /// The rest of std's `sync`, so that a file has one path to import from.
 pub use std::sync::{
     Arc, Barrier, LockResult, PoisonError, TryLockError, TryLockResult, WaitTimeoutResult, Weak,
     atomic, mpsc,
 };
+
+/// spec 010 FR108: how long a thread that finds a lock taken looks on, for it to get free, before it sleeps. A lock is held for some microseconds
+/// nearly always. Whoever sleeps has to be woken and to get a processor: 3 µs on a machine with nothing to do, and on a full one 0.3 ms on average
+/// and 5 ms once in a hundred times. That long the lock is free and nobody has it, and those who sleep there come one after the other.
+const LOOKS_ON: Duration = Duration::from_micros(200);
+
+/// The threads that look on now, at whichever lock. (One that's stopped for good there stays in it, and others are one fewer from then on: none, where
+/// one may at most.)
+static LOOKING: AtomicUsize = AtomicUsize::new(0);
+
+/// How many may look on at once ([`most_lookers`]); none before that's known.
+static MOST_LOOKING: AtomicUsize = AtomicUsize::new(NOT_KNOWN);
+const NOT_KNOWN: usize = usize::MAX;
+
+/// How many may look on at once where this process has `processors`: an eighth of them, and one of two to fifteen, so that those that work keep
+/// theirs. None with a single one: whoever has the lock can't go on meanwhile.
+fn most_lookers(processors: usize) -> usize {
+    match processors {
+        0 | 1 => 0,
+        n => (n / 8).max(1),
+    }
+}
+
+/// [`most_lookers`], asked once. (That reads files, so it may need a lock itself: whoever asks meanwhile, this thread too, doesn't look on.)
+fn most_looking() -> usize {
+    let most = MOST_LOOKING.load(Ordering::Relaxed);
+    if most != NOT_KNOWN {
+        return most;
+    }
+    // (one asks, and stores the answer once: a 0 that came after it would stay)
+    let first = MOST_LOOKING.compare_exchange(NOT_KNOWN, 0, Ordering::Relaxed, Ordering::Relaxed);
+    if first.is_ok() {
+        let most = most_lookers(crate::concurrency::processors());
+        MOST_LOOKING.store(most, Ordering::Relaxed);
+    }
+    MOST_LOOKING.load(Ordering::Relaxed)
+}
+
+/// What `take` gets of a lock that was found taken, if that gets free while this thread looks on ([`LOOKS_ON`]). `None`: it has to sleep. (std gives an
+/// `RwLock` to no reader while a writer waits for it: then a reader looks on for nothing, that long at most.)
+#[cold]
+fn looked_on<G>(take: impl Fn() -> TryLockResult<G>) -> Option<LockResult<G>> {
+    let most = most_looking();
+    let mut got = None;
+    if LOOKING.fetch_add(1, Ordering::Relaxed) < most {
+        let since = Instant::now();
+        while got.is_none() && since.elapsed() < LOOKS_ON {
+            // (0.3 to 1.5 µs, by the processor: each look takes the lock's memory away from who has it)
+            (0..32).for_each(|_| std::hint::spin_loop());
+            got = match take() {
+                Ok(g) => Some(Ok(g)),
+                Err(TryLockError::Poisoned(e)) => Some(Err(e)),
+                Err(TryLockError::WouldBlock) => None,
+            };
+        }
+    }
+    LOOKING.fetch_sub(1, Ordering::Relaxed);
+    got
+}
+
+/// A lock that `take` gets if it's free, and `sleep` when it's this thread's turn: who finds it taken looks on first ([`looked_on`]), and notes that
+/// it waits before it sleeps.
+#[inline]
+fn got_by<G>(
+    take: impl Fn() -> TryLockResult<G>,
+    sleep: impl FnOnce() -> LockResult<G>,
+) -> LockResult<G> {
+    match take() {
+        Ok(g) => Ok(g),
+        Err(TryLockError::Poisoned(e)) => Err(e),
+        Err(TryLockError::WouldBlock) => looked_on(take).unwrap_or_else(|| {
+            let _waiting = waiting();
+            #[cfg(test)]
+            tests::SLEPT.set(true);
+            sleep()
+        }),
+    }
+}
 
 /// How many threads can note a wait at once (past that, a wait goes unnoted).
 const SLOTS: usize = 1 << 14;
@@ -187,7 +266,7 @@ static SPUN: AtomicU64 = AtomicU64::new(0);
 #[derive(Default)]
 pub struct Spinning {
     pauses: u32,
-    since: Option<std::time::Instant>,
+    since: Option<Instant>,
 }
 
 /// The pauses of [`Spinning`] before a waiting thread yields its core.
@@ -223,7 +302,7 @@ impl Spinning {
 
     #[cold]
     fn note(&mut self) {
-        let since = *self.since.get_or_insert_with(std::time::Instant::now);
+        let since = *self.since.get_or_insert_with(Instant::now);
         SPUN.fetch_max(since.elapsed().as_secs(), Ordering::Relaxed);
     }
 }
@@ -383,7 +462,7 @@ impl Condvar {
     pub fn wait_timeout<'a, T>(
         &self,
         g: MutexGuard<'a, T>,
-        at_most: std::time::Duration,
+        at_most: Duration,
     ) -> LockResult<(MutexGuard<'a, T>, WaitTimeoutResult)> {
         let r = self.0.wait_timeout(g.lock, at_most);
         guarded(r, |(g, timed_out)| (MutexGuard::new(g), timed_out))
@@ -392,7 +471,7 @@ impl Condvar {
     pub fn wait_timeout_while<'a, T>(
         &self,
         g: MutexGuard<'a, T>,
-        at_most: std::time::Duration,
+        at_most: Duration,
         condition: impl FnMut(&mut T) -> bool,
     ) -> LockResult<(MutexGuard<'a, T>, WaitTimeoutResult)> {
         let r = self.0.wait_timeout_while(g.lock, at_most, condition);
@@ -417,14 +496,7 @@ impl<T> Mutex<T> {
 impl<T: ?Sized> Mutex<T> {
     #[inline]
     pub fn lock(&self) -> LockResult<MutexGuard<'_, T>> {
-        let locked = match self.0.try_lock() {
-            Ok(g) => Ok(g),
-            Err(TryLockError::Poisoned(e)) => Err(e),
-            Err(TryLockError::WouldBlock) => {
-                let _waiting = waiting();
-                self.0.lock()
-            }
-        };
+        let locked = got_by(|| self.0.try_lock(), || self.0.lock());
         guarded(locked, MutexGuard::new)
     }
 
@@ -465,27 +537,13 @@ impl<T> RwLock<T> {
 impl<T: ?Sized> RwLock<T> {
     #[inline]
     pub fn read(&self) -> LockResult<RwLockReadGuard<'_, T>> {
-        let locked = match self.0.try_read() {
-            Ok(g) => Ok(g),
-            Err(TryLockError::Poisoned(e)) => Err(e),
-            Err(TryLockError::WouldBlock) => {
-                let _waiting = waiting();
-                self.0.read()
-            }
-        };
+        let locked = got_by(|| self.0.try_read(), || self.0.read());
         guarded(locked, RwLockReadGuard::new)
     }
 
     #[inline]
     pub fn write(&self) -> LockResult<RwLockWriteGuard<'_, T>> {
-        let locked = match self.0.try_write() {
-            Ok(g) => Ok(g),
-            Err(TryLockError::Poisoned(e)) => Err(e),
-            Err(TryLockError::WouldBlock) => {
-                let _waiting = waiting();
-                self.0.write()
-            }
-        };
+        let locked = got_by(|| self.0.try_write(), || self.0.write());
         guarded(locked, RwLockWriteGuard::new)
     }
 
@@ -672,7 +730,11 @@ pub fn lent_above() -> Option<usize> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::time::Duration;
+
+    thread_local! {
+        /// Whether this thread ever slept for a lock.
+        pub(super) static SLEPT: Cell<bool> = const { Cell::new(false) };
+    }
 
     /// The number of threads that wait now.
     fn waits() -> usize {
@@ -683,10 +745,65 @@ mod tests {
     }
 
     fn until(what: &str, f: impl Fn() -> bool) {
-        let start = std::time::Instant::now();
+        let start = Instant::now();
         while !f() {
             assert!(start.elapsed() < Duration::from_secs(60), "{what}");
             std::thread::sleep(Duration::from_millis(1));
+        }
+    }
+
+    /// spec 010 FR108: a thread that finds a lock taken looks on before it sleeps, and one that gets it so notes no wait; as many as may look on at once
+    /// do, and the next one sleeps at once. (A process of its own: how many look on is the process's.)
+    #[test]
+    fn who_finds_a_lock_taken_looks_on_before_it_sleeps() {
+        let test = "sync::tests::who_finds_a_lock_taken_looks_on_before_it_sleeps";
+        if !crate::goes_on_alone(test) {
+            return;
+        }
+        assert_eq!(
+            [0, 1, 2, 4, 15, 16, 176].map(most_lookers),
+            [0, 0, 1, 1, 1, 2, 22]
+        );
+        let looking = || LOOKING.load(Ordering::Relaxed);
+        MOST_LOOKING.store(1, Ordering::Relaxed);
+        let m = Mutex::new(0);
+        // (whether a thread that found the lock taken slept before it got it: it gets free once `there` is so, asked without a pause)
+        let slept = |there: &dyn Fn() -> bool| {
+            crate::sync::scope(|s| {
+                let g = m.lock().unwrap();
+                let t = s.spawn(|| {
+                    *m.lock().unwrap() += 1;
+                    SLEPT.get()
+                });
+                while !there() {
+                    std::hint::spin_loop();
+                }
+                drop(g);
+                t.join().unwrap()
+            })
+        };
+        // It gets free while the thread looks on. (Not each time: whoever is to give it back may lose its processor.)
+        let there = || looking() == 1 || waits() == 1;
+        assert!((0..1000).any(|_| !slept(&there)), "it always slept");
+        // One looks on already.
+        LOOKING.store(1, Ordering::Relaxed);
+        assert!(slept(&|| waits() == 1));
+        assert_eq!((looking(), waits()), (1, 0));
+        LOOKING.store(0, Ordering::Relaxed);
+        // Nobody may: a single processor, or it isn't known yet.
+        MOST_LOOKING.store(0, Ordering::Relaxed);
+        assert!(slept(&|| waits() == 1));
+        assert_eq!((looking(), waits()), (0, 0));
+        // Many ask at once for the first time: the answer is there afterwards, whoever came late.
+        let most = most_lookers(crate::concurrency::processors());
+        for _ in 0..200 {
+            MOST_LOOKING.store(NOT_KNOWN, Ordering::Relaxed);
+            crate::sync::scope(|s| {
+                (0..8).for_each(|_| {
+                    s.spawn(|| assert!([0, most].contains(&most_looking())));
+                });
+            });
+            assert_eq!(most_looking(), most);
         }
     }
 
@@ -728,6 +845,11 @@ mod tests {
         }
         assert_eq!((waits(), *m.lock().unwrap()), (0, 1));
         assert_eq!(seconds_waited(), 0);
+        assert_eq!(
+            LOOKING.load(Ordering::Relaxed),
+            0,
+            "who sleeps looks on no more"
+        );
 
         // an initialization under way: its thread is not counted, one that waits for it is
         let (go, started) = (

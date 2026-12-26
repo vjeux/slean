@@ -485,6 +485,11 @@ pub struct Boxes {
 }
 
 impl Boxes {
+    /// Whether there are any.
+    pub fn any(self) -> bool {
+        self.args | self.result != 0
+    }
+
     pub fn of(params: &[Param], result: &IrType) -> Boxes {
         use IrType::{Float, Float32, UInt64, USize};
         let of = |t: &IrType| u32::from(matches!(t, UInt64 | USize | Float | Float32));

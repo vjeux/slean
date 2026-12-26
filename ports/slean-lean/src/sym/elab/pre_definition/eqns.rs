@@ -2056,7 +2056,7 @@ pub fn mk_eqns(m: &mut MetaM<'_>, decl_name: &Name, decl_names: &[Name]) -> Res<
                 .map_err(|ex| ex.into_obj())
         },
     );
-    crate::meta::realize::exports::realize_const(m, decl_name.clone(), eq1, act.into_obj())?;
+    crate::meta::realize::realize_const(m, decl_name.clone(), eq1, act.into_obj())?;
     match crate::meta::eqns::already_generated_q(m, decl_name)? {
         Some(names) => Ok(LArray::from_vec(names)),
         None => {

@@ -26,11 +26,12 @@ use cranelift_codegen::{CodegenError, Context};
 use cranelift_frontend::{FunctionBuilder, FunctionBuilderContext, Switch, Variable};
 use cranelift_jit::{JITBuilder, JITModule};
 use cranelift_module::{
-    DataDescription, DataId, FuncId, Linkage, Module, ModuleError, default_libcall_names,
+    DataDescription, DataId, FuncId, Linkage, Module, ModuleError, ModuleReloc, ModuleRelocTarget,
+    default_libcall_names,
 };
 
 use crate::abi::{self, Obj};
-use crate::c_fn::CFn;
+use crate::c_fn::{CFn, Counts};
 use crate::code::{FnId, intern, name_of};
 use crate::interp::{self, Env, Named, SharedEnv};
 use crate::name::{Name, Owner};
@@ -41,6 +42,7 @@ use crate::opt::{loops, reuse};
 use crate::types::*;
 pub(crate) use convention::takes_as_passed;
 use convention::{Convention, Target};
+use places::Place;
 use small::NatDef;
 
 pub mod aot;
@@ -50,9 +52,11 @@ mod damage;
 pub(crate) mod escape;
 mod inline;
 mod ir_dump;
+mod leaves;
 mod moves;
 pub(crate) mod ops;
 mod perf_map;
+mod places;
 pub mod plugin;
 mod registers;
 pub mod shim;
@@ -1234,6 +1238,8 @@ pub struct Jit {
     /// spec 015 FR25: the constructors of the function being defined that live in its stack frame
     /// ([`Judged::frame`]).
     stack_ctors: crate::code::FxSet<VarId>,
+    /// The function being defined, and which of its calls [`Judged::once`] finds, once anybody asks ([`Jit::once`]).
+    judged: Option<(Judged, std::cell::OnceCell<crate::code::FxSet<VarId>>)>,
     /// spec 015 FR24: which parameters of the functions compiled together leave what they are given untouched.
     promises: Arc<escape::Promises>,
     /// spec 015 FR23: the placeholders of the constructors scalar replacement removed, where the
@@ -1290,9 +1296,9 @@ fn check_registers() -> bool {
 fn define_code(
     module: &mut dyn Module,
     func: FuncId,
-    ctx: &mut cranelift_codegen::Context,
+    ctx: &mut Context,
     what: impl std::fmt::Display,
-) -> Result<(), String> {
+) -> Result<Begins, String> {
     // (quick code is compiled again once it's hot, spec 015 FR12: its branches do until then)
     let algorithm = module.isa().flags().regalloc_algorithm();
     if algorithm != settings::RegallocAlgorithm::SinglePass
@@ -1301,7 +1307,10 @@ fn define_code(
         slean_base::logln!("jit", "{what}: its choices keep their branches: {why}");
     }
     let mut compiles = || {
-        let made = module.define_function(func, ctx);
+        let made = match places::matter(module.isa()) {
+            true => define_in_place(module, func, ctx),
+            false => module.define_function(func, ctx).map(|()| Begins(0)),
+        };
         made.map_err(|e| not_compiled(&what, e))
     };
     let log = slean_base::log("registers");
@@ -1331,14 +1340,56 @@ fn define_code(
         }
         moves
     };
-    regalloc2::shown(std::rc::Rc::new(sees), &mut compiles)?;
+    let begins = regalloc2::shown(std::rc::Rc::new(sees), &mut compiles)?;
     let said = said.take();
-    said.unwrap_or(Err("nobody showed them".into()))
-        .map_err(|why| {
+    match said.unwrap_or(Err("nobody showed them".into())) {
+        Ok(()) => Ok(begins),
+        Err(why) => {
             let why = format!("{what}: its registers are wrong: {why}");
             slean_base::eprintln!("slean-ir: {why}");
-            why
-        })
+            Err(why)
+        }
+    }
+}
+
+/// How many bytes behind the beginning of what an object has of a function the function begins.
+#[derive(Clone, Copy)]
+struct Begins(u32);
+
+/// Compiles `ctx`'s function as `func` of the object `module`, with as many bytes before it as its loops need to lie well
+/// ([`places::of`]). Whoever writes the object has the function's symbol say where it begins.
+fn define_in_place(
+    module: &mut dyn Module,
+    func: FuncId,
+    ctx: &mut Context,
+) -> Result<Begins, ModuleError> {
+    ctx.compile(module.isa(), &mut Default::default())?;
+    let code = ctx.compiled_code().expect("it was compiled");
+    let least = code.buffer.min_alignment;
+    let place = places::of(code.code_buffer(), &code.bb_starts, least);
+    // (nobody asks for one: at any multiple of what it needs)
+    let place = place.unwrap_or(Place {
+        align: least,
+        behind: 0,
+    });
+    let of = |r| ModuleReloc::from_mach_reloc(r, &ctx.func, func);
+    let mut linked: Vec<_> = code.buffer.relocs().iter().map(of).collect();
+    // (x86-64's code has neither. They'd stay behind.)
+    let within = |r: &ModuleReloc| matches!(r.name, ModuleRelocTarget::FunctionOffset(..));
+    if code.constants.is_some() || linked.iter().any(within) {
+        let why = "constants beside a function, or the address of a place in one";
+        let why = CodegenError::Unsupported(why.into());
+        return Err(ModuleError::Compilation(why));
+    }
+    if let Some(log) = slean_base::log("places") {
+        let all = module.declarations();
+        log.write(&places::line(all, func, place, code, &linked));
+    }
+    let Place { align, behind } = place;
+    linked.iter_mut().for_each(|r| r.offset += behind);
+    let bytes = [&vec![places::NOTHING; behind as usize], code.code_buffer()].concat();
+    module.define_function_bytes(func, align.into(), &bytes, &linked)?;
+    Ok(Begins(behind))
 }
 
 fn of_the_verifier(e: &ModuleError) -> bool {
@@ -1355,13 +1406,14 @@ fn of_the_verifier(e: &ModuleError) -> bool {
 /// (`enable_probestack`, in the function itself). Below a thread's stack lies one page that nobody may touch, and a
 /// recursion without an end is stopped there. A frame larger than that page stepped over it, and the function wrote
 /// into whatever lay below.
-fn cranelift_settings(pic: bool, verify: bool) -> [(&'static str, &'static str); 8] {
+fn cranelift_settings(pic: bool, verify: bool) -> [(&'static str, &'static str); 9] {
     let b = |x: bool| if x { "true" } else { "false" };
     [
         ("use_colocated_libcalls", "false"),
         ("is_pic", b(pic)),
         ("opt_level", if pic { "speed" } else { "none" }),
         ("unwind_info", "true"),
+        ("machine_code_cfg_info", b(pic)),
         ("preserve_frame_pointers", "true"),
         ("enable_probestack", "true"),
         ("probestack_strategy", "inline"),
@@ -1712,6 +1764,7 @@ impl Jit {
             mv: FxMap::default(),
             mv_returns: None,
             stack_ctors: Default::default(),
+            judged: None,
             promises: Default::default(),
             alloc_charges: Default::default(),
             meant: Default::default(),
@@ -2361,6 +2414,7 @@ impl Jit {
             jumps,
             stack: sorted(&self.stack_ctors),
             returned: self.mv_returns.as_ref().map(|l| l.ctors.clone()),
+            once: self.once().map_or(Vec::new(), sorted),
         };
         let path = if !self.is_aot() {
             ir_dump::Path::Jit
@@ -2485,9 +2539,44 @@ impl Jit {
         let reused = self.reuse_cells(d);
         let d = reused.as_ref().unwrap_or(d);
         self.stack_ctors.clone_from(d.frame());
+        self.judged = Some((d.clone(), Default::default()));
         let r = self.define_judged(d.decl(), func, how);
         self.stack_ctors.clear();
+        self.judged = None;
         r
+    }
+
+    /// spec 048 FR18: the calls of the function being defined that change an array which nothing else holds ([`Judged::once`]), so that
+    /// what is lowered in their place needs not ask. Few functions have a call that could be one: where the first is lowered, all are
+    /// worked out.
+    fn once(&self) -> Option<&crate::code::FxSet<VarId>> {
+        let (d, once) = self.judged.as_ref()?;
+        Some(once.get_or_init(|| d.once(&|f: &Name| self.called(f))))
+    }
+
+    /// Whether `a` and `b`, the same code up to the names that they bind, ask in the same places whether something else holds an array
+    /// ([`Jit::once`]). One alternative of a `case` may know that nothing does where the other one doesn't.
+    fn asks_alike(&self, a: &FnBody, b: &FnBody) -> bool {
+        fn of(b: &FnBody, once: &crate::code::FxSet<VarId>, out: &mut Vec<bool>) {
+            for i in &b.instrs {
+                match i {
+                    Instr::Vdecl(x, _, Expr::Fap(..)) => out.push(once.contains(x)),
+                    Instr::Jdecl(_, _, b) => of(b, once, out),
+                    _ => {}
+                }
+            }
+            if let Terminal::Case { alts, .. } = &b.term {
+                alts.iter().for_each(|a| of(a.body(), once, out));
+            }
+        }
+        self.once().is_none_or(|once| {
+            let [a, b] = [a, b].map(|b| {
+                let mut out = Vec::new();
+                of(b, once, &mut out);
+                out
+            });
+            a == b
+        })
     }
 
     /// The code of `d`, which a [`Judged`] has, for `func`, which is called as `how`.
@@ -2526,6 +2615,7 @@ impl Jit {
                 header: None,
                 callees: FxMap::default(),
                 defs: FxMap::default(),
+                asks: Default::default(),
                 facts: Facts::default(),
                 hb: 0,
                 versioned: 0,
@@ -2550,9 +2640,7 @@ impl Jit {
         if let Some(log) = slean_base::log("code") {
             log.write(&ir_dump::code(&name.to_string(), &ctx.func));
         }
-        define_code(self.m(), func, &mut ctx, name)?;
-        self.record_unwind(func, &ctx)
-            .map_err(|e| format!("{name}: {e}"))?;
+        self.define_code(func, &mut ctx, name)?;
         let size = ctx.compiled_code().map_or(0, |c| c.code_buffer().len());
         // (Lean runs the others as machine code, its own library's and a precompiled one's)
         let owner = name_of(self.env.id(name)).owner();
@@ -2571,6 +2659,21 @@ impl Jit {
         self.ctx = ctx;
         self.fctx = fctx;
         Ok(())
+    }
+
+    /// Compiles `ctx`'s function, `what`, as `func`, and keeps what belongs to it ([`Jit::record_unwind`]).
+    fn define_code(
+        &mut self,
+        func: FuncId,
+        ctx: &mut Context,
+        what: impl std::fmt::Display,
+    ) -> Result<(), String> {
+        let begins = define_code(self.m(), func, ctx, &what)?;
+        if let Backend::Aot(u) = &mut self.backend {
+            u.begins.push((func, begins));
+        }
+        self.record_unwind(func, ctx)
+            .map_err(|e| format!("{what}: {e}"))
     }
 
     /// Keeps the unwind information of `func`, just defined from `ctx`, so that interpreter
@@ -2848,6 +2951,7 @@ struct Translator<'a, 'b> {
     callees: FxMap<Name, Callee>,
     /// The definitions of the function's variables that say something of small numbers (spec 015 FR46, spec 047 FR3).
     defs: FxMap<VarId, NatDef>,
+    asks: leaves::Asks,
     /// What the code being emitted knows of its variables (the block's [`Facts`]).
     facts: Facts,
     /// spec 015 FR2: the heartbeats counted in the current straight-line run and not charged yet, or taken back
@@ -2966,6 +3070,7 @@ impl Translator<'_, '_> {
     }
 
     fn get(&mut self, x: VarId) -> ir::Value {
+        self.asks.is_read(x);
         let (v, _) = self.vars[&x];
         let r = self.b.use_var(v);
         if let Some(&n) = self.facts.boxed_vars.get(&x) {
@@ -3262,6 +3367,7 @@ impl Translator<'_, '_> {
             self.var(p.x, &p.ty);
         }
         self.declare_vars(body);
+        self.ask_what_is_left(body);
         let cps: Vec<VarId> = params.iter().filter(|p| how.has(p)).map(|p| p.x).collect();
         let given = self.b.block_params(entry).to_vec();
         let args = self.args_given(how, given, cps.len());
@@ -3291,7 +3397,7 @@ impl Translator<'_, '_> {
                 false => self.body(b, scope, facts, &mut work)?,
             }
         }
-        Ok(())
+        self.asks.none_missed()
     }
 
     /// spec 043 FR20, spec 017 FR72: tells of the read of field `i` of `o` ([`crate::field_reads`]) when `o`
@@ -3411,6 +3517,8 @@ impl Translator<'_, '_> {
                 continue;
             }
             match instr {
+                // (the remainder's code has answered it)
+                Instr::Vdecl(x, _, _) if self.asks.answers(*x) => {}
                 Instr::Vdecl(x, t, e) => {
                     if let Expr::Fap(c, ys) = e
                         && k + 1 == b.instrs.len()
@@ -3486,12 +3594,15 @@ impl Translator<'_, '_> {
                     }
                     let behind = &b.instrs[k + 1..][..self.counts_behind(b, k, e)];
                     self.slow_counts = behind.to_vec();
-                    let v = self.expr(e, t)?;
+                    let (to, v) = match (self.asks.of(*x), e) {
+                        (Some(asked), Expr::Fap(_, ys)) => (asked.answer, self.answer(asked, ys)),
+                        _ => (*x, self.expr(*x, e, t)?),
+                    };
                     if std::mem::take(&mut self.slow_counts).is_empty() {
                         emitted = k + 1 + behind.len();
                     }
-                    self.set(*x, v);
-                    self.note_boxed(*x, v);
+                    self.set(to, v);
+                    self.note_boxed(to, v);
                     if let Expr::Ctor(i, _) | Expr::Reuse(_, i, _, _) = e
                         && i.is_ref()
                     {
@@ -3622,8 +3733,10 @@ impl Translator<'_, '_> {
                     .map(|k| {
                         (0..k)
                             .find(|&j| {
+                                let (a, b) = (alts[j].body(), alts[k].body());
                                 knows(&alts[j]) == knows(&alts[k])
-                                    && crate::conv::alpha::alpha_eq(alts[j].body(), alts[k].body())
+                                    && crate::conv::alpha::alpha_eq(a, b)
+                                    && self.jit.asks_alike(a, b)
                             })
                             .unwrap_or(k)
                     })
@@ -3737,8 +3850,9 @@ impl Translator<'_, '_> {
                     }
                 }
             }
-            // spec 015 FR46: a small number has no reference count.
-            Instr::Inc { x, .. } | Instr::Dec { x, .. } if self.facts.small.contains_key(x) => {}
+            // spec 015 FR46: a small number has no reference count, and what a literal leaves is one.
+            Instr::Inc { x, .. } | Instr::Dec { x, .. }
+                if self.facts.small.contains_key(x) || self.asks.of(*x).is_some() => {}
             Instr::Inc { x, n, check, .. } => {
                 let o = self.get(*x);
                 self.inc(o, *n, *check);
@@ -4368,7 +4482,14 @@ impl Translator<'_, '_> {
         Ok(true)
     }
 
-    fn full_app(&mut self, f: &Name, ys: &[Arg], t: &IrType) -> Result<ir::Value, String> {
+    /// `f ys`, which `x` is bound to, if a variable is.
+    fn full_app(
+        &mut self,
+        x: Option<VarId>,
+        f: &Name,
+        ys: &[Arg],
+        t: &IrType,
+    ) -> Result<ir::Value, String> {
         let callee = self.callee(f)?;
         // spec 015 FR2: a call that may read the heartbeats, or never return, comes after the run's
         // charges; a primitive emitted inline does neither
@@ -4396,11 +4517,20 @@ impl Translator<'_, '_> {
                 }
                 let code =
                     ops::code(f).ok_or_else(|| format!("no machine code for `{}`", f.symbol()))?;
+                let changes = matches!(f.counts(), Counts::Changes { .. });
+                let once = || {
+                    self.jit
+                        .once()
+                        .zip(x)
+                        .is_some_and(|(xs, x)| xs.contains(&x))
+                };
+                let once = changes && once();
                 Ok(self.run(
                     code,
                     &ops::Args {
                         values: &args,
                         known: &known,
+                        once,
                     },
                 ))
             }
@@ -4635,7 +4765,8 @@ impl Translator<'_, '_> {
         })
     }
 
-    fn expr(&mut self, e: &Expr, t: &IrType) -> Result<ir::Value, String> {
+    /// The value of `e`, which `x` is bound to.
+    fn expr(&mut self, x: VarId, e: &Expr, t: &IrType) -> Result<ir::Value, String> {
         Ok(match e {
             Expr::Ctor(i, ys) => self.ctor(i, ys),
             Expr::Reset(n, x) => {
@@ -4720,7 +4851,7 @@ impl Translator<'_, '_> {
                 if ys.is_empty() && !is_extern {
                     self.constant(c, t)?
                 } else {
-                    self.full_app(c, ys, t)?
+                    self.full_app(Some(x), c, ys, t)?
                 }
             }
             Expr::Pap(c, ys) => {
@@ -5298,6 +5429,28 @@ mod settings_tests {
             known(&format!("{arch}-apple-darwin"), BinaryFormat::MachO);
         }
         known("x86_64-pc-windows-gnu", BinaryFormat::Coff);
+    }
+
+    /// spec 015 FR113: a function says where it begins in an object for x86-64's Linux and Windows, and nowhere else.
+    #[test]
+    fn a_function_has_a_place_of_its_own_where_its_said() {
+        let matter = |target: &str, pic| {
+            let isa = super::isa_for(Some(target), pic, false).ok()?;
+            Some(super::places::matter(&*isa))
+        };
+        for (target, says) in [
+            ("x86_64-unknown-linux-gnu", true),
+            ("x86_64-pc-windows-gnu", true),
+            ("x86_64-apple-darwin", false),
+            ("aarch64-unknown-linux-gnu", false),
+            ("aarch64-apple-darwin", false),
+        ] {
+            // (this build of slean may know this machine's processor alone)
+            let of = matter(target, true);
+            assert!(of.is_none_or(|matters| matters == says), "{target}");
+            assert!(of.is_some() || !target.starts_with(std::env::consts::ARCH));
+            assert_ne!(matter(target, false), Some(true), "{target}");
+        }
     }
 
     /// spec 015 FR94: an object asks for no instruction that a CPU of its architecture may lack, whichever this one has;
@@ -6524,6 +6677,83 @@ mod release_order_tests {
                     assert_eq!(after(rc), rc);
                 }
             }
+        }
+    }
+
+    /// spec 015 FR116: two alternatives of a `case` that are the same code share a block (spec 046 FR12), but not where one of them knows that
+    /// nothing else holds an array and the other one has to ask: `case isShared x_1 of false => x_1.uset x_2 x_3 | true => x_1.uset x_2 x_3`.
+    #[test]
+    fn an_alternative_that_has_to_ask_shares_no_block_with_one_that_does_not() {
+        abi::load_toolchain(&slean_base::toolchain::Toolchain::at(
+            slean_test_env::stock_toolchain().expect("stock Lean's toolchain"),
+        ))
+        .expect("load libleanshared");
+        let uset = Name::from_dotted("T.uset");
+        let three = || {
+            vec![
+                p(1, IrType::Object),
+                p(2, IrType::USize),
+                p(3, IrType::Object),
+            ]
+        };
+        let ext = Decl::Extern {
+            name: uset.clone(),
+            params: three(),
+            ty: IrType::Object,
+            ext: vec![ExternEntry::Standard(
+                Name::from_dotted("c"),
+                "lean_array_uset".into(),
+            )],
+        };
+        let alt = |cidx: u32, x: VarId| {
+            let args = vec![Arg::Var(1), Arg::Var(2), Arg::Var(3)];
+            let set = Instr::Vdecl(x, IrType::Object, Expr::Fap(uset.clone(), args));
+            let body = FnBody {
+                instrs: vec![set],
+                term: Terminal::Ret(Arg::Var(x)),
+            };
+            let c = CtorInfo {
+                name: Name::from_dotted(["Bool.false", "Bool.true"][cidx as usize]),
+                cidx,
+                size: 0,
+                usize: 0,
+                ssize: 0,
+            };
+            Alt::Ctor(c, body)
+        };
+        let f = Decl::Fdecl {
+            name: Name::from_dotted("T.f"),
+            params: three(),
+            ty: IrType::Object,
+            body: FnBody {
+                instrs: vec![Instr::Vdecl(4, IrType::UInt8, Expr::IsShared(1))],
+                term: Terminal::Case {
+                    tid: Name::from_dotted("UInt8").into(),
+                    x: 4,
+                    x_ty: IrType::UInt8,
+                    alts: vec![alt(0, 5), alt(1, 6)],
+                },
+            },
+            info: DeclInfo {
+                sorry_dep: None,
+                max_jp: 0,
+                max_var: 6,
+            },
+        };
+        let mut decls = FxMap::default();
+        decls.insert(uset.clone(), Arc::new(ext));
+        decls.insert(f.name().clone(), Arc::new(f));
+        let set = compiled(&decls, "T.f");
+        // SAFETY: the compiled function has this signature, and the objects are live.
+        unsafe {
+            let set: extern "C" fn(Obj, usize, Obj) -> Obj = std::mem::transmute(set);
+            let a = abi::lean_alloc_array(1, 1);
+            *abi::lean_array_cptr(a) = abi::lean_box(5);
+            abi::lean_inc_ref(a);
+            let r = set(a, 0, abi::lean_box(7));
+            assert_ne!(r, a, "an array that somebody else holds was changed");
+            assert_eq!(*abi::lean_array_cptr(a), abi::lean_box(5));
+            assert_eq!(set(r, 0, abi::lean_box(9)), r, "nobody else holds this one");
         }
     }
 

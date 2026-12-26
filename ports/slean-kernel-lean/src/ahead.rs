@@ -21,11 +21,11 @@ use slean_base::concurrency;
 use slean_base::hash::Digest;
 use slean_base::hash::table::FxHashMap;
 use slean_base::sync::{Condvar, Mutex, MutexGuard, OnceLock};
-use slean_kernel::nbe::Gate;
+use slean_kernel::nbe::{Claim, Gate};
 use slean_rt::containers::regions;
 use std::collections::VecDeque;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::time::{Duration, Instant};
 
 /// What a yes comes with: what the kernel read of the declaration's constants, and what's to be asked of them yet.
@@ -50,6 +50,8 @@ struct Notes {
     all: bool,
     /// Constants that the declaration names and that aren't there yet.
     missing: Vec<Digest>,
+    /// It had to stop for the memory, at so many bytes.
+    put_off: Option<usize>,
 }
 
 impl Asked {
@@ -62,6 +64,11 @@ impl Asked {
     /// The environment was asked for all that it has.
     pub(crate) fn all(&self) {
         lock(&self.0).all = true;
+    }
+
+    /// The check had to stop for the memory, where it says at how many bytes.
+    pub(crate) fn ends(&self, put_off: Option<usize>) {
+        lock(&self.0).put_off = put_off;
     }
 
     /// The declaration names the constant `name`, which isn't there: its check comes to nothing, and stops.
@@ -92,8 +99,9 @@ impl Found {
 
 /// How far a theorem's check is.
 enum State {
-    /// Nobody has begun it. It's to be begun once the environment has each of these.
-    Waits(Vec<Digest>),
+    /// Nobody is at it. It's to be begun once the environment has each of these, and, where its check had to stop for the memory at so many bytes (0: it
+    /// never had to), once there's room for what it needs ([`Gate::claim`]).
+    Waits(Vec<Digest>, usize),
     /// Somebody is at it.
     AtWork,
     /// Its turn has to decide.
@@ -104,13 +112,13 @@ enum State {
 impl State {
     /// Whether it can be begun in an environment of the constants `own`.
     fn is_ready(&self, own: &Records) -> bool {
-        matches!(self, State::Waits(names) if names.iter().all(|n| own.get(n).is_some()))
+        matches!(self, State::Waits(names, _) if names.iter().all(|n| own.get(n).is_some()))
     }
 }
 
 /// A theorem that waits for its turn, and the limits that its check has then.
 struct Waiting {
-    /// Its number, in the order in which they were handed over.
+    /// Its number among those of all sessions, in the order in which they were handed over.
     number: usize,
     decl: Shared<Declaration>,
     limits: [usize; 2],
@@ -124,9 +132,17 @@ struct Waiting {
 }
 
 impl Waiting {
-    /// Whether somebody may begin it, now or once more constants are there.
+    /// At how many bytes its check had to stop, if somebody may begin it, now or later ([`State::Waits`]).
+    fn reached(&self) -> Option<usize> {
+        match *lock(&self.state) {
+            State::Waits(_, reached) => Some(reached),
+            _ => None,
+        }
+    }
+
+    /// Whether somebody may begin it, now or later.
     fn is_open(&self) -> bool {
-        matches!(*lock(&self.state), State::Waits(_))
+        self.reached().is_some()
     }
 
     /// Whether it can be begun in an environment of the constants `own`.
@@ -134,32 +150,35 @@ impl Waiting {
         lock(&self.state).is_ready(own)
     }
 
-    /// Begins it, if it can be begun there. (By one look: its turn, which waited for somebody who was at it, can go on in between, and then it was
-    /// checked twice.)
-    fn begins(&self, own: &Records) -> bool {
+    /// Begins it, if it can be begun there and `gate` has room for it: its claim. (By one look: its turn, which waited for somebody who was at it, can
+    /// go on in between, and then it was checked twice.)
+    fn begins(&self, own: &Records, gate: &Gate) -> Option<Claim> {
         let mut state = lock(&self.state);
-        let is_ready = state.is_ready(own);
-        if is_ready {
-            *state = State::AtWork;
-        }
-        is_ready
+        let claim = match &*state {
+            State::Waits(_, reached) if state.is_ready(own) => gate.claim(self.number, *reached)?,
+            _ => return None,
+        };
+        *state = State::AtWork;
+        Some(claim)
     }
 
     /// Its turn has come: nobody begins it from now on, and what was found is in its state, unless somebody is at it.
     fn comes(&self) {
         let mut state = lock(&self.state);
-        if matches!(*state, State::Waits(_)) {
+        if matches!(*state, State::Waits(..)) {
             *state = State::Nothing;
         }
     }
 
-    /// What its check in `env` comes to, before its turn.
-    fn check(self: &Arc<Self>, env: &Environment, gate: Option<Gate>) -> State {
+    /// What its check in `env` comes to, before its turn, with this claim.
+    fn check(self: &Arc<Self>, env: &Environment, claim: Claim) -> State {
         let asked = Arc::new(Asked::default());
         let cancel_tk = self.cancel_tk.as_ref().map(Shared::get);
         let scopes = Scopes::new(self.limits[0], self.limits[1], cancel_tk);
-        let of = self.clone();
-        AHEAD.set(Some(Ahead { of, gate }));
+        AHEAD.set(Some(Ahead {
+            of: self.clone(),
+            claim: Some(claim),
+        }));
         // (whoever waits for it is told in any case)
         let check = || (self.check)(&env.asking(asked.clone()), self.decl.get());
         let says = std::panic::catch_unwind(std::panic::AssertUnwindSafe(check));
@@ -173,8 +192,8 @@ impl Waiting {
                 asked: notes.of,
                 says,
             }),
-            _ if !notes.missing.is_empty() => State::Waits(notes.missing),
-            _ => State::Nothing,
+            _ if !notes.missing.is_empty() => State::Waits(notes.missing, 0),
+            _ => (notes.put_off).map_or(State::Nothing, |at| State::Waits(vec![], at)),
         }
     }
 
@@ -190,7 +209,10 @@ impl Waiting {
             }
             // (another worker runs what's queued meanwhile, as for a task that waits for another one)
             let wait = || self.done.wait_while(state, is_at_work);
-            state = slean_rt::task::blocking_always(wait).unwrap_or_else(|e| e.into_inner());
+            let wait = || slean_rt::task::blocking_always(wait);
+            state = gate()
+                .waiting(self.number, wait)
+                .unwrap_or_else(|e| e.into_inner());
         }
         match std::mem::replace(&mut *state, State::Nothing) {
             State::Found(found) => Some(found),
@@ -202,41 +224,218 @@ impl Waiting {
 /// The check that this thread makes ahead of its turn.
 struct Ahead {
     of: Arc<Waiting>,
-    gate: Option<Gate>,
+    /// Until the kernel has it ([`claim`]).
+    claim: Option<Claim>,
 }
 
 thread_local! {
     static AHEAD: std::cell::RefCell<Option<Ahead>> = const { std::cell::RefCell::new(None) };
+    /// The theorem's check that this thread is at.
+    static SINCE: std::cell::Cell<Option<Since>> = const { std::cell::Cell::new(None) };
 }
 
 slean_base::noted! {
-    /// The check that this thread makes ahead of its turn, noted before an evaluation (`slean_base::scoped`).
-    pub fn note { ahead: none(AHEAD) }
+    /// The check that this thread makes ahead of its turn, and since when it makes one, noted before an evaluation (`slean_base::scoped`).
+    pub fn note { ahead: none(AHEAD), since: empty(SINCE) }
+}
+
+/// How long a check has gone on, but for what it read constants for ([`reading`]): that's what whoever makes one with a store that hasn't got them
+/// pays, and says nothing of the others.
+#[derive(Clone, Copy)]
+struct Since {
+    /// When it began, and later by what it has read for.
+    began: Instant,
+    /// When it said last that it goes on ([`goes_on`]), the same.
+    said: Instant,
+    read: Duration,
+    /// The bytes that it held at its end ([`holds`]).
+    holds: Option<usize>,
+}
+
+/// A theorem's check that this thread makes, for as long as it lives. (It may be inside another one: code that runs in the middle of a check can add a
+/// theorem. That one goes on after it.)
+struct Checking(Option<Since>);
+
+impl Checking {
+    fn begins() -> Checking {
+        let now = Instant::now();
+        Checking(SINCE.replace(Some(Since {
+            began: now,
+            said: now,
+            read: Duration::ZERO,
+            holds: None,
+        })))
+    }
+
+    /// What it held at its end, where it came to one.
+    fn held(&self) -> Option<usize> {
+        SINCE.get().expect("this check's").holds
+    }
+
+    /// What it took so far, and what it read for beside that.
+    fn took(&self) -> [Duration; 2] {
+        let since = SINCE.get().expect("this check's");
+        [since.began.elapsed(), since.read]
+    }
+}
+
+/// This thread's check holds `bytes` at its end.
+pub(crate) fn holds(bytes: usize) {
+    SINCE.set(SINCE.get().map(|since| Since {
+        holds: Some(bytes),
+        ..since
+    }));
+}
+
+impl Drop for Checking {
+    fn drop(&mut self) {
+        SINCE.set(self.0);
+    }
+}
+
+/// What `read` gives, which reads a constant for this thread's check.
+pub(crate) fn reading<T>(read: impl FnOnce() -> T) -> T {
+    let from = SINCE.get().map(|since| (Instant::now(), since.read));
+    let it = read();
+    if let (Some((from, before)), Some(since)) = (from, SINCE.get()) {
+        // (but for what was read within it, which is counted)
+        let within = since.read.saturating_sub(before);
+        let took = from.elapsed().saturating_sub(within);
+        SINCE.set(Some(Since {
+            began: since.began + took,
+            said: since.said + took,
+            read: since.read + took,
+            ..since
+        }));
+    }
+    it
+}
+
+/// This thread's check goes on, as it says from time to time. Once it has taken what makes a helper worth its task, those that wait may take as
+/// long. While nobody has seen what they take, all get their helpers. Else there's one more for each such time: twice as many each time where they
+/// all are long ones, and hardly any where this is the only one.
+pub(crate) fn goes_on() {
+    if let Some(since) = SINCE.get()
+        && since.said.elapsed() >= WORTH
+    {
+        let theorems = THEOREMS.get();
+        let mut row = theorems.row();
+        if since.said.elapsed() >= row.worth_of_one() {
+            let said = Instant::now();
+            SINCE.set(Some(Since { said, ..since }));
+            row.goes_on();
+            theorems.begin(row);
+        }
+    }
 }
 
 /// Whether the check of this thread is made ahead of a turn that has come by now, and nobody waits for it.
 pub(crate) fn is_left() -> bool {
-    let is_left = |a: &Ahead| a.of.left.load(Ordering::Relaxed);
-    AHEAD.with(|a| a.borrow().as_ref().is_some_and(is_left))
+    AHEAD.with(|a| (a.borrow().as_ref()).is_some_and(|a| a.of.left.load(Ordering::Relaxed)))
 }
 
-/// For a check that's made ahead of its turn: what the checks like it may hold together, and its number among them.
-pub(crate) fn share() -> Option<(Gate, usize)> {
-    let share = |a: &Ahead| Some((a.gate.clone()?, a.of.number));
-    AHEAD.with(|a| a.borrow().as_ref().and_then(share))
+/// For a check that's made ahead of its turn, which begins now: its claim on the memory that those have together.
+pub(crate) fn claim() -> Option<Claim> {
+    AHEAD.with(|a| a.borrow_mut().as_mut()?.claim.take())
 }
-
-/// The most helpers.
-const HELPERS: usize = 16;
 
 /// The least that the waiting checks have to take together, by the last ones, for another helper to be worth its task.
 const WORTH: Duration = Duration::from_millis(3);
 
+/// How many times as long as a helper reads constants the checks take that it's begun for. (With less, a hundred helpers read the same constants
+/// for a file whose theorems are short ones: 21 s of processor time for its 15. With more, nothing changes.)
+const TIMES: u32 = 4;
+
 /// What a check is taken to need as long as a session has made none. (The first one of a file may be a long one, and others wait.)
 const UNKNOWN: Duration = Duration::from_millis(1);
 
-/// How many of the theorems that may be begun are looked at: the others wait behind these.
-const LOOKED_AT: usize = 4 * HELPERS;
+/// The least that one is taken to need.
+const LEAST: Duration = Duration::from_micros(10);
+
+/// How many of the theorems that wait for a constant are asked at each turn whether it's there by now: the others wait behind these.
+const LOOKED_AT: usize = 64;
+
+/// What a check is taken to hold as long as a session has made none, and the least that it's taken to hold.
+const HOLDS: [usize; 2] = [128 << 20, 32 << 20];
+
+/// What the helpers of all sessions are taken to hold together.
+static HELD: AtomicUsize = AtomicUsize::new(0);
+
+/// How many theorems were handed over in the process, whichever session's.
+static COUNT: AtomicUsize = AtomicUsize::new(0);
+
+/// What the checks that are made ahead may hold by what they've grown to, those of all sessions together. (One for each session let two files with large
+/// proofs have three quarters of the memory each.)
+fn gate() -> &'static Gate {
+    static GATE: OnceLock<Gate> = OnceLock::new();
+    GATE.get_or_init(Gate::for_run)
+}
+
+/// What the helpers of all sessions may be taken to hold together: a third of [`gate`]'s, and so a quarter of the memory that there would be without
+/// them, for a check may hold more than the last ones did. (By the memory that there is now, or was a moment ago: whoever asks reads some files.)
+fn part() -> usize {
+    static LOOKED: Mutex<Option<Instant>> = Mutex::new(None);
+    let mut looked = lock(&LOOKED);
+    if looked.is_none_or(|at| at.elapsed() >= Duration::from_secs(1)) {
+        gate().renew();
+        *looked = Some(Instant::now());
+    }
+    gate().budget() / 3
+}
+
+/// What one helper's part of that is, until it's over or dropped. (A task that a session leaves behind never runs.)
+struct Holds {
+    /// It begins with a store that has no constants.
+    is_new: bool,
+    bytes: AtomicUsize,
+    /// [`HELD`]
+    all: &'static AtomicUsize,
+}
+
+impl Holds {
+    /// Those of up to `most` helpers with `each` bytes, as many as `part` has room for beside the helpers that `all` counts: by one step, since
+    /// several sessions ask at the same time.
+    fn of(all: &'static AtomicUsize, most: usize, each: usize, part: usize) -> Vec<Holds> {
+        // (one in any case: what the last checks held says nothing for certain of the next, and nobody would find out)
+        let least = |held: usize| usize::from(held == 0);
+        let fits =
+            |held: usize| most.min((part.saturating_sub(held) / each.max(1)).max(least(held)));
+        let took = all.try_update(Ordering::Relaxed, Ordering::Relaxed, |held| {
+            Some(held + fits(held) * each)
+        });
+        let one = || Holds {
+            is_new: false,
+            bytes: AtomicUsize::new(each),
+            all,
+        };
+        std::iter::repeat_with(one)
+            .take(took.map_or(0, fits))
+            .collect()
+    }
+
+    fn is_over(&self) {
+        let bytes = self.bytes.swap(0, Ordering::Relaxed);
+        self.all.fetch_sub(bytes, Ordering::Relaxed);
+    }
+}
+
+impl Drop for Holds {
+    fn drop(&mut self) {
+        self.is_over();
+    }
+}
+
+/// How long the checks take at least that a helper is begun for, if it reads constants for `price`.
+fn worth_what(price: Duration) -> Duration {
+    WORTH.max(price * TIMES)
+}
+
+/// How many helpers have as much to do as makes one worth what it costs, `each`, where `open` theorems wait whose checks take `pace` each, by the
+/// last ones.
+fn worth(open: usize, pace: Duration, each: Duration) -> usize {
+    let each = each.as_nanos().div_ceil(pace.as_nanos().max(1));
+    open / usize::try_from(each).unwrap_or(usize::MAX)
+}
 
 /// How many helpers a session has at most, where somebody asks for a number (`SLEAN_TUNE=theorems-ahead`), whatever else the machine does.
 fn most_ahead() -> Option<usize> {
@@ -244,33 +443,49 @@ fn most_ahead() -> Option<usize> {
     *MOST.get_or_init(|| slean_base::tune("theorems-ahead"))
 }
 
+/// Puts `w` where it belongs among `waiting`, which are in the order in which they were handed over.
+fn in_order(waiting: &mut VecDeque<Arc<Waiting>>, w: Arc<Waiting>) {
+    let at = waiting.partition_point(|o| o.number < w.number);
+    waiting.insert(at, w);
+}
+
 /// The theorems of a session that wait, and those who help with them.
 #[derive(Default)]
 struct Row {
     /// By the addresses of their declarations.
     all: FxHashMap<usize, Arc<Waiting>>,
-    /// Those of them that somebody may begin, in the order in which they were handed over.
+    /// Those of them that somebody may begin, in the order in which they were handed over; and some that aren't open any more, since their turn
+    /// has come.
     open: VecDeque<Arc<Waiting>>,
+    /// Those whose checks had to stop for the memory, in that order: each is begun again once there's room for it.
+    large: VecDeque<Arc<Waiting>>,
+    /// Those that wait for a constant that they name, in that order, too.
+    behind: VecDeque<Arc<Waiting>>,
     /// Those that somebody is at.
     at_work: Vec<Arc<Waiting>>,
     /// How many were handed over.
     count: usize,
     /// How many stayed when it was looked last whether each still has a turn to come.
     stayed: usize,
-    /// What a theorem's check takes, by the last ones if there were any; and since when the one of the turn that it is runs.
+    /// What a theorem's check takes, by the last ones if there were any: about as many took longer as took less. (Their mean would say of a
+    /// hundred short ones that they're long, as soon as one was.)
     pace: Option<Duration>,
-    turn: Option<Instant>,
+    /// One more helper is worth its task, whatever the last ones took: a check is a long one ([`goes_on`]).
+    one_more: bool,
+    /// The bytes that one holds, by the last ones: at once more where one held more, and less by and by.
+    holds: Option<usize>,
     /// The helpers that were begun and haven't ended.
     helpers: usize,
+    /// How many there were at once at most: so many stores they left for those that come.
+    stores: usize,
+    /// What a helper read constants for, by the last ones, and by the last ones with a new store: at once more where one read for longer, and less
+    /// by and by.
+    price: [Duration; 2],
     /// How many processors had nothing to do when the system was asked last, less the helpers begun since, and when that was.
     idle: usize,
     looked: Option<Instant>,
     /// The environment of the turn that it is, or of the last one if some wait still.
     env: Option<(Shared<Obj>, Records)>,
-    /// What the checks that somebody is at may hold together, by the memory that there was at that time.
-    gate: Option<(Gate, Instant)>,
-    /// How many more the memory had room for then, less the helpers begun since.
-    room: usize,
     /// How many regions had been freed when the first of them came ([`regions::generation`]).
     freed: u64,
 }
@@ -283,98 +498,170 @@ impl Row {
         let theorems = (
             std::mem::take(&mut self.all),
             std::mem::take(&mut self.open),
+            std::mem::take(&mut self.large),
+            std::mem::take(&mut self.behind),
         );
         let held = (theorems, self.env.take());
         if self.freed != regions::generation() {
             std::mem::forget(held);
         }
         self.freed = regions::generation();
+        self.stores = 0;
     }
 
-    /// The first ones that somebody may begin.
-    fn first(&mut self) -> impl ExactSizeIterator<Item = &Arc<Waiting>> {
-        // (those whose turn came before anybody began them are none any more)
-        while self.open.front().is_some_and(|w| !w.is_open()) {
-            self.open.pop_front();
-        }
-        self.open.iter().take(LOOKED_AT)
-    }
-
-    /// The first theorem that can be begun in an environment of the constants `own`, which is begun now.
-    fn next(&mut self, own: &Records) -> Option<Arc<Waiting>> {
-        let at = self.first().position(|w| w.begins(own))?;
-        let w = self.open.remove(at)?;
-        self.at_work.push(w.clone());
-        Some(w)
+    /// The first theorem that can be begun in an environment of the constants `own` and has room by `gate`, which is begun now, and its claim: one
+    /// whose check had to stop before the others, and one that needs more than there is keeps nobody from beginning.
+    fn next(&mut self, own: &Records, gate: &Gate) -> Option<(Arc<Waiting>, Claim)> {
+        let mut large = self.large.iter().enumerate();
+        let next = match large.find_map(|(k, w)| Some((k, w.begins(own, gate)?))) {
+            Some((k, claim)) => (self.large.remove(k)?, claim),
+            None => loop {
+                let w = self.open.pop_front()?;
+                if let Some(claim) = w.begins(own, gate) {
+                    break (w, claim);
+                }
+                if w.is_open() {
+                    self.behind.push_back(w);
+                }
+            },
+        };
+        self.at_work.push(next.0.clone());
+        Some(next)
     }
 
     /// `w`, which somebody was at, came to `state`.
     fn put(&mut self, w: Arc<Waiting>, state: State) {
         self.at_work.retain(|other| !Arc::ptr_eq(other, &w));
         let is_left = w.left.load(Ordering::Relaxed);
-        let waits = matches!(state, State::Waits(_)) && !is_left;
         *lock(&w.state) = if is_left { State::Nothing } else { state };
         w.done.notify_all();
-        if waits {
-            let at = self.open.partition_point(|o| o.number < w.number);
-            self.open.insert(at, w);
+        match w.reached() {
+            None => {}
+            Some(0) => self.behind.push_back(w),
+            Some(_) => in_order(&mut self.large, w),
         }
     }
 
-    /// How many helpers the theorems that wait are worth, besides those that are there, on the processors that have nothing to do.
-    fn wants(&mut self) -> usize {
-        let Some(own) = self.env.as_ref().map(|(_, own)| own.clone()) else {
+    /// The next turn is one in `env`: some of those that wait for a constant may be begun there. Gives the environment of the turn before.
+    fn comes(&mut self, env: (Shared<Obj>, Records)) -> Option<(Shared<Obj>, Records)> {
+        for _ in 0..self.behind.len().min(LOOKED_AT) {
+            let Some(w) = self.behind.pop_front() else {
+                break;
+            };
+            if w.is_ready(&env.1) {
+                in_order(&mut self.open, w);
+            } else if w.is_open() {
+                self.behind.push_back(w);
+            }
+        }
+        self.env.replace(env)
+    }
+
+    /// How many more helpers the theorems that wait are worth, by the room that `gate` has.
+    fn worth(&mut self, gate: &Gate) -> usize {
+        // (those whose turn came before anybody began them are none any more)
+        while self.open.front().is_some_and(|w| !w.is_open()) {
+            self.open.pop_front();
+        }
+        self.large.retain(|w| w.is_open());
+        if self.env.is_none() {
             return 0;
+        }
+        let open = self.open.len();
+        // (one whose check had to stop for the memory is a long one, and worth a helper by itself. There's hardly ever any.)
+        let reached: Vec<usize> = self.large.iter().filter_map(|w| w.reached()).collect();
+        let large = match &reached[..] {
+            [] => 0,
+            reached => gate.fits(reached),
         };
+        let pace = self.pace.unwrap_or(UNKNOWN);
+        let free = self.helpers.saturating_sub(self.at_work.len());
+        let one_more = std::mem::take(&mut self.one_more) && free < open;
+        let more = |price| {
+            let each = worth_what(price);
+            // (a helper that's at a theorem goes on with these where one alone isn't worth a helper, and takes none where each is)
+            let come = if pace < each { self.helpers } else { free };
+            worth(open, pace, each).saturating_sub(come)
+        };
+        let [old, new] = self.price.map(more);
+        let left = self.stores.saturating_sub(self.helpers);
+        let more = new.max(old.min(left)).max(usize::from(one_more));
+        more.max(large.saturating_sub(free))
+    }
+
+    /// What makes another helper worth its task.
+    fn worth_of_one(&self) -> Duration {
+        worth_what(self.price[usize::from(self.helpers >= self.stores)])
+    }
+
+    /// A check of this session goes on for longer than makes a helper worth its task.
+    fn goes_on(&mut self) {
+        match self.pace {
+            None => self.pace = Some(WORTH),
+            Some(_) => self.one_more = true,
+        }
+    }
+
+    /// The helpers to begin now: as many as the theorems that wait are worth, on processors that have nothing to do, and with memory for them.
+    fn wants(&mut self) -> Vec<Holds> {
         let set = most_ahead();
-        let most = set.unwrap_or(HELPERS.min(concurrency::share().saturating_sub(1)));
-        // (a long check tells what they take before it's over)
-        let turn = self.turn.map_or(Duration::ZERO, |from| from.elapsed());
-        let (pace, helpers) = (self.pace.unwrap_or(UNKNOWN).max(turn / 2), self.helpers);
-        let first = self.first();
-        if helpers >= most || pace * (first.len() as u32) < WORTH {
-            return 0;
-        }
-        let ready = first.filter(|w| w.is_ready(&own)).count();
-        let each = WORTH.as_nanos().div_ceil(pace.as_nanos());
-        let worth = ready / usize::try_from(each).unwrap_or(usize::MAX);
-        let mut more = worth.min(most).saturating_sub(helpers);
-        if more > 0 {
-            more = more.min(self.room());
-        }
-        if more == 0 || set.is_some() {
-            self.room -= more;
-            return more;
-        }
+        let most = set.unwrap_or(concurrency::share().saturating_sub(1));
+        let more = self.worth(gate()).min(most.saturating_sub(self.helpers));
         // (the answer is some system calls away: once in a while is enough)
-        if self.looked.is_none_or(|at| at.elapsed() >= WORTH) {
+        if more > 0 && self.looked.is_none_or(|at| at.elapsed() >= WORTH) {
             // (of the machine's: that the process has no more threads than it was given is the task manager's to see to)
-            self.idle = concurrency::idle(concurrency::processors()).unwrap_or(HELPERS);
+            let idle = concurrency::idle(concurrency::processors()).unwrap_or(most);
+            self.idle = set.map_or(idle, |_| usize::MAX);
             self.looked = Some(Instant::now());
         }
         let more = more.min(self.idle);
-        self.idle -= more;
-        self.room -= more;
-        more
-    }
-
-    /// How many more checks beside one another the memory has room for.
-    fn room(&mut self) -> usize {
-        // (Who asks reads some files: once in a while is enough.)
-        let is_old = |(_, at): &(Gate, Instant)| at.elapsed() >= Duration::from_secs(1);
-        if self.gate.as_ref().is_none_or(is_old) {
-            let gate = self.gate.take().map(|(gate, _)| gate);
-            gate.iter().for_each(Gate::renew);
-            let gate = gate.or_else(Gate::for_run);
-            self.room = gate.as_ref().map_or(HELPERS, Gate::more_light_checks);
-            self.gate = gate.map(|gate| (gate, Instant::now()));
+        if more == 0 {
+            return Vec::new();
         }
-        self.room
+        let mut all = Holds::of(&HELD, more, self.each(), part());
+        self.idle -= all.len();
+        for holds in &mut all {
+            self.helpers += 1;
+            holds.is_new = self.helpers > self.stores;
+            self.stores = self.stores.max(self.helpers);
+        }
+        all
     }
 
-    /// A theorem's check took `time`.
-    fn took(&mut self, time: Duration) {
-        self.pace = Some(self.pace.map_or(time, |pace| (pace + time) / 2));
+    /// What a check is taken to hold.
+    fn each(&self) -> usize {
+        let [unknown, least] = HOLDS;
+        self.holds.map_or(unknown, |holds| holds.max(least))
+    }
+
+    /// A theorem's check took `time`, and held `bytes`, where that's known.
+    fn took(&mut self, time: Duration, bytes: Option<usize>) {
+        let by_half = |pace: Duration| if time > pace { pace * 2 } else { pace / 2 };
+        self.pace = Some(self.pace.map_or(time, by_half).max(LEAST));
+        if let Some(bytes) = bytes {
+            self.held(bytes);
+        }
+    }
+
+    /// One held `bytes`.
+    fn held(&mut self, bytes: usize) {
+        let less = self.holds.map_or(bytes, |holds| holds / 2 + bytes / 2);
+        self.holds = Some(bytes.max(less));
+    }
+
+    /// A theorem's check had to stop for the memory after `time`, at `reached` bytes: it takes longer, and holds more.
+    fn is_long(&mut self, time: Duration, reached: usize) {
+        self.pace = self.pace.max(Some(time.max(LEAST)));
+        self.held(2 * reached);
+    }
+
+    /// A helper is over that began with a new store, or with one that others had left (`is_new`), and read constants for `read`.
+    fn ends(&mut self, read: Duration, is_new: bool) {
+        let price = &mut self.price[usize::from(is_new)];
+        *price = read.max(*price / 2);
+        self.helpers -= 1;
+        // (its thread's processor; there's no end of them where somebody asks for a number of helpers)
+        self.idle = self.idle.saturating_add(1);
     }
 }
 
@@ -417,16 +704,18 @@ impl Theorems {
             let has_turn = |w: &Arc<Waiting>| !w.decl.get().obj().is_likely_unshared();
             row.all.retain(|_, w| has_turn(w));
             row.open.retain(has_turn);
+            row.large.retain(has_turn);
+            row.behind.retain(has_turn);
             row.stayed = row.all.len();
         }
         row.count += 1;
         let w = Arc::new(Waiting {
-            number: row.count,
+            number: COUNT.fetch_add(1, Ordering::Relaxed),
             decl: Shared::new(decl.clone()),
             limits,
             cancel_tk: cancel_tk.map(|tk| Shared::new(tk.clone())),
             check,
-            state: Mutex::new(State::Waits(Vec::new())),
+            state: Mutex::new(State::Waits(Vec::new(), 0)),
             done: Condvar::new(),
             left: AtomicBool::new(false),
         });
@@ -449,12 +738,12 @@ impl Theorems {
         let answer = match found.filter(|f| f.holds_in(env)) {
             Some(found) => yes(found),
             None if matches!(decl.view(), DeclarationView::ThmDecl { .. }) => {
-                let from = Instant::now();
-                self.row().turn = Some(from);
+                // (where nobody was ever handed over there's nothing to ask for)
+                let is_asked = (self.row().count > 0).then(Checking::begins);
                 let answer = check();
-                let mut row = self.row();
-                row.turn = None;
-                row.took(from.elapsed());
+                if let Some(check) = &is_asked {
+                    self.row().took(check.took()[0], check.held());
+                }
                 answer
             }
             None => check(),
@@ -463,15 +752,20 @@ impl Theorems {
         answer
     }
 
-    /// A turn is over. Its environment is held for those that wait, and for nobody else.
+    /// A turn is over. Its environment is held for those that wait, and for nobody else; and what was in the row when none waits any more is
+    /// done.
     fn is_over(&self) {
         let mut row = self.row();
-        let env = match row.all.is_empty() {
-            true => row.env.take(),
-            false => None,
-        };
+        let gone = row.all.is_empty().then(|| {
+            let rows = (
+                std::mem::take(&mut row.open),
+                std::mem::take(&mut row.large),
+                std::mem::take(&mut row.behind),
+            );
+            (rows, row.env.take())
+        });
         drop(row);
-        drop(env);
+        drop(gone);
     }
 
     /// What was found of `decl` before its turn, which has come, in `env`. (Meanwhile, and until the next turn, others help with the rest.)
@@ -489,7 +783,7 @@ impl Theorems {
         if !alone && env.obj().rc() <= 0 {
             // (for those that are handed over while it's checked, too)
             let env = (Shared::new(env.obj().clone()), env.own().clone());
-            let was = row.env.replace(env);
+            let was = row.comes(env);
             self.begin(row);
             drop(was);
         } else {
@@ -510,39 +804,47 @@ impl Theorems {
         }
     }
 
-    /// Checks the first theorem that waits and can be begun, in the environment that the last turn went into; whether there was one.
-    fn check_next(&self) -> bool {
+    /// Checks the first theorem that waits and can be begun, in the environment that the last turn went into: what it read constants for, if there
+    /// was one.
+    fn check_next(&self) -> Option<Duration> {
         let mut row = self.row();
         let env = row.env.as_ref().map(|(object, own)| {
             let imports = Imports::from_obj(object.get().clone());
             Environment::of_records(imports, own.clone())
         });
-        let next = env.and_then(|env| Some((row.next(env.own())?, env)));
-        let Some((w, env)) = next else {
-            return false;
-        };
-        let from = Instant::now();
-        let gate = row.gate.as_ref().map(|(gate, _)| gate.clone());
+        let ((w, claim), env) = env.and_then(|env| Some((row.next(env.own(), gate())?, env)))?;
         drop(row);
-        let state = w.check(&env, gate);
-        drop(env);
+        let check = Checking::begins();
+        let state = w.check(&env, claim);
+        let ([took, read], held) = (check.took(), check.held());
+        drop((check, env));
         let mut row = lock(&self.row);
-        if matches!(state, State::Found(_)) {
-            row.took(from.elapsed());
+        match &state {
+            State::Found(_) => row.took(took, held),
+            State::Waits(_, reached) if *reached > 0 => row.is_long(took, *reached),
+            _ => {}
         }
         row.put(w, state);
         self.done.notify_all();
-        true
+        Some(read)
     }
 
-    /// A helper: checks one theorem. Another one goes on after it, behind what the elaborator had to do meanwhile.
-    fn help(self: &Arc<Self>) {
-        let was_one = self.check_next();
+    /// A helper: checks theorems for as long as makes it worth its task, one at least. Another one goes on after it, behind what the elaborator had
+    /// to do meanwhile.
+    fn help(self: &Arc<Self>, holds: &Holds) {
+        // (what there is by now is what the checks go by)
+        part();
+        let from = Instant::now();
+        let mut one = self.check_next();
+        let mut read = one.unwrap_or_default();
+        while one.is_some() && from.elapsed() < WORTH + read {
+            one = self.check_next();
+            read += one.unwrap_or_default();
+        }
+        let was_one = one.is_some();
+        holds.is_over();
         let mut row = self.row();
-        row.helpers -= 1;
-        // (this thread's processor, and its memory)
-        row.idle += 1;
-        row.room += 1;
+        row.ends(read, holds.is_new);
         if was_one {
             self.begin(row);
         }
@@ -551,17 +853,16 @@ impl Theorems {
     /// Begins as many helpers as the row is worth, each a task of Lean's.
     fn begin(self: &Arc<Self>, mut row: MutexGuard<'_, Row>) {
         let more = row.wants();
-        row.helpers += more;
         drop(row);
-        if more == 0 {
+        if more.is_empty() {
             return;
         }
         // (the elaborator's thread counts what it allocates, and these objects aren't its own)
         let heartbeats = slean_leanobj::abi::heartbeats();
-        for _ in 0..more {
+        for holds in more {
             let its = self.clone();
             let help = Closure::from_fn(1, move |_| {
-                its.help();
+                its.help(&holds);
                 Obj::boxed(0)
             });
             let _ = lean_types::externs::init::system::io::base_io_as_task::<Obj>(
@@ -774,6 +1075,12 @@ mod tests {
                         _ => {}
                     }
                     if let Some(asked) = env.asked() {
+                        // (now and then it had to stop for the memory, and is made again)
+                        static STOPS: AtomicUsize = AtomicUsize::new(0);
+                        if STOPS.fetch_add(1, Ordering::Relaxed) % 8 == 5 {
+                            asked.ends(Some(1));
+                            return None;
+                        }
                         let notes = lock(&asked.0);
                         let which_is = |r: &Arc<Record>| r.fingerprint.statement[0];
                         // (the names are few)
@@ -808,6 +1115,342 @@ mod tests {
                 Some(_) => on.swap_remove(0),
             };
         }
+    }
+
+    /// spec 014 FR107: how many helpers are worth their tasks: one for each 3 ms of checks that wait. What a check takes is known by the last ones;
+    /// and by one that isn't over yet, as soon as that has taken so long: sixteen theorems of a second each had five helpers until the first of
+    /// them was over.
+    #[test]
+    fn a_long_check_gets_the_others_their_helpers() {
+        let ms = Duration::from_millis;
+        let waits = |n: usize, paces: [Duration; 4]| paces.map(|pace| worth(n, pace, WORTH));
+        let paces = [Duration::from_micros(10), ms(1), ms(3), ms(1300)];
+        assert_eq!(waits(16, paces), [0, 5, 16, 16]);
+        assert_eq!(waits(2, paces), [0, 0, 2, 2]);
+        assert_eq!(waits(900, paces), [3, 300, 900, 900]);
+        assert_eq!(worth(5, Duration::ZERO, WORTH), 0);
+        let pace = || THEOREMS.get().row().pace;
+        {
+            let check = Checking::begins();
+            goes_on();
+            assert_eq!(pace(), None, "a short one says nothing");
+            // (what it reads constants for says nothing of the others)
+            reading(|| std::thread::sleep(WORTH));
+            goes_on();
+            assert_eq!(pace(), None);
+            assert!(check.took()[1] >= WORTH);
+            std::thread::sleep(WORTH);
+            goes_on();
+            assert_eq!(pace(), Some(WORTH));
+        }
+        assert!(SINCE.get().is_none(), "and it's over");
+        // (about as many take longer as take less: one long one among many says nothing of the others)
+        let mut row = Row::default();
+        let mut after = |times: &[u64]| {
+            times.iter().for_each(|&t| row.took(ms(t), None));
+            (row.pace, row.each())
+        };
+        assert_eq!(after(&[4]), (Some(ms(4)), HOLDS[0]));
+        assert_eq!(after(&[900]).0, Some(ms(8)));
+        assert_eq!(after(&[1, 1, 1, 1]).0, Some(ms(1) / 2));
+        assert_eq!(after(&[0; 9]).0, Some(LEAST));
+    }
+
+    /// spec 014 FR107: many short theorems get helpers for 3 ms of work each, and no more while these are at them; and one more each time that a
+    /// check says that it's a long one, whatever the others took.
+    #[test]
+    fn short_theorems_share_their_helpers() {
+        let imports = slean_rt::containers::const_map::empty();
+        let env = an_environment(&imports, Records::default());
+        let env = (Shared::new(env.obj().clone()), Records::default());
+        let says = Tree::Says(true);
+        let theorems = (0..100).map(|n| Shared::new(a_theorem(0, n, &says)));
+        let decls: Vec<_> = theorems.collect();
+        let mut row = Row::default();
+        row.comes(env);
+        for d in &decls {
+            row.open
+                .push_back(waits(d.get(), State::Waits(Vec::new(), 0)));
+        }
+        row.took(Duration::from_micros(100), None);
+        let begin = |row: &mut Row| {
+            let more = row.worth(gate());
+            row.helpers += more;
+            more
+        };
+        assert_eq!(begin(&mut row), 3, "100 of 0.1 ms, 30 for each");
+        let own = Records::default();
+        for _ in 0..3 {
+            assert!(row.next(&own, gate()).is_some());
+        }
+        assert_eq!((row.at_work.len(), begin(&mut row)), (3, 0), "each goes on");
+        row.goes_on();
+        assert_eq!([(); 2].map(|()| begin(&mut row)), [1, 0], "a long one");
+        row.goes_on();
+        assert_eq!(
+            begin(&mut row),
+            1,
+            "the last one isn't at a theorem yet, and there are others"
+        );
+        row.took(WORTH, None);
+        row.pace = Some(WORTH);
+        assert_eq!(
+            begin(&mut row),
+            95,
+            "long ones: each its own, but for the two that come"
+        );
+    }
+
+    /// spec 014 FR107: what a helper reads constants for is its price, and says nothing of how long theorems take: one is begun for four times as much.
+    /// For one that finds a store of an earlier helper's, that's what the last such one read, and there are only as many of these as there are stores.
+    /// (A new one's first check reads some hundred constants, for 40 ms where a hundred begin at once. Taken for the theorem's own time, that made
+    /// all others look long, and each got a helper.)
+    #[test]
+    fn a_helper_is_worth_what_it_has_to_read() {
+        let ms = Duration::from_millis;
+        let imports = slean_rt::containers::const_map::empty();
+        let env = an_environment(&imports, Records::default());
+        let says = Tree::Says(true);
+        let theorems = (0..120).map(|n| Shared::new(a_theorem(0, n, &says)));
+        let decls: Vec<_> = theorems.collect();
+        let mut row = Row::default();
+        row.env = Some((Shared::new(env.obj().clone()), Records::default()));
+        row.pace = Some(ms(1));
+        for d in &decls {
+            row.open
+                .push_back(waits(d.get(), State::Waits(Vec::new(), 0)));
+        }
+        let mut worth = |stores, price| {
+            (row.stores, row.price) = (stores, price);
+            row.worth(gate())
+        };
+        let nothing = Duration::ZERO;
+        assert_eq!(worth(0, [nothing, nothing]), 40, "3 ms for each");
+        assert_eq!(worth(0, [nothing, ms(10)]), 3, "40 ms for each");
+        assert_eq!(worth(8, [nothing, ms(10)]), 8, "there are stores for these");
+        assert_eq!(worth(8, [ms(5), ms(10)]), 6);
+        assert_eq!(worth(0, [nothing, ms(200)]), 0);
+        // the last ones say it: one that read for longer at once, and one that read less by and by
+        row.price = [ms(5), nothing];
+        (row.helpers, row.idle) = (5, usize::MAX - 1);
+        for (read, price) in [(8, 8), (2, 4), (0, 2), (30, 30)] {
+            row.ends(ms(read), true);
+            assert_eq!(row.price, [ms(5), ms(price)]);
+        }
+        row.ends(ms(1), false);
+        assert_eq!(row.price, [ms(5) / 2, ms(30)]);
+        assert_eq!((row.helpers, row.idle), (0, usize::MAX));
+        // and what's read within a check is counted once
+        let check = Checking::begins();
+        reading(|| reading(|| std::thread::sleep(ms(20))));
+        let [took, read] = check.took();
+        assert!(read >= ms(20) && read < ms(40), "{read:?}");
+        assert!(took < read, "{took:?}");
+        // a check that's made in the middle of it takes nothing from it
+        let inner = Checking::begins();
+        assert!(inner.took()[1].is_zero());
+        holds(7);
+        assert_eq!((inner.held(), check.held()), (Some(7), Some(7)));
+        drop(inner);
+        assert_eq!((check.took()[1], check.held()), (read, None));
+    }
+
+    /// The theorem `decl`, handed over and in this state.
+    fn waits(decl: &Declaration, state: State) -> Arc<Waiting> {
+        Arc::new(Waiting {
+            number: 0,
+            decl: Shared::new(decl.clone()),
+            limits: [0, 0],
+            cancel_tk: None,
+            check: a_check,
+            state: Mutex::new(state),
+            done: Condvar::new(),
+            left: AtomicBool::new(false),
+        })
+    }
+
+    /// spec 014 FR107: a helper that's at a theorem takes none of those that wait: with sixteen handed over one after another, and each begun at
+    /// once, there's one helper for each. And one that waits for a constant is begun in the first turn that has it, before those handed over
+    /// later.
+    #[test]
+    fn who_is_at_work_takes_nothing_else() {
+        let imports = slean_rt::containers::const_map::empty();
+        let says = Tree::Says(true);
+        let theorems = (0..20).map(|n| Shared::new(a_theorem(0, n, &says)));
+        let decls: Vec<_> = theorems.collect();
+        let waits = |n: u8, state| {
+            let w = waits(decls[usize::from(n)].get(), state);
+            Arc::new(Waiting {
+                number: n.into(),
+                ..Arc::into_inner(w).unwrap()
+            })
+        };
+        let in_an_environment = |own: Records| {
+            let env = an_environment(&imports, own.clone());
+            (Shared::new(env.obj().clone()), own)
+        };
+        let mut row = Row::default();
+        row.took(WORTH, None);
+        row.comes(in_an_environment(Records::default()));
+        let mut helpers = Vec::new();
+        for n in 0..16 {
+            row.open.push_back(waits(n, State::Waits(Vec::new(), 0)));
+            let own = Records::default();
+            // (without the bounds that the machine sets)
+            let more = row.worth(gate());
+            row.helpers += more;
+            helpers.push(more);
+            assert_eq!(row.next(&own, gate()).map(|w| w.0.number), Some(n.into()));
+        }
+        assert_eq!(helpers, [1; 16]);
+        assert_eq!(row.worth(gate()), 0, "nobody waits");
+        let record = a_record(3, 0);
+        let missing = record.fingerprint.name;
+        row.open
+            .push_back(waits(16, State::Waits(vec![missing], 0)));
+        assert!(row.next(&Records::default(), gate()).is_none());
+        assert_eq!((row.open.len(), row.behind.len()), (0, 1));
+        row.open.push_back(waits(17, State::Waits(Vec::new(), 0)));
+        row.comes(in_an_environment(Records::default()));
+        assert_eq!((row.open.len(), row.behind.len()), (1, 1));
+        let own = Records::default().with(record);
+        row.comes(in_an_environment(own.clone()));
+        let next = [0; 3].map(|_| row.next(&own, gate()).map(|w| w.0.number));
+        assert_eq!(next, [Some(16), Some(17), None]);
+    }
+
+    /// spec 014 FR28, FR107: a theorem whose check had to stop for the memory is begun again once there's room for twice what it had reached, before the
+    /// others, and each is worth a helper for which there's room. One that needs more than there is keeps nobody else from beginning.
+    #[test]
+    fn who_had_to_stop_is_begun_again_where_there_is_room() {
+        let imports = slean_rt::containers::const_map::empty();
+        let says = Tree::Says(true);
+        let own = Records::default();
+        let env = an_environment(&imports, own.clone());
+        let its = (0..5).map(|n| {
+            let d = a_theorem(0, n, &says);
+            let w = Arc::into_inner(waits(&d, State::Waits(Vec::new(), 0)))
+                .expect("nobody else has it");
+            Arc::new(Waiting {
+                number: n.into(),
+                ..w
+            })
+        });
+        let its: Vec<Arc<Waiting>> = its.collect();
+        let mut row = Row::default();
+        (row.env, row.pace) = (
+            Some((Shared::new(env.obj().clone()), own.clone())),
+            Some(WORTH),
+        );
+        let gate = Gate::of(100);
+        let begins = |row: &mut Row| row.next(&own, &gate).map(|(w, claim)| (w.number, claim));
+        // four are begun, all have to stop, and meanwhile the turn of the last one comes
+        row.open.extend(its[..4].iter().cloned());
+        for n in 0..4 {
+            assert_eq!(begins(&mut row).map(|b| b.0), Some(n));
+        }
+        its[3].comes();
+        for (n, reached) in [(3, 5), (1, 20), (2, 45), (0, 10)] {
+            row.put(its[n].clone(), State::Waits(Vec::new(), reached));
+        }
+        assert!(row.at_work.is_empty());
+        assert!(its[3].found(false).is_none(), "its turn is to decide");
+        assert_eq!(
+            row.worth(&gate),
+            2,
+            "20 and 40 of 100, and not 90 beside them"
+        );
+        let numbers = |row: &Row| row.large.iter().map(|w| w.number).collect::<Vec<_>>();
+        assert_eq!(numbers(&row), [0, 1, 2], "in their order, without the last");
+        row.helpers = 1;
+        assert_eq!(row.worth(&gate), 1, "somebody comes already");
+        row.open.push_back(its[4].clone());
+        let [first, second, light] = [0; 3].map(|_| begins(&mut row).expect("one that has room"));
+        assert_eq!(
+            [first.0, second.0, light.0],
+            [0, 1, 4],
+            "one that needs none after them"
+        );
+        assert!(begins(&mut row).is_none(), "90 of 40");
+        drop(second);
+        assert!(begins(&mut row).is_none(), "90 of 80");
+        drop(first);
+        assert_eq!(begins(&mut row).map(|b| b.0), Some(2));
+        assert_eq!((row.large.len(), row.at_work.len()), (0, 4));
+    }
+
+    /// spec 014 FR107: the helpers of all sessions together are taken to hold a quarter of the memory that there would be without them, each what
+    /// the last checks held: where one held more, that much at once, and less by and by. What a helper that never runs would have held is given back.
+    #[test]
+    fn helpers_have_a_quarter_of_the_memory() {
+        const GIB: usize = 1 << 30;
+        let mut row = Row::default();
+        let mut holds = |bytes| {
+            row.took(WORTH, Some(bytes));
+            row.each()
+        };
+        assert_eq!(
+            [3 * GIB, GIB, GIB].map(&mut holds),
+            [3 * GIB, 2 * GIB, 3 * GIB / 2]
+        );
+        assert_eq!([4 * GIB, 0, 0].map(&mut holds), [4 * GIB, 2 * GIB, GIB]);
+        assert_eq!(std::array::from_fn::<_, 9, _>(|_| holds(0))[8], HOLDS[1]);
+        // (one that had to stop holds more than that, and takes longer: as often as that may be)
+        for _ in 0..200 {
+            row.is_long(WORTH, GIB);
+        }
+        assert_eq!((row.each(), row.pace), (2 * GIB, Some(WORTH)));
+        row.is_long(3 * WORTH, GIB / 4);
+        assert_eq!((row.each(), row.pace), (5 * GIB / 4, Some(3 * WORTH)));
+        // (a count of its own: other tests of this process begin helpers, too)
+        static HELD: AtomicUsize = AtomicUsize::new(0);
+        let held = || HELD.load(Ordering::Relaxed) / GIB;
+        let begin = |most, part| Holds::of(&HELD, most, GIB, part * GIB);
+        let three = begin(9, 3);
+        assert_eq!((three.len(), held()), (3, 3));
+        assert_eq!(
+            (begin(9, 3).len(), begin(9, 2).len(), held()),
+            (0, 0, 3),
+            "no more fit"
+        );
+        let two = begin(2, 9);
+        assert_eq!((two.len(), held()), (2, 5), "no more are wanted");
+        assert_eq!(
+            Holds::of(&HELD, 9, GIB, GIB - 1).len(),
+            0,
+            "a part that holds none"
+        );
+        // (where nobody has any there's one all the same: a large check says nothing of the small ones behind it)
+        static NOBODY: AtomicUsize = AtomicUsize::new(0);
+        let one = Holds::of(&NOBODY, 9, GIB, GIB - 1);
+        assert_eq!(
+            [one.len(), Holds::of(&NOBODY, 9, GIB, GIB - 1).len()],
+            [1, 0]
+        );
+        drop(one);
+        assert_eq!(Holds::of(&NOBODY, 0, GIB, GIB - 1).len(), 0);
+        // one runs, and others never do
+        three[0].is_over();
+        assert_eq!(held(), 4);
+        drop(three);
+        assert_eq!(held(), 2);
+        drop(two);
+        assert_eq!(HELD.load(Ordering::Relaxed), 0);
+        // several sessions at the same time get no more than there's room for
+        let most = AtomicUsize::new(0);
+        slean_base::sync::scope(|s| {
+            for _ in 0..8 {
+                s.spawn(|| {
+                    for _ in 0..2_000 {
+                        let its = begin(3, 5);
+                        most.fetch_max(held(), Ordering::Relaxed);
+                        its.iter().for_each(Holds::is_over);
+                    }
+                });
+            }
+        });
+        assert_eq!(HELD.load(Ordering::Relaxed), 0);
+        assert!((3..=5).contains(&most.load(Ordering::Relaxed)), "{most:?}");
     }
 
     /// The names of the constants in a row.
@@ -878,7 +1521,7 @@ mod tests {
                 for _ in 0..3 {
                     s.spawn(|| {
                         while !is_over.load(Ordering::Relaxed) {
-                            if !theorems.check_next() {
+                            if theorems.check_next().is_none() {
                                 std::thread::yield_now();
                             }
                         }

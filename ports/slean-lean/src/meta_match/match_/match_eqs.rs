@@ -393,7 +393,7 @@ fn get_str_lit_codes(m: &mut MetaM<'_>, match_decl_name: &Name) -> R<StrLitCodes
                 .map(|()| Obj::boxed(0))
                 .map_err(Value::into_obj)
         });
-        crate::meta::realize::exports::realize_const(
+        crate::meta::realize::realize_const(
             m,
             match_decl_name.clone(),
             thm_name.clone(),
@@ -822,7 +822,7 @@ fn get_str_lit_chain_thm(
             .map(|()| Obj::boxed(0))
             .map_err(Value::into_obj)
     });
-    crate::meta::realize::exports::realize_const(
+    crate::meta::realize::realize_const(
         m,
         match_decl_name.clone(),
         thm_name.clone(),
@@ -1967,7 +1967,7 @@ pub fn get_equations_for_impl(m: &mut MetaM<'_>, match_decl_name: &Name) -> R<Ma
                 .map(|()| Obj::boxed(0))
                 .map_err(Value::into_obj)
         });
-        crate::meta::realize::exports::realize_const(
+        crate::meta::realize::realize_const(
             m,
             match_decl_name.clone(),
             splitter_name.clone(),
@@ -2032,7 +2032,7 @@ pub(crate) fn realize_match_congr_eqn(
             .map(|()| Obj::boxed(0))
             .map_err(Value::into_obj)
     });
-    crate::meta::realize::exports::realize_const(
+    crate::meta::realize::realize_const(
         m,
         match_decl_name.clone(),
         thm_name.clone(),

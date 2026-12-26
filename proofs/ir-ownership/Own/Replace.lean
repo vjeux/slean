@@ -12,51 +12,6 @@ namespace Own
 section
 variable {P Q : Prog}
 
-theorem eval_world (hw : SameWorld P Q) {H e ex r} (h : Eval Q H e ex r) : Eval P H e ex r := by
-  have h1 : ∀ x, Q.const x = P.const x := fun x => by rw [hw]
-  have h2 : ∀ x, Q.lit x = P.lit x := fun x => by rw [hw]
-  cases h with
-  | const => rw [h1]; exact .const
-  | interp => rw [show Q.interp = P.interp by rw [hw]]; exact .interp
-  | papOnce => rw [h1]; exact .papOnce
-  | papHeld h => exact .papHeld (by rw [show P.sig = Q.sig by rw [hw]]; exact h)
-  | leafOnce => rw [h1]; exact .leafOnce
-  | pap h => rw [h2]; exact .pap h
-  | leaf h => rw [h2]; exact .leaf h
-  | imm => exact .imm
-  | ctor h => exact .ctor h
-  | frame h => exact .frame h
-  | reuseNew a b c => exact .reuseNew a b c
-  | reuse a b c d e => exact .reuse a b c d e
-  | reuseBad a b => exact .reuseBad a b
-  | reuseNone a b => exact .reuseNone a b
-  | reuseOther a b c => exact .reuseOther a b c
-  | proj a b c => exact .proj a b c
-  | projDead a b => exact .projDead a b
-  | projNone a b c => exact .projNone a b c
-  | projImm a => exact .projImm a
-  | elem a b c d => exact .elem a b c d
-  | elemElse a b c d => exact .elemElse a b c d
-  | elemElseDead a b c d => exact .elemElseDead a b c d
-  | elemDead a b => exact .elemDead a b
-  | elemImm a => exact .elemImm a
-  | scalar a b => exact .scalar a b
-  | scalarImm a => exact .scalarImm a
-  | scalarNone a => exact .scalarNone a
-  | scalarDead a b => exact .scalarDead a b
-  | boxed a b c => exact .boxed a b c
-  | boxedPtr a => exact .boxedPtr a
-  | unbox a b c => exact .unbox a b c
-  | unboxDead a b => exact .unboxDead a b
-  | unboxOther a b c => exact .unboxOther a b c
-  | unboxImm a => exact .unboxImm a
-  | num => exact .num
-  | small a => exact .small a
-  | smallPtr a => exact .smallPtr a
-  | isShared a b => exact .isShared a b
-  | isSharedDead a b => exact .isSharedDead a b
-  | isSharedImm a => exact .isSharedImm a
-
 /-! ## What the first check says of code it has accepted -/
 
 section
@@ -161,7 +116,7 @@ theorem unchanged_does {of : String → String} (hR : Replaced P Q of) {N} (hcal
   | fn => trivial
   | dangling => trivial
   | misgiven | miscounted => trivial
-  | extern => trivial
+  | extern | unheld => trivial
   | bad hx => intro _ _ _ _ _ _ _ _ _ _ _; exact ⟨0, Nat.le_refl _, .bad (eval_world hR.world hx)⟩
   | confused hx => intro _ _ _ _ _ _ _ _ _ _ _; exact ⟨0, Nat.le_refl _, .confused (eval_world hR.world hx)⟩
   | mistyped hx hv => intro _ _ _ _ _ _ _ _ _ _ _; exact ⟨0, Nat.le_refl _, .mistyped (eval_world hR.world hx) hv⟩
@@ -370,11 +325,12 @@ theorem calls_ok {of : String → String} (hR : Replaced P Q of) (n : Nat) : ∀
     | dangling ha hl hf hn => rw [hsig] at ha hl; exact ⟨0, Nat.le_refl _, .dangling ha hl hf hn⟩
     | misgiven ha => rw [hsig] at ha; exact ⟨0, Nat.le_refl _, .misgiven ha⟩
     | miscounted hl => rw [hsig] at hl; exact ⟨0, Nat.le_refl _, .miscounted hl⟩
-    | extern hf ha hl hx =>
+    | extern hf ha hl hh hx =>
       rw [hk.fn] at hf
-      rw [hsig] at ha hl
+      rw [hsig] at ha hl hh
       rw [show Q.extern = P.extern by rw [hR.world]] at hx
-      exact ⟨0, Nat.le_refl _, .extern hf ha hl hx⟩
+      exact ⟨0, Nat.le_refl _, .extern hf ha hl hh hx⟩
+    | unheld hf ha hl hh => rw [hk.fn] at hf; rw [hsig] at ha hl hh; exact ⟨0, Nat.le_refl _, .unheld hf ha hl hh⟩
 
 end
 end Own
