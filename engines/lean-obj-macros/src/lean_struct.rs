@@ -908,7 +908,7 @@ fn structure(
                 #view { #(#fids: #reads,)* _p: ::core::marker::PhantomData }
             }
             fn matches(o: &::lean_obj::Obj) -> bool {
-                o.structure(#no8, #ss).is_some()
+                o.is_exactly(0, #no8, #ss)
             }
             const STRUCTURE: (u8, usize) = (#no8, #ss);
             const STATE: u8 = #state;

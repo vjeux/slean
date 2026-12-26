@@ -566,8 +566,7 @@ pub fn check_computable(m: &mut ToLcnfM<'_>, r: Name) -> Res<()> {
     // `isNoncomputable env declName` at its default, `noncomputableExt.toEnvExtension.asyncMode`.
     let ext = crate::lean_globals::lean::compiler::noncomputable_attr::NONCOMPUTABLE_EXT
         .get()
-        .downcast::<lean_types::lean::environment::kinds::PersistentEnvExtension<Obj, Obj, Obj>>()
-        .expect("noncomputableExt is a PersistentEnvExtension");
+        .cast::<lean_types::lean::environment::kinds::PersistentEnvExtension<Obj, Obj, Obj>>();
     let async_mode = ext.to_env_extension().async_mode().clone();
     let noncomputable = |n: Name| {
         crate::compiler_ir::compiler::noncomputable_attr::is_noncomputable(

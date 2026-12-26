@@ -68,11 +68,11 @@ impl lean_obj::Kind for kinds::Level {
         match o.unbox() {
             Some(i) => [0usize].contains(&i),
             None => o.ctor().is_some_and(|c| match c.tag() {
-                1 => c.has_shape(1, 8),
-                2 => c.has_shape(2, 8),
-                3 => c.has_shape(2, 8),
-                4 => c.has_shape(1, 8),
-                5 => c.has_shape(1, 8),
+                1 => o.is_exactly(1, 1, 8),
+                2 => o.is_exactly(2, 2, 8),
+                3 => o.is_exactly(3, 2, 8),
+                4 => o.is_exactly(4, 1, 8),
+                5 => o.is_exactly(5, 1, 8),
                 _ => false,
             }),
         }
