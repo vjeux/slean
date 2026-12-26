@@ -1030,6 +1030,10 @@ fn compare(
     if a.0 == End::Never && b.0 == End::Crash {
         // (Whether it crashes as well, later: a recursion without an end takes stock Lean's stack more time.)
         a = reference(timeout * 5)?;
+        // (And 2^64 spaces of an indentation take its memory at 6 MB a second.)
+        if a == never() && b.1.contains(OUT_OF_MEMORY) {
+            a = reference(timeout * 30)?;
+        }
     }
     if a == b && a.0 != End::Never {
         return Ok(Verdict::Same);
@@ -1381,6 +1385,12 @@ mod tests {
         let out_of_memory = crash(OUT_OF_MEMORY);
         assert_eq!(told(too_much(), out_of_memory.clone()), Verdict::Unfinished);
         assert!(differs(told(never(), out_of_memory.clone())));
+        // (it's waited for until it holds that much, where slean says that there's no memory)
+        let slow = |t: Duration| Ok(if t > second * 5 { too_much() } else { never() });
+        let v = compare(second, slow, |_| Ok(out_of_memory.clone()));
+        assert_eq!(v.unwrap(), Verdict::Unfinished);
+        let v = compare(second, slow, |_| Ok(crash("deep recursion")));
+        assert!(differs(v.unwrap()));
         assert!(differs(told(too_much(), crash("Stack overflow detected"))));
         // (from the editor's server: behind what it said of the file)
         let of_a_server = crash(&format!(

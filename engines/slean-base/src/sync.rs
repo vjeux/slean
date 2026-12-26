@@ -782,9 +782,14 @@ mod tests {
                 t.join().unwrap()
             })
         };
-        // It gets free while the thread looks on. (Not each time: whoever is to give it back may lose its processor.)
-        let there = || looking() == 1 || waits() == 1;
-        assert!((0..1000).any(|_| !slept(&there)), "it always slept");
+        // It gets free while the thread looks on. (Not each time: whoever is to give it back may lose its processor. And a thread that looks on for 200 us is asked
+        // for by one number, since [`waits`] goes over 16,384 of them, which takes longer than that in a debug build. One that slept before anybody saw it look on is
+        // given the lock after 10 ms.)
+        let free = || {
+            let start = Instant::now();
+            slept(&|| looking() == 1 || start.elapsed() > Duration::from_millis(10))
+        };
+        assert!((0..1000).any(|_| !free()), "it always slept");
         // One looks on already.
         LOOKING.store(1, Ordering::Relaxed);
         assert!(slept(&|| waits() == 1));
