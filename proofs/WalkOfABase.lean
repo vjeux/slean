@@ -6,7 +6,7 @@ it, a walk through the extensions' states looks for what no session may share: a
 ended, an external object. A state that reaches one is made anew for each session.
 
 Three quarters of the objects that the walk went through were made by the reader of a pack (`PackMat`): expressions, names,
-entries. (So are the maps that lead to the constants, where an import stays for the process's life.) They lie in memory that
+entries. (So are the maps that lead to the constants, where an import stays for the process's life; a session's lie elsewhere.) They lie in memory that
 holds nothing else (`alloc::persistent`), and the walk passes over them by their address, without reading them. This file proves
 for any objects, cycles included, that it finds the same states as if it went through them: what the reader makes holds only
 what it made before, or a number, and it makes no cell, promise, waiting task or external object. (Entries that are built later
@@ -35,7 +35,8 @@ walks both ways and compares, and looks at every object of that memory for its k
 | `Made`: a module's parts | `ports/slean-lean/src/env/pack_read.rs` `PackMat::parts_of_range` | `1a03e304` |
 | `Made`: a constant | `ports/slean-lean/src/env/pack_read.rs` `Builder::constant` | `db4b6000` |
 | `Made`: the list of a module's parts | `ports/slean-lean/src/env/pack_read.rs` `extend_kept` | `9b45ef6e` |
-| `Made`: the maps of constants, where they stay | `engines/slean-olean-abi/src/import.rs` `build_maps` | `aab5c913` |
+| `Made`: the maps of constants, where they stay | `engines/slean-olean-abi/src/import.rs` `build_maps` | `dbabbfd7` |
+| the same: their cells, and the count that each begins with | `engines/slean-olean-abi/src/import.rs` `fill` | `adda2d45` |
 | `Made`: a text | `ports/slean-lean/src/env/pack_read.rs` `Builder::str` | `192e8dfd` |
 | `Made`: a large number | `ports/slean-lean/src/env/pack_read.rs` `Builder::big_nat` | `04790aea` |
 | `Made`: a name | `ports/slean-lean/src/env/pack_read.rs` `Builder::build_name` | `589340bc` |

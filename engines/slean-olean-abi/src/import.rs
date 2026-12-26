@@ -410,12 +410,24 @@ impl Cells {
     }
 }
 
+/// Who has the maps that [`build_maps`] makes: the count that their own objects begin with.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Life {
+    /// An environment that's never freed: 0, as `Runtime.markPersistent` would make them, so that it does not walk them again.
+    Kept,
+    /// A session's, whose threads share it, and which is freed with the session: -1, as `lean_mark_mt` would make them, so that it does not
+    /// walk them again (some 800,000 cells for a module over Mathlib, spec 044 FR55).
+    Shared,
+    /// The calling thread's.
+    Own,
+}
+
 /// Conses entries of `sources` onto their buckets' lists, in import order, after setting
 /// `owned`'s lists empty: every entry when `lists` is `None` (one thread owns every bucket), else
 /// the entries of each run's list for this thread (`lists[run][t]`, [`scatter`]), whose buckets
 /// are in `owned`. An entry whose key is there already goes to `dups` (to [`resolve`], or to
 /// [`taken`]). Returns how many keys it added. The cells of an environment that is never freed go to `cells`, which has room for
-/// one for each entry.
+/// one for each entry; any other's begin with the count `rc`.
 ///
 /// # Safety
 /// The sources are live, as the objects they reach; no other thread touches `owned`'s buckets.
@@ -427,6 +439,7 @@ unsafe fn fill(
     lists: Option<(&[Vec<Vec<u32>>], usize)>,
     dups: &mut Vec<Dup>,
     mut cells: Option<&mut Cells>,
+    rc: i32,
 ) -> usize {
     // SAFETY: the function's contract: the owned lists are this thread's alone.
     unsafe {
@@ -453,7 +466,11 @@ unsafe fn fill(
                 None => {
                     let c = match &mut cells {
                         Some(cells) => cells.next(),
-                        None => lean_alloc_ctor(1, 3, 0),
+                        None => {
+                            let c = lean_alloc_ctor(1, 3, 0);
+                            (*c).m_rc = rc;
+                            c
+                        }
                     };
                     if s.counted {
                         lean_inc(k);
@@ -778,15 +795,15 @@ impl Constants {
 /// Build the maps from the modules' data in import order: `module_data[i]` is module `i`'s
 /// `ModuleData` (its `mainModule?`), `extra_const_names[i]` its IR data's `extraConstNames`
 /// (`Array Name`, or null), and `public_data[i]`, for an importing `module`, the exported part of
-/// an exported module (null otherwise); `persistent`: the maps are a leaked environment's, made
-/// persistent.
+/// an exported module (null otherwise); `life`: whose the maps are.
 ///
 /// Each map is built as Lean's objects directly: the names' hashes taken on threads; threads each
 /// scatter a run of the modules' entries by the thread owning their bucket ([`scatter`]: one pass
 /// over the hashes); each thread fills the buckets it owns of all three maps from its own entries,
 /// in import order ([`fill`]); and the keys two modules both define are settled last, in import
 /// order ([`resolve`]). Module data that is not
-/// persistent (built in memory) is counted: the map's references are then taken on one thread.
+/// persistent (built in memory) is counted: the map's references are then taken on one thread, whose the maps then are
+/// ([`Life::Own`]), since what they hold may be.
 ///
 /// # Safety
 /// The objects are live, and stay so while the maps are used (whether they are what the parameters say is asked); Lean's
@@ -795,8 +812,9 @@ pub unsafe fn build_maps(
     module_data: &[Obj],
     extra_const_names: &[Obj],
     public_data: Option<&[Obj]>,
-    persistent: bool,
+    life: Life,
 ) -> Result<ConstMaps, AlreadyImported> {
+    let persistent = life == Life::Kept;
     // SAFETY: the function's contract; the worker threads read the names, hashes and arrays and
     // write only the buckets each owns and the cells it allocates, and reference counts are taken
     // only when one thread builds the maps (counted module data).
@@ -847,12 +865,19 @@ pub unsafe fn build_maps(
                 });
             }
         }
-        // Objects of a leaked environment are allocated persistent (reference count 0), as
-        // `Runtime.markPersistent` would make them, so that it does not walk them again.
+        // One thread for counted module data (the references it takes).
+        let any_counted = [&private_src, &module_src, &public_src]
+            .iter()
+            .any(|ss| ss.iter().any(|s| s.counted));
+        // (SAFETY: with -1, every object that such a one holds may be another thread's too: names and constants that are never freed, as
+        // nothing is counted, and cells of the maps)
+        let rc = match life {
+            Life::Kept => 0,
+            Life::Shared if !any_counted => -1,
+            Life::Shared | Life::Own => 1,
+        };
         let mark = |o: Obj| {
-            if persistent {
-                (*o).m_rc = 0;
-            }
+            (*o).m_rc = rc;
             o
         };
         // The buckets of a map of `capacity` keys (`Std.HashMap.emptyWithCapacity`), their lists
@@ -872,12 +897,9 @@ pub unsafe fn build_maps(
         let private = buckets(num_private);
         let module = buckets(num_private + num_extra);
         let public = buckets(num_public);
-        // One thread for counted module data (the references it takes) or a small import, else a
+        // One thread for counted module data or a small import, else a
         // power of two of them (one per 32,768 entries, at most the cores), each owning that share
         // of every map's buckets.
-        let any_counted = [&private_src, &module_src, &public_src]
-            .iter()
-            .any(|ss| ss.iter().any(|s| s.counted));
         let tbits = if any_counted {
             0
         } else {
@@ -951,6 +973,7 @@ pub unsafe fn build_maps(
                 (tbits > 0).then_some((private_lists.as_slice(), t)),
                 &mut private_dups,
                 cells.as_mut(),
+                rc,
             );
             let m = fill(
                 &module,
@@ -960,6 +983,7 @@ pub unsafe fn build_maps(
                 (tbits > 0).then_some((module_lists.as_slice(), t)),
                 &mut module_dups,
                 cells.as_mut(),
+                rc,
             );
             let u = fill(
                 &public,
@@ -969,6 +993,7 @@ pub unsafe fn build_maps(
                 (tbits > 0).then_some((public_lists.as_slice(), t)),
                 &mut public_dups,
                 cells.as_mut(),
+                rc,
             );
             (p, m, u, private_dups, module_dups, public_dups)
         };
@@ -1061,11 +1086,11 @@ pub unsafe extern "C" fn slean_import_const_maps(
 }
 
 /// `slean_import_const_maps_checked (moduleData extraConstNames publicData : @& Array …)
-/// (leakEnv : UInt8) : Except (Nat × Name) (Std.HashMap Name ModuleIdx × Std.HashMap Name
+/// (life : UInt8) : Except (Nat × Name) (Std.HashMap Name ModuleIdx × Std.HashMap Name
 /// ConstantInfo × Std.HashMap Name ConstantInfo)`: `slean_import_const_maps` for Rust callers
 /// (slean-env's `finalizeImport`): the maps, or the constant two
 /// modules define differently with the index of the module that imports it second, the
-/// arguments of Lean's `throwAlreadyImported`.
+/// arguments of Lean's `throwAlreadyImported`. `life`: 0 for [`Life::Own`], 1 for [`Life::Kept`] (as `leakEnv`), 2 for [`Life::Shared`].
 ///
 /// # Safety
 /// Called with arguments of those types (borrowed).
@@ -1074,7 +1099,7 @@ pub unsafe extern "C" fn slean_import_const_maps_checked(
     module_data: Obj,
     extra_const_names: Obj,
     public_data: Obj,
-    leak_env: u8,
+    life: u8,
 ) -> Obj {
     // SAFETY: the arguments are the borrowed arrays the signature says; the maps are new objects
     // and the duplicate's name a shared reference taken (`lean_inc`) for the result.
@@ -1088,7 +1113,12 @@ pub unsafe extern "C" fn slean_import_const_maps_checked(
         let extra = items(extra_const_names);
         let public = items(public_data);
         let public = (!public.is_empty()).then_some(public.as_slice());
-        match build_maps(&data, &extra, public, leak_env != 0) {
+        let life = match life {
+            0 => Life::Own,
+            1 => Life::Kept,
+            _ => Life::Shared,
+        };
+        match build_maps(&data, &extra, public, life) {
             Err(e) => {
                 lean_inc(e.constant);
                 let pair = lean_alloc_ctor(0, 2, 0);

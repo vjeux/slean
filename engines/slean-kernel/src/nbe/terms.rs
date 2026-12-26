@@ -146,6 +146,8 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
                     rb.lets.insert(n.a);
                     self.st.mk_fvar(FVarId(LOCAL_FVAR_BASE + n.a))
                 }
+                // One of no binder is what the declaration has.
+                None if let Some(e) = self.its_term(v) => e,
                 // The variable of a binder a check opened, in an exception's terms (its local
                 // context holds it, [`Vk::query_reject`]).
                 None if self.exceptions => {
@@ -572,7 +574,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         for (fv, kind) in loose.chain(terms.outside.iter().copied()) {
             let x = self.open_variable(V::NONE, V::NONE, kind.is_fvar());
             opened.push(x);
-            self.strangers.push((x, kind));
+            self.strangers.push((x, kind, fv));
             locals.insert(self.node(x).a, fv);
             env = self.push(env, x)?;
             places.insert(fv, places.len() as u32);
@@ -600,6 +602,42 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         }
         let args: Vec<ExprId> = terms.args.iter().map(|&a| over(self, a, &places)).collect();
         self.answer(q, &args, env, locals)
+    }
+
+    /// The value of `e`, a free variable of no binder or a metavariable (`kind`) in a declaration's own terms.
+    ///
+    /// Each value is asked for such ones before it's checked ([`Vk::check_closed`]). But the check of an `unsafe` or a `partial` definition can unfold
+    /// another one of its block, whose own turn comes later: Lean's kernel reduces around it then, so it's a variable without a type here, as in a
+    /// query (spec 014 FR29). No such block gets in: it's refused when that one's turn comes, if not before. Anywhere else it's refused at once: a
+    /// constant that got in without a check can have one, and two of them, read apart, may have the same one here for two names.
+    #[cold]
+    #[inline(never)]
+    pub(super) fn of_no_binder(&mut self, e: ExprId, kind: Stranger) -> R<V> {
+        if !self.block_has_some() {
+            return reject(match kind {
+                Stranger::MetaVar => kind.refusal(),
+                _ => "unexpected free variable in a declaration",
+            });
+        }
+        if let Some(&(x, ..)) = self.strangers.iter().find(|s| s.2 == e) {
+            return Ok(x);
+        }
+        let x = self.open_variable(V::NONE, V::NONE, kind.is_fvar());
+        // (no binder's: an exception's context doesn't have it)
+        self.close(x);
+        self.strangers.push((x, kind, e));
+        Ok(x)
+    }
+
+    /// Whether a definition of the block that's checked has such a variable or a metavariable in its value.
+    fn block_has_some(&self) -> bool {
+        self.block_defs.iter().any(|&n| match self.decl_any(n) {
+            Some(slean_term::decl::ConstantInfo::Defn(d)) if d.value != ExprId::NONE => {
+                let value = self.ex(d.value);
+                value.has_fvar() || value.has_mvar()
+            }
+            _ => false,
+        })
     }
 
     /// `t` with the `let` variables it names bound around it, as Lean's kernel gives back the

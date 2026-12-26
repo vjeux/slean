@@ -298,9 +298,18 @@ pub fn directory<'a, D: AsRef<Path>>(
     dirs: &'a [D],
     root: names::Part<'_>,
 ) -> Result<Option<&'a Path>, Unread> {
-    for dir in dirs.iter().map(AsRef::as_ref) {
-        if has_package(view, dir, root)? {
-            return Ok(Some(dir));
+    Ok(place(view, dirs, root)?.map(|at| dirs[at].as_ref()))
+}
+
+/// [`directory`], by its place in `dirs`.
+pub fn place(
+    view: &impl View,
+    dirs: &[impl AsRef<Path>],
+    root: names::Part<'_>,
+) -> Result<Option<usize>, Unread> {
+    for (at, dir) in dirs.iter().enumerate() {
+        if has_package(view, dir.as_ref(), root)? {
+            return Ok(Some(at));
         }
     }
     Ok(None)
@@ -331,8 +340,8 @@ pub fn module_in(view: &impl View, dir: &Path, module: &Name) -> Result<Option<F
 pub struct SearchPath<'a, V, D> {
     view: &'a V,
     dirs: Vec<D>,
-    /// By the package's name, which has one part.
-    found: Mutex<FxHashMap<Name, Option<PathBuf>>>,
+    /// Which of them has a package, by its name, which has one part.
+    found: Mutex<FxHashMap<Name, Option<usize>>>,
 }
 
 impl<'a, V: View, D: AsRef<Path>> SearchPath<'a, V, D> {
@@ -341,24 +350,71 @@ impl<'a, V: View, D: AsRef<Path>> SearchPath<'a, V, D> {
         SearchPath { view, dirs, found }
     }
 
+    /// Which of its directories has the package `root` ([`place`]).
+    fn place(&self, root: names::Part<'_>) -> Result<Option<usize>, Unread> {
+        let package = Name::ANONYMOUS.with(root);
+        let mut found = self.found.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some(at) = found.get(&package) {
+            return Ok(*at);
+        }
+        let at = place(self.view, &self.dirs, root)?;
+        found.insert(package, at);
+        Ok(at)
+    }
+
     /// Where `module` is: [`module_in`] its package's directory.
     pub fn module(&self, module: &Name) -> Result<Option<Found>, Unread> {
         let Some(root) = module.parts().next() else {
             return Ok(None);
         };
-        let package = Name::ANONYMOUS.with(root);
-        let dir = {
-            let mut found = self.found.lock().unwrap_or_else(|e| e.into_inner());
-            match found.get(&package) {
-                Some(dir) => dir.clone(),
-                None => {
-                    let dir = directory(self.view, &self.dirs, root)?.map(Path::to_path_buf);
-                    found.insert(package, dir.clone());
-                    dir
+        match self.place(root)? {
+            Some(at) => module_in(self.view, self.dirs[at].as_ref(), module),
+            None => Ok(None),
+        }
+    }
+}
+
+/// A [`SearchPath`] for each import in turn: what one was told is known to no other (proofs/PackageOnce.lean).
+pub struct OnceAnImport<V: 'static>(Mutex<Option<(u64, Arc<SearchPath<'static, V, PathBuf>>)>>);
+
+impl<V> Default for OnceAnImport<V> {
+    fn default() -> Self {
+        OnceAnImport(Mutex::default())
+    }
+}
+
+impl<V: View> OnceAnImport<V> {
+    /// Which of the directories `dirs` has the package `root` ([`place`]), as the import that began at `since` sees them, which `view`
+    /// shows: asked once. That none has it is asked again: one may have it since, and stock Lean finds it then. (Stock Lean asks each
+    /// directory for each module up to v4.35, and so did these. With 44,000 modules in a build that was an eighth of its processor time.)
+    pub fn place(
+        &self,
+        view: &'static V,
+        since: u64,
+        dirs: &[impl AsRef<Path>],
+        root: names::Part<'_>,
+    ) -> Result<Option<usize>, Unread> {
+        let known = {
+            let mut known = self.0.lock().unwrap_or_else(|e| e.into_inner());
+            let same = |p: &[PathBuf]| {
+                p.iter()
+                    .map(PathBuf::as_path)
+                    .eq(dirs.iter().map(AsRef::as_ref))
+            };
+            match &*known {
+                Some((of, p)) if *of == since && same(&p.dirs) => p.clone(),
+                _ => {
+                    let dirs = dirs.iter().map(|dir| dir.as_ref().to_path_buf());
+                    let new = Arc::new(SearchPath::new(view, dirs.collect()));
+                    *known = Some((since, new.clone()));
+                    new
                 }
             }
         };
-        dir.map_or(Ok(None), |dir| module_in(self.view, &dir, module))
+        match known.place(root)? {
+            Some(at) => Ok(Some(at)),
+            None => place(view, dirs, root),
+        }
     }
 }
 

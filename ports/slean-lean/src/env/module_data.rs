@@ -2203,7 +2203,7 @@ lean_obj::import! {
     /// `importConstMaps moduleData extraConstNames publicData leakEnv` as an
     /// `Except (Nat × Name) maps` (slean-olean-abi's native maps): the error is the constant two
     /// modules define differently and the index of the module importing it second.
-    fn fi_import_const_maps_checked(md: &Obj, extra: &Obj, public: &Obj, leak_env: u8) -> Obj =
+    fn fi_import_const_maps_checked(md: &Obj, extra: &Obj, public: &Obj, life: u8) -> Obj =
         "slean_import_const_maps_checked";
 }
 
@@ -2585,7 +2585,12 @@ fn cold_const_maps(
             md_arr.as_obj(),
             extra.as_obj(),
             LArray::from_vec(public_data.clone()).as_obj(),
-            leak_env as u8,
+            // (a session's threads share its import: `slean_olean_abi::import::Life`)
+            match leak_env {
+                true => 1,
+                false if lean_obj::session::bound() => 2,
+                false => 0,
+            },
         ),
     );
     let maps = match built.view() {

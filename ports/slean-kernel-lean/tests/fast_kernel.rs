@@ -57,6 +57,7 @@ const GOES_ON: &str = "goes_on.lean";
 const SWAPS: &str = "swaps.lean";
 const THEOREMS_AHEAD: &str = "theorems_ahead.lean";
 const THEOREMS_AHEAD_NATIVE: &str = "theorems_ahead_native.lean";
+const OF_NO_BINDER: &str = "what_a_block_has_of_no_binder.lean";
 
 /// spec 014 FR15: a numeral of some 2 M bits in a declaration's terms is decoded for the fast
 /// kernel from its limbs: both kernels accept the two theorems over it, and the fast kernel's
@@ -95,6 +96,19 @@ fn a_big_numeral_is_decoded_in_linear_time() {
             .any(|l| l.starts_with("slean-kernel: fkBigNumeralMod ") && l.contains("fast=accept")),
         "{text}"
     );
+}
+
+/// spec 014 FR15: the check of an `unsafe` or a `partial` definition reduces around a variable of no binder, or a metavariable, in another one of its
+/// block, as Lean's kernel does: the block is refused for what stock Lean, asked in the same run, refuses it for. (It said "unexpected free variable in
+/// a declaration" of the first one that unfolded it: found by `kernel-fuzz`.)
+#[test]
+fn a_block_is_refused_for_what_stock_lean_refuses_it_for() {
+    let (Some(lean), Some(stock)) = (lean(), slean_test_env::stock_lean()) else {
+        return;
+    };
+    let theirs = run(&stock.join("bin/lean"), OF_NO_BINDER, &[]);
+    assert_eq!(theirs.lines().count(), 47, "{theirs}");
+    assert_eq!(run(&lean, OF_NO_BINDER, &[]), theirs);
 }
 
 /// spec 014 FR98: the kernel goes by what it took in, whatever is written over Lean's objects afterwards: over a number
