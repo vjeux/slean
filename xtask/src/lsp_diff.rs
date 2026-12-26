@@ -82,7 +82,7 @@ const VERDICTS: usize = 7;
 
 /// The request whose answer is a list in the order in which the tasks ended that each message is of: a linter's, and what the next command says
 /// meanwhile. (Stock Lean's servers differ from one another in that, one time in a hundred: more seldom than twelve of them show.)
-const IN_ANY_ORDER: &str = MESSAGES;
+const IN_ANY_ORDER: &str = "Lean.Widget.getInteractiveDiagnostics";
 
 /// Whether so many of a run's `asked` lists of messages in another order than stock Lean's are chance: two, or one in a hundred. An order that's
 /// always another one isn't.
@@ -101,15 +101,12 @@ fn same_messages(a: &str, b: &str) -> bool {
     messages(a).is_some_and(|a| Some(a) == messages(b))
 }
 
-/// How a file's messages may differ from stock Lean's.
-#[allow(dead_code)] // (each version has the entries that were seen on it)
+/// How a file's answers may differ from stock Lean's.
 enum Known {
     /// These messages alone, each by its line and its whole text, stock Lean's and slean's.
     Texts(&'static [(u64, &'static str, &'static str)]),
     /// Stock Lean has no message, and slean these, each by its line, its severity and its whole text.
     Only(&'static [(u64, u64, &'static str)]),
-    /// The same messages in another order.
-    Order,
     /// Stock Lean offers no change of the text, and slean this one alone, by its title, at these places.
     Offer(&'static str, &'static [&'static str]),
 }
@@ -158,13 +155,23 @@ const KNOWN: &[(&str, Known)] = &[
             &["7:0", "9:6", "11:28", "13:1", "16:13"],
         ),
     ),
+    // Difference-Approved: coordinator, Dec 26 2026. `data/deferred-heartbeat.txt`: `try?` with 500 heartbeats finds the proof here, and stock
+    // Lean's comes to its limit before it does.
+    (
+        "try_heartbeats.lean",
+        Known::Only(&[
+            (78, 3, "Try this:\n  [apply] exact customGoalHolds"),
+            (
+                75,
+                1,
+                "❌️ Docstring on `#guard_msgs` does not match generated message:\n\n- info: Try these:\n-   [apply] expensive_meta_tactic\n-   [apply] exact customGoalHolds✝\n+ info: Try this:\n+   [apply] exact customGoalHolds\n",
+            ),
+        ]),
+    ),
 ];
 
 /// The request that asks for what can be changed at a place.
 const OFFERS: &str = "textDocument/codeAction";
-
-/// The request that asks for a file's messages.
-const MESSAGES: &str = "Lean.Widget.getInteractiveDiagnostics";
 
 /// Whether the answers `reference` and `slean` to `method` at `at` of `file` differ in nothing but in what is [`KNOWN`] of it.
 fn is_known(file: &str, method: &str, at: &str, reference: &str, slean: &str) -> bool {
@@ -208,7 +215,7 @@ impl Known {
             };
             without(a) == without(b)
         };
-        method == MESSAGES
+        method == IN_ANY_ORDER
             && a != b
             && match self {
                 Known::Texts(texts) => {
@@ -227,14 +234,6 @@ impl Known {
                     a.is_empty()
                         && b.len() == texts.len()
                         && texts.iter().all(|t| b.iter().any(|m| is(m, t)))
-                }
-                Known::Order => {
-                    let sorted = |all: &[Value]| {
-                        let mut all: Vec<String> = all.iter().map(Value::to_string).collect();
-                        all.sort();
-                        all
-                    };
-                    sorted(&a) == sorted(&b)
                 }
                 // ([`is_known`] asks it: an offer is no message)
                 Known::Offer(..) => false,
@@ -432,7 +431,7 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
         }
         crate::mutant_fuzz::enough(files.len() - endless, files.len(), "files")
             .map_err(|e| format!("lsp-diff: {e}"))?;
-        let (told, all) = (same + among + beside + order, total.iter().sum());
+        let (told, all) = (same + among + beside + order + known, total.iter().sum());
         return crate::mutant_fuzz::enough(told, all, "answers")
             .map_err(|e| format!("lsp-diff: {e}"));
     }
@@ -805,39 +804,63 @@ mod tests {
         let same = message(9, 3, "7");
         let texts = Known::Texts(&[(265, "43", "37")]);
         let of = |at: u64, says: &str| list(&[same.clone(), message(at, 3, says)]);
-        assert!(texts.is_all(MESSAGES, &of(265, "43"), &of(265, "37")));
-        assert!(!texts.is_all(MESSAGES, &of(265, "43"), &of(265, "36")));
-        assert!(!texts.is_all(MESSAGES, &of(265, "44"), &of(265, "37")));
-        assert!(!texts.is_all(MESSAGES, &of(267, "43"), &of(267, "37")));
-        assert!(!texts.is_all(MESSAGES, &of(265, "43"), &of(267, "37")));
-        assert!(!texts.is_all(MESSAGES, &of(265, "37"), &of(265, "43")));
+        assert!(texts.is_all(IN_ANY_ORDER, &of(265, "43"), &of(265, "37")));
+        assert!(!texts.is_all(IN_ANY_ORDER, &of(265, "43"), &of(265, "36")));
+        assert!(!texts.is_all(IN_ANY_ORDER, &of(265, "44"), &of(265, "37")));
+        assert!(!texts.is_all(IN_ANY_ORDER, &of(267, "43"), &of(267, "37")));
+        assert!(!texts.is_all(IN_ANY_ORDER, &of(265, "43"), &of(267, "37")));
+        assert!(!texts.is_all(IN_ANY_ORDER, &of(265, "37"), &of(265, "43")));
         assert!(!texts.is_all("textDocument/hover", &of(265, "43"), &of(265, "37")));
-        assert!(!texts.is_all(MESSAGES, &of(265, "43"), &list(&[message(265, 3, "37")])));
+        assert!(!texts.is_all(
+            IN_ANY_ORDER,
+            &of(265, "43"),
+            &list(&[message(265, 3, "37")])
+        ));
         let worse = list(&[same.clone(), message(265, 1, "37")]);
-        assert!(!texts.is_all(MESSAGES, &of(265, "43"), &worse));
+        assert!(!texts.is_all(IN_ANY_ORDER, &of(265, "43"), &worse));
         let only = Known::Only(&[(78, 3, "found"), (75, 1, "other")]);
         let (found, other) = (message(78, 3, "found"), message(75, 1, "other"));
         let both = list(&[found.clone(), other.clone()]);
-        assert!(only.is_all(MESSAGES, "[]", &both));
-        assert!(!only.is_all(MESSAGES, &list(&[same.clone()]), &both));
-        assert!(!only.is_all(MESSAGES, "[]", &list(&[found.clone()])));
+        assert!(only.is_all(IN_ANY_ORDER, "[]", &both));
+        assert!(!only.is_all(IN_ANY_ORDER, &list(&[same.clone()]), &both));
+        assert!(!only.is_all(IN_ANY_ORDER, "[]", &list(&[found.clone()])));
         assert!(!only.is_all(
-            MESSAGES,
+            IN_ANY_ORDER,
             "[]",
             &list(&[found.clone(), other.clone(), same.clone()])
         ));
         assert!(!only.is_all(
-            MESSAGES,
+            IN_ANY_ORDER,
             "[]",
             &list(&[found.clone(), message(75, 2, "other")])
         ));
-        assert!(!only.is_all(MESSAGES, &both, "[]"));
-        let turned = list(&[other.clone(), found.clone()]);
-        assert!(Known::Order.is_all(MESSAGES, &both, &turned));
-        assert!(!Known::Order.is_all(MESSAGES, &both, &list(&[other.clone(), same.clone()])));
-        assert!(!Known::Order.is_all(MESSAGES, &both, &list(&[found.clone()])));
-        assert!(!Known::Order.is_all(MESSAGES, &both, &list(&[other, found.clone(), found])));
-        assert!(!is_known("another.lean", MESSAGES, "", &both, &turned));
+        assert!(!only.is_all(IN_ANY_ORDER, &both, "[]"));
+        assert!(is_known(
+            "try_heartbeats.lean",
+            IN_ANY_ORDER,
+            "",
+            "[]",
+            &both_known()
+        ));
+        assert!(!is_known(
+            "another.lean",
+            IN_ANY_ORDER,
+            "",
+            "[]",
+            &both_known()
+        ));
+    }
+
+    /// Both messages that are known of `try_heartbeats.lean`, as an answer.
+    fn both_known() -> String {
+        let of = |(_, k): &(&str, Known)| match k {
+            Known::Only(texts) => Some(texts.to_vec()),
+            _ => None,
+        };
+        let texts = KNOWN.iter().filter(|(f, _)| *f == "try_heartbeats.lean");
+        let texts = texts.filter_map(of).flatten();
+        let all = texts.map(|(line, severity, says)| json!({"message": {"text": says}, "severity": severity, "range": {"start": {"line": line - 1}}}));
+        Value::Array(all.collect()).to_string()
     }
 
     /// spec 042 FR12: a known offer is that one alone, at its places, where stock Lean has none.
