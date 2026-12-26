@@ -9,12 +9,12 @@
 use super::nat::{assert_nat_cast, assert_nonneg, mk_nat_var};
 use super::util::{CUTSAT_EXT, at, elim_eqs, get, idx, modify, var_map, vars};
 use crate::core::rt::message::{indent_expr, of_text};
-use crate::grind::handles::{Res, instantiate_mvars, meta, report_issue, trace};
+use crate::grind::handles::{Res, meta, report_issue, trace};
 use crate::grind::meta_calls::infer_type;
 use crate::grind::meta_calls::is_def_eq;
 use crate::m;
 use crate::meta::inst_testers;
-use crate::sym::expr_match::safe::{app_of, spine};
+use crate::sym::expr_match::safe::{app_of, spine, spine_m};
 use lean_obj::{Int, LArray, Nat, Value};
 use lean_types::init::data::int::linear::Poly;
 use lean_types::init::prelude::Name;
@@ -232,8 +232,7 @@ pub fn is_add_q(g: &mut GoalM<'_>, e: Expr, report: bool) -> Res<LOption<Prod<Ex
 }
 
 fn add(g: &mut GoalM<'_>, e: &Expr, report: bool) -> Res<Option<(Expr, Expr)>> {
-    let ei = instantiate_mvars(meta(g), e.clone());
-    let (head, args) = spine(&ei);
+    let (head, args) = spine_m(meta(g), e);
     let Some([_, _, _, inst, a, b]) = app_of(&head, &args, HADD.get(), 6) else {
         return Ok(None);
     };
@@ -261,8 +260,7 @@ pub fn is_mul_q(g: &mut GoalM<'_>, e: Expr, report: bool) -> Res<LOption<Prod<In
 }
 
 fn mul(g: &mut GoalM<'_>, e: &Expr, report: bool) -> Res<Option<(Int, Expr)>> {
-    let ei = instantiate_mvars(meta(g), e.clone());
-    let (head, args) = spine(&ei);
+    let (head, args) = spine_m(meta(g), e);
     let Some([_, _, _, inst, a, b]) = app_of(&head, &args, HMUL.get(), 6) else {
         return Ok(None);
     };

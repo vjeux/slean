@@ -9,7 +9,7 @@ use crate::grind::handles::Res;
 use crate::grind::meta_calls::mk_eq_refl;
 use crate::grind::meta_calls::{infer_type, is_def_eq};
 use crate::meta::basic::MetaOps;
-use crate::sym::expr_match::safe::{app_of, spine};
+use crate::sym::expr_match::safe::{app_of, spine_m};
 use lean_obj::LArray;
 use lean_types::expr_data::ExprDataApi;
 use lean_types::lean::expr::{BinderInfo, Expr, ExprView, MVarId};
@@ -178,8 +178,7 @@ fn eq_res_core(m: &mut MetaM<'_>, prop: Expr, proof: Expr) -> Res<Option<(Expr, 
         let mut progress = false;
         for mv in &ms {
             let t = infer_type(m, mv.clone())?;
-            let t = m.instantiate_mvars(t);
-            let (head, args) = spine(&t);
+            let (head, args) = spine_m(m, &t);
             let Some([_, lhs, rhs]) = app_of(&head, &args, EQ.get(), 3) else {
                 continue;
             };

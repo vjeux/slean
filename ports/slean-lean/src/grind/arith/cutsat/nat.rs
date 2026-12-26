@@ -9,7 +9,7 @@
 use super::util::{get, modify};
 use crate::grind::handles::{Res, meta, sym};
 use crate::meta::inst_testers::{self, LibInst};
-use crate::sym::expr_match::safe::{app_of, spine};
+use crate::sym::expr_match::safe::{app_of, spine, spine_m};
 use lean_obj::{Int, Nat, Value};
 use lean_types::init::data::int::linear::Poly;
 use lean_types::init::prelude::Name;
@@ -262,9 +262,8 @@ fn is_nonneg(m: &mut lean_types::monad::MetaM<'_>, e: &Expr) -> Res<bool> {
                 && (!both || is_nonneg(m, b)?));
         }
     }
-    // `let_expr NatCast.natCast _ inst _ ← e`: matched after instantiating metavariables.
-    let e = crate::grind::handles::instantiate_mvars(m, e.clone());
-    let (head, args) = spine(&e);
+    // `let_expr NatCast.natCast _ inst _ ← e`
+    let (head, args) = spine_m(m, e);
     let Some([_, inst, _]) = app_of(&head, &args, NAT_CAST.get(), 3) else {
         return Ok(false);
     };
@@ -301,8 +300,7 @@ fn nonneg_thm(m: &mut lean_types::monad::MetaM<'_>, e: &Expr) -> Res<Expr> {
             return Ok(apps(konst(thm), [a.clone(), b.clone(), ha]));
         }
     }
-    let e = crate::grind::handles::instantiate_mvars(m, e.clone());
-    let (head, args) = spine(&e);
+    let (head, args) = spine_m(m, e);
     match app_of(&head, &args, NAT_CAST.get(), 3) {
         Some([_, _, a]) => Ok(Expr::app(konst(NONNEG_NAT_CAST.get()), a.clone())),
         _ => crate::meta::imports::unreachable_core(
