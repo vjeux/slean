@@ -1186,8 +1186,9 @@ fn compile_module(
         })?;
     }
     define_literal_init(&mut jit, &info)?;
+    let mut late = Vec::new();
     for (phases, steps) in &plan {
-        init_fn(&mut jit, &info, steps, *phases)?;
+        late.extend(init_fn(&mut jit, &info, steps, *phases)?);
     }
     if info.is_module {
         legacy_init_fn(&mut jit, &info)?;
@@ -1229,6 +1230,13 @@ fn compile_module(
     // spec 015 FR54: `slean_ir_throw`, which slean's static runtime lacks, weakly: null there,
     // where the object's helper panics with the message.
     if let Some(id) = throw {
+        let s = product.function_symbol(id);
+        product.object.symbol_mut(s).weak = true;
+    }
+    // spec 023 FR120: the initializers of the modules that it begins beside its imports, weakly: a link can leave such a module out
+    // ([`crate::late_modules`]). The other initializers of the object may call one by the same name, and without asking whether it's
+    // there: the last of them asks for the same module's by a name that isn't weak ([`legacy_init_fn`]).
+    for id in late {
         let s = product.function_symbol(id);
         product.object.symbol_mut(s).weak = true;
     }
@@ -1561,6 +1569,24 @@ impl InitFn<'_, '_> {
         Ok(())
     }
 
+    /// [`InitFn::call_init`] where the program has `sym`, whose name has to be weak.
+    fn call_init_that_is_there(&mut self, sym: &str) -> FuncId {
+        let f = self.t.c_func(sym, &[types::I8], types::I64);
+        let sig = self.t.b.func.dfg.ext_funcs[f].signature;
+        let addr = self.t.b.ins().func_addr(types::I64, f);
+        let there = self.t.b.create_block();
+        let after = self.t.b.create_block();
+        self.t.b.ins().brif(addr, there, &[], after, &[]);
+        self.t.b.switch_to_block(there);
+        let c = self.t.b.ins().call_indirect(sig, addr, &[self.builtin]);
+        let res = self.t.b.inst_results(c)[0];
+        self.check(res);
+        self.t.dec(res, false);
+        self.t.b.ins().jump(after, &[]);
+        self.t.b.switch_to_block(after);
+        self.t.jit.funcs[sym]
+    }
+
     /// Calls the IO function `f` (an `[init]` initializer, no C parameters) for its result.
     fn call_io(&mut self, f: &Name) -> Result<ir::Value, String> {
         let decl = self
@@ -1885,13 +1911,14 @@ fn run_at_start(product: &mut cranelift_object::ObjectProduct, f: FuncId) -> Res
     added.map_err(|e| e.to_string())
 }
 
-/// Emits `initialize_<phase><pkg>_<Module>` (`emitInitFn`), which does `steps` after the imports'.
+/// Emits `initialize_<phase><pkg>_<Module>` (`emitInitFn`), which does `steps` after the imports'. It gives the initializers that it calls
+/// only where they're there: their names have to be weak.
 fn init_fn(
     jit: &mut Jit,
     info: &ModuleInfo,
     steps: &[Step],
     phases: IrPhases,
-) -> Result<(), String> {
+) -> Result<Vec<FuncId>, String> {
     let sym = module_init_fn_name(&info.name, info.package.as_deref(), phases);
     let flag = jit.declare_data(
         &format!("_slean_initialized_{sym}"),
@@ -1907,7 +1934,7 @@ fn init_fn(
         .declare_function(&sym, Linkage::Export, &sig)
         .map_err(|e| format!("{sym}: {e}"))?;
     // Imports of this phase, by their initializers' names, and what the run-time one initializes beside them.
-    let mut imports: Vec<String> = info
+    let imports: Vec<String> = info
         .imports
         .iter()
         .filter(|(_, meta, _)| phases == IrPhases::All || *meta == (phases == IrPhases::Comptime))
@@ -1922,10 +1949,9 @@ fn init_fn(
             module_init_fn_name(m, pkg.as_deref(), p)
         })
         .collect();
-    if phases == IrPhases::Runtime {
-        let beside = info.beside.iter();
-        imports.extend(beside.map(|(m, pkg)| module_init_fn_name(m, pkg.as_deref(), phases)));
-    }
+    let beside = info.beside.iter().filter(|_| phases == IrPhases::Runtime);
+    let beside = beside.map(|(m, pkg)| module_init_fn_name(m, pkg.as_deref(), phases));
+    let mut late = Vec::new();
     let lean_init = if phases == IrPhases::Comptime {
         None
     } else if info.uses_lean && !Name::from(name!("Lean")).is_prefix_of(&info.name) {
@@ -1990,6 +2016,9 @@ fn init_fn(
             for i in &imports {
                 f.call_init(i)?;
             }
+            for i in beside {
+                late.push(f.call_init_that_is_there(&i));
+            }
             // `emitDeclInit`. (A constant made as data needs no code, and one another way sets is
             // computed when that ran.)
             for step in steps {
@@ -2040,7 +2069,7 @@ fn init_fn(
     jit.m().clear_context(&mut ctx);
     jit.ctx = ctx;
     jit.fctx = fctx;
-    Ok(())
+    Ok(late)
 }
 
 /// Emits the module-system module's `initialize_<pkg>_<Module>` for importers outside the

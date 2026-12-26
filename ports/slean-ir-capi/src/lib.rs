@@ -2875,26 +2875,36 @@ pub unsafe extern "C-unwind" fn slean_library_has(library: u32, module: Obj) -> 
 }
 
 /// spec 023 FR120: the modules (`Array Name`) that the run-time initializer of the file that's compiled in `env` initializes beside its imports
-/// without `meta` ([`slean_ir::late_modules`]). `used` (`Array Name`): what its code that can run calls and closes over.
+/// without `meta` ([`slean_ir::late_modules`]). `uses` (`Array (Name × Array Name)`): its functions and constants, each with what its code
+/// calls and closes over.
 ///
 /// # Safety
 /// Called with valid borrowed objects.
 #[unsafe(no_mangle)]
-pub unsafe extern "C-unwind" fn slean_late_modules(env: Obj, opts: Obj, used: Obj) -> Obj {
+pub unsafe extern "C-unwind" fn slean_late_modules(env: Obj, opts: Obj, uses: Obj) -> Obj {
     use lean_types::lean::environment::EnvironmentHeaderApi as _;
     use lean_types::lean::setup::ImportApi as _;
+    use slean_ir::late_modules;
     init();
-    let used = used as RawLean;
-    // SAFETY: valid borrowed objects, which outlive it, one of them an array of names (the caller's contract).
-    let (env, used) = unsafe {
-        let used = lean_obj::ffi::borrow::<LArray<LName>>(&used);
-        (LeanEnv::new(env, opts), used)
+    let uses = uses as RawLean;
+    // SAFETY: valid borrowed objects, which outlive it, one of them an array of such pairs (the caller's contract).
+    let (env, uses) = unsafe {
+        let uses = lean_obj::ffi::borrow::<LArray<lean_types::Prod<LName, LArray<LName>>>>(&uses);
+        (LeanEnv::new(env, opts), uses)
     };
     let name = |n: &LName| name_of(name_id(n.as_obj())).clone();
     let header = slean_lean::env::environment::header(env.env());
     let plain = header.imports().iter().filter(|i| !i.is_meta());
     let plain = plain.map(|i| name(i.module()));
-    let late = slean_ir::late_modules::read_unset(&env, plain, used.iter().map(name).collect());
+    let uses = uses.iter();
+    let own = late_modules::Own {
+        uses: uses
+            .map(|d| (name(d.fst()), d.snd().iter().map(name).collect()))
+            .collect(),
+        is_meta: &|f| late_modules::Imports::is_meta(&env, f),
+        is_declared: &|f| late_modules::Imports::is_declared(&env, f),
+    };
+    let late = late_modules::read_unset(&env, plain, &own);
     let late = late.iter().map(|m| name_obj(intern(m)));
     into_raw(LArray::from_vec(late.collect()).into_obj()) as Obj
 }
@@ -2926,6 +2936,13 @@ impl<O: Objects> slean_ir::late_modules::Imports for LeanEnv<O> {
     }
     fn is_leans(&self, f: &Name) -> bool {
         self.stock_links(f)
+    }
+    fn is_meta(&self, f: &Name) -> bool {
+        let f = name_obj(intern(f));
+        slean_lean::compiler_ir::compiler::meta_attr::is_marked_meta(self.env().clone(), f)
+    }
+    fn is_declared(&self, f: &Name) -> bool {
+        self.checked_constant(&name_obj(intern(f))).is_some()
     }
 }
 

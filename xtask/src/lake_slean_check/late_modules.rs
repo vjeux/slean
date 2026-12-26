@@ -2,6 +2,9 @@
 //! code, and official Lean's program has zero for each constant that isn't data in its C: nothing initializes that module. slean's
 //! initializes it, and no other: a program whose code reads none of them says what official Lean's says, which begins as few modules.
 //! Each program is made of its modules' IR and, by a function that only C can compile, of their C.
+//!
+//! A program can be linked of its plain imports' modules alone, as Veil's model checkers are. So each object asks for no module's
+//! initializer that official Lean's object doesn't ask for, but by a weak name, and two programs are linked so.
 
 use super::{REFERENCE, run_in, write};
 use std::path::Path;
@@ -38,7 +41,7 @@ struct Program {
     as_stock: bool,
 }
 
-const PROGRAMS: [Program; 8] = [
+const PROGRAMS: [Program; 13] = [
     Program {
         name: "straight",
         imports: "meta import all Limits\nmeta import Unused",
@@ -97,10 +100,52 @@ const PROGRAMS: [Program; 8] = [
         prints: "copies",
         as_stock: true,
     },
+    // (a copy that's made for `meta` code reads such a constant)
+    Program {
+        name: "apart",
+        imports: "import Tactics",
+        says: "{plain 1}",
+        prints: "2",
+        as_stock: true,
+    },
+    // (a function that runs takes the copy that another module has for its `meta` code; or it calls a `meta` function of its module; and a
+    // copy without a parameter is computed as the module begins)
+    Program {
+        name: "takes",
+        imports: "import Takes",
+        says: "{taken 1}",
+        prints: "Limits begins\n8194",
+        as_stock: false,
+    },
+    Program {
+        name: "mixed",
+        imports: "import Mixed",
+        says: "{mixed 1}",
+        prints: "Limits begins\n4098",
+        as_stock: false,
+    },
+    Program {
+        name: "constant",
+        imports: "import Constant",
+        says: "{beside 1}",
+        prints: "Limits begins\n2",
+        as_stock: false,
+    },
+    // (a function reads one that the program doesn't call)
+    Program {
+        name: "dropped",
+        imports: "import Reads",
+        says: "{next 1}",
+        prints: "Limits begins\n2",
+        as_stock: false,
+    },
 ];
 
+/// Programs that need their plain imports' modules alone: each one's root, the modules, and what it says without the others.
+const APART: [(&str, &str, &str); 2] = [("apart", "Tactics", "2"), ("dropped", "Reads", "2")];
+
 /// The packages' modules but the programs' own.
-const MODULES: [(&str, &str); 4] = [
+const MODULES: [(&str, &str); 12] = [
     ("Limits", LIMITS),
     ("Unused", UNUSED),
     (
@@ -111,6 +156,52 @@ const MODULES: [(&str, &str); 4] = [
         "Lib",
         "@[noinline] def ofLib (n : UInt32) : UInt32 := larger n\n",
     ),
+    (
+        "Walk",
+        "@[specialize] def walk [Monad m] (f : Nat → m Nat) : m Nat := do
+  let mut s := 0
+  for x in table do s := s + (← f x)
+  return s
+",
+    ),
+    (
+        "Tactics",
+        "meta def total (k : Nat) : IO Nat := walk fun x => return x + k
+meta def twice (k : Nat) : IO Nat := return (← total k) + (← walk fun x => return x * k)
+@[noinline] def plain (n : Nat) : Nat := n + 1
+",
+    ),
+    (
+        "Reads",
+        "@[noinline] def reads (n : Nat) : Nat := table.size + n\n",
+    ),
+    (
+        "Each",
+        "@[specialize, noinline] def each (f : Nat → Nat) (n : Nat) : Nat := f (f n) + n
+@[specialize, noinline] def filled (f : Nat → Nat) : List Nat := [f 1, f 2]
+",
+    ),
+    (
+        "Copies",
+        "meta def forMeta (n : Nat) : Nat := each (fun x => x + maxSize.toNat) n\n",
+    ),
+    (
+        "Takes",
+        "@[noinline] def taken (n : Nat) : Nat := each (fun x => x + maxSize.toNat) n\n",
+    ),
+    (
+        "Mixed",
+        "set_option compiler.relaxedMetaCheck true
+meta def ofMeta (n : Nat) : Nat := n + maxSize.toNat
+@[noinline] def mixed (n : Nat) : Nat := ofMeta n + 1
+",
+    ),
+    (
+        "Constant",
+        "meta def listed (n : Nat) : Nat := (filled fun x => x + table.size).length + n
+@[noinline] def beside (n : Nat) : Nat := n + 1
+",
+    ),
 ];
 
 /// What each program in the workspace `d` prints that `lake` builds with `env`, or what the build says. `in_c`: with a function that has C
@@ -120,10 +211,22 @@ fn printed(lake: &Path, d: &Path, in_c: bool, env: &[(&str, &str)]) -> Result<Ve
     for (m, text) in MODULES {
         let imports = match m {
             "Deeper" => "import all Limits\n",
-            "Lib" => "meta import all Limits\n",
+            "Lib" | "Reads" => "meta import all Limits\n",
+            "Walk" => "public import Limits\n",
+            "Tactics" => "public meta import Walk\n",
+            "Copies" => "public import Each\npublic meta import Each\npublic meta import Limits\n",
+            "Takes" => "public import Each\nimport all Copies\nmeta import all Limits\n",
+            "Mixed" => "public meta import Limits\n",
+            "Constant" => "public meta import Each\npublic meta import Limits\n",
             _ => "",
         };
-        let text = format!("module\n{imports}public section\n{text}");
+        let next = format!(
+            "@[extern c inline \"#1 + 1\"] def next{m} (n : UInt32) : UInt32 := n + 1
+@[noinline] def after{m} (n : UInt32) : UInt32 := next{m} n
+"
+        );
+        let in_c = if in_c { &next[..] } else { "" };
+        let text = format!("module\n{imports}public section\n{text}{in_c}");
         write(&d.join(format!("{m}.lean")), &text)?;
         lakefile += &format!("[[lean_lib]]\nname = \"{m}\"\n");
     }
@@ -156,6 +259,46 @@ fn printed(lake: &Path, d: &Path, in_c: bool, env: &[(&str, &str)]) -> Result<Ve
     PROGRAMS.iter().map(run).collect()
 }
 
+/// The object that Lake has the module `m` in, in the workspace `d`.
+fn object(d: &Path, m: &str) -> std::path::PathBuf {
+    d.join(format!(".lake/build/ir/{m}.c.o.export"))
+}
+
+/// The modules whose initializers the objects of the workspace `ours` ask for, but by weak names, and those of `stocks` don't: each with the
+/// module that asks for it.
+fn asked_for(ours: &Path, stocks: &Path) -> Result<Vec<String>, String> {
+    let modules = MODULES.iter().map(|(m, _)| *m);
+    let mut wrong = Vec::new();
+    for m in modules.chain(PROGRAMS.iter().map(|p| p.name)) {
+        let of = |d| crate::symbols::object_undefined(&object(d, m));
+        let (asked, stock) = (of(ours)?, of(stocks)?);
+        let is_one = |s: &&String| s.contains("initialize_late_");
+        let more = asked.difference(&stock).filter(is_one);
+        wrong.extend(more.map(|s| format!("the object of {m} asks for {s}")));
+    }
+    Ok(wrong)
+}
+
+/// What's wrong with the programs of [`APART`] where `leanc` links the objects of the workspace `d` without the modules that they don't
+/// need.
+fn linked_apart(d: &Path, leanc: &Path, env: &[(&str, &str)]) -> Result<Vec<String>, String> {
+    let mut wrong = Vec::new();
+    for (p, m, says) in APART {
+        let exe = d.join(format!("{p}-apart"));
+        let [exe_, root, module] = [exe.clone(), object(d, p), object(d, m)]
+            .map(|p| p.to_str().expect("a path of our own").to_string());
+        let linked = run_in(d, leanc, &["-o", &exe_, &root, &module], env)?;
+        let said = match linked.code {
+            0 => run_in(d, &exe, &[], &[])?.out,
+            _ => linked.err,
+        };
+        if said.trim_end() != says {
+            wrong.push(format!("{p} linked without Limits: {said:?}"));
+        }
+    }
+    Ok(wrong)
+}
+
 /// What's wrong with the programs that `lake` builds, beside stock Lean's.
 pub(super) fn wrong(
     scratch: &Path,
@@ -166,13 +309,18 @@ pub(super) fn wrong(
     let mut wrong = Vec::new();
     for in_c in [false, true] {
         let of = if in_c { "c" } else { "ir" };
-        let ours = printed(lake, &scratch.join(of), in_c, &[sysroot])?;
-        let stocks = printed(
-            lake,
-            &scratch.join(format!("stock-{of}")),
-            in_c,
-            &[REFERENCE],
-        )?;
+        let (dir, stocks_dir) = (scratch.join(of), scratch.join(format!("stock-{of}")));
+        let ours = printed(lake, &dir, in_c, &[sysroot])?;
+        let stocks = printed(lake, &stocks_dir, in_c, &[REFERENCE])?;
+        wrong.extend(asked_for(&dir, &stocks_dir)?);
+        // (elsewhere the linker drops no function, or asks for what's behind a weak name)
+        if cfg!(target_os = "linux") {
+            wrong.extend(linked_apart(
+                &dir,
+                &lake.with_file_name("leanc"),
+                &[sysroot],
+            )?);
+        }
         for (p, (ours, stock)) in PROGRAMS.iter().zip(ours.iter().zip(&stocks)) {
             if ours != p.prints {
                 wrong.push(format!(
