@@ -1301,7 +1301,8 @@ fn an_executables_object_charges_no_heartbeat() {
         "the executable's object charges no heartbeat"
     );
     // spec 017 DEC-10: the executable's object calls the runtime directly, where the shim's
-    // loads each function's address from the GOT (x86-64 ELF).
+    // loads each function's address from the GOT, by an instruction that the linker may change into one that
+    // computes it (x86-64 ELF).
     if cfg!(all(target_arch = "x86_64", target_os = "linux")) {
         let (exe_kinds, lib_kinds) = (
             runtime_call_relocations(&exe),
@@ -1313,7 +1314,8 @@ fn an_executables_object_charges_no_heartbeat() {
             "the executable's runtime calls: {exe_kinds:?}"
         );
         assert!(
-            lib_kinds.contains(&object::elf::R_X86_64_GOTPCREL),
+            lib_kinds.contains(&object::elf::R_X86_64_REX_GOTPCRELX)
+                && !lib_kinds.contains(&object::elf::R_X86_64_GOTPCREL),
             "the shim's runtime calls: {lib_kinds:?}"
         );
     }

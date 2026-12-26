@@ -1247,10 +1247,56 @@ fn compile_module(
         write_eh_frame(&mut product, cie, &unwind).map_err(|e| format!("{}: {e}", info.name))?;
     }
     write_win_unwind(&mut product, &win_unwind).map_err(|e| format!("{}: {e}", info.name))?;
-    let bytes = product.emit().map_err(|e| format!("{}: {e}", info.name))?;
+    let mut bytes = product.emit().map_err(|e| format!("{}: {e}", info.name))?;
+    let_addresses_be_computed(&mut bytes).map_err(|e| format!("{}: {e}", info.name))?;
     slean_base::replace::replace_file(out, &bytes)
         .map_err(|e| format!("{}: {e}", out.display()))?;
     Ok(stats)
+}
+
+/// spec 015 FR41: marks each instruction of the ELF object `bytes` for x86-64 that loads an address from the global offset table as one that a
+/// linker may change into one that computes it, as it does where it knows how far away that address is. Cranelift's objects have the relocation
+/// without that mark: GNU's linker changes such an instruction all the same, and `lld`, which links slean's own library, doesn't.
+fn let_addresses_be_computed(bytes: &mut [u8]) -> Result<(), String> {
+    use cranelift_object::object::read::elf::{FileHeader as _, Rela as _, SectionHeader as _};
+    use cranelift_object::object::{LittleEndian as LE, elf};
+    if !bytes.starts_with(&elf::ELFMAG) {
+        return Ok(());
+    }
+    let failed = |e: cranelift_object::object::Error| e.to_string();
+    let data = &*bytes;
+    let header = elf::FileHeader64::<LE>::parse(data).map_err(failed)?;
+    if header.e_machine(LE) != elf::EM_X86_64 {
+        return Ok(());
+    }
+    let sections = header.sections(LE, data).map_err(failed)?;
+    let mut marked = Vec::new();
+    for section in sections.iter() {
+        let Some((loads, _)) = section.rela(LE, data).map_err(failed)? else {
+            continue;
+        };
+        let code = sections.section(section.info_link(LE)).map_err(failed)?;
+        let code = code.data(LE, data).map_err(failed)?;
+        for (i, load) in loads.iter().enumerate() {
+            // `mov address(%rip), register`, whose last four bytes are the relocation's
+            let at = load.r_offset(LE) as usize;
+            let is_a_load = |c: &[u8]| matches!(c, [0x48 | 0x4c, 0x8b, m] if m & 0xc7 == 5);
+            let before = at.checked_sub(3).and_then(|from| code.get(from..at));
+            if load.r_type(LE, false) == elf::R_X86_64_GOTPCREL
+                && load.r_addend(LE) == -4
+                && before.is_some_and(is_a_load)
+            {
+                let info =
+                    section.sh_offset(LE) as usize + i * std::mem::size_of::<elf::Rela64<LE>>() + 8;
+                let symbol = u64::from(load.r_sym(LE, false)) << 32;
+                marked.push((info, symbol | u64::from(elf::R_X86_64_REX_GOTPCRELX.0)));
+            }
+        }
+    }
+    for (at, info) in marked {
+        bytes[at..at + 8].copy_from_slice(&info.to_le_bytes());
+    }
+    Ok(())
 }
 
 /// The functions and constants whose address the machine code of `ctx` reads from memory. An object for Windows has that of each
