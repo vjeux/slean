@@ -748,7 +748,7 @@ enum Verdict {
         reference: Ran,
         slean: Ran,
     },
-    /// They differ in what is [`KNOWN`] of this file, and in nothing else.
+    /// They differ in what is [`KNOWN`] of this file, or by the [`KNOWN_LINES`] of this edit, and in nothing else.
     Known,
 }
 
@@ -885,6 +885,64 @@ const KNOWN: &[(&str, &str)] = &[
     // lost (as in 1.19.0). The entry goes with the repair.
     ("unexpander.lean", "unreachable code"),
 ];
+
+/// Lines that slean says beyond the reference's on one edit of one test, and that are known: the test's file, a part of its text that only that edit
+/// has, each line and how often it's there. Another edit of the file is not excused, nor any other line, nor one of these more or less often. In an
+/// editor's server a message begins with its range and no file, a line higher: ` error: …` stands for both.
+const KNOWN_LINES: &[(&str, &str, &[(&str, usize)])] = &[
+    // Difference-Approved: coordinator, Dec 26 2026. A `match` that isn't ended leaves metavariables in a definition's equation: Lean 4.33.1 to 4.36.0
+    // panic for each question about one, twelve times here, and slean sixteen times. The messages are the same. (As in 1.20.0.)
+    (
+        "james1.lean",
+        "match h:Q.F.force with.eq_def",
+        &[(
+            "PANIC at Lean.MetavarContext.getDecl Lean.MetavarContext:482:17: unknown metavariable _uniq.1",
+            4,
+        )],
+    ),
+    // Difference-Approved: coordinator, Dec 26 2026. Where an instance has a universe level of its own, `grind` fails here with an error of its own on a
+    // goal that Lean 4.33.1 to 4.35.0 prove. (As in 1.20.0; tactics has it.) The entry goes with the repair.
+    (
+        "grind_ground_pat_issue.lean",
+        "class LinearOrder (α : Tpe) extends",
+        &[
+            (
+                " error: internal `grind` error, term has not been internalized",
+                1,
+            ),
+            ("  abs a", 1),
+        ],
+    ),
+];
+
+/// Whether slean says what the reference does, line for line, and beyond that only the lines that are known of this edit, `text`, of `file`.
+fn has_known_lines(file: &str, text: &str, reference: &Ran, slean: &Ran) -> bool {
+    let known = |(f, part, more): &(&str, &str, &[(&str, usize)])| {
+        let mut left: Vec<(&str, usize)> = more.to_vec();
+        let mut expected = reference.1.lines().peekable();
+        for line in slean.1.lines() {
+            if expected.peek() == Some(&line) {
+                expected.next();
+                continue;
+            }
+            let is = |says: &str| match says.starts_with(" error: ") {
+                true => begins_a_message(line) && line.ends_with(says),
+                false => line == says,
+            };
+            match left.iter_mut().find(|(says, n)| *n > 0 && is(says)) {
+                Some((_, n)) => *n -= 1,
+                None => return false,
+            }
+        }
+        *f == file
+            && text.contains(part)
+            && reference.0 == slean.0
+            && matches!(slean.0, End::Code(_))
+            && expected.next().is_none()
+            && left.iter().all(|(_, n)| *n == 0)
+    };
+    KNOWN_LINES.iter().any(known)
+}
 
 /// How the C++ runtime says that nothing caught an exception of Lean's, in front of what it says.
 const UNCAUGHT: &str = "libc++abi: terminating due to uncaught exception of type lean::exception: ";
@@ -1067,7 +1125,10 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
             false => side.run(&dir, &c.file, t),
         };
         let verdict = match compare(timeout, |t| says(&sides[0], t), |t| says(&sides[1], t))? {
-            Verdict::Different { reference, slean } if is_known(&c.file, &reference, &slean) => {
+            Verdict::Different { reference, slean }
+                if is_known(&c.file, &reference, &slean)
+                    || has_known_lines(&c.file, &c.mutant, &reference, &slean) =>
+            {
                 Verdict::Known
             }
             v => v,
@@ -1106,7 +1167,7 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
             Verdict::Heartbeats { only_slean: true } => "only slean comes to a limit of heartbeats",
             Verdict::Heartbeats { .. } => "a limit of heartbeats is reached elsewhere",
             Verdict::Known => {
-                "slean ends by an exception that the reference reports, which is known of this file"
+                "slean ends by an exception that the reference reports, or says lines more, as is known of this file"
             }
         };
         println!("not compared: case {k}, {}, {}: {why}", c.file, c.edit);
@@ -1315,6 +1376,68 @@ mod tests {
         );
         assert!(!is_known(file, &reference, &panics));
         assert!(differs(told(reference, ended("unreachable code"))));
+    }
+
+    /// spec 040 FR125: lines that are known of one edit of one test excuse nothing else: another edit or file, one of them more or less often, another
+    /// line, or one of the reference's that's missing.
+    #[test]
+    fn known_lines_excuse_themselves_alone() {
+        let edit = "def deq :=\n  match h:Q.F.force with.eq_def\n  | none => none\n";
+        let panics = |n: usize| {
+            "PANIC at Lean.MetavarContext.getDecl Lean.MetavarContext:482:17: unknown metavariable _uniq.1\n".repeat(n)
+        };
+        let (before, behind) = ("f.lean:1:0: error: a\n", "f.lean:9:0: warning: b\n");
+        let said = |n: usize, behind: &str| says(1, &format!("{before}{}{behind}", panics(n)));
+        let (reference, file) = (said(9, behind), "james1.lean");
+        assert!(has_known_lines(file, edit, &reference, &said(13, behind)));
+        for slean in [
+            said(12, behind),
+            said(14, behind),
+            said(9, behind),
+            said(13, ""),
+            said(13, &format!("{behind}more\n")),
+            (End::Code(0), said(13, behind).1),
+            (End::Crash, said(13, behind).1),
+        ] {
+            assert!(
+                !has_known_lines(file, edit, &reference, &slean),
+                "{slean:?}"
+            );
+        }
+        assert!(!has_known_lines(
+            "coe.lean",
+            edit,
+            &reference,
+            &said(13, behind)
+        ));
+        assert!(!has_known_lines(
+            file,
+            "def deq := 0",
+            &reference,
+            &said(13, behind)
+        ));
+
+        // (a file's run, and an editor's server's)
+        let edit = "class LinearOrder (α : Tpe) extends Max α where\n";
+        let file = "grind_ground_pat_issue.lean";
+        for (place, last) in [("f.lean:43:2:", ""), ("42:2-42:7:", "version 3:\n")] {
+            let reference = says(1, &format!("{before}{last}"));
+            let with = |what: &str| says(1, &format!("{before}{what}{last}"));
+            let known = format!(
+                "{place} error: internal `grind` error, term has not been internalized\n  abs a\n"
+            );
+            assert!(has_known_lines(file, edit, &reference, &with(&known)));
+            let other = known.replace("abs a", "abs b");
+            assert!(!has_known_lines(file, edit, &reference, &with(&other)));
+            assert!(!has_known_lines(
+                file,
+                edit,
+                &reference,
+                &with(&known.repeat(2))
+            ));
+            let no_message = known.replace(&format!("{place} error"), "error");
+            assert!(!has_known_lines(file, edit, &reference, &with(&no_message)));
+        }
     }
 
     /// spec 040 FR125: a limit of heartbeats that is reached elsewhere is no difference, and what differs above it is one.

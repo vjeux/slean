@@ -6,7 +6,7 @@
 # for the check (`made_….lean`, data/options) are asked with it all the same.
 
 # As DIFFERENCES.md says.
-~4086.lean autoTry.onSorry=true  # Generated metavariable and unique IDs: what `autoTry` asks has names of its own
+~10172.lean autoTry.onSorry=true  # Generated metavariable and unique IDs: what `autoTry` asks has names of its own
 ~multiTargetCasesInductionIssue.lean pp.exprSizes=true  # Terms share their equal parts: how many objects a term has
 made_commands.lean pp.exprSizes=true  # the same
 made_limits.lean pp.exprSizes=true  # the same
@@ -16,5 +16,4 @@ made_terms.lean pp.exprSizes=true  # the same
 # Not known why yet, or not repaired (frontend, Dec 25, 2026).
 ~grind_som1.lean compiler.checkTypes=true  # which of two variables with one name is written with a dagger
 ~kernelImaxProp.lean pp.raw=true  # the kernel's own variables have other numbers
-~bv_decide_rewriter_ac_nf.lean exponentiation.threshold=0  # slean lacks a message on standard error: options read in an instance's search
 async_http_response_framing.lean compiler.small=3  # slean lacks eight messages on standard error: "index out of bounds", in the compiler
