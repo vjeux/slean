@@ -93,6 +93,7 @@ fn check_cache<C: ArenaCtx>(
     n: usize,
     full: bool,
 ) -> R<std::rc::Rc<FunInfo>> {
+    chk.ctx.called(crate::beats::FUN_INFO);
     let key = FactKey::typing(chk, f);
     if let Some(c) = realized(chk, f) {
         if let Some(k) = chk.facts.find_fun_info(key, n as u32)
@@ -192,6 +193,7 @@ fn fun_info_params<C: ArenaCtx>(
     n: usize,
     full: bool,
 ) -> R<FunInfo> {
+    chk.ctx.called(crate::beats::FUN_INFO_AUX);
     let mut ty = crate::infer::infer_type(chk, f)?;
     if full {
         // Meta's `forallBoundedTelescope fnType n`, its names and local instances' `isClass?`.

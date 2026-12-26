@@ -1459,6 +1459,7 @@ fn dsimp_visit<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId) -
             DStep::Visit(e2) => dsimp_visit(chk, s, e2),
             DStep::Continue(e2) => {
                 let e = e2.unwrap_or(e);
+                chk.ctx.charge_heartbeats(crate::beats::DSIMP_GOES_ON);
                 match chk.st.expr_view(e) {
                     ExprView::Pi(..) | ExprView::Lam(..) => dsimp_visit_binders(chk, s, e),
                     ExprView::Let(..) => dsimp_visit_let(chk, s, e),
@@ -1754,11 +1755,6 @@ fn visit_pre_continue<C: SimpHost>(
         let r = res_trans(chk, r, r2)?;
         Ok(cache_result(chk, s, e, r))
     } else {
-        if matches!(chk.st.expr_view(r.expr), ExprView::App(..)) {
-            let args = slean_term::form::Form::head(&chk.st, r.expr).1 as u64;
-            chk.ctx
-                .charge_heartbeats(crate::beats::SIMP_APP + crate::beats::SIMP_APP_ARG * args);
-        }
         let r2 = simp_step(chk, s, r.expr)?;
         let r = res_trans(chk, r, r2)?;
         visit_post(chk, s, e, r)
@@ -1970,6 +1966,9 @@ fn simp_app<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId) -> R
     if is_of_nat_nat_lit(chk, e) || is_of_scientific_lit(chk, e) || is_char_lit(chk, e) {
         return Ok(Res::of(e));
     }
+    let args = slean_term::form::Form::head(&chk.st, e).1 as u64;
+    chk.ctx
+        .charge_heartbeats(crate::beats::SIMP_APP + crate::beats::SIMP_APP_ARG * args);
     congr(chk, s, e)
 }
 
@@ -3046,6 +3045,7 @@ fn pre<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId) -> R<Step
 fn pre_default<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId) -> R<Step> {
     // `rewritePre`
     for i in 0..theorem_sets(chk, s) {
+        chk.ctx.called(crate::beats::SIMP_PRE);
         if let Some(r) = rewrite(chk, s, e, i, false, "pre", false)? {
             return Ok(Step::Visit(r));
         }
@@ -3097,6 +3097,7 @@ fn post<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId) -> R<Ste
 /// `postDefault s e` (`postSEval s e` under `seval`).
 fn post_default<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId) -> R<Step> {
     for i in 0..theorem_sets(chk, s) {
+        chk.ctx.called(crate::beats::SIMP_POST);
         if let Some(r) = rewrite(chk, s, e, i, true, "post", false)? {
             return Ok(Step::Visit(r));
         }

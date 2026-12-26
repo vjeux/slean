@@ -3,6 +3,7 @@
 //! `let` and a projection, `getLevel`, `isProp`, `isProof`, `isType` and `typeFormerTypeLevel`. `isProp`, `isProof` and `isType`
 //! decide most terms by the type that the head is declared with, without an inference, and so without the names that one takes.
 
+use crate::beats;
 use crate::defeq::LB;
 use crate::form::{MetaForm, Telescope};
 use crate::{Throw, Transparency};
@@ -27,6 +28,7 @@ pub fn infer<F: MetaForm>(m: &mut F, e: F::Expr) -> Result<F::Expr, F::Error> {
 
 /// `inferForallType e`: its universe is folded with `mkLevelIMax'` and normalized.
 fn infer_forall_type<F: MetaForm>(m: &mut F, e: F::Expr) -> Result<F::Expr, F::Error> {
+    m.called(beats::INFER_BINDERS);
     m.telescope(Telescope::Pi, e, |m, xs, body| {
         let mut u = get_level(m, body)?;
         for x in xs.iter().rev() {
@@ -40,6 +42,7 @@ fn infer_forall_type<F: MetaForm>(m: &mut F, e: F::Expr) -> Result<F::Expr, F::E
 
 /// `inferLambdaType e`: a `let` or a `have` that the body's type uses stays one.
 fn infer_lambda_type<F: MetaForm>(m: &mut F, e: F::Expr) -> Result<F::Expr, F::Error> {
+    m.called(beats::INFER_BINDERS);
     m.telescope(Telescope::LambdaLet, e, |m, xs, body| {
         let ty = m.infer_type(body)?;
         m.mk_forall(xs, ty)
@@ -52,6 +55,7 @@ fn infer_proj_type<F: MetaForm>(
     e: F::Expr,
     (c, i, x): (F::Name, F::Index, F::Expr),
 ) -> Result<F::Expr, F::Error> {
+    m.called(beats::INFER_PART);
     let of = m.infer_type(x)?;
     let of = m.whnf(of)?;
     let failed = |m: &mut F| Err(m.throw(Throw::InvalidProjection(e, of)));
@@ -97,6 +101,7 @@ fn infer_app_type<F: MetaForm>(
     f: F::Expr,
     args: &[F::Expr],
 ) -> Result<F::Expr, F::Error> {
+    m.called(beats::INFER_PART);
     let (mut ty, mut j) = (m.infer_type(f)?, 0);
     for i in 0..args.len() {
         if let View::Pi(_, _, b, _) = m.view(ty) {
@@ -146,6 +151,7 @@ pub fn is_proof_quick<F: MetaForm>(m: &mut F, e: F::Expr) -> Result<LB, F::Error
 
 /// `isProp e`: `isPropQuick`, then the sort that the type of `e` is.
 pub fn is_prop<F: MetaForm>(m: &mut F, e: F::Expr) -> Result<bool, F::Error> {
+    m.called(beats::IS_PROP);
     Ok(match quick(m, Is::Prop, e)? {
         LB::Undef => match reduced_type(m, e)? {
             View::Sort(u) => {
@@ -160,6 +166,7 @@ pub fn is_prop<F: MetaForm>(m: &mut F, e: F::Expr) -> Result<bool, F::Error> {
 
 /// `isProof e`: `isProofQuick`, then whether the type of `e` is a proposition.
 pub fn is_proof<F: MetaForm>(m: &mut F, e: F::Expr) -> Result<bool, F::Error> {
+    m.called(beats::IS_PROP);
     match quick(m, Is::Proof, e)? {
         LB::Undef => {
             let ty = m.infer_type(e)?;

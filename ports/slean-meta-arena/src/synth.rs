@@ -266,6 +266,7 @@ fn snapshot<C: ArenaCtx>(chk: &mut Checker<'_, C>) -> Snap {
 
 /// `mkFreshExprMVar ty .natural .anonymous` in the local context `lctx`.
 fn mk_fresh_expr_mvar<C: ArenaCtx>(chk: &mut Checker<'_, C>, ty: ExprId, lctx: Lctx) -> ExprId {
+    chk.ctx.called(crate::beats::FRESH_MVAR);
     chk.ctx
         .mctx_mut()
         .mk_fresh_aux_mvar(&mut chk.st, ty, lctx, Natural::ZERO)
@@ -719,6 +720,7 @@ pub fn abstract_mvars<C: SynthHost>(
     e: ExprId,
     levels: bool,
 ) -> R<(AbstractResult, u64)> {
+    chk.ctx.called(crate::beats::ABSTRACT);
     let e = inst(chk, e);
     let abst = chk.st.mk_name_str(NameId::ANONYMOUS, "_abstMVar");
     let x = chk.st.mk_name_str(NameId::ANONYMOUS, "x");
@@ -1153,6 +1155,7 @@ fn open_abstract_mvars_result_fresh<C: SynthHost>(
     chk: &mut Checker<'_, C>,
     a: &AbstractResult,
 ) -> R<(ExprId, Vec<ExprId>, Vec<LevelId>)> {
+    chk.ctx.called(crate::beats::ABSTRACT);
     let us: Vec<LevelId> = a
         .param_names
         .iter()
@@ -1223,6 +1226,7 @@ fn instances_of<C: SynthHost>(
     class_name: NameId,
     locals: Vec<(NameId, ExprId)>,
 ) -> R<Vec<Instance>> {
+    chk.ctx.called(crate::beats::GOAL);
     {
         C::note_class(chk, class_name);
         let mut entries = C::global_instances(chk, ty)?;
@@ -1430,6 +1434,7 @@ fn get_subgoals<C: SynthHost>(
     xs: &[ExprId],
     inst: &Instance,
 ) -> R<(Vec<ExprId>, ExprId, ExprId)> {
+    chk.ctx.called(crate::beats::SUBGOALS);
     let mut inst_val = inst.make(chk);
     let mut inst_type = crate::infer::infer_type(chk, inst_val)?;
     let mut mvars: Vec<ExprId> = Vec::new();
@@ -1473,6 +1478,7 @@ fn try_resolve<C: SynthHost>(
     mvar: ExprId,
     instance: &Instance,
 ) -> R<Option<(Snap, Vec<ExprId>)>> {
+    chk.ctx.called(crate::beats::TRY_INSTANCE);
     if let InstanceVal::Global { name, .. } = instance.val {
         C::record_instance(chk, name);
     }
@@ -1739,6 +1745,7 @@ impl Synth {
 
     /// `addAnswer cNode`.
     fn add_answer<C: SynthHost>(&mut self, chk: &mut Checker<'_, C>, c: &ConsumerNode) -> R<()> {
+        chk.ctx.called(crate::beats::ANSWER);
         if c.size >= self.max_result_size {
             if C::traces(chk, Class::Answer) {
                 with_mctx(chk, &c.mctx, |chk| {
@@ -1862,6 +1869,7 @@ impl Synth {
 
     /// `consume cNode`.
     fn consume<C: SynthHost>(&mut self, chk: &mut Checker<'_, C>, c: ConsumerNode) -> R<()> {
+        chk.ctx.called(crate::beats::CONSUME);
         let subgoals: Vec<ExprId> = with_mctx(chk, &c.mctx, |chk| {
             Ok(c.subgoals
                 .iter()
@@ -1937,6 +1945,7 @@ impl Synth {
 
     /// `generate`: the next instance of the node on top of the generator stack.
     fn generate<C: SynthHost>(&mut self, chk: &mut Checker<'_, C>) -> R<()> {
+        chk.ctx.called(crate::beats::GENERATE);
         let top = self.generator_stack.len() - 1;
         if self.generator_stack[top].curr_instance_idx == 0 {
             self.generator_stack.pop();
@@ -2017,7 +2026,7 @@ impl Synth {
 
     /// `resume`: the answer on top of the resume stack solves its consumer's next subgoal.
     fn resume<C: SynthHost>(&mut self, chk: &mut Checker<'_, C>) -> R<()> {
-        chk.ctx.charge_heartbeats(crate::beats::RESUME);
+        chk.ctx.called(crate::beats::RESUME);
         let (c, answer) = self.resume_stack.pop().expect("resume stack");
         let Some(&mvar) = c.subgoals.first() else {
             panic!("resume found no remaining subgoals");
@@ -2109,6 +2118,7 @@ fn main<C: SynthHost>(
     };
     let initial = snapshot(chk);
     let r = C::with_curr_heartbeats(chk, |chk| {
+        chk.ctx.called(crate::beats::SEARCH);
         s.new_subgoal(chk, &initial, key, mvar, Waiter::Root)?;
         s.synth(chk)
     });
@@ -2604,6 +2614,7 @@ fn synth_of_type<C: SynthHost>(chk: &mut Checker<'_, C>, m: ExprId, ty: ExprId) 
     if is_class(chk, ty)?.is_none() {
         return Ok(false);
     }
+    chk.ctx.called(crate::beats::SYNTH_PENDING);
     // `getRecordedOption maxSynthPendingDepth`
     chk.ctx
         .note_recorded_read(crate::RecordedRead::MaxSynthPendingDepth);

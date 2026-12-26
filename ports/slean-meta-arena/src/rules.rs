@@ -431,6 +431,7 @@ impl InstanceLevels {
 
     /// The levels of the instance tried now.
     pub(crate) fn tried<C: ArenaCtx>(self, chk: &mut Checker<'_, C>, n: u32) -> Vec<LevelId> {
+        chk.ctx.called(crate::beats::CANDIDATE_LEVEL * u64::from(n));
         (0..n)
             .map(|_| crate::synth::mk_fresh_level_mvar(chk))
             .collect()
