@@ -361,6 +361,13 @@ const KINDS: &[Kind] = &[
             between(n, ", ", |i| format!("x + {i}"))
         )
     }),
+    // (`split` has `simp` go through the whole goal, and code of Lean's decide each condition, with what `simp` made before it)
+    ("conditions beside one another", 750, |n| {
+        format!(
+            "{DEEP}set_option warn.sorry false\ntheorem t (x : Nat) : [{}] = [] := by split <;> sorry\n",
+            between(n, ", ", |i| format!("if x = {i} then {i} else x"))
+        )
+    }),
     ("hypotheses for omega", 60, |n| {
         let below = between(n, " ", |i| format!("(h{i} : a{i} < a{})", i + 1));
         format!(
