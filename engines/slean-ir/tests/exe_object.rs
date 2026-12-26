@@ -3650,7 +3650,10 @@ fn a_program_initializes_lean_where_its_c_does() {
             true => "public ",
             false => "",
         };
-        let text = format!("{imports}{public}def {m}.x : Nat := 1\n");
+        // (4.33.1's C says it only of a module with a `main`; an object says it of each)
+        let text = format!(
+            "{imports}{public}def {m}.x : Nat := 1\n{public}def main : IO Unit := pure ()\n"
+        );
         std::fs::write(dir.join(format!("{m}.lean")), text).unwrap();
         let [olean, c, lean] = ["olean", "c", "lean"].map(|x| format!("{m}.{x}"));
         run(Command::new(sysroot.join("bin").join("lean"))
