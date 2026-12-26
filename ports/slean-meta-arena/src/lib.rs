@@ -927,6 +927,8 @@ pub struct Made {
     pub user_name: NameId,
     /// How many of the engine's there were when it was made: the next one with this number takes its place ([`MCtx::created_mark`]).
     pub place: usize,
+    /// Its place among all of the question's metavariables, which only grow.
+    at: usize,
 }
 
 /// `PostponedEntry`: a universe level constraint `lhs =?= rhs` the engine postponed.
@@ -1578,6 +1580,13 @@ impl MCtx {
         &self.created_indices
     }
 
+    /// The metavariable `m` as the engine made it, whatever became of it since; `None` for one that it didn't make.
+    pub fn made(&self, m: ExprId) -> Option<&Made> {
+        let at = self.by_term.get(&m)?;
+        let made = &self.created_indices;
+        Some(&made[made.binary_search_by_key(at, |x| x.at).ok()?])
+    }
+
     /// `(level, lmvarCounter)` of every universe metavariable created on this `MCtx` (append-only).
     pub fn created_level_indices(&self) -> &[(LevelId, Natural)] {
         &self.created_level_indices
@@ -1631,6 +1640,8 @@ impl MCtx {
     /// A metavariable of the question found during it (decoded on demand), with its value
     /// before the engine ran: part of the base.
     pub fn add_decl(&mut self, d: MVarDecl, base: Option<ExprId>) {
+        // (Else one that the engine made would be found no more: [`MCtx::made`].)
+        debug_assert!(!self.by_term.contains_key(&d.term), "declared twice");
         if let Some(v) = base {
             self.base_evalue.insert(d.term, v);
             self.assign_gen += 1;
@@ -2283,6 +2294,7 @@ impl MCtx {
             ty,
             user_name: NameId::ANONYMOUS,
             place: self.created.len(),
+            at: self.mvars.len(),
         });
         self.created.push(self.mvars.len() as u32);
         self.by_term.insert(term, self.mvars.len());
