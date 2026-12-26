@@ -155,8 +155,9 @@ pub(super) fn may_be_owed(path: &Path) -> bool {
 }
 
 /// The names that nothing defines in the end where the linker searches an archive where it stands and never again, as GNU `ld` does,
-/// or its group until that gives nothing more.
-fn searched_once<'a>(link: &'a Link, loaded: &'a [Loaded]) -> FxSet<&'a str> {
+/// or its group until that gives nothing more. `as_needed`: where it leaves out a shared library that nothing before it calls, as it's told
+/// to by the compilers of Ubuntu; else that one is in the program, and what it needs is.
+fn searched_once<'a>(link: &'a Link, loaded: &'a [Loaded], as_needed: bool) -> FxSet<&'a str> {
     let mut lacks: FxSet<&str> = link.forced.iter().map(String::as_str).collect();
     let mut has: FxSet<&str> = FxSet::default();
     let mut add = |unit: &'a super::Unit, lacks: &mut FxSet<&'a str>| {
@@ -190,7 +191,12 @@ fn searched_once<'a>(link: &'a Link, loaded: &'a [Loaded]) -> FxSet<&'a str> {
         let mut taken: FxSet<(usize, usize)> = FxSet::default();
         for (input, file) in link.inputs[at..end].iter().zip(&loaded[at..end]) {
             match file {
-                Loaded::Object(unit) | Loaded::Shared(unit, _) => add(unit, &mut lacks),
+                Loaded::Object(unit) => add(unit, &mut lacks),
+                Loaded::Shared(unit, _)
+                    if !as_needed || lacks.iter().any(|s| unit.defined.contains(*s)) =>
+                {
+                    add(unit, &mut lacks);
+                }
                 Loaded::Archive(all) if input.whole => all.iter().for_each(|m| add(m, &mut lacks)),
                 _ => {}
             }
@@ -227,6 +233,46 @@ fn searched_once<'a>(link: &'a Link, loaded: &'a [Loaded]) -> FxSet<&'a str> {
     lacks
 }
 
+/// The libraries of a link once more, in their order, for a linker that doesn't go back to one ([`searched_once`]): its archives and shared
+/// libraries, where a file after one of them calls it; and those that nobody has read, the system's and the linker's scripts, where a file
+/// stands after them.
+fn named_again(link: &Link, loaded: &[Loaded], all: &Symbols) -> Vec<String> {
+    let is_library = |f: &Loaded| matches!(f, Loaded::Archive(_) | Loaded::Shared(..));
+    // (which of the two linkers the compiler has, nobody knows here)
+    let lacks_one = |as_needed: bool| {
+        let lacks = searched_once(link, loaded, as_needed);
+        lacks.iter().any(|s| all.defined.contains(*s))
+    };
+    let is_late = loaded.iter().any(is_library) && (lacks_one(false) || lacks_one(true));
+    // (by its file's name: a shared library without a name of its own is known by how it was given. An object file isn't given twice.)
+    let by_name = |file: &str| {
+        let is_one = file.ends_with(".a") || file.ends_with(".so") || file.contains(".so.");
+        is_one.then(|| format!("-l:{file}"))
+    };
+    let end = link.inputs.len();
+    let of_the_system = |l: &super::Elsewhere| match &l.files[..] {
+        _ if (link.elsewhere.iter()).any(|m| m.before == end && m.files == l.files) => None,
+        [file] => by_name(file),
+        _ => Some(format!("-l{}", l.name)),
+    };
+    let mut again: Vec<String> = Vec::new();
+    for (at, (input, file)) in link.inputs.iter().zip(loaded).enumerate() {
+        let before = link.elsewhere.iter().filter(|l| l.before == at);
+        again.extend(before.filter_map(of_the_system));
+        let name = input.path.file_name().unwrap_or_default().to_string_lossy();
+        again.extend(match file {
+            Loaded::Archive(_) if is_late && !input.whole => Some(input.path.display().to_string()),
+            Loaded::Shared(..) if is_late && input.named => Some(input.path.display().to_string()),
+            Loaded::Shared(..) if is_late => by_name(&name),
+            Loaded::Other if !input.named && at + 1 < end => by_name(&name),
+            _ => None,
+        });
+    }
+    let mut seen = BTreeSet::new();
+    again.retain(|name| seen.insert(name.clone()));
+    again
+}
+
 impl Owed {
     /// What the command `args` of the C compiler `cc` is owed, whose files are `link`'s, `loaded`, with the symbols `all` as stock
     /// Lean's linker has them. `library`: the shared library that it makes, if it makes one.
@@ -238,27 +284,24 @@ impl Owed {
     ) -> Result<Owed, String> {
         let on_linux = std::env::consts::OS == "linux";
         let mut owed = Owed::default();
-        let archives = || {
-            let all = link.inputs.iter().zip(loaded);
-            all.filter(|(input, file)| matches!(file, Loaded::Archive(_)) && !input.whole)
-        };
-        // (the other systems' linkers go back to an archive, as stock's does)
-        if on_linux
-            && archives().next().is_some()
-            && searched_once(link, loaded)
-                .iter()
-                .any(|s| all.defined.contains(*s))
-        {
-            let mut again: Vec<String> = Vec::new();
-            for (input, _) in archives() {
-                let path = input.path.display().to_string();
-                if !again.contains(&path) {
-                    again.push(path);
-                }
-            }
-            owed.more.push("-Wl,--start-group".to_string());
-            owed.more.append(&mut again);
-            owed.more.push("-Wl,--end-group".to_string());
+        // (the other systems' linkers go back to a library, as stock's does)
+        if on_linux {
+            let again = named_again(link, loaded, all);
+            // (a shared library that nothing calls isn't added by it)
+            let (begin, end) = match &again[..] {
+                [] => (None, None),
+                [_] => (
+                    Some("-Wl,--push-state,--as-needed"),
+                    Some("-Wl,--pop-state"),
+                ),
+                _ => (
+                    Some("-Wl,--push-state,--as-needed,--start-group"),
+                    Some("-Wl,--end-group,--pop-state"),
+                ),
+            };
+            owed.more.extend(begin.map(str::to_string));
+            owed.more.extend(again);
+            owed.more.extend(end.map(str::to_string));
         }
         owed.cxx(cc, args, &link.libraries, all)?;
         if on_linux && library.is_some() {
@@ -555,7 +598,11 @@ mod tests {
         let files = Files::new();
         let calls = files.archive("libcalls.a", "int f(void); int main(void) { return f(); }");
         let has = files.archive("libhas.a", "int f(void) { return 7; }");
-        let again = ["-Wl,--start-group", &has, &calls, "-Wl,--end-group"];
+        let group = [
+            "-Wl,--push-state,--as-needed,--start-group",
+            "-Wl,--end-group,--pop-state",
+        ];
+        let again = [group[0], &has, &calls, group[1]];
         assert_eq!(owed(&[&has, &calls], None).more, again);
         assert!(owed(&[&calls, &has], None).more.is_empty());
         let grouped = ["-Wl,--start-group", &has, &calls, "-Wl,--end-group"];
@@ -566,6 +613,82 @@ mod tests {
         owed(&[&has, &calls], None).put_into(&mut args, Path::new("/t/lib/lean"));
         assert_eq!(args[4..8], again);
         assert_eq!(args[8..], ["-L", "/t/lib/lean", "-lleanshared"]);
+    }
+
+    /// spec 035 FR44: a shared library that's named before what calls it is named again, too, for a compiler whose linker leaves such a one
+    /// out, as Ubuntu's does; and one of the system's, which nobody reads, where a file stands after it. A program links with these by such
+    /// a compiler as by one that doesn't, and one that nothing calls isn't added.
+    #[test]
+    fn a_shared_library_named_too_early_is_named_again() {
+        let files = Files::new();
+        let calls = files.archive(
+            "libcalls.a",
+            "int f(void); double cos(double); int main(int n, char **a) { return f() - 7 + (cos(n) > 2); }",
+        );
+        for (name, c) in [
+            ("has", "int f(void) { return 7; }"),
+            ("idle", "int g(void) { return 7; }"),
+        ] {
+            let object = files.object(&format!("{name}.o"), c);
+            files.run("cc", &["-shared", "-o", &format!("lib{name}.so"), &object]);
+        }
+        let dir = format!("-L{}", files.0.0.display());
+        let one = ["-Wl,--push-state,--as-needed", "-Wl,--pop-state"];
+        assert_eq!(owed(&["-lm", &calls], None).more, [one[0], "-lm", one[1]]);
+        assert_eq!(
+            owed(&["-l:libm.so.6", &calls], None).more,
+            [one[0], "-l:libm.so.6", one[1]]
+        );
+        for right in [
+            &[&*dir, &calls, "-lhas"][..],
+            &[&*calls, "-lm"],
+            &["-lm", &calls, "-lm"],
+            // (it would be in the program twice)
+            &["-l:one.o", &calls],
+        ] {
+            assert!(owed(right, None).more.is_empty(), "{right:?}");
+        }
+        let early = [&*dir, "-lidle", "-lm", "-lhas", &calls];
+        let more = owed(&early, None).more;
+        let more: Vec<&str> = more.iter().map(String::as_str).collect();
+        assert_eq!(
+            more[1..more.len() - 1],
+            ["-l:libidle.so", "-lm", "-l:libhas.so", &calls]
+        );
+        for as_needed in ["-Wl,--as-needed", "-Wl,--no-as-needed"] {
+            files.run("cc", &[&[as_needed, "-o", "p"][..], &early, &more].concat());
+            let (needed, _) = super::super::loads(&files.0.0.join("p"));
+            let has = |name: &str| needed.iter().any(|n| n.starts_with(name));
+            let all = [has("libhas"), has("libm."), has("libidle")];
+            let idle = as_needed.contains("no-");
+            assert_eq!(all, [true, true, idle], "{as_needed}: {needed:?}");
+        }
+        // An archive that a shared library behind it needs, which nothing calls: one compiler's linker keeps that library, and the other doesn't.
+        let has = files.archive("libbelow.a", "int below(void) { return 1; }");
+        let object = files.object(
+            "over.o",
+            "int below(void); int over(void) { return below(); }",
+        );
+        files.run("cc", &["-shared", "-o", "libover.so", &object]);
+        let main = files.object("main.o", "int main(void) { return 0; }");
+        let args = [&*main, &has, &dir, "-lover"];
+        let more = owed(&args, None).more;
+        assert_eq!(
+            more[1..more.len() - 1],
+            [has.clone(), "-l:libover.so".to_string()]
+        );
+        for as_needed in ["-Wl,--as-needed", "-Wl,--no-as-needed"] {
+            let more: Vec<&str> = more.iter().map(String::as_str).collect();
+            files.run("cc", &[&[as_needed, "-o", "r"][..], &args, &more].concat());
+        }
+        // (as they were, a compiler like Ubuntu's leaves them out)
+        let args = [&["-Wl,--as-needed", "-o", "q"][..], &early].concat();
+        let ran = std::process::Command::new("cc")
+            .args(args)
+            .current_dir(&files.0.0)
+            .output()
+            .unwrap();
+        assert!(!ran.status.success());
     }
 
     /// spec 035 FR44: a shared library that lacks a function which an archive of its link has is an error, but not where a library
