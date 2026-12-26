@@ -188,10 +188,14 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
     );
     let mut methods: BTreeMap<String, [usize; VERDICTS]> = BTreeMap::new();
     let mut unmatched = Vec::new();
-    let mut unasked = Vec::new();
+    let (mut unasked, mut endless) = (Vec::new(), 0);
     for (file, r) in files.iter().zip(results) {
         let (m, u) = match r {
-            Ok(r) => r,
+            Ok(Some(r)) => r,
+            Ok(None) => {
+                endless += 1;
+                continue;
+            }
             Err(e) => {
                 println!("NOT ASKED: {}: {e}", file.display());
                 unasked.push(name_of(file));
@@ -229,12 +233,14 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
     println!(
         "lsp-diff: {} files, {} requests: {same} the same, {different} different; the reference \
          disagrees with itself on {}, slean's answer among its answers on {among} of them; \
-         {late} not answered in time",
+         {late} not answered in time; {endless} files that neither comes to the end of",
         files.len(),
         total.iter().sum::<usize>(),
         among + beside
     );
     if different == 0 && unasked.is_empty() {
+        crate::mutant_fuzz::enough(files.len() - endless, files.len(), "files")
+            .map_err(|e| format!("lsp-diff: {e}"))?;
         let (told, all) = (same + among + beside, total.iter().sum());
         return crate::mutant_fuzz::enough(told, all, "answers")
             .map_err(|e| format!("lsp-diff: {e}"));
@@ -295,9 +301,26 @@ fn excerpts(a: &str, b: &str) -> (String, String) {
     (cut(&ca), cut(&cb))
 }
 
+/// The answers `[a, b, slean]` of two servers of the reference and of slean's, or nothing where none of the three came to the end of `file` in
+/// time: a test of Lean's that waits for another version of itself, which nobody sends here. One that some of them alone don't finish is an error.
+fn all_or_none<T>(
+    file: &Path,
+    [a, b, slean]: [Result<T, String>; 3],
+) -> Result<Option<[T; 3]>, String> {
+    let late = |r: &Result<T, String>| matches!(r, Err(e) if e == Lsp::TIMED_OUT);
+    if late(&a) && late(&b) && late(&slean) {
+        println!(
+            "not compared: {}: neither the reference nor slean comes to its end",
+            file.display()
+        );
+        return Ok(None);
+    }
+    Ok(Some([a?, b?, slean?]))
+}
+
 /// Asks two servers of the reference and slean's the requests on `file`, then more servers of the
-/// reference those whose answer from slean neither gave.
-fn diff_file(file: &Path, o: &Options) -> Result<FileResult, String> {
+/// reference those whose answer from slean neither gave. Nothing for a file that neither the reference nor slean comes to the end of in time.
+fn diff_file(file: &Path, o: &Options) -> Result<Option<FileResult>, String> {
     let text = std::fs::read_to_string(file).map_err(|e| e.to_string())?;
     let questions = questions(file, &text, o.positions);
     let all: Vec<&Question> = questions.iter().collect();
@@ -306,7 +329,10 @@ fn diff_file(file: &Path, o: &Options) -> Result<FileResult, String> {
             .map(|bin| s.spawn(|| interview(bin, file, &text, &all, o)))
             .map(|h| h.join().map_err(|_| "a server's thread panicked")?)
     });
-    let (mut references, slean) = (vec![a?, b?], slean?);
+    let Some([a, b, slean]) = all_or_none(file, [a, b, slean])? else {
+        return Ok(None);
+    };
+    let mut references = vec![a, b];
     // (question, answer) of each answer of slean's no reference gave yet
     let missing = |references: &[Vec<Answers>]| -> Vec<usize> {
         let open = |q: &usize| {
@@ -356,7 +382,7 @@ fn diff_file(file: &Path, o: &Options) -> Result<FileResult, String> {
             }
         }
     }
-    Ok((methods, unmatched))
+    Ok(Some((methods, unmatched)))
 }
 
 /// What is asked of a server that has `file` (its text `text`) open.
@@ -587,6 +613,28 @@ mod tests {
         assert_eq!(verdict(&["a", "b"], "a"), Verdict::Among);
         assert_eq!(verdict(&["a", "a", "b"], "b"), Verdict::Among);
         assert_eq!(verdict(&["a", "b"], "c"), Verdict::Beside);
+    }
+
+    /// spec 042 FR12: a file that nobody finishes in time has nothing to compare; one that slean alone doesn't finish, or the reference alone, is
+    /// an error, and so is every other end.
+    #[test]
+    fn a_file_that_nobody_finishes_is_counted_apart() {
+        let file = Path::new("/t/a.lean");
+        let late = || Err::<u8, String>(Lsp::TIMED_OUT.to_string());
+        let exited = || Err::<u8, String>("the server exited".to_string());
+        assert_eq!(all_or_none(file, [late(), late(), late()]), Ok(None));
+        assert_eq!(
+            all_or_none(file, [Ok(1), Ok(2), Ok(3)]),
+            Ok(Some([1, 2, 3]))
+        );
+        for answers in [
+            [Ok(1), Ok(2), late()],
+            [Ok(1), late(), late()],
+            [late(), late(), Ok(3)],
+            [late(), late(), exited()],
+        ] {
+            assert!(all_or_none(file, answers).is_err());
+        }
     }
 
     /// spec 042 FR12: an answer that comes from nobody in time is no agreement, and one that only slean doesn't give is a difference.
