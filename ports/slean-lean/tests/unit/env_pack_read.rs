@@ -1525,3 +1525,27 @@ fn concurrent_package_pack_readers_share_one_memo_and_drop_it_on_release() {
     );
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// spec 017 FR72: an object of a kernel environment's shape that has a name where that has its constants is none, so whoever reads its fields
+/// has nothing built that the imports left. A name has the shape of the two maps, but for its constructor's number.
+#[test]
+fn an_object_that_begins_with_a_name_is_no_environment() {
+    use lean_obj::{Kind, LString, Obj};
+    use lean_types::init::prelude::Name;
+    use lean_types::lean::data::s_map::kinds::SMap;
+    use lean_types::lean::environment::kinds::KernelEnvironment;
+    use slean_lean::env::environment::is_kernel_env;
+    // (one that begins with `first`)
+    let of_shape = |(objects, scalars): (u8, usize), first: Obj| {
+        let more = std::iter::repeat_with(|| Obj::boxed(0));
+        let fields = std::iter::once(first).chain(more).take(objects.into());
+        Obj::new_ctor_from(0, fields.collect::<Vec<_>>(), &vec![0; scalars])
+    };
+    let environment = |constants: Obj| of_shape(KernelEnvironment::STRUCTURE, constants);
+    let maps = of_shape(<SMap<Obj, Obj>>::STRUCTURE, Obj::boxed(0));
+    assert!(is_kernel_env(&environment(maps)));
+    let a = || Name::str(Name::anonymous(), LString::new("a"));
+    for name in [a(), Name::str(a(), LString::new("b"))] {
+        assert!(!is_kernel_env(&environment(name.into_obj())));
+    }
+}
