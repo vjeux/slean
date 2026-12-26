@@ -1,0 +1,11 @@
+name = "wideints"
+defaultTargets = ["WideInts", "tie"]
+
+# `Int`s computed in 128 bits (spec 010 FR2): the steps, and the proof that they give what Lean's definitions give.
+[[lean_lib]]
+name = "WideInts"
+
+# Whether what the runtime computed is what the proof is about.
+[[lean_exe]]
+name = "tie"
+root = "Tie"
