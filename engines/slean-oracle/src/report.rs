@@ -347,7 +347,8 @@ impl Report {
     /// `--strict`'s verdict (spec 040 FR20): there are items, and every one passes; else how many did
     /// not and the first few of them.
     pub fn strict_verdict(&self) -> Result<(), String> {
-        self.none_of(&self.not_passing(), "did not pass")
+        self.none_of(&self.not_passing(), "did not pass")?;
+        self.known_in_bounds()
     }
 
     /// The verdict without `--strict` (spec 040 FR20): there are items, and none is [`WRONG`]. One that was declined is
@@ -357,7 +358,17 @@ impl Report {
         let failing: Vec<String> = failing
             .map(|r| format!("{} ({}): {}", r.id, r.mode.name(), r.status.name()))
             .collect();
-        self.none_of(&failing, "failed")
+        self.none_of(&failing, "failed")?;
+        self.known_in_bounds()
+    }
+
+    /// spec 027 FR72: an error where more of `goal-fuzz`'s lines are excused as known to differ than may be: a jump is no known difference.
+    fn known_in_bounds(&self) -> Result<(), String> {
+        if self.corpus != "goal-fuzz" {
+            return Ok(());
+        }
+        let known = self.results.iter().map(|r| r.known_apart.len()).sum();
+        crate::corpora::goal_fuzz::known_in_bounds(self.results.len(), known)
     }
 
     /// An error where there are any of the items `bad`, which `did` so, how many and the first few of them, and where
@@ -618,6 +629,29 @@ mod tests {
             let new = now(Status::Pass, Status::Fail, wrong);
             assert_eq!(new, [format!("new (elab): now {}", wrong.name())]);
         }
+    }
+
+    /// spec 027 FR72: `goal-fuzz` excuses 120 of a whole run's 4,000 lines on Lean 4.37, and one more fails it, with `--strict` or without. A part
+    /// of it, and another corpus, isn't counted.
+    #[test]
+    fn more_known_differences_than_may_be_fail_goal_fuzz() {
+        let of = |corpus: &str, files: usize, known: usize| {
+            let mut all: Vec<_> = (0..files)
+                .map(|i| item(&format!("G{i}"), Status::Pass))
+                .collect();
+            all[0].known_apart = vec!["a goal".into(); known];
+            let r = report(corpus, all);
+            assert_eq!(r.strict_verdict(), r.verdict());
+            r.verdict()
+        };
+        assert_eq!(of("goal-fuzz", 160, 120), Ok(()));
+        let e = of("goal-fuzz", 160, 125).unwrap_err();
+        assert!(
+            e.starts_with("125 of 4000 goals") && e.contains(" 5 more than may"),
+            "{e}"
+        );
+        assert_eq!(of("goal-fuzz", 159, 125), Ok(()));
+        assert_eq!(of("meta-fuzz", 160, 125), Ok(()));
     }
 
     /// spec 040 FR20: under `--strict`, a single item that does not pass turns the run red (a
