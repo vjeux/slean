@@ -627,7 +627,9 @@ impl Side {
         let uri = file_uri(&dir.join(file));
         let env = [("SLEAN_PROOF_CACHE", "0"), ("LEAN_BACKTRACE", "0")];
         let env = env.map(|(k, v)| (k.to_string(), v.to_string()));
-        let mut lsp = Lsp::start(&self.bin, &[], dir, &env, None)?;
+        // (What its processes say as they end: the server itself tells a client only that the file's process has ended.)
+        let log = dir.join("server.err");
+        let mut lsp = Lsp::start(&self.bin, &[], dir, &env, Some(&log))?;
         let (sysroot, mut said) = (self.sysroot(), String::new());
         let mut go = |lsp: &mut Lsp| {
             lsp.initialize(dir, timeout)?;
@@ -651,7 +653,12 @@ impl Side {
                 match why == Lsp::TIMED_OUT {
                     _ if held_too_much => too_much(),
                     true => never(),
-                    false => (End::Crash, said + &why),
+                    false => {
+                        let last = std::fs::read(&log).unwrap_or_default();
+                        let last = String::from_utf8_lossy(&last);
+                        let none_left = last.lines().find(|l| l.starts_with(OUT_OF_MEMORY));
+                        (End::Crash, said + &why + none_left.unwrap_or_default())
+                    }
                 }
             }
         })
@@ -1185,6 +1192,12 @@ mod tests {
         assert_eq!(told(too_much(), out_of_memory.clone()), Verdict::Unfinished);
         assert!(differs(told(never(), out_of_memory.clone())));
         assert!(differs(told(too_much(), crash("Stack overflow detected"))));
+        // (from the editor's server: behind what it said of the file)
+        let of_a_server = crash(&format!(
+            "1:0-1:5: information: ok\nthe server exited{OUT_OF_MEMORY}"
+        ));
+        assert_eq!(told(too_much(), of_a_server.clone()), Verdict::Unfinished);
+        assert!(differs(told(never(), of_a_server)));
         // The reference's own is no answer.
         assert_eq!(
             told(out_of_memory.clone(), out_of_memory.clone()),
