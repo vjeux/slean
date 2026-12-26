@@ -702,8 +702,7 @@ fn shown_of(
                 if found || a.created_mvars().any(|d| d.term == e) {
                     continue;
                 }
-                let made = a.created_mvar_indices().iter().find(|m| m.term == e);
-                let (Some(made), Some(ty)) = (made.cloned(), a.decl(e).map(|d| d.ty)) else {
+                let (Some(made), Some(ty)) = (a.made(e).cloned(), a.decl(e).map(|d| d.ty)) else {
                     continue;
                 };
                 walk.also(ty);
@@ -5760,11 +5759,6 @@ fn write_back(
         .collect::<Vec<_>>();
     let mut mvars = Vec::with_capacity(created.len());
     let mut delayed_assigns = Vec::new();
-    let made = chk.ctx.arena.created_mvar_indices().iter();
-    let index: FxHashMap<ExprId, lean_obj::Nat> = match created.is_empty() {
-        true => FxHashMap::default(),
-        false => made.map(|x| (x.term, (&x.index).into())).collect(),
-    };
     for d in created {
         let lctx = (chk.ctx.lean_lctx(&d.lctx))
             .or_else(|| lean_context(chk, &d.lctx, false).map(|at| (at.lctx, at.insts)));
@@ -5786,7 +5780,8 @@ fn write_back(
             delayed_assigns.push((new_id.clone(), fvars, pending));
         }
         let user_name = chk.ctx.name_obj(&chk.st, d.user_name);
-        let (index, scope) = (index[&d.term].clone(), (&d.num_scope_args).into());
+        let made = chk.ctx.arena.made(d.term).expect("one that was made");
+        let (index, scope) = ((&made.index).into(), (&d.num_scope_args).into());
         mvars.push((index, new_id, user_name, ty, kind, scope, lctx, insts));
     }
     let chk = &*chk;

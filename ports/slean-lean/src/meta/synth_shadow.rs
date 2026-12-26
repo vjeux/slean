@@ -576,8 +576,7 @@ impl EngineTerm {
                 }
             }
             TExprView::MVar(n) => {
-                let made = chk.ctx.arena.created_mvar_indices();
-                if let Some(made) = made.iter().find(|m| m.term == e).cloned() {
+                if let Some(made) = chk.ctx.arena.made(e).cloned() {
                     self.declare(chk, made.ty, memo, seen);
                     self.mvars.push(TraceMVar::of(chk, &made, n, memo));
                 }
