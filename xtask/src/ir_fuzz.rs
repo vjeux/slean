@@ -2552,8 +2552,174 @@ fn gen_compared_numbers_case(rng: &mut Random, idx: usize) -> String {
     )
 }
 
+/// Family 25: arrays that are changed again and again, read before each change, with somebody else holding the array at some point (a copy
+/// that is kept, one in a pair or in a closure, an argument), so that a change behind that may not be made in place (spec 015 FR116): straight
+/// on, on both sides of a comparison and in loops that one or two ways lead into. Of objects, bytes and floating-point numbers, at indices
+/// in the array and past its end, numbers and words.
+fn gen_changed_arrays_case(rng: &mut Random, idx: usize) -> String {
+    struct Kind {
+        ty: &'static str,
+        /// The functions that make an element of a number and a number of an element, and an element.
+        of: &'static str,
+        to: &'static str,
+        zero: &'static str,
+    }
+    const KINDS: [Kind; 6] = [
+        Kind {
+            ty: "Array Nat",
+            of: "id",
+            to: "id",
+            zero: "0",
+        },
+        Kind {
+            ty: "Array String",
+            of: "text",
+            to: "len",
+            zero: "\"\"",
+        },
+        Kind {
+            ty: "Array UInt64",
+            of: "Nat.toUInt64",
+            to: "UInt64.toNat",
+            zero: "0",
+        },
+        Kind {
+            ty: "Array (List Nat)",
+            of: "pair",
+            to: "List.sum",
+            zero: "[]",
+        },
+        Kind {
+            ty: "ByteArray",
+            of: "Nat.toUInt8",
+            to: "UInt8.toNat",
+            zero: "0",
+        },
+        Kind {
+            ty: "FloatArray",
+            of: "Nat.toFloat",
+            to: "floor",
+            zero: "0.0",
+        },
+    ];
+    fn index(rng: &mut Random) -> String {
+        let at = rng.below(7);
+        match rng.below(4) {
+            0 => format!("(k + {at})"),
+            1 => "k".into(),
+            2 => format!("((k * 5 + {at}) % 6)"),
+            _ => at.to_string(),
+        }
+    }
+    /// One change of `a`.
+    fn change(rng: &mut Random, kind: &Kind) -> String {
+        let of = kind.of;
+        let (i, j, n) = (index(rng), index(rng), rng.below(1000));
+        let get = |i: &str| match kind.ty {
+            "ByteArray" | "FloatArray" => format!("(a.get! {i})"),
+            _ => format!("(a.getD {i} {})", kind.zero),
+        };
+        let v = format!("({of} (({} {} + {n}) % 1009))", kind.to, get(&j));
+        let scalars = matches!(kind.ty, "ByteArray" | "FloatArray");
+        match rng.below(8) {
+            0 => format!("a.push {v}"),
+            1 if !scalars => format!("a.swapIfInBounds {i} {j}"),
+            2 if !scalars => "a.pop".into(),
+            3 => format!("a.setAt {i} {v}"),
+            4 => format!("a.usetAt {i} {v}"),
+            5 if !scalars => format!("a.modify {i} fun e => {of} (({} e + {n}) % 1009)", kind.to),
+            _ => format!("a.set! {i} {v}"),
+        }
+    }
+    /// `a` changed `n` times, what holds it besides noted in `held`: lines that end with both, `(a, held)`.
+    fn body(rng: &mut Random, kind: &Kind, n: usize, depth: usize) -> String {
+        let mut s = String::new();
+        for _ in 0..n {
+            match rng.below(9) {
+                0 => s.push_str("  let held := held ++ [a]\n"),
+                1 => s.push_str("  let (a, b) := both a\n  let held := held ++ [b]\n"),
+                2 => s.push_str("  let held := held ++ [keep a k ()]\n"),
+                3 => s.push_str("  let k := k + look a\n"),
+                4 if depth > 0 => {
+                    let (yes, no) = (body(rng, kind, 3, depth - 1), body(rng, kind, 2, depth - 1));
+                    let (yes, no) = (yes.replace('\n', "\n  "), no.replace('\n', "\n  "));
+                    let m = 2 + rng.below(3);
+                    s.push_str(&format!(
+                        "  let (a, held) := if k % {m} == 0 then\n  {yes}\n  else\n  {no}\n"
+                    ));
+                }
+                _ => s.push_str(&format!("  let a := {}\n", change(rng, kind))),
+            }
+        }
+        s + "  (a, held)"
+    }
+    let mut src = String::from(
+        "set_option linter.unusedVariables false\n\
+         @[noinline] def text (n : Nat) : String := \"\".pushn 'x' (n % 40)\n\
+         @[noinline] def len (s : String) : Nat := s.length\n\
+         @[noinline] def pair (n : Nat) : List Nat := [n % 7, n / 7]\n\
+         @[noinline] def floor (x : Float) : Nat := x.toUInt64.toNat\n\
+         @[noinline] def both {A : Type} (a : A) : A × A := (a, a)\n\
+         @[noinline] def keep {A : Type} (a : A) (_ : Nat) : Unit → A := fun _ => a\n\n",
+    );
+    for (ty, params, of) in [
+        ("Array", " {A : Type}", "A"),
+        ("ByteArray", "", "UInt8"),
+        ("FloatArray", "", "Float"),
+    ] {
+        let all = if ty == "Array" { "Array A" } else { ty };
+        src.push_str(&format!(
+            "@[inline] def {ty}.setAt{params} (a : {all}) (i : Nat) (v : {of}) : {all} :=\n\
+             \x20 if h : i < a.size then a.set i v h else a\n\
+             @[inline] def {ty}.usetAt{params} (a : {all}) (i : Nat) (v : {of}) : {all} :=\n\
+             \x20 if h : i.toUSize.toNat < a.size then a.uset i.toUSize v h else a\n"
+        ));
+    }
+    let mut main = String::new();
+    for f in 0..3 {
+        let kind = rng.pick(&KINDS);
+        let (ty, of, to) = (kind.ty, kind.of, kind.to);
+        let once = body(rng, kind, 9, 2);
+        let turn = body(rng, kind, 4, 1);
+        let turn = turn.strip_suffix("(a, held)").expect("its last line");
+        let turn = format!("{turn}turns{f} fuel (k + 1) a held");
+        let (first, second) = (change(rng, kind), change(rng, kind));
+        src.push_str(&format!(
+            "abbrev A{f} := {ty}\n\
+             @[noinline] def look{f} (a : A{f}) : Nat := a.size % 3\n\
+             @[noinline] def once{f} (k : Nat) (a : A{f}) (held : List A{f}) : A{f} × List A{f} :=\n{once}\n\
+             @[noinline] def turns{f} : Nat → Nat → A{f} → List A{f} → A{f} × List A{f}\n  | 0, _, a, held => (a, held)\n\
+             \x20 | fuel + 1, k, a, held =>\n{turn}\n\
+             @[noinline] def ways{f} (k : Nat) (mine : A{f}) (yours : A{f}) : A{f} × List A{f} :=\n\
+             \x20 let a := if k % 2 == 0 then mine else yours\n  let a := {first}\n  let a := if k % 3 == 0 then a else yours\n\
+             \x20 let a := {second}\n  turns{f} (k % 4) k a [yours]\n\
+             @[noinline] def show{f} (r : A{f} × List A{f}) : List (List Nat) :=\n\
+             \x20 (r.1 :: r.2).map fun a => a.toList.map {to}\n\n",
+        ).replace("look a", &format!("look{f} a")));
+        let make = match ty {
+            "ByteArray" => {
+                format!("((List.range n).foldl (fun a i => a.push ({of} (i * 3))) ByteArray.empty)")
+            }
+            "FloatArray" => format!(
+                "((List.range n).foldl (fun a i => a.push ({of} (i * 3))) FloatArray.empty)"
+            ),
+            _ => format!("((Array.range n).map fun i => {of} (i * 3))"),
+        };
+        main.push_str(&format!(
+            "  for n in [0, 1, 5, 9] do\n    for k in [0:7] do\n      let made (n : Nat) : A{f} := {make}\n\
+             \x20     let shared := made n\n\
+             \x20     let rows := [show{f} (once{f} k (made n) []), show{f} (once{f} k shared [shared]), show{f} (turns{f} 5 k (made n) []),\n\
+             \x20       show{f} (turns{f} 3 k shared []), show{f} (ways{f} k (made n) shared), show{f} (shared, [])]\n\
+             \x20     if k == {} then IO.println s!\"arrays_{idx}_{f}: {{n}} {{rows}}\"\n\
+             \x20     IO.println s!\"arrays_{idx}_{f}: {{n}} {{k}} {{hash (toString rows)}}\"\n",
+            rng.below(7)
+        ));
+    }
+    format!("{src}def main : IO Unit := do\n{main}")
+}
+
 /// The families, by number.
-const FAMILIES: [fn(&mut Random, usize) -> String; 25] = [
+const FAMILIES: [fn(&mut Random, usize) -> String; 26] = [
     gen_nat_facts_case,
     gen_int_uint_float_case,
     gen_array_flat_string_case,
@@ -2579,6 +2745,7 @@ const FAMILIES: [fn(&mut Random, usize) -> String; 25] = [
     gen_last_applications_case,
     gen_state_in_cells_case,
     gen_compared_numbers_case,
+    gen_changed_arrays_case,
 ];
 
 /// How many families there are: [`FAMILIES`], and the last one, the calls of every C function that slean knows

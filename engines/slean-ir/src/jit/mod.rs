@@ -31,7 +31,7 @@ use cranelift_module::{
 };
 
 use crate::abi::{self, Obj};
-use crate::c_fn::CFn;
+use crate::c_fn::{CFn, Counts};
 use crate::code::{FnId, intern, name_of};
 use crate::interp::{self, Env, Named, SharedEnv};
 use crate::name::{Name, Owner};
@@ -2554,6 +2554,31 @@ impl Jit {
         Some(once.get_or_init(|| d.once(&|f: &Name| self.called(f))))
     }
 
+    /// Whether `a` and `b`, the same code up to the names that they bind, ask in the same places whether something else holds an array
+    /// ([`Jit::once`]). One alternative of a `case` may know that nothing does where the other one doesn't.
+    fn asks_alike(&self, a: &FnBody, b: &FnBody) -> bool {
+        fn of(b: &FnBody, once: &crate::code::FxSet<VarId>, out: &mut Vec<bool>) {
+            for i in &b.instrs {
+                match i {
+                    Instr::Vdecl(x, _, Expr::Fap(..)) => out.push(once.contains(x)),
+                    Instr::Jdecl(_, _, b) => of(b, once, out),
+                    _ => {}
+                }
+            }
+            if let Terminal::Case { alts, .. } = &b.term {
+                alts.iter().for_each(|a| of(a.body(), once, out));
+            }
+        }
+        self.once().is_none_or(|once| {
+            let [a, b] = [a, b].map(|b| {
+                let mut out = Vec::new();
+                of(b, once, &mut out);
+                out
+            });
+            a == b
+        })
+    }
+
     /// The code of `d`, which a [`Judged`] has, for `func`, which is called as `how`.
     fn define_judged(&mut self, d: &Decl, func: FuncId, how: Convention) -> Result<(), String> {
         // spec 015 FR97: what is lowered binds each number once, as what came in did ([`Jit::compile_inner`]):
@@ -3571,7 +3596,7 @@ impl Translator<'_, '_> {
                     self.slow_counts = behind.to_vec();
                     let (to, v) = match (self.asks.of(*x), e) {
                         (Some(asked), Expr::Fap(_, ys)) => (asked.answer, self.answer(asked, ys)),
-                        _ => (*x, self.expr(e, t)?),
+                        _ => (*x, self.expr(*x, e, t)?),
                     };
                     if std::mem::take(&mut self.slow_counts).is_empty() {
                         emitted = k + 1 + behind.len();
@@ -3708,8 +3733,10 @@ impl Translator<'_, '_> {
                     .map(|k| {
                         (0..k)
                             .find(|&j| {
+                                let (a, b) = (alts[j].body(), alts[k].body());
                                 knows(&alts[j]) == knows(&alts[k])
-                                    && crate::conv::alpha::alpha_eq(alts[j].body(), alts[k].body())
+                                    && crate::conv::alpha::alpha_eq(a, b)
+                                    && self.jit.asks_alike(a, b)
                             })
                             .unwrap_or(k)
                     })
@@ -4455,7 +4482,14 @@ impl Translator<'_, '_> {
         Ok(true)
     }
 
-    fn full_app(&mut self, f: &Name, ys: &[Arg], t: &IrType) -> Result<ir::Value, String> {
+    /// `f ys`, which `x` is bound to, if a variable is.
+    fn full_app(
+        &mut self,
+        x: Option<VarId>,
+        f: &Name,
+        ys: &[Arg],
+        t: &IrType,
+    ) -> Result<ir::Value, String> {
         let callee = self.callee(f)?;
         // spec 015 FR2: a call that may read the heartbeats, or never return, comes after the run's
         // charges; a primitive emitted inline does neither
@@ -4483,11 +4517,20 @@ impl Translator<'_, '_> {
                 }
                 let code =
                     ops::code(f).ok_or_else(|| format!("no machine code for `{}`", f.symbol()))?;
+                let changes = matches!(f.counts(), Counts::Changes { .. });
+                let once = || {
+                    self.jit
+                        .once()
+                        .zip(x)
+                        .is_some_and(|(xs, x)| xs.contains(&x))
+                };
+                let once = changes && once();
                 Ok(self.run(
                     code,
                     &ops::Args {
                         values: &args,
                         known: &known,
+                        once,
                     },
                 ))
             }
@@ -4722,7 +4765,8 @@ impl Translator<'_, '_> {
         })
     }
 
-    fn expr(&mut self, e: &Expr, t: &IrType) -> Result<ir::Value, String> {
+    /// The value of `e`, which `x` is bound to.
+    fn expr(&mut self, x: VarId, e: &Expr, t: &IrType) -> Result<ir::Value, String> {
         Ok(match e {
             Expr::Ctor(i, ys) => self.ctor(i, ys),
             Expr::Reset(n, x) => {
@@ -4807,7 +4851,7 @@ impl Translator<'_, '_> {
                 if ys.is_empty() && !is_extern {
                     self.constant(c, t)?
                 } else {
-                    self.full_app(c, ys, t)?
+                    self.full_app(Some(x), c, ys, t)?
                 }
             }
             Expr::Pap(c, ys) => {
@@ -6633,6 +6677,83 @@ mod release_order_tests {
                     assert_eq!(after(rc), rc);
                 }
             }
+        }
+    }
+
+    /// spec 015 FR116: two alternatives of a `case` that are the same code share a block (spec 046 FR12), but not where one of them knows that
+    /// nothing else holds an array and the other one has to ask: `case isShared x_1 of false => x_1.uset x_2 x_3 | true => x_1.uset x_2 x_3`.
+    #[test]
+    fn an_alternative_that_has_to_ask_shares_no_block_with_one_that_does_not() {
+        abi::load_toolchain(&slean_base::toolchain::Toolchain::at(
+            slean_test_env::stock_toolchain().expect("stock Lean's toolchain"),
+        ))
+        .expect("load libleanshared");
+        let uset = Name::from_dotted("T.uset");
+        let three = || {
+            vec![
+                p(1, IrType::Object),
+                p(2, IrType::USize),
+                p(3, IrType::Object),
+            ]
+        };
+        let ext = Decl::Extern {
+            name: uset.clone(),
+            params: three(),
+            ty: IrType::Object,
+            ext: vec![ExternEntry::Standard(
+                Name::from_dotted("c"),
+                "lean_array_uset".into(),
+            )],
+        };
+        let alt = |cidx: u32, x: VarId| {
+            let args = vec![Arg::Var(1), Arg::Var(2), Arg::Var(3)];
+            let set = Instr::Vdecl(x, IrType::Object, Expr::Fap(uset.clone(), args));
+            let body = FnBody {
+                instrs: vec![set],
+                term: Terminal::Ret(Arg::Var(x)),
+            };
+            let c = CtorInfo {
+                name: Name::from_dotted(["Bool.false", "Bool.true"][cidx as usize]),
+                cidx,
+                size: 0,
+                usize: 0,
+                ssize: 0,
+            };
+            Alt::Ctor(c, body)
+        };
+        let f = Decl::Fdecl {
+            name: Name::from_dotted("T.f"),
+            params: three(),
+            ty: IrType::Object,
+            body: FnBody {
+                instrs: vec![Instr::Vdecl(4, IrType::UInt8, Expr::IsShared(1))],
+                term: Terminal::Case {
+                    tid: Name::from_dotted("UInt8").into(),
+                    x: 4,
+                    x_ty: IrType::UInt8,
+                    alts: vec![alt(0, 5), alt(1, 6)],
+                },
+            },
+            info: DeclInfo {
+                sorry_dep: None,
+                max_jp: 0,
+                max_var: 6,
+            },
+        };
+        let mut decls = FxMap::default();
+        decls.insert(uset.clone(), Arc::new(ext));
+        decls.insert(f.name().clone(), Arc::new(f));
+        let set = compiled(&decls, "T.f");
+        // SAFETY: the compiled function has this signature, and the objects are live.
+        unsafe {
+            let set: extern "C" fn(Obj, usize, Obj) -> Obj = std::mem::transmute(set);
+            let a = abi::lean_alloc_array(1, 1);
+            *abi::lean_array_cptr(a) = abi::lean_box(5);
+            abi::lean_inc_ref(a);
+            let r = set(a, 0, abi::lean_box(7));
+            assert_ne!(r, a, "an array that somebody else holds was changed");
+            assert_eq!(*abi::lean_array_cptr(a), abi::lean_box(5));
+            assert_eq!(set(r, 0, abi::lean_box(9)), r, "nobody else holds this one");
         }
     }
 

@@ -1583,7 +1583,7 @@ impl InitFn<'_, '_> {
         if !decl.params().iter().all(|p| matches!(p.ty, IrType::Void)) {
             return Err(format!("initializer {f} takes parameters"));
         }
-        let res = self.t.full_app(f, &[], decl.result_type())?;
+        let res = self.t.full_app(None, f, &[], decl.result_type())?;
         self.check(res);
         Ok(res)
     }

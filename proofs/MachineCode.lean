@@ -1,11 +1,12 @@
 import Lean
 /-!
-# Machine code in place of the functions on words, floating-point numbers and arrays of them
+# Machine code in place of the functions on words, floating-point numbers and arrays
 
-Where Lean's library names a function of `lean.h` on numbers of a fixed width (`UInt8.add` is `lean_uint8_add`), on floating-point numbers or
-on arrays of bytes and of floating-point numbers, or for the difference of two natural numbers, slean's code generator writes a few
-instructions of Cranelift's in its place (spec 015 FR110, FR114, FR66). This file says what each of these instructions does, has the
-instructions of each function as the generator writes them, and proves that they give what Lean's definition gives, for all operands.
+Where Lean's library names a function of `lean.h` on numbers of a fixed width (`UInt8.add` is `lean_uint8_add`), on floating-point numbers, on
+arrays of bytes and of floating-point numbers, for a change of an `Array`, or for the difference of two natural numbers, slean's code generator
+writes a few instructions of Cranelift's in its place (spec 015 FR110, FR114, FR116, FR66). This file says what each of these instructions
+does, has the instructions of each function as the generator writes them, and proves that they give what Lean's definition gives, for all
+operands.
 
 The part between the two headings below is the generator's: `the_proved_instructions_are_the_generators` (slean-ir) writes it anew from the
 code that compiles programs, and fails where this file has something else. So these functions can't change without their proof, and the
@@ -23,7 +24,11 @@ table says only where they are:
 | `boxed` | `engines/slean-ir/src/jit/ops.rs` `Translator::box_usize_small` | `42be9e9f` |
 | `lean_float_add`, `lean_float32_minimum_number`, `lean_float_of_bits` and the others | `engines/slean-ir/src/jit/ops.rs` `Translator::float` | `64bc6e5b` |
 | `lean_float_to_uint8`, `lean_int64_to_float32`, `lean_float_to_float32` and the others | `engines/slean-ir/src/jit/ops.rs` `Translator::run` | `63b3e052` |
-| `lean_byte_array_get`, `lean_float_array_uset`, `lean_sarray_size` and the others | `engines/slean-ir/src/jit/ops.rs` `Translator::scalar_array` | `29b024a6` |
+| `lean_byte_array_get`, `lean_float_array_uset`, `lean_sarray_size` and the others | `engines/slean-ir/src/jit/ops.rs` `Translator::scalar_array` | `7c35f724` |
+| `lean_array_set` in every form | `engines/slean-ir/src/jit/ops.rs` `Translator::array_set` | `54adbac4` |
+| `lean_array_uset`, `lean_array_fset` | `engines/slean-ir/src/jit/ops.rs` `Translator::array_uset` | `0b63ba7e` |
+| `lean_array_swap` in every form | `engines/slean-ir/src/jit/ops.rs` `Translator::array_swap` | `6572b86c` |
+| `lean_array_uswap`, `lean_array_fswap` | `engines/slean-ir/src/jit/ops.rs` `Translator::array_uswap` | `c6557b47` |
 | `leaves.lean_uint8_mod` and the others | `engines/slean-ir/src/jit/leaves.rs` `Translator::leaves` | `6b176838` |
 | `leaves.lean_nat_mod`, `ofSmall.leaves.lean_nat_mod` | `engines/slean-ir/src/jit/leaves.rs` `Translator::nat_leaves` | `3eb97c5c` |
 | `Leaves`: the numbers that `leaves` is given | `engines/slean-ir/src/jit/leaves.rs` `Leaves::of` | `b4f0e579` |
@@ -31,7 +36,7 @@ table says only where they are:
 
 A function has more than one form where the generator knows something of the operand: a divisor that's a literal (`byLiteral`), a word whose
 top bit is clear (`ofMasked`), a number that this code has just boxed (`ofBoxed`), an array's index that is small (`atSmall`) or that it has
-just boxed (`atBoxed`). A remainder by a literal that only a comparison with another literal reads is that comparison (`leaves`), and no
+just boxed (`atBoxed`), and an array that nothing else holds (`heldOnce`). A remainder by a literal that only a comparison with another literal reads is that comparison (`leaves`), and no
 remainder is computed. An operation on two natural numbers has one more where it
 knows that both are small (`ofSmall`), that the first or the last one is (`ofFirstSmall`, `ofLastSmall`), and that they are one variable
 (`ofItself`). `noBorrow` is for a machine that can't choose by a subtraction's borrow.
@@ -45,8 +50,10 @@ alone (a comparison, `fmin`, `fmax`, a conversion), or as Lean's own model of a 
 and a quotient, the exact one's nearest number). For what's no number a processor may give any bits that are none: Lean has one value for
 them all, and no theorem says which bits it has in a register.
 
-**Taken for granted of arrays:** that an object is laid out as `IsScalars` says (`lean.h`'s `lean_sarray_object`) and lies below 2^63, and
-that the runtime's `lean_copy_sarray_nonlinear` gives the same array (`Copies`) and its `push` the one with an element more (`Pushes`).
+**Taken for granted of arrays:** that an object is laid out as `IsScalars` says (`lean.h`'s `lean_sarray_object`, and `lean_array_object`, whose
+elements are words) and lies below 2^63; that the runtime's copies of one give the same array (`Copies`), its `push` the one with an element more
+(`Pushes`), and what it does where there is no such element the array as it was (`Keeps`). Which arrays nothing else holds is what the first check
+of a function's code says (`proofs/ir-ownership`, `Own.once_ok`), and so is that each element is counted as often as something holds it.
 -/
 
 namespace MachineCode
@@ -88,6 +95,7 @@ def icmp_eq (a b : BitVec w) : BitVec 8 := bit (a == b)
 def icmp_ult (a b : BitVec w) : BitVec 8 := bit (a.ult b)
 def icmp_ule (a b : BitVec w) : BitVec 8 := bit (a.ule b)
 def icmp_slt (a b : BitVec w) : BitVec 8 := bit (a.slt b)
+def icmp_sgt (a b : BitVec w) : BitVec 8 := bit (b.slt a)
 def icmp_sle (a b : BitVec w) : BitVec 8 := bit (a.sle b)
 def icmp_sge (a b : BitVec w) : BitVec 8 := bit (b.sle a)
 def icmp_uge (a b : BitVec w) : BitVec 8 := bit (b.ule a)
@@ -2711,6 +2719,966 @@ def ofSmall.leaves.lean_nat_mod (v0 : BitVec 64) (rest inverse twos times : BitV
   let v11 := icmp_ule v10 v7
   return v11
 
+def lean_array_fset (lean_copy_expand_array_nonlinear : Mem → BitVec 64 → BitVec 8 → Mem × BitVec 64) (lean_dec_ref_cold : Mem → BitVec 64 → Mem) (m : Mem) (v0 : BitVec 64) (v1 : BitVec 64) (v2 : BitVec 64) : Option (Mem × BitVec 64) := do
+  let v3 := iconst 64 0x1
+  let v4 := ushr v1 v3
+  let v5 := load 32 m v0 0
+  let v6 := iconst 32 0x1
+  let v7 := icmp_eq v5 v6
+  if v7 != 0 then
+    let v8 := v0
+    let v11 := iconst 64 0x3
+    let v12 := ishl v4 v11
+    let v13 := iadd v8 v12
+    let v14 := load 64 m v13 24
+    let m := store m v2 v13 24
+    let v15 := iconst 64 0x1
+    let v16 := band v14 v15
+    if v16 != 0 then
+      return (m, v8)
+    else
+      let v17 := load 32 m v14 0
+      let v18 := iconst 32 0x1
+      let v19 := icmp_sgt v17 v18
+      if v19 != 0 then
+        let v20 := iconst 32 0xffffffff
+        let v21 := iadd v17 v20
+        let m := store m v21 v14 0
+        return (m, v8)
+      else
+        let v22 := iconst 32 0x0
+        let v23 := icmp_eq v17 v22
+        if v23 != 0 then
+          return (m, v8)
+        else
+          let m := lean_dec_ref_cold m v14
+          return (m, v8)
+  else
+    let v9 := iconst 8 0x0
+    let v10 := (lean_copy_expand_array_nonlinear m v0 v9).2
+    let m := (lean_copy_expand_array_nonlinear m v0 v9).1
+    let v8 := v10
+    let v11 := iconst 64 0x3
+    let v12 := ishl v4 v11
+    let v13 := iadd v8 v12
+    let v14 := load 64 m v13 24
+    let m := store m v2 v13 24
+    let v15 := iconst 64 0x1
+    let v16 := band v14 v15
+    if v16 != 0 then
+      return (m, v8)
+    else
+      let v17 := load 32 m v14 0
+      let v18 := iconst 32 0x1
+      let v19 := icmp_sgt v17 v18
+      if v19 != 0 then
+        let v20 := iconst 32 0xffffffff
+        let v21 := iadd v17 v20
+        let m := store m v21 v14 0
+        return (m, v8)
+      else
+        let v22 := iconst 32 0x0
+        let v23 := icmp_eq v17 v22
+        if v23 != 0 then
+          return (m, v8)
+        else
+          let m := lean_dec_ref_cold m v14
+          return (m, v8)
+
+def atBoxed.lean_array_fset (lean_copy_expand_array_nonlinear : Mem → BitVec 64 → BitVec 8 → Mem × BitVec 64) (lean_dec_ref_cold : Mem → BitVec 64 → Mem) (m : Mem) (v0 : BitVec 64) (v1 : BitVec 64) (v2 : BitVec 64) : Option (Mem × BitVec 64) := do
+  let v3 := iconst 64 0x1
+  let v4 := ishl v1 v3
+  let v5 := iconst 64 0x1
+  let _v6 := bor v4 v5
+  let v7 := load 32 m v0 0
+  let v8 := iconst 32 0x1
+  let v9 := icmp_eq v7 v8
+  if v9 != 0 then
+    let v10 := v0
+    let v13 := iconst 64 0x3
+    let v14 := ishl v1 v13
+    let v15 := iadd v10 v14
+    let v16 := load 64 m v15 24
+    let m := store m v2 v15 24
+    let v17 := iconst 64 0x1
+    let v18 := band v16 v17
+    if v18 != 0 then
+      return (m, v10)
+    else
+      let v19 := load 32 m v16 0
+      let v20 := iconst 32 0x1
+      let v21 := icmp_sgt v19 v20
+      if v21 != 0 then
+        let v22 := iconst 32 0xffffffff
+        let v23 := iadd v19 v22
+        let m := store m v23 v16 0
+        return (m, v10)
+      else
+        let v24 := iconst 32 0x0
+        let v25 := icmp_eq v19 v24
+        if v25 != 0 then
+          return (m, v10)
+        else
+          let m := lean_dec_ref_cold m v16
+          return (m, v10)
+  else
+    let v11 := iconst 8 0x0
+    let v12 := (lean_copy_expand_array_nonlinear m v0 v11).2
+    let m := (lean_copy_expand_array_nonlinear m v0 v11).1
+    let v10 := v12
+    let v13 := iconst 64 0x3
+    let v14 := ishl v1 v13
+    let v15 := iadd v10 v14
+    let v16 := load 64 m v15 24
+    let m := store m v2 v15 24
+    let v17 := iconst 64 0x1
+    let v18 := band v16 v17
+    if v18 != 0 then
+      return (m, v10)
+    else
+      let v19 := load 32 m v16 0
+      let v20 := iconst 32 0x1
+      let v21 := icmp_sgt v19 v20
+      if v21 != 0 then
+        let v22 := iconst 32 0xffffffff
+        let v23 := iadd v19 v22
+        let m := store m v23 v16 0
+        return (m, v10)
+      else
+        let v24 := iconst 32 0x0
+        let v25 := icmp_eq v19 v24
+        if v25 != 0 then
+          return (m, v10)
+        else
+          let m := lean_dec_ref_cold m v16
+          return (m, v10)
+
+def heldOnce.lean_array_fset (lean_dec_ref_cold : Mem → BitVec 64 → Mem) (m : Mem) (v0 : BitVec 64) (v1 : BitVec 64) (v2 : BitVec 64) : Option (Mem × BitVec 64) := do
+  let v3 := iconst 64 0x1
+  let v4 := ushr v1 v3
+  let v5 := iconst 64 0x3
+  let v6 := ishl v4 v5
+  let v7 := iadd v0 v6
+  let v8 := load 64 m v7 24
+  let m := store m v2 v7 24
+  let v9 := iconst 64 0x1
+  let v10 := band v8 v9
+  if v10 != 0 then
+    return (m, v0)
+  else
+    let v11 := load 32 m v8 0
+    let v12 := iconst 32 0x1
+    let v13 := icmp_sgt v11 v12
+    if v13 != 0 then
+      let v14 := iconst 32 0xffffffff
+      let v15 := iadd v11 v14
+      let m := store m v15 v8 0
+      return (m, v0)
+    else
+      let v16 := iconst 32 0x0
+      let v17 := icmp_eq v11 v16
+      if v17 != 0 then
+        return (m, v0)
+      else
+        let m := lean_dec_ref_cold m v8
+        return (m, v0)
+
+def atBoxed.heldOnce.lean_array_fset (lean_dec_ref_cold : Mem → BitVec 64 → Mem) (m : Mem) (v0 : BitVec 64) (v1 : BitVec 64) (v2 : BitVec 64) : Option (Mem × BitVec 64) := do
+  let v3 := iconst 64 0x1
+  let v4 := ishl v1 v3
+  let v5 := iconst 64 0x1
+  let _v6 := bor v4 v5
+  let v7 := iconst 64 0x3
+  let v8 := ishl v1 v7
+  let v9 := iadd v0 v8
+  let v10 := load 64 m v9 24
+  let m := store m v2 v9 24
+  let v11 := iconst 64 0x1
+  let v12 := band v10 v11
+  if v12 != 0 then
+    return (m, v0)
+  else
+    let v13 := load 32 m v10 0
+    let v14 := iconst 32 0x1
+    let v15 := icmp_sgt v13 v14
+    if v15 != 0 then
+      let v16 := iconst 32 0xffffffff
+      let v17 := iadd v13 v16
+      let m := store m v17 v10 0
+      return (m, v0)
+    else
+      let v18 := iconst 32 0x0
+      let v19 := icmp_eq v13 v18
+      if v19 != 0 then
+        return (m, v0)
+      else
+        let m := lean_dec_ref_cold m v10
+        return (m, v0)
+
+def lean_array_uset (lean_copy_expand_array_nonlinear : Mem → BitVec 64 → BitVec 8 → Mem × BitVec 64) (lean_dec_ref_cold : Mem → BitVec 64 → Mem) (m : Mem) (v0 : BitVec 64) (v1 : BitVec 64) (v2 : BitVec 64) : Option (Mem × BitVec 64) := do
+  let v3 := load 32 m v0 0
+  let v4 := iconst 32 0x1
+  let v5 := icmp_eq v3 v4
+  if v5 != 0 then
+    let v6 := v0
+    let v9 := iconst 64 0x3
+    let v10 := ishl v1 v9
+    let v11 := iadd v6 v10
+    let v12 := load 64 m v11 24
+    let m := store m v2 v11 24
+    let v13 := iconst 64 0x1
+    let v14 := band v12 v13
+    if v14 != 0 then
+      return (m, v6)
+    else
+      let v15 := load 32 m v12 0
+      let v16 := iconst 32 0x1
+      let v17 := icmp_sgt v15 v16
+      if v17 != 0 then
+        let v18 := iconst 32 0xffffffff
+        let v19 := iadd v15 v18
+        let m := store m v19 v12 0
+        return (m, v6)
+      else
+        let v20 := iconst 32 0x0
+        let v21 := icmp_eq v15 v20
+        if v21 != 0 then
+          return (m, v6)
+        else
+          let m := lean_dec_ref_cold m v12
+          return (m, v6)
+  else
+    let v7 := iconst 8 0x0
+    let v8 := (lean_copy_expand_array_nonlinear m v0 v7).2
+    let m := (lean_copy_expand_array_nonlinear m v0 v7).1
+    let v6 := v8
+    let v9 := iconst 64 0x3
+    let v10 := ishl v1 v9
+    let v11 := iadd v6 v10
+    let v12 := load 64 m v11 24
+    let m := store m v2 v11 24
+    let v13 := iconst 64 0x1
+    let v14 := band v12 v13
+    if v14 != 0 then
+      return (m, v6)
+    else
+      let v15 := load 32 m v12 0
+      let v16 := iconst 32 0x1
+      let v17 := icmp_sgt v15 v16
+      if v17 != 0 then
+        let v18 := iconst 32 0xffffffff
+        let v19 := iadd v15 v18
+        let m := store m v19 v12 0
+        return (m, v6)
+      else
+        let v20 := iconst 32 0x0
+        let v21 := icmp_eq v15 v20
+        if v21 != 0 then
+          return (m, v6)
+        else
+          let m := lean_dec_ref_cold m v12
+          return (m, v6)
+
+def heldOnce.lean_array_uset (lean_dec_ref_cold : Mem → BitVec 64 → Mem) (m : Mem) (v0 : BitVec 64) (v1 : BitVec 64) (v2 : BitVec 64) : Option (Mem × BitVec 64) := do
+  let v3 := iconst 64 0x3
+  let v4 := ishl v1 v3
+  let v5 := iadd v0 v4
+  let v6 := load 64 m v5 24
+  let m := store m v2 v5 24
+  let v7 := iconst 64 0x1
+  let v8 := band v6 v7
+  if v8 != 0 then
+    return (m, v0)
+  else
+    let v9 := load 32 m v6 0
+    let v10 := iconst 32 0x1
+    let v11 := icmp_sgt v9 v10
+    if v11 != 0 then
+      let v12 := iconst 32 0xffffffff
+      let v13 := iadd v9 v12
+      let m := store m v13 v6 0
+      return (m, v0)
+    else
+      let v14 := iconst 32 0x0
+      let v15 := icmp_eq v9 v14
+      if v15 != 0 then
+        return (m, v0)
+      else
+        let m := lean_dec_ref_cold m v6
+        return (m, v0)
+
+def lean_array_set (lean_array_set_panic : Mem → BitVec 64 → BitVec 64 → Mem × BitVec 64) (lean_copy_expand_array_nonlinear : Mem → BitVec 64 → BitVec 8 → Mem × BitVec 64) (lean_dec_ref_cold : Mem → BitVec 64 → Mem) (m : Mem) (v0 : BitVec 64) (v1 : BitVec 64) (v2 : BitVec 64) : Option (Mem × BitVec 64) := do
+  let v4 := iconst 64 0x1
+  let v5 := band v1 v4
+  if v5 != 0 then
+    let v6 := iconst 64 0x1
+    let v7 := ushr v1 v6
+    let v8 := load 64 m v0 8
+    let v9 := icmp_ult v7 v8
+    if v9 != 0 then
+      let v10 := load 32 m v0 0
+      let v11 := iconst 32 0x1
+      let v12 := icmp_eq v10 v11
+      if v12 != 0 then
+        let v13 := v0
+        let v16 := iconst 64 0x3
+        let v17 := ishl v7 v16
+        let v18 := iadd v13 v17
+        let v19 := load 64 m v18 24
+        let m := store m v2 v18 24
+        let v20 := iconst 64 0x1
+        let v21 := band v19 v20
+        if v21 != 0 then
+          let v3 := v13
+          return (m, v3)
+        else
+          let v22 := load 32 m v19 0
+          let v23 := iconst 32 0x1
+          let v24 := icmp_sgt v22 v23
+          if v24 != 0 then
+            let v25 := iconst 32 0xffffffff
+            let v26 := iadd v22 v25
+            let m := store m v26 v19 0
+            let v3 := v13
+            return (m, v3)
+          else
+            let v27 := iconst 32 0x0
+            let v28 := icmp_eq v22 v27
+            if v28 != 0 then
+              let v3 := v13
+              return (m, v3)
+            else
+              let m := lean_dec_ref_cold m v19
+              let v3 := v13
+              return (m, v3)
+      else
+        let v14 := iconst 8 0x0
+        let v15 := (lean_copy_expand_array_nonlinear m v0 v14).2
+        let m := (lean_copy_expand_array_nonlinear m v0 v14).1
+        let v13 := v15
+        let v16 := iconst 64 0x3
+        let v17 := ishl v7 v16
+        let v18 := iadd v13 v17
+        let v19 := load 64 m v18 24
+        let m := store m v2 v18 24
+        let v20 := iconst 64 0x1
+        let v21 := band v19 v20
+        if v21 != 0 then
+          let v3 := v13
+          return (m, v3)
+        else
+          let v22 := load 32 m v19 0
+          let v23 := iconst 32 0x1
+          let v24 := icmp_sgt v22 v23
+          if v24 != 0 then
+            let v25 := iconst 32 0xffffffff
+            let v26 := iadd v22 v25
+            let m := store m v26 v19 0
+            let v3 := v13
+            return (m, v3)
+          else
+            let v27 := iconst 32 0x0
+            let v28 := icmp_eq v22 v27
+            if v28 != 0 then
+              let v3 := v13
+              return (m, v3)
+            else
+              let m := lean_dec_ref_cold m v19
+              let v3 := v13
+              return (m, v3)
+    else
+      let v29 := (lean_array_set_panic m v0 v2).2
+      let m := (lean_array_set_panic m v0 v2).1
+      let v3 := v29
+      return (m, v3)
+  else
+    let v29 := (lean_array_set_panic m v0 v2).2
+    let m := (lean_array_set_panic m v0 v2).1
+    let v3 := v29
+    return (m, v3)
+
+def atSmall.lean_array_set (lean_array_set_panic : Mem → BitVec 64 → BitVec 64 → Mem × BitVec 64) (lean_copy_expand_array_nonlinear : Mem → BitVec 64 → BitVec 8 → Mem × BitVec 64) (lean_dec_ref_cold : Mem → BitVec 64 → Mem) (m : Mem) (v0 : BitVec 64) (v1 : BitVec 64) (v2 : BitVec 64) : Option (Mem × BitVec 64) := do
+  let v4 := iconst 64 0x1
+  let v5 := ushr v1 v4
+  let v6 := load 64 m v0 8
+  let v7 := icmp_ult v5 v6
+  if v7 != 0 then
+    let v8 := load 32 m v0 0
+    let v9 := iconst 32 0x1
+    let v10 := icmp_eq v8 v9
+    if v10 != 0 then
+      let v11 := v0
+      let v14 := iconst 64 0x3
+      let v15 := ishl v5 v14
+      let v16 := iadd v11 v15
+      let v17 := load 64 m v16 24
+      let m := store m v2 v16 24
+      let v18 := iconst 64 0x1
+      let v19 := band v17 v18
+      if v19 != 0 then
+        let v3 := v11
+        return (m, v3)
+      else
+        let v20 := load 32 m v17 0
+        let v21 := iconst 32 0x1
+        let v22 := icmp_sgt v20 v21
+        if v22 != 0 then
+          let v23 := iconst 32 0xffffffff
+          let v24 := iadd v20 v23
+          let m := store m v24 v17 0
+          let v3 := v11
+          return (m, v3)
+        else
+          let v25 := iconst 32 0x0
+          let v26 := icmp_eq v20 v25
+          if v26 != 0 then
+            let v3 := v11
+            return (m, v3)
+          else
+            let m := lean_dec_ref_cold m v17
+            let v3 := v11
+            return (m, v3)
+    else
+      let v12 := iconst 8 0x0
+      let v13 := (lean_copy_expand_array_nonlinear m v0 v12).2
+      let m := (lean_copy_expand_array_nonlinear m v0 v12).1
+      let v11 := v13
+      let v14 := iconst 64 0x3
+      let v15 := ishl v5 v14
+      let v16 := iadd v11 v15
+      let v17 := load 64 m v16 24
+      let m := store m v2 v16 24
+      let v18 := iconst 64 0x1
+      let v19 := band v17 v18
+      if v19 != 0 then
+        let v3 := v11
+        return (m, v3)
+      else
+        let v20 := load 32 m v17 0
+        let v21 := iconst 32 0x1
+        let v22 := icmp_sgt v20 v21
+        if v22 != 0 then
+          let v23 := iconst 32 0xffffffff
+          let v24 := iadd v20 v23
+          let m := store m v24 v17 0
+          let v3 := v11
+          return (m, v3)
+        else
+          let v25 := iconst 32 0x0
+          let v26 := icmp_eq v20 v25
+          if v26 != 0 then
+            let v3 := v11
+            return (m, v3)
+          else
+            let m := lean_dec_ref_cold m v17
+            let v3 := v11
+            return (m, v3)
+  else
+    let v27 := (lean_array_set_panic m v0 v2).2
+    let m := (lean_array_set_panic m v0 v2).1
+    let v3 := v27
+    return (m, v3)
+
+def atBoxed.lean_array_set (lean_array_set_panic : Mem → BitVec 64 → BitVec 64 → Mem × BitVec 64) (lean_copy_expand_array_nonlinear : Mem → BitVec 64 → BitVec 8 → Mem × BitVec 64) (lean_dec_ref_cold : Mem → BitVec 64 → Mem) (m : Mem) (v0 : BitVec 64) (v1 : BitVec 64) (v2 : BitVec 64) : Option (Mem × BitVec 64) := do
+  let v3 := iconst 64 0x1
+  let v4 := ishl v1 v3
+  let v5 := iconst 64 0x1
+  let v6 := bor v4 v5
+  let v8 := iconst 64 0x1
+  let v9 := band v6 v8
+  if v9 != 0 then
+    let v10 := load 64 m v0 8
+    let v11 := icmp_ult v1 v10
+    if v11 != 0 then
+      let v12 := load 32 m v0 0
+      let v13 := iconst 32 0x1
+      let v14 := icmp_eq v12 v13
+      if v14 != 0 then
+        let v15 := v0
+        let v18 := iconst 64 0x3
+        let v19 := ishl v1 v18
+        let v20 := iadd v15 v19
+        let v21 := load 64 m v20 24
+        let m := store m v2 v20 24
+        let v22 := iconst 64 0x1
+        let v23 := band v21 v22
+        if v23 != 0 then
+          let v7 := v15
+          return (m, v7)
+        else
+          let v24 := load 32 m v21 0
+          let v25 := iconst 32 0x1
+          let v26 := icmp_sgt v24 v25
+          if v26 != 0 then
+            let v27 := iconst 32 0xffffffff
+            let v28 := iadd v24 v27
+            let m := store m v28 v21 0
+            let v7 := v15
+            return (m, v7)
+          else
+            let v29 := iconst 32 0x0
+            let v30 := icmp_eq v24 v29
+            if v30 != 0 then
+              let v7 := v15
+              return (m, v7)
+            else
+              let m := lean_dec_ref_cold m v21
+              let v7 := v15
+              return (m, v7)
+      else
+        let v16 := iconst 8 0x0
+        let v17 := (lean_copy_expand_array_nonlinear m v0 v16).2
+        let m := (lean_copy_expand_array_nonlinear m v0 v16).1
+        let v15 := v17
+        let v18 := iconst 64 0x3
+        let v19 := ishl v1 v18
+        let v20 := iadd v15 v19
+        let v21 := load 64 m v20 24
+        let m := store m v2 v20 24
+        let v22 := iconst 64 0x1
+        let v23 := band v21 v22
+        if v23 != 0 then
+          let v7 := v15
+          return (m, v7)
+        else
+          let v24 := load 32 m v21 0
+          let v25 := iconst 32 0x1
+          let v26 := icmp_sgt v24 v25
+          if v26 != 0 then
+            let v27 := iconst 32 0xffffffff
+            let v28 := iadd v24 v27
+            let m := store m v28 v21 0
+            let v7 := v15
+            return (m, v7)
+          else
+            let v29 := iconst 32 0x0
+            let v30 := icmp_eq v24 v29
+            if v30 != 0 then
+              let v7 := v15
+              return (m, v7)
+            else
+              let m := lean_dec_ref_cold m v21
+              let v7 := v15
+              return (m, v7)
+    else
+      let v31 := (lean_array_set_panic m v0 v2).2
+      let m := (lean_array_set_panic m v0 v2).1
+      let v7 := v31
+      return (m, v7)
+  else
+    let v31 := (lean_array_set_panic m v0 v2).2
+    let m := (lean_array_set_panic m v0 v2).1
+    let v7 := v31
+    return (m, v7)
+
+def heldOnce.lean_array_set (lean_array_set_panic : Mem → BitVec 64 → BitVec 64 → Mem × BitVec 64) (lean_dec_ref_cold : Mem → BitVec 64 → Mem) (m : Mem) (v0 : BitVec 64) (v1 : BitVec 64) (v2 : BitVec 64) : Option (Mem × BitVec 64) := do
+  let v4 := iconst 64 0x1
+  let v5 := band v1 v4
+  if v5 != 0 then
+    let v6 := iconst 64 0x1
+    let v7 := ushr v1 v6
+    let v8 := load 64 m v0 8
+    let v9 := icmp_ult v7 v8
+    if v9 != 0 then
+      let v10 := iconst 64 0x3
+      let v11 := ishl v7 v10
+      let v12 := iadd v0 v11
+      let v13 := load 64 m v12 24
+      let m := store m v2 v12 24
+      let v14 := iconst 64 0x1
+      let v15 := band v13 v14
+      if v15 != 0 then
+        let v3 := v0
+        return (m, v3)
+      else
+        let v16 := load 32 m v13 0
+        let v17 := iconst 32 0x1
+        let v18 := icmp_sgt v16 v17
+        if v18 != 0 then
+          let v19 := iconst 32 0xffffffff
+          let v20 := iadd v16 v19
+          let m := store m v20 v13 0
+          let v3 := v0
+          return (m, v3)
+        else
+          let v21 := iconst 32 0x0
+          let v22 := icmp_eq v16 v21
+          if v22 != 0 then
+            let v3 := v0
+            return (m, v3)
+          else
+            let m := lean_dec_ref_cold m v13
+            let v3 := v0
+            return (m, v3)
+    else
+      let v23 := (lean_array_set_panic m v0 v2).2
+      let m := (lean_array_set_panic m v0 v2).1
+      let v3 := v23
+      return (m, v3)
+  else
+    let v23 := (lean_array_set_panic m v0 v2).2
+    let m := (lean_array_set_panic m v0 v2).1
+    let v3 := v23
+    return (m, v3)
+
+def atSmall.heldOnce.lean_array_set (lean_array_set_panic : Mem → BitVec 64 → BitVec 64 → Mem × BitVec 64) (lean_dec_ref_cold : Mem → BitVec 64 → Mem) (m : Mem) (v0 : BitVec 64) (v1 : BitVec 64) (v2 : BitVec 64) : Option (Mem × BitVec 64) := do
+  let v4 := iconst 64 0x1
+  let v5 := ushr v1 v4
+  let v6 := load 64 m v0 8
+  let v7 := icmp_ult v5 v6
+  if v7 != 0 then
+    let v8 := iconst 64 0x3
+    let v9 := ishl v5 v8
+    let v10 := iadd v0 v9
+    let v11 := load 64 m v10 24
+    let m := store m v2 v10 24
+    let v12 := iconst 64 0x1
+    let v13 := band v11 v12
+    if v13 != 0 then
+      let v3 := v0
+      return (m, v3)
+    else
+      let v14 := load 32 m v11 0
+      let v15 := iconst 32 0x1
+      let v16 := icmp_sgt v14 v15
+      if v16 != 0 then
+        let v17 := iconst 32 0xffffffff
+        let v18 := iadd v14 v17
+        let m := store m v18 v11 0
+        let v3 := v0
+        return (m, v3)
+      else
+        let v19 := iconst 32 0x0
+        let v20 := icmp_eq v14 v19
+        if v20 != 0 then
+          let v3 := v0
+          return (m, v3)
+        else
+          let m := lean_dec_ref_cold m v11
+          let v3 := v0
+          return (m, v3)
+  else
+    let v21 := (lean_array_set_panic m v0 v2).2
+    let m := (lean_array_set_panic m v0 v2).1
+    let v3 := v21
+    return (m, v3)
+
+def atBoxed.heldOnce.lean_array_set (lean_array_set_panic : Mem → BitVec 64 → BitVec 64 → Mem × BitVec 64) (lean_dec_ref_cold : Mem → BitVec 64 → Mem) (m : Mem) (v0 : BitVec 64) (v1 : BitVec 64) (v2 : BitVec 64) : Option (Mem × BitVec 64) := do
+  let v3 := iconst 64 0x1
+  let v4 := ishl v1 v3
+  let v5 := iconst 64 0x1
+  let v6 := bor v4 v5
+  let v8 := iconst 64 0x1
+  let v9 := band v6 v8
+  if v9 != 0 then
+    let v10 := load 64 m v0 8
+    let v11 := icmp_ult v1 v10
+    if v11 != 0 then
+      let v12 := iconst 64 0x3
+      let v13 := ishl v1 v12
+      let v14 := iadd v0 v13
+      let v15 := load 64 m v14 24
+      let m := store m v2 v14 24
+      let v16 := iconst 64 0x1
+      let v17 := band v15 v16
+      if v17 != 0 then
+        let v7 := v0
+        return (m, v7)
+      else
+        let v18 := load 32 m v15 0
+        let v19 := iconst 32 0x1
+        let v20 := icmp_sgt v18 v19
+        if v20 != 0 then
+          let v21 := iconst 32 0xffffffff
+          let v22 := iadd v18 v21
+          let m := store m v22 v15 0
+          let v7 := v0
+          return (m, v7)
+        else
+          let v23 := iconst 32 0x0
+          let v24 := icmp_eq v18 v23
+          if v24 != 0 then
+            let v7 := v0
+            return (m, v7)
+          else
+            let m := lean_dec_ref_cold m v15
+            let v7 := v0
+            return (m, v7)
+    else
+      let v25 := (lean_array_set_panic m v0 v2).2
+      let m := (lean_array_set_panic m v0 v2).1
+      let v7 := v25
+      return (m, v7)
+  else
+    let v25 := (lean_array_set_panic m v0 v2).2
+    let m := (lean_array_set_panic m v0 v2).1
+    let v7 := v25
+    return (m, v7)
+
+def lean_array_fswap (lean_copy_expand_array_nonlinear : Mem → BitVec 64 → BitVec 8 → Mem × BitVec 64) (m : Mem) (v0 : BitVec 64) (v1 : BitVec 64) (v2 : BitVec 64) : Option (Mem × BitVec 64) := do
+  let v3 := iconst 64 0x1
+  let v4 := ushr v1 v3
+  let v5 := iconst 64 0x1
+  let v6 := ushr v2 v5
+  let v7 := load 32 m v0 0
+  let v8 := iconst 32 0x1
+  let v9 := icmp_eq v7 v8
+  if v9 != 0 then
+    let v10 := v0
+    let v13 := iconst 64 0x3
+    let v14 := ishl v4 v13
+    let v15 := iconst 64 0x3
+    let v16 := ishl v6 v15
+    let v17 := iadd v10 v14
+    let v18 := iadd v10 v16
+    let v19 := load 64 m v17 24
+    let v20 := load 64 m v18 24
+    let m := store m v20 v17 24
+    let m := store m v19 v18 24
+    return (m, v10)
+  else
+    let v11 := iconst 8 0x0
+    let v12 := (lean_copy_expand_array_nonlinear m v0 v11).2
+    let m := (lean_copy_expand_array_nonlinear m v0 v11).1
+    let v10 := v12
+    let v13 := iconst 64 0x3
+    let v14 := ishl v4 v13
+    let v15 := iconst 64 0x3
+    let v16 := ishl v6 v15
+    let v17 := iadd v10 v14
+    let v18 := iadd v10 v16
+    let v19 := load 64 m v17 24
+    let v20 := load 64 m v18 24
+    let m := store m v20 v17 24
+    let m := store m v19 v18 24
+    return (m, v10)
+
+def heldOnce.lean_array_fswap (m : Mem) (v0 : BitVec 64) (v1 : BitVec 64) (v2 : BitVec 64) : Option (Mem × BitVec 64) := do
+  let v3 := iconst 64 0x1
+  let v4 := ushr v1 v3
+  let v5 := iconst 64 0x1
+  let v6 := ushr v2 v5
+  let v7 := iconst 64 0x3
+  let v8 := ishl v4 v7
+  let v9 := iconst 64 0x3
+  let v10 := ishl v6 v9
+  let v11 := iadd v0 v8
+  let v12 := iadd v0 v10
+  let v13 := load 64 m v11 24
+  let v14 := load 64 m v12 24
+  let m := store m v14 v11 24
+  let m := store m v13 v12 24
+  return (m, v0)
+
+def lean_array_uswap (lean_copy_expand_array_nonlinear : Mem → BitVec 64 → BitVec 8 → Mem × BitVec 64) (m : Mem) (v0 : BitVec 64) (v1 : BitVec 64) (v2 : BitVec 64) : Option (Mem × BitVec 64) := do
+  let v3 := load 32 m v0 0
+  let v4 := iconst 32 0x1
+  let v5 := icmp_eq v3 v4
+  if v5 != 0 then
+    let v6 := v0
+    let v9 := iconst 64 0x3
+    let v10 := ishl v1 v9
+    let v11 := iconst 64 0x3
+    let v12 := ishl v2 v11
+    let v13 := iadd v6 v10
+    let v14 := iadd v6 v12
+    let v15 := load 64 m v13 24
+    let v16 := load 64 m v14 24
+    let m := store m v16 v13 24
+    let m := store m v15 v14 24
+    return (m, v6)
+  else
+    let v7 := iconst 8 0x0
+    let v8 := (lean_copy_expand_array_nonlinear m v0 v7).2
+    let m := (lean_copy_expand_array_nonlinear m v0 v7).1
+    let v6 := v8
+    let v9 := iconst 64 0x3
+    let v10 := ishl v1 v9
+    let v11 := iconst 64 0x3
+    let v12 := ishl v2 v11
+    let v13 := iadd v6 v10
+    let v14 := iadd v6 v12
+    let v15 := load 64 m v13 24
+    let v16 := load 64 m v14 24
+    let m := store m v16 v13 24
+    let m := store m v15 v14 24
+    return (m, v6)
+
+def heldOnce.lean_array_uswap (m : Mem) (v0 : BitVec 64) (v1 : BitVec 64) (v2 : BitVec 64) : Option (Mem × BitVec 64) := do
+  let v3 := iconst 64 0x3
+  let v4 := ishl v1 v3
+  let v5 := iconst 64 0x3
+  let v6 := ishl v2 v5
+  let v7 := iadd v0 v4
+  let v8 := iadd v0 v6
+  let v9 := load 64 m v7 24
+  let v10 := load 64 m v8 24
+  let m := store m v10 v7 24
+  let m := store m v9 v8 24
+  return (m, v0)
+
+def lean_array_swap (lean_copy_expand_array_nonlinear : Mem → BitVec 64 → BitVec 8 → Mem × BitVec 64) (m : Mem) (v0 : BitVec 64) (v1 : BitVec 64) (v2 : BitVec 64) : Option (Mem × BitVec 64) := do
+  let v4 := band v1 v2
+  let v5 := iconst 64 0x1
+  let v6 := band v4 v5
+  if v6 != 0 then
+    let v7 := iconst 64 0x1
+    let v8 := ushr v1 v7
+    let v9 := iconst 64 0x1
+    let v10 := ushr v2 v9
+    let v11 := load 64 m v0 8
+    let v12 := icmp_ult v8 v11
+    let v13 := icmp_ult v10 v11
+    let v14 := band v12 v13
+    if v14 != 0 then
+      let v15 := load 32 m v0 0
+      let v16 := iconst 32 0x1
+      let v17 := icmp_eq v15 v16
+      if v17 != 0 then
+        let v18 := v0
+        let v21 := iconst 64 0x3
+        let v22 := ishl v8 v21
+        let v23 := iconst 64 0x3
+        let v24 := ishl v10 v23
+        let v25 := iadd v18 v22
+        let v26 := iadd v18 v24
+        let v27 := load 64 m v25 24
+        let v28 := load 64 m v26 24
+        let m := store m v28 v25 24
+        let m := store m v27 v26 24
+        let v3 := v18
+        return (m, v3)
+      else
+        let v19 := iconst 8 0x0
+        let v20 := (lean_copy_expand_array_nonlinear m v0 v19).2
+        let m := (lean_copy_expand_array_nonlinear m v0 v19).1
+        let v18 := v20
+        let v21 := iconst 64 0x3
+        let v22 := ishl v8 v21
+        let v23 := iconst 64 0x3
+        let v24 := ishl v10 v23
+        let v25 := iadd v18 v22
+        let v26 := iadd v18 v24
+        let v27 := load 64 m v25 24
+        let v28 := load 64 m v26 24
+        let m := store m v28 v25 24
+        let m := store m v27 v26 24
+        let v3 := v18
+        return (m, v3)
+    else
+      let v3 := v0
+      return (m, v3)
+  else
+    let v3 := v0
+    return (m, v3)
+
+def atSmall.lean_array_swap (lean_copy_expand_array_nonlinear : Mem → BitVec 64 → BitVec 8 → Mem × BitVec 64) (m : Mem) (v0 : BitVec 64) (v1 : BitVec 64) (v2 : BitVec 64) : Option (Mem × BitVec 64) := do
+  let v4 := iconst 64 0x1
+  let v5 := ushr v1 v4
+  let v6 := iconst 64 0x1
+  let v7 := ushr v2 v6
+  let v8 := load 64 m v0 8
+  let v9 := icmp_ult v5 v8
+  let v10 := icmp_ult v7 v8
+  let v11 := band v9 v10
+  if v11 != 0 then
+    let v12 := load 32 m v0 0
+    let v13 := iconst 32 0x1
+    let v14 := icmp_eq v12 v13
+    if v14 != 0 then
+      let v15 := v0
+      let v18 := iconst 64 0x3
+      let v19 := ishl v5 v18
+      let v20 := iconst 64 0x3
+      let v21 := ishl v7 v20
+      let v22 := iadd v15 v19
+      let v23 := iadd v15 v21
+      let v24 := load 64 m v22 24
+      let v25 := load 64 m v23 24
+      let m := store m v25 v22 24
+      let m := store m v24 v23 24
+      let v3 := v15
+      return (m, v3)
+    else
+      let v16 := iconst 8 0x0
+      let v17 := (lean_copy_expand_array_nonlinear m v0 v16).2
+      let m := (lean_copy_expand_array_nonlinear m v0 v16).1
+      let v15 := v17
+      let v18 := iconst 64 0x3
+      let v19 := ishl v5 v18
+      let v20 := iconst 64 0x3
+      let v21 := ishl v7 v20
+      let v22 := iadd v15 v19
+      let v23 := iadd v15 v21
+      let v24 := load 64 m v22 24
+      let v25 := load 64 m v23 24
+      let m := store m v25 v22 24
+      let m := store m v24 v23 24
+      let v3 := v15
+      return (m, v3)
+  else
+    let v3 := v0
+    return (m, v3)
+
+def heldOnce.lean_array_swap (m : Mem) (v0 : BitVec 64) (v1 : BitVec 64) (v2 : BitVec 64) : Option (Mem × BitVec 64) := do
+  let v4 := band v1 v2
+  let v5 := iconst 64 0x1
+  let v6 := band v4 v5
+  if v6 != 0 then
+    let v7 := iconst 64 0x1
+    let v8 := ushr v1 v7
+    let v9 := iconst 64 0x1
+    let v10 := ushr v2 v9
+    let v11 := load 64 m v0 8
+    let v12 := icmp_ult v8 v11
+    let v13 := icmp_ult v10 v11
+    let v14 := band v12 v13
+    if v14 != 0 then
+      let v15 := iconst 64 0x3
+      let v16 := ishl v8 v15
+      let v17 := iconst 64 0x3
+      let v18 := ishl v10 v17
+      let v19 := iadd v0 v16
+      let v20 := iadd v0 v18
+      let v21 := load 64 m v19 24
+      let v22 := load 64 m v20 24
+      let m := store m v22 v19 24
+      let m := store m v21 v20 24
+      let v3 := v0
+      return (m, v3)
+    else
+      let v3 := v0
+      return (m, v3)
+  else
+    let v3 := v0
+    return (m, v3)
+
+def atSmall.heldOnce.lean_array_swap (m : Mem) (v0 : BitVec 64) (v1 : BitVec 64) (v2 : BitVec 64) : Option (Mem × BitVec 64) := do
+  let v4 := iconst 64 0x1
+  let v5 := ushr v1 v4
+  let v6 := iconst 64 0x1
+  let v7 := ushr v2 v6
+  let v8 := load 64 m v0 8
+  let v9 := icmp_ult v5 v8
+  let v10 := icmp_ult v7 v8
+  let v11 := band v9 v10
+  if v11 != 0 then
+    let v12 := iconst 64 0x3
+    let v13 := ishl v5 v12
+    let v14 := iconst 64 0x3
+    let v15 := ishl v7 v14
+    let v16 := iadd v0 v13
+    let v17 := iadd v0 v15
+    let v18 := load 64 m v16 24
+    let v19 := load 64 m v17 24
+    let m := store m v19 v16 24
+    let m := store m v18 v17 24
+    let v3 := v0
+    return (m, v3)
+  else
+    let v3 := v0
+    return (m, v3)
+
 def lean_sarray_size (m : Mem) (v0 : BitVec 64) : Option (BitVec 64) := do
   let v1 := load 64 m v0 8
   return v1
@@ -2841,6 +3809,22 @@ def atBoxed.lean_byte_array_fset (lean_copy_sarray_nonlinear : Mem → BitVec 64
     let m := store m v2 v13 24
     return (m, v10)
 
+def heldOnce.lean_byte_array_fset (m : Mem) (v0 : BitVec 64) (v1 : BitVec 64) (v2 : BitVec 8) : Option (Mem × BitVec 64) := do
+  let v3 := iconst 64 0x1
+  let v4 := ushr v1 v3
+  let v5 := iadd v0 v4
+  let m := store m v2 v5 24
+  return (m, v0)
+
+def atBoxed.heldOnce.lean_byte_array_fset (m : Mem) (v0 : BitVec 64) (v1 : BitVec 64) (v2 : BitVec 8) : Option (Mem × BitVec 64) := do
+  let v3 := iconst 64 0x1
+  let v4 := ishl v1 v3
+  let v5 := iconst 64 0x1
+  let _v6 := bor v4 v5
+  let v7 := iadd v0 v1
+  let m := store m v2 v7 24
+  return (m, v0)
+
 def lean_byte_array_uset (lean_copy_sarray_nonlinear : Mem → BitVec 64 → BitVec 64 → Mem × BitVec 64) (m : Mem) (v0 : BitVec 64) (v1 : BitVec 64) (v2 : BitVec 8) : Option (Mem × BitVec 64) := do
   let v3 := load 32 m v0 0
   let v4 := iconst 32 0x1
@@ -2858,6 +3842,11 @@ def lean_byte_array_uset (lean_copy_sarray_nonlinear : Mem → BitVec 64 → Bit
     let v9 := iadd v6 v1
     let m := store m v2 v9 24
     return (m, v6)
+
+def heldOnce.lean_byte_array_uset (m : Mem) (v0 : BitVec 64) (v1 : BitVec 64) (v2 : BitVec 8) : Option (Mem × BitVec 64) := do
+  let v3 := iadd v0 v1
+  let m := store m v2 v3 24
+  return (m, v0)
 
 def lean_byte_array_set (lean_copy_sarray_nonlinear : Mem → BitVec 64 → BitVec 64 → Mem × BitVec 64) (m : Mem) (v0 : BitVec 64) (v1 : BitVec 64) (v2 : BitVec 8) : Option (Mem × BitVec 64) := do
   let v3 := iconst 64 0x1
@@ -2953,6 +3942,58 @@ def atBoxed.lean_byte_array_set (lean_copy_sarray_nonlinear : Mem → BitVec 64 
     let v13 := v0
     return (m, v13)
 
+def heldOnce.lean_byte_array_set (m : Mem) (v0 : BitVec 64) (v1 : BitVec 64) (v2 : BitVec 8) : Option (Mem × BitVec 64) := do
+  let v3 := iconst 64 0x1
+  let v4 := ushr v1 v3
+  let v5 := load 64 m v0 8
+  let v6 := icmp_ult v4 v5
+  let v7 := iconst 64 0x1
+  let v8 := band v1 v7
+  let v9 := uextend 64 v6
+  let v10 := band v8 v9
+  if v10 != 0 then
+    let v12 := iadd v0 v4
+    let m := store m v2 v12 24
+    let v11 := v0
+    return (m, v11)
+  else
+    let v11 := v0
+    return (m, v11)
+
+def atSmall.heldOnce.lean_byte_array_set (m : Mem) (v0 : BitVec 64) (v1 : BitVec 64) (v2 : BitVec 8) : Option (Mem × BitVec 64) := do
+  let v3 := iconst 64 0x1
+  let v4 := ushr v1 v3
+  let v5 := load 64 m v0 8
+  let v6 := icmp_ult v4 v5
+  if v6 != 0 then
+    let v8 := iadd v0 v4
+    let m := store m v2 v8 24
+    let v7 := v0
+    return (m, v7)
+  else
+    let v7 := v0
+    return (m, v7)
+
+def atBoxed.heldOnce.lean_byte_array_set (m : Mem) (v0 : BitVec 64) (v1 : BitVec 64) (v2 : BitVec 8) : Option (Mem × BitVec 64) := do
+  let v3 := iconst 64 0x1
+  let v4 := ishl v1 v3
+  let v5 := iconst 64 0x1
+  let v6 := bor v4 v5
+  let v7 := load 64 m v0 8
+  let v8 := icmp_ult v1 v7
+  let v9 := iconst 64 0x1
+  let v10 := band v6 v9
+  let v11 := uextend 64 v8
+  let v12 := band v10 v11
+  if v12 != 0 then
+    let v14 := iadd v0 v1
+    let m := store m v2 v14 24
+    let v13 := v0
+    return (m, v13)
+  else
+    let v13 := v0
+    return (m, v13)
+
 def lean_byte_array_push (lean_byte_array_push : Mem → BitVec 64 → BitVec 8 → Mem × BitVec 64) (m : Mem) (v0 : BitVec 64) (v1 : BitVec 8) : Option (Mem × BitVec 64) := do
   let v2 := load 32 m v0 0
   let v3 := iconst 32 0x1
@@ -2974,6 +4015,24 @@ def lean_byte_array_push (lean_byte_array_push : Mem → BitVec 64 → BitVec 8 
     let m := (lean_byte_array_push m v0 v1).1
     let v9 := v13
     return (m, v9)
+
+def heldOnce.lean_byte_array_push (lean_byte_array_push : Mem → BitVec 64 → BitVec 8 → Mem × BitVec 64) (m : Mem) (v0 : BitVec 64) (v1 : BitVec 8) : Option (Mem × BitVec 64) := do
+  let v2 := load 64 m v0 8
+  let v3 := load 64 m v0 16
+  let v4 := icmp_ult v2 v3
+  if v4 != 0 then
+    let v6 := iadd v0 v2
+    let m := store m v1 v6 24
+    let v7 := iconst 64 0x1
+    let v8 := iadd v2 v7
+    let m := store m v8 v0 8
+    let v5 := v0
+    return (m, v5)
+  else
+    let v9 := (lean_byte_array_push m v0 v1).2
+    let m := (lean_byte_array_push m v0 v1).1
+    let v5 := v9
+    return (m, v5)
 
 def lean_float_array_size (m : Mem) (v0 : BitVec 64) : Option (BitVec 64) := do
   let v1 := load 64 m v0 8
@@ -3121,6 +4180,26 @@ def atBoxed.lean_float_array_fset (lean_copy_sarray_nonlinear : Mem → BitVec 6
     let m := store m v2 v15 24
     return (m, v10)
 
+def heldOnce.lean_float_array_fset (m : Mem) (v0 : BitVec 64) (v1 : BitVec 64) (v2 : BitVec 64) : Option (Mem × BitVec 64) := do
+  let v3 := iconst 64 0x1
+  let v4 := ushr v1 v3
+  let v5 := iconst 64 0x3
+  let v6 := ishl v4 v5
+  let v7 := iadd v0 v6
+  let m := store m v2 v7 24
+  return (m, v0)
+
+def atBoxed.heldOnce.lean_float_array_fset (m : Mem) (v0 : BitVec 64) (v1 : BitVec 64) (v2 : BitVec 64) : Option (Mem × BitVec 64) := do
+  let v3 := iconst 64 0x1
+  let v4 := ishl v1 v3
+  let v5 := iconst 64 0x1
+  let _v6 := bor v4 v5
+  let v7 := iconst 64 0x3
+  let v8 := ishl v1 v7
+  let v9 := iadd v0 v8
+  let m := store m v2 v9 24
+  return (m, v0)
+
 def lean_float_array_uset (lean_copy_sarray_nonlinear : Mem → BitVec 64 → BitVec 64 → Mem × BitVec 64) (m : Mem) (v0 : BitVec 64) (v1 : BitVec 64) (v2 : BitVec 64) : Option (Mem × BitVec 64) := do
   let v3 := load 32 m v0 0
   let v4 := iconst 32 0x1
@@ -3142,6 +4221,13 @@ def lean_float_array_uset (lean_copy_sarray_nonlinear : Mem → BitVec 64 → Bi
     let v11 := iadd v6 v10
     let m := store m v2 v11 24
     return (m, v6)
+
+def heldOnce.lean_float_array_uset (m : Mem) (v0 : BitVec 64) (v1 : BitVec 64) (v2 : BitVec 64) : Option (Mem × BitVec 64) := do
+  let v3 := iconst 64 0x3
+  let v4 := ishl v1 v3
+  let v5 := iadd v0 v4
+  let m := store m v2 v5 24
+  return (m, v0)
 
 def lean_float_array_set (lean_copy_sarray_nonlinear : Mem → BitVec 64 → BitVec 64 → Mem × BitVec 64) (m : Mem) (v0 : BitVec 64) (v1 : BitVec 64) (v2 : BitVec 64) : Option (Mem × BitVec 64) := do
   let v3 := iconst 64 0x1
@@ -3249,6 +4335,64 @@ def atBoxed.lean_float_array_set (lean_copy_sarray_nonlinear : Mem → BitVec 64
     let v13 := v0
     return (m, v13)
 
+def heldOnce.lean_float_array_set (m : Mem) (v0 : BitVec 64) (v1 : BitVec 64) (v2 : BitVec 64) : Option (Mem × BitVec 64) := do
+  let v3 := iconst 64 0x1
+  let v4 := ushr v1 v3
+  let v5 := load 64 m v0 8
+  let v6 := icmp_ult v4 v5
+  let v7 := iconst 64 0x1
+  let v8 := band v1 v7
+  let v9 := uextend 64 v6
+  let v10 := band v8 v9
+  if v10 != 0 then
+    let v12 := iconst 64 0x3
+    let v13 := ishl v4 v12
+    let v14 := iadd v0 v13
+    let m := store m v2 v14 24
+    let v11 := v0
+    return (m, v11)
+  else
+    let v11 := v0
+    return (m, v11)
+
+def atSmall.heldOnce.lean_float_array_set (m : Mem) (v0 : BitVec 64) (v1 : BitVec 64) (v2 : BitVec 64) : Option (Mem × BitVec 64) := do
+  let v3 := iconst 64 0x1
+  let v4 := ushr v1 v3
+  let v5 := load 64 m v0 8
+  let v6 := icmp_ult v4 v5
+  if v6 != 0 then
+    let v8 := iconst 64 0x3
+    let v9 := ishl v4 v8
+    let v10 := iadd v0 v9
+    let m := store m v2 v10 24
+    let v7 := v0
+    return (m, v7)
+  else
+    let v7 := v0
+    return (m, v7)
+
+def atBoxed.heldOnce.lean_float_array_set (m : Mem) (v0 : BitVec 64) (v1 : BitVec 64) (v2 : BitVec 64) : Option (Mem × BitVec 64) := do
+  let v3 := iconst 64 0x1
+  let v4 := ishl v1 v3
+  let v5 := iconst 64 0x1
+  let v6 := bor v4 v5
+  let v7 := load 64 m v0 8
+  let v8 := icmp_ult v1 v7
+  let v9 := iconst 64 0x1
+  let v10 := band v6 v9
+  let v11 := uextend 64 v8
+  let v12 := band v10 v11
+  if v12 != 0 then
+    let v14 := iconst 64 0x3
+    let v15 := ishl v1 v14
+    let v16 := iadd v0 v15
+    let m := store m v2 v16 24
+    let v13 := v0
+    return (m, v13)
+  else
+    let v13 := v0
+    return (m, v13)
+
 def lean_float_array_push (lean_float_array_push : Mem → BitVec 64 → BitVec 64 → Mem × BitVec 64) (m : Mem) (v0 : BitVec 64) (v1 : BitVec 64) : Option (Mem × BitVec 64) := do
   let v2 := load 32 m v0 0
   let v3 := iconst 32 0x1
@@ -3272,6 +4416,26 @@ def lean_float_array_push (lean_float_array_push : Mem → BitVec 64 → BitVec 
     let m := (lean_float_array_push m v0 v1).1
     let v9 := v15
     return (m, v9)
+
+def heldOnce.lean_float_array_push (lean_float_array_push : Mem → BitVec 64 → BitVec 64 → Mem × BitVec 64) (m : Mem) (v0 : BitVec 64) (v1 : BitVec 64) : Option (Mem × BitVec 64) := do
+  let v2 := load 64 m v0 8
+  let v3 := load 64 m v0 16
+  let v4 := icmp_ult v2 v3
+  if v4 != 0 then
+    let v6 := iconst 64 0x3
+    let v7 := ishl v2 v6
+    let v8 := iadd v0 v7
+    let m := store m v1 v8 24
+    let v9 := iconst 64 0x1
+    let v10 := iadd v2 v9
+    let m := store m v10 v0 8
+    let v5 := v0
+    return (m, v5)
+  else
+    let v11 := (lean_float_array_push m v0 v1).2
+    let m := (lean_float_array_push m v0 v1).1
+    let v5 := v11
+    return (m, v5)
 
 /-! ## The proofs -/
 
@@ -6528,6 +7692,510 @@ theorem lean_float_array_push_right {push : Mem → BitVec 64 → BitVec 64 → 
 
 end
 
+/-! ## What nothing else holds
+
+A form that doesn't ask whether anything else holds the array (`heldOnce`) runs only where the first check of a function's code knows that nothing
+does (spec 048 FR18; `proofs/ir-ownership`, `Own.once_ok`): the array has a count of 1 there, `IsAlone`. It does what the form does that asks, for
+whatever lies in memory and whatever the runtime's functions do (`…_asks`), so the array is changed where it is, as Lean's definition says. -/
+
+section
+variable {m : Mem} {a : BitVec 64}
+
+theorem alone (h : IsAlone m a) : (icmp_eq (load 32 m a 0) (iconst 32 0x1) != 0) = true := by
+  rw [icmp_eq, bit_ne]; exact beq_iff_eq.mpr h
+theorem alone_and (h : IsAlone m a) (b : Bool) : (band (icmp_eq (load 32 m a 0) (iconst 32 0x1)) (bit b) != 0) = (bit b != 0) := by
+  have h1 : icmp_eq (load 32 m a 0) (iconst 32 0x1) = bit true := by rw [icmp_eq]; congr 1; exact beq_iff_eq.mpr h
+  rw [h1, bit_and, Bool.true_and]
+
+/-- `r` is a memory in which the object at `a` has the array `xs`, and nothing else is changed. -/
+def InPlace (k : Nat) (is : BitVec (8 * k) → α) (m : Mem) (a : BitVec 64) (xs : Array α) (r : Option (Mem × BitVec 64)) : Prop :=
+  ∃ m', r = some (m', a) ∧ IsScalars k is m' a xs ∧ Only k m m' a
+
+/-- (There is a copy that `Copies` allows: the array itself.) -/
+def itself (m : Mem) (a _ : BitVec 64) : Mem × BitVec 64 := (m, a)
+theorem itself_copies {k : Nat} {is : BitVec (8 * k) → α} : Copies k is itself := fun _ _ _ h => h
+
+theorem in_place {k : Nat} {is : BitVec (8 * k) → α} {copy xs r} (h : IsAlone m a) (hc : Changed k is copy m a xs r) : InPlace k is m a xs r := by
+  obtain ⟨m', a', h1, h2, h3⟩ := hc
+  rcases h3 with ⟨rfl, h3⟩ | ⟨h3, _⟩
+  · exact ⟨m', h1, h2, h3⟩
+  · exact absurd h h3
+
+theorem heldOnce.lean_byte_array_fset_asks (copy : Mem → BitVec 64 → BitVec 64 → Mem × BitVec 64) (h : IsAlone m a) (i : BitVec 64) (v : BitVec 8) :
+    heldOnce.lean_byte_array_fset m a i v = MachineCode.lean_byte_array_fset copy m a i v := by
+  rw [heldOnce.lean_byte_array_fset, MachineCode.lean_byte_array_fset]
+  simp only [alone h, ↓reduceIte]
+theorem heldOnce.lean_byte_array_fset_right (h : IsAlone m a) {xs : ByteArray} (hx : IsBytes m a xs) {i : Nat} (hi : i < xs.size) (v : BitVec 8) :
+    InPlace 1 byteOf m a (xs.set i (byteOf v) hi).data (heldOnce.lean_byte_array_fset m a (box i) v) := by
+  rw [heldOnce.lean_byte_array_fset_asks itself h]
+  exact in_place h (MachineCode.lean_byte_array_fset_right itself_copies hx hi v)
+theorem atBoxed.heldOnce.lean_byte_array_fset_asks (copy : Mem → BitVec 64 → BitVec 64 → Mem × BitVec 64) (h : IsAlone m a) (i : BitVec 64) (v : BitVec 8) :
+    atBoxed.heldOnce.lean_byte_array_fset m a i v = MachineCode.atBoxed.lean_byte_array_fset copy m a i v := by
+  rw [atBoxed.heldOnce.lean_byte_array_fset, MachineCode.atBoxed.lean_byte_array_fset]
+  simp only [alone h, ↓reduceIte]
+theorem atBoxed.heldOnce.lean_byte_array_fset_right (h : IsAlone m a) {xs : ByteArray} (hx : IsBytes m a xs) {i : Nat} (hi : i < xs.size) (v : BitVec 8) :
+    InPlace 1 byteOf m a (xs.set i (byteOf v) hi).data (atBoxed.heldOnce.lean_byte_array_fset m a (BitVec.ofNat 64 i) v) := by
+  rw [atBoxed.heldOnce.lean_byte_array_fset_asks itself h]
+  exact in_place h (MachineCode.atBoxed.lean_byte_array_fset_right itself_copies hx hi v)
+theorem heldOnce.lean_byte_array_uset_asks (copy : Mem → BitVec 64 → BitVec 64 → Mem × BitVec 64) (h : IsAlone m a) (i : BitVec 64) (v : BitVec 8) :
+    heldOnce.lean_byte_array_uset m a i v = MachineCode.lean_byte_array_uset copy m a i v := by
+  rw [heldOnce.lean_byte_array_uset, MachineCode.lean_byte_array_uset]
+  simp only [alone h, ↓reduceIte]
+theorem heldOnce.lean_byte_array_uset_right (hw : System.Platform.numBits = 64) (h : IsAlone m a) {xs : ByteArray} (hx : IsBytes m a xs) (i : USize)
+    (hi : i.toNat < xs.size) (v : BitVec 8) :
+    InPlace 1 byteOf m a (xs.uset i (byteOf v) hi).data (heldOnce.lean_byte_array_uset m a (i.toBitVec.cast hw) v) := by
+  rw [heldOnce.lean_byte_array_uset_asks itself h]
+  exact in_place h (MachineCode.lean_byte_array_uset_right hw itself_copies hx i hi v)
+theorem heldOnce.lean_byte_array_set_asks (copy : Mem → BitVec 64 → BitVec 64 → Mem × BitVec 64) (h : IsAlone m a) (i : BitVec 64) (v : BitVec 8) :
+    heldOnce.lean_byte_array_set m a i v = MachineCode.lean_byte_array_set copy m a i v := by
+  rw [heldOnce.lean_byte_array_set, MachineCode.lean_byte_array_set]
+  simp only [alone h, ↓reduceIte]
+theorem heldOnce.lean_byte_array_set_right (h : IsAlone m a) {xs : ByteArray} (hx : IsBytes m a xs) {i : Nat} {w : BitVec 64} (hw : IsAnIndex i w) (v : BitVec 8) :
+    InPlace 1 byteOf m a (xs.set! i (byteOf v)).data (heldOnce.lean_byte_array_set m a w v) := by
+  rw [heldOnce.lean_byte_array_set_asks itself h]
+  exact in_place h (MachineCode.lean_byte_array_set_right itself_copies hx hw v)
+theorem atSmall.heldOnce.lean_byte_array_set_asks (copy : Mem → BitVec 64 → BitVec 64 → Mem × BitVec 64) (h : IsAlone m a) (i : BitVec 64) (v : BitVec 8) :
+    atSmall.heldOnce.lean_byte_array_set m a i v = MachineCode.atSmall.lean_byte_array_set copy m a i v := by
+  rw [atSmall.heldOnce.lean_byte_array_set, MachineCode.atSmall.lean_byte_array_set]
+  simp only [alone h, ↓reduceIte]
+theorem atSmall.heldOnce.lean_byte_array_set_right (h : IsAlone m a) {xs : ByteArray} (hx : IsBytes m a xs) {i : Nat} (hi : i < 2 ^ 63) (v : BitVec 8) :
+    InPlace 1 byteOf m a (xs.set! i (byteOf v)).data (atSmall.heldOnce.lean_byte_array_set m a (box i) v) := by
+  rw [atSmall.heldOnce.lean_byte_array_set_asks itself h]
+  exact in_place h (MachineCode.atSmall.lean_byte_array_set_right itself_copies hx hi v)
+theorem atBoxed.heldOnce.lean_byte_array_set_asks (copy : Mem → BitVec 64 → BitVec 64 → Mem × BitVec 64) (h : IsAlone m a) (i : BitVec 64) (v : BitVec 8) :
+    atBoxed.heldOnce.lean_byte_array_set m a i v = MachineCode.atBoxed.lean_byte_array_set copy m a i v := by
+  rw [atBoxed.heldOnce.lean_byte_array_set, MachineCode.atBoxed.lean_byte_array_set]
+  simp only [alone h, ↓reduceIte]
+theorem atBoxed.heldOnce.lean_byte_array_set_right (h : IsAlone m a) {xs : ByteArray} (hx : IsBytes m a xs) (w : BitVec 64) (v : BitVec 8) :
+    InPlace 1 byteOf m a (xs.set! w.toNat (byteOf v)).data (atBoxed.heldOnce.lean_byte_array_set m a w v) := by
+  rw [atBoxed.heldOnce.lean_byte_array_set_asks itself h]
+  exact in_place h (MachineCode.atBoxed.lean_byte_array_set_right itself_copies hx w v)
+theorem heldOnce.lean_byte_array_push_asks (push : Mem → BitVec 64 → BitVec 8 → Mem × BitVec 64) (h : IsAlone m a) (v : BitVec 8) :
+    heldOnce.lean_byte_array_push push m a v = MachineCode.lean_byte_array_push push m a v := by
+  rw [heldOnce.lean_byte_array_push, MachineCode.lean_byte_array_push]
+  have e := alone_and h ((load 64 m a 8).ult (load 64 m a 16))
+  by_cases hb : (bit ((load 64 m a 8).ult (load 64 m a 16)) != 0) = true
+  · simp only [icmp_ult, e, hb, ↓reduceIte]
+  · simp only [icmp_ult, e, hb, Bool.false_eq_true, ↓reduceIte]
+/-- (Where it has no room the runtime's function makes one that has, as before.) -/
+theorem heldOnce.lean_byte_array_push_right {push : Mem → BitVec 64 → BitVec 8 → Mem × BitVec 64} (hp : Pushes 1 byteOf push) (h : IsAlone m a)
+    {xs : ByteArray} (hx : IsBytes m a xs) (v : BitVec 8) :
+    Pushed 1 byteOf push m a (xs.push (byteOf v)).data v (heldOnce.lean_byte_array_push push m a v) := by
+  rw [heldOnce.lean_byte_array_push_asks push h]
+  exact MachineCode.lean_byte_array_push_right hp hx v
+
+theorem heldOnce.lean_float_array_fset_asks (copy : Mem → BitVec 64 → BitVec 64 → Mem × BitVec 64) (h : IsAlone m a) (i : BitVec 64) (v : BitVec 64) :
+    heldOnce.lean_float_array_fset m a i v = MachineCode.lean_float_array_fset copy m a i v := by
+  rw [heldOnce.lean_float_array_fset, MachineCode.lean_float_array_fset]
+  simp only [alone h, ↓reduceIte]
+theorem heldOnce.lean_float_array_fset_right (h : IsAlone m a) {xs : FloatArray} (hx : IsFloats m a xs) {i : Nat} (hi : i < xs.size) (v : BitVec 64) :
+    InPlace 8 f64 m a (xs.set i (f64 v) hi).data (heldOnce.lean_float_array_fset m a (box i) v) := by
+  rw [heldOnce.lean_float_array_fset_asks itself h]
+  exact in_place h (MachineCode.lean_float_array_fset_right itself_copies hx hi v)
+theorem atBoxed.heldOnce.lean_float_array_fset_asks (copy : Mem → BitVec 64 → BitVec 64 → Mem × BitVec 64) (h : IsAlone m a) (i : BitVec 64) (v : BitVec 64) :
+    atBoxed.heldOnce.lean_float_array_fset m a i v = MachineCode.atBoxed.lean_float_array_fset copy m a i v := by
+  rw [atBoxed.heldOnce.lean_float_array_fset, MachineCode.atBoxed.lean_float_array_fset]
+  simp only [alone h, ↓reduceIte]
+theorem atBoxed.heldOnce.lean_float_array_fset_right (h : IsAlone m a) {xs : FloatArray} (hx : IsFloats m a xs) {i : Nat} (hi : i < xs.size) (v : BitVec 64) :
+    InPlace 8 f64 m a (xs.set i (f64 v) hi).data (atBoxed.heldOnce.lean_float_array_fset m a (BitVec.ofNat 64 i) v) := by
+  rw [atBoxed.heldOnce.lean_float_array_fset_asks itself h]
+  exact in_place h (MachineCode.atBoxed.lean_float_array_fset_right itself_copies hx hi v)
+theorem heldOnce.lean_float_array_uset_asks (copy : Mem → BitVec 64 → BitVec 64 → Mem × BitVec 64) (h : IsAlone m a) (i : BitVec 64) (v : BitVec 64) :
+    heldOnce.lean_float_array_uset m a i v = MachineCode.lean_float_array_uset copy m a i v := by
+  rw [heldOnce.lean_float_array_uset, MachineCode.lean_float_array_uset]
+  simp only [alone h, ↓reduceIte]
+theorem heldOnce.lean_float_array_uset_right (hw : System.Platform.numBits = 64) (h : IsAlone m a) {xs : FloatArray} (hx : IsFloats m a xs) (i : USize)
+    (hi : i.toNat < xs.size) (v : BitVec 64) :
+    InPlace 8 f64 m a (xs.uset i (f64 v) hi).data (heldOnce.lean_float_array_uset m a (i.toBitVec.cast hw) v) := by
+  rw [heldOnce.lean_float_array_uset_asks itself h]
+  exact in_place h (MachineCode.lean_float_array_uset_right hw itself_copies hx i hi v)
+theorem heldOnce.lean_float_array_set_asks (copy : Mem → BitVec 64 → BitVec 64 → Mem × BitVec 64) (h : IsAlone m a) (i : BitVec 64) (v : BitVec 64) :
+    heldOnce.lean_float_array_set m a i v = MachineCode.lean_float_array_set copy m a i v := by
+  rw [heldOnce.lean_float_array_set, MachineCode.lean_float_array_set]
+  simp only [alone h, ↓reduceIte]
+theorem heldOnce.lean_float_array_set_right (h : IsAlone m a) {xs : FloatArray} (hx : IsFloats m a xs) {i : Nat} {w : BitVec 64} (hw : IsAnIndex i w) (v : BitVec 64) :
+    InPlace 8 f64 m a (xs.set! i (f64 v)).data (heldOnce.lean_float_array_set m a w v) := by
+  rw [heldOnce.lean_float_array_set_asks itself h]
+  exact in_place h (MachineCode.lean_float_array_set_right itself_copies hx hw v)
+theorem atSmall.heldOnce.lean_float_array_set_asks (copy : Mem → BitVec 64 → BitVec 64 → Mem × BitVec 64) (h : IsAlone m a) (i : BitVec 64) (v : BitVec 64) :
+    atSmall.heldOnce.lean_float_array_set m a i v = MachineCode.atSmall.lean_float_array_set copy m a i v := by
+  rw [atSmall.heldOnce.lean_float_array_set, MachineCode.atSmall.lean_float_array_set]
+  simp only [alone h, ↓reduceIte]
+theorem atSmall.heldOnce.lean_float_array_set_right (h : IsAlone m a) {xs : FloatArray} (hx : IsFloats m a xs) {i : Nat} (hi : i < 2 ^ 63) (v : BitVec 64) :
+    InPlace 8 f64 m a (xs.set! i (f64 v)).data (atSmall.heldOnce.lean_float_array_set m a (box i) v) := by
+  rw [atSmall.heldOnce.lean_float_array_set_asks itself h]
+  exact in_place h (MachineCode.atSmall.lean_float_array_set_right itself_copies hx hi v)
+theorem atBoxed.heldOnce.lean_float_array_set_asks (copy : Mem → BitVec 64 → BitVec 64 → Mem × BitVec 64) (h : IsAlone m a) (i : BitVec 64) (v : BitVec 64) :
+    atBoxed.heldOnce.lean_float_array_set m a i v = MachineCode.atBoxed.lean_float_array_set copy m a i v := by
+  rw [atBoxed.heldOnce.lean_float_array_set, MachineCode.atBoxed.lean_float_array_set]
+  simp only [alone h, ↓reduceIte]
+theorem atBoxed.heldOnce.lean_float_array_set_right (h : IsAlone m a) {xs : FloatArray} (hx : IsFloats m a xs) (w : BitVec 64) (v : BitVec 64) :
+    InPlace 8 f64 m a (xs.set! w.toNat (f64 v)).data (atBoxed.heldOnce.lean_float_array_set m a w v) := by
+  rw [atBoxed.heldOnce.lean_float_array_set_asks itself h]
+  exact in_place h (MachineCode.atBoxed.lean_float_array_set_right itself_copies hx w v)
+theorem heldOnce.lean_float_array_push_asks (push : Mem → BitVec 64 → BitVec 64 → Mem × BitVec 64) (h : IsAlone m a) (v : BitVec 64) :
+    heldOnce.lean_float_array_push push m a v = MachineCode.lean_float_array_push push m a v := by
+  rw [heldOnce.lean_float_array_push, MachineCode.lean_float_array_push]
+  have e := alone_and h ((load 64 m a 8).ult (load 64 m a 16))
+  by_cases hb : (bit ((load 64 m a 8).ult (load 64 m a 16)) != 0) = true
+  · simp only [icmp_ult, e, hb, ↓reduceIte]
+  · simp only [icmp_ult, e, hb, Bool.false_eq_true, ↓reduceIte]
+/-- (Where it has no room the runtime's function makes one that has, as before.) -/
+theorem heldOnce.lean_float_array_push_right {push : Mem → BitVec 64 → BitVec 64 → Mem × BitVec 64} (hp : Pushes 8 f64 push) (h : IsAlone m a)
+    {xs : FloatArray} (hx : IsFloats m a xs) (v : BitVec 64) :
+    Pushed 8 f64 push m a (xs.push (f64 v)).data v (heldOnce.lean_float_array_push push m a v) := by
+  rw [heldOnce.lean_float_array_push_asks push h]
+  exact MachineCode.lean_float_array_push_right hp hx v
+
+end
+
+/-! ## Arrays of objects
+
+An `Array` is laid out as an array of floating-point numbers is, and its elements are words: an object's address, or a small number with its tag.
+So `xs` below are the words of its elements, and Lean's `set` and `swap` are said of them. An element that another one takes the place of is
+released (`release`, `lean.h`'s `lean_dec`), after the new one is there; an array that's copied has the runtime count its elements once more. -/
+
+section
+variable {m : Mem} {a : BitVec 64} {xs : Array (BitVec 64)} {copy : Mem → BitVec 64 → BitVec 8 → Mem × BitVec 64} {cold : Mem → BitVec 64 → Mem}
+  {panic : Mem → BitVec 64 → BitVec 64 → Mem × BitVec 64}
+
+def word (v : BitVec 64) : BitVec 64 := v
+def IsObjects (m : Mem) (a : BitVec 64) (xs : Array (BitVec 64)) : Prop := IsScalars 8 word m a xs
+
+/-- The runtime's copy of an array of objects, with no more room than that has. -/
+def nonlinear (copy : Mem → BitVec 64 → BitVec 8 → Mem × BitVec 64) (m : Mem) (a _ : BitVec 64) : Mem × BitVec 64 := copy m a (iconst 8 0x0)
+
+/-- `lean_dec`: nothing for a small number, nor for an object that nobody counts (its count is 0); one holder less where there are more; and the
+runtime's function for the last one, or where several threads have it (a count below 0). -/
+def release (cold : Mem → BitVec 64 → Mem) (m : Mem) (v : BitVec 64) : Mem :=
+  if v.toNat % 2 = 1 then m
+  else if 1 < (load 32 m v 0).toInt then store m (load 32 m v 0 - 1#32) v 0
+  else if load 32 m v 0 = 0#32 then m
+  else cold m v
+
+/-- `r` is a memory as `is` says, and then `old` released in it. -/
+def ThenReleased (cold : Mem → BitVec 64 → Mem) (old : BitVec 64) (is : Option (Mem × BitVec 64) → Prop) (r : Option (Mem × BitVec 64)) : Prop :=
+  ∃ m' a', is (some (m', a')) ∧ r = some (release cold m' old, a')
+
+/-- What the runtime does where there is no such element is taken to give the array as it was. (It releases the element that it was given, too,
+which no other element of the array hangs on: each is counted by itself.) -/
+def Keeps (panic : Mem → BitVec 64 → BitVec 64 → Mem × BitVec 64) : Prop :=
+  ∀ m a xs v, IsObjects m a xs → IsObjects (panic m a v).1 (panic m a v).2 xs
+
+/-- `r` is a memory as `is` says, with `old`, the element that was there, released; or, where there was none, what the runtime gives: `xs`. -/
+def SetOrKept (panic : Mem → BitVec 64 → BitVec 64 → Mem × BitVec 64) (cold : Mem → BitVec 64 → Mem) (m : Mem) (a v : BitVec 64)
+    (old : Option (BitVec 64)) (xs : Array (BitVec 64)) (is : Option (Mem × BitVec 64) → Prop) (r : Option (Mem × BitVec 64)) : Prop :=
+  match old with
+  | some old => ThenReleased cold old is r
+  | none => r = some (panic m a v) ∧ IsObjects (panic m a v).1 (panic m a v).2 xs
+
+/-- The code of `release`, and then `r`. -/
+def releases (cold : Mem → BitVec 64 → Mem) (m : Mem) (v r : BitVec 64) : Option (Mem × BitVec 64) :=
+  if band v (iconst 64 0x1) != 0 then some (m, r)
+  else if icmp_sgt (load 32 m v 0) (iconst 32 0x1) != 0 then some (store m (iadd (load 32 m v 0) (iconst 32 0xffffffff)) v 0, r)
+  else if icmp_eq (load 32 m v 0) (iconst 32 0x0) != 0 then some (m, r)
+  else some (cold m v, r)
+
+theorem releases_right (m : Mem) (v r : BitVec 64) : releases cold m v r = some (release cold m v, r) := by
+  have h1 : (icmp_sgt (load 32 m v 0) (iconst 32 0x1) != 0) = decide (1 < (load 32 m v 0).toInt) := by
+    rw [icmp_sgt, bit_ne, BitVec.slt]; rfl
+  have h2 : (icmp_eq (load 32 m v 0) (iconst 32 0x0) != 0) = decide (load 32 m v 0 = 0#32) := by
+    rw [icmp_eq, bit_ne]
+    by_cases h : load 32 m v 0 = 0#32
+    · rw [decide_eq_true h]; exact beq_iff_eq.mpr h
+    · rw [decide_eq_false h]; exact beq_eq_false_iff_ne.mpr h
+  have h3 : iadd (load 32 m v 0) (iconst 32 0xffffffff) = load 32 m v 0 - 1#32 := by
+    rw [iadd, BitVec.sub_eq_add_neg]; rfl
+  simp only [releases, release, h1, h2, h3, last_bit, decide_eq_true_eq]
+  by_cases c1 : v.toNat % 2 = 1
+  · rw [ite_eq_left c1, ite_eq_left c1]
+  rw [ite_eq_right c1, ite_eq_right c1]
+  by_cases c2 : 1 < (load 32 m v 0).toInt
+  · rw [ite_eq_left c2, ite_eq_left c2]
+  rw [ite_eq_right c2, ite_eq_right c2]
+  by_cases c3 : load 32 m v 0 = 0#32
+  · rw [ite_eq_left c3, ite_eq_left c3]
+  · rw [ite_eq_right c3, ite_eq_right c3]
+
+/-- The code of `set` at `i`, where that's an index. -/
+theorem put (hc : Copies 8 word (nonlinear copy)) (h : IsObjects m a xs) {i : Nat} (hi : i < xs.size) (v : BitVec 64) :
+    ThenReleased cold xs[i] (Changed 8 word (nonlinear copy) m a (xs.set i v hi))
+      (if icmp_eq (load 32 m a 0) (iconst 32 0x1) != 0 then
+        releases cold (store m v (place8 a (BitVec.ofNat 64 i)) 24) (load 64 m (place8 a (BitVec.ofNat 64 i)) 24) a
+      else releases cold (store (copy m a (iconst 8 0x0)).1 v (place8 (copy m a (iconst 8 0x0)).2 (BitVec.ofNat 64 i)) 24)
+        (load 64 (copy m a (iconst 8 0x0)).1 (place8 (copy m a (iconst 8 0x0)).2 (BitVec.ofNat 64 i)) 24) (copy m a (iconst 8 0x0)).2) := by
+  have h1 := write places8 hc h hi v
+  by_cases ha : (icmp_eq (load 32 m a 0) (iconst 32 0x1) != 0) = true
+  · rw [ite_eq_left ha] at h1 ⊢
+    have h2 : load 64 m (place8 a (BitVec.ofNat 64 i)) 24 = xs[i] := read places8 h hi
+    rw [h2, releases_right]
+    exact ⟨_, _, h1, rfl⟩
+  · rw [ite_eq_right ha] at h1 ⊢
+    have h2 : load 64 (copy m a (iconst 8 0x0)).1 (place8 (copy m a (iconst 8 0x0)).2 (BitVec.ofNat 64 i)) 24 = xs[i] := read places8 (hc m a xs h) hi
+    rw [h2, releases_right]
+    exact ⟨_, _, h1, rfl⟩
+
+/-- The code of `swap`. -/
+theorem swapped (h : IsObjects m a xs) {i j : Nat} (hi : i < xs.size) (hj : j < xs.size) :
+    let p := place8 a (BitVec.ofNat 64 i)
+    let q := place8 a (BitVec.ofNat 64 j)
+    IsObjects (store (store m (load 64 m q 24) p 24) (load 64 m p 24) q 24) a (xs.swap i j hi hj) ∧
+      Only 8 m (store (store m (load 64 m q 24) p 24) (load 64 m p 24) q 24) a := by
+  intro p q
+  have e1 : load 64 m p 24 = xs[i] := read places8 h hi
+  have e2 : load 64 m q 24 = xs[j] := read places8 h hj
+  rw [e1, e2]
+  have h1 := set_right h hi (places8.is_at h (Nat.lt_of_lt_of_le hi h.room)) xs[j]
+  have hj' : j < (xs.set i (word xs[j]) hi).size := by rw [Array.size_set]; exact hj
+  have h2 := set_right h1.1 hj' (places8.is_at h1.1 (Nat.lt_of_lt_of_le hj' h1.1.room)) xs[i]
+  refine ⟨h2.1, fun r hr => ?_⟩
+  have hroom : loadN (store m xs[j] p 24) (a.toNat + 16) 8 = loadN m (a.toNat + 16) 8 :=
+    loadN_same fun r h3 h4 => h1.2 r (by omega)
+  exact (h2.2 r (by rw [hroom]; exact hr)).trans (h1.2 r hr)
+
+theorem swap_right (hc : Copies 8 word (nonlinear copy)) (h : IsObjects m a xs) {i j : Nat} (hi : i < xs.size) (hj : j < xs.size) :
+    Changed 8 word (nonlinear copy) m a (xs.swap i j hi hj)
+      (let p a := place8 a (BitVec.ofNat 64 i)
+       let q a := place8 a (BitVec.ofNat 64 j)
+       if icmp_eq (load 32 m a 0) (iconst 32 0x1) != 0 then
+         some (store (store m (load 64 m (q a) 24) (p a) 24) (load 64 m (p a) 24) (q a) 24, a)
+       else
+         let (m', a') := copy m a (iconst 8 0x0)
+         some (store (store m' (load 64 m' (q a') 24) (p a') 24) (load 64 m' (p a') 24) (q a') 24, a')) := by
+  simp only [icmp_eq, bit_ne]
+  split
+  · have := swapped h hi hj
+    exact ⟨_, _, rfl, this.1, .inl ⟨rfl, this.2⟩⟩
+  · next h1 =>
+    have := swapped (hc m a xs h) hi hj
+    exact ⟨_, _, rfl, this.1, .inr ⟨fun h3 => h1 (beq_iff_eq.mpr h3), _, rfl, this.2⟩⟩
+
+theorem kept (h : IsObjects m a xs) : Changed 8 word (nonlinear copy) m a xs (some (m, a)) := ⟨m, a, rfl, h, .inl ⟨rfl, fun _ _ => rfl⟩⟩
+
+theorem small_of (h : IsObjects m a xs) {i : Nat} (hi : i < xs.size) : i < 2 ^ 63 := Nat.lt_trans hi (h.small k8)
+
+theorem lean_array_fset_right (hc : Copies 8 word (nonlinear copy)) (h : IsObjects m a xs) {i : Nat} (hi : i < xs.size) (v : BitVec 64) :
+    ThenReleased cold xs[i] (Changed 8 word (nonlinear copy) m a (xs.set i v hi)) (lean_array_fset copy cold m a (box i) v) := by
+  rw [lean_array_fset]
+  simp only [unbox (small_of h hi)]
+  exact put hc h hi v
+theorem atBoxed.lean_array_fset_right (hc : Copies 8 word (nonlinear copy)) (h : IsObjects m a xs) {i : Nat} (hi : i < xs.size) (v : BitVec 64) :
+    ThenReleased cold xs[i] (Changed 8 word (nonlinear copy) m a (xs.set i v hi)) (atBoxed.lean_array_fset copy cold m a (BitVec.ofNat 64 i) v) :=
+  put hc h hi v
+theorem lean_array_uset_right (hw : System.Platform.numBits = 64) (hc : Copies 8 word (nonlinear copy)) (h : IsObjects m a xs) (i : USize)
+    (hi : i.toNat < xs.size) (v : BitVec 64) :
+    ThenReleased cold xs[i.toNat] (Changed 8 word (nonlinear copy) m a (xs.uset i v hi)) (lean_array_uset copy cold m a (i.toBitVec.cast hw) v) := by
+  rw [← index_usize hw]
+  exact put hc h hi v
+
+/-- `set!` where the index is one, and where it's none. -/
+theorem set_or_kept {is : Array (BitVec 64) → Option (Mem × BitVec 64) → Prop} (hp : Keeps panic) (h : IsObjects m a xs) {i : Nat} {v : BitVec 64}
+    {r r' : Option (Mem × BitVec 64)} (hr : ∀ hi : i < xs.size, r = r' ∧ ThenReleased cold xs[i] (is (xs.set i v hi)) r')
+    (ho : ¬ i < xs.size → r = some (panic m a v)) : SetOrKept panic cold m a v xs[i]? (xs.set! i v) (is (xs.set! i v)) r := by
+  by_cases hi : i < xs.size
+  · have e : xs.set! i v = xs.set i v hi := by simp [Array.set!, Array.setIfInBounds, hi]
+    obtain ⟨h1, h2⟩ := hr hi
+    rw [Array.getElem?_eq_getElem hi, e, h1]
+    exact h2
+  · have e : xs.set! i v = xs := by simp [Array.set!, Array.setIfInBounds, hi]
+    rw [Array.getElem?_eq_none (Nat.le_of_not_lt hi), e]
+    exact ⟨ho hi, hp m a xs v h⟩
+
+theorem lean_array_set_right (hc : Copies 8 word (nonlinear copy)) (hp : Keeps panic) (h : IsObjects m a xs) {i : Nat} {w : BitVec 64}
+    (hw : IsAnIndex i w) (v : BitVec 64) :
+    SetOrKept panic cold m a v xs[i]? (xs.set! i v) (Changed 8 word (nonlinear copy) m a (xs.set! i v)) (lean_array_set panic copy cold m a w v) := by
+  refine set_or_kept (is := Changed 8 word (nonlinear copy) m a) hp h (fun hi => ⟨?_, put hc h hi v⟩) fun hi => ?_
+  · have hs := small_of h hi
+    rw [index_of h k8 hw hi, lean_array_set]
+    simp only [box_last hs, unbox hs, below h k8 (show i < 2 ^ 64 by omega), bit_ne, hi, decide_true, ↓reduceIte]
+    rfl
+  · rw [lean_array_set]
+    rcases hw with ⟨hs, rfl⟩ | ⟨ho, _⟩
+    · simp only [box_last hs, unbox hs, below h k8 (show i < 2 ^ 64 by omega), bit_ne, hi, decide_false, Bool.false_eq_true, ↓reduceIte]
+      rfl
+    · simp only [object_last ho, Bool.false_eq_true, ↓reduceIte]
+      rfl
+theorem atSmall.lean_array_set_right (hc : Copies 8 word (nonlinear copy)) (hp : Keeps panic) (h : IsObjects m a xs) {i : Nat} (hs : i < 2 ^ 63)
+    (v : BitVec 64) :
+    SetOrKept panic cold m a v xs[i]? (xs.set! i v) (Changed 8 word (nonlinear copy) m a (xs.set! i v))
+      (atSmall.lean_array_set panic copy cold m a (box i) v) := by
+  refine set_or_kept (is := Changed 8 word (nonlinear copy) m a) hp h (fun hi => ⟨?_, put hc h hi v⟩) fun hi => ?_
+  · rw [atSmall.lean_array_set]
+    simp only [unbox hs, below h k8 (show i < 2 ^ 64 by omega), bit_ne, hi, decide_true, ↓reduceIte]
+    rfl
+  · rw [atSmall.lean_array_set]
+    simp only [unbox hs, below h k8 (show i < 2 ^ 64 by omega), bit_ne, hi, decide_false, Bool.false_eq_true, ↓reduceIte]
+    rfl
+theorem atBoxed.lean_array_set_right (hc : Copies 8 word (nonlinear copy)) (hp : Keeps panic) (h : IsObjects m a xs) (w v : BitVec 64) :
+    SetOrKept panic cold m a v xs[w.toNat]? (xs.set! w.toNat v) (Changed 8 word (nonlinear copy) m a (xs.set! w.toNat v))
+      (atBoxed.lean_array_set panic copy cold m a w v) := by
+  have hb : (band (bor (ishl w (iconst 64 0x1)) (iconst 64 0x1)) (iconst 64 0x1) != 0) = true := boxed_last w
+  refine set_or_kept (is := Changed 8 word (nonlinear copy) m a) hp h (fun hi => ⟨?_, put hc h hi v⟩) fun hi => ?_
+  · rw [atBoxed.lean_array_set]
+    simp only [hb, below_word h k8, bit_ne, hi, decide_true, ↓reduceIte, BitVec.ofNat_toNat, BitVec.setWidth_eq]
+    rfl
+  · rw [atBoxed.lean_array_set]
+    simp only [hb, below_word h k8, bit_ne, hi, decide_false, Bool.false_eq_true, ↓reduceIte]
+    rfl
+
+theorem lean_array_fswap_right (hc : Copies 8 word (nonlinear copy)) (h : IsObjects m a xs) {i j : Nat} (hi : i < xs.size) (hj : j < xs.size) :
+    Changed 8 word (nonlinear copy) m a (xs.swap i j hi hj) (lean_array_fswap copy m a (box i) (box j)) := by
+  rw [lean_array_fswap]
+  simp only [unbox (small_of h hi), unbox (small_of h hj)]
+  exact swap_right hc h hi hj
+/-- (No declaration of Lean's names this one, which `lean_array_fswap` is made of.) -/
+theorem lean_array_uswap_right (hc : Copies 8 word (nonlinear copy)) (h : IsObjects m a xs) {i j : Nat} (hi : i < xs.size) (hj : j < xs.size) :
+    Changed 8 word (nonlinear copy) m a (xs.swap i j hi hj) (lean_array_uswap copy m a (BitVec.ofNat 64 i) (BitVec.ofNat 64 j)) :=
+  swap_right hc h hi hj
+
+/-- `swapIfInBounds` where both are indices, and where one is none. -/
+theorem swap_or_kept {is : Array (BitVec 64) → Option (Mem × BitVec 64) → Prop} {i j : Nat} {r r' : Option (Mem × BitVec 64)}
+    (hr : ∀ (hi : i < xs.size) (hj : j < xs.size), r = r' ∧ is (xs.swap i j hi hj) r') (ho : ¬ (i < xs.size ∧ j < xs.size) → r = some (m, a))
+    (hk : is xs (some (m, a))) : is (xs.swapIfInBounds i j) r := by
+  by_cases hi : i < xs.size
+  · by_cases hj : j < xs.size
+    · have e : xs.swapIfInBounds i j = xs.swap i j hi hj := by simp [Array.swapIfInBounds, hi, hj]
+      rw [e, (hr hi hj).1]; exact (hr hi hj).2
+    · have e : xs.swapIfInBounds i j = xs := by simp [Array.swapIfInBounds, hj]
+      rw [e, ho (fun h => hj h.2)]; exact hk
+  · have e : xs.swapIfInBounds i j = xs := by simp [Array.swapIfInBounds, hi]
+    rw [e, ho (fun h => hi h.1)]; exact hk
+
+theorem lean_array_swap_right (hc : Copies 8 word (nonlinear copy)) (h : IsObjects m a xs) {i j : Nat} {w z : BitVec 64} (hw : IsAnIndex i w)
+    (hz : IsAnIndex j z) : Changed 8 word (nonlinear copy) m a (xs.swapIfInBounds i j) (lean_array_swap copy m a w z) := by
+  refine swap_or_kept (is := Changed 8 word (nonlinear copy) m a) (fun hi hj => ⟨?_, swap_right hc h hi hj⟩) (fun hn => ?_) (kept h)
+  · have hs := small_of h hi
+    have ht := small_of h hj
+    rw [index_of h k8 hw hi, index_of h k8 hz hj, lean_array_swap]
+    simp only [both_last, box_last hs, box_last ht, unbox hs, unbox ht, below h k8 (show i < 2 ^ 64 by omega), below h k8 (show j < 2 ^ 64 by omega),
+      bit_and, bit_ne, hi, hj, decide_true, Bool.and_self, ↓reduceIte]
+    rfl
+  · rw [lean_array_swap]
+    rcases hw with ⟨hs, rfl⟩ | ⟨ho, _⟩
+    · rcases hz with ⟨ht, rfl⟩ | ⟨ho, _⟩
+      · simp only [both_last, box_last hs, box_last ht, unbox hs, unbox ht, below h k8 (show i < 2 ^ 64 by omega),
+          below h k8 (show j < 2 ^ 64 by omega), bit_and, bit_ne, ← Bool.decide_and, hn, decide_false, Bool.and_self, Bool.false_eq_true, ↓reduceIte]
+        rfl
+      · simp only [both_last, object_last ho, Bool.and_false, Bool.false_eq_true, ↓reduceIte]
+        rfl
+    · simp only [both_last, object_last ho, Bool.false_and, Bool.false_eq_true, ↓reduceIte]
+      rfl
+theorem atSmall.lean_array_swap_right (hc : Copies 8 word (nonlinear copy)) (h : IsObjects m a xs) {i j : Nat} (hs : i < 2 ^ 63) (ht : j < 2 ^ 63) :
+    Changed 8 word (nonlinear copy) m a (xs.swapIfInBounds i j) (atSmall.lean_array_swap copy m a (box i) (box j)) := by
+  refine swap_or_kept (is := Changed 8 word (nonlinear copy) m a) (fun hi hj => ⟨?_, swap_right hc h hi hj⟩) (fun hn => ?_) (kept h)
+  · rw [atSmall.lean_array_swap]
+    simp only [unbox hs, unbox ht, below h k8 (show i < 2 ^ 64 by omega), below h k8 (show j < 2 ^ 64 by omega),
+      bit_and, bit_ne, hi, hj, decide_true, Bool.and_self, ↓reduceIte]
+    rfl
+  · rw [atSmall.lean_array_swap]
+    simp only [unbox hs, unbox ht, below h k8 (show i < 2 ^ 64 by omega), below h k8 (show j < 2 ^ 64 by omega),
+      bit_and, bit_ne, ← Bool.decide_and, hn, decide_false, Bool.false_eq_true, ↓reduceIte]
+    rfl
+
+/-! ### Held by nothing else -/
+
+def itselfToo (m : Mem) (a : BitVec 64) (_ : BitVec 8) : Mem × BitVec 64 := (m, a)
+theorem itselfToo_copies : Copies 8 word (nonlinear itselfToo) := fun _ _ _ h => h
+
+theorem released_in_place {old ys r} (ha : IsAlone m a) (h : ThenReleased cold old (Changed 8 word (nonlinear copy) m a ys) r) :
+    ThenReleased cold old (InPlace 8 word m a ys) r := by
+  obtain ⟨m', a', h1, h2⟩ := h; exact ⟨m', a', in_place ha h1, h2⟩
+theorem set_or_kept_in_place {v old ys r} (ha : IsAlone m a) (h : SetOrKept panic cold m a v old ys (Changed 8 word (nonlinear copy) m a ys) r) :
+    SetOrKept panic cold m a v old ys (InPlace 8 word m a ys) r := by
+  cases old with
+  | some old => exact released_in_place ha h
+  | none => exact h
+
+theorem heldOnce.lean_array_fset_asks (copy : Mem → BitVec 64 → BitVec 8 → Mem × BitVec 64) (ha : IsAlone m a) (i v : BitVec 64) :
+    heldOnce.lean_array_fset cold m a i v = MachineCode.lean_array_fset copy cold m a i v := by
+  rw [heldOnce.lean_array_fset, MachineCode.lean_array_fset]
+  simp only [alone ha, ↓reduceIte]
+theorem heldOnce.lean_array_fset_right (ha : IsAlone m a) (h : IsObjects m a xs) {i : Nat} (hi : i < xs.size) (v : BitVec 64) :
+    ThenReleased cold xs[i] (InPlace 8 word m a (xs.set i v hi)) (heldOnce.lean_array_fset cold m a (box i) v) := by
+  rw [heldOnce.lean_array_fset_asks itselfToo ha]
+  exact released_in_place ha (MachineCode.lean_array_fset_right itselfToo_copies h hi v)
+theorem atBoxed.heldOnce.lean_array_fset_asks (copy : Mem → BitVec 64 → BitVec 8 → Mem × BitVec 64) (ha : IsAlone m a) (i v : BitVec 64) :
+    atBoxed.heldOnce.lean_array_fset cold m a i v = MachineCode.atBoxed.lean_array_fset copy cold m a i v := by
+  rw [atBoxed.heldOnce.lean_array_fset, MachineCode.atBoxed.lean_array_fset]
+  simp only [alone ha, ↓reduceIte]
+theorem atBoxed.heldOnce.lean_array_fset_right (ha : IsAlone m a) (h : IsObjects m a xs) {i : Nat} (hi : i < xs.size) (v : BitVec 64) :
+    ThenReleased cold xs[i] (InPlace 8 word m a (xs.set i v hi)) (atBoxed.heldOnce.lean_array_fset cold m a (BitVec.ofNat 64 i) v) := by
+  rw [atBoxed.heldOnce.lean_array_fset_asks itselfToo ha]
+  exact released_in_place ha (MachineCode.atBoxed.lean_array_fset_right itselfToo_copies h hi v)
+theorem heldOnce.lean_array_uset_asks (copy : Mem → BitVec 64 → BitVec 8 → Mem × BitVec 64) (ha : IsAlone m a) (i v : BitVec 64) :
+    heldOnce.lean_array_uset cold m a i v = MachineCode.lean_array_uset copy cold m a i v := by
+  rw [heldOnce.lean_array_uset, MachineCode.lean_array_uset]
+  simp only [alone ha, ↓reduceIte]
+theorem heldOnce.lean_array_uset_right (hw : System.Platform.numBits = 64) (ha : IsAlone m a) (h : IsObjects m a xs) (i : USize)
+    (hi : i.toNat < xs.size) (v : BitVec 64) :
+    ThenReleased cold xs[i.toNat] (InPlace 8 word m a (xs.uset i v hi)) (heldOnce.lean_array_uset cold m a (i.toBitVec.cast hw) v) := by
+  rw [heldOnce.lean_array_uset_asks itselfToo ha]
+  exact released_in_place ha (MachineCode.lean_array_uset_right hw itselfToo_copies h i hi v)
+theorem heldOnce.lean_array_set_asks (copy : Mem → BitVec 64 → BitVec 8 → Mem × BitVec 64) (ha : IsAlone m a) (i v : BitVec 64) :
+    heldOnce.lean_array_set panic cold m a i v = MachineCode.lean_array_set panic copy cold m a i v := by
+  rw [heldOnce.lean_array_set, MachineCode.lean_array_set]
+  simp only [alone ha, ↓reduceIte]
+theorem heldOnce.lean_array_set_right (hp : Keeps panic) (ha : IsAlone m a) (h : IsObjects m a xs) {i : Nat} {w : BitVec 64} (hw : IsAnIndex i w)
+    (v : BitVec 64) :
+    SetOrKept panic cold m a v xs[i]? (xs.set! i v) (InPlace 8 word m a (xs.set! i v))
+      (heldOnce.lean_array_set panic cold m a w v) := by
+  rw [heldOnce.lean_array_set_asks itselfToo ha]
+  exact set_or_kept_in_place ha (MachineCode.lean_array_set_right itselfToo_copies hp h hw v)
+theorem atSmall.heldOnce.lean_array_set_asks (copy : Mem → BitVec 64 → BitVec 8 → Mem × BitVec 64) (ha : IsAlone m a) (i v : BitVec 64) :
+    atSmall.heldOnce.lean_array_set panic cold m a i v = MachineCode.atSmall.lean_array_set panic copy cold m a i v := by
+  rw [atSmall.heldOnce.lean_array_set, MachineCode.atSmall.lean_array_set]
+  simp only [alone ha, ↓reduceIte]
+theorem atSmall.heldOnce.lean_array_set_right (hp : Keeps panic) (ha : IsAlone m a) (h : IsObjects m a xs) {i : Nat} (hs : i < 2 ^ 63)
+    (v : BitVec 64) :
+    SetOrKept panic cold m a v xs[i]? (xs.set! i v) (InPlace 8 word m a (xs.set! i v))
+      (atSmall.heldOnce.lean_array_set panic cold m a (box i) v) := by
+  rw [atSmall.heldOnce.lean_array_set_asks itselfToo ha]
+  exact set_or_kept_in_place ha (MachineCode.atSmall.lean_array_set_right itselfToo_copies hp h hs v)
+theorem atBoxed.heldOnce.lean_array_set_asks (copy : Mem → BitVec 64 → BitVec 8 → Mem × BitVec 64) (ha : IsAlone m a) (i v : BitVec 64) :
+    atBoxed.heldOnce.lean_array_set panic cold m a i v = MachineCode.atBoxed.lean_array_set panic copy cold m a i v := by
+  rw [atBoxed.heldOnce.lean_array_set, MachineCode.atBoxed.lean_array_set]
+  simp only [alone ha, ↓reduceIte]
+theorem atBoxed.heldOnce.lean_array_set_right (hp : Keeps panic) (ha : IsAlone m a) (h : IsObjects m a xs) (w : BitVec 64)
+    (v : BitVec 64) :
+    SetOrKept panic cold m a v xs[w.toNat]? (xs.set! w.toNat v) (InPlace 8 word m a (xs.set! w.toNat v))
+      (atBoxed.heldOnce.lean_array_set panic cold m a w v) := by
+  rw [atBoxed.heldOnce.lean_array_set_asks itselfToo ha]
+  exact set_or_kept_in_place ha (MachineCode.atBoxed.lean_array_set_right itselfToo_copies hp h w v)
+theorem heldOnce.lean_array_fswap_asks (copy : Mem → BitVec 64 → BitVec 8 → Mem × BitVec 64) (ha : IsAlone m a) (i j : BitVec 64) :
+    heldOnce.lean_array_fswap m a i j = MachineCode.lean_array_fswap copy m a i j := by
+  rw [heldOnce.lean_array_fswap, MachineCode.lean_array_fswap]
+  simp only [alone ha, ↓reduceIte]
+theorem heldOnce.lean_array_fswap_right (ha : IsAlone m a) (h : IsObjects m a xs) {i j : Nat} (hi : i < xs.size) (hj : j < xs.size) :
+    InPlace 8 word m a (xs.swap i j hi hj) (heldOnce.lean_array_fswap m a (box i) (box j)) := by
+  rw [heldOnce.lean_array_fswap_asks itselfToo ha]
+  exact in_place ha (MachineCode.lean_array_fswap_right itselfToo_copies h hi hj)
+theorem heldOnce.lean_array_uswap_asks (copy : Mem → BitVec 64 → BitVec 8 → Mem × BitVec 64) (ha : IsAlone m a) (i j : BitVec 64) :
+    heldOnce.lean_array_uswap m a i j = MachineCode.lean_array_uswap copy m a i j := by
+  rw [heldOnce.lean_array_uswap, MachineCode.lean_array_uswap]
+  simp only [alone ha, ↓reduceIte]
+theorem heldOnce.lean_array_uswap_right (ha : IsAlone m a) (h : IsObjects m a xs) {i j : Nat} (hi : i < xs.size) (hj : j < xs.size) :
+    InPlace 8 word m a (xs.swap i j hi hj) (heldOnce.lean_array_uswap m a (BitVec.ofNat 64 i) (BitVec.ofNat 64 j)) := by
+  rw [heldOnce.lean_array_uswap_asks itselfToo ha]
+  exact in_place ha (MachineCode.lean_array_uswap_right itselfToo_copies h hi hj)
+theorem heldOnce.lean_array_swap_asks (copy : Mem → BitVec 64 → BitVec 8 → Mem × BitVec 64) (ha : IsAlone m a) (i j : BitVec 64) :
+    heldOnce.lean_array_swap m a i j = MachineCode.lean_array_swap copy m a i j := by
+  rw [heldOnce.lean_array_swap, MachineCode.lean_array_swap]
+  simp only [alone ha, ↓reduceIte]
+theorem heldOnce.lean_array_swap_right (ha : IsAlone m a) (h : IsObjects m a xs) {i j : Nat} {w z : BitVec 64} (hw : IsAnIndex i w) (hz : IsAnIndex j z) :
+    InPlace 8 word m a (xs.swapIfInBounds i j) (heldOnce.lean_array_swap m a w z) := by
+  rw [heldOnce.lean_array_swap_asks itselfToo ha]
+  exact in_place ha (MachineCode.lean_array_swap_right itselfToo_copies h hw hz)
+theorem atSmall.heldOnce.lean_array_swap_asks (copy : Mem → BitVec 64 → BitVec 8 → Mem × BitVec 64) (ha : IsAlone m a) (i j : BitVec 64) :
+    atSmall.heldOnce.lean_array_swap m a i j = MachineCode.atSmall.lean_array_swap copy m a i j := by
+  rw [atSmall.heldOnce.lean_array_swap, MachineCode.atSmall.lean_array_swap]
+  simp only [alone ha, ↓reduceIte]
+theorem atSmall.heldOnce.lean_array_swap_right (ha : IsAlone m a) (h : IsObjects m a xs) {i j : Nat} (hs : i < 2 ^ 63) (ht : j < 2 ^ 63) :
+    InPlace 8 word m a (xs.swapIfInBounds i j) (atSmall.heldOnce.lean_array_swap m a (box i) (box j)) := by
+  rw [atSmall.heldOnce.lean_array_swap_asks itselfToo ha]
+  exact in_place ha (MachineCode.atSmall.lean_array_swap_right itselfToo_copies h hs ht)
+
+end
+
 /-! ## Nothing left out
 
 Each definition of the generator's has a theorem of its name, about it and about the declaration of Lean's that names the C function (`@[extern
@@ -6537,7 +8205,7 @@ Each definition of the generator's has a theorem of its name, about it and about
 open Lean Elab Command in
 run_cmd
   let env ← getEnv
-  let undefined := ["lean_uint64_mix_hash", "lean_float_to_float32", "lean_float32_to_float"]
+  let undefined := ["lean_uint64_mix_hash", "lean_float_to_float32", "lean_float32_to_float", "lean_array_uswap"]
   let written := env.constants.foldStage2 (fun (all : Array (Name × String)) n c =>
     match n, c with
     | .str p s, .defnInfo _ => if s.startsWith "lean_" && p.getRoot == `MachineCode then all.push (n, s) else all
@@ -6555,6 +8223,6 @@ run_cmd
     unless about.contains n do throwError "{proof} isn't about {n}"
     unless undefined.contains s || (named.getD s []).any about.contains do throwError "{proof} isn't about {named.getD s []}"
     logInfo m!"'{proof}' depends on axioms: {(← collectAxioms proof).toList}"
-  unless written.size > 387 do throwError "{written.size} functions"
+  unless written.size > 421 do throwError "{written.size} functions"
 
 end MachineCode

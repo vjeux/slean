@@ -1918,6 +1918,53 @@ fn a_masked_index_is_small_and_compared_with_a_size_as_numbers() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// spec 015 FR116: a change of an array that nothing else holds doesn't ask for its count, so the function calls the runtime's copy once
+/// for each change that has to ask, and for no other. The first change of an array that a function is given asks; those behind it don't,
+/// where the function only reads the array in between.
+#[test]
+fn an_array_that_nothing_else_holds_is_changed_without_asking() {
+    let src = "@[noinline] def Tpkg.other (a : Array Nat) : Nat := a.size + 1\n\
+               @[noinline] def Tpkg.quarter (s : Vector UInt32 4) : Vector UInt32 4 :=\n\
+               \x20 let s := s.set 0 (s[0] + s[1])\n\
+               \x20 let s := s.set 1 (s[2] ^^^ s[0])\n\
+               \x20 s.set 2 (s[1] + s[3])\n\
+               @[noinline] def Tpkg.fresh (n : Nat) : Array Nat :=\n\
+               \x20 let a := (Array.emptyWithCapacity 3).push n |>.push n\n\
+               \x20 (a.set! 1 (a[0]! + 1)).swapIfInBounds 0 1\n\
+               @[noinline] def Tpkg.lent (n : Nat) (a : Array Nat) : Array Nat × Nat :=\n\
+               \x20 let a := a.push n\n\
+               \x20 let k := Tpkg.other a\n\
+               \x20 (a.pop.set! 1 k, k)\n\
+               @[noinline] def Tpkg.kept (n : Nat) (s : Vector Nat 4) : Vector Nat 4 × Vector Nat 4 :=\n\
+               \x20 let s := s.set 0 n\n\
+               \x20 (s.set 1 n, s)\n\
+               @[noinline] def Tpkg.bytes (b : ByteArray) : ByteArray :=\n\
+               \x20 let b := b.push 7\n\
+               \x20 let b := b.set! 1 (b.get! 0 + 1)\n\
+               \x20 b.push 3\n";
+    let (dir, exe) = module_object_of("heldonce", src);
+    let (objects, scalars) = (
+        "lean_copy_expand_array_nonlinear",
+        "lean_copy_sarray_nonlinear",
+    );
+    for (f, copy, asks) in [
+        ("quarter", objects, 1),
+        // (made here: no change asks)
+        ("fresh", objects, 0),
+        // (whoever borrowed it may have counted it, and `pop`, a call, gives one that nothing else holds)
+        ("lent", objects, 0),
+        // (it's returned as well)
+        ("kept", objects, 2),
+        // (a `push` gives one, too)
+        ("bytes", scalars, 0),
+    ] {
+        let sym = format!("lp_tpkg_Tpkg_{f}");
+        let copies = relocation_offsets(&exe, &sym, copy).len();
+        assert_eq!(copies, asks, "{f}: how many changes ask");
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// How many instructions of x86-64 `code` are `op r64, r64`, `op`'s first byte for a register to a register or memory: REX.W, the
 /// opcode either way round, a ModRM byte with mod 11.
 fn register_ops(code: &[u8], op: u8) -> usize {
