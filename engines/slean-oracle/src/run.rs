@@ -229,6 +229,9 @@ pub fn run(
         corpus.name(),
         &mut results,
     );
+    // What a build with the sanitizer is too slow for (spec 040 FR88).
+    let sanitizer = ctx.slean.as_ref().is_some_and(|s| s.sanitizer);
+    crate::differences::apply_of_a_sanitizer(sanitizer, corpus.name(), &mut results);
     ctx.save_file_hashes()?;
     Ok(Report {
         corpus: corpus.name().to_string(),
