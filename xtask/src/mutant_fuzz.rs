@@ -569,6 +569,11 @@ fn never() -> Ran {
     (End::Never, "it did not finish".to_string())
 }
 
+/// What a run says that was ended for the memory it held.
+fn too_much() -> Ran {
+    (End::Never, "it held more memory than it may".to_string())
+}
+
 /// A `lean`, and the memory in KiB that one run of it may hold: a mistake in a number asks for a list of 2^32 elements.
 struct Side {
     bin: PathBuf,
@@ -601,7 +606,8 @@ impl Side {
         let panicked = text.contains("INTERNAL PANIC") || text.contains("slean: Rust panic");
         let end = match ran.exit {
             // (Nobody kills itself: the machine had no memory left.)
-            Exit::Timeout | Exit::Memory | Exit::Deadlock | Exit::Signal(9) => return Ok(never()),
+            Exit::Timeout | Exit::Deadlock | Exit::Signal(9) => return Ok(never()),
+            Exit::Memory => return Ok(too_much()),
             Exit::Code(code) if !panicked && !ran.crashed => End::Code(code),
             Exit::Code(_) | Exit::Signal(_) => End::Crash,
         };
@@ -634,7 +640,7 @@ impl Side {
             }
             Ok::<(), String>(())
         };
-        let (ended, too_much) = self.within_memory(lsp.id(), || go(&mut lsp));
+        let (ended, held_too_much) = self.within_memory(lsp.id(), || go(&mut lsp));
         Ok(match ended {
             Ok(()) => {
                 lsp.stop();
@@ -642,7 +648,8 @@ impl Side {
             }
             Err(why) => {
                 end(lsp);
-                match too_much || why == Lsp::TIMED_OUT {
+                match why == Lsp::TIMED_OUT {
+                    _ if held_too_much => too_much(),
                     true => never(),
                     false => (End::Crash, said + &why),
                 }
@@ -720,7 +727,7 @@ fn messages(n: u64, all: &Value, sysroot: Option<&str>) -> String {
 #[derive(Debug, PartialEq, Eq)]
 enum Verdict {
     Same,
-    /// The reference did not finish it, and slean didn't crash on it.
+    /// The reference did not finish it, and slean didn't crash on it, or said that there's no memory for what the reference held too much for.
     Unfinished,
     /// The reference crashed on it, so that it has no answer: whatever slean did. With the last that was heard of it.
     Crashed(String),
@@ -818,8 +825,12 @@ fn again(
     Ok(None)
 }
 
+/// How a process of either side ends that finds no memory.
+const OUT_OF_MEMORY: &str = "INTERNAL PANIC: out of memory";
+
 /// The verdict on a case that `reference` and `slean` run for so long at most. What the reference finishes slean has to finish: with five
-/// times the time where it doesn't at first, as on a busy machine. Nothing excuses a crash of slean's but the reference's own.
+/// times the time where it doesn't at first, as on a busy machine. Nothing excuses a crash of slean's but the reference's own, or that it
+/// was ended for its memory where slean finds none.
 fn compare(
     timeout: Duration,
     reference: impl Fn(Duration) -> Result<Ran, String>,
@@ -838,6 +849,10 @@ fn compare(
         return Ok(Verdict::Same);
     }
     let excused = match (a.0, b.0) {
+        // (A list of 2^64 elements: slean says so before it makes the first, where stock Lean goes on until it's out of memory.)
+        (End::Never, End::Crash) if a == too_much() && b.1.contains(OUT_OF_MEMORY) => {
+            Some(Verdict::Unfinished)
+        }
         (End::Never, End::Crash) | (End::Code(_), End::Crash | End::Never) => None,
         (End::Never, _) => Some(Verdict::Unfinished),
         (End::Crash, _) => Some(Verdict::Crashed(last_line(&a.1))),
@@ -1165,14 +1180,18 @@ mod tests {
         };
         let v = compare(second, late, |_| Ok(crash("deep recursion")));
         assert!(matches!(v, Ok(Verdict::Crashed(_))));
+        // One that was ended for what it held had no memory left for it either.
+        let out_of_memory = crash(OUT_OF_MEMORY);
+        assert_eq!(told(too_much(), out_of_memory.clone()), Verdict::Unfinished);
+        assert!(differs(told(never(), out_of_memory.clone())));
+        assert!(differs(told(too_much(), crash("Stack overflow detected"))));
         // The reference's own is no answer.
-        let out_of_memory = crash("INTERNAL PANIC: out of memory");
         assert_eq!(
             told(out_of_memory.clone(), out_of_memory.clone()),
             Verdict::Same
         );
         for slean in [crash("Stack overflow detected"), says(0, "a"), never()] {
-            let why = Verdict::Crashed("INTERNAL PANIC: out of memory".to_string());
+            let why = Verdict::Crashed(OUT_OF_MEMORY.to_string());
             assert_eq!(told(out_of_memory.clone(), slean), why);
         }
     }
