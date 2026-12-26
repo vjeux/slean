@@ -281,7 +281,16 @@ mod tests {
     fn certificate_literals_are_explained_other_changes_still_differ() {
         let data =
             PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../slean-olean/tests/data/equiv");
-        let part = |name: &str| vec![(Part::Olean, data.join(name))];
+        let dir = std::env::temp_dir().join(format!("slean-oracle-cert-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        // (files of its own release for every branch's tests: spec 017 FR2)
+        let part = |name: &str| {
+            let mut bytes = std::fs::read(data.join(name)).unwrap();
+            bytes[40..80].copy_from_slice(slean_base::lean_release::GITHASH.as_bytes());
+            let to = dir.join(name);
+            std::fs::write(&to, bytes).unwrap();
+            vec![(Part::Olean, to)]
+        };
         let v = equivalent_parts(&part("cert_a.olean"), &part("cert_b.olean"));
         assert!(
             matches!(&v, Ok(Same { explained: Some(why), .. }) if why.contains("t._cert_def_1_2") && why.contains("DEC-9")),
@@ -291,10 +300,15 @@ mod tests {
             equivalent_parts(&part("cert_a.olean"), &part("cert_a.olean")),
             Ok(Same::default())
         );
-        for other in ["cert_other.olean", "cert_both.olean", "cert_type.olean"] {
+        for (other, why) in [
+            ("cert_other.olean", "declaration t"),
+            ("cert_both.olean", "declaration t"),
+            ("cert_type.olean", "the modules differ"),
+        ] {
             let v = equivalent_parts(&part("cert_a.olean"), &part(other));
-            assert!(v.is_err(), "{other}: {v:?}");
+            assert!(matches!(&v, Err(e) if e.contains(why)), "{other}: {v:?}");
         }
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     /// spec 040 FR58: the kept parts of a module open as one (positive control: a stock module
