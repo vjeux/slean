@@ -218,6 +218,9 @@ impl<'t, T: TermRows> Encoder<'t, T> {
                     let limbs = EncNode::Mpz(false, v.limbs(|_| digits));
                     (2, self.push(limbs), Part::Big(digits))
                 }
+                NameView::Num(_, NameNumber::Of(_)) => {
+                    return Err(corrupt("a name that only a check has"));
+                }
             };
             let h = names::hash(so_far.1, part);
             let fields = vec![so_far.0, last];

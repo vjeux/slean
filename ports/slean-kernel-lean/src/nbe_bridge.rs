@@ -29,6 +29,7 @@ use crate::cases_on::mk_name;
 use crate::environment::{Environment, Found, Imports, constants_of};
 use crate::exception::{NOT_DECIDED, R};
 use crate::in_memory::{As, Somebodys};
+use crate::meaning::{Literal, OfImport, Path};
 use crate::open::Open;
 use crate::records::{Read, Record, changed, name_of};
 use crate::stack::room_to_check;
@@ -277,6 +278,7 @@ fn decide(env: &Environment, d: &LDecl) -> R<Environment> {
     if slean_base::rechecking() {
         recheck_decl(env, d, how);
     }
+    forget_met();
     r
 }
 
@@ -334,7 +336,11 @@ fn decide_cached(env: &Environment, d: &LDecl) -> (R<Environment>, Decided) {
         // spec 014 FR31: the fast kernel's rejection is the verdict, reported from its check.
         Verdict::Reject(m) => {
             let lean = REJECTION.with(|r| r.borrow_mut().take());
-            let why = match changed_since(env, d) {
+            let why = changed_since(env, d).or_else(|| {
+                let again = || check_caught::<cache_access::EveryNameTheFileS>(env, d);
+                two_of_a_name(env, || matches!(again(), Verdict::Accept(..)))
+            });
+            let why = match why {
                 Some(why) => crate::exception::other(env, &why),
                 None => rejection(env, d, &m, lean),
             };
@@ -675,7 +681,8 @@ fn kv_marker(slot: u64) -> KVMap {
 struct Memo {
     names: FxHashMap<usize, NameId>,
     levels: FxHashMap<usize, LevelId>,
-    exprs: FxHashMap<usize, ExprId>,
+    /// Each with whose constant it was read in ([`Reader::whose`]).
+    exprs: FxHashMap<usize, (ExprId, u32)>,
     fvars: FxHashMap<NameId, u32>,
     /// Every object the tables key by address (a freed object's address is reused by the next
     /// allocation: a name made for a lookup and dropped gave its id to another name), marked
@@ -881,6 +888,74 @@ struct Reader<'s> {
     /// (a loaded constant's terms), whose terms the store's ids are then; not for a declaration's own
     /// terms, whose metadata may be its own ([`Reader::own_kvs`]).
     base_exprs: bool,
+    /// What the names in the constant that's read mean, where they needn't be the file's (spec 014 FR102).
+    means: Option<InModule>,
+    /// What to say of the check that needs the constant, where that has a literal that goes by other constants than the file's.
+    other_literal: Option<String>,
+    /// The constant names one that isn't the file's: [`HIDDEN`].
+    hides: bool,
+    /// Whose constant is read: the module's of the import, by its index, or [`THE_FILE`]'s.
+    whose: u32,
+}
+
+/// Of no module of an import. ([`number_of_module`] gives none this number.)
+const THE_FILE: u32 = u32::MAX;
+
+/// What the names in the constants of a module of the import mean.
+struct InModule {
+    all: Arc<OfImport>,
+    env: Imports,
+    module: usize,
+    /// What a number, and a text, goes by there that isn't the file's ([`InModule::other_in`]), once it was asked.
+    literals: [std::cell::OnceCell<Option<Path>>; 2],
+}
+
+impl InModule {
+    /// Of the module that the constant `c` of `env`'s imports is of.
+    fn of(all: &Arc<OfImport>, env: &Imports, c: &LInfo) -> Option<InModule> {
+        let module = all.home(env, c)?;
+        Some(InModule {
+            all: all.clone(),
+            env: env.clone(),
+            module,
+            literals: Default::default(),
+        })
+    }
+
+    fn is_the_file_s(&self, n: &Name) -> bool {
+        self.all.is_the_file_s(&self.env, self.module, n)
+    }
+
+    /// Whether the import has two constants `n` that it took for one.
+    fn is_two(&self, n: &Name) -> bool {
+        self.all.is_two(&self.env, n)
+    }
+
+    /// A constant that such a literal goes by there and that isn't shown to be the file's.
+    fn other_in(&self, what: Literal) -> Option<Path> {
+        *self.literals[what as usize].get_or_init(|| {
+            let is_other = |path: &&Path| !self.is_the_file_s(&mk_name(path));
+            what.goes_by().iter().find(is_other).copied()
+        })
+    }
+
+    /// What to say of a check that needs a constant of this module with a literal that goes by another constant `path` than the file's.
+    fn other_literal(&self, path: Path) -> String {
+        let of = self.all.module_name(self.module);
+        let name = crate::name::name_to_string(&mk_name(path));
+        format!(
+            "the module {of} has a literal, and nothing shows that the '{name}' it goes by is this file's"
+        )
+    }
+}
+
+/// Why the store doesn't keep an imported constant: one that it names isn't the file's, or is two there, so each check reads it anew.
+const HIDDEN: &str = "a name of a constant that the file hasn't";
+/// Why no check goes by an imported constant (spec 014 FR102): [`InModule::other_literal`] says it.
+const OTHER_LITERAL: &str = "a literal that goes by other constants than the file's";
+
+fn number_of_module(m: usize) -> u32 {
+    slean_term::number(m, THE_FILE).expect("the modules of an import, below 2^32")
 }
 
 impl Reader<'_> {
@@ -916,15 +991,10 @@ impl Reader<'_> {
     /// [`Reader::base_exprs`]) the store's.
     #[inline]
     fn memo_expr(&self, addr: usize) -> Option<ExprId> {
-        self.m
-            .exprs
-            .get(&addr)
-            .or_else(|| {
-                self.base
-                    .filter(|_| self.base_exprs)
-                    .and_then(|b| b.exprs.get(&addr))
-            })
-            .copied()
+        // (An object can be in constants of two modules, and a name in it mean another constant in each.)
+        let right = |e: &&(ExprId, u32)| self.means.is_none() || e.1 == self.whose;
+        let has = |m: &Memo| m.exprs.get(&addr).filter(right).map(|e| e.0);
+        has(&self.m).or_else(|| self.base.filter(|_| self.base_exprs).and_then(has))
     }
 
     /// What is here for something the store can't hold as Lean has it: `why` is noted.
@@ -946,6 +1016,36 @@ impl Reader<'_> {
         };
         let id = crate::names::name_id(st, n, ids);
         id.unwrap_or_else(|why| self.unfit(why.reason(), NameId::ANONYMOUS))
+    }
+
+    /// The constant or structure `n` of the constant that's read; `id` is what the file has under that name. (A check reads what isn't
+    /// the file's as a name of its own; the store, which outlives it, keeps no such name.)
+    fn meant(&mut self, st: &mut impl TermsMut, n: &Name, id: NameId) -> NameId {
+        let Some(m) = self.means.as_ref() else {
+            return id;
+        };
+        let is_the_file_s = m.is_the_file_s(n);
+        // (Nor does it keep one with two constants under one name: a declaration that has the same term's object would name them without
+        // a word: [`Loader::note_two`].)
+        if !self.scratch && (!is_the_file_s || m.is_two(n)) {
+            self.hides = true;
+            return self.unfit(HIDDEN, id);
+        }
+        if is_the_file_s {
+            return id;
+        }
+        let (name, by) = (n.clone(), m.module);
+        MET.with(|all| all.borrow_mut().push(Met { name, by }));
+        st.mk_name_of(id, number_of_module(by))
+    }
+
+    /// Notes a literal.
+    fn literal(&mut self, what: Literal) {
+        let other = |m: &InModule| Some(m.other_literal(m.other_in(what)?));
+        if let Some(why) = self.means.as_ref().and_then(other) {
+            self.other_literal = Some(why);
+            self.unfit(OTHER_LITERAL, ());
+        }
     }
 
     /// The number of the next free variable of a declaration, a query or its context, below
@@ -984,7 +1084,7 @@ impl<'o, B: TermsMut> Carry<Objects<'o>, B> for Reader<'_> {
         let o = e.0.obj();
         // (after something the store can't hold, a term isn't what Lean has: it answers for nothing later)
         if !o.is_likely_unshared() && self.unsupported.is_none() {
-            self.m.exprs.insert(o.addr(), id);
+            self.m.exprs.insert(o.addr(), (id, self.whose));
             if !self.scratch {
                 self.m.retain(o);
             }
@@ -1013,10 +1113,15 @@ impl<'o, B: TermsMut> Carry<Objects<'o>, B> for Reader<'_> {
         Ok(self.name_id(st, n))
     }
 
-    fn names(&mut self, n: &'o Name, id: NameId) {
+    fn constant(&mut self, _: &Objects<'o>, st: &mut B, n: &'o Name) -> Result<NameId, Self::Stop> {
+        let id = self.name_id(st, n);
+        if self.means.is_some() {
+            return Ok(self.meant(st, n, id));
+        }
         if self.queued.insert(id) {
             self.pending.push(n.clone());
         }
+        Ok(id)
     }
 
     fn bvar(&mut self, _: &mut B, i: &'o lean_obj::Nat) -> Result<u32, Self::Stop> {
@@ -1035,12 +1140,14 @@ impl<'o, B: TermsMut> Carry<Objects<'o>, B> for Reader<'_> {
         _: Term<'o>,
         n: &'o lean_obj::Nat,
     ) -> Result<ExprView, Self::Stop> {
+        self.literal(Literal::Number);
         let n = codec::nat_value(st, n);
         let n = n.unwrap_or_else(|_| self.unfit(NEGATIVE_LITERAL, NatValue::Small(0)));
         Ok(ExprView::Nat(n))
     }
 
     fn text(&mut self, _: &Objects<'o>, st: &mut B, s: &'o LString) -> Result<StrId, Self::Stop> {
+        self.literal(Literal::Text);
         let id = codec::str_id(st, s);
         Ok(id.unwrap_or_else(|why| self.unfit(why.reason(), st.intern_str(""))))
     }
@@ -1157,6 +1264,10 @@ impl<'s, B: TermsMut> Dec<'s, B> {
             own_kvs: None,
             base: None,
             base_exprs: false,
+            means: None,
+            other_literal: None,
+            hides: false,
+            whose: THE_FILE,
         };
         Dec { b, r }
     }
@@ -1212,8 +1323,24 @@ impl<'s, B: TermsMut> Dec<'s, B> {
     /// the constants its inductive block holds queued).
     fn constant(&mut self, ci: &LInfo) -> ConstantInfo {
         let c = lift::constant(ci);
-        c.related().for_each(|n| self.queue_name(n));
-        self.into_store(c, [self.values, self.theorems && self.values, false])
+        let related: Vec<&Name> = c.related().copied().collect();
+        related.iter().for_each(|n| self.queue_name(n));
+        let mut c = self.into_store(c, [self.values, self.theorems && self.values, false]);
+        if self.means.is_some() {
+            // (a recursor's rules can be of another type's constructors)
+            for (id, n) in c.related_mut().zip(related) {
+                *id = self.r.meant(self.b, n, *id);
+            }
+        }
+        c
+    }
+
+    /// From now on constants are read whose names mean what `means` says: the file's where it's `None`.
+    fn read_by(&mut self, means: Option<InModule>) {
+        self.r.whose = means
+            .as_ref()
+            .map_or(THE_FILE, |m| number_of_module(m.module));
+        self.r.means = means;
     }
 
     /// Looks up the constants queued now in `env` and brings `known` up to date with each, not with
@@ -1232,7 +1359,7 @@ impl<'s, B: TermsMut> Dec<'s, B> {
     /// kept for the current check only ([`Known::locals`]).
     fn bring(&mut self, env: &Environment, known: &mut Known, skip: &FxHashSet<NameId>, n: &Name) {
         let id = self.name(n);
-        if skip.contains(&id) {
+        if skip.contains(&id) || known.anew.contains(&(id, false)) {
             return;
         }
         let found = env.find(n, || name_fingerprint(self.b, id));
@@ -1245,10 +1372,17 @@ impl<'s, B: TermsMut> Dec<'s, B> {
             return;
         }
         // (One that isn't what got in any more is none here: the loader says so when a check needs it. Neither is an open one:
-        // the loader has to know when a check goes by it, spec 014 FR103.)
+        // the loader has to know when a check goes by it, spec 014 FR103; nor one that each check reads anew: [`HIDDEN`].)
         let is_open = matches!(&found, Some(Found::Own(r)) if r.open.is_some());
+        if let Some(Found::Imported(c)) = &found {
+            self.read_by(in_module(known, env, c));
+        }
         let read = found.filter(|_| !is_open);
         let read = read.and_then(|f| Some((f.info(), self.believed(id, &f)?)));
+        self.read_by(None);
+        if std::mem::take(&mut self.hides) {
+            known.anew.insert((id, false));
+        }
         match read {
             Some((ci, c)) => {
                 if known.env.get(id).is_some() {
@@ -1312,7 +1446,8 @@ struct Loader<'e> {
     /// This file's constants loaded without one held for their object, for the store
     /// after the check (name, constant).
     fresh: std::cell::RefCell<Vec<(Obj, Arc<Record>)>>,
-    /// Why the check comes to nothing: a constant isn't what got into the environment any more (spec 014 FR98).
+    /// Why the check comes to nothing: a constant isn't what got into the environment any more (spec 014 FR98), one of the import has
+    /// a literal that goes by other constants than the file's, or the declaration names what is two constants there (FR102).
     changed: std::cell::RefCell<Option<String>>,
     /// The open constants that the check asked for (spec 014 FR103).
     open: std::cell::RefCell<Vec<Arc<Record>>>,
@@ -1326,6 +1461,8 @@ struct Loader<'e> {
     own_kvs: Option<&'e OwnKvTable>,
     /// The store's memo ([`Known::memo`], [`Reader::base`]).
     memo: &'e Memo,
+    /// What the names in imported constants mean, for a check that tells them from the file's own ([`meanings_for`]).
+    meanings: Option<&'e Arc<OfImport>>,
 }
 
 /// Where a check's constants are read from.
@@ -1410,6 +1547,10 @@ impl Loader<'_> {
         record: &Option<Arc<Record>>,
         why: &str,
     ) -> String {
+        if let Some(why) = dec.other_literal.take() {
+            *self.changed.borrow_mut() = Some(why.clone());
+            return why;
+        }
         let got_in = |f: &Fingerprint| *f == says(dec, ci).1.fingerprint;
         match self.believe(n, true, record, got_in) {
             Ok(()) => why.into(),
@@ -1460,6 +1601,22 @@ impl<'e> Loader<'e> {
             asked: Default::default(),
             changed: Default::default(),
             open: Default::default(),
+            meanings: None,
+        }
+    }
+
+    /// What the names in `ci` mean, a constant of the import: `None` where all are the file's.
+    fn in_module(&self, ci: &LInfo, imported: bool) -> Option<InModule> {
+        let all = self.meanings.filter(|_| imported)?;
+        InModule::of(all, self.imports, ci)
+    }
+
+    /// Notes that the check comes to nothing where one of `names`, those in the declaration's own terms, is two constants of the import
+    /// (spec 014 FR102).
+    fn note_two(&self, names: &[Name]) {
+        let Some(all) = self.meanings else { return };
+        if let Some(why) = names.iter().find_map(|n| all.why_two(self.imports, n)) {
+            self.changed.borrow_mut().get_or_insert(why);
         }
     }
 }
@@ -1545,7 +1702,7 @@ impl slean_kernel::EnvLoader for Loader<'_> {
         name: NameId,
         local: &mut slean_term::Local<'_>,
     ) -> Result<Option<ConstantInfo>, String> {
-        if self.skip.contains(&name) {
+        if self.skip.contains(&name) || crate::names::is_a_module_s(&*local, name) {
             return Ok(None);
         }
         let n = crate::names::name_obj(&*local, name, &mut StoreNames(self.names));
@@ -1588,7 +1745,10 @@ impl slean_kernel::EnvLoader for Loader<'_> {
         dec.own_kvs = self.own_kvs.map(|t| (t, false));
         dec.base = Some(self.memo);
         dec.base_exprs = true;
+        dec.read_by(self.in_module(&ci, imported));
+        let met = met_so_far();
         let c = dec.constant(&ci);
+        let is_the_file_s = met == met_so_far();
         let read = record.is_some().then(|| fingerprint(dec.b, dec.kvt, &c));
         let unsupported = dec.unsupported;
         let unsupported = unsupported.map(|why| self.not_held(&mut dec, &n, &ci, &record, why));
@@ -1608,7 +1768,10 @@ impl slean_kernel::EnvLoader for Loader<'_> {
         } else {
             // An imported constant is the same for the life of the process.
             self.vouched.borrow_mut().insert(name, 0);
-            self.imported.borrow_mut().push(n.into_obj());
+            // (One whose names aren't all the file's is read anew by each check.)
+            if is_the_file_s {
+                self.imported.borrow_mut().push(n.into_obj());
+            }
         }
         Ok(Some(c))
     }
@@ -1633,6 +1796,9 @@ impl slean_kernel::EnvLoader for Loader<'_> {
     /// The value of the definition, theorem or opaque constant `name` the kernel unfolds, which
     /// its record left out (`Dec::values`): decoded from Lean's environment into the overlay.
     fn value(&self, name: NameId, local: &mut slean_term::Local<'_>) -> Result<ExprId, String> {
+        if crate::names::is_a_module_s(&*local, name) {
+            return Err("a value of a constant that the file hasn't".into());
+        }
         let n = crate::names::name_obj(&*local, name, &mut StoreNames(self.names));
         let Some(Loaded {
             info: ci,
@@ -1650,6 +1816,8 @@ impl slean_kernel::EnvLoader for Loader<'_> {
         dec.own_kvs = self.own_kvs.map(|t| (t, false));
         dec.base = Some(self.memo);
         dec.base_exprs = true;
+        dec.read_by(self.in_module(&ci, imported));
+        let met = met_so_far();
         let named = dec.name(name_of(&ci)) == name;
         let e = dec.expr(value);
         let read = record
@@ -1666,6 +1834,9 @@ impl slean_kernel::EnvLoader for Loader<'_> {
         let local_const = !imported;
         if local_const {
             record_read(&n, Some(&ci), true);
+        }
+        if met != met_so_far() {
+            return Ok(e);
         }
         let ci = ci.into_obj();
         if local_const {
@@ -1770,6 +1941,8 @@ mod cache_access {
     }
 
     pub(super) trait CachePolicy {
+        /// Whether it takes every name in an imported constant for the file's (spec 014 FR102).
+        const EVERY_NAME_IS_THE_FILE_S: bool = false;
         fn checkout(known: &mut Known) -> Buffers;
         fn checkin(known: &mut Known, buffers: Option<Buffers>);
         fn record_loaded(
@@ -1786,6 +1959,11 @@ mod cache_access {
     /// Policy for `SLEAN_DEBUG=recheck`'s checks (spec 014 FR81): buffers of their own, on a store of
     /// their own: nothing an earlier check left is read, and nothing is given back.
     pub(super) struct FreshCache;
+
+    /// Policy for the check of a declaration that was refused, to find out why ([`super::two_of_a_name`]): it takes every name for the
+    /// file's, as Lean's kernel does, so its yes is nobody's verdict, and it leaves nothing. (No check that runs meanwhile, a user's code
+    /// having asked for it, is of this kind: it's in the type, not on the thread.)
+    pub(super) struct EveryNameTheFileS;
 
     impl CachePolicy for VerifiedCache {
         fn checkout(known: &mut Known) -> Buffers {
@@ -1821,6 +1999,24 @@ mod cache_access {
         ) {
             // The store is the check's own, dropped after it.
             known.keep_loaded(imported, fresh, asked);
+        }
+    }
+
+    impl CachePolicy for EveryNameTheFileS {
+        const EVERY_NAME_IS_THE_FILE_S: bool = true;
+
+        fn checkout(_known: &mut Known) -> Buffers {
+            Buffers::small()
+        }
+
+        fn checkin(_known: &mut Known, _buffers: Option<Buffers>) {}
+
+        fn record_loaded(
+            _known: &mut Known,
+            _imported: Vec<Obj>,
+            _fresh: Vec<(Obj, Arc<Record>)>,
+            _asked: Vec<(Obj, Obj)>,
+        ) {
         }
     }
 }
@@ -1875,6 +2071,11 @@ struct Known {
     /// The metadata objects of the store's and the loaded constants' terms, for the terms the fast
     /// kernel gives back ([`KvTable`]).
     kvt: SharedKvTable,
+    /// What the names in the constants of these imports mean (spec 014 FR102): the store has only such imported constants as name
+    /// what the file has.
+    meanings: Option<Arc<OfImport>>,
+    /// The imported constants that the store doesn't keep, by their statements (`false`) or by their values: [`HIDDEN`].
+    anew: FxHashSet<(NameId, bool)>,
 }
 
 /// The runtime's count of regions freed (spec 003 FR17): a store that was in use when it moved
@@ -1901,13 +2102,17 @@ impl Drop for Known {
     }
 }
 
-/// Lets go of the stores no check is using, the bound session's: a program frees a region
+/// Lets go of the stores no check is using, the bound session's, and of what else it keeps of its imports: a program frees a region
 /// (`slean_rt::containers::regions::at_free`, spec 003 FR17), in which what they hold may lie.
 pub(crate) fn let_go() {
-    for pool in [KNOWNS.get(), KNOWNS_THEOREMS.get()] {
-        let stores = std::mem::take(&mut *pool.lock().unwrap_or_else(|e| e.into_inner()));
-        drop(stores);
+    fn empty<T>(pool: &Mutex<Vec<T>>) {
+        let all = std::mem::take(&mut *pool.lock().unwrap_or_else(|e| e.into_inner()));
+        drop(all);
     }
+    empty(&KNOWNS.get());
+    empty(&KNOWNS_THEOREMS.get());
+    empty(&crate::meaning::OF_IMPORTS.get());
+    // (last: it keeps the imports that somebody else has)
     crate::records::let_go();
 }
 
@@ -1935,6 +2140,8 @@ thread_local! {
     /// The objects of this file the store's memo kept alive after the last check (for
     /// `SLEAN_LOG=fast-kernel-all`).
     static KEPT: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+    /// The names that the check met in imported constants and that mean no constant of the file's (spec 014 FR102).
+    static MET: std::cell::RefCell<Vec<Met>> = const { std::cell::RefCell::new(Vec::new()) };
     /// Why the current check's own terms are not the fast kernel's to check, if they are not
     /// ([`Reader::unsupported`]).
     static UNSUPPORTED: std::cell::Cell<Option<&'static str>> = const { std::cell::Cell::new(None) };
@@ -1969,6 +2176,39 @@ static KNOWNS: lean_obj::session::SessionLocal<Mutex<Vec<Box<Known>>>> =
 /// Mathlib-heavy file's checks a tenth of its page faults (10 of its 116 checks, perf-daemon).
 static KNOWNS_THEOREMS: lean_obj::session::SessionLocal<Mutex<Vec<Box<Known>>>> =
     lean_obj::session::SessionLocal::new();
+
+/// A name in an imported constant that isn't shown to mean the file's.
+struct Met {
+    name: Name,
+    /// The module whose constant has it.
+    by: usize,
+}
+
+/// How many names the check has met that mean no constant of the file's.
+fn met_so_far() -> usize {
+    MET.with(|met| met.borrow().len())
+}
+
+/// What the names in the constants of `env`'s imports mean, for a check of `P`'s kind that tells them from the file's own.
+fn meanings_for<P: cache_access::CachePolicy>(env: &Imports) -> Option<Arc<OfImport>> {
+    forget_met();
+    if P::EVERY_NAME_IS_THE_FILE_S {
+        return None;
+    }
+    Some(crate::meaning::of_import(env)).filter(|of| of.hides)
+}
+
+/// (What a check met may lie in a region that is freed after it.)
+fn forget_met() {
+    MET.with(|met| met.borrow_mut().clear());
+}
+
+/// What the names in the constant `c` of `env`'s imports mean, for `known`'s store.
+fn in_module(known: &mut Known, env: &Imports, c: &LInfo) -> Option<InModule> {
+    let all = &mut known.meanings;
+    let all = all.get_or_insert_with(|| crate::meaning::of_import(env));
+    all.hides.then(|| InModule::of(all, env, c))?
+}
 
 /// Runs `f` for a check in `env` with a store from [`KNOWNS`] (one of `env`'s imports when one
 /// is free, a new one when none is), given back after it, unless it grew past
@@ -2081,6 +2321,8 @@ impl Known {
             values_next: Vec::new(),
             names: Default::default(),
             imports: None,
+            meanings: Default::default(),
+            anew: Default::default(),
         }
     }
 
@@ -2146,6 +2388,7 @@ fn check_with<P: cache_access::CachePolicy>(
     let theorems = known.theorems;
     // spec 014 FR15: the constants the check names beyond its own, loaded when it needs one.
     let own_kvs = OwnKvTable::default();
+    let meanings = meanings_for::<P>(env);
     let mut loader = Loader::new(
         env,
         Constants::Kernels(env),
@@ -2159,6 +2402,7 @@ fn check_with<P: cache_access::CachePolicy>(
         &known.memo,
     );
     loader.own_kvs = Some(&own_kvs);
+    loader.meanings = meanings.as_ref();
     let loading = slean_kernel::Loading::new(loader);
     let quot = kind == DeclKind::Quot;
     // What the declaration's constants say, as the check reads them, and which open ones they name.
@@ -2219,6 +2463,7 @@ fn check_with<P: cache_access::CachePolicy>(
                         read = says;
                         open = open_among(env, dec.b, &named);
                         is_safe = safe;
+                        loading.loader().note_two(&dec.pending);
                         if let Some(why) = dec.unsupported {
                             UNSUPPORTED.with(|c| c.set(Some(why)));
                         }
@@ -2743,6 +2988,39 @@ fn each_with(constants: Vec<LInfo>, read: Vec<Read>) -> Vec<(LInfo, Read)> {
     std::iter::zip(constants, read).collect()
 }
 
+/// What to say of a declaration that was just rejected in `env` and that would be right (`is_right`, a check that takes every name for
+/// the file's, says so) if two constants of one name were one (spec 014 FR102): which.
+fn two_of_a_name(env: &Imports, is_right: impl FnOnce() -> bool) -> Option<String> {
+    let mut met = MET.with(|met| met.take());
+    if met.is_empty() || !is_right() {
+        return None;
+    }
+    // Of the names that a rejected check met, one that the file has a constant of, too, or that two imports name.
+    met.sort_by_cached_key(|m| (m.name.to_string(), m.by));
+    let has = |n: &Name| env.as_lean_has(n).is_ok();
+    let other = |m: &Met| met.iter().find(|o| o.name == m.name && o.by != m.by);
+    let twice = |m: &&Met| has(&m.name) || other(m).is_some();
+    let m = met.iter().find(twice).or_else(|| met.first())?;
+    let all = crate::meaning::of_import(env);
+    let (n, by) = (crate::name::name_to_string(&m.name), all.module_name(m.by));
+    let import = "`public import` the module that declares it";
+    Some(match other(m).filter(|_| !has(&m.name)) {
+        Some(o) => {
+            let o = all.module_name(o.by);
+            format!(
+                "'{n}' can be two constants: the modules {by} and {o} each name one that they don't hand on. If it's the same one, {import} in both"
+            )
+        }
+        None => {
+            let here = all.module_that_has(env, &m.name);
+            let here = here.map_or("this file".into(), |m| format!("the module {m}"));
+            format!(
+                "'{n}' can be two constants: the module {by} names one that it doesn't hand on, and {here} has one. If it's the same one, {import} in {by}"
+            )
+        }
+    })
+}
+
 /// Why `d` may have been rejected in `env` though nothing is wrong with it (spec 014 FR98): one of the file's constants
 /// that it names isn't what got into the environment any more, and whoever made `d` read it as it is now.
 fn changed_since(env: &Environment, d: &LDecl) -> Option<String> {
@@ -2907,7 +3185,17 @@ fn bring_base<B: TermsMut>(
         let Some(value) = info_value(info) else {
             continue;
         };
+        if imported {
+            if known.anew.contains(&(id, true)) {
+                continue;
+            }
+            dec.read_by(in_module(known, env, info));
+        }
         let (value, unfit) = dec.noting(|dec| dec.expr(value));
+        dec.read_by(None);
+        if std::mem::take(&mut dec.hides) {
+            known.anew.insert((id, true));
+        }
         let says =
             |r: Arc<Record>| r.fingerprint.value == Some(value_fingerprint(dec.b, dec.kvt, value));
         if !named || unfit || !local.is_none_or(says) {
@@ -3336,10 +3624,20 @@ fn nbe_inductive(env: &Environment, d: &LDecl, unfolds: bool) -> IndOutcome {
         nbe_inductive_in::<cache_access::VerifiedCache>(known, env, d, unfolds)
     });
     match r {
-        IndOutcome::Rejected(ex) => IndOutcome::Rejected(match changed_since(env, d) {
-            Some(why) => crate::exception::other(env, &why),
-            None => ex,
-        }),
+        IndOutcome::Rejected(ex) => {
+            let why = changed_since(env, d).or_else(|| {
+                let again = |known: &mut Known| {
+                    nbe_inductive_in::<cache_access::EveryNameTheFileS>(known, env, d, false)
+                };
+                two_of_a_name(env, || {
+                    matches!(with_known_for(env, again), IndOutcome::Added(_))
+                })
+            });
+            IndOutcome::Rejected(match why {
+                Some(why) => crate::exception::other(env, &why),
+                None => ex,
+            })
+        }
         r => r,
     }
 }
@@ -3375,6 +3673,7 @@ fn nbe_inductive_in<P: cache_access::CachePolicy>(
         let theorems = known.theorems;
         UNSUPPORTED.with(|c| c.set(None));
         let own_kvs = OwnKvTable::default();
+        let meanings = meanings_for::<P>(env);
         let mut loader = Loader::new(
             env,
             Constants::Kernels(env),
@@ -3388,6 +3687,7 @@ fn nbe_inductive_in<P: cache_access::CachePolicy>(
             &known.memo,
         );
         loader.own_kvs = Some(&own_kvs);
+        loader.meanings = meanings.as_ref();
         let loading = slean_kernel::Loading::new(loader);
         let (outcome, buffers) = {
             // spec 014 FR9: the worker's block checker builds what the block generates, on the
@@ -3408,6 +3708,7 @@ fn nbe_inductive_in<P: cache_access::CachePolicy>(
                 dec.base = Some(&known.memo);
                 dec.own_kvs = Some((&own_kvs, true));
                 let Own { block, .. } = decode_own(d, &mut dec);
+                loading.loader().note_two(&dec.pending);
                 if let Some(why) = dec.unsupported {
                     UNSUPPORTED.with(|c| c.set(Some(why)));
                 }
@@ -4270,9 +4571,13 @@ thread_local! {
 }
 
 slean_base::noted! {
-    /// What the Meta checker's calls keep of this thread, noted before an evaluation
+    /// What a check, and the Meta checker's calls, keep of this thread, noted before an evaluation
     /// (`slean_base::scoped`).
-    pub fn note { locals: copied(META_LOCALS), key_values: copied(ACTIVE_META_KVT) }
+    pub fn note {
+        locals: copied(META_LOCALS),
+        key_values: copied(ACTIVE_META_KVT),
+        met: stack(MET),
+    }
 }
 
 struct MetaKvtGuard(Option<SharedKvTable>);

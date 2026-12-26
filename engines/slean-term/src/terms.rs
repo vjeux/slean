@@ -137,6 +137,11 @@ pub trait Terms {
                 NameView::Str(p, s) => (p, Part::Str(self.str(s))),
                 NameView::Num(p, NameNumber::Small(k)) => (p, Part::Num(k)),
                 NameView::Num(p, NameNumber::Big(digits)) => (p, Part::Big(self.str(digits))),
+                // (Lean's name is the one before it)
+                NameView::Num(p, NameNumber::Of(_)) => {
+                    n = p;
+                    continue;
+                }
             };
             parts.push(part);
             n = prefix;
@@ -167,6 +172,7 @@ pub trait Terms {
         match n {
             NameNumber::Small(n) => Cow::Owned(n.to_string()),
             NameNumber::Big(digits) => Cow::Borrowed(self.str(digits)),
+            NameNumber::Of(module) => Cow::Owned(module.to_string()),
         }
     }
 
@@ -179,8 +185,11 @@ pub trait Terms {
     fn name_number_cmp(&self, a: NameNumber, b: NameNumber) -> Ordering {
         match (a, b) {
             (NameNumber::Small(a), NameNumber::Small(b)) => a.cmp(&b),
-            (NameNumber::Small(_), NameNumber::Big(_)) => Ordering::Less,
-            (NameNumber::Big(_), NameNumber::Small(_)) => Ordering::Greater,
+            (NameNumber::Of(a), NameNumber::Of(b)) => a.cmp(&b),
+            (NameNumber::Small(_), NameNumber::Big(_)) | (_, NameNumber::Of(_)) => Ordering::Less,
+            (NameNumber::Big(_), NameNumber::Small(_)) | (NameNumber::Of(_), _) => {
+                Ordering::Greater
+            }
             // Without a leading zero, the longer one is the greater one.
             (NameNumber::Big(a), NameNumber::Big(b)) => {
                 let (a, b) = (self.str(a), self.str(b));
@@ -293,6 +302,12 @@ pub trait TermsMut: Terms {
     /// `Name.num prefix n`
     fn mk_name_num(&mut self, prefix: NameId, n: u64) -> NameId {
         self.intern_name(NameView::Num(prefix, NameNumber::Small(n)))
+    }
+
+    /// The name `n` as the module `module` of the import means it, whose constant of that name the file being checked
+    /// hasn't got ([`NameNumber::Of`]): it's no other name of the store, and `n` where it's shown or given back to Lean.
+    fn mk_name_of(&mut self, n: NameId, module: u32) -> NameId {
+        self.intern_name(NameView::Num(n, NameNumber::Of(module)))
     }
 
     /// The number `n` for a component of a name.

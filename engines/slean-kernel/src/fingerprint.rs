@@ -318,6 +318,12 @@ impl Fingerprints {
                     self.names.limbs(&t.name_number_limbs(k));
                     tag::BIG
                 }
+                // (a name that nobody else's is: no object is it, so what's said with it is in no text)
+                NameView::Num(_, NameNumber::Of(module)) => {
+                    self.odd = true;
+                    self.names.long(u64::from(module));
+                    tag::OF_A_MODULE
+                }
             };
             before = self.names.long(hash).number(before).end(tag);
             self.name_no.insert(n, before);

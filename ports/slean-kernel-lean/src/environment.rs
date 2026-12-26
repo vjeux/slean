@@ -3,6 +3,7 @@
 
 use crate::exception::{KernelError, R, exception, other};
 use crate::headers::ImportRead;
+use crate::meaning::Loaded;
 use crate::open::{self, Open};
 use crate::records::{self, Read, Record, Records};
 use lean_obj::{Obj, Shared, Value as _};
@@ -281,6 +282,19 @@ impl TakenIn {
         is_there.then(|| records::module_of(env, n)).flatten()
     }
 
+    /// Whether the import has two constants `n` that it took for one, and nothing shows that they are (spec 014 FR102).
+    pub fn is_two(&self, n: &Name) -> bool {
+        let env = self.0.as_ref().ok();
+        env.is_some_and(|env| crate::meaning::of_import(env).is_two(env, n))
+    }
+
+    /// Whether the axiom `n`, on which something of the import's module `m` rests, would pass for one of Lean's own that it isn't shown to be
+    /// (spec 014 FR102).
+    pub fn passes_for_lean_s(&self, m: usize, n: &Name) -> bool {
+        let env = self.0.as_ref().ok();
+        env.is_some_and(|env| crate::meaning::of_import(env).passes_for_lean_s(env, m, n))
+    }
+
     /// The constants of the environment's own that are axioms of their own for having got in without a check (spec 014 FR103).
     pub fn unchecked(&self) -> Vec<Name> {
         let mut all = Vec::new();
@@ -296,12 +310,16 @@ impl TakenIn {
         all
     }
 
-    /// Whether `info`, what Lean's map has for `n`, is the import's constant of that name or says now what got in under it, and
-    /// isn't an axiom of its own for having got in without a check (spec 014 FR103); where it has none, whether none got in.
+    /// Whether `info`, what Lean's map has for `n`, is the import's constant of that name, and names nothing that the environment may have
+    /// another constant for (spec 014 FR102); or says now what got in under it, and isn't an axiom of its own for having got in without a
+    /// check (FR103). Where it has none, whether none got in.
     pub fn has(&self, n: &Name, info: Option<&ConstantInfo>) -> bool {
         let Ok(env) = &self.0 else { return false };
         match (env.imported(n), info) {
-            (Some(c), Some(info)) => c.obj().ptr_eq(info.obj()) && records::name_of(c) == n,
+            (Some(c), Some(info)) => {
+                let is_it = c.obj().ptr_eq(info.obj()) && records::name_of(c) == n;
+                is_it && crate::meaning::of_import(env).names_the_file_s(env, c)
+            }
             (Some(_), None) => false,
             (None, info) => {
                 let got_in = crate::nbe_bridge::got_in(env, n);
@@ -426,9 +444,10 @@ fn none_said(otherwise: Vec<Name>) -> Result<(), Vec<String>> {
     }
 }
 
-/// The imported constants that `env` has are what the import gave that `read` this (spec 014 FR105): said by who made that import.
-pub fn note_import(env: &KernelEnvironment, read: Arc<ImportRead>) {
-    records::note_import(env, read, Arc::default());
+/// The imported constants that `env` has are what the import gave that `read` this and `loaded` these modules (spec 014 FR105): said by who
+/// made that import.
+pub fn note_import(env: &KernelEnvironment, read: Arc<ImportRead>, loaded: Arc<Loaded>) {
+    records::note_import(env, read, loaded, Arc::default());
 }
 
 /// What a snapshot has to say of the environments that lie in it (spec 014 FR98), whose header's are `headers`, one for each scope: of each
@@ -452,12 +471,18 @@ pub fn taken_over(headers: &[&KernelEnvironment]) -> Option<Vec<u8>> {
 }
 
 /// The environments whose header's are `headers`, read from a snapshot whose seal is right (spec 043 FR25), were saved by a run that
-/// `said` this of them ([`taken_over`]): the kernel believes no other one. `read`: what the snapshot's import read.
-pub fn note_snapshot(headers: &[&KernelEnvironment], read: &Arc<ImportRead>, said: &[u8]) {
+/// `said` this of them ([`taken_over`]): the kernel believes no other one. `read` and `loaded`: what the snapshot's import read and
+/// loaded.
+pub fn note_snapshot(
+    headers: &[&KernelEnvironment],
+    read: &Arc<ImportRead>,
+    loaded: &Arc<Loaded>,
+    said: &[u8],
+) {
     let digests = said.as_chunks::<32>().0.iter().copied();
     let said: Arc<FxHashSet<Digest>> = Arc::new(digests.collect());
     for header in headers {
-        records::note_import(header, read.clone(), said.clone());
+        records::note_import(header, read.clone(), loaded.clone(), said.clone());
     }
 }
 
