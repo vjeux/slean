@@ -44,6 +44,8 @@ struct Of {
     sent: u64,
     newest: u64,
     whole: u64,
+    /// Whether pieces are among what's there of the newest version.
+    pieces: bool,
     told: u64,
     said: u64,
     owes: Vec<u64>,
@@ -51,7 +53,8 @@ struct Of {
 }
 
 /// spec 043 FR12: the table of references to come, step by step beside the world of proofs/ReferencesToCome.lean: who waits, who is answered, who is
-/// told that a file has changed. And each answer is made from the texts that its client had, and from all references of what it had been told.
+/// told that a file has changed. And each answer is made from the texts that its client had, and from all references of what it had been told is
+/// processed, without the pieces that came before.
 #[test]
 fn answers_wait_for_the_references_that_were_announced() {
     use lean_obj::{Nat, Obj, Shared, Value};
@@ -62,7 +65,7 @@ fn answers_wait_for_the_references_that_were_announced() {
     enum Message {
         Announced(u64),
         Processed(u64),
-        Part(u64),
+        Piece(u64),
         Whole(u64),
     }
     let mut random = slean_base::random::Random::new(20_261_226);
@@ -141,7 +144,7 @@ fn answers_wait_for_the_references_that_were_announced() {
                     let message = match random.below(4) {
                         0 => Message::Announced(v),
                         1 => Message::Whole(v),
-                        2 if !of.owes.contains(&v) => Message::Part(v),
+                        2 if of.said < v => Message::Piece(v),
                         3 if v <= of.said => Message::Processed(v),
                         _ => continue,
                     };
@@ -154,7 +157,7 @@ fn answers_wait_for_the_references_that_were_announced() {
                             of.said = of.said.max(v);
                             of.owes.retain(|u| *u != v);
                         }
-                        Message::Part(_) | Message::Processed(_) => {}
+                        Message::Piece(_) | Message::Processed(_) => {}
                     }
                     way[w].push_back(message);
                 }
@@ -172,12 +175,15 @@ fn answers_wait_for_the_references_that_were_announced() {
                                 all[w].document = Some((v, true));
                             }
                         }
-                        Message::Part(v) | Message::Whole(v) => {
-                            let settles = latest(v);
+                        Message::Piece(v) => {
+                            all[w].pieces |= all[w].newest <= v;
                             all[w].newest = all[w].newest.max(v);
-                            if matches!(message, Message::Whole(_)) {
-                                all[w].whole = all[w].whole.max(v);
-                            }
+                        }
+                        Message::Whole(v) => {
+                            let settles = latest(v);
+                            all[w].pieces &= v < all[w].newest;
+                            all[w].newest = all[w].newest.max(v);
+                            all[w].whole = all[w].whole.max(v);
                             given = table.there(&workers[w], version(v));
                             if settles {
                                 all[w].document = Some((v, false));
@@ -246,6 +252,8 @@ fn answers_wait_for_the_references_that_were_announced() {
                     let whole = q.told[w] <= of.whole || q.told[w] < v || of.ended;
                     assert!(whole, "an answer that lacks references");
                     assert!(of.newest <= v, "an answer from a later version");
+                    let twice = q.told[w] == v && !of.ended && of.pieces;
+                    assert!(!twice, "an answer that can name a place twice");
                 }
             }
             answered += given.len();

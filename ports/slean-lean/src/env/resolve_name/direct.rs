@@ -58,7 +58,7 @@ impl LctxNameIndex {
         let mut aux_exact = slean_meta_arena::FxHashMap::default();
         let mut aux_full = Vec::new();
         let mut rev_rank = 0u32;
-        crate::data::data::persistent_array::find_map_rev_ref(decls, &mut |o| {
+        crate::data::data::persistent_array::find_map::<true, _, _>(decls, &mut |o| {
             if let Some(d) = o.get() {
                 let rank = rev_rank;
                 rev_rank = rev_rank.saturating_add(1);

@@ -678,6 +678,16 @@ pub fn mk_ilean_info_update_notification(
     mk_ilean_info_notification(LString::new("$/lean/ileanInfoUpdate"), m, trees)
 }
 
+/// [`mk_ilean_info_notification`] of all references that there are by now
+/// ([`to_come::WHOLE`](crate::server::server::watchdog::to_come::WHOLE)).
+pub(crate) fn mk_ilean_info_whole_notification(
+    m: DocumentMeta,
+    trees: &lean_obj::LArray<InfoTree>,
+) -> Notification<LeanIleanInfoParams> {
+    let method = LString::new(crate::server::server::watchdog::to_come::WHOLE);
+    mk_ilean_info_notification(method, m, trees)
+}
+
 /// `Lean.Server.FileWorker.mkIleanInfoFinalNotification` (BaseIO).
 pub fn mk_ilean_info_final_notification(
     m: DocumentMeta,
@@ -948,7 +958,7 @@ struct Rs {
     /// Whether the fast report sent the version's references (spec 031 FR99): the reporter then
     /// sends none until its final ones.
     refs_sent: bool,
-    /// Whether the watchdog was sent some of this version's references, or told that they come.
+    /// Whether the client was told that the version is processed: the watchdog gets no more pieces of its references then, only all of them.
     refs_said: bool,
     /// Where each task the reporter has seen sits in the text, for the fast report's wait (spec
     /// 031 FR99): its range's start, else its parent's (a task reported without a range, such as a
@@ -1004,10 +1014,11 @@ fn report_handle_tasks(
             }
         }
         // All of `ts` are (likely) in progress: report them, then the references of the commands reported
-        // since, which take a time that grows with the file (spec 043 FR12); where all is reported, the
-        // last ones do ([`report_snapshots_fast`]). When none of `ts` has a range, the client takes the
-        // file for processed. (Before it waited once the reporter sends none. A run whose commands were
-        // spliced may wait only for tasks without a range.)
+        // since. When none of `ts` has a range, the client takes the file for processed: all references
+        // that there are go out then, announced before and in the pieces' place, since collecting them
+        // takes a time that grows with the file (spec 043 FR12); where nothing is left to wait for, the
+        // final ones do ([`report_snapshots_fast`]). (Before it waited once the reporter sends none. A run
+        // whose commands were spliced may wait only for tasks without a range.)
         if !st.quiet() {
             let ranged = |t: &SnapshotTask<SnapshotTree>| {
                 matches!(t.reporting_range().view(), ReportingRangeView::Some { .. })
@@ -1020,8 +1031,9 @@ fn report_handle_tasks(
                 st.refs_said = true;
             }
             report_send_file_progress(ctx, doc, &ts);
-            let more = !st.refs_sent && left && st.has_blocked;
-            if !ts.is_empty() && (to_come || more) {
+            if to_come && !ts.is_empty() {
+                report_whole_refs(ctx, doc, st);
+            } else if left && st.has_blocked && !st.refs_sent && !st.refs_said {
                 report_new_refs(ctx, doc, st);
             }
         }
@@ -1226,7 +1238,15 @@ fn report_new_refs(ctx: &WorkerContext, doc: &EditableDocumentCore, st: &mut Rs)
         &lean_obj::LArray::from_vec(std::mem::take(&mut st.new_info_trees)),
     );
     send_out(ctx, output_message_of_msg(ilean_info_msg(&n)));
-    st.refs_said = true;
+}
+
+/// All references of the info trees reported so far, in the place of the pieces
+/// ([`to_come::WHOLE`](crate::server::server::watchdog::to_come::WHOLE)).
+fn report_whole_refs(ctx: &WorkerContext, doc: &EditableDocumentCore, st: &mut Rs) {
+    st.new_info_trees.clear();
+    let trees = lean_obj::LArray::from_vec(st.all_info_trees.clone());
+    let n = mk_ilean_info_whole_notification(doc.meta().clone(), &trees);
+    send_out(ctx, output_message_of_msg(ilean_info_msg(&n)));
 }
 
 fn report_send_file_progress(
@@ -2408,7 +2428,8 @@ fn notification_version(msg: &LOption<Message>) -> Option<lean_obj::Int> {
         }
         "$/lean/ileanInfoUpdate"
         | "$/lean/ileanInfoFinal"
-        | crate::server::server::watchdog::to_come::ANNOUNCED => {
+        | crate::server::server::watchdog::to_come::ANNOUNCED
+        | crate::server::server::watchdog::to_come::WHOLE => {
             let p = parse(
                 crate::lean_globals::lean::data::lsp::internal::INST_FROM_JSON_LEAN_ILEAN_INFO_PARAMS
                     .get()

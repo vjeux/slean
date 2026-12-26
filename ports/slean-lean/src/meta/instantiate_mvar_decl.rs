@@ -27,15 +27,12 @@ pub fn instantiate_lctx_mvars(m: &mut MetaM<'_>, lctx: &LocalContext) -> LocalCo
     )
     .clone();
     let mut decls: Vec<LocalDecl> = Vec::new();
-    crate::data::data::persistent_array::find_map_ref::<lean_types::Option<LocalDecl>, ()>(
-        lctx.decls(),
-        &mut |o| {
-            if let Some(d) = o.get() {
-                decls.push(d.clone());
-            }
-            None
-        },
-    );
+    crate::data::data::persistent_array::find_map::<false, _, ()>(lctx.decls(), &mut |o| {
+        if let Some(d) = o.get() {
+            decls.push(d.clone());
+        }
+        None
+    });
     let mut acc = lc::mk_empty(lean_obj::Obj::boxed(0));
     for d in decls {
         acc = match d.view() {

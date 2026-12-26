@@ -333,6 +333,14 @@ const KINDS: &[Kind] = &[
             each(n, |i| format!("  have h{i} : {i} = {i} := rfl\n"))
         )
     }),
+    // (each `intro` looks among the names of all the variables for one that isn't there)
+    ("variables of one name", 1500, |n| {
+        format!(
+            "{DEEP}set_option linter.unusedVariables false\ntheorem t : {}True := by\n{}  trivial\n",
+            "Nat → ".repeat(n),
+            "  intro\n".repeat(n)
+        )
+    }),
     ("steps of a calculation", 250, |n| {
         format!(
             "{DEEP}theorem t : (1 : Nat) = 1 := calc\n  (1 : Nat) = 1 := rfl\n{}",

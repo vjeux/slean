@@ -715,6 +715,25 @@ pub fn handle_ilean_info_update(
     Ok(Obj::boxed(0))
 }
 
+/// All references of the worker's version that there are by now, in the place of those that were there ([`to_come::WHOLE`]).
+fn handle_ilean_info_whole(
+    fw: &FileWorker,
+    params: &LeanIleanInfoParams,
+    ctx: &ServerContext,
+) -> Result<(), IoError> {
+    modify_references_io_with(ctx, |refs| {
+        crate::server::server::references::references_finalize_worker_refs(
+            refs,
+            fw.doc().r#mod().clone(),
+            fw.doc().uri().clone(),
+            params.version().clone(),
+            params.references().clone(),
+            params.decls().clone(),
+        )
+    })?;
+    Ok(())
+}
+
 /// `Lean.Server.Watchdog.handleIleanInfoFinal fw params` (ServerM): the worker's final
 /// references, answering the `$/lean/waitForILeans` requests they satisfy.
 pub fn handle_ilean_info_final(
@@ -1410,8 +1429,15 @@ pub fn forward_messages_handle_message(
                         let inst = crate::lean_globals::lean::data::lsp::internal::INST_FROM_JSON_LEAN_ILEAN_INFO_PARAMS.get().clone().into_obj();
                         if let ExceptView::Ok { a0 } = parse(inst).view() {
                             let info = LeanIleanInfoParams::cast_ref(a0);
-                            let (worker, version) = (worker_of(&fw), info.version().clone());
                             handle_ilean_info_update(fw.clone(), info.clone(), ctx)?;
+                        }
+                    }
+                    to_come::WHOLE => {
+                        let inst = crate::lean_globals::lean::data::lsp::internal::INST_FROM_JSON_LEAN_ILEAN_INFO_PARAMS.get().clone().into_obj();
+                        if let ExceptView::Ok { a0 } = parse(inst).view() {
+                            let info = LeanIleanInfoParams::cast_ref(a0);
+                            let (worker, version) = (worker_of(&fw), info.version().clone());
+                            handle_ilean_info_whole(&fw, info, ctx)?;
                             step_to_come(ctx, |all| (all.there(&worker, version), None))?;
                         }
                     }
