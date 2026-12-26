@@ -96,7 +96,7 @@ impl M<'_> {
         }
     }
     fn collect_expr(&mut self, e: &lean_types::lean::expr::Expr) {
-        for c in crate::data::util::fold_consts::constants_now(e) {
+        for c in crate::data::util::fold_consts::constants(e) {
             self.collect(&c);
         }
     }

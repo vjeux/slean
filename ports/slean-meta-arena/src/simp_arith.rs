@@ -541,7 +541,7 @@ pub(crate) fn of_nat_value<C: ArenaCtx>(
     let Some(a) = match_app_meta(chk, e, name!("OfNat.ofNat"), 3) else {
         return Ok(None);
     };
-    let ty = crate::funinfo::default_whnf(chk, a[0])?;
+    let ty = crate::typing::default_whnf(chk, a[0])?;
     let h = chk.st.app_head(ty);
     let c = name(chk, ty_name);
     if !matches!(chk.st.expr_view(h), ExprView::Const(k, _) if k == c) {
