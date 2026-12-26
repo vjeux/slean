@@ -202,6 +202,15 @@ run_meta do
   let eq (x : Name) (a b : Expr) := mkApp3 (mkConst ``Eq [0]) (all x) a b
   tell "a part met before under other names" [`d] (.defnDecl (defn `d (mkSort 0) (mkApp2 (mkConst ``And) (eq `x refl refl) (eq `p tt refl))))
   tell "a part met for the first time" [`d] (.defnDecl (defn `d (mkSort 0) (eq `p tt refl)))
+  -- (one `type_checker` has the types of a block, and one its values)
+  let two (label : String) (a b : Expr × Expr) := tell label [`d, `e] (.mutualDefnDecl [defn `d a.1 a.2 [] .partial, defn `e b.1 b.2 [] .partial])
+  let ok (x : Name) := eq x refl refl
+  let prop := mkSort 0
+  two "a part met in the value before it in a block" (prop, ok `x) (prop, eq `p tt refl)
+  two "a part met in the value before that one" (prop, mkApp2 (mkConst ``And) (ok `x) (ok `y)) (prop, mkApp2 (mkConst ``And) (ok `z) (eq `p tt refl))
+  two "a part met in the type before it in a block" (ok `x, mkConst `nowhere) (eq `p tt refl, mkConst `nowhere)
+  two "a part met in a type of the block, and not in a value" (prop, mkConst ``True) (mkApp2 (mkConst ``Function.const [2, 1]) prop prop, eq `p tt refl)
+  two "a part of a value that's wrong met before it in the same one" (prop, mkConst ``True) (prop, mkApp2 (mkConst ``And) (ok `x) (eq `p tt refl))
   let env ← getEnv
   let some (.lam _ _ stuck _) := (env.find? ``stuckX).bind (·.value?) | throwError "no `Acc.rec`"
   -- `stuckX ax` with a motive that is no type under its first binder, named `c`
