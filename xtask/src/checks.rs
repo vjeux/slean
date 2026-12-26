@@ -508,6 +508,9 @@ const ASKED_FOR: &[(&str, &str)] = &[
     // The calls that this check makes with numbers no memory holds, on both sides. Where stock Lean answers one that ends slean, the
     // check itself says that the function differs.
     ("oracle calls", "/calls/program-"),
+    // The same of the calls that this one makes: an end in the function's own call, which the code of its definition had answered, is a difference
+    // there, and one in that code is no answer (spec 040 FR126).
+    ("oracle ports", "/ports/program-"),
     // Lean's own tests of `Array.markLinear` and the like.
     ("oracle lean-tests", " was used non-linearly"),
     (
@@ -1395,7 +1398,7 @@ pub(crate) fn no_cores() {
 
 /// spec 040 FR118: what the checks hold at most, in GiB, all of a check's processes together, on 176 processors: the first line whose text
 /// is in the check's own holds for it, and a check without one holds [`LITTLE`]. Each check says at its end what it held ([`Found::gib`]).
-const HOLD: [(&str, u64); 32] = [
+const HOLD: [(&str, u64); 35] = [
     (
         "oracle slean-tests --strict --no-latest --slean {lean} --slean-env SLEAN_DEBUG=recheck",
         64,
@@ -1422,6 +1425,11 @@ const HOLD: [(&str, u64); 32] = [
     ("oracle depths", 36),
     ("oracle edits", 20),
     ("oracle calls", 100),
+    // (100 programs at once, made of one: with the 6 GiB of a check that isn't here it was three, and no end within its hour. The two below had
+    // three to five files at once, and one)
+    ("oracle ports", 200),
+    ("mutant-fuzz", 90),
+    ("lsp-diff", 48),
     ("oracle lean-bench", 24),
     ("corpus run", 150),
     ("mathlib-edit-check", 48),
@@ -2077,6 +2085,8 @@ mod tests {
             64
         );
         assert_eq!(of("oracle mathlib-modules"), 42);
+        assert_eq!(of("oracle ports"), 200);
+        assert_eq!(of("mutant-fuzz --typed"), 90);
         assert_eq!(of("spec-check"), LITTLE);
         // (a build that checks memory comes first)
         assert_eq!(of("canary --memcheck"), BUILD);
