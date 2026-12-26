@@ -21,15 +21,16 @@ use slean_rt::containers::key::Static;
 
 type MetaResult<T> = Result<T, Exception>;
 
-/// `isNonRecursive preDef`: the value does not mention the definition, read from its summary
-/// (spec 023 FR9).
+/// `isNonRecursive preDef`: the value does not mention the definition.
 #[lean_obj::lean_export(
     "_private.Lean.Elab.PreDefinition.Main.0.Lean.Elab.isNonRecursive",
     boxed
 )]
 pub fn is_non_recursive(pre_def: PreDefinition) -> bool {
     let n = pre_def.decl_name().clone();
-    !crate::data::util::fold_consts::summary(pre_def.value()).has_const(|c| n == *c)
+    let names_it =
+        |e: &Expr| matches!(e.view(), ExprView::Const { decl_name, .. } if n == *decl_name);
+    slean_leanobj::for_each::find(pre_def.value(), names_it).is_none()
 }
 
 /// `setLevelMVarsAtPreDef preDef`: lingering universe metavariables set to zero, for error
@@ -70,10 +71,8 @@ pub fn beta_reduce_let_rec_apps(
 ) -> MetaResult<LArray<PreDefinition>> {
     let mut out = Vec::with_capacity(pre_defs.len());
     for pre_def in pre_defs.iter() {
-        // `preDef.value.find? (·.isConstOf …)` from the value's summary (spec 023 FR9)
-        if !crate::data::util::fold_consts::summary(pre_def.value())
-            .has_const(|c| pre_defs.iter().any(|p| p.decl_name() == c))
-        {
+        let names_one = |e: &Expr| is_rec_fn_const(e, &pre_defs);
+        if slean_leanobj::for_each::find(pre_def.value(), names_one).is_none() {
             out.push(pre_def.clone());
             continue;
         }

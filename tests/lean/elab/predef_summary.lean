@@ -1,10 +1,9 @@
-/-! spec 023 FR9: the pre-definition pipeline's questions about a value, answered from one
-summary of it. Each case pins an answer that a wrong summary would change:
-`isNonRecursive` (a definition that mentions itself only through a projection's structure name is
-non-recursive), `betaReduceLetRecApps`'s check (a `let rec` applied in a beta-redex), the clique
-partition's used constants (the order of a mutual block's cliques, which fixes the order the
-declarations are added and reported in), the recursive-application annotations erased from a
-non-recursive value, and `addDecl`'s `sorry` warning. -/
+/-! spec 023 FR9: what Lean asks of a value before it adds the definition. Each case has another answer where one of
+these questions is answered wrongly: `isNonRecursive` (a definition that mentions itself only through a projection's
+structure name is non-recursive), `betaReduceLetRecApps`'s check (a `let rec` applied in a beta-redex), the clique
+partition's used constants (the order of a mutual block's cliques, which fixes the order the declarations are added
+and reported in), the recursive-application annotations erased from a non-recursive value, and `addDecl`'s `sorry`
+warning. -/
 
 structure P where
   x : Nat

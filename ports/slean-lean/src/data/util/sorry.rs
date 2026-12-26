@@ -102,14 +102,10 @@ fn any_sorry_with(e: &Expr, c: &'static lean_obj::LeanLazy<Name>) -> bool {
 fn is_const_of(e: &Expr, c: &Name) -> bool {
     matches!(e.view(), ExprView::Const { decl_name, .. } if decl_name == c)
 }
-/// `Expr.hasSorry e`: answered by `e`'s summary when one was computed (spec 023 FR9: `addDecl`'s
-/// check of a definition whose value the pre-definition pipeline summarized), else by a traversal.
+/// `Expr.hasSorry e`.
 #[lean_obj::lean_export("Lean.Expr.hasSorry", boxed)]
 pub fn has_sorry(e: &Expr) -> bool {
     let c = closed::SORRY_AX.get();
-    if let Some(s) = crate::data::util::fold_consts::summary_if_known(e) {
-        return s.has_const(|n| n == c);
-    }
     slean_leanobj::for_each::find(e, |x| is_const_of(x, c)).is_some()
 }
 /// `Expr.hasSyntheticSorry e`.
