@@ -1085,20 +1085,19 @@ pub fn with_nary_arg<T>(
     idx: usize,
     x: impl FnOnce(&mut DelabM<'_>) -> R<T>,
 ) -> R<T> {
-    let e = get_expr(m);
-    let e2 = e.clone();
-    let args = crate::data::vocab::expr::get_app_args(e);
+    let args = crate::data::vocab::expr::get_app_args(get_expr(m));
     let n = args.len();
     let pos = get_pos(m)
         .mul(&pow4(&Nat::small(n.saturating_sub(idx))))
         .add(&Nat::small(1));
-    // callers pass an index below the argument count
+    // `args[argIdx]!`: a coercion can be registered with the number of an argument that isn't there.
     let arg = match args.get(idx) {
         Some(a) => a.clone(),
-        None => crate::data::vocab::expr_odb::more_entries::get_arg_bang(
-            &e2,
-            &Nat::small(idx),
-            &Nat::small(n),
+        None => lean_types::externs::init::prelude::panic_core(
+            &lean_types::init::prelude::Inhabited::mk(
+                crate::data::vocab::expr_consts::inst_inhabited_expr(),
+            ),
+            lean_obj::LString::new("Error: index out of bounds"),
         ),
     };
     with_sub_expr_at(m, arg, pos, x)
