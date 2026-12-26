@@ -479,6 +479,27 @@ pub(crate) fn session(
     texts
 }
 
+/// A proof by tactics near the end of a text: the line where a tactic may go in, how far it's indented, and the proof's last line.
+pub(crate) struct Proof {
+    pub(crate) tactic: usize,
+    pub(crate) indent: String,
+    pub(crate) end: usize,
+}
+
+/// The first such proof of `text`'s last tenth, or the last one before it.
+pub(crate) fn proof_near_the_end(text: &str) -> Option<Proof> {
+    let lines: Vec<&str> = text.split('\n').collect();
+    let all = blocks(&lines);
+    let mut proofs = all.iter().filter(|b| !b.tactics.is_empty());
+    let late = proofs.clone().find(|b| b.head * 10 >= lines.len() * 9);
+    let b = late.or(proofs.next_back())?;
+    Some(Proof {
+        tactic: b.tactics[0],
+        indent: indent(lines[b.tactics[0]]).to_string(),
+        end: b.last,
+    })
+}
+
 pub(crate) fn median(mut v: Vec<f64>) -> Option<f64> {
     if v.is_empty() {
         return None;
