@@ -83,7 +83,7 @@ Lean.Meta.throwNestedTacticEx
 = slean's process ends where Lean reports a panic, or throws, and goes on
 _private.Lean.Compiler.LCNF.ToLCNF.0.Lean.Compiler.LCNF.ToLCNF.toLCNF.visitProjFn
 
-= `grind`: a panic of an action throws another error than Lean's default for `GoalM`
+~ `grind`: a panic of an action throws another error than Lean's default for `GoalM`
 Lean.Meta.Grind.Action.instantiate @ 4.33.1 4.34.1 4.35.0
 
 = `grind`: the ring, the structure, the goal or a term is asked for at another moment, so that another error is told, or none
