@@ -171,7 +171,10 @@ fn lower(args: &[String]) -> Result<(), String> {
     // SAFETY: initialization of the loaded runtime.
     unsafe { abi::lean_initialize_runtime_module() };
     let name = module(root)?;
-    let env = FileEnv::open_modules(std::slice::from_ref(&name), &[lean.lib_dir()])?.into_env();
+    let users = slean_base::env::LEAN_PATH.get().unwrap_or_default();
+    let mut dirs: Vec<PathBuf> = std::env::split_paths(&users).collect();
+    dirs.push(lean.lib_dir());
+    let env = FileEnv::open_modules(std::slice::from_ref(&name), &dirs)?.into_env();
     let mods: Vec<_> = (env.module_infos()?.into_iter())
         .filter(|m| name.is_prefix_of(&m.name))
         .map(Arc::new)
@@ -197,7 +200,7 @@ fn lower(args: &[String]) -> Result<(), String> {
             let results = slean_base::concurrency::par_map(mods.len(), |i| {
                 let out = dir.join(format!("{}.o", mods[i].name));
                 let (env, info) = (env.clone(), mods[i].clone());
-                compile_executable_module(env, info, &out, Order::Files)
+                compile_executable_module(env, info, &out, Order::Files, Default::default())
                     .map(|s| s.functions)
                     .map_err(|e| format!("{}: {e}", mods[i].name))
             });

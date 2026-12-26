@@ -30,21 +30,11 @@ pub fn is_digit(c: u32) -> bool {
 pub fn is_alpha(c: u32) -> bool {
     (b'A' as u32..=b'Z' as u32).contains(&c) || (b'a' as u32..=b'z' as u32).contains(&c)
 }
-#[inline]
-pub fn is_alphanum(c: u32) -> bool {
-    is_alpha(c) || is_digit(c)
-}
 /// `isIdBeginEscape` (`«`).
 #[inline]
 pub fn is_id_begin_escape(c: u32) -> bool {
     c == 0xab
 }
-/// `isIdEndEscape` (`»`).
-#[inline]
-pub fn is_id_end_escape(c: u32) -> bool {
-    c == 0xbb
-}
-
 /// A character predicate: a Rust test, or a Lean closure `Char → Bool`.
 #[derive(Clone, Copy)]
 pub enum CharPred<'a> {
@@ -1112,12 +1102,6 @@ pub fn hex_digit_fn(c: &ParserContext, s: ParserState) -> ParserState {
     ended(s, end)
 }
 
-/// `stringGapFn seenNewline c s`.
-pub fn string_gap_fn(seen_newline: bool, c: &ParserContext, s: ParserState) -> ParserState {
-    let end = cx(c).text().gap_end(state_pos(&s), seen_newline);
-    ended(s, end)
-}
-
 /// `quotedCharCoreFn isQuotable inString c s`.
 pub fn quoted_char_core_fn(
     is_quotable: CharPred,
@@ -1133,16 +1117,6 @@ pub fn quoted_char_core_fn(
 /// `isQuotableCharDefault c`.
 pub fn is_quotable_char_default(c: u32) -> bool {
     char::from_u32(c).is_some_and(lean_text::is_quotable)
-}
-
-/// `quotedCharFn c s`.
-pub fn quoted_char_fn(c: &ParserContext, s: ParserState) -> ParserState {
-    quoted_char_core_fn(CharPred::Rust(is_quotable_char_default), false, c, s)
-}
-
-/// `quotedStringFn c s`.
-pub fn quoted_string_fn(c: &ParserContext, s: ParserState) -> ParserState {
-    quoted_char_core_fn(CharPred::Rust(is_quotable_char_default), true, c, s)
 }
 
 /// `mkNodeToken n startPos includeWhitespace c s`.

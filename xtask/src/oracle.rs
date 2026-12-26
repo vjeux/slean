@@ -150,7 +150,7 @@ struct OracleArgs {
     /// fail if there are any.
     #[arg(long)]
     baseline: Option<PathBuf>,
-    /// Fixed PRNG seed for `soundness-fuzz`, `ir-fuzz`, `elab-fuzz` and `calls` (default deterministic seed; printed on
+    /// Fixed PRNG seed for `soundness-fuzz`, `ir-fuzz`, `elab-fuzz`, `meta-fuzz` and `calls` (default deterministic seed; printed on
     /// failure); `kernel-fuzz`, `kernel-rules` and `export-fuzz`: the first case (default: 1).
     #[arg(long)]
     seed: Option<u64>,
@@ -238,6 +238,10 @@ pub(crate) const OWN_CORPORA: &[(&str, &str)] = &[
         "The `maxRecDepth` that each command of Lean's tests needs: no more than in stock Lean",
     ),
     (
+        "options",
+        "Lean's tests with options drawn at random: each must say what it says in stock Lean",
+    ),
+    (
         "soundness-corpus",
         "Permanent adversarial soundness corpus (.lean + .ndjson + stock leanchecker)",
     ),
@@ -252,6 +256,10 @@ pub(crate) const OWN_CORPORA: &[(&str, &str)] = &[
     (
         "ir-ownership",
         "The ownership checkers on the IR slean lowers for Init, and on known bugs",
+    ),
+    (
+        "lcnf",
+        "What the compiler's passes on pure code do in Init, each step compared by a comparison that's proved",
     ),
     (
         "registers",
@@ -440,6 +448,13 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     }
     if a.corpus == "ir-ownership" {
         return crate::soundness_corpus::run_ir_ownership(
+            a.reference.as_deref(),
+            a.allow_other_reference,
+        );
+    }
+    if a.corpus == "lcnf" {
+        return crate::soundness_corpus::run_lcnf(
+            a.slean.as_deref(),
             a.reference.as_deref(),
             a.allow_other_reference,
         );
@@ -643,6 +658,27 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         println!(
             "{}",
             slean_oracle::depths::check(&reference, &slean, &work, &opts)?
+        );
+        return Ok(());
+    }
+    // spec 040 FR127.
+    if a.corpus == "options" {
+        let bin = match &a.slean {
+            Some(p) => {
+                check_slean_toolchain(p)?;
+                p.clone()
+            }
+            None => build_slean(&[])?,
+        };
+        let opts = slean_oracle::options::Options {
+            filter: a.filter.first().cloned().unwrap_or_default(),
+            seed: a.seed.unwrap_or(0),
+            jobs: slean_oracle::options::at_once(a.jobs),
+        };
+        let slean = Slean::with_env(&bin, env)?;
+        println!(
+            "{}",
+            slean_oracle::options::check(&reference, &slean, &work, &opts)?
         );
         return Ok(());
     }

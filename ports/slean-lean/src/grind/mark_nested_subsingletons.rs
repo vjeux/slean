@@ -19,6 +19,7 @@ use lean_types::List;
 use lean_types::init::prelude::Name;
 use lean_types::lean::declaration::ConstantInfoView;
 use lean_types::lean::expr::{BinderInfo, Expr, ExprView};
+use lean_types::lean::level::Level;
 use lean_types::monad::{GrindM, MetaM};
 use lean_types::prelude::*;
 use slean_base::hash::table::FxHashMap;
@@ -137,51 +138,54 @@ fn app_spine_ref(e: &Expr) -> (&Expr, SmallVec<[&Expr; 8]>) {
     (f, args)
 }
 
-/// `classifyArrow headType args` (private).
-fn classify_arrow(m: &mut MetaM<'_>, head_type: &Expr, args: &[&Expr]) -> Res<Quick> {
-    let mut ty = head_type.clone();
-    let mut i = 0usize;
-    loop {
-        if i == args.len() {
-            if let ExprView::Bvar { de_bruijn_index } = ty.view() {
-                let idx = de_bruijn_index.to_small();
-                return match idx {
-                    Some(idx) if idx < i && i - 1 - idx < args.len() => {
-                        classify_result_type(m, args[i - 1 - idx])
-                    }
-                    _ => Ok(Quick::Undef),
-                };
-            }
-            return classify_result_type(m, &ty);
-        }
-        let next = match ty.view() {
+/// `classifyArrow headType args` (private). `levels`: `headType` is a constant's type as it's declared, and these are its universe
+/// parameters and what stands for them. They go into what the arrows end in and nowhere else, since nothing else is looked at: Lean
+/// puts them into the whole type first (`instantiateTypeLevelParams`), and finds the same (proofs/LevelsAtTheEnd.lean).
+fn classify_arrow(
+    m: &mut MetaM<'_>,
+    head_type: &Expr,
+    levels: Option<(&List<Name>, &List<Level>)>,
+    args: &[&Expr],
+) -> Res<Quick> {
+    let (mut ty, mut i) = (head_type, 0usize);
+    while i != args.len() {
+        ty = match ty.view() {
             ExprView::ForallE { body, .. } => {
                 i += 1;
-                body.clone()
+                body
             }
-            ExprView::Mdata { expr, .. } => expr.clone(),
+            ExprView::Mdata { expr, .. } => expr,
             _ => return Ok(Quick::Undef),
         };
-        ty = next;
+    }
+    if let ExprView::Bvar { de_bruijn_index } = ty.view() {
+        return match de_bruijn_index.to_small() {
+            Some(idx) if idx < i && i - 1 - idx < args.len() => {
+                classify_result_type(m, args[i - 1 - idx])
+            }
+            _ => Ok(Quick::Undef),
+        };
+    }
+    match levels {
+        Some((ps, us)) => {
+            let ty = crate::env::environment::instantiate_level_params_call(ty, ps, us);
+            classify_result_type(m, &ty)
+        }
+        None => classify_result_type(m, ty),
     }
 }
 
-/// The type of the constant `declName` at the universe levels `us`. From v4.37
-/// `instantiateTypeLevelParams (← getConstVal declName) us` (CoreM's, cached): the signature only,
-/// which an asynchronous theorem has before its proof, so `grind +locals` does not wait for a prior
-/// theorem's body (lean4#13705). Before, the `ConstantInfo`'s.
-fn const_type_at(
+/// [`classify_arrow`] of the constant `declName` at the universe levels `us`.
+fn classify_const(
     m: &mut MetaM<'_>,
-    decl_name: &lean_types::init::prelude::Name,
-    us: &lean_types::List<lean_types::lean::level::Level>,
-) -> Res<Expr> {
-    {
-        let info = crate::core::rt::monad_env::get_const_info(m, decl_name.clone())?;
-        Ok(crate::env::environment::instantiate_type_level_params(
-            &info,
-            us.clone(),
-        ))
-    }
+    decl_name: &Name,
+    us: &List<Level>,
+    args: &[&Expr],
+) -> Res<Quick> {
+    use lean_types::lean::declaration::ConstantValApi as _;
+    let info = crate::core::rt::monad_env::get_const_info(m, decl_name.clone())?;
+    let c = crate::data::vocab::declaration::to_constant_val(&info);
+    classify_arrow(m, c.r#type(), Some((c.level_params(), us)), args)
 }
 
 /// `isProofOrDecidableQuick e` (private).
@@ -200,20 +204,14 @@ fn is_proof_or_decidable_quick(m: &mut MetaM<'_>, e: &Expr) -> Res<Quick> {
             let t = crate::meta::meta_basic::exports::fvar_id_get_type(m, fvar_id.clone())?;
             classify_result_type(m, &t)
         }
-        ExprView::Const { decl_name, us } => {
-            let t = const_type_at(m, decl_name, us)?;
-            classify_result_type(m, &t)
-        }
+        ExprView::Const { decl_name, us } => classify_const(m, decl_name, us, &[]),
         ExprView::App { .. } => {
             let (f, args) = app_spine_ref(e);
             match f.view() {
-                ExprView::Const { decl_name, us } => {
-                    let t = const_type_at(m, decl_name, us)?;
-                    classify_arrow(m, &t, &args)
-                }
+                ExprView::Const { decl_name, us } => classify_const(m, decl_name, us, &args),
                 ExprView::Fvar { fvar_id } => {
                     let t = crate::meta::meta_basic::exports::fvar_id_get_type(m, fvar_id.clone())?;
-                    classify_arrow(m, &t, &args)
+                    classify_arrow(m, &t, None, &args)
                 }
                 _ => Ok(Quick::Undef),
             }

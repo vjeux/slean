@@ -10,7 +10,7 @@
 //! same reference counts and the same objects are allocated.
 
 use crate::environment::Imports;
-use crate::exception::{R, exception};
+use crate::exception::{KernelError, R, exception};
 use crate::local_ctx::{LocalCtx, NameGenerator};
 use crate::name::name_to_string;
 use lean_obj::{LString, Value as _};
@@ -23,6 +23,7 @@ use lean_types::lean::declaration::{
 use lean_types::lean::expr::{BinderInfo, Expr, ExprView};
 use lean_types::lean::level::Level;
 use lean_types::prelude::*;
+use slean_rt::containers::SMapExt as _;
 
 // The persistent names `initialize_constructions_util` and `initialize_constants` create (C++ builds
 // them at initialization, outside any heartbeat budget; `LeanLazy` builds them on first use under a
@@ -162,7 +163,7 @@ fn use_unsafe(env: &Imports, e: &Expr) -> bool {
             return false;
         }
         if let ExprView::Const { decl_name, .. } = e.view()
-            && let Ok(info) = env.as_lean_has(decl_name)
+            && let Ok(info) = as_lean_has(env, decl_name)
             && info_is_unsafe(&info)
         {
             found = true;
@@ -236,9 +237,18 @@ fn small(env: &Imports, n: &lean_obj::Nat) -> R<usize> {
         .ok_or_else(|| crate::exception::other(env, "a recursor's count is past 2^63"))
 }
 
+/// The constant that Lean's maps have for `n`, one of the file's own as it is now: for what the kernel checks after it was made of it. No check
+/// goes by it: it isn't noted ([`crate::environment::Environment::own_of`]).
+fn as_lean_has(env: &Imports, n: &Name) -> R<ConstantInfo> {
+    let found = env.object().constants_unrecorded().find_prime(n);
+    found
+        .cloned()
+        .ok_or_else(|| KernelError::unknown_constant(env, n.obj()))
+}
+
 /// `mk_cases_on(env, n)`.
 pub(crate) fn mk_cases_on(env: &Imports, n: &Name) -> R<Declaration> {
-    let ind_info: ConstantInfo = env.as_lean_has(n)?;
+    let ind_info: ConstantInfo = as_lean_has(env, n)?;
     let Some(ind_val) = inductive_val(&ind_info) else {
         return Err(exception(&format!(
             "error in 'casesOn' generation, '{}' is not an inductive datatype",
@@ -252,7 +262,7 @@ pub(crate) fn mk_cases_on(env: &Imports, n: &Name) -> R<Declaration> {
     let mut ngen = NameGenerator::new(CNSTR_FRESH.get());
     // `mk_rec_name(n)`: `n + name("rec")`.
     let rec_name = Name::str(n.clone(), LString::new("rec"));
-    let rec_info = env.as_lean_has(&rec_name)?;
+    let rec_info = as_lean_has(env, &rec_name)?;
     let rec_val = recursor_val(&rec_info).clone();
     let rv = recursor_val(&rec_info);
     let num_indices = small(env, rv.num_indices())?;
@@ -388,7 +398,7 @@ pub(crate) fn mk_cases_on(env: &Imports, n: &Name) -> R<Declaration> {
     let mut minor_idx = 0;
     for j_name in &ind_names {
         // `J_info` and its `inductive_val` copy live through the constructors' minor premises.
-        let j_info = env.as_lean_has(j_name)?;
+        let j_info = as_lean_has(env, j_name)?;
         let j_val = inductive_val(&j_info)
             .ok_or_else(|| exception("an inductive type of the block"))?
             .clone();

@@ -201,17 +201,35 @@ mod tests {
         assert!(quot_contexts_kept(&[], &taken, &[1]));
     }
 
-    /// spec 031 FR99: a whole read of a positional extension (declaration ranges) does not see a
-    /// key-by-key change to the edited command's declarations; a key read of a changed key, and
-    /// a whole read after a whole change, do.
+    /// spec 043 FR31: who asks what a constant left on its own branch sees a change of that extension there, and that the constant is gone
+    /// or of another kind; not what another left, and not another proof that left the same.
     #[test]
-    fn positional_extensions_hide_earlier_declarations_from_whole_reads() {
+    fn a_constants_branch_is_read_by_itself() {
         let mut changed = Changed::default();
-        changed.positional.insert(10);
+        changed.constant(1, ConstPart::Body);
+        changed.branches.insert((10, 1));
+        let conflicts = |ext, of, changed: &Changed| {
+            conflict(&read(Read::Branch { ext, of }), changed).is_some()
+        };
+        assert!(conflicts(10, 1, &changed));
+        assert!(!conflicts(11, 1, &changed));
+        assert!(!conflicts(10, 2, &changed));
+        changed.constant(2, ConstPart::Exists);
+        assert!(conflicts(10, 2, &changed));
+    }
+
+    /// spec 043 FR31: who reads a whole extension sees a change of any of its keys; who asks for one key, a change of that key, or of
+    /// what no key tells.
+    #[test]
+    fn a_whole_read_sees_every_key() {
+        let mut changed = Changed::default();
         changed.extension(10, Some([100].into_iter().collect()));
-        assert_eq!(conflict(&read(Read::Ext { ext: 10 }), &changed), None);
-        assert!(conflict(&read(Read::ExtKey { ext: 10, key: 100 }), &changed).is_some());
+        let conflicts = |r: Read| conflict(&read(r), &changed).is_some();
+        assert!(conflicts(Read::Ext { ext: 10 }));
+        assert!(conflicts(Read::ExtKey { ext: 10, key: 100 }));
+        assert!(!conflicts(Read::ExtKey { ext: 10, key: 101 }));
+        assert!(!conflicts(Read::Ext { ext: 11 }));
         changed.extension(10, None);
-        assert!(conflict(&read(Read::Ext { ext: 10 }), &changed).is_some());
+        assert!(conflict(&read(Read::ExtKey { ext: 10, key: 101 }), &changed).is_some());
     }
 }

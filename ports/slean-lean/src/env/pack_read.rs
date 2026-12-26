@@ -9,6 +9,7 @@
 //! every row they both reach.
 
 use crate::env::digest_of::{Digest, DigestOf};
+use crate::env::import_needs::{Asks, How, Takes};
 use lean_obj::{Int, LArray, LScalarArray, LString, Nat, Obj, Value};
 use lean_types::computed as c;
 use lean_types::init::core::NonScalar;
@@ -21,18 +22,22 @@ use lean_types::init::system::io_error::Error as IoError;
 use lean_types::lean::compacted_region::{CompactedRegion, CompactedRegionApi};
 use lean_types::lean::data::kv_map::{DataValue, DataValueApi, KVMap, KVMapApi};
 use lean_types::lean::declaration::ConstantInfo;
-use lean_types::lean::environment::{ModuleData, OLeanLevel};
-use lean_types::lean::expr::{Expr, FVarId, FVarIdApi, Literal, LiteralApi, MVarId, MVarIdApi};
-use lean_types::lean::level::{Level, LevelMVarId, LevelMVarIdApi};
+use lean_types::lean::environment::ModuleData;
+use lean_types::lean::expr::{Expr, ExprApi as _};
+use lean_types::lean::level::Level;
 use lean_types::{List, ListApi, Prod, ProdApi};
 use slean_base::code_exts::CodeExt;
 use slean_base::hash::table::{FxHashMap as HashMap, FxHashSet as HashSet};
 use slean_base::names::{self, NameLit};
+use slean_base::term_data::{Levels, TooBig};
+use slean_base::term_objects::Ctor;
+use slean_olean_abi::reader::Imported;
 use slean_pack::format::{Profile, Ref, value_kind};
 use slean_pack::held::{Found, Held, Is, Now, module_in, packages};
 use slean_pack::raw::{Consts, Error, Key, Lists, Pack, ValueView, Values};
 use slean_pack::terms::TermTables;
-use slean_term::decl;
+use slean_term::objects::{self, MakesExprs, MakesLevels, MakesNames, Number};
+use slean_term::{ExprId, LevelId, LevelsId, MDataId, NameId, NameNumber, NatId, StrId, decl};
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::sync::Arc;
@@ -49,6 +54,83 @@ pub struct PackMat {
     memo: std::cell::RefCell<Memo>,
     /// spec 017 FR58, FR65: its part rows and each module's chains, the process's ([`part_index`]).
     index: std::cell::OnceCell<Result<std::sync::Arc<PartIndex>, String>>,
+    /// spec 017 FR83: where its constants' terms are, which are made when somebody reads them ([`region_of`]): asked for with the first
+    /// constant, so that an import that reads none of the pack opens nothing.
+    region: std::cell::OnceCell<Option<&'static slean_pages::Region>>,
+}
+
+/// spec 017 FR83: the region of the pack at `path`, the process's one. `None`: its terms are all made at the import, and the log says why.
+fn region_of(path: &Path, pack: &Arc<Pack>) -> Option<&'static slean_pages::Region> {
+    type Regions = HashMap<Key, Option<&'static slean_pages::Region>>;
+    static ALL: crate::sync::Mutex<Option<Regions>> = crate::sync::Mutex::new(None);
+    if pack.profile != Profile::Package as u8 {
+        return None;
+    }
+    let mut all = ALL.lock().unwrap_or_else(|e| e.into_inner());
+    if let Some(known) = all.as_ref().and_then(|all| all.get(&pack.key())) {
+        return *known;
+    }
+    let region = open_region(path, pack);
+    slean_base::logln!(
+        "env-loader",
+        "types and values of {}: {}",
+        path.display(),
+        when_made(&region)
+    );
+    let region = region.ok();
+    all.get_or_insert_default().insert(pack.key(), region);
+    region
+}
+
+fn open_region(
+    path: &Path,
+    pack: &Arc<Pack>,
+) -> Result<&'static slean_pages::Region, &'static str> {
+    match slean_base::debug("terms-now") {
+        true => Err("SLEAN_DEBUG=terms-now says so"),
+        false => slean_pages::Region::open(pack, path, || beside(path, pack)),
+    }
+}
+
+fn when_made(region: &Result<&'static slean_pages::Region, &'static str>) -> String {
+    match region {
+        Ok(_) => "made when they're read".to_string(),
+        Err(why) => format!("made at the import: {why}"),
+    }
+}
+
+/// spec 017 FR83: when the terms of Lean's own library are made in this process, and why not later, for `lean --slean-version`; `None`
+/// where that library is no pack that can be read.
+pub fn when_terms_are_made() -> Option<String> {
+    let path = slean_base::toolchain::Toolchain::own()?
+        .root()
+        .join(slean_base::layout::LEAN_LIB)
+        .join(slean_pack::install::CORE);
+    let pack = open_pack(&path).ok()?;
+    Some(when_made(&open_region(&path, &pack)))
+}
+
+/// The objects that the terms of the region of `pack` refer to and that aren't in it ([`slean_pages::Beside`]).
+fn beside(path: &Path, pack: &Arc<Pack>) -> Option<slean_pages::Beside> {
+    // (none is asked for while one is opened)
+    let all = PackMat::with_region(path, pack.clone(), false, None.into()).ok()?;
+    let [_, _, nats, mdatas, _] = TermTables::of(pack).ok()?.side_counts();
+    // (each is kept for good, and nothing it holds is in the region)
+    let kept = |o: Obj| {
+        o.mark_persistent();
+        o.addr()
+    };
+    let made = all.with(|b| {
+        Ok(slean_pages::Beside {
+            nats: (0..nats)
+                .map(|i| Ok(kept(b.big_nat(i)?.into_obj())))
+                .collect::<Result<_, Error>>()?,
+            mdatas: (0..mdatas)
+                .map(|i| Ok(kept(b.mdata(i)?.into_obj())))
+                .collect::<Result<_, Error>>()?,
+        })
+    });
+    made.ok()
 }
 
 /// A pack's part rows (its parts' headers) and each module's data and IR chain among them: scanned
@@ -206,23 +288,26 @@ static ANY_DEFERRED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBo
 /// How many arrays have no entries yet.
 static WAITING: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
 
-/// Defers the `len` entries of row `row` of the pack at `path`: the array that stands for them, empty
-/// until [`Deferred::build`] fills it. In a process with native code that may read it (spec 017
+/// Defers the entries of some rows of the pack at `path`, each a row and how many it has: the arrays that stand for them, empty
+/// until [`Deferred::build`] fills them. In a process with native code that may read them (spec 017
 /// FR72), they are built now.
-fn defer(path: Arc<Path>, pack: Arc<Pack>, row: u32, len: usize) -> LArray<Obj> {
-    // (its entries are written into it later, so it isn't among what's closed: spec 003 FR33)
-    let array = slean_rt::alloc::not_persistent(|| LArray::<Obj>::to_fill(len));
-    // A compactor writing the array (an `--incr-save` snapshot) writes the entries.
+fn defer(path: &Path, pack: &Arc<Pack>, rows: &[(u32, usize)]) -> Vec<LArray<Obj>> {
+    // (their entries are written into them later, so they aren't among what's closed: spec 003 FR33)
+    let arrays = rows
+        .iter()
+        .map(|&(_, len)| slean_rt::alloc::not_persistent(|| LArray::<Obj>::to_fill(len)));
+    let arrays: Vec<_> = arrays.collect();
+    // A compactor writing an array (an `--incr-save` snapshot) writes the entries.
     slean_olean_abi::live::set_empty_array_hook(build_at);
     // (`SeqCst`, as `foreign_code`'s: this sees the code, or the code's note sees this)
-    WAITING.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
-    let deferred = Deferred::record(&array, path, pack, (row, len), Default::default());
-    // (asked once the table has it: `build_all`, run once there is such code, finds it there, or this
+    WAITING.fetch_add(arrays.len(), std::sync::atomic::Ordering::SeqCst);
+    let deferred = Deferred::record(path, pack, arrays.iter().zip(rows), false);
+    // (asked once the table has them: `build_all`, run once there is such code, finds them there, or this
     // finds the code)
     if defers_nothing() {
-        deferred.build_for_lean_code();
+        deferred.iter().for_each(|d| d.build_for_lean_code());
     }
-    array
+    arrays
 }
 
 /// Whether no entries are left to be built, on this thread: the process has native code, which reads them
@@ -426,29 +511,40 @@ fn build_many(waiting: Vec<Arc<Deferred>>) {
 }
 
 impl Deferred {
-    /// The record of `array`, persistent: the `len` entries of row `row` of the pack at `path`.
-    fn record(
-        array: &LArray<Obj>,
-        path: Arc<Path>,
-        pack: Arc<Pack>,
-        (row, len): (u32, usize),
-        built: crate::sync::OnceLock<Result<(), String>>,
-    ) -> Arc<Deferred> {
-        let deferred = Arc::new(Deferred {
-            array: lean_obj::Persistent::of(array).expect("a persistent array"),
-            path,
-            number: number_of(pack.key()),
-            pack,
-            row,
-            len,
-            built,
-        });
+    /// The records of `arrays`, persistent, each with its row of the pack at `path` and how many entries that has; `built`: they have
+    /// them. All that one part of a module has go into the table at once, before anybody has one of them. (Array after array, the threads
+    /// that build Mathlib ahead took the table's lock 60,000 times, and waited for each other.)
+    fn record<'a>(
+        path: &Path,
+        pack: &Arc<Pack>,
+        arrays: impl Iterator<Item = (&'a LArray<Obj>, &'a (u32, usize))>,
+        built: bool,
+    ) -> Vec<Arc<Deferred>> {
+        let (path, number) = (Arc::<Path>::from(path), number_of(pack.key()));
+        let of = |(array, &(row, len)): (&LArray<Obj>, &(u32, usize))| {
+            Arc::new(Deferred {
+                array: lean_obj::Persistent::of(array).expect("a persistent array"),
+                path: path.clone(),
+                number,
+                pack: pack.clone(),
+                row,
+                len,
+                built: match built {
+                    true => crate::sync::OnceLock::from(Ok(())),
+                    false => Default::default(),
+                },
+            })
+        };
+        let all: Vec<Arc<Deferred>> = arrays.map(of).collect();
         ANY_DEFERRED.store(true, std::sync::atomic::Ordering::Release);
+        let of_array = all
+            .iter()
+            .map(|d| (d.array.get().as_obj().addr(), d.clone()));
         deferred_table()
             .write()
             .unwrap_or_else(|e| e.into_inner())
-            .insert(array.as_obj().addr(), deferred.clone());
-        deferred
+            .extend(of_array);
+        all
     }
 
     /// Builds the entries in their array, once, with `held`, the pack with a memo that later builds
@@ -1081,6 +1177,16 @@ impl PackMat {
     /// multi-GiB memo tables; module packs use a short-lived local [`Lazy`] memo. Without `allow_shared`, its memo is this
     /// thread's (cold deferred entry reads in `DEFERRED_OPEN` must not pin a process-wide [`SharedMemo`]).
     fn of(path: &Path, pack: Arc<Pack>, allow_shared: bool) -> Result<PackMat, IoError> {
+        Self::with_region(path, pack, allow_shared, Default::default())
+    }
+
+    /// [`PackMat::of`], `region` having its constants' terms, if that's known.
+    fn with_region(
+        path: &Path,
+        pack: Arc<Pack>,
+        allow_shared: bool,
+        region: std::cell::OnceCell<Option<&'static slean_pages::Region>>,
+    ) -> Result<PackMat, IoError> {
         let tt = TermTables::of(&pack).map_err(|e| fail(path, &e))?;
         let [n_strs, n_lists, n_nats, n_mdatas, n_syntax] = tt.side_counts();
         let n_values = pack.values().map_err(|e| fail(path, &e))?.len();
@@ -1108,6 +1214,7 @@ impl PackMat {
             pack,
             memo: std::cell::RefCell::new(memo),
             index: std::cell::OnceCell::new(),
+            region,
         })
     }
 
@@ -1118,10 +1225,19 @@ impl PackMat {
             tt: TermTables::of(&self.pack)?,
             tables: (self.pack.values()?, self.pack.consts()?, self.pack.lists()?),
             m: &mut memo,
+            of: self,
             scratch: Default::default(),
+            built: Vec::new(),
             vscratch: Default::default(),
         };
         slean_rt::alloc::persistent(|| f(&mut b))
+    }
+
+    /// Where the terms of its constants are, if they are made when they're read.
+    fn region(&self) -> Option<&'static slean_pages::Region> {
+        *self
+            .region
+            .get_or_init(|| region_of(&self.path, &self.pack))
     }
 
     /// The pack's [`PartIndex`].
@@ -1387,16 +1503,17 @@ fn le<const N: usize, T>(b: &[u8], f: fn([u8; N]) -> T) -> Vec<T> {
     b.as_chunks::<N>().0.iter().map(|&c| f(c)).collect()
 }
 
-/// The widest loose bound variable range a Lean term has (`Expr.mkData`'s bound).
-const MAX_LOOSE_BVAR_RANGE: u64 = (1 << 20) - 1;
-
 /// Builds the objects of a pack's rows into its memo, each once, children first.
 struct Builder<'a> {
     tt: TermTables<'a>,
     tables: (Values<'a>, Consts<'a>, Lists<'a>),
     m: &'a mut Memo,
-    /// [`Builder::expr`]'s steps and results, [`Builder::name`]'s chain: kept across rows.
-    scratch: ((Vec<ExprJob>, Vec<Expr>), Vec<(u32, slean_term::NameView)>),
+    /// The pack that it reads.
+    of: &'a PackMat,
+    /// [`Builder::expr`]'s steps, [`Builder::name`]'s chain: kept across rows.
+    scratch: (Vec<ExprJob>, Vec<(u32, slean_term::NameView)>),
+    /// The results of [`Builder::expr`]'s steps that no step has taken yet, each with its row.
+    built: Vec<(u32, Expr)>,
     /// [`Builder::value`]'s rows to visit or build, their references, and a row's objects.
     vscratch: (
         Vec<(u32, Option<(usize, ValueView<'a>)>)>,
@@ -1412,6 +1529,101 @@ enum ExprJob {
     Build(u32, slean_term::ExprView),
 }
 
+/// The object of the row `row` in the heap (spec 017 FR54), made of its parts' objects. Those of an expression's subterms are the last ones
+/// of [`Builder::built`], each with its row.
+struct Heap<'b, 'a> {
+    b: &'b mut Builder<'a>,
+    row: u32,
+}
+
+impl Heap<'_, '_> {
+    #[cold]
+    fn not_built(&self) -> Error {
+        bad(format!("row {}: a subterm not built", self.row))
+    }
+}
+
+impl MakesLevels for Heap<'_, '_> {
+    type Field = Obj;
+    type Made = Obj;
+    type Error = Error;
+
+    #[inline(always)]
+    fn hashed_name(&mut self, n: NameId) -> Result<(Obj, u64), Error> {
+        let n = self.b.name(n.0)?;
+        let hash = c::name_hash(n.as_obj());
+        Ok((n.into_obj(), hash))
+    }
+    #[inline(always)]
+    fn level(&mut self, l: LevelId) -> Result<(Obj, u64), Error> {
+        let l = self.b.level(l.0)?;
+        let word = c::level_data(&l);
+        Ok((l.into_obj(), word))
+    }
+    #[inline(always)]
+    fn make<const N: usize>(&mut self, made: Ctor<Obj, N>) -> Obj {
+        Obj::of_ctor(made)
+    }
+    /// (Lean's own constructor ends the process: a pack's row is refused instead.)
+    #[cold]
+    fn too_big(&mut self, TooBig(why): TooBig) -> Error {
+        bad(format!("row {}: {why}", self.row))
+    }
+}
+
+impl MakesNames for Heap<'_, '_> {
+    #[inline(always)]
+    fn text(&mut self, s: StrId) -> Result<(Obj, u64), Error> {
+        let s = self.b.str(s.0)?;
+        let hash = slean_base::hash::string_hash(s.as_bytes());
+        Ok((s.into_obj(), hash))
+    }
+    #[inline(always)]
+    fn number(&mut self, n: Number) -> Result<Obj, Error> {
+        let n = match n {
+            Number::Index(i) => Nat::from_u64(i.into()),
+            Number::Name(NameNumber::Small(n)) => Nat::imported(&[n]),
+            Number::Name(n) => Nat::imported(&self.b.tt.name_number_limbs(n)?),
+            Number::Nat(n) => self.b.nat_value(n)?,
+        };
+        Ok(n.into_obj())
+    }
+}
+
+impl MakesExprs for Heap<'_, '_> {
+    #[inline(always)]
+    fn name(&mut self, n: NameId) -> Result<Obj, Error> {
+        Ok(self.b.name(n.0)?.into_obj())
+    }
+    #[inline(always)]
+    fn levels(&mut self, ls: LevelsId) -> Result<(Obj, Levels), Error> {
+        let ls = self.b.level_list(ls.0)?;
+        let words = ls.iter().map(c::level_data);
+        let words = words.fold(Levels::NONE, Levels::and);
+        Ok((ls.into_obj(), words))
+    }
+    #[inline(always)]
+    fn expr(&mut self, e: ExprId) -> Result<(Obj, u64), Error> {
+        match self.b.built.pop() {
+            Some((row, made)) if row == e.0 => {
+                let word = made.data();
+                Ok((made.into_obj(), word))
+            }
+            _ => Err(self.not_built()),
+        }
+    }
+    fn lowest_digit(&mut self, n: NatId) -> Result<u64, Error> {
+        Ok(self.b.big_nat(n.0)?.low_u64())
+    }
+    fn mdata(&mut self, m: MDataId) -> Result<Obj, Error> {
+        Ok(self.b.mdata(m.0)?.into_obj())
+    }
+    #[inline(always)]
+    fn literal(&mut self, made: Ctor<Obj, 1>) -> Obj {
+        Obj::of_ctor(made)
+    }
+}
+
 impl Builder<'_> {
     fn str(&mut self, id: u32) -> Result<LString, Error> {
         if let Some(s) = self.m.strs.get(id as usize) {
@@ -1425,13 +1637,13 @@ impl Builder<'_> {
         if let Some(n) = self.m.nats.get(id as usize) {
             return Ok(n);
         }
-        let n = Nat::from(&self.tt.nat(id)?);
+        let n = Nat::imported(self.tt.nat(id)?.limbs());
         Ok(self.m.nats.set(id as usize, n))
     }
 
     fn nat_value(&mut self, v: slean_term::NatValue) -> Result<Nat, Error> {
         Ok(match v {
-            slean_term::NatValue::Small(n) => Nat::from_u64(n),
+            slean_term::NatValue::Small(n) => Nat::imported(&[n]),
             slean_term::NatValue::Big(id) => self.big_nat(id.0)?,
         })
     }
@@ -1446,6 +1658,8 @@ impl Builder<'_> {
             return self.value(row);
         }
         let mut out = Vec::with_capacity(arr.len());
+        // (those that are left for later: each one's place in `out`, its extension, and its row with how many it has)
+        let (mut at, mut rows) = (Vec::new(), Vec::new());
         for f in arr.fields() {
             let f = f?;
             let Ref::Value(pv) = f else {
@@ -1463,20 +1677,31 @@ impl Builder<'_> {
                 _ => None,
             };
             match deferred {
-                // (built with the rest, the rows they share once, where nothing may wait; and recorded
-                // all the same: [`deferred_source`])
-                Some((n, es, len)) if defers_nothing() => {
-                    let array = LArray::<Obj>::from_obj(self.value(es)?);
-                    array.as_obj().mark_persistent();
-                    let built = crate::sync::OnceLock::from(Ok(()));
-                    Deferred::record(&array, Arc::from(path), pack.clone(), (es, len), built);
-                    out.push(Prod::new(self.name(n)?, array).into_obj());
-                }
                 Some((n, es, len)) => {
-                    let array = defer(Arc::from(path), pack.clone(), es, len);
-                    out.push(Prod::new(self.name(n)?, array).into_obj());
+                    at.push((out.len(), n));
+                    rows.push((es, len));
+                    out.push(Obj::boxed(0));
                 }
                 None => out.push(self.value(pv)?),
+            }
+        }
+        if !rows.is_empty() {
+            // (built with the rest, the rows they share once, where nothing may wait; and recorded
+            // all the same: [`deferred_source`])
+            let arrays = if defers_nothing() {
+                let built = rows.iter().map(|&(es, _)| {
+                    let array = LArray::<Obj>::from_obj(self.value(es)?);
+                    array.as_obj().mark_persistent();
+                    Ok(array)
+                });
+                let built: Vec<_> = built.collect::<Result<_, Error>>()?;
+                Deferred::record(path, pack, built.iter().zip(&rows), true);
+                built
+            } else {
+                defer(path, pack, &rows)
+            };
+            for ((i, n), array) in at.into_iter().zip(arrays) {
+                out[i] = Prod::new(self.name(n)?, array).into_obj();
             }
         }
         Ok(LArray::from_vec(out).into_obj())
@@ -1517,11 +1742,11 @@ impl Builder<'_> {
 
     /// Name `id`, not built yet ([`Builder::name`]).
     fn build_name(&mut self, id: u32) -> Result<Name, Error> {
-        use slean_term::{NameNumber, NameView as V};
+        use slean_term::NameView as V;
         // The unbuilt rows up from `id`, each decoded once, to the first prefix built (or the
         // anonymous name); then each built on the one before it.
         let (mut chain, mut n) = (std::mem::take(&mut self.scratch.1), id);
-        let mut prefix = loop {
+        let mut last = loop {
             match self.tt.name(n)?.view() {
                 V::Anonymous => break self.m.names.set(n as usize, c::name_anonymous()),
                 v @ (V::Str(p, _) | V::Num(p, _)) => {
@@ -1534,21 +1759,13 @@ impl Builder<'_> {
             }
         };
         while let Some((n, v)) = chain.pop() {
-            let built = match v {
-                V::Str(_, s) => {
-                    let s = self.str(s.0)?;
-                    c::name_str(prefix, s)
-                }
-                V::Num(_, NameNumber::Small(k)) => c::name_num(prefix, Nat::from_u64(k)),
-                V::Num(_, k) => {
-                    c::name_num(prefix, Nat::from_limbs(&self.tt.name_number_limbs(k)?))
-                }
-                V::Anonymous => unreachable!("a prefix chain holds no anonymous row"),
-            };
-            prefix = self.m.names.set(n as usize, built);
+            // (its prefix is built by now)
+            let made = objects::name(&mut Heap { b: self, row: n }, v)?;
+            let made = made.map_or_else(c::name_anonymous, Name::from_obj);
+            last = self.m.names.set(n as usize, made);
         }
         self.scratch.1 = chain;
-        Ok(prefix)
+        Ok(last)
     }
 
     /// Level `id`, its unbuilt children first.
@@ -1577,22 +1794,9 @@ impl Builder<'_> {
                 }
                 continue;
             }
-            let get = |m: &Memo, k: slean_term::LevelId| m.levels.get(k.0 as usize);
-            let built = match v {
-                V::Zero => c::level_zero(),
-                V::Succ(a) => c::level_succ(get(self.m, a).ok_or_else(|| bad("level".into()))?),
-                V::Max(a, b) => c::level_max(
-                    get(self.m, a).ok_or_else(|| bad("level".into()))?,
-                    get(self.m, b).ok_or_else(|| bad("level".into()))?,
-                ),
-                V::IMax(a, b) => c::level_imax(
-                    get(self.m, a).ok_or_else(|| bad("level".into()))?,
-                    get(self.m, b).ok_or_else(|| bad("level".into()))?,
-                ),
-                V::Param(n) => c::level_param(self.name(n.0)?),
-                V::MVar(n) => c::level_mvar(LevelMVarId::mk(self.name(n.0)?)),
-            };
-            self.m.levels.set(l as usize, built);
+            let made = objects::level(&mut Heap { b: self, row: l }, v)?;
+            let made = made.map_or_else(c::level_zero, Level::from_obj);
+            self.m.levels.set(l as usize, made);
         }
         self.m
             .levels
@@ -1705,11 +1909,10 @@ impl Builder<'_> {
                 slean_term::DataValue::Bool(b) => DataValue::of_bool(b),
                 slean_term::DataValue::Name(n) => DataValue::of_name(self.name(n.0)?),
                 slean_term::DataValue::Nat(n) => DataValue::of_nat(self.nat_value(n)?),
-                slean_term::DataValue::Int { neg, mag } => {
-                    let m = self.nat_value(mag)?;
-                    let i = Int::of_nat(&m);
-                    DataValue::of_int(if neg { i.neg() } else { i })
-                }
+                slean_term::DataValue::Int { neg, mag } => DataValue::of_int(match mag {
+                    slean_term::NatValue::Small(n) => Int::imported(neg, &[n]),
+                    slean_term::NatValue::Big(id) => Int::imported(neg, self.tt.nat(id.0)?.limbs()),
+                }),
                 slean_term::DataValue::Syntax(s) => DataValue::of_syntax(self.syntax(s.0)?),
                 slean_term::DataValue::Kept(..) => return Err(bad("metadata".into())),
             };
@@ -1726,13 +1929,13 @@ impl Builder<'_> {
         if let Some(e) = self.m.exprs.get(id as usize) {
             return Ok(e);
         }
-        let (mut jobs, mut out) = std::mem::take(&mut self.scratch.0);
+        let mut jobs = std::mem::take(&mut self.scratch.0);
         jobs.push(ExprJob::Visit(id));
         'jobs: while let Some(job) = jobs.pop() {
             let (e, v) = match job {
                 ExprJob::Visit(e) => 'leaf: {
                     if let Some(x) = self.m.exprs.get(e as usize) {
-                        out.push(x);
+                        self.built.push((e, x));
                         continue 'jobs;
                     }
                     let v = self.tt.expr(e)?;
@@ -1753,85 +1956,14 @@ impl Builder<'_> {
                 }
                 ExprJob::Build(e, v) => (e, v),
             };
-            let x = self.build_expr_node(e, v, &mut out)?;
-            out.push(self.m.exprs.set(e as usize, x));
+            let made = Expr::from_obj(objects::expr(&mut Heap { b: self, row: e }, v)?);
+            let made = self.m.exprs.set(e as usize, made);
+            self.built.push((e, made));
         }
-        let r = out.pop();
-        self.scratch.0 = (jobs, out);
-        r.ok_or_else(|| bad(format!("expression {id} not built")))
-    }
-
-    /// Node `e` of view `v` built from its subterms' objects, the last ones on `out`.
-    fn build_expr_node(
-        &mut self,
-        e: u32,
-        v: slean_term::ExprView,
-        out: &mut Vec<Expr>,
-    ) -> Result<Expr, Error> {
-        use slean_term::ExprView as V;
-        let bi = slean_leanobj::form::binder_info_obj;
-        let mut take = || {
-            out.pop()
-                .ok_or_else(|| bad(format!("expression {e}: a subterm not built")))
-        };
-        Ok(match v {
-            // A loose range past `Expr.mkData`'s 2^20 - 1 is its internal panic: a pack's row
-            // is refused instead.
-            V::BVar(i) if u64::from(i) >= MAX_LOOSE_BVAR_RANGE => {
-                return Err(bad(format!(
-                    "expression {e}: bound variable {i} past Lean's range"
-                )));
-            }
-            V::BVar(i) => c::expr_bvar(Nat::from_u64(i as u64)),
-            V::FVar(f) => c::expr_fvar(FVarId::mk(self.name(f.0)?)),
-            V::MVar(n) => c::expr_mvar(MVarId::mk(self.name(n.0)?)),
-            V::Sort(l) => c::expr_sort(self.level(l.0)?),
-            V::Const(n, ls) => {
-                let ls = self.level_list(ls.0)?;
-                c::expr_const(self.name(n.0)?, ls)
-            }
-            V::App(..) => {
-                let a = take()?;
-                let f = take()?;
-                c::expr_app(f, a)
-            }
-            V::Lam(n, _, _, i) => {
-                let b = take()?;
-                let t = take()?;
-                c::expr_lam(self.name(n.0)?, t, b, bi(i))
-            }
-            V::Pi(n, _, _, i) => {
-                let b = take()?;
-                let t = take()?;
-                c::expr_forall_e(self.name(n.0)?, t, b, bi(i))
-            }
-            V::Let(n, _, _, _, nondep) => {
-                let b = take()?;
-                let val = take()?;
-                let t = take()?;
-                c::expr_let_e(self.name(n.0)?, t, val, b, nondep)
-            }
-            V::Nat(slean_term::NatValue::Small(n)) => {
-                c::expr_lit(Literal::nat_val(Nat::from_u64(n)))
-            }
-            V::Nat(slean_term::NatValue::Big(n)) => {
-                let n = self.big_nat(n.0)?;
-                c::expr_lit(Literal::nat_val(n))
-            }
-            V::Str(s) => {
-                let s = self.str(s.0)?;
-                c::expr_lit(Literal::str_val(s))
-            }
-            V::MData(m, _) => {
-                let x = take()?;
-                let m = self.mdata(m.0)?;
-                c::expr_mdata(m, x)
-            }
-            V::Proj(n, i, _) => {
-                let x = take()?;
-                c::expr_proj(self.name(n.0)?, Nat::from_u64(i as u64), x)
-            }
-        })
+        self.scratch.0 = jobs;
+        let made = self.built.pop().filter(|(row, _)| *row == id);
+        made.map(|(_, e)| e)
+            .ok_or_else(|| bad(format!("expression {id} not built")))
     }
 
     /// The object of a reference (its row built first).
@@ -1897,9 +2029,9 @@ impl Builder<'_> {
                 value_kind::NAT => {
                     let limbs = le(row.scalars, u64::from_le_bytes);
                     if row.tag != 0 {
-                        Int::from_parts(true, &limbs).into_obj()
+                        Int::imported(true, &limbs).into_obj()
                     } else {
-                        Nat::from_limbs(&limbs).into_obj()
+                        Nat::imported(&limbs).into_obj()
                     }
                 }
                 value_kind::THUNK => {
@@ -1930,22 +2062,34 @@ impl Builder<'_> {
         }
         let ci = slean_pack::adapter::const_info(&row, &self.tables.2, &self.tables.0)
             .map_err(|e| bad(e.to_string()))?;
-        let built = slean_leanobj::decl::constant_obj(ci.map(self)?);
+        let built = slean_leanobj::decl::constant_obj(ci.map(&mut OfConstant(self))?);
+        // (a term that nobody has read is no object yet: what holds it is marked without a look at it)
+        if self.of.region().is_some() {
+            built.as_obj().mark_persistent_over_late();
+        }
         Ok((name, self.m.consts.set(id as usize, built)))
     }
 }
 
-/// A constant of the pack as Lean's objects.
-impl decl::Parts<slean_term::NameId, slean_term::ExprId, u64> for Builder<'_> {
+/// What makes a constant of the pack as Lean's objects.
+struct OfConstant<'b, 'a>(&'b mut Builder<'a>);
+
+impl decl::Parts<NameId, ExprId, u64> for OfConstant<'_, '_> {
     type Name = Name;
     type Expr = Expr;
     type Count = Nat;
     type Error = Error;
-    fn name(&mut self, n: slean_term::NameId) -> Result<Name, Error> {
-        self.name(n.0)
+    fn name(&mut self, n: NameId) -> Result<Name, Error> {
+        self.0.name(n.0)
     }
-    fn expr(&mut self, e: slean_term::ExprId) -> Result<Expr, Error> {
-        self.expr(e.0)
+    /// spec 017 FR83: a constant's type, its value and a recursor's rules are left to be made when somebody reads them.
+    fn expr(&mut self, e: ExprId) -> Result<Expr, Error> {
+        if let Some(region) = self.0.of.region()
+            && let Some(term) = region.term(e.0)?
+        {
+            return Ok(Expr::from_obj(term));
+        }
+        self.0.expr(e.0)
     }
     fn count(&mut self, c: u64, _: &'static str) -> Result<Nat, Error> {
         Ok(Nat::from_u64(c))
@@ -2159,37 +2303,31 @@ static PRELOADED: crate::sync::Mutex<slean_base::hash::table::FxHashSet<Digest>>
         slean_base::hash::table::FxBuildHasher,
     ));
 
-/// spec 017 FR65: how many of the `total` parts of a module's data chain an import at `level`
-/// reads (`loadData`'s parts, as `module_data` reads them): the exported part; the server's too in
-/// the server; every part, the private one with the module's proofs, at the private level (a
-/// file that is not a `module` imports everything).
-pub fn reads_ahead(level: OLeanLevel, total: usize) -> usize {
-    match level {
-        OLeanLevel::Private => total,
-        OLeanLevel::Server => total.min(2),
-        OLeanLevel::Exported => total.min(1),
-    }
-}
-
-/// spec 017 FR58: the modules `imports` of an import at `level`, the search path already set: the
-/// parts of their closure's modules a pack holds, built ahead (a large closure on threads sharing
-/// each pack's memo) and kept for the import that reads them; how many modules were built. (A header's imports
+/// spec 017 FR58: the modules `imports` of an import that asks so, the search path already set: what it reads
+/// of their closure's modules that a pack holds, built ahead (a large closure on threads sharing
+/// each pack's memo) and kept for it; how many modules were built. (A header's imports
 /// hold `Init` unless it is a `prelude`, `headerToImports`, and a `prelude` file importing nothing
 /// builds nothing.)
-pub fn preload_imports(imports: Vec<names::Name>, level: OLeanLevel) -> Result<usize, IoError> {
+pub fn preload_imports(imports: &[Imported], asks: Asks) -> Result<usize, IoError> {
     // A header whose imports were built ahead already in this process (with the same search
     // path) needs no walk again: the parts are kept by pack, so one replaced since
     // is read by the worker itself.
     let done_key = {
         let mut of = DigestOf::default();
-        let mut modules = imports.clone();
-        modules.sort();
+        let flags = |i: &Imported| [i.import_all, i.is_exported, i.is_meta].map(u64::from);
+        let mut modules: Vec<&Imported> = imports.iter().collect();
+        // order: a digest's; all of an import is compared, so two that are equal give it the same
+        modules.sort_by(|a, b| (&a.module, flags(a)).cmp(&(&b.module, flags(b))));
         of.number(modules.len() as u64);
-        modules.iter().for_each(|m| of.name(m));
+        for i in modules {
+            of.name(&i.module);
+            flags(i).into_iter().for_each(|flag| of.number(flag));
+        }
         let dirs = crate::data::util::path::search_path_dirs();
         dirs.iter().for_each(|dir| of.text(dir));
         // spec 017 FR65: built ahead for a level, the parts it reads.
-        of.number(level as u64);
+        of.number(asks.level as u64);
+        of.number(asks.signatures.into());
         of.digest()
     };
     if PRELOADED
@@ -2199,9 +2337,9 @@ pub fn preload_imports(imports: Vec<names::Name>, level: OLeanLevel) -> Result<u
     {
         return Ok(0);
     }
-    let jobs = not_built(imports, level, &in_a_pack)?;
+    let jobs = not_built(imports, Takes::at_first(false), asks, &in_a_pack)?;
     let n = jobs.len();
-    build_all_of(jobs, level)?;
+    build_all_of(jobs)?;
     PRELOADED
         .lock()
         .unwrap_or_else(|e| e.into_inner())
@@ -2219,42 +2357,63 @@ pub(crate) fn in_a_pack(m: &Name) -> Result<Option<(PathBuf, u32)>, IoError> {
     })
 }
 
-/// Each module of the closure of `imports` that a pack holds, as `find` says, and that isn't built yet for an import at
-/// `level`, with its pack and its row there.
+/// What's to be built of a module: its pack and its row there, and how many parts of its data and of its code ([`Takes::parts`]).
+struct Job {
+    path: PathBuf,
+    row: u32,
+    parts: [usize; 2],
+}
+
+/// What an import reads of the modules that packs hold ([`held_by_packs`]) and isn't built yet.
 fn not_built(
-    imports: Vec<names::Name>,
-    level: OLeanLevel,
+    imports: &[Imported],
+    above: Takes,
+    asks: Asks,
     find: &dyn Fn(&Name) -> Result<Option<(PathBuf, u32)>, IoError>,
-) -> Result<Vec<(PathBuf, u32)>, IoError> {
-    let there = held_by_packs(imports, find)?.into_iter();
-    let there = there.filter(|w| !is_built(w.id, w.row, level));
-    Ok(there.map(|w| (w.path.clone(), w.row)).collect())
+) -> Result<Vec<Job>, IoError> {
+    let there = held_by_packs(imports, above, asks, find)?.into_iter();
+    let there = there.map(|(w, takes)| (w, takes.parts(asks)));
+    let there = there.filter(|(w, parts)| !is_built(w.id, w.row, *parts));
+    let job = |(w, parts): (Arc<Walked>, _)| Job {
+        path: w.path.clone(),
+        row: w.row,
+        parts,
+    };
+    Ok(there.map(job).collect())
 }
 
-fn is_built(id: Key, row: u32, level: OLeanLevel) -> bool {
-    preloaded_parts(id, row, false, reads_ahead(level, usize::MAX)).is_some()
+/// Whether so many parts of a module's data and of its code are there.
+fn is_built(id: Key, row: u32, parts: [usize; 2]) -> bool {
+    let mut each = [false, true].into_iter().zip(parts);
+    each.all(|(ir, n)| n == 0 || preloaded_parts(id, row, ir, n).is_some())
 }
 
-/// spec 017 FR58: the module that is in the pack `held`, which an import at `level` has come to, built, and all that it
-/// imports as far as packs have it, as `find` ([`in_a_pack`]) says, unless it is: what a header's imports reach was built ahead ([`preload_imports`]), but
+/// spec 017 FR58: the module that is in the pack `held`, which an import has come to and takes `takes` of, built, and what the import
+/// reads of all that it imports, as far as packs have it, as `find` ([`in_a_pack`]) says, unless it is: what a header's imports reach was built ahead ([`preload_imports`]), but
 /// not behind a module in `.olean` files, which that doesn't look into. (So Lean's own library was built module after
 /// module, on one thread, for each file whose dependencies stock Lake had built: a second more. Dec 23.)
 pub fn build_from(
     held: &Held,
-    level: OLeanLevel,
+    takes: Takes,
+    asks: Asks,
     find: &dyn Fn(&Name) -> Result<Option<(PathBuf, u32)>, IoError>,
 ) -> Result<(), IoError> {
     let (path, row) = (held.path(), held.row());
     let pack = PackMat::open(path)?;
-    if is_built(pack.pack.key(), row, level) {
+    let parts = takes.parts(asks);
+    if is_built(pack.pack.key(), row, parts) {
         return Ok(());
     }
     let imports = pack.imports_of(row).map_err(|e| fail(path, &e))?;
-    let mut jobs = not_built(imports, level, find)?;
-    jobs.push((path.to_path_buf(), row));
+    let mut jobs = not_built(&imports, takes, asks, find)?;
+    jobs.push(Job {
+        path: path.to_path_buf(),
+        row,
+        parts,
+    });
     let t0 = std::time::Instant::now();
     let n = jobs.len();
-    build_all_of(jobs, level)?;
+    build_all_of(jobs)?;
     slean_base::logln!(
         "env-loader",
         "behind .olean files: {n} modules built in {} us",
@@ -2263,57 +2422,92 @@ pub fn build_from(
     Ok(())
 }
 
-/// spec 017 FR58: the modules of the closure of `imports` that packs hold, `find` naming a module's pack and its
-/// row there (`None`: not held by a pack, an `.olean`, a store; what it imports is its import's to
-/// read).
+/// spec 017 FR58: the modules that packs hold of what an import comes to over `imports`, `above` being taken of the module whose imports
+/// these are, each with what the import takes of it: `find` names a module's pack and its row there (`None`: not held by a pack, an
+/// `.olean`, a store; what it imports is its import's to read).
 pub fn held_by_packs(
-    imports: Vec<names::Name>,
+    imports: &[Imported],
+    above: Takes,
+    asks: Asks,
     find: &dyn Fn(&Name) -> Result<Option<(PathBuf, u32)>, IoError>,
-) -> Result<Vec<Arc<Walked>>, IoError> {
-    let mut todo = imports;
-    let mut seen: HashSet<names::Name> = HashSet::default();
-    let mut held = Vec::new();
+) -> Result<Vec<(Arc<Walked>, Takes)>, IoError> {
+    // (in which scope a module's names are doesn't change what is read of it)
+    let above = Takes {
+        exported: false,
+        ..above
+    };
+    let below =
+        |above: Takes, i: &Imported| Some((i.module.clone(), above.below(How::from(i), asks)?));
+    let mut todo: Vec<_> = imports.iter().filter_map(|i| below(above, i)).collect();
+    // The modules come to, each with its place in `held` if a pack holds it.
+    let mut seen: HashMap<names::Name, Option<usize>> = HashMap::default();
+    let mut held: Vec<(Arc<Walked>, Takes)> = Vec::new();
     // Which pack each is, asked once a walk: a module an earlier walk found in a pack replaced
     // since is looked up again.
     let mut ids: HashMap<PathBuf, Option<Key>> = HashMap::default();
-    while let Some(m) = todo.pop() {
-        if !seen.insert(m.clone()) {
-            continue;
-        }
-        let known = {
-            let all = walked().read().unwrap_or_else(|e| e.into_inner());
-            all.get(&m).cloned()
-        };
-        let known = known.filter(|w| {
-            *ids.entry(w.path.clone())
-                .or_insert_with(|| pack_id(&w.path))
-                == Some(w.id)
-        });
-        let found = match known {
-            Some(w) => w,
+    while let Some((m, takes)) = todo.pop() {
+        let found = match seen.get(&m) {
+            Some(None) => continue,
+            // (come to again: what it imports is gone through again only where more of it is taken)
+            Some(&Some(at)) => {
+                let (found, before) = &mut held[at];
+                let now = before.and(takes);
+                if now == *before {
+                    continue;
+                }
+                *before = now;
+                found.clone()
+            }
             None => {
-                let Some((path, row)) = find(&lean_types::names::object(&m))? else {
+                let Some(found) = walked_of(&m, &mut ids, find)? else {
+                    seen.insert(m, None);
                     continue;
                 };
-                // Open once a pack, not once a module: a package pack's every module reads its
-                // part rows from the one opened.
-                let pack = PackMat::open(&path)?;
-                let imports = pack.imports_of(row).map_err(|e| fail(&path, &e))?;
-                let w = Arc::new(Walked {
-                    id: pack.pack.key(),
-                    path,
-                    row,
-                    imports,
-                });
-                let mut all = walked().write().unwrap_or_else(|e| e.into_inner());
-                all.insert(m, w.clone());
-                w
+                seen.insert(m, Some(held.len()));
+                held.push((found.clone(), takes));
+                found
             }
         };
-        todo.extend(found.imports.iter().cloned());
-        held.push(found);
+        todo.extend(found.imports.iter().filter_map(|i| below(takes, i)));
     }
     Ok(held)
+}
+
+/// What a walk learns of the module `m` ([`Walked`]), from an earlier one if that found it in the same pack; `None` where no pack
+/// holds it.
+fn walked_of(
+    m: &names::Name,
+    ids: &mut HashMap<PathBuf, Option<Key>>,
+    find: &dyn Fn(&Name) -> Result<Option<(PathBuf, u32)>, IoError>,
+) -> Result<Option<Arc<Walked>>, IoError> {
+    let known = {
+        let all = walked().read().unwrap_or_else(|e| e.into_inner());
+        all.get(m).cloned()
+    };
+    let known = known.filter(|w| {
+        *ids.entry(w.path.clone())
+            .or_insert_with(|| pack_id(&w.path))
+            == Some(w.id)
+    });
+    if known.is_some() {
+        return Ok(known);
+    }
+    let Some((path, row)) = find(&lean_types::names::object(m))? else {
+        return Ok(None);
+    };
+    // Open once a pack, not once a module: a package pack's every module reads its
+    // part rows from the one opened.
+    let pack = PackMat::open(&path)?;
+    let imports = pack.imports_of(row).map_err(|e| fail(&path, &e))?;
+    let w = Arc::new(Walked {
+        id: pack.pack.key(),
+        path,
+        row,
+        imports,
+    });
+    let mut all = walked().write().unwrap_or_else(|e| e.into_inner());
+    all.insert(m.clone(), w.clone());
+    Ok(Some(w))
 }
 
 type PartKey = (Key, u32, bool);
@@ -2395,19 +2589,20 @@ fn claim_or_wait_part(key: PartKey, limit: usize) -> Result<Parts, FlightGuard> 
     }
 }
 
-/// spec 017 FR58, FR65: the build ahead of module `row` of the package pack at `path` for an
-/// import at `level`: its data chain up to the parts the import reads (its exported part, the
-/// server's in the server, and every part at the private level, a file that is not a `module`, the
-/// private one with its proofs) and its IR chain whole, each extended from what is kept already,
+/// spec 017 FR58, FR65: the build ahead of module `row` of the package pack at `path`: the first `parts` parts of its data and of its
+/// code ([`Takes::parts`]), as many as it has, each chain extended from what is kept already,
 /// unless kept that far or built by another thread meanwhile. How many parts it built, of the data
-/// chain and of the IR chain.
-pub fn build_ahead(path: &Path, row: u32, level: OLeanLevel) -> Result<[usize; 2], IoError> {
+/// chain and of the code's.
+pub fn build_ahead(path: &Path, row: u32, parts: [usize; 2]) -> Result<[usize; 2], IoError> {
     let held = PackMat::open(path)?;
     let id = held.pack.key();
     let mut built = [0; 2];
-    for ir in [false, true] {
+    for (ir, need) in [false, true].into_iter().zip(parts) {
+        if need == 0 {
+            continue;
+        }
         let total = held.part_count(row, ir);
-        let ahead = if ir { total } else { reads_ahead(level, total) };
+        let ahead = need.min(total);
         let Some(_flight) = try_claim_part((id, row, ir), ahead) else {
             continue;
         };
@@ -2420,14 +2615,14 @@ pub fn build_ahead(path: &Path, row: u32, level: OLeanLevel) -> Result<[usize; 2
 }
 
 /// Builds the parts of each of the modules `jobs` ([`build_ahead`]).
-fn build_all_of(jobs: Vec<(PathBuf, u32)>, level: OLeanLevel) -> Result<(), IoError> {
+fn build_all_of(jobs: Vec<Job>) -> Result<(), IoError> {
     let n = jobs.len();
     // A few modules (a request adding a header's own after an earlier one's) are built here,
     // from the packs this thread keeps open across requests: their rows shared with the modules
     // built before are built once, and no thread is started for them.
     if n <= ON_THIS_THREAD {
-        for (path, row) in &jobs {
-            build_ahead(path, *row, level)?;
+        for job in &jobs {
+            build_ahead(&job.path, job.row, job.parts)?;
         }
     } else {
         // Every `PackMat::open` for a package pack already shares the process-wide `SharedMemo`,
@@ -2435,7 +2630,7 @@ fn build_all_of(jobs: Vec<(PathBuf, u32)>, level: OLeanLevel) -> Result<(), IoEr
         // come from the process's budget (spec 010 FR58), which concurrent imports share.
         // (This thread has each package's open until the import's end: a memo goes with the last thread that has it, and
         // the rows that the next one needs would be built again.)
-        let paths: HashSet<&Path> = jobs.iter().map(|(path, _)| path.as_path()).collect();
+        let paths: HashSet<&Path> = jobs.iter().map(|job| job.path.as_path()).collect();
         for path in paths.into_iter().filter(|path| is_package_pack(path)) {
             PackMat::open(path)?;
         }
@@ -2445,10 +2640,10 @@ fn build_all_of(jobs: Vec<(PathBuf, u32)>, level: OLeanLevel) -> Result<(), IoEr
             crate::sync::Mutex::new(None),
         );
         let run_worker = |w: &slean_base::concurrency::Worker<'_, '_>| {
-            while let Some((path, row)) = jobs.get(next.fetch_add(1, Relaxed)) {
-                if let Err(e) = build_ahead(path, *row, level) {
+            while let Some(job) = jobs.get(next.fetch_add(1, Relaxed)) {
+                if let Err(e) = build_ahead(&job.path, job.row, job.parts) {
                     *failed.lock().unwrap_or_else(|e| e.into_inner()) =
-                        Some(format!("{}: {e:?}", path.display()));
+                        Some(format!("{}: {e:?}", job.path.display()));
                 }
                 w.done();
             }
@@ -2476,12 +2671,19 @@ const ON_THIS_THREAD: usize = 32;
 const PRELOAD_WORKER_BYTES: u64 = 16 << 20;
 
 /// What a walk of [`preload_imports`] learned of a module held by a pack: the pack, its path and which
-/// it was, the module's row and the modules it imports.
+/// it was, the module's row and what it imports.
 pub struct Walked {
     path: PathBuf,
     id: Key,
     row: u32,
-    imports: Vec<names::Name>,
+    imports: Vec<Imported>,
+}
+
+impl Walked {
+    /// The module's row in its pack.
+    pub fn row(&self) -> u32 {
+        self.row
+    }
 }
 
 /// spec 017 FR58: the modules earlier walks found in packs, by name: the process's later
@@ -2497,9 +2699,8 @@ fn walked() -> &'static crate::sync::RwLock<HashMap<names::Name, Arc<Walked>>> {
 }
 
 impl PackMat {
-    /// The modules module `row` imports (its first part's `imports`), built alone.
-    fn imports_of(&self, row: u32) -> Result<Vec<names::Name>, Error> {
-        use lean_types::lean::setup::ImportApi as _;
+    /// What module `row` imports (its first part's `imports`), built alone.
+    fn imports_of(&self, row: u32) -> Result<Vec<Imported>, Error> {
         let infos = &self.index()?.0;
         let Some(first) = self.chain(row, false).first().map(|&i| &infos[i as usize]) else {
             return Ok(Vec::new());
@@ -2507,8 +2708,7 @@ impl PackMat {
         let imports = first.imports;
         self.with(|b| {
             let arr = LArray::<lean_types::lean::setup::Import>::from_obj(b.value(imports)?);
-            let module = |i: &lean_types::lean::setup::Import| lean_types::names::kept(i.module());
-            Ok(arr.iter().map(module).collect())
+            Ok(arr.iter().map(crate::env::module_data::imported).collect())
         })
     }
 }
@@ -2596,11 +2796,6 @@ thread_local! {
     /// spec 017 FR54: the snapshot this thread saves or loads ([`snapshot_packs`]).
     static SNAPSHOT: std::cell::RefCell<Option<SnapshotState>> =
         const { std::cell::RefCell::new(None) };
-}
-
-/// Whether this thread saves or loads a snapshot naming its packs ([`snapshot_packs`]).
-pub fn saving_snapshot() -> bool {
-    SNAPSHOT.with(|s| s.borrow().is_some())
 }
 
 /// spec 017 FR54: [`snapshot_packs`]' guard: the state before it, set again when it drops.
@@ -2933,10 +3128,11 @@ fn snapshot_resolve(dep: u16, table: u8, row: u32) -> Result<usize, String> {
         }
         let len = mat.pack.values().and_then(|v| Ok(v.get(row)?.len()));
         let len = len.map_err(|e| format!("{}: {e}", mat.path.display()))?;
-        let array = defer(Arc::from(mat.path.as_path()), mat.pack.clone(), row, len);
+        let [array] = &defer(&mat.path, &mat.pack, &[(row, len)])[..] else {
+            return Err("one row has one array".into());
+        };
         let a = array.as_obj().addr();
         // (persistent: the table holds it)
-        std::mem::forget(array);
         made.insert(key, a);
         return Ok(a);
     }

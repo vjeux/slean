@@ -978,6 +978,16 @@ pub fn run_ir_ownership(stock: Option<&Path>, allow_other: bool) -> Result<(), S
     crate::ir_ownership::run(&reference(stock, allow_other)?)
 }
 
+/// `oracle lcnf` ([`crate::lcnf`]), the same, with slean's `lean`.
+pub fn run_lcnf(
+    slean: Option<&Path>,
+    stock: Option<&Path>,
+    allow_other: bool,
+) -> Result<(), String> {
+    let (slean, ..) = resolve_pair(slean, stock, allow_other)?;
+    crate::lcnf::run(&reference(stock, allow_other)?, &slean.lean)
+}
+
 /// `oracle registers` ([`crate::registers`]), the same.
 pub fn run_registers(stock: Option<&Path>, allow_other: bool) -> Result<(), String> {
     crate::registers::run(&reference(stock, allow_other)?)

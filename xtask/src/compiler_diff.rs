@@ -56,7 +56,7 @@ fn root_of(src: &Path, module: &str) -> PathBuf {
 }
 
 /// The modules of the toolchain's sources under `src`, sorted: Init, Std and Lean, Lake's, and the programs'.
-fn source_modules(src: &Path) -> Result<Vec<String>, String> {
+pub(crate) fn source_modules(src: &Path) -> Result<Vec<String>, String> {
     fn walk(dir: &Path, src: &Path, out: &mut Vec<String>) -> Result<(), String> {
         let entries = std::fs::read_dir(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
         for e in entries {

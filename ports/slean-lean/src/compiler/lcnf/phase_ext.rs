@@ -38,7 +38,7 @@ fn empty_state_inst() -> lean_types::init::prelude::Inhabited<Obj> {
 fn persistent_fp(ext: &Obj) -> Fp {
     // a `DeclExt` or `SigExt` is a `PersistentEnvExtension`
     let ext = ext.cast::<environment::kinds::PersistentEnvExtension<Obj, Obj, Obj>>();
-    keyed::ext_fp(&lean_types::compat::env_ext_name(ext.to_env_extension()))
+    crate::env::environment::ext_key(ext.to_env_extension())
 }
 
 /// `impureExt`'s recording key: the name of the `EnvExtension` it is.
@@ -47,7 +47,7 @@ fn impure_fp() -> Fp {
         .get()
         .as_obj()
         .cast::<environment::kinds::EnvExtension<Obj>>();
-    keyed::ext_fp(&lean_types::compat::env_ext_name(&ext))
+    crate::env::environment::ext_key(&ext)
 }
 
 /// Whether `findExtEntry?` (Basic.lean) read the local state to find `decl_name`: the declaration

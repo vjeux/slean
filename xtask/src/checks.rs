@@ -138,11 +138,16 @@ pub(crate) const TABLE: Table = &[
         Full(Lean, 1, Merge),
     ),
     (
+        "oracle meta-fuzz --strict --no-latest --slean {lean} --seed {seed}",
+        Full(Lean, 1, Merge),
+    ),
+    (
         "oracle ir-fuzz --slean {toolchain} --stock {stock} --seed {seed} --cases 540 --jobs 64",
         Full(Lean, 12, Merge),
     ),
     ("oracle ir-ownership", Full(Lean, 3, Cycle)),
     ("oracle registers", Full(Lean, 6, Cycle)),
+    ("oracle lcnf --slean {lean}", Full(Lean, 1, Cycle)),
     ("oracle library --slean {lean}", Full(Lean, 1, Merge)),
     (
         "oracle edits --strict --no-latest --slean {lean}",
@@ -196,6 +201,10 @@ pub(crate) const TABLE: Table = &[
         "mutant-fuzz --slean {lean} --src {lean4} --seed {seed} --count 2000 --show 200",
         Full(Lean, 6, Cycle),
     ),
+    (
+        "oracle options --slean {lean} --seed {seed}",
+        Full(Lean, 5, Cycle),
+    ),
     // (Stock Lean's kernel does not end on the one left out, and either answer would do.)
     (
         "oracle arena --strict --no-latest --exclude eta-struct-major --slean {lean}",
@@ -236,6 +245,13 @@ pub(crate) const TABLE: Table = &[
     ("lake-tests-check", Full(Lake, 4, Merge)),
     ("ide-smoke --slean {lean}", Full(Lake, 1, Cycle)),
     ("incr-check", Full(Lake, 4, Cycle)),
+    // Of the edits whose later commands stay as they were, those that a wrong note of what a command read shows first: no other check before a
+    // landing sees an answer that's right and comes late.
+    (
+        "lsp-replay --versions --root tests/lsp-edits a_line_in_a_definition.lean matcher_proof.lean names_in_messages.lean \
+         splice_moves_positions.lean",
+        Full(Lake, 1, Merge),
+    ),
     (
         "lsp-replay --versions --root tests/lsp-edits --compare --hovers .",
         Full(Lake, 5, Cycle),
@@ -347,7 +363,7 @@ pub(crate) const TABLE: Table = &[
         Full(Code, 1, Merge),
     ),
     ("grammar-gen --check", Full(Code, 1, Cycle)),
-    ("proof-check", Full(Code, 1, Cycle)),
+    ("proof-check", Full(Code, 1, Merge)),
     ("stock-names --check --stock {stock}", Full(Code, 1, Cycle)),
     ("c-functions --check --stock {stock}", Full(Code, 1, Cycle)),
     (
@@ -1391,7 +1407,7 @@ pub(crate) fn no_cores() {
 
 /// spec 040 FR118: what the checks hold at most, in GiB, all of a check's processes together, on 176 processors: the first line whose text
 /// is in the check's own holds for it, and a check without one holds [`LITTLE`]. Each check says at its end what it held ([`Found::gib`]).
-const HOLD: [(&str, u64); 35] = [
+const HOLD: [(&str, u64); 37] = [
     (
         "oracle slean-tests --strict --no-latest --slean {lean} --slean-env SLEAN_DEBUG=recheck",
         64,
@@ -1403,6 +1419,7 @@ const HOLD: [(&str, u64); 35] = [
         128,
     ),
     ("oracle elab-fuzz", 48),
+    ("oracle meta-fuzz", 48),
     ("oracle soundness-corpus", 20),
     ("--filter .scenario", 180),
     ("--filter (.slean,", 130),
@@ -1416,6 +1433,7 @@ const HOLD: [(&str, u64); 35] = [
     ("oracle mathlib-modules", 42),
     ("oracle heartbeats", 42),
     ("oracle depths", 36),
+    ("oracle options", 60),
     ("oracle edits", 20),
     ("oracle calls", 100),
     // (100 programs at once, made of one: with the 6 GiB of a check that isn't here it was three, and no end within its hour. The two below had
@@ -1869,7 +1887,8 @@ mod tests {
         let more: BTreeSet<&str> = (read.iter().filter(|r| !r.round))
             .map(|r| r.name.split(" --").next().unwrap())
             .collect();
-        assert_eq!(more, BTreeSet::from(["oracle elab-fuzz", "oracle ir-fuzz"]));
+        let random = ["oracle elab-fuzz", "oracle ir-fuzz", "oracle meta-fuzz"];
+        assert_eq!(more, BTreeSet::from(random));
         let edits = read
             .iter()
             .find(|r| r.name.starts_with("mathlib-edit-check"));
@@ -2213,7 +2232,7 @@ mod tests {
     fn a_landing_waits_for_one_short_list() {
         let list: Vec<&str> = rows(|w| w == Merge).map(|(_, row, _)| row).collect();
         let without = list.iter().filter(|r| needs(r) == Needs::None).count();
-        assert_eq!((list.len(), without), (25, 11), "{list:?}");
+        assert_eq!((list.len(), without), (27, 11), "{list:?}");
         assert!(!list.iter().any(|row| counts(row)), "{list:?}");
         for row in [
             "crate-tests",

@@ -4183,17 +4183,20 @@ impl LibDirs {
 }
 
 /// The module `m`'s object at `out`, compiled from its IR and its imports' in `dirs`; why slean's compiler
-/// refuses it. `c` says the order of its initializers (spec 015 FR82), and `modules` has those that other objects were made of.
+/// refuses it. `c` says the order of its initializers (spec 015 FR82), and `modules` has those that other objects were made of; `asks`
+/// says whether the names of the packages' C functions that it calls are free (spec 003 FR26).
 pub(crate) fn object_from_ir(
     m: &Obj,
     c: &HeldC,
     dirs: &LibDirs,
     modules: &std::sync::Arc<slean_ir::fileenv::Modules>,
     out: &std::path::Path,
+    asks: &slean_ir::exe_object::Asks<'_>,
 ) -> Result<(), String> {
     let c = c.text(m);
     let name = ir_name(Name::cast_ref(field(m, 1)));
-    slean_ir::exe_object::module_object_among(modules, &name, dirs, out, c.as_deref()).map(drop)
+    slean_ir::exe_object::module_object_among(modules, &name, dirs, out, c.as_deref(), asks)
+        .map(drop)
 }
 
 /// spec 015 FR107: the modules that the objects are made of whose jobs aren't done yet, whichever build's they are: with the last of

@@ -49,7 +49,7 @@ fn instantiate1(e: &Expr, v: &Expr) -> Expr {
 }
 
 /// `toMonoType`.
-pub(crate) fn to_mono_type(m: &mut CoreM<'_>, ty: &Expr) -> Res<Expr> {
+pub fn to_mono_type(m: &mut CoreM<'_>, ty: &Expr) -> Res<Expr> {
     let ty = head_beta(ty);
     match ty.view() {
         ExprView::Const { .. } => visit_app(m, &ty, &[]),

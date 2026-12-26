@@ -76,6 +76,8 @@ pub trait ExtraModUseHost {
     fn host_env(&mut self) -> LeanEnvironment;
     /// `modifyEnv f`.
     fn host_modify_env(&mut self, f: &mut dyn FnMut(LeanEnvironment) -> LeanEnvironment);
+    /// `isTracingEnabledFor cls`.
+    fn host_traces(&mut self, cls: &Name) -> CoreResult<bool>;
     /// `trace[cls] msg`.
     fn host_trace(&mut self, cls: &Name, msg: &dyn Fn() -> MessageData) -> CoreResult<()>;
 }
@@ -90,6 +92,10 @@ impl<'a, M: crate::core::rt::trace::TraceM<'a>> ExtraModUseHost for TraceHost<'_
     fn host_modify_env(&mut self, f: &mut dyn FnMut(LeanEnvironment) -> LeanEnvironment) {
         // the monad's `modifyEnv`: at and above `MetaM` it also clears `Meta.Cache`
         self.0.modify_env_m(f)
+    }
+    fn host_traces(&mut self, cls: &Name) -> CoreResult<bool> {
+        let core = self.0.trace_core();
+        Ok(crate::core::rt::trace::is_tracing_enabled_for(core, cls))
     }
     fn host_trace(&mut self, cls: &Name, msg: &dyn Fn() -> MessageData) -> CoreResult<()> {
         crate::core::rt::trace::trace(self.0, cls, msg)
@@ -149,7 +155,11 @@ pub fn record_extra_mod_use_core_in(
         .clone();
     // spec 031 FR89: the check reads the one use, not the whole set (keyed by the use's content),
     // and adding it writes that key; the set's read and write underneath are not recorded.
-    let key = use_key(&ext, &entry);
+    // (a trace says which uses are new, and the splice corrects no message)
+    let key = match slean_record::active() && m.host_traces(EXTRA_MOD_USES_CLS.get())? {
+        true => None,
+        false => use_key(&ext, &entry),
+    };
     if let Some((ext_fp, use_fp)) = key {
         slean_record::record_ext_key(ext_fp, use_fp);
     }
@@ -235,8 +245,7 @@ fn use_key(ext: &Obj, entry: &ExtraModUse) -> Option<(slean_record::Fp, slean_re
     }
     use lean_types::lean::environment::PersistentEnvExtensionApi;
     let pext = PersistentEnvExtension::<Obj, Obj, Obj>::cast_ref(ext);
-    let ext_fp =
-        slean_record::keyed::ext_fp(&lean_types::compat::env_ext_name(pext.to_env_extension()));
+    let ext_fp = crate::env::environment::ext_key(pext.to_env_extension());
     let use_fp = lean_obj::graph::Walk::new(1_000)
         .in_memory()
         .fingerprint(entry.as_obj())?;
@@ -604,12 +613,16 @@ pub fn copy_extra_mod_uses(src: LeanEnvironment, dest: LeanEnvironment) -> LeanE
     let ext = crate::lean_globals::lean::extra_mod_uses::EXTRA_MOD_USES
         .get()
         .clone();
-    let entries = crate::env::env_extension::simple_get_entries(
-        lean_types::init::prelude::Inhabited::from_obj(EMPTY_SET.get().clone()),
-        &ext,
-        src,
-        &AsyncMode::local(),
-    );
+    // Which of these are new there follows from what's there, and slean works that out again below an edit: it's no more read than a use that
+    // a command records ([`record_extra_mod_use_core_in`]).
+    let entries = slean_record::unrecorded(|| {
+        crate::env::env_extension::simple_get_entries(
+            lean_types::init::prelude::Inhabited::from_obj(EMPTY_SET.get().clone()),
+            &ext,
+            src,
+            &AsyncMode::local(),
+        )
+    });
     let pext = PersistentEnvExtension::<Obj, Obj, Obj>::from_obj(ext.clone());
     let mode = {
         use lean_types::lean::environment::{EnvExtensionApi, PersistentEnvExtensionApi};
@@ -617,7 +630,8 @@ pub fn copy_extra_mod_uses(src: LeanEnvironment, dest: LeanEnvironment) -> LeanE
     };
     let mut env = dest;
     for entry in entries.iter() {
-        let state = simple_state_local(&ext, &env, EMPTY_SET.get().clone());
+        let state =
+            slean_record::unrecorded(|| simple_state_local(&ext, &env, EMPTY_SET.get().clone()));
         let contains = crate::data::data::persistent_hash_set::contains(
             ::lean_obj::retype(INST_BEQ_EXTRA_MOD_USE.get().clone()),
             ::lean_obj::retype(

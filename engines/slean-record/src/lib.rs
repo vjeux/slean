@@ -128,6 +128,9 @@ pub enum Read {
     Ext { ext: Fp },
     /// One key of an extension with keyed access.
     ExtKey { ext: Fp, key: Fp },
+    /// A whole extension's state as the constant `of` left it on the branch that it was made on: Lean keeps the states there with the
+    /// constant.
+    Branch { ext: Fp, of: Fp },
     /// One step of a discrimination-tree lookup: the child `key` of the node at `path`.
     Index { index: Fp, path: Fp, key: Fp },
     /// A wildcard step that visits every child of the node at `path`.
@@ -239,6 +242,7 @@ impl Read {
             Read::Volatile => put(15, &[]),
             Read::Byte => put(16, &[]),
             Read::Label => put(17, &[]),
+            Read::Branch { ext, of } => put(18, &[ext, of]),
         }
     }
 }
@@ -292,6 +296,10 @@ impl Read {
             15 => Read::Volatile,
             16 => Read::Byte,
             17 => Read::Label,
+            18 => Read::Branch {
+                ext: field()?,
+                of: field()?,
+            },
             _ => return None,
         })
     }
@@ -436,10 +444,12 @@ pub trait ReadSource {
     fn fingerprint(&self, read: &Read) -> Option<Fp>;
 }
 
-/// A read's marks in a frame ([`FrameState::marks`]): it was recorded, or the frame wrote the state
-/// it reads.
+/// A read's marks in a frame ([`FrameState::marks`]): it was recorded; the frame wrote the state it reads; it made the cell
+/// ([`cells::shared`]); or it changed the extension, in whose state it still sees what was there before.
 const SEEN: u8 = 1;
 const WRITTEN: u8 = 2;
+const OWN: u8 = 4;
+const CHANGED: u8 = 8;
 
 /// An extension's marks in a frame ([`FrameState::ext_marks`]): in its opaque writes, in its whole
 /// writes.
@@ -469,6 +479,8 @@ struct FrameState {
     lints: Option<u64>,
     /// [`Linted::in_its_cells`].
     in_its_cells: bool,
+    /// The lines that its command stands on ([`stands_on`]).
+    lines: Option<(u64, u64)>,
     /// The values that it was given while work on them still ran ([`given`]).
     given: Vec<Arc<Noted>>,
 }
@@ -542,10 +554,16 @@ impl FrameState {
         }
     }
 
-    /// Reads `read`, which saw `fp`, unless it did before or wrote it itself.
+    /// Whether recording `read` does nothing: the frame did before, or its state is the frame's own.
+    fn knows(&self, read: &Read) -> bool {
+        self.marks.get(read).is_some_and(|m| m & !CHANGED != 0)
+    }
+
+    /// Reads `read`, which saw `fp`, unless the frame [`knows`](FrameState::knows) it.
     fn read(&mut self, read: Read, fp: impl FnOnce() -> Fp) {
-        if let std::collections::hash_map::Entry::Vacant(v) = self.marks.entry(read) {
-            v.insert(SEEN);
+        let m = self.marks.entry(read).or_insert(0);
+        if *m & !CHANGED == 0 {
+            *m |= SEEN;
             self.reads.push((read, fp()));
         }
     }
@@ -559,11 +577,20 @@ impl FrameState {
 
     /// Marks `read`'s state written by the frame, the first time as one of its writes.
     fn mark_written(&mut self, read: Read) {
+        self.mark_write(read, WRITTEN);
+    }
+
+    /// Marks the state of the extension `ext` changed by the frame ([`CHANGED`]).
+    fn mark_changed(&mut self, ext: Fp) {
+        self.mark_write(Read::Ext { ext }, CHANGED);
+    }
+
+    fn mark_write(&mut self, read: Read, how: u8) {
         let m = self.marks.entry(read).or_insert(0);
-        if *m & WRITTEN == 0 {
-            *m |= WRITTEN;
+        if *m & (WRITTEN | CHANGED) == 0 {
             self.writes.push(read);
         }
+        *m |= how;
     }
 }
 
@@ -597,6 +624,7 @@ impl Frame {
             linters: None,
             lints: None,
             in_its_cells: false,
+            lines: None,
             given: Vec::new(),
         };
         Frame(Arc::new(Mutex::new(state)), new_number(), Vec::new())
@@ -609,7 +637,12 @@ impl Frame {
         for &(read, _) in &rec.reads {
             st.marks.insert(read, SEEN);
         }
-        rec.writes.iter().for_each(|w| st.mark_written(*w));
+        for &w in &rec.writes {
+            match w {
+                Read::Ext { ext } => st.mark_changed(ext),
+                _ => st.mark_written(w),
+            }
+        }
         rec.opaque.iter().for_each(|e| st.mark_ext(*e, OPAQUE));
         rec.whole.iter().for_each(|e| st.mark_ext(*e, WHOLE));
         st.reads.clone_from(&rec.reads);
@@ -899,7 +932,9 @@ pub fn begin_linters(
         let mut st = linters.0.lock().unwrap();
         (st.thread, st.lints) = (None, Some(command.1));
     }
-    command.0.lock().unwrap().linters = Some((linters, from()));
+    let mut st = command.0.lock().unwrap();
+    linters.0.lock().unwrap().lines = st.lines;
+    st.linters = Some((linters, from()));
     true
 }
 
@@ -1041,7 +1076,19 @@ pub(crate) fn frame_is_local() -> bool {
     })
 }
 
-/// Whether the current frame already wrote extension `ext`.
+/// The command whose frame is current stands on the lines `lines` of its file, the first and the last, counted from 1.
+pub fn stands_on(lines: (u64, u64)) {
+    if let Some(frame) = current_frame() {
+        frame.0.lock().unwrap().lines = Some(lines);
+    }
+}
+
+/// The lines that the current command stands on, its tasks' too, if that's known.
+pub fn own_lines() -> Option<(u64, u64)> {
+    current_frame().and_then(|frame| frame.0.lock().unwrap().lines)
+}
+
+/// Whether the current frame already changed extension `ext`.
 #[cfg(feature = "keyed")]
 pub(crate) fn frame_wrote(ext: Fp) -> bool {
     CURRENT.with(|c| {
@@ -1050,7 +1097,7 @@ pub(crate) fn frame_wrote(ext: Fp) -> bool {
                 .unwrap()
                 .marks
                 .get(&Read::Ext { ext })
-                .is_some_and(|m| m & WRITTEN != 0)
+                .is_some_and(|m| m & CHANGED != 0)
         })
     })
 }
@@ -1216,6 +1263,15 @@ pub fn record_ext_key(ext: Fp, key: Fp) {
     }
 }
 
+/// Records a read of the extension `ext` on the constant `of`'s branch ([`Read::Branch`]), inside [`unrecorded`] too: who asks for one
+/// key alone doesn't know whose state it's looked up in.
+pub fn record_branch(ext_and_of: impl FnOnce() -> (Fp, Fp)) {
+    if CURRENT.with(|c| !c.borrow().is_empty()) {
+        let (ext, of) = ext_and_of();
+        record_with(Read::Branch { ext, of }, || local(of).unwrap_or(0));
+    }
+}
+
 /// What a read of the key `key` of extension `ext` sees now: the key's version, with the
 /// extension's whole-write epoch.
 fn key_fp(ext: Fp, key: Fp) -> Fp {
@@ -1231,7 +1287,7 @@ pub fn current_fp(read: &Read) -> Option<Fp> {
     match *read {
         Read::Ext { ext } => Some(ext_version(ext)),
         Read::ExtKey { ext, key } => Some(key_fp(ext, key)),
-        Read::Const { name, .. } => Some(local(name).unwrap_or(0)),
+        Read::Const { name, .. } | Read::Branch { of: name, .. } => Some(local(name).unwrap_or(0)),
         _ => None,
     }
 }
@@ -1282,18 +1338,19 @@ pub fn write_ext_key(ext: Fp, key: Fp, value: Fp) {
     write_entry(ext, Some(mix(key, value, 3)), false);
 }
 
-/// A write of the extension `ext`'s state: the current frame's own later reads of it are not
-/// dependencies, and its version moves when the frame's command finishes ([`finish`]); outside
-/// any frame it moves now ([`frameless_fp`]).
+/// A write of the extension `ext`'s state: its version moves when the current frame's command finishes ([`finish`]); outside
+/// any frame it moves now ([`frameless_fp`]). A later read of it in the frame is a dependency as any: what's written is made of what was
+/// there before.
 pub fn write_ext(ext: Fp) {
     if !recording_enabled() {
         return;
     }
     if active() {
-        wrote(Read::Ext { ext });
         CURRENT.with(|c| {
             if let Some(frame) = c.borrow().last() {
-                frame.0.lock().unwrap().mark_ext(ext, OPAQUE | WHOLE);
+                let mut st = frame.0.lock().unwrap();
+                st.mark_changed(ext);
+                st.mark_ext(ext, OPAQUE | WHOLE);
             }
         });
     } else {
@@ -1352,10 +1409,10 @@ fn write_entry(ext: Fp, entry: Option<Fp>, whole: bool) {
         return;
     }
     if active() {
-        wrote(Read::Ext { ext });
         CURRENT.with(|c| {
             if let Some(frame) = c.borrow().last() {
                 let mut st = frame.0.lock().unwrap();
+                st.mark_changed(ext);
                 st.entries.push((ext, efp));
                 if whole {
                     st.mark_ext(ext, WHOLE);
@@ -1543,7 +1600,7 @@ pub fn is_recorded(read: &Read) -> bool {
     CURRENT.with(|c| {
         c.borrow().last().is_none_or(|f| {
             let noted = |work: &Work| work.noted.reads.lock().unwrap().contains_key(read);
-            f.2.iter().all(noted) && f.0.lock().unwrap().marks.contains_key(read)
+            f.2.iter().all(noted) && f.0.lock().unwrap().knows(read)
         })
     })
 }
@@ -1717,7 +1774,7 @@ pub fn hint_text(fp: Fp) -> Option<String> {
 pub fn hint_of(read: &Read) -> Option<String> {
     let key = match read {
         Read::Const { name, .. } => *name,
-        Read::Ext { ext } => *ext,
+        Read::Ext { ext } | Read::Branch { ext, .. } => *ext,
         _ => return None,
     };
     HINTS.with(|g| g.as_ref()?.get(&key).cloned())
@@ -1991,6 +2048,7 @@ mod encoding_tests {
             Read::Volatile,
             Read::Byte,
             Read::Label,
+            Read::Branch { ext: 18, of: 19 },
         ];
         let rec = Recording {
             reads: reads
@@ -2145,16 +2203,47 @@ mod tests {
     /// Serializes the tests that use the process-wide registries (extension versions, locals).
     static GLOBALS: Mutex<()> = Mutex::new(());
 
-    /// spec 031 FR88: extension reads see versions; own writes are not reads.
+    /// spec 043 FR31: a command that has changed an extension's state still depends on what was there, whichever way it changed it.
     #[test]
-    fn extension_reads_see_versions_and_own_writes_are_not_reads() {
+    fn who_changes_an_extension_still_reads_what_was_there() {
+        let _g = GLOBALS.lock().unwrap_or_else(|e| e.into_inner());
+        clear_exts();
+        let changes: [fn(); 3] = [
+            || write_ext(5),
+            || write_ext_entry(5, Some(1)),
+            || write_ext_key(5, 6, 1),
+        ];
+        for change in changes {
+            let ((), rec) = recording(|| {
+                change();
+                change();
+                record_ext(5);
+                record_ext(5);
+            });
+            assert_eq!(rec.reads, vec![(Read::Ext { ext: 5 }, 0)]);
+            let of_it = |w: &&Read| **w == Read::Ext { ext: 5 };
+            assert_eq!(rec.writes.iter().filter(of_it).count(), 1);
+        }
+        // (the key that it wrote is its own, another isn't)
+        let ((), rec) = recording(|| {
+            write_ext_key(5, 6, 1);
+            record_ext_key(5, 6);
+            record_ext_key(5, 7);
+        });
+        assert_eq!(rec.reads, vec![(Read::ExtKey { ext: 5, key: 7 }, 0)]);
+        clear_exts();
+    }
+
+    /// spec 031 FR88: extension reads see versions; one read before a change and again behind it is one.
+    #[test]
+    fn extension_reads_see_versions_and_are_recorded_once() {
         let _g = GLOBALS.lock().unwrap_or_else(|e| e.into_inner());
         clear_exts();
         let command = || {
             recording(|| {
                 record_ext(5);
                 write_ext(5);
-                record_ext(5); // written by this frame: not a dependency
+                record_ext(5); // (there already)
             })
             .1
         };

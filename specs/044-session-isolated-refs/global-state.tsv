@@ -73,6 +73,7 @@ slean-lean	*	*	lazy	immutable	LeanLazy and LeanLazyWith closed terms (and expr3.
 slean-init	*	*	lazy	immutable	LeanLazy and LeanLazyWith closed terms, the IR-generated lean_consts included: built once from constants, persistent; every lazy item of the crate is one (Dec 18)
 slean-lake	*	*	lazy	immutable	LeanLazy and LeanLazyWith closed terms, the IR-generated lean_consts included: built once from constants, persistent; every lazy item of the crate is one (Dec 18)
 slean-lean	*	CELL	once	immutable	closed! closed terms: a OnceLock<Shared<_>> built once from constants (compiler/mod.rs, compiler_ir/mod.rs, meta_match/names.rs)
+slean-lean	compiler::lcnf::arena::steps	WRITER	once	immutable	registered once at start-up, before any session: the same whatever ran before
 slean-lean	compiler::lcnf::phase_ext::in_cache	IDLE	once	immutable	registers an idle hook once
 slean-lean	compiler_ir::compiler::init_attr	IDLE	lock	process	the idle workers' initializer bookkeeping, the task manager's machinery
 slean-lean	compiler_ir::compiler::init_attr	LOADS	lock	session-scoped	a SessionLocal: the files that say which precompiled libraries each session loads in memory, and which of the process it has of them (spec 015 FR77)
@@ -346,11 +347,15 @@ slean-kernel	nbe::decl::heavy_log	S	once	immutable	slean's own debug, log or tun
 slean-kernel	nbe::decl::per_decl_stats	S	once	immutable	slean's own debug, log or tuning switch (slean_base::log("nbe-stats-decl""): read once from the process environment
 slean-kernel	nbe::tuned_session	S	once	immutable	a tuning value read once from the process environment or configuration, before any session
 slean-kernel	trace_delta	T	once	immutable	slean's own debug, log or tuning switch (slean_base::debug("trace-delta""): read once from the process environment
+slean-kernel-lean	ahead	AHEAD	thread-local	thread	the state of the call running on this thread, set on entry and cleared when it returns (the theorem that is checked here ahead of its turn, spec 014 FR107)
+slean-kernel-lean	ahead	THEOREMS	static	session-scoped	a SessionLocal: the theorems of each session that wait for their check, and what was found of them ahead of it (spec 014 FR107)
+slean-kernel-lean	ahead::most_ahead	MOST	once	immutable	slean's own debug, log or tuning switch (`SLEAN_TUNE=theorems-ahead`): read once from the process environment
 slean-kernel-lean	cases_on	CNSTR_FRESH	lazy	immutable	LeanLazy closed term: built once from constants, persistent (lean-obj statics.rs)
 slean-kernel-lean	cases_on	PUNIT	lazy	immutable	LeanLazy closed term: built once from constants, persistent (lean-obj statics.rs)
 slean-kernel-lean	cases_on	PUNIT_UNIT	lazy	immutable	LeanLazy closed term: built once from constants, persistent (lean-obj statics.rs)
 slean-kernel-lean	initialize	INIT	once	immutable	the kernel's setup, run once at start-up
 slean-kernel-lean	interrupt	CANCEL_TK	thread-local	thread	the running check's cancellation token for the check running on this thread, as Lean's C++ kernel keeps it thread_local: set by each checking entry point (and reset when a task starts, lean-patches/0060)
+slean-kernel-lean	interrupt	GIVES_UP	thread-local	thread	the state of the call running on this thread, set by a check that is made ahead of its turn and cleared when that ends (it can't be made yet, spec 014 FR107)
 slean-kernel-lean	interrupt	HEARTBEAT	thread-local	thread	the kernel's heartbeat count for the check running on this thread, as Lean's C++ kernel keeps it thread_local: set by each checking entry point (and reset when a task starts, lean-patches/0060)
 slean-kernel-lean	interrupt	LAST_TK	thread-local	thread	the cancellation token of the last checking entry on this thread, which only decides whether the next entry resets the heartbeat count (without lean-patches/0060), as Lean's C++ does per thread
 slean-kernel-lean	interrupt	MAX_HEARTBEAT	thread-local	thread	the kernel's heartbeat limit for the check running on this thread, as Lean's C++ kernel keeps it thread_local: set by each checking entry point (and reset when a task starts, lean-patches/0060)
@@ -364,6 +369,7 @@ slean-kernel-lean	nbe_bridge	KEPT	thread-local	thread	a statistic of this thread
 slean-kernel-lean	nbe_bridge	KNOWNS	lock	session-scoped	a SessionLocal: each session's fast-kernel stores (spec 044 FR3), a store holding one set of imports' constants
 slean-kernel-lean	open	GOING	thread-local	thread	what the constants that this thread frees have yet to free (spec 014 FR103): nothing once the first of these calls returns
 slean-kernel-lean	open	TEXTS	lock	session-scoped	a SessionLocal: how many texts each session elaborates now, and how many of them ask for constants without a check (spec 014 FR103)
+slean-kernel-lean	nbe_bridge	KNOWNS_AHEAD	lock	session-scoped	a SessionLocal: each session's stores of the checks that are made ahead of their turns (spec 014 FR107)
 slean-kernel-lean	nbe_bridge	KNOWNS_THEOREMS	lock	session-scoped	a SessionLocal: each session's stores of the checks that load theorems' values (spec 044 FR3)
 slean-kernel-lean	nbe_bridge	LOADED	thread-local	thread	a statistic of this thread's calls, read only for a log (SLEAN_LOG=fast-kernel-all, the last check's)
 slean-kernel-lean	nbe_bridge	PHASES	thread-local	thread	a statistic of this thread's calls, read only for a log (SLEAN_LOG=fast-kernel-all, the last check's)
@@ -374,7 +380,8 @@ slean-kernel-lean	nbe_bridge	UNSUPPORTED	thread-local	thread	the state of the ca
 slean-kernel-lean	nbe_bridge	VALUES	thread-local	thread	a statistic of this thread's calls, read only for a log (SLEAN_LOG=fast-kernel-all, the last check's)
 slean-kernel-lean	nbe_bridge::log_all	A	once	immutable	slean's own debug, log or tuning switch (slean_base::log("fast-kernel-all""): read once from the process environment
 slean-kernel-lean	records	AT_END	static	session-scoped	a SessionLocal that holds nothing: when a session's locals are freed, the environments that nobody else has are let go of (spec 014 FR98)
-slean-kernel-lean	records	ENVIRONMENTS	lock	process	what the kernel took into each environment (spec 014 FR98), by the environment's own objects, which are kept alive with it: the same whichever session asks, and an environment does go from one to another (the REPL's)
+slean-kernel-lean	records	ENVIRONMENTS	static	process	what the kernel took into each environment (spec 014 FR98), by the environment's own objects, which are kept alive with it: the same whichever session asks, and an environment does go from one to another (the REPL's)
+slean-kernel-lean	records	IMPORTS	static	process	what each import gave (spec 014 FR105), by its own map of constants, which is kept alive with it: the same whichever session asks
 slean-kernel-lean	stack	NO_OTHER	thread-local	thread	the state of the call running on this thread, set on entry and cleared when it returns (a check that has to do with the stack left here, the system having given no thread for it)
 slean-kernel-lean	unfit::made_of	OTHERS	atomic	process	a counter that tells objects apart which no constant has (spec 014 FR98): it only needs to be unique
 slean-lake	build::common::is_clang	CLANG	lock	process	which C compilers are clang, by path, each asked once: lake's own orchestration of its one build, outside the module sessions it runs (spec 044 DEC-8)
@@ -2305,6 +2312,7 @@ slean-olean-abi	validate	LAST	thread-local	thread	a buffer that this thread's wa
 slean-oracle	corpus::cmd_dir	PRUNED	once	subprocess-only	prunes the oracle's command directory once, in the oracle's own process (a test tool; no session runs there)
 slean-oracle	modules::the_reference_writes_it_too	ASKED	lock	subprocess-only	how many modules this run asked stock Lean again for, in the oracle's own process (a test tool; no session runs there)
 slean-oracle	olean_store	DIR	once	subprocess-only	the oracle's store directory, set once, in the oracle's own process (a test tool; no session runs there)
+slean-oracle	options::Sides::find	FINDS	atomic	subprocess-only	how many of the run's differences were made small, in the oracle's own process (a test tool; no session runs there)
 slean-oracle	process	CRASHED	atomic	subprocess-only	in how many of the oracle's runs a process crashed, in the oracle's own process (a test tool; no session runs there)
 slean-oracle	process	HELPER_READY	atomic	subprocess-only	whether the oracle's binary acts as its exec helper, in the oracle's own process (a test tool; no session runs there)
 slean-oracle	process	PIPED	lock	subprocess-only	where each program that the oracle talks to says that it crashed, in the oracle's own process (a test tool; no session runs there)
@@ -2669,3 +2677,16 @@ slean-lean	env::log::append_description_widget_if_named	ERROR_DESCRIPTION_WIDGET
 slean-test-env	slean_toolchain	FOUND	once	subprocess-only	the toolchain a test runs, found once, in the test's own process (no session runs there)
 slean-test-env	stock_toolchain	FOUND	once	subprocess-only	the stock Lean a test compares with, found once, in the test's own process (no session runs there)
 slean-test-env	tools::users_command	SAID	once	process	whether this process, a check or a test, has said which of slean's switches it doesn't pass on (spec 004 FR88)
+slean-lean	env::pack_read::region_of	ALL	lock	process	the process's memory for the proofs of each version of a pack's file, or that they're made at the import (spec 017 FR83): what's read there is the pack's, whoever asks
+slean-os	late	ROOM	atomic	process	where the process's memory lies that's made when it's read, and how much it has (spec 017 FR83): written once, addresses alone
+slean-os	late	HANDLER	static	immutable	the runtime's signal handler for such reads, registered once at start-up: the same whatever ran before
+slean-os	late	MAKER	static	immutable	who makes the bytes that are read there, registered once: the same whatever ran before
+slean-os	late	ALL_MADE	atomic	process	whether all that had been left for later is made (spec 017 FR83): an import's result is the same either way
+slean-os	late	NO_MORE	atomic	process	whether nothing may be left for later any more, as a library with signal handlers is in the process (spec 017 FR83): an import's result is the same either way
+slean-os	late	OURS	atomic	immutable	whether this is one of slean's own programs, said as it starts
+slean-os	late::room	LIMITED	static	immutable	whether the process has a limit of addresses, asked once: the same whatever ran before
+slean-pages	region	OPENED	atomic	process	how many pages were made by now, which says how many are made at once: the same bytes either way
+slean-pages	region	REGIONS	once	process	the memory of each pack's proofs (spec 017 FR83), the same bytes for every session: the pack's
+slean-pages	region	TAKEN	atomic	process	how many of them there are
+slean-pages	memory::Memory::new	TAKEN	atomic	process	how much of the process's addresses for them is given out
+slean-rt-core	stack_overflow::others	THEIRS	once	process	the signal handler of a library that was loaded, which slean's hands on to: the process's, as the library is

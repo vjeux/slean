@@ -13,9 +13,15 @@ enum Of {
     Ints,
     Words(Word),
     Floats(slean_ir::c_fn::Float),
+    /// Those around which a word ends, and those that the other format has no room for.
+    ToConvert(slean_ir::c_fn::Float),
+    /// Words, and those that a floating-point number has no room for.
+    Rounded(Word),
     Arrays,
     Bytes,
     FloatArrays,
+    /// Elements for these.
+    FloatElems,
     Strings,
     /// Positions in strings.
     Places,
@@ -41,9 +47,21 @@ impl Of {
                 (t.into(), format!("((words {bits}).map {t}.ofNat)"))
             }
             Of::Floats(f) => (float(f).into(), format!("(floats.map {})", to_float(f))),
+            Of::ToConvert(f) => (
+                float(f).into(),
+                format!("(aroundWords.map {})", to_float(f)),
+            ),
+            Of::Rounded(w) => {
+                let (t, _) = word(w);
+                (
+                    t.into(),
+                    format!("((words {} ++ rounded).map {t}.ofNat)", word(w).1),
+                )
+            }
             Of::Arrays => list("Array Nat", "arrays"),
             Of::Bytes => list("ByteArray", "bytes"),
             Of::FloatArrays => list("FloatArray", "floatArrays"),
+            Of::FloatElems => list("Float", "#[-0.0, 2.5, 0 / 0]"),
             Of::Strings => list("String", "strings"),
             Of::Places => list("String.Pos.Raw", "places"),
             Of::At => list("Nat", "at'"),
@@ -57,7 +75,7 @@ impl Of {
 
     /// Whether an object is taken from it that a function may change where nobody else holds it.
     fn is_changed(self) -> bool {
-        matches!(self, Of::Arrays | Of::Bytes | Of::Strings)
+        matches!(self, Of::Arrays | Of::Bytes | Of::FloatArrays | Of::Strings)
     }
 }
 
@@ -95,8 +113,8 @@ fn to_float(f: slean_ir::c_fn::Float) -> &'static str {
 /// function that no declaration of Lean's names.
 fn call(f: CFn) -> Option<(String, Vec<Of>)> {
     use Of::{
-        Arrays, At, Bools, ByteElems, Bytes, Chars, Elems, FloatArrays, Floats, Ints, Nats, Places,
-        Strings, UAt, Words,
+        Arrays, At, Bools, ByteElems, Bytes, Chars, Elems, FloatArrays, FloatElems, Floats, Ints,
+        Nats, Places, Rounded, Strings, ToConvert, UAt, Words,
     };
     // (a proof of being in bounds is asked for where C does not look)
     let at = |a: &str, i: &str, then: &str| {
@@ -153,8 +171,32 @@ fn call(f: CFn) -> Option<(String, Vec<Of>)> {
                 FloatOp::Beq => (format!("{t}.beq x y"), two),
                 FloatOp::DecLt => (format!("@decide _ ({t}.decLt x y)"), two),
                 FloatOp::DecLe => (format!("@decide _ ({t}.decLe x y)"), two),
+                FloatOp::Minimum => (bits(format!("{t}.minimum x y")), two),
+                FloatOp::Maximum => (bits(format!("{t}.maximum x y")), two),
+                FloatOp::MinimumNumber => (bits(format!("{t}.minimumNumber x y")), two),
+                FloatOp::MaximumNumber => (bits(format!("{t}.maximumNumber x y")), two),
+                FloatOp::ToBits => (format!("{t}.toBits x"), one),
+                FloatOp::OfBits => {
+                    let bits = match f {
+                        slean_ir::c_fn::Float::F64 => Word::U64,
+                        slean_ir::c_fn::Float::F32 => Word::U32,
+                    };
+                    (format!("({t}.ofBits x).toBits"), vec![Rounded(bits)])
+                }
             }
         }
+        CFn::OfFloat(f, w) => (
+            format!("{}.to{} x", float(f), word(w).0),
+            vec![ToConvert(f)],
+        ),
+        CFn::ToFloat(w, f) => (
+            format!("({}.to{} x).toBits", word(w).0, float(f)),
+            vec![Rounded(w)],
+        ),
+        CFn::ToOther(f) => (
+            format!("({}.to{} x).toBits", float(f), float(f.other())),
+            vec![ToConvert(f)],
+        ),
         CFn::Math(f, op) => {
             let t = float(f);
             let of = |g: &str| format!("(fun r => if r.isNaN then 0 else r.toBits) ({t}.{g} x)");
@@ -269,6 +311,31 @@ fn call(f: CFn) -> Option<(String, Vec<Of>)> {
                     vec![Nats, ByteElems],
                 ),
                 ScalarsOp::FloatsSize => (is("FloatArray.size x"), vec![FloatArrays]),
+                ScalarsOp::FloatsFGet => {
+                    (at("x", "y", "FloatArray.get x y h"), vec![FloatArrays, At])
+                }
+                ScalarsOp::FloatsUGet => (
+                    at("x", "y.toNat", "FloatArray.uget x y h"),
+                    vec![FloatArrays, UAt],
+                ),
+                ScalarsOp::FloatsGet => (is("FloatArray.get! x y"), vec![FloatArrays, At]),
+                ScalarsOp::FloatsFSet => (
+                    at("x", "y", "FloatArray.set x y z h"),
+                    vec![FloatArrays, At, FloatElems],
+                ),
+                ScalarsOp::FloatsUSet => (
+                    at("x", "y.toNat", "FloatArray.uset x y z h"),
+                    vec![FloatArrays, UAt, FloatElems],
+                ),
+                ScalarsOp::FloatsSet => (
+                    is("FloatArray.set! x y z"),
+                    vec![FloatArrays, At, FloatElems],
+                ),
+                ScalarsOp::FloatsPush => (is("FloatArray.push x y"), vec![FloatArrays, FloatElems]),
+                ScalarsOp::FloatsEmpty => (
+                    is("(FloatArray.emptyWithCapacity (x % 100)).push y"),
+                    vec![Nats, FloatElems],
+                ),
             }
         }
         CFn::String(op) => {
@@ -382,6 +449,16 @@ const LISTS: &str = r#"set_option linter.unusedVariables false
   #[0, 1, 2, 7, w - 1, w, w + 1, 2 ^ (w - 1) - 1, 2 ^ (w - 1), 2 ^ w - 2, 2 ^ w - 1]
 @[noinline] def floats : Array Float :=
   #[0, -0.0, 1, -1.5, 0.1, 1e30, -1e30, 1e308, 5e-324, 1e-40, 1 / 0, -1 / 0, 0 / 0, 16777217]
+@[noinline] def aroundWords : Array Float :=
+  let ends := #[7, 8, 15, 16, 31, 32, 63, 64].map fun k : Nat => (2 ^ k : Nat).toFloat
+  let around := ends.flatMap fun x => #[x - 1, x - 0.5, x, x + 0.5, x + 1, Float.ofBits (x.toBits - 1), Float.ofBits (x.toBits + 1)]
+  let rounded : Array Float := #[0.3, 0.5, 0.99999999, 2.5, 16777219, 1 + 2 ^ (-24 : Float), 1 + 3 * 2 ^ (-24 : Float), 2 ^ (-150 : Float),
+    1.5 * 2 ^ (-149 : Float), 2 ^ (-1074 : Float), 2 ^ (128 : Float), 1e308]
+  floats ++ (around ++ rounded).flatMap fun x => #[x, -x]
+/-- Numbers that a floating-point number has no room for, half-way between two of them and beside it, and bits that are no number. -/
+@[noinline] def rounded : Array Nat :=
+  let halfWay := #[2 ^ 24 + 1, 2 ^ 24 + 3, 2 ^ 53 + 1, 2 ^ 53 + 3].flatMap fun n => #[n - 1, n, n + 1, n * 128, n * 128 + 1]
+  halfWay ++ halfWay.map (2 ^ 64 - ·) ++ #[0x7ff0000000000001, 0xfff8000000000001, 0x7f800001, 0xffc00001, 0x7ff0000000000000, 0xff800000]
 @[noinline] def arrays : Array (Array Nat) := #[#[], #[5], #[1, 2 ^ 70, 3], (Array.range 10).map (· * 2 ^ 61)]
 @[noinline] def bytes : Array ByteArray := #[⟨#[]⟩, ⟨#[7]⟩, ⟨#[1, 128, 255]⟩, ⟨(Array.range 40).map Nat.toUInt8⟩]
 @[noinline] def floatArrays : Array FloatArray := #[⟨#[]⟩, ⟨#[1]⟩, ⟨floats⟩]
@@ -398,11 +475,13 @@ class Fresh (α : Type) where
   fresh : α → α
 instance : Fresh (Array Nat) := ⟨fun a => a.map (· + 0)⟩
 instance : Fresh ByteArray := ⟨fun a => ⟨a.data.map (· + 0)⟩⟩
+instance : Fresh FloatArray := ⟨fun a => ⟨a.data.map (- -·)⟩⟩
 instance : Fresh String := ⟨fun s => String.ofList s.toList⟩
 @[noinline] def fresh {α : Type} [Fresh α] (a : α) : α := Fresh.fresh a
 
 instance : ToString String.Pos.Raw := ⟨fun p => toString p.byteIdx⟩
 instance : ToString ByteArray := ⟨fun a => toString a.data⟩
+instance : ToString FloatArray := ⟨fun a => toString (a.data.map Float.toBits)⟩
 
 def run1 {α : Type} (what : String) (xs : Array α) (f : α → String) : IO Unit := do
   IO.println s!"{what}: {xs.map f}"

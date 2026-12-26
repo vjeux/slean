@@ -1,0 +1,19 @@
+[package]
+name = "slean-pages"
+description = "A pack's terms as Lean objects, each made where somebody first reads it (spec 017 FR83, SAFETY.md tier 1)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+libc = { workspace = true }
+lean-obj = { path = "../lean-obj" }
+slean-base = { path = "../slean-base" }
+slean-olean = { path = "../slean-olean" }
+slean-os = { path = "../slean-os" }
+slean-pack = { path = "../slean-pack" }
+slean-term = { path = "../slean-term" }
+
+[dev-dependencies]
+slean-test-env = { path = "../slean-test-env" }

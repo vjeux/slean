@@ -767,7 +767,7 @@ pub fn elab_mod_cast(
     try_postpone_if_none_or_mvar(t, expected.clone())?;
     let Some(expected_type) = expected.get().cloned() else {
         let msg = calls::string_to_message_data("expected type must be known");
-        return throw_error(t.inner_mut(), msg);
+        return crate::core::rt::monad_env::throw_error(t, msg);
     };
     let m = t.inner_mut();
     if m.instantiate_mvars(expected_type.clone()).has_expr_mvar() {

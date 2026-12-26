@@ -25,6 +25,8 @@ thread_local! {
     static REC_DEPTH: Cell<usize> = const { Cell::new(0) };
     static MAX_REC_DEPTH: Cell<usize> = const { Cell::new(0) };
     static CANCEL_TK: RefCell<Option<Obj>> = const { RefCell::new(None) };
+    /// [`give_up`]
+    static GIVES_UP: Cell<bool> = const { Cell::new(false) };
     /// The cancellation token of the last checking entry on this thread (one reference held),
     /// without lean-patches/0060.
     static LAST_TK: RefCell<Option<Obj>> = const { RefCell::new(None) };
@@ -87,9 +89,22 @@ const MEMORY_EVERY: u32 = 200;
 /// What a small declaration makes of those calls, about: its check never polls.
 const SMALL: u32 = 16;
 
+/// Whether this thread's check gives up from now on: it's made ahead of its turn, and can't be made yet ([`crate::ahead`]).
+pub(crate) fn give_up(is_so: bool) {
+    GIVES_UP.with(|g| g.set(is_so));
+}
+
+/// The limits that the current scope was given: heartbeats, and the recursion depth.
+pub(crate) fn given() -> [usize; 2] {
+    [&MAX_HEARTBEAT, &MAX_REC_DEPTH].map(|m| m.with(|m| m.get()))
+}
+
 /// Why the check running now stops, if it does (`check_system`), after `calls` more of Lean's calls.
 fn stop_after(calls: u32) -> Option<Limit> {
     use slean_rt::wanted::{Stop, should_stop};
+    if GIVES_UP.with(|g| g.get()) || crate::ahead::is_left() {
+        return Some(Limit::Cancelled);
+    }
     let stop = CANCEL_TK.with(|token| should_stop(token.borrow().as_ref(), calls))?;
     Some(match stop {
         Stop::OutOfMemory => Limit::Memory,
@@ -196,6 +211,7 @@ slean_base::noted! {
     pub fn note {
         cancel: copied(CANCEL_TK),
         depth: cell(REC_DEPTH),
+        gives_up: cell(GIVES_UP),
         max_depth: cell(MAX_REC_DEPTH),
         max_heartbeat: cell(MAX_HEARTBEAT),
     }

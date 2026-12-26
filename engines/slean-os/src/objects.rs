@@ -93,6 +93,36 @@ pub fn changes() -> Option<(u64, u64)> {
     changes_so_far()
 }
 
+#[cfg(target_os = "linux")]
+pub(crate) use elf::names_in;
+
+/// Where each of them is.
+#[cfg(target_os = "linux")]
+pub(crate) fn bases() -> std::collections::HashSet<usize> {
+    let mut out = std::collections::HashSet::new();
+    elf::each::<()>(|info| {
+        out.insert(info.dlpi_addr as usize);
+        None
+    });
+    out
+}
+
+/// The files that those are of that aren't at one of `before`.
+#[cfg(target_os = "linux")]
+pub(crate) fn files_but(before: &std::collections::HashSet<usize>) -> Vec<PathBuf> {
+    use std::os::unix::ffi::OsStrExt as _;
+    let mut out = Vec::new();
+    elf::each::<()>(|info| {
+        if !before.contains(&(info.dlpi_addr as usize)) && !info.dlpi_name.is_null() {
+            // SAFETY: the loader's name for the object, NUL-terminated.
+            let name = unsafe { CStr::from_ptr(info.dlpi_name) };
+            out.push(std::ffi::OsStr::from_bytes(name.to_bytes()).into());
+        }
+        None
+    });
+    out
+}
+
 /// All of them, in the loader's order: the program first.
 pub fn objects() -> Vec<Object> {
     all()
@@ -114,17 +144,21 @@ pub fn is_own_code(p: usize) -> bool {
 }
 
 /// What is found out once and stays. Nobody waits for anybody: of two that ask at once both find it out, and one answer is kept.
-struct Kept<T>(AtomicPtr<T>);
+pub(crate) struct Kept<T>(AtomicPtr<T>);
 
 impl<T: Send + Sync> Kept<T> {
-    const fn new() -> Kept<T> {
+    pub(crate) const fn new() -> Kept<T> {
         Kept(AtomicPtr::new(core::ptr::null_mut()))
     }
 
-    fn get(&'static self, find: impl FnOnce() -> T) -> &'static T {
-        let kept = self.0.load(Acquire);
+    /// What was found, if somebody has.
+    pub(crate) fn there(&'static self) -> Option<&'static T> {
         // SAFETY: a box's, given away below and never freed.
-        if let Some(kept) = unsafe { kept.as_ref() } {
+        unsafe { self.0.load(Acquire).as_ref() }
+    }
+
+    pub(crate) fn get(&'static self, find: impl FnOnce() -> T) -> &'static T {
+        if let Some(kept) = self.there() {
             return kept;
         }
         let mine = Box::into_raw(Box::new(find()));
@@ -352,6 +386,7 @@ mod elf {
     const NEEDED: u64 = 1;
     const PLTRELSZ: u64 = 2;
     const STRTAB: u64 = 5;
+    const STRSZ: u64 = 10;
     const SYMTAB: u64 = 6;
     const RELA: u64 = 7;
     const RELASZ: u64 = 8;
@@ -698,6 +733,47 @@ mod elf {
         each(|info| (info.dlpi_addr as usize == base).then(|| of(info))).unwrap_or_default()
     }
 
+    /// The names that the library in the file `path` defines or asks for, one after the other in its table, each ended by a NUL.
+    /// `None` where the file can't be read, or says nothing of that.
+    pub(crate) fn names_in(path: &std::path::Path) -> Option<Vec<u8>> {
+        use std::os::unix::fs::FileExt as _;
+        // How long a program header is, and where its parts are: its type, and in the file and in memory where it begins; its size.
+        const HEADER: usize = size_of::<libc::Elf64_Phdr>();
+        let file = std::fs::File::open(path).ok()?;
+        let size = file.metadata().ok()?.len();
+        let read = |at: u64, len: u64| {
+            let mut bytes = vec![0; usize::try_from(len).ok().filter(|_| len <= size)?];
+            file.read_exact_at(&mut bytes, at).ok()?;
+            Some(bytes)
+        };
+        let number =
+            |b: &[u8], at: usize| Some(u64::from_le_bytes(b.get(at..at + 8)?.try_into().ok()?));
+        let head = read(0, size_of::<libc::Elf64_Ehdr>() as u64)?;
+        if !head.starts_with(b"\x7fELF\x02\x01") {
+            return None;
+        }
+        let n = u16::from_le_bytes([head[56], head[57]]);
+        let headers = read(number(&head, 32)?, u64::from(n) * HEADER as u64)?;
+        let of = |kind: u32| {
+            let headers = headers
+                .chunks_exact(HEADER)
+                .filter(move |h| h[..4] == kind.to_le_bytes());
+            headers.filter_map(|h| Some([number(h, 8)?, number(h, 16)?, number(h, 32)?]))
+        };
+        let [at, _, len] = of(libc::PT_DYNAMIC).next()?;
+        let dynamic = read(at, len)?;
+        let says = |tag| {
+            let mut entries = dynamic.chunks_exact(16);
+            entries
+                .find(|e| number(e, 0) == Some(tag))
+                .and_then(|e| number(e, 8))
+        };
+        let (names, len) = (says(STRTAB)?, says(STRSZ)?);
+        let [at, begins, _] =
+            of(libc::PT_LOAD).find(|[_, begins, len]| (*begins..begins + len).contains(&names))?;
+        read(at + (names - begins), len)
+    }
+
     /// What the object at `base` says of itself, if it is there.
     pub(super) fn dynamic_of(base: usize) -> Option<Dynamic> {
         each(|info| (info.dlpi_addr as usize == base).then(|| Dynamic::of(info))).flatten()
@@ -1020,8 +1096,10 @@ fn at_first() -> &'static [usize] {
 pub fn load(path: &CStr, now: bool) -> Result<*mut c_void, String> {
     #[cfg(not(target_os = "linux"))]
     at_first();
+    let watch = crate::late::loading(path);
     // SAFETY: a NUL-terminated path. The library's own initializers run, as whoever names one to Lean wants.
     let handle = unsafe { open(path, now) };
+    crate::late::loaded(watch);
     match handle.is_null() {
         true => Err(last_error().unwrap_or_default()),
         false => Ok(handle),

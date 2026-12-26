@@ -16,7 +16,7 @@ use lean_types::init::prelude::{
 use lean_types::lean::data::options::Options;
 use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
 use lean_types::lean::elab::command::State as CmdState;
-use lean_types::lean::environment::{EnvExtension, LeanEnvironment};
+use lean_types::lean::environment::LeanEnvironment;
 use lean_types::lean::language::basic::SnapshotTree;
 use lean_types::lean::language::lean::types::{CommandParsedSnapshot, HeaderParsedSnapshot};
 use lean_types::lean::message::{MessageData, MessageLog, MessageSeverity};
@@ -284,16 +284,14 @@ fn changed_part(old: &Obj, new: &Obj) -> Option<ConstPart> {
 }
 
 /// What the edited command changed against the previous run: the constants it added (by part),
-/// the extension states it left, with the keys of extensions it wrote key by key only (from the
-/// two runs' recordings of it), and whether the later commands stand elsewhere (`moved`). `Err`
+/// the extension states it left, with the keys that differ in them where they're maps, and whether the later commands stand
+/// elsewhere (`moved`). `Err`
 /// names a difference outside the environment (scopes, options, name generators, linter states),
 /// which no recording covers.
 pub fn changes(
     before: &CmdState,
     old: &CmdState,
     new: &CmdState,
-    old_rec: Option<&Recording>,
-    new_rec: Option<&Recording>,
     moved: Moved,
 ) -> Result<Effects, String> {
     if !same_scopes(old.scopes(), new.scopes()) {
@@ -302,9 +300,12 @@ pub fn changes(
     if !same(old.max_rec_depth().as_obj(), new.max_rec_depth().as_obj()) {
         return Err("recursion depth changed".into());
     }
-    let flags = |s: &CmdState| (s.info_state().enabled(), s.env().is_exporting());
-    if flags(old) != flags(new) {
-        return Err("whether info trees are kept, or what is exported, changed".into());
+    if old.info_state().enabled() != new.info_state().enabled() {
+        return Err("whether info trees are kept changed".into());
+    }
+    let used = [old, new].map(|s| crate::env::environment::used(s.env()));
+    if !used[0].iter().zip(&used[1]).all(|(a, b)| same(a, b)) {
+        return Err("how the environment is used, or what the kernel counted, changed".into());
     }
     let module = |s: &CmdState| crate::env::environment::main_module(s.env());
     if module(old) != module(new) {
@@ -335,8 +336,8 @@ pub fn changes(
         given_back: false,
         ..Changed::default()
     };
-    let mut dedup_changed = false;
     let (mut beyond_proofs, mut definition) = (None, None);
+    let mut ranges: Vec<Name> = Vec::new();
     let (oenv, nenv) = (old.env(), new.env());
     // Constants.
     let old_names = added_after(oenv, before.env());
@@ -414,109 +415,64 @@ pub fn changes(
     });
     // Extension states, where the environment keeps them: the private kernel environment's for
     // `local` and `mainOnly`, the checked one's for `sync` and `async`.
-    let exts = LArray::<EnvExtension<Obj>>::from_obj(
-        lean_obj::monad::LeanRef::<Obj>::new(
-            crate::lean_globals::lean::environment::ENV_EXTENSIONS_REF
-                .get()
-                .clone(),
-        )
-        .map(|r| r.get())
-        .unwrap_or_else(|| LArray::<Obj>::new().into_obj()),
-    );
-    let (oprivate, nprivate) = (
-        oenv.base().private().extensions(),
-        nenv.base().private().extensions(),
-    );
-    let (ochecked, nchecked) = (
-        oenv.checked().get().extensions().clone(),
-        nenv.checked().get().extensions().clone(),
-    );
-    for ext in exts.iter() {
-        let Some(idx) = ext.idx().to_u64().map(|i| i as usize) else {
+    let states = |env: &LeanEnvironment| {
+        let private = env.base().private().extensions().clone();
+        [private, env.checked().get().extensions().clone()]
+    };
+    let (was, now) = (states(oenv), states(nenv));
+    for ext in crate::env::environment::env_extensions().iter() {
+        let Some(idx) = ext.idx().to_small() else {
             continue;
         };
-        let differs = |a: &LArray<Obj>, b: &LArray<Obj>| match (a.get(idx), b.get(idx)) {
-            (Some(x), Some(y)) => !same(x, y),
-            (None, None) => false,
-            _ => true,
+        let pairs = || was.iter().zip(&now).map(|(a, b)| (a.get(idx), b.get(idx)));
+        let alike = |(a, b): (Option<&Obj>, Option<&Obj>)| match (a, b) {
+            (Some(a), Some(b)) => same(a, b),
+            (None, None) => true,
+            _ => false,
         };
-        if !(differs(oprivate, nprivate) || differs(&ochecked, &nchecked)) {
+        if pairs().all(alike) {
             continue;
         }
-        let at = |a: &LArray<Obj>| a.get(idx).cloned();
-        let (fop, fnp, foc, fnc) = (at(oprivate), at(nprivate), at(&ochecked), at(&nchecked));
-        let ext_n = lean_types::compat::env_ext_name(ext);
-        let ext_fp = keyed::ext_fp(&ext_n);
-        let is = |lit| lean_types::names::is(&ext_n, lit);
+        let (ext_n, ext_fp) = (
+            lean_types::compat::env_ext_name(ext),
+            crate::env::environment::ext_key(ext),
+        );
+        // (an extension of a program's own may have the name of one of Lean's, but not its key)
+        let is = |lit| ext_fp == keyed::ext_fp(&lean_types::names::of(lit));
         // Every later command is parsed with the parser the edit leaves.
         if is(PARSER) {
             return Err("the edit changed the parser".into());
         }
-        if is(DEDUP_ONLY) {
-            dedup_changed = true;
-            continue;
-        }
-        // A state the edited commands wrote by adding entries alone, in both runs, the same
-        // entries in the same order: the same state, though its structural comparison may say
-        // otherwise (spec 043): it walks past the budget on a state holding every imported entry
-        // (Batteries' `NameMapExtension`: a thunk over the imports' arrays, Mathlib's
-        // `ToDual.translations`), or meets one run's thunk forced and the other's not.
-        if entries_alike(ext_fp, old_rec, new_rec) {
-            continue;
-        }
         changed
             .names
             .insert(ext_fp, lean_types::names::kept(&ext_n));
-        let mut keys = changed_keys(ext_fp, old_rec, new_rec);
-        // An extension read by declaration name: its states tell which keys differ when no
-        // recording does (a realization's declarations add their entries outside it).
-        if keys.is_none()
-            && let Some(&(_, kind)) = DECL_KEYED.iter().find(|(n, _)| is(*n))
-        {
-            match (
-                decl_keyed_diff(kind, fop.as_ref(), fnp.as_ref()),
-                decl_keyed_diff(kind, foc.as_ref(), fnc.as_ref()),
-            ) {
-                // The same contents (a state built in one environment only, empty): unchanged.
-                (Some((a, true)), Some((b, true))) if a.is_empty() && b.is_empty() => continue,
-                (Some((a, _)), Some((b, _))) => keys = Some(a.union(&b).copied().collect()),
-                _ => {}
-            }
-        }
-        changed.extension(ext_fp, keys);
-        if is(name!("Lean.declRangeExt")) {
-            changed.positional.insert(ext_fp);
+        // (What each of the two runs wrote says nothing of what's there: a command can take back what it did, or have an entry put in by a
+        // function of its own.)
+        let by_name = BY_DECLARATION.iter().find(|(n, ..)| is(*n));
+        let declarations = by_name.and_then(|&(_, path, hashed)| {
+            let of =
+                |(a, b): (Option<&Obj>, Option<&Obj>)| declarations_changed((a?, b?), path, hashed);
+            Some(pairs().map(of).collect::<Option<Vec<_>>>()?.concat())
+        });
+        let keys = declarations
+            .as_ref()
+            .map(|all| all.iter().map(keyed::name_fp).collect());
+        changed.extension(ext_fp, keys.or(is(MOD_USES).then(HashSet::new)));
+        if is(RANGES) {
+            ranges = declarations.ok_or("what declRangeExt has of the imports changed")?;
         }
     }
+    // (a proof is made on a branch of its own, and whoever asks there finds the states that it left)
+    changed.branches = crate::env::environment::branches_changed(oenv, nenv, &new_names, &same);
     let (oq, nq) = (quot_contexts(old)?, quot_contexts(new)?);
     Ok(Effects {
         changed,
         quot_diff: oq.symmetric_difference(&nq).cloned().collect(),
         names_moved,
-        dedup_changed,
+        ranges,
         beyond_proofs,
         definition,
     })
-}
-
-/// Whether both recordings wrote the extension `ext` by adding entries only (no other write), and
-/// the same entries (by their structural fingerprints, spec 031 FR90), in the same order.
-fn entries_alike(ext: Fp, old: Option<&Recording>, new: Option<&Recording>) -> bool {
-    let (Some(o), Some(n)) = (old, new) else {
-        return false;
-    };
-    if o.opaque.contains(&ext) || n.opaque.contains(&ext) {
-        return false;
-    }
-    let entries = |r: &Recording| -> Vec<Fp> {
-        r.entries
-            .iter()
-            .filter(|(e, _)| *e == ext)
-            .map(|(_, f)| *f)
-            .collect()
-    };
-    let (a, b) = (entries(o), entries(n));
-    !a.is_empty() && a == b
 }
 
 /// What the edited command changed against the previous run.
@@ -528,8 +484,8 @@ pub struct Effects {
     /// not depend on the names, but a message showing one (`?m.5`, `?u.3`, `x✝`) would show
     /// another (see [`shows_fresh_names`]).
     pub names_moved: bool,
-    /// A [`DEDUP_ONLY`] extension changed: only `trace.extraModUses` shows it.
-    pub dedup_changed: bool,
+    /// The declarations whose ranges it changed.
+    pub ranges: Vec<Name>,
     /// The first constant of which more than its proof is another now, and the part. Lean keeps what it works out from
     /// a definition, the instances it finds and the definition's equations, for commands that never look at the
     /// definition: no recording says that they depend on it (spec 043 FR6). The constants that a proof's own task
@@ -548,8 +504,9 @@ pub struct Effects {
 /// (its delaborators read matchers' infos, not these), and the bookkeeping of declaration ranges
 /// and private constants are such extensions.
 pub fn format_neutral(name: &names::Name) -> bool {
-    const NEUTRAL: [NameLit; 6] = [
-        name!("Lean.declRangeExt"),
+    const NEUTRAL: [NameLit; 7] = [
+        RANGES,
+        MOD_USES,
         name!("_private.Lean.OriginalConstKind.0.Lean.privateConstKindsExt"),
         name!("Lean.defeqAttr"),
         name!("Lean.backwardDefeqAttr"),
@@ -586,11 +543,16 @@ pub fn format_neutral(name: &names::Name) -> bool {
 /// change to them (new notation, a `syntax` command) reaches every later one.
 const PARSER: NameLit = name!("Lean.Parser.parserExtension");
 
-/// Extensions that elaboration reads only to avoid adding an entry twice (`extraModUses`, the
-/// modules a file uses beyond its imports' own uses, for the `.olean`): a change to them shows
-/// only in the trace `trace.extraModUses` prints (compiled callers read them whole, so their
-/// reads cannot tell).
-const DEDUP_ONLY: NameLit = name!("_private.Lean.ExtraModUses.0.Lean.extraModUses");
+/// Where the declarations stand, which an edit moves key by key.
+pub const RANGES: NameLit = name!("Lean.declRangeExt");
+
+/// A file's plain documentation, whose places an edit moves too.
+pub const MODULE_DOCS: NameLit = name!("_private.Lean.DocString.Extension.0.Lean.moduleDocExt");
+
+/// The modules that a file uses beyond what its imports say of it, for the `.olean`. Elaboration asks for one of them to add none twice,
+/// and slean knows what it would have added after an edit (`patch_dedup_list`), so its question is no key that an edit changes. Who
+/// asks for all of them, or says in a trace which one it adds, does read them.
+pub const MOD_USES: NameLit = name!("_private.Lean.ExtraModUses.0.Lean.extraModUses");
 
 /// Whether report text shows names a name generator made: metavariables (`?m.5`, `?u.3`),
 /// unique ids, hygienic names, auxiliary declarations (`foo._proof_1_2`, `match_1`).
@@ -741,300 +703,55 @@ pub fn text_hint(text: &str, cmd: &CommandParsedSnapshot) -> Option<u64> {
     Some(string_hash(&LString::new(s)) & 0xffff_ffff)
 }
 
-/// The keys an extension's state changed by, when both runs of the command wrote it key by key
-/// only (their key writes' difference; an unexplained difference covers the whole extension).
-/// spec 031 FR99: extensions read by declaration name (slean-env records their reads by key:
-/// `TagDeclarationExtension.isTagged`, `MapDeclarationExtension.find?`; a read of the whole state
-/// is recorded as such), by the shape of their state. A realization (a definition's equation
-/// lemmas, realized by the `simp` of a proof) writes them for the declarations it adds outside the
-/// command's recording, and a replay of an asynchronous branch's entries rebuilds the state
-/// without them in its entry list; the states themselves then tell which keys differ.
-const DECL_KEYED: &[(NameLit, DeclKeyed)] = &[
-    (name!("Lean.protectedExt"), DeclKeyed::Tags),
-    (name!("Lean.auxRecExt"), DeclKeyed::Tags),
-    (
-        name!("_private.Lean.AuxRecursor.0.Lean.sparseCasesOnExt"),
-        DeclKeyed::Tags,
-    ),
-    (name!("Lean.noncomputableExt"), DeclKeyed::Tags),
-    (
-        name!("_private.Lean.Compiler.MetaAttr.0.Lean.metaExt"),
-        DeclKeyed::Tags,
-    ),
-    (
-        name!("_private.Lean.Compiler.MetaAttr.0.Lean.declMetaExt"),
-        DeclKeyed::Tags,
-    ),
-    (name!("Lean.Meta.matcherLikeExt"), DeclKeyed::Tags),
-    (name!("Lean.Meta.completionBlackListExt"), DeclKeyed::Tags),
-    (
-        name!("_private.Lean.OriginalConstKind.0.Lean.privateConstKindsExt"),
-        DeclKeyed::Map,
-    ),
-    // A `TagAttribute`'s extension, whose state is its `NameSet`.
-    (name!("Lean.backwardDefeqAttr"), DeclKeyed::Map),
-    // Matchers by name (slean-meta-match's `getMatcherInfo?` records the matcher's key), with
-    // the reducibility and inlining a matcher gets (`getReducibilityStatusCore` and
-    // `EnumAttributes.getValue` record their keys).
+/// Extensions that know something of each declaration, in a map by its name: the fields of the state that lead there, and whether the map
+/// is hashed. Slean records a question for one declaration by its name (`keyed::read`), so that an edit is told by the declarations of
+/// which it changes what's known. These are what an edit of a proof changes: where declarations stand, and what the matchers have
+/// that the proof makes. (Below an edit of anything but a proof every command is elaborated again.)
+const BY_DECLARATION: &[(NameLit, &[usize], bool)] = &[
+    (RANGES, &[1], false),
+    (name!("reducibilityCore"), &[1], false),
+    (name!("Lean.Compiler.inlineAttrs"), &[1], false),
+    (name!("Lean.Meta.matcherLikeExt"), &[1, 1], false),
     (
         name!("Lean.Meta.Match.Extension.extension"),
-        DeclKeyed::SimpleSMap,
-    ),
-    (name!("reducibilityCore"), DeclKeyed::Map),
-    (name!("Lean.Compiler.inlineAttrs"), DeclKeyed::Map),
-    // Auxiliary lemmas by type (slean-tactic-meta's `mkAuxLemma` records the keys it looks up).
-    (name!("Lean.Meta.auxLemmasExt"), DeclKeyed::ObjMap),
-    // The compiler's caches: closed terms (by term, and their constants by name) and LCNF's
-    // `CacheExtension`s (auxiliary declarations by body, base types by name), whose lookups
-    // (slean-compiler's) record the keys they look up.
-    (name!("Lean.closedTermCacheExt"), DeclKeyed::ClosedTerms),
-    (
-        name!("Lean.Compiler.LCNF.CacheExtension.register"),
-        DeclKeyed::CachePair,
-    ),
-    // IR declarations by name (slean-compiler-ir's `findEnvDecl` and the interpreter's lookup
-    // record the declaration's key).
-    (name!("Lean.IR.declMapExt"), DeclKeyed::SimplePHashByName),
-    // Simple ground declarations by name (slean-compiler's lookups record the declaration's key).
-    (
-        name!(
-            "_private.Lean.Compiler.LCNF.SimpleGroundExpr.0.Lean.Compiler.LCNF.simpleGroundDeclExt"
-        ),
-        DeclKeyed::GroundDecls,
+        &[1, 1, 1],
+        true,
     ),
 ];
 
-/// The state of a [`DECL_KEYED`] extension.
-#[derive(Clone, Copy)]
-enum DeclKeyed {
-    /// A `SimplePersistentEnvExtension Name NameSet` (`TagDeclarationExtension`): its
-    /// `PersistentEnvExtensionState.state` is `(entries, set)`.
-    Tags,
-    /// A `MapDeclarationExtension` (or a `TagAttribute`'s extension): its
-    /// `PersistentEnvExtensionState.state` is a `NameMap` (a `NameSet`).
-    Map,
-    /// A `SimplePersistentEnvExtension` whose state is an `SMap` keyed by names (its wrapper
-    /// structure erased): `(entries, map)`, this module's entries in the `SMap`'s
-    /// `PersistentHashMap` and the imported ones, the same in both runs, in its `HashMap`.
-    SimpleSMap,
-    /// `auxLemmasExt`, a plain `EnvExtension` whose state is a `PersistentHashMap` keyed by
-    /// `AuxLemmaKey`s (its wrapper structure erased), by slean-record's `keyed::obj_key_fp`.
-    ObjMap,
-    /// `closedTermCacheExt`: `{ map : PHashMap Expr Name, constNames : NameSet, revExprs }`, its
-    /// terms and its constants' names keyed by `obj_key_fp`.
-    ClosedTerms,
-    /// An LCNF `CacheExtension`: `(entries, map)`, the map a `PersistentHashMap` keyed by
-    /// `obj_key_fp`.
-    CachePair,
-    /// A `SimplePersistentEnvExtension` whose state is a `PersistentHashMap` keyed by names:
-    /// `(entries, map)`.
-    SimplePHashByName,
-    /// `simpleGroundDeclExt`: `{ constNames : PHashMap Name SimpleGroundExpr, revNames }`.
-    GroundDecls,
-}
-
-/// The keys whose values differ between two states of a [`DECL_KEYED`] extension, from their
-/// name sets or maps (this module's; the imported entries are the same in both runs; lazy states
-/// forced), and whether the states hold the same contents (the same entries to export as well). `None` when a state is missing or not of that shape, or a
-/// value is too large to fingerprint.
-fn decl_keyed_diff(
-    kind: DeclKeyed,
-    a: Option<&Obj>,
-    b: Option<&Obj>,
-) -> Option<(HashSet<Fp>, bool)> {
-    // A `Std.TreeSet`/`Std.TreeMap` keyed by names (`Std.DTreeMap.Internal.Impl`, its wrappers
-    // erased): `inner size k v l r` or `leaf`.
-    fn tree(t: &Obj, out: &mut HashMap<Fp, u128>) -> Option<()> {
-        let Some(c) = t.ctor() else {
-            return Some(());
-        };
-        let [_, k, v, l, r] = c.fields() else {
-            return None;
-        };
-        if c.tag() != 0 {
-            return None;
-        }
-        out.insert(keyed::name_fp(Name::cast_ref(k)), fingerprint(v)?);
-        tree(l, out)?;
-        tree(r, out)
-    }
-    // The name set or map, and the entries to export (`Tags`: the entry list's fingerprints).
-    let entries = |s: &Obj| -> Option<(HashMap<Fp, u128>, Vec<u128>)> {
-        let mut out = HashMap::new();
-        let mut list_fps = Vec::new();
-        // A `PersistentHashMap` keyed by objects (`obj_key_fp`).
-        let obj_map = |m: &Obj, out: &mut HashMap<Fp, u128>| -> bool {
-            let mut ok = true;
-            slean_rt::containers::phash_map::foldl_obj::<Obj, Obj, ()>(m, (), |(), k, v| {
-                match (slean_record::keyed::obj_key_fp(k), fingerprint(v)) {
-                    (Some(k), Some(f)) => {
-                        out.insert(k, f);
-                    }
-                    _ => ok = false,
-                }
-            });
-            ok
-        };
-        // The keys of a tree of names (a `NameSet`), by `obj_key_fp`: present or not.
-        fn set_keys(t: &Obj, out: &mut HashMap<Fp, u128>) -> Option<()> {
-            let Some(c) = t.ctor() else {
-                return Some(());
-            };
-            let [_, k, _, l, r] = c.fields() else {
-                return None;
-            };
-            out.insert(slean_record::keyed::obj_key_fp(k)?, 1);
-            set_keys(l, out)?;
-            set_keys(r, out)
-        }
-        match kind {
-            DeclKeyed::ObjMap => {
-                return obj_map(s, &mut out).then_some((out, list_fps));
-            }
-            DeclKeyed::ClosedTerms => {
-                let c = s.ctor()?;
-                let [map, names, rev_exprs] = c.fields() else {
-                    return None;
-                };
-                if !obj_map(map, &mut out) {
-                    return None;
-                }
-                set_keys(names, &mut out)?;
-                list_fps.push(fingerprint(rev_exprs)?);
-                return Some((out, list_fps));
-            }
-            DeclKeyed::CachePair => {
-                let p = s.ctor()?;
-                let [list, map] = p.fields() else {
-                    return None;
-                };
-                list_fps.push(fingerprint(list)?);
-                return obj_map(map, &mut out).then_some((out, list_fps));
-            }
-            DeclKeyed::SimplePHashByName | DeclKeyed::GroundDecls => {
-                let (list, map) = if let DeclKeyed::GroundDecls = kind {
-                    // `{ constNames, revNames }`.
-                    let c = s.ctor()?;
-                    let [map, rev] = c.fields() else {
-                        return None;
-                    };
-                    (rev, map)
-                } else {
-                    // `PersistentEnvExtensionState`: its `state` is `(entries, map)`.
-                    let st = s.ctor()?;
-                    let [_, state] = st.fields() else {
-                        return None;
-                    };
-                    let p = state.ctor()?;
-                    let [list, map] = p.fields() else {
-                        return None;
-                    };
-                    (list, map)
-                };
-                list_fps.push(fingerprint(list)?);
-                let mut ok = true;
-                slean_rt::containers::phash_map::foldl_obj::<Name, Obj, ()>(map, (), |(), k, v| {
-                    match fingerprint(v) {
-                        Some(f) => {
-                            out.insert(keyed::name_fp(k), f);
-                        }
-                        None => ok = false,
-                    }
-                });
-                return ok.then_some((out, list_fps));
-            }
-            _ => {}
-        }
-        let st = s.ctor()?;
-        let [_, state] = st.fields() else {
-            return None;
-        };
-        let set = match kind {
-            DeclKeyed::ObjMap
-            | DeclKeyed::ClosedTerms
-            | DeclKeyed::CachePair
-            | DeclKeyed::SimplePHashByName
-            | DeclKeyed::GroundDecls => return None,
-            DeclKeyed::Tags | DeclKeyed::SimpleSMap => {
-                let p = state.ctor()?;
-                let [list, set] = p.fields() else {
-                    return None;
-                };
-                let mut cur = list;
-                while let Some(cons) = cur.ctor() {
-                    let [head, tail] = cons.fields() else {
-                        return None;
-                    };
-                    list_fps.push(fingerprint(head)?);
-                    cur = tail;
-                }
-                set
-            }
-            DeclKeyed::Map => state,
-        };
-        if let DeclKeyed::SimpleSMap = kind {
-            // `SMap`: `map₁` (a `HashMap`, the imported entries) and `map₂` (a `PersistentHashMap`,
-            // this module's), `stage₁` a scalar.
-            let m = set.ctor()?;
-            let [imported, local] = m.fields() else {
-                return None;
-            };
-            let imported_fp = fingerprint(imported)?;
-            let mut ok = true;
-            PersistentHashMap::<Name, Obj>::cast_ref(local).foldl(
-                (),
-                |(), k, v| match fingerprint(v) {
-                    Some(f) => {
-                        out.insert(keyed::name_fp(k), f);
-                    }
-                    None => ok = false,
-                },
-            );
-            if !ok {
-                return None;
-            }
-            list_fps.push(imported_fp);
-        } else {
-            tree(set, &mut out)?;
-        }
-        Some((out, list_fps))
-    };
-    let ((a, al), (b, bl)) = match (a, b) {
-        (None, None) => return Some((HashSet::new(), true)),
-        (Some(a), Some(b)) if same(a, b) => return Some((HashSet::new(), true)),
-        (Some(a), Some(b)) => (entries(a)?, entries(b)?),
-        _ => return None,
-    };
-    let keys = a
-        .keys()
-        .chain(b.keys())
-        .filter(|k| a.get(*k) != b.get(*k))
-        .copied()
-        .collect();
-    Some((keys, al == bl))
-}
-
-fn changed_keys(ext: Fp, old: Option<&Recording>, new: Option<&Recording>) -> Option<HashSet<Fp>> {
-    let (old, new) = (old?, new?);
-    let keyed_only = |r: &Recording| !r.whole.contains(&ext) && !r.opaque.contains(&ext);
-    if !(keyed_only(old) && keyed_only(new)) {
+/// The declarations of which two states of an extension of [`BY_DECLARATION`] don't know the same. `None` where the states have another
+/// form, or don't have the same from the imports.
+fn declarations_changed(
+    (was, now): (&Obj, &Obj),
+    path: &[usize],
+    hashed: bool,
+) -> Option<Vec<Name>> {
+    use lean_types::lean_std::data::tree_map::basic::TreeMap;
+    use slean_rt::containers::{PersistentHashMapExt as _, TreeMapExt as _};
+    if !same(was.ctor()?.fields().first()?, now.ctor()?.fields().first()?) {
         return None;
     }
-    let writes = |r: &Recording| -> HashSet<(Fp, Fp)> {
-        r.key_writes
-            .iter()
-            .filter(|w| w.0 == ext)
-            .map(|w| (w.1, w.2))
-            .collect()
+    let known = |state: &Obj| {
+        let step = |at: Obj, &i: &usize| at.ctor()?.fields().get(i).cloned();
+        let map = path.iter().try_fold(state.clone(), step)?;
+        let push = |mut all: Vec<(Name, Obj)>, name: &Name, value: &Obj| {
+            all.push((name.clone(), value.clone()));
+            all
+        };
+        Some(match hashed {
+            true => PersistentHashMap::<Name, Obj>::cast_ref(&map).foldl(Vec::new(), push),
+            false => TreeMap::<Name, Obj>::cast_ref(&map).foldl(Vec::new(), push),
+        })
     };
-    let (ow, nw) = (writes(old), writes(new));
-    let keys: HashSet<Fp> = ow.symmetric_difference(&nw).map(|w| w.0).collect();
-    // Both runs wrote the extension key by key, the same values at the same keys: no key changed,
-    // though the states compared unequal (a state too large to compare within the budget, as
-    // `protectedExt`'s with every imported name: a theorem made `sorry` writes its name again).
-    // Reads of the whole extension still see a change ([`fast::conflict`]); with no write
-    // recorded, the difference is unexplained and any key may have changed.
-    (!keys.is_empty() || !(ow.is_empty() && nw.is_empty())).then_some(keys)
+    let mut was: HashMap<Name, Obj> = known(was)?.into_iter().collect();
+    let mut changed = Vec::new();
+    for (name, now) in known(now)? {
+        if !was.remove(&name).is_some_and(|was| same(&was, &now)) {
+            changed.push(name);
+        }
+    }
+    changed.extend(was.into_keys());
+    Some(changed)
 }
 
 /// `reportMessages`' work (slean-elab's `language::basic::report_messages`) into a string: the

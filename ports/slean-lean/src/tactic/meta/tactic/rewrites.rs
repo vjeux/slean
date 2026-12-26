@@ -873,22 +873,6 @@ pub(crate) fn dropped_keys() -> List<List<lean_types::lean::meta::lazy_discr_tre
     List::from_obj(crate::tactic::meta::tactic::library_search::lean_consts::c_l_lean_meta_librarysearch_droppedkeys())
 }
 
-/// `droppedKeys` built value by value.
-#[allow(dead_code)]
-fn dropped_keys_built() -> List<List<lean_types::lean::meta::lazy_discr_tree::Key>> {
-    use lean_types::ListApi as _;
-    use lean_types::lean::meta::lazy_discr_tree::{Key, KeyApi as _};
-    let star = || Key::star();
-    let eq = Key::r#const(
-        crate::core::rt::names::name(&["Eq"]),
-        lean_obj::Nat::small(3),
-    );
-    List::from_vec(vec![
-        List::from_vec(vec![star()]),
-        List::from_vec(vec![eq, star(), star(), star()]),
-    ])
-}
-
 /// `createModuleTreeRef`: the current module's declarations indexed by `addImport`.
 pub fn create_module_tree_ref(
     m: &mut MetaM<'_>,

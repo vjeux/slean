@@ -183,9 +183,10 @@ pub fn tied(name: &str, trace: &str) -> (Vec<String>, String) {
         said
     };
     let built = run(&lean.join("bin/lake"), &["build"]);
-    let theorems = built
-        .lines()
-        .filter(|l| l.contains("' depends on axioms: "));
+    let says = |l: &&str| {
+        l.contains("' depends on axioms: ") || l.ends_with("' does not depend on any axioms")
+    };
+    let theorems = built.lines().filter(says);
     let theorems = theorems.map(str::to_owned).collect();
     let said = run(&dir.join(".lake/build/bin/tie"), &["trace"]);
     let _ = std::fs::remove_dir_all(&dir);

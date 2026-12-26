@@ -173,7 +173,8 @@ fn lift_io<T>(
 /// `runMetaMInScope env mctx lctx opts namingCtx x`: `x` run as `CoreM` from a fresh core
 /// context (the command's file name, file map and cancel token; `namingCtx`'s namespace and open
 /// declarations; `opts` through `withOptions`) and a fresh state on `env` (not exporting), its
-/// messages and traces appended to the command's.
+/// messages and traces appended to the command's. The names that `x` makes are none that the command made before, `mctx`'s and
+/// `lctx`'s among them (DIFFERENCES.md, "Generated metavariable and unique IDs").
 fn run_meta_m_in_scope<H: Held, T: Value + 'static>(
     m: &mut CommandM<'_>,
     env: &LeanEnvironment,
@@ -191,6 +192,13 @@ fn run_meta_m_in_scope<H: Held, T: Value + 'static>(
     use slean_rt::containers::PersistentHashMapExt as _;
     use slean_rt::containers::persistent_array::PersistentArrayExt as _;
     let cmd_ctx = m.ctx().clone();
+    let of_its_own = {
+        use lean_types::lean::elab::command::StateApi as _;
+        let ngen = m.with_state(|s| s.ngen().clone());
+        // (The command's own goes on from where it is, as in Lean, so each goal's run gives the same names as the one before. No goal has
+        // one of those: they were all collected before the first of them is asked.)
+        slean_init::core_data::init::meta::defs::name_generator_mk_child(ngen)
+    };
     let env = crate::env::environment::set_exporting(env.clone(), false);
     let empty_opts = crate::lean_globals::lean::data::options::EMPTY
         .get()
@@ -234,10 +242,7 @@ fn run_meta_m_in_scope<H: Held, T: Value + 'static>(
         slean_init::lean_globals::init::prelude::FIRST_FRONTEND_MACRO_SCOPE
             .get()
             .add(&Nat::from_u64(1)),
-        <lean_types::init::meta_types::NameGenerator as lean_types::init::meta_types::NameGeneratorApi>::mk(
-            Name::str(Name::anonymous(), LString::new("_uniq")),
-            Nat::from_u64(1),
-        ),
+        of_its_own.fst().clone(),
         lean_types::lean::core_m::DeclNameGenerator::mk(
             Name::anonymous(),
             Nat::from_u64(1),

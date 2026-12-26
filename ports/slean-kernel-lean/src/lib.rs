@@ -10,6 +10,7 @@
 
 #![forbid(unsafe_code)]
 
+pub mod ahead;
 pub mod cases_on;
 pub mod codec;
 pub mod environment;
@@ -20,6 +21,7 @@ pub mod ffi;
 pub mod headers;
 mod in_memory;
 pub mod interrupt;
+mod known;
 pub mod local_ctx;
 pub mod name;
 pub mod names;

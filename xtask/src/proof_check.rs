@@ -414,14 +414,21 @@ pub fn run_cmd(mut args: impl Iterator<Item = String>) -> Result<(), String> {
             lean.display()
         ));
     }
+    // (every proof that's wrong is said, not the first alone: one change can touch what several are about)
+    let mut wrong = vec![];
     for file in &files {
-        let (axioms, secs) = check_one(&lean, file)?;
-        eprintln!(
-            "proof-check: ok ({axioms} #print axioms verified, {secs:.2}s)  {}",
-            file.display()
-        );
+        match check_one(&lean, file) {
+            Ok((axioms, secs)) => eprintln!(
+                "proof-check: ok ({axioms} #print axioms verified, {secs:.2}s)  {}",
+                file.display()
+            ),
+            Err(e) => wrong.push(e),
+        }
     }
-    Ok(())
+    match wrong.is_empty() {
+        true => Ok(()),
+        false => Err(wrong.join("\n")),
+    }
 }
 
 /// pre-push hook (spec 003 FR24): when commits touch `proofs/`, always run the static source check

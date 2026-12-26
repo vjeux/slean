@@ -6,7 +6,8 @@
 //! that has no C of its own without a C compiler, so it compares them itself. `cargo xtask c-functions`
 //! writes data/c_functions.txt from stock Lean's `lean.h`.
 
-use crate::types::{Callable, IrType};
+use crate::types::{Callable, ExternEntry, IrType};
+use std::collections::BTreeMap;
 
 /// A function of `lean.h`.
 #[derive(Clone, Copy)]
@@ -126,6 +127,83 @@ pub fn declared(d: &impl Callable) -> String {
     format!("{result}({})", params.join(", "))
 }
 
+/// spec 003 FR26: the C functions of packages that a module's C declares, by their names, each with its type there. A call of one is a call
+/// of whatever the linker finds under the name, where the name means nothing else to that C.
+#[derive(Default)]
+pub struct OfPackages(BTreeMap<String, String>);
+
+impl OfPackages {
+    /// Adds the C function that the package's extern `d` names. An error where the module's C does more than to declare a function of
+    /// `d`'s types and to call it: what comes of that, only a C compiler can say.
+    pub fn add(&mut self, d: &impl Callable) -> Result<(), String> {
+        let is_c = || Err(format!("the extern {} is C code", d.name()));
+        let Some(sym) = d.names_in_c() else {
+            return is_c();
+        };
+        // (of an extern with other entries than one for all backends, the function is declared with its erased parameters and called
+        // without; and one that takes nothing is declared as a variable and called)
+        let for_all =
+            |e: &ExternEntry| matches!(e, ExternEntry::Standard(of, _) if of.to_string() == "all");
+        let for_all = matches!(d.ext(), Some([e]) if for_all(e));
+        let of = |is: fn(&IrType) -> bool| {
+            let mut types = d.params().iter().map(|p| &p.ty).chain([d.result_type()]);
+            types.any(is)
+        };
+        let is_called_as_declared = for_all || !of(|t| *t == IrType::Erased);
+        let has_struct = of(|t| matches!(t, IrType::Struct(..) | IrType::Union(..)));
+        if !is_called_as_declared || d.params().is_empty() || has_struct || !is_free(sym) {
+            return is_c();
+        }
+        let ty = declared(d);
+        match self.0.get(sym) {
+            Some(other) if *other != ty => Err(format!(
+                "`{sym}` is '{other}' here, and '{ty}' where {} is declared",
+                d.name()
+            )),
+            Some(_) => Ok(()),
+            None => {
+                self.0.insert(sym.to_string(), ty);
+                Ok(())
+            }
+        }
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.0.is_empty()
+    }
+
+    pub fn has(&self, sym: &str) -> bool {
+        self.0.contains_key(sym)
+    }
+
+    /// C that a compiler refuses where one of the names means something in `lean.h` or in a header behind it, whatever that is: each is
+    /// asked for as a macro, and declared with types that no header has.
+    pub fn question(&self) -> String {
+        let mut c = String::from("#include <lean/lean.h>\nstruct slean_no_type;\n");
+        for f in self.0.keys() {
+            c += &format!(
+                "#ifdef {f}\n#error \"{f} is a macro\"\n#endif\nstruct slean_no_type *{f}(struct slean_no_type *);\n"
+            );
+        }
+        c
+    }
+}
+
+/// Whether Lean's C has no use of its own for the name `sym`: no variable of a function's is called so (`v_x_1_`), no function that
+/// Lean's compiler names, and none that a compiler calls by itself or knows. clang works out some of the C library's functions where they're
+/// called, by the name and the type, and says nothing of it: `isdigit` gives 1 for a digit there, and 2048 in the C library itself.
+fn is_free(sym: &str) -> bool {
+    use slean_base::symbol::{OF_A_PACKAGE, Phases, initializer_prefix, package_prefix};
+    let letter = |c: char| c == '_' || c.is_ascii_alphabetic();
+    let is_c_name = sym.starts_with(letter) && sym.chars().all(|c| letter(c) || c.is_ascii_digit());
+    let is_variable = sym.starts_with('_') || sym.starts_with("v_");
+    let is_leans = sym.starts_with(&package_prefix(None))
+        || sym.starts_with(OF_A_PACKAGE)
+        || sym.contains(&initializer_prefix(None, Phases::All));
+    let is_known = crate::abi::is_called_anywhere(sym) || crate::abi::is_called_by_any(sym);
+    is_c_name && !(is_variable || is_leans || is_known || sym == "main")
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -181,6 +259,73 @@ mod tests {
             "conflicting types for 'lean_uint16_to_nat': it is 'lean_object*(uint16_t)', and \
              'lean_object*(uint32_t)' where f is declared"
         );
+    }
+
+    /// spec 003 FR26: which externs of packages a module's code calls by their C function's name: those that Lean's C declares as the
+    /// function that it calls, under a name that it has no use for itself, each name with one type.
+    #[test]
+    fn a_packages_c_function_is_called_where_leans_c_only_declares_it() {
+        use IrType::*;
+        let entry = |of: &str, sym: &str| ExternEntry::Standard(Name::from_dotted(of), sym.into());
+        let of = |ext: Vec<ExternEntry>, types: &[IrType], ty| Decl::Extern {
+            name: Name::from_dotted("f"),
+            params: params(types),
+            ty,
+            ext,
+        };
+        let all = |sym: &str, types: &[IrType], ty| of(vec![entry("all", sym)], types, ty);
+        let takes = |d: &Decl| OfPackages::default().add(d).is_ok();
+        assert!(takes(&all("own_add", &[UInt32, UInt8], UInt32)));
+        // (Lean's C has neither parameter)
+        assert!(takes(&all("own_add", &[Erased, UInt32, Void], TObject)));
+        // one that's declared with other parameters than it's called with, or as a variable
+        assert!(takes(&of(vec![entry("c", "own_add")], &[UInt32], UInt32)));
+        assert!(!takes(&of(
+            vec![entry("c", "own_add")],
+            &[Erased, UInt32],
+            UInt32
+        )));
+        let two = vec![entry("cpp", "other"), entry("all", "own_add")];
+        assert!(!takes(&of(two, &[Erased, UInt32], UInt32)));
+        assert!(!takes(&all("own_add", &[], UInt32)));
+        // C that's no call of a function
+        let inline = ExternEntry::Inline(Name::from_dotted("c"), "#1 + 1".into());
+        assert!(!takes(&of(vec![inline], &[UInt32], UInt32)));
+        assert!(!takes(&of(vec![ExternEntry::Opaque], &[UInt32], UInt32)));
+        // names of `lean.h`, of mathematical functions, of Lean's compiler's own functions and variables, and what is no name in C
+        for sym in [
+            "lean_nat_add",
+            "sin",
+            "memcpy",
+            "isdigit",
+            "ffs",
+            "abs",
+            "l_f",
+            "lp_p_f",
+            "initialize_p_M",
+            "_init_l_f",
+            "v_x_1_",
+            "main",
+            "",
+            "7up",
+            "own.add",
+            "größe",
+            "own add(void), own_add",
+        ] {
+            assert!(!takes(&all(sym, &[UInt32], UInt32)), "{sym}");
+        }
+        // two declarations of one function
+        let mut some = OfPackages::default();
+        assert_eq!(some.add(&all("own_add", &[UInt32], UInt32)), Ok(()));
+        assert_eq!(some.add(&all("own_add", &[Erased, UInt32], UInt32)), Ok(()));
+        assert_eq!(
+            some.add(&all("own_add", &[UInt64], UInt32)),
+            Err(
+                "`own_add` is 'uint32_t(uint32_t)' here, and 'uint32_t(uint64_t)' where f is declared"
+                    .to_string()
+            )
+        );
+        assert!(some.has("own_add") && !some.has("own") && !some.is_empty());
     }
 
     /// spec 003 FR26: a definition exported as one of `lean.h`'s functions is refused where the header defines

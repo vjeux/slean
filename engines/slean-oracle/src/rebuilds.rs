@@ -1700,14 +1700,17 @@ fn run_side(
 }
 
 /// `answer` without what Lake says, before anything it runs, of each package a step has edited: a line
-/// (`warning: dep: repository has local changes:`) and the package's directory.
+/// (`warning: dep: repository has local changes:`) and the package's directory, or, up to Lean 4.34.1, one line that has it
+/// (`warning: dep: repository '<dir>/dep' has local changes`).
 fn without_local_changes(answer: &str) -> String {
     let mut lines = answer.split_inclusive('\n');
     let mut s = String::new();
     while let Some(l) = lines.next() {
-        if l.trim_end().ends_with(" repository has local changes:") {
+        let line = l.trim_end();
+        let in_one = line.contains(": repository '") && line.ends_with("' has local changes");
+        if line.ends_with(" repository has local changes:") {
             lines.next();
-        } else {
+        } else if !in_one {
             s.push_str(l);
         }
     }
@@ -2124,6 +2127,10 @@ mod tests {
         let refused = "error: object file 'B.olean' of module B does not exist\n";
         assert!(import_refused(&format!("exit code 1\n{refused}")));
         assert!(import_refused(&format!("exit code 1\n{said}{refused}")));
+        let until_4_34 = "warning: dep: repository '<dir>/dep' has local changes\n";
+        assert!(import_refused(&format!(
+            "exit code 1\n{until_4_34}{refused}"
+        )));
         assert!(!import_refused(&format!(
             "exit code 1\n{said}error: x\n{refused}"
         )));

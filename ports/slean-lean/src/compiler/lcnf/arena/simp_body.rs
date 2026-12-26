@@ -151,9 +151,14 @@ impl ASimp {
             unreachable!()
         };
         let recursive = info.recursive;
+        let of = match &value {
+            Val::Var(..) => ["put-in-local", "put-in-local-partly"],
+            _ => ["put-in", "put-in-partly"],
+        };
         self.with_inlining(m, &value, recursive, |this, m| {
             let num_args = info.args.len();
             let arity = info.params.len as usize;
+            this.did(of[usize::from(num_args < arity)]);
             if num_args < arity {
                 let f = this.specialize_partial_app(m, &info)?;
                 this.add_fvar_subst(v, f);
@@ -199,6 +204,7 @@ impl ASimp {
                 let k2 = simp_k(this, m, aux)?;
                 return Ok(Some(this.attach_code_decls(&[Decl::Fun(aux)], k2)));
             }
+            this.did("made-jp");
             let jp_param = this.mk_aux_param(m, expected, false);
             let jp_value = simp_k(this, m, jp_param)?;
             let ps = this.a.mk_plist([jp_param]);
@@ -282,6 +288,7 @@ impl ASimp {
                 self.a.erase_code(alt_code(a));
             }
         }
+        self.did("known-constructor");
         self.mark_simplified();
         match alts[idx].clone() {
             AltN::Default(k) => Ok(Some(self.simp(m, k)?)),
@@ -330,22 +337,26 @@ impl ASimp {
                 }
                 let erased_ty = crate::compiler::lcnf::types::is_erased(&self.a.var(v).ty);
                 if erased_ty && !matches!(self.a.var(v).kind, Kind::Let(Val::Erased)) {
+                    self.did("erased");
                     self.add_subst(v, ArgN::Erased);
                     self.erase_let(v);
                     return self.simp(m, k);
                 }
                 if let Some(decls) = self.apply_folders(m, v)? {
+                    self.did("folded");
                     self.mark_simplified();
                     let k = self.simp(m, k)?;
                     return Ok(self.attach_code_decls(&decls, k));
                 }
                 if let Some(f) = self.eta_poly_app(m, v)? {
+                    self.did("eta-for-instances");
                     let c2 = self.a.mk_code(CodeN::Fun(f, k));
                     return self.simp(m, c2);
                 }
                 if let Kind::Let(Val::Var(f, args)) = self.a.var(v).kind.clone()
                     && args.is_empty()
                 {
+                    self.did("renamed");
                     self.add_fvar_subst(v, f);
                     self.erase_let(v);
                     return self.simp(m, k);
@@ -355,6 +366,7 @@ impl ASimp {
                     return Ok(code);
                 }
                 if let Some((decls, f)) = self.inline_proj_inst(m, v)? {
+                    self.did("instance-field");
                     self.add_fvar_subst(v, f);
                     self.erase_let(v);
                     let k = self.simp(m, k)?;
@@ -369,6 +381,7 @@ impl ASimp {
                         self.a.mk_code(CodeN::Let(v, k2))
                     })
                 } else {
+                    self.did("dropped-let");
                     self.erase_let(v);
                     Ok(k2)
                 }
@@ -382,6 +395,7 @@ impl ASimp {
                     if is_fun && self.is_eta_expand_candidate(v) {
                         self.norm_fun_decl(m, v)?;
                         self.fun_decl_eta_expand(m, v)?;
+                        self.did("eta");
                         self.mark_simplified();
                     }
                     self.simp_fun_decl(m, v)?;
@@ -402,6 +416,12 @@ impl ASimp {
                         })
                     })
                 } else {
+                    self.did(match (to_be_inlined, is_fun) {
+                        (true, true) => "dropped-fun-put-in",
+                        (true, false) => "dropped-jp-put-in",
+                        (false, true) => "dropped-fun",
+                        (false, false) => "dropped-jp",
+                    });
                     self.erase_fun(v);
                     Ok(k2)
                 }
@@ -481,6 +501,7 @@ impl ASimp {
                             if !unreach && no_ctors {
                                 let ty = self.a.infer_code_type(m, k)?;
                                 self.a.erase_code(k);
+                                self.did("empty-type");
                                 self.mark_simplified();
                                 let u = self.a.mk_code(CodeN::Unreach(ty));
                                 AltN::Alt(ctor_name, ps, u)
@@ -501,6 +522,7 @@ impl ASimp {
                         AltN::Alt(_, ps, k) => {
                             if !self.a.params_of(ps).iter().any(|&p| self.is_used(p)) {
                                 self.a.erase_params(ps);
+                                self.did("one-alternative");
                                 self.mark_simplified();
                                 return Ok(k);
                             }
@@ -516,6 +538,7 @@ impl ASimp {
                             self.a.erase_params(*ps);
                         }
                     }
+                    self.did("all-unreachable");
                     self.mark_simplified();
                     return Ok(self.a.mk_code(CodeN::Unreach(result_type)));
                 }
@@ -615,7 +638,7 @@ pub(crate) fn simp_loop(m: &mut CompilerM<'_>, decl: &LDecl, config: Config) -> 
         return Ok(decl.clone());
     };
     let mut a = Arena::default();
-    a.decode_params(decl.to_signature().params(), Sync::Synced, false);
+    let params = a.decode_params(decl.to_signature().params(), Sync::Synced, false);
     let c = a
         .decode_code(m, code, Sync::Synced, false)
         .expect("Decl.simp: pure code");
@@ -670,7 +693,17 @@ pub(crate) fn simp_loop(m: &mut CompilerM<'_>, decl: &LDecl, config: Config) -> 
             add_trace(m, &c_step, crate::core::rt::message::of_format(fmt))?;
         }
         s.depth = Depth::of_recursion(m.inner().ctx());
+        let phase = crate::compiler::lcnf::compiler_m_ports::get_phase(m);
+        let step = |m: &CompilerM<'_>, pass, a: &Arena, c| {
+            super::steps::WRITER
+                .get()?
+                .step(m, pass, a, &name, phase, (params, c))
+        };
+        s.dump = step(m, "simp", &s.a, c);
         let c2 = s.simp(m, c)?;
+        if let Some(dump) = s.dump.take() {
+            dump.end(m, &s.a, params, c2);
+        }
         s.apply_renaming(c2);
         let c_new = cls(&["Compiler", "simp", "step", "new"]);
         let c_stat = cls(&["Compiler", "simp", "stat"]);
@@ -705,9 +738,17 @@ pub(crate) fn simp_loop(m: &mut CompilerM<'_>, decl: &LDecl, config: Config) -> 
                 add_trace(m, &c_stat, msg)?;
             }
         }
+        let between = step(m, "jp-cases", &s.a, c2);
         if let Some(code) = s.simp_jp_cases(m, c2)? {
             pending = true;
+            if let Some(dump) = between {
+                dump.end(m, &s.a, params, code);
+            }
+            let between = step(m, "jp-arity", &s.a, code);
             c = s.a.reduce_jp_arity(m, code)?;
+            if let Some(dump) = between {
+                dump.end(m, &s.a, params, c);
+            }
             continue;
         }
         if s.simplified {

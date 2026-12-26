@@ -19,9 +19,11 @@ use crate::build::job_m::{JobM, Store};
 use crate::build::{actions, common, module_imports as mi, trace};
 use crate::config::module as md;
 use crate::util::elog::{Failed, Log, TRACE};
+use crate::util::proc::{NoAnswer, answer_to};
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, LString, Obj, Shared, Value as _};
 use lean_types::init::system::file_path::{FilePath, FilePathApi as _};
+use lean_types::init::system::io::OutputApi as _;
 use lean_types::{Option as LOption, containers::OptionApi as _};
 
 pub(crate) use door::{Traces, Work};
@@ -333,6 +335,23 @@ impl Lean {
             }
         }
         compile(file, src, args, &cc, w)
+    }
+
+    /// spec 003 FR26: what the C compiler has against the C `text`, told what it's told for a module's C (`own` among it): nothing, or
+    /// what it says. An error where it gives no answer.
+    fn refuses(&self, text: &str, own: Vec<String>) -> Result<Option<String>, NoAnswer> {
+        let lean = self.0.get();
+        let include = FilePath::cast_ref(field(lean, 4));
+        let (cc, mut args) = common::lean_cc(lean, include, own);
+        args.extend(["-fsyntax-only", "-x", "c", "-"].map(String::from));
+        let cc = cc.to_string();
+        let says = answer_to(cc.as_str(), &args, &LOption::some(LString::new(text)))?;
+        if says.exit_code() == 0 {
+            return Ok(None);
+        }
+        let said = says.stderr().as_str().to_string();
+        let error = said.lines().find(|l| l.contains("error"));
+        Ok(Some(error.unwrap_or("the C compiler says no").to_string()))
     }
 
     /// `mkLeanLinkArgs`, after the files' own: `args`, the directory of its libraries, and its flags for linking with
@@ -820,13 +839,30 @@ impl Inputs for ModuleObject {
             .io(crate::util::io::create_parent_dirs(file.clone()))?;
         let dirs = mi::LibDirs::of(m, self.imports.get(), self.packages.get(), self.lean.lib());
         let out = std::path::PathBuf::from(text(file));
+        let unanswered = std::cell::Cell::new(None);
+        let asks = |of: &slean_ir::c_types::OfPackages| match self
+            .lean
+            .refuses(&of.question(), self.args.all())
+        {
+            Ok(None) => Ok(()),
+            Ok(Some(why)) => Err(why),
+            Err(no) => {
+                let why = no.why.clone();
+                unanswered.set(Some(no));
+                Err(why)
+            }
+        };
         // spec 017 FR46: `leanir` doesn't know the package of the module whose code it generates before v4.36.0, so its C
         // names the module's initializers and new functions without it, and what imports the module names them with it. Only
         // that C has the names stock Lake's object has.
         let made = match mi::own_c(self.arts.get()) {
             Some(_) => Err("`leanir` names no package".to_string()),
-            None => mi::object_from_ir(m, &self.c, &dirs, &self.modules, &out),
+            None => mi::object_from_ir(m, &self.c, &dirs, &self.modules, &out, &asks),
         };
+        // spec 031 FR141: an object of the module's C, made for want of an answer, would stay
+        if let Some(no) = unanswered.take() {
+            return Err(no.say(w.log()));
+        }
         let name = mi::mod_name_str(m);
         let Err(refused) = made else {
             // As Lake logs the commands it runs (`compileO`'s cc).

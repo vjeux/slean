@@ -125,10 +125,8 @@ pub(crate) fn read_cache_key(ext: &Obj, key: &Obj) -> bool {
         return true;
     }
     use lean_obj::Value as _;
-    let name = lean_types::compat::env_ext_name(
-        lean_types::lean::environment::EnvExtension::<Obj>::cast_ref(ext),
-    );
-    slean_record::keyed::read_obj(slean_record::keyed::ext_fp(&name), key)
+    let ext = lean_types::lean::environment::EnvExtension::<Obj>::cast_ref(ext);
+    slean_record::keyed::read_obj(crate::env::environment::ext_key(ext), key)
 }
 
 fn cache_find_q(

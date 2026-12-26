@@ -2166,11 +2166,7 @@ fn check_decls(ctx: &Ctx, item: &Item, t: &DeclsTask) -> Result<ItemResult, Stri
     let lean_path = lean_path.map_err(|e| e.to_string())?;
     // slean's `leanexport` finds modules through LEAN_PATH, then in its toolchain, whose `lean` it asks for (its `bin` comes first on PATH, as for the reference's).
     let toolchain = ctx.slean_toolchain()?;
-    let mut path = std::ffi::OsString::from(toolchain.join("bin"));
-    if let Some(p) = std::env::var_os("PATH") {
-        path.push(":");
-        path.push(p);
-    }
+    let path = toolchain::path_with(&toolchain.join("bin"));
     let mut spec = sl
         .apply(toolchain::clean_env(Spec::new(
             toolchain.join("bin").join("leanexport"),
@@ -2464,11 +2460,7 @@ pub fn cmd_step_spec(t: &CmdTask, s: &Step, bin: &Path, dir: &Path) -> Result<Sp
         Program::Tool(Tool::Lake) => bin.join("lake"),
         Program::Exe(p) => dir.join(p),
     };
-    let mut path = std::ffi::OsString::from(bin);
-    if let Some(p) = std::env::var_os("PATH") {
-        path.push(":");
-        path.push(p);
-    }
+    let path = toolchain::path_with(bin);
     // (a panic's backtrace is the native stack, another one in each `lean`)
     let mut spec = toolchain::clean_env(Spec::new(program, dir))
         .args(&s.args)

@@ -1,6 +1,7 @@
 //! spec 015 FR110: the instructions that run in place of `lean.h`'s functions on words, written out in Lean as the code generator gives
 //! them to Cranelift. `proofs/MachineCode.lean` has them between two lines, and proves of each that it gives what Lean's definition does.
 
+use std::collections::BTreeSet;
 use std::fmt::Write as _;
 
 use cranelift_codegen::ir::{self, AbiParam, InstBuilder as _, InstructionData as I, Opcode as O};
@@ -9,13 +10,13 @@ use cranelift_module::Linkage;
 use super::ops::{self, Args, Known};
 use super::{Jit, aot, test_env};
 use crate::abi;
-use crate::c_fn::{CFn, NatOp, Word, WordOp};
+use crate::c_fn::{CFn, FloatOp, NatOp, ScalarsOp, Word, WordOp};
 use crate::name::Name;
 
-/// The arguments and the result of `f` in C, where they are words. A natural number or an integer is one, too: its object's address, or
-/// a small number with its tag.
+/// The arguments and the result of `f` in C, where they are numbers. An object is one, too: its address, and so is a natural number or an
+/// integer, or a small one with its tag.
 fn signature(f: CFn) -> Option<(Vec<ir::Type>, ir::Type)> {
-    use ir::types::{I8, I64};
+    use ir::types::{F64, I8, I64};
     let ty = ops::word;
     Some(match f {
         CFn::Word(w, op) => match op {
@@ -34,8 +35,40 @@ fn signature(f: CFn) -> Option<(Vec<ir::Type>, ir::Type)> {
         CFn::OfBool(w) => (vec![I8], ty(w)),
         CFn::MixHash => (vec![I64; 2], I64),
         CFn::Nat(NatOp::Sub) => (vec![I64; 2], I64),
-        CFn::Float(..) | CFn::Math(..) | CFn::Nat(_) | CFn::Int(_) => return None,
-        CFn::Array(_) | CFn::Scalars(_) | CFn::String(_) => return None,
+        CFn::Float(f, op) => {
+            let x = ops::float(f);
+            match op {
+                FloatOp::Add | FloatOp::Sub | FloatOp::Mul | FloatOp::Div => (vec![x; 2], x),
+                FloatOp::Minimum | FloatOp::Maximum => (vec![x; 2], x),
+                FloatOp::MinimumNumber | FloatOp::MaximumNumber => (vec![x; 2], x),
+                FloatOp::Negate => (vec![x], x),
+                FloatOp::Beq | FloatOp::DecLt | FloatOp::DecLe => (vec![x; 2], I8),
+                FloatOp::ToBits => (vec![x], x.as_int()),
+                FloatOp::OfBits => (vec![x.as_int()], x),
+            }
+        }
+        CFn::OfFloat(f, w) => (vec![ops::float(f)], ty(w)),
+        CFn::ToFloat(w, f) => (vec![ty(w)], ops::float(f)),
+        CFn::ToOther(f) => (vec![ops::float(f)], ops::float(f.other())),
+        CFn::Scalars(op) => match op {
+            ScalarsOp::Size | ScalarsOp::BytesSize | ScalarsOp::FloatsSize => (vec![I64], I64),
+            ScalarsOp::BytesFGet | ScalarsOp::BytesUGet | ScalarsOp::BytesGet => (vec![I64; 2], I8),
+            ScalarsOp::FloatsFGet | ScalarsOp::FloatsUGet | ScalarsOp::FloatsGet => {
+                (vec![I64; 2], F64)
+            }
+            ScalarsOp::BytesFSet | ScalarsOp::BytesUSet | ScalarsOp::BytesSet => {
+                (vec![I64, I64, I8], I64)
+            }
+            ScalarsOp::FloatsFSet | ScalarsOp::FloatsUSet | ScalarsOp::FloatsSet => {
+                (vec![I64, I64, F64], I64)
+            }
+            ScalarsOp::BytesPush => (vec![I64, I8], I64),
+            ScalarsOp::FloatsPush => (vec![I64, F64], I64),
+            // (calls)
+            ScalarsOp::BytesEmpty | ScalarsOp::FloatsEmpty => return None,
+        },
+        CFn::Math(..) | CFn::Nat(_) | CFn::Int(_) => return None,
+        CFn::Array(_) | CFn::String(_) => return None,
     })
 }
 
@@ -59,6 +92,10 @@ enum Told {
     LastSmall,
     /// The last one is the first.
     Twice,
+    /// The second one, an array's index, is a small number.
+    AtSmall,
+    /// It's the box of a number, the parameter, made in this function.
+    AtBoxed,
 }
 
 impl Told {
@@ -75,6 +112,17 @@ impl Told {
                 Told::LastSmall,
                 Told::Twice,
             ],
+            CFn::Scalars(op) => match op {
+                ScalarsOp::BytesGet
+                | ScalarsOp::BytesSet
+                | ScalarsOp::FloatsGet
+                | ScalarsOp::FloatsSet => &[Told::Nothing, Told::AtSmall, Told::AtBoxed],
+                ScalarsOp::BytesFGet
+                | ScalarsOp::BytesFSet
+                | ScalarsOp::FloatsFGet
+                | ScalarsOp::FloatsFSet => &[Told::Nothing, Told::AtBoxed],
+                _ => &[Told::Nothing],
+            },
             _ => &[Told::Nothing],
         }
     }
@@ -90,6 +138,8 @@ impl Told {
             Told::FirstSmall => "ofFirstSmall.",
             Told::LastSmall => "ofLastSmall.",
             Told::Twice => "ofItself.",
+            Told::AtSmall => "atSmall.",
+            Told::AtBoxed => "atBoxed.",
         }
     }
 }
@@ -121,9 +171,13 @@ fn function(
     aot::define_with(jit, id, sig, &name, |t, values| {
         let mut values = values.to_vec();
         let first = values[0];
+        if told == Told::AtBoxed {
+            values[1] = t.box_usize_small(values[1]);
+        }
         let last = values.last_mut().expect("an operand");
         match told {
             Told::Nothing | Told::Small | Told::FirstSmall | Told::LastSmall => {}
+            Told::AtSmall | Told::AtBoxed => {}
             Told::Twice => *last = first,
             Told::Literal => *last = t.b.ins().iconst(ty, LITERAL),
             Told::Masked => *last = t.b.ins().band_imm_u(*last, i64::MAX),
@@ -135,6 +189,7 @@ fn function(
                 Told::Small => true,
                 Told::FirstSmall => k == 0,
                 Told::LastSmall => k + 1 == values.len(),
+                Told::AtSmall => k == 1,
                 _ => false,
             },
             literal: None,
@@ -160,9 +215,13 @@ struct Lean<'a> {
     f: &'a ir::Function,
     out: String,
     /// The runtime's function that it calls, if any, and its type.
-    big: Option<(String, Vec<ir::Type>, ir::Type)>,
+    calls: Option<(String, Vec<ir::Type>, ir::Type)>,
     /// What this function calls, by the generator's numbers.
     names: &'a dyn Fn(ir::FuncRef) -> String,
+    /// Whether it changes memory, `m`: it returns that as well, and the function that it calls does too.
+    changes: bool,
+    /// The values that an instruction reads.
+    read: BTreeSet<ir::Value>,
 }
 
 impl Lean<'_> {
@@ -174,30 +233,76 @@ impl Lean<'_> {
         vs.iter().map(|v| format!(" {}", self.v(*v))).collect()
     }
 
+    fn ty(&self, v: ir::Value) -> ir::Type {
+        self.f.dfg.value_type(v)
+    }
+
+    /// Where `to` goes, its parameters given, after `n` spaces.
+    fn go(&mut self, to: ir::BlockCall, n: usize) {
+        let pad = " ".repeat(n);
+        let lists = &self.f.dfg.value_lists;
+        let given: Vec<_> = to.args(lists).collect();
+        let to = to.block(lists);
+        for (p, a) in self.f.dfg.block_params(to).iter().zip(given) {
+            let a = a.as_value().expect("a value");
+            let _ = writeln!(self.out, "{pad}let {p} := {}", self.v(a));
+        }
+        self.block(to, n);
+    }
+
     /// The instructions from the beginning of `b` to a `return`, after `n` spaces. (Where two ways meet, what's behind is written twice.)
     fn block(&mut self, b: ir::Block, n: usize) {
         let pad = " ".repeat(n);
         for i in self.f.layout.block_insts(b) {
             let data = &self.f.dfg.insts[i];
-            let (op, args) = (data.opcode(), self.f.dfg.inst_args(i));
-            let args = self.all(args);
+            let (op, of) = (data.opcode(), self.f.dfg.inst_args(i));
+            let args = self.all(of);
             let results = self.f.dfg.inst_results(i);
+            // (an instruction on floating-point numbers has their type in its name; which bits it gives for what's no number, the
+            // processor chooses)
+            let floats = of.iter().map(|v| self.ty(*v)).find(|t| t.is_float());
+            let on = floats.map_or(op.to_string(), |t| format!("{op}_{t}"));
             let line = match (data, results) {
                 (I::UnaryImm { imm, .. }, [r]) if imm.bits() == LITERAL => {
                     format!("let {r} := literal")
                 }
                 (I::UnaryImm { imm, .. }, [r]) => {
-                    let w = self.f.dfg.value_type(*r).bits();
+                    let w = self.ty(*r).bits();
                     let mask = u64::MAX >> (64 - w);
                     format!("let {r} := iconst {w} 0x{:x}", imm.bits() as u64 & mask)
+                }
+                (I::UnaryIeee64 { imm, .. }, [r]) => {
+                    format!("let {r} := f64const 0x{:x}", imm.bits())
+                }
+                (I::UnaryIeee32 { imm, .. }, [r]) => {
+                    format!("let {r} := f32const 0x{:x}", imm.bits())
                 }
                 (I::IntCompare { cond, .. }, [r]) => {
                     let cond = cond.to_static_str();
                     format!("let {r} := icmp_{cond}{args}")
                 }
+                (I::FloatCompare { cond, .. }, [r]) => {
+                    let ty = floats.expect("two of them");
+                    format!("let {r} := fcmp_{cond}_{ty}{args}")
+                }
+                (I::Load { offset, .. }, [r]) if op == O::Load => {
+                    let (w, at) = (self.ty(*r).bits(), i32::from(*offset));
+                    format!("let {r} := load {w} m{args} {at}")
+                }
+                (I::Store { offset, .. }, []) if op == O::Store => {
+                    format!("let m := store m{args} {}", i32::from(*offset))
+                }
+                (I::LoadNoOffset { .. }, [r]) if op == O::Bitcast => {
+                    format!("let {r} := bitcast{args}")
+                }
                 (I::Unary { .. }, [r]) if matches!(op, O::Uextend | O::Sextend | O::Ireduce) => {
-                    let w = self.f.dfg.value_type(*r).bits();
-                    format!("let {r} := {op} {w}{args}")
+                    format!("let {r} := {op} {}{args}", self.ty(*r).bits())
+                }
+                (I::Unary { .. }, [r]) if matches!(op, O::FcvtToUintSat | O::FcvtToSintSat) => {
+                    format!("let {r} := {on} {}{args}", self.ty(*r).bits())
+                }
+                (I::Unary { .. }, [r]) if matches!(op, O::FcvtFromUint | O::FcvtFromSint) => {
+                    format!("let {r} := {op}_{}{args}", self.ty(*r))
                 }
                 (I::Binary { .. }, [r, flag]) => {
                     format!("let {r} := ({op}{args}).1\n{pad}let {flag} := ({op}{args}).2")
@@ -205,44 +310,50 @@ impl Lean<'_> {
                 (I::Binary { .. }, [r]) if matches!(op, O::Sdiv | O::Srem | O::Udiv | O::Urem) => {
                     format!("let {r} ← {op}{args}")
                 }
+                (I::Unary { .. }, [r]) if op == O::Fneg => format!("let {r} := {on}{args}"),
+                (I::Unary { .. } | I::Binary { .. }, [r]) if floats.is_some() => {
+                    format!("let {r} := {on} cpu{args}")
+                }
                 (I::Unary { .. } | I::Binary { .. } | I::Ternary { .. }, [r]) => {
                     format!("let {r} := {op}{args}")
                 }
                 (I::Call { func_ref, .. }, [r]) => {
-                    let ty = |v: ir::Value| self.f.dfg.value_type(v);
                     let name = (self.names)(*func_ref);
-                    let line = format!("let {r} := {name}{args}");
-                    let takes = self.f.dfg.inst_args(i).iter().map(|a| ty(*a));
-                    self.big = Some((name, takes.collect(), ty(*r)));
+                    let takes = of.iter().map(|a| self.ty(*a)).collect();
+                    let line = match self.changes {
+                        true => {
+                            format!(
+                                "let {r} := ({name} m{args}).2\n{pad}let m := ({name} m{args}).1"
+                            )
+                        }
+                        false => format!("let {r} := {name}{args}"),
+                    };
+                    self.calls = Some((name, takes, self.ty(*r)));
                     line
                 }
-                (
-                    I::MultiAry {
-                        opcode: O::Return, ..
-                    },
-                    [],
-                ) => format!("return{args}"),
+                (I::MultiAry { .. }, []) if op == O::Return => match self.changes {
+                    true => format!("return (m,{args})"),
+                    false => format!("return{args}"),
+                },
                 (I::Jump { destination, .. }, []) => {
-                    let lists = &self.f.dfg.value_lists;
-                    let to = destination.block(lists);
-                    let given: Vec<_> = destination.args(lists).collect();
-                    for (p, a) in self.f.dfg.block_params(to).iter().zip(given) {
-                        let a = a.as_value().expect("a value");
-                        let _ = writeln!(self.out, "{pad}let {p} := {}", self.v(a));
-                    }
-                    self.block(to, n);
+                    self.go(*destination, n);
                     return;
                 }
                 (I::Brif { arg, blocks, .. }, []) => {
-                    let lists = &self.f.dfg.value_lists;
-                    let to = blocks.map(|b| b.block(lists));
                     let _ = writeln!(self.out, "{pad}if {} != 0 then", self.v(*arg));
-                    self.block(to[0], n + 2);
+                    self.go(blocks[0], n + 2);
                     let _ = writeln!(self.out, "{pad}else");
-                    self.block(to[1], n + 2);
+                    self.go(blocks[1], n + 2);
                     return;
                 }
                 _ => panic!("no words for {}", self.f.dfg.display_inst(i)),
+            };
+            // (Lean asks for this name where nobody reads the value)
+            let line = match results {
+                [r] if !self.read.contains(r) => {
+                    line.replacen(&format!("let {r} "), &format!("let _{r} "), 1)
+                }
+                _ => line,
             };
             let _ = writeln!(self.out, "{pad}{line}");
         }
@@ -262,11 +373,22 @@ fn definition(jit: &mut Jit, f: CFn, sig: &(Vec<ir::Type>, ir::Type), told: Told
         let of = declared.get_function_decl(cranelift_module::FuncId::from_u32(id));
         of.name.clone().expect("a C function's name")
     };
+    // (what an array's function calls makes another array)
+    let changes = made.layout.blocks().any(|b| {
+        let mut all = made.layout.block_insts(b);
+        all.any(|i| made.dfg.insts[i].opcode() == O::Store)
+    });
+    let all = made.layout.blocks();
+    let all = all.flat_map(|b| made.layout.block_insts(b));
+    let read = all.flat_map(|i| made.dfg.inst_values(i));
+    let read = read.map(|v| made.dfg.resolve_aliases(v)).collect();
     let mut lean = Lean {
         f: &made,
+        read,
         out: String::new(),
-        big: None,
+        calls: None,
         names: &names,
+        changes,
     };
     let params = made.dfg.block_params(entry).iter().zip(&sig.0);
     let last = params.len() - 1;
@@ -279,17 +401,36 @@ fn definition(jit: &mut Jit, f: CFn, sig: &(Vec<ir::Type>, ir::Type), told: Told
         })
         .collect();
     lean.block(entry, 2);
-    let big = lean.big.map_or(String::new(), |(name, takes, gives)| {
+    let (body, gives) = (lean.out, format!("BitVec {}", sig.1.bits()));
+    let gives = match changes {
+        true => format!("Mem × {gives}"),
+        false => gives,
+    };
+    let calls = lean.calls.map_or(String::new(), |(name, takes, r)| {
         let takes = takes.iter().map(|t| format!("BitVec {} → ", t.bits()));
         let takes: String = takes.collect();
-        format!(" ({name} : {takes}BitVec {})", gives.bits())
+        let (from, to) = if changes {
+            ("Mem → ", "Mem × ")
+        } else {
+            ("", "")
+        };
+        format!(" ({name} : {from}{takes}{to}BitVec {})", r.bits())
     });
-    let (body, bits) = (lean.out, sig.1.bits());
+    let cpu = if body.contains(" cpu ") {
+        " (cpu : Cpu)"
+    } else {
+        ""
+    };
+    let m = if body.contains(" m ") {
+        " (m : Mem)"
+    } else {
+        ""
+    };
     let name = lean_name(jit, f, told);
-    format!("def {name}{big}{params} : Option (BitVec {bits}) := do\n{body}\n")
+    format!("def {name}{calls}{cpu}{m}{params} : Option ({gives}) := do\n{body}\n")
 }
 
-/// Every function on words that has instructions, in Lean.
+/// Every function on words, on floating-point numbers and on arrays of either that has instructions, in Lean.
 fn written() -> String {
     let stock = slean_test_env::stock_toolchain().expect("stock Lean's toolchain");
     abi::load_toolchain(&slean_base::toolchain::Toolchain::at(&stock)).expect("its runtime");

@@ -144,10 +144,10 @@ fn align_up(n: usize) -> usize {
 /// encoding; each section is hashed once (its directory id is its hash's first 16 bytes), on a
 /// thread each ([`section_hashes`]), and the id covers every byte of the header that is not
 /// padding or derived from the directory.
-pub fn content_id_of<'a>(
+pub fn content_id_of(
     profile: u8,
     toolchain: &[u8; 32],
-    sections: impl IntoIterator<Item = (SectionKind, u8, u64, u64, &'a [u8; 32])>,
+    sections: impl IntoIterator<Item = (SectionKind, u8, u64, u64, [u8; 32])>,
 ) -> [u8; 32] {
     let mut hasher = blake3::Hasher::new();
     hasher.update(&[profile]);
@@ -162,7 +162,7 @@ pub fn content_id_of<'a>(
         hasher.update(&[level]);
         hasher.update(&rows.to_le_bytes());
         hasher.update(&len.to_le_bytes());
-        hasher.update(hash);
+        hasher.update(&hash);
     }
     *hasher.finalize().as_bytes()
 }
@@ -193,7 +193,7 @@ pub fn sealed_again(bytes: Vec<u8>) -> Vec<u8> {
     let id = content_id_of(
         b[12],
         &toolchain,
-        sections.map(|(s, h)| (s.kind, s.level, s.rows, s.logical, h)),
+        sections.map(|(s, h)| (s.kind, s.level, s.rows, s.logical, *h)),
     );
     b[48..80].copy_from_slice(&id);
     b
@@ -350,7 +350,7 @@ fn bytes_of(profile: u8, tc: &[u8; 32], sections: &[Section]) -> (Vec<u8>, [u8; 
         sections
             .iter()
             .zip(&hashes)
-            .map(|(s, h)| (s.kind, s.level, s.rows, s.bytes.len() as u64, h)),
+            .map(|(s, h)| (s.kind, s.level, s.rows, s.bytes.len() as u64, *h)),
     );
     let placed: Vec<Placed<'_>> = sections
         .iter()

@@ -167,16 +167,52 @@ struct ToMono {
 impl ToMono {
     /// `Param.toMono`.
     fn param(&mut self, m: &mut CompilerM<'_>, p: &Param) -> Res<Param> {
+        let ty = to_mono_type(m.inner_mut(), p.r#type())?;
+        self.param_with(m, p, ty)
+    }
+
+    /// `p` with this phase's type `ty`.
+    fn param_with(&mut self, m: &mut CompilerM<'_>, p: &Param, ty: Expr) -> Res<Param> {
         if crate::compiler::lcnf::types::entries::is_type_former_type(p.r#type().clone()) {
             self.type_params.insert(FKey(p.fvar_id().clone()));
         }
-        let ty = to_mono_type(m.inner_mut(), p.r#type())?;
         crate::compiler::lcnf::compiler_m_ports::entries::update_param_imp(
             m,
             lean_types::lean::compiler::lcnf::basic::Purity::from_repr(PURE),
             p.clone(),
             ty,
         )
+    }
+
+    /// The variable of a field of a type with computed fields. Lean leaves it the type that it had in the phase before. spec 023 FR120: it gets
+    /// this phase's type, as every other parameter does, unless a program holds the two in the same way. They differ where the older type
+    /// has a type variable, or is a type's or a function's that gives one: nothing is left of such a value, and the older type says that
+    /// it's an object.
+    fn field(&mut self, m: &mut CompilerM<'_>, p: &Param) -> Res<Param> {
+        use crate::compiler::lcnf::impure::to_impure_type::to_impure_type;
+        use crate::compiler::lcnf::types::{caught, is_type_former_type};
+        let before = p.r#type();
+        let says_how_it_is_held = matches!(
+            crate::data::vocab::expr::get_app_fn(before).view(),
+            ExprView::Const { .. } | ExprView::ForallE { .. }
+        ) && !crate::data::vocab::expr::has_fvar(before)
+            && !is_type_former_type(before);
+        // (Lean asks none of this, so the names that it takes aren't gone after it)
+        let other = crate::compiler::lcnf::compiler_m::beside_leans(m, |m| {
+            let m = m.inner_mut();
+            let now = to_mono_type(m, before)?;
+            let is_held_alike = says_how_it_is_held && {
+                let (before, now) = (to_impure_type(m, before)?, to_impure_type(m, &now)?);
+                crate::compiler::lcnf::infer_type::eqv_types(&before, &now)
+            };
+            Ok((!is_held_alike).then_some(now))
+        });
+        match other {
+            Ok(Some(ty)) => self.param_with(m, p, ty),
+            Err(e) if !caught(&e) => Err(e),
+            // (a type that was never compiled is held in no way)
+            _ => Ok(p.clone()),
+        }
     }
 
     /// `decl.params.mapM (·.toMono)`: the same array when empty, a new one otherwise.
@@ -899,12 +935,14 @@ impl ToMono {
                         };
                         let ctor = ctor.clone();
                         let num_new = nat_usize(ctor.num_fields()).saturating_sub(ps.len());
+                        let ps = ps.iter().map(|p| self.field(m, p));
+                        let ps = LArray::from_vec(ps.collect::<Res<_>>()?);
                         let ps = self.field_params_for_computed_fields(
                             m,
                             ctor.to_constant_val().r#type(),
                             nat_usize(ctor.num_params()),
                             num_new,
-                            ps,
+                            &ps,
                         )?;
                         let k = self.code(m, k)?;
                         Alt::alt(impl_ctor, ps, k)
