@@ -158,15 +158,19 @@ fn add_eliminator(m: &mut MetaM<'_>, decl: Declaration, code: Code) -> R<()> {
 
 /// spec 023 FR120: compiles the eliminators of `ind_name` that [`mk_ctor_elim`] left without code. (Lean compiles them as it declares
 /// them, before the type has its computed fields: then they read a constructor's fields where they stand in the type without those.)
+/// Those of an imported type have theirs.
 pub fn compile_eliminators(m: &mut MetaM<'_>, ind_name: &Name) -> R<()> {
-    if !has_const(m, &ctor_elim_name(ind_name)) {
+    use crate::core::rt::CoreOps as _;
+    let first = ctor_elim_name(ind_name);
+    let env = m.inner().env();
+    if crate::env::environment::is_imported_const(&env, &first) || !has_const(m, &first) {
         return Ok(());
     }
     let c = crate::core::rt::monad_env::get_const_info(m, ind_name.clone())?;
     let ConstantInfoView::InductInfo { val: info } = c.view() else {
         return Ok(());
     };
-    let mut all = vec![ctor_elim_name(ind_name)];
+    let mut all = vec![first];
     all.extend(
         info.ctors()
             .iter()
