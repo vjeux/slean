@@ -215,6 +215,15 @@ impl OnDisk {
         self.img.with_md(read)
     }
 
+    /// Whether it initializes something when it's loaded as native code, but for what its imports do.
+    pub fn initializes(&self) -> Result<bool, String> {
+        let any = |md: &Md<'_>, ext| {
+            Ok::<_, String>(!md.name_pairs(ext, &mut Decoder::new())?.is_empty())
+        };
+        let of_data = |md: &Md<'_>| Ok(any(md, CodeExt::BuiltinInit)? || any(md, CodeExt::Init)?);
+        Ok(self.olean.with(&self.name, true, of_data)?.unwrap_or(false))
+    }
+
     /// spec 015 FR78: the functions that it names where Lean's compiler takes names from it into other modules' code.
     pub fn named(&self) -> Result<Named, String> {
         named(&self.name, &self.img, &self.olean)

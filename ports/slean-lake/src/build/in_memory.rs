@@ -1150,6 +1150,75 @@ fn indented(text: &str) -> String {
     shown.chain(more).collect::<Vec<_>>().join("\n")
 }
 
+/// Whether a file with the imports `imports` (`ModuleImport`s) has attributes, extensions or commands of Lake's in it: whether they name a module of
+/// the toolchain's `Lake` that initializes something, or a module of anybody's that imports one, directly or through others. (Asked once those are
+/// built. Of one that has no input, whoever builds it says why.)
+pub(crate) fn is_on_lake(imports: &LArray<Obj>, cx: &Cx<'_>, log: Obj) -> Fetched<bool> {
+    let env = field(field(cx.ctx, 1), 0);
+    // (`LeanInstall.leanLibDir`)
+    let lib = path_of(field(field(env, 1), 3));
+    let is_lakes =
+        |i: &Obj| initializes_lake(&ir_name(Name::cast_ref(field(field(i, 0), 0))), &lib);
+    if imports.iter().any(is_lakes) {
+        return Ok((true, log));
+    }
+    let mut log = log;
+    for m in imports
+        .iter()
+        .filter_map(|i| LOption::<Obj>::cast_ref(field(i, 1)).get())
+    {
+        let of = |fetch: Obj, stack: &Obj, log: Obj| {
+            let cx = Cx {
+                fetch,
+                stack,
+                ..*cx
+            };
+            let asked = cx
+                .job(infos::input(m.clone()), log.clone())
+                .and_then(|(job, log)| {
+                    let (input, _) = parts(crate::build::job_monad::job_await(job, log.clone()))?;
+                    is_on_lake(LArray::<Obj>::cast_ref(field(&input, 3)), &cx, log)
+                });
+            let (is_on, log) = asked.unwrap_or((false, log));
+            Obj::new_ctor(0, [done(Obj::boxed(is_on.into())), log], 0).finish()
+        };
+        let input = infos::input(m.clone());
+        let (job, l) = parts(fetch_beside(
+            &input, "on Lake", cx.stack, cx.store, cx.ctx, log, of,
+        ))?;
+        let (is_on, l) = parts(crate::build::job_monad::job_await(job, l))?;
+        log = l;
+        if is_on.unbox() == Some(1) {
+            return Ok((true, log));
+        }
+    }
+    Ok((false, log))
+}
+
+/// Whether `m` is one of Lake's own modules, `Lake` or below it, in the toolchain's library `lib`, and initializes something or imports one of these
+/// that does. (Most of them don't: `Lake.Toml`, say, or `Lake.Util.Version`.)
+fn initializes_lake(m: &slean_ir::name::Name, lib: &Path) -> bool {
+    type Known = BTreeMap<(PathBuf, slean_ir::name::Name), bool>;
+    static KNOWN: slean_base::sync::Mutex<Known> = slean_base::sync::Mutex::new(BTreeMap::new());
+    if m.parts().next().and_then(|p| p.as_str()) != Some("Lake") {
+        return false;
+    }
+    let key = (lib.to_path_buf(), m.clone());
+    let known = || KNOWN.lock().unwrap_or_else(|e| e.into_inner());
+    let already = known().get(&key).copied();
+    already.unwrap_or_else(|| {
+        let does = || {
+            let there = slean_ir::fileenv::OnDisk::find(m, &[lib.to_path_buf()])?;
+            let (_, imports) = there.imports()?;
+            let through = imports.iter().any(|(i, _)| initializes_lake(i, lib));
+            Ok::<_, String>(through || there.initializes()?)
+        };
+        let does = does().unwrap_or(false);
+        known().insert(key, does);
+        does
+    })
+}
+
 /// Which libraries are shared libraries for a reason of their own, `imports` saying what each imports: one that needs C
 /// code (`needs_c`) or that the lakefile names (`is_named`), and one that has a function for C code (`exports`) where
 /// one that it imports needs C code, or a module of its own library (`library`, its package's too, as two may have a
