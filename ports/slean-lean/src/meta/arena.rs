@@ -176,8 +176,9 @@ fn native_stats_on() -> bool {
 enum Promotion {
     /// The answer, and for `true` what it writes into Meta's state.
     Answer(bool, Option<WriteBack>),
-    /// Meta's `isDefEqStuck` exception.
-    Stuck,
+    /// Meta's `isDefEqStuck` exception, and what the question had written until then: the values that it went through (spec 027
+    /// FR58). Whoever puts back what a comparison assigned (`checkpointDefEq`) has done so.
+    Stuck(Option<Box<WriteBack>>),
     /// The Obj engine answers instead: a decline, or effects the write-back cannot express.
     Fallback(String),
     /// A native rewrite ([`Want::Rewrite`]): what it writes into Meta's state, and its result.
@@ -388,12 +389,17 @@ fn too_many_args(op: &'static str, app: &Expr, n: usize) -> MessageData {
     crate::meta::app_builder::exception_msg(op, msg)
 }
 
-/// An engine error that is not `isDefEqStuck`: where an inference failed, Meta's `inferType`
-/// exception, whatever the question; else the engine's own decline (no Lean exception).
+/// How an engine error ends a question: with Meta's `isDefEqStuck` exception; where an inference failed, with
+/// Meta's `inferType` exception, whatever the question; else with the engine's own decline (no Lean exception).
 fn engine_error(
     chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
     e: &slean_meta_arena::Stop,
 ) -> Promotion {
+    if slean_meta_arena::is_stuck(e) {
+        // (Not where a value names a variable of the engine's own binder, as in [`take_stop`].)
+        let until_then = written(chk, &[]).ok().flatten();
+        return Promotion::Stuck(until_then.map(Box::new));
+    }
     exception_of(chk, e).map_or_else(
         || Promotion::Fallback(e.to_string()),
         |t| Promotion::Throws(Box::new(t)),
@@ -4522,7 +4528,7 @@ fn native_question(
             settle_answer(m, left, None, wb)?;
             Ok(Err(b))
         }
-        Promotion::Stuck => stuck(m, left),
+        Promotion::Stuck(wb) => stuck(m, left, wb),
         Promotion::Throws(t) => throw_settled(m, left, *t),
         out => unanswered(m, class, left, out),
     }
@@ -4769,7 +4775,7 @@ fn is_def_eq_by_engine(
             settle_answer(m, left, Some((t, s)), wb)?;
             Ok(b)
         }
-        Promotion::Stuck => stuck(m, left),
+        Promotion::Stuck(wb) => stuck(m, left, wb),
         Promotion::Throws(t) => throw_settled(m, left, *t),
         out => unanswered(m, class, left, out),
     }
@@ -4999,7 +5005,7 @@ pub fn kabstract(
     let (out, left) = asking(|| shadow_at(m, Class::DefEqMVars, e, want, mctx, ngen));
     let r = match out {
         Promotion::Abstracted(r) => r,
-        Promotion::Stuck => return stuck(m, left),
+        Promotion::Stuck(wb) => return stuck(m, left, wb),
         Promotion::Throws(t) => return throw_settled(m, left, *t),
         Promotion::Fallback(why) => {
             settle(m, left)?;
@@ -5051,7 +5057,7 @@ fn ask<T, L>(
             settle_answer(m, left, None, wb.map(|wb| *wb))?;
             Ok(answer)
         }
-        (Promotion::Stuck, _) => stuck(m, left),
+        (Promotion::Stuck(wb), _) => stuck(m, left, wb),
         (Promotion::Throws(t), _) => throw_settled(m, left, *t),
         (out, _) => unanswered(m, class, left, out),
     }
@@ -5298,8 +5304,12 @@ fn encode_abstracted(
 /// spec 027 FR21: a native `kabstract` or rewrite whose `isDefEq` met Meta's `isDefEqStuck`
 /// exception (under `isDefEqStuckEx`, a type class resolution's) throws it, as Meta's does: what
 /// the question read and cached kept, its effects flushed, the generator past its names.
-fn stuck<T>(m: &mut MetaM<'_>, left: Left) -> crate::meta::imports::MetaResult<T> {
-    settle(m, left)?;
+fn stuck<T>(
+    m: &mut MetaM<'_>,
+    left: Left,
+    until_then: Option<Box<WriteBack>>,
+) -> crate::meta::imports::MetaResult<T> {
+    settle_answer(m, left, None, until_then.map(|wb| *wb))?;
     crate::meta::basic_misc::throw_is_def_eq_stuck()
 }
 
@@ -5321,7 +5331,7 @@ pub(crate) fn rewrite(
     let (out, mut left) = asking(|| shadow_at(m, Class::DefEqMVars, heq, want, mctx, ngen));
     let r = match out {
         Promotion::Rewritten(r) => r,
-        Promotion::Stuck => return stuck(m, left),
+        Promotion::Stuck(wb) => return stuck(m, left, wb),
         Promotion::Throws(t) => return throw_settled(m, left, *t),
         Promotion::Fallback(why) => {
             settle(m, left)?;
@@ -6384,7 +6394,7 @@ fn shadow_at(
         | Promotion::Asked(_)
         | Promotion::Throws(_)
         | Promotion::Truth(..) => 0,
-        Promotion::Stuck => 1,
+        Promotion::Stuck(_) => 1,
         Promotion::Fallback(why) => {
             with_stats(|all| {
                 *all[class as usize]
@@ -7107,7 +7117,6 @@ fn shadow_question<'t>(
                 },
                 Err(why) => Promotion::Fallback(why.to_string()),
             },
-            Err(e) if slean_meta_arena::is_stuck(&e) => Promotion::Stuck,
             Err(e) => engine_error(chk, &e),
         };
         return Outcome {
@@ -7126,7 +7135,6 @@ fn shadow_question<'t>(
                 Ok(wr) => Promotion::Rewritten(Box::new(wr)),
                 Err(why) => Promotion::Fallback(why.to_string()),
             },
-            Err(e) if slean_meta_arena::is_stuck(&e) => Promotion::Stuck,
             Err(e) => engine_error(chk, &e),
         };
         return Outcome {
@@ -7143,7 +7151,6 @@ fn shadow_question<'t>(
     if let Want::Ask(_, run) = want {
         return done(match run(chk, &terms) {
             Ok(wb) => Promotion::Asked(wb.map(Box::new)),
-            Err(NoAnswer::Stop(e)) if slean_meta_arena::is_stuck(&e) => Promotion::Stuck,
             // not a Lean exception: the native engine's.
             Err(NoAnswer::Stop(e)) => engine_error(chk, &e),
             Err(NoAnswer::Untold(why)) => Promotion::Fallback(why.to_string()),
@@ -7205,7 +7212,6 @@ fn shadow_question<'t>(
                 Err(why) => Promotion::Fallback(why.to_string()),
             },
             // not a Lean exception: the native engine's.
-            Err(e) if slean_meta_arena::is_stuck(&e) => Promotion::Stuck,
             Err(e) => engine_error(chk, &e),
         };
         return Outcome {
@@ -7235,7 +7241,8 @@ fn shadow_question<'t>(
             Ok(wb) => Promotion::Answer(true, Some(wb)),
             Err(why) => Promotion::Fallback(why.to_string()),
         },
-        Err(e) if slean_meta_arena::is_stuck(&e) => Promotion::Stuck,
+        // (What it wrote is left already.)
+        Err(e) if aux && slean_meta_arena::is_stuck(&e) => Promotion::Stuck(None),
         Err(e) => engine_error(chk, &e),
     };
     Outcome {

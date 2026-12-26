@@ -26,7 +26,7 @@ use cranelift_codegen::{CodegenError, Context};
 use cranelift_frontend::{FunctionBuilder, FunctionBuilderContext, Switch, Variable};
 use cranelift_jit::{JITBuilder, JITModule};
 use cranelift_module::{
-    DataDescription, DataId, FuncId, Linkage, Module, ModuleError, ModuleReloc, ModuleRelocTarget,
+    DataId, FuncId, Linkage, Module, ModuleError, ModuleReloc, ModuleRelocTarget,
     default_libcall_names,
 };
 
@@ -2277,6 +2277,18 @@ impl Jit {
         Ok(self.funcs.get("slean_ir_throw").copied())
     }
 
+    /// What a closure over the function `c` refers to in object code: a function that takes objects alone, and how many. Nothing where `c` has
+    /// none here: its closure is then made as the code runs, or that says why there's none.
+    fn closed_over(&mut self, c: &Name) -> Result<Option<(FuncId, usize)>, String> {
+        Ok(match self.callee(c, intern(c))? {
+            Callee::Direct { func, decl, how } if how.is_a_closures(&decl) => {
+                Some((func, decl.params().len()))
+            }
+            Callee::Boxed { func, decl, .. } => Some((func, decl.params().len())),
+            _ => None,
+        })
+    }
+
     /// spec 046 FR7: the unit's closure of function `func` (taking `arity` arguments) capturing
     /// nothing: a persistent object (`m_rc` 0, so no reference counting touches it and it is never
     /// freed) in the unit's data, the function's address relocated into it.
@@ -2289,18 +2301,7 @@ impl Jit {
             .m()
             .declare_data(&sym, Linkage::Local, true, false)
             .map_err(|e| format!("{sym}: {e}"))?;
-        let mut bytes = vec![0u8; 24];
-        bytes[4..6].copy_from_slice(&24u16.to_le_bytes());
-        bytes[7] = LEAN_CLOSURE_TAG as u8;
-        bytes[16..18].copy_from_slice(&(arity as u16).to_le_bytes());
-        let mut d = DataDescription::new();
-        d.define(bytes.into_boxed_slice());
-        d.set_align(8);
-        let f = self.m().declare_func_in_data(func, &mut d);
-        d.write_function_addr(8, f);
-        self.m()
-            .define_data(id, &d)
-            .map_err(|e| format!("{sym}: {e}"))?;
+        aot::Words::closure(func, arity, 0).define(self, id, &sym)?;
         self.static_closures.insert(func, id);
         Ok(id)
     }

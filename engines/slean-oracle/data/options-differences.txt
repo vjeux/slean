@@ -13,6 +13,12 @@ made_limits.lean pp.exprSizes=true  # the same
 made_macros.lean pp.exprSizes=true  # the same
 made_terms.lean pp.exprSizes=true  # the same
 
+# A question that slean's compiler asks of its own (spec 023 FR130), whether another module's copy of a function is right for a call, has the
+# file's limit of rounds. Where that's too low for an answer, the call gets a copy of its own, and that takes a round more. (By default none does.)
+~tc_cache_fvar_norm_let.lean compiler.maxRecSpecialize=1  # `logInfo` in `MetaM`: so in files that have one
+made_commands.lean compiler.maxRecSpecialize=1  # the same
+made_limits.lean compiler.maxRecSpecialize=1  # the same
+
 # Not known why yet, or not repaired (frontend, Dec 25, 2026).
 ~grind_som1.lean compiler.checkTypes=true  # which of two variables with one name is written with a dagger
 ~kernelImaxProp.lean pp.raw=true  # the kernel's own variables have other numbers
