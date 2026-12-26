@@ -760,9 +760,21 @@ impl Translator<'_, '_> {
         slow_name: &str,
         fast: impl FnOnce(&mut Self, ir::Value, ir::Value) -> ir::Value,
     ) -> ir::Value {
+        let slow = |t: &mut Self| t.call_c(slow_name, &[a, b], &[types::I64, types::I64], ty);
+        self.where_small(&[(a, small[0]), (b, small[1])], ty, |t| fast(t, a, b), slow)
+    }
+
+    /// Emits `if words are all scalars { fast } else { otherwise }` ([`Self::scalars`]) and returns the result, of type `ty`.
+    pub(super) fn where_small(
+        &mut self,
+        words: &[(ir::Value, bool)],
+        ty: ir::Type,
+        fast: impl FnOnce(&mut Self) -> ir::Value,
+        otherwise: impl FnOnce(&mut Self) -> ir::Value,
+    ) -> ir::Value {
         let counts = std::mem::take(&mut self.slow_counts);
-        let Some(scalar) = self.scalars(&[(a, small[0]), (b, small[1])]) else {
-            return fast(self, a, b);
+        let Some(scalar) = self.scalars(words) else {
+            return fast(self);
         };
         let fast_blk = self.b.create_block();
         let slow = self.b.create_block();
@@ -771,10 +783,10 @@ impl Translator<'_, '_> {
         self.b.set_cold_block(slow);
         self.b.ins().brif(scalar, fast_blk, &[], slow, &[]);
         self.b.switch_to_block(fast_blk);
-        let v = fast(self, a, b);
+        let v = fast(self);
         self.b.ins().jump(join, &[v.into()]);
         self.b.switch_to_block(slow);
-        let v = self.call_c(slow_name, &[a, b], &[types::I64, types::I64], ty);
+        let v = otherwise(self);
         self.cold_code(|t| t.count_all(&counts));
         self.b.ins().jump(join, &[v.into()]);
         self.b.switch_to_block(join);

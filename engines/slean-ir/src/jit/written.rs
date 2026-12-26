@@ -7,6 +7,7 @@ use std::fmt::Write as _;
 use cranelift_codegen::ir::{self, AbiParam, InstBuilder as _, InstructionData as I, Opcode as O};
 use cranelift_module::Linkage;
 
+use super::leaves::Leaves;
 use super::ops::{self, Args, Known};
 use super::{Jit, aot, test_env};
 use crate::abi;
@@ -34,7 +35,7 @@ fn signature(f: CFn) -> Option<(Vec<ir::Type>, ir::Type)> {
         CFn::Convert(from, to) => (vec![ty(from)], ty(to)),
         CFn::OfBool(w) => (vec![I8], ty(w)),
         CFn::MixHash => (vec![I64; 2], I64),
-        CFn::Nat(NatOp::Sub) => (vec![I64; 2], I64),
+        CFn::Nat(NatOp::Sub | NatOp::Mod) => (vec![I64; 2], I64),
         CFn::Float(f, op) => {
             let x = ops::float(f);
             match op {
@@ -75,6 +76,22 @@ fn signature(f: CFn) -> Option<(Vec<ir::Type>, ir::Type)> {
 /// The literal that a second operand is ([`function`]), one that no code has by itself.
 const LITERAL: i64 = 0x5a;
 
+/// The numbers that the generator computes from two literals ([`Leaves`]), by their names in Lean: any ones here, that no code has by itself.
+const COMPUTED: [(i64, &str); 4] = [
+    (0x5b, "rest"),
+    (0x5c, "inverse"),
+    (0x5d, "twos"),
+    (0x5e, "times"),
+];
+
+/// What the code around a remainder has told of it: whether it leaves a literal is asked, of a number that's known small or not.
+#[derive(Clone, Copy, PartialEq)]
+enum Remainder {
+    OfWord,
+    OfNat,
+    OfSmall,
+}
+
 /// What the code around an operation has told of its operand, where that makes a difference to the instructions.
 #[derive(Clone, Copy, PartialEq)]
 enum Told {
@@ -96,15 +113,26 @@ enum Told {
     AtSmall,
     /// It's the box of a number, the parameter, made in this function.
     AtBoxed,
+    /// Only a comparison with a literal reads the remainder, and that's what the function gives.
+    Leaves(Remainder),
 }
 
 impl Told {
     /// What can be told of `f`'s operand.
     fn of(f: CFn) -> &'static [Told] {
         match f {
+            CFn::Word(w, WordOp::Mod) if !w.is_signed() => &[
+                Told::Nothing,
+                Told::Literal,
+                Told::Leaves(Remainder::OfWord),
+            ],
             CFn::Word(_, WordOp::Div | WordOp::Mod) => &[Told::Nothing, Told::Literal],
             CFn::Word(Word::U64 | Word::Usize, WordOp::ToNat) => &[Told::Nothing, Told::Masked],
             CFn::Word(_, WordOp::OfNat | WordOp::OfInt) => &[Told::Nothing, Told::Boxed],
+            CFn::Nat(NatOp::Mod) => &[
+                Told::Leaves(Remainder::OfNat),
+                Told::Leaves(Remainder::OfSmall),
+            ],
             CFn::Nat(_) => &[
                 Told::Nothing,
                 Told::Small,
@@ -140,6 +168,8 @@ impl Told {
             Told::Twice => "ofItself.",
             Told::AtSmall => "atSmall.",
             Told::AtBoxed => "atBoxed.",
+            Told::Leaves(Remainder::OfSmall) => "ofSmall.leaves.",
+            Told::Leaves(_) => "leaves.",
         }
     }
 }
@@ -177,7 +207,7 @@ fn function(
         let last = values.last_mut().expect("an operand");
         match told {
             Told::Nothing | Told::Small | Told::FirstSmall | Told::LastSmall => {}
-            Told::AtSmall | Told::AtBoxed => {}
+            Told::AtSmall | Told::AtBoxed | Told::Leaves(_) => {}
             Told::Twice => *last = first,
             Told::Literal => *last = t.b.ins().iconst(ty, LITERAL),
             Told::Masked => *last = t.b.ins().band_imm_u(*last, i64::MAX),
@@ -195,13 +225,29 @@ fn function(
             literal: None,
         };
         let known: Vec<Known> = (0..values.len()).map(known).collect();
-        let r = t.run(
-            code,
-            &Args {
-                values,
-                known: &known,
-            },
-        );
+        let r = match told {
+            Told::Leaves(of) => {
+                let [rest, inverse, twos, most] = COMPUTED.map(|(n, _)| n as u64);
+                let numbers = Leaves {
+                    ty,
+                    rest,
+                    inverse,
+                    twos,
+                    most,
+                };
+                match of {
+                    Remainder::OfWord => t.leaves(values[0], numbers),
+                    of => t.nat_leaves(values[0], values[1], of == Remainder::OfSmall, numbers),
+                }
+            }
+            _ => t.run(
+                code,
+                &Args {
+                    values,
+                    known: &known,
+                },
+            ),
+        };
         t.b.ins().return_(&[r]);
         made = Some(t.b.func.clone());
         Ok(())
@@ -222,6 +268,14 @@ struct Lean<'a> {
     changes: bool,
     /// The values that an instruction reads.
     read: BTreeSet<ir::Value>,
+    /// The numbers of [`COMPUTED`] that it has.
+    computed: BTreeSet<&'static str>,
+}
+
+/// The name of `n`, if it's one of [`COMPUTED`].
+fn computed(n: i64) -> Option<&'static str> {
+    let of = COMPUTED.iter().find(|(k, _)| *k == n);
+    of.map(|(_, name)| *name)
 }
 
 impl Lean<'_> {
@@ -265,6 +319,11 @@ impl Lean<'_> {
             let line = match (data, results) {
                 (I::UnaryImm { imm, .. }, [r]) if imm.bits() == LITERAL => {
                     format!("let {r} := literal")
+                }
+                (I::UnaryImm { imm, .. }, [r]) if computed(imm.bits()).is_some() => {
+                    let name = computed(imm.bits()).expect("one of these");
+                    self.computed.insert(name);
+                    format!("let {r} := {name}")
                 }
                 (I::UnaryImm { imm, .. }, [r]) => {
                     let w = self.ty(*r).bits();
@@ -385,6 +444,7 @@ fn definition(jit: &mut Jit, f: CFn, sig: &(Vec<ir::Type>, ir::Type), told: Told
     let mut lean = Lean {
         f: &made,
         read,
+        computed: BTreeSet::new(),
         out: String::new(),
         calls: None,
         names: &names,
@@ -392,15 +452,22 @@ fn definition(jit: &mut Jit, f: CFn, sig: &(Vec<ir::Type>, ir::Type), told: Told
     };
     let params = made.dfg.block_params(entry).iter().zip(&sig.0);
     let last = params.len() - 1;
-    let params: String = params
+    let mut params: String = params
         .enumerate()
         .map(|(k, (v, t))| match told {
             Told::Literal if k == last => format!(" (literal : BitVec {})", t.bits()),
             Told::Twice if k == last => String::new(),
+            // (the divisor is the runtime's to know, of a number that's no small one)
+            Told::Leaves(of) if k == last && of != Remainder::OfNat => String::new(),
             _ => format!(" ({v} : BitVec {})", t.bits()),
         })
         .collect();
     lean.block(entry, 2);
+    if !lean.computed.is_empty() {
+        let names = COMPUTED.map(|(_, name)| name).join(" ");
+        assert_eq!(lean.computed.len(), COMPUTED.len());
+        let _ = write!(params, " ({names} : BitVec {})", sig.0[0].bits());
+    }
     let (body, gives) = (lean.out, format!("BitVec {}", sig.1.bits()));
     let gives = match changes {
         true => format!("Mem × {gives}"),
@@ -447,7 +514,13 @@ fn written() -> String {
         for &by_borrow in machines {
             jit.by_borrow = by_borrow;
             for told in Told::of(f) {
-                out.push_str(&definition(&mut jit, f, &sig, *told));
+                let (takes, gives) = sig.clone();
+                // (a comparison's answer)
+                let gives = match told {
+                    Told::Leaves(_) => ir::types::I8,
+                    _ => gives,
+                };
+                out.push_str(&definition(&mut jit, f, &(takes, gives), *told));
             }
         }
     }

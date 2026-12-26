@@ -24,11 +24,15 @@ table says only where they are:
 | `lean_float_add`, `lean_float32_minimum_number`, `lean_float_of_bits` and the others | `engines/slean-ir/src/jit/ops.rs` `Translator::float` | `64bc6e5b` |
 | `lean_float_to_uint8`, `lean_int64_to_float32`, `lean_float_to_float32` and the others | `engines/slean-ir/src/jit/ops.rs` `Translator::run` | `63b3e052` |
 | `lean_byte_array_get`, `lean_float_array_uset`, `lean_sarray_size` and the others | `engines/slean-ir/src/jit/ops.rs` `Translator::scalar_array` | `29b024a6` |
+| `leaves.lean_uint8_mod` and the others | `engines/slean-ir/src/jit/leaves.rs` `Translator::leaves` | `6b176838` |
+| `leaves.lean_nat_mod`, `ofSmall.leaves.lean_nat_mod` | `engines/slean-ir/src/jit/leaves.rs` `Translator::nat_leaves` | `3eb97c5c` |
+| `Leaves`: the numbers that `leaves` is given | `engines/slean-ir/src/jit/leaves.rs` `Leaves::of` | `b4f0e579` |
 | `lean_nat_sub` in every form | `engines/slean-ir/src/jit/ops.rs` `Translator::nat_sub` | `c9f4adc5` |
 
 A function has more than one form where the generator knows something of the operand: a divisor that's a literal (`byLiteral`), a word whose
 top bit is clear (`ofMasked`), a number that this code has just boxed (`ofBoxed`), an array's index that is small (`atSmall`) or that it has
-just boxed (`atBoxed`). An operation on two natural numbers has one more where it
+just boxed (`atBoxed`). A remainder by a literal that only a comparison with another literal reads is that comparison (`leaves`), and no
+remainder is computed. An operation on two natural numbers has one more where it
 knows that both are small (`ofSmall`), that the first or the last one is (`ofFirstSmall`, `ofLastSmall`), and that they are one variable
 (`ofItself`). `noBorrow` is for a machine that can't choose by a subtraction's borrow.
 
@@ -66,6 +70,7 @@ def bnot (a : BitVec w) : BitVec w := ~~~a
 def ishl (a b : BitVec w) : BitVec w := a <<< (b.toNat % w)
 def ushr (a b : BitVec w) : BitVec w := a >>> (b.toNat % w)
 def sshr (a b : BitVec w) : BitVec w := a.sshiftRight (b.toNat % w)
+def rotr (a b : BitVec w) : BitVec w := a.rotateRight (b.toNat % w)
 
 /-- How many zeros come before the first one. -/
 def clz (a : BitVec w) : BitVec w := a.clz
@@ -301,6 +306,17 @@ def byLiteral.lean_uint8_mod (v0 : BitVec 8) (literal : BitVec 8) : Option (BitV
   let v8 := select v4 v0 v7
   return v8
 
+def leaves.lean_uint8_mod (v0 : BitVec 8) (rest inverse twos times : BitVec 8) : Option (BitVec 8) := do
+  let v2 := rest
+  let v3 := inverse
+  let v4 := twos
+  let v5 := times
+  let v6 := isub v0 v2
+  let v7 := imul v6 v3
+  let v8 := rotr v7 v4
+  let v9 := icmp_ule v8 v5
+  return v9
+
 def lean_uint8_land (v0 : BitVec 8) (v1 : BitVec 8) : Option (BitVec 8) := do
   let v2 := band v0 v1
   return v2
@@ -476,6 +492,17 @@ def byLiteral.lean_uint16_mod (v0 : BitVec 16) (literal : BitVec 16) : Option (B
   let v7 ← urem v0 v6
   let v8 := select v4 v0 v7
   return v8
+
+def leaves.lean_uint16_mod (v0 : BitVec 16) (rest inverse twos times : BitVec 16) : Option (BitVec 8) := do
+  let v2 := rest
+  let v3 := inverse
+  let v4 := twos
+  let v5 := times
+  let v6 := isub v0 v2
+  let v7 := imul v6 v3
+  let v8 := rotr v7 v4
+  let v9 := icmp_ule v8 v5
+  return v9
 
 def lean_uint16_land (v0 : BitVec 16) (v1 : BitVec 16) : Option (BitVec 16) := do
   let v2 := band v0 v1
@@ -654,6 +681,17 @@ def byLiteral.lean_uint32_mod (v0 : BitVec 32) (literal : BitVec 32) : Option (B
   let v8 := select v4 v0 v7
   return v8
 
+def leaves.lean_uint32_mod (v0 : BitVec 32) (rest inverse twos times : BitVec 32) : Option (BitVec 8) := do
+  let v2 := rest
+  let v3 := inverse
+  let v4 := twos
+  let v5 := times
+  let v6 := isub v0 v2
+  let v7 := imul v6 v3
+  let v8 := rotr v7 v4
+  let v9 := icmp_ule v8 v5
+  return v9
+
 def lean_uint32_land (v0 : BitVec 32) (v1 : BitVec 32) : Option (BitVec 32) := do
   let v2 := band v0 v1
   return v2
@@ -830,6 +868,17 @@ def byLiteral.lean_uint64_mod (v0 : BitVec 64) (literal : BitVec 64) : Option (B
   let v7 ← urem v0 v6
   let v8 := select v4 v0 v7
   return v8
+
+def leaves.lean_uint64_mod (v0 : BitVec 64) (rest inverse twos times : BitVec 64) : Option (BitVec 8) := do
+  let v2 := rest
+  let v3 := inverse
+  let v4 := twos
+  let v5 := times
+  let v6 := isub v0 v2
+  let v7 := imul v6 v3
+  let v8 := rotr v7 v4
+  let v9 := icmp_ule v8 v5
+  return v9
 
 def lean_uint64_land (v0 : BitVec 64) (v1 : BitVec 64) : Option (BitVec 64) := do
   let v2 := band v0 v1
@@ -1020,6 +1069,17 @@ def byLiteral.lean_usize_mod (v0 : BitVec 64) (literal : BitVec 64) : Option (Bi
   let v7 ← urem v0 v6
   let v8 := select v4 v0 v7
   return v8
+
+def leaves.lean_usize_mod (v0 : BitVec 64) (rest inverse twos times : BitVec 64) : Option (BitVec 8) := do
+  let v2 := rest
+  let v3 := inverse
+  let v4 := twos
+  let v5 := times
+  let v6 := isub v0 v2
+  let v7 := imul v6 v3
+  let v8 := rotr v7 v4
+  let v9 := icmp_ule v8 v5
+  return v9
 
 def lean_usize_land (v0 : BitVec 64) (v1 : BitVec 64) : Option (BitVec 64) := do
   let v2 := band v0 v1
@@ -2611,6 +2671,46 @@ def noBorrow.ofItself.lean_nat_sub (lean_nat_big_sub : BitVec 64 → BitVec 64 �
     let v4 := v11
     return v4
 
+def leaves.lean_nat_mod (lean_nat_big_mod : BitVec 64 → BitVec 64 → BitVec 64) (v0 : BitVec 64) (v1 : BitVec 64) (rest inverse twos times : BitVec 64) : Option (BitVec 8) := do
+  let v2 := iconst 64 0x1
+  let v3 := band v0 v2
+  if v3 != 0 then
+    let v5 := iconst 64 0x1
+    let v6 := ushr v0 v5
+    let v7 := rest
+    let v8 := inverse
+    let v9 := twos
+    let v10 := times
+    let v11 := isub v6 v7
+    let v12 := imul v11 v8
+    let v13 := rotr v12 v9
+    let v14 := icmp_ule v13 v10
+    let v4 := v14
+    return v4
+  else
+    let v15 := lean_nat_big_mod v0 v1
+    let v16 := rest
+    let v17 := iconst 64 0x1
+    let v18 := ishl v16 v17
+    let v19 := iconst 64 0x1
+    let v20 := bor v18 v19
+    let v21 := icmp_eq v15 v20
+    let v4 := v21
+    return v4
+
+def ofSmall.leaves.lean_nat_mod (v0 : BitVec 64) (rest inverse twos times : BitVec 64) : Option (BitVec 8) := do
+  let v2 := iconst 64 0x1
+  let v3 := ushr v0 v2
+  let v4 := rest
+  let v5 := inverse
+  let v6 := twos
+  let v7 := times
+  let v8 := isub v3 v4
+  let v9 := imul v8 v5
+  let v10 := rotr v9 v6
+  let v11 := icmp_ule v10 v7
+  return v11
+
 def lean_sarray_size (m : Mem) (v0 : BitVec 64) : Option (BitVec 64) := do
   let v1 := load 64 m v0 8
   return v1
@@ -4180,6 +4280,149 @@ theorem lean_isize_to_int_right (h : System.Platform.numBits = 64) (big : BitVec
       to_int _ _ (width1' (fun _ a => BitVec.toInt a) h _) hb
 
 
+/-! ### Whether a number leaves another one by a literal
+
+`a - c` times the inverse of `d`'s odd part, with as many of its last bits moved to the top as zeros end `d`, is the quotient where `d` divides
+`a - c`, and more than any quotient where it doesn't. -/
+
+/-- What the generator has seen of the four numbers that it computes from the literals `d` and `c` (`Leaves::of` gives none where it isn't so):
+`d` is an odd number times `2 ^ twos`, `inverse` is that odd number's among the words of `w` bits, and `times` how often `d` goes into what's
+left above `c`. -/
+structure Leaves (d c : Nat) (rest inverse twos times : BitVec w) : Prop where
+  odd : ∃ o, 0 < o ∧ o * 2 ^ twos.toNat = d ∧ inverse.toNat * o % 2 ^ w = 1
+  below : twos.toNat < w
+  less : c < d
+  rest : rest.toNat = c
+  times : times.toNat = (2 ^ w - 1 - c) / d
+
+theorem rotr_toNat (a b : BitVec w) (h : b.toNat < w) :
+    (rotr a b).toNat = a.toNat / 2 ^ b.toNat + a.toNat % 2 ^ b.toNat * 2 ^ (w - b.toNat) := by
+  have hw : 2 ^ w = 2 ^ b.toNat * 2 ^ (w - b.toNat) := by rw [← Nat.pow_add]; congr 1; omega
+  have hlt : a.toNat / 2 ^ b.toNat < 2 ^ (w - b.toNat) := by
+    rw [Nat.div_lt_iff_lt_mul (Nat.two_pow_pos _), Nat.mul_comm, ← hw]; exact a.isLt
+  rw [rotr, BitVec.toNat_rotateRight, Nat.mod_mod, Nat.mod_eq_of_lt h, Nat.shiftRight_eq_div_pow, Nat.shiftLeft_eq, hw, Nat.mul_mod_mul_right,
+    Nat.or_comm, ← Nat.shiftLeft_eq, ← Nat.shiftLeft_add_eq_or_of_lt hlt, Nat.shiftLeft_eq, Nat.add_comm]
+
+/-- For `y` below `2 ^ w`, the product by the inverse of `o`, its last `k` bits moved to the top, is the quotient by `o * 2 ^ k` where that
+divides `y`, and more than any quotient where it doesn't. -/
+theorem quotient (w y o i k : Nat) (hy : y < 2 ^ w) (hi : i * o % 2 ^ w = 1) (hk : k ≤ w) (ho : 0 < o) :
+    let m := y * i % 2 ^ w
+    let q := m / 2 ^ k + m % 2 ^ k * 2 ^ (w - k)
+    (y % (o * 2 ^ k) = 0 → q = y / (o * 2 ^ k)) ∧ (q ≤ (2 ^ w - 1) / (o * 2 ^ k) → y % (o * 2 ^ k) = 0) := by
+  intro m q
+  have hw := Nat.two_pow_pos w
+  have hp := Nat.two_pow_pos k
+  have hd : 0 < o * 2 ^ k := Nat.mul_pos ho hp
+  -- the product by `o` is `y` again
+  have back : m * o % 2 ^ w = y := by
+    show y * i % 2 ^ w * o % 2 ^ w = y
+    rw [Nat.mod_mul_mod, Nat.mul_assoc, Nat.mul_mod, hi, Nat.mul_one, Nat.mod_mod, Nat.mod_eq_of_lt hy]
+  have hm : m < 2 ^ w := Nat.mod_lt _ hw
+  have hsplit : 2 ^ w = 2 ^ (w - k) * 2 ^ k := by rw [← Nat.pow_add]; congr 1; omega
+  constructor
+  · intro h
+    obtain ⟨j, hj⟩ : ∃ j, y = o * 2 ^ k * j := ⟨y / (o * 2 ^ k), by have := Nat.div_add_mod y (o * 2 ^ k); omega⟩
+    have hj' : 2 ^ k * j ≤ y := by rw [hj, Nat.mul_assoc]; exact Nat.le_mul_of_pos_left _ ho
+    have e : m = 2 ^ k * j := by
+      show y * i % 2 ^ w = _
+      have : y * i = 2 ^ k * j * (i * o) := by rw [hj]; ac_rfl
+      rw [this, Nat.mul_mod, hi, Nat.mul_one, Nat.mod_mod, Nat.mod_eq_of_lt (by omega)]
+    show m / 2 ^ k + m % 2 ^ k * 2 ^ (w - k) = _
+    rw [e, Nat.mul_div_cancel_left _ hp, Nat.mul_mod_right, Nat.zero_mul, Nat.add_zero, hj, Nat.mul_div_cancel_left _ hd]
+  · intro (h : m / 2 ^ k + m % 2 ^ k * 2 ^ (w - k) ≤ _)
+    have hle : (2 ^ w - 1) / (o * 2 ^ k) < 2 ^ (w - k) := by
+      rw [Nat.div_lt_iff_lt_mul hd]
+      have : 2 ^ (w - k) * 2 ^ k ≤ 2 ^ (w - k) * (o * 2 ^ k) := Nat.mul_le_mul_left _ (Nat.le_mul_of_pos_left _ ho)
+      omega
+    have hz : m % 2 ^ k = 0 := by
+      rcases Nat.eq_zero_or_pos (m % 2 ^ k) with h0 | h0
+      · exact h0
+      · have h1 : 2 ^ (w - k) ≤ m % 2 ^ k * 2 ^ (w - k) := Nat.le_mul_of_pos_left _ h0
+        exact absurd (Nat.lt_of_le_of_lt (Nat.le_trans h1 (Nat.le_trans (Nat.le_add_left _ _) h)) hle) (Nat.lt_irrefl _)
+    rw [hz, Nat.zero_mul, Nat.add_zero, Nat.le_div_iff_mul_le hd] at h
+    have e : m * o = m / 2 ^ k * (o * 2 ^ k) := by
+      have := Nat.div_add_mod m (2 ^ k)
+      rw [hz, Nat.add_zero] at this
+      conv => lhs; rw [← this]
+      ac_rfl
+    rw [e, Nat.mod_eq_of_lt (by omega)] at back
+    rw [← back, Nat.mul_mod_left]
+
+theorem leaves {d c : Nat} {rest inverse twos times : BitVec w} (h : Leaves d c rest inverse twos times) (a : BitVec w) :
+    icmp_ule (rotr (imul (isub a rest) inverse) twos) times = bit (decide (a.toNat % d = c)) := by
+  obtain ⟨⟨o, ho, hod, hi⟩, hk, hc, hr, hm⟩ := h
+  have hd : 0 < d := by omega
+  have ha := a.isLt
+  have hy := (isub a rest).isLt
+  obtain ⟨q1, q2⟩ := quotient w (isub a rest).toNat o inverse.toNat twos.toNat hy hi (Nat.le_of_lt hk) ho
+  rw [hod] at q1 q2
+  have hq : (rotr (imul (isub a rest) inverse) twos).toNat =
+      (isub a rest).toNat * inverse.toNat % 2 ^ w / 2 ^ twos.toNat + (isub a rest).toNat * inverse.toNat % 2 ^ w % 2 ^ twos.toNat * 2 ^ (w - twos.toNat) := by
+    rw [rotr_toNat _ _ hk, imul, BitVec.toNat_mul]
+  rw [← hq] at q1 q2
+  have hs : (isub a rest).toNat = (2 ^ w - c + a.toNat) % 2 ^ w := by rw [isub, BitVec.toNat_sub, hr]
+  have hcw : c < 2 ^ w := by rw [← hr]; exact rest.isLt
+  have le1 : (2 ^ w - 1 - c) / d ≤ (2 ^ w - 1) / d := Nat.div_le_div_right (Nat.sub_le _ _)
+  have le2 := Nat.div_mul_le_self (2 ^ w - 1 - c) d
+  show bit (BitVec.ule _ _) = _
+  congr 1
+  rw [BitVec.ule, hm, Bool.eq_iff_iff, decide_eq_true_eq, decide_eq_true_eq]
+  constructor
+  · intro hle
+    have h0 := q2 (Nat.le_trans hle le1)
+    have hQ := q1 h0
+    have hback := Nat.div_add_mod (isub a rest).toNat d
+    rw [h0, Nat.add_zero, ← hQ] at hback
+    have hle' := Nat.mul_le_mul_left d hle
+    rw [hback, Nat.mul_comm] at hle'
+    rcases Nat.lt_or_ge a.toNat c with hac | hac
+    · rw [hs, Nat.mod_eq_of_lt (by omega)] at hle'
+      omega
+    · have e : (isub a rest).toNat = a.toNat - c := by
+        rw [hs, show 2 ^ w - c + a.toNat = a.toNat - c + 2 ^ w by omega, Nat.add_mod_right, Nat.mod_eq_of_lt (by omega)]
+      rw [e] at h0
+      have : a.toNat = a.toNat - c + c := by omega
+      rw [this, Nat.add_mod, h0, Nat.zero_add, Nat.mod_mod, Nat.mod_eq_of_lt hc]
+  · intro hac
+    have hge : c ≤ a.toNat := by rw [← hac]; exact Nat.mod_le _ _
+    have e : (isub a rest).toNat = a.toNat - c := by
+      rw [hs, show 2 ^ w - c + a.toNat = a.toNat - c + 2 ^ w by omega, Nat.add_mod_right, Nat.mod_eq_of_lt (by omega)]
+    have h0 : (isub a rest).toNat % d = 0 := by
+      rw [e]
+      have hdm := Nat.div_add_mod a.toNat d
+      rw [hac] at hdm
+      rw [← hdm, Nat.add_sub_cancel, Nat.mul_mod_right]
+    rw [q1 h0, e]
+    exact Nat.div_le_div_right (by omega)
+/-- (`c` and `d` are literals of the program's: `x % d == c`.) -/
+theorem leaves_word {d c a rest inverse twos times : BitVec w} (h : Leaves d.toNat c.toNat rest inverse twos times) :
+    icmp_ule (rotr (imul (isub a rest) inverse) twos) times = bit (decide (a.umod d = c)) := by
+  rw [leaves h]
+  congr 2
+  rw [← BitVec.toNat_inj, BitVec.umod_eq, BitVec.toNat_umod]
+
+theorem leaves.lean_uint8_mod_right (a d c : UInt8) (h : Leaves d.toNat c.toNat rest inverse twos times) :
+    leaves.lean_uint8_mod a.toBitVec rest inverse twos times = some (bit (@decide _ (UInt8.decEq (UInt8.mod a d) c))) := by
+  refine congrArg some ((leaves_word h).trans (congrArg bit ?_))
+  exact decide_eq_decide.mpr UInt8.toBitVec_inj
+theorem leaves.lean_uint16_mod_right (a d c : UInt16) (h : Leaves d.toNat c.toNat rest inverse twos times) :
+    leaves.lean_uint16_mod a.toBitVec rest inverse twos times = some (bit (@decide _ (UInt16.decEq (UInt16.mod a d) c))) := by
+  refine congrArg some ((leaves_word h).trans (congrArg bit ?_))
+  exact decide_eq_decide.mpr UInt16.toBitVec_inj
+theorem leaves.lean_uint32_mod_right (a d c : UInt32) (h : Leaves d.toNat c.toNat rest inverse twos times) :
+    leaves.lean_uint32_mod a.toBitVec rest inverse twos times = some (bit (@decide _ (UInt32.decEq (UInt32.mod a d) c))) := by
+  refine congrArg some ((leaves_word h).trans (congrArg bit ?_))
+  exact decide_eq_decide.mpr UInt32.toBitVec_inj
+theorem leaves.lean_uint64_mod_right (a d c : UInt64) (h : Leaves d.toNat c.toNat rest inverse twos times) :
+    leaves.lean_uint64_mod a.toBitVec rest inverse twos times = some (bit (@decide _ (UInt64.decEq (UInt64.mod a d) c))) := by
+  refine congrArg some ((leaves_word h).trans (congrArg bit ?_))
+  exact decide_eq_decide.mpr UInt64.toBitVec_inj
+theorem leaves.lean_usize_mod_right (hw : System.Platform.numBits = 64) (a d c : USize) (h : Leaves d.toNat c.toNat rest inverse twos times) :
+    leaves.lean_usize_mod (a.toBitVec.cast hw) rest inverse twos times = some (bit (@decide _ (USize.decEq (USize.mod a d) c))) := by
+  refine congrArg some ((leaves h _).trans (congrArg bit (decide_eq_decide.mpr ?_)))
+  rw [BitVec.toNat_cast, ← USize.toNat_inj]
+  exact (USize.toNat_mod a d) ▸ Iff.rfl
+
 /-! ### Operations on natural numbers
 
 The instructions work on the words as they are, with their last bits set. Where one of the numbers is an object, the runtime is asked about
@@ -4275,6 +4518,45 @@ theorem sub_small' {m n : Nat} (hm : m < 2 ^ 63) (hn : n < 2 ^ 63) {v w : BitVec
   · rw [decide_eq_false h]
     show (iconst 64 0x1).toNat = _
     rw [h1]; omega
+
+/-- What the runtime is taken to give for the remainder of a number that is an object, by a small one: that remainder, which is small. -/
+def Divides (mod : BitVec 64 → BitVec 64 → BitVec 64) (n d : Nat) (v : BitVec 64) : Prop := IsObject v → mod v (box d) = box (n % d)
+
+theorem leaves.lean_nat_mod_right (mod : BitVec 64 → BitVec 64 → BitVec 64) (n d c : Nat) (hd : d < 2 ^ 63) (v : BitVec 64)
+    (h : Leaves d c rest inverse twos times) (hv : n < 2 ^ 63 ∧ v = box n ∨ IsObject v) (hm : Divides mod n d v) :
+    leaves.lean_nat_mod mod v (box d) rest inverse twos times = some (bit (@decide _ (Nat.decEq (Nat.mod n d) c))) := by
+  have hc := h.less
+  have hd0 : 0 < d := by omega
+  rw [leaves.lean_nat_mod]
+  rcases hv with ⟨hn, rfl⟩ | ho
+  · simp only [box_last hn, unbox hn, ↓reduceIte]
+    refine congrArg some ((leaves h _).trans ?_)
+    rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (show n < 2 ^ 64 by omega)]
+    rfl
+  · simp only [object_last ho, hm ho]
+    refine congrArg some ?_
+    have hr : rest = BitVec.ofNat 64 c := by rw [← h.rest, BitVec.ofNat_toNat, BitVec.setWidth_eq]
+    have hb : bor (ishl rest (iconst 64 0x1)) (iconst 64 0x1) = box c := by
+      rw [hr]
+      exact (box_of _).trans (congrArg box (by rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]))
+    rw [hb, icmp_eq]
+    congr 1
+    rw [Bool.eq_iff_iff, beq_iff_eq, decide_eq_true_eq]
+    constructor
+    · intro e
+      have := congrArg BitVec.toNat e
+      rw [toNat_box (by have := Nat.mod_lt n hd0; omega), toNat_box (by omega)] at this
+      show n % d = c
+      omega
+    · intro e
+      rw [show n % d = c from e]
+theorem ofSmall.leaves.lean_nat_mod_right (n d c : Nat) (hn : n < 2 ^ 63) (h : Leaves d c rest inverse twos times) :
+    ofSmall.leaves.lean_nat_mod (box n) rest inverse twos times = some (bit (@decide _ (Nat.decEq (Nat.mod n d) c))) := by
+  rw [ofSmall.leaves.lean_nat_mod]
+  simp only [unbox hn]
+  refine congrArg some ((leaves h _).trans ?_)
+  rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (show n < 2 ^ 64 by omega)]
+  rfl
 
 theorem lean_nat_sub_right (big : BitVec 64 → BitVec 64 → BitVec 64) (m n : Nat) (v w r : BitVec 64)
     (h : NatsAt m n v w r (box (Nat.sub m n)) (big v w)) : lean_nat_sub big v w = some r :=
@@ -6273,6 +6555,6 @@ run_cmd
     unless about.contains n do throwError "{proof} isn't about {n}"
     unless undefined.contains s || (named.getD s []).any about.contains do throwError "{proof} isn't about {named.getD s []}"
     logInfo m!"'{proof}' depends on axioms: {(← collectAxioms proof).toList}"
-  unless written.size > 380 do throwError "{written.size} functions"
+  unless written.size > 387 do throwError "{written.size} functions"
 
 end MachineCode

@@ -6,7 +6,7 @@ use cranelift_codegen::ir::{self, InstBuilder, types};
 
 use super::{Jit, JpScope, Translator, Work, c_fn, ops};
 use crate::abi::LEAN_MAX_SMALL_NAT;
-use crate::c_fn::{CFn, NatOp};
+use crate::c_fn::{CFn, NatOp, Word, WordOp};
 use crate::name::Name;
 use crate::types::{
     Alt, Arg, Callable as _, CaseOf, Expr, FnBody, Instr, IrType, LitVal, Terminal, VarId,
@@ -22,10 +22,14 @@ const MAX_VERSIONED: usize = 120;
 /// A variable's definition, as far as it matters here.
 #[derive(Clone, Copy)]
 pub(super) enum NatDef {
-    /// A natural number literal below 2^62.
+    /// A literal below 2^62, a natural number or a word.
     Lit(u64),
     /// `Nat.add a b`.
     Add(VarId, VarId),
+    /// The remainder by a number: of a word without a sign, of this type, or (`None`) of a natural number.
+    Rem(Option<Word>, VarId),
+    /// Whether two natural numbers are equal, or two words.
+    Eq(VarId, VarId),
 }
 
 impl NatDef {
@@ -33,10 +37,18 @@ impl NatDef {
     pub(super) fn of(jit: &Jit, e: &Expr) -> Option<NatDef> {
         match e {
             Expr::Lit(LitVal::Num(n), _) => n.to_u64().filter(|&k| k < 1 << 62).map(NatDef::Lit),
-            Expr::Fap(f, ys) => match (ys.as_slice(), c_fn(&*jit.env, f)?) {
-                ([Arg::Var(a), Arg::Var(b)], CFn::Nat(NatOp::Add)) => Some(NatDef::Add(*a, *b)),
-                _ => None,
-            },
+            Expr::Fap(f, ys) => {
+                let &[Arg::Var(a), Arg::Var(b)] = ys.as_slice() else {
+                    return None;
+                };
+                match c_fn(&*jit.env, f)? {
+                    CFn::Nat(NatOp::Add) => Some(NatDef::Add(a, b)),
+                    CFn::Nat(NatOp::Mod) => Some(NatDef::Rem(None, b)),
+                    CFn::Word(w, WordOp::Mod) if !w.is_signed() => Some(NatDef::Rem(Some(w), b)),
+                    CFn::Nat(NatOp::DecEq) | CFn::Word(_, WordOp::DecEq) => Some(NatDef::Eq(a, b)),
+                    _ => None,
+                }
+            }
             _ => None,
         }
     }
@@ -153,6 +165,10 @@ impl Translator<'_, '_> {
         let &[Arg::Var(l), Arg::Var(r)] = ys.as_slice() else {
             return None;
         };
+        // (one that the remainder's own code has answered, spec 015 FR115, is a `Bool` like any other)
+        if self.asks.answers(*x) {
+            return None;
+        }
         let op = match c_fn(&*self.jit.env, f).filter(|_| x == c)? {
             CFn::Nat(op @ (NatOp::DecEq | NatOp::DecLt | NatOp::DecLe)) => op,
             _ => return None,

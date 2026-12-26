@@ -108,6 +108,9 @@ fn gen_nat_facts_case(rng: &mut Random, idx: usize) -> String {
     let div_const = *rng.pick(&["0", "1", "2", "3", "7", "64", "(1 <<< 62)", "(1 <<< 65)"]);
     let mod_const = *rng.pick(&["0", "1", "2", "13", "256", "(1 <<< 62)", "(1 <<< 65)"]);
     let sub_hi = *rng.pick(&["10", "127", "255", "1000", "((1 <<< 63) - 1)"]);
+    // spec 015 FR115: a number that `leaves_c` or another number is left of, by a literal
+    let leaves_by = *rng.pick(&[3u64, 5, 6, 7, 12, 97, 100, 640, 1 << 40, (1 << 62) - 1]);
+    let leaves_c = *rng.pick(&[0, 1, 2, leaves_by / 2, leaves_by - 1, leaves_by]);
     let iters = 32 + rng.below(120);
     let fin_n = 17 + rng.below(200);
     let fin_v = rng.below(fin_n);
@@ -138,7 +141,8 @@ def badOfNat_{idx} : OfNat Nat {custom_bound} := ⟨{custom_val}⟩
     let s4 := x % {mod_const}
     let s5 := {op1} ({op2} s1 s2) ({op3} s3 (y % 997))
     let s6 := (s4 % 1000003) + IrFuzzHelper.bumpSmall s5 k
-    loopNat_{idx} x y k ((acc + s6) % (1 <<< 62))
+    let s7 := if (x + k) % {leaves_by} == {leaves_c} then 1 else if (acc + y) % {leaves_by} = {leaves_c} then 2 else 0
+    loopNat_{idx} x y k ((acc + s6 + s7) % (1 <<< 62))
 
 @[noinline] def loopCustom_{idx}
     (r : {{ v : Nat // @LT.lt Nat revLT_{idx} v {custom_bound} }})
@@ -198,6 +202,9 @@ fn gen_int_uint_float_case(rng: &mut Random, idx: usize) -> String {
     let mant = 1 + rng.below(10000);
     let exp = 1 + rng.below(5);
     let iters = 40 + rng.below(100);
+    // spec 015 FR115
+    let leaves_by = *rng.pick(&[3u32, 5, 6, 7, 10, 28, 100, 127, 240, 255]);
+    let leaves_c = *rng.pick(&[0, 1, 2, leaves_by / 2, leaves_by - 1]);
 
     format!(
         r#"import IrFuzzHelper
@@ -221,9 +228,12 @@ fn gen_int_uint_float_case(rng: &mut Random, idx: usize) -> String {
     let r32 := (a32 + b32) ^^^ (a32 - b32) ^^^ (a32 / b32) ^^^ (a32 % b32) ^^^ (a32 <<< b32) ^^^ (a32 >>> b32)
     let r64 := (a64 + b64) ^^^ (a64 - b64) ^^^ (a64 * b64) ^^^ (a64 / b64) ^^^ (a64 % b64) ^^^ (a64 <<< b64) ^^^ (a64 >>> b64)
     let us : USize := a64.toUSize + b64.toUSize
+    let asks := [a8 % {leaves_by} == {leaves_c}, a16 % {leaves_by} == {leaves_c}, a32 % {leaves_by} != {leaves_c}, {leaves_c} == a64 % {leaves_by},
+      us % {leaves_by} == {leaves_c}]
     let fromBig : UInt64 := UInt64.ofNat ((1 <<< 63) + r8.toNat + r16.toNat + k)
     let toN : Nat := r64.toNat + us.toNat
-    let step := r8.toUInt64 + r16.toUInt64 + r32.toUInt64 + r64 + fromBig + UInt64.ofNat (toN % 1000003)
+    let asked := asks.foldl (fun n b => 2 * n + b.toUInt64) 0
+    let step := r8.toUInt64 + r16.toUInt64 + r32.toUInt64 + r64 + fromBig + UInt64.ofNat (toN % 1000003) + asked
     loopUInt_{idx} (a8 + 1) b8 (a16 + 3) b16 (a32 + 5) b32 (a64 + 7) b64 k (acc ^^^ step)
 
 @[noinline] def loopFloatLicm_{idx} (n : Nat) (acc : Float) : Float :=

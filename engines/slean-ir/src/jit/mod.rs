@@ -52,6 +52,7 @@ mod damage;
 pub(crate) mod escape;
 mod inline;
 mod ir_dump;
+mod leaves;
 mod moves;
 pub(crate) mod ops;
 mod perf_map;
@@ -2575,6 +2576,7 @@ impl Jit {
                 header: None,
                 callees: FxMap::default(),
                 defs: FxMap::default(),
+                asks: Default::default(),
                 facts: Facts::default(),
                 hb: 0,
                 versioned: 0,
@@ -2910,6 +2912,7 @@ struct Translator<'a, 'b> {
     callees: FxMap<Name, Callee>,
     /// The definitions of the function's variables that say something of small numbers (spec 015 FR46, spec 047 FR3).
     defs: FxMap<VarId, NatDef>,
+    asks: leaves::Asks,
     /// What the code being emitted knows of its variables (the block's [`Facts`]).
     facts: Facts,
     /// spec 015 FR2: the heartbeats counted in the current straight-line run and not charged yet, or taken back
@@ -3028,6 +3031,7 @@ impl Translator<'_, '_> {
     }
 
     fn get(&mut self, x: VarId) -> ir::Value {
+        self.asks.is_read(x);
         let (v, _) = self.vars[&x];
         let r = self.b.use_var(v);
         if let Some(&n) = self.facts.boxed_vars.get(&x) {
@@ -3324,6 +3328,7 @@ impl Translator<'_, '_> {
             self.var(p.x, &p.ty);
         }
         self.declare_vars(body);
+        self.ask_what_is_left(body);
         let cps: Vec<VarId> = params.iter().filter(|p| how.has(p)).map(|p| p.x).collect();
         let given = self.b.block_params(entry).to_vec();
         let args = self.args_given(how, given, cps.len());
@@ -3353,7 +3358,7 @@ impl Translator<'_, '_> {
                 false => self.body(b, scope, facts, &mut work)?,
             }
         }
-        Ok(())
+        self.asks.none_missed()
     }
 
     /// spec 043 FR20, spec 017 FR72: tells of the read of field `i` of `o` ([`crate::field_reads`]) when `o`
@@ -3473,6 +3478,8 @@ impl Translator<'_, '_> {
                 continue;
             }
             match instr {
+                // (the remainder's code has answered it)
+                Instr::Vdecl(x, _, _) if self.asks.answers(*x) => {}
                 Instr::Vdecl(x, t, e) => {
                     if let Expr::Fap(c, ys) = e
                         && k + 1 == b.instrs.len()
@@ -3548,12 +3555,15 @@ impl Translator<'_, '_> {
                     }
                     let behind = &b.instrs[k + 1..][..self.counts_behind(b, k, e)];
                     self.slow_counts = behind.to_vec();
-                    let v = self.expr(e, t)?;
+                    let (to, v) = match (self.asks.of(*x), e) {
+                        (Some(asked), Expr::Fap(_, ys)) => (asked.answer, self.answer(asked, ys)),
+                        _ => (*x, self.expr(e, t)?),
+                    };
                     if std::mem::take(&mut self.slow_counts).is_empty() {
                         emitted = k + 1 + behind.len();
                     }
-                    self.set(*x, v);
-                    self.note_boxed(*x, v);
+                    self.set(to, v);
+                    self.note_boxed(to, v);
                     if let Expr::Ctor(i, _) | Expr::Reuse(_, i, _, _) = e
                         && i.is_ref()
                     {
@@ -3799,8 +3809,9 @@ impl Translator<'_, '_> {
                     }
                 }
             }
-            // spec 015 FR46: a small number has no reference count.
-            Instr::Inc { x, .. } | Instr::Dec { x, .. } if self.facts.small.contains_key(x) => {}
+            // spec 015 FR46: a small number has no reference count, and what a literal leaves is one.
+            Instr::Inc { x, .. } | Instr::Dec { x, .. }
+                if self.facts.small.contains_key(x) || self.asks.of(*x).is_some() => {}
             Instr::Inc { x, n, check, .. } => {
                 let o = self.get(*x);
                 self.inc(o, *n, *check);
