@@ -705,8 +705,9 @@ pub(crate) struct Vk<
     exceptions: bool,
     /// Every binder opens a local ([`Vk::open_binder_var`]): the check that builds an exception again.
     holes_off: bool,
-    /// The locals of a query that have no type ([`Vk::stranger`]).
-    strangers: Vec<(V, Stranger)>,
+    /// The locals that have no type ([`Vk::stranger`]), each with the term that it stands for: a query's, and those of no binder in a declaration's
+    /// own terms ([`Vk::of_no_binder`]).
+    strangers: Vec<(V, Stranger, ExprId)>,
     /// Bumped when a check depends on the universe parameters in scope.
     scoped: u64,
     /// The levels [`Vk::check_level`] found to name only universe parameters of the list it
@@ -1234,6 +1235,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         // By the constant's name, and another session's constant of the name may have others.
         self.lparams.clear();
         self.lctx.restart();
+        self.strangers.clear();
         self.budget = u64::MAX;
         self.budget_hit = false;
         self.dirty[D_EVAL_OPEN].clear(&mut self.eval_open[..], |e| e.0 = u32::MAX);

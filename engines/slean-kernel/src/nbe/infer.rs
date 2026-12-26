@@ -310,7 +310,12 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
     /// What the local `v` is of a query's that have no type.
     pub(super) fn stranger(&self, v: V) -> Option<Stranger> {
         let mut found = self.strangers.iter();
-        found.find(|&&(x, _)| x == v).map(|&(_, kind)| kind)
+        found.find(|s| s.0 == v).map(|s| s.1)
+    }
+
+    /// What the term is that `v` stands for, where it's of no binder.
+    pub(super) fn its_term(&self, v: V) -> Option<ExprId> {
+        self.strangers.iter().find(|s| s.0 == v).map(|s| s.2)
     }
 
     /// Refuses `v` when its term holds a variable of no binder: the first thing Lean's
@@ -334,7 +339,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
 
     /// The query's variables of no binder.
     pub(super) fn loose_vars(&self) -> impl Iterator<Item = V> + '_ {
-        let loose = |s: &&(V, Stranger)| s.1 == Stranger::LooseVar;
+        let loose = |s: &&(V, Stranger, ExprId)| s.1 == Stranger::LooseVar;
         self.strangers.iter().filter(loose).map(|s| s.0)
     }
 

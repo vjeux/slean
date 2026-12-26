@@ -2237,7 +2237,7 @@ mod tests {
     fn a_landing_waits_for_one_short_list() {
         let list: Vec<&str> = rows(|w| w == Merge).map(|(_, row, _)| row).collect();
         let without = list.iter().filter(|r| needs(r) == Needs::None).count();
-        assert_eq!((list.len(), without), (31, 14), "{list:?}");
+        assert_eq!((list.len(), without), (33, 14), "{list:?}");
         assert!(!list.iter().any(|row| counts(row)), "{list:?}");
         for row in [
             "crate-tests",

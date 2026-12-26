@@ -11,7 +11,7 @@ use crate::reader::read_file_with;
 use crate::{FLAGS, LEAN_SHORT_VERSION, RegionView};
 use slean_base::sync::OnceLock;
 use slean_olean::header::Header;
-use slean_olean::writer::{Compactor, base_address};
+use slean_olean::writer::{Compactor, Cut, base_address};
 use slean_rt::lean::*;
 use std::ffi::{CStr, c_void};
 use std::io::Write;
@@ -262,6 +262,9 @@ pub fn module_files<'a>(
     // SAFETY: `key` is a `Name` (its callers' type says so) and lives for the call.
     let mut st = unsafe { new_state(raw(key), Vec::new(), false) };
     st.compactor.share_mpz = true;
+    if slean_base::debug("write-in-pieces") {
+        st.compactor.cut = Cut::Always(5, 1 << 16);
+    }
     let file = |(path, data): (String, &lean_obj::Obj)| {
         slean_rt::observe::outside().is(|| slean_base::observe::Event::Mutate {
             what: "write",

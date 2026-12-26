@@ -736,7 +736,10 @@ mod tests {
         let job = Obj::new_ctor(0, [task, Obj::boxed(0), name("")], 1).finish();
         let none = Obj::boxed(1);
         let jobs = slean_rt::containers::tree_map::raw::insert(&key_cmp, none, key.clone(), job);
-        let store = lean_obj::monad::LeanRef::alloc(jobs).as_obj().clone();
+        // (a `Std.Mutex`: the cell, and what it's locked by)
+        let jobs = lean_obj::monad::LeanRef::alloc(jobs).as_obj().clone();
+        let lock = lean_types::externs::lean_std::sync::mutex::base_mutex_new();
+        let store = Obj::new_ctor(0, [jobs, lock], 0).finish();
         let (holds, is_held) = channel();
         let (found, is_found) = channel();
         let other = slean_base::thread::spawn(move || {

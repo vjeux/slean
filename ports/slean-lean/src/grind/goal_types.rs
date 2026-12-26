@@ -659,7 +659,7 @@ pub fn copy_parents_to(g: &mut GoalM<'_>, parents: &ParentSet, root: &Expr) -> R
     Ok(())
 }
 
-/// `mkENodeCore e interpreted ctor generation funCC`: a fresh singleton class for `e`.
+/// `mkENodeCore e interpreted ctor generation funCC`: a fresh singleton class for `e`, which may have a node already.
 pub fn mk_enode_core(
     g: &mut GoalM<'_>,
     e: Expr,
@@ -672,9 +672,7 @@ pub fn mk_enode_core(
     let gmt = g.with_state(|goal| gmt(goal));
     let generation = generation.to_u64().unwrap_or(u64::MAX);
     with_egraph_mut(g, |eg| {
-        if eg.core.find(e.as_obj().addr()).is_none() {
-            eg.mk_node(e, interpreted, ctor, generation, gmt, fun_cc, diag);
-        }
+        eg.mk_node(e, interpreted, ctor, generation, gmt, fun_cc, diag);
     });
     Ok(())
 }

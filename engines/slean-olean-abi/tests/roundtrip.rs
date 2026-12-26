@@ -351,6 +351,120 @@ fn a_module_s_part_holds_equal_big_numbers_once() {
     let _ = std::fs::remove_dir_all(file.parent().unwrap());
 }
 
+/// spec 017 FR85: objects in memory, as `lean -o` writes them, give one file whether one thread goes through them or several, in however many
+/// pieces, and however little these may hold: each held once or often, equal ones apart; a thunk and a task with their values. A thunk that
+/// has none yet and an array that waits for its entries are the one thread's: it runs the one once, and asks for the others.
+#[test]
+fn objects_in_memory_in_pieces_are_the_same_file() {
+    use lean_obj::{LArray, Obj, Persistent, Value as _};
+    use slean_olean::writer::Cut;
+    use slean_olean_abi::externs::{new_state, save_part};
+    init();
+    // SAFETY: fresh objects, all kept until the end.
+    unsafe {
+        let ctor = |tag: u32, held: &[*mut lean_object], bytes: u64| {
+            let o = lean_alloc_ctor(tag, held.len() as u32, 8);
+            for (i, &x) in held.iter().enumerate() {
+                lean_inc(x);
+                lean_ctor_set(o, i as u32, x);
+            }
+            lean_ctor_set_uint64(o, 8 * held.len() as u32, bytes);
+            o
+        };
+        let big = || lean_cstr_to_nat(c"123456789012345678901234567890".as_ptr());
+        let (one, text) = (big(), mk_str("shared by many"));
+        let mut all = Vec::new();
+        for i in 0..400u64 {
+            let own = mk_str(&format!("text {}", i % 90));
+            let number = if i % 3 == 0 { one } else { big() };
+            let leaf = ctor(1, &[own, number], i % 7);
+            let last = *all.last().unwrap_or(&text);
+            let pair = ctor(2, &[leaf, if i % 5 == 0 { text } else { last }], i % 2);
+            all.push(match i % 11 {
+                0 => mk_array(&[pair, leaf, lean_box(i as usize), pair]),
+                1 => lean_thunk_pure(pair),
+                2 => lean_task_pure(pair),
+                _ => pair,
+            });
+        }
+        let key = mk_name("InPieces");
+        let write = |data: *mut lean_object, cut: Cut| {
+            let mut st = new_state(key, Vec::new(), false);
+            st.compactor.share_mpz = true;
+            st.compactor.cut = cut;
+            save_part(&mut st, data, false).unwrap()
+        };
+        let data = mk_array(&all);
+        let want = write(data, Cut::Never);
+        for (pieces, room) in [
+            (1, 1 << 30),
+            (3, 1 << 30),
+            (1000, 1 << 30),
+            (17, 5000),
+            (4, 0),
+        ] {
+            let file = write(data, Cut::Always(pieces, room));
+            assert!(file == want, "{pieces} pieces, {room} bytes");
+        }
+        assert!(want.len() > 20_000);
+
+        // a thunk that hasn't run, near the end: nobody runs it but the one thread
+        static RUNS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+        extern "C-unwind" fn run(_: *mut lean_object) -> *mut lean_object {
+            RUNS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+            // SAFETY: a fresh string.
+            unsafe { mk_str("what the thunk gives") }
+        }
+        let thunk = || lean_mk_thunk(lean_alloc_closure(run as *mut c_void, 1, 0));
+        let with = |t: *mut lean_object| {
+            let mut some = all.clone();
+            some.insert(390, t);
+            mk_array(&some)
+        };
+        let runs = || RUNS.load(std::sync::atomic::Ordering::Relaxed);
+        let want = write(with(thunk()), Cut::Never);
+        assert_eq!(runs(), 1);
+        for (i, pieces) in [2, 40, 1000].into_iter().enumerate() {
+            let file = write(with(thunk()), Cut::Always(pieces, 1 << 30));
+            assert!(file == want, "{pieces} pieces");
+            assert_eq!(runs(), i + 2);
+        }
+
+        // an empty array that waits for its entries gets them from whoever put it there, whom the one thread asks; another empty one is what
+        // it is for all threads
+        type Waits = Vec<(usize, Option<std::thread::ThreadId>)>;
+        static WAITS: std::sync::Mutex<Waits> = std::sync::Mutex::new(Vec::new());
+        slean_olean_abi::live::set_empty_array_hook(|addr| {
+            let mut waits = WAITS.lock().unwrap();
+            for (_, asked_by) in waits.iter_mut().filter(|w| w.0 == addr) {
+                *asked_by = Some(std::thread::current().id());
+                let array = addr as *mut lean_object;
+                // SAFETY: the array below, which is never freed.
+                let array: &LArray<Obj> = lean_obj::ffi::borrow(&array);
+                array.fill(&[7, 8].map(|n| Persistent::of(&Obj::boxed(n)).unwrap()));
+            }
+        });
+        let holder = |a: *mut lean_object| with(ctor(3, &[mk_array(&[]), a], 0));
+        let want = write(holder(mk_array(&[lean_box(7), lean_box(8)])), Cut::Never);
+        for pieces in [2, 40, 1000] {
+            let array = LArray::<Obj>::to_fill(2);
+            let addr = array.as_obj().addr();
+            WAITS.lock().unwrap().push((addr, None));
+            let file = write(
+                holder(addr as *mut lean_object),
+                Cut::Always(pieces, 1 << 30),
+            );
+            assert!(file == want, "{pieces} pieces");
+            let (_, asked_by) = WAITS.lock().unwrap().pop().unwrap();
+            assert_eq!(
+                asked_by,
+                Some(std::thread::current().id()),
+                "{pieces} pieces"
+            );
+        }
+    }
+}
+
 /// Fresh objects of every kind round-trip; closures need `allowClosures` (format v3).
 #[test]
 fn fresh_objects_round_trip() {
@@ -968,7 +1082,7 @@ fn live_externals_compact_as_their_replacement() {
             "{err}"
         );
         lean_dec(opaque);
-        // spec 010 FR84: a file with a string that is no text would be refused by whoever imports it
+        // spec 010 FR85: a file with a string that is no text would be refused by whoever imports it
         let odd = lean_mk_string_from_bytes_unchecked(c"a\xff".as_ptr(), 2);
         let err = io_value(lean_compacted_region_save(
             fname2,

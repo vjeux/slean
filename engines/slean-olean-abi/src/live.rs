@@ -2,9 +2,10 @@
 //! the heap, lean4 `src/runtime/compact.cpp`).
 
 use crate::RegionView;
-use slean_olean::writer::{Child, Node, ObjGraph};
+use slean_olean::writer::{Child, Node, ObjGraph, Shared};
 use slean_olean::{Error, Result};
 use slean_rt::lean::*;
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 /// The objects reachable from a root, with the regions whose objects are referenced rather
 /// than copied (sorted by `begin`).
@@ -115,7 +116,7 @@ impl LiveGraph<'_> {
         // readable, and an array's size).
         let (tag, empty_array) = unsafe {
             let tag = lean_ptr_tag(o);
-            (tag, tag == LeanArray && lean_array_size(o) == 0)
+            (tag, tag == LeanArray && array_size(o) == 0)
         };
         if empty_array {
             // spec 017 FR54: an empty array a snapshot refers to (a module's deferred entries, by
@@ -161,8 +162,162 @@ fn err(m: impl Into<String>) -> Error {
     Error::Corrupt(m.into())
 }
 
+/// The object `o` of the kind `tag`, `child` saying what each that it holds is. `None` where that can't say it, and for a kind whose objects do
+/// or hold more than what's in them: a thunk, a task, a promise, a cell, a closure, an external object.
+///
+/// # Safety
+/// `o` is a live object of that kind, that nobody writes into while this reads it.
+#[allow(non_upper_case_globals)]
+unsafe fn plain_node<'a>(
+    o: *mut lean_object,
+    tag: u8,
+    mut child: impl FnMut(*mut lean_object) -> Option<Child<usize>>,
+) -> Result<Option<Node<'a, usize>>> {
+    // SAFETY: the caller's word. Each kind's words and bytes are read as its layout has them.
+    unsafe {
+        Ok(match tag {
+            0..=LeanMaxCtorTag => {
+                let n = lean_ctor_num_objs(o);
+                let own = slean_rt::object::own_fields(o);
+                let fields: Option<_> = (0..own).map(|i| child(lean_ctor_get(o, i))).collect();
+                let size = lean_object_byte_size(o);
+                let start = 8 + 8 * n as usize;
+                if size < start {
+                    return Err(err(format!("constructor of {size} bytes with {n} fields")));
+                }
+                let scalars = std::slice::from_raw_parts((o as *const u8).add(start), size - start);
+                fields.map(|fields| Node::Ctor {
+                    tag,
+                    fields,
+                    scalars,
+                })
+            }
+            LeanArray => {
+                let p = lean_array_cptr(o);
+                let elements: Option<_> = (0..array_size(o)).map(|i| child(*p.add(i))).collect();
+                elements.map(Node::Array)
+            }
+            LeanScalarArray => {
+                let elem = lean_sarray_elem_size(o);
+                let n = lean_sarray_size(o);
+                let data = std::slice::from_raw_parts(lean_sarray_cptr(o), n * elem as usize);
+                Some(Node::ScalarArray(elem as u8, data))
+            }
+            LeanString => {
+                let sz = lean_string_size(o);
+                let bytes = std::slice::from_raw_parts(lean_string_cstr(o), sz - 1);
+                // (spec 010 FR85: whoever imports the file would refuse all of it)
+                if string_may_be_no_text(o) && std::str::from_utf8(bytes).is_err() {
+                    return Err(err("a string that is no UTF-8 cannot be written to a file"));
+                }
+                Some(Node::String(bytes, lean_string_len(o) as u64))
+            }
+            LeanMPZ => {
+                let m = &*(o as *const mpz_object);
+                let n = m.m_size.unsigned_abs() as usize;
+                let limbs = std::slice::from_raw_parts(m.m_digits, n).to_vec();
+                Some(Node::Mpz(m.m_size < 0, limbs))
+            }
+            _ => None,
+        })
+    }
+}
+
+/// How many elements the array `o` has: all of them are there. (Another thread may give an empty one its elements meanwhile, once:
+/// `LArray::fill`.)
+///
+/// # Safety
+/// `o` is a live array.
+unsafe fn array_size(o: *mut lean_object) -> usize {
+    // SAFETY: a word of the array (the caller's), that is only written by an atomic store while other threads have the array.
+    let size = unsafe { AtomicUsize::from_ptr(std::ptr::addr_of_mut!((*lean_to_array(o)).m_size)) };
+    size.load(Ordering::Acquire)
+}
+
+/// Whether nobody has the object at `id` but what led to it: its count is 1, or -1 where other threads may have it.
+fn held_once(id: usize) -> bool {
+    // SAFETY: a live object, reachable from the root being compacted.
+    let count = unsafe { lean_internal_get_rc(id as *mut lean_object) };
+    matches!(count, 1 | -1)
+}
+
+/// The objects as several threads read them at once, while the one that asked for the file waits for them (spec 017 FR85). None of them is
+/// written meanwhile: a count is one atomic word, and a thunk's or a task's value stays once it's there. What asks one of this module's hooks
+/// or runs a program's code is left to the one thread: an empty array that may stand for entries, an external object, a closure, a thunk or a
+/// task without its value. So is what can change: a cell, a promise.
+struct SeenByAll;
+
+impl Shared for SeenByAll {
+    type Id = usize;
+
+    fn size(&self, id: usize) -> usize {
+        let o = id as *mut lean_object;
+        // SAFETY: a live object, reachable from the root being compacted. Its header and its count of elements are written by nobody.
+        let size = unsafe {
+            match lean_ptr_tag(o) {
+                0..=LeanMaxCtorTag => lean_object_byte_size(o),
+                LeanArray => 24 + 8 * array_size(o),
+                LeanScalarArray => 24 + lean_sarray_size(o) * lean_sarray_elem_size(o) as usize,
+                LeanString => 32 + lean_string_size(o),
+                LeanMPZ => 24 + 8 * (*(o as *const mpz_object)).m_size.unsigned_abs() as usize,
+                _ => 24,
+            }
+        };
+        size.next_multiple_of(8)
+    }
+
+    fn plain(&self, id: usize) -> Result<Option<Node<'_, usize>>> {
+        let o = id as *mut lean_object;
+        let child = |c: *mut lean_object| {
+            if lean_is_scalar(c) {
+                return Some(Child::Scalar(c as usize as u64));
+            }
+            // SAFETY: what a live object holds is live; its header, and an array's size, are written by nobody.
+            let left = unsafe {
+                match lean_ptr_tag(c) {
+                    // (one that waits for its entries: persistent, and with room for them, `LArray::to_fill`)
+                    LeanArray => {
+                        array_size(c) == 0 && lean_is_persistent(c) && lean_array_capacity(c) != 0
+                    }
+                    LeanClosure | LeanExternal => true,
+                    _ => false,
+                }
+            };
+            (!left).then_some(Child::Obj(c as usize))
+        };
+        let there = |value: *mut lean_object| (!value.is_null()).then(|| child(value)).flatten();
+        // SAFETY: a live object, reachable from the root being compacted.
+        unsafe {
+            Ok(match lean_ptr_tag(o) {
+                LeanThunk => {
+                    there((*lean_to_thunk(o)).m_value.load(Ordering::Acquire)).map(Node::Thunk)
+                }
+                LeanTask => {
+                    there((*lean_to_task(o)).m_value.load(Ordering::Acquire)).map(Node::Task)
+                }
+                tag => plain_node(o, tag, child)?,
+            })
+        }
+    }
+
+    fn held_once(&self, id: usize) -> bool {
+        held_once(id)
+    }
+}
+
 impl ObjGraph for LiveGraph<'_> {
     type Id = usize;
+
+    /// (What stands for an external object is held by [`Replacements`] alone, and led to by all that hold that one.)
+    fn held_once(&self, id: usize) -> bool {
+        self.replacements.borrow().is_empty() && held_once(id)
+    }
+
+    /// (Where a region refers to what lies elsewhere, the one thread looks for each object there.)
+    fn shared(&self) -> Option<&dyn Shared<Id = usize>> {
+        let elsewhere = !self.deps.is_empty() || PACK_REF_HOOK.get().is_some();
+        (!elsewhere).then_some(&SeenByAll)
+    }
 
     fn node(&self, id: usize) -> Result<Node<'_, usize>> {
         let o = id as *mut lean_object;
@@ -170,50 +325,10 @@ impl ObjGraph for LiveGraph<'_> {
         // compactor only reads it.
         unsafe {
             let tag = lean_ptr_tag(o);
+            if let Some(node) = plain_node(o, tag, |c| Some(self.child(c)))? {
+                return Ok(node);
+            }
             Ok(match tag {
-                0..=LeanMaxCtorTag => {
-                    let n = lean_ctor_num_objs(o);
-                    let own = slean_rt::object::own_fields(o);
-                    let fields = (0..own).map(|i| self.child(lean_ctor_get(o, i))).collect();
-                    let size = lean_object_byte_size(o);
-                    let start = 8 + 8 * n as usize;
-                    if size < start {
-                        return Err(err(format!("constructor of {size} bytes with {n} fields")));
-                    }
-                    let scalars =
-                        std::slice::from_raw_parts((o as *const u8).add(start), size - start);
-                    Node::Ctor {
-                        tag,
-                        fields,
-                        scalars,
-                    }
-                }
-                LeanArray => {
-                    let n = lean_array_size(o);
-                    let p = lean_array_cptr(o);
-                    Node::Array((0..n).map(|i| self.child(*p.add(i))).collect())
-                }
-                LeanScalarArray => {
-                    let elem = lean_sarray_elem_size(o);
-                    let n = lean_sarray_size(o);
-                    let data = std::slice::from_raw_parts(lean_sarray_cptr(o), n * elem as usize);
-                    Node::ScalarArray(elem as u8, data)
-                }
-                LeanString => {
-                    let sz = lean_string_size(o);
-                    let bytes = std::slice::from_raw_parts(lean_string_cstr(o), sz - 1);
-                    // (spec 010 FR84: whoever imports the file would refuse all of it)
-                    if string_may_be_no_text(o) && std::str::from_utf8(bytes).is_err() {
-                        return Err(err("a string that is no UTF-8 cannot be written to a file"));
-                    }
-                    Node::String(bytes, lean_string_len(o) as u64)
-                }
-                LeanMPZ => {
-                    let m = &*(o as *const mpz_object);
-                    let n = m.m_size.unsigned_abs() as usize;
-                    let limbs = std::slice::from_raw_parts(m.m_digits, n).to_vec();
-                    Node::Mpz(m.m_size < 0, limbs)
-                }
                 // Compacting a thunk forces it, and a task waits for it, as in Lean.
                 LeanThunk => Node::Thunk(self.child(lean_thunk_get(o))),
                 LeanTask => Node::Task(self.child(slean_rt::task::task_value(o))),

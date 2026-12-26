@@ -1,7 +1,7 @@
 //! slean_lean::env::fs_view: what an import knows of the files it reads (spec 044 FR22).
 
 use slean_lean::env::fs_view::{
-    Import, begin_import_in, current_epoch, exists, file_id, is, is_dir, now, pack, real,
+    Import, begin_import_in, epoch, exists, file_id, is, is_dir, now, pack, real,
 };
 use std::path::{Path, PathBuf};
 
@@ -48,7 +48,7 @@ fn an_import_is_answered_by_nothing_before_it_began() {
                     for _ in 0..200_000 {
                         let before = IMPORT_CLOCK.load(std::sync::atomic::Ordering::Acquire);
                         begin_import_in(Vec::new());
-                        assert!(current_epoch() > Some(before));
+                        assert!(epoch() > Some(before));
                     }
                 });
             }
@@ -502,6 +502,69 @@ fn concurrent_sessions_share_dir_and_root_lookups_without_epoch_thrash() {
         );
     });
 
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+/// spec 044 FR22: an import asks once in which directory of the search path a package lies, whichever of its threads asks. One that's
+/// put into an earlier directory while it runs is the next import's, and a program's at once. (These directories were written to a moment
+/// ago, so that a file missing in their listing is asked for by itself: asked again, the import would find the one put there since.) That
+/// none has it isn't remembered, nor what was so of another search path.
+#[test]
+fn an_import_asks_once_where_a_package_lies() {
+    use lean_obj::LString;
+    use lean_types::init::prelude::{Name, NameApi as _};
+    use lean_types::init::system::file_path::{FilePath, FilePathApi as _};
+    use lean_types::{List, ListApi as _, OptionApi as _};
+    use slean_lean::data::util::path::{find_olean_on, find_with_ext};
+    let name = |m: &str| {
+        m.split('.').fold(Name::anonymous(), |n, part| {
+            Name::str(n, LString::new(part))
+        })
+    };
+    let root = scratch("packages");
+    let dirs = ["first", "second", "third"].map(|d| root.join(d));
+    let path = |dirs: &[PathBuf]| {
+        let dir = |d: &PathBuf| FilePath::mk(LString::new(d.to_str().unwrap()));
+        List::from_vec(dirs.iter().map(dir).collect())
+    };
+    for d in &dirs {
+        std::fs::create_dir_all(d).unwrap();
+    }
+    put(&dirs[2].join("P.olean"), b"");
+    let found = |dirs: &[PathBuf], m: &str| {
+        let olean = find_olean_on(&path(dirs), &name(m)).ok()?;
+        Some(PathBuf::from(olean.to_string().as_str()))
+    };
+    in_session(|| {
+        begin_import_in(dirs.to_vec());
+        assert_eq!(found(&dirs, "P.A"), Some(dirs[2].join("P/A.olean")));
+        assert_eq!(found(&dirs, "Q.A"), None);
+        put(&dirs[0].join("P.olean"), b"");
+        put(&dirs[1].join("Q.olean"), b"");
+        // the import: the one that it was told, on each of its threads; and the package that nobody had, where it is now
+        let session = lean_obj::session::current().unwrap();
+        std::thread::scope(|s| {
+            for _ in 0..4 {
+                let (session, found, dirs) = (session.clone(), &found, &dirs);
+                s.spawn(move || {
+                    let there = session.run(|| found(dirs, "P.B.C")).unwrap();
+                    assert_eq!(there, Some(dirs[2].join("P/B/C.olean")));
+                });
+            }
+        });
+        assert_eq!(found(&dirs, "Q.A"), Some(dirs[1].join("Q/A.olean")));
+        // another search path of the same import, and the first one again
+        assert_eq!(found(&dirs[..2], "P.A"), Some(dirs[0].join("P/A.olean")));
+        assert_eq!(found(&dirs[1..], "P.A"), Some(dirs[2].join("P/A.olean")));
+        // a program, and the next import
+        let program = find_with_ext(path(&dirs), &LString::new("olean"), name("P.A")).unwrap();
+        assert_eq!(
+            program.get().unwrap().to_string().as_str(),
+            dirs[0].join("P/A.olean").to_str().unwrap()
+        );
+        begin_import_in(dirs.to_vec());
+        assert_eq!(found(&dirs, "P.A"), Some(dirs[0].join("P/A.olean")));
+    });
     let _ = std::fs::remove_dir_all(&root);
 }
 
