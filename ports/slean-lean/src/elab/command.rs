@@ -1324,14 +1324,18 @@ impl crate::env::extra_mod_uses::ExtraModUseHost for CmdExtraModUseHost<'_, '_> 
             s.with_env(env)
         });
     }
+    fn host_traces(&mut self, cls: &Name) -> CommandResult<bool> {
+        use lean_types::lean::elab::command::scope::ScopeApi as _;
+        let opts = get_scope(self.0)?.opts().clone();
+        let traces = crate::elab::command_linters::is_tracing_enabled_for;
+        Ok(traces(&opts, cls))
+    }
     fn host_trace(
         &mut self,
         cls: &Name,
         msg: &dyn Fn() -> lean_types::lean::message::MessageData,
     ) -> CommandResult<()> {
-        use lean_types::lean::elab::command::scope::ScopeApi as _;
-        let opts = get_scope(self.0)?.opts().clone();
-        if crate::elab::command_linters::is_tracing_enabled_for(&opts, cls) {
+        if self.host_traces(cls)? {
             crate::elab::syntax::add_trace_cmd(self.0, cls, msg())?;
         }
         Ok(())

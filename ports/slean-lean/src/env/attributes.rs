@@ -3,7 +3,9 @@
 //! imported entries (sorted by `Name.quickLt`, so binary-searched) and their local states.
 //! Registration, the attribute table and `add`/`erase` stay Lean's.
 
-use crate::env::environment::{get_module_entries, get_module_idx_for_q, persistent_get_state};
+use crate::env::environment::{
+    ext_key, get_module_entries, get_module_idx_for_q, persistent_get_state,
+};
 use lean_obj::{LArray, Obj, Value};
 use lean_types::init::prelude::{Inhabited, InhabitedApi, Name};
 use lean_types::lean::attributes::{
@@ -104,8 +106,7 @@ pub fn has_tag(attr: &TagAttribute, env: LeanEnvironment, decl: Name) -> bool {
             // spec 031 FR99: a read of the key `decl` only (whether the local state holds it), as
             // `TagDeclarationExtension.isTagged` records its reads (slean-env's env_extension).
             if slean_record::active() {
-                let name = lean_types::compat::env_ext_name(ext.to_env_extension());
-                slean_record::keyed::read(slean_record::keyed::ext_fp(&name), decl);
+                slean_record::keyed::read(ext_key(ext.to_env_extension()), decl);
             }
             let s = slean_record::unrecorded(|| local_state(inst(), ext, env, decl));
             TreeSet::<Name>::cast_ref(&s).contains(quick_cmp, decl)
@@ -249,8 +250,7 @@ pub fn get_value(
         None => {
             // spec 031 FR99: a read of the key `decl` only, as `TagAttribute.hasTag` records it.
             if slean_record::active() {
-                let name = lean_types::compat::env_ext_name(ext.to_env_extension());
-                slean_record::keyed::read(slean_record::keyed::ext_fp(&name), decl);
+                slean_record::keyed::read(ext_key(ext.to_env_extension()), decl);
             }
             let s = slean_record::unrecorded(|| local_state(state_inst(), ext, env, decl));
             TreeMap::<Name, Obj>::cast_ref(&s)
@@ -685,10 +685,7 @@ pub fn enum_set_value(
     } else if {
         // spec 031 FR99: a read of the key `decl` only (whether it has a value already).
         if slean_record::active() {
-            slean_record::keyed::read(
-                slean_record::keyed::ext_fp(&lean_types::compat::env_ext_name(&ee)),
-                &decl,
-            );
+            slean_record::keyed::read(ext_key(&ee), &decl);
         }
         let s = slean_record::unrecorded(|| local_state(state_inst(), &ext, &env, &decl));
         TreeMap::<Name, Obj>::cast_ref(&s)

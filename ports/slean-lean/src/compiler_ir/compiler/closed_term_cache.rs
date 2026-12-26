@@ -64,8 +64,9 @@ pub fn cache_closed_term_name(env: LeanEnvironment, e: Expr, n: Name) -> LeanEnv
 /// name): spec 031 FR99, recorded as a read of that key when it can be fingerprinted (slean-record's
 /// `keyed::read_obj`), else of the whole state.
 fn state_at(env: LeanEnvironment, key: &Obj) -> ClosedTermCache {
-    let ext_fp = slean_record::keyed::ext_fp(&lean_types::compat::env_ext_name(ext()));
-    if slean_record::keyed::read_obj(ext_fp, key) {
+    let recorded = !slean_record::active()
+        || slean_record::keyed::read_obj(crate::env::environment::ext_key(ext()), key);
+    if recorded {
         slean_record::unrecorded(|| state(env))
     } else {
         state(env)

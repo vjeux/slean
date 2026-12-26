@@ -169,6 +169,28 @@ pub fn export_entries_fn(
     OLeanEntries::mk(exported, server, private)
 }
 
+/// `descr`, of the scoped extension over `ext`, where it isn't the one that it was registered with: a program can make itself another,
+/// whose functions make anything of the state. (Asked while a command's reads are recorded.)
+fn own_descr<'a, T: Value>(ext: &T, descr: &'a Descr) -> Option<&'a Obj> {
+    if !slean_record::active() {
+        return None;
+    }
+    let same = |e: &&Ext| e.ext().as_obj().ptr_eq(ext.as_obj());
+    let exts = registered();
+    let known = exts.iter().map(Ext::cast_ref).find(same);
+    match known.is_some_and(|e| e.descr().as_obj().ptr_eq(descr.as_obj())) {
+        true => None,
+        false => Some(descr.as_obj()),
+    }
+}
+
+/// `scopedEnvExtensionsRef`.
+fn registered() -> LArray<Obj> {
+    let exts = crate::lean_globals::lean::scoped_env_extension::SCOPED_ENV_EXTENSIONS_REF.get();
+    let exts = lean_obj::monad::LeanRef::new(exts.clone());
+    LArray::from_obj(exts.expect("scopedEnvExtensionsRef: an IO.Ref").get())
+}
+
 /// `ScopedEnvExtension.modifyScopes`: applies the stack operation `f` (local to the current
 /// branch, unlogged); when it changes the state in effect and the extension tracks scopes, the
 /// generation is bumped and, with `logWrites`, `changed_decls` are logged.
@@ -196,13 +218,14 @@ fn modify_scopes<H: lean_obj::closure::Held>(
         let s = Stack::from_obj(args.pop().expect("one argument"));
         f(held, s).into_obj()
     });
-    let pext = ext.ext().clone();
+    let (pext, descr) = (ext.ext().clone(), ext.descr().clone());
     drop(ext);
     // The scope operation `op` versions the write (its effect depends only on the state).
     crate::env::environment::record_op_write(
         lean_types::lean::environment::EnvExtension::<Obj>::cast_ref(
             pext.to_env_extension().as_obj(),
         ),
+        own_descr(&pext, &descr),
         &op,
     );
     crate::env::environment::persistent_modify_state(
@@ -398,7 +421,11 @@ pub fn add_local_entry_obj(ext: Ext, env: LeanEnvironment, b: Obj) -> LeanEnviro
     let descr = ext.descr().clone();
     let pext = ext.ext().clone();
     drop(ext);
-    crate::env::environment::look_at_entry(::lean_obj::retype_ref(pext.to_env_extension()), &b);
+    crate::env::environment::look_at_entry(
+        ::lean_obj::retype_ref(pext.to_env_extension()),
+        own_descr(&pext, &descr),
+        &b,
+    );
     let f = Closure::over((descr, b), 1, move |(descr, b), mut args| {
         let s = Stack::from_obj(args.pop().expect("one argument"));
         let (s, stack): (Stack, List<State<Obj>>) = take_field(s, 0);
@@ -636,15 +663,7 @@ pub fn add_imported_continued(
     use lean_obj::closure::decode_est_out;
     use lean_types::lean::environment::{EnvExtensionApi as _, PersistentEnvExtensionApi as _};
     type IoError = lean_types::init::system::io_error::Error;
-    let exts = LArray::<Obj>::from_obj(
-        lean_obj::monad::LeanRef::new(
-            crate::lean_globals::lean::scoped_env_extension::SCOPED_ENV_EXTENSIONS_REF
-                .get()
-                .clone(),
-        )
-        .expect("scopedEnvExtensionsRef: an IO.Ref")
-        .get(),
-    );
+    let exts = registered();
     // (by its index: an extension of another import may have the same name, spec 011 FR30)
     let index = ext.to_env_extension().idx().to_small()?;
     let descr = exts
