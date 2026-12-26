@@ -138,7 +138,11 @@ LEAN_EXPORT lean_object *many_c(lean_object *n) { return lean_nat_add(n, lean_bo
 const MANY_ROOT: &str = "name = \"uses\"\ndefaultTargets = [\"UA\", \"UB\", \"UC\"]\n\n[[require]]\nname = \"many\"\ngit = \"@MANY\"\nrev = \"v1\"\n\n[[lean_lib]]\nname = \"UA\"\n\n[[lean_lib]]\nname = \"UB\"\n\n[[lean_lib]]\nname = \"UC\"\n\n[[lean_exe]]\nname = \"prog\"\nroot = \"Prog\"\n";
 
 /// What slean says where the C code can't be compiled, in the build and where a module calls the code.
-const WHY: &str = "the native part of the package `dep` can't be made here, as `no-such-compiler` isn't installed";
+///
+/// (Lean 4.37.0 tells of a program that isn't there where it starts it, "failed to execute", and no longer by what the child says. slean 1.21.0
+/// doesn't read out of that what is missing: so it says all of it, and not how to install it. The other versions say that `no-such-compiler`
+/// isn't installed.)
+const WHY: &str = "the native part of the package `dep` can't be made here, as its build fails:\n  dep/dep.o: failed to execute 'no-such-compiler': no such file or directory (error code: 2)";
 
 /// A compiler that isn't there.
 const NONE: (&str, &str) = ("DEP_CC", "no-such-compiler");
@@ -427,10 +431,12 @@ pub(super) fn wrong(scratch: &Path, lake: &Path, env: (&str, &str)) -> Result<Ve
     for asked in ["prog", "@dep/Dep:shared"] {
         let o = without.build(&["Use", asked], &[NONE])?;
         let why = "can't call `answer`:";
-        let said = o.err.split(why).chain(o.out.split(why)).skip(1).all(|s| {
-            let lines: Vec<&str> = s.lines().take(4).collect();
-            lines.iter().any(|l| l.contains("no-such-compiler"))
-        });
+        // (what's before the first one is another job's, and which job is shown first is the machine's to say)
+        let each = [&o.err, &o.out]
+            .into_iter()
+            .flat_map(|s| s.split(why).skip(1));
+        let mut each = each.map(|s| s.lines().take(4));
+        let said = each.all(|mut lines| lines.any(|l| l.contains("no-such-compiler")));
         let is_said = says(&o, why) && said && !says(&o, "likely a bug");
         without.holds(
             &format!("without a compiler, beside {asked}"),
@@ -587,9 +593,12 @@ pub(super) fn wrong(scratch: &Path, lake: &Path, env: (&str, &str)) -> Result<Ve
         let o = shared.build(&[], &[NONE])?;
         let said = format!("{}{}", o.out, o.err);
         let ends = |w: &str| said.lines().filter(|l| l.trim_end().ends_with(w)).count();
-        let why = said.matches("the native part of the package `many` can't be made here, as `no-such-compiler` isn't installed").count();
+        let why = WHY
+            .replace("dep/dep.o", "many/own.o")
+            .replace("`dep`", "`many`");
+        let why = said.matches(&why).count();
         // (three notes, and three modules that call it)
-        let is_said = o.code == 1 && why == 6 && ends("its build fails:") == 0;
+        let is_said = o.code == 1 && why == 6 && ends("its build fails:") == 6;
         shared.holds(
             &format!("each library says why, round {round}: {why}"),
             is_said,
