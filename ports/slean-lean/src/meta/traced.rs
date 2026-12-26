@@ -338,6 +338,22 @@ fn shown(on: &mut impl Shows, says: Vec<Piece>) -> Vec<Shown> {
             Piece::Text("") => continue,
             Piece::Text(text) | Piece::Interpolated(text) => of_str(text),
             Piece::Given(text) => message::of_text(&text),
+            Piece::Lines(text) => of_str(&text),
+            Piece::Triples(ts) => {
+                let word = |x: String| message::of_text(&x);
+                // `(a, b)`: `.paren (a ++ "," ++ Format.line ++ b)`
+                let pair = |a, b| {
+                    let line = message::of_format(crate::core::rt::views::Format::line());
+                    let both = crate::m!(a, ",", line, b);
+                    crate::data::vocab::message::message_paren(both)
+                };
+                let ts = ts.into_iter();
+                let ts = ts.map(|(a, b, c)| {
+                    let rest = pair(word(b.to_string()), word(c.to_string()));
+                    pair(word(a.to_string()), rest)
+                });
+                list(ts.collect())
+            }
             Piece::Line => message::of_format(crate::core::rt::views::Format::line()),
             Piece::Term(e) => on.term(e).to_message_data(),
             Piece::Found(e) => e.map_or_else(none, |e| on.term(e).to_message_data()),

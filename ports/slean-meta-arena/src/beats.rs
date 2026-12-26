@@ -85,3 +85,19 @@ pub(crate) const SIMP_APP_M: u64 = 440;
 pub(crate) const APP_HOLE: u64 = 20;
 /// `mkCongrArg` and `mkCongrFun`, by name 40 and 43 with the inferences.
 pub(crate) const CONGR: u64 = 15;
+
+/// `omega`'s `Fact.combo`, of `n` coefficients, its constraint with so many bounds. This and the three below are counts of what
+/// Lean's compiled functions allocate; of 184 random eliminations they give 85 to 95% as a rule and 97.5% at most.
+pub(crate) fn omega_combo(n: usize, bounds: usize) -> u64 {
+    (4 + n + 2 * bounds) as u64
+}
+/// `Fact.tidy`: the first coefficient made positive, or a division. (Lean's compiled code works each out twice.)
+pub(crate) fn omega_tidy(n: usize, bounds: usize) -> u64 {
+    (6 + 2 * (n + bounds)) as u64
+}
+/// `Problem.addConstraint`
+pub(crate) const OMEGA_ADD: u64 = 2;
+/// `Problem.fourierMotzkinData`: a variable, not in `irrelevant` constraints and with so many bounds by the others.
+pub(crate) fn omega_data(irrelevant: usize, bounds: usize) -> u64 {
+    (2 + 2 * irrelevant + 4 * bounds) as u64
+}
