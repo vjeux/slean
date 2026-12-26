@@ -314,6 +314,14 @@ fn is_of(ty: &Expr, name: &Name) -> bool {
     matches!(f.view(), ExprView::Const { decl_name, .. } if decl_name == name)
 }
 
+/// Whether `ty` is `Char`, or `UInt32`, which that is in compiled code: Lean's compiler writes a character's number down as either.
+fn is_character(ty: &Expr) -> bool {
+    let ExprView::Const { decl_name, .. } = ty.view() else {
+        return false;
+    };
+    matches!(decl_name.to_string().as_str(), "Char" | "UInt32")
+}
+
 /// Whether `ty`, which a program says, follows from the type `own` that the value has by itself: they're one type, or `ty` says less of
 /// it, `lcAny` in the place of a type. Where it says more, or something else, that comes from a hypothesis. (Universes say nothing of a
 /// value: a constructor's type has its parameters for them here.)
@@ -325,6 +333,7 @@ fn follows(ty: &Expr, own: &Expr) -> bool {
     let (ty, own) = (head_beta(ty.clone()), head_beta(own.clone()));
     match (ty.view(), own.view()) {
         _ if is_any(&ty) => !is_erased(&own),
+        _ if is_character(&ty) && is_character(&own) => true,
         (ExprView::Const { decl_name: a, .. }, ExprView::Const { decl_name: b, .. }) => a == b,
         (ExprView::Sort { .. }, ExprView::Sort { .. }) => true,
         (ExprView::App { r#fn: f, arg: a }, ExprView::App { r#fn: g, arg: b }) => {
