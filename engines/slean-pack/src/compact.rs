@@ -560,6 +560,9 @@ fn encode_names(b: &[u8], rows: u64) -> Result<Vec<Vec<u8>>> {
                 pre.push((i as u32).wrapping_sub(p.0));
                 strs.push(digits.0);
             }
+            NameView::Num(_, NameNumber::Of(_)) => {
+                return Err(Error::NotExact(format!("name {i}")));
+            }
         }
     }
     Ok(vec![kinds, put_planes(&pre), put_planes(&strs), nums])

@@ -406,9 +406,14 @@ fn a_run_goes_on_from_right_environments_alone() {
 }
 
 /// The modules `all`, each where it is in `dir` and its text, written by `lean`.
-fn write_modules(lean: &std::path::Path, dir: &std::path::Path, all: &[(&str, &str)]) {
+fn write_modules(
+    lean: &std::path::Path,
+    dir: &std::path::Path,
+    all: &[(impl AsRef<str>, impl AsRef<str>)],
+) {
     std::fs::create_dir_all(dir).expect("a directory");
     for (at, text) in all {
+        let (at, text) = (at.as_ref(), text.as_ref());
         let source = dir.join(format!("{at}.lean"));
         std::fs::create_dir_all(source.parent().expect("a file's")).expect("a directory");
         std::fs::write(&source, text).expect("the source");
@@ -550,6 +555,244 @@ fn an_importer_is_told_which_constants_nobody_checked() {
         let says = run(lean, &["Uses.lean"]);
         let told = "'of' depends on axioms: [False.intro]\n";
         assert_eq!(says, told, "{}, after:\n{written}", lean.display());
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// What `lean` with `args` says of the file `text` in `dir`, whose modules it finds.
+fn says_of(lean: &std::path::Path, dir: &std::path::Path, text: &str, args: &[&str]) -> String {
+    std::fs::write(dir.join("Case.lean"), text).expect("the file");
+    let mut c = users_command(lean);
+    c.env("SLEAN_PROOF_CACHE", "0").env("LEAN_PATH", dir);
+    let o = c.current_dir(dir).arg("Case.lean").args(args).output();
+    let o = o.expect("run lean");
+    String::from_utf8_lossy(&[o.stdout, o.stderr].concat()).into_owned()
+}
+
+/// spec 014 FR102: an axiom that some module declares under the name of one of Lean's own isn't told as that one: what rests on it stands in
+/// its place, for whoever imports the module, by slean and by stock Lean. What rests on Lean's own is told as ever. (Worked out by hand.)
+#[test]
+fn an_axiom_under_a_name_of_lean_s_is_told_apart() {
+    let (Some(lean), Some(stock)) = (lean(), slean_test_env::stock_lean()) else {
+        return;
+    };
+    let dir = std::env::temp_dir().join(format!("slean-named-{}", std::process::id()));
+    let boom = "module\npublic import Any\npublic theorem boom : False := anything False\n\
+                public theorem fine : (1 = 1) = True := propext ⟨fun _ => trivial, fun _ => rfl⟩";
+    let modules = [
+        (
+            "Says",
+            "module\nprelude\npublic axiom propext (p : Prop) : p",
+        ),
+        (
+            "Any",
+            "module\nprelude\nimport Says\npublic theorem anything (p : Prop) : p := propext p",
+        ),
+        ("Boom", boom),
+    ];
+    write_modules(&lean, &dir, &modules);
+    let uses = "module\npublic import Boom\npublic theorem more : 1 = 2 := boom.elim\n\
+                #print axioms boom\n#print axioms more\n#print axioms fine";
+    let told = "'boom' depends on axioms: [anything]\n'more' depends on axioms: [anything]\n\
+                'fine' depends on axioms: [propext]\n";
+    for lean in [&lean, &stock.join("bin/lean")] {
+        assert_eq!(says_of(lean, &dir, uses, &[]), told, "{}", lean.display());
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// spec 014 FR102: what a module of Lean's own library names is that library's, also where an import doesn't show how the module got it: `propext` by
+/// a module that isn't loaded, and an `Array` that a constructor names whose module doesn't hand it on. (Worked out by hand, from the modules' import
+/// statements; and stock Lean says the same.)
+#[test]
+fn lean_s_own_modules_mean_lean_s_own_constants() {
+    let (Some(lean), Some(stock)) = (lean(), slean_test_env::stock_lean()) else {
+        return;
+    };
+    let dir = std::env::temp_dir().join(format!("slean-its-own-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).expect("a directory");
+    let axioms =
+        "module\nprelude\nimport Init.Core\nimport Init.Data.UInt.Log2\n#print axioms UInt16.log2";
+    let names = r#"import Lean
+open Lean
+run_meta do
+  let imports : Array Import := #[{ module := `Init }, { module := `Lean.Server.ProtocolOverview }]
+  let env ← importModules imports {} 0 (level := .exported)
+  let mine := env.constants.map₁.fold (init := #[]) fun all n c =>
+    if n.toString.endsWith "RpcRequestOverview.mk" then all.push c else all
+  for c in mine do
+    let value := mkConst c.name (c.levelParams.map Level.param)
+    let d := { name := `again, levelParams := c.levelParams, type := c.type, value, hints := .opaque, safety := .safe }
+    match env.addDeclCore 0 0 (.defnDecl d) none with
+    | .ok _ => IO.println "taken"
+    | .error (.other why) => IO.println why
+    | .error _ => IO.println "refused""#;
+    for lean in [&lean, &stock.join("bin/lean")] {
+        let of = lean.display();
+        let told = "'UInt16.log2' depends on axioms: [propext]\n";
+        assert_eq!(says_of(lean, &dir, axioms, &[]), told, "{of}");
+        assert_eq!(says_of(lean, &dir, names, &[]), "taken\n", "{of}");
+    }
+    // The same library by a link, as `LEAN_SYSROOT` can name it.
+    #[cfg(unix)]
+    {
+        let link = dir.join("link");
+        let root = lean.ancestors().nth(2).expect("a toolchain");
+        std::os::unix::fs::symlink(root, &link).expect("a link");
+        let mut c = users_command(&lean);
+        c.env("LEAN_SYSROOT", &link).current_dir(&dir);
+        std::fs::write(dir.join("Case.lean"), axioms).expect("the file");
+        let o = c.arg("Case.lean").output().expect("run lean");
+        let said = String::from_utf8_lossy(&o.stdout);
+        assert_eq!(said, "'UInt16.log2' depends on axioms: [propext]\n");
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// spec 014 FR102: a module that's only named as one of Lean's library is none, and what it names has to be shown as ever. (Worked out by hand, as
+/// for the same modules by other names: `an_import_made_of_another_one_is_known_by_its_own_modules`.)
+#[test]
+fn a_module_named_as_one_of_lean_s_is_none() {
+    let Some(lean) = lean() else { return };
+    let dir = std::env::temp_dir().join(format!("slean-named-so-{}", std::process::id()));
+    write_modules(&lean, &dir, &about_one("Lake."));
+    let of_one = |by: &str, told: &str| {
+        let text = format!(
+            "module\nimport Lake.{by}\nimport Lake.One\ntheorem of_one : one = 1 := {told}"
+        );
+        says_of(&lean, &dir, &text, &[])
+    };
+    let said = of_one("Told", "told");
+    assert!(said.contains(&not_shown("Lake.")), "{said}");
+    assert_eq!(of_one("Told2", "told2"), "");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// spec 014 FR102: what a module keeps to itself has no line in its list of axioms, so a file that has all of it (`import all`) is told what that
+/// is made of. Where such a constant names something that the file has another one of, it's told as an axiom itself, and so is what can be two
+/// constants. (Worked out by hand: `hid` is made of `Bad`'s `is_one`, by the axiom `Is2.bad`, and `Fine`'s needs none. Where both are imported,
+/// each as an axiom, the file has the one that comes last.)
+#[test]
+fn what_a_module_keeps_to_itself_is_told_by_its_own_names() {
+    let Some(lean) = lean() else { return };
+    let dir = std::env::temp_dir().join(format!("slean-kept-{}", std::process::id()));
+    let one = |n: u8| format!("module\n@[expose] public def one : Nat := {n}");
+    let is_one = |import: &str, proof: &str, more: &str| {
+        format!(
+            "module\nimport {import}\nmeta import Lean\nopen Lean Meta\n{more}run_meta do\n  \
+             let type := mkApp3 (mkConst ``Eq [1]) (mkConst ``Nat) (mkConst `one) (mkRawNatLit 1)\n  \
+             addDecl (.thmDecl {{ name := `is_one, levelParams := [], type, value := {proof} }})\n"
+        )
+    };
+    let fine = is_one(
+        "Is1",
+        "mkApp2 (mkConst ``Eq.refl [1]) (mkConst ``Nat) (mkRawNatLit 1)",
+        "",
+    );
+    let bad = is_one(
+        "Is2",
+        "mkApp2 (mkConst ``False.elim [0]) type (mkConst `Is2.bad)",
+        "public axiom Is2.bad : False\ntheorem isnt' : one = 1 → False := by decide\n",
+    ) + "  addDecl (.thmDecl { name := `isnt, levelParams := [], type := .forallE `h type (mkConst ``False) .default, \
+         value := mkConst ``isnt' })";
+    let keeps = "module\nimport Bad\ntheorem hid : False := isnt is_one";
+    let modules = [
+        ("Is1", one(1)),
+        ("Is2", one(2)),
+        ("Fine", fine),
+        ("Bad", bad),
+        ("Keeps", keeps.into()),
+    ];
+    let modules: Vec<(&str, &str)> = modules.iter().map(|(at, t)| (*at, t.as_str())).collect();
+    write_modules(&lean, &dir, &modules);
+    for (imports, axioms) in [
+        ("import all Keeps", "Is2.bad"),
+        ("import Fine\nimport all Keeps", "is_one"),
+        ("import all Keeps\nimport Fine", "is_one, hid"),
+    ] {
+        let asks = format!("module\n{imports}\npublic theorem x : False := hid\n#print axioms x");
+        let told = format!("'x' depends on axioms: [{axioms}]\n");
+        assert_eq!(says_of(&lean, &dir, &asks, &[]), told, "{imports}");
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// The module `One` declares `one`, `Hands` hands `One` on and has no constant, and `Told` and `Told2` have a theorem about it, `told` and
+/// `told2`, by an import of `Hands` and one of `One` that neither hands on. All of them are named so within `within`.
+fn about_one(within: &str) -> Vec<(String, String)> {
+    let told = |by: &str, name: &str| {
+        format!(
+            "module\nimport {within}{by}\nmeta import Lean\nopen Lean Meta\nrun_meta do\n  \
+             let type := mkApp3 (mkConst ``Eq [1]) (mkConst ``Nat) (mkConst `one) (mkRawNatLit 1)\n  \
+             addDecl (.thmDecl {{ name := `{name}, levelParams := [], type, value := mkConst `one_is }})"
+        )
+    };
+    let one =
+        "module\npublic def one : Nat := 1\npublic theorem one_is : one = 1 := by unfold one; rfl";
+    let of = |(at, text): (&str, String)| (format!("{within}{at}").replace('.', "/"), text);
+    let modules = [
+        ("One", one.into()),
+        ("Hands", format!("module\npublic import {within}One")),
+        ("Told", told("Hands", "told")),
+        ("Told2", told("One", "told2")),
+    ];
+    modules.into_iter().map(of).collect()
+}
+
+/// What the kernel says where the modules that are loaded don't show that `Told` means the `one` of `One`.
+fn not_shown(within: &str) -> String {
+    format!(
+        "'one' can be two constants: the module {within}Told names one that it doesn't hand on, and the module {within}One has one. \
+         If it's the same one, `public import` the module that declares it in {within}Told"
+    )
+}
+
+/// spec 014 FR102, spec 011 FR31: an import that was made of an earlier one's is known by the modules that it read itself, also where they
+/// have no constant more: with `Hands` it's shown what `Told` means by `one`, and without it isn't. (Worked out by hand.)
+#[test]
+fn an_import_made_of_another_one_is_known_by_its_own_modules() {
+    let Some(lean) = lean() else { return };
+    let dir = std::env::temp_dir().join(format!("slean-made-of-{}", std::process::id()));
+    write_modules(&lean, &dir, &about_one(""));
+    let ask = |text: &str| format!("{{\"cmd\": {}}}", quoted(text));
+    let without = "module\nimport Told\nimport One\n";
+    let of_one = "theorem of_one : one = 1 := told";
+    let asks = [
+        ask(&format!("{without}theorem right : True := trivial")),
+        ask(&format!("{without}import Hands\n{of_one}")),
+        ask(&format!("{without}{of_one}")),
+    ];
+    let asks: Vec<&str> = asks.iter().map(|a| &**a).collect();
+    let said = repl(&lean, &dir, &asks);
+    let is_refused: Vec<bool> = said.iter().map(|a| a.contains(&not_shown(""))).collect();
+    assert_eq!(is_refused, [false, false, true], "{said:?}");
+    let is_right = |a: &String| !a.contains("\"messages\"");
+    assert!(said[..2].iter().all(is_right), "{said:?}");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// spec 014 FR102, spec 043 FR25: a run that goes on from a snapshot knows what each module shows as the run that saved it did, also of one
+/// that it has whole (`import all`). (Worked out by hand: `One` shows `one`, so that's what `Told2` means, and of `Told` nothing says it.)
+#[test]
+fn a_snapshot_s_modules_show_what_the_import_s_did() {
+    let Some(lean) = lean() else { return };
+    let dir = std::env::temp_dir().join(format!("slean-shown-{}", std::process::id()));
+    write_modules(&lean, &dir, &about_one(""));
+    for one in ["import all One", "import One"] {
+        for (told, by) in [("told2", "Told2"), ("told", "Told")] {
+            let first = format!("module\n{one}\nimport {by}\ntheorem right : True := trivial");
+            let then = format!("{first}\ntheorem of_one : one = 1 := {told}");
+            for saves in ["--incr-save=Case.incr", "--incr-header-save=Case.incr"] {
+                let _ = std::fs::remove_file(dir.join("Case.incr"));
+                assert_eq!(says_of(&lean, &dir, &first, &[saves]), "", "{first}");
+                let alone = says_of(&lean, &dir, &then, &[]);
+                let loaded = says_of(&lean, &dir, &then, &["--incr-load=Case.incr"]);
+                assert_eq!(alone, loaded, "{saves}, {then}");
+                let is_refused = alone.contains(&not_shown(""));
+                assert_eq!(is_refused, by == "Told", "{alone}");
+                assert_eq!(alone.is_empty(), !is_refused, "{alone}");
+            }
+        }
     }
     let _ = std::fs::remove_dir_all(&dir);
 }

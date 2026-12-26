@@ -33,8 +33,10 @@ pub trait Carry<F: Form, G: Form> {
 
     /// The name `n` there.
     fn name(&mut self, f: &F, g: &mut G, n: F::Name) -> Result<G::Name, Self::Stop>;
-    /// The term has the constant, or the structure type, `n`, which is `to` there.
-    fn names(&mut self, _n: F::Name, _to: G::Name) {}
+    /// The constant, or the structure type, `n` there.
+    fn constant(&mut self, f: &F, g: &mut G, n: F::Name) -> Result<G::Name, Self::Stop> {
+        self.name(f, g, n)
+    }
     /// The bound variable `i` there.
     fn bvar(&mut self, g: &mut G, i: F::Index) -> Result<G::Index, Self::Stop>;
     /// The field `i` of a projection there.
@@ -188,8 +190,7 @@ fn node<F: Form, G: Form, C: Carry<F, G>>(
             View::Let(c.name(f, g, n)?, done(0), done(1), done(2), nondep)
         }
         View::Const(n, ls) => {
-            let to = c.name(f, g, n)?;
-            c.names(n, to);
+            let to = c.constant(f, g, n)?;
             let mut us: SmallVec<[G::Level; 4]> = SmallVec::new();
             for l in f.levels(ls) {
                 us.push(level(f, g, l, c)?);
@@ -207,8 +208,7 @@ fn node<F: Form, G: Form, C: Carry<F, G>>(
             None => return Ok(None),
         },
         View::Proj(s, i, _) => {
-            let to = c.name(f, g, s)?;
-            c.names(s, to);
+            let to = c.constant(f, g, s)?;
             View::Proj(to, c.field(g, i)?, done(0))
         }
     }))
