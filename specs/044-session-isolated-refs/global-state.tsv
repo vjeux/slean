@@ -2633,11 +2633,8 @@ slean-leanobj	port	CURRENT_INIT_MODULE	thread-local	thread	the state of the call
 slean-meta-arena	crate	TRACE	thread-local	thread	this thread's debug trace lines, while a trace is asked for
 slean-rt-core	init_watch	WATCH	thread-local	thread	the state of the call running on this thread, set on entry and restored or cleared when it returns (the thread's watch while watching_writes runs)
 slean-base	mem::footprints_registry	R	lock	immutable	the import census's registry of process-wide structures' footprints: their names and functions (function pointers, each registered once), no value of any session
-slean-base	natives	AFTER	lock	immutable	what runs once the first of slean's initializers has returned, in a program with a shim (spec 035 FR10): registered as the program starts, taken before any session
 slean-base	natives	BEFORE_FOREIGN	once	immutable	registered once at the start, the same function whatever ran before (spec 017 FR72)
 slean-base	natives	FOREIGN	atomic	process	a library loaded is the whole process's, its code run by any session: set once one is, never cleared (spec 043 FR20)
-slean-base	natives	RUNNING	atomic	immutable	how many of slean's initializers run, one within another, as a program with a shim starts (spec 035 FR10): counted before any session
-slean-base	natives	WAITS	atomic	immutable	whether something waits for slean's initializers (spec 035 FR10): set as a program starts, cleared before any session
 slean-base	natives::note_foreign_code	ONCE	once	process	a library loaded is the whole process's: what waited for its code is made once, for every session (spec 017 FR72)
 slean-base	session_cache	CACHE_CLEARERS	thread-local	immutable	spec 003 FR22's bookkeeping: the reset functions of the session caches this thread used (function pointers, no value of any session)
 slean-base	session_cache	CACHE_OWNER	thread-local	immutable	spec 003 FR22's bookkeeping: the session whose work this thread's session caches hold values of, and how often it changed; a cache read gives the bound session's value whatever ran before
@@ -2703,7 +2700,6 @@ slean-lean	env::safe_exponentiation::check_exponent	THRESHOLD	static	immutable	g
 slean-lean	sym::bv_decide::normalize	EPR_DETECT_PASS	static	immutable	global! reader of l_Lean_Meta_Tactic_BVDecide_EPR_eprDetectPass: a builtin global its module initializer stores once, in the pristine phase
 slean-lean	env::module_data::taken_in_imports	T	lock	immutable	spec 015 FR73: the names of an import's modules another module took, by the address of the map the import made, noted anew by every import that makes one there: the same whatever ran before
 slean-lean	parser::safe::extension::is_unused_parser	RUNS	once	immutable	the address of one function of this program's: the same whatever ran before
-slean-leanobj	port::shim_constants_table	TABLE	once	process	a symbol of the program's own, or none (spec 035 FR10): looked up once, the same whatever ran before
 slean-rt-core	process::Held::class	C	once	immutable	an external class, registered once: the same descriptor whatever ran before
 slean-test-env	tools::users_command	SAID	once	process	whether this process, a check or a test, has said which of slean's switches it doesn't pass on (spec 004 FR88)
 slean-lean	env::pack_read::region_of	ALL	lock	process	the process's memory for the proofs of each version of a pack's file, or that they're made at the import (spec 017 FR83): what's read there is the pack's, whoever asks

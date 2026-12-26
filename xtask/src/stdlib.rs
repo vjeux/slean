@@ -553,15 +553,17 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
         .collect();
     let own_shared = own_shared
         .then(|| {
+            let dir = self::bin_dir(&own_shared_target(&target), profile, &features);
+            let library = dir.join(OWN_SHARED);
             let mut c = own_shared_command(&cargo, &target, (profile, &features), &pgo);
             c.current_dir(&root)
                 .arg(format!("linker={}", linker_wrapper.display()))
                 .envs(wrapper.iter().map(|(k, v)| (*k, v.as_str())))
                 .envs(elsewhere.iter().map(|(k, v)| (k, v)))
                 .envs(wrapper_cc.iter().map(|c| (crate::shared_lib::CC_ENV, c)))
+                .env(crate::shared_lib::KEEP_ENV, &library)
                 .env("SLEAN_INTERNAL_LINK_ARGS", &link_file);
-            let dir = own_shared_target(&target);
-            OwnShared::start(c, &self::bin_dir(&dir, profile, &features), &root, &cargo)
+            OwnShared::start(c, library, &root, &cargo)
         })
         .transpose()?;
     let started = std::time::SystemTime::now();
@@ -589,8 +591,9 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
         return own_shared.map_or(Ok(()), |library| library.finish().map(drop));
     }
     // spec 035 FR10: a binary cargo did not relink (nothing changed) kept the library its link
-    // wrote; a library missing or older than the binary (a build before the wrapper) is written by
-    // one more link of the binary, its package's source touched so that cargo relinks it.
+    // wrote; a library missing or older than the binary (a build before the wrapper), or that isn't of
+    // this binary's link (FR50), is written by one more link of the binary, its package's source touched
+    // so that cargo relinks it.
     if let Some(shared) = &shared_out {
         let mtime = |p: &Path| std::fs::metadata(p).and_then(|m| m.modified()).ok();
         // (for macOS rustc strips the binary once its linker, and so the library, is done: every build made both twice)
@@ -601,7 +604,8 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
             (Some(s), Some(e)) => s < e,
             _ => true,
         };
-        if built.iter().any(|(exe, _)| stale(exe)) {
+        let own = |exe: &Path| crate::whole_library::is_kept(shared, exe);
+        if built.iter().any(|(exe, _)| stale(exe) || !own(exe)) {
             touched(&root.join("engines/slean-cli/src/main.rs"))?;
             for (name, a, b) in &steps {
                 let (ok, _) = build(a, b)?;
@@ -749,6 +753,16 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
                 entry.display()
             ),
         }
+    }
+    // spec 035 FR50: (a checked build has the usual toolchain's library, which is whole)
+    if let Some(library) = shared.filter(|_| !(memcheck || asan)) {
+        let host = is_elsewhere().then(|| args.value("library-from")).flatten();
+        let cc = if made_for().is_windows() {
+            clang(&args)?
+        } else {
+            String::new()
+        };
+        crate::whole_library::complete(&library, &toolchain, host.map(Path::new), &cc)?;
     }
     eprintln!(
         "toolchain: {} (`elan toolchain link slean {}`, then `lean +slean` / `lake +slean`)",
@@ -1035,11 +1049,17 @@ fn own_shared_target(target: &Path) -> PathBuf {
     target.join("shared")
 }
 
+/// The file that cargo makes of the package `slean-shared`.
+const OWN_SHARED: &str = "libslean_shared.so";
+
 /// spec 035 FR10: what such a build needs besides its binary: libleanshared ([`own_shared_command`]) and the static runtime
 /// ([`build_rt_static`]).
 struct OwnShared {
+    command: Command,
     build: std::process::Child,
     library: PathBuf,
+    /// What's touched so that cargo links it again.
+    source: PathBuf,
     /// The static runtime's build, where it runs beside too.
     runtime: Option<slean_base::thread::JoinHandle<Result<PathBuf, String>>>,
 }
@@ -1054,12 +1074,12 @@ fn group(build: &std::process::Child) -> i32 {
 const BUILD: u64 = 24 * slean_oracle::room::GIB;
 
 impl OwnShared {
-    /// Starts it, whose library `build` leaves in `dir`: beside the binary's build where the machine has the memory and the
+    /// Starts it, `build`, which makes `library`: beside the binary's build where the machine has the memory and the
     /// processors for both, whose longest part is one crate each, and before it elsewhere (GitHub's runners). (Each of the
     /// three has a target directory of its own, so that none waits for Cargo's lock of another's.)
     fn start(
-        mut build: Command,
-        dir: &Path,
+        mut command: Command,
+        library: PathBuf,
         root: &Path,
         cargo: &str,
     ) -> Result<OwnShared, String> {
@@ -1071,22 +1091,29 @@ impl OwnShared {
         );
         // (with what it starts, it ends with this process)
         process::install_signal_handlers();
-        let build = util::own_process_group(&mut build).spawn();
-        let build = build.map_err(|e| format!("{cargo}: {e}"))?;
-        process::track_group(group(&build));
+        let build = Self::begun(&mut command)?;
         let runtime = beside.then(|| {
             let (cargo, root) = (cargo.to_string(), root.to_path_buf());
             slean_base::thread::spawn(move || build_rt_static(&cargo, &root, false))
         });
         let mut this = OwnShared {
+            command,
             build,
-            library: dir.join("libslean_shared.so"),
+            library,
+            source: root.join("engines/slean-shared/src/lib.rs"),
             runtime,
         };
         if !beside {
             this.wait()?;
         }
         Ok(this)
+    }
+
+    fn begun(command: &mut Command) -> Result<std::process::Child, String> {
+        let build = util::own_process_group(command).spawn();
+        let build = build.map_err(|e| format!("{}: {e}", command.get_program().display()))?;
+        process::track_group(group(&build));
+        Ok(build)
     }
 
     fn wait(&mut self) -> Result<(), String> {
@@ -1100,6 +1127,12 @@ impl OwnShared {
     /// The library, once it's there, and the runtime if that's made too.
     fn finish(mut self) -> Result<(PathBuf, Option<PathBuf>), String> {
         self.wait()?;
+        // (cargo gave out one of an earlier build, whose link isn't there any more, FR50)
+        if !crate::whole_library::is_kept(&self.library, &self.library) {
+            touched(&self.source)?;
+            self.build = Self::begun(&mut self.command)?;
+            self.wait()?;
+        }
         let runtime = self.runtime.take().map(|t| t.join().unwrap());
         eprintln!("libleanshared: {}", self.library.display());
         Ok((self.library.clone(), runtime.transpose()?))
@@ -1761,7 +1794,7 @@ fn win_symtab_source(syms: &BTreeSet<String>) -> String {
 /// spec 035 FR11: generates `win_symtab.c` -> `win_symtab.o` containing a sorted table of every
 /// Lean/C ABI symbol linked into `slean.exe` (excluding `hidden` all-Rust forwarders), exported via
 /// one PE function `__declspec(dllexport) void *slean_win_symtab_lookup(const char *name)`.
-fn build_win_symtab(
+pub(crate) fn build_win_symtab(
     cc: &str,
     out: &Path,
     archives: &[PathBuf],

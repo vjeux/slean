@@ -60,6 +60,7 @@ mod perf_map;
 mod places;
 pub mod plugin;
 mod registers;
+pub mod rest;
 pub mod shim;
 mod small;
 mod stack_alloc;
@@ -5211,7 +5212,7 @@ mod runtime_import_tests {
         "lean_mk_string",
         "lean_run_main",
         "lean_setup_args",
-        "slean_note_shim",
+        "slean_note_shim_within",
     ];
 
     /// spec 015 FR15: every C name the JIT and AOT sources spell out is either in

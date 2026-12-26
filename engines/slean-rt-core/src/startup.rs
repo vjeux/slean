@@ -147,45 +147,23 @@ unsafe fn register_interpreter_prefer_native() {
 
 static INITIALIZED: AtomicBool = AtomicBool::new(false);
 
-/// The shim that the program has within it ([`slean_note_shim`]).
-struct Shim {
-    initializer: unsafe extern "C" fn(u8) -> lean_obj_res,
-    /// What computes its constants of `Init` and `Std`, if it has some.
-    early: Option<unsafe extern "C" fn()>,
-}
-
-static SHIM: slean_base::sync::OnceLock<Shim> = slean_base::sync::OnceLock::new();
+/// The initializer of the shim that the program has within it ([`slean_note_shim_within`]).
+static SHIM: slean_base::sync::OnceLock<unsafe extern "C" fn(u8) -> lean_obj_res> =
+    slean_base::sync::OnceLock::new();
 
 /// spec 035 FR10: the program, which is linked against slean's libleanshared, has a shim within it, whose module's initializer is
 /// `initializer`. The shim says so as the program starts, before anything else of it or of its libraries runs (slean-ir's
 /// `jit::aot`): this library's own constructors haven't run either, and nothing is initialized. `lean_initialize` runs the
-/// initializer. A program that imports nothing of `Lean` calls only the initializers of what it imports of `Init` and `Std`, and then
-/// its own modules', which read the shim's constants of these two. So `early`, which computes them, runs as soon as the first of the
-/// library's initializers has returned.
+/// initializer: a shim has functions of `Lean`'s and `Lake`'s, and their constants. (This library has all of `Init` and `Std` itself.
+/// Another kind of shim gets another name here: a program that has the old kind then says which name isn't there, as it starts.)
 ///
 /// # Safety
-/// `initializer` is a module's, and `early` a function that may be called once `Init` and `Std` are initialized.
+/// `initializer` is a module's.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn slean_note_shim(
+pub unsafe extern "C" fn slean_note_shim_within(
     initializer: unsafe extern "C" fn(u8) -> lean_obj_res,
-    early: Option<unsafe extern "C" fn()>,
 ) {
-    if SHIM.set(Shim { initializer, early }).is_ok() {
-        slean_base::natives::after_initializers(run_early);
-    }
-}
-
-/// Computes the constants of `Init` and `Std` that the program's shim has.
-fn run_early() {
-    if let Some(early) = SHIM.get().and_then(|shim| shim.early) {
-        // SAFETY: the library's own initializers, none of which runs now, and their results, consumed; then what's called once these two
-        // are initialized (`slean_note_shim`'s contract).
-        unsafe {
-            consume_io_result(initialize_Init(1));
-            consume_io_result(initialize_Std(1));
-            early();
-        }
-    }
+    let _ = SHIM.set(initializer);
 }
 
 /// `initialize_impl`
@@ -215,29 +193,21 @@ unsafe fn initialize_impl(minimal: bool) {
         if minimal {
             initialize_minimal_core(builtin);
         } else {
-            // spec 035 FR10: in a program linked against slean's libleanshared, the shims of the
-            // Lean functions the library's Rust ports never define, compiled from IR: the stock
-            // toolchain's bundled programs' (linked into the library, exported as
-            // `slean_bundled_shim_initialize`) and the program's own (slean-ir's `exe_link`, within
-            // it, or a library beside it, `slean_exe_shim_initialize`), initialized once Lean is
-            // (absent from every other process).
-            let shims = [
-                c"slean_bundled_shim_initialize",
-                c"slean_exe_shim_initialize",
-            ]
-            .map(slean_os::objects::symbol);
+            // spec 035 FR10: in a program linked against slean's libleanshared, the program's shim (slean-ir's
+            // `exe_link`) in a library beside it, initialized once Lean is (absent from every other process).
+            let beside = slean_os::objects::symbol(c"slean_exe_shim_initialize");
             // Initializing `Lean` registers the builtin elaborators and attributes, which live in
             // leaf modules nothing imports (spec 035 FR33: in every program, before its own modules').
             consume_io_result(initialize_Lean(builtin));
-            for shim in shims.into_iter().filter(|s| !s.is_null()) {
+            if !beside.is_null() {
                 let init = std::mem::transmute::<
                     *mut core::ffi::c_void,
                     unsafe extern "C" fn(u8) -> lean_obj_res,
-                >(shim);
+                >(beside);
                 consume_io_result(init(builtin));
             }
-            if let Some(shim) = SHIM.get() {
-                consume_io_result((shim.initializer)(builtin));
+            if let Some(init) = SHIM.get() {
+                consume_io_result(init(builtin));
             }
         }
         register_interpreter_prefer_native();

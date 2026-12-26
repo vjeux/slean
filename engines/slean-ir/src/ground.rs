@@ -50,7 +50,8 @@ pub struct Ground {
 /// What says what a module's code is.
 pub trait Code {
     /// The constant `c`, where it's one of the module's and no initializer sets it. (Of another module's constant only the type is known:
-    /// that module's file can be another one when the program is linked.)
+    /// that module's file can be another one when the program is linked. The modules of slean's own library are one build, so there it's any
+    /// of theirs, spec 035 FR50.)
     fn constant(&mut self, c: &Name) -> Option<Arc<Decl>>;
     /// Whether the function `f` can be a closure's.
     fn closes(&mut self, f: &Name) -> bool;

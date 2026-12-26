@@ -167,6 +167,7 @@ mod unsafe_report;
 mod upstream_audit;
 mod util;
 mod verify_batch;
+mod whole_library;
 mod win_dll;
 
 /// Each task's own usage text, concatenated: a list rather than a format string with one
